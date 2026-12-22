@@ -50,7 +50,7 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const uint32_t hot = mix(lane, kLit, 190), shade = mix(lane, kDark, 150);
     const bool on = in.playing && in.ageMs < 60000u;
     const float age = on ? (float)in.ageMs : 0.0f;
-    const float e = on ? expf(-kDb60 * age / decay) : 0.0f;   // how much of the ring is left
+    const float e = on ? seenFall(age, decay) : 0.0f;   // how much of the ring is left
     // the line: a slow swing standing for the fast one, quicker for a high string
     const float wob = e * (float)kSwing * cosf(2.0f * kPi * age * 0.001f * (3.0f + 3.0f * (float)(v[st::TUNE] - 240) / 840.0f));
     const int pipe = v[st::TUBE] * len / 1000, free0 = kPost + pipe, freeLen = right - free0;

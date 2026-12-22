@@ -219,10 +219,27 @@ inline const RowEvent* rowNextCard(const Project& pj, int slot, uint32_t place, 
 
 // The export's `song` that names the row, not a Ground (audio/SongExport, app/MidiExport): the row once through, whether it loops or not.
 constexpr int kRowSong = -1;
-// How long the row lasts once through, in samples at `rate`: each slot at its Ground's own tempo (bpmOf).
+// The tempo of the row's first `slots` slots from the top, as runs of steps at one tempo: fn(bpm, steps). Returns where that leaves the next one: a new
+// Ground slides from the tempo heard last, the same Ground again goes on with its own slide.
+template <class Fn>
+inline TempoSlide rowTempos(const Project& pj, int slots, Fn&& fn) {
+    TempoSlide t;
+    int heard = 0;
+    for (int s = 0; s < pj.rowLen; ++s) {
+        const Ground& g = pj.grounds[pj.row[s].ground];
+        if (s && pj.row[s].ground != pj.row[s - 1].ground) t.land(heard);
+        if (s >= slots) break;
+        uint32_t left = rowSlotSteps(pj, s);
+        for (; left && t.on(g); --left, ++t.at) fn(heard = t.bpm(pj, g), 1u);
+        if (left) fn(heard = bpmOf(pj, g), left);
+        t.at += left;
+    }
+    return t;
+}
+// How long the row lasts once through, in samples at `rate`.
 inline double rowSamples(const Project& pj, double rate) {
     double n = 0;
-    for (int s = 0; s < pj.rowLen; ++s) n += rowSlotSteps(pj, s) * (rate * 60.0 / bpmOf(pj, pj.grounds[pj.row[s].ground]) / 4.0);
+    rowTempos(pj, pj.rowLen, [&](int bpm, uint32_t steps) { n += steps * (rate * 60.0 / bpm / 4.0); });
     return n;
 }
 

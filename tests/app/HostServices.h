@@ -151,12 +151,15 @@ class HostServices : public app::Services {
     int keeps = 0;
     app::Toast cardFault = app::Toast::None;   // why the card is not being written to
     app::Toast cardProblem() override { return cardFault; }
+    bool readsWork = true;   // false: a test that never reads `work` back, so its thousands of keeps make no file
     bool keepWork(const app::Project& pj, const app::WorkPlace& at) override {
         if (saveFails || pulled) return false;
         const HeapOpen own;
-        MemSink sink;
-        if (!app::writeProject(pj, sink, lib)) return false;
-        work = sink.bytes;
+        if (readsWork) {
+            MemSink sink;
+            if (!app::writeProject(pj, sink, lib)) return false;
+            work = sink.bytes;
+        }
         workAt = at;
         ++keeps;
         return true;

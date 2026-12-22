@@ -62,9 +62,16 @@ void one(const Table& t, int p, int note, uint8_t vel, bool gated, Worst& worst,
     const double hitPk = peakOf(out);
     if (hitPk <= 0.0) return;
     const int B = dsp::Level::kBucket;
-    auto peak = [&](int lo, int hi) {
+    static_assert(dsp::Level::kBucket % kSeg == 0, "a window is whole pieces");
+    std::vector<double> pieces;   // each piece's peak: a window is looked at after every one of them
+    for (size_t i = 0; i < out.size(); i += kSeg) {
         double pk = 0.0;
-        for (int i = lo < 0 ? 0 : lo; i < hi && i < (int)out.size(); ++i) pk = std::fmax(pk, std::fabs(out[(size_t)i]));
+        for (size_t k = i; k < i + kSeg; ++k) pk = std::fmax(pk, std::fabs(out[k]));
+        pieces.push_back(pk);
+    }
+    auto peak = [&](int lo, int hi) {   // of samples lo to hi, both on the grid
+        double pk = 0.0;
+        for (int i = lo < 0 ? 0 : lo / kSeg; i < hi / kSeg && i < (int)pieces.size(); ++i) pk = std::fmax(pk, pieces[(size_t)i]);
         return pk;
     };
     bool rising = true;   // the attack: the level has read the velocity since the note began, and the voice is not falling yet

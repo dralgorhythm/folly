@@ -8,7 +8,7 @@
 
 #include <sys/mman.h>
 
-#include <map>
+#include <unordered_map>
 #include <vector>
 
 #include "main.h"
@@ -35,11 +35,12 @@ void inSlot(uint8_t* at, size_t n) {
     bytes = at;
     cardBytes = n;
 }
+constexpr long kBlank = -1;           // `held` for a card that was all zeros
 long held = 0, lastId = 0;            // the image the card held at the last copy or restore (0: unknown), and what was written since
 std::vector<uint32_t> written;
 uint8_t* toWrite(uint32_t sector) { written.push_back(sector); return bytes + (size_t)sector * kSector; }
 struct Line { uint8_t ram[kLine]; };
-std::map<uintptr_t, Line> lines;      // what RAM holds, for every line a transfer has touched
+std::unordered_map<uintptr_t, Line> lines;      // what RAM holds, for every line a transfer has touched
 
 struct Transfer {
     bool active = false, write = false, hang = false;
@@ -83,7 +84,8 @@ void landWrite() {
         if (faults.cutAfterSectors >= 0 && landed >= faults.cutAfterSectors) {
             if (faults.torn) {
                 uint8_t* to = toWrite(xfer.sector + i);
-                const size_t keep = (faults.seed * 2654435761u >> 16) % kSector;   // from the seed alone: how many reads came before must not move the tear
+                const size_t byte = (faults.seed * 2654435761u >> 16) % kSector;   // from the seed alone: how many reads came before must not move the tear
+                const size_t keep = faults.tornInWord ? byte : byte & ~(size_t)3;
                 for (uintptr_t l = base, o = 0; o < keep; ++l, ++o) to[o] = lineAt(l & ~(uintptr_t)(kLine - 1)).ram[l & (kLine - 1)];
             }
             cut();
@@ -161,8 +163,8 @@ HAL_StatusTypeDef start(uint8_t* buf, uint32_t sector, uint32_t count, bool writ
 }
 }  // namespace
 
-static void fresh() {
-    held = 0;
+static void fresh() {   // on a card of zeros
+    held = kBlank;
     written.clear();
     faults = Faults{};
     stats = Stats{};
@@ -171,7 +173,8 @@ static void fresh() {
     landed = 0;
 }
 void open(uint32_t n) {
-    card.assign((size_t)n * kSector, 0);
+    if (held == kBlank && !sparse && sectors() == n) for (uint32_t s : written) memset(card.data() + (size_t)s * kSector, 0, kSector);   // (46 MB, for each of 40 cards)
+    else card.assign((size_t)n * kSector, 0);
     inSlot(card.data(), card.size());
     fresh();
 }
@@ -214,23 +217,24 @@ void restore(const Image& to) {
     held = to.id;
     written.clear();
 }
+const std::vector<uint32_t>& order() { return written; }
 bool same(const Image& as) { return card == as.bytes; }
 
 void format(uint32_t spc) {
-    held = 0;
     constexpr uint32_t kStart = 2048, kReserved = 32, kFats = 2;
     const uint32_t total = sectors() - kStart;
     uint32_t fatSize = (total / spc + 2) * 4 / kSector + 1;
     const uint32_t clusters = (total - kReserved - kFats * fatSize) / spc;
     auto w16 = [](uint8_t* p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); };
     auto w32 = [](uint8_t* p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24); };
-    uint8_t* mbr = bytes;
+    uint8_t* mbr = toWrite(0);
     uint8_t* e = mbr + 446;
     e[4] = 0x0C;
     w32(e + 8, kStart);
     w32(e + 12, total);
     w16(mbr + 510, 0xAA55);
-    uint8_t* b = bytes + (size_t)kStart * kSector;
+    uint8_t* b = toWrite(kStart);
+    for (uint32_t s : {1u, 6u, 7u}) toWrite(kStart + s);
     b[0] = 0xEB; b[1] = 0x58; b[2] = 0x90;
     memcpy(b + 3, "MSDOS5.0", 8);
     w16(b + 11, kSector);
@@ -255,7 +259,7 @@ void format(uint32_t spc) {
     w16(si + 510, 0xAA55);
     memcpy(b + 6 * kSector, b, 2 * kSector);
     for (uint32_t f = 0; f < kFats; ++f) {
-        uint8_t* fat = b + (size_t)(kReserved + f * fatSize) * kSector;
+        uint8_t* fat = toWrite(kStart + kReserved + f * fatSize);
         w32(fat, 0x0FFFFFF8u);
         w32(fat + 4, 0x0FFFFFFFu);
         w32(fat + 8, 0x0FFFFFFFu);

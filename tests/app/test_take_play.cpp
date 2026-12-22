@@ -75,6 +75,57 @@ void takerig::testUndoWhileRecording() {
         r.key(Key::SongK);
         ok(!muted(r, 1) && !r.ui->take().count() && r.ui->taking(), "then the mute: " + r.toast());
     }
+    for (const bool over : {false, true}) {   // knobs turned in the take
+        const std::string in = over ? "over a song, " : "in the making, ";
+        Rig r; if (over) withSong(r, 4); else fresh(r);
+        const std::unique_ptr<Project> own(new Project(*r.pj));
+        const int lane = r.ui->sel();
+        const auto differ = [&] { int n = 0; for (int i = 0; i < cap::kColourParams; ++i) n += r.pj->sounds[lane].colour[i] != own->sounds[lane].colour[i]; return n; };
+        const auto turn = [&](int enc) { for (int i = 0; i < 3; ++i) { r.ui->turn(enc, 3); r.to(r.tp.gstep + 1); } };
+        r.rec(); r.to(3); r.with(Key::Mute, 1); r.to(17);
+        r.home(); r.key(viewOf(Place::Colour).key);
+        ok(r.ui->taking(), in + "recording");
+        turn(0);
+        ok(differ() == 1, in + "a knob is turned: " + std::to_string(differ()));
+        const Project one = *r.pj;
+        r.sv.now += 3000; r.ui->tick();
+        turn(1); ok(differ() == 2, in + "and another");
+        r.key(Key::SongK);
+        ok(!memcmp(&one.sounds, &r.pj->sounds, sizeof one.sounds) && has(r.toast(), "UNDONE"), in + "UNDO takes the second turn back, all of it: " + r.toast());
+        r.key(Key::SongK);
+        ok(differ() == 0 && muted(r, 1), in + "then the first: " + r.toast());
+        r.key(Key::SongK);
+        ok(!muted(r, 1), in + "then the mute: " + r.toast());
+        r.shiftKey(Key::SongK); ok(muted(r, 1) && differ() == 0, in + "REDO: the mute");
+        r.shiftKey(Key::SongK); ok(!memcmp(&one.sounds, &r.pj->sounds, sizeof one.sounds), in + "the first knob: " + r.toast());
+        r.shiftKey(Key::SongK); ok(differ() == 2, in + "the second");
+        r.key(Key::SongK); r.to(40); r.stop();
+        ok(differ() == 0 && r.pj->moves.n, in + "at STOP it is home, and the song has a knob");
+        int knobs = 0;
+        for (int i = 0; i < r.pj->moves.n; ++i) knobs += !i || !(knobOf(r.pj->moves.v[i]) == knobOf(r.pj->moves.v[i - 1]));
+        ok(knobs == 1, in + "the one that was not undone: " + std::to_string(knobs));
+        r.key(Key::SongK);
+        ok(!r.pj->moves.n, in + "after STOP one UNDO takes back all of it: " + r.toast());
+    }
+    {   // a knob the song moves: UNDO of the hand's turn gives it back to the song, which goes on with it
+        Rig r; withSong(r, 4);
+        const int lane = r.ui->sel();
+        const SongKnob k{core::unit::Colour, MoveKind::Colour, 0, (uint8_t)lane};
+        moveSet(r.pj->moves, moveOf(0, 0, k, 10)); moveSet(r.pj->moves, moveOf(0, 60, k, 70));
+        r.ui->undoing().start();
+        const auto at = [&](const Rig& q) { return (int)q.pj->sounds[lane].colour[0]; };
+        const int home = at(r);
+        r.rec(); r.to(20);
+        const int song = at(r);
+        r.home(); r.key(viewOf(Place::Colour).key); r.ui->turn(0, -9); r.to(24);
+        ok(song >= 28 && song <= 32 && at(r) < song, "the hand takes a knob from the song: " + std::to_string(song) + ", " + std::to_string(at(r)));
+        r.key(Key::SongK); r.to(30);
+        ok(at(r) >= 38 && at(r) <= 42, "UNDO: the song has it again, where it would be by now: " + std::to_string(at(r)));
+        r.shiftKey(Key::SongK); r.to(34);
+        ok(at(r) < song, "REDO: the hand's: " + std::to_string(at(r)));
+        r.key(Key::SongK); r.stop();
+        ok(at(r) == home && r.pj->moves.n == 2, "undone and stopped, the song is as it was, and the sound is home");
+    }
     {   // a mute of the song's that the hand opened: UNDO gives it back to the song
         Rig r; withSong(r, 4);
         rowEventAdd(*r.pj, 0, 0, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 2, 0, 1});

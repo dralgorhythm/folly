@@ -299,7 +299,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         if (rowOn_ || tp_.knobs.n) { rowLeave(0); rowKit(0, 0); rowOn_ = false; }
     }
     if (!tp_.playing) {
-        readTempo();
+        readTempo(false);
         tp_.extSteps = 0;   // (a clock's steps are for this run)
         if (running_) { dropStarts(); running_ = false; ending_ = false; tp_.shownStep = -1; }
         if (drops_ != tp_.drops) {   // (they were another song's, and so were the hits PRINT would keep)
@@ -322,7 +322,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         gen_ = tp_.playGen;
         runSeed_ = seed_;   // (a reseed during a run waits for the next PLAY)
         rowStart();         // (before the tempo is read: the row's first Ground is the one that plays)
-        readTempo();
+        readTempo(false);
         ramp_.reset();
         energy_ = ground().rest;   // (a run starts at rest: the first step reports no change)
         ticks_.start((uint32_t)(tp_.gstep + 1), (double)clock_, stepSamples(), swing());   // (gstep is -1 after a PLAY from the UI)
@@ -467,7 +467,7 @@ void Sequencer::step(uint32_t nowMs) {
     tp_.pstep = (uint16_t)(ps + 1);
     if (wraps(tp_.pstep) && !patternEnd()) ending_ = true;   // a song that stops: let the last step sound, then stop
     if (tp_.draft.on) tp_.draft.at = tp_.pstep;
-    readTempo();   // (the Ground the next step plays in: a new one's tempo holds from its first step)
+    readTempo(true);   // (the Ground the next step plays in: a new one's tempo holds from its first step)
 }
 
 void Sequencer::energize(core::Tick t, uint32_t place) {
