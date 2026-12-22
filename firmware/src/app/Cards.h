@@ -387,12 +387,12 @@ inline bool mintFxValid(const MintFx& f) {
     return (CardTarget)f.target != CardTarget::Lane || f.arg < cap::kLanes;
 }
 // A loaded project's own cards: each has an id of its own, a table slot and only moves this build can make (the others are dropped, and a
-// card left with none is too); the hand lets go of a minted id the project no longer has; the count is past every number in use.
+// card left with none is too, and the rest close up, as the file keeps them); the hand lets go of a minted id the project no longer has; the count is past every number in use.
 DBOY_COLD inline void sanitizeMinted(Project& pj) {
-    for (int i = 0; i < cap::kMintedCards; ++i) {
+    for (int i = 0, at = 0; i < cap::kMintedCards; ++i) {
         MintedCard& m = pj.minted[i];
         bool keep = isMinted(m.id) && m.slot < kTableSlots;
-        for (int j = 0; j < i; ++j) keep = keep && pj.minted[j].id != m.id;
+        for (int j = 0; j < at; ++j) keep = keep && pj.minted[j].id != m.id;
         int n = 0;
         for (int k = 0; keep && k < m.nFx && k < cap::kMintFx; ++k)
             if (mintFxValid(m.fx[k])) m.fx[n++] = m.fx[k];
@@ -403,6 +403,7 @@ DBOY_COLD inline void sanitizeMinted(Project& pj) {
         m.name[sizeof(m.name) - 1] = 0;
         for (size_t k = strlen(m.name); k < sizeof(m.name); ++k) m.name[k] = 0;
         if ((uint16_t)(m.id - kMintBase) > pj.mints) pj.mints = (uint16_t)(m.id - kMintBase);
+        if (at++ != i) { pj.minted[at - 1] = m; memset(&m, 0, sizeof(m)); }
     }
     for (uint16_t& id : pj.hand) if (isMinted(id) && !mintedById(pj, id)) id = kNoCard;
 }
