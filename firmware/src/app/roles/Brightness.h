@@ -33,8 +33,9 @@ struct Brightness {
         const char* p = strstr(t, name);
         if (!p) return -1;
         p += strlen(name);
+        constexpr int kMost = 99;   // (no value is longer: a run of digits can't overflow)
         int v = -1;
-        for (; *p >= '0' && *p <= '9' && v < 100; ++p) v = (v < 0 ? 0 : v * 10) + (*p - '0');
+        for (; *p >= '0' && *p <= '9' && v <= kMost; ++p) v = (v < 0 ? 0 : v * 10) + (*p - '0');
         return v;
     }
 };
