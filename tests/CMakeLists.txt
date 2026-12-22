@@ -86,6 +86,12 @@ with_engines(app_test)
 target_compile_definitions(app_test PRIVATE DBOY_COST_LEAN=1)   # the firmware's cost table
 target_compile_options(app_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME app COMMAND app_test)
+# the song row's player
+add_executable(song_test app/test_song.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
+target_include_directories(song_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(song_test)
+target_compile_options(song_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME song COMMAND song_test)
 
 # The firmware's screen drawn on the host (PPM files), to compare with the mockup's reference shots.
 add_executable(render_screens app/render_screens.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
