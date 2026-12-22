@@ -12,6 +12,7 @@
 #include "app/Model.h"
 #include "app/Transport.h"
 #include "app/UndoJournal.h"
+#include "app/roles/EngineControl.h"
 
 // UNDO and REDO (design L20; control ergonomics: UNDO that covers every change). No action says what it is about to change: each press or turn opens a
 // gesture (`begin`), and whatever of the project is then found changed is that gesture's. An action only gives its gesture a name (`name`).
@@ -24,7 +25,8 @@
 // gesture, or UNDO itself, finishes what is left first. The audio interrupt writes the project too: Transport::landed (a change the player made, on
 // its line: a gesture of its own) and CardTable::moved (a card's ramp or LIFE: it follows from what came before, and goes back with it). One that
 // comes in the middle of a look joins the gesture looked at, whole: a card and the values it moved are never in two gestures.
-// While TEMP is held, and until its values are home, nothing is compared: what is left then (a setup move, a kept tweak) is one gesture.
+// While the TEMP key is held, and until its values are home, nothing is compared: what is left then (a setup move, a kept tweak) is one gesture.
+// Held by a pedal, the song is compared with the pedal's values at home, kSlice bytes at a time with the audio held: its moves are nobody's gesture.
 //
 // The song's kit (app/KitSwap.h) replaces the sounds and the effects for a while, and that is nobody's gesture. A gesture remembers whose they were
 // when it was made (Tag::kit). One made on the player's own, undone under the song's, is undone on the player's own, which wait at home; what one
@@ -51,11 +53,13 @@ public:
     struct Tag {
         Kind kind = Kind::Edit;
         uint8_t slot = 0;
+        uint32_t opened = 0;             // which gesture it is, counted since the start
+        uint32_t from = 0, landed = 0;   // the changes that landed in it: after number `from` and up to `landed` (Transport::landed)
         uint32_t kit = 0;   // whose sounds and effects it was made on (SongKitLog::epoch): 0 the player's own
         Str<cap::kUndoName> name;
     };
 
-    Undo(Project& pj, Transport& tp) : pj_(pj), tp_(tp), gone_(new Project), aside_(new Kit) { start(); }
+    Undo(Project& pj, Transport& tp, EngineControl& engine) : pj_(pj), tp_(tp), engine_(engine), gone_(new Project), aside_(new Kit) { start(); }
     Undo(const Undo&) = delete;
     Undo& operator=(const Undo&) = delete;
 
@@ -110,10 +114,12 @@ public:
         landing_.clear();
         landing_.add(what);
         postedAt_ = j_.undos();
+        postedIn_ = opens_;
         landingWide_ = landingWide_ || wide;
     }
     // After ready(): the last gesture is what the press that posted the newest change did besides (a kit's tags, a phrase kept for a card).
-    bool besidePost() const { return j_.undos() == postedAt_ + 1; }
+    bool besidePost() const { return j_.undos() == postedAt_ + 1 && j_.undoTag().opened == postedIn_; }   // (a take written since is another)
+    uint32_t opened() const { return opens_; }   // the last gesture's Tag::opened
     // The main loop is about to change something that follows from what is there already (a cut made again, the locks a kit left): no gesture.
     void follows() {
         if (away()) { restDue_ = true; return; }
@@ -125,7 +131,7 @@ public:
     // Every pass of the main loop.
     void tick(uint32_t now) {
         if (away()) return;
-        songKit();
+        if (seenKit_ != tp_.songKit.moved) atHome([this] { songKit(); });
         if (tp_.landed != seenLanded_ && at_ == kDone) land();
         if (tp_.cards.moved != seenMoved_ && at_ == kDone) follow();
         if (at_ == kDone && restDue_ && now - lastAt_ >= kRestMs) {
@@ -144,8 +150,8 @@ public:
     // The project as the last gesture left it (after begin: before this one).
     const Project& before() const { return *reinterpret_cast<const Project*>(shadow_); }
 
-    // TEMP is held, or what it moved is not home yet.
-    bool away() const { return tp_.temp.held || tempPending(tp_.temp) || tp_.temp.gliding; }
+    // The TEMP key is held, or what it moved is not home yet.
+    bool away() const { return tempByHand(tp_.temp) || tempPending(tp_.temp) || tp_.temp.gliding; }
 
     // ---- the card's half
     // The song was saved to a slot. No gesture: the name it got and what the panel keeps of the save stay whatever is undone, and a song deleted
@@ -283,6 +289,8 @@ private:
         j_.close();
         tag_ = Tag{};
         tag_.kit = tp_.songKit.epoch();
+        tag_.opened = ++opens_;
+        tag_.from = tag_.landed = seenLanded_;
         run_ = run;
         own_ = true;
         wide_ = false;
@@ -293,8 +301,8 @@ private:
         finish();
         const uint32_t n = tp_.landed - seenLanded_;
         if (!n) return;   // (a look was under way: it saw the landing, which is the gesture looked at)
-        seenLanded_ = seenLanded_ + n;
         open(0);
+        seenLanded_ = seenLanded_ + n;
         if (landsBare_) tag_.kit = kNoKit;   // (it landed with the song's kit: what it did to the sounds is not told from the kit)
         landsBare_ = false;
         if (n == 1) tag_.name = landing_;   // (count-ok: one)
@@ -336,12 +344,27 @@ private:
     }
     // The next `budget` bytes of the look under way (at_: how far it is, through the ranges).
     void look(size_t budget) {
+        if (tp_.temp.held && budget > kSlice) budget = kSlice;   // (the audio is held for it)
+        atHome([&] { lookAt(budget); });
+    }
+    template <class Fn>
+    void atHome(Fn&& fn) {   // with what a pedal holds at home (held by the key, nothing is looked at)
+        if (!tp_.temp.held) { fn(); return; }
+        const AudioHold hold(engine_);
+        const PedalHome home(pj_, tp_.temp, tp_.pat < kGrounds ? tp_.pat : 0);
+        fn();
+    }
+    void lookAt(size_t budget) {
         songKit();
         if (at_ == 0) {   // (what came since the gesture opened is looked at with it, so it is not another)
             if (landsBare_) tag_.kit = kNoKit;   // (as in land)
             landsBare_ = false;
             seen();
             seenAt_ = stamp();
+            if (own_) {
+                tag_.landed = seenLanded_;
+                if (j_.open()) j_.undoTag().landed = seenLanded_;
+            }
         }
         lookOn(budget);
         if (stamp() != seenAt_) {   // the interrupt wrote in the middle of it: from the start again, all one gesture
@@ -458,6 +481,7 @@ private:
 
     Project& pj_;
     Transport& tp_;
+    EngineControl& engine_;
     Journal j_;
     Tag tag_;                          // the gesture's, given to the journal when a change of it is found
     Str<cap::kUndoName> landing_;
@@ -465,6 +489,7 @@ private:
     bool own_ = false;                 // what is found is the open gesture's (false: it follows from the last one)
     bool wide_ = false, restDue_ = false, lateLook_ = false;
     int postedAt_ = -1;   // the gestures there were when a change was last posted
+    uint32_t opens_ = 0, postedIn_ = 0;
     uint32_t run_ = 0, lastAt_ = 0, seenLanded_ = 0, seenAt_ = 0;
     uint8_t seenMoved_ = 0;
     static constexpr uint32_t kNoKit = ~0u;   // Tag::kit: a gesture whose change of the sounds is not in the journal
