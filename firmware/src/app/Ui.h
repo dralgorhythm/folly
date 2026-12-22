@@ -42,7 +42,7 @@ class Ui : public Panel, public ViewSource {
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
           playMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this),
-          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), listenMode_(*this), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp) { syncLoaded(); }
+          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), listenMode_(*this), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp, tp.cards, sv) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -125,9 +125,7 @@ class Ui : public Panel, public ViewSource {
     void startedOn(const WorkPlace& at);
     int slot() const { return slot_; }
     int loadedSlot() const { return loadedSlot_; }
-    int starter() const { return starter_; }   // the Starter MEMORY's NEW row deals
-    // Is the row on show the song in memory? (NEW: only while it shows the Starter that was dealt)
-    bool rowLoaded(int slot) const { return loadedSlot_ == slot && (slot != kNewSlot || starter_ == loadedStarter_); }
+    bool rowLoaded(int slot) const { return loadedSlot_ == slot; }   // is that row's song the one in memory?
     bool asking() const { return ask_ != Ask::None; }   // a press that would lose work waits for its second
     bool edited() { return saveMarked_ && projectMark(clean()) != saveMark_; }   // since it was loaded, dealt or saved (it reads the whole project: on a press, not a frame)
     bool unsaved() const { return unsaved_; }   // edited(), as the screen shows it: looked at when the hands rest
@@ -228,7 +226,7 @@ class Ui : public Panel, public ViewSource {
     // ---- undo (UNDO, or SHIFT + CLEAR), eight deep; the engine is UndoStack, the panel's own state is put straight here
     void undo();
 
-    int loadedSlot_ = kNoSlot;   // below 0: a factory project (F1 is -kFactoryProjects)
+    int loadedSlot_ = kNoSlot;   // below 0: one of the firmware's own (kDemoRow, kNewRow and on)
 
     bool laneDown_ = false;     // the L key is held: a long hold goes home from wherever the player is
     // THROW: the FX key held. A tap (nothing thrown while held) opens FX on its release; a lane key while it is held throws the lane into send
@@ -258,21 +256,21 @@ class Ui : public Panel, public ViewSource {
     uint32_t askAt_ = 0;
     bool confirmed(Ask what, int on, Toast question, const char* name = nullptr);
     void letAskGo();
-    const Project& clean();             // the song without the cards on the table and what TEMP holds (app/Performers.h)
     void markSaved() { saveMark_ = projectMark(clean()); saveMarked_ = true; unsaved_ = unsavedDue_ = false; }
     uint32_t saveMark_ = 0;             // projectMark as last loaded, dealt or saved
     bool saveMarked_ = false;
-    // Work is kept for the next start once playing has stopped and the hands have rested (design L17): never while playing, never a held TEMP.
-    static constexpr uint32_t kKeepMs = 800;
+    // Work is kept for the next start once playing has stopped and the hands have rested (design L17): never a held TEMP.
+    // While playing, every kKeepPlayingMs at most, if the card can (CardStore::keepsPlaying).
+    static constexpr uint32_t kKeepMs = 800, kKeepPlayingMs = 20000;
     void touched() { keepDue_ = unsavedDue_ = true; keepAt_ = touchedAt_ = clock_.nowMs(); }
     void lookUnsaved(uint32_t now);      // edited(), once the hands have rested: playing or not
     bool unsaved_ = false, unsavedDue_ = false;
-    uint32_t touchedAt_ = 0;             // the last input itself
     void keepWork(uint32_t now);
     bool keepDue_ = false, keepFailed_ = false, keptEdited_ = false;
     uint32_t keepAt_ = 0, keptMark_ = 0;   // the last input; projectMark as last kept
     int keptSlot_ = kNoSlot;
-    int loadedStarter_ = 0;             // the Starter loadedSlot_ kNewSlot was dealt from
+    void keepPlaying(uint32_t now);
+    uint32_t touchedAt_ = 0, playKeepAt_ = 0, playMark_ = 0;   // the last input itself; the last look while playing, and the song on the card or on its way there
     int deleteAsked_ = -1;              // a delete asks for CLEAR twice, within a few seconds
     uint32_t deleteAskedAt_ = 0;
     bool deleteUnread_ = false;         // it cannot be read, so it would go for good: that has been said
@@ -294,6 +292,7 @@ class Ui : public Panel, public ViewSource {
     ListenMode listenMode_;     //   the selected lane's four listen columns
     HarmonyMode harmonyMode_;   //   INFO's face, the progression's slot cursor
     SourceMode sourceMode_;     //   (none: the lane's head is the state)
+    uint8_t voided_ = 0;        // TempLog::voided, as last said
     Temp temp_;                 // TEMP's main-loop side (app/Temp.h): its log is the transport's
 
     mutable Ladder ladder_;   // a cache: ladder() rebuilds it when the signature moves

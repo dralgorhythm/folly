@@ -10,6 +10,7 @@
 #include "app/ExportSession.h"
 #include "app/Model.h"
 #include "app/PanelState.h"
+#include "app/Performers.h"
 #include "app/RecordSession.h"
 #include "app/SampleBrowser.h"
 #include "app/SampleLib.h"
@@ -68,12 +69,7 @@ class Panel {
    public:
     // ---- the rest of the shared panel state (not nav/edit, but read and written across the shell and more than one mode)
     int16_t loaded_[kSounds] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};   // the preset each sound last loaded in BROWSE (the list's tags)
-    int slot_ = 0;                     // the card slot the load/save/delete act on (PROJECT); kNewSlot: a new song
-    int starter_ = 0;                  // the Starter MEMORY's NEW row deals, 0..starterCount()-1 (it stays on the one it dealt: that is the song loaded)
-    // The Starters by position, for the NEW row: the deck's Starter cards in deck order (tools/starters.py bakes a row for each).
-    // Out of line (modes/ProjectMode.cpp) so the Starter table never links in beside the one dealStarter reads.
-    static int starterCount();
-    static const CardDef& starterCard(int i);
+    int slot_ = 0;                     // the card slot the load/save/delete act on (PROJECTS); below 0: one of the firmware's own (kDemoRow, kNewRow)
     bool autoDegrade_ = true;          // the CPU governor is on (MIXER; the engine reads it)
     int previewPending_ = -1;          // a synth preset about to audition (BROWSE), after the knob settles
     uint32_t previewAt_ = 0;
@@ -180,6 +176,12 @@ class Panel {
     RecordSession& recSession() { return recSess_; }
     ExportSession& exportSession() { return exportSess_; }
     UndoStack& undoStack() { return undo_; }
+    // The song without the cards on the table and what TEMP holds (app/Performers.h): the project itself, or the card's draft
+    const Project& clean() {
+        if (!tp_.playing && !performing(tp_)) return pj_;
+        copyClean(pj_, tp_, engine_, card_.draft());
+        return card_.draft();
+    }
     ToastCenter& toasts() { return toasts_; }
     int activeVoices(int part) const { return status_.activeVoices(part); }   // (the voice meters)
     bool slotInfo(int slot, SlotInfo& out) const { return cardSlots_.info(slot, out); }   // as last read: settle() reads the card first on PROJECT
