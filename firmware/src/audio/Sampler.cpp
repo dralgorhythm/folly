@@ -5,6 +5,7 @@
 #include <math.h>
 
 #include "app/Looper.h"
+#include "engines/EngineDsp.h"
 
 namespace audio {
 
@@ -116,9 +117,9 @@ bool makeHit(const sounds::Pages* smp, const Lock* locks, int nLocks, int semis,
     h.decayTau = (float)(envMs(am[1]) / 1000.0 / 3.0 + 0.001);
     h.sustain = u01(am[2]);
     h.releaseTau = (float)(envMs(am[3]) / 1000.0 / 3.0 + 0.005);
-    // the level: velocity through VEL SENS, the sample's LEVEL, the AMP LEVEL (as the mockup's playSample)
+    // the level: the engines' velocity curve, more of it with VEL SENS, the sample's LEVEL, the AMP LEVEL (as the mockup's playSample)
     const float vs = u01(am[4]), v = vel / 127.0f;
-    h.level = v * (1.0f - vs * 0.6f + v * vs * 0.6f) * u01(sm[7]) * u01(am[5]) * 0.9f * fileGain(it);
+    h.level = engines::dsp::velGain(vel) * (1.0f - vs * 0.6f + v * vs * 0.6f) * u01(sm[7]) * u01(am[5]) * 0.9f * fileGain(it);
     h.pan = (am[6] - 64) / 64.0f;
     if (h.pan < -1) h.pan = -1;
     if (h.pan > 1) h.pan = 1;
@@ -438,7 +439,7 @@ void Sampler::renderAs(Voice& v, float* left, float* right, int frames) {
     int stage = v.stage, startIn = v.startIn, releaseIn = v.releaseIn, cutIn = v.cutIn, coefIn = v.coefIn, modIn = v.modIn;
     float env = v.env, fadeStep = v.fadeStep, sweepT = v.sweepT, ampMod = v.ampMod;
     float k = v.k, a1 = v.a1, a2 = v.a2, a3 = v.a3, ic1 = v.ic1, ic2 = v.ic2, hpX = v.hpX, hpY = v.hpY, holdVal = v.holdVal, holdPhase = v.holdPhase;
-    double pos = v.pos, stepMul = v.stepMul;
+    double pos = v.pos, stride = h.step * v.stepMul;   // in double: a float has too few bits for a place in a long sample
     const auto fade = [&](float seconds) {   // Sampler::fade on the registers
         if (!on) return;
         stage = 4;
@@ -476,7 +477,7 @@ void Sampler::renderAs(Voice& v, float* left, float* right, int frames) {
         if (!on) break;
         if (h.cutLane && h.mode != 2 && stage < 4) {   // a slice fades to nothing in its tail
             const double left_ = h.reverse ? pos - h.start : h.end - pos;
-            if (left_ <= h.sliceTail) fade((float)(left_ / (h.step * stepMul) / sr_));
+            if (left_ <= h.sliceTail) fade((float)(left_ / stride / sr_));
         }
         else if (h.mode == 0 && stage < 3) {
             const double left_ = h.reverse ? pos - h.start : h.end - pos;
@@ -486,7 +487,7 @@ void Sampler::renderAs(Voice& v, float* left, float* right, int frames) {
         if (--modIn <= 0) {   // (counted on every hit, so a wheel that moves mid-hit lands on the same samples)
             if (v.kind & kMove || wheelOn_) {
                 modulate(v);
-                stepMul = v.stepMul;
+                stride = h.step * v.stepMul;
                 ampMod = v.ampMod;
                 swept = v.swept;
             }
@@ -512,10 +513,10 @@ void Sampler::renderAs(Voice& v, float* left, float* right, int frames) {
             }
         }
         if (h.reverse) {
-            pos -= h.step * stepMul;
+            pos -= stride;
             if (pos < h.start) { if ((F & kLoop) && h.loopLen > 0) pos = fmax(0.0, h.loopTurn - fmod(h.start - pos, h.loopLen) - (h.loopErr > 0.0f && h.loopLen > 64.0 ? 0.02 * h.loopErr * h.loopLen * (0.5 + 0.5 * jitter(v)) : 0.0)); else { on = false; } }
         } else {
-            pos += h.step * stepMul;
+            pos += stride;
             if (pos > h.end) { if ((F & kLoop) && h.loopLen > 0) pos = h.loopTurn + fmod(pos - h.end, h.loopLen) + (h.loopErr > 0.0f && h.loopLen > 64.0 ? 0.02 * h.loopErr * h.loopLen * (0.5 + 0.5 * jitter(v)) : 0.0); else { on = false; } }
         }
         // drive, filter, high-pass
@@ -559,7 +560,7 @@ void Sampler::renderAs(Voice& v, float* left, float* right, int frames) {
     v.stage = stage; v.startIn = startIn; v.releaseIn = releaseIn; v.cutIn = cutIn; v.coefIn = coefIn; v.modIn = modIn;
     v.env = env; v.fadeStep = fadeStep; v.sweepT = sweepT; v.ampMod = ampMod;
     v.k = k; v.a1 = a1; v.a2 = a2; v.a3 = a3; v.ic1 = ic1; v.ic2 = ic2; v.hpX = hpX; v.hpY = hpY; v.holdVal = holdVal; v.holdPhase = holdPhase;
-    v.pos = pos; v.stepMul = stepMul;
+    v.pos = pos;
 }
 
 const Sampler::RenderFn Sampler::kRender[] = {

@@ -32,6 +32,7 @@ CALLS = [   # (who calls through a pointer, whom it can reach); demangled names,
     (r"^app::(Ui|Panel|\w+Mode|RecordSession|SampleBrowser|CardSlots|Undo)::" + ACTS, r"^board::BoardServices::(?!export)"),   # app/Services.h
     (r"^app::ExportSession::", r"^board::BoardServices::export"),
     (r"^AudioEngine::", r"^audio::Instrument::(render|beginBlock)\("),
+    (r"^audio::Sampler::render(Voice)?\(", r"^void audio::Sampler::renderAs<|^audio::Sampler::renderAs<"),   # its loop per kind of hit
     (r"^app::Sequencer::", r"^audio::Instrument::(noteOn|noteOff|reserveAhead|releaseAhead|fx\w+|sliceCut|keepSounding)\("),   # app/Sequencer.h NoteSink
     (r"^app::WorldSlots::", r"^app::Sequencer::worldTap\("),   # its Tap
     (r"^worlds::(start|tick)\(", r"^worlds::.*::(start|tick)\("),
@@ -54,6 +55,12 @@ class Image:
             if at is None or len(part) < 2:
                 continue
             self.line(at, part[1].strip(), part[2] if len(part) > 2 else "")
+        # a call between flash and ITCM goes through a stub of the linker's, named after the function it jumps to
+        symbols = {n: int(v, 16) & ~1 for v, _, n in (l.split() for l in nm(elf) if len(l.split()) == 3)}
+        for f, name in self.name.items():
+            m = re.match(r"__(.+)_veneer$", name)
+            if m and m[1] in symbols:
+                self.calls[f].add(symbols[m[1]])
         self.memo = {}
 
     def line(self, at, op, args):
@@ -112,9 +119,12 @@ def pushed(op, args):
     return int(m[1]) if op.startswith("str") and m else 0
 
 
+def nm(elf):
+    return subprocess.run(["arm-none-eabi-nm", elf], capture_output=True, text=True, check=True).stdout.splitlines()
+
+
 def stack_size(elf):
-    out = subprocess.run(["arm-none-eabi-nm", elf], capture_output=True, text=True, check=True).stdout
-    at = {p[-1]: int(p[0], 16) for p in (l.split() for l in out.splitlines()) if p[-1] in ("_sstack", "_estack")}
+    at = {p[-1]: int(p[0], 16) for p in (l.split() for l in nm(elf)) if p[-1] in ("_sstack", "_estack")}
     return at["_estack"] - at["_sstack"]
 
 

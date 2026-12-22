@@ -1,3 +1,5 @@
 docs/CHANGE_MANIFEST.md merge=union
 # Screen goldens are raw bytes; a dark frame has no NUL, so git would diff it as text.
 *.pgm binary
+# The commit, written by git archive: a source package has no git to ask (firmware/cmake/build_id.cmake)
+.commit export-subst

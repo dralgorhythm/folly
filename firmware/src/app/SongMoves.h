@@ -1,0 +1,294 @@
+// Knob moves in the song (N3a; design 13.1): a value a knob reached, placed at a step of a song slot, as a change is (app/Row.h). Between two of
+// the same knob in one slot the value glides (a choice, such as a waveform, jumps); after the last one it stays; before the first one it is
+// what the slots before left, and with none, the project's own.
+// A knob is named by what it belongs to and its place there (SongKnob), never by where the value sits in memory: a lane that has another engine
+// now, a world that was taken out or an effect this build lacks leaves its moves where they are, and they play nothing.
+// Here: the list and its edits, a take's own list (MoveTake), and what a knob is at a step. Playing them is the sequencer's. Nothing allocates.
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+#include <algorithm>
+
+#include "app/Cards.h"   // kKnobMischief
+#include "app/FxParams.h"
+#include "app/Model.h"
+#include "app/Params.h"
+#include "core/Capacity.h"
+#include "core/Cold.h"
+
+namespace app {
+
+constexpr SongKnob knobOf(const SongMove& m) { return SongKnob{m.unit, m.kind, m.index, m.at}; }
+constexpr SongMove moveOf(int slot, uint32_t step, const SongKnob& k, int value) { return SongMove{k.unit, (uint16_t)step, (int16_t)value, k.kind, k.index, k.at, (uint8_t)slot}; }
+constexpr bool operator==(const SongKnob& a, const SongKnob& b) { return a.unit == b.unit && a.kind == b.kind && a.index == b.index && a.at == b.at; }
+constexpr uint64_t moveKey(int slot, const SongKnob& k, uint32_t step) {   // the list's order: a slot's moves together, and in it a knob's
+    return (uint64_t)(uint8_t)slot << 56 | (uint64_t)k.kind << 48 | (uint64_t)k.at << 40 | (uint64_t)k.unit << 24 | (uint64_t)k.index << 16 | (step & 0xffff);
+}
+constexpr uint64_t moveKey(const SongMove& m) { return moveKey(m.slot, knobOf(m), m.step); }
+constexpr bool moveKnown(MoveKind k) { return (int)k < kMoveKinds; }
+
+// ---- where a knob's value is
+struct KnobSpot { void* at = nullptr; int wide = 2, lo = 0, hi = 0; };   // null: nothing here has this knob now. Its range: app/Learned.h fills it in
+// `ground`: the one playing (a world's knobs and ENERGY are a Ground's).
+inline KnobSpot knobSpot(Project& pj, const SongKnob& k, int ground) {
+    const bool lane = k.at < cap::kLanes;
+    switch (k.kind) {
+        case MoveKind::Sound: return lane && pj.sounds[k.at].engine == k.unit && k.unit != core::kNoUnit && k.index < cap::kSoundParams ? KnobSpot{&pj.sounds[k.at].params[k.index]} : KnobSpot{};
+        case MoveKind::Colour: return lane && k.index < cap::kColourParams ? KnobSpot{&pj.sounds[k.at].colour[k.index]} : KnobSpot{};
+        case MoveKind::Listen: return lane && k.index < cap::kListenPoints ? KnobSpot{&pj.sounds[k.at].listens[k.index].depth} : KnobSpot{};
+        case MoveKind::Fx: {
+            const int row = lane ? fxLockRow(ParamId{k.unit, k.index}) : -1;
+            return row < 0 ? KnobSpot{} : KnobSpot{&fxValues(pj.fx, kFxLocks.view[row], k.at)[kFxLocks.index[row]]};
+        }
+        case MoveKind::World: {
+            if (k.at >= cap::kWorldSlots || k.index > kKnobMischief || k.unit == core::kNoUnit) return KnobSpot{};
+            WorldSetup& w = pj.grounds[ground].worlds[k.at];
+            return w.type != k.unit ? KnobSpot{} : KnobSpot{k.index == kKnobMischief ? &w.mischief : &w.knobs[k.index], 1};
+        }
+        case MoveKind::Energy: return KnobSpot{&pj.grounds[ground].rest, 1};
+        default: return KnobSpot{};
+    }
+}
+// The knob whose value is byte `off` of the project, Ground `ground` playing. False: not one a song keeps (what TEMP takes, app/Temp.h, but the
+// master level and the key; the sample a lane plays).
+DBOY_COLD inline bool knobAt(const Project& pj, int ground, size_t off, SongKnob& k) {
+    constexpr size_t kSounds = offsetof(Project, sounds), kFxAt = offsetof(Project, fx), kAmp = offsetof(FxSettings, amp);
+    const size_t g = offsetof(Project, grounds) + (size_t)ground * sizeof(Ground), w = g + offsetof(Ground, worlds);
+    const auto in = [&](size_t from, size_t len) { return off >= from && off < from + len; };
+    if (in(kSounds, sizeof(Project::sounds))) {
+        const int l = (int)((off - kSounds) / sizeof(Sound));
+        const Sound& s = pj.sounds[l];
+        const size_t at = (off - kSounds) % sizeof(Sound);
+        const auto part = [&](size_t from, size_t len) { return at >= from && at < from + len; };
+        if (part(offsetof(Sound, params), sizeof(Sound::params))) {
+            const int i = (int)((at - offsetof(Sound, params)) / 2);
+            if (s.engine == core::kNoUnit || (i == 0 && core::playsSample(s.engine)) || (s.engine == core::unit::Sampler && i / kParamsPerPage == PG_GLOB)) return false;
+            k = SongKnob{s.engine, MoveKind::Sound, (uint8_t)i, (uint8_t)l};
+            return true;
+        }
+        if (part(offsetof(Sound, colour), sizeof(Sound::colour))) { k = SongKnob{core::unit::Colour, MoveKind::Colour, (uint8_t)((at - offsetof(Sound, colour)) / 2), (uint8_t)l}; return true; }
+        if (part(offsetof(Sound, listens), sizeof(Sound::listens)) && (at - offsetof(Sound, listens)) % sizeof(Listen) == offsetof(Listen, depth)) {
+            k = SongKnob{core::kNoUnit, MoveKind::Listen, (uint8_t)((at - offsetof(Sound, listens)) / sizeof(Listen)), (uint8_t)l};
+            return true;
+        }
+        return false;
+    }
+    if (in(kFxAt, sizeof(Project::fx))) {
+        const size_t amp = kFxAt + kAmp;
+        const int part = in(amp, sizeof(FxSettings::amp)) ? (int)((off - amp) / sizeof(FxSettings::amp[0])) : 0;
+        for (int r = 0; r < kFxLockRows; ++r) {
+            const uint8_t* v = reinterpret_cast<const uint8_t*>(&fxValues(pj.fx, kFxLocks.view[r], part)[kFxLocks.index[r]]);
+            if ((size_t)(v - reinterpret_cast<const uint8_t*>(&pj)) != off) continue;
+            k = SongKnob{kFxLocks.id[r].unit, MoveKind::Fx, kFxLocks.id[r].index, (uint8_t)part};
+            return true;
+        }
+        return false;
+    }
+    if (in(w, sizeof(Ground::worlds))) {
+        const int s = (int)((off - w) / sizeof(WorldSetup)), i = (int)((off - w) % sizeof(WorldSetup)) - (int)offsetof(WorldSetup, knobs);
+        const UnitId type = pj.grounds[ground].worlds[s].type;
+        if (i < 0 || i > kKnobMischief || type == core::kNoUnit) return false;
+        k = SongKnob{type, MoveKind::World, (uint8_t)i, (uint8_t)s};
+        return true;
+    }
+    if (off == g + offsetof(Ground, rest)) { k = SongKnob{core::kNoUnit, MoveKind::Energy, 0, 0}; return true; }
+    return false;
+}
+
+// ---- what a knob's values are: its range, and whether it is a choice (it jumps). Main loop: a search of the tables.
+struct KnobRange { int16_t lo = 0, hi = 0; bool jumps = false, known = false; };
+DBOY_COLD inline KnobRange knobRange(const SongKnob& k, ParamsOf paramsOf) {
+    switch (k.kind) {
+        case MoveKind::Sound: case MoveKind::Colour: {
+            int n = 0;
+            const core::ParamDef* d = paramsOf ? paramsOf(k.kind == MoveKind::Colour ? core::unit::Colour : k.unit, &n) : nullptr;
+            if (!d || k.index >= n) return KnobRange{};
+            const core::Display s = d[k.index].show;
+            return KnobRange{d[k.index].lo, d[k.index].hi, s == core::Display::List || s == core::Display::Bank || s == core::Display::Sample, true};
+        }
+        case MoveKind::Listen: return KnobRange{(int16_t)lim::kDepth.lo, (int16_t)lim::kDepth.hi, false, true};
+        case MoveKind::Fx: {
+            const int row = fxLockRow(ParamId{k.unit, k.index});
+            if (row < 0) return KnobRange{};
+            const FxParamDef& d = fxDef(kFxLocks.view[row], kFxLocks.index[row]);
+            return KnobRange{0, (int16_t)fxMax(d), d.list != nullptr, true};
+        }
+        case MoveKind::World: return KnobRange{(int16_t)lim::kWorldKnob.lo, (int16_t)lim::kWorldKnob.hi, false, true};
+        case MoveKind::Energy: return KnobRange{EN_BREAK, EN_PEAK, true, true};
+        default: return KnobRange{};
+    }
+}
+
+// ---- the list (Project::moves), in moveKey order. Edits: the main loop, audio held.
+inline int moveFirst(const MoveList& l, uint64_t key) {   // the first at or after `key`
+    int lo = 0, hi = l.n;
+    while (lo < hi) {
+        const int mid = (lo + hi) / 2;
+        if (moveKey(l.v[mid]) < key) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo;
+}
+inline void movesCut(MoveList& l, int from, int to) {   // moves from..to-1 go
+    if (to <= from) return;
+    memmove((void*)&l.v[from], &l.v[to], sizeof(SongMove) * (size_t)(l.n - to));
+    l.n = (uint16_t)(l.n - (to - from));
+    memset((void*)&l.v[l.n], 0, sizeof(SongMove) * (size_t)(to - from));
+}
+// In its place; one of the same knob on the same step gives way. False: no room.
+inline bool moveSet(MoveList& l, const SongMove& m) {
+    const uint64_t key = moveKey(m);
+    const int at = moveFirst(l, key);
+    if (at < l.n && moveKey(l.v[at]) == key) { l.v[at] = m; return true; }
+    if (l.n >= cap::kSongMoves) return false;
+    memmove((void*)&l.v[at + 1], &l.v[at], sizeof(SongMove) * (size_t)(l.n - at));
+    l.v[at] = m;
+    ++l.n;
+    return true;
+}
+constexpr uint64_t slotKey(int slot) { return (uint64_t)slot << 56; }
+inline int movesFrom(const MoveList& l, int slot) { return moveFirst(l, slotKey(slot)); }   // where slot `slot`'s begin
+inline void movesSlotClear(MoveList& l, int slot) { movesCut(l, movesFrom(l, slot), movesFrom(l, slot + 1)); }
+inline void movesSlotIn(MoveList& l, int at) { for (int i = movesFrom(l, at); i < l.n; ++i) ++l.v[i].slot; }   // a slot goes in at `at`
+inline void movesSlotOut(MoveList& l, int at) {   // slot `at` goes, with its moves
+    movesSlotClear(l, at);
+    for (int i = movesFrom(l, at); i < l.n; ++i) --l.v[i].slot;
+}
+
+// Clamp the list to a valid one (Model.cpp's sanitize, after the row's): idempotent, and a valid list comes out byte-identical. A move in no slot
+// goes, and of two on one step the later stays. One past its slot's end, or of a kind or a unit this build lacks, is kept (as a change is).
+DBOY_COLD inline void sanitizeMoves(Project& pj, ParamsOf paramsOf) {
+    MoveList& l = pj.moves;
+    if (l.n > cap::kSongMoves) l.n = cap::kSongMoves;
+    int k = 0;
+    bool sorted = true;
+    KnobRange r;
+    SongKnob of{};
+    for (int i = 0; i < l.n; ++i) {
+        SongMove m = l.v[i];
+        if (m.slot >= pj.rowLen) continue;
+        if (i == 0 || !(knobOf(m) == of)) r = knobRange(of = knobOf(m), paramsOf);
+        if (r.known) m.value = (int16_t)clampTo((int)m.value, (int)r.lo, (int)r.hi);
+        if (k && moveKey(l.v[k - 1]) >= moveKey(m)) sorted = false;
+        l.v[k++] = m;
+    }
+    if (!sorted) {   // (a damaged file only.) A heap sort keeps no order between equals: the place in the file would decide, so the value does
+        const auto less = [](const SongMove& a, const SongMove& b) { return moveKey(a) != moveKey(b) ? moveKey(a) < moveKey(b) : a.value < b.value; };
+        std::make_heap(l.v, l.v + k, less);
+        std::sort_heap(l.v, l.v + k, less);
+        int n = 0;
+        for (int i = 0; i < k; ++i) {
+            if (n && moveKey(l.v[n - 1]) == moveKey(l.v[i])) --n;
+            l.v[n++] = l.v[i];
+        }
+        k = n;
+    }
+    memset((void*)&l.v[k], 0, sizeof(SongMove) * (size_t)(cap::kSongMoves - k));
+    l.n = (uint16_t)k;
+}
+
+// ---- what a knob is at a step
+// From `step` to the next one it goes from `from` to `to` in a line. `moved`: the slot has set it by now (else it is what it was when the slot began).
+struct KnobNow { int16_t from = 0, to = 0; bool moved = false; };
+inline KnobNow knobNow(const MoveList& l, int slot, const SongKnob& k, uint32_t step, bool jumps) {
+    KnobNow r;
+    const int next = moveFirst(l, moveKey(slot, k, step + 1));   // (a slot's last step is far below the key's 16 bits: Row.h)
+    if (!next) return r;
+    const SongMove& a = l.v[next - 1];
+    if (a.slot != slot || !(knobOf(a) == k)) return r;
+    r.moved = true;
+    r.from = r.to = a.value;
+    if (jumps || next >= l.n) return r;
+    const SongMove& b = l.v[next];
+    if (b.slot != slot || !(knobOf(b) == k)) return r;
+    const int32_t len = b.step - a.step, d = b.value - a.value;
+    const auto at = [&](uint32_t s) { return (int16_t)(a.value + d * (int32_t)(s - a.step) / len); };
+    r.from = at(step);
+    r.to = at(step + 1);
+    return r;
+}
+// What the slots before `slot` leave the knob at. False: none of them moves it.
+inline bool knobBefore(const MoveList& l, int slot, const SongKnob& k, int16_t& value) {
+    for (int s = slot - 1; s >= 0; --s) {
+        const int i = moveFirst(l, moveKey(s, k, 0xffff));   // (none is that far in)
+        if (i && l.v[i - 1].slot == s && knobOf(l.v[i - 1]) == k) { value = l.v[i - 1].value; return true; }
+    }
+    return false;
+}
+
+// ---- a take's knob turns (as Take, app/Take.h, is its changes): the value a knob reached on each step it was turned, until they are written
+// into the song together, thinned to what the ear needs. From the first turn in a slot to its end the knob is the hand's: what the song had there goes.
+class MoveTake {
+   public:
+    int count() const { return n_; }
+    void clear() { n_ = lost_ = 0; }
+    // The knob reached `value`, `step` steps into slot `slot`. (Full: this one is not kept; write() counts it.)
+    void turned(int slot, uint32_t step, const SongKnob& k, int value) {
+        const SongMove m = moveOf(slot, step, k, value);
+        for (int i = n_ - 1; i >= 0 && s_[i].slot == slot && s_[i].step == step; --i)
+            if (knobOf(s_[i]) == k) { s_[i].value = (int16_t)value; return; }
+        if (n_ == cap::kSongMoves) { ++lost_; return; }
+        s_[n_++] = m;
+    }
+    // Into `l`, a copy of the song's list (the caller puts it back with the audio held: one copy, however long the take), and the take is empty again.
+    // Returns how many had no room.
+    DBOY_COLD int write(const Project& pj, MoveList& l, ParamsOf paramsOf) {
+        std::sort(s_, s_ + n_, [](const SongMove& a, const SongMove& b) { return moveKey(a) < moveKey(b); });
+        int lost = lost_;
+        for (int i = 0; i < n_;) {
+            int end = i + 1;
+            while (end < n_ && s_[end].slot == s_[i].slot && knobOf(s_[end]) == knobOf(s_[i])) ++end;
+            if (s_[i].slot < pj.rowLen) lost += run(l, i, end, knobRange(knobOf(s_[i]), paramsOf));
+            i = end;
+        }
+        clear();
+        return lost;
+    }
+
+   private:
+    // One knob's turns in one slot. A line is drawn as far as it passes every turn within half a stop of a 128-stop knob; its ends are what is kept.
+    DBOY_COLD int run(MoveList& l, int from, int to, const KnobRange& r) {
+        const SongMove first = s_[from];
+        const SongKnob k = knobOf(first);
+        const KnobNow own = first.step ? knobNow(l, first.slot, k, first.step - 1u, r.jumps) : KnobNow{};   // the song's, on the step before
+        movesCut(l, moveFirst(l, moveKey(first)), moveFirst(l, moveKey(first.slot, k, 0xffff)));
+        int lost = 0;
+        const auto keep = [&](const SongMove& m) { lost += !moveSet(l, m); };
+        if (own.moved && !r.jumps) keep(moveOf(first.slot, first.step - 1u, k, own.from));   // and up to it as it was
+        const float tol = (float)(r.hi - r.lo) / 256.0f;   // count-ok: half a stop of 128
+        SongMove a = first, last = first;   // the line's start, and the last turn it reaches
+        float lo = 0, hi = 0;
+        bool open = false;
+        keep(a);
+        const auto turn = [&](const SongMove& m) {
+            if (r.jumps) { if (m.value != a.value) keep(a = m); return; }
+            for (;;) {
+                const float n = (float)(m.step - a.step), d = (float)(m.value - a.value);
+                if (!open || (d / n >= lo && d / n <= hi)) {
+                    const float l = (d - tol) / n, h = (d + tol) / n;
+                    lo = !open || l > lo ? l : lo;
+                    hi = !open || h < hi ? h : hi;
+                    open = true;
+                    last = m;
+                    return;
+                }
+                keep(a = last);
+                open = false;
+            }
+        };
+        for (int i = from + 1; i < to; ++i) {
+            const SongMove& m = s_[i];
+            if (m.step > s_[i - 1].step + 1) turn(moveOf(m.slot, m.step - 1u, k, s_[i - 1].value));   // it rested till here
+            turn(m);
+        }
+        if (open) keep(last);
+        return lost;
+    }
+
+    SongMove s_[cap::kSongMoves];
+    int n_ = 0, lost_ = 0;
+};
+
+}  // namespace app

@@ -1,5 +1,7 @@
 #include "audio/EngineLanes.h"
 
+#include "lean/LeanDsp.h"
+
 #include <string.h>
 
 #include "core/Cold.h"
@@ -14,6 +16,7 @@ namespace colour = engines::colour;
 void EngineLanes::init(float sampleRate, VoicePool* pool, const SharedTables* tables, const app::SampleLib* samples, uint32_t arenaBytes) {
     sr_ = sampleRate;
     pool_ = pool;
+    (void)lean::pdTables();   // built here: on the first note of PRISM's PD model it would be 2,049 sines in the audio interrupt
     uint32_t arena = arenaBytes;   // SDRAM per lane (C3: taken in init only), the most any registered engine asks for
     for (int i = 0; i < engines::count(); ++i) if (engines::at(i)->arenaBytes > arena) arena = engines::at(i)->arenaBytes;
     for (int i = 0; i <= kPreview; ++i) {

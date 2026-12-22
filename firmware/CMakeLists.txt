@@ -91,6 +91,14 @@ endif()
 # itcm_functions.ld (tools/gen_itcm.py) is INCLUDEd by the linker script: relink when it changes.
 add_executable(dboy_cathode.elf ${APP_SRCS} ${DSP_FX_SRCS} ${PLAT_SRCS} ${HAL_SRCS} ${FATFS_SRCS} ${PLAT}/Startup/startup_stm32h723zgtx.s)
 
+# the commit, in NEMDIAG.TXT and CRASH.TXT (src/board/BuildId.h)
+set(_build_id ${CMAKE_CURRENT_BINARY_DIR}/BuildId.cpp)
+add_custom_target(build_id BYPRODUCTS ${_build_id}
+    COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_CURRENT_SOURCE_DIR}/.. -DOUT=${_build_id} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/build_id.cmake)
+set_source_files_properties(${_build_id} PROPERTIES GENERATED TRUE)
+target_sources(dboy_cathode.elf PRIVATE ${_build_id})
+add_dependencies(dboy_cathode.elf build_id)
+
 target_include_directories(dboy_cathode.elf PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${PLAT}/Inc

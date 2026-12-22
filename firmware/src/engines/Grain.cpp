@@ -150,7 +150,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx& ct
     v.len = (int32_t)P.item->length;
     v.ratio = (float)P.item->rate * P.invSr;
     v.pitch = ((float)(ev.note >= 0 ? ev.note - 60 : 0) + (float)ev.detune * 0.01f) * (1.0f / 12.0f);
-    v.vel = (float)ev.vel * (1.0f / 127.0f);
+    v.vel = dsp::velGain(ev.vel);
     v.rng = dsp::laneSeed(ev.lane, ev.note);   // the same cloud every hit; another for each note of a chord
     v.next = 0.0f;
     v.scan = 0.0f;
