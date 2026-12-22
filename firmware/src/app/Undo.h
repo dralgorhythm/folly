@@ -321,7 +321,18 @@ private:
         at_ = kDone;
         if (stamp() == seenAt_) wide_ = lateLook_ = false;
     }
-    void take(size_t from, size_t to, bool rest) {
+    void take(size_t from, size_t to, bool rest) {   // but the knobs the song holds: they go home by themselves, and what UNDO knows is home
+        const KnobLog& log = tp_.knobs;
+        for (int i = 0; i < log.n; ++i) {
+            const HeldKnob h = log.k[i];
+            if (h.off + h.wide <= from || h.off >= to || valueAt(heldAt(pj_, h), h.wide) != h.last) continue;
+            if (h.off > from) take(from, h.off, rest);
+            if (h.off + h.wide < to) take(h.off + h.wide, to, rest);
+            return;
+        }
+        compare(from, to, rest);
+    }
+    void compare(size_t from, size_t to, bool rest) {
         if (!own_ && !j_.open()) {   // it follows from the last gesture: it goes back with that one
             if (j_.same(from, to)) return;
             if (!j_.reopen()) { j_.absorb(from, to); return; }

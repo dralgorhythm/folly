@@ -70,6 +70,8 @@
     X(RecWaits, "REC WAITS FOR PLAY")                       \
     X(TapsNotKept, "TAPS ARE NOT KEPT")                     \
     X(KitNotKept, "KIT IS NOT KEPT")                        \
+    X(KnobNotKept, "KNOB IS NOT KEPT")                      \
+    X(SongKnobsFull, "SONG KNOBS ARE FULL")                 \
     X(ChangesKept, "# CHANGES KEPT")                        \
     X(SongMade, "SONG MADE: # SLOTS")                       \
     X(SongFullLost, "SONG FULL: # LOST")                    \
@@ -287,7 +289,7 @@
 
 namespace app {
 
-enum class Toast : uint8_t {
+enum class Toast : uint16_t {
 #define FOLLY_TOAST_ID(id, text) id,
     FOLLY_TOASTS(FOLLY_TOAST_ID) FOLLY_ERRORS(FOLLY_TOAST_ID)
 #undef FOLLY_TOAST_ID

@@ -248,6 +248,22 @@ class CardTable {
             }
         moved = (uint8_t)(moved + 1);
     }
+    // The value at `at` becomes `v` under the cards: their offsets come off, and go on again from there as far as its range lets them.
+    DBOY_COLD void setUnder(Project& pj, void* at, int wide, int v, int lo, int hi, Overlay* over) {
+        const auto put = [&](int d) { return over ? over->add(at, wide, d, lo, hi) : addTo(at, wide, d, lo, hi); };
+        const int sum = any() ? added(pj, at) : 0;
+        put(v - (over ? over->home(at, wide) : valueAt(at, wide)));
+        if (!sum) return;
+        for (CardOnTable& t : t_)
+            for (int i = 0; i < t.n; ++i) {
+                CardMove& m = t.moves[i];
+                if (!continuous(m.what) || spotOf(pj, pj.grounds[t.ground], m).at != at) continue;
+                const int d = m.did;
+                m.did = 0;
+                add(pj, pj.grounds[t.ground], m, d, over);
+            }
+        moved = (uint8_t)(moved + 1);
+    }
     // How much the cards have added to the value at `at`
     int added(Project& pj, const void* at) const {
         int d = 0;

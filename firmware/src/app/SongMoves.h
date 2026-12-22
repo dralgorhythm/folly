@@ -222,7 +222,11 @@ inline bool knobBefore(const MoveList& l, int slot, const SongKnob& k, int16_t& 
 // into the song together, thinned to what the ear needs. From the first turn in a slot to its end the knob is the hand's: what the song had there goes.
 class MoveTake {
    public:
-    int count() const { return n_; }
+    int count() const { return n_ + lost_; }
+    uint32_t lastIn(int slot) const { return n_ && s_[n_ - 1].slot == slot ? s_[n_ - 1].step : 0; }   // the step of the last turn, if it was in `slot`
+    template <class Fn>
+    void each(int slot, Fn&& fn) const { for (int i = 0; i < n_; ++i) if (s_[i].slot == slot) fn(knobOf(s_[i])); }   // its knobs, some more than once
+    int runs() const { return runs_; }   // the knobs write() found turned, one for each slot they were turned in
     void clear() { n_ = lost_ = 0; }
     // The knob reached `value`, `step` steps into slot `slot`. (Full: this one is not kept; write() counts it.)
     void turned(int slot, uint32_t step, const SongKnob& k, int value) {
@@ -237,10 +241,12 @@ class MoveTake {
     DBOY_COLD int write(const Project& pj, MoveList& l, ParamsOf paramsOf) {
         std::sort(s_, s_ + n_, [](const SongMove& a, const SongMove& b) { return moveKey(a) < moveKey(b); });
         int lost = lost_;
+        runs_ = 0;
         for (int i = 0; i < n_;) {
             int end = i + 1;
             while (end < n_ && s_[end].slot == s_[i].slot && knobOf(s_[end]) == knobOf(s_[i])) ++end;
             if (s_[i].slot < pj.rowLen) lost += run(l, i, end, knobRange(knobOf(s_[i]), paramsOf));
+            ++runs_;
             i = end;
         }
         clear();
@@ -288,7 +294,7 @@ class MoveTake {
     }
 
     SongMove s_[cap::kSongMoves];
-    int n_ = 0, lost_ = 0;
+    int n_ = 0, lost_ = 0, runs_ = 0;
 };
 
 }  // namespace app

@@ -258,12 +258,13 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     landings_.take(tp_.landings);   // (a change posted in this block can land on a step in it)
     if (landings_.waiting()) tempEarly(end);
     if (performers_.gliding()) performers_.glide(clock_);
+    if (performers_.knobs().gliding() && running_) performers_.knobs().glide((float)(((double)clock_ - ticks_.sampleOfStep((uint32_t)tp_.gstep)) / stepSamples()), performers_);
     if (running_ && tp_.playGen != gen_) {   // STOP and PLAY again between two blocks: the old run ends here
         dropStarts();
         running_ = false;
         ending_ = false;
         land(0, 0, true);   // what waited for this run's bar line lands now, before the new run
-        if (rowOn_) { rowLeave(0); rowOn_ = false; }
+        if (rowOn_ || tp_.knobs.n) { rowLeave(0); rowOn_ = false; }
     }
     if (!tp_.playing) {
         readTempo();
@@ -271,7 +272,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         if (running_) { dropStarts(); running_ = false; ending_ = false; tp_.shownStep = -1; }
         if (drops_ != tp_.drops) { drops_ = tp_.drops; landings_ = Landings(); performers_.drop(); }   // (they were another song's)
         land(0, 0, true);   // stopped: nothing waits for a bar line that will not come
-        if (rowOn_) { rowLeave(0); rowOn_ = false; }   // (after what the hand had posted: a mute flipped by hand stays as the hand left it)
+        if (rowOn_ || tp_.knobs.n) { rowLeave(0); rowOn_ = false; }   // (after what the hand had posted: a mute flipped by hand stays as the hand left it)
         if (performers_.gliding()) performers_.glidesEnd();
         tp_.energy = ground().rest;
         deliver(end, nowMs);
@@ -831,7 +832,7 @@ DBOY_COLD void Sequencer::take(core::Tick t, const core::Landing& l) {
 
 // ---- the song row (app/Row.h). The same landings a hand posts, from the slot playing; the Ground's wrap asks the row what plays next.
 DBOY_COLD void Sequencer::rowStart() {
-    rowAside_ = false;
+    rowAside_ = tp_.songAside = false;
     rowOn_ = tp_.songPlaying && pj_.rowLen > 0;
     if (!rowOn_) { tp_.songPlaying = 0; return; }   // (no row: PLAY loops the Ground on show, and the panel is told)
     const int s = tp_.startRow >= 0 && tp_.startRow < pj_.rowLen ? tp_.startRow : 0;
@@ -854,7 +855,13 @@ bool Sequencer::tookIt(const core::Landing& l) const {
 }
 DBOY_COLD void Sequencer::rowStep(core::Tick t, uint32_t place) {
     if (rowAside_ || row_.slot >= pj_.rowLen) return;
-    if (rowEnters_) rowEnter(t);
+    if (rowEnters_ || row_.slot != knobSlot_) {
+        const bool fresh = rowEnters_;
+        if (fresh) rowEnter(t);
+        performers_.knobs().enter(row_.slot, fresh, performers_);
+        knobSlot_ = row_.slot;
+    }
+    if (tp_.knobs.n) performers_.knobs().line(row_.slot, rowPlace(pj_, row_, place), performers_);
     rowDue(pj_, row_, place, [&](const core::Landing& l) { if (!tookIt(l)) landOne(t, l, true); });
     took_ = 0;
 }
@@ -902,6 +909,7 @@ DBOY_COLD void Sequencer::kitLand(core::Tick t, const core::Landing& l) {
     KitSwapLog& k = tp_.kit;
     if (k.staged && (uint8_t)l.v == k.posted) {
         k.engineLanes = landKit(pj_, tp_, *k.staged);
+        performers_.knobs().kitLanded();
         performers_.drop();   // (what glided was the old kit's)
         tp_.landed = tp_.landed + 1;
         probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
@@ -1097,7 +1105,7 @@ DBOY_COLD bool Sequencer::patternEnd() {
         else next = rowWrap(pj_, row_);
         tp_.jumpTo = -1;
         const bool back = rowAside_;
-        rowAside_ = false;
+        rowAside_ = tp_.songAside = false;
         if (next == kRowEnds) return false;
         if (jumped || row_.slot < slot || (row_.slot == slot && row_.pass <= pass)) {   // (a jump, or round again)
             rowEnters_ = true;
@@ -1113,7 +1121,7 @@ DBOY_COLD bool Sequencer::patternEnd() {
         return true;
     }
     if (rowOn_ && rowFill_) landOne(core::tickOf((uint32_t)(tp_.gstep + 1), 0), core::Landing{core::LandKind::Fill, core::LandGrid::Step, FH_NONE, 0, 0}, true);   // (the hand's Ground is not the song's to fill)
-    rowAside_ = rowOn_;   // (with the row on, a queued Ground is the hand's: it plays once and the row waits)
+    rowAside_ = tp_.songAside = rowOn_;   // (with the row on, a queued Ground is the hand's: it plays once and the row waits)
     groundPass_ = tp_.nextPat >= 0 ? 0 : groundPass_ + 1;   // a Ground that lands starts its passes again (COND_FIRST, A of B)
     if (tp_.nextPat >= 0) {
         tp_.pat = (uint8_t)tp_.nextPat;
@@ -1129,6 +1137,7 @@ DBOY_COLD void Sequencer::draftNext() {
     RowSlot& last = d.slots[d.n - 1];
     if (last.ground == tp_.pat && last.times < lim::kRowTimes.hi) { ++last.times; return; }
     if (d.n == cap::kRowSlots) { d.full = 1; d.on = 0; return; }
+    performers_.knobs().groundOver(performers_);   // (as it will when it plays back)
     d.slots[d.n] = RowSlot{tp_.pat, 1, 0, 0};
     d.n = (uint8_t)(d.n + 1);   // (the slot before its count: the panel draws them)
 }

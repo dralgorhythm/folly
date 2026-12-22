@@ -380,7 +380,8 @@ class Temp {
         for (int i = 0; i < log_.n; ++i) if (log_.e[i].off == off) return true;
         return false;
     }
-    static uint32_t guardHash(const Project& pj, int gi, uint32_t samplers) {
+   public:
+    static uint32_t guardHash(const Project& pj, int gi, uint32_t samplers) {   // of what a turn TEMP takes never changes
         const uint8_t* p = reinterpret_cast<const uint8_t*>(&pj);
         uint32_t h = 2166136261u;
         tempRanges(gi, [](size_t, size_t, int, bool) {}, [&](size_t off, size_t len) {
@@ -388,6 +389,7 @@ class Temp {
         }, samplers);
         return h;
     }
+   private:
     // A world knob of slot `s` moved: its home copy plays the knobs as they were (the first time), and a slot that hears a lane of `s` is shadowed
     // with it, so what it hears is the home copy's on the home side (C2 coupling order: only a later slot hears an earlier one).
     void shadow(const Project& pj, int gi, int s, uint32_t at, int home) {

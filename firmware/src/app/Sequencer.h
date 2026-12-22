@@ -364,6 +364,7 @@ class Sequencer {
     RowCursor row_;
     bool rowOn_ = false, rowAside_ = false;
     bool rowEnters_ = false;   // PLAY, a jump, or round again: rowEnter at the next step line
+    uint8_t knobSlot_ = 0;     // the slot whose knob moves are held
     bool rowFill_ = false;     // FILL is down and the row holds it
     void rowStart();                              // PLAY: the slot to start from (Transport::startRow), its Ground
     void draftNext();   // Transport::draft, at a wrap

@@ -7,6 +7,7 @@
 #include "app/Cell.h"
 #include "app/Panel.h"
 #include "app/ProjectMark.h"
+#include "app/KnobHand.h"
 #include "app/Take.h"
 #include "app/Temp.h"
 #include "app/UiFrameState.h"
@@ -61,6 +62,7 @@ class Ui : public Panel, public ViewSource {
     bool taking() const { return recOn() && tp_.playing && songOn(); }   // the song plays: what lands goes into it, and no step is written (design 13.1)
     bool songOn() const { return tp_.songPlaying || tp_.draft.on; }   // the song plays, or is being made by playing it (SongDraft)
     const SongDraft* draft() const { return tp_.draft.on ? &tp_.draft : nullptr; }
+    const MoveTake& takeMoves() const { return hand_.moves; }   // and of knob turns
     const Take& take() const { return take_; }   // what the take has that the song has not yet
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
     bool deckHeld() const { return deckDown_; }      // DECK held: the lane keys type Grounds into the song (design 13.1)
@@ -202,6 +204,13 @@ class Ui : public Panel, public ViewSource {
     bool post(core::Landing l, bool rec);
     void takeTick();
     void writeTake();
+    KnobHand hand_{pj_, tp_};      // the knobs turned while the song plays, and the take's moves of them
+    MoveList movesNext_;           // the song's list with the take in it, before it goes in
+    uint8_t seenKnobs_ = 0;        // KnobLog::moved, as last drawn
+    uint8_t seenFull_ = 0;
+    bool takeHas() const { return take_.count() || hand_.moves.count(); }
+    int putRow();                  // its slots and changes (audio held)
+    int16_t wasHeld_[cap::kSongKnobs] = {};   // (songHomes)
     int putTake();                 // the take into the project, no gesture; how many changes had no room
     uint16_t draftStep_ = 0;       // Transport::pstep as the run last had it: where a STOP cut the song being made
     uint8_t takeSlots_ = 0;        // slots a song made by playing it got, until the panel has said so
@@ -307,6 +316,7 @@ class Ui : public Panel, public ViewSource {
     HomeBar homes_[cap::kTempEdits];
     int homeCount_ = 0;
     const HomeBar* homeOf(const Bind& b) const;
+    void songHomes(const Bind b[8], float home[8]) const;   // the same for the knobs the song holds   // count-ok: the eight knobs
     float homeBar(const Bind& b) const;   // where a knob that is away from home goes back to, as its bar shows it; < 0: it is home
     void gestures(UiFrameState& f) const;
     void toldLane(const Undo::Tag& t, bool again, const uint32_t* before);   // UNDO's words, and the one lane it changed lit

@@ -88,7 +88,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     int rollX = rollW <= kW ? kX : kWidth / 2 - kSheetW / 2 - cur * kSheetW;
     if (rollW > kW) rollX = clampi(rollX, kX + kW - rollW, kX);
     uint32_t at = 0;
-    int ev = 0;
+    int ev = 0, mv = 0;
     for (int s = 0; s < n; ++s) {
         const app::RowSlot& sl = row[s];
         const Ground& g = pj.grounds[sl.ground];
@@ -122,7 +122,16 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         for (; ev < pj.nRowEvents && pj.rowEvents[ev].slot <= s; ++ev) mark(pj.rowEvents[ev], kAmber, kWarn);
         for (int i = 0; i < ui.take().count(); ++i) mark(ui.take().at(i), kWarn, kWarn);   // the take's, as they land
         at += steps;
+        uint32_t lanes = 0;   // the lanes with a knob that moves in this slot; past them, the mix's, the effects', the worlds' and ENERGY's
+        const auto moves = [&](const app::SongKnob& k) {
+            const bool lane = k.kind == app::MoveKind::Sound || k.kind == app::MoveKind::Colour || k.kind == app::MoveKind::Listen;
+            lanes |= 1u << (lane && k.at < cap::kLanes ? k.at : cap::kLanes);
+        };
+        for (; mv < pj.moves.n && pj.moves.v[mv].slot <= s; ++mv) moves(app::knobOf(pj.moves.v[mv]));
+        ui.takeMoves().each(s, moves);
         if (!seen) continue;
+        for (int l = 0; l <= cap::kLanes; ++l)   // a tab on the sheet's edge, by the lane's row of holes
+            if (lanes >> l & 1) cv.fill(x + kSheetW - 7, kGridY + l * kRowH + (kRowH - kHole) / 2, 5, l < cap::kLanes ? kHole : 6, l < cap::kLanes ? kPartHex[l] : kCardInk, 255, 2);
         if (s == cur) cv.stroke(x + 1, kSheetY - 2, kSheetW - 3, kSheetH + 4, 4, acc, false, 255, 4);
         t.clear();
         t.add("GROUND ").num(sl.ground + 1);
