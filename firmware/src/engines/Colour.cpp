@@ -32,13 +32,18 @@ inline float flush(float x) { return fabsf(x) < 1e-20f ? 0.0f : x; }
 namespace {
 constexpr uint32_t bit(Param q) { return 1u << q; }
 constexpr uint32_t kFilterGroup = bit(FILTER) | bit(ENV), kGainGroup = bit(LEVEL) | bit(PAN);
+bool filterRuns(const int16_t* v) { return v[FILTER] < -kDeadZone || v[FILTER] > kDeadZone; }
+uint8_t partsOf(const int16_t* v) {   // the parts these values run (Part bits): all that a lane's cost depends on
+    const bool filterOn = filterRuns(v);
+    return (uint8_t)((filterOn ? kFilter : 0) | (filterOn && v[ENV] != 0 ? kFilterEnv : 0) | (v[DRIVE] > 0 ? kDrive : 0) | (v[BITS] > 0 ? kBits : 0) |
+                     (v[RATE] > 0 ? kRate : 0));
+}
 void groups(const int16_t* v, float sr, uint32_t moved, Patch& p) {
     const int f = v[FILTER];
-    const bool filterOn = f < -kDeadZone || f > kDeadZone;
     if (moved & kFilterGroup) {
         p.mode = f < 0 ? 0 : 2;
         if (moved & bit(FILTER)) p.cutoffHz = f < 0 ? 20000.0f * powf(2.0f, 10.0f * (float)f * 0.001f) : 20.0f * powf(2.0f, 10.0f * (float)f * 0.001f);
-        p.envOct = filterOn ? 5.0f * (float)v[ENV] * 0.001f : 0.0f;
+        p.envOct = filterRuns(v) ? 5.0f * (float)v[ENV] * 0.001f : 0.0f;
     }
     if (moved & bit(RESO)) p.q = 0.7071f * powf(2.0f, 4.0f * (float)v[RESO] * 0.001f);
     if (moved & bit(ENV_DECAY)) p.envK = expf(-6.9f * (float)kCtl / ((float)v[ENV_DECAY] * 0.001f * sr));   // per control block, -60 dB over ENV DECAY
@@ -53,8 +58,7 @@ void groups(const int16_t* v, float sr, uint32_t moved, Patch& p) {
         p.bitInv = 1.0f / p.bitScale;
     }
     if (moved & bit(RATE)) p.rate = powf(2.0f, -6.0f * (float)v[RATE] * 0.001f);
-    p.parts = (uint8_t)((filterOn ? kFilter : 0) | (filterOn && p.envOct != 0.0f ? kFilterEnv : 0) | (d > 0.0f ? kDrive : 0) |
-                        (v[BITS] > 0 ? kBits : 0) | (v[RATE] > 0 ? kRate : 0));
+    p.parts = partsOf(v);
     if (moved & kGainGroup) {
         const float g = v[LEVEL] <= -600 ? 0.0f : v[LEVEL] == 0 ? 1.0f : powf(10.0f, (float)v[LEVEL] * 0.005f);   // (0 dB is exactly 1, and no libm)
         const float pan = (float)v[PAN] * 0.001f;
@@ -75,8 +79,8 @@ void compile(const int16_t* v, float sr, Patch& p) {
 void lay(const int16_t* v, uint32_t moved, float sr, Patch& p) { groups(v, sr, moved, p); }
 
 float costOf(const int16_t* v, uint16_t mask) {
-    Patch p;
-    compile(v, 44100.0f, p);   // (the parts that run do not depend on the rate)
+    Patch p{};
+    p.parts = partsOf(v);   // (no compile: the governor asks for every rung of every lane when a card moves them all)
     shed(p, mask);
     return cost(p);
 }

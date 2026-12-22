@@ -42,6 +42,7 @@ void Instrument::init(double sampleRate, Project& pj, Transport& tp, const Sampl
     tp_ = &tp;
     lib_ = &lib;
     res_.bind(pj);
+    syncAll_ = true;   // (what desc_ held was another project's)
     samplerPool_.init(cap::kSamplerVoices);   // the voices every sampler part and the audition draw from
     voicePool_.init(cap::kVoices);   // the voices every synth lane draws from (DTCM on the board)
     if (!lanes_) lanes_ = new EngineLanes;
@@ -271,7 +272,8 @@ void Instrument::syncParts() {
         if (!changed[i]) continue;
         seenAmp_[i] = amp;
         seenTrim_[i] = trim;
-        desc_[i] = partDesc(*pj_, i);
+        if (syncAll_ || (res_.dirty(i) & ~Resolver::kColourWords)) desc_[i] = partDesc(*pj_, i);
+        else recolourDesc(*pj_, i, desc_[i]);   // (a card can move every lane's filter in one block: ten patches not compiled only to cost the same)
         anyChanged = true;
     }
     const uint8_t fxMask = fxDesc(*pj_).fx;   // the shared effects in use
