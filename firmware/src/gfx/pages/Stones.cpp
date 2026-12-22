@@ -1,5 +1,8 @@
 #include "gfx/pages/Stones.h"
 
+#include <stdlib.h>
+static int runeTake() { static const int t = getenv("RUNE") ? atoi(getenv("RUNE")) : 1; return t; }
+
 #include "app/Harmony.h"
 #include "app/KeyMap.h"
 #include "app/PhraseBank.h"
@@ -90,7 +93,7 @@ struct Meadow {
     Shown shown;
     uint32_t lane, answer;  // the lane's colour, and its answer to FILL in it: bright while FILL lifts the lane
     uint8_t onFill;         // ... ER_ACCENT, ER_RATCHET
-    int twin;               // STRAY's
+    int twin;                // STRAY's
     int sky;                // the light goes no higher
     float where, stepMs, struck, hitMs;   // where the lane is (< 0: stopped), how long a step takes, the last hit's light and age
     int last = -1, next = -1;             // the stone that sounded and the one to come
@@ -123,7 +126,7 @@ struct Meadow {
         return nearest(wide * (256.0f / (float)(kBoulderW * art::kPx)) * (0.78f + 0.3f * near) * (0.5f + 0.5f * s.loud));
     }
     int rows(const StonesSeen::Stone& s, int size) const {
-        const float full = shown == Shown::Tune ? (16.0f + (s.pitch - seen.low) * 44.0f / (seen.high - seen.low > 1.0f ? seen.high - seen.low : 1.0f)) * 256.0f / (float)size : (float)kBoulderH;
+        const float full = shown == Shown::Tune ? (26.0f + (s.pitch - seen.low) * 36.0f / (seen.high - seen.low > 1.0f ? seen.high - seen.low : 1.0f)) * 256.0f / (float)size : (float)kBoulderH;
         return clampi(nearest(full * s.up), 1, shown == Shown::Tune ? kTall : kBoulderH);
     }
     int top(const StonesSeen::Stone& s) const {
@@ -139,55 +142,78 @@ struct Meadow {
         art::disc(cv, x, y, r, lane, alpha / 3, true);
         art::disc(cv, x, y, r * 2 / 3, lane, alpha / 2, true);
     }
-    // One stone at its foot. `fill`: how full of light it is, from the ground up; `light`: how brightly it shines, all of it
-    void draw(const StonesSeen::Stone& s, int x, int y, int size, uint32_t rune, float fill, float light) const {
+    // A rune on a stone, `x` its middle and `y` its foot: carved, and between `from` and `to` of its height (from the foot up) alight
+    struct Lit { float from = 0.0f, to = 0.0f, bright = 0.0f; };
+    void rune(const Figure& cut, int haloX, int haloY, int x, int y, int size, float awake, const Lit& lit) const {
+        const int px = art::kPx, w = (cut.w * size >> 8) * px, h = (cut.h * size >> 8) * px;
+        stand(cut, x, y, mix(lane, 0x32323e, nearest(255.0f * awake)), kWhite, size);
+        const int a = nearest(clampf(lit.from, 0.0f, 1.0f) * (float)h), b = nearest(clampf(lit.to, 0.0f, 1.0f) * (float)h);
+        if (b <= a || lit.bright < 0.03f) return;
+        const Figure halo = {(int16_t)haloX, (int16_t)haloY, cut.w, cut.h};
+        cv.pushClip(x - w, y - b, 2 * w, b - a);
+        stand(halo, x, y, lane, kWhite, size, nearest(150.0f * lit.bright));
+        stand(cut, x, y, mix(kWhite, lane, 150), kWhite, size, nearest(255.0f * lit.bright));
+        cv.popClip();
+        if (b < h && lit.from <= 0.0f) glow(x, y - b, 15, nearest(230.0f * lit.bright));   // where the light has got to
+        if (a > 0) glow(x, y - a, 15, nearest(230.0f * lit.bright));
+    }
+    // One stone at its foot, its rune on it, and all of it alight for a moment as it sounds
+    void draw(const StonesSeen::Stone& s, int x, int y, int size, float awake, const Lit& lit, float light, int marks, float done) const {
         const int px = art::kPx, n = rows(s, size);
         const int16_t k = s.shape & 3, h = (int16_t)n;
-        const Figure fig = shown != Shown::Tune ? Figure{(int16_t)(4 + 22 * k), 4, kBoulderW, h} : slim() ? Figure{(int16_t)(146 + 10 * k), 50, 8, h} : Figure{(int16_t)(4 + 17 * k), 50, 15, h};
-        const Figure full = {(int16_t)(fig.x + (shown != Shown::Tune ? 90 : slim() ? 42 : 70)), fig.y, fig.w, h};
+        const bool tune = shown == Shown::Tune;
+        const Figure fig = !tune ? Figure{(int16_t)(4 + 22 * k), 4, kBoulderW, h} : slim() ? Figure{(int16_t)(146 + 10 * k), 50, 8, h} : Figure{(int16_t)(4 + 17 * k), 50, 15, h};
+        const Figure full = {(int16_t)(fig.x + (!tune ? 90 : slim() ? 42 : 70)), fig.y, fig.w, h};
         const int w = (fig.w * size >> 8) * px, tall = (n * size >> 8) * px;
         cv.fill(x - w / 2 - px, y - 4, w + 3 * px, 3 * px, 0x080c10, 150, 4);
-        if (light > 0.0f) glow(x, shown == Shown::Tune ? y - tall + 8 * px : y - tall * 3 / 5, shown == Shown::Tune ? 57 : tall * 3 / 4, nearest(190.0f * light));
-        stand(fig, x, y, rune, kWhite, size);
-        if (const int up = nearest(fill * (float)tall); up > 0) {
-            cv.pushClip(x - w, y - up, 2 * w, up);
-            stand(full, x, y, mix(lane, kDark, 225), mix(kWhite, lane, 60), size);
-            cv.popClip();
+        if (light > 0.0f) glow(x, tune ? y - tall + 8 * px : y - tall * 3 / 5, tune ? 57 : tall * 3 / 4, nearest(190.0f * light));
+        stand(fig, x, y, lane, kWhite, size);
+        if (struck > 0.0f && light > 0.0f) stand(full, x, y, mix(kWhite, lane, nearest(120.0f * struck)), kWhite, size, nearest(200.0f * struck * struck));
+        if (!tune) { if (n > 34) rune({(int16_t)(188 + 16 * k), 4, 15, 26}, 256 + 16 * k, 4, x, y - (6 * size >> 8) * px, size, awake, lit); }
+        else if (marks) {   // one for each step it holds, as many as there is room for, the first at the top
+            const int fits = (n - 8) / 9, m = marks < fits ? marks : fits;
+            for (int q = 0; q < m; ++q) {
+                const float t = clampf(done * (float)m - (float)q, 0.0f, 1.0f);
+                const int g = (s.shape + q * 3) & 7;
+                rune({270, (int16_t)(34 + 10 * g), 9, 9}, 286, 34 + 10 * g, x, y - tall + (((7 + 9 * (q + 1)) * size >> 8) * px), size, awake * 0.6f + 0.4f, {0.0f, 1.0f, lit.bright * t});
+            }
+        } else if (n > 14) {
+            const int16_t rh = (int16_t)(n - 10 < 54 ? n - 10 : 54);
+            const int y1 = y - tall + ((7 + rh) * size >> 8) * px;
+            if (slim()) rune({(int16_t)(122 + 8 * k), 116, 7, rh}, 160 + 8 * k, 116, x, y1, size, awake, lit);
+            else rune({(int16_t)(4 + 14 * k), 116, 12, rh}, 60 + 14 * k, 116, x, y1, size, awake, lit);
         }
-        if (light > 0.0f) stand(full, x, y, mix(kWhite, lane, nearest(180.0f * struck)), kWhite, size, nearest(255.0f * clampf(light * 1.5f, 0.0f, 1.0f)));
         if (onFill & ER_ACCENT) cv.fill(x - w / 4, y - tall - 2 * px, w / 2, px, answer);
-    }
-    // How long a note holds: a line in the grass, and the light that runs along it. How lit its stone is meanwhile
-    float hold(const StonesSeen::Stone& s, bool sounded, int x, int y) const {
-        const int px = art::kPx;
-        const float held = clampf(s.holds, 0.25f, len());
-        int along = nearest(held * room()) - 4;
-        if (x + along > kLeft + kWide + 20) along = kLeft + kWide + 20 - x;
-        cv.fill(x, y - px, along, 2 * px, mix(lane, 0x1c3028, 120), 255, px);
-        if (!sounded || ago > held + 1.0f) return 0.0f;
-        const float left = ago < held ? 1.0f : held + 1.0f - ago;
-        const int run = nearest(clampf(ago / held, 0.0f, 1.0f) * (float)along);
-        cv.fill(x, y - 2 * px, run + 2 * px, 4 * px, lane, nearest(110.0f * left), 2 * px);
-        cv.fill(x, y - px, run + px, 2 * px, mix(kWhite, lane, 150), nearest(255.0f * left), px);
-        return left * 0.45f + (ago < held ? 0.55f * struck * struck : 0.0f);
     }
     void stoneAt(int i) const {
         const StonesSeen::Stone& s = seen.stone[i];
         const Spot p = at(s.at);
-        const float u = ago / gap, fill = i == next ? u : 0.0f;
+        const float u = ago / gap;
         int order = 0;   // how many come before it
         if (next >= 0) for (int k = next; k != i; k = (k + 1) % seen.count) ++order;
-        constexpr uint8_t kAwake[] = {255, 215, 170, 120};   // the next ones' runes wake in turn
-        const uint32_t rune = mix(lane, 0x5c5c6c, kAwake[order < 3 ? order : 3]);
+        constexpr float kAwake[] = {0.75f, 0.6f, 0.45f, 0.3f};   // the next ones' runes wake in turn
+        const float awake = next < 0 ? 0.6f : kAwake[order < 3 ? order : 3];
         if (twin) {
             const Spot t = shown == Shown::Ring ? at(s.at, 0.84f) : Spot{p.x + nearest(room() * 0.45f), p.y, 1.0f};
             const int h = (p.y - top(s)) / 2;
             cv.fill(t.x - 4, t.y - h, 9, h, lane, twin, 3);
         }
-        if (shown == Shown::Tune) { draw(s, p.x, p.y, size(s, 1.0f), rune, fill, hold(s, i == last, p.x, p.y)); return; }
-        const float light = i == last ? 0.25f * (1.0f - u) + 0.75f * struck * struck : 0.0f;
+        Lit lit;
+        const bool comes = i == next, sounded = i == last;
+        if (comes && gap > 0.0f) lit = {0.0f, u, 0.35f + 0.65f * u};
+        if (shown == Shown::Tune) {
+            const int take = runeTake();
+            const float held = clampf(s.holds, 0.25f, gap > 0.0f && sounded ? gap : len()), left = !sounded ? 0.0f : ago < held ? 1.0f : clampf(1.0f - (ago - held) * 0.7f, 0.0f, 1.0f), h = sounded ? clampf(ago / held, 0.0f, 1.0f) : 0.0f;
+            if (take == 2 || take == 3) lit = {};
+            if (sounded && !(comes && u > 0.5f)) lit = take == 1 ? Lit{0.0f, 1.0f, left} : take == 2 ? Lit{1.0f - h, 1.0f, left} : take == 3 ? Lit{0.0f, 1.0f, left} : Lit{0.0f, 1.0f - h, 1.0f};
+            const int marks = take == 3 ? clampi(nearest(s.holds), 1, 8) : 0;
+            draw(s, p.x, p.y, size(s, 1.0f), awake, lit, left > 0.0f ? 0.4f * left + 0.6f * struck * struck : 0.0f, marks, h);
+            return;
+        }
+        const float light = sounded ? 0.25f * (1.0f - u) + 0.75f * struck * struck : 0.0f;
+        if (sounded && !(comes && u > 0.5f)) lit = {0.0f, 1.0f, clampf(1.0f - u * 1.2f, 0.0f, 1.0f)};
         const int n = s.times ? s.times : 1, each = size(s, p.near) / (n > 2 ? 2 : 1);
-        for (int a = 0; a < n; ++a) draw(s, p.x + (2 * a - n + 1) * nearest(room()) / (2 * n), p.y, each, rune, fill, light);
+        for (int a = 0; a < n; ++a) draw(s, p.x + (2 * a - n + 1) * nearest(room()) / (2 * n), p.y, each, awake, lit, light, 0, 0.0f);
     }
     // FILL's ROLL: three small stones after a bar's last hit, outside the ring or before the row
     void rolls() const {
@@ -320,7 +346,7 @@ void drawStones(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const float at = plays ? (float)(f.tp.shownStep % ln.len) + (float)f.tp.stepPart * (1.0f / 256.0f) : 0.0f;
     const bool lifted = f.tp.fill || ui.transport().energy > g.rest;
     const uint32_t lane = kPartHex[li];
-    Meadow m{cv, views::backdropOf(core::unit::Transport + kCast), seen, !ph ? Shown::Ring : notes ? Shown::Tune : Shown::Row, lane, lifted ? kInk : mix(lane, kDark, 120), ln.energy,
+    Meadow m{cv, views::backdropOf(core::unit::Transport + kCast), seen, !ph ? Shown::Ring : notes ? Shown::Tune : Shown::Row, lane, lifted ? kInk : mix(lane, kDark, 120), lifted || (!ph && f.active == 3) ? ln.energy : (uint8_t)0,
              strayAlpha(ln, pj.sounds[li]), !ph ? 100 : chords ? 200 : 178, !plays ? -1.0f : ph ? fmodf((float)ln.rotate + at * rate, (float)n) : at, 15000.0f / ((float)(f.tp.bpm ? f.tp.bpm : 120) * rate),
              scenes::struckFor((float)f.hitAgeMs), (float)f.hitAgeMs};
     m.drawAll(f.turnMs);
