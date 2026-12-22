@@ -55,10 +55,11 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | View | Budget (tiles) | Today |
 |---|---:|---|
 | PLAY playhead | 70 | every lane's swatch lights and fades as it sounds, the embers flare a step at a time; mean 22; one tick per lane on its own track (U01b, HOME C), the lane pill's lit lane marks and the BAR capsule's beat (U05) |
-| PLAY worlds | 43 | swatches and embers as PLAY playhead, mean 12; the demo with every lane on: a mark a hit on the lanes the worlds play (B7) |
+| PLAY worlds | 42 | swatches and embers as PLAY playhead, mean 12; the demo with every lane on: a mark a hit on the lanes the worlds play (B7) |
 | STEP playhead | 24 | the BAR capsule's beat (U05) |
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
 | FILTER turn | 88 | PRISM's FILTER page while CUTOFF turns and the lane plays: the curve and its colour move (until 2026-12-22 this row measured HOME: the page it opened is gone) |
+| MIX pump | 60 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
 | COLOUR hits | 28 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
 | FX echoes | 16 | an echo lights as it sounds |
 | FX tail | 22 | the lit part of the reverb's tail moves away from the hit |
@@ -79,7 +80,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | WORLD fireflies | 21 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 45 | U04: a grain changes one dune; a toppling throws a dust puff; the hopper moves to the grain's site |
 | SOURCE world | 33 | the world's small face on the lane that plays it, and the lane's last pass |
-| SONG roll | 45 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
+| SONG roll | 44 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | LISTEN meters | 29 | four needles swinging the whole of their reach, and what each listens to moving under it |
 | HARMONY keys | 96 | nothing moves inside a bar; at a bar line with a new chord the pad, two panels and the keys do, once (mean 1) |
 | WORLD ringing | 26 | S03 Bell Tower: a row moves the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the lead itself is static |

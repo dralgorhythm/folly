@@ -74,6 +74,7 @@ const std::vector<View>& budgetViews() {
         }, [](Rig& r, int f) {
             for (int i = 0; i < 4; ++i) r.sv.listenNow[i] = (float)((f + i * 7) % 60) / 59.0f * (float)r.pj->sounds[0].listens[i].depth / 1000.0f;
         }},
+        {"MIX pump", [](Rig& r) { for (int i = 1; i < kSounds; ++i) r.sound(i).colour[engines::colour::DUCK] = 600; r.key(Key::Mixer); }, nullptr},   // nine faders pushed down by the kick
         // COLOUR and FX's two sends on a lane that plays: a bead rides the envelope back, the echoes and the tail light as they sound
         {"COLOUR hits", [](Rig& r) {
             namespace col = engines::colour;

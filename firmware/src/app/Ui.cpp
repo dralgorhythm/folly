@@ -223,6 +223,11 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.shownStep = tp_.shownStep;
     cells(f.cells);
     for (int i = 0; i < kSounds; ++i) f.voices[i] = activeVoices(i);
+    if (ps.mode == Mode::Mixer && tp_.playing) {   // fx/Duck.h's fall since its source last struck
+        const uint32_t at = tp_.hitAtMs[clampi(pj_.fx.comp[kFxDuckSource], 0, kLanes - 1)];
+        const float rel = (float)fxReal(fxDef(FX_COMP, kFxDuckRelease), pj_.fx.comp[kFxDuckRelease]);
+        if (at) f.duck = (float)fxReal(fxDef(FX_COMP, kFxDuckDepth), pj_.fx.comp[kFxDuckDepth]) * 0.01f * expf(-(float)(clock_.nowMs() - at) / rel);
+    }
     if (ps.mode == Mode::Mixer)
         for (int i = 0; i < kSounds; ++i) f.level[i] = status_.laneLevel(i);
     if (ps.mode == Mode::Listen)

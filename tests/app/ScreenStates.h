@@ -332,6 +332,12 @@ inline const ScreenStateList& screenStates() {
              for (int i = 0; i < kSounds; ++i) r.sv.laneNow[i] = i == 9 ? 0.0f : 0.5f / (float)(1 << i);
              r.pj->sounds[1].mute = 1; r.ui->turn(1, -30); r.ui->turn(2, 40); r.ui->turn(3, 15);
              r.ui->keyDown(Key::Shift); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Shift); r.sv.now += 5000; r.ui->tick(); }},
+        {"mix_duck", [](Rig& r) {   // the kick struck 90 ms ago: the lanes that duck are on their way back up
+             const int16_t duck[] = {0, 0, 200, 0, 0, 350, 600, 1000, 0, 0};
+             for (int i = 0; i < kSounds; ++i) r.sound(i).colour[engines::colour::DUCK] = duck[i];
+             r.key(Key::Mixer);
+             r.struckLane(0, 90);
+         }},
         {"mute_held", [](Rig& r) { r.ui->keyDown(Key::Mute); r.sv.now += 50; r.ui->tick(); }},   // M held: the pill says what the lane keys do
         {"rec_waits", [](Rig& r) { r.key(Key::Rec); r.sv.now += 5000; r.ui->tick(); }},   // REC tapped while stopped: the pill says what it waits for
         {"rec", [](Rig& r) { r.sv.recOn = true; r.shiftKey(Key::Rec); r.key(Key::Rec); static std::vector<int16_t> take(66150); for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)(22000.0 * exp(-(double)(i % 22050) / 4000.0) * sin(i * 0.05)); r.sv.recNow.state = app::REC_TAKING; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 66150; r.sv.recNow.peak = 0.5f; r.sv.now += 100; r.ui->tick(); }},
@@ -605,7 +611,7 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
     fb.assign((size_t)gfx::kWidth * gfx::kHeight, 0);
     Rig r;
     setup(r);
-    if (name.rfind("picker", 0) != 0 && name != "tracker_toast" && name != "play_lit" && name != "colour_hit" && name != "fx-delay-echo" && name.rfind("prism", 0) != 0 && name.rfind("_body_play") == std::string::npos) r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; HOME lit reads its hits' ages; the picker's are part of the picture, PRISM's and the struck engines' faces read a note's age)
+    if (name.rfind("picker", 0) != 0 && name != "tracker_toast" && name != "play_lit" && name != "colour_hit" && name != "mix_duck" && name != "fx-delay-echo" && name.rfind("prism", 0) != 0 && name.rfind("_body_play") == std::string::npos) r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; HOME lit reads its hits' ages; the picker's are part of the picture, PRISM's and the struck engines' faces read a note's age)
     if (name == "toast") r.ui->say(Toast::LaneMuted, 1);
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();
