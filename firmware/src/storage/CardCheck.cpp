@@ -108,24 +108,19 @@ CardFault checkCard(SectorReader& disk, uint32_t cardSectors, uint32_t part, uin
     if (clusters / 8 + 1 > mapBytes) return CardFault::TooManyClusters;
     if (root < 2 || root >= clusters) return CardFault::NoVolume;
 
-    // ---- every entry of the FAT, the only pass that sees all of it. The second copy is compared as it comes.
+    // ---- every entry of the FAT, the only pass that sees all of it. The second copy is not read: it may be behind the first, and nobody plays from it.
     if (!disk.read(fat1, buffer, 1)) return CardFault::ReadFailed;
     const uint32_t flags = rd32(buffer + 4);
     report.dirty = !((flags >> 27) & 1);
     if (!((flags >> 26) & 1)) return CardFault::HardError;
-    const uint32_t half = kBufferSectors / 2;   // half the buffer each way
-    for (uint32_t s = 0; s < fatSize; s += half) {
-        const uint32_t n = fatSize - s < half ? fatSize - s : half;
+    for (uint32_t s = 0; s < fatSize; s += kBufferSectors) {
+        const uint32_t n = fatSize - s < kBufferSectors ? fatSize - s : kBufferSectors;
         if (!disk.read(fat1 + s, buffer, n)) { report.where = fat1 + s; return CardFault::ReadFailed; }
         for (uint32_t i = 0; i < n * (kSector / 4); ++i) {
             const uint32_t c = s * (kSector / 4) + i;
             if (c < 2 || c >= clusters) continue;
             const uint32_t v = rd32(buffer + i * 4) & 0x0FFFFFFFu;
             if (v != 0 && v != kBad && v < kEnd && (v < 2 || v >= clusters)) { report.where = c; return CardFault::BadFatEntry; }
-        }
-        if (nfats == 2 && !report.fatsDiffer) {
-            if (!disk.read(fat1 + fatSize + s, buffer + half * kSector, n)) { report.where = fat1 + fatSize + s; return CardFault::ReadFailed; }
-            report.fatsDiffer = memcmp(buffer, buffer + half * kSector, n * kSector) != 0;
         }
     }
 

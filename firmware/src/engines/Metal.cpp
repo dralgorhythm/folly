@@ -139,7 +139,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const bool restrike = v.active;
     const float last = v.last;
-    v = Voice{};
+    memset(static_cast<void*>(&v), 0, sizeof v);   // (in place: Voice{} is built on the stack and copied)
     v.pitchMul = ev.note >= 0 || ev.detune ? lean::fastExp2(((float)(ev.note >= 0 ? ev.note - 60 : 0) + (float)ev.detune * 0.01f) * (1.0f / 12.0f)) : 1.0f;   // detune: cents (design L22)
     setIncs(v, P, 0.0f, P.spread);
     setBands(v, P, 0.0f);
@@ -271,28 +271,16 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
     return alive;
 }
 
-// Voice units (1 u = one plain lean voice, 145 host instructions per voice-sample). Fitted to bench/engine_cost under callgrind, render only
-// (2026-12-19, host estimate: closed hat 0.87, cymbal 0.84, bell 0.88, cowbell 0.55 u; the M7 under QEMU counts 5,336 instructions per
-// 32-frame block for the 808 cluster, about the plain voice's 5,295), counting every band as if it sounded the whole
-// hit, so it is an upper bound. No board ratio yet (K3).
+// Voice units (1 u = one plain lean voice). Fitted to the M7's instructions (tests/qemu/costs.cpp). Both bands are always computed, so a
+// band turned down saves nothing.
 float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    float u = 0.30f + 0.06f * (float)P.n;   // the cluster, the mix, the noise, the voice
-    if (P.hpOn) u += 0.12f;
-    for (const BandPatch& b : P.b)
-        if (b.on) u += 0.14f;
-    return u;
+    return 0.27f + (P.wave == kTriangle ? 0.135f : 0.107f) * (float)P.n + (P.hpOn ? 0.09f : 0.0f);
 }
 
-// Rung 0: drop the quieter band when it is under a third of the louder. Rung 1: drop the high-pass (the bands still shape the cluster).
+// Rung 0: drop the high-pass (the bands still shape the cluster).
 void shed(void* patch, uint16_t mask) {
-    Patch& P = *static_cast<Patch*>(patch);
-    if ((mask & 1u) && P.b[0].on && P.b[1].on) {
-        BandPatch& q = P.b[0].level < P.b[1].level ? P.b[0] : P.b[1];
-        const BandPatch& o = &q == &P.b[0] ? P.b[1] : P.b[0];
-        if (q.level < o.level * (1.0f / 3.0f)) { q.on = 0; q.level = 0.0f; }
-    }
-    if (mask & 2u) P.hpOn = 0;
+    if (mask & 1u) static_cast<Patch*>(patch)->hpOn = 0;
 }
 
 float tail(const void* patch) { return static_cast<const Patch*>(patch)->tail; }

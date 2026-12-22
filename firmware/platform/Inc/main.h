@@ -45,13 +45,6 @@ extern "C" {
 /* USER CODE END EC */
 
 /* Exported macro ------------------------------------------------------------*/
-/* Preempt level (PRIORITYGROUP_2) of the IRQs the stock firmware put at level 0 beside the audio render (SDMMC2, FMC, TIM14, I2C4,
-   BDMA). At 0 a running handler of theirs delays the render by its whole length, and SDMMC2 wins ties. DBOY_NVIC_AUDIO_ALONE (CMake,
-   staged for the board) moves them to level 1 so the audio DMA/SPI3 IRQs sit alone at 0 (docs/HARDWARE_AUDIT.md section Audio, #69).
-   Set at the call sites so a runtime re-init (card remount, I2C4 recovery) keeps it. */
-/* A variable, not a constant, so a board session (board/Session.h) can choose it per run; it starts from the CMake option. */
-extern volatile uint32_t gPreemptBesideAudio;
-#define DBOY_PREEMPT_BESIDE_AUDIO gPreemptBesideAudio
 /* USER CODE BEGIN EM */
 
 /* USER CODE END EM */

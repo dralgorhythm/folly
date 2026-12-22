@@ -55,6 +55,7 @@ constexpr int kStarters       = 12;    // the deck's Starters (app/Starters.h): 
 constexpr int kRowSlots       = 32;    // slots in the song row (app/Model.h Project::row): a Ground and how many times (4 B each)
 constexpr int kRowEvents      = 128;   // changes the song row holds, placed in its slots (Project::rowEvents; 10 B each)
 constexpr int kSongMoves      = 1024;  // knob moves the song holds (app/SongMoves.h Project::moves; 10 B each): a sweep is two or three
+constexpr int kSongKnobs      = 16;    // knobs the song can hold at once (app/SongKnobs.h)
 constexpr int kHandSlots      = 10;    // cards in the hand: one per lane key (design L15)
 constexpr int kMintedCards    = 8;     // cards of its own a project holds (Project::minted, app/Mint.h): minted from what TEMP held
 constexpr int kMintFx         = 6;     // moves one minted card keeps (8 B each): a TEMP hold's first six a card can make

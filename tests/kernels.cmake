@@ -4,7 +4,7 @@
 foreach(_dir core worlds engines)
     file(GLOB _srcs CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/${_dir}/*.cpp)
     if(_dir STREQUAL "worlds" OR _dir STREQUAL "engines")   # a world's face and an engine's live graph draw through gfx::Canvas
-        list(APPEND _srcs ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/Canvas.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/fonts/Fonts.cpp)
+        list(APPEND _srcs ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/Canvas.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/fonts/Fonts.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/FontBits.cpp)
     endif()
     if(_dir STREQUAL "engines")   # PRISM's tests load card banks (the store's main-loop half; the engine reads through its inline Ref)
         list(APPEND _srcs ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/audio/WaveBanks.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/app/SampleLib.cpp)   # (and Grain plays the sample library)

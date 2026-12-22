@@ -3,7 +3,7 @@
 # the band's own favourites are the Korg MS-20 (rough, resonant: here the SOVIET filter), the Juno-106 (rounded, with a slow chorus), the Mellotron (tape strings, choir,
 # flute: here the string/choir/breath banks with the converter at 12 bits / 28 kHz and DRIFT), the Yamaha CS-80 (brass and chords); the Akai S1000 crunch (GRIT bits and
 # rate), a Space Echo (a dark, tempo-synced delay with a high-passed feedback) and a plate or hall behind it all. These are recreations from those notes, not studio settings.
-# Engine facts (docs/PATCH_MAP.md): the filter envelope decays with the amp decay and has no sustain; FINE is the detune; UNISON sits on the SUB page and acts on OSC 1; no
+# Engine facts (tests/ref/PATCH_MAP.md): the filter envelope decays with the amp decay and has no sustain; FINE is the detune; UNISON sits on the SUB page and acts on OSC 1; no
 # glide, no pitch envelope, no phaser; the LFO is free-running, its slowest rate is 0.2 Hz and LFO -> pitch stays under a semitone (vibrato, not sirens); WOW has no
 # counterpart (DRIFT does the slow instability); chord and pad patches keep voices at 3 with WIDTH 0 so the CPU budget does not trim them (the chorus makes them wide).
 # OSC 2's pitch is always written out. Levels start at the top (AMP LEVEL 127) and content/tools/calibrate_levels.py lowers the loud ones to the library's level.

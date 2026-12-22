@@ -8,17 +8,20 @@ namespace gfx {
 
 struct Glyph {       // 10 bytes: a face has under 64 KB of nibbles, and no code point past U+FFFF
     uint16_t cp;      // Unicode code point
-    uint16_t off;     // byte offset of the glyph's nibbles in Font::bits (two pixels per byte, low nibble first, rows of w)
+    uint16_t off;     // byte offset of the glyph's nibbles in the face's part of fontBits (two pixels per byte, low nibble first, rows of w)
     uint8_t w, h;     // ink box
     int8_t dx;        // ink box left, from the pen position
     int8_t top;       // ink box top, in rows below the top of the line (the line is ascent + descent tall)
     uint16_t adv16;   // advance, 1/16 px
 };
 
+// Every face's nibbles, unpacked (gfx/FontBits.h).
+extern const uint8_t* fontBits;
+
 struct Font {
     const Glyph* glyphs;
     uint16_t count;
-    const uint8_t* bits;
+    uint16_t at;      // where the face's nibbles begin in fontBits
     uint8_t ascent, descent;
     uint8_t size;     // the CSS font-size in px
 

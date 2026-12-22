@@ -6,7 +6,7 @@
 
 #include <vector>
 
-// Small helpers shared by the effect wrappers (docs/FX_ANALYSIS.md): the upstream classes do not smooth their mix or makeup, so every
+// Small helpers shared by the effect wrappers: the upstream classes do not smooth their mix or makeup, so every
 // level that a knob or a p-lock can move goes through a Smooth here; a step of any of them would click.
 namespace fx {
 

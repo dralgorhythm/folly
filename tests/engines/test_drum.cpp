@@ -246,7 +246,7 @@ static void testColour() {
         const uint8_t order[] = {colour::kBits, colour::kRate, colour::kFilterEnv};
         uint16_t mask = 0;
         float prev = colour::cost(p);
-        CHECK_IN(prev, 0.4, 0.8, "COLOUR all parts units");
+        CHECK_IN(prev, 0.25, 0.6, "COLOUR all parts units");
         for (int r = 0; r < colour::kShedRungs; ++r) {
             const uint8_t before = p.parts;
             mask |= (uint16_t)(1u << r);

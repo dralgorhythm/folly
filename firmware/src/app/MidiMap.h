@@ -3,7 +3,7 @@
 
 #include "app/Model.h"
 
-// Which lane a MIDI note is, in and out (docs/UI_CONCEPT.md, the PROJECT screen's MIDI view). A lane has a channel (or none) and a
+// Which lane a MIDI note is, in and out. A lane has a channel (or none) and a
 // trigger note. A lane alone on its channel is played by every note on it: a synth lane at the note's pitch, a sampler lane transposed
 // by the note's distance from its trigger note. On a channel several lanes share (drum lanes on 10), a note plays the lane whose trigger
 // note it is: a synth lane at its root, a sampler lane untransposed. Going out, a lane's notes are the same rule backwards.

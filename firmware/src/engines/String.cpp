@@ -2,6 +2,7 @@
 // reading (Jaffe and Smith's extensions: the pick-position comb, a loss filter, fractional delay for tuning), a tube as the loop with an
 // inverting reflection at half the length, the 4-point cubic Hermite (Catmull-Rom) interpolator, the lean voice's polynomials for every exp2 and
 // sine. Rings' string model (MIT, vendored) was read for reference only.
+#include "core/Cold.h"
 #include "engines/String.h"
 
 #include <math.h>
@@ -410,14 +411,13 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
     return alive;
 }
 
-// Voice units (1 u = one plain lean voice, 145 host instructions per voice-sample). Fitted to callgrind Ir of render, re-struck every 16th at
-// 140 BPM (2026-12-20, host: PLUCK 0.54, TUBE 400 0.69, both rungs 0.47, PIPE 0.77 with its 40 ms burst run twice by the comb): the loop
-// with one Hermite tap, the second tap, and the burst's share of a 16th. No board ratio yet (K3).
-float cost(const void* patch) {
+// Voice units (1 u = one plain lean voice). Fitted to the M7's instructions (tests/qemu/costs.cpp), re-struck every 16th: the loop with one
+// linear tap, the second tap, the Hermite reads, and the burst's share of the note.
+DBOY_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const bool two = P.taps > 1 && P.tube > 0.0f && P.tube < 1.0f;
-    const float burst = P.ex.noise > 0.0f ? lean::fclamp(P.burstN * P.invSr * 10.0f, 0.0f, 1.0f) : 0.0f;   // of a 100 ms 16th
-    return 0.45f + (two ? 0.16f : 0.0f) + (P.points == 4 ? 0.07f : 0.0f) + 0.6f * burst;
+    const float burst = P.ex.noise > 0.0f ? lean::fclamp(P.burstN * P.invSr * 25.0f, 0.0f, 1.0f) : 0.0f;   // 40 ms of it lasts a 16th with its tail
+    return 0.34f + (two ? 0.13f : 0.0f) + (P.points == 4 ? 0.07f : 0.0f) + 0.3f * burst;
 }
 
 // Rung 0: one tap (TUBE snaps to its nearer end). Rung 1: linear reads instead of Hermite. Both take hold at the next hit.

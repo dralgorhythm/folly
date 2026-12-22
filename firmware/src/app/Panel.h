@@ -183,6 +183,7 @@ class Panel {
         copyClean(pj_, tp_, engine_, card_.draft());
         return card_.draft();
     }
+    void copyGroundOn();   // the Ground on show into the next empty one, and there (playing: on its last bar)
     ToastCenter& toasts() { return toasts_; }
     int activeVoices(int part) const { return status_.activeVoices(part); }   // (the voice meters)
     bool slotInfo(int slot, SlotInfo& out) const { return cardSlots_.info(slot, out); }   // as last read: settle() reads the card first on PROJECT
@@ -200,6 +201,7 @@ class Panel {
     virtual void saveSlot() = 0;
     virtual void deleteSlot() = 0;
     virtual void exportSong() = 0;
+    virtual void playShow() = 0;            // the demo plays by itself until a key is touched (Ui::startShow); asks first
     virtual void playHand(int slot) = 0;    // the hand's card on `slot`: it lands, or lifts when it is down (on the bar; SHIFT now)
     virtual void openSaveMode() = 0;        // SAVE PRESET (SHIFT + OK on BROWSE or a sound page)
     virtual int browseCat() const = 0;      // the BROWSE category (SAVE borrows it for a new preset)

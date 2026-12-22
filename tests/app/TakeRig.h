@@ -101,6 +101,7 @@ inline std::string lines(const Project& pj) {
 
 void testUndoWhileRecording();
 void testNothingLost();
+void testPedal();
 void testPerformances();
 
 }  // namespace takerig

@@ -3,7 +3,7 @@
 
 #include "fx/FxUtil.h"
 
-// A small stereo chorus (docs/FX_ANALYSIS.md: 0.06 voice equivalents, 16 KB; upstream's own is 6 times dearer and has no DELAY knob):
+// A small stereo chorus (0.06 voice equivalents, 16 KB; upstream's own is 6 times dearer and has no DELAY knob):
 // one modulated delay line per channel, the right LFO a quarter to half a cycle behind the left (WIDTH), feedback, a tone low-pass on the
 // wet and a high-pass on the input. A shared send effect: 100% wet out.
 namespace fx {

@@ -33,6 +33,8 @@
     X(WaitingSync, "WAITING FOR SYNC")                      \
     X(StayingOn, "STAYING ON GROUND #")                      \
     X(PatternNext, "GROUND # AFTER #")                        \
+    X(ShowOn, "DEMO: ANY KEY ENDS")                  \
+    X(ShowOver, "@ IS BACK")                               \
     X(EndOfSong, "END OF SONG")                             \
     X(RowFull, "SONG IS FULL")                            \
     X(SlotAdded, "SLOT # ADDED")                            \
@@ -86,12 +88,15 @@
     X(RecWaits, "REC WAITS FOR PLAY")                       \
     X(TapsNotKept, "TAPS ARE NOT KEPT")                     \
     X(KitNotKept, "KIT IS NOT KEPT")                        \
+    X(KnobNotKept, "KNOB IS NOT KEPT")                      \
+    X(SongKnobsFull, "SONG KNOBS ARE FULL")                 \
     X(ChangesKept, "# CHANGES KEPT")                        \
     X(ChangesFellOff, "# CHANGES FELL OFF")                 \
     X(SongMade, "SONG MADE: # SLOTS")                       \
     X(SongFullLost, "SONG FULL: # LOST")                    \
     X(RecWritesThese, "REC WRITES THESE")                    \
     X(RecWritesSteps, "REC WRITES STEP LANES")              \
+    X(LaneOnSteps, "LANE # PLAYS STEPS")                    \
     X(RecDeviceOnly, "REC: DEVICE ONLY")                    \
     X(Recorder, "RECORDER")                                 \
     X(LanePlayedNothing, "LANE # PLAYED NOTHING")           \
@@ -126,6 +131,8 @@
     X(ChordsFrom, "CHORDS FROM @")                          \
     /* copy, paste, clear, undo */                          \
     X(PatternCopied, "GROUND # COPIED")                      \
+    X(CopiedOn, "COPIED TO GROUND #")                       \
+    X(NoEmptyGround, "NO GROUND IS EMPTY")                   \
     X(LaneCopied, "LANE # COPIED")                          \
     X(PastedToPattern, "PASTED TO GROUND #")                 \
     X(PastedToLane, "PASTED TO LANE #")                     \
@@ -162,7 +169,7 @@
     X(Resumed, "@ IS BACK")                                 \
     X(OlderSaveLoaded, "OLDER SAVE LOADED")                 \
     X(SamplesMissing, "SAMPLES MISSING: #")                 \
-    X(CathodeSoundsReset, "# CATHODE SOUNDS RESET")         \
+    X(OldSoundsConverted, "# OLD SOUNDS CONVERTED")         \
     X(SavedToSlot, "SAVED TO SLOT #")                       \
     X(OverwroteSlot, "OVERWROTE SLOT #")                    \
     X(SampleMemoryFull, "SAMPLE MEMORY FULL")               \
@@ -278,6 +285,7 @@
 // comes up, so it stays until the next press or turn, and it may name the key that gets past it: at most ten words and 48 characters. A key is
 // named by what is printed on it (app/KeyMap.h kCaps). A row belongs here only if it stays true until the player does something.
 #define FOLLY_ERRORS(X) \
+    X(ShowAgain, GLYPH_OK " AGAIN PLAYS THE DEMO") \
     X(AgainReplaces, GLYPH_SHIFT " + " GLYPH_OK " AGAIN REPLACES @") \
     X(NoEmptySlot, "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE") \
     X(NothingToPlay, "NOTHING TO PLAY YET: TOP F HAS SONGS") \

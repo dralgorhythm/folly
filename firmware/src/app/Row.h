@@ -189,6 +189,7 @@ inline void rowCopy(Project& to, const Project& from) {
     memcpy(to.row, from.row, sizeof to.row);
     memcpy(to.rowEvents, from.rowEvents, sizeof to.rowEvents);
     to.nRowEvents = from.nRowEvents;
+    memcpy((void*)&to.moves, &from.moves, sizeof to.moves);
     to.rowLen = from.rowLen;
     to.rowLoop = from.rowLoop;
 }

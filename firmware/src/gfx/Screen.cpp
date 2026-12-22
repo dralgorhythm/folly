@@ -241,7 +241,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
 
 // SHIFT held alone (C2, control clarity; Jordan's pick 2026-12-21: the screen names the keys, no sticker, L10): the panel's two key blocks as they sit,
 // each key with what is printed on it, what it is now (its page, or app/KeyMap.h nameOf) and, in amber, what SHIFT + it does on this page (KeyMap.h's SHIFT
-// rows). The order inside a block is the board's (docs/UI_CONCEPT.md section 1: a trio, a 3x3, a trio, then the block's odd key, at the outer corner).
+// rows). The order inside a block is the board's (a trio, a 3x3, a trio, then the block's odd key, at the outer corner).
 static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
     using namespace app::keymap;
     static constexpr Key kLeft[] = {Key::Stop, Key::Play, Key::Rec, Key::Add, Key::Up, Key::Clear, Key::Left, Key::Ok, Key::Right,
@@ -285,6 +285,27 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
     return at < n && hasScene(engine, pages[at]) ? views::backdropOf(engine) : nullptr;
 }
 
+// The toast: centred, 100 px above the bottom, over the frame the canvas holds, in place of the one that was there.
+void drawToast(Canvas& cv, const Ui& ui) {
+    cv.backToUnder();
+    const char* msg = ui.toast();
+    if (!msg) return;
+    Str<96> m;
+    m.add(msg);
+    upper(m);
+    const int w = Canvas::measure(F::kDisplay600_16, m.c_str(), kLs10), bw = w + 32;
+    int bx = 480 - bw / 2 > 4 ? 480 - bw / 2 : 4;
+    // 100 px above the bottom, except where that sits on what is being worked on: STEP and the sound pages put it under the top bar (their data starts lower
+    // or is a picture), PLAY on the half of the grid the selected lane is not in
+    const Mode md = ui.mode();
+    const bool mixTop = md == Mode::Mixer && bw <= 520;   // MIXER: top left, clear of its view tabs (its text runs to the bottom)
+    const bool lowRow = ui.tracker() && ui.trackerRow() % kTrackerRows >= 8;   // the tracker: as PLAY, on the half the cursor is not in
+    const int ty = ((md == Mode::Step && !ui.tracker()) || lowRow || md == Mode::Sound || md == Mode::World || mixTop || (md == Mode::Play && ui.sel() >= 5)) ? 96 : 403;
+    if (mixTop) bx = 16;
+    cv.fill(bx, ty, bw < kWidth - 8 ? bw : kWidth - 8, 37, accent(ui), 255, 4);
+    cv.text(F::kDisplay600_16, bx + 16, ty + 8, m.c_str(), kDark, Align::Left, kLs10, kWidth - 8 - 32);
+}
+
 void drawScreen(Canvas& cv, const Ui& ui) {
     UiFrameState f;   // what the interrupt moves, copied once: every part of this frame agrees
     ui.frame(f);
@@ -309,23 +330,8 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     if (f.hand) drawHand(cv, ui, f, acc);
     else if (f.shiftMap) drawShiftMap(cv, ui, acc);
     drawFrame(cv, ui, f, acc);
-    // the toast: centred, 100 px above the bottom
-    if (const char* msg = ui.toast()) {
-        Str<96> m;
-        m.add(msg);
-        upper(m);
-        const int w = Canvas::measure(F::kDisplay600_16, m.c_str(), kLs10), bw = w + 32;
-        int bx = 480 - bw / 2 > 4 ? 480 - bw / 2 : 4;
-        // 100 px above the bottom, except where that sits on what is being worked on: STEP and the sound pages put it under the top bar (their data starts lower
-        // or is a picture), PLAY on the half of the grid the selected lane is not in
-        const Mode md = ui.mode();
-        const bool mixTop = md == Mode::Mixer && bw <= 520;   // MIXER: top left, clear of its view tabs (its text runs to the bottom)
-        const bool lowRow = ui.tracker() && ui.trackerRow() % kTrackerRows >= 8;   // the tracker: as PLAY, on the half the cursor is not in
-        const int ty = ((md == Mode::Step && !ui.tracker()) || lowRow || md == Mode::Sound || md == Mode::World || mixTop || (md == Mode::Play && ui.sel() >= 5)) ? 96 : 403;
-        if (mixTop) bx = 16;
-        cv.fill(bx, ty, bw < kWidth - 8 ? bw : kWidth - 8, 37, acc, 255, 4);
-        cv.text(F::kDisplay600_16, bx + 16, ty + 8, m.c_str(), kDark, Align::Left, kLs10, kWidth - 8 - 32);
-    }
+    cv.keepUnder();
+    drawToast(cv, ui);
 }
 
 }  // namespace gfx
