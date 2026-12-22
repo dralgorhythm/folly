@@ -16,6 +16,7 @@ enum Channel : uint8_t { kFlag1, kFlag2, kFlag3, kFlag4, kChannels };
 constexpr int kMaxCars = 24;      // CARS 1..24 (at most half the road: past that the ring barely moves)
 constexpr int kMinRoad = 16, kMaxRoad = 64, kRoadStep = 8;   // ROAD in cells
 constexpr int kMaxLimit = 5;      // LIMIT 1..5 cells a step (the model's vmax; 5 is the original)
+constexpr int kSheepSteps = 4;    // one sheep on the road at a time: a step in, a step standing, off again
 constexpr int kMaxEvents = kChannels * cap::kHitsPerChannelPerStep;   // flag passes a step can sound
 
 // A car's velocity byte: the speed in the low bits, and what happened to it on the last step.
@@ -37,8 +38,8 @@ struct State {
     uint8_t  n;                  // cars on the road
     uint8_t  flags;              // SENSORS as last ticked
     uint8_t  nEv, nextEv;        // passes this step, and the next to sound
-    uint8_t  sheep;              // the car that last braked at random (Mischief), for the face
-    uint8_t  sheepAge;           // steps since (saturates)
+    uint8_t  sheepAt;            // the cell the last sheep stands in, just ahead of the car that braked at random for it (Mischief), for the face
+    uint8_t  sheepAge;           // steps since it stepped out (saturates); the next waits kSheepSteps
     uint8_t  wave[kChannels];    // ticks since each flag last waved (saturates), for the face
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Traffic state over the world cap");

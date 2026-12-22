@@ -77,6 +77,7 @@ class Ui : public Panel, public ViewSource {
     // What the C4 views copy (app/roles/ViewSource.h)
     bool worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const override;
     const WorldSetup& worldSetup(int slot) const override;
+    int worldLane(int slot, int channel) const override;
     bool worldChoosing(int& gives) const override;
     void frame(UiFrameState& f) const;   // the snapshot a frame is drawn from (after settle(); app/UiFrameState.h)
     // Where its value sits between its limits, 0..1, or below 0 if it has none. For a panel whose knobs have stops (the web version). `stop`: how far apart its values are on that

@@ -36,6 +36,8 @@ struct State {
     uint8_t  hitVel;
     uint8_t  hitAge;
     uint8_t  hop;       // ticks since MISCHIEF last kicked a bead (saturates): the crane hops
+    uint8_t  turnAge;   // ticks since gravity last turned (saturates), and by how many clicks: the face's arrow swings there
+    int8_t   turned;
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Tombola state over the world cap");
 
