@@ -57,6 +57,15 @@ inline int atHome(Project& pj, const HeldKnob& h, const CardTable& cards) {
 }
 constexpr bool ofGround(MoveKind k) { return k == MoveKind::World || k == MoveKind::Energy; }
 
+// Lane `lane` has another sound now: what the song would bring home there was the old one's. The caller holds the audio.
+DBOY_COLD inline void knobsVoidLane(KnobLog& log, int lane) {
+    for (int i = 0; i < log.n; ++i) {
+        if (!ofLaneSound(log.k[i].off, lane)) continue;
+        log.k[i--] = log.k[log.n - 1];
+        log.n = (uint8_t)(log.n - 1);
+    }
+}
+
 // Every held value home in `pj`, a copy or the project itself, TEMP home already; the cards go home with it. A value someone else wrote stays.
 DBOY_COLD inline void knobsHome(Project& pj, const KnobLog& log, CardTable& cards) {
     for (int i = 0; i < log.n; ++i) {
