@@ -105,6 +105,16 @@ static bool needGround(const app::Project& pj, const app::Ground& g) {
     return true;
 }
 
+// Every sample kit `k`'s lanes play. One that will not fit beside what plays is passed over (need() has said so): the kit lands without it.
+static bool needKit(const app::Kit& k) {
+    for (int l = 0; l < app::kLanes; ++l) {
+        if (!core::playsSample(k.sounds[l].engine)) continue;
+        const int i = k.sounds[l].params[0];
+        if (!need(i) && notFitting != i) return false;
+    }
+    return true;
+}
+
 // The samples the pattern on screen (and a queued one) needs, loaded before they are played: a lane moved to the sampler part, a
 // sample picked with a knob, a sample lock. Then those of the song that waits: what plays keeps its own (Card::makeHole keeps the project's).
 void loadNeededSamples() {
@@ -114,6 +124,9 @@ void loadNeededSamples() {
     for (int pi : pats)
         if (pi >= 0 && !needGround(*project, project->grounds[pi])) return;
     if (waiting && !waitingReady && needGround(*waiting, waiting->grounds[0])) waitingReady = true;
+    // then those of the kit the song's next slot plays on (app/KitSwap.h): staged by the main loop, which this is, so it does not change under the read
+    app::SongKitLog& sk = transport.songKit;
+    if (sk.fed != sk.asks && transport.kit.staged && needKit(*transport.kit.staged)) sk.fed = sk.asks;
 }
 
 void songWaits(const app::Project* pj) {
