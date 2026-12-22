@@ -272,7 +272,12 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         readTempo();
         tp_.extSteps = 0;   // (a clock's steps are for this run)
         if (running_) { dropStarts(); running_ = false; ending_ = false; tp_.shownStep = -1; }
-        if (drops_ != tp_.drops) { drops_ = tp_.drops; tp_.due = core::Landings(); performers_.drop(); }   // (they were another song's)
+        if (drops_ != tp_.drops) {   // (they were another song's, and so were the hits PRINT would keep)
+            drops_ = tp_.drops;
+            tp_.due = core::Landings();
+            performers_.drop();
+            if (ring_) ring_->restart();
+        }
         land(0, 0, true);   // stopped: nothing waits for a bar line that will not come
         if (rowOn_ || tp_.knobs.n) { rowLeave(0); rowKit(0, 0); rowOn_ = false; }   // (after what the hand had posted: a mute flipped by hand stays as the hand left it)
         if (performers_.gliding()) performers_.glidesEnd();

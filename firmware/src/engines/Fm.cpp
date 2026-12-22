@@ -129,7 +129,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const bool restrike = v.active;
     const float last = v.last;
-    v = Voice{};
+    memset(static_cast<void*>(&v), 0, sizeof v);   // (in place: Voice{} is built on the stack and copied)
     const float semis = ev.note >= 0 ? (float)(ev.note - 60) : 0.0f;
     v.pitchMul = lean::fastExp2((semis + (float)ev.detune * 0.01f) * (1.0f / 12.0f));   // detune: cents (design L22)
     v.ratio = P.ratio;

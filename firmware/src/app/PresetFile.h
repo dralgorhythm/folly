@@ -19,10 +19,9 @@
 // file when it is previewed or loaded. The index is a cache of the folder: it records a fingerprint of the folder's listing (names, sizes, dates),
 // and when that no longer matches (a file was added, replaced or removed) the firmware reads the files again and rewrites it.
 // One format for every engine (C06 #334, design section 16.3): version 2, 256 bytes, the engine's id and its values by ParamDef index, COLOUR, a
-// role. Version 1 (148 bytes, CATHODE only, a category instead of a role) is still read, and converted as it is read: its id is kept, its
-// category gives the role (app/Roles.h), and COLOUR is at its defaults. The DELAY and REVERB sends are what plays until COLOUR's own take over
+// role. Version 1 (148 bytes, CATHODE only) is not read since #368. The DELAY and REVERB sends are what plays until COLOUR's own take over
 // (X04 2b): loading a preset writes both (BrowseMode::load). The firmware
-// writes version 2 only. tools/prs.py makes and reads both. Every number is little endian. Everything read from the card is checked: a file
+// writes version 2 only. tools/prs.py reads both. Every number is little endian. Everything read from the card is checked: a file
 // that fails is skipped.
 namespace app {
 

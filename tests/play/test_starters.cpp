@@ -118,7 +118,7 @@ int main() {
         CHECK(factoryKitInto(s.kit, k) && !strcmp(k.name, kit->name), "%s: its kit builds whole", name);
         for (int l = 0; l < cap::kLanes; ++l) {
             CHECK((pj.sounds[l].engine != core::kNoUnit) == (l < kit->nSounds), "%s: lane %d has a sound only if the kit fills it", name, l + 1);
-            if (l < s.nLanes) k.sounds[l].colour[engines::colour::LEVEL] = s.level;   // the Starter's mix over its kit
+            if (l < s.nLanes) k.sounds[l].colour[engines::colour::LEVEL] = kStarterLanes[s.lane0 + l].level;   // the Starter's mix over its kit
             CHECK(!memcmp(pj.sounds[l].params, k.sounds[l].params, sizeof k.sounds[l].params) &&
                       !memcmp(pj.sounds[l].colour, k.sounds[l].colour, sizeof k.sounds[l].colour) && pj.sounds[l].voices == k.sounds[l].voices,
                   "%s: lane %d plays its kit's sound", name, l + 1);

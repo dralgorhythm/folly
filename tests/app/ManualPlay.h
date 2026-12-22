@@ -917,6 +917,17 @@ void readExport() {
     r.press("OK"); r.is(r.ui->exporting(), "it starts"); r.press("STOP"); r.is(r.sv.exportCancels, "it gives up");
 }
 
+void readShow() {
+    Reader r("show");
+    const int was = r.pj->rowLen;
+    r.at("press {{key:OK}} twice");
+    r.press("INFO"); r.press("FACE ON"); r.press("OK"); r.is(!r.ui->showing(), "once only asks"); r.press("OK"); r.is(r.ui->showing() && r.tp.playing, "the demo plays");
+    r.at("Touch any key or knob");
+    r.bars(2); r.press("MIX"); r.is(!r.ui->showing() && !r.tp.playing && r.pj->rowLen == was, "the song is back"); r.is(r.ui->mode() == Mode::Info, "and the touch opened nothing");
+    r.press("UNDO"); r.is(!r.ui->showing(), "UNDO is a key again");
+    r.not_here("key:PRINT", "it has nothing to keep");
+}
+
 void readMidi() {
     Reader r("midi");
     const auto cc = [&](int n, int v) { r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)n, (uint8_t)v}); r.ui->midiKnobs(); };
@@ -968,7 +979,7 @@ void playTheManual() {
     readHome(); readStep(); readTracker(); readSource(); readWorlds(); readEnergy(); readHarmony();
     readSounds(); readEngines(); readPrism(); readSampler(); readRecording(); readColour(); readListen();
     readMix(); readFx(); readPerform();
-    readProjects(); readSong(); readExport(); readMidi(); readCard(); readCards();
+    readProjects(); readSong(); readExport(); readShow(); readMidi(); readCard(); readCards();
     for (const ManualChapter& c : manual()) ok(c.played || c.lines.empty() || c.id == "what", "the manual's chapter " + c.id + " names keys or knobs, and nothing plays it");   // (`what` shows how a key is written)
 }
 
