@@ -1,5 +1,5 @@
 // Phrases on the sequencer (F02, #308; design 15): a SRC_PHRASE lane plays its phrase's steps (not its own), from ROTATE, at RATE, a new pick
-// lands on the next bar line, a missing phrase is silence, Energy thins it by metric rank, a step before its line sounds there, and a chord
+// lands on the next bar line, a missing phrase is silence, only BREAK thins it (to the beats), a step before its line sounds there, and a chord
 // phrase plays the lane's chord. Properties on the sequencer alone (no UI, no audio).
 //   ctest --test-dir tests/build -R phrases
 #include <stdio.h>
@@ -207,14 +207,21 @@ void testMissing() {
 }
 void testEnergyThins() {
     g = Opts{};
-    g.rest = app::EN_GROUND;   // ranks 0 and 1 sound: the bar line and the beats (0 and 12 of A)
+    g.rest = app::EN_BREAK;   // only BREAK thins: ranks 0 and 1 sound, the bar line and the beats (0 and 12 of A)
+    Run b;
+    b.play(1);
+    CHECK(same("break", b.ticks(kLane, kBar), expect({0, 12}, 1)), "Energy BREAK thins a phrase to its beats");
+    g.rest = app::EN_GROUND;   // at rest a phrase plays as written
     Run r;
     r.play(1);
-    CHECK(same("ground", r.ticks(kLane, kBar), expect({0, 12}, 1)), "Energy GROUND thins a phrase to its beats");
-    g.rest = app::EN_LIFT;   // and the eighths (6 too)
+    g.rest = app::EN_PEAK;
+    Run p;
+    p.play(1);
+    CHECK(r.ticks(kLane, kBar).size() > 2 && same("ground", r.ticks(kLane, kBar), p.ticks(kLane, kBar)), "at GROUND a phrase plays every hit it plays at PEAK");
+    g.rest = app::EN_LIFT;
     Run l;
     l.play(1);
-    CHECK(same("lift", l.ticks(kLane, kBar), expect({0, 6, 12}, 1)), "Energy LIFT keeps the eighths");
+    CHECK(same("lift", l.ticks(kLane, kBar), p.ticks(kLane, kBar)), "and at LIFT");
 }
 void testEarly() {
     g = Opts{};

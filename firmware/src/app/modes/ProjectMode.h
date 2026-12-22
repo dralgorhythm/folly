@@ -9,12 +9,12 @@ namespace app {
 // MEMORY (Mode::ProjectM): DEMO, a new song from each Starter, the card's slots, then EXPORT; OK loads (EXPORT: starts it) and
 // goes HOME, SHIFT + OK saves (from one of the firmware's own rows: to the first empty slot), CLEAR deletes.
 // It opens on the song in memory; with none, on the first new song. A press that would lose work asks first (Ui::confirmed).
-// INFO's SETUP face (Mode::Info; HARMONY, face one, has the key and scale): PROJECT (clock, TEMP), then a MIDI row per lane. The slot on the card (Panel::slot_) is shared with the load, save
+// INFO's SETUP face (Mode::Info; HARMONY, face one, has the key and scale): PROJECT (clock, TEMP, and the instrument's own brightness where it can be dimmed), then a MIDI row per lane. The slot on the card (Panel::slot_) is shared with the load, save
 // and delete the rest of the panel does, so Ui keeps it.
 class ProjectMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
-    enum Tag : int16_t { ExportSong = B::Mode, ExportKindB, CardSlot, MidiShared, ClockSrc, NameAt, NameChar };
+    enum Tag : int16_t { ExportSong = B::Mode, ExportKindB, CardSlot, MidiShared, ClockSrc, NameAt, NameChar, ScreenLight, KeyLights };
     static constexpr int kNameLen = (int)sizeof(Project::name) - 1;
     int exportSong() const;   // EXPORT's choice as it stands: kRowSong (the song), or a Ground
     static constexpr int kGlobClock = 4;   // CLOCK's place on the GLOBAL page (Params.cpp)

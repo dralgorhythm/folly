@@ -22,13 +22,6 @@ constexpr float kLaneHeadroom = 2.0f;    // the synth parts about 8 dB under the
 constexpr float kMasterScale = 0.7f;        // the mockup's master gain law: master / 127 x 0.7
 constexpr float kAuditionLevel = 0.6f;
 constexpr float kTailRung = 0.01f;          // W13 B: a falling voice under -40 dB (after its lane's gain) is the first thing a heavy block gives up
-
-inline float softLimit(float x) {   // the mockup ran its master through a compressor; a gentle clip keeps peaks inside +-1
-    const float a = x < 0 ? -x : x;
-    if (a <= 0.8f) return x;
-    const float y = 0.8f + (a - 0.8f) / (1.0f + (a - 0.8f) * 5.0f);
-    return x < 0 ? -(y > 1 ? 1 : y) : (y > 1 ? 1 : y);
-}
 }  // namespace
 
 Instrument::~Instrument() {
@@ -56,6 +49,7 @@ void Instrument::init(double sampleRate, Project& pj, Transport& tp, const Sampl
     }
     audition_.init(sampleRate, &samplerPool_);
     fx_.init((float)sampleRate);
+    limit_.prepare((float)sampleRate);
     delete seq_;
     seq_ = new Sequencer(pj, tp, *this);
     seq_->setSampleRate(sampleRate);
@@ -708,6 +702,7 @@ void Instrument::clearFx() {
     // the audio interrupt acknowledges at its next block (< 1 ms); with nothing rendering (a host test) the wait is just a short spin
     for (uint32_t spin = 0; !fxHoldAck_ && spin < 4000000u; ++spin) __atomic_signal_fence(__ATOMIC_SEQ_CST);
     fx_.clear();
+    limit_.reset();
     fxHoldReq_ = 0;
 }
 
@@ -1231,16 +1226,9 @@ void Instrument::render(float* left, float* right, int frames) {
     } else fx_.skipDuckHits();
     if (cyclesFn_) sec_.fx += (uint32_t)(cyclesFn_() - cFx);
     audition_.render(left, right, frames);
-    // the master, a gentle limiter, the meters
-    const float m = pj_->master / 127.0f * kMasterScale;
+    // the master, its limiter, the meters
     float pl = peak_[0], pr = peak_[1];
-    for (int i = 0; i < frames; ++i) {
-        left[i] = softLimit(left[i] * m);
-        right[i] = softLimit(right[i] * m);
-        const float al = left[i] < 0 ? -left[i] : left[i], ar = right[i] < 0 ? -right[i] : right[i];
-        if (al > pl) pl = al;
-        if (ar > pr) pr = ar;
-    }
+    limit_.process(left, right, frames, pj_->master / 127.0f * kMasterScale, pl, pr);
     peak_[0] = pl;
     peak_[1] = pr;
     for (int p = 0; p < kSounds; ++p) active_[p] = type_[p] == core::unit::Sampler ? sampler_[p].active() : lanes_->sounding(p) + (p == previewOut_ ? lanes_->sounding(EngineLanes::kPreview) : 0);
