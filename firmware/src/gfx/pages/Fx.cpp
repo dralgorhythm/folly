@@ -6,11 +6,23 @@ namespace gfx::page {
 // FX (design 12.2): DESK draws the two send slots, every lane's two sends (a thrown lane full) and PUNCH; SLOTS is the row list beside the picture of
 // the row picked (gfx/pages/FxPicture.h; DUCK's is here).
 
+// An effect the Ground on show has switched off (FxMode::rowOff's, SHIFT + the three bars): its picture dim, and the words that say so
+static bool offHere(const Ui& ui, int fx) { return fx >= 0 && (ui.pattern().fxOff >> fx & 1); }
+static void offIn(Text& t, const Ui& ui) { t.add("OFF IN G").num((int)(&ui.pattern() - ui.project().grounds) + 1); }
+static void dimmed(Canvas& cv, Box b) { cv.fill(b.x, b.y, b.w, b.h, kBox, 190); }
+
 // A picture under its heading
 static void drawTitled(Canvas& cv, const Ui& ui, const UiFrameState& f, int view, Box b, uint32_t acc, const char* title) {
     constexpr int kHead = 26;
-    cv.text(F::kDisplay600_16, b.x + 4, b.y + 2, title, acc, Align::Left, kLs04, b.w - 8);
-    drawEffect(cv, ui, f, view, {b.x, b.y + kHead, b.w, b.h - kHead}, acc);
+    const bool off = offHere(ui, view == FX_PUNCH ? (int)OFF_PUNCH : view);   // (a send slot's effect is its view)
+    const Box pic{b.x, b.y + kHead, b.w, b.h - kHead};
+    Text t;
+    if (off && b.w < 200) offIn(t, ui);   // (PUNCH's box holds no more)
+    else t.add(title);
+    if (off && b.w >= 200) { t.add(" " GLYPH_DOT " "); offIn(t, ui); }
+    cv.text(F::kDisplay600_16, b.x + 4, b.y + 2, t.c_str(), off ? kDim : acc, Align::Left, kLs04, b.w - 8);
+    drawEffect(cv, ui, f, view, pic, acc);
+    if (off) dimmed(cv, pic);
 }
 
 // "A · DELAY · TAPE": a slot, its effect and the effect's model
@@ -65,7 +77,7 @@ static void drawDuck(Canvas& cv, const Ui& ui, const UiFrameState& f, int gx, in
     const bool self = li == src, smp = samplerOf(pj, src);
     constexpr int kPad = 20, kHitsH = 64;
     const int x = gx + kPad, w = gw - 2 * kPad, hy = gy + 44, ly = hy + kHitsH + 44, lh = gy + gh - 16 - ly;
-    cv.fill(gx, gy, gw, gh, 0x18140f, 255, 6);
+    cv.fill(gx, gy, gw, gh, kBox, 255, 6);
     cv.stroke(gx, gy, gw, gh, 1, kLine, false, 255, 6);
     Text t;
     t.add("LANE ").num(src + 1).add(" HITS");
@@ -91,7 +103,7 @@ static void drawDuck(Canvas& cv, const Ui& ui, const UiFrameState& f, int gx, in
     // the level along the pass: once round to find where the end leaves it, then drawn
     const float ms = 60000.0f / (float)(bpmOf(pj, g) * cap::kStepsPerBeat) * (float)len;   // the pass
     const float fall = expf(-ms / (float)w / (float)fxReal(fxDef(FX_COMP, kFxDuckRelease), pj.fx.comp[kFxDuckRelease]));
-    const float deep = self ? 0.0f : ui.fxLaneDuck() * 0.001f * (float)fxReal(fxDef(FX_COMP, kFxDuckDepth), pj.fx.comp[kFxDuckDepth]) * 0.01f;
+    const float deep = self || offHere(ui, OFF_DUCK) ? 0.0f : ui.fxLaneDuck() * 0.001f * (float)fxReal(fxDef(FX_COMP, kFxDuckDepth), pj.fx.comp[kFxDuckDepth]) * 0.01f;
     int16_t* const ys = gColumns.a;
     float e = 0.0f;
     for (int pass = 0; pass < 2; ++pass)   // count-ok: settle, then draw
@@ -123,6 +135,7 @@ static void drawFxSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
             case FxMode::ROW_MIX: if (!punchAmount(pj.fx.punch[kPunchAmount]) && mixWidth(pj.fx.punch[kPunchWidth]) == 1.0f) { t.add("OFF"); break; } t.add("PUNCH ").add(fxDef(FX_PUNCH, 0).list[clampi(pj.fx.punch[kPunchModel], 0, kPunchModels - 1)]).add(", WIDTH"); break;
             default: t.add(pj.fx.comp[0] ? "ON " : "OFF ").add(fxDef(FX_COMP, 2).list[clampi(pj.fx.comp[2], 0, 8)]); break;
         }
+        if (offHere(ui, FxMode::rowOff(pj, r))) { t.clear(); if (r == FxMode::ROW_MIX) t.add("PUNCH "); offIn(t, ui); }
         cv.text(F::kDisplay600_16, 46, y + 10, FxMode::rowName(r), sel ? kDark : kInk, Align::Left, kLs04);
         cv.text(F::kMono400_16, 292, y + 10, t.c_str(), sel ? kDark : kDim, Align::Right, 0, 184);
     }
@@ -144,6 +157,7 @@ static void drawFxSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         case FxMode::ROW_MIX: drawEffect(cv, ui, f, FX_PUNCH, box, acc); break;
         default: drawEffect(cv, ui, f, FX_COMP, box, acc); break;
     }
+    if (offHere(ui, FxMode::rowOff(pj, row))) dimmed(cv, box);
 }
 
 void drawFx(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {

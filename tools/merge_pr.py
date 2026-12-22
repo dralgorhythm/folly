@@ -7,12 +7,12 @@
 The PR gate is a smoke check (ci.yml: T0-T3, about 5 minutes). It tested the PR against main as it was at the PR's last push;
 if main moved since, the PR still merges unless GitHub reports a conflict. Main then runs every tier whose inputs have not passed
 yet, once per batch of merges, and a red main reverts the PR that broke it (tools/main_red.py). So the only refusals are: a check
-not green, a conflict, a hot file held by the head of its queue, or a red main: from a failed main run until a later main run finishes green, so a revert or a fix shows
+not green, a conflict, a conflict it would cause for the head of a hot-file queue, or a red main: from a failed main run until a later main run finishes green, so a revert or a fix shows
 green before anything else lands.
 Right of way (AGENTS.md, hot files): an open PR labelled `right-of-way` is the head of a hot-file queue; the integrator sets
-and clears the label. Any other PR sharing a file with it (the lists in PER_ROW aside) waits until it lands, CHANGE_MANIFEST.md included: GitHub ignores
-`merge=union`, so a new line there still marks the head as conflicted.
-Needs `gh` signed in.
+and clears the label. Another PR waits for it only if a trial merge (git merge-tree, a second) says that landing first would put the head in
+conflict. Sharing a file is not enough, and a head that conflicts with main already holds nobody.
+Needs `gh` signed in, and git 2.40 or later.
 """
 import json, subprocess, sys, time
 
@@ -25,32 +25,42 @@ def api(*args):
 
 
 HOLD_LABEL = "right-of-way"
-# Generated lists with a line per screen or per row: they don't make two PRs wait for each other. The same line changed twice is a conflict,
-# which GitHub reports, and so are two lines side by side.
-PER_ROW = {"tests/app/golden/hashes.txt", "tests/app/golden/controls_blank.txt", "docs/CONTROLS.md", "docs/LEDGER.md"}
 
 
-def files(n):
-    out, page = set(), 1
-    while True:
-        got = api(f"repos/{REPO}/pulls/{n}/files?per_page=100&page={page}")
-        out |= {f["filename"] for f in got}
-        if len(got) < 100:
-            return out
-        page += 1
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, text=True)
 
 
-def held_by(n):
-    """The first open right-of-way PR (not n) that shares a file with n, and the shared files; else None."""
-    heads = [p for p in api(f"repos/{REPO}/issues?state=open&labels={HOLD_LABEL}&per_page=20") if "pull_request" in p]
-    mine = None
+def trial(ours, theirs):
+    """(tree, files in conflict) of merging two commits, without touching the working tree."""
+    r = git("merge-tree", "--write-tree", "--name-only", "--no-messages", ours, theirs)
+    if r.returncode not in (0, 1):
+        sys.exit(f"the trial merge failed: {r.stderr.strip()}")
+    tree, *names = r.stdout.split("\n")
+    return tree, [f for f in names if f]
+
+
+def held_by(n, base):
+    """The first open right-of-way PR that merges cleanly now and would conflict once n is in, and where; else None. A head that conflicts
+    already has to merge the base in and run again anyway, so it holds nobody."""
+    heads = [p for p in api(f"repos/{REPO}/issues?state=open&labels={HOLD_LABEL}&per_page=20") if "pull_request" in p and str(p["number"]) != str(n)]
+    if not heads:
+        return None
+    ref = {"base": f"refs/heads/{base}", str(n): f"refs/pull/{n}/head", **{str(h["number"]): f"refs/pull/{h['number']}/head" for h in heads}}
+    got = git("fetch", "-q", "--no-write-fetch-head", "origin", *(f"+{r}:refs/merge_pr/{k}" for k, r in ref.items()))
+    if got.returncode:
+        sys.exit(f"the trial merge needs the branches: {got.stderr.strip()}")
+    at = {k: f"refs/merge_pr/{k}" for k in ref}
+    tree, conflicts = trial(at["base"], at[str(n)])
+    if conflicts:
+        sys.exit(f"#{n} conflicts with {base} in {', '.join(conflicts[:4])}: merge {base} into the branch, push, and merge after its CI is green")
+    after = git("commit-tree", tree, "-p", at["base"], "-m", f"#{n} squashed").stdout.strip()
     for h in heads:
-        if str(h["number"]) == str(n):
-            continue
-        mine = files(n) if mine is None else mine
-        shared = sorted((mine & files(h["number"])) - PER_ROW)
-        if shared:
-            return h, shared
+        head = at[str(h["number"])]
+        if not trial(at["base"], head)[1]:
+            shared = trial(after, head)[1]
+            if shared:
+                return h, shared
     return None
 
 
@@ -95,10 +105,10 @@ def main(argv):
         sys.exit(f"#{n}: CANCELLED, not red, on {head[:7]}: {', '.join(n_ for n_, _ in bad)}: a newer push superseded the run, or rerun "
                  f"just those jobs (gh api -X POST repos/{REPO}/actions/runs/RUN/rerun-failed-jobs). No merge of "
                  f"{base} needed.")
-    hold = held_by(n)
+    hold = held_by(n, base)
     if hold:
         h, shared = hold
-        sys.exit(f"#{n} holds: #{h['number']} ({h['title'][:60]}) has right of way on {', '.join(shared[:4])}"
+        sys.exit(f"#{n} holds: #{h['number']} ({h['title'][:60]}) has right of way, and this would put it in conflict in {', '.join(shared[:4])}"
                  f"{' and more' if len(shared) > 4 else ''}. Retry after it lands; merge {base} in only if the retry reports a conflict (AGENTS.md, hot files).")
     main_head = api(f"repos/{REPO}/git/ref/heads/{base}")["object"]["sha"]
     red = main_red() if base == "main" else None

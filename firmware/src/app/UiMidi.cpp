@@ -2,11 +2,100 @@
 
 // MIDI DIN control (#400; the map is midi/ControlMap.h, the table for players docs/MIDI.md). A switcher or controller does what the panel's own
 // keys do, through the same paths: PC is a slot LOAD (stops what plays; one undo takes it back), CC69 picks a Ground (playing, it queues for the
-// end of this one), PUNCH is the FX desk's knob, a THROW is a latched throw into slot A (the screen shows it; FX + the lane key lets it go too).
+// end of this one), PUNCH is the FX desk's knob, a THROW is a latched throw into slot A or B (the screen shows it; FX + the lane key lets it go too).
 // The slot and insert switches are the device's, not the project's: they hold across loads and Grounds until the controller flips them back.
 namespace app {
 
 static_assert(midi::ControlMap::kSlots == kCardSlots, "PC reaches every card slot, and only those");
+
+static uint32_t midiRun(midi::Ctl what, int index) { return Undo::kRunMidi + ((uint32_t)what + 1) * 256 + (uint32_t)index * 8192; }   // (one control still moving is one gesture)
+
+void Ui::midiIn(const midi::Event& e) {
+    if (e.type == midi::Type::ControlChange && !exportSess_.running()) {
+        if (learnKnob_.kind) { learnFrom(e.data1, e.channel); return; }
+        const int i = learned_.find(e.data1, e.channel);   // (before the map: a controller the player gave a knob has no other job)
+        if (i >= 0) { learned_.at(i).want = (int8_t)e.data2; return; }
+    }
+    midi::Control c;
+    if (midi::ControlMap::map(e, c)) midiControl(c);
+}
+
+// (noinline: its text must not lie on the stack under a knob's turn, which can end in a drawn screen)
+__attribute__((noinline)) void Ui::writeLearned() {
+    learnedDue_ = false;
+    char text[LearnedList::kTextMax];
+    const int n = learned_.print(text, sizeof(text));
+    if (!card_.writeControllers(text, (size_t)n) && card_.cardProblem() != Toast::None) say(card_.cardProblem());
+}
+
+void Ui::midiKnobs() {
+    if (learnedDue_ && !tp_.playing && !exportSess_.running()) writeLearned();
+    const int g = tp_.pat < kGrounds ? tp_.pat : 0;
+    for (int i = 0; i < learned_.count(); ++i) {
+        Learned& l = learned_.at(i);
+        if (l.want < 0) continue;
+        const int cc = l.want;
+        l.want = -1;
+        KnobSpot s;
+        if (exportSess_.running() || !knobSpot(pj_, g, l.knob, s)) continue;
+        const int v = ccValue(s, cc);
+        const TempEdit to{(uint32_t)((uint8_t*)s.at - (uint8_t*)&pj_), 0, (uint8_t)s.wide, 0};
+        if (tempGet(pj_, to) == v) continue;
+        touched();
+        undo_.begin(clock_.nowMs(), midiRun(midi::Ctl::Knob, i));
+        undo_.name("CONTROLLER");
+        tempTurn(nullptr, v, &to);
+        dirty();
+    }
+}
+
+void Ui::readControllers() {
+    char text[LearnedList::kTextMax];
+    if (card_.readControllers(text, sizeof(text))) learned_.parse(text);
+}
+
+// The knob is found by turning it: the one value a detent moves is the one a controller gets, and it goes back to where it was. A knob at its
+// end is tried the other way. A knob that moves none of TEMP's values, or several, turns as ever and says it can't be learned.
+bool Ui::learnTurn(const Bind& bd, int d, const char* name) {
+    const int g = tp_.pat < kGrounds ? tp_.pat : 0;
+    infoUsed_ = true;
+    undo_.begin(clock_.nowMs());
+    undo_.name(name);
+    TempEdit e{};
+    int n = 0;
+    for (int way = signOf(d), tries = 0; !n && tries < 2; way = -way, ++tries) {   // count-ok: there and back
+        tempTurn(&bd, way);
+        n = temp_.moved(pj_, g, e);
+    }
+    learnKnob_ = n == 1 ? knobAt(pj_, g, e.off) : KnobRef{};
+    dirty();
+    if (!learnKnob_.kind) { say(Toast::NotLearnable, name); return false; }
+    tempPut(pj_, e, e.home);
+    learnName_.clear();
+    learnName_.add(name);
+    say(Toast::MoveController);
+    return true;
+}
+
+bool Ui::learnKey(Key k) {
+    if (!learnKnob_.kind) return false;
+    const int i = k == Key::Clear ? learned_.find(learnKnob_) : -1;
+    learnKnob_ = KnobRef{};
+    if (i < 0) return false;
+    say(Toast::ControllerForgot, learned_.at(i).cc);
+    learned_.forget(i);
+    learnedDue_ = true;
+    return true;
+}
+
+void Ui::learnFrom(int cc, int channel) {
+    const KnobRef r = learnKnob_;
+    learnKnob_ = KnobRef{};
+    if (!learned_.learn(cc, channel, r)) { say(Toast::ControllersFull); return; }
+    learnedDue_ = true;
+    toasts_.pressed();
+    say(Toast::ControllerHas, learnName_.c_str(), cc);
+}
 
 void Ui::midiControl(const midi::Control& c) {
     if (exportSess_.running()) return;   // the whole instrument is busy (as for the keys)
@@ -15,7 +104,7 @@ void Ui::midiControl(const midi::Control& c) {
         if (infoDown_) infoUsed_ = true;
         return;
     }
-    undo_.begin(clock_.nowMs(), Undo::kRunMidi + ((uint32_t)c.what + 1) * 256 + (uint32_t)c.index * 8192);
+    undo_.begin(clock_.nowMs(), midiRun(c.what, c.index + c.slot * cap::kLanes));
     switch (c.what) {
         case midi::Ctl::LoadSlot:
             slot_ = c.index;
@@ -32,12 +121,12 @@ void Ui::midiControl(const midi::Control& c) {
         }
         case midi::Ctl::Throw: {
             const uint32_t bit = 1u << c.index;
-            const bool was = (throws_.latch[0] | throws_.held[0]) & bit;
-            if (c.value) throws_.latch[0] |= bit;
-            else { throws_.latch[0] &= ~bit; throws_.held[0] &= ~bit; }
+            const bool was = (throws_.latch[c.slot] | throws_.held[c.slot]) & bit;
+            if (c.value) throws_.latch[c.slot] |= bit;
+            else { throws_.latch[c.slot] &= ~bit; throws_.held[c.slot] &= ~bit; }
             if (was == (c.value != 0)) return;   // (a controller repeats itself: say it once)
-            throwSet(c.index, 0, c.value != 0);
-            say(c.value ? Toast::ThrownA : Toast::ThrowOff, c.index + 1);
+            throwSet(c.index, c.slot, c.value != 0);
+            say(c.value ? (c.slot ? Toast::ThrownB : Toast::ThrownA) : Toast::ThrowOff, c.index + 1);
             return;
         }
         case midi::Ctl::SlotOn:
@@ -48,7 +137,7 @@ void Ui::midiControl(const midi::Control& c) {
             engine_.insertOn(c.index, c.value != 0);
             say(c.value ? Toast::InsertOn : Toast::InsertOff, c.index + 1);
             return;
-        case midi::Ctl::ChordKey: case midi::Ctl::None: return;
+        case midi::Ctl::ChordKey: case midi::Ctl::Knob: case midi::Ctl::None: return;
     }
 }
 
