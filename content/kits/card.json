@@ -350,7 +350,7 @@
        {"role": "bass", "sample": "LOFT TONES/Fingered Bass.wav", "colour": {"DRIVE": 250, "DUCK": 600, "LOUD": 14}, "level": -78},
        {"role": "chord", "sample": "LOFT TONES/Worn Tines.wav", "voices": 4, "colour": {"DUCK": 600, "REVERB": 200, "DRIVE": 150, "LOUD": 13}, "level": -163},
        {"role": "lead", "sound": "PRISM/CHOIR", "set": {"ATTACK": 25, "DECAY": 900, "SUSTAIN": 750, "RELEASE": 260, "TUNE": 600, "TIMBRE": 600, "LFO DEPTH": 140, "NOISE": 60}, "colour": {"DELAY": 300, "REVERB": 350, "DUCK": 300, "LOUD": 20}, "level": -141},
-       {"role": "lead", "preset": 185, "voices": 2, "colour": {"DELAY": 250, "REVERB": 300, "DUCK": 350, "LOUD": 35}, "level": -82},
+       {"role": "lead", "preset": 185, "voices": 2, "colour": {"DELAY": 250, "REVERB": 300, "DUCK": 350, "LOUD": 38}, "level": -82},
        {"role": "perc", "sample": "BARN BREAK/Ride Along 102.wav", "set": {"SLICE MODE": "SYNC", "FILTER HPF": 100}, "colour": {"DUCK": 350, "LOUD": 24}, "level": 66}]},
     {"name": "HOT FUSE", "group": "BEATS", "starter": "S24", "about": "electro-rock: a slapped bass through a burning amp, crushed claps, an organ in a cathedral of fuzz",
      "fx": {"PUNCH": {"WIDTH": 150}, "DELAY": {"MODEL": "PINGPONG", "MODE": "1/16", "FEEDBACK": 25, "HPF": 400}, "REVERB": {"MODEL": "ROOM", "DECAY": 0.9, "LOW CUT": 300}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -22, "ATTACK": 5, "RELEASE": 90, "MAKEUP": 10, "MIX": 50, "DUCK REL": 150}},

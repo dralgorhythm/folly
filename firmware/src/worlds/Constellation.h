@@ -22,7 +22,7 @@ struct State {
     uint16_t lit[cap::kWorldChannels];          // for the face: the star each channel last sounded (index into the sky's stars)
     uint8_t  age[cap::kWorldChannels];          // ticks since (saturates at 255; 255 = never)
     uint16_t tension, spread;                   // readings, set at each sector's start
-    uint8_t  meteorCh, meteorLeft;              // a shooting star (Mischief): its strip, and whether its hit is still to sound
+    uint8_t  meteorLeft;                        // a shooting star (Mischief): the strips it has still to fall through
     uint8_t  meteorAge;                         // ticks since one was thrown (saturates), for the face
     uint16_t meteorBar;                         // the transport bar (+1) of the last one: at most one a bar
 };
