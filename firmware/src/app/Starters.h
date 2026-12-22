@@ -23,7 +23,8 @@ struct __attribute__((packed)) StarterLane {
     uint8_t len, root, gate, pitch;            // steps, MIDI root, gate in 32nds of a step, app::Follow
     int8_t base;
     uint8_t range;
-    int8_t micro;         // every hit's timing offset, ticks (a late snare)
+    int8_t lean;          // the lane head's: every hit that late, ticks, whatever plays it (a late snare)
+    int8_t accent;        // the lane head's: every third step lifted, or under 0 the beats (app/Accent.h)
     uint8_t prob;
     uint8_t chord;        // a kChords index locked on every hit (LS_CHORD), 0 none
     const char* hits;     // X accent, x hit, o ghost, 2 3 4 a ratchet, y every second pass, z every fourth, _ holds the hit before it a step more, . rest; repeated over `len` ("" on a lane the world plays alone)

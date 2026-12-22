@@ -43,6 +43,8 @@ void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
     h.pitch = d.pitch;
     h.base = d.base;
     h.range = d.range;
+    h.lean = d.lean;
+    h.accent = d.accent;
     h.energy = defaultResponse(d.role);
     if (d.phrase) { dealPhrase(pj, g, lane, d.phrase); return; }
     const int n = (int)strlen(d.hits);
@@ -60,7 +62,6 @@ void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
         st.flags |= kStepOn;
         st.vel = c == 'X' ? 124 : c == 'o' ? 56 : 100;
         st.gate = d.gate;
-        st.micro = d.micro;
         st.prob = d.prob;
         if (c == 'y') st.cond = condAofB(2, 2);
         if (c == 'z') st.cond = condAofB(4, 4);
