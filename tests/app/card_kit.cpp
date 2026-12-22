@@ -397,6 +397,9 @@ int main() {
             strncpy(kit.name, rest().c_str(), sizeof kit.name - 1);
             for (Sound& x : kit.sounds) makeSound(x, core::kNoUnit, engines::paramsOf);
             defaultFx(kit.fx);
+        } else if (op == "group") {
+            ok = (bool)(in >> a) && a > 0 && a < kKitGroupCount;
+            kit.group = (uint8_t)a;
         } else if (op == "file") {
             const auto f = tabs();
             ok = lib->add(f[0], f[1]);
@@ -446,7 +449,7 @@ int main() {
             for (int l = 0; ok && l < cap::kLanes; ++l)
                 ok = back.sounds[l].engine == kit.sounds[l].engine && !memcmp(back.sounds[l].params, kit.sounds[l].params, sizeof kit.sounds[l].params) &&
                      !memcmp(back.sounds[l].colour, kit.sounds[l].colour, sizeof kit.sounds[l].colour) && back.sounds[l].trim == kit.sounds[l].trim;
-            ok = ok && !memcmp(&back.fx, &kit.fx, sizeof kit.fx);
+            ok = ok && !memcmp(&back.fx, &kit.fx, sizeof kit.fx) && back.group == kit.group;
             std::ofstream o(path, std::ios::binary);
             if (ok) o.write((const char*)f.b.data(), (std::streamsize)f.b.size());
             ok = ok && (bool)o;

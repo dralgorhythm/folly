@@ -7764,7 +7764,7 @@ static void testKeepKit() {
     ok(r.ui->browseKits() && r.ui->browseCount() == kFactoryKitCount + 2, "KITS lists the factory's, the card's one, and a last row");
     for (int i = 0; i < 40; ++i) r.key(Key::Down);
     const int last = r.ui->browseIdx();
-    ok(last == kFactoryKitCount + 1 && std::string(r.ui->browseKitName(last)) == "DUSK" && std::string(r.ui->browseKitSub(last)) == "KEEP AS KIT" && r.label(1) == "CURSOR" && r.label(2) == "CHARACTER",
+    ok(last == kFactoryKitCount + 1 && std::string(r.ui->browseKitName(last)) == "DUSK" && r.ui->browse().keepRow(last) && r.label(1) == "CURSOR" && r.label(2) == "CHARACTER",
        "the last row keeps the song as a kit, under the song's name: " + r.label(1) + ", " + r.label(2));
     r.key(Key::Clear);
     ok(has(r.toast(), "NOTHING TO CLEAR") && !memcmp(&before, &r.pj->grounds[r.tp.pat], sizeof(Ground)), "the small ring there clears nothing: " + r.toast());
@@ -7773,7 +7773,7 @@ static void testKeepKit() {
     const KitBank& b = r.sv.kitBank;
     ok(b.count() == 2 && b.own(1) && !b.own(0) && std::string(b.at(1).name) == "DUSK" && b.at(1).sounds[3].colour[engines::colour::PAN] == 222 && has(r.toast(), "DUSK KEPT"),
        "the three bars keeps it: " + r.toast());
-    ok(r.ui->browseIdx() == kFactoryKitCount + 1 && std::string(r.ui->browseKitSub(r.ui->browseIdx())) == "YOURS, ON THE CARD" && r.ui->browseCount() == kFactoryKitCount + 3, "and the cursor is on the kit, in the list");
+    ok(r.ui->browseIdx() == kFactoryKitCount + 1 && r.ui->browse().kitOwn(r.ui->browseIdx()) && r.ui->browseCount() == kFactoryKitCount + 3, "and the cursor is on the kit, in the list");
     // the same name again: asked first
     r.key(Key::Down);
     r.pj->sounds[3].colour[engines::colour::PAN] = -111;
@@ -7829,6 +7829,58 @@ static void testKeepKit() {
     w.key(Key::PartK);
     for (int i = 0; i < 30; ++i) w.ui->turn(0, -1);
     ok(w.ui->browseKits() && w.ui->browseCount() == kFactoryKitCount, "with no card's bank there is nothing to keep to, and no row");
+}
+
+// KITS stand group by group, ours and the card's together, and GROUP goes from one group to the next
+static void testKitGroups() {
+    Rig r;
+    r.sv.withKits();
+    const auto card = [&](const char* name, int group) {
+        Kit& k = *r.sv.kitBank.next();
+        kitOf(*r.pj, name, k);
+        k.group = (uint8_t)group;
+        r.sv.kitBank.add();
+    };
+    card("A CLUB", 1);
+    card("FROM BEFORE", 0);
+    card("FROM LATER", 200);   // count-ok: a group this build does not know
+    r.home();
+    r.key(Key::PartK);
+    for (int i = 0; i < 30; ++i) r.ui->turn(0, -1);
+    const BrowseMode& b = r.ui->browse();
+    const auto name = [&] { return std::string(r.ui->browseKitName(r.ui->browseIdx())); };
+    const auto value = [&](int i) { Cell c[8]; r.ui->settle(); r.ui->cells(c); return std::string(c[i].value.c_str()); };
+    std::vector<int> seen;
+    std::set<int> kits;
+    int inOrder = 0;
+    for (int row = 0; row < r.ui->browseCount(); ++row) {
+        const int g = b.kitPlace(row).group;
+        if (seen.empty() || seen.back() != g) seen.push_back(g);
+        kits.insert(b.kitAt(row));
+        inOrder += r.ui->browseKitName(row) != nullptr;
+    }
+    ok(seen == std::vector<int>{1, 2, 3, 4, 5, 0}, "every group once, the player's own last");
+    ok((int)kits.size() == kFactoryKitCount + 4 && inOrder == r.ui->browseCount(), "every kit on one row, and the KEEP row");
+    ok(b.kitAt(r.ui->browseCount()) < 0 && b.kitAt(-1) < 0, "and none past the ends");
+    ok(r.label(1) == "GROUP", "the second knob is GROUP: " + r.label(1));
+    std::string way;
+    for (int g : seen) {
+        const KitPlace at = b.kitPlace(r.ui->browseIdx());
+        ok(at.group == g && at.at == 1 && value(1) == kKitGroups[g], "GROUP lands on the first of " + std::string(kKitGroups[g]) + ": " + name());
+        r.turn(1, 1);
+    }
+    ok(b.kitPlace(r.ui->browseIdx()).group == 0 && name() == "FROM BEFORE", "past the last group it stays: " + name());
+    r.key(Key::Down);
+    ok(name() == "FROM LATER", "a group this build does not know stands there too");
+    r.turn(1, -1);
+    ok(b.kitPlace(r.ui->browseIdx()).group == 5 && b.kitPlace(r.ui->browseIdx()).at == 1, "back: the first of the group before");
+    for (int i = 0; i < 9; ++i) r.turn(1, -1);
+    int row = 0;
+    while (std::string(r.ui->browseKitName(row)) != "A CLUB") ++row;
+    ok(r.ui->browseIdx() == 0 && b.kitPlace(row).group == 1 && b.kitPlace(row).at == b.kitPlace(row).of, "the card's stands with ours of its group");
+    for (int i = 0; i < row; ++i) r.key(Key::Down);
+    r.key(Key::Ok);
+    ok(b.kitIsOn(row) && r.ui->browseKitOn() == row && has(r.toast(), "A CLUB"), "OK puts on the kit of that row: " + r.toast());
 }
 
 // A knob whose value a card holds shows where it goes back to: on every page, for every card, each mark is the bar the knob has once the card
@@ -7974,6 +8026,7 @@ int main() {
     testKeepKit();
     testUndoWaits();
     testThrowsEnd();
+    testKitGroups();
     testFirstTenMinutes();
     testHand();
     testStepRecord();

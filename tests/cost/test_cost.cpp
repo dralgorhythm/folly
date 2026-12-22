@@ -241,6 +241,17 @@ static void testGovernor() {
         for (int i = 0; i < 160000; ++i) h.update(0.40f, 8, 0.05f, 1, 0.50f);    // the dear lines are over
         CHECK(h.level() == 0);
     }
+    {   // one heavy bar took 40 rungs, then the song plays at a third of a block: all of it is back in 20 s, not one rung a second
+        Governor g;
+        for (int i = 0; i < 40; ++i) g.update(1.1f, 60, 0.0f, 20);
+        const int deep = g.level(); CHECK(deep >= 40);
+        int i = 0; while (g.level() > 0 && i < 1000000) { g.update(0.35f, 60, 0.02f); ++i; }
+        CHECK(i < 20 * 1378);
+        Governor h;                                                              // with peaks near the line it stays one a second: a step can be what fills a block
+        h.update(0.95f, 60, 0.0f, 20);
+        for (int j = 0; j < 8000; ++j) h.update(j % 100 ? 0.50f : 0.76f, 60, 0.02f);
+        CHECK(h.level() >= 20 - 8000 / 1400);
+    }
 }
 
 int main() {
