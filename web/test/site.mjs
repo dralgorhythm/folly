@@ -135,71 +135,57 @@ async function common(name) {
   ok(problems.length === 0, name + ": the console is clean: " + problems.join(" | "));
   const outside = await ev(`performance.getEntriesByType("resource").map((r) => r.name).concat([...document.querySelectorAll("[src],[href]:not(a)")].map((e) => e.src || (e.href?.baseVal ? new URL(e.href.baseVal, location.href).href : e.href))).filter((u) => u && !u.startsWith(location.origin) && !u.startsWith("blob:") && !u.startsWith("data:"))`);
   ok(outside.length === 0, name + ": nothing is loaded from outside: " + outside.join(" "));
-  ok(await ev(`document.fonts.ready.then(() => document.fonts.check('18.667px "Jersey 10"'))`), name + ": the font is loaded");
+  ok(await ev(`document.fonts.ready.then(() => document.fonts.check("18px Rosario") && document.fonts.check("18px Mansalva"))`), name + ": the fonts are loaded");
   if (name !== "install" && name !== "manual" && name !== "credits") ok(!/cathode/i.test(await ev("document.body.innerText + document.title")), name + ": says Folly, not the old name");   // (the install page and the manual have to name the folder, the credits the engine it came from)
   ok(await ev(`parseFloat(getComputedStyle(document.body).fontSize) >= 18 && parseFloat(getComputedStyle(document.body).lineHeight) >= 26`), name + ": the text is at its readable size");
   ok(await ev("[...document.querySelectorAll('#bar nav a')].length") === 5, name + ": the menu has the five pages");
 }
 const wide = (name) => ev("document.documentElement.scrollWidth - innerWidth").then((d) => ok(d <= 0, name + ": fits the screen, " + d + " px too wide"));
 
-// the title screen: it runs while it is seen, stops when it is not, holds still when asked to, and draws something
-const frameCount = () => ev(`+(document.querySelector("#demo").dataset.frames || 0)`);
-async function demoChecks() {
-  await until(`+(document.querySelector("#demo").dataset.frames || 0) > 3`, 5000, "the title screen to run");
-  ok(await ev(`(() => { const d = document.querySelector("#demo").getContext("2d").getImageData(0, 0, 480, 200).data, seen = new Set(); for (let i = 0; i < d.length; i += 400) seen.add(d[i] + "," + d[i + 1]); return seen.size > 5; })()`), "start: the title screen is drawn");
-  const a = await frameCount(); await sleep(1000); const b = await frameCount();
-  ok(b - a >= 5 && b - a <= 35, "start: the title screen runs at 30 frames a second at most: " + (b - a));
-  await ev(`document.querySelector("#status").scrollIntoView({ behavior: "instant" }); 1`);
-  await sleep(400);
-  const c = await frameCount(); await sleep(600); const d = await frameCount();
-  ok(c === d, "start: the title screen stops when it is off-screen: " + (d - c));
-  await ev(`scrollTo({ top: 0, behavior: "instant" }); 1`);
-  await sleep(400);
-  ok(await frameCount() > d, "start: and it starts again when it is back");
-  await call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-  await goto("index.html");
-  // the picture arrives when its file does. After it, a window resize may draw it again, the same; a running animation would draw 18 in this time
-  await until(`+(document.querySelector("#demo").dataset.lit || 0) === 8`, 9000, "the still picture");
-  const picture = () => ev(`document.querySelector("#demo").toDataURL()`);
-  const e = await frameCount(), before = await picture(); await sleep(600); const f = await frameCount();
-  ok(f - e <= 1 && await picture() === before, "start: reduced motion holds one still picture: " + e + " frames then " + f);
-  ok(await ev(`document.querySelector("#demo").dataset.lit`) === "8", "start: and that frame is the finished picture, the arch closed");
-  ok(await ev(`getComputedStyle(document.querySelector(".scroll-text")).position === "static" && getComputedStyle(document.querySelector(".press")).animationName === "none"`), "start: reduced motion shows the scroller's words as plain text, and PRESS START does not blink");
-  await call("Emulation.setEmulatedMedia", { features: [] });
-  await goto("index.html");
-}
+// The start page is a field guide made from the firmware's own lists (web/tools/make_start_page.mjs). Its films are made for a release and not kept in
+// git: without them it shows the manual's pictures and the steps in words, and that has to be a whole page too.
 async function startPage() {
   await viewport(1400, 900);
   await goto("index.html");
   await common("start");
-  await demoChecks();
-  ok(await ev(`(() => { const a = [...document.querySelectorAll(".map a")]; return a.length === document.querySelectorAll(".tour").length && a.every((x) => !!document.querySelector(x.getAttribute("href"))); })()`), "start: the stage select and the stages match");
+  const lost = await ev(`[...document.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute("href")).filter((h) => !document.getElementById(h.slice(1)))`);
+  ok(lost.length === 0, "start: every link in the page has a target: " + lost.join(" "));
+  const ids = await ev(`[...document.querySelectorAll("[id]")].map((e) => e.id)`);
+  ok(new Set(ids).size === ids.length, "start: no id is used twice");
   const body = await ev("document.body.innerText");
-  for (const w of ["Ten lanes", "worlds", "Starters", "stems", "manual", "test version"]) ok(body.toLowerCase().includes(w.toLowerCase()), "start: mentions " + w);
+  for (const w of ["ten lanes", "worlds", "starters", "stems", "manual", "test version", "no warranty", "based on Nemesis by Ulf Sandfrost", "open source"]) ok(body.toLowerCase().includes(w.toLowerCase()), "start: mentions " + w);
   ok(!/(cannot|can't|never|won't) (be )?(corrupt|damage|lose)/i.test(body), "start: makes no promise about cards");
+  const facts = JSON.parse(fs.readFileSync(path.join(root, "web/manual/facts.json"), "utf8"));
+  ok(await count("#worlds .leaf:not(.open)") === facts.worlds.filter((w) => w.channels.length).length, "start: every world has its page");
+  const broken = await ev(`Promise.all([...document.querySelectorAll("img"), ...[...document.querySelectorAll("video[poster]")].map((v) => Object.assign(new Image(), { src: v.poster }))].map((i) => { i.loading = "eager"; return i.decode().then(() => null, () => i.src); })).then((r) => r.filter(Boolean))`);
+  ok(broken.length === 0, "start: every picture loads: " + broken.join(" "));
+  ok(await ev(`[...document.querySelectorAll("video")].every((v) => v.paused && !v.autoplay)`), "start: nothing plays until it is asked to");
   await shot("start_laptop");
-  // the title screen is the board's start-up picture: the arch closes stone by stone, and every moon's steps are there
-  await until(`+(document.querySelector("#demo").dataset.lit || 0) === 8`, 9000, "the arch to close");
-  ok(await ev(`fetch("img/folly/splash.json").then((r) => r.json()).then((j) => Promise.all(j.phases.map((p) => new Promise((res) => { const i = new Image(); i.onload = () => res(i.width === j.w && i.height > j.h && p.steps.length === j.stones); i.onerror = () => res(false); i.src = p.src; })))).then((a) => a.length >= 2 && a.every(Boolean))`), "start: every moon's picture is there, with a step for each stone")
-  ok(await ev(`(() => { const c = document.querySelector("#demo"); return c.getBoundingClientRect().width % c.width === 0 && c.getBoundingClientRect().height % c.height === 0; })()`), "start: the title screen is scaled by a whole number");
-  // the stages: the manual's pictures (make_manual_page.py keeps them current), at their real size
-  await ev(`document.querySelectorAll(".shot img").forEach((i) => (i.loading = "eager")); Promise.all([...document.querySelectorAll(".shot img")].map((i) => i.decode().catch(() => null))).then(() => 1)`);
-  ok(await ev(`[...document.querySelectorAll(".shot img")].every((i) => i.naturalWidth === 960 && i.naturalHeight === 540)`), "start: the screens are the firmware's 960 x 540 frames");
-  await shot("start_tour");
-  for (const [sel, name] of [["#stage-1", "start_stage1"], ["#stage-4", "start_stage4"], ["#status", "start_status"]]) {
-    await ev(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({ block: "start", behavior: "instant" }); 1`);
-    await shot(name);
-  }
+  if (await count("button.pic video") === 0) console.log("not checked: the start page's films (web/tools/film.py makes them)");
+  else await films();
   await click('#bar nav a[href="online.html"]');
   await landed("online.html");
   await click('#bar .logo');
-  await landed("index.html");   // not just the title in the DOM: a click before the load finishes loses its scroll to the page's own load (twice on main)
-  await click(".press");
-  await until(`document.querySelector("#stages").getBoundingClientRect().top < innerHeight / 2`, 10000, "PRESS START to go to the stages");
+  await landed("index.html");
   await viewport(1366, 768); await goto("index.html"); await wide("start, laptop");
-  await viewport(390, 844, true); await goto("index.html"); await wide("start, phone"); await shot("start_phone");
-  ok(await ev(`getComputedStyle(document.querySelector(".stage-body")).gridTemplateColumns.split(" ").length`) === 1, "start, phone: one column");
+  for (const w of [360, 390]) { await viewport(w, 800, true); await goto("index.html"); await wide(`start, phone ${w}`); }
+  await shot("start_phone");
+  await click('.jump a[href="#lessons"]');
+  await until(`Math.abs(document.querySelector("#lessons").getBoundingClientRect().top) < 80`, 6000, "the bar at the bottom to go to the lessons");
   await viewport(1400, 900);
+}
+// one thing plays at a time, whichever it is
+async function films() {
+  const playing = `[...document.querySelectorAll("video")].filter((v) => !v.paused).length`;
+  await click(".leaf button.pic");
+  await until(`${playing} === 1`, 5000, "a world's film to play");
+  await click(".les button.pic");
+  await until(`!document.querySelector(".les video").paused && ${playing} === 1`, 5000, "a lesson to play and the world to stop");
+  await until(`!!document.querySelector(".les.open li.now")`, 5000, "the lesson's step to be marked");
+  await click("button.tile");
+  await until(`${playing} === 0 && !!document.querySelector("button.tile.on")`, 5000, "an engine to sound and the lesson to stop");
+  await click("button.tile.on");
+  await until(`!document.querySelector("button.tile.on")`, 3000, "a second tap to stop it");
 }
 
 // the site's styles must leave the plate as style.css draws it, and the panel must fit its column

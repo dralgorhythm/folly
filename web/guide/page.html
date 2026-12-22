@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- Made by web/tools/make_start_page.mjs from web/guide: edit that, not web/www/index.html. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/png" href="img/icon.png">
+<title>Folly: free firmware for the Drumboy Pro</title>
+<meta name="description" content="Folly is free, open source firmware for the Drumboy Pro. Ten lanes of drums and synths, played by hand, by steps, or by small worlds with rules of their own.">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body class="site guide">
+<a class="skip" href="#lane">Skip to the text</a>
+<header id="bar" class="menubar"></header>
+<main>
+<div class="top"><div class="in"><div>
+  <h1>Folly</h1>
+  <p class="big">Free, open source firmware for the Drumboy Pro. Ten lanes of drums and synths, played by your hands, by steps, or by small worlds with rules of their own.</p>
+  <a class="btn go" href="#install">Put it on yours</a><a class="btn" href="online.html">Play it here</a>
+</div>{{d:hero}}</div></div>
+
+<section id="lane"><div class="in two"><div>
+  <h2>How a lane works</h2>
+  <p class="txt">There are ten lanes, and each one is this. Change any of the three parts while it plays, and the others carry on.</p>
+</div>{{d:how}}</div></section>
+
+<section id="worlds"><div class="in">
+  <h2>Worlds</h2>
+  <p class="txt">A world is a small system that runs by itself, and what happens in it becomes your rhythm. The underlined words are its knobs.</p>
+  <p class="txt">To call one up: pick a lane, press {{chip:WORLD}}, turn WORLD, press {{chip:OK}}.</p>
+  <p class="names">{{names}}</p>
+</div>
+{{worlds}}
+<article class="leaf open" id="next-world"><div class="in"><div class="draw"><h3>The next one</h3><p class="idea">Ours, or yours</p><div class="blank">{{d:blank}}</div></div>
+  <div class="tell"><p>A world is a single file. The clock comes in, your rules run, and hits go out to the lanes. <a href="#grow">How the collections grow</a>.</p></div></div></article>
+</section>
+
+<section id="sounds"><div class="in">
+  <h2>Engines</h2>
+  <p class="txt">Each is a different way of making a sound. Tap one to hear it.</p>
+  <div class="tiles">{{engines}}</div>
+  <h3 class="sub">Echoes</h3>
+  <div class="tiles six">{{echoes}}</div>
+  <h3 class="sub">Rooms</h3>
+  <div class="tiles six">{{rooms}}</div>
+</div></section>
+
+<section id="cards"><div class="in">
+  <h2>Cards</h2>
+  <p class="txt">A card changes one rule. Hold {{chip:HAND}} to see your hand, press a lane key to play a card on the next bar, and press again to lift it.</p>
+  <div class="cards">{{cards}}<div class="card">{{d:c-blank}}<b>Yours</b><span>Hold {{chip:TEMP}}, turn knobs, press {{chip:DECK}}, then {{chip:OK}}.</span></div></div>
+</div></section>
+
+<section id="songs"><div class="in">
+  <h2>Starters</h2>
+  <p class="txt">Unfinished songs, each with its own kit, chords and hand of cards. The number is the tempo.</p>
+  <div class="packs">{{packs}}<div class="pack open"><h4>The next pack</h4><p>&nbsp;</p><p>&nbsp;</p><p>&nbsp;</p></div></div>
+</div></section>
+
+<section id="more"><div class="in">
+  <h2>From a beat to a song</h2>
+  <div class="rows">
+    <div><b>Chords</b><span>Pick a key and a row of chords, and the lanes that follow them stay in key. Borrow one from outside when it gets too polite.</span></div>
+    <div><b>Listening</b><span>Let a sound follow the bar, how hard you hit, or what a world is doing.</span></div>
+    <div><b>Parts</b><span>Up to {{n:grounds}} in a song. Move between them by hand, or put them in order.</span></div>
+    <div><b>Recording</b><span>From the line input, or from Folly itself.</span></div>
+    <div><b>Taking it with you</b><span>One WAV, stems for each lane, or a MIDI file.</span></div>
+    <div><b>Playing along</b><span>MIDI and the SYNC sockets work both ways.</span></div>
+  </div>
+  <a class="btn" href="manual.html">All of it, in the manual</a>
+</div></section>
+
+<div class="grow" id="grow"><div class="in">
+  <h2>It keeps growing</h2>
+  <p class="txt">Folly is open source, and more of everything in this guide will come with later releases. You can add your own too, and this is what each one takes.</p>
+  <div class="rows">
+    <div><b>Worlds <i>{{n:worlds}}</i></b><span>One C++ file with your rules in it, and a row in the list. The page, the knobs and the lanes are already there.</span></div>
+    <div><b>Engines <i>{{n:engines}}</i></b><span>One file and a row, the same way. It says what its knobs are, and what it costs the processor.</span></div>
+    <div><b>Effects <i>{{n:effects}}</i></b><span>A row at the end of the echoes or the rooms, the code, and a drawing.</span></div>
+    <div><b>Starters <i>{{n:starters}}</i></b><span>Plain text: tempo, key, chords, and a line of x's and dots for each lane.</span></div>
+    <div><b>Cards <i>{{n:cards}}</i></b><span>Plain text as well. Or make one on the instrument, with no computer at all.</span></div>
+  </div>
+  <a class="btn go" href="https://github.com/dralgorhythm/drumboy-nemesis">The source</a><a class="btn" href="https://github.com/dralgorhythm/drumboy-nemesis/blob/main/docs/CHANGING.md">How to add one</a>
+</div></div>
+
+<section id="keys"><div class="in">
+  <h2>Every key</h2>
+  <p class="txt">Laid out as they are on the instrument. The colours are the ones in the drawing at the top.</p>
+  <div class="sides">
+    <div class="side"><h3 class="sub">Left of the screen</h3><div class="caps">{{left}}</div></div>
+    <div class="side"><h3 class="sub">Right of the screen</h3><div class="caps">{{right}}</div></div>
+  </div>
+  <p class="txt">Between them, the {{n:lanes}} lane keys. Tap one to play it and pick it. The eight knobs do what the screen says next to each.</p>
+</div></section>
+
+<section id="lessons"><div class="in">
+  <h2>Short lessons</h2>
+  <p class="txt">Filmed from the instrument's own screen. The steps are written out underneath as each one plays.</p>
+  <div class="less">{{lessons}}</div>
+</div></section>
+
+<section id="install"><div class="in">
+  <h2>Put it on yours</h2>
+  <p class="txt">About ten minutes, with a computer that can read the SD card.</p>
+  <div class="inst">
+    <div>{{d:i-copy}}<b>1. Copy the card</b>Everything on it, into a new folder. The installer deletes the original firmware file, so this copy is your way back.</div>
+    <div>{{d:i-put}}<b>2. Add two things</b>The .bin file and the FOLLY folder, at the top level of the card. Leave their names as they are, and eject it properly.</div>
+    <div>{{d:i-on}}<b>3. Switch on</b>Leave it alone for about twenty seconds. It says FIRMWARE UPDATED, and then FOLLY.</div>
+  </div>
+  <a class="btn go" href="install.html">Download, and every step</a><a class="btn" href="manual.html">The manual</a>
+  <p class="txt">To go back, put your old firmware file at the top of the card and switch on. Your samples stay where they are.</p>
+  <p class="txt" id="status">This is a test version, so expect bugs. It has not been tried on many devices yet. Stop the music before you pull the plug: your work is written to the card when nothing plays.</p>
+</div></section>
+
+<section id="numbers"><div class="in">
+  <h2>Numbers</h2>
+  <div class="nums">
+    <p>Lanes <b>{{n:lanes}}</b></p>
+    <p>Steps in a lane, each its own length <b>up to {{n:steps}}</b></p>
+    <p>Parts in a song <b>{{n:grounds}}</b></p>
+    <p>Voices <b>{{n:voices}} synth, {{n:sampler voices}} sampler</b></p>
+    <p>Undo <b>{{n:undos}} back</b></p>
+    <p>Sample rate <b>44.1 kHz</b></p>
+    <p>Block <b>32 samples, 0.73 ms</b></p>
+    <p>Processor <b>Cortex-M7, 520 MHz</b></p>
+    <p>Two hours of the demo, on the board <b>no dropouts</b></p>
+    <p>Its busiest moment <b>85% of the processor</b></p>
+  </div>
+</div></section>
+</main>
+<footer class="foot"><div class="in">
+  <p>Folly is based on Nemesis by Ulf Sandfrost, and is free software under the GNU GPL, version 3 or later. It is an independent project, not made or supported by Randomwaves, who make the Drumboy Pro. <a href="credits.html">Everyone whose work is in it</a>.</p>
+  <p>It is given as it is, with no warranty of any kind, and you use it at your own risk. Keep a copy of your SD card: a power cut during a save, or a failing card, can lose data, and installing other firmware on your device is your own choice. The makers accept no liability for lost data or for damage to cards or devices.</p>
+</div></footer>
+<nav class="jump" aria-label="Sections"><div><a href="#worlds">Worlds</a><a href="#sounds">Sounds</a><a href="#keys">Keys</a><a href="#lessons">Lessons</a><a href="#install">Install</a></div></nav>
+<script src="site.js"></script>
+<script src="guide.js"></script>
+</body>
+</html>
