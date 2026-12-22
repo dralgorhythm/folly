@@ -560,30 +560,36 @@ static inline uint32_t fold(uint32_t sig, uint32_t h) {
     return sig ^ (sig >> 15);
 }
 
-// The columns [x0, x1) of a curve or of columns(): a hash of everything raster() reads to draw them, and the rows [top, bot) it can reach.
-uint32_t Canvas::pieceOf(const Cmd& c, int x0, int x1, int& top, int& bot) {
+// The columns [x0, x1) of a curve or of columns(): a hash of everything raster() reads to draw them, and where.
+Canvas::Piece Canvas::pieceOf(const Cmd& c, int x0, int x1) {
     const int16_t* p = reinterpret_cast<const int16_t*>(payloadOf(c));
     const bool curve = c.op == Op::Curve;
     const int half = curve ? (c.a1 - 1) / 2 : 0, reach = curve ? half + 1 : 0, each = curve ? 1 : 3, wide = curve ? 1 : c.a1;   // a stroke looks at its neighbours' ends too
     const int i0 = imax(0, x0 - c.x - reach) / wide, i1 = (imin(c.w, x1 - c.x + reach) + wide - 1) / wide;
-    uint32_t h = 2166136261u;
-    auto mixIn = [&h](uint32_t word) { h = (h ^ word) * 16777619u; };
+    Piece o{2166136261u, 0, kHeight, 0, 0, kHeight};
+    auto mixIn = [&o](uint32_t word) { o.hash = (o.hash ^ word) * 16777619u; };
     mixIn((uint32_t)c.op | (uint32_t)c.radius << 8 | (uint32_t)(uint16_t)c.a1 << 16);
     mixIn((uint32_t)c.c | (uint32_t)c.c2 << 16);
     mixIn((uint32_t)(uint16_t)c.a2 | (uint32_t)(uint16_t)(c.x + i0) << 16);
     mixIn((uint32_t)(i1 - i0));
-    top = kHeight; bot = 0;
+    bool one = true;   // one colour all through
+    o.within = o.hash * 16777619u + 1u;
     for (int i = i0; i < i1; ++i) {
         const int16_t* at = p + i * each;
-        top = imin(top, at[0]);
-        bot = imax(bot, curve ? at[0] + 1 : at[1]);
+        o.top = imin(o.top, at[0]);
+        o.bot = imax(o.bot, curve ? at[0] + 1 : at[1]);
+        o.in0 = imax(o.in0, at[0]);
+        if (!curve) o.in1 = imin(o.in1, at[1]), one = one && at[2] == p[i0 * each + 2];   // count-ok: a column's low, high and pick
         for (int k = 0; k < each; ++k) mixIn((uint16_t)at[k]);
     }
     if (curve) {
-        top -= half; bot += half;
-        if (c.a2 >= 0 && c.radius) bot = imax(bot, c.a2);
-    }
-    return h;
+        o.top -= half; o.bot += half;
+        o.in0 += half + 1;
+        o.in1 = c.a2 >= 0 && c.radius ? c.a2 : 0;
+        o.bot = imax(o.bot, o.in1);
+    } else if (one && i1 > i0) o.within ^= (uint32_t)p[i0 * each + 2];   // count-ok: the same
+    else o.in1 = 0;
+    return o;
 }
 
 uint32_t Canvas::base() const { return bd_ ? fold(fold(0x811C9DC5u, bg_), bd_->hash) : fold(0x811C9DC5u, bg_); }   // a backdrop: its picture, by hash
@@ -615,12 +621,11 @@ void Canvas::signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int til
         if (xa >= xb) continue;
         if (c.op == Op::Curve || c.op == Op::Columns) {   // a tile of its own for each piece: a curve that moved at one end leaves the rest alone
             for (int tx = xa / tileW; tx <= (xb - 1) / tileW; ++tx) {
-                int top, bot;
-                const uint32_t h = pieceOf(c, imax(xa, tx * tileW), imin(xb, (tx + 1) * tileW), top, bot);
-                top = imax(top, cy0); bot = imin(bot, cy1);
+                const Piece piece = pieceOf(c, imax(xa, tx * tileW), imin(xb, (tx + 1) * tileW));
+                const int top = imax(piece.top, cy0), bot = imin(piece.bot, cy1);
                 for (int ty = top / tileH; top < bot && ty <= (bot - 1) / tileH; ++ty) {
                     uint32_t& at = sig[ty * tilesX + tx];
-                    at = fold(fold(at, h), (uint32_t)(cx0 | cx1 << 16) ^ (uint32_t)(cy0 | cy1 << 16) * 16777619u);
+                    at = fold(fold(at, ty * tileH >= piece.in0 && (ty + 1) * tileH <= piece.in1 ? piece.within : piece.hash), (uint32_t)(cx0 | cx1 << 16) ^ (uint32_t)(cy0 | cy1 << 16) * 16777619u);
                     if (!ink) continue;
                     uint32_t& box = ink[ty * tilesX + tx];
                     box = inkUnion(box, inkBox(imax(xa - tx * tileW, 0), imin(xb - tx * tileW, tileW), imax(top - ty * tileH, 0), imin(bot - ty * tileH, tileH)));

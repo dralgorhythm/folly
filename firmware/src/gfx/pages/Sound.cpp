@@ -24,7 +24,7 @@ static double waveAt(int w, double ph, int amt, int shp) {
 }
 
 // The sample with its loop's START and END, or (`sl`) with the slices it is cut into, the selected one lit when they are being edited.
-// (SAMPLE and FILTER are a scene: gfx/scenes/SaltFlat.cpp.)
+// (SAMPLE and FILTER are a scene: gfx/scenes/Beach.cpp.)
 static void drawSample(Canvas& cv, const Ui& ui, uint32_t acc, const int16_t* pg, const SliceMap* sl = nullptr) {
     const SampleLib& lib = ui.samples();
     if (!lib.count) return;
@@ -215,7 +215,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         if (enginePageOf(page) >= np) return;
         const engines::PageDef& pg = pages[enginePageOf(page)];
         showLate(f, pg, v, engines::prism::kParams);
-        drawPrismFace(cv, pg, PrismFaceIn{v, f.banks, f.plays, f.sounding, f.hitAgeMs, f.active, hasScene(so.engine, pg) ? kPartHex[ui.part()] : acc, f.turnMs, f.turnWay, f.runMs, f.running, f.chase, f.chaseWay, views::backdropOf(so.engine + kCast)});
+        drawPrismFace(cv, pg, PrismFaceIn{v, f.banks, f.plays, f.sounding, f.hitAgeMs, f.active, hasScene(so.engine, pg) ? kPartHex[ui.part()] : acc, f.turnMs, f.turnWay, f.moves, f.chase, f.chaseWay, views::backdropOf(so.engine + kCast)});
         return;
     }
     if (page >= kFaceEngine) {
@@ -226,7 +226,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         shownParams(ui.pattern(), pos, so, v, nd);
         if (enginePageOf(page) < np) {
             showLate(f, pages[enginePageOf(page)], v, nd);
-            const HitFaceIn in{so.engine, v, f.plays, f.sounding, f.hitAgeMs, acc, &ui.samples(), f.turnMs, f.turnWay, views::backdropOf(so.engine + kCast)};
+            const HitFaceIn in{so.engine, v, f.plays, f.sounding, f.hitAgeMs, acc, &ui.samples(), f.turnMs, f.turnWay, f.moves, views::backdropOf(so.engine + kCast)};
             if (const SceneDraw scene = sceneOf(so.engine, pages[enginePageOf(page)])) { scene(cv, in, kPartHex[ui.part()]); return; }
             if (drawHitFace(cv, pages[enginePageOf(page)], in)) return;
         }
@@ -271,7 +271,7 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (const SceneDraw scene = samplerOf(ui.project(), ui.part()) ? samplerScene(page) : nullptr) {
         const SampleLib& lib = ui.samples();
         const SampleItem* smp = page == PG_SMP && pg[0] >= 0 && pg[0] < lib.count ? &lib.items[pg[0]] : nullptr;
-        scene(cv, HitFaceIn{core::unit::Sampler, pg, f.plays, f.sounding, f.hitAgeMs, acc, &lib, f.turnMs, f.turnWay, views::backdropOf(core::unit::Sampler + kCast)}, kPartHex[ui.part()]);
+        scene(cv, HitFaceIn{core::unit::Sampler, pg, f.plays, f.sounding, f.hitAgeMs, acc, &lib, f.turnMs, f.turnWay, f.moves, views::backdropOf(core::unit::Sampler + kCast)}, kPartHex[ui.part()]);
         if (smp && (!smp->data || !smp->length)) footer(cv, (Text().add(smp->name).add("   (not loaded)")).c_str());
         drawSoundLabel(cv, ui, f, acc);
         return;

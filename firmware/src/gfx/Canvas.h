@@ -121,7 +121,10 @@ class Canvas {
     Cmd* push(Op op);
     void* payload(Cmd* c, size_t n);
     void rasterText(const Cmd& c, uint16_t* strip, int base, int y0, int y1, int cx0, int cx1) const;
-    static uint32_t pieceOf(const Cmd& c, int x0, int x1, int& top, int& bot);   // columns [x0, x1) of a curve: their hash, and the rows they reach
+    // Some columns of a curve or of columns(): the hash of all they are, and the rows [top, bot) they reach. Rows [in0, in1) are nothing but fill, and
+    // a tile in there hashes as `within`: when the edge over it moves, it stays as it was.
+    struct Piece { uint32_t hash, within; int top, bot, in0, in1; };
+    static Piece pieceOf(const Cmd& c, int x0, int x1);
     static bool textInk(const Cmd& c, int& x0, int& x1);   // the columns a text command's glyphs cover
 
     uint8_t* arena_;
