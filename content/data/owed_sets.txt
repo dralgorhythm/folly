@@ -1,0 +1,62 @@
+# Features no preset, kit or Starter shows yet (docs/PRESET_STRATEGY.md). Checked by tools/feature_sets.py. It only shrinks.
+card M22
+card M24
+card M26
+card M27
+card M28
+card M29
+colour ENV
+colour ENV DECAY
+colour RESO
+effect AMP SIM BASS
+effect AMP SIM CLEAN
+effect CHORUS
+effect PUNCH FILTER
+effect PUNCH REPEAT
+effect PUNCH TAPE
+effect REVERB HALL
+engine DRUM MOD A RANDOM
+engine DRUM MOD A SINE
+engine DRUM MOD B RANDOM
+engine DRUM MOD B SINE
+engine DRUM PHASE A
+engine DRUM PHASE B
+engine DRUM SHAPE B MULTI
+engine DRUM SPACE B
+engine DRUM SRC A NOISE LP
+engine DRUM SRC B TRI
+engine FM CHORD DOM7
+engine FM CHORD MAJ7
+engine FM CHORD MAJOR
+engine FM CHORD MINOR
+engine FM CHORD STACK
+engine FM RATIO 0.5
+engine FM RATIO 2.5
+engine FM RATIO 3.5
+engine FM RATIO 6
+engine FM RATIO 8
+engine PRISM F2 BAL
+engine PRISM F2 ENV
+engine PRISM F2 KEYT
+engine PRISM F2 TYPE HP
+engine PRISM F2 TYPE LP24
+engine PRISM LFO SHAPE HOLD
+engine PRISM WOW
+world Aftershock Shuffle
+world Constellation Lodges
+world Constellation Long Night
+world Constellation Nakshatras
+world Fireflies Pendulum
+world Loom Homespun
+world Loom Satin
+world Loom Tabby
+world Ringing Tolling
+world Ringing Village peal
+world Ringing Wedding
+world Sandpile Landslide
+world Tombola Drift
+world Tombola Rattle
+world Tombola Tumble
+world Traffic Lane
+world Traffic Market Day
+world Traffic Ring Road
