@@ -184,14 +184,14 @@ void Instrument::takeRequests() {
                 {   // the preset's values when it is the lane's engine's (COLOUR is the lane's: the preview is the sound, not its level)
                     int16_t colour[cap::kColourParams];
                     memcpy(colour, res_.eff(p).colour, sizeof colour);
-                    previewOwn_ = presetEngine(r.a) == snd::kind(*pj_, p) && applyPresetSound(snd::kind(*pj_, p), previewValues_, colour, r.a);
+                    previewOwn_ = presetEngine(r.a) == snd::kind(*pj_, p) && applyPresetSound(snd::kind(*pj_, p), previewValues_, colour, r.a, &previewTrim_);
                 }
                 previewFx_ = res_.fx();                     // the preset's effects too: what loading it will sound like (its sends in the section's rows)
                 applyPresetFx(previewFx_, p, r.a);
                 // ... unless the CPU is already busy: the degrade ladder is built from the project, so a preview's effects cannot be shed (a dry preview)
                 if (loadFn_ && loadFn_() > 0.65f) previewFx_ = res_.fx();
                 previewFxUntil_ = 0;
-                previewPart_ = p;
+                previewPart_ = previewLane_ = p;
                 const int root = 48 + pj_->key, third = scaleHas(pj_->scale, 3) && !scaleHas(pj_->scale, 4) ? 3 : 4;
                 const int notes[3] = {root, root + third, root + 7};
                 for (int k = 0; k < 3; ++k) {
@@ -253,6 +253,15 @@ void Instrument::ctlPressure(int p, float v) {
 }
 
 
+// The loudness match a lane plays at: its sound's, or the previewed preset's while that sounds. With the song running the lane's own notes
+// share the gain, so a preview may only pull it down then: browsing never makes a playing lane jump up.
+int16_t Instrument::playedTrim(int p) const {
+    const int16_t own = pj_->sounds[p].trim;
+    if (p != previewLane_ || !previewOwn_ || (previewPart_ != p && clock_ >= previewFxUntil_)) return own;
+    return tp_->playing && own < previewTrim_ ? own : previewTrim_;
+}
+float Instrument::laneGain(int p, const int16_t* colour) const { return snd::levelOf(colour[engines::colour::LEVEL], playedTrim(p)); }
+
 void Instrument::syncParts() {
     // the degrade ladder is rebuilt when what it is made of changes; the governor keeps its level (held to the new ladder), so a
     // knob turned under load does not hand the CPU back all at once
@@ -263,9 +272,11 @@ void Instrument::syncParts() {
     const uint32_t moved = res_.recompose();   // the parts whose values moved since the last block (eff is now this block's)
     for (int i = 0; i < kSounds; ++i) {
         const uint8_t amp = (uint8_t)snd::ampModel(*pj_, i);
-        changed[i] = amp != seenAmp_[i] || ((heldMoved >> i) & 1) || ((moved >> i) & 1);
+        const int16_t trim = playedTrim(i);
+        changed[i] = amp != seenAmp_[i] || trim != seenTrim_[i] || ((heldMoved >> i) & 1) || ((moved >> i) & 1);
         if (!changed[i]) continue;
         seenAmp_[i] = amp;
+        seenTrim_[i] = trim;
         desc_[i] = partDesc(*pj_, i);
         anyChanged = true;
     }
@@ -291,7 +302,7 @@ void Instrument::syncParts() {
         mix(snd::idle(*pj_));
         if (h != ladderSig_) {
             ladderSig_ = h;
-            buildLadder(*pj_, ladder_);
+            buildLadder(*pj_, desc_, ladder_);   // (desc_ is every sound as it is now: working them out again was half of a kit landing's cost)
             if (level_ > ladder_.count) level_ = ladder_.count;
             ladderMoved = true;
         }
@@ -339,7 +350,7 @@ void Instrument::syncParts() {
             if (redo) trimNotes(i, cap_[i]);   // fewer voices (the knob, the governor's voice rung): held notes go now, not at the next start
             lanes_->shed(i, shedEngine_[i], shedColour_[i]);   // the governor's detail rungs (CostBridge laneDetails: COLOUR's, then the row's own)
         }
-        partGain_[i] = (colourLaid_[i] >> engines::colour::LEVEL) & 1 ? snd::levelOf(res_.colour(i)[engines::colour::LEVEL]) : snd::level01(*pj_, i);   // the sound's level (COLOUR LEVEL; a step's lock on it holds)
+        partGain_[i] = laneGain(i, (colourLaid_[i] >> engines::colour::LEVEL) & 1 ? res_.colour(i) : pj_->sounds[i].colour);   // the sound's level (COLOUR LEVEL; a step's lock on it holds)
         fx_.setDuckAmount(i, i == duckSource_ ? 0.0f : (float)res_.colour(i)[engines::colour::DUCK] * 0.001f);   // (what plays, overlays on; the source never ducks itself)
     }
     banksSeen_ = banksGen;
@@ -990,7 +1001,7 @@ void Instrument::recolour() {
         const uint32_t moved = laid | colourLaid_[p];   // what a lock holds now, and what one held until now (those go home)
         colourLaid_[p] = laid;
         lanes_->recolour(p, c, moved);
-        if ((moved >> engines::colour::LEVEL) & 1) partGain_[p] = (laid >> engines::colour::LEVEL) & 1 ? snd::levelOf(c[engines::colour::LEVEL]) : snd::level01(*pj_, p);
+        if ((moved >> engines::colour::LEVEL) & 1) partGain_[p] = laneGain(p, (laid >> engines::colour::LEVEL) & 1 ? c : pj_->sounds[p].colour);
         if ((moved >> engines::colour::DUCK) & 1) fx_.setDuckAmount(p, p == duckSource_ ? 0.0f : (float)c[engines::colour::DUCK] * 0.001f);
     }
 }

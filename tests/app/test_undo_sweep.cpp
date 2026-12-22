@@ -215,9 +215,50 @@ void session(uint32_t seed, bool playing) {
     }
 }
 
+// A song row sets mutes while it plays: nobody's gesture, and UNDO of a turn made meanwhile brings none of them back
+void songRow() {
+    Rig r;
+    prepare(r, 0, false);
+    Project& pj = *r.pj;
+    pj.grounds[0].bars = 1;
+    pj.rowLen = pj.nRowEvents = 0;
+    rowSlotInsert(pj, 0, 0);
+    pj.row[0].times = 2;
+    pj.rowLoop = 1;
+    const int lane = 3;
+    pj.sounds[lane].mute = 0;
+    rowEventAdd(pj, 0, 0, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, (uint8_t)lane, 0, 0});
+    rowEventAdd(pj, 0, 16, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, (uint8_t)lane, 0, 1});
+    r.ui->undoing().start();
+    r.sv.now += 2000;
+    rest(r);
+    r.play(0);
+    r.tp.startRow = 0;
+    r.tp.songPlaying = 1;   // (as PLAY on the ROW face starts it)
+    const int master = pj.master;
+    int flips = 0;
+    bool turned = false;
+    for (int k = 0, was = 0; k < 200; ++k) {
+        blocks(r, 40);
+        const int m = pj.sounds[lane].mute;
+        flips += m != was;
+        was = m;
+        if (flips == 1 && !turned) { r.ui->turn(3, -4); turned = true; }   // MAIN, while the lane is muted
+    }
+    rest(r);
+    ok(flips > 3 && turned && pj.master != master, "(the row muted and unmuted the lane " + std::to_string(flips) + " times)");
+    ok(r.ui->undoing().undos() == 1, "its mutes are no gestures: " + std::to_string(r.ui->undoing().undos()));
+    r.key(Key::Stop);
+    rest(r);
+    const int mute = pj.sounds[lane].mute;
+    undo(r);
+    ok(pj.master == master && pj.sounds[lane].mute == mute, "UNDO brings MAIN back and leaves the lane as the song has it");
+}
+
 }  // namespace
 
 int main() {
+    songRow();
     everyByte();
     everyInput();
     for (uint32_t s = 1; s <= 40; ++s) session(s, s & 1);

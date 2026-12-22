@@ -113,6 +113,7 @@ public:
     // Every pass of the main loop.
     void tick(uint32_t now) {
         if (away()) return;
+        rowMutes();
         if (tp_.landed != seenLanded_ && at_ == kDone) land();
         if (tp_.cards.moved != seenMoved_ && at_ == kDone) follow();
         if (at_ == kDone && restDue_ && now - lastAt_ >= kRestMs) {
@@ -284,11 +285,21 @@ private:
     }
     // The next `budget` bytes of the look under way (at_: how far it is, through the ranges).
     void look(size_t budget) {
+        rowMutes();
         if (at_ == 0) seenAt_ = stamp();
         lookOn(budget);
         if (stamp() != seenAt_) {   // the interrupt wrote in the middle of it: from the start again, all one gesture
             seen();
             at_ = 0;
+        }
+    }
+    // The mutes the song row set since: as they are, in no gesture.
+    void rowMutes() {
+        for (int i = 0; i < cap::kLanes; ++i) {
+            if (tp_.rowMuted[i] == seenRow_[i]) continue;
+            seenRow_[i] = tp_.rowMuted[i];
+            const size_t at = offsetof(Project, sounds) + (size_t)i * sizeof(Sound) + offsetof(Sound, mute);
+            j_.absorb(at, at + sizeof(Sound::mute));
         }
     }
     uint32_t stamp() const { return tp_.landed * 256u + tp_.cards.moved; }
@@ -337,6 +348,7 @@ private:
     bool own_ = false;                 // what is found is the open gesture's (false: it follows from the last one)
     bool wide_ = false, restDue_ = false, lateLook_ = false;
     uint32_t run_ = 0, lastAt_ = 0, seenLanded_ = 0, seenAt_ = 0;
+    uint8_t seenRow_[cap::kLanes] = {};
     uint8_t seenMoved_ = 0;
     int ground_ = 0, late_ = 0;
     size_t at_ = kDone;

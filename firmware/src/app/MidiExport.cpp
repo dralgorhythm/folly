@@ -1,5 +1,7 @@
 #include "app/MidiExport.h"
 
+#include "app/Row.h"
+
 #include <algorithm>
 #include <new>
 #include <string.h>
@@ -48,10 +50,41 @@ Event* gEvents = nullptr;
 void* gSequencer = nullptr;
 bool gTooMany = false;
 
+// The file's tempo map: a stretch for each run of the song at one tempo (one for a Ground alone; a row has one a slot whose Ground's tempo
+// differs from the slot before). Where it starts in samples and in the file's ticks, and how fast the ticks run in it.
+struct Stretch {
+    uint64_t sample;
+    uint32_t tick;
+    int bpm;
+};
+struct TempoMap {
+    Stretch s[cap::kRowSlots];
+    int n = 0;
+    uint64_t samples = 0;   // the whole song
+    uint32_t ticks = 0;
+    void add(int bpm, uint32_t steps) {   // `steps` more at `bpm`
+        if (!n || s[n - 1].bpm != bpm) s[n++] = Stretch{samples, ticks, bpm};
+        samples += (uint64_t)(steps * (kRate * 60.0 / bpm / 4.0) + 0.5);
+        ticks += steps * kMidiPpq / 4;
+    }
+    uint32_t tickOf(uint64_t sample) const {
+        int i = n - 1;
+        while (i > 0 && s[i].sample > sample) --i;
+        return s[i].tick + (uint32_t)((double)(sample - s[i].sample) * (kMidiPpq * s[i].bpm / (60.0 * kRate)) + 0.5);
+    }
+};
+// `song`: a Ground, or the row once through (kRowSong).
+TempoMap tempoMap(const Project& pj, int song) {
+    TempoMap m;
+    if (song != kRowSong) m.add(bpmOf(pj, pj.grounds[song]), (uint32_t)pj.grounds[song].bars * cap::kStepsPerBar);
+    else for (int s = 0; s < pj.rowLen; ++s) m.add(bpmOf(pj, pj.grounds[pj.row[s].ground]), rowSlotSteps(pj, s));
+    return m;
+}
+
 // The notes as they come off the sequencer, which hands them over in order of time
 class Collector : public NoteSink {
    public:
-    Collector(const Project& pj, double ticksPerSample) : pj_(pj), perSample_(ticksPerSample) { memset(heldLane_, 0xFF, sizeof heldLane_); }
+    Collector(const Project& pj, const TempoMap& map) : pj_(pj), map_(map) { memset(heldLane_, 0xFF, sizeof heldLane_); }
     uint64_t base = 0;   // the block's first sample
     int count = 0;
     bool full = false;
@@ -89,7 +122,7 @@ class Collector : public NoteSink {
 
    private:
     static constexpr int kHeld = 128;
-    uint32_t ticks(uint64_t sample) const { return (uint32_t)((double)sample * perSample_ + 0.5); }
+    uint32_t ticks(uint64_t sample) const { return map_.tickOf(sample); }
     void end(int i, uint64_t sample) {
         const uint32_t tick = ticks(sample);
         add(heldLane_[i], 0x80, heldNote_[i], 0, tick > heldOn_[i] ? tick : heldOn_[i] + 1);   // (a note has a length, however short)
@@ -100,24 +133,23 @@ class Collector : public NoteSink {
         gEvents[count++] = Event{tick, (uint8_t)lane, (uint8_t)status, (uint8_t)note, (uint8_t)vel};
     }
     const Project& pj_;
-    double perSample_;
+    const TempoMap& map_;
     uint8_t heldLane_[kHeld], heldNote_[kHeld];
     uint32_t heldOn_[kHeld] = {}, heldGen_[kHeld] = {}, gen_ = 0;
 };
 
-// The Ground once through (songs went with the SONG key, L11; `song` names the Ground). The same run each time: the sequencer starts from its
-// own seed, on a transport of its own
-uint64_t groundSamples(const Project& pj, int song) { return (uint64_t)(pj.grounds[song].bars * cap::kStepsPerBar * (kRate * 60.0 / bpmOf(pj, pj.grounds[song]) / 4.0) + 0.5); }
-
-bool collect(Project& pj, int song, Collector& c) {
+// The Ground once through, or the row (`song`: a Ground, or kRowSong). The same run each time: the sequencer starts from its own seed, on a
+// transport of its own
+bool collect(Project& pj, int song, uint64_t len, Collector& c) {
     Transport tp;
-    tp.pat = (uint8_t)song;
+    if (song == kRowSong) { tp.songPlaying = 1; tp.startRow = 0; }
+    else tp.pat = (uint8_t)song;
     tp.playing = 1;
     tp.playGen = 1;
     Sequencer* seq = new (gSequencer) Sequencer(pj, tp, c);
     seq->setSampleRate(kRate);
     uint64_t at = 0;
-    const uint64_t most = (uint64_t)(kMostSeconds * kRate), len = groundSamples(pj, song);
+    const uint64_t most = (uint64_t)(kMostSeconds * kRate);
     while (tp.playing && at < most && at < len && !c.full) {
         const int n = (int)std::min<uint64_t>(kBlock, len - at);   // the last block stops at the Ground's end, not on the step after it
         c.base = at;
@@ -133,9 +165,6 @@ bool collect(Project& pj, int song, Collector& c) {
     c.endAll(at);
     return !c.full;
 }
-
-// The Ground's last tick, rests and all, so that a track ends where it does
-uint32_t songTicks(const Project& pj, int song) { return (uint32_t)pj.grounds[song].bars * cap::kStepsPerBar * kMidiPpq / 4; }
 
 // `end`: the delta to the end of the track goes in the file
 bool laneEvents(const Project& pj, const Collector& c, int lane, uint32_t end, ByteSink& o) {
@@ -167,23 +196,29 @@ void midiExportInit() {
 }
 
 bool writeSongMidi(Project& pj, int song, const SampleLib* lib, ByteSink& out) {
-    if (song < 0 || song >= kGrounds) return false;
+    if (song == kRowSong ? !pj.rowLen : (song < 0 || song >= kGrounds)) return false;
     midiExportInit();
     gTooMany = false;
-    const int bpm = bpmOf(pj, pj.grounds[song]);   // the Ground's own tempo, as the sequencer plays it
-    Collector c(pj, kMidiPpq * bpm / (60.0 * kRate));
-    if (!collect(pj, song, c)) { gTooMany = true; return false; }
-    const uint32_t end = songTicks(pj, song);
+    const TempoMap map = tempoMap(pj, song);   // each Ground's own tempo, as the sequencer plays it
+    Collector c(pj, map);
+    if (!collect(pj, song, map.samples, c)) { gTooMany = true; return false; }
+    const uint32_t end = map.ticks;   // the song's last tick, rests and all, so that a track ends where it does
     int tracks = 1;
     for (int l = 0; l < kLanes; ++l) tracks += c.notes[l] ? 1 : 0;
 
     bool ok = out.write("MThd", 4) && be32(out, 6) && be16(out, 1) && be16(out, (uint32_t)tracks) && be16(out, kMidiPpq);
-    const uint32_t usPerBeat = (uint32_t)(60000000.0 / bpm + 0.5);
     Counter head;
-    const auto tempoTrack = [&](ByteSink& o) {
+    const auto tempoTrack = [&](ByteSink& o) {   // the name, 4/4, then a tempo where each stretch starts
         static const uint8_t kFourFour[] = {0x00, 0xFF, 0x58, 0x04, 0x04, 0x02, 0x18, 0x08}, kEnd[] = {0x00, 0xFF, 0x2F, 0x00};
-        const uint8_t tempo[] = {0x00, 0xFF, 0x51, 0x03, (uint8_t)(usPerBeat >> 16), (uint8_t)(usPerBeat >> 8), (uint8_t)usPerBeat};
-        return text(o, 0x03, pj.name) && o.write(tempo, sizeof tempo) && o.write(kFourFour, sizeof kFourFour) && o.write(kEnd, sizeof kEnd);
+        bool good = text(o, 0x03, pj.name) && o.write(kFourFour, sizeof kFourFour);
+        uint32_t last = 0;
+        for (int i = 0; i < map.n && good; ++i) {
+            const uint32_t usPerBeat = (uint32_t)(60000000.0 / map.s[i].bpm + 0.5);
+            const uint8_t tempo[] = {0xFF, 0x51, 0x03, (uint8_t)(usPerBeat >> 16), (uint8_t)(usPerBeat >> 8), (uint8_t)usPerBeat};
+            good = delta(o, map.s[i].tick - last) && o.write(tempo, sizeof tempo);
+            last = map.s[i].tick;
+        }
+        return good && o.write(kEnd, sizeof kEnd);
     };
     tempoTrack(head);
     ok = ok && out.write("MTrk", 4) && be32(out, head.bytes) && tempoTrack(out);

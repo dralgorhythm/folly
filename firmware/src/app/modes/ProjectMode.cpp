@@ -1,5 +1,7 @@
 #include "app/modes/ProjectMode.h"
 
+#include "app/Row.h"
+
 #include "app/Fmt.h"
 #include "app/MidiMap.h"
 #include "app/Panel.h"
@@ -27,10 +29,22 @@ void ProjectMode::bindings(Bind b[8]) const {
     if (exportRow()) { setBind(b, 5, ExportSong); setBind(b, 6, ExportKindB); }
 }
 
+// What EXPORT makes: the session's choice, or Ground 1 when it is the song and the row has gone.
+int ProjectMode::exportSong() const {
+    const int s = p_.exportSession().song();
+    return s == kRowSong && !p_.project().rowLen ? 0 : s;
+}
+
 bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
     const Project& pj = p_.project();
     switch (bd.id) {
-        case ExportSong: c.label.add("GROUND"); c.value.ch('G').num(p_.exportSession().song() + 1); return true;   // (songs left the model: a Ground plays once)
+        case ExportSong: {   // the song (the row, when it has a slot: design 13.1), or one Ground once through
+            const int s = exportSong();
+            c.label.add("EXPORTS");
+            if (s == kRowSong) c.value.add("SONG");
+            else c.value.ch('G').num(s + 1);
+            return true;
+        }
         case ExportKindB: { static const char* const kKinds[kExportKinds] = {"WAV", "STEMS", "MIDI FILE"}; c.label.add("EXPORT"); c.value.add(kKinds[p_.exportSession().kind()]); return true; }
         case CardSlot: {
             SlotInfo si;
@@ -67,7 +81,7 @@ bool ProjectMode::apply(const Bind& bd, int d) {
     const int sg = signOf(d);
     switch (bd.id) {
         case CardSlot: p_.slot_ = clampi(p_.slot_ + sg, kDemoRow, kCardSlots); return true;   // (kCardSlots: the EXPORT row)
-        case ExportSong: p_.exportSession().setSong(clampi(p_.exportSession().song() + sg, 0, kGrounds - 1)); return true;
+        case ExportSong: p_.exportSession().setSong(clampi(exportSong() + sg, p_.project().rowLen ? kRowSong : 0, kGrounds - 1)); return true;
         case ExportKindB: p_.exportSession().setKind(clampi(p_.exportSession().kind() + sg, 0, kExportKinds - 1)); return true;
         case ClockSrc: {
             const ParamDef& def = pageDef(PG_GLOB).p[kGlobClock];
@@ -80,7 +94,7 @@ bool ProjectMode::apply(const Bind& bd, int d) {
 
 bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
-        case ExportSong: value = p_.exportSession().song(); lo = 0; hi = kGrounds - 1; return true;
+        case ExportSong: value = exportSong(); lo = p_.project().rowLen ? kRowSong : 0; hi = kGrounds - 1; return true;
         case ExportKindB: value = p_.exportSession().kind(); lo = 0; hi = kExportKinds - 1; return true;
         case CardSlot: value = p_.slot_; lo = kDemoRow; hi = kCardSlots; return true;
         case ClockSrc: value = p_.project().clock; lo = pageDef(PG_GLOB).p[kGlobClock].min; hi = pageDef(PG_GLOB).p[kGlobClock].max; return true;

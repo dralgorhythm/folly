@@ -64,7 +64,8 @@ bool factoryKitSound(const FactoryKitDef& k, int lane, Sound& s) {
     s.preset = builtinId(d.engine, d.preset);
     for (int i = 0; i < d.nSets; ++i) {
         const KitSet& set = kKitSets[d.set0 + i];
-        if (set.key >= kSetColour) s.colour[set.key - kSetColour] = set.value;
+        if (set.key == kSetColour + engines::colour::LEVEL) s.trim = set.value;   // (the kit's loudness match: the lane's LEVEL starts at 0 dB)
+        else if (set.key >= kSetColour) s.colour[set.key - kSetColour] = set.value;
         else s.params[set.key] = set.value;
     }
     return v != nullptr;
