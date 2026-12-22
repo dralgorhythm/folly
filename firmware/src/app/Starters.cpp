@@ -113,6 +113,7 @@ void layGround(Project& pj, const StarterDef& s, const StarterPart* part, int gr
             if ((Follow)h.pitch != Follow::Free) h.root = (uint8_t)(h.root - tunedBy(pj.sounds[l].engine, pj.sounds[l].params, engines::paramsOf));
         }
     }
+    g.fitted = groundFit(pj, g) == g.bars ? g.bars : 0;   // (it follows from here, but for a Starter that cuts its lanes on purpose)
 }
 
 }  // namespace

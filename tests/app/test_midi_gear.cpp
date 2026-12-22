@@ -102,6 +102,7 @@ struct Rig {
             for (midi::Event e; control.pop(e);) ui->midiIn(e);
             ui->midiKnobs();
             ui->tick();
+            inst->setLivePart(ui->part());   // (as main.cpp does)
             if (tickEvery > 0) for (tickIn -= kBlock; tickIn <= 0; tickIn += tickEvery) send(midi::Type::Clock);
             float l[kBlock], r[kBlock];
             inst->beginBlock();
@@ -228,6 +229,83 @@ static void following() {
     ok(r.f.starts == 2 && off(r.f, n + 1, 1) == 0 && r.tp->gstep < 26, "START again while it plays: from the top, on the leader's step");
 }
 
+// The song page's row, led from outside. Slots: Ground 1 twice, Ground 2, Ground 3, a bar each; lane 9 is muted from the second time round of slot 1 on.
+static void songFollows() {
+    std::unique_ptr<Project> a(new Project);
+    makeSong(*a, "A SONG", 1, 120, 1);
+    a->rowLen = 3;
+    a->row[0] = RowSlot{0, 2, 0, 0}; a->row[1] = RowSlot{1, 1, 0, 0}; a->row[2] = RowSlot{2, 1, 0, 0};
+    a->rowLoop = 0;
+    rowEventAdd(*a, 0, 20, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 9, 0, 1});
+    const int kGround[] = {0, 0, 1, 2};
+    const auto page = [](Rig& r) { while (!r.ui->onSong()) r.key(r.ui->place() == Place::Deck ? Key::Right : Key::Glob); r.blocks(2); };
+    const auto plays = [&](Rig& r, int from, int to, const std::string& how) {   // each step of the song from `from` on, and lane 9 as the song has it there (on a Ground's last step the next is in already)
+        std::string bad;
+        for (int s = from; s < to && bad.empty(); ++s) {
+            const int was = r.tp->gstep;
+            for (int i = 0; i < 4000 && r.tp->playing && r.tp->gstep == was; ++i) r.blocks(1);
+            const int now = (r.tp->shownStep + 16) % 16;
+            if (!r.tp->playing || !r.tp->songPlaying || (s % 16 < 15 && r.tp->pat != kGround[s / 16]) || now != s % 16) bad = "step " + std::to_string(s) + " is Ground " + std::to_string(r.tp->pat + 1) + ", step " + std::to_string(now);
+            else if (laneMuted(*r.pj, *r.tp, 9) != (s >= 20)) bad = "step " + std::to_string(s) + ": lane 9's mute";
+        }
+        ok(bad.empty(), how + (bad.empty() ? "" : ": " + bad));
+    };
+    const auto say = [](Rig& r, int step) { r.send(midi::Type::SongPosition, 0, step & 127, step >> 7); };
+    for (const bool press : {false, true}) {
+        const std::string how = press ? " (PLAY waited for it)" : " (from its START alone)";
+        Rig r(*a);
+        page(r);
+        if (press) { r.key(Key::Play); ok(r.tp->playing && r.tp->gstep < 0, "PLAY waits for the leader"); }
+        r.send(midi::Type::Start); r.blocks(1); r.lead(120);
+        plays(r, 0, 63, "the leader's clock plays the song's row" + how);
+        r.seconds(1);
+        ok(!r.tp->playing && off(r.f, 0, 0) == 0 && r.f.notes.size() == 64 && !laneMuted(*r.pj, *r.tp, 9), "it ends where the song does, and what it moved goes home" + how + ": " + std::to_string(r.f.notes.size()) + " notes");
+    }
+    for (const int at : {0, 7, 16, 25, 32, 40, 62}) {   // a DAW started in the middle
+        Rig r(*a);
+        page(r);
+        say(r, at); r.send(midi::Type::Continue); r.blocks(1); r.lead(120);
+        plays(r, at, at + 12 > 63 ? 63 : at + 12, "the leader says step " + std::to_string(at) + " and CONTINUE: the song is there");
+    }
+    {   // STOP and CONTINUE; a jump while it plays; the end
+        Rig r(*a);
+        page(r);
+        r.send(midi::Type::Start); r.blocks(1); r.lead(120);
+        plays(r, 0, 23, "it plays");
+        r.lead(0); r.send(midi::Type::Stop); r.seconds(0.3);
+        ok(!r.tp->playing && !laneMuted(*r.pj, *r.tp, 9), "STOP");
+        r.key(Key::Lane);
+        r.send(midi::Type::Continue); r.blocks(1); r.lead(120);
+        plays(r, 23, 40, "CONTINUE goes on in the song where it stopped, on another page too");
+        r.lead(0); say(r, 5); r.blocks(1); r.lead(120);
+        plays(r, 5, 30, "a leader that jumps back while it plays takes the song along");
+        r.lead(0); say(r, 64); r.blocks(2); r.lead(120); r.seconds(1);
+        ok(!r.tp->playing, "a place past the end of a song that stops: silence");
+        r.send(midi::Type::Stop); r.lead(0); say(r, 34); r.send(midi::Type::Continue); r.blocks(1); r.lead(120);
+        plays(r, 34, 50, "and back inside it, it plays again");
+        r.lead(0); r.send(midi::Type::Stop); r.blocks(1); r.pj->rowLoop = 1; say(r, 64 * 3 + 33); r.send(midi::Type::Continue); r.blocks(1); r.lead(120);
+        plays(r, 33, 48, "a song that goes round is counted round");
+    }
+    {   // SYNC pulses, two to a beat: PLAY waits for the first
+        a->clock = 2;
+        Rig r(*a);
+        static bool high;
+        high = false;
+        r.inst->setSyncPins([] { return high; }, nullptr);
+        page(r);
+        r.key(Key::Play);
+        for (int p = 0; p < 40; ++p) { high = true; r.blocks(8); high = false; r.blocks(336); }
+        ok(!r.tp->playing && r.f.notes.size() == 64 && r.tp->songEnds == 1, "on SYNC, PLAY on the song page plays the song's row to its end: " + std::to_string(r.f.notes.size()) + " notes");
+        a->clock = 1;
+    }
+    {   // no song on: the Ground
+        Rig r(*a);
+        r.pj->grounds[0].bars = 2;
+        say(r, 32 * 5 + 21); r.send(midi::Type::Continue); r.blocks(1); r.lead(120); r.blocks(40);
+        ok(r.tp->playing && !r.tp->songPlaying && r.tp->pat == 0 && r.tp->shownStep == 21, "off the song page, the Ground loops from the leader's place in it: step " + std::to_string(r.tp->shownStep));
+    }
+}
+
 // A keyboard plays a lane while the band plays, a take records, songs and Grounds change under the held key: each key let go ends its note.
 static void keyboard() {
     std::unique_ptr<Project> a(new Project), b(new Project);
@@ -255,13 +333,79 @@ static void keyboard() {
     }
 }
 
+// REC on: what a keyboard plays is written on the steps, where it fell, as long as it was held, and plays back the same.
+static void recorded() {
+    const int kLane = 5;
+    struct Case { const char* what; int ch, pitch; uint8_t role; } cases[] = {
+        {"a keyboard on the lane's channel", 6, (int)Follow::Free, 0}, {"a keyboard on a channel no lane has, the lane on screen", 12, (int)Follow::Free, 0},
+        {"a lane in the key", 6, (int)Follow::Key, 0}, {"a lane on the chord", 6, (int)Follow::Chord, 0}};
+    for (const Case& c : cases) {
+        std::unique_ptr<Project> a(new Project);
+        makeSong(*a, "KEYS", 0, 120);
+        for (auto st : laneEd(*a, 0, 0).st) st.ov = 0;
+        a->sounds[kLane].midiCh = 6;
+        a->grounds[0].lanes[kLane].pitch = (uint8_t)c.pitch;
+        const int root = a->grounds[0].lanes[kLane].root;
+        Rig r(*a);
+        r.ui->layerDown(kLane); r.blocks(1); r.ui->layerUp(kLane); r.blocks(40);
+        r.ui->undoing().start();
+        r.key(Key::Rec);
+        r.key(Key::Play);
+        const int notes[] = {root, root + 7, root + 12, root + 36};   // the last is past a step's reach: an octave down
+        const int at[] = {2, 5, 8, 12}, held[] = {1, 1, 3, 1};
+        for (int k = 0; k < 4; ++k) {
+            r.to(at[k]);
+            r.send(midi::Type::NoteOn, c.ch - 1, notes[k], 70 + k); r.to(at[k] + held[k]);
+            r.send(midi::Type::NoteOff, c.ch - 1, notes[k], 0); r.blocks(2);
+        }
+        r.key(Key::Rec);
+        r.to(16);
+        int on = 0;
+        for (int i = 0; i < 16; ++i) on += stepOn(stepAt(r.pj->grounds[0], kLane, i));
+        ok(on == 4, std::string(c.what) + ": four keys, four steps (" + std::to_string(on) + ")");
+        const size_t from = r.f.notes.size();
+        r.pj->sounds[kLane].midiCh = 6;
+        r.to(33);
+        std::vector<int> heard;
+        for (size_t i = from; i < r.f.notes.size(); ++i) heard.push_back(r.f.notes[i].note);
+        for (int k = 0; k < 4; ++k) {
+            const StepCore& st = stepAt(r.pj->grounds[0], kLane, at[k]);
+            const int want = k == 3 ? root + 24 : notes[k];
+            ok(stepOn(st) && st.vel == 70 + k && abs(st.micro) <= 1, std::string(c.what) + ": on its step, as hard as it was played");
+            if (k == 2) ok(abs(gateLen(st.gate) - 3 * kGatePerStep) <= kGatePerStep / 8, std::string(c.what) + ": as long as it was held (" + std::to_string(gateLen(st.gate)) + ")");
+            if (c.pitch == (int)Follow::Free) ok(st.note == want - root, std::string(c.what) + ": the note played (" + std::to_string(st.note) + ")");
+        }
+        if (c.pitch != (int)Follow::Free) ok(heard.size() >= 4 && heard[0] % 12 == notes[0] % 12 && heard[2] == heard[0] + 12, std::string(c.what) + ": it plays back the notes played");
+        r.key(Key::SongK);
+        on = 0;
+        for (int i = 0; i < 16; ++i) on += stepOn(stepAt(r.pj->grounds[0], kLane, i));
+        ok(!on, std::string(c.what) + ": one UNDO takes the take back");
+    }
+    // drums on one channel: a pad is a hit on its lane, with the lane's own sound
+    std::unique_ptr<Project> a(new Project);
+    makeSong(*a, "PADS", 0, 120);
+    for (auto st : laneEd(*a, 0, 0).st) st.ov = 0;
+    for (int l : {7, 8}) { a->sounds[l].midiCh = 10; a->sounds[l].midiNote = (uint8_t)(36 + l); }
+    for (int l : {7, 8}) for (auto st : laneEd(*a, 0, l).st) st.ov = 0;
+    Rig r(*a);
+    r.key(Key::Rec); r.key(Key::Play);
+    r.to(3); r.send(midi::Type::NoteOn, 9, 44, 90); r.blocks(4); r.send(midi::Type::NoteOff, 9, 44, 0);
+    r.to(6);
+    ok(stepOn(stepAt(r.pj->grounds[0], 8, 3)) && !stepOn(stepAt(r.pj->grounds[0], 7, 3)), "a pad is written on its own lane");
+    r.key(Key::Rec);
+    r.to(9); r.send(midi::Type::NoteOn, 9, 44, 90); r.blocks(4); r.to(12);
+    ok(!stepOn(stepAt(r.pj->grounds[0], 8, 9)), "and with REC off nothing is written");
+}
+
 int main() {
     projectFileInit();
     slicerInit();
     leading();
     following();
+    songFollows();
     cablePulled();
     keyboard();
+    recorded();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
