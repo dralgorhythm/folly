@@ -15,6 +15,7 @@
 #include "board/Recovery.h"
 #include "board/Session.h"
 #include "board/SessionBench.h"
+#include "board/SessionParts.h"
 #include "board/SessionViews.h"
 #include "engines/ColourParams.h"
 #include "main.h"
@@ -44,12 +45,16 @@ struct SessionState {
     uint32_t stopDownAt = 0, stoppedAt = 0;   // by hand: when STOP went down, and when the playing last stopped (0: neither)
     int voicesMax = 0;   // the most voices sounding at once over the run, all lanes (main-loop samples)
     ViewTour views{ViewTour::Views};
+    PartTour parts{PartTour::Songs};
+    uint32_t partMax = 0, partBlocks = 0;   // the parts: the run's worst block so far, and the counts when this part began
+    uint64_t partSum = 0;
+    int partVoices = 0;
     uint32_t viewFrom = 0, viewOverruns = 0, viewLate = 0;
     uint32_t lastNudge = 0, lastLine = 0;   // LoadLong
     int nudges = 0;
     bool seen = false;
-    char report[8192];
-    char tourText[3072];
+    char report[24576];
+    char tourText[16384];
 };
 static SessionState* gS = nullptr;
 
@@ -87,7 +92,7 @@ static void dearestPresets(app::Project& pj) {
     }
 }
 static const char* sceneName(board::SessionScene s) {   // (the names stay: the board logs compare by them)
-    static const char* const kNames[] = {"demo", "stress", "demoset", "demov0", "demofull", "voices", "kept", "presets", "views", "worlds"};
+    static const char* const kNames[] = {"demo", "stress", "demoset", "demov0", "demofull", "voices", "kept", "presets", "views", "worlds", "engines", "chords"};
     return kNames[(int)s];
 }
 static int splitLine(char* t, size_t cap, const char* what) {   // the display since the last resetSplit
@@ -139,6 +144,36 @@ static void longRun(uint32_t now) {
     writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
 }
 
+// One of a run's parts (board/SessionParts.h) begins: what its line says is counted from here
+static void partOpens(uint32_t now) {
+    const perf::BlockStats& a = audioEngine.stats;
+    if (a.max > gS->partMax) gS->partMax = a.max;
+    audioEngine.stats.max = 0;
+    audioEngine.late.gapMax = 0;
+    instrument.resetLevelTrace();
+    gS->partVoices = 0;
+    gS->partBlocks = a.count;
+    gS->partSum = a.sum;
+    gS->viewFrom = now;
+    gS->viewOverruns = a.overruns;
+    gS->viewLate = audioEngine.late.count;
+    lcd.resetSplit();
+}
+// ... and is over: its line goes to the card at once, so a part that hangs leaves those before it
+static void partLine(uint32_t now) {
+    const perf::BlockStats& a = audioEngine.stats;
+    const uint32_t budget = audioEngine.budgetCycles(), blocks = a.count - gS->partBlocks;
+    const uint32_t most = (uint32_t)((uint64_t)a.max * 1000u / budget), avg = blocks ? (uint32_t)((a.sum - gS->partSum) * 1000u / blocks / budget) : 0;
+    char what[40], t[480];
+    snprintf(what, sizeof(what), "part %s:", gS->parts.name());
+    int n = splitLine(t, sizeof(t), what);
+    n += snprintf(t + n, sizeof(t) - n, " ms=%lu song=\"%s\" load_max=%lu.%lu%% load_avg=%lu.%lu%% overruns=%lu late_blocks=%lu block_gap_us_max=%lu voices=%d governor=%d\r\n",
+                  (unsigned long)(now - gS->viewFrom), project->name, (unsigned long)(most / 10u), (unsigned long)(most % 10u), (unsigned long)(avg / 10u), (unsigned long)(avg % 10u),
+                  (unsigned long)(a.overruns - gS->viewOverruns), (unsigned long)(audioEngine.late.count - gS->viewLate),
+                  (unsigned long)(audioEngine.late.gapMax / (SystemCoreClock / 1000000u)), gS->partVoices, instrument.levelTrace().deepest);
+    writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
+}
+
 void sessionService(uint32_t now, uint32_t presentMaxUs) {
     if (!kBoardSessions) return;
     uint32_t &startAt = gS->startAt, &lastSay = gS->lastSay, &lastBrowse = gS->lastBrowse, &lastTurn = gS->lastTurn, &lastTour = gS->lastTour;
@@ -172,7 +207,8 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         instrument.setAutoDegrade(gRun->governor != 0);
         instrument.effects().setReverbProbe(gRun->fx == board::FxReverbShort ? 1 : 0);
         instrument.effects().setAmpLiteProbe(gRun->fx == board::FxFullLite);
-        if (!byHand) sessionKey(app::Key::Play);
+        if (gRun->load & board::LoadShow) { if (!ui->startShow()) return; }
+        else if (!byHand) sessionKey(app::Key::Play);
         startAt = lastBrowse = lastTurn = lastTour = now;
         sec0 = instrument.sectionCycles();
         gS->fx0 = instrument.effects().cycles();
@@ -183,7 +219,8 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         gLcdPassUs = gRun->passUs;
         lcd.resetSplit();
         phase = 1;
-        gS->views = ViewTour(gRun->load & board::LoadWorlds ? ViewTour::Worlds : ViewTour::Views);
+        gS->views = ViewTour(gRun->load & board::LoadWorlds ? ViewTour::Worlds : gRun->scene == SessionScene::Engines ? ViewTour::Engines : ViewTour::Views);
+        if (gRun->parts != SessionParts::None) gS->parts = PartTour((PartTour::Kind)((int)gRun->parts - (int)SessionParts::Songs));
         gS->viewFrom = gS->lastNudge = gS->lastLine = now;
         gS->viewOverruns = audioEngine.stats.overruns;
         gS->viewLate = audioEngine.late.count;
@@ -212,6 +249,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         int v = 0;
         for (int p = 0; p < app::kSounds; ++p) v += instrument.activeVoices(p);
         if (v > gS->voicesMax) gS->voicesMax = v;
+        if (v > gS->partVoices) gS->partVoices = v;
     }
     if (!gS->settled && now - startAt >= 1000) {   // a first note's one-off work stays out of the steady worst block and load_max
         gS->settled = true;
@@ -259,12 +297,20 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         lcd.resetSplit();
     }
     if (gRun->load & board::LoadLong) longRun(now);
+    bool partsDone = false;
+    if (gRun->parts != SessionParts::None && gS->settled) {
+        const bool over = gS->parts.step(*ui, *project, transport, now);
+        if (over) partLine(now);
+        if (gS->parts.started()) partOpens(now);
+        partsDone = gS->parts.done();
+        if (partsDone && gS->partMax > audioEngine.stats.max) audioEngine.stats.max = gS->partMax;   // the run's block says the run's worst
+    }
     const bool viewsDone = (gRun->load & kViewLoads) && gS->views.done();
     bool soakDone = false;
 #if DBOY_DEBUG_HOOK
     soakDone = (gRun->load & board::LoadSoak) && !board::soakStatus.running;
 #endif
-    if (now - startAt < (uint32_t)gRun->secs * 1000u && !handDone && !soakDone && !viewsDone) return;
+    if (now - startAt < (uint32_t)gRun->secs * 1000u && !handDone && !soakDone && !viewsDone && !partsDone) return;
 
     phase = 2;
     const audio::Instrument::SectionCycles sec = instrument.sectionCycles();   // before STOP: the playing part only
@@ -386,6 +432,8 @@ bool sessionScene() {
             sessionFx(*project, gRun->fx);
             break;
         case SessionScene::Views: makeViewsScene(*project); break;
+        case SessionScene::Engines: makeEnginesScene(*project); break;
+        case SessionScene::Chords: makeChordsScene(*project); break;
         case SessionScene::Worlds:
             makeWorldsScene(*project);
             sessionFx(*project, gRun->fx);

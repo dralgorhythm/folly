@@ -255,7 +255,7 @@ int main() {
     Sdram_Initialize();
     memory::mpuConfigure();   // SDRAM as cached Normal memory, D-cache on, see Mpu.h. Needs SDRAM initialised.
 #if DBOY_SDRAM_TEST
-    board::sdramTest();
+    if (!board::kBoardSessions || board::sessionMemoryTest()) board::sdramTest();   // (a session says when, and plays on)
 #endif
     memory::sdramHeapEnable();   // from here on `new` comes from SDRAM (see SdramHeap.h)
     board::debugHookEarly();     // the debug mailbox's RAM (SRAM1/2) clocked and cleared before the audio interrupt writes it

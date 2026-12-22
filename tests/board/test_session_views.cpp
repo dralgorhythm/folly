@@ -1,5 +1,6 @@
 // A board session that runs by itself (board/Session.h): which run a start goes on with, and the view tour, walked on the host panel.
 #include "board/Session.h"
+#include "board/SessionParts.h"
 #include "board/SessionViews.h"
 
 #include <string>
@@ -53,8 +54,69 @@ static std::vector<Part> walk(Rig& r, board::ViewTour::Kind kind) {
     return parts;
 }
 
+// K9's parts, played: `seen` looks at the panel as each part ends
+struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; };
+static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
+    r.ui->startedOn({kDemoRow, 0});
+    r.sv.now += 5000;
+    r.ui->tick();
+    r.play(400);
+    board::PartTour t(kind);
+    std::vector<PartSeen> out;
+    std::string said;
+    for (int i = 0; i < 1000000 && !t.done(); ++i) {
+        if (r.tp.playing) r.play(8); else { r.sv.now += 21; r.ui->tick(); }
+        const bool over = t.step(*r.ui, *r.pj, r.tp, r.sv.now);
+        if (const char* w = r.ui->toast()) if (said.find(w) == std::string::npos) said += std::string(w) + "; ";
+        if (!over) continue;
+        int on = 0;
+        for (const Sound& s : r.pj->sounds) on += !s.mute;
+        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0});
+        printf("part %-26s song %-14s place %d, %d lanes on, playing %d, as a song %d | %s\n", t.name(), r.pj->name, (int)r.ui->place(), on, r.tp.playing, r.tp.songPlaying, said.substr(0, 300).c_str());
+        said.clear();
+    }
+    check(t.done() && (int)out.size() == board::PartTour::count(kind), "every part ends");
+    for (const PartSeen& p : out) check(p.playing || p.name == "ROUND", p.name + " still plays at its end");
+    return out;
+}
+
 int main() {
     plans();
+    {
+        Rig r;
+        makeDemo(*r.pj);
+        for (const PartSeen& p : playParts(r, board::PartTour::Songs)) check(p.song == p.name && p.lanesOn == kLanes, p.name + " is the song that plays, every lane on");
+    }
+    {
+        Rig r;
+        board::makeChordsScene(*r.pj);
+        int want = 0;
+        for (const PartSeen& p : playParts(r, board::PartTour::Chords)) { want = p.name[0] - '0'; check(p.lanesOn == want + kLanes - 6, p.name + " are on"); }
+    }
+    {
+        Rig r;
+        makeStressProject(*r.pj);
+        const auto said = [](const PartSeen& p, const char* what) { check(p.toast.find(what) != std::string::npos, p.name + " says " + what + ": " + p.toast); };
+        for (const PartSeen& p : playParts(r, board::PartTour::Moves)) {
+            if (p.name.find("SIZE") != std::string::npos) said(p, "SEND B");
+            if (p.name == "PUNCH TAPE") said(p, "TEMP");
+            if (p.name == "CARDS") for (const char* c : {"Underwater AT THE BAR", "Say That Again AT THE BAR", "Broken Telephone AT THE BAR"}) said(p, c);
+            if (p.name == "PRESETS SCROLLED") check(p.place == Place::File, "the presets' page");
+            if (p.name == "KITS") { said(p, "BELL TOWER ON"); check(p.kitOn, "a kit is on"); }
+            if (p.name == "SONGS LOADED AND UNDONE") { said(p, "HOURGLASS LOADED"); said(p, "UNDONE: LOAD OF HOURGLASS"); }
+            if (p.name == "ROUND") { said(p, "SONG FROM SLOT 1"); said(p, "END OF SONG"); }
+            if (p.name == "SIX KNOBS PLAYED BACK") { said(p, "CHANGES KEPT"); check(p.asSong && r.pj->moves.n > 0, "knobs are in the song"); }
+        }
+    }
+    {
+        Rig r;
+        board::makeEnginesScene(*r.pj);
+        const char* const faces[] = {"EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "CLOUD", "BODY", "EXCITE", "OSC", "FILTER 2", "SAMPLE", "FILTER", "COLOUR", "LISTEN", "SLOTS", "SLOTS", "SOURCE", "NOTES", "STEPS", "MIX", "TABLE"};
+        const std::vector<Part> parts = walk(r, board::ViewTour::Engines);
+        for (size_t i = 0; i < parts.size(); ++i) check(parts[i].face == faces[i / 2], parts[i].name + " opens " + parts[i].face);
+        const auto knobsOf = [&](const char* name) { for (const Part& p : parts) if (p.name == name) return p.knobs; return std::string(); };
+        check(knobsOf("SEND A").rfind("MODE,", 0) == 0 && knobsOf("SEND B").rfind("SIZE,", 0) == 0, "each send on its own row");
+    }
     {
         Rig r;
         board::makeViewsScene(*r.pj);

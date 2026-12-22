@@ -1,0 +1,216 @@
+#include "board/SessionParts.h"
+
+#include "app/FxParams.h"
+#include "app/Model.h"
+#include "app/Theory.h"
+#include "engines/Prism.h"
+#include "board/SessionViews.h"
+#include "engines/Registry.h"
+
+namespace board {
+namespace {
+
+struct Panel { app::Ui& ui; app::Project& pj; app::Transport& tp; };
+
+void tap(app::Ui& ui, app::Key k) { ui.keyDown(k); ui.keyUp(k); }
+void shiftTap(app::Ui& ui, app::Key k) { ui.keyDown(app::Key::Shift); tap(ui, k); ui.keyUp(app::Key::Shift); }
+void laneTap(app::Ui& ui, int lane) { ui.layerDown(lane); ui.layerUp(lane); }
+void play(Panel& p) { if (!p.tp.playing) tap(p.ui, app::Key::Play); }
+void stop(Panel& p) { if (p.tp.playing) tap(p.ui, app::Key::Stop); }
+void everyLane(Panel& p) { for (app::Sound& s : p.pj.sounds) s.mute = 0; }
+void page(Panel& p, app::Key k) { tap(p.ui, app::Key::Lane); tap(p.ui, k); }   // from HOME, so its first face opens
+
+// PROJECTS, ROW to one of the firmware's own songs, the three bars, and again where that would lose an edit
+void load(Panel& p, int row) {
+    page(p, app::Key::File);
+    for (int n = 0; n < app::kFactoryProjects + app::kCardSlots && p.ui.slot() != row; ++n) p.ui.turn(4, p.ui.slot() < row ? 1 : -1);
+    tap(p.ui, app::Key::Ok);
+    if (p.ui.asking()) tap(p.ui, app::Key::Ok);
+}
+
+// ---- songs
+int starterRow(const char* name) {
+    for (int i = 0; i < app::kFactoryProjects; ++i) if (strcmp(app::factoryProjectName(i), name) == 0) return app::kDemoRow + i;
+    return app::kDemoRow;
+}
+void song(Panel& p, const char* name) { load(p, starterRow(name)); everyLane(p); play(p); }
+constexpr int kSongSecs = 30;
+void fillHalf(Panel& p, int n) {   // every second
+    if (n == kSongSecs / 2) p.ui.keyDown(app::Key::Fill);
+    if (n == kSongSecs - 2) p.ui.keyUp(app::Key::Fill);
+}
+
+// ---- chords
+constexpr int kChordLanes = 6;
+template <int N> void lanes(Panel& p) { for (int l = 0; l < kChordLanes; ++l) p.pj.sounds[l].mute = l >= N; play(p); }
+void playAgain(Panel& p, int) { tap(p.ui, app::Key::Stop); tap(p.ui, app::Key::Play); }
+
+// ---- moves, on the full mix
+constexpr int kSweep = 60;   // detents one way, then back
+void sweep(Panel& p, int knob, int n) { p.ui.turn(knob, (n / kSweep) % 2 ? -1 : 1); }
+template <int Model> void reverbSize(Panel& p) {   // FX, SLOTS, SEND B
+    app::setFxModel(p.pj.fx, app::FX_REVERB, Model);
+    tap(p.ui, app::Key::Lane);
+    openSlots(p.ui, SlotsSendB);
+    play(p);
+}
+void sweepFirst(Panel& p, int n) { sweep(p, 0, n); }
+void tape(Panel& p) {
+    p.pj.fx.punch[app::kPunchModel] = 2;   // count-ok: TAPE, by its place in the list
+    page(p, app::Key::Mixer);
+    play(p);
+}
+void tapePunch(Panel& p, int n) {   // TEMP held, PUNCH far one way, let go; then the other way
+    constexpr int kPunchKnob = 6, kPeriod = 40, kTurned = 30;
+    const int at = n % kPeriod;
+    if (at == 0) p.ui.keyDown(app::Key::StepK);
+    if (at > 0 && at < kTurned) p.ui.turn(kPunchKnob, (n / kPeriod) % 2 ? 3 : -3);
+    if (at == kTurned) p.ui.keyUp(app::Key::StepK);
+}
+void table(Panel& p) {   // the cards that cost the most on their bar: every filter closed, every lane replayed
+    constexpr uint16_t kCards[] = {19, 53, 54};   // Underwater, Say That Again, Broken Telephone
+    int k = 0;
+    for (uint16_t id : kCards) p.pj.hand[k++] = id;
+    page(p, app::Key::Glob);
+    if (p.ui.onSong()) tap(p.ui, app::Key::Left);
+    play(p);
+}
+void land(Panel& p, int n) { laneTap(p.ui, n % 3); }   // count-ok: the three above, each down and then up again
+
+// ---- ... and on the demo
+void sounds(Panel& p) {
+    page(p, app::Key::PartK);
+    play(p);
+}
+void presetsAll(Panel& p) {
+    load(p, app::kDemoRow);
+    laneTap(p.ui, 6);   // count-ok: BASS, a synth lane
+    sounds(p);
+    for (int i = 0; i < (int)app::Role::Count; ++i) p.ui.turn(1, -1);   // ROLE to ALL
+}
+void scroll(Panel& p, int) { p.ui.turn(4, 1); }
+void kits(Panel& p) {
+    sounds(p);
+    for (int i = 0; i < 40 && !p.ui.browseKits(); ++i) p.ui.turn(0, -1);   // count-ok: more than the engines there are
+}
+void nextKit(Panel& p, int n) {
+    if (n) p.ui.turn(4, 1);
+    tap(p.ui, app::Key::Ok);
+}
+void demoAgain(Panel& p) { load(p, app::kDemoRow); play(p); }
+void loadAndUndo(Panel& p, int n) {   // each second: a load, PLAY; two later UNDO, which asks; then its second press, PLAY. (Both stop the song)
+    constexpr int kPeriod = 5;
+    const int at = n % kPeriod;
+    if (at == 0) load(p, app::kNewRow + 1 + n / kPeriod % (app::kFactoryProjects - 2));
+    if (at == 2 || (at == 3 && p.ui.asking())) tap(p.ui, app::Key::SongK);
+    if (at == 0 || at == 3) play(p);
+}
+void songPage(Panel& p) {
+    page(p, app::Key::Glob);
+    if (!p.ui.onSong()) tap(p.ui, app::Key::Right);
+}
+void round(Panel& p) {
+    load(p, app::kDemoRow);
+    stop(p);
+    songPage(p);
+    p.ui.turn(7, 3);
+    shiftTap(p.ui, app::Key::Add);
+    tap(p.ui, app::Key::Play);
+}
+void record(Panel& p) {   // the dealt Round is a song: six of COLOUR's knobs go into it
+    stop(p);
+    songPage(p);
+    p.ui.keyDown(app::Key::Rec);
+    tap(p.ui, app::Key::Play);
+    p.ui.keyUp(app::Key::Rec);
+    tap(p.ui, app::Key::Grit);
+}
+void sixKnobs(Panel& p, int n) { for (int k = 0; k < 6; ++k) sweep(p, k, n); }   // count-ok: six at once
+void playBack(Panel& p) {
+    stop(p);
+    songPage(p);
+    tap(p.ui, app::Key::Play);
+}
+
+// open: at the part's start; step: every `everyMs` of it, n = 0 the first time
+struct Part { const char* name; uint16_t secs; void (*open)(Panel&); void (*step)(Panel&, int n) = nullptr; uint16_t everyMs = 0; bool toEnd = false; };   // toEnd: over when the song is
+constexpr Part kSongs[] = {
+    {"DEMO", kSongSecs, [](Panel& p) { song(p, "DEMO"); }, fillHalf, 1000},
+    {"NIGHT MAP", kSongSecs, [](Panel& p) { song(p, "NIGHT MAP"); }, fillHalf, 1000},
+    {"TWO WEATHERS", kSongSecs, [](Panel& p) { song(p, "TWO WEATHERS"); }, fillHalf, 1000},
+    {"RUSH HOUR", kSongSecs, [](Panel& p) { song(p, "RUSH HOUR"); }, fillHalf, 1000},
+    {"FAULT LINE", kSongSecs, [](Panel& p) { song(p, "FAULT LINE"); }, fillHalf, 1000},
+};
+constexpr Part kChords[] = {
+    {"1 LANE", 20, lanes<1>}, {"2 LANES", 20, lanes<2>}, {"3 LANES", 20, lanes<3>}, {"4 LANES", 20, lanes<4>}, {"5 LANES", 20, lanes<5>}, {"6 LANES", 20, lanes<6>},
+    {"5 LANES, PLAY FIVE TIMES", 20, lanes<5>, playAgain, 4000},
+};
+constexpr Part kMoves[] = {
+    {"PLATE SIZE", 20, reverbSize<1>, sweepFirst, 80},
+    {"HALL SIZE", 20, reverbSize<0>, sweepFirst, 80},
+    {"PUNCH TAPE", 24, tape, tapePunch, 50},
+    {"CARDS", 60, table, land, 2000},
+    {"PRESETS SCROLLED", 40, presetsAll, scroll, 400},
+    {"KITS", 60, kits, nextKit, 5000},
+    {"SONGS LOADED AND UNDONE", 58, demoAgain, loadAndUndo, 1000},
+    {"ROUND", 400, round, nullptr, 0, true},
+    {"SIX KNOBS RECORDED", 20, record, sixKnobs, 60},
+    {"SIX KNOBS PLAYED BACK", 20, playBack},
+};
+struct List { const Part* part; int n; };
+#define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
+constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves)};   // by PartTour::Kind
+
+}  // namespace
+
+void makeChordsScene(app::Project& pj) {
+    namespace px = engines::prism;
+    app::makeNewProject(pj);
+    pj.bpm = 120;
+    app::Ground& g = pj.grounds[0];
+    int four = 0, v[app::kMaxChordNotes];
+    while (four < app::kChordCount - 1 && app::chordNotes(48, four, 0, 0, v) != 4) ++four;   // the first chord of four notes
+    for (int l = 0; l < kChordLanes; ++l) {
+        app::Sound& s = pj.sounds[l];
+        app::makeSound(s, core::unit::Prism, engines::paramsOf);
+        s.voices = 4;
+        s.params[px::SUSTAIN] = px::kDesc.params[px::SUSTAIN].hi;
+        s.params[px::RELEASE] = (int16_t)(px::kDesc.params[px::RELEASE].hi * 9 / 10);
+        s.mute = l > 0;
+        app::LaneHead& h = g.lanes[l];
+        h.len = cap::kStepsPerBar;
+        for (int k = 0; k < cap::kStepsPerBar; k += 4) {   // count-ok: the beats
+            app::StepCore& c = app::stepAt(g, l, k);
+            c.flags = app::kStepOn;
+            c.note = (int8_t)(k + l);
+            c.gate = 100;
+            app::setLock(g, app::stepPos(l, k), app::lockKeyOfStep(app::LS_CHORD), (int16_t)four);
+        }
+    }
+    app::refreshIdle(pj);
+}
+
+int PartTour::count(Kind k) { return kLists[k].n; }
+const char* PartTour::name() const { return at_ < 0 || done() ? "" : kLists[kind_].part[at_].name; }
+
+bool PartTour::step(app::Ui& ui, app::Project& pj, app::Transport& tp, uint32_t now) {
+    started_ = false;
+    if (done()) return false;
+    Panel p{ui, pj, tp};
+    if (ended_) {
+        ended_ = false;
+        ++at_;
+        if (done()) return false;
+        kLists[kind_].part[at_].open(p);
+        started_ = true;
+        from_ = now;
+        steps_ = 0;
+        return false;
+    }
+    const Part& part = kLists[kind_].part[at_];
+    if (part.step && now - from_ >= (uint32_t)steps_ * part.everyMs) part.step(p, steps_++);
+    ended_ = now - from_ >= part.secs * 1000u || (part.toEnd && !tp.playing);
+    return ended_;
+}
+
+}  // namespace board
