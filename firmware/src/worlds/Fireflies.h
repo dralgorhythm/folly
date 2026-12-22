@@ -9,12 +9,16 @@ namespace fireflies {
 
 enum Knob : uint8_t { kRate, kDetune, kCoupling, kCount };
 
+constexpr uint8_t kArrive = 60;   // ticks a firefly takes to fly in when COUNT lets it in, and out again
+
 struct State {
     uint32_t phase[cap::kWorldChannels];   // one turn = 2^32; a wrap is a flash
     int16_t  spread[cap::kWorldChannels];  // each firefly's place in the detune spread, Q15 (-1..1), from the seed
     uint32_t t;                            // ticks since reset; restored by CYCLE with the rest
     uint16_t lastFlash[cap::kWorldChannels];   // for the face: ticks since each firefly last flashed (saturates)
     uint8_t  n;                                // fireflies alive (COUNT)
+    uint8_t  moving;                           // for the face: some are on their way in or out,
+    uint8_t  here[cap::kWorldChannels];        // and how far each is: 0 gone .. kArrive home
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Fireflies state over the world cap");
 

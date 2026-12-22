@@ -41,6 +41,14 @@ bool HarmonyMode::key(Key k) {
             ChordSlot& s = pg.slots[slot()];
             const int n = lim::kChordDegree.hi + 1;
             s.degree = (uint8_t)mod(s.degree + (k == Key::Up ? 1 : -1), n);
+            if (p_.transport().playing && p_.transport().chordSlot == slot()) {   // (its panel shows the chord that sounds until the next one)
+                const Project& pj = p_.project();
+                const int scale = s.flags & kSlotBorrow ? parallelScale(pj.scale) : pj.scale;
+                int iv[kMaxChordNotes];
+                Str<12> name;
+                chordName(name, degreeNote(pj.key, scale, s.degree), chordType(iv, diatonicChord(scale, s.degree, kTriad + pg.stack, iv)));
+                p_.say(Toast::SlotIsNow, name.c_str(), slot() + 1);
+            }
             p_.dirty();
             return true;
         }
