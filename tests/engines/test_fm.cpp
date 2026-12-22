@@ -80,7 +80,7 @@ static void testDescriptor() {
     for (int i = 0; i < fm::kPresetCount; ++i)
         for (int k = 0; k < d.nParams; ++k) CHECK(d.params[k].lo <= fm::kPresets[i].v[k] && fm::kPresets[i].v[k] <= d.params[k].hi);
     CHECK_IN(fm::kDeclickMs, 1.0, 2.0, "declick ms");
-    for (int c = 0; c <= fm::kStack; ++c) { int n = 0; fm::chordNotes(c, &n); CHECK(n >= 1 && n <= fm::kMaxNotes); }
+    for (int c = 0; c < fm::kChordTypes; ++c) { int n = 0; fm::chordNotes(c, &n); CHECK(n >= 1 && n <= fm::kMaxNotes); }
 }
 
 static void testPreset(const Bound& b, bool update) {
