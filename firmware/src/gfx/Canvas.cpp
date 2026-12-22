@@ -396,7 +396,7 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// Signatures. Each command is hashed once (all its bytes, which are all set: Cmd has no unset padding and payload() zeroes its own, with the
+// Signatures. Each command (but a curve: pieceOf) is hashed once (all its bytes, which are all set: Cmd has no unset padding and payload() zeroes its own, with the
 // clip in force), then folded, in list order, into every tile its footprint reaches. A command that moved changes the signature of the tiles
 // it left (it is missing there now) and of the tiles it reached.
 
@@ -420,6 +420,32 @@ bool Canvas::textInk(const Cmd& c, int& x0, int& x1) {
 static inline uint32_t fold(uint32_t sig, uint32_t h) {
     sig = (sig ^ h) * 0x9E3779B1u;
     return sig ^ (sig >> 15);
+}
+
+// The columns [x0, x1) of a curve or of columns(): a hash of everything raster() reads to draw them, and the rows [top, bot) it can reach.
+uint32_t Canvas::pieceOf(const Cmd& c, int x0, int x1, int& top, int& bot) {
+    const int16_t* p = reinterpret_cast<const int16_t*>(payloadOf(c));
+    const bool curve = c.op == Op::Curve;
+    const int half = curve ? (c.a1 - 1) / 2 : 0, reach = curve ? half + 1 : 0, each = curve ? 1 : 3;   // a stroke looks at its neighbours' ends too
+    const int i0 = imax(0, x0 - c.x - reach), i1 = imin(c.w, x1 - c.x + reach);
+    uint32_t h = 2166136261u;
+    auto mixIn = [&h](uint32_t word) { h = (h ^ word) * 16777619u; };
+    mixIn((uint32_t)c.op | (uint32_t)c.radius << 8 | (uint32_t)(uint16_t)c.a1 << 16);
+    mixIn((uint32_t)c.c | (uint32_t)c.c2 << 16);
+    mixIn((uint32_t)(uint16_t)c.a2 | (uint32_t)(uint16_t)(c.x + i0) << 16);
+    mixIn((uint32_t)(i1 - i0));
+    top = kHeight; bot = 0;
+    for (int i = i0; i < i1; ++i) {
+        const int16_t* at = p + i * each;
+        top = imin(top, at[0]);
+        bot = imax(bot, curve ? at[0] + 1 : at[1]);
+        for (int k = 0; k < each; ++k) mixIn((uint16_t)at[k]);
+    }
+    if (curve) {
+        top -= half; bot += half;
+        if (c.a2 >= 0 && c.radius) bot = imax(bot, c.a2);
+    }
+    return h;
 }
 
 uint32_t Canvas::base() const { return bd_ ? fold(fold(0x811C9DC5u, bg_), bd_->hash) : fold(0x811C9DC5u, bg_); }   // a backdrop: its picture, by hash
@@ -449,6 +475,21 @@ void Canvas::signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int til
         if (c.op == Op::Text && !textInk(c, xa, xb)) continue;
         xa = imax(cx0, xa); xb = imin(cx1, xb);
         if (xa >= xb) continue;
+        if (c.op == Op::Curve || c.op == Op::Columns) {   // a tile of its own for each piece: a curve that moved at one end leaves the rest alone
+            for (int tx = xa / tileW; tx <= (xb - 1) / tileW; ++tx) {
+                int top, bot;
+                const uint32_t h = pieceOf(c, imax(xa, tx * tileW), imin(xb, (tx + 1) * tileW), top, bot);
+                top = imax(top, cy0); bot = imin(bot, cy1);
+                for (int ty = top / tileH; top < bot && ty <= (bot - 1) / tileH; ++ty) {
+                    uint32_t& at = sig[ty * tilesX + tx];
+                    at = fold(fold(at, h), (uint32_t)(cx0 | cx1 << 16) ^ (uint32_t)(cy0 | cy1 << 16) * 16777619u);
+                    if (!ink) continue;
+                    uint32_t& box = ink[ty * tilesX + tx];
+                    box = inkUnion(box, inkBox(imax(xa - tx * tileW, 0), imin(xb - tx * tileW, tileW), imax(top - ty * tileH, 0), imin(bot - ty * tileH, tileH)));
+                }
+            }
+            continue;
+        }
         // the command: its bytes and payload, word by word (every size is a multiple of 8), and the clip it is drawn under
         uint32_t h = 2166136261u;
         const uint8_t* p = reinterpret_cast<const uint8_t*>(&c);
