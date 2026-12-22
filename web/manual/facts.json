@@ -260,6 +260,7 @@
   "NothingCopied": "NOTHING COPIED: C COPIES THE LANE",
   "StepLocksFull": "STEP LOCKS FULL: ○ CLEARS THEM",
   "PatternLocksFull": "NO ROOM FOR MORE LOCKS",
+  "PrintWantsAPass": "PRINT KEEPS A WHOLE PASS: PLAY GROUND # ONCE",
   "NothingToUndo": "NOTHING TO UNDO",
   "TempHoldsNothing": "TEMP HOLDS NOTHING",
   "NothingToRedo": "NOTHING TO REDO",

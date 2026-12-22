@@ -335,11 +335,11 @@ static void edges() {
         ok(has(r.ui->toast(), "PLAYED NOTHING"), "stopped and never played: nothing to print: " + std::string(r.ui->toast() ? r.ui->toast() : ""));
         r.run(s);
         const Ground before = r.pj->grounds[r.tp.pat];
-        r.ui->layerDown(0);
-        r.ui->layerUp(0);
+        r.ui->layerDown(2);
+        r.ui->layerUp(2);
         r.ui->keyDown(Key::Add);
         r.ui->keyUp(Key::Add);
-        ok(has(r.ui->toast(), "LANE 1 PRINTED"), "after a run, ● prints the selected lane: " + std::string(r.ui->toast() ? r.ui->toast() : ""));
+        ok(has(r.ui->toast(), "LANE 3 PRINTED"), "after a run, ● prints the selected lane: " + std::string(r.ui->toast() ? r.ui->toast() : ""));
         ok(memcmp(&before, &r.pj->grounds[r.tp.pat], sizeof(Ground)) != 0, "and the Ground changed");
         r.ui->keyDown(Key::SongK);
         r.ui->keyUp(Key::SongK);
@@ -360,9 +360,20 @@ static void wholePass() {
             play::parseScript("project demo\nseed 1\nbars " + std::to_string(first + beat / 4 + 1) + "\n1.1.0 key Play tap\n" + (to ? "1.2.0 key Right tap\n" : "") + at + " key Add tap\n", "pass", s, err);
             play::Runner r(s);
             const Ground was = r.pj->grounds[to];
-            r.run(s);
-            const std::string said = r.ui->toast() ? r.ui->toast() : "", name = "Ground " + std::to_string(to + 1) + ", beat " + std::to_string(beat + 1) + ": ";
-            const bool whole = beat >= was.bars * 4;
+            std::string said;
+            size_t next = 0;
+            for (uint32_t b = 0; b < s.end && next < s.ev.size(); ++b) {   // (up to the press, and what it says)
+                r.sv.now = r.msOf(b);
+                for (; next < s.ev.size() && s.ev[next].block == b; ++next) {
+                    r.apply(s.ev[next]);
+                    if (s.ev[next].id == (uint8_t)Key::Add && r.ui->toast()) said = r.ui->toast();
+                }
+                r.ui->tick();
+                r.seq->process(play::kBlock, r.sv.now);
+            }
+            const std::string name = "Ground " + std::to_string(to + 1) + ", beat " + std::to_string(beat + 1) + ": ";
+            const bool whole = r.ring->heard(to) >= was.bars * cap::kStepsPerBar;
+            ok(to || whole == (beat >= was.bars * 4), name + "a pass from PLAY is the Ground's length");
             ok(r.tp.pat == to, name + "that Ground plays");
             ok(has(said.c_str(), whole ? "PRINTED" : "WHOLE PASS"), name + said);
             if (!whole) ok(!memcmp(&was, &r.pj->grounds[to], sizeof(was)), name + "refused, and not a step has changed");
