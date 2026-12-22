@@ -6,7 +6,7 @@ It is STEP's second face (the right arrow). Every key and knob on it: `docs/KEYM
 
 ## The screen
 
-Sixteen rows, ten columns of 90 px. A cell shows the note and the velocity, `C-4 100`, and `C-4` is the note the step editor calls C4. A sharp is `C#4`. An empty step is dashes. On a sampler lane the note is a pitch, `+03`. Below octave 0, which only a low root reaches, the sign can't be the dash: `C_1`, `C#_1`.
+Sixteen rows, ten columns of 90 px. A cell shows the note and the velocity, `C-4 100`, and `C-4` is the note the step editor calls C4. A black key is `C#4`, or `Db4` in a key with flats. An empty step is dashes. On a sampler lane the note is a pitch, `+03`. Below octave 0, which only a low root reaches, the sign can't be the dash: `C_1`, `C#_1`.
 
 The note is the one that plays: with a project scale set, a synth lane shows the note after the scale has moved it, and a high root that runs out of notes shows the top one. It is the same on the NOTE knob.
 
