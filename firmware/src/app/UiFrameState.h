@@ -26,6 +26,7 @@ struct UiFrameState {
     Cell cells[8];              // the knob strips, as Ui::cells() describes them
     float listen[cap::kListenPoints] = {};   // what the selected lane's listen points get now (the LISTEN page; 0 elsewhere)
     int voices[kSounds] = {};    // the voices each part has sounding (the MIXER meters)
+    float level[kSounds] = {};   // what each lane adds to the mix, 0..1 of full scale (the MIX page; 0 elsewhere)
     int degradeLevel = 0;       // ladder steps the CPU governor has applied (0 while it is off)
     int active = -1;            // the knob being turned (its capsule lights: design 5), -1 none
     bool shiftMap = false;      // SHIFT held alone: the panel map over the page (C2)

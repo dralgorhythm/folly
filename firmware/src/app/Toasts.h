@@ -35,6 +35,9 @@
     X(Drain, "DRAIN TO THE BAR")                            \
     X(LaneMuted, "LANE # MUTED")                            \
     X(LaneOn, "LANE # ON")                                  \
+    X(LaneSolo, "LANE # SOLO")                              \
+    X(LaneSoloOff, "LANE # SOLO OFF")                       \
+    X(SoloOff, "SOLO OFF")                                  \
     X(LaneStaysMuted, "LANE # STAYS MUTED")                 \
     X(LaneStaysOn, "LANE # STAYS ON")                       \
     X(LaneMutesAtBar, "BAR MUTES LANE #")                   \

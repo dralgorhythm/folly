@@ -1112,6 +1112,15 @@ void Instrument::render(float* left, float* right, int frames) {
         }
         useFx = fx_.active();
     }
+    if (meterAsked_) { meterAsked_ = false; meterLeft_ = (int)(kMeterRest * sr_); }
+    else if (meterLeft_ > 0) meterLeft_ -= frames;
+    const bool meters = meterLeft_ > 0;
+    if (meters && !fxHoldReq_) useFx = true;   // (a lane has a buffer of its own to look at only there)
+    if (useFx != useFx_)   // a sampler's fader moves into the section or out of it: its glide goes on from the same level
+        for (int p = 0; p < kSounds; ++p) {
+            const float g = samplerFader(p);
+            for (float& was : samplerGain_[p]) was = useFx ? (g > 0.0f ? was / g : 0.0f) : was * g;
+        }
     useFx_ = useFx;
     sounding_ = 0;
     for (int p = 0; p < kSounds; ++p) {
@@ -1183,6 +1192,7 @@ void Instrument::render(float* left, float* right, int frames) {
         float gain[app::kSounds];
         for (int p = 0; p < app::kSounds; ++p) gain[p] = type_[p] == core::unit::Sampler ? samplerFader(p) : partGain_[p];
         fx_.process(outL_, outR_, gain, sounding_, left, right, frames);
+        if (meters) meterLanes(frames);
     } else fx_.skipDuckHits();
     if (cyclesFn_) sec_.fx += (uint32_t)(cyclesFn_() - cFx);
     audition_.render(left, right, frames);
@@ -1202,6 +1212,21 @@ void Instrument::render(float* left, float* right, int frames) {
     ++sec_.blocks;
     if (cyclesFn_) noteWorst(s0, f0);
     clock_ += (uint64_t)frames;
+}
+
+// The lanes' buffers after the section: what each adds to the mix, after its fader and DUCK. Every other sample, left and right: enough for a meter.
+__attribute__((noinline)) void Instrument::meterLanes(int frames) {
+    const float keep = 1.0f - (float)frames / (kMeterFall * sr_);
+    for (int p = 0; p < app::kSounds; ++p) {
+        float at = laneLevel_[p] * keep;
+        if ((sounding_ >> p) & 1u)
+            for (int i = 0; i < frames; i += 2) {
+                const float l = fabsf(outL_[p][i]), r = fabsf(outR_[p][i]);
+                if (l > at) at = l;
+                if (r > at) at = r;
+            }
+        laneLevel_[p] = at < 1e-5f ? 0.0f : at;
+    }
 }
 
 void Instrument::noteWorst(const SectionCycles& s0, const fx::FxSection::Cycles& f0) {

@@ -124,6 +124,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         (void)lane; (void)point;
         return 0.0f;
     }
+    // Lane `lane`'s level in the mix, 0..1 of full scale, falling 20 dB in 0.3 s. The meters run only while someone asks (MIX is open), and stop
+    // kMeterRest after the last look: they cost a pass over every sounding lane's buffer.
+    float laneLevel(int lane) { meterAsked_ = true; return lane >= 0 && lane < app::kSounds ? laneLevel_[lane] : 0.0f; }
     bool worldView(int slot, worlds::SlotView& out) const { if (!seq_ || slot < 0 || slot >= cap::kWorldSlots) return false; seq_->worldView(slot, out); return true; }   // the WORLD page's: under an AudioHold
 
     // ---- the main loop: locked patches a step ahead (P11 #235)
@@ -389,6 +392,11 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     BlockStamp bc_;
     void stampBlock();
     volatile float peak_[2] = {};
+    volatile bool meterAsked_ = false;
+    volatile float laneLevel_[app::kSounds] = {};
+    int meterLeft_ = 0;   // samples the lane meters still run
+    static constexpr float kMeterRest = 0.5f, kMeterFall = 0.13f;   // seconds; the time a level takes to fall to 1/e (20 dB in 0.3 s)
+    void meterLanes(int frames);
     float partGain_[app::kSounds] = {};
     float samplerFader(int p) const { return partGain_[p] * (sounds::synthPages(*pj_, p)[app::PG_GLOB][0] / 127.0f); }   // LEVEL, and GLOB.MASTER of older projects
     float samplerGain_[app::kSounds][2] = {};   // count-ok: left, right. The gains a plain sampler lane was last mixed at

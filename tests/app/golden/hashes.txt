@@ -27,7 +27,8 @@ mark 1895b16c00d577b8
 mark_new_moon 0d3d3d641799c481
 mark_nocard c315fc120d89f491
 mark_ready 62babbd3ed98c968
-mix1 8eb34f42f5404c01
+mix1 209175ee4c976b7d
+mix_solo 08dd0263f3b6fc08
 mute_held 9089407707135454
 osc-bank 7b3148aa4f491e0b
 osc-bank-missing 7b3148aa4f491e0b

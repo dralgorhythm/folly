@@ -284,6 +284,11 @@ inline const ScreenStateList& screenStates() {
              r.lock(0, 4, lockKey(PG_FLT1, 1), 100); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SFLT : PG_FLT1); r.sv.now += 2000;
          }},
         {"mix1", [](Rig& r) { r.key(Key::Mixer); }},
+        {"mix_solo", [](Rig& r) {   // levels coming out, one lane panned with sends up, one muted, one heard alone
+             r.key(Key::Mixer);
+             for (int i = 0; i < kSounds; ++i) r.sv.laneNow[i] = i == 9 ? 0.0f : 0.5f / (float)(1 << i);
+             r.pj->sounds[1].mute = 1; r.ui->turn(1, -30); r.ui->turn(2, 40); r.ui->turn(3, 15);
+             r.ui->keyDown(Key::Shift); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Shift); r.sv.now += 5000; r.ui->tick(); }},
         {"mute_held", [](Rig& r) { r.ui->keyDown(Key::Mute); r.sv.now += 50; r.ui->tick(); }},   // M held: the pill says what the lane keys do
         {"rec_waits", [](Rig& r) { r.key(Key::Rec); r.sv.now += 5000; r.ui->tick(); }},   // REC tapped while stopped: the pill says what it waits for
         {"rec", [](Rig& r) { r.sv.recOn = true; r.shiftKey(Key::Rec); r.key(Key::Rec); static std::vector<int16_t> take(66150); for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)(22000.0 * exp(-(double)(i % 22050) / 4000.0) * sin(i * 0.05)); r.sv.recNow.state = app::REC_TAKING; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 66150; r.sv.recNow.peak = 0.5f; r.sv.now += 100; r.ui->tick(); }},
