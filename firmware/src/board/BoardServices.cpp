@@ -168,7 +168,10 @@ class BoardServices : public app::Services {
     }
 #if DBOY_KEEP_PLAYING
     bool keepsPlaying() override { return ownSong() && !rendering && board::card.mounted(); }
-    bool keepPlaying(const app::Project& pj, const app::WorkPlace& at) override { return board::card.beginKeep(pj, at, *samples); }
+    bool keepPlaying(const app::Project& pj, const app::WorkPlace& at) override {
+        gKeep.inPlayPass = true;   // (the copy into memory is the dearest part of it)
+        return board::card.beginKeep(pj, at, *samples);
+    }
 #endif
     app::Project& draft() override { return *scratchProject; }
     void takePeek(app::Project& pj) override {

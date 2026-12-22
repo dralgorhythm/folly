@@ -152,15 +152,13 @@ static void cardStartedAgain() {
     ui->refreshCard();   // (it may be another card: PROJECTS shows what this one holds)
 }
 
-// One piece of the song being kept while it plays (Card::beginKeep), and how long the card held the loop for it
+// One piece of the song being kept while it plays (Card::beginKeep)
 static void keepPiece() {
 #if DBOY_KEEP_PLAYING
     if (board::card.reading()) return;   // a sample somebody is waiting for goes first
-    const uint32_t t0 = HAL_GetTick();
     const board::Card::Keep k = board::card.keepSome();
     if (k == board::Card::Keep::Idle) return;
-    const uint32_t ms = HAL_GetTick() - t0;
-    if (ms > gKeep.pieceMaxMs) gKeep.pieceMaxMs = ms;
+    gKeep.inPlayPass = true;
     if (k == board::Card::Keep::Done) ++gKeep.playing;
     if (k == board::Card::Keep::Failed) ++gKeep.playingFailed;
 #endif
@@ -399,7 +397,8 @@ int main() {
     while (true) {
         const uint32_t now = HAL_GetTick();
         if (gKeep.inPass && now - passFrom > gKeep.maxPassMs) gKeep.maxPassMs = now - passFrom;
-        gKeep.inPass = false;
+        if (gKeep.inPlayPass && now - passFrom > gKeep.playPassMaxMs) gKeep.playPassMaxMs = now - passFrom;
+        gKeep.inPass = gKeep.inPlayPass = false;
         passFrom = now;
         board::crashService();
         board::input.poll(*ui);   // = collect() + drain(): every pass, also while a frame is going out over several (the events play at once)
