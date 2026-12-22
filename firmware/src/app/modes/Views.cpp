@@ -36,6 +36,7 @@ constexpr Face kSampleExcite[] = {{"SAMPLE", PG_SMP}, {"SLICE", PG_SLC}, {"LOOP"
 constexpr Face kSampleBody[] = {{"FILTER", PG_SFLT}, {"AMP", PG_SAMP}};
 constexpr Face kSampleColour[] = {{"COLOUR", kFaceColour}, {"MOD", PG_MOD}, {"GRIT", PG_GRIT}};
 constexpr Face kWorld[] = {{"WORLD A", -1}, {"WORLD B", -1}};   // the two world slots (U04): the arrows show the other
+constexpr Face kSource[] = {{"SOURCE", -1}, {"NOTES", -1}};   // SOURCE: where the hits come from, then what every hit plays and does under FILL
 constexpr Face kFx[] = {{"DESK", -1}, {"SLOTS", -1}};      // FX (design 12.2): the desk to play, the SLOTS list to set up
 constexpr Face kDeck[] = {{"TABLE", -1}, {"SONG", -1}};   // DECK (design 13.1, 13.2): the table and the hand, then the song
 constexpr Face kInfo[] = {{"HARMONY", -1}, {"SETUP", -1}};   // INFO (H04a, T34): the harmony to play, then the setup list
@@ -93,6 +94,7 @@ Faces facesFor(Place p, UnitId engine) {
         case Place::Colour: return smp ? table(kSampleColour) : fromRow(p, engine);
         case Place::Step: return smp ? table(kStepSampler) : table(kStep);
         case Place::World: return table(kWorld);
+        case Place::Source: return table(kSource);
         case Place::Fx: return table(kFx);
         case Place::Info: return table(kInfo);
         case Place::Deck: return table(kDeck);

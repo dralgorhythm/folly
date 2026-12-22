@@ -17,6 +17,7 @@ FILTER: Left closes the lane down to its low end, right thins it to its top. The
 CYCLE: Makes the world repeat after this many bars. OFF lets it run on.
 MISCHIEF: The only randomness. At 0 the world does the same thing every time.
 QUANTIZE: Pulls the world's hits onto the grid.
+GRID: The grid QUANTIZE pulls to, from quarter notes to thirty-seconds. T is a triplet.
 CHANNEL: Which of the world's voices this lane listens to.
 WORLD: Which world is in this slot.
 PRESET: One of the world's four starting points.
@@ -36,6 +37,10 @@ LANE: The lane to follow.
 KIND: Which kind of phrase to look through.
 PHRASE: The phrase. It lands on the bar; with SHIFT, at the next step.
 RATE: The phrase at NORMAL, HALF or DOUBLE speed.
+FILL: What the lane does while FILL is held: OFF, hits harder (ACCENT), rolls into the bar (ROLL), or BOTH.
+STRAY: How often a note lands one step away from where the key or chord would put it.
+RANGE: How far the world's hits spread either side of BASE. At 0 they all play it.
+REACH: How much wider RANGE gets while Energy is up.
 
 [STEP]
 ROOT: The note the lane plays.
@@ -188,7 +193,7 @@ SPREAD: How far apart their notes sit.
 RATE: How many bars each chord lasts.
 LENGTH: How many chords before they come round.
 WANDER: The chance that a near relative plays instead.
-ADVANCE: What moves the chords on: the BAR, or a WORLD.
+ADVANCE: What moves the chords on: the BAR, or one voice of world A or B.
 CLOCK: Who keeps time: INT is Folly, MIDI and SYNC are the sockets.
 TEMP RELEASE: What letting go of TEMP does: PUNCH snaps home, GLIDE slides.
 TEMP LAND: Where it lands: the next 16TH, BEAT or BAR.

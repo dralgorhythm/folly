@@ -149,6 +149,7 @@ static void longRun(uint32_t now) {
 }
 
 void sessionService(uint32_t now, uint32_t presentMaxUs) {
+    if (!kBoardSessions) return;
     uint32_t &startAt = gS->startAt, &lastSay = gS->lastSay, &lastBrowse = gS->lastBrowse, &lastTurn = gS->lastTurn, &lastTour = gS->lastTour;
     int &phase = gS->phase, &browse = gS->browse, &tour = gS->tour, &tourLen = gS->tourLen;
     audio::Instrument::SectionCycles& sec0 = gS->sec0;
@@ -373,7 +374,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
 void sessionOpen(bool cardOk) { gRun = cardOk ? board::sessionBegin(gRunIndex, gRunCount, gRunDone) : nullptr; }
 
 bool sessionScene() {
-    if (!gRun || gRun->scene == SessionScene::Kept) return false;
+    if (!kBoardSessions || !gRun || gRun->scene == SessionScene::Kept) return false;
     switch (gRun->scene) {
         case SessionScene::Stress: app::makeStressProject(*project); sessionFx(*project, gRun->fx); break;
         case SessionScene::StressVoices: app::makeVoiceStressProject(*project); sessionFx(*project, gRun->fx); break;
@@ -400,7 +401,7 @@ bool sessionScene() {
 }
 
 void sessionLoaded(const CrashRecord& crash, Card::Work work) {
-    if (!gRun) return;
+    if (!kBoardSessions || !gRun) return;
     static const char* const kWork[] = {"none", "loaded", "damaged"};
     static_assert((int)Card::Work::None == 0 && (int)Card::Work::Loaded == 1 && (int)Card::Work::Damaged == 2);
     char t[320];
@@ -413,12 +414,13 @@ void sessionLoaded(const CrashRecord& crash, Card::Work work) {
 }
 
 void sessionPrepare() {
+    if (!kBoardSessions) return;
     if (gRun || gRunDone) gS = new SessionState;   // (done too: the end message keeps its time here)
     if (gRun) sessionCard();
 }
 
 void sessionMeasure() {
-    if (gRun) gBench = board::runSessionBench();
+    if (kBoardSessions && gRun) gBench = board::runSessionBench();
 }
 
 }  // namespace board
