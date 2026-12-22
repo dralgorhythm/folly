@@ -112,8 +112,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.reverb.size | 6143 | The same with SIZE turned end to end without a pause (#297): a line always on its way to its new length, its read and taps faded a block ahead. Still, it is the row above |
 | fx.duck | 753 | Duck (N09): a start in every block and one ducked fader (CI, after X10b: the section also asks PUNCH whether it runs; W2: the envelope in straight pieces of 16, local gcc 13 scaled) |
 | fx.punch | 2058 | PUNCH (X10b) on the mix: COLOUR's filter in stereo, a low pass half way down (about 0.4 u; 0 at the centre) |
-| fx.punch.rec | 868 | PUNCH holding REPEAT at the centre: it records the mix into its int16 ring (about 0.17 u; W4: fx::store16 rounds to nearest, local gcc 13 count 835, scaled to CI) |
-| fx.punch.repeat | 1166 | REPEAT looping a sixteenth: one int16 head plus the seam crossfade (about 0.25 u; local 1155) |
+| fx.punch.rec | 1143 | PUNCH holding REPEAT at the centre: it records the mix into its int16 ring (about 0.17 u; W4: fx::store16 rounds to nearest, local gcc 13 count 835, scaled to CI) |
+| fx.punch.repeat | 1399 | REPEAT looping a sixteenth: one int16 head plus the seam crossfade (about 0.25 u; local 1155) |
 | fx.punch.stop | 3782 | PUNCH's TAPE stopping over a half note (M17, fx/FxTape.h): the mix recorded, one stereo head read between four samples, the brake (about 0.47 u; still or at the centre it costs next to nothing) |
 | fx.punch.wobble | 3783 | TAPE wobbling, the knob at its end: the same head, moved by a wow and a flutter worked out once a block |
 | fx.limit | 640 | The master limiter (M17, fx/FxLimit.h) on a mix under its knee: MAIN's gain and the meters, as every block pays (the loop it replaced did the same work inside render()) |
