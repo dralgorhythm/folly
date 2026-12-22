@@ -603,7 +603,7 @@ void getRow(Cur& c, Project& pj) {
         if (pj.nRowEvents < cap::kRowEvents) {
             RowEvent& e = pj.rowEvents[pj.nRowEvents++];
             e.slot = (uint8_t)q.u8(0); e.pad = 0; e.step = (uint16_t)q.u16(0);
-            e.what.kind = (core::LandKind)q.u8(0); e.what.grid = (core::LandGrid)q.u8(0); e.what.a = (uint8_t)q.u8(0); e.what.pad = 0;
+            e.what.kind = (core::LandKind)q.u8(0); e.what.grid = (core::LandGrid)q.u8(0); e.what.a = (uint8_t)q.u8(0); e.what.flags = 0;
             e.what.v = (uint16_t)q.u16(0);
         }
         q.skip();

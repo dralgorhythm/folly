@@ -24,6 +24,7 @@
 #include "board/Input.h"
 #include "board/Leds.h"
 #include "board/Recovery.h"
+#include "board/SdramTest.h"
 #include "board/SampleFeed.h"
 #include "board/SessionRunner.h"
 #include "dma.h"
@@ -224,6 +225,9 @@ int main() {
     System_Initialize();
     Sdram_Initialize();
     memory::mpuConfigure(ENABLE_DCACHE);   // SDRAM as Normal memory (and cacheable + D-cache on if ENABLE_DCACHE), see Mpu.h. Needs SDRAM initialised.
+#if DBOY_SDRAM_TEST
+    board::sdramTest();
+#endif
     memory::sdramHeapEnable();   // from here on `new` comes from SDRAM (see SdramHeap.h)
     board::debugHookEarly();     // the debug mailbox's RAM (SRAM1/2) clocked and cleared before the audio interrupt writes it
     perf::cycleCounterEnable();

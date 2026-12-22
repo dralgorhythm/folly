@@ -11,7 +11,7 @@ static const char* const kDelayMode[] = {"FREE", "1/4", "1/8.", "1/8", "1/16.", 
 static const char* const kRatio[] = {"1.5:1", "2:1", "3:1", "4:1", "6:1", "8:1", "12:1", "20:1", "INF"};
 static const char* const kAmpModel[] = {"OFF", "CLEAN", "CRUNCH", "LEAD", "BASS"};
 static const char* const kCab[] = {"OFF", "1X12", "2X12", "4X12"};
-static const char* const kPunchModelNames[] = {"FILTER", "REPEAT"};
+static const char* const kPunchModelNames[] = {"FILTER", "REPEAT", "TAPE"};
 static const char* const kSlotEffectNames[] = {"DELAY", "REVERB", "CHORUS"};
 
 #define LIN(n, u, a, b, d) {n, FxUnit::u, false, a, b, d, nullptr, 0}

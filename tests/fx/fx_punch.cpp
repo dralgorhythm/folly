@@ -110,6 +110,83 @@ static void repeat() {
     ok(maxStep < 0.05f, "REPEAT: grab, rolls, a triplet and release make no click (largest step; the sine moves 0.016)", maxStep);
 }
 
+// TAPE: nothing at the centre; left stops in the knob's note length and stays silent; right bends the pitch by no more than it says; both let go
+// into the untouched mix, and nothing clicks. (A click is what a tone's own recursion cannot explain.)
+struct TapeRun {
+    fx::FxPunch p;
+    std::vector<float> in, out;
+    float hz;
+    TapeRun(int bpm, float toneHz) : hz(toneHz) { p.prepare(kSr); p.setModel(fx::FxPunch::TAPE); p.setBpm(bpm); }
+    void run(double sec, int amount) {
+        float l[kBlock], r[kBlock];
+        for (const size_t end = in.size() + (size_t)(sec * kSr); in.size() < end;) {
+            p.set(amount, 0);
+            for (int i = 0; i < kBlock; ++i) { l[i] = r[i] = (float)(0.5 * sin(6.283185307179586 * hz * (double)in.size() / kSr)); in.push_back(l[i]); }
+            p.process(l, r, kBlock);
+            for (int i = 0; i < kBlock; ++i) out.push_back(l[i]);
+        }
+    }
+    double worst(size_t from) const {   // the largest second difference: a 220 Hz tone at 0.5 makes 0.0005, a step of 1% makes 0.005
+        double w = 0;
+        for (size_t i = from < 2 ? 2 : from; i < out.size(); ++i) w = fmax(w, fabs((double)out[i] - 2.0 * out[i - 1] + out[i - 2]));
+        return w;
+    }
+    bool dry(size_t from) const { for (size_t i = from; i < out.size(); ++i) if (out[i] != in[i]) return false; return true; }
+};
+static void tape() {
+    {
+        TapeRun t(120, 220.0f);
+        t.run(0.5, 0);
+        ok(t.dry(0) && !t.p.running(), "TAPE at the centre: the mix is untouched and nothing runs", 0.0);
+        const size_t at = t.out.size();
+        t.run(1.2, -200);   // a half note at 120: one second
+        size_t last = at;
+        for (size_t i = at; i < t.out.size(); ++i) if (t.out[i] != 0.0f) last = i;
+        ok(fabs((double)(last - at) / kSr - 1.0) < 0.01, "TAPE left: a half note to stand still (s)", (double)(last - at) / kSr);
+        int up = 0, down = 0;   // rising zero crossings in the first and the last third
+        for (size_t i = at + 1; i < last; ++i)
+            if (t.out[i - 1] < 0.0f && t.out[i] >= 0.0f) { if (i - at < (last - at) / 3) ++up; else if (i - at > (last - at) * 2 / 3) ++down; }   // count-ok: thirds
+        ok(up > 4 * down && down > 0, "TAPE left: the pitch falls all the way (turns in the first third for each in the last)", (double)up / fmax(down, 1));   // count-ok: 5 to 1 on a straight fall
+        const size_t back = t.out.size();
+        t.run(0.3, 0);
+        ok(t.dry(back + fx::FxTape::kFade) && !t.p.running(), "TAPE let go: the mix is back untouched after one fade", 0.0);
+        ok(t.worst(at) < 0.003, "TAPE: the stop, the silence and letting go do not click (largest second difference)", t.worst(at));
+    }
+    {
+        TapeRun t(120, 220.0f);
+        t.run(0.1, -1000);
+        const float early = t.p.tape().speed();
+        t.run(0.05, -1000);
+        ok(early > 0.0f && early < 0.3f && t.p.tape().speed() == 0.0f, "TAPE hard left: a sixteenth (speed after 100 ms; still by 150)", early);
+    }
+    {   // the longest stop there is, out of a full wobble: the head stays inside the ring
+        TapeRun t(40, 220.0f);
+        t.run(1.0, 1000);
+        t.run(3.2, -200);
+        ok(t.p.tape().speed() == 0.0f && t.p.tape().lag() < (int)(kSr * fx::FxRepeat::kMaxSec), "TAPE at 40 BPM: the longest stop fits the ring (samples behind)", t.p.tape().lag());
+        ok(t.worst(0) < 0.003, "TAPE from a wobble into a stop does not click", t.worst(0));
+    }
+    double was = 0;
+    for (const int amount : {150, 500, 1000}) {
+        TapeRun t(120, 220.0f);
+        t.run(1.0, amount);
+        double most = 0, prev = 0;   // the pitch, from the head's distance every 10 ms
+        for (int k = 0; k < 400; ++k) {   // count-ok: four seconds
+            t.run(0.01, amount);
+            const double lag = t.p.tape().lag();
+            if (k) most = fmax(most, fabs(lag - prev) / (double)(size_t)(((size_t)(0.01 * kSr) + kBlock - 1) / kBlock * kBlock));
+            prev = lag;
+        }
+        ok(most > was * 1.5 && most < 0.065, "TAPE right: the pitch bends, more as the knob turns, never past about a semitone", most);
+        was = most;
+        const size_t back = t.out.size();
+        t.run(1.5, 0);
+        ok(t.dry(back + (size_t)(1.4 * kSr)) && !t.p.running(), "TAPE let go from a wobble: home, and untouched", 0.0);
+        ok(t.worst(0) < 0.003, "TAPE: a wobble, coming and going, does not click", t.worst(0));
+    }
+    ok(was > 0.035, "TAPE hard right bends it far enough to hear plainly", was);
+}
+
 int main() {
     {   // centre: untouched, bit for bit, and nothing runs
         fx::FxPunch p;
@@ -146,6 +223,7 @@ int main() {
         ok(back, "back at the centre: untouched again, and nothing runs", 0.0);
     }
     repeat();
+    tape();
     printf("%s fx_punch\n", fails ? "FAIL" : "ok");
     return fails ? 1 : 0;
 }
