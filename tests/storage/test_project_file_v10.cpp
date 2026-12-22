@@ -78,6 +78,7 @@ static void testRoundTrip() {
     sanitize(a, registryParams);
     f1 = save(a);
     ok(load(f1, b) && !memcmp(&a, &b, sizeof(a)) && save(b) == f1, "a full project round-trips");
+    ok(f1.size() < 192 * 1024, "and leaves the names of its samples their part of the card's kSongRoom (board/Card.cpp)");
     printf("  full project: %zu bytes\n", f1.size());
 }
 
@@ -182,6 +183,26 @@ static void testUnknowns() {
     k[meta + 8] = (uint8_t)(k[meta + 8] - 1);
     restamp(k);
     ok(load(k, b) && b.master == 100 && b.bpm == a.bpm, "a shorter META (an older writer) gives the missing field its default");
+}
+
+// A file from before DRIVE was level-matched and BITS began at 10 bits: its sounds and its BITS locks are converted, so a saved song plays as it did.
+static void testOldColour() {
+    namespace col = engines::colour;
+    makeTypical(a);
+    a.sounds[2].colour[col::DRIVE] = 250; a.sounds[2].colour[col::BITS] = 700; a.sounds[2].trim = -100;
+    const int bits = lockKeyOf({core::unit::Colour, col::BITS}, a.sounds[2].engine);
+    ok(bits >= 0 && app::setLock(a.grounds[0], app::stepPos(2, 0), (uint8_t)bits, 1000) && app::setLock(a.grounds[0], app::stepPos(2, 1), (uint8_t)bits, 600), "BITS locks on lane 3");
+    std::vector<uint8_t> f = save(a);
+    ok(load(f, b) && !memcmp(&a, &b, sizeof a), "a file written now is not converted");
+    size_t at = (size_t)findSection(f, kTagKit) + 12;
+    const int n = f[at++];
+    for (int i = 0; i < n; ++i) { at += 2 + (size_t)(f[at] | f[at + 1] << 8); f[at - 1] = 0; }   // the last byte of a sound says it is today's
+    restamp(f);
+    ok(load(f, b), "the older file loads");
+    a.sounds[2].trim = (int16_t)(-100 + col::driveTrim(250));
+    a.sounds[2].colour[col::BITS] = 475;
+    app::setLock(a.grounds[0], app::stepPos(2, 1), (uint8_t)bits, 300);
+    ok(!memcmp(&a, &b, sizeof a), "... with DRIVE's cut in the trim, and BITS and its locks at the same depth");
 }
 
 // X10: DELAY and REVERB store MODEL and CHARACTER after their eight knobs. A file from before (8 columns) loads them as the defaults, and a
@@ -805,22 +826,21 @@ static void testKits() {
     a.fx.reverb[0] = 99;
     sanitize(a, registryParams);
     kitOf(a, "PORCH LIGHT", ka);
-    MemSink s;
-    ok(writeKit(ka, s, registryParams), "a kit writes");
-    ok(findSection(s.b, kTagGround) < 0 && findSection(s.b, kTagKit) > 0 && findSection(s.b, kTagFx) > 0, "a kit file has KIT and FX, no Ground");
-    ok(s.b.size() < 3 * 1024, "a kit file is under 3 KB");
-    printf("  kit file: %zu bytes (in memory %zu)\n", s.b.size(), sizeof(Kit));
-    MemSource src(s.b);
+    const std::vector<uint8_t> kf = save(ka);
+    ok(!kf.empty(), "a kit writes");
+    ok(findSection(kf, kTagGround) < 0 && findSection(kf, kTagKit) > 0 && findSection(kf, kTagFx) > 0, "a kit file has KIT and FX, no Ground");
+    ok(kf.size() < 3 * 1024, "a kit file is under 3 KB");
+    printf("  kit file: %zu bytes (in memory %zu)\n", kf.size(), sizeof(Kit));
+    MemSource src(kf);
     memset(&kb, 0, sizeof kb);
     ok(readKit(src, c, kb, registryParams) && !memcmp(&ka, &kb, sizeof ka), "a kit loads back byte for byte");
-    MemSink s2;
-    ok(writeKit(kb, s2, registryParams) && s2.b == s.b, "kit: save-load-save is byte-identical");
+    ok(save(kb) == kf, "kit: save-load-save is byte-identical");
     const std::vector<uint8_t> pf = save(a);
     MemSource ps(pf);
     memset(&kb, 0, sizeof kb);
     ok(readKit(ps, c, kb, registryParams) && !memcmp(kb.sounds, a.sounds, sizeof kb.sounds) && !memcmp(&kb.fx, &a.fx, sizeof kb.fx) &&
            !strcmp(kb.name, "TYPICAL"), "a project file reads as a kit: its sounds, effects and name");
-    std::vector<uint8_t> bad = s.b;
+    std::vector<uint8_t> bad = kf;
     bad[bad.size() / 2] ^= 0x40;
     MemSource bs(bad);
     const Kit before = kb;
@@ -949,8 +969,8 @@ static void testDeck() {
     ok(load(f, b) && !memcmp(&a, &b, sizeof a), "a full deck round-trips");
 }
 
-// The writer that encodes once (save() compares it with the other for every project here): a song as a player leaves it, and room it does not have
-static void testEncodedOnce() {
+// Room a song does not have: no file, and nothing written past it
+static void testNoRoom() {
     ok(app::crc32("123456789", 9) == 0xCBF43926u, "the CRC is CRC-32");   // (CRC-32's own check value)
     app::finishedSong(a);
     const std::vector<uint8_t> f = save(a);
@@ -965,7 +985,7 @@ static void testEncodedOnce() {
 }
 
 int main() {
-    testEncodedOnce();
+    testNoRoom();
     testPhrases();
     testRow();
     testMoves();
@@ -978,6 +998,7 @@ int main() {
     testLocksAreParamIds();
     testUnknowns();
     testFxLocks();
+    testOldColour();
     testFxModels();
     testDamage();
     testRegistryFits();

@@ -1,6 +1,6 @@
 #pragma once
 // A kit (design 16.3, issue C07 #335): the ten lane sounds and the effect settings, with no rhythm. Loading one swaps every sound and keeps the
-// Grounds. A kit file is the project file's KIT and FX sections on their own (app/ProjectFile.h v10::writeKit): no new format, so any
+// Grounds. A kit file is the project file's KIT and FX sections on their own (app/ProjectFile.h v10::encodeKit): no new format, so any
 // project file also reads as a kit. The kit bank is the kits the device holds in RAM, read from the card when it starts, so nothing on a
 // landing path reads the card (16.5).
 #include <string.h>
