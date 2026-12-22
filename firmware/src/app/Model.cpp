@@ -5,6 +5,7 @@
 #include "app/Row.h"
 
 #include "app/SampleLib.h"
+#include "app/SongMoves.h"
 #include "core/ParamDef.h"
 #include "engines/ColourParams.h"   // COLOUR's parameter indices (the enum only: the model links no engine code)
 
@@ -458,6 +459,7 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
     clampTo(pj.tempLand, 0, kTempLands - 1);
     clampTo(pj.clock, lim::kClock.lo, lim::kClock.hi);
     sanitizeRow(pj);
+    sanitizeMoves(pj, paramsOf);
     sanitizeMinted(pj);
     int nColour = 0;
     const core::ParamDef* colour = paramsOf ? paramsOf(core::unit::Colour, &nColour) : nullptr;

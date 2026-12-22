@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "app/Model.h"
+#include "app/SongMoves.h"
 #include "core/Landing.h"
 
 namespace app {
@@ -47,9 +48,10 @@ inline bool rowSlotInsert(Project& pj, int at, int ground) {
     ++pj.rowLen;
     for (int i = 0; i < pj.nRowEvents; ++i)
         if (pj.rowEvents[i].slot >= at) ++pj.rowEvents[i].slot;
+    movesSlotIn(pj.moves, at);
     return true;
 }
-// Slot `at` goes, with its changes; the later slots move down one.
+// Slot `at` goes, with its changes and knob moves; the later slots move down one.
 inline void rowSlotRemove(Project& pj, int at) {
     if (at < 0 || at >= pj.rowLen) return;
     int k = 0;
@@ -61,6 +63,7 @@ inline void rowSlotRemove(Project& pj, int at) {
     }
     memset(&pj.rowEvents[k], 0, sizeof(RowEvent) * (size_t)(pj.nRowEvents - k));
     pj.nRowEvents = (uint16_t)k;
+    movesSlotOut(pj.moves, at);
     memmove(&pj.row[at], &pj.row[at + 1], sizeof(RowSlot) * (size_t)(pj.rowLen - at - 1));
     --pj.rowLen;
     memset(&pj.row[pj.rowLen], 0, sizeof(RowSlot));
@@ -95,9 +98,10 @@ inline bool rowEventAdd(Project& pj, int slot, uint32_t step, const core::Landin
     ++pj.nRowEvents;
     return true;
 }
-// Every change of slot `s` goes; the slot stays. Returns how many went.
+// Every change and knob move of slot `s` goes; the slot stays. Returns how many changes went.
 inline int rowSlotClear(Project& pj, int s) {
     const int from = rowFirst(pj, s), to = rowFirst(pj, s + 1), n = to - from;
+    movesSlotClear(pj.moves, s);
     memmove(&pj.rowEvents[from], &pj.rowEvents[to], sizeof(RowEvent) * (size_t)(pj.nRowEvents - to));
     pj.nRowEvents = (uint16_t)(pj.nRowEvents - n);
     memset(&pj.rowEvents[pj.nRowEvents], 0, sizeof(RowEvent) * (size_t)n);

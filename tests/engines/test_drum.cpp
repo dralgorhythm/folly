@@ -97,7 +97,7 @@ static void testPreset(const Bound& b, bool update) {
     const double tail = tailOf(v);
 
     int at = 0;
-    const double peak = dbfs(peakOf(x, &at)), cent = centroid(x, ms(200)), dec = decay60(x);
+    const double peak = lineDb(peakOf(x, &at)), cent = centroid(x, ms(200)), dec = decay60(x);
     std::printf("  %-5s peak %6.2f dBFS at %5.2f ms  centroid %6.0f Hz (by magnitude %6.0f)  decay %5.0f ms (descriptor %5.0f)", b.name, peak, at * 1000.0 / kSr, cent, centroid(x, ms(200), true), dec * 1000, tail * 1000);
     CHECK_IN(peak, b.peakLo, b.peakHi, "peak dBFS");
     CHECK_IN(cent, b.centLo, b.centHi, "centroid Hz");
