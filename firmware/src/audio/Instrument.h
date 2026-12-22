@@ -89,6 +89,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void previewPreset(int part, int preset);
     void stopAllSound();
     void stopSamplers();   // the sampler parts and the audition fade out (6 ms); the synth parts play on
+    void stopReading(const int16_t* lo, const int16_t* hi);   // only the hits that read sample memory in [lo, hi) fade out (6 ms)
     // The interrupt has taken every stop asked for so far (and the voices are fading out, 6 ms): what may overwrite sample memory
     // waits for this.
     bool stopsTaken() const { return stopsTaken_ == stopsAsked_; }
@@ -199,7 +200,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         uint8_t type, part;
         int16_t a;
     };
-    enum : uint8_t { ReqAudition = 1, ReqPreview, ReqStop, ReqStopSamplers, ReqAuditionSlice };
+    enum : uint8_t { ReqAudition = 1, ReqPreview, ReqStop, ReqStopSamplers, ReqAuditionSlice, ReqStopReading };
     // a note being played from MIDI in, so its note-off finds it
     struct MidiHeld {
         bool used = false;
@@ -244,6 +245,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void endLaneNote(int part, int note, int gen = -1);
     void endPreview();
     void stopSamples();
+    void endSampleEngines();
     void renderLanes(int from, int to);
     void renderSamplers(int frames);
     void trimNotes(int part, int most);
@@ -380,6 +382,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     SectionCycles sec_;
     WorstBlock* worst_ = nullptr;
     void noteWorst(const SectionCycles& s0, const fx::FxSection::Cycles& f0);
+    const int16_t *readLo_ = nullptr, *readHi_ = nullptr;   // stopReading's: written before its request, read when that is taken
     volatile uint32_t stopsAsked_ = 0, stopsTaken_ = 0;
     // the block clock: written by the audio interrupt at each block's start under `seq` (odd while it writes), read by blockAt
     struct BlockStamp { volatile uint32_t seq = 0, n = 0, cycle = 0, period = 0, frames = 0; };

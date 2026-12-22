@@ -136,9 +136,9 @@ Decided (2026-10-26):
   by their path on the card ("Kick/Altair_1.wav", or "@Kick 808" for a built-in one). On load each is looked up on the card as it
   is now and every reference is renumbered; samples the card no longer has are counted ("PROJECT 3 LOADED · 2 SAMPLES MISSING") and
   their lanes play sample 0. Version 1 files still load, with their numbers as they were.
-- **A full sample cache evicts what the project no longer uses.** The samplers fade out for a moment (their voices read memory that
-  moves; the synth parts play on), the samples still used move down to close the gaps, and the new one loads. If it still does not
-  fit, the screen says SAMPLE MEMORY FULL and that sample is not tried again until the next project load.
+- **A full sample cache evicts what the project no longer uses.** Unused samples make way where they lie, so what plays
+  from the others plays on. Only when the project's own samples leave no gap long enough do the samplers fade out for a moment while those move
+  down (a hit in that moment is silent). If it still does not fit, the screen says SAMPLE MEMORY FULL and that sample is not tried again until the next project load.
 
 What the host cannot tell: real timing of the I2C reads and the display bus, the SD card's speed (a project save is ~230 KB; the
 screen does not update while it is written), encoder feel, and the MIDI sockets themselves (the routing is tested on the host).

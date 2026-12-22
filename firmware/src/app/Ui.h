@@ -124,9 +124,7 @@ class Ui : public Panel, public ViewSource {
     void startedOn(const WorkPlace& at);
     int slot() const { return slot_; }
     int loadedSlot() const { return (int)undo_.beside.slot; }
-    int starter() const { return starter_; }   // the Starter MEMORY's NEW row deals
-    // Is the row on show the song in memory? (NEW: only while it shows the Starter that was dealt)
-    bool rowLoaded(int slot) const { return undo_.beside.slot == slot && (slot != kNewSlot || starter_ == undo_.beside.starter); }
+    bool rowLoaded(int slot) const { return undo_.beside.slot == slot; }   // is that row's song the one in memory?
     bool asking() const { return ask_ != Ask::None; }   // a press that would lose work waits for its second
     bool edited() { return saveMarked_ && projectMark(clean()) != undo_.beside.mark; }   // since it was loaded, dealt or saved (it reads the whole project: on a press, not a frame)
     bool unsaved() const { return unsaved_; }   // edited(), as the screen shows it: looked at when the hands rest

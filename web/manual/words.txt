@@ -160,8 +160,7 @@ OK: A reminder: the three bars load the sound.
 SCROLLING: A reminder, not a knob: scrolling plays the sound.
 
 [PROJECTS]
-ROW: Moves along the shelf: NEW, the factory songs, your songs, then EXPORT.
-STARTER: On NEW, which Starter to deal.
+ROW: Moves along the shelf: DEMO, the new songs, your songs, then EXPORT.
 GROUND: Which Ground to export.
 EXPORT: What to make: a WAV, stems, or a MIDI file.
 
@@ -255,7 +254,6 @@ LFO RATE: How fast the wobble is.
 LFO DEPTH: How far it goes.
 LFO DEST: What it wobbles.
 LFO SHAPE: The shape of the wobble.
-ENV>PD: Has no effect on a sample.
 ENV AMT+: More envelope on the filter.
 MOD WHL: How much a mod wheel does.
 AFTERT: How much pressing harder does.
@@ -542,15 +540,14 @@ NothingToUndo: You are back as far as UNDO goes.
 NothingToRedo: There is nothing to bring back: UNDO has not been used, or you have changed something since.
 UndoIsS: On this key {{key:SHIFT}} does nothing any more. The right S is UNDO.
 NotUndone: UNDO could not take that back. Nothing has changed.
-SlotEmpty: No song there. Turn {{knob:PROJECTS/ROW}} left to NEW to start one.
+SlotEmpty: No song there. Turn {{knob:PROJECTS/ROW}} left to a new song to start one.
 WorkUnreadable: The song you were on could not be read, so the demo is playing. Your saved songs are still on {{key:PROJECTS}}.
 CrashSongBack: Folly ran into a fault and restarted by itself. This is your song as it was last kept. Save it.
 CrashDemo: Folly restarted twice in a row, and the song may be the reason. A copy is on the card as CATHODE/CRASH.DBP, and your saved songs are still on {{key:PROJECTS}}.
 WorkNotKept: Save the song yourself, then check the card in a computer.
 SlotUnreadable: The file is damaged. Look for the song in your backup of the card.
 SlotNotDeleted: The card refused. Check it in a computer.
-FactoryCantDelete: The factory songs live in the firmware and always stay.
-PickASlotFirst: Turn {{knob:PROJECTS/ROW}} to one of your own songs, then clear it.
+PickASlotFirst: Turn {{knob:PROJECTS/ROW}} to one of your own songs, then clear it. The demo and the new songs live in the firmware and always stay.
 CardError: Switch off, take the card out and check it on a computer.
 CardRetry: That save did not reach the card. Push the card in and save again.
 CardErrorNum: The same, with a number to quote when you ask for help.

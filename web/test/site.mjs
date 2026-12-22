@@ -406,7 +406,7 @@ async function manualPage() {
   if (noDownloads) console.log("not checked: the manual's PDF (NEMESIS_NO_DOWNLOADS)");
   else ok(await ev(`fetch(document.querySelector("#pdf").href, { method: "HEAD" }).then((r) => r.status === 200)`), "manual: the PDF is there");
   const t = await ev("document.body.innerText");
-  for (const w of ["no warranty", "Windows", "macOS", "F1 DEMO", "not yet been proven"]) ok(t.toLowerCase().includes(w.toLowerCase()), "manual: mentions " + w);
+  for (const w of ["no warranty", "Windows", "macOS", "Bare Bones", "not yet been proven"]) ok(t.toLowerCase().includes(w.toLowerCase()), "manual: mentions " + w);
   ok(t.indexOf("no warranty") < t.toLowerCase().indexOf("installing on windows"), "manual: the disclaimer comes before the steps");
   await wide("manual, wide");
   await shot("manual_top");
