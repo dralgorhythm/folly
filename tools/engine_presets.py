@@ -63,6 +63,7 @@ LAB = os.environ.get("PRESET_LAB", os.path.join(REPO, "tests", "build", "preset_
 ID_BLOCKS = ((141, 199), (207, 249), (420, 455), (464, 484), (704, 799))   # the factory engine blocks (the integrator's; 207..249: once CATHODE files; 704..719 GRAIN's); 800..899 PRISM's (content/prism)
 ID_HI = ID_BLOCKS[-1][1]
 POLES = ("Dust", "Haunt", "Glitch", "none")
+ONE_NOTE = ("DRUM", "METAL", "MODAL", "STRING")   # the engines that are one object (engines/Engine.h kOneObject): a new note takes the last one's place
 FOLLOW = {"kick": "free", "snare": "free", "hat": "free", "ride": "free", "perc": "free", "tom": "key", "bass": "chord", "chord": "chord",
           "lead": "key", "pad": "chord"}   # = app/Roles.h kRoles' Follow (a role's AUTO)
 KEYS = {"id", "name", "role", "pole", "sound", "set", "colour", "voices", "about", "sample", "pitch"}
@@ -188,6 +189,8 @@ def check_data(data, engs, colour):
             errs.append("%s: voices is 1..%d" % (tag, prs.VOICES_MAX))
         en, _, base = (s.get("sound") or "").partition("/")
         eng = engs.get(en.upper())
+        if s.get("role") == "chord" and en.upper() in ONE_NOTE:
+            errs.append("%s: %s plays one note at a time, so it can't be a chord (W68)" % (tag, en.upper()))
         if eng is None or not any(p["name"] == base for p in eng["presets"]):
             errs.append("%s: sound %r is ENGINE/PRESET, an engine's own preset" % (tag, s.get("sound")))
             continue
@@ -693,6 +696,7 @@ def self_test():
         ("an unknown engine preset", dict(good, id=ID_HI - 2, name="Plant B", sound="Drum/NOPE")),
         ("a value out of range", dict(good, id=ID_HI - 3, name="Plant C", set={"TUNE A": 99999})),
         ("COLOUR PAN", dict(good, id=ID_HI - 4, name="Plant D", colour={"PAN": -100})),
+        ("a chord on one string", dict(good, id=ID_HI - 6, name="Plant F", role="chord", sound="STRING/PLUCK", set={})),
         ("a tom off the key", dict(good, id=ID_HI - 5, name="Plant E", role="tom", sound="Drum/TOM", set={"TUNE A": 450})),
     ]
     missed = 0
