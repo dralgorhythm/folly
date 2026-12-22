@@ -1,16 +1,16 @@
-Bass Drum Boom.wav	KICK	-	-19.0	-	0.800	0.5
-Bass Drum Soft.wav	KICK	-	-18.4	-	0.800	-0.5
-Bass Drum Thud.wav	KICK	-	-18.7	-	0.800	0.0
-Concert Bass mf.wav	KICK	-	-14.5	-	0.800	-1.5
-Concert Bass ff.wav	KICK	-	-16.3	-	0.800	-0.5
-Concert Bass pp.wav	KICK	-	-12.0	-	0.800	-2.5
-Frame Low.wav	KICK	-	-16.8	-	0.800	-2.0
-Frame Low Muted.wav	KICK	-	-23.1	-	0.487	5.0
-Frame Low Soft.wav	KICK	-	-16.0	-	0.744	-2.5
-Cajon Bass.wav	KICK	-	-22.6	-	0.388	5.0
-Cajon Bass Hard.wav	KICK	-	-23.9	-	0.601	4.5
-Cajon Bass Soft.wav	KICK	-	-21.1	-	0.413	3.5
-Darbuka Doum.wav	KICK	-	-16.1	-	0.800	-3.0
-Darbuka Doum Soft.wav	KICK	-	-15.2	-	0.800	-4.0
-Tumba Low.wav	KICK	-	-19.9	-	0.567	2.0
-Timpani Low Thump.wav	KICK	-	-21.5	-	0.800	2.0
+Bass Drum Boom.wav	KICK	-	-19.0	-	0.800	-1.0
+Bass Drum Soft.wav	KICK	-	-18.4	-	0.800	-1.5
+Bass Drum Thud.wav	KICK	-	-18.7	-	0.800	-1.5
+Concert Bass mf.wav	KICK	-	-14.5	-	0.800	-2.5
+Concert Bass ff.wav	KICK	-	-16.3	-	0.800	-1.5
+Concert Bass pp.wav	KICK	-	-12.0	-	0.800	-4.0
+Frame Low.wav	KICK	-	-16.8	-	0.800	-3.5
+Frame Low Muted.wav	KICK	-	-23.1	-	0.487	3.5
+Frame Low Soft.wav	KICK	-	-16.0	-	0.744	-3.5
+Cajon Bass.wav	KICK	-	-22.6	-	0.388	3.5
+Cajon Bass Hard.wav	KICK	-	-23.9	-	0.601	3.0
+Cajon Bass Soft.wav	KICK	-	-21.1	-	0.413	2.0
+Darbuka Doum.wav	KICK	-	-16.1	-	0.800	-4.5
+Darbuka Doum Soft.wav	KICK	-	-15.2	-	0.800	-5.5
+Tumba Low.wav	KICK	-	-19.9	-	0.567	0.5
+Timpani Low Thump.wav	KICK	-	-21.5	-	0.800	0.5
