@@ -42,7 +42,7 @@ struct Tap { int32_t d; float c[kPoints]; };
 struct Patch {
     float* line;          // the lane's arena: kLine floats
     float baseHz, decayS, loss, tube, pos;   // loss: the loss filter's outer weight, 0..0.25; tube 0..1; pos 0..1 (middle to bridge)
-    float sr, invSr, tail, burstN;           // burstN: the noise burst's -60 dB length in samples
+    float sr, invSr, burstN;           // burstN: the noise burst's -60 dB length in samples
     uint8_t taps, points;                    // shed: 1 tap (the tube knob snaps to its nearer end), 2 points (linear reads)
     exciter::Patch ex;
 };
@@ -171,8 +171,8 @@ int tapsFor(const Patch& P, float L, Tap* out) {
 }
 
 // The descriptor's tail for a hit of period L and pulse width w: the time the summed envelope of the harmonics (each at its own decay through
-// the loss filter and, for the even ones, the tube's crossfade) falls to 1e-3 of the pulse's peak. Bisection, compile only.
-float tailFor(const Patch& P, float L, float w, int32_t pick, const Loop& lp) {
+// the loss filter and, for the even ones, the tube's crossfade) falls to 1e-3 of the pulse's peak. Bisection, about 23,000 instructions: worked out when asked, never in compile().
+DBOY_COLD float tailFor(const Patch& P, float L, float w, int32_t pick, const Loop& lp) {
     const float f0 = 1.0f / L;
     const float unit = 1.57079633f / w * combPeak(w, pick);   // the comb's peak for the exciter's unit-area pulse
     const float gain = kLevel / unit;
@@ -219,11 +219,6 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.taps = 2;
     P.points = 4;
     exciter::compile({v[HARDNESS], v[NOISE], v[BURST], v[VEL_HARD]}, P.sr, P.ex);
-    // the nominal hit (velocity 127, note 60, no listens)
-    const float L = periodOf(P.baseHz * P.invSr);
-    float w = exciter::widthOf(P.ex.hardness, P.sr);
-    if (w < 1.0f) w = 1.0f;
-    P.tail = tailFor(P, L, w, pickOf(P.pos, L), loopFor(P, L, P.decayS));
 }
 
 void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
@@ -427,7 +422,11 @@ void shed(void* patch, uint16_t mask) {
     if (mask & 2u) P.points = 2;
 }
 
-float tail(const void* patch) { return static_cast<const Patch*>(patch)->tail; }
+DBOY_COLD float tail(const void* patch) {   // the nominal hit's (velocity 127, note 60, no listens)
+    const Patch& P = *static_cast<const Patch*>(patch);
+    const float L = periodOf(P.baseHz * P.invSr), w = exciter::widthOf(P.ex.hardness, P.sr);
+    return tailFor(P, L, w < 1.0f ? 1.0f : w, pickOf(P.pos, L), loopFor(P, L, P.decayS));
+}
 
 void init(void* arena, const HitCtx&) {
     if (arena) memset(arena, 0, kArenaBytes);   // not needed for the sound (a voice reads only what it wrote); a clean arena reads better in a dump

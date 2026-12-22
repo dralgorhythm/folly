@@ -33,14 +33,13 @@ static Rungs engineRungs(const Sound& so, const engines::EngineDesc* row) {
     constexpr float kSr = 44100.0f;   // (the cost does not depend on it)
     Rungs r;
     if (!row || !row->compile || !row->cost) return r;
-    alignas(16) unsigned char b[cap::kPatchBytes], t[cap::kPatchBytes];
-    const engines::HitCtx ctx{kSr, nullptr, nullptr, nullptr};
+    alignas(16) unsigned char b[cap::kPatchBytes];
+    const engines::HitCtx ctx{kSr, nullptr, nullptr, nullptr, nullptr, true};
     row->compile(so.params, ctx, b);
     r.cost[0] = row->cost(b);
     for (int k = 1; row->shed && k <= kEngineRungs && r.n < cost::kDetails - engines::colour::kShedRungs; ++k) {
-        memcpy(t, b, row->patchBytes);
-        row->shed(t, (uint8_t)((1u << k) - 1));
-        r.add(row->cost(t), k);
+        row->shed(b, (uint8_t)((1u << k) - 1));   // (each rung on the one before, no fresh copy: a mask holds the ones below it)
+        r.add(row->cost(b), k);
     }
     return r;
 }

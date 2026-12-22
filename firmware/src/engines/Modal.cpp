@@ -15,7 +15,7 @@ namespace engines {
 namespace modal {
 namespace {
 
-// Edit-time code (a patch's compile, once per knob change), compiled for size: flash is the scarcer resource (as Prism's PRISM_COLD).
+// Once a hit or a knob change, never per sample: compiled for size, flash is the scarcer resource (as Prism's PRISM_COLD).
 #if defined(__GNUC__) && !defined(__clang__)
 #define MODAL_COLD __attribute__((noinline, optimize("Os")))
 #else
@@ -80,7 +80,7 @@ struct Patch {
     float bendOct, bendK;  // the bend's start (octaves) and its fall per two control blocks
     float norm;            // per-mode gain scale: the nominal hit peaks near kLevel
     float key[kKeyPoints];   // log2 of the gain a note takes there (kKeyPoints)
-    float sr, invSr, tail;
+    float sr, invSr;
     exciter::Patch ex;
 };
 
@@ -113,42 +113,82 @@ inline float topped(float f0) { return f0 < kTopFundamental ? f0 : kTopFundament
 // Mode k's decay in seconds, for a ratio exponent (log2 of its ratio) and a decay scale.
 inline float decayOf(const Patch& P, float lrk, float scale) { return P.decayS * scale * lean::fastExp2(-P.damp * lrk); }
 
-// What mode k's strike sounds at, per unit of input gain: the sampled pulse at the bent start (f, cycles per sample) and the burst, which
-// rides the same gain. lrk is the mode's ratio exponent, for its decay (the burst rings in it while it lasts).
-MODAL_COLD float strikeGain(const Patch& P, float w, float f, float lrk) {
-    const float fb = lean::fclamp(f, 0.0f, kTopCycles);
-    const float r = lean::fastExp2(kLog2Of1e3 * P.invSr / decayOf(P, lrk, 1.0f));
-    return exciter::pulsePeakGain(w, fb, exciter::pulseGainSampled(w, fb)) + exciter::noiseGain(P.ex, w, fb, r);
-}
-
 // The modes a hit at f0 (cycles per sample) sounds: each one's frequency f and input gain g (the material's strength times the strike
-// position's weight), and, when pred is given, the amplitude it is predicted to ring at under a pulse of width w (the pulse filters itself).
-MODAL_COLD int modes(const Patch& P, float f0, float pos, float stretch, float* f, float* g, float w = 0.0f, float* pred = nullptr, float bendMul = 1.0f) {
+// position's weight).
+MODAL_COLD int modes(const Patch& P, float f0, float pos, float* f, float* g) {
     const int top = P.n < P.maxModes ? P.n : P.maxModes;
     int n = 0;
     for (; n < top; ++n) {
-        const float fk = f0 * lean::fastExp2(P.lr[n] * stretch);
+        const float fk = f0 * lean::fastExp2(P.lr[n] * P.stretch);
         if (fk >= kTopCycles) break;
         f[n] = fk;
         g[n] = P.amp[n] * posGain(n, pos);
-        if (pred) pred[n] = g[n] * strikeGain(P, w, fk * bendMul, P.lr[n] * stretch);
     }
     return n;
 }
 
-// How far a middling hit at f0 leaves the body ringing: its modes' power, each under the pulse's slope without its nulls (they move with the
-// velocity, so a level that followed them would jump from note to note) and the burst.
-MODAL_COLD float ringing(const Patch& P, float f0) {
-    float f[kModes], g[kModes], sum = 1e-9f;
-    const float w = exciter::strikeWidth(P.ex, dsp::hardOf(100.0f), 0.0f, P.sr);   // count-ok: a step's velocity as it is written
-    const int n = modes(P, f0, P.pos, P.stretch, f, g);
-    for (int k = 0; k < n; ++k) {
-        const float x = 2.0f * f[k] * w, lrk = P.lr[k] * P.stretch;
-        const float r = lean::fastExp2(kLog2Of1e3 * P.invSr / decayOf(P, lrk, 1.0f));
-        const float b = exciter::noiseGain(P.ex, w, f[k], r);
-        sum += g[k] * g[k] * (1.0f / (1.0f + 2.0f * x * x * x * x) + b * b);
+// What the patch's gains are worked out from, one entry a mode: its ratio, its input gain, its radius per sample and its decay in seconds. A
+// knob turn compiles in the audio interrupt, several lanes' in one block, so each is found once.
+struct Body {
+    int n = 0;
+    float ratio[kModes], g[kModes], r[kModes], decay[kModes];
+};
+MODAL_COLD void bodyOf(const Patch& P, Body& B) {
+    B.n = P.n < P.maxModes ? P.n : P.maxModes;
+    for (int k = 0; k < B.n; ++k) {
+        const float lrk = P.lr[k] * P.stretch;
+        B.ratio[k] = lean::fastExp2(lrk);
+        B.g[k] = P.amp[k] * posGain(k, P.pos);
+        B.decay[k] = decayOf(P, lrk, 1.0f);
+        B.r[k] = lean::fastExp2(kLog2Of1e3 * P.invSr / B.decay[k]);
     }
-    return sqrtf(sum);
+}
+
+// The nominal hit (velocity 127, note 60, no listens): what each mode rings at, by the sampled pulse at the bent start and the burst, which
+// rides the same gain. Returns how many sound.
+MODAL_COLD int nominal(const Patch& P, const Body& B, float* a) {
+    const float width = exciter::widthOf(P.ex.hardness, P.sr), w = width < 1.0f ? 1.0f : width;
+    const float f0 = topped(P.baseHz * P.invSr), bend = lean::fastExp2(P.bendOct);
+    const exciter::SampledPulse pulse(w);
+    const exciter::BurstPower burst(P.ex, w);
+    int n = 0;
+    for (; n < B.n; ++n) {
+        const float fk = f0 * B.ratio[n];
+        if (fk >= kTopCycles) break;
+        const float fb = lean::fclamp(fk * bend, 0.0f, kTopCycles);
+        float each = exciter::pulsePeakGain(w, fb, pulse.gain(fb));
+        if (burst.peak > 0.0f) each += sqrtf(burst.at(burst.in(B.r[n]), exciter::versine(fb)));
+        a[n] = B.g[n] * each;
+    }
+    return n;
+}
+
+// Patch::key, from how far a middling hit leaves the body ringing at each point: its modes' power, each under the pulse's slope without its nulls
+// (they move with the velocity, so a level that followed them would jump from note to note) and the burst. The points are octaves apart, so a
+// mode's versine is found once and carried up.
+MODAL_COLD void keyGains(Patch& P, const Body& B) {
+    const float w = exciter::strikeWidth(P.ex, dsp::hardOf(100.0f), 0.0f, P.sr);   // count-ok: a step's velocity as it is written
+    const exciter::BurstPower burst(P.ex, w);
+    const bool noisy = burst.peak > 0.0f;
+    float sum[kKeyPoints], f0[kKeyPoints];
+    float at = P.baseHz * P.invSr * lean::fastExp2((float)-kKeyLow);
+    for (int i = 0; i < kKeyPoints; ++i, at *= 2.0f) { f0[i] = topped(at); sum[i] = 1e-9f; }
+    for (int k = 0; k < B.n; ++k) {
+        const float g2 = B.g[k] * B.g[k], in = noisy ? burst.in(B.r[k]) : 0.0f;
+        float vers = 0.0f;
+        for (int i = 0; i < kKeyPoints; ++i) {
+            const float f = f0[i] * B.ratio[k], x = 2.0f * f * w, x2 = x * x;
+            if (f >= kTopCycles) break;   // (and at every point above; the modes rise, so a later one stops no later)
+            float each = 1.0f / (1.0f + 2.0f * x2 * x2);
+            if (noisy) {
+                vers = i && f0[i] == 2.0f * f0[i - 1] ? 2.0f * vers * (2.0f - vers) : exciter::versine(f);
+                each += burst.at(in, vers);
+            }
+            sum[i] += g2 * each;
+        }
+    }
+    const float mid = lean::fastLog2(sum[kKeyLow]);
+    for (int i = 0; i < kKeyPoints; ++i) P.key[i] = lean::fclamp(0.5f * kKeyEven * (mid - lean::fastLog2(sum[i])), -kKeyMaxOct, kKeyMaxOct);   // (half: a power's log)
 }
 
 MODAL_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
@@ -170,23 +210,17 @@ MODAL_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     const float bendBlocks = (float)(v[BEND_TIME] > 1 ? v[BEND_TIME] : 1) * 0.001f * P.sr / (float)(2 * kCtl);
     P.bendK = lean::fastExp2(kLog2Of1e3 / bendBlocks);
     exciter::compile({v[HARDNESS], v[NOISE], v[BURST], v[VEL_HARD]}, P.sr, P.ex);
-    // The nominal hit (velocity 127, note 60, no listens): its mode amplitudes set the gain scale and the tail.
-    float a[kModes], f[kModes], g[kModes];
-    const float w = exciter::widthOf(P.ex.hardness, P.sr);
-    const int n = modes(P, topped(P.baseHz * P.invSr), P.pos, P.stretch, f, g, w < 1.0f ? 1.0f : w, a, lean::fastExp2(P.bendOct));
+    const float f0 = topped(P.baseHz * P.invSr);
+    while (P.sounding < P.n && f0 * lean::fastExp2(P.lr[P.sounding] * P.stretch) < kTopCycles) ++P.sounding;
+    if (ctx.costOnly) return;
+    Body B;
+    float a[kModes];
+    bodyOf(P, B);
+    const int n = nominal(P, B, a);
     float sum = 0.0f;
     for (int k = 0; k < n; ++k) sum += a[k];
-    P.norm = sum > 1e-6f ? kLevel / sum : 0.0f;
-    P.sounding = (uint8_t)n;   // input gains scaled so the predicted amplitudes sum to kLevel
-    float rung[kKeyPoints];
-    for (int i = 0; i < kKeyPoints; ++i) rung[i] = lean::fastLog2(ringing(P, topped(P.baseHz * P.invSr * lean::fastExp2((float)(i - kKeyLow)))));
-    for (int i = 0; i < kKeyPoints; ++i) P.key[i] = lean::fclamp(kKeyEven * (rung[kKeyLow] - rung[i]), -kKeyMaxOct, kKeyMaxOct);
-    // -60 dB under the summed start: each mode's time to fall from its own amplitude to 1e-3 of the sum, the longest of them
-    for (int k = 0; k < n; ++k) {
-        if (a[k] <= 0.0f) continue;
-        const float t = decayOf(P, P.lr[k] * P.stretch, 1.0f) * (1.0f + logf(a[k] / sum) * (1.0f / 6.907755f));
-        if (t > P.tail) P.tail = t;
-    }
+    P.norm = sum > 1e-6f ? kLevel / sum : 0.0f;   // input gains scaled so the predicted amplitudes sum to kLevel
+    keyGains(P, B);
 }
 
 // The bent coefficients of the modes the hit set: frequency f times 2^bend, radius r.
@@ -233,7 +267,7 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
     v.exciting = 1;
     const float f0 = topped(P.baseHz * v.pitchMul * lean::fastExp2(tuneOct) * P.invSr);
     float f[kModes], g[kModes];
-    const int n = modes(P, f0, pos, P.stretch, f, g);
+    const int n = modes(P, f0, pos, f, g);
     const float rate = kLog2Of1e3 * P.invSr, norm = P.norm * keyGain(P, lean::fastLog2(v.pitchMul) + tuneOct);
     for (int k = 0; k < n; ++k) {
         v.m[k].f = f[k];
@@ -338,7 +372,22 @@ void shed(void* patch, uint16_t mask) {
         if ((mask & (1u << rung)) && P.maxModes > kShedModes[rung]) P.maxModes = (uint8_t)kShedModes[rung];
 }
 
-float tail(const void* patch) { return static_cast<const Patch*>(patch)->tail; }
+// -60 dB under the summed start: each mode's time to fall from its own amplitude to 1e-3 of the sum, the longest of them. Worked out when asked,
+// not in compile(): no note needs it.
+MODAL_COLD float tail(const void* patch) {
+    const Patch& P = *static_cast<const Patch*>(patch);
+    Body B;
+    bodyOf(P, B);
+    float a[kModes], sum = 0.0f, longest = 0.0f;
+    const int n = nominal(P, B, a);
+    for (int k = 0; k < n; ++k) sum += a[k];
+    for (int k = 0; k < n; ++k) {
+        if (a[k] <= 0.0f) continue;
+        const float t = B.decay[k] * (1.0f + logf(a[k] / sum) * (1.0f / 6.907755f));
+        if (t > longest) longest = t;
+    }
+    return longest;
+}
 
 void init(void*, const HitCtx&) {}   // no arena
 
@@ -366,7 +415,7 @@ const EngineDesc kDesc = {
     kParamDefs, kParams,
     kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
     sizeof(Patch), sizeof(Voice), 0,
-    kOneObject | kMono | kDecaysHeld,
+    kOneObject | kMono | kDecaysHeld | kDearCompile,
     {{"DECAY", kPerHit | kPerBar, {DECAY, kNoParam}, ListenLaw::Octaves, 2},
      {"POSITION", kPerHit | kPerBar, {POSITION, kNoParam}, ListenLaw::Add, 1000},
      {"HARDNESS", kPerHit | kPerBar, {HARDNESS, kNoParam}, ListenLaw::Add, 1000},

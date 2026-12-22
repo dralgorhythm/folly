@@ -45,11 +45,14 @@ struct ModIn  { float listen[cap::kListenPoints]; float bend, wheel, pressure; u
 // arena: this lane's SDRAM (arenaBytes of it), null when arenaBytes is 0. An engine that needs it keeps the pointer in its patch at compile.
 // banks: the card's wavetable banks (audio/WaveBanks.h), null when there are none. An engine takes a Ref in compile and checks live() once per
 // patch per block, playing its built-in table when the Ref is dead (architecture ruling 2026-12-21: generations, not reference counts).
-struct HitCtx { float sampleRate; const audio::SharedTables* tables; const app::SampleLib* samples; void* arena; const audio::WaveBanks* banks = nullptr; };
+// costOnly: the patch will only be asked cost(), after shed() or not, and never played (the governor's ladder asks that of every changed sound
+// in the audio interrupt): compile may leave out whatever they do not read.
+struct HitCtx { float sampleRate; const audio::SharedTables* tables; const app::SampleLib* samples; void* arena; const audio::WaveBanks* banks = nullptr; bool costOnly = false; };
 
 // kDecaysHeld: the sound falls away while its key is down (a struck or plucked body), so a held voice of it is ranked by level() like a
 // released one when a voice must be taken (W13 B); an engine without it sustains under a held gate.
-enum EngineFlag : uint8_t { kChords = 1, kOneObject = 2, kNeedsSamples = 4, kMono = 8, kDecaysHeld = 16 };
+// kDearCompile: compile() takes a few hundredths of a block, not under one: the instrument leaves room for it (EngineLanes::compileUnits).
+enum EngineFlag : uint8_t { kChords = 1, kOneObject = 2, kNeedsSamples = 4, kMono = 8, kDecaysHeld = 16, kDearCompile = 32 };
 
 struct EngineDesc {
     UnitId          id;
