@@ -8,14 +8,8 @@
 
 #include "EngineHost.h"
 #include "Measure.h"
-#include "engines/Drum.h"
-#include "engines/Fm.h"
-#include "engines/Grain.h"
 #include "engines/ListenLaw.h"
-#include "engines/Metal.h"
-#include "engines/Modal.h"
-#include "engines/Prism.h"
-#include "engines/String.h"
+#include "engines/Registry.h"
 
 using namespace engines;
 
@@ -45,27 +39,26 @@ static double apart(const std::vector<float>& a, const std::vector<float>& b) {
     return std::sqrt(s);
 }
 
-template <class P>
-static void engine(const EngineDesc& d, const P* presets, int count) {
+static void engine(const EngineDesc& d) {
     constexpr int kLen = 9600;
     for (int p = 0; p < cap::kListenPoints; ++p) {
         const ListenPoint& pt = d.listen[p];
         CHECK(pt.name && pt.knob[0] < d.nParams && (pt.knob[1] == kNoParam || pt.knob[1] < d.nParams));
         double miss = 0, moved = 0, worst = 0;
         std::string at;
-        for (const P* q = presets; q < presets + count; ++q)
+        for (int k = 0; k < d.presets.count; ++k)
             for (const float x : {-0.5f, -0.2f, 0.2f, 0.5f}) {
-                const P& pre = *q;
-                enginehost::Lane listened(d, pre.v);
+                const int16_t* const pre = d.presets.values(k);
+                enginehost::Lane listened(d, pre);
                 listened.mod.listen[p] = x;
                 int16_t v[cap::kSoundParams] = {};
-                for (int i = 0; i < d.nParams; ++i) v[i] = (int16_t)std::lround(listenMoves(pt, d.params[i], (uint8_t)i, pre.v[i], x));
+                for (int i = 0; i < d.nParams; ++i) v[i] = (int16_t)std::lround(listenMoves(pt, d.params[i], (uint8_t)i, pre[i], x));
                 enginehost::Lane turned(d, v);
                 const std::vector<float> a = enginehost::play(listened, {{0, 127, 60}}, kLen), b = enginehost::play(turned, {{0, 127, 60}}, kLen);
-                const double m = apart(a, b), n = apart(a, enginehost::hitOnce(d, pre.v, kLen));
+                const double m = apart(a, b), n = apart(a, enginehost::hitOnce(d, pre, kLen));
                 miss += m;
                 moved += n;
-                if (n > 1e-5 && m / n > worst) { worst = m / n; at = std::string(pre.name) + " at " + std::to_string(x); }
+                if (n > 1e-5 && m / n > worst) { worst = m / n; at = std::string(d.presets.name(k)) + " at " + std::to_string(x); }
             }
         printf("%-7s %-9s the turned knob misses the listen by %5.1f%% of what the listen moves; worst %5.1f%% (%s)\n", d.name, pt.name, 100 * miss / moved, 100 * worst, at.c_str());
         CHECK(moved > 0);
@@ -74,13 +67,7 @@ static void engine(const EngineDesc& d, const P* presets, int count) {
 }
 
 int main() {
-    engine(drum::kDesc, drum::kPresets, drum::kPresetCount);
-    engine(metal::kDesc, metal::kPresets, metal::kPresetCount);
-    engine(fm::kDesc, fm::kPresets, fm::kPresetCount);
-    engine(modal::kDesc, modal::kPresets, modal::kPresetCount);
-    engine(string::kDesc, string::kPresets, string::kPresetCount);
-    engine(prism::kDesc, prism::kPresets, prism::kPresetCount);
-    engine(grain::kDesc, grain::kPresets, grain::kPresetCount);
+    for (int i = 0; i < count(); ++i) engine(*at(i));
     std::printf("listen law: %d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
 }

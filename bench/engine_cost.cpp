@@ -18,6 +18,7 @@
 #include "engines/Metal.h"
 #include "engines/Modal.h"
 #include "engines/Prism.h"
+#include "engines/Registry.h"
 #include "engines/String.h"
 
 using namespace engines;
@@ -26,12 +27,11 @@ using enginehost::kSr;
 static void colourDefaults(int16_t* v) { for (int i = 0; i < colour::kParams; ++i) v[i] = colour::kParamDefs[i].def; }
 
 // Each preset of one engine, re-struck on every 16th: host ns per sounding voice-sample and the engine's own cost() for it.
-template <class Preset>
-static void costPresets(const EngineDesc& d, const Preset* presets, int count, int blocks, int step) {
+static void costPresets(const EngineDesc& d, int blocks, int step) {
     const char* only = std::getenv("ENGINE_COST_ONLY");   // one preset (for callgrind's instruction counts per preset)
-    for (int p = 0; p < count; ++p) {
-        if (only && std::strcmp(only, presets[p].name) != 0) continue;
-        enginehost::Lane L(d, presets[p].v);
+    for (int p = 0; p < d.presets.count; ++p) {
+        if (only && std::strcmp(only, d.presets.name(p)) != 0) continue;
+        enginehost::Lane L(d, d.presets.values(p));
         float buf[32];
         double ns = 0, vs = 0, peak = 0;
         int next = 0;
@@ -45,7 +45,7 @@ static void costPresets(const EngineDesc& d, const Preset* presets, int count, i
             vs += alive ? 32 : 0;
             for (float x : buf) peak = std::fmax(peak, std::fabs(x));
         }
-        std::printf("%-10s %10.2f %10.2f %8.2f %12.3f\n", presets[p].name, ns / vs, vs / kSr, d.cost(L.patch), peak);
+        std::printf("%-10s %10.2f %10.2f %8.2f %12.3f\n", d.presets.name(p), ns / vs, vs / kSr, d.cost(L.patch), peak);
     }
 }
 
@@ -53,13 +53,7 @@ int main(int argc, char** argv) {
     const double seconds = argc > 1 ? atof(argv[1]) : 10.0;
     const int blocks = (int)(seconds * kSr / 32), step = (int)lround(60.0 / 140.0 / 4.0 * kSr);
     std::printf("%-10s %10s %10s %8s %12s\n", "preset", "ns/vsample", "voice-sec", "est u", "peak");
-    costPresets(drum::kDesc, drum::kPresets, drum::kPresetCount, blocks, step);
-    costPresets(metal::kDesc, metal::kPresets, metal::kPresetCount, blocks, step);
-    costPresets(fm::kDesc, fm::kPresets, fm::kPresetCount, blocks, step);
-    costPresets(modal::kDesc, modal::kPresets, modal::kPresetCount, blocks, step);
-    costPresets(string::kDesc, string::kPresets, string::kPresetCount, blocks, step);
-    costPresets(prism::kDesc, prism::kPresets, prism::kPresetCount, blocks, step);
-    costPresets(grain::kDesc, grain::kPresets, grain::kPresetCount, blocks, step);
+    for (int i = 0; i < count(); ++i) costPresets(*at(i), blocks, step);
     // COLOUR: neutral (gain only) and busy (filter + envelope + drive), per lane-sample, mono in, stereo out
     const char* kinds[] = {"neutral", "filter", "drive", "bits", "rate", "busy"};
     for (int busy = 0; busy < 6; ++busy) {

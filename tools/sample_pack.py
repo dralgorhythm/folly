@@ -13,7 +13,8 @@ Folder convention (C01's, plus samples): content/packs/NAME/ holds src/samples.j
 /FOLLY/SAMPLES/<FOLDER>/ (the sampler's folders: tools/make_sd_content.py copies them) and /FOLLY/PACKS/NAME/CREDITS.TXT. FOLDER is the pack's
 prefix and a role, at most 11 characters (the board's category name: "ATTIC SNARE"). Each folder has a TAGS.TXT, one line a file,
 tab-separated: file name, role, root note (MIDI, or -), loudness (RMS dBFS), tempo (-), seconds: the columns of tools/sample_prep.py's,
-then level: the dB every hit of the file takes (app/SampleLib.h SampleItem::level) so that the files of a role play equally loud (LEVELS). It is
+then level: the dB every hit of the file takes (app/SampleLib.h SampleItem::level) so that the files of a role play equally loud (LEVELS), and
+WHOLE for a file that is a whole chord by itself ("whole": true in the data): a chord step plays its root alone (app/ChordSound.h). It is
 per folder so packs and your own samples never write the same file (the device reads them in C11 #339).
 
 src/samples.json: "upstream" {name, repo, commit, licence, author, url}: where every file comes from; "prefix"; "caps" {ROLE: seconds}
@@ -153,13 +154,13 @@ def pcm_of(x, cap, fade=FADE_S):
     return np.clip(np.round(x * 32767.0), -32768, 32767).astype("<i2").tobytes()
 
 
-def tags_line(name, role, pcm, note=None, bpm="-"):
+def tags_line(name, role, pcm, note=None, bpm="-", whole=False):
     """TAGS.TXT's line for a file (build: root note for a TOM, loudness)."""
     import sample_prep as sp
     x = sp.np.frombuffer(pcm, "<i2").astype(sp.np.float64) / 32768.0
     root = note or (sp.root_note(x) if role == "TOM" else None)
     rms = sp.db(float(sp.np.sqrt(sp.np.mean(x * x))))
-    return "%s.wav\t%s\t%s\t%.1f\t%s\t%.3f\t0.0" % (name, role, root if root is not None else "-", rms, bpm, len(x) / RATE)
+    return "%s.wav\t%s\t%s\t%.1f\t%s\t%.3f\t0.0%s" % (name, role, root if root is not None else "-", rms, bpm, len(x) / RATE, "\tWHOLE" if whole else "")
 
 
 def credits(data):
@@ -254,7 +255,7 @@ def tags_ok(line, s, pcm):
     """Whether a TAGS.TXT line is this sample's: name, role, tempo, a voice's root, and seconds as the file is (loudness and a tom's root are
     build's, unchecked; its level is `levels check`'s)."""
     f = line.split("\t")
-    return len(f) == 7 and re.fullmatch(r"-?\d+\.[05]", f[6]) and abs(float(f[6])) <= LEVEL_MAX and f[0] == s["name"] + ".wav" and f[1] == s["role"] and f[2] == (root_of(s) or f[2]) and f[4] == bpm_of(s) and f[5] == "%.3f" % (len(pcm) / 2 / RATE)
+    return f[7:] == ["WHOLE"] * bool(s.get("whole")) and len(f) >= 7 and re.fullmatch(r"-?\d+\.[05]", f[6]) and abs(float(f[6])) <= LEVEL_MAX and f[0] == s["name"] + ".wav" and f[1] == s["role"] and f[2] == (root_of(s) or f[2]) and f[4] == bpm_of(s) and f[5] == "%.3f" % (len(pcm) / 2 / RATE)
 
 
 def check_pack(d, log=print):
@@ -353,7 +354,7 @@ def build(d):
         cap = data["caps"].get(s["role"], 120) if "make" not in s else None
         pcm = made(data, s) if "make" in s else cut_note(fetch(data["upstream"], s), cap, s) if "note" in s else cut(fetch(data["upstream"], s), cap)
         open(os.path.join(tmp, folder, s["name"] + ".wav"), "wb").write(wav_bytes(pcm))
-        tags.setdefault(folder, []).append(tags_line(s["name"], s["role"], pcm, root_of(s), bpm_of(s)))
+        tags.setdefault(folder, []).append(tags_line(s["name"], s["role"], pcm, root_of(s), bpm_of(s), s.get("whole", False)))
     for folder, t in tags.items():
         open(os.path.join(tmp, folder, "TAGS.TXT"), "w").write("\n".join(t) + "\n")
     if os.path.isdir(sdir):
@@ -386,11 +387,11 @@ def levels(packs, check=False):
             for l in lines:
                 f = "%s/%s" % (folder, l[0])
                 level = max(-LEVEL_MAX, min(LEVEL_MAX, round((want[f] - now[f]) * 2) / 2))
-                if len(l) != 7 or abs(float(l[6]) - level) > LEVEL_TOL:
+                if len(l) < 7 or abs(float(l[6]) - level) > LEVEL_TOL:
                     off += 1
-                    print("%s: level %s dB, measured %.1f" % (f, l[6] if len(l) == 7 else "none", level))
+                    print("%s: level %s dB, measured %.1f" % (f, l[6] if len(l) >= 7 else "none", level))
                 if not check:
-                    l[6:] = ["%.1f" % (level + 0.0)]
+                    l[6:7] = ["%.1f" % (level + 0.0)]
             if not check:
                 open(p, "w").write("".join("\t".join(l) + "\n" for l in lines))
     print("sample_pack levels: %d files, %d %s" % (len(sounds), off, "FAILED: over %.0f dB off (tools/sample_pack.py levels)" % LEVEL_TOL if check and off else "moved" if off else "off"))

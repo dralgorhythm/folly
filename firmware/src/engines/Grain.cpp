@@ -431,19 +431,6 @@ constexpr PageDef kPages[] = {
 
 }  // namespace
 
-const EngineDesc kDesc = {
-    core::unit::Grain, "GRAIN",
-    kParamDefs, kParams,
-    kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
-    sizeof(Patch), sizeof(Voice), 0,
-    kChords | kNeedsSamples,
-    {{"POSITION", kSmooth | kPerHit | kPerBar, {POSITION, kNoParam}, ListenLaw::Add, 1000},
-     {"SIZE", kSmooth | kPerHit | kPerBar, {SIZE, kNoParam}, ListenLaw::Octaves, 2},
-     {"DENSITY", kSmooth | kPerHit | kPerBar, {DENSITY, kNoParam}, ListenLaw::Add, 436},
-     {"TUNE", kSmooth | kPerHit | kPerBar, {TUNE, kNoParam}, ListenLaw::Add, 120}},
-    init, compile, start, release, render, cost, shed, tail, level,
-};
-
 // The presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "Grain engine (N06)"), on the built-in samples (app/SampleLib.cpp, in order:
 // 7 Crash, 8 Conga, 10 Bass Stab, 6 Hat Open), which every device has with no card in it.
 //               SMP  POS SPRAY SCAN SIZE DENS  REV GAIN | TUNE DET SHIM WIDTH ATK  DEC  SUS  REL
@@ -454,6 +441,19 @@ const Preset kPresets[] = {
     {"GRAVEL",  {  6,  50, 300,    0,  16, 500,  400,   0, -120, 600,   0, 900,  0,  700,   0, 150}},
 };
 const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
+
+const EngineDesc kDesc = {
+    core::unit::Grain, "GRAIN",
+    kParamDefs, kParams,
+    kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
+    sizeof(Patch), sizeof(Voice), 0,
+    kChords | kNeedsSamples,
+    {{"POSITION", kSmooth | kPerHit | kPerBar, {POSITION, kNoParam}, ListenLaw::Add, 1000},
+     {"SIZE", kSmooth | kPerHit | kPerBar, {SIZE, kNoParam}, ListenLaw::Octaves, 2},
+     {"DENSITY", kSmooth | kPerHit | kPerBar, {DENSITY, kNoParam}, ListenLaw::Add, 436},
+     {"TUNE", kSmooth | kPerHit | kPerBar, {TUNE, kNoParam}, ListenLaw::Add, 120}},
+    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets),
+};
 
 const Preset* findPreset(const char* name) {
     for (int i = 0; i < kPresetCount; ++i)
