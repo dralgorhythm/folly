@@ -303,7 +303,8 @@ void Sequencer::process(int frames, uint32_t nowMs) {
 #endif
     const uint64_t end = clock_ + (uint64_t)frames;
     soundsLanded_ = false;
-    if (tp_.live.waiting()) { lastMs_ = nowMs; playLive(frames); }   // (before the steps: a tap and a step on one sample keep that order)
+    lastMs_ = nowMs;
+    if (tp_.live.waiting()) playLive(frames);   // (before the steps: a tap and a step on one sample keep that order)
     tp_.due.take(tp_.landings);   // (a change posted in this block can land on a step in it)
     if (tp_.due.waiting()) tempEarly(end);
     if (performers_.gliding()) performers_.glide(clock_);
@@ -900,6 +901,7 @@ DBOY_COLD void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
     tp_.due.land(place, all, [&](const core::Landing& l) {
         if (l.flags & core::kLandRec) take(t, l);
         else landOne(t, l);
+        if (!all && canCallOff(l.kind)) tp_.landedAtMs = lastMs_;
     });
 }
 #pragma GCC diagnostic push
@@ -1288,6 +1290,7 @@ DBOY_COLD bool Sequencer::patternEnd() {
         tp_.pat = (uint8_t)tp_.nextPat;
         tp_.nextPat = -1;
         tp_.patChanges = tp_.patChanges + 1;
+        tp_.landedAtMs = lastMs_;
     }
     if (tp_.draft.on) draftNext();
     return true;
