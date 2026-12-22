@@ -1,0 +1,1 @@
+| 2026-12-22 | Levels after longer chord tails | GRAIN rows FROST and HAZE: trims -1.5 dB; `starter_level`: TWO WEATHERS lane 7 recorded 2 dB higher | 840 lets a released chord ring on while there is room, so sustained sounds measure louder; 834 (trims) and 845 (lane record) were each green without it. The Starters' LEVELs are set once, in row A3 | integrator |
