@@ -435,6 +435,16 @@ inline const ScreenStateList& screenStates() {
             for (int k : at) r.tp.taken.push(app::TakeHit{app::RowEvent{1, 0, (uint16_t)k, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 2, 0, 1}}, 0, 0, 0});
             r.ui->tick();
         }},
+        {"deck-row-made", [](Rig& r) {   // no song yet, REC + PLAY: the slots played so far, the last one going round for the second time
+            r.pj->grounds[1].bars = 2;
+            r.key(Key::Glob); r.key(Key::Right); r.key(Key::Rec); r.key(Key::Play);
+            r.tp.draft.slots[0].times = 2;
+            r.tp.draft.slots[1] = app::RowSlot{1, 2, 0, 0};
+            r.tp.draft.n = 2;
+            r.tp.pat = 1; r.tp.shownStep = 21; r.tp.pstep = 22;
+            r.tp.taken.push(app::TakeHit{app::RowEvent{1, 0, 50, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 2, 0, 1}}, 0, 0, 0});
+            r.ui->tick();
+        }},
         {"deck-round", [](Rig& r) {   // a dealt Round (app/Round.h) playing its second slot: its number, the next card and how far off it is
             app::makeDemo(*r.pj);
             r.key(Key::Glob); r.key(Key::Right);
@@ -675,6 +685,18 @@ inline const ScreenStateList& screenStates() {
          }},
         // What was asked for and waits for the bar line, playing: the one amber mark on HOME, MIX, the hand and the capsule beside the lanes
         {"wait_mutes", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.muteKeys({1, 3, 6}); }},
+        {"card_mutes", [](Rig& r) {   // lane 2 muted by hand, then a card that leaves one lane sounding
+             makeDemo(*r.pj);
+             r.pj->sounds[1].mute = 1;
+             for (const CardDef& d : kDeck)
+                 for (int i = 0; i < d.nFx; ++i) if (d.fx(i).what == CardDo::Mute && d.fx(i).target == CardTarget::AllButHighest) r.pj->hand[0] = d.id;
+             r.play(8);
+             r.ui->keyDown(Key::Spare); r.ui->keyDown(Key::Shift);
+             r.ui->layerDown(0); r.ui->layerUp(0);
+             r.ui->keyUp(Key::Shift); r.ui->keyUp(Key::Spare);
+             r.play(375);
+         }},
+        {"fx-return-0", [](Rig& r) { r.pj->fx.delay[kFxParams - 1] = 0; r.fxRow(FxMode::ROW_SETUP); }},   // DELAY's RETURN at 0, nothing ducks, MIX at rest
         {"wait_mix", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); r.play(3 * 375 + 60); r.muteKeys({1, 3, 9}); }},
         {"wait_cards", [](Rig& r) {   // one card down, one coming, then the first lifting
              handDeal(r);

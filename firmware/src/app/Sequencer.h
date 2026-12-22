@@ -85,7 +85,7 @@ class Sequencer {
     void reseed(uint32_t seed = kSeed) { seed_ = seed; }
     uint32_t runSeed() const { return runSeed_; }   // this run's (audio/EngineLanes: DRIFT draws from it too)
     int pending() const { return q_.count(); }
-    int landingsWaiting() const { return landings_.waiting(); }   // taken from Transport::landings, not landed yet
+    int landingsWaiting() const { return tp_.due.waiting(); }   // taken from Transport::landings, not landed yet
     // The Energy level (app/Energy.h) this step plays at: what a world hit's rank and a step's window are cut against. Set at each step line.
     int energyLevel() const { return energy_; }
     // The main loop (P11 #235): the sound locks the next step's notes on lane `li` will carry (what step() puts in NoteStart::locks), so their
@@ -300,7 +300,7 @@ class Sequencer {
         if (e.start && e.fx == 0) sink_.releaseAhead(e.note.ahead);
         else if (e.fx == 1) fxShelf_.release(e.note.ahead);
     }
-    void land(core::Tick t, uint32_t place, bool all) { if (landings_.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
+    void land(core::Tick t, uint32_t place, bool all) { if (tp_.due.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
     // ---- cards (app/Cards.h, design L15, L16, L26): the table lives in the transport, app/Performers.h plays it; roles are resolved against these counts
     void kitLand(core::Tick t, const core::Landing& l);    // the staged kit lands (app/KitSwap.h)
@@ -370,6 +370,7 @@ class Sequencer {
     bool rowEnters_ = false;   // PLAY, a jump, or round again: rowEnter at the next step line
     bool rowFill_ = false;     // FILL is down and the row holds it
     void rowStart();                              // PLAY: the slot to start from (Transport::startRow), its Ground
+    void draftNext();   // Transport::draft, at a wrap
     void rowStep(core::Tick t, uint32_t place);   // the row's changes due on this step line
     int rowAfter() const;                         // the Ground after this pass: itself, another, or kRowEnds
     static constexpr int kRowEnds = -1;
@@ -390,7 +391,6 @@ class Sequencer {
     uint32_t runSeed_ = kSeed;    // this run's
     core::ProbeSink probe_ = nullptr;
     void* probeCtx_ = nullptr;
-    Landings landings_;
     uint8_t drops_ = 0;   // Transport::drops, as last seen
     EnergyRamp ramp_;
     uint8_t energy_ = EN_GROUND;

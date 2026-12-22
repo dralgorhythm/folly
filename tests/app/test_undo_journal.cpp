@@ -38,7 +38,10 @@ static void against(size_t size, size_t room, size_t most, int takes, uint32_t s
         if (r(2)) return back ? j.undo() : j.redo();
         if (!j.turn(back)) return false;
         const uint32_t some = (uint32_t)r(1u << cells);
-        const auto part = [&](uint32_t which, bool others) { for (j.aim(which, others); j.pick();) j.place(); };
+        const auto part = [&](uint32_t which, bool others) {
+            for (j.aim(which, others); j.pick();) j.place();
+            for (j.aim(which, others); j.pick();) j.keep();
+        };
         part(~some, true);
         for (int c = 0; c < cells; ++c) if (some >> c & 1) part(1u << c, false);
         return true;

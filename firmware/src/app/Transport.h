@@ -41,6 +41,15 @@ struct TakeHit {
     uint8_t wasSel;   // CardLand, CardLift: the lane the card before was played with
     uint16_t was;     // MuteSet: the lane's mute; CardLand, CardLift: the card on that place of the table (kNoCard: none); the others: 0
 };
+// The song the hand makes by playing (design 13.1): PLAY with REC on over an empty song page. The Grounds loop and change as they do without a song,
+// and each one played is a slot, as many times over as it went round; the last is the one playing, this time round counted. It is not in the
+// project until the take ends (app/Take.h). The main loop starts it before PLAY and ends it with the audio held; between, the interrupt writes it.
+struct SongDraft {
+    volatile uint8_t on = 0;
+    volatile uint8_t n = 0;       // slots so far; with `on` gone, a draft that waits to be written
+    volatile uint8_t full = 0;    // it ended because the song has no more slots
+    RowSlot slots[cap::kRowSlots] = {};
+};
 // One producer, one consumer (the main loop and the audio interrupt, either way round). A full ring refuses: the tap is counted as
 // dropped, never half-posted.
 template <class T>
@@ -102,6 +111,8 @@ struct Transport {
     // Landings (core/Landing.h): the main loop posts, the sequencer lands each on its step line. A lane's mute flips are counted on both sides,
     // each side writing only its own counter: flips posted (the UI) and flips landed (the sequencer, from the landing's count).
     core::LandingRing landings;
+    core::Landings due;       // taken from the queue, not landed yet (app/Landings.h)
+    uint8_t sinceNext = 0;    // the main loop's: how many changes were posted after the Ground in nextPat was queued (UNDO calls off the newest first)
     volatile uint8_t drops = 0;   // counted by the main loop when a song goes (app/Performers.h): the changes that waited for a bar line go with it
     volatile uint8_t muteFlips[kLanes] = {};
     volatile uint8_t muteLanded[kLanes] = {};
@@ -111,6 +122,7 @@ struct Transport {
     TapRing<LiveHit> live;     // lane keys played on HOME (L9): main loop to sequencer
     TapRing<RecHit> recorded;  // the ones REC was on for, placed in the Ground: sequencer to main loop
     TapRing<TakeHit> taken;    // the changes REC was on for while the song played, placed in it: sequencer to main loop (app/Take.h)
+    SongDraft draft;
     volatile uint8_t songRound = 0;   // counted each time the song goes back to a slot it has passed, or starts
     volatile uint8_t fillLanded = 0;   // the FILL key as the sequencer has it (app/Energy.h FillHold), from LandKind::Fill. The sequencer's
     volatile uint8_t energy = 1;       // and the Energy level playing now (EnergyLevel), written by the sequencer at each step line
