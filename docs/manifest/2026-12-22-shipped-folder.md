@@ -1,1 +1,1 @@
-| 2026-12-22 | O17 | Screen golden `save-replace` | It replaces a sound the player saved (id 1000): a release's files are all in /FOLLY now and an update replaces them, so the library's own sounds can no longer be saved over | Release review O17 |
+| 2026-12-22 | O17 | Screen goldens `save-replace` and `save-new` | The first replaces a sound the player saved (id 1000), the second has SAVE AS grey on a library sound: a release's files are all in /FOLLY now and an update replaces them, so the library's own sounds can no longer be saved over | Release review O17 |
