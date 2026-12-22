@@ -170,6 +170,13 @@ class HostServices : public app::Services {
     }
     bool canKeepPlaying = false;   // the board's DBOY_KEEP_PLAYING
     int playKeeps = 0;
+    // A song that waits for its bar line (app/SongSwap.h): a test says when its samples are in
+    const app::Project* songWaiting = nullptr;
+    bool songSamplesIn = true;
+    int songsLanded = 0;
+    void songWaits(const app::Project* pj) override { songWaiting = pj; }
+    bool songReady() override { return songSamplesIn; }
+    void songLanded() override { songWaiting = nullptr; ++songsLanded; }
     bool keepsPlaying() override { return canKeepPlaying; }
     bool keepPlaying(const app::Project& pj, const app::WorkPlace& at) override {
         const int was = keeps;

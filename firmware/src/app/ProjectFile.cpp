@@ -1031,9 +1031,9 @@ void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
     bool phrases = false;
     for (const Phrase& ph : pj.phrases) phrases = phrases || ph.id;
     if (phrases) section(o, kTagPhrases, sections, [&](Out& s) { putPhrases(s, pj); });
-    if (pj.rowLen) section(o, kTagRow, sections, [&](Out& s) { putRow(s, pj); });   // (a project with no row writes none: its file is as before)
+    if (pj.rowLen || pj.rowLoop) section(o, kTagRow, sections, [&](Out& s) { putRow(s, pj); });   // (LOOP can be set before the first slot is; with neither, the file is as before)
     if (pj.rowLen && pj.moves.n) section(o, kTagMoves, sections, [&](Out& s) { putMoves(s, pj); });
-    bool deck = false;
+    bool deck = pj.mints != 0;   // (the count outlives its cards: a number is never used twice)
     for (const MintedCard& m : pj.minted) deck = deck || m.id;
     if (deck) section(o, kTagDeck, sections, [&](Out& s) { putDeck(s, pj); });   // (after META in the file: the hand is checked against it by sanitize, not by order)
 }
