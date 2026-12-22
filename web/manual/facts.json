@@ -242,7 +242,12 @@
   {"suit": "Move", "slot": "WHAT", "bars": 0, "name": "Chipmunk", "line": "Someone breathed the balloon.", "plain": "Raises the highest lane's pitch an octave."},
   {"suit": "Move", "slot": "WHAT", "bars": 0, "name": "Pump", "line": "Let the floor breathe in.", "plain": "Raises DUCK on all lanes, so the kick pumps the mix."},
   {"suit": "Move", "slot": "WHERE", "bars": 2, "name": "Music Box", "line": "Wind it up, watch it turn.", "plain": "Mutes all but highest lane, lowers Energy, raises its REVERB."},
-  {"suit": "Dare", "slot": "WHEN", "bars": 0, "name": "Wrong Foot", "line": "Seven steps to a four-step dance.", "plain": "Sets the selected lane's LENGTH to 7 steps."}
+  {"suit": "Dare", "slot": "WHEN", "bars": 0, "name": "Wrong Foot", "line": "Seven steps to a four-step dance.", "plain": "Sets the selected lane's LENGTH to 7 steps."},
+  {"suit": "Move", "slot": "WHERE", "bars": 1, "name": "Trapdoor", "line": "The floor opens for one bar. Mind the gap.", "plain": "Mutes the floor lanes (kick, snare) for one bar."},
+  {"suit": "Move", "slot": "WHERE", "bars": 0, "name": "Let Them In", "line": "All the small sounds walk in at once.", "plain": "Raises LEVEL and DELAY on the motion lanes (hats, perc)."},
+  {"suit": "Move", "slot": "WHERE", "bars": 2, "name": "Drummers Only", "line": "Everyone with a tune, take two bars off.", "plain": "Mutes the harmony and air lanes for two bars."},
+  {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "Trade Places", "line": "The bass tries the tune. The tune digs in.", "plain": "Swaps the phrases of the lowest and highest phrase lanes."},
+  {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "Turn the Page", "line": "Same player, next song in the book.", "plain": "Plays the next phrase of its kind on the selected lane."}
 ],
 "errors": {
   "AgainReplaces": " +  AGAIN REPLACES @",
