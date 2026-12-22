@@ -278,4 +278,23 @@ bool SourceMode::apply(const Bind& bd, int d) {
     }
 }
 
+const PhraseChords* SourceMode::chords() const {
+    const LaneHead& h = p_.lane();
+    return h.source == SRC_PHRASE ? p_.phrases().chordsOf(h.phrase) : nullptr;
+}
+
+bool SourceMode::key(Key k) {
+    if (k != Key::Ok) return false;
+    const PhraseChords* c = chords();
+    if (!c) return false;
+    p_.undoing().name("CHORDS");
+    {
+        const AudioHold hold(p_.engine());   // (the sequencer deals from it)
+        takeChords(p_.pattern().prog, *c);
+    }
+    p_.say(Toast::ChordsFrom, p_.phrases().at(p_.phrases().find(p_.lane().phrase)).name);
+    p_.dirty();
+    return true;
+}
+
 }  // namespace app

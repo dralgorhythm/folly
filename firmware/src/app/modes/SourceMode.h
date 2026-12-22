@@ -2,6 +2,7 @@
 #define __APP_MODES_SOURCEMODE_H
 
 #include "app/Model.h"
+#include "app/PhraseChords.h"
 #include "app/modes/ModeController.h"
 
 namespace app {
@@ -26,6 +27,9 @@ class SourceMode final : public ModeController {
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
+    bool key(Key k) override;   // three bars: the chords of the phrase's file become the Ground's progression
+
+    const PhraseChords* chords() const;   // what three bars takes; null: the lane's phrase has none
 
     // SOURCE's six places: the lane's source with the world slot folded in (WORLD A, WORLD B)
     static int sourcePlace(const LaneHead& h);
