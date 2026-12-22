@@ -25,6 +25,15 @@ constexpr int kLs02 = 5, kLs04 = 10, kLs06 = 15, kLs10 = 26, kLsVal = -8;
 constexpr int kOpacity28 = 71, kOpacity60 = 153, kOpacity62 = 158, kOpacity70 = 179, kOpacity75 = 191, kOpacity85 = 217;
 // card stock and ink: HAND's cards and BROWSE's sleeves
 constexpr uint32_t kCardStock = 0xe9dcbf, kCardInk = 0x2a2018, kCardShade = 0xcdbd9c, kCardLine = 0x6b5a46;
+inline uint32_t slotColour(CardSlot s) {   // the band of a card: when, what or where it changes; a Starter gold
+    switch (s) {
+        case CardSlot::When: return 0x5f86bf;
+        case CardSlot::What: return 0xd9773f;
+        case CardSlot::Where: return 0x8db45a;
+        default: return 0xddb24a;
+    }
+}
+constexpr uint32_t kHeat[cap::kRanks] = {0x5a4232, 0x964a28, 0xd4703a, 0xffdc9a};   // Energy's embers, BREAK to PEAK
 constexpr int kMainTop = 87, kMainH = 366;
 
 // the frame (design 5, the visual package's chrome(), U05 #393): translucent capsules floating over a full-bleed scene. Eight knob

@@ -2603,7 +2603,7 @@ static void testLaneDetail() {
     d = partDesc(*pj, 0);
     falling = d.details == col::kShedRungs + engineRungs && d.laneAt[0] > 0.4f;
     for (int k = 1; k <= col::kShedRungs; ++k) falling = falling && d.laneAt[k] < d.laneAt[k - 1] && d.engineMask[k] == 0;
-    ok(falling && d.colourMask[col::kShedRungs] == 15 && d.laneAt[col::kShedRungs] > 0.0f, "a busy COLOUR's four rungs come first, the filter stays: " +
+    ok(falling && d.colourMask[col::kShedRungs] == 7 && d.laneAt[col::kShedRungs] > 0.0f, "a busy COLOUR's three rungs come first, the filter and DRIVE stay: " +
            std::to_string(d.laneAt[0]) + " -> " + std::to_string(d.laneAt[col::kShedRungs]));
     ok(d.voiceAt[col::kShedRungs] == d.voiceAt[0] && d.voiceAt[d.details] < d.voiceAt[0], "then the row's rungs");
     Ladder lad;
@@ -2616,7 +2616,7 @@ static void testLaneDetail() {
     }
     ok(details == d.details && lastDetail < firstSteal, "the ladder takes every detail rung of the lane, before its voices: " + std::to_string(details));
     const cost::PartDesc all = cost::degraded(d, 0, lad.steps, lad.count, lad.count);
-    ok(all.detail == all.details && all.colourMask[all.detail] == 15 && all.engineMask[all.detail] != 0 && all.voices == 1, "at the bottom: every rung taken, one voice");
+    ok(all.detail == all.details && all.colourMask[all.detail] == 7 && all.engineMask[all.detail] != 0 && all.voices == 1, "at the bottom: every rung taken, one voice");
     app::makeSound(pj->sounds[1], core::unit::Drum, engines::paramsOf);
     ok(partDesc(*pj, 1).row && partDesc(*pj, 1).voiceAt[0] > 0.0f, "a DRUM lane is costed by its row");
     delete pj;

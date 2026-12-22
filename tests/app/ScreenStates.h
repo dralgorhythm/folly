@@ -362,6 +362,9 @@ inline const ScreenStateList& screenStates() {
         {"rec_waits", [](Rig& r) { r.key(Key::Rec); r.sv.now += 5000; r.ui->tick(); }},   // REC tapped while stopped: the pill says what it waits for
         {"rec", [](Rig& r) { r.sv.recOn = true; r.shiftKey(Key::Rec); r.key(Key::Rec); static std::vector<int16_t> take(66150); for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)(22000.0 * exp(-(double)(i % 22050) / 4000.0) * sin(i * 0.05)); r.sv.recNow.state = app::REC_TAKING; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 66150; r.sv.recNow.peak = 0.5f; r.sv.now += 100; r.ui->tick(); }},
         {"mix_hold", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); for (int l : {0, 2, 6}) r.ui->layerDown(l); for (int i = 0; i < 10; ++i) r.ui->turn(0, -2); }},   // three lane keys held, LEVEL turned: three faders move
+        {"mix_master", [](Rig& r) {   // the whole mix: MAIN down, COMP half on, PUNCH swung right, WIDTH narrow
+             makeDemo(*r.pj); r.key(Key::Mixer);
+             r.pj->fx.comp[0] = 1; r.pj->fx.comp[6] = 90; r.pj->fx.punch[kPunchAmount] = 900; r.pj->fx.punch[kPunchWidth] = 40; }},
         {"mix_demo", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); }},   // no lane a world plays reads "silent" (B7)
         {"browse", [](Rig& r) { r.key(Key::PartK); r.key(Key::Down); r.key(Key::Down); }},
         {"project", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::File); }},   // MEMORY
@@ -636,6 +639,7 @@ inline const ScreenStateList& screenStates() {
         }},
         {"source_follow", [](Rig& r) { makeDemo(*r.pj); r.lane(1).source = SRC_FOLLOW; r.lane(1).follow = 0; r.ui->layerDown(1); r.ui->layerUp(1); r.play(6 * 375); r.key(Key::Osc2); }},
         {"source_euclid", [](Rig& r) { r.key(Key::Osc2); }},
+        {"source_euclid_play", [](Rig& r) { r.lane(0).euK = 5; r.play(20 * 8); r.key(Key::Osc2); }},   // five hits: a star of threads, the one under way lit
         {"source_phrase", [](Rig& r) { phraseLane(r, 18); r.play(20 * 8); r.key(Key::Osc2); }},
         {"source_chords", [](Rig& r) { r.sv.bank = &HostServices::chordPhrase(); r.pj->key = 9; r.pj->scale = kScaleMinor; r.ui->takePhrase(0, r.sv.bank->at(0)); r.lane(0).source = SRC_PHRASE; r.key(Key::Osc2); }},
         {"source_rhythm", [](Rig& r) { phraseLane(r, 49); r.key(Key::Osc2); }},
@@ -681,6 +685,23 @@ inline const ScreenStateList& screenStates() {
              r.ui->layerDown(1); r.ui->layerUp(1);
          }},
         // a hold and what it changes: FILL's Energy on its knob; TEMP's FILTER turned, with a mark where it goes home to
+        // after they land, on a page that is none of theirs: two cards, one of them part burnt down, lane 2 thrown into A and lane 5 into B, FILL held
+        {"strip_live", [](Rig& r) {
+             makeDemo(*r.pj); handDeal(r);
+             r.ui->keyDown(Key::Spare);
+             for (int l : {1, 2}) { r.ui->layerDown(l); r.ui->layerUp(l); }
+             r.ui->keyUp(Key::Spare);
+             r.ui->keyDown(Key::ModK);
+             for (int k = 0; k < 2; ++k) { r.ui->layerDown(1); r.ui->layerUp(1); }   // twice: it stays
+             r.ui->keyDown(Key::Shift);
+             for (int k = 0; k < 2; ++k) { r.ui->layerDown(4); r.ui->layerUp(4); }
+             r.ui->keyUp(Key::Shift);
+             r.ui->keyUp(Key::ModK);
+             r.play(200);
+             r.stepNext();
+             r.ui->keyDown(Key::Fill);
+             r.play(1100);
+         }},
         {"fill_held", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.ui->keyDown(Key::Fill); r.play(330); }},
         {"temp_held", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.ui->keyDown(Key::StepK); r.sv.now += 400; r.ui->tick(); for (int i = 0; i < 12; ++i) r.ui->turn(7, -3); }},
         // power-on, until the first frame (gfx::drawSplash, drawn by renderScreen): no stone lit yet; all lit, a waning gibbous; a new moon
