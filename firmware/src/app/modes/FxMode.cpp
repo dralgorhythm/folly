@@ -97,6 +97,15 @@ int FxMode::laneDuck() const {
     return p_.lockHas(kLaneDuckKey) ? lockValue(p_.pattern(), p_.lockPos(), kLaneDuckKey, 0) : v;
 }
 
+// Whether some lane dips: its sound's DUCK, or one of its steps'.
+bool FxMode::anyDuck() const {
+    const Project& pj = p_.project();
+    const Ground& g = p_.pattern();
+    for (int s = 0; s < kSounds; ++s) if (s != pj.fx.comp[kFxDuckSource] && pj.sounds[s].colour[engines::colour::DUCK] > 0) return true;
+    for (int i = 0; i < g.nLocks; ++i) if (g.locks[i].key == kLaneDuckKey && g.locks[i].value > 0) return true;
+    return false;
+}
+
 void FxMode::lockTo(int key, int v) {
     const int pos = p_.lockPos();
     bool ok;
@@ -194,6 +203,7 @@ bool FxMode::apply(const Bind& bd, int d) {
         int n = 0;
         for (int i = 0; i < g.nLocks; ++i) n += g.locks[i].key == key && (view != FX_AMP || g.locks[i].pos / cap::kMaxSteps == p_.curSound());
         if (n) p_.say(Toast::StepsKeep, fd.name, n);
+        else if (view == FX_COMP && (idx == kFxDuckDepth || idx == kFxDuckRelease) && !anyDuck()) p_.say(Toast::NoLaneDucks);   // (nor these, with every lane's own DUCK at 0)
     }
     return true;
 }

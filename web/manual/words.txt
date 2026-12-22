@@ -570,6 +570,7 @@ NothingToRedo: There is nothing to bring back: UNDO has not been used, or you ha
 LaneIsMuted: A muted lane plays nothing that could be kept. Unmute it, let the Ground go round once, and press {{key:PRINT}} again.
 NotOnSteps: Something other than its own steps plays this lane, so a step you write there is not heard. Press {{key:SOURCE}} and turn {{knob:SOURCE/SOURCE}} to `STEPS`.
 UndoIsS: On this key {{key:SHIFT}} does nothing any more. The right S is UNDO.
+NoLaneDucks: `DUCK DEPTH` and `DUCK REL` shape how far the lanes dip and how fast they come back, and no lane dips yet. Turn up the lane's own `DUCK`, the knob beside them.
 NotUndone: UNDO could not take that back. Nothing has changed.
 SlotEmpty: No song there. Turn {{knob:PROJECTS/ROW}} left to a new song to start one.
 WorkUnreadable: The song you were on could not be read, so the demo is playing. Your saved songs are still on {{key:PROJECTS}}.
