@@ -4,6 +4,7 @@
 // a kit from it. A factory kit costs no RAM: it is built from flash when a Starter deals it, or into a Kit (app/Kit.h) when one is wanted whole.
 #include <stdint.h>
 
+#include "app/FxParams.h"
 #include "app/Kit.h"
 #include "app/Model.h"
 #include "app/Roles.h"
@@ -31,14 +32,21 @@ struct __attribute__((packed)) KitSoundDef {
     uint8_t nSets;
 };
 
+// One value of a kit's effects over their defaults, as the project stores it (app/FxParams.h: the view, its value index, the number).
+struct __attribute__((packed)) KitFx {
+    uint8_t view, index, value;
+};
+
 struct FactoryKitDef {
     uint8_t id;          // stable, append-only (a Starter's brief names it)
     const char* name;    // as the kit's name on the device
     uint16_t sound0;     // its sounds in kKitSounds, lane 1 first; the lanes after them are silent
+    uint16_t fx0;        // its effects in kKitFx
     uint8_t nSounds;
+    uint8_t nFx;
 };
 
-#include "app/KitTable.inc"   // kKitSets, kKitSounds, kFactoryKits: generated, never edited by hand
+#include "app/KitTable.inc"   // kKitSets, kKitSounds, kKitFx, kFactoryKits: generated, never edited by hand
 
 constexpr int kFactoryKitCount = (int)(sizeof(kFactoryKits) / sizeof(kFactoryKits[0]));
 
@@ -49,7 +57,9 @@ const FactoryKitDef* factoryKit(int id);   // nullptr: no such kit
 // Lane `lane`'s sound of kit `k` (silent past its sounds), with a new sound's MIDI channel and note (applyKitSound keeps the lane's own).
 // False when its preset is not found: the sound is then the engine's plain one.
 bool factoryKitSound(const FactoryKitDef& k, int lane, Sound& out);
-// The whole kit, its effects the defaults. False when there is no kit `id`.
+// Kit `k`'s effects: the defaults, then what it sets.
+void factoryKitFx(const FactoryKitDef& k, FxSettings& out);
+// The whole kit, its effects too. False when there is no kit `id`.
 bool factoryKitInto(int id, Kit& out);
 
 }  // namespace app
