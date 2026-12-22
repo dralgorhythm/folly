@@ -1,4 +1,4 @@
-# DEMO V0 play-through (research/demo-plan.md section 3, issue #175): the demo set as far as today's model plays it, 32 bars at 116 BPM.
+# DEMO V0 play-through (issue #175): the demo set as far as today's model plays it, 32 bars at 116 BPM.
 # Five sections: open (1-8), build (9-16), peak (17-24), break with no kick (25-28), peak again (29-32). Since the SONG key was cut (L11,
 # X05) the sections are queued with PLAY's PATTERN knob (T4) a bar ahead, which plays the song's rows exactly.
 # Exercises: alive at once (kick on the first step), a knob twist and its return (feel test 3's two-run comparison will use it),

@@ -1,4 +1,4 @@
-# THE DEMO SET play-through (D04 #179, research/demo-plan.md section 1): the whole 88-bar set, one player, about 25 gestures.
+# THE DEMO SET play-through (D04 #179): the whole 88-bar set, one player, about 25 gestures.
 # Ground 1 "loose" (100, swung) bars 1-32; 1b "build" (116) 33-48; 2 "break" (116, no kick) 49-64; 3 "tight" (124, straight) 65-88. Every tempo
 # change lands on a FILL drop. Key names are the code's (kKeyNames): on the panel, Spare is the unmarked HAND key, Step is TEMP, Add is PRINT (●),
 # Rec is REC, Grit opens COLOUR, Lane is HOME. tests/play/test_demo_feel.cpp scores the feel tests on this same run.

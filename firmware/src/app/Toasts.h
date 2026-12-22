@@ -184,6 +184,7 @@
     X(OverwroteSlot, "OVERWROTE SLOT #")                    \
     X(SampleMemoryFull, "SAMPLE MEMORY FULL")               \
     X(PresetsIgnored, "PRESETS IGNORED: #")                 \
+    X(SamplesIgnored, "SAMPLES IGNORED: #")                 \
     X(Loading, "LOADING" GLYPH_ELLIPSIS)                    \
     X(Deleting, "DELETING" GLYPH_ELLIPSIS)                  \
     X(SavingPreset, "SAVING PRESET" GLYPH_ELLIPSIS)         \

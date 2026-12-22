@@ -45,7 +45,7 @@ inline constexpr int kDelayModelCount = (int)(sizeof(kDelayModels) / sizeof(kDel
 
 // The reverb models, a registry with stable ids: append a row, never renumber or remove one (a project will store the id). The committed list
 // tests/core/ids/reverb_models.ids holds it (tests/fx/fx_models.cpp, check_ids.py); the Model enum in FxReverb is tied to the rows below. One runs at a time
-// (research/effects-models.md, design section 12.1a); the shared eight knobs mean the same in every model, CHARACTER is the model's own.
+// (design section 12.1a); the shared eight knobs mean the same in every model, CHARACTER is the model's own.
 inline constexpr ModelDef kReverbModels[] = {
     {"HALL", "DIFFUSE", 0.6f},     // 0: the 8-line network (CHARACTER: its diffusers, 0.4..0.9; untouched until turned, so the default is today's)
     {"PLATE", "DIFFUSION", 0.7f},  // 1: Dattorro's plate on one full-rate ring (CHARACTER: the input allpasses)

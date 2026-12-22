@@ -28,8 +28,15 @@ constexpr float kAuditionLevel = 0.6f;
 constexpr float kTailRung = 0.01f;          // W13 B: a falling voice under -40 dB (after its lane's gain) is the first thing a heavy block gives up
 constexpr float kTailPeak = 0.65f;          // tails ring past their lane's VOICES only while the recent peak is under this: the rest of the block stays free for new notes
 constexpr float kStartLine = 0.88f;         // the load a block's note starts may bring it to, by the block before; the rest start a block later
+constexpr float kStartTrust = 0.9f;         // ... and of the room to it only this share is given out: what a start adds is known to about a tenth
+constexpr int kStartWait = 12;              // a note that adds a voice to a full block waits at most this many (9 ms) for what the governor takes off
 constexpr int kStartsAlways = 1;            // ... but never fewer once some wait, so every note starts (none need start in the block a full instrument is still queueing them)
-constexpr float kQueueUnits = 0.3f;         // what a note that came this block has cost already: read, priced and queued by the sequencer
+constexpr float kQueueUnits = 0.3f;         // what a note that came this block has cost already, where no cycle counter says: read, priced and queued by the sequencer
+constexpr float kUnitLoad = (0.85f - 0.039f) / (float)cost::kVoiceBudget;   // a voice unit as a share of a block: the budget's plain voices take the board from idle, 3.9%, to 85% (CostTable.h)
+constexpr float kUnitCycles = 1.2f * (float)cost::kPlainCycles;   // ... and in cycles a sample
+constexpr float kStepFade = 1.0f / 4096.0f; // per block: how long the dearest step line is remembered (a unit in 3 s)
+constexpr float kLaneLine = 0.80f;          // under this load a block has room to work a lane out again
+constexpr int kLaneWait = 64;               // ... and past this many blocks (46 ms) it is done anyway
 constexpr float kNoLimit = 1e9f;
 }  // namespace
 
@@ -48,6 +55,8 @@ DBOY_COLD void Instrument::init(double sampleRate, Project& pj, Transport& tp, c
     trialOn_ = trialNext_ = -1;
     trialStep_ = kTrialRests;
     syncAll_ = true;   // (what desc_ held was another project's)
+    seenGoal_ = -1;
+    stepUnits_ = waitUnits_ = 0.0f;
     samplerPool_.init(cap::kSamplerVoices);   // the voices every sampler part and the audition draw from
     voicePool_.init(cap::kVoices);   // the voices every synth lane draws from (DTCM on the board)
     if (!lanes_) lanes_ = new EngineLanes;
@@ -348,10 +357,16 @@ void Instrument::syncParts() {
         }
     }
     if (level_ != seenLevel_) { seenLevel_ = level_; ladderMoved = true; }
-    if (ladderMoved) {   // what the ladder has taken from the effects (the shared ones are its last part; the amps belong to their parts)
+    // what the ladder has taken from the effects (the shared ones are its last part; the amps belong to their parts). They go at once, ahead of
+    // the lanes' detail on the way to the governor's level (nextLevel), and so do voices: both save from the block they are gone
+    const int goal = governor_.level() > level_ ? governor_.level() : level_;
+    if (ladderMoved || goal != seenGoal_) {
+        seenGoal_ = goal;
+        for (int i = 0; i < kSounds && !ladderMoved; ++i)   // (only a lane that has fewer: a pass over all of them costs a twentieth of a block)
+            if (cost::degraded(desc_[i], i, ladder_.steps, ladder_.count, goal).voices != cap_[i]) changed[i] = anyChanged = true;
         ActionMask am[kSounds];
-        for (int i = 0; i < kSounds; ++i) am[i] = actionsAt(ladder_.steps, ladder_.count, level_, i);
-        fx_.setDegrade(actionsAt(ladder_.steps, ladder_.count, level_, kSounds), am);
+        for (int i = 0; i < kSounds; ++i) am[i] = actionsAt(ladder_.steps, ladder_.count, goal, i);
+        fx_.setDegrade(actionsAt(ladder_.steps, ladder_.count, goal, kSounds), am);
     }
     const uint32_t banksGen = banks_ ? banks_->gen() : 0u;
     const bool banksMoved = banksGen != banksSeen_;              // a card bank landed or went: a PRISM lane takes its Ref again
@@ -376,7 +391,7 @@ void Instrument::syncParts() {
         if (redo) {
             actions_[i] = actionsAt(ladder_.steps, ladder_.count, level_, i);
             const cost::PartDesc dg = cost::degraded(desc_[i], i, ladder_.steps, ladder_.count, level_);
-            cap_[i] = dg.voices;
+            cap_[i] = goal == level_ ? dg.voices : cost::degraded(desc_[i], i, ladder_.steps, ladder_.count, goal).voices;
             shedColour_[i] = dg.colourMask[dg.detail];   // the lane's detail rungs the governor has taken (COLOUR's, then an engine row's)
             shedEngine_[i] = dg.engineMask[dg.detail];
         }
@@ -815,7 +830,44 @@ uint32_t Instrument::blockAt(uint32_t cycles, uint16_t* frame) const {
     return k;
 }
 
+// The rungs a panic takes: as many as bring a block at `load` back under the peak a descent must fit, by what each saves of what sounds next (a rung
+// is priced with every voice of its lane held; a detail rung thins only the notes still to start), and no more voices than land before the next panic.
+DBOY_COLD int Instrument::rungsFor(float load) const {
+    int heard[kSounds], cap[kSounds], coming[kSounds] = {}, rungs = 0, voices = 0;
+    for (int i = 0; i < nev_; ++i) coming[ev_[i].part] += ev_[i].on;
+    for (int p = 0; p < kSounds; ++p) { heard[p] = active_[p] + coming[p]; cap[p] = cap_[p]; }
+    const int from = governor_.level();
+    for (float over = load - governor_.config().peakExit; over > 0.0f && from + rungs < ladder_.count; ++rungs) {
+        const cost::Step& s = ladder_.steps[from + rungs];
+        float saved = s.saved();
+        if (s.part < kSounds && s.action == cost::Action::StealVoice) {
+            if (--cap[s.part] >= heard[s.part]) continue;   // (no voice to end)
+            if (++voices > governor_.config().panicHoldBlocks) break;
+        } else if (s.part < kSounds && s.action == cost::Action::Detail && coming[s.part] < desc_[s.part].voices)
+            saved *= (float)coming[s.part] / (float)desc_[s.part].voices;
+        over -= saved * kUnitLoad;
+    }
+    return rungs;
+}
+
+// The level this block plays at, on the way up to the governor's: one lane's detail a block, because a changed lane is worked out again (up to a
+// tenth of a block). It thins only notes still to start, so while the block has no room for that work it waits, kLaneWait blocks at most.
+DBOY_COLD int Instrument::nextLevel(int goal, float load) {
+    if (goal <= level_) { laneWait_ = 0; return goal; }
+    const bool full = load > kLaneLine && ++laneWait_ < kLaneWait;
+    int at = level_, lane = -1;
+    for (; at < goal && at < ladder_.count; ++at) {
+        const cost::Step& s = ladder_.steps[at];
+        if (s.action != cost::Action::Detail) continue;
+        if (full || (lane >= 0 && s.part != lane)) return at;
+        lane = s.part;
+    }
+    laneWait_ = 0;
+    return goal;
+}
+
 void Instrument::beginBlock() {
+    blockFrom_ = cyclesFn_ ? cyclesFn_() : 0;
     stampBlock();
     fxHoldAck_ = fxHoldReq_;
     takeRequests();
@@ -826,27 +878,22 @@ void Instrument::beginBlock() {
     const int was = level_;
 #endif
     if (autoDegrade_ && loadFn_) {
-        // what descending would give back, as a share of a block: the step's saved units at the budget's rate (kVoiceBudget plain voices
-        // take the board from idle, 3.9%, to the governor's 85%: CostTable.h), so the governor only descends if the recent peak has room
-        constexpr float kUnitLoad = (0.85f - 0.039f) / (float)kVoiceBudget;
-        const float giveBack = level_ > 0 && level_ <= ladder_.count ? ladder_.steps[level_ - 1].saved() * kUnitLoad : 0.0f;
+        // what descending would give back, as a share of a block, so the governor only descends if the recent peak has room
+        const int at = governor_.level();
+        const float giveBack = at > 0 && at <= ladder_.count ? ladder_.steps[at - 1].saved() * kUnitLoad : 0.0f;
         float load = loadFn_();
         // the tail rung, the ladder's first (W13 B): a block over the line ends falling voices under -40 dB after their lane's gain, the
         // quietest first and through the steal fade, only as many as the overshoot needs; what it gave back is off the load the ladder judges
         const float line = governor_.config().enter;
         if (load > line) load -= voicePool_.endQuiet(kTailRung, (load - line) / kUnitLoad) * kUnitLoad;
-        // a panic takes as many rungs as bring this block back under the peak a descent must fit, and no more voices than land before the next
-        int rungs = 0, voices = 0;
-        if (load >= governor_.config().panic)
-            for (float over = load - governor_.config().peakExit; over > 0.0f && level_ + rungs < ladder_.count; ++rungs) {
-                const cost::Step& s = ladder_.steps[level_ + rungs];
-                if (s.action == cost::Action::StealVoice && ++voices > governor_.config().panicHoldBlocks) break;
-                over -= s.saved() * kUnitLoad;
-            }
-        level_ = governor_.update(load, ladder_.count, giveBack, rungs);
+        // where the load is going: what sounds now, with the notes still waiting for room, on the dearest step line of late. A block is late from
+        // about 93% (K9), so what a line needs is given up before the line comes, not after it was late
+        const float ahead = cyclesFn_ ? load + (stepUnits_ - startsCost_ + waitUnits_) * kUnitLoad : 0.0f;
+        const float most = ahead > load ? ahead : load;
+        level_ = nextLevel(governor_.update(load, ladder_.count, giveBack, most >= governor_.config().panic ? rungsFor(most) : 0, ahead), load);
         const bool tight = level_ > 0 || load > line;
         lanes_->setTailRoom(tight ? 0.0f : (kTailPeak - governor_.recentPeak()) / kUnitLoad);
-        startRoom_ = (kStartLine - load) / kUnitLoad + startsCost_;   // (that block's own starts are not in this one)
+        startRoom_ = ((kStartLine - load) / kUnitLoad + startsCost_) * kStartTrust;   // (that block's own starts are not in this one)
         if (tight) lanes_->trimOne();   // a cap taken from a lane counts at once, not when its tails have rung out (syncParts gives the caps after this: the next block's)
     }
     else if (!autoDegrade_) { governor_.reset(); level_ = 0; lanes_->setTailRoom(0.0f); startRoom_ = kNoLimit; }
@@ -1216,6 +1263,26 @@ __attribute__((noinline)) void Instrument::renderSamplers(int frames) {
     }
 }
 
+// What this block has cost before its notes start, in voice units: by the cycle counter (without one, by `queued` notes and the sounds `changed`), so
+// a step line is counted at what it is. `stays`: what else starts with the notes and sounds on: the sampler's new voices, the effects they wake. The
+// dearest line of late is kept for the governor; one that also changed sounds is not, it will not come again.
+float Instrument::spentUnits(int queued, float changed, float* stays) {
+    *stays = 0.0f;
+    if (!cyclesFn_) return kQueueUnits * (float)queued + changed;
+    float u = (float)(uint32_t)(cyclesFn_() - blockFrom_) / (kUnitCycles * (float)blockFrames_);
+    int hits = 0;
+    for (int p = 0; p < kSounds; ++p) hits += (int)((struck_ >> p) & 1u) & (int)(type_[p] == core::unit::Sampler);
+    const float smp = ((float)(samplerPool_.inUse() - samplersIn_) + (float)hits * 0.5f) * cost::kSamplerVoice;   // (a hit fades out the one before it)
+    if (queued || hits) *stays = smp + 1.15f * fx_.asleepUnits();   // (the block that wakes them costs a little more)
+    stepUnits_ -= kStepFade;
+    if (u + smp > stepUnits_ && changed <= 0.0f && !seq_->soundsLanded()) stepUnits_ = u + smp;
+    return u;
+}
+
+// What a note adds to every block while it sounds, its voice priced at `voice`: a lane's first brings the lane's COLOUR, and has no second voice to share
+// the engine's setting up with (the prices are fitted on full lanes; the six dearest sounds played one note each ran 1.23 x theirs).
+float Instrument::stays(int part, float voice) const { return cyclesFn_ && !lanes_->busy(part) ? voice * 1.25f + desc_[part].laneAt[0] : voice; }
+
 void Instrument::render(float* left, float* right, int frames) {
     blockFrames_ = (uint32_t)frames;
     if (frames > kFxFrames) {   // (the board renders 32; a longer block goes in pieces of the board's size)
@@ -1327,14 +1394,18 @@ void Instrument::render(float* left, float* right, int frames) {
     const bool binds = binding_ > 0;
     if (binds) --binding_;
     int pos = 0, i = 0, starts = 0;
-    startsCost_ = kQueueUnits * (float)(nev_ - waited) + lanes_->settleChanges();
-    float room = startRoom_ - startsCost_;
+    float wakes = 0.0f;
+    startsCost_ = spentUnits(nev_ - waited, lanes_->settleChanges(), &wakes);
+    waitUnits_ = 0.0f;
+    float room = startRoom_ - startsCost_ - wakes;
     for (; i < nev_ && !binds; ++i) {
         const Ev& e = ev_[i];
         if (e.on) {
             const EngineLanes::StartCost c = lanes_->startCost(e.part, e.nLocks > 0, !aheadFits(e.part, e.locks, e.nLocks));
-            room -= c.once + c.stays;
-            if (++starts > (waited ? kStartsAlways : 0) && room < 0.0f && nev_ - i < kChordNotes / 2) break;
+            const float more = stays(e.part, c.stays);
+            room -= c.once + more;
+            const int always = waited && (!cyclesFn_ || more <= 0.0f || waitBlocks_ >= kStartWait) ? kStartsAlways : 0;
+            if (++starts > always && room < 0.0f && nev_ - i < kChordNotes / 2) break;
             startsCost_ += c.once;
         }
         const int at = e.offset < 0 ? 0 : e.offset > frames ? frames : e.offset;
@@ -1345,7 +1416,12 @@ void Instrument::render(float* left, float* right, int frames) {
     }
     renderLanes(pos, frames);
     const int waiting = nev_ - i;
-    for (int j = 0; j < waiting; ++j) { ev_[j] = ev_[i + j]; ev_[j].offset = 0; }
+    waitBlocks_ = waiting && !binds ? waitBlocks_ + 1 : 0;
+    for (int j = 0; j < waiting; ++j) {
+        ev_[j] = ev_[i + j];
+        ev_[j].offset = 0;
+        if (ev_[j].on && !binds) waitUnits_ += stays(ev_[j].part, lanes_->startCost(ev_[j].part).stays);
+    }
     nev_ = waiting;
     const uint32_t cSmp = cyclesFn_ ? cyclesFn_() : 0;
     if (leaving_) keepLast(frames);
@@ -1365,6 +1441,7 @@ void Instrument::render(float* left, float* right, int frames) {
     limit_.process(left, right, frames, main_, pl, pr);
     peak_[0] = pl;
     peak_[1] = pr;
+    samplersIn_ = samplerPool_.inUse();
     for (int p = 0; p < kSounds; ++p) active_[p] = type_[p] == core::unit::Sampler ? sampler_[p].active() : lanes_->sounding(p);
     ++sec_.blocks;
     if (cyclesFn_) noteWorst(s0, f0);

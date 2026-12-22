@@ -1,4 +1,4 @@
-// THE DEMO SET (D02 #177): the performable set on the v10 model. Its content is the demo deputy's (research/demo-plan.md section 1); the
+// THE DEMO SET (D02 #177): the performable set on the v10 model. Its content is a matter of taste, so changing it is the owner's call; the
 // factory builders (FactoryProjects.cpp) are X06's and are regenerated on their own.
 #include <string.h>
 
@@ -20,7 +20,7 @@
 
 namespace app {
 
-// ---- THE DEMO SET (D02 #177): the performable set's skeleton on the v10 model (research/demo-plan.md section 1; the demo deputy writes it).
+// ---- THE DEMO SET (D02 #177): the performable set's skeleton on the v10 model.
 // Ten lanes, one sound each: 1 KICK, 2 CLAP (Drum); 3 HAT, 4 RIDE (Metal); 5 PERC (sampler); 6 TOM (Modal); 7 BASS, 8 STAB (Cathode);
 // 9 BELL (FM); 10 AIR (sampler). Four 4-bar Grounds: 1 "loose" 100 swung, 1b "build" 116, 2 "break" (no kick, the relative major's chords),
 // 3 "tight" 124 straight. World A is Fireflies (HAT both ways, RIDE, BELL), world B Sandpile (PERC the trickle, TOM the avalanches as
