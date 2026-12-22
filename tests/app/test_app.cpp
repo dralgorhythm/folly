@@ -736,6 +736,23 @@ static void testHand() {
     ok(has(r.toast(), "LIFTS AT BAR") && r.tp.cards.idAt(CardSlot::What) == m13, "the key again lifts it at the bar: " + r.toast());
     r.run(6000);
     ok(!r.tp.cards.idAt(CardSlot::What), "and it is lifted by the bar line");
+    {   // L8: a lift names its card. Another card for the same place put down before the same bar: the one named goes, the new one stays
+        const uint16_t was = r.pj->hand[4], m24 = cardId("M24");
+        r.pj->hand[4] = m24;
+        r.tap(1);
+        r.run(6000);
+        ok(r.tp.cards.idAt(CardSlot::What) == m13, "the first card is down again");
+        r.tap(4);
+        r.tap(1);
+        ok(has(r.toast(), "LIFTS AT BAR"), "the first card's key promises its lift: " + r.toast());
+        r.run(6000);
+        r.ui->tick();
+        ok(r.tp.cards.idAt(CardSlot::What) == m24 && !r.tp.cards.coveredAt(CardSlot::What), "at the bar the card that was named is gone, and the one just put down stays");
+        r.tap(4);
+        r.run(6000);
+        ok(!r.tp.cards.any(), "and its own key lifts it: the table is empty");
+        r.pj->hand[4] = was;
+    }
     r.tap(3);
     ok(has(r.toast(), "AT THE BAR"), "playing, the card with nothing to change waits for its bar like any other: " + r.toast());
     r.run(6000);

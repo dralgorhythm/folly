@@ -110,8 +110,10 @@ class Performers final : public TempOverlay {
         }
         if (l.a >= kTableSlots) return false;
         if (song && !c.isSongs((CardSlot)l.a)) { c.songForget((CardSlot)l.a); return false; }   // (a card a hand put down is not the song's to lift)
-        const uint16_t id = c.idAt((CardSlot)l.a);
-        if (!c.lift(pj_, (CardSlot)l.a, ctx(c.slot((CardSlot)l.a).coveredSel, hits))) return false;
+        const uint16_t id = l.v ? l.v : c.idAt((CardSlot)l.a);
+        if (id != c.idAt((CardSlot)l.a)) {   // the card it names is not the one on top by now: under another it goes from there, gone it is nobody's
+            if (!c.uncover((CardSlot)l.a, id)) return false;
+        } else if (!c.lift(pj_, (CardSlot)l.a, ctx(c.slot((CardSlot)l.a).coveredSel, hits))) return false;
         if (!song) tp_.landed = tp_.landed + 1;
         probe(core::ProbeKind::CardLift, t, l.a, id >> 8, id & 0xff);
         return true;
