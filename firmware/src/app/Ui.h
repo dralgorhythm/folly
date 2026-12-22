@@ -224,7 +224,6 @@ class Ui : public Panel, public ViewSource {
     bool sounding() const;            // the selected lane has a voice sounding, or was struck a moment ago
     bool playsByHand() const;         // stopped, and a hit by hand still plays out on the lane's sound page
     void refreshLoops();    // the lanes on an AUTO loop have its points (one search a call, when the knobs have stopped)
-    bool loopAway(int lane) const;   // its START, END or fade is the song's, a take's or a pedal's now: nothing is searched for it
     void refreshSlices() override;   // the lanes that want slices have them, for the sample as it is; one cut a call
     bool cutSlices(int lane, int smp, bool asked);
     // BROWSE: the list on screen (presets for a synth part, samples for a sampler part)
