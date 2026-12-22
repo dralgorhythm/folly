@@ -57,7 +57,7 @@ struct Gesture {
     Where where;
     const char* does;   // a phrase, lower case, no full stop
     bool built;         // false: the key says so on the device and does nothing yet
-    const char* brief = nullptr;   // a SHIFT row's few words on the panel map (SHIFT held: gfx drawShiftMap), at most 10 characters
+    const char* brief = nullptr;   // the few words the panel map (SHIFT held: gfx drawShiftMap) has for a SHIFT row, or for what a key is on that page, at most 11 characters
 };
 
 // In panel order: the left keypad, then the right block, then the lane keys. Taken from app::Ui (keyDown, pressKey, the modes' key()).
@@ -76,11 +76,11 @@ inline constexpr Gesture kGestures[] = {
     {Key::Up, How::Tap, Where::Fx, "SLOTS: the row above (the desk: the lane before)", true},
     {Key::Down, How::Tap, Where::Fx, "SLOTS: the row below (the desk: the lane after)", true},
     {Key::Left, How::Tap, Where::Any, "the page's face before (a page of one face: the lane before)", true},
-    {Key::Left, How::Shift, Where::Home, "the Ground before", true, "GROUND BACK"},
+    {Key::Left, How::Tap, Where::Home, "the Ground before", true, "GROUND BACK"},
     {Key::Left, How::Shift, Where::Step, "the cursor back one step", true, "STEP BACK"},
     {Key::Left, How::Shift, Where::Harmony, "the slot cursor back one slot", true, "SLOT BACK"},
     {Key::Right, How::Tap, Where::Any, "the page's face after (a page of one face: the lane after)", true},
-    {Key::Right, How::Shift, Where::Home, "the Ground after", true, "GROUND ON"},
+    {Key::Right, How::Tap, Where::Home, "the Ground after", true, "GROUND ON"},
     {Key::Right, How::Shift, Where::Step, "the cursor on one step", true, "STEP ON"},
     {Key::Right, How::Shift, Where::Harmony, "the slot cursor on one slot", true, "SLOT ON"},
     {Key::Ok, How::Tap, Where::Step, "the step under the cursor on or off", true},
@@ -131,6 +131,11 @@ constexpr const char* nameOf(Key k) {
         case Key::Lane: return "HOME"; case Key::SongK: return "UNDO"; case Key::Shift: return "SHIFT";
         default: return nullptr;
     }
+}
+
+inline const char* nameOn(Key k, Where here) {   // the same, as that page has it
+    for (const Gesture& g : kGestures) if (g.key == k && g.how == How::Tap && g.where == here && g.brief) return g.brief;
+    return nameOf(k);
 }
 
 // The SHIFT + key row for a page: one for that page first, else one for anywhere; null when SHIFT + the key does nothing there

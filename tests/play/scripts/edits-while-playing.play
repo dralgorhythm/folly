@@ -31,6 +31,8 @@ bars 12
 9.1.0 key Shift down        # the copied pattern pasted on P3 while it plays
 9.1.0 key Paste tap
 9.1.0 key Shift up
-10.1.0 turn 7 5
+10.1.0 key Sub tap          # HITS, on STEP
+10.1.0 turn 2 5
+10.1.0 key Sub tap
 11.1.0 key Mute tap
 11.2.0 shot end

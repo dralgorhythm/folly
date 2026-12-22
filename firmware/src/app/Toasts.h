@@ -209,6 +209,7 @@
     X(NoListenHere, "NO LISTEN HERE")                       \
     X(NothingToReplace, "NOTHING TO REPLACE")               \
     X(NoWorldInSlot, "NO WORLD IN SLOT")                    \
+    X(SourceMakesHits, "SOURCE MAKES THE HITS")             \
     X(NotThisLanesWorld, "NOT THIS LANE'S WORLD")           \
     X(NotUsedByEngine, "NOT USED BY ENGINE")                \
     X(NoSampleToSlice, "NO SAMPLE TO SLICE")                \

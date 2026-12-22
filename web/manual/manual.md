@@ -55,7 +55,7 @@ Folly is based on Nemesis by Ulf Sandfrost. It is an independent project, not ma
 The ten keys under the screen are the **lanes**, one sound each. The keys on the right open **pages**. The keys on the left play, record and edit.
 
 - A page key opens its page. The same key again takes you home, and so does {{key:HOME}}.
-- {{key:FACE BACK}} and {{key:FACE ON}} turn to the page's other faces. The dots beside the page's name show how many it has. On a page with one face they change the lane.
+- {{key:FACE BACK}} and {{key:FACE ON}} turn to the page's other faces. The dots beside the page's name show how many it has. On HOME they change the Ground, and on any other page with one face the lane.
 - {{key:LANE UP}} and {{key:LANE DOWN}} change the lane, or move through a list.
 - {{key:OK}} says yes to whatever is lit.
 - The eight knobs belong to the screen. The four above it are the four names along its top, the four below are the names along its bottom. A dim name does nothing right now; turn it and the screen says why.
@@ -77,7 +77,7 @@ Each lane key glows in its lane's colour. The bar on the left of the panel is th
 3. Tap the lane keys. Each one plays its sound and picks its lane.
 4. Hold {{key:FILL}} for a bar and let go. The band lifts, and lands on the one.
 5. Turn {{knob:HOME/ENERGY}} down to `BREAK`. Everything thins out to its bones. Turn it back up.
-6. Hold {{key:SHIFT}} and press {{key:FACE ON}}. The next part of the song waits for this one to end, then takes over.
+6. Press {{key:FACE ON}}. The next part of the song waits for this one to end, then takes over.
 7. Press {{key:WORLD}} to see what is playing. Turn anything.
 
 You cannot break it. To start again, open {{key:PROJECTS}} and load `DEMO` once more. If you hold {{key:SHIFT}} while you switch on, you always get the demo.
@@ -88,7 +88,7 @@ You cannot break it. To start again, open {{key:PROJECTS}} and load `DEMO` once 
 2. Each is a Starter: a small beginning, with a kit, an idea and a few cards. Pick one and press {{key:OK}}. Bare Bones is the plainest: a kick, a snare and a hat.
 3. Press {{key:PLAY}}. Folly takes you home.
 4. Tap a lane key to pick a drum, then press {{key:STEP}}. The lane keys are now steps 1 to 8. Tap them on and off. 9 and 10 turn the page.
-5. Press {{key:HOME}}, pick another lane, and turn {{knob:HOME/HITS}}. The lane gets that many hits, spread evenly.
+5. Press {{key:HOME}}, pick another lane, press {{key:STEP}} again and turn {{knob:STEP/HITS}}. The lane gets that many hits, spread evenly.
 6. Want another sound? Press {{key:SOUNDS}}, turn {{knob:SOUNDS/SCROLL}}, listen, and press {{key:OK}}.
 7. Now give a lane to a world. Press {{key:SOURCE}} and turn {{knob:SOURCE/SOURCE}} to `WORLD A`. Pick one with {{knob:SOURCE WORLD A/WORLD}}.
 8. Did the world play something good? Press {{key:PRINT}}. What the lane just played is now its steps, and yours to edit.
@@ -117,7 +117,7 @@ Home is where you play. Each row is a lane, with its hits from left to right.
 - {{key:CLEAR}} clears your edits to the lane. Press it twice and the lane is empty.
 
 ### Grounds
-A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all ten lanes, their worlds and their chords. Hold {{key:SHIFT}} and press {{key:FACE BACK}} or {{key:FACE ON}} to move between them. While the music plays, the next one waits its turn.
+A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all ten lanes, their worlds and their chords. On HOME, press {{key:FACE BACK}} or {{key:FACE ON}} to move between them. While the music plays, the next one waits its turn.
 
 {{key:SHIFT}} with {{key:COPY}} copies a whole Ground, and with {{key:PASTE}} puts it down. Hold {{key:CLEAR}} for a second to empty one; the sounds stay. Some messages call a Ground a pattern. It is the same thing.
 
