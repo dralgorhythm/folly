@@ -15,50 +15,38 @@
 
 #include "EngineHost.h"
 #include "Measure.h"
-#include "engines/Drum.h"
 #include "engines/EngineDsp.h"
-#include "engines/Fm.h"
-#include "engines/Grain.h"
-#include "engines/Metal.h"
-#include "engines/Modal.h"
-#include "engines/Prism.h"
-#include "engines/String.h"
+#include "engines/Registry.h"
 
 using namespace engines;
 using namespace enginehost;
 
 namespace {
 
-struct Table { const EngineDesc* d; const char* name; int n; const char* (*name_at)(int); const int16_t* (*v_at)(int); };
-#define TABLE(ns) {&ns::kDesc, #ns, ns::kPresetCount, [](int i) { return ns::kPresets[i].name; }, [](int i) { return (const int16_t*)ns::kPresets[i].v; }}
-const Table kTables[] = {TABLE(drum), TABLE(metal), TABLE(fm), TABLE(modal), TABLE(string), TABLE(prism), TABLE(grain)};
-#undef TABLE
-
-
 struct Worst { double db = 0.0; const char* what = ""; int at = 0; };
 
 // One hit, held for holdS then released, rendered in kSeg pieces; level() read at the end of each piece.
 constexpr int holdN = 17632;   // 400 ms, on the segment grid
 
-void one(const Table& t, int p, int note, uint8_t vel, bool gated, Worst& worst, int& over, int& readings) {
-    Lane L(*t.d, t.v_at(p));
+void one(const EngineDesc& d, int p, int note, uint8_t vel, bool gated, Worst& worst, int& over, int& readings) {
+    Lane L(d, d.presets.values(p));
     NoteEvent ev{};
     ev.step = core::kNoStep; ev.note = (int8_t)note; ev.vel = vel; ev.ratchet = 1;
     ev.gate = gated ? 96 : 0;   // gated: held until the release at holdN (a sustaining patch sustains); 0: the engine's one-shot
-    t.d->start(L.voice, L.patch, ev, L.ctx);
+    d.start(L.voice, L.patch, ev, L.ctx);
     const int maxN = ms(8000);
     std::vector<float> out;
     std::vector<float> lv;
     uint32_t alive = 1;
     for (int i = 0; i < maxN && alive; i += kSeg) {
-        if (i == holdN) t.d->release(L.voice);
+        if (i == holdN) d.release(L.voice);
         out.resize((size_t)i + kSeg, 0.0f);
         alive = L.render(out.data() + i, kSeg);
-        lv.push_back(alive ? t.d->level(L.voice) : -1.0f);
+        lv.push_back(alive ? d.level(L.voice) : -1.0f);
     }
     // gone: 0 from then on
     CHECK(!alive);
-    CHECK(t.d->level(L.voice) == 0.0f);
+    CHECK(d.level(L.voice) == 0.0f);
     const double hitPk = peakOf(out);
     if (hitPk <= 0.0) return;
     const int B = dsp::Level::kBucket;
@@ -85,19 +73,19 @@ void one(const Table& t, int p, int note, uint8_t vel, bool gated, Worst& worst,
         if (far < dsp::kTailEnd * hitPk) continue;   // past the tail's end
         ++readings;
         // the first bucket after the start, and after a sustaining voice's release: at least the peak
-        const bool sustained = gated && !(t.d->flags & kDecaysHeld);
+        const bool sustained = gated && !(d.flags & kDecaysHeld);
         if (sustained && at < holdN) continue;   // held and sustaining: never ranked, so never measured (it reads its velocity)
         const bool first = at < B || (sustained && at < holdN + B);
         if (rising && at >= B) continue;   // reads its velocity, never the little it has reached
         const bool bad = first ? l < peak(at - B, at) * 0.9999 : (l < near * 0.9999 || l > far * 1.0001);
         if (bad) {
             ++over;
-            if (getenv("LV_DEBUG") && over < 6) std::printf("  %s note %d vel %d at %d: level %.6f, last bucket %.6f, two %.6f\n", t.name_at(p), note, vel, at, l, near, far);
+            if (getenv("LV_DEBUG") && over < 6) std::printf("  %s note %d vel %d at %d: level %.6f, last bucket %.6f, two %.6f\n", d.presets.name(p), note, vel, at, l, near, far);
         }
         const double ahead = peak(at, at + 2 * B);
         if (ahead > dsp::kTailEnd * hitPk && ahead < far && at >= B) {   // falling: how far over what comes next it reads
             const double db = 20.0 * std::log10(std::fmax(l, 1e-12) / ahead);
-            if (std::fabs(db) > std::fabs(worst.db)) { worst.db = db; worst.what = t.name_at(p); worst.at = at; }
+            if (std::fabs(db) > std::fabs(worst.db)) { worst.db = db; worst.what = d.presets.name(p); worst.at = at; }
         }
     }
 }
@@ -106,16 +94,18 @@ void one(const Table& t, int p, int note, uint8_t vel, bool gated, Worst& worst,
 
 int main() {
     alignas(16) unsigned char zero[cap::kVoiceBytes] = {};
-    for (const Table& t : kTables) {
-        CHECK(t.d->level != nullptr);
-        CHECK(t.d->level(zero) == 0.0f);
+    for (int e = 0; e < count(); ++e) {
+        const EngineDesc& d = *at(e);
+        CHECK(d.level != nullptr);   // (tests/app/test_units.cpp names the engine)
+        if (!d.level) continue;
+        CHECK(d.level(zero) == 0.0f);
         Worst w;
         int over = 0, readings = 0;
-        for (int p = 0; p < t.n; ++p)
+        for (int p = 0; p < d.presets.count; ++p)
             for (int note : {36, 60, 84})
                 for (uint8_t vel : {(uint8_t)127, (uint8_t)50})
-                    for (bool gated : {false, true}) one(t, p, note, vel, gated, w, over, readings);
-        std::printf("%-6s level(): %d of %d readings outside its window; falling, the most it reads off what follows %+.1f dB (%s, %.0f ms)\n", t.name, over, readings,
+                    for (bool gated : {false, true}) one(d, p, note, vel, gated, w, over, readings);
+        std::printf("%-6s level(): %d of %d readings outside its window; falling, the most it reads off what follows %+.1f dB (%s, %.0f ms)\n", d.name, over, readings,
                     w.db, w.what, w.at * 1000.0 / kSr);
         CHECK(over == 0);
     }

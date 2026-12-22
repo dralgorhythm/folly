@@ -191,16 +191,17 @@ static void testUnknowns() {
 }
 
 // STRING and METAL lanes of a file from before those engines held their loudness across the keys take it in their trim (testOldKeys): `want` with it.
-static void takeKeyTrims(Project& want, const Project& got) {
+static void takeKeyTrims(Project& want, const Project& got) {   // (and an older file's chords stack as they did: app/ChordSound.h)
+    for (Sound& so : want.sounds) so.stacks = 1;
     for (int l = 0; l < cap::kLanes; ++l)
         if (want.sounds[l].engine == core::unit::String || want.sounds[l].engine == core::unit::Metal) want.sounds[l].trim = got.sounds[l].trim;
 }
 
-// The last byte of each sound in the file says what it was made for: `made` instead.
+// The last byte but one of each sound in the file says what it was made for (then STACKS): `made` instead.
 static void soundsMade(std::vector<uint8_t>& f, uint8_t made) {
     size_t at = (size_t)findSection(f, kTagKit) + 12;
     const int n = f[at++];
-    for (int i = 0; i < n; ++i) { at += 2 + (size_t)(f[at] | f[at + 1] << 8); f[at - 1] = made; }
+    for (int i = 0; i < n; ++i) { at += 2 + (size_t)(f[at] | f[at + 1] << 8); f[at - 2] = made; }
     restamp(f);
 }
 

@@ -7,6 +7,9 @@
 //
 // An engine is a table row plus one .cpp. It never allocates, never touches SD, and sees no sample offsets: the host splits a block at event
 // offsets and calls render() for each segment (1..16 samples). Float output is toleranced, never hashed.
+#include <stddef.h>
+#include <stdint.h>
+
 #include "core/Capacity.h"
 #include "core/Id.h"
 #include "core/NoteEvent.h"
@@ -58,6 +61,25 @@ struct HitCtx { float sampleRate; const audio::SharedTables* tables; const app::
 // kDearCompile: compile() takes a few hundredths of a block, not under one: the instrument leaves room for it (EngineLanes::compileUnits).
 enum EngineFlag : uint8_t { kChords = 1, kOneObject = 2, kNeedsSamples = 4, kMono = 8, kDecaysHeld = 16, kDearCompile = 32 };
 
+// An engine's presets (its kPresets table), read without knowing how long its rows are: worlds/World.h's `preset` and `presets` in one member,
+// because a World's row is one fixed size and an engine's is as long as its parameter list. Built only by presetRows(), which checks the
+// layout. A row's position is for walking the list, never stored: files and kits store a preset id (app/Params.cpp pins id to row) or a name.
+struct PresetRows {
+    const void* first = nullptr;
+    uint16_t    rowBytes = 0;
+    uint8_t     count = 0;
+    const char*    name(int i) const { return *(const char* const*)at(i); }
+    const int16_t* values(int i) const { return (const int16_t*)(at(i) + sizeof(const char*)); }   // nParams of them
+private:
+    const unsigned char* at(int i) const { return (const unsigned char*)first + (size_t)i * rowBytes; }
+};
+template <class Preset, size_t N>
+constexpr PresetRows presetRows(const Preset (&rows)[N]) {
+    static_assert(offsetof(Preset, name) == 0 && offsetof(Preset, v) == sizeof(const char*), "a preset is {name, v[kParams]}: PresetRows reads it so");
+    static_assert(N <= UINT8_MAX && sizeof(Preset) <= UINT16_MAX, "PresetRows counts rows in a byte");
+    return {rows, (uint16_t)sizeof(Preset), (uint8_t)N};
+}
+
 struct EngineDesc {
     UnitId          id;
     const char*     name;
@@ -85,8 +107,9 @@ struct EngineDesc {
     // (engines/EngineDsp.h, 23 to 46 ms), at least its velocity until the first bucket has filled (a new note never reads as quiet), 0 for an
     // all-zero or finished voice. A load: render keeps the peak, one max per voice-sample. tests/engines/test_level.cpp holds it exactly
     // inside that window on every preset. Read only when a voice must be taken or the governor ends quiet tails (audio/VoicePool.h), never
-    // per sample. Last member, so a row that leaves it out is null: unknown, which the host takes as 1.
+    // per sample. A row that leaves it out is null: unknown, which the host takes as 1.
     float (*level  )(const void* voice);
+    PresetRows presets = {};                    // presetRows(kPresets). Last member: a row that leaves it out has none. Never read in the audio interrupt
 };
 
 static_assert(cap::kLaneVoices <= 32, "render() returns one bit per voice in a uint32_t");
@@ -121,6 +144,8 @@ constexpr bool fitsCaps(const EngineDesc& d) {
 //    lanes are not part of C3.
 // Additive after the freeze (X04 #138, architecture review 06:57Z): ModIn::t, above. CATHODE (the first engine with a lane-wide LFO) reads it.
 // Additive (PRISM card banks, architecture ruling 2026-12-21): HitCtx::banks, last and defaulting to null, so every brace-built HitCtx stands.
+// Additive (engine presets, architecture review 2026-12-22): EngineDesc::presets, last and empty by default, so every older row stands. The kits
+// and the tests walk engines::Registry for them; nothing in the audio interrupt does.
 // Not frozen here, and why: per-hit pitch (design L22) arrives as NoteEvent::detune with S05; an engine reads it in start() from then on, which
 // adds nothing to this header. SampleLib's shape belongs to the Sample engine's stream. COLOUR's sends against the FxSend unit is a cutover
 // choice, and COLOUR as an effect row is C5's (the first FX stream).

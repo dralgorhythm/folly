@@ -7,13 +7,7 @@
 
 #include "EngineHost.h"
 #include "Measure.h"
-#include "engines/Drum.h"
-#include "engines/Fm.h"
-#include "engines/Grain.h"
-#include "engines/Metal.h"
-#include "engines/Modal.h"
-#include "engines/Prism.h"
-#include "engines/String.h"
+#include "engines/Registry.h"
 
 using namespace engines;
 using namespace enginehost;
@@ -23,7 +17,6 @@ namespace {
 // One knob: how much louder than the louder of the two patches played alone. All of them at once: a level no patch comes near (a slow attack cut
 // short is at full level while neither patch alone is yet, and a loud resonance rings on through the other's level for a moment).
 constexpr float kFloor = 1.5f, kLouder = 3.0f, kRunaway = 16.0f;
-const EngineDesc* const kDescs[] = {&drum::kDesc, &metal::kDesc, &fm::kDesc, &modal::kDesc, &string::kDesc, &prism::kDesc, &grain::kDesc};
 uint32_t gSeed = 1;
 int draw(int lo, int hi) { gSeed = gSeed * 1664525u + 1013904223u; return lo + (int)((gSeed >> 8) % (uint32_t)(hi - lo + 1)); }
 
@@ -55,7 +48,8 @@ bool under(const EngineDesc& d, const std::vector<int16_t>& a, const std::vector
 }  // namespace
 
 int main() {
-    for (const EngineDesc* d : kDescs) {
+    for (int e = 0; e < count(); ++e) {
+        const EngineDesc* d = at(e);
         std::vector<int16_t> base(d->nParams);
         for (int p = 0; p < d->nParams; ++p) base[(size_t)p] = d->params[p].def;
         for (int p = 0; p < d->nParams; ++p)
