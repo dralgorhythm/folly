@@ -351,7 +351,7 @@ with_engines(keymap_test)
 add_test(NAME keymap COMMAND keymap_test)
 
 # What the manual fills its key names and tables from: web/manual/facts.json, generated from the firmware's tables and diffed here
-# (DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test rewrites it; web/tools/make_manual_page.py makes the page).
+# (DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test rewrites it; web/tools/make_manual_page.py makes the page, which is not in git).
 add_executable(manual_facts_test app/test_manual_facts.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(manual_facts_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(manual_facts_test PRIVATE DBOY_MANUAL_FACTS="${CMAKE_CURRENT_SOURCE_DIR}/../web/manual/facts.json")
