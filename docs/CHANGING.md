@@ -23,6 +23,9 @@ Then edit, build, and run the test in the row. An edit to one `.cpp` builds in s
 | Add an effect model | a row at the end of its list in `fx/FxModels.h`, its enum and code in `fx/Fx<Effect>.*`, its drawing in `gfx/pages/FxScene.cpp` | the build stops at each place still missing one; `fx_models` |
 | A factory preset | `content/engines/presets.json`, then `python3 tools/engine_presets.py gen` | `tools/engine_presets.py check` (an `E4` line gives its loudness and the one its role wants) |
 | A card | `content/deck/cards.json`, then `python3 tools/deck.py gen` | `tools/deck.py check` |
+| Add a Starter | a card with a `brief` at the end of `content/deck/cards.json` (the header of `tools/starters.py` explains every field), the starter count in its `suits`, `cap::kStarters`; then `tools/deck.py gen` and `tools/starters.py gen` | `tools/starters.py check`, `starters` (it breaks, builds and peaks), then `screens_golden` for the list on PROJECTS |
+| A kit for the card | `content/kits/card.json`, then `tools/card_kits.py trim` | `tools/card_kits.py check` |
+| A sample pack | `content/packs/<NAME>/src/samples.json`, then `tools/sample_pack.py build content/packs/<NAME>`; a row in `THIRD_PARTY_NOTICES.md` | `tools/sample_pack.py check` |
 | Add a saved setting | below | `project_file_v10` |
 
 A new engine, effect, World or card also needs something that shows it off: `tools/feature_sets.py check` says so, and `docs/PRESET_STRATEGY.md` says what.
@@ -38,7 +41,7 @@ The limits, and where to read what is left today. `docs/LEDGER.md` holds the num
 | Flash | the floor and the growth a pull request may add (LEDGER, "Regions"). For scale, linked on 2026-12-22: an engine 6 to 11 KB (PRISM 36), a World 3 to 8, an engine's scene 3 to 6 | the FLASH line of `arm_check.py` |
 | Fast memory | `cap::kVoiceBytes` a voice, `cap::kPatchBytes` a sound, `cap::kWorldBytes` a World (`core/Capacity.h`) | the unit's own test fails over it |
 | Screen | the view's row in LEDGER, "Screens", in tiles a frame while playing | `run_tests.py tests/build -R screen_budget` |
-| Places | `cap::kStarters` is full (24 of 24 on 2026-12-22). Every page key has its pages, three faces at most by preference (`cap::kFacesPerKey`) | the build, `views`, `keymap` |
+| Places | `cap::kStarters` is always the number there are: raise it by one with each Starter. Every page key has its pages, three faces at most by preference (`cap::kFacesPerKey`) | the build, `views`, `keymap` |
 
 Over a limit, make it cheaper first. Raising one is a file in `docs/manifest/` with the reason, and a kernel ceiling is the integrator's to raise.
 
