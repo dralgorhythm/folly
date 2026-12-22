@@ -240,6 +240,8 @@ Every hit in Folly has a rank, from the ones that hold the beat up to the ones t
 - Hold {{key:FILL}} and Energy climbs to the bar line. Let go, and it comes home. Tap a lane key while you hold it to accent that lane.
 - Hold {{key:SHIFT}} with {{key:FILL}} and Energy drains instead, down to the bones.
 
+HOME and the worlds show it as a stage would. Light climbs while you hold {{key:FILL}}, and sweeps up through the page when the beat comes back. The lights go down in `BREAK`. When a new song or a Round waits for its bar, a line along the top of the screen burns down to it.
+
 It works on worlds and on your own steps, so one key makes a break or a build out of whatever is playing. A phrase plays as it was written, and only `BREAK` thins it, down to the beats.
 
 ## harmony | Key and chords
@@ -497,7 +499,7 @@ To take a card of yours to another song, pick it on the table and press {{key:CO
 
 {{shot:project|The shelf. The demo and the new songs are at the left, your own songs are at the right.}}
 
-{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, and room for {{n:song slots}} of yours.
+{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, and room for {{n:song slots}} of yours. It opens on the song you loaded last, or else on your first saved one.
 
 {{knobs:PROJECTS}}
 
