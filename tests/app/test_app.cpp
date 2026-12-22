@@ -572,7 +572,9 @@ static void testBasics() {
     ok(r.lib->count == 12, "12 factory samples");
     // PLAY encoders
     const int k0 = r.ln().k, n0 = r.ln().n;
-    r.turn(7, 2); ok(r.ln().k == k0 + 2, "B4 raises k");
+    r.step(); r.turn(2, 2); ok(r.ln().k == k0 + 2, "STEP's HITS raises k"); r.home();
+    { const int f0 = r.pj->sounds[0].colour[engines::colour::FILTER]; r.turn(7, -2); ok(r.pj->sounds[0].colour[engines::colour::FILTER] == f0 - 40 && r.label(7) == "FILTER", "HOME's FILTER is COLOUR's: " + r.val(7)); r.turn(7, 2); }
+    r.pj->grounds[r.tp.pat].lanes[0].source = SRC_WORLD; r.step(); r.turn(2, 1); ok(r.pj->grounds[r.tp.pat].lanes[0].source == SRC_WORLD && r.ln().k == k0 + 2 && has(r.toast(), "SOURCE"), "HITS leaves a lane on its world: " + r.toast()); r.pj->grounds[r.tp.pat].lanes[0].source = SRC_EUCLID; r.home();
     r.turn(6, -3); ok(r.ln().n == n0 - 3 && r.ln().k <= r.ln().n, "B3 lowers n, k stays <= n");
     const int bpm0 = r.pj->bpm; r.turn(0, 5); ok(r.pj->bpm == bpm0 + 5, "T1 tempo");
     ok(r.val(6) == std::to_string(r.ln().n), "screen shows n");
@@ -581,6 +583,8 @@ static void testBasics() {
     r.key(Key::Mute); ok(r.ln().mute, "mute"); r.key(Key::Mute);
     r.key(Key::Glob); ok(r.ui->part() == 4 && r.ui->sel() == 4 && r.ui->mode() == Mode::Song && r.ui->place() == Place::Deck, "DECK opens the song (ROW, design 13.1): the selected lane stays");
     r.key(Key::Glob); ok(r.ui->mode() == Mode::Play, "DECK again goes home");
+    r.key(Key::Right); r.key(Key::Right); r.key(Key::Left); ok(r.tp.pat == 1 && r.ui->sel() == 4, "HOME: the arrows change the Ground, the lane stays"); r.key(Key::Left);
+    r.key(Key::Left); ok(r.tp.pat == 0, "and stop at the first");
     // STEP
     r.tap(0); r.step(); ok(r.ui->mode() == Mode::Step, "STEP mode");
     auto L = r.ln();
@@ -1069,12 +1073,13 @@ static void testEmptyPattern() {
     h.home();
     auto e = h.lane(0);
     ok(!e.eu && !e.k, "an emptied lane");
-    for (int i = 0; i < 4; ++i) h.turn(7, 1);
+    h.step();
+    for (int i = 0; i < 4; ++i) h.turn(2, 1);
     ok(e.eu && e.k == 4, "HITS brings the rhythm back: " + std::to_string(e.k));
     bool hit = false;
     for (int i = 0; i < e.n; ++i) hit = hit || trig(e, i, false);
     ok(hit, "and the lane plays");
-    h.turn(7, -4);
+    h.turn(2, -4);
     ok(e.k == 0 && !laneHasContent(e), "HITS at 0 is empty again");
 }
 
@@ -1136,7 +1141,7 @@ static void testUndoFillNav() {
     r.turn(2, 3); ok(r.pj->grounds[r.tp.pat].rest != rest0, "T3 turns the Ground's ENERGY");
     r.turn(3, -3); ok(r.pj->master != main0, "T4 turns MAIN");
     // labels
-    r.home(); ok(r.labels(4) == "ROOT,LEVEL,LENGTH,HITS", "PLAY bottom row: " + r.labels(4));
+    r.home(); ok(r.labels(4) == "ROOT,LEVEL,LENGTH,FILTER", "PLAY bottom row: " + r.labels(4));
     {   // LENGTH on a lane as long as a lane gets (the demo set's are): a step down and back up loses nothing
         LaneHead& h = r.pj->grounds[r.tp.pat].lanes[0];
         const uint8_t was = h.len;
@@ -3266,7 +3271,7 @@ static void testKnobStops() {
     ok(r.ui->knobPlace(0, &stop) >= 0.0f && fabs(stop - 1.0f / 200.0f) < 1e-6f, "TEMPO has 200 steps between its stops");
     r.ui->knobPlace(6, &stop);
     ok(fabs(stop - 1.0f / (float)cap::kMaxSteps) < 1e-6f, "LENGTH, up to all a lane holds");
-    r.ui->knobPlace(7, &stop);
+    r.step(); r.ui->knobPlace(2, &stop); r.home();
     ok(fabs(stop - 1.0f / 16.0f) < 1e-6f, "HITS, as many as the lane has steps");
     r.ui->knobPlace(5, &stop);
     ok(stop == 0.0f, "LEVEL: too fine to matter");

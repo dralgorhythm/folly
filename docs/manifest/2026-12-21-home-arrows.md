@@ -1,0 +1,1 @@
+| 2026-12-21 | Plain ◁ ▷ change the Ground on HOME | Screen golden `shift_map`: the two arrows read GROUND BACK and GROUND ON on their own, with no SHIFT line | Changing Ground took both hands, some 200 mm apart; plain arrows only repeated + and − there. SHIFT + ◁ ▷ still works | Jordan, 2026-12-21 22:33Z (accepted proposals) |
