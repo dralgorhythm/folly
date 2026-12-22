@@ -10,6 +10,7 @@
 #include "app/ExportSession.h"
 #include "app/Model.h"
 #include "app/PanelState.h"
+#include "app/Performers.h"
 #include "app/RecordSession.h"
 #include "app/SampleBrowser.h"
 #include "app/SampleLib.h"
@@ -175,6 +176,12 @@ class Panel {
     RecordSession& recSession() { return recSess_; }
     ExportSession& exportSession() { return exportSess_; }
     UndoStack& undoStack() { return undo_; }
+    // The song without the cards on the table and what TEMP holds (app/Performers.h): the project itself, or the card's draft
+    const Project& clean() {
+        if (!tp_.playing && !performing(tp_)) return pj_;
+        copyClean(pj_, tp_, engine_, card_.draft());
+        return card_.draft();
+    }
     ToastCenter& toasts() { return toasts_; }
     int activeVoices(int part) const { return status_.activeVoices(part); }   // (the voice meters)
     bool slotInfo(int slot, SlotInfo& out) const { return cardSlots_.info(slot, out); }   // as last read: settle() reads the card first on PROJECT
