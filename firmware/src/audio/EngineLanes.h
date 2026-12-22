@@ -39,7 +39,8 @@ class EngineLanes {
 
     // The sound a lane plays: its engine id (an id this build lacks, or kNoUnit, plays silent), its values (the engine's own, by ParamDef index)
     // and COLOUR's, its VOICES, and the generation of those values. A changed engine lets go of the old one's voices at once (their state means
-    // nothing to the new engine); a changed generation recompiles the base patch and COLOUR. Voices keep the patch they started with.
+    // nothing to the new engine: leave() first keeps that from a click); a changed generation recompiles the base patch and COLOUR. Voices keep
+    // the patch they started with.
     void bind(int lane, core::UnitId engine, const int16_t* values, const int16_t* colour, int voices, uint32_t gen);
     // The same with the row given (the id is the row's): for an engine not in the registry, as the tests' fake ones are.
     void bind(int lane, const engines::EngineDesc* d, const int16_t* values, const int16_t* colour, int voices, uint32_t gen);
@@ -86,7 +87,11 @@ class EngineLanes {
     void release(int lane, int32_t handle);     // a handle whose voice was taken since does nothing
     void releaseAll(int lane);                  // every held voice of the lane goes to its release
     void endAll(int lane);                      // every voice ends through a short fade and reads nothing more (its samples are about to move)
-    void stopAll(int lane);                     // every voice back to the pool now (a new project, a changed engine)
+    void stopAll(int lane);                     // every voice back to the pool now
+    // The lane's engine is about to change under what it plays: its voices go now (a kit may change all ten lanes in one block, too many to play on
+    // and fade), and the lane slides to silence from l, r, the last sample it put out as heard past its fader (setGain's `after`), under
+    // whatever the new engine plays: kRest samples, an addition each.
+    void leave(int lane, float l, float r);
 
     // Adds n samples (1..kSeg) of the lane, after COLOUR, into l and r. A lane with no voice and a quiet COLOUR costs a test and returns.
     void render(int lane, float* l, float* r, int n);
@@ -161,6 +166,8 @@ class EngineLanes {
         engines::colour::State cs{};
         int8_t fade = -1;                         // the lane's fade_ while its COLOUR moves under a note
         bool heard = false;                       // COLOUR had something to play in its last segment
+        float restL = 0.0f, restR = 0.0f;         // leave()'s
+        int rest = 0;                             // samples of the slide still to come
         engines::ModIn mod{};
         engines::HitCtx ctx{};
         void* arena = nullptr;
@@ -196,10 +203,12 @@ class EngineLanes {
         else fading(L, inL, inR, l, r, n);
     }
     void fading(Lane& L, const float* inL, const float* inR, float* l, float* r, int n);
+    void playRest(Lane& L, float* l, float* r, int n);
     void drop(int lane, int slot, bool giveBack);
     int freeLocked() const;
     void unlock(Lane& L, Slot& s);
     int firstToLose(const Lane& L, int& n) const;
+    static constexpr int kRest = 128;             // 2.9 ms
     static constexpr float kTailWorth = 0.003f;   // -50 dB, after the lane's gain
     static constexpr int kSpareVoices = 4;
     static constexpr float kStealBlocks = 4.0f;   // a steal renders the old voice's fade at once: two blocks of it, at up to twice cost()'s average

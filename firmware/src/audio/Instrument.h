@@ -265,6 +265,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void stopSamples();
     void endSampleEngines();
     void renderLanes(int from, int to);
+    uint32_t enginesGoing() const;
+    void keepLast(int frames);
     void renderSamplers(int frames);
     void trimNotes(int part, int most);
     void countStart(uint32_t onCycles, uint32_t patchCycles, bool built);   // a note start's cycles into sec_ (board sessions)
@@ -345,6 +347,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     fx::FxSection fx_;
     int duckSource_ = 0;            // DUCK's source sound: the project's SOURCE, as of the last syncParts()
     float partL_[app::kSounds][kFxFrames], partR_[app::kSounds][kFxFrames];
+    uint32_t leaving_ = 0;               // the lanes whose engine goes at the next block's binding, and the last sample each put out
+    float last_[app::kSounds][2] = {};
     float* outL_[app::kSounds] = {};
     float* outR_[app::kSounds] = {};
     volatile uint8_t fxHoldReq_ = 0, fxHoldAck_ = 0;

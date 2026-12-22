@@ -319,7 +319,8 @@ void Instrument::syncParts() {
         // a part that changed instrument lets go of what the old one was playing (its tails ring out)
         if (type_[i] != kind) {
             if (type_[i] == core::unit::Sampler) sampler_[i].stopAll();
-            else if (type_[i] != kTypeUnset) for (int k = 0; k < kNotes; ++k) if (notes_[i][k].voice >= 0) endLaneNote(i, k);   // an engine row: its notes end (tails ring out); one still to start is the new one's
+            else if (type_[i] != kTypeUnset) for (int k = 0; k < kNotes; ++k) if (notes_[i][k].voice >= 0) endLaneNote(i, k);   // an engine row: its notes end; one still to start is the new one's
+            if ((leaving_ >> i) & 1u) lanes_->leave(i, last_[i][0], last_[i][1]);
             if (previewPart_ == i) endPreview();
             type_[i] = kind;
         }
@@ -1094,6 +1095,20 @@ __attribute__((noinline)) void Instrument::laySwitches() {
     insertOffOn_ = io;
 }
 
+// The lanes whose engine this block's step line changed (a kit): the next block binds the new one, so what they put out now is the old one's last.
+DBOY_COLD uint32_t Instrument::enginesGoing() const {
+    uint32_t m = 0;
+    for (int p = 0; p < kSounds; ++p) if (type_[p] != snd::kind(*pj_, p) && type_[p] != core::unit::Sampler) m |= 1u << p;   // (a sampler fades its own)
+    return m;
+}
+DBOY_COLD void Instrument::keepLast(int frames) {
+    if (!useFx_) { leaving_ = 0; return; }   // (the effects are held: the lanes share one buffer)
+    for (int p = 0; p < kSounds; ++p) {
+        last_[p][0] = outL_[p][frames - 1] * partGain_[p];
+        last_[p][1] = outR_[p][frames - 1] * partGain_[p];
+    }
+}
+
 // The samplers, each through its lane's COLOUR and its fader (out of render(), which runs from ITCM: the voices' own loops are the hot part)
 __attribute__((noinline)) void Instrument::renderSamplers(int frames) {
     constexpr int kPiece = 64;   // frames mixed at a time
@@ -1174,7 +1189,8 @@ void Instrument::render(float* left, float* right, int frames) {
     if (meterAsked_) { meterAsked_ = false; meterLeft_ = (int)(kMeterRest * sr_); }
     else if (meterLeft_ > 0) meterLeft_ -= frames;
     const bool meters = meterLeft_ > 0;
-    if (meters && !fxHoldReq_) useFx = true;   // (a lane has a buffer of its own to look at only there)
+    leaving_ = seq_->soundsLanded() ? enginesGoing() : 0u;
+    if ((meters || leaving_) && !fxHoldReq_) useFx = true;   // (a lane has a buffer of its own to look at only there)
     if (useFx != useFx_)   // a sampler's fader moves into the section or out of it: its glide goes on from the same level
         for (int p = 0; p < kSounds; ++p) {
             const float g = samplerFader(p);
@@ -1262,6 +1278,7 @@ void Instrument::render(float* left, float* right, int frames) {
     for (int j = 0; j < waiting; ++j) { ev_[j] = ev_[i + j]; ev_[j].offset = 0; }
     nev_ = waiting;
     const uint32_t cSmp = cyclesFn_ ? cyclesFn_() : 0;
+    if (leaving_) keepLast(frames);
     renderSamplers(frames);
     if (cyclesFn_) sec_.sampler += (uint32_t)(cyclesFn_() - cSmp);
     const uint32_t cFx = cyclesFn_ ? cyclesFn_() : 0;

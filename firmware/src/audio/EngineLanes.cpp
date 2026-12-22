@@ -209,6 +209,27 @@ void EngineLanes::drop(int lane, int slot, bool giveBack) {
 
 void EngineLanes::stopAll(int lane) { for (int j = 0; j < cap::kLaneVoices; ++j) drop(lane, j, true); }
 
+DBOY_COLD void EngineLanes::leave(int lane, float l, float r) {
+    Lane& L = lanes_[lane];
+    stopAll(lane);
+    endFade(L);
+    colour::reset(L.cs);   // (its tail is in that last sample)
+    L.heard = false;
+    L.restL = l;
+    L.restR = r;
+    L.rest = l != 0.0f || r != 0.0f ? kRest : 0;
+}
+
+__attribute__((noinline)) void EngineLanes::playRest(Lane& L, float* l, float* r, int n) {
+    if (L.after < kTailWorth) { L.rest = 0; return; }
+    const float k = 1.0f / ((float)kRest * L.after);   // (the new sound's fader is on already)
+    for (int i = 0; i < n && L.rest > 0; ++i) {
+        const float g = (float)--L.rest * k;
+        l[i] += L.restL * g;
+        r[i] += L.restR * g;
+    }
+}
+
 void EngineLanes::endAll(int lane) {
     for (int j = 0; j < cap::kLaneVoices; ++j) {
         void* v = lanes_[lane].slots[j].v;
@@ -367,6 +388,7 @@ void EngineLanes::renderVoices(Lane& L, float* l, float* r, int n) {
 void EngineLanes::render(int lane, float* l, float* r, int n) {
     Lane& L = lanes_[lane];
     pool_->playFades(&L, l, r, n);   // a voice the pool took from this lane fades out first
+    if (L.rest) playRest(L, l, r, n);
     if (!L.d || sounding(lane) == 0) {
         colour(L, nullptr, nullptr, l, r, n);   // only while its own tail rings
         L.clock += (uint32_t)n;   // the lane's time moves on with nothing sounding (an engine's free-running state catches up from it)
@@ -389,7 +411,7 @@ int EngineLanes::sounding(int lane) const {
 
 bool EngineLanes::busy(int lane) const {
     const Lane& L = lanes_[lane];
-    return sounding(lane) > 0 || L.fade >= 0 || pool_->fadesPlaying(&L) > 0 || colour::ringing(L.cs);
+    return sounding(lane) > 0 || L.fade >= 0 || L.rest > 0 || pool_->fadesPlaying(&L) > 0 || colour::ringing(L.cs);
 }
 
 float EngineLanes::cost(int lane) const {
