@@ -14,6 +14,7 @@
 #include "audio/Sampler.h"
 #include "audio/Sounds.h"
 #include "cost/Governor.h"
+#include "fx/FxLimit.h"
 #include "fx/FxSection.h"
 #include "audio/VoicePool.h"
 #include "audio/ChordCap.h"
@@ -415,6 +416,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     float partGain_[app::kSounds] = {};
     float samplerFader(int p) const { return partGain_[p] * (sounds::synthPages(*pj_, p)[app::PG_GLOB][0] / 127.0f); }   // LEVEL, and GLOB.MASTER of older projects
     float samplerGain_[app::kSounds][2] = {};   // count-ok: left, right. The gains a plain sampler lane was last mixed at
+    fx::FxLimit limit_;             // the last thing on the mix, after MAIN (last here too: render()'s offsets stay)
 };
 
 }  // namespace audio
