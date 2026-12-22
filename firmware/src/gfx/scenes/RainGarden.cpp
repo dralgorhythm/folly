@@ -45,7 +45,7 @@ Layer layerOf(const int16_t* v, int at) {
 
 // Time as a distance from the middle of the water, px, and back.
 // By ratio, as the time knobs travel (app/KnobTravel.h), so every click moves it by about a pixel.
-constexpr float kRimMs = 4000.0f, kEvenMs = 5.0f, kFirst = 12.0f;   // (under kEvenMs a millisecond is nearly a step of its own; the shortest time is kFirst px off the middle)
+constexpr float kRimMs = 4000.0f, kEvenMs = 20.0f, kFirst = 12.0f;   // (under kEvenMs a millisecond is nearly a step of its own; the shortest time is kFirst px off the middle)
 float outAt(float ms) { return ms <= 0.0f ? 0.0f : kFirst + ((float)kRx - kFirst) * log1pf(ms / kEvenMs) / log1pf(kRimMs / kEvenMs); }
 float msAt(float out) { return out <= kFirst ? 0.0f : kEvenMs * expm1f((out - kFirst) / ((float)kRx - kFirst) * log1pf(kRimMs / kEvenMs)); }
 
@@ -129,7 +129,7 @@ void pool(Canvas& cv, int cx, const Layer& l, const HitFaceIn& in, uint32_t lane
     const float front = at < 0.0f ? -1.0f : at * reach;
     const uint32_t hot = mix(lane, kLit, 170), faint = mix(lane, kWater, 50 + l.level * 100 / 1000);
     flecks(cv, cx, kPoolY, reach, 0, kEdgeDots, false, kPx, faint);   // how far it goes
-    if (l.attack > 0) flecks(cv, cx, kPoolY, begin, 0, kEdgeDots / 2, false, kPx, hot, (float)l.attack / 250.0f);
+    if (l.attack > 0) flecks(cv, cx, kPoolY, begin, 0, kEdgeDots / 2, false, kPx, hot, sqrtf((float)l.attack) * 0.15f);   // (they turn as they go out: a tenth of a millisecond is less than a pixel)
     // the rings
     float r = 0.0f;
     for (int k = 0; k < kMostRings; ++k) {
