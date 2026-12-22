@@ -11,9 +11,19 @@
 5. **Review**: if the issue names a reviewer (architecture for a contract, audit for a gate or manifest line, demo for feel, board for an SD row), they review before merge; otherwise CI is the review. The PR merges on its own green; main's batch run and auto-revert catch a stale base.
 6. **Merge** with `tools/merge_pr.py N` when CI is green and any named review is done (it refuses a red check, a conflict, a red `main`, or a pair that would break it: `tools/merge_trial.py`; a moved `main` needs no rebase): a squash merge, so `main` gets one commit per pull request.
 
+## Finding work
+
+Planned work is in GitHub Issues, and nowhere else. A milestone is an outcome a player or a builder would notice; it is done when its issues are.
+
+- **Take one:** an open issue without the label `taken` or `blocked`, from the milestone nearest to done. Add `taken` and write who you are in its Owner line.
+- **An issue says** what to change, what proves it (Done when), what it waits on, and who has it. It waits on another issue or a fact, never on an hour: when that has happened, take `blocked` off.
+- **The pull request closes it:** `Closes #N` in the template's Issue line, or `Part of #N` when more follows. Progress, numbers and questions go in the issue as comments.
+- **Found something else?** Search the issues first, then open one with the same four parts. A fix that is smaller than its issue goes straight into a pull request.
+- **Write for a stranger.** Issues are public when the repository is: no private links or files, no personal remarks, no costs.
+
 ## When several changes are in flight
 
-The integrator (thread "Sequence the instrument redesign roadmap") holds the order; an issue names the hot files it touches.
+The integrator holds the order in the issue labelled `queue`; read it before you merge. An issue names the hot files it touches.
 
 - **Hot files:** `app/Sequencer.*`, `app/Transport.h`, `app/Ui.*`, `app/modes/Views.*`, each picture in `tests/app/golden/` (a file, not the folder),
   `tests/play/scripts` and `golden`, `web/www/web-state.js`. Several PRs may be open on one: most don't touch the same lines. The queue's head
