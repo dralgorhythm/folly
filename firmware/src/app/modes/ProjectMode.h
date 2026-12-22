@@ -14,7 +14,8 @@ namespace app {
 class ProjectMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
-    enum Tag : int16_t { ExportSong = B::Mode, ExportKindB, CardSlot, MidiShared, ClockSrc };
+    enum Tag : int16_t { ExportSong = B::Mode, ExportKindB, CardSlot, MidiShared, ClockSrc, NameAt, NameChar };
+    static constexpr int kNameLen = (int)sizeof(Project::name) - 1;
     int exportSong() const;   // EXPORT's choice as it stands: kRowSong (the song), or a Ground
     static constexpr int kGlobClock = 4;   // CLOCK's place on the GLOBAL page (Params.cpp)
 
@@ -28,6 +29,9 @@ class ProjectMode final : public ModeController {
 
     int sub() const;                           // what is on screen: 0 MEMORY's slots, 1 INFO, 2 MEMORY's EXPORT row
     int infoRow() const { return row_; }       // INFO: 0 PROJECT, 1.. a lane's MIDI
+    // MEMORY's slots: the name of the song in memory can be typed on its own row (it goes to the card with the next save)
+    bool names() const;
+    int nameCursor() const { return cur_; }
     int midiLane() const { return row_ > 0 ? row_ - 1 : 0; }
 
    private:
@@ -35,6 +39,7 @@ class ProjectMode final : public ModeController {
     bool exportRow() const;
     Panel& p_;
     int row_ = 0;
+    int cur_ = 0;                              // the place in the name CHARACTER turns
 };
 
 }  // namespace app

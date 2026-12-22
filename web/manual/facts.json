@@ -255,6 +255,7 @@
   "NoCard": "NO CARD IN THE SLOT",
   "PresetNotSaved": "PRESET NOT SAVED",
   "NoPresetsHere": "NO PRESETS HERE",
+  "NotTheLoadedSong": "NOT THE LOADED SONG",
   "CloseLockFirst": "CLOSE THE LOCK FIRST: TAP ITS STEP",
   "NameNeedsALetter": "NAME NEEDS A LETTER",
   "PresetGone": "PRESET TO REPLACE GONE",
