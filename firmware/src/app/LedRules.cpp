@@ -23,6 +23,13 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.fill = tp.fill != 0;
     v.shownStep = tp.playing ? tp.shownStep : -1;
     v.energy = tp.energy;
+    v.mute = ui.muteHeld();
+    for (int i = 0; i < cap::kLanes; ++i) {
+        if (ui.project().sounds[i].mute) v.muted |= (uint16_t)(1u << i);
+        if (mutePending(tp, i)) v.flips |= (uint16_t)(1u << i);
+    }
+    v.pickSolo = ui.mode() == Mode::Mixer && ui.shift();
+    v.solo = (uint16_t)tp.solo;
     v.hand = ui.handHeld();
     v.cards = ui.project().hand;
     for (int s = 0; s < kTableSlots; ++s) v.table[s] = tp.cards.idAt((CardSlot)s);
@@ -79,6 +86,16 @@ static uint16_t handKeys(const LedView& v) {
     return bits;
 }
 
+// M held: the lanes not muted, one that waits for its line blinking slowly
+static uint16_t muteKeys(const LedView& v) {
+    constexpr uint16_t kAll = (1u << cap::kLanes) - 1u;
+    const uint16_t on = (uint16_t)(~v.muted & kAll);
+    return (uint16_t)((on & ~v.flips) | (slow(v.ms) ? v.flips : 0));
+}
+static uint16_t soloKeys(const LedView& v) { return v.solo; }
+
+static bool asksMutes(const LedView& v) { return v.mute; }
+static bool asksSolo(const LedView& v) { return v.pickSolo; }
 static bool asksHand(const LedView& v) { return v.hand; }
 static bool asksSteps(const LedView& v) { return v.stepGrid; }
 static bool asksLock(const LedView& v) { return v.lockOnPage; }
@@ -91,7 +108,9 @@ struct LedRow {
     uint16_t (*answer)(const LedView&);
 };
 static const LedRow kLedRows[] = {
+    {"WHICH LANES SOUND", asksMutes, muteKeys},   // (the order the lane keys themselves ask in: Ui::layerDown)
     {"WHICH CARDS", asksHand, handKeys},
+    {"WHICH LANES ARE SOLO", asksSolo, soloKeys},
     {"WHICH STEPS", asksSteps, gridKeys},
     {"WHICH STEP IS LOCKED", asksLock, lockKeys},
     {"WHICH LANE", asksLanes, laneLights},
