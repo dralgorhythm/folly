@@ -59,6 +59,7 @@ public:
     void start() {
         const Journal::Part parts[] = {{&pj_, sizeof(Project)}, {&tp_.cards, sizeof(CardTable)}, {&beside, sizeof(Beside)}};
         j_.init(parts, 3, shadow_, ring_, sizeof(ring_));   // count-ok: the three parts
+        j_.cells(offsetof(Project, grounds), sizeof(Ground), kGrounds);
         seen();
         at_ = kDone;
         restDue_ = false;
@@ -188,18 +189,27 @@ public:
     int undos() const { return j_.undos(); }
     int redos() const { return j_.redos(); }
     size_t used() const { return j_.used(); }
-    void undo() {
+    // `later`: Grounds nothing reads now (a bit each). They are left out, for `rest` to bring back straight after, each under a hold of its own: a
+    // hold is then as long as one Ground and not as the song.
+    void undo(uint32_t later = 0) {
         const Ids was(tp_.cards);
         while (j_.undos() && j_.undoTag().kind == Kind::Spent) j_.undo();
         const bool card = j_.undos() && j_.undoTag().kind == Kind::Delete;
-        j_.undo();
-        if (card) j_.dropRedos();   // (the file is not deleted again)
+        if (card) j_.undo(), j_.dropRedos();   // (the file is not deleted again)
+        else turn(true, later);
         settle(was);
     }
-    void redo() {
+    void redo(uint32_t later = 0) {
         const Ids was(tp_.cards);
-        j_.redo();
+        turn(false, later);
         settle(was);
+    }
+    template <class Held>
+    void rest(Held&& held) {   // held(fn): runs fn with the audio held
+        for (; later_; later_ &= later_ - 1) {
+            j_.aim(later_ & (0u - later_), false);
+            while (j_.pick()) held([this] { j_.place(); });
+        }
     }
 
     // What the panel put straight after an undo is not a gesture.
@@ -217,6 +227,13 @@ private:
     static constexpr uint32_t kRestMs = 600;
     static constexpr size_t kSlice = 4096, kAll = ~(size_t)0, kDone = ~(size_t)0;
 
+    void turn(bool back, uint32_t later) {
+        later_ = 0;
+        if (!j_.turn(back)) return;
+        j_.aim(~later, true);
+        while (j_.pick()) j_.place();
+        later_ = later;
+    }
     struct Ids {
         uint16_t id[kTableSlots];
         explicit Ids(const CardTable& c) { for (int s = 0; s < kTableSlots; ++s) id[s] = c.idAt((CardSlot)s); }
@@ -351,6 +368,7 @@ private:
     uint8_t seenRow_[cap::kLanes] = {};
     uint8_t seenMoved_ = 0;
     int ground_ = 0, late_ = 0;
+    uint32_t later_ = 0;               // the Grounds `rest` has still to bring back
     size_t at_ = kDone;
     const std::unique_ptr<Project> gone_;
     alignas(8) uint8_t shadow_[kAllBytes];   // count-ok: an alignment

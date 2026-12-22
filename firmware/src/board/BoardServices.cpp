@@ -225,6 +225,7 @@ class BoardServices : public app::Services {
     void slotOn(int slot, bool on) override { instrument.slotOn(slot, on); }
     void insertOn(int lane, bool on) override { instrument.insertOn(lane, on); }
     void stopAllSound() override { instrument.stopAllSound(); }
+    void quiet() override { beforeLoad(); }
 
    private:
     // the sample cache is refilled for the new project: nothing may be playing from it. The audio interrupt takes the stop
