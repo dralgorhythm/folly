@@ -487,7 +487,9 @@ static void testRowFace() {
         r.key(Key::SongK);
         r.tp.playing = 1;
         r.shiftKey(Key::Add);
-        ok(song(*r.pj, *was) && has(r.toast(), "STOP FIRST"), "not while anything plays: " + r.toast());
+        ok(song(*r.pj, *first) && has(r.toast(), "ROUND 7 AT BAR"), "while a Ground plays it is dealt for the bar line (test_round_live.cpp): " + r.toast());
+        r.key(Key::SongK);
+        ok(song(*r.pj, *was), "and UNDO before the line");
         r.tp.playing = 0;
     }
     // PLAY here plays the song from the cursor; elsewhere the Ground on show

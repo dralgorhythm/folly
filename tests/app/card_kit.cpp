@@ -16,6 +16,8 @@
 //     loud [<Starter card>]                          `loud <lane> <LOUD> <error dB>`: COLOUR's LOUD (engines/ColourParams.h), the one that keeps the
 //                                                    phrase's loudness nearest its own over the whole of DRIVE, and how far off that still is; with a
 //                                                    Starter, on what its lane plays there (its phrase where that is nothing)
+//     song <Starter card> <seconds> <lane, 0 all> <out.wav or ->   the Starter as PROJECTS starts it on this kit (`bare`: on its factory kit, as with no
+//                                                    card): `song <card> <loudness LUFS> <peak dBFS>`, then its ten lanes on MIX's meter, dB
 //     play <Starter card> <seconds> <break lane> <out.wav>   the Starter's Ground on this kit; the break lane, hit once a pass, joins half-way
 #include <math.h>
 #include <stdio.h>
@@ -137,8 +139,9 @@ struct Banks : storage::NpkSource {
     }
 } gBanks;
 
-template <typename Each>
-bool render(Project& pj, const SampleLib& lib, int frames, std::vector<float>& L, std::vector<float>& R, Each each) {
+constexpr auto kNoLook = [](audio::Instrument&) {};
+template <typename Each, typename Look = decltype(kNoLook)>
+bool render(Project& pj, const SampleLib& lib, int frames, std::vector<float>& L, std::vector<float>& R, Each each, Look look = kNoLook) {
     auto tp = std::make_unique<Transport>();
     auto inst = std::make_unique<audio::Instrument>();
     inst->init(kRate, pj, *tp, lib);
@@ -157,6 +160,7 @@ bool render(Project& pj, const SampleLib& lib, int frames, std::vector<float>& L
         each(n);
         inst->beginBlock();
         inst->render(l, r, kBlock);
+        look(*inst);
         for (int i = 0; i < kBlock; ++i) {
             if (!std::isfinite(l[i]) || !std::isfinite(r[i])) return false;
             L.push_back(l[i]);
@@ -305,6 +309,16 @@ bool levels(const Kit& k, const SampleLib& lib, bool places) {
     return true;
 }
 
+bool writeWav(const std::string& out, const std::vector<float>& L, const std::vector<float>& R) {
+    std::vector<int16_t> x;
+    for (size_t i = 0; i < L.size(); ++i) for (float v : {L[i], R[i]}) x.push_back((int16_t)lrintf(fmaxf(-1.f, fminf(1.f, v)) * 32767.f));
+    const uint32_t bytes = (uint32_t)x.size() * 2, head[11] = {0x46464952u, 36 + bytes, 0x45564157u, 0x20746D66u, 16, 1u | 2u << 16, kRate, kRate * 4, 4u | 16u << 16, 0x61746164u, bytes};
+    std::ofstream f(out, std::ios::binary);
+    f.write((const char*)head, sizeof head);
+    f.write((const char*)x.data(), bytes);
+    return (bool)f;
+}
+
 bool play(const Kit& k, const SampleLib& lib, int card, double seconds, int breakLane, const std::string& out) {
     static Project pj;
     makeNewProject(pj);
@@ -326,13 +340,37 @@ bool play(const Kit& k, const SampleLib& lib, int card, double seconds, int brea
     const int join = (int)(floor(frames / bar / 4 + 0.01) * 2 * bar);   // on the two-bar line nearest the middle
     if (!render(pj, lib, frames, L, R, [&](int n) { pj.sounds[breakLane].mute = n < join - kBlock; })) return false;
     printf("play %s: the break joins at %.1f s\n", out.c_str(), join / (double)kRate);
-    std::vector<int16_t> x;
-    for (size_t i = 0; i < L.size(); ++i) for (float v : {L[i], R[i]}) x.push_back((int16_t)lrintf(fmaxf(-1.f, fminf(1.f, v)) * 32767.f));
-    const uint32_t bytes = (uint32_t)x.size() * 2, head[11] = {0x46464952u, 36 + bytes, 0x45564157u, 0x20746D66u, 16, 1u | 2u << 16, kRate, kRate * 4, 4u | 16u << 16, 0x61746164u, bytes};
-    std::ofstream f(out, std::ios::binary);
-    f.write((const char*)head, sizeof head);
-    f.write((const char*)x.data(), bytes);
-    return (bool)f;
+    return writeWav(out, L, R);
+}
+
+// Starter `card` as PROJECTS starts it: on the kit described, when it names that one and `kits` is true, else on its factory kit. A line for the
+// song, then its lanes' levels on MIX's meter; `out` "-" writes no file. `solo` (0: all) leaves one lane sounding.
+bool song(const Kit& k, bool onCard, const SampleLib& lib, int card, double seconds, int solo, const std::string& out) {
+    static Project pj;
+    static Kit held;
+    held = k;
+    KitBank kits;
+    kits.init(&held, 1);
+    kits.add();
+    makeNewProject(pj);
+    if (!dealStarter(pj, (uint16_t)card, 0, true, onCard ? &kits : nullptr)) return false;
+    if (onCard && pj.kit) return false;   // (it plays a factory kit: the Starter names another card kit, or none)
+    if (solo) for (int l = 0; l < cap::kLanes; ++l) pj.sounds[l].mute = l != solo - 1;
+    cut(pj, lib);
+    refreshIdle(pj);
+    std::vector<float> L, R;
+    double lanes[cap::kLanes] = {};
+    int blocks = 0;
+    if (!render(pj, lib, (int)(seconds * kRate), L, R, [](int) {}, [&](audio::Instrument& inst) {
+            for (int l = 0; l < cap::kLanes; ++l) lanes[l] += (double)inst.laneLevel(l) * inst.laneLevel(l);
+            ++blocks;
+        })) return false;
+    double peak = 0;
+    for (size_t i = 0; i < L.size(); ++i) peak = fmax(peak, fmax(fabs(L[i]), fabs(R[i])));
+    printf("song %d %.2f %.2f", card, loudness(L, R, kRate), 20 * log10(peak + 1e-12));
+    for (double x : lanes) printf(" %.1f", 10 * log10(x / blocks + 1e-12));
+    printf("\n");
+    return out == "-" || writeWav(out, L, R);
 }
 
 }  // namespace
@@ -424,6 +462,9 @@ int main() {
         } else if (op == "play") {
             double seconds = 0;
             ok = (bool)(in >> a >> seconds >> b) && b >= 0 && b < cap::kLanes && play(kit, lib->lib, a, seconds, b, rest());
+        } else if (op == "song" || op == "bare") {
+            double seconds = 0;
+            ok = (bool)(in >> a >> seconds >> b) && b >= 0 && b <= cap::kLanes && song(kit, op == "song", lib->lib, a, seconds, b, rest());
         } else {
             ok = op.empty();
         }

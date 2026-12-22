@@ -31,7 +31,7 @@ class KnobHand {
             ground = r.ground, times = r.times, pass = times - 1;
         } else {
             slot = tp_.playRow;
-            if (!tp_.songPlaying || tp_.songAside || slot >= pj_.rowLen) return false;
+            if (!tp_.songPlaying || tp_.songAside || tp_.rowNext != RowNext::None || slot >= pj_.rowLen) return false;
             ground = pj_.row[slot].ground, times = pj_.row[slot].times, pass = times - tp_.repLeft;
         }
         const uint32_t len = (uint32_t)pj_.grounds[ground].bars * cap::kStepsPerBar;
