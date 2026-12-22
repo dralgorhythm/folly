@@ -33,6 +33,7 @@ constexpr float kNoLimit = 1e9f;
 DBOY_COLD Instrument::~Instrument() {
     delete seq_;
     delete lanes_;
+    delete ring_;
 }
 
 DBOY_COLD void Instrument::init(double sampleRate, Project& pj, Transport& tp, const SampleLib& lib) {

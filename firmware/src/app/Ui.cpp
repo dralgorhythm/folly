@@ -540,7 +540,7 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
             if (l != ps.sel && group >> l & 1) { other.arg = (decltype(other.arg))l; apply(other, d); }
     };
     const bool song = songOn();
-    if (song) hand_.before();
+    if (song) hand_.before(undo_.opened());
     const Temp::Edit took = temp_.edit(pj_, groundNow(), change, !bd && !to);
     if (song) {
         if (taking() && recHeld_) recUsed_ = true;   // (held for this: letting go does not latch it)
@@ -1688,6 +1688,19 @@ void Ui::songSays(const TakeHit& h, bool again) {
 // such a change and the journal's last gesture is what goes back; of two that come again, the earlier.
 bool Ui::takeAlone(const Undo::Tag* top, bool again) {
     const TakeHit* h = again ? take_.next() : take_.last();
+    const MoveTake& turns = hand_.moves;
+    if (again ? turns.gone() && (!h || turns.nextWhen() <= take_.nextWhen()) && (!top || turns.nextWhen() <= top->opened)
+              : turns.some() && (!h || turns.lastWhen() > take_.lastWhen()) && (!top || turns.lastWhen() >= top->opened)) {
+        SongKnob k;
+        {
+            const AudioHold hold(engine_);
+            TempOverlay at(pj_, tp_.temp, tp_.pat);
+            k = hand_.turnBack(again, at);
+        }
+        say(again ? Toast::Redone : Toast::Undone, knobName(k, engines::paramsOf));
+        dirty();
+        return true;
+    }
     if (!h) return false;
     if (top && h->landed > top->from && h->landed <= top->landed) return false;   // (it goes with its gesture: takeTurn)
     if (top && (again ? top->opened < take_.nextWhen() : top->opened > take_.lastWhen())) return false;
@@ -1986,7 +1999,7 @@ void Ui::writeTake() {
 }
 
 void Ui::keepTake() {
-    if (!takeHas() && !tp_.draft.n) { take_.forget(); return; }
+    if (!takeHas() && !tp_.draft.n) { take_.forget(); hand_.moves.forget(); return; }
     undo_.begin(clock_.nowMs());
     undo_.name("SONG TAKE", true);
     const int n = take_.count();

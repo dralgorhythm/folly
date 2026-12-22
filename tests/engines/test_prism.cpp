@@ -914,6 +914,22 @@ static void testGrit() {
     CHECK(finite);
 }
 
+// MODEL turned (or a card, or a load) under a sounding note, in the middle of a control block: what the voice worked out for one model is never read as
+// another's. Every pair of models, bounded by full scale and a little (found by tests/play/test_long_play.cpp: a wavetable read through no table at all).
+static void testModelUnderANote() {
+    for (int from = 0; from < prism::kModelCount; ++from)
+        for (int to = 0; to < prism::kModelCount; ++to) {
+            if (from == to) continue;
+            enginehost::Lane L(prism::kDesc, plain(from).data());
+            strikeEv(L, 127, 60, 0);
+            std::vector<float> x(840, 0.0f);
+            L.render(x.data(), 328);   // half way into a control block
+            prism::kDesc.compile(plain(to).data(), L.ctx, L.patch);
+            L.render(x.data() + 328, 512);
+            CHECK(allClean(x) && peakOf(x) < 2.5f);
+        }
+}
+
 int main() {
     const char* u = std::getenv("DBOY_UPDATE_GOLDEN");
     const bool update = u && *u && *u != '0';
@@ -930,6 +946,7 @@ int main() {
     testChord();
     testCostAndShed();
     testShedUnderANote();
+    testModelUnderANote();
     testOsc2();
     testCharacter();
     testBank();
