@@ -1897,8 +1897,6 @@ static void testMorph() {
         ok(!memcmp(&r.away, r.pj, sizeof(Project)) && r.ui->tempHeld(), "the pedal down: the whole hold, again");
         cc(r, 89, 64);
         ok(memcmp(&r.away, r.pj, sizeof(Project)) && memcmp(&home, r.pj, sizeof(Project)), "half way");
-        r.key(Key::SongK);
-        ok(has(r.toast(), "LET GO OF TEMP"), "UNDO waits for the pedal as it does for the key: " + r.toast());
         cc(r, 89, 1);
         ok(!memcmp(&home, r.pj, sizeof(Project)) && !r.ui->tempHeld(), "a worn pedal's rest: home, and let go");
         cc(r, 89, 127); cc(r, 89, 0);
@@ -1933,6 +1931,66 @@ static void testMorph() {
         ok(!memcmp(&r.away.fx, &r.pj->fx, sizeof(home.fx)) && r.ui->tempHeld(), "pressed again before it: the hold goes on");
         cc(r, 89, 0);
         ok(!memcmp(&home.fx, &r.pj->fx, sizeof(home.fx)), "and home again");
+    }
+    {   // parked half way, nothing waits for it (audit 1222, late features 2)
+        Rig r;
+        hold(r);
+        r.ui->undoing().start();
+        const auto mute = [&](int l) { r.ui->keyDown(Key::Mute); r.ui->layerDown(l); r.ui->layerUp(l); r.ui->keyUp(Key::Mute); };
+        const auto wait = [&](uint32_t ms) { for (uint32_t t = 0; t < ms; t += 20) { r.sv.now += 20; r.ui->tick(); } };
+        cc(r, 89, 64);
+        const Project half = *r.pj;
+        const int kept = r.sv.keeps;
+        mute(1); wait(5000);
+        ok(r.sv.keeps == kept + 1 && r.pj->sounds[1].mute, "the work file is kept with the pedal down");
+        mute(2);
+        r.key(Key::SongK);
+        ok(!r.pj->sounds[2].mute && r.pj->sounds[1].mute && has(r.toast(), "MUTE"), "UNDO takes the last mute, and that alone: " + r.toast());
+        r.key(Key::SongK);
+        ok(!memcmp(&half, r.pj, sizeof(Project)), "then the first, and the pedal's values are where it has them");
+        r.key(Key::SongK);
+        ok(has(r.toast(), "NOTHING TO UNDO"), "the pedal's own move is no gesture: " + r.toast());
+        // a knob of the hold turned by hand while it is down is the hand's
+        r.fxDesk();
+        const Project was = *r.pj;
+        r.ui->turn(0, -3);
+        const Project turned = *r.pj;
+        ok(memcmp(&was, &turned, sizeof(Project)), "a knob turned");
+        cc(r, 89, 90);
+        const Project more = *r.pj;
+        cc(r, 89, 0);
+        size_t moved = 0, wrong = 0;
+        const uint8_t *w = (const uint8_t*)&was, *t = (const uint8_t*)&turned, *m = (const uint8_t*)&more, *n = (const uint8_t*)r.pj;
+        for (size_t i = 0; i < sizeof(Project); ++i) if (w[i] != t[i]) { ++moved; wrong += m[i] != t[i] || n[i] != t[i]; }
+        ok(moved && !wrong, "it stays where the hand put it, with the pedal further down and with it home");
+        r.key(Key::SongK);
+        cc(r, 89, 64);
+        ok(!memcmp(&half, r.pj, sizeof(Project)), "one UNDO, and from its rest the pedal has every knob again");
+        cc(r, 89, 0);
+    }
+    {   // the song is what the same hands make of it with no pedal there, whatever the pedal does meanwhile
+        Rig a, b;
+        hold(a); hold(b);
+        a.ui->undoing().start(); b.ui->undoing().start();
+        uint32_t seed = 7;
+        const auto dice = [&](int n) { seed = seed * 1664525u + 1013904223u; return (int)((seed >> 16) % (uint32_t)n); };
+        int differ = 0, undone = 0;
+        for (int i = 0; i < 1200; ++i) {   // count-ok: rounds
+            const int what = dice(8), x = dice(8), d = dice(2) ? 3 : -3, at = dice(128);
+            if (dice(2)) cc(a, 89, at);
+            for (Rig* r : {&a, &b}) {
+                switch (what) {
+                    case 0: case 1: r->ui->keyDown(Key::Mute); r->ui->layerDown(x); r->ui->layerUp(x); r->ui->keyUp(Key::Mute); break;
+                    case 2: case 3: r->key(Key::Mixer); r->ui->turn(x % 2, d); break;
+                    case 4: r->ui->keyDown(Key::Spare); r->ui->layerDown(x); r->ui->layerUp(x); r->ui->keyUp(Key::Spare); break;
+                    case 5: case 6: r->key(Key::SongK); ++undone; break;
+                    default: r->ui->keyDown(Key::Shift); r->key(Key::SongK); r->ui->keyUp(Key::Shift); break;
+                }
+                for (int k = 0; k < 3; ++k) { r->sv.now += 300; r->ui->tick(); }
+            }
+            if (i % 5 == 0) { cc(a, 89, 0); differ += memcmp(a.pj, b.pj, sizeof(Project)) != 0; }
+        }
+        ok(undone > 200 && !differ, "with it at rest the two songs are the same: " + std::to_string(differ) + " differ");
     }
     {   // any controller can be MORPH's; an engine's knob the lane no longer has is left alone
         Rig r;

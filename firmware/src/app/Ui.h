@@ -364,7 +364,8 @@ class Ui : public Panel, public ViewSource {
     bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller
     void learnFrom(int cc, int channel);
     MorphHold morph_;           // MORPH (app/Learned.h): what the last TEMP hold turned
-    bool morphing_ = false;     // the pedal holds TEMP, not the key
+    int morphAt_ = 0;           // where the pedal is, while it holds TEMP
+    int groundNow() const { return tp_.pat < kGrounds ? tp_.pat : 0; }
     int8_t morphWant_ = -1;     // the pedal's last word, not acted on yet (-1: none)
     void morphTo(int cc);
     void stepWritten(const StepCore& st);   // a hand put a step on or off: says so when the lane plays something else and it will not be heard

@@ -129,7 +129,7 @@ bool TableMode::key(Key k) {
             p_.dirty();
             return true;
         case Key::Ok:   // the slot's card, as its lane key plays it; with TEMP held, a card is minted
-            if (p_.transport().temp.held) mint();
+            if (tempByHand(p_.transport().temp)) mint();
             else p_.playHand(cursor_);
             return true;
         case Key::Clear: {   // the card leaves the hand; down on the table, it lifts first (on the bar while playing)
