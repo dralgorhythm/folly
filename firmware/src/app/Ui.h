@@ -404,6 +404,8 @@ class Ui : public Panel, public ViewSource {
     uint8_t lastChord_ = 0;                      // the last tapped chord's degree: lane key 8 plays it again
     void playHand(int slot) override { handKey(slot); }
     void keepNextPhrase(int ln);
+    void keepNewDrums(uint8_t sel);
+    uint8_t drumRoll_ = 0;   // NewDrums: another beat each time the card is played (app/Cards.h kRolls)
     void handKey(int slot);   // HAND + a lane key: that card lands on the table, or lifts if it is there (design L15: on the bar, SHIFT now)
     // The lanes thrown into each send slot, a bit a lane: while the key is down, latched, and tapped once in this hold of FX.
     struct Throws { uint32_t held[cap::kSendSlots] = {}, latch[cap::kSendSlots] = {}, tapped[cap::kSendSlots] = {}; };
