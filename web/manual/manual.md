@@ -111,8 +111,8 @@ Home is where you play. Each row is a lane, with its hits from left to right.
 
 {{knobs:HOME}}
 
-- A lane key plays its sound and picks it. With {{key:SHIFT}} it picks without a sound.
-- {{key:MUTE}} silences the lane at the next bar. With {{key:SHIFT}} it happens on the next step.
+- A lane key plays its sound and picks it. With {{key:SHIFT}} it picks without a sound. It does the same on the sound pages, on {{key:LISTEN}}, {{key:FX}} and {{key:SOUNDS}}, so you can turn a knob and hear it with the song stopped.
+- {{key:MUTE}} silences the lane at the next bar. With {{key:SHIFT}} it happens on the next step. **Hold** {{key:MUTE}} and tap lane keys to silence those lanes together, and again to bring them back. They make no sound and the picked lane stays picked.
 - {{key:COPY}} and {{key:PASTE}} copy a lane's rhythm to another lane. The sound stays where it is.
 - {{key:CLEAR}} clears your edits to the lane. Press it twice and the lane is empty.
 
@@ -360,7 +360,7 @@ Try a bass whose brightness follows the bar, or a hat that gets shorter when the
 
 {{shot:mix1|Ten faders.}}
 
-{{key:MIX}} shows every lane. The lane keys pick one, and the top knobs are for that lane. The bottom ones are for the whole mix.
+{{key:MIX}} shows every lane. The lane keys pick one in silence, and the top knobs are for that lane. The bottom ones are for the whole mix.
 
 {{knobs:MIX}}
 

@@ -587,6 +587,14 @@ void Ui::keyDown(Key k) {
             infoUsed_ = false;
             dirty();
             return;
+        case Key::Mute:   // M: mutes the lane on its release, unless lane keys muted theirs while held
+            if (ps.mode == Mode::Record || ps.mode == Mode::Save) { pressKey(k); return; }
+            muteDown_ = true;
+            muteUsed_ = false;
+            muteNow_ = ps.shift;
+            muteStep_ = tp_.gstep;
+            dirty();
+            return;
         case Key::ModK:   // FX: opens on its release, unless it threw a lane while held
             fxDown_ = true;
             fxThrew_ = false;
@@ -629,6 +637,13 @@ void Ui::keyUp(Key k) {
         infoDown_ = false;
         dirty();
         if (!infoUsed_) pressKey(Key::Info);
+    }
+    if (k == Key::Mute && muteDown_) {
+        muteDown_ = false;
+        dirty();
+        // (a tap across the bar line lands on the next step: the player pressed in time)
+        const bool crossed = tp_.playing && muteStep_ >= 0 && tp_.gstep / cap::kStepsPerBar != muteStep_ / cap::kStepsPerBar;
+        if (!muteUsed_) muteLane(ps.sel, muteNow_ || crossed);
     }
     if (k == Key::ModK && fxDown_) {
         fxDown_ = false;
@@ -782,7 +797,6 @@ void Ui::pressKey(Key k) {
         case Key::Up: selectLane((ps.sel + 9) % kLanes); break;
         case Key::Down: selectLane((ps.sel + 1) % kLanes); break;
         case Key::Add: addKey(); break;
-        case Key::Mute: muteKey(); break;
         case Key::Copy: copyKey(); break;
         case Key::Paste: pasteKey(); break;
         case Key::Clear: clearKey(); break;
@@ -823,9 +837,8 @@ void Ui::postFill(uint8_t hold) {
 
 // MUTE lands on the bar line, SHIFT + MUTE at the next step (design: "everything lands on the bar line; SHIFT means now"). The audio
 // interrupt flips it on its step line (core/Landing.h); stopped, it flips here and now.
-void Ui::muteKey() {
-    const int l = ps.sel;
-    Sound& so = sound();
+void Ui::muteLane(int l, bool now) {
+    Sound& so = pj_.sounds[l];
     Str<40> lab;
     lab.add("MUTE OF LANE ").num(l + 1);
     undo_.name(lab.c_str());
@@ -836,7 +849,7 @@ void Ui::muteKey() {
         return;
     }
     const uint8_t n = (uint8_t)(tp_.muteFlips[l] + 1);
-    const core::LandGrid grid = ps.shift ? core::LandGrid::Step : core::LandGrid::Bar;
+    const core::LandGrid grid = now ? core::LandGrid::Step : core::LandGrid::Bar;
     tp_.muteFlips[l] = n;   // (counted first, so the flip is never landed and not yet counted)
     if (!tp_.landings.push(core::Landing{core::LandKind::MuteFlip, grid, (uint8_t)l, 0, n})) {
         tp_.muteFlips[l] = (uint8_t)(n - 1);
@@ -1306,7 +1319,7 @@ void Ui::undoNow(bool again) {
 // the bottom keys
 
 void Ui::pressLayer(int i) {
-    if (ps.mode == Mode::Play) {   // HOME (design L9): a lane key plays its sound and selects the lane; SHIFT + key selects it silently
+    if (PanelState::modePlaysLanes(ps.mode)) {   // (design L9) a lane key plays its sound and selects the lane; SHIFT + key selects it silently
         if (!ps.shift) playLane(i);
         selectLane(i);
         return;
@@ -1404,6 +1417,7 @@ void Ui::layerDown(int i) {
     else press();
     toasts_.pressed();
     if (ps.mode == Mode::Save) return;
+    if (muteDown_ && i < kLanes) { muteUsed_ = true; muteLane(i, muteNow_ || ps.shift); return; }   // M held: that lane's mute; the selected lane stays
     if (handDown_ && i < cap::kHandSlots) { handKey(i); return; }   // HAND held: the hand's cards
     if (fxDown_ && i < kLanes) { throwKey(i); return; }   // FX held: THROW
     if (infoDown_ && i < kLanes) { chordKey(i); return; }   // INFO held: chords
