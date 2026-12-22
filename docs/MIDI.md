@@ -29,8 +29,12 @@ still go to the lanes by their channels, as before (PROJECT > MIDI).
 
 SETUP's CLOCK on `MIDI` (the MIDI IN socket) or `SYNC` (pulses): the steps, the delay and the tempo on screen follow what
 comes in. The song keeps its own tempo: TEMPO still turns that one, and it is what you hear with CLOCK back on `INT`.
+If the other machine stops or its cable comes out, turn CLOCK to `INT`: Folly goes on alone from the step it was on.
 
 ## What MIDI OUT sends
+
+On `INT`, START, STOP and a clock (24 ticks a beat) that stays with the steps through every change of tempo, Ground and song, so a drum machine
+that follows it stays on the beat. Swing is not in the clock. Following a MIDI clock, what comes in is passed on.
 
 A lane sends the notes it plays on its MIDI CH. Lanes that share a channel each send one trigger note, so drums on channel 10 play a drum machine.
 

@@ -524,6 +524,14 @@ target_include_directories(audio_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fir
 target_link_libraries(audio_test PRIVATE fw_dsp)
 target_compile_options(audio_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME audio COMMAND audio_test)
+# Folly beside another machine on a MIDI cable, heard by the bytes: clock out and in, songs, tempos, STOP and CONTINUE, held notes
+get_target_property(_gear_srcs audio_test SOURCES)
+list(REMOVE_ITEM _gear_srcs app/test_audio.cpp)
+add_executable(midi_gear_test app/test_midi_gear.cpp ${_gear_srcs})
+target_include_directories(midi_gear_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_link_libraries(midi_gear_test PRIVATE fw_dsp)
+target_compile_options(midi_gear_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME midi_gear COMMAND midi_gear_test)
 
 # The preset library on the card: the file format, the index, the lazy loading (firmware/src/app/PresetFile.h, Params.cpp).
 
