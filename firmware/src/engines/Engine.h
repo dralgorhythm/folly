@@ -35,7 +35,7 @@ enum class ListenLaw : uint8_t { Add, Steps, Octaves, Scale, Square, Balance };
 struct ListenPoint {
     const char* name;   // nullptr: the point is not there
     uint8_t modes;      // ListenMode bits
-    uint8_t knob[2];    // the parameters it moves (kNoParam: no second one): their capsules show where they are now
+    uint8_t knob[2];  // count-ok: a pair at most (two layers, two bands).  // the parameters it moves (kNoParam: no second one): their capsules show where they are now
     ListenLaw law;
     int16_t by;
 };
