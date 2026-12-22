@@ -294,7 +294,7 @@ int main() {
     canvas = &frame;
     splashBegin();   // until the first frame: nothing waits for it, the rest of the start-up runs on behind it
     bootAt("picture");
-    if (cardOk) board::card.indexSamples(*samples);
+    board::card.indexSamples(*samples);
     bootAt("samples");
     splashStep();
     // the world backdrops: before the sample cache is sized from what SDRAM has left, and never during play

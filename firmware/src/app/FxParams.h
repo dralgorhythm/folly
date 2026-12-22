@@ -80,6 +80,7 @@ enum FxOff : uint8_t { OFF_DELAY, OFF_REVERB, OFF_CHORUS, OFF_DUCK, OFF_PUNCH, k
 static_assert((int)OFF_DELAY == (int)SLOT_DELAY && (int)OFF_REVERB == (int)SLOT_REVERB && (int)OFF_CHORUS == (int)SLOT_CHORUS, "a slot's effect is its own bit");
 constexpr uint8_t kFxOffAll = (1u << kFxOffs) - 1;
 void restFx(FxSettings& fx, uint8_t off);   // those effects as they play switched off: nothing sent in, no dip, PUNCH at its centre. What rings, rings out
+bool fxFrozen(const FxSettings& fx);   // a send slot holds a REVERB on FREEZE
 void defaultFx(FxSettings& fx);
 void sanitizeFx(FxSettings& fx);
 // The model-aware face of DELAY and REVERB (X10): the CHARACTER knob's label is the running model's, its value may be a stop, and a shared
@@ -102,7 +103,8 @@ const int16_t* fxValues(const FxSettings& fx, int view, int part);
 // The comp's ratio list entry as a number (the last, "INF", is 100).
 double compRatio(int index);
 // An effect's value from a file saved before 2026-12-22, as it was heard: COMP's RATIO had three settings under its nine names (2:1, 4:1 and
-// 10:1), its ATTACK stopped at 30 ms and its RELEASE at 100, and ROOM's EARLY could not be heard. `fx`: the file's own, for its MODEL.
+// 10:1), its ATTACK stopped at 30 ms and its RELEASE at 100, ROOM's EARLY could
+// not be heard, and PUNCH's FILTER went on to silence. `fx`: the file's own, for its MODEL.
 int16_t fxFromOld(const FxSettings& fx, core::UnitId unit, int i, int16_t v);
 
 }  // namespace app

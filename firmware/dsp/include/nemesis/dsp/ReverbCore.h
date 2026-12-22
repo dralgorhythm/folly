@@ -417,10 +417,13 @@ namespace nemesis::dsp
 
                 // §7 stereo decorrelation: L and R are driven by DIFFERENT line subsets
                 // (even / odd), not by panning one mono tail.
+                // FIREFORK B17: each side subtracts what it has so far, so its lines alternate in
+                // sign. Added up, both sides held the one mode all the lines share: the tail
+                // narrowed (0.39 alike) and repeated every line's length.
                 if ((i & 1) == 0)
-                    l += s;
+                    l = s - l;
                 else
-                    r += s;
+                    r = s - r;
 
                 Real f = s;
                 if (dampActive_)
@@ -657,7 +660,7 @@ namespace nemesis::dsp
         Real tcGain_ = 1.0;
         bool tcActive_ = false;
         Real inputGain_ = 1.0; // b_i = 1/sqrt(M): an impulse injects unit ENERGY
-        Real tapGain_ = 1.0; // c_i = sqrt(2/M) over half the lines: level-neutral
+        Real tapGain_ = 1.0; // c_i = sqrt(2/M) over half the lines, and kTapLift
 
         // Output-side state.
         Real inLpState_ = 0.0;
