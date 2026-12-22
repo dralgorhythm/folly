@@ -2030,7 +2030,7 @@ static void testLearn() {
                 cc(r, 31, 64);
                 for (const int v : {0, 127}) {
                     cc(r, 31, v);
-                    const int want = v ? samplerMax(page, e) : p.min, now = r.pj->sounds[lane].params[lanePageIndex(page) * kParamsPerPage + e];
+                    const int want = !!v != countsDown(p) ? samplerMax(page, e) : p.min, now = r.pj->sounds[lane].params[lanePageIndex(page) * kParamsPerPage + e];
                     app::Text shown;
                     formatParam(shown, page, e, want, &r.ui->samples());
                     if (now != want) bad += std::string(" ") + p.name + " at " + std::to_string(v) + " is " + std::to_string(now) + ";";

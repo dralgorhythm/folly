@@ -38,13 +38,14 @@ namespace learned {
 // A sample, a wave: a choice from a list on the card, not a knob to sweep
 inline bool picks(const core::ParamDef& d) { return d.show == core::Display::Sample || d.show == core::Display::Bank; }
 // A sampler's values are its pages' (app/Params.h), not a table of the engine registry. False: no knob, or the sample itself.
-inline bool samplerRange(int index, KnobRange& r) {
+inline bool samplerRange(int index, KnobRange& r, bool& down) {
     if (index >= kLanePages * kParamsPerPage) return false;
     const int page = kLanePageIds[index / kParamsPerPage], i = index % kParamsPerPage;
     if (pageDef(page).p[i].unit == Unit::Sample) return false;
     r.lo = (int16_t)pageDef(page).p[i].min;
     r.hi = (int16_t)samplerMax(page, i);
     r.known = r.lo < r.hi;
+    down = countsDown(pageDef(page).p[i]);
     return r.known;
 }
 
@@ -55,6 +56,7 @@ inline bool samplerRange(int index, KnobRange& r) {
 DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, KnobSpot& s) {
     SongKnob k{r.unit, MoveKind::Sound, r.index, r.at};
     KnobRange range;
+    bool down = false;
     const core::ParamDef* d = nullptr;
     switch (r.kind) {
         case KnobRef::Master: s = {&pj.master, 1, lim::kLevel.lo, lim::kLevel.hi}; return true;
@@ -66,7 +68,7 @@ DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, KnobSpot& s
         case KnobRef::Listen: k.kind = MoveKind::Listen; break;
         case KnobRef::Value:
             if (unitIsFx(r.unit)) { k.kind = MoveKind::Fx; break; }   // (what a step can lock is what a controller can have)
-            if (r.unit == core::unit::Sampler) { if (!learned::samplerRange(r.index, range)) return false; break; }
+            if (r.unit == core::unit::Sampler) { if (!learned::samplerRange(r.index, range, down)) return false; break; }
             if (r.unit == core::unit::Colour) k.kind = MoveKind::Colour;
             {
                 int n = 0;
@@ -79,7 +81,7 @@ DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, KnobSpot& s
     }
     s = knobSpot(pj, k, g);
     if (!range.known) range = knobRange(k, engines::paramsOf);
-    s.lo = range.lo, s.hi = range.hi, s.def = d;
+    s.lo = range.lo, s.hi = range.hi, s.def = d, s.down = down;
     return s.at && range.known;
 }
 
@@ -102,6 +104,7 @@ DBOY_COLD inline KnobRef knobAt(Project& pj, int g, uint32_t off) {
 constexpr int kCcTop = 127, kCcMid = 64;   // count-ok: MIDI's
 inline int ccValue(const KnobSpot& s, int cc) {
     if (s.lo == -s.hi) return cc <= kCcMid ? s.lo * (kCcMid - cc) / kCcMid : s.hi * (cc - kCcMid) / (kCcTop - kCcMid);
+    if (s.down) cc = kCcTop - cc;
     if (s.def && !travelsEvenly(*s.def)) return travelAt(*s.def, s.hi, (float)cc / (float)kCcTop);
     return s.lo + ((s.hi - s.lo) * cc + kCcTop / 2) / kCcTop;
 }
