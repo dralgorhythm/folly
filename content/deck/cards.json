@@ -1,6 +1,6 @@
 {
   "about": "The factory deck (design section 6, L15, L16; issue C02). Text and effects; each Starter's brief is the Ground it makes and the kit it deals (C03, tools/starters.py). Ids are stable and append-only. Checked by tools/deck.py.",
-  "suits": {"starter": 12, "dare": 13, "move": 17},
+  "suits": {"starter": 12, "dare": 13, "move": 21},
   "cards": [
     {"id": 1, "key": "S01", "suit": "starter", "name": "Porch Light",
      "line": "Something blinks out in the yard.",
@@ -21,7 +21,7 @@
      "line": "The floor remembers every kick.",
      "plain": "Aftershock on A rolls after each kick. 128 BPM, straight.",
      "brief": {"bpm": 128, "swing": "none", "world_a": "Aftershock", "world_b": null, "energy": "high", "poles": "Glitch + Haunt", "kit": 2, "key": "G", "scale": "MINOR", "progression": {"chords": ["i", "VI", "III", "VII"], "rate": 1}, "level": -5, "bars": 2, "a": {"preset": "Dropped ball", "mischief": 90, "hear": 1},
-               "hand": ["D03", "D13", "M13", "D09"],
+               "hand": ["D03", "D13", "M13", "D09", "M18"],
                "lanes": [
                  {"phrase": "FOUR FLOOR"},
                  {"hits": "....x.......x.......x.......x.yz"},
@@ -35,7 +35,7 @@
      "line": "Eight ropes, one tune, no hurry.",
      "plain": "Ringing on A plays bells and toms. 92 BPM, straight.",
      "brief": {"bpm": 92, "swing": "none", "world_a": "Ringing", "world_b": null, "a": {"preset": "Evensong", "mischief": 16}, "energy": "mid", "poles": "Haunt + Dust", "kit": 3, "key": "E", "scale": "PHRYGIAN", "progression": {"chords": ["i", "II"], "rate": 4, "spread": 1}, "level": 50, "bars": 2,
-               "hand": ["M04", "D05", "M07", "D10"],
+               "hand": ["M04", "D05", "M07", "D10", "M20"],
                "lanes": [
                  {"hits": "x...............x.....x.........", "len": 32},
                  {"hits": "....x.......x..."},
@@ -48,7 +48,7 @@
      "line": "Grains pile up. Then they don't.",
      "plain": "Sandpile on A for perc, Fireflies on B for hats. 116 BPM.",
      "brief": {"bpm": 116, "swing": "light", "world_a": "Sandpile", "world_b": "Fireflies", "energy": "mid", "poles": "Dust + Glitch", "kit": 4, "key": "B", "scale": "MINOR", "progression": {"chords": ["i", "VII", "VI", "VII"], "rate": 1, "wander": 15}, "level": 15, "bars": 2, "a": {"preset": "Scree"}, "b": {"preset": "Flams"},
-               "hand": ["D04", "M05", "M15", "M17"],
+               "hand": ["D04", "M05", "M15", "M17", "M19"],
                "lanes": [
                  {"hits": "X..x......x.....X..x......x..y.."},
                  {"hits": "....x.......x...", "micro": 3},
@@ -105,7 +105,7 @@
      "line": "Everyone's late. Nobody stops.",
      "plain": "Traffic on A drives hats and claps. 132 BPM, straight.",
      "brief": {"bpm": 132, "swing": "none", "world_a": "Traffic", "a": {"preset": "Rush Hour", "mischief": 40}, "world_b": null, "energy": "high", "poles": "Glitch + Haunt", "kit": 8, "key": "D#", "scale": "MINOR", "progression": {"chords": ["VI", "iv", "i", "v"], "rate": 1}, "level": -5, "bars": 2,
-               "hand": ["D06", "D13", "M15", "D10"],
+               "hand": ["D06", "D13", "M15", "D10", "M21"],
                "lanes": [
                  {"hits": "X.....x...X....."},
                  {"hits": "....x.......4...", "world": "A", "channel": 1, "combine": "agree"},
@@ -140,7 +140,7 @@
      "line": "A storm on the left, still air on the right.",
      "plain": "Aftershock on A, Fireflies on B, split across the kit. 124 BPM.",
      "brief": {"bpm": 124, "swing": "none", "world_a": "Aftershock", "world_b": "Fireflies", "energy": "high", "poles": "Glitch + Haunt", "kit": 11, "key": "A#", "scale": "MINOR", "progression": {"chords": ["i", "III", "iv", "VI"], "rate": 1, "stack": 1, "spread": 2, "wander": 20}, "bars": 2, "a": {"preset": "Seismic", "mischief": 90, "hear": 2}, "b": {"preset": "Locked"},
-               "hand": ["D04", "M14", "M16", "D09"],
+               "hand": ["D04", "M14", "M16", "D09", "M21"],
                "lanes": [
                  {"hits": "X..x..x...X..x..X..x..x...X..xyz"},
                  {"phrase": "STUTTER BRK"},
@@ -292,6 +292,23 @@
     {"id": 42, "key": "D13", "suit": "dare", "slot": "when", "name": "Wrong Foot",
      "line": "Seven steps to a four-step dance.",
      "plain": "Sets the selected lane's LENGTH to 7 steps.",
-     "effects": [{"do": "length", "target": "selected", "steps": 7}]}
+     "effects": [{"do": "length", "target": "selected", "steps": 7}]},
+    {"id": 43, "key": "M18", "suit": "move", "slot": "where", "life_bars": 1, "name": "Trapdoor",
+     "line": "The floor opens for one bar. Mind the gap.",
+     "plain": "Mutes the floor lanes (kick, snare) for one bar.",
+     "effects": [{"do": "mute", "target": "floor"}]},
+    {"id": 44, "key": "M19", "suit": "move", "slot": "where", "name": "Let Them In",
+     "line": "All the small sounds walk in at once.",
+     "plain": "Raises LEVEL and DELAY on the motion lanes (hats, perc).",
+     "effects": [{"do": "offset", "target": "motion", "param": "COLOUR.LEVEL", "by": 40},
+                 {"do": "offset", "target": "motion", "param": "COLOUR.DELAY", "by": 300}]},
+    {"id": 45, "key": "M20", "suit": "move", "slot": "where", "life_bars": 2, "name": "Drummers Only",
+     "line": "Everyone with a tune, take two bars off.",
+     "plain": "Mutes the harmony and air lanes for two bars.",
+     "effects": [{"do": "mute", "target": "harmony"}, {"do": "mute", "target": "air"}]},
+    {"id": 46, "key": "M21", "suit": "move", "slot": "when", "name": "Trade Places",
+     "line": "The bass tries the tune. The tune digs in.",
+     "plain": "Swaps the phrases of the lowest and highest phrase lanes.",
+     "effects": [{"do": "swap_phrases"}]}
   ]
 }
