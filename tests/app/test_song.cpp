@@ -408,6 +408,10 @@ static void testSongKit() {
         r.sv.now += 5000;
         r.ui->keyDown(Key::Shift); r.key(Key::SongK); r.ui->keyUp(Key::Shift); r.go(200);
         ok(r.pj->grounds[1].bpm == 90 && r.pj->grounds[9].bpm == 90 && r.home->sounds[0].colour[col::LEVEL] == -50 && r.plays(2), "and does all of it again");
+        r.undo();
+        ok(!r.pj->grounds[1].bpm && !r.pj->grounds[9].bpm && r.home->sounds[0].colour[col::LEVEL] == -30 && r.plays(2), "and back once more");
+        r.stop();
+        ok(r.level(0) == -30, "(the player's own at STOP)");
     }
     {   // UNDO of a card put down while the song's kit was on
         KitRig r; *was = *r.pj;
