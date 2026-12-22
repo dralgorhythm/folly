@@ -36,7 +36,7 @@ class Panel {
     Panel(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : pj_(pj), tp_(tp), lib_(lib),
           clock_(sv), random_(sv), preview_(sv), recorder_(sv), card_(sv), status_(sv), engine_(sv), lights_(sv),
-          browser_(lib, sv, sv), cardSlots_(sv), recSess_(sv, sv), exportSess_(sv), undo_(pj, tp) {}
+          browser_(lib, sv, sv), cardSlots_(sv), recSess_(sv, sv), exportSess_(sv), undo_(pj, tp, sv) {}
     virtual ~Panel() {}
 
     // ---- the shared mutable UI state (cursor, sel, page, shift, the lock, the held key)

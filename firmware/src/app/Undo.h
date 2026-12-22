@@ -11,6 +11,7 @@
 #include "app/Model.h"
 #include "app/Transport.h"
 #include "app/UndoJournal.h"
+#include "app/roles/EngineControl.h"
 
 // UNDO and REDO (design L20; control ergonomics: UNDO that covers every change). No action says what it is about to change: each press or turn opens a
 // gesture (`begin`), and whatever of the project is then found changed is that gesture's. An action only gives its gesture a name (`name`).
@@ -23,7 +24,8 @@
 // gesture, or UNDO itself, finishes what is left first. The audio interrupt writes the project too: Transport::landed (a change the player made, on
 // its line: a gesture of its own) and CardTable::moved (a card's ramp or LIFE: it follows from what came before, and goes back with it). One that
 // comes in the middle of a look joins the gesture looked at, whole: a card and the values it moved are never in two gestures.
-// While TEMP is held, and until its values are home, nothing is compared: what is left then (a setup move, a kept tweak) is one gesture.
+// While the TEMP key is held, and until its values are home, nothing is compared: what is left then (a setup move, a kept tweak) is one gesture.
+// Held by a pedal, the song is compared with the pedal's values at home, kSlice bytes at a time with the audio held: its moves are nobody's gesture.
 //
 // UNDO never touches a file on the card: a save is no gesture, and a deleted song goes back only to a slot that is still empty.
 //
@@ -49,7 +51,7 @@ public:
         Str<cap::kUndoName> name;
     };
 
-    Undo(Project& pj, Transport& tp) : pj_(pj), tp_(tp), gone_(new Project) { start(); }
+    Undo(Project& pj, Transport& tp, EngineControl& engine) : pj_(pj), tp_(tp), engine_(engine), gone_(new Project) { start(); }
     Undo(const Undo&) = delete;
     Undo& operator=(const Undo&) = delete;
 
@@ -135,8 +137,8 @@ public:
     // The project as the last gesture left it (after begin: before this one).
     const Project& before() const { return *reinterpret_cast<const Project*>(shadow_); }
 
-    // TEMP is held, or what it moved is not home yet.
-    bool away() const { return tp_.temp.held || tempPending(tp_.temp) || tp_.temp.gliding; }
+    // The TEMP key is held, or what it moved is not home yet.
+    bool away() const { return tempByHand(tp_.temp) || tempPending(tp_.temp) || tp_.temp.gliding; }
 
     // ---- the card's half
     // The song was saved to a slot. No gesture: the name it got and what the panel keeps of the save stay whatever is undone, and a song deleted
@@ -322,7 +324,11 @@ private:
             seen();
             seenAt_ = stamp();
         }
-        lookOn(budget);
+        if (tp_.temp.held) {   // (a pedal's: held by the key, nothing is looked at)
+            const AudioHold hold(engine_);
+            const PedalHome home(pj_, tp_.temp, tp_.pat < kGrounds ? tp_.pat : 0);
+            lookOn(budget < kSlice ? budget : kSlice);
+        } else lookOn(budget);
         if (stamp() != seenAt_) {   // the interrupt wrote in the middle of it: from the start again, all one gesture
             seen();
             at_ = 0;
@@ -367,6 +373,7 @@ private:
 
     Project& pj_;
     Transport& tp_;
+    EngineControl& engine_;
     Journal j_;
     Tag tag_;                          // the gesture's, given to the journal when a change of it is found
     Str<cap::kUndoName> landing_;

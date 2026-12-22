@@ -443,7 +443,7 @@ void Ui::turn(int enc, int detents) {
         return;
     }
     if (ps.mode == Mode::Save) saveMode_.touch();
-    if (infoDown_ && !temp_.held()) { learnTurn(b[enc], detents, c.label.c_str()); return; }
+    if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], detents, c.label.c_str()); return; }
     if (popover()) undo_.begin(clock_.nowMs(), Undo::kRunPop, Undo::kNoEnd);
     else undo_.begin(clock_.nowMs(), Undo::kRunKnob | (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14
                                          | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18 | (uint32_t)(face() & 3) << 25);   // (a knob still turning is one gesture)
@@ -473,7 +473,7 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
     const auto change = [&] {   // (one lambda: Temp::edit is built once, 1.8 KB of flash)
         if (!bd) {
             if (to) tempPut(pj_, *to, d);
-            else morph_.sweep(pj_, tp_.pat < kGrounds ? tp_.pat : 0, tp_.temp, d);
+            else morph_.sweep(pj_, groundNow(), tp_.temp, engine_, d);
             return;
         }
         if (ps.mode == Mode::Step) stepMode_.touch(*bd);
@@ -482,7 +482,8 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
         for (int l = 0; l < kLanes; ++l)
             if (l != ps.sel && group >> l & 1) { other.arg = (decltype(other.arg))l; apply(other, d); }
     };
-    const Temp::Edit took = temp_.edit(pj_, tp_.pat < kGrounds ? tp_.pat : 0, change);
+    const Temp::Edit took = temp_.edit(pj_, groundNow(), change, !bd && !to);
+    if (temp_.byPedal() && (bd || to)) temp_.eachMoved(pj_, groundNow(), [this](const TempEdit& m) { morph_.drop(pj_, groundNow(), m.off); });   // (the hand's now)
     if (took == Temp::Full) say(Toast::TempFull);
     return took;
 }
@@ -702,7 +703,12 @@ void Ui::keyDown(Key k) {
             return;
         case Key::StepK:
             undo_.name("TEMP");
-            if (morphing_) { morphing_ = false; say(Toast::Temp); dirty(); return; }   // (the pedal's hold goes on under the hand)
+            if (temp_.byPedal()) {   // the pedal's hold goes on under the hand
+                temp_.handTakes(pj_, groundNow(), [this](uint32_t off) { morph_.drop(pj_, groundNow(), off); });
+                say(Toast::Temp);
+                dirty();
+                return;
+            }
             if (!tempPending(tp_.temp)) homeCount_ = 0;
             temp_.press(); say(Toast::Temp); dirty(); return;   // TEMP (design L12): held, the knobs' turns go home when it is let go
         case Key::Rec:
@@ -766,7 +772,7 @@ void Ui::keyUp(Key k) {
     if (k == Key::Clear) clearDown_ = false;
     if (k == Key::Shift) { ps.shift = false; dirty(); }
     if (k == Key::Fill && fillHold_ != FH_NONE) { tp_.fill = 0; postFill(FH_NONE); dirty(); }
-    if (k == Key::StepK && temp_.held() && !morphing_) { morph_.take(pj_, tp_.pat < kGrounds ? tp_.pat : 0, tp_.temp); tempUp(); }
+    if (k == Key::StepK && temp_.byHand()) { morph_.take(pj_, groundNow(), tp_.temp); tempUp(); }
     if (k == Key::Spare && handDown_) { handDown_ = false; dirty(); }
     if (k == Key::Glob && deckDown_) {
         deckDown_ = false;
@@ -1085,7 +1091,7 @@ void Ui::muteLane(int l, bool now) {
 
 // ● is PRINT ("keep", design L14): the selected lane's last pass, as the hit ring kept it, becomes its steps. One undo.
 void Ui::addKey() {
-    if (temp_.held()) {   // TEMP + PRINT keeps the tweak only (design section 6): what TEMP moved stays when it is let go
+    if (temp_.byHand()) {   // TEMP + PRINT keeps the tweak only (design section 6): what TEMP moved stays when it is let go
         homeCount_ = 0;
         say(temp_.keep() ? Toast::TweakKept : Toast::NothingToKeep);
         return;
@@ -1310,7 +1316,6 @@ void Ui::exportSong() {
 // What a project that has just arrived needs
 // The song in memory goes for another (UNDO brings it back as it is, with its Ground): the cards and TEMP leave it first, so none of it reaches the next.
 void Ui::leaveSong() {
-    if (morphing_) { morphing_ = false; tempUp(); }
     morph_.clear();
     settleKitSwap(pj_, tp_, engine_);
     tempEnds(pj_, tp_, engine_);
@@ -1372,7 +1377,7 @@ void Ui::lookUnsaved(uint32_t now) {
 }
 
 void Ui::keepWork(uint32_t now) {
-    const bool open = temp_.held() || tempPending(tp_.temp) || kitPending(tp_.kit) || recSess_.status().state != REC_IDLE;
+    const bool open = temp_.byHand() || tempPending(tp_.temp) || kitPending(tp_.kit) || recSess_.status().state != REC_IDLE;
     if (tp_.playing || open) {
         if (!open) keepPlaying(now);
         keepDue_ = true;
@@ -1506,7 +1511,7 @@ void Ui::deleteSlot() {
 // undo
 
 void Ui::undo(bool again) {
-    if (temp_.held()) { say(Toast::LetGoOfTemp); return; }
+    if (temp_.byHand()) { say(Toast::LetGoOfTemp); return; }
     if (!again && callOff()) return;
     if (kitPending(tp_.kit)) { say(Toast::KitLanding); return; }   // (it would land over the redo)
     if (undo_.away()) { undoDue_ = again ? DueRedo : DueUndo; return; }
@@ -1582,8 +1587,16 @@ void Ui::undoNow(bool again) {
         if (!confirmed(Ask::Song, undo_.undos() * 2 + again, again ? Toast::RedoAgainStops : Toast::UndoAgainStops, t.name.c_str())) return;
         stop();
     }
-    if (song) engine_.quiet();
-    const uint32_t later = idleGrounds();
+    if (song) {
+        engine_.quiet();
+        morph_.clear();   // (as a load does)
+        if (temp_.byPedal()) tempEnds(pj_, tp_, engine_);
+    }
+    temp_.theirs(pj_, groundNow(), [this](uint32_t off) { morph_.drop(pj_, groundNow(), off); });
+    uint32_t later = idleGrounds();
+    if (temp_.byPedal())   // (a Ground it still holds a value on goes back with the first part)
+        for (int i = 0; i < tp_.temp.n; ++i)
+            if (const uint32_t g = (tp_.temp.e[i].off - (uint32_t)offsetof(Project, grounds)) / (uint32_t)sizeof(Ground); g < (uint32_t)kGrounds) later &= ~(1u << g);
     if (t.kind == Undo::Kind::Delete && !card_.saveSlot(t.slot, undo_.gone())) {   // the only copy there is: it can be tried again
         say(card_.cardProblem() != Toast::None ? card_.cardProblem() : Toast::NotUndone);
         return;
@@ -1597,8 +1610,11 @@ void Ui::undoNow(bool again) {
     {
         const AudioHold hold(engine_);   // (the audio interrupt sees all of it as it was, or as it is)
         if (!undo_.still()) { undoDue_ = again ? DueRedo : DueUndo; return; }   // (something landed since it was compared: once more, next pass)
-        if (again) undo_.redo(later);
-        else undo_.undo(later);
+        {
+            const PedalHome home(pj_, tp_.temp, groundNow());
+            if (again) undo_.redo(later);
+            else undo_.undo(later);
+        }
         if (song) landingsGone(tp_);
         tp_.reread = (1u << kLanes) - 1;   // (the step before read each lane's next step as it was, #456)
     }
@@ -1625,6 +1641,7 @@ void Ui::undoNow(bool again) {
     if (undo_.beside.slot >= 0 && !cardSlots_.has((int)undo_.beside.slot)) undo_.beside.slot = kNoSlot;   // an undo can lead to a slot that has since gone
     undo_.settled();
     toldLane(t, again, before);
+    if (temp_.byPedal()) morphTo(morphAt_);   // (from the homes as they are now)
     dirty();
 }
 

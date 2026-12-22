@@ -197,6 +197,25 @@ static void testTake() {
             to(r, 38); ok(r.tp.songPlaying && laneMuted(*r.pj, r.tp, 2), "it plays back as a song");
             to(r, 72); ok(r.tp.pat == 1 && !laneMuted(*r.pj, r.tp, 2), "its Grounds and its mutes");
         }
+        {   // a MORPH pedal left half way stops none of it, and its moves are not the song's (audit 1222, late features 2)
+            Rig r; empty(r);
+            const auto pedal = [&](int v) { r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)midi::ControlMap::kMorphCC, (uint8_t)v}); r.ui->midiKnobs(); };
+            r.ui->keyDown(Key::StepK); for (int e = 0; e < 8; ++e) r.ui->turn(e, 6); r.ui->keyUp(Key::StepK);
+            r.run(1); r.ui->tick();
+            const Sound sound = r.pj->sounds[r.ui->sel()];
+            rec(r);
+            pedal(64);
+            ok(r.ui->tempHeld(), "the pedal has the hold");
+            to(r, 36);
+            mute(r, 2);
+            to(r, 60);
+            r.key(Key::Stop); r.run(1); r.ui->tick();
+            ok(slots(*r.pj) == "G1x2 " && has(r.toast(), "SONG MADE"), "STOP with the pedal down: the song is there: " + slots(*r.pj) + r.toast());
+            pedal(0);
+            ok(!memcmp(&sound, &r.pj->sounds[r.ui->sel()], sizeof(Sound)), "and its sounds are at home");
+            r.key(Key::SongK);
+            ok(!r.pj->rowLen, "one UNDO takes the take");
+        }
         {   // a STOP just after the wrap; REC off lets the Ground play on; a loaded project gets nothing of it
             Rig r; empty(r);
             rec(r);
