@@ -212,7 +212,7 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
     static_assert(sizeof(kLeft) == sizeof(kRight), "two blocks of the same shape");
     constexpr int kCols = 3, kCellW = 124, kCellH = 56, kPitchX = 132, kPitchY = 62, kTop = 64;
     const Place pl = ui.place();
-    const Where here = pl == Place::Home ? Where::Home : pl == Place::Step ? Where::Step : pl == Place::Info && ui.face() == 0 ? Where::Harmony : Where::Any;
+    const Where here = pl == Place::Home ? Where::Home : pl == Place::Step ? Where::Step : pl == Place::Info && ui.face() == 0 ? Where::Harmony : pl == Place::Deck ? Where::Deck : Where::Any;
     cv.fill(0, kTop - 4, kWidth, kPillY - kTop, kScreenBg, 235);
     const Key* const blocks[] = {kLeft, kRight};
     const int x0s[] = {48, kWidth - 48 - (kCols - 1) * kPitchX - kCellW};
