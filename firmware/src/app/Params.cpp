@@ -143,17 +143,18 @@ struct EnginePreset {
     const char* const* name;   // the engine table's own (pointers, so this table is constant data)
     const int16_t* v;          // the engine's values, all of its nParams
     int16_t trim;              // its loudness match, 0.1 dB (tools/card_levels.py measures it against the role's target)
+    uint8_t place[2];          // count-ok: bright and length (tools/sound_places.py)
 };
-#define ROW(ns, u, i, role, trim) {core::unit::u, Role::role, &engines::ns::kPresets[i].name, engines::ns::kPresets[i].v, trim}
+#define ROW(ns, u, i, role, trim, bright, length) {core::unit::u, Role::role, &engines::ns::kPresets[i].name, engines::ns::kPresets[i].v, trim, {bright, length}}
 const EnginePreset kEnginePresets[] = {
-    ROW(drum, Drum, 0, Kick, -110), ROW(drum, Drum, 1, Snare, -130), ROW(drum, Drum, 2, Snare, -120), ROW(drum, Drum, 3, Tom, -140), // KICK SNARE CLAP TOM
-    ROW(metal, Metal, 0, Hat, -200), ROW(metal, Metal, 1, Hat, -280), ROW(metal, Metal, 2, Ride, -340), ROW(metal, Metal, 3, Perc, -255), // CLOSED HAT OPEN HAT CYMBAL COWBELL
-    ROW(metal, Metal, 4, Perc, -240), // BELL
-    ROW(fm, Fm, 0, Lead, -245), ROW(fm, Fm, 1, Bass, -35), ROW(fm, Fm, 2, Lead, -185), ROW(fm, Fm, 3, Chord, -235), // BELL BASS PLUCK CHORD
-    ROW(modal, Modal, 0, Tom, -5), ROW(modal, Modal, 1, Perc, -195), ROW(modal, Modal, 2, Perc, -200), ROW(modal, Modal, 3, Lead, -205), // TOM CONGA WOOD MARIMBA
-    ROW(modal, Modal, 4, Lead, -145), // BELL
-    ROW(string, String, 0, Lead, -165), ROW(string, String, 1, Bass, -50), ROW(string, String, 2, Lead, -160), ROW(string, String, 3, Lead, -125), // PLUCK BASS PIPE MUTE
-    ROW(grain, Grain, 0, Pad, -280), ROW(grain, Grain, 1, Pad, -295), ROW(grain, Grain, 2, Perc, -205), ROW(grain, Grain, 3, Perc, -245), // FROST HAZE STUTTER GRAVEL
+    ROW(drum, Drum, 0, Kick, -110, 65, 86), ROW(drum, Drum, 1, Snare, -130, 163, 69), ROW(drum, Drum, 2, Snare, -120, 157, 91), ROW(drum, Drum, 3, Tom, -140, 46, 108), // KICK SNARE CLAP TOM
+    ROW(metal, Metal, 0, Hat, -200, 216, 90), ROW(metal, Metal, 1, Hat, -280, 217, 166), ROW(metal, Metal, 2, Ride, -340, 207, 188), ROW(metal, Metal, 3, Perc, -255, 126, 130), // CLOSED HAT OPEN HAT CYMBAL COWBELL
+    ROW(metal, Metal, 4, Perc, -240, 150, 192), // BELL
+    ROW(fm, Fm, 0, Lead, -245, 178, 197), ROW(fm, Fm, 1, Bass, -35, 52, 95), ROW(fm, Fm, 2, Lead, -185, 155, 127), ROW(fm, Fm, 3, Chord, -235, 104, 157), // BELL BASS PLUCK CHORD
+    ROW(modal, Modal, 0, Tom, -5, 65, 82), ROW(modal, Modal, 1, Perc, -195, 93, 110), ROW(modal, Modal, 2, Perc, -200, 140, 80), ROW(modal, Modal, 3, Lead, -205, 110, 174), // TOM CONGA WOOD MARIMBA
+    ROW(modal, Modal, 4, Lead, -145, 145, 187), // BELL
+    ROW(string, String, 0, Lead, -165, 140, 190), ROW(string, String, 1, Bass, -50, 109, 186), ROW(string, String, 2, Lead, -160, 120, 136), ROW(string, String, 3, Lead, -125, 115, 112), // PLUCK BASS PIPE MUTE
+    ROW(grain, Grain, 0, Pad, -280, 195, 156), ROW(grain, Grain, 1, Pad, -295, 102, 141), ROW(grain, Grain, 2, Perc, -205, 86, 114), ROW(grain, Grain, 3, Perc, -245, 181, 159), // FROST HAZE STUTTER GRAVEL
 };
 #undef ROW
 constexpr int kEngineRows = (int)(sizeof kEnginePresets / sizeof kEnginePresets[0]);
@@ -272,6 +273,13 @@ int presetRole(int id) {
     const int k = listFind(id);
     return k < 0 ? (int)Role::None : gList[k].role;
 }
+static int placeOf(int id, int which) {
+    if (const EnginePreset* r = builtinRow(id)) return r->place[which];
+    const int k = id < 0 ? -1 : listFind(id);
+    return k < 0 ? 0 : gList[k].place[which];
+}
+int presetBright(int id) { return placeOf(id, 0); }
+int presetLength(int id) { return placeOf(id, 1); }
 int presetVoices(int id) {
     if (builtin(id)) return 0;
     const int k = listFind(id);
@@ -332,6 +340,7 @@ bool presetLoad(int id) {
     gList[k].voices = rec.voices;
     gList[k].bank[0] = rec.bank[0];
     gList[k].bank[1] = rec.bank[1];
+    memcpy(gList[k].place, rec.place, sizeof rec.place);
     memcpy(gList[k].name, rec.name, sizeof(gList[k].name));
     findSample(rec);
     cacheStore(rec);
@@ -368,6 +377,7 @@ static int listAdd(const PresetRecord& r, const char* file, bool force) {
     x.voices = r.voices;
     x.bank[0] = r.bank[0];
     x.bank[1] = r.bank[1];
+    memcpy(x.place, r.place, sizeof x.place);
     memcpy(x.name, r.name, sizeof(x.name));
     strncpy(x.file, file, kPresetFileMax);
     int pos = gListN;

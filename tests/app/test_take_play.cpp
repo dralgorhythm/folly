@@ -5,6 +5,7 @@
 #include "TakeRig.h"
 #include "app/Performers.h"
 #include "app/Starters.h"
+#include "app/Deck.h"
 
 using namespace takerig;
 

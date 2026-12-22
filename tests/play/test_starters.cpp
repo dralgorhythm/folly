@@ -20,6 +20,7 @@
 #include "app/Transport.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
+#include "app/Deck.h"
 
 namespace {
 

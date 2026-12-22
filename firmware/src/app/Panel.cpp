@@ -7,6 +7,7 @@
 #include "app/PhraseBank.h"
 #include "app/MidiMap.h"
 #include "app/Slicer.h"
+#include "app/Toasts.h"
 #include "app/WaveLib.h"
 #include "audio/Sounds.h"
 #include "engines/ColourParams.h"
@@ -330,5 +331,8 @@ bool Panel::shownLoop(uint32_t& start, uint32_t& end, double& fade, double& lap,
     lap = rev ? ((double)it.length - 1.0 - r.fade < r.end ? (double)it.length - 1.0 - r.fade : r.end) - r.start : r.end - (r.start > r.fade ? r.start : r.fade);
     return true;
 }
+
+Toast Panel::lockRefusal(const Ground& g, int pos) { return findLocks(g, pos, nullptr) >= kLocksPerStep ? Toast::StepLocksFull : Toast::PatternLocksFull; }
+Toast Panel::cardFailure() { return cardOr(Toast::CardWriteFailed); }
 
 }  // namespace app

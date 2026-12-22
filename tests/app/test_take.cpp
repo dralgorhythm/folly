@@ -4,6 +4,7 @@
 #include "app/ProjectFile.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
+#include "app/Deck.h"
 
 using namespace app;
 using namespace laneed;

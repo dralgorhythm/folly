@@ -1,7 +1,7 @@
 #pragma once
 #include <stdint.h>
 
-#include "app/Toasts.h"
+#include "app/Toast.h"
 
 // What the song needs from the card while it plays, a few ms a main-loop pass: its samples, PRISM's wave banks, and the sample someone asked to hear.
 namespace board {

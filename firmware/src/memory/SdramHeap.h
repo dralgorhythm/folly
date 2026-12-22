@@ -18,6 +18,9 @@
 // It is cached (memory/Mpu.h), and a miss is a line fill over the 16-bit FMC bus: state touched every sample belongs in DTCM (docs/HARDWARE_AUDIT.md).
 namespace memory {
 
+constexpr uintptr_t kSdram = 0xC0000000u;
+constexpr size_t kSdramBytes = 16u * 1024u * 1024u;
+
 void sdramHeapEnable();               // call after Sdram_Initialize()
 size_t sdramHeapBytesUsed();
 size_t sdramHeapBytesFree();

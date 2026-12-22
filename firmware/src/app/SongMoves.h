@@ -151,7 +151,7 @@ inline void movesCut(MoveList& l, int from, int to) {   // moves from..to-1 go
     if (to <= from) return;
     memmove((void*)&l.v[from], &l.v[to], sizeof(SongMove) * (size_t)(l.n - to));
     l.n = (uint16_t)(l.n - (to - from));
-    memset((void*)&l.v[l.n], 0, sizeof(SongMove) * (size_t)(to - from));
+    std::fill(l.v + l.n, l.v + l.n + (to - from), SongMove());
 }
 // In its place; one of the same knob on the same step gives way. False: no room.
 inline bool moveSet(MoveList& l, const SongMove& m) {
@@ -216,7 +216,7 @@ DBOY_COLD inline void sanitizeMoves(Project& pj, ParamsOf paramsOf) {
         }
         k = n;
     }
-    memset((void*)&l.v[k], 0, sizeof(SongMove) * (size_t)(cap::kSongMoves - k));
+    std::fill(l.v + k, l.v + cap::kSongMoves, SongMove());
     l.n = (uint16_t)k;
 }
 

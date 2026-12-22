@@ -9,10 +9,12 @@
 #include "app/KeyMap.h"
 #include "app/KitSwap.h"
 #include "app/Learned.h"
+#include "app/LedRules.h"
 #include "app/Row.h"
 #include "app/RowEdit.h"
 #include "app/modes/Views.h"
 #include "midi/ControlMap.h"
+#include "app/Deck.h"
 
 namespace {
 
@@ -190,6 +192,31 @@ void readPanel() {
     const int fast = atoi(r.turn("TEMPO", 1).c_str());
     r.is(fast - from > slow - from, "with it a knob takes bigger steps: " + std::to_string(slow - from) + ", " + std::to_string(fast - from));
     r.letGo("SHIFT");
+    r.at("Each lane key glows in its lane's colour");
+    {
+        const auto view = [&] { return leds::ledView(*r.ui, r.sv.now); };
+        r.press("HOME");
+        r.hold("DECK"); r.is(leds::laneQuestion(view()) == std::string("WHICH GROUNDS"), "DECK held, the lane keys show the Grounds"); r.letGo("DECK");
+        r.hold("FX"); r.lane(3); r.lane(3); r.is(leds::laneKeys(view()) == 1u << 2, "FX held, they show the lane thrown"); r.lane(3); r.letGo("FX");
+    }
+    r.at("The bar on the left of the panel is the volume");
+    {
+        const auto bar = [&](bool waits) {   // the top light, seen over two blinks
+            bool on = false, off = false;
+            for (int k = 0; k < 4; ++k) { r.wait(leds::kFastMs / 2); const leds::LedView v = leds::ledView(*r.ui, r.sv.now); ((leds::rightBar(v) >> (leds::kBarSegs - 1) & 1) ? on : off) = true; }
+            return waits ? on && off : !on || !off;
+        };
+        r.press("PLAY"); r.wait(700);
+        r.hold("MUTE"); r.lane(2); r.letGo("MUTE");
+        r.is(r.ui->waiting().mutes && bar(true), "the top light blinks while a mute waits");
+        r.wait(2600);
+        r.is(!r.ui->waiting().mutes && r.tp.landedAtMs, "it landed");
+        r.press("REC");
+        const leds::LedView v = leds::ledView(*r.ui, r.sv.now);
+        r.is(v.rec && leds::rightBar(v) == (uint16_t)(~leds::clockBar(v.shownStep, v.energy, v.ms) & ((1u << leds::kBarSegs) - 1u)), "REC on turns the bar inside out");
+        r.press("REC");
+        r.press("STOP");
+    }
 }
 
 void readPlayIt() {

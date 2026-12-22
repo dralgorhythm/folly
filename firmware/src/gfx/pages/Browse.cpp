@@ -79,8 +79,8 @@ void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         cv.text(F::kMono400_16, kWidth / 2, 334, sub.c_str(), kDim, Align::Center, kLs04);
         if (!s.tag.empty()) {
             const int tw = Canvas::measure(F::kDisplay600_16, s.tag.c_str(), kLs06) + 20;
-            cv.fill(kBigX + kBig - tw + 8, kBigY - 10, tw, 26, s.on ? kGood : acc, 255, 3);
-            cv.text(F::kDisplay600_16, kBigX + kBig - tw / 2 + 8, kBigY - 8, s.tag.c_str(), kDark, Align::Center, kLs06);
+            cv.fill(kBigX + kBig - tw + 8, kBigY - 2, tw, 26, s.on ? kGood : acc, 255, 3);
+            cv.text(F::kDisplay600_16, kBigX + kBig - tw / 2 + 8, kBigY, s.tag.c_str(), kDark, Align::Center, kLs06);
         }
     }
     if (n <= 0) {   // never a blank page: what is missing, and the knob that helps

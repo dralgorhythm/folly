@@ -98,6 +98,7 @@ class Canvas {
     size_t used() const { return len_; }
 
    private:
+    friend struct TextFit;   // tests/app/TextFit.h reads the list: which texts collide, are covered or leave their box
     enum class Op : uint8_t { Nop, Fill, Stroke, Text, Curve, Clip, Hatch, Columns, Picture, Specks, Figure };
     struct Cmd {
         Op op;

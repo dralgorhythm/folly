@@ -43,7 +43,7 @@ static void drawLaneStrip(Canvas& cv, const Ui& ui, const TransportView& tp, int
 // keyboard on its side at the left holds the picked step's notes down. The knobs have the picked step's numbers.
 static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, int energy, uint32_t lc, uint32_t acc, int ph) {
     constexpr int kCols = 8, kColX = 110, kPitch = 104, kColW = 98;   // eight steps a page
-    constexpr int kChipY = 134, kChipH = 28, kTop = 166, kBot = 384, kFootY = 386, kKeyX = 60, kKeyW = 42;
+    constexpr int kChipY = 134, kChipH = 28, kTop = 166, kBot = 384, kFootY = 386, kKeyX = 60, kKeyW = 42, kFootW = kColW - 8;
     const LaneHead& ln = ui.lane();
     const Ground& g = ui.pattern();
     const Project& pj = ui.project();
@@ -160,22 +160,27 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, int ene
                 if (out || !always) cv.stroke(hx, y, w, h, 2, out ? mix(lc, kScreenBg, 110) : lc, true, 255, 3);
             }
         }
-        // why it may not sound: when it plays, over the note (under it where there is no room); its chance there too, or beside the note when both
-        constexpr int kLineH = 20, kChanceW = 40;
-        const int over = top - 2 - kLineH, y0 = over >= kTop ? over : top + h + 2, tx = x > kColX ? x + 4 : kColX + 4;
-        const bool when = st.c.cond != COND_ALWAYS;
-        if (when) {
-            Text t;
-            condName(t, st.c.cond);
-            cv.text(F::kMono400_16, tx, y0, t.c_str(), out ? kDim : kInk);
-        }
-        if (st.c.prob < 100) {
-            const int end = x + (hits - 1) * each + w;
-            Text t;
-            t.num(st.c.prob).ch('%');
-            if (!when) cv.text(F::kMono400_16, tx, y0, t.c_str(), out ? kDim : kInk);
-            else if (end + kChanceW <= line + kPitch) cv.text(F::kMono400_16, end + 4, top + h / 2 - kLineH / 2, t.c_str(), out ? kDim : kInk);
-            else cv.text(F::kMono400_16, tx, y0 == over ? top + h + 2 : y0 + kLineH, t.c_str(), out ? kDim : kInk);
+    }
+    // why a step may not sound: when it plays and its chance, a line each over the note (under it where there is no room), on a plate inside its own
+    // column, over any note that rings across
+    for (int c = 0; c < kCols && s0 + c < ln.len; ++c) {
+        const StepView st = stepView(g, li, s0 + c, tp.fill, smp);
+        const bool when = st.c.cond != COND_ALWAYS, may = st.c.prob < 100;
+        if (!st.on || (!when && !may)) continue;
+        constexpr int kLineH = 18, kPlate = 4;
+        const int n = notesOf(st, notes), loud = 6 + st.c.vel * 18 / 127, h = n > 1 ? loud * 2 / 3 : loud, top = noteY(notes[n - 1]) - h / 2, foot = noteY(notes[0]) + h / 2;
+        const int tall = (when + may) * kLineH + 2, over = top - 3 - tall, under = foot + 3;
+        int y = over >= kTop ? over : under + tall <= kBot ? under : kBot - tall;
+        const bool out = !heard || belowWindow(st.c, energy) || aboveWindow(st.c, energy) || !condPlays(st.c.cond, energy);
+        Text says[2];   // count-ok: when, and how likely
+        if (when) condName(says[0], st.c.cond);
+        if (may) says[1].num(st.c.prob).ch('%');
+        const int x = kColX + c * kPitch + 8, w0 = Canvas::measure(F::kMono400_16, says[0].c_str()), w1 = Canvas::measure(F::kMono400_16, says[1].c_str());
+        cv.fill(x - kPlate, y, (w0 > w1 ? w0 : w1) + 2 * kPlate, tall, kScreenBg, 210, 3);
+        for (const Text& t : says) {
+            if (t.empty()) continue;
+            cv.text(F::kMono400_16, x, y - 1, t.c_str(), out ? kDim : kInk);
+            y += kLineH;
         }
     }
     cv.popClip();
@@ -188,11 +193,16 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, int ene
             if (smp && st.smpOwn >= 0 && st.smpOwn < lib.count) t.add(lib.items[st.smpOwn].name);
             else if (smp) t.sgn(st.c.note);
             else {
+                Text note, chord;
+                if (stepPitch(pj, ln, st.c.note) >= 0) noteName(note, stepPitch(pj, ln, st.c.note)); else note.sgn(st.c.note);
+                if (st.chord) chord.ch(' ').add(kChords[st.chord].name);
+                const auto fits = [&](const Text& more) { return Canvas::measure(F::kDisplay600_16, t.c_str()) + Canvas::measure(F::kDisplay600_16, more.c_str()) <= kFootW; };
                 if (!stepDegree(pj, ln, st.c.note, t)) t.clear(); else t.ch(' ');
-                if (stepPitch(pj, ln, st.c.note) >= 0) noteName(t, stepPitch(pj, ln, st.c.note)); else t.sgn(st.c.note);
-                if (st.chord) t.ch(' ').add(kChords[st.chord].name);
+                if (!fits(note)) t.clear();   // what there is room for, its note first
+                t.add(note.c_str());
+                if (fits(chord)) t.add(chord.c_str());
             }
-            cv.text(F::kMono400_16, x + kColW / 2, kFootY, t.c_str(), i == ui.cursor() ? kInk : kCellText, Align::Center, 0, kColW);
+            fitText(cv, x + kColW / 2, kFootY, kFootW, t.c_str(), i == ui.cursor() ? kInk : kCellText, Align::Center);
         }
         if (i == ui.cursor()) cv.stroke(x - 4, kChipY - 4, kColW + 8, kFootY + 21 - kChipY + 6, 3, kWhite, false, 255, 8);
         if (ui.lockOpen() && ui.lockLane() == li && ui.lockIdx() == i) cv.stroke(x - 5, kChipY - 5, kColW + 10, kFootY + 21 - kChipY + 8, 3, kLock, true, 255, 9);
@@ -227,20 +237,20 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     else if (smp) { if (ui.stepSub() == 1) t.add("EDITING STEP ").num(ui.cursor() + 1); }
     else if (ln.arp.mode) t.add("ARP ").add(kArpModes[ln.arp.mode]).add(" x").num(kArpRates[ln.arp.rate]).add(" OCT").num(ln.arp.oct);
     else t.add("ARP OFF");
-    x += cv.text(F::kDisplay600_16, x, 105, t.c_str(), kDim, Align::Left, kLs04) + 14;
     static const char* const kTabsSynth[] = {"STEPS", "TRACKER", "CHORD + ARP"};   // the faces, in the arrows' order (Views.cpp)
     static const char* const kTabsSmp[] = {"STEPS", "TRACKER", "SAMPLES"};
     const char* const* tabs = smp ? kTabsSmp : kTabsSynth;
     Str<16> pg;
     pg.add("PAGE ").num(ui.stepPage() + 1).ch('/').num(pages);
     const int pageX = 936 - tabsWidth(tabs, 3) - 14;
+    const int need = smp || ln.arp.mode ? 1 : kChords[cur.chord].count, have = pj.sounds[li].voices;
+    Text w;
+    if (need > have) w.add("CHORD ").num(need).add(" NOTES > ").num(have).add(" VOICES");
+    const auto wide = [](const char* s) { return Canvas::measure(F::kDisplay600_16, s, kLs04) + 14; };
+    if (w.empty() || x + wide(t.c_str()) + wide(w.c_str()) <= pageX - wide(pg.c_str()) + 14)   // (the warning comes first)
+        x += cv.text(F::kDisplay600_16, x, 105, t.c_str(), kDim, Align::Left, kLs04) + 14;
+    if (!w.empty()) x += cv.text(F::kDisplay600_16, x, 105, w.c_str(), kWarn, Align::Left, kLs04) + 14;
     if (!smp) {
-        const int need = ln.arp.mode ? 1 : kChords[cur.chord].count, have = pj.sounds[li].voices;
-        if (need > have) {
-            Text w;
-            w.add("CHORD ").num(need).add(" NOTES > ").num(have).add(" VOICES");
-            x += cv.text(F::kDisplay600_16, x, 105, w.c_str(), kWarn, Align::Left, kLs04) + 14;
-        }
         if (pj.scale > 0) {
             Text k;
             k.add("KEY ").add(kNoteNames[pj.key]).ch(' ').add(kScales[pj.scale].name);
@@ -260,7 +270,8 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     if (smp) { Row r[kRows] = {RStep, RSample, RNote, RVel, RProb}; for (int i = 0; i < kRows; ++i) rows[i] = r[i]; }
     else { Row r[kRows] = {RStep, RNote, RChord, RInv, RVoicing}; for (int i = 0; i < kRows; ++i) rows[i] = r[i]; }
     static const char* const kRowNames[] = {"STEP", "NOTE", "VEL", "PROB", "SAMPLE", "CHORD", "INV", "VOICING"};
-    int ry = 138;
+    constexpr int kRowGap = 5;
+    int ry = 136;
     for (int r = 0; r < kRows; ++r) {
         bool tall = false;
         for (int c = 0; c < kCols; ++c) {
@@ -354,9 +365,10 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
             }
             (void)sm;
             // a small text that does not fit wraps at its space (the sample names): two lines
+            constexpr int kInCell = 88, kLineH = 18;   // the room a cell's 98 px leave, and from one of the two lines to the other
             int lines[3] = {1, 1, 1};   // count-ok: a line count an item
             for (int k = 0; k < ni; ++k)
-                if (it[k].kind == Item::Small && Canvas::measure(*small, it[k].text.c_str()) > 98) lines[k] = 2;
+                if (it[k].kind == Item::Small && Canvas::measure(*small, it[k].text.c_str()) > kInCell) lines[k] = 2;
             int total = 0;
             for (int k = 0; k < ni; ++k) total += itemH(it[k]) * lines[k] + (k ? 7 : 0);
             int iy = y + (h - total) / 2;
@@ -364,7 +376,11 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
                 const Item& m = it[k];
                 const int ccx = cx + 49;
                 switch (m.kind) {
-                    case Item::Big: cv.text(*big, ccx, iy - (big->lineHeight() - 22) / 2, m.text.c_str(), fg, Align::Center); break;
+                    case Item::Big: {
+                        const Font& face = Canvas::measure(*big, m.text.c_str()) <= kInCell ? *big : F::kDisplay600_16;
+                        cv.text(face, ccx, iy - (face.lineHeight() - 22) / 2, m.text.c_str(), fg, Align::Center, 0, kInCell);
+                        break;
+                    }
                     case Item::Note:
                         cv.text(F::kMono600_18, ccx, iy - (F::kMono600_18.lineHeight() - 16) / 2, m.text.c_str(), fg, Align::Center, 0, 0, kOpacity75);
                         break;
@@ -376,8 +392,8 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
                             while (*sp && *sp != ' ') a.ch(*sp++);
                             if (*sp) ++sp;
                             b.add(sp);
-                            cv.text(*small, ccx, oy, a.c_str(), fg, Align::Center);
-                            cv.text(*small, ccx, oy + 16, b.c_str(), fg, Align::Center);
+                            fitText(cv, ccx, oy - 1, kInCell, a.c_str(), fg, Align::Center);
+                            fitText(cv, ccx, oy - 1 + kLineH, kInCell, b.c_str(), fg, Align::Center);
                         } else {
                             cv.text(*small, ccx, oy, m.text.c_str(), fg, Align::Center);
                         }
@@ -399,6 +415,7 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
                         }
                         int bw[3], tw = 0;   // count-ok: the same three badges
                         for (int q = 0; q < np; ++q) { bw[q] = Canvas::measure(F::kDisplay600_16, parts[q]) + (q == 0 && m.lockBadge && on0 ? 6 : 0); tw += bw[q] + (q ? 8 : 0); }
+                        while (np > 1 && tw > kInCell) tw -= bw[--np] + 8;   // (its chord or sample has a row of its own)
                         int bx = ccx - tw / 2;
                         for (int q = 0; q < np; ++q) {
                             if (q == 0 && m.lockBadge) {
@@ -427,10 +444,10 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
             if (exists && i == ui.cursor()) cv.stroke(cx - 4, y - 4, 106, h + 8, 3, kWhite, false, 255, 8);
             if (exists && ui.lockOpen() && ui.lockLane() == ui.sel() && ui.lockIdx() == i) cv.stroke(cx - 5, y - 5, 108, h + 10, 3, kLock, true, 255, 9);
         }
-        ry += rowH + 6;
+        ry += rowH + kRowGap;
     }
     // the whole lane under the grid, only when the rows leave room for it
-    const int stripY = ry - 6 + 8 + 4;
+    const int stripY = ry - kRowGap + 8 + 4;
     if (kMainTop + kMainH - 14 - stripY >= 14) drawLaneStrip(cv, ui, tp, stripY, lc, acc, ph);
 }
 

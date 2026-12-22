@@ -303,7 +303,8 @@ void Sequencer::process(int frames, uint32_t nowMs) {
 #endif
     const uint64_t end = clock_ + (uint64_t)frames;
     soundsLanded_ = false;
-    if (tp_.live.waiting()) { lastMs_ = nowMs; playLive(frames); }   // (before the steps: a tap and a step on one sample keep that order)
+    lastMs_ = nowMs;
+    if (tp_.live.waiting()) playLive(frames);   // (before the steps: a tap and a step on one sample keep that order)
     tp_.due.take(tp_.landings);   // (a change posted in this block can land on a step in it)
     if (tp_.due.waiting()) tempEarly(end);
     if (performers_.gliding()) performers_.glide(clock_);
@@ -900,6 +901,7 @@ DBOY_COLD void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
     tp_.due.land(place, all, [&](const core::Landing& l) {
         if (l.flags & core::kLandRec) take(t, l);
         else landOne(t, l);
+        if (!all && canCallOff(l.kind)) tp_.landedAtMs = lastMs_;
     });
 }
 #pragma GCC diagnostic push
@@ -1128,8 +1130,7 @@ void Sequencer::pushFxLocks(int li, int part, const Lock* locks, int n, core::Ti
     if (n <= 0 || !q_.room(2)) return;   // (the pair or neither: a set without its release would hold on)
     // it takes hold at `here` (its step's line, or its note when that is earlier) and lets go at `until`, where the next step starts (the tick
     // clock swings both)
-    Ev f;
-    memset(&f, 0, sizeof(f));
+    Ev f{};
     f.fx = 1;
     f.pos = f.from = here;
     f.rule = OnStep;
@@ -1288,6 +1289,7 @@ DBOY_COLD bool Sequencer::patternEnd() {
         tp_.pat = (uint8_t)tp_.nextPat;
         tp_.nextPat = -1;
         tp_.patChanges = tp_.patChanges + 1;
+        tp_.landedAtMs = lastMs_;
     }
     if (tp_.draft.on) draftNext();
     return true;
@@ -1344,9 +1346,7 @@ void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::T
         const bool plays = lh.combine == COMB_AGREE ? stepOn : lh.combine == COMB_STEPS_SILENCE ? !stepOn : true;   // WORLD and BOTH: always
         if (!plays) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::Combine); continue; }
         const bool smp = laneSampler(li);
-        Ev e;
-        memset(&e, 0, sizeof(e));
-        e.note.ahead = NoteStart::kNoAhead;   // (0 would name the sink's first lock set: a world hit carries none)
+        Ev e{};
         e.pos = e.from = posOf(at);
         e.rule = Near;
         e.start = true;

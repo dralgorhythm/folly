@@ -34,6 +34,7 @@ using art::kPx;
 constexpr uint32_t kInk = 0xf0e8d8, kDim = 0x9a8d7c, kRule = 0x241e19, kOff = 0x4f463c, kHot = 0xfff6e6;
 constexpr uint32_t kTwo = 0x5cb8b0, kSubC = 0x9a87c8;   // OSC 2 and the sub, wherever a PRISM page shows them
 constexpr int kTop = 87, kH = 366, kBase = kTop + kH - 48;   // the picture's floor, over the footer line
+constexpr int kFootY = kTop + kH - 35;                       // that line, clear of the side capsules
 constexpr int kMid = kTop + 176, kAmp = 114;                // a wave's centre line and full swing
 constexpr int kCols = kWaveCols;
 constexpr float kRate = 48000.0f;
@@ -44,7 +45,7 @@ float clampf(float x, float lo, float hi) { return x < lo ? lo : x > hi ? hi : x
 float cutHz(float oct) { return 20.0f * powf(2.0f, clampf(oct, 0.0f, 9.965784f)); }   // octaves over 20 Hz, held at 20 kHz
 
 void line(Canvas& cv, int x, const char* s, uint32_t c, Align a = Align::Left) {   // the footer line
-    cv.text(F::kDisplay600_16, x, kTop + kH - 30, s, c, a);
+    cv.text(F::kDisplay600_16, x, kFootY, s, c, a);
 }
 
 // ---- the sound's wave, played by the engine itself: one voice, held, its filter open. Two cycles of the note fill the width.
@@ -134,9 +135,9 @@ void struck(Canvas& cv, const Wave& w, const PrismFaceIn& in, float amp = 1.0f) 
 }
 
 void legend(Canvas& cv, int& x, const char* name, uint32_t c) {
-    cv.fill(x, kTop + kH - 26, 4 * kPx, 4 * kPx, c);
+    cv.fill(x, kFootY + 4, 4 * kPx, 4 * kPx, c);
     x += 5 * kPx + 3;
-    x += cv.text(F::kDisplay600_16, x, kTop + kH - 30, name, kDim) + 24;
+    x += cv.text(F::kDisplay600_16, x, kFootY, name, kDim) + 24;
 }
 
 // ---- OSC as a scene: the sound's wave is the hem of the northern lights over a frozen bay (tools/art/north_ice.py), and its rays stand tallest where
@@ -264,9 +265,9 @@ void lightsFace(Canvas& cv, const PrismFaceIn& in) {
         const int fall = in.sounding ? (int)(in.ageMs / 16) * (2 + (i & 1)) : 0;
         cv.fill(12 + (i * 367 + fall / 2) % 936, 70 + (i * 151 + fall) % 340, size, size, i & 1 ? 0xe4ecf4 : 0xa8bccc);
     }
-    // their names, on the curtains themselves
-    if (sub > 0.0f) cv.text(F::kDisplay600_16, 24, hemOf(gWaves.c, 8, 1.0f) + 6, "SUB", kSubC);
-    if (o2 > 0.0f) cv.text(F::kDisplay600_16, kWidth - 24, hemOf(gWaves.b, kCols - 16, 1.0f) + 6, "OSC 2", kTwo, Align::Right);
+    int x = 24;   // their names along the foot, as on OSC 2's page: on the curtains the waves ran through them
+    if (o2 > 0.0f) legend(cv, x, "OSC 2", kTwo);
+    if (sub > 0.0f) legend(cv, x, "SUB", kSubC);
 }
 
 // OSC 2 over osc 1. RING folds osc 1 into its product with OSC 2; OSC1 LEVEL is the height of both, in dB, beside a sub that keeps its own.
@@ -574,7 +575,8 @@ void ampFace(Canvas& cv, const PrismFaceIn& in) {
     if (!ring) {
         const int hx = x0 + iround(hold / total * (float)w);
         art::dots(cv, hx, ceilY, hx, floorY, 12, kDim);
-        cv.text(F::kDisplay600_16, hx + 9, ceilY - 6, "KEY UP", kDim);
+        const bool left = hx + 9 + Canvas::measure(F::kDisplay600_16, "KEY UP") > kWidth - x0;   // over the line, on the side with room
+        cv.text(F::kDisplay600_16, left ? hx - 4 : hx + 4, ceilY - 25, "KEY UP", kDim, left ? Align::Right : Align::Left);
     }
     if (in.playing && (float)in.ageMs < total) {
         const int bx = (int)((float)in.ageMs / total * (float)w) / 6 * 6;

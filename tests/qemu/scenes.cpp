@@ -33,6 +33,7 @@
 #include "engines/Registry.h"
 #include "engines/String.h"
 #include "worlds/Registry.h"
+#include "app/Deck.h"
 
 extern "C" __attribute__((noinline, noclone)) void sim_begin() { __asm volatile("nop"); }
 extern "C" __attribute__((noinline, noclone)) void sim_end() { __asm volatile("nop\nnop"); }   // (two: one body would be folded into one symbol)

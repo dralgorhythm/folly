@@ -156,6 +156,8 @@ names the hot files it touches.
   knob by its on-screen label, never by a number (`ctest -R knob_names`). Every key behaviour has a `KeyMap.h` row.
   A label cut with an ellipsis says nothing: `tests/app/text_cuts.txt` holds each screen state's cut texts and only shrinks
   (`screens_golden`).
+- **Every text has room round it, at every value.** `tests/app/test_text_fit.cpp` walks every page with long names and extreme values;
+  a finding is fixed on the page (`fitText`, `wrapLines` in `gfx/pages/Page.h`), not allowed in the test.
 - **Audio for ears comes from the board's build.** Since CATHODE went (N-C5 #368) the host
   renders (`render_song`, `demo_listen`) play the board's engine lanes; label every shared WAV
   with the binary and commit that made it.

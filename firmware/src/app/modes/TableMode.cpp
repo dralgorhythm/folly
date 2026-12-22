@@ -2,9 +2,11 @@
 
 #include "app/Cards.h"
 #include "app/Mint.h"
+#include "app/Toasts.h"
 #include "app/roles/EngineControl.h"
 #include "app/Panel.h"
 #include "app/Row.h"
+#include "app/Deck.h"
 
 namespace app {
 

@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #include "app/Fmt.h"
-#include "app/Toasts.h"
+#include "app/Toast.h"
 
 // The panel's transient feedback, split out of Ui: the toast line (one message at a time: a new one replaces the one showing, a `then` waits for it) and the lane
 // flash (the one lane whose part has just been changed, lit for a moment). It owns the timing and nothing else: every call is given the
@@ -18,9 +18,9 @@ public:
 
     // Shows `m` (an entry of the toast table, app/Toasts.h) from `now`, replacing any toast showing.
     void say(const ToastMsg& m, uint32_t now) {
-        toastText(toast_, m);
+        toastInto(toast_, m);
         toastUntil_ = now + kToastMs;
-        stays_ = toastStays(m.id);
+        stays_ = toastStaysUp(m.id);
         next_.clear();
     }
     // A key pressed or a knob turned: an error has been read.
@@ -29,7 +29,7 @@ public:
     void hold(uint32_t until) { toastUntil_ = until; stays_ = false; }
     void drop() { toast_.clear(); stays_ = false; }
     // `m` once the toast showing has run out (changed() puts it up): for a call with two things to tell. A later say() drops it.
-    void then(const ToastMsg& m) { toastText(next_, m); }
+    void then(const ToastMsg& m) { toastInto(next_, m); }
     // The toast showing, null when there is none (never said, or it has run out).
     const char* toast(uint32_t now) const { return toast_.empty() || (!stays_ && (int32_t)(now - toastUntil_) >= 0) ? nullptr : toast_.c_str(); }
 

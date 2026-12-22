@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-#include "app/Toasts.h"
+#include "app/Toast.h"
 
 namespace app {
 
@@ -22,7 +22,7 @@ class Exporter {
     virtual bool exportStart(int kind, int song) { return false; }   // false: it did not start, and exportWhy may say why
     virtual bool exportStep(ExportStatus& out) { return false; }     // some more of it, from the main loop. False: it is over, out.result says how
     virtual void exportCancel() {}
-    virtual Toast exportWhy() { return Toast::None; }                  // why it did not start, or failed (None: no reason known)
+    virtual Toast exportWhy() { return kNoToast; }                  // why it did not start, or failed (None: no reason known)
     virtual const char* exportWhere() { return "FOLDER EXPORT"; }      // for the message at the end
     virtual const char* exportPlace() { return "It goes to the card, in Export, in a folder with the project's name."; }
 };
