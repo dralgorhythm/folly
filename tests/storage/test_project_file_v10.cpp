@@ -609,6 +609,115 @@ static void testRow() {
 
 // The factory phrases (F04 #310, app/FactoryPhrases.h): each unpacks valid and whole, a held note and a ratchet read as written, all of
 // them fit the bank, and a project that keeps one saves and loads it byte for byte.
+// Knob moves in the song (app/SongMoves.h): the list, a take's turns thinned into it, what a knob is at a step, the file section AUTO.
+static void testMoves() {
+    using namespace app;
+    makeTypical(a);
+    const int lane = 2;
+    int sampler = -1, engine = -1;
+    for (int l = 0; l < cap::kLanes; ++l) {
+        if (a.sounds[l].engine == core::unit::Sampler) sampler = l;
+        else if (a.sounds[l].engine != core::kNoUnit && engine < 0) engine = l;
+    }
+    ok(engine >= 0, "a lane with an engine");
+    for (int s = 0; s < 3; ++s) rowSlotInsert(a, s, 0);
+    a.grounds[0].bars = 2;
+    a.grounds[0].worlds[1].type = core::unit::Sandpile;
+    sanitize(a, registryParams);
+    const size_t plain = save(a).size();
+    ok(findSection(save(a), kTagMoves) < 0, "no knob moves: no AUTO");
+
+    // a knob's name and its place are each other's inverse, over every byte of the project
+    int named = 0;
+    bool back = true;
+    for (size_t off = 0; off < sizeof(Project); ++off) {
+        SongKnob k;
+        if (!knobAt(a, 0, off, k)) continue;
+        const KnobSpot p = knobSpot(a, k, 0);
+        const size_t at = p.at ? (size_t)((uint8_t*)p.at - (uint8_t*)&a) : ~(size_t)0;
+        back = back && (at == off || (p.wide == 2 && at + 1 == off));
+        if (at == off) ++named;
+    }
+    ok(back && named > 300, "every knob a song keeps is found again by its name");
+    SongKnob k;
+    const auto offOf = [&](const void* p) { return (size_t)((const uint8_t*)p - (const uint8_t*)&a); };
+    ok(knobAt(a, 0, offOf(&a.fx.reverb[0]), k), "REVERB SIZE is one, as it is a step's (#297)");
+    ok(!knobAt(a, 0, offOf(&a.master), k) && !knobAt(a, 0, offOf(&a.key), k) && !knobAt(a, 0, offOf(&a.bpm), k) && !knobAt(a, 0, offOf(&a.sounds[1].engine), k) &&
+       !knobAt(a, 0, offOf(&a.fx.reverb[kFxModel]), k) && !knobAt(a, 0, offOf(&a.sounds[1].mute), k) && !knobAt(a, 0, offOf(&a.grounds[1].rest), k),
+       "not the master, the key, the tempo, an engine, a MODEL, a mute, or another Ground");
+    if (sampler >= 0) ok(!knobAt(a, 0, offOf(&a.sounds[sampler].params[0]), k), "nor the sample a lane plays");
+
+    const SongKnob pan{core::unit::Colour, MoveKind::Colour, engines::colour::PAN, (uint8_t)lane}, sand{core::unit::Sandpile, MoveKind::World, 0, 1}, energy{core::kNoUnit, MoveKind::Energy, 0, 0};
+    ok(knobSpot(a, sand, 0).at == &a.grounds[0].worlds[1].knobs[0] && !knobSpot(a, sand, 1).at, "a world's knob is there while the Ground has the world");
+
+    // a take: a straight sweep over a bar is its two ends; a rest is held; the way back is another line
+    static MoveTake take;
+    take.clear();
+    for (int s = 4; s <= 20; ++s) take.turned(0, (uint32_t)s, pan, 400 + (s - 4) * 20);
+    for (int s = 40; s <= 44; ++s) take.turned(0, (uint32_t)s, pan, 720 - (s - 39) * 100);
+    take.turned(0, 8, energy, 3);
+    ok(take.write(a, a.moves, registryParams) == 0 && !take.count(), "a take goes in");
+    std::vector<int> got;
+    for (int i = 0; i < a.moves.n; ++i) if (a.moves.v[i].kind == MoveKind::Colour) { got.push_back(a.moves.v[i].step); got.push_back(a.moves.v[i].value); }
+    ok(got == std::vector<int>({4, 400, 20, 720, 39, 720, 44, 220}), "a sweep, a rest and a sweep back are four moves");
+    const auto at = [&](int slot, const SongKnob& kn, uint32_t step, bool jumps = false) { return knobNow(a.moves, slot, kn, step, jumps); };
+    ok(!at(0, pan, 3).moved && at(0, pan, 4).from == 400 && at(0, pan, 10).from == 520 && at(0, pan, 10).to == 540 && at(0, pan, 30).from == 720 && at(0, pan, 30).to == 720 && at(0, pan, 60).from == 220,
+       "before it nothing, then the line, the rest, and the last value stays");
+    ok(!at(0, energy, 7, true).moved && at(0, energy, 9, true).from == 3, "a choice jumps");
+    int16_t v = 0;
+    ok(!at(1, pan, 5).moved && knobBefore(a.moves, 1, pan, v) && v == 220 && !knobBefore(a.moves, 0, pan, v), "the next slot starts with what the one before left");
+
+    // a random walk plays back within half a stop of what the hand did
+    {
+        std::vector<int> want;
+        int x = 500; uint32_t rnd = 7;
+        for (int s = 0; s < 32; ++s) { rnd = rnd * 1103515245u + 12345u; x = std::min(1000, std::max(0, x + (int)(rnd >> 16) % 121 - 60)); want.push_back(x); take.turned(2, (uint32_t)s, pan, x); }
+        take.write(a, a.moves, registryParams);
+        int worst = 0;
+        for (int s = 0; s < 32; ++s) worst = std::max(worst, abs(at(2, pan, (uint32_t)s).from - want[(size_t)s]));
+        ok(worst <= 8, "a thinned take is within half a stop of the hand");
+    }
+    // the hand over the song's own: up to the turn it is the song's, from there to the slot's end the hand's
+    take.turned(0, 12, pan, 100);
+    take.write(a, a.moves, registryParams);
+    ok(at(0, pan, 10).from == 520 && at(0, pan, 11).from == 540 && at(0, pan, 12).from == 100 && at(0, pan, 60).from == 100, "a second take takes the knob from its first turn on");
+    ok(at(0, energy, 9, true).from == 3 && at(2, pan, 0).moved, "and leaves the other knobs and slots");
+
+    // slots come and go with their moves
+    const int all = a.moves.n;
+    memcpy(&b, &a, sizeof a);
+    rowSlotInsert(a, 1, 0);
+    ok(at(3, pan, 0).moved && !at(2, pan, 0).moved && a.moves.n == all, "a slot goes in: the later ones' moves go with them");
+    rowSlotRemove(a, 1);
+    ok(!memcmp(&a, &b, sizeof a), "and out again, byte for byte");
+    rowSlotClear(a, 0);
+    ok(movesFrom(a.moves, 1) == 0 && a.moves.n > 0 && a.moves.n < all, "a slot cleared of its changes loses its moves");
+    memcpy(&a, &b, sizeof a);
+
+    // the file
+    sanitize(a, registryParams);
+    ok(!memcmp(&a, &b, sizeof a), "a valid list comes out of sanitize byte for byte");
+    std::vector<uint8_t> f = save(a);
+    ok(findSection(f, kTagMoves) >= 0 && f.size() - plain == 12 + 3 + (size_t)all * 10, "AUTO: 12 B of frame, 10 B a move");
+    ok(load(f, b) && !memcmp(&a, &b, sizeof a) && save(b) == f, "the moves round-trip byte for byte");
+    // damage: out of order, twice on a step, in no slot, past the range; what this build lacks is kept
+    a.moves.v[a.moves.n++] = moveOf(0, 2, SongKnob{4000, (MoveKind)77, 9, 9}, 12345);
+    a.moves.v[a.moves.n++] = moveOf(0, 1, pan, 30000);
+    a.moves.v[a.moves.n++] = moveOf(0, 1, pan, 5);
+    a.moves.v[a.moves.n++] = moveOf(9, 1, pan, 5);
+    sanitize(a, registryParams);
+    ok(a.moves.n == all + 2 && at(0, pan, 1).from == 1000, "one move a step, inside the knob's range, none without a slot");
+    bool order = true, kept = false;
+    for (int i = 1; i < a.moves.n; ++i) order = order && moveKey(a.moves.v[i - 1]) < moveKey(a.moves.v[i]);
+    for (int i = 0; i < a.moves.n; ++i) kept = kept || (a.moves.v[i].unit == 4000 && a.moves.v[i].value == 12345);
+    ok(order && kept, "in order, and a later build's knob is kept as it is");
+    ok(!knobSpot(a, SongKnob{4000, (MoveKind)77, 9, 9}, 0).at && !knobSpot(a, SongKnob{4000, MoveKind::Sound, 0, 0}, 0).at, "and it moves nothing here");
+    // full
+    for (int s = 0; moveSet(a.moves, moveOf(1, (uint32_t)s, energy, s % 3)); ++s) {}
+    take.turned(2, 3, sand, 9);
+    ok(a.moves.n == cap::kSongMoves && take.write(a, a.moves, registryParams) == 1 && a.moves.n == cap::kSongMoves, "a full list keeps what it has and says how many it lost");
+}
+
 static void testFactoryPhrases() {
     const int n = app::factoryPhraseCount();
     ok(n == 64, "64 factory phrases");
@@ -878,6 +987,7 @@ int main() {
     testNoRoom();
     testPhrases();
     testRow();
+    testMoves();
     testDeck();
     testTake();
     testFactoryPhrases();
