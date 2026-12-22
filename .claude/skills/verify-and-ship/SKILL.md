@@ -19,7 +19,7 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
    cmake -S tests -B tests/build && cmake --build tests/build -j
    ctest --test-dir tests/build --output-on-failure
    ```
-3. **Quick gate** (`~1 min`):
+3. **Quick gate** (1 min, 4 after a big compile):
    ```sh
    tools/check_all.sh --quick     # host tests + preset files + schema-drift check
    ```
@@ -28,8 +28,8 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
    tools/arm_check.py --seed      # CI's ARM job with CI's gcc: memory, QEMU counts, ITCM; re-seeds your ledger rows
    ```
    **Full gate** (before a release, `docs/RELEASE.md`): `tools/check_all.sh`, which adds WASM and headless Chrome.
-   A step whose toolchain/artifact is absent (no `ref/upstream`, no `web/www/drumboy.wasm`,
-   no `firmware/build`) **fails** the run; `--allow-skip` accepts a partial run, which is not
+   A step whose toolchain/artifact is absent (no `web/www/drumboy.wasm`, no
+   `firmware/build`) **fails** the run; `--allow-skip` accepts a partial run, which is not
    a pass for the target you skipped. Toolchains: `ARM_GNU_ROOT` (firmware; apt's
    `gcc-arm-none-eabi` with `ARM_GNU_ROOT=/usr` works), Emscripten (web). See `docs/BRINGUP.md`.
 5. If red → fix → back to the smallest step that was green. If green → ship.

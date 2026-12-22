@@ -45,7 +45,7 @@ Inherited is not chosen.
 
 ## Non-negotiables (what "done" means)
 
-1. **`tools/check_all.sh` passes.** `--quick` = host tests + preset data (~1 min); the full run
+1. **`tools/check_all.sh` passes.** `--quick` = host tests + preset data (1 min, 4 after a big compile); the full run
    adds WASM/headless Chrome and the ARM build, and fails on a skipped step (`--allow-skip` accepts
    a partial run). CI runs the tiers in `verify-and-ship`.
 2. **Golden screen gate stays green.** Any `Ui` change is pinned by
@@ -104,7 +104,7 @@ follows, on top of the non-negotiables:
   that makes a feel test worse is wrong, whatever it saves.
 - **Contracts are headers** (the header is the contract): C1 tick + note event `core/Tick.h`,
   `core/NoteEvent.h`; C2 world `worlds/World.h`; C3 engine `engines/Engine.h`, `core/ParamDef.h`;
-  C4 view `views/View.h` (draft, frozen by the second view); C5 effect models `fx/FxModels.h` (all under `firmware/src/`). A contract
+  C4 view `views/View.h`; C5 effect models `fx/FxModels.h` (all under `firmware/src/`). A contract
   change goes through the architecture reviewer named in the issue.
 
 ## Sequencing changes: no rebases, few conflicts
@@ -130,7 +130,7 @@ names the hot files it touches.
 
 ## How we work (the house style)
 
-- **SOLID, the repo's way** (`solid-refactor`, `docs/SOLID_AUDIT.md`): extract cohesive
+- **SOLID, the repo's way** (`solid-refactor`): extract cohesive
   collaborators, descriptor tables over parallel `switch`es, role interfaces, the board behind
   abstractions. A new kind of thing is a registry row and one file; a second copy of a pattern
   (a smoother, a ring, an "ahead" builder) becomes one shared type before a third appears.
@@ -173,7 +173,7 @@ names the hot files it touches.
 - **solid-refactor** — the repo's signature decomposition method, test-pinned.
 - **embedded-perf** — memory topology, render/audio budgets, the cost model (routes to
   `docs/HARDWARE_AUDIT.md` for silicon facts).
-- **viewport-redesign** — the play-first UI research turned into a working method.
+- **viewport-redesign** — the screen: what a frame may cost, and how a page is built and checked.
 - **add-a-kernel** — adding a world or an engine as a registry row and one file, with its tests.
 
 ## Doc index (canonical homes)
@@ -182,17 +182,16 @@ names the hot files it touches.
 |---|---|
 | How changes go in | `docs/WORKFLOW.md` |
 | How we audit: what counts as a finding, scores, Prevention | `docs/AUDIT.md` |
-| The SOLID roadmap + its phases | `docs/SOLID_AUDIT.md` |
 | Hardware ground truth, agent contract, profiling playbook | `docs/HARDWARE_AUDIT.md` |
-| Perf budgets & the plan | `docs/OPTIMIZATION_PLAN.md`, `docs/DSP_REVIEW.md` |
-| What a voice costs | `docs/CATHODE_COST.md` |
+| What each kernel costs, what each memory region holds | `docs/LEDGER.md` |
 | What CI/WASM must prove vs the board; how to test on the board (SD-only, probe) | `docs/BOARD_TESTING.md` |
-| Per-feature board checks | `docs/BRINGUP.md` |
+| Install by SD, drive the board from a script, what to change when a layer fails | `docs/BRINGUP.md` |
 | Making a release: the card package, the site, what to check | `docs/RELEASE.md` (what the licences oblige: `docs/RELEASE_LICENSING.md`) |
 | Every key and knob a player can reach (generated) | `docs/KEYMAP.md`, `docs/CONTROLS.md`, `docs/SCREENS.md` |
-| Redesign contracts, ledger, change manifest | the contract headers (above), `docs/LEDGER.md`, `docs/manifest/` (history: `docs/CHANGE_MANIFEST.md`) |
-| UI concept & plan (pre-redesign: **superseded for modes, keys and layout** by the redesign issues) | `docs/UI_CONCEPT.md`; history in `docs/archive/` (`FIRMWARE_UI_PLAN.md`, `UX_REVIEW*.md`) |
+| Redesign contracts, change manifest | the contract headers (above), `docs/manifest/` (history: `docs/CHANGE_MANIFEST.md`) |
 | Outside influences (logue SDK, Mutable Instruments, Anyma Phi, Phazerville, Hydrasynth…) and what each teaches | `docs/INSPIRATION.md` |
 | The player's manual and credits page: prose in `web/manual/`, tables from the code | `web/tools/make_manual_page.py` (its header says how) |
 | MIDI DIN control (PC, CCs) for players | `docs/MIDI.md` |
-| Storage / presets / slices / FX | `docs/STORAGE.md`, `docs/PRESETS_AND_WAVETABLES.md`, `docs/SLICES.md`, `docs/FX_ANALYSIS.md` |
+| The card / presets and banks | `docs/STORAGE.md`, `docs/PRESETS_AND_WAVETABLES.md` |
+| Why the tracker, sample knobs, recorder, slices, loops and export behave as they do | `docs/TRACKER.md`, `docs/SAMPLE_BROWSER.md`, `docs/RECORDING.md`, `docs/SLICES.md`, `docs/LOOPS.md`, `docs/EXPORT.md` |
+| The retired engine (CATHODE) and the plans and reviews from before the redesign | `tests/ref/`; the documents are in git at `33d15ff8` |

@@ -1,25 +1,18 @@
 # Slices
 
-A sampler lane can cut its sample into slices and play them one by one. On a sampler lane OSC 2 opens the SLICE page; the key again goes to SLICE EDIT, one slice at a time; once more goes back.
+A sampler lane can cut its sample into slices and play them one by one. SLICE is a face of EXCITE; OK there opens SLICE EDIT, one slice at a time, and OK again closes it. The words for players are the manual's.
 
 ## The SLICE page
 
-| Knob | What it does |
-|---|---|
-| T1 MODE | OFF plays the sample as ever. STEP: a step that fires plays a slice. SYNC: the loop plays by itself at the tempo. |
-| T2 SLICE | AUTO, or one slice. Lockable. |
-| T3 RANDOM | The chance a hit plays any slice instead. Lockable. |
-| T4 BEATS | How long the loop is. Guessed from its length and the tempo when MODE comes on; the screen shows the BPM that makes. |
-| B1 FIT | At another tempo. SLICES: the pitch stays, so slices leave gaps or get cut. PITCH: the loop speeds up like a record. |
-| B2 RND REV | The chance a hit plays backwards. Lockable. |
-| B3 SENS | How small an attack counts as a new slice. |
-| B4 GRID | AUTO cuts at the attacks; 4 to 32 cuts into equal parts. |
+MODE is OFF (the sample as ever), STEP (a step that fires plays a slice) or SYNC (the loop plays by itself at the tempo). BEATS, how long the loop is, is guessed from its length and the tempo when
+MODE comes on. At another tempo FIT keeps the pitch and lets slices leave gaps or get cut (SLICES), or speeds the loop up like a record (PITCH). SENS is how small an attack counts as a new slice; GRID
+cuts into equal parts instead.
 
 Turning SENS or GRID cuts the sample again, a moment after the knob stops. UNDO takes that back, and hand edits come back with it.
 
 ## Playing
 
-**STEP.** A step plays the slice of its place in the lane: step 3 plays slice 3, so the rhythm picks where the loop is chopped. In the step's second view STEP SLICE locks a slice. A step can lock RANDOM and RND REV too, and every other sampler knob: pitch, filter, level, reverse.
+**STEP.** A step plays the slice of its place in the lane: step 3 plays slice 3, so the rhythm picks where the loop is chopped. On STEP's SAMPLES face STEP SLICE locks a slice. A step can lock RANDOM and RND REV too, and every other sampler knob: pitch, filter, level, reverse.
 
 **SYNC.** The loop runs on the song's clock whatever the lane's rhythm. Each slice falls at its own place in the beats, so the feel stays at any tempo, and swing bends the steps it falls in. The lane's steps still work as an overlay: a step's locks reach the slices it holds, STEP SLICE replaces them, and PROB can drop them. STOP and MUTE end it.
 
@@ -31,13 +24,7 @@ A lane's slices cut each other, so a chopped loop is one voice. Notes of a chord
 
 ## SLICE EDIT
 
-| Knob | What it does |
-|---|---|
-| T1 SLICE | Picks a slice and plays it. |
-| T2 START | Moves its start, between its neighbours. |
-| T3 PITCH, T4 LEVEL | The slice's own. |
-| B1 REVERSE, B2 PLAYS | The slice's own. A muted slice is skipped. |
-| B3 SPLIT, B4 MERGE | Turn right. SPLIT halves it at a zero crossing; MERGE joins it to the one before. |
+START moves a slice between its neighbours. SPLIT halves one at a zero crossing; MERGE joins it to the one before.
 
 A run of edits is one undo.
 

@@ -8,9 +8,8 @@ description: Nemesis's signature decomposition method — SOLID applied the way 
 ## Overview
 
 How structural change is done here: incrementally, test-pinned, one concern per PR.
-The governing record is `docs/SOLID_AUDIT.md` (the audit, the phases, what's done).
-This skill is the reusable method behind that campaign — apply it to the next hot spot,
-not just `Ui`.
+This skill is the method behind the campaign that drained the `Ui` god-class; apply it to
+the next hot spot.
 
 ## The principles, as this repo expresses them
 
@@ -41,7 +40,7 @@ Change structure **without changing behaviour**, provably:
 
 1. **Pin first.** Ensure the golden screen gate (and relevant host tests) cover the
    behaviour you're about to move. If not, add characterization tests *before* touching
-   code. (This is why Phase 0 added the per-mode golden gate.)
+   code.
 2. **Introduce the seam** behind the existing code — a new interface/table/collaborator
    that the old path still routes through.
 3. **Migrate one slice at a time** behind the old `switch`/field: new path live, old arm
@@ -50,10 +49,7 @@ Change structure **without changing behaviour**, provably:
 5. **One concern per PR.** Mechanical extraction ≠ behaviour change ≠ formatting. Keep
    them separate so review and the golden diff stay meaningful.
 
-## Where the campaign is now (check `docs/SOLID_AUDIT.md` for truth)
-
-The `Ui` campaign is done, tail and audit round 3 included. Seams worth copying when you
-apply the method elsewhere:
+## Seams worth copying
 
 - **State that owns its transitions** — `PanelState` (no raw lock/held/mode writes); `Panel`
   keeps its collaborators protected and modes reach them by name.
@@ -64,8 +60,6 @@ apply the method elsewhere:
 - **One home per fact** — value limits in `app::lim` (`app/Model.h`); the web state layout in
   `WebState.def`, generated into `web-state.js`.
 - **Behaviour tests over stubs** — mode controllers are asserted over `StubPanel`, all modes.
-
-New structural work comes from the open issues.
 
 ## Re-keying without changing behaviour (the redesign's phase A)
 

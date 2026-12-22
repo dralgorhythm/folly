@@ -2,7 +2,7 @@
 
 Strategy: **prove everything you can without the board**, so iteration stays fast and runs anywhere (CI, the browser, any
 laptop), and keep board time for what only silicon can answer. This page is the line between the two and the step-by-step for
-the board. Hardware facts and the measurement playbook live in `docs/HARDWARE_AUDIT.md`; the per-feature board checks live in
+the board. Hardware facts and the measurement playbook live in `docs/HARDWARE_AUDIT.md`; what to look at when a layer fails is
 `docs/BRINGUP.md`.
 
 ## The line: who proves what
@@ -12,8 +12,8 @@ the board. Hardware facts and the measurement playbook live in `docs/HARDWARE_AU
 | **Host tests + golden screens** (`tools/check_all.sh --quick`, CI on every PR) | any Linux/macOS | app logic, sequencer, DSP output (bit-exact or toleranced), every screen's pixels (`tests/app/golden`), preset data and schema drift | timing, anything in `firmware/src/board`, `platform/`, `memory/`, `codec/` |
 | **WASM build + headless Chrome** (`check_all.sh` full) | any machine with Emscripten | the *same* C++ engine and UI driven like a user: key/knob flows, audio graph, the web panel's key table | real CPU cost, real panel, real codec |
 | **ARM build** (`check_all.sh` full, or `cmake -S firmware -B firmware/build`) | any machine with arm-none-eabi | it compiles for the M7; memory map and sizes (`--print-memory-usage`: FLASH, ITCM, DTCM, RAM_D1); `tools/fp_profile.py` F64 audit; `-DDBOY_STACK_USAGE=ON` stack frames; `tools/boot_check.py`: no interrupt is on without a handler after start-up; `tools/stack_check.py`: the deepest page over the deepest audio block fits the stack | anything after the SDRAM set-up |
-| **Board, SD card only** (now) | the Drumboy | boots, sounds, panel looks right, keys/knobs/LEDs feel right, MIDI/sync cables, SD speed by stopwatch, audio load from the screen and from `NEMDIAG.TXT` | stepping, breakpoints, scripted input, per-function profiles, screenshots |
-| **Board + SWD probe** (from next week) | the Drumboy + ST-Link | all of the above plus scripted runs (`tools/board_script.py`), cycle profiles (`board_profile.py`, `board_bench.py`), register reads, hangs before the screen comes up | nothing in scope |
+| **Board, SD card only** | the Drumboy | boots, sounds, panel looks right, keys/knobs/LEDs feel right, MIDI/sync cables, SD speed by stopwatch, audio load from `NEMDIAG.TXT` | stepping, breakpoints, scripted input, per-function profiles, screenshots |
+| **Board + SWD probe** | the Drumboy + ST-Link | all of the above plus scripted runs (`tools/board_script.py`), cycle profiles (`board_profile.py`, `board_bench.py`), register reads, hangs before the screen comes up | nothing in scope |
 
 **Rules.**
 1. A behaviour change must be proven at the highest layer that can see it. If the host can see it, there is a host test or golden; the
@@ -26,7 +26,7 @@ the board. Hardware facts and the measurement playbook live in `docs/HARDWARE_AU
 
 USB-C on the Drumboy is **power only** (no data lines reach the MCU; schematic, `docs/HARDWARE_AUDIT.md`). It cannot flash or debug.
 
-## Tier 0: SD card only (what works today)
+## Tier 0: SD card only
 
 ### Install a test build
 
@@ -43,7 +43,6 @@ USB-C on the Drumboy is **power only** (no data lines reach the MCU; schematic, 
 ### What the board tells you without a probe
 
 - **LEDs:** LED2 blinks = main loop alive; LED0 on = an audio block went over budget or started too late; LED1 on = I2S under/overrun.
-- **Screen:** MIXER view 2 shows the measured CPU load per part, sampler, effects.
 - **`NEMDIAG.TXT`:** create an empty file named `NEMDIAG.TXT` at the card's root on your computer. Four seconds
   after every STOP (once the work in memory has been kept, and not if PLAY is pressed first), the firmware rewrites it with:
   `cpufreq_boost`, `tcm_axi_shared`, FP mode at boot (`fpdscr`) and inside the audio interrupt (`isr_fpscr`), audio load
@@ -112,7 +111,7 @@ to ON and moves its row from **Open board checks** to the log. The staged option
 3. For load numbers: play the scene for at least 30 s, press STOP, wait for the screen to come back, power off.
 4. Read `NEMDIAG.TXT` on the computer; paste it, with the build's commit, into the **Board check log** (or the PR/issue).
 
-## Tier 1: with the SWD probe (from next week)
+## Tier 1: with the SWD probe
 
 **Probe:** HiLetgo ST-Link V2 clone (STM32F103C8T6 inside). It does SWD only: no SWO trace, no virtual COM port, and its RST
 pin is unreliable on clones. That is enough for everything below. A genuine STLINK-V3MINIE also works and adds SWO and a VCP,

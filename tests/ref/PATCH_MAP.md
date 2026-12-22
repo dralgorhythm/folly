@@ -1,7 +1,7 @@
 # The panel's sound pages on CATHODE
 
-What each knob of a synth part's nine pages drives in the CATHODE engine (`firmware/src/audio/PatchMap.cpp`). Values are the panel's
-0..127 (or their list index) unless said otherwise. A sampler part's pages are the mockup's `playSample`, in `audio/Sampler.cpp`.
+What each knob of a synth part's nine pages drives in the CATHODE engine (`tests/ref/src/audio/PatchMap.cpp`; it left the
+firmware with #368, and this is the translator's reference). Values are the panel's 0..127 (or their list index) unless said otherwise. A sampler part's pages are the mockup's `playSample`, in `audio/Sampler.cpp`.
 
 Every voice keeps what it was last given: a change reaches the engine as the setters that differ. A p-locked step's values go to the
 voice that plays that note (all voices of its unison stack) and stay until the voice's next note; when a knob moves meanwhile, that

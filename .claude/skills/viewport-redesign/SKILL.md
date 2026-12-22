@@ -9,9 +9,8 @@ description: Method and budgets for Nemesis's screen on the Novatek-class 540×9
 
 Turns the "play over telemetry" UI research into a working method: a calm, audio-reactive
 vector canvas that renders cheaply via bounded partial updates and prototypes in the
-browser before it flashes. Reads alongside `docs/UI_CONCEPT.md`,
-the history in `docs/archive/` (pre-redesign plans), and (for the budget) the
-`embedded-perf` skill.
+browser before it flashes. What every key, knob and page is now: `docs/KEYMAP.md`,
+`docs/CONTROLS.md`, `docs/SCREENS.md` (generated). The budget: `embedded-perf`.
 
 ## Display hardware facts (from `docs/HARDWARE_AUDIT.md`)
 
@@ -46,10 +45,6 @@ the history in `docs/archive/` (pre-redesign plans), and (for the budget) the
 
 ## What the viewport is now (the redesign)
 
-The pre-redesign concepts (Voice Body, Tape-Ribbon, Euclidean Constellation, the semiotic-
-distortion canvas) are **superseded**; modes, keys and layout now come from the redesign issues
-(surface epic, design calls L10 and L19). What carries over:
-
 1. **Home stays the lane grid**, with a permanent line saying what the lane keys currently
    are and why each lane sounds or is silent.
 2. **Pages are a 3×3 map**: When (WORLD, SOURCE, STEP) / What (EXCITE, BODY, COLOUR) / Where
@@ -63,7 +58,7 @@ distortion canvas) are **superseded**; modes, keys and layout now come from the 
    transient while turning.
 6. **Face one is played, not read**: it draws the page's state (a EUCLID ring, a phrase roll, a
    world) and moves with the sound; a page that is a blank field with one word is unbuilt. Text
-   lists only on FX SLOTS, FILE, MEMORY, INFO. An empty state names, in normal ink, the key that fixes it.
+   lists only on FX SLOTS, SOUNDS, PROJECTS, INFO. An empty state names, in normal ink, the key that fixes it.
 7. **One colour language**: global pages take the worlds' warm palette from the one table in
    `Screen.cpp`; a lane's colour means the same thing on every page, and so does a name column.
 
