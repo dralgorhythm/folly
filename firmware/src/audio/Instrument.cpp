@@ -626,6 +626,8 @@ void Instrument::clockReset() {
 void Instrument::runClock() {
     const int16_t asked = snd::clockSource(*pj_);
     const int source = rendering_ || !clockIn_ ? 0 : asked == 1 || asked == 2 ? asked : 0;   // (a page with nothing to follow plays by itself)
+    const bool inside = source == 0 && lastSource_ != 0, owed = tp_->extSteps != 0;   // (owed: a step that has come and is not played yet)
+    const uint32_t had = tick_;
     if (source != lastSource_) {
         lastSource_ = source;
         clockReset();
@@ -636,6 +638,13 @@ void Instrument::runClock() {
         tp_->extBpm = 0;   // (the last clock's tempo is not this one's)
     }
     tp_->clockExt = source != 0;
+    if (inside && seq_ && tp_->playing) {   // it goes on by itself, and so does the clock it sends, from the tick after the last one passed on
+        const int in = owed ? 6 : (int)((had + 5) % 6) + 1;   // how many of the step's six came
+        seq_->clockInside(6 - in);
+        outRun_ = tp_->playGen;
+        outTicks_ = tp_->gstep < 0 && !owed ? 0 : (uint32_t)tp_->gstep * 6 + in + owed;
+        outAt_ = -1.0;
+    }
     sinceTick_ += (int)blockFrames_;
     if (source == 2 && syncIn_) {
         sincePulse_ += (int)blockFrames_;
@@ -669,30 +678,27 @@ void Instrument::runClock() {
     }
     const bool playing = tp_->playing != 0;
     if (source == 0) {   // what goes out: clock, start and stop at the MIDI socket, and pulses at the SYNC socket
-        if (playing != wasPlaying_) {
+        const bool again = playing && wasPlaying_ && outRun_ != tp_->playGen;   // (STOP and PLAY between two blocks)
+        if (again) sendByte(0xFC);
+        if (again || playing != wasPlaying_) {
             sendByte(playing ? 0xFA : 0xFC);
             outTicks_ = 0;
-            outIn_ = 0.0;
-            lastStep_ = -1;
+            outRun_ = tp_->playGen;
         }
         if (playing) {
-            // the steps are the truth: on each even step (swing leaves those alone) the count comes back to them, so a big change of tempo cannot leave the two apart
-            const int32_t g = tp_->gstep;
-            if (g >= 0 && g != lastStep_ && g % 2 == 0) {
-                const int64_t want = (int64_t)g * 6 + 1, have = outTicks_;
-                if (want > have + 1 || want < have - 1) {
-                    if (want > have) for (int64_t i = have; i < want && i < have + 12; ++i) sendByte(0xF8);
-                    outTicks_ = (uint32_t)want;
-                    outIn_ = sr_ * 60.0 / bpm() / 24.0;
-                }
+            // each tick where the sequencer places it, so no change of tempo leaves the two apart. The first goes with START: the sequencer
+            // begins the run in this block
+            // (one a block at most, and the next one's place worked out a block later: a step line has enough to do)
+            bool due = outTicks_ == 0;
+            if (!due && seq_->begun()) {
+                if (outAt_ < 0.0) outAt_ = seq_->clockTickAt(outTicks_);
+                due = outAt_ < (double)seq_->sampleClock() + blockFrames_;
             }
-            lastStep_ = g;
-            outIn_ -= (int)blockFrames_;
-            while (outIn_ <= 0.0) {
+            if (due) {
                 sendByte(0xF8);
                 if (outTicks_ % 12 == 0) pulseLeft_ = kPulseFrames;
                 ++outTicks_;
-                outIn_ += sr_ * 60.0 / bpm() / 24.0;
+                outAt_ = -1.0;
             }
         }
     }
