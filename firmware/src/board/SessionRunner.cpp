@@ -112,7 +112,7 @@ static void sessionCard() {
     app::Project* scratch = new app::Project;
     c.ok = board::card.loadSlot(kK2Slot, *project, *scratch, *samples, c.missing);
     delete scratch;
-    c.reset = app::cathodeSoundsReset();
+    c.reset = app::oldSoundsConverted();
     c.fellBack = board::card.loadFellBack();
     c.crc = projectCrc(*project, &c.bytes);
 }
@@ -272,8 +272,8 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     sessionKey(app::Key::Stop);
     constexpr int kText = (int)sizeof(SessionState::report);
     char* t = gS->report;
-    int n = snprintf(t, kText, "\r\n=== %s run %d/%d \"%s\" mhz=%u nvic_alone=%u scene=%s governor=%u load=%u secs=%u pass_us=%u fx=%u\r\n",
-                     board::sessionId(), gRunIndex + 1, gRunCount, gRun->name, (unsigned)gRun->mhz, (unsigned)gRun->nvicAlone,
+    int n = snprintf(t, kText, "\r\n=== %s run %d/%d \"%s\" mhz=%u scene=%s governor=%u load=%u secs=%u pass_us=%u fx=%u\r\n",
+                     board::sessionId(), gRunIndex + 1, gRunCount, gRun->name, (unsigned)gRun->mhz,
                      sceneName(gRun->scene), (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
                      (unsigned)gRun->passUs, (unsigned)gRun->fx);
     n += formatDiag(t + n, kText - n, now, presentMaxUs);
@@ -339,9 +339,9 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     }
     {   // audit fix 4: storage timing (Card::IoStats: board-session builds), boot to ready, the SD clock this build runs
         const board::Card::IoStats& io = board::Card::io();
-        n += snprintf(t + n, kText - n, "storage boot_ready_ms=%lu card_checks=%lu check_ms_last=%lu check_ms_max=%lu wavs=%lu wav_kb=%lu wav_ms=%lu sd_clkdiv=%d sd_flow=%d\r\n",
+        n += snprintf(t + n, kText - n, "storage boot_ready_ms=%lu card_checks=%lu check_ms_last=%lu check_ms_max=%lu wavs=%lu wav_kb=%lu wav_ms=%lu sd_clkdiv=%d\r\n",
                       (unsigned long)gReadyMs, (unsigned long)io.checks, (unsigned long)io.checkMsLast, (unsigned long)io.checkMsMax, (unsigned long)io.wavs,
-                      (unsigned long)(io.wavFrames * 2u / 1024u), (unsigned long)io.wavMs, (int)DBOY_SD_CLKDIV, (int)DBOY_SD_FLOW);
+                      (unsigned long)(io.wavFrames * 2u / 1024u), (unsigned long)io.wavMs, (int)DBOY_SD_CLKDIV);
     }
     {   // P11 (#299): locked starts that took a patch the main loop built ahead, and those that had to build in the interrupt (late)
         const audio::Instrument::AheadCounts& a = instrument.aheadCounts();

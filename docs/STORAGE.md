@@ -14,7 +14,7 @@ That is what the design aims at and what the tests below check. It is not a guar
 
 **Starting up writes nothing.** The firmware mounts the card, lists what is on it and reads what it needs. A card that is only ever played from stays exactly as it came. The folders it needs are made at the first save. The preset index is rebuilt in memory and goes to the card with the next save of a project or a preset. The one exception: a preset replace that a power cut stopped half way is finished at the next start, after the check below. A card that has never been saved to has an empty library.
 
-**The whole file system is checked before the first write after a start**, and again after a fault or a card put back (`firmware/src/storage/CardCheck.cpp`). FatFs believes the FAT: a cluster marked free is free, whatever a folder says. So a damaged card gets more damaged by healthy firmware. The check reads every FAT entry, every folder and every chain, shares no code with FatFs, and writes nothing.
+**The whole file system is checked before the first write after a start**, and again after a fault or a card put back (`firmware/src/storage/CardCheck.cpp`). FatFs believes the FAT: a cluster marked free is free, whatever a folder says. So a damaged card gets more damaged by healthy firmware. The check reads every FAT entry, every folder and every chain, shares no code with FatFs, and writes nothing. (The second copy of the FAT is not read: it may be behind the first, and nobody plays from it.) The main loop runs it from the first picture on, two reads of the card a pass, also while the song plays; a write that comes before it is done does the rest at once, so a save never waits for more than the check, and usually for none of it.
 
 - Refused: a FAT entry outside the volume, a file running through a free cluster, two files sharing a cluster, a file cut short, a backup boot sector that describes a different volume, a volume bigger than the card, the hard-error flag.
 - Also refused, because the check only reads FAT32: FAT12 and FAT16, which is how cards of 2 GB and less can come. They still play, and saves ask for FAT32.
@@ -66,7 +66,7 @@ Deleting a project removes both files, the older one first: a power cut between 
 | 300 | 300 | 514 | 37 | 18 | 4 | 39 MB | 0 | 0 | 42.7% |
 | 3,000 | 3,000 | 5,468 | 375 | 187 | 46 | 348 MB | 0 | 0 | 46.5% |
 
-The check before the first write after a start took 6 to 8 s on that card, with the main loop blocked and the sound playing on. It runs once a start. That was at 3.75 MHz. At 24 MHz with flow control, the default since 2026-12-22, the check takes 2 s, and 300 rounds (39 MB) on the development card gave 0 errors and 0 overruns (`docs/BOARD_TESTING.md` log, K7R). The 3,000-round soak has not been repeated at 24 MHz. All of it with steady power.
+The check took 6 to 8 s on that card in one go, with the main loop blocked and the sound playing on. That was at 3.75 MHz. At 24 MHz with flow control, the default since 2026-12-22, it took 2 s, half of it for the second FAT, which it no longer reads (in pieces, about 1.2 s of card time expected; not yet measured), and 300 rounds (39 MB) on the development card gave 0 errors and 0 overruns (`docs/BOARD_TESTING.md` log, K7R). The 3,000-round soak has not been repeated at 24 MHz. All of it with steady power.
 
 ## What has not been shown
 

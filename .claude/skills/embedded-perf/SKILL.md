@@ -32,8 +32,8 @@ decision-relevant subset:
   480×864) bit-banged on GPIOB/GPIOD, **no TE line**. ~65 ns ≈ 36 cycles per pixel best case;
   DMA/timer offload buys CPU, not speed (PD4/WR has no timer AF). Details in `viewport-redesign`.
 - **Audio:** 44.1 kHz, 32-frame blocks (0.73 ms), render runs in the DMA1_Stream2 HT/TC ISR.
-  By default it shares NVIC preempt level 0 with SDMMC2, I2C4, BDMA, FMC and TIM14 (inherited from stock);
-  `DBOY_NVIC_AUDIO_ALONE` (#69) is the staged fix.
+  It shares NVIC preempt level 0 with SDMMC2, I2C4, BDMA, FMC and TIM14 (inherited from stock); audio alone there
+  measured no difference on the board (K0, #69).
 
 ## Cost units, the ledger and what CI measures (the redesign)
 
@@ -66,7 +66,7 @@ decision-relevant subset:
 ## Audio-path rules (each one checkable in review)
 
 Code the audio ISR runs (engines, worlds, COLOUR, effects, the sequencer's step, the sampler):
-1. **`-O2`.** `DBOY_COLD_OS` puts `-Os` on whole folders. An `app/` file the ISR runs is listed in
+1. **`-O2`.** `firmware/CMakeLists.txt` puts `-Os` on whole folders. An `app/` file the ISR runs is listed in
    `DBOY_ISR_APP` (`firmware/CMakeLists.txt`, -O2) and its edit-time functions take `DBOY_COLD`
    (`core/Cold.h`). Moving the sequencer files there cut seq.step 14% (W1, PR 557); marking hot
    functions alone gave 3.7%, because inline helpers keep the file's level.

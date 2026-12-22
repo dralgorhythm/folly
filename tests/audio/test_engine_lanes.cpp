@@ -279,10 +279,10 @@ int main() {
         CHECK(diff > 1e-3);
         // every voice of the pool may hold a locked patch at once
         h.stopAll(0);
-        h.bind(0, &fake::kDesc, poly.engine, poly.colour, cap::kVoices, 1);
-        for (int k = 0; k < cap::kVoices; ++k) CHECK(h.start(0, hit(0), lk.engine) != audio::EngineLanes::kNoVoice);
+        for (int l = 0; l < 2; ++l) h.bind(l, &fake::kDesc, poly.engine, poly.colour, cap::kLaneVoices, 1);
+        for (int k = 0; k < cap::kVoices; ++k) CHECK(h.start(k / cap::kLaneVoices, hit(0), lk.engine) != audio::EngineLanes::kNoVoice);
         CHECK(pool.inUse() == cap::kVoices);
-        run(h, 0, (int)kSr * 8);
+        for (int l = 0; l < 2; ++l) run(h, l, (int)kSr * 8);
         CHECK(pool.inUse() == 0);
         CHECK(h.start(0, hit(0), lk.engine) != audio::EngineLanes::kNoVoice);   // (the patches came back with the voices)
     }

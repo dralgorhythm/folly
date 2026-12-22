@@ -6,7 +6,9 @@
 #include <string.h>
 
 #include "app/CostBridge.h"
+#include "app/OldSynth.h"
 #include "engines/ColourParams.h"
+#include "engines/Prism.h"
 #include "engines/Registry.h"
 
 namespace app {
@@ -44,11 +46,82 @@ uint32_t crc32(const void* data, size_t len, uint32_t crc) {
 // The project file is NMPJ (v10 below), written and read with the registries. DBPJ, the file before the flip, has no importer (sequencing-plan
 // decision 5): its reader went with the type flip (X04).
 // Until the sampler is a registry row (X04 phase 2), the registries don't know its ranges: today's page tables clamp them here.
-static int gCathodeReset = 0;
-int cathodeSoundsReset() { return gCathodeReset; }
+static int gOldSounds = 0;
+int oldSoundsConverted() { return gOldSounds; }
+
+// `by` more on the LEVEL step `pos` plays at (its lock, or the lane's own), 0.1 dB. A step whose locks are full stays as it is.
+static void raiseStep(const Project& pj, Ground& g, int lane, int pos, int by) {
+    namespace col = engines::colour;
+    constexpr int kKey = kLockColour + col::LEVEL;
+    int level = pj.sounds[lane].colour[col::LEVEL], first = 0;
+    for (int n = findLocks(g, pos, &first), i = first; i < first + n; ++i) if (g.locks[i].key == kKey) level = g.locks[i].value;
+    const core::ParamDef& d = col::kParamDefs[col::LEVEL];
+    if (by && level > d.lo) setLock(g, pos, kKey, (int16_t)clampi(level + by, d.lo, d.hi));
+}
+
+// DRIVE locks from before DRIVE kept a lane's loudness: the lane's own cut is in its trim (getSound), so a step gets the difference in LEVEL.
+static void keepDriveLocks(Project& pj) {
+    namespace col = engines::colour;
+    for (Ground& g : pj.grounds)
+        for (int pos = 0; pos < cap::kGroundSteps && g.nLocks; ++pos) {
+            int first = 0;
+            const int n = findLocks(g, pos, &first), lane = pos / cap::kMaxSteps;
+            for (int i = first; i < first + n; ++i)
+                if (g.locks[i].key == kLockColour + col::DRIVE) {
+                    raiseStep(pj, g, lane, pos, col::driveTrim(g.locks[i].value) - col::driveTrim(pj.sounds[lane].colour[col::DRIVE]));
+                    break;   // (the locks moved)
+                }
+        }
+}
+
+// A song whose compressor was on, from before it read peaks: it holds the hits down further, so the whole mix came back about 2.3 dB quieter
+// (0.8 to 4.7 over the factory songs of K6, K7 and K8): MAKEUP gives that back.
+static void keepCompLevel(Project& pj) {
+    constexpr int kActive = 0, kMakeup = 5, kQuieter = 12;   // count-ok: COMP's knobs (app/FxParams.cpp kComp); 2.3 dB in MAKEUP's steps
+    if (pj.fx.comp[kActive]) pj.fx.comp[kMakeup] = (int16_t)clampi(pj.fx.comp[kMakeup] + kQuieter, 0, 127);
+}
+
+// CATHODE is gone (N-C5 #368): lane `lane`'s sound becomes the PRISM sound nearest to it, and so does every step that locks its knobs.
+static void convertOldSynth(Project& pj, int lane) {
+    namespace col = engines::colour;
+    namespace pr = engines::prism;
+    Sound& so = pj.sounds[lane];
+    int16_t old[old_synth::kValues], step[old_synth::kValues], v[pr::kParams];
+    memcpy(old, so.params, sizeof old);
+    int trim = 0;
+    memset(so.params, 0, sizeof so.params);
+    old_synth::toPrism(old, so.params, &trim);
+    so.engine = core::unit::Prism;
+    if (presetEngine(so.preset) != core::unit::Prism) so.preset = -1;   // (a card preset that was translated keeps its number)
+    so.trim = (int16_t)clampi(so.trim + trim, lim::kTrim.lo, lim::kTrim.hi);
+    so.colour[col::PAN] = (int16_t)clampi(so.colour[col::PAN] + old_synth::pan(old), -1000, 1000);
+    memset(so.listens, 0, sizeof so.listens);   // it had no listen points: a world moved nothing on it
+    for (Ground& g : pj.grounds)
+        for (int s = 0; s < cap::kMaxSteps; ++s) {
+            const int pos = stepPos(lane, s);
+            int first = 0;
+            StepLock was[cap::kLocksPerStep];
+            const int n = findLocks(g, pos, &first);
+            memcpy(was, &g.locks[first], (size_t)n * sizeof was[0]);
+            memcpy(step, old, sizeof old);
+            bool any = false;
+            for (int i = 0; i < n; ++i)
+                if (was[i].key < old_synth::kValues) {
+                    step[was[i].key] = was[i].value;
+                    removeLock(g, pos, was[i].key);
+                    any = true;
+                }
+            if (!any) continue;
+            int stepTrim = 0;
+            old_synth::toPrism(step, v, &stepTrim);
+            for (int i = 0; i < pr::kParams; ++i) if (v[i] != so.params[i]) setLock(g, pos, (uint8_t)i, v[i]);
+            if (old_synth::pan(step) != old_synth::pan(old)) setLock(g, pos, kLockColour + col::PAN, (int16_t)old_synth::pan(step));
+            raiseStep(pj, g, lane, pos, stepTrim - trim);
+        }
+}
 
 static void sanitizeTodaysPages(Project& pj) {
-    gCathodeReset = 0;
+    gOldSounds = 0;
     auto clampPage = [](int16_t* v, int page) {
         for (int i = 0; i < kParamsPerPage; ++i) {
             const ParamDef& d = pageDef(page).p[i];
@@ -59,14 +132,9 @@ static void sanitizeTodaysPages(Project& pj) {
     };
     for (int i = 0; i < kSounds; ++i) {
         Sound& so = pj.sounds[i];
-        if (so.engine == core::unit::Cathode) {   // CATHODE is gone (N-C5 #368): its sound comes back as PRISM at its defaults, the rest of the lane as saved
-            Sound fresh;
-            makeSound(fresh, core::unit::Prism, engines::paramsOf);
-            memcpy(so.params, fresh.params, sizeof so.params);
-            so.engine = core::unit::Prism;
-            so.preset = -1;
-            for (Ground& g : pj.grounds) clearLaneEngineLocks(g, i);   // (CATHODE's locks would land on PRISM's same indices)
-            ++gCathodeReset;
+        if (so.engine == core::unit::Cathode) {
+            convertOldSynth(pj, i);
+            ++gOldSounds;
         } else if (so.engine == core::unit::Sampler) {
             for (int g = 0; g < kLanePages; ++g) clampPage(so.params + g * kParamsPerPage, kLanePageIds[g]);
             clampPage(so.params + PG_GLOB * kParamsPerPage, PG_GLOB);
@@ -1029,6 +1097,10 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     if (lib && samples) remap(scratch);
     if (scratch.clock == kNoClock) scratch.clock = oldClock(scratch);   // (before CATHODE's lanes become PRISM's)
     sanitize(scratch, paramsOf);
+    if (gOldColour) {
+        keepDriveLocks(scratch);
+        keepCompLevel(scratch);
+    }
     tidy(scratch);
     out = scratch;
     return true;

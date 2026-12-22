@@ -1,5 +1,7 @@
 #include "audio/EngineLanes.h"
 
+#include "lean/LeanDsp.h"
+
 #include <string.h>
 
 #include "core/Cold.h"
@@ -14,6 +16,7 @@ namespace colour = engines::colour;
 void EngineLanes::init(float sampleRate, VoicePool* pool, const SharedTables* tables, const app::SampleLib* samples, uint32_t arenaBytes) {
     sr_ = sampleRate;
     pool_ = pool;
+    (void)lean::pdTables();   // built here: on the first note of PRISM's PD model it would be 2,049 sines in the audio interrupt
     uint32_t arena = arenaBytes;   // SDRAM per lane (C3: taken in init only), the most any registered engine asks for
     for (int i = 0; i < engines::count(); ++i) if (engines::at(i)->arenaBytes > arena) arena = engines::at(i)->arenaBytes;
     for (int i = 0; i <= kPreview; ++i) {
@@ -57,7 +60,7 @@ void EngineLanes::bind(int lane, const EngineDesc* d, const int16_t* values, con
         if (L.d && L.d->init) L.d->init(L.d->arenaBytes ? L.arena : nullptr, L.ctx);
         L.compiled = false;
     }
-    L.cap = voices < 1 ? 1 : voices > cap::kVoices ? cap::kVoices : voices;
+    L.cap = voices < 1 ? 1 : voices > cap::kLaneVoices ? cap::kLaneVoices : voices;
     L.values = values;
     L.colourValues = colourValues;
     if (L.compiled && gen == L.gen) return;
@@ -155,10 +158,10 @@ void EngineLanes::drop(int lane, int slot, bool giveBack) {
     s = Slot();
 }
 
-void EngineLanes::stopAll(int lane) { for (int j = 0; j < cap::kVoices; ++j) drop(lane, j, true); }
+void EngineLanes::stopAll(int lane) { for (int j = 0; j < cap::kLaneVoices; ++j) drop(lane, j, true); }
 
 void EngineLanes::endAll(int lane) {
-    for (int j = 0; j < cap::kVoices; ++j) {
+    for (int j = 0; j < cap::kLaneVoices; ++j) {
         void* v = lanes_[lane].slots[j].v;
         if (v && !pool_->end(v)) drop(lane, j, true);   // (every fade busy: it stops dead)
     }
@@ -178,20 +181,19 @@ const engines::EngineDesc* EngineLanes::compileSpare(int lane, const int16_t* va
     return d;
 }
 
-// The slot the lane gives up first, by StealRank (audio/VoicePool.h: the quietest falling voice, else the oldest held one), or -1 with nothing
+// The slot the lane gives up first, by StealRank (audio/VoicePool.h: the quietest falling voice, else the quietest held one), or -1 with nothing
 // sounding; n: how many sound.
 int EngineLanes::firstToLose(const Lane& L, int& n) const {
     int pick = -1;
     n = 0;
     StealRank best{};
     const bool falls = (L.d->flags & engines::kDecaysHeld) != 0;
-    for (int j = 0; j < cap::kVoices; ++j) {
+    for (int j = 0; j < cap::kLaneVoices; ++j) {
         const Slot& s = L.slots[j];
         if (!s.v) continue;
         ++n;
         if (L.d->flags & engines::kOneObject) return j;   // (one voice: nothing to rank)
-        const bool ranked = !s.held || falls;
-        const StealRank k = StealRank::of(s.held, falls, ranked && L.d->level ? L.d->level(s.v) : 1.0f, s.order);
+        const StealRank k = StealRank::of(s.held, falls, L.d->level ? L.d->level(s.v) : 1.0f, s.order);
         if (pick < 0 || k.before(best)) { pick = j; best = k; }
     }
     return pick;
@@ -229,7 +231,7 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
     if (restrike && lendTail(L, pick, n)) restrike = false;   // the tail rings on, the note takes a spare voice
     if (!restrike) {
         pick = -1;
-        for (int j = 0; j < cap::kVoices && pick < 0; ++j) if (!L.slots[j].v) pick = j;
+        for (int j = 0; j < cap::kLaneVoices && pick < 0; ++j) if (!L.slots[j].v) pick = j;
         if (pick < 0) return kNoVoice;
         bool foreign = false;
         void* v = pool_->acquire(&L, pick, &foreign);
@@ -287,7 +289,7 @@ void EngineLanes::release(int lane, int32_t handle) {
     if (handle < 0) return;
     Lane& L = lanes_[lane];
     const int j = (int)((uint32_t)handle >> 24);
-    if (j >= cap::kVoices) return;
+    if (j >= cap::kLaneVoices) return;
     Slot& s = L.slots[j];
     if (!s.v || !s.held || (s.order & 0xFFFFFFu) != ((uint32_t)handle & 0xFFFFFFu)) return;
     s.held = false;
@@ -296,14 +298,14 @@ void EngineLanes::release(int lane, int32_t handle) {
 
 void EngineLanes::renderVoices(Lane& L, float* l, float* r, int n) {
     // one engine call per distinct patch: the base first, then each locked patch the lane's voices hold
-    void* vs[cap::kVoices];
-    int8_t at[cap::kVoices];
+    void* vs[cap::kLaneVoices];
+    int8_t at[cap::kLaneVoices];
     uint32_t done = 0;
-    for (int j = 0; j < cap::kVoices; ++j) {
+    for (int j = 0; j < cap::kLaneVoices; ++j) {
         if (!L.slots[j].v || ((done >> j) & 1)) continue;
         const int8_t p = L.slots[j].patch;
         int nv = 0;
-        for (int k = j; k < cap::kVoices; ++k)
+        for (int k = j; k < cap::kLaneVoices; ++k)
             if (L.slots[k].v && L.slots[k].patch == p) { vs[nv] = L.slots[k].v; at[nv++] = (int8_t)k; done |= 1u << k; }
         const uint32_t alive = L.d->render(vs, nv, patchOf(L, L.slots[j]), L.mod, l, r, n);
         for (int i = 0; i < nv; ++i)

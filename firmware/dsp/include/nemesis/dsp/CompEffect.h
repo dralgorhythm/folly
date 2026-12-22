@@ -8,6 +8,8 @@
 
 #include <atomic>
 #include <cstdint>
+#include <optional>
+#include <string_view>
 
 namespace nemesis::dsp
 {
@@ -620,8 +622,8 @@ namespace nemesis::dsp
 
         // --- read-backs, in FORCE ------------------------------------------------------
         //
-        // What is actually running (after the per-type clamp, snap and knee window), not the row as dialed:
-        // the only claim a render cannot make.
+        // The setters keep the ROW as dialed (what a surface must show); these answer
+        // with what is actually running, which is the only claim a render cannot make.
         [[nodiscard]] Type type() const noexcept { return type_; }
         [[nodiscard]] Real appliedRatio() const noexcept { return ratio_; }
         [[nodiscard]] Real appliedKneeDb() const noexcept { return knee_; }
@@ -648,8 +650,8 @@ namespace nemesis::dsp
 
         // §14's GR meter, and the instrument rather than a bookkeeping copy of it: this is the
         // dB the hot path last turned into a multiplier, negated so it reads as REDUCTION
-        // (positive = quieter). A row that never reached the ballistics reads back wrong here
-        // (the T-MASK-03 rule).
+        // (positive = quieter). A row that never reached the ballistics reads back wrong here,
+        // which the row alone cannot tell (the T-MASK-03 rule).
         [[nodiscard]] Real gainReductionDb() const noexcept { return -smoothedGainDb_; }
         // [D-M-0312] THE GUI'S COPY of that, safe from ANY thread: a block-end snapshot of the reduction the
         // multiplier actually carries (`gainReductionDb()` PLUS ABI's resting offset, so the all-buttons-in

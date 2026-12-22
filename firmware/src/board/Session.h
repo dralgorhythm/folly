@@ -45,7 +45,6 @@ enum SessionFx : uint8_t { FxPlain = 0, FxComp = 1, FxChorus = 2, FxAmp = 3, FxF
 struct SessionRun {
     const char* name;
     uint16_t mhz;          // 520 or 550
-    uint8_t nvicAlone;     // the audio IRQs alone on preempt level 0 (DBOY_NVIC_AUDIO_ALONE)
     SessionScene scene;
     uint8_t governor;      // 1: the degrade governor runs
     uint16_t load;         // SessionLoad
@@ -69,12 +68,11 @@ inline RunPlan planRun(const char* text, const SessionRun* runs, int count, bool
     return p;
 }
 
-// Before SystemClock_Config (no card yet): the clock and NVIC layout the current run asked for, else the build's own.
+// Before SystemClock_Config (no card yet): the clock the current run asked for, else the build's own.
 int sessionClock(int buildMhz);
-void sessionEarly();                       // sets gPreemptBesideAudio for the run; before System_Initialize
 
 // After the card is mounted. Returns the run to play now, or nullptr (no session, or it is done: `done` says which). May not return:
-// a run that needs another clock or NVIC layout restarts the board into it.
+// a run that needs another clock restarts the board into it.
 const SessionRun* sessionBegin(int& index, int& count, bool& done);
 bool sessionActive();                      // NEMRUN.TXT names a session, going on or done (after sessionBegin)
 bool writeDiag(const char* text, size_t n);   // NEMDIAG.TXT, and nothing else writes it: in a session at the end, after its runs' blocks; without one it
