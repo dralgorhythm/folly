@@ -747,6 +747,7 @@ void kitOf(const Project& pj, const char* name, Kit& out) {
     memcpy(out.sounds, pj.sounds, sizeof(out.sounds));
     out.fx = pj.fx;
     out.kit = pj.kit;
+    out.group = 0;
 }
 
 void putKitSound(Sound& s, const Sound& in) {

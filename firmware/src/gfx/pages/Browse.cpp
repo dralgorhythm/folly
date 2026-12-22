@@ -151,10 +151,13 @@ void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         } else if (ui.browseKits()) {
             s.kind = 2;
             s.name = ui.browseKitName(it);
-            s.sub.add(ui.browseKitSub(it));
-            if (it == ui.browseKitOn()) s.tag.add(ui.browseKitWaiting() ? "AT THE BAR" : "ON");
-            s.on = it == ui.browseKitOn() && !ui.browseKitWaiting();
-            s.col = kPartHex[(it * 3) % kSounds];
+            const KitPlace at = ui.browse().kitPlace(it);
+            if (ui.browse().keepRow(it)) s.sub.add("KEEP AS KIT");
+            else s.sub.add(kKitGroups[at.group]).add(" ").num(at.at).ch('/').num(at.of);
+            s.seed = (uint16_t)(ui.browse().kitAt(it) * 31 + 7);
+            if (ui.browse().kitIsOn(it)) s.tag.add(ui.browseKitWaiting() ? "AT THE BAR" : "ON");
+            s.on = ui.browse().kitIsOn(it) && !ui.browseKitWaiting();
+            s.col = kPartHex[(at.group * 3) % kSounds];   // a group's sleeves share a colour
             return true;
         } else if (sm) {
             s.kind = 1;

@@ -112,7 +112,9 @@ def cstr(s):
 
 def compiled(data, deck):
     """The phrases the firmware compiles in: the builtin ones, and those a Starter's lanes name (it plays without a card)."""
-    named = {ln.get("phrase") for c in deck["cards"] for ln in (c.get("brief") or {}).get("lanes", [])}
+    briefs = [c.get("brief") or {} for c in deck["cards"]]
+    lanes = [ln for b in briefs for ln in b.get("lanes", [])] + [ln for b in briefs for p in b.get("parts", []) for ln in p["lanes"].values() if ln]
+    named = {ln.get("phrase") for ln in lanes}
     return [p for p in data["phrases"] if p.get("builtin") or p["name"] in named]
 
 
