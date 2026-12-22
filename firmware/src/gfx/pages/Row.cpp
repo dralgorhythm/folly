@@ -14,13 +14,9 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     cv.text(F::kDisplay600_16, 32, 102, "SONG", kDim, Align::Left, kLs04);
     Text t;
     if (!n) {   // an empty state names, in normal ink, the key that fixes it
-        t.add(app::keymap::capOf(Key::Ok)).add(" adds the Ground on show" GLYPH_DOT "hold ").add(app::keymap::capOf(Key::Glob)).add(" and tap lane keys to type Grounds");
+        t.add(app::keymap::capOf(Key::Ok)).add(" adds the Ground on show");
         cv.text(F::kMono400_16, 224, 101, "NO SONG YET", kInk);
         cv.text(F::kMono400_16, 32, 150, t.c_str(), kInk);
-        cv.text(F::kMono400_16, 32, 180, "PLAY here plays the song" GLYPH_DOT "PLAY anywhere else loops the Ground on show", kDim);
-        t.clear();
-        t.add(app::keymap::capOf(Key::Shift)).add(" + ").add(app::keymap::capOf(Key::Ok)).add(" deals the STARTER onto the Ground on show");
-        cv.text(F::kMono400_16, 32, 210, t.c_str(), kDim);
         return;
     }
     uint32_t total = 0;
@@ -55,8 +51,8 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         }
         at += steps;
     }
-    // the list: six rows, scrolled to keep the cursor in sight
-    constexpr int kRows = 6, kRowH = 30, kTop = 196;
+    // the list: seven rows, scrolled to keep the cursor in sight
+    constexpr int kRows = 7, kRowH = 30, kTop = 196;
     const int first = cur < kRows ? 0 : cur - kRows + 1;
     for (int r = 0; r < kRows && first + r < n; ++r) {
         const int s = first + r, y = kTop + r * kRowH;
@@ -76,13 +72,6 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         if (on) cv.text(F::kMono400_16, 520, y, "PLAYING", acc);
         else if (sel) cv.text(F::kMono400_16, 520, y, "PLAY STARTS HERE", kDim);
     }
-    t.clear();
-    t.add(app::keymap::capOf(Key::Up)).ch(' ').add(app::keymap::capOf(Key::Down)).add(" pick a slot" GLYPH_DOT).add(app::keymap::capOf(Key::Ok)).add(" copies it" GLYPH_DOT);
-    t.add(app::keymap::capOf(Key::Clear)).add(" removes it");
-    cv.text(F::kMono400_16, 32, kTop + kRows * kRowH + 8, t.c_str(), kDim);
-    t.clear();
-    t.add(app::keymap::capOf(Key::Shift)).add(" + ").add(app::keymap::capOf(Key::Ok)).add(" deals the STARTER onto the picked slot's Ground");
-    cv.text(F::kMono400_16, 32, kTop + kRows * kRowH + 30, t.c_str(), kDim);
 }
 
 }  // namespace gfx::page
