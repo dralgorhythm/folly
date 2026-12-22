@@ -1,11 +1,14 @@
 // The twelve Starters (C03 #164): each deals onto a new project and plays. The table is tools/starters.py's (content/deck/cards.json); this
 // holds what the data alone cannot: a dealt project is a valid one (sanitize leaves it byte for byte), every lane the Starter fills sounds within
 // eight bars and the empty ones stay silent, the Ground runs at the Starter's tempo, and the kit fits the voice budget (design 16 E7: every
-// factory kit playing its Starter stays under the board line).
+// factory kit playing its Starter stays under the board line). A Starter with a world never stands still (release review D10): each pass of its
+// chords differs from the pass before.
 //   ctest --test-dir tests/build -R starters
 #include <stdio.h>
 #include <string.h>
 
+#include <algorithm>
+#include <iterator>
 #include <vector>
 
 #include "app/Cards.h"
@@ -14,6 +17,7 @@
 #include "app/Sequencer.h"
 #include "app/Starters.h"
 #include "app/Transport.h"
+#include "engines/ColourParams.h"
 #include "engines/Registry.h"
 
 namespace {
@@ -34,8 +38,8 @@ struct Sink : app::NoteSink {
     void noteOff(int, int32_t, int) override {}
 };
 
-// Eight bars of `pj` from PLAY; `card` lands on the first bar line (0: none).
-Sink play(app::Project& pj, int bpm, uint16_t card = app::kNoCard) {
+// `bars` bars of `pj` from PLAY; `card` lands on the first bar line (0: none).
+Sink play(app::Project& pj, int bpm, uint16_t card = app::kNoCard, int bars = kBars) {
     app::Transport tp;
     Sink sink;
     app::Sequencer seq(pj, tp, sink);
@@ -43,9 +47,30 @@ Sink play(app::Project& pj, int bpm, uint16_t card = app::kNoCard) {
     tp.playing = 1;
     tp.playGen = 1;
     if (card) tp.landings.push({core::LandKind::CardLand, core::LandGrid::Bar, 0, 0, card});
-    const uint64_t frames = (uint64_t)kBars * 16 * kRate * 60 / bpm / 4;
+    const uint64_t frames = (uint64_t)bars * 16 * kRate * 60 / bpm / 4;
     for (uint64_t f = 0; f < frames; f += 32) { sink.block = (int)f; seq.process(32, (uint32_t)(f * 1000 / kRate)); }
     return sink;
+}
+
+// How much of one pass the next repeats, 0..1: hits with the same lane, pitch and place, of all the hits either plays. The highest of
+// `passes` neighbours, each `bars` long.
+constexpr int kPasses = 4;
+constexpr float kSame = 0.97f;   // at most: 1 is a loop
+float repeats(const Sink& s, int bpm, int bars) {
+    const double step = kRate * 60.0 / bpm / 4;
+    std::vector<int64_t> pass[kPasses];
+    for (size_t i = 0; i < s.frames.size(); ++i) {
+        const int64_t at = (int64_t)(s.frames[i] / step * 4 + 0.5), len = (int64_t)bars * 16 * 4;   // quarter steps
+        if (at / len < kPasses) pass[at / len].push_back(at % len * 4096 + s.pitches[i]);
+    }
+    float most = 0;
+    for (int p = 0; p < kPasses; ++p) std::sort(pass[p].begin(), pass[p].end());
+    for (int p = 1; p < kPasses; ++p) {
+        std::vector<int64_t> both;
+        std::set_intersection(pass[p - 1].begin(), pass[p - 1].end(), pass[p].begin(), pass[p].end(), std::back_inserter(both));
+        most = std::max(most, (float)both.size() / (float)(pass[p - 1].size() + pass[p].size() - both.size()));
+    }
+    return most;
 }
 
 }  // namespace
@@ -89,6 +114,7 @@ int main() {
         CHECK(factoryKitInto(s.kit, k) && !strcmp(k.name, kit->name), "%s: its kit builds whole", name);
         for (int l = 0; l < cap::kLanes; ++l) {
             CHECK((pj.sounds[l].engine != core::kNoUnit) == (l < kit->nSounds), "%s: lane %d has a sound only if the kit fills it", name, l + 1);
+            if (l < s.nLanes) k.sounds[l].colour[engines::colour::LEVEL] = s.level;   // the Starter's mix over its kit
             CHECK(!memcmp(pj.sounds[l].params, k.sounds[l].params, sizeof k.sounds[l].params) &&
                       !memcmp(pj.sounds[l].colour, k.sounds[l].colour, sizeof k.sounds[l].colour) && pj.sounds[l].voices == k.sounds[l].voices,
                   "%s: lane %d plays its kit's sound", name, l + 1);
@@ -118,6 +144,14 @@ int main() {
         for (int l = 0; l < cap::kLanes; ++l) {
             if (l < s.nLanes) CHECK(sink.hits[l] > 0, "%s: lane %d (%s) sounds within %d bars", name, l + 1, kKitSounds[factoryKit(s.kit)->sound0 + l].preset, kBars);
             else CHECK(sink.hits[l] == 0, "%s: empty lane %d is silent", name, l + 1);
+        }
+
+        // it changes as it goes on (D10); one with no world is a plain loop to build on
+        if (s.worlds[0].type != core::kNoUnit) {
+            const int pass = s.nChords * s.rate;
+            const float same = repeats(play(pj, s.bpm, kNoCard, pass * kPasses), s.bpm, pass);
+            CHECK(same <= kSame, "%s: %.0f%% of a %d-bar pass comes back unchanged", name, same * 100, pass);
+            printf("%-16s repeats %.0f%% of each %d bars\n", name, same * 100, pass);
         }
 
         // its hand (B2): each card is one that lands here: it changes what the lanes play, or how a lane sounds. A words-only Dare asks the player

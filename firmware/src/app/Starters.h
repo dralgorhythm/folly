@@ -23,7 +23,7 @@ struct __attribute__((packed)) StarterLane {
     int8_t micro;         // every hit's timing offset, ticks (a late snare)
     uint8_t prob;
     uint8_t chord;        // a kChords index locked on every hit (LS_CHORD), 0 none
-    const char* hits;     // X accent, x hit, o ghost, 2 3 4 a ratchet, . rest; repeated over `len` ("" on a lane the world plays alone)
+    const char* hits;     // X accent, x hit, o ghost, 2 3 4 a ratchet, y every second pass, z every fourth, . rest; repeated over `len` ("" on a lane the world plays alone)
     uint16_t note0;       // its notes in kStarterNotes: one per hit, repeated
     uint8_t nNotes;
 };
@@ -39,6 +39,7 @@ struct StarterDef {
     uint16_t card;        // its id in the deck (app/Cards.h)
     const char* name;     // its name as PROJECTS and the song made from it show it
     uint8_t kit;          // its factory kit (app/FactoryKits.h)
+    int8_t level;         // every lane's COLOUR LEVEL, 0.1 dB: the twelve start about equally loud (tests/app/test_starter_level.cpp)
     uint16_t bpm;
     uint8_t swing, rest, bars;
     uint16_t lane0;       // its lanes in kStarterLanes (lane 1 first); the lanes after them stay empty

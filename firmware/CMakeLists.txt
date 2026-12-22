@@ -207,9 +207,10 @@ if(DBOY_CPU_520)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_CPU_520=1)
 endif()
 
-# Staged for the board (docs/BOARD_TESTING.md): SD card bus speed (#70). SDMMC_CK = 240 MHz / (2 x DIV): 32 = 3.75 MHz (stock), 5 = 24 MHz.
-set(DBOY_SD_CLKDIV 32 CACHE STRING "SDMMC2 ClockDiv (32 = stock 3.75 MHz; 5 = 24 MHz, staged: not yet verified on the board)")
-option(DBOY_SD_FLOW "SDMMC2 hardware flow control (staged: not yet verified on the board)" OFF)
+# SD card bus speed (#70). SDMMC_CK = 240 MHz / (2 x DIV): 32 = 3.75 MHz (stock), 5 = 24 MHz, inside Default Speed's 25. Default since the K7 board
+# session's soak (docs/BOARD_TESTING.md log, 2026-12-22). A card that fails: 8 = 15 MHz.
+set(DBOY_SD_CLKDIV 5 CACHE STRING "SDMMC2 ClockDiv (5 = 24 MHz; 32 = stock 3.75 MHz)")
+option(DBOY_SD_FLOW "SDMMC2 hardware flow control (needed at 24 MHz: the audio interrupt holds the FIFO off)" ON)
 if(DBOY_SD_FLOW)
     set(SD_FLOW_VALUE 1)
 else()

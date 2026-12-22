@@ -64,7 +64,7 @@ Deleting a project removes both files, the older one first: a power cut between 
 | 300 | 300 | 514 | 37 | 18 | 4 | 39 MB | 0 | 0 | 42.7% |
 | 3,000 | 3,000 | 5,468 | 375 | 187 | 46 | 348 MB | 0 | 0 | 46.5% |
 
-The check before the first write after a start took 6 to 8 s on that card, with the main loop blocked and the sound playing on. It runs once a start. That is all one card, with steady power.
+The check before the first write after a start took 6 to 8 s on that card, with the main loop blocked and the sound playing on. It runs once a start. That was at 3.75 MHz. At 24 MHz with flow control, the default since 2026-12-22, the check takes 2 s, and 300 rounds (39 MB) on the development card gave 0 errors and 0 overruns (`docs/BOARD_TESTING.md` log, K7R). The 3,000-round soak has not been repeated at 24 MHz. All of it with steady power.
 
 ## What has not been shown
 
