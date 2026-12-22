@@ -16,7 +16,6 @@
 #include "app/Params.h"
 #include "core/Capacity.h"
 #include "core/Cold.h"
-#include "worlds/Registry.h"
 
 namespace app {
 
@@ -31,7 +30,7 @@ constexpr uint64_t moveKey(const SongMove& m) { return moveKey(m.slot, knobOf(m)
 constexpr bool moveKnown(MoveKind k) { return (int)k < kMoveKinds; }
 
 // ---- where a knob's value is
-struct KnobSpot { void* at = nullptr; int wide = 2, lo = 0, hi = 0; const core::ParamDef* def = nullptr; const worlds::WorldDesc* world = nullptr; int knob = 0; };   // null: nothing here has this knob now. Its range, and the World it is a knob of: app/Learned.h fills them in
+struct KnobSpot { void* at = nullptr; int wide = 2, lo = 0, hi = 0; const core::ParamDef* def = nullptr; };   // null: nothing here has this knob now. Its range: app/Learned.h fills it in
 // `ground`: the one playing (a world's knobs and ENERGY are a Ground's).
 inline KnobSpot knobSpot(Project& pj, const SongKnob& k, int ground) {
     const bool lane = k.at < cap::kLanes;

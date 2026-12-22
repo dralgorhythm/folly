@@ -48,6 +48,14 @@ int main() {
                 if (last > most) most = last;
                 knobs[k] = 0;
                 if (stopOf(d, knobs, k).at != 0) fail(who + ": value 0 is not its first setting");
+                for (int v = 1, seen = 1, before = 0; v <= 127; ++v) {   // each setting one run of values: World.h KnobStop
+                    knobs[k] = (uint8_t)v;
+                    const int at = stopOf(d, knobs, k).at;
+                    if (at != before) ++seen;
+                    if (at > last) fail(who + ": value " + std::to_string(v) + " is a setting past the last");
+                    if (v == 127 && seen != last + 1) fail(who + ": " + std::to_string(seen) + " runs of values for " + std::to_string(last + 1) + " settings");
+                    before = at;
+                }
                 Hits was;
                 for (int at = 0; at <= last; ++at) {
                     knobs[k] = valueAtStop(d, knobs, k, at);
