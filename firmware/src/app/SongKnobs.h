@@ -53,7 +53,7 @@ inline void putAt(void* at, int wide, int v) {
 }
 // What a held knob is without the song: its home, and what the cards add there.
 inline int atHome(Project& pj, const HeldKnob& h, const CardTable& cards) {
-    return clampTo(h.home + (cards.any() ? cards.added(pj, heldAt(pj, h)) : 0), h.lo, h.hi);
+    return clampTo(h.home + cards.added(pj, heldAt(pj, h)), h.lo, h.hi);
 }
 constexpr bool ofGround(MoveKind k) { return k == MoveKind::World || k == MoveKind::Energy; }
 
@@ -182,7 +182,7 @@ class SongKnobs {
         for (int i = 0; i < log_.n; ++i) {
             HeldKnob& h = log_.k[i];
             void* at = heldAt(pj_, h);
-            const int add = cards_.any() ? cards_.added(pj_, at) : 0;
+            const int add = cards_.added(pj_, at);
             if (valueAt(at, h.wide) != h.last) { drop(i--); continue; }
             h.from = (int16_t)(h.last - add);   // (nothing glides till the next line)
             putAt(at, h.wide, h.to = (int16_t)atHome(pj_, h, cards_));
@@ -194,7 +194,7 @@ class SongKnobs {
             const KnobSpot p = knobSpot(pj_, h.knob, groundOf(h));
             void* at = heldAt(pj_, h);
             if (p.at != at) { drop(i--); continue; }
-            const int add = cards_.any() ? cards_.added(pj_, at) : 0;
+            const int add = cards_.added(pj_, at);
             if (valueAt(at, h.wide) != h.to) h.home = (int16_t)(valueAt(at, h.wide) - add);
             h.last = (int16_t)clampTo(h.from + add, h.lo, h.hi);
             putAt(at, h.wide, h.last);
@@ -231,7 +231,7 @@ class SongKnobs {
         HeldKnob* h = add(k, off, p.wide, 0);
         if (!h) return nullptr;
         h->last = (int16_t)over.home(p.at, p.wide);
-        h->home = (int16_t)(h->last - (cards_.any() ? cards_.added(pj_, p.at) : 0));
+        h->home = (int16_t)(h->last - cards_.added(pj_, p.at));
         return h;
     }
     void drop(int i) {
