@@ -133,7 +133,7 @@ recorded): a `part` line each, written as the part ends, with its own load, late
 
 **K10** (run sheet `/mnt/project-files/board/k10-run-sheet.md`): the packed code against the plain one, two builds of one commit on one card, both with
 `DBOY_BOARD_SESSION` and `DBOY_SEQ_CYCLES`. The packed one (`DBOY_PACKED_CODE`) is in the root: a run by hand, then the demo, the full mix, GRAIN at its densest at
-its own pitch and an octave up, the views, the engine and effect scenes, the pages on the full mix and the worlds. At its end the session moves `_next/Drumboy_Pro_Fw_K10A.bin`
+its own pitch and an octave up, everything at once (`SONG KNOBS`: 16 gliding on ten busy lanes; then the pedal sweeping 32 more, the dearest a player can ask for: 109% in the emulator), the views, the engine and effect scenes, the pages on the full mix and the worlds. At its end the session moves `_next/Drumboy_Pro_Fw_K10A.bin`
 to the root and restarts: the bootloader installs the plain one, and `K10A` does the same runs without the hands. If the screen asks for a power cycle there, the
 bootloader did not see the file after a reset. Every block says `packed=1` or `packed=0`. Limits: the "Flash space" row below; GRAIN's cost is lane 1 in
 `units_x100` (six grains, on average) and in `worst_block` (eight).
