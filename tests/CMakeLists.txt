@@ -599,6 +599,11 @@ with_engines(session_views_test)
 target_compile_options(session_views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME session_views COMMAND session_views_test)
 
+# The board's small library routines (firmware/src/board/SmallLibc.h) against the host's
+add_executable(small_libc_test board/test_small_libc.cpp)
+target_include_directories(small_libc_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+add_test(NAME small_libc COMMAND small_libc_test)
+
 # A crash's record over a restart, and what the next start makes of it (release review A9)
 add_executable(crash_log_test board/test_crash_log.cpp)
 target_include_directories(crash_log_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
