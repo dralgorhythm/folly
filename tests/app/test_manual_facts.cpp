@@ -2,7 +2,7 @@
 // manual's key names, pages, control tables and lists from it (and from docs/CONTROLS.md), so a renamed key or a new world reaches the manual by
 // regenerating, and a chapter that names something gone fails the check.
 //   tests/build/manual_facts_test                        diff web/manual/facts.json
-//   DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test   rewrite it (then: python3 web/tools/make_manual_page.py)
+//   DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test   rewrite it (then: python3 web/tools/make_manual_page.py --check)
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -176,13 +176,13 @@ int main() {
     const std::string want = facts();
     if (std::getenv("DBOY_UPDATE_GOLDEN")) {
         std::ofstream(DBOY_MANUAL_FACTS, std::ios::binary) << want;
-        std::printf("wrote %s: now python3 web/tools/make_manual_page.py\n", DBOY_MANUAL_FACTS);
+        std::printf("wrote %s: now python3 web/tools/make_manual_page.py --check\n", DBOY_MANUAL_FACTS);
         return 0;
     }
     std::ifstream f(DBOY_MANUAL_FACTS, std::ios::binary);
     std::stringstream have;
     have << f.rdbuf();
     if (have.str() == want) { std::printf("manual facts: as built\n"); return 0; }
-    std::printf("FAIL web/manual/facts.json is not the firmware as built: DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test && python3 web/tools/make_manual_page.py\n");
+    std::printf("FAIL web/manual/facts.json is not the firmware as built: DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test && python3 web/tools/make_manual_page.py --check\n");
     return 1;
 }
