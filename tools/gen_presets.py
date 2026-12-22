@@ -4,7 +4,7 @@
 Each preset: name, category, the recommended voices, the wavetable bank of OSC 1 and OSC 2 (a catalogue number, 255 = none: the oscillator keeps
 its basic wave), the 72 knob values (9 pages x 8; the table position in place of PD SHAPE where an oscillator plays a bank) and the effects. The id is
 10 + the position in the sorted cut, as the numbers were when the presets were compiled in, so projects keep pointing at the same sounds.
-Usage: gen_presets.py   (copy content/presets to /CATHODE/PRESETS on the card: tools/make_sd_content.py does)
+Usage: gen_presets.py   (copy content/presets to /FOLLY/PRESETS on the card: tools/make_sd_content.py does)
        gen_presets.py --more [--ids FIRST] [--out DIR]   the second round (content/data/more: the 97 candidates that were not on the first listening page) as files in
                               content/candidates (ids from 500, in category / fit-score / name order): the page that rates them is made from those files, and the
                               ones rated 3 or more are moved on by tools/cut_more.py"""

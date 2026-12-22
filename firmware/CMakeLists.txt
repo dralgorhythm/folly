@@ -104,7 +104,6 @@ target_compile_definitions(dboy_cathode.elf PRIVATE
     DBOY_SEQ_CYCLES=$<BOOL:${DBOY_SEQ_CYCLES}>   # the sequencer's per-block split (app/Sequencer.h): board-session builds only (K3 on)
     DBOY_BOARD_SESSION=$<BOOL:${DBOY_BOARD_SESSION}>   # the runner itself (board/Session.h kBoardSessions)
     FX_HALF_RATE=1   # the reverb and delay cores at half the sample rate (fx/FxUtil.h; the owner's choice, 2026-10-29)
-    DBOY_COST_LEAN=1   # the cost model's unit is the plain lean voice (cost/LeanCostTable.h)
     NEMESIS_FORK_EXACT=1   # the AMP's oversampler (nemesis/dsp/ForkConfig.h)
     NEMESIS_FORK_APPROX=1
     NEMESIS_DSP_FLOAT=1   # single precision: the M7 does it in hardware (nemesis/dsp/Real.h)

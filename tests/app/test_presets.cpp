@@ -592,9 +592,9 @@ static void testSave() {
     ok(presetLoad(1000) && presetReady(1000), "it loads again");
     applyPresetSound(core::unit::Prism, pg, col, 1000);
     ok(pg[pr::BANK] != 33, "from the new file, not from a cache");
-    // a library preset can be replaced; a built-in one and an unknown one cannot
+    // only the player's own: the library is the release's, and an update replaces its folder
     PresetRecord lib = makeRec(0, "Lib A Edit", 3, 2);
-    ok(presetSave(lib, 10, id) == PresetSave::Ok && id == 10 && strcmp(presetName(10), "Lib A Edit") == 0, "a library preset can be replaced");
+    ok(presetSave(lib, 10, id) == PresetSave::Missing && strcmp(presetName(10), "Lib A Edit") != 0, "a library preset cannot be replaced");
     PresetRecord fac = makeRec(0, "Nope");
     ok(presetSave(fac, 2, id) == PresetSave::Missing && presetSave(fac, 0, id) == PresetSave::Missing && presetSave(fac, 555, id) == PresetSave::Missing &&
            presetSave(fac, kPresetBuiltinFirst, id) == PresetSave::Missing, "a built-in preset or an unknown id cannot be replaced");
@@ -626,7 +626,6 @@ static void testSave() {
     ok(presetCount() == gBuiltins + 3 && presetNextId() == -1, "no room: no id");
     PresetRecord full = makeRec(0, "Full");
     ok(presetSave(full, -1, id) == PresetSave::Full, "a new preset is refused");
-    ok(presetSave(full, 10, id) == PresetSave::Ok, "but one can still be replaced");
     // no card
     presetsForget();
     ok(presetSave(full, -1, id) == PresetSave::NoCard && presetNextId() == -1, "no card");

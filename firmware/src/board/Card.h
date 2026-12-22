@@ -78,34 +78,34 @@ class Card {
     int keepRecording(app::SampleLib& lib, uint32_t frames, uint32_t rate);
     int lastSaveError() const { return saveError_; }   // why the last take did not reach the card (0: it did)
 
-    // PRISM's card banks, /CATHODE/PACKS/PRISM/BANKS.NPK, held open in a file object of its own for audio::WaveBanks (main loop only).
+    // PRISM's card banks, /FOLLY/PACKS/PRISM/BANKS.NPK, held open in a file object of its own for audio::WaveBanks (main loop only).
     // nullptr: no card, or no pack on it.
     storage::NpkSource* openBanks();
 
-    // ---- world backdrops: /CATHODE/BD/bdNNNNN.nbd, NNNNN the world's unit id (core/Id.h; gfx/Backdrop.h has the format, tools/bake_backdrop.py
+    // ---- world backdrops: /FOLLY/BD/bdNNNNN.nbd, NNNNN the world's unit id (core/Id.h; gfx/Backdrop.h has the format, tools/bake_backdrop.py
     // writes it). At boot, before openPool: the lowest cap::kBackdrops ids are read whole into SDRAM, in ascending order, and stay there; a damaged
     // file, or one past the shelf, is counted in shelf.skipped. Returns how many are on the shelf. Never during play.
     int loadBackdrops(gfx::BackdropShelf& shelf);
-    // The start-up picture's scenery, /CATHODE/BD/SPLASH.NBD (gfx/Splash.h; tools/art/splash.py writes it): read whole into SDRAM, kept for good.
+    // The start-up picture's scenery, /FOLLY/BD/SPLASH.NBD (gfx/Splash.h; tools/art/splash.py writes it): read whole into SDRAM, kept for good.
     // false: no card, no file, or a damaged one, and the start-up shows the plain mark.
     bool loadSplash(gfx::Backdrop& bd);
 
-    // ---- kits: /CATHODE/KITS/*.KIT (app/Kit.h, C07 #335). At start-up, never during play: the first cap::kKitBank files by name are read
+    // ---- kits: /FOLLY/KITS/*.KIT and the player's in /CATHODE/KITS (app/Kit.h, C07 #335). At start-up, never during play: the first cap::kKitBank files by name are read
     // into the bank (a project file renamed .KIT reads as a kit too); a damaged one, or one past the bank, is counted in `skipped`. Returns
     // how many are in the bank. `scratch`: a whole project, which every read goes through.
     int loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleLib& lib, int* skipped = nullptr);
-    // /CATHODE/KITS/ALTS.TXT: each factory kit's role alternates (app/HotSet.h KitAlts), at start-up. Lines it cannot read are counted in
+    // /FOLLY/KITS/ALTS.TXT: each factory kit's role alternates (app/HotSet.h KitAlts), at start-up. Lines it cannot read are counted in
     // `skipped`. Returns the rows read (0: no file).
     int loadKitAlts(app::KitAlts& alts, int* skipped = nullptr);
 
     // ---- phrases: /PHRASES (F05 #311, design section 15). At start-up, never during play: each .MID file (app/MidiPhrase.h: its first
     // track with notes, as KIND its folder's name says, roleOfFolder; none: a drum split or a lead) and each .PHR file (a project file: the
-    // phrases it holds, each keeping its id unless the bank has it; the factory's are in /PHRASES/FACTORY), in the folder and one folder
+    // phrases it holds, each keeping its id unless the bank has it; the factory's are in /FOLLY/PHRASES), in the folder and one folder
     // down, sorted by path, into `bank` after what it holds; a .MID's phrases, and a .PHR's whose id is taken, get ids from kCardPhraseId0. Melodic files read as degrees of `key` and `scale` (the project's). A file it cannot read, or one past the bank, is counted in
     // `skipped`. Returns how many phrases it added. `scratch`: a whole project, which a .PHR file is read through.
     int loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib, int key, int scale, int* skipped = nullptr);
 
-    // ---- the preset library: /CATHODE/PRESETS/*.PRS and INDEX.PIX (app::presetsOpen reads them through this)
+    // ---- the preset library: /FOLLY/PRESETS/*.PRS, the player's in /CATHODE/PRESETS, and INDEX.PIX (app::presetsOpen reads them through this)
     app::PresetStorage& presets();
 
     // ---- project slots (app::Services)
@@ -196,7 +196,8 @@ class Card {
     int auditionItem_ = -1;
     // the file paths of the indexed samples ("Kick/Altair_1.wav"), one pool
     char* paths_ = nullptr;
-    size_t pathsCap_ = 0, pathsUsed_ = 0;
+    size_t pathsCap_ = 0, pathsUsed_ = 0, shippedPaths_ = 0;   // paths_ up to shippedPaths_: samples in /FOLLY/SAMPLES, the rest in /Sample
+    bool isShipped(const char* path) const { return path >= paths_ && path < paths_ + shippedPaths_; }
     int firstCardSample_ = 0;
 };
 

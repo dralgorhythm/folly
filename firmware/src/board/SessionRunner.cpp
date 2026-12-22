@@ -277,9 +277,9 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
                      sceneName(gRun->scene), (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
                      (unsigned)gRun->passUs, (unsigned)gRun->fx);
     n += formatDiag(t + n, kText - n, now, presentMaxUs);
-    // what each part cost while it played, in the cost model's unit (a plain lean voice: cost::lean_table::kPlainCycles a sample)
+    // what each part cost while it played, in the cost model's unit (a plain voice: cost::kPlainCycles a sample)
     const uint32_t blocks = sec.blocks - sec0.blocks;
-    const uint64_t unit = (uint64_t)cost::lean_table::kPlainCycles * I2S_BLOCK_SIZE;
+    const uint64_t unit = (uint64_t)cost::kPlainCycles * I2S_BLOCK_SIZE;
     auto cu = [&](uint64_t c1, uint64_t c0) { return blocks ? (unsigned long)((c1 - c0) * 100u / blocks / unit) : 0ul; };   // x100
     n += snprintf(t + n, kText - n, "units_x100 blocks=%lu", (unsigned long)blocks);
     for (int p = 0; p < app::kSounds; ++p) n += snprintf(t + n, kText - n, " %s=%lu", app::kPartName[p], cu(sec.part[p], sec0.part[p]));
@@ -309,7 +309,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         const uint32_t budget = audioEngine.budgetCycles();
         const uint32_t fm = (uint32_t)((uint64_t)gS->firstMax * 1000u / budget);
         n += snprintf(t + n, kText - n, "first_second worst_units_x100=%lu load_max=%lu.%lu%% overruns_by_then=%lu late_by_then=%lu\r\n",
-                      (unsigned long)((uint64_t)gS->firstWorst * 100u / ((uint64_t)cost::lean_table::kPlainCycles * I2S_BLOCK_SIZE)),
+                      (unsigned long)((uint64_t)gS->firstWorst * 100u / ((uint64_t)cost::kPlainCycles * I2S_BLOCK_SIZE)),
                       (unsigned long)(fm / 10u), (unsigned long)(fm % 10u), (unsigned long)gS->firstOverruns, (unsigned long)gS->firstLate);
     }
     n += snprintf(t + n, kText - n, "voices max=%d pool=%d\r\n", gS->voicesMax, cap::kVoices);

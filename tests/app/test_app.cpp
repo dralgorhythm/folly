@@ -1736,13 +1736,9 @@ static void testSoundsList() {
 
 static void testCost() {
     Rig r;
-    // (every synth lane is an engine row since CATHODE went (N-C5 #368): its cost is the row's compile + cost, the same on both tables)
+    // (every synth lane is an engine row since CATHODE went (N-C5 #368): its cost is the row's compile + cost)
     const float t0 = voiceTotal(*r.pj);
-#if DBOY_COST_LEAN
     ok(t0 <= kVoiceBudget && t0 > 3, "default total fits the budget: " + std::to_string(t0));
-#else
-    ok(t0 > 3, "default total: " + std::to_string(t0));
-#endif
     partEd(*r.pj, 7).voices = 8; ok(voiceTotal(*r.pj) > t0 + 1.0f, "8 voices on a sampler lane cost more"); partEd(*r.pj, 7).voices = 2;
     {   // all the lanes at the top go over, and the meter says so
         Rig o;
@@ -1752,6 +1748,17 @@ static void testCost() {
     }
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL 1" && r.label(1) == "PAN 1" && r.label(4) == "MAIN" && r.label(6) == "PUNCH", "MIX (design 5): LEVEL PAN SEND A SEND B / MAIN COMP PUNCH WIDTH: " + r.labels(0) + "," + r.labels(4));
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Play, "MIX again goes home");
+    {   // the panel's ladder follows a sound's own knobs, as the instrument's does: the step a message names is the step taken
+        Rig o;
+        Ladder fresh;
+        const int before = o.ui->ladder().count;
+        memset(o.pj->sounds[0].params, 0, sizeof o.pj->sounds[0].params);
+        buildLadder(*o.pj, fresh);
+        const Ladder& l = o.ui->ladder();
+        bool same = l.count == fresh.count;
+        for (int i = 0; same && i < l.count; ++i) same = !memcmp(&l.steps[i], &fresh.steps[i], sizeof l.steps[i]);
+        ok(same && before > 0, "the panel's ladder is the one its project gives, after a sound's own knobs moved");
+    }
     // the ladder
     const Ladder& lad = r.ui->ladder();
     ok(lad.count > 0, "the ladder is built: " + std::to_string(lad.count));
@@ -2939,7 +2946,7 @@ static void testLaneDetail() {
     app::makeSound(so, core::unit::Metal, engines::paramsOf);
     so.voices = 3;
     cost::PartDesc d = partDesc(*pj, 0);
-    ok(d.row && d.voiceAt[0] > 0.0f && fabsf(cost::partCost(d, kFwCost) - (3 * d.voiceAt[0] + d.laneAt[0])) < 1e-5f,
+    ok(d.voiceAt[0] > 0.0f && fabsf(cost::partCost(d) - (3 * d.voiceAt[0] + d.laneAt[0])) < 1e-5f,
        "a METAL lane is costed by its row: " + std::to_string(d.voiceAt[0]) + " u a voice");
     ok(d.laneAt[0] == 0.0f && d.colourMask[d.details] == 0, "a neutral COLOUR costs nothing and has no rung");
     const int engineRungs = d.details;
@@ -2967,7 +2974,7 @@ static void testLaneDetail() {
     const cost::PartDesc all = cost::degraded(d, 0, lad.steps, lad.count, lad.count);
     ok(all.detail == all.details && all.colourMask[all.detail] == 3 && all.engineMask[all.detail] != 0 && all.voices == 1, "at the bottom: every rung taken, one voice");
     app::makeSound(pj->sounds[1], core::unit::Drum, engines::paramsOf);
-    ok(partDesc(*pj, 1).row && partDesc(*pj, 1).voiceAt[0] > 0.0f, "a DRUM lane is costed by its row");
+    ok(partDesc(*pj, 1).voiceAt[0] > 0.0f, "a DRUM lane is costed by its row");
     delete pj;
 }
 
@@ -3025,7 +3032,7 @@ static void testFxCost() {
     ok(fabsf(voiceTotal(*pj) - base - fxCostOf(*pj)) < 1e-5f, "the voice total includes them");
     pj->fx.amp[2][0] = 2;                   // a crunch amp on part C
     pj->ampHeld = 1u << 2;                  // holding a slot (the Instrument copies FxSection's binding in)
-    ok(fabsf(partCost(*pj, 2) - cost::partCost(partDesc(*pj, 2), kFwCost)) < 1e-6f && partDesc(*pj, 2).amp == 2, "a part's cost includes its amp");
+    ok(fabsf(partCost(*pj, 2) - cost::partCost(partDesc(*pj, 2))) < 1e-6f && partDesc(*pj, 2).amp == 2, "a part's cost includes its amp");
     {   // an amp waiting for a slot plays dry, so it costs nothing
         Project q = *pj;
         q.ampHeld = 0;
