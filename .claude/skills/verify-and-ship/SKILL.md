@@ -116,7 +116,7 @@ green **with no change to the references**.
 4. Open the PR and fill the template.
 5. If the issue names a reviewer, get that review; otherwise green CI is the review.
 6. Merge with `tools/merge_pr.py N` only, as soon as the PR's own checks are green. Don't rebase
-   or rerun because `main` moved: only a conflict needs a merge of `main`. It refuses while `main`
+   or rerun because `main` moved: only a conflict, or a refusal that names what breaks, needs a merge of `main`. It refuses while `main`
    is red: one owner (the integrator, unless the "main is red" issue names another) lands the fix
    in one PR with `--fix`; don't copy the fix into your own PR, just retry once main is green. If your PR is reverted on `main` (a bot comment says so),
    fix it and open a new PR. Merge `main` in only on a conflict or a changed contract you depend
