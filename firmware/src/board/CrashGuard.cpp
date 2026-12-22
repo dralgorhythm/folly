@@ -91,13 +91,24 @@ CrashRecord crashBegin() {
 }
 
 #if DBOY_CRASH_DRILL
+static bool gDrill = false;
+constexpr uint32_t kDrillWays = 5;
+
+void crashDrillArm(bool fresh) {
+    const uint32_t step = fresh ? 0u : RTC->BKP16R;
+    RTC->BKP16R = step >= kDrillWays ? kDrillWays + 1u : step;   // all done: a crash from here on is a real one, and ends the run
+    gDrill = true;
+}
+bool crashDrilling() { return RTC->BKP16R > 0 && RTC->BKP16R <= kDrillWays; }   // (0 after a power-off)
+
 static void drill(uint32_t now) {
     constexpr uint32_t kDrillAfterMs = 12000;
     static uint32_t from = 0;
+    if (!gDrill) return;
     if (!from) from = now | 1u;
     if (now - from < kDrillAfterMs) return;
-    const uint32_t step = RTC->BKP16R;   // (lost at power-off: the drill starts over)
-    if (step >= (uint32_t)Crash::Count) return;
+    const uint32_t step = RTC->BKP16R;
+    if (step >= kDrillWays) return;
     RTC->BKP16R = step + 1u;
     switch (step) {
         case 0: *(volatile uint32_t*)0xFFFFFFF0u = 0; break;           // nothing there: a fault
@@ -107,6 +118,10 @@ static void drill(uint32_t now) {
         default: __set_MSP(0x1FFFFF00u); __asm volatile("push {r0-r7}"); break;   // a stack run out of its memory
     }
 }
+#else
+constexpr bool gDrill = false;
+void crashDrillArm(bool) {}
+bool crashDrilling() { return false; }
 #endif
 
 void crashService() {
@@ -115,7 +130,7 @@ void crashService() {
     static uint32_t from = 0;
     static bool calm = false;
     if (!from) from = now | 1u;
-    if (!calm && now - from >= kCalmMs) { calm = true; crashLog().calm(); }
+    if (!calm && now - from >= (gDrill ? kDrillCalmMs : kCalmMs)) { calm = true; crashLog().calm(); }
 #if DBOY_CRASH_DRILL
     drill(now);
 #endif
@@ -179,6 +194,8 @@ void UsageFault_Handler(void) __attribute__((alias("HardFault_Handler"), nothrow
 namespace board {
 CrashRecord crashBegin() { return {}; }
 void crashService() {}
+void crashDrillArm(bool) {}
+bool crashDrilling() { return false; }
 }  // namespace board
 
 #endif  // DBOY_CRASH_GUARD

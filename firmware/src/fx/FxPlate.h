@@ -17,11 +17,15 @@ class FxPlate {
     enum Layout { PLATE, ROOM, CLOUD };
     void prepare(float sampleRate);   // allocates the ring: boot only
     void setLayout(Layout l) { layout_ = l; }
-    // control rate. size01 0..1 (the line lengths: land them with applySize, under a dip), decay in seconds, damp in Hz, pre-delay in ms,
+    // control rate. size01 0..1 (the line lengths: glideSize or applySize moves them), decay in seconds, damp in Hz, pre-delay in ms,
     // mod01 0..1, low cut in Hz, character01 0..1 (PLATE: DIFFUSION, the input allpasses; ROOM: EARLY, the early reflections' level; CLOUD:
     // SHIMMER, how much of the loop is shifted up). decaySec <= 0 freezes.
     void set(float size01, float decaySec, float dampHz, float preMs, float mod01, float lowCutHz, float character01);
-    void applySize();                 // the line lengths go to the set size (the caller dips the return around it)
+    void applySize();                 // the line lengths jump to the set size (nothing is sounding: a jump clicks, and again every pass)
+    // the lines move to the set size while they sound (#297): one line at a time, its read faded from the old length to the new, so the tail
+    // carries on through a turn of SIZE. A new size mid-way is where the lines not yet moved go next. About 120 ms for all of them
+    void glideSize();
+    bool gliding() const { return gliding_; }
     void process(const float* in, float* outL, float* outR, int n, float scale = 1.0f);   // scale: on the input (FxReverb's share of its bus)
     // silences up to `samples` more of the ring per call; true once it is all silent and the state is clear (the audio interrupt cannot
     // write the whole ring at once: 256 KB)
@@ -38,6 +42,21 @@ class FxPlate {
     static constexpr int kShiftWindow = 2048;   // count-ok: CLOUD's shifter window, samples (46 ms): a power of two, so the phase wraps by mask
     std::vector<float> ring_;
     int mask_ = 0, wp_ = 0, base_[kLines] = {}, len_[kLines] = {}, clearPos_ = 0, writePeak_ = 0;
+    // glideSize. Every line's whole region holds its last samples whatever its length, so the read at a new length is there already. The line
+    // that is moving is read from a stand-in: a spare line of the ring that glide() writes ahead of each block with the two reads faded. Its
+    // tail and its taps then point at stand-ins and the loops run as they are, so SIZE costs nothing while it is still
+    static constexpr int kFade = 512;   // count-ok: samples a line's fade takes (12 ms)
+    static constexpr int kGlideBlock = 32;   // count-ok: the most samples written ahead: under the shortest read of any moving line
+    enum StandIn { TAIL, TAP_L, TAP_R, kStandIns };
+    int tgt_[kLines] = {}, standIn_[kStandIns] = {}, from_[kStandIns] = {}, to_[kStandIns] = {};
+    int moving_ = -1, next_ = 0, fadePos_ = 0, modBase_ = 0;   // the line that is moving (-1: none), where to look for the next, its fade
+    bool gliding_ = false;
+    float kRtTo_ = 0.7f;   // the loop gain for the lengths a glide is heading to: kRt_ eases there with it (a step of 2% clicks on a tone)
+    int lineAt(int i, float size01) const;
+    void offsets();   // every read's place in the ring, from the lengths and the line that is moving
+    void sources(int i, int* at) const;   // where line i's tail and taps are read at its present length (-1: it has no such tap)
+    void startLine();
+    void glide(int n);
     Layout layout_ = PLATE;
     float sr_ = 44100.0f, size01_ = 0.6f, decay_ = 2.5f, preMs_ = 20.0f, character_ = 0.7f;
     float kIn_ = 0.75f, kRt_ = 0.7f, kLp_ = 0.6f, kHp_ = 0.02f, depth_ = 0.0f, early_ = 0.0f;
@@ -59,8 +78,9 @@ class FxPlate {
 
    private:
     float modCentre_ = 0.0f;
-    void voice();   // the coefficients from the stored knobs and the current lengths
+    void voice();   // the coefficients from the stored knobs and the lengths (those a glide is heading to)
     // process, with CLOUD's shifter or without: a sample at a time, every index masked (a block where some stream wraps the ring's end)
+    void block(const float* in, float* outL, float* outR, int n, float scale);
     template <bool kShift>
     void run(const float* in, float* outL, float* outR, int n, float inGain);
     // #361: a flat block (no stream wraps the ring in it: flat()) a stage at a time (input, input allpasses, arm A, arm B, taps), each a

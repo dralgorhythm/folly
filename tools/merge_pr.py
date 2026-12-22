@@ -99,7 +99,7 @@ def main(argv):
     if hold:
         h, shared = hold
         sys.exit(f"#{n} holds: #{h['number']} ({h['title'][:60]}) has right of way on {', '.join(shared[:4])}"
-                 f"{' and more' if len(shared) > 4 else ''}. Merge after it lands: merge {base} in, then retry (AGENTS.md, hot files).")
+                 f"{' and more' if len(shared) > 4 else ''}. Retry after it lands; merge {base} in only if the retry reports a conflict (AGENTS.md, hot files).")
     main_head = api(f"repos/{REPO}/git/ref/heads/{base}")["object"]["sha"]
     red = main_red() if base == "main" else None
     if red and not fix:
