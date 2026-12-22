@@ -81,7 +81,7 @@ inline constexpr KitSet kKitSets[] = {
     {kSetColour + 4, -175}, {kSetColour + 5, -700}, {kSetColour + 9, 475},   // TWO WEATHERS Modal/WOOD
     {13, 80}, {kSetColour + 4, -185}, {kSetColour + 5, 500}, {kSetColour + 6, 200},   // TWO WEATHERS Metal/CLOSED HAT
     {kSetColour + 4, -205}, {kSetColour + 5, 700}, {kSetColour + 6, 450},   // TWO WEATHERS Metal/BELL
-    {16, 1800}, {19, 3000}, {8, 520}, {kSetColour + 4, -320}, {kSetColour + 5, 600}, {kSetColour + 6, 550},   // TWO WEATHERS Prism/PWM PAD
+    {16, 1800}, {19, 3000}, {8, 520}, {kSetColour + 4, -325}, {kSetColour + 5, 600}, {kSetColour + 6, 550},   // TWO WEATHERS Prism/PWM PAD
     {0, 7}, {2, 200}, {8, 2400}, {6, 600}, {kSetColour + 4, -230}, {kSetColour + 5, 500}, {kSetColour + 7, 300}, {kSetColour + 6, 300},   // TWO WEATHERS FM/BELL
     {6, 340}, {15, 150}, {kSetColour + 4, -110}, {kSetColour + 11, 300}, {kSetColour + 0, -150},   // HALL OF ECHOES Drum/KICK
     {22, 140}, {kSetColour + 4, -120}, {kSetColour + 6, 500}, {kSetColour + 11, 250},   // HALL OF ECHOES Drum/CLAP

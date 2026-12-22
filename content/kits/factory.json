@@ -124,7 +124,7 @@
        {"role": "perc", "sound": "Modal/WOOD", "colour": {"LEVEL": -175, "PAN": -700, "BITS": 475}},
        {"role": "hat", "sound": "Metal/CLOSED HAT", "set": {"HI DECAY": 80}, "colour": {"LEVEL": -185, "PAN": 500, "REVERB": 200}},
        {"role": "perc", "sound": "Metal/BELL", "colour": {"LEVEL": -205, "PAN": 700, "REVERB": 450}},
-       {"role": "pad", "sound": "Prism/PWM PAD", "voices": 3, "set": {"ATTACK": 1800, "RELEASE": 3000, "CUTOFF": 520}, "colour": {"LEVEL": -320, "PAN": 600, "REVERB": 550}},
+       {"role": "pad", "sound": "Prism/PWM PAD", "voices": 3, "set": {"ATTACK": 1800, "RELEASE": 3000, "CUTOFF": 520}, "colour": {"LEVEL": -325, "PAN": 600, "REVERB": 550}},
        {"role": "chord", "sound": "FM/BELL", "voices": 2, "set": {"RATIO": 7, "INDEX": 200, "DECAY": 2400, "TUNE": 600}, "colour": {"LEVEL": -230, "PAN": 500, "DELAY": 300, "REVERB": 300}}]},
     {"id": 12, "name": "HALL OF ECHOES", "poles": "Dust + Haunt", "about": "awkward claps in a big room: a dusty kick and broken snare, a near clap and a far one, a rim, upright bass, an ondes lead falling",
      "alts": {"bass": [141, 164, 144, 784], "hat": [744, 746, 747, 748], "kick": [720, 730, 722, 723], "lead": [173, 186, 174, 175], "perc": [161, 182, 195, 184], "snare": [733, 734, 735, 736]},
