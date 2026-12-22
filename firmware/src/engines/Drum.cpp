@@ -173,7 +173,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     const float last = v.last;
     const float pitchMul = ev.note >= 0 || ev.detune ? lean::fastExp2(((float)(ev.note >= 0 ? ev.note - 60 : 0) + (float)ev.detune * 0.01f) * (1.0f / 12.0f)) : 1.0f;   // detune: cents (design L22)
     for (int k = 0; k < 2; ++k) startLayer(v.L[k], P.L[k], P, pitchMul, laneSeed(ev.lane, k));
-    v.vel = (float)ev.vel * (1.0f / 127.0f);
+    v.vel = dsp::velGain(ev.vel);
     v.pitchMul = pitchMul;
     v.off = restrike ? last : 0.0f;
     v.offN = restrike && P.declickN > 0 ? P.declickN : 0;

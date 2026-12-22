@@ -1,12 +1,12 @@
-Mantel Tick.wav	HAT	-	-23.1	-	0.136	5.5
+Mantel Tick.wav	HAT	-	-23.1	-	0.136	5.0
 Mantel Tock.wav	PERC	-	-21.1	-	0.208	1.5
 Scots Clock.wav	PERC	-	-16.8	-	0.296	-1.0
 Hall Clock.wav	SNARE	-	-21.9	-	0.395	-2.0
 Quartz Tick.wav	HAT	-	-20.3	-	0.107	4.5
 Desk Clock.wav	HAT	-	-17.3	-	0.125	1.5
-Kitchen Timer.wav	HAT	-	-27.4	-	0.182	8.0
+Kitchen Timer.wav	HAT	-	-27.4	-	0.182	8.5
 Clock Movement.wav	PERC	-	-20.1	-	0.296	1.5
-Ember.wav	HAT	-	-26.2	-	0.113	10.0
+Ember.wav	HAT	-	-26.2	-	0.113	10.5
 Log Split.wav	PERC	-	-17.4	-	0.348	-0.5
 Hearth Snap.wav	SNARE	-	-28.9	-	0.289	5.5
 Drip.wav	PERC	-	-27.3	-	0.193	6.5
