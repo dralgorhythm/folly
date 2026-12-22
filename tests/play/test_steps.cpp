@@ -14,6 +14,7 @@
 
 #include "WorldProjects.h"
 #include "app/Binding.h"
+#include "app/Accent.h"
 #include "app/Sequencer.h"
 #include "app/Transport.h"
 #include "core/NoteEvent.h"
@@ -465,6 +466,48 @@ void leanTests() {
     }
 }
 
+// ACCENT: a lane's hits are lifted and lowered by where they fall, whatever plays the lane. Only how hard a hit sounds changes: when it sounds,
+// its tick and pitch, and the trace PRINT and the pictures read, are the plain lane's.
+void accentTests() {
+    Run plain(leanGround);
+    plain.play(6);
+    auto trace = [](const Run& x) {
+        std::multiset<std::tuple<uint32_t, int, int, int>> t;
+        for (const core::ProbeEvent& e : x.sink.probes) if (e.kind == core::ProbeKind::Hit && e.tick < x.limit) t.insert({e.tick, e.a, e.b, e.c});
+        return t;
+    };
+    for (const int acc : {-100, -40, 35, 100}) for (const int lean : {0, 7}) {
+        Run r([&](app::Project& pj) { leanGround(pj); for (int l = 0; l < kLeanLanes; ++l) { pj.grounds[0].lanes[l].accent = (int8_t)acc; pj.grounds[0].lanes[l].lean = (int8_t)lean; } });
+        r.play(6);
+        CHECK(!r.sink.backwards, "accent %d: nothing is delivered back in time", acc);
+        int up = 0, down = 0;
+        std::set<int> liftedAt;   // where in the bar lane 0's lifted hits fell
+        for (int l = 0; l < kLeanLanes; ++l) {
+            const std::vector<Sounded> a = sounded(plain, l), b = sounded(r, l);
+            CHECK(a.size() == b.size() && a.size() > 6, "accent %d, lane %d: every hit still plays (%zu, %zu)", acc, l, a.size(), b.size());
+            if (a.size() != b.size()) continue;
+            for (size_t i = 0; i < a.size(); ++i) {
+                const uint32_t step = l == 1 ? a[i].tick / kStep : (a[i].tick + kStep / 2) / kStep;   // (lane 1: a step of three hits is one place, its line)
+                const float want = app::accented(acc, step, a[i].vel / 127.0f) * 127.0f;
+                CHECK(a[i].tick == b[i].tick && a[i].pitch == b[i].pitch, "accent %d, lane %d: hit %zu is the same hit", acc, l, i);
+                if (!lean && l != 3 && l != 4 && l != 8) CHECK(a[i].at == b[i].at, "accent %d, lane %d, tick %u: it sounds when it did", acc, l, a[i].tick);
+                CHECK(fabs(b[i].vel - want) <= 1.01 && b[i].vel <= 127 && b[i].vel >= 1, "accent %d, lane %d, tick %u: velocity %d, not %.1f (was %d)", acc, l, a[i].tick, b[i].vel, want, a[i].vel);
+                up += b[i].vel > a[i].vel;
+                down += b[i].vel < a[i].vel;
+                if (l == 0 && b[i].vel > a[i].vel) liftedAt.insert((int)(step % 16));
+            }
+        }
+        CHECK(up > 0 && down > 0, "accent %d: some hits lifted (%d), some lowered (%d)", acc, up, down);
+        CHECK(acc > 0 ? liftedAt.size() > 4 : liftedAt.size() <= 4, "accent %d: threes cross the bar, the beats stay on it (%zu places in six bars)", acc, liftedAt.size());
+        CHECK(trace(plain) == trace(r) || lean, "accent %d: the hits as traced are the plain lane's", acc);
+    }
+    // the law: nothing at 0, never past the ceiling, the floor at full
+    CHECK(app::accented(0, 0, 0.5f) == 0.5f && app::accented(0, 1, 0.5f) == 0.5f, "0 changes nothing");
+    CHECK(app::accented(100, 3, 0.6f) == 1.0f && app::accented(100, 3, 1.0f) == 1.0f, "a lift stops at the ceiling");
+    CHECK(fabsf(app::accented(100, 4, 1.0f) - app::kAccentFloor) < 1e-6f && fabsf(app::accented(-100, 3, 1.0f) - app::kAccentFloor) < 1e-6f, "the rest fall to the floor");
+    CHECK(app::accentLifts(-50, 8) && !app::accentLifts(-50, 6) && app::accentLifts(50, 6) && !app::accentLifts(50, 8), "under 0 the beats, over 0 every third step");
+}
+
 // A tap recorded on a lane that leans plays back where the finger was
 void leanRecTests() {
     for (const int lean : {-12, -4, 0, 7, 12}) for (const int tick : {4 * kStep - 9, 4 * kStep, 4 * kStep + 8}) {
@@ -647,6 +690,7 @@ int main() {
     aheadTests();
     leanTests();
     leanRecTests();
+    accentTests();
     leanSyncTests();
     printf("%s\n", fails ? "FAILED" : "steps ok");
     return fails ? 1 : 0;

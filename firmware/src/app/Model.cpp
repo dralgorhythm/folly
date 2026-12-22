@@ -363,6 +363,7 @@ void sanitize(Ground& g) {
         clampTo(h.root, lim::kRoot.lo, lim::kRoot.hi);
         clampTo(h.gate, lim::kGate.lo, lim::kGate.hi);
         clampTo(h.lean, lim::kLean.lo, lim::kLean.hi);
+        clampTo(h.accent, lim::kAccent.lo, lim::kAccent.hi);
         clampTo(h.arp.mode, 0, kArpModeCount - 1);
         clampTo(h.arp.rate, 0, kArpRateCount - 1);
         clampTo(h.arp.oct, lim::kArpOct.lo, lim::kArpOct.hi);
