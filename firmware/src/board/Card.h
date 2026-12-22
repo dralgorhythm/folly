@@ -39,15 +39,19 @@ class Card {
     uint32_t restarts() const { return restarts_; }   // times the card was started again since power-on
     const char* checkAgain();           // the whole file system read again now (a test): what is wrong with it, or nullptr
 
-    enum class Load : uint8_t { Ok, Bad, Full, NoCard };
+    enum class Load : uint8_t { Ok, Bad, Full, NoCard, More };   // More: some of it was read, ask again
 
     // ---- samples
     // Index every WAV on the card into `lib` (after the built-in ones it already holds). Returns how many were found.
     int indexSamples(app::SampleLib& lib);
-    // Sample `i`'s audio into the cache (reads it now if needed: tens of ms).
+    // Sample `i`'s audio into the cache, all of it now (a long one is seconds): for a load, a render, never while someone plays.
     Load ensureLoaded(app::SampleLib& lib, int i);
-    // Sample `i`'s audio somewhere it can be auditioned: the cache if it is there, else the audition buffer.
-    Load loadForAudition(app::SampleLib& lib, int i);
+    // The same a few ms at a time: More until it is whole. The panel is polled by the loop that reads, so this is how a sample is read while
+    // someone plays. One read is on its way at a time: asking for another sample lets the first go, and so does whatever moves the samples' memory.
+    Load loadSome(app::SampleLib& lib, int i);
+    // Sample `i`'s audio somewhere it can be auditioned, a few ms at a time: the cache if it is there, else the audition buffer.
+    Load auditionSome(app::SampleLib& lib, int i);
+    bool reading() const;               // a read is on its way: ask again on the next pass
     // Every sample a project uses (lane samples, sample locks), in a fresh cache. Call with the sound stopped.
     void loadProjectSamples(app::SampleLib& lib, const app::Project& pj);
     // The cache is full: drop the samples the project no longer uses and close the gaps. Call with the samplers stopped (their voices
@@ -107,6 +111,11 @@ class Card {
     // power cut during one leaves the one before it. loadWork: Damaged when there is a file and neither holds up. It uses `pj` and `scratch` both.
     enum class Work : uint8_t { None, Loaded, Damaged };
     bool keepWork(const app::Project& pj, const app::WorkPlace& at, const app::SampleLib& lib);
+    // The same while someone plays: the song is copied into memory at once, and written, a piece a pass, by keepSome until it says something else
+    // than More. True: it is on its way. Nothing slow is started for it: a card that needs a look or a restart first is left for the next stop.
+    enum class Keep : uint8_t { Idle, More, Done, Failed };
+    bool beginKeep(const app::Project& pj, const app::WorkPlace& at, const app::SampleLib& lib);
+    Keep keepSome();
     Work loadWork(app::Project& pj, app::Project& scratch, const app::SampleLib& lib, app::WorkPlace& at, int& missing);
     // Reads the whole card once, as the first write needs (seconds on a big card), and writes nothing: at start-up, so that no write stalls later.
     void checkCard();
@@ -120,6 +129,8 @@ class Card {
     // Main loop only; the first write after boot runs the card check (seconds on a big card).
     bool rewriteIfPresent(const char* path, const char* text, size_t n);
     bool readIfPresent(const char* path, char* text, size_t cap);   // the file's start, NUL-terminated; false: no such file
+    // The kept work's newest file, copied to CRASH.DBP, where no keep reaches it. Never a rename (docs/STORAGE.md).
+    bool copyWorkAside();
     bool append(const char* path, const char* text, size_t n);       // at the end, made if missing (a board session's results)
     // A one-shot request file (docs/BOARD_TESTING.md): if `path` exists, reads up to cap-1 bytes of it into `text` (zero-terminated), removes it and
     // returns true. Removed so that the request runs once, not at every boot.
@@ -134,12 +145,15 @@ class Card {
    private:
     void allocate();
     bool writeWav(const char* path, const int16_t* data, uint32_t frames, uint32_t rate);
-    // `cut`: a sample longer than `capacity` reads its first `capacity` frames (a preview) instead of failing Full
-    Load readWav(const app::SampleItem& it, int16_t* out, size_t capacity, uint32_t& frames, uint32_t& rate, bool cut = false);
+    // Begins reading sample `i` to `out`. `cut`: one longer than `capacity` reads its first `capacity` frames (a preview) instead of failing Full
+    Load beginRead(const app::SampleLib& lib, int i, int16_t* out, size_t capacity, bool cut);
+    Load readMore();                    // the read on its way, for kReadMs
+    void dropRead();
     void resetCache(app::SampleLib& lib);
     void finishPresetReplace();
     bool start();             // the card, the volume, and nothing known about either
     bool startAfterFault();
+    void dropKeep();          // whoever needs the kept work's files takes them: what was half written goes
     static void allocateOnce();   // what the card check and the phrases need later
     bool mounted_ = false, readOnly_ = false, checked_ = false;
     bool starting_ = false;   // start() is finishing a preset replace: a fault in it is not a reason to start again

@@ -22,6 +22,9 @@
 #ifndef DBOY_SD_FLOW
 #define DBOY_SD_FLOW 0
 #endif
+#ifndef DBOY_KEEP_PLAYING   // staged: the song kept while it plays (release review A10)
+#define DBOY_KEEP_PLAYING 0
+#endif
 
 namespace board {
 
@@ -35,12 +38,35 @@ constexpr size_t kReserveBytes = 256u * 1024u;     // SDRAM left free: nothing i
 constexpr size_t kAuditionFrames = 3u * 48000u;
 constexpr size_t kPathPool = 160u * 1024u;
 constexpr size_t kSectorBytes = 512;
+constexpr uint32_t kReadMs = 4;                    // how long one pass of the main loop reads a sample for: a key waits this long at most (and for one buffer more)
 constexpr size_t kClusterMapBytes = 256u * 1024u;  // the card check's map of the clusters: 2 M of them, 64 GB at the 32 KB a computer formats that size with
 
 static FIL gFile;                         // one, static, in AXI RAM (the SD DMA reaches it)
+static FIL gSample;                       // the sample being read in pieces, over many passes of the main loop
 static FIL gExport;                       // an export stays open while the main loop goes on, and the card's other work with it
 static FIL gPack;                         // PRISM's card banks (BANKS.NPK): open from boot, read a bank at a time
+#if DBOY_KEEP_PLAYING
+static FIL gKeepFile;                     // the kept work, written in pieces while someone plays
+#endif
 alignas(32) static uint8_t gBuf[4096];    // read buffer for sample conversion
+
+namespace {
+struct WavFormat {
+    uint16_t format = 0, channels = 0, bits = 0;
+    uint32_t rate = 0, dataBytes = 0;
+};
+
+// The one sample read on its way (Card::loadSome, auditionSome)
+struct SampleRead {
+    int item = -1;              // -1: none on its way
+    bool cut = false;           // to the audition buffer: only a preview's length is read
+    uint32_t volume = 0;        // the mount it was opened on
+    WavFormat w;
+    int16_t* out = nullptr;
+    uint32_t frames = 0, done = 0;
+};
+SampleRead gRead;
+}  // namespace
 
 static bool pinSaysCard() { return !(SDMMC2_DETECT_GPIO_Port->IDR & SDMMC2_DETECT_Pin); }   // the detect line is low with a card in
 
@@ -174,9 +200,9 @@ constexpr bool kIoTiming = false;
 #endif
 Card::IoStats gIo;
 uint32_t ioNow() { return kIoTiming ? HAL_GetTick() : 0; }
-void ioWav(uint32_t t0, uint32_t frames) {
+void ioWav(uint32_t t0, uint32_t frames, bool whole) {   // one pass of a read
     if (!kIoTiming) return;
-    ++gIo.wavs;
+    gIo.wavs += whole;
     gIo.wavFrames += frames;
     gIo.wavMs += HAL_GetTick() - t0;
 }
@@ -377,6 +403,7 @@ void Card::openPool() {
 
 int16_t* Card::lendPool(size_t& frames) {
     allocate();
+    if (!gRead.cut) dropRead();
     frames = pool_.room();
     lent_ = true;
     return cache_ + cacheUsed_;
@@ -472,18 +499,16 @@ int Card::keepRecording(SampleLib& lib, uint32_t frames, uint32_t rate) {
 }
 
 void Card::resetCache(SampleLib& lib) {
+    dropRead();
     for (int i = firstCardSample_; i < lib.count; ++i) {
         if (lib.items[i].data && i != auditionItem_) lib.items[i].data = nullptr;
+        lib.items[i].standIn = 0;
     }
     cacheUsed_ = 0;
     pool_.useSamples(0);
 }
 
 namespace {
-struct WavFormat {
-    uint16_t format = 0, channels = 0, bits = 0;
-    uint32_t rate = 0, dataBytes = 0;
-};
 uint16_t rd16(const uint8_t* p) { return (uint16_t)(p[0] | (p[1] << 8)); }
 uint32_t rd32(const uint8_t* p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24); }
 
@@ -521,24 +546,46 @@ bool readWavHeader(FIL& f, WavFormat& w) {
 }
 }  // namespace
 
-Card::Load Card::readWav(const SampleItem& it, int16_t* out, size_t capacity, uint32_t& frames, uint32_t& rate, bool cut) {
+bool Card::reading() const { return gRead.item >= 0; }
+
+void Card::dropRead() {
+    if (gRead.item < 0) return;
+    gRead.item = -1;
+    f_close(&gSample);
+}
+
+Card::Load Card::beginRead(const SampleLib& lib, int i, int16_t* out, size_t capacity, bool cut) {
+    dropRead();
     if (!mounted()) return Load::NoCard;
     char path[300] = "Sample/";
-    strncat(path, it.path, sizeof(path) - strlen(path) - 1);
-    if (f_open(&gFile, path, FA_READ) != FR_OK) return mounted() ? Load::Bad : Load::NoCard;
-    WavFormat w;
-    Load result = readWavHeader(gFile, w) ? Load::Ok : Load::Bad;
-    const uint32_t bytesPerSample = w.bits / 8, frameBytes = bytesPerSample * w.channels;
-    frames = result == Load::Ok ? w.dataBytes / frameBytes : 0;
+    strncat(path, lib.items[i].path, sizeof(path) - strlen(path) - 1);
+    if (f_open(&gSample, path, FA_READ) != FR_OK) return mounted() ? Load::Bad : Load::NoCard;
+    gRead = SampleRead{};
+    WavFormat& w = gRead.w;
+    Load result = readWavHeader(gSample, w) ? Load::Ok : Load::Bad;
+    uint32_t frames = result == Load::Ok ? w.dataBytes / (w.bits / 8u * w.channels) : 0;
     if (frames > 120u * w.rate) frames = 120u * w.rate;   // at most 120 s of a sample: a long take fits, and more than the pool is no use
     if (result == Load::Ok && frames < 2) result = Load::Bad;
     if (result == Load::Ok && frames > capacity) { if (cut) frames = (uint32_t)capacity; else result = Load::Full; }
+    if (result != Load::Ok) { f_close(&gSample); return result; }
+    gRead.item = i;
+    gRead.cut = cut;
+    gRead.volume = gVolume;
+    gRead.out = out;
+    gRead.frames = frames;
+    return Load::More;
+}
+
+Card::Load Card::readMore() {
+    const uint32_t from = HAL_GetTick(), t0 = ioNow();
+    if (!mounted() || gRead.volume != gVolume) { dropRead(); return Load::NoCard; }   // (the card was started again under it: the next ask reads it from the top)
+    const WavFormat& w = gRead.w;
+    const uint32_t bytesPerSample = w.bits / 8, frameBytes = bytesPerSample * w.channels;
     const uint32_t perRead = (uint32_t)(sizeof(gBuf) / frameBytes);
-    uint32_t done = 0;
-    while (result == Load::Ok && done < frames) {
-        const uint32_t n = frames - done < perRead ? frames - done : perRead;
+    do {
+        const uint32_t left = gRead.frames - gRead.done, n = left < perRead ? left : perRead;
         UINT got;
-        if (f_read(&gFile, gBuf, n * frameBytes, &got) != FR_OK || got != n * frameBytes) { result = mounted() ? Load::Bad : Load::NoCard; break; }
+        if (f_read(&gSample, gBuf, n * frameBytes, &got) != FR_OK || got != n * frameBytes) { dropRead(); return mounted() ? Load::Bad : Load::NoCard; }
         for (uint32_t f = 0; f < n; ++f) {
             int32_t sum = 0;
             for (uint32_t c = 0; c < w.channels; ++c) {
@@ -551,13 +598,15 @@ Card::Load Card::readWav(const SampleItem& it, int16_t* out, size_t capacity, ui
                 else v = (int32_t)rd32(p) >> 16;
                 sum += v;
             }
-            out[done + f] = (int16_t)(sum / (int32_t)w.channels);
+            gRead.out[gRead.done + f] = (int16_t)(sum / (int32_t)w.channels);
         }
-        done += n;
-    }
-    rate = w.rate;
-    f_close(&gFile);
-    return result;
+        gRead.done += n;
+    } while (gRead.done < gRead.frames && HAL_GetTick() - from < kReadMs);
+    const bool whole = gRead.done == gRead.frames;
+    ioWav(t0, whole ? gRead.frames : 0, whole);
+    if (!whole) return Load::More;
+    dropRead();
+    return Load::Ok;
 }
 
 // the item's audio, published for the audio interrupt: the length and rate first, the pointer last
@@ -569,9 +618,16 @@ static void publish(SampleItem& it, const int16_t* data, uint32_t frames, uint32
     it.rate = rate;
     __atomic_signal_fence(__ATOMIC_SEQ_CST);
     it.data = data;
+    it.standIn = 0;
 }
 
 Card::Load Card::ensureLoaded(SampleLib& lib, int i) {
+    Load r;
+    do r = loadSome(lib, i); while (r == Load::More);
+    return r;
+}
+
+Card::Load Card::loadSome(SampleLib& lib, int i) {
     if (i < 0 || i >= lib.count) return Load::Bad;
     SampleItem& it = lib.items[i];
     const bool inAudition = audition_ && it.data >= audition_ && it.data < audition_ + 2 * auditionFrames_;
@@ -580,6 +636,8 @@ Card::Load Card::ensureLoaded(SampleLib& lib, int i) {
     if (it.bad) return Load::Bad;
     allocate();
     if (lent_) return Load::Full;   // (a recording is in the free memory)
+    const bool onItsWay = gRead.item == i && !gRead.cut;
+    if (!onItsWay) dropRead();      // (what follows moves the end of the cache)
     if (inAudition && !it.partial) {   // auditioned before: copy it into the cache, the audition buffer is not for keeps
         if (!pool_.fitsSample(it.length)) return Load::Full;
         int16_t* out = cache_ + cacheUsed_;
@@ -590,38 +648,38 @@ Card::Load Card::ensureLoaded(SampleLib& lib, int i) {
         if (auditionItem_ == i) auditionItem_ = -1;
         return Load::Ok;
     }
-    uint32_t frames = 0, rate = 0;
-    const uint32_t t0 = ioNow();
-    const Load r = readWav(it, cache_ + cacheUsed_, pool_.room(), frames, rate);
-    if (r == Load::Ok) ioWav(t0, frames);
+    Load r = onItsWay ? Load::More : beginRead(lib, i, cache_ + cacheUsed_, pool_.room(), false);
+    if (r == Load::More) r = readMore();
     if (r == Load::Bad) it.bad = 1;
     if (r != Load::Ok) return r;
-    publish(it, cache_ + cacheUsed_, frames, rate);
-    cacheUsed_ += frames;
+    publish(it, gRead.out, gRead.frames, gRead.w.rate);
+    if (auditionItem_ == i) auditionItem_ = -1;   // (it lives in the cache now, and goes when that is emptied)
+    cacheUsed_ += gRead.frames;
     pool_.useSamples(cacheUsed_);
     return Load::Ok;
 }
 
-Card::Load Card::loadForAudition(SampleLib& lib, int i) {
+Card::Load Card::auditionSome(SampleLib& lib, int i) {
     if (i < 0 || i >= lib.count) return Load::Bad;
     SampleItem& it = lib.items[i];
     if (it.data) return Load::Ok;
     if (!it.path || it.bad) return Load::Bad;
     allocate();
     if (!audition_) return Load::Full;
-    // two buffers, alternating: the one being refilled is never the one a fading audition still reads
-    static int half = 0;
-    half ^= 1;
-    int16_t* buf = audition_ + half * auditionFrames_;
-    for (int k = firstCardSample_; k < lib.count; ++k)   // whatever lived in this half is gone now
-        if (lib.items[k].data >= buf && lib.items[k].data < buf + auditionFrames_) { lib.items[k].data = nullptr; __atomic_signal_fence(__ATOMIC_SEQ_CST); }
-    uint32_t frames = 0, rate = 0;
-    const uint32_t t0 = ioNow();
-    const Load r = readWav(it, buf, auditionFrames_, frames, rate, true);
-    if (r == Load::Ok) ioWav(t0, frames);
+    Load r = Load::More;
+    if (gRead.item != i || !gRead.cut) {
+        // two buffers, alternating: the one being refilled is never the one a fading audition still reads
+        static int half = 0;
+        half ^= 1;
+        int16_t* buf = audition_ + half * auditionFrames_;
+        for (int k = firstCardSample_; k < lib.count; ++k)   // whatever lived in this half is gone now
+            if (lib.items[k].data >= buf && lib.items[k].data < buf + auditionFrames_) { lib.items[k].data = nullptr; __atomic_signal_fence(__ATOMIC_SEQ_CST); }
+        r = beginRead(lib, i, buf, auditionFrames_, true);
+    }
+    if (r == Load::More) r = readMore();
     if (r == Load::Bad) it.bad = 1;
     if (r != Load::Ok) return r;
-    publish(it, buf, frames, rate, frames == auditionFrames_);   // (a sample exactly 3 s long counts as cut: it is read again, harmlessly)
+    publish(it, gRead.out, gRead.frames, gRead.w.rate, gRead.frames == auditionFrames_);   // (a sample exactly 3 s long counts as cut: it is read again, harmlessly)
     auditionItem_ = i;
     return Load::Ok;
 }
@@ -639,6 +697,7 @@ bool Card::evictUnused(SampleLib& lib, const Project& pj) {
     static bool used[kMaxSamples];
     samplesUsed(pj, used, lib.count);
     allocate();
+    if (!gRead.cut) dropRead();
     const size_t before = cacheUsed_;
     cacheUsed_ = lib.compactCache(cache_, cacheUsed_, used);
     pool_.useSamples(cacheUsed_);
@@ -662,6 +721,10 @@ void Card::loadProjectSamples(SampleLib& lib, const Project& pj) {
 
 
 namespace {
+#if DBOY_KEEP_PLAYING
+constexpr uint32_t kKeepBytes = 256u * 1024u;   // a full project is about 135 KB; a bigger one waits for the stop
+uint8_t* gKeepBytes = nullptr;
+#endif
 struct FileSink : ByteSink {
     FIL& f;
     uint32_t crc = 0, bytes = 0;
@@ -1146,6 +1209,9 @@ void Card::allocateOnce() {
     gCheckMap = new uint8_t[kClusterMapBytes];
     gCheckFolders = new uint32_t[storage::kCardCheckFolders];
     gPhraseRead = new PhraseRead;
+#if DBOY_KEEP_PLAYING
+    gKeepBytes = new uint8_t[kKeepBytes];
+#endif
 }
 
 int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib, int key, int scale, int* skipped) {
@@ -1386,7 +1452,160 @@ bool Card::slotInfo(int slot, SlotInfo& out) {
 bool Card::saveSlot(int slot, const Project& pj, const SampleLib& lib) { return writeSlot(slot, pj, lib, nullptr); }
 bool Card::keepWork(const Project& pj, const WorkPlace& at, const SampleLib& lib) { return writeSlot(kWorkSlot, pj, lib, &at); }
 
+namespace {
+SlotMark markFor(uint32_t generation, uint32_t bytes, uint32_t crc) {
+    SlotMark m;
+    memcpy(m.magic, "DBGN", 4);
+    m.generation = generation;
+    m.projectBytes = bytes;
+    m.crc = crc;
+    m.markCrc = crc32(&m, offsetof(SlotMark, markCrc));
+    return m;
+}
+}  // namespace
+
+#if DBOY_KEEP_PLAYING
+namespace {
+struct MemorySink : ByteSink {
+    uint32_t bytes = 0;
+    bool write(const void* d, size_t n) override {
+        if (n > kKeepBytes - bytes) return false;
+        memcpy(gKeepBytes + bytes, d, n);
+        bytes += (uint32_t)n;
+        return true;
+    }
+};
+
+// writeSlot's steps, a piece a call
+struct KeepJob {
+    enum Step : uint8_t { Idle, Look, CheckCurrent, Open, Write, Verify } step = Idle;
+    uint32_t bytes = 0, crc = 0, projectBytes = 0;   // the whole file as it will be, and how much of it is the song
+    uint32_t done = 0, seen = 0;                     // of the step, and its CRC so far
+    uint32_t volume = 0;
+    SlotFile f[2];   // count-ok: WORK.DBP and WORK.BAK, taken in turn
+    int current = -1;
+    char path[32] = "";
+    bool open = false;
+} gKeep;
+
+void keepPath(int which) { slotPath(gKeep.path, kCardSlots, kSlotExt[which]); }
+void closeKeep() {
+    if (gKeep.open) f_close(&gKeepFile);
+    gKeep.open = false;
+}
+bool openKeep(BYTE how) {
+    gKeep.done = gKeep.seen = 0;
+    return gKeep.open = f_open(&gKeepFile, gKeep.path, how) == FR_OK;
+}
+// one piece of the open file into gKeep.seen; false: the card did not give it
+bool readKeep(uint32_t upTo) {
+    const UINT want = upTo - gKeep.done < sizeof(gBuf) ? (UINT)(upTo - gKeep.done) : (UINT)sizeof(gBuf);
+    UINT got;
+    if (f_read(&gKeepFile, gBuf, want, &got) != FR_OK || got != want) return false;
+    gKeep.seen = crc32(gBuf, got, gKeep.seen);
+    gKeep.done += got;
+    return true;
+}
+}  // namespace
+
+bool Card::beginKeep(const Project& pj, const WorkPlace& at, const SampleLib& lib) {
+    dropKeep();
+    if (!gKeepBytes || !mounted() || readOnly_ || !(looked_ || checked_) || !beginWrite()) return false;
+    MemorySink sink;
+    if (!writeProject(pj, sink, &lib)) return false;
+    const WorkMark w = {{'W', 'O', 'R', 'K'}, at.slot, at.starter, at.edited};
+    if (!sink.write(&w, sizeof(w)) || kKeepBytes - sink.bytes < sizeof(SlotMark)) return false;
+    gKeep = KeepJob{};
+    gKeep.projectBytes = sink.bytes;
+    gKeep.volume = gVolume;
+    gKeep.step = KeepJob::Look;
+    return true;
+}
+
+void Card::dropKeep() {
+    const bool half = gKeep.step == KeepJob::Write || gKeep.step == KeepJob::Verify;
+    const bool same = gKeep.volume == gVolume && mounted();
+    gKeep.step = KeepJob::Idle;
+    if (same) closeKeep();
+    gKeep.open = false;
+    if (half && same) f_unlink(gKeep.path);   // what was kept is still kept
+}
+
+Card::Keep Card::keepSome() {
+    if (gKeep.step == KeepJob::Idle) return Keep::Idle;
+    if (gKeep.volume != gVolume || !mounted() || readOnly_) { dropKeep(); return Keep::Failed; }
+    bool ok = true;
+    switch (gKeep.step) {
+        case KeepJob::Look:
+            ok = lookAt(kWorkSlot, 0, gKeep.f[0]) && lookAt(kWorkSlot, 1, gKeep.f[1]);
+            if (!ok) break;
+            gKeep.current = newest(gKeep.f);
+            gKeep.step = KeepJob::Open;
+            if (gKeep.current >= 0 && gKeep.f[gKeep.current].marked) {   // (writeSlot: the only copy for a while has to be good all through)
+                keepPath(gKeep.current);
+                if (openKeep(FA_READ)) gKeep.step = KeepJob::CheckCurrent;
+                else gKeep.f[gKeep.current].whole = false;
+            }
+            break;
+        case KeepJob::CheckCurrent: {
+            SlotFile& f = gKeep.f[gKeep.current];
+            const bool read = readKeep(f.projectBytes);
+            if (read && gKeep.done < f.projectBytes) break;
+            f.whole = read && gKeep.seen == f.crc && f_size(&gKeepFile) == f.projectBytes + sizeof(SlotMark);
+            closeKeep();
+            gKeep.step = KeepJob::Open;
+            break;
+        }
+        case KeepJob::Open: {
+            const SlotFile* f = gKeep.f;
+            const SlotMark m = markFor((f[0].generation > f[1].generation ? f[0].generation : f[1].generation) + 1, gKeep.projectBytes, crc32(gKeepBytes, gKeep.projectBytes));
+            memcpy(gKeepBytes + gKeep.projectBytes, &m, sizeof(m));
+            gKeep.bytes = gKeep.projectBytes + (uint32_t)sizeof(m);
+            gKeep.crc = crc32(gKeepBytes, gKeep.bytes);
+            keepPath(newest(f) == 0 ? 1 : 0);
+            ok = openKeep(FA_CREATE_ALWAYS | FA_WRITE);
+            gKeep.step = KeepJob::Write;
+            break;
+        }
+        case KeepJob::Write: {
+            const UINT n = gKeep.bytes - gKeep.done < sizeof(gBuf) ? (UINT)(gKeep.bytes - gKeep.done) : (UINT)sizeof(gBuf);
+            memcpy(gBuf, gKeepBytes + gKeep.done, n);   // (the SD DMA does not reach SDRAM)
+            UINT put;
+            ok = f_write(&gKeepFile, gBuf, n, &put) == FR_OK && put == n;
+            gKeep.done += n;
+            if (!ok || gKeep.done < gKeep.bytes) break;
+            ok = f_close(&gKeepFile) == FR_OK;
+            gKeep.open = false;
+            ok = ok && openKeep(FA_READ) && f_size(&gKeepFile) == gKeep.bytes;
+            gKeep.step = KeepJob::Verify;
+            break;
+        }
+        case KeepJob::Verify:
+            ok = readKeep(gKeep.bytes);
+            if (ok && gKeep.done < gKeep.bytes) break;
+            if (ok && gKeep.seen == gKeep.crc) {
+                closeKeep();
+                gKeep.step = KeepJob::Idle;
+                gFaultStarts = 0;
+                return Keep::Done;
+            }
+            SD_BlockWrites();   // (fileIs: a card that hands back something else is not written to again)
+            ok = false;
+            break;
+        case KeepJob::Idle: break;
+    }
+    if (ok) return Keep::More;
+    dropKeep();
+    return Keep::Failed;
+}
+#else
+bool Card::beginKeep(const Project&, const WorkPlace&, const SampleLib&) { return false; }
+void Card::dropKeep() {}
+Card::Keep Card::keepSome() { return Keep::Idle; }
+#endif
+
 bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const WorkPlace* at) {
+    if (slot == kWorkSlot) dropKeep();
     if (!beginWrite()) return false;
     SlotFile f[2];
     if (!lookAt(slot, 0, f[0]) || !lookAt(slot, 1, f[1])) return false;
@@ -1407,12 +1626,7 @@ bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const Wo
         const WorkMark w = {{'W', 'O', 'R', 'K'}, at->slot, at->starter, at->edited};
         ok = ok && sink.write(&w, sizeof(w));
     }
-    SlotMark m;
-    memcpy(m.magic, "DBGN", 4);
-    m.generation = latest + 1;
-    m.projectBytes = sink.bytes;
-    m.crc = sink.crc;
-    m.markCrc = crc32(&m, offsetof(SlotMark, markCrc));
+    const SlotMark m = markFor(latest + 1, sink.bytes, sink.crc);
     ok = ok && sink.write(&m, sizeof(m));
     ok = (f_close(&gFile) == FR_OK) && ok && fileIs(path, sink.bytes, sink.crc);
     if (!ok) {
@@ -1435,7 +1649,35 @@ Card::Work Card::loadWork(Project& pj, Project& scratch, const SampleLib& lib, W
     return Work::None;
 }
 
+bool Card::copyWorkAside() {
+    if (!mounted() || !beginWrite()) return false;
+    SlotFile f[2];   // count-ok: WORK.DBP and WORK.BAK, taken in turn
+    if (!lookAt(kWorkSlot, 0, f[0]) || !lookAt(kWorkSlot, 1, f[1])) return false;
+    const int which = newest(f);
+    if (which < 0) return false;
+    char from[32];
+    slotPath(from, kWorkSlot, kSlotExt[which]);
+    constexpr const char* kTo = "CATHODE/CRASH.DBP";
+    dropRead();   // (its file is the second one here)
+    if (f_open(&gSample, from, FA_READ) != FR_OK) return false;
+    bool ok = f_open(&gFile, kTo, FA_CREATE_ALWAYS | FA_WRITE) == FR_OK;
+    uint32_t bytes = 0, crc = 0;
+    if (ok) {
+        while (ok && !f_eof(&gSample)) {
+            UINT got = 0, put = 0;
+            ok = f_read(&gSample, gBuf, sizeof(gBuf), &got) == FR_OK && f_write(&gFile, gBuf, got, &put) == FR_OK && put == got;
+            crc = crc32(gBuf, got, crc);
+            bytes += got;
+        }
+        ok = f_close(&gFile) == FR_OK && ok;
+    }
+    f_close(&gSample);
+    if (!ok) return false;
+    return fileIs(kTo, bytes, crc);
+}
+
 bool Card::readSlot(int slot, Project& pj, Project& scratch, const SampleLib& lib, int& missing, WorkPlace* at) {
+    if (slot == kWorkSlot) dropKeep();
     if (!mounted()) return false;
     SlotFile f[2];
     if (!lookAt(slot, 0, f[0]) || !lookAt(slot, 1, f[1])) return false;

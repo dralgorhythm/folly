@@ -232,6 +232,8 @@
     X(NoMemoryForUndo, "NO MEMORY FOR UNDO") \
     X(SlotEmpty, "SLOT # IS EMPTY: TURN ROW LEFT FOR NEW") \
     X(WorkUnreadable, "LAST SONG UNREADABLE: THIS IS THE DEMO") \
+    X(CrashSongBack, "RESTARTED AFTER A CRASH: LAST SONG IS BACK") \
+    X(CrashDemo, "CRASHED TWICE: SONG SET ASIDE, THIS IS THE DEMO") \
     X(WorkNotKept, "WORK NOT KEPT: CARD WRITE FAILED") \
     X(SlotUnreadable, "SLOT # UNREADABLE") \
     X(SlotNotDeleted, "SLOT # NOT DELETED") \

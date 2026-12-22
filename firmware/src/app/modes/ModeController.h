@@ -7,7 +7,7 @@
 #include "app/Cell.h"
 
 // One mode's behaviour on the panel: what its eight knobs are, what a cell shows, what a turn does, what its keys do. It is the controller's half of
-// what gfx/Screen.cpp already does for the view (one drawX() per mode, dispatched from drawScreen): a new mode is one new controller and one line in
+// what gfx/Screen.cpp already does for the view (one file per page in gfx/pages, dispatched from drawScreen): a new mode is one new controller and one line in
 // Ui::controller(), not an edit in four parallel switches (docs/SOLID_AUDIT.md 2.2, Phase 2).
 //
 // A controller owns only its own view-state (the SONG row, PROJECT's sub-view...) and reaches the project, the transport and the panel's shared state
