@@ -92,7 +92,7 @@ class Input {
     void setScreenDark(bool dark) { dark_ = dark; wakeAsked_ = false; }
     bool wakeAsked() const { return wakeAsked_; }
 
-    // STOP (the left pad's first key) is down now: a by-hand board run ends when it is held (main.cpp sessionService)
+    // STOP (the left pad's first key) is down now: a by-hand board run ends when it is held (board/SessionRunner.cpp)
     bool shiftHeld() const { return (state_[Right] & 0x8000u) == 0; }   // SHIFT, the right pad's last key: held at power-on, the demo and not the last song (main.cpp)
     bool stopHeld() const { return (state_[Left] & 1u) == 0; }
 

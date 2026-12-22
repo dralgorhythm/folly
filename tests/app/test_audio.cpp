@@ -1523,6 +1523,7 @@ static void testFxInstrument(SampleLib* lib) {
         makeSound(s, core::unit::Prism, engines::paramsOf);
         s.voices = 5;
         s.priority = 0;
+        for (Sound& so : r.pj->sounds) if (so.engine == core::unit::Prism) so.params[engines::prism::TIMBRE] = so.params[engines::prism::HI_CUT] = 0;   // no lane has detail to give up first
         s.params[engines::prism::SUSTAIN] = 1000;
         s.params[engines::prism::RELEASE] = 1000;
         r.run(10);

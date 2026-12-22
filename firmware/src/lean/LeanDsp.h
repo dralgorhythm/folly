@@ -225,6 +225,8 @@ inline const PdTables& pdTables() { static const PdTables t; return t; }
 struct PdState { float x[32] = {}; int n = 0; };
 
 // One base-rate sample: two oscillator steps at half the increment, then the half-band decimation. ph advances by inc.
+// kTaps 1: the shortest half-band (1/4, 1/2, 1/4) on the same centre, so a voice can change between the two mid-note.
+template <int kTaps = kPdTaps>
 inline float pdTick(uint32_t& ph, uint32_t inc, const PdCoef& c, PdState& st, const PdTables& T) {
     const uint32_t half = inc >> 1;
     for (int s = 0; s < 2; ++s) {
@@ -240,7 +242,8 @@ inline float pdTick(uint32_t& ph, uint32_t inc, const PdCoef& c, PdState& st, co
     }
     const int n = st.n - 1, m = n - 9;   // the newest sample is at n; the filter is centred 9 back
     float acc = 0.5f * st.x[m & 31];
-    for (int j = 0; j < kPdTaps; ++j) acc += T.h[j] * (st.x[(m - 2 * j - 1) & 31] + st.x[(m + 2 * j + 1) & 31]);
+    if (kTaps == 1) return acc + 0.25f * (st.x[(m - 1) & 31] + st.x[(m + 1) & 31]);
+    for (int j = 0; j < kTaps; ++j) acc += T.h[j] * (st.x[(m - 2 * j - 1) & 31] + st.x[(m + 2 * j + 1) & 31]);
     return acc;
 }
 

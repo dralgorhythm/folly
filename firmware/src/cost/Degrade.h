@@ -22,7 +22,7 @@ static_assert(static_cast<int>(Action::Count) <= 16, "an action mask is 16 bits"
 
 constexpr int kMaxRows = 11;    // the ladder's rows: one per sound (app::kSounds, ten lanes) and one for the shared effects
 constexpr int kMaxSteps = 240;  // ten sounds at most 8 voices, kDetails and the rest of the shed order each, and the effects' (a full ladder stops here)
-constexpr int kDetails = 6;     // a lane's detail rungs at most: COLOUR's four, then an engine row's own (those that save something)
+constexpr int kDetails = 8;     // a lane's detail rungs at most: COLOUR's four, then an engine row's own (PRISM's four are the most)
 
 struct PartDesc {
     VoiceDesc voice;

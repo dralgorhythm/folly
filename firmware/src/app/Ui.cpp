@@ -72,7 +72,7 @@ ModeController& Ui::controller() {
         case Mode::ProjectM: return projectMode_;
         case Mode::Info: return harmonyMode_.face() == HarmonyMode::LIST ? (ModeController&)projectMode_ : harmonyMode_;   // INFO: HARMONY, then the list
         case Mode::Step: return stepMode_;
-        case Mode::Song: return rowMode_;   // DECK's ROW face (the old SONG mode's number)
+        case Mode::Song: return deckFace_ == kDeckSong ? (ModeController&)rowMode_ : tableMode_;   // DECK: TABLE, then the song (the old SONG mode's number)
         case Mode::Sound: return soundMode_;
         case Mode::Mixer: return mixerMode_;
         case Mode::Browse: return browseMode_;
@@ -216,7 +216,7 @@ void Ui::frame(UiFrameState& f) const {
     f.hitAgeMs = clock_.nowMs() - tp_.hitAtMs[ps.sel];
     f.banks = status_.waveBanks();
     const bool duck = ps.mode == Mode::Fx && fxMode_.face() == FxMode::SLOTS && fxMode_.row() == FxMode::ROW_DUCK;   // it draws what its source just played
-    const bool song = ps.mode == Mode::Song && tp_.songPlaying;   // the song page: the sheet being played shows it too
+    const bool song = onSong() && tp_.songPlaying;   // the song page: the sheet being played shows it too
     if (ps.mode != Mode::Play && ps.mode != Mode::Source && !duck && !song) return;
     const bool home = ps.mode == Mode::Play || song;   // SOURCE draws the selected lane, and the one it follows with every hit it has
     const HitRing* ring = status_.hitRing();
@@ -447,6 +447,7 @@ int Ui::face() const {
     if (p == Place::World) return worldMode_.slot();   // its faces are the two slots, A and B
     if (p == Place::Fx) return fxMode_.face();         // DESK, SLOTS
     if (p == Place::Info) return harmonyMode_.face();  // HARMONY, SETUP
+    if (p == Place::Deck) return deckFace_;            // TABLE, SONG
     if (p == Place::Excite || p == Place::Body || p == Place::Colour) {
         const UnitId e = sound().engine;
         for (int i = 0, n = facesOf(p, e); i < n; ++i)
@@ -470,6 +471,7 @@ bool Ui::stepFace(int dir) {
     if (p == Place::Step) stepMode_.setFace(f);
     else if (p == Place::Fx) fxMode_.setFace(f);
     else if (p == Place::Info) harmonyMode_.setFace(f);
+    else if (p == Place::Deck) { deckFace_ = (uint8_t)f; dirty(); }
     else setMode(Mode::Sound, faceOf(p, sound().engine, f).page);
     say(Toast::Name, faceOf(p, sound().engine, f).name);
     return true;
@@ -496,6 +498,7 @@ void Ui::openPlace(const ViewRow& v) {
         case Place::Memory: slot_ = undo_.beside.slot == kNoSlot ? kNewRow : undo_.beside.slot; setMode(Mode::ProjectM); break;   // on the song in memory; none: the first new song
         case Place::World: worldMode_.entered(); setMode(Mode::World); break;
         case Place::Info: harmonyMode_.setFace(HarmonyMode::HARMONY); setMode(Mode::Info); break;   // face one first (design 11.2)
+        case Place::Deck: deckFace_ = kDeckTable; setMode(v.mode); break;   // always TABLE: a key takes you to one known place (design 13.2)
         default: setMode(v.mode); break;
     }
 }
@@ -527,7 +530,7 @@ void Ui::start() {
     if (tp_.clockExt) say(audio::sounds::clockSource(pj_) == 1 ? Toast::WaitingMidiClock : Toast::WaitingSync);
     tp_.pstep = 0;
     // PLAY on the ROW face plays the song from the slot under the cursor; anywhere else it loops the Ground on show (design 13.1)
-    const bool song = ps.mode == Mode::Song && pj_.rowLen > 0 && !tp_.clockExt;
+    const bool song = onSong() && pj_.rowLen > 0 && !tp_.clockExt;
     tp_.startRow = (int8_t)(song ? rowMode_.cursor() : -1);
     tp_.songPlaying = song ? 1 : 0;
     if (song) say(Toast::SongFromSlot, rowMode_.cursor() + 1);
@@ -726,6 +729,7 @@ void Ui::rowKey(int key) {
     deckUsed_ = true;
     if (tp_.playing) { say(Toast::StopToType); return; }
     if (ps.mode != Mode::Song) setMode(Mode::Song);
+    deckFace_ = kDeckSong;
     const int at = rowMode_.cursor() < pj_.rowLen && pj_.rowLen ? rowMode_.cursor() : pj_.rowLen;
     rowMode_.writeGround(key);
     if (at < pj_.rowLen) say(Toast::SlotIsGround, at + 1, key + 1);
@@ -1471,7 +1475,7 @@ void Ui::layerDown(int i) {
     toasts_.pressed();
     if (ps.mode == Mode::Save) return;
     if (muteDown_ && i < kLanes) { muteUsed_ = true; muteLane(i, muteNow_ || ps.shift); return; }   // M held: that lane's mute; the selected lane stays
-    if (handDown_ && i < cap::kHandSlots) { handKey(i); return; }   // HAND held: the hand's cards
+    if ((handDown_ || (onTable() && !deckDown_)) && i < cap::kHandSlots) { handKey(i); return; }   // HAND held, or DECK's TABLE on screen: the hand's cards
     if (fxDown_ && i < kLanes) { throwKey(i); return; }   // FX held: THROW
     if (infoDown_ && i < kLanes) { chordKey(i); return; }   // INFO held: chords
     if (deckDown_ && i < kLanes) { rowKey(i); return; }     // DECK held: the lane keys type Grounds into the song
