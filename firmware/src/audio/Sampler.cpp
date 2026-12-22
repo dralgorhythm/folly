@@ -63,6 +63,8 @@ static void settleLoop(SampleHit& h) {
     }
 }
 
+float fileGain(const SampleItem& it) { return it.level ? exp2f(it.level * (0.5f / 6.0206f)) : 1.0f; }
+
 bool makeHit(const sounds::Pages* smp, const Lock* locks, int nLocks, int semis, float vel, const SampleLib& lib, double sr,
              SampleHit& h, int key) {
     // the pages as the hit hears them: the lane's own, and a copy of each page a p-lock changes (a sample lock, SMP:0, is the sample per step)
@@ -116,7 +118,7 @@ bool makeHit(const sounds::Pages* smp, const Lock* locks, int nLocks, int semis,
     h.releaseTau = (float)(envMs(am[3]) / 1000.0 / 3.0 + 0.005);
     // the level: velocity through VEL SENS, the sample's LEVEL, the AMP LEVEL (as the mockup's playSample)
     const float vs = u01(am[4]), v = vel / 127.0f;
-    h.level = v * (1.0f - vs * 0.6f + v * vs * 0.6f) * u01(sm[7]) * u01(am[5]) * 0.9f;
+    h.level = v * (1.0f - vs * 0.6f + v * vs * 0.6f) * u01(sm[7]) * u01(am[5]) * 0.9f * fileGain(it);
     h.pan = (am[6] - 64) / 64.0f;
     if (h.pan < -1) h.pan = -1;
     if (h.pan > 1) h.pan = 1;
