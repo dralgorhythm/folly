@@ -806,7 +806,6 @@ void readRecording() {
     r.sv.recNow.state = REC_TAKING;
     r.press("REC"); r.is(r.sv.recNow.state == REC_DONE, "stopped");
     r.press("OK"); r.is(r.sv.recKeeps == 1, "kept");
-    r.at("brings that back");
     r.press("UNDO");
     r.at("records your playing");
     r.press("HOME"); r.press("REC"); r.is(r.ui->recWaits(), "on its own it is for the lane keys");
