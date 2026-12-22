@@ -481,12 +481,15 @@ void randomSets() {
         for (int s = 0; s < 50; ++s) {
             const int what = rnd(8);
             if (rows && !r.tp.playing) play();
-            if (rows && !held && r.tp.songPlaying && !rnd(3)) {   // a turn of COLOUR: of a knob the song holds it is the song's, till STOP; of any other, the player's own
-                r.ui->layerDown(rnd(kLanes));
+            if (rows && !held && !r.ui->undoing().away() && r.tp.songPlaying && !rnd(3)) {   // a turn of COLOUR: of a knob the song holds it is the song's, till STOP; of any other, the player's own
+                int lane = rnd(kLanes), knob = rnd(kParamsPerPage);
+                for (int k = 0; k < r.tp.knobs.n && rnd(4); ++k)   // (mostly one the song has)
+                    if (const SongKnob& at = r.tp.knobs.k[k].knob; at.kind == MoveKind::Colour && at.index < kParamsPerPage) { lane = at.at; knob = at.index; }
+                r.ui->layerDown(lane);
                 key(r, Key::Lane);
                 key(r, viewOf(Place::Colour).key);
                 const auto was = copyOf(*r.pj);
-                r.ui->turn(rnd(8), rnd(2) ? 3 : -3);
+                r.ui->turn(knob, rnd(2) ? 3 : -3);
                 for (int l = 0; l < kLanes; ++l) for (int i = 0; i < cap::kColourParams; ++i) {
                     int16_t& now = r.pj->sounds[l].colour[i];
                     if (now == was->sounds[l].colour[i]) continue;
@@ -496,7 +499,7 @@ void randomSets() {
                     else {   // (under a card, no further than its range)
                         const core::ParamDef& d = engines::colour::kParamDefs[i];
                         int16_t& own = song->sounds[l].colour[i];
-                        own = (int16_t)clampi(own + now - was->sounds[l].colour[i], d.lo, d.hi);
+                        own = (int16_t)clampi(now - r.tp.cards.added(*r.pj, &now), d.lo, d.hi);
                         ++turnedOwn;
                     }
                 }
@@ -515,6 +518,7 @@ void randomSets() {
                 undo(r);
                 ok(differs(r.ui->clean(), *song).empty(), who + ": back after " + std::to_string(s) + " moves:" + differs(r.ui->clean(), *song));
                 key(r, Key::Lane);
+                run(r, 1);   // (the sequencer sees the stop, as it has long before a hand is back on PLAY)
                 play();
             } else if (hands && (!temps || what < 4)) {
                 if (rnd(2)) r.ui->keyDown(Key::Shift);
@@ -522,7 +526,9 @@ void randomSets() {
                 r.ui->keyUp(Key::Shift);
             } else if (kits && what == 7) {
                 Kit k = kitOfRow(rnd(kFactoryKitCount));
-                if (postKitSwap(*r.pj, r.tp, r.sv, k, core::LandGrid::Step) == KitPost::Posted) {
+                const KitPost at = postKitSwap(*r.pj, r.tp, r.sv, k, core::LandGrid::Step);   // (Landed: the song had come to its end)
+                if (at == KitPost::Landed) applyKit(*song, k);
+                if (at == KitPost::Posted) {
                     for (int b = 0; b < 200 && kitPending(r.tp.kit); ++b) run(r, 1);
                     run(r, 8);
                     ok(!kitPending(r.tp.kit), who + ": the kit lands");

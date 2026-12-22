@@ -513,19 +513,20 @@ class CardTable {
     }
     // The resting Energy is the one value cards on two slots move (tests/app/test_performers.cpp), so a clamp may have held one of them back: all of them
     // come off as one sum, and the others go on again from there.
-    void restOff(Project& pj, CardOnTable& t) {
+    void restOff(Project& pj, CardOnTable& t, Overlay* over) {
         Ground& g = pj.grounds[t.ground];
         int all = 0;
         for (CardOnTable& u : t_) {
             if (u.ground != t.ground) continue;
             for (int i = 0; i < u.n; ++i) if (u.moves[i].what == CardDo::Rest) { all += u.moves[i].did; u.moves[i].did = 0; }
         }
-        addTo(&g.rest, 1, -all, EN_BREAK, EN_PEAK);
+        if (over) over->add(&g.rest, 1, -all, EN_BREAK, EN_PEAK);
+        else addTo(&g.rest, 1, -all, EN_BREAK, EN_PEAK);
         for (CardOnTable& u : t_) {
             if (&u == &t || u.ground != t.ground) continue;
             CardDef own;
             const CardDef* d = cardOf(pj, u.id, own);
-            for (int i = 0; d && i < u.n; ++i) if (u.moves[i].what == CardDo::Rest) add(pj, g, u.moves[i], want(d->fx(u.moves[i].fx), u.steps), nullptr);
+            for (int i = 0; d && i < u.n; ++i) if (u.moves[i].what == CardDo::Rest) add(pj, g, u.moves[i], want(d->fx(u.moves[i].fx), u.steps), over);
         }
     }
     static int want(const CardFx& f, uint32_t steps) {   // a ramped offset `steps` after its landing
@@ -672,7 +673,7 @@ class CardTable {
             CardMove& m = t.moves[i];
             switch (m.what) {
                 case CardDo::Offset: case CardDo::WorldKnob: case CardDo::Pitch: case CardDo::Duck: case CardDo::Swing: add(pj, g, m, -m.did, over); break;
-                case CardDo::Rest: restOff(pj, t); break;
+                case CardDo::Rest: restOff(pj, t, over); break;
                 case CardDo::Length: {
                     LaneHead& h = g.lanes[m.at];
                     h.len = (uint8_t)(m.old & 0xff);
