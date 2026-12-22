@@ -567,6 +567,8 @@ StepLocksFull: One step holds {{n:locks per step}} locks. {{key:CLEAR}} empties 
 PatternLocksFull: The Ground can hold no more locks. Clear some you do not need.
 NothingToUndo: You are back as far as UNDO goes.
 NothingToRedo: There is nothing to bring back: UNDO has not been used, or you have changed something since.
+LaneIsMuted: A muted lane plays nothing that could be kept. Unmute it, let the Ground go round once, and press {{key:PRINT}} again.
+NotOnSteps: Something other than its own steps plays this lane, so a step you write there is not heard. Press {{key:SOURCE}} and turn {{knob:SOURCE/SOURCE}} to `STEPS`.
 UndoIsS: On this key {{key:SHIFT}} does nothing any more. The right S is UNDO.
 NotUndone: UNDO could not take that back. Nothing has changed.
 SlotEmpty: No song there. Turn {{knob:PROJECTS/ROW}} left to a new song to start one.
