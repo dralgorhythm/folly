@@ -44,6 +44,7 @@ The kit lints (design 16.8), over the factory kits (content/kits/factory.json), 
     "kit_bar" holds the counts as they stand (E3, E4 findings at most; E5 passing pairs in % at least): a ratchet, so they only get better.
 Values are in ParamDef units, as the firmware stores them. A key- or chord-following role (tom) needs its TUNE on a C (multiple of 120)."""
 import json, os, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -130,9 +131,14 @@ def heard_values(spec, eng):
 
 
 def lab_render(lines, wav_dir=None):
-    """preset_lab's output over these render lines, with the card samples they play."""
-    head = ["sample %d %s" % (n, sample_path(k)) for k, n in LAB_SAMPLES.items()]
-    return lab(["render"] + ([wav_dir] if wav_dir else []), "\n".join(head + lines) + "\n")
+    """preset_lab's output over these render lines, with the card samples they play. Every line is a sound of its own, so the cores share them."""
+    head = ["sample %d %s" % (n, sample_path(k)) for k, n in LAB_SAMPLES.items()] + [l for l in lines if l.startswith("banks ")]
+    lines = [l for l in lines if not l.startswith("banks ")]
+    cores = os.cpu_count() or 1
+    size = max(100, -(-len(lines) // (2 * cores)))   # two shares a core: some engines take longer than others
+    shares = [lines[i:i + size] for i in range(0, len(lines), size)]
+    with ThreadPoolExecutor(cores) as pool:
+        return "".join(pool.map(lambda some: lab(["render"] + ([wav_dir] if wav_dir else []), "\n".join(head + some) + "\n"), shares))
 
 
 def colour_of(spec, colour):
