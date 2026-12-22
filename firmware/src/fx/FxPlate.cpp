@@ -182,25 +182,6 @@ void FxPlate::offsets() {
     flatLeft_ = 0;   // the streams moved: scan again
 }
 
-void FxPlate::prefetch(const float* r, int wp, int n) const {
-    // the NEXT block's lines (assumed as long as this one), asked for now so they arrive while this block computes: each stream reads
-    // wp - 2n + off .. wp - n - 1 + off then, and each head writes there too (the SDRAM is write-allocate: a store that misses fills its line
-    // first). One hint per 32-byte line (8 floats), stepping down the line from the stream's first; a hint past the ring's end is harmless
-    constexpr int kLine = 8;   // count-ok: floats in the M7's D-cache line
-    auto hint = [&](int off) {
-        const float* p = &r[(wp - n - 1 + off) & mask_];
-        for (int d = 0; d < n + kLine - 1; d += kLine, p -= kLine) {
-#if defined(__arm__)
-            __asm__ volatile("pld [%0]" : : "r"(p));   // (gcc emits no PLD for __builtin_prefetch on an M profile)
-#else
-            __builtin_prefetch(p);
-#endif
-        }
-    };
-    for (int k = 0; k < nStreams_; ++k) hint(stream_[k]);
-    for (int i = 0; i < kLines; ++i) hint(head_[i]);
-}
-
 int FxPlate::flatScan() const {
     const int w1 = wp_ - 1;
     // the block reads (w1 + off) & mask - s for s = 0..n-1 (plus up to span above, for arm A's swing): it stays inside the ring while that
@@ -252,9 +233,6 @@ void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inG
     const int mask = mask_, w1 = wp_ - 1;
     // each stream's address at sample 0; sample s is s below it (the write head moves down one a sample and nothing wraps: flat())
     auto P = [&](int off) { return r + ((w1 + off) & mask); };
-#if defined(DBOY_PLATE_PREFETCH) && DBOY_PLATE_PREFETCH
-    prefetch(r, wp_, n);
-#endif
     float xs[kStageMax];
     {   // the input: low cut, the pre-delay
         const float kHp = kHp_;
@@ -393,9 +371,6 @@ void FxPlate::run(const float* in, float* outL, float* outR, int n, float inGain
     const int* const qer = earlyR_;
     const int qPre = pre, qPreHead = preHead, q9 = arm9;
     auto A = at;
-#if defined(DBOY_PLATE_PREFETCH) && DBOY_PLATE_PREFETCH
-    prefetch(r, wp, n);
-#endif
     for (int s = 0; s < n; ++s) {
         wp = (wp - 1) & mask;
         if (++step >= 32) {
