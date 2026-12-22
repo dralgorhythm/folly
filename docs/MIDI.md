@@ -30,6 +30,14 @@ still go to the lanes by their channels, as before (PROJECT > MIDI).
 SETUP's CLOCK on `MIDI` (the MIDI IN socket) or `SYNC` (pulses): the steps, the delay and the tempo on screen follow what
 comes in. The song keeps its own tempo: TEMPO still turns that one, and it is what you hear with CLOCK back on `INT`.
 
+## What MIDI OUT sends
+
+A lane sends the notes it plays on its MIDI CH. Lanes that share a channel each send one trigger note, so drums on channel 10 play a drum machine.
+
+Lanes 8 to 10 start on channel 10. While one of them is still there and plays a tune (a bass, chords, a lead, a pad, or a synth with no role), its
+own notes go out on a channel no lane is on: 8, 9 or 11, or the next free one. INFO shows it. A MIDI CH you choose is used as it is, and the
+exported MIDI file has the same notes on the same channels.
+
 ## A keyboard that sets the chord
 
 Notes on **channel 16** don't play a lane: they are the chord every KEY and CHORD lane follows. (If you put a lane on

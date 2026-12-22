@@ -426,7 +426,7 @@ void Instrument::setBanks(const WaveBanks* banks) {
 
 int Instrument::sendOn(const NoteStart& n) {
     if (!midiOut_ || n.lane >= kLanes) return 0;
-    const int ch = snd::midiCh(*pj_, n.lane);
+    const int ch = channelOut(*pj_, n.lane);
     if (!ch) return 0;
     for (int s = 0; s < kMidiSent; ++s) {
         if (sent_[s].used) continue;

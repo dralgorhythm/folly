@@ -204,7 +204,7 @@ TEMP RELEASE: What letting go of TEMP does: PUNCH snaps home, GLIDE slides.
 TEMP LAND: Where it lands: the next 16TH, BEAT or BAR.
 MIDI CH: The channel this lane sends and hears on.
 TRIG NOTE: The note that plays the lane when lanes share a channel.
-SHARING: How many lanes are on this channel. It only shows.
+SHARING: How many lanes are on this channel, or, for a tune on lanes 8 to 10, the channel its notes go out on. It only shows.
 VOICES: How many notes the lane can hold at once.
 PRIO: Who keeps its notes when the box runs out.
 
