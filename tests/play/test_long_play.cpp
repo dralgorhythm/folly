@@ -109,6 +109,7 @@ struct PlayServices : HostServices {   // the board's services: HostServices' ca
     void auditionSample(int s) override { inst->auditionSample(s); }
     void auditionSlice(int s, int k) override { inst->auditionSlice(s, k); }
     void previewPreset(int part, int p) override { const HeapOpen files; if (presetLoad(p)) inst->previewPreset(part, p); }   // (the host reads files with the C library)
+    void previewOver() override { inst->endTrial(); }
     int activeVoices(int p) override { return inst->activeVoices(p); }
     float cpuLoad() override { return inst->cpuLoad(); }
     int degradeLevel() override { return inst->degradeLevel(); }

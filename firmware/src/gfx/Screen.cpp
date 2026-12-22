@@ -38,14 +38,15 @@ static uint32_t accent(const Ui& ui) {
 // a side capsule beside the pill: two small lines, a name and a value under it, centred
 static void sideCap(Canvas& cv, int x, const char* top, uint32_t topC, const char* val, uint32_t valC) {
     capsule(cv, x, kSideY, kSideW, kSideH, 0, kSideH / 2);
-    cv.text(F::kDisplay600_16, x + kSideW / 2, kSideY + 1, top, topC, Align::Center, kLs02, kSideW - 12);
-    cv.text(F::kMono400_16, x + kSideW / 2, kSideY + 16, val, valC, Align::Center, 0, kSideW - 12);   // regular 16: "118 BPM" fits the side capsule, semibold 18 does not
+    cv.text(F::kDisplay600_16, x + kSideW / 2, kSideY + 1, top, topC, Align::Center, kLs02, kSideW - 20);
+    cv.text(F::kMono400_16, x + kSideW / 2, kSideY + 16, val, valC, Align::Center, 0, kSideW - 20);
 }
 
 static bool plainTag(const Cell& c) {   // T1..B4: the knob's own name, which the capsule's place already says
     return !c.ro && !c.lock && !c.costTag && c.tag.n == 2 && (c.tag.s[0] == 'T' || c.tag.s[0] == 'B') && c.tag.s[1] >= '1' && c.tag.s[1] <= '4';
 }
 
+constexpr int kTagPad = 12, kTagGap = 10;   // a capsule's name and tag: from its sides, and from each other
 static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active, float home, float live) {
     const int x = capX(i), y = i < 4 ? kCapTopY : kCapBotY;
     const uint32_t col = c.col ? c.col : acc;
@@ -68,21 +69,23 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
     Str<20> lab = c.label;
     upper(lab);
     const uint32_t labC = c.ro ? kDim : c.lock ? kLock : col;
-    if (plainTag(c)) {
+    const int tw = plainTag(c) ? 0 : Canvas::measure(F::kDisplay600_16, c.tag.c_str(), kLs04);
+    // LOCK, INFO, FAST, SHIFT or a page counter: the name on the left, the tag on the right. The name comes first: with no room for both the tag goes
+    // (a lock's colour and an INFO's hatching say it too).
+    if (tw && Canvas::measure(F::kDisplay600_16, lab.c_str(), kLs04) + kTagGap + tw <= kCapW - 2 * kTagPad) {
+        cv.text(F::kDisplay600_16, x + kCapW - kTagPad, y + 7, c.tag.c_str(), c.lock ? kLock : c.costTag ? kAmber : kDim, Align::Right, kLs04, 0, a);
+        cv.text(F::kDisplay600_16, x + kTagPad, y + 7, lab.c_str(), labC, Align::Left, kLs04, 0, a);
+    } else {
         cv.text(F::kDisplay600_16, x + kCapW / 2, y + 7, lab.c_str(), labC, Align::Center, kLs04, kCapW - 16, a);
-    } else {   // LOCK, INFO, SHIFT, a page counter or a cost badge: the name on the left, the tag on the right
-        const uint32_t tagC = c.lock ? kLock : c.costTag ? kAmber : kDim;
-        const int tw = Canvas::measure(F::kDisplay600_16, c.tag.c_str(), kLs04);
-        cv.text(F::kDisplay600_16, x + kCapW - 10, y + 7, c.tag.c_str(), tagC, Align::Right, kLs04, 0, a);
-        const int lw = kCapW - 26 - tw;
-        cv.text(F::kDisplay600_16, x + 10, y + 7, lab.c_str(), labC, Align::Left, kLs04, lw > 0 ? lw : 1, a);
     }
     const uint32_t vc = c.warn ? kWarn : c.lock ? kLock : c.pend ? kAmber : c.ro ? kRoVal : kCapInk;
     Text val = c.value;
     if (c.warn) val.add(" !");   // too much, or as far as it goes; and `pend`, asked for and not taken yet: a sign as well as the colour
     else if (c.pend) val.clear(), val.add(GLYPH_NEXT " ").add(c.value.c_str());
     if (c.dest.empty()) {
-        cv.text(F::kMono600_18, x + kCapW / 2, y + 24, val.c_str(), vc, Align::Center, kLsVal, kCapW - 12, a);
+        const bool wide = Canvas::measure(F::kMono600_18, val.c_str(), kLsVal) > kCapW - 14;   // a long name: in the narrower face
+        if (wide) cv.text(F::kDisplay600_16, x + kCapW / 2, y + 26, val.c_str(), vc, Align::Center, 0, kCapW - 10, a);
+        else cv.text(F::kMono600_18, x + kCapW / 2, y + 24, val.c_str(), vc, Align::Center, kLsVal, 0, a);
     } else {   // a step offset and the note it lands on, centred together
         Text sp = val;
         sp.ch(' ');
@@ -122,8 +125,8 @@ static void drawTableCap(Canvas& cv, const UiFrameState& f, int x) {
     }
 }
 // Energy away from GROUND, as HOME's embers: FILL, SHIFT + FILL, or a Ground that rests higher or lower
-static void drawEmberCap(Canvas& cv, const UiFrameState& f, int x) {
-    if (f.energy == EN_GROUND || f.energy >= cap::kRanks) return;
+static bool drawEmberCap(Canvas& cv, const UiFrameState& f, int x) {
+    if (f.energy == EN_GROUND || f.energy >= cap::kRanks) return false;
     static constexpr uint8_t kHigh[] = {5, 9, 7, 10, 6, 8};   // of ten, an uneven bed
     static constexpr uint8_t kUp[cap::kRanks] = {6, 12, 18, 26};
     capsule(cv, x, kSideY, kMoreW, kSideH, 0, 9);
@@ -132,6 +135,7 @@ static void drawEmberCap(Canvas& cv, const UiFrameState& f, int x) {
         const int h = kUp[f.energy] * e / 10;
         cv.fill(x + 7 + k++ * 8, kSideY + kSideH - 6 - h, 6, h, kHeat[f.energy], 255, 2);
     }
+    return true;
 }
 
 static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
@@ -145,14 +149,15 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     bpm.num(tp.bpm).add(" BPM");
     const int lx = x0 - kSideGap - kSideW;
     sideCap(cv, lx, tp.playing ? GLYPH_PLAY " PLAY" : GLYPH_STOP " STOP", tp.playing ? kGood : kCapMute, bpm.c_str(), kCapMute);
-    drawEmberCap(cv, f, lx - kSideGap - kMoreW);
+    const bool embers = drawEmberCap(cv, f, lx - kSideGap - kMoreW);
     drawTableCap(cv, f, x1 + 2 * kSideGap + kSideW);
     if (f.degradeLevel > 0) {
         Str<8> d;
         d.ch('D').num(f.degradeLevel);
         const int w = Canvas::measure(F::kDisplay600_16, d.c_str());
-        cv.fill(lx - w - 12, kSideY + 6, w + 8, 23, kWarn, 255, 3);
-        cv.text(F::kDisplay600_16, lx - 8, kSideY + 7, d.c_str(), 0x220e0a, Align::Right);
+        const int right = lx - kSideGap - (embers ? kMoreW + kSideGap : 0);
+        cv.fill(right - w - 12, kSideY + 7, w + 12, 24, kWarn, 255, 3);
+        cv.text(F::kDisplay600_16, right - 6, kSideY + 7, d.c_str(), 0x220e0a, Align::Right);
     }
     // right of the pill: the Ground and the one queued after it, and where the bar is (bar.beat; stopped: 1.1)
     Str<16> gr, at;
@@ -258,7 +263,7 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc, int parts) {
     static constexpr Key kRight[] = {Key::File, Key::PartK, Key::Mixer, Key::Osc1, Key::Osc2, Key::Sub, Key::Flt1, Key::Flt2, Key::Grit,
                                      Key::Amp, Key::ModK, Key::Glob, Key::Lane, Key::Info, Key::SongK, Key::Shift};
     static_assert(sizeof(kLeft) == sizeof(kRight), "two blocks of the same shape");
-    constexpr int kCols = 3, kCellW = 124, kCellH = 56, kPitchX = 132, kPitchY = 62, kTop = 64;
+    constexpr int kCols = 3, kCellW = 124, kCellH = 58, kPitchX = 132, kPitchY = 63, kTop = 62;
     const Place pl = ui.place();
     const Where here = whereAt(pl, ui.face());
     const Key* const blocks[] = {kLeft, kRight};
@@ -277,11 +282,11 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc, int parts) {
             const ViewRow* v = viewOfKey(k);
             const bool here_ = (v && v->place == pl) || k == Key::Shift;
             capsule(cv, x, y, kCellW, kCellH, here_ ? acc : 0);
-            cv.text(F::kDisplay600_16, x + kCellW / 2, y + 2, capOf(k), kCapMute, Align::Center, kLs02, kCellW - 8);
+            cv.text(F::kDisplay600_16, x + kCellW / 2, y + 1, capOf(k), kCapMute, Align::Center, kLs02, kCellW - 8);
             const char* name = v ? v->name : nameOn(k, here);
             const bool built = v ? v->built : true;
             cv.text(F::kDisplay600_16, x + kCellW / 2, y + 19, name ? name : "", built ? kCapInk : kDim, Align::Center, kLs02, kCellW - 8);
-            if (const Brief* g = shiftRow(k, here)) cv.text(F::kDisplay600_16, x + kCellW / 2, y + 36, g->brief, kAmber, Align::Center, kLs02, kCellW - 8);
+            if (const Brief* g = shiftRow(k, here)) cv.text(F::kDisplay600_16, x + kCellW / 2, y + 37, g->brief, kAmber, Align::Center, kLs02, kCellW - 8);
         }
 }
 

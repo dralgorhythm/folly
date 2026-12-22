@@ -124,26 +124,24 @@ void feedNewSong() {
 
 // ---- PRISM's card banks: the project's and a preview's, a few a pass (one bank is 32 KB from the card)
 static uint32_t wavesDirtyAt = 0;                            // a preset or the WAVE knob changed: look once the knob has settled (0: nothing pending)
-static uint32_t previewBanksUntil = 0;                       // the browsed preset's card bank is kept in memory while it plays
-static int16_t previewCardBanks[audio::kBanksPerSound];   // the card banks of the PRISM preset being browsed (kept while previewBanksUntil)
+static int16_t previewCardBanks[audio::kBanksPerSound];   // the card banks of the PRISM preset being browsed (kept until it is left)
 static int previewCardBankCount = 0;
 constexpr int kCardBanksPerPass = 4;
-static void loadCardBanks(uint32_t now) {
+static void loadCardBanks() {
     if (!cardBanks || recording()) return;
     int16_t ids[audio::kCardBanksWanted];
     int n = audio::cardBanksOf(*project, ids);
-    if ((int32_t)(previewBanksUntil - now) > 0) for (int i = 0; i < previewCardBankCount; ++i) ids[n++] = previewCardBanks[i];
+    for (int i = 0; i < previewCardBankCount; ++i) ids[n++] = previewCardBanks[i];
     for (int i = 0; i < kCardBanksPerPass && !cardBanks->want(ids, n); ++i) {}
 }
 
-void loadNeededWaves() { loadCardBanks(HAL_GetTick()); }
+void loadNeededWaves() { loadCardBanks(); }
 
 void wavesChangedAt(uint32_t now) { wavesDirtyAt = now + 120; if (wavesDirtyAt == 0) wavesDirtyAt = 1; }
 void wavesSettled(uint32_t now) {
     if (wavesDirtyAt && (int32_t)(now - wavesDirtyAt) >= 0) { wavesDirtyAt = 0; loadNeededWaves(); }
 }
-void previewBanks(uint32_t now, const int16_t* params) {
-    previewBanksUntil = now + 4000;
+void previewBanks(const int16_t* params) {
     previewCardBankCount = params ? audio::addCardBanks(params, previewCardBanks, 0) : 0;
 }
 

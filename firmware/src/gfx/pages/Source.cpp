@@ -284,7 +284,7 @@ void drawSource(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Phrase* ph = phraseAt(pj, ln.phrase);
     if (!ph) { cv.text(F::kMono400_16, kWidth / 2, kMainTop + kMainH / 2, "no phrase: turn PHRASE", kDim, Align::Center); return; }
     const bool melodic = isPhraseKind(ph->kind) && kRoles[ph->kind].group != RoleGroup::Floor && kRoles[ph->kind].group != RoleGroup::Motion;
-    constexpr int kX = 48, kW = kWidth - 2 * kX, kSideH = 52, kMainRollH = 150;
+    constexpr int kX = 48, kW = kWidth - 2 * kX, kRollH = 48, kMainRollH = 146;
     // the step of the phrase playing now (the sequencer's rule, F02): lane step i plays ROTATE + i, HALF every other, DOUBLE two at once
     int playing = -1;
     if (f.tp.playing && f.tp.shownStep >= 0 && ln.len) {
@@ -296,12 +296,12 @@ void drawSource(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const PhraseShelf bank(ui.phrases(), pj);
     const int prev = sm.bankNeighbour(-1, ph->kind), next = sm.bankNeighbour(+1, ph->kind);
     if (prev >= 0) {
-        drawRoll(cv, bank.at(prev), kX, kMainTop + 22, kW, kSideH, kDim, -1, melodic);
-        cv.text(F::kMono400_16, kX, kMainTop + 6, bank.at(prev).name, kDim, Align::Left);
+        drawRoll(cv, bank.at(prev), kX, kMainTop + 24, kW, kRollH, kDim, -1, melodic);
+        cv.text(F::kMono400_16, kX, kMainTop + 1, bank.at(prev).name, kDim, Align::Left);
     }
     const int twin = strayAlpha(ln, pj.sounds[ui.sel()]);
-    drawRoll(cv, *ph, kX, kMainTop + 108, kW, kMainRollH, acc, playing, melodic, twin, ln.energy, f.tp.fill || ui.transport().energy > ui.pattern().rest);
-    cv.text(F::kDisplay700_22, kX, kMainTop + 78, ph->name, acc, Align::Left, kLs04);
+    drawRoll(cv, *ph, kX, kMainTop + 112, kW, kMainRollH, acc, playing, melodic, twin, ln.energy, f.tp.fill || ui.transport().energy > ui.pattern().rest);
+    cv.text(F::kDisplay700_22, kX, kMainTop + 77, ph->name, acc, Align::Left, kLs04);
     if (const PhraseChords* c = sm.chords()) {   // its file's chords, and the key that takes them
         Text t;
         t.add(app::keymap::capOf(Key::Ok)).add(" SETS");
@@ -312,11 +312,12 @@ void drawSource(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             t.ch(' ');
             chordName(t, chordRoot(pj.key, scale, c->slots[i].degree), iv, n);
         }
-        cv.text(F::kMono400_16, kX + kW, kMainTop + 84, t.c_str(), kInk, Align::Right);
+        cv.text(F::kMono400_16, kX + kW, kMainTop + 82, t.c_str(), kInk, Align::Right);
     }
     if (next >= 0) {
-        drawRoll(cv, bank.at(next), kX, kMainTop + kMainH - kSideH - 8, kW, kSideH, kDim, -1, melodic);
-        cv.text(F::kMono400_16, kX, kMainTop + kMainH - kSideH - 26, bank.at(next).name, kDim, Align::Left);
+        constexpr int kNextY = kSideY - 9 - kRollH;
+        drawRoll(cv, bank.at(next), kX, kNextY, kW, kRollH, kDim, -1, melodic);
+        cv.text(F::kMono400_16, kX, kNextY - 23, bank.at(next).name, kDim, Align::Left);
     }
 }
 

@@ -4,6 +4,7 @@
 #include "app/Fmt.h"
 #include "app/KitSwap.h"
 #include "app/Panel.h"
+#include "app/PresetSound.h"
 #include "app/Roles.h"
 #include "app/Toasts.h"
 #include "app/modes/Views.h"
@@ -271,7 +272,7 @@ void BrowseMode::preview() {
         if (const ToastMsg why = p_.browser().auditionSoon(it)) p_.say(why);
         return;
     }
-    // a synth preset: three notes on a copy of the pages, after the knob settles (the part is not changed until OK)
+    // a synth preset: once the knob settles the lane plays it, in the song too (the project is not changed until OK: Ui::tick)
     p_.previewPending_ = it;
     p_.previewAt_ = p_.clock().nowMs() + SampleBrowser::kPreviewDelayMs;
 }
@@ -294,30 +295,19 @@ void BrowseMode::load() {
         const bool other = to != so.engine;   // a preset of another engine makes the lane that engine (one undo brings the old sound back)
         Str<40> lab;
         lab.add("PRESET ON LANE ").num(pi + 1);
-        FxSettings nf = pj.fx;
-        int16_t sends[kSends];
-        Sound now = so;   // the lane's sound as it will be
-        now.engine = to;
-        applyPresetSound(to, now.params, now.colour, it, &now.trim);
-        now.role = isSoundRole((uint8_t)presetRole(it)) ? (uint8_t)presetRole(it) : 0;
-        applyPresetFx(nf, pi, it, sends, sendsInUse(pj, pi));   // worked out outside the hold: the audio is held only for the copy
-        p_.undoing().name(lab.c_str(), other || p_.rootMoves(pi, now));
+        Sound ns;
+        FxSettings nf;
+        if (!presetSound(pj, pi, it, ns, nf)) { p_.say(Toast::PresetUnreadable); return; }   // worked out outside the hold: the audio is held only for the copy
+        p_.undoing().name(lab.c_str(), other || p_.rootMoves(pi, ns));
         {   // the engine, its values, COLOUR, the sends and the amp change together (the audio reads them every block)
             const AudioHold hold(p_.engine());
             laneSoundGoes(p_.transport(), pi);
-            p_.rootFollows(pi, now, false);
+            p_.rootFollows(pi, ns, false);
             if (other) v10::setEngine(pj, pi, to, engines::paramsOf);   // (the lane's locks of the old engine's values go, as switching engines does)
-            applyPresetSound(so.engine, so.params, so.colour, it, &so.trim);
+            so = ns;
             pj.fx = nf;
-            for (int e = 0; e < kSendsUsed; ++e) setSend(pj, pi, e, sends[e]);   // (after the sound's COLOUR: DELAY and REVERB live there)
         }
-        bool trimmed = false;
-        if (presetVoices(it) > 0) {
-            so.voices = (uint8_t)presetVoices(it);   // the voices the preset was made for, as many as it and its effects fit in the CPU budget
-            trimmed = fitVoicesToBudget(pj, pi) < presetVoices(it);
-        }
-        so.preset = (int16_t)it;
-        so.role = now.role;   // (what it plays now: its role alternates follow it)
+        const bool trimmed = presetVoices(it) > 0 && fitVoicesToBudget(pj, pi) < presetVoices(it);   // as many as it and its effects fit in the CPU budget
         p_.undoing().beside.loaded[pi] = (int16_t)it;
         p_.engine().wavesChanged();   // a bank it plays is loaded now, not at the next sweep
         if (other) p_.ensurePage();
@@ -349,7 +339,7 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
         case Category: c.label.add("ROLE"); c.value.add(altRole() ? roleDesc((uint8_t)altRole()).name : "NONE"); c.ro = true; return true;
         case BrowseLane: c.label.add("LANE"); c.value.add("LANE ").num(p_.ps.sel + 1); c.col = kPartHex[part]; return true;
         case Instrument: c.label.add(GLYPH_SHIFT " + " GLYPH_OK); c.value.add("PUTS ON NOW"); c.ro = true; return true;
-        case BrowseOk: c.label.add(GLYPH_OK); c.value.add(p_.transport().playing ? "PUTS IT ON AT THE BAR" : "PUTS IT ON"); c.ro = true; return true;
+        case BrowseOk: c.label.add(GLYPH_OK); c.value.add(p_.transport().playing ? "ON AT THE BAR" : "PUTS IT ON"); c.ro = true; return true;
         case BrowsePreview: c.label.add("UNDO"); c.value.add("RIGHT S"); c.ro = true; return true;
         default: break;
     }
@@ -358,7 +348,7 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
         case Category: c.label.add("KITS"); c.value.add("EVERY LANE"); c.ro = true; return true;
         case BrowseLane: c.label.add("LANE"); c.value.add("ALL"); c.ro = true; return true;
         case Instrument: c.label.add(GLYPH_SHIFT " + " GLYPH_OK); c.value.add("SWAPS NOW"); c.ro = true; return true;
-        case BrowseOk: c.label.add(GLYPH_OK); c.value.add(p_.transport().playing ? "SWAPS AT THE BAR" : "SWAPS IT"); c.ro = true; return true;
+        case BrowseOk: c.label.add(GLYPH_OK); c.value.add(p_.transport().playing ? "SWAPS AT BAR" : "SWAPS IT"); c.ro = true; return true;
         case BrowsePreview: c.label.add("UNDO"); c.value.add("RIGHT S"); c.ro = true; return true;
         default: break;
     }

@@ -131,9 +131,9 @@ static void drawPunch(Canvas& cv, const int16_t* v, Box b, uint32_t acc) {
         cv.curve(x0, ys, pw, wide ? 4 : 3, c, foot, c, 0x30);
     }
     if (!wide) return;
-    const int cx = b.x + b.w / 2, y = b.y + b.h - 38, reach = jr(pw / 4 * mixWidth(v[kPunchWidth]));
-    cv.fill(cx - pw / 4, y - 10, 2, 32, kDim);
-    cv.fill(cx + pw / 4, y - 10, 2, 32, kDim);
+    const int cx = b.x + b.w / 2, y = b.y + b.h - 38, unit = pw / 4 - 14, reach = jr(unit * mixWidth(v[kPunchWidth]));
+    cv.fill(cx - unit, y - 10, 2, 32, kDim);
+    cv.fill(cx + unit, y - 10, 2, 32, kDim);
     cv.fill(cx - reach, y, 2 * reach + 6, 12, acc, 255, 6);
     cv.text(F::kDisplay600_16, x0, y - 5, "L", kDim);
     cv.text(F::kDisplay600_16, x0 + pw, y - 5, "R", kDim, Align::Right);

@@ -324,6 +324,13 @@ int homeRoot(int role, UnitId engine, const int16_t* params, ParamsOf paramsOf) 
     return clampi(r.home - (r.autoFollow == Follow::Free ? 0 : tunedBy(engine, params, paramsOf)), lim::kRoot.lo, lim::kRoot.hi);   // (a drum's TUNE is its sound, not its octave)
 }
 
+int rootWith(const LaneHead& h, const Sound& was, const Sound& is, ParamsOf paramsOf) {
+    if (!isSoundRole(is.role)) return h.root;
+    const int home = homeRoot(is.role, is.engine, is.params, paramsOf);
+    if (is.role != was.role) return (Follow)h.pitch == Follow::Free ? h.root : home;
+    return clampi(h.root + home - homeRoot(is.role, was.engine, was.params, paramsOf), lim::kRoot.lo, lim::kRoot.hi);
+}
+
 void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf) {
     Sound& s = pj.sounds[lane];
     s.engine = engine;

@@ -9,6 +9,7 @@ constexpr int kRowsH = kPillY - 4 - kMainTop;   // HOME's rows end above the lan
 constexpr float kRowH = kRowsH / float(kLanes);
 
 constexpr int kTrackX = 232, kTrackW = 714;     // a row's steps
+constexpr int kMarkX = 92, kNameX = 108;        // before them the middle of a lane's M, S or A, and its sound's name
 
 // How a lane's hits look on its row: as tall as its LEVEL, and standing for its sound from the lows at the foot to the highs at the top, so the part
 // FILTER takes away (a low pass the top, a high pass the foot) stays only as a shadow. HOME's two knobs beside each other, seen on every lane at once.
@@ -107,17 +108,12 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             cv.fill(5, bot - 1, kWidth - 5, 1, lc, 179);
         }
         cv.fill(0, bot, kWidth, 1, kLine);
-        const int ty = top + 8;
-        // lane number (with a small triangle when selected), part badge, M / A, root note or sample
+        const int ty = top + 6;   // (the words, the lamp and the steps on one centre line)
+        // lane number, part badge, M / A, root note or sample
         Str<4> no;
         no.num(li + 1);
-        if (sel) {
-            const int w = Canvas::measure(F::kMono600_18, no.c_str());
-            cv.text(F::kMono600_18, 32, ty, no.c_str(), kWhite, Align::Right);
-            cv.text(F::kDisplay600_16, 32 - w - 4, ty - 1, GLYPH_NEXT, lc, Align::Right);
-        } else {
-            cv.text(F::kMono400_16, 32, ty, no.c_str(), kDim, Align::Right, 0, 0, kOpacity75);
-        }
+        if (sel) cv.text(F::kMono600_18, 32, ty, no.c_str(), kWhite, Align::Right);
+        else cv.text(F::kMono400_16, 32, ty, no.c_str(), kDim, Align::Right, 0, 0, kOpacity75);
         // the lane's colour, a lamp: at rest a shade down, and lit when the lane sounds, whatever played it (a step, a key, a world, a phrase)
         const int glow = mute ? 0 : f.glow[li];
         cv.fill(40, top + 6, 36, 23, glow ? mix(kWhite, lc, glow * 3 / 4) : mix(lc, kScreenBg, 175), 255, 3);
@@ -128,14 +124,14 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             cv.fill(kLowC + ln.root % kNotes * kAcross / kNotes, top + 6 + kLampH - tall, kNoteW, tall, kDark, 200);
         }
         const bool flips = f.wait.mutes >> li & 1;
-        if (flips) waitMark(cv, f.wait, 84, top + 5, 20, 25, 4);
-        if (ui.soloed(li)) cv.text(F::kMono600_18, 95, ty, "S", kGood, Align::Center);
+        if (flips) waitMark(cv, f.wait, kMarkX - 10, top + 5, 20, 25, 4);
+        if (ui.soloed(li)) cv.text(F::kMono600_18, kMarkX, ty, "S", kGood, Align::Center);
         else if (mute || flips) {
             const bool card = !flips && ui.transport().cards.mutes(li) && !laneMuteSet(pj, ui.transport(), li);   // the M on a card: a card did it, and lifting it brings the lane back
-            if (card) cv.fill(83, top + 6, 20, 23, kCardStock, 255, 4);
-            cv.text(F::kMono600_18, 95, ty, "M", flips ? kAmber : card ? kCardInk : kWarn, Align::Center);
+            if (card) cv.fill(kMarkX - 10, top + 6, 20, 23, kCardStock, 255, 4);
+            cv.text(F::kMono600_18, kMarkX, ty, "M", flips ? kAmber : card ? kCardInk : kWarn, Align::Center);
         }
-        else if (ln.arp.mode) cv.text(F::kMono600_18, 95, ty, "A", acc, Align::Center);
+        else if (ln.arp.mode) cv.text(F::kMono600_18, kMarkX, ty, "A", acc, Align::Center);
         Text nt;
         if (samplerOf(pj, li)) sampleName(nt, ui, li);
         else {   // the sound's name, as a sampler lane's; a sound with neither preset nor role is its engine and its root (ROOT turns it)
@@ -143,7 +139,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             nt.add(soundName(snd.engine, snd.preset, snd.role));
             if (snd.engine != core::kNoUnit && !*presetName(snd.preset) && snd.role == (uint8_t)Role::None) { nt.ch(' '); noteName(nt, ln.root); }
         }
-        cv.text(F::kMono400_16, 106, ty, nt.c_str(), sel ? kWhite : kRoVal, Align::Left, 0, 120, sel ? 255 : kOpacity75);
+        fitText(cv, kNameX, ty, kTrackX - 8 - kNameX, nt.c_str(), sel ? kWhite : kRoVal, Align::Left, sel ? 255 : kOpacity75);
         // the steps
         const int n = ln.len;
         const float cw = (714.0f - 3.0f * (n - 1)) / n;
@@ -181,7 +177,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             } else if (!itself) {
                 cv.fill(x, y, w, sh, idle, ga, 2);
             }
-            if (sv.nLocks) cv.fill(x + w / 4, y + 3, w / 2, 3, kLock, ga, 2);
+            if (sv.nLocks && x + w <= words) cv.fill(x + w / 4, y + 3, w / 2, 3, kLock, ga, 2);
             if (sv.chord) cv.fill(x, y + sh - 4, w, 4, kWhite, 204 * ga / 255);
             if (smp && sv.smpOwn >= 0) cv.fill(x + w / 2 - 3, y + sh / 2 - 3, 6, 6, kWhite, ga, 3);
             if (i == ph) cv.fill(x, y + sh + 2, w, 2, kWhite, ga);   // the playhead: one tick on the lane's own track (L19: a mark, not a column)

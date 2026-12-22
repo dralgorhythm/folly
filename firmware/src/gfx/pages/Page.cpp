@@ -72,33 +72,50 @@ int drawRuns(Canvas& cv, int x, int y, int width, int lineH, const Run* runs, in
     return py + lineH;
 }
 
+// The words of `s` that go on one line no wider than w, into `line` (at least one: a single word can be wider). Returns where the next line starts.
+static const char* lineOf(const Font& f, int w, const char* s, Str<64>& line) {
+    line.clear();
+    while (*s == ' ') ++s;
+    for (const char* p = s; *p;) {
+        const char* e = p;
+        while (*e && *e != ' ') ++e;
+        Str<64> longer = line;
+        if (!longer.empty()) longer.ch(' ');
+        for (const char* q = p; q < e; ++q) longer.ch(*q);
+        if (!line.empty() && Canvas::measure(f, longer.c_str()) > w) break;
+        line = longer;
+        s = e;
+        p = *e ? e + 1 : e;
+    }
+    return s;
+}
+int wrapLines(const Font& f, int w, const char* s) {
+    int lines = 0;
+    for (Str<64> line; s && *s; ++lines) {
+        s = lineOf(f, w, s, line);
+        if (line.empty()) break;
+    }
+    return lines;
+}
 // Words of `s` laid into lines no wider than w, at most `maxLines` (the last one cut with an ellipsis if the words run on). Returns lines drawn.
 int wrapText(Canvas& cv, const Font& f, int x, int y, int w, int lineH, int maxLines, const char* s, uint32_t c, Align a) {
     int lines = 0;
     while (s && *s && lines < maxLines) {
         while (*s == ' ') ++s;
-        Str<64> line, tryLine;
-        const char* p = s;
-        const char* cut = s;
-        while (*p) {
-            const char* e = p;
-            while (*e && *e != ' ') ++e;
-            tryLine = line;
-            if (!tryLine.empty()) tryLine.ch(' ');
-            for (const char* q = p; q < e; ++q) tryLine.ch(*q);
-            if (!line.empty() && Canvas::measure(f, tryLine.c_str()) > w) break;
-            line = tryLine;
-            cut = e;
-            p = *e ? e + 1 : e;
-        }
+        Str<64> line;
+        const char* const next = lineOf(f, w, s, line);
         if (line.empty()) break;
-        const bool last = lines == maxLines - 1 && *cut;
-        const int ax = a == Align::Center ? x + w / 2 : x;
-        cv.text(f, ax, y + lines * lineH, last ? s : line.c_str(), c, a, 0, w);   // (a single word can be wider than the line)
+        const bool last = lines == maxLines - 1 && *next;
+        cv.text(f, a == Align::Center ? x + w / 2 : x, y + lines * lineH, last ? s : line.c_str(), c, a, 0, w);   // (a single word can be wider than the line)
         ++lines;
-        s = cut;
+        s = next;
     }
     return lines;
+}
+// A line in the list face; one that is wider than w in the narrower label face, and cut only when that is too wide as well. Returns its width.
+int fitText(Canvas& cv, int x, int y, int w, const char* s, uint32_t c, Align a, int alpha) {
+    if (Canvas::measure(F::kMono400_16, s) <= w) return cv.text(F::kMono400_16, x, y, s, c, a, 0, 0, alpha);
+    return cv.text(F::kDisplay600_16, x, y + 1, s, c, a, 0, w, alpha);
 }
 int capX(int i) { return kKnobCx[i % 4] - kCapW / 2; }
 
@@ -139,7 +156,7 @@ void caption(Canvas& cv, const char* s) {   // top right: the top left is the PA
 }
 
 void footer(Canvas& cv, const char* s) {
-    cv.text(F::kDisplay600_16, 24, kMainTop + textTopFromBaseline(F::kDisplay600_16, kMainH - 12), s, kDim);
+    cv.text(F::kDisplay600_16, 24, kMainTop + textTopFromBaseline(F::kDisplay600_16, kFootBase), s, kDim);
 }
 
 }  // namespace gfx::page

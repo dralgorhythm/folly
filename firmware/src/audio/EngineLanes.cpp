@@ -19,7 +19,7 @@ void EngineLanes::init(float sampleRate, VoicePool* pool, const SharedTables* ta
     (void)lean::pdTables();   // built here: on the first note of PRISM's PD model it would be 2,049 sines in the audio interrupt
     uint32_t arena = arenaBytes;   // SDRAM per lane (C3: taken in init only), the most any registered engine asks for
     for (int i = 0; i < engines::count(); ++i) if (engines::at(i)->arenaBytes > arena) arena = engines::at(i)->arenaBytes;
-    for (int i = 0; i <= kPreview; ++i) {
+    for (int i = 0; i < cap::kLanes; ++i) {
         Lane& L = lanes_[i];
         L.host = this;
         L.index = i;
@@ -130,8 +130,8 @@ void EngineLanes::freshen(Lane& L) {
 
 float EngineLanes::settleChanges() {
     paused_ = !paused_ && changes_ > 2.0f * kChangeUnits;   // several moved at once: that block has enough to do (never two in a row, or a steady movement would keep them waiting)
-    for (int i = 0; !paused_ && i <= cap::kLanes; ++i) {
-        turn_ = turn_ < cap::kLanes ? turn_ + 1 : 0;
+    for (int i = 0; !paused_ && i < cap::kLanes; ++i) {
+        turn_ = turn_ + 1 < cap::kLanes ? turn_ + 1 : 0;
         if (lanes_[turn_].stale) { freshen(lanes_[turn_]); break; }
     }
     const float u = changes_;

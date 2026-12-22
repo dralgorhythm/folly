@@ -217,7 +217,7 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     Place cur;
     placeOf(sel, cur);
     const bool loaded = ui.rowLoaded(sel);
-    constexpr int kTapeW = 460, kTapeH = 192, kTapeX = (kWidth - kTapeW) / 2, kTapeY = 132;
+    constexpr int kTapeW = 460, kTapeH = 192, kTapeX = (kWidth - kTapeW) / 2, kTapeY = 134;
     drawTape(cv, kTapeX, kTapeY, kTapeW, kTapeH, cur.col, cur.kind.c_str(), cur.name.c_str(), cur.line.c_str(), cur.lineC, !cur.has,
              loaded && f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep / 2 : -1);
     if (ui.nameCursor() >= 0 && cur.has) {   // the place CHARACTER turns: a bar under it, past the name's end too
@@ -225,24 +225,24 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
         for (int k = 0; k < ui.nameCursor(); ++k) upTo.ch(k < cur.name.size() ? cur.name.c_str()[k] : ' ');
         const char at[2] = {ui.nameCursor() < cur.name.size() ? cur.name.c_str()[ui.nameCursor()] : 'M', 0};
         const int w = Canvas::measure(F::kDisplay700_22, cur.name.c_str(), kLs02), x = kTapeX + kTapeW / 2 - w / 2 + Canvas::measure(F::kDisplay700_22, upTo.c_str(), kLs02);
-        cv.fill(x, kTapeY + 74, Canvas::measure(F::kDisplay700_22, at[0] == ' ' ? "M" : at, 0), 3, kCardInk);
+        cv.fill(x, kTapeY + 78, Canvas::measure(F::kDisplay700_22, at[0] == ' ' ? "M" : at, 0), 3, kCardInk);
     }
     if (loaded) {
         const char* tag = ui.unsaved() ? "LOADED" GLYPH_DOT "NOT SAVED" : "LOADED";
         const int tw = Canvas::measure(F::kDisplay600_16, tag, kLs06) + 20;
-        cv.fill(kTapeX + kTapeW - tw + 10, kTapeY - 10, tw, 26, ui.unsaved() ? kWarn : kGood, 255, 3);
-        cv.text(F::kDisplay600_16, kTapeX + kTapeW - tw / 2 + 10, kTapeY - 8, tag, kDark, Align::Center, kLs06);
+        cv.fill(kTapeX + kTapeW - tw + 10, kTapeY - 6, tw, 26, ui.unsaved() ? kWarn : kGood, 255, 3);
+        cv.text(F::kDisplay600_16, kTapeX + kTapeW - tw / 2 + 10, kTapeY - 4, tag, kDark, Align::Center, kLs06);
     }
     // the shelf
     const int total = -kDemoRow + kCardSlots;
-    constexpr int kShelfX = 40, kShelfW = kWidth - 2 * kShelfX, kSpineY = 366, kSpineH = 56, kDemoGap = 36, kGroupGap = 24;   // (kDemoGap: DEMO's name fits over its one spine)
+    constexpr int kShelfX = 40, kShelfW = kWidth - 2 * kShelfX, kSpineY = 372, kSpineH = 52, kDemoGap = 46, kGroupGap = 24;   // (kDemoGap: DEMO's name fits over its one spine)
     const int pitch = (kShelfW - kDemoGap - kGroupGap) / total, sw = pitch - 4;
     cv.fill(kShelfX - 8, kSpineY + kSpineH, kShelfW + 16, 4, 0x3a2a1e);   // the shelf's board
     for (int j = 0; j < total; ++j) {
         const int i = j + kDemoRow;
         const int x = kShelfX + j * pitch + (i >= kNewRow ? kDemoGap : 0) + (i >= 0 ? kGroupGap : 0);
         const bool on = i == sel;
-        const int y = on ? kSpineY - 16 : kSpineY;
+        const int y = on ? kSpineY - 10 : kSpineY;
         bool has = true;
         uint32_t c;
         if (i >= 0) {
@@ -263,9 +263,9 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
         // the shelf's three parts, each named over its first spine; the one the row is in is lit
         const char* part = i == kDemoRow ? "DEMO" : i == kNewRow ? "NEW SONG" : i == 0 ? "YOURS" : nullptr;
         const bool here = i == kDemoRow ? sel == kDemoRow : i < 0 ? sel < 0 && sel != kDemoRow : sel >= 0;
-        if (part) cv.text(F::kDisplay600_16, x, kSpineY - 36, part, here ? kInk : kDim, Align::Left, kLs04);
+        if (part) cv.text(F::kDisplay600_16, x, kSpineY - 41, part, here ? kInk : kDim, Align::Left, kLs04);
     }
-    cv.text(F::kDisplay600_16, kShelfX + kShelfW, kSpineY - 36, "EXPORT", kDim, Align::Right, kLs04);   // the page past its end
+    cv.text(F::kDisplay600_16, kShelfX + kShelfW, kSpineY - 41, "EXPORT", kDim, Align::Right, kLs04);   // the page past its end
 }
 
 }  // namespace gfx::page
