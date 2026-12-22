@@ -563,6 +563,49 @@ static void testRowFace() {
         r.key(Key::SongK);
         ok(!memcmp(&r.pj->grounds[g], &was->grounds[g], sizeof(Ground)) && has(r.toast(), "UNDONE"), "UNDO brings the Ground back: " + r.toast());
     }
+    {   // the last knob picks a Round; SHIFT + PRINT deals it: the song alone, the same for the same number, and UNDO takes it back
+        const std::unique_ptr<Project> was(new Project(*r.pj)), first(new Project);
+        for (int l = 0; l < 4; ++l) { r.pj->sounds[l].engine = core::unit::Drum; laneEd(*r.pj, 0, l).st[l * 2].ov = 1; }
+        *was = *r.pj;
+        r.ui->undoing().start();
+        const auto song = [](const Project& a, const Project& b) { return a.rowLen == b.rowLen && a.nRowEvents == b.nRowEvents && !memcmp(a.row, b.row, sizeof a.row) && !memcmp(a.rowEvents, b.rowEvents, sizeof a.rowEvents); };
+        ok(r.label(7) == "ROUND" && r.val(7) == "1", "the last knob is ROUND: " + r.val(7));
+        r.turn(7, 6);
+        ok(r.val(7) == "7" && song(*r.pj, *was) && !r.ui->rowRound(), "turning it only picks: " + r.val(7));
+        r.shiftKey(Key::Add);
+        ok(r.pj->rowLen >= 7 && r.pj->nRowEvents && has(r.toast(), "ROUND 7 DEALT") && r.ui->rowRound() == 7 && r.ui->rowCursor() == 0, "SHIFT + PRINT deals it: " + r.toast());
+        *first = *r.pj;
+        rowCopy(*first, *was);
+        ok(!memcmp((const void*)first.get(), (const void*)was.get(), sizeof(Project)), "only the song has changed");
+        *first = *r.pj;
+        r.turn(0, r.pj->row[0].ground ? -1 : 1);
+        ok(!r.ui->rowRound(), "edited, it is the player's song and no Round any more");
+        r.key(Key::SongK);
+        ok(r.ui->rowRound() == 7, "and the edit undone, it is Round 7 again");
+        r.key(Key::SongK);
+        ok(song(*r.pj, *was) && has(r.toast(), "UNDONE: ROUND 7"), "UNDO brings the old song back: " + r.toast());
+        r.shiftKey(Key::Add);
+        ok(song(*r.pj, *first), "the same number deals the same song");
+        r.key(Key::SongK);
+        r.tp.playing = 1;
+        r.shiftKey(Key::Add);
+        ok(song(*r.pj, *was) && has(r.toast(), "STOP FIRST"), "not while anything plays: " + r.toast());
+        r.tp.playing = 0;
+    }
+    {   // the card on its way (app::rowNextCard)
+        const std::unique_ptr<Project> pj(new Project);
+        makeNewProject(*pj);
+        for (int g = 0; g < 2; ++g) { pj->grounds[g].bars = 1; rowSlotInsert(*pj, g, g); pj->row[g].times = 2; }
+        const core::Landing card{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, cardId("D07")};
+        rowEventAdd(*pj, 0, 16, core::Landing{core::LandKind::Fill, core::LandGrid::Step, FH_FILL, 0, 0});
+        rowEventAdd(*pj, 0, 20, card);
+        rowEventAdd(*pj, 1, 16, card);
+        int bars = -1;
+        ok(rowNextCard(*pj, 0, 0, bars) == &pj->rowEvents[1] && bars == 1, "a card in the next bar is one bar off");
+        ok(rowNextCard(*pj, 0, 16, bars) == &pj->rowEvents[1] && bars == 0, "and then in this one");
+        ok(rowNextCard(*pj, 0, 20, bars) == &pj->rowEvents[2] && bars == 2, "landed, the one after it counts: in the next slot, two bars off");
+        ok(!rowNextCard(*pj, 1, 16, bars), "and after the last there is none");
+    }
     // PLAY here plays the song from the cursor; elsewhere the Ground on show
     for (int g = 0; g < kGrounds; ++g) { r.pj->sounds[0].engine = core::unit::Drum; laneEd(*r.pj, g, 0).st[0].ov = 1; }   // (something to play)
     r.key(Key::Down);
