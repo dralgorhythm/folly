@@ -93,6 +93,12 @@ target_include_directories(song_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firm
 with_engines(song_test)
 target_compile_options(song_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME song COMMAND song_test)
+# the demo by itself, and the player's song back
+add_executable(show_test app/test_show.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
+target_include_directories(show_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(show_test)
+target_compile_options(show_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME show COMMAND show_test)
 add_executable(take_test app/test_take.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
 target_include_directories(take_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(take_test)
@@ -249,7 +255,7 @@ add_test(NAME fuzz_project COMMAND fuzz_project)
 # The mode controllers (firmware/src/app/modes/) over the app::Panel boundary, with no app::Ui: a host unit test proving each is constructible from
 # PanelState + the Project/Transport/samples + the collaborators + the roles, and driving its bindings/cells and the typed lock transitions (issue #33).
 set(_panel_srcs ${FW_APP_SRCS})
-list(FILTER _panel_srcs EXCLUDE REGEX "/(Ui|UiMidi|LedRules)\\.cpp$")   # the point of this test: the pages work without the Ui
+list(FILTER _panel_srcs EXCLUDE REGEX "/(Ui|UiMidi|UiShow|LedRules)\\.cpp$")   # the point of this test: the pages work without the Ui
 add_executable(panel_modes_test app/test_panel_modes.cpp ${_panel_srcs} ${FW_ENGINES})
 target_include_directories(panel_modes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(panel_modes_test)
