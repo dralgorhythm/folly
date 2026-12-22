@@ -1,0 +1,23 @@
+HAZE: factory sample pack for the Folly firmware (tools/sample_pack.py)
+
+Made for Folly from recordings in these collections (tools/sample_make.py; the recipes are in the repository, src/samples.json):
+  vsco: VSCO 2 Community Edition (https://github.com/sgossner/VSCO-2-CE), by Versilian Studios (Sam Gossner, Simon Dalzell), commit 440300901dfe9275fd84e0b7763af1f8443ae62e, licence CC0-1.0
+  tine: jRhodes3d (https://github.com/sfzinstruments/jlearman.jRhodes3d), by Jeffrey Learman, commit 4508215a0ec6613a2af19d6f4dc7b329e0e7bba0, licence CC-BY-4.0
+  sc: supercontinent sample bank (https://github.com/dktr0/supercontinent), by Eldad Tsabary, Chiho Oka, Abhinay Khoparzi and the supercontinent ensemble, commit 9c9d2c5392164d323a28c1d2730b04174f5e6f97, licence CC0-1.0
+  cyb: cybernetic-samples (https://github.com/d0kt0r0/cybernetic-samples), by the Cybernetic Orchestra, commit 47b394009fbd75a6a43215f5753f66c365bf70e1, licence CC0-1.0
+  frank: Frankensnare (https://github.com/sfzinstruments/karoryfer.frankensnare), by Karoryfer Samples, commit 9151c2d79fcbb73c65d63f78918d4ba7abc91a81, licence CC0-1.0
+  fugue: Stargate sample pack: Fugue State Audio (https://github.com/stargatedaw/stargate-sample-pack), by Fugue State Audio, commit dbfd6ec52d4ed53b60bdbea5fc6adf295127c027, licence CC0-1.0
+Changes: cut, played as patterns, pitched, stretched, filtered, coloured and normalised (mono, 48 kHz).
+
+file <- the recordings it is made from
+HAZE TONES/Tape Strings.wav <- vsco: Strings/Cello Section/susvib/susvib_C3_v1_1.wav; vsco: Strings/Viola Section/susvib/ViolaEns_susvib_C2_v1_1.wav; vsco: Strings/Viola Section/susvib/ViolaEns_susvib_G2_v1_1.wav
+HAZE TONES/Far Strings.wav <- vsco: Strings/Viola Section/susvib/ViolaEns_susvib_C4_v1_1.wav; vsco: Strings/Viola Section/susvib/ViolaEns_susvib_G2_v1_1.wav
+HAZE TONES/Backward Tines.wav <- tine: jRhodes3d-mono/A_059__B3_4.flac; tine: jRhodes3d-mono/A_065__F4_4.flac
+HAZE TONES/Volt Drone.wav <- sc: chKmpad/korgm_drone.wav
+HAZE TONES/Cold Glass Min.wav <- sc: etPadCmin/001.wav
+HAZE TONES/Slow Min Fog.wav <- sc: etPadCmin/000.wav
+HAZE TONES/Crackle Bed.wav <- cyb: sounds/crackling/crackling.wav
+HAZE TONES/Tape Hiss Bed.wav <- cyb: sounds/crackling/crackling.wav
+HAZE TONES/Brush Bed.wav <- frank: Samples/14d_brush/oh/stir_dl4_rr1.wav
+HAZE TONES/Far Thunder.wav <- fugue: stargate-sample-pack/fugue-state-audio/found-sounds/thunder.wav
+HAZE TONES/Water Bed.wav <- sc: etWater/000.wav

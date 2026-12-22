@@ -16,7 +16,11 @@ gives the same sound. Times are seconds, unless a name says ms.
     1 is a smaller mouth; "hold": true loops the stretch to and fro to fill `len` (a sung vowel), else it is stretched to it.
     "voices": [[cents, formant ratio], ...] sings it that many times over; "vibrato": cents; "breath": 0..1; "stutter": [times, seconds];
     "reverse": true; "attack", "release"
-Then, for any kind: "low" and "high" (Hz: cuts below, cuts above), "drive" (1: none), "room": [level, seconds], "wow": cents, "dust": level.
+"make": {"kind": "hit", "layers": [{"from": alias, ...}, ...], "len": seconds, "note": MIDI, ...}
+    recordings laid over each other, each at full scale before its gain (LOFT, BARN, VAULT). A layer: "st": semitones it is moved (by speed, as a
+    sampler does), "gain": dB, "at": ms it starts late, "skip": seconds left out of its start, "cut": seconds kept, "decay": seconds to fall
+    60 dB, "low", "high" (Hz), "reverse": true. "note" is the root it is tagged with; none for a drum. "attack", "release"
+Then, for any kind: "sampler": [bits, Hz] (an old sampler's converter: fewer steps, held samples), "low" and "high" (Hz: cuts below, cuts above), "drive" (1: none), "room": [level, seconds], "wow": cents, "dust": level.
 """
 import zlib
 
@@ -52,6 +56,11 @@ def after(x, m, rng, loop):
     y = np.concatenate([x[n - pad:], x]) if pad else x
     if m.get("low"):
         y = signal.sosfilt(signal.butter(2, m["low"], "hp", fs=RATE, output="sos"), y)
+    if m.get("sampler"):
+        bits, rate = m["sampler"]
+        y = signal.sosfilt(signal.butter(4, 0.46 * rate, "lp", fs=RATE, output="sos"), y / max(1e-9, np.max(np.abs(y))))
+        held = (np.floor(np.arange(len(y)) * rate / RATE) * RATE / rate).astype(int)
+        y = np.round(y[held] * 2 ** (bits - 1)) / 2 ** (bits - 1)
     if m.get("drive", 1) > 1:
         y = y / max(1e-9, np.max(np.abs(y)))
         y = np.tanh(m["drive"] * y)
@@ -186,14 +195,38 @@ def make_vox(name, m, src):
     return after(y, m, rng, False)
 
 
-KINDS = {"break": make_break, "foley": make_foley, "vox": make_vox}
+def make_hit(name, m, src):
+    parts = []
+    for l in m["layers"]:
+        x = src[l["from"]]
+        x = x / max(1e-9, np.max(np.abs(x)))
+        x = x[int(l.get("skip", 0) * RATE):]
+        if l.get("cut"):
+            x = x[: int(l["cut"] * RATE)].copy()
+            f = min(len(x), int(0.01 * RATE))
+            x[-f:] *= np.linspace(1, 0, f)
+        if l.get("reverse"):
+            x = x[::-1]
+        if l.get("st"):
+            x = np.interp(np.arange(0, len(x) - 1, 2 ** (l["st"] / 12)), np.arange(len(x)), x)
+        if l.get("decay"):
+            x = x * np.exp(-6.9 * np.arange(len(x)) / RATE / l["decay"])
+        for edge, kind in (("low", "hp"), ("high", "lp")):
+            if l.get(edge):
+                x = signal.sosfilt(signal.butter(2, l[edge], kind, fs=RATE, output="sos"), x)
+        parts.append((int(l.get("at", 0) * RATE / 1000), x * 10 ** (l.get("gain", 0) / 20)))
+    y = np.zeros(max(at + len(x) for at, x in parts))
+    for at, x in parts:
+        y[at: at + len(x)] += x
+    if m.get("len"):
+        y = y[: int(m["len"] * RATE)]
+    fi, fo = int(m.get("attack", 0) * RATE), min(len(y), int(m.get("release", 0.01) * RATE))
+    y[:fi] *= np.linspace(0, 1, fi)
+    y[-fo:] *= np.linspace(1, 0, fo) ** 2
+    return after(y, m, rng_of(name), False)
 
 
-def aliases(m, frm):
-    """The sources a recipe plays: its "from", or a break's lanes'."""
-    if m["kind"] == "break":
-        return sorted({a for lane in m["lanes"] for pool in lane["from"].values() for a in pool})
-    return list(frm)
+KINDS = {"hit": make_hit, "break": make_break, "foley": make_foley, "vox": make_vox}
 
 
 def make(name, m, src):
