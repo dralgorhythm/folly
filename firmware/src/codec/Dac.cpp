@@ -221,7 +221,11 @@ void Dac::initialize() {
     // Bit 4 (MUTE_HP): 1 (Keep HP output muted during setup)
     // Bit 2 (SELECT_ADC): 1 (Select Line-In for ADC input to isolate Microphone path)
     // Bit 0 (MUTE_ADC): 1 (Mute ADC unit to eliminate idle input noise)
+#if DBOY_CODEC_SETTLE
+    writeRegisterFull(ANA_CTRL_REG, 0x0135);   // line-out muted too, until tick() opens both
+#else
     writeRegisterFull(ANA_CTRL_REG, 0x0035);
+#endif
 
     // 5. DIGITAL ROUTING CONFIGURATION
     // Register 0x000A (CHIP_SSS_CTRL): Value 0x0010
@@ -276,7 +280,11 @@ void Dac::initialize() {
     // Apply base headphone level and unmute HP path.
     writeRegisterMask(ANA_HP_CTRL_REG, ANA_HP_CTRL_HP_VOL_LEFT_MASK, ANA_HP_CTRL_HP_VOL_LEFT_SHIFT, kHpBase);
     writeRegisterMask(ANA_HP_CTRL_REG, ANA_HP_CTRL_HP_VOL_RIGHT_MASK, ANA_HP_CTRL_HP_VOL_RIGHT_SHIFT, kHpBase);
+#if DBOY_CODEC_SETTLE
+    settle_.poweredOn(HAL_GetTick());
+#else
     writeRegisterMask(ANA_CTRL_REG, ANA_CTRL_MUTE_HP_MASK, ANA_CTRL_MUTE_HP_SHIFT, 0x00);
+#endif
 
     // Apply line-out startup level.
     writeRegisterMask(LINE_OUT_VOL_REG, LINE_OUT_VOL_LO_VOL_LEFT_MASK, LINE_OUT_VOL_LO_VOL_LEFT_SHIFT, 0x19);
@@ -297,6 +305,7 @@ void Dac::initialize() {
 
 void Dac::setLineInGain(uint8_t g) {
     g &= 0x0F;
+    lineInGain_ = g;
     writeRegisterFull(ANA_ADC_CTRL_REG, (LINE_IN_ADC_M6DB << 8) | (g << 4) | g);
 }
 
@@ -314,8 +323,11 @@ void Dac::enableLineIn() {
     // The very first power-up after reset also has to charge the line-in coupling caps
     // through the input bias network, which takes far longer than a later re-enable where
     // the references are already up. Give that case a much longer settle.
-    static bool firstEnable = true;
     writeRegisterFull(ANA_POWER_REG, 0x40FF);
+#if DBOY_CODEC_SETTLE
+    settle_.lineInOn(HAL_GetTick());
+#else
+    static bool firstEnable = true;
     HAL_Delay(firstEnable ? 400 : 100);
     firstEnable = false;
 
@@ -323,7 +335,34 @@ void Dac::enableLineIn() {
     // Enable digital logic after analog is rock solid.
     writeRegisterFull(DIG_POWER_REG, 0x0063); 
     HAL_Delay(50);
+    openLineIn();
+#endif
+}
 
+#if DBOY_CODEC_SETTLE
+void Dac::tick(uint32_t ms) {
+    switch (settle_.due(ms)) {
+        case codec::Due::Nothing: return;
+        case codec::Due::Outputs: {
+            writeRegisterMask(ANA_CTRL_REG, ANA_CTRL_MUTE_HP_MASK | ANA_CTRL_MUTE_LO_MASK, 0, 0);
+            const uint16_t v = readRegisterFull(ANA_CTRL_REG);   // (zero-cross detect is always on: a read that failed does not show it)
+            if ((v & (ANA_CTRL_MUTE_HP_MASK | ANA_CTRL_MUTE_LO_MASK | ANA_CTRL_EN_ZCD_HP_MASK)) != ANA_CTRL_EN_ZCD_HP_MASK) settle_.stillMuted(ms);
+            return;
+        }
+        case codec::Due::LineInDigital: writeRegisterFull(DIG_POWER_REG, 0x0063); return;
+        case codec::Due::LineInOpen:
+            openLineIn();
+            setLineInGain(lineInGain_);   // (the knob may have moved meanwhile)
+            return;
+    }
+}
+
+void Dac::finishLineIn() {
+    while (settle_.lineInSettles()) tick(HAL_GetTick());
+}
+#endif
+
+void Dac::openLineIn() {
     // 4. MUTE EVERYTHING & ROUTE
     // Set volume to absolute zero and keep ADC muted during routing.
     writeRegisterFull(ANA_ADC_CTRL_REG, (LINE_IN_ADC_M6DB << 8));
@@ -346,6 +385,10 @@ void Dac::enableLineIn() {
 
 void Dac::disableLineIn() {
     /// @brief Disables line-in capture path and powers down record chain.
+
+#if DBOY_CODEC_SETTLE
+    settle_.lineInOff();
+#endif
 
     // 1. PRE-MUTE GAIN FLOOR
     // Ramp ADC gain down before muting to avoid clicks.

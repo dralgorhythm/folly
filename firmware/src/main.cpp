@@ -406,6 +406,9 @@ int main() {
 #if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
         recoveryService(now);
 #endif
+#if DBOY_CODEC_SETTLE
+        dac.tick(now);
+#endif
         if (board::card.poll()) cardStartedAgain();
         if (app::presetLibraryOpen() && !board::card.mounted()) app::presetsForget();   // pulled: nothing to offer any more
         {   // a keyboard that sets the chord (app/ChordKeys.h): HARMONY held, its notes are chords on every channel
