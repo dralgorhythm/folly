@@ -79,7 +79,7 @@ int HotSet::fill(const Project& pj, const KitAlts& alts) {
             if (engine == core::kNoUnit || !engines::paramsOf(engine, &np) || !presetLoad(ids[i])) continue;
             HotSound& h = slots_[n_];
             makeSound(h.sound, engine, engines::paramsOf);
-            if (!applyPresetSound(engine, h.sound.params, h.sound.colour, ids[i])) continue;
+            if (!applyPresetSound(engine, h.sound.params, h.sound.colour, ids[i], &h.sound.trim)) continue;
             if (presetVoices(ids[i]) > 0) h.sound.voices = (uint8_t)presetVoices(ids[i]);
             h.sound.preset = (int16_t)ids[i];
             h.sound.role = (uint8_t)role;

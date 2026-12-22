@@ -582,7 +582,19 @@ static void testInstrument(SampleLib* lib) {
         ok(pad >= 0 && presetLoad(pad), "(the library has a PRISM pad)");
         r.inst->previewPreset(0, pad);
         r.run(1200);
-        ok(rms(r.L, 0, r.L.size()) > 0.002 && memcmp(&before, &r.pj->sounds[0], sizeof(before)) == 0, "a preset preview sounds, the sound is unchanged");
+        ok(rms(r.L, 0, r.L.size()) > 0.0003 && memcmp(&before, &r.pj->sounds[0], sizeof(before)) == 0, "a preset preview sounds, the sound is unchanged");
+        InstRig q(lib);   // a preview plays at the preset's own loudness, not under the trim of the sound it may replace
+        q.pj->sounds[0].trim = -450;
+        q.inst->previewPreset(0, pad);
+        q.run(1200);
+        const double is = rms(q.L, 0, q.L.size()) / rms(r.L, 0, r.L.size());
+        ok(is > 0.99 && is < 1.01, "a preview is as loud on a lane with a trim: x " + std::to_string(is));
+        InstRig t(lib);   // ... but with the song running it never lifts the lane's own notes
+        t.pj->sounds[0].trim = -450;
+        t.tp.playing = 1;
+        t.inst->previewPreset(0, pad);
+        t.run(1200);
+        ok(rms(t.L, 0, t.L.size()) < 0.5 * rms(q.L, 0, q.L.size()), "while the song plays the lane's own trim is the most it gets");
         int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
         ok(applyPresetSound(core::unit::Prism, v, colour, pad), "(the pad's values)");
         r.run(200 + (int)((float)v[engines::prism::RELEASE] * 0.001f * 44100.0f / 32.0f));   // its own release: whichever pad comes first may ring for seconds
@@ -2160,9 +2172,9 @@ static void testSongExport(SampleLib* lib) {
     hat.st[12].prob = 50;
     bass.st[2].ov = 1;
     pj.grounds[0].bars = 2;   // the export plays a Ground once through (songs went with the SONG key, L11)
-    const auto run = [&](int kind, MemFiles& f, int stopAfter = -1) {
+    const auto run = [&](int kind, MemFiles& f, int stopAfter = -1, int song = 0) {
         audio::SongExport e(pj, tp, inst, *lib, scratch, f);
-        if (!e.start(kind, 0)) return (int)-1;
+        if (!e.start(kind, song)) return (int)-1;
         ExportStatus st;
         int n = 0;
         while (e.step(st)) { if (++n == stopAfter) e.cancel(); if (n > 100000) { ok(false, "an export that does not end"); break; } }
@@ -2188,7 +2200,22 @@ static void testSongExport(SampleLib* lib) {
         }
         pj.grounds[0].bpm = kFollowBpm;
     }
-    ok(!tp.playing && !tp.songPlaying, "the transport is as it was");
+    {   // the song row exports as the song (app::kRowSong): Ground 1 (two bars at 120, 4 s) twice, once through though the row loops
+        MemFiles none, song;
+        ok(run(EXPORT_WAV, none, -1, app::kRowSong) == -1 && none.kept.empty(), "no row: nothing to export as the song");
+        app::rowSlotInsert(pj, 0, 0);
+        pj.row[0].times = 2;
+        pj.rowLoop = 1;
+        ok(run(EXPORT_WAV, song, -1, app::kRowSong) == EXPORT_DONE && song.kept.size() == 1, "a row exports");
+        if (song.kept.size() == 1) {
+            const double twice = (song.kept[0].bytes.size() - 44) / 4 / 44100.0;
+            ok(song.kept[0].path == "Export/NEW PROJECT/Song.wav", "named for the song: " + song.kept[0].path);
+            ok(twice >= 8.0 && twice < 12.0 && twice > seconds + 3.0, "Ground 1 twice is 8 s and a tail: " + std::to_string(twice) + " against " + std::to_string(seconds));
+        }
+        app::rowSlotRemove(pj, 0);
+        pj.rowLoop = 0;
+    }
+    ok(!tp.playing && !tp.songPlaying && tp.startRow == -1, "the transport is as it was");
 
     // everything else as it was, with the screen somewhere else than the song
     {

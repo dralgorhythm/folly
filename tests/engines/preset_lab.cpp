@@ -3,20 +3,24 @@
 //   preset_lab render [DIR]    one sound per stdin line, measured, one line out each; with DIR, also DIR/<tag>.wav (16-bit, the dry lane)
 // A render line: <tag> <unit id> <n> <n values> <m> <m COLOUR values> <note> <velocity> <ms>. The sound is one hit through the engine and the
 // lane's COLOUR stage (no DRIFT draw, no sends: the dry lane), as the host plays it (enginehost::Lane, segments of 16). Out:
-// Before them, a line `sample <n> <path>` puts a 16-bit mono WAV in the lane's library as sample n, from 12 on, in order (0..11 are the built-in ones): what a GRAIN preset
+// Before them, a line `banks <BANKS.NPK>` gives PRISM its card banks, and a line `sample <n> <path>` puts a 16-bit mono WAV in the lane's library as sample n, from 12 on, in order (0..11 are the built-in ones): what a GRAIN preset
 // on a card sample plays.
 //   <tag> <peak dBFS> <loudness dB> <centroid Hz> <decay ms> <clean 0|1>
 // loudness: the RMS over the window where the sound is within 20 dB of its peak envelope (a short hit and a long one compare by what you hear);
 // centroid: power-weighted over the first 200 ms; decay: to -60 dB from the peak; clean: no NaN or Inf and the peak at most 0 dBFS.
 #include <cmath>
+#include <cstring>
 #include <cstdio>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <sstream>
 #include <string>
 #include <vector>
 
 #include "EngineHost.h"
 #include "Measure.h"
+#include "audio/WaveBanks.h"
 #include "engines/Colour.h"
 #include "engines/ColourParams.h"
 #include "engines/Drum.h"
@@ -152,6 +156,25 @@ bool addSample(std::istringstream& in) {
     return true;
 }
 
+// PRISM's card banks (a `banks` line names the pack): a preset that plays one is measured on it, not on the built-in bank it falls back to.
+struct Pack : storage::NpkSource {
+    std::vector<uint8_t> b;
+    uint32_t size() override { return (uint32_t)b.size(); }
+    bool readAt(uint32_t at, void* d, uint32_t n) override {
+        if (at > b.size() || n > b.size() - at) return false;
+        std::memcpy(d, b.data() + at, n);
+        return true;
+    }
+};
+audio::WaveBanks* banks = nullptr;
+bool openBanks(const std::string& path) {
+    static Pack pack;
+    std::ifstream f(path, std::ios::binary);
+    pack.b.assign(std::istreambuf_iterator<char>(f), {});
+    if (!banks) banks = new audio::WaveBanks;
+    return banks->attach(&pack) > 0;
+}
+
 int render(const char* dir) {
     std::string line;
     int bad = 0;
@@ -164,6 +187,10 @@ int render(const char* dir) {
             if (!addSample(in)) { std::fprintf(stderr, "preset_lab: cannot take %s\n", line.c_str()); return 1; }
             continue;
         }
+        if (line.rfind("banks ", 0) == 0) {
+            if (!openBanks(line.substr(6))) { std::fprintf(stderr, "preset_lab: cannot take %s\n", line.c_str()); return 1; }
+            continue;
+        }
         if (!(in >> tag >> unit >> n) || n < 0 || n > cap::kSoundParams) { ++bad; continue; }
         std::vector<int16_t> v((size_t)cap::kSoundParams, 0), c((size_t)colour::kParams, 0);
         for (int i = 0; i < n; ++i) in >> v[(size_t)i];
@@ -173,7 +200,11 @@ int render(const char* dir) {
         in >> note >> vel >> len;
         const EngineDesc* d = find((UnitId)unit);
         if (!in || !d || n != d->nParams) { std::printf("%s ERROR\n", tag.c_str()); ++bad; continue; }
-        enginehost::Lane L(*d, v.data(), 0, &library());
+        if (banks && d->id == core::unit::Prism) {
+            const int16_t ids[2] = {v[prism::BANK], v[prism::O2_BANK]};
+            while (!banks->want(ids, 2)) {}
+        }
+        enginehost::Lane L(*d, v.data(), 0, &library(), banks);
         const int total = ms(len);
         std::vector<float> l((size_t)total, 0.0f), r((size_t)total, 0.0f), dryL((size_t)total, 0.0f), dryR((size_t)total, 0.0f);
         const bool mono = d->flags & kMono;

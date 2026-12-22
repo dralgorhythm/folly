@@ -254,6 +254,7 @@ void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf) {
     Sound& s = pj.sounds[lane];
     s.engine = engine;
     s.preset = -1;
+    s.trim = 0;   // (it matched the old sound)
     defaultValues(s.params, cap::kSoundParams, engine, paramsOf);
     for (Ground& g : pj.grounds) clearLaneEngineLocks(g, lane);
 }
@@ -419,7 +420,7 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
         s.mute = s.mute ? 1 : 0;
         if (s.midiCh > lim::kMidiCh.hi) s.midiCh = 0;   // a damaged channel: MIDI off, not some other channel
         clampTo(s.midiNote, lim::kMidiNote.lo, lim::kMidiNote.hi);
-        memset(s.pad, 0, sizeof(s.pad));
+        clampTo(s.trim, lim::kTrim.lo, lim::kTrim.hi);
         sanitizeValues(s.params, cap::kSoundParams, s.engine, paramsOf);
         sanitizeValues(s.colour, cap::kColourParams, core::unit::Colour, paramsOf);
         for (Listen& l : s.listens) {
@@ -614,6 +615,19 @@ int16_t levelToColour(int partLevel, int laneLevel) {
     if (g <= 0.0) return -600;
     const double db10 = 200.0 * log10f((float)g);   // COLOUR LEVEL is in 0.1 dB
     return (int16_t)clampi((int)lround(db10), -600, 60);
+}
+
+bool lanePlays(const Project& pj, int lane) {
+    if (pj.sounds[lane].engine == core::kNoUnit) return false;
+    for (const Ground& g : pj.grounds) {
+        const LaneHead& h = g.lanes[lane];
+        if (h.source == SRC_EUCLID && h.euK) return true;
+        if (h.source == SRC_WORLD && h.world < cap::kWorldSlots && g.worlds[h.world].type != core::kNoUnit) return true;
+        if (h.source == SRC_FOLLOW) return true;
+        if (h.source == SRC_PHRASE && phraseAt(pj, h.phrase)) return true;
+        for (int j = 0; j < h.len; ++j) if (stepOn(stepAt(g, lane, j))) return true;
+    }
+    return false;
 }
 
 void refreshIdle(Project& pj, uint32_t busy) {

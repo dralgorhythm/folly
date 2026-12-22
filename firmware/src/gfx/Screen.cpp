@@ -25,7 +25,7 @@ static constexpr ModeView kModeViews[] = {
     {drawMixer,    0x9cc87a, "MIX"},
     {drawBrowse,   0xd08a50, "SOUNDS"},
     {drawProject,  0xd8ccb8, "PROJECTS"},
-    {drawPlay,     0xa8c4c8, "SONG"},    // (Mode::Song is unreachable since L11: a placeholder row keeps the table in enum order)
+    {drawRow,      0xa8c4c8, "DECK"},    // Mode::Song: DECK's ROW face, the song (design 13.1)
     {drawFx,       0xa894d0, "FX"},
     {drawSave,     0xd08a50, "SAVE"},
     {drawRecord,   0xd4604e, "REC"},
@@ -154,6 +154,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     else if (ui.recWaits()) name.add("REC " GLYPH_DOT " PLAY STARTS IT");
     else if (ui.handHeld()) name.add("HAND");                       // the lane keys are the hand's cards
     else if (ui.harmonyHeld()) name.add("CHORDS");                  // the lane keys are chords (H04b)
+    else if (ui.deckHeld()) name.add("GROUNDS");                    // the lane keys type Grounds into the song (design 13.1)
     else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; }
     else if (pl != Place::Count) {
         name.add(viewOf(pl).name);
@@ -167,6 +168,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     } else {
         name.add(kModeViews[(int)ui.mode()].name);
     }
+    if (!keys.n && f.tp.playing && f.tp.songPlaying) keys.add(GLYPH_DOT "SONG ").num(f.tp.playRow + 1);   // the song is playing, and which slot (design 13.1)
     const int faces = ui.faces() > 1 ? ui.faces() : 0;
     constexpr int kPitch = 30, kPad = 14, kDot = 12;
     const int nameW = Canvas::measure(F::kDisplay600_16, name.c_str(), kLs02), capW = cap.n ? Canvas::measure(F::kDisplay600_16, cap.c_str(), kLs02) : 0;

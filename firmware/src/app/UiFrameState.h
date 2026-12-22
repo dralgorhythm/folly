@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "app/Cell.h"
+#include "app/LaneTrack.h"
 #include "app/Model.h"   // kSounds
 
 // The read-only snapshot a frame is drawn from: what the audio interrupt moves (the transport, the voices, the degrade level), copied once so every part
@@ -31,6 +32,7 @@ struct UiFrameState {
     bool shiftMap = false;      // SHIFT held alone: the panel map over the page (C2)
     uint32_t hitAgeMs = 0;      // since the selected lane last played a note
     const audio::WaveBanks* banks = nullptr;   // PRISM's card banks (the sound pages' waves), null: none
+    LaneTrack track[cap::kLanes];   // what the lanes that play by themselves just played (HOME; empty elsewhere)
     bool hand = false;          // HAND held: the hand over the page (gfx drawHand)
 };
 

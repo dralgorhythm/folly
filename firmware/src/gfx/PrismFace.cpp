@@ -7,9 +7,20 @@
 #include "audio/WaveBanks.h"
 #include "engines/Prism.h"
 #include "gfx/ArtPixel.h"
+#include "gfx/WaveScratch.h"
 #include "gfx/fonts/Fonts.h"
 
 namespace gfx {
+
+Waves gWaves;
+uint32_t waveKey(uint32_t salt, const int16_t* v, int n, uint32_t more) {
+    uint32_t h = 2166136261u ^ salt;
+    auto add = [&](uint32_t x) { h = (h ^ x) * 16777619u; };
+    for (int i = 0; i < n; ++i) add((uint16_t)v[i]);
+    add(more);
+    return h ? h : 1;
+}
+
 namespace {
 
 namespace F = fonts;
@@ -20,7 +31,7 @@ constexpr uint32_t kInk = 0xf0e8d8, kDim = 0x8a7e6e, kRule = 0x241e19, kOff = 0x
 constexpr uint32_t kTwo = 0x5cb8b0, kSubC = 0x9a87c8;   // OSC 2 and the sub, wherever a PRISM page shows them
 constexpr int kTop = 87, kH = 366, kBase = kTop + kH - 48;   // the picture's floor, over the footer line
 constexpr int kMid = kTop + 176, kAmp = 114;                // a wave's centre line and full swing
-constexpr int kCols = kWidth / kPx;                          // a wave is a column an art pixel
+constexpr int kCols = kWaveCols;
 constexpr float kRate = 48000.0f;
 
 float u01(int v) { return (float)v * 0.001f; }
@@ -33,7 +44,6 @@ void line(Canvas& cv, int x, const char* s, uint32_t c, Align a = Align::Left) {
 }
 
 // ---- the sound's wave, played by the engine itself: one voice, held, its filter open. Two cycles of the note fill the width.
-struct Wave { int8_t y[kCols]; };   // -127..127
 constexpr int kLead = 960;          // samples played first: the DC blocker settles
 
 enum Layer { kFull, kOsc, kTwoAlone, kSubAlone, kClean };
@@ -84,16 +94,7 @@ void play(const int16_t* v, Layer what, const audio::WaveBanks* banks, float gai
     for (int i = 0; i < kCols; ++i) out.y[i] = (int8_t)iround(clampf(buf[i] * k, -127.0f, 127.0f));
 }
 
-// The waves on show, played again only when a value of the patch moves: at 30 frames a second a page at rest costs no audio maths.
-struct Waves { uint32_t key = 0; Wave a, b, c; } gWaves;
-
-uint32_t keyOf(const PrismFaceIn& in, uint32_t page) {
-    uint32_t h = 2166136261u ^ page;
-    auto add = [&](uint32_t x) { h = (h ^ x) * 16777619u; };
-    for (int i = 0; i < px::kParams; ++i) add((uint16_t)in.v[i]);
-    add(in.banks ? in.banks->gen() + 1 : 0);
-    return h ? h : 1;
-}
+uint32_t keyOf(const PrismFaceIn& in, uint32_t page) { return waveKey(page, in.v, px::kParams, in.banks ? in.banks->gen() + 1 : 0); }
 
 // How hard the last note still sounds, 0..1: its attack, then its decay toward SUSTAIN (60 dB over DECAY).
 float level(const int16_t* v, uint32_t age) {
