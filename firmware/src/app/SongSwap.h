@@ -44,7 +44,8 @@ inline void exchange(void* a, void* b, size_t n) {
     auto* x = static_cast<uint8_t*>(a);
     auto* y = static_cast<uint8_t*>(b);
     constexpr size_t kWord = sizeof(uint32_t);
-    if ((((uintptr_t)x | (uintptr_t)y) & (kWord - 1)) == 0) {
+    if ((((uintptr_t)x ^ (uintptr_t)y) & (kWord - 1)) == 0) {   // (the same place in two projects: both reach a word's start together)
+        for (; n && ((uintptr_t)x & (kWord - 1)); ++x, ++y, --n) { const uint8_t t = *x; *x = *y; *y = t; }
         for (; n >= kWord; x += kWord, y += kWord, n -= kWord) {
             uint32_t p, q;
             memcpy(&p, x, kWord);
