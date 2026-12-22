@@ -75,7 +75,7 @@ std::vector<const CardDef*> tableCards() {
     return v;
 }
 void deal(Rig& r, int factory) {
-    makeFactoryProject(factory, *r.pj);
+    makeFactoryProject(factory ? kNewRow - kDemoRow + factory - 1 : 0, *r.pj);
     projects(r, 0);
     save(r);
 }
@@ -422,7 +422,7 @@ void everyCard() {
     for (const CardDef* d : tableCards()) {
         const std::string n = d->name;
         Rig r;
-        makeFactoryProject(1, *r.pj);
+        makeFactoryProject(kNewRow - kDemoRow, *r.pj);
         projects(r, 1);
         save(r);
         const auto other = copyOf(*r.pj);
@@ -562,6 +562,43 @@ void cardDuringATurn() {
         }
         if (held) { t.home(*r.pj); r.tp.temp.held = 0; }
     }
+}
+
+// Many looks at once (TempOverlay::ManyLooks, a step line's sixteen song knobs) say what one look at a time says, also after the worlds trade places
+// in the middle of them.
+void manyLooksSayTheSame() {
+    Rig r;
+    makeFactoryProject(0, *r.pj);
+    Ground& g = r.pj->grounds[0];
+    g.worlds[1] = g.worlds[0];
+    TempLog& log = r.tp.temp;
+    log.held = 1;
+    constexpr int kStep = 7;   // (values all over the sounds, and the knobs of one world of the two)
+    for (int i = 0; i < cap::kTempEdits - 1; ++i) {
+        void* at = i % 2 ? (void*)&r.pj->sounds[i % app::kSounds].params[i * kStep % cap::kSoundParams] : (void*)&knobOf(g.worlds[0], i / 2 % cap::kWorldKnobs);
+        log.e[i] = TempEdit{(uint32_t)((uint8_t*)at - (uint8_t*)r.pj), (int16_t)(1000 + i), (uint8_t)(i % 2 ? 2 : 1), 0};
+    }
+    log.e[cap::kTempEdits - 1] = TempEdit{kTempVoid, 0, 2, 0};
+    log.n = cap::kTempEdits;
+    TempOverlay over(*r.pj, log, r.tp.pat);
+    const auto all = [&] {
+        std::vector<int> v;
+        for (Sound& so : r.pj->sounds) for (int16_t& p : so.params) v.push_back(over.home(&p, 2));
+        for (Sound& so : r.pj->sounds) for (int16_t& p : so.colour) v.push_back(over.home(&p, 2));
+        for (WorldSetup& w : g.worlds) for (int k = 0; k <= cap::kWorldKnobs; ++k) v.push_back(over.home(&knobOf(w, k), 1));
+        return v;
+    };
+    const std::vector<int> plain = all();
+    ok(std::count_if(plain.begin(), plain.end(), [](int v) { return v >= 1000; }) > cap::kTempEdits / 2, "the held values are found");
+    std::vector<int> many, traded;
+    {
+        const TempOverlay::ManyLooks looks(over);
+        many = all();
+        over.swapWorlds(g);
+        traded = all();
+    }
+    ok(many == plain, "many looks at once say what one at a time says");
+    ok(traded == all() && traded != plain, "and after the worlds trade places");
 }
 
 // A card that lands while a copy is being taken (after the big copy, before the audio is held): the copy is the song, whatever the card moves.
@@ -718,7 +755,7 @@ void randomSets() {
                                               "a song with a kit in it, cards and TEMP", "a song with a kit in it, cards, TEMP and kits"};
         const std::string who = std::string(kKinds[kind]) + ", seed " + std::to_string(n);
         Rig r;
-        makeFactoryProject(1, *r.pj);
+        makeFactoryProject(kNewRow - kDemoRow, *r.pj);
         projects(r, 1);
         save(r);
         deal(r, 0);
@@ -974,6 +1011,7 @@ int main() {
     nothingWaitsForTheNextSong();
     savedMidGlide();
     cardDuringATurn();
+    manyLooksSayTheSame();
     roomIsMeasuredAtHome();
     aCardLandsMidCopy();
     everyCardUnderTemp();

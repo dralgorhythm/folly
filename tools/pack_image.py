@@ -5,7 +5,7 @@ some code) behind the firmware image, and checks it.
     tools/pack_image.py ELF            the build runs this: adds it, packed, to the end of the .bin beside ELF, and fails if that is more than the flash
     tools/pack_image.py ELF --check    fails when an interrupt can reach packed code or a packed table (it may cut in before the unpacking, and must not
                                        wait for SDRAM), and when the firmware's own unpacking, run in an emulated core on the .bin, leaves anything
-                                       but what the linker made (needs `pip install unicorn`)
+                                       but what the linker made (needs `pip install unicorn`). Warns when its part of the SDRAM is nearly full
 
 The packed form: a CRC-32, then LZMA (Python's own, no header). memory/Packed.cpp is the other end: change both or neither.
 """
@@ -16,6 +16,7 @@ import stack_check
 LC, LP, PB = 3, 1, 1
 INTERRUPTS = r"(IRQHandler|Fault_Handler|NMI_Handler|SysTick_Handler|HAL_\w+Callback|Error_Handler)$"
 STACK = 0x20020000   # the end of DTCM (_estack)
+NEARLY_FULL = 0.9    # of PACKED_BYTES: every new text goes there, and past its end nothing links
 STUCK = 60_000_000   # microseconds the emulated unpacking may take (3 s on a slow machine)
 
 
@@ -102,6 +103,11 @@ def unpacked(elf):
 
 
 def check(elf):
+    at = symbols(elf)
+    used, room = at["_epacked"] - at["_spacked"], at["PACKED_BYTES"]
+    print(f"packed: {used} B of the {room} B kept for it in SDRAM ({used / room:.0%})")
+    if used > NEARLY_FULL * room:
+        print("::warning::What is unpacked to SDRAM nearly fills its part: double PACKED_BYTES in firmware/CMakeLists.txt before it stops linking")
     code, tables = reached(elf)
     for way in code:
         print("FAIL an interrupt reaches packed code: " + " -> ".join(n[:60] for n in way))
