@@ -94,7 +94,7 @@ int wrapText(Canvas& cv, const Font& f, int x, int y, int w, int lineH, int maxL
         if (line.empty()) break;
         const bool last = lines == maxLines - 1 && *cut;
         const int ax = a == Align::Center ? x + w / 2 : x;
-        cv.text(f, ax, y + lines * lineH, last ? s : line.c_str(), c, a, 0, last ? w : 0);
+        cv.text(f, ax, y + lines * lineH, last ? s : line.c_str(), c, a, 0, w);   // (a single word can be wider than the line)
         ++lines;
         s = cut;
     }

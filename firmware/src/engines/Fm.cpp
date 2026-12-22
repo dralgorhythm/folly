@@ -164,6 +164,7 @@ void envBlock(Voice& v, const Patch& P, float* e, int m) {
     while (j < m) {
         switch (v.stage) {
             case kAttack: {
+                if (v.attackN > P.attackN) v.attackN = 1 + (int32_t)((1.0f - v.env) * (float)P.attackN);   // (ATTACK turned down under the note, as PRISM's)
                 const int k = m - j < v.attackN ? m - j : v.attackN;
                 float x = v.env;
                 for (int i = 0; i < k; ++i) { x += P.attackStep; e[j++] = x; }
@@ -339,7 +340,10 @@ const EngineDesc kDesc = {
     kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
     sizeof(Patch), sizeof(Voice), 0,
     kChords | kMono,
-    {{"INDEX", kSmooth | kPerHit | kPerBar}, {"RATIO", kPerHit | kPerBar}, {"FEEDBACK", kSmooth | kPerHit | kPerBar}, {"DECAY", kPerHit | kPerBar}},
+    {{"INDEX", kSmooth | kPerHit | kPerBar, {INDEX, kNoParam}, ListenLaw::Add, 1000},
+     {"RATIO", kPerHit | kPerBar, {RATIO, kNoParam}, ListenLaw::Steps, 4},
+     {"FEEDBACK", kSmooth | kPerHit | kPerBar, {FEEDBACK, kNoParam}, ListenLaw::Add, 1000},
+     {"DECAY", kPerHit | kPerBar, {DECAY, IDX_DECAY}, ListenLaw::Octaves, 3}},
     init, compile, start, release, render, cost, shed, tail, level,
 };
 

@@ -5,10 +5,12 @@
 #include "app/Slicer.h"
 #include "app/Panel.h"
 #include "app/SampleLib.h"
+#include "audio/Listens.h"
 #include "audio/Sounds.h"
 #include "app/WaveLib.h"
 #include "app/modes/Views.h"
 #include "engines/ColourParams.h"
+#include "engines/ListenLaw.h"
 #include "engines/Prism.h"
 #include "engines/Registry.h"
 
@@ -354,6 +356,24 @@ bool SoundMode::gap(const Bind& bd, float& g) const {
 }
 
 // The bar describe() sets on these knobs, without building the cell (Ui::knobPlace). Must track describe() above.
+// An open step lock's knob shows the step's value, which no listen has reached yet: no mark.
+float SoundMode::live(const Bind& bd) const {
+    DescKnob k;
+    if (bd.id != B::Param || p_.ps.page < kFaceEngine || p_.lockPos() >= 0 || !descKnob(p_.ps.page, bd.arg, k)) return -1.0f;
+    const Sound& so = p_.sound();
+    const engines::EngineDesc* d = engines::find(so.engine);
+    if (!d) return -1.0f;
+    float v = *k.value;
+    bool moved = false;
+    for (int i = 0; i < cap::kListenPoints; ++i) {
+        const engines::ListenPoint& pt = d->listen[i];
+        if (!audio::listenLive(so.listens[i], pt) || (pt.knob[0] != k.key && pt.knob[1] != k.key)) continue;
+        v = engines::listenMoves(pt, *k.def, (uint8_t)k.key, v, p_.status().listenOut(p_.curSound(), i));
+        moved = true;
+    }
+    return moved ? travelOf(*k.def, descHi(*k.def), (int)lroundf(v)) : -1.0f;
+}
+
 float SoundMode::bar(const Bind& bd) const {
     switch (bd.id) {
         case SlicePitch: case SliceLevel: {

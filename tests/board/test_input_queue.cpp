@@ -6,6 +6,12 @@
 
 #include "board/Input.h"
 
+#ifdef __SANITIZE_THREAD__
+constexpr uint32_t kShare = 10;   // the sanitizer reports a race the first time it sees one, and each step costs it ten times as much
+#else
+constexpr uint32_t kShare = 1;
+#endif
+
 using core::InputEvent;
 using core::InputKind;
 
@@ -38,7 +44,7 @@ static void ringSingleThread() {
 
 // every event arrives once, in order, whole, however the two sides interleave
 static void ringInterleaved() {
-    constexpr uint32_t kN = 2000000;
+    constexpr uint32_t kN = 2000000 / kShare;
     board::SpscRing<InputEvent, 4> r;
     std::atomic<uint32_t> refused{0};
     std::thread producer([&] {
@@ -110,7 +116,7 @@ static void lineLevel() {
 
 // an interrupt racing the read: every stamp an interrupt sets is taken by exactly one read, never cleared unseen or taken twice
 static void stampInterleaved() {
-    constexpr uint32_t kMarks = 1000000;
+    constexpr uint32_t kMarks = 1000000 / kShare;
     board::PadStamp s;
     std::atomic<bool> done{false};
     uint64_t setSum = 0;

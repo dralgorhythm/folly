@@ -33,6 +33,7 @@ constexpr float kNoLimit = 1e9f;
 DBOY_COLD Instrument::~Instrument() {
     delete seq_;
     delete lanes_;
+    delete ring_;
 }
 
 DBOY_COLD void Instrument::init(double sampleRate, Project& pj, Transport& tp, const SampleLib& lib) {
@@ -285,21 +286,9 @@ void Instrument::syncParts() {
     if (anyChanged || fxMask != seenFx_ || snd::idle(*pj_) != seenIdle_) {
         seenFx_ = fxMask;
         seenIdle_ = snd::idle(*pj_);
-        uint32_t h = 2166136261u;
-        auto mix = [&](uint32_t v) { h = (h ^ v) * 16777619u; };
-        for (int i = 0; i < kSounds; ++i) {
-            const cost::PartDesc& d = desc_[i];
-            mix(d.voices); mix(d.priority); mix(d.sampler);
-            for (int s = 0; s < 2; ++s) { mix((uint32_t)d.voice.slot[s].audible); mix(d.voice.slot[s].unison); mix((uint32_t)d.voice.slot[s].kind); }
-            mix((uint32_t)d.voice.f1); mix((uint32_t)d.voice.f2); mix(d.voice.f2On); mix((uint32_t)d.voice.route);
-            mix(d.voice.drive > 0); mix(d.voice.ring > 0); mix(d.voice.sync > 0); mix(d.voice.width > 0); mix(d.voice.companding > 0);
-            mix(d.voice.pd1); mix(d.voice.pd2); mix(d.voice.sub); mix(d.voice.noise); mix(d.voice.hpf); mix(d.voice.clip);
-            mix(d.amp);
-            mix(d.row); mix(d.details);
-            for (int k = 0; k <= d.details; ++k) { uint32_t a, b; memcpy(&a, &d.voiceAt[k], 4); memcpy(&b, &d.laneAt[k], 4); mix(a); mix(b); }
-        }
-        mix(fxMask);
-        mix(snd::idle(*pj_));
+        uint32_t h = cost::kSignatureSeed;
+        for (int i = 0; i < kSounds; ++i) h = cost::signature(desc_[i], h);
+        h = cost::signature(snd::idle(*pj_), cost::signature(fxMask, h));
         if (h != ladderSig_) {
             ladderSig_ = h;
             buildLadder(*pj_, desc_, ladder_);   // (desc_ is every sound as it is now: working them out again was half of a kit landing's cost)
@@ -785,7 +774,7 @@ void Instrument::beginBlock() {
 #endif
     if (autoDegrade_ && loadFn_) {
         // what descending would give back, as a share of a block: the step's saved units at the budget's rate (kVoiceBudget plain voices
-        // take the board from idle, 3.9%, to the governor's 85%: LeanCostTable.h), so the governor only descends if the recent peak has room
+        // take the board from idle, 3.9%, to the governor's 85%: CostTable.h), so the governor only descends if the recent peak has room
         constexpr float kUnitLoad = (0.85f - 0.039f) / (float)kVoiceBudget;
         const float giveBack = level_ > 0 && level_ <= ladder_.count ? ladder_.steps[level_ - 1].saved() * kUnitLoad : 0.0f;
         float load = loadFn_();

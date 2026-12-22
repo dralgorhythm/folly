@@ -10,7 +10,7 @@ card's rules, with a provenance line per file. tools/bake_pack.py check runs the
     sample_pack.py --self-test       planted faults are each reported
 
 Folder convention (C01's, plus samples): content/packs/NAME/ holds src/samples.json, CREDITS.TXT and Sample/<FOLDER>/*.wav; the card gets
-/Sample/<FOLDER>/ (the sampler's folders: tools/make_sd_content.py copies them) and /CATHODE/PACKS/NAME/CREDITS.TXT. FOLDER is the pack's
+/FOLLY/SAMPLES/<FOLDER>/ (the sampler's folders: tools/make_sd_content.py copies them) and /FOLLY/PACKS/NAME/CREDITS.TXT. FOLDER is the pack's
 prefix and a role, at most 11 characters (the board's category name: "ATTIC SNARE"). Each folder has a TAGS.TXT, one line a file,
 tab-separated: file name, role, root note (MIDI, or -), loudness (RMS dBFS), tempo (-), seconds: the columns of tools/sample_prep.py's,
 then level: the dB every hit of the file takes (app/SampleLib.h SampleItem::level) so that the files of a role play equally loud (LEVELS). It is

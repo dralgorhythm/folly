@@ -77,7 +77,7 @@ def trims():
         if i.isdigit():
             e = engs[ns.upper()]
             add((ns, i), r.lower(), e["id"], 3 if r in ("Chord", "Pad") else 1, e["presets"][int(i)]["v"], flat)   # (a row has no voices: a chord's)
-    loud = phrase_level.measure(sounds, takes=5)
+    loud = phrase_level.level(sounds)
     t = {k: max(TRIM[0], min(TRIM[1], int(round((targets[r] - loud[k]) * 2)) * 5)) for k, r in role.items()}
     return {k: v for k, v in t.items() if isinstance(k, str)}, {k: v for k, v in t.items() if isinstance(k, tuple)}
 

@@ -24,7 +24,7 @@ Pt onDial(int cx, float v, int r) {
 
 void drawMeter(Canvas& cv, int cx, const char* name, int depth, float now, bool on, uint32_t acc) {
     const int x = cx - kMeterW / 2;
-    const uint32_t paper = on ? kCardStock : mix(kCardShade, kScreenBg, 110), ink = kCardInk;
+    const uint32_t paper = on ? kCardStock : mix(kCardShade, kScreenBg, kOpacityOff), ink = kCardInk;
     cv.fill(x + 4, kMeterY + 5, kMeterW, kMeterH, 0x000000, 110, 10);
     cv.fill(x, kMeterY, kMeterW, kMeterH, ink, 255, 10);
     cv.fill(x + 6, kMeterY + 6, kMeterW - 12, kMeterH - 12, paper, 255, 6);

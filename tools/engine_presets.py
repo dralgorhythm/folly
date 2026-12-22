@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The factory engine presets as data (issue C08 #336; design 16.1, 16.8 E1 E4 E6, 16.11): content/engines/presets.json is the one home,
-content/engines/*.PRS what it bakes to (version 2 card files, app/PresetFile.h: they go to /CATHODE/PRESETS with the rest, no flash).
+content/engines/*.PRS what it bakes to (version 2 card files, app/PresetFile.h: they go to /FOLLY/PRESETS with the rest, no flash).
 
     tools/engine_presets.py check          exit 1 on a finding: the data, the baked files, and the lints below
     tools/engine_presets.py gen            rewrite content/engines/*.PRS from the data, and content/kits/ALTS.TXT from the kits' alternates
@@ -9,7 +9,7 @@ content/engines/*.PRS what it bakes to (version 2 card files, app/PresetFile.h: 
     tools/engine_presets.py kits           the kit lints E3 E4 E5 below, every finding listed (check counts them against "kit_bar")
     tools/engine_presets.py kits alts      propose each kit's alternates (E2) into content/kits/factory.json "alts": a starting point to listen to
     tools/engine_presets.py trim           rewrite each preset's COLOUR LEVEL in the data so its loudness sits on its role's target (E4)
-    tools/engine_presets.py --self-test    planted faults are each reported
+    tools/engine_presets.py --self-test    planted faults are each reported (check --self-test: both, a third of the time)
 
 The engines are read through tests/build/preset_lab (tests/engines/preset_lab.cpp: `cmake --build tests/build --target preset_lab`), so the
 tool never parses C++. A preset (each a dict in "presets"):
@@ -246,10 +246,16 @@ def measure(items, ms, wav_dir=None):
     return res
 
 
+SONG_LEVELS = {}   # what song_levels has measured in this run: E4, the kits' lints and the self-test ask for the same presets
+
+
 def song_levels(recs):
     """{tag: LUFS} of records, each on its role's phrase through the whole instrument (tools/phrase_level.py): what E4, the kits' level and `trim` go by."""
-    return phrase_level.measure([dict(tag=t, unit=r["engine"], role=r["role"], voices=r["voices"], values=r["v"], colour=r["colour"],
-                                      files=[(r["sample"], sample_path(r["sample"]))] if r["sample"] else []) for t, r in recs.items()], takes=5)
+    sounds = {t: dict(unit=r["engine"], role=r["role"], voices=r["voices"], values=r["v"], colour=r["colour"],
+                      files=[(r["sample"], sample_path(r["sample"]))] if r["sample"] else []) for t, r in recs.items()}
+    new = {repr(s): dict(s, tag=repr(s)) for s in sounds.values() if repr(s) not in SONG_LEVELS}
+    SONG_LEVELS.update(phrase_level.level(list(new.values())) if new else {})
+    return {t: SONG_LEVELS[repr(s)] for t, s in sounds.items()}
 
 
 def sweep_colour(s, r, data, colour, loud):
@@ -590,7 +596,7 @@ def cmd_gen():
 
 
 def alts_text():
-    """content/kits/ALTS.TXT, the card's /CATHODE/KITS/ALTS.TXT (app/HotSet.h KitAlts::parse): a line a kit and role, "<kit> <role> <ids>"."""
+    """content/kits/ALTS.TXT, the card's /FOLLY/KITS/ALTS.TXT (app/HotSet.h KitAlts::parse): a line a kit and role, "<kit> <role> <ids>"."""
     out = ["# Each factory kit's alternates per role (design 16.7a), for role scroll: kit id, role (app/Roles.h), preset ids.",
            "# Made by tools/engine_presets.py gen from content/kits/factory.json \"alts\"; never edited by hand."]
     for k in json.load(open(KITS))["kits"]:
@@ -689,6 +695,8 @@ def self_test():
 
 
 def main(argv):
+    if argv == ["check", "--self-test"]:   # both, measuring each sound once
+        return cmd_check() | self_test()
     if argv[:1] == ["check"]:
         return cmd_check()
     if argv[:1] == ["gen"]:

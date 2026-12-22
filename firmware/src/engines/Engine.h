@@ -29,7 +29,16 @@ enum class Group : uint8_t { Excite, Body, Colour };
 struct PageDef { const char* name; Group group; uint8_t knob[cap::kPageKnobs]; };
 
 enum ListenMode : uint8_t { kSmooth = 1, kPerHit = 2, kPerBar = 4 };
-struct ListenPoint { const char* name; uint8_t modes; };       // name == nullptr: the point is not there
+// How a listen at x (-1..1) moves the point's knobs, in the knob's own units (engines/ListenLaw.h): adds x * by; adds whole steps of it; times
+// 2^(x * by); times 1 + x; adds x to the square of value / by; takes the first knob down as x rises over 0, the second as it falls under.
+enum class ListenLaw : uint8_t { Add, Steps, Octaves, Scale, Square, Balance };
+struct ListenPoint {
+    const char* name;   // nullptr: the point is not there
+    uint8_t modes;      // ListenMode bits
+    uint8_t knob[2];    // count-ok: a pair at most (two layers, two bands). The parameters it moves (kNoParam: no second one); their capsules show where they are now
+    ListenLaw law;
+    int16_t by;
+};
 struct ModIn  { float listen[cap::kListenPoints]; float bend, wheel, pressure; uint32_t t; };   // listen[] in -1..1, held by the host per mode
 // t: the lane's sample clock at this segment's start. An engine with lane-wide state that moves with time (CATHODE's free-running LFO) advances
 // it by t minus the t it last saw, so a lane rendered once per distinct patch in one segment moves it once (architecture review on #138).

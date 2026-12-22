@@ -2,8 +2,9 @@
 #define __COST_DEGRADE_H
 
 #include <stdint.h>
+#include <string.h>
 
-#include "cost/CostModel.h"
+#include "cost/CostTable.h"
 #include "cost/FxCost.h"
 
 // What to give up, and in what order, when the CPU is about to run out. Nothing is deleted: a patch keeps all its settings, and each step only
@@ -14,8 +15,7 @@
 // Voices go last. The delay (its echoes are rhythm) and the compressor (a level jump) are in no rung: the governor never sheds them.
 namespace cost {
 
-enum class Action : uint8_t { StealVoice, WidthOff, UnisonOff, DriveOff, XmodOff, FoldOff, CompandOff, HeavyToLight, F2Off,
-                              AmpLite, AmpOff, DelayOff, ReverbOff, ChorusOff, CompOff,
+enum class Action : uint8_t { StealVoice, AmpLite, AmpOff, DelayOff, ReverbOff, ChorusOff, CompOff,
                               Detail,   // the lane's next detail rung: COLOUR's (bits, rate, filter quality), then its engine row's own
                               Count };
 static_assert(static_cast<int>(Action::Count) <= 16, "an action mask is 16 bits");
@@ -24,21 +24,23 @@ constexpr int kMaxRows = 11;    // the ladder's rows: one per sound (app::kSound
 constexpr int kMaxSteps = 240;  // ten sounds at most 8 voices, kDetails and the rest of the shed order each, and the effects' (a full ladder stops here)
 constexpr int kDetails = 8;     // a lane's detail rungs at most: COLOUR's three, then an engine row's own (PRISM's four are the most)
 
-struct PartDesc {
-    VoiceDesc voice;
+// What an Action changes in a part, and nothing else: it is tried on this much and put back.
+struct PartState {
     uint8_t voices = 4;
-    uint8_t priority = 0;      // higher = kept longer. Equal priorities degrade the later part first.
-    bool sampler = false;      // a sampler part has no costly options, only voices
     uint8_t amp = 0;           // the part's amp insert: 0 off, 1 clean .. 4 bass (a cost per part, whatever its voices)
     bool ampLite = false;      // ...stepped to its LITE voicing (fx/AmpLite.h)
+    uint8_t fx = 0;            // the shared effects' (fxBus): FxBit mask
+    uint8_t detail = 0;        // detail rungs taken
+};
+struct PartDesc : PartState {
+    uint8_t priority = 0;      // higher = kept longer. Equal priorities degrade the later part first.
+    bool sampler = false;      // a sampler part has no costly options, only voices
     // The shared effects (delay, reverb, chorus, master compressor) are one more "part" in the ladder: no voices, the bits of what is in use.
     bool fxBus = false;
-    uint8_t fx = 0;            // FxBit mask
-    // A lane's detail (Action::Detail), cumulative per rung taken: COLOUR's units for the lane (laneAt, whatever its voices) and, for an engine
-    // row (`row`: not CATHODE's VoiceDesc), each voice's units (voiceAt) from the row's cost() after its shed(). colourMask/engineMask: the shed
-    // masks that rung count means (the host applies them). Only rungs that save something are listed.
-    bool row = false;
-    uint8_t details = 0, detail = 0;
+    // A lane's detail (Action::Detail), cumulative per rung taken: COLOUR's units for the lane (laneAt, whatever its voices) and each voice's units
+    // (voiceAt; a sampler's is kSamplerVoice) from its engine row's cost() after its shed(). colourMask/engineMask: the shed masks that rung count
+    // means (the host applies them). Only rungs that save something are listed.
+    uint8_t details = 0;
     float voiceAt[kDetails + 1] = {};
     float laneAt[kDetails + 1] = {};
     uint8_t colourMask[kDetails + 1] = {};
@@ -53,9 +55,7 @@ constexpr uint16_t bit(Action a) { return static_cast<uint16_t>(1u << static_cas
 // The shed order. A new rung (COLOUR detail at the cutover, reverb modulation and a lighter reverb network from the effects work, punch) is a row
 // here and an Action, nothing else.
 constexpr Rung kShedOrder[] = {
-    // the sound's detail first: a lane's COLOUR and engine-row rungs (Detail) with CATHODE's own synth options
-    {static_cast<uint16_t>(bit(Action::Detail) | bit(Action::WidthOff) | bit(Action::UnisonOff) | bit(Action::DriveOff) | bit(Action::XmodOff) | bit(Action::FoldOff) |
-                           bit(Action::CompandOff) | bit(Action::HeavyToLight) | bit(Action::F2Off))},
+    {bit(Action::Detail)},       // the sound's detail first: a lane's COLOUR and engine-row rungs
     {bit(Action::AmpLite)},      // insert quality: the same model in a short chain (fx/AmpLite.h), about a quarter of the cost
     {bit(Action::AmpOff)},       // then the insert itself, faded out
     // the sends: off stands in for "a lighter reverb network" until the effects work gives the reverb one
@@ -71,46 +71,21 @@ struct Step {
     float saved() const { return (float)savedMilli * 0.001f; }
 };
 
-inline float voiceUnit(const PartDesc& p, const Settings& s) { return p.sampler ? kSamplerVoiceCost : p.row ? p.voiceAt[p.detail] : voiceCost(p.voice, s); }
-inline float partCost(const PartDesc& p, const Settings& s) {
+inline float voiceUnit(const PartDesc& p) { return p.sampler ? kSamplerVoice : p.voiceAt[p.detail]; }
+inline float partCost(const PartDesc& p) {
     if (p.fxBus) return fxCost(p.fx);
-    return static_cast<float>(p.voices) * voiceUnit(p, s) + p.laneAt[p.detail] + ampCost(p.amp, p.ampLite);
+    return static_cast<float>(p.voices) * voiceUnit(p) + p.laneAt[p.detail] + ampCost(p.amp, p.ampLite);
 }
-inline float totalCost(const PartDesc* p, int n, const Settings& s) {
+inline float totalCost(const PartDesc* p, int n) {
     float c = 0.0f;
-    for (int i = 0; i < n; ++i) c += partCost(p[i], s);
+    for (int i = 0; i < n; ++i) c += partCost(p[i]);
     return c;
 }
 
 // Apply one action to a part. Returns true if it changed something (an action with nothing to bypass is skipped, never counted as a step).
 inline bool apply(PartDesc& p, Action a) {
-    VoiceDesc& v = p.voice;
     switch (a) {
         case Action::StealVoice: if (p.voices > 1) { --p.voices; return true; } return false;
-        case Action::WidthOff: if (p.sampler || v.width <= 0.0f) return false; v.width = 0.0f; return true;
-        case Action::UnisonOff: {
-            if (p.sampler || (v.slot[0].unison <= 1 && v.slot[1].unison <= 1)) return false;
-            v.slot[0].unison = v.slot[1].unison = 1; return true;
-        }
-        case Action::DriveOff: if (p.sampler || v.drive <= 0.0f) return false; v.drive = 0.0f; return true;
-#if DBOY_COST_LEAN
-        case Action::XmodOff: if (p.sampler || v.sync <= 0.0f) return false; v.sync = 0.0f; return true;   // ring costs nothing on the lean voice, so it stays (makePatch)
-#else
-        case Action::XmodOff: if (p.sampler || (v.fm <= 0.0f && v.ring <= 0.0f && v.sync <= 0.0f)) return false; v.fm = v.ring = v.sync = 0.0f; return true;
-#endif
-        case Action::FoldOff: if (p.sampler || v.fold <= 0.0f) return false; v.fold = 0.0f; return true;
-        case Action::CompandOff: if (p.sampler || v.companding <= 0.0f) return false; v.companding = 0.0f; return true;
-        case Action::HeavyToLight: {
-            if (p.sampler) return false;
-            bool ch = false;
-            if (isHeavy(v.f1)) { v.f1 = lightFallback(v.f1); ch = true; }
-            if (v.f2On && isHeavy(v.f2)) { v.f2 = lightFallback(v.f2); ch = true; }
-            // A heavy core carries its own drive; on a light model the drive is a separate oversampled stage that costs MORE than the heavy
-            // extra it replaces. So leaving the heavy model also bypasses the drive, or this step would raise the cost.
-            if (ch && v.drive > 0.0f) v.drive = 0.0f;
-            return ch;
-        }
-        case Action::F2Off: if (p.sampler || !v.f2On) return false; v.f2On = false; return true;
         case Action::AmpLite: if (p.fxBus || p.amp == 0 || p.ampLite) return false; p.ampLite = true; return true;
         case Action::AmpOff: if (p.fxBus || p.amp == 0) return false; p.amp = 0; return true;
         case Action::DelayOff: if (!p.fxBus || !(p.fx & kFxDelay)) return false; p.fx &= static_cast<uint8_t>(~kFxDelay); return true;
@@ -122,9 +97,20 @@ inline bool apply(PartDesc& p, Action a) {
     }
 }
 
+// What the ladder is built from, folded into `h`: whoever keeps a ladder builds it again when this changes. The panel and the instrument both ask
+// here, so the ladder MIX names a step of is the one the governor walks.
+constexpr uint32_t kSignatureSeed = 2166136261u;
+constexpr uint32_t signature(uint32_t v, uint32_t h) { return (h ^ v) * 16777619u; }
+inline uint32_t signature(const PartDesc& p, uint32_t h) {
+    const auto mix = [&](uint32_t v) { h = signature(v, h); };
+    mix(p.voices); mix(p.priority); mix(p.sampler); mix(p.amp); mix(p.details);
+    for (int k = 0; k <= p.details; ++k) { uint32_t a, b; memcpy(&a, &p.voiceAt[k], 4); memcpy(&b, &p.laneAt[k], 4); mix(a); mix(b); }
+    return h;
+}
+
 // Build the whole ladder for the current set of parts, at most kMaxRows. Returns the number of steps (<= cap). `work` is the caller's own copy of the parts and
 // ends as they are on the last rung: the audio interrupt runs this, and a second copy was 1.6 KB of its stack.
-inline int buildLadderIn(PartDesc* work, int n, const Settings& s, Step* out, int cap) {
+inline int buildLadderIn(PartDesc* work, int n, Step* out, int cap) {
     if (n > kMaxRows) n = kMaxRows;
     uint8_t order[kMaxRows];                      // parts by priority, lowest first; equal priority: later part first
     for (int i = 0; i < n; ++i) order[i] = static_cast<uint8_t>(i);
@@ -141,24 +127,20 @@ inline int buildLadderIn(PartDesc* work, int n, const Settings& s, Step* out, in
         const uint16_t mask = kShedOrder[r].actions;
         for (int k = 0; k < n; ++k) {
             const int q = order[k];
-            PartDesc t = work[q];                 // the part an action is tried on: the same as work[q] until one applies (a refused action leaves it alone)
+            PartDesc& p = work[q];
             for (;;) {   // the action of this rung that saves the most on this part, again, until none applies
                 Action best = Action::Count; float bestSaved = 0.001f, now = -1.0f;
-                for (int a = 0; a < static_cast<int>(Action::Count); ++a) {
-                    if (!((mask >> a) & 1)) continue;
-#if DBOY_COST_LEAN
-                    // unison off also takes the width with it, so it always saves more and the gentler step would never be taken: the width goes first
-                    if (static_cast<Action>(a) == Action::UnisonOff && work[q].voice.width > 0.0f) continue;
-#endif
-                    if (!apply(t, static_cast<Action>(a))) continue;
-                    if (now < 0.0f) now = partCost(work[q], s);
-                    const float sv = now - partCost(t, s);
-                    t = work[q];
-                    if (sv > bestSaved) { bestSaved = sv; best = static_cast<Action>(a); }
+                const PartState was = p;
+                for (uint32_t m = mask; m; m &= m - 1) {
+                    const Action a = static_cast<Action>(__builtin_ctz(m));
+                    if (!apply(p, a)) continue;
+                    const float then = partCost(p);
+                    static_cast<PartState&>(p) = was;
+                    if (now < 0.0f) now = partCost(p);
+                    if (now - then > bestSaved) { bestSaved = now - then; best = a; }
                 }
                 if (best == Action::Count) break;
-                apply(work[q], best);
-                t = work[q];
+                apply(p, best);
                 push(q, best, bestSaved);
             }
         }
@@ -166,11 +148,11 @@ inline int buildLadderIn(PartDesc* work, int n, const Settings& s, Step* out, in
     return count;
 }
 
-inline int buildLadder(const PartDesc* parts, int n, const Settings& s, Step* out, int cap) {
+inline int buildLadder(const PartDesc* parts, int n, Step* out, int cap) {
     if (n > kMaxRows) n = kMaxRows;
     PartDesc work[kMaxRows];
     for (int i = 0; i < n; ++i) work[i] = parts[i];
-    return buildLadderIn(work, n, s, out, cap);
+    return buildLadderIn(work, n, out, cap);
 }
 
 // The part as it runs at ladder level `level` (the first `level` steps applied).

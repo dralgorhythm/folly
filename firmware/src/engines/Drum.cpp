@@ -192,6 +192,7 @@ float level(const void* voice) { const Voice& v = *static_cast<const Voice*>(voi
 
 // The amp envelope for m samples, value then step.
 void envBlock(Layer& s, const LayerPatch& p, float* e, int m) {
+    if (s.stage == kAttack && s.n > p.attackN) s.n = (int32_t)((1.0f - s.env) * (float)p.attackN);   // (ATTACK turned down under the hit: what is left of it, at the new rate)
     for (int j = 0; j < m; ++j) {
         e[j] = s.env;
         switch (s.stage) {
@@ -369,7 +370,10 @@ const EngineDesc kDesc = {
     kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
     sizeof(Patch), sizeof(Voice), 0,
     kOneObject | kMono | kDecaysHeld,
-    {{"PITCH", kSmooth | kPerHit | kPerBar}, {"DECAY", kPerHit | kPerBar}, {"BALANCE", kSmooth | kPerHit | kPerBar}, {"BEND", kSmooth | kPerHit | kPerBar}},
+    {{"PITCH", kSmooth | kPerHit | kPerBar, {A_TUNE, B_TUNE}, ListenLaw::Add, 120},
+     {"DECAY", kPerHit | kPerBar, {A_DECAY, B_DECAY}, ListenLaw::Octaves, 1},
+     {"BALANCE", kSmooth | kPerHit | kPerBar, {A_LEVEL, B_LEVEL}, ListenLaw::Balance, 0},
+     {"BEND", kSmooth | kPerHit | kPerBar, {A_BEND, B_BEND}, ListenLaw::Scale, 0}},
     init, compile, start, release, render, cost, shed, tail, level,
 };
 

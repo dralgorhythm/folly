@@ -35,7 +35,7 @@ extern int firstCardSample;
 extern app::Ui* ui;
 extern gfx::Canvas* canvas;
 extern audio::SongExport* exporter;
-extern audio::WaveBanks* cardBanks;   // PRISM's card banks (/CATHODE/PACKS/PRISM/BANKS.NPK): only when the pack is there
+extern audio::WaveBanks* cardBanks;   // PRISM's card banks (/FOLLY/PACKS/PRISM/BANKS.NPK): only when the pack is there
 extern gfx::BackdropShelf* gBackdrops;
 extern uint32_t gBackdropMs;   // what reading them added to the boot
 extern app::KitBank gKits;
