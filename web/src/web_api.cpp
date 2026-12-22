@@ -289,7 +289,7 @@ struct Web {
     int libraryCount = 0;
     WebBankPack bankPack;
     audio::WaveBanks* cardBanks = new audio::WaveBanks;
-    int16_t previewBanks[audio::kBanksPerSound] = {};   // the banks of the preset being browsed, wanted until previewUntil (as firmware/src/main.cpp)
+    int16_t previewBanks[audio::kBanksPerSound] = {};   // the banks of the preset being browsed, wanted until previewUntil (as firmware/src/board/SampleFeed.cpp)
     int previewBankCount = 0;
     uint32_t previewUntil = 0;
     Kit staged;             // the kit waiting for its bar line (app/KitSwap.h)
@@ -359,7 +359,7 @@ int WebServices::recKeep() {
 bool WebServices::worldView(int slot, worlds::SlotView& out) { return W->inst && W->inst->worldView(slot, out); }
 float WebServices::laneLevel(int lane) { return W->inst ? W->inst->laneLevel(lane) : 0.0f; }
 float WebServices::listenOut(int lane, int point) { return W->inst ? W->inst->listenOut(lane, point) : 0.0f; }
-void WebServices::auditionSample(int sample) { W->inst->auditionSample(sample); }   // (as firmware/src/main.cpp does; the built-in samples are always in memory)
+void WebServices::auditionSample(int sample) { W->inst->auditionSample(sample); }   // (as firmware/src/board/BoardServices.cpp does; the built-in samples are always in memory)
 void WebServices::auditionSlice(int sample, int slice) { W->inst->auditionSlice(sample, slice); }
 
 void pushMidi(midi::Type t, int note, int vel) {
