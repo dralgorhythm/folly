@@ -32,7 +32,7 @@ constexpr Range kBpm{40, 240}, kSwing{0, 50}, kKey{0, 11}, kLevel{0, 127}, kPrio
 constexpr Range kTrim{-600, 240};   // a sound's loudness match, 0.1 dB
 constexpr Range kRoot{12, 108};                      // a lane's root, a MIDI note
 constexpr Range kNote{-24, 24};                      // a step's note against the root (a sampler lane: semitones); a slice's pitch too
-constexpr Range kVel{1, 127}, kGate{1, 127}, kProb{0, 100}, kInv{0, 3}, kStrum{0, 120};
+constexpr Range kVel{1, 127}, kGate{1, 188}, kProb{0, 100}, kInv{0, 3}, kStrum{0, 120};
 constexpr Range kArpOct{1, 4}, kArpGate{5, 100};
 constexpr Range kSongRep{1, 16}, kRowTimes{1, 16}, kMidiCh{0, 16}, kMidiNote{0, 127};
 constexpr Range kClock{0, 2};                       // INT, MIDI, SYNC
@@ -141,7 +141,7 @@ struct StepCore {      // 8 bytes: the pool is cap::kGroundSteps of them
     uint8_t flags;     // StepFlag
     int8_t note;       // lim::kNote, against the lane's root (a sampler: semitones)
     uint8_t vel;       // lim::kVel
-    uint8_t gate;      // lim::kGate, in 32nds of a step
+    uint8_t gate;      // lim::kGate, read through gateLen
     uint8_t prob;      // lim::kProb, %
     int8_t micro;      // timing offset in ticks, lim::kMicro (half a step each way, C1 §1.6)
     uint8_t energy;    // bits 0..1 the lowest Energy it plays at, 2..3 the highest, 4..6 ratchet count - 1
@@ -149,6 +149,14 @@ struct StepCore {      // 8 bytes: the pool is cap::kGroundSteps of them
 };
 static_assert(sizeof(StepCore) == 8, "design-audit 05 §3.2: a step core is 8 bytes");
 static_assert(cap::kRanks <= 4 && cap::kRatchets <= 8, "the energy byte holds two 2-bit levels and a 3-bit ratchet");
+// How long a note lasts, in 32nds of a step: a gate up to 127 is that many, and from 128 each is a whole step, 4 to 64 (four bars).
+constexpr int kGatePerStep = 32, kGateWhole = 128, kGateBias = kGateWhole - kGateWhole / kGatePerStep;
+constexpr int gateLen(int gate) { return gate < kGateWhole ? gate : (gate - kGateBias) * kGatePerStep; }
+constexpr uint8_t gateOf(int len) {   // the gate nearest to a length
+    return (uint8_t)(len < lim::kGate.lo ? lim::kGate.lo : len < kGateWhole ? len
+                   : (len + kGatePerStep / 2) / kGatePerStep + kGateBias > lim::kGate.hi ? lim::kGate.hi : (len + kGatePerStep / 2) / kGatePerStep + kGateBias);
+}
+static_assert(gateLen(kGateWhole) == kGateWhole && gateLen(lim::kGate.hi) == cap::kMaxSteps * kGatePerStep, "the two halves meet, and the longest note is the longest lane");
 constexpr int energyLo(const StepCore& s) { return s.energy & 3; }
 constexpr int energyHi(const StepCore& s) { return (s.energy >> 2) & 3; }
 constexpr int ratchet(const StepCore& s) { return ((s.energy >> 4) & 7) + 1; }   // 1..cap::kRatchets hits

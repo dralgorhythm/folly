@@ -150,7 +150,7 @@ To mend one change, go to `CHANGES`, the page after the song on {{key:DECK}}. {{
 A step holds up to {{word:locks per step}} locks.
 
 ### Lanes that follow the key
-On a lane that follows the key or the chords, the lane keys are ten notes instead of steps, and the top of {{key:STEP}} says `KEYS: NOTES`. When stopped, each one is written where the cursor is, and the cursor moves on. {{ref:harmony}} explains what it means to follow.
+On a lane that follows the key or the chords, the lane keys are ten notes instead of steps, and the top of {{key:STEP}} says `KEYS: NOTES`. When stopped, each one is written where the cursor is, and the cursor moves on when you let go. For a long note, hold its key and press the right arrow: each press makes the note a step longer, up to four bars, and the left arrow takes a step off. The knobs, too, change the note you are holding. {{ref:harmony}} explains what it means to follow.
 
 ### Record a melody
 1. Pick a lane that is empty or that you can spare. Press {{key:SOUNDS}}, turn {{knob:SOUNDS/ROLE}} to `LEAD`, find a sound with {{knob:SOUNDS/SCROLL}} and press {{key:OK}}. A lead follows the key by itself, so no note is wrong. If the shelf is empty, the lane plays samples: hold {{key:SHIFT}} and turn {{knob:SOUNDS/TYPE}} to `SYNTH` first.
