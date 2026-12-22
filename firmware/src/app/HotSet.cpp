@@ -63,32 +63,37 @@ uint32_t HotSet::rolesOf(const Project& pj) {
     return m;
 }
 
-int HotSet::fill(const Project& pj, const KitAlts& alts) {
-    n_ = 0;
-    kit_ = pj.kit;
-    roles_ = rolesOf(pj);
-    filled_ = true;
+bool HotSet::step(const Project& pj, const KitAlts& alts) {
     static_assert(kRoleCount <= 32, "roles_ is a 32-bit mask");
-    for (int role = 0; role < kRoleCount; ++role) {
-        if (!((roles_ >> role) & 1u)) continue;
-        uint16_t ids[cap::kKitAlts];
-        const int k = alts.alternates(pj.kit, role, ids);
-        for (int i = 0; i < k && n_ < cap_; ++i) {
-            const core::UnitId engine = presetEngine(ids[i]);
-            int np = 0;
-            if (engine == core::kNoUnit || !engines::paramsOf(engine, &np) || !presetLoad(ids[i])) continue;
-            HotSound& h = slots_[n_];
-            makeSound(h.sound, engine, engines::paramsOf);
-            if (!applyPresetSound(engine, h.sound.params, h.sound.colour, ids[i], &h.sound.trim)) continue;
-            if (presetVoices(ids[i]) > 0) h.sound.voices = (uint8_t)presetVoices(ids[i]);
-            h.sound.preset = (int16_t)ids[i];
-            h.sound.role = (uint8_t)role;
-            h.id = ids[i];
-            h.role = (uint8_t)role;
-            ++n_;
-        }
+    if (stale(pj)) {
+        n_ = role_ = alt_ = 0;
+        kit_ = pj.kit;
+        roles_ = rolesOf(pj);
+        filled_ = true;
+        missed_ = false;
     }
-    return n_;
+    for (; role_ < kRoleCount; ++role_, alt_ = 0) {
+        if (!((roles_ >> role_) & 1u)) continue;
+        uint16_t ids[cap::kKitAlts];
+        if (alt_ >= alts.alternates(pj.kit, role_, ids)) continue;
+        if (n_ == cap_) break;
+        const uint16_t id = ids[alt_++];
+        const core::UnitId engine = presetEngine(id);
+        int np = 0;
+        HotSound& h = slots_[n_];
+        if (engine == core::kNoUnit || !engines::paramsOf(engine, &np) || !presetLoad(id)) { missed_ = true; return true; }
+        makeSound(h.sound, engine, engines::paramsOf);
+        if (!applyPresetSound(engine, h.sound.params, h.sound.colour, id, &h.sound.trim)) return true;
+        if (presetVoices(id) > 0) h.sound.voices = (uint8_t)presetVoices(id);
+        h.sound.preset = (int16_t)id;
+        h.sound.role = (uint8_t)role_;
+        h.id = id;
+        h.role = (uint8_t)role_;
+        ++n_;
+        return true;
+    }
+    role_ = kRoleCount;
+    return false;
 }
 
 }  // namespace app

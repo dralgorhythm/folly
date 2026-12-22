@@ -397,7 +397,7 @@ static void readOneFile(void* p, const char* name, uint32_t size, uint32_t) {
     else if (r == 2) ++c.ignored;
 }
 
-// The index file in pieces of 8 entries (one open and one transfer each: a file system open searches the folder).
+// The index file in pieces of 8 entries (one open for all of them: a file system open searches the folder).
 constexpr size_t kIndexChunk = 8 * kPresetIndexEntry;
 struct IndexReader {
     PresetStorage& st;
@@ -498,6 +498,7 @@ PresetOpen presetsOpen(PresetStorage& st) {
             const uint32_t crc = ~rd.crc;
             good = good && rd.get(tail, sizeof(tail), false) && crc == presetRd32(tail);
         }
+        st.endIndex();
     }
     if (good) {
         gListN = cnt;
