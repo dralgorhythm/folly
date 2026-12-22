@@ -232,6 +232,40 @@ void testLevelGlides() {
         printf("  FAIL LEVEL moves in steps\n");
     }
 }
+
+// MIX's level meters read after DUCK, so the pump shows there: a held note's meter has to fall on the kick and come back before the next.
+void testMeterPumps() {
+    static Project pj;
+    static SampleLib lib;
+    constexpr int kBeat = (int)kRate / 2 / kBlock, kPeriod = 64;   // blocks: a beat at 120 bpm; two of the note's cycles or more
+    double swing[2] = {};
+    for (const bool duck : {false, true}) {
+        scene(pj);
+        pj.sounds[kTone].colour[col::DUCK] = duck ? 1000 : 0;
+        pj.sounds[kTone].params[engines::prism::SUSTAIN] = 1000;
+        for (int i = 1; i < 16; ++i) stepAt(pj.grounds[0], kTone, i) = stepAt(pj.grounds[0], kTone, 0), stepAt(pj.grounds[0], kTone, i).flags |= kStepOn;   // a note on every step: no gap to fall into
+        const auto inst = std::make_unique<audio::Instrument>();
+        Transport tp;
+        inst->init(kRate, pj, tp, lib);
+        tp.playing = 1;
+        tp.playGen = 1;
+        float l[kBlock], r[kBlock], low = 1e9f, high = 0.0f;
+        for (int b = 0; b < 3 * kBeat; ++b) {
+            inst->beginBlock();
+            inst->render(l, r, kBlock);
+            const float at = inst->laneLevel(kTone);
+            if (b < kBeat + kPeriod) continue;   // the first beat: the notes and the meter start
+            low = std::min(low, at);
+            high = std::max(high, at);
+        }
+        swing[duck] = 20 * log10((high + 1e-9) / (low + 1e-9));
+    }
+    printf("meter: a ducked lane swings %.1f dB a beat, %.1f dB without DUCK\n", swing[1], swing[0]);
+    ++checks;
+    if (swing[1] > swing[0] + 4.0) return;   // (the meter falls 20 dB in 0.3 s and the pump lets go sooner, so it shows about 6 dB of a full one)
+    ++failures;
+    printf("  FAIL MIX's meter does not show DUCK's pump\n");
+}
 }  // namespace
 
 int audibleFailures() {
@@ -244,6 +278,7 @@ int audibleFailures() {
     testLevelGlides();
     testFx();
     testKickLocksItsPump();
+    testMeterPumps();
     printf("audible: %d of %d settings change the sound\n", checks - failures, checks);
     return failures;
 }
