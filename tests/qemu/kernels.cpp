@@ -1104,6 +1104,29 @@ void moverLanesRun(bool glide) {
         moverHost.block(l, moverLane[l], &engines::drum::kDesc, moverIn, 7, moverSum);
     }
 }
+// mover.colour: what movers on FILTER, LEVEL and PAN add to the sound (EngineLanes::move): ten lanes' sums through a COLOUR at rest, each swept, faded and
+// panned at once, so each runs a filter that only its mover opened.
+audio::EngineLanes* swayLanes;
+int16_t swayColour[engines::colour::kParams];
+void swayPrepare() {
+    static audio::VoicePool pool;
+    pool.init(cap::kVoices);
+    if (!swayLanes) swayLanes = new audio::EngineLanes;
+    swayLanes->init(kRate, &pool, nullptr, nullptr);
+    swayLanes->faderOutside(true);
+    for (int i = 0; i < engines::colour::kParams; ++i) swayColour[i] = engines::colour::kParamDefs[i].def;
+    for (int l = 0; l < app::kLanes; ++l) swayLanes->bind(l, core::kNoUnit, nullptr, swayColour, 1, 1);
+    moverBlock = 0;
+}
+void swayRun(float depth) {
+    const int at = (int)(moverBlock++ % 200);
+    const float w = depth * 0.01f * (float)(at < 100 ? at - 50 : 150 - at);   // count-ok: a slow triangle
+    for (int l = 0; l < app::kLanes; ++l) {
+        swayLanes->setGain(l, 1.0f);
+        swayLanes->move(l, w, 0.5f * w, 0.5f - w);
+        for (int i = 0; i < kBlock; i += audio::EngineLanes::kSeg) swayLanes->renderInput(l, inL + i, inL + i, outL + i, outR + i, audio::EngineLanes::kSeg);
+    }
+}
 struct Kernel {
     const char* name;
     void (*prepare)();
@@ -1237,6 +1260,7 @@ const Kernel kKernels[] = {
     {"mover.waves", moversPrepare, moversRun},
     {"mover.lanes", moverLanesPrepare, [] { moverLanesRun(false); }},
     {"mover.glide", moverLanesPrepare, [] { moverLanesRun(true); }},
+    {"mover.colour", swayPrepare, [] { swayRun(0.4f); }},
     {"song.land", [] { landPrepare(false); }, [] { app::songswap::first(landA, landB, 0, false); }, 8, true, 0},
     {"song.land.most", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true); }, 8, true, 0},
     {"stress.song", songPrepare, songBlock, kSongKitRuns, true, kSongKitFrom},   // (last: an instrument more than the rows above leave room for)

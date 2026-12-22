@@ -563,6 +563,82 @@ int main() {
             if (id == core::unit::Drum) CHECK(one(-1, 100) != one(-1, 0));   // DRUM: an unpitched hit moves too
         }
     }
+    {   // movers on FILTER, LEVEL and PAN (W100): they reach the sound, step nowhere, and leave it as it was, sample for sample
+        struct Move { float filter, level, pan; };
+        struct Two { std::vector<float> l, r; };
+        const auto swing = [&](int filter, int pan, const auto& moveAt, int turnPanAt = -1) {
+            audio::VoicePool pool;
+            pool.init(cap::kVoices);
+            audio::EngineLanes h;
+            h.init(kSr, &pool, nullptr, nullptr);
+            h.faderOutside(true);
+            Values v = poly;
+            v.engine[0] = 1000;
+            v.colour[colour::FILTER] = (int16_t)filter;
+            v.colour[colour::PAN] = (int16_t)pan;
+            h.bind(0, &fake::kDesc, v.engine, v.colour, 1, 1);
+            h.start(0, hit(0, 127));
+            Two out;
+            for (int b = 0; b < 300; ++b) {
+                if (b == turnPanAt) { v.colour[colour::PAN] = 400; h.recolour(0, v.colour, 1u << colour::PAN); }
+                const Move m = moveAt(b);
+                h.move(0, m.filter, m.level, m.pan);
+                for (int k = 0; k < 2; ++k) {
+                    float l[16] = {}, r[16] = {};
+                    h.render(0, l, r, 16);
+                    out.l.insert(out.l.end(), l, l + 16);
+                    out.r.insert(out.r.end(), r, r + 16);
+                }
+            }
+            return out;
+        };
+        const auto worst = [](const std::vector<float>& x) {
+            float w = 0;
+            for (size_t i = 200; i + 1 < x.size(); ++i) w = std::fmax(w, std::fabs(x[i + 1] - 2.0f * x[i] + x[i - 1]));
+            return w;
+        };
+        const auto peak = [](const std::vector<float>& x, int fromBlock, int toBlock) {
+            float w = 0;
+            for (int i = fromBlock * 32; i < toBlock * 32; ++i) w = std::fmax(w, std::fabs(x[(size_t)i]));
+            return w;
+        };
+        const auto rest = [](int) { return Move{0, 0, 0}; };
+        for (int filter : {0, -200, 300})
+            for (int pan : {0, -600, 1000}) {
+                const Two still = swing(filter, pan, rest);
+                for (int target = 0; target < 3; ++target)
+                    for (int square = 0; square < 2; ++square) {   // blocks 60 to 160: a square's edges are the hardest thing a mover does
+                        const Two y = swing(filter, pan, [&](int b) {
+                            if (b < 60 || b >= 160) return Move{0, 0, 0};
+                            const float w = square ? (b / 20 % 2 ? 1.0f : -1.0f) : std::sin((float)(b - 60) * 0.1f);
+                            return Move{target == 0 ? w : 0, target == 1 ? w : 0, target == 2 ? w : 0};
+                        });
+                        const float a = std::fmax(worst(y.l), worst(y.r)), b = std::fmax(worst(still.l), worst(still.r));
+                        if (a > b + 0.03f) std::printf("  filter %d pan %d target %d square %d: a step of %.3f (still %.3f)\n", filter, pan, target, square, (double)a, (double)b);
+                        CHECK(a <= b + 0.03f);
+                        CHECK(y.l != still.l || y.r != still.r);
+                        bool same = true;   // home again: from block 260 the lane is the one no mover touched (a filter's ringing long gone)
+                        for (size_t i = 260 * 32; i < y.l.size(); ++i) same = same && std::fabs(y.l[i] - still.l[i]) < 1e-5f && std::fabs(y.r[i] - still.r[i]) < 1e-5f;
+                        CHECK(same);
+                    }
+            }
+        const Two still = swing(0, 0, rest);
+        const Two shut = swing(0, 0, [](int b) { return Move{b < 60 ? 0.0f : -1.0f, 0, 0}; });   // FILTER at 0 has no filter: the mover opens one, and shuts it to 625 Hz
+        const Two quiet = swing(0, 0, [](int b) { return Move{0, b < 60 ? 0.0f : -1.0f, 0}; });
+        const Two loud = swing(0, 0, [](int b) { return Move{0, b < 60 ? 0.0f : 1.0f, 0}; });
+        const Two left = swing(0, 0, [](int b) { return Move{0, 0, b < 60 ? 0.0f : -1.0f}; });
+        const Two back = swing(0, 1000, [](int b) { return Move{0, 0, b < 60 ? 0.0f : -1.0f}; });   // from hard right, back to the centre: both sides whole
+        const float at = peak(still.l, 100, 120);
+        CHECK(peak(shut.l, 100, 120) < 0.95f * at);
+        CHECK(peak(quiet.l, 100, 120) == 0.0f);
+        CHECK(std::fabs(peak(loud.l, 100, 120) - 2.0f * at) < 0.01f * at);
+        CHECK(peak(left.r, 100, 120) == 0.0f && std::fabs(peak(left.l, 100, 120) - at) < 0.01f * at);
+        CHECK(std::fabs(peak(back.l, 100, 120) - at) < 0.01f * at && std::fabs(peak(back.r, 100, 120) - at) < 0.01f * at);
+        // the knob turned while a mover holds PAN: the sound follows both
+        const Two turned = swing(0, 0, [](int b) { return Move{0, 0, b < 60 || b >= 160 ? 0.0f : 0.2f}; }, 100);
+        CHECK(std::fabs(peak(turned.l, 120, 140) - 0.4f * peak(still.l, 120, 140)) < 0.01f * at);
+        CHECK(std::fabs(peak(turned.l, 200, 220) - 0.6f * peak(still.l, 200, 220)) < 0.01f * at);
+    }
     std::printf("%d checks, %d failed\n", gChecks, gFail);
     return gFail ? 1 : 0;
 }
