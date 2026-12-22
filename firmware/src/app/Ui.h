@@ -366,6 +366,7 @@ class Ui : public Panel, public ViewSource {
     int groundNow() const { return tp_.pat < kGrounds ? tp_.pat : 0; }
     int8_t morphWant_ = -1;     // the pedal's last word, not acted on yet (-1: none)
     void morphTo(int cc);
+    void stepWritten(const StepCore& st);   // a hand put a step on or off: says so when the lane plays something else and it will not be heard
     void noteKey(int key);
     void throwSet(int lane, int slot, bool on);
     uint32_t laneDownAt_ = 0;
