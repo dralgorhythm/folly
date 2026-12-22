@@ -691,8 +691,9 @@ static void testOldFile() {
     }
     ok(!f.empty() && load(f, b), "the pre-H02 file loads");
     makeTypical(a);
-    a.fx.comp[3] = 85; a.fx.comp[4] = 75; a.fx.comp[5] = 16;   // (the ATTACK, RELEASE and MAKEUP it was saved with: 10 ms, 150 ms, 3 dB)
-    ok(!memcmp(&a, &b, sizeof(a)), "... as today's typical project, byte for byte");
+    ok(!memcmp(&a, &b, sizeof(a)), "... as today's typical project, byte for byte (its COMP was off, so it has today's ATTACK, RELEASE and MAKEUP)");
+    a.fx.comp[0] = 1; a.fx.comp[3] = 85; a.fx.comp[4] = 75; a.fx.comp[5] = 32;
+    ok(load(save(a), c) && !memcmp(&a, &c, sizeof(a)), "a song saved with COMP on keeps its own");
     bool drone = true, free = true;
     for (const Ground& g : b.grounds) {
         drone = drone && g.prog.length == 1 && g.prog.slots[0].degree == 0 && g.prog.rate == 1 && g.prog.advance == ADV_BAR && !g.prog.wander && !g.prog.turnaround;
