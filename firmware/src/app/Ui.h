@@ -172,6 +172,7 @@ class Ui : public Panel, public ViewSource {
     int lockIdx() const { return ps.lockIdx; }
     // At start-up, before the first tick: the project in memory came from `at` (the work kept at the last stop, or the demo).
     void startedOn(const WorkPlace& at);
+    void cardNews(Toast why);   // no card, one that was pulled, one that cannot be read or written: at the start, or when it happens
     int slot() const { return slot_; }
     int nameCursor() const { return projectMode_.names() ? projectMode_.nameCursor() : -1; }   // PROJECTS: the place in the loaded song's name (-1: another row)
     int loadedSlot() const { return (int)undo_.beside.slot; }
@@ -446,6 +447,7 @@ class Ui : public Panel, public ViewSource {
     bool unsaved_ = false, unsavedDue_ = false;
     void keepWork(uint32_t now);
     bool keepDue_ = false, keepFailed_ = false, keptEdited_ = false;
+    Toast cardSaid_ = Toast::None;   // the last cardNews()
     uint32_t keepAt_ = 0, keptMark_ = 0;   // the last input; projectMark as last kept
     int keptSlot_ = kNoSlot;
     void keepPlaying(uint32_t now);

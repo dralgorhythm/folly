@@ -1,6 +1,7 @@
 #pragma once
 #include <math.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 // Small versions of library routines that this firmware calls rarely, with the same results: newlib's are written for speed or for the whole
@@ -48,5 +49,9 @@ inline int reduce(float x, float* rest) {
     rest[1] = (float)(r - (double)rest[0]);
     return k;
 }
+
+// A 64-bit integer as a double, by the FPU: both halves are exact, so the one addition rounds once, like the library's software routine.
+inline double wide(uint32_t hi, uint32_t lo) { return (double)hi * 4294967296.0 + (double)lo; }
+inline double wide(int32_t hi, uint32_t lo) { return (double)hi * 4294967296.0 + (double)lo; }
 
 }  // namespace board::small

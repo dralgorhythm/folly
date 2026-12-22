@@ -64,6 +64,12 @@ foreach(_isr ${DBOY_ISR_APP})
     list(REMOVE_ITEM _cold ${CMAKE_CURRENT_SOURCE_DIR}/src/app/${_isr})
 endforeach()
 set_property(SOURCE ${_cold} ${HAL_SRCS} ${PLAT_SRCS} ${FATFS_SRCS} APPEND PROPERTY COMPILE_OPTIONS -Os)
+# What only thinks (menus, pages, view-models, files, drivers) also drops passes that trade size for speed: DBOY_TIGHT.
+# What the interrupt calls (the app/ files named here), moves pixels (gfx/'s own files, the scenes, the worlds, the LCD) or feeds the sampler does not.
+set(DBOY_TIGHT -fno-schedule-insns2 -fno-tree-loop-im -fno-move-loop-invariants)
+set(_tight ${_cold} ${HAL_SRCS} ${PLAT_SRCS} ${FATFS_SRCS})
+list(FILTER _tight EXCLUDE REGEX "src/app/(CostBridge|FxParams|Looper|Model|Params|SampleLib)\\.cpp|src/gfx/[A-Za-z]+\\.cpp|src/gfx/scenes/|src/worlds/|Lcd|SampleFeed")
+set_property(SOURCE ${_tight} APPEND PROPERTY COMPILE_OPTIONS ${DBOY_TIGHT})
 
 # itcm_functions.ld (tools/gen_itcm.py) is INCLUDEd by the linker script: relink when it changes.
 add_executable(dboy_cathode.elf ${APP_SRCS} ${DSP_FX_SRCS} ${PLAT_SRCS} ${HAL_SRCS} ${FATFS_SRCS} ${PLAT}/Startup/startup_stm32h723zgtx.s)

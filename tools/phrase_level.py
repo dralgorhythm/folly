@@ -9,6 +9,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BENCH = os.environ.get("CARD_KIT", os.path.join(REPO, "tests", "build", "card_kit"))
 BANKS = os.path.join(REPO, "content", "data", "banks", "BANKS.NPK")
 LANES = 10   # core/Capacity.h: sounds the bench takes at a time
+SAME = 0.1   # dB between lanes: over it, the sound has chance in it
 
 
 def bench(lines):
@@ -19,22 +20,39 @@ def bench(lines):
     return r.stdout, r.stderr.strip() if r.returncode else ""
 
 
-def measure(sounds, takes=1):
-    """{tag: LUFS} of sounds: dicts of tag, unit, role (a number of app/Roles.h), voices, trim (0.1 dB), values, colour, and files (what it
-    plays: [(lasting name, path)], the first one its sample) with set (its sampler pages' knobs: {"PAGE\\tKNOB": word})."""
-    if takes > 1:   # a sound with chance in it plays otherwise on every lane: the median of that many lanes
-        all_takes = measure([dict(s, tag=(s["tag"], t)) for t in range(takes) for s in sounds[t % len(sounds):] + sounds[:t % len(sounds)]])
-        return {s["tag"]: statistics.median(all_takes[s["tag"], t] for t in range(takes)) for s in sounds}
+def level(sounds):
+    """{tag: LUFS} of sounds, the same whatever list they come in. The dice are a lane's, so a sound with chance in it is up to 5 dB louder on one
+    lane than on another: three lanes tell which those are, and the level of one is the middle of all ten. The rest play alike everywhere."""
+    first = [measure(sounds, shift) for shift in range(3)]
+    seen = {s["tag"]: [m[s["tag"]] for m in first] for s in sounds}
+    dicey = [s for s in sounds if max(seen[s["tag"]]) - min(seen[s["tag"]]) > SAME]
+    for shift in range(3, LANES) if dicey else ():
+        for t, v in measure(dicey, shift, {s["tag"]: i for i, s in enumerate(sounds)}).items():
+            seen[t].append(v)
+    return {t: statistics.median(v) for t, v in seen.items()}
+
+
+def measure(sounds, shift=0, place=None):
+    """{tag: LUFS} of sounds, each on one lane, `shift` lanes on from its place in the list (or from place[tag]): dicts of tag, unit, role (a number
+    of app/Roles.h), voices, trim (0.1 dB), values, colour, and files (what it plays: [(lasting name, path)], the first one its sample) with
+    set (its sampler pages' knobs: {"PAGE\\tKNOB": word})."""
+    kits = []   # {lane: sound}
+    for i, s in enumerate(sounds):
+        lane = ((place[s["tag"]] if place else i) + shift) % LANES
+        k = next((k for k in kits if lane not in k), None)
+        if k is None:
+            kits.append(k := {})
+        k[lane] = s
+    kits = [dict(sorted(k.items())) for k in kits]   # (the bench says each lane's level in order)
 
     def kit(part):
-        files = sorted({f for s in part for f in s.get("files", [])})
+        files = sorted({f for s in part.values() for f in s.get("files", [])})
         out = ["kit BENCH"] + ["file %s\t%s" % f for f in files]
-        for lane, s in enumerate(part):
+        for lane, s in part.items():
             out.append("sound %d %d %d %d %d" % (lane, s["unit"], s["role"], s.get("voices", 1), s.get("trim", 0)))
             out += ["p %d %d" % (i, v) for i, v in enumerate(s.get("values") or [])] + ["c %d %d" % (i, v) for i, v in enumerate(s["colour"])]
             out += ["s %s\t%s" % x for x in s.get("set", {}).items()] + (["sample " + s["files"][0][0]] if s.get("files") else [])
         return out + ["level"]
-    kits = [sounds[i:i + LANES] for i in range(0, len(sounds), LANES)]
     jobs = max(1, min(os.cpu_count() or 1, len(kits)))
     head = ["banks " + BANKS] if os.path.exists(BANKS) else []
 
@@ -46,6 +64,6 @@ def measure(sounds, takes=1):
     res = {}
     with ThreadPoolExecutor(jobs) as pool:
         for k, levels in enumerate(pool.map(go, range(jobs))):
-            for s, v in zip([s for part in kits[k::jobs] for s in part], levels, strict=True):
+            for s, v in zip([s for part in kits[k::jobs] for s in part.values()], levels, strict=True):
                 res[s["tag"]] = v
     return res

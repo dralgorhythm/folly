@@ -181,6 +181,7 @@ static void cardStartedAgain() {
     if (cardBanks) cardBanks->retry();
     gHot.cardBack();
     ui->refreshCard();   // (it may be another card: PROJECTS shows what this one holds)
+    ui->cardNews(app::Toast::None);
 }
 
 // One piece of the song being kept while it plays (Card::beginKeep)
@@ -355,6 +356,7 @@ int main() {
     ui->readControllers();
     if (!board::crashSparesSong(gCrash)) ui->say(app::Toast::CrashDemo);
     else if (gCrash.kind != board::Crash::None && work == board::Card::Work::Loaded) ui->say(app::Toast::CrashSongBack);
+    else if (const app::Toast wrong = board::card.problem(); wrong != app::Toast::None) ui->cardNews(wrong);
     else if (work == board::Card::Work::Damaged) ui->say(app::Toast::WorkUnreadable);
     else if (work == board::Card::Work::Loaded && workMissing) ui->say(app::Toast::SamplesMissing, workMissing);
     else if (work == board::Card::Work::Loaded) ui->say(app::Toast::Resumed, project->name);
@@ -451,6 +453,7 @@ int main() {
         dac.tick(now);
 #endif
         if (board::card.poll()) cardStartedAgain();
+        if (const app::Toast n = board::card.news(); n != app::Toast::None) ui->cardNews(n);
         if (app::presetLibraryOpen() && !board::card.mounted()) app::presetsForget();   // pulled: nothing to offer any more
         {   // a keyboard that sets the chord (app/ChordKeys.h): HARMONY held, its notes are chords on every channel
             app::NoteSet down;

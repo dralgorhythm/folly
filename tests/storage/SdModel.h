@@ -17,15 +17,17 @@ struct Faults {
     int evictPercent = 25;         // of the dirty lines, how many fall out of the cache during a transfer
     int programmingPolls = 3;      // status polls for which the card is still programming after a write
     bool directAll = false;        // every aligned buffer goes direct (the firmware decides by address; the host cannot)
-    // cut the power after this many sectors have landed (<0: never); the next sector lands torn at a random byte if `torn`
+    // cut the power after this many sectors have landed (<0: never); the next sector lands torn at a random word if `torn`, at a random byte with `tornInWord`
     long cutAfterSectors = -1;
     bool torn = false;
+    bool tornInWord = false;   // (half a file-table entry: no card is known to do it, and the card check then refuses writes)
     int lostOnCut = 0;             // sectors the card had acknowledged but not committed when the power went: they revert
     long transferFails = -1;       // the n-th transfer from now fails with a CRC error, once
     long transferHangs = -1;       // the n-th transfer from now never completes unless aborted; it lands late if it is not
     long writeRejected = -1;       // the n-th write from now is refused: no data lands and R1 says so at the next status poll
     long stopFails = -1;           // the n-th write from now fails at its stop command, after the data has gone
     long statusStuck = -1;         // the card never leaves programming, from the n-th write from now
+    bool noAnswer = false;         // the card does not start: half way in, or dead
     // a build that forgot its cache maintenance: the regression the model has to catch
     bool noClean = false, noInvalidateBefore = false, noInvalidateAfter = false;
 };
@@ -41,6 +43,7 @@ struct Stats {
 extern Stats stats;
 
 void open(uint32_t sectors);       // an empty card, everything reset
+void openSparse(uint32_t sectors); // the same at the size of a real card: only what is written takes memory. copy(), restore() and same() are not for it
 uint8_t* image();                  // to write to: the next restore() copies everything back. To read, view()
 const uint8_t* view();
 uint32_t sectors();
@@ -54,6 +57,7 @@ void saveImage(const char* path);
 struct Image { std::vector<uint8_t> bytes; long id = 0; };
 Image copy();
 void restore(const Image& to);
+const std::vector<uint32_t>& order();   // the sectors written since the last copy or restore, in order
 bool same(const Image& as);        // the whole card, byte by byte
 
 // A blank FAT32 volume on the card, in a partition, the way a card is sold. Nothing of FatFs is used for it.
