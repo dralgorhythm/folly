@@ -1216,6 +1216,7 @@ DBOY_COLD void Sequencer::songLand(core::Tick t) {
     const int to = s.ground < kGrounds ? s.ground : 0;
     s.left = tp_.pat;
     const bool row = s.row;
+    s.matches(pj_.loud, s.other->loud);
     songswap::first(pj_, *s.other, to, row);
     pj_.idle = 0;   // (which sounds nothing plays was the other song's answer: none is skipped until the main loop has looked again)
     tp_.cards.rebase(pj_);
