@@ -8143,7 +8143,7 @@ static void testSecondEvening() {
 static void testNameWaits() {
     Rig r;
     const auto open = [&] { if (r.ui->mode() == Mode::ProjectM) r.key(Key::File); r.key(Key::File); };
-    const auto row = [&](int to) { r.turn(4, to - r.ui->slot()); };
+    const auto row = [&](int to) { toRow(*r.ui, to); };
     open(); row(kNewRow);
     ok(r.val(0) == "-", "a new song that is not in: its name is not yours to change: " + r.val(0));
     r.key(Key::Ok); open(); row(kNewRow); ok(r.val(0) == "SAVE FIRST" && r.val(1) == "SAVE FIRST", "loaded, it wants a save first: " + r.val(0));
