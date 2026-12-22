@@ -1,6 +1,7 @@
 // The harmony core in app/Theory.h (design section 14): degrees, diatonic chords, names that agree with tonal.js (the fixture is
 // generated from it by tools/gen_theory.mjs), chord tones and voice leading.
 #include <string.h>
+#include <string>
 
 #include <string>
 
@@ -91,6 +92,21 @@ static void testChords() {
     ok(diatonicChord(minor, 3, kTriad, iv) == 3 && iv[0] == 0 && iv[1] == 3 && iv[2] == 7, "minor iv is minor");
     ok(diatonicChord(minor, 6, kSeventh, iv) == 4 && iv[1] == 4 && iv[3] == 10, "minor VII7 is dominant");
     ok(diatonicChord(minor, 0, kNinth, iv) == 5 && iv[4] == 14, "the ninth sits above the octave");
+    // STACK at NINTH: no minor chord keeps a semitone against its root, in any scale; NINTH b9 is the scale's own stack
+    ok(stackedChord(minor, 4, STACK_NINTH, iv) == 5 && iv[4] == 17 && std::string(kChordTypes[chordType(iv, 5)].symbol) == "m7add11", "minor Vm7 takes the eleventh");
+    ok(stackedChord(minor, 1, STACK_NINTH, iv) == 5 && iv[4] == 12 && std::string(kChordTypes[chordType(iv, 5)].symbol) == "m7b5", "minor IIm7b5 takes its root again");
+    ok(stackedChord(minor, 4, STACK_FLAT_NINTH, iv) == 5 && iv[4] == 13, "NINTH b9 keeps it");
+    for (int s = 0; s < kScaleCount; ++s)
+        for (int d = 0; d < scaleSteps(s); ++d)
+            for (int k = 0; k < kStacks; ++k) {
+                int in[kMaxChordNotes] = {}, own[kMaxChordNotes] = {};
+                const int n = stackedChord(s, d, k, in);
+                ok(n == diatonicChord(s, d, stackNotes(k), own), "as many notes as the scale's");
+                const bool clash = n == 5 && own[1] == 3 && own[4] == 13;
+                if (k == STACK_NINTH && clash) ok(in[4] != 13 && in[4] > in[3], "a flat ninth on a minor chord goes, and the chord still rises");
+                else ok(!memcmp(in, own, sizeof in), "every other chord is the scale's own");
+                for (int i = 0; i < n && scaleSteps(s) != 12; ++i) ok(scaleHas(s, mod(degreeNote(0, s, d) + in[i], 12)), "and every note is in the key");
+            }
     ok(diatonicChord(minor, 7, kTriad, iv) == 3 && iv[1] == 3, "degree 7 is degree 0 again");
     ok(diatonicChord(minor, 0, 99, iv) == kMaxChordNotes && diatonicChord(minor, 0, 0, iv) == kTriad, "notes clamped");
     int off[kMaxChordNotes] = {}, maj[kMaxChordNotes] = {};

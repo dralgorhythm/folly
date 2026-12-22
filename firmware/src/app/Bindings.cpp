@@ -105,7 +105,7 @@ const char* energyName(int level) {
 static void showEnergy(const BindCtx&, int v, Cell& c) { c.value.add(energyName(v)); }
 static void showTempRelease(const BindCtx&, int v, Cell& c) { c.value.add(v == TEMP_GLIDE ? "GLIDE" : "PUNCH"); }
 static void showTempLand(const BindCtx&, int v, Cell& c) { c.value.add(v == TEMP_LAND_BAR ? "BAR" : v == TEMP_LAND_BEAT ? "BEAT" : "16TH"); }
-static void showStack(const BindCtx&, int v, Cell& c) { static const char* const k[] = {"TRIAD", "SEVENTH", "NINTH"}; c.value.add(k[v]); }
+static void showStack(const BindCtx&, int v, Cell& c) { static const char* const k[] = {"TRIAD", "SEVENTH", "NINTH", "NINTH b9"}; c.value.add(k[v]); }
 static void showSpread(const BindCtx&, int v, Cell& c) { static const char* const k[] = {"CLOSE", "OPEN", "WIDE"}; c.value.add(k[v]); }
 static void showRate(const BindCtx&, int v, Cell& c) { c.value.num(v).add(v == 1 ? " BAR" : " BARS"); }
 static void showLength(const BindCtx&, int v, Cell& c) { c.value.num(v).add(v == 1 ? " CHORD" : " CHORDS"); }
