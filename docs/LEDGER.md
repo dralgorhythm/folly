@@ -83,7 +83,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | SAMPLER sample | 24 | a train crosses in front of the sample's rocks, its smoke behind it (gfx/scenes/SaltFlat) |
 | SAMPLER filter | 5 | the lamp is thrown to the kite and falls back; the curve stays |
 | SOURCE world | 33 | the world's small face on the lane that plays it, and the lane's last pass |
-| SONG roll | 44 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
+| SONG roll | 45 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | LISTEN meters | 29 | four needles swinging the whole of their reach, and what each listens to moving under it |
 | HARMONY keys | 96 | nothing moves inside a bar; at a bar line with a new chord the pad, two panels and the keys do, once (mean 1) |
 | WORLD ringing | 25 | S03 Bell Tower: a row slides the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the lead itself is static |

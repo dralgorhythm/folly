@@ -10,13 +10,15 @@ namespace app {
 // CLEAR takes it out. Bottom row, on the picked slot's Ground: BARS (its length; while it plays, the wrap
 // stays a bar line and no step is erased) and TEMPO, SONG or OWN (OWN: the Ground keeps the tempo and swing heard now as its own, and HOME's
 // TEMPO and SWING then turn that Ground only; SONG: it follows the project again). Stopped, DECK held and a lane key types that Ground into the slot and moves on (Ui::rowKey). PLAY pressed here
-// plays the row from the slot under the cursor (Ui::start). The fourth knob picks a Starter and SHIFT + OK deals it onto the slot's Ground
+// plays the row from the slot under the cursor, or from the first slot typed if no other was picked since (Ui::start). The fourth knob picks a Starter and SHIFT + OK deals it onto the slot's Ground
 // (app/Starters.h dealStarter without the kit: the Ground only; the sounds, the hand, the key and the scale stay).
+// CHANGES, the face after it, is the same page with BARS and TEMPO given over to one of the slot's changes: CHANGE picks it (first to last; all
+// the way left: none), WHEN moves it, a step a click, and CLEAR takes it out and never the slot (app/RowEdit.h).
 // The last knob picks a Round and SHIFT + PRINT deals it: the whole song, shuffled (app/Round.h). Stopped only; UNDO brings the old song back.
 // gfx/pages/Row.cpp draws it as a paper roll, a punched sheet a slot.
 class RowMode final : public ModeController {
    public:
-    enum Tag : int16_t { SlotGround = B::Mode, SlotTimes, RowLoop, StarterPick, RoundPick, GroundBars, GroundPace, SlotKit };
+    enum Tag : int16_t { SlotGround = B::Mode, SlotTimes, RowLoop, StarterPick, RoundPick, GroundBars, GroundPace, ChangePick, ChangeWhen, SlotKit };
 
     explicit RowMode(Panel& p) : p_(p) {}
 
@@ -28,7 +30,11 @@ class RowMode final : public ModeController {
     int round() const;              // the Round the song is, as it was dealt; 0: it is none, or has been edited since
 
     int cursor() const;             // the slot picked, inside the row (0 for an empty row)
-    int writeGround(int ground);    // the slot under the cursor plays `ground` (an empty row, or the cursor past its end: a new slot), and the cursor moves on; the slot written, -1: the song is full
+    int change() const;             // the change picked in it, an index of Project::rowEvents; -1 none
+    int playSlot() const;           // the slot PLAY starts the song on
+    int playFrom();                 // PLAY: that slot, and the cursor goes there
+    void showChanges(bool on);      // the face: CHANGES, or SONG
+    int writeGround(int ground);    // which slot it wrote, -1 none (the song is full): the slot under the cursor plays `ground` (an empty row, or the cursor past its end: a new slot), and the cursor moves on
 
    private:
     bool insert(int at, const RowSlot& as);
@@ -37,6 +43,10 @@ class RowMode final : public ModeController {
     void dealRound();   // SHIFT + PRINT
     Panel& p_;
     uint8_t cursor_ = 0;
+    int8_t typed_ = -1;       // the first slot typed since a slot was picked by hand or the song was played; -1 none
+    bool changes_ = false;
+    uint16_t pick_ = 0;       // which of the slot's changes, from 1; 0 none. Counted in slot pickSlot_: on another slot there is none
+    uint8_t pickSlot_ = 0;
     uint8_t starter_ = 0;   // the Starter under the STARTER knob (app/Starters.h kStarters)
     uint8_t round_ = 1;     // the Round under the ROUND knob
     uint8_t dealt_ = 0;     // the last one dealt, and the song it made (app::rowMark)
