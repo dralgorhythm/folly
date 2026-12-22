@@ -97,10 +97,43 @@ static void chordLabels(const Project& pj, int scale, int degree, int stack, Str
     chordName(name, degreeNote(pj.key, scale, degree), type);
 }
 
+// The keyboard HARMONY draws its chords on: four octaves from a C, counted in semitones from the second one.
+constexpr uint32_t kSounding = 0x5cb8b0;   // what sounds, on the pads, the roll and the keys: apart from the cream keys and BORROW's amber
+constexpr int kKeysLo = -12, kKeys = 48, kWhiteW = 32;
+
+// A chord's notes there, voiced as SPREAD does; the root is in the second octave, a wide bass in the first.
+static int chordKeys(const Project& pj, const Progression& pg, int scale, int degree, int* out) {
+    int iv[kMaxChordNotes];
+    const int n = diatonicChord(scale, degree, kTriad + pg.stack, iv), root = mod(degreeNote(pj.key, scale, degree), 12);
+    for (int k = 0; k < n; ++k) out[k] = root + iv[k];
+    spreadVoicing(out, n, pg.spread);
+    return n;
+}
+
+static void drawKeys(Canvas& cv, const Project& pj, const int* notes, int n, uint32_t lit, int x, int y, int h) {
+    static constexpr int8_t kWhite7[12] = {0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6}, kBlackAt[12] = {0, 1, 0, 2, 0, 0, 4, 0, 5, 0, 6, 0};   // count-ok: an octave's keys
+    auto pressed = [&](int k) { for (int i = 0; i < n; ++i) if (notes[i] == k + kKeysLo) return true; return false; };
+    auto inKey = [&](int k) { return scaleHas(pj.scale, mod(k - pj.key, 12)); };
+    for (int black = 0; black < 2; ++black)   // the black keys lie over the white ones
+        for (int k = 0; k < kKeys; ++k) {
+            const int o = k / 12, pc = k % 12;
+            if ((kWhite7[pc] < 0) != (black == 1)) continue;
+            const bool on = pressed(k);
+            const int down = on ? 5 : 0;   // a pressed key sinks
+            const int w = black ? 20 : kWhiteW - 2, kh = black ? h * 3 / 5 : h;
+            const int kx = x + (o * 7 + (black ? kBlackAt[pc] : kWhite7[pc])) * kWhiteW - (black ? w / 2 + 1 : 0);
+            cv.fill(kx, y + down, w, kh - down, on ? lit : black ? kCardInk : kCardStock, 255, 3);
+            if (!on) cv.fill(kx, y + kh - 6, w, 6, black ? 0x0b0907 : kCardShade, 255, 3);
+            if (inKey(k)) art::disc(cv, kx + w / 2, y + kh - 16, 3, on ? kDark : kCardLine);
+        }
+}
+
 // HARMONY (H04a, design 14.5): INFO's face one. The scale's seven chords in a row, the one sounding lit and the one dealt for the next bar line
-// outlined; under them the Ground's progression, a box per slot: the slot cursor outlined, a BORROW slot tinted, the slot sounding filled.
+// outlined. Under them the Ground's progression as a piano roll, a panel per slot with its chord's notes at their heights: the slot
+// cursor outlined, a BORROW slot's notes amber, the slot sounding lit. At the foot a keyboard, its dots the key's notes, holding down the
+// chord that sounds (stopped: the picked slot's), voiced as SPREAD voices it.
 static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
-    constexpr int kDegrees = lim::kChordDegree.hi + 1;
+    constexpr int kDegrees = lim::kChordDegree.hi + 1, kX = 32, kW = 896;
     const Project& pj = ui.project();
     const Progression& pg = ui.pattern().prog;
     const Transport& tp = ui.transport();
@@ -111,39 +144,55 @@ static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
     t.add(GLYPH_DOT).num(len).add(len == 1 ? " CHORD" : " CHORDS");
     if (pg.advance == ADV_WORLD) t.add(GLYPH_DOT "A WORLD MOVES THEM");
     else t.add(GLYPH_DOT "EVERY ").num(pg.rate).add(pg.rate == 1 ? " BAR" : " BARS");
-    cv.text(F::kDisplay600_16, 32, 102, "CHORDS", kDim, Align::Left, kLs04);
+    cv.text(F::kDisplay600_16, kX, 102, "CHORDS", kDim, Align::Left, kLs04);
     cv.text(F::kMono400_16, 224, 101, t.c_str(), kInk);
     // the scale's seven chords
-    const int tw = 120, tg = 8, ty = 136, th = 92;
+    constexpr int tw = 120, tg = 8, ty = 128, th = 50;
     for (int d = 0; d < kDegrees; ++d) {
         Str<12> roman, name;
         chordLabels(pj, pj.scale, d, pg.stack, roman, name);
-        const int x = 32 + d * (tw + tg);
+        const int x = kX + d * (tw + tg);
         const bool lit = live && !(tp.chordFlags & kChordBorrow) && tp.chordDegree == d;
         const bool next = live && !(tp.queuedFlags & kChordBorrow) && tp.queuedDegree == d && tp.queuedSlot != tp.chordSlot;
-        cv.fill(x, ty, tw, th, lit ? acc : 0x1b1713, 255, 6);
-        if (next) cv.stroke(x, ty, tw, th, 2, acc, false, 255, 6);
-        cv.text(F::kDisplay700_22, x + tw / 2, ty + 18, roman.c_str(), lit ? kDark : kInk, Align::Center);
-        cv.text(F::kMono400_16, x + tw / 2, ty + 56, name.c_str(), lit ? kDark : kDim, Align::Center);
+        cv.fill(x, ty, tw, th, lit ? kSounding : 0x1b1713, 255, 6);
+        if (next) cv.stroke(x, ty, tw, th, 2, kSounding, false, 255, 6);
+        cv.text(F::kDisplay600_16, x + tw / 2, ty + 5, roman.c_str(), lit ? kDark : kInk, Align::Center);
+        cv.text(F::kMono400_16, x + tw / 2, ty + 26, name.c_str(), lit ? kDark : kDim, Align::Center);
     }
-    // the progression's slots
-    const int sw = 104, sg = 8, sy = 276, sh = 76;
-    cv.text(F::kDisplay600_16, 32, sy - 26, "PROGRESSION", kDim, Align::Left, kLs04);
+    // the progression: a panel per slot, 5 px for two semitones
+    constexpr int ry = 188, rh = 128, kNoteH = 5, kFoot = ry + rh - 6;
+    const int pw = (kW + tg) / len - tg;
+    int keys[kMaxChordNotes], nKeys = 0;
+    bool keysBorrow = false;
     for (int i = 0; i < len; ++i) {
         const ChordSlot& sl = pg.slots[i];
-        const bool borrow = sl.flags & kSlotBorrow, on = live && tp.chordSlot == i;
+        const bool on = live && tp.chordSlot == i;
+        // WANDER and a tapped chord sound something else than the slot holds: the sounding panel shows what sounds
+        const int degree = on ? tp.chordDegree : sl.degree;
+        const bool borrow = on ? (tp.chordFlags & kChordBorrow) != 0 : (sl.flags & kSlotBorrow) != 0;
+        const int scale = borrow ? parallelScale(pj.scale) : pj.scale;
         Str<12> roman, name;
-        chordLabels(pj, borrow ? parallelScale(pj.scale) : pj.scale, sl.degree, pg.stack, roman, name);
-        const int x = 32 + i * (sw + sg);
-        cv.fill(x, sy, sw, sh, on ? acc : borrow ? 0x2a1f10 : 0x1b1713, 255, 6);
-        if (i == cur) cv.stroke(x, sy, sw, sh, 2, on ? kInk : acc, false, 255, 6);
-        cv.text(F::kDisplay700_22, x + sw / 2, sy + 12, roman.c_str(), on ? kDark : borrow ? kAmber : kInk, Align::Center);
-        cv.text(F::kMono400_16, x + sw / 2, sy + 46, borrow ? "BORROW" : name.c_str(), on ? kDark : kDim, Align::Center);
+        chordLabels(pj, scale, degree, pg.stack, roman, name);
+        int notes[kMaxChordNotes];
+        const int n = chordKeys(pj, pg, scale, degree, notes);
+        const int x = kX + i * (pw + tg);
+        cv.fill(x, ry, pw, rh, on ? mix(kSounding, 0x1b1713, 60) : 0x1b1713, 255, 6);
+        for (int k = 0; k < n; ++k)
+            cv.fill(x + 8, kFoot - (notes[k] - kKeysLo) * 5 / 2 - kNoteH, pw - 16, kNoteH, on && !borrow ? kSounding : borrow ? kAmber : i == cur ? kCardStock : kCardLine, 255, 2);
+        if (i == cur) cv.stroke(x, ry, pw, rh, 2, on ? kInk : acc, false, 255, 6);
+        cv.text(F::kDisplay600_16, x + 10, ry + 5, roman.c_str(), kInk);
+        if (pw > 150) cv.text(F::kMono400_16, x + pw - 10, ry + 6, borrow ? "BORROW" : name.c_str(), borrow ? kAmber : kDim, Align::Right);
+        if (live ? on : i == cur) {
+            for (int k = 0; k < n; ++k) keys[k] = notes[k];
+            nKeys = n;
+            keysBorrow = borrow;
+        }
     }
     t.clear();
     t.add(GLYPH_SHIFT " + ").add(app::keymap::capOf(Key::Left)).ch(' ').add(app::keymap::capOf(Key::Right)).add(" picks a slot" GLYPH_DOT);
     t.add(app::keymap::capOf(Key::Up)).ch(' ').add(app::keymap::capOf(Key::Down)).add(" its chord" GLYPH_DOT).add(app::keymap::capOf(Key::Ok)).add(" borrows");
-    cv.text(F::kMono400_16, 32, 380, t.c_str(), kDim);
+    cv.text(F::kMono400_16, kX, 321, t.c_str(), kDim);
+    drawKeys(cv, pj, keys, nKeys, keysBorrow ? kAmber : kSounding, kX, 346, 92);
 }
 
 // INFO (design 13): face one is HARMONY; face two, SETUP, one list. Row 0 is the project's (clock, TEMP; the key and scale are HARMONY's), rows
