@@ -72,7 +72,7 @@
     frame(clock);
   }
   const go = () => {
-    if (still) { while (atlas && lit < info.stones) light(lit++); frame(0); return; }
+    if (still) { if (atlas && !lit) { while (lit < info.stones) light(lit++); frame(0); } return; }   // drawn once, when it is all there
     if (!running && seen && !document.hidden) { running = true; requestAnimationFrame((ms) => { last = ms; tick(ms); }); }
   };
   new IntersectionObserver((e) => { seen = e[e.length - 1].isIntersecting; go(); }).observe(cv);

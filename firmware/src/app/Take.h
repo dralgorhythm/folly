@@ -36,7 +36,7 @@ class Take {
     }
     int count() const { return n_; }
     const RowEvent& at(int i) const { return hits_[i].e; }
-    uint8_t round() const { return hits_[n_ - 1].round; }   // the last one's (count() > 0)
+    uint8_t round() const { return n_ ? hits_[n_ - 1].round : 0; }   // the last one's
     void clear() { n_ = 0; }
 
     // Into the row, and the take is empty again. The caller holds the audio and names the gesture. Returns how many had no room (or whose slot

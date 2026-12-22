@@ -86,6 +86,17 @@ with_engines(app_test)
 target_compile_definitions(app_test PRIVATE DBOY_COST_LEAN=1)   # the firmware's cost table
 target_compile_options(app_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME app COMMAND app_test)
+# the song row's player
+add_executable(song_test app/test_song.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
+target_include_directories(song_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(song_test)
+target_compile_options(song_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME song COMMAND song_test)
+add_executable(take_test app/test_take.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
+target_include_directories(take_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(take_test)
+target_compile_options(take_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME take COMMAND take_test)
 
 # The firmware's screen drawn on the host (PPM files), to compare with the mockup's reference shots.
 add_executable(render_screens app/render_screens.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
@@ -669,6 +680,8 @@ function(share_firmware_objects)
             list(APPEND _exes ${_t})
         endif()
     endforeach()
+    list(APPEND _exes play_core)   # tests/play's library: the same firmware files again, in another folder's targets
+    get_filename_component(_fw_abs ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ABSOLUTE)
     # 1. expand $<TARGET_PROPERTY:x,SOURCES> (and its EXCLUDE filter) to x's literal list, before x is rewritten
     foreach(_t ${_exes})
         get_target_property(_srcs ${_t} SOURCES)
@@ -710,6 +723,7 @@ function(share_firmware_objects)
             list(APPEND _all_incs ${_i})
         endif()
         list(FILTER _i EXCLUDE REGEX "^${CMAKE_CURRENT_SOURCE_DIR}(/|$)")     # tests/ shadows no firmware header
+        list(REMOVE_ITEM _i ${FW} ${_fw_abs})                                  # every one of these sources sees firmware/src, however it is spelled
         get_target_property(_l ${_t} LINK_LIBRARIES)
         list(FILTER _l EXCLUDE REGEX "^(fw_dsp|fw_dsp_config|Threads::Threads)$")   # the fork's headers and defines change no object outside it
         foreach(_p d o i l)

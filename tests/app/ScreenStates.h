@@ -96,6 +96,9 @@ struct Rig {
         ui = new Ui(*pj, tp, *lib, sv);
         views::setBackdrops(&testBackdrops());
     }
+    ~Rig() { delete ui; delete seq; delete lib; delete pj; }   // (a sweep makes thousands of them)
+    Rig(const Rig&) = delete;
+    Rig& operator=(const Rig&) = delete;
     // The worlds playing (U04): a real sequencer under the Ui, so the WORLD page's copy is the slots' own. `blocks` audio blocks of 128 frames at 48 kHz
     QuietSink sink;
     Sequencer* seq = nullptr;
