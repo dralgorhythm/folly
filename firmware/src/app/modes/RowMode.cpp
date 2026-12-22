@@ -2,6 +2,7 @@
 
 #include "app/Panel.h"
 #include "app/Row.h"
+#include "app/Starters.h"
 
 namespace app {
 
@@ -14,6 +15,7 @@ void RowMode::bindings(Bind b[8]) const {   // count-ok: ModeController's eight 
     setBind(b, 0, SlotGround);
     setBind(b, 1, SlotTimes);
     setBind(b, 2, RowLoop);
+    setBind(b, 3, StarterPick);
 }
 
 bool RowMode::describe(const Bind& bd, int, Cell& c) const {
@@ -32,6 +34,7 @@ bool RowMode::describe(const Bind& bd, int, Cell& c) const {
             else c.value.ch('x').num(s.times);
             return true;
         case RowLoop: c.label.add("LOOP"); c.value.add(pj.rowLoop ? "ON" : "OFF"); return true;
+        case StarterPick: c.label.add("STARTER"); c.value.add(kStarters[starter_].name); return true;
         default: return false;
     }
 }
@@ -39,6 +42,10 @@ bool RowMode::describe(const Bind& bd, int, Cell& c) const {
 bool RowMode::apply(const Bind& bd, int d) {
     Project& pj = p_.project();
     RowSlot& s = pj.row[cursor()];
+    if (bd.id == StarterPick) {   // (the panel's own: nothing in the project moves until it is dealt)
+        starter_ = (uint8_t)clampi(starter_ + signOf(d), 0, kStarterCount - 1);
+        return true;
+    }
     if (!pj.rowLen && bd.id != RowLoop) return bd.id == SlotGround || bd.id == SlotTimes;   // (greyed: Ui has said why)
     switch (bd.id) {   // (one byte each: the sequencer reads whichever value is there at the wrap)
         case SlotGround: s.ground = (uint8_t)clampi(s.ground + d, 0, kGrounds - 1); break;
@@ -57,6 +64,7 @@ bool RowMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case SlotGround: value = s.ground; lo = 0; hi = kGrounds - 1; return true;
         case SlotTimes: value = s.times; lo = lim::kRowTimes.lo; hi = lim::kRowTimes.hi; return true;
         case RowLoop: value = pj.rowLoop; lo = 0; hi = 1; return true;
+        case StarterPick: value = starter_; lo = 0; hi = kStarterCount - 1; return true;
         default: return false;
     }
 }
@@ -84,6 +92,26 @@ void RowMode::writeGround(int ground) {
     p_.dirty();
 }
 
+// The Starter under the knob makes a Ground: the picked slot's, or the one on show when the song has no slot. The Ground only (its tempo,
+// swing, chords, worlds and steps): the sounds, the hand, the key and the scale are the song's and stay. Not the Ground that is playing
+// or queued: the sequencer is inside it, and building it there would gap (design 11.2 rule 7); any other Ground is dealt while the song plays.
+void RowMode::deal() {
+    Project& pj = p_.project();
+    const Transport& tp = p_.transport();
+    const int g = pj.rowLen ? pj.row[cursor()].ground : tp.pat;
+    if (tp.playing && (g == tp.pat || g == tp.nextPat)) { p_.say(Toast::StopToType); return; }
+    const StarterDef& s = kStarters[starter_];
+    Str<24> what;
+    what.ch('G').num(g + 1).add(" FROM ").add(s.name);
+    p_.undoing().name(what.c_str(), true);
+    {
+        const AudioHold hold(p_.engine());
+        dealStarter(pj, s.card, g, false);
+    }
+    p_.dirty();
+    p_.say(Toast::GroundFrom, s.name, g + 1);
+}
+
 bool RowMode::key(Key k) {
     Project& pj = p_.project();
     const int n = pj.rowLen, at = cursor();
@@ -93,7 +121,8 @@ bool RowMode::key(Key k) {
             cursor_ = (uint8_t)clampi(at + (k == Key::Down ? 1 : -1), 0, n - 1);
             p_.dirty();
             return true;
-        case Key::Ok:   // a copy of the slot, after it; an empty row starts with the Ground on show
+        case Key::Ok:   // a copy of the slot, after it; an empty row starts with the Ground on show. SHIFT: deal the Starter
+            if (p_.ps.shift) { deal(); return true; }
             if (!insert(n ? at + 1 : 0, n ? pj.row[at].ground : p_.transport().pat, n ? pj.row[at].times : 1)) { p_.say(Toast::RowFull); return true; }
             cursor_ = (uint8_t)(n ? at + 1 : 0);
             p_.say(Toast::SlotAdded, cursor_ + 1);
