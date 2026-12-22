@@ -52,7 +52,8 @@ static int samplerStartTrim(uint8_t role) {
         case Role::Kick: return 45;
         case Role::Tom: return 35;
         case Role::Snare: return 25;
-        case Role::Hat: case Role::Ride: return -265;
+        case Role::Hat: case Role::Ride: return -175;
+        case Role::Perc: return -85;
         case Role::Bass: return -70;
         case Role::Chord: case Role::Lead: return -110;
         case Role::Pad: return -215;
