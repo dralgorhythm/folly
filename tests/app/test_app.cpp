@@ -6061,6 +6061,34 @@ static void testTrackerTiles() {
     ok(off <= 4, "the playhead on the other page is a mark under the grid: " + std::to_string(off));
 }
 
+// SOURCE's note and FILL knobs (roadmap audit M2, M7): RANGE, STRAY, REACH on a world lane, STRAY and FILL on one with steps, greyed with a reason on FREE
+static void testSourceKnobs() {
+    Rig r;
+    r.key(Key::Osc2);
+    LaneHead& h = r.pj->grounds[r.tp.pat].lanes[r.ui->sel()];
+    h.source = SRC_WORLD; h.pitch = (uint8_t)Follow::Chord;
+    ok(r.labels(0) == "SOURCE,COMBINE,CHANNEL,RANGE" && r.labels(4) == "STRAY,REACH,PITCH,BASE", "a world lane: " + r.labels(0) + " / " + r.labels(4));
+    r.turn(3, 4); r.turn(4, 10); r.turn(5, 3);
+    ok(h.range == 4 && h.stray == 10 && h.reach == 3 && r.val(4) == "10%" && r.val(5) == "+3", "RANGE, STRAY and REACH turn the lane's");
+    r.turn(3, 99); ok(h.range == lim::kRange.hi, "RANGE stops at its limit");
+    h.pitch = (uint8_t)Follow::Free;
+    r.turn(4, 5); ok(h.stray == 10 && r.cell(3).dis && r.cell(4).dis && r.cell(5).dis && has(r.toast(), "PITCH FREE"), "FREE: they do nothing and say why: " + r.toast());
+    h.source = SRC_EUCLID; h.energy = ER_BOTH;
+    ok(r.label(3) == "FILL" && r.val(3) == "BOTH" && r.label(4) == "STRAY" && r.label(5) == "LENGTH", "Euclid: FILL and STRAY in the free places");
+    r.turn(3, -1); ok(h.energy == ER_RATCHET && r.val(3) == "ROLL", "FILL: ROLL");
+    h.source = SRC_PHRASE;
+    ok(r.label(5) == "LENGTH", "a phrase lane keeps LENGTH on face one");
+    r.key(Key::Right);
+    ok(r.ui->face() == 1 && r.labels(0) == "PITCH,BASE,RANGE,STRAY" && r.labels(4).substr(0, 11) == "REACH,FILL,", "NOTES: " + r.labels(0) + " / " + r.labels(4));
+    h.pitch = (uint8_t)Follow::Key; h.range = 2;
+    r.turn(5, -1); ok(h.energy == ER_ACCENT, "FILL turns on a phrase lane");
+    r.turn(2, 3); ok(h.range == 2 && r.cell(2).dis && has(r.toast(), "WORLD LANES"), "RANGE is a world's, and says so: " + r.toast());
+    h.source = SRC_WORLD; h.combine = COMB_WORLD;
+    r.turn(2, 3); ok(h.range == 5, "and turns on a world lane");
+    ok(r.cell(5).dis, "where FILL has no steps to answer with");
+    r.key(Key::Osc2); r.key(Key::Osc2); ok(r.ui->face() == 0, "the key opens face one again");
+}
+
 // PART moves to another part's lane: a lock open on the old lane closes, as any lane change closes it (#56). Before, the lock stayed on lane 1
 // (part A) while the SOUND pages showed part B, and a turn wrote part B's page into a lane 1 step.
 // UiFrameState (#59 step 4): one copy of what the interrupt moves, and the cells, as the live accessors give them
@@ -6423,37 +6451,8 @@ static void testPhrasePrint() {
     ok(on > 0 && chords == on, "a printed chord phrase: every hit holds a chord (" + std::to_string(chords) + " of " + std::to_string(on) + ")");
 }
 
-// SOURCE's note and FILL knobs (roadmap audit M2, M7): RANGE, STRAY, REACH on a world lane, STRAY and FILL on one with steps, greyed with a reason on FREE
-static void testSourceKnobs() {
-    Rig r;
-    r.key(Key::Osc2);
-    LaneHead& h = r.pj->grounds[r.tp.pat].lanes[r.ui->sel()];
-    h.source = SRC_WORLD; h.pitch = (uint8_t)Follow::Chord;
-    ok(r.labels(0) == "SOURCE,COMBINE,CHANNEL,RANGE" && r.labels(4) == "STRAY,REACH,PITCH,BASE", "a world lane: " + r.labels(0) + " / " + r.labels(4));
-    r.turn(3, 4); r.turn(4, 10); r.turn(5, 3);
-    ok(h.range == 4 && h.stray == 10 && h.reach == 3 && r.val(4) == "10%" && r.val(5) == "+3", "RANGE, STRAY and REACH turn the lane's");
-    r.turn(3, 99); ok(h.range == lim::kRange.hi, "RANGE stops at its limit");
-    h.pitch = (uint8_t)Follow::Free;
-    r.turn(4, 5); ok(h.stray == 10 && r.cell(3).dis && r.cell(4).dis && r.cell(5).dis && has(r.toast(), "PITCH FREE"), "FREE: they do nothing and say why: " + r.toast());
-    h.source = SRC_EUCLID; h.energy = ER_BOTH;
-    ok(r.label(3) == "FILL" && r.val(3) == "BOTH" && r.label(4) == "STRAY" && r.label(5) == "LENGTH", "Euclid: FILL and STRAY in the free places");
-    r.turn(3, -1); ok(h.energy == ER_RATCHET && r.val(3) == "ROLL", "FILL: ROLL");
-    h.source = SRC_PHRASE;
-    ok(r.label(5) == "LENGTH", "a phrase lane keeps LENGTH on face one");
-    r.key(Key::Right);
-    ok(r.ui->face() == 1 && r.labels(0) == "PITCH,BASE,RANGE,STRAY" && r.labels(4).substr(0, 11) == "REACH,FILL,", "NOTES: " + r.labels(0) + " / " + r.labels(4));
-    h.pitch = (uint8_t)Follow::Key; h.range = 2;
-    r.turn(5, -1); ok(h.energy == ER_ACCENT, "FILL turns on a phrase lane");
-    r.turn(2, 3); ok(h.range == 2 && r.cell(2).dis && has(r.toast(), "WORLD LANES"), "RANGE is a world's, and says so: " + r.toast());
-    h.source = SRC_WORLD; h.combine = COMB_WORLD;
-    r.turn(2, 3); ok(h.range == 5, "and turns on a world lane");
-    ok(r.cell(5).dis, "where FILL has no steps to answer with");
-    r.key(Key::Osc2); r.key(Key::Osc2); ok(r.ui->face() == 0, "the key opens face one again");
-}
-
 int main() {
-    shippedPresets();
-    testSourceKnobs();   // the library, as the card would give it
+    shippedPresets();   // the library, as the card would give it
     testPhrasePrint();
     testBrowseEngines();
     testKickHoldsTheFloor();
@@ -6502,6 +6501,7 @@ int main() {
     testFrameShowsGestures();
     testThreeBarsAndGrounds();
     testMixHold();
+    testSourceKnobs();
     testWorldPage();
     testPickedWorldPlays();
     testPasteHoldsAudio();
