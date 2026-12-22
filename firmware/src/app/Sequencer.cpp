@@ -801,7 +801,7 @@ DBOY_COLD void Sequencer::rowStart() {
     rowOn_ = tp_.songPlaying && pj_.rowLen > 0;
     if (!rowOn_) { tp_.songPlaying = 0; return; }   // (no row: PLAY loops the Ground on show, and the panel is told)
     const int s = tp_.startRow >= 0 && tp_.startRow < pj_.rowLen ? tp_.startRow : 0;
-    rowSeek(pj_, row_, s);
+    rowSeek(row_, s);
     tp_.jumpTo = -1;
     tp_.playRow = row_.slot;
     tp_.repLeft = pj_.row[s].times;
@@ -1017,7 +1017,7 @@ DBOY_COLD bool Sequencer::patternEnd() {
     if (rowOn_ && tp_.nextPat < 0) {   // the row says what plays next (a Ground queued by hand goes first, below, and the row waits)
         const int slot = row_.slot;
         int next;   // (after a Ground the hand cut in with, the row goes on as if its own pass had just ended)
-        if (tp_.jumpTo >= 0 && tp_.jumpTo < pj_.rowLen) { rowSeek(pj_, row_, tp_.jumpTo); next = pj_.row[row_.slot].ground; }
+        if (tp_.jumpTo >= 0 && tp_.jumpTo < pj_.rowLen) { rowSeek(row_, tp_.jumpTo); next = pj_.row[row_.slot].ground; }
         else next = rowWrap(pj_, row_);
         tp_.jumpTo = -1;
         const bool back = rowAside_;

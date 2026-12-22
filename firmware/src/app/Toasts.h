@@ -80,6 +80,8 @@
     X(StartersMakeGrounds, "STARTERS MAKE GROUNDS")         \
     X(NameDown, "@ DOWN")                                   \
     X(NameLifted, "@ LIFTED")                               \
+    X(LiftCardFirst, "LIFT @ FIRST")                        \
+    X(CardOutOfHand, "@ LEFT THE HAND")                     \
     X(NameDoesNothing, "@ DOES NOTHING HERE")               \
     X(NameNow, "@ NOW")                                     \
     X(NameAtBar, "@ AT THE BAR")                            \
