@@ -333,7 +333,7 @@ void release(void* voice) {
     if (v.active && !v.oneShot && v.stage != kIdleStage) v.stage = kRelease;
 }
 
-PRISM_COLD float level(const void* voice) { const Voice& v = *static_cast<const Voice*>(voice); return v.active ? v.lv.value(v.vel) : 0.0f; }
+PRISM_COLD float level(const void* voice) { const Voice& v = *static_cast<const Voice*>(voice); return v.active ? v.lv.rising(v.stage == kAttack, v.vel) : 0.0f; }
 
 // m samples of the amplitude envelope into e (m <= kCtl).
 void envBlock(Voice& v, const Patch& P, float* e, int m) {

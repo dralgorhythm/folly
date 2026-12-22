@@ -15,7 +15,7 @@
 // back) and once froze the board at the 12th song load, so it is counted, and NEMDIAG.TXT says so (late_allocs). On the host the same rule
 // fails a test (tests/app/HeapSeal.h). What is needed later is taken at start-up, once, and kept.
 //
-// It is cached (DBOY_DCACHE), and a miss is a line fill over the 16-bit FMC bus: state touched every sample belongs in DTCM (docs/HARDWARE_AUDIT.md).
+// It is cached (memory/Mpu.h), and a miss is a line fill over the 16-bit FMC bus: state touched every sample belongs in DTCM (docs/HARDWARE_AUDIT.md).
 namespace memory {
 
 void sdramHeapEnable();               // call after Sdram_Initialize()

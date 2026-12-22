@@ -477,7 +477,7 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
     const core::ParamDef* colour = paramsOf ? paramsOf(core::unit::Colour, &nColour) : nullptr;
     for (Sound& s : pj.sounds) {
         clampTo(s.preset, -1, 32000);   // an id; one the card no longer has shows no name
-        clampTo(s.voices, 1, cap::kVoices);
+        clampTo(s.voices, 1, cap::kLaneVoices);
         clampTo(s.priority, lim::kPrio.lo, lim::kPrio.hi);
         s.mute = s.mute ? 1 : 0;
         if (s.midiCh > lim::kMidiCh.hi) s.midiCh = 0;   // a damaged channel: MIDI off, not some other channel

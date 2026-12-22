@@ -5,7 +5,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 out=${1:-firmware/build-staged}
-on=$(sed -nE 's/^option\((DBOY_[A-Z0-9_]+) .* OFF\).*/\1/p' firmware/CMakeLists.txt | grep -v DBOY_STACK_USAGE)   # (a report, not code)
+on=$(sed -nE 's/^option\((DBOY_[A-Z0-9_]+) .* OFF\).*/\1/p' firmware/CMakeLists.txt)
 mkdir -p "$out"
 if cmake -S firmware -B "$out" $(printf -- '-D%s=ON ' $on) > "$out/log" 2>&1 && cmake --build "$out" -j"$(nproc)" >> "$out/log" 2>&1; then
     echo "staged options: all $(echo "$on" | wc -l) on, builds"

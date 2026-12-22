@@ -223,7 +223,7 @@ int main() {
     gCrash = board::crashBegin();   // how the last run ended; from here the watchdog is on, if this build has it
     System_Initialize();
     Sdram_Initialize();
-    memory::mpuConfigure(ENABLE_DCACHE);   // SDRAM as Normal memory (and cacheable + D-cache on if ENABLE_DCACHE), see Mpu.h. Needs SDRAM initialised.
+    memory::mpuConfigure();   // SDRAM as cached Normal memory, D-cache on, see Mpu.h. Needs SDRAM initialised.
 #if DBOY_SDRAM_TEST
     board::sdramTest();
 #endif

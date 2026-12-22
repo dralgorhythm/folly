@@ -19,7 +19,7 @@
 namespace cost {
 
 struct GovernorConfig {
-    float panic = 0.97f;
+    float panic = 0.95f;
     float enter = 0.85f;
     float exit = 0.60f;
     int enterBlocks = 64;
