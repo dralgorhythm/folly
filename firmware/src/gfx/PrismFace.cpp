@@ -95,7 +95,12 @@ void play(const int16_t* v, Layer what, const audio::WaveBanks* banks, float gai
         }
     }
     const float k = (peak > 1e-3f ? 127.0f / peak : 0.0f) * gain;
-    for (int i = 0; i < kCols; ++i) out.y[i] = (int8_t)iround(clampf(buf[i] * k, -127.0f, 127.0f));
+    const float sine = what == kTwoAlone && v[px::O2_SHAPE] < 0 && !(v[px::MODEL] != px::kVa && v[px::O2_BANK] >= 0) ? -u01(v[px::O2_SHAPE]) : 0.0f;
+    for (int i = 0; i < kCols; ++i) {
+        float y = clampf(buf[i] * k, -127.0f, 127.0f);
+        if (sine > 0.0f) y += sine * (127.0f * gain * sinf(1.5707963f * y / (127.0f * gain)) - y);   // O2 SHAPE under 0: the triangle, rounded into the sine
+        out.y[i] = (int8_t)iround(y);
+    }
 }
 
 uint32_t keyOf(const PrismFaceIn& in, uint32_t page) { return waveKey(page, in.v, px::kParams, in.banks ? in.banks->gen() + 1 : 0); }
@@ -120,9 +125,9 @@ void trace(Canvas& cv, const Wave& w, float amp, uint32_t c, int thickness) {
 // The wave swells with each note while the lane plays (in steps, so a held level redraws nothing) and stands at full size when it stops.
 constexpr int kSwell = 4;
 int swellOf(const PrismFaceIn& in) { return in.playing ? iround(level(in.v, in.ageMs) * (float)kSwell) : kSwell; }
-void struck(Canvas& cv, const Wave& w, const PrismFaceIn& in) {
+void struck(Canvas& cv, const Wave& w, const PrismFaceIn& in, float amp = 1.0f) {
     const int s = swellOf(in);
-    trace(cv, w, 0.4f + 0.6f * (float)s / (float)kSwell, in.playing && s == kSwell ? kHot : in.acc, 4);
+    trace(cv, w, amp * (0.4f + 0.6f * (float)s / (float)kSwell), in.playing && s == kSwell ? kHot : in.acc, 4);
 }
 
 void legend(Canvas& cv, int& x, const char* name, uint32_t c) {
@@ -180,6 +185,7 @@ void lightsFace(Canvas& cv, const PrismFaceIn& in) {
     if (o2 > 0.0f) cv.text(F::kDisplay600_16, kWidth - 24, hemOf(gWaves.b, kCols - 16, 1.0f) + 6, "OSC 2", kTwo, Align::Right);
 }
 
+// OSC 2 over osc 1. RING folds osc 1 into its product with OSC 2; OSC1 LEVEL is the height of both, in dB, beside a sub that keeps its own.
 void osc2Face(Canvas& cv, const PrismFaceIn& in) {
     const int16_t* v = in.v;
     const float o2 = fabsf(u01(v[px::O2_LEVEL])), sub = u01(v[px::SUB]);
@@ -189,19 +195,23 @@ void osc2Face(Canvas& cv, const PrismFaceIn& in) {
         play(v, kOsc, in.banks, 1.0f, gWaves.a);
         play(v, kTwoAlone, in.banks, 1.0f, gWaves.b);
         if (sub > 0.0f) play(v, kSubAlone, in.banks, sub, gWaves.c);
+        if (v[px::RING] > 0 && !px::needs(v, px::RING))
+            for (int i = 0; i < kCols; ++i) gWaves.a.y[i] = (int8_t)iround((float)gWaves.a.y[i] * (1.0f + u01(v[px::RING]) * ((float)gWaves.b.y[i] / 127.0f - 1.0f)));
     }
+    const float tall = 1.0f + (float)v[px::OSC_LEVEL] / 600.0f;   // -60 dB: off
     cv.fill(0, kMid, kWidth, 1, kRule);
     int x = 24;
     if (sub > 0.0f) trace(cv, gWaves.c, 1.0f, mix(kSubC, 0x14110e, 130), 3);
-    trace(cv, gWaves.a, 1.0f, kOff, 3);
-    if (o2 > 0.0f) struck(cv, gWaves.b, PrismFaceIn{v, in.banks, in.playing, in.ageMs, in.turning, kTwo});
-    else trace(cv, gWaves.b, 1.0f, mix(kTwo, 0x14110e, 90), 3);
+    trace(cv, gWaves.a, tall, kOff, 3);
+    if (o2 > 0.0f) struck(cv, gWaves.b, PrismFaceIn{v, in.banks, in.playing, in.ageMs, in.turning, kTwo}, tall);
+    else trace(cv, gWaves.b, tall, mix(kTwo, 0x14110e, 90), 3);
     legend(cv, x, o2 > 0.0f ? "OSC 2" : "OSC 2 (LEVEL 0)", kTwo);
     legend(cv, x, "OSC 1", kOff);
     if (sub > 0.0f) legend(cv, x, "SUB", kSubC);
 }
 
-// ---- VOICE: the keyboard C1..C8 with the pitches one played middle C sounds, each a string standing on its key
+// ---- VOICE: the keyboard C1..C8 with the pitches one played middle C sounds, each a string standing on its key with a bead at its top. GAIN is
+// the size of the beads; SUB INV stands the sub's string on its head.
 constexpr int kKeysLo = 24, kKeysOct = 7;
 constexpr int kKeyW = 18, kKeysX = (kWidth - (7 * kKeysOct + 1) * kKeyW) / 2;
 constexpr uint8_t kHalf[13] = {1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 15};   // a key's middle from C's edge, in half white keys
@@ -212,11 +222,11 @@ int keyX(float note) {   // where a pitch stands: a key's middle, and between ke
     const float f = n - floorf(n);
     return kKeysX + 7 * o * kKeyW + iround(((float)kHalf[k] + f * (float)(kHalf[k + 1] - kHalf[k])) * (float)kKeyW * 0.5f);
 }
-void string(Canvas& cv, float note, int h, uint32_t c, bool ringing, int i) {
+void string(Canvas& cv, float note, int h, uint32_t c, bool ringing, int i, int bead, bool onHead = false) {
     const int x = keyX(note), y = kBase - 57 - h;
     if (x < 6 || x > kWidth - 6) return;
     cv.fill(x - 1, y, kPx, h, c);
-    art::disc(cv, x + 1, y, 6, c);
+    art::disc(cv, x + 1, onHead ? y + h - bead : y, bead, c);
     if (ringing) {   // the string's belly: a pixel either side, over the middle
         const int side = (i & 1) ? -1 : 1;
         cv.fill(x - 1 + side * 2 * kPx, y + h / 4, kPx, h / 2, mix(c, 0x14110e, 150));
@@ -226,25 +236,25 @@ void voiceFace(Canvas& cv, const PrismFaceIn& in) {
     const int16_t* v = in.v;
     const float note = (float)v[px::TUNE] * 0.1f + (float)v[px::FINE] * 0.01f;
     const bool ringing = in.playing && swellOf(in) > kSwell / 2;
-    const int lit = iround(note) - kKeysLo;
+    const int lit = iround(note) - kKeysLo, bead = 6 + v[px::GAIN] / 12;
     for (int black = 0; black < 2; ++black)   // count-ok: two colours of key, the black over the white
         for (int k = 0; k <= 12 * kKeysOct; ++k) {
             if (blackKey(k % 12) != (black == 1)) continue;
             const int w = black ? 12 : kKeyW - 1;
             cv.fill(keyX((float)(kKeysLo + k)) - w / 2, kBase - 51, w, black ? 30 : 51, k == lit ? in.acc : black ? 0x241e19 : 0xcdbd9c);
         }
-    if (v[px::SUB] > 0) string(cv, note - 12.0f * (float)(1 + v[px::SUB_OCT]) + (float)v[px::SUB_TUNE] * 0.1f, 90, kSubC, ringing, 1);
-    if (v[px::O2_LEVEL]) string(cv, note + (float)v[px::O2_TUNE] * 0.1f + (float)v[px::O2_FINE] * 0.01f, 150, kTwo, ringing, 0);
+    if (v[px::SUB] > 0) string(cv, note - 12.0f * (float)(1 + v[px::SUB_OCT]) + (float)v[px::SUB_TUNE] * 0.1f, 90, kSubC, ringing, 1, bead, v[px::SUB_INV] > 0);
+    if (v[px::O2_LEVEL]) string(cv, note + (float)v[px::O2_TUNE] * 0.1f + (float)v[px::O2_FINE] * 0.01f, 150, kTwo, ringing, 0, bead);
     const bool saws = v[px::MODEL] == px::kSupersaw, stack = (saws || v[px::MODEL] == px::kWavetable) && v[px::STACK] >= 2;
     if (stack) {   // the members, their detune drawn 12 times wide; SUPERSAW's macros set what WAVETABLE has knobs for
         const int n = v[px::STACK], det = v[saws ? px::SHAPE : px::STACK_DET], side = v[saws ? px::MORPH : px::STACK_MIX];
         for (int i = 0; i < n; ++i) {
             const float off = u01(det) * ((float)i / (float)(n - 1) - 0.5f);
             const bool centre = (n & 1) ? i == n / 2 : (i == n / 2 - 1 || i == n / 2);
-            string(cv, note + 12.0f * off, centre ? 210 : 60 + iround(150.0f * u01(side)), in.acc, ringing, i);
+            string(cv, note + 12.0f * off, centre ? 210 : 60 + iround(150.0f * u01(side)), in.acc, ringing, i, bead);
         }
     } else {
-        string(cv, note, 210, in.acc, ringing, 0);
+        string(cv, note, 210, in.acc, ringing, 0, bead);
     }
     app::Text t;
     int x = 24;
@@ -327,6 +337,15 @@ void bayFace(Canvas& cv, const int16_t* v, float base, bool playing) {
         if (size > 0) scenes::round(cv, 861 + i * 6 - (i & 1) * 9, 336 - i * 21, 2.0f + (float)size, 2.0f + 0.8f * (float)size, 0x70808e);
     }
 }
+// Filter 2's own two: the dotted curve is where a hit throws it (ENV), and the marks on the floor are where five notes, an octave apart, have it (KEY TRACK).
+void secondMarks(Canvas& cv, const int16_t* v, float oct2, bool playing) {
+    if (v[px::F2_ENV] && !playing) {
+        const float fc = cutHz(oct2 + 7.0f * (u01(v[px::FENV]) + u01(v[px::F2_ENV])));
+        for (int x = 6; x < kWidth; x += 12) cv.fill(x, dbY(two(v, 20.0f * powf(1000.0f, (float)x / (float)kWidth), fc)), kPx, kPx, kTwo);
+    }
+    for (int k = -2; k <= 2; ++k)   // count-ok: C2 to C6
+        cv.fill(xOfHz(cutHz(oct2 + (u01(v[px::KEYTRK]) + u01(v[px::F2_KEYT])) * (float)k)) - 4, kBase + (k + 2) * kPx, 9, 2 * kPx, k ? kTwo : kInk);
+}
 void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
     const int16_t* v = in.v;
     // the filter's envelope opens it with each note, by ENV's seven octaves at the top
@@ -377,6 +396,7 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
         }
     }
     if (!second) bayFace(cv, v, base, in.playing);
+    else if (on2) secondMarks(cv, v, base + (float)v[px::F2_CUT] / 120.0f, in.playing);
     if (on2 || second) cv.curve(0, y1, kWidth, 2, second && on2 ? kTwo : kOff);
     cv.curve(0, ys, kWidth, 4, in.acc);
     constexpr int kAdded = 14;
@@ -434,16 +454,21 @@ void ampFace(Canvas& cv, const PrismFaceIn& in) {
     const int by = kBase - 18;
     cv.fill(x0, by, w, 12, 0x2e2721);
     if (hi > lo) cv.fill(lo, by, hi - lo, 12, kSubC);
+    if (v[px::LOW_CUT] > 0) cv.fill(lo, by - 15, kPx, 27, kInk);   // a cut that is on stands up as a post
+    if (v[px::HI_CUT] > 0) cv.fill(hi - kPx, by - 15, kPx, 27, kInk);
     line(cv, x0, "THE BAND THE CUTS LET INTO THE FILTER", kDim);
 }
 
-// ---- MOD: two seconds of the LFO, as tall as its depth, a bead riding it from the note
+// ---- MOD: two seconds of the LFO, as tall as its depth, a bead riding it from the note. FREE: the note finds it anywhere, so the wave starts off its
+// beginning. Under it, TIMBRE's travel: from where the knob stands, ENV>TIMBRE throws it along the upper bar and a hit half as hard starts it down the lower.
 void modFace(Canvas& cv, const PrismFaceIn& in) {
     const int16_t* v = in.v;
     const float hz = 0.01f * (float)v[px::LFO_RATE], depth = u01(v[px::LFO_DEPTH]);
     constexpr float kSecs = 2.0f;
     constexpr int x0 = 24, w = 672;
+    const float from = v[px::LFO_FREE] ? 0.35f : 0.0f;
     auto wave = [&](float c) {
+        c += from;
         const float p = c - floorf(c);
         switch (v[px::LFO_SHAPE]) {
             case px::kTri: { const float q = p < 0.75f ? p : p - 1.0f; return 1.0f - 4.0f * fabsf(q - 0.25f); }
@@ -462,6 +487,18 @@ void modFace(Canvas& cv, const PrismFaceIn& in) {
         const int bx = (int)((float)(in.ageMs % 2000u) * 0.001f / kSecs * (float)w) / 6 * 6;
         art::disc(cv, x0 + bx, ys[bx], 9, kHot);
     }
+    constexpr int kRailX = x0 + 84, kRailW = x0 + w - kRailX, kRailY = kBase - 9;
+    const float timb = u01(v[px::TIMBRE]);
+    auto railX = [&](float t) { return kRailX + iround(clampf(t, 0.0f, 1.0f) * (float)kRailW); };
+    auto bar = [&](float to, int y, uint32_t c) {
+        const int a = railX(timb), b = railX(to);
+        if (a != b) cv.fill(a < b ? a : b, y, a < b ? b - a : a - b, 6, c);
+    };
+    cv.text(F::kDisplay600_16, x0, kRailY - 10, "TIMBRE", kDim);
+    cv.fill(kRailX, kRailY, kRailW, 1, kOff);
+    bar(timb + u01(v[px::ENV_TIMB]), kRailY - 9, in.acc);
+    bar(timb - 0.5f * u01(v[px::VEL_TIMB]), kRailY + 4, kTwo);
+    cv.fill(railX(timb) - 1, kRailY - 9, kPx, 19, kInk);
     // what it moves: a jack each, the lead patched into one
     const core::ParamDef& dest = px::kDesc.params[px::LFO_DEST];
     const int jx = 768;

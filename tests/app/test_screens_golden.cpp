@@ -123,7 +123,7 @@ static void viewIsPureDraw(const std::string& name) {
     ok(memcmp(sigA, sigB, sizeof(sigA)) == 0, name + ": C4 rule 1, ... and the same tile signatures");
 }
 
-// Every knob of an effect, and of COLOUR, moves its picture: low, middle and high of its travel are three different drawings (the capsules are left
+// Every knob of an effect, and of COLOUR, moves its picture (an engine's own pages: test_scenes.cpp): low, middle and high of its travel are three different drawings (the capsules are left
 // out of the comparison). What is not drawn is named here, with why.
 static void everyKnobIsDrawn() {
     using namespace app;
@@ -165,7 +165,7 @@ static void everyKnobIsDrawn() {
     differs("DELAY TIME, MODE at FREE", [](Rig& r, int v) { r.pj->fx.delay[0] = 0; r.pj->fx.delay[1] = (int16_t)v; r.fxRow(FxMode::ROW_SEND_A); }, 0, 127);
     namespace col = engines::colour;
     for (int i = 0; i < col::kParams; ++i) {
-        if (i == col::ENV_DECAY || i == col::DUCK) continue;   // ENV DECAY is the bead's pace, seen in time; DUCK's picture is FX's DUCK row
+        if (i == col::ENV_DECAY) continue;   // the bead's pace, seen in time
         differs(std::string("COLOUR ") + col::kParamDefs[i].name, [&](Rig& r, int v) {
             int16_t* c = r.sound(0).colour;
             c[col::FILTER] = -400;
