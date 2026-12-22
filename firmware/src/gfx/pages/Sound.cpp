@@ -123,8 +123,8 @@ static void drawSoundLabel(Canvas& cv, const Ui& ui, uint32_t acc) {
 
 // COLOUR: the lane's tone, low to high, as the stage plays it (engines/Colour.h). LEVEL lifts or sinks all of it, DRIVE stands on it as the harmonics
 // it adds, and ENV's reach is the thin second curve: a bead rides from there back to the filter after each hit, at ENV DECAY's pace. BITS and RATE
-// break the curve into steps, DRIFT shows the two furthest hits, and the dots are how far
-// DUCK sinks it under the kick. At the right: PAN on its rail, and the two sends as columns that light on a hit.
+// break the curve into steps, DRIFT shows the two furthest hits, and the dots, in the colour of the lane that pushes, are how far DUCK sinks it.
+// At the right: PAN on its rail, and the two sends as columns that light on a hit.
 static void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, const Project& pj, uint32_t acc) {
     namespace col = engines::colour;
     constexpr int kCurveW = 770, kFlat = kMainTop + 116, kLow = kMainTop + kMainH + 4, kHigh = kMainTop + 24, kPerDb = 4;
@@ -153,7 +153,7 @@ static void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, cons
     if (const float duck = (float)v[col::DUCK] * 0.001f * (float)pj.fx.comp[kFxDuckDepth] * 0.01f; duck > 0.0f) {
         constexpr float kSunk = 0.01f;   // -40 dB, under the picture's floor
         shape(0.0f, 20.0f * log10f(duck < 1.0f - kSunk ? 1.0f - duck : kSunk));
-        for (int x = 6; x < kCurveW; x += 12) cv.fill(x, ys[x], 3, 3, kWhite, 170);
+        for (int x = 6; x < kCurveW; x += 12) cv.fill(x, ys[x], 3, 3, kPartHex[clampi(pj.fx.comp[kFxDuckSource], 0, cap::kSounds - 1)]);
     }
     shape(0.0f, 0.0f);
     bristles(cv, 0, ys, kCurveW, (float)v[col::DRIVE] * 0.001f, kHigh, c);
@@ -212,6 +212,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
     if (page == kFaceColour || page == kFaceColourDeep) {
         int16_t v[engines::colour::kParams];
         for (int i = 0; i < engines::colour::kParams; ++i) v[i] = (int16_t)(pos >= 0 ? lockValue(ui.pattern(), pos, (uint8_t)(kLockColour + i), so.colour[i]) : so.colour[i]);
+        if (ui.part() == pj.fx.comp[kFxDuckSource]) v[engines::colour::DUCK] = 0;   // the source never ducks itself
         drawColour(cv, f, v, pj, acc);
         return;
     }

@@ -169,6 +169,7 @@ static void everyKnobIsDrawn() {
         differs(std::string("COLOUR ") + col::kParamDefs[i].name, [&](Rig& r, int v) {
             int16_t* c = r.sound(0).colour;
             c[col::FILTER] = -400;
+            r.pj->fx.comp[kFxDuckSource] = 3;   // (another lane: the source never ducks itself)
             c[i] = (int16_t)v;
             r.key(Key::Grit);
         }, col::kParamDefs[i].lo, col::kParamDefs[i].hi);
