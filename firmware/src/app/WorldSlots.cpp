@@ -91,6 +91,7 @@ DBOY_COLD void WorldSlots::shadows(int s, bool running) {
     }
     if (!sh.landed) {
         if (!marked && lg.held) sh.on = false;   // kept (TEMP + PRINT): the tweaked copy is the world now; its queued hits all play
+        else if (marked) memcpy(sh.home, (const void*)lg.worldHome[s], sizeof(sh.home));   // (a card moves home too, and Swap trades the two)
         return;
     }
     if (r.next <= shadowLand_[s][sh.par] + r.lead) return;
