@@ -49,7 +49,7 @@ constexpr bool leftBlock(Key k) { return k <= Key::StepK || k == Key::Spare; }  
 constexpr Key kLaneKeys = Key::Count;   // a row for the ten lane keys (they are layer keys, not a Key)
 
 enum class How : uint8_t { Tap, Shift, Hold, Twice, WithRec };   // a press; SHIFT + it; held; pressed twice; with REC held
-enum class Where : uint8_t { Any, Home, Step, Lists, Fx, Harmony, Projects, Sounds };   // on every page; on HOME; on STEP; on a page with a list; on FX; on INFO's HARMONY; on PROJECTS; on SOUNDS
+enum class Where : uint8_t { Any, Home, Step, Lists, Fx, Harmony, Projects, Sounds, Sounding };   // on every page; on HOME; on STEP; on a page with a list; on FX; on INFO's HARMONY; on PROJECTS; on SOUNDS; on the pages that shape a sound
 
 struct Gesture {
     Key key;
@@ -101,6 +101,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Paste, How::Tap, Where::Any, "paste onto the lane", true},
     {Key::Paste, How::Shift, Where::Any, "paste the whole Ground", true, "PASTE ALL"},
     {Key::Mute, How::Tap, Where::Any, "mute or unmute the lane (playing: on the bar)", true},
+    {Key::Mute, How::Hold, Where::Any, "+ lane keys: mute or unmute those lanes (playing: on the bar; SHIFT: on the next step); the selected lane stays", true},
     {Key::Mute, How::Shift, Where::Any, "mute or unmute on the next step", true, "MUTE NOW"},
     {Key::Fill, How::Hold, Where::Any, "a fill while held; lane keys accent", true},
     {Key::Fill, How::Shift, Where::Any, "drain Energy to the bar line while held", true, "DRAIN"},
@@ -115,10 +116,11 @@ inline constexpr Gesture kGestures[] = {
     {Key::Shift, How::Hold, Where::Any, "the other half of a key (SHIFT + it)", true},
     {kLaneKeys, How::Tap, Where::Home, "play the lane's sound and select the lane", true},
     {kLaneKeys, How::Shift, Where::Home, "select the lane without playing it", true, "SELECT"},
+    {kLaneKeys, How::Tap, Where::Sounding, "play the lane's sound and select the lane (nine dots held: select it in silence)", true},
     {kLaneKeys, How::Tap, Where::Step, "a KEY or CHORD lane: ten notes from BASE (stopped: written at the cursor, which moves on; REC: written where played); a FREE lane: steps 1-8 of the page on or off, 9 and 10 page back and on", true},
     {kLaneKeys, How::Hold, Where::Step, "a FREE lane: turn a knob to change that step alone; let go without turning and the step's lock opens (tap the step again to close it)", true},
     {kLaneKeys, How::Shift, Where::Step, "select the lane", true},
-    {kLaneKeys, How::Tap, Where::Any, "select the lane", true},
+    {kLaneKeys, How::Tap, Where::Any, "select the lane, in silence", true},
 };
 inline constexpr int kGestureCount = (int)(sizeof(kGestures) / sizeof(kGestures[0]));
 
@@ -160,7 +162,7 @@ constexpr const char* howOf(How h) {
 constexpr const char* whereOf(Where w) {
     switch (w) {
         case Where::Any: return "anywhere"; case Where::Home: return "HOME"; case Where::Step: return "STEP"; case Where::Lists: return "a list";
-        case Where::Fx: return "FX"; case Where::Harmony: return "HARMONY"; case Where::Projects: return "PROJECTS"; case Where::Sounds: return "SOUNDS";
+        case Where::Fx: return "FX"; case Where::Harmony: return "HARMONY"; case Where::Projects: return "PROJECTS"; case Where::Sounds: return "SOUNDS"; case Where::Sounding: return "the sound pages, LISTEN, FX, SOUNDS";
     }
     return "?";
 }

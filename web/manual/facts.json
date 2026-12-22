@@ -74,6 +74,7 @@
   {"key": 11, "how": "press", "where": "anywhere", "does": "paste onto the lane", "built": true},
   {"key": 11, "how": "SHIFT +", "where": "anywhere", "does": "paste the whole Ground", "built": true},
   {"key": 12, "how": "press", "where": "anywhere", "does": "mute or unmute the lane (playing: on the bar)", "built": true},
+  {"key": 12, "how": "hold", "where": "anywhere", "does": "+ lane keys: mute or unmute those lanes (playing: on the bar; SHIFT: on the next step); the selected lane stays", "built": true},
   {"key": 12, "how": "SHIFT +", "where": "anywhere", "does": "mute or unmute on the next step", "built": true},
   {"key": 13, "how": "hold", "where": "anywhere", "does": "a fill while held; lane keys accent", "built": true},
   {"key": 13, "how": "SHIFT +", "where": "anywhere", "does": "drain Energy to the bar line while held", "built": true},
@@ -88,10 +89,11 @@
   {"key": 30, "how": "hold", "where": "anywhere", "does": "the other half of a key (SHIFT + it)", "built": true},
   {"key": -1, "how": "press", "where": "HOME", "does": "play the lane's sound and select the lane", "built": true},
   {"key": -1, "how": "SHIFT +", "where": "HOME", "does": "select the lane without playing it", "built": true},
+  {"key": -1, "how": "press", "where": "the sound pages, LISTEN, FX, SOUNDS", "does": "play the lane's sound and select the lane (nine dots held: select it in silence)", "built": true},
   {"key": -1, "how": "press", "where": "STEP", "does": "a KEY or CHORD lane: ten notes from BASE (stopped: written at the cursor, which moves on; REC: written where played); a FREE lane: steps 1-8 of the page on or off, 9 and 10 page back and on", "built": true},
   {"key": -1, "how": "hold", "where": "STEP", "does": "a FREE lane: turn a knob to change that step alone; let go without turning and the step's lock opens (tap the step again to close it)", "built": true},
   {"key": -1, "how": "SHIFT +", "where": "STEP", "does": "select the lane", "built": true},
-  {"key": -1, "how": "press", "where": "anywhere", "does": "select the lane", "built": true}
+  {"key": -1, "how": "press", "where": "anywhere", "does": "select the lane, in silence", "built": true}
 ],
 "worlds": [
   {"name": "Transport", "knobs": ["ENERGY", null, null, null], "channels": []},
