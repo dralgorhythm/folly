@@ -2,6 +2,7 @@
 
 #include "app/KeyMap.h"
 #include "gfx/pages/Page.h"
+#include "gfx/scenes/Scene.h"
 #include "views/WorldView.h"
 
 namespace gfx {
@@ -235,6 +236,16 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
         }
 }
 
+// The still picture under an engine's scene (gfx/scenes), or null: another page, or none on the card.
+static const Backdrop* sceneBackdrop(const Ui& ui) {
+    if (ui.mode() != Mode::Sound || ui.page() < kFaceEngine) return nullptr;
+    const core::UnitId engine = ui.project().sounds[ui.part()].engine;
+    int n = 0;
+    const engines::PageDef* pages = enginePages(engine, &n);
+    const int at = enginePageOf(ui.page());
+    return at < n && sceneOf(engine, pages[at]) ? views::backdropOf(engine) : nullptr;
+}
+
 void drawScreen(Canvas& cv, const Ui& ui) {
     UiFrameState f;   // what the interrupt moves, copied once: every part of this frame agrees
     ui.frame(f);
@@ -247,6 +258,8 @@ void drawScreen(Canvas& cv, const Ui& ui) {
         if (bd) cv.begin(*bd);
         else cv.begin(kScreenBg);
         v.draw(cv, st, views::Rect{0, 0, kWidth, kHeight});   // edge to edge: the frame's capsules float over it
+    } else if (const Backdrop* bd = sceneBackdrop(ui)) {
+        cv.begin(*bd);
     } else {
         cv.begin(kScreenBg);
     }

@@ -7,9 +7,9 @@ colour d22799894410ef2e
 deck-row feeee532a88d048e
 deck-row-empty c1a100c24365577f
 drum2 4436da778ecae88f
-drum_body 2fc9493e0f121ffc
-drum_body_play c54bf7768d8b9c7e
-drum_excite a335a4be5e1fa08f
+drum_body 9bbdfabe98854a9a
+drum_body_play 440f783273f0088f
+drum_excite 3c923a4aa8cb5060
 drum_more 59ded4b60981f0d8
 flt1 7b3148aa4f491e0b
 fm_body 0e6b05095aae9aec
