@@ -40,12 +40,12 @@ Copy a `.PRS` into `/CATHODE/PRESETS` on the card and restart. The panel's SAVE 
 - **A sound the player saved from CATHODE** (engine 1, id from 1000) reads as the PRISM sound nearest to it, trimmed for level (`app/OldSynth.h`, as an old song's lanes are).
 - **Bad files are skipped, not trusted**: size, magic, version, checksum, id, engine, role, voices, name, file name. A message at start-up counts them. Two files with one id: the
   smaller file name wins. A bus error while reading writes no index, so the next start reads everything again.
-- **Saving** (SHIFT + OK on a sound page or SOUNDS): NEW takes the next id from 1000; REPLACE rewrites the loaded card preset where it lies, through a journal, and asks twice. Not saved:
+- **Saving** (SHIFT + OK on a sound page or SOUNDS): NEW takes the next id from 1000; REPLACE rewrites one of the player's own (from 1000) where it lies, through a journal, and asks twice. Not saved:
   step locks, chords, the lane's level.
 
 ## Wavetables
 
-PRISM's WAVETABLE model reads its built-in banks, or with BANK a bank from the card: `/CATHODE/PACKS/PRISM/BANKS.NPK`, 88 banks of 64 frames x 256 samples, stored integrated and
+PRISM's WAVETABLE model reads its built-in banks, or with BANK a bank from the card: `/FOLLY/PACKS/PRISM/BANKS.NPK`, 88 banks of 64 frames x 256 samples, stored integrated and
 band-limited by the engine as it reads (`audio/WaveBanks.h` has the format). `tools/bake_banks.cpp` makes the pack from `content/data/wavetables`; it is not in git, and `check_all.sh` bakes
 it. A bank's id is its place in the original 200-bank catalogue and never changes. 24 fit in SDRAM at once (about 0.8 MB, taken at start-up only when the card has the pack); the
 main loop loads a bank the song names, and until then, or without the pack, the lane plays the built-in bank.

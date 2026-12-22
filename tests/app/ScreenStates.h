@@ -556,17 +556,6 @@ inline const ScreenStateList& screenStates() {
              r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
              for (int i = 0; i < 6; ++i) r.key(Key::Right);
          }},
-        {"save-replace", [](Rig& r) {
-             r.key(Key::PartK);
-             int row = 0;
-             for (int i = 0; i < r.ui->browseCount(); ++i) if (r.ui->browseItem(i) == 12) row = i;
-             while (r.ui->browseIdx() < row) r.key(Key::Down);
-             r.key(Key::Ok);
-             r.key(Key::Flt1);
-             r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
-             r.ui->turn(3, 1);
-             r.key(Key::Ok);
-         }},
         {"fx-lock", [](Rig& r) {
              r.stepNext();
              r.ui->layerDown(2); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(2);
@@ -823,6 +812,28 @@ inline const ScreenStateList& screenStates() {
                            r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SFLT);
                            r.page(8, lanePageIndex(PG_SFLT))[1] = 70; r.page(8, lanePageIndex(PG_SFLT))[4] = 60;
                            r.struckLane(8, 60); }});
+        // the last one, because it leaves a preset on the list: a sound saved, then saved over (asked twice)
+        all.push_back({"save-replace", [](Rig& r) {
+             if (presetExists(kPresetFirstUser)) {   // (from this state, drawn before)
+                 char file[kPresetFileMax + 1];
+                 presetFileNameFor(kPresetFirstUser, presetName(kPresetFirstUser), file);
+                 shippedPresets().removeFile(file);
+                 presetsOpen(shippedPresets());
+             }
+             r.key(Key::PartK);
+             int row = 0;
+             for (int i = 0; i < r.ui->browseCount(); ++i) if (r.ui->browseItem(i) == 12) row = i;
+             while (r.ui->browseIdx() < row) r.key(Key::Down);
+             r.key(Key::Ok);
+             const auto save = [&r] { r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); };
+             r.key(Key::Flt1);
+             save();
+             r.sv.now += 400;   // (sooner, it is the press that opened the page)
+             r.key(Key::Ok);
+             save();
+             r.ui->turn(3, 1);
+             r.key(Key::Ok);
+         }});
         return all;
     }();
     return states;

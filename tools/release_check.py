@@ -60,11 +60,13 @@ def main():
         check(n in text(install, "INSTALL.txt"), f"install: INSTALL.txt does not name {n}")
         print(f"{n}: commit {commit[:12]}, {size} bytes, CRC {crc:08x}")
     names = install.namelist()
-    for pack in sorted({n.split("/")[2] for n in names if n.startswith("CATHODE/PACKS/") and n.count("/") > 2}):
-        check(f"CATHODE/PACKS/{pack}/CREDITS.TXT" in names, f"install: the pack {pack} has no CREDITS.TXT")
-    for folder in sorted({n.split("/")[1] for n in names if n.startswith("Sample/")}):   # a sample folder's first word is its pack
-        check(f"CATHODE/PACKS/{folder.split()[0]}/CREDITS.TXT" in names, f"install: the samples in {folder} have no credits")
-    for need in ("PHRASES/", "CATHODE/PRESETS/", "CATHODE/KITS/", "CATHODE/BD/"):
+    for pack in sorted({n.split("/")[2] for n in names if n.startswith("FOLLY/PACKS/") and n.count("/") > 2}):
+        check(f"FOLLY/PACKS/{pack}/CREDITS.TXT" in names, f"install: the pack {pack} has no CREDITS.TXT")
+    for folder in sorted({n.split("/")[2] for n in names if n.startswith("FOLLY/SAMPLES/")}):   # a sample folder's first word is its pack
+        check(f"FOLLY/PACKS/{folder.split()[0]}/CREDITS.TXT" in names, f"install: the samples in {folder} have no credits")
+    beside = {n.split("/")[0] for n in names if "/" in n} - {"FOLLY"}   # a player's folder in a release is a player's folder replaced
+    check(not beside, f"install: {', '.join(sorted(beside))} beside FOLLY")
+    for need in ("FOLLY/PHRASES/", "FOLLY/PRESETS/", "FOLLY/KITS/", "FOLLY/BD/"):
         check(any(n.startswith(need) for n in names), f"install: no {need}")
 
     for need in ("index.html", "credits.html", "manual.html", "drumboy.wasm", "drumboy_hr.wasm", "fonts/OFL-Jersey10.txt", "downloads/folly-manual.pdf"):
