@@ -1,5 +1,5 @@
 // The retired CATHODE synth's sounds, in songs saved before PRISM took its place (N-C5 #368): each comes back as the PRISM sound nearest to it.
-// The rules were fitted over the CATHODE preset library (tools/prism_translate.cpp grades them against the engine itself, tests/ref).
+// The rules were fitted over the CATHODE preset library (tools/prism_translate.cpp grades them against the engine itself).
 #ifndef __APP_OLD_SYNTH_H
 #define __APP_OLD_SYNTH_H
 

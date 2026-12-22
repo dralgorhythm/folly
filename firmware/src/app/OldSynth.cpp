@@ -88,7 +88,7 @@ uint32_t toPrism(const int16_t* old, int16_t* v, int* trim) {
     for (int i = 0; i < pr::kParams; ++i) v[i] = pr::kDesc.params[i].def;
     for (const auto& s : kStraight) out.set(s.to, s.share > 0.0f ? s.share * k.u(s.page, s.knob) : (float)envMs(k.at(s.page, s.knob)));
 
-    Osc osc[2] = {readOsc(k, PG_OSC1), readOsc(k, PG_OSC2)};
+    Osc osc[] = {readOsc(k, PG_OSC1), readOsc(k, PG_OSC2)};
     const bool anyBank = osc[0].bank >= 0 || osc[1].bank >= 0;
     const int lfoDest = k.at(PG_MOD, 2) & 3;
     const float lfoDepth = k.u(PG_MOD, 1), envToPd = k.u(PG_MOD, 4);
