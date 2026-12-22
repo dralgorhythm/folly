@@ -378,6 +378,48 @@ int main() {
         CHECK(a == b);
     }
 
+    {   // O23: a value turned under a sounding note is faded to, never stepped: FILTER off, on and through its centre, PAN, DRIVE and BITS. The
+        // voice is a pure sine, so any step stands out in the second difference (the sine's own is 0.06^2 of its level).
+        const auto turn = [&](int param, int from, int to, bool strike) {
+            audio::VoicePool pool;
+            pool.init(cap::kVoices);
+            audio::EngineLanes h;
+            h.init(kSr, &pool, nullptr, nullptr);
+            h.faderOutside(true);
+            Values v = poly;
+            v.engine[0] = 1000;
+            v.colour[param] = (int16_t)from;
+            h.bind(0, &fake::kDesc, v.engine, v.colour, 1, 1);
+            h.start(0, hit(0, 127));
+            std::vector<float> out;
+            run(h, 0, 1600, &out);
+            v.colour[param] = (int16_t)to;
+            h.bind(0, &fake::kDesc, v.engine, v.colour, 1, 2);
+            if (strike) h.start(0, hit(0, 127));
+            run(h, 0, 800, &out);
+            return out;
+        };
+        const auto worst = [](const std::vector<float>& x) {
+            float w = 0;
+            for (size_t i = 1500; i + 1 < x.size(); ++i) w = std::fmax(w, std::fabs(x[i + 1] - 2.0f * x[i] + x[i - 1]));
+            return w;
+        };
+        const struct { int param, from, to; } kTurns[] = {{colour::FILTER, -300, 300}, {colour::FILTER, 300, -300}, {colour::FILTER, 0, -400}, {colour::FILTER, -400, 0},
+                                                          {colour::FILTER, 0, 500},    {colour::PAN, 0, 1000},      {colour::PAN, 1000, -1000},  {colour::DRIVE, 0, 300}};
+        const float still = worst(turn(colour::PAN, 0, 0, false));
+        for (const auto& t : kTurns) {
+            const float w = worst(turn(t.param, t.from, t.to, false));
+            if (w > still + 0.03f) std::printf("  param %d, %d to %d: a step of %.3f (still %.3f)\n", t.param, t.from, t.to, (double)w, (double)still);
+            CHECK(w <= still + 0.03f);
+        }
+        // a hit takes its step's values from its first sample (a lock), and a turn has landed after kMove samples
+        const std::vector<float> lock = turn(colour::PAN, 0, 1000, true), turned = turn(colour::PAN, 0, 1000, false);
+        CHECK(std::fabs(lock[1610]) == 0.0f && std::fabs(turned[1610]) > 0.0f);
+        bool gone = true;
+        for (size_t i = 1600 + colour::kMove; i < turned.size(); ++i) gone = gone && turned[i] == 0.0f;
+        CHECK(gone);
+    }
+
     {   // colour::drift: each offset within its bound, centred, and the bound reached
         colour::Patch p{};
         p.drift = 1.0f;

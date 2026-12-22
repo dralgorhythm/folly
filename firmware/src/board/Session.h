@@ -18,10 +18,11 @@ namespace board {
 
 constexpr bool kBoardSessions = DBOY_BOARD_SESSION;
 
-enum class SessionScene : uint8_t { Boot, Stress, Demo, DemoV0, DemoFull, StressVoices, Kept, Presets, Views, Worlds };   // Boot: factory project 0 (DEMO's pattern); Stress: design §8.1; Demo: the demo set; DemoFull: the demo set with every lane in (K4); StressVoices: the stress scene asking for more voices than the pool has (K6)
+enum class SessionScene : uint8_t { Boot, Stress, Demo, DemoV0, DemoFull, StressVoices, Kept, Presets, Views, Worlds, Engines, Chords };   // Boot: factory project 0 (DEMO's pattern); Stress: design §8.1; Demo: the demo set; DemoFull: the demo set with every lane in (K4); StressVoices: the stress scene asking for more voices than the pool has (K6)
                                                                   // (D02); DemoV0: the demo play-through's project
 // K8. Kept: whatever a start loads, the player's own song, and it is kept as they play (every other scene leaves that song alone); each start of such a run
-// writes a line saying what came back. Presets: the voice stress on the six dearest shipped presets. Views, Worlds: what the two view tours look at.
+// writes a line saying what came back. Presets: the voice stress on the six dearest shipped presets. Views, Worlds, Engines: what the view tours look at.
+// K9. Chords: long tails (board/SessionParts.h).
 enum SessionLoad : uint16_t { LoadNone = 0, LoadBrowse = 1, LoadTour = 2, LoadTaps = 4,   // what the runner does while it plays (taps: a person
                                                                                        // taps keys, as the screen asks; the runner presses nothing)
                              LoadSave = 8,      // before playing: save the scene to the K2 card slot (NMPJ)
@@ -36,11 +37,16 @@ enum SessionLoad : uint16_t { LoadNone = 0, LoadBrowse = 1, LoadTour = 2, LoadTa
                                                         // goes on over its restarts, and ends when no crash is left
                              LoadViews = 2048,          // board/SessionViews.h: the pages that move most, still and with a knob turning; the run ends with it
                              LoadWorlds = 4096,         // ... and WORLD on each world
-                             LoadLong = 8192 };         // a small knob change every 25 s, as a player makes them, and a line in NEMDIAG.TXT every 10 minutes
+                             LoadLong = 8192,           // a small knob change every 25 s, as a player makes them, and a line in NEMDIAG.TXT every 10 minutes
+                             LoadShow = 16384,          // the demo plays by itself (Ui::startShow), with its line a lap (board/Diag.h showDiag)
+                             LoadMemory = 32768 };      // the SDRAM is tested on the way into this run (board/SdramTest.h), only in a build with DBOY_SDRAM_TEST
 // the stress scene's effects: as built, + bus comp, + chorus sends, + an amp; K2: all three at once; the reverb alone (no delay send),
 // and the reverb alone with its lines cut to a cache-resident length (FxSection::setReverbProbe: the cycle gap is the cache misses)
 enum SessionFx : uint8_t { FxPlain = 0, FxComp = 1, FxChorus = 2, FxAmp = 3, FxFull = 4, FxReverbOnly = 5, FxReverbShort = 6,
                           FxFullLite = 7 };   // K6: the full mix with the amp held at LITE (FxSection::setAmpLiteProbe), for LITE's cost beside the full amp's
+
+// The parts a run plays one after another (board/SessionParts.h); the run ends with the last
+enum class SessionParts : uint8_t { None, Songs, Chords, Moves };
 
 struct SessionRun {
     const char* name;
@@ -51,6 +57,7 @@ struct SessionRun {
     uint16_t secs;
     uint16_t passUs = 0;   // the display's time per main-loop pass (gLcdPassUs; 0 = a frame in one pass)
     uint8_t fx = FxPlain;  // SessionFx, the stress scenes only
+    SessionParts parts = SessionParts::None;
 };
 
 // Where NEMRUN.TXT says the session stands. A run that is named as running did not finish: it is skipped (a hang comes back every time), but for a
@@ -70,6 +77,9 @@ inline RunPlan planRun(const char* text, const SessionRun* runs, int count, bool
 
 // Before SystemClock_Config (no card yet): the clock the current run asked for, else the build's own.
 int sessionClock(int buildMhz);
+
+// The session asked for the memory test at this start (LoadMemory). Before the heap; right after sessionClock.
+bool sessionMemoryTest();
 
 // After the card is mounted. Returns the run to play now, or nullptr (no session, or it is done: `done` says which). May not return:
 // a run that needs another clock restarts the board into it.

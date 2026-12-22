@@ -199,8 +199,8 @@ void testLevelGlides() {
     static Project pj;
     static SampleLib lib;
     constexpr int kTurnEvery = 28, kTurns = 20, kStill = 700;   // blocks
-    enum { Dry, Wet, Main, Cases };   // LEVEL without the effects section, LEVEL through it, MAIN
-    static const char* const what[Cases] = {"LEVEL", "LEVEL with the effects running", "MAIN"};
+    enum { Dry, Wet, Main, Drop, Cases };   // LEVEL without the effects section, LEVEL through it, MAIN, LEVEL to its floor in one move (a card; O23)
+    static const char* const what[Cases] = {"LEVEL", "LEVEL with the effects running", "MAIN", "LEVEL dropped at once"};
     for (int c = 0; c < Cases; ++c) {
         scene(pj);
         pj.sounds[kKick].mute = 1;
@@ -219,7 +219,11 @@ void testLevelGlides() {
         float l[kBlock], r[kBlock], a = 0, b = 0, bend[2] = {};
         for (int n = 0; n < kStill + kTurns * kTurnEvery; ++n) {
             const bool turning = n >= kStill;
-            if (turning && (n - kStill) % kTurnEvery == 0) { if (c == Main) --pj.master; else so.colour[col::LEVEL] -= 5; }
+            if (turning && (n - kStill) % kTurnEvery == 0) {
+                if (c == Main) --pj.master;
+                else if (c == Drop) so.colour[col::LEVEL] = -600;
+                else so.colour[col::LEVEL] -= 5;
+            }
             inst->beginBlock();
             inst->render(l, r, kBlock);
             for (const float x : l) {
@@ -230,7 +234,8 @@ void testLevelGlides() {
         }
         printf("%s turned: the wave bends %.1f times as sharply as the note alone\n", what[c], bend[1] / bend[0]);
         ++checks;
-        if (bend[0] > 0 && bend[1] < 3 * bend[0]) continue;
+        const float most = c == Drop ? 5.0f : 3.0f;   // (60 dB in one move falls over kLevelMs: a taken-at-once drop bends it 35 times)
+        if (bend[0] > 0 && bend[1] < most * bend[0]) continue;
         ++failures;
         printf("  FAIL %s moves in steps\n", what[c]);
     }

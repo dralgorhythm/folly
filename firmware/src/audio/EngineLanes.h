@@ -100,9 +100,10 @@ class EngineLanes {
     // setGain, then: true with COLOUR's gains when it is neutral but for gain and pan (the caller mixes the input itself, no call per block)
     bool plainGains(int lane, float g, float& gl, float& gr) {
         setGain(lane, g);
-        const engines::colour::Patch& p = lanes_[lane].cp;
-        if (p.parts & (engines::colour::kFilter | engines::colour::kDrive | engines::colour::kBits | engines::colour::kRate)) return false;
-        gl = p.gainL; gr = p.gainR;
+        Lane& L = lanes_[lane];
+        gl = L.cp.gainL; gr = L.cp.gainR;
+        if (L.fade >= 0 || (L.cp.parts & (engines::colour::kFilter | engines::colour::kDrive | engines::colour::kBits | engines::colour::kRate))) return false;
+        L.heard = true;
         return true;
     }
     // A lane whose voices are not the host's (a sampler sound, on its own pool: the recorded deviation until its row): its sum (nullptr: silent,
@@ -110,9 +111,9 @@ class EngineLanes {
     // with its COLOUR values.
     void renderInput(int lane, const float* inL, const float* inR, float* l, float* r, int n) {
         Lane& L = lanes_[lane];
-        engines::colour::process(L.cs, L.cp, sr_, inL, inR, l, r, n);
+        colour(L, inL, inR, l, r, n);
     }
-    void hit(int lane, float vel01) { Lane& L = lanes_[lane]; if (L.cp.parts & engines::colour::kFilterEnv) engines::colour::hit(L.cs, L.cp, vel01); }
+    void hit(int lane, float vel01) { Lane& L = lanes_[lane]; endFade(L); if (L.cp.parts & engines::colour::kFilterEnv) engines::colour::hit(L.cs, L.cp, vel01); }
     // DRIFT's dice (design L22): a hit's offsets are rnd(seed, lane, tick, purpose::Drift*), so a run replays them. A live hit (Origin::Live)
     // has no musical tick: the lane's sample clock stands in for it.
     void setSeed(uint32_t seed) { seed_ = seed; }
@@ -147,6 +148,8 @@ class EngineLanes {
         PatchBuf base;
         engines::colour::Patch cp{};
         engines::colour::State cs{};
+        int8_t fade = -1;                         // the lane's fade_ while its COLOUR moves under a note
+        bool heard = false;                       // COLOUR had something to play in its last segment
         engines::ModIn mod{};
         engines::HitCtx ctx{};
         void* arena = nullptr;
@@ -163,11 +166,24 @@ class EngineLanes {
         float voiceLevel(const void* voice) const override;   // C3 level() times the lane's output gain (W13 B: -40 dB is after it)
         bool voiceFalls(const void*) const override { return d && (d->flags & engines::kDecaysHeld); }
         float voiceCost(const void*) const override { return d ? d->cost(base.b) : 0.0f; }
+        engines::colour::Pan pan() const {        // cp's gains without the host's
+            if (!colourValues) return {};
+            return host->faderOutside_ ? engines::colour::Pan{panL, panR} : engines::colour::Pan{cp.gainL, cp.gainR};
+        }
         float outGain() const { return (cp.gainL > cp.gainR ? cp.gainL : cp.gainR) * after; }
     };
 
     const void* patchOf(const Lane& L, const Slot& s) const { return s.patch < 0 ? L.base.b : locked_[s.patch].p.b; }
     void compile(Lane& L);
+    engines::colour::Fade* keepColour(Lane& L);
+    void fadeColour(Lane& L, engines::colour::Fade* f);
+    void endFade(Lane& L) { if (L.fade >= 0) { fade_[L.fade].left = 0; L.fade = -1; } }
+    void colour(Lane& L, const float* inL, const float* inR, float* l, float* r, int n) {
+        L.heard = inL != nullptr;
+        if (L.fade < 0) engines::colour::process(L.cs, L.cp, sr_, inL, inR, l, r, n);
+        else fading(L, inL, inR, l, r, n);
+    }
+    void fading(Lane& L, const float* inL, const float* inR, float* l, float* r, int n);
     void drop(int lane, int slot, bool giveBack);
     int freeLocked() const;
     void unlock(Lane& L, Slot& s);
@@ -189,6 +205,7 @@ class EngineLanes {
     uint32_t seed_ = 0;
     Lane lanes_[cap::kLanes + 1];             // the sounds', then kPreview
     Locked locked_[cap::kVoices];
+    engines::colour::Fade fade_[cap::kColourFades];
     PatchBuf spare_[cap::kLanes];   // compileSpare's, one a lane
 };
 

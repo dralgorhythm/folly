@@ -174,6 +174,14 @@ template <Wave W, int N>
 void cluster(Voice& v, const Patch& P, float noise, float* buf, int m) {
     uint32_t ph[N], inc[N];
     for (int i = 0; i < N; ++i) { ph[i] = v.ph[i]; inc[i] = v.inc[i]; }
+    float step[N];       // 1 / (2 inc): a square's edge as a share of the sample it falls in
+    uint32_t reach[N];   // twice the phase a sample either side of an edge covers (past a quarter of the rate: every sample is by one)
+    for (int i = 0; i < N; ++i) {
+        const bool edges = W == kSquare && N == 2 && inc[i];
+        step[i] = edges ? 0.5f / (float)inc[i] : 0.0f;
+        reach[i] = !edges ? 0u : inc[i] < (1u << 30) ? inc[i] << 2 : ~0u;
+    }
+    static_assert(N % 2 == 0, "the ring takes the oscillators in pairs");
     constexpr float invN = 1.0f / (float)N, invPairs = 2.0f / (float)N;
     const float ring = P.ring;
     const bool hpOn = P.hpOn;
@@ -191,10 +199,23 @@ void cluster(Voice& v, const Patch& P, float noise, float* buf, int m) {
         for (int i = 0; i < N; ++i) ph[i] += inc[i];
         if (W == kSquare) {   // a square is its top bit, and a ring-modulated pair of squares is their XOR: count bits, convert once
             uint32_t hi = 0, ringHi = 0;
-            for (int i = 0; i < N; ++i) hi += ph[i] >> 31;
+            float soft = 0.0f, ringSoft = 0.0f;
+            for (int i = 0; i < N; ++i) {
+                hi += ph[i] >> 31;
+                if constexpr (N != 2) continue;   // six squares are a dense cluster no fold stands out of: they keep their edges, and their sound
+                // The cowbell's two are heard as tones. An edge between two samples: both give way by how near it fell (a two-sample polyBLEP), or
+                // it would jump to a whole sample and the harmonics over half the rate fold back as tones the note does not have.
+                if (((ph[i] + inc[i]) << 1) < reach[i]) {   // within a sample of an edge
+                    const int32_t t = (int32_t)(ph[i] << 1);
+                    const uint32_t near = t < 0 ? 0u - (uint32_t)t : (uint32_t)t;   // twice the phase to it
+                    const float c = lean::fclamp(1.0f - (float)near * step[i], 0.0f, 1.0f), cut = c * c;
+                    soft += ph[i] >> 31 ? -cut : cut;
+                    ringSoft += (ph[i] ^ ph[i ^ 1]) >> 31 ? -cut : cut;
+                }
+            }
             for (int i = 0; i + 1 < N; i += 2) ringHi += (ph[i] ^ ph[i + 1]) >> 31;
-            x = 1.0f - 2.0f * invN * (float)hi;
-            rx = 1.0f - 2.0f * invPairs * (float)ringHi;
+            x = 1.0f - 2.0f * invN * (float)hi - invN * soft;
+            rx = 1.0f - 2.0f * invPairs * (float)ringHi - invPairs * ringSoft;
         } else {
             float o[N], sum = 0.0f, prod = 0.0f;
             for (int i = 0; i < N; ++i) { o[i] = osc(ph[i], W); sum += o[i]; }
@@ -275,7 +296,9 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 // band turned down saves nothing.
 float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    return 0.27f + (P.wave == kTriangle ? 0.135f : 0.107f) * (float)P.n + (P.hpOn ? 0.09f : 0.0f);
+    // two squares: their edges are looked for on every sample, and four samples a cycle are near one
+    const float edges = P.wave == kSquare && P.n == 2 ? 0.24f + 0.35f * fminf(4.0f * P.baseHz * P.invSr, 1.0f) : 0.0f;
+    return 0.27f + (P.wave == kTriangle ? 0.135f : 0.107f) * (float)P.n + (P.hpOn ? 0.09f : 0.0f) + edges;
 }
 
 // Rung 0: drop the high-pass (the bands still shape the cluster).

@@ -17,7 +17,36 @@ constexpr View kViews[] = {
     {"FX SLOTS DUCK", 6, app::Key::ModK, 1, 3, false, 2, 50, 40},
     {"WORLD CHOOSER", 2, app::Key::Osc1, 0, 0, true, 0, 400, 6},
 };
-constexpr int kViewCount = (int)(sizeof(kViews) / sizeof(kViews[0]));
+constexpr View kEngines[] = {
+    {"DRUM EXCITE", 0, app::Key::Flt1, 0, 0, false, 2, 50, 40},
+    {"DRUM BODY", 0, app::Key::Flt2, 0, 0, false, 2, 50, 40},
+    {"METAL EXCITE", 1, app::Key::Flt1, 0, 0, false, 0, 50, 40},
+    {"METAL BODY", 1, app::Key::Flt2, 0, 0, false, 0, 50, 40},
+    {"MODAL EXCITE", 2, app::Key::Flt1, 0, 0, false, 0, 50, 40},
+    {"MODAL BODY", 2, app::Key::Flt2, 0, 0, false, 3, 50, 40},
+    {"FM EXCITE", 3, app::Key::Flt1, 0, 0, false, 2, 50, 40},
+    {"FM BODY", 3, app::Key::Flt2, 0, 0, false, 2, 50, 40},
+    {"GRAIN CLOUD", 4, app::Key::Flt1, 0, 0, false, 1, 50, 40},
+    {"GRAIN BODY", 4, app::Key::Flt2, 0, 0, false, 0, 50, 40},
+    {"STRING EXCITE", 5, app::Key::Flt1, 0, 0, false, 0, 50, 40},
+    {"PRISM OSC", 6, app::Key::Flt1, 0, 0, false, 2, 50, 40},
+    {"PRISM FILTER 2", 6, app::Key::Flt2, 2, 0, false, 1, 50, 40},
+    {"SAMPLER SAMPLE", 7, app::Key::Flt1, 0, 0, false, 1, 50, 40},
+    {"SAMPLER FILTER", 7, app::Key::Flt2, 0, 0, false, 1, 50, 40},
+    {"COLOUR", 6, app::Key::Grit, 0, 0, false, 0, 50, 40},
+    {"LISTEN", 0, app::Key::Amp, 0, 0, false, 0, 50, 40},
+    {"SEND A", 6, app::Key::ModK, 0, SlotsSendA, false, 2, 50, 40},   // (FX: `rows` is the SLOTS row)
+    {"SEND B", 6, app::Key::ModK, 0, SlotsSendB, false, 1, 50, 40},
+    {"SOURCE", 6, app::Key::Osc2, 0, 0, false, 1, 100, 8},
+    {"NOTES", 6, app::Key::Osc2, 1, 0, false, 2, 100, 8},
+    {"STEPS", 6, app::Key::Sub, 0, 0, false, 5, 50, 40},
+    {"MIX", 6, app::Key::Mixer, 0, 0, false, 0, 50, 40},
+    {"DECK TABLE", 6, app::Key::Glob, 0, 0, false, 0, 200, 4},
+};
+struct List { const View* view; int n; };
+constexpr List listOf(ViewTour::Kind k) {   // (the worlds are a registry, not a list)
+    return k == ViewTour::Engines ? List{kEngines, (int)(sizeof(kEngines) / sizeof(kEngines[0]))} : List{kViews, (int)(sizeof(kViews) / sizeof(kViews[0]))};
+}
 
 constexpr int kStringLane = 5, kWorldsLane = 9;
 
@@ -50,17 +79,39 @@ void makeWorldsScene(app::Project& pj) {
     l.channel = d->first;
 }
 
-int ViewTour::count(Kind k) { return k == Views ? kViewCount : worlds::places(); }
+void makeEnginesScene(app::Project& pj) {
+    app::makeStressProject(pj);
+    const app::Sound sampler = pj.sounds[cap::kLanes - 1];   // (one that has a sample)
+    app::makeDemo(pj);
+    for (app::Sound& s : pj.sounds) s.mute = 0;
+    constexpr core::UnitId kOnLane[] = {core::unit::Drum, core::unit::Metal, core::unit::Modal, core::unit::Fm, core::unit::Grain, core::unit::String, core::unit::Prism};
+    int l = 0;
+    for (core::UnitId e : kOnLane) app::makeSound(pj.sounds[l++], e, engines::paramsOf);
+    pj.sounds[l] = sampler;
+    pj.sounds[l].mute = 0;
+    app::refreshIdle(pj);
+}
+
+void openSlots(app::Ui& ui, SlotsRow row) {
+    constexpr int kSlotsFace = 1;
+    tap(ui, app::Key::ModK);
+    if (ui.face() != kSlotsFace) tap(ui, app::Key::Right);
+    for (int n = 0; n < 8 && ui.fxRow() != row; ++n) tap(ui, ui.fxRow() < row ? app::Key::Down : app::Key::Up);   // count-ok: more rows than there are
+}
+
+int ViewTour::count(Kind k) { return k == Worlds ? worlds::places() : listOf(k).n; }
 
 const char* ViewTour::name() const {
     if (at_ < 0 || done()) return "";
-    return kind_ == Views ? kViews[at_].name : worlds::atPlace(at_ + 1)->name;
+    return kind_ == Worlds ? worlds::atPlace(at_ + 1)->name : listOf(kind_).view[at_].name;
 }
 
 void ViewTour::open(app::Ui& ui) {
-    if (kind_ == Views) {
-        const View& v = kViews[at_];
+    if (kind_ != Worlds) {
+        const View& v = listOf(kind_).view[at_];
+        if (kind_ == Engines) tap(ui, app::Key::Lane);   // from HOME, so every page opens on its first face
         select(ui, v.lane);
+        if (kind_ == Engines && v.key == app::Key::ModK) { openSlots(ui, (SlotsRow)v.rows); return; }
         tap(ui, v.key);
         for (int i = 0; i < v.faces; ++i) tap(ui, app::Key::Right);
         for (int i = 0; i < v.rows; ++i) tap(ui, app::Key::Down);
@@ -91,8 +142,9 @@ bool ViewTour::step(app::Ui& ui, uint32_t now) {
         return false;
     }
     if (turning_) {
-        const uint32_t every = kind_ == Views ? kViews[at_].everyMs : 50u;
-        const int sweep = kind_ == Views ? kViews[at_].sweep : 40, knob = kind_ == Views ? kViews[at_].knob : 0;
+        const View* v = kind_ == Worlds ? nullptr : &listOf(kind_).view[at_];
+        const uint32_t every = v ? v->everyMs : 50u;
+        const int sweep = v ? v->sweep : 40, knob = v ? v->knob : 0;
         if (now - turnedAt_ >= every) {
             turnedAt_ = now;
             ui.turn(knob, (turns_++ / sweep) % 2 ? 1 : -1);

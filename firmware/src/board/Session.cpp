@@ -121,9 +121,34 @@ const SessionRun kK8[] = {
     {"worlds full mix", 520, SessionScene::Worlds, 1, LoadWorlds, 300, 4000, FxFull},
     {"two hours", 520, SessionScene::Kept, 1, LoadLong, 7200, 4000},
 };
+// K9: the release candidate. One run by hand, then by itself: every load, late block, frame time and the memory, and the demo for two hours. The fault
+// drills are in it only when its build has them (K8 not run yet).
+const SessionRun kK9[] = {
+    {"play by hand", 520, SessionScene::Kept, 1, LoadByHand, 3600, 4000},
+#if DBOY_RECOVERY_DRILL
+    {"recovery drill", 520, SessionScene::Demo, 1, LoadRecoveryDrill | LoadTour, 130, 4000},
+#endif
+#if DBOY_CRASH_DRILL
+    {"crash drill", 520, SessionScene::Kept, 1, LoadCrashDrill, 30, 4000},
+#endif
+    {"demo full gov", 520, SessionScene::DemoFull, 1, LoadNone, 60, 4000},
+    {"full mix gov", 520, SessionScene::Stress, 1, LoadBrowse, 60, 4000, FxFull},
+    {"voices gov", 520, SessionScene::StressVoices, 1, LoadNone, 60, 4000},
+    {"presets full mix", 520, SessionScene::Presets, 1, LoadNone, 60, 4000, FxFull},
+    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
+    {"chords", 520, SessionScene::Chords, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Chords},
+    {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
+    {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
+    {"engine views", 520, SessionScene::Engines, 1, LoadViews, 900, 4000},
+    {"worlds full mix", 520, SessionScene::Worlds, 1, LoadWorlds, 600, 4000, FxFull},
+#if DBOY_SDRAM_TEST
+    {"memory", 520, SessionScene::Demo, 1, LoadMemory, 10, 4000},
+#endif
+    {"the demo, two hours", 520, SessionScene::Kept, 1, LoadShow, 7200, 4000},
+};
 struct Table { const char* id; const SessionRun* runs; int count; };
 #define DBOY_TABLE(id, t) {id, t, (int)(sizeof(t) / sizeof(t[0]))}
-const Table kTables[] = {DBOY_TABLE("K8", kK8), DBOY_TABLE("K7", kK7), DBOY_TABLE("K6", kK6), DBOY_TABLE("K4", kK4), DBOY_TABLE("K5", kK5), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1", kK1),
+const Table kTables[] = {DBOY_TABLE("K9", kK9), DBOY_TABLE("K8", kK8), DBOY_TABLE("K7", kK7), DBOY_TABLE("K6", kK6), DBOY_TABLE("K4", kK4), DBOY_TABLE("K5", kK5), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1", kK1),
                          DBOY_TABLE("K0", kK0)};
 const Table* gTable = &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1];   // K0
 bool gPoweredOn = false, gAwaitPower = false, gAgain = false, gActive = false;
@@ -138,8 +163,8 @@ void backupOpen() {
     }
 }
 bool backupValid() { return RTC->BKP0R == kMagic; }
-// BKP1R: the run the registers were set for; BKP2R: bit 0 520 MHz, bit 1 NVIC audio alone
-constexpr uint32_t kBit520 = 1u;
+// BKP1R: the run the registers were set for; BKP2R: the bits below
+constexpr uint32_t kBit520 = 1u, kBitMemory = 2u;   // (kBitMemory: test the SDRAM on the way up)
 
 bool readRunFile(char* t, size_t cap) {   // NEMRUN.TXT: "K0" to start, "K0 next=N" after a run, "K0 done" at the end
     if (!card.readIfPresent("NEMRUN.TXT", t, cap)) return false;
@@ -162,6 +187,8 @@ int sessionClock(int buildMhz) {
     if (!backupValid()) return buildMhz;
     return (RTC->BKP2R & kBit520) ? 520 : 550;
 }
+
+bool sessionMemoryTest() { return kBoardSessions && backupValid() && (RTC->BKP2R & kBitMemory); }
 
 const char* sessionId() { return gTable->id; }
 bool sessionActive() { return kBoardSessions && gActive; }
@@ -243,7 +270,7 @@ void sessionFinish(int index, const char* block, size_t n) {
         const SessionRun& r = gTable->runs[next];
         RTC->BKP0R = kMagic;
         RTC->BKP1R = (uint32_t)next;
-        RTC->BKP2R = r.mhz == 520 ? kBit520 : 0u;
+        RTC->BKP2R = (r.mhz == 520 ? kBit520 : 0u) | (r.load & LoadMemory ? kBitMemory : 0u);
     }
     NVIC_SystemReset();
 }

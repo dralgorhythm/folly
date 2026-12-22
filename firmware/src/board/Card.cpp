@@ -414,11 +414,18 @@ int Card::indexSamples(SampleLib& lib) {
     char folder[64];
     for (const char* from : {kShippedSamples, "Sample/"}) {
         shippedPaths_ = pathsUsed_;   // (at the second folder: all that the first one took)
+        const int shippedEnd = lib.count;
         if (f_opendir(&top, from) != FR_OK) continue;
         while (f_readdir(&top, &fi) == FR_OK && fi.fname[0]) {
             if (!(fi.fattrib & AM_DIR) || computers(fi)) continue;
             strncpy(folder, fi.fname, sizeof(folder) - 1);
             folder[sizeof(folder) - 1] = 0;
+            // a file of ours that is here too is an older release's copy: ours stays, and the copy takes no place from the player's
+            const size_t folderLen = strlen(folder);
+            const auto ofFolder = [&](int i) { return !strncmp(lib.items[i].path, folder, folderLen) && lib.items[i].path[folderLen] == '/'; };
+            int ours = firstCardSample_, oursEnd;
+            while (ours < shippedEnd && !ofFolder(ours)) ++ours;
+            for (oursEnd = ours; oursEnd < shippedEnd && ofFolder(oursEnd); ) ++oursEnd;
             char catName[12];
             strncpy(catName, folder, sizeof(catName) - 1);
             catName[sizeof(catName) - 1] = 0;
@@ -437,6 +444,9 @@ int Card::indexSamples(SampleLib& lib) {
                 strcpy(path, folder);
                 strcat(path, "/");
                 strcat(path, fi.fname);
+                int k = ours;
+                while (k < oursEnd && strcmp(lib.items[k].path, path)) ++k;
+                if (k < oursEnd) continue;
                 pathsUsed_ += need;
                 SampleItem& it = lib.items[lib.count++];
                 memset(&it, 0, sizeof(it));
@@ -456,17 +466,7 @@ int Card::indexSamples(SampleLib& lib) {
     }
     // sorted by folder and name, so the numbers a project stores mean the same samples while the card is the same
     qsort(&lib.items[firstCardSample_], (size_t)(lib.count - firstCardSample_), sizeof(SampleItem), byPath);
-    // a file in both, by the same name, is an older release's copy of ours: ours stays
-    int kept = firstCardSample_;
-    for (int i = firstCardSample_; i < lib.count; ++i) {
-        const SampleItem& it = lib.items[i];
-        if (kept > firstCardSample_ && !strcmp(lib.items[kept - 1].path, it.path)) {
-            if (isShipped(it.path)) lib.items[kept - 1] = it;
-        } else {
-            lib.items[kept++] = it;
-        }
-    }
-    lib.count = lib.sortedEnd = kept;
+    lib.sortedEnd = lib.count;
     return lib.count - firstCardSample_;
 }
 
@@ -1079,20 +1079,45 @@ struct PresetJournal {
     uint8_t body[kPresetMaxBytes];
     uint32_t crc;      // of everything before it
 };
+// What FatFs dates every file it writes (ffconf.h: there is no clock): the board made this one, not a computer.
+bool byTheBoard(const FILINFO& fi) {
+    return fi.fdate == ((FF_NORTC_YEAR - 1980) << 9 | FF_NORTC_MON << 5 | FF_NORTC_MDAY) && fi.ftime == 0;   // count-ok: FAT's own date fields
+}
 struct CardPresets : PresetStorage {
     bool indexOpen_ = false;
+    // Which of the library's sounds come from /FOLLY/PRESETS, by the number their file names start with: what list() found last
+    uint8_t ours_[(kPresetFirstUser + 7) / 8] = {};
+    static int numberOf(const char* name) {   // 0: none, or the player's
+        int id = 0;
+        for (; *name >= '0' && *name <= '9' && id < kPresetFirstUser; ++name) id = id * 10 + (*name - '0');
+        return id < kPresetFirstUser ? id : 0;
+    }
+    bool isOurs(int id) const { return ours_[id >> 3] >> (id & 7) & 1; }
+    // On a card with /FOLLY, what an older release left in the player's folder is passed over: a file with the number of one in /FOLLY. Unless the board
+    // wrote it: older builds let a player save over a library sound, and then that is the one they had.
+    enum class Pass : uint8_t { Number, Theirs, Ours };
     bool list(void (*fn)(void*, const char*, uint32_t, uint32_t), void* ctx) override {
         static DIR dir;
         if (!card.mounted()) return false;
-        for (const char* from : {kShippedPresets, kPresetDir}) {
-            if (from == kShippedPresets && !gShipped) continue;
-            FRESULT r = f_opendir(&dir, from);
+        memset(ours_, 0, sizeof ours_);
+        for (const Pass pass : {Pass::Number, Pass::Theirs, Pass::Ours}) {
+            const bool theirs = pass == Pass::Theirs;
+            if (!theirs && !gShipped) continue;
+            FRESULT r = f_opendir(&dir, theirs ? kPresetDir : kShippedPresets);
             if (r == FR_NO_PATH) continue;   // a card that has not been saved to: an empty library, which the first save makes
             if (r != FR_OK) return false;
             FILINFO fi;
-            while ((r = f_readdir(&dir, &fi)) == FR_OK && fi.fname[0])
-                if (!(fi.fattrib & AM_DIR) && !computers(fi) && folderOf(fi.fname) == from)
-                    fn(ctx, fi.fname, (uint32_t)fi.fsize, ((uint32_t)fi.fdate << 16) | fi.ftime);
+            while ((r = f_readdir(&dir, &fi)) == FR_OK && fi.fname[0]) {
+                if ((fi.fattrib & AM_DIR) || computers(fi)) continue;
+                const int id = numberOf(fi.fname);
+                const uint8_t bit = (uint8_t)(1 << (id & 7));
+                if (pass == Pass::Number) {
+                    if (id) ours_[id >> 3] |= bit;
+                    continue;
+                }
+                if (theirs && isOurs(id) && byTheBoard(fi)) ours_[id >> 3] &= (uint8_t)~bit;
+                if (isOurs(id) != theirs) fn(ctx, fi.fname, (uint32_t)fi.fsize, ((uint32_t)fi.fdate << 16) | fi.ftime);
+            }
             f_closedir(&dir);
             if (r != FR_OK) return false;   // a read error is not the end of the folder
         }
@@ -1124,15 +1149,8 @@ struct CardPresets : PresetStorage {
         UINT got = 0;
         return indexOpen_ && f_tell(&gFile) == offset && f_read(&gFile, buf, (UINT)len, &got) == FR_OK && got == len;
     }
-    // A file's name says whose it is: the library's start with their number, below kPresetFirstUser. On a card with /FOLLY those come from there
-    // alone, so what an older release left in the player's folder is passed over.
-    static const char* folderOf(const char* name) {
-        int id = 0;
-        for (; *name >= '0' && *name <= '9' && id < kPresetFirstUser; ++name) id = id * 10 + (*name - '0');
-        return gShipped && id > 0 && id < kPresetFirstUser ? kShippedPresets : kPresetDir;
-    }
-    static void pathOf(char* path, const char* name) {
-        strcpy(path, folderOf(name));
+    void pathOf(char* path, const char* name) const {
+        strcpy(path, isOurs(numberOf(name)) ? kShippedPresets : kPresetDir);
         strcat(path, "/");
         strncat(path, name, kPresetFileMax);
     }
@@ -1228,7 +1246,9 @@ void Card::finishPresetReplace() {
     if (whole) {
         j.name[kPresetFileMax] = 0;
         char path[64];
-        CardPresets::pathOf(path, j.name);
+        strcpy(path, kPresetDir);   // (nothing is ever saved into /FOLLY)
+        strcat(path, "/");
+        strcat(path, j.name);
         static uint8_t now[kPresetMaxBytes + 1];
         static PresetRecord r;
         bool newOk = f_open(&gFile, path, FA_READ) == FR_OK;
@@ -1387,7 +1407,7 @@ int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::S
                 if (n < kMaxFiles) strcpy(paths[n++], at); else ++skip;
                 continue;
             }
-            if (gShipped && !strcmp(at, "PHRASES/FACTORY")) continue;   // an older release's
+            if (gShipped && !strcasecmp(at, "PHRASES/FACTORY")) continue;   // an older release's
             if (f_opendir(&sub, at) != FR_OK) continue;
             FILINFO fj;
             while (f_readdir(&sub, &fj) == FR_OK && fj.fname[0]) {
