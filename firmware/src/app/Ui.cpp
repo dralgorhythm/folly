@@ -879,9 +879,8 @@ void Ui::rowKey(int key) {
     if (tp_.playing) { say(Toast::StopToType); return; }
     if (ps.mode != Mode::Song) setMode(Mode::Song);
     deckFace_ = kDeckSong;
-    const int at = rowMode_.cursor() < pj_.rowLen && pj_.rowLen ? rowMode_.cursor() : pj_.rowLen;
-    rowMode_.writeGround(key);
-    if (at < pj_.rowLen) say(Toast::SlotIsGround, at + 1, key + 1);
+    const int at = rowMode_.writeGround(key);
+    if (at >= 0) say(Toast::SlotIsGround, at + 1, key + 1);
 }
 
 // HARMONY held (H04b, design 14.5): lane keys 1-7 are the scale's chords I-VII, 8 the last one again, 9 and 10 the key a fifth down and up.
@@ -1686,7 +1685,9 @@ void Ui::pressLayer(int i) {
         const int idx = ps.stepPage * 8 + i;
         if (idx >= ln.len) return;
         ps.cursor = idx;
-        step(ps.sel, idx).flags ^= kStepOn;
+        StepCore& st = step(ps.sel, idx);
+        st.flags ^= kStepOn;
+        stepWritten(st);
         dirty();
     } else {
         if (ps.mode == Mode::Mixer) mixHeld_ |= (uint16_t)(1u << i);
@@ -1699,6 +1700,12 @@ void Ui::pressLayer(int i) {
 // and with REC it is written where it fell (writeRecorded).
 bool Ui::noteLane() const {   // (a sampler lane too: KEY or CHORD plays its sample over the lane's tonic, C11b)
     return Harmony::followOf(lane(), sound().role) != Follow::Free;   // (AUTO: by the sound's role)
+}
+
+void Ui::stepWritten(const StepCore& st) {
+    if (!(st.flags & kStepOn) || playsOwnSteps(lane())) return;
+    const uint8_t src = lane().source;
+    say(Toast::StepUnheard, src == SRC_PHRASE ? "A PHRASE" : src == SRC_FOLLOW ? "A LANE" : "A WORLD");
 }
 
 void Ui::noteKey(int i) {
@@ -1717,6 +1724,7 @@ void Ui::noteKey(int i) {
     StepCore& st = step(ps.sel, ps.cursor % len);
     st.note = (int8_t)i;
     st.flags |= kStepOn;
+    stepWritten(st);
     ps.cursor = (ps.cursor + 1) % len;
     ps.stepPage = ps.cursor / 8;
     dirty();
@@ -1898,7 +1906,9 @@ void Ui::layerUp(int i) {
     Str<40> lab;
     lab.add("STEP ").num(h.idx + 1).add(" ON LANE ").num(ps.sel + 1);
     undo_.name(lab.c_str());
-    step(ps.sel, h.idx).flags ^= kStepOn;
+    StepCore& st = step(ps.sel, h.idx);
+    st.flags ^= kStepOn;
+    stepWritten(st);
     dirty();
 }
 

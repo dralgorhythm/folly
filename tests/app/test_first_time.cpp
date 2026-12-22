@@ -1,8 +1,8 @@
 // A song is never lost to a slip. The panel driven as someone who has just met it drives it: load a song, play into it, slip, undo, save, and
 // save over another one. Then every key on every page once, with unsaved work in memory: no single press may replace the song or a saved one.
 // (Control ergonomics review, 2026-12-21: UNDO after a few notes brought the previous song back, and the new one was gone.)
+// And every chapter of the manual, played on the panel as it is written (ManualPlay.h).
 // Run: ctest --test-dir tests/build -R first_time
-#include <fstream>
 #include <memory>
 
 #define HEAP_SEAL_COUNTS   // every press below also runs on a sealed heap: the board has no memory to give after start-up
@@ -35,104 +35,11 @@ void knob(Rig& r) {   // the first knob here that changes the song
     ok(projectMark(*r.pj) != was, "a knob changes the song");
 }
 
-// The manual's first beat ("Make a first beat", web/manual/manual.md), played on the panel as it is written. Each step says which keys and knobs the
-// manual names in it, so a changed chapter stops here until its new steps are played, and a changed instrument stops here until the chapter is right.
-void firstBeat() {
-    std::vector<std::string> steps;   // of each numbered step: its {{key:..}} and {{knob:..}}, in order
-    {
-        std::ifstream in(DBOY_MANUAL);
-        bool here = false;
-        for (std::string line; std::getline(in, line);) {
-            if (line.rfind("## ", 0) == 0) here = line.rfind("## first |", 0) == 0;
-            if (!here || line.empty() || !isdigit((unsigned char)line[0])) continue;
-            std::string names;
-            for (size_t a = line.find("{{k"); a != std::string::npos; a = line.find("{{k", a + 2)) names += (names.empty() ? "" : ", ") + line.substr(a + 2, line.find("}}", a) - a - 2);
-            steps.push_back(names);
-        }
-    }
-    size_t at = 0;
-    const auto step = [&](const char* names) {
-        ok(at < steps.size() && steps[at] == names, "the manual's first beat, step " + std::to_string(at + 1) + " names " + (at < steps.size() ? steps[at] : "nothing") + "; played here: " + names);
-        ++at;
-    };
-    Rig r;
-    wait(r, 10);
-    Cell cells[8];
-    const auto turn = [&](const char* label, int d) {   // the knob the screen gives that name now
-        r.ui->settle();
-        r.ui->cells(cells);
-        for (int e = 0; e < 8; ++e) if (!strcmp(cells[e].label.c_str(), label)) {
-            { const HeapSealed s; r.ui->turn(e, d); }
-            r.ui->settle();
-            r.ui->cells(cells);
-            return std::string(cells[e].value.c_str());
-        }
-        ok(false, std::string("a knob called ") + label + " on this page");
-        return std::string();
-    };
-    const auto lane = [&](int i) { r.ui->layerDown(i); r.ui->layerUp(i); wait(r, 200); };
-    const auto aBar = [&](int l) {   // the lane's hits in one time round the Ground
-        int n = 0;
-        const Ground& g = r.pj->grounds[r.tp.pat];
-        for (int i = 0; i < g.lanes[l].len; ++i) n += stepPlays(g, l, i, false);
-        return n;
-    };
+}  // namespace
 
-    step("key:PROJECTS, knob:PROJECTS/ROW");
-    press(r, Key::File);
-    ok(r.ui->slot() == kNewRow, "ROW is on the first new song");
-    step("key:OK");
-    for (int i = 0; i < kDeckCards && name(r) != "BARE BONES"; ++i) {   // (the one it calls the plainest)
-        if (i) { press(r, Key::File); turn("ROW", 1); }
-        press(r, Key::Ok);
-    }
-    ok(name(r) == "BARE BONES" && r.ui->mode() == Mode::Play, "Bare Bones is one of the new songs, and Folly goes home with it");
-    step("key:PLAY");
-    press(r, Key::Play);
-    ok(r.tp.playing && r.ui->mode() == Mode::Play && aBar(0) && aBar(1) && aBar(2) && !aBar(3), "home, and a kick, a snare and a hat play");
-    step("key:STEP");
-    lane(0);
-    press(r, Key::Sub);
-    const Ground& g = r.pj->grounds[r.tp.pat];
-    const bool was = stepPlays(g, 0, 1, false);
-    lane(1); ok(stepPlays(g, 0, 1, false) != was, "lane key 2 turns step 2 on or off");
-    lane(1); ok(stepPlays(g, 0, 1, false) == was, "and back");
-    const bool ninth = stepPlays(g, 0, 8, false);
-    lane(9);
-    lane(0); ok(stepPlays(g, 0, 8, false) != ninth, "10 turns the page: lane key 1 is step 9");
-    lane(0);
-    lane(8);
-    const bool first = stepPlays(g, 0, 0, false);
-    lane(0); ok(stepPlays(g, 0, 0, false) != first, "9 turns it back");
-    lane(0);
-    step("key:HOME, key:SOURCE, knob:SOURCE/HITS");
-    press(r, Key::Lane);
-    lane(1);
-    press(r, Key::Osc2);
-    const int hits = aBar(1);
-    const std::string shown = turn("HITS", 1);
-    ok(aBar(1) == hits + 1 && atoi(shown.c_str()) == hits + 1, "the lane gets that many hits: " + std::to_string(aBar(1)) + ", HITS " + shown);
-    step("key:SOUNDS, knob:SOUNDS/SCROLL, key:OK");
-    press(r, Key::PartK);
-    const Sound sound = r.pj->sounds[1];
-    turn("SCROLL", 2);
-    wait(r, 1000);
-    ok(!memcmp(&sound, &r.pj->sounds[1], sizeof(sound)), "listening changes nothing");
-    press(r, Key::Ok);
-    ok(memcmp(&sound, &r.pj->sounds[1], sizeof(sound)), "the three bars bring the new sound: " + toast(r));
-    step("key:WORLD, knob:WORLD/WORLD, key:OK");
-    press(r, Key::Lane);
-    lane(3);
-    press(r, Key::Osc1);
-    turn("WORLD", 1);
-    press(r, Key::Ok);
-    ok(g.lanes[3].source == SRC_WORLD, "the lane is the world's to play: " + toast(r));
-    step("key:PRINT");
-    r.play(12 * 375);
-    press(r, Key::Add);
-    ok(g.lanes[3].source == SRC_STEPS && aBar(3) > 0, "what it played is the lane's steps: " + toast(r));
-    ok(at == steps.size(), "and those are all its steps: " + std::to_string(steps.size()));
-}
+#include "ManualPlay.h"   // the manual's chapters, played as they are written
+
+namespace {
 
 void undoAndSave() {
     Rig r;
@@ -443,7 +350,7 @@ void noSinglePressLosesASong() {
 int main() {
     projectFileInit();   // (as main() does at start-up)
     slicerInit();
-    firstBeat();
+    playTheManual();
     undoAndSave();
     undoLeavesTheCard();
     powerOff();
