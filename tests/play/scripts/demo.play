@@ -83,11 +83,17 @@ bars 88
 59.1.0 lane 6 tap
 59.4.0 lane 6 tap
 60.2.48 lane 6 tap
+60.4.0 key Spare down        # HAND held: Throw It to the Hall lands on 61.1, the busiest lane washes out ...
+60.4.0 lane 4 tap
+60.4.0 key Spare up
 63.1.0 key Shift down        # Ground 3 next (SHIFT + ▷: the Ground after, design L9)
 63.1.0 key Right tap
 63.1.0 key Shift up
 63.1.0 key Fill down        # FILL held two bars: Peak, the plateau ...
 64.2.0 shot plateau
+64.4.0 key Spare down        # ... and dries up on the drop
+64.4.0 lane 4 tap
+64.4.0 key Spare up
 64.4.90 key Fill up         # ... the drop on 65.1 into Ground 3 at 124, straight
 65.2.0 shot tight
 72.4.0 key Spare down        # HAND held: Chop It Up lands on 73.1
