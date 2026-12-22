@@ -245,6 +245,15 @@ using ScreenSetup = std::function<void(Rig&)>;
 using ScreenStateList = std::vector<std::pair<std::string, ScreenSetup>>;
 
 // the states of the mockup reference shots, then the ones the golden gate adds (every mode and sub-view)
+// the demo's kick (DRUM) with PITCH on the bar and DECAY on velocity (one turned down), the points getting something now
+inline void listenKick(Rig& r) {
+    makeDemo(*r.pj);
+    Sound& s = r.pj->sounds[0];
+    s.listens[0] = Listen{LSRC_ZERO, 0, 0, LM_SMOOTH, 600};
+    s.listens[1] = Listen{LSRC_VEL, 0, 0, LM_PER_HIT, -400};
+    s.listens[3] = Listen{LSRC_WORLD, 0, 1, LM_PER_BAR, 250};
+    r.sv.listenNow[0] = 0.42f; r.sv.listenNow[1] = -0.31f; r.sv.listenNow[3] = 0.12f;
+}
 inline const ScreenStateList& screenStates() {
     static const ScreenStateList states = [] {
         ScreenStateList all = {
@@ -642,17 +651,11 @@ inline const ScreenStateList& screenStates() {
         {"world_choose", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); r.key(Key::Ok); }},
         {"world_choose_new", [](Rig& r) { r.key(Key::Osc1); for (int i = 0; i < 7; ++i) r.ui->turn(0, 1); r.ui->turn(1, 1); }},
         {"world_choose_hears", [](Rig& r) { r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Osc1); r.ui->turn(0, 1); r.ui->turn(0, 1); }},
-        // LISTEN (U05): the demo's kick (DRUM) with PITCH on the bar and DECAY on velocity (one turned down), the points getting something now;
-        // and a sound with no listen points
-        {"listen_drum", [](Rig& r) {
-             makeDemo(*r.pj);
-             Sound& s = r.pj->sounds[0];
-             s.listens[0] = Listen{LSRC_ZERO, 0, 0, LM_SMOOTH, 600};
-             s.listens[1] = Listen{LSRC_VEL, 0, 0, LM_PER_HIT, -400};
-             s.listens[3] = Listen{LSRC_WORLD, 0, 1, LM_PER_BAR, 250};
-             r.sv.listenNow[0] = 0.42f; r.sv.listenNow[1] = -0.31f; r.sv.listenNow[3] = 0.12f;
-             r.key(Key::Amp);
-         }},
+        // LISTEN (U05): listenKick, and a sound with no listen points
+        {"listen_drum", [](Rig& r) { listenKick(r); r.key(Key::Amp); }},
+        // the same kick on its own pages, playing: TUNE A and B up the octave, BEND and the DECAYs where they sound now
+        {"listen_knobs", [](Rig& r) { listenKick(r); r.key(viewOf(Place::Excite).key); r.play(2 * 375); }},
+        {"listen_knobs_body", [](Rig& r) { listenKick(r); r.key(viewOf(Place::Body).key); r.play(2 * 375); }},
         {"listen_none", [](Rig& r) { r.key(Key::Amp); }},
         // SOURCE (F03): the default lane (EUCLID); a lane on WINDUP BOX (a lead: notes) playing, its neighbours in the scroll above and below; one on TRAP ROLL (a hat: hits as tall as loud)
         {"source_world", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2); }},

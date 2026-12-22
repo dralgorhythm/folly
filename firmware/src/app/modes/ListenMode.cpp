@@ -12,7 +12,7 @@ namespace app {
 namespace {
 constexpr int kTopKnobs = cap::kListenPoints;   // DEPTH over FROM, one column per point
 static_assert(2 * cap::kListenPoints <= cap::kPageKnobs, "four DEPTH knobs over four FROM knobs");
-const engines::ListenPoint kNone{nullptr, 0};
+const engines::ListenPoint kNone{};
 const char* const kModeNames[kListenModes] = {"SMOOTH", "PER HIT", "PER BAR"};
 }  // namespace
 

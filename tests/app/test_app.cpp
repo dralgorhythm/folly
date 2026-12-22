@@ -7234,8 +7234,49 @@ static void testCardHomes() {
     ok(marks > 20, "cards hold knobs on many pages, " + std::to_string(marks) + " marks");
 }
 
+// LISTEN's marks: on every engine, each knob a live point moves carries one while it plays, off the knob's own place, and nothing else does.
+static void testListenMarks() {
+    for (int e = 0; e < engines::count(); ++e) {
+        const engines::EngineDesc& d = *engines::at(e);
+        for (int p = 0; p < cap::kListenPoints; ++p) {
+            const engines::ListenPoint& pt = d.listen[p];
+            if (!pt.name) continue;
+            const std::string at = std::string(d.name) + " " + pt.name;
+            Rig r;
+            Sound& so = r.pj->sounds[0];
+            makeSound(so, d.id, engines::paramsOf);
+            for (const uint8_t k : pt.knob) if (k != engines::kNoParam) so.params[k] = (int16_t)((d.params[k].lo + 3 * d.params[k].hi) / 4);
+            so.listens[p] = Listen{LSRC_ZERO, 0, 0, LM_PER_HIT, -600};
+            r.sv.listenNow[p] = -0.3f;
+            int want = 0, marks = 0;
+            for (const uint8_t k : pt.knob) want += k != engines::kNoParam;
+            for (const Place page : {Place::Excite, Place::Body, Place::Colour}) {
+                r.home();
+                r.key(viewOf(page).key);
+                for (int face = 0, n = r.ui->faces(); face < n; ++face) {
+                    if (face) r.key(Key::Right);
+                    UiFrameState f, still;
+                    r.tp.playing = false;
+                    r.ui->frame(still);
+                    r.tp.playing = true;
+                    r.ui->frame(f);
+                    r.tp.playing = false;
+                    for (int i = 0; i < 8; ++i) {
+                        ok(still.live[i] < 0.0f, at + ": stopped, no mark");
+                        if (f.live[i] < 0.0f) continue;
+                        ++marks;
+                        ok(fabsf(f.live[i] - f.cells[i].bar) > 1e-3f || pt.law == engines::ListenLaw::Balance, at + ", " + f.cells[i].label.c_str() + ": the mark stands off the knob's own place");
+                    }
+                }
+            }
+            ok(marks == want, at + ": " + std::to_string(marks) + " knobs marked of " + std::to_string(want));
+        }
+    }
+}
+
 int main() {
     testCardHomes();
+    testListenMarks();
     shippedPresets();   // the library, as the card would give it
     testPhrasePrint();
     testBrowseEngines();
