@@ -18,3 +18,7 @@ fxdelay_cast 8b9c142e
 modal 4a46dd38
 modal_cast 2d7282e1
 prism_cast a24066ba
+fxchorus 49775595
+fxchorus_cast 84fd8162
+fxreverb 1e665173
+fxreverb_cast 705188d3

@@ -179,9 +179,11 @@ void drawFx(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         h.add("STEP ").num(ui.lockIdx() + 1).add(" LOCK" GLYPH_DOT "LANE ").num(ui.part() + 1);
         cv.text(F::kDisplay700_22, 32, 99, h.c_str(), kLock, Align::Left, 35);
     } else {
+        if (fxBackdrop(ui)) cv.fill(784, 93, 164, 38, 0x0c0e18, 150, 6);
         drawTabs(cv, 944, 97, kFaces, 2, face, acc);   // count-ok: the two faces
         Str<24> h;
         h.add("LANE ").num(ui.part() + 1);
+        if (fxBackdrop(ui)) cv.fill(20, 95, 24 + Canvas::measure(F::kDisplay700_22, h.c_str(), 35), 32, 0x0c0e18, 150, 6);   // the place behind may be pale
         cv.text(F::kDisplay700_22, 32, 99, h.c_str(), kPartHex[ui.part()], Align::Left, 35);
     }
     if (face == FxMode::DESK) drawFxDesk(cv, ui, f, acc);
