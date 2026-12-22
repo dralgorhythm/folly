@@ -20,7 +20,7 @@ struct Limits { float repeat, sag, alike, decays; };   // `decays`: the tail at 
 constexpr Limits kLimits[] = {
     {0.38f, 1.3f, 0.10f, 2.0f},   // HALL
     {0.28f, 1.15f, 0.10f, 1.3f},   // PLATE
-    {0.38f, 1.1f, 0.10f, 2.0f},   // ROOM
+    {0.28f, 1.1f, 0.10f, 2.0f},   // ROOM (0.23 at its longest)
     {0.64f, 1.0f, 0.10f, 3.0f},   // SPRING: two springs, and a spring repeats
     {0.30f, 1.2f, 0.10f, 1.2f},   // CLOUD
 };
@@ -109,10 +109,12 @@ int main() {
         const float low = fall(s);
         impulse(m, 0.8f, 3.0f, s, t);
         const float decays = fall(s) / low;
+        impulse(m, 11.0f, 3.2f, s, t);   // the longest DECAY: no pattern then either
+        const float longest = std::max(look(s, fl).repeat, look(t, fr).repeat);
         const Limits& k = kLimits[m];
-        const bool ok = worst.repeat <= k.repeat && sag <= k.sag && alike <= k.alike && decays >= k.decays;
-        printf("%s %-7s repeats %.2f (every %.0f ms; at most %.2f), sag %.2f dB (%.2f), sides alike %.2f (%.2f), DECAY 0.2 to 0.8 s: %.1fx as long (at least %.1f)\n",
-               ok ? "  " : "FAIL", fx::kReverbModels[m].name, worst.repeat, worst.ms, k.repeat, sag, k.sag, alike, k.alike, decays, k.decays);
+        const bool ok = worst.repeat <= k.repeat && longest <= k.repeat && sag <= k.sag && alike <= k.alike && decays >= k.decays;
+        printf("%s %-7s repeats %.2f (every %.0f ms; at DECAY 11 s %.2f; at most %.2f), sag %.2f dB (%.2f), sides alike %.2f (%.2f), DECAY 0.2 to 0.8 s: %.1fx as long (at least %.1f)\n",
+               ok ? "  " : "FAIL", fx::kReverbModels[m].name, worst.repeat, worst.ms, longest, k.repeat, sag, k.sag, alike, k.alike, decays, k.decays);
         good &= ok;
     }
     printf("%s fx_tails\n", good ? "ok" : "FAIL");
