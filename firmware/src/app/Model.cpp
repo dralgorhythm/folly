@@ -1,3 +1,4 @@
+#include "app/LaneBytes.h"
 #include "app/Model.h"
 
 #include "app/Cards.h"
@@ -351,30 +352,14 @@ void sanitize(Ground& g) {
     g.fxOff &= kFxOffAll;
     for (int i = 0; i < cap::kLanes; ++i) {
         LaneHead& h = g.lanes[i];
-        if (h.source >= kSources) h.source = SRC_STEPS;
-        clampTo(h.world, 0, cap::kWorldSlots - 1);
-        clampTo(h.follow, 0, cap::kLanes - 1);
+        for (const LaneByte& b : kLaneBytes) {   // each value in its range (app/LaneBytes.h)
+            if (!b.ranged) continue;
+            const int v = laneByteGet(h, b);
+            if (v < b.lo) laneByteSet(h, b, b.lo);
+            else if (v > b.hi) laneByteSet(h, b, b.over);
+        }
         if (h.follow == i) h.follow = (uint8_t)(i == 0 ? 1 : 0);
-        clampTo(h.channel, 0, cap::kWorldChannels - 1);
-        if (h.combine >= kCombines) h.combine = COMB_WORLD;
-        if (h.energy >= kEnergyResponses) h.energy = ER_BOTH;
-        clampTo(h.len, 1, cap::kMaxSteps);
         fitHits(h);
-        clampTo(h.root, lim::kRoot.lo, lim::kRoot.hi);
-        clampTo(h.gate, lim::kGate.lo, lim::kGate.hi);
-        clampTo(h.lean, lim::kLean.lo, lim::kLean.hi);
-        clampTo(h.accent, lim::kAccent.lo, lim::kAccent.hi);
-        clampTo(h.arp.mode, 0, kArpModeCount - 1);
-        clampTo(h.arp.rate, 0, kArpRateCount - 1);
-        clampTo(h.arp.oct, lim::kArpOct.lo, lim::kArpOct.hi);
-        clampTo(h.arp.gate, lim::kArpGate.lo, lim::kArpGate.hi);
-        if (h.pitch >= kFollows) h.pitch = (uint8_t)Follow::Free;
-        clampTo(h.base, lim::kBase.lo, lim::kBase.hi);
-        clampTo(h.range, lim::kRange.lo, lim::kRange.hi);
-        clampTo(h.stray, lim::kStray.lo, lim::kStray.hi);
-        clampTo(h.reach, lim::kReach.lo, lim::kReach.hi);
-        clampTo(h.rotate, 0, cap::kPhraseSteps - 1);
-        if (h.rate >= kPhraseRates) h.rate = PR_NORMAL;
     }
     Progression& p = g.prog;
     for (ChordSlot& c : p.slots) {
