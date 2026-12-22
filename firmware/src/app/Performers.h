@@ -21,6 +21,16 @@ namespace app {
 
 inline bool performing(const Transport& tp) { return tp.cards.any() || tempAway(tp.temp) || tp.temp.gliding; }
 
+// What a performer may move in a Ground: the one list. A card or TEMP that writes another field of a Ground adds it here (test_performers.cpp
+// lands every card in the middle of a copy and says so). Everything before the Grounds in a Project is read again whole.
+inline void copyPerformed(Ground& to, const Ground& from) {
+    memcpy(to.lanes, from.lanes, sizeof(Ground::lanes));
+    memcpy(to.worlds, from.worlds, sizeof(Ground::worlds));
+    to.rest = from.rest;
+    to.swing = from.swing;
+    to.prog = from.prog;   // (the harmony cards: a save as one landed kept its chords for good)
+}
+
 DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineControl& engine, Project& out) {
     const auto grounds = [&tp] {   // the ones a performer can be on
         uint32_t m = tp.pat < kGrounds ? 1u << tp.pat : 0;
@@ -34,10 +44,7 @@ DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineCo
     memcpy((void*)&out, &pj, offsetof(Project, fx) + sizeof(Project::fx));
     for (; moved; moved &= moved - 1) {
         const int g = __builtin_ctz(moved);
-        memcpy(out.grounds[g].lanes, pj.grounds[g].lanes, sizeof(Ground::lanes));
-        memcpy(out.grounds[g].worlds, pj.grounds[g].worlds, sizeof(Ground::worlds));
-        out.grounds[g].rest = pj.grounds[g].rest;
-        out.grounds[g].swing = pj.grounds[g].swing;
+        copyPerformed(out.grounds[g], pj.grounds[g]);
     }
     tempHome(out, tp.temp);
     CardTable t = tp.cards;

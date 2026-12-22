@@ -1,3 +1,4 @@
+#include <functional>
 // The song must end as it began. Cards on the table and a held TEMP change what plays by writing into the song in memory; none of that may reach
 // a saved song, the work file, the next song loaded or the one UNDO brings back (release review 2026-12-21, X4: 20 of 30 table cards did).
 // Every table card once through each of those, then random sets of cards, TEMP, saves and loads, from fixed seeds.
@@ -367,6 +368,34 @@ void cardDuringATurn() {
     }
 }
 
+// A card that lands while a copy is being taken (after the big copy, before the audio is held): the copy is the song, whatever the card moves.
+// This is what keeps copyPerformed's list whole: a card that writes a Ground field the list lacks fails here.
+void aCardLandsMidCopy() {
+    struct Lands : EngineControl {
+        std::function<void()> first;
+        void holdAudio(bool h) override { if (h && first) { auto f = first; first = nullptr; f(); } }
+    };
+    int landed = 0;
+    for (const CardDef* d : tableCards()) {
+        Rig r;
+        makeFactoryProject(0, *r.pj);
+        Project& pj = *r.pj;
+        Ground& g = pj.grounds[0];
+        if (d->nFx && d->fx(0).target == CardTarget::World) g.worlds[0].type = (uint8_t)d->fx(0).arg;
+        g.prog.length = 4;
+        for (int i = 0; i < 4; ++i) g.prog.slots[i].degree = (uint8_t)i;
+        const auto song = copyOf(pj);
+        bool did = false;
+        Lands e;
+        e.first = [&] { did = r.tp.cards.land(pj, d->id, CardCtx{0, 0, nullptr}); };
+        auto out = copyOf(pj);
+        copyClean(pj, r.tp, e, *out);
+        landed += did;
+        ok(differs(*out, *song).empty(), std::string(d->name) + ": a copy as it lands is the song," + differs(*out, *song));
+    }
+    ok(landed > 20, "most cards land on this song: " + std::to_string(landed));
+}
+
 // Every table card against TEMP on the very values it moves (up to a log's worth, and the worlds' knobs), in each order of the four: the card down,
 // the card up, TEMP down, TEMP up. The song is as it was at the end, and in a copy taken at any point. Once from low values and once from high,
 // so clamps are met on both sides.
@@ -651,6 +680,7 @@ int main() {
     savedMidGlide();
     cardDuringATurn();
     roomIsMeasuredAtHome();
+    aCardLandsMidCopy();
     everyCardUnderTemp();
     randomSets();
     mintedPlaysWhatTempPlayed();
