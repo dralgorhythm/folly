@@ -35,6 +35,7 @@
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
 #include "gfx/TrackerLayout.h"
+#include "worlds/Registry.h"
 #include "LaneEd.h"
 
 using namespace app;
@@ -5484,6 +5485,27 @@ static void testWorldPage() {
     ok(r.pj->grounds[r.tp.pat].lanes[r.ui->sel()].source != SRC_WORLD, "UNDO gives the lane its steps back");
 }
 
+// A world picked on WORLD from an empty slot and given to the lane sounds within two bars of PLAY, whichever it is (B10)
+static void testPickedWorldPlays() {
+    for (int w = 1; w <= worlds::places(); ++w) {
+        Rig r;
+        HitRing ring;
+        r.seq->setHitRing(&ring);
+        r.sv.seq = r.seq;
+        r.ui->layerDown(2); r.ui->layerUp(2);
+        r.key(Key::Osc1);
+        for (int i = 0; i < w; ++i) r.turn(0, 1);
+        r.key(Key::Ok);
+        const LaneHead& l = r.pj->grounds[r.tp.pat].lanes[2];
+        const char* name = worlds::atPlace(w)->name;
+        ok(l.source == SRC_WORLD && r.pj->grounds[r.tp.pat].worlds[0].type == worlds::atPlace(w)->id, std::string("the lane plays ") + name);
+        const int before = ring.count(2);
+        r.key(Key::Play);
+        for (int b = 0; b < 2 * 760; ++b) r.seq->process(128, r.sv.now);   // two bars at 118 BPM, in blocks at 48 kHz
+        ok(ring.count(2) > before, std::string(name) + " sounds on the lane it was given to");
+    }
+}
+
 static void testFrameSnapshot() {
     Rig r;
     r.home();
@@ -5670,6 +5692,7 @@ int main() {
     testPartClosesLock();
     testFrameSnapshot();
     testWorldPage();
+    testPickedWorldPlays();
     testPasteHoldsAudio();
     testFx();
     testFxCost();

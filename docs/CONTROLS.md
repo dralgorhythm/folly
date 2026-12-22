@@ -8,8 +8,8 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | Page | Face | Lane | Top row | Bottom row |
 |---|---|---|---|---|
 | HOME | HOME | any | TEMPO · SWING · ENERGY · MAIN | ROOT · LEVEL · LENGTH · HITS |
-| WORLD | WORLD A | any | — · — · — · — | CYCLE · MISCHIEF · QUANTIZE · *CHANNEL* |
-| WORLD | WORLD B | any | — · — · — · — | CYCLE · MISCHIEF · QUANTIZE · *CHANNEL* |
+| WORLD | WORLD A | any | WORLD · *PRESET* · SEED · *HEARS* | CYCLE · MISCHIEF · QUANTIZE · *CHANNEL* |
+| WORLD | WORLD B | any | WORLD · *PRESET* · SEED · *HEARS* | CYCLE · MISCHIEF · QUANTIZE · *CHANNEL* |
 | SOURCE | SOURCE | any | SOURCE · HITS · ROTATE · — | — · LENGTH · PITCH · *BASE* |
 | STEP | STEPS | any | ROOT · LENGTH · HITS · ROTATE | NOTE · VELOCITY · GATE · PROB |
 | STEP | TRACKER | any | VELOCITY · GATE · PROB · *IN SCALE* | NOTE · OCTAVE · CHORD · *INVERSION* |
@@ -81,4 +81,4 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | COLOUR+ | GRAIN | ENV DECAY · BITS · RATE · DRIFT | DUCK · — · — · — |
 | LISTEN | LISTEN | GRAIN | POSITION · SIZE · DENSITY · TUNE | FROM · FROM · FROM · FROM |
 
-Screens: 73. Knobs that do nothing: 70. Pages not built yet: DECK (1).
+Screens: 73. Knobs that do nothing: 62. Pages not built yet: DECK (1).
