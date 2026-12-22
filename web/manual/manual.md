@@ -490,6 +490,7 @@ Press {{key:DECK}}, then {{key:FACE ON}}. This page puts your Grounds in order, 
 - {{key:OK}} adds a copy of the picked part after it. On an empty song it starts with the Ground you were on.
 - {{key:LANE UP}} and {{key:LANE DOWN}} pick a part. {{key:CLEAR}} takes it out.
 - With the music stopped, hold {{key:DECK}} and tap lane keys 1 to 10 to write those Grounds one after another.
+- {{knob:DECK/KIT}} gives the picked part another factory kit. It changes on the bar, and your own sounds come back at a part that says `YOURS` and when the song stops. So do knobs you turn on the song's kit: they are not kept.
 
 ### Record a performance
 Put your parts in order, press {{key:PLAY}} on this page, and then {{key:REC}}. Now perform. Mutes, {{key:FILL}}, cards and chords are written into the song where they land, whichever page you are on. The lane keys still sound, but what you tap is not kept, because a Ground can come back many times in a song.
