@@ -353,7 +353,7 @@ static void testWorkCuts() {
     // the check at start-up writes nothing, and the keep after it reads only what it needs
     sd::resetCounts();
     CHECK(boot());
-    board::card.checkCard();
+    board::card.checkSome(board::Card::kAllOfIt);
     CHECK(sd::stats.sectorsWritten == 0);
 }
 
@@ -1587,7 +1587,7 @@ static void testKeepWhilePlaying() {
     WorkPlace p;
     baseCard();
     CHECK(boot());
-    board::card.checkCard();   // as the start does
+    board::card.checkSome(board::Card::kAllOfIt);   // as the start does
     CHECK(board::card.keepSome() == Keep::Idle);
     CHECK(keep(1, [] {}) == Keep::Done && resumed(p) == 1 && p.slot == 1);
     CHECK(keep(2, [] {}) == Keep::Done && resumed(p) == 2 && p.slot == 2 && p.edited);
@@ -1598,7 +1598,7 @@ static void testKeepWhilePlaying() {
     const sd::Image base = sd::copy();
 
     long older = 0, newer = 0, lost = 0, wrong = 0, unclean = 0, slotLost = 0;
-    const long runs = sweep(base, [&] { board::card.checkCard(); keep(3, [] {}); }, [&](long, int) {
+    const long runs = sweep(base, [&] { board::card.checkSome(board::Card::kAllOfIt); keep(3, [] {}); }, [&](long, int) {
         if (problems(false)) ++unclean;
         if (!boot()) { ++lost; return; }
         WorkPlace q;
@@ -1613,7 +1613,7 @@ static void testKeepWhilePlaying() {
     // saves and looks at slots in between; the song edited meanwhile: what is kept is what was handed over
     sd::restore(base);
     CHECK(boot());
-    board::card.checkCard();
+    board::card.checkSome(board::Card::kAllOfIt);
     int n = 0;
     CHECK(keep(5, [&] {
         SlotInfo info;
@@ -1920,7 +1920,7 @@ static void testReadsOnePass() {
     CHECK(presetCount() >= kShipped);
     CHECK(sd::stats.sectorsWritten == 0);
     finishedSong(*pj);
-    board::card.checkCard();
+    board::card.checkSome(board::Card::kAllOfIt);
     CHECK(board::card.keepWork(*pj, WorkPlace{kNoSlot, true}, *lib));
     presetsWriteIndex();   // (what the board does after a keep: board/BoardServices.cpp keepWork)
     CHECK(boot());
@@ -1996,15 +1996,18 @@ static uint32_t sum() { return crc32(sd::view(), (size_t)sd::sectors() * 512); }
 static void refuses(const char* what, bool mounts, Toast why) {
     const uint32_t before = sum();
     CHECK(boot() == mounts);
-    if (mounts) board::card.checkCard();   // (as the start does)
+    CHECK(board::card.news() == Toast::None);   // what is wrong by now, the start says
+    const bool said = board::card.problem() == why;
+    if (mounts) while (board::card.checkSome()) {}   // (the main loop, while someone plays)
     CHECK(board::card.problem() == why);
+    CHECK(board::card.news() == (said ? Toast::None : why) && board::card.news() == Toast::None);
     project(1);
     CHECK(!board::card.saveSlot(0, *pj, *lib));
     CHECK(board::card.problem() == why);
     CHECK(!board::card.keepWork(*pj, WorkPlace{}, *lib));
     CHECK(!board::card.exportOpen("Export/X", "x.wav"));
     CHECK(sum() == before);
-    CHECK(board::card.news() == Toast::None);   // the start said it
+    if (!mounts) CHECK(board::card.news() == Toast::None);   // the start said it
     printf("  card: %s: \"%s\", nothing written\n", what, kToastText[(int)why]);
 }
 
@@ -2104,7 +2107,7 @@ static void testCardSizes() {
             const uint32_t n = clustersOf(), room = 400;
             if (nearlyFull) for (uint32_t c = 3; c < n - room; ++c) setFat(c, 0x0FFFFFFFu);
             CHECK(boot());
-            board::card.checkCard();
+            board::card.checkSome(board::Card::kAllOfIt);
             CHECK(board::card.problem() == Toast::None);
             sd::resetCounts();
             project(7);
@@ -2243,6 +2246,65 @@ static void testLockedAndSlow() {
     printf("  card: half a second busy after every write is only slow\n");
 }
 
+// The whole-card check as the main loop runs it: two reads a pass while the panel reads the same card, and whatever wants to write meanwhile ends it first.
+static void testCheckInPieces() {
+    SlotInfo info;
+    const auto piece = [] { return board::card.checkSome(); };
+    baseCard();
+    CHECK(boot());
+    project(1);
+    CHECK(board::card.saveSlot(0, *pj, *lib));
+    const sd::Image base = sd::copy();
+    CHECK(boot());
+    sd::resetCounts();
+    long most = 0;
+    int pieces = 1;
+    for (long was = 0; piece(); ++pieces) {
+        most = std::max(most, sd::stats.sectorsRead - was);
+        CHECK(pieces % 16 || board::card.slotInfo(0, info));   // (it lends the buffer, and gets it back with something else in it)
+        was = sd::stats.sectorsRead;
+    }
+    CHECK(pieces > 10 && most <= 32 && sd::stats.sectorsWritten == 0 && !piece());
+    CHECK(board::card.writeProblem() == nullptr);
+    sd::resetCounts();
+    project(2);
+    CHECK(board::card.saveSlot(0, *pj, *lib) && loaded(0) == 2);
+    const long after = sd::stats.sectorsRead;
+
+    // a save at any moment of it is a save, and leaves nothing to check
+    for (int at = 0; at < pieces; at += 7) {
+        sd::restore(base);
+        CHECK(boot());
+        for (int i = 0; i < at; ++i) piece();
+        project(3);
+        CHECK(board::card.saveSlot(1, *pj, *lib) && loaded(1) == 3 && loaded(0) == 1 && !piece() && problems(true) == 0);
+    }
+
+    // pulled in the middle of it, and put back: from the top, on the card that is there now
+    sd::restore(base);
+    CHECK(boot());
+    for (int i = 0; i < pieces / 2; ++i) piece();
+    pin(false);
+    CHECK(loopFor(200) == 0 && !piece());
+    pin(true);
+    CHECK(loopFor(200) == 1);
+    int again = 1;
+    while (piece()) ++again;
+    CHECK(again == pieces && board::card.writeProblem() == nullptr);
+    project(4);
+    CHECK(board::card.saveSlot(0, *pj, *lib) && loaded(0) == 4 && problems(true) == 0);
+
+    // a damaged table: found by the pieces, and said before anybody saves
+    sd::restore(base);
+    uint8_t* img = sd::image();
+    const uint32_t part = FatAudit::r32(img + 446 + 8);
+    memcpy(img + (size_t)(part + FatAudit::r16(img + (size_t)part * 512 + 14)) * 512 + 96, "\x98\x35\0\0\x98\x35\xff\x07", 8);
+    CHECK(boot() && board::card.writeProblem() == nullptr);
+    while (piece()) {}
+    CHECK(board::card.writeProblem() != nullptr && !board::card.saveSlot(0, *pj, *lib));
+    printf("  card: checked in %d pieces of %ld sectors at most; the first save then reads %ld\n", pieces, most, after);
+}
+
 void testCard() {
     lib = new SampleLib;
     pj = new Project;
@@ -2254,6 +2316,7 @@ void testCard() {
     testDamagedCard();
     testWriteErrors();
     testCardComesBack();
+    testCheckInPieces();
     testPackSurvives();
     testSealedHeap();
     testReadsInPieces();

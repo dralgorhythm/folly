@@ -19,9 +19,6 @@
 #ifndef DBOY_SD_CLKDIV   // CMake (firmware/CMakeLists.txt, #70); the host tests build without it
 #define DBOY_SD_CLKDIV 5
 #endif
-#ifndef DBOY_SD_FLOW
-#define DBOY_SD_FLOW 1
-#endif
 #ifndef DBOY_KEEP_PLAYING   // staged: the song kept while it plays (release review A10)
 #define DBOY_KEEP_PLAYING 0
 #endif
@@ -148,14 +145,14 @@ bool Card::mount() {
     away_ = !gPin.in;
     gFaultStarts = 0;
     const bool ok = start();
-    told_ = ok ? app::Toast::None : problem();   // (the start-up says it)
+    told_ = problem();   // (the start-up says it)
     return ok;
 }
 
 constexpr uint32_t kCsdWriteProtect = 3u << 12;   // PERM_WRITE_PROTECT, TMP_WRITE_PROTECT: the card's own word. (The slider on its side is for the slot to read, and this one has no switch for it)
 
 bool Card::start() {
-    mounted_ = readOnly_ = checked_ = looked_ = noVolume_ = locked_ = false;
+    mounted_ = readOnly_ = checked_ = looked_ = checking_ = noVolume_ = locked_ = false;
     gWhy = app::Toast::None;
     gFault = storage::CardFault::None;
     if (!cardPresent()) return false;
@@ -164,14 +161,10 @@ bool Card::start() {
     hsd2.Init.ClockEdge = SDMMC_CLOCK_EDGE_RISING;
     hsd2.Init.ClockPowerSave = SDMMC_CLOCK_POWER_SAVE_DISABLE;
     hsd2.Init.BusWide = SDMMC_BUS_WIDE_4B;
-    // DBOY_SD_CLKDIV / DBOY_SD_FLOW (CMake, #70): SDMMC_CK = 240 MHz / (2 x ClockDiv). Stock 32 = 3.75 MHz
+    // DBOY_SD_CLKDIV (CMake, #70): SDMMC_CK = 240 MHz / (2 x ClockDiv). Stock 32 = 3.75 MHz
     // (~1.9 MB/s, the 6-8 s card check); 5 = 24 MHz Default Speed. Flow control stops the bus clock instead of over/underrunning
     // the FIFO when the IDMA is held off on the AXI bus.
-#if DBOY_SD_FLOW
     hsd2.Init.HardwareFlowControl = SDMMC_HARDWARE_FLOW_CONTROL_ENABLE;
-#else
-    hsd2.Init.HardwareFlowControl = SDMMC_HARDWARE_FLOW_CONTROL_DISABLE;
-#endif
     hsd2.Init.ClockDiv = DBOY_SD_CLKDIV;
     if (FATFS_GetAttachedDriversNbr()) { f_mount(nullptr, SDPath, 0); FATFS_UnLinkDriver(SDPath); }   // linked anew, the driver starts the card itself again
     MX_FATFS_Init();
@@ -241,42 +234,48 @@ void ioWav(uint32_t t0, uint32_t frames, bool whole) {   // one pass of a read
     gIo.wavFrames += frames;
     gIo.wavMs += HAL_GetTick() - t0;
 }
-storage::CardReport gReport;   // of the last whole read (Card::checkCard)
+storage::CardCheck gCheck;      // the whole-card check
+CardSectors gCheckDisk;
 uint8_t* gCheckMap = nullptr;   // the check's memory, taken at start-up: a card may come later, and there would be no room for it then
 uint32_t* gCheckFolders = nullptr;
-storage::CardFault readWholeCardTimed(storage::CardReport& report);
-storage::CardFault readWholeCard(storage::CardReport& report) {
-    const uint32_t t0 = ioNow();
-    const storage::CardFault f = readWholeCardTimed(report);
-    if (kIoTiming) {
-        const uint32_t ms = HAL_GetTick() - t0;
-        ++gIo.checks;
-        gIo.checkMsLast = ms;
-        if (ms > gIo.checkMsMax) gIo.checkMsMax = ms;
-    }
-    return f;
-}
-storage::CardFault readWholeCardTimed(storage::CardReport& report) {
+uint32_t gCheckMs = 0;          // spent in it so far
+void checkBegins() {
     DWORD sectors = 0;
-    if (!gCheckMap || !gCheckFolders || disk_ioctl(0, GET_SECTOR_COUNT, &sectors) != RES_OK) return storage::CardFault::ReadFailed;
-    CardSectors disk;
-    return storage::checkCard(disk, sectors, (uint32_t)SDFatFS.volbase, gBuf, gCheckMap, kClusterMapBytes, gCheckFolders, report);
+    if (!gCheckMap || !gCheckFolders || disk_ioctl(0, GET_SECTOR_COUNT, &sectors) != RES_OK) sectors = 0;   // (0: no volume fits it, a fault)
+    gCheckMs = 0;
+    gCheck.begin(gCheckDisk, sectors, (uint32_t)SDFatFS.volbase, gBuf, gCheckMap, kClusterMapBytes, gCheckFolders);
+}
+bool checkGoesOn(uint32_t reads) {
+    const uint32_t t0 = ioNow();
+    const bool more = gCheck.step(reads);
+    gCheckMs += ioNow() - t0;
+    if (kIoTiming && !more) {
+        ++gIo.checks;
+        gIo.checkMsLast = gCheckMs;
+        if (gCheckMs > gIo.checkMsMax) gIo.checkMsMax = gCheckMs;
+    }
+    return more;
 }
 }  // namespace
 
 const Card::IoStats& Card::io() { return gIo; }
 
 const char* Card::checkAgain() {
-    storage::CardReport report;
-    const storage::CardFault f = readWholeCard(report);
-    if (f != storage::CardFault::None) return storage::cardFaultName(f);
-    return report.tailCount ? "OLD DATA AFTER A FOLDER" : nullptr;
+    checkBegins();
+    checkGoesOn(kAllOfIt);
+    checking_ = looked_ = false;   // (one that was on its way starts over, and the report was this one's)
+    if (gCheck.fault() != storage::CardFault::None) return storage::cardFaultName(gCheck.fault());
+    return gCheck.report().tailCount ? "OLD DATA AFTER A FOLDER" : nullptr;
 }
 
-void Card::checkCard() {
-    if (looked_ || checked_ || !mounted()) return;
-    gFault = readWholeCard(gReport);
+bool Card::checkSome(uint32_t reads) {
+    if (looked_ || checked_ || !mounted()) return false;
+    if (!checking_) checkBegins();
+    checking_ = checkGoesOn(reads);
+    if (checking_) return true;
+    gFault = gCheck.fault();
     looked_ = true;
+    return false;
 }
 
 bool Card::beginWrite() {
@@ -284,8 +283,8 @@ bool Card::beginWrite() {
     gWhy = app::Toast::None;
     if (!mounted() || (readOnly_ && !startAfterFault()) || locked_) return false;
     if (checked_) return true;
-    checkCard();
-    const storage::CardReport& report = gReport;
+    checkSome(kAllOfIt);
+    const storage::CardReport& report = gCheck.report();
     if (gFault != storage::CardFault::None) {
         SD_BlockWrites();
         mounted();
@@ -335,7 +334,8 @@ app::Toast Card::problem() {
 
 app::Toast Card::news() {
     const bool trying = away_ && gPin.in && returnTries_ < kReturnTries;   // (poll() may still get it going)
-    const app::Toast now = mounted() || trying ? app::Toast::None : problem();
+    const bool well = mounted() && !locked_ && (!(looked_ || checked_) || gFault == storage::CardFault::None || canRetry());   // (the check ends while someone plays)
+    const app::Toast now = well || trying ? app::Toast::None : problem();
     if (now == told_) return app::Toast::None;
     told_ = now;
     return now;
@@ -1536,7 +1536,7 @@ int newest(const SlotFile f[2]) {
 }
 
 // A slot nobody saved to with files in it all the same: another firmware's songs, or a newer Folly's. Beside a whole song of ours such a file is a damaged save.
-bool someoneElses(const SlotFile f[2]) { return newest(f) < 0 && (f[0].other || f[1].other); }
+bool someoneElses(const SlotFile f[2]) { return newest(f) < 0 && (f[0].other || f[1].other); }   // count-ok: a slot's two files
 }  // namespace
 
 bool Card::slotInfo(int slot, SlotInfo& out) {
