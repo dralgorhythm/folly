@@ -74,6 +74,7 @@
   {"key": 7, "how": "press", "where": "WORLD", "does": "choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane", "built": true},
   {"key": 4, "how": "press", "where": "anywhere", "does": "PRINT: what the lane played becomes its steps", "built": true},
   {"key": 4, "how": "press", "where": "anywhere", "does": "TEMP held: keep the turns made in this hold", "built": true},
+  {"key": 4, "how": "SHIFT +", "where": "DECK SONG", "does": "deal the Round under the ROUND knob: a shuffled song of this project's Grounds and cards, in place of the song (stopped)", "built": true},
   {"key": 9, "how": "press", "where": "anywhere", "does": "copy the lane's rhythm and steps (never its sound)", "built": true},
   {"key": 9, "how": "SHIFT +", "where": "anywhere", "does": "copy the whole Ground", "built": true},
   {"key": 10, "how": "press", "where": "anywhere", "does": "clear the lane's edits (a step lock open: its locks)", "built": true},
