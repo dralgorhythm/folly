@@ -1130,7 +1130,7 @@ int main() {
     if (gRun || gRunDone) gS = new SessionState;   // (done too: the end message keeps its time here)
     if (gRun) sessionCard();
     gCardOk = cardOk;
-    gPhrases.init(new app::Phrase[cap::kPhraseBank], cap::kPhraseBank);
+    gPhrases.init(new app::Phrase[cap::kPhraseBank], cap::kPhraseBank, new app::PhraseChords[cap::kPhraseBank]);
     fillPhrases(*project);
     gAlts.init(new app::KitAltRow[cap::kKitAltRows], cap::kKitAltRows);
     if (cardOk) board::card.loadKitAlts(gAlts);

@@ -30,6 +30,7 @@ The device's messages say what happened; this page says how. Every page key open
 | ◁ | SHIFT + | HARMONY | the slot cursor back one slot |
 | three bars | press | STEP | the step under the cursor on or off |
 | three bars | press | HARMONY | BORROW the slot's chord from the parallel scale, or put it back in key |
+| three bars | press | SOURCE | a phrase from a MIDI file with chords: they become the Ground's chords |
 | three bars | press | a list | pick the row |
 | three bars | SHIFT + | PROJECTS | save the song on the row (NEW or a factory song: into the first empty slot) |
 | three bars | SHIFT + | SOUNDS | save the lane's sound as a preset; on a kit or an alternate, swap now instead of on the bar |
