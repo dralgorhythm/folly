@@ -27,7 +27,7 @@
   {"key": 23, "name": "COLOUR", "panel": "sliders", "print": "", "words": "two sliders", "at": null, "left": false, "page": true, "built": true},
   {"key": 24, "name": "LISTEN", "panel": "tgt1", "print": "", "words": "ring with a dot (left)", "at": "LEFT", "left": false, "page": true, "built": true},
   {"key": 25, "name": "FX", "panel": "tgt1", "print": "", "words": "ring with a dot (middle)", "at": "MIDDLE", "left": false, "page": true, "built": true},
-  {"key": 26, "name": "DECK", "panel": "tgt2", "print": "", "words": "double ring", "at": null, "left": false, "page": true, "built": false},
+  {"key": 26, "name": "DECK", "panel": "tgt2", "print": "", "words": "double ring", "at": null, "left": false, "page": true, "built": true},
   {"key": 27, "name": "HOME", "panel": "L", "print": "L", "words": "L", "at": null, "left": false, "page": true, "built": true},
   {"key": 28, "name": "INFO", "panel": "I", "print": "I", "words": "I", "at": null, "left": false, "page": true, "built": true},
   {"key": 29, "name": "UNDO", "panel": "S", "print": "S", "words": "S (right)", "at": "RIGHT", "left": false, "page": false, "built": true},
@@ -166,7 +166,7 @@
   "SOURCE WORLD B": ["SOURCE", "COMBINE", "CHANNEL", "", "", "LENGTH", "PITCH", "BASE"],
   "SOURCE FOLLOW": ["SOURCE", "LANE", "", "", "", "LENGTH", "PITCH", "BASE"],
   "SOURCE PHRASE": ["SOURCE", "KIND", "PHRASE", "ROTATE", "RATE", "LENGTH", "PITCH", "BASE"],
-  "PROJECTS EXPORT": ["", "", "", "", "ROW", "GROUND", "EXPORT", ""],
+  "PROJECTS EXPORT": ["", "", "", "", "ROW", "EXPORTS", "EXPORT", ""],
   "INFO LANE": ["MIDI CH", "TRIG NOTE", "SHARING", "", "VOICES 9", "PRIO 9", "", ""],
   "SLICE EDIT": ["SLICE", "START", "PITCH", "LEVEL", "REVERSE", "PLAYS", "SPLIT", "MERGE"],
   "REC": ["SOURCE", "GAIN", "CAPTURE", "THRESHOLD", "INPUT", "MONITOR", "AUTO STOP", "ROOM"]

@@ -31,6 +31,13 @@
     X(StayingOn, "STAYING ON P#")                           \
     X(PatternNext, "P# AFTER P#")                           \
     X(EndOfSong, "END OF SONG")                             \
+    X(RowFull, "SONG IS FULL")                            \
+    X(SlotAdded, "SLOT # ADDED")                            \
+    X(SlotRemoved, "SLOT # REMOVED")                        \
+    X(SongFromSlot, "SONG FROM SLOT #")                     \
+    X(SlotIsGround, "SLOT # GROUND #")                      \
+    X(StopToType, "STOP FIRST")                            \
+    X(NoSlotYet, "ADD A SLOT FIRST")                        \
     X(Fill, "FILL TO THE BAR")                              \
     X(Drain, "DRAIN TO THE BAR")                            \
     X(LaneMuted, "LANE # MUTED")                            \

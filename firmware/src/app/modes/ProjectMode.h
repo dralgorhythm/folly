@@ -15,6 +15,7 @@ class ProjectMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
     enum Tag : int16_t { ExportSong = B::Mode, ExportKindB, CardSlot, MidiShared, ClockSrc };
+    int exportSong() const;   // EXPORT's choice as it stands: kRowSong (the song), or a Ground
     static constexpr int kGlobClock = 4;   // CLOCK's place on the GLOBAL page (Params.cpp)
 
     explicit ProjectMode(Panel& p) : p_(p) {}
