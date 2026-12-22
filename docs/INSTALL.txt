@@ -73,7 +73,9 @@ The same steps as installing: make a backup, delete the FOLLY folder on the card
 
 Your songs, your sounds and your settings are in CATHODE, your takes and samples in Sample, your phrases in PHRASES. Folly's own files are all in FOLLY, and an update touches nothing else.
 
-If your card is from before there was a FOLLY folder, the presets, kits, pictures and phrases of that version are still in CATHODE and PHRASES/FACTORY, and its samples in Sample. Leave them. Folly passes over them, and they are mixed with files of yours.
+If your card is from before there was a FOLLY folder, the presets, kits, pictures and phrases of that version are still in CATHODE and PHRASES/FACTORY, and its samples in Sample. Leave them, because they are mixed with files of yours. Folly uses the new version of each. A built-in sound that you saved over on the Drumboy stays yours.
+
+If you replaced one of Folly's kits or samples with a file of your own by the same name, from a computer, you will hear Folly's again. Give your file another name.
 
 
 GOING BACK TO THE ORIGINAL FIRMWARE

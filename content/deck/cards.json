@@ -1,6 +1,6 @@
 {
   "about": "The factory deck (design section 6, L15, L16; issue C02). Text and effects; each Starter's brief is the Ground it makes and the kit it deals (C03, tools/starters.py). Ids are stable and append-only. Checked by tools/deck.py.",
-  "suits": {"starter": 12, "dare": 13, "move": 29},
+  "suits": {"starter": 13, "dare": 13, "move": 29},
   "cards": [
     {"id": 1, "key": "S01", "suit": "starter", "name": "Porch Light",
      "line": "Something blinks out in the yard.",
@@ -164,7 +164,6 @@
                  {"world": "A", "channel": "SECOND", "level": 58},
                  {"phrase": "UPRIGHT", "root": 40, "level": 11},
                  {"hits": "x.......x...x.......x...y...x.z.", "len": 32, "root": 72, "gate": 100, "notes": [7, 5, 4, 2, 3, 0, 2], "level": 10}]}},
-
     {"id": 13, "key": "D01", "suit": "dare", "slot": "when", "name": "Nothing on the One",
      "line": "Leave the front door open.",
      "plain": "Masks beat one on all lanes.",
@@ -342,6 +341,23 @@
      "line": "By the last one it means something else.",
      "plain": "Repeats the busiest and highest lanes' 2 bars, out of order.",
      "effects": [{"do": "replay", "target": "busiest", "bars": 2, "mischief": 50},
-                 {"do": "replay", "target": "highest", "bars": 2, "mischief": 50}]}
+                 {"do": "replay", "target": "highest", "bars": 2, "mischief": 50}]},
+
+    {"id": 55, "key": "S13", "suit": "starter", "name": "Last Carousel",
+     "line": "Somebody forgot to switch it off.",
+     "plain": "A music box turns under a slow tune. 84 BPM, swung hard.",
+     "brief": {"bpm": 84, "swing": "heavy", "world_a": null, "world_b": null, "energy": "mid", "poles": "Dust + Haunt", "kit": 13, "key": "D", "scale": "MINOR", "progression": {"chords": ["i", "VI", "iv", "v"], "rate": 1}, "bars": 4,
+               "hand": ["M17", "D07", "M02", "M25", "D10"],
+               "lanes": [
+                 {"hits": "x......x..x.....x..x......x..x..", "len": 32, "level": 10},
+                 {"hits": "....x.......x..o", "len": 16, "micro": 6},
+                 {"phrase": "SHAKER 7", "level": 30},
+                 {"hits": "x..x.x..x.x..", "len": 13, "level": -90},
+                 {"hits": "......x....x..", "len": 14},
+                 {"hits": "x_____.x__x__.x_x_____..x____.x_", "len": 32, "root": 40, "notes": [0, 0, 4, 0, 2, 0, 1], "level": -55},
+                 {"phrase": "SUS RHYTHM", "level": 60},
+                 {"hits": "x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_", "len": 32, "root": 69, "notes": [0, 2, 4, 2, 6, 4, 2, 4, 0, 2, 4, 7, 6, 4, 2, 1]},
+                 {"phrase": "ROUNDABOUT", "root": 81, "range": 4, "level": 40},
+                 {"hits": "................x_______________........y_______________........", "len": 64, "root": 84, "notes": [4, 2], "level": -10}]}}
   ]
 }

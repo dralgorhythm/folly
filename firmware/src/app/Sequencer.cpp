@@ -129,12 +129,21 @@ uint8_t Sequencer::pop() {
 }
 
 DBOY_COLD void Sequencer::dropStarts() {
-    // STOP: notes not yet started are dropped; the ends of the ones sounding still come at their time, so every gate completes
+    // STOP: notes not yet started are dropped; the ends of the ones sounding still come at their time, so every short gate
+    // completes. A long one is let go within four steps, and a key's lasts until the key is up, but is written no longer than the music played
+    const double step = stepSamples();
+    const uint64_t last = clock_ + (uint64_t)(4 * step + 0.5);
+    for (KeyHeld& k : keyHeld_) if (k.on) keyLength(k, clock_);
     uint8_t keep[kQueue];
     int n = 0;
     for (int i = 0, c = q_.count(); i < c; ++i) {
         const uint8_t slot = q_.slotAt(i);
-        if (!q_[slot].start && q_[slot].fx == 0) { q_[slot].rule = Fixed; keep[n++] = slot; }   // (the effects locks go with it: below)
+        if (!q_[slot].start && q_[slot].fx == 0) {
+            Ev& e = q_[slot];
+            e.rule = Fixed;
+            if (!e.token && e.at > last) e.at = last;
+            keep[n++] = slot;
+        }   // (the effects locks go with it: below)
         else { forget(q_[slot]); q_.give(slot); }
     }
     q_.unheap();
@@ -197,12 +206,41 @@ void Sequencer::deliver(uint64_t end, uint32_t nowMs) {
     }
 }
 
+// A lane key is up: the note it holds ends here, a step after its start at the soonest, and REC says how long it was when that is longer.
+// A key held since k.at is up, or the music under it has stopped: the note REC wrote for it is that long (a step or less: it keeps the lane's length)
+DBOY_COLD void Sequencer::keyLength(KeyHeld& k, uint64_t end) {
+    const double step = stepSamples();
+    if (k.rec && end > k.at + (uint64_t)(step + 0.5))
+        tp_.recorded.push(RecHit{k.lane, 0, 0, k.place, k.notch, gateOf((int)((double)(end - k.at) * kGatePerStep / step)), k.ground, (uint8_t)(&k - keyHeld_)});
+    k.rec = false;
+}
+
+DBOY_COLD void Sequencer::keyUp(const LiveHit& h, uint64_t at) {
+    if (h.key >= cap::kLanes || !keyHeld_[h.key].on) return;
+    KeyHeld& k = keyHeld_[h.key];
+    k.on = false;
+    const uint64_t step = (uint64_t)(stepSamples() + 0.5), end = at > k.at + step ? at : k.at + step;
+    const uint32_t mine = 1u + h.key;
+    for (int i = 0, n = q_.count(); i < n; ++i) {
+        Ev& e = q_.at(i);
+        if (e.fx != 0 || e.token != mine) continue;
+        if (e.start) e.gate = (uint32_t)(end - e.at);
+        else e.at = end;
+        e.token = 0;
+    }
+    q_.reorder();
+    keyLength(k, end);
+}
+
 DBOY_COLD __attribute__((noinline)) void Sequencer::playLive(int frames) {   // (out of line: the empty-ring look in process() is all a block without taps pays)
     LiveHit h;
     while (tp_.live.pop(h)) {
         const int li = h.lane;
         if (li >= kLanes) continue;
-        const bool smp = laneSampler(li);
+        const uint64_t at = clock_ + (uint64_t)(h.frame < frames ? h.frame : frames - 1);
+        if (h.up) { keyUp(h, at); continue; }
+        const bool smp = laneSampler(li), holds = h.key < cap::kLanes;
+        if (holds) keyHeld_[h.key] = {at, 0, (uint8_t)li, tp_.pat, h.notch, true, false};
         Ev e;
         e.pos = 0;
         e.from = 0;
@@ -216,10 +254,11 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::playLive(int frames) {   // 
         e.ghost = 0;
         e.side = 0;   // (not a TEMP shadow's hit: deliver would drop it on the wrong side of a landing)
         e.notch = 0;
-        e.token = 0;
+        e.token = holds ? 1u + h.key : 0;   // (keyUp finds it by this)
+        e.base = at;
         // the sample it was pressed on, a block later: the main loop reads keys between frames, so every tap waits the same one block
-        e.at = clock_ + (uint64_t)(h.frame < frames ? h.frame : frames - 1);
-        e.gate = (uint32_t)(stepSamples() + 0.5);   // one step long, at the project's tempo
+        e.at = at;
+        e.gate = (uint32_t)(stepSamples() * (holds ? cap::kMaxSteps : 1) + 0.5);   // one step long, at the project's tempo; held, until the key is up, four bars at most
         e.note = NoteStart{};
         e.note.part = laneSound(li);
         e.note.pattern = tp_.pat;
@@ -243,7 +282,8 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::playLive(int frames) {   // 
             const int64_t t = (int64_t)g * cap::kTicksPerStep + (int64_t)(into * cap::kTicksPerStep + (into >= 0 ? 0.5 : -0.5));
             const int64_t slot = (t + cap::kTicksPerStep / 2) / cap::kTicksPerStep;   // the nearest step
             const int64_t ps = (int64_t)tp_.pstep - 1 + (slot - (int64_t)g);           // (pstep is one past the step played)
-            if (ps >= 0) tp_.recorded.push(RecHit{(uint8_t)li, h.vel, (int8_t)(t - slot * cap::kTicksPerStep), (uint16_t)ps, h.notch});
+            if (ps >= 0 && holds) { keyHeld_[h.key].place = (uint16_t)ps; keyHeld_[h.key].rec = true; }
+            if (ps >= 0) tp_.recorded.push(RecHit{(uint8_t)li, h.vel, (int8_t)(t - slot * cap::kTicksPerStep), (uint16_t)ps, h.notch, 0, tp_.pat, h.key});
         }
     }
 }

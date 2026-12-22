@@ -591,11 +591,12 @@ bool lanePlays(const Project& pj, int lane);
 // The cutover's type flip (X04): the project everything runs on is the v10 one. (The namespace goes when the last stream has moved, X09.)
 using namespace v10;   // v10 is the model
 
-// The firmware's own rows on PROJECTS, above the card's slots: DEMO, then a new song from each Starter. And the other projects the firmware
+// The firmware's own rows on PROJECTS, above the card's slots: DEMO, a new song from each Starter, then an empty one. And the other projects the firmware
 // builds: the boot and empty projects, the demo play-through's and the board's stress scene, written on the v10 model (FactoryProjects.cpp, X06).
-constexpr int kFactoryProjects = 1 + cap::kStarters;
+constexpr int kFactoryProjects = 1 + cap::kStarters + 1;
 constexpr int kDemoRow = -kFactoryProjects, kNewRow = kDemoRow + 1;   // DEMO's row, and the first new song's
-const char* factoryProjectName(int i);          // 0 is DEMO, 1.. a Starter
+constexpr int kEmptyRow = -1;                   // the empty song's: next to the card's first slot
+const char* factoryProjectName(int i);          // 0 is DEMO, 1.. a Starter, the last the empty song
 void makeFactoryProject(int i, Project& pj);
 void makeDefaultProject(Project& pj);
 void makeNewProject(Project& pj);

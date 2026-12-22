@@ -1422,6 +1422,7 @@ void Ui::leaveSong() {
 }
 
 void Ui::loaded() {
+    keysRec_ = 0;
     syncLoaded();
     browser_.forget();
     engine_.stopAllSound();
@@ -1739,6 +1740,7 @@ uint32_t Ui::idleGrounds() const {
 }
 
 void Ui::undoNow(bool again) {
+    keysRec_ = 0;
     kitSettles();   // (the locks a kit took go back with it)
     undo_.ready();
     const Undo::Tag* top = again ? undo_.next() : undo_.top();
@@ -1910,7 +1912,7 @@ void Ui::noteKey(int i) {
     if (recHeld_) recUsed_ = true;
     LiveHit h{(uint8_t)ps.sel, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_, (uint8_t)(rec ? 1 : 0)};
     h.notch = (int8_t)i;
-    tp_.live.push(h);
+    keyPlays(i, h);
     if (tp_.playing) {
         if (!rec && !taking() && !recSaid_) { recSaid_ = true; say(Toast::RecWritesThese); }   // (stopped, the same keys write)
         return;
@@ -1946,7 +1948,15 @@ void Ui::playLane(int i) {
     const bool rec = stepRecording();
     if (taking() && !takeSaid_) { takeSaid_ = true; say(Toast::TapsNotKept); }
     if (recHeld_) recUsed_ = true;
-    tp_.live.push(LiveHit{(uint8_t)i, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_, (uint8_t)(rec ? 1 : 0)});
+    keyPlays(i, LiveHit{(uint8_t)i, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_, (uint8_t)(rec ? 1 : 0)});
+}
+
+void Ui::keyPlays(int key, LiveHit h) {
+    if (Harmony::followOf(pattern().lanes[h.lane], pj_.sounds[h.lane].role) != Follow::Free) {   // (a drum's hit is a step long, however the key is held)
+        h.key = (uint8_t)key;
+        keysPlay_ |= (uint16_t)(1u << key);
+    }
+    tp_.live.push(h);
 }
 
 bool Ui::post(core::Landing l, bool rec) {
@@ -2050,24 +2060,43 @@ void Ui::writeRecorded() {
     // a note key on STEP says which note too)
     RecHit h;
     bool any = false, other = false;
-    if (tp_.recorded.waiting()) {   // (one take, however many taps, is one gesture)
+    const auto take = [&] {   // before the first write (one take, however many taps, is one gesture)
+        if (any) return;
         undo_.begin(clock_.nowMs(), Undo::kRunTake, Undo::kNoEnd);
         undo_.name("REC TAKE");
-    }
+        any = true;
+    };
     while (tp_.recorded.pop(h)) {
         if (h.lane >= kLanes) continue;
+        const uint16_t key = h.key < kLanes ? (uint16_t)(1u << h.key) : (uint16_t)0;
+        if (h.gate) {   // the key is up: the note it wrote is as long as it was held
+            if (!(keysRec_ & key)) continue;
+            keysRec_ &= (uint16_t)~key;
+            Ground& g = pj_.grounds[h.ground];
+            const int len = g.lanes[h.lane].len;
+            if (!len || !writesOwn(g.lanes[h.lane])) continue;
+            StepCore& st = stepAt(g, h.lane, h.place % len);
+            if (!stepOn(st) || (h.notch != kLiveBase && st.note != h.notch)) continue;
+            take();
+            st.gate = gateLen(h.gate) > len * kGatePerStep ? gateOf(len * kGatePerStep) : h.gate;
+            continue;
+        }
+        keysRec_ &= (uint16_t)~key;
         LaneHead& ln = pattern().lanes[h.lane];
         if (ln.len == 0) { other = true; continue; }
         if (!writesOwn(ln)) {
             if (h.notch == kLiveBase) { other = true; continue; }   // (a tap on HOME picks lanes too: it doesn't take one off its world)
+            take();
             ownSteps(h.lane);
         }
+        take();
+        keysRec_ |= key;
         StepCore& st = step(h.lane, h.place % ln.len);
+        if (!stepOn(st) || h.notch != kLiveBase) st.gate = ln.gate;   // (a new note: not the length of the one there before)
         st.flags |= kStepOn;
         st.vel = h.vel;
         st.micro = (int8_t)clampi(h.micro, lim::kMicro.lo, lim::kMicro.hi);
         if (h.notch != kLiveBase) st.note = (int8_t)clampi(h.notch, lim::kNote.lo, lim::kNote.hi);   // a note key's note (H04c)
-        any = true;
     }
     if (other) say(Toast::RecWritesSteps);
     if (any) dirty();
@@ -2113,6 +2142,13 @@ void Ui::layerDown(int i) {
 }
 
 void Ui::layerUp(int i) {
+    if (keysPlay_ >> i & 1) {   // (first: whatever else the key's release does, its note ends)
+        keysPlay_ &= (uint16_t)~(1u << i);
+        LiveHit h{(uint8_t)ps.sel, 0, 0, 0, 0};
+        h.key = (uint8_t)i;
+        h.up = true;
+        tp_.live.push(h);
+    }
     if (showTook(kShowLanes + i, false)) return;
     if (mixHeld_ >> i & 1) { mixHeld_ &= (uint16_t)~(1u << i); press(); dirty(); }   // (what turns next is another gesture)
     for (int s = 0; s < cap::kSendSlots; ++s) {   // a held throw ends with its key (a latched one stays)

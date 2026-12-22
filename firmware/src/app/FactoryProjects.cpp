@@ -354,14 +354,14 @@ void makeVoiceStressProject(Project& pj) {
 }
 
 static_assert(kStarterCount == cap::kStarters, "a row on PROJECTS for every Starter");
-const char* factoryProjectName(int i) { return i == 0 ? "DEMO" : kStarters[i - 1].name; }
+const char* factoryProjectName(int i) { return i == 0 ? "DEMO" : i - kFactoryProjects == kEmptyRow ? "NEW SONG" : kStarters[i - 1].name; }
 
 void makeFactoryProject(int i, Project& pj) {
     if (i == 0) { makeDemo(pj); return; }
     makeNewProject(pj);
-    dealStarter(pj, kStarters[i - 1].card, 0, true);
+    if (i - kFactoryProjects != kEmptyRow) dealStarter(pj, kStarters[i - 1].card, 0, true);
     memset(pj.name, 0, sizeof pj.name);
-    strcpy(pj.name, kStarters[i - 1].name);   // the song is called after its Starter until it is renamed (a saved copy keeps it)
+    strcpy(pj.name, factoryProjectName(i));   // the song is called after its Starter until it is renamed (a saved copy keeps it)
 }
 
 void makeDemoV0(Project& pj) { demoV0(pj); }
