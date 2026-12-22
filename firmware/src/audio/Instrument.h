@@ -81,6 +81,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void releaseAhead(uint8_t handle) override;
     int aheadHeld() const;   // handles in use (tests: every reserve met its release)
     void noteOff(int part, int32_t handle, int offset) override;
+    void keepSounding(uint32_t sounds) override { for (; sounds; sounds &= sounds - 1) lanes_->keepPatch(__builtin_ctz(sounds)); }   // (a sampler's hit has its values from its start)
     void sliceCut(int part, int lane) override { sampler_[part].cut(lane + 1); }
     // a step's effects locks (sends, the amp's knobs): the project's settings with them laid over for the step's length
     void fxSet(int lane, int part, const app::Lock* locks, int n, uint32_t token, int offset) override;
