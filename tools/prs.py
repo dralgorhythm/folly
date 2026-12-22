@@ -1,19 +1,15 @@
 #!/usr/bin/env python3
 """Preset files for the Drumboy Pro (firmware/src/app/PresetFile.h): one .PRS file per preset in /CATHODE/PRESETS on the card.
-This tool writes version 1 (CATHODE only, 148 bytes: the translator's originals in tests/ref/content) and reads both versions. The firmware reads
-and writes version 2 only (256 bytes, any engine, C06 #334), so a file `new` makes is not for the card (#368).
+Version 2 (256 bytes, any engine, C06 #334) is what the firmware reads and writes, and what `new` makes. Version 1 (148 bytes, CATHODE only) is read
+here for the translator's originals in tests/ref/content, which the builders (gen_presets, cut_more, genre_presets) still write (#368).
 
   prs.py show FILE...            print presets
   prs.py export FILE             a preset as JSON on stdout (edit it, then `new`)
   prs.py new SPEC.json [-d DIR] [--id N]  make a preset file from a JSON description (the id: the next free one from 1000, or N; an \"id\" in the JSON is ignored)
   prs.py check DIR [--renamed]   validate a folder of presets (duplicate ids and names, damaged files); --renamed also fails on a file that still has a name from content/data/renames.json
 
-A JSON description:
-  {"name": "My Bass", "category": "BASS", "voices": 2, "banks": [null, 12],
-   "pages": {"OSC1": [8 values], "OSC2": [...], "SUB": [...], "FLT1": [...], "FLT2": [...], "GRIT": [...], "AMP": [...], "MOD": [...], "GLOB": [...]},
-   "fx": {"sends": [delay, reverb, chorus], "amp": [8 values] or null, "delay": [8] or null, "reverb": [8] or null, "chorus": [8] or null}}
-Values are the knob numbers the panel shows (tests/ref/PATCH_MAP.md lists the pages). A "banks" entry is a wavetable catalogue number, or null
-for the oscillator's basic wave (OSC1/OSC2 WAVE 0-3 in the pages). Values outside a knob's range are brought into it by the firmware."""
+The JSON is what `export` prints: "version" 2, "name", "engine" (core/Id.h), "role" (app/Roles.h), "voices", "v" (the engine's values by ParamDef
+index), "colour", "sends" and, where "mask" says so, "amp", "delay", "reverb", "chorus". The firmware brings a value outside a knob's range into it."""
 import json, os, re, struct, sys, zlib
 
 CATS = ["ALL", "BASS", "LEAD", "PAD", "PLUCK", "STAB", "POLY", "KEYS", "FX", "SEQ", "TEXTURE", "BELL"]   # = kPresetCats
@@ -200,31 +196,6 @@ def encode(p):
     return bytes(b)
 
 
-def encode_v2(p):
-    """p: dict(id, name, engine, role, voices, v (int16 values by ParamDef index), colour (int16, may be empty: COLOUR's defaults), sends [3],
-    mask, amp, delay, reverb, chorus (8 ints each, as version 1)) -> 256 bytes (PresetFile.h parsePresetV2)"""
-    check_name(p["name"])
-    if not (ID_MIN <= p["id"] <= ID_MAX) or 900 <= p["id"] < FIRST_USER_ID:
-        raise PresetError(f"id {p['id']} is not a card preset's (10..899, 1000..32000)")
-    if p["engine"] not in ENGINES or not (0 < p["role"] < len(ROLES)) or ROLES[p["role"]] == "ARP" or not (1 <= p["voices"] <= VOICES_MAX):
-        raise PresetError("engine, role or voices out of range")
-    if len(p["v"]) > 72 or len(p["colour"]) > 16 or any(not (-32768 <= x <= 32767) for x in p["v"] + p["colour"]):
-        raise PresetError("at most 72 values and 16 COLOUR values, each int16")
-    b = bytearray(BODY2)
-    b[0:4] = b"DBPR"
-    b[4] = 2
-    struct.pack_into("<HH", b, 6, p["id"], p["engine"])
-    b[10], b[11], b[12], b[13] = p["role"], p["voices"], len(p["v"]), len(p["colour"])
-    b[16:16 + len(p["name"])] = p["name"].encode("ascii")
-    b[40:43] = bytes(p["sends"])
-    b[43] = p["mask"]
-    b[44:76] = bytes(p["amp"] + p["delay"] + p["reverb"] + p["chorus"])
-    struct.pack_into(f"<{len(p['colour'])}h", b, 76, *p["colour"])
-    struct.pack_into(f"<{len(p['v'])}h", b, 108, *p["v"])
-    struct.pack_into("<I", b, BODY2 - 4, zlib.crc32(bytes(b[:BODY2 - 4])) & 0xFFFFFFFF)
-    return bytes(b)
-
-
 PM_MATCHED = 32   # PresetFile.h: DRIVE (COLOUR 3) and BITS (9) are today's; a file without it that uses either is older and is converted as it loads
 
 
@@ -253,8 +224,8 @@ def decode_v2(b):
 
 
 def encode_v2(p):
-    """A version 2 file from dict(id, name, engine, role, voices, v, colour, sends, mask) (app::encodePresetFile's layout; no effect settings,
-    so mask is 0 or PM_LEVEL 16: loading takes the preset's COLOUR LEVEL). "sample": the card sample a GRAIN preset plays, by its path under /Sample."""
+    """A version 2 file from dict(id, name, engine, role, voices, v, colour, sends, mask) (app::encodePresetFile's layout) and, where the mask says so,
+    amp, delay, reverb, chorus (8 ints each). Mask bit PM_LEVEL 16: loading takes the preset's COLOUR LEVEL. "sample": the card sample a GRAIN preset plays, by its path under /Sample."""
     b = bytearray(BODY2)
     b[0:4] = b"DBPR"
     b[4] = 2
@@ -264,6 +235,8 @@ def encode_v2(p):
     b[16:16 + len(nb)] = nb
     b[40:43] = bytes(p["sends"])
     b[43] = p.get("mask", 0) | (PM_MATCHED if any(p["colour"][i] for i in (3, 9) if i < len(p["colour"])) else 0)
+    for k, name in enumerate(("amp", "delay", "reverb", "chorus")):
+        b[44 + 8 * k:52 + 8 * k] = bytes(p.get(name) or [0] * 8)
     struct.pack_into(f"<{len(p['colour'])}h", b, 76, *p["colour"])
     struct.pack_into(f"<{len(p['v'])}h", b, 108, *p["v"])
     if p.get("sample"):
@@ -389,7 +362,10 @@ def cmd_check(d, renamed=False):
             continue
         try:
             check_file_name(f)
-            p = decode(open(os.path.join(d, f), "rb").read())
+            data = open(os.path.join(d, f), "rb").read()
+            p = decode(data)
+            if p.get("version") == 2 and encode_v2(p) != data:
+                raise PresetError("written back it is not the same file: `new` and PresetFile.h no longer agree")
             if p["id"] in ids:
                 raise PresetError(f"the id {p['id']} is already used by {ids[p['id']]}")
             ids[p["id"]] = f
@@ -418,8 +394,14 @@ def cmd_new(spec_file, d, want_id=None):
             pid += 1
     elif pid in used:
         raise PresetError(f"the id {pid} is already used in {d}")
-    p = from_spec(s, pid)
-    data = encode(p)   # (checked before anything is written)
+    if not isinstance(s, dict) or s.get("version") != 2:
+        raise PresetError("not a version 2 description (`export` a preset of the engine you want and edit that); the firmware reads no other")
+    p = dict(s, id=pid)
+    try:
+        data = encode_v2(p)
+    except (KeyError, TypeError, ValueError, IndexError, struct.error) as e:
+        raise PresetError(f"{spec_file}: {type(e).__name__}: {e}")
+    decode_v2(data)   # (checked as a file is, before anything is written)
     path = os.path.join(d, file_name(p))
     check_file_name(os.path.basename(path))
     os.makedirs(d, exist_ok=True)
@@ -436,7 +418,7 @@ def main(argv):
             cmd_show(argv[2:])
         elif argv[1] == "export":
             p = decode(open(argv[2], "rb").read())
-            json.dump(p if p.get("version") == 2 else to_spec(p), sys.stdout, indent=1)   # (a version 2 file as it reads: `new` writes version 1 only)
+            json.dump(p if p.get("version") == 2 else to_spec(p), sys.stdout, indent=1)
             print()
         elif argv[1] == "new":
             d = argv[argv.index("-d") + 1] if "-d" in argv else "."

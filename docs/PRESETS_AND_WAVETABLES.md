@@ -31,8 +31,8 @@ device holds the first 16 kit files by name.
 
 ## Adding presets without building the firmware
 
-Copy a `.PRS` into `/CATHODE/PRESETS` on the card and restart. The panel's SAVE makes them; `prs.py show` and `prs.py check DIR` read them. `prs.py new` writes version 1, CATHODE's
-format, which the firmware no longer reads: it serves the translator's originals only.
+Copy a `.PRS` into `/CATHODE/PRESETS` on the card and restart. The panel's SAVE makes them; `prs.py show` and `prs.py check DIR` read them. To write one by hand:
+`prs.py export FILE > my.json`, edit it, `prs.py new my.json -d DIR`.
 
 - **The index is a cache of the folder.** `INDEX.PIX` holds 64 bytes a preset, up to 1,024, and a fingerprint of the listing (names, sizes, dates). When it matches, start-up opens no
   preset file. When it does not, every file is read once and the index goes to the card with the next save (`docs/STORAGE.md`). Delete it to force that.

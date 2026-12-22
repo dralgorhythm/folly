@@ -18,27 +18,34 @@ The device's messages say what happened; this page says how. Every page key open
 | + | press | anywhere | the lane before |
 | + | press | a list | the row above |
 | + | press | HARMONY | the slot's chord a degree up |
-| + | press | FX | SLOTS: the row above (the desk: the lane before) |
+| + | press | STEP TRACKER | the step above |
+| + | SHIFT + | STEP TRACKER | a page of steps up |
 | dot | press | anywhere | PRINT: what the lane played becomes its steps |
 | dot | press | anywhere | TEMP held: keep the turns made in this hold |
 | dot | SHIFT + | DECK SONG | deal the Round under the ROUND knob: a shuffled song of this project's Grounds and cards, in place of the song (stopped) |
 | − | press | anywhere | the lane after |
 | − | press | a list | the row below |
 | − | press | HARMONY | the slot's chord a degree down |
-| − | press | FX | SLOTS: the row below (the desk: the lane after) |
+| − | press | STEP TRACKER | the step below |
+| − | SHIFT + | STEP TRACKER | a page of steps down |
 | ◁ | press | anywhere | the page's face before (a page of one face: the lane before) |
 | ◁ | press | HOME | the Ground before |
 | ◁ | SHIFT + | STEP | the cursor back one step |
+| ◁ | SHIFT + | STEP TRACKER | the lane before |
+| ◁ | press | WORLD | the lane's other world (A or B) |
+| ◁ | press | SOUNDS | the category before |
 | ◁ | SHIFT + | HARMONY | the slot cursor back one slot |
 | three bars | press | anywhere | HOME, SOURCE, MIX, LISTEN: open the sound of the lane picked |
 | three bars | SHIFT + | EXCITE, BODY, COLOUR | save the lane's sound as a preset |
 | three bars | SHIFT + | SOURCE | keep the lane's own steps as a phrase of this song (MINE 1 to 8), for any lane's PHRASE knob |
 | three bars | press | STEP | the step under the cursor on or off |
+| three bars | hold | STEP TRACKER | + an arrow, + or −: change the value under the cursor |
 | three bars | press | HARMONY | BORROW the slot's chord from the parallel scale, or put it back in key |
 | three bars | SHIFT + | HARMONY | TURNAROUND on or off: the last bar of a held FILL plays the V, and the bar line it drops on the I |
 | three bars | press | SOURCE | a phrase from a MIDI file with chords: they become the Ground's chords (any other: as anywhere) |
 | three bars | twice | anywhere | INFO's SETUP: the demo plays by itself; the first touch gives the song back as it was, and does nothing else |
 | three bars | press | a list | pick the row |
+| three bars | press | INFO SETUP | nothing |
 | three bars | SHIFT + | PROJECTS | save the song on the row (NEW or a factory song: into the first empty slot) |
 | three bars | SHIFT + | SOUNDS | save the lane's sound as a preset; on a kit or an alternate, swap now instead of on the bar |
 | three bars | press | DECK TABLE | the picked hand slot's card lands on the bar, or lifts when it is down |
@@ -46,12 +53,16 @@ The device's messages say what happened; this page says how. Every page key open
 | three bars | TEMP held + | DECK TABLE | mints a card of your own: what TEMP holds, kept to play again from the hand |
 | three bars | press | DECK SONG | a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1) |
 | three bars | SHIFT + | DECK SONG | deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing) |
-| three bars | press | FX | the desk: open the SLOTS row of the knob turned last; SLOTS: back to the desk |
-| three bars | SHIFT + | FX | SLOTS, a send's row, DUCK's or MIX's (PUNCH): that effect off while this Ground plays, or on again |
+| three bars | press | FX DESK | open the SLOTS row of the knob turned last |
+| three bars | press | FX SLOTS | back to the desk |
+| three bars | SHIFT + | FX SLOTS | a send's row, DUCK's or MIX's (PUNCH): that effect off while this Ground plays, or on again |
 | three bars | press | WORLD | choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane |
 | ▷ | press | anywhere | the page's face after (a page of one face: the lane after) |
 | ▷ | press | HOME | the Ground after |
 | ▷ | SHIFT + | STEP | the cursor on one step |
+| ▷ | SHIFT + | STEP TRACKER | the lane after |
+| ▷ | press | WORLD | the lane's other world (A or B) |
+| ▷ | press | SOUNDS | the category after |
 | ▷ | SHIFT + | HARMONY | the slot cursor on one slot |
 | C | press | anywhere | copy the lane's rhythm and steps (never its sound) |
 | C | SHIFT + | anywhere | copy the whole Ground |
@@ -60,6 +71,9 @@ The device's messages say what happened; this page says how. Every page key open
 | small ring | hold | HOME | empty the Ground (the sounds stay) |
 | small ring | press | DECK TABLE | the picked card leaves the hand (down on the table, it lifts first) |
 | small ring | twice | DECK TABLE | a card you minted is thrown away for good |
+| small ring | press | FX DESK | nothing: it works on SLOTS |
+| small ring | press | INFO SETUP | nothing |
+| small ring | press | FX SLOTS | the row's effect back to its defaults |
 | small ring | press | DECK SONG | take the picked slot out of the song (CHANGES: the change picked with CHANGE, and the slot stays) |
 | small ring | SHIFT + | DECK SONG | take the picked slot's changes out, and keep the slot |
 | small ring | twice | PROJECTS | delete the song on the row from the card |
@@ -80,6 +94,7 @@ The device's messages say what happened; this page says how. Every page key open
 |---|---|---|---|
 | F (top right row) | press | anywhere | opens PROJECTS; again: HOME |
 | D | press | anywhere | opens SOUNDS; again: HOME |
+| D | press | SOUNDS | back to the page before |
 | M (top right row) | press | anywhere | opens MIX; again: HOME |
 | sine wave | press | anywhere | opens WORLD (WORLD A, WORLD B); again: HOME |
 | tuning fork | press | anywhere | opens SOURCE (SOURCE, NOTES); again: HOME |

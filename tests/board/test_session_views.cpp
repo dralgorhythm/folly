@@ -16,7 +16,7 @@ static void check(bool good, const std::string& what) {
 
 static void plans() {
     using namespace board;
-    const SessionRun runs[] = {{"hand", 520, 0, SessionScene::Kept, 1, LoadByHand, 9}, {"drill", 520, 0, SessionScene::Kept, 1, LoadCrashDrill, 9}, {"last", 520, 0, SessionScene::Demo, 1, LoadNone, 9}};
+    const SessionRun runs[] = {{"hand", 520, SessionScene::Kept, 1, LoadByHand, 9}, {"drill", 520, SessionScene::Kept, 1, LoadCrashDrill, 9}, {"last", 520, SessionScene::Demo, 1, LoadNone, 9}};
     const auto is = [&](const char* text, bool drilling, int index, int skipped, bool again) {
         const RunPlan p = planRun(text, runs, 3, drilling);
         check(p.index == index && p.skipped == skipped && p.again == again, std::string(text) + (drilling ? " (drilling)" : ""));
