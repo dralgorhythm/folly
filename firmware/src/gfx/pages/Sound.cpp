@@ -323,8 +323,18 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     } else if (page == PG_GRIT) {
         const int bits = pg[0];
         const double lv = powf(2, bits - 1);
+        const double drift = pg[3] / 127.0;
+        if (drift > 0) for (int way = -1; way <= 1; way += 2) {   // count-ok: the furthest hit either way: later and lower, or higher and louder
+            // DRIFT gives each hit its own pitch, level and start (audio/Instrument driftHit): drawn several times over, or they are a hair
+            for (int x = 0; x <= W; ++x) {
+                const double tt = (double)x / W, w = sinf(2 * M_PI * (tt * 2 * (1 + way * 0.06 * drift) - (way < 0 ? 0.08 * drift : 0)));
+                ys[x] = (int16_t)(T + jr(mid - amp * (1 + way * 0.25 * drift) * (floor(w * lv + 0.5) / lv)));
+            }
+            cv.curve(0, ys, kWidth + 1, 2, mix(kScreenBg, acc, 150));
+        }
         path([&](double tt) { const double s = sinf(2 * M_PI * tt * 2); return mid - amp * (floor(s * lv + 0.5) / lv); });
         t.num(bits).add(" BIT  ").add(pg[1] > 0 ? "COMPANDED" : "LINEAR");
+        if (drift > 0) t.add("   EACH HIT DRIFTS ").num(jr(drift * 100)).ch('%');
         caption(cv, t.c_str());
     } else if (page == PG_MOD) {
         const int sh = pg[3];
