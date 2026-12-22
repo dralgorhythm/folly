@@ -122,9 +122,9 @@ const char* engineName(core::UnitId engine);         // "PRISM", "DRUM" ...; "?"
 const char* soundName(core::UnitId engine, int preset, int role);   // what a lane is called: its preset's name, else its role, else its engine; "" for a lane with no sound
 // A preset's sound on a sound's values and COLOUR: the sound's engine must be the preset's (presetEngine; changing the engine is the caller's,
 // app::v10::setEngine). COLOUR's PAN stays (the mix's, not the sound's), and its LEVEL
-// too unless the preset carries its own (PM_LEVEL: the factory engine presets, each trimmed to its role's loudness). false (nothing
+// (the player's fader). A preset's own LEVEL is its loudness match, for `trim` (Sound::trim; 0 when it has none). false (nothing
 // changed): the preset is not ready, or is for another engine.
-bool applyPresetSound(core::UnitId engine, int16_t params[cap::kSoundParams], int16_t colour[cap::kColourParams], int id);
+bool applyPresetSound(core::UnitId engine, int16_t params[cap::kSoundParams], int16_t colour[cap::kColourParams], int id, int16_t* trim = nullptr);
 void migratePages(int16_t pages[kSynthPages][kParamsPerPage]);   // a file's pages in today's layout (a retired knob's value moves to the knob that took it over)
 // A preset's effects: how much of its part goes to the delay, reverb and chorus (the sends), its amp, and the character of the shared effects it
 // was made with. Loading a preset sets the part's sends and amp completely; a shared effect takes the preset's settings only if no OTHER part

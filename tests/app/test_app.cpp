@@ -38,6 +38,7 @@
 #include "gfx/Screen.h"
 #include "gfx/TrackerLayout.h"
 #include "LaneEd.h"
+#include <functional>
 
 using namespace app;
 using namespace laneed;
@@ -302,6 +303,172 @@ static void testEventQueue() {
     ok(bounded && id > 16 * 100, "its slots are reused: far more events went through than it holds");
 }
 
+// The song row plays (app/Row.h, Sequencer::rowStart / rowStep / patternEnd; release review B1): PLAY with Transport::songPlaying follows the
+// row slot by slot, its changes land on their steps, a row that stops ends the song, one that loops goes round, a Ground queued by hand
+// plays once in between, and a slot picked while it plays (jumpTo) comes at the wrap.
+static void testRowPlays() {
+    struct Line { int pat, row, left, mute; };
+    const auto setUp = [](Rig& r) {
+        makeNewProject(*r.pj);
+        r.pj->grounds[0].bars = 1; r.pj->grounds[1].bars = 2; r.pj->grounds[2].bars = 1;
+        rowSlotInsert(*r.pj, 0, 0); rowSlotInsert(*r.pj, 1, 1);
+        r.pj->row[0].times = 2;
+        rowEventAdd(*r.pj, 0, 16, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 3, 0, 1});   // the second time through slot 1
+        rowEventAdd(*r.pj, 1, 0, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 3, 0, 0});
+    };
+    const auto play = [](Rig& r, int startRow = -1) {
+        r.tp.pat = 5;   // (the Ground on show is not the row's first: the row decides)
+        r.tp.pstep = 0; r.tp.gstep = -1; r.tp.startRow = (int8_t)startRow; r.tp.songPlaying = 1;
+        r.tp.playGen = r.tp.playGen + 1;
+        r.tp.playing = 1;
+    };
+    // one line per step played, until `steps` or the song ends; `at`: called with the step just read. (The transport names the next
+    // step's Ground and slot as soon as the last step of a pass is read, so a step's line takes them as they stood before it.)
+    const auto run = [](Rig& r, int steps, const std::function<void(int)>& at = nullptr) {
+        std::vector<Line> v;
+        int seen = r.tp.gstep;
+        const int first = seen;
+        Line before{r.tp.pat, r.tp.playRow, r.tp.repLeft, 0};
+        for (int b = 0; b < 400000 && (int)v.size() < steps && (r.tp.playing || seen == first); ++b) {
+            r.run(1);
+            if (r.tp.gstep != seen && r.tp.gstep >= 0) {
+                seen = r.tp.gstep;
+                if (seen == 0) before = Line{r.tp.pat, r.tp.playRow, r.tp.repLeft, 0};   // (PLAY: the row has just named its first slot)
+                v.push_back(Line{before.pat, before.row, before.left, r.pj->sounds[3].mute});
+                before = Line{r.tp.pat, r.tp.playRow, r.tp.repLeft, 0};
+                if (at) at(seen);
+            }
+        }
+        return v;
+    };
+    const auto all = [](const std::vector<Line>& v, int from, int to, Line want) {
+        if ((int)v.size() < to) return false;
+        for (int i = from; i < to; ++i) if (v[i].pat != want.pat || v[i].row != want.row || v[i].left != want.left || v[i].mute != want.mute) return false;
+        return true;
+    };
+    {
+        Rig r; setUp(r); play(r);
+        const std::vector<Line> v = run(r, 1000);
+        ok(v.size() == 64, "a row that stops plays 1 + 1 + 2 bars and ends: " + std::to_string(v.size()) + " steps");
+        ok(all(v, 0, 16, Line{0, 0, 2, 0}), "slot 1 is Ground 1, two times to go, whatever Ground was on show");
+        ok(all(v, 16, 32, Line{0, 0, 1, 1}), "its second time: one to go, and the mute placed there has landed on its first step");
+        ok(all(v, 32, 64, Line{1, 1, 1, 0}), "slot 2 is Ground 2, and its unmute landed with its first step");
+        ok(!r.tp.playing && !r.tp.songPlaying && r.tp.songEnds == 1, "then the song has ended, and says so");
+    }
+    {
+        Rig r; setUp(r); r.pj->rowLoop = 1; play(r);
+        const std::vector<Line> v = run(r, 64 + 32);
+        ok(v.size() == 96 && all(v, 64, 80, Line{0, 0, 2, 0}) && all(v, 80, 96, Line{0, 0, 1, 1}) && r.tp.playing && !r.tp.songEnds,
+           "a row that loops goes round: slot 1 again, and its changes again");
+    }
+    {
+        Rig r; setUp(r); play(r, 1);
+        const std::vector<Line> v = run(r, 1000);
+        ok(v.size() == 32 && all(v, 0, 32, Line{1, 1, 1, 0}), "started from slot 2 (the cursor on the ROW face), it plays from there to the end");
+    }
+    {
+        Rig r; setUp(r); play(r);
+        const std::vector<Line> v = run(r, 1000, [&](int g) { if (g == 5) r.tp.nextPat = 2; });
+        ok(v.size() == 80 && all(v, 16, 32, Line{2, 0, 2, 0}), "a Ground queued by hand plays once at the wrap, and none of the row's changes land in it");
+        ok(all(v, 32, 48, Line{0, 0, 1, 1}) && all(v, 48, 80, Line{1, 1, 1, 0}), "then the row goes on from where it was: slot 1's second time, then slot 2");
+    }
+    {
+        Rig r; setUp(r); play(r);
+        const std::vector<Line> v = run(r, 1000, [&](int g) { if (g == 3) r.tp.jumpTo = 1; });
+        ok(v.size() == 48 && all(v, 0, 16, Line{0, 0, 2, 0}) && all(v, 16, 48, Line{1, 1, 1, 0}) && r.tp.jumpTo == -1, "a slot picked while it plays comes at the wrap");
+    }
+    {
+        Rig r; makeNewProject(*r.pj); play(r);
+        const std::vector<Line> v = run(r, 40);
+        ok(v.size() == 40 && !r.tp.songPlaying && all(v, 0, 40, Line{5, 0, 0, 0}), "no row: PLAY loops the Ground on show and the panel is told there is no song");
+    }
+    {   // a card in the row goes through the same door as a hand's (Sequencer::landOne)
+        Rig r; setUp(r);
+        r.pj->sounds[0].engine = core::unit::Drum; laneEd(*r.pj, 0, 0).st[0].ov = 1;
+        rowEventAdd(*r.pj, 0, 8, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, cardId("D07")});   // Underwater
+        play(r);
+        run(r, 8);
+        ok(!r.tp.cards.any(), "a card placed on step 9 of the slot is not down before it");
+        run(r, 1);
+        ok(r.tp.cards.idAt(CardSlot::What) == cardId("D07"), "and lands on its step, as a hand's would");
+    }
+}
+
+static std::vector<uint16_t> frameOf(Rig& r);
+// The ROW face (design 13.1): the double ring opens the song; OK starts it with the Ground on show and copies a slot; the knobs set a
+// slot's Ground and times and the row's LOOP; CLEAR removes a slot; the ring held, the lane keys type Grounds; PLAY here plays the song
+// from the slot under the cursor, PLAY anywhere else loops the Ground on show; EXPORT makes the song once there is one.
+static void testRowFace() {
+    Rig r;
+    makeNewProject(*r.pj);
+    r.key(Key::Glob);
+    ok(r.ui->mode() == Mode::Song && r.label(0) == "GROUND" && r.label(1) == "TIMES" && r.label(2) == "LOOP" && r.cell(0).dis, "DECK opens ROW; an empty song greys the slot's knobs: " + r.labels(0));
+    r.turn(0, 1);
+    ok(has(r.toast(), "ADD A SLOT FIRST") && !r.pj->rowLen, "and turning one says why: " + r.toast());
+    r.tp.pat = 3;
+    r.key(Key::Ok);
+    ok(r.pj->rowLen == 1 && r.pj->row[0].ground == 3 && r.pj->row[0].times == 1 && r.ui->rowCursor() == 0, "OK starts the song with the Ground on show: " + r.toast());
+    r.turn(1, 2); r.turn(0, -2);
+    ok(r.pj->row[0].times == 3 && r.pj->row[0].ground == 1 && r.val(0) == "G2" && r.val(1) == "x3", "GROUND and TIMES turn the picked slot: " + r.val(0) + " " + r.val(1));
+    r.key(Key::Ok);
+    ok(r.pj->rowLen == 2 && r.ui->rowCursor() == 1 && r.pj->row[1].ground == 1 && r.pj->row[1].times == 3, "OK puts a copy of the slot in after it, and the cursor goes to it");
+    r.turn(0, 4); r.turn(1, -9);
+    ok(r.pj->row[1].ground == 5 && r.pj->row[1].times == 1 && r.pj->row[0].ground == 1, "the knobs are the new slot's, clamped");
+    r.turn(2, 1);
+    ok(r.pj->rowLoop == 1 && r.val(2) == "ON", "LOOP is the row's");
+    r.turn(2, -1);
+    r.key(Key::Up);
+    ok(r.ui->rowCursor() == 0, "+ picks the slot above");
+    r.key(Key::Up); r.key(Key::Down); r.key(Key::Down);
+    ok(r.ui->rowCursor() == 1, "+ and - stop at the ends");
+    // the ring held: lane keys type Grounds
+    r.ui->keyDown(Key::Glob);
+    r.tap(8); r.tap(9);
+    r.ui->keyUp(Key::Glob);
+    ok(r.ui->mode() == Mode::Song && r.pj->rowLen == 3 && r.pj->row[1].ground == 8 && r.pj->row[2].ground == 9 && r.pj->row[2].times == 1,
+       "the ring held, lane keys 9 and 10 type Grounds 9 and 10: over the slot picked, then a new one after the end; letting go leaves the page open");
+    r.key(Key::Up); r.key(Key::Up); r.key(Key::Up);
+    r.key(Key::Clear);
+    ok(r.pj->rowLen == 2 && r.pj->row[0].ground == 8 && r.ui->rowCursor() == 0 && has(r.toast(), "SLOT 1 REMOVED"), "the small ring removes the slot picked: " + r.toast());
+    r.key(Key::SongK);
+    ok(r.pj->rowLen == 3 && r.pj->row[0].ground == 1 && has(r.toast(), "UNDONE: SLOT 1 REMOVED"), "UNDO brings the removed slot back: " + r.toast());
+    r.key(Key::Clear);
+    ok(r.pj->rowLen == 2 && r.pj->row[0].ground == 8, "and it can go again");
+    // PLAY here plays the song from the cursor; elsewhere the Ground on show
+    for (int g = 0; g < kGrounds; ++g) { r.pj->sounds[0].engine = core::unit::Drum; laneEd(*r.pj, g, 0).st[0].ov = 1; }   // (something to play)
+    r.key(Key::Down);
+    r.key(Key::Play);
+    ok(r.tp.playing && r.tp.songPlaying && r.tp.startRow == 1 && has(r.toast(), "SONG FROM SLOT 2"), "PLAY on ROW plays the song from the slot picked: " + r.toast());
+    r.run(4);
+    ok(r.tp.pat == 9 && r.tp.playRow == 1, "and the sequencer is on that slot's Ground");
+    r.key(Key::Glob);
+    {   // on every page the pill says the song is playing, and which slot: HOME's frame differs from the same frame with the song off
+        r.ui->tick();
+        const std::vector<uint16_t> song = frameOf(r);
+        r.tp.songPlaying = 0; r.ui->tick();
+        const std::vector<uint16_t> loop = frameOf(r);
+        r.tp.songPlaying = 1; r.ui->tick();
+        int rows = 0;
+        for (int y = 0; y < gfx::kHeight; ++y) rows += memcmp(&song[(size_t)y * gfx::kWidth], &loop[(size_t)y * gfx::kWidth], sizeof(uint16_t) * gfx::kWidth) != 0;
+        ok(rows > 4 && rows < 40, "HOME's pill says SONG 2 while the song plays: " + std::to_string(rows) + " rows differ");
+    }
+    r.key(Key::Glob);
+    r.ui->keyDown(Key::Glob); r.tap(2); r.ui->keyUp(Key::Glob);
+    ok(r.pj->row[1].ground == 9 && has(r.toast(), "STOP FIRST"), "playing, the ring and a lane key rewrite nothing: " + r.toast());
+    r.key(Key::Play);
+    r.key(Key::Glob);
+    ok(r.ui->mode() == Mode::Play, "the ring again goes home");
+    r.key(Key::Play);
+    ok(r.tp.playing && !r.tp.songPlaying && r.tp.startRow == -1, "PLAY anywhere else loops the Ground on show");
+    r.key(Key::Play);
+    // EXPORT makes the song now
+    ok(r.ui->exportSongIndex() == kRowSong, "with a song, EXPORT makes the song");
+    r.key(Key::Glob); r.key(Key::Clear); r.key(Key::Clear);
+    ok(!r.pj->rowLen && r.ui->exportSongIndex() == 0, "the last slot removed: EXPORT is Ground 1 again");
+    for (int i = 0; i < cap::kRowSlots + 2; ++i) r.key(Key::Ok);
+    ok(r.pj->rowLen == cap::kRowSlots && has(r.toast(), "SONG IS FULL"), "the song fills and then says so: " + r.toast());
+}
+
 static void testHand() {
     Rig r;
     const uint16_t d01 = cardId("D01"), m13 = cardId("M13");
@@ -320,10 +487,10 @@ static void testHand() {
     ok(has(r.toast(), "STARTERS MAKE GROUNDS"), "a Starter is not a table card: " + r.toast());
     r.tap(5);
     ok(has(r.toast(), "KEY 6 IS EMPTY"), "an empty slot says so: " + r.toast());
-    const uint16_t m06 = cardId("M06");   // Loosen Up lowers QUANTIZE on the worlds: this project has none (B9)
-    r.pj->hand[3] = m06;
+    const uint16_t m05 = cardId("M05");   // Lock It In raises QUANTIZE on the worlds: this project has none (B9)
+    r.pj->hand[3] = m05;
     r.tap(3);
-    ok(has(r.toast(), "Loosen Up DOES NOTHING HERE") && !r.tp.cards.any() && r.pj->hand[3] == m06, "stopped, a card with nothing to change says so and stays in the hand: " + r.toast());
+    ok(has(r.toast(), "Lock It In DOES NOTHING HERE") && !r.tp.cards.any() && r.pj->hand[3] == m05, "stopped, a card with nothing to change says so and stays in the hand: " + r.toast());
     r.ui->keyUp(Key::Spare);
     ok(!r.ui->handHeld(), "HAND let go");
     r.tap(1);
@@ -346,7 +513,7 @@ static void testHand() {
     ok(has(r.toast(), "AT THE BAR"), "playing, the card with nothing to change waits for its bar like any other: " + r.toast());
     r.run(6000);
     r.ui->tick();   // (the panel hears of it on its next pass)
-    ok(has(r.toast(), "Loosen Up DOES NOTHING HERE") && !r.tp.cards.any() && r.pj->hand[3] == m06 && r.tp.cardRefusals == 1,
+    ok(has(r.toast(), "Lock It In DOES NOTHING HERE") && !r.tp.cards.any() && r.pj->hand[3] == m05 && r.tp.cardRefusals == 1,
        "at the bar it is refused: the panel says so, the table is empty and it is still in the hand: " + r.toast());
     r.ui->keyUp(Key::Spare);
 }
@@ -414,7 +581,8 @@ static void testBasics() {
     r.turn(6, 3);
     r.tap(4); ok(r.ui->sel() == 4 && r.ui->part() == 4, "layer key 5 selects lane 5 and its sound");
     r.key(Key::Mute); ok(r.ln().mute, "mute"); r.key(Key::Mute);
-    r.key(Key::Glob); ok(r.ui->part() == 4 && r.ui->sel() == 4 && r.ui->mode() == Mode::Play, "DECK is not built yet: the selected lane stays, so does the screen");
+    r.key(Key::Glob); ok(r.ui->part() == 4 && r.ui->sel() == 4 && r.ui->mode() == Mode::Song && r.ui->place() == Place::Deck, "DECK opens the song (ROW, design 13.1): the selected lane stays");
+    r.key(Key::Glob); ok(r.ui->mode() == Mode::Play, "DECK again goes home");
     r.key(Key::Right); r.key(Key::Right); r.key(Key::Left); ok(r.tp.pat == 1 && r.ui->sel() == 4, "HOME: the arrows change the Ground, the lane stays"); r.key(Key::Left);
     r.key(Key::Left); ok(r.tp.pat == 0, "and stop at the first");
     // STEP
@@ -654,6 +822,43 @@ static void testChordsArpSequencer() {
     r.tp.playing = 0; r.run(800);   // a gate of 127/32 steps is ~22k frames at 118 BPM
     ok(r.rec.ons.size() == 1 && r.rec.offs.size() == 1, "STOP: the sounding note still gets its release");
     ok(r.seq->pending() == 0, "nothing left in the queue");
+}
+
+static void testLaneTrack() {   // HOME's track of a lane a world plays (B7): the last pass of the hit ring, laid along the lane
+    constexpr uint32_t kStep = cap::kTicksPerStep;
+    LaneHead h{};
+    h.source = SRC_WORLD;
+    h.len = 16;
+    auto track = [&](const HitRing& r) { LaneTrack t; trackOf(r, 2, h, 1, t); return t; };
+    auto places = [](const LaneTrack& t) { int n = 0; for (uint8_t v : t.at) n += v != 0; return n; };
+    HitRing ring;
+    ring.restart();
+    ok(places(track(ring)) == 0, "nothing played: an empty track");
+    ring.keep(2, 3 * kStep, 1, 0, 100, 16, kNoStep);                 // the pass before: overwritten when the head passed it
+    ring.keep(2, 9 * kStep, 1, 0, 90, 16, kNoStep);                  // the pass before, not reached again
+    ring.keep(2, 18 * kStep + kStep / 2, 1, 0, 80, 16, kNoStep);     // this pass, step 2 and a half
+    ring.keep(2, 19 * kStep, 0, 0, 70, 16, kNoStep);                 // another Ground's
+    ring.keep(2, 20 * kStep, 1, 0, 60, 16, 4);                       // a step of the lane's own
+    ring.keep(2, 23 * kStep, 1, 0, 50, 16, kNoStep);                 // decided ahead of the playhead
+    ring.mark(21, 21);
+    LaneTrack t = track(ring);
+    ok(places(t) == 2 && t.at[2 * 4 + 2] == 80 && t.at[9 * 4] == (90 | LaneTrack::kBefore), "this pass bright where it fell, the one before dim ahead of the head, nothing else");
+    ring.mark(21, 5);   // a Ground that landed eleven steps ago: the lane's place counts from there
+    t = track(ring);
+    ok(t.at[2 * 4 + 2] == 80 && places(t) == 2, "the place is the Ground's, not the run's");
+    h.source = SRC_PHRASE;
+    ok(places(track(ring)) == 3, "a phrase's hits are its steps: they show");
+
+    auto pj = std::make_unique<Project>();
+    makeDefaultProject(*pj);
+    LaneHead& l = pj->grounds[0].lanes[7];
+    for (Ground& g : pj->grounds) g.lanes[7].source = SRC_STEPS;
+    for (Ground& g : pj->grounds) for (int i = 0; i < g.lanes[7].len; ++i) stepAt(g, 7, i).flags &= (uint8_t)~kStepOn;
+    l.source = SRC_WORLD; l.world = 0;
+    pj->grounds[0].worlds[0].type = core::kNoUnit;
+    ok(!lanePlays(*pj, 7), "an empty world slot plays nothing");
+    pj->grounds[0].worlds[0].type = core::unit::Fireflies;
+    ok(lanePlays(*pj, 7), "a world's lane plays, so MIX never calls it silent");
 }
 
 static void testLaneKeysPlay() {   // design L9 (U03 #158): on HOME a lane key plays its sound and selects; SHIFT selects silently
@@ -3383,8 +3588,8 @@ static void testFxLocks() {
         ok(a.st[2].lockValue(fxk(FX_DELAY, 2), -1) == r.pj->fx.delay[2] + 6 && r.cell(1).lock, "a desk knob locks on the step; the project's own is not touched");
         r.turn(7, 30);
         ok(a.st[2].hasLock(fxk(FX_PUNCH, kPunchAmount)) && r.pj->fx.punch[kPunchAmount] == fxDefault(FX_PUNCH, kPunchAmount), "PUNCH locks too");
-        r.key(Key::Glob);
-        ok(r.ui->lockOpen() && r.ui->part() == a.part, "PART does nothing (L11): the lock stays");
+
+
         r.fxRow(FxMode::ROW_INSERT);
         ok(r.ui->lockOpen(), "SLOTS, the lock still open (every row locks, X10b)");
         r.turn(1, 3);
@@ -3603,6 +3808,23 @@ static void testMidiExport() {
 
     MemSink none;
     ok(!make(kGrounds, none) && none.bytes.empty(), "no such Ground makes no file");
+    ok(!make(kRowSong, none) && none.bytes.empty(), "no row makes no file");
+    {   // the row (app/Row.h): Ground 1 twice at the project's 120, then Ground 2 once at its own 60. One note on each first step
+        Project* q = new Project;
+        makeNewProject(*q); q->bpm = 120; q->swing = 0;
+        for (int g = 0; g < 2; ++g) { auto n = laneEd(*q, g, 0); n.root = 48; n.st[0].ov = 1; q->grounds[g].bars = 1; }
+        q->grounds[1].bpm = 60;
+        q->sounds[0].midiCh = 0;
+        rowSlotInsert(*q, 0, 0); rowSlotInsert(*q, 1, 1); q->row[0].times = 2; q->rowLoop = 1;
+        MemSink o; *work = *q;
+        const bool made = writeSongMidi(*work, kRowSong, lib, o);
+        MidiFile f(o.bytes);
+        const uint32_t bar = 16 * kMidiPpq / 4;
+        ok(made && !f.bad && f.notes.size() == 3 && f.notes[0].on == 0 && f.notes[1].on == bar && f.notes[2].on == 2 * bar,
+           "the row as MIDI: a note at the start of each of its three bars, the slow bar's on its own bar line: " + std::to_string(f.notes.size()));
+        ok(f.lastTick == 3 * bar && f.tempo == 1000000, "three bars long, once through though it loops, and the tempo track ends on Ground 2's 60: " + std::to_string(f.tempo));
+        delete q;
+    }
 
     // what the break test found
     for (const int lanes : {1, 2}) {
@@ -3766,7 +3988,7 @@ static void testGlobalAndMod() {
 static void testExportScreen() {
     Rig r;
     r.memory(); r.turn(4, kFactoryProjects + kCardSlots);
-    ok(r.ui->projSub() == 2 && r.val(4) == "EXPORT" && r.label(5) == "GROUND" && r.label(6) == "EXPORT", "MEMORY's last row is EXPORT: " + r.labels(4));
+    ok(r.ui->projSub() == 2 && r.val(4) == "EXPORT" && r.label(5) == "EXPORTS" && r.label(6) == "EXPORT", "MEMORY's last row is EXPORT: " + r.labels(4));
     ok(r.val(6) == "WAV", "a pattern to one WAV first: " + r.val(6));
     r.turn(6, 1); ok(r.val(6) == "STEMS", "then stems");
     r.turn(6, 1); ok(r.val(6) == "MIDI FILE", "then a MIDI file");
@@ -5364,7 +5586,7 @@ static void testTrackerEveryKey() {
         r.key(Key::Paste); ok(has(r.toast(), "PASTED TO LANE 2"), "PASTE too: " + r.toast());
         r.key(Key::SongK); ok(has(r.toast(), "UNDONE"), "and undoes");
         r.key(Key::Add); ok(has(r.toast(), "LANE 2 PLAYED NOTHING"), "ADD is PRINT (L14): nothing has played, nothing changes: " + r.toast());
-        r.key(Key::Glob); ok(r.ui->tracker(), "PART does nothing (L11)");
+
         r.key(Key::PartK); ok(r.ui->mode() == Mode::Browse, "FILE");
         r.key(Key::PartK); ok(r.ui->tracker(), "and back");
         r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer, "MIX");
@@ -5753,8 +5975,11 @@ int main() {
     testSampler();
     testChordsArpSequencer();
     testCounterDiceAndTicks();
+    testLaneTrack();
     testLaneKeysPlay();
     testEventQueue();
+    testRowPlays();
+    testRowFace();
     testHand();
     testStepRecord();
     testLaneKeyHands();

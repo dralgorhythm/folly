@@ -1,4 +1,5 @@
 #include "engines/Prism.h"
+#include "gfx/HitFace.h"
 #include "gfx/PrismFace.h"
 #include "gfx/pages/Page.h"
 
@@ -116,8 +117,8 @@ static void drawSoundLabel(Canvas& cv, const Ui& ui, uint32_t acc) {
 }
 
 // A descriptor face (U02 #157). COLOUR draws its one-knob filter as the stage plays it (engines/Colour.cpp compile: left closes a low pass from
-// 20 kHz, right opens a high pass from 20 Hz, the centre is off) with the level, pan and sends under it. An engine's own face draws its eight
-// knobs as columns until the engine pages get their pictures (U02's next step).
+// 20 kHz, right opens a high pass from 20 Hz, the centre is off) with the level, pan and sends under it. An engine's own faces are
+// gfx/PrismFace.cpp and gfx/HitFace.cpp; an engine with no row in either draws its eight knobs as columns.
 static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
     const Sound& so = pj.sounds[ui.part()];
@@ -129,6 +130,14 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         shownParams(ui.pattern(), pos, so, v, engines::prism::kParams);
         if (enginePageOf(page) < np) drawPrismFace(cv, pages[enginePageOf(page)], PrismFaceIn{v, f.banks, f.tp.playing != 0, f.hitAgeMs, f.active, acc});
         return;
+    }
+    if (page >= kFaceEngine) {
+        int nd = 0, np = 0;
+        engines::paramsOf(so.engine, &nd);
+        const engines::PageDef* pages = enginePages(so.engine, &np);
+        int16_t v[cap::kSoundParams];
+        shownParams(ui.pattern(), pos, so, v, nd);
+        if (enginePageOf(page) < np && drawHitFace(cv, pages[enginePageOf(page)], HitFaceIn{so.engine, v, f.tp.playing != 0, f.hitAgeMs, acc, &ui.samples()})) return;
     }
     constexpr int kGridRows = 6;   // the faint rules behind the picture, as drawSound's
     for (int i = 1; i < kGridRows; ++i) cv.fill(0, T + H * i / kGridRows, W, 1, 0x241e19);

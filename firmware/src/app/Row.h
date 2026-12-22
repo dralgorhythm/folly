@@ -119,6 +119,15 @@ inline void sanitizeRow(Project& pj) {
     pj.nRowEvents = (uint16_t)k;
 }
 
+// The export's `song` that names the row, not a Ground (audio/SongExport, app/MidiExport): the row once through, whether it loops or not.
+constexpr int kRowSong = -1;
+// How long the row lasts once through, in samples at `rate`: each slot at its Ground's own tempo (bpmOf).
+inline double rowSamples(const Project& pj, double rate) {
+    double n = 0;
+    for (int s = 0; s < pj.rowLen; ++s) n += rowSlotSteps(pj, s) * (rate * 60.0 / bpmOf(pj, pj.grounds[pj.row[s].ground]) / 4.0);
+    return n;
+}
+
 // ---- the player's cursor (audio interrupt)
 struct RowCursor {
     uint8_t slot = 0;

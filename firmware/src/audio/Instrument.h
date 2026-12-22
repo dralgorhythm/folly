@@ -365,10 +365,13 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // part's fader and effects. The part keeps its engine, its patch and the notes it is playing.
     int16_t previewValues_[cap::kSoundParams] = {};
     int16_t previewColour_[cap::kColourParams] = {};
+    int16_t previewTrim_ = 0;   // its loudness match (Sound::trim)
     uint32_t previewGen_ = 0;
     int previewPart_ = -1;      // while its notes are held (-1: none)
     int previewOut_ = 0;        // the part whose buffer it renders into, its tail too
     void renderPreview(int from, int to);
+    int16_t seenTrim_[app::kSounds] = {};
+    float laneGain(int p, const int16_t* colour) const;   // LEVEL over the trim
     PreviewNote preview_[3];
     uint64_t clock_ = 0;
 

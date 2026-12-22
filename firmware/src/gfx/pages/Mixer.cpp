@@ -15,7 +15,7 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     for (int i = 0; i < kSounds; ++i) {
         const Sound& p = pj.sounds[i];
         const bool smp = samplerOf(pj, i), heard = ui.laneHeard(i);
-        const bool idle = (pj.idle >> i) & 1;
+        const bool idle = !lanePlays(pj, i);
         const int level = p.colour[engines::colour::LEVEL];   // COLOUR LEVEL, 0.1 dB (-60 dB is off)
         const uint32_t pc = heard ? kPartHex[i] : mix(kPartHex[i], kScreenBg, 100);
         const int x0 = i * kColW, x = x0 + 11;

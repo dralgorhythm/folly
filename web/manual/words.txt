@@ -163,7 +163,7 @@ SCROLLING: A reminder, not a knob: scrolling plays the sound.
 CURSOR: Which letter of the song's name to change. It works on the song you are in.
 CHARACTER: Changes that letter. Save the song to keep its new name.
 ROW: Moves along the shelf: DEMO, the new songs, your songs, then EXPORT.
-GROUND: Which Ground to export.
+EXPORTS: What to export: the song, once there is one, or one Ground.
 EXPORT: What to make: a WAV, stems, or a MIDI file.
 
 [INFO]
