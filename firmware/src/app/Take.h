@@ -6,6 +6,8 @@
 #pragma once
 #include <stdint.h>
 
+#include <algorithm>
+
 #include "app/Cards.h"
 #include "app/Model.h"
 #include "app/Row.h"
@@ -30,16 +32,46 @@ inline int landSubject(const Project& pj, const core::Landing& l) {
 
 class Take {
    public:
-    // False: it holds as many as a row does, and this one is not kept.
-    bool add(const TakeHit& h) {
+    // `when`: Undo::opened() then. False: it holds as many as a row does, and this one is not kept.
+    bool add(const TakeHit& h, uint32_t when = 0) {
+        gone_ = 0;
         if (n_ >= cap::kRowEvents) return false;
-        hits_[n_++] = h;
+        hits_[n_] = h;
+        when_[n_++] = when;
         return true;
+    }
+    // UNDO while the take is being made: its last change leaves it (a FILL let go takes its press along), and `again` brings it back, until another
+    // is added.
+    const TakeHit* last() const { return n_ ? &hits_[n_ - 1] : nullptr; }
+    const TakeHit* next() const { return gone_ ? &hits_[n_] : nullptr; }
+    uint32_t lastWhen() const { return when_[n_ - 1]; }   // (last() is there)
+    uint32_t nextWhen() const { return when_[n_]; }       // (next() is)
+    void back() {
+        if (isFill(n_ - 1, false))
+            for (int i = n_ - 2; i >= 0; --i) {
+                if (!isFill(i, true)) continue;
+                std::rotate(hits_ + i, hits_ + i + 1, hits_ + n_ - 1);   // (beside its release: they come back together)
+                std::rotate(when_ + i, when_ + i + 1, when_ + n_ - 1);
+                step(-1);
+                break;
+            }
+        step(-1);
+    }
+    void again() {
+        const bool both = gone_ > 1 && isFill(n_, true) && isFill(n_ + 1, false);
+        step(1);
+        if (both) step(1);
+    }
+    // Whether one of the take's changes (`taken`: of those UNDO took from it) landed after number `from` and up to `to` (TakeHit::landed).
+    bool has(uint32_t from, uint32_t to, bool taken = false) const {
+        for (int i = taken ? n_ : 0; i < (taken ? n_ + gone_ : n_); ++i) if (hits_[i].landed > from && hits_[i].landed <= to) return true;
+        return false;
     }
     int count() const { return n_; }
     const RowEvent& at(int i) const { return hits_[i].e; }
     uint8_t round() const { return n_ ? hits_[n_ - 1].round : 0; }   // the last one's
-    void clear() { n_ = 0; }
+    void clear() { n_ = gone_ = 0; }
+    void forget() { gone_ = 0; }   // what UNDO took from it does not come back
 
     // A song played into an empty row (SongDraft): its slots go in, then the changes with write(). `pstep`: how far into its last Ground it got.
     // A STOP a little after the Ground came round is a STOP on the line: under half a bar, with nothing landed in it, that time round is not one.
@@ -56,10 +88,10 @@ class Take {
     // is gone, cut shorter or taken out since).
     int write(Project& pj) {
         int lost = 0, fill = -1;
+        for (int i = 0; i < n_; ++i) clearOf(pj, hits_[i]);   // (all of them before the first is in: what the take itself writes stays)
         for (int i = 0; i < n_; ++i) {
             const TakeHit& h = hits_[i];
             seed(pj, h);
-            clearOf(pj, h);
             if (!rowEventAdd(pj, h.e.slot, h.e.step, h.e.what)) { ++lost; continue; }
             if (h.e.what.kind == core::LandKind::Fill) fill = h.e.what.a ? i : -1;
         }
@@ -69,6 +101,8 @@ class Take {
     }
 
    private:
+    bool isFill(int i, bool down) const { return hits_[i].e.what.kind == core::LandKind::Fill && (hits_[i].e.what.a != 0) == down; }
+    void step(int by) { n_ += by; gone_ -= by; }
     // Nothing in the row sets this value before the take does: the song starts with it as the player had it.
     static void seed(Project& pj, const TakeHit& h) {
         const int s = landSubject(pj, h.e.what);
@@ -96,7 +130,8 @@ class Take {
     }
 
     TakeHit hits_[cap::kRowEvents];
-    int n_ = 0;
+    uint32_t when_[cap::kRowEvents];
+    int n_ = 0, gone_ = 0;   // (gone_: after them, what UNDO took from the take)
 };
 
 }  // namespace app

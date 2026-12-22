@@ -148,7 +148,7 @@ const EnginePreset kEnginePresets[] = {
     ROW(modal, Modal, 0, Tom, -5), ROW(modal, Modal, 1, Perc, -195), ROW(modal, Modal, 2, Perc, -200), ROW(modal, Modal, 3, Lead, -150), // TOM CONGA WOOD MARIMBA
     ROW(modal, Modal, 4, Lead, -140), // BELL
     ROW(string, String, 0, Lead, -165), ROW(string, String, 1, Bass, -50), ROW(string, String, 2, Lead, -160), ROW(string, String, 3, Lead, -125), // PLUCK BASS PIPE MUTE
-    ROW(grain, Grain, 0, Pad, -265), ROW(grain, Grain, 1, Pad, -280), ROW(grain, Grain, 2, Perc, -205), ROW(grain, Grain, 3, Perc, -245), // FROST HAZE STUTTER GRAVEL
+    ROW(grain, Grain, 0, Pad, -280), ROW(grain, Grain, 1, Pad, -295), ROW(grain, Grain, 2, Perc, -205), ROW(grain, Grain, 3, Perc, -245), // FROST HAZE STUTTER GRAVEL
 };
 #undef ROW
 constexpr int kEngineRows = (int)(sizeof kEnginePresets / sizeof kEnginePresets[0]);
