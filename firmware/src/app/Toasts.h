@@ -283,7 +283,7 @@
 
 namespace app {
 
-enum class Toast : uint8_t {
+enum class Toast : uint16_t {
 #define FOLLY_TOAST_ID(id, text) id,
     FOLLY_TOASTS(FOLLY_TOAST_ID) FOLLY_ERRORS(FOLLY_TOAST_ID)
 #undef FOLLY_TOAST_ID
