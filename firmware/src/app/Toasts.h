@@ -68,6 +68,7 @@
     /* TEMP, REC, PRINT */                                  \
     X(Temp, "TEMP")                                         \
     X(TempFull, "TEMP IS FULL")                             \
+    X(NothingToMorph, "TURN KNOBS WITH TEMP")               \
     X(TweakKept, "TWEAK KEPT")                              \
     X(NothingToKeep, "NOTHING TO KEEP")                     \
     X(RecOn, "REC ON")                                      \
@@ -288,7 +289,7 @@
 
 namespace app {
 
-enum class Toast : uint8_t {
+enum class Toast : uint16_t {
 #define FOLLY_TOAST_ID(id, text) id,
     FOLLY_TOASTS(FOLLY_TOAST_ID) FOLLY_ERRORS(FOLLY_TOAST_ID)
 #undef FOLLY_TOAST_ID

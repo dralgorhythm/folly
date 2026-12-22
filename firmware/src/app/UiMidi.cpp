@@ -14,7 +14,7 @@ void Ui::midiIn(const midi::Event& e) {
     if (e.type == midi::Type::ControlChange && !exportSess_.running()) {
         if (learnKnob_.kind) { learnFrom(e.data1, e.channel); return; }
         const int i = learned_.find(e.data1, e.channel);   // (before the map: a controller the player gave a knob has no other job)
-        if (i >= 0) { learned_.at(i).want = (int8_t)e.data2; return; }
+        if (i >= 0) { (learned_.at(i).knob.kind == KnobRef::Morph ? morphWant_ : learned_.at(i).want) = (int8_t)e.data2; return; }
     }
     midi::Control c;
     if (midi::ControlMap::map(e, c)) midiControl(c);
@@ -27,6 +27,7 @@ void Ui::midiKnobs() {
         const int n = learned_.print(text, sizeof(text));
         if (!card_.writeControllers(text, (size_t)n) && card_.cardProblem() != Toast::None) say(card_.cardProblem());
     }
+    if (morphWant_ >= 0) { const int cc = morphWant_; morphWant_ = -1; if (!exportSess_.running()) morphTo(cc); }
     const int g = tp_.pat < kGrounds ? tp_.pat : 0;
     for (int i = 0; i < learned_.count(); ++i) {
         Learned& l = learned_.at(i);
@@ -46,6 +47,26 @@ void Ui::midiKnobs() {
     }
 }
 
+// The pedal leaves its rest: TEMP is held, by it. It moves: every value goes that far. Back at its rest the hold is let go, on TEMP LAND's line, with
+// everything home already. While the TEMP key is down the hold is the hand's, and the pedal waits.
+void Ui::morphTo(int cc) {
+    const bool rest = cc <= MorphHold::kRest;
+    if (!morphing_ && (rest || temp_.held())) return;
+    if (!morphing_ && !morph_.count()) { say(Toast::NothingToMorph); return; }
+    touched();
+    undo_.begin(clock_.nowMs(), midiRun(midi::Ctl::Morph, 0));
+    undo_.name("MORPH");
+    if (!morphing_) {
+        morphing_ = true;
+        homeCount_ = 0;
+        temp_.press();
+        say(Toast::Name, "MORPH");
+    }
+    tempTurn(nullptr, rest ? 0 : cc, nullptr);
+    if (rest) { morphing_ = false; tempUp(); }
+    dirty();
+}
+
 void Ui::readControllers() {
     char text[LearnedList::kTextMax];
     if (card_.readControllers(text, sizeof(text))) learned_.parse(text);
@@ -61,7 +82,7 @@ bool Ui::learnTurn(const Bind& bd, int d, const char* name) {
     TempEdit e{};
     int n = 0;
     for (int way = signOf(d), tries = 0; !n && tries < 2; way = -way, ++tries) {   // count-ok: there and back
-        tempTurn(&bd, way);
+        tempTurn(&bd, way, nullptr);
         n = temp_.moved(pj_, g, e);
     }
     learnKnob_ = n == 1 ? knobAt(pj_, g, e.off) : KnobRef{};
@@ -75,6 +96,14 @@ bool Ui::learnTurn(const Bind& bd, int d, const char* name) {
 }
 
 bool Ui::learnKey(Key k) {
+    if (infoDown_ && k == Key::StepK) {   // HARMONY held + TEMP: the controller moved next is MORPH's
+        infoUsed_ = true;
+        learnKnob_ = KnobRef{KnobRef::Morph, 0, 0, 0};
+        learnName_.clear();
+        learnName_.add("MORPH");
+        say(Toast::MoveController);
+        return true;
+    }
     if (!learnKnob_.kind) return false;
     const int i = k == Key::Clear ? learned_.find(learnKnob_) : -1;
     learnKnob_ = KnobRef{};
@@ -116,6 +145,7 @@ void Ui::midiControl(const midi::Control& c) {
             if (v != c.value) { v = (int16_t)c.value; dirty(); }   // (no toast: a pedal sweeps, and the desk draws the knob)
             return;
         }
+        case midi::Ctl::Morph: morphWant_ = (int8_t)c.value; return;
         case midi::Ctl::Throw: {
             const uint32_t bit = 1u << c.index;
             const bool was = (throwLatch_[c.slot] | throwHeld_[c.slot]) & bit;

@@ -403,7 +403,7 @@ void Ui::turn(int enc, int detents) {
     }
     if (tracker()) stepMode_.touch(b[enc]);
     // held TEMP keeps what the turn moved, to put it back on release (a setup move, tempo or a MODEL, is not TEMP's: it stays)
-    const Temp::Edit took = tempTurn(&b[enc], detents * coarse);
+    const Temp::Edit took = tempTurn(&b[enc], detents * coarse, nullptr);
     if (took == Temp::Taken && c.bar >= 0.0f && homeCount_ < cap::kTempEdits && !homeOf(b[enc]))
         homes_[homeCount_++] = {b[enc], ps.mode, (int8_t)face(), (int8_t)ps.sel, c.bar < 1.0f ? c.bar : 1.0f};
     dirty();
@@ -413,7 +413,11 @@ void Ui::turn(int enc, int detents) {
 // navigation
 
 Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to) {
-    const auto change = [&] { if (bd) apply(*bd, d); else tempPut(pj_, *to, d); };   // (one lambda: Temp::edit is built once, 1.8 KB of flash)
+    const auto change = [&] {
+        if (bd) apply(*bd, d);
+        else if (to) tempPut(pj_, *to, d);
+        else morph_.sweep(pj_, tp_.pat < kGrounds ? tp_.pat : 0, tp_.temp, d);
+    };   // (one lambda: Temp::edit is built once, 1.8 KB of flash)
     const Temp::Edit took = temp_.edit(pj_, tp_.pat < kGrounds ? tp_.pat : 0, change);
     if (took == Temp::Full) say(Toast::TempFull);
     return took;
@@ -622,6 +626,7 @@ void Ui::keyDown(Key k) {
             return;
         case Key::StepK:
             undo_.name("TEMP");
+            if (morphing_) { morphing_ = false; say(Toast::Temp); dirty(); return; }   // (the pedal's hold goes on under the hand)
             if (!tempPending(tp_.temp)) homeCount_ = 0;
             temp_.press(); say(Toast::Temp); dirty(); return;   // TEMP (design L12): held, the knobs' turns go home when it is let go
         case Key::Rec:
@@ -684,7 +689,7 @@ void Ui::keyUp(Key k) {
     if (k == Key::Clear) clearDown_ = false;
     if (k == Key::Shift) { ps.shift = false; dirty(); }
     if (k == Key::Fill && fillHold_ != FH_NONE) { tp_.fill = 0; postFill(FH_NONE); dirty(); }
-    if (k == Key::StepK && temp_.held()) tempUp();
+    if (k == Key::StepK && temp_.held() && !morphing_) { morph_.take(pj_, tp_.pat < kGrounds ? tp_.pat : 0, tp_.temp); tempUp(); }
     if (k == Key::Spare && handDown_) { handDown_ = false; dirty(); }
     if (k == Key::Glob && deckDown_) {
         deckDown_ = false;
@@ -1185,6 +1190,8 @@ void Ui::exportSong() {
 // What a project that has just arrived needs
 // The song in memory goes for another (UNDO brings it back as it is, with its Ground): the cards and TEMP leave it first, so none of it reaches the next.
 void Ui::leaveSong() {
+    if (morphing_) { morphing_ = false; tempUp(); }
+    morph_.clear();
     settleKitSwap(pj_, tp_, engine_);
     tempEnds(pj_, tp_, engine_);
     undo_.leaves(tp_.pat);

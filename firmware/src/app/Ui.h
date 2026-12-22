@@ -308,7 +308,7 @@ class Ui : public Panel, public ViewSource {
     void chordKey(int key);   // INFO held + a lane key (H04b)
     void playChord(int degree, bool borrow, bool again);   // it lands, or (stopped) is written; `again`: a held chord for one more bar, said once
     ChordKeys chordKeys_;
-    Temp::Edit tempTurn(const Bind* bd, int d, const TempEdit* to = nullptr);   // a turn of `bd` by `d`, or `to` set to `d`: TEMP held keeps what it moved
+    Temp::Edit tempTurn(const Bind* bd, int d, const TempEdit* to);   // a turn of `bd` by `d`, `to` set to `d`, or neither: MORPH at `d`. TEMP held keeps what it moved
     // CC learn (app/Learned.h): HARMONY held, the knob turned last waits for a controller to move, until the next key
     LearnedList learned_;
     KnobRef learnKnob_;
@@ -317,6 +317,10 @@ class Ui : public Panel, public ViewSource {
     bool learnTurn(const Bind& bd, int d, const char* name);
     bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller
     void learnFrom(int cc, int channel);
+    MorphHold morph_;           // MORPH (app/Learned.h): what the last TEMP hold turned
+    bool morphing_ = false;     // the pedal holds TEMP, not the key
+    int8_t morphWant_ = -1;     // the pedal's last word, not acted on yet (-1: none)
+    void morphTo(int cc);
     void noteKey(int key);
     void throwSet(int lane, int slot, bool on);
     uint32_t laneDownAt_ = 0;
