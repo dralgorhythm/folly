@@ -226,7 +226,6 @@ bool FxMode::key(Key k) {
             else { face_ = DESK; p_.say(Toast::Desk); }
             p_.dirty();
             return true;
-        case Key::Add: case Key::Copy: case Key::Paste: return true;
         case Key::Clear:
             if (p_.ps.shift || p_.ps.lockOn) return false;   // (SHIFT + CLEAR says where UNDO is; a lock clears its own)
             if (face_ == DESK) { p_.say(Toast::ClearWorksOnSlots); return true; }
