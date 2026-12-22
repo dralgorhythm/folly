@@ -346,6 +346,11 @@ class Ui : public Panel, public ViewSource {
     int lastShown_ = -1;
     uint32_t lastLive_ = 0, lastIdle_ = 0, busyUntil_[kSounds] = {};
     int lastDegrade_ = 0;
+    // HOME's lanes light when they play: a step of kGlowMs each, brightest first (0: out). Two bits a lane, packed, to see a change
+    static constexpr int kGlowSteps = 3, kGlowMs = 70;
+    int glowStep(int lane) const;
+    uint32_t glowSteps() const;
+    uint32_t lastGlow_ = 0;
 
     PlayMode playMode_;         // the controllers (modes/): each owns its own view-state
     ProjectMode projectMode_;   //   the view, the MIDI lane

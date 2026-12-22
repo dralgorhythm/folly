@@ -116,7 +116,7 @@ Proposal: shared-FX steps join `cost::Step` through a 4th pseudo-part (`kMaxPart
 CATHODE/sampler part p -> p_buf[p] (L,R x32) -> [AMP p: mono-sum, x2, own fade] -> x part gain
    -> dry bus
    -> x send[p][DELAY|REVERB|CHORUS] (smoothed) -> delay, reverb, chorus (100% wet) -> x RETURN
- dry + returns -> COMP (before MASTER) -> x MASTER -> existing softLimit -> meters
+ dry + returns -> COMP (before MASTER) -> x MASTER -> limiter (fx/FxLimit.h) -> meters
  audition stays on the dry bus.
 ```
 
