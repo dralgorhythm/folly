@@ -24,8 +24,9 @@
 // That layout is phase 1's only: at the cutover eff becomes one int16 array per sound in its engine's ParamDef index order (C3's
 // compile(eff), the v10 model's Sound::params), and slotOf goes with it. Build on ParamId and slotOf, never on page * 8 + slot.
 //
-// Generations: each sound's eff carries a counter that recompose bumps whenever it changes that sound. Something built from eff outside
-// the interrupt (P11: a locked patch made a step ahead in the main loop) records the generation it read and is used only if it still matches.
+// Generations: each sound's eff carries a counter that recompose bumps whenever it changes that sound's engine side (not its COLOUR).
+// Something built from eff outside the interrupt (P11: a locked patch made a step ahead in the main loop) records the generation it read and is
+// used only if it still matches.
 //
 // Header-only: it inlines into the Instrument's interrupt code (ITCM) and needs no build-list change on any target.
 #include <stddef.h>
@@ -54,6 +55,7 @@ class Resolver {
                       offsetof(sounds::Table, params) < offsetof(sounds::Table, colour) && offsetof(sounds::Table, colour) < offsetof(sounds::Table, listens),
                   "the watched words are the head, params and COLOUR");
     static constexpr uint64_t kColourWords = (~0ull >> (64 - kWatched)) & ~(~0ull >> (64 - kColourWord));   // dirty bits of COLOUR's words
+    static constexpr uint64_t kParamWords = (~0ull >> (64 - kColourWord)) & (~0ull << (offsetof(sounds::Table, params) / 4));   // ... and of the engine's
     static constexpr int kNoSlot = -1;
 
     void bind(const app::Project& pj) {
@@ -66,21 +68,28 @@ class Resolver {
     // ---- the audio interrupt
     // At the start of a block: every word of base that moved since the last block goes into eff and sets its dirty bit. Returns a bit per
     // sound that changed. (Phase 1: a memcmp per sound when nothing moved, the cost of the check it replaced.)
-    uint32_t recompose() {
+    // `patches`: of the sounds that moved in their engine's own params (and COLOUR) alone, how many follow in this block; the rest wait their
+    // turn. A patch each is the dearest thing a turn does, and a pedal can turn a knob on every lane at once.
+    uint32_t recompose(int patches = kSounds) {
         uint32_t changed = 0;
-        for (int s = 0; s < kSounds; ++s) {
+        for (int k = 0, s = patches < kSounds ? turn_ : 0; k < kSounds; ++k, s = s + 1 < kSounds ? s + 1 : 0) {
             const Word* b = words(base_[s]);
             Word* e = words(eff_[s]);
             uint32_t any = 0;
 #pragma GCC unroll 8
             for (int w = 0; w < kWatched; ++w) any |= b[w] ^ e[w];   // (the main loop cannot run inside the interrupt: base holds still)
             if (!any) { dirty_[s] = 0; continue; }                   // most blocks: one pass, no branch per word
+            if (patches < kSounds && paramsMoved(b, e)) {
+                if (!patches) { dirty_[s] = 0; continue; }
+                --patches;
+                turn_ = s + 1 < kSounds ? s + 1 : 0;
+            }
             uint64_t d = 0;
             for (int w = 0; w < kWatched; ++w)
                 if (b[w] != e[w]) { e[w] = b[w]; d |= 1ull << w; }
             dirty_[s] = d;
             if (d & kColourWords) fxMoved_ = true;   // a send may have moved: fx() composes again
-            gen_[s] = gen_[s] + 1;
+            if (d & ~kColourWords) gen_[s] = gen_[s] + 1;   // (COLOUR is no part of a patch)
             changed |= 1u << s;
         }
         return changed;
@@ -88,7 +97,14 @@ class Resolver {
     const sounds::Table& eff(int sound) const { return eff_[sound]; }
     // the words of `sound` the last recompose changed (bit w: word w of sounds::Table)
     uint64_t dirty(int sound) const { return dirty_[sound]; }
-    // ---- any thread: how many times recompose has changed `sound`'s eff (one word: read it before and after reading what you built from)
+    // the COLOUR parameters among them (bit: colour::Param)
+    uint32_t dirtyColour(int sound) const {
+        uint32_t m = 0;
+        for (uint64_t t = (dirty_[sound] & kColourWords) >> kColourWord; t; t &= t - 1) m |= 3u << (2 * __builtin_ctzll(t));   // count-ok: two values a word
+        return m;
+    }
+    // ---- any thread: how many times recompose has changed what `sound`'s patches are made of (one word: read it before and
+    // after reading what you built from)
     uint32_t generation(int sound) const { return gen_[sound]; }
 
     // A note's locks over eff: `out` is the sound as that note plays it. A lock on a page the sound does not have, or on GLOBAL (a part-wide
@@ -212,11 +228,17 @@ class Resolver {
     typedef uint32_t __attribute__((may_alias)) Word;
     static const Word* words(const sounds::Table& p) { return reinterpret_cast<const Word*>(&p); }
     static Word* words(sounds::Table& p) { return reinterpret_cast<Word*>(&p); }
+    static bool paramsMoved(const Word* b, const Word* e) {   // the engine's params moved, with COLOUR or without, and nothing of the head
+        uint64_t d = 0;
+        for (int w = 0; w < kWatched; ++w) d |= (uint64_t)(b[w] != e[w]) << w;
+        return (d & kParamWords) && !(d & ~(kParamWords | kColourWords));
+    }
     static_assert(offsetof(app::Project, sounds) % 4 == 0, "the project's sounds start on a word");
     const sounds::Table* base_ = nullptr;
     alignas(4) sounds::Table eff_[kSounds];
     uint64_t dirty_[kSounds] = {};
     volatile uint32_t gen_[kSounds] = {};
+    int turn_ = 0;   // recompose(patches): the sound looked at first
     // the effects overlay: a set of locks per lane (fx(): the higher lane wins)
     struct FxSet { bool on = false; uint8_t part = 0, n = 0; uint32_t token = 0; app::Lock locks[app::kLocksPerStep]; };
     const app::FxSettings* fxBase_ = nullptr;

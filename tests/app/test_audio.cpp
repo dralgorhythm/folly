@@ -286,6 +286,21 @@ static void testResolver() {
     const int wv = (int)(offsetof(Sound, voices) / 4);
     ok(res.dirty(2) == (1ull << w) && res.dirty(5) == (1ull << wv) && res.dirty(0) == 0, "dirty bits: the one word each that moved");
     ok(res.recompose() == 0 && res.dirty(2) == 0, "and the next block, none");
+    {   // a pedal's turn: a lane a block follows it, none when the block has no room, each in its turn; what is not an engine's knob never waits
+        const auto turn = [&](int by) { for (int s : {1, 4, 8}) pj->sounds[s].params[2] = (int16_t)(pj->sounds[s].params[2] + by); };
+        turn(5);
+        ok(res.recompose(0) == 0, "no room: every lane waits");
+        ok(res.recompose(1) == 1u << 1 && res.recompose(1) == 1u << 4, "then one a block");
+        turn(5);
+        ok(res.recompose(1) == 1u << 8 && res.recompose(1) == 1u << 1, "a pedal that moves on starves no lane");
+        pj->sounds[4].voices = 2;
+        const uint32_t g = res.generation(6);
+        pj->sounds[6].colour[engines::colour::FILTER] = 300;
+        ok(res.recompose(0) == ((1u << 4) | (1u << 6)) && res.generation(6) == g, "VOICES and COLOUR follow at once, and COLOUR is no part of a patch");
+        ok(res.dirtyColour(6) >> engines::colour::FILTER & 1, "the COLOUR knob that moved is named");
+        res.recompose();
+        ok(memcmp(&res.eff(8), &pj->sounds[8], 4 * audio::Resolver::kWatched) == 0, "and all are there in the end");
+    }
     // a note's locks: laid on eff
     const Lock locks[3] = {{lockKey(PG_FLT1, 1), 0, 90}, {lockKey(PG_GLOB, 0), 0, 1}, {lockKey(PG_AMP, 3), 0, 40}};
     Sound locked;
@@ -452,6 +467,36 @@ struct InstRig {
         }
     }
 };
+
+// COLOUR turned under a held note: only COLOUR is worked out again, and it sounds as if the lane's patch had been made anew too.
+static void testColourTurned(SampleLib* lib) {
+    const auto play = [&](bool patchToo) {
+        InstRig r(lib);
+        Sound& s = r.pj->sounds[0];
+        makeSound(s, core::unit::Prism, engines::paramsOf);
+        s.params[engines::prism::SUSTAIN] = 1000;
+        r.run(4);
+        NoteStart ns{};
+        ns.pitch = 48;
+        ns.vel01 = 0.8f;
+        r.inst->noteOn(ns, 0);
+        r.run(20);
+        uint32_t seed = 1;
+        for (int k = 0; k < 60; ++k) {
+            seed = seed * 1664525u + 1013904223u;
+            const int at = (int)((seed >> 8) % engines::colour::kParams);
+            const core::ParamDef& d = engines::colour::kParamDefs[at];
+            s.colour[at] = (int16_t)(d.lo + (int)((seed >> 14) % (uint32_t)(d.hi - d.lo + 1)));
+            if (patchToo) s.preset = (int16_t)(s.preset + 1);   // (nothing hears it, but it is not COLOUR's)
+            r.run(5);
+        }
+        return r.L;
+    };
+    const std::vector<float> a = play(false), b = play(true);
+    float peak = 0.0f;
+    for (float v : a) peak = std::fmax(peak, std::fabs(v));
+    ok(a == b && peak > 0.01f, "COLOUR turned under a note sounds the same with its patch left alone");
+}
 
 // Effects off for one Ground (M23): Ground 1 with all of them off sounds as a project that uses none, Ground 2 plays them.
 static void testFxOff(SampleLib* lib) {
@@ -3154,6 +3199,7 @@ int main() {
     testInstrument(&lib);
     testBlockClock(&lib);
     testFxOff(&lib);
+    testColourTurned(&lib);
     testLaneMeters(&lib);
     testReviewFindings(&lib);
     testMidi(&lib);

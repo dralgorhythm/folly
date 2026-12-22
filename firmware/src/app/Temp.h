@@ -207,7 +207,7 @@ class TempOverlay : public Overlay {
 
    protected:
     TempEdit* find(uint32_t off) const {
-        for (int i = 0; i < log_.n; ++i) if (log_.e[i].off == off && tempMine(pj_, log_, log_.e[i])) return &log_.e[i];
+        for (TempEdit *e = log_.e, *end = e + log_.n; e < end; ++e) if (e->off == off && tempMine(pj_, log_, *e)) return e;   // (sixteen song knobs look here in one block)
         return nullptr;
     }
     int ground() const { const int g = pat_; return g < kGrounds ? g : 0; }

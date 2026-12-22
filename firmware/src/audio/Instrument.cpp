@@ -264,7 +264,10 @@ void Instrument::syncParts() {
     snd::setAmpHeld(*pj_, fx_.ampHeld());   // which parts' amps run (the cost of an amp waiting for a slot is nothing)
     const uint8_t heldMoved = snd::ampHeld(*pj_) ^ seenHeld_;
     seenHeld_ = snd::ampHeld(*pj_);
-    const uint32_t moved = res_.recompose();   // the parts whose values moved since the last block (eff is now this block's)
+    // the parts whose values moved since the last block (eff is now this block's). A pedal can move an engine's knob on every lane at once: a lane
+    // a block follows it, and none in a block that starts a step's notes
+    const bool busy = nev_ > 0 || (seq_ && seq_->lineAhead((int)blockFrames_));
+    const uint32_t moved = res_.recompose(!tp_->temp.pedal ? kSounds : busy ? 0 : 1);
     for (int i = 0; i < kSounds; ++i) {
         const uint8_t amp = (uint8_t)snd::ampModel(*pj_, i);
         const int16_t trim = pj_->sounds[i].trim;
@@ -316,8 +319,10 @@ void Instrument::syncParts() {
     // every sound's pass would rebind the same values and write the same gains, so it is skipped (W11). syncAll_ forces one whole pass.
     if (pj_->fx.comp[app::kFxDuckSource] != duckSource_) { duckSource_ = pj_->fx.comp[app::kFxDuckSource]; syncAll_ = true; }   // the old source pumps too now, the new one never does
     if (!syncAll_ && !anyChanged && !ladderMoved && banksGen == banksSeen_) return;
+    const bool all = syncAll_ || ladderMoved || banksMoved;
     syncAll_ = false;
     for (int i = 0; i < kSounds; ++i) {
+        if (!all && !changed[i]) continue;   // (a song turns two knobs a block: the other eight lanes are as they were)
         const core::UnitId kind = snd::kind(*pj_, i);
         // a part that changed instrument lets go of what the old one was playing (its tails ring out)
         if (type_[i] != kind) {
@@ -341,8 +346,10 @@ void Instrument::syncParts() {
         }
         else {   // an engine row (DRUM, METAL, FM, MODAL, STRING...): its lane plays it through the C3 host
             if (const engines::EngineDesc* row = audio::rowOf(kind)) {
-                if (((moved >> i) & 1) || (banksMoved && kind == core::unit::Prism)) ++laneGen_[i];
-                lanes_->bind(i, row, res_.eff(i).params, res_.colour(i), cap_[i], laneGen_[i]);   // (moved covers COLOUR; the cap is what the governor left of VOICES)
+                const bool patch = (res_.dirty(i) & ~Resolver::kColourWords) || (banksMoved && kind == core::unit::Prism);
+                if (patch) ++laneGen_[i];
+                lanes_->bind(i, row, res_.eff(i).params, res_.colour(i), cap_[i], laneGen_[i]);   // (the cap is what the governor left of VOICES)
+                if (!patch) lanes_->recolour(i, res_.colour(i), res_.dirtyColour(i));   // COLOUR alone moved: no patch to make
             } else lanes_->bind(i, kind, nullptr, nullptr, 1, laneGen_[i]);   // an id this build lacks: silent
             if (redo) trimNotes(i, cap_[i]);   // fewer voices (the knob, the governor's voice rung): held notes go now, not at the next start
             lanes_->shed(i, shedEngine_[i], shedColour_[i]);   // the governor's detail rungs (CostBridge laneDetails: COLOUR's, then the row's own)

@@ -513,7 +513,7 @@ void songOf(Project& pj, const std::vector<const CardDef*>& cards, Rnd&& rnd) {
 // Random sets: cards, TEMP, both, both with kits, and the same over a song that moves knobs, mutes and lands cards itself, with saves and loads all along. At the end every card is lifted by hand and TEMP let go.
 void randomSets() {
     const auto cards = tableCards();
-    int turnedSongs = 0, turnedOwn = 0;
+    int turnedSongs = 0, turnedOwn = 0, parked = 0;
     for (int kind = 0; kind < 8; ++kind) for (uint32_t n = 0; n < 40; ++n) {
         uint32_t x = n * 7919u + (uint32_t)kind * 104729u + 1;
         auto rnd = [&](int m) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; return (int)(x % (uint32_t)m); };
@@ -544,8 +544,13 @@ void randomSets() {
         run(r, 1);
         play();
         bool held = false;
+        const auto pedal = [&](int cc) { r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)midi::ControlMap::kMorphCC, (uint8_t)cc}); r.ui->midiKnobs(); };
         for (int s = 0; s < 50; ++s) {
             const int what = rnd(8);
+            if (temps && !rnd(3)) {   // MORPH: what the last TEMP hold turned, parked somewhere under everything else (it waits while TEMP is held)
+                pedal(rnd(4) ? rnd(128) : 0);
+                parked += r.ui->tempHeld() && !held;
+            }
             if (rows && !r.tp.playing) play();
             if (rows && !held && !r.ui->undoing().away() && r.tp.songPlaying && !rnd(3)) {   // a turn of COLOUR: of a knob the song holds it is the song's, till STOP; of any other, the player's own
                 int lane = rnd(kLanes), knob = rnd(kParamsPerPage);
@@ -624,6 +629,7 @@ void randomSets() {
         if (held) r.ui->keyUp(Key::StepK);
         projects(r, 0);
         save(r);
+        pedal(0);
         ok(differs(*inSlot(r, 0), *song).empty(), who + ": the song ends as it began:" + differs(*inSlot(r, 0), *song));
         // the same in memory, played home: what still waits lands, a glide ends, and the hand lifts the cards in any order
         run(r, 1600);
@@ -638,6 +644,7 @@ void randomSets() {
         }
         ok(!r.tp.cards.any() && differs(*r.pj, *song).empty(), who + ": and in memory once every card is lifted by hand:" + differs(*r.pj, *song));
     }
+    ok(parked > 100, "a parked pedal under them: " + std::to_string(parked));
     ok(turnedSongs > 20 && turnedOwn > 20, "turns of the song's knobs and of others: " + std::to_string(turnedSongs) + ", " + std::to_string(turnedOwn));
 }
 
