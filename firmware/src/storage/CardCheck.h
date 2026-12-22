@@ -71,7 +71,7 @@ class CardCheck {
 
    private:
     static constexpr uint32_t kSector = 512, kNoWindow = 0xFFFFFFFFu;
-    enum class At : uint8_t { Volume, Table, Folder, Entries, Tail, Done };
+    enum class At : uint8_t { Done, Volume, Table, Folder, Entries, Tail };
     CardFault volume();
     CardFault table();
     CardFault folder();
@@ -83,6 +83,7 @@ class CardCheck {
     bool read(uint32_t lba, uint8_t* to, uint32_t count);
     CardFault fault(CardFault f, uint32_t where) { report_.where = where; return f; }
 
+    // Every start value is zero: one that isn't puts the whole object, sectorBuf_ too, into flash.
     alignas(32) uint8_t sectorBuf_[kSector] = {};   // (a folder's sector: the buffer has the FAT meanwhile)
     SectorReader* disk_ = nullptr;
     uint8_t *buffer_ = nullptr, *map_ = nullptr;
@@ -90,7 +91,7 @@ class CardCheck {
     size_t mapBytes_ = 0;
     uint32_t cardSectors_ = 0, part_ = 0;
     uint32_t fat_ = 0, fatSize_ = 0, data_ = 0, clusters_ = 0, perCluster_ = 0;   // the volume's shape
-    uint32_t window_ = kNoWindow, reads_ = 0;
+    uint32_t window_ = 0, reads_ = 0;   // window_: set by every step()
     uint32_t head_ = 0, tail_ = 0;                     // the folders that wait
     uint32_t cluster_ = 0, sector_ = 0, byte_ = 0;     // where it is in a folder; sector_ also in the FAT
     CardReport report_;
