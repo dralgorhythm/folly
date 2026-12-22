@@ -3109,6 +3109,7 @@ energy 17
 24192 1
 24216 3
 24576 1
+<<<<<<< HEAD
 shot opening 82632b9b92e750e0
 shot worlds-in 8ef4f252a0173aaf
 shot waking 180a92d0dcdc5fa8
@@ -3120,3 +3121,16 @@ shot plateau 69920e83d8926451
 shot tight 1375f463ffe39659
 shot chopped eaa85c537811bfeb
 shot bell-alone 774620ac18b9b071
+=======
+shot opening bf468ad60fa9385a
+shot worlds-in 5bb263ba45d5fb31
+shot waking d3ba775316b1c0b6
+shot two-worlds aa222c1743028ded
+shot build 889548d68ee40bbf
+shot wreck b6c68035f96e1c94
+shot break f1c5716c84b19514
+shot plateau 2d89c4d70287f4a4
+shot tight e6c867e13c54a23f
+shot chopped f82d9b02b428dd55
+shot bell-alone 9e37d1875b281f5f
+>>>>>>> origin/main

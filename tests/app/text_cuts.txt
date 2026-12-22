@@ -1,5 +1,4 @@
 # texts cut with an ellipsis per screen state: a ceiling that only goes down (test_screens_golden.cpp). States not listed: 0.
-mix_demo 1
 picker-lock 1
 tracker 3
 tracker_32 3
