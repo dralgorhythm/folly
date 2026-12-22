@@ -81,30 +81,31 @@ public:
         }
         return r.runs > 0;
     }
-    bool same(size_t from, size_t to) const {
+    // `as` (same, absorb, take): what [from, to), all of one part, is to be taken for: a value that someone holds away from where it belongs. Null: what it is.
+    bool same(size_t from, size_t to, const uint8_t* as = nullptr) const {
         while (from < to) {
             size_t n = to - from;
-            const uint8_t* b = bytes(from, n);
+            const uint8_t* b = as ? as : bytes(from, n);
             if (memcmp(b, shadow_ + from, n) != 0) return false;
             from += n;
         }
         return true;
     }
     // [from, to) as it is now, as if it had always been so: no gesture has it.
-    void absorb(size_t from, size_t to) {
+    void absorb(size_t from, size_t to, const uint8_t* as = nullptr) {
         for (size_t i = from; i < to;) {
             size_t n = to - i;
-            const uint8_t* b = bytes(i, n);
+            const uint8_t* b = as ? as : bytes(i, n);
             memcpy(shadow_ + i, b, n);
             i += n;
         }
     }
     // The bytes [from, to) that are not as the shadow has them join the open gesture (`tag` names it if this opens one). True: some were.
-    bool take(size_t from, size_t to, const Tag& tag) {
+    bool take(size_t from, size_t to, const Tag& tag, const uint8_t* as = nullptr) {
         bool any = false;
         while (from < to) {
             size_t n = to - from;
-            const uint8_t* b = bytes(from, n);   // (n: no further than its part)
+            const uint8_t* b = as ? as : bytes(from, n);   // (n: no further than its part)
             any = takeIn(b - from, from, from + n, tag) || any;
             from += n;
         }

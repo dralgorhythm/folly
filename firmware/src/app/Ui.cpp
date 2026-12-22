@@ -17,6 +17,7 @@
 #include "app/MidiMap.h"
 #include "app/Slicer.h"
 #include "app/WaveLib.h"
+#include "engines/Registry.h"
 #include "audio/Sounds.h"
 
 namespace app {
@@ -234,6 +235,7 @@ void Ui::gestures(UiFrameState& f) const {
         f.cells[i].value.add(energyName(energy));
         f.cells[i].pend = true;
     }
+    songHomes(b, f.home);
 }
 
 void Ui::frame(UiFrameState& f) const {
@@ -310,6 +312,26 @@ const Ui::HomeBar* Ui::homeOf(const Bind& b) const {
     return nullptr;
 }
 
+void Ui::songHomes(const Bind b[8], float home[8]) const {   // count-ok: the eight knobs
+    if (!tp_.knobs.n) return;
+    float now[8];   // count-ok: the eight knobs
+    const AudioHold hold(engine_);   // (the values are put back before the audio goes on)
+    const KnobLog& log = tp_.knobs;
+    for (int i = 0; i < log.n; ++i) wasHeld_[i] = log.k[i].home;
+    for (int atHome = 0; atHome < 2; ++atHome) {   // count-ok: as it is, then at home; after each the two change places
+        for (int i = 0; i < 8; ++i) {   // count-ok: the eight knobs
+            const float at = knobBar(b[i]);
+            if (!atHome) now[i] = at;
+            else if (at >= 0.0f && at != now[i] && home[i] < 0.0f) home[i] = at < 1.0f ? at : 1.0f;
+        }
+        for (int i = 0; i < log.n; ++i) {
+            void* at = heldAt(pj_, log.k[i]);
+            const int v = valueAt(at, log.k[i].wide);
+            putAt(at, log.k[i].wide, wasHeld_[i]);
+            wasHeld_[i] = (int16_t)v;
+        }
+    }
+}
 uint16_t Ui::mixGroup() const {
     const uint16_t all = (uint16_t)(mixHeld_ | 1u << ps.sel);
     return ps.mode == Mode::Mixer && mixHeld_ && all != 1u << ps.sel ? all : 0;
@@ -504,7 +526,15 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
         for (int l = 0; l < kLanes; ++l)
             if (l != ps.sel && group >> l & 1) { other.arg = (decltype(other.arg))l; apply(other, d); }
     };
+    const bool song = songOn();
+    if (song) hand_.before();
     const Temp::Edit took = temp_.edit(pj_, groundNow(), change, !bd && !to);
+    if (song) {
+        if (taking() && recHeld_) recUsed_ = true;   // (held for this: letting go does not latch it)
+        const AudioHold hold(engine_);
+        const KnobHand::What w = hand_.after(took == Temp::Taken, taking());
+        if (w != KnobHand::Fine) say(w == KnobHand::Full ? Toast::SongKnobsFull : Toast::KnobNotKept);
+    }
     if (temp_.byPedal() && (bd || to)) temp_.eachMoved(pj_, groundNow(), [this](const TempEdit& m) { morph_.drop(pj_, groundNow(), m.off); });   // (the hand's now)
     if (took == Temp::Full) say(Toast::TempFull);
     return took;
@@ -670,7 +700,7 @@ void Ui::start() {
         takeFrom_ = undo_.opened();
         tp_.draft.slots[0] = RowSlot{tp_.pat, 1, 0, 0};
         tp_.draft.n = 1;
-        tp_.draft.full = 0;
+        tp_.draft.at = tp_.draft.full = 0;
         tp_.draft.on = 1;
     }
     tp_.gstep = -1;
@@ -682,7 +712,7 @@ void Ui::start() {
 
 void Ui::stop() {
     const bool ran = tp_.playing != 0;
-    if (ran) { recLatched_ = false; draftStep_ = tp_.pstep; }   // (a take ends with the run)
+    if (ran) recLatched_ = false;   // (a take ends with the run)
     recSaid_ = false;
     tp_.playing = 0;
     tp_.gstep = -1;
@@ -717,7 +747,7 @@ void Ui::keyDown(Key k) {
     if (k == Key::Lane) { laneDown_ = true; laneDownAt_ = clock_.nowMs(); }
     if (k != Key::Shift) shiftUse();
     if ((k == Key::SongK && !(tp_.playing && songOn())) || (onSong() && (k == Key::Ok || k == Key::Clear))) {   // what the take has goes in first: UNDO takes it (while recording, only its last change: undoNow), and a slot takes its own along
-        const bool gesture = take_.count() != 0 || tp_.draft.n;
+        const bool gesture = takeHas() || tp_.draft.n;
         writeTake();
         if (gesture && k != Key::SongK) press();   // (what the key does next is another)
     }
@@ -1359,12 +1389,13 @@ void Ui::leaveSong() {
     settleKitSwap(pj_, tp_, engine_);
     tempEnds(pj_, tp_, engine_);
     takeHits();
-    if (tp_.playing) draftStep_ = tp_.pstep;
-    if (take_.count() || tp_.draft.n) putTake();   // (it stays with the song it was played into)
+    if (takeHas() || tp_.draft.n) keepTake();   // (it stays with the song it was played into)
     takeKept_ = takeLost_ = takeSlots_ = 0;
     {
-        const AudioHold hold(engine_);
-        songKitHome(pj_, tp_);   // (UNDO brings back the player's own sounds, not a slot's kit)
+        const AudioHold hold(engine_);   // (what UNDO brings back is the project's own knobs, with the cards as they sit on those)
+        TempOverlay at(pj_, tp_.temp, tp_.pat);
+        hand_.knobs().leave(at);
+        songKitHome(pj_, tp_);   // (and its own sounds, not a slot's kit)
     }
     undo_.leaves(tp_.pat);
     performersHome(pj_, tp_, engine_);
@@ -1671,7 +1702,7 @@ void Ui::undoNow(bool again) {
     if (tp_.playing && songOn()) {   // recording: the take is not in the song yet, and goes on
         takeHits();
         if (takeAlone(top, again)) return;
-        if (top && (tp_.draft.on ? top->opened <= takeFrom_ : take_.count() && top->kind == Undo::Kind::Song)) { say(Toast::StopToType); return; }
+        if (top && (tp_.draft.on ? top->opened <= takeFrom_ : takeHas() && top->kind == Undo::Kind::Song)) { say(Toast::StopToType); return; }
     }
     if (!top) { say(again ? Toast::NothingToRedo : Toast::NothingToUndo); return; }
     const Undo::Tag t = *top;
@@ -1683,6 +1714,7 @@ void Ui::undoNow(bool again) {
     if (song && tp_.songKit.on) {
         {
             const AudioHold hold(engine_);
+            hand_.knobs().kitLanded();
             songKitHome(pj_, tp_);
         }
         undo_.ready();
@@ -1712,10 +1744,12 @@ void Ui::undoNow(bool again) {
         if (!undo_.still()) { undoDue_ = again ? DueRedo : DueUndo; return; }   // (something landed since it was compared: once more, next pass)
         {
             const PedalHome home(pj_, tp_.temp, groundNow());
+            hand_.knobs().aside();   // (what goes back is the project's own, not what the song has set it to)
             if (again) undo_.redo(later);
             else undo_.undo(later);
+            if (song) { landingsGone(tp_); tp_.knobs.n = 0; }
+            else hand_.knobs().back();
         }
-        if (song) landingsGone(tp_);
         tp_.reread = (1u << kLanes) - 1;   // (the step before read each lane's next step as it was, #456)
     }
     undo_.rest([this](auto&& back) { const AudioHold hold(engine_); back(); });
@@ -1874,7 +1908,7 @@ void Ui::takeHits() {
 
 void Ui::takeTick() {
     const bool over = !tp_.playing || !songOn();
-    if (tp_.playing) draftStep_ = tp_.pstep;
+    hand_.tempWatch();
     takeHits();
     if (over) takeWaits_ = 0;
     if (tp_.kit.landed != takeKit_) {
@@ -1885,7 +1919,7 @@ void Ui::takeTick() {
     // Before the song comes round, so that what lands on its first steps is there when they play: in the last half bar of its last pass
     const bool turns = pj_.rowLoop && !over && tp_.playRow + 1 == pj_.rowLen && tp_.repLeft <= 1 && tp_.pstep + cap::kStepsPerBar / 2 >= pattern().bars * cap::kStepsPerBar;
     const bool done = over || (!recOn() && !takeWaits_);
-    if (tp_.draft.n ? done : take_.count() && (done || turns || take_.round() != tp_.songRound)) writeTake();
+    if (tp_.draft.n ? done : takeHas() && (done || turns || (take_.count() ? take_.round() : hand_.round()) != tp_.songRound)) writeTake();
     if (!done) return;
     if (takeLost_) say(Toast::SongFullLost, takeLost_);
     else if (takeSlots_) say(tp_.draft.full ? Toast::RowFull : Toast::SongMade, takeSlots_);
@@ -1901,22 +1935,38 @@ void Ui::writeTake() {
 }
 
 void Ui::keepTake() {
-    if (!take_.count() && !tp_.draft.n) { take_.forget(); return; }
+    if (!takeHas() && !tp_.draft.n) { take_.forget(); return; }
     undo_.begin(clock_.nowMs());
-    undo_.name("SONG TAKE");
+    undo_.name("SONG TAKE", true);
     const int n = take_.count();
     const int lost = putTake();
     undo_.finish();   // (its own gesture, before a change that lands next)
-    takeKept_ = (uint16_t)(takeKept_ + n - lost);
+    takeKept_ = (uint16_t)(takeKept_ + (n > lost ? n - lost : 0));
     takeLost_ = (uint16_t)(takeLost_ + lost);
     touched();
     dirty();
 }
 
 int Ui::putTake() {
-    const AudioHold hold(engine_);   // (the sequencer reads the row at its step lines)
+    int lost;
+    {
+        const AudioHold hold(engine_);   // (the sequencer reads the row at its step lines)
+        lost = putRow();
+    }
+    if (!hand_.moves.count()) return lost;
+    movesNext_ = pj_.moves;
+    const int none = hand_.moves.write(pj_, movesNext_, engines::paramsOf);
+    takeKept_ = (uint16_t)(takeKept_ + hand_.moves.runs());
+    {
+        const AudioHold hold(engine_);
+        pj_.moves = movesNext_;
+    }
+    return lost + none;
+}
+
+int Ui::putRow() {
     if (tp_.draft.n) {
-        if (!pj_.rowLen) take_.slots(pj_, tp_.draft, draftStep_);
+        if (!pj_.rowLen) take_.slots(pj_, tp_.draft, hand_.moves.lastIn(tp_.draft.n - 1));
         takeSlots_ = pj_.rowLen;
         exportSess_.setSong(kRowSong);   // (as for a first slot put in by hand)
         tp_.draft.on = tp_.draft.n = 0;
@@ -2059,6 +2109,8 @@ void Ui::tick() {
     settle();
     writeRecorded();
     takeTick();
+    if (tp_.knobs.moved != seenKnobs_) { seenKnobs_ = tp_.knobs.moved; dirty(); }
+    if (tp_.knobs.full != seenFull_) { seenFull_ = tp_.knobs.full; say(Toast::SongKnobsFull); }
     if (show_.on) showTick();
     else undo_.tick(clock_.nowMs());
     if (undoDue_ != DueNone && !undo_.away()) {
