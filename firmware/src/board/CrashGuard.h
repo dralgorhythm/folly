@@ -89,11 +89,11 @@ constexpr bool crashSparesSong(const CrashRecord& c) { return c.streak < kSongTr
 // This many in a row and restarting does not help: a fault stops the board where it is, as it always did, until the next power-on.
 constexpr uint32_t kGiveUp = 5;
 
-// One line of /CATHODE/CRASH.TXT
-inline size_t crashLine(const CrashRecord& c, char* t, size_t cap) {
-    const int n = snprintf(t, cap, "%s pc=%08lx lr=%08lx status=%08lx address=%08lx up_ms=%lu in_a_row=%lu build=%s %s\r\n", kCrashName[(int)c.kind],
+// One line of /CATHODE/CRASH.TXT; build: kBuildId (board/BuildId.h)
+inline size_t crashLine(const CrashRecord& c, const char* build, char* t, size_t cap) {
+    const int n = snprintf(t, cap, "%s pc=%08lx lr=%08lx status=%08lx address=%08lx up_ms=%lu in_a_row=%lu build=%s\r\n", kCrashName[(int)c.kind],
                            (unsigned long)c.pc, (unsigned long)c.lr, (unsigned long)c.status, (unsigned long)c.address, (unsigned long)c.upMs,
-                           (unsigned long)c.streak, __DATE__, __TIME__);
+                           (unsigned long)c.streak, build);
     return n < 0 ? 0 : (size_t)n < cap ? (size_t)n : cap - 1;
 }
 

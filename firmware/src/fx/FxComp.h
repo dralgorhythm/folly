@@ -5,7 +5,7 @@
 
 #include "fx/FxUtil.h"
 
-// The master compressor: upstream's CompEffect as its Bus voicing with the saturation off (it is 65% of the cost), stereo-linked, in place.
+// The master compressor: upstream's CompEffect as its Bus voicing with the saturation off (it is 65% of the cost) and a peak detector, stereo-linked, in place.
 // The class does not smooth MAKEUP or MIX (a step is a 7x jump), so both are applied here, and ACTIVE is a fade.
 namespace fx {
 

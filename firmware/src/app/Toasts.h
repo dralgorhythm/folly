@@ -281,6 +281,7 @@
     X(NothingCopied, "NOTHING COPIED: C COPIES THE LANE") \
     X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING " CLEARS THEM") \
     X(PatternLocksFull, "NO ROOM FOR MORE LOCKS") \
+    X(PrintWantsAPass, "PRINT KEEPS A WHOLE PASS: PLAY GROUND # ONCE") \
     X(UndoAgainStops, "RIGHT S AGAIN STOPS AND UNDOES @") \
     X(RedoAgainStops, "RIGHT S AGAIN STOPS AND REDOES @") \
     X(NothingToUndo, "NOTHING TO UNDO") \

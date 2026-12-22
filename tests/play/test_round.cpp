@@ -48,7 +48,7 @@ std::vector<Named> projects() {
     v.push_back({"demo with a card of its own", {}});   // (Project::minted: in the hand, so among the first dealt)
     Project& pj = v.back().pj;
     app::makeDemo(pj);
-    const app::CardFx f = app::cardById(app::cardId("D07"))->fx(0);
+    const app::CardFx f = app::deckCard(app::cardId("D07"))->fx(0);
     app::MintedCard& m = pj.minted[0];
     m = {};
     m.id = app::kMintBase;
