@@ -63,7 +63,7 @@ const std::vector<View>& budgetViews() {
         {"SONG roll", [](Rig& r) {
             makeDemo(*r.pj);
             for (int i = 0; i < 4; ++i) app::rowSlotInsert(*r.pj, i, i);
-            r.key(Key::Glob);
+            r.key(Key::Glob); r.key(Key::Right);   // (the double ring opens on TABLE)
         }, nullptr},
         // LISTEN: four needles swinging the whole of their reach, each on a source of its own kind (here the numbers are the test's, not the engine's)
         {"LISTEN meters", [](Rig& r) {
