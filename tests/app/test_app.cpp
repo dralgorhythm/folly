@@ -6134,6 +6134,8 @@ static void testOwnPhrase() {
     ok(own == cap::kOwnPhrases, "the whole bank scrolled past, all eight still there");
     b.source = SRC_PHRASE; b.phrase = kOwnPhraseId0;
     r.shiftKey(Key::Ok); ok(has(r.toast(), "MINE 2 REPLACED"), "a ninth takes the first no lane plays, and says so: " + r.toast());
+    for (int k = 0; k < cap::kOwnPhrases; ++k) { g.lanes[k + 1].source = SRC_PHRASE; g.lanes[k + 1].phrase = (uint16_t)(kOwnPhraseId0 + k); }
+    r.shiftKey(Key::Ok); ok(has(r.toast(), "TABLE FULL"), "all eight played: a ninth is refused: " + r.toast());
     g.lanes[0].euK = 0; for (int i = 0; i < a.len; ++i) stepAt(g, 0, i).flags = 0;
     r.shiftKey(Key::Ok); ok(has(r.toast(), "IS EMPTY"), "nothing to keep: " + r.toast());
 }
