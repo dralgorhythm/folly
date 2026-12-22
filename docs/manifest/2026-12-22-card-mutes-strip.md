@@ -1,0 +1,1 @@
+| 2026-12-22 | card_mutes after R10 | Screen golden `card_mutes`: the strip at the bottom now shows the table and the embers beside it | 820 (the strip) and 775 (which added this picture) were each green alone; together the picture lacked the two capsules | integrator |
