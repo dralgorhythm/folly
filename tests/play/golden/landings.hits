@@ -1,5 +1,5 @@
 # tests/play golden for scripts/landings.play: (tick lane vel rank), ticks from the tick clock. Regenerate: DBOY_UPDATE_GOLDEN=1 tests/build/play/play_test
-project 0 seed 1 bars 9 bpm 118
+project boot seed 1 bars 9 bpm 118
 hits 398
 0 0 100 0
 0 3 100 0

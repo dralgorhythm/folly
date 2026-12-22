@@ -65,7 +65,7 @@ std::vector<const CardDef*> tableCards() {
     return v;
 }
 void deal(Rig& r, int factory) {
-    makeFactoryRow(factory, *r.pj);
+    makeFactoryProject(factory, *r.pj);
     projects(r, 0);
     save(r);
 }
@@ -85,7 +85,7 @@ void slotsAreApart() {
 void twoOnTheRest() {
     for (int rest = EN_BREAK; rest <= EN_PEAK; ++rest) for (int turn = 0; turn < 2; ++turn) {
         Project pj;
-        makeFactoryRow(0, pj);
+        makeFactoryProject(0, pj);
         pj.grounds[0].rest = (uint8_t)rest;
         const auto song = copyOf(pj);
         CardTable t;
@@ -100,10 +100,11 @@ void twoOnTheRest() {
 }
 
 void everyCard() {
+    int refused = 0;
     for (const CardDef* d : tableCards()) {
         const std::string n = d->name;
         Rig r;
-        makeFactoryRow(1, *r.pj);
+        makeFactoryProject(1, *r.pj);
         projects(r, 1);
         save(r);
         const auto other = copyOf(*r.pj);
@@ -113,7 +114,13 @@ void everyCard() {
         projects(r, 0);
         save(r);
         const auto song = inSlot(r, 0);
+        const auto before = copyOf(*r.pj);
         hand(r, 0);
+        if (!r.tp.cards.any()) {   // nothing for it to change in this song (B9): it says so, stays in the hand and moves nothing
+            ok(!memcmp(before.get(), r.pj, sizeof(Project)) && !r.ui->edited() && r.pj->hand[0] == d->id, n + ": refused here, nothing moved and it is still in the hand");
+            ++refused;
+            continue;
+        }
         for (uint32_t s = 1; s < (d->life ? d->life * 16u : 60u); ++s) r.tp.cards.step(*r.pj, s, CardCtx{0, 0, nullptr});   // ramps under way
         const bool down = r.tp.cards.any();
         ok(down && !r.ui->edited(), n + ": a card on the table is not an edit");
@@ -142,6 +149,7 @@ void everyCard() {
         undo(r);
         ok(!r.tp.cards.any() && differs(*r.pj, *song).empty(), n + ": UNDO of the load brings the song back without it," + differs(*r.pj, *song));
     }
+    printf("  %d card(s) had nothing to change in the demo\n", refused);
 }
 
 // What waits for a bar line when another song loads does not land in it.
@@ -201,7 +209,7 @@ void randomSets() {
         const bool temps = kind == 1;
         const std::string who = std::string(temps ? "TEMP" : "cards") + ", seed " + std::to_string(n);
         Rig r;
-        makeFactoryRow(1, *r.pj);
+        makeFactoryProject(1, *r.pj);
         projects(r, 1);
         save(r);
         deal(r, 0);

@@ -80,6 +80,12 @@ void Instrument::stopSamplers() {
     stopsAsked_ = stopsAsked_ + 1;
     if (!push({ReqStopSamplers, 0, 0})) stopsAsked_ = stopsAsked_ - 1;
 }
+void Instrument::stopReading(const int16_t* lo, const int16_t* hi) {
+    readLo_ = lo;
+    readHi_ = hi;
+    stopsAsked_ = stopsAsked_ + 1;
+    if (!push({ReqStopReading, 0, 0})) stopsAsked_ = stopsAsked_ - 1;
+}
 void Instrument::previewPreset(int part, int preset) { push({ReqPreview, (uint8_t)part, (int16_t)preset}); }
 void Instrument::stopAllSound() {
     stopsAsked_ = stopsAsked_ + 1;
@@ -121,12 +127,15 @@ void Instrument::endPreview() {
 
 // Everything that reads the sample library's memory ends: the samplers, the audition, and the engines that play a sample (the rest play on).
 void Instrument::stopSamples() {
+    for (int p = 0; p < kSounds; ++p) sampler_[p].stopAll();
+    audition_.stopAll();
+    endSampleEngines();
+}
+void Instrument::endSampleEngines() {
     for (int p = 0; p < kSounds; ++p) {
-        sampler_[p].stopAll();
         const engines::EngineDesc* d = lanes_->engine(p);
         if (d && (d->flags & engines::kNeedsSamples)) lanes_->endAll(p);
     }
-    audition_.stopAll();
 }
 
 void Instrument::takeRequests() {
@@ -212,6 +221,12 @@ void Instrument::takeRequests() {
                 break;
             case ReqStopSamplers:
                 stopSamples();
+                stopsTaken_ = stopsTaken_ + 1;
+                break;
+            case ReqStopReading:
+                for (int p = 0; p < kSounds; ++p) sampler_[p].stopReading(readLo_, readHi_);
+                audition_.stopReading(readLo_, readHi_);
+                endSampleEngines();   // (which memory their notes read is theirs to know)
                 stopsTaken_ = stopsTaken_ + 1;
                 break;
             default: break;

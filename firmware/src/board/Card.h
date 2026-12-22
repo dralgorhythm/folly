@@ -8,6 +8,7 @@
 #include "app/Kit.h"
 #include "app/PhraseBank.h"
 #include "app/Model.h"
+#include "app/SampleCache.h"
 #include "app/SampleLib.h"
 #include "app/Params.h"
 #include "app/Services.h"
@@ -54,10 +55,13 @@ class Card {
     bool reading() const;               // a read is on its way: ask again on the next pass
     // Every sample a project uses (lane samples, sample locks), in a fresh cache. Call with the sound stopped.
     void loadProjectSamples(app::SampleLib& lib, const app::Project& pj);
-    // The cache is full: drop the samples the project no longer uses and close the gaps. Call with the samplers stopped (their voices
-    // read from memory that moves). Returns true if room was made.
-    bool evictUnused(app::SampleLib& lib, const app::Project& pj);
-    bool canEvict(const app::SampleLib& lib, const app::Project& pj);   // the cache holds something the project no longer uses
+    // The cache was full for the sample ensureLoaded just refused (app/SampleCache.h). First makeHole: samples the project no longer uses make way
+    // where they lie. True: once no voice reads from [lo, hi), ensureLoaded puts the sample there. False: no gap is long enough, so liftCache,
+    // then with every sampler faded packCache, and ensureLoaded.
+    bool makeHole(app::SampleLib& lib, const app::Project& pj, const int16_t*& lo, const int16_t*& hi);
+    void liftCache(app::SampleLib& lib, const app::Project& pj);
+    void packCache(app::SampleLib& lib);
+    bool canEvict(const app::SampleLib& lib, const app::Project& pj);   // not all of the cache is the project's: samples it no longer uses, or gaps
     size_t cacheBytes() const { return cacheFrames_ * sizeof(int16_t); }   // the sample cache's size (SDRAM), and what is filled (C05 #333)
     size_t cacheUsedBytes() const { return cacheUsed_ * sizeof(int16_t); }
 
@@ -111,6 +115,11 @@ class Card {
     // power cut during one leaves the one before it. loadWork: Damaged when there is a file and neither holds up. It uses `pj` and `scratch` both.
     enum class Work : uint8_t { None, Loaded, Damaged };
     bool keepWork(const app::Project& pj, const app::WorkPlace& at, const app::SampleLib& lib);
+    // The same while someone plays: the song is copied into memory at once, and written, a piece a pass, by keepSome until it says something else
+    // than More. True: it is on its way. Nothing slow is started for it: a card that needs a look or a restart first is left for the next stop.
+    enum class Keep : uint8_t { Idle, More, Done, Failed };
+    bool beginKeep(const app::Project& pj, const app::WorkPlace& at, const app::SampleLib& lib);
+    Keep keepSome();
     Work loadWork(app::Project& pj, app::Project& scratch, const app::SampleLib& lib, app::WorkPlace& at, int& missing);
     // Reads the whole card once, as the first write needs (seconds on a big card), and writes nothing: at start-up, so that no write stalls later.
     void checkCard();
@@ -124,6 +133,8 @@ class Card {
     // Main loop only; the first write after boot runs the card check (seconds on a big card).
     bool rewriteIfPresent(const char* path, const char* text, size_t n);
     bool readIfPresent(const char* path, char* text, size_t cap);   // the file's start, NUL-terminated; false: no such file
+    // The kept work's newest file, copied to CRASH.DBP, where no keep reaches it. Never a rename (docs/STORAGE.md).
+    bool copyWorkAside();
     bool append(const char* path, const char* text, size_t n);       // at the end, made if missing (a board session's results)
     // A one-shot request file (docs/BOARD_TESTING.md): if `path` exists, reads up to cap-1 bytes of it into `text` (zero-terminated), removes it and
     // returns true. Removed so that the request runs once, not at every boot.
@@ -146,6 +157,7 @@ class Card {
     void finishPresetReplace();
     bool start();             // the card, the volume, and nothing known about either
     bool startAfterFault();
+    void dropKeep();          // whoever needs the kept work's files takes them: what was half written goes
     static void allocateOnce();   // what the card check and the phrases need later
     bool mounted_ = false, readOnly_ = false, checked_ = false;
     bool starting_ = false;   // start() is finishing a preset replace: a fault in it is not a reason to start again
@@ -161,6 +173,11 @@ class Card {
     // the sample cache: one SDRAM block filled from the start, emptied as a whole (sized from what SDRAM has left)
     int16_t* cache_ = nullptr;
     size_t cacheFrames_ = 0, cacheUsed_ = 0;
+    app::SampleCache* room_ = nullptr;   // (SDRAM, with the cache)
+    size_t refused_ = 0;                 // the frames the last sample that did not fit has
+    size_t holeAt_ = 0, holeFrames_ = 0; // makeHole's, for the next sample
+    int16_t* place(size_t& room);  // where the next sample goes, and how long it may be
+    void placed(const int16_t* at, size_t frames);
     audio::MemoryPool pool_;
     bool lent_ = false;
     int saveError_ = 0;

@@ -73,6 +73,7 @@ static void coverage() {
                 const bool live = s < slots && strcmp(unitIsFx(o.u) ? fxDef(pg, s).name : pageDef(pg).p[s].name, "-") != 0;
                 const ParamRow* r = findParamAt(o.u, pg, s);
                 const std::string at = "unit " + std::to_string(o.u) + " page " + std::to_string(pg) + " slot " + std::to_string(s);
+                if (!unitIsFx(o.u) && pg == PG_MOD && s == 4) { ok(!live && r != nullptr, at + " (ENV>PD, retired) keeps its id"); owned += r != nullptr; continue; }
                 ok(live == (r != nullptr), at + (live ? " has an id" : " (empty) has no id"));
                 owned += r != nullptr;
             }

@@ -234,10 +234,11 @@
   "NoMemoryForUndo": "NO MEMORY FOR UNDO",
   "SlotEmpty": "SLOT # IS EMPTY: TURN ROW LEFT FOR NEW",
   "WorkUnreadable": "LAST SONG UNREADABLE: THIS IS THE DEMO",
+  "CrashSongBack": "RESTARTED AFTER A CRASH: LAST SONG IS BACK",
+  "CrashDemo": "CRASHED TWICE: SONG SET ASIDE, THIS IS THE DEMO",
   "WorkNotKept": "WORK NOT KEPT: CARD WRITE FAILED",
   "SlotUnreadable": "SLOT # UNREADABLE",
   "SlotNotDeleted": "SLOT # NOT DELETED",
-  "FactoryCantDelete": "FACTORY CAN'T BE DELETED",
   "PickASlotFirst": "TURN ROW TO A SAVED SONG FIRST",
   "CardError": "CARD ERROR: CHECK IT ON A COMPUTER",
   "CardRetry": "CARD ERROR, NOT SAVED: TRY AGAIN",
@@ -274,7 +275,7 @@
   "undos": 8,
   "amps": 2,
   "song slots": 30,
-  "factory songs": 3,
+  "starters": 12,
   "hand": 10
 }
 }

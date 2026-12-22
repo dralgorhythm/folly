@@ -74,7 +74,12 @@ class Performers {
         CardTable& c = tp_.cards;
         if (l.kind == core::LandKind::CardLand) {
             const CardDef* d = cardById(l.v);
-            if (d && c.land(pj_, l.v, ctx(l.a, hits))) probe(core::ProbeKind::CardLand, t, (int)d->slot, l.v >> 8, l.v & 0xff);
+            if (!d) return;
+            if (c.land(pj_, l.v, ctx(l.a, hits))) probe(core::ProbeKind::CardLand, t, (int)d->slot, l.v >> 8, l.v & 0xff);
+            else {   // nothing for it to change here: the table is as it was, and the panel says so (the card stays in the hand)
+                tp_.cardRefused = l.v;
+                tp_.cardRefusals = tp_.cardRefusals + 1;
+            }
             return;
         }
         if (l.a >= kTableSlots) return;

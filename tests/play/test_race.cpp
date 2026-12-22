@@ -190,7 +190,7 @@ static std::vector<std::string> race(const play::Script& s, Totals& tot, const s
 static bool canaryCaught() {
     play::Script s;
     std::string err;
-    if (!play::parseScript("project 1\nbars 1\n1.1.0 key Play tap\n1.3.0 shot canary\n", "canary", s, err)) { printf("FAIL canary: %s\n", err.c_str()); return false; }
+    if (!play::parseScript("project boot\nbars 1\n1.1.0 key Play tap\n1.3.0 shot canary\n", "canary", s, err)) { printf("FAIL canary: %s\n", err.c_str()); return false; }
     Totals t;
     const auto out = race(s, t, [](play::Runner& run) {
         if (!run.tp.playing) return;
