@@ -3,6 +3,7 @@
 #include "TakeRig.h"
 #include "app/Performers.h"
 #include "app/ProjectFile.h"
+#include "engines/Prism.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 #include "app/Deck.h"
@@ -356,6 +357,30 @@ static void testKnobs() {
         bool in = p->moves.n > 0;
         for (int i = 0; i < p->moves.n; ++i) in = in && p->moves.v[i].value >= range.lo;
         ok(in, "a move is inside its knob's range");
+    }
+
+    // a low-pass turned down from OFF (0, past its top): OFF is a jump, so the song never passes through the dark, and the sweep after it glides
+    {
+        static MoveTake take;
+        const std::unique_ptr<Project> p(new Project);
+        makeNewProject(*p);
+        rowSlotInsert(*p, 0, 0);
+        const SongKnob k{core::unit::Prism, MoveKind::Sound, engines::prism::HI_CUT, 0};
+        const auto at = [&](uint32_t s) { return knobNow(p->moves, 0, k, s, knobRange(k, engines::paramsOf).jumps); };
+        take.turned(0, 0, k, 0);
+        take.turned(0, 4, k, 20000);
+        take.turned(0, 5, k, 12000);
+        take.turned(0, 6, k, 4000);
+        take.turned(0, 10, k, 0);
+        take.write(*p, p->moves, engines::paramsOf);
+        ok(at(3).from == 0 && at(3).leaps && at(3).to == 20000, "from OFF it jumps to its top");
+        ok(at(4).from == 20000 && at(4).to == 12000 && !at(4).leaps && at(5).to == 4000 && !at(5).leaps, "and closes in a glide");
+        ok(at(9).from == 4000 && at(9).leaps && at(9).to == 0, "back to OFF is a jump too");
+        take.turned(0, 6, k, 8000);   // over what the song has there now
+        take.turned(0, 7, k, 0);
+        take.turned(0, 8, k, 9000);
+        take.write(*p, p->moves, engines::paramsOf);
+        ok(at(6).leaps && at(6).to == 0 && at(7).leaps && at(7).to == 9000, "a take over it keeps to that");
     }
 
     // TEMP in a take: there and back
