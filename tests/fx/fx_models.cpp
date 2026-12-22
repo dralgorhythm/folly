@@ -62,6 +62,47 @@ bool level(const fx::ModelDef* defs, int n, int ref, Play play) {   // the media
     }
     return ok;
 }
+
+// LORES: a quiet echo is as loud beside its sound as a loud one is, wherever CRUSH stands; its last bits once rounded it to silence. And it ends:
+// ten seconds after the last hit, at the most FEEDBACK there is, it has fallen by kEnds at least.
+bool crushed() {
+    constexpr float kApart = 2.0f, kEnds = 20.0f;   // dB
+    bool ok = true;
+    const std::vector<float> x = phrase(196.0f, 0.5f);
+    const auto echo = [&](float gain, float crush, float feedback, int n, std::vector<float>& l, std::vector<float>& r) {
+        auto d = std::make_unique<fx::FxDelay>();
+        d->prepare(kSr);
+        d->setModel(fx::FxDelay::LORES);
+        d->setCharacter(crush);
+        d->set(300.0f, feedback, 5000.0f, 0.5f, 0.1f, 150.0f, 1.0f);
+        d->wake();
+        std::vector<float> in(kBlock);
+        l.assign((size_t)n, 0.0f);
+        r = l;
+        for (int i = 0; i + kBlock <= n; i += kBlock) {
+            for (int k = 0; k < kBlock; ++k) in[(size_t)k] = i + k < kN ? gain * x[(size_t)(i + k)] : 0.0f;
+            d->process(in.data(), in.data(), &l[(size_t)i], &r[(size_t)i], kBlock);
+        }
+    };
+    std::vector<float> l, r;
+    for (const float crush : {0.0f, 0.5f, 0.8f, 0.95f, 1.0f}) {
+        double full = 0.0;
+        for (const float under : {0.0f, 20.0f, 40.0f}) {
+            echo(powf(10.0f, -under / 20.0f), crush, 0.4f, kN, l, r);
+            const double db = loud(l, r) + under;
+            if (under == 0.0f) full = db;
+            const bool in = fabs(db - full) <= kApart;
+            std::printf("%s LORES CRUSH %3.0f%%, %2.0f dB down: its echo %+.1f dB beside the loud one's\n", in ? "  " : "FAIL", 100.0f * crush, under, db - full);
+            ok &= in;
+        }
+    }
+    const int sec = (int)kSr, n = kN + 10 * sec;
+    echo(1.0f, 1.0f, 0.95f, n, l, r);
+    const auto second = [&](int at) { return loud({l.begin() + at, l.begin() + at + sec}, {r.begin() + at, r.begin() + at + sec}); };
+    const double fell = second(kN - sec) - second(n - sec - kBlock);
+    std::printf("%s LORES at FEEDBACK 95%% falls %.1f dB in ten seconds\n", fell >= kEnds ? "  " : "FAIL", fell);
+    return ok && fell >= kEnds;
+}
 }  // namespace
 
 int main() {
@@ -81,6 +122,7 @@ int main() {
     std::string e = checkIdList(std::string(DBOY_IDS_DIR) + "/delay_models.ids", d);
     if (e.empty()) e = checkIdList(std::string(DBOY_IDS_DIR) + "/reverb_models.ids", r);
     if (e.empty() && !(delays && reverbs)) e = "a model is louder or quieter than the rest: set its level (fx/FxModels.h)";
+    if (e.empty() && !crushed()) e = "LORES loses a quiet echo, or holds one for good";
     std::printf("%s fx_models%s%s\n", e.empty() ? "ok" : "FAIL", e.empty() ? "" : ": ", e.c_str());
     return e.empty() ? 0 : 1;
 }

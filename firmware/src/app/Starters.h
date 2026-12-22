@@ -41,6 +41,24 @@ struct StarterWorld {
     uint32_t seed;
 };
 
+struct StarterChords {
+    ChordSlot prog[cap::kChordSlots];
+    uint8_t n, rate, stack, spread, wander;
+};
+
+// A Starter's next part: the Ground after its first, with the same kit, key and worlds. Its chords and energy, and the lanes that play
+// something else there (one with no hits is silent); every other lane plays what it plays in the first.
+struct StarterChange {
+    uint8_t lane;         // 0-based
+    StarterLane plays;
+};
+struct StarterPart {
+    uint8_t rest;
+    StarterChords chords;
+    uint16_t change0;     // its rows in kStarterChanges
+    uint8_t nChanges;
+};
+
 struct StarterDef {
     uint16_t card;        // its id in the deck (app/Cards.h)
     const char* name;     // its name as PROJECTS and the song made from it show it
@@ -52,8 +70,8 @@ struct StarterDef {
     uint8_t nLanes;
     StarterWorld worlds[cap::kWorldSlots];
     uint8_t key, scale;   // the project's, when the Starter starts one (kit): a Ground has no key of its own (H06)
-    ChordSlot prog[cap::kChordSlots];
-    uint8_t nChords, rate, stack, spread, wander;
+    StarterChords chords;
+    uint8_t part0, nParts;   // its next parts in kStarterParts, dealt onto the Grounds after its own when it starts a song
     uint16_t hand[cap::kHandSlots];   // the cards it deals (app/Cards.h ids), lane key 1 first; 0 an empty slot. With `kit` only: a hand is the project's
 };
 
@@ -63,7 +81,7 @@ struct StarterPack {
     uint8_t count;
 };
 
-#include "app/StarterTable.inc"   // kStarterNotes, kStarterLanes, kStarters, kStarterPacks: generated, never edited by hand
+#include "app/StarterTable.inc"   // kStarterNotes, kStarterLanes, kStarterChanges, kStarterParts, kStarters, kStarterPacks: generated, never edited by hand
 
 constexpr int kStarterCount = (int)(sizeof(kStarters) / sizeof(kStarters[0]));
 
@@ -86,7 +104,7 @@ void dealWindows(Ground& g, int lane, int len, const char* when);
 const StarterDef* starterByCard(uint16_t card);   // nullptr: not a Starter
 // Starter `card` makes Ground `ground` (progression, worlds, lane heads and steps). With `kit` it starts a song: its
 // factory kit on the lanes (sounds and effects, by applyKit's rules; the Starter's mutes), its hand of cards, and the project's key, scale, tempo and
-// swing, which every Ground follows. `kits` holds the card's, for a Starter that names one. Without `kit`, the Ground has the Starter's tempo and swing as its own and the rest of the song stays. False, and nothing changes, when `card` is not a Starter. Main loop only: the caller
+// swing, which every Ground follows; its next parts go on the Grounds after `ground`. `kits` holds the card's, for a Starter that names one. Without `kit`, the Ground has the Starter's tempo and swing as its own and the rest of the song stays. False, and nothing changes, when `card` is not a Starter. Main loop only: the caller
 // holds the audio (AudioHold) when the project is playing, as for any load.
 bool dealStarter(Project& pj, uint16_t card, int ground, bool kit, const KitBank* kits = nullptr);
 
