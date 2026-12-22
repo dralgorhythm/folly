@@ -1,8 +1,7 @@
 {
   "about": "The factory engine presets (issue C08 #336; design 16.8, 16.11): card files, version 2, baked by tools/engine_presets.py into content/engines/*.PRS (its docstring is the format's home). Ids 720..799 are stable and append-only. Floor and Motion (720-783), then Harmony and Air (784-799: four a role beside PRISM's, for E1's two engines); the rest of C08 (the 32-48 per engine of T55, the Cathode cull) needs ids the cull frees.",
   "bar": {"kick": 8, "snare": 8, "hat": 8, "ride": 8, "perc": 8, "tom": 8, "bass": 4, "chord": 4, "lead": 4, "pad": 4},
-  "targets": {"kick": -23.0, "snare": -30.5, "hat": -50.5, "ride": -50.5, "perc": -38.5, "tom": -26.0, "bass": -33.0, "chord": -38.5, "lead": -38.0, "pad": -44.0},
-  "phrase_targets": {"kick": -27.5, "snare": -33.5, "hat": -58.5, "ride": -58.5, "perc": -47.5, "tom": -30.5, "bass": -31.0, "chord": -36.0, "lead": -36.0, "pad": -46.5},
+  "targets": {"kick": -27.5, "snare": -33.5, "hat": -58.5, "ride": -58.5, "perc": -47.5, "tom": -30.5, "bass": -31.0, "chord": -36.0, "lead": -36.0, "pad": -46.5},
   "sweep_targets": {"kick": -12.0, "snare": -17.0, "hat": -28.0, "ride": -28.0, "perc": -20.0, "tom": -15.0, "bass": -19.0, "chord": -20.0, "lead": -18.0, "pad": -20.0},
   "waivers": {},
   "kit_bar": {"E3": 0, "E4": 0, "E5": 96},

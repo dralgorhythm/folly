@@ -42,9 +42,9 @@ bool Panel::laneHasContent(int ln) const {
 
 // Where a lane starts after a change of instrument (design 16.7a): a sound to play at once, at its role's loudness in the mix.
 constexpr const char* kPrismStart = "PD KEYS";
-constexpr int kPrismStartTrim = -195;    // 0.1 dB: its loudness (preset_lab) against the lead and chord target, -38 dB
+constexpr int kPrismStartTrim = -160;    // 0.1 dB: its lead phrase (tools/phrase_level.py) against the lead target
 // From the packs' level of a role (tools/sample_pack.py LEVELS, where each file's own offset puts it) to the role's level in a song
-// (content/engines/presets.json "phrase_targets"), 0.1 dB.
+// (content/engines/presets.json "targets"), 0.1 dB.
 static int samplerStartTrim(uint8_t role) {
     switch ((Role)role) {
         case Role::Kick: case Role::Tom: return 35;

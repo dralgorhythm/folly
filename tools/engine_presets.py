@@ -27,7 +27,7 @@ tool never parses C++. A preset (each a dict in "presets"):
             one with no note to follow (a cymbal, chimes). pitch + TUNE must be a C, within half a semitone
 The lints (design 16.8), each over every preset:
     E1 role coverage   every role in "bar" has at least that many presets, from at least two engines (the launch bar of 12 is the full C08)
-    E4 level           loudness at rest within +-3 dB of the role's target ("targets", dB, preset_lab's loudness: COLOUR LEVEL at 0 dB)
+    E4 level           loudness at rest within +-3 dB of the role's target ("targets", LUFS of its role's phrase, tools/phrase_level.py)
     E6 range           (the sweep at "sweep_targets", the louder level the rule was set at, so a quieter trim hides no fault) at rest: sound, no NaN, no peak over 0 dBFS. Each knob on the EXCITE and BODY faces, alone at positions 0 32 64 96
                        127: sound (peak over -60 dBFS), no NaN, and no peak over +3 dBFS (the lane's headroom into the mix); a level knob is
                        exempt (mute at 0, louder up top, by meaning). "waivers" names an engine's own dead or hot spot ("MODAL TUNE 127": why), found here and
@@ -49,7 +49,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import prs  # noqa: E402
+import phrase_level, prs  # noqa: E402
 
 DATA = os.path.join(REPO, "content", "engines", "presets.json")
 KITS = os.path.join(REPO, "content", "kits", "factory.json")
@@ -245,14 +245,20 @@ def measure(items, ms, wav_dir=None):
     return res
 
 
-def sweep_colour(s, r, data, colour):
-    """The COLOUR an E6 sweep renders with: the preset's, its LEVEL raised by how far its role's target sits under "sweep_targets" (the louder
-    level the headroom rule was set at: the engines are judged as if turned up, so a trim never hides an engine's hot spot)."""
+def song_levels(recs):
+    """{tag: LUFS} of records, each on its role's phrase through the whole instrument (tools/phrase_level.py): what E4, the kits' level and `trim` go by."""
+    return phrase_level.measure([dict(tag=t, unit=r["engine"], role=r["role"], voices=r["voices"], values=r["v"], colour=r["colour"],
+                                      files=[(r["sample"], sample_path(r["sample"]))] if r["sample"] else []) for t, r in recs.items()])
+
+
+def sweep_colour(s, r, data, colour, loud):
+    """The COLOUR an E6 sweep renders with: the preset's, its LEVEL raised from `loud` (preset_lab's, at rest) to its role's "sweep_targets" (the
+    louder level the headroom rule was set at: the engines are judged as if turned up, so a trim never hides an engine's hot spot)."""
     c = list(r["colour"])
     up = (data.get("sweep_targets") or {}).get(s["role"])
     if up is not None:
         i = next(i for i, p in enumerate(colour) if p["name"] == "LEVEL")
-        c[i] = min(colour[i]["hi"], c[i] + int(round((up - data["targets"][s["role"]]) * 10)))   # tenths of a dB, inside COLOUR's range
+        c[i] = min(colour[i]["hi"], c[i] + int(round((up - loud) * 10)))   # tenths of a dB, inside COLOUR's range
     return c
 
 
@@ -268,6 +274,7 @@ def lint(data, engs, colour, errs, notes):
     recs = {s["id"]: record(s, engs, colour) for s in presets}
     rest = measure([(str(i), r["engine"], r["heard"], r["colour"]) for i, r in recs.items()], RENDER_MS)
     targets = data.get("targets") or {}
+    song = song_levels({str(i): r for i, r in recs.items()})
     for s in presets:
         m = rest.get(str(s["id"]))
         tag = "%d %s" % (s["id"], s["name"])
@@ -278,12 +285,13 @@ def lint(data, engs, colour, errs, notes):
         t = targets.get(s["role"])
         if t is None:
             errs.append("E4 %s: role %s has no loudness target" % (tag, s["role"]))
-        elif abs(m[1] - t) > LEVEL_TOL:
-            errs.append("E4 %s: loudness %.1f dB, the %s target is %.1f +-%.0f" % (tag, m[1], s["role"], t, LEVEL_TOL))
+        elif abs(song[str(s["id"])] - t) > LEVEL_TOL:
+            errs.append("E4 %s: loudness %.1f dB, the %s target is %.1f +-%.0f" % (tag, song[str(s["id"])], s["role"], t, LEVEL_TOL))
     # E6
     items = []
     for s in presets:
         r, eng = recs[s["id"]], engs[s["sound"].split("/")[0].upper()]
+        at = sweep_colour(s, r, data, colour, rest[str(s["id"])][1]) if str(s["id"]) in rest else r["colour"]
         knobs = sorted({k for f in eng["faces"] if f["group"] in ("EXCITE", "BODY") for k in f["knobs"]})
         for k in knobs:
             p = eng["params"][k]
@@ -292,7 +300,7 @@ def lint(data, engs, colour, errs, notes):
             for pos in POSITIONS:
                 v = list(r["heard"])
                 v[k] = p["lo"] + (pos * (p["hi"] - p["lo"]) + 63) // 127
-                items.append(("%d:%s:%d" % (s["id"], p["name"].replace(" ", "_"), pos), r["engine"], v, sweep_colour(s, r, data, colour)))
+                items.append(("%d:%s:%d" % (s["id"], p["name"].replace(" ", "_"), pos), r["engine"], v, at))
     sweep = measure(items, SWEEP_MS)
     waivers, used = data.get("waivers") or {}, set()
     eng_of = {str(s["id"]): s["sound"].split("/")[0].upper() for s in presets}
@@ -345,6 +353,8 @@ def kit_lints(data, engs, colour):
             add("p%d_%d" % (p["id"], note), p, note)
     out = lab_render(lines)
     m = {f[0]: tuple(map(float, f[1:5])) for f in (l.split() for l in out.splitlines()) if len(f) == 6}
+    song = song_levels(dict([(("k", k["id"], i), record(dict(snd, id=0, name=""), engs, colour)) for k in kits for i, snd in enumerate(k["sounds"])] +
+                            [(("p", p["id"]), record(p, engs, colour)) for p in data["presets"]]))
     found = {"E3": [], "E4": [], "E5": []}
     def in_band(role, hz):
         lo, hi = ROLE_BANDS[role]
@@ -353,7 +363,7 @@ def kit_lints(data, engs, colour):
     for k in kits:
         snds = k["sounds"]
         meas = [m["k%d_%d" % (k["id"], i)] for i in range(len(snds))]
-        dev = [meas[i][1] - targets[s["role"]] for i, s in enumerate(snds)]
+        dev = [song["k", k["id"], i] - targets[s["role"]] for i, s in enumerate(snds)]
         off = sorted(dev)[len(dev) // 2]
         cls = [(band(x[2]), envelope(x[3])) for x in meas]
         tag = lambda i: "%s lane %d %s (%s)" % (k["name"], i + 1, snds[i]["role"], snds[i]["sound"])
@@ -371,7 +381,7 @@ def kit_lints(data, engs, colour):
                     continue
                 x = m["p%d_%d" % (p["id"], want[(k["id"], i)])]
                 c = (band(x[2]), envelope(x[3]))
-                ok = (in_band(p["role"], x[2]) and abs(x[1] - targets[p["role"]] - off) <= LEVEL_TOL and
+                ok = (in_band(p["role"], x[2]) and abs(song["p", p["id"]] - targets[p["role"]] - off) <= LEVEL_TOL and
                       (s["role"] in AIR or not any(c == cls[j] for j in range(len(snds)) if j != i and snds[j]["role"] not in AIR)))
                 swaps.setdefault((k["id"], p["id"]), []).append(bool(ok))
     return found, swaps
@@ -458,24 +468,14 @@ def kit_errs(data, engs, colour, notes):
 def kit_trim(data, engs, colour):
     """Each kit sound's COLOUR LEVEL moved onto its role's target (E4 with no kit offset), as `trim` does for presets. Rewrites the kits file."""
     kits = json.load(open(KITS))
-    roots = {c["brief"]["kit"]: [l.get("root", DEFAULT_ROOT) for l in c["brief"]["lanes"]]
-             for c in json.load(open(DECK))["cards"] if c.get("brief") and c["brief"].get("kit")}
-    items = []
-    for k in kits["kits"]:
-        r = roots.get(k["id"], [])
-        for i, snd in enumerate(k["sounds"]):
-            eng = engs[snd["sound"].split("/")[0].upper()]
-            items.append(("k%d_%d" % (k["id"], i), eng["id"], heard_values(snd, eng), colour_of(snd, colour), r[i] if i < len(r) else DEFAULT_ROOT))
-    out = lab_render(["%s %d %d %s %d %s %d 127 %d" % (t, u, len(v), " ".join(map(str, v)), len(c), " ".join(map(str, c)), n, RENDER_MS)
-                      for t, u, v, c, n in items])
-    m = {f[0]: float(f[2]) for f in (l.split() for l in out.splitlines()) if len(f) == 6}
+    m = song_levels({(k["id"], i): record(dict(snd, id=0, name=""), engs, colour) for k in kits["kits"] for i, snd in enumerate(k["sounds"])})
     lo, hi = next((p["lo"], p["hi"]) for p in colour if p["name"] == "LEVEL")
     moved = 0
     for k in kits["kits"]:
         for i, snd in enumerate(k["sounds"]):
             c = snd.setdefault("colour", {})
             now = c.get("LEVEL", 0)
-            want = max(lo, min(hi, int(round((now + (data["targets"][snd["role"]] - m["k%d_%d" % (k["id"], i)]) * 10) / 5.0)) * 5))
+            want = max(lo, min(hi, int(round((now + (data["targets"][snd["role"]] - m[k["id"], i]) * 10) / 5.0)) * 5))
             if want != now:
                 c["LEVEL"] = want
                 moved += 1
@@ -617,13 +617,13 @@ def cmd_trim():
         return 1
     lo, hi = next((p["lo"], p["hi"]) for p in colour if p["name"] == "LEVEL")
     recs = {s["id"]: record(s, engs, colour) for s in data["presets"]}
-    m = measure([(str(i), r["engine"], r["heard"], r["colour"]) for i, r in recs.items()], RENDER_MS)
+    m = song_levels({str(i): r for i, r in recs.items()})
     moved = 0
     for s in data["presets"]:
         t = data["targets"][s["role"]]
         c = s.setdefault("colour", {})
         now = c.get("LEVEL", 0)
-        want = max(lo, min(hi, int(round((now + (t - m[str(s["id"])][1]) * 10) / 5.0)) * 5))
+        want = max(lo, min(hi, int(round((now + (t - m[str(s["id"])]) * 10) / 5.0)) * 5))
         if want != now:
             c["LEVEL"] = want
             moved += 1
