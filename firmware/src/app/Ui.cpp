@@ -186,6 +186,14 @@ bool Ui::worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const {
 
 const WorldSetup& Ui::worldSetup(int slot) const { return pattern().worlds[slot < 0 ? 0 : slot < cap::kWorldSlots ? slot : cap::kWorldSlots - 1]; }
 
+int Ui::worldLane(int slot, int channel) const {
+    for (int i = 0; i < kLanes; ++i) {
+        const LaneHead& l = pattern().lanes[i];
+        if (l.source == SRC_WORLD && l.world == slot && l.channel == channel && laneHeard(i)) return i;
+    }
+    return -1;
+}
+
 bool Ui::worldChoosing(int& gives) const {
     gives = worldMode_.gives();
     return worldMode_.choosing();
@@ -794,25 +802,33 @@ void Ui::chordKey(int key) {
     }
     const int degree = key < kDegrees ? key : lastChord_;
     lastChord_ = (uint8_t)degree;
-    static const char* const kNumerals[kDegrees] = {"I", "II", "III", "IV", "V", "VI", "VII"};
-    Str<40> lab;
-    lab.add("CHORD ").add(kNumerals[degree]);
-    undo_.name(lab.c_str());
+    playChord(degree, false, false);
+}
+
+// A chord of the key, from a lane key or a MIDI keyboard (app/ChordKeys.h). Playing, it lands: with REC, in the slot it replaces too.
+void Ui::playChord(int degree, bool borrow, bool again) {
+    static const char* const kNumerals[lim::kChordDegree.hi + 1] = {"I", "II", "III", "IV", "V", "VI", "VII"};
+    Str<40> lab, name;
+    name.add(kNumerals[degree]);
+    if (borrow) name.add(" BORROWED");
+    lab.add("CHORD ").add(name.c_str());
+    if (!again) undo_.name(lab.c_str());
     undo_.lands(lab.c_str());
     if (!tp_.playing) {
-        harmonyMode_.writeSlot(degree);
-        say(Toast::NameWritten, kNumerals[degree]);
+        harmonyMode_.writeSlot(degree, borrow);
+        say(Toast::NameWritten, name.c_str());
         return;
     }
     const bool rec = recHeld_ || recLatched_;
     if (recHeld_) recUsed_ = true;
-    const core::LandGrid grid = ps.shift ? core::LandGrid::Step : core::LandGrid::Bar;
-    if (!tp_.landings.push(core::Landing{core::LandKind::Chord, grid, (uint8_t)degree, 0, (uint16_t)(rec ? 1 : 0)})) { say(Toast::TooManyWaiting); return; }
+    const core::LandGrid grid = ps.shift && !again ? core::LandGrid::Step : core::LandGrid::Bar;
+    const uint8_t a = (uint8_t)(degree | (borrow ? core::kChordTapBorrow : 0));
+    if (!tp_.landings.push(core::Landing{core::LandKind::Chord, grid, a, 0, (uint16_t)(rec ? 1 : 0)})) { say(Toast::TooManyWaiting); return; }
+    if (again) return;
     const bool now = grid == core::LandGrid::Step;
     chordWait_ = barWait(now ? 0 : (uint16_t)(degree + 1));
     dirty();
-    say(rec ? (now ? Toast::NameWrittenNow : Toast::NameWrittenAtBar) : now ? Toast::NameNow : Toast::NameAtBar, kNumerals[degree]);
-
+    say(rec ? (now ? Toast::NameWrittenNow : Toast::NameWrittenAtBar) : now ? Toast::NameNow : Toast::NameAtBar, name.c_str());
 }
 
 void Ui::throwSet(int lane, int slot, bool on) {
@@ -1605,6 +1621,10 @@ void Ui::layerUp(int i) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 
+// The pages whose picture moves between steps while it plays, so they are drawn at the display's own pace and not once a 16th (8 frames a second at
+// 120 BPM). A page joins when its frame while playing fits that pace (docs/LEDGER.md, Screens).
+static bool movesBetweenSteps(Mode m) { return m == Mode::World; }
+
 void Ui::tick() {
     if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; homeCount_ = 0; say(Toast::KitTookTweak); }
     if (tp_.kit.settled != tp_.kit.landed) undo_.follows();
@@ -1680,6 +1700,7 @@ void Ui::tick() {
     if (shiftMap() != shiftMapShown_) { shiftMapShown_ = !shiftMapShown_; dirty(); }
     const int shown = tp_.playing ? tp_.shownStep : -1;
     if (shown != lastShown_) { lastShown_ = shown; dirty(); }
+    if (tp_.playing && movesBetweenSteps(ps.mode)) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
     if ((ps.mode == Mode::Mixer || (ps.mode == Mode::Listen && tp_.playing)) && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }   // (LISTEN: its tracks move)
     if (ps.mode == Mode::Record) {
         Toast m;

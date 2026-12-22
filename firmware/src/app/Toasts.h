@@ -25,6 +25,7 @@
     X(Borrowed, "BORROWED")                                 \
     X(TurnaroundOn, "TURNAROUND ON")                        \
     X(TurnaroundOff, "TURNAROUND OFF")                      \
+    X(NoChordInKey, "NO CHORD IN KEY")                      \
     X(ReadOnlyMidi, "MIDI IS PER LANE")                     \
     X(ReadOnly, "@ IS READ ONLY")                           \
     /* the transport, patterns and lanes */                 \
@@ -232,7 +233,6 @@
     X(NothingToMerge, "NOTHING BEFORE TO MERGE")            \
     X(NotOnThisPage, "NOT ON THIS PAGE")                    \
     X(NotUsedByBanks, "NOT USED BY BANKS")                  \
-    X(SizeNotLockable, "SIZE CAN'T BE LOCKED")              \
     X(SetupNotLockable, "SETUP KNOB: NOT LOCKABLE")         \
     X(AmpIsOff, "THE AMP IS OFF")                           \
     X(TimeFollowsTempo, "TIME FOLLOWS TEMPO")
@@ -287,7 +287,7 @@
 
 namespace app {
 
-enum class Toast : uint8_t {
+enum class Toast : uint16_t {
 #define FOLLY_TOAST_ID(id, text) id,
     FOLLY_TOASTS(FOLLY_TOAST_ID) FOLLY_ERRORS(FOLLY_TOAST_ID)
 #undef FOLLY_TOAST_ID

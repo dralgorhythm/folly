@@ -62,7 +62,8 @@ constexpr uint32_t kMaxFileBytes = 1u << 20;   // a reader refuses a header that
 constexpr uint32_t tag(const char (&t)[5]) { return (uint32_t)(uint8_t)t[0] | (uint32_t)(uint8_t)t[1] << 8 | (uint32_t)(uint8_t)t[2] << 16 | (uint32_t)(uint8_t)t[3] << 24; }
 constexpr uint32_t kTagMeta = tag("META"), kTagKit = tag("KIT "), kTagFx = tag("FX  "), kTagGround = tag("GRND"), kTagSlices = tag("SLIC"),
                    kTagLoops = tag("LOOP"), kTagSamples = tag("SMPL"), kTagPhrases = tag("PHRS"),   // PHRS: written only when the project holds a phrase
-                   kTagRow = tag("ROW ");        // the song row (app/Row.h): written only when it has a slot
+                   kTagRow = tag("ROW "),        // the song row (app/Row.h): written only when it has a slot
+                   kTagDeck = tag("DECK");       // the project's own cards (app/Mint.h): written only when it has one
 
 struct FileHeader {            // 36 bytes in the file
     char magic[4];             // "NMPJ"

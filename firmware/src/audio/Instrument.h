@@ -56,6 +56,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // MIDI DIN control (#400): the messages midi::ControlMap names (PC, CC69 and the effects' CCs) go on to this queue for the main loop
     // (Ui::midiControl) instead of the lanes. None set: they are dropped.
     void setControlOut(midi::SpscQueue<64>* q) { ctlOut_ = q; }
+    // A keyboard that sets the chord (design 14.6, app/ChordKeys.h): notes on ControlMap::kChordChannel, or with `all` (HARMONY held) on every
+    // channel, go to the control queue and play no lane. chordKeys: a bit per MIDI note held so now.
+    void setChordKeys(bool all) { chordAll_ = all; }
+    void chordKeys(uint32_t down[4]) const { for (int i = 0; i < 4; ++i) down[i] = chordDown_[i]; }   // count-ok: 128 notes in words
     // The effects (fx/FxSection.h): main loop. Empties every delay line and reverb tail after a project load (they hold the old project's
     // sound). The audio interrupt skips the effects for the moment this takes (a few ms); it returns when they are empty.
     void clearFx();
@@ -334,6 +338,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t slotOffOn_ = 0, insertOffOn_ = 0;                // what the section has
     void laySwitches();
     midi::SpscQueue<64>* ctlOut_ = nullptr;
+    bool chordNote(const midi::Event& e);
+    volatile bool chordAll_ = false;      // the main loop's
+    volatile uint32_t chordDown_[4] = {};   // the interrupt's   // count-ok: 128 notes in words
     uint32_t throwOn_[cap::kSendSlots] = {};               // what the section has (the audio's)
     bool useFx_ = false;            // this block's parts go through the effects section
     uint32_t sounding_ = 0;         // a bit per part that rendered anything into its buffers this block

@@ -1,6 +1,8 @@
 // Constellation face: the sky's stars that LIMIT lets through, in the strip TILT holds under the line, laid out as the cycle (one
 // sector after another, left to right) with the line moving across them: the sky never moves, only the line, so a frame changes
-// the line's column and the stars it lights (audit 04: "move the line, not the sky"). Every index from the copy is clamped.
+// the line's column and the stars it lights (audit 04: "move the line, not the sky"). The line glides through each step. A star sounds on the step
+// that holds it, so the line can still be short of it then: a thread runs from the line to each star it has just sounded, in the lane's colour.
+// Every index from the copy is clamped.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
 #include "worlds/Constellation.h"
@@ -37,16 +39,16 @@ void eachStar(const State& s, const uint8_t* knobs, const Layout& l, F f) {
     }
 }
 
-// The line's column: the step it is on, over the cycle.
+// The line's column: the step it is on and how far through it, over the cycle.
 int lineX(const State& s, const Layout& l) {
     const int sky = s.sky < skies() ? s.sky : 0;
     const int cycle = skyRow(sky).sectors * (s.sps < 1 ? 1 : s.sps > 8 ? 8 : s.sps);
-    return l.x0 + (int)((int64_t)(s.at % cycle) * l.w / cycle);
+    return l.x0 + (int)(((int64_t)(s.at % cycle) * cap::kTicksPerStep + s.t % cap::kTicksPerStep) * l.w / (cycle * cap::kTicksPerStep));
 }
 
-int litAge(const State& s, int index) {   // ticks since this star last sounded, or -1
+int litBy(const State& s, int index) {   // the channel this star has just sounded on, or -1
     for (int ch = 0; ch < cap::kWorldChannels; ++ch)
-        if (s.lit[ch] == index && s.age[ch] < kFlashTicks) return s.age[ch];
+        if (s.lit[ch] == index && s.age[ch] < kFlashTicks) return ch;
     return -1;
 }
 }   // namespace
@@ -64,7 +66,7 @@ void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {   // t
         if (channelOf(stars[j].lat, 0) < 0) continue;   // the middle strip (the small face has no knobs)
         const int x = l.x0 + stars[j].place * l.w / 256, y = l.y0 + (45 - stars[j].lat) * l.h / 90;
         const int d = stars[j].mag <= kMid ? 4 : 2;
-        c.fill(x - d / 2, y - d / 2, d, d, accent, litAge(s, first + j) >= 0 ? 255 : 90);
+        c.fill(x - d / 2, y - d / 2, d, d, accent, litBy(s, first + j) >= 0 ? 255 : 90);
     }
     c.fill(l.x0 + (at % sps) * l.w / sps, l.y0, 2, l.h, accent, 160);
 }
@@ -79,7 +81,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
     constexpr Layout l{48, 888, 84, 180};
     const int sky = s.sky < skies() ? s.sky : 0, sectors = skyRow(sky).sectors;
     const int sps = s.sps < 1 ? 1 : s.sps > 8 ? 8 : s.sps;
-    const int lx = A::snap(lineX(s, l));
+    const int lx = lineX(s, l);
     const int here = (s.at % (sectors * sps)) / sps;
 
     for (int k = 0; k <= sectors; ++k) {   // sector ticks
@@ -96,17 +98,22 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
     }
     eachStar(s, in.knobs, l, [&](int x, int y, int i, const Star& st) {
         x = A::snap(x); y = A::snap(y);
-        const int age = litAge(s, i);
-        if (age >= 0) {
-            const int step = age * kGlowSteps / (int)kFlashTicks;   // 0 .. kGlowSteps-1
+        const int ch = litBy(s, i);
+        if (ch >= 0) {
+            const uint32_t col = in.lane[ch] ? in.lane[ch] : kStarC;   // the lane that plays it; starlight when none does
+            const int step = s.age[ch] * kGlowSteps / (int)kFlashTicks;   // 0 .. kGlowSteps-1
             const int k = 256 - step * 256 / kGlowSteps;
             // a sparkle, not a disc (a disc read as a balloon): long arms that draw in as it fades, short diagonal glints, a cream heart
             const int arm = (kGlowSteps - step) * A::kPx + 2 * A::kPx;
-            c.fill(x - arm, y, 2 * arm + A::kPx, A::kPx, kEmber, 230 * k >> 8);
-            c.fill(x, y - arm, A::kPx, 2 * arm + A::kPx, kEmber, 230 * k >> 8);
-            c.fill(x - 3, y - 3, 9, 9, kRust, 200 * k >> 8);
+            if (in.lane[ch] && step < kGlowSteps - 1) {   // the thread from the line
+                const int from = x < lx ? x : lx, to = x < lx ? lx : x;
+                if (to - from < l.w / 2) c.fill(from, y, to - from, A::kPx, col, 200 * k >> 8);   // (not across the sky, when the line has gone round)
+            }
+            c.fill(x - arm, y, 2 * arm + A::kPx, A::kPx, col, 230 * k >> 8);
+            c.fill(x, y - arm, A::kPx, 2 * arm + A::kPx, col, 230 * k >> 8);
+            c.fill(x - 3, y - 3, 9, 9, col, 230 * k >> 8);
             for (int q = 0; q < 4; ++q)   // count-ok: the four diagonal glints
-                c.fill(x + (q & 1 ? 6 : -6), y + (q & 2 ? 6 : -6), A::kPx, A::kPx, kEmber, 180 * k >> 8);
+                c.fill(x + (q & 1 ? 6 : -6), y + (q & 2 ? 6 : -6), A::kPx, A::kPx, col, 180 * k >> 8);
             c.fill(x, y, 3, 3, kCream);
         } else if (st.mag <= kBright) {   // a printed star: a cross of glints on a sky-ink pad
             c.fill(x - 3, y - 3, 9, 9, kInk, 200);
@@ -127,7 +134,8 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
     c.fill(lx - 3, l.y0 + l.h + 30, 9, 9, 0xf0b060);
     if (s.meteorAge < kTicksPerBeat) {   // a shooting star, falling across the strip it sounded
         const int ch = clampi(s.meteorCh, 0, cap::kWorldChannels - 1);
-        const int y = A::snap(l.y0 + ch * l.h / cap::kWorldChannels), x = A::snap(clampi(lx - 120, l.x0, l.x0 + l.w - 90));
+        const int fallen = s.meteorAge * 3 / 2;   // it falls as it fades
+        const int y = l.y0 + ch * l.h / cap::kWorldChannels + fallen / 2, x = clampi(lx - 120, l.x0, l.x0 + l.w - 240) + fallen;
         const int fade = 255 - s.meteorAge * 2;
         for (int k = 0; k < kTrail; ++k) c.fill(x + 18 * k, y + 9 * k, 12, 3, k == kTrail - 1 ? kCream : kLineC, fade * (k + 1) / kTrail);
     }
