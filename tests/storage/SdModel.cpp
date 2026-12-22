@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <sys/mman.h>
+
 #include <unordered_map>
 #include <vector>
 
@@ -24,11 +26,19 @@ Stats stats;
 namespace {
 constexpr int kLine = 32, kSector = 512;
 
-std::vector<uint8_t> card;
+std::vector<uint8_t> card;            // a small card,
+uint8_t* sparse = nullptr;            // or a big one's address space
+uint8_t* bytes = nullptr;             // whichever is in the slot
+size_t cardBytes = 0;
+void inSlot(uint8_t* at, size_t n) {
+    if (sparse && at != sparse) { munmap(sparse, cardBytes); sparse = nullptr; }
+    bytes = at;
+    cardBytes = n;
+}
 constexpr long kBlank = -1;           // `held` for a card that was all zeros
 long held = 0, lastId = 0;            // the image the card held at the last copy or restore (0: unknown), and what was written since
 std::vector<uint32_t> written;
-uint8_t* toWrite(uint32_t sector) { written.push_back(sector); return card.data() + (size_t)sector * kSector; }
+uint8_t* toWrite(uint32_t sector) { written.push_back(sector); return bytes + (size_t)sector * kSector; }
 struct Line { uint8_t ram[kLine]; };
 std::unordered_map<uintptr_t, Line> lines;      // what RAM holds, for every line a transfer has touched
 
@@ -102,7 +112,7 @@ void landWrite() {
 void landRead() {
     for (uint32_t i = 0; i < xfer.count; ++i) {
         const uintptr_t base = (uintptr_t)xfer.buf + i * (size_t)kSector;
-        const uint8_t* from = card.data() + (size_t)(xfer.sector + i) * kSector;
+        const uint8_t* from = bytes + (size_t)(xfer.sector + i) * kSector;
         forLines(base, kSector, [&](uintptr_t l) {
             const bool wasDirty = dirty(l);
             memcpy(lineAt(l).ram, from + (l - base), kLine);
@@ -136,7 +146,7 @@ void step() {
 HAL_StatusTypeDef start(uint8_t* buf, uint32_t sector, uint32_t count, bool write) {
     if (powerOff || xfer.active) return HAL_BUSY;
     if (programming > 0 || stuck) stats.busyViolations++;
-    if ((size_t)(sector + count) * kSector > card.size()) return HAL_ERROR;
+    if ((size_t)(sector + count) * kSector > cardBytes) return HAL_ERROR;
     errorCode = 0;
     stats.transfers++;
     xfer = Transfer{true, write, faults.transferHangs == 0, buf, sector, count, 2 + (int)(rnd() % 4)};
@@ -153,9 +163,7 @@ HAL_StatusTypeDef start(uint8_t* buf, uint32_t sector, uint32_t count, bool writ
 }
 }  // namespace
 
-void open(uint32_t n) {
-    if (held == kBlank && sectors() == n) for (uint32_t s : written) memset(card.data() + (size_t)s * kSector, 0, kSector);   // (46 MB, for each of 40 cards)
-    else card.assign((size_t)n * kSector, 0);
+static void fresh() {   // on a card of zeros
     held = kBlank;
     written.clear();
     faults = Faults{};
@@ -164,9 +172,23 @@ void open(uint32_t n) {
     rng = 0x9E3779B9u;
     landed = 0;
 }
-uint8_t* image() { held = 0; return card.data(); }
-const uint8_t* view() { return card.data(); }
-uint32_t sectors() { return (uint32_t)(card.size() / kSector); }
+void open(uint32_t n) {
+    if (held == kBlank && !sparse && sectors() == n) for (uint32_t s : written) memset(card.data() + (size_t)s * kSector, 0, kSector);   // (46 MB, for each of 40 cards)
+    else card.assign((size_t)n * kSector, 0);
+    inSlot(card.data(), card.size());
+    fresh();
+}
+void openSparse(uint32_t n) {
+    open(0);
+    const size_t size = (size_t)n * kSector;
+    void* at = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+    if (at == MAP_FAILED) { printf("no address space for a card of %zu bytes\n", size); exit(1); }
+    sparse = (uint8_t*)at;
+    inSlot(sparse, size);
+}
+uint8_t* image() { held = 0; return bytes; }
+const uint8_t* view() { return bytes; }
+uint32_t sectors() { return (uint32_t)(cardBytes / kSector); }
 bool poweredOff() { return powerOff; }
 void powerCycle() {
     lines.clear();
@@ -179,17 +201,18 @@ void powerCycle() {
     landed = 0;
 }
 void resetCounts() { stats = Stats{}; landed = 0; }
-void saveImage(const char* path) { FILE* f = fopen(path, "wb"); fwrite(card.data(), 1, card.size(), f); fclose(f); }
+void saveImage(const char* path) { FILE* f = fopen(path, "wb"); fwrite(bytes, 1, cardBytes, f); fclose(f); }
 Image copy() {
     held = ++lastId;
     written.clear();
     return {card, held};
 }
 void restore(const Image& to) {
-    if (held == to.id && card.size() == to.bytes.size()) {
-        for (uint32_t s : written) memcpy(card.data() + (size_t)s * kSector, to.bytes.data() + (size_t)s * kSector, kSector);
+    if (held == to.id && cardBytes == to.bytes.size()) {
+        for (uint32_t s : written) memcpy(bytes + (size_t)s * kSector, to.bytes.data() + (size_t)s * kSector, kSector);
     } else {
         card = to.bytes;
+        inSlot(card.data(), card.size());
     }
     held = to.id;
     written.clear();
@@ -249,7 +272,7 @@ using namespace sd;
 
 extern "C" {
 uint32_t HAL_GetTick(void) { const HeapOpen own; step(); return tick; }
-HAL_StatusTypeDef HAL_SD_Init(SD_HandleTypeDef*) { return powerOff ? HAL_ERROR : HAL_OK; }
+HAL_StatusTypeDef HAL_SD_Init(SD_HandleTypeDef*) { return powerOff || faults.noAnswer ? HAL_ERROR : HAL_OK; }
 HAL_StatusTypeDef HAL_SD_ConfigWideBusOperation(SD_HandleTypeDef*, uint32_t) { return HAL_OK; }
 HAL_StatusTypeDef HAL_SD_ReadBlocks(SD_HandleTypeDef*, uint8_t*, uint32_t, uint32_t, uint32_t) { return HAL_ERROR; }
 HAL_StatusTypeDef HAL_SD_WriteBlocks(SD_HandleTypeDef*, const uint8_t*, uint32_t, uint32_t, uint32_t) { return HAL_ERROR; }

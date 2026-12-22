@@ -216,7 +216,7 @@ class BoardServices : public app::Services {
         return cardProblem();
     }
     app::Toast cardProblem() override {   // (the fault itself goes to NEMDIAG)
-        return !board::card.writeProblem() ? app::Toast::None : board::card.canRetry() ? app::Toast::CardRetry : app::Toast::CardError;
+        return board::card.problem();
     }
     bool loadFellBack() override { return board::card.loadFellBack(); }
     int activeVoices(int part) override { return instrument.activeVoices(part); }
