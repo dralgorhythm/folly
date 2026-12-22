@@ -27,9 +27,8 @@ DBOY_COLD void Harmony::start(core::Tick at, uint32_t seed) {
 void Harmony::barStep(core::Tick tick, int ps) {
     const int gi = playing();
     if (ps % cap::kStepsPerBar == 0 && tick != chord_.at) {   // a bar line: the queued chord sounds (dealt now if no step dealt it: a Ground landing)
-        if (queued_.at == tick && queued_.ground == gi) chord_ = queued_;
-        else deal(chord_, gi, tick, chord_.ground == gi ? &chord_ : nullptr, 0);
-        queued_ = chord_;
+        dealLine(tick, gi);
+        chord_ = queued_;
         five_ = false;
         publish();
     }
@@ -124,6 +123,7 @@ DBOY_COLD void Harmony::dealTones(HeardChord& c) {
 // or with SHIFT the one sounding. The progression moves on at its next change as it would have. With REC (v bit 0) it is written into the slot
 // it replaced, so the Ground's progression keeps it.
 DBOY_COLD void Harmony::tap(core::Tick t, const core::Landing& l) {
+    if (tp_.pstep % cap::kStepsPerBar == 0 && t != chord_.at) dealLine(t, playing());   // (a song queues no Ground: at its slot's end the chord dealt is the old Ground's)
     HeardChord& c = queued_.at == t && queued_.at > chord_.at ? queued_ : chord_;
     const uint8_t degree = (uint8_t)(l.a & 7) < lim::kChordDegree.hi + 1 ? (uint8_t)(l.a & 7) : 0;
     const bool borrow = (l.a & core::kChordTapBorrow) != 0;
@@ -141,9 +141,14 @@ DBOY_COLD void Harmony::tap(core::Tick t, const core::Landing& l) {
     probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
 }
 
-DBOY_COLD void Harmony::dealQueued(core::Tick at, int gi) {
-    if (queued_.at == at && queued_.ground == gi) return;   // (a world hit run ahead dealt it already)
+DBOY_COLD bool Harmony::dealLine(core::Tick at, int gi) {
+    if (queued_.at == at && queued_.ground == gi) return false;   // (a world hit run ahead dealt it already)
     deal(queued_, gi, at, chord_.ground == gi ? &chord_ : nullptr, 0);
+    return true;
+}
+
+DBOY_COLD void Harmony::dealQueued(core::Tick at, int gi) {
+    if (!dealLine(at, gi)) return;
     if (five_ && chord_.ground == gi) resolve();
     publish();
 }
