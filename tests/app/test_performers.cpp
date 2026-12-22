@@ -210,6 +210,9 @@ void harmonyCards() {
     home("the pedal");
     ok(t.land(*pj, cardId("M25"), c) && pr.slots[0].degree == was.slots[1].degree && pr.slots[was.length - 1].degree == was.slots[0].degree,
        "Late to the Story: the second chord first, the first one last");
+    ok(t.land(*pj, cardId("M27"), c) && pr.turnaround == 1, "The Way Home: TURNAROUND on, beside the turned chords");
+    t.lift(*pj, CardSlot::When, c);
+    ok(pr.turnaround == 0, "and off again");
     pr.length = 2;
     t.lift(*pj, CardSlot::What, c);
     ok(!memcmp(pr.slots, was.slots, sizeof pr.slots) && pr.length == 2, "a LENGTH turned under it stays, and every chord is back in its slot");

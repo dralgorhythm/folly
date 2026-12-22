@@ -1,6 +1,6 @@
 {
   "about": "The factory deck (design section 6, L15, L16; issue C02). Text and effects; each Starter's brief is the Ground it makes and the kit it deals (C03, tools/starters.py). Ids are stable and append-only. Checked by tools/deck.py.",
-  "suits": {"starter": 12, "dare": 13, "move": 26},
+  "suits": {"starter": 12, "dare": 13, "move": 27},
   "cards": [
     {"id": 1, "key": "S01", "suit": "starter", "name": "Porch Light",
      "line": "Something blinks out in the yard.",
@@ -329,6 +329,10 @@
     {"id": 51, "key": "M26", "suit": "move", "slot": "what", "name": "Stay Here",
      "line": "One chord. Look out of the window.",
      "plain": "Holds the first chord of the progression.",
-     "effects": [{"do": "pedal"}]}
+     "effects": [{"do": "pedal"}]},
+    {"id": 52, "key": "M27", "suit": "move", "slot": "when", "name": "The Way Home",
+     "line": "Hold the fill. Let go. There it is.",
+     "plain": "Turns TURNAROUND on: a held FILL ends on the V.",
+     "effects": [{"do": "turnaround"}]}
   ]
 }

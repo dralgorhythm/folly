@@ -47,6 +47,7 @@ KINDS = {
     "scale":          (("scale",), "what", ("sets",)),
     "turn_chords":    (("slots",), "what", ("starts",)),
     "pedal":          ((), "what", ("holds",)),
+    "turnaround":     ((), "when", ("turns",)),
     "swap_phrases":   ((), "when", ("swaps",)),
     "duck":           (("by",), None, ("raises", "lowers", "pumps", "deepens")),
 }
@@ -198,6 +199,8 @@ def check(deck, params, knobs):
                 errs.append("%s: turn_chords starts 1 to 7 slots later" % tag)
             if kind in ("turn_chords", "pedal") and not (says(c["plain"], "chord") or says(c["plain"], "chords")):
                 errs.append("%s: plain line does not name the chords" % tag)
+            if kind == "turnaround" and not says(c["plain"], "TURNAROUND"):
+                errs.append("%s: plain line does not name TURNAROUND" % tag)
             if kind == "duck" and not says(c["plain"], "DUCK"):
                 errs.append("%s: plain line does not name DUCK" % tag)
             if kind == "repeat" and e.get("hits") not in (2, 3, 4):
@@ -240,7 +243,7 @@ TARGETS = {"selected": "Selected", "busiest": "Busiest", "quietest": "Quietest",
            "harmony": "Harmony", "air": "Air", None: "None"}
 DO = {"offset": "Offset", "mute": "Mute", "world_knob": "WorldKnob", "reseed": "Reseed", "cycle": "Cycle", "rate": "Rate",
       "mask": "Mask", "swap_worlds": "Swap", "resting_energy": "Rest", "repeat": "Repeat", "pitch": "Pitch", "length": "Length", "duck": "Duck", "swing": "Swing", "swap_phrases": "SwapPhrases",
-      "next_phrase": "NextPhrase", "key": "Key", "scale": "Scale", "turn_chords": "TurnChords", "pedal": "Pedal"}
+      "next_phrase": "NextPhrase", "key": "Key", "scale": "Scale", "turn_chords": "TurnChords", "pedal": "Pedal", "turnaround": "Turnaround"}
 
 
 def table(deck, knobs):

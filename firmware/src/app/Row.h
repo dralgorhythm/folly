@@ -68,7 +68,7 @@ inline void rowSlotRemove(Project& pj, int at) {
 // A change as the row stores it: no grid (the step says when), no REC on a chord (a row plays a chord, it does not write one).
 inline core::Landing rowStored(core::Landing l) {
     l.grid = core::LandGrid::Step;
-    l.pad = 0;
+    l.flags = 0;
     if (l.kind == core::LandKind::Chord) l.v = 0;
     if (l.kind == core::LandKind::MuteSet) l.v = l.v ? 1 : 0;
     return l;
@@ -94,6 +94,14 @@ inline bool rowEventAdd(Project& pj, int slot, uint32_t step, const core::Landin
     pj.rowEvents[at] = RowEvent{(uint8_t)slot, 0, (uint16_t)step, rowStored(what)};
     ++pj.nRowEvents;
     return true;
+}
+// Every change of slot `s` goes; the slot stays. Returns how many went.
+inline int rowSlotClear(Project& pj, int s) {
+    const int from = rowFirst(pj, s), to = rowFirst(pj, s + 1), n = to - from;
+    memmove(&pj.rowEvents[from], &pj.rowEvents[to], sizeof(RowEvent) * (size_t)(pj.nRowEvents - to));
+    pj.nRowEvents = (uint16_t)(pj.nRowEvents - n);
+    memset(&pj.rowEvents[pj.nRowEvents], 0, sizeof(RowEvent) * (size_t)n);
+    return n;
 }
 inline void rowEventRemove(Project& pj, int i) {
     if (i < 0 || i >= pj.nRowEvents) return;

@@ -59,12 +59,13 @@ enum class CardDo : uint8_t {
     Scale,         // arg: the project's scale (a kScales index)
     TurnChords,    // by: slots the Ground's progression starts later, the ones passed over coming last
     Pedal,         // the Ground's progression stays on its first chord
+    Turnaround,    // the Ground's TURNAROUND comes on (a held FILL's last bar plays the V)
 };
 // World: the slots whose type is `arg`. AllButHighest: every lane but the highest-rooted one that plays (Music Box's "top lane only")
 // Lane: lane `arg`, whatever it plays (a minted card's move on a lane that held no role: app/Mint.h). Floor, Motion, Harmony, Air: every lane
 // whose sound's role is in that group (app/Roles.h, design 16.2): a section of the band.
 enum class CardTarget : uint8_t { Selected, Busiest, Quietest, Lowest, Highest, WorldA, WorldB, All, World, None, AllButHighest, Lane, Floor, Motion, Harmony, Air };
-constexpr int kCardDos = (int)CardDo::Pedal + 1, kCardTargets = (int)CardTarget::Air + 1;   // what this build knows: a stored move past either is a later build's
+constexpr int kCardDos = (int)CardDo::Turnaround + 1, kCardTargets = (int)CardTarget::Air + 1;   // what this build knows: a stored move past either is a later build's
 constexpr uint8_t kKnobMischief = cap::kWorldKnobs, kKnobQuantize = cap::kWorldKnobs + 1;
 constexpr int kTableSlots = (int)CardSlot::None;
 inline int duckSource(const Project& pj) { return pj.fx.comp[kFxDuckSource]; }   // the lane that pumps the others: a card never ducks it under itself
@@ -632,7 +633,7 @@ class CardTable {
                 case CardDo::Reseed: g.worlds[m.at].seed ^= (uint32_t)(uint16_t)m.did | ((uint32_t)(uint16_t)m.old << 16); break;
                 case CardDo::Swap: tradeWorlds(g, over); break;
                 case CardDo::NextPhrase: nextPhrase(pj, g, m.at); break;
-                case CardDo::Key: case CardDo::Scale: case CardDo::TurnChords: case CardDo::Pedal: harmony(pj, g, m, f, over); break;
+                case CardDo::Key: case CardDo::Scale: case CardDo::TurnChords: case CardDo::Pedal: case CardDo::Turnaround: harmony(pj, g, m, f, over); break;
                 case CardDo::SwapPhrases:
                     for (int j = 0; j < t.n; ++j) if (t.moves[j].what == m.what && t.moves[j].at == m.index) layPhrase(pj, g, m.at, t.moves[j]);
                     break;
@@ -664,7 +665,7 @@ class CardTable {
                 case CardDo::Reseed: g.worlds[m.at].seed ^= (uint32_t)(uint16_t)m.did | ((uint32_t)(uint16_t)m.old << 16); break;
                 case CardDo::Swap: tradeWorlds(g, over); break;
                 case CardDo::SwapPhrases: case CardDo::NextPhrase: layPhrase(pj, g, m.at, m); break;
-                case CardDo::Key: case CardDo::Scale: case CardDo::TurnChords: case CardDo::Pedal: harmonyHome(pj, g, m); break;
+                case CardDo::Key: case CardDo::Scale: case CardDo::TurnChords: case CardDo::Pedal: case CardDo::Turnaround: harmonyHome(pj, g, m); break;
                 default: break;
             }
         }
@@ -672,7 +673,7 @@ class CardTable {
         moved = (uint8_t)(moved + 1);
     }
     // The harmony's moves (design 14.5): one value each, the song's or its Ground's, kept in `old` as it was at home. False: nothing would change.
-    static bool harmonyKind(CardDo w) { return w == CardDo::Key || w == CardDo::Scale || w == CardDo::TurnChords || w == CardDo::Pedal; }
+    static bool harmonyKind(CardDo w) { return w == CardDo::Key || w == CardDo::Scale || w == CardDo::TurnChords || w == CardDo::Pedal || w == CardDo::Turnaround; }
     static bool harmony(Project& pj, Ground& g, CardMove& m, const CardFx& f, const Overlay* over) {
         Progression& pr = g.prog;
         const auto home = [&](const uint8_t& v) { return (int16_t)(over ? over->home(&v, 1) : v); };
@@ -680,6 +681,7 @@ class CardTable {
             case CardDo::Key: m.old = home(pj.key); pj.key = (uint8_t)((m.old + 12 + f.by % 12) % 12); return pj.key != m.old;
             case CardDo::Scale: m.old = home(pj.scale); pj.scale = (uint8_t)(f.arg < kScaleCount ? f.arg : m.old); return pj.scale != m.old;
             case CardDo::Pedal: m.old = home(pr.length); pr.length = 1; return m.old > 1;
+            case CardDo::Turnaround: m.old = home(pr.turnaround); pr.turnaround = 1; return !m.old;
             default:   // TurnChords: `did`, the slots it turned, and `old`, by how many: turned back the same way, whatever LENGTH is by then
                 m.did = pr.length;
                 m.old = (int16_t)(pr.length > 1 ? (f.by % pr.length + pr.length) % pr.length : 0);
@@ -691,6 +693,7 @@ class CardTable {
         if (m.what == CardDo::Key) pj.key = (uint8_t)m.old;
         else if (m.what == CardDo::Scale) pj.scale = (uint8_t)m.old;
         else if (m.what == CardDo::Pedal) g.prog.length = (uint8_t)m.old;
+        else if (m.what == CardDo::Turnaround) g.prog.turnaround = (uint8_t)m.old;
         else turn(g.prog, m.did, m.did - m.old);
     }
     static void turn(Progression& pr, int n, int by) {   // the first `n` slots, `by` places toward the start
