@@ -992,8 +992,22 @@ static void recoveryService(uint32_t now) {
 }
 #endif
 
+// The bootloader jumps here with its interrupts still enabled, the encoders' and keypads' EXTI lines among them (the stock app clears them too).
+// One that we have no handler for ends in Default_Handler: the first knob turn froze the board (#703). Whatever we use is enabled again by its own set-up.
+static void dropBootloaderIrqs() {
+    for (volatile uint32_t& r : NVIC->ICER) r = 0xFFFFFFFFu;
+    EXTI_D1->IMR1 &= ~0xFFFFu;   // lines 0 to 15, the pins: HAL_GPIO_Init leaves a line alone when its pin is a plain input
+    EXTI->RTSR1 &= ~0xFFFFu;
+    EXTI->FTSR1 &= ~0xFFFFu;
+    EXTI_D1->PR1 = 0xFFFFu;
+    for (volatile uint32_t& r : NVIC->ICPR) r = 0xFFFFFFFFu;
+    __DSB();
+    __ISB();
+}
+
 int main() {
     __disable_irq();
+    dropBootloaderIrqs();
     paintStack();
     SCB->VTOR = APPLICATION_ADDRESS;   // the bootloader owns sector 0; we live at 0x08020000
     SCB_InvalidateICache();
