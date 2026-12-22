@@ -91,6 +91,7 @@ class FxSection {
 
     float tailPeak(int e) const { return peak_[e]; }
     bool asleep(int e) const { return sleeping_[e]; }
+    bool ringing() const { return !(sleeping_[DELAY] && sleeping_[REVERB] && sleeping_[CHORUS]); }   // an echo, or a tail that has not died away
     bool ampResting(int part) const { return slotOf_[part] < 0 || amp_[slotOf_[part]].resting(); }
     float sendLevel(int part, int e) const { return send_[part][e].tgt; }
     bool ampRunning(int p) const { return slotOf_[p] >= 0 && amp_[slotOf_[p]].running(); }

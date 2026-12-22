@@ -417,6 +417,9 @@ void Instrument::syncParts() {
             if (res_.dirty(i) & Resolver::kColourWords) ++laneGen_[i];
             lanes_->bind(i, kind, nullptr, res_.colour(i), 1, laneGen_[i]);
             lanes_->shed(i, 0, shedColour_[i]);
+            // a voice the governor took goes now, not at the lane's next hit: with no relief to see it takes one after another. Over 4 ms, so it
+            // is gone before the next panic is judged (cost::GovernorConfig::panicHoldBlocks)
+            if (cap_[i] < sound(i).voices) sampler_[i].trim(cap_[i], 0.004f);
         }
         else {   // an engine row (DRUM, METAL, FM, MODAL, STRING...): its lane plays it through the C3 host
             if (const engines::EngineDesc* row = audio::rowOf(kind)) {
@@ -1608,6 +1611,11 @@ void Instrument::render(float* left, float* right, int frames) {
     peak_[1] = pr;
     samplersIn_ = samplerPool_.inUse();
     for (int p = 0; p < kSounds; ++p) active_[p] = type_[p] == core::unit::Sampler ? sampler_[p].active() : lanes_->sounding(p);
+    if (!tp_->playing) {
+        bool rings = fx_.ringing();
+        for (int p = 0; p < kSounds; ++p) rings |= active_[p] > 0;
+        seq_->rings(rings);
+    }
     ++sec_.blocks;
     if (cyclesFn_) noteWorst(s0, f0);
     clock_ += (uint64_t)frames;

@@ -11,6 +11,7 @@
 
 #include "core/capacity/Hand.h"
 #include "ScreenStates.h"
+#include "ToRow.h"
 #include "app/PhraseBank.h"
 #include "app/Starters.h"
 #include "app/FactoryKits.h"
@@ -31,12 +32,12 @@ void key(Rig& r, Key k) { r.key(k); r.sv.now += 500; r.ui->tick(); }
 uint8_t& knobOf(WorldSetup& w, int i) { return i == cap::kWorldKnobs ? w.mischief : w.knobs[i]; }   // MISCHIEF after the knobs
 void run(Rig& r, int blocks) {   // the sequencer, whether or not it plays
     if (!r.seq) { r.seq = new Sequencer(*r.pj, r.tp, r.sink); r.seq->setSampleRate(48000); r.sv.seq = r.seq; }
-    for (int b = 0; b < blocks; ++b) { r.seq->process(128, r.sv.now); if (b % 8 == 7) { r.sv.now += 21; r.ui->tick(); } }
+    for (int b = 0; b < blocks; ++b) { r.seq->process(128, r.sv.now); r.seq->rings(false); if (b % 8 == 7) { r.sv.now += 21; r.ui->tick(); } }
 }
 void hand(Rig& r, int slot) { r.ui->keyDown(Key::Spare); r.ui->layerDown(slot); r.ui->layerUp(slot); r.ui->keyUp(Key::Spare); }
 void projects(Rig& r, int row) {
     if (r.ui->mode() != Mode::ProjectM) key(r, Key::File);
-    for (int i = 0; i < 80 && r.ui->slot() != row; ++i) r.ui->turn(4, r.ui->slot() < row ? 1 : -1);
+    toRow(*r.ui, row);
 }
 void save(Rig& r) {   // to the row shown; the second press answers "replaces"
     r.ui->keyDown(Key::Shift);

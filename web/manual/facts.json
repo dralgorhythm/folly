@@ -339,6 +339,7 @@
   "CardErrorNum": "CARD ERROR #",
   "CardWriteFailed": "CARD WRITE FAILED: NOT SAVED",
   "NoCard": "NO CARD IN THE SLOT",
+  "SongStays": "NO CARD: THIS SONG PLAYS ON",
   "CardFormat": "FORMAT THE CARD ON A COMPUTER: FAT32, MBR",
   "CardNoAnswer": "CARD DOES NOT ANSWER: TAKE IT OUT, PUT IT BACK",
   "CardLocked": "THE CARD IS LOCKED: NOTHING CAN BE SAVED",

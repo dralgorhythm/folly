@@ -177,7 +177,7 @@ CURSOR: Which letter of the song's name to change. It works on the song you are 
 CHARACTER: Changes that letter. Save the song to keep its new name.
 ROW: Moves along the shelf: DEMO, the empty song, the Starters, your songs, then EXPORT. With SHIFT it jumps from one of these to the next.
 PACK: Goes from one Starter Pack to the next, on its first song.
-EXPORTS: What to export: the song, once its song row has a part, or one Ground.
+EXPORTS: What to export: the song, once its SONG page has a part, or one Ground.
 EXPORT: What to make: a WAV, stems, or a MIDI file.
 
 [DECK SONG]
@@ -585,6 +585,7 @@ CardError: Switch off, take the card out and check it on a computer.
 CardRetry: That save did not reach the card. Push the card in and save again.
 CardErrorNum: The same, with a number to quote when you ask for help.
 CardWriteFailed: Your song is still in memory. Do not switch off: try again, or try another slot.
+SongStays: The card went before the next song's samples were read, so the change is called off. Put it back and load the song again.
 NoCard: Put the card in. You need not switch off: songs save to it a second later. Samples it holds are listed when you next switch on.
 CardFormat: Folly cannot use a card in this format, and a card of 64 GB or more is sold in it. {{ref:card}} says how to format it. That erases the card, so copy your files off first.
 CardNoAnswer: The card is in the slot and does not start. If it still does not after you put it back, try it in a computer.

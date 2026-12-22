@@ -321,6 +321,9 @@ void Ui::frame(UiFrameState& f) const {
     f.hitAgeMs = f.nowMs - tp_.hitAtMs[ps.sel];
     f.sounding = sounding();
     f.moves = moves_.at(clock_.nowMs());
+    f.moments = moments_.at(f.nowMs, tp_.playing && f.tp.shownStep >= 0 ? ((float)(f.tp.shownStep % cap::kStepsPerBeat) + (float)f.tp.stepPart / 256.0f) / (float)cap::kStepsPerBeat : 1.0f);
+    if (tp_.playing && f.tp.shownStep >= 0 && (tp_.rowNext == RowNext::Song || nextSong_.posted))
+        f.moments.fuse = 1.0f - ((float)(f.tp.shownStep % cap::kStepsPerBar) + (float)f.tp.stepPart / 256.0f) / (float)cap::kStepsPerBar;
     chase(f);
     f.plays = tp_.playing || playsByHand();
     f.banks = status_.waveBanks();
@@ -530,9 +533,20 @@ void Ui::apply(const Bind& bd, int d) {
     }
 }
 
+void Ui::kitHome() {
+    if (!tp_.songKit.on) return;
+    {
+        const AudioHold hold(engine_);
+        hand_.knobs().kitLanded();
+        songKitHome(pj_, tp_);
+    }
+    undo_.ready();
+}
+
 void Ui::turn(int enc, int detents) {
     if (enc < 0 || enc >= 8 || detents == 0 || exportSess_.running()) return;
     if (showTook(kShowKnobs + enc, true)) return;
+    ownSounds();
     touched();
     shiftUse();
     endPeek();
@@ -743,7 +757,10 @@ void Ui::openPlace(const ViewRow& v) {
             break;
         case Place::Fx: setMode(Mode::Fx); fxMode_.entered(); break;
         case Place::File: browseMode_.open(); setMode(Mode::Browse); break;
-        case Place::Memory: slot_ = undo_.beside.slot == kNoSlot ? kNewRow : undo_.beside.slot; setMode(Mode::ProjectM); break;   // on the song in memory; none: the first new song
+        case Place::Memory:   // on the song in memory; a new one with work in it: on the new songs, where a save goes to an empty slot; none: on the first saved one
+            slot_ = undo_.beside.slot != kNoSlot ? undo_.beside.slot : edited() ? kNewRow : cardSlots_.first();
+            setMode(Mode::ProjectM);
+            break;
         case Place::World: worldMode_.entered(); setMode(Mode::World); break;
         case Place::Info: harmonyMode_.setFace(HarmonyMode::HARMONY); setMode(Mode::Info); break;   // face one first (design 11.2)
         case Place::Source: sourceMode_.setFace(SourceMode::SOURCE); setMode(Mode::Source); break;
@@ -845,6 +862,7 @@ void Ui::keyDown(Key k) {
         if (k == Key::Stop) exportSess_.cancel();
         return;
     }
+    ownSounds();
     touched();
     settle();
     const Key peeked = peek_;
@@ -1553,7 +1571,7 @@ void Ui::loadNow() {
     // read first: a slot that cannot be read costs neither the project in memory nor the undo waiting on the copy
     card_.busy(Toast::Loading);
     if (!card_.peekSlot(i, missing)) {
-        say(Toast::SlotUnreadable, i + 1);
+        saysUnread(i);
         return;
     }
     leaveSong();
@@ -1562,6 +1580,10 @@ void Ui::loadNow() {
     undo_.beside.slot = i;
     loaded();
     saysLoaded(card_.loadFellBack(), missing, oldSoundsConverted());
+}
+void Ui::saysUnread(int slot) {
+    if (card_.cardProblem() == Toast::NoCard) say(Toast::NoCard);
+    else say(Toast::SlotUnreadable, slot + 1);
 }
 // What UNDO calls a song load: the slot's number, or the name of one of the firmware's own (slot under 0).
 void Ui::nameLoad(int slot, const char* name) {
@@ -1604,7 +1626,7 @@ void Ui::loadPlaying(int i) {
         card_.busy(Toast::Loading);
         const Project* read = card_.peekSlot(i, missing);
         if (!read) {
-            say(Toast::SlotUnreadable, i + 1);
+            saysUnread(i);
             return;
         }
         next = *read;   // (the card's room is free again: the keep and the phrases use it while this one waits)
@@ -1666,6 +1688,14 @@ void Ui::songTick() {
         return;
     }
     if (n.posted) return;
+    if (card_.songLost()) {   // (it would come in with silent lanes: what plays is whole)
+        songCalledOff();
+        n = NextSong();
+        card_.songWaits(nullptr);
+        say(Toast::SongStays);
+        dirty();
+        return;
+    }
     if (!card_.songReady() && tp_.gstep / cap::kStepsPerBar <= n.bar) return;   // (its samples have until the first bar line)
     Str<40> lab;
     if (n.slot < 0) lab.add("LOAD OF ").add(tp_.song.other->name);
@@ -1936,7 +1966,7 @@ void Ui::pasteSlot() {
     int missing = 0;
     Project& copy = card_.draft();   // (before the read, which is in the same place)
     const Project* read = card_.peekSlot(tape_, missing);
-    if (!read) { say(Toast::SlotUnreadable, tape_ + 1); return; }
+    if (!read) { saysUnread(tape_); return; }
     if (read != &copy) copy = *read;
     Str<16> name;
     copyName(si.name, name);
@@ -2175,14 +2205,7 @@ void Ui::undoNow(bool again) {
         }
         oldAt_ = now;
     }
-    if (song && tp_.songKit.on) {
-        {
-            const AudioHold hold(engine_);
-            hand_.knobs().kitLanded();
-            songKitHome(pj_, tp_);
-        }
-        undo_.ready();
-    }
+    if (song) kitHome();
     if (song) {
         engine_.quiet();
         morph_.clear();   // (as a load does)
@@ -2562,6 +2585,7 @@ void Ui::layerDown(int i, uint32_t block, uint16_t frame) {
 void Ui::layerDown(int i) {
     if (showTook(kShowLanes + i, true)) return;
     if (exportSess_.running()) return;
+    ownSounds();
     touched();
     settle();
     shiftUse();
@@ -2700,6 +2724,29 @@ void Ui::kitSettles() {
     settleKitSwap(pj_, tp_, engine_);
 }
 
+// What a set's big moments are made of (gfx/Moments.h), and a picture for them on the pages that show them.
+void Ui::momentsTick(uint32_t now) {
+    const bool waits = tp_.playing && tp_.rowNext == RowNext::Song;
+    if (dealWaits_ && !waits && tp_.playing && tp_.songPlaying) ++deals_;
+    dealWaits_ = waits;
+    gfx::MomentClock::Now n;
+    n.playing = tp_.playing != 0;
+    n.energy = tp_.playing ? tp_.energy : pattern().rest;
+    const int at = tp_.shownStep >= 0 ? tp_.shownStep % cap::kStepsPerBar : 0;
+    n.line = tp_.shownStep >= 0 && at == 0;
+    n.fill = tp_.fillLanded == FH_FILL;
+    if (const int bpm = tempoHeard(pj_, tp_, pj_.grounds[tp_.pat].bpm)) {
+        const uint32_t whole = (uint32_t)(cap::kStepsPerBar - at) * (60000u / (uint32_t)bpm / cap::kStepsPerBeat), in = now - shownAt_;
+        n.toLineMs = whole > in ? whole - in : 0;
+    }
+    n.frozen = fxFrozen(pj_.fx);
+    n.songs = tp_.song.landed;
+    n.deals = deals_;
+    moments_.tick(now, n);
+    const bool fuse = waits || (tp_.playing && nextSong_.posted);
+    if (fuse || (mode() == Mode::Play && moments_.moves(now))) dirty();
+}
+
 // The Ground on show is as long as what is in it, until BARS says otherwise (Ground::fitted): a four-bar tune is heard whole, here and in the song
 // (Model.h, barsToFit). Not under a card, TEMP or a take, which hold lengths and count bars, nor while a REDO is there: it would end it.
 DBOY_COLD void Ui::fitGround() {
@@ -2741,6 +2788,7 @@ void Ui::tick() {
     if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
     moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
+    momentsTick(now);
     if (!exportSess_.running()) tp_.solo = show_.on ? 0 : soloHeard();
     if (!exportSess_.running() && !show_.on) { lookUnsaved(now); keepWork(now); }
     switch (exportSess_.pump()) {

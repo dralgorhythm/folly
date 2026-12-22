@@ -240,6 +240,8 @@ Every hit in Folly has a rank, from the ones that hold the beat up to the ones t
 - Hold {{key:FILL}} and Energy climbs to the bar line. Let go, and it comes home. Tap a lane key while you hold it to accent that lane.
 - Hold {{key:SHIFT}} with {{key:FILL}} and Energy drains instead, down to the bones.
 
+HOME and the worlds show it as a stage would. Light climbs while you hold {{key:FILL}}, and sweeps up through the page when the beat comes back. The lights go down in `BREAK`. When a new song or a Round waits for its bar, a line along the top of the screen burns down to it.
+
 It works on worlds and on your own steps, so one key makes a break or a build out of whatever is playing. A phrase plays as it was written, and only `BREAK` thins it, down to the beats.
 
 ## harmony | Key and chords
@@ -497,7 +499,7 @@ To take a card of yours to another song, pick it on the table and press {{key:CO
 
 {{shot:project|The shelf. The demo and the new songs are at the left, your own songs are at the right.}}
 
-{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, and room for {{n:song slots}} of yours.
+{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, and room for {{n:song slots}} of yours. It opens on the song you loaded last, or else on your first saved one. While a new song waits for its first save it opens on the new songs, and a save there takes an empty tape.
 
 {{knobs:PROJECTS}}
 
@@ -544,11 +546,11 @@ The same number always deals the same Round, as long as your Grounds stay as the
 
 {{shot:project-export|The last tape on the shelf.}}
 
-At the end of the shelf is `EXPORT`: hold {{key:SHIFT}} and turn {{knob:PROJECTS/ROW}} to the right.
+At the end of the shelf is `EXPORT`: turn {{knob:PROJECTS/ROW}} to the right, one click past the first empty tape after your last song.
 
 {{screen:PROJECTS EXPORT|On EXPORT}}
 
-A WAV is the whole mix, `STEMS` is one file for each lane, and a MIDI file holds the notes. {{key:OK}} starts, and {{key:STOP}} gives up. It is silent while it works. A song with no song row yet comes out as one Ground, once through. The files land on the card in `Export`, in a folder with the song's name.
+A WAV is the whole mix, `STEMS` is one file for each lane, and a MIDI file holds the notes. {{key:OK}} starts, and {{key:STOP}} gives up. It is silent while it works. A song with nothing on its `SONG` page comes out as one Ground, once through. The files land on the card in `Export`, in a folder with the song's name.
 
 ## show | Let it play by itself
 

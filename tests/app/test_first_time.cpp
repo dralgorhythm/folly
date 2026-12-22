@@ -7,6 +7,7 @@
 
 #define HEAP_SEAL_COUNTS   // every press below also runs on a sealed heap: the board has no memory to give after start-up
 #include "ScreenStates.h"
+#include "ToRow.h"
 #include "app/Slicer.h"
 #include "app/Toasts.h"
 #include "app/Deck.h"
@@ -48,6 +49,21 @@ void undoAndSave() {
     wait(r, 10);
     press(r, Key::File);
     ok(r.ui->mode() == Mode::ProjectM && r.ui->slot() == kNewRow, "the project page opens on the first new song when nothing is loaded");
+    {
+        Rig q;   // (the demo, as at power-on, and songs from another day on the card)
+        std::unique_ptr<Project> p(new Project);
+        makeNewProject(*p);
+        ok(q.sv.saveSlot(2, *p) && q.sv.saveSlot(5, *p), "(two songs are on the card)");
+        wait(q, 10);
+        press(q, Key::File);
+        ok(q.ui->mode() == Mode::ProjectM && q.ui->slot() == 2, "with songs of your own on the card it opens on the first of them: " + std::to_string(q.ui->slot()));
+        press(q, Key::File);
+        q.ui->turn(0, 3);   // (TEMPO: work in a song that was never saved)
+        press(q, Key::File);
+        ok(q.ui->mode() == Mode::ProjectM && q.ui->slot() == kNewRow, "with a new song to save, it opens where a save takes an empty slot: " + std::to_string(q.ui->slot()));
+        q.ui->keyDown(Key::Shift); press(q, Key::Ok); q.ui->keyUp(Key::Shift);
+        ok(q.ui->slot() == 0 && !q.ui->edited(), "and one press saves it beside them: " + std::to_string(q.ui->slot()));
+    }
     while (r.ui->slot() < 0) r.ui->turn(4, 1);
     press(r, Key::Ok);
     wait(r, 20000);
@@ -123,7 +139,7 @@ void undoLeavesTheCard() {
     };
     const auto save = [&](int to) {
         press(r, Key::File);
-        for (int i = 0; i < 40 && r.ui->slot() != to; ++i) r.ui->turn(4, r.ui->slot() < to ? 1 : -1);
+        toRow(*r.ui, to);
         shifted(r, Key::Ok);
         if (r.ui->asking()) shifted(r, Key::Ok);
         want[to] = r.sv.card[to];
@@ -150,8 +166,7 @@ void playingIsNotEditing() {
         Rig r;
         wait(r, 10);
         press(r, Key::File);
-        while (r.ui->slot() < i) r.ui->turn(4, 1);
-        while (r.ui->slot() > i) r.ui->turn(4, -1);
+        toRow(*r.ui, i);
         press(r, Key::Ok);
         r.play(4 * 375);
         press(r, Key::Stop);
@@ -329,7 +344,7 @@ void loadsStartAtTheTop() {
         for (int i = 0; i < ground; ++i) press(r, Key::Right);
         ok(r.tp.pat == ground, "on Ground " + std::to_string(ground + 1));
         press(r, Key::File);
-        for (int i = 0; i < 40 && r.ui->slot() != row; ++i) r.ui->turn(4, r.ui->slot() < row ? 1 : -1);
+        toRow(*r.ui, row);
         press(r, Key::Ok);
         if (r.ui->asking()) press(r, Key::Ok);
         const std::string what = name(r) + " loaded from Ground " + std::to_string(ground + 1);
@@ -357,6 +372,7 @@ void noSinglePressLosesASong() {
                         r.sv.saveSlot(0, *r.pj);
                         wait(r, 10);
                         press(r, Key::File);
+                        while (r.ui->slot() > kNewRow) r.ui->turn(4, -1);   // (it opens on the saved song)
                         press(r, Key::Ok);
                         tapNotes(r);
                         press(r, Key::Lane);

@@ -293,6 +293,10 @@ class Ui : public Panel, public ViewSource {
     bool handOn() const;   // a knob was turned a moment ago: what it moved is there at once
     mutable Chase chase_;
     gfx::MoveClock moves_;   // UiFrameState::moves
+    gfx::MomentClock moments_;   // UiFrameState::moments
+    uint8_t deals_ = 0;          // Rounds that came in on their bar line
+    bool dealWaits_ = false;     // one waits for it
+    void momentsTick(uint32_t now);
     uint32_t turnAt_ = 0;
     // SHIFT held alone for kShiftMapMs draws the panel map (C2, control clarity); a key, knob or lane key while it is held was a SHIFT + gesture: no map
     uint32_t shiftAt_ = 0;
@@ -353,6 +357,7 @@ class Ui : public Panel, public ViewSource {
     void saysLoaded(bool fellBack, int missing, int reset);     // what it says once it is in
     Str<16> leftName_;   // the song a load leaves with changes that no save holds
     void songTick();     // every pass: posts the song that waits once its samples are in, finishes the one that has landed
+    void saysUnread(int slot);   // why that slot could not be read
     void songCalledOff();   // the one that waits gives up its bar line
     void songKits();
     const char* slotKitMissing();
@@ -519,6 +524,8 @@ class Ui : public Panel, public ViewSource {
     // Work is kept for the next start once playing has stopped and the hands have rested (design L17): never a held TEMP.
     // While playing, every kKeepPlayingMs at most, if the card can (CardStore::keepsPlaying).
     static constexpr uint32_t kKeepMs = 800, kKeepPlayingMs = 20000;
+    void kitHome();   // the player's own sounds are back from under the song's kit
+    void ownSounds() { if (!tp_.playing) kitHome(); }   // (stopped, the kit may still ring out: gone before a hand changes a sound)
     void touched() { keepDue_ = unsavedDue_ = true; keepAt_ = touchedAt_ = clock_.nowMs(); }
     void lookUnsaved(uint32_t now);      // edited(), once the hands have rested: playing or not
     bool unsaved_ = false, unsavedDue_ = false;
