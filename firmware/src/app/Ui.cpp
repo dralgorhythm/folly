@@ -15,6 +15,7 @@
 #include "app/LoopHeld.h"
 #include "app/Looper.h"
 #include "app/Performers.h"
+#include "app/ProjectParts.h"
 #include "app/Print.h"
 #include "app/MidiMap.h"
 #include "app/Slicer.h"
@@ -117,7 +118,7 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
         case B::None: c.dis = true; c.why = Toast::NothingOnKnob; break;
         case B::Root:
             if (smp) browser_.cell(pickFor(PickLane), c);
-            else { c.label.add(arg ? "LANE SMP" : "ROOT"); noteName(c.value, ln.root); }
+            else { c.label.add(arg ? "LANE SMP" : "ROOT"); noteName(c.value, ln.root, pj_); }
             break;
         case B::Folder: {
             c.label.add("FOLDER");
@@ -1074,7 +1075,7 @@ void Ui::chordKey(int key) {
     infoUsed_ = true;
     if (key > kAgain) {
         pj_.key = (uint8_t)mod(pj_.key + (key == kFifthDown ? -kFifth : kFifth), 12);
-        say(Toast::Key, kNoteNames[pj_.key]);
+        say(Toast::Key, spelt(pj_.key, pj_));
         return;
     }
     const int degree = key < kDegrees ? key : lastChord_;
@@ -2081,7 +2082,7 @@ void Ui::undoNow(bool again) {
     uint32_t later = idleGrounds();
     if (temp_.byPedal())   // (a Ground it still holds a value on goes back with the first part)
         for (int i = 0; i < tp_.temp.n; ++i)
-            if (const uint32_t g = (tp_.temp.e[i].off - (uint32_t)offsetof(Project, grounds)) / (uint32_t)sizeof(Ground); g < (uint32_t)kGrounds) later &= ~(1u << g);
+            if (const uint32_t g = (uint32_t)parts::groundOf(tp_.temp.e[i].off); g < (uint32_t)kGrounds) later &= ~(1u << g);
     if (t.kind == Undo::Kind::Delete && !card_.saveSlot(t.slot, undo_.gone())) {   // the only copy there is: it can be tried again
         say(card_.cardProblem() != Toast::None ? card_.cardProblem() : Toast::NotUndone);
         return;
