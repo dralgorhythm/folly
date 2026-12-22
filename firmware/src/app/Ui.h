@@ -134,6 +134,7 @@ class Ui : public Panel, public ViewSource {
     // At start-up, before the first tick: the project in memory came from `at` (the work kept at the last stop, or the demo).
     void startedOn(const WorkPlace& at);
     int slot() const { return slot_; }
+    int nameCursor() const { return projectMode_.names() ? projectMode_.nameCursor() : -1; }   // PROJECTS: the place in the loaded song's name (-1: another row)
     int loadedSlot() const { return (int)undo_.beside.slot; }
     bool rowLoaded(int slot) const { return undo_.beside.slot == slot; }   // is that row's song the one in memory?
     bool asking() const { return ask_ != Ask::None; }   // a press that would lose work waits for its second
@@ -222,6 +223,7 @@ class Ui : public Panel, public ViewSource {
     void loadSlot() override;   // asks first if the song in memory has edits no save holds
     void loadNow();
     void saveSlot() override;
+    void copyName(Str<16>& out) const;
     void deleteSlot() override;
     void exportSong() override;
     void rowKey(int key);   // DECK held + a lane key: that Ground into the song

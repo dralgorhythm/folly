@@ -113,7 +113,7 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
             p.has = ui.slotInfo(i, si);
             p.kind.add("SLOT ").num(i + 1);
             if (p.has) {
-                p.name.add(si.name);
+                p.name.add(ui.rowLoaded(i) ? ui.project().name : si.name);   // (the loaded song's as it is being typed)
                 p.line.num(si.usedPatterns).add(si.usedPatterns == 1 ? " pattern" : " patterns").add(GLYPH_DOT).num(si.bpm).add(" BPM");
             } else {
                 p.name.add("EMPTY");
@@ -129,6 +129,13 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     constexpr int kTapeW = 460, kTapeH = 192, kTapeX = (kWidth - kTapeW) / 2, kTapeY = 132;
     drawTape(cv, kTapeX, kTapeY, kTapeW, kTapeH, cur.col, cur.kind.c_str(), cur.name.c_str(), cur.line.c_str(), cur.lineC, !cur.has,
              loaded && f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep / 2 : -1);
+    if (ui.nameCursor() >= 0 && cur.has) {   // the place CHARACTER turns: a bar under it, past the name's end too
+        Str<24> upTo;
+        for (int k = 0; k < ui.nameCursor(); ++k) upTo.ch(k < cur.name.size() ? cur.name.c_str()[k] : ' ');
+        const char at[2] = {ui.nameCursor() < cur.name.size() ? cur.name.c_str()[ui.nameCursor()] : 'M', 0};
+        const int w = Canvas::measure(F::kDisplay700_22, cur.name.c_str(), kLs02), x = kTapeX + kTapeW / 2 - w / 2 + Canvas::measure(F::kDisplay700_22, upTo.c_str(), kLs02);
+        cv.fill(x, kTapeY + 74, Canvas::measure(F::kDisplay700_22, at[0] == ' ' ? "M" : at, 0), 3, kCardInk);
+    }
     if (loaded) {
         const char* tag = ui.unsaved() ? "LOADED" GLYPH_DOT "NOT SAVED" : "LOADED";
         const int tw = Canvas::measure(F::kDisplay600_16, tag, kLs06) + 20;
