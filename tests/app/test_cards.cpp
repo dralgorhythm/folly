@@ -7,6 +7,7 @@
 #include "Check.h"
 #include "app/Cards.h"
 #include "engines/Registry.h"
+#include "app/Deck.h"
 
 using namespace app;
 

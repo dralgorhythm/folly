@@ -14,6 +14,7 @@
 
 #include "PlayRun.h"
 #include "app/Cards.h"
+#include "app/Deck.h"
 
 namespace {
 

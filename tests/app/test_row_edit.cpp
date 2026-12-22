@@ -11,6 +11,7 @@
 
 #include "app/Model.h"
 #include "app/RowEdit.h"
+#include "app/Deck.h"
 
 using namespace app;
 using core::LandKind;
