@@ -58,7 +58,7 @@ static bool plainTag(const Cell& c) {   // T1..B4: the knob's own name, which th
     return !c.ro && !c.lock && !c.costTag && c.tag.n == 2 && (c.tag.s[0] == 'T' || c.tag.s[0] == 'B') && c.tag.s[1] >= '1' && c.tag.s[1] <= '4';
 }
 
-static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active) {
+static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active, float home) {
     const int x = capX(i), y = i < 4 ? kCapTopY : kCapBotY;
     const uint32_t col = c.col ? c.col : acc;
     capsule(cv, x, y, kCapW, kCapH, active && !c.ro && !c.dis ? col : 0);
@@ -70,6 +70,7 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
         cv.fill(x + 14, y + 4, kGw, 3, kCapEdge, kCapEdgeAlpha, 1);
         const int gw = jr(b * kGw);
         cv.fill(x + 14, y + 4, gw > 2 ? gw : 2, 3, col, a, 1);
+        if (home >= 0.0f) cv.fill(x + 14 + jr(home * (kGw - 4)), y + 1, 4, 9, kAmber, 255, 1);   // TEMP: where it goes when it is let go
     }
     Str<20> lab = c.label;
     upper(lab);
@@ -102,7 +103,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
 
 static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const TransportView& tp = f.tp;
-    for (int i = 0; i < (int)(sizeof(f.cells) / sizeof(f.cells[0])); ++i) drawCell(cv, f.cells[i], i, acc, f.active == i);
+    for (int i = 0; i < (int)(sizeof(f.cells) / sizeof(f.cells[0])); ++i) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i]);
     int x0 = 0, x1 = 0;
     drawPill(cv, ui, f, acc, x0, x1);
     // left of the pill: the transport and the tempo the Ground on screen plays at (its own, or the project's: A2), and a red D-level badge
@@ -123,10 +124,13 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     // right of the pill: the Ground and the one queued after it, and where the bar is (bar.beat; stopped: 1.1)
     Str<16> gr, at;
     gr.ch('G').num(tp.pat + 1);
+    static const char* const kNumerals[] = {"I", "II", "III", "IV", "V", "VI", "VII"};
     if (tp.nextPat >= 0) gr.add(" " GLYPH_NEXT).num(tp.nextPat + 1);
+    else if (f.wait.chord >= 0) gr.add(" " GLYPH_NEXT).add(kNumerals[f.wait.chord]);
     const int st = tp.shownStep > 0 ? tp.shownStep : 0;
     at.num(st / cap::kStepsPerBar + 1).ch('.').num(st % cap::kStepsPerBar / 4 + 1);
-    sideCap(cv, x1 + kSideGap, gr.c_str(), tp.nextPat >= 0 ? kAmber : kCapMute, at.c_str(), kCapInk);
+    sideCap(cv, x1 + kSideGap, gr.c_str(), tp.nextPat >= 0 || f.wait.chord >= 0 ? kAmber : kCapMute, at.c_str(), kCapInk);
+    if (f.wait.any(tp.nextPat)) waitMark(cv, f.wait, x1 + kSideGap, kSideY, kSideW, kSideH, kSideH / 2);   // something is coming: what, its own mark says
 }
 
 // The key strip (design 11, HOME C), drawn as the frame's lane pill (U05): a capsule floating above the bottom capsules naming the place the lane keys act in, then a mark per
@@ -200,6 +204,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         const int cx = lanes0 + kPitch / 2 + li * kPitch, cy = y0 + kPillH / 2;
         if (li == ui.sel()) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, mix(kPartHex[li], 0x100d0a, 41), 255, 4);
         laneMark(cv, cx, cy, pat.lanes[li].source, kPartHex[li], f.voices[li] > 0, !ui.laneHeard(li));
+        if (f.wait.mutes >> li & 1) waitMark(cv, f.wait, cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, 4);
     }
 }
 
@@ -267,7 +272,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     cv.pushClip(0, kMainTop, kWidth, kMainH);
     kModeViews[(int)ui.mode()].draw(cv, ui, f, acc);
     cv.popClip();
-    if (f.hand) drawHand(cv, ui, acc);
+    if (f.hand) drawHand(cv, ui, f, acc);
     else if (f.shiftMap) drawShiftMap(cv, ui, acc);
     drawFrame(cv, ui, f, acc);
     // the toast: centred, 100 px above the bottom

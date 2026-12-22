@@ -144,9 +144,10 @@ class BoardServices : public app::Services {
         if (ok) app::presetsWriteIndex();
         return ok;
     }
-    // (a board session plays its own scenes: what the player had stays as it was)
+    // (a board session plays its own scenes, and what the player had stays as it was; but a run may play the player's song)
+    static bool ownSong() { return !gRun || gRun->scene == SessionScene::Kept; }
     bool keepWork(const app::Project& pj, const app::WorkPlace& at) override {
-        if (gRun) return false;
+        if (!ownSong()) return false;
         const uint32_t t0 = HAL_GetTick();
         const bool ok = board::card.keepWork(pj, at, *samples);
         gKeep.lastMs = HAL_GetTick() - t0;
@@ -156,7 +157,7 @@ class BoardServices : public app::Services {
         return ok;
     }
 #if DBOY_KEEP_PLAYING
-    bool keepsPlaying() override { return !gRun && !rendering && board::card.mounted(); }
+    bool keepsPlaying() override { return ownSong() && !rendering && board::card.mounted(); }
     bool keepPlaying(const app::Project& pj, const app::WorkPlace& at) override { return board::card.beginKeep(pj, at, *samples); }
 #endif
     app::Project& draft() override { return *scratchProject; }
