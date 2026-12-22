@@ -90,7 +90,7 @@ You cannot break it. To start again, open {{key:PROJECTS}} and load `F1` once mo
 4. Tap a lane key to pick a drum, then press {{key:STEP}}. The lane keys are now steps 1 to 8. Tap them on and off. 9 and 10 turn the page.
 5. Press {{key:HOME}}, pick another lane, and turn {{knob:HOME/HITS}}. The lane gets that many hits, spread evenly.
 6. Want another sound? Press {{key:SOUNDS}}, turn {{knob:SOUNDS/SCROLL}}, listen, and press {{key:OK}}.
-7. Now give a lane to a world. Press {{key:SOURCE}} and turn {{knob:SOURCE/SOURCE}} to `WORLD A`. Pick one with {{knob:SOURCE WORLD A/WORLD}}.
+7. Now give a lane to a world. Pick the lane, press {{key:WORLD}} and turn {{knob:WORLD/WORLD}} until you like the look of one. Press {{key:OK}}, and the lane is the world's to play.
 8. Did the world play something good? Press {{key:PRINT}}. What the lane just played is now its steps, and yours to edit.
 
 ## keep | Keep it
@@ -186,17 +186,21 @@ Every lane has a source, and {{key:SOURCE}} is where you choose it.
 
 ## worlds | The worlds
 
-A world is a little place with its own rules. {{key:WORLD}} shows it running. A Ground has room for two, A and B; {{key:FACE BACK}} and {{key:FACE ON}} move between them. You choose which world is in a slot on {{key:SOURCE}}.
+A world is a little place with its own rules. {{key:WORLD}} shows it running. A Ground has room for two, A and B; {{key:FACE BACK}} and {{key:FACE ON}} move between them.
 
-The four knobs above the screen belong to the world. The four below are the same in all of them:
+### Choose a world
+Press {{key:OK}} on {{key:WORLD}} and the four knobs above the screen choose. {{knob:WORLD/WORLD}} brings the next world, {{knob:WORLD/PRESET}} sets its knobs to one of four starting points, and {{knob:WORLD/SEED}} deals it again. Some worlds listen: {{knob:WORLD/HEARS}} is the lane they hear, and Aftershock makes no sound without one. Press {{key:OK}} again when you are done. If no lane plays the world yet, the lane you are on takes it. {{key:UNDO}} gives the lane back. A slot with no world shows you all of them.
 
-{{knobs:WORLD|In every world}}
+### Play it
+The rest of the time the four knobs above the screen belong to the world. The four below are the same in all of them:
+
+{{knobs:WORLD|Above while you choose, below always}}
 
 With {{knob:WORLD/MISCHIEF}} at 0 a world always does the same thing, so it is safe to build on. A little of it, and no two bars are quite alike.
 
 {{worlds}}
 
-> About Aftershock: It needs a lane to listen to. For now only the Starters that use it set that up, so begin from one of them: Fault Line and Hall of Echoes are two.
+> About Aftershock: It needs a lane to listen to. When you choose it, it starts on the first lane that plays; {{knob:WORLD/HEARS}} moves it to another.
 
 ## energy | Energy and FILL
 
