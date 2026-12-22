@@ -72,7 +72,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | MODAL body | 19 | a lit head runs along the hit; every struck engine's page without a scene works alike (gfx/HitFace.cpp) |
 | FM excite | 31 | as MODAL body |
 | GRAIN cloud | 7 | the grains are dealt again as they end; the sample under them stays |
-| STRING body | 50 | the string swings while DECAY rings |
+| STRING body | 48 | the washing line (gfx/scenes) swings while DECAY rings, with what hangs and sits on it, and the bird flies |
 | WORLD fireflies | 21 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 45 | U04: a grain changes one dune; a toppling throws a dust puff; the hopper moves to the grain's site |
 | SOURCE world | 33 | the world's small face on the lane that plays it, and the lane's last pass |

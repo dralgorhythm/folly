@@ -16,6 +16,7 @@ SceneDraw sceneOf(core::UnitId engine, const engines::PageDef& page);
 
 namespace scenes {
 void rainGarden(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // DRUM
+void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane);     // STRING
 }
 
 }  // namespace gfx

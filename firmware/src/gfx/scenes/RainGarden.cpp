@@ -126,7 +126,7 @@ void pool(Canvas& cv, int cx, const Layer& l, const HitFaceIn& in, uint32_t lane
     const int since = age - skip;   // since the landing that throws the rings
     const float at = age < 0 || since < 0 ? -1.0f : since >= sweep ? 2.0f : 1.0f - (1.0f - (float)since / (float)sweep) * (1.0f - (float)since / (float)sweep);   // fast, then slowing
     const float front = at < 0.0f ? -1.0f : at * reach;
-    const uint32_t hot = mix(lane, kLit, 170), faint = mix(lane, kWater, 50 + l.level * 100 / 1000);
+    const uint32_t hot = mix(lane, kLit, 225), faint = mix(lane, kWater, 50 + l.level * 100 / 1000);
     flecks(cv, cx, kPoolY, reach, 0, kEdgeDots, false, kPx, faint);   // how far it goes
     if (l.attack > 0) flecks(cv, cx, kPoolY, begin, 0, kEdgeDots / 2, false, kPx, hot, (float)l.attack / 250.0f);
     // the rings
@@ -135,6 +135,7 @@ void pool(Canvas& cv, int cx, const Layer& l, const HitFaceIn& in, uint32_t lane
         const float pitch = (float)l.tune + (float)l.bend * expf(-msAt(r) / (float)l.time);
         const float gap = kWide - (kWide - kTight) * pitch / 1350.0f;
         r += gap < kClosest ? kClosest : gap;
+        if (k == 0 && r > reach) r = reach;   // the shortest hit still makes one ring
         if (r > reach) break;
         if (r < begin) continue;
         const float thin = l.shape == dr::kLinear ? 1.0f : 1.0f - 0.75f * r / reach;   // how strong the ring is out here

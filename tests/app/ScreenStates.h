@@ -38,7 +38,7 @@ inline const gfx::BackdropShelf& testBackdrops() {
     static const struct { const char* file; core::UnitId id; } kFiles[] = {
         {"fireflies.nbd", core::unit::Fireflies}, {"sandpile.nbd", core::unit::Sandpile}, {"ringing.nbd", core::unit::Ringing},
         {"loom.nbd", core::unit::Loom}, {"constellation.nbd", core::unit::Constellation}, {"tombola.nbd", core::unit::Tombola},
-        {"traffic.nbd", core::unit::Traffic}, {"drum.nbd", core::unit::Drum}};
+        {"traffic.nbd", core::unit::Traffic}, {"drum.nbd", core::unit::Drum}, {"string.nbd", core::unit::String}};
     constexpr int kN = sizeof kFiles / sizeof kFiles[0];
     static_assert(kN <= cap::kBackdrops, "the test shelf holds every world's backdrop");
     static std::vector<uint8_t> bytes[kN];
