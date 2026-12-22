@@ -1887,6 +1887,16 @@ static void testVoiceAdmission(SampleLib* lib) {
         for (int b = 0; b < 600; ++b) { r.run(1); most = std::max(most, pool.inUse()); }   // four steps, their chords and tails with them
         ok(most <= 6, "at the bottom of the ladder the six synth lanes sound one voice each: " + std::to_string(most));
     }
+    {   // lanes wait for room to be worked out again, but the voices behind them on the ladder do not (PR 970: 60 blocks in a row were late)
+        VoicesRig r(lib, [](Project& pj) {
+            makeVoiceStressProject(pj);
+            for (Sound& so : pj.sounds) if (so.engine == core::unit::Prism) so.params[engines::prism::HI_CUT] = engines::prism::kDesc.params[engines::prism::HI_CUT].hi;   // detail to give up first
+        });
+        const int before = r.inst->voicePool().inUse();
+        VoicesRig::load = 1.5f;
+        r.run(30);
+        ok(r.inst->voicePool().inUse() <= before - 8, "30 blocks into an overload voices have gone: " + std::to_string(before) + " to " + std::to_string(r.inst->voicePool().inUse()));
+    }
     {   // a load that follows the voices sounding, as the board's does. The voices a panic takes end one a block; if they still rang when the next
         // panic is judged they would be counted twice, and one spike would take more than it needs
         VoicesRig r(lib, [](Project& pj) {

@@ -358,10 +358,11 @@ void Instrument::syncParts() {
     }
     if (level_ != seenLevel_) { seenLevel_ = level_; ladderMoved = true; }
     // what the ladder has taken from the effects (the shared ones are its last part; the amps belong to their parts). They go at once, ahead of
-    // the lanes' rungs on the way to the governor's level (nextLevel): an effect saves from the block it is gone
+    // the lanes' detail on the way to the governor's level (nextLevel), and so do voices: both save from the block they are gone
     const int goal = governor_.level() > level_ ? governor_.level() : level_;
     if (ladderMoved || goal != seenGoal_) {
         seenGoal_ = goal;
+        ladderMoved = true;   // (the lanes' voices go with them: cap_)
         ActionMask am[kSounds];
         for (int i = 0; i < kSounds; ++i) am[i] = actionsAt(ladder_.steps, ladder_.count, goal, i);
         fx_.setDegrade(actionsAt(ladder_.steps, ladder_.count, goal, kSounds), am);
@@ -389,7 +390,7 @@ void Instrument::syncParts() {
         if (redo) {
             actions_[i] = actionsAt(ladder_.steps, ladder_.count, level_, i);
             const cost::PartDesc dg = cost::degraded(desc_[i], i, ladder_.steps, ladder_.count, level_);
-            cap_[i] = dg.voices;
+            cap_[i] = goal == level_ ? dg.voices : cost::degraded(desc_[i], i, ladder_.steps, ladder_.count, goal).voices;
             shedColour_[i] = dg.colourMask[dg.detail];   // the lane's detail rungs the governor has taken (COLOUR's, then an engine row's)
             shedEngine_[i] = dg.engineMask[dg.detail];
         }
