@@ -27,6 +27,21 @@ Then edit, build, and run the test in the row. An edit to one `.cpp` builds in s
 
 A new engine, effect, World or card also needs something that shows it off: `tools/feature_sets.py check` says so, and `docs/PRESET_STRATEGY.md` says what.
 
+## What it may cost
+
+The limits, and where to read what is left today. `docs/LEDGER.md` holds the numbers and the reasons; the `embedded-perf` skill, how to write to them.
+
+| Budget | Limit | Read it with |
+|---|---|---|
+| Processor, a voice | 1.4 units (u) for an average voice. The board has about 31 u for everything that sounds together: voices, COLOUR on each busy lane, and the effects. (`cost::kVoiceBudget`, which the MIXER warns at, says 33: that is for a 550 MHz clock, and the board runs at 520) | An engine says its own in `cost()`; `arm_check.py` holds it to the emulator. An effect or a sampler voice is a line in `cost/CostTable.h`. `run_tests.py tests/build -R starters` prints every Starter's total |
+| Processor, a block | a row's own count plus 3%, and never over its ceiling (LEDGER, "Kernels" and "Kernel ceilings") | `arm_check.py` |
+| Flash | the floor and the growth a pull request may add (LEDGER, "Regions"). For scale, linked on 2026-12-22: an engine 6 to 11 KB (PRISM 36), a World 3 to 8, an engine's scene 3 to 6 | the FLASH line of `arm_check.py` |
+| Fast memory | `cap::kVoiceBytes` a voice, `cap::kPatchBytes` a sound, `cap::kWorldBytes` a World (`core/Capacity.h`) | the unit's own test fails over it |
+| Screen | the view's row in LEDGER, "Screens", in tiles a frame while playing | `run_tests.py tests/build -R screen_budget` |
+| Places | `cap::kStarters` is full (24 of 24 on 2026-12-22). Every page key has its pages, three faces at most by preference (`cap::kFacesPerKey`) | the build, `views`, `keymap` |
+
+Over a limit, make it cheaper first. Raising one is a file in `docs/manifest/` with the reason, and a kernel ceiling is the integrator's to raise.
+
 ## A saved setting
 
 Projects from every released version must still open, so a new field goes last and an old file reads as its default.
