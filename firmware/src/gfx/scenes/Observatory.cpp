@@ -1,14 +1,16 @@
-// FM's scene: an observatory at night. In the round window a moon goes round its planet, pulled in and out as it goes: one thing turning another.
-//   RATIO     how many times the moon is pulled out on its way round: a whole number closes the path, any other weaves it
-//   FINE      off that number a little: the path misses itself
-//   INDEX     how far it is pulled
-//   FEEDBACK  which way the lobes lean
-//   VEL IDX   the dotted path is a soft hit's: the rounder, the more a hard one adds
-//   IDX DECAY the candle: how long until the moon goes in a plain circle
+// FM's scene: a clear night over the desert. In the open sky a moon goes round its planet, pulled in and out as it goes: one thing turning another.
+// Its whole way stands there as a flower of light.
+//   RATIO     how many petals: a whole number closes the flower, any other weaves it
+//   FINE      off that number a little: the second and third time round miss the first
+//   INDEX     how deep the petals are
+//   FEEDBACK  which way they lean
+//   VEL IDX   the pale flower inside is a soft hit's: the rounder, the more a hard one adds
+//   IDX DECAY the moon's tail: how long until it goes in a plain circle
 //   TUNE      the planet: low is big
-//   ATTACK, DECAY, SUSTAIN, RELEASE   the constellation in the tall window, read from the left, each star's companion going round with its time
-//   CHORD     the planets on the desk, a note each, the higher the higher
-// A hit starts the moon from the top, where it waits when no note sounds; the planets are lit as loud as the note is, the candle as long as the index lasts.
+//   ATTACK, DECAY, SUSTAIN, RELEASE   the constellation, read from the left, each star's companion going round with its time
+//   CHORD     the planets that have risen over the mesas, a note each, the higher the higher
+// A hit starts the moon from the top, where it waits when no note sounds, and lights the flower for as long as the index lasts; the planets are lit as
+// loud as the note is. A cat on the sand follows the moon. The place and its figures are painted by tools/art/observatory.py.
 #include "engines/Fm.h"
 #include "gfx/scenes/Envelope.h"
 #include "gfx/scenes/Scene.h"
@@ -20,13 +22,16 @@ namespace {
 
 namespace f = engines::fm;
 
-// Where tools/art/observatory.py paints the round window, the tall one's foot and the desk, in page pixels.
-constexpr int kX = 290, kY = 260, kDesk = 411, kSkyX = 546, kSkyTop = 138, kSkyFoot = 258;
-constexpr float kOrbit = 90.0f, kPull = 50.0f, kRoundMs = 1500.0f, kTurn = 2.0f * kPi;
-constexpr int kMostDots = 460, kSoftDots = 64, kTail = 5;
-constexpr uint32_t kStar = 0xd8dcf0, kDim = 0x5a6a9c, kSoft = 0xa4b0dc, kNight = 0x101830, kBrass = 0xb08a48, kBrassDark = 0x4a3420, kWax = 0xe8dcc0, kFlame = 0xffc860;
+constexpr int kX = 390, kY = 246, kGround = 408, kSkyX = 604, kSkyTop = 120, kSkyFoot = 300, kCatX = 213, kCatY = 417;
+constexpr float kOrbit = 112.0f, kPull = 62.0f, kRoundMs = 1500.0f, kTurn = 2.0f * kPi;
+constexpr int kRounds = 3, kMostDots = 300 * kRounds, kSoftDots = 54, kTail = 12;
+constexpr uint32_t kStar = 0xf4ecf4, kSoft = 0x9ca4d4, kNight = 0x18204c;
+struct Globe { Figure f; float r; };   // the planet painted in three sizes, and its radius in page pixels
+constexpr Globe kGlobes[] = {{{5, 7, 87, 51}, 72.0f}, {{92, 9, 57, 35}, 48.0f}, {{149, 11, 36, 23}, 30.0f}};
+constexpr Figure kMoon = {192, 6, 17, 17}, kStars[] = {{216, 6, 13, 13}, {234, 8, 9, 9}}, kCat = {8, 66, 15, 13};
+constexpr int kCatStep = 18;   // from one of the cat's looks to the next: ahead, right, up
 
-struct Orbit { float ratio, pull, lean; };
+struct Orbit { float ratio, pull, lean, from; };   // `from`: how far the whole of it is turned, radians
 
 float radius(const Orbit& o, float turn, float pull) {   // `turn`: radians from the top
     const float p = o.ratio * turn;
@@ -34,102 +39,96 @@ float radius(const Orbit& o, float turn, float pull) {   // `turn`: radians from
 }
 void at(const Orbit& o, float turn, float pull, int& x, int& y) {
     const float r = radius(o, turn, pull);
-    x = kX + nearest(r * sinf(turn));
-    y = kY - nearest(r * cosf(turn));
+    x = kX + nearest(r * sinf(turn + o.from));
+    y = kY - nearest(r * cosf(turn + o.from));
 }
 
-void star(Canvas& cv, int x, int y, float companion, uint32_t c) {
-    cv.fill(x - 1, y - 7, kPx, 15, c);
-    cv.fill(x - 7, y - 1, 15, kPx, c);
-    cv.fill(x - 4, y - 4, 9, 9, c);
-    cv.fill(x + nearest(13.0f * cosf(companion)) - 1, y + nearest(13.0f * sinf(companion)) - 1, kPx, kPx, kStar);
+// Its way, a dot every two art pixels: once round if that closes it, else three times, each fainter. The first time round lies on top.
+void flower(Canvas& cv, const Orbit& o, bool closed, uint32_t lane) {
+    float t = closed ? 0.0f : kTurn;
+    for (int i = 0; i < kMostDots; ++i) {
+        if (t >= kTurn * (float)kRounds) t = 0.0f, closed = true;
+        if (closed && t >= kTurn) return;
+        const int size = t < kTurn ? 2 * kPx : kPx;
+        const uint32_t c = t < kTurn ? lane : mix(lane, kNight, t < 2.0f * kTurn ? 170 : 110);
+        int x, y;
+        at(o, t, o.pull, x, y);
+        cv.fill(x - size / 2, y - size / 2, size, size, c);
+        const float r = radius(o, t, o.pull), p = o.ratio * t, slope = o.pull * o.ratio * (1.0f - o.lean * sinf(p)) * sinf(p + o.lean * cosf(p));
+        t += 6.0f / sqrtf(r * r + slope * slope);
+    }
 }
 
-void planet(Canvas& cv, int x, int y, float r, uint32_t lane, float loud) {
-    const uint32_t c = mix(mix(lane, kStar, 170), lane, nearest(255.0f * loud));
-    round(cv, x, y, r, r, mix(c, kNight, 140));
-    round(cv, x - nearest(r * 0.12f), y - nearest(r * 0.12f), r * 0.86f, r * 0.86f, c);
-    round(cv, x - nearest(r * 0.35f), y - nearest(r * 0.4f), r * 0.34f, r * 0.26f, mix(c, kStar, 140));
+void centred(Canvas& cv, const Backdrop& cast, const Figure& f, int x, int y, uint32_t lane, uint32_t lit, int size) {
+    cv.figure(x - (f.w * kPx * size >> 9), y - (f.h * kPx * size >> 9), f.w, f.h, cast, f.x, f.y, lane, lit, 0, 255, 0, 0, size);
+}
+
+void globe(Canvas& cv, const Backdrop& cast, int x, int y, float r, uint32_t c, uint32_t lit) {
+    const Globe& g = r > 50.0f ? kGlobes[0] : r > 31.0f ? kGlobes[1] : kGlobes[2];
+    const int size = nearest(256.0f * r / g.r);
+    centred(cv, cast, g.f, x, y, c, lit, size);
+}
+
+void star(Canvas& cv, const Backdrop& cast, int x, int y, float companion, uint32_t lane, uint32_t lit) {
+    centred(cv, cast, kStars[0], x, y, lane, lit, 256);
+    centred(cv, cast, kStars[1], x + nearest(30.0f * cosf(companion)), y + nearest(30.0f * sinf(companion)), lane, lit, 128);
 }
 
 }  // namespace
 
 void observatory(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
+    if (!in.cast) return;
+    const Backdrop& cast = *in.cast;
     const int16_t* v = in.v;
     const bool on = in.sounding && in.ageMs < 60000u;
-    const float age = on ? (float)in.ageMs : 0.0f;
+    const float age = on ? (float)in.ageMs : 0.0f, idxMs = (float)v[f::IDX_DECAY];
     const Envelope env{v[f::ATTACK], v[f::DECAY], v[f::SUSTAIN], v[f::RELEASE]};
-    const float idx = on ? seenFall(age, (float)v[f::IDX_DECAY]) : 0.0f;   // how much of the index is left
-    const float loud = on ? env.at(age) : 0.0f;
-    // the paths: how far it is pulled shrinks with the ratio, so that many lobes stay lobes
+    const float idx = on ? floorf(5.0f * seenFall(age, idxMs) + 0.7f) * 0.2f : 0.0f;   // in fifths: the flower is sent again only at a step
+    const float loud = on ? floorf(4.0f * env.at(age) + 0.5f) * 0.25f : 0.0f;
+    const Turn turn{in.turnMs, in.turnWay};
+    const uint32_t lit = mix(lane, kStar, 110);
+    // the flowers: how deep the petals are shrinks with their number, so that many of them stay petals
     const float ratio = f::ratioOf(v[f::RATIO]);
     Orbit o;
     o.ratio = ratio * exp2f((float)v[f::FINE] * (1.0f / 120.0f));
-    o.pull = kPull * (float)v[f::INDEX] * 0.001f / (1.0f + 0.2f * ratio);
+    o.pull = kPull * (float)v[f::INDEX] * 0.001f / (1.0f + 0.1f * ratio);
     o.lean = (float)v[f::FEEDBACK] * 0.0012f;
+    o.from = 0.1f * turn.spring();
     const float soft = o.pull * (1.0f - (float)v[f::VEL_IDX] * 0.001f);
-    for (int i = 0; i < kSoftDots; ++i) {
-        int x, y;
-        at(o, kTurn * (float)i / (float)kSoftDots, soft, x, y);
-        cv.fill(x - 1, y - 1, kPx, kPx, kSoft);
+    for (int i = 0; i < kSoftDots; ++i) {   // a third in from the hard one's
+        const float t = kTurn * (float)i / (float)kSoftDots, r = 0.66f * radius(o, t, soft);
+        cv.fill(kX + nearest(r * sinf(t + o.from)) - 2, kY - nearest(r * cosf(t + o.from)) - 2, 2 * kPx, 2 * kPx, kSoft);
     }
-    const bool closed = v[f::FINE] == 0 && ratio == floorf(ratio);
-    const float turns = closed ? kTurn : 2.0f * kTurn;
-    const uint32_t path = mix(lane, kNight, 200), second = mix(lane, kNight, 120);
-    float t = 0.0f;
-    for (int i = 0; i < kMostDots && t < turns; ++i) {   // a dot every art pixel of the way
-        const float r = radius(o, t, o.pull), slope = o.pull * o.ratio * (1.0f + o.lean) * sinf(o.ratio * t);
-        cv.fill(kX + nearest(r * sinf(t)) - 1, kY - nearest(r * cosf(t)) - 1, kPx, kPx, t < kTurn ? path : second);
-        t += 3.6f / sqrtf(r * r + slope * slope);
-    }
-    planet(cv, kX, kY, 42.0f - 32.0f * (float)v[f::TUNE] / 1350.0f, lane, loud);
+    flower(cv, o, v[f::FINE] == 0 && ratio == floorf(ratio), mix(kStar, lane, nearest(150.0f * idx)));
+    globe(cv, cast, kX, kY, (54.0f - 32.0f * (float)v[f::TUNE] / 1350.0f) * (1.0f + 0.12f * turn.spring()), mix(lit, lane, nearest(200.0f * loud)), kStar);
     // the moon, with where it has just been behind it
-    for (int k = on ? kTail : 0; k >= 0; --k) {
-        const float then = age - 45.0f * (float)k;
-        if (then < 0.0f) continue;
-        int x, y;
-        at(o, kTurn * then / kRoundMs, on ? o.pull * expf(-kDb60 * then / (float)v[f::IDX_DECAY]) : o.pull, x, y);
-        const float r = k == 0 ? 9.0f : 5.0f - 0.6f * (float)k;
-        round(cv, x, y, r, r, k == 0 ? mix(lane, kStar, 110) : mix(lane, kNight, 200 - 25 * k));
+    int mx = 0, my = 0;
+    const float behind = 4.0f + 7.0f * root4(idxMs);
+    for (int k = kTail; k >= 0; --k) {
+        const float then = age - behind * (float)k;
+        at(o, kTurn * then / kRoundMs, on && then > 0.0f ? o.pull * expf(-kDb60 * then / idxMs) : o.pull, mx, my);
+        const int size = 2 * kPx + (kTail - k) * 9 / kTail;
+        if (k) cv.fill(mx - size / 2, my - size / 2, size, size, mix(kStar, lane, 230 - 17 * k), 255 - 14 * k);
     }
+    centred(cv, cast, kMoon, mx, my, lane, lit, 256);
     // the constellation: up to the top, down to SUSTAIN, along it, and out
     {
-        const EnvelopeLine sky(env, kSkyX, kSkyTop, kSkyFoot, 10.5f, 27);
-        sky.draw(cv, 2, kDim);
-        const uint32_t c = mix(lane, kStar, 190);
-        star(cv, sky.x[1], sky.y[1], 4.0f * scenes::turns(sky.ms[0]), c);
-        star(cv, sky.x[2], sky.y[2], 4.0f * scenes::turns(sky.ms[1]), c);
-        star(cv, sky.x[4], sky.y[4], 4.0f * scenes::turns(sky.ms[2]), c);
-        cv.fill(sky.x[0] - 3, sky.y[0] - 3, 6, 6, c);
-        cv.fill(sky.x[3] - 3, sky.y[3] - 3, 6, 6, c);
+        const EnvelopeLine sky(env, kSkyX, kSkyTop, kSkyFoot, 8.2f, 24);
+        sky.draw(cv, kPx, mix(lane, kNight, 190));
+        for (int k = 0; k < 3; ++k) star(cv, cast, sky.x[k == 2 ? 4 : k + 1], sky.y[k == 2 ? 4 : k + 1], 4.0f * scenes::turns(sky.ms[k]), lane, kStar);   // count-ok: a star for each time
+        for (int k = 0; k < 4; k += 3) centred(cv, cast, kStars[1], sky.x[k], sky.y[k], lane, kStar, 256);   // count-ok: where it starts, and where SUSTAIN ends
         int x, y;
-        if (on && sky.head(age, x, y)) round(cv, x, y, 8.0f, 8.0f, mix(lane, kStar, 110));   // where the note is in it
+        if (on && sky.head(age, x, y)) round(cv, x, y, 10.0f, 10.0f, kStar);   // where the note is in it
     }
-    // the candle
-    {
-        const float ms = (float)v[f::IDX_DECAY];
-        const int x = 486, h = 9 + nearest(9.0f * root4(ms)), top = kDesk - 6 - h;
-        cv.fill(x - 15, kDesk - 6, 33, 6, kBrass);
-        cv.fill(x - 6, top, 15, h, kWax);
-        cv.fill(x + 6, top, kPx, h, 0xa89878);
-        cv.fill(x, top - 6, kPx, 6, kBrassDark);
-        const int lean = nearest(9.0f * sinf(4.0f * scenes::turns(ms))), rise = nearest(6.0f * cosf(4.0f * scenes::turns(ms)));   // its smoke, wound on by a longer time
-        cv.fill(x + lean / 2, top - 27, kPx, 9, kDim);
-        cv.fill(x + lean, top - 39 + rise, kPx, 9, kDim);
-        const float r = 4.0f + 5.0f * idx;
-        round(cv, x + 1, top - 9, r * 0.7f, r, mix(kFlame, kBrassDark, 90 + nearest(165.0f * idx)));
-    }
-    // the chord
+    // the chord, risen over the mesas
     {
         int n = 0;
         const int8_t* semis = f::chordNotes(v[f::CHORD], &n);
-        cv.fill(552, kDesk - 6, 66 * n - 24, 6, kBrass);
-        for (int i = 0; i < n; ++i) {
-            const int x = 573 + 66 * i, y = kDesk - 36 - 3 * semis[i];
-            cv.fill(x - 1, y, kPx, kDesk - y - 6, kBrass);
-            planet(cv, x, y, 16.0f - 0.36f * (float)semis[i], lane, loud);
-        }
+        for (int i = 0; i < n; ++i) globe(cv, cast, 636 + 78 * i, kGround - 24 - 4 * semis[i], 22.0f - 0.5f * (float)semis[i], mix(lit, lane, nearest(200.0f * loud)), kStar);
     }
+    // the cat, looking where the moon is
+    const int look = my < kY - 60 ? 2 : mx > kX ? 1 : 0;
+    cv.figure(kCatX, kCatY - kCat.h * 2 * kPx, kCat.w, kCat.h, cast, kCat.x + look * kCatStep, kCat.y, lane, lit, 0, 255, 0, 0, 512);
 }
 
 }  // namespace scenes

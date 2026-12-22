@@ -595,6 +595,15 @@ inline const ScreenStateList& screenStates() {
          }},
         {"picker-file", [](Rig& r) { r.card(); r.folder(4, 2); r.pick(4, 12); r.key(Key::PartK); }},
         // C07: BROWSE's ENGINE knob turned left past ALL lists KITS; the third one swapped in while stopped (on at once: its row says ON)
+        // SOUNDS' field: a walk with BRIGHT and LENGTH, each sound heard, the lane's own left behind; and a sound found on ENGINE's short list
+        {"browse-trial", [](Rig& r) {
+             const auto go = [&r](int knob, int n) { for (int k = 0; k < (n < 0 ? -n : n); ++k) r.ui->turn(knob, n < 0 ? -1 : 1); r.sv.now += 400; r.ui->tick(); };
+             for (const int lane : {5, 0}) { r.ui->layerDown(lane); r.ui->layerUp(lane); r.key(Key::PartK); go(1, -30); go(6, lane ? 12 : 5); go(7, lane ? 6 : -4); r.key(Key::Ok); }
+             r.play(400); r.key(Key::PartK); go(1, -30);
+             go(6, 6); go(7, 7); go(6, 5); go(7, -8); go(6, 5);
+             r.sv.now += 90;   // (its ring is on the way out)
+         }},
+        {"browse-engine", [](Rig& r) { r.key(Key::PartK); r.ui->turn(1, -30); r.ui->turn(0, 3); r.key(Key::Down); }},
         {"browse-alts", [](Rig& r) { r.alternates("S01", 2, Role::Perc, {907, 908, 914, 915}); r.key(Key::Down); r.key(Key::Ok); }},
         {"project-name", [](Rig& r) { snprintf(r.pj->name, sizeof r.pj->name, "PORCH LIGHT"); r.key(Key::File); while (r.ui->slot() != 2) r.ui->turn(4, r.ui->slot() < 2 ? 1 : -1); r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); r.ui->turn(0, 6); }},   // the loaded song's row: its name being typed
         {"browse-none", [](Rig& r) { r.key(Key::PartK); r.ui->turn(0, -1); }},   // a project with no kit has no ALTERNATES: the page says so
@@ -863,7 +872,7 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
     fb.assign((size_t)gfx::kWidth * gfx::kHeight, 0);
     Rig r;
     setup(r);
-    if (name.rfind("picker", 0) != 0 && name != "tracker_toast" && name != "play_lit" && name != "colour_hit" && name != "mix_duck" && name != "fx-delay-echo" && name.rfind("prism", 0) != 0 && name.rfind("_body_play") == std::string::npos) r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; HOME lit reads its hits' ages; the picker's are part of the picture, PRISM's and the struck engines' faces read a note's age)
+    if (name.rfind("picker", 0) != 0 && name != "tracker_toast" && name != "play_lit" && name != "colour_hit" && name != "mix_duck" && name != "browse-trial" && name != "fx-delay-echo" && name.rfind("prism", 0) != 0 && name.rfind("_body_play") == std::string::npos) r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; HOME lit reads its hits' ages; the picker's are part of the picture, PRISM's and the struck engines' faces read a note's age)
     if (name == "toast") r.ui->say(Toast::LaneMuted, 1);
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();

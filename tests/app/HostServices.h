@@ -204,6 +204,28 @@ class HostServices : public app::Services {
         return exportResult == app::EXPORT_RUNNING;
     }
     void exportCancel() override { ++exportCancels; }
+    // the card's kits (off until a test gives the bank its memory: the screens of record have none)
+    app::KitBank kitBank;
+    bool kitWriteFails = false;
+    int kitWrites = 0, kitDeletes = 0;
+    void withKits() { kitBank.init(new app::Kit[cap::kKitBank], cap::kKitBank); hasKits = true; }
+    bool hasKits = false;
+    const app::KitBank* kits() const override { return hasKits ? &kitBank : nullptr; }
+    app::KitKept keepKit(const app::Kit& k, int& at) override {
+        const int has = kitBank.find(k.name);
+        if (has >= 0 && !kitBank.own(has)) return app::KitKept::Taken;
+        if (has < 0 && kitBank.count() >= cap::kKitBank) return app::KitKept::Full;
+        if (kitWriteFails || pulled) return app::KitKept::Failed;
+        ++kitWrites;
+        at = kitBank.put(k);
+        return app::KitKept::Kept;
+    }
+    bool dropKit(int at) override {
+        if (!kitBank.own(at) || kitWriteFails || pulled) return false;
+        ++kitDeletes;
+        kitBank.remove(at);
+        return true;
+    }
     bool deleteSlot(int slot) override {
         if (deleteFails || pulled) return false;
         card[slot].clear();

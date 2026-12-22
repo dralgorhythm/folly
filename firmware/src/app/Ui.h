@@ -191,6 +191,9 @@ class Ui : public Panel, public ViewSource {
     int deleteAsked() const { return deleteAsked_; }   // the slot CLEAR is asking about, -1: none
     int browseCat() const override { return browseMode_.cat(); }
     void browseReselect(int id) override { browseMode_.show(id); }
+    const BrowseMode& browse() const { return browseMode_; }
+    uint32_t heardAgeMs() const { return clock_.nowMs() - browseMode_.heardAt(); }       // since SOUNDS put a sound on trial
+    int trying() const { return trying_; }                                             // the lane that plays a sound of SOUNDS on trial (-1: none)
     int browseIdx() const { return browseMode_.idx(); }
     int browseLoaded(int part) const { return undo_.beside.loaded[part]; }
     bool browseOn(int part, int id) const {   // the part plays preset `id` as the shelf has it (a kit may have started from it and changed it)
@@ -199,7 +202,7 @@ class Ui : public Panel, public ViewSource {
     }
     bool browseKits() const { return browseMode_.kits(); }                             // BROWSE lists KITS
     const char* browseKitName(int row) const { return browseMode_.kitName(row); }
-    bool browseKitOnCard(int row) const { return browseMode_.kitOnCard(row); }
+    const char* browseKitSub(int row) const { return browseMode_.kitSub(row); }       // its second line: whose kit it is, or KEEP AS KIT
     int browseKitOn() const { return browseMode_.kitOn(); }                             // the KITS row last swapped in (-1: none)
     bool browseKitWaiting() const { return browseMode_.kitWaiting(); }                 // ... and it has not landed yet
     bool browseAlts() const { return browseMode_.alts(); }                             // BROWSE lists the lane's ALTERNATES (role scroll)
@@ -274,6 +277,7 @@ class Ui : public Panel, public ViewSource {
     struct Chase { float at = 0.0f, speed = 0.0f; uint32_t ms = 0; int32_t page = -1; bool on = false; };
     void chase(UiFrameState& f) const;
     mutable Chase chase_;
+    struct Past { uint32_t at[UiFrameState::kPast] = {}; int8_t lane = -1; } past_;   // UiFrameState::past: when, and whose
     uint32_t runMs_ = 0, runSeen_ = 0, soundedAt_ = 0;   // UiFrameState::runMs, the last tick that added to it, and the last a voice sounded at
     uint32_t turnAt_ = 0;
     // SHIFT held alone for kShiftMapMs draws the panel map (C2, control clarity); a key, knob or lane key while it is held was a SHIFT + gesture: no map
