@@ -1900,6 +1900,8 @@ static void testFx() {
         ok(r.labels(0) == "SLOT A,A MODEL,A CHARACTER,SLOT B" && r.label(6) == "PUNCH MODEL", "SLOTS row: " + r.labels(0) + " / " + r.label(6));
         r.turn(0, 1);
         ok(r.pj->fx.slots[0] == SLOT_REVERB && r.pj->fx.slots[1] == SLOT_DELAY, "slot A to REVERB: slot B takes the delay");
+        ok(fxViewName(SLOT_DELAY)[0] != fxViewName(SLOT_REVERB)[0] && fxViewName(SLOT_CHORUS)[0] != fxViewName(SLOT_REVERB)[0] && fxViewName(SLOT_CHORUS)[0] != fxViewName(SLOT_DELAY)[0],
+           "no two effects share a first letter: MIX names a lane's sends by it");
         r.turn(3, 2);   // (B passes REVERB, which A holds: they swap back, then B goes on to the chorus)
         ok(r.pj->fx.slots[0] == SLOT_DELAY && r.pj->fx.slots[1] == SLOT_CHORUS && r.label(4) == "" && r.label(5) == "", "slot B to CHORUS: no MODEL or CHARACTER (one model)");
         r.fxDesk();
