@@ -337,6 +337,7 @@ class Ui : public Panel, public ViewSource {
     LearnedList learned_;
     KnobRef learnKnob_;
     Str<16> learnName_;
+    void writeLearned();
     bool learnedDue_ = false;   // the list changed: written once stopped
     bool learnTurn(const Bind& bd, int d, const char* name);
     bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller
