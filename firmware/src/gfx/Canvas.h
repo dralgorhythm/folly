@@ -102,6 +102,7 @@ class Canvas {
     Cmd* push(Op op);
     void* payload(Cmd* c, size_t n);
     void rasterText(const Cmd& c, uint16_t* strip, int base, int y0, int y1, int cx0, int cx1) const;
+    static uint32_t pieceOf(const Cmd& c, int x0, int x1, int& top, int& bot);   // columns [x0, x1) of a curve: their hash, and the rows they reach
     static bool textInk(const Cmd& c, int& x0, int& x1);   // the columns a text command's glyphs cover
 
     uint8_t* arena_;
