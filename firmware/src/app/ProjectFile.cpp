@@ -267,6 +267,7 @@ void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
         o.u16(l.depth);
     }
     o.u8(s.role);   // (appended: an older file's sounds play NONE)
+    o.u16(s.trim);  // (appended: an older file's sounds have their loudness match inside LEVEL)
 }
 void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
     const uint8_t ch = s.midiCh, note = s.midiNote;   // makeProject's channel map stays unless the file says otherwise
@@ -293,6 +294,7 @@ void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
         r.skip();
     }
     const int role = c.u8(0);
+    s.trim = c.i16(0);
     s.role = isSoundRole((uint8_t)role) ? (uint8_t)role : 0;   // (a newer file's role this build lacks reads as NONE)
 }
 
