@@ -568,6 +568,9 @@ SliceMap* sliceMapFor(Project& pj, int sample);              // ... a map for it
 const LoopFit* findLoopFit(const Project& pj, int sample, int wantS, int wantE, int algo, int search, int fadeKey);
 LoopFit* loopFitFor(Project& pj);                            // an entry to fill: a free one, or one no sampler sound asks for (nullptr: all in use)
 void samplesUsed(const Project& pj, bool* used, int count);  // every sample a sound (core::playsSample) or a step's sample lock names: used[i] for i < count
+// A sampler lane whose sample was just picked and is still on its way plays the one it had (SampleItem::standIn). lastHad: what each lane last had in
+// memory, + 1 (0: nothing in this song)
+void keepLanesSounding(const Project& pj, SampleLib& lib, int16_t lastHad[cap::kLanes]);
 void remapSamples(Project& pj, const int16_t* map, int count);   // every sample reference through map[old] (an entry < 0 leaves it)
 
 // ---- sends and levels, by sound

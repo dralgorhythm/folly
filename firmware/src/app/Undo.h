@@ -99,6 +99,7 @@ public:
     void name(const char* what, bool wide = false, Kind kind = Kind::Edit, int slot = 0) {
         tag_.name.clear();
         tag_.name.add(what);
+        if (with_.c_str()[0]) tag_.name.add(" + ").add(with_.c_str());
         tag_.kind = kind;
         tag_.slot = (uint8_t)slot;
         wide_ = wide_ || wide;
@@ -292,6 +293,7 @@ private:
         tag_.kit = tp_.songKit.epoch();
         tag_.opened = ++opens_;
         tag_.from = tag_.landed = seenLanded_;
+        with_.clear();
         run_ = run;
         own_ = true;
         wide_ = false;
@@ -306,6 +308,7 @@ private:
         seenLanded_ = seenLanded_ + n;
         if (landsBare_) tag_.kit = kNoKit;   // (it landed with the song's kit: what it did to the sounds is not told from the kit)
         landsBare_ = false;
+        tag_.landed = seenLanded_;
         if (n == 1) tag_.name = landing_;   // (count-ok: one)
         else tag_.name.num((int)n).add(" CHANGES ON THE LINE");
         wide_ = landingWide_;
@@ -379,6 +382,11 @@ private:
             seenAt_ = stamp();
             far_ = (cardsOn_ | cardGrounds()) & ~(1u << ground_);
             if (own_) {
+                if (tag_.landed != seenLanded_ && tag_.name.c_str()[0] && strcmp(tag_.name.c_str(), landing_.c_str())) {   // a mute or a card landed inside a turn: UNDO takes both back, so it says both
+                    if (!with_.c_str()[0]) tag_.name.add(" + ").add(landing_.c_str());
+                    with_ = landing_;
+                    if (j_.open()) j_.undoTag().name = tag_.name;
+                }
                 tag_.landed = seenLanded_;
                 if (j_.open()) j_.undoTag().landed = seenLanded_;
             }
@@ -532,7 +540,7 @@ private:
     EngineControl& engine_;
     Journal j_;
     Tag tag_;                          // the gesture's, given to the journal when a change of it is found
-    Str<cap::kUndoName> landing_;
+    Str<cap::kUndoName> landing_, with_;   // (with_: what landed inside the gesture going on, named with it)
     bool landingWide_ = false;
     bool own_ = false;                 // what is found is the open gesture's (false: it follows from the last one)
     bool wide_ = false, restDue_ = false, lateLook_ = false;

@@ -8,7 +8,8 @@
 #include "app/Model.h"
 
 // A 32-bit fingerprint of what the player made in a project: equal marks, nothing changed between them. The panel asks it "has this song been
-// edited since it was loaded or saved" (Ui::edited). Left out: what the device works out by itself (idle, ampHeld, the loop fits). About 150 KB read out of
+// edited since it was loaded or saved" (Ui::edited). Left out: what the device works out by itself (idle, ampHeld, the loop fits), and a phrase of the
+// library's that no lane plays (Another Drummer brings its phrases into the song and leaves them there when it lifts). About 150 KB read out of
 // SDRAM: on a key press, never on a tick that changes nothing. Main loop only.
 namespace app {
 
@@ -29,7 +30,10 @@ inline uint32_t projectMark(const v10::Project& pj) {
     const uint8_t* b = (const uint8_t*)&pj;
     uint32_t h = markBytes(0x811c9dc5u, b, offsetof(P, idle));
     h = markBytes(h, b + offsetof(P, sounds), offsetof(P, loops) - offsetof(P, sounds));
-    return markBytes(h, b + offsetof(P, phrases), sizeof(P) - offsetof(P, phrases));
+    for (const v10::Phrase& p : pj.phrases)
+        if (isOwnPhrase(p.id) || (p.id && phraseInUse(pj, p.id))) h = markBytes(h, &p, sizeof(p));
+    constexpr size_t kAfter = offsetof(P, phrases) + sizeof(P::phrases);
+    return markBytes(h, b + kAfter, sizeof(P) - kAfter);
 }
 
 }  // namespace app

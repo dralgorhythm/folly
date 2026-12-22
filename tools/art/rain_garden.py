@@ -1,64 +1,63 @@
 #!/usr/bin/env python3
-"""DRUM's backdrop painter: a rain garden after a shower, two stone basins under bamboo spouts. python3 rain_garden.py OUT.png [CAST.png]
-The basins and the spouts' lips sit where gfx/scenes/RainGarden.cpp draws (kPoolX, kPoolY, kRx, kSquash, kSpoutY), in art px (screen / 3)."""
+"""DRUM's backdrop painter: a garden in the rain, early, two ponds under great trees and a stone lantern still lit between them.
+python3 rain_garden.py OUT.png [CAST.png]
+The ponds sit where gfx/scenes/RainGarden.cpp draws (kPoolX, kPoolY, kRx, kSquash), in art px (screen / 3); the leaves the drops hang from are its own."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *
-INK, WALL, WALL2, MOSS0, MOSS1, MOSS2, MOSS3, WAT, WAT2, ST0, ST1, ST2, ST3, BAM0, BAM1, LEAF = range(16)
-PAL = [0x0c1512, 0x14231d, 0x1d3429, 0x274534, 0x35593c, 0x4c7444, 0x74964c, 0x1a3640, 0x234754, 0x3c4540, 0x5f6a60, 0x8a9384, 0xbcc0a8, 0x6f6a32, 0xb8a452, 0xc05a34]
-CX, CY, RX, RY = (85, 235), 112, 60, 25   # the water; the rim is outside it
+from cast import *; import pets
+CAN0, CAN1, FAR0, FAR1, FAR2, MIST, HAZE, MOSS0, MOSS1, MOSS2, MOSS3, WAT, WAT2, ST0, ST1, LAMP = range(16)
+PAL = [0x0e1c20, 0x16302e, 0x244a48, 0x3c6a64, 0x5c8c80, 0x9cc4ac, 0x7caa98, 0x1c3a2c, 0x2c5638, 0x447446, 0x74a058, 0x163644, 0x28586a, 0x4c5a58, 0x8a9c92, 0xffcf80]
+CX, CY, RX, RY = (85, 235), 112, 60, 25   # the water
 def paint():
-    p = Pic(PAL); X = np.arange(W); p.a[:] = WALL
-    # the hedge behind: rows of leaf clumps, darker upward so the page's label and capsules read
-    R = rng(4)
-    for row, (y, c) in enumerate(((34, WALL2), (46, WALL2), (57, MOSS0), (66, MOSS0))):
-        for x in range(-4, W + 8, 11):
-            x0 = x + int(R.integers(-3, 4)) + 5 * (row % 2); y0 = y + int(R.integers(-3, 4)); r = int(R.integers(6, 10))
-            e = p.ell(x0, y0, r, r * .7); p.m(e, c); p.m(p.edge(e, -1, 0) & (p.xx < x0 + 2), MOSS0 if c == WALL2 else MOSS1)
-    # the ground: moss in soft mounds, lit from the top left
-    g = p.ridge(74 + wobble(W, 2.5, 8, 5)); p.m(g, MOSS1); p.m(p.edge(g, -1, 0), MOSS2)
-    for (x, y, rx, ry) in ((22, 92, 34, 9), (160, 88, 38, 9), (300, 94, 34, 9), (160, 126, 20, 9), (4, 134, 22, 9), (316, 134, 22, 9)):
+    p = Pic(PAL); X = np.arange(W); p.a[:] = CAN1; R = rng(11)
+    # the light comes through the mist low between the trunks, and is gone in the crowns
+    for y0, c in ((30, FAR0), (38, FAR1), (47, FAR2), (57, HAZE), (66, MIST)):
+        for k, lv in enumerate((1, 2, 3)): p.dither((p.yy >= y0 + 2 * k) & (p.yy < y0 + 2 * k + 2), c, lv)
+        p.m(p.yy >= y0 + 6, c)
+    # three depths of trees, each darker and nearer
+    for seed, n, c, w0, foot in ((3, 13, HAZE, 3, 80), (5, 10, FAR2, 4, 82), (9, 7, FAR1, 6, 84)):
+        G = rng(seed)
+        for i in range(n):
+            x = int((i + .2 + .6 * G.random()) * W / n); w = w0 + int(G.integers(0, 3))
+            if c == FAR1 and 140 < x < 184: continue   # the lantern's clearing
+            p.m(p.poly([(x - w // 2, 0), (x + w - w // 2, 0), (x + w - w // 2 + 1, foot - 5), (x + w, foot), (x - w // 2 - 2, foot), (x - w // 2 - 1, foot - 5)]), c)
+            for q in range(3): y = 34 + int(G.integers(0, 26)); L = int(G.integers(6, 15)); s = 1 if G.random() < .5 else -1; p.m(p.poly([(x, y), (x + s * L, y + 3), (x + s * L * .5, y + 4), (x, y + 2)]), c)
+    # the crowns: clumps hanging in from above, the nearest nearly black
+    for c, y0, r0, n, seed in ((FAR0, 30, 9, 40, 1), (CAN1, 24, 10, 38, 2), (CAN0, 15, 11, 34, 6)):
+        G = rng(seed)
+        for i in range(n):
+            x = i * W / (n - 1); d = abs(x - 160) / 160; y = y0 + 9 * d * d + G.integers(-3, 4); r = r0 + G.integers(-3, 3); p.m(p.ell(x, y, r * 1.3, r * .75), c)
+        p.rect(0, 0, W, y0 - 3, c)
+    # the ground: moss, dark at the back, a lit bank behind each pond, dark again toward you
+    g = p.ridge(80 + wobble(W, 2.2, 8, 5)); p.m(g, MOSS1); p.m(p.edge(g, -1, 0), MOSS2)
+    for (x, y, rx, ry) in ((22, 90, 38, 8), (160, 89, 34, 8), (300, 91, 38, 8), (160, 128, 22, 8)):
         e = p.ell(x, y, rx, ry); p.m(e, MOSS2); p.m(p.ell(x + 2, y + 3, rx - 1, ry - 1), MOSS1); p.m(p.edge(e, -1, 0) & (p.xx < x + rx // 3), MOSS3)
-    p.dither((p.yy >= 142) & (p.yy < 148), MOSS0, 2); p.m(p.yy >= 148, MOSS0); p.dither((p.yy >= 160) & (p.yy < 166), WALL2, 2); p.m(p.yy >= 166, WALL2)
-    # grass tufts, in drifts
-    for k in range(150):
-        x, y = int(R.integers(2, W - 2)), int(R.integers(80, 160))
-        if math.sin(x / 11 + y / 6) + math.sin(x / 27) < .2: continue
-        c = MOSS3 if y < 120 else MOSS2 if y < 146 else MOSS1
-        p.a[y - 2:y, x] = c; p.a[y - 1, x + 1] = c
-    # stepping stones between the basins, coming toward the viewer
-    for x, y, rx, ry in ((160, 104, 8, 3), (156, 118, 10, 4), (163, 134, 12, 5)):
-        p.m(p.ell(x + 1, y + 2, rx, ry), WALL2); e = p.ell(x, y, rx, ry); p.m(e, ST1); p.m(p.ell(x - 1, y - 1, rx - 2, ry - 1), ST2)
-    # the basins: a thick worn rim, its front face, the water
+    p.dither((p.yy >= 140) & (p.yy < 146), MOSS0, 2); p.m(p.yy >= 146, MOSS0); p.dither((p.yy >= 158) & (p.yy < 164), CAN1, 2); p.m(p.yy >= 164, CAN1)
+    # the lantern on its mossy stone, and its light on the ground
+    p.m(p.ell(160, 90, 9, 3), ST0); p.rect(157, 77, 163, 90, ST1); p.rect(161, 77, 163, 90, ST0); p.rect(153, 75, 167, 78, ST1); p.rect(154, 66, 166, 75, ST0); p.rect(156, 67, 164, 74, LAMP); p.rect(159, 67, 161, 74, ST0)
+    p.m(p.poly([(149, 66), (155, 61), (165, 61), (171, 66)]), ST1); p.rect(149, 66, 171, 67, ST0); p.rect(158, 57, 162, 61, ST1); p.m(p.ell(160, 95, 17, 2), MOSS3)
+    # the ponds: a ring of stones no two alike, moss in between, dark water that has the light of the mist at its far side
     for i, cx in enumerate(CX):
-        p.m(p.ell(cx + 3, CY + 13, RX + 11, RY + 8), WALL2)                               # its shadow on the moss
-        body = p.ell(cx, CY + 9, RX + 8, RY + 7) | (p.ell(cx, CY, RX + 8, RY + 6)); p.m(body, ST0)
-        front = p.ell(cx, CY + 7, RX + 8, RY + 7) & (p.xx < cx + 20); p.m(front, ST1)
-        rim = p.ell(cx, CY, RX + 8, RY + 6); p.m(rim, ST2)
-        p.m(p.edge(rim, -1, 0) | (p.edge(rim, 0, -1) & (p.yy < CY)), ST3)
-        p.m(rim & (((p.xx - cx) / (RX + 8)) ** 2 + ((p.yy - CY) / (RY + 6)) ** 2 > .86) & (p.xx > cx + 18) & (p.yy > CY - 6), ST1)
-        lip = p.ell(cx, CY, RX + 3, RY + 2); p.m(lip, ST0)
-        w = p.ell(cx, CY, RX + 1, RY + .8); p.m(w, WAT)
-        # the sky in the water, only at the far edge, so the middle stays calm for the rings
-        sky = w & ~p.ell(cx + 2, CY + 4, RX + 1, RY + .5); p.m(sky, WAT2)
-        for (dx, dy) in ((-64, 6), (-58, 14), (60, 14), (-20, 32), (34, 30)):               # moss grown on the stone
-            e = p.ell(cx + dx, CY + dy, 6, 2.5) & body; p.m(e, MOSS2); p.m(p.edge(e, -1, 0), MOSS3)
-        # the spout: bamboo out of the hedge, its cut end over the middle of the water
-        y0 = 37
-        for t in range(0, 30):
-            x = cx - 29 + t; y = y0 - 6 + t // 5
-            p.a[y - 2:y + 3, x] = BAM0; p.a[y - 2:y, x] = BAM1
-            if t in (4, 18): p.a[y - 3:y + 4, x] = BAM0; p.a[y - 3, x] = BAM1
-        p.rect(cx - 1, y0 - 3, cx + 2, y0 + 3, BAM0); p.rect(cx, y0 - 2, cx + 2, y0 + 2, INK)
-        for x in (cx - 22, cx - 20):                                                          # the forked stick that holds it
-            p.a[34:78, x] = BAM0
-        p.a[33:36, cx - 23] = BAM0; p.a[33:36, cx - 19] = BAM0
-    # fallen maple leaves: the one warm note
-    for x, y in ((14, 100), (150, 96), (172, 128), (308, 104), (146, 140), (20, 144), (298, 142)):
-        p.a[y, x - 1:x + 2] = LEAF; p.a[y - 1, x] = LEAF; p.a[y + 1, x + 1] = LEAF
-    p.clean(1, keep=(LEAF, BAM1, BAM0)); return p
-GRN0, GRN1, GRN2, CREAM, EYE, PINK, PINK1, PAD0, PAD1, WHITE = range(4, 14)
+        G = rng(20 + i); p.m(p.ell(cx + 2, CY + 5, RX + 10, RY + 9), MOSS0)
+        for a in np.linspace(-math.pi / 2, 1.5 * math.pi, 27)[:-1]:
+            if math.sin(a) > 0: continue
+            rx, ry = G.integers(5, 9), G.integers(3, 5); x, y = cx + (RX + 4) * math.cos(a), CY + (RY + 3) * math.sin(a); p.m(p.ell(x, y, rx, ry), ST0); p.m(p.ell(x - 1, y - 1, rx - 1.6, ry - 1.2), ST1 if G.random() < .7 else MOSS2)
+        w = p.ell(cx, CY, RX + 1, RY + .8); p.m(w, WAT); p.m(w & ~p.ell(cx, CY + 5, RX + 2, RY + 1), WAT2); p.dither(w & p.ell(cx, CY + 5, RX + 2, RY + 1) & ~p.ell(cx, CY + 8, RX + 2, RY + 1), WAT2, 2)
+        order = sorted((math.sin(a), a) for a in np.linspace(0, math.pi, 13))
+        for _, a in order:
+            rx, ry = G.integers(6, 10), G.integers(4, 6); x, y = cx + (RX + 5) * math.cos(a), CY + (RY + 4) * math.sin(a); p.m(p.ell(x + 1, y + 2, rx, ry), CAN1); p.m(p.ell(x, y, rx, ry), ST0); p.m(p.ell(x - 1, y - 1.4, rx - 1.6, ry - 1.6), ST1 if G.random() < .6 else MOSS2); p.m(p.ell(x - 2, y - 2.4, rx - 4, 1), MOSS3 if G.random() < .4 else ST1)
+    # ferns: arching fronds at the edges and between the ponds
+    def fern(x, y, r, c, c1, seed):
+        G = rng(seed)
+        for a in np.linspace(-2.7, -.45, 9):
+            L = r * (.75 + .4 * G.random())
+            for t in np.linspace(0, 1, int(L * 1.6)):
+                xx, yy = x + L * t * math.cos(a), y + L * t * math.sin(a) + L * .55 * t * t; h = 2.4 * (1 - t) + .4
+                p.rect(int(xx), int(yy - h * .5), int(xx) + 1, int(yy + h) + 1, c); p.a[min(H - 1, max(0, int(yy - h * .5))), min(W - 1, max(0, int(xx)))] = c1
+    fern(8, 104, 24, MOSS1, MOSS3, 1); fern(312, 104, 24, MOSS1, MOSS3, 2); fern(150, 142, 15, MOSS1, MOSS3, 3); fern(172, 143, 15, MOSS1, MOSS2, 4); fern(2, 150, 26, CAN1, MOSS1, 5); fern(318, 150, 26, CAN1, MOSS1, 6)
+    p.clean(1, keep=(LAMP,)); return p
+GRN0, GRN1, GRN2, CREAM, EYE, PINK, PINK1, PAD0, PAD1, WHITE, FUR, LEAF0 = range(4, 16)
 def cast():
-    p = Sheet([0x2f6b3c, 0x58a04a, 0x9cd06a, 0xf0ecc8, 0x101a18, 0xf0a0b4, 0xc86484, 0x2c7848, 0x54a85c, 0xf8fcf8])
+    p = Sheet([0x2f6b3c, 0x58a04a, 0x9cd06a, 0xf0ecc8, 0x101a18, 0xf0a0b4, 0xc86484, 0x2c7848, 0x54a85c, 0xf8fcf8, 0x4a4858, 0x1c4434])
     # the drop: 20 by 30; the bubble under the water: 20 by 20
     x, y = 14, 24; b = p.ell(x, y, 9.4, 8.6) | p.poly([(x - 8.6, y - 3), (x, y - 21), (x + 8.6, y - 3)]); p.m(b, SHADE); p.m(b & (p.ell(x - 1.6, y - 1.4, 8.6, 8) | (p.xx < x + 1) & (p.yy < y - 5)), LANE)
     p.m(p.ell(x - 4, y - 1, 2, 3), LIT); p.rect(x - 2, y + 4, x + 3, y + 5, LIT); p.m(b & p.edge(b, -1, 0) & (p.xx < x), LIT)
@@ -84,7 +83,14 @@ def cast():
         p.m(p.ell(x, y + 1, 8, 7.4), GRN1); p.m(p.ell(x, y + 4, 5.4, 4), CREAM)
         for s in (-5, 5): p.m(p.ell(x + s, y - 6, 3.4, 3.2), GRN2); p.rect(x + s - 1, y - 7, x + s + 1, y - 4, EYE); p.a[y - 7, x + s - 1] = WHITE
         p.rect(x - 5, y - 1, x + 6, y, GRN0)
-    frog(58, 58, False); frog(92, 56, True)
+    frog(58, 58, False); frog(92, 56, True); out = {}
+    frog(124, 58, False); p.m(p.ell(124, 63, 7, 5.4), CREAM); p.m(p.ell(122, 61, 3, 2), WHITE)   # calling, its throat full
+    frog(156, 58, False); [p.rect(156 + q - 3, 49, 156 + q + 3, 53, GRN1) or p.rect(156 + q - 3, 52, 156 + q + 3, 53, GRN0) for q in (-5, 5)]   # its eyes shut
+    # a great leaf: its stalk comes in at the left, its tip hangs down at the right
+    m = p.poly([(180, 14), (190, 5), (206, 2), (222, 6), (234, 16), (241, 30), (243, 40), (236, 32), (224, 28), (208, 28), (192, 24)]); p.m(m, GRN0); p.m(m & p.poly([(180, 14), (190, 5), (206, 2), (222, 6), (234, 16), (243, 40), (228, 20), (208, 13)]), GRN1); p.m(p.edge(m, -1, 0), GRN2)
+    for q in range(5): x, y = 192 + q * 9, 13 + q * 1.6; p.m(p.poly([(x, y), (x + 1, y), (x + 9, y + 11 + q), (x + 8, y + 11 + q)]) & m, LEAF0); p.m(p.poly([(x, y), (x + 1, y), (x + 5, y - 9 + q), (x + 4, y - 9 + q)]) & m, GRN0)
+    for a, b, c, d in ((180, 14, 208, 13), (208, 13, 228, 20), (228, 20, 242, 39)): p.m(p.poly([(a, b), (c, d), (c, d + 1.4), (a, b + 1.4)]) & m, GRN2)
+    C = dict(ink=EYE, sheen=FUR, white=CREAM, eye=GRN2, nose=PINK, pupil=EYE); out['kMilo0'] = pets.stamp(p, pets.milo_sit(), 180, 60, C); out['kMilo1'] = pets.stamp(p, pets.milo_sit(1), 212, 60, C); print(out)
     return p
 if __name__ == '__main__':
     pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))

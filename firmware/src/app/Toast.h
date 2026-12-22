@@ -23,6 +23,7 @@ struct ToastMsg {
 // app/Toasts.cpp
 void toastWrite(char* out, int cap, const ToastMsg& m);   // `m` as the panel shows it (toastText)
 bool toastStaysUp(Toast t);                               // an error: until the next press or turn (toastStays)
+bool toastOfPage(Toast t);                                // a face's or a row's name: it means nothing on another page
 template <int N>
 void toastInto(Str<N>& out, const ToastMsg& m) {
     toastWrite(out.s, N, m);

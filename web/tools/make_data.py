@@ -3,9 +3,11 @@
      prs.bin    the preset library: for each file  u8 name length, name, u16 size, bytes  (little endian)
      banks/     PRISM's card banks (the card's BANKS.NPK, tools/bake_banks.cpp), cut so the page fetches only what a sound plays: index.bin is the pack's
                 header, section table and every section's 48-byte head; NNN.bin is bank NNN's section
+     samples/   the card's sample packs (content/packs/*/Sample): index.bin lists every folder's files and holds its TAGS.TXT, NNN.bin is file NNN's audio
+                (16-bit frames), fetched when a sound plays it; and each pack's credits
      info.json  per preset: tags (what it uses), when a census is given
 usage: make_data.py [--census census.json]"""
-import glob, json, os, struct, subprocess, sys, tempfile
+import glob, json, os, shutil, struct, subprocess, sys, tempfile, wave
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT = os.path.join(ROOT, "web", "www", "data")
@@ -52,6 +54,37 @@ for i in range(count):
     open(os.path.join(bank_dir, "%03d.bin" % struct.unpack_from("<H", pack, at)), "wb").write(pack[at:at + size])
 open(os.path.join(bank_dir, "index.bin"), "wb").write(index)
 print("banks:", count, "of", size, "bytes each, index.bin", len(index), "bytes")
+
+# the samples, in the order of their paths, as the board sorts its card's (Card::indexSamples; web_api.cpp WebSamples reads this)
+sample_dir = os.path.join(OUT, "samples")
+shutil.rmtree(sample_dir, ignore_errors=True)
+os.makedirs(sample_dir)
+pstr = lambda s: struct.pack("<B", len(s.encode())) + s.encode()
+folders = {}
+for d in glob.glob(os.path.join(ROOT, "content", "packs", "*", "Sample", "*")):
+    assert os.path.basename(d) not in folders, "two packs have the folder " + os.path.basename(d)
+    folders[os.path.basename(d)] = d
+listing = bytearray(b"SMP1" + struct.pack("<H", len(folders)))
+n = size = 0
+for folder in sorted(folders, key=lambda f: (f + "/").encode()):
+    files = sorted((f for f in os.listdir(folders[folder]) if f.lower().endswith(".wav") and not f.startswith(".")), key=str.encode)
+    listing += pstr(folder) + struct.pack("<H", len(files))
+    for f in files:
+        with wave.open(os.path.join(folders[folder], f)) as w:
+            assert w.getnchannels() == 1 and w.getsampwidth() == 2, f + ": not 16-bit mono"
+            audio = w.readframes(w.getnframes())
+            listing += pstr(f) + struct.pack("<II", len(audio) // 2, w.getframerate())
+        open(os.path.join(sample_dir, "%03d.bin" % n), "wb").write(audio)
+        n += 1; size += len(audio)
+    tags = os.path.join(folders[folder], "TAGS.TXT")
+    text = open(tags, "rb").read() if os.path.exists(tags) else b""
+    listing += struct.pack("<H", len(text)) + text
+open(os.path.join(sample_dir, "index.bin"), "wb").write(listing)
+for c in glob.glob(os.path.join(ROOT, "content", "packs", "*", "Sample")):
+    pack_dir = os.path.dirname(c)
+    shutil.copy(os.path.join(pack_dir, "CREDITS.TXT"), os.path.join(sample_dir, os.path.basename(pack_dir) + "-CREDITS.TXT"))
+print("samples:", n, "files,", size, "bytes, index.bin", len(listing), "bytes")
+
 info = {}
 cen = opt("--census")
 if cen:
