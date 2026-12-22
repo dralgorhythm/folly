@@ -126,7 +126,7 @@ static void drawFxSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
             case FxMode::ROW_MIX: t.add("PUNCH ").add(fxDef(FX_PUNCH, 0).list[clampi(pj.fx.punch[kPunchModel], 0, 1)]).add(", WIDTH"); break;
             default: t.add(pj.fx.comp[0] ? "ON " : "OFF ").add(fxDef(FX_COMP, 2).list[clampi(pj.fx.comp[2], 0, 8)]); break;
         }
-        if (offHere(ui, FxMode::rowOff(pj, r))) { t.clear(); offIn(t, ui); }
+        if (offHere(ui, FxMode::rowOff(pj, r))) { t.clear(); if (r == FxMode::ROW_MIX) t.add("PUNCH "); offIn(t, ui); }
         cv.text(F::kDisplay600_16, 46, y + 10, FxMode::rowName(r), sel ? kDark : kInk, Align::Left, kLs04);
         cv.text(F::kMono400_16, 292, y + 10, t.c_str(), sel ? kDark : kDim, Align::Right, 0, 184);
     }

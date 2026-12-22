@@ -226,7 +226,12 @@ bool FxMode::key(Key k) {
             p_.dirty();
             return true;
         case Key::Ok:   // the desk opens the row of the knob turned last (B4); SLOTS goes back to the desk
-            if (face_ == SLOTS && p_.ps.shift && rowOff(p_.project(), row_) >= 0) { switchOff(rowOff(p_.project(), row_)); return true; }
+            if (p_.ps.shift) {
+                const int fx = face_ == SLOTS ? rowOff(p_.project(), row_) : -1;
+                if (fx >= 0) switchOff(fx);
+                else p_.say(Toast::NothingToSave);
+                return true;
+            }
             if (face_ == DESK) { row_ = lastRow_; face_ = SLOTS; p_.say(Toast::Name, rowName(row_)); }
             else { face_ = DESK; p_.say(Toast::Desk); }
             p_.dirty();

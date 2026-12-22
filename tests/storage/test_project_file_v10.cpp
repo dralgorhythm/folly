@@ -272,6 +272,7 @@ static void testHarmony() {
     g.prog.turnaround = 1;
     g.prog.stack = 2; g.prog.spread = 1;   // H03: ninths, open
     g.prog.slots[2].flags = kSlotBorrow;   // vi borrowed: a bVI
+    a.grounds[4].fxOff = 1u << OFF_REVERB | 1u << OFF_PUNCH;   // M23: alone, it is still worth a section
     Ground& h = a.grounds[5];
     h.lanes[2].pitch = (uint8_t)app::Follow::Chord; h.lanes[2].base = -3; h.lanes[2].range = 4; h.lanes[2].stray = 10; h.lanes[2].reach = 2;
     h.lanes[7].pitch = (uint8_t)app::Follow::Key;
@@ -285,6 +286,10 @@ static void testHarmony() {
     g.prog.world = 9; g.prog.channel = 99; g.prog.wander = 200; g.prog.stack = 7; g.prog.spread = 9;
     sanitize(a, registryParams);
     const LaneHead& l = h.lanes[1];
+    ok(a.grounds[4].fxOff == (1u << OFF_REVERB | 1u << OFF_PUNCH), "the effects off in a Ground stay");
+    a.grounds[4].fxOff = 0xff;
+    sanitize(a.grounds[4]);
+    ok(a.grounds[4].fxOff == kFxOffAll, "a bit no effect has goes");
     ok(l.pitch == (uint8_t)app::Follow::Free && l.base == app::lim::kBase.hi && l.range == app::lim::kRange.hi && l.stray == app::lim::kStray.hi && l.reach == app::lim::kReach.hi,
        "lane harmony clamps (an unknown PITCH plays FREE)");
     ok(g.prog.length == 1 && g.prog.rate == 1 && g.prog.slots[6].degree == app::lim::kChordDegree.hi && g.prog.slots[6].flags == kSlotBorrow && g.prog.advance == ADV_BAR &&
