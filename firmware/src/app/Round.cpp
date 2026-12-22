@@ -135,7 +135,8 @@ class Dealer {
     // The cards, in the order they come: the player's hand first, then the rest of the deck, each shuffled.
     void cards() {
         const auto add = [this](uint16_t id) {
-            const CardDef* d = cardById(id);
+            CardDef own;
+            const CardDef* d = cardOf(pj_, id, own);
             if (!d || d->slot == CardSlot::None || !d->nFx) return;
             for (int i = 0; i < nCards_; ++i) if (cards_[i] == id) return;
             cards_[nCards_++] = id;
@@ -238,7 +239,8 @@ class Dealer {
     // A card for this part, or none. A Move takes the whole part, a Dare its second half. A card that mutes never spans a line where lanes come and go.
     void card(Part p, int slot, int g, const Lay& y, const uint32_t in[kHalves], uint32_t half, uint32_t steps) {
         for (int i = 0; i < nCards_; ++i) {
-            const CardDef* d = cardById(cards_[i]);
+            CardDef own;
+            const CardDef* d = cardOf(pj_, cards_[i], own);
             const bool whole = d->suit == CardSuit::Move && slot && !silences(*d);
             const uint32_t on = in[whole ? 0 : 1];
             if (silences(*d) && bits(on) < 4) continue;   // count-ok: lanes, enough for one to go
