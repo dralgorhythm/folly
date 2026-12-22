@@ -1624,7 +1624,7 @@ static void testKeepWhilePlaying() {
     const sd::Image base = sd::copy();
 
     long older = 0, newer = 0, lost = 0, wrong = 0, unclean = 0, slotLost = 0;
-    const long runs = sweep(base, [&] { board::card.checkSome(board::Card::kAllOfIt); keep(3, [] {}); }, [&](long, int) {
+    const long runs = sweep(base, [&] { board::card.checkSome(board::Card::kAllOfIt); resumed(p); keep(3, [] {}); }, [&](long, int) {
         if (problems(false)) ++unclean;
         if (!boot()) { ++lost; return; }
         WorkPlace q;
@@ -1640,6 +1640,9 @@ static void testKeepWhilePlaying() {
     sd::restore(base);
     CHECK(boot());
     board::card.checkSome(board::Card::kAllOfIt);
+    project(5);
+    CHECK(board::card.beginKeep(*pj, {5, true}, *lib) && finish([] {}) == Keep::Failed);   // not the song this start loaded: only a stop may give it a slot
+    CHECK(resumed(p) == 2);
     int n = 0;
     CHECK(keep(5, [&] {
         SlotInfo info;
@@ -1681,6 +1684,52 @@ static void testKeepWhilePlaying() {
 }
 
 // Two crashes in a row: the kept song is copied where the next keep does not reach it (release review A9), whatever the power does meanwhile
+// The card holds a song that was never saved, and the device is on another one: the card came in after the start, SHIFT was held, or it is another card.
+static void testEarlierWork() {
+    const auto works = [](int mark, bool edited = true) { project(mark); return board::card.keepWork(*pj, {(int16_t)(edited ? -1 : 0), edited}, *lib); };
+    const auto resumes = [] { WorkPlace at; int missing = 0; return board::card.loadWork(*pj, *scratch, *lib, at, missing) == board::Card::Work::Loaded ? pj->bpm - 60 : -1; };
+    baseCard();
+    CHECK(boot());
+    project(9);
+    CHECK(board::card.saveSlot(0, *pj, *lib));
+    CHECK(works(1) && works(2) && loaded(1) == -1);
+    pin(false);
+    CHECK(!boot());
+    pin(true);
+    CHECK(loopFor(200) == 1);
+    CHECK(works(3));
+    CHECK(board::card.news() == Toast::WorkSetAside && board::card.news() == Toast::None);
+    CHECK(works(4) && works(5));
+    CHECK(board::card.news() == Toast::None);
+    CHECK(loaded(0) == 9 && loaded(1) == 2 && loaded(2) == -1);   // in the first free slot, once
+    CHECK(boot() && resumes() == 5);
+    CHECK(works(6) && works(7) && loaded(2) == -1);   // loaded: it goes on from there
+    pin(false);
+    loopFor(200);
+    pin(true);
+    loopFor(200);
+    CHECK(works(8) && works(9) && loaded(2) == -1);   // the same card back
+    CHECK(works(10, false));
+    CHECK(boot() && works(11) && works(12) && loaded(2) == -1);   // what a slot has as well needs no other
+    for (int s = 2; s < kCardSlots; ++s) { project(s); CHECK(board::card.saveSlot(s, *pj, *lib)); }
+    CHECK(boot() && works(13) && works(14));   // every slot taken
+    FILINFO fi;
+    CHECK(f_stat("CATHODE/KEPT.DBP", &fi) == FR_OK && fi.fsize > 0 && loaded(kCardSlots - 1) == kCardSlots - 1 && resumes() == 14);
+    CHECK(problems(true) == 0);
+
+    // whenever the power goes, the song is the kept one or in the slot
+    baseCard();
+    CHECK(boot() && works(1) && works(2) && boot());
+    const sd::Image base = sd::copy();
+    long lost = 0, unclean = 0;
+    const long runs = sweep(base, [&] { works(3); works(4); }, [&](long, int) {
+        if (problems(false)) ++unclean;
+        if (!boot() || (loaded(0) != 2 && resumes() != 2)) ++lost;
+    });
+    printf("  power cuts, an earlier song given a slot: %ld cuts, %ld lost, %ld unclean\n", runs, lost, unclean);
+    CHECK(runs > 0 && lost == 0 && unclean == 0);
+}
+
 static void testWorkSetAside() {
     baseCard();
     CHECK(boot());
@@ -2491,6 +2540,7 @@ void testCard() {
     testSealedHeap();
     testReadsInPieces();
     testWorkSetAside();
+    testEarlierWork();
     testReviewCases();
     testAttackCases();
     testFolderGrowth();
