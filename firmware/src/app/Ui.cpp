@@ -439,6 +439,7 @@ void Ui::turn(int enc, int detents) {
         return;
     }
     if (ps.mode == Mode::Save) saveMode_.touch();
+    if (infoDown_ && !temp_.held()) { learnTurn(b[enc], detents, c.label.c_str()); return; }
     if (popover()) undo_.begin(clock_.nowMs(), Undo::kRunPop, Undo::kNoEnd);
     else undo_.begin(clock_.nowMs(), Undo::kRunKnob | (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14
                                          | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18 | (uint32_t)(face() & 3) << 25);   // (a knob still turning is one gesture)
@@ -456,15 +457,7 @@ void Ui::turn(int enc, int detents) {
     }
     if (tracker()) stepMode_.touch(b[enc]);
     // held TEMP keeps what the turn moved, to put it back on release (a setup move, tempo or a MODEL, is not TEMP's: it stays)
-    const Temp::Edit took = temp_.edit(pj_, tp_.pat < kGrounds ? tp_.pat : 0, [&] {
-        apply(b[enc], detents * coarse);
-        const uint16_t group = mixGroup();
-        if (!group || enc >= kMixLaneKnobs) return;
-        Bind other = b[enc];
-        for (int l = 0; l < kLanes; ++l)
-            if (l != ps.sel && group >> l & 1) { other.arg = (decltype(other.arg))l; apply(other, detents * coarse); }
-    });
-    if (took == Temp::Full) say(Toast::TempFull);
+    const Temp::Edit took = tempTurn(&b[enc], detents * coarse, nullptr, enc < kMixLaneKnobs ? mixGroup() : 0);
     if (took == Temp::Taken && c.bar >= 0.0f && homeCount_ < cap::kTempEdits && !homeOf(b[enc]))
         homes_[homeCount_++] = {b[enc], ps.mode, (int8_t)face(), (int8_t)ps.sel, c.bar < 1.0f ? c.bar : 1.0f};
     dirty();
@@ -472,6 +465,19 @@ void Ui::turn(int enc, int detents) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // navigation
+
+Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t group) {
+    const auto change = [&] {   // (one lambda: Temp::edit is built once, 1.8 KB of flash)
+        if (!bd) { tempPut(pj_, *to, d); return; }
+        apply(*bd, d);
+        Bind other = *bd;
+        for (int l = 0; l < kLanes; ++l)
+            if (l != ps.sel && group >> l & 1) { other.arg = (decltype(other.arg))l; apply(other, d); }
+    };
+    const Temp::Edit took = temp_.edit(pj_, tp_.pat < kGrounds ? tp_.pat : 0, change);
+    if (took == Temp::Full) say(Toast::TempFull);
+    return took;
+}
 
 void Ui::setMode(Mode m, int page) {
     if (ps.mode == Mode::Record && m != Mode::Record) recordMode_.leave();
@@ -662,6 +668,7 @@ void Ui::keyDown(Key k) {
     }
     touched();
     settle();
+    if (learnKey(k)) return;
     stepMode_.noTap();
     clearDown_ = false;
     if (k != Key::Clear) deleteAsked_ = -1;

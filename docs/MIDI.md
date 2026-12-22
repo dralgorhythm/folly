@@ -1,7 +1,8 @@
 # MIDI DIN control
 
 A pedalboard switcher or a MIDI controller on the **MIDI IN** socket can change projects, Grounds and the effects
-while you play. The map is fixed and works on **every channel**. Notes, pitch bend, the mod wheel and the sustain pedal
+while you play. The map below works on **every channel**, and any
+other controller can be taught a knob. Notes, pitch bend, the mod wheel and the sustain pedal
 still go to the lanes by their channels, as before (PROJECT > MIDI).
 
 | Message | Does | Values |
@@ -12,6 +13,7 @@ still go to the lanes by their channels, as before (PROJECT > MIDI).
 | CC 86 | send slot B on or off | 0–63 off, 64–127 on |
 | CC 87 | PUNCH (the FX desk's last knob) | 64 is the centre (off). FILTER: below closes a low-pass, above opens a high-pass. REPEAT: above loops what just played, below the same as triplets. TAPE: below stops the tape, above makes it wobble |
 | CC 20–29 | THROW lane 1–10 into send slot A | thrown while 64–127; 0–63 lets it go |
+| CC 52–61 | THROW lane 1–10 into send slot B | the same |
 | CC 102–111 | lane 1–10's INSERT (its amp) on or off | 0–63 off, 64–127 on |
 
 - **Off is not empty.** A send slot switched off stops hearing the lanes, and its echoes and reverb tail ring out. An
@@ -42,5 +44,20 @@ beside its rhythm: one a bar, up to eight bars, a loop inside them once. On SOUR
 screen lists them and **three bars** puts them in the Ground's progression (UNDO brings the old ones back). They are read
 in the song's key, when Folly starts and at each load. Change KEY later and the chords move with it.
 
-Not yet: THROW into slot B, learning a CC by holding a knob, and a MORPH CC that sweeps the effects toward the next
-Ground (`research/effects-multifx-borrow.md`, B6 and B7).
+## Teach a controller a knob
+
+Hold **HARMONY**, turn the knob you want, then move the controller. From then on that controller turns that knob. The knob
+itself stays where it was while you teach it.
+
+- **Which knobs:** the ones that play. A sound's engine and COLOUR knobs, LISTEN depths, the effects, a world's knobs, the
+  master. A list that picks a sample or a wave, a MODEL, tempo or a step's own values say NO CONTROLLER FOR it.
+- **Which controllers:** any CC but 1, 64 and 120 up. One of the CCs in the table above can learn too, and then does only that.
+- **What it remembers:** the lane and the knob, not the page. A knob of an engine the lane no longer plays waits until that
+  engine is back. A world's knob is that knob of whatever world is in the slot, on the Ground that plays.
+- **0 to 127 is the whole knob.** A knob with its rest in the middle rests at 64. It jumps to where the controller is.
+- **TEMP held**, a controller's moves go home on release like any knob's. UNDO takes a sweep back as one.
+- **To forget:** hold HARMONY, turn the knob, press the small ring.
+- One controller a knob, one knob a controller, 32 in all. They belong to the instrument, not the song, and are kept on the
+  card in `CATHODE/MIDI.TXT` (written once you stop). Delete the file to start over.
+
+Not yet: a MORPH CC (`research/effects-multifx-borrow.md`, B6 and B7).
