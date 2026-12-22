@@ -37,6 +37,7 @@ format, which the firmware no longer reads: it serves the translator's originals
 - **The index is a cache of the folder.** `INDEX.PIX` holds 64 bytes a preset, up to 1,024, and a fingerprint of the listing (names, sizes, dates). When it matches, start-up opens no
   preset file. When it does not, every file is read once and the index goes to the card with the next save (`docs/STORAGE.md`). Delete it to force that.
 - **A preset's file is read when it is previewed or loaded**, into a cache of the last few.
+- **A sound the player saved from CATHODE** (engine 1, id from 1000) reads as the PRISM sound nearest to it, trimmed for level (`app/OldSynth.h`, as an old song's lanes are).
 - **Bad files are skipped, not trusted**: size, magic, version, checksum, id, engine, role, voices, name, file name. A message at start-up counts them. Two files with one id: the
   smaller file name wins. A bus error while reading writes no index, so the next start reads everything again.
 - **Saving** (SHIFT + OK on a sound page or SOUNDS): NEW takes the next id from 1000; REPLACE rewrites the loaded card preset where it lies, through a journal, and asks twice. Not saved:

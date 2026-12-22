@@ -105,11 +105,37 @@ void song(Rig& rig, const char* name, const double* was) {
         if (getenv("DBOY_VERBOSE")) printf("%s: %s\n", name, line);
     }
 }
+// A sound the player saved from K6's synth (lane 10 of k6_song, under their first number): listed, and the same sound as the song's lane.
+void sound(Rig& rig) {
+    const char* name = "k6_sound.PRS";
+    uint8_t file[kPresetSize];
+    FILE* f = fopen(DBOY_STORAGE_FIXTURES "/k6_sound.PRS", "rb");
+    const bool there = f && fread(file, 1, sizeof file, f) == sizeof file;
+    if (f) fclose(f);
+    PresetRecord r;
+    ok(there && parsePresetFile(file, sizeof file, r) == PresetParse::Ok, name, "it reads");
+    f = fopen(DBOY_STORAGE_FIXTURES "/k6_song.nmpj", "rb");
+    auto pj = std::make_unique<Project>(), scratch = std::make_unique<Project>();
+    FileSource src(f);
+    ok(readProject(src, *scratch, *pj, &rig.lib, nullptr), name, "its song reads");
+    fclose(f);
+    const Sound& s = pj->sounds[9];
+    ok(r.engine == s.engine && r.id == kPresetFirstUser && !memcmp(r.v, s.params, sizeof r.v), name, "the lane's values");
+    ok((r.mask & PM_LEVEL) && r.colour[engines::colour::LEVEL] == s.trim, name, "the lane's trim");
+    uint8_t again[kPresetSize];
+    encodePresetFile(r, again);
+    PresetRecord twice;
+    ok(parsePresetFile(again, sizeof again, twice) == PresetParse::Ok && !memcmp(twice.v, r.v, sizeof r.v) && !memcmp(twice.colour, r.colour, sizeof r.colour), name, "saved again, it is converted once");
+    file[6] = 100; file[7] = 0;   // a library number: its translation is on the card under it
+    presetWr32(file + kPresetSize - 4, presetCrc(file, kPresetSize - 4));
+    ok(parsePresetFile(file, sizeof file, r) == PresetParse::Field, name, "a library sound of that synth stays out");
+}
 }  // namespace
 
 int main() {
     shippedPresets();
     Rig rig;
+    sound(rig);
     FILE* f = fopen(DBOY_STORAGE_FIXTURES "/old_songs.txt", "r");
     if (!f) { printf("no old_songs.txt\n"); return 1; }
     char line[256], name[16];
