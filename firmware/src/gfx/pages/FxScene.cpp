@@ -1,4 +1,4 @@
-// The effects a send slot can hold, as places (N7): what FxPicture.cpp draws plainly on the desk, drawn on its own row of SLOTS as something that
+// The effects a send slot can hold, as places (N7): on the desk, in SETUP and on the slot's own row, something that
 // stands in a landscape. What is measured is the same: time runs from left to right, the left side is over the line and the right side under it,
 // and what is sounding lights.
 //   DELAY    a shore at night. The lighthouse is the hit, the echoes stand along the water, and the water's mirror is the right side.

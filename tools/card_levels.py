@@ -6,7 +6,7 @@
                                     makes the sound's trim), and the ROW table in firmware/src/app/Params.cpp
     tools/card_levels.py check    exit 1 when one is off its role's target by more than TOL dB, or a file does not carry its trim
 
-The measure is preset_lab's loudness at the note tools/engine_presets.py uses, the targets are content/engines/presets.json's. The factory
+The measure is tools/phrase_level.py's (a phrase of the role, LUFS), the targets are content/engines/presets.json's. The factory
 engine presets (content/engines) carry their trims in that file: `engine_presets.py trim`. A preset at the end of the range (TRIM) passes.
 The generators that write PRISM files (prism_presets.py, cathode_swap.py) call leveled(), so a rerun keeps the trims; a new preset has none
 until `gen`."""
@@ -15,7 +15,7 @@ import glob, json, os, re, struct, sys, zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import prs  # noqa: E402
+import phrase_level, prs  # noqa: E402
 
 LEVELS = os.path.join(REPO, "content", "data", "levels.json")
 BANKS = os.path.join(REPO, "content", "data", "banks", "BANKS.NPK")
@@ -60,32 +60,26 @@ def trims():
     import engine_presets as ep
     if not os.path.exists(BANKS):
         sys.exit("card_levels: FAILED: no content/data/banks/BANKS.NPK (tools/check_all.sh bakes it)")
-    data = json.load(open(ep.DATA))
+    targets = json.load(open(ep.DATA))["targets"]
     engs, colour = ep.engines()
     flat = [p["def"] for p in colour]
     params = {e["id"]: len(e["params"]) for e in engs.values()}
-    items, role = [], {}
+    sounds, role = [], {}
+    def add(key, r, unit, voices, values, c):
+        role[key] = r
+        sounds.append({"tag": key, "unit": unit, "role": prs.ROLES.index(r.upper()), "voices": voices, "values": values, "colour": c})
     for f in card_files():
         p = prs.decode_v2(open(f, "rb").read())
         c = list(p["colour"]) or list(flat)
         c[LEVEL] = 0
-        tag = "c%d" % p["id"]
-        items.append((tag, p["engine"], (list(p["v"]) + [0] * 99)[:params[p["engine"]]], c))
-        role[tag] = prs.ROLES[p["role"]].lower()
+        add(str(p["id"]), prs.ROLES[p["role"]].lower(), p["engine"], p["voices"], (list(p["v"]) + [0] * 99)[:params[p["engine"]]], c)
     for ns, unit, i, r, _ in ROW.findall(open(PARAMS).read()):
-        if not i.isdigit():
-            continue
-        e = engs[ns.upper()]
-        tag = "%s/%s" % (ns, i)
-        items.append((tag, e["id"], e["presets"][int(i)]["v"], flat))
-        role[tag] = r.lower()
-    out = ep.lab_render(["banks " + BANKS] + ep.render_lines(items, ep.RENDER_MS))
-    loud = {f[0]: float(f[2]) for f in (l.split() for l in out.splitlines()) if len(f) == 6}
-    missing = [t for t in role if t not in loud]
-    if missing:
-        sys.exit("card_levels: FAILED: not measured: " + " ".join(missing[:8]))
-    t = {k: max(TRIM[0], min(TRIM[1], int(round((data["targets"][r] - loud[k]) * 2)) * 5)) for k, r in role.items()}
-    return {k[1:]: v for k, v in t.items() if "/" not in k}, {tuple(k.split("/")): v for k, v in t.items() if "/" in k}
+        if i.isdigit():
+            e = engs[ns.upper()]
+            add((ns, i), r.lower(), e["id"], 3 if r in ("Chord", "Pad") else 1, e["presets"][int(i)]["v"], flat)   # (a row has no voices: a chord's)
+    loud = phrase_level.measure(sounds, takes=5)
+    t = {k: max(TRIM[0], min(TRIM[1], int(round((targets[r] - loud[k]) * 2)) * 5)) for k, r in role.items()}
+    return {k: v for k, v in t.items() if isinstance(k, str)}, {k: v for k, v in t.items() if isinstance(k, tuple)}
 
 
 def main(argv):

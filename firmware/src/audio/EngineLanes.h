@@ -51,6 +51,9 @@ class EngineLanes {
     // Under load: ends one voice, through the pool's steal fade, of the first lane that sounds more than its VOICES (a tail its last cap left
     // ringing). One a call, because a fade renders 64 frames at once. False when no lane is over.
     bool trimOne();
+    // What the tails that ring past their lane's VOICES may add to a block, in voice units (the instrument, each block: the room its governor
+    // has under the recent peak). No limit until it is set.
+    void setTailRoom(float units) { tailRoom_ = units; }
     int32_t start(int lane, const core::NoteEvent& ev, const int16_t* locked = nullptr, bool spare = false);
     // The main loop (P11 #235): the lane's spare patch, compiled from `values` a step ahead, so a locked note copies it in the interrupt
     // instead of compiling it there. Only the spare is written; the caller makes sure the interrupt is not using it meanwhile and that the
@@ -155,12 +158,16 @@ class EngineLanes {
     int freeLocked() const;
     void unlock(Lane& L, Slot& s);
     int firstToLose(const Lane& L, int& n) const;
+    static constexpr float kTailWorth = 0.003f;   // -50 dB, after the lane's gain
+    static constexpr int kSpareVoices = 4;
+    bool lendTail(const Lane& L, int pick, int sounding);
     void renderVoices(Lane& L, float* l, float* r, int n);
 
     float sr_ = 44100.0f;
     const WaveBanks* banks_ = nullptr;
     uint32_t arenaBytes_ = 0;
     bool faderOutside_ = false;
+    float tailRoom_ = 1e9f;
     VoicePool* pool_ = nullptr;
     uint32_t order_ = 0;
     uint32_t seed_ = 0;

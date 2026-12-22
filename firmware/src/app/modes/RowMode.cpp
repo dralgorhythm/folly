@@ -133,17 +133,20 @@ bool RowMode::insert(int at, const RowSlot& as) {
     return true;
 }
 
-void RowMode::writeGround(int ground) {
+int RowMode::writeGround(int ground) {
     Project& pj = p_.project();
     ground = clampi(ground, 0, kGrounds - 1);
+    int at = cursor_;
     if (cursor_ >= pj.rowLen) {   // past the end (or an empty row): typing adds a slot
-        if (!insert(pj.rowLen, RowSlot{(uint8_t)ground, 1, 0, 0})) { p_.say(Toast::RowFull); return; }
+        if (!insert(pj.rowLen, RowSlot{(uint8_t)ground, 1, 0, 0})) { p_.say(Toast::RowFull); return -1; }
         cursor_ = pj.rowLen;
+        at = pj.rowLen - 1;
     } else {
         pj.row[cursor_].ground = (uint8_t)ground;
         ++cursor_;
     }
     p_.dirty();
+    return at;
 }
 
 // The Starter under the knob makes a Ground: the picked slot's, or the one on show when the song has no slot. The Ground only (its tempo,
