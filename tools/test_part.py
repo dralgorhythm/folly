@@ -8,11 +8,11 @@ content  what check_all.sh measures on the presets, kits and packs, and the test
 tests    everything else: a new test or program is here without being named, so the two always make the whole
 
 CONTENT evens the two out: tests that run long and build little that the measuring doesn't. The halves' times are the two T1 jobs' own; when they
-drift more than a minute apart, move a name. (Numbers on 2026-12-22: about 290 s each on a usual change, 490 s as one.)
+drift more than a minute apart, move a name.
 """
 import os, re, sys
 
-CONTENT = ["bank_preset", "films", "fuzz_project", "long_play", "play_race", "pool_peaks", "starter_level", "take", "text_fit"]
+CONTENT = ["fuzz_project", "long_play", "play_race", "take", "text_fit"]
 MEASURING = ["bake_banks", "card_kit", "phrase_card", "preset_lab", "web_state"]   # check_all.sh's steps after the tests run these
 
 
