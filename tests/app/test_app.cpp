@@ -455,6 +455,35 @@ static void testRowFace() {
         r.key(Key::SongK);
         ok(!memcmp(&r.pj->grounds[g], &was->grounds[g], sizeof(Ground)) && has(r.toast(), "UNDONE"), "UNDO brings the Ground back: " + r.toast());
     }
+    {   // the last knob picks a Round; SHIFT + PRINT deals it: the song alone, the same for the same number, and UNDO takes it back
+        const std::unique_ptr<Project> was(new Project(*r.pj)), first(new Project);
+        for (int l = 0; l < 4; ++l) { r.pj->sounds[l].engine = core::unit::Drum; laneEd(*r.pj, 0, l).st[l * 2].ov = 1; }
+        *was = *r.pj;
+        r.ui->undoing().start();
+        const auto song = [](const Project& a, const Project& b) { return a.rowLen == b.rowLen && a.nRowEvents == b.nRowEvents && !memcmp(a.row, b.row, sizeof a.row) && !memcmp(a.rowEvents, b.rowEvents, sizeof a.rowEvents); };
+        ok(r.label(7) == "ROUND" && r.val(7) == "1", "the last knob is ROUND: " + r.val(7));
+        r.turn(7, 6);
+        ok(r.val(7) == "7" && song(*r.pj, *was) && !r.ui->rowRound(), "turning it only picks: " + r.val(7));
+        r.shiftKey(Key::Add);
+        ok(r.pj->rowLen >= 7 && r.pj->nRowEvents && has(r.toast(), "ROUND 7 DEALT") && r.ui->rowRound() == 7 && r.ui->rowCursor() == 0, "SHIFT + PRINT deals it: " + r.toast());
+        *first = *r.pj;
+        rowCopy(*first, *was);
+        ok(!memcmp((const void*)first.get(), (const void*)was.get(), sizeof(Project)), "only the song has changed");
+        *first = *r.pj;
+        r.turn(0, r.pj->row[0].ground ? -1 : 1);
+        ok(!r.ui->rowRound(), "edited, it is the player's song and no Round any more");
+        r.key(Key::SongK);
+        ok(r.ui->rowRound() == 7, "and the edit undone, it is Round 7 again");
+        r.key(Key::SongK);
+        ok(song(*r.pj, *was) && has(r.toast(), "UNDONE: ROUND 7"), "UNDO brings the old song back: " + r.toast());
+        r.shiftKey(Key::Add);
+        ok(song(*r.pj, *first), "the same number deals the same song");
+        r.key(Key::SongK);
+        r.tp.playing = 1;
+        r.shiftKey(Key::Add);
+        ok(song(*r.pj, *was) && has(r.toast(), "STOP FIRST"), "not while anything plays: " + r.toast());
+        r.tp.playing = 0;
+    }
     // PLAY here plays the song from the cursor; elsewhere the Ground on show
     for (int g = 0; g < kGrounds; ++g) { r.pj->sounds[0].engine = core::unit::Drum; laneEd(*r.pj, g, 0).st[0].ov = 1; }   // (something to play)
     r.key(Key::Down);
@@ -1196,7 +1225,7 @@ static void testEmptyPattern() {
         for (auto s : l.st) empty = empty && !s.ov && !s.nLocks && !s.note && s.vel == 100 && s.prob == 100 && s.gate == l.gate;
     }
     ok(empty, "CLEAR held for a second empties every lane: no rhythm, no tapped steps, no locks, fresh steps");
-    ok(has(r.toast(), "P1 EMPTIED"), "and says so, and how to undo: " + r.toast());
+    ok(has(r.toast(), "GROUND 1 EMPTIED"), "and says so, and how to undo: " + r.toast());
     ok(L0.root == before->lanes[0].root && L0.mute == 1 && L0.n == before->lanes[0].len,
        "the lanes keep their sound, level, mute and length");
     ok(memcmp(&r.pj->grounds[1], &other, sizeof(Ground)) == 0, "the other patterns stay as they were");
@@ -1212,7 +1241,7 @@ static void testEmptyPattern() {
     holdClear(r, 1000);
     r.sv.now += 1000;
     holdClear(r, 1000);
-    ok(has(r.toast(), "P1 IS EMPTY"), "a second hold finds nothing to do: " + r.toast());
+    ok(has(r.toast(), "GROUND 1 IS EMPTY"), "a second hold finds nothing to do: " + r.toast());
     r.key(Key::SongK); ok(same(r, *before), "and the first hold's undo still brings the pattern back");
 
     r.sv.now += 1000;
@@ -1569,6 +1598,26 @@ static void testChordKeyboard() {
     lift();
     r.ui->keyUp(Key::Rec);
     ok(pg.slots[1].degree == 3 && pg.slots[2].degree == 3 && pg.slots[3].degree == 0, "REC held: a chord held for two bars is written in both slots");
+}
+
+// SOURCE, three bars (app/PhraseChords.h): the chords of a card's MIDI file become the Ground's progression; scrolling alone never does that.
+static void testPhraseChords() {
+    Rig r;
+    r.sv.bank = &HostServices::chordPhrase();
+    Progression& pg = r.pj->grounds[r.tp.pat].prog;
+    pg.wander = 20; pg.stack = 1; pg.advance = ADV_WORLD;
+    const Progression was = pg;
+    r.key(Key::Osc2);
+    r.key(Key::Ok);
+    ok(!memcmp(&pg, &was, sizeof pg), "a lane with no phrase: three bars leaves the chords");
+    if (r.ui->mode() != Mode::Source) r.key(Key::Osc2);
+    r.turn(0, 5);
+    ok(phraseAt(*r.pj, r.ui->lane().phrase) && !memcmp(&pg, &was, sizeof pg), "the phrase is on the lane, the Ground keeps its chords");
+    r.key(Key::Ok);
+    ok(pg.length == 4 && pg.rate == 2 && pg.slots[1].degree == 3 && pg.slots[1].flags == kSlotBorrow && pg.slots[3].degree == 6 && pg.advance == ADV_BAR, "three bars: the file's four chords, two bars each");
+    ok(pg.wander == 20 && pg.stack == 1 && has(r.toast(), "CHORDS FROM NIGHT BUS"), "WANDER and STACK stay the player's: " + r.toast());
+    r.key(Key::SongK);
+    ok(!memcmp(&pg, &was, sizeof pg), "UNDO brings the old chords back");
 }
 
 // STEP on a KEY or CHORD lane (H04c): the lane keys are its notes. Stopped they write at the cursor and move it on; with REC they write where
@@ -2222,7 +2271,7 @@ static void testFx() {
         ok(r.tp.pat == 3, "CC69 = 3, stopped: P4 at once");
         r.key(Key::Play);
         ctl(midi::Ctl::Ground, 6, 0);
-        ok(r.tp.pat == 3 && r.tp.nextPat == 6 && has(r.toast(), "P7 AFTER P4"), "playing: P7 queued for the end of P4: " + r.toast());
+        ok(r.tp.pat == 3 && r.tp.nextPat == 6 && has(r.toast(), "GROUND 7 AFTER 4"), "playing: P7 queued for the end of P4: " + r.toast());
         r.key(Key::Stop);
         ctl(midi::Ctl::Punch, 0, 20);
         ok(r.pj->fx.punch[kPunchAmount] == 20, "CC87 sets PUNCH");
@@ -6029,6 +6078,10 @@ static void testWorldPage() {
     r.key(Key::Play);
     for (int b = 0; b < 400; ++b) r.seq->process(128, r.sv.now);
     ok(r.ui->worldView(v, slot, ch) && v.desc && v.desc->id == core::unit::Fireflies, "playing: the slot's own world");
+    r.tp.energy = EN_PEAK;
+    const uint8_t loud = r.ui->worldEnergy();
+    r.tp.energy = EN_BREAK;
+    ok(loud == EN_PEAK && r.ui->worldEnergy() == EN_BREAK, "the page knows the Energy playing: what it holds back is drawn as a ghost");
     // it moves between steps: a frame is asked for though no step has passed; a page that only follows the steps asks for none, nor WORLD when stopped
     const auto asks = [&r] { r.ui->tick(); const uint32_t rev = r.ui->revision(); r.ui->tick(); return r.ui->revision() != rev; };
     ok(asks(), "playing, WORLD is drawn at the display's pace, not once a step");
@@ -6195,6 +6248,36 @@ static void testThreeBarsAndGrounds() {
     r.key(Key::Stop);
 }
 
+// MIX: lane keys held together turn together, each from its own place; one UNDO takes the turn back (M19)
+static void testMixHold() {
+    Rig r;
+    r.mix();
+    const auto level = [&](int l) { return (int)r.pj->sounds[l].colour[engines::colour::LEVEL]; };
+    r.pj->sounds[1].colour[engines::colour::LEVEL] = -100;
+    r.pj->sounds[4].colour[engines::colour::LEVEL] = -200;
+    r.ui->settle();
+    const int other = level(2), master = r.pj->master;
+    r.ui->layerDown(1); r.ui->layerDown(4);
+    const auto knob = [&] { UiFrameState f; r.ui->settle(); r.ui->frame(f); return std::string(f.cells[0].label.c_str()); };
+    ok(has(knob(), " +1"), "the knob says one more lane turns with it: " + knob());
+    r.turn(0, -4);
+    ok(level(1) == -120 && level(4) == -220 && level(2) == other, "two keys held: both levels move by the same, no other");
+    r.turn(4, -1);
+    ok(r.pj->master != master && level(1) == -120, "the bottom row is still the whole mix");
+    r.ui->layerUp(1);
+    r.turn(0, -1);
+    ok(level(1) == -120 && level(4) == -225, "one key let go: its lane stays");
+    r.ui->layerUp(4);
+    r.key(Key::SongK);
+    r.key(Key::SongK);
+    r.key(Key::SongK);
+    ok(level(1) == -100 && level(4) == -200, "UNDO: the held turn goes back on both lanes at once");
+    r.ui->layerDown(1); r.ui->layerDown(4);
+    r.home();
+    r.mix();
+    ok(!has(knob(), " +"), "leaving MIX lets the lanes go");
+}
+
 static void testPartClosesLock() {
     Rig r;
     r.home();
@@ -6350,6 +6433,7 @@ int main() {
     testCost();
     testHarmony();
     testHarmonyHold();
+    testPhraseChords();
     testChordKeyboard();
     testNoteKeys();
     testSongNames();
@@ -6370,6 +6454,7 @@ int main() {
     testFrameSnapshot();
     testFrameShowsGestures();
     testThreeBarsAndGrounds();
+    testMixHold();
     testWorldPage();
     testPickedWorldPlays();
     testPasteHoldsAudio();

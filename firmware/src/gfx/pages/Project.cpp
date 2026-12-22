@@ -5,7 +5,7 @@
 
 namespace gfx::page {
 
-// EXPORT, the last tape on the shelf: a pattern to files
+// EXPORT, the last tape on the shelf: a Ground to files
 static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Project& pj = ui.project();
     const int song = ui.exportSongIndex();
@@ -24,7 +24,7 @@ static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
         t.num(g.bars).add(g.bars == 1 ? " bar" GLYPH_DOT : " bars" GLYPH_DOT).num(app::bpmOf(pj, g)).add(" BPM");
     }
     cv.text(F::kMono400_16, 224, 153, t.c_str(), kInk);
-    static const char* const kAbout[kExportKinds] = {"The pattern once through, stereo, 16-bit, 44.1 kHz, effects and all.", "A WAV for each lane that plays. They keep their effects, and line up from the start.",
+    static const char* const kAbout[kExportKinds] = {"The Ground once through, stereo, 16-bit, 44.1 kHz, effects and all.", "A WAV for each lane that plays. They keep their effects, and line up from the start.",
                                                      "A MIDI file: a track for each lane, with the notes as they play."};
     cv.text(F::kMono400_16, 32, 198, kAbout[ui.exportKind()], kInk);
     cv.text(F::kMono400_16, 32, 226, ui.exportPlace(), kDim);
@@ -114,7 +114,7 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
             p.kind.add("SLOT ").num(i + 1);
             if (p.has) {
                 p.name.add(ui.rowLoaded(i) ? ui.project().name : si.name);   // (the loaded song's as it is being typed)
-                p.line.num(si.usedPatterns).add(si.usedPatterns == 1 ? " pattern" : " patterns").add(GLYPH_DOT).num(si.bpm).add(" BPM");
+                p.line.num(si.usedPatterns).add(si.usedPatterns == 1 ? " Ground" : " Grounds").add(GLYPH_DOT).num(si.bpm).add(" BPM");
             } else {
                 p.name.add("EMPTY");
             }

@@ -3,7 +3,7 @@
 
 namespace gfx::page {
 
-// STEP: one lane, 8 steps per page, five rows
+// STEP: one lane, 8 steps a page. The first face draws them as notes; the last (CHORD + ARP, SAMPLES) is five rows of values.
 
 // one cell's contents: a column of items (CSS: flex column, centred, gap 7, line-height 1)
 struct Item {
@@ -21,6 +21,151 @@ static int itemH(const Item& it) {
         case Item::Bar: return 4;
     }
     return 0;
+}
+
+// The whole lane in a line, the page on screen marked.
+static void drawLaneStrip(Canvas& cv, const Ui& ui, const TransportView& tp, int y, uint32_t lc, uint32_t acc, int ph) {
+    const LaneHead& ln = ui.lane();
+    const int s0 = ui.stepPage() * 8;
+    const float sw = (912.0f - 2.0f * (ln.len - 1)) / ln.len;
+    for (int i = 0; i < ln.len; ++i) {
+        const int x = jr(24 + i * (sw + 2)), w = jr(24 + i * (sw + 2) + sw) - x;
+        const bool on = stepPlays(ui.pattern(), ui.sel(), i, tp.fill), pg = i >= s0 && i < s0 + 8;
+        cv.fill(x, y, w, 14, i == ph ? kWhite : on ? lc : 0x1d1814, on && i != ph ? 204 : 255, 1);
+        if (pg) cv.fill(x, y - 3, w, 3, acc);
+    }
+}
+
+// The steps as notes on a field, a column each: a block as high up as its note, as long as its gate (past its column when the note rings on) and
+// as thick and bright as it is loud. A chord is a block per note. A chance under 100% makes the block see-through in a dashed outline,
+// with the figure over it. A step that is off keeps a thin mark where its note would be (the picked one, a dashed block), and a
+// keyboard on its side at the left holds the picked step's notes down. The knobs have the picked step's numbers.
+static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, uint32_t lc, uint32_t acc, int ph) {
+    constexpr int kCols = 8, kColX = 110, kPitch = 104, kColW = 98;   // eight steps a page
+    constexpr int kChipY = 134, kChipH = 28, kTop = 166, kBot = 384, kFootY = 386, kKeyX = 60, kKeyW = 42;
+    const LaneHead& ln = ui.lane();
+    const Ground& g = ui.pattern();
+    const Project& pj = ui.project();
+    const SampleLib& lib = ui.samples();
+    const int li = ui.sel(), s0 = ui.stepPage() * 8;
+    const bool smp = samplerOf(pj, li);
+    // a step's notes, in semitones over the lane's root; returns how many
+    auto notesOf = [&](const StepView& st, int* out) {
+        if (st.chord && !smp) {
+            const int n = stepPitches(pj, ln, smp, st, out);
+            for (int k = 0; k < n; ++k) out[k] -= ln.root;
+            return n;
+        }
+        out[0] = smp || stepPitch(pj, ln, st.c.note) < 0 ? st.c.note : stepPitch(pj, ln, st.c.note) - ln.root;
+        return 1;
+    };
+    // the field's reach: two octaves up from the octave of the page's lowest note (a sampler: one either side of its own pitch), or as many as it takes
+    int lo = 0, hi = 0, notes[kMaxChordNotes];
+    bool any = false;
+    for (int c = 0; c < kCols && s0 + c < ln.len; ++c) {
+        const StepView st = stepView(g, li, s0 + c, tp.fill, smp);
+        if (!st.on && s0 + c != ui.cursor()) continue;
+        const int n = notesOf(st, notes);
+        for (int k = 0; k < n; ++k) {
+            lo = any && lo < notes[k] ? lo : notes[k];
+            hi = any && hi > notes[k] ? hi : notes[k];
+            any = true;
+        }
+    }
+    constexpr int kOctave = 12, kReach = 2 * kOctave;   // semitones
+    int base = floorDiv(lo, kOctave) * kOctave;
+    if (smp && lo >= -kOctave && hi <= kOctave) base = -kOctave;
+    const int span = (hi - base > kReach ? (hi - base + kOctave - 1) / kOctave * kOctave : kReach);
+    --base;   // a row to spare under the lowest octave: a loud note at its foot is drawn whole
+    const int rows = span + 2;
+    auto rowTop = [&](int semis) { return kBot - (kBot - kTop) * (clampi(semis, base, base + rows - 1) - base + 1) / rows; };
+    auto noteY = [&](int semis) { return (rowTop(semis) + rowTop(semis - 1)) / 2 - (semis <= base ? (rowTop(base) - kBot) / 2 : 0); };
+    // the field: a row a semitone, the ones out of the scale darker (no scale: the black keys), and in the gutter a keyboard on its side
+    // that holds the picked step's notes down
+    const StepView picked = stepView(g, li, ui.cursor(), tp.fill, smp);
+    const int nPicked = notesOf(picked, notes);
+    for (int r = 0; r < rows; ++r) {
+        const int semis = base + r, pc = mod(ln.root + semis, kOctave), y = rowTop(semis), h = (r ? rowTop(semis - 1) : kBot) - y;
+        const bool black = scaleHas(kScaleMajor, pc) == false, in = pj.scale > 0 ? scaleHas(pj.scale, mod(pc - pj.key, kOctave)) : !black;
+        if (smp ? r % 2 == 0 : in) cv.fill(kColX, y, kCols * kPitch - 6, h - 1, kStepOff);
+        bool down = false;
+        for (int k = 0; k < nPicked; ++k) down = down || notes[k] == semis;
+        if (smp) { if (down) cv.fill(kKeyX, y, kKeyW, h - 1, lc, 255, 2); }
+        else cv.fill(kKeyX, y, black ? kKeyW * 3 / 5 : kKeyW, h - 1, down ? lc : black ? kCardInk : kCardShade, 255, 2);
+        if (mod(semis, kOctave) == 0) {
+            cv.fill(kColX, y + h - 1, kCols * kPitch - 6, 1, kTabLine);
+            Text t;
+            if (smp) t.sgn(semis); else noteName(t, ln.root + semis);
+            cv.text(F::kMono400_16, 20, clampi(y + h / 2 - 11, kTop, kBot - 21), t.c_str(), kDim);
+        }
+    }
+    for (int c = 0; c < kCols; ++c) {
+        const int i = s0 + c, x = kColX + c * kPitch;
+        if (i >= ln.len) { cv.text(F::kMono400_16, x + kColW / 2, kChipY + 3, GLYPH_MIDDOT, kOffText, Align::Center); continue; }
+        const StepView st = stepView(g, li, i, tp.fill, smp);
+        // the step's key: its number, lit when it plays, and its locks
+        cv.fill(x, kChipY, kColW, kChipH, st.on ? lc : kStepOff, 255, 4);
+        if (st.ov) cv.stroke(x, kChipY, kColW, kChipH, 3, kWhite, false, 119, 4);
+        if (st.on || i == ui.cursor()) cv.fill(x + 4, kChipY + kChipH - 6, (kColW - 8) * st.c.vel / 127, 3, st.on ? kDark : kDim, 170);   // how loud, to the click
+        if (i == ph) cv.fill(x, kChipY + kChipH - 4, kColW, 4, kWhite, 255, 2);
+        Text t;
+        t.num(i + 1);
+        cv.text(st.on ? F::kMono600_18 : F::kMono400_16, x + 10, kChipY + 3, t.c_str(), st.on ? kDark : kDim);
+        if (st.nLocks) {
+            t.clear();
+            t.add("LK").num(st.nLocks);
+            const int w = Canvas::measure(F::kDisplay600_16, t.c_str());
+            if (st.on) cv.fill(x + kColW - w - 12, kChipY + 4, w + 6, 20, kLock, 255, 2);
+            cv.text(F::kDisplay600_16, x + kColW - w - 9, kChipY + 4, t.c_str(), st.on ? 0x1e1c0c : kLock);
+        }
+    }
+    // the notes, over every column so a long one rings across them
+    cv.pushClip(kColX, kTop, kCols * kPitch - 6, kBot - kTop);
+    for (int c = 0; c < kCols && s0 + c < ln.len; ++c) {
+        const int x = kColX + c * kPitch;
+        const StepView st = stepView(g, li, s0 + c, tp.fill, smp);
+        const int n = notesOf(st, notes);
+        if (!st.on && s0 + c != ui.cursor()) { cv.fill(x + 6, noteY(notes[0]) - 1, 26, 3, kOffText, 255, 1); continue; }
+        const int w = clampi(st.c.gate * kPitch / 32, 10, kCols * kPitch) - 6, loud = 6 + st.c.vel * 18 / 127, h = n > 1 ? loud * 2 / 3 : loud;
+        const uint32_t col = s0 + c == ph ? mix(kWhite, lc, 150) : mix(lc, kScreenBg, 90 + st.c.vel * 165 / 127);   // sounding: it lights up
+        if (!st.on) {   // the picked step, off: the block it would be, so its knobs are seen to turn
+            for (int k = 0; k < n; ++k) cv.stroke(x, noteY(notes[k]) - h / 2, w, h, 2, mix(lc, kScreenBg, 60 + st.c.prob), true, 255, 3);
+            continue;
+        }
+        const int sure = st.c.prob >= 100 ? 255 : 40 + st.c.prob * 3 / 2;
+        cv.fill(x, noteY(notes[0]), w, kBot - noteY(notes[0]), lc, sure / 5);   // its light, down to the floor
+        for (int k = 0; k < n; ++k) {
+            const int y = noteY(notes[k]) - h / 2;
+            cv.fill(x, y, w, h, col, sure, 3);
+            if (st.c.prob < 100) cv.stroke(x, y, w, h, 2, lc, true, 255, 3);
+        }
+        if (st.c.prob < 100) {
+            Text t;
+            t.num(st.c.prob).ch('%');
+            const int y = noteY(notes[n - 1]) - h / 2;
+            cv.text(F::kMono400_16, x + 4, y > kTop + 24 ? y - 22 : y + h + 2, t.c_str(), kInk);
+        }
+    }
+    cv.popClip();
+    // the foot: what each step that plays is called
+    for (int c = 0; c < kCols && s0 + c < ln.len; ++c) {
+        const int i = s0 + c, x = kColX + c * kPitch;
+        const StepView st = stepView(g, li, i, tp.fill, smp);
+        Text t;
+        if (st.on) {
+            if (smp && st.smpOwn >= 0 && st.smpOwn < lib.count) t.add(lib.items[st.smpOwn].name);
+            else if (smp) t.sgn(st.c.note);
+            else {
+                if (!stepDegree(pj, ln, st.c.note, t)) t.clear(); else t.ch(' ');
+                if (stepPitch(pj, ln, st.c.note) >= 0) noteName(t, stepPitch(pj, ln, st.c.note)); else t.sgn(st.c.note);
+                if (st.chord) t.ch(' ').add(kChords[st.chord].name);
+            }
+            cv.text(F::kMono400_16, x + kColW / 2, kFootY, t.c_str(), i == ui.cursor() ? kInk : kCellText, Align::Center, 0, kColW);
+        }
+        if (i == ui.cursor()) cv.stroke(x - 4, kChipY - 4, kColW + 8, kFootY + 21 - kChipY + 6, 3, kWhite, false, 255, 8);
+        if (ui.lockOpen() && ui.lockLane() == li && ui.lockIdx() == i) cv.stroke(x - 5, kChipY - 5, kColW + 10, kFootY + 21 - kChipY + 8, 3, kLock, true, 255, 9);
+    }
+    drawLaneStrip(cv, ui, tp, 424, lc, acc, ph);
 }
 
 static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
@@ -69,14 +214,15 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     drawTabs(cv, 936, 101, tabs, 3, ui.face(), acc);
     cv.text(F::kDisplay600_16, pageX, 105, pg.c_str(), kDim, Align::Right, kLs04);
 
+    if (ui.stepSub() == 0) { drawNotes(cv, ui, tp, lc, acc, ph); return; }
+
     // the rows
-    enum Row : uint8_t { RStep, RNote, RVel, RGate, RProb, RSample, RChord, RInv, RVoicing };
+    enum Row : uint8_t { RStep, RNote, RVel, RProb, RSample, RChord, RInv, RVoicing };
     constexpr int kRows = 5, kCols = 8;   // eight steps a page
     Row rows[kRows];
-    if (ui.stepSub() == 1 && smp) { Row r[kRows] = {RStep, RSample, RNote, RVel, RProb}; for (int i = 0; i < kRows; ++i) rows[i] = r[i]; }
-    else if (ui.stepSub() == 1) { Row r[kRows] = {RStep, RNote, RChord, RInv, RVoicing}; for (int i = 0; i < kRows; ++i) rows[i] = r[i]; }
-    else { Row r[kRows] = {RStep, RNote, RVel, RGate, RProb}; for (int i = 0; i < kRows; ++i) rows[i] = r[i]; }
-    static const char* const kRowNames[] = {"STEP", "NOTE", "VEL", "GATE", "PROB", "SAMPLE", "CHORD", "INV", "VOICING"};
+    if (smp) { Row r[kRows] = {RStep, RSample, RNote, RVel, RProb}; for (int i = 0; i < kRows; ++i) rows[i] = r[i]; }
+    else { Row r[kRows] = {RStep, RNote, RChord, RInv, RVoicing}; for (int i = 0; i < kRows; ++i) rows[i] = r[i]; }
+    static const char* const kRowNames[] = {"STEP", "NOTE", "VEL", "PROB", "SAMPLE", "CHORD", "INV", "VOICING"};
     int ry = 138;
     for (int r = 0; r < kRows; ++r) {
         bool tall = false;
@@ -140,11 +286,6 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
                     if (!exists) break;
                     it[ni].kind = Item::Big; it[ni].text.num(st.c.vel); ++ni;
                     it[ni].kind = Item::Bar; it[ni].bar = st.c.vel / 127.0f; ++ni;
-                    break;
-                case RGate:
-                    if (!exists) break;
-                    it[ni].kind = Item::Big; it[ni].text.fixed(st.c.gate / 32.0, 2); ++ni;
-                    it[ni].kind = Item::Bar; it[ni].bar = st.c.gate / 127.0f; ++ni;
                     break;
                 case RProb:
                     if (!exists) break;
@@ -251,18 +392,9 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         }
         ry += rowH + 6;
     }
-    // the whole lane under the grid, the page on screen marked: only when the rows leave room for it (the CSS flex column shrinks
-    // it to nothing otherwise)
-    const int stripY = ry - 6 + 8 + 4, room = kMainTop + kMainH - 14 - stripY;
-    if (room >= 14) {
-        const float sw = (912.0f - 2.0f * (ln.len - 1)) / ln.len;
-        for (int i = 0; i < ln.len; ++i) {
-            const int x = jr(24 + i * (sw + 2)), w = jr(24 + i * (sw + 2) + sw) - x;
-            const bool on = stepPlays(g, li, i, tp.fill), pg = i >= s0 && i < s0 + 8;
-            cv.fill(x, stripY, w, 14, i == ph ? kWhite : on ? lc : 0x1d1814, on && i != ph ? 204 : 255, 1);
-            if (pg) cv.fill(x, stripY - 3, w, 3, acc);
-        }
-    }
+    // the whole lane under the grid, only when the rows leave room for it
+    const int stripY = ry - 6 + 8 + 4;
+    if (kMainTop + kMainH - 14 - stripY >= 14) drawLaneStrip(cv, ui, tp, stripY, lc, acc, ph);
 }
 
 void drawStepMode(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {

@@ -55,4 +55,4 @@ applied on top, the same way, to every voice.
 | | MIDI CH, CLOCK, PREVIEW | MIDI CH: read-only, the lanes have the channels (PROJECT > MIDI); CLOCK, PREVIEW: the instrument | CLOCK: internal only so far |
 
 Levels: one CATHODE voice at full settings peaks about where the mockup's synth voice did (0.15 of full scale after the master); the
-mix runs through a soft limiter, as the mockup's master ran through a compressor.
+mix runs through a limiter (fx/FxLimit.h), as the mockup's master ran through a compressor.

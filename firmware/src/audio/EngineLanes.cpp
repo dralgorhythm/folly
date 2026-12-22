@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "core/Cold.h"
 #include "core/Random.h"
 #include "engines/Registry.h"
 
@@ -119,11 +120,36 @@ int EngineLanes::freeLocked() const {
     return -1;
 }
 
+void EngineLanes::unlock(Lane& L, Slot& s) {
+    const int8_t k = s.patch;
+    if (k < 0) return;
+    s.patch = -1;
+    for (const Slot& o : L.slots) if (o.v && o.patch == k) return;   // (a kept one its other notes still play)
+    locked_[k].lane = -1;
+}
+
+DBOY_COLD void EngineLanes::keepPatch(int lane) {
+    Lane& L = lanes_[lane];
+    if (!L.d || !L.compiled) return;
+    int k = -1;
+    for (Slot& s : L.slots) {
+        if (!s.v || s.patch >= 0) continue;
+        if (k < 0) {
+            k = freeLocked();
+            if (k < 0) return;   // (never: a patch is held by a voice, and this one holds none)
+            locked_[k].p = L.base;
+            locked_[k].lane = (int8_t)lane;
+            locked_[k].gen = L.gen;
+        }
+        s.patch = (int8_t)k;
+    }
+}
+
 void EngineLanes::drop(int lane, int slot, bool giveBack) {
     Slot& s = lanes_[lane].slots[slot];
     if (!s.v) return;
     if (giveBack) pool_->release(s.v);
-    if (s.patch >= 0) locked_[s.patch].lane = -1;
+    unlock(lanes_[lane], s);
     s = Slot();
 }
 
@@ -203,7 +229,7 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
         }
     }
     Slot& s = L.slots[pick];
-    if (s.patch >= 0) { locked_[s.patch].lane = -1; s.patch = -1; }
+    unlock(L, s);
     if (locked || spare) {   // the note's own patch; with every one taken (each voice holds one) it plays the lane's
         const int k = freeLocked();
         if (k >= 0) {

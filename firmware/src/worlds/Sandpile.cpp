@@ -266,7 +266,7 @@ void pour(State& s, const WorldIn& in, WorldOut& out, bool dammed) {
     const int n = s.n;
     bool thrown;
     const uint8_t at = siteOf(s, in, r, in.tick, thrown);
-    if (thrown) out.mischiefFired = 1;
+    if (thrown) { out.mischiefFired = 1; s.flung = 0; }
     const int row = at / kSide, col = at % kSide;
     int v = cellAt(s, row, col);
     s.rolled = !(v < kCellMax && !(dammed && unstable(s.row, n)));
@@ -312,7 +312,7 @@ void reset(void* p, uint32_t seed, const uint8_t* knobs) {
         setCell(s, i / kSide, i % kSide, h < 2 ? 0 : h < 4 ? 1 : h < 9 ? 2 : 3);
     }
     s.n = (uint8_t)side(knobs[kSize]);
-    s.dust = s.dropAge = 255;
+    s.dust = s.dropAge = s.flung = 255;
     s.aim = kNoAim;
     count(s);
 }
@@ -329,6 +329,7 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
     }
     if (s.dust < 255) ++s.dust;
     if (s.dropAge < 255) ++s.dropAge;
+    if (s.flung < 255) ++s.flung;
     s.sub = (uint8_t)(in.tick % cap::kTicksPerStep);
 
     const int hold = holdBars(k[kHold]);

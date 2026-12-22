@@ -724,8 +724,9 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
 // ---- phrases (F02, design 15): a SRC_PHRASE lane plays the steps of a phrase in the project's table, read-only and without locks. Its phrase
 // is the head's, taken on a bar line (a new pick lands on the next one), found once there; a table rewritten under it plays silence until the
 // bar line finds it again. Lane step i plays phrase step ROTATE + i (HALF: every other lane step, each twice as long; DOUBLE: two in a lane
-// step, the second on its half), up to the phrase's length and round. Energy thins it as it thins a world: a hit sounds when its metric rank
-// (its place in the bar; DOUBLE's in-between hits the finest) is at or under the Energy now. A chord phrase's hits are the lane's chord.
+// step, the second on its half), up to the phrase's length and round. It plays as written at GROUND and above; only BREAK thins it, to the
+// beats (metric ranks 0 and 1; DOUBLE's in-between hits are the finest rank). Above GROUND the lane rises by its own Energy response, as a
+// steps lane does (play). A chord phrase's hits are the lane's chord.
 void Sequencer::latchPhrase(int li) {
     phraseId_[li] = head(li).phrase;
     phraseSlot_[li] = (int8_t)findPhrase(pj_, phraseId_[li]);
@@ -770,7 +771,7 @@ void Sequencer::phraseHits(int li, const Phrase& ph, int i, uint32_t place, core
         const core::TickPos at = line + (core::TickPos)s * span;
         const core::Tick tick = core::tickAt(at);
         const uint8_t rank = s ? (uint8_t)(cap::kRanks - 1) : metricRank((int)(place % cap::kStepsPerBar));
-        if (!worlds::sounds(rank, energy_)) { probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::BelowEnergy); continue; }
+        if (energy_ == EN_BREAK && rank > 1) { probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::BelowEnergy); continue; }
         if ((tp_.cards.carded >> li & 1) && cardMasked(li, place, tick)) continue;
         if (!passes(li, sc.cond, place, at, micro > 0 ? micro : 0)) continue;
         if (early < 0) {
@@ -789,6 +790,7 @@ DBOY_COLD void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
     });
 }
 DBOY_COLD bool Sequencer::landOne(core::Tick t, const core::Landing& l, bool song) {
+    if (song && l.kind == core::LandKind::Fill && !rowFill_ && (l.a == FH_NONE || tp_.fillLanded != FH_NONE)) return false;   // a hand has FILL: the song neither takes it nor lets it go
     if (l.kind == core::LandKind::TempRelease) tempLand(t, l);
     else if (l.kind == core::LandKind::CardLand || l.kind == core::LandKind::CardLift) return performers_.cardLand(t, l, lastBarHits_, song);
     else if (l.kind == core::LandKind::Chord) harm_.tap(t, l);
@@ -931,6 +933,7 @@ void Sequencer::ratedStep(int li, int len, int mode, core::TickPos at, uint32_t 
 // block's start instead (at most a block, 0.7 ms, early), so the values are home in the recompose that block's notes play from.
 
 DBOY_COLD void Sequencer::tempLand(core::Tick t, const core::Landing& l) {
+    if (l.v != tp_.temp.cancelled) sink_.keepSounding(tempSoundsMoved(pj_, tp_.temp));
     if (performers_.tempLand(t, l, clock_, running_ ? stepSamples() * cap::kStepsPerBeat : 0)) worlds_.landShadows(t);   // (a shadowed slot hands back from here)
     performers_.tempLanded(l);
 }
