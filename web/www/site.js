@@ -1,5 +1,5 @@
 "use strict";
-// What the pages share: the status line at the top, the pixel sprites, and the labels on the real screens. Nothing here animates: the start page's title screen is demo.js, the rest stays still.
+// What the pages share: the status line at the top and the pixel sprites. Nothing here animates: the start page's title screen is demo.js, the rest stays still.
 (() => {
   const PAGES = [["index.html", "Start"], ["online.html", "Online Folly"], ["install.html", "Install"], ["manual.html", "Manual"], ["credits.html", "Credits"]];
   const stem = (name) => name.replace(/\.(html|php)$/, "");   // (some hosts drop the .html, and the PHP version of the site has .php)
@@ -34,16 +34,6 @@
     return (cache[name] = c.toDataURL());
   };
   document.querySelectorAll(".sprite[data-s]").forEach((e) => (e.style.backgroundImage = `url(${sprite(e.dataset.s)})`));
-
-  // a stage: a note and the label it belongs to light up together
-  document.querySelectorAll(".tour").forEach((t) => {
-    const marks = t.querySelectorAll(".mark");
-    t.querySelectorAll(".notes li").forEach((li, i) => {
-      const lit = (on) => { li.classList.toggle("on", on); marks[i].classList.toggle("on", on); };
-      li.addEventListener("pointerenter", () => lit(true));
-      li.addEventListener("pointerleave", () => lit(false));
-    });
-  });
 
   // a few stars behind the page, drawn once
   const sky = document.getElementById("sky");
