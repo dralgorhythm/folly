@@ -109,6 +109,7 @@ class Card {
     // ---- project slots (app::Services)
     bool slotInfo(int slot, app::SlotInfo& out);
     bool saveSlot(int slot, const app::Project& pj, const app::SampleLib& lib);
+    uint32_t songCrc(const app::Project& pj, const app::SampleLib& lib, uint32_t* bytes);   // of the file a save would write, and its size
     bool loadSlot(int slot, app::Project& pj, app::Project& scratch, const app::SampleLib& lib, int& missing);
     bool deleteSlot(int slot);
     // The work in memory, kept over a power-off (design L17): /CATHODE/WORK.DBP and WORK.BAK, taken in turn as a slot's two files are, so a

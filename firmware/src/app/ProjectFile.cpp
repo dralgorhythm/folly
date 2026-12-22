@@ -70,14 +70,13 @@ static void sanitizeTodaysPages(Project& pj) {
     }
 }
 
-bool writeProject(const Project& pj, ByteSink& out, const SampleLib* lib) { return v10::writeProject(pj, out, engines::paramsOf, lib); }
 bool readProject(ByteSource& in, Project& scratch, Project& out, const SampleLib* lib, int* missing) {
     const bool ok = v10::readProject(in, scratch, out, engines::paramsOf, lib, missing);
     if (ok) sanitizeTodaysPages(out);
     return ok;
 }
 uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, const SampleLib* lib) { return v10::encodeProject(pj, out, room, engines::paramsOf, lib); }
-bool writeKit(const Kit& k, ByteSink& out, const SampleLib* lib) { return v10::writeKit(k, out, engines::paramsOf, lib); }
+uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, const SampleLib* lib) { return v10::encodeKit(k, out, room, engines::paramsOf, lib); }
 bool readKit(ByteSource& in, Project& scratch, Kit& out, const SampleLib* lib, int* missing) {
     if (!readProject(in, scratch, scratch, lib, missing)) return false;
     kitOf(scratch, scratch.name, out);
@@ -103,59 +102,41 @@ constexpr int kStepBytes = 10, kLockBytes = 8, kListenBytes = 6, kSliceBytes = 7
 enum LockKind : uint8_t { LK_PARAM, LK_STEP };   // append-only: a lock names a ParamId, or a step extra (LockStep)
 constexpr int kSkipChunk = 64;
 
-// ---- writing: every encoder runs into an Out. One with no sink only counts, so a record is measured first and its length goes ahead of it,
-// and the body's CRC is known before the header is written: no buffer, at the price of encoding a few times (pure CPU, ~40 KB).
-// One with `mem` writes there instead, once: a length is filled in when what it measures has been written.
+// ---- writing: every encoder writes into memory, once. A record's length is filled in when the record has been written, and the header, which has
+// the body's size and CRC, when the body has.
 struct Out {
-    ByteSink* sink = nullptr;
-    uint8_t* mem = nullptr;
-    uint32_t room = 0;
-    bool crcOn = false, ok = true;
-    uint32_t n = 0, crc = 0;
+    uint8_t* mem;
+    uint32_t room, n = 0;
+    bool ok = true;   // false from the first byte that found no room; nothing is written past it
+    Out(uint8_t* m, uint32_t bytes) : mem(m), room(bytes) {}
     void raw(const void* p, size_t len) {
-        if (mem) {
-            ok = ok && len <= room - n;
-            if (!ok) return;
-            memcpy(mem + n, p, len);
-            n += (uint32_t)len;
-            return;
-        }
-        if (crcOn) crc = crc32(p, len, crc);
+        ok = ok && len <= room - n;
+        if (!ok) return;
+        memcpy(mem + n, p, len);
         n += (uint32_t)len;
-        if (sink && ok) ok = sink->write(p, len);
     }
     void u8(int v) {
-        const uint8_t b = (uint8_t)v;
-        if (mem && ok && n < room) mem[n++] = b;   // (nearly everything comes through here)
-        else raw(&b, 1);
+        ok = ok && n < room;
+        if (ok) mem[n++] = (uint8_t)v;
     }
     void u16(int v) { u8(v & 0xFF); u8((v >> 8) & 0xFF); }
     void u32(uint32_t v) { u16((int)(v & 0xFFFF)); u16((int)(v >> 16)); }
     void fill(uint32_t at, uint32_t v, int bytes) { if (ok) for (int i = 0; i < bytes; ++i) mem[at + (uint32_t)i] = (uint8_t)(v >> (8 * i)); }
 };
 template <class F> void record(Out& o, F&& f) {   // u16 length, then the payload
-    if (o.mem) {
-        const uint32_t at = o.n;
-        o.u16(0);
-        f(o);
-        o.fill(at, o.n - at - 2u, 2);
-        return;
-    }
-    Out m;
-    f(m);
-    o.u16((int)m.n);
+    o.u16(0);
+    const uint32_t from = o.n;
     f(o);
+    o.fill(from - (uint32_t)sizeof(uint16_t), o.n - from, sizeof(uint16_t));
 }
 template <class F> void section(Out& o, uint32_t t, int* count, F&& f) {
-    Out m;
-    if (!o.mem) f(m);
     o.u32(t);
     o.u16(kSectionVersion);
     o.u16(0);   // flags: none yet
-    o.u32(m.n);
+    o.u32(0);
     const uint32_t from = o.n;
     f(o);
-    if (o.mem) o.fill(from - (uint32_t)sizeof(uint32_t), o.n - from, sizeof(uint32_t));
+    o.fill(from - (uint32_t)sizeof(uint32_t), o.n - from, sizeof(uint32_t));
     ++*count;
 }
 
@@ -889,7 +870,6 @@ void putKit(Out& o, const Sound* sounds, ParamsOf paramsOf, int* sections) {
 }
 
 void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib, int* sections, int* grounds) {
-    *sections = *grounds = 0;
     section(o, kTagMeta, sections, [&](Out& s) { putMeta(s, pj); });
     putKit(o, pj.sounds, paramsOf, sections);   // ahead of every GRND: a lock resolves against its lane's engine
     section(o, kTagFx, sections, [&](Out& s) { putFx(s, pj.fx); });
@@ -912,55 +892,34 @@ void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
 
 }  // namespace
 
-static void putHeader(Out& o, const char* nameIn, int bpm, uint32_t bodyBytes, uint32_t bodyCrc, int sections, int grounds) {
+// The body `body(out, &sections, &grounds)` writes, and then the header before it. The file's size; 0: it does not fit.
+template <class Body> static uint32_t encodeFile(uint8_t* out, uint32_t room, const char* nameIn, int bpm, Body&& body) {
+    if (room < (uint32_t)kFileHeaderBytes) return 0;
+    int sections = 0, grounds = 0;
+    Out b(out + kFileHeaderBytes, room - (uint32_t)kFileHeaderBytes);
+    body(b, &sections, &grounds);
+    if (!b.ok) return 0;
+    Out o(out, (uint32_t)kFileHeaderBytes);
     o.raw("NMPJ", 4);
     o.u16(kFormatVersion);
     o.u16(sections);
-    o.u32((uint32_t)kFileHeaderBytes + bodyBytes);
-    o.u32(bodyCrc);
+    o.u32((uint32_t)kFileHeaderBytes + b.n);
+    o.u32(crc32(b.mem, b.n));
     char name[sizeof(Project::name)] = {};
     memcpy(name, nameIn, (size_t)textLen(nameIn, (int)sizeof(name) - 1));
     o.raw(name, sizeof(name));
     o.u16(bpm);
     o.u8(grounds);
     o.u8(0);
-}
-
-// The header and then the body `body(out, &sections, &grounds)` writes: measured (and its CRC taken) first, then written.
-template <class Body> bool writeFile(ByteSink& sink, const char* nameIn, int bpm, Body&& body) {
-    int sections = 0, grounds = 0;
-    Out m;
-    m.crcOn = true;
-    body(m, &sections, &grounds);
-    Out o;
-    o.sink = &sink;
-    putHeader(o, nameIn, bpm, m.n, m.crc, sections, grounds);
-    body(o, &sections, &grounds);
-    return o.ok && o.n == (uint32_t)kFileHeaderBytes + m.n;
-}
-
-bool writeProject(const Project& pj, ByteSink& sink, ParamsOf paramsOf, const SampleLib* lib) {
-    return writeFile(sink, pj.name, pj.bpm, [&](Out& o, int* sections, int* grounds) { putBody(o, pj, paramsOf, lib, sections, grounds); });
+    return o.n + b.n;
 }
 
 uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, ParamsOf paramsOf, const SampleLib* lib) {
-    if (room < (uint32_t)kFileHeaderBytes) return 0;
-    int sections = 0, grounds = 0;
-    Out body;
-    body.mem = out + kFileHeaderBytes;
-    body.room = room - (uint32_t)kFileHeaderBytes;
-    putBody(body, pj, paramsOf, lib, &sections, &grounds);
-    if (!body.ok) return 0;
-    Out head;
-    head.mem = out;
-    head.room = (uint32_t)kFileHeaderBytes;
-    putHeader(head, pj.name, pj.bpm, body.n, crc32(body.mem, body.n), sections, grounds);
-    return (uint32_t)kFileHeaderBytes + body.n;
+    return encodeFile(out, room, pj.name, pj.bpm, [&](Out& o, int* sections, int* grounds) { putBody(o, pj, paramsOf, lib, sections, grounds); });
 }
 
-bool writeKit(const Kit& k, ByteSink& sink, ParamsOf paramsOf, const SampleLib* lib) {
-    return writeFile(sink, k.name, 0, [&](Out& o, int* sections, int* grounds) {
-        *sections = *grounds = 0;
+uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, ParamsOf paramsOf, const SampleLib* lib) {
+    return encodeFile(out, room, k.name, 0, [&](Out& o, int* sections, int*) {
         section(o, kTagMeta, sections, [&](Out& s) {   // the name only: a reader gives the rest a new project's values
             const int len = textLen(k.name, (int)sizeof(k.name) - 1);
             s.u8(len);
