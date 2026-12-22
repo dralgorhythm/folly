@@ -357,6 +357,7 @@ void noSinglePressLosesASong() {
                         r.sv.saveSlot(0, *r.pj);
                         wait(r, 10);
                         press(r, Key::File);
+                        while (r.ui->slot() > kNewRow) r.ui->turn(4, -1);   // (it opens on the song of one's own)
                         press(r, Key::Ok);
                         tapNotes(r);
                         press(r, Key::Lane);

@@ -2520,8 +2520,15 @@ static void testSongNames() {
     r.memory(1);
     const std::string was = r.pj->name;
     ok(r.cell(0).dis && r.cell(1).dis, "another row's name cannot be typed");
+    ok(r.val(0) == "LOAD IT" && r.val(1) == "TO NAME IT", "and the two knobs say what to do: " + r.val(0) + " " + r.val(1));
     r.turn(1, 3);
     ok(was == r.pj->name && has(r.toast(), "NOT THE LOADED SONG"), "and it says why: " + r.toast());
+    // where the shelf opens
+    r.ui->startedOn({kNoSlot, false});
+    if (r.ui->mode() == Mode::ProjectM) r.key(Key::File);
+    r.key(Key::File);
+    SlotInfo at0;
+    ok(r.ui->slot() == (r.ui->slotInfo(0, at0) ? 0 : 1), "a song that came from nowhere: PROJECTS opens on the first of your own: " + std::to_string(r.ui->slot()));
 }
 
 static void testProjectFile() {

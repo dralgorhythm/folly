@@ -746,7 +746,7 @@ void Ui::openPlace(const ViewRow& v) {
             break;
         case Place::Fx: setMode(Mode::Fx); fxMode_.entered(); break;
         case Place::File: browseMode_.open(); setMode(Mode::Browse); break;
-        case Place::Memory: slot_ = undo_.beside.slot == kNoSlot ? kNewRow : undo_.beside.slot; setMode(Mode::ProjectM); break;   // on the song in memory; none: the first new song
+        case Place::Memory: slot_ = shelfAt(); setMode(Mode::ProjectM); break;
         case Place::World: worldMode_.entered(); setMode(Mode::World); break;
         case Place::Info: harmonyMode_.setFace(HarmonyMode::HARMONY); setMode(Mode::Info); break;   // face one first (design 11.2)
         case Place::Source: sourceMode_.setFace(SourceMode::SOURCE); setMode(Mode::Source); break;
@@ -1951,6 +1951,14 @@ void Ui::pasteSlot() {
     if (missing) say(Toast::SamplesMissing, missing);
     else say(Toast::SavedToSlot, to + 1);
     dirty();
+}
+
+// Where PROJECTS opens: on the song in memory. One that came from nowhere: on the first of your own; with none yet, on the first new song.
+DBOY_COLD int Ui::shelfAt() {
+    if (undo_.beside.slot != kNoSlot) return undo_.beside.slot;
+    cardSlots_.ensureRead();
+    for (int i = 0; i < kCardSlots; ++i) if (cardSlots_.has(i)) return i;
+    return kNewRow;
 }
 
 // CLEAR on a slot asks, and again deletes. What was there stays in memory for one undo: the card keeps no copy, because a rename is the two directory writes the

@@ -1,0 +1,1 @@
+| 2026-12-22 | PROJECTS and EXPORT say what they are doing (#1112) | On another saved song the two name knobs read `LOAD IT`, `TO NAME IT` instead of a dash; EXPORT adds `no song on DECK` when it makes one Ground. Screen goldens `project-asks`, `project-export`, `project-export-midi`, `project-export-run` | A newcomer met a dash and a lone G1 with no reason given | Issue #1112 |

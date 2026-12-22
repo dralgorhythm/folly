@@ -381,6 +381,7 @@ class Ui : public Panel, public ViewSource {
     void copyName(const char* of, Str<16>& out) const;
     int tape_ = -1;   // the slot C held (-1: none)
     void deleteSlot() override;
+    int shelfAt();
     void copySlot() override;    // C on a saved song: the one on the card, whatever is in memory
     void pasteSlot() override;   // P: a second one beside it, in this slot if it is empty, else in the first that is
     void exportSong() override;

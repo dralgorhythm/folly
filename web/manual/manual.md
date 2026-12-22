@@ -499,7 +499,7 @@ To take a card of yours to another song, pick it on the table and press {{key:CO
 
 {{shot:project|The shelf. The demo and the new songs are at the left, your own songs are at the right.}}
 
-{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, and room for {{n:song slots}} of yours.
+{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, and room for {{n:song slots}} of yours. It opens on the song you are in, or else on the first of yours.
 
 {{knobs:PROJECTS}}
 
@@ -550,7 +550,7 @@ At the end of the shelf is `EXPORT`: turn {{knob:PROJECTS/ROW}} to the right, on
 
 {{screen:PROJECTS EXPORT|On EXPORT}}
 
-A WAV is the whole mix, `STEMS` is one file for each lane, and a MIDI file holds the notes. {{key:OK}} starts, and {{key:STOP}} gives up. It is silent while it works. The files land on the card in `Export`, in a folder with the song's name.
+With a song on {{key:DECK}} you get the song. Without one, you get one Ground, and {{knob:PROJECTS EXPORT/EXPORTS}} picks which. A WAV is the whole mix, `STEMS` is one file for each lane, and a MIDI file holds the notes. {{key:OK}} starts, and {{key:STOP}} gives up. It is silent while it works. The files land on the card in `Export`, in a folder with the song's name.
 
 ## show | Let it play by itself
 
@@ -574,7 +574,7 @@ A lane alone on its channel is played by the whole keyboard. Lanes that share a 
 A lane sends its notes out the same way. Lanes 8 to 10 start on 10 with the drums: put a bass or a lead on one of them and its notes go out on a free channel, which `SHARING` shows.
 
 ### A keyboard for the chords
-Notes on channel 16 play no lane. They set the chord that the lanes on `KEY` and `CHORD` follow. One finger is the chord built on that note, and a whole chord is read as the nearest one in the key.
+As long as no lane is on channel 16, notes there play none. They set the chord that the lanes on `KEY` and `CHORD` follow. One finger is the chord built on that note, and a whole chord is read as the nearest one in the key.
 
 While the song plays, the chord starts on the next bar line and stays for as long as you hold it. When it is stopped, each chord is written into the Ground's row of chords. If your keyboard can't change its channel, hold {{key:INFO}} while you play. {{ref:harmony}} has the rest.
 

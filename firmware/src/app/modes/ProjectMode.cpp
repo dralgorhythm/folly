@@ -56,7 +56,15 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
         case ExportKindB: { static const char* const kKinds[kExportKinds] = {"WAV", "STEMS", "MIDI FILE"}; c.label.add("EXPORT"); c.value.add(kKinds[p_.exportSession().kind()]); return true; }
         case NameAt: case NameChar:   // (named as SAVE PRESET's)
             c.label.add(bd.id == NameAt ? "CURSOR" : "CHARACTER");
-            if (!names()) { c.value.ch('-'); c.dis = true; c.why = Toast::NotTheLoadedSong; return true; }
+            if (!names()) {   // (read together: LOAD IT, TO NAME IT)
+                SlotInfo si;
+                const bool song = p_.slot_ >= 0 && p_.cardSlots().info(p_.slot_, si);
+                if (song) c.value.add(bd.id == NameAt ? "LOAD IT" : "TO NAME IT");
+                else c.value.ch('-');
+                c.dis = true;
+                c.why = Toast::NotTheLoadedSong;
+                return true;
+            }
             if (bd.id == NameAt) c.value.num(cur_ + 1).ch('/').num(kNameLen);
             else if (pj.name[cur_] > ' ') c.value.ch(pj.name[cur_]);
             else c.value.add("SPACE");
