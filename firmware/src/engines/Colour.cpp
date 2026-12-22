@@ -28,10 +28,31 @@ constexpr int16_t kDeadZone = 10;   // FILTER within +-10 of the centre is off: 
 inline float flush(float x) { return fabsf(x) < 1e-20f ? 0.0f : x; }
 }  // namespace
 
+namespace {
+constexpr float kBitsTop = 10.0f, kBitsSpan = 8.0f;   // BITS just on, and what the whole knob takes off it
+// The median loudness DRIVE added over the 82 lanes of the twelve Starters (5 s of each, K-weighted), as the gain that takes it off again.
+constexpr struct { int16_t at; float cut; } kDriveCuts[] = {{0, 1.0f}, {30, 0.912f}, {60, 0.776f}, {100, 0.603f}, {150, 0.432f}, {200, 0.320f},
+                                                            {250, 0.245f}, {350, 0.209f}, {500, 0.178f}, {700, 0.155f}, {1000, 0.140f}};
+}  // namespace
+
+float driveCut(int drive) {
+    if (drive <= 0) return 1.0f;
+    for (size_t i = 1; i < sizeof kDriveCuts / sizeof kDriveCuts[0]; ++i) {
+        const auto &a = kDriveCuts[i - 1], &b = kDriveCuts[i];
+        if (drive < b.at) return a.cut + (b.cut - a.cut) * (float)(drive - a.at) / (float)(b.at - a.at);
+    }
+    return kDriveCuts[sizeof kDriveCuts / sizeof kDriveCuts[0] - 1].cut;
+}
+int driveTrim(int drive) { return (int)(-200.0f * log10f(driveCut(drive)) + 0.5f); }
+int16_t bitsFromOld(int16_t bits) {
+    const float now = (kBitsTop - (16.0f - 14.0f * (float)bits * 0.001f)) * (1000.0f / kBitsSpan);
+    return now <= 0.0f ? 0 : now >= 1000.0f ? 1000 : (int16_t)(now + 0.5f);
+}
+
 // The patch in groups, each from its own values: compile() runs them all, lay() only those whose values moved (a step's lock).
 namespace {
 constexpr uint32_t bit(Param q) { return 1u << q; }
-constexpr uint32_t kFilterGroup = bit(FILTER) | bit(ENV), kGainGroup = bit(LEVEL) | bit(PAN);
+constexpr uint32_t kFilterGroup = bit(FILTER) | bit(ENV), kGainGroup = bit(LEVEL) | bit(PAN) | bit(DRIVE);   // (DRIVE: its cut, taken after BITS so the crusher hears the driven level)
 bool filterRuns(const int16_t* v) { return v[FILTER] < -kDeadZone || v[FILTER] > kDeadZone; }
 uint8_t partsOf(const int16_t* v) {   // the parts these values run (Part bits): all that a lane's cost depends on
     const bool filterOn = filterRuns(v);
@@ -53,14 +74,15 @@ void groups(const int16_t* v, float sr, uint32_t moved, Patch& p) {
         p.driveMix = d * 4.0f > 1.0f ? 1.0f : d * 4.0f;   // fades the clipper in over the first quarter of the knob: no jump off zero
     }
     if (moved & bit(BITS)) {
-        const float bits = 16.0f - 14.0f * (float)v[BITS] * 0.001f;
+        const float bits = kBitsTop - kBitsSpan * (float)v[BITS] * 0.001f;
         p.bitScale = powf(2.0f, bits - 1.0f);
         p.bitInv = 1.0f / p.bitScale;
     }
     if (moved & bit(RATE)) p.rate = powf(2.0f, -6.0f * (float)v[RATE] * 0.001f);
     p.parts = partsOf(v);
     if (moved & kGainGroup) {
-        const float g = v[LEVEL] <= -600 ? 0.0f : v[LEVEL] == 0 ? 1.0f : powf(10.0f, (float)v[LEVEL] * 0.005f);   // (0 dB is exactly 1, and no libm)
+        const float level = v[LEVEL] <= -600 ? 0.0f : v[LEVEL] == 0 ? 1.0f : powf(10.0f, (float)v[LEVEL] * 0.005f);   // (0 dB is exactly 1, and no libm)
+        const float g = level * driveCut(v[DRIVE]);
         const float pan = (float)v[PAN] * 0.001f;
         p.gainL = g * (pan > 0.0f ? 1.0f - pan : 1.0f);
         p.gainR = g * (pan < 0.0f ? 1.0f + pan : 1.0f);
@@ -93,7 +115,6 @@ float cost(const Patch& p) {
 void shed(Patch& p, uint16_t mask) {
     if (mask & kShedBits) p.parts &= (uint8_t)~kBits;
     if (mask & kShedRate) p.parts &= (uint8_t)~kRate;
-    if (mask & kShedDrive) p.parts &= (uint8_t)~kDrive;
     if (mask & kShedFilterQuality) p.parts &= (uint8_t)~kFilterEnv;
 }
 
