@@ -16,7 +16,7 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 | ring with a dot (middle) | FX | DESK, SLOTS | DESK, SLOTS | yes | yes |
 | M (top right row) | MIX | MIX | MIX | yes | yes |
 | D | SOUNDS | SOUNDS | SOUNDS | no | yes |
-| double ring | DECK | DECK | DECK | yes | yes |
+| double ring | DECK | TABLE, SONG | TABLE, SONG | yes | yes |
 | F (top right row) | PROJECTS | PROJECTS | PROJECTS | no | yes |
 | I | INFO | HARMONY, SETUP | HARMONY, SETUP | yes | yes |
 | large ring | REC | REC | REC | yes | yes |
@@ -40,4 +40,4 @@ table in Views.cpp.
 | PRISM | OSC, OSC 2, VOICE | FILTER, AMP, FILTER 2 | COLOUR, MOD, GRIT |
 | GRAIN | CLOUD | BODY | COLOUR, COLOUR+ |
 
-Screens: 35. Deepest key: 3 faces (soft ceiling 3).
+Screens: 36. Deepest key: 3 faces (soft ceiling 3).

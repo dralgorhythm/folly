@@ -4,13 +4,15 @@
 // Lane keys. An LED says off, on, slow blink, fast blink, or the short flip of a hit; never a dim level (the I2C writes block the main loop).
 // It answers only the question the held key (or the page) asks, and the screen holds everything that persists. The questions are rows in
 // kLedRows (LedRules.cpp), the first that asks wins:
+//   - which lanes sound?    left M held: a lane that is not muted is on; one whose mute flips on the bar line blinks slowly until it does
+//   - which lanes are solo? SHIFT held on MIX: the lanes picked, none dark
 //   - which steps?          STEP's grid: a step that plays is on, the cursor blinks slowly, an open lock blinks fast; keys 9 and 10 say a
 //                           page before / after
 //   - which step is locked? a lock open on a sound or FX page (keys 1-8 pick the locked step there): steps on, the locked one blinks fast
 //   - which cards?          HAND held: a lane key with a card in that slot of the hand is on, and blinks slowly while that card is on the
 //                           table (the key lifts it); an empty slot is dark
 //   - which lane, and did it play?  everywhere else (the tracker's keys are lanes): the selected lane is on; a lane that plays flips for a moment
-// A held key with a question of its own is a row above the page's (HAND is; MUTE would be, as a hold).
+// A held key with a question of its own is a row above the page's (HAND and MUTE are).
 //
 // Bars. Left is the master peak (the louder side), for gain and clipping. Right is the bar clock: it fills across the bar, three segments a
 // beat, so you see the one coming; Energy is how solid the fill is, the "brightness" one-colour segments can show:
@@ -58,6 +60,11 @@ struct LedView {
     // the clock bar
     int shownStep = -1;                      // the step sounding now, from the Ground's start (Transport::shownStep), -1: stopped
     uint8_t energy = 1;                      // the Energy level playing (EnergyLevel)
+    // the mutes and the solo
+    bool mute = false;                       // M held
+    uint16_t muted = 0, flips = 0;           // a bit a lane: muted now; a flip posted and not landed
+    bool pickSolo = false;                   // SHIFT held on MIX
+    uint16_t solo = 0;                       // the lanes a solo leaves, 0: no solo
     // the hand
     bool hand = false;                       // HAND held
     const uint16_t* cards = nullptr;         // the hand's card ids (Project::hand), cap::kHandSlots of them, 0 an empty slot

@@ -86,9 +86,12 @@ constexpr float kHiCutQ[kHiCutStages] = {0.5176f, 0.7071f, 1.9319f};
 
 enum Stage : uint8_t { kIdleStage, kAttack, kDecay, kRelease };   // 0: the all-zero voice is idle
 
+// shed()'s rungs, in the order the governor takes them (described there).
+enum ShedRung : uint8_t { kFewer = 1, kNoLadder = 2, kNoLofi = 4, kOneOsc = 8, kAllShed = 15 };
+
 struct Patch {
     uint8_t model, ftype, dest, lshape;
-    uint8_t saws, ens, ladderOff;      // shed: SUPERSAW's saws (7, or 3 at rung 0), PWM's pulses (3, or 1), the ladder as an SVF (rung 1)
+    uint8_t shed, saws, ens, pdLite;   // shed(): the rungs taken (0: the whole sound), SUPERSAW's saws (7, or 3), PWM's pulses (3, or 1), PD's short half-band
     float shape, timbre, morph, sub, noise, velTimb;
     float tune;                        // MIDI semitones of note 60
     float cutoff, reso, fenv, fdecBlk, keytrk, drive, velCut;   // cutoff and fenv in octaves (log2 Hz; octaves at the envelope's top)
@@ -104,7 +107,7 @@ struct Patch {
     float atkK;                        // ATK CURVE RC: the charge's per-sample step toward 1.3 (0: the line)
     grit::Coef grit;                   // GRIT: the converter, COMPAND, DRIFT, LOOP ERR, WOW (engines/PrismGrit.h)
     uint8_t lfoFree, ceil;             // ceil: a resonant filter, so the output is held under twice the input's peak (ceilBlock)
-    uint8_t hiCut;                     // HI CUT on
+    uint8_t hiCut;                     // HI CUT: the stages to run (0: off)
     uint8_t gate;                      // GATE: SUSTAIN 0 still releases at gate-off (CATHODE's); 0: a one-shot
     uint8_t f2Type, f2Par;             // FILTER 2: off, LP, BP or HP; beside filter 1 (parallel) or after it
     uint8_t stack, stackSaw;           // STACK: SUPERSAW as CATHODE's unison of this many (0: PRISM's own spread); its wave is the saw
@@ -157,6 +160,9 @@ struct Block {
     int np;                            // ADDITIVE: partials sounding
     uint8_t n, sync, table;            // oscillators running; VA's hard sync on; CHIP reading its triangle table
     uint8_t mixWave;                   // SUPERSAW's STACK on a wave other than the plain saw
+    uint8_t ftype;                     // the filter these coefficients are for (FTYPE, or kLp for a ladder shed)
+    uint8_t hiCut;                     // HI CUT: the stages running
+    float outG, clipG;                 // the patch's, taken with the filter they are level with (shed)
 };
 
 // All-zero bytes are an idle voice: the pool zeroes a voice once when it binds it to a lane.
@@ -263,7 +269,7 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.stackSaw = v[TIMBRE] >= 328 && v[TIMBRE] <= 338;
     P.stackDet = u01(v[STACK_DET]); P.stackMix = u01(v[STACK_MIX]);
     if (v[HI_CUT] > 0) {
-        P.hiCut = 1;
+        P.hiCut = kHiCutStages;
         const float g = tanf(3.14159265f * fminf((float)v[HI_CUT], 0.45f * P.sr) * P.invSr);
         for (int s = 0; s < kHiCutStages; ++s) {
             const float k = 1.0f / kHiCutQ[s], a1 = 1.0f / (1.0f + g * (g + k));
@@ -279,6 +285,16 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
         if (P.bank2.frames) { P.banks = ctx.banks; P.o2Shape = u01(v[O2_SHAPE] > 0 ? v[O2_SHAPE] : 0); P.o2Sine = 0.0f; }
     }
 }
+
+// A ladder's level against the SVF's: resonance takes the bottom of its band down, a driven LADDER's input lift gives some back, and CLASSIC's
+// clipped stages hold it about 7 dB down (the median over the card's presets).
+inline float ladderGain(const Patch& P) {
+    if (P.ftype == kClassic) return 0.45f;
+    const float k = (P.ftype == kAcid ? 7.8f : 3.99f) * P.reso;
+    return (1.0f + (P.ftype == kLadder && P.drive > 0.0f ? 0.7f * k : 0.0f)) / (1.0f + k);
+}
+// The filter this patch runs: FTYPE, or the SVF low-pass for a ladder the governor took.
+inline uint8_t filterOf(const Patch& P) { return P.ftype >= kLadder && (P.shed & kNoLadder) ? (uint8_t)kLp : P.ftype; }
 
 PRISM_COLD void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     Voice& v = *static_cast<Voice*>(voice);
@@ -564,11 +580,12 @@ __attribute__((noinline)) void formantBlock(Voice& v, float* buf, int m) {
 
 // FOLD: a sine-to-triangle source through a sine folder, sin(2 pi (foldA x + foldBias)). The folder's output stays band-limited to about
 // (pi/2 gain + 1) harmonics, so setBlock caps the gain by pitch instead of oversampling; foldBias tilts it toward the even harmonics.
-// PD: CATHODE's own oscillator, sample for sample (twice the rate, then the half-band)
-__attribute__((noinline)) void pdBlock(Voice& v, float* buf, int m) {
+// PD: CATHODE's own oscillator, sample for sample (twice the rate, then the half-band; lite: its three-tap one, on the same delay)
+__attribute__((noinline)) void pdBlock(Voice& v, float* buf, int m, bool lite) {
     const lean::PdTables& T = lean::pdTables();
     uint32_t ph = v.ph[0];
-    for (int j = 0; j < m; ++j) buf[j] = lean::pdTick(ph, v.b.inc[0], v.b.pd, v.pdS, T);
+    if (lite) for (int j = 0; j < m; ++j) buf[j] = lean::pdTick<1>(ph, v.b.inc[0], v.b.pd, v.pdS, T);
+    else for (int j = 0; j < m; ++j) buf[j] = lean::pdTick(ph, v.b.inc[0], v.b.pd, v.pdS, T);
     v.ph[0] = ph;
 }
 
@@ -902,7 +919,19 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, 
         b.f2a3 = g2 * b.f2a2;
     }
     const float g = tanPi(fc);
-    if (P.ftype == kAcid && !P.ladderOff) {   // ACID: CATHODE's three-pole ladder, a sixth under the cutoff, twice the feedback, saturated
+    const uint8_t ftype = filterOf(P);
+    if (ftype != b.ftype) {   // the governor took the ladder, or gave it back, mid-note: the new filter starts from the old one's output
+        if (ftype == kLp) { v.s[1] = v.s[3] / ladderGain(P); v.s[0] = 0.0f; }
+        else { const float y = v.s[1] * ladderGain(P); for (float& s : v.s) s = y; }
+        b.ftype = ftype;
+    }
+    for (int k = b.hiCut > 0 ? b.hiCut : kHiCutStages; k < P.hiCut; ++k) {   // ...and HI CUT's stages given back, from the one that ran on
+        v.hc[k][0] = v.hc[0][0];
+        v.hc[k][1] = v.hc[0][1];
+    }
+    b.hiCut = P.hiCut;
+    b.outG = P.outG; b.clipG = P.clipG;
+    if (ftype == kAcid) {   // ACID: CATHODE's three-pole ladder, a sixth under the cutoff, twice the feedback, saturated
         const float ga = tanPi(fc * 0.57735027f);
         b.G = ga / (1.0f + ga);
         b.G2 = b.G * b.G;
@@ -911,7 +940,7 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, 
         b.norm = 1.0f;
         b.a1 = 1.0f / (1.0f + ga);
         b.a2 = 1.0f / (1.0f + b.k * b.G3);
-    } else if (P.ftype == kClassic && !P.ladderOff) {   // CLASSIC: CATHODE's, every stage soft-clipped, the input lifted by 1 + k,
+    } else if (ftype == kClassic) {   // CLASSIC: CATHODE's, every stage soft-clipped, the input lifted by 1 + k,
         b.G = g / (1.0f + g);                               // G capped where the clipped loop stays stable
         const float kc = 3.9f * P.reso, cap = 1.0f / sqrtf(1.0f + 1.5f * kc);
         if (b.G > cap) b.G = cap;
@@ -921,7 +950,7 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, 
         b.norm = 1.0f + kc;
         b.a1 = 1.0f - b.G;
         b.a2 = 1.0f / (1.0f + kc * b.G3 * b.G);
-    } else if (P.ftype == kLadder && !P.ladderOff) {
+    } else if (ftype == kLadder) {
         b.G = g / (1.0f + g);
         b.G2 = b.G * b.G;
         b.G3 = b.G2 * b.G;
@@ -1053,8 +1082,8 @@ __attribute__((noinline)) void o2SineBlock(Voice& v, float* buf, int m) {
 
 // CLIP: the output drive, as CATHODE's GRIT CLIP: gain 1 + 6c into the soft clip after the envelope and velocity, with first-order
 // antiderivative anti-aliasing. buf becomes the clipped signal over the velocity and e becomes 1, so the caller's gain loop stays one loop.
-__attribute__((noinline)) void clipBlock(Voice& v, const Patch& P, float* e, float* buf, int m) {
-    const float gc = P.clipG, vel = v.vel, inv = vel > 0.0f ? 1.0f / vel : 0.0f;
+__attribute__((noinline)) void clipBlock(Voice& v, float* e, float* buf, int m) {
+    const float gc = v.b.clipG, vel = v.vel, inv = vel > 0.0f ? 1.0f / vel : 0.0f;
     float xp = v.clipX, Fp = v.clipF;
     for (int j = 0; j < m; ++j) {
         const float x = gc * buf[j] * e[j] * vel;
@@ -1114,7 +1143,7 @@ __attribute__((noinline)) void f2Block(Voice& v, const Patch& P, float* buf, con
 
 // HI CUT: the oscillators' band limit over the block, in place, before the noise and the sub (CATHODE's noise is not mipped)
 __attribute__((noinline)) void hiCutBlock(Voice& v, const Patch& P, float* buf, int m) {
-    for (int k = 0; k < kHiCutStages; ++k) {
+    for (int k = 0; k < v.b.hiCut; ++k) {
         const float a1 = P.hcA[k][0], a2 = P.hcA[k][1], a3 = P.hcA[k][2];
         float s0 = v.hc[k][0], s1 = v.hc[k][1];
         for (int j = 0; j < m; ++j) {
@@ -1158,7 +1187,6 @@ __attribute__((noinline)) void lowCutBlock(Voice& v, float* buf, int m) {
 
 uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float* r, int n) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    const int ftype = P.ftype >= kLadder && P.ladderOff ? (int)kLp : (int)P.ftype;
     // the card bank's generation, once per render: a bank the main loop let go plays the built-in tables from the next control block, and a
     // block already reading it is set up again now (the slot's memory stays mapped, so a read in between is a stale sample, never a fault)
     const bool card = P.bank.frames && P.banks->live(P.bank);
@@ -1197,7 +1225,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                     case kPwm: stepBlock<kPwm>(v, buf, m); break;
                     case kSupersaw: stepBlock<kSupersaw>(v, buf, m); break;
                     case kFold: foldBlock(v, buf, m); break;
-                    case kPd: pdBlock(v, buf, m); break;
+                    case kPd: pdBlock(v, buf, m, P.pdLite); break;
                     case kAdditive: addBlock(v, buf, m); break;
                     case kFormant: formantBlock(v, buf, m); break;
                     case kChip:
@@ -1221,7 +1249,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                     }
                     if (P.oscLevel < 1.0f) for (int j = 0; j < m; ++j) buf[j] *= P.oscLevel;
                 }
-                if (P.hiCut) hiCutBlock(v, P, buf, m);
+                if (v.b.hiCut) hiCutBlock(v, P, buf, m);
                 if (P.lowCut > 0.0f) {   // LOW CUT as CATHODE's HPF: on the oscillators and the sub, before the converter; the noise comes after
                     if (P.sub > 0.0f) subBlock(v, P, buf, m);
                     lowCutBlock(v, buf, m);
@@ -1232,6 +1260,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 float pre[kCtl];
                 const bool par = P.f2Type && P.f2Par;
                 if (par) mixBlock(v, P, buf, pre, m);
+                const int ftype = v.b.ftype;
                 if (ftype == kLadder) bodyBlock<kLadder>(v, P, ftype, buf, m, par);
                 else if (ftype == kAcid) bodyBlock<kAcid>(v, P, ftype, buf, m, par);
                 else if (ftype == kClassic) bodyBlock<kClassic>(v, P, ftype, buf, m, par);
@@ -1241,8 +1270,8 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             } else {
                 for (int j = 0; j < m; ++j) { buf[j] = 0.0f; e[j] = 0.0f; }
             }
-            const float g = P.outG * v.vel * (1.0f + v.ampDev);
-            if (P.clipG > 0.0f) clipBlock(v, P, e, buf, m);   // CLIP: after the envelope and velocity, as CATHODE's; e now unity
+            const float g = v.b.outG * v.vel * (1.0f + v.ampDev);
+            if (v.b.clipG > 0.0f) clipBlock(v, e, buf, m);   // CLIP: after the envelope and velocity, as CATHODE's; e now unity
             float off = v.off, y = v.last, pk = 0.0f;
             int32_t offN = v.offN;
             for (int j = 0; j < m; ++j) {
@@ -1270,13 +1299,13 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 PRISM_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     // fitted to the QEMU rows (M7 instructions against lean.voice1): the voice, envelopes and SVF 0.48, the ladder 0.2 more
-    float c = 0.48f + (P.ftype >= kLadder && !P.ladderOff ? (P.ftype == kClassic ? 0.35f : 0.2f) : 0.0f) + (P.drive > 0.0f ? 0.05f : 0.0f) + (P.sub > 0.0f ? 0.17f : 0.0f) + (P.lowCut > 0.0f ? 0.04f : 0.0f) + (P.o2Level > 0.0f && P.model != kVa ? (P.bank2.frames ? 0.3f : 0.25f) : 0.0f) + grit::cost(P.grit) + (P.o2Sine > 0.0f && P.o2Level > 0.0f ? 0.05f : 0.0f) + (P.clipG > 0.0f ? 0.1f : 0.0f) + (P.hiCut ? 0.25f : 0.0f) + (P.ring > 0.0f && P.o2Level > 0.0f ? 0.06f : 0.0f) + (P.f2Type ? 0.12f : 0.0f);
+    float c = 0.48f + (filterOf(P) >= kLadder ? (P.ftype == kClassic ? 0.35f : 0.2f) : 0.0f) + (P.drive > 0.0f ? 0.05f : 0.0f) + (P.sub > 0.0f ? 0.17f : 0.0f) + (P.lowCut > 0.0f ? 0.04f : 0.0f) + (P.o2Level > 0.0f && P.model != kVa ? (P.bank2.frames ? 0.3f : 0.25f) : 0.0f) + grit::cost(P.grit) + (P.o2Sine > 0.0f && P.o2Level > 0.0f ? 0.05f : 0.0f) + (P.clipG > 0.0f ? 0.1f : 0.0f) + 0.25f * (float)P.hiCut / (float)kHiCutStages + (P.ring > 0.0f && P.o2Level > 0.0f ? 0.06f : 0.0f) + (P.f2Type ? 0.12f : 0.0f);
     switch (P.model) {
         case kVa: c += (P.timbre > 0.0f || P.o2Level > 0.0f ? 0.57f : 0.32f) * (P.morph > 0.001f ? 1.4f : 1.0f); break;
         case kPwm: c += 0.26f * (float)(P.morph > 0.0f ? P.ens : 1); break;
         case kSupersaw: c += P.stack ? (P.stackSaw ? 0.17f : 0.31f) * (float)P.stack : 0.17f * (float)P.saws; break;   // STACK: N of VA's wave
         case kFold: c += 0.5f; break;
-        case kPd: c += 1.0f; break;   // two steps and a 19-tap half-band a sample (row engine.prism.pd)
+        case kPd: c += P.pdLite ? 0.7f : 1.0f; break;   // two steps and a 19-tap half-band a sample (row engine.prism.pd)
         case kChip: c += 0.35f; break;
         case kAdditive: c += 0.49f + 0.06f * (1.0f + (float)(kPartials - 1) * P.shape); break;   // about 0.06 u a partial
         case kFormant: c += 0.72f; break;
@@ -1285,12 +1314,41 @@ PRISM_COLD float cost(const void* patch) {
     return c;
 }
 
-// Rung 0: SUPERSAW keeps three saws (the centre and the inner pair) and PWM one pulse. Rung 1: the ladder runs as the SVF low-pass. Every
-// note still sounds at its pitch.
-void shed(void* patch, uint16_t mask) {
+// The governor's rungs (cumulative), what is missed least first. Each only takes parts out of the compiled patch, so the render has no shed
+// path of its own; every note still sounds, at its pitch. FILTER 2 stays: without it a voice can jump in level or brightness.
+//   0  fewer copies: three saws, one pulse, a STACK of two (as far apart as its neighbours were), eight partials, PD's short half-band
+//   1  the ladders run as the SVF low-pass
+//   2  HI CUT keeps one of its three stages; GRIT's converter and LOOP ERR off (DRIFT and WOW, the pitch, stay)
+//   3  one oscillator: OSC 2 (with RING), VA's twin and WAVETABLE's STACK off; not into a BP or HP, which may pass little else
+PRISM_COLD void shed(void* patch, uint16_t mask) {
     Patch& P = *static_cast<Patch*>(patch);
-    if (mask & 1u) { P.saws = 3; P.ens = 1; }
-    if (mask & 2u) P.ladderOff = 1;
+    P.shed = (uint8_t)(mask & kAllShed);
+    if (mask & kFewer) {
+        P.saws = 3; P.ens = 1; P.pdLite = 1;
+        if (P.stack > 2) {
+            (P.model == kSupersaw ? P.shape : P.stackDet) /= (float)(P.stack - 1);
+            P.stack = 2;
+        }
+        if (P.model == kAdditive) P.shape = fminf(P.shape, 7.0f / (float)(kPartials - 1));
+    }
+    if ((mask & kNoLadder) && P.ftype >= kLadder) {   // the SVF's low end is whole, a resonant ladder's is not: level with it
+        const float g = ladderGain(P);
+        if (P.clipG > 0.0f) P.clipG *= g; else P.outG *= g;
+    }
+    if (mask & kNoLofi) {
+        if (P.hiCut) P.hiCut = 1;
+        P.grit.conv = 0;
+        P.grit.mu = P.grit.loop = 0.0f;
+        P.grit.on = P.grit.move;
+    }
+    if ((mask & kOneOsc) && P.ftype != kBp && P.ftype != kHp) {
+        P.o2Level = 0.0f;
+        if (P.model == kWavetable) P.stack = 0;
+        if (P.model == kVa) {   // TIMBRE is only the twin's detune here
+            P.timbre = P.velTimb = P.envTimb = 0.0f;
+            if (P.dest == kToTimbre) P.lfoDepth = 0.0f;
+        }
+    }
 }
 
 float tail(const void* patch) { return static_cast<const Patch*>(patch)->tail; }

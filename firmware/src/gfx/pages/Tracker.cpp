@@ -88,7 +88,6 @@ void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     const Ground& pat = ui.pattern();
     const Project& pj = ui.project();
     const TransportView& tp = f.tp;
-    const SampleLib& lib = ui.samples();
     const int rows = ui.trackerRows(), r0 = ui.trackerRow() / kTrackerRows * kTrackerRows, shown = rows - r0 < kTrackerRows ? rows - r0 : kTrackerRows;
     const int ph = tp.playing && tp.shownStep >= 0 && rows > 0 ? tp.shownStep % rows : -1;
     const int ty = (kTrackRowH - F::kMono400_16.lineHeight()) / 2;
@@ -106,7 +105,7 @@ void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
         cv.fill(bx, 93, 20, 20, lc, mute ? 90 : 255, 3);
         Text nt;
         if (mute) nt.ch('M');
-        else if (samplerOf(pj, li)) nt.add(lib.count ? lib.items[clampi(sampleOf(pj, li), 0, lib.count - 1)].name : "?");
+        else if (samplerOf(pj, li)) sampleName(nt, ui, li);
         else noteName(nt, ln.root);
         cv.text(F::kMono400_16, bx + 24, 92, nt.c_str(), mute ? kWarn : sel ? kWhite : kRoVal, Align::Left, 0, x + kTrackColW - bx - 26);
         if (sel) cv.fill(x + 2, 116, kTrackColW - 4, 2, acc);
