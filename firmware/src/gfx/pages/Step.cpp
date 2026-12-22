@@ -37,10 +37,11 @@ static void drawLaneStrip(Canvas& cv, const Ui& ui, const TransportView& tp, int
 }
 
 // The steps as notes on a field, a column each: a block as high up as its note, as long as its gate (past its column when the note rings on) and
-// as thick and bright as it is loud. A chord is a block per note. A chance under 100% makes the block see-through in a dashed outline,
-// with the figure over it. A step that is off keeps a thin mark where its note would be (the picked one, a dashed block), and a
+// as thick and bright as it is loud. A chord is a block per note, a ratchet a block per hit. A nudged note stands off its line, tied to it.
+// A chance under 100% or a condition makes the block see-through in a dashed outline, with the words over it; a step its ENERGY window or PLAYS
+// leaves out right now is nearly gone. The window's levels are four bars in the step's key. A step that is off keeps a thin mark where its note would be (the picked one, a dashed block), and a
 // keyboard on its side at the left holds the picked step's notes down. The knobs have the picked step's numbers.
-static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, uint32_t lc, uint32_t acc, int ph) {
+static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, int energy, uint32_t lc, uint32_t acc, int ph) {
     constexpr int kCols = 8, kColX = 110, kPitch = 104, kColW = 98;   // eight steps a page
     constexpr int kChipY = 134, kChipH = 28, kTop = 166, kBot = 384, kFootY = 386, kKeyX = 60, kKeyW = 42;
     const LaneHead& ln = ui.lane();
@@ -111,6 +112,11 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, uint32_
         Text t;
         t.num(i + 1);
         cv.text(st.on ? F::kMono600_18 : F::kMono400_16, x + 10, kChipY + 3, t.c_str(), st.on ? kDark : kDim);
+        if ((st.on || i == ui.cursor()) && (energyLo(st.c) != EN_BREAK || energyHi(st.c) != EN_PEAK))
+            for (int e = EN_BREAK; e <= EN_PEAK; ++e) {
+                const int h = 5 + 3 * e;
+                cv.fill(x + 36 + 4 * e, kChipY + 19 - h, 3, h, st.on ? kDark : kDim, belowWindow(st.c, e) || aboveWindow(st.c, e) ? 60 : 255);
+            }
         if (st.nLocks) {
             t.clear();
             t.add("LK").num(st.nLocks);
@@ -122,28 +128,52 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, uint32_
     // the notes, over every column so a long one rings across them
     cv.pushClip(kColX, kTop, kCols * kPitch - 6, kBot - kTop);
     for (int c = 0; c < kCols && s0 + c < ln.len; ++c) {
-        const int x = kColX + c * kPitch;
+        const int line = kColX + c * kPitch;
         const StepView st = stepView(g, li, s0 + c, tp.fill, smp);
         const int n = notesOf(st, notes);
-        if (!st.on && s0 + c != ui.cursor()) { cv.fill(x + 6, noteY(notes[0]) - 1, 26, 3, kOffText, 255, 1); continue; }
-        const int w = clampi(st.c.gate * kPitch / 32, 10, kCols * kPitch) - 6, loud = 6 + st.c.vel * 18 / 127, h = n > 1 ? loud * 2 / 3 : loud;
+        if (!st.on && s0 + c != ui.cursor()) { cv.fill(line + 6, noteY(notes[0]) - 1, 26, 3, kOffText, 255, 1); continue; }
+        const int hits = ln.arp.mode ? 1 : ratchet(st.c), each = kPitch / hits, gate = st.c.gate * kPitch / 32;
+        const int w = hits > 1 ? clampi(gate, 6, each) - 3 : clampi(gate, 10, kCols * kPitch) - 6;   // (a ratchet's hit is no longer than its share)
+        const int nudged = line + st.c.micro * kPitch / cap::kTicksPerStep, seen = kColX - w / 2, x = nudged < seen ? seen : nudged;   // (the first step, early: half of it stays on the field)
+        const int loud = 6 + st.c.vel * 18 / 127, h = n > 1 ? loud * 2 / 3 : loud, top = noteY(notes[n - 1]) - h / 2;
         const uint32_t col = s0 + c == ph ? mix(kWhite, lc, 150) : mix(lc, kScreenBg, 90 + st.c.vel * 165 / 127);   // sounding: it lights up
+        if (st.c.micro) {   // off its line: the line it left, and how far
+            const int y = noteY(notes[0]);
+            cv.fill(line, top - 6, 2, y + h / 2 + 6 - (top - 6), kInk, 150);
+            cv.fill(x < line ? x : line, y, x < line ? line - x : x - line, 2, kInk, 150);
+        }
         if (!st.on) {   // the picked step, off: the block it would be, so its knobs are seen to turn
-            for (int k = 0; k < n; ++k) cv.stroke(x, noteY(notes[k]) - h / 2, w, h, 2, mix(lc, kScreenBg, 60 + st.c.prob), true, 255, 3);
+            for (int r = 0; r < hits; ++r)
+                for (int k = 0; k < n; ++k) cv.stroke(x + r * each, noteY(notes[k]) - h / 2, w, h, 2, mix(lc, kScreenBg, 60 + st.c.prob), true, 255, 3);
             continue;
         }
-        const int sure = st.c.prob >= 100 ? 255 : 40 + st.c.prob * 3 / 2;
-        cv.fill(x, noteY(notes[0]), w, kBot - noteY(notes[0]), lc, sure / 5);   // its light, down to the floor
-        for (int k = 0; k < n; ++k) {
-            const int y = noteY(notes[k]) - h / 2;
-            cv.fill(x, y, w, h, col, sure, 3);
-            if (st.c.prob < 100) cv.stroke(x, y, w, h, 2, lc, true, 255, 3);
+        const bool out = belowWindow(st.c, energy) || aboveWindow(st.c, energy) || !condPlays(st.c.cond, energy), always = st.c.prob >= 100 && st.c.cond == COND_ALWAYS;
+        const int sure = out ? 26 : st.c.prob < 100 ? 40 + st.c.prob * 3 / 2 : always ? 255 : 190;
+        for (int r = 0; r < hits; ++r) {
+            const int hx = x + r * each;
+            cv.fill(hx, noteY(notes[0]), w, kBot - noteY(notes[0]), lc, sure / 5);   // its light, down to the floor
+            for (int k = 0; k < n; ++k) {
+                const int y = noteY(notes[k]) - h / 2;
+                cv.fill(hx, y, w, h, col, sure, 3);
+                if (out || !always) cv.stroke(hx, y, w, h, 2, out ? mix(lc, kScreenBg, 110) : lc, true, 255, 3);
+            }
+        }
+        // why it may not sound: when it plays, over the note (under it where there is no room); its chance there too, or beside the note when both
+        constexpr int kLineH = 20, kChanceW = 40;
+        const int over = top - 2 - kLineH, y0 = over >= kTop ? over : top + h + 2, tx = x > kColX ? x + 4 : kColX + 4;
+        const bool when = st.c.cond != COND_ALWAYS;
+        if (when) {
+            Text t;
+            condName(t, st.c.cond);
+            cv.text(F::kMono400_16, tx, y0, t.c_str(), out ? kDim : kInk);
         }
         if (st.c.prob < 100) {
+            const int end = x + (hits - 1) * each + w;
             Text t;
             t.num(st.c.prob).ch('%');
-            const int y = noteY(notes[n - 1]) - h / 2;
-            cv.text(F::kMono400_16, x + 4, y > kTop + 24 ? y - 22 : y + h + 2, t.c_str(), kInk);
+            if (!when) cv.text(F::kMono400_16, tx, y0, t.c_str(), out ? kDim : kInk);
+            else if (end + kChanceW <= line + kPitch) cv.text(F::kMono400_16, end + 4, top + h / 2 - kLineH / 2, t.c_str(), out ? kDim : kInk);
+            else cv.text(F::kMono400_16, tx, y0 == over ? top + h + 2 : y0 + kLineH, t.c_str(), out ? kDim : kInk);
         }
     }
     cv.popClip();
@@ -214,7 +244,7 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     drawTabs(cv, 936, 101, tabs, 3, ui.face(), acc);
     cv.text(F::kDisplay600_16, pageX, 105, pg.c_str(), kDim, Align::Right, kLs04);
 
-    if (ui.stepSub() == 0) { drawNotes(cv, ui, tp, lc, acc, ph); return; }
+    if (ui.stepSub() == 0) { drawNotes(cv, ui, tp, f.energy, lc, acc, ph); return; }
 
     // the rows
     enum Row : uint8_t { RStep, RNote, RVel, RProb, RSample, RChord, RInv, RVoicing };

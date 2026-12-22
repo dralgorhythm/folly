@@ -1,6 +1,8 @@
 // Shared by the NMPJ tests (tests/storage/test_project_file_v10.cpp) and the loader fuzzer (tests/fuzz/fuzz_project.cpp): byte buffers as
 // ByteSink/ByteSource, the real registries as a ParamsOf, and a typical project.
 #pragma once
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <vector>
@@ -48,6 +50,12 @@ inline const core::ParamDef* registryParams(UnitId u, int* n) {
 inline std::vector<uint8_t> save(const Project& pj, const app::SampleLib* lib = nullptr) {
     MemSink s;
     writeProject(pj, s, registryParams, lib);
+    // the writer that encodes once into memory gives the same file, whatever project a test or the fuzzer saves; and writes nothing past its room
+    static std::vector<uint8_t> once;
+    constexpr uint8_t kPast = 0xA5;
+    once.assign(s.b.size() + 1, kPast);
+    const uint32_t n = encodeProject(pj, once.data(), (uint32_t)s.b.size(), registryParams, lib);
+    if (n != s.b.size() || memcmp(once.data(), s.b.data(), n) || once[n] != kPast) { fprintf(stderr, "encodeProject and writeProject differ: %u and %zu bytes\n", (unsigned)n, s.b.size()); abort(); }
     return s.b;
 }
 
