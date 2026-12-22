@@ -109,7 +109,7 @@ bool HarmonyMode::key(Key k) {
                 int iv[kMaxChordNotes];
                 Str<12> name;
                 const int n = diatonicChord(scale, s.degree, kTriad + pg.stack, iv);
-                chordName(name, degreeNote(pj.key, scale, s.degree), iv, n);
+                chordName(name, chordRoot(pj.key, scale, s.degree), iv, n);
                 p_.say(Toast::SlotIsNow, name.c_str(), slot() + 1);
             }
             p_.dirty();

@@ -96,7 +96,7 @@ static void chordLabels(const Project& pj, int scale, int degree, int stack, Str
     int iv[kMaxChordNotes];
     const int n = diatonicChord(scale, degree, kTriad + stack, iv), type = chordType(iv, n);
     romanName(roman, degree, type);
-    chordName(name, degreeNote(pj.key, scale, degree), iv, n);
+    chordName(name, chordRoot(pj.key, scale, degree), iv, n);
 }
 
 // The keyboard HARMONY draws its chords on: four octaves from a C, counted in semitones from the second one.
@@ -106,7 +106,7 @@ constexpr int kKeysLo = -12, kKeys = 48, kWhiteW = 32;
 // A chord's notes there, voiced as SPREAD does; the root is in the second octave, a wide bass in the first.
 static int chordKeys(const Project& pj, const Progression& pg, int scale, int degree, int* out) {
     int iv[kMaxChordNotes];
-    const int n = diatonicChord(scale, degree, kTriad + pg.stack, iv), root = mod(degreeNote(pj.key, scale, degree), 12);
+    const int n = diatonicChord(scale, degree, kTriad + pg.stack, iv), root = mod(chordRoot(pj.key, scale, degree), 12);
     for (int k = 0; k < n; ++k) out[k] = root + iv[k];
     spreadVoicing(out, n, pg.spread);
     return n;
