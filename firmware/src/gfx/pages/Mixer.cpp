@@ -8,7 +8,7 @@ int faderAt(float tenths) { return clampi(jr((tenths + 600.0f) / 660.0f * kFadeH
 constexpr int kMasterW = 100;   // the whole mix, right of the lanes
 
 // The whole mix: the lanes heard, side by side in their colours, as far apart as WIDTH sets them (one on the other at mono), as tall as their faders
-// times MAIN, and the quiet ones raised to the loudest by COMP. Playing, each is lit as high as it sounds. PUNCH's curve is under them.
+// times MAIN, and the quiet ones raised to the loudest by COMP, a press that comes down on them. Playing, each is lit as high as it sounds. PUNCH's curve is under them.
 void drawMaster(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     constexpr int kFoot = kFadeY + kFadeH, kMost = kMasterW - 16, kBar = 7;
     const Project& pj = ui.project();
@@ -38,6 +38,7 @@ void drawMaster(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int now = tall(faderAt(200.0f * log10f(f.level[i])));
         cv.fill(at, kFoot - now, kBar, now, kPartHex[i], 255, 2);
     }
+    if (comp > 0.0f && n) cv.fill(cx - kMost / 2, kFoot - tall(most) - 4 - jr(26.0f * (1.0f - comp)), kMost, 3, acc);
     drawEffect(cv, ui, f, FX_PUNCH, {cx - kMost / 2, 366, kMost, 70}, acc);
 }
 }  // namespace
