@@ -916,7 +916,7 @@ void readPerform() {
     r.press("COLOUR"); r.hold("TEMP"); r.turn("FILTER", 30);
     const int sweet = filter();
     r.at("2. Keep holding it");
-    r.press("DECK"); r.press("OK"); r.is(has(toast(r), "MINTED"), "a card of your own");
+    r.press("DECK"); r.press("OK"); r.is(has(toast(r), "CARD MADE"), "a card of your own");
     r.at("3. Let go of {{key:TEMP}}");
     r.not_here("key:TEMP", "still held since the first of them: let go here");
     r.letGo("TEMP"); r.bars(1); r.is(filter() != sweet, "the sound goes home");

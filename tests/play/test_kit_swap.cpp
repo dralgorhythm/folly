@@ -270,7 +270,7 @@ void browseKits() {
         if (posted && !landed && !app::kitPending(tp.kit)) {
             landed = true;
             rr.ui->tick();
-            CHECK(rr.ui->toast() && !strcmp(rr.ui->toast(), "THE NEW SOUNDS LET YOUR TWEAK GO"), "the panel says the tweak is gone: %s", rr.ui->toast() ? rr.ui->toast() : "");
+            CHECK(rr.ui->toast() && !strcmp(rr.ui->toast(), "NEW SOUNDS REPLACED THE KNOBS YOU HELD"), "the panel says the tweak is gone: %s", rr.ui->toast() ? rr.ui->toast() : "");
             rr.ui->keyUp(app::Key::StepK);
             bool same = memcmp(&rr.pj->fx, &want.fx, sizeof want.fx) == 0;
             for (int l = 0; l < cap::kLanes; ++l) same = same && rr.pj->sounds[l].engine == want.sounds[l].engine &&

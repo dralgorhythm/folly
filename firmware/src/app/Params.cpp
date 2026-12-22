@@ -58,7 +58,7 @@ static constexpr PageDef kPages[PG_COUNT] = {
     {"AMP ENV", 0xe0bc4c, {P("ATTACK", 4, 0, 127, Ms), P("DECAY", 50, 0, 127, Ms), P("SUSTAIN", 70, 0, 127, Pct), P("RELEASE", 40, 0, 127, Ms),
                            P("VEL SENS", 80, 0, 127, Pct), P("LEVEL", 100, 0, 127, Pct), P("PAN", 64, 0, 127, Pan), P("VEL>ATK", 0, 0, 127, Pct)}},
     {"MOD", 0x9a88c8, {P("LFO RATE", 40, 0, 127, LfoRate), P("LFO DEPTH", 0, 0, 127, Pct), L("LFO DEST", 0, 0, 3, kLfoDest), L("LFO SHAPE", 0, 0, 3, kWaves),
-                       NONE, P("ENV AMT+", 0, 0, 127, Pct), P("MOD WHL", 64, 0, 127, Pct), P("AFTERT", 0, 0, 127, Pct)}},
+                       NONE, P("ENV AMT+", 0, 0, 127, Pct), P("WHEEL", 64, 0, 127, Pct), P("PRESSURE", 0, 0, 127, Pct)}},
     {"GLOBAL", 0x5cb8b0, {P("MASTER", 100, 0, 127, Pct), P("BEND RNG", 2, 0, 24, Bend), P("MIDI CH", 0, 0, 16, MidiCh), P("TUNE", 0, -50, 50, Cents),
                           L("CLOCK", 0, 0, 2, kClock), P("PREVIEW", 80, 0, 127, Pct), NONE, NONE}},
     {"SAMPLE", 0xd8805e, {P("SAMPLE", 0, 0, 0, Sample), P("START", 0, 0, 127, Pct), P("END", 127, 0, 127, Pct), L("PLAY", 0, 0, 2, kPlayModes),

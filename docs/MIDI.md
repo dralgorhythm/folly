@@ -15,7 +15,7 @@ still go to the lanes by their channels, as before (PROJECT > MIDI).
 | CC 20–29 | THROW lane 1–10 into send slot A | thrown while 64–127; 0–63 lets it go |
 | CC 52–61 | THROW lane 1–10 into send slot B | the same |
 | CC 89 | MORPH: a pedal between the song at home and what the last TEMP hold turned | 0 home, 127 all the way |
-| CC 102–111 | lane 1–10's INSERT (its amp) on or off | 0–63 off, 64–127 on |
+| CC 102–111 | lane 1–10's AMP on or off | 0–63 off, 64–127 on |
 
 - **Off is not empty.** A send slot switched off stops hearing the lanes, and its echoes and reverb tail ring out. An
   insert switched off fades its amp out. Neither changes the project: the knobs keep their values, and switching on

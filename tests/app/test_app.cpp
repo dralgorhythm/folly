@@ -451,7 +451,7 @@ static void testRowFace() {
         const std::unique_ptr<Project> was(new Project(*r.pj));
         r.shiftKey(Key::Ok);
         Str<32> want;
-        want.ch('G').num(g + 1).add(" FROM ").add(kStarters[1].name);
+        want.add("GROUND ").num(g + 1).add(" IS ").add(kStarters[1].name);
         ok(r.pj->rowLen == was->rowLen && has(r.toast(), want.c_str()), "SHIFT + OK deals it and adds no slot: " + r.toast());
         ok(r.pj->grounds[g].bpm == kStarters[1].bpm && r.pj->grounds[g].bars == kStarters[1].bars && memcmp(&r.pj->grounds[g], &was->grounds[g], sizeof(Ground)) != 0, "that Ground is the Starter's");
         bool others = true;
@@ -583,7 +583,7 @@ static void testBarsMoveChanges() {
     r.turn(5, 1);
     ok(steps() == "0:3 0:147 0:165 1:40 m102 m122 ", "three bars: each change is in the same time round, at the same place: " + steps());
     r.turn(5, -2);
-    ok(steps() == "0:3 0:51 1:40 m38 " && has(r.toast(), "2 CHANGES FELL OFF"), "one bar: the two in bar 2 are gone and the panel counts them: " + steps() + r.toast());
+    ok(steps() == "0:3 0:51 1:40 m38 " && has(r.toast(), "2 CHANGES CUT OFF"), "one bar: the two in bar 2 are gone and the panel counts them: " + steps() + r.toast());
     Project* was = new Project(pj);
     sanitize(pj, nullptr);
     ok(!memcmp((void*)&pj, (void*)was, sizeof(Project)), "and both lists are still valid ones");
@@ -782,7 +782,7 @@ static void testThrowsEnd() {
     r.key(Key::Glob);
     r.ui->keyDown(Key::ModK);
     r.ui->layerDown(0);
-    ok(r.ui->onTable() && r.sv.thrown[0] == 1u && !r.tp.cards.any() && has(r.toast(), "LANE 1 INTO A"), "on TABLE, FX held + lane key 1 throws: " + r.toast());
+    ok(r.ui->onTable() && r.sv.thrown[0] == 1u && !r.tp.cards.any() && has(r.toast(), "SEND A: LANE 1"), "on TABLE, FX held + lane key 1 throws: " + r.toast());
     r.ui->layerUp(0);
     r.ui->keyUp(Key::ModK);
     ok(r.ui->onTable() && !r.sv.thrown[0], "let go: no throw, still on TABLE");
@@ -874,7 +874,7 @@ static void testHand() {
     r.tap(0);
     ok(!r.tp.cards.idAt(CardSlot::When) && !r.tp.cards.mask[0], "the key again lifts it (" + r.toast() + ")");
     r.tap(2);
-    ok(has(r.toast(), "STARTERS MAKE GROUNDS"), "a Starter is not a table card: " + r.toast());
+    ok(has(r.toast(), "STARTERS BEGIN A SONG"), "a Starter is not a table card: " + r.toast());
     r.tap(5);
     ok(has(r.toast(), "KEY 6 IS EMPTY"), "an empty slot says so: " + r.toast());
     const uint16_t m05 = cardId("M05");   // Lock It In raises QUANTIZE on the worlds: this project has none (B9)
@@ -3003,9 +3003,9 @@ static void testFx() {
         {
             const uint8_t& off = r.pj->grounds[r.tp.pat].fxOff;
             r.shiftKey(Key::Ok);
-            ok(off == 1u << OFF_REVERB && r.ui->face() == FxMode::SLOTS && has(r.toast(), "REVERB OFF IN G1"), "SHIFT + three bars: the reverb off here (" + std::string(r.toast()) + ")");
+            ok(off == 1u << OFF_REVERB && r.ui->face() == FxMode::SLOTS && has(r.toast(), "REVERB OFF: GROUND 1"), "SHIFT + three bars: the reverb off here (" + std::string(r.toast()) + ")");
             r.shiftKey(Key::Ok);
-            ok(off == 0 && has(r.toast(), "REVERB ON IN G1"), "again: on");
+            ok(off == 0 && has(r.toast(), "REVERB ON: GROUND 1"), "again: on");
             r.fxRow(FxMode::ROW_DUCK); r.shiftKey(Key::Ok);
             r.fxRow(FxMode::ROW_MIX); r.shiftKey(Key::Ok);
             ok(off == (1u << OFF_DUCK | 1u << OFF_PUNCH), "DUCK's row and MIX's (PUNCH)");
@@ -3129,11 +3129,11 @@ static void testFx() {
         Rig r;
         r.ui->keyDown(Key::ModK);
         r.ui->layerDown(2);
-        ok(r.sv.thrown[0] == (1u << 2) && r.ui->thrown(0) == (1u << 2) && has(r.toast(), "LANE 3 INTO A"), "FX held + lane 3: thrown into A");
+        ok(r.sv.thrown[0] == (1u << 2) && r.ui->thrown(0) == (1u << 2) && has(r.toast(), "SEND A: LANE 3"), "FX held + lane 3: thrown into A");
         r.ui->layerUp(2);
         ok(r.sv.thrown[0] == 0, "let go: the throw ends");
         r.ui->layerDown(2); r.ui->layerUp(2);
-        ok(r.sv.thrown[0] == (1u << 2) && has(r.toast(), "LATCHED"), "pressed again in the same hold: latched");
+        ok(r.sv.thrown[0] == (1u << 2) && has(r.toast(), "THROW STAYS"), "pressed again in the same hold: latched");
         r.ui->keyDown(Key::Shift);
         r.ui->layerDown(5);
         ok(r.sv.thrown[1] == (1u << 5), "SHIFT: slot B");
@@ -3168,13 +3168,13 @@ static void testFx() {
         ctl(midi::Ctl::Punch, 0, 20);
         ok(r.pj->fx.punch[kPunchAmount] == 20, "CC87 sets PUNCH");
         ctl(midi::Ctl::Throw, 2, 1);
-        ok(r.sv.thrown[0] == (1u << 2) && r.ui->thrown(0) == (1u << 2) && has(r.toast(), "LANE 3 INTO A"), "CC22 >= 64: lane 3 thrown into A, on screen");
+        ok(r.sv.thrown[0] == (1u << 2) && r.ui->thrown(0) == (1u << 2) && has(r.toast(), "SEND A: LANE 3"), "CC22 >= 64: lane 3 thrown into A, on screen");
         ctl(midi::Ctl::Throw, 2, 1);
         ok(r.sv.thrown[0] == (1u << 2) && r.ui->thrown(0) == (1u << 2), "a repeat changes nothing");
         ctl(midi::Ctl::Throw, 2, 0);
         ok(r.sv.thrown[0] == 0 && r.ui->thrown(0) == 0 && has(r.toast(), "THROW OFF"), "CC22 < 64 lets it go");
         r.ui->midiIn({midi::Type::ControlChange, 0, 54, 127});
-        ok(r.sv.thrown[1] == (1u << 2) && r.ui->thrown(1) == (1u << 2) && !r.ui->thrown(0) && has(r.toast(), "LANE 3 INTO B"), "CC54: lane 3 into slot B: " + r.toast());
+        ok(r.sv.thrown[1] == (1u << 2) && r.ui->thrown(1) == (1u << 2) && !r.ui->thrown(0) && has(r.toast(), "SEND B: LANE 3"), "CC54: lane 3 into slot B: " + r.toast());
         r.ui->midiIn({midi::Type::ControlChange, 0, 54, 0});
         ok(!r.sv.thrown[1] && !r.ui->thrown(1), "and out");
         ctl(midi::Ctl::SlotOn, 1, 0);
@@ -3182,7 +3182,7 @@ static void testFx() {
         ctl(midi::Ctl::SlotOn, 1, 1);
         ok(r.sv.slotOff == 0, "and on");
         ctl(midi::Ctl::InsertOn, 7, 0);
-        ok(r.sv.insertOff == (1u << 7) && has(r.toast(), "LANE 8 INSERT OFF"), "CC109 < 64: lane 8's insert off");
+        ok(r.sv.insertOff == (1u << 7) && has(r.toast(), "LANE 8 AMP OFF"), "CC109 < 64: lane 8's insert off");
     }
 
 }
@@ -7221,10 +7221,10 @@ static void testSoundsOnAndWords() {
     r.step();
     r.tp.playing = 1;
     r.ui->layerDown(2); r.ui->layerUp(2);
-    ok(has(r.toast(), "REC WRITES THESE") && !stepOn(stepAt(g, 0, 0)), "a note key while it plays writes nothing, and says what would: " + r.toast());
+    ok(has(r.toast(), "NOT RECORDED: REC OFF") && !stepOn(stepAt(g, 0, 0)), "a note key while it plays writes nothing, and says what would: " + r.toast());
     r.key(Key::Add);
     r.ui->layerDown(2); r.ui->layerUp(2);
-    ok(!has(r.toast(), "REC WRITES THESE"), "once a run");
+    ok(!has(r.toast(), "NOT RECORDED: REC OFF"), "once a run");
     r.tp.playing = 0;
 }
 
@@ -7281,7 +7281,7 @@ static void testSourceKnobs() {
     ok(h.range == 4 && h.stray == 10 && h.reach == 3 && r.val(4) == "10%" && r.val(5) == "+3", "RANGE, STRAY and REACH turn the lane's");
     r.turn(3, 99); ok(h.range == lim::kRange.hi, "RANGE stops at its limit");
     h.pitch = (uint8_t)Follow::Free;
-    r.turn(4, 5); ok(h.stray == 10 && r.cell(3).dis && r.cell(4).dis && r.cell(5).dis && has(r.toast(), "PITCH FREE"), "FREE: they do nothing and say why: " + r.toast());
+    r.turn(4, 5); ok(h.stray == 10 && r.cell(3).dis && r.cell(4).dis && r.cell(5).dis && has(r.toast(), "NEEDS PITCH ON KEY"), "FREE: they do nothing and say why: " + r.toast());
     h.source = SRC_EUCLID; h.energy = ER_BOTH;
     ok(r.label(3) == "FILL" && r.val(3) == "BOTH" && r.label(4) == "STRAY" && r.label(5) == "LENGTH", "Euclid: FILL and STRAY in the free places");
     r.turn(3, -1); ok(h.energy == ER_RATCHET && r.val(3) == "ROLL", "FILL: ROLL");
@@ -7779,7 +7779,7 @@ static void testMint() {
     r.key(Key::Ok);
     const uint16_t id = r.pj->minted[0].id;
     const std::string name = r.pj->minted[0].name;
-    ok(isMinted(id) && r.pj->hand[1] == id && has(r.toast(), ("MINTED " + name).c_str()) && r.val(0) == name, "TEMP held + the three bars mints it into the picked slot: " + r.toast());
+    ok(isMinted(id) && r.pj->hand[1] == id && has(r.toast(), ("CARD MADE: " + name).c_str()) && r.val(0) == name, "TEMP held + the three bars mints it into the picked slot: " + r.toast());
     ok(r.pj->minted[0].nFx == 1 && r.pj->minted[0].fx[0].by == held - filter && r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == held, "the card holds how far FILTER was from home; TEMP still holds it");
     {
         Str<96> says;
@@ -7827,9 +7827,9 @@ static void testMint() {
     for (int i = 0; i < 9; ++i) r.turn(7, -3);
     r.key(Key::Glob);
     r.key(Key::Ok);
-    ok(r.pj->minted[1].id && r.pj->mints == 2 && r.pj->hand[0] == 13 && has(r.toast(), "MINTED"), "a full hand: minted all the same (" + r.toast() + ")");
+    ok(r.pj->minted[1].id && r.pj->mints == 2 && r.pj->hand[0] == 13 && has(r.toast(), "CARD MADE"), "a full hand: minted all the same (" + r.toast() + ")");
     for (int k = 0; k < cap::kMintedCards; ++k) r.key(Key::Ok);
-    ok(r.pj->mints == cap::kMintedCards && has(r.toast(), "8 MINTED"), "the ninth is refused: " + r.toast());
+    ok(r.pj->mints == cap::kMintedCards && has(r.toast(), "8 OWN CARDS: FULL"), "the ninth is refused: " + r.toast());
     r.ui->keyUp(Key::StepK);
     r.ui->settle();
 }
@@ -7864,7 +7864,7 @@ static void testMintCopy() {
     const MintedCard& twin = r.pj->minted[1];
     ok(twin.id == made.id + 1 && r.pj->hand[1] == twin.id && twin.nFx == made.nFx && !memcmp(twin.fx, made.fx, sizeof(made.fx)) && twin.slot == made.slot,
        "PASTE in the same song makes a second card with the same moves, in the picked slot");
-    ok(std::string(twin.name) != name && std::string(twin.name).substr(0, name.size() - 2) == name.substr(0, name.size() - 2) && has(r.toast(), "MINTED"), "under the next number: " + std::string(twin.name) + ", " + r.toast());
+    ok(std::string(twin.name) != name && std::string(twin.name).substr(0, name.size() - 2) == name.substr(0, name.size() - 2) && has(r.toast(), "CARD MADE"), "under the next number: " + std::string(twin.name) + ", " + r.toast());
     r.undoes();
     ok(!r.pj->minted[1].id && !r.pj->hand[1] && r.pj->minted[0].id == made.id, "UNDO takes the paste back and leaves the first");
     // another song: the held card is still there after the load
@@ -7878,13 +7878,13 @@ static void testMintCopy() {
     int empty = -1;
     for (int i = cap::kHandSlots - 1; i >= 0; --i) if (!r.pj->hand[i]) empty = i;
     r.key(Key::Paste);
-    ok(r.pj->minted[0].id == kMintBase + 1 && r.pj->minted[0].nFx == made.nFx && !memcmp(r.pj->minted[0].fx, made.fx, sizeof(made.fx)) && has(r.toast(), "MINTED"),
+    ok(r.pj->minted[0].id == kMintBase + 1 && r.pj->minted[0].nFx == made.nFx && !memcmp(r.pj->minted[0].fx, made.fx, sizeof(made.fx)) && has(r.toast(), "CARD MADE"),
        "PASTE there makes it that song's first card: " + r.toast());
     bool held = false;
     for (uint16_t h : r.pj->hand) held = held || h == r.pj->minted[0].id;
     ok(held == (empty >= 0), "and it is in the hand when the hand has room");
     for (int k = 0; k < cap::kMintedCards; ++k) r.key(Key::Paste);
-    ok(r.pj->mints == cap::kMintedCards && has(r.toast(), "8 MINTED"), "the ninth is refused: " + r.toast());
+    ok(r.pj->mints == cap::kMintedCards && has(r.toast(), "8 OWN CARDS: FULL"), "the ninth is refused: " + r.toast());
 }
 
 // Kits of your own (W12): with a card, KITS ends in a KEEP AS KIT row named as the song. The three bars keeps the song's sounds and effects
