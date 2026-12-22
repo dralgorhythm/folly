@@ -191,6 +191,9 @@ class Ui : public Panel, public ViewSource {
     int deleteAsked() const { return deleteAsked_; }   // the slot CLEAR is asking about, -1: none
     int browseCat() const override { return browseMode_.cat(); }
     void browseReselect(int id) override { browseMode_.show(id); }
+    const BrowseMode& browse() const { return browseMode_; }
+    uint32_t heardAgeMs() const { return clock_.nowMs() - browseMode_.heardAt(); }       // since SOUNDS put a sound on trial
+    int trying() const { return trying_; }                                             // the lane that plays a sound of SOUNDS on trial (-1: none)
     int browseIdx() const { return browseMode_.idx(); }
     int browseLoaded(int part) const { return undo_.beside.loaded[part]; }
     bool browseOn(int part, int id) const {   // the part plays preset `id` as the shelf has it (a kit may have started from it and changed it)

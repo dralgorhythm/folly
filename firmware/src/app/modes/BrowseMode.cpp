@@ -197,6 +197,14 @@ int BrowseMode::item(int row) const {
 
 bool BrowseMode::sounds() const { return !kits_ && !alts_ && !p_.isSamplerPart(p_.curSound()); }
 
+void BrowseMode::hears(int id, uint32_t now) {
+    heardAt_ = now;
+    if (heardN_ && heard_[0] == id) return;
+    if (heardN_ < kHeard) ++heardN_;
+    for (int k = heardN_ - 1; k > 0; --k) heard_[k] = heard_[k - 1];
+    heard_[0] = (int16_t)id;
+}
+
 const NearField& BrowseMode::field() const {
     const int now[3] = {sounds() ? eng_ : -1, sounds() ? cat_ : -1, presetCount()};   // count-ok: fieldOf_
     if (!memcmp(now, fieldOf_, sizeof now)) return field_;
@@ -230,6 +238,7 @@ void BrowseMode::open() {
     srole_ = 0;
     kits_ = false;
     alts_ = false;
+    heardN_ = 0;
     fieldOf_[2] = -1;   // (count-ok: the presets may be another card's)
     if (!smp_) {
         const int pi = p_.curSound(), on = p_.undoing().beside.loaded[pi];

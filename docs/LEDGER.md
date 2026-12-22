@@ -84,6 +84,8 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | SAMPLER filter | 14 | the lamp is thrown to the kite and falls back; the curve stays, a light runs along it while the hit sounds |
 | SOURCE world | 33 | the world's small face on the lane that plays it, and the lane's last pass |
 | SONG roll | 46 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
+| SOUNDS trial | 25 | the ring round the sound on trial opens with each note it plays; the field stays (mean 5) |
+| SOUNDS turn | 117 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 17) |
 | LISTEN meters | 29 | four needles swinging the whole of their reach, and what each listens to moving under it |
 | HARMONY keys | 122 | nothing moves inside a bar; at a bar line with a new chord the pad, two panels and the keys do, once (mean 1) |
 | WORLD ringing | 25 | S03 Bell Tower: a row slides the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the lead itself is static |

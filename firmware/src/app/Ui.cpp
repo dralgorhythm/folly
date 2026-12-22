@@ -2203,11 +2203,13 @@ void Ui::layerUp(int i) {
 // 120 BPM). A page joins when its frame while playing fits that pace (docs/LEDGER.md, Screens).
 // WORLD, MIX, FX and COLOUR do all the time, SOURCE while a world plays the lane and the song pages while the song plays; EXCITE's, BODY's and the engine's own COLOUR pages while the lane's last hit plays out in them, however long it is held.
 bool Ui::movesBetweenSteps() const {
+    constexpr uint32_t kPulseMs = 300;       // past the end of a pulse (gfx/scenes/Shapes.h struckFor), so its last frame is drawn
     constexpr uint32_t kPlaysOutMs = 4000;   // about the longest DECAY
     const Mode m = mode();
     const Place p = place();
     if (m == Mode::World || m == Mode::Listen || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page() == kFaceColour)) return true;
     if (onSong() && songOn()) return true;                      // the light crossing the sheet
+    if (m == Mode::Browse) return browseMode_.sounds() && (clock_.nowMs() - tp_.hitAtMs[sel()] < kPulseMs || clock_.nowMs() - browseMode_.heardAt() < kPulseMs);   // the ring round the sound on trial
     if (m == Mode::Source) return lane().source == SRC_WORLD;   // the world's small face
     if (m != Mode::Sound || (p != Place::Excite && p != Place::Body && p != Place::Colour)) return false;
     return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0;
@@ -2222,6 +2224,7 @@ bool Ui::sounding() const {
 bool Ui::playsByHand() const {
     constexpr uint32_t kGestureMs = 800;   // the longest a scene moves for a hit however short its sound
     const uint32_t at = tp_.hitAtMs[sel()];
+    if (mode() == Mode::Browse) return !tp_.playing && trying_ >= 0 && clock_.nowMs() - browseMode_.heardAt() < kGestureMs;
     return !tp_.playing && mode() == Mode::Sound && ((at && clock_.nowMs() - at < kGestureMs) || activeVoices(sel()) > 0);
 }
 
@@ -2299,11 +2302,14 @@ void Ui::tick() {
     if (trying_ >= 0 && (!shelf || trying_ != curSound())) {   // the shelf is left, or another lane is on it: the lane has its own sound (the one just loaded, or as it was)
         preview_.previewOver();
         trying_ = -1;
+        dirty();
     }
     if (previewPending_ >= 0 && (int32_t)(now - previewAt_) >= 0) {
         preview_.previewPreset(curSound(), previewPending_);
         trying_ = curSound();
+        browseMode_.hears(previewPending_, now);
         previewPending_ = -1;
+        dirty();
     }
     if (const ToastMsg why = browser_.pump(now)) say(why);
     // the CPU governor gave something up or took it back
