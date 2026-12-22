@@ -45,7 +45,7 @@ static void reduces() {
     double worst = 0;
     for (float x = 0.7854f; x < 1.0e6f; x *= 1.00001f)
         for (float s : {x, -x}) {
-            float r[2];
+            float r[2];   // count-ok: a value and its remainder
             const int k = board::small::reduce(s, r);
             worst = std::max(worst, fabs((double)r[0] + r[1] - (s - k * 1.5707963267948966)));
             if (fabsf(r[0]) > 1.6f / (fabsf(s) < 2.36f ? 1.0f : 2.0f)) { check(false, "reduce " + std::to_string(s) + " leaves " + std::to_string(r[0])); return; }

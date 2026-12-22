@@ -30,9 +30,9 @@ inline void sort(void* base, size_t count, size_t size, int (*cmp)(const void*, 
                 }
 }
 
-// x less the nearest multiple k of pi/2, as a float and what that float leaves out; returns k. newlib asks for it above pi/4 (tanf only, today).
+// x less the nearest multiple k of pi/2, as a float and what that float leaves out; returns k (rest: both). newlib asks for it above pi/4 (tanf only, today).
 // Up to 3 pi/4 it is newlib's own two steps, so tanf's bits do not move (PRISM's cuts stay under 0.45 pi). Good to about |x| = 2^20.
-inline int reduce(float x, float rest[2]) {
+inline int reduce(float x, float* rest) {
     const float ax = fabsf(x);
     if (ax < 2.3561945f && fabsf(ax - 1.5707964f) > 2e-6f) {
         const float z = ax - 1.5707855225e+00f;   // the first 17 bits of pi/2: exact
