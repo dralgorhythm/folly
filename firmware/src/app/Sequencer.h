@@ -85,7 +85,7 @@ class Sequencer {
     void reseed(uint32_t seed = kSeed) { seed_ = seed; }
     uint32_t runSeed() const { return runSeed_; }   // this run's (audio/EngineLanes: DRIFT draws from it too)
     int pending() const { return q_.count(); }
-    int landingsWaiting() const { return landings_.waiting(); }   // taken from Transport::landings, not landed yet
+    int landingsWaiting() const { return tp_.due.waiting(); }   // taken from Transport::landings, not landed yet
     // The Energy level (app/Energy.h) this step plays at: what a world hit's rank and a step's window are cut against. Set at each step line.
     int energyLevel() const { return energy_; }
     // The main loop (P11 #235): the sound locks the next step's notes on lane `li` will carry (what step() puts in NoteStart::locks), so their
@@ -181,7 +181,7 @@ class Sequencer {
     const LaneHead& head(int li) const { return ground().lanes[li]; }
     const StepCore& core(int li, int i) const { return stepAt(ground(), li, i); }
     int laneLen(int li) const { return head(li).len; }
-    bool laneMuted(int li) const { return !laneHeard(tp_.solo, li, pj_.sounds[li].mute != 0); }   // (or left out by a solo)
+    bool laneMuted(int li) const { return !laneHeard(tp_.solo, li, app::laneMuted(pj_, tp_, li)); }   // (or left out by a solo)
     uint8_t laneSound(int li) const { return (uint8_t)li; }   // what NoteStart::part and the sink's calls name
     bool laneSampler(int li) const { return pj_.sounds[li].engine == core::unit::Sampler; }
     __attribute__((always_inline)) int laneRoot(int li) const { return head(li).root; }   // (inline: -Os outlines it once it has enough callers, and the step block pays a call per lane)
@@ -300,7 +300,7 @@ class Sequencer {
         if (e.start && e.fx == 0) sink_.releaseAhead(e.note.ahead);
         else if (e.fx == 1) fxShelf_.release(e.note.ahead);
     }
-    void land(core::Tick t, uint32_t place, bool all) { if (landings_.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
+    void land(core::Tick t, uint32_t place, bool all) { if (tp_.due.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
     // ---- cards (app/Cards.h, design L15, L16, L26): the table lives in the transport, app/Performers.h plays it; roles are resolved against these counts
     void kitLand(core::Tick t, const core::Landing& l);    // the staged kit lands (app/KitSwap.h)
@@ -390,7 +390,6 @@ class Sequencer {
     uint32_t runSeed_ = kSeed;    // this run's
     core::ProbeSink probe_ = nullptr;
     void* probeCtx_ = nullptr;
-    Landings landings_;
     uint8_t drops_ = 0;   // Transport::drops, as last seen
     EnergyRamp ramp_;
     uint8_t energy_ = EN_GROUND;

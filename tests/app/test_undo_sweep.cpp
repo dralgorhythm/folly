@@ -58,6 +58,8 @@ void redo(Rig& r) { r.shiftKey(Key::SongK); }
 
 enum Lane { Synth, Sampler, OnPhrase, kLaneKinds };
 void prepare(Rig& r, int lane, bool playing) {
+    static Kit staged;   // (a kit chosen while playing waits for its bar: app/KitSwap.h)
+    r.tp.kit.staged = &staged;
     makeDemo(*r.pj);
     handDeal(r);
     r.sv.saveSlot(0, *r.pj);
@@ -78,7 +80,16 @@ bool open(Rig& r, int place, int face) {
     return true;
 }
 
-int changed = 0, inputs = 0;
+// A change of the player's waits for its line (`ground`: the Ground to play next, and nothing else)
+bool waits(Rig& r, bool ground = false) {
+    if (r.tp.nextPat >= 0) return true;
+    if (ground) return false;
+    r.tp.due.take(r.tp.landings);
+    bool any = false;
+    r.tp.due.each([&](const core::Landing& l) { any = any || canCallOff(l.kind); });
+    return any;
+}
+int changed = 0, inputs = 0, waited = 0;
 template <class Fn>
 void once(int lane, bool playing, int place, int face, bool shift, const std::string& what, Fn&& input) {
     Rig r;
@@ -93,7 +104,26 @@ void once(int lane, bool playing, int place, int face, bool shift, const std::st
     if (shift) r.ui->keyDown(Key::Shift);
     input(r);
     if (shift) r.ui->keyUp(Key::Shift);
-    if (playing) blocks(r, 800);   // (past the next bar line: what was posted has landed)
+    if (playing) {
+        r.ui->tick();
+        if (waits(r)) {   // UNDO before its line: what waits is what goes, and it never lands
+            ++waited;
+            Rig w;
+            prepare(w, lane, playing);
+            open(w, place, face);
+            w.sv.now += 2000;
+            rest(w);
+            const Snap was = snap(w);
+            if (shift) w.ui->keyDown(Key::Shift);
+            input(w);
+            if (shift) w.ui->keyUp(Key::Shift);
+            w.key(Key::SongK);
+            ok(w.ui->toast() && !strncmp(w.ui->toast(), w.tp.nextPat < 0 && waits(r, true) ? "STAYING ON" : "CALLED OFF", 10), name + ": UNDO before its line says " + (w.ui->toast() ? w.ui->toast() : ""));
+            blocks(w, 800);
+            ok(*snap(w) == *was, name + ": UNDO before its line leaves " + snap(w)->differs(*was));
+        }
+        if (waits(r)) blocks(r, 800);   // (past the next bar line: what was posted has landed)
+    }
     rest(r);
     ++inputs;
     const Snap after = snap(r);
@@ -131,7 +161,7 @@ void everyInput() {
                             once(lane, playing, v, f, sh, "HAND " + std::to_string(i + 1), [&](Rig& r) { r.ui->keyDown(Key::Spare); r.ui->layerDown(i); r.ui->layerUp(i); r.ui->keyUp(Key::Spare); });
                     }
                 }
-    printf("%d inputs, %d changed the song\n", inputs, changed);
+    printf("%d inputs, %d changed the song, %d waited for a line\n", inputs, changed, waited);
 }
 
 // No byte of the song is left out, whatever is added to it: all of it is turned over in one gesture, and again with the hands off it
@@ -240,7 +270,7 @@ void songRow() {
     bool turned = false;
     for (int k = 0, was = 0; k < 200; ++k) {
         blocks(r, 40);
-        const int m = pj.sounds[lane].mute;
+        const int m = laneMuted(pj, r.tp, lane);
         flips += m != was;
         was = m;
         if (flips == 1 && !turned) { r.ui->turn(3, -4); turned = true; }   // MAIN, while the lane is muted
@@ -299,9 +329,50 @@ void songCard() {
     ok(value == both && r.tp.cards.idAt(d->slot) == id, "REDO: both back: " + std::to_string(value));
 }
 
+// A kit lands at every moment of the panel's look at the song, with engine locks in a Ground that is not playing: one UNDO takes all of it back
+void kitLands() {
+    for (int now = 0; now < 2; ++now)
+        for (int late = 0; late < 40; ++late) {
+            Rig r;
+            prepare(r, 0, false);
+            Project& pj = *r.pj;
+            pj.grounds[1] = pj.grounds[0];
+            for (int l = 0; l < kLanes && pj.grounds[1].nLocks < 64; ++l)
+                for (int s = 0; s < 16; ++s) setLock(pj.grounds[1], stepPos(l, s), 1, 1);
+            r.ui->undoing().start();
+            r.play(8);
+            r.key(Key::PartK);
+            for (int i = 0; i < 30; ++i) r.ui->turn(0, -1);   // PAGE: KITS
+            r.key(Key::Down);
+            r.key(Key::Down);
+            const auto run = [&](int n) {   // small blocks and a look between every third, so a kit lands inside a look too
+                for (int b = 0; b < n; ++b) {
+                    r.seq->process(32, r.sv.now);
+                    if (b % 30 == 29) r.sv.now += 22;
+                    if (b % 3 == 2) r.ui->tick();
+                }
+            };
+            run(1400 + late * 53);
+            const Snap was = snap(r);
+            if (now) r.ui->keyDown(Key::Shift);
+            r.ui->keyDown(Key::Ok);
+            run(40);
+            r.ui->keyUp(Key::Ok);
+            run(40);
+            if (now) r.ui->keyUp(Key::Shift);
+            run(6000);
+            const Snap landed = snap(r);
+            ok(memcmp(was->pj.sounds, landed->pj.sounds, sizeof(was->pj.sounds)) && landed->pj.grounds[1].nLocks < 64, "(a kit landed, and took the locks of the engines that went)");
+            undo(r);
+            const Snap back = snap(r);
+            ok(*back == *was, std::string("a kit ") + (now ? "now" : "on the bar") + ", " + std::to_string(late) + ": one UNDO leaves " + back->differs(*was) + " (" + (r.ui->toast() ? r.ui->toast() : "") + ")");
+        }
+}
+
 }  // namespace
 
 int main() {
+    kitLands();
     songRow();
     songCard();
     everyByte();

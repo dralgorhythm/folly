@@ -88,7 +88,7 @@ You cannot break it. To start again, open {{key:PROJECTS}} and load `DEMO` once 
 2. Each is a Starter: a small beginning, with a kit, an idea and a few cards. Pick one and press {{key:OK}}. Bare Bones is the plainest: a kick, a snare and a hat.
 3. Press {{key:PLAY}}. Folly takes you home.
 4. Tap a lane key to pick a drum, then press {{key:STEP}}. The lane keys are now steps 1 to 8. Tap them on and off. 9 and 10 turn the page.
-5. Press {{key:HOME}}, pick another lane, press {{key:STEP}} again and turn {{knob:STEP/HITS}}. The lane gets that many hits, spread evenly.
+5. Press {{key:HOME}}, pick another lane, press {{key:SOURCE}} and turn {{knob:SOURCE/HITS}}. The lane gets that many hits, spread evenly.
 6. Want another sound? Press {{key:SOUNDS}}, turn {{knob:SOUNDS/SCROLL}}, listen, and press {{key:OK}}.
 7. Now give a lane to a world. Pick the lane, press {{key:WORLD}} and turn {{knob:WORLD/WORLD}} until you like the look of one. Press {{key:OK}}, and the lane is the world's to play.
 8. Did the world play something good? Press {{key:PRINT}}. What the lane just played is now its steps, and yours to edit.
@@ -114,7 +114,7 @@ Home is where you play. Each row is a lane, with its hits from left to right.
 - A lane key plays its sound and picks it. With {{key:SHIFT}} it picks without a sound. It does the same on the sound pages, on {{key:LISTEN}}, {{key:FX}} and {{key:SOUNDS}}, so you can turn a knob and hear it with the song stopped.
 - {{key:MUTE}} silences the lane at the next bar. With {{key:SHIFT}} it happens on the next step. **Hold** {{key:MUTE}} and tap lane keys to silence those lanes together, and again to bring them back. They make no sound and the picked lane stays picked.
 - {{key:COPY}} and {{key:PASTE}} copy a lane's rhythm to another lane. The sound stays where it is.
-- {{key:CLEAR}} clears your edits to the lane. Press it twice and the lane is empty.
+- {{key:CLEAR}} clears your edits to the lane: steps you wrote all go, and a rhythm or a world plays on. Press it twice and the lane is empty.
 
 ### Grounds
 A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all ten lanes, their worlds and their chords. On HOME, press {{key:FACE BACK}} or {{key:FACE ON}} to move between them. While the music plays, the next one waits its turn.
@@ -125,9 +125,13 @@ A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all t
 
 {{shot:step1|One lane, eight steps at a time.}}
 
-{{key:STEP}} shows the lane's steps. Tap a lane key to turn a step on or off. 9 and 10 go back and on a page. A lane can be up to {{n:steps}} steps long, and every lane can have its own length.
+{{key:STEP}} shows the lane's steps. Tap a lane key to turn a step on or off. 9 and 10 go back and on a page. A lane can be up to {{n:steps}} steps long, and every lane can have its own length: {{knob:HOME/LENGTH}} is on {{key:HOME}}.
+
+The knobs turn the step in the white frame. On an empty step, the first turn puts a note there.
 
 {{knobs:STEP/STEPS}}
+
+A step drawn faint is left out right now, by its {{knob:STEP/ENERGY}} or by {{knob:STEP/PLAYS}}.
 
 ### Play it in
 While the song plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all, and stays when the bar comes round. Press {{key:REC}} again to stop recording; {{key:STOP}} ends it too. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want. It writes on lanes that play their own steps: one that plays a world or a phrase says so instead.
@@ -177,7 +181,7 @@ Every lane has a source, and {{key:SOURCE}} is where you choose it.
 - `EUCLID`: a number of hits, spread evenly.
 - `WORLD A` and `WORLD B`: one of the two worlds in this Ground.
 - `FOLLOW`: another lane's hits.
-- `PHRASE`: a ready-made part that fits the key.
+- `PHRASE`: a ready-made part that fits the key, or one of your own: on a lane that plays steps, {{key:SHIFT}} + {{key:OK}} keeps them as `MINE 1`, and any lane in this song can play it.
 
 {{screen:SOURCE EUCLID|With EUCLID}}
 {{screen:SOURCE WORLD A|With a world}}
@@ -425,7 +429,7 @@ Hold {{key:HAND}} and you see a few cards, one to a lane key. Press that key and
 The demo comes with a hand of cards. {{key:DECK}} opens the hand, so you can fill it yourself: {{key:LANE UP}} and {{key:LANE DOWN}} pick a place in it, and {{knob:DECK/CARD}} chooses the card that sits there. {{ref:cards}} lists them all.
 
 ### Going back
-{{key:UNDO}} takes back the last thing you did: a turn of a knob, a step, a mute, a card, a kit, a whole song you loaded. Press it again for the one before, up to {{word:undos}} back. {{key:SHIFT}} with {{key:UNDO}} brings them back one by one, so go back, listen, and come forward again. A turn is one thing however far you turn. {{key:UNDO}} never touches a song you have saved.
+{{key:UNDO}} takes back the last thing you did: a turn of a knob, a step, a mute, a card, a kit, a whole song you loaded. Press it again for the one before, up to {{word:undos}} back. {{key:SHIFT}} with {{key:UNDO}} brings them back one by one, so go back, listen, and come forward again. A turn is one thing however far you turn. While something still waits for the bar line, {{key:UNDO}} calls that off first. If the next thing to go back is a whole song and the music is playing, it asks, and a second press stops and goes back. {{key:UNDO}} never touches a song you have saved.
 
 # Songs and the world outside
 
@@ -490,6 +494,11 @@ While the song plays, the chord starts on the next bar line and stays for as lon
 Hold {{key:INFO}}, turn a knob on Folly, then move a knob or a pedal on your controller. That is all. The two now go together, in every song, until you say otherwise. Almost every knob that shapes the sound can be taught.
 
 To undo it, hold {{key:INFO}}, turn the knob again and press {{key:CLEAR}}.
+
+### Morph with a pedal
+Hold {{key:TEMP}}, turn a few knobs, and let go. The song goes home, and the pedal remembers where you went. Press it down and every one of those knobs travels there together. Bring it up and the song is home again.
+
+It is CC 89. To use another pedal, hold {{key:INFO}}, press {{key:TEMP}} and move the pedal.
 
 ### From a pedal or a controller
 These work on every channel, with nothing to teach.

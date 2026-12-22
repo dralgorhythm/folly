@@ -30,7 +30,15 @@ static void slotTitle(Text& t, const Project& pj, int s, bool named = true) {
     const int e = clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1);
     if (named) t.ch(s ? 'B' : 'A').add(" " GLYPH_DOT " ");
     t.add(fxViewName(e));
+    if (!fxValues(pj.fx, e, 0)[kFxParams - 1]) { t.add(" " GLYPH_DOT " OFF"); return; }   // (RETURN, the last knob, at 0: nothing of it is heard)
     if (e != SLOT_CHORUS) t.add(" " GLYPH_DOT " ").add(fxDef(e, kFxModel).list[clampi(fxValues(pj.fx, e, 0)[kFxModel], 0, fxDef(e, kFxModel).nList - 1)]);
+}
+
+// Whether any lane ducks: DEPTH is up, and so is some lane's DUCK
+static bool ducks(const Project& pj) {
+    bool any = false;
+    for (int l = 0; l < kLanes; ++l) any = any || (l != pj.fx.comp[kFxDuckSource] && pj.sounds[l].colour[engines::colour::DUCK] > 0);
+    return any && pj.fx.comp[kFxDuckDepth] > 0;
 }
 
 static void drawFxDesk(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
@@ -123,8 +131,8 @@ static void drawFxSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
             case FxMode::ROW_SETUP: t.add("A ").add(fxViewName(clampi(pj.fx.slots[0], 0, SLOT_EFFECTS - 1))).add("  B ").add(fxViewName(clampi(pj.fx.slots[1], 0, SLOT_EFFECTS - 1))); break;
             case FxMode::ROW_SEND_A: case FxMode::ROW_SEND_B: slotTitle(t, pj, r == FxMode::ROW_SEND_B, false); break;   // (the row says which slot)
             case FxMode::ROW_INSERT: t.add("LANE ").num(part + 1).ch(' ').add(fxDef(FX_AMP, 0).list[clampi(pj.fx.amp[part][0], 0, fxDef(FX_AMP, 0).nList - 1)]); break;
-            case FxMode::ROW_DUCK: t.add("LANE ").num(pj.fx.comp[kFxDuckSource] + 1).add(" PUMPS"); break;
-            case FxMode::ROW_MIX: t.add("PUNCH ").add(fxDef(FX_PUNCH, 0).list[clampi(pj.fx.punch[kPunchModel], 0, kPunchModels - 1)]).add(", WIDTH"); break;
+            case FxMode::ROW_DUCK: if (!ducks(pj)) { t.add("OFF"); break; } t.add("LANE ").num(pj.fx.comp[kFxDuckSource] + 1).add(" PUMPS"); break;
+            case FxMode::ROW_MIX: if (!punchAmount(pj.fx.punch[kPunchAmount]) && mixWidth(pj.fx.punch[kPunchWidth]) == 1.0f) { t.add("OFF"); break; } t.add("PUNCH ").add(fxDef(FX_PUNCH, 0).list[clampi(pj.fx.punch[kPunchModel], 0, kPunchModels - 1)]).add(", WIDTH"); break;
             default: t.add(pj.fx.comp[0] ? "ON " : "OFF ").add(fxDef(FX_COMP, 2).list[clampi(pj.fx.comp[2], 0, 8)]); break;
         }
         if (offHere(ui, FxMode::rowOff(pj, r))) { t.clear(); if (r == FxMode::ROW_MIX) t.add("PUNCH "); offIn(t, ui); }
@@ -142,7 +150,7 @@ static void drawFxSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
             }
             break;
         case FxMode::ROW_SEND_A: case FxMode::ROW_SEND_B:
-            drawEffect(cv, ui, f, clampi(pj.fx.slots[row == FxMode::ROW_SEND_B], 0, SLOT_EFFECTS - 1), box, acc);
+            drawFxScene(cv, ui, f, clampi(pj.fx.slots[row == FxMode::ROW_SEND_B], 0, SLOT_EFFECTS - 1), box, acc);
             break;
         case FxMode::ROW_INSERT: drawEffect(cv, ui, f, FX_AMP, box, acc); break;
         case FxMode::ROW_DUCK: drawDuck(cv, ui, f, gx, gy, gw, gh); break;

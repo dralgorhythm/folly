@@ -279,6 +279,15 @@ inline const ScreenStateList& screenStates() {
              r.shiftKey(Key::Right); r.shiftKey(Key::Right);
              r.tp.playing = 1; r.tp.shownStep = 4; r.ui->tick();
          }},
+        {"step_when", [](Rig& r) {   // STEPS at Lift: early, late, ratchets, an ENERGY window, FILL only, one pass of four, a left-out one with a chance
+             r.stepNext(); r.lane(0).source = SRC_STEPS;
+             for (int i = 0; i < 8; ++i) { StepCore& c = r.st(0, i); c.flags = kStepOn; c.note = (int8_t)(3 + 5 * (i % 3)); c.gate = 20; }
+             r.st(0, 0).micro = -9; r.st(0, 1).micro = 9; r.st(0, 2).energy = packEnergy(EN_BREAK, EN_PEAK, 4);
+             r.st(0, 3).energy = packEnergy(EN_LIFT, EN_PEAK, 3); r.st(0, 4).energy = packEnergy(EN_BREAK, EN_GROUND, 1);
+             r.st(0, 5).cond = COND_FILL; r.st(0, 6).cond = condAofB(1, 4); r.st(0, 7).cond = COND_NOT_FILL; r.st(0, 7).prob = 60;
+             for (int i = 0; i < 3; ++i) r.shiftKey(Key::Right);
+             r.tp.playing = 1; r.tp.energy = EN_LIFT; r.tp.shownStep = 2; r.ui->tick();
+         }},
         {"step_drum", [](Rig& r) {   // STEPS on a sampler lane: its hits at their pitches
              r.ui->layerDown(7); r.ui->layerUp(7); r.stepNext();
              r.st(7, 2).flags = kStepOn; r.st(7, 2).note = 5; r.st(7, 2).vel = 50; r.st(7, 4).note = -7;
@@ -662,6 +671,18 @@ inline const ScreenStateList& screenStates() {
          }},
         // What was asked for and waits for the bar line, playing: the one amber mark on HOME, MIX, the hand and the capsule beside the lanes
         {"wait_mutes", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.muteKeys({1, 3, 6}); }},
+        {"card_mutes", [](Rig& r) {   // lane 2 muted by hand, then a card that leaves one lane sounding
+             makeDemo(*r.pj);
+             r.pj->sounds[1].mute = 1;
+             for (const CardDef& d : kDeck)
+                 for (int i = 0; i < d.nFx; ++i) if (d.fx(i).what == CardDo::Mute && d.fx(i).target == CardTarget::AllButHighest) r.pj->hand[0] = d.id;
+             r.play(8);
+             r.ui->keyDown(Key::Spare); r.ui->keyDown(Key::Shift);
+             r.ui->layerDown(0); r.ui->layerUp(0);
+             r.ui->keyUp(Key::Shift); r.ui->keyUp(Key::Spare);
+             r.play(375);
+         }},
+        {"fx-return-0", [](Rig& r) { r.pj->fx.delay[kFxParams - 1] = 0; r.fxRow(FxMode::ROW_SETUP); }},   // DELAY's RETURN at 0, nothing ducks, MIX at rest
         {"wait_mix", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); r.play(3 * 375 + 60); r.muteKeys({1, 3, 9}); }},
         {"wait_cards", [](Rig& r) {   // one card down, one coming, then the first lifting
              handDeal(r);

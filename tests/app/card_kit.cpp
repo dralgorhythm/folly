@@ -1,4 +1,5 @@
-// The card kits' bench (M27): what tools/card_kits.py needs from the C++, so the tool never writes the file format or guesses a level.
+// The sound bench: what the host tools need from the C++, so they never write the file format or guess a level. tools/card_kits.py makes, levels
+// and plays the card's kits with it (M27); tools/phrase_level.py levels every preset and pack sample by the same measure (A2, A6).
 //   card_kit < spec      one job per line; a kit is described first, then used:
 //     kit <NAME>                                     a new kit, its effects the defaults
 //     file <n> <folder>/<file.wav> <path>            the pack file a sound plays, sorted by name; `tags <folder> <TAGS.TXT>` once per folder
@@ -8,7 +9,9 @@
 //     s <PAGE> <knob> <value>                        a sampler page's knob by its names, a list's value by its word
 //     sample <folder>/<file.wav>                     what a sampler or GRAIN sound plays
 //     write <file.KIT>
-//     level                                          a line per lane: `level <lane> <loudness dB> <peak dBFS>` (one hit, dry: preset_lab's measure)
+//     banks <BANKS.NPK>                              PRISM's card banks, for the presets that play one (kept from then on)
+//     level                                          a line per lane: `level <lane> <loudness LUFS> <peak dBFS>`, the lane alone, dry, playing its
+//                                                    role's phrase (kPhrases): what the ear gets in a song, not what one hit's peak says
 //     play <Starter card> <seconds> <break lane> <out.wav>   the Starter's Ground on this kit; the break lane, hit once a pass, joins half-way
 #include <math.h>
 #include <stdio.h>
@@ -23,6 +26,7 @@
 #include <string>
 #include <vector>
 
+#include "Loudness.h"
 #include "PresetHost.h"
 #include "app/FxParams.h"
 #include "app/Kit.h"
@@ -31,8 +35,11 @@
 #include "app/SampleLib.h"
 #include "app/Slicer.h"
 #include "app/Starters.h"
+#include "app/Theory.h"
+#include "audio/CardBanks.h"
 #include "audio/Instrument.h"
 #include "audio/Sounds.h"
+#include "audio/WaveBanks.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 
@@ -114,11 +121,29 @@ void cut(Project& pj, const SampleLib& lib) {
     }
 }
 
+struct Banks : storage::NpkSource {
+    std::vector<uint8_t> b;
+    uint32_t size() override { return (uint32_t)b.size(); }
+    bool readAt(uint32_t at, void* d, uint32_t n) override {
+        if (at > b.size() || n > b.size() - at) return false;
+        memcpy(d, b.data() + at, n);
+        return true;
+    }
+} gBanks;
+
 template <typename Each>
 bool render(Project& pj, const SampleLib& lib, int frames, std::vector<float>& L, std::vector<float>& R, Each each) {
     auto tp = std::make_unique<Transport>();
     auto inst = std::make_unique<audio::Instrument>();
     inst->init(kRate, pj, *tp, lib);
+    audio::WaveBanks banks;
+    if (!gBanks.b.empty()) {
+        int16_t ids[audio::kCardBanksWanted];
+        if (banks.attach(&gBanks) <= 0) return false;
+        inst->setBanks(&banks);
+        const int n = audio::cardBanksOf(pj, ids);
+        while (!banks.want(ids, n)) {}
+    }
     tp->playing = 1;
     tp->playGen = 1;
     float l[kBlock], r[kBlock];
@@ -135,20 +160,33 @@ bool render(Project& pj, const SampleLib& lib, int frames, std::vector<float>& L
     return true;
 }
 
-// preset_lab's loudness: the RMS over the 10 ms windows within 20 dB of the loudest.
-double loudness(const std::vector<float>& x) {
-    const size_t w = kRate / 100;
-    std::vector<double> e;
-    double top = 0, sum = 0;
-    int n = 0;
-    for (size_t i = 0; i + w <= x.size(); i += w) {
-        double s = 0;
-        for (size_t k = 0; k < w; ++k) s += (double)x[i + k] * x[i + k];
-        e.push_back(s / (double)w);
-        top = fmax(top, e.back());
-    }
-    for (double v : e) if (v >= top * 0.01) { sum += v; ++n; }
-    return n ? 10 * log10(fmax(sum / n, 1e-24)) : -240;
+// What a role plays while it is measured: two bars at 110 BPM in the role's register, drawn from the Starters' own lanes.
+struct Phrase {
+    Role role;
+    const char* hits;   // X accent, x hit, o ghost, over the two bars
+    int root, gate;     // the MIDI note; 16 is a step
+    int8_t notes[4];    // semitones, one per hit, repeated
+    const char* chord;
+};
+constexpr Phrase kPhrases[] = {
+    {Role::Kick, "X...x...X...x...", 60, 16, {0, 0, 0, 0}, nullptr},
+    {Role::Snare, "....x.......x...", 60, 16, {0, 0, 0, 0}, nullptr},
+    {Role::Hat, "x.o.x.o.x.o.x.o.", 60, 16, {0, 0, 0, 0}, nullptr},
+    {Role::Ride, "x...x...x...x...", 60, 16, {0, 0, 0, 0}, nullptr},
+    {Role::Perc, "..x..x....x..x..", 60, 16, {0, 0, 0, 0}, nullptr},
+    {Role::Tom, "x.........x.o...", 60, 16, {0, 0, 0, 0}, nullptr},
+    {Role::Bass, "x.....x...x.x...", 40, 20, {0, 0, 3, 7}, nullptr},
+    {Role::Chord, "..x...x.....x...", 60, 24, {0, 0, 0, 0}, "MIN"},
+    {Role::Lead, "x.....x...x...x.", 72, 32, {0, 7, 3, 5}, nullptr},
+    {Role::Pad, "x...............................", 60, 127, {0, 0, 0, 0}, "MIN"},
+};
+constexpr int kPhraseBpm = 110, kPhraseSteps = 32;   // count-ok: two bars
+constexpr Phrase kBreakPhrase = {Role::None, "x...............................", 60, 127, {0, 0, 0, 0}, nullptr};   // a sliced loop plays itself
+
+const Phrase& phraseOf(const Sound& s) {
+    if (s.engine == core::unit::Sampler && audio::sounds::pagesOf(s)[lanePageIndex(PG_SLC)][SLC_MODE] != SLICE_OFF) return kBreakPhrase;
+    for (const Phrase& p : kPhrases) if ((uint8_t)p.role == s.role) return p;
+    return kPhrases[4];   // count-ok: PERC, for a sound with no role
 }
 
 bool levels(const Kit& k, const SampleLib& lib) {
@@ -159,26 +197,39 @@ bool levels(const Kit& k, const SampleLib& lib) {
         applyKit(pj, k);
         defaultFx(pj.fx);
         cut(pj, lib);
-        makeGround(pj.grounds[0]);
-        pj.grounds[0].bars = cap::kGroundBars;
-        LaneHead& h = pj.grounds[0].lanes[lane];
+        pj.bpm = kPhraseBpm;
+        Ground& g = pj.grounds[0];
+        makeGround(g);
+        g.bars = 2;   // count-ok: the phrase's
+        const Phrase& ph = phraseOf(k.sounds[lane]);
+        LaneHead& h = g.lanes[lane];
         h.source = SRC_STEPS;
-        h.len = cap::kMaxSteps;
-        h.root = 60;
-        h.pitch = 0;   // Follow::Free: note 60, as preset_lab plays it
-        StepCore& st = stepAt(pj.grounds[0], lane, 0);
-        st.flags |= kStepOn;
-        st.vel = 127;
-        st.gate = 127;
+        h.len = kPhraseSteps;
+        h.root = (uint8_t)ph.root;
+        h.gate = (uint8_t)ph.gate;
+        h.pitch = 0;   // Follow::Free: the notes as written
+        const int len = (int)strlen(ph.hits);
+        for (int i = 0, hit = 0; i < kPhraseSteps; ++i) {
+            const char c = ph.hits[i % len];
+            if (c == '.') continue;
+            StepCore& st = stepAt(g, lane, i);
+            st.flags |= kStepOn;
+            st.vel = c == 'X' ? 124 : c == 'o' ? 56 : 100;   // (as a Starter's hits: app/Starters.cpp)
+            st.gate = (uint8_t)ph.gate;
+            st.note = ph.notes[hit++ % 4];
+            for (int n = 0; ph.chord && n < kChordCount; ++n)
+                if (!strcmp(kChords[n].name, ph.chord)) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), (int16_t)n);
+        }
         for (int i = 0; i < cap::kLanes; ++i) {
             pj.sounds[i].mute = i != lane;
             pj.sounds[i].colour[engines::colour::DELAY] = pj.sounds[i].colour[engines::colour::REVERB] = 0;
         }
+        refreshIdle(pj);
         std::vector<float> L, R;
-        if (!render(pj, lib, kRate * 3 / 2, L, R, [](int) {})) return false;
+        if (!render(pj, lib, (int)(480.0 / kPhraseBpm * kRate), L, R, [](int) {})) return false;
         double peak = 0;
-        for (size_t i = 0; i < L.size(); ++i) peak = fmax(peak, fabs(L[i] = 0.5f * (L[i] + R[i])));
-        printf("level %d %.2f %.2f\n", lane, loudness(L), 20 * log10(peak + 1e-12));
+        for (size_t i = 0; i < L.size(); ++i) peak = fmax(peak, fmax(fabs(L[i]), fabs(R[i])));
+        printf("level %d %.2f %.2f\n", lane, loudness(L, R, kRate), 20 * log10(peak + 1e-12));
     }
     return true;
 }
@@ -290,6 +341,10 @@ int main() {
             std::ofstream o(path, std::ios::binary);
             if (ok) o.write((const char*)f.b.data(), (std::streamsize)f.b.size());
             ok = ok && (bool)o;
+        } else if (op == "banks") {
+            std::ifstream f(rest(), std::ios::binary);
+            gBanks.b.assign((std::istreambuf_iterator<char>(f)), {});
+            ok = !gBanks.b.empty();
         } else if (op == "level") {
             ok = levels(kit, lib->lib);
         } else if (op == "play") {

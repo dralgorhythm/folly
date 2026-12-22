@@ -85,7 +85,7 @@ void WorldMode::choose(int place) {
     for (int k = 0; k < cap::kWorldKnobs && k < worlds::kKnobs; ++k) w.knobs[k] = d->knob[k].def;
     if (d->ear != worlds::Ear::Needs || w.hear < cap::kLanes) return;
     for (int l = hearable(-1, 1); l >= 0; l = hearable(l, 1))   // silent until it hears something: the first lane that plays
-        if (lanePlaysOn(p_.project(), p_.pattern(), l) && !p_.project().sounds[l].mute) { w.hear = (uint8_t)l; return; }
+        if (lanePlaysOn(p_.project(), p_.pattern(), l) && !laneMuted(p_.project(), p_.transport(), l)) { w.hear = (uint8_t)l; return; }
 }
 
 // Three bars while choosing: back to the world's own knobs. A world no lane plays is silent, so the selected lane takes it, on the channel the

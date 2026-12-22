@@ -186,7 +186,7 @@ void Error_Handler(void) {
 #if DBOY_CRASH_GUARD
     crashHalt((uint32_t)__builtin_return_address(0));
 #endif
-    __disable_irq();
+    crashSilence();
     while (1) {
     }
 }

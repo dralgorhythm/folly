@@ -5,7 +5,7 @@
 // What a landing keeps: each lane's MIDI channel, note and mute (app/Kit.h), and what the cards on the table add: their COLOUR and DUCK
 // offsets go on again over the new values (CardTable::rebase), so a lift later takes back only what it added. A lane whose engine changes
 // loses its engine-range locks (they named the old engine's values). The interrupt clears them in the Ground playing and the one queued
-// next, one pass over each pool; the main loop clears the other Grounds on its next tick (settleKitSwap), under an AudioHold.
+// next, one pass over each pool; the main loop clears the other Grounds on its next tick (settleKitSwap), each under an AudioHold of its own.
 //
 // TEMP held over a landing keeps nothing of the sounds and the effects (app/Temp.h, tempVoid): the kit is the news, and what TEMP had moved
 // there was the old kit's. The world knobs, the master and the key it holds still go home. The main loop says it when it was so.
@@ -15,6 +15,7 @@
 #include <stdint.h>
 
 #include "app/Kit.h"
+#include "app/Landings.h"
 #include "app/Temp.h"
 #include "app/Transport.h"
 #include "app/roles/EngineControl.h"
@@ -47,9 +48,9 @@ inline void settleKitSwap(Project& pj, Transport& tp, EngineControl& engine) {
     const uint8_t landed = k.landed;
     if (k.settled == landed) return;
     const uint16_t lanes = k.engineLanes;   // (written before `landed`)
-    if (lanes) {
-        const AudioHold hold(engine);   // (the pools shift under the sequencer)
-        for (Ground& g : pj.grounds) clearEngineLocks(g, lanes);   // (the two the landing cleared have none left: a skip)
+    if (lanes) for (Ground& g : pj.grounds) {   // (the two the landing cleared have none left: a skip)
+        const AudioHold hold(engine);   // (its pool shifts under the sequencer. A hold for each Ground: all sixteen in one could miss a block)
+        clearEngineLocks(g, lanes);
     }
     k.settled = landed;
 }
@@ -77,7 +78,7 @@ inline KitPost postKitSwap(Project& pj, Transport& tp, EngineControl& engine, co
     *ks.staged = k;   // (no swap waits: the interrupt does not read it)
     const uint8_t n = (uint8_t)(ks.posted + 1);
     ks.posted = n;    // (counted first: a landing is never seen before its count)
-    if (!tp.landings.push(core::Landing{core::LandKind::KitSwap, grid, 0, 0, n})) {
+    if (!postLanding(tp, core::Landing{core::LandKind::KitSwap, grid, 0, 0, n})) {
         ks.posted = (uint8_t)(n - 1);
         return KitPost::Full;
     }
