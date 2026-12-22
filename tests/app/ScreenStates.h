@@ -437,6 +437,15 @@ inline const ScreenStateList& screenStates() {
             for (int k : at) r.tp.taken.push(app::TakeHit{app::RowEvent{1, 0, (uint16_t)k, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 2, 0, 1}}, 0, 0, 0});
             r.ui->tick();
         }},
+        {"deck-row-change", [](Rig& r) {   // a change picked in the picked slot, stopped: its bar on the sheet, its step ringed
+            r.pj->grounds[1].bars = 2;
+            for (int i = 0; i < 3; ++i) app::rowSlotInsert(*r.pj, i, i % 2);
+            app::rowEventAdd(*r.pj, 1, 4, core::Landing{core::LandKind::Fill, core::LandGrid::Step, 1, 0, 0});
+            app::rowEventAdd(*r.pj, 1, 22, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 3, 0, 1});
+            app::rowEventAdd(*r.pj, 1, 28, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 3, 0, 0});
+            r.key(Key::Glob); r.key(Key::Right); r.key(Key::Right); r.key(Key::Down);
+            r.ui->turn(5, 2);
+        }},
         {"deck-row-made", [](Rig& r) {   // no song yet, REC + PLAY: the slots played so far, the last one going round for the second time
             r.pj->grounds[1].bars = 2;
             r.key(Key::Glob); r.key(Key::Right); r.key(Key::Rec); r.key(Key::Play);
