@@ -15,6 +15,7 @@
 #include "app/CostBridge.h"
 #include "app/Params.h"
 #include "app/Sequencer.h"
+#include "app/FactoryPhrases.h"
 #include "app/Starters.h"
 #include "app/Transport.h"
 #include "engines/ColourParams.h"
@@ -93,6 +94,7 @@ int main() {
     CHECK(!dealStarter(pj, kStarters[0].card, cap::kGrounds, true) && memcmp(&pj, &before, sizeof pj) == 0, "no such Ground: nothing changes");
 
     float worst = 0;
+    int phraseLanes = 0;
     uint64_t dealt = 0;   // a bit per card id some Starter deals
     static_assert(kDeckCards < 64, "a bit per card");
     for (const StarterDef& s : kStarters) {
@@ -138,6 +140,29 @@ int main() {
         CHECK(memcmp(other.sounds, before.sounds, sizeof other.sounds) == 0 && memcmp(&other.grounds[0], &before.grounds[0], sizeof(Ground)) == 0 &&
               other.key == before.key && other.scale == before.scale && !memcmp(other.hand, before.hand, sizeof other.hand), "%s without its kit touches no sound, no other Ground, not the key, not the hand", name);
         CHECK(memcmp(&other.grounds[3], &pj.grounds[0], sizeof(Ground)) == 0, "%s makes the same Ground wherever it is dealt", name);
+
+        // a lane that names a phrase plays it from the project's table (M14); with no room there it holds the same steps as its own
+        static Project full;
+        makeNewProject(full);
+        for (int i = 0; i < cap::kProjectPhrases; ++i) {   // every slot played by a lane of another Ground
+            full.phrases[i].id = (uint16_t)(kCardPhraseId0 + i);
+            full.phrases[i].len = 1;
+            LaneHead& h = full.grounds[1 + i / cap::kLanes].lanes[i % cap::kLanes];
+            h.source = SRC_PHRASE;
+            h.phrase = full.phrases[i].id;
+        }
+        dealStarter(full, s.card, 0, true);
+        for (int l = 0; l < s.nLanes; ++l) {
+            const uint16_t id = kStarterLanes[s.lane0 + l].phrase;
+            if (!id) continue;
+            const LaneHead &h = g.lanes[l], &own = full.grounds[0].lanes[l];
+            const Phrase* ph = phraseAt(pj, id);
+            CHECK(h.source == SRC_PHRASE && h.phrase == id && ph && h.len == ph->len, "%s: lane %d plays phrase %d", name, l + 1, id);
+            bool same = ph && own.source == SRC_STEPS && own.len == ph->len;
+            for (int i = 0; same && i < ph->len; ++i) same = !memcmp(&stepAt(full.grounds[0], l, i), &ph->steps[i], sizeof(StepCore));
+            CHECK(same, "%s: with no phrase slot free, lane %d holds the phrase's steps", name, l + 1);
+            ++phraseLanes;
+        }
 
         // it plays: every lane it fills sounds within eight bars, the rest stay silent
         const Sink sink = play(pj, s.bpm);
@@ -190,6 +215,7 @@ int main() {
     int reached = 0;
     for (int i = 0; i < kDeckCards; ++i) reached += (int)(dealt >> kDeck[i].id & 1);
     printf("starters: their hands reach %d of the deck's %d Dares and Moves\n", reached, kDeckCards - kStarterCount);
+    CHECK(phraseLanes > 0, "some Starter names a phrase");
     printf("starters: worst kit %.2f of %d voice units\n", worst, kVoiceBudget);
     if (fails) printf("%d failure(s)\n", fails);
     else printf("starters: all pass\n");
