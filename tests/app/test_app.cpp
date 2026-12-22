@@ -5224,6 +5224,7 @@ static void testSavePreset() {
     loadInBrowse(r, kLib);
     const int part = r.ui->part();
     ok(partEd(*r.pj, part).preset == kLib, "a library preset is on the part");
+    ok(presetBright(kLib) > 0 && presetLength(kLib) > 0, "it has a place on the shelf");
     r.pj->sounds[part].params[pr::CUTOFF] = 333;   // the sound is edited after the load
     r.soundKey(Key::Flt1);
     ok(r.ui->mode() == Mode::Sound, "on the FILTER page");
@@ -5247,6 +5248,7 @@ static void testSavePreset() {
     ok(r.ui->mode() == Mode::Sound && has(r.toast(), "SAVED"), "OK saves and returns: " + r.toast());
     ok(dp.fileWrites == writes0 + 1 && presetCount() == count0 + 1 && presetExists(1000) && std::string(presetName(1000)) == "Dhorus Arp 2", "one file, on the list at once: " + std::string(presetName(1000)));
     ok(partEd(*r.pj, part).preset == 1000 && r.ui->browseLoaded(part) == 1000, "the part now shows the new preset");
+    ok(presetBright(1000) == presetBright(kLib) && presetLength(1000) == presetLength(kLib), "it sits on the shelf where the sound it was made from does");
     {   // the sound that was saved is the sound on the part
         int16_t v[cap::kSoundParams] = {};
         ok(presetLoad(1000) && presetValues(v, 1000), "the new preset loads");

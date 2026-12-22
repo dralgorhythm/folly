@@ -49,7 +49,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import phrase_level, prs  # noqa: E402
+import phrase_level, prs, sound_places  # noqa: E402
 
 DATA = os.path.join(REPO, "content", "engines", "presets.json")
 KITS = os.path.join(REPO, "content", "kits", "factory.json")
@@ -548,7 +548,7 @@ def cmd_kits(argv):
 
 def baked_errs(data, engs, colour):
     errs = []
-    want = {file_of(s): prs.encode_v2(record(s, engs, colour)) for s in data.get("presets", [])}
+    want = {file_of(s): sound_places.placed(prs.encode_v2(record(s, engs, colour))) for s in data.get("presets", [])}
     have = {f for f in os.listdir(OUT) if f.upper().endswith(".PRS")}
     for f, b in want.items():
         p = os.path.join(OUT, f)
@@ -589,7 +589,7 @@ def cmd_gen():
         if f.upper().endswith(".PRS"):
             os.remove(os.path.join(OUT, f))
     for s in data["presets"]:
-        open(os.path.join(OUT, file_of(s)), "wb").write(prs.encode_v2(record(s, engs, colour)))
+        open(os.path.join(OUT, file_of(s)), "wb").write(sound_places.placed(prs.encode_v2(record(s, engs, colour))))
     open(ALTS_TXT, "w").write(alts_text())
     print("engine_presets: wrote %d files into content/engines, and content/kits/ALTS.TXT" % len(data["presets"]))
     return 0
