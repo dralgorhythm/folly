@@ -85,19 +85,19 @@ void row(const Engine& e, const char* preset, const int16_t* v, const char* what
 }
 
 uint32_t swept = 0;   // engines, by registry index
-template <class P>
-void sweep(const Engine& e, const P* presets, int n, bool knobs) {
+void sweep(const Engine& e, bool knobs) {
+    const engines::PresetRows& p = e.d.presets;
     for (int i = 0; i < engines::count(); ++i) if (engines::at(i)->id == e.d.id) swept |= 1u << i;
     constexpr int kRungs = 4;   // count-ok: the most an engine has
     static int16_t v[128];
-    for (int k = 0; k < n; ++k) {
-        memcpy(v, presets[k].v, sizeof presets[k].v);
+    for (int k = 0; k < p.count; ++k) {
+        memcpy(v, p.values(k), e.d.nParams * sizeof(int16_t));
         if (e.d.id == core::unit::Grain) v[engines::grain::SAMPLE] = 0;
-        for (int r = 0; r <= (e.d.shed ? kRungs : 0); ++r) row(e, presets[k].name, v, "rung ", r, r);
+        for (int r = 0; r <= (e.d.shed ? kRungs : 0); ++r) row(e, p.name(k), v, "rung ", r, r);
         for (int i = 0; knobs && i < e.d.nParams; ++i) {
             if (e.d.id == core::unit::Prism && i == engines::prism::ENV_TIMB) continue;   // (it moves the count over the note: cost() is the note at rest)
             const int16_t was = v[i];
-            for (int16_t x : {e.d.params[i].lo, e.d.params[i].hi}) if (x != was) { v[i] = x; row(e, presets[k].name, v, e.d.params[i].name, x, 0); }
+            for (int16_t x : {e.d.params[i].lo, e.d.params[i].hi}) if (x != was) { v[i] = x; row(e, p.name(k), v, e.d.params[i].name, x, 0); }
             v[i] = was;
         }
     }
@@ -147,13 +147,13 @@ int main() {
     lib->items[0].data = cloud;
     lib->count = 1;
     using namespace engines;
-    sweep({prism::kDesc, 64, 2, 0}, prism::kPresets, prism::kPresetCount, true);
-    sweep({fm::kDesc, 64, 2, 0}, fm::kPresets, fm::kPresetCount, false);
-    sweep({modal::kDesc, 8, 8, 0}, modal::kPresets, modal::kPresetCount, false);
-    sweep({metal::kDesc, 64, 2, 0}, metal::kPresets, metal::kPresetCount, true);
-    sweep({string::kDesc, 64, 3, 0}, string::kPresets, string::kPresetCount, true);
-    sweep({drum::kDesc, 64, 3, 0}, drum::kPresets, drum::kPresetCount, false);
-    sweep({grain::kDesc, 384, 1, 128}, grain::kPresets, grain::kPresetCount, false);
+    sweep({prism::kDesc, 64, 2, 0}, true);
+    sweep({fm::kDesc, 64, 2, 0}, false);
+    sweep({modal::kDesc, 8, 8, 0}, false);
+    sweep({metal::kDesc, 64, 2, 0}, true);
+    sweep({string::kDesc, 64, 3, 0}, true);
+    sweep({drum::kDesc, 64, 3, 0}, false);
+    sweep({grain::kDesc, 384, 1, 128}, false);
     for (int i = 0; i < engines::count(); ++i) if (!(swept >> i & 1)) printf("uncosted %s\n", engines::at(i)->name);
     colourStages();
     return 0;

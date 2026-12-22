@@ -3572,6 +3572,52 @@ static void testTempInTake(SampleLib* lib) {
         }
 }
 
+// A loop with XFADE off jumps from its end to its start. At rest that is what the player asked for; while its points move, by hand or by the song,
+// nobody chose the join, and it does not click (Instrument::loopHit). And a gated hit that END cuts inside the sample ends in a fade.
+static void testLoopInMotion(SampleLib* lib) {
+    static std::vector<int16_t> d(88200);
+    for (size_t i = 0; i < d.size(); ++i) d[i] = (int16_t)(9000 * sin(i * 0.031) + 5000 * sin(i * 0.0473) + 4000 * sin(i * 0.0117));
+    const SampleItem keep = lib->items[0];
+    lib->items[0].data = d.data(), lib->items[0].length = (uint32_t)d.size(), lib->items[0].rate = 44100, lib->items[0].standIn = 0;
+    constexpr int kLane = 7, kHits = 24, kBlocks = 172;   // a hit each eighth at 120
+    enum How { Still, Hand, Song, Pedal };
+    const auto worst = [&](How how, int play) {   // the largest change of slope from one sample to the next, from the third hit on
+        InstRig r(lib);
+        Project& pj = *r.pj;
+        makeNewProject(pj);
+        for (int l = 0; l < kLanes; ++l) pj.sounds[l].mute = l != kLane;
+        int16_t* v = pj.sounds[kLane].params;
+        v[0] = 0, v[1] = 20, v[2] = 28, v[3] = (int16_t)play;
+        Ground& g = pj.grounds[0];
+        g.bars = 1;
+        g.lanes[kLane].source = SRC_STEPS;
+        for (int s = 0; s < 16; ++s) { StepCore& st = stepAt(g, kLane, s); st.flags = s % 2 ? 0 : kStepOn; st.vel = 100; st.gate = 100; }
+        const SongKnob start{core::unit::Sampler, MoveKind::Sound, 1, kLane};
+        if (how == Song) {   // it glides to 24, and rests there
+            rowSlotInsert(pj, 0, 0);
+            pj.row[0].times = 4;
+            moveSet(pj.moves, moveOf(0, 0, start, 20)); moveSet(pj.moves, moveOf(0, 2, start, 24));
+            r.tp.songPlaying = 1;
+        }
+        r.tp.playing = 1;
+        r.tp.playGen = 1;
+        for (int h = 0; h < kHits; ++h) {
+            if (how == Hand && h < 16) v[1] = (int16_t)(8 + h);
+            if (how == Pedal && h == 1) { TempLog& t = r.tp.temp; t.e[0] = TempEdit{(uint32_t)((uint8_t*)&v[1] - (uint8_t*)&pj), 20, 2, 0, 24}; t.n = 1; t.held = t.pedal = 1; v[1] = 24; }
+            r.run(kBlocks * 2);
+        }
+        float most = 0;
+        for (size_t i = (size_t)kBlocks * 32 * 5; i < r.L.size() * 2 / 3; ++i) most = std::max(most, fabsf(r.L[i] - 2 * r.L[i - 1] + r.L[i - 2]));
+        return most;
+    };
+    const float still = worst(Still, 2), hand = worst(Hand, 2), song = worst(Song, 2), pedal = worst(Pedal, 2), gate = worst(Still, 1), once = worst(Still, 0);
+    const std::string all = std::to_string(still) + " still, " + std::to_string(hand) + " by hand, " + std::to_string(song) + " by the song, " + std::to_string(pedal) + " by the pedal";
+    ok(still > 0.02f, "a loop at rest with XFADE off is a hard one: " + all);
+    ok(hand < still / 8 && song < still / 8 && pedal < still / 8, "while its points are moved it does not click: " + all);
+    ok(gate < still / 8 && once < still / 8, "nor does a sample that END cuts: " + std::to_string(gate) + " gated, " + std::to_string(once) + " one-shot");
+    lib->items[0] = keep;
+}
+
 static void testLaneMeters(SampleLib* lib) {
     for (int fx = 0; fx < 2; ++fx) {
         const auto make = [&] {
@@ -3636,6 +3682,7 @@ int main() {
         ok(high > 0.5, "(one of the notes was cut high: " + std::to_string(high) + ")");
     }
     testTempInTake(&lib);
+    testLoopInMotion(&lib);
     testLaneMeters(&lib);
     testReviewFindings(&lib);
     testMidi(&lib);

@@ -364,19 +364,6 @@ constexpr PageDef kPages[] = {
 
 }  // namespace
 
-const EngineDesc kDesc = {
-    core::unit::Drum, "DRUM",
-    kParamDefs, kParams,
-    kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
-    sizeof(Patch), sizeof(Voice), 0,
-    kOneObject | kMono | kDecaysHeld,
-    {{"PITCH", kSmooth | kPerHit | kPerBar, {A_TUNE, B_TUNE}, ListenLaw::Add, 120},
-     {"DECAY", kPerHit | kPerBar, {A_DECAY, B_DECAY}, ListenLaw::Octaves, 1},
-     {"BALANCE", kSmooth | kPerHit | kPerBar, {A_LEVEL, B_LEVEL}, ListenLaw::Balance, 0},
-     {"BEND", kSmooth | kPerHit | kPerBar, {A_BEND, B_BEND}, ListenLaw::Scale, 0}},
-    init, compile, start, release, render, cost, shed, tail, level,
-};
-
 // The four presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "Drum engine (S10)").
 //            SRC       TUNE BEND TIME SHAPE  ATK DECAY LVL | layer B ...                              | MOD A, MOD B, RES A, RES B, PH A, PH B, SP A, SP B
 const Preset kPresets[] = {
@@ -387,11 +374,18 @@ const Preset kPresets[] = {
 };
 const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 
-const Preset* findPreset(const char* name) {
-    for (int i = 0; i < kPresetCount; ++i)
-        if (strcmp(kPresets[i].name, name) == 0) return &kPresets[i];
-    return nullptr;
-}
+const EngineDesc kDesc = {
+    core::unit::Drum, "DRUM",
+    kParamDefs, kParams,
+    kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
+    sizeof(Patch), sizeof(Voice), 0,
+    kOneObject | kMono | kDecaysHeld,
+    {{"PITCH", kSmooth | kPerHit | kPerBar, {A_TUNE, B_TUNE}, ListenLaw::Add, 120},
+     {"DECAY", kPerHit | kPerBar, {A_DECAY, B_DECAY}, ListenLaw::Octaves, 1},
+     {"BALANCE", kSmooth | kPerHit | kPerBar, {A_LEVEL, B_LEVEL}, ListenLaw::Balance, 0},
+     {"BEND", kSmooth | kPerHit | kPerBar, {A_BEND, B_BEND}, ListenLaw::Scale, 0}},
+    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets),
+};
 
 }  // namespace drum
 }  // namespace engines

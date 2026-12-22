@@ -27,6 +27,7 @@ struct HeardChord {
     uint16_t bar = 0;          // bars into its Ground's progression
     uint16_t serial = 0;       // counts deals: a lane's led voicing is good while its chord's serial holds
     uint8_t ground = 0, slot = 0, degree = 0, flags = 0;   // flags: ChordFlag (Transport.h)
+    bool stays = false;        // tapped, and it sounds until its slot ends (core::kChordStays)
     uint8_t scale = 0;         // the scale its quality comes from: the project's, or its parallel when the slot borrows
     uint8_t pscale = 0xff;     // the project scale its tones were worked out under; 0xff: not yet (worked out on a pitched lane's first note)
     int root = 0;              // its root, semitones above the tonic
@@ -73,6 +74,8 @@ class Harmony {
     }
     // A step on a KEY or CHORD lane li (head `lh`): its notes in `c` for the step's note, chord type, inversion and spread
     int stepNotes(int li, const LaneHead& lh, Follow f, int stepNote, int chord, int inv, int spread, const HeardChord& c, int* out);
+    // Which of a chord step's n notes (stepNotes', or a FREE lane's) is its root: the lowest one of the root's pitch class
+    int rootAmong(const LaneHead& lh, Follow f, bool sampler, int stepNote, core::Tick at, const int* notes, int n);
     // A world hit's note on lane li (design 14.4); `notch` gets what PRINT keeps
     int worldNote(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool raised, int& notch);
     // STRAY (design 14.2): with chance `pct` the note moves one notch off the harmony (traced)

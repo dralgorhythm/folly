@@ -26,6 +26,7 @@
 // The input bus shakes the table: a heard hit throws every bead up against gravity, by its velocity.
 #include "worlds/Tombola.h"
 
+#include "core/Cold.h"
 #include "core/Id.h"
 #include "core/Random.h"
 #include "worlds/Q15Sine.h"
@@ -270,21 +271,24 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
 // SPIN: still at the centre, then outward each way: a wall a bar (the next floor on every one, the loop of one bar),
 // a wall every two bars, a wall a half bar, a half wall a beat (gravity into a corner, then onto the next wall), a wall
 // a beat, a click a step (a slow drift: three bars a turn), two clicks a step. Left turns the other way.
+constexpr Spin kSpinTable[] = {
+    {kTicksPerBar, kClicksPerWall, 1},       {2 * kTicksPerBar, kClicksPerWall, 1}, {kTicksPerBar / 2, kClicksPerWall, 1},
+    {kTicksPerBeat, kClicksPerWall / 2, 1},  {kTicksPerBeat, kClicksPerWall, 1},    {cap::kTicksPerStep, 1, 1},
+    {cap::kTicksPerStep, 2, 1},
+};
+constexpr int kSpinRows = sizeof(kSpinTable) / sizeof(kSpinTable[0]);
+static int spinRow(uint8_t s) {   // -1: still
+    constexpr int kDead = 4, kWidth = (64 - kDead) / kSpinRows + 1;
+    const int off = (int)s - 64, mag = off < 0 ? -off : off;
+    if (mag < kDead) return -1;
+    const int row = (mag - kDead) / kWidth;
+    return row < kSpinRows ? row : kSpinRows - 1;
+}
 Spin spin(uint8_t s) {
-    constexpr Spin kTable[] = {
-        {kTicksPerBar, kClicksPerWall, 1},       {2 * kTicksPerBar, kClicksPerWall, 1}, {kTicksPerBar / 2, kClicksPerWall, 1},
-        {kTicksPerBeat, kClicksPerWall / 2, 1},  {kTicksPerBeat, kClicksPerWall, 1},    {cap::kTicksPerStep, 1, 1},
-        {cap::kTicksPerStep, 2, 1},
-    };
-    constexpr int kRows = sizeof(kTable) / sizeof(kTable[0]);
-    constexpr int kDead = 4, kWidth = (64 - kDead) / kRows + 1;
-    const int off = (int)s - 64;
-    const int mag = off < 0 ? -off : off;
-    if (mag < kDead) return Spin{kTicksPerBar, 0, 0};
-    int row = (mag - kDead) / kWidth;
-    if (row >= kRows) row = kRows - 1;
-    Spin r = kTable[row];
-    r.dir = off < 0 ? -1 : 1;
+    const int row = spinRow(s);
+    if (row < 0) return Spin{kTicksPerBar, 0, 0};
+    Spin r = kSpinTable[row];
+    r.dir = s < 64 ? -1 : 1;
     return r;
 }
 int32_t gravityQ4(uint8_t g) { return 12 + g * 140 / 127; }        // a fall from the centre to the floor: about 2 beats .. 1/2 beat
@@ -296,6 +300,19 @@ uint8_t edgeValue(int e) { return (uint8_t)((e < 0 ? 0 : e >= kEdges ? kEdges - 
 void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   // TombolaFace.cpp
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                // TombolaFace.cpp too (the WORLD page)
 
+// What the hand steps through (World.h KnobStop).
+DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
+    const uint8_t v = knobs[knob];
+    if (knob == kBalls) return {(uint8_t)(balls(v) - 1), (int16_t)balls(v)};
+    if (knob != kSpin) return {v, v};
+    const Spin s = spin(v);
+    if (!s.dir) return {kSpinRows, 0, "STILL"};
+    int row = spinRow(v);
+    if (row < 2) row = 1 - row;   // the slower of the first two (a wall every two bars) comes first under the hand
+    const int far = s.dir * (row + 1);
+    return {(uint8_t)(kSpinRows + far), (int16_t)far};
+}
+
 const WorldDesc kDesc = {
     core::unit::Tombola, "Tombola",
     {{"SPIN", 72}, {"GRAVITY", 64}, {"BOUNCE", 48}, {"BALLS", 48}},
@@ -304,7 +321,7 @@ const WorldDesc kDesc = {
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
     reset, tick, draw, face,
-    kPreset, kPresets, Ear::Listens,
+    kPreset, kPresets, Ear::Listens, 0, stop,
 };
 
 const WorldPreset kPreset[kPresets] = {

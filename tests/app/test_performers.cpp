@@ -346,6 +346,13 @@ void stepsKeepTheirOwn() {
     ok(r.ui->toast() && !strcmp(r.ui->toast(), "16 STEPS HOLD DUCK DEPTH"), std::string("DUCK DEPTH says who holds it: ") + (r.ui->toast() ? r.ui->toast() : ""));
     r.ui->turn(3, 5);
     ok(!r.ui->toast() || !strstr(r.ui->toast(), "DUCK REL"), "and a knob nobody holds does not");
+    // On a Starter where no lane dips, the depth of nothing is nothing: it says so until a lane's own DUCK is up
+    dealStarter(*r.pj, cardId("S09"), 0, true);
+    r.tp.pat = 0;
+    const auto said = [&](int knob) { for (int t = 0; t < 5000; t += 20) { r.sv.now += 20; r.ui->tick(); } r.ui->turn(knob, -5); return std::string(r.ui->toast() ? r.ui->toast() : ""); };
+    ok(said(2) == "NO LANE DUCKS YET" && said(3) == "NO LANE DUCKS YET", "DUCK DEPTH and DUCK REL with no lane to dip: " + said(2));
+    r.pj->sounds[1].colour[engines::colour::DUCK] = 300;
+    ok(said(2).empty(), "and with one, nothing: " + said(2));
 }
 
 // The same landing deals the same beat wherever it comes from: lifted off by another card and back, or played again by the song.

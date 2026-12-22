@@ -63,6 +63,7 @@ void Harmony::turnStep(int ps) {
         c.flags = underFlags_;
     }
     five_ = want;
+    c.stays = false;   // (the V is not the tapped chord, and after it the progression is where it would have been)
     c.pscale = 0xff;   // (its tones: on the next note that needs them, chordAt)
     c.serial = nextSerial();
     if (queued_.at <= c.at) queued_ = c;
@@ -73,6 +74,7 @@ void Harmony::turnStep(int ps) {
 void Harmony::resolve() {
     queued_.degree = lim::kChordDegree.lo;
     queued_.flags = kChordTurn;
+    queued_.stays = false;
     queued_.pscale = 0xff;
     queued_.serial = nextSerial();
 }
@@ -101,6 +103,8 @@ void Harmony::deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from,
         c.degree = (uint8_t)wanderDegree(c.degree);
         c.flags |= kChordWandered;
     }
+    c.stays = from && from->stays && from->wanderAt == start;   // (a chord tapped in this slot: the slot is still going)
+    if (c.stays) { c.degree = from->degree; c.flags = from->flags; }
     c.at = at;
     c.wanderAt = start;
     c.bar = (uint16_t)bar;
@@ -119,7 +123,7 @@ void Harmony::dealTones(HeardChord& c) {
 }
 
 // A tapped chord (H04b, design 14.5): it replaces the chord dealt for this line (on a bar line the one queued a step ahead, which sounds from here),
-// or with SHIFT the one sounding. The progression moves on at its next change as it would have. With REC (v bit 0) it is written into the slot
+// or with SHIFT the one sounding. The progression moves on at its next change as it would have (without kChordStays, at the next bar line). With REC (v bit 0) it is written into the slot
 // it replaced, so the Ground's progression keeps it.
 void Harmony::tap(core::Tick t, const core::Landing& l) {
     if (tp_.pstep % cap::kStepsPerBar == 0 && t != chord_.at) dealLine(t, playing());   // (a song queues no Ground: at its slot's end the chord dealt is the old Ground's)
@@ -128,9 +132,17 @@ void Harmony::tap(core::Tick t, const core::Landing& l) {
     const bool borrow = (l.a & core::kChordTapBorrow) != 0;
     c.degree = degree;
     c.flags = borrow ? kChordBorrow : 0;
+    c.stays = l.v & core::kChordStays;
     c.pscale = 0xff;   // (its tones: on the next note that needs them, chordAt)
     c.serial = nextSerial();
-    if (l.v & 1) {
+    if (c.stays && &c == &chord_ && queued_.at > c.at && queued_.ground == c.ground && queued_.wanderAt == c.wanderAt) {   // (in a bar's last step the next bar is dealt already)
+        queued_.degree = degree;
+        queued_.flags = c.flags;
+        queued_.stays = true;
+        queued_.pscale = 0xff;
+        queued_.serial = nextSerial();
+    }
+    if (l.v & core::kChordWrite) {
         ChordSlot& s = pj_.grounds[c.ground < kGrounds ? c.ground : 0].prog.slots[c.slot < cap::kChordSlots ? c.slot : 0];
         s.degree = degree;
         s.flags = (uint8_t)(borrow ? s.flags | kSlotBorrow : s.flags & ~kSlotBorrow);
@@ -182,6 +194,14 @@ int Harmony::stepNotes(int li, const LaneHead& lh, Follow f, int stepNote, int c
     if (n < kTriad) return chordNotes(root, ct, inv, spread, out);   // a single note, a fifth, an octave
     int iv[kMaxChordNotes];
     return voiceChord(root, iv, diatonicChord(pj_.scale, notch, n, iv), inv, spread, out);
+}
+
+int Harmony::rootAmong(const LaneHead& lh, Follow f, bool sampler, int stepNote, core::Tick at, const int* notes, int n) {
+    const int root = f == Follow::Free ? (sampler ? 0 : lh.root) + stepNote
+                     : f == Follow::Key ? note(lh.root, f, lh.base + stepNote, chordAt(at)) : laneTonic(lh.root, pj_.key) + chordAt(at).root;
+    int at0 = 0;
+    for (int k = n - 1; k >= 0; --k) if (mod(notes[k] - root, 12) == 0) at0 = k;
+    return at0;
 }
 
 // A CHORD lane's chord: `c` stacked to the Ground's STACK, led to the inversion nearest the lane's last one (its top line moves by step), inside a

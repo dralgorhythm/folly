@@ -7,6 +7,7 @@
 // the hexagon itself (100 tiles a click); turning gravity instead plays the same tumble for a fraction of that.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
+#include "gfx/Pets.h"
 #include "worlds/Q15Sine.h"
 #include "worlds/Tombola.h"
 
@@ -227,6 +228,11 @@ FACE_COLD void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
              b.quiet < kStruckTicks ? in.lane[i] : 0);
     }
     crane(c, kCraneX, kCraneY, s.hop < kHopTicks);
+    if (in.pets) {   // Tiny asleep on the cloth, breathing
+        constexpr int kX = 648, kY = 285, kBreathMs = 1700;
+        A::disc(c, kX + 48, kY - 33, 36, kDeep, 90, true);
+        in.pets->draw(c, gfx::pets::kTinyCurled, in.pets->moves.runMs / kBreathMs % 2, kX, kY);
+    }
 }
 
 }   // namespace tombola

@@ -90,7 +90,7 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
         (unsigned long)(uintptr_t)_estack, (unsigned long)stackFreeBytes(),
         (unsigned)dac.initReadbackMismatch,
         gBackdrops ? gBackdrops->count : 0, gBackdrops ? gBackdrops->skipped : 0, (unsigned long)(gBackdrops ? gBackdrops->bytes() / 1024u : 0), (unsigned long)gBackdropMs,
-        gKits.count(), gKitsSkipped,
+        gKits.count(), board::card.kitsSkipped(),
         (unsigned long)gReadyMs, (unsigned long)(gKeep.checkUs / 1000u), (unsigned long)gKeep.checkedAtMs, (unsigned long)gKeep.kept, (unsigned long)gKeep.lastMs, (unsigned long)gKeep.maxMs,
         (unsigned long)gKeep.maxPassMs, (unsigned long)(board::input.stats().maxPlayCycles / (SystemCoreClock / 1000000u)),
         (unsigned long)board::card.restarts(), (unsigned long)gKeep.playing, (unsigned long)gKeep.playingFailed, (unsigned long)gKeep.playPassMaxMs,

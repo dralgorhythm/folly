@@ -36,7 +36,7 @@ DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineCo
     const auto grounds = [&tp] {   // the ones a performer can be on
         uint32_t m = tp.pat < kGrounds ? 1u << tp.pat : 0;
         for (int s = 0; s < kTableSlots; ++s) if (tp.cards.idAt((CardSlot)s)) m |= 1u << tp.cards.slot((CardSlot)s).ground;
-        for (int i = 0; i < tp.knobs.n; ++i) if (ofGround(tp.knobs.k[i].knob.kind)) m |= 1u << ((tp.knobs.k[i].off - offsetof(Project, grounds)) / sizeof(Ground));
+        for (int i = 0; i < tp.knobs.n; ++i) if (ofGround(tp.knobs.k[i].knob.kind)) m |= 1u << parts::groundOf(tp.knobs.k[i].off);
         return m;
     };
     uint32_t moved = grounds();

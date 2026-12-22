@@ -8,7 +8,6 @@
 
 #include <math.h>
 #include <new>
-#include <string.h>
 
 #include "audio/WaveBanks.h"
 #include "engines/EngineDsp.h"
@@ -1441,19 +1440,6 @@ constexpr PageDef kPages[] = {
 
 }  // namespace
 
-const EngineDesc kDesc = {
-    core::unit::Prism, "PRISM",
-    kParamDefs, kParams,
-    kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
-    sizeof(Patch), sizeof(Voice), 0,
-    kChords | kMono,
-    {{"TIMBRE", kSmooth | kPerHit | kPerBar, {TIMBRE, kNoParam}, ListenLaw::Add, 1000},
-     {"MORPH", kSmooth | kPerHit | kPerBar, {MORPH, kNoParam}, ListenLaw::Add, 1000},
-     {"CUTOFF", kSmooth | kPerHit | kPerBar, {CUTOFF, kNoParam}, ListenLaw::Add, 502},
-     {"DECAY", kPerHit | kPerBar, {DECAY, kNoParam}, ListenLaw::Octaves, 3}},
-    init, compile, start, release, render, cost, shed, tail, level,
-};
-
 // Kept beside the render's own conditions: a knob greys exactly when compile or setBlock ignores it.
 PRISM_COLD const char* needs(const int16_t* v, int p) {
     const bool o2 = v[O2_LEVEL] != 0, wt = v[MODEL] == kWavetable;
@@ -1521,11 +1507,18 @@ const Preset kPresets[] = {
 };
 const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 
-const Preset* findPreset(const char* name) {
-    for (int i = 0; i < kPresetCount; ++i)
-        if (strcmp(kPresets[i].name, name) == 0) return &kPresets[i];
-    return nullptr;
-}
+const EngineDesc kDesc = {
+    core::unit::Prism, "PRISM",
+    kParamDefs, kParams,
+    kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
+    sizeof(Patch), sizeof(Voice), 0,
+    kChords | kMono,
+    {{"TIMBRE", kSmooth | kPerHit | kPerBar, {TIMBRE, kNoParam}, ListenLaw::Add, 1000},
+     {"MORPH", kSmooth | kPerHit | kPerBar, {MORPH, kNoParam}, ListenLaw::Add, 1000},
+     {"CUTOFF", kSmooth | kPerHit | kPerBar, {CUTOFF, kNoParam}, ListenLaw::Add, 502},
+     {"DECAY", kPerHit | kPerBar, {DECAY, kNoParam}, ListenLaw::Octaves, 3}},
+    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets),
+};
 
 }  // namespace prism
 }  // namespace engines

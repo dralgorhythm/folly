@@ -91,7 +91,7 @@ engines::ModIn drumMod{};
 int drumBlock = 0;
 void drumPrepare(const char* preset) {
     const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr};
-    engines::drum::kDesc.compile(engines::drum::findPreset(preset)->v, ctx, drumPatch);
+    engines::drum::kDesc.compile(engines::presetValues(engines::drum::kDesc, preset), ctx, drumPatch);
     for (unsigned char& b : drumVoice) b = 0;
     drumBlock = 0;
 }
@@ -325,7 +325,7 @@ void grainPrepare(bool shed) {
         lib->count = 1;
     }
     static int16_t v[kParams];
-    memcpy(v, findPreset("FROST")->v, sizeof v);
+    memcpy(v, presetValues(kDesc, "FROST"), sizeof v);
     v[SAMPLE] = 0; v[DENSITY] = 1000; v[TUNE] = 120;
     lane.ctx.samples = lib;
     lane.prepare(kDesc, v);
@@ -374,7 +374,7 @@ void prismCardSetup(bool two) {
     const int16_t ids[] = {0};
     for (int i = 0; i < 4 && !cardBanks.want(ids, 1); ++i) {}   // count-ok: one bank loads in one call
     static int16_t v[engines::prism::kParams];
-    memcpy(v, engines::prism::findPreset("GLASS")->v, sizeof v);
+    memcpy(v, engines::presetValues(engines::prism::kDesc, "GLASS"), sizeof v);
     v[engines::prism::BANK] = 0;
     if (two) {   // CATHODE's bank + bank: OSC 2 on the same bank, its own frame, a fifth up
         v[engines::prism::O2_LEVEL] = 790; v[engines::prism::O2_SHAPE] = 800; v[engines::prism::O2_TUNE] = 70; v[engines::prism::O2_BANK] = 0;
@@ -682,7 +682,7 @@ void pedalPrepare() {
     int n = 0;
     for (int i = 4; i < cap::kSoundParams; ++i)   // count-ok: past the knobs the song has
         for (int l = 0; l < cap::kLanes && n < cap::kTempEdits; ++l) {
-            app::KnobSpot s;
+            app::LearnedSpot s;
             if (!app::knobSpot(knobsPj, 0, app::KnobRef{app::KnobRef::Value, (uint8_t)l, (uint8_t)i, knobsPj.sounds[l].engine}, s)) continue;
             app::TempEdit e{(uint32_t)((uint8_t*)s.at - (uint8_t*)&knobsPj), 0, (uint8_t)s.wide, 0};
             e.home = (int16_t)app::tempGet(knobsPj, e);
@@ -1057,27 +1057,27 @@ const Kernel kKernels[] = {
     {"sampler.grit", [] { samplerPrepare(true); }, samplerRun},
     {"sampler.fine", [] { samplerPrepare(false, 7); }, samplerRun},
     {"sampler.noteon", samplerNoteOnPrepare, samplerNoteOn},
-    {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::metal::findPreset("CYMBAL")->v); }, [] { lane.block(); }},
-    {"engine.fm", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("BELL")->v); }, [] { lane.block(); }},
-    {"engine.fm.chord", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("CHORD")->v); }, [] { lane.block(); }},
-    {"engine.modal", [] { lane.prepare(engines::modal::kDesc, engines::modal::findPreset("TOM")->v); }, [] { lane.block(); }},
-    {"engine.string", [] { lane.prepare(engines::string::kDesc, engines::string::findPreset("PIPE")->v); }, [] { lane.block(); }},
+    {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::presetValues(engines::metal::kDesc, "CYMBAL")); }, [] { lane.block(); }},
+    {"engine.fm", [] { lane.prepare(engines::fm::kDesc, engines::presetValues(engines::fm::kDesc, "BELL")); }, [] { lane.block(); }},
+    {"engine.fm.chord", [] { lane.prepare(engines::fm::kDesc, engines::presetValues(engines::fm::kDesc, "CHORD")); }, [] { lane.block(); }},
+    {"engine.modal", [] { lane.prepare(engines::modal::kDesc, engines::presetValues(engines::modal::kDesc, "TOM")); }, [] { lane.block(); }},
+    {"engine.string", [] { lane.prepare(engines::string::kDesc, engines::presetValues(engines::string::kDesc, "PIPE")); }, [] { lane.block(); }},
     {"engine.grain", [] { grainPrepare(false); }, [] { lane.block(); }},
     {"engine.grain.shed", [] { grainPrepare(true); }, [] { lane.block(); }},
-    {"engine.prism.va", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("SAW BASS")->v); }, [] { lane.block(); }},
-    {"engine.prism.va.hicut", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::prism::findPreset("SAW BASS")->v, sizeof v); v[engines::prism::HI_CUT] = 9500; lane.prepare(engines::prism::kDesc, v); }, [] { lane.block(); }},
-    {"engine.prism.va.grit", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::prism::findPreset("SAW BASS")->v, sizeof v); using namespace engines::prism; v[BITS] = 8; v[RATE] = 220; v[GRIT_MIX] = 1000; v[COMPAND] = 1000; v[DRIFT] = 500; v[LOOP_ERR] = 500; v[WOW] = 500; lane.prepare(kDesc, v); }, [] { lane.block(); }},
-    {"engine.prism.pwm", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("PWM PAD")->v); }, [] { lane.block(); }},
-    {"engine.prism.supersaw", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("HYPER")->v); }, [] { lane.block(); }},
-    {"engine.prism.supersaw.stack", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::prism::findPreset("HYPER")->v, sizeof v); v[engines::prism::STACK] = 4; v[engines::prism::TIMBRE] = 667; lane.prepare(engines::prism::kDesc, v); }, [] { lane.block(); }},
-    {"engine.prism.wavetable", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("GLASS")->v); }, [] { lane.block(); }},
+    {"engine.prism.va", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "SAW BASS")); }, [] { lane.block(); }},
+    {"engine.prism.va.hicut", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::presetValues(engines::prism::kDesc, "SAW BASS"), sizeof v); v[engines::prism::HI_CUT] = 9500; lane.prepare(engines::prism::kDesc, v); }, [] { lane.block(); }},
+    {"engine.prism.va.grit", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::presetValues(engines::prism::kDesc, "SAW BASS"), sizeof v); using namespace engines::prism; v[BITS] = 8; v[RATE] = 220; v[GRIT_MIX] = 1000; v[COMPAND] = 1000; v[DRIFT] = 500; v[LOOP_ERR] = 500; v[WOW] = 500; lane.prepare(kDesc, v); }, [] { lane.block(); }},
+    {"engine.prism.pwm", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "PWM PAD")); }, [] { lane.block(); }},
+    {"engine.prism.supersaw", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "HYPER")); }, [] { lane.block(); }},
+    {"engine.prism.supersaw.stack", [] { static int16_t v[engines::prism::kParams]; memcpy(v, engines::presetValues(engines::prism::kDesc, "HYPER"), sizeof v); v[engines::prism::STACK] = 4; v[engines::prism::TIMBRE] = 667; lane.prepare(engines::prism::kDesc, v); }, [] { lane.block(); }},
+    {"engine.prism.wavetable", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "GLASS")); }, [] { lane.block(); }},
     {"engine.prism.wavetable.card", prismCardPrepare, [] { lane.block(); }},
     {"engine.prism.wavetable.card2", prismCard2Prepare, [] { lane.block(); }},
-    {"engine.prism.fold", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("FOLD PLUCK")->v); }, [] { lane.block(); }},
-    {"engine.prism.chip", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("CHIP ARP")->v); }, [] { lane.block(); }},
-    {"engine.prism.additive", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("DRAWBAR")->v); }, [] { lane.block(); }},
-    {"engine.prism.formant", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("CHOIR")->v); }, [] { lane.block(); }},
-    {"engine.prism.pd", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("PD KEYS")->v); }, [] { lane.block(); }},
+    {"engine.prism.fold", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "FOLD PLUCK")); }, [] { lane.block(); }},
+    {"engine.prism.chip", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "CHIP ARP")); }, [] { lane.block(); }},
+    {"engine.prism.additive", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "DRAWBAR")); }, [] { lane.block(); }},
+    {"engine.prism.formant", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "CHOIR")); }, [] { lane.block(); }},
+    {"engine.prism.pd", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "PD KEYS")); }, [] { lane.block(); }},
 };
 
 // SysTick runs from QEMU's virtual clock; under -icount shift=S an instruction is 2^S ns and the 25 MHz SysTick ticks every 40 ns

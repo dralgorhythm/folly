@@ -139,6 +139,19 @@ int main() {
     CHECK(!dealStarter(pj, cardId("D01"), 0, true) && memcmp(&pj, &before, sizeof pj) == 0, "a Dare is not a Starter: nothing changes");
     CHECK(!dealStarter(pj, kStarters[0].card, cap::kGrounds, true) && memcmp(&pj, &before, sizeof pj) == 0, "no such Ground: nothing changes");
 
+    {   // `when`: each mark's levels, repeated over the lane, on hits only, and a ratchet stays one
+        Ground& g = pj.grounds[1];
+        for (int i = 0; i < 12; ++i) { stepAt(g, 0, i).flags = i == 7 ? 0 : kStepOn; stepAt(g, 0, i).energy = packEnergy(EN_BREAK, EN_PEAK, i == 1 ? 3 : 1); }
+        dealWindows(g, 0, 12, ".-+!bg");
+        const char* plays[] = {"BGLP", "GLP", "LP", "P", "B", "BG"};
+        for (int i = 0; i < 12; ++i) {
+            std::string at;
+            for (int e = 0; e < cap::kRanks; ++e) if (!belowWindow(stepAt(g, 0, i), e) && !aboveWindow(stepAt(g, 0, i), e)) at += "BGLP"[e];
+            CHECK(at == (i == 7 ? "BGLP" : plays[i % 6]) && ratchet(stepAt(g, 0, i)) == (i == 1 ? 3 : 1), "when: step %d plays at %s", i + 1, at.c_str());
+        }
+        pj = before;
+    }
+
     float worst = 0;
     int phraseLanes = 0;
     bool dealt[kDeckCards + 1] = {};   // by card id: some Starter deals it
@@ -208,6 +221,10 @@ int main() {
             if (!id) continue;
             const LaneHead &h = g.lanes[l], &own = full.grounds[0].lanes[l];
             const Phrase* ph = phraseAt(pj, id);
+            if (*kStarterLanes[s.lane0 + l].when) {   // (its own windows: its own steps, room or none)
+                CHECK(h.source == SRC_STEPS && !memcmp(&stepAt(pj.grounds[0], l, 0), &stepAt(full.grounds[0], l, 0), sizeof(StepCore) * h.len), "%s: lane %d holds its phrase's steps", name, l + 1);
+                continue;
+            }
             CHECK(h.source == SRC_PHRASE && h.phrase == id && ph && h.len == ph->len, "%s: lane %d plays phrase %d", name, l + 1, id);
             bool same = ph && own.source == SRC_STEPS && own.len == ph->len;
             for (int i = 0; same && i < ph->len; ++i) same = !memcmp(&stepAt(full.grounds[0], l, i), &ph->steps[i], sizeof(StepCore));
