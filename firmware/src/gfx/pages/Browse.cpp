@@ -151,7 +151,7 @@ void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         } else if (ui.browseKits()) {
             s.kind = 2;
             s.name = ui.browseKitName(it);
-            s.sub.add(ui.browseKitOnCard(it) ? "ON THE CARD" : "FACTORY KIT");
+            s.sub.add(ui.browseKitSub(it));
             if (it == ui.browseKitOn()) s.tag.add(ui.browseKitWaiting() ? "AT THE BAR" : "ON");
             s.on = it == ui.browseKitOn() && !ui.browseKitWaiting();
             s.col = kPartHex[(it * 3) % kSounds];

@@ -163,6 +163,9 @@
     X(RedoneOne, "ONE STEP REDONE")                         \
     /* projects on the card */                              \
     X(SlotDeleted, "SLOT # DELETED")                        \
+    X(KitKept, "@ KEPT")                                    \
+    X(KitDeleted, "@ DELETED")                              \
+    X(KitBack, "@ BACK")                                    \
     X(UndoLosesSamples, "UNDO LOSES # SAMPLES")             \
     X(UndoBringsOlderSave, "UNDO BRINGS OLDER SAVE")        \
     X(DeleteAgain, GLYPH_RING " AGAIN DELETES @")           \
@@ -294,6 +297,10 @@
     X(NothingToSave, "NOTHING TO SAVE HERE: TOP F SAVES SONGS") \
     X(NoPatternCopied, "NO GROUND COPIED: " GLYPH_SHIFT " + C COPIES IT") \
     X(NothingCopied, "NOTHING COPIED: C COPIES THE LANE") \
+    X(KitStays, "@ IS NOT ONE YOU KEPT: IT STAYS") \
+    X(KitNameTaken, "NAME TAKEN: CHARACTER TYPES ANOTHER") \
+    X(KitNeedsName, "NO NAME: CHARACTER TYPES ONE") \
+    X(KitsFull, "# KITS: " GLYPH_RING " TWICE DELETES YOURS") \
     X(NoCardCopied, "NO CARD COPIED: C COPIES YOURS") \
     X(CopiesOwnCards, "A FACTORY CARD: EVERY SONG HAS IT") \
     X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING " CLEARS THEM") \
