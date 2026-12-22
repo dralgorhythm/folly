@@ -64,6 +64,35 @@ the test writes `/CATHODE/SOAK`, project slot 8 and a preset called SOAK TEST. P
 test ends, the firmware writes the result to it (`soak ... error=0` = passed; any other `error` is the step that failed,
 `board/CardSoak.h` `SoakError`). Leave the instrument alone while it runs (LED2 keeps blinking).
 
+### The demo by itself, and the two-hour run (`NEMSHOW.TXT`)
+
+An empty file `NEMSHOW.TXT` at the card's root makes every start play the demo's own song (`app::makeDemoSong`: 88 bars, a little over 3 minutes)
+round and round. INFO, SETUP, the three bars twice does the same without the file. Any key, lane key or knob ends it and gives the song in memory back. Any build
+does this. With `NEMDIAG.TXT` on the card too, the start and each lap **add** a line to it (and so does the usual block after the STOP), so nothing is
+written over until the next power-on:
+
+`show lap=1 uptime_s=... lap_ms=... overruns=0 late_blocks=0 load_max=43.0% load_avg=20.1% degrade=0 i2s=0/0 late_allocs=0 stack_free_min=... card_restarts=0 lines_lost=0`
+
+`load_max` and `load_avg` are that lap's own; every other number counts from power-on. `lines_lost`: lines the card did not take.
+
+**The run:** both files on the card (empty `NEMDIAG.TXT` first), headphones on, power on, hands off for two hours (38 laps or more), then STOP, wait 5 s, power off
+and copy `NEMDIAG.TXT` and, if there is one, `/CATHODE/CRASH.TXT`. The first lap is apart: it has the start's one-off work in it.
+
+| What | Pass | A fail means |
+|---|---|---|
+| `show start` lines | exactly one, and laps 1, 2, 3 ... with none missing | it restarted, or the main loop stood still |
+| `overruns`, `late_blocks` | the same in the last lap as in lap 1, and `overruns` 0 | the sound dropped |
+| `i2s` | 0/0 in every lap | the audio transfer slipped |
+| `load_max` | 60% or less in every lap, and the last ten laps' highest at most 3 points over that of laps 2 to 11 | too little room, or something that grows |
+| `degrade` | 0 in every lap | the governor took something away from a song that should fit |
+| `lap_ms` | laps 2 on within 100 ms of each other | the song lost time |
+| `stack_free_min` | 2048 or more, and no lower after lap 3 | something goes deeper with time |
+| `late_allocs`, `card_restarts`, `lines_lost` | 0 in every lap | memory taken while playing; the card, or its socket |
+| By ear and eye | no click, gap or stuck note in the last five minutes; LED0 and LED1 dark | |
+
+60% is the demo's highest measured load with every lane on (45.3%, K7R) with room for what has landed since; lower it once a run is in the log. The
+card is only written once a lap here: the run that works it hard is K8's `long` one.
+
 ### A board session in one card load (`NEMRUN.TXT`)
 
 Build the card with `-DDBOY_BOARD_SESSION=ON`: a normal build leaves the runner out (13 KB of flash) and ignores `NEMRUN.TXT`.
@@ -179,6 +208,7 @@ Each row is a merged change that only the board can confirm. Move it to the log 
 | Long samples in pieces (release review A8) | `NEMDIAG.TXT` on the card, a stereo WAV of 10 s or more in `/Sample/KICK`. Play a song with a sampler lane; turn that lane's SAMPLE knob to the long file and press PLAY/STOP and other keys while it loads; preview it as well | Every press works at once; the lane plays its old sample until the new one starts; `max_wait_us` in NEMDIAG under 20,000 (it was 449,000 in K6). Note how long the new sample takes to arrive |
 | The song kept while it plays (release review A10) *staged* `DBOY_KEEP_PLAYING` | K8 runs 1, 2 and 12, or by hand: `NEMDIAG.TXT` on the card. Load the demo, PLAY, turn a knob, press keys and turn pages for 3 min, turning a knob every 10 s or so. STOP, wait 5 s (the numbers are written). PLAY, turn one knob far, wait 30 s, pull the power without a STOP | Keys and knobs as quick as without it. `play_keeps` 5 or more, `play_keeps_failed=0`, `play_keep_pass_ms_max` < 30 (the longest whole pass of the main loop that did any of it; runs before this field timed only the card pieces, so they do not count), `overruns` and `late_blocks` as before. After the power cut the turned knob is where it was left. Above 30 ms a press can be missed: say the number, the option stays off |
 | Brightness (release list M25) *staged* `DBOY_DIM` | In a dim room, headphones on, stopped. INFO, SETUP: turn the third knob of the top row (SCREEN) down one step at a time, 5 s a step, then up. Turn the fourth (KEY LIGHTS) to DIM and play a song. Wait 2 s after STOP, cut the power, start again. Then record audio in with SCREEN at 50% | Every SCREEN step is visibly darker and the last is still readable; no flicker; no hum or whine at any step, in the headphones or the recording. DIM is clearly lower than FULL, still legible, and dark lights are fully dark. Both come back after the power cut. A whine: say at which steps. DIM too dark to see: say so, SCREEN can ship alone |
+| The demo by itself (N10) and the two-hour run | "The demo by itself", above, on a card with a song of your own in memory: play a few notes into it, INFO, SETUP, the three bars twice, let it play 30 s, turn a knob fast. Then the two-hour run | The song, its page and UNDO are as they were, and the knob changed nothing; the run passes its table |
 
 ## Board check log
 

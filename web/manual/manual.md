@@ -517,6 +517,14 @@ At the end of the shelf is `EXPORT`: hold {{key:SHIFT}} and turn {{knob:PROJECTS
 
 A WAV is the whole mix, `STEMS` is one file for each lane, and a MIDI file holds the notes. {{key:OK}} starts, and {{key:STOP}} gives up. It is silent while it works. The files land on the card in `Export`, in a folder with the song's name.
 
+## show | Let it play by itself
+
+Folly can play its demo with nobody at it: in a shop window, at a stand, or while you make coffee. Open the second face of {{key:INFO}} and press {{key:OK}} twice. The demo goes round and round, and the screen shows it from a few sides.
+
+Touch any key or knob and you have your instrument back: the song, the page, the cards on the table and everything {{key:UNDO}} remembers. That first touch does nothing else. The one thing that is gone is the last pass {{key:PRINT}} would have kept.
+
+To have it start by itself at power-on, put an empty file named `NEMSHOW.TXT` at the top of the card. Take it off again and Folly starts with your last song.
+
 ## midi | MIDI
 
 {{shot:project-midi|Every lane and the channel it is on.}}

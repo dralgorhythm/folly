@@ -260,6 +260,7 @@
   {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "Broken Telephone", "line": "Pass it along. It arrives wrong.", "plain": "Repeats the busiest and highest lanes' 2 bars, out of order."}
 ],
 "errors": {
+  "ShowAgain": " AGAIN PLAYS THE DEMO",
   "AgainReplaces": " +  AGAIN REPLACES @",
   "NoEmptySlot": "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE",
   "NothingToPlay": "NOTHING TO PLAY YET: TOP F HAS SONGS",
