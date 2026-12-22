@@ -881,14 +881,17 @@ DBOY_COLD void Sequencer::take(core::Tick t, const core::Landing& l) {
     core::Landing kept = l;
     if (l.kind == core::LandKind::MuteFlip && l.a < kLanes) {
         kept.kind = core::LandKind::MuteSet;
-        h.was = app::laneMuted(pj_, tp_, l.a);
+        h.was = laneMuteSet(pj_, tp_, l.a);   // (a card may silence the lane besides: that is the card's change)
+        h.wasSel = tp_.songMutes >> l.a & 1;
     }
     const int card = landSubject(pj_, l) - kSubjectCards;
     if (card >= 0 && card < kTableSlots) {
         h.was = tp_.cards.idAt((CardSlot)card);
         h.wasSel = tp_.cards.slot((CardSlot)card).sel & ~kSongsCard;
     }
+    const uint32_t before = tp_.landed;
     const bool landed = landOne(t, l);
+    if (tp_.landed != before) h.landed = tp_.landed;
     if (kept.kind == core::LandKind::MuteSet) kept.v = pj_.sounds[l.a].mute;
     h.round = tp_.songRound;
     if (landed && running_ && tp_.draft.on && rowStores(kept.kind)) {
