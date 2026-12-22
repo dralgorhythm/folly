@@ -50,7 +50,8 @@ void pass(Rig& r, uint32_t ms) { r.sv.now += ms; r.ui->tick(); }
 void open(Rig& r, const Spot& at) {
     makeDemo(*r.pj);
     handDeal(r);
-    if (at.place == Place::Deck && at.face == 1) for (int i = 0; i < 2; ++i) rowSlotInsert(*r.pj, i, i);   // (a song to act on; an empty one: ctest take)
+    if (at.place == Place::Deck && at.face >= 1) for (int i = 0; i < 2; ++i) rowSlotInsert(*r.pj, i, i);   // (a song to act on; an empty one: ctest take)
+    if (at.place == Place::Deck && at.face == 2) rowEventAdd(*r.pj, 0, 4, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 1, 0, 1});   // (and a change in it)
     r.sv.saveSlot(0, *r.pj);
     r.ui->startedOn({(int16_t)0, false});
     pass(r, 10);
@@ -136,7 +137,7 @@ void knobs(const Spot& s) {
             r.ui->turn(e, d);
             const Knob now = knob(r, e);
             answers = answers || now.value != was.value || !said(r).empty();
-            if (was.bar >= 0 && now.bar >= 0 && !was.fixed)
+            if (was.bar >= 0 && now.bar >= 0 && !was.fixed && was.value.rfind("ROTATE ", 0))   // (ROTATE goes round: back from 0 is the last step)
                 ok(d < 0 ? now.bar <= was.bar : now.bar >= was.bar, words(s) + "knob " + std::to_string(e + 1) + " runs backwards: " + was.value + " to " + now.value);
         }
         ok(answers, words(s) + "knob " + std::to_string(e + 1) + " says nothing");

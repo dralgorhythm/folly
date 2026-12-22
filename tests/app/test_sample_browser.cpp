@@ -271,22 +271,24 @@ static void tagTests() {
         it.path = paths[i];
     }
     lib->count = 4;
-    const char text[] = "# path\trole\troot\trms_db\tbpm\tseconds\nRhodes C3.wav\tCHORD\t48\t-20.0\t-\t1.2\r\nbell.WAV\tLEAD\t-\t-18\t-\t0.4\n"
+    const char text[] = "# path\trole\troot\trms_db\tbpm\tseconds\tlevel\nRhodes C3.wav\tCHORD\t48\t-20.0\t-\t1.2\t-3.5\r\nbell.WAV\tLEAD\t-\t-18\t-\t0.4\t12\n"
                         "KICK ONE.wav\tKICK\t36\nnot here.wav\tLEAD\t60\nLong Pad.wav\tBREAK\t200\t-30";
     ok(lib->applyTags(0, 4, text, sizeof text - 1) == 4, "four lines name a sample (one names none)");
     ok(lib->items[0].role == (uint8_t)Role::Chord && lib->items[0].root == 48, "role and root, CRLF and all");
     ok(lib->items[1].role == (uint8_t)Role::Lead && lib->items[1].root == 0, "capitals do not count; - is no root");
     ok(lib->items[2].role == (uint8_t)Role::Kick && lib->items[2].root == 36, "a root on a drum is kept");
     ok(lib->items[3].role == 0 && lib->items[3].root == 0, "the last line with no newline is read; BREAK is no role here, 200 no note");
+    ok(lib->items[0].level == -7 && lib->items[1].level == 24 && lib->items[2].level == 0 && lib->items[3].level == 0,
+       "a level in half dBs; none on a line without one (a card made before it)");
     // read a piece at a time, as Card does: a cut line waits for the rest
     std::unique_ptr<SampleLib> two{new SampleLib};
-    for (int i = 0; i < 4; ++i) two->items[i] = lib->items[i], two->items[i].role = two->items[i].root = 0;
+    for (int i = 0; i < 4; ++i) two->items[i] = lib->items[i], two->items[i].role = two->items[i].root = 0, two->items[i].level = 0;
     two->count = 4;
     size_t used = 0;
     const size_t cut = 60;   // inside the Rhodes line
     ok(two->applyTags(0, 4, text, cut, &used) == 0 && used > 0 && used < cut, "a cut line is left over");
     std::string rest = std::string(text + used, sizeof text - 1 - used);
-    ok(two->applyTags(0, 4, rest.c_str(), rest.size()) == 4 && two->items[0].root == 48 && two->items[3].role == 0, "then read whole");
+    ok(two->applyTags(0, 4, rest.c_str(), rest.size()) == 4 && two->items[0].root == 48 && two->items[0].level == -7 && two->items[3].role == 0, "then read whole");
     // the key: a pitched Harmony or Air sample's root goes to the project's key, the nearer way; drums stay
     ok(lib->keyShift(0, 0) == 0 && lib->keyShift(0, 2) == 2 && lib->keyShift(0, 9) == -3 && lib->keyShift(0, 6) == 6 && lib->keyShift(0, 7) == -5,
        "C3 to D is up 2, to A down 3, to F# up 6, to G down 5");

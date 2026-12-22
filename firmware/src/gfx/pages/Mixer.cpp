@@ -20,14 +20,14 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const uint32_t pc = heard ? kPartHex[i] : mix(kPartHex[i], kScreenBg, 100);
         const int x0 = i * kColW, x = x0 + 11;
         if (i) cv.fill(x0, kMainTop, 1, kMainH, kLine);
-        if (i == ui.part() || f.group >> i & 1) cv.fill(x0 + 1, kMainTop, kColW - 1, 4, pc);
+        if (i == ui.part() || f.group >> i & 1) cv.fill(x0 + 1, kMainTop, kColW - 1, i == ui.part() ? 5 : 2, pc);   // (thin: held with it, and turned with it)
         Str<4> no;
         no.num(i + 1);
         const int hw = cv.text(F::kDisplay700_22, x, 135, no.c_str(), pc, Align::Left, 35);
         const bool solo = ui.soloed(i);
         const bool flips = f.wait.mutes >> i & 1;
         if (flips) waitMark(cv, f.wait, x0 + 4, 133, kColW - 8, 30, 5);
-        cv.text(F::kDisplay600_16, x + hw + (i < 9 ? 6 : 2), 140, solo ? "SOLO" : p.mute || flips ? "MUTE" : smp ? "SMP" : "SYN", solo ? kGood : flips ? kAmber : p.mute ? kWarn : kDim, Align::Left, kLs04);
+        cv.text(F::kDisplay600_16, x + hw + (i < 9 ? 6 : 2), 140, solo ? "SOLO" : ui.muted(i) || flips ? "MUTE" : smp ? "SMP" : "SYN", solo ? kGood : flips ? kAmber : ui.muted(i) ? kWarn : kDim, Align::Left, kLs04);
         Text name;
         if (idle) name.add("silent");
         else if (smp) sampleName(name, ui, i);

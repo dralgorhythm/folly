@@ -32,6 +32,7 @@ The device's messages say what happened; this page says how. Every page key open
 | ◁ | SHIFT + | HARMONY | the slot cursor back one slot |
 | three bars | press | anywhere | HOME, SOURCE, MIX, LISTEN: open the sound of the lane picked |
 | three bars | SHIFT + | EXCITE, BODY, COLOUR | save the lane's sound as a preset |
+| three bars | SHIFT + | SOURCE | keep the lane's own steps as a phrase of this song (MINE 1 to 8), for any lane's PHRASE knob |
 | three bars | press | STEP | the step under the cursor on or off |
 | three bars | press | HARMONY | BORROW the slot's chord from the parallel scale, or put it back in key |
 | three bars | SHIFT + | HARMONY | TURNAROUND on or off: the last bar of a held FILL plays the V, and the bar line it drops on the I |
@@ -45,6 +46,7 @@ The device's messages say what happened; this page says how. Every page key open
 | three bars | press | DECK SONG | a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1) |
 | three bars | SHIFT + | DECK SONG | deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing) |
 | three bars | press | FX | the desk: open the SLOTS row of the knob turned last; SLOTS: back to the desk |
+| three bars | SHIFT + | FX | SLOTS, a send's row, DUCK's or MIX's (PUNCH): that effect off while this Ground plays, or on again |
 | three bars | press | WORLD | choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane |
 | ▷ | press | anywhere | the page's face after (a page of one face: the lane after) |
 | ▷ | press | HOME | the Ground after |
@@ -52,12 +54,12 @@ The device's messages say what happened; this page says how. Every page key open
 | ▷ | SHIFT + | HARMONY | the slot cursor on one slot |
 | C | press | anywhere | copy the lane's rhythm and steps (never its sound) |
 | C | SHIFT + | anywhere | copy the whole Ground |
-| small ring | press | anywhere | clear the lane's edits (a step lock open: its locks) |
+| small ring | press | anywhere | clear the lane's edits: written steps all go, a rhythm or a world plays on (a step lock open: its locks) |
 | small ring | twice | anywhere | empty the lane |
 | small ring | hold | HOME | empty the Ground (the sounds stay) |
 | small ring | press | DECK TABLE | the picked card leaves the hand (down on the table, it lifts first) |
 | small ring | twice | DECK TABLE | a card you minted is thrown away for good |
-| small ring | press | DECK SONG | take the picked slot out of the song (a change picked with CHANGE: that change, and the slot stays) |
+| small ring | press | DECK SONG | take the picked slot out of the song (CHANGES: the change picked with CHANGE, and the slot stays) |
 | small ring | SHIFT + | DECK SONG | take the picked slot's changes out, and keep the slot |
 | small ring | twice | PROJECTS | delete the song on the row from the card |
 | P | press | anywhere | paste onto the lane |
@@ -87,12 +89,13 @@ The device's messages say what happened; this page says how. Every page key open
 | ring with a dot (left) | press | anywhere | opens LISTEN; again: HOME |
 | ring with a dot (middle) | press | anywhere | opens FX (DESK, SLOTS); again: HOME |
 | ring with a dot (middle) | hold | anywhere | THROW: + a lane key, the lane full into send A while held (SHIFT: B); the lane key again in the hold latches it, once more lets it go |
-| double ring | press | anywhere | opens DECK (TABLE, SONG); again: HOME |
+| double ring | press | anywhere | opens DECK (TABLE, SONG, CHANGES); again: HOME |
 | double ring | hold | anywhere | Grounds: + lane keys 1-10 go to Ground 1-10 after the one playing; stopped, write that Ground into the picked slot and move on |
 | L | press | anywhere | HOME |
 | I | press | anywhere | opens INFO (HARMONY, SETUP); again: HOME |
 | I | hold | anywhere | HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot, or into the song while it plays), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the slot at the cursor |
-| S (right) | press | anywhere | undo: every press and every turn, the last first |
+| I | hold | anywhere | MIDI: + a turned knob, then move a controller: it turns that knob from now on (the small ring instead: its controller is forgotten); + TEMP instead of a knob: it is MORPH, a pedal into what the last TEMP hold turned |
+| S (right) | press | anywhere | undo: what still waits for the bar, then every press and every turn, the last first |
 | S (right) | SHIFT + | anywhere | redo what undo took back |
 | nine dots | hold | anywhere | the other half of a key (SHIFT + it) |
 | lane keys 1-10 | press | HOME | play the lane's sound and select the lane |

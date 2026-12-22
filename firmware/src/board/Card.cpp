@@ -1025,11 +1025,13 @@ struct CardPresets : PresetStorage {
         return true;
     }
     bool readIndex(size_t offset, uint8_t* buf, size_t len) override {
-        if (!card.mounted() || f_open(&gFile, kIndexPath, FA_READ) != FR_OK) return false;
+        if (!card.mounted()) return false;
+        if (offset == 0) {   // one open for all of it, as for a write
+            if (f_open(&gFile, kIndexPath, FA_READ) != FR_OK) return false;
+            indexOpen_ = true;
+        }
         UINT got = 0;
-        const bool ok = f_lseek(&gFile, offset) == FR_OK && f_read(&gFile, buf, (UINT)len, &got) == FR_OK && got == len;
-        f_close(&gFile);
-        return ok;
+        return indexOpen_ && f_tell(&gFile) == offset && f_read(&gFile, buf, (UINT)len, &got) == FR_OK && got == len;
     }
     static void pathOf(char* path, const char* name) {
         strcpy(path, kPresetDir);
@@ -1508,16 +1510,6 @@ SlotMark markFor(uint32_t generation, uint32_t bytes, uint32_t crc) {
 
 #if DBOY_KEEP_PLAYING
 namespace {
-struct MemorySink : ByteSink {
-    uint32_t bytes = 0;
-    bool write(const void* d, size_t n) override {
-        if (n > kKeepBytes - bytes) return false;
-        memcpy(gKeepBytes + bytes, d, n);
-        bytes += (uint32_t)n;
-        return true;
-    }
-};
-
 // writeSlot's steps, a piece a call
 struct KeepJob {
     enum Step : uint8_t { Idle, Look, CheckCurrent, Open, Write, Verify } step = Idle;
@@ -1553,12 +1545,12 @@ bool readKeep(uint32_t upTo) {
 bool Card::beginKeep(const Project& pj, const WorkPlace& at, const SampleLib& lib) {
     dropKeep();
     if (!gKeepBytes || !mounted() || readOnly_ || !(looked_ || checked_) || !beginWrite()) return false;
-    MemorySink sink;
-    if (!writeProject(pj, sink, &lib)) return false;
     const WorkMark w = {{'W', 'O', 'R', 'K'}, at.slot, 0, at.edited};
-    if (!sink.write(&w, sizeof(w)) || kKeepBytes - sink.bytes < sizeof(SlotMark)) return false;
+    const uint32_t bytes = encodeProject(pj, gKeepBytes, kKeepBytes - (uint32_t)(sizeof(w) + sizeof(SlotMark)), &lib);
+    if (!bytes) return false;
+    memcpy(gKeepBytes + bytes, &w, sizeof(w));
     gKeep = KeepJob{};
-    gKeep.projectBytes = sink.bytes;
+    gKeep.projectBytes = bytes + (uint32_t)sizeof(w);
     gKeep.volume = gVolume;
     gKeep.step = KeepJob::Look;
     return true;
@@ -1603,7 +1595,7 @@ Card::Keep Card::keepSome() {
             const SlotMark m = markFor((f[0].generation > f[1].generation ? f[0].generation : f[1].generation) + 1, gKeep.projectBytes, crc32(gKeepBytes, gKeep.projectBytes));
             memcpy(gKeepBytes + gKeep.projectBytes, &m, sizeof(m));
             gKeep.bytes = gKeep.projectBytes + (uint32_t)sizeof(m);
-            gKeep.crc = crc32(gKeepBytes, gKeep.bytes);
+            gKeep.crc = crc32(&m, sizeof(m), m.crc);
             keepPath(newest(f) == 0 ? 1 : 0);
             ok = openKeep(FA_CREATE_ALWAYS | FA_WRITE);
             gKeep.step = KeepJob::Write;

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Starts the real firmware image in an emulated core with every interrupt already on, and fails if one is left on with no handler.
+"""Starts the real firmware image in an emulated core with every interrupt already on, and fails if one is left on with no handler. Then halts it,
+and fails if a halt leaves sound in the audio transfer, which goes round by itself: the board would buzz until the power goes.
 
     tools/boot_check.py ELF [--print]        needs the .bin the build writes beside it, arm-none-eabi-nm and `pip install unicorn`
 
@@ -15,7 +16,8 @@ import importlib.util, os, struct, subprocess, sys
 
 IMAGE = 0x08020000          # where the bootloader starts us (firmware/platform's linker script)
 END = "Sdram_Initialize"    # the call after System_Initialize in main
-NEEDED = (END, "Default_Handler", "HAL_GetTick", "uwTick")
+HALTS = ("Error_Handler", "HardFault_Handler", "BusFault_Handler")   # how a crash stops the board (board/CrashGuard.cpp)
+NEEDED = (END, "Default_Handler", "HAL_GetTick", "uwTick", "dmaBuffers", *HALTS)
 IRQS = 163                  # the H723's external interrupts, 0..162
 NVIC_ON, NVIC_OFF = 0xE000E100, 0xE000E180   # ISER, ICER
 RCC_CR, RCC_CFGR, PWR_CSR1, PWR_CPUCR3, PWR_D3CR = 0x58024400, 0x58024410, 0x58024804, 0x5802480C, 0x58024818
@@ -26,13 +28,14 @@ MEMORY = ((0, 0x10000), (0x08000000, 0x100000), (0x20000000, 0x20000), (0x240000
 
 
 def boot(elf):
-    """(reached the end?, the pc it stopped at, [(irq, handler's address)] still on, {address: name})"""
+    """(reached the end?, the pc it stopped at, [(irq, handler's address)] still on, {address: name}, Default_Handler, [halts that leave sound])"""
     import unicorn as u
     from unicorn import arm_const as r
-    names = {}
-    for line in subprocess.run(["arm-none-eabi-nm", elf], check=True, capture_output=True, text=True).stdout.splitlines():
-        at, kind, name = line.split()[-3:] if len(line.split()) == 3 else ("0", "U", "")
+    names, sizes = {}, {}
+    for line in subprocess.run(["arm-none-eabi-nm", "-S", elf], check=True, capture_output=True, text=True).stdout.splitlines():
+        at, *size, _kind, name = line.split() if len(line.split()) >= 3 else ("0", "U", "")
         names[name] = int(at, 16)
+        sizes[name] = int(size[0], 16) if size else 0
     lost = [n for n in NEEDED if n not in names]
     if lost:
         sys.exit(f"FAIL {', '.join(lost)} not in the image: renamed? tools/boot_check.py (NEEDED) finds its way by these names")
@@ -85,7 +88,18 @@ def boot(elf):
     except u.UcError as e:
         print(f"the emulated core stopped: {e}")
     pc = mu.reg_read(r.UC_ARM_REG_PC)
-    return pc == end, pc, [(n, read(IMAGE + 4 * (16 + n)) & ~1) for n in sorted(on)], {v & ~1: k for k, v in names.items()}, names["Default_Handler"] & ~1
+    loud = []
+    out = names.get("dmaBuffers", 0) + sizes.get("dmaBuffers", 0) // 2, sizes.get("dmaBuffers", 0) // 2   # DmaBuffers: rx, then tx
+    for name in HALTS if pc == end else ():
+        mu.mem_write(out[0], b"\x5a" * out[1])
+        mu.reg_write(r.UC_ARM_REG_SP, read(IMAGE))
+        try:
+            mu.emu_start(names[name] | 1, 0, count=100_000)   # it never comes back: a loop, or the crash guard's restart
+        except u.UcError:
+            pass
+        if any(mu.mem_read(*out)):
+            loud.append(name)
+    return pc == end, pc, [(n, read(IMAGE + 4 * (16 + n)) & ~1) for n in sorted(on)], {v & ~1: k for k, v in names.items()}, names["Default_Handler"] & ~1, loud
 
 
 def main(argv):
@@ -96,7 +110,7 @@ def main(argv):
         ci = "GITHUB_ACTIONS" in os.environ   # a container may not reach pip: the other numbers still count there, and CI has the last word
         print("FAIL unicorn is not installed" if ci else "start-up: NOT CHECKED here, unicorn is not installed (CI's ARM job checks it)")
         return int(ci)
-    done, pc, on, names, dead = boot(args[0])
+    done, pc, on, names, dead, loud = boot(args[0])
     if not done:
         print(f"FAIL the start-up never reached {END}: it stopped at {pc:#x}. If it waits on a register this check doesn't model, add it to clocks() in tools/boot_check.py")
         return 1
@@ -108,7 +122,10 @@ def main(argv):
         print(f"FAIL interrupt{'s' if len(bad) > 1 else ''} {', '.join(map(str, bad))} on after start-up with no handler: the first one to fire hangs the board "
               "(the bootloader left it on, or our code turned it on). Switch it off at start-up or handle it")
         return 1
-    print(f"start-up: {len(on)} interrupts on, each with its handler, from a bootloader that left all {IRQS} on")
+    if loud:
+        print(f"FAIL {', '.join(loud)} stops the board with sound left in the audio transfer: it repeats as a buzz (call crashSilence, board/CrashGuard.cpp)")
+        return 1
+    print(f"start-up: {len(on)} interrupts on, each with its handler, from a bootloader that left all {IRQS} on; {len(HALTS)} ways to halt, all silent")
     return 0
 
 

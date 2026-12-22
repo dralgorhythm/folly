@@ -85,7 +85,7 @@ class Sequencer {
     void reseed(uint32_t seed = kSeed) { seed_ = seed; }
     uint32_t runSeed() const { return runSeed_; }   // this run's (audio/EngineLanes: DRIFT draws from it too)
     int pending() const { return q_.count(); }
-    int landingsWaiting() const { return landings_.waiting(); }   // taken from Transport::landings, not landed yet
+    int landingsWaiting() const { return tp_.due.waiting(); }   // taken from Transport::landings, not landed yet
     // The Energy level (app/Energy.h) this step plays at: what a world hit's rank and a step's window are cut against. Set at each step line.
     int energyLevel() const { return energy_; }
     // The main loop (P11 #235): the sound locks the next step's notes on lane `li` will carry (what step() puts in NoteStart::locks), so their
@@ -131,7 +131,7 @@ class Sequencer {
     // The playing Ground's tempo and swing, or the project's where it follows them (kFollowBpm, kFollowSwing). The Ground's own are read at each
     // step line, at PLAY and while stopped (readTempo), so a Ground that lands with its own takes hold at its first step (process: the tick
     // clock's next step); an outside clock sets the time.
-    int bpm() const { return tp_.clockExt ? pj_.bpm : bpmOf(pj_, groundBpm_); }   // (a followed clock's tempo is the project's: Instrument::setFollowed)
+    int bpm() const { return tempoHeard(pj_, tp_, groundBpm_); }
     int swing() const { return tp_.clockExt ? 0 : swingOf(pj_, groundSwing_); }
 
    private:
@@ -181,7 +181,7 @@ class Sequencer {
     const LaneHead& head(int li) const { return ground().lanes[li]; }
     const StepCore& core(int li, int i) const { return stepAt(ground(), li, i); }
     int laneLen(int li) const { return head(li).len; }
-    bool laneMuted(int li) const { return !laneHeard(tp_.solo, li, pj_.sounds[li].mute != 0); }   // (or left out by a solo)
+    bool laneMuted(int li) const { return !laneHeard(tp_.solo, li, app::laneMuted(pj_, tp_, li)); }   // (or left out by a solo)
     uint8_t laneSound(int li) const { return (uint8_t)li; }   // what NoteStart::part and the sink's calls name
     bool laneSampler(int li) const { return pj_.sounds[li].engine == core::unit::Sampler; }
     __attribute__((always_inline)) int laneRoot(int li) const { return head(li).root; }   // (inline: -Os outlines it once it has enough callers, and the step block pays a call per lane)
@@ -230,6 +230,9 @@ class Sequencer {
     }
     int groundLen() const { return groundLen(tp_.pat < kGrounds ? tp_.pat : 0); }   // steps before the playing Ground wraps
     int groundLen(int gi) const { return pj_.grounds[gi].bars * cap::kStepsPerBar; }
+    // Step `ps` of the pass is past the Ground's end: its wrap. Always a bar line: a Ground made shorter under the playhead (BARS on the song
+    // face) plays on to the end of the bar it is in.
+    bool wraps(int ps) const { return ps >= groundLen() && ps % cap::kStepsPerBar == 0; }
     int rootOf(int li) const { return laneSampler(li) ? 0 : laneRoot(li); }   // what a step's note is counted from (a sampler: semitones)
     // A KEY or CHORD sampler lane (C11b) plays the harmony's notes as semitones over the lane's tonic; the instrument tunes a sample tagged with
     // a root to the key (SampleLib::keyShift), so degree 0 sounds the key. An untagged sample plays the same intervals from its own pitch.
@@ -297,7 +300,7 @@ class Sequencer {
         if (e.start && e.fx == 0) sink_.releaseAhead(e.note.ahead);
         else if (e.fx == 1) fxShelf_.release(e.note.ahead);
     }
-    void land(core::Tick t, uint32_t place, bool all) { if (landings_.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
+    void land(core::Tick t, uint32_t place, bool all) { if (tp_.due.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
     // ---- cards (app/Cards.h, design L15, L16, L26): the table lives in the transport, app/Performers.h plays it; roles are resolved against these counts
     void kitLand(core::Tick t, const core::Landing& l);    // the staged kit lands (app/KitSwap.h)
@@ -387,7 +390,6 @@ class Sequencer {
     uint32_t runSeed_ = kSeed;    // this run's
     core::ProbeSink probe_ = nullptr;
     void* probeCtx_ = nullptr;
-    Landings landings_;
     uint8_t drops_ = 0;   // Transport::drops, as last seen
     EnergyRamp ramp_;
     uint8_t energy_ = EN_GROUND;

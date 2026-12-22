@@ -255,8 +255,8 @@ void Sequencer::process(int frames, uint32_t nowMs) {
 #endif
     const uint64_t end = clock_ + (uint64_t)frames;
     if (tp_.live.waiting()) { lastMs_ = nowMs; playLive(frames); }   // (before the steps: a tap and a step on one sample keep that order)
-    landings_.take(tp_.landings);   // (a change posted in this block can land on a step in it)
-    if (landings_.waiting()) tempEarly(end);
+    tp_.due.take(tp_.landings);   // (a change posted in this block can land on a step in it)
+    if (tp_.due.waiting()) tempEarly(end);
     if (performers_.gliding()) performers_.glide(clock_);
     if (running_ && tp_.playGen != gen_) {   // STOP and PLAY again between two blocks: the old run ends here
         dropStarts();
@@ -269,7 +269,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         readTempo();
         tp_.extSteps = 0;   // (a clock's steps are for this run)
         if (running_) { dropStarts(); running_ = false; ending_ = false; tp_.shownStep = -1; }
-        if (drops_ != tp_.drops) { drops_ = tp_.drops; landings_ = Landings(); performers_.drop(); }   // (they were another song's)
+        if (drops_ != tp_.drops) { drops_ = tp_.drops; tp_.due = core::Landings(); performers_.drop(); }   // (they were another song's)
         land(0, 0, true);   // stopped: nothing waits for a bar line that will not come
         if (rowOn_) { rowLeave(0); rowOn_ = false; }   // (after what the hand had posted: a mute flipped by hand stays as the hand left it)
         if (performers_.gliding()) performers_.glidesEnd();
@@ -360,7 +360,7 @@ void Sequencer::step(uint32_t nowMs) {
     energize(tick, (uint32_t)ps);
     harm_.step(tick, ps);   // (after land(): a Ground that landed on this line starts its progression)
     tp_.shownStep = (int16_t)ps;
-    if (ring_) ring_->mark(tp_.gstep, ps);
+    if (ring_) ring_->mark(tp_.gstep, ps, tp_.pat);
     heardLanes_ = 0;   // the lanes some slot hears this step (most steps: none, and no lane pays for hear())
     static_assert(kLanes <= 32, "heardLanes_ is a lane mask");
     for (int s = 0; s < cap::kWorldSlots; ++s) if (ground().worlds[s].hear < kLanes) heardLanes_ |= 1u << ground().worlds[s].hear;
@@ -368,7 +368,7 @@ void Sequencer::step(uint32_t nowMs) {
     heardEarly_ = 0;
     // The step after this one, read now when it starts before its line (a negative timing offset) so it can sound there; on a wrap only when
     // the same Ground plays on (a queued Ground's first step plays on its line).
-    const int nextPs = ps + 1 < groundLen() ? ps + 1 : wrapsSame() ? 0 : -1;
+    const int nextPs = !wraps(ps + 1) ? ps + 1 : wrapsSame() ? 0 : -1;
     const Ground& gr = ground();   // model: the playing Ground, read once a step (its lanes' lengths, the offsets)
     gr_ = &gr;   // (playStep reads it too)
     const bool fill = energy_ >= EN_LIFT;   // a Euclid rhythm's added hits (rank 2)
@@ -423,7 +423,7 @@ void Sequencer::step(uint32_t nowMs) {
         readEarly(li, j, mode, at + kPosPerStep, early, (uint32_t)ps + 1, g, fill, carded, nowMs);
     }
     tp_.pstep = (uint16_t)(ps + 1);
-    if (tp_.pstep >= groundLen() && !patternEnd()) ending_ = true;   // a song that stops: let the last step sound, then stop
+    if (wraps(tp_.pstep) && !patternEnd()) ending_ = true;   // a song that stops: let the last step sound, then stop
     readTempo();   // (the Ground the next step plays in: a new one's tempo holds from its first step)
 }
 
@@ -533,7 +533,7 @@ DBOY_COLD void Sequencer::rereadNext(uint32_t nowMs) {
     tp_.reread = 0;
     if (!running_ || tp_.gstep < 0 || tp_.clockExt) return;   // (before the first line, or a clock from outside: the line reads it)
     const int ps = tp_.pstep - 1;   // the step just read
-    const int nextPs = ps + 1 < groundLen() ? ps + 1 : wrapsSame() ? 0 : -1;
+    const int nextPs = !wraps(ps + 1) ? ps + 1 : wrapsSame() ? 0 : -1;
     if (ps < 0 || nextPs < 0) return;   // (a queued Ground's first step plays on its line)
     const uint32_t g = (uint32_t)tp_.gstep;
     const core::TickPos next = posOf(core::tickOf(g + 1, 0));
@@ -784,7 +784,7 @@ void Sequencer::phraseHits(int li, const Phrase& ph, int i, uint32_t place, core
 }
 
 DBOY_COLD void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
-    landings_.land(place, all, [&](const core::Landing& l) {
+    tp_.due.land(place, all, [&](const core::Landing& l) {
         if (l.flags & core::kLandRec) take(t, l);
         else landOne(t, l);
     });
@@ -799,7 +799,6 @@ DBOY_COLD bool Sequencer::landOne(core::Tick t, const core::Landing& l, bool son
     else if (applyLanding(pj_, tp_, l)) {
         if (l.kind == core::LandKind::MuteFlip) tp_.landed = tp_.landed + 1;
         else if (l.kind == core::LandKind::Fill) rowFill_ = song && l.a != FH_NONE;   // (a press or a release by hand takes FILL from the song)
-        else if (l.kind == core::LandKind::MuteSet) tp_.rowMuted[l.a] = (uint8_t)(tp_.rowMuted[l.a] + 1);
         probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
     } else return false;
     return true;
@@ -810,7 +809,7 @@ DBOY_COLD void Sequencer::take(core::Tick t, const core::Landing& l) {
     core::Landing kept = l;
     if (l.kind == core::LandKind::MuteFlip && l.a < kLanes) {
         kept.kind = core::LandKind::MuteSet;
-        h.was = pj_.sounds[l.a].mute;
+        h.was = app::laneMuted(pj_, tp_, l.a);
     }
     const int card = landSubject(pj_, l) - kSubjectCards;
     if (card >= 0 && card < kTableSlots) {
@@ -935,11 +934,11 @@ DBOY_COLD void Sequencer::tempLand(core::Tick t, const core::Landing& l) {
 }
 
 DBOY_COLD void Sequencer::tempEarly(uint64_t end) {
-    if (!running_ || !tp_.playing || tp_.playGen != gen_ || tp_.clockExt || ending_ || !landings_.has(core::LandKind::TempRelease)) return;
+    if (!running_ || !tp_.playing || tp_.playGen != gen_ || tp_.clockExt || ending_ || !tp_.due.has(core::LandKind::TempRelease)) return;
     const uint32_t next = (uint32_t)(tp_.gstep + 1);
     if (ticks_.sampleOfStep(next) >= (double)end) return;
     const core::Tick t = core::tickOf(next, 0);
-    landings_.landIf((uint32_t)tp_.pstep, false, [](const core::Landing& l) { return l.kind == core::LandKind::TempRelease; },
+    tp_.due.landIf((uint32_t)tp_.pstep, false, [](const core::Landing& l) { return l.kind == core::LandKind::TempRelease; },
                      [&](const core::Landing& l) { tempLand(t, l); });
 }
 

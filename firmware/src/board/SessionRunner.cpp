@@ -40,11 +40,11 @@ struct SessionState {
     board::Input::Stats in0;
     audio::Instrument::AheadCounts ahead0;
     bool settled = false;   // K4: the first second after PLAY is reported apart, then the worst rows restart
-    uint32_t firstWorst = 0, firstMax = 0, firstOverruns = 0;
+    uint32_t firstWorst = 0, firstMax = 0, firstOverruns = 0, firstLate = 0;
     uint32_t stopDownAt = 0, stoppedAt = 0;   // by hand: when STOP went down, and when the playing last stopped (0: neither)
     int voicesMax = 0;   // the most voices sounding at once over the run, all lanes (main-loop samples)
     ViewTour views{ViewTour::Views};
-    uint32_t viewFrom = 0, viewOverruns = 0;
+    uint32_t viewFrom = 0, viewOverruns = 0, viewLate = 0;
     uint32_t lastNudge = 0, lastLine = 0;   // LoadLong
     int nudges = 0;
     bool seen = false;
@@ -135,10 +135,10 @@ static void longRun(uint32_t now) {
     if (now - gS->lastLine < kLineMs) return;
     gS->lastLine = now;
     char t[320];
-    int n = snprintf(t, sizeof(t), "long minute=%lu overruns=%lu load_max=%lu%% i2s=%lu/%lu late_allocs=%lu play_keeps=%lu play_keeps_failed=%lu keep_piece_ms_max=%lu card_restarts=%lu",
-                     (unsigned long)((now - gS->startAt) / 60000u), (unsigned long)audioEngine.stats.overruns, (unsigned long)((uint64_t)audioEngine.stats.max * 100u / audioEngine.budgetCycles()),
+    int n = snprintf(t, sizeof(t), "long minute=%lu overruns=%lu late_blocks=%lu load_max=%lu%% i2s=%lu/%lu late_allocs=%lu play_keeps=%lu play_keeps_failed=%lu play_keep_pass_ms_max=%lu card_restarts=%lu",
+                     (unsigned long)((now - gS->startAt) / 60000u), (unsigned long)audioEngine.stats.overruns, (unsigned long)audioEngine.late.count, (unsigned long)((uint64_t)audioEngine.stats.max * 100u / audioEngine.budgetCycles()),
                      (unsigned long)audioEngine.i2sOverruns, (unsigned long)audioEngine.i2sUnderruns, (unsigned long)memory::sdramHeapLate().count, (unsigned long)gKeep.playing,
-                     (unsigned long)gKeep.playingFailed, (unsigned long)gKeep.pieceMaxMs, (unsigned long)board::card.restarts());
+                     (unsigned long)gKeep.playingFailed, (unsigned long)gKeep.playPassMaxMs, (unsigned long)board::card.restarts());
 #if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY
     const RecoveryStats& r = recoveryStats;
     n += snprintf(t + n, sizeof(t) - n, " freed=%lu stuck=%lu chips=%lu audio=%lu", (unsigned long)(r.freed[0] + r.freed[1]), (unsigned long)(r.stuck[0] + r.stuck[1]),
@@ -195,6 +195,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         gS->views = ViewTour(gRun->load & board::LoadWorlds ? ViewTour::Worlds : ViewTour::Views);
         gS->viewFrom = gS->lastNudge = gS->lastLine = now;
         gS->viewOverruns = audioEngine.stats.overruns;
+        gS->viewLate = audioEngine.late.count;
 #if DBOY_RECOVERY_DRILL
         if (gRun->load & board::LoadRecoveryDrill) board::recoveryDrillArm();
 #endif
@@ -226,6 +227,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         gS->firstWorst = (uint32_t)instrument.worstBlock().total;
         gS->firstMax = audioEngine.stats.max;
         gS->firstOverruns = audioEngine.stats.overruns;
+        gS->firstLate = audioEngine.late.count;
         instrument.resetWorstBlock();
         instrument.resetSequencerWorst();
         instrument.resetLevelTrace();
@@ -258,9 +260,11 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         char what[40];
         snprintf(what, sizeof(what), "view %s%s", gS->views.name(), gS->views.turning() ? " (knob)" : "");
         tourLen += splitLine(tourText + tourLen, kTourText - tourLen, what);
-        tourLen += snprintf(tourText + tourLen, kTourText - tourLen, " ms=%lu overruns=%lu\r\n", (unsigned long)(now - gS->viewFrom), (unsigned long)(audioEngine.stats.overruns - gS->viewOverruns));
+        tourLen += snprintf(tourText + tourLen, kTourText - tourLen, " ms=%lu overruns=%lu late_blocks=%lu\r\n", (unsigned long)(now - gS->viewFrom),
+                            (unsigned long)(audioEngine.stats.overruns - gS->viewOverruns), (unsigned long)(audioEngine.late.count - gS->viewLate));
         gS->viewFrom = now;
         gS->viewOverruns = audioEngine.stats.overruns;
+        gS->viewLate = audioEngine.late.count;
         lcd.resetSplit();
     }
     if (gRun->load & board::LoadLong) longRun(now);
@@ -313,9 +317,9 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     {   // K4: the first second after PLAY, apart; worst_block and load_max above are from 1 s on, overruns counts since boot
         const uint32_t budget = audioEngine.budgetCycles();
         const uint32_t fm = (uint32_t)((uint64_t)gS->firstMax * 1000u / budget);
-        n += snprintf(t + n, kText - n, "first_second worst_units_x100=%lu load_max=%lu.%lu%% overruns_by_then=%lu\r\n",
+        n += snprintf(t + n, kText - n, "first_second worst_units_x100=%lu load_max=%lu.%lu%% overruns_by_then=%lu late_by_then=%lu\r\n",
                       (unsigned long)((uint64_t)gS->firstWorst * 100u / ((uint64_t)cost::lean_table::kPlainCycles * I2S_BLOCK_SIZE)),
-                      (unsigned long)(fm / 10u), (unsigned long)(fm % 10u), (unsigned long)gS->firstOverruns);
+                      (unsigned long)(fm / 10u), (unsigned long)(fm % 10u), (unsigned long)gS->firstOverruns, (unsigned long)gS->firstLate);
     }
     n += snprintf(t + n, kText - n, "voices max=%d pool=%d\r\n", gS->voicesMax, cap::kVoices);
     auto cb = [&](uint64_t c) { return (unsigned long)(c * 100u / unit); };

@@ -397,7 +397,7 @@ static void readOneFile(void* p, const char* name, uint32_t size, uint32_t) {
     else if (r == 2) ++c.ignored;
 }
 
-// The index file in pieces of 8 entries (one open and one transfer each: a file system open searches the folder).
+// The index file in pieces of 8 entries (one open for all of them: a file system open searches the folder).
 constexpr size_t kIndexChunk = 8 * kPresetIndexEntry;
 struct IndexReader {
     PresetStorage& st;
@@ -498,6 +498,7 @@ PresetOpen presetsOpen(PresetStorage& st) {
             const uint32_t crc = ~rd.crc;
             good = good && rd.get(tail, sizeof(tail), false) && crc == presetRd32(tail);
         }
+        st.endIndex();
     }
     if (good) {
         gListN = cnt;
@@ -635,6 +636,16 @@ bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t 
     colour[engines::colour::LEVEL] = level;
     colour[engines::colour::PAN] = pan;
     return true;
+}
+
+bool soundIsPreset(UnitId engine, const int16_t params[cap::kSoundParams], const int16_t colour[cap::kColourParams], int id) {
+    int16_t p[cap::kSoundParams], c[cap::kColourParams];
+    memcpy(p, params, sizeof(p));
+    memcpy(c, colour, sizeof(c));
+    if (!applyPresetSound(engine, p, c, id)) return false;
+    c[engines::colour::DELAY] = colour[engines::colour::DELAY];   // (LEVEL and PAN are kept as they are)
+    c[engines::colour::REVERB] = colour[engines::colour::REVERB];
+    return !memcmp(p, params, sizeof(p)) && !memcmp(c, colour, sizeof(c));
 }
 
 void defaultSynthPages(int16_t pg[kSynthPages][kParamsPerPage]) {

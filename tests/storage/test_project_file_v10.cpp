@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <algorithm>
 #include <initializer_list>
 #include <string>
 
@@ -15,6 +16,7 @@
 #include "app/Row.h"
 #include "app/Take.h"
 #include "fx/FxModels.h"
+#include "../app/FinishedSong.h"
 #include "../core/Check.h"
 #include "V10File.h"
 
@@ -272,6 +274,7 @@ static void testHarmony() {
     g.prog.turnaround = 1;
     g.prog.stack = 2; g.prog.spread = 1;   // H03: ninths, open
     g.prog.slots[2].flags = kSlotBorrow;   // vi borrowed: a bVI
+    a.grounds[4].fxOff = 1u << app::OFF_REVERB | 1u << app::OFF_PUNCH;   // M23: alone, it is still worth a section
     Ground& h = a.grounds[5];
     h.lanes[2].pitch = (uint8_t)app::Follow::Chord; h.lanes[2].base = -3; h.lanes[2].range = 4; h.lanes[2].stray = 10; h.lanes[2].reach = 2;
     h.lanes[7].pitch = (uint8_t)app::Follow::Key;
@@ -285,6 +288,10 @@ static void testHarmony() {
     g.prog.world = 9; g.prog.channel = 99; g.prog.wander = 200; g.prog.stack = 7; g.prog.spread = 9;
     sanitize(a, registryParams);
     const LaneHead& l = h.lanes[1];
+    ok(a.grounds[4].fxOff == (1u << app::OFF_REVERB | 1u << app::OFF_PUNCH), "the effects off in a Ground stay");
+    a.grounds[4].fxOff = 0xff;
+    sanitize(a.grounds[4]);
+    ok(a.grounds[4].fxOff == app::kFxOffAll, "a bit no effect has goes");
     ok(l.pitch == (uint8_t)app::Follow::Free && l.base == app::lim::kBase.hi && l.range == app::lim::kRange.hi && l.stray == app::lim::kStray.hi && l.reach == app::lim::kReach.hi,
        "lane harmony clamps (an unknown PITCH plays FREE)");
     ok(g.prog.length == 1 && g.prog.rate == 1 && g.prog.slots[6].degree == app::lim::kChordDegree.hi && g.prog.slots[6].flags == kSlotBorrow && g.prog.advance == ADV_BAR &&
@@ -574,8 +581,8 @@ static void testRow() {
     Project& pjx = a;
     app::Transport tp;
     pjx.sounds[3].mute = 0; tp.muteFlips[3] = 5; tp.muteLanded[3] = 4;   // (a hand's flip still waiting)
-    ok(app::applyLanding(pjx, tp, mute) && pjx.sounds[3].mute == 1 && app::mutePending(tp, 3), "MuteSet mutes and leaves a hand's waiting flip pending");
-    ok(app::applyLanding(pjx, tp, mute) && pjx.sounds[3].mute == 1, "again: still muted (a state, not a flip)");
+    ok(app::applyLanding(pjx, tp, mute) && app::laneMuted(pjx, tp, 3) && pjx.sounds[3].mute == 0 && app::mutePending(tp, 3), "MuteSet mutes, writes no mute in the project, and leaves a hand's waiting flip pending");
+    ok(app::applyLanding(pjx, tp, mute) && app::laneMuted(pjx, tp, 3), "again: still muted (a state, not a flip)");
     ok(!app::applyLanding(pjx, tp, Landing{LandKind::MuteSet, LandGrid::Step, 99, 0, 1}), "a lane that is not there: dropped");
 }
 
@@ -832,7 +839,23 @@ static void testDeck() {
     ok(load(f, b) && !memcmp(&a, &b, sizeof a), "a full deck round-trips");
 }
 
+// The writer that encodes once (save() compares it with the other for every project here): a song as a player leaves it, and room it does not have
+static void testEncodedOnce() {
+    ok(app::crc32("123456789", 9) == 0xCBF43926u, "the CRC is CRC-32");   // (CRC-32's own check value)
+    app::finishedSong(a);
+    const std::vector<uint8_t> f = save(a);
+    printf("  finished song: %zu bytes\n", f.size());
+    std::vector<uint8_t> m(f.size());
+    for (size_t room : {(size_t)0, (size_t)1, (size_t)kFileHeaderBytes, (size_t)kFileHeaderBytes + 1, f.size() / 2, f.size() - 1}) {
+        constexpr uint8_t kPast = 0xA5;
+        std::fill(m.begin(), m.end(), kPast);
+        ok(encodeProject(a, m.data(), (uint32_t)room, registryParams) == 0, "no room: no file");
+        ok(std::all_of(m.begin() + (long)room, m.end(), [](uint8_t x) { return x == kPast; }), "nothing written past the room");
+    }
+}
+
 int main() {
+    testEncodedOnce();
     testPhrases();
     testRow();
     testDeck();

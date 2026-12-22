@@ -16,7 +16,7 @@ int RowMode::cursor() const {
 int RowMode::change() const {
     const Project& pj = p_.project();
     const int at = cursor(), n = pj.rowLen ? rowSlotEvents(pj, at) : 0;   // (UNDO or a take may have changed how many)
-    if (!pick_ || pickSlot_ != at || !n) return -1;
+    if (!changes_ || !pick_ || pickSlot_ != at || !n) return -1;
     return rowFirst(pj, at) + (pick_ < n ? pick_ : n) - 1;
 }
 
@@ -25,8 +25,8 @@ void RowMode::bindings(Bind b[8]) const {   // count-ok: ModeController's eight 
     setBind(b, 1, SlotTimes);
     setBind(b, 2, RowLoop);
     setBind(b, 3, StarterPick);
-    setBind(b, 5, ChangePick);
-    setBind(b, 6, ChangeWhen);
+    setBind(b, 5, changes_ ? ChangePick : GroundBars);   // (4 is RAMP's: design 13.1)
+    setBind(b, 6, changes_ ? ChangeWhen : GroundPace);
     setBind(b, 7, RoundPick);
 }
 
@@ -64,8 +64,21 @@ bool RowMode::describe(const Bind& bd, int, Cell& c) const {
         }
         case RoundPick: c.label.add("ROUND"); c.value.num(round_); return true;
         case StarterPick: c.label.add("STARTER"); c.value.add(kStarters[starter_].name); return true;
+        case GroundBars: c.label.add("BARS G").num(ground() + 1); c.value.num(pj.grounds[ground()].bars); return true;
+        case GroundPace: {
+            const Ground& g = pj.grounds[ground()];
+            c.label.add("TEMPO G").num(ground() + 1);
+            c.value.add(g.bpm != kFollowBpm || g.swing != kFollowSwing ? "OWN" : "SONG");
+            return true;
+        }
         default: return false;
     }
+}
+
+int RowMode::ground() const {
+    const Project& pj = p_.project();
+    const int g = pj.rowLen ? pj.row[cursor()].ground : p_.transport().pat;
+    return g < kGrounds ? g : 0;
 }
 
 bool RowMode::apply(const Bind& bd, int d) {
@@ -87,6 +100,16 @@ bool RowMode::apply(const Bind& bd, int d) {
         if (i < 0) return true;
         const AudioHold hold(p_.engine());
         pick_ = (uint16_t)(rowEventMove(pj, i, pj.rowEvents[i].step + d) - rowFirst(pj, cursor()) + 1);
+        p_.dirty();
+        return true;
+    }
+    if (bd.id == GroundBars || bd.id == GroundPace) {   // (one field each, read by the sequencer at its step lines)
+        Ground& g = pj.grounds[ground()];
+        if (bd.id == GroundBars) g.bars = (uint8_t)clampi(g.bars + d, 1, cap::kGroundBars);
+        else if (d > 0) {   // OWN: what is heard now becomes the Ground's, so nothing jumps
+            if (g.bpm == kFollowBpm) g.bpm = pj.bpm;
+            if (g.swing == kFollowSwing) g.swing = pj.swing;
+        } else { g.bpm = kFollowBpm; g.swing = kFollowSwing; }
         p_.dirty();
         return true;
     }
@@ -124,6 +147,8 @@ bool RowMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         }
         case RoundPick: value = round_; lo = kRoundNumber.lo; hi = kRoundNumber.hi; return true;
         case StarterPick: value = starter_; lo = 0; hi = kStarterCount - 1; return true;
+        case GroundBars: value = pj.grounds[ground()].bars; lo = 1; hi = cap::kGroundBars; return true;
+        case GroundPace: value = pj.grounds[ground()].bpm != kFollowBpm || pj.grounds[ground()].swing != kFollowSwing; lo = 0; hi = 1; return true;
         default: return false;
     }
 }
@@ -138,17 +163,31 @@ bool RowMode::insert(int at, int ground, int times) {
     return true;
 }
 
-void RowMode::writeGround(int ground) {
+void RowMode::showChanges(bool on) {
+    changes_ = on;
+    pick_ = 0;
+}
+
+int RowMode::playFrom() {
+    if (typed_ >= 0) cursor_ = (uint8_t)typed_;
+    typed_ = -1;
+    return cursor();
+}
+
+int RowMode::writeGround(int ground) {
     Project& pj = p_.project();
     ground = clampi(ground, 0, kGrounds - 1);
     if (cursor_ >= pj.rowLen) {   // past the end (or an empty row): typing adds a slot
-        if (!insert(pj.rowLen, ground, 1)) { p_.say(Toast::RowFull); return; }
+        if (!insert(pj.rowLen, ground, 1)) { p_.say(Toast::RowFull); return -1; }
         cursor_ = pj.rowLen;
     } else {
         pj.row[cursor_].ground = (uint8_t)ground;
         ++cursor_;
     }
+    const int slot = cursor_ - 1;
+    if (typed_ < 0) typed_ = (int8_t)slot;
     p_.dirty();
+    return slot;
 }
 
 // The Starter under the knob makes a Ground: the picked slot's, or the one on show when the song has no slot. The Ground only (its tempo,
@@ -193,6 +232,7 @@ void RowMode::dealRound() {
     dealt_ = round_;
     mark_ = rowMark(pj);
     cursor_ = 0;
+    typed_ = -1;
     p_.dirty();
     p_.say(Toast::RoundDealt, round_);
 }
@@ -200,6 +240,7 @@ void RowMode::dealRound() {
 bool RowMode::key(Key k) {
     Project& pj = p_.project();
     const int n = pj.rowLen, at = cursor();
+    if (k == Key::Up || k == Key::Down || k == Key::Ok || k == Key::Clear) typed_ = -1;   // (a slot was picked by hand)
     switch (k) {
         case Key::Up: case Key::Down:   // + and −: the slot (the list pattern, design 11.2)
             if (!n) { p_.say(Toast::SongEmpty); return true; }
@@ -240,6 +281,7 @@ bool RowMode::key(Key k) {
                 p_.dirty();
                 return true;
             }
+            if (changes_) { p_.say(rowSlotEvents(pj, at) ? Toast::PickAChange : Toast::NoChanges); return true; }   // (never the slot from here)
             {
                 Str<24> what;
                 what.add("SLOT ").num(at + 1).add(" REMOVED");

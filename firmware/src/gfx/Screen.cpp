@@ -106,12 +106,10 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     for (int i = 0; i < (int)(sizeof(f.cells) / sizeof(f.cells[0])); ++i) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i]);
     int x0 = 0, x1 = 0;
     drawPill(cv, ui, f, acc, x0, x1);
-    // left of the pill: the transport and the tempo the Ground on screen plays at (its own, or the project's: A2), and a red D-level badge
+    // left of the pill: the transport and the tempo heard (the Ground's own, the project's, or the clock's it follows), and a red D-level badge
     // on its corner while the CPU gives things up
-    const Project& pj = ui.project();
-    const Ground& g = pj.grounds[tp.pat];
     Str<16> bpm;
-    bpm.num(followsProject(g) ? pj.bpm : g.bpm).add(" BPM");
+    bpm.num(tp.bpm).add(" BPM");
     const int lx = x0 - kSideGap - kSideW;
     sideCap(cv, lx, tp.playing ? GLYPH_PLAY " PLAY" : GLYPH_STOP " STOP", tp.playing ? kGood : kCapMute, bpm.c_str(), kCapMute);
     if (f.degradeLevel > 0) {
@@ -158,6 +156,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     if (ui.stepRecording()) { name.add("REC"); nameC = kWarn; }   // the lane keys write steps (L9): the pill says so
     else if (ui.recWaits()) name.add("REC " GLYPH_DOT " PLAY STARTS IT");
     else if (ui.muteHeld()) name.add("MUTE " GLYPH_DOT " LANE KEYS");
+    else if (ui.fxHeld()) name.add(ui.shift() ? "THROW B " GLYPH_DOT " LANE KEYS" : "THROW A " GLYPH_DOT " LANE KEYS");
     else if (ui.handHeld()) name.add("HAND");                       // the lane keys are the hand's cards
     else if (ui.harmonyHeld()) name.add("CHORDS");                  // the lane keys are chords (H04b)
     else if (ui.deckHeld()) name.add("GROUNDS");                    // the lane keys type Grounds into the song (design 13.1)
@@ -244,12 +243,14 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
 
 // The still picture under an engine's scene (gfx/scenes), or null: another page, or none on the card.
 static const Backdrop* sceneBackdrop(const Ui& ui) {
-    if (ui.mode() != Mode::Sound || ui.page() < kFaceEngine) return nullptr;
+    if (ui.mode() != Mode::Sound) return nullptr;
     const core::UnitId engine = ui.project().sounds[ui.part()].engine;
+    if (engine == core::unit::Sampler && samplerScene(ui.page())) return views::backdropOf(engine);
+    if (ui.page() < kFaceEngine) return nullptr;
     int n = 0;
     const engines::PageDef* pages = enginePages(engine, &n);
     const int at = enginePageOf(ui.page());
-    return at < n && sceneOf(engine, pages[at]) ? views::backdropOf(engine) : nullptr;
+    return at < n && hasScene(engine, pages[at]) ? views::backdropOf(engine) : nullptr;
 }
 
 void drawScreen(Canvas& cv, const Ui& ui) {

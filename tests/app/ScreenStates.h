@@ -55,7 +55,7 @@ inline const gfx::BackdropShelf& testBackdrops() {
     const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../board/backdrops/";
     std::ifstream list(dir + "frames.txt");
     for (std::string name, hash; list >> name >> hash;) {
-        core::UnitId id = core::kNoUnit;
+        core::UnitId id = name == "sampler" ? core::unit::Sampler : core::kNoUnit;   // its pages are not in the engine registry
         for (int i = 0; i < worlds::count(); ++i) if (lowered(worlds::at(i)->name) == name) id = worlds::at(i)->id;
         for (int i = 0; i < engines::count(); ++i) if (lowered(engines::at(i)->name) == name) id = engines::at(i)->id;
         if (id == core::kNoUnit || shelf.count == cap::kBackdrops) { printf("backdrop %s: no unit of that name, or the shelf is full\n", name.c_str()); exit(1); }
@@ -279,6 +279,15 @@ inline const ScreenStateList& screenStates() {
              r.shiftKey(Key::Right); r.shiftKey(Key::Right);
              r.tp.playing = 1; r.tp.shownStep = 4; r.ui->tick();
          }},
+        {"step_when", [](Rig& r) {   // STEPS at Lift: early, late, ratchets, an ENERGY window, FILL only, one pass of four, a left-out one with a chance
+             r.stepNext(); r.lane(0).source = SRC_STEPS;
+             for (int i = 0; i < 8; ++i) { StepCore& c = r.st(0, i); c.flags = kStepOn; c.note = (int8_t)(3 + 5 * (i % 3)); c.gate = 20; }
+             r.st(0, 0).micro = -9; r.st(0, 1).micro = 9; r.st(0, 2).energy = packEnergy(EN_BREAK, EN_PEAK, 4);
+             r.st(0, 3).energy = packEnergy(EN_LIFT, EN_PEAK, 3); r.st(0, 4).energy = packEnergy(EN_BREAK, EN_GROUND, 1);
+             r.st(0, 5).cond = COND_FILL; r.st(0, 6).cond = condAofB(1, 4); r.st(0, 7).cond = COND_NOT_FILL; r.st(0, 7).prob = 60;
+             for (int i = 0; i < 3; ++i) r.shiftKey(Key::Right);
+             r.tp.playing = 1; r.tp.energy = EN_LIFT; r.tp.shownStep = 2; r.ui->tick();
+         }},
         {"step_drum", [](Rig& r) {   // STEPS on a sampler lane: its hits at their pitches
              r.ui->layerDown(7); r.ui->layerUp(7); r.stepNext();
              r.st(7, 2).flags = kStepOn; r.st(7, 2).note = 5; r.st(7, 2).vel = 50; r.st(7, 4).note = -7;
@@ -376,6 +385,11 @@ inline const ScreenStateList& screenStates() {
          }},
         {"fx-setup", [](Rig& r) { r.fxRow(FxMode::ROW_SETUP); r.ui->turn(1, 2); }},
         {"fx-mix", [](Rig& r) { r.fxRow(FxMode::ROW_MIX); r.ui->turn(1, 30); r.ui->turn(0, 25); }},
+        {"fx-off-row", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_A); r.shiftKey(Key::Ok); }},
+        {"fx-off", [](Rig& r) {   // the reverb and PUNCH off while this Ground plays: the desk draws both dim and says so
+            r.pj->grounds[0].fxOff = 1u << OFF_REVERB | 1u << OFF_PUNCH;
+            r.key(Key::ModK);
+        }},
         {"fx-duck", [](Rig& r) {   // a pad under the kick: its DUCK most of the way, DEPTH full
             r.fxRow(FxMode::ROW_DUCK);
             r.ui->layerDown(6); r.ui->layerUp(6);
@@ -424,7 +438,7 @@ inline const ScreenStateList& screenStates() {
             app::rowEventAdd(*r.pj, 1, 4, core::Landing{core::LandKind::Fill, core::LandGrid::Step, 1, 0, 0});
             app::rowEventAdd(*r.pj, 1, 22, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 3, 0, 1});
             app::rowEventAdd(*r.pj, 1, 28, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 3, 0, 0});
-            r.key(Key::Glob); r.key(Key::Right); r.key(Key::Down);
+            r.key(Key::Glob); r.key(Key::Right); r.key(Key::Right); r.key(Key::Down);
             r.ui->turn(5, 2);
         }},
         {"deck-round", [](Rig& r) {   // a dealt Round (app/Round.h) playing its second slot: its number, the next card and how far off it is
@@ -526,6 +540,10 @@ inline const ScreenStateList& screenStates() {
         {"project-unsaved", [](Rig& r) {   // edited since it was saved: the dot in the pill (every page), the tag on its tape here
              r.sv.saveSlot(1, *r.pj); r.ui->startedOn({1, false}); r.key(Key::File); r.pj->bpm = 99; r.sv.now += 1000; r.ui->tick(); }},
         {"project-export", [](Rig& r) { r.key(Key::File); while (r.ui->slot() != kCardSlots) r.ui->turn(4, 1); }},   // MEMORY's last row
+        {"project-export-midi", [](Rig& r) { r.key(Key::File); while (r.ui->slot() != kCardSlots) r.ui->turn(4, 1); r.ui->turn(6, 1); r.ui->turn(6, 1); }},   // a punched sheet
+        {"project-export-run", [](Rig& r) {   // the stems, 65% written
+             r.key(Key::File); while (r.ui->slot() != kCardSlots) r.ui->turn(4, 1);
+             r.ui->turn(6, 1); r.sv.exportPercent = 65; r.key(Key::Ok); r.ui->tick(); }},
         // U02 #157: the descriptor faces. COLOUR opens on the shared page (here a low pass with some resonance, a level trim and a reverb send);
         // an engine lane's EXCITE and BODY are its C3 row's pages
         {"colour", [](Rig& r) {
@@ -673,7 +691,7 @@ inline const ScreenStateList& screenStates() {
              r.ui->keyUp(Key::Shift); r.ui->keyUp(Key::Spare);
              r.play(375);
          }},
-        {"fx-off", [](Rig& r) { r.pj->fx.delay[kFxParams - 1] = 0; r.fxRow(FxMode::ROW_SETUP); }},   // DELAY's RETURN at 0, nothing ducks, MIX at rest
+        {"fx-return-0", [](Rig& r) { r.pj->fx.delay[kFxParams - 1] = 0; r.fxRow(FxMode::ROW_SETUP); }},   // DELAY's RETURN at 0, nothing ducks, MIX at rest
         {"wait_mix", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); r.play(3 * 375 + 60); r.muteKeys({1, 3, 9}); }},
         {"wait_cards", [](Rig& r) {   // one card down, one coming, then the first lifting
              handDeal(r);
@@ -698,9 +716,15 @@ inline const ScreenStateList& screenStates() {
             int n = 0;
             const engines::PageDef* pages = enginePages(id, &n);
             for (int p = 0; p < n; ++p)
-                if (pages[p].group == engines::Group::Body && gfx::sceneOf(id, pages[p]))
+                if (pages[p].group == engines::Group::Body && gfx::hasScene(id, pages[p]))
                     all.push_back({lowered(engines::at(i)->name) + "_body_play", [id](Rig& r) { r.engine(id, Key::Flt2, 0); r.struckLane(3, 80); }});
         }
+        // the sampler's two, a snare 80 ms in
+        all.push_back({"sampler_sample_play", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SMP); r.struckLane(8, 80); }});
+        all.push_back({"sampler_filter_play", [](Rig& r) {
+                           r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SFLT);
+                           r.page(8, lanePageIndex(PG_SFLT))[1] = 70; r.page(8, lanePageIndex(PG_SFLT))[4] = 60;
+                           r.struckLane(8, 60); }});
         return all;
     }();
     return states;

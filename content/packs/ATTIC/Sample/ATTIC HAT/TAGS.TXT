@@ -1,16 +1,16 @@
-Hat Closed.wav	HAT	-	-21.7	-	0.260
-Hat Tick.wav	HAT	-	-18.3	-	0.350
-Hat Tick Soft.wav	HAT	-	-19.8	-	0.161
-Hat Loose.wav	HAT	-	-17.2	-	0.350
-Tambourine Shake.wav	HAT	-	-18.6	-	0.350
-Tambourine Flick.wav	HAT	-	-19.4	-	0.262
-Shaker Big.wav	HAT	-	-23.0	-	0.350
-Shaker Down.wav	HAT	-	-18.6	-	0.257
-Shaker Up.wav	HAT	-	-13.6	-	0.122
-Shaker High Down.wav	HAT	-	-19.6	-	0.170
-Shaker High Up.wav	HAT	-	-22.2	-	0.173
-Shaker Low Down.wav	HAT	-	-15.9	-	0.153
-Shaker Low Up.wav	HAT	-	-20.1	-	0.115
-Shaker Slap.wav	HAT	-	-19.8	-	0.350
-Cabasa.wav	HAT	-	-23.9	-	0.155
-Guiro Scratch.wav	HAT	-	-17.6	-	0.083
+Hat Closed.wav	HAT	-	-21.7	-	0.260	1.5
+Hat Tick.wav	HAT	-	-18.3	-	0.350	-4.0
+Hat Tick Soft.wav	HAT	-	-19.8	-	0.161	1.0
+Hat Loose.wav	HAT	-	-17.2	-	0.350	-5.0
+Tambourine Shake.wav	HAT	-	-18.6	-	0.350	-3.5
+Tambourine Flick.wav	HAT	-	-19.4	-	0.262	-2.5
+Shaker Big.wav	HAT	-	-23.0	-	0.350	1.0
+Shaker Down.wav	HAT	-	-18.6	-	0.257	-1.5
+Shaker Up.wav	HAT	-	-13.6	-	0.122	-3.0
+Shaker High Down.wav	HAT	-	-19.6	-	0.170	1.5
+Shaker High Up.wav	HAT	-	-22.2	-	0.173	2.0
+Shaker Low Down.wav	HAT	-	-15.9	-	0.153	-2.5
+Shaker Low Up.wav	HAT	-	-20.1	-	0.115	2.0
+Shaker Slap.wav	HAT	-	-19.8	-	0.350	-1.5
+Cabasa.wav	HAT	-	-23.9	-	0.155	4.5
+Guiro Scratch.wav	HAT	-	-17.6	-	0.083	3.5

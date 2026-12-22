@@ -75,8 +75,8 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const app::Transport& tp = ui.transport();
     uint16_t own = 0, now = 0;   // the lanes silent before the song touches them, and at this moment
     for (int l = 0; l < cap::kLanes; ++l) {
-        if (app::ownMute(pj, tp, l)) own |= (uint16_t)(1u << l);
-        if (pj.sounds[l].mute) now |= (uint16_t)(1u << l);
+        if (pj.sounds[l].mute) own |= (uint16_t)(1u << l);
+        if (app::laneMuted(pj, tp, l)) now |= (uint16_t)(1u << l);
     }
     if (const int r = ui.rowRound()) t.add("ROUND ").num(r);
     else t.add("SONG");

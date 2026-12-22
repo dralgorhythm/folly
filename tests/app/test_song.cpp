@@ -18,15 +18,17 @@ using namespace app;
 using namespace laneed;
 
 static int checks = 0, fails = 0;
-static void ok(bool c, const char* m) {
+static void ok(bool c, const std::string& m) {
     ++checks;
-    if (!c) { ++fails; printf("FAIL %s\n", m); }
+    if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
 }
 
 struct Silent : NoteSink {
     int32_t noteOn(const NoteStart&, int) override { return 0; }
     void noteOff(int, int32_t, int) override {}
 };
+bool has(const std::string& s, const char* part) { return s.find(part) != std::string::npos; }
+
 struct Rig {
     std::unique_ptr<Project> pj{new Project};
     Transport tp;
@@ -41,6 +43,7 @@ struct Rig {
         seq.reset(new Sequencer(*pj, tp, sink));
     }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
+    std::string toast() { const char* t = ui->toast(); return t ? t : ""; }
     void run(int blocks) { for (int b = 0; b < blocks; ++b) seq->process(32, sv.now); }
 };
 
@@ -77,7 +80,8 @@ static void testSongLeaves() {
     {
         Rig r; setUp(r); *was = *r.pj;
         play(r, 0); to(r, 6);
-        ok(r.pj->sounds[3].mute && !r.pj->sounds[4].mute && r.tp.cards.idAt(CardSlot::What) == water && !same(r, *was), "(the song has moved two mutes and landed a card)");
+        ok(laneMuted(*r.pj, r.tp, 3) && !laneMuted(*r.pj, r.tp, 4) && r.tp.cards.idAt(CardSlot::What) == water && !same(r, *was), "(the song has moved two mutes and landed a card)");
+        ok(!r.pj->sounds[3].mute && r.pj->sounds[4].mute, "and the mutes in the project are still the player's: the song writes none");
         copyClean(*r.pj, r.tp, r.sv, *copy);
         ok(!memcmp((const void*)copy->sounds, (const void*)was->sounds, sizeof was->sounds), "a save while the song plays has the player's mutes and sounds, not the song's");
         to(r, 18);
@@ -90,6 +94,39 @@ static void testSongLeaves() {
         Rig r; setUp(r); *was = *r.pj;
         play(r, 0); to(r, 1000); r.run(2);
         ok(r.tp.songEnds == 1 && same(r, *was) && !r.tp.cards.any() && r.tp.fillLanded == FH_NONE, "a song that ends by itself leaves the same");
+    }
+    {   // R4: a muting card over the song's mutes, either way round. Only the hand writes a lane's mute, so neither can be saved or left behind.
+        const uint16_t box = cardId("M17");   // Music Box: every lane but the highest goes silent
+        const uint8_t slot = (uint8_t)cardById(box)->slot;
+        const auto mutes = [](const Project& a, const Project& b) { for (int l = 0; l < cap::kLanes; ++l) if (a.sounds[l].mute != b.sounds[l].mute) return false; return true; };
+        for (int first = 0; first < 2; ++first) {   // count-ok: the song mutes first, then the card; and the card first
+            Rig r; setUp(r); *was = *r.pj;
+            if (first) { r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, box}); r.run(2); }
+            play(r, 0); to(r, 20);
+            if (!first) { r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, box}); to(r, 22); }
+            ok(r.tp.cards.idAt((CardSlot)slot) == box && r.tp.cards.muted && laneMuted(*r.pj, r.tp, 3), first ? "(the card, then the song's mute)" : "(the song's mute, then the card)");
+            ok(mutes(*r.pj, *was), "while both act, the project's mutes are the player's");
+            copyClean(*r.pj, r.tp, r.sv, *copy);
+            ok(!memcmp((const void*)copy->sounds, (const void*)was->sounds, sizeof was->sounds), "a save now has no lane silenced that the player did not mute");
+            stop(r);
+            r.tp.landings.push({LandKind::CardLift, core::LandGrid::Step, slot, 0, 0}); r.run(2);
+            ok(!r.tp.cards.any() && same(r, *was), "after STOP and the lift, every lane is as the player left it");
+            for (int l = 0; l < cap::kLanes; ++l) ok(laneMuted(*r.pj, r.tp, l) == (was->sounds[l].mute != 0), "and is heard so");
+        }
+    }
+    {   // the last word: a mute the hand flips on a lane a card silences opens it, and the card's lift leaves the hand's word
+        Rig r; setUp(r);
+        const uint16_t box = cardId("M17");
+        const uint8_t slot = (uint8_t)cardById(box)->slot;
+        r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, box}); r.run(2);
+        int l = 0;
+        while (l < cap::kLanes && !r.tp.cards.mutes(l)) ++l;
+        ok(l < cap::kLanes && !r.pj->sounds[l].mute, "(the card silences a lane the player has open)");
+        r.tp.muteFlips[l] = r.tp.muteFlips[l] + 1;
+        r.tp.landings.push({LandKind::MuteFlip, core::LandGrid::Step, (uint8_t)l, 0, r.tp.muteFlips[l]}); r.run(2);
+        ok(!laneMuted(*r.pj, r.tp, l) && !r.pj->sounds[l].mute, "the hand's flip opens it: what is heard turns over");
+        r.tp.landings.push({LandKind::CardLift, core::LandGrid::Step, slot, 0, 0}); r.run(2);
+        ok(!laneMuted(*r.pj, r.tp, l), "and it stays open when the card lifts");
     }
     {   // the hand, meanwhile
         Rig r; setUp(r);
@@ -144,18 +181,18 @@ static void testSongLeaves() {
     {   // in at slot 3: slot 1's mutes and card, and slot 2's FILL
         Rig r; setUp(r); *was = *r.pj;
         play(r, 2); to(r, 1);
-        ok(r.pj->sounds[3].mute && !r.pj->sounds[4].mute && r.tp.cards.idAt(CardSlot::What) == water && r.tp.fillLanded == FH_FILL,
+        ok(laneMuted(*r.pj, r.tp, 3) && !laneMuted(*r.pj, r.tp, 4) && r.tp.cards.idAt(CardSlot::What) == water && r.tp.fillLanded == FH_FILL,
            "started at a later slot, what the slots before it left down is down");
         stop(r);
         ok(same(r, *was) && !r.tp.cards.any(), "and goes home from there too");
     }
     {   // round again: slot 1 starts clean, not on slot 3's leavings
         Rig r; setUp(r); r.pj->rowLoop = 1; play(r, 0); to(r, 47);
-        ok(r.pj->sounds[3].mute, "(silent at the end of the song)");
+        ok(laneMuted(*r.pj, r.tp, 3), "(silent at the end of the song)");
         to(r, 49);
-        ok(!r.pj->sounds[3].mute && r.pj->sounds[4].mute && !r.tp.cards.any() && r.tp.fillLanded == FH_NONE, "round again, the song starts as the first time");
+        ok(!laneMuted(*r.pj, r.tp, 3) && laneMuted(*r.pj, r.tp, 4) && !r.tp.cards.any() && r.tp.fillLanded == FH_NONE, "round again, the song starts as the first time");
         to(r, 51);
-        ok(r.pj->sounds[3].mute, "and its changes land again");
+        ok(laneMuted(*r.pj, r.tp, 3), "and its changes land again");
     }
     {   // a Ground cut in by hand is not the song's to fill
         Rig r; setUp(r); play(r, 0); to(r, 18);
@@ -191,7 +228,7 @@ static void testOneChange() {
     const auto same = [&](const Project& was) { return r.pj->nRowEvents == was.nRowEvents && r.pj->rowLen == was.rowLen && !memcmp(r.pj->rowEvents, was.rowEvents, sizeof was.rowEvents); };
     const std::unique_ptr<Project> was(new Project(*r.pj));
     constexpr int kChange = 5, kWhen = 6;
-    r.key(Key::Glob); r.key(Key::Right);
+    r.key(Key::Glob); r.key(Key::Right); r.key(Key::Right);
     ok(says(kChange) == "2 HERE" && r.ui->rowChange() < 0, "nothing is picked until the knob turns");
     r.ui->turn(kWhen, 1);
     ok(same(*was), "and WHEN moves nothing then");
@@ -216,7 +253,84 @@ static void testOneChange() {
     r.key(Key::Clear);
     ok(r.pj->rowLen == 2 && r.pj->nRowEvents == 2 && says(kChange) == "NONE", "the last of a slot goes, and the knob says so");
     r.key(Key::Clear);
-    ok(r.pj->rowLen == 1, "with none picked the small ring takes the slot");
+    ok(r.pj->rowLen == 2 && has(r.toast(), "NO CHANGES"), "with none there the small ring says so, and never takes the slot: " + r.toast());
+    r.key(Key::Left); r.key(Key::Clear);
+    ok(r.pj->rowLen == 1, "on SONG it takes the slot");
+}
+
+// Typing a song: each message names the slot it wrote, and PLAY starts where the typing did (audit finding 6), unless a slot was picked since
+static void testTyping() {
+    Rig r;
+    makeNewProject(*r.pj);
+    const auto type = [&](int g) { r.ui->keyDown(Key::Glob); r.ui->layerDown(g); r.ui->layerUp(g); r.ui->keyUp(Key::Glob); };
+    const int song[] = {0, 0, 1, 0};
+    for (int i = 0; i < 4; ++i) {
+        type(song[i]);
+        const std::string want = "SLOT " + std::to_string(i + 1) + " ";
+        ok(has(r.toast(), want.c_str()) && has(r.toast(), ("GROUND " + std::to_string(song[i] + 1)).c_str()), "typed: " + r.toast());
+    }
+    ok(r.pj->rowLen == 4 && r.pj->row[2].ground == 1, "four slots, whether the ring is held or pressed for each");
+    r.key(Key::Play);
+    ok(r.tp.songPlaying && r.tp.startRow == 0, "PLAY starts on the first slot typed");
+    r.key(Key::Stop);
+    r.key(Key::Down); r.key(Key::Down);
+    r.key(Key::Play);
+    ok(r.tp.startRow == 2, "and on the slot picked after that");
+    r.key(Key::Stop);
+    type(1);
+    ok(r.pj->rowLen == 4 && r.pj->row[2].ground == 1 && has(r.toast(), "SLOT 3 "), "typing over a slot names it: " + r.toast());
+    type(1);
+    r.key(Key::Up);
+    r.key(Key::Play);
+    ok(r.tp.startRow == 2, "a slot picked by hand after typing is where PLAY starts, slot " + std::to_string(r.tp.startRow + 1));
+    r.key(Key::Stop);
+}
+
+// PLAY says there is nothing to play only when what starts is empty, not when the Ground on show is (audit finding 9)
+static void testPlayLooksAhead() {
+    Rig r;
+    makeDemo(*r.pj);
+    int empty = -1;
+    for (int g = 0; g < kGrounds && empty < 0; ++g) {
+        bool any = false;
+        for (int l = 0; l < kLanes; ++l) any = any || lanePlaysOn(*r.pj, r.pj->grounds[g], l);
+        if (!any) empty = g;
+    }
+    ok(empty > 0, "(the demo has an empty Ground)");
+    r.pj->rowLen = 0;
+    rowSlotInsert(*r.pj, 0, 0);
+    r.tp.pat = empty;
+    r.key(Key::Glob); r.key(Key::Right); r.key(Key::Play);
+    ok(!has(r.toast(), "NOTHING TO PLAY"), "the song plays Ground 1: " + r.toast());
+    r.key(Key::Stop);
+    r.pj->row[0].ground = (uint8_t)empty;
+    r.tp.pat = 0;
+    r.key(Key::Play);
+    ok(has(r.toast(), "NOTHING TO PLAY"), "the song starts on an empty Ground: " + r.toast());
+    r.key(Key::Stop);
+}
+
+// A Ground made shorter under the playhead (BARS on the song face) wraps on a bar line, never inside a bar; made longer, it plays on.
+static void testBarsUnderThePlayhead() {
+    Rig r;
+    makeNewProject(*r.pj);
+    r.pj->grounds[0].bars = 4;
+    r.tp.pstep = 0; r.tp.gstep = -1; r.tp.playGen = r.tp.playGen + 1; r.tp.playing = 1;
+    const auto to = [&](int step) { for (int b = 0; b < 400000 && r.tp.gstep < step; ++b) r.run(1); };
+    to(37);   // bar 3, step 6
+    ok(r.tp.pstep > 32 && r.tp.pstep < 48, "(inside bar 3)");
+    r.pj->grounds[0].bars = 1;
+    bool inside = true;
+    int last = r.tp.pstep;
+    for (int b = 0; b < 400000 && r.tp.gstep < 46; ++b) { r.run(1); inside = inside && r.tp.pstep >= last; last = r.tp.pstep; }
+    ok(inside && r.tp.pstep >= 38, "made one bar long while bar 3 plays: bar 3 plays to its end");
+    to(49);
+    ok(r.tp.pstep >= 1 && r.tp.pstep <= 3, "and the Ground wraps on that bar line");
+    to(66);
+    ok(r.tp.pstep >= 1 && r.tp.pstep <= 4, "then every bar");
+    r.pj->grounds[0].bars = 2;
+    to(82);
+    ok(r.tp.pstep >= 17 && r.tp.pstep <= 20, "made longer, it plays on into the new bar");
 }
 
 // The card on its way, which the song page names (app::rowNextCard).
@@ -237,7 +351,10 @@ static void testNextCard() {
 
 int main() {
     testOneChange();
+    testTyping();
+    testPlayLooksAhead();
     testSongLeaves();
+    testBarsUnderThePlayhead();
     testNextCard();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
