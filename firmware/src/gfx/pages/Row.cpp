@@ -75,7 +75,8 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         cv.stroke(kX + kSheetW + 12, kSheetY, kW - kSheetW - 12, kSheetH, 2, kOffText, true, 255, 4);
         t.clear();
         t.add(app::keymap::capOf(Key::Ok)).add(" adds the Ground on show");
-        cv.text(F::kMono400_16, kX + kSheetW + 12 + (kW - kSheetW - 12) / 2, kSheetY + kSheetH / 2 - 10, t.c_str(), kInk, Align::Center);
+        cv.text(F::kMono400_16, kX + kSheetW + 12 + (kW - kSheetW - 12) / 2, kSheetY + kSheetH / 2 - 26, t.c_str(), kInk, Align::Center);
+        cv.text(F::kMono400_16, kX + kSheetW + 12 + (kW - kSheetW - 12) / 2, kSheetY + kSheetH / 2 + 6, GLYPH_REC " then " GLYPH_PLAY " makes one as you play", kInk, Align::Center);
         return;
     }
     uint32_t total = 0;

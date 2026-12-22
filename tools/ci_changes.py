@@ -24,7 +24,7 @@ import hashlib, re, subprocess, sys
 DOCS = re.compile(r"^(research/|\.claude/|docs/|LICENSE)|\.md$")
 # ...except the docs the gates read: the ledger (memory ratchet, screen budgets, kernel rows) and the change manifest. They are host
 # inputs, so a ledger-only change runs T1, and merge_pr.py's stale-base rule sees main's ledger change as a host change.
-# The manual too: first_time plays its first beat.
+# The manual too: first_time plays its chapters.
 GATED = ("docs/LEDGER.md", "docs/CHANGE_MANIFEST.md", "web/manual/manual.md")
 
 

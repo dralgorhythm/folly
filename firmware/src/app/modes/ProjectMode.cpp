@@ -111,7 +111,15 @@ bool ProjectMode::apply(const Bind& bd, int d) {
             memset(s + n, 0, (size_t)(kNameLen + 1 - n));
             return true;
         }
-        case CardSlot: p_.slot_ = clampi(p_.slot_ + sg, kDemoRow, kCardSlots); return true;   // (kCardSlots: the EXPORT row)
+        case CardSlot:
+            if (p_.ps.shift) {   // from part to part of the shelf: DEMO, the new songs, yours, EXPORT
+                static constexpr int kParts[] = {kDemoRow, kNewRow, 0, kCardSlots};
+                int to = p_.slot_;
+                for (int at : kParts) if (sg > 0 ? at > p_.slot_ && to == p_.slot_ : at < p_.slot_) to = at;
+                p_.slot_ = to;
+                return true;
+            }
+            p_.slot_ = clampi(p_.slot_ + sg, kDemoRow, kCardSlots); return true;   // (kCardSlots: the EXPORT row)
         case ExportSong: p_.exportSession().setSong(clampi(exportSong() + sg, p_.project().rowLen ? kRowSong : 0, kGrounds - 1)); return true;
         case ExportKindB: p_.exportSession().setKind(clampi(p_.exportSession().kind() + sg, 0, kExportKinds - 1)); return true;
         case ClockSrc: {
