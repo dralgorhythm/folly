@@ -530,6 +530,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
             r.u8(h.arp.mode); r.u8(h.arp.rate); r.u8(h.arp.oct); r.u8(h.arp.gate);
             r.u8(h.pitch); r.u8((uint8_t)h.base); r.u8(h.range); r.u8(h.stray); r.u8(h.reach);   // H02, appended
             r.u16(h.phrase); r.u8(h.rotate); r.u8(h.rate);   // F01, appended
+            r.u8((uint8_t)h.lean);   // LEAN, appended (an older file's lanes sit on the line)
         });
     o.u8(cap::kWorldSlots);
     for (const WorldSetup& w : g.worlds)
@@ -604,6 +605,7 @@ void getGround(Cur& c, Project& pj) {
             h.pitch = (uint8_t)r.u8(h.pitch); h.base = (int8_t)r.u8((uint8_t)h.base); h.range = (uint8_t)r.u8(h.range);
             h.stray = (uint8_t)r.u8(h.stray); h.reach = (uint8_t)r.u8(h.reach);
             h.phrase = (uint16_t)r.u16(h.phrase); h.rotate = (uint8_t)r.u8(h.rotate); h.rate = (uint8_t)r.u8(h.rate);
+            h.lean = (int8_t)r.u8((uint8_t)h.lean);
         }
         r.skip();
     }

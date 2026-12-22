@@ -165,7 +165,7 @@ class Sequencer {
         int32_t handle;       // for an end
         uint32_t token;       // an effects lock: the set it belongs to
         uint8_t fx;           // 0 a note (start or end), 1 an effects lock takes hold, 2 it lets go
-        uint8_t ghost;        // a world hit: its lane step + 1, lit on the lane's ghost row when it starts; 0 none
+        uint8_t ghost;        // a world hit: its lane step + 1, lit on the lane's ghost row when it starts; 0 none. kLights: its lane leans, so its light flips now
         uint8_t side;         // a shadowed world's hit (TEMP, app/Temp.h): sideTag(); 0 an ordinary event. Decided when it is due (sidePlays)
         int8_t notch;         // a shadowed world's hit: what PRINT keeps when it sounds (tapHit's notch)
         bool start;
@@ -251,6 +251,16 @@ class Sequencer {
         if (place >= gl) { place -= gl; ++gp; }
         return len ? gp * ((gl + len - 1) / len) + place / len : 0;
     }
+    // ---- LEAN: a lane sounds `lean` ticks off where its hits fall. Everything before the queue (dice, chords, PRINT's ring, what a world hears,
+    // the trace) works on the hit's own tick; only the event's place in the queue moves.
+    // How far before its own tick lane li's hit is needed, in ticks, 0 or less: its LEAN, or an early one of a lane that follows it
+    __attribute__((always_inline)) int earliest(int li) const { return leans_ ? earliestLean(li) : 0; }
+    int earliestLean(int li) const;
+    core::TickPos leantBy(int li, core::TickPos at) const;   // how far from `at` a hit of lane li that falls there sounds (added to a place; it wraps when early)
+    __attribute__((always_inline)) void pushLeant(const Ev& e, core::TickPos at) { if (leans_) pushLeaning(e, at); else push(e); }   // `e` belongs to a hit that falls at `at`
+    void pushLeaning(const Ev& e, core::TickPos at);
+    core::TickPos noSooner(int64_t pos) const { return pos > (int64_t)line_ ? (core::TickPos)pos : line_; }   // nothing sounds before the step line being played
+    void flash(int li, uint32_t nowMs) { if (!leans_ || !head(li).lean) tp_.hitAtMs[li] = nowMs; }   // (one that leans: when it sounds, deliver)
     int scaled(int pitch) const { return scaleNote(pitch, pj_.key, pj_.scale); }   // the project scale (synth lanes only)
 
     void step(uint32_t nowMs);
@@ -268,7 +278,7 @@ class Sequencer {
     // ---- FOLLOW (L1): a lane whose SOURCE is FOLLOW plays every hit its target lane sounds, on its own sound. followers_[t]: the lanes that
     // follow lane t, a chain of FOLLOWs resolved to the lane at its end (a loop of FOLLOWs plays nothing). Worked out at each step line.
     void findFollowers(uint32_t lanes);   // lanes: a bit per FOLLOW lane
-    void echoNote(const Ev& e, int target, int raw);    // the note `e` lane `target` queued (its pitch before the scale: raw), on each follower
+    void echoNote(const Ev& e, int target, int raw, core::TickPos at);    // the note `e` lane `target` queued (its pitch before the scale: raw) for a hit that falls at `at`, on each follower
     // One hit of lane li sounds: the trace, the LED flash, PRINT's ring and the input bus, for li and each lane that follows it
     struct HitInfo {
         core::Tick t;
@@ -283,7 +293,7 @@ class Sequencer {
     // (inline: the lane's own hit stays in the step block; its followers, most lanes none, are hitFollowers)
     __attribute__((always_inline)) void hit(int li, const HitInfo& h, uint32_t nowMs) {
         probe(core::ProbeKind::Hit, h.t, li, h.origin, h.vel);
-        tp_.hitAtMs[li] = nowMs;
+        flash(li, nowMs);
         counted(li);
         if (ring_) ring_->keep(li, h.t, h.ground, h.note, h.vel, h.gate, h.step);   // what PRINT keeps (app/Print.h)
         if (heardLanes_ >> li & 1) hear(li, h.t, h.vel, h.value, h.rank, h.from);   // (a slot that follows this lane hears it once, on its tick)
@@ -417,6 +427,7 @@ class Sequencer {
     uint32_t heardEarly_ = 0, heardNow_ = 0;   // heard lanes whose next step was heard a step ahead (hearAhead); this line's
     uint64_t earlyAt_ = ~0ull;   // the block tempEarly last looked at (process() calls it once a block)
     uint64_t ghost_[kLanes] = {};
+    static constexpr uint8_t kLights = 0x80;   // in Ev::ghost, over a lane step + 1 (64 at the most)
     static_assert(cap::kMaxSteps <= 64, "a lane's ghost steps are one 64-bit row");
     HitRing* ring_ = nullptr;
     uint32_t held_ = 0;           // the lanes the ring holds (replayStep), a bit each
@@ -424,6 +435,8 @@ class Sequencer {
     uint32_t dice_ = 0;           // the step whose dice are drawn: the one being read (a step read early for its negative offset keeps its own)
     uint16_t phraseId_[kLanes] = {};   // a phrase lane's phrase, taken on its last bar line (phraseFor), and its slot in pj_.phrases (-1 none)
     int8_t phraseSlot_[kLanes] = {};
+    core::TickPos line_ = 0;      // the step line being played, or the last one that was
+    bool leans_ = false;          // some lane of the Ground leans, at the last step line (hardly ever: one test where it matters)
     uint16_t early_ = 0;          // a bit per lane: its next step started before its line, in the step before, so its line skips it
     uint16_t followers_[kLanes] = {};   // FOLLOW: a bit per lane following lane i (findFollowers)
     uint32_t followLanes_ = 0;   // the lanes whose SOURCE was FOLLOW at the last step line (none: followers_ is all clear)

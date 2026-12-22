@@ -4,6 +4,7 @@
 //   ctest --test-dir tests/build -R steps
 #include <stdio.h>
 
+#include <algorithm>
 #include <cmath>
 
 #include <map>
@@ -365,6 +366,162 @@ void queueTests() {
     CHECK(r.sink.heldRefs() == 0, "every refused or evicted start let its locks go (%d held)", r.sink.heldRefs());
 }
 
+// LEAN: a lane sounds a set part of a step early or late. Only the moment it sounds moves: the hits' own ticks, dice and chords, what PRINT keeps
+// and what a world hears stay as they were. One Ground with every way a lane gets its hits, played straight and then with a lean on each lane.
+constexpr int kLeanLanes = 9;
+constexpr uint16_t kLeanPhrase = 900;
+void leanGround(app::Project& pj) {
+    blank(pj);
+    pj.bpm = 120;
+    pj.swing = 0;
+    app::Ground& g = pj.grounds[0];
+    g.rest = app::EN_PEAK;
+    for (int l = 0; l < app::kLanes; ++l) {
+        g.lanes[l].len = 16;
+        g.lanes[l].energy = 0;
+        if (pj.sounds[l].engine == core::unit::Sampler) pj.sounds[l].engine = core::unit::Fm;
+    }
+    for (int i = 0; i < 16; i += 2) on(g, 0, i);                       // steps, one early, one late, one by chance
+    app::stepAt(g, 0, 4).micro = app::lim::kMicro.lo;                   // (NUDGE and LEAN add up: a whole step at the most, and the lane keeps its feel)
+    app::stepAt(g, 0, 6).micro = app::lim::kMicro.hi;
+    app::stepAt(g, 0, 10).prob = 50;
+    for (int i = 0; i < 16; i += 4) on(g, 1, i);                       // a chord, and a step of three hits
+    app::setLock(g, app::stepPos(1, 4), app::lockKeyOfStep(app::LS_CHORD), 1);
+    app::stepAt(g, 1, 8).energy = app::packEnergy(0, cap::kRanks - 1, 3);
+    app::Phrase ph{};
+    ph.id = kLeanPhrase;
+    snprintf(ph.name, sizeof(ph.name), "LEANT");
+    ph.len = 16;
+    for (int i = 0; i < 16; ++i) { ph.steps[i] = app::stepAt(g, 5, 0); ph.steps[i].flags = i % 3 ? 0 : app::kStepOn; ph.steps[i].vel = 100; ph.steps[i].prob = 100; }
+    app::keepPhrase(pj, ph);
+    g.lanes[2].source = app::SRC_PHRASE; g.lanes[2].phrase = kLeanPhrase;
+    play::setWorld(g, 0, core::unit::Fireflies);
+    play::tap(g, 3, 0, 0);                                             // a world's hits
+    play::tap(g, 4, 0, 1, app::COMB_BOTH); on(g, 4, 6);                // and steps besides
+    g.lanes[5].source = app::SRC_FOLLOW; g.lanes[5].follow = 0;        // echoes of steps, of a phrase through a chain, of a world
+    g.lanes[6].source = app::SRC_FOLLOW; g.lanes[6].follow = 7;
+    g.lanes[7].source = app::SRC_FOLLOW; g.lanes[7].follow = 2;
+    g.lanes[8].source = app::SRC_FOLLOW; g.lanes[8].follow = 3;
+}
+struct Sounded {
+    uint32_t tick;
+    int pitch, vel;
+    uint64_t at;
+};
+std::vector<Sounded> sounded(const Run& r, int lane) {
+    std::vector<Sounded> v;
+    for (size_t i = 0; i < r.sink.hits.size(); ++i) {
+        const Hit& h = r.sink.hits[i];
+        if (h.lane == lane && h.tick < r.limit) v.push_back({h.tick, h.pitch, h.vel, r.sink.starts[i]});
+    }
+    std::stable_sort(v.begin(), v.end(), [](const Sounded& a, const Sounded& b) { return std::tie(a.tick, a.pitch) < std::tie(b.tick, b.pitch); });
+    return v;
+}
+constexpr double kLeanTick = kRate * 60.0 / 120 / 4 / kStep;   // samples a tick at 120 BPM
+
+void leanTests() {
+    CHECK(app::lim::kLean.lo == -kStep / 2 && app::lim::kLean.hi == kStep / 2, "half a step each way");
+    Run plain(leanGround);
+    plain.play(4);
+    // late and early, each lane alone (so an echo keeps its own feel while the lane it echoes stays put, and the other way about), and all at once
+    for (int only = -1; only < kLeanLanes; ++only) for (const int lean : {-12, -5, 1, 12}) {
+        Run r([&](app::Project& pj) { leanGround(pj); for (int l = 0; l < kLeanLanes; ++l) if (only < 0 || l == only) pj.grounds[0].lanes[l].lean = (int8_t)lean; });
+        r.play(4);
+        CHECK(!r.sink.backwards, "lean %d on %d: nothing is delivered back in time", lean, only);
+        for (int l = 0; l < kLeanLanes; ++l) {
+            const std::vector<Sounded> a = sounded(plain, l), b = sounded(r, l);
+            CHECK(a.size() == b.size() && a.size() > 6, "lean %d on %d, lane %d: every hit still plays (%zu, %zu)", lean, only, l, a.size(), b.size());
+            if (a.size() != b.size()) continue;
+            const double want = only < 0 || l == only ? lean * kLeanTick : 0;
+            const double near = l == 3 || l == 4 || l == 8 ? 32 : 1.5;   // (a world's hit sounds within the block its tick is worked out in, with or without a lean)
+            for (size_t i = 0; i < a.size(); ++i) {
+                CHECK(a[i].tick == b[i].tick && a[i].pitch == b[i].pitch && a[i].vel == b[i].vel, "lean %d on %d, lane %d: hit %zu is the same hit", lean, only, l, i);
+                const double moved = (double)b[i].at - (double)a[i].at;
+                const bool first = lean < 0 && a[i].tick < (uint32_t)kStep;   // nothing sounds before PLAY: the first step's hits come as early as they can
+                CHECK(first ? moved <= near && moved >= want - near : fabs(moved - want) <= near, "lean %d on %d, lane %d, tick %u: moved %.1f samples, not %.1f", lean, only, l, a[i].tick, moved, want);
+            }
+        }
+        // the trace, which is what the picture, PRINT and the hit lists read, is the straight one's
+        auto trace = [](const Run& x) {
+            std::multiset<std::tuple<uint32_t, int, int, int>> t;
+            for (const core::ProbeEvent& e : x.sink.probes) if (e.kind == core::ProbeKind::Hit && e.tick < x.limit) t.insert({e.tick, e.a, e.b, e.c});
+            return t;
+        };
+        CHECK(trace(plain) == trace(r), "lean %d on %d: the hits as traced do not move", lean, only);
+    }
+    // turned while it plays: no hit is lost or played twice
+    {
+        Run r(leanGround);
+        r.play(4, 32, [&](int bar) { for (int l = 0; l < kLeanLanes; ++l) r.pj->grounds[0].lanes[l].lean = (int8_t)(bar == 1 ? -9 : bar == 2 ? 8 : 0); });
+        CHECK(!r.sink.backwards, "turned while it plays: in order");
+        for (int l : {0, 1, 2}) CHECK(sounded(r, l).size() == sounded(plain, l).size(), "turned while it plays, lane %d: %zu hits, not %zu", l, sounded(r, l).size(), sounded(plain, l).size());
+    }
+    // the light flips as the lane sounds
+    for (const int lean : {0, 12, -12}) {
+        Run r([&](app::Project& pj) { blank(pj); pj.bpm = 120; pj.swing = 0; pj.grounds[0].lanes[0].len = 16; on(pj.grounds[0], 0, 8); pj.grounds[0].lanes[0].lean = (int8_t)lean; });
+        r.play(1);
+        const double ms = r.sink.starts.empty() ? -1 : r.sink.starts[0] * 1000.0 / kRate;
+        CHECK(ms > 0 && fabs((double)r.tp.hitAtMs[0] - ms) <= 3, "lean %d: lit at %u ms, sounds at %.1f", lean, r.tp.hitAtMs[0], ms);
+    }
+}
+
+// A tap recorded on a lane that leans plays back where the finger was
+void leanRecTests() {
+    for (const int lean : {-12, -4, 0, 7, 12}) for (const int tick : {4 * kStep - 9, 4 * kStep, 4 * kStep + 8}) {
+        auto build = [&](app::Project& pj) { blank(pj); pj.bpm = 120; pj.swing = 0; pj.grounds[0].lanes[0].len = 16; pj.grounds[0].lanes[0].lean = (int8_t)lean; };
+        const uint64_t tap = (uint64_t)(tick * kLeanTick + 0.5);
+        Run t(build);
+        t.tp.playing = 1;
+        t.tp.playGen = t.tp.playGen + 1;
+        for (uint64_t f = 0; f < tap + 4096; f += 32) {
+            if (tap / 32 * 32 == f) { app::LiveHit h{}; h.lane = 0; h.vel = 100; h.frame = (uint16_t)(tap - f); h.rec = 1; t.tp.live.push(h); }
+            t.sink.now = f;
+            t.seq->process(32, (uint32_t)(f * 1000 / kRate));
+        }
+        app::RecHit got;
+        const bool any = t.tp.recorded.pop(got);
+        CHECK(any, "lean %d, tick %d: the tap is recorded", lean, tick);
+        if (!any) continue;
+        Run back([&](app::Project& pj) { build(pj); on(pj.grounds[0], 0, got.place % 16); app::stepAt(pj.grounds[0], 0, got.place % 16).micro = got.micro; });
+        back.play(1);
+        CHECK(back.sink.starts.size() == 1 && fabs((double)back.sink.starts[0] - (double)tap) <= kLeanTick, "lean %d: tapped at %llu, plays at %llu", lean, (unsigned long long)tap,
+              (unsigned long long)(back.sink.starts.empty() ? 0 : back.sink.starts[0]));
+    }
+}
+
+// A sampler loop in SYNC leans late; its slices are not known a step ahead, so an early lean leaves it where it is
+void leanSyncTests() {
+    auto build = [](app::Project& pj, int lean) {
+        blank(pj);
+        pj.bpm = 120;
+        pj.swing = 0;
+        app::Sound& so = pj.sounds[0];
+        so.engine = core::unit::Sampler;
+        so.params[0] = 0;
+        int16_t* slc = &so.params[app::lanePageIndex(app::PG_SLC) * app::kParamsPerPage];
+        slc[app::SLC_MODE] = app::SLICE_SYNC;
+        app::SliceMap& m = *app::sliceMapFor(pj, 0);
+        m.sample = 0;
+        m.count = 4;
+        m.frames = 4000;
+        for (int k = 0; k < 4; ++k) { m.s[k].start = (uint32_t)k * 1000; m.s[k].flags = 0; }
+        pj.grounds[0].lanes[0].len = 16;
+        pj.grounds[0].lanes[0].lean = (int8_t)lean;
+    };
+    Run plain([&](app::Project& pj) { build(pj, 0); });
+    plain.play(4);
+    const std::vector<Sounded> a = sounded(plain, 0);
+    CHECK(a.size() >= 4, "the loop plays its slices (%zu)", a.size());
+    for (const int lean : {-12, 12}) {
+        Run r([&](app::Project& pj) { build(pj, lean); });
+        r.play(4);
+        const std::vector<Sounded> b = sounded(r, 0);
+        CHECK(a.size() == b.size(), "SYNC, lean %d: %zu slices, not %zu", lean, b.size(), a.size());
+        const double want = lean > 0 ? lean * kLeanTick : 0;
+        for (size_t i = 0; i < a.size() && i < b.size(); ++i) CHECK(fabs((double)b[i].at - (double)a[i].at - want) <= 1.5, "SYNC, lean %d: slice %zu moved %.1f", lean, i, (double)b[i].at - (double)a[i].at);
+    }
+}
+
 }  // namespace
 
 // Per-Ground tempo and swing (L1): the playing Ground's own BPM sets the step length, a Ground that follows the project plays at the project's,
@@ -488,6 +645,9 @@ int main() {
     tempoTests();
     tempoKnobTests();
     aheadTests();
+    leanTests();
+    leanRecTests();
+    leanSyncTests();
     printf("%s\n", fails ? "FAILED" : "steps ok");
     return fails ? 1 : 0;
 }
