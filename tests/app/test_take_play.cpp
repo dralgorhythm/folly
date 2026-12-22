@@ -158,16 +158,16 @@ void takerig::testUndoWhileRecording() {
         const auto drums = [](const Rig& q, long from) {
             std::string v;
             for (const Heard::Hit& h : q.sink.hits)
-                if (h.tick >= from && h.tick < 48 * cap::kTicksPerStep && CardTable::drumLane(*q.pj, q.pj->grounds[0], -1 & kSelLane, h.lane)) v += std::to_string(h.tick) + "/" + std::to_string(h.lane) + " ";
+                if (h.tick >= from && h.tick < 48 * cap::kTicksPerStep && CardTable::drumLane(*q.pj, q.pj->grounds[0], kSelLane, h.lane)) v += std::to_string(h.tick) + "/" + std::to_string(h.lane) + " ";
             return v;
         };
         r.to(16);
         int on = 0, off = 0;   // the drum hits of steps 5 to 15, by whether the new phrase has one there
         for (const Heard::Hit& h : r.sink.hits) {
-            const int step = (int)(h.tick / cap::kTicksPerStep);   // (a roll's later strokes too)
+            const int step = (int)(h.tick / cap::kTicksPerStep), next = (int)((h.tick + cap::kTicksPerStep / 4) / cap::kTicksPerStep);   // (a hit may start before its line)
             if (step < 5 || step > 15 || !CardTable::drumLane(*r.pj, r.pj->grounds[0], r.ui->sel(), h.lane)) continue;
             const Phrase* p = phraseAt(*r.pj, r.pj->grounds[0].lanes[h.lane].phrase);
-            (p && p->steps[step % p->len].flags & kStepOn ? on : off)++;
+            (p && (p->steps[step % p->len].flags | p->steps[next % p->len].flags) & kStepOn ? on : off)++;
         }
         ok(r.tp.cards.any() && on > 4 && !off, "the new drums play before the next bar line: " + std::to_string(on) + " hits of theirs, " + std::to_string(off) + " not");
         r.to(50); r.stop();
