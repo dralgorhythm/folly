@@ -61,7 +61,7 @@ void prepare(Rig& r, int lane, bool playing) {
     makeDemo(*r.pj);
     handDeal(r);
     r.sv.saveSlot(0, *r.pj);
-    r.ui->startedOn({(int16_t)0, 0, false});
+    r.ui->startedOn({(int16_t)0, false});
     if (lane == OnPhrase) phraseLane(r, 1);
     int at = 0;
     if (lane == Sampler) for (int i = 0; i < kLanes; ++i) if (r.ui->isSamplerPart(i)) at = i;

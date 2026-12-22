@@ -72,7 +72,7 @@ Each lane key glows in its lane's colour. The bar on the left of the panel is th
 
 {{shot:play_demo|Home. Ten lanes, the hits they play, and eight knobs.}}
 
-1. Switch on and wait for the word to light up. The first time, a demo is loaded: it is the factory song `F1 DEMO`.
+1. Switch on and wait for the word to light up. The first time, a demo is loaded: it is the song `DEMO`, the first on the shelf.
 2. Press {{key:PLAY}}.
 3. Tap the lane keys. Each one plays its sound and picks its lane.
 4. Hold {{key:FILL}} for a bar and let go. The band lifts, and lands on the one.
@@ -80,12 +80,12 @@ Each lane key glows in its lane's colour. The bar on the left of the panel is th
 6. Press {{key:FACE ON}}. The next part of the song waits for this one to end, then takes over.
 7. Press {{key:WORLD}} to see what is playing. Turn anything.
 
-You cannot break it. To start again, open {{key:PROJECTS}} and load `F1` once more. If you hold {{key:SHIFT}} while you switch on, you always get the demo.
+You cannot break it. To start again, open {{key:PROJECTS}} and load `DEMO` once more. If you hold {{key:SHIFT}} while you switch on, you always get the demo.
 
 ## first | Make a first beat
 
-1. Open {{key:PROJECTS}}. Turn {{knob:PROJECTS/ROW}} all the way left, to `NEW`.
-2. Turn {{knob:PROJECTS/STARTER}}. Each Starter is a small beginning, with a kit and an idea. Pick one and press {{key:OK}}. Bare Bones is the plainest: a kick, a snare and a hat.
+1. Open {{key:PROJECTS}}. Turn {{knob:PROJECTS/ROW}} to one of the new songs, `NEW 1` and on.
+2. Each is a Starter: a small beginning, with a kit, an idea and a few cards. Pick one and press {{key:OK}}. Bare Bones is the plainest: a kick, a snare and a hat.
 3. Press {{key:PLAY}}. Folly takes you home.
 4. Tap a lane key to pick a drum, then press {{key:STEP}}. The lane keys are now steps 1 to 8. Tap them on and off. 9 and 10 turn the page.
 5. Press {{key:HOME}}, pick another lane, press {{key:STEP}} again and turn {{knob:STEP/HITS}}. The lane gets that many hits, spread evenly.
@@ -97,7 +97,7 @@ You cannot break it. To start again, open {{key:PROJECTS}} and load `F1` once mo
 
 Folly keeps what you are doing. When nothing plays and your hands are still, it writes the song to the card, and it is there when you switch on again. Stop the music before you pull the plug: it does not write while it plays.
 
-To put a song on the shelf, open {{key:PROJECTS}} and hold {{key:SHIFT}} while you press {{key:OK}}. From `NEW` or a factory song it goes into the first empty slot.
+To put a song on the shelf, open {{key:PROJECTS}} and hold {{key:SHIFT}} while you press {{key:OK}}. From `DEMO` or a new song it goes into the first empty slot.
 
 {{ref:projects}} has the rest.
 
@@ -412,9 +412,9 @@ The demo comes with a hand of cards. The page that will let you deal your own, {
 
 ## projects | Your songs
 
-{{shot:project|The shelf. NEW is at the left, your own songs are at the right.}}
+{{shot:project|The shelf. The demo and the new songs are at the left, your own songs are at the right.}}
 
-{{key:PROJECTS}} is a shelf of tapes: `NEW`, {{word:factory songs}} factory songs, and room for {{n:song slots}} of yours.
+{{key:PROJECTS}} is a shelf of tapes: `DEMO`, a new song from each of the {{word:starters}} Starters, and room for {{n:song slots}} of yours.
 
 {{knobs:PROJECTS}}
 
@@ -479,7 +479,7 @@ A message at the bottom of the screen that stays there is waiting for you. It go
 ## cards | Starters and cards
 
 ### Starters
-Deal one from `NEW` on {{key:PROJECTS}}.
+Each is a new song on {{key:PROJECTS}}, with its own kit and cards.
 {{cards:Starter}}
 
 ### Dares

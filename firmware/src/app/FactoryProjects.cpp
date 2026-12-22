@@ -15,6 +15,7 @@
 #include "app/FactoryPrism.h"
 #include "app/Model.h"
 #include "app/Params.h"
+#include "app/Starters.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 
@@ -213,186 +214,6 @@ void bootProject(Project& pj, bool hits) {
     refreshIdle(pj);
 }
 
-// ---- TECHNO: F minor at 132. One acid line, one chord stab, the rest drums, and all the movement in locks.
-void technoAcid(Ground& g, int lane, int lowest, int highest) {
-    static const int8_t kNotes[] = {0, 0, 12, 0, 3, 0, -2, 0, 12, 0, 7, 3};
-    g.lanes[lane].root = 41;
-    gate(g, lane, 14);
-    rhythm(g, lane, "X.xxX.xxX.xxX.xx", kNotes);
-    int k = 0;
-    for (int i = 0; i < g.lanes[lane].len; ++i) {    // the filter opens over the bar, and shuts on the last hits
-        if (!stepOn(stepAt(g, lane, i))) continue;
-        const int up = i < 12 ? i : 2 * (15 - i);
-        synthLock(g, lane, i, cat(PG_FLT1, 1), lowest + (highest - lowest) * up / 12);
-        if (++k % 4 == 0) synthLock(g, lane, i, cat(PG_FLT1, 2), 118);   // and every fourth hit screams
-    }
-    send(g, lane, 10, DELAY, 90);                    // one note thrown into the delay
-}
-
-void technoStab(Ground& g, int lane, bool open) {
-    g.lanes[lane].root = 53;
-    gate(g, lane, 10);
-    rhythm(g, lane, "x..x..x.........");
-    for (const int i : {0, 3, 6}) chord(g, lane, i, kChordMin);
-    synthLock(g, lane, 0, cat(PG_FLT1, 1), open ? 74 : 58);
-    synthLock(g, lane, 3, cat(PG_FLT1, 1), open ? 88 : 66);
-    synthLock(g, lane, 6, cat(PG_FLT1, 1), open ? 104 : 76);
-    send(g, lane, 6, REVERB, 90);                    // the last one rings out
-    synthLock(g, lane, 6, cat(PG_AMP, 1), 62);
-}
-
-void technoHats(Ground& g, int lane, bool open) {
-    rhythm(g, lane, "oxooXxoooxooXxoo");
-    for (int i = 0; i < cap::kStepsPerBar; ++i) lock(g, lane, i, smp(PG_SAMP, 1), 18 + (i % 4) * 14);   // tight to loose over each beat
-    if (!open) return;
-    for (const int i : {6, 14}) {
-        lock(g, lane, i, smp(PG_SMP, 0), HAT_OPEN);  // the closed hat's lane plays the open one here
-        lock(g, lane, i, smp(PG_SMP, 7), 90);
-    }
-}
-
-void technoRim(Ground& g, int lane) {
-    rhythm(g, lane, "..x..x....x..x.x");
-    static const struct { int step, pitch; } kTune[] = {{2, 0}, {5, 3}, {10, -2}, {13, 7}, {15, 12}};
-    for (const auto& t : kTune) lock(g, lane, t.step, smp(PG_SMP, 4), t.pitch);
-    send(g, lane, 13, DELAY, 100);
-}
-
-void makeTechno(Project& pj) {
-    makeNewProject(pj);
-    strcpy(pj.name, "TECHNO");
-    pj.bpm = 132;
-    pj.swing = 0;
-
-    Patch acid = synth(fp::F2_TECHNO_L1, 2);
-    acid.send[DELAY] = 18;
-    Patch stab = synth(fp::F2_TECHNO_L4, 1);
-    stab.send[DELAY] = 52;
-    stab.send[REVERB] = 90;   // (34 on the HALL: the PLATE's shorter tail needs more send for the same level, Jordan 2026-12-20)
-    Patch kit = drums();
-    kit.send[REVERB] = 50;
-    put(pj, 0, acid, 1, -21);              // -2.1 dB
-    put(pj, {3, 4, 5, 6}, stab, 1, -102);  // -10.2 dB: lane 4 plays the stab; 5 to 7 hold silent copies of it
-    put(pj, {1, 2, 7, 8, 9}, kit, 2, kDb100);
-    sampled(pj, 1, RIM, 78);
-    sampled(pj, 2, SWEEP, 70);
-    sampled(pj, 7, KICK_PUNCH, 120);
-    sampled(pj, 8, CLAP, 96);
-    sampled(pj, 9, HAT_CLOSED, 88, true);
-    pj.fx.delay[1] = 92;             // a dotted eighth
-    pj.fx.delay[2] = 62;
-
-    for (int i = 0; i < 4; ++i) {
-        Ground& g = pj.grounds[i];
-        const bool lastBars = i == 3;
-        for (const int l : {1, 2, 7, 8, 9}) drumLane(g, l);
-        rhythm(g, 7, lastBars ? "x...x...x...x.oo" : "x...x...x...x...");
-        lock(g, 7, 12, smp(PG_SMP, 4), lastBars ? -5 : 0);
-        if (lastBars) { lock(g, 7, 14, smp(PG_SMP, 4), 3); lock(g, 7, 15, smp(PG_SMP, 4), 7); }
-        rhythm(g, 8, "....x.......x...");
-        send(g, 8, 12, REVERB, 115);
-        technoHats(g, 9, i > 0);
-        if (i > 0) technoRim(g, 1);
-        if (lastBars) rhythm(g, 2, "x...............");
-        if (i > 0) technoAcid(g, 0, i == 1 ? 28 : 34, i == 1 ? 58 : 96);
-        if (i > 1) technoStab(g, 3, i == 3);
-        fitBars(g);
-    }
-    refreshIdle(pj);
-}
-
-// ---- MASCHINE: A minor at 124, straight as a ruler. A sequenced bass, a clean lead, bleeps and pitched percussion; the bleeps are a copy of the lead's sound,
-// turned into something else by nothing but locks.
-void maschineBass(Ground& g, int lane, bool open) {
-    static const int8_t kNotes[] = {0, 0, 12, 0, -5, -2, 0, 3};
-    g.lanes[lane].root = 33;
-    gate(g, lane, 16);
-    rhythm(g, lane, "x.x.x.x.x.x.x.x.", kNotes);
-    for (int i = 0; i < cap::kStepsPerBar / 2; ++i) synthLock(g, lane, i * 2, cat(PG_FLT1, 1), (open ? 56 : 42) + (i % 4) * (open ? 12 : 6));   // stepping up, like a hand on a sequencer's knob
-}
-
-void maschineLead(Ground& g, int lane) {
-    static const int8_t kNotes[] = {0, 3, 5, 7, 12, 10, 7, 5, 3, 5};
-    g.lanes[lane].root = 57;
-    gate(g, lane, 70);
-    rhythm(g, lane, "x...x.x.x...x...x...x.x.x...x.x.");
-    int k = 0;
-    for (int i = 0; i < g.lanes[lane].len; ++i) if (stepOn(stepAt(g, lane, i))) { stepAt(g, lane, i).note = kNotes[k < 10 ? k : 9]; ++k; }
-    synthLock(g, lane, 8, cat(PG_OSC1, 2), 96);           // the same oscillator, hollow
-    synthLock(g, lane, 16, cat(PG_OSC1, 3), 1);           // an octave up, for one note
-    synthLock(g, lane, 16, cat(PG_AMP, 1), 90);
-    synthLock(g, lane, 24, cat(PG_OSC1, 2), 96);
-    send(g, lane, 30, DELAY, 110);                   // and the last one walks off into the delay
-}
-
-void maschineBleeps(Ground& g, int lane) {
-    static const int8_t kNotes[] = {0, 7, 12, 3, 7, 0, 12, 10, 7, 3};
-    g.lanes[lane].root = 81;
-    gate(g, lane, 6);
-    rhythm(g, lane, "x.xxx.x.x.xxx.x.", kNotes);
-    bool left = true;
-    int k = 0;
-    for (int i = 0; i < g.lanes[lane].len; ++i) {
-        if (!stepOn(stepAt(g, lane, i))) continue;
-        synthLock(g, lane, i, cat(PG_AMP, 1), 12);        // short, where the lead is long
-        synthLock(g, lane, i, cat(PG_AMP, 2), 0);
-        synthLock(g, lane, i, cat(PG_AMP, 3), 8);
-        synthLock(g, lane, i, cat(PG_AMP, 6), left ? 28 : 100);   // left, right, left
-        synthLock(g, lane, i, cat(PG_FLT1, 1), 62 + (k % 5) * 12);
-        left = !left;
-        ++k;
-    }
-}
-
-void maschineConga(Ground& g, int lane) {
-    rhythm(g, lane, "x.x.xx.xx.x.x.x.");
-    static const struct { int step, pitch; } kTune[] = {{0, -5}, {2, -5}, {4, 0}, {5, 0}, {7, 3}, {8, 3}, {10, 7}, {12, 10}, {14, 12}};
-    for (const auto& t : kTune) lock(g, lane, t.step, smp(PG_SMP, 4), t.pitch);   // a drum that plays the tune
-}
-
-void makeMaschine(Project& pj) {
-    makeNewProject(pj);
-    strcpy(pj.name, "MASCHINE");
-    pj.bpm = 124;
-    pj.swing = 0;
-
-    Patch bass = synth(fp::F3_MASCHINE_L1, 2);
-    Patch lead = synth(fp::F3_MASCHINE_L4, 1);
-    lead.send[DELAY] = 44;
-    lead.send[REVERB] = 18;
-    put(pj, 0, bass, 1, -27);              // -2.7 dB
-    put(pj, {3, 4, 5, 6}, lead, 1, -152);  // -15.2 dB: lane 4 the lead, lane 5 the bleeps, 6 and 7 silent copies
-    put(pj, {1, 2, 7, 8, 9}, drums(), 2, kDb100);
-    sampled(pj, 1, RIM, 74);
-    sampled(pj, 2, CONGA, 96);
-    sampled(pj, 7, KICK_808, 120);
-    sampled(pj, 8, SNARE, 92);
-    sampled(pj, 9, HAT_CLOSED, 84, true);
-    pj.fx.delay[1] = 94;             // a dotted eighth
-    pj.fx.delay[2] = 54;
-
-    for (int i = 0; i < 4; ++i) {
-        Ground& g = pj.grounds[i];
-        const bool fill = i == 3;
-        for (const int l : {1, 2, 7, 8, 9}) drumLane(g, l);
-        rhythm(g, 7, fill ? "x.......x......." : "x.....x...x.....");
-        rhythm(g, 8, "....x.......x...");
-        lock(g, 8, 12, smp(PG_SMP, 4), -3);
-        rhythm(g, 9, "x.o.x.o.x.o.x.o.");
-        for (int k = 0; k < cap::kStepsPerBar / 2; ++k) lock(g, 9, k * 2, smp(PG_SAMP, 1), k % 2 ? 16 : 30);
-        rhythm(g, 1, "...x..x....x..x.");
-        for (const int k : {3, 11}) lock(g, 1, k, smp(PG_SMP, 4), k == 3 ? 0 : 5);
-        send(g, 1, 14, DELAY, 80);
-        if (fill) maschineConga(g, 2);
-
-        maschineBass(g, 0, i > 1);
-        if (i > 0) maschineBleeps(g, 4);
-        if (i == 2 || i == 3) maschineLead(g, 3);
-        fitBars(g);
-    }
-    refreshIdle(pj);
-}
-
 // ---- DEMO V0: A minor at 116, the performable demo set as far as the model before the cutover could play it (research/demo-plan.md section 3). Four
 // two-bar Grounds: an opening, a build, a peak and a break with no kick, played OPEN 4, BUILD 4, PEAK 4, BREAK 2, PEAK 2 passes, so a scripted
 // play-through (tests/demo/demo_v0.script) has an arc to judge. The hats and percussion are Euclid lanes, so FILL has something to lift. D02's set
@@ -469,8 +290,6 @@ void demoV0(Project& pj) {
     refreshIdle(pj);
 }
 
-const char* const kFactoryNames[kFactoryProjects] = {"DEMO", "TECHNO", "MASCHINE"};
-
 }  // namespace
 
 void makeDefaultProject(Project& pj) { bootProject(pj, true); }
@@ -534,14 +353,15 @@ void makeVoiceStressProject(Project& pj) {
     refreshIdle(pj);
 }
 
-const char* factoryProjectName(int i) { return kFactoryNames[i]; }
+static_assert(kStarterCount == cap::kStarters, "a row on PROJECTS for every Starter");
+const char* factoryProjectName(int i) { return i == 0 ? "DEMO" : kStarters[i - 1].name; }
 
 void makeFactoryProject(int i, Project& pj) {
-    switch (i) {
-        case 1: makeTechno(pj); break;
-        case 2: makeMaschine(pj); break;
-        default: makeDefaultProject(pj); strcpy(pj.name, kFactoryNames[0]); break;
-    }
+    if (i == 0) { makeDemo(pj); return; }
+    makeNewProject(pj);
+    dealStarter(pj, kStarters[i - 1].card, 0, true);
+    memset(pj.name, 0, sizeof pj.name);
+    strcpy(pj.name, kStarters[i - 1].name);   // the song is called after its Starter until it is renamed (a saved copy keeps it)
 }
 
 void makeDemoV0(Project& pj) { demoV0(pj); }

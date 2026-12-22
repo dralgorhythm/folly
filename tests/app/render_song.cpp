@@ -1,7 +1,7 @@
 // Plays a project through the whole instrument on the host (the sequencer, the CATHODE parts, the sampler, the mix) and writes a
 // 16-bit stereo WAV. Prints the level, the voices each part used, and how long a 32-sample block took to render here.
 //   render_song <out.wav> [seconds] [solo part 0..2] [project.dbp]
-// FACTORY=n plays factory project n; STARTER=n deals Starter card n onto a new project (app/Starters.h); KEY and SCALE (0..11, a kScales
+// FACTORY=n plays PROJECTS' row n (0 DEMO, then a new song from each Starter); STARTER=n deals Starter card n onto a new project (app/Starters.h); KEY and SCALE (0..11, a kScales
 // index) set the project's key first, as a Starter leaves it (H06 gives each its own).
 #include <math.h>
 #include <stdio.h>
