@@ -64,6 +64,10 @@ inline constexpr CardDef kDeck[] = {   // (inline: one copy in the image, howeve
     {61, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Night Shift", "The last machine never got the memo.", "Loom on A, Traffic on B, a rumbling kick. 134 BPM, straight."},
     {62, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Platform Two", "Mind the gap. It minds you back.", "Traffic on A for wood, Fireflies on B for hats. 130 BPM."},
     {63, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Sunday Radio", "Somebody else's record. Your spoon.", "Tombola on A for crackle, Constellation on B. 86 BPM, swung."},
+    {64, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Mirror Ball", "Everybody is someone else for a song.", "Four on the floor, slapped bass, Fireflies on A. 120 BPM."},
+    {65, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Fire Exit", "Prop it open. Let the noise out.", "Cowbell, growling bass, Loom on A for tambourine. 128 BPM."},
+    {66, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Couples Only", "Slow enough to hold on. Not that slow.", "Late bass, worn keys, Constellation on A. 104 BPM, swung."},
+    {67, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Blown Fuse", "It was loud. Then it was dark. Then loud.", "Distorted slap bass, fuzz organ, Traffic on A. 122 BPM."},
 };
 // Every card's effects in deck order (a row's fx0 is its first): no card pays for effect slots it leaves empty.
 inline constexpr CardFx kDeckFx[] = {
@@ -123,4 +127,4 @@ inline constexpr CardFx kDeckFx[] = {
     {CardDo::NewDrums, CardTarget::None, 0, 0, 0, 0},
 };
 // The deck keys ("M01"), for cardId at compile time: a build that only names cards in constant expressions stores none.
-constexpr const char* kDeckKeys[] = {"S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11", "S12", "D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "D11", "D12", "M01", "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13", "M14", "M15", "M16", "M17", "D13", "M18", "M19", "M20", "M21", "M22", "M23", "M24", "M25", "M26", "M27", "M28", "M29", "S13", "M30", "S14", "S15", "S16", "S17", "S18", "S19", "S20"};
+constexpr const char* kDeckKeys[] = {"S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11", "S12", "D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "D11", "D12", "M01", "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13", "M14", "M15", "M16", "M17", "D13", "M18", "M19", "M20", "M21", "M22", "M23", "M24", "M25", "M26", "M27", "M28", "M29", "S13", "M30", "S14", "S15", "S16", "S17", "S18", "S19", "S20", "S21", "S22", "S23", "S24"};
