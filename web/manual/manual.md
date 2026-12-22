@@ -129,6 +129,9 @@ A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all t
 
 {{knobs:STEP/STEPS}}
 
+### Play it in
+While the song plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all, and stays when the bar comes round. Press {{key:REC}} again to stop recording; {{key:STOP}} ends it too. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want. It writes on lanes that play their own steps: one that plays a world or a phrase says so instead.
+
 ### One step at a time
 **Hold** a step and turn a knob, and only that step changes. This works for {{knob:STEP/VELOCITY}} and {{knob:STEP/PROB}}, and for the sound too:
 
@@ -319,13 +322,13 @@ On `SAMPLE`, turn {{knob:SAMPLER/PLAY}} to `LOOP`, and set {{knob:SAMPLER/START}
 
 {{shot:rec|A take under way.}}
 
-Plug something into LINE IN and press {{key:REC}}.
+Plug something into LINE IN, hold {{key:SHIFT}} and press {{key:REC}}.
 
 {{screen:REC|Recording}}
 
 {{key:REC}} starts the take, and stops it. {{key:OK}} keeps it: it goes to the card, in `Sample/REC`, and onto the lane if that is a sampler lane.
 
-{{key:REC}} has a second life. **Hold** it and play the lane keys, and what you play is written into the steps, timing and all. Press {{key:PLAY}} while you hold it and recording stays on until you press {{key:REC}} again.
+That is the recorder for sound. {{key:REC}} on its own records your playing: see {{ref:step}}.
 
 ## colour | Colour
 

@@ -527,6 +527,7 @@ void Ui::start() {
 }
 
 void Ui::stop() {
+    if (tp_.playing) recLatched_ = false;   // (a take ends with the run)
     tp_.playing = 0;
     tp_.gstep = -1;
     tp_.pstep = 0;
@@ -567,7 +568,9 @@ void Ui::keyDown(Key k) {
             temp_.press(); say(Toast::Temp); dirty(); return;   // TEMP (design L12): held, the knobs' turns go home when it is let go
         case Key::Rec:
             if (ps.mode == Mode::Record) { recordMode_.key(k); return; }
-            // design L9: held, REC writes what the lane keys play; REC + PLAY latches it; a tap with nothing played opens the recorder (keyUp)
+            // design L9: REC records the beat. Held, for as long as it is held; tapped (or with PLAY), until it is tapped again or the song stops;
+            // tapped while stopped, it waits for PLAY. The audio recorder is SHIFT + REC.
+            if (ps.shift) { recLatched_ = false; openRecorder(); return; }
             if (recLatched_) { recLatched_ = false; say(Toast::RecOff); dirty(); return; }
             recHeld_ = true;
             recUsed_ = false;
@@ -605,7 +608,10 @@ void Ui::keyUp(Key k) {
     if (k == Key::Rec && recHeld_) {
         recHeld_ = false;
         dirty();
-        if (!recUsed_) openRecorder();
+        if (!recUsed_) {
+            recLatched_ = true;
+            say(tp_.playing ? Toast::RecOn : Toast::RecWaits);
+        }
     }
     if (k == Key::Lane) laneDown_ = false;
     if (k == Key::Ok) stepMode_.okUp();

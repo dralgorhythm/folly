@@ -11,8 +11,9 @@ The device's messages say what happened; this page says how. Every page key open
 | square | press | anywhere | stop (and cancel an export) |
 | triangle | press | anywhere | play, or stop |
 | triangle | REC held + | anywhere | keep recording on until REC again (and play) |
-| large ring | press | anywhere | open the recorder (when nothing was played while held) |
-| large ring | hold | anywhere | write what the lane keys play into the steps, timing kept |
+| large ring | press | anywhere | record what the lane keys play into the steps, until REC or STOP (stopped: from PLAY on) |
+| large ring | SHIFT + | anywhere | open the audio recorder |
+| large ring | hold | anywhere | record for as long as it is held |
 | + | press | anywhere | the lane before |
 | + | press | a list | the row above |
 | + | press | HARMONY | the slot's chord a degree up |
