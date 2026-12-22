@@ -118,6 +118,7 @@
     X(Minted, "MINTED @")                                   \
     X(DeckFull, "# MINTED")                                 \
     X(CardGone, "@ GONE")                                   \
+    X(CardCopied, "@ COPIED")                               \
     X(SongPlaysCard, "THE SONG PLAYS IT")                   \
     X(NameDoesNothing, "@ DOES NOTHING HERE")               \
     X(NameNow, "@ NOW")                                     \
@@ -293,6 +294,8 @@
     X(NothingToSave, "NOTHING TO SAVE HERE: TOP F SAVES SONGS") \
     X(NoPatternCopied, "NO GROUND COPIED: " GLYPH_SHIFT " + C COPIES IT") \
     X(NothingCopied, "NOTHING COPIED: C COPIES THE LANE") \
+    X(NoCardCopied, "NO CARD COPIED: C COPIES YOURS") \
+    X(CopiesOwnCards, "A FACTORY CARD: EVERY SONG HAS IT") \
     X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING " CLEARS THEM") \
     X(PatternLocksFull, "NO ROOM FOR MORE LOCKS") \
     X(PrintWantsAPass, "PRINT KEEPS A WHOLE PASS: PLAY GROUND # ONCE") \
