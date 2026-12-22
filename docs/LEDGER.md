@@ -88,7 +88,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | HARMONY keys | 96 | nothing moves inside a bar; at a bar line with a new chord the pad, two panels and the keys do, once (mean 1) |
 | WORLD ringing | 25 | S03 Bell Tower: a row slides the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the lead itself is static |
 | WORLD loom | 151 | S05 Warp and Weft: the shuttle flies across in half a step laying the weft, over a warp that never changes (mean 25); the worst is the bar's wind-on, which rolls the cloth down over one step (L19 aim ~60: over) |
-| WORLD aftershock | 55 | S02 Echo Hall: the corridor fills the page; walls, rules and the listener are static, four ripples move every frame (mean 25), the listener and the wall light as a roll lands and turns |
+| WORLD aftershock | 45 | S02 Echo Hall: four balls bounce along the chalkboard (mean 45 by film, 16 here), each landing throws chalk; the newest roll's dotted path dims as its ball flies it |
 | WORLD constellation | 21 | S06 Night Map: the line glides across a fixed sky and lights the stars it crosses, a thread from it to each |
 | WORLD tombola | 41 | S07 Raffle: the beads (MISCHIEF 40: the crane knocks one sideways), the gravity arrow (a click at a time), the struck wall's sparks (#590); the hexagon is fixed |
 | WORLD traffic | 77 | S08 Rush Hour: fourteen cars glide, so every frame redraws each where it was and is (mean 41); a car, its line and its flag light as it sounds (L19 aim ~60: over; was 102 with cars that hopped a step at a time) |

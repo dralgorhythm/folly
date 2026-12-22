@@ -1,103 +1,171 @@
-// Aftershock face: the corridor seen face on. Two stone walls (courses of blocks, their inner faces lit), one faint rule per roll's lane,
-// the listener standing between them, and each live roll as a ripple: a pixel arc bowed the way it flies (out to its wall, then back), with
-// fainter echoes behind it, taller and brighter the louder the roll. A roll sounds when it is back at the listener.
-// On the WORLD page the corridor is larger, a ripple wears the colour of the lane it will play when it gets back, the listener lights in that
-// colour as it lands, and the wall lights where a ripple turns. Everything but the ripples is static; at most kPulses arcs move: the cheap
-// drawing design L19 asks for.
+// Aftershock's face (U04): the visual package's chalkboard (worlds/aftershock/render.py). A hit heard throws a ball in at the left, and it bounces
+// away along the chalk floor: each landing is an echo, so where the arcs meet the floor is the rhythm. The kernel's future is known, so the newest
+// roll's path is dotted ahead of its ball: WIDTH spaces the landings, POSITION makes them long and short, ABSORB flattens them, DRIFT closes them
+// up or opens them out. With no roll live the path is the one a hit would take.
+//   A ball wears the colour of the lane its next landing plays; the landing throws chalk in that colour, bigger the louder.
+//   The first landing is ringed, the second underlined, the tail ticked: the three channels.
+//   Mischief is the cat's: its paw bats out as an echo flares.
+// The board, its frame and the cat are the backdrop; the small face draws the same balls over a bare floor.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
 #include "worlds/Aftershock.h"
-#include "worlds/Q15Sine.h"
 
 namespace worlds {
 namespace aftershock {
 
 namespace {
 namespace A = gfx::art;
-constexpr uint32_t kStone = 0x2d2530, kJoint = 0x14111a, kLitFace = 0x6a5658, kRule = 0x2a2420, kFigure = 0x8a7e6e, kUnheard = 0x7a6e62, kSkin = 0xd8b08c, kScarf = 0xc0563c;
-constexpr int kHeardTicks = 14;   // how long the listener shows an echo, and a wall a turn
+constexpr uint32_t kChalk = 0xe4e6da, kFaint = 0x8a8f7a, kGlint = 0xfffef4;
+constexpr int kBurstTicks = 20;    // how long a landing's chalk hangs
+constexpr int kPawTicks = 30;      // and the cat's paw
+constexpr int kMaxPxQ8 = 4 << 8;   // the widest a tick is drawn
+constexpr int kMaxLandings = 64;   // more than any roll has
+constexpr int kDabs = 360;         // the most a path is dotted with: the frame's arena is shared
+constexpr int kIdleShock = 100;    // the velocity of the hit the idle path is for
 
-// A ripple at (x, y): an arc of a ring of radius r bowed toward `dir` (+1 right, -1 left), its centre behind it, and two fainter rings behind
-// (the shock's echoes), each a step smaller. `px`: the size of its marks.
-void ripple(gfx::Canvas& c, int x, int y, int r, int dir, uint32_t col, int alpha, int px) {
-    const int cx = x - dir * r;   // the ring's centre, behind the front
-    for (int e = 0; e < 3; ++e) {   // count-ok: the ripple and its two echoes
-        const int rr = r - e * 3 * px, ea = alpha >> e;
-        if (rr < 2 * px) break;
-        for (int k = -(rr * 13 / 16) / px; k <= (rr * 13 / 16) / px; ++k) {   // the arc's rows, to about 54 degrees either side
-            const int dy = k * px, dx = (int)wmath::isqrt64((uint64_t)(rr * rr - dy * dy));
-            c.fill(cx + dir * A::snap(dx), y + dy, px, px, col, ea);
-        }
+// Where the rolls are drawn: from x0 along the floor for `span`, no higher than `tall`; r: a ball's radius; gap: between a path's dabs;
+// marks: a landing says which channel it is.
+struct Stage { int x0, span, floor, tall, r, gap; bool marks; };
+
+int across(const Stage& g, int pxQ8, int age) { return g.x0 + (age * pxQ8 >> 8); }
+
+// How high a flight of `gap` ticks goes: by how loud the ball last landed, and never a needle.
+int height(const Stage& g, int pxQ8, int vel, int gap) {
+    const int h = g.tall * vel / 127, most = (gap * pxQ8 >> 8) * 3 / 2 + g.r;
+    return h < most ? h : most;
+}
+int lift(int h, int f) { return (int)(4LL * h * f * (1024 - f) >> 20); }   // f: 0..1024 through the flight
+
+Pulse shocked(const uint8_t* k, int vel) {
+    Pulse p{};
+    begin(p, k, (uint8_t)vel);
+    return p;
+}
+
+// The scale: the longest roll these knobs make fills the board.
+int scaleOf(const Stage& g, const uint8_t* k) {
+    Pulse p = shocked(k, 127);
+    int end = p.gap;
+    for (int i = 0; i < kMaxLandings; ++i) {
+        const uint32_t v = echoVel(p, k);
+        if (v < kFloor) break;
+        end = p.age += p.wait;
+        if (!bounce(p, k, v, 0)) break;
+    }
+    const int px = (g.span << 8) / (end > 0 ? end : 1);
+    return px < kMaxPxQ8 ? px : kMaxPxQ8;
+}
+
+uint32_t chalkOf(const uint32_t* lanes, int ch, uint32_t accent) { return !lanes ? accent : lanes[ch] ? lanes[ch] : kFaint; }
+int channelOf(int echo) { return echo < kTail ? echo : (int)kTail; }
+
+// One flight's dotted arc, where the ball's middle goes; what the ball has flown is fainter.
+void arc(gfx::Canvas& c, const Stage& g, int xa, int xb, int h, int upTo, int& dabs) {
+    int n = (xb - xa + 2 * h) / g.gap;
+    if (n < 2) return;
+    if (n > dabs) n = dabs;
+    dabs -= n;
+    for (int i = 1; i < n; ++i) {
+        const int f = i * 1024 / n;
+        c.fill(A::snap(xa + (xb - xa) * i / n), A::snap(g.floor - g.r - lift(h, f)), A::kPx, A::kPx, kChalk, f < upTo ? 70 : 190);
     }
 }
 
-// The listener on the floor of the corridor, art-pixel legs, coat and scarf, facing us; the head is drawn apart, as it lights.
-void listener(gfx::Canvas& c, int x, int y, int k) {   // k: the size of its marks; (x, y): the middle of its feet
-    c.fill(x - 5 * k, y, 10 * k, k, kStone);           // its shadow
-    c.fill(x - 2 * k, y - 4 * k, k, 4 * k, kFigure);
-    c.fill(x + k, y - 4 * k, k, 4 * k, kFigure);
-    c.fill(x - 3 * k, y - 12 * k, 6 * k, 9 * k, kFigure);
-    c.fill(x - 3 * k, y - 12 * k, k, 9 * k, kLitFace);
-    c.fill(x - 2 * k, y - 13 * k, 4 * k, k, kScarf);
+// Where a landing will be (or was): ringed, underlined or ticked, in the colour of the lane that plays it.
+void landing(gfx::Canvas& c, const Stage& g, int x, int ch, uint32_t col, int alpha) {
+    x = A::snap(x);
+    if (!g.marks) { c.fill(x, g.floor, A::kPx, A::kPx, col, alpha); return; }
+    c.fill(x - A::kPx, g.floor, 3 * A::kPx, A::kPx, col, alpha);
+    if (ch == kSecond) c.fill(x - 4 * A::kPx, g.floor + 3 * A::kPx, 9 * A::kPx, A::kPx, col, alpha);
+    if (ch != kFirst) return;
+    static constexpr int8_t kRing[][2] = {{-4, 0}, {-3, -3}, {0, -4}, {3, -3}, {4, 0}, {3, 3}, {0, 4}, {-3, 3}};
+    for (const auto& d : kRing) c.fill(x + d[0] * A::kPx, g.floor + d[1] * A::kPx, A::kPx, A::kPx, col, alpha);
+}
+
+// Chalk thrown up as a ball lands, `since` ticks ago: five strokes that fly out and fade.
+void burst(gfx::Canvas& c, const Stage& g, int x, int vel, int since, uint32_t col) {
+    static constexpr int8_t kRay[][2] = {{-9, -4}, {-5, -8}, {0, -10}, {5, -8}, {9, -4}};
+    const int reach = g.r + (vel * g.r >> 5), out = reach * (since + 6) / (kBurstTicks + 6), alpha = 255 - 200 * since / kBurstTicks;
+    for (const auto& d : kRay)
+        for (int k = 0; k < 4; ++k) {   // count-ok: a stroke's four dabs
+            const int at = g.r / 2 + out * (k + 2) / 5;
+            c.fill(x + d[0] * at / 10 - A::kPx, g.floor + d[1] * at / 10, 2 * A::kPx, 2 * A::kPx, col, alpha);
+        }
+}
+
+void ball(gfx::Canvas& c, const Stage& g, int x, int y, uint32_t col) {
+    y -= g.r;   // it stands on the floor, not in it
+    A::disc(c, x, y, g.r, gfx::mix(0x101814, col, 110), 255, true);
+    A::disc(c, x - A::kPx / 2, y - A::kPx / 2 - 1, g.r - A::kPx, col, 255, true);
+    c.fill(x - g.r / 2, y - g.r / 2 - 1, A::kPx, A::kPx, kGlint);
 }
 
 // `lanes`: a colour a channel (0: no lane plays it), or none for the small face, which is all accent.
-void scene(const State& s, gfx::Canvas& c, WorldRect a, uint32_t accent, const uint32_t* lanes) {
-    const bool big = lanes;
-    const int wall = big ? 48 : 15, course = big ? 36 : 18, pad = 12, px = big ? 2 * A::kPx : A::kPx;
-    const int inner = a.w - 2 * (pad + wall);
-    if (inner <= 0 || a.h <= 2 * pad) return;
-    const int x0 = a.x + pad + wall, top = a.y + pad, hgt = a.h - 2 * pad;
-    const int laneH = hgt / kPulses;
-    // the walls: stone in courses, the joints staggered, the inner face catching the light
-    for (int side = 0; side < 2; ++side) {   // count-ok: the corridor's two walls
-        const int wx = side ? x0 + inner : a.x + pad;
-        c.fill(wx, top, wall, hgt, kStone);
-        for (int y = top + course, k = 0; y <= top + hgt; y += course, ++k) {
-            c.fill(wx, y, wall, A::kPx, kJoint);
-            c.fill(wx + (k & 1 ? wall * 3 / 5 : wall / 5), y - course, A::kPx, course, kJoint);
-        }
-        c.fill(side ? wx : wx + wall - A::kPx, top, A::kPx, hgt, kLitFace);
-    }
-    for (int i = 0; i < kPulses; ++i) A::dots(c, x0 + 6, top + laneH * i + laneH / 2, x0 + inner - 6, top + laneH * i + laneH / 2, 15, kRule, 255);
-    const int q = s.position > 128 ? 128 : s.position;   // a copy: clamp everything derived from it
-    const int listen = A::snap(x0 + inner * q / 128);
+void rolls(const State& s, gfx::Canvas& c, const Stage& g, uint32_t accent, const uint32_t* lanes) {
+    uint8_t k[kKnobs];
+    for (int i = 0; i < kKnobs; ++i) k[i] = s.knobs[i] & 127;   // a copy: clamp everything derived from it
+    const int px = scaleOf(g, k);
+    int newest = -1;
+    for (int i = 0; i < kPulses; ++i)
+        if (s.p[i].wQ8 && (newest < 0 || s.p[i].age < s.p[newest].age)) newest = i;
 
-    // the listener; a roll that crosses their line sounds
-    uint32_t heard = 0;
-    int since = kHeardTicks;
-    for (int ch = 0; big && ch < kChannels; ++ch)
-        if (lanes[ch] && s.quiet[ch] < since) { since = s.quiet[ch]; heard = lanes[ch]; }
-    const int k = big ? 2 * A::kPx : A::kPx / 2 + 1, feet = big ? top + hgt - 6 : top + 2 * laneH + 15, headY = feet - 16 * k;
-    if (big) A::dots(c, listen, top, listen, headY - 6 * k, 12, heard ? heard : kLitFace, heard ? 255 : 150);
-    if (heard) A::disc(c, listen, headY, 54 - since, heard, 90);
-    listener(c, listen, feet, k);
-    A::disc(c, listen, headY, 3 * k, heard ? heard : big ? kSkin : accent);
-
-    for (int i = 0; i < kPulses; ++i) {
-        const Pulse& p = s.p[i];
-        if (!p.wQ8 || !p.gap) continue;
-        const int wait = p.wait > p.gap ? p.gap : p.wait;
-        const int f = (int)((uint32_t)(p.gap - wait) * 1024 / p.gap);   // 0..1023 through the flight
-        const int tri = f < 512 ? f * 2 : (1024 - f) * 2;               // 0 at the listener, 1024 at the wall
-        const int far = p.side ? x0 + inner : x0;
-        const int x = listen + (far - listen) * tri / 1024;
-        const int y = top + laneH * i + laneH / 2;
-        const int v = p.vel > 127 ? 127 : p.vel;
-        const int out = p.side ? 1 : -1, dir = f < 512 ? out : -out;   // out toward its wall, then home
-        const int ch = p.bounce < kTail ? p.bounce : (int)kTail;       // the channel it sounds on when it is back
-        const uint32_t col = !big ? accent : lanes[ch] ? lanes[ch] : kUnheard;
-        const int turned = p.gap / 2 - wait;                           // ticks since it left its wall
-        if (big && turned >= 0 && turned < kHeardTicks) c.fill(p.side ? far : far - 2 * A::kPx, y - laneH / 4, 2 * A::kPx, laneH / 2, col, 255 - 12 * turned);
-        ripple(c, x, y, big ? 24 + v / 5 : 18 + v / 6, dir, col, 128 + v, px);
+    // the newest roll's path: from its shock with these knobs up to the ball, then on from where the ball is
+    const bool live = newest >= 0;
+    Pulse at = live ? s.p[newest] : Pulse{};
+    if (at.gap == 0 || at.wait > at.gap) at.wait = at.gap = at.gap ? at.gap : 1;
+    const int now = live ? at.age : 0, from = now - (at.gap - at.wait);
+    int dabs = kDabs;
+    Pulse p = shocked(k, live ? at.shock : kIdleShock);
+    for (int i = 0, x = g.x0; i < kMaxLandings; ++i) {
+        const bool flown = live && i < at.bounce, flying = live && i == at.bounce;
+        if (flying) { p = at; p.age = (uint16_t)(from > 0 ? from : 0); p.wait = p.gap; x = across(g, px, p.age); }
+        const uint32_t v = echoVel(p, k);
+        const int end = across(g, px, p.age + p.wait);
+        if (end > g.x0 + g.span + g.r) break;
+        arc(c, g, x, end, height(g, px, p.vel, p.gap), flown ? 1025 : flying ? (at.gap - at.wait) * 1024 / at.gap : 0, dabs);
+        if (v < kFloor) break;
+        landing(c, g, end, channelOf(i), chalkOf(lanes, channelOf(i), accent), flown ? 90 : 230);
+        p.age = (uint16_t)(p.age + p.wait);
+        x = end;
+        if (!bounce(p, k, v, 0)) break;
     }
+
+    for (const Pulse& b : s.p) {
+        if (!b.wQ8 || !b.gap) continue;
+        const int since = b.wait > b.gap ? 0 : b.gap - b.wait, x = across(g, px, b.age), last = across(g, px, b.age - since);
+        if (x < g.x0 || x > g.x0 + g.span + g.r) continue;
+        const int ch = channelOf(b.bounce ? b.bounce - 1 : 0);
+        if (since < kBurstTicks && (!b.bounce || s.quiet[ch] == since))   // the hit it heard, in plain chalk; then each echo that sounded
+            burst(c, g, last, b.vel & 127, since, b.bounce ? chalkOf(lanes, ch, accent) : kChalk);
+        ball(c, g, x, g.floor - lift(height(g, px, b.vel & 127, b.gap), since * 1024 / b.gap), chalkOf(lanes, channelOf(b.bounce), accent));
+    }
+}
+
+// The chalk cat's paw, batting at the ball.
+void paw(gfx::Canvas& c, int since) {
+    static constexpr int8_t kRow[][2] = {{2, 9}, {1, 10}, {0, 11}, {0, 10}, {2, 8}};   // each row's first and last column
+    const int x = 780 + (since < 6 ? 6 - since : since > kPawTicks - 9 ? since - kPawTicks + 9 : 0) * 5, y = 351;
+    for (int r = 0; r < (int)(sizeof kRow / sizeof kRow[0]); ++r) {
+        c.fill(x + kRow[r][0] * A::kPx, y + r * A::kPx, (kRow[r][1] - kRow[r][0]) * A::kPx, A::kPx, kFaint);
+        if (r && r < 4) c.fill(x + (kRow[r][0] + 1) * A::kPx, y + r * A::kPx, (kRow[r][1] - kRow[r][0] - 1) * A::kPx, A::kPx, kChalk);   // count-ok: inside the outline
+    }
+    for (int i = 0; i < 3; ++i) c.fill(x - 24 - 9 * i, y - 12 + 9 * i, 3 * A::kPx, A::kPx, kChalk, 200);   // count-ok: three strokes of its swing
 }
 }   // namespace
 
-void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) { scene(*static_cast<const State*>(st), c, a, accent, nullptr); }
+void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {
+    const int r = 6, pad = 12;
+    if (a.w < 6 * pad || a.h < 4 * pad) return;
+    const Stage g{a.x + 2 * pad, a.w - 5 * pad, a.y + a.h - 2 * pad, a.h - 4 * pad, r, 6, false};
+    c.fill(a.x + pad, g.floor + A::kPx, a.w - 2 * pad, A::kPx, kFaint);
+    rolls(*static_cast<const State*>(st), c, g, accent, nullptr);
+}
 
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
-    scene(*static_cast<const State*>(in.st), c, WorldRect{0, 78, gfx::kWidth, 366}, in.accent, in.lane);   // between the page's two rows of capsules
+    const State& s = *static_cast<const State*>(in.st);
+    constexpr Stage kBoard{129, 645, 393, 270, 15, 11, true};   // render.py's X0 and BASE, up to the cat
+    if (s.flared < kPawTicks) paw(c, s.flared);
+    rolls(s, c, kBoard, in.accent, in.lane);
 }
 
 }   // namespace aftershock
