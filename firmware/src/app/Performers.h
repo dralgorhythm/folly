@@ -44,23 +44,38 @@ DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineCo
     t.home(out);
 }
 
-// Stopped only: nothing is posted from here to the sequencer's next block, which lets go of what it holds (Transport::drops).
-DBOY_COLD inline void performersHome(Project& pj, Transport& tp, EngineControl& engine) {
-    settleKitSwap(pj, tp, engine);
-    const AudioHold hold(engine);
-    TempLog& t = tp.temp;
-    tempHome(pj, t);
+inline void tempOver(TempLog& t) {   // nothing held, nothing to take home
     t.n = 0;
     t.worlds = 0;
     t.held = 0;
     t.gliding = 0;
     t.landed = t.posted;
-    tp.cards.home(pj);
+}
+
+// A TEMP hold ends here and now, everything it moved at home. Stopped only.
+DBOY_COLD inline void tempEnds(Project& pj, Transport& tp, EngineControl& engine) {
+    const AudioHold hold(engine);
+    tempHome(pj, tp.temp);
+    tempOver(tp.temp);
+}
+
+// Another song is in memory, or about to be: no change waits for its bar line any more, and TEMP has nothing to take home. Audio held.
+DBOY_COLD inline void landingsGone(Transport& tp) {
+    tempOver(tp.temp);
     tp.kit.engineLanes = 0;
     tp.kit.landed = tp.kit.posted;
     tp.kit.settled = tp.kit.posted;
     for (int l = 0; l < kLanes; ++l) tp.muteFlips[l] = tp.muteLanded[l];
     tp.drops = (uint8_t)(tp.drops + 1);
+}
+
+// Stopped only: nothing is posted from here to the sequencer's next block, which lets go of what it holds (Transport::drops).
+DBOY_COLD inline void performersHome(Project& pj, Transport& tp, EngineControl& engine) {
+    settleKitSwap(pj, tp, engine);
+    const AudioHold hold(engine);
+    tempHome(pj, tp.temp);
+    tp.cards.home(pj);
+    landingsGone(tp);
 }
 
 // ---- the audio interrupt's side: what the sequencer lands and steps
@@ -76,8 +91,10 @@ class Performers final : public TempOverlay {
         if (l.kind == core::LandKind::CardLand) {
             const CardDef* d = cardById(l.v);
             if (!d) return;
-            if (c.land(pj_, l.v, ctx(l.a, hits))) probe(core::ProbeKind::CardLand, t, (int)d->slot, l.v >> 8, l.v & 0xff);
-            else {   // nothing for it to change here: the table is as it was, and the panel says so (the card stays in the hand)
+            if (c.land(pj_, l.v, ctx(l.a, hits))) {
+                tp_.landed = tp_.landed + 1;
+                probe(core::ProbeKind::CardLand, t, (int)d->slot, l.v >> 8, l.v & 0xff);
+            } else {   // nothing for it to change here: the table is as it was, and the panel says so (the card stays in the hand)
                 tp_.cardRefused = l.v;
                 tp_.cardRefusals = tp_.cardRefusals + 1;
             }
@@ -85,7 +102,9 @@ class Performers final : public TempOverlay {
         }
         if (l.a >= kTableSlots) return;
         const uint16_t id = c.idAt((CardSlot)l.a);
-        if (c.lift(pj_, (CardSlot)l.a, ctx(c.slot((CardSlot)l.a).coveredSel, hits))) probe(core::ProbeKind::CardLift, t, l.a, id >> 8, id & 0xff);
+        if (!c.lift(pj_, (CardSlot)l.a, ctx(c.slot((CardSlot)l.a).coveredSel, hits))) return;
+        tp_.landed = tp_.landed + 1;
+        probe(core::ProbeKind::CardLift, t, l.a, id >> 8, id & 0xff);
     }
     __attribute__((noinline)) void cardsMove(core::Tick t, uint32_t place, const uint16_t* hits) {
         CardTable& c = tp_.cards;

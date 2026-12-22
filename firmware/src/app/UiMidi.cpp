@@ -10,6 +10,7 @@ static_assert(midi::ControlMap::kSlots == kCardSlots, "PC reaches every card slo
 
 void Ui::midiControl(const midi::Control& c) {
     if (exportSess_.running()) return;   // the whole instrument is busy (as for the keys)
+    undo_.begin(clock_.nowMs(), Undo::kRunMidi + ((uint32_t)c.what + 1) * 256 + (uint32_t)c.index * 8192);
     switch (c.what) {
         case midi::Ctl::LoadSlot:
             slot_ = c.index;
@@ -20,6 +21,7 @@ void Ui::midiControl(const midi::Control& c) {
             return;
         case midi::Ctl::Punch: {
             int16_t& v = pj_.fx.punch[kPunchAmount];
+            undo_.name("PUNCH");
             if (v != c.value) { v = (int16_t)c.value; dirty(); }   // (no toast: a pedal sweeps, and the desk draws the knob)
             return;
         }

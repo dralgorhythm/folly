@@ -15,7 +15,7 @@ not just `Ui`.
 ## The principles, as this repo expresses them
 
 - **SRP — extract cohesive collaborators.** The `Ui` god-class was drained by pulling
-  self-contained machinery into its own unit + tests (ToastCenter, UndoStack,
+  self-contained machinery into its own unit + tests (ToastCenter, Undo,
   Clipboard, SampleBrowser, Record/ExportSession, CardSlots). Smell to hunt: a file
   with dozens of fields spanning unrelated jobs. Model to copy: `gfx/pages/` (a
   file per page, plain functions, what they share in `Page.h`).

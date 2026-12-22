@@ -1,6 +1,6 @@
 version: Beta 2
 short: B2
-draft: This is the new manual, written while the last features land. The deck page, the Round and a deeper UNDO are still being built, so what it says about them is short.
+draft: This is the new manual, written while the last features land. The deck page and the Round are still being built, so what it says about them is short.
 ---
 # Getting started
 
@@ -403,7 +403,7 @@ Hold {{key:HAND}} and you see a few cards, one to a lane key. Press that key and
 The demo comes with a hand of cards. The page that will let you deal your own, {{key:DECK}}, is not built yet. {{ref:cards}} lists them all.
 
 ### Going back
-{{key:UNDO}} takes back the last big thing: a load, a clear, a paste, a new sound. It goes {{word:undos}} back. It does not remember every turn of a knob yet, and it asks before it does something you might not expect.
+{{key:UNDO}} takes back the last thing you did: a turn of a knob, a step, a mute, a card, a kit, a whole song you loaded. Press it again for the one before, up to {{word:undos}} back. {{key:SHIFT}} with {{key:UNDO}} brings them back one by one, so go back, listen, and come forward again. A turn is one thing however far you turn. {{key:UNDO}} never touches a song you have saved.
 
 # Songs and the world outside
 
@@ -415,7 +415,7 @@ The demo comes with a hand of cards. The page that will let you deal your own, {
 
 {{knobs:PROJECTS}}
 
-- {{key:OK}} loads the tape. If you have changes that are not saved, it asks first. While a song has unsaved changes, a small red dot sits beside the page name on every page, and its tape here says NOT SAVED.
+- {{key:OK}} loads the tape. {{key:UNDO}} brings back the song you were on, with every change you had made. While a song has unsaved changes, a small red dot sits beside the page name on every page, and its tape here says NOT SAVED.
 - {{key:SHIFT}} with {{key:OK}} saves. If another song is there, it asks first.
 - {{key:CLEAR}}, twice, deletes one of your songs from the card.
 

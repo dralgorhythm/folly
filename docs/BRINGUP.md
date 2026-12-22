@@ -100,7 +100,7 @@ Check in this order; each step names what to change if it fails.
 
 13. **Preset effects.** Load a library preset in BROWSE (OK): the FX screen (bottom-left key, SENDS view) shows the part's sends and AMP shows its amp; the
    preview and the loaded part both play through them. Check the CPU load (MIXER view 2): a preset with reverb + delay + chorus + amp is the heaviest case; the
-   voices are trimmed to fit and the degrade ladder sheds in the order of `cost::kShedOrder` (cost/Degrade.h). Undo (SHIFT + ○) right after a load brings the old effects back.
+   voices are trimmed to fit and the degrade ladder sheds in the order of `cost::kShedOrder` (cost/Degrade.h). UNDO (the right S) right after a load brings the old effects back.
 14b. **FX locks.** Play a pattern with a reverb or delay that has a send of 0 on the part. Hold a step until it says its lock is open, press the FX key (SENDS), turn REVERB to full: that step alone throws the part into the reverb and the tail rings on after it. Then AMP (with an amp on): lock DRIVE on a step. Listen for clicks at the step edges (the send is smoothed, the amp knobs glide). STOP in the middle of a locked step: the send must not stay up. Watch the CPU load on a step that wakes an effect.
 14. **Preset files.** Boot with the card from `tools/make_sd_content.py` (197 files in /CATHODE/PRESETS, no INDEX.PIX): BROWSE should list 200 presets. Time the
    boot with and without INDEX.PIX (a start after a change reads the 197 files, the next save writes the index, and the start after that should read only the folder listing and the index).

@@ -15,7 +15,7 @@ A sampler lane can cut its sample into slices and play them one by one. On a sam
 | B3 SENS | How small an attack counts as a new slice. |
 | B4 GRID | AUTO cuts at the attacks; 4 to 32 cuts into equal parts. |
 
-Turning SENS or GRID cuts the sample again, a moment after the knob stops. SHIFT + ○ undoes that, and hand edits come back with it.
+Turning SENS or GRID cuts the sample again, a moment after the knob stops. UNDO takes that back, and hand edits come back with it.
 
 ## Playing
 

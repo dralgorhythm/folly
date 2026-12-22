@@ -388,10 +388,10 @@ inline const ScreenStateList& screenStates() {
         {"slice", setupSlice},
         {"slice_edit", [](Rig& r) { setupSlice(r); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(1, 1); }},   // OK on the SLICE face: the slices one by one, the second one chosen and moved
         {"project-factory", [](Rig& r) { r.key(Key::File); while (r.ui->slot() != -1) r.ui->turn(4, 1); }},   // MEMORY on a factory song: its tape out
-        {"project-asks", [](Rig& r) {   // a load over unsaved work asks: the question over the slot it is about
+        {"project-asks", [](Rig& r) {   // a save over another song asks: the question over the slot it is about
              r.sv.saveSlot(1, *r.pj); r.ui->refreshCard(); r.ui->tick(); r.pj->bpm = 99; r.key(Key::File);
              while (r.ui->slot() != 1) r.ui->turn(4, 1);
-             r.key(Key::Ok); }},
+             r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); }},
         {"project-unsaved", [](Rig& r) {   // edited since it was saved: the dot in the pill (every page), the tag on its tape here
              r.sv.saveSlot(1, *r.pj); r.ui->startedOn({1, false}); r.key(Key::File); r.pj->bpm = 99; r.sv.now += 1000; r.ui->tick(); }},
         {"project-export", [](Rig& r) { r.key(Key::File); while (r.ui->slot() != kCardSlots) r.ui->turn(4, 1); }},   // MEMORY's last row
