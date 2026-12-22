@@ -79,7 +79,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | GRAIN cloud | 7 | the grains are dealt again as they end; the sample under them stays |
 | STRING body | 43 | the washing line (gfx/scenes) swings while DECAY rings, with what hangs and sits on it, and the bird flies |
 | WORLD fireflies | 33 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (8 sizes) and a flash dies down in 4 steps in its lane's colour; the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
-| WORLD sandpile | 38 | the hopper slides to the marked heap and its grain falls; a wave throws a grain to each neighbour and lights the ground it crossed |
+| WORLD sandpile | 42 | the hopper slides to the marked heap and its grain falls; a wave throws a grain to each neighbour and lights the ground it crossed; the sun glides over (R14) |
 | SOURCE world | 33 | the world's small face on the lane that plays it, and the lane's last pass |
 | SONG roll | 44 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | LISTEN meters | 29 | four needles swinging the whole of their reach, and what each listens to moving under it |
