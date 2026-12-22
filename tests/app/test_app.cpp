@@ -1951,6 +1951,11 @@ static void testChordKeyboard() {
     r.key(Key::SongK);
     ok(pg.slots[1].degree == 0 && pg.slots[0].degree == 3, "UNDO takes back one chord");
     for (int i = 0; i < 4; ++i) { pg.slots[i].degree = 0; pg.slots[i].flags = 0; }
+    r.ui->keyDown(Key::Info); press({67}); lift(); r.ui->keyUp(Key::Info);
+    r.tp.pat = 1;
+    ok(r.ui->harmonySlot() == 0, "another Ground's chords are written from its first slot");
+    r.tp.pat = 0;
+    pg.slots[0].degree = pg.slots[1].degree = pg.slots[2].degree = pg.slots[3].degree = 0;
     r.key(Key::Play);
     const auto toBar = [&](int bar) { for (int b = 0; r.tp.gstep < bar * cap::kStepsPerBar + 1 && b < 20000; ++b) { r.run(1); r.ui->chordKeys(down); } };
     toBar(0);
