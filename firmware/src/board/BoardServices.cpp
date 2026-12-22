@@ -73,6 +73,9 @@ class BoardServices : public app::Services {
         recorder.setListening(on);
     }
     bool recStart(const app::RecSettings& s) override {
+#if DBOY_CODEC_SETTLE
+        dac.finishLineIn();
+#endif
         size_t frames = 0;
         int16_t* at = board::card.lendPool(frames);
         if (frames < AUDIO_SAMPLE_RATE / 2) { board::card.endLend(); return false; }
