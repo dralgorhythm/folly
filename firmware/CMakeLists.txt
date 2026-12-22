@@ -72,6 +72,8 @@ file(GLOB FATFS_SRCS CONFIGURE_DEPENDS ${PLAT}/FatFs/src/*.c ${PLAT}/FatFs/App/*
 
 # DBOY_COLD_OS: -Os on the code that is never in the audio path (the UI, graphics, board drivers, MIDI, the codec setup, ST's HAL, FatFs). The app region is 99% full, and
 # this takes ~88 KB (10%) back without touching the engine's -O2. The audio functions and the ITCM list are unaffected (measured by T5, 2026-10-28).
+# The worlds are at -Os too, faces and kernels: a kernel ticks 96 times a beat, one a block at most, so it is no part of the dearest block
+# (72 scenes of tests/qemu/scenes.cpp, 2026-12-22: 6.9 KB back, the dearest block +0.0% in the middle scene, +1.0% in the worst).
 option(DBOY_COLD_OS "Optimise the cold directories for size" ON)
 # DBOY_ISR_APP: the files of app/ that the audio interrupt runs (the sequencer and what it drives). They keep -O2 like the engines; the glob
 # below had them at -Os from when app/ was only the UI (QEMU 2026-12-21: seq.step 18,011 -> 15,473 at -O2). What is cold inside them is marked
@@ -80,7 +82,7 @@ set(DBOY_ISR_APP Sequencer.cpp Harmony.cpp WorldSlots.cpp)
 if(DBOY_COLD_OS)
     file(GLOB _cold CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/app/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/app/modes/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/pages/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/scenes/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/views/*.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/board/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/midi/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/codec/*.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/board.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/worlds/*Face.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/board.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/worlds/*.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/memory/*.cpp)
     foreach(_isr ${DBOY_ISR_APP})
         list(REMOVE_ITEM _cold ${CMAKE_CURRENT_SOURCE_DIR}/src/app/${_isr})
@@ -183,17 +185,20 @@ target_compile_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
     -fno-math-errno
     -Wall -Wno-unused-parameter
     $<$<CONFIG:Release>:${DBOY_OPT_LEVEL}> $<$<CONFIG:Debug>:-Og -g3>)
+# Partial redundancy elimination copies code to save a load on one path. Only the files that earn it keep it: the engines (without it STRING's
+# string build is 11% dearer), the step (1.5%) and PUNCH's tape (9%). Elsewhere it was flash for at most 0.6% of a block (72 scenes, 2026-12-22).
+file(GLOB PRE_SRCS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/engines/*.cpp)
+list(APPEND PRE_SRCS ${CMAKE_CURRENT_SOURCE_DIR}/src/fx/FxTape.cpp)
+foreach(_isr ${DBOY_ISR_APP})
+    list(APPEND PRE_SRCS ${CMAKE_CURRENT_SOURCE_DIR}/src/app/${_isr})
+endforeach()
+target_compile_options(dboy_cathode.elf PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-tree-pre>)
+set_property(SOURCE ${PRE_SRCS} APPEND PROPERTY COMPILE_OPTIONS -ftree-pre)
 # The 16 KB stack at the top of DTCM instead of the end of AXI SRAM (#68). Board-verified in K1 (docs/BOARD_TESTING.md).
 option(DBOY_STACK_DTCM "Put the stack in DTCM (verified on the board in K1)" ON)
 if(DBOY_STACK_DTCM)
     target_link_options(dboy_cathode.elf PRIVATE -Wl,--defsym=DBOY_STACK_DTCM=1)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_STACK_DTCM=1)
-endif()
-
-# Staged for the board (docs/BOARD_TESTING.md): the audio render's IRQs alone on NVIC preempt level 0 (#69). See main.h.
-option(DBOY_NVIC_AUDIO_ALONE "Move SDMMC2/FMC/TIM14/I2C4/BDMA off the audio's preempt level (staged: not yet verified on the board)" OFF)
-if(DBOY_NVIC_AUDIO_ALONE)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_NVIC_AUDIO_ALONE=1)
 endif()
 
 # Staged for the board: the outputs open once the codec's reference is up (0.4 s after its set-up, no thump), and the line input settles

@@ -1832,7 +1832,6 @@ RccStub gRcc;
 PwrStub gPwr;
 RtcStub gRtc;
 uint32_t SystemCoreClock = 520000000u;
-volatile uint32_t gPreemptBesideAudio = 0;
 void NVIC_SystemReset(void) { throw Restart{}; }
 }
 namespace board {

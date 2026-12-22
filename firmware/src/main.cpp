@@ -97,12 +97,12 @@ volatile uint32_t gIsrFpscr = 0;
 
 void bootAt(const char* step) { if (gBoot.count < BootSteps::kMax) gBoot.at[gBoot.count++] = {step, HAL_GetTick()}; }
 
-// Before a long card operation (a project load, a save): the screen says so, since nothing is drawn while it runs.
+// Before a long card operation (a project load, a save): the screen says so, since nothing is drawn while it runs. Over the last frame, not with a new
+// one: this is called from deep inside a key or a knob, and a whole page drawn there takes 7 KB of the stack on top (tools/stack_check.py).
 void showBusy(app::Toast msg) {
     if (!ui || !canvas) return;
     ui->say(msg);
-    ui->settle();   // drawing reads, never settles: the pattern may have switched since the last input
-    gfx::drawScreen(*canvas, *ui);
+    gfx::drawToast(*canvas, *ui);
     lcd.present(*canvas);
 }
 }  // namespace device
@@ -250,7 +250,6 @@ int main() {
     PeriphCommonClock_Config();
 
     gCrash = board::crashBegin();   // how the last run ended; from here the watchdog is on, if this build has it
-    board::sessionEarly();   // ... and NVIC layout, before the peripherals take their priorities
     System_Initialize();
     Sdram_Initialize();
     memory::mpuConfigure(ENABLE_DCACHE);   // SDRAM as Normal memory (and cacheable + D-cache on if ENABLE_DCACHE), see Mpu.h. Needs SDRAM initialised.
@@ -390,6 +389,7 @@ int main() {
     audioEngine.setRecorder(&recorder);
     // the card's samples for the boot project: after the instrument, so the cache is sized from what SDRAM has left
     if (samples->count > firstCardSample) {
+        gfx::drawScreen(*canvas, *ui);   // (the first frame)
         showBusy(app::Toast::LoadingSamples);
         board::card.loadProjectSamples(*samples, *project);
     }
