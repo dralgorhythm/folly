@@ -102,7 +102,8 @@ const int16_t* fxValues(const FxSettings& fx, int view, int part);
 // The comp's ratio list entry as a number (the last, "INF", is 100).
 double compRatio(int index);
 // An effect's value from a file saved before 2026-12-22, as it was heard: COMP's RATIO had three settings under its nine names (2:1, 4:1 and
-// 10:1), its ATTACK stopped at 30 ms and its RELEASE at 100, and ROOM's EARLY could not be heard. `fx`: the file's own, for its MODEL.
+// 10:1), its ATTACK stopped at 30 ms and its RELEASE at 100, ROOM's EARLY could
+// not be heard, and PUNCH's FILTER went on to silence. `fx`: the file's own, for its MODEL.
 int16_t fxFromOld(const FxSettings& fx, core::UnitId unit, int i, int16_t v);
 
 }  // namespace app
