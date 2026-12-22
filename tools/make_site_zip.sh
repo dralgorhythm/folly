@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 php=0; name=folly-website.zip
 if [ "${1:-}" = "--php" ]; then php=1; name=folly-website-php.zip; shift; fi
 out=$(cd "$(dirname "${1:-$name}")" && pwd)/$(basename "${1:-$name}")
-for f in drumboy.wasm drumboy_hr.wasm data/prs.bin data/banks/index.bin downloads/folly-beta-2-install.zip downloads/folly-manual.pdf; do
+for f in drumboy.wasm drumboy_hr.wasm data/prs.bin data/banks/index.bin data/samples/index.bin downloads/folly-beta-2-install.zip downloads/folly-manual.pdf; do
     [ -e "web/www/$f" ] || { echo "no web/www/$f: build the web version, tools/make_install_zip.sh and tools/make_manual.sh first"; exit 1; }
 done
 python3 web/tools/make_manual_page.py --release

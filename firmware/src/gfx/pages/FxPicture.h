@@ -24,12 +24,9 @@ float acrossOf(float hz);
 // Drive: the harmonics it adds, as bristles standing on a curve, one `every` so many pixels
 void bristles(Canvas& cv, int x0, const int16_t* ys, int n, float drive, int top, uint32_t c, int every = 12);
 
-// The lane on screen sent a hit into the slots `age` ago: what comes back `at` ms after it is sounding now
-bool sounding(const UiFrameState& f, float at, float lasts);
-
 void drawEffect(Canvas& cv, const Ui& ui, const UiFrameState& f, int view, Box b, uint32_t acc);
 // drawEffect's for what a send slot can hold: a place (FxScene.cpp), at any size
-void drawFxScene(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, Box b, uint32_t acc);
+void drawFxScene(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, Box b);
 
 }  // namespace gfx::page
 

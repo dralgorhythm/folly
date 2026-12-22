@@ -9,6 +9,8 @@ if main moved since, the PR still merges unless GitHub reports a conflict. Main 
 yet, once per batch of merges, and a red main reverts the PR that broke it (tools/main_red.py). So the only refusals are: a check
 not green, a conflict, a conflict it would cause for the head of a hot-file queue, or a red main: from a failed main run until a later main run finishes green, so a revert or a fix shows
 green before anything else lands.
+Two PRs that pass alone can still break main together. When main has moved past the PR, tools/merge_trial.py looks at the tree the merge would
+make: the checks that need no build (check_all.sh --text), and main's free memory less what this PR adds. About 10 seconds.
 Right of way (AGENTS.md, hot files): an open PR labelled `right-of-way` is the head of a hot-file queue; the integrator sets
 and clears the label. Another PR waits for it only if a trial merge (git merge-tree, a second) says that landing first would put the head in
 conflict. Sharing a file is not enough, and a head that conflicts with main already holds nobody.
@@ -16,28 +18,11 @@ Needs `gh` signed in, and git 2.40 or later.
 """
 import json, subprocess, sys, time
 
-REPO = "dralgorhythm/drumboy-nemesis"
+import merge_trial
+from merge_trial import REPO, api, git, trial
+
 GREEN = ("success", "skipped", "neutral")
-
-
-def api(*args):
-    return json.loads(subprocess.run(["gh", "api", *args], check=True, capture_output=True, text=True).stdout or "{}")
-
-
 HOLD_LABEL = "right-of-way"
-
-
-def git(*args):
-    return subprocess.run(["git", *args], capture_output=True, text=True)
-
-
-def trial(ours, theirs):
-    """(tree, files in conflict) of merging two commits, without touching the working tree."""
-    r = git("merge-tree", "--write-tree", "--name-only", "--no-messages", ours, theirs)
-    if r.returncode not in (0, 1):
-        sys.exit(f"the trial merge failed: {r.stderr.strip()}")
-    tree, *names = r.stdout.split("\n")
-    return tree, [f for f in names if f]
 
 
 def held_by(n, base):
@@ -117,6 +102,14 @@ def main(argv):
         sys.exit(f"main is red ({red}{', ' + issues[0]['html_url'] if issues else ''}): merges wait until a main run finishes "
                  "green. One owner fixes it (the integrator, unless the issue names another), in one PR merged with --fix: "
                  "don't copy the fix into your PR, just retry after main is green.")
+    if base == "main":
+        for _ in range(3):   # again if main moved while it was being looked at
+            wrong = merge_trial.findings(n)
+            if wrong:
+                sys.exit(f"#{n} passes alone and would break main as it is now: {wrong}")
+            seen, main_head = main_head, api(f"repos/{REPO}/git/ref/heads/{base}")["object"]["sha"]
+            if seen == main_head:
+                break
     r = subprocess.run(["gh", "api", "-X", "PUT", f"repos/{REPO}/pulls/{n}/merge", "-f", "merge_method=squash", "-f", f"sha={head}"],
                        capture_output=True, text=True)
     if r.returncode:

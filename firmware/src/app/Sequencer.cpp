@@ -8,6 +8,7 @@
 
 #include "core/NoteEvent.h"
 #include "worlds/Registry.h"
+#include "core/Cold.h"
 
 namespace app {
 
@@ -509,7 +510,7 @@ void Sequencer::energize(core::Tick t, uint32_t place) {
 
 // Whether step `place`'s hit on lane li is its last in the bar: no later step before the bar line (or the Ground's wrap) would sound at this
 // Energy (chance aside). At most a bar of steps, and only for a lifted lane that ratchets.
-bool Sequencer::lastHitOfBar(int li, uint32_t place, bool lift) const {
+DBOY_COLD bool Sequencer::lastHitOfBar(int li, uint32_t place, bool lift) const {
     const int len = laneLen(li);
     for (uint32_t p = place + 1; p % cap::kStepsPerBar != 0 && p < (uint32_t)groundLen(); ++p) {
         const int i = (int)(p % (uint32_t)len);
@@ -568,7 +569,7 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::toTonic(int li, int* notes, 
     for (int k = 0; k < n; ++k) notes[k] -= t;
 }
 
-void Sequencer::echoNote(const Ev& src, int target, int raw, core::TickPos at) {
+DBOY_COLD void Sequencer::echoNote(const Ev& src, int target, int raw, core::TickPos at) {
     for (uint32_t fl = followers_[target]; fl; fl &= fl - 1) {
         const int f = __builtin_ctz(fl);
         if (laneMuted(f)) continue;
@@ -588,7 +589,7 @@ void Sequencer::echoNote(const Ev& src, int target, int raw, core::TickPos at) {
     }
 }
 
-void Sequencer::hitFollowers(int li, const HitInfo& h, uint32_t nowMs) {
+DBOY_COLD void Sequencer::hitFollowers(int li, const HitInfo& h, uint32_t nowMs) {
     for (uint32_t fl = followers_[li]; fl; fl &= fl - 1) {
         const int l = __builtin_ctz(fl);
         if (laneMuted(l)) { probe(ProbeKind::Silenced, h.t, l, kFollowOrigin, (int)Why::Muted); continue; }
@@ -608,7 +609,7 @@ bool Sequencer::condPasses(int li, uint8_t cond, uint32_t place, core::TickPos l
 
 // Lane li's next step j, starting before its line (micro < 0), read a step ahead: the step before reads it (step), or a lane rewritten between
 // two lines does (rereadNext). Its dice are its own step's, as if read on its line; its line then skips it.
-void Sequencer::readEarly(int li, int j, int mode, core::TickPos line, int micro, uint32_t place, uint32_t g, bool fill, bool carded, uint32_t nowMs) {
+DBOY_COLD void Sequencer::readEarly(int li, int j, int mode, core::TickPos line, int micro, uint32_t place, uint32_t g, bool fill, bool carded, uint32_t nowMs) {
     if (!stepPlays(li, j, fill) || (carded && cardMasked(li, place, core::tickOf(g, 0)))) return;
     if (!passes(li, stepAt(*gr_, li, j).cond, place, line, micro)) return;
     dice_ = g + 1;
@@ -892,7 +893,7 @@ void Sequencer::phraseHits(int li, const Phrase& ph, int i, uint32_t place, core
     }
 }
 
-void Sequencer::replayStep(uint32_t g) {
+DBOY_COLD void Sequencer::replayStep(uint32_t g) {
     CardTable& c = tp_.cards;
     if (!ring_) return;
     const uint32_t landed = c.replayLanded;
@@ -911,7 +912,7 @@ void Sequencer::replayStep(uint32_t g) {
 }
 
 // A held lane's step: the hits it repeats here, and the next step's that start before their line (as phraseHits).
-void Sequencer::replayLane(int li, uint32_t place, int nextPs, core::TickPos line, bool playedEarly, uint32_t nowMs) {
+DBOY_COLD void Sequencer::replayLane(int li, uint32_t place, int nextPs, core::TickPos line, bool playedEarly, uint32_t nowMs) {
     const int32_t g = tp_.gstep;
     const int mode = sliceMode(li);
     auto again = [&](int32_t s, bool early, core::TickPos at, uint32_t p) {
@@ -1121,7 +1122,7 @@ DBOY_COLD void Sequencer::kitLand(core::Tick t, const core::Landing& l) {
 
 // A lane a card halves (every other step line plays the next step, held twice as long) or doubles (two steps a line, the second half a step
 // later). Masks, conditions, chance and Energy apply as on any step.
-void Sequencer::ratedStep(int li, int len, int mode, core::TickPos at, uint32_t place, bool fill, uint32_t nowMs) {
+DBOY_COLD void Sequencer::ratedStep(int li, int len, int mode, core::TickPos at, uint32_t place, bool fill, uint32_t nowMs) {
     const core::Tick tick = core::tickAt(at);
     if (tp_.cards.rate[li] < 0) {
         if (place & 1) return;
@@ -1154,7 +1155,7 @@ DBOY_COLD void Sequencer::tempEarly(uint64_t end) {
                      [&](const core::Landing& l) { tempLand(t, l); });
 }
 
-int Sequencer::locksAhead(int li, Lock* out) const {
+DBOY_COLD int Sequencer::locksAhead(int li, Lock* out) const {
     const int len = laneLen(li);
     if (len <= 0 || laneMuted(li) || laneSampler(li)) return 0;
     const int i = tp_.pstep % len;   // the step step() reads next
@@ -1192,7 +1193,7 @@ void Sequencer::pushFxLocks(int li, int part, const Lock* locks, int n, core::Ti
 
 // `d`: which draw of this step on this lane (a sync lane picks for several slices in one step)
 // `stepIx`: the step whose locks count; `pos`: the place that picks the slice when none is locked
-int Sequencer::pickSlice(const SliceMap& m, int li, int stepIx, int pos, uint32_t d, uint8_t& rev) {
+DBOY_COLD int Sequencer::pickSlice(const SliceMap& m, int li, int stepIx, int pos, uint32_t d, uint8_t& rev) {
     using namespace core;
     const int locked = stepLockValue(li, stepIx, lockKey(PG_SLC, SLC_SLICE), laneSlice(li, SLC_SLICE));
     int k = (locked > 0 ? locked - 1 : pos) % m.count;
@@ -1372,7 +1373,7 @@ DBOY_COLD uint16_t Sequencer::zeroReading(int i) const {
 
 // One world hit, offered to every lane tapping slot `s` on its channel. Each lane's candidate ends as one Hit or one Silenced (C1, core/Probe.h).
 // `side`: a shadowed slot's hit (TEMP), decided when it falls due (sidePlays) and counted then; the home copy's says nothing while it is silent.
-void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::Tick at, uint32_t nowMs, uint8_t side) {
+DBOY_COLD void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::Tick at, uint32_t nowMs, uint8_t side) {
     const Ground& g = pj_.grounds[gi];
     const bool fill = tp_.fill != 0;
     const bool home = side && ((side - 1) & 1);
@@ -1426,7 +1427,7 @@ void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::T
 // A heard lane's next step, a step ahead of its line (X03b; W00: a slot running `lead` ticks ahead hears a step on its own tick, not late, for leads
 // up to a step): if it will play by what is known now (its conditions, this line's Energy, its chance on its own dice), the slots hear it now
 // and its line does not hear it again. A FILL or a landing on that line can still change what plays: the slot heard it as it stood a step before.
-void Sequencer::hearAhead(int li, int j, uint32_t place, core::TickPos pos, uint32_t dice, bool fill) {
+DBOY_COLD void Sequencer::hearAhead(int li, int j, uint32_t place, core::TickPos pos, uint32_t dice, bool fill) {
     if (!stepPlays(li, j, fill)) return;
     const StepCore& sc = stepAt(*gr_, li, j);
     if ((sc.cond == COND_FIRST || sc.cond >= kCondAofB) && !passPlays(sc.cond, lanePass(li, place))) return;

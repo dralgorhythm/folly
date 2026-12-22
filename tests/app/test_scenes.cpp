@@ -1,13 +1,15 @@
 // The engines' scenes (gfx/scenes): a knob on a page that has one always shows in it. Each knob of the page is walked from one end of its travel to
 // the other a click at a time with the machine stopped, and the pixels of the scene (between the knob capsules and the lane pill) are compared
 // before and after each click. A click that moves the value and leaves the picture as it was is counted; none may come at either end, and at
-// most kStillPercent of a knob's clicks anywhere. And playing, each moves with a note and only with one. A knob that has nothing to do in the patch as it stands (TIME with no BEND) is given its cause first.
+// most kStillPercent of a knob's clicks anywhere. And playing, no scene halts, none jumps, and each comes to rest when its lane does (moves()). A knob that has nothing to do in the patch as it stands (TIME with no BEND) is given its cause first.
 //
 //   ctest --test-dir tests/build -R scenes
 #include <stdio.h>
+#include <string.h>
 
 #include "ScreenStates.h"
 #include "engines/Drum.h"
+#include "fx/FxModels.h"
 
 namespace {
 
@@ -72,22 +74,100 @@ int climb(Rig& r, const char* name, const char* param, int knob, int16_t& v, int
     return ok ? 0 : 1;
 }
 
-// While the machine plays: a scene moves while its lane sounds, and stands still when the lane has nothing sounding.
+// ---- how a scene moves (gfx/Moves.h)
+struct Film {   // the lane plays three uneven hits a bar, as fast as most songs do, and the scene is looked at every 33 ms, as the display does
+    static constexpr int kFrameMs = 33, kTickMs = 11, kAcross = gfx::kWidth / 3, kDown = (kTo - kFrom) / 3;
+    Rig& r;
+    int lane;
+    std::vector<uint16_t> px;
+    std::vector<uint8_t> now, was;   // an art pixel in one byte a colour
+    void pass(uint32_t ms) { for (uint32_t t = 0; t < ms; t += kTickMs) r.sv.now += kTickMs, r.ui->tick(); }
+    void hit() { r.tp.playing = 1; r.tp.hitAtMs[lane] = r.sv.now; r.sv.active[lane] = 1; r.ui->tick(); }
+    void look() {
+        scene(r, px);
+        was.swap(now);
+        now.resize((size_t)(3 * kAcross * kDown));
+        for (int y = 0; y < kDown; ++y)
+            for (int x = 0; x < kAcross; ++x) {
+                const uint16_t p = px[(size_t)((3 * y + 1) * gfx::kWidth + 3 * x + 1)];
+                uint8_t* o = &now[(size_t)(3 * (y * kAcross + x))];
+                o[0] = (uint8_t)(p >> 11 << 3), o[1] = (uint8_t)((p >> 5 & 63) << 2), o[2] = (uint8_t)((p & 31) << 3);
+            }
+    }
+    // How many art pixels hold a colour that was nowhere within four of them a frame ago: what moved did not get there, it is just there.
+    int jumped() const {
+        constexpr int kReach = 4, kSame = 30;
+        int n = 0;
+        for (int y = kReach; y < kDown - kReach; ++y)
+            for (int x = kReach; x < kAcross - kReach; ++x) {
+                const uint8_t* c = &now[(size_t)(3 * (y * kAcross + x))];
+                if (!memcmp(c, &was[(size_t)(3 * (y * kAcross + x))], 3)) continue;
+                int off = 0;
+                for (int k = 0; k < 3; ++k) {
+                    int lo = 255, hi = 0;
+                    for (int j = -kReach; j <= kReach; ++j)
+                        for (int i = -kReach; i <= kReach; ++i) {
+                            const int q = was[(size_t)(3 * ((y + j) * kAcross + x + i) + k)];
+                            lo = q < lo ? q : lo, hi = q > hi ? q : hi;
+                        }
+                    if (c[k] > hi + kSame || c[k] < lo - kSame) off = 1;
+                }
+                n += off;
+            }
+        return n;
+    }
+};
+
+// Playing, nothing halts and nothing jumps; and when the lane has been quiet for a while, all of it has come to rest.
+int moves(const char* name, Rig& r, int lane, int most) {
+    constexpr int kFrames = 150, kFirst = 30, kStillest = 4;   // in a hundred
+    Film f{r, lane, {}, {}, {}};
+    int still = 0, worst = 0, at = 0, over = 0;
+    for (int i = 0; i < kFrames; ++i) {
+        const int beat = i % 60;   // two seconds a bar
+        if (beat == 0 || beat == 22 || beat == 37) f.hit();
+        if (beat == 14 || beat == 52) r.sv.active[lane] = 0;
+        f.pass(Film::kFrameMs);
+        f.look();
+        if (i < kFirst) continue;
+        still += f.now == f.was;
+        const int n = f.jumped();
+        over += n > most / 2;
+        if (n > worst) worst = n, at = i;
+    }
+    r.sv.active[lane] = 0;
+    f.pass(20000);
+    f.look();
+    f.pass(500);
+    f.look();
+    const bool rests = f.now == f.was, ok = rests && still * 100 <= (kFrames - kFirst) * kStillest && worst <= most;
+    printf("%s %-22s %3d of %d frames stand still, at most %4d art pixels jump (frame %d; %d over half of the %d allowed), %s\n", ok ? "    " : "FAIL", name, still, kFrames - kFirst, worst, at, over, most, rests ? "then rests" : "never rests");
+    return ok ? 0 : 1;
+}
+constexpr int kMostJump = 250, kMostSweep = 700;   // of 40,000; what a sound itself flings right across the picture (a filter's envelope, a short sample being read) may be quicker
+
 int alive(const Case& c) {
-    constexpr uint32_t kLater = 250, kLongAgo = 20000;
     Rig r;
     r.engine(c.engine, c.key, 0);
     for (const auto& [i, v] : c.set) r.sound(3).params[i] = (int16_t)v;
-    std::vector<uint16_t> was, now;
-    auto moves = [&] { scene(r, was); r.sv.now += kLater; scene(r, now); return now != was; };
-    r.struckLane(3, 0);
-    r.sv.active[3] = 1;
-    const bool sounding = moves() && moves();
-    r.sv.active[3] = 0;
-    r.sv.now += kLongAgo;
-    const bool silent = moves() || moves();
-    printf("%s %-14s %s, %s\n", sounding && !silent ? "    " : "FAIL", c.name, sounding ? "moves with a note" : "a note moves nothing", silent ? "moves with none" : "still with none");
-    return sounding && !silent ? 0 : 1;
+    return moves(c.name, r, 3, c.engine == core::unit::Prism && c.key == Key::Flt2 ? kMostSweep : kMostJump);
+}
+int aliveSampler(int page) {
+    Rig r;
+    r.ui->layerDown(7); r.ui->layerUp(7);
+    r.soundPage(page);
+    r.sv.now += 1500;
+    return moves(page == PG_SMP ? "SAMPLER sample" : "SAMPLER filter", r, 7, page == PG_SMP ? kMostSweep : kMostJump);
+}
+int aliveEffect(int effect, int model) {
+    constexpr const char* kNames[] = {"DELAY", "REVERB", "CHORUS"};
+    static_assert(sizeof kNames / sizeof kNames[0] == SLOT_EFFECTS);
+    Rig r;
+    r.pj->fx.slots[0] = (uint8_t)effect;
+    fxValues(r.pj->fx, effect, 0)[kFxModel] = (int16_t)model;
+    r.ui->layerDown(3); r.ui->layerUp(3);
+    r.fxRow(FxMode::ROW_SEND_A);
+    return moves((std::string(kNames[effect]) + " " + std::to_string(model)).c_str(), r, 3, kMostJump);
 }
 
 int walk(const Case& c, int knob) {
@@ -189,6 +269,10 @@ int main() {
     for (const Page& p : kBehind)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += behind(p, k);
     for (const Case& c : kCases) fails += alive(c);
+    for (const int page : {(int)PG_SMP, (int)PG_SFLT}) fails += aliveSampler(page);
+    for (int m = 0; m < fx::kDelayModelCount; ++m) fails += aliveEffect(0, m);
+    for (int m = 0; m < fx::kReverbModelCount; ++m) fails += aliveEffect(1, m);
+    fails += aliveEffect(2, 0);
     for (const Case& c : kCases)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += walk(c, k);
     for (const int page : {(int)PG_SMP, (int)PG_SFLT})

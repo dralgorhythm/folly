@@ -91,7 +91,7 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Perc, 0, 35, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "", 149, 0, 5},   // Modal/CONGA plays PERC 5
     {Role::Perc, 0, 5, SRC_WORLD, 0, 2, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "", 149, 0, 0},   // Metal/CLOSED HAT on Sandpile
     {Role::Lead, 0, -44, SRC_STEPS, 0, 0, COMB_WORLD, 12, 72, 16, 1, 0, 0, 0, 100, 0, "x.xx..x.x..x", 149, 6, 0},   // Modal/MARIMBA
-    {Role::Lead, 0, 30, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 1, 0, 0, 0, 100, 0, "x.......x.x.....x.......x.x..y.z", 155, 8, 0},   // String/PLUCK
+    {Role::Lead, 0, 12, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 1, 0, 0, 0, 100, 0, "x.......x.x.....x.......x.x..y.z", 155, 8, 0},   // String/PLUCK
     {Role::Bass, 0, 15, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 16, 2, 0, 0, 0, 100, 0, "x......x..x.....", 163, 3, 0},   // String/BASS
     {Role::Kick, 0, -15, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "X..x..x...X..x..X..x..x...X..xyz", 166, 0, 0},   // Drum/KICK
     {Role::Snare, 0, -35, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "", 166, 0, 51},   // Drum/SNARE plays STUTTER BRK
