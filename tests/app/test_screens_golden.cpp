@@ -128,10 +128,11 @@ static void viewIsPureDraw(const std::string& name) {
 static void everyKnobIsDrawn() {
     using namespace app;
     std::vector<uint16_t> fb;
+    int left = 316;   // right of FX's row list
     const auto pictureOf = [&](const std::function<void(Rig&)>& setup) {
         renderScreen("knob drawn", setup, fb);
-        std::vector<uint16_t> in;   // the picture alone: right of FX's row list, under the page's title, over the pill
-        for (int y = 130; y < 440; ++y) in.insert(in.end(), fb.begin() + y * gfx::kWidth + 316, fb.begin() + (y + 1) * gfx::kWidth);
+        std::vector<uint16_t> in;   // the picture alone: right of `left`, under the page's title, over the pill
+        for (int y = 130; y < 440; ++y) in.insert(in.end(), fb.begin() + y * gfx::kWidth + left, fb.begin() + (y + 1) * gfx::kWidth);
         return fnv1a(in);
     };
     const auto differs = [&](const std::string& knob, const std::function<void(Rig&, int)>& set, int lo, int hi) {
@@ -163,13 +164,17 @@ static void everyKnobIsDrawn() {
             }, 0, fxMax(d));
         }
     differs("DELAY TIME, MODE at FREE", [](Rig& r, int v) { r.pj->fx.delay[0] = 0; r.pj->fx.delay[1] = (int16_t)v; r.fxRow(FxMode::ROW_SEND_A); }, 0, 127);
-    // MIX's lower four act on the whole mix: MAIN, COMP, PUNCH, WIDTH, turned from one end of their travel to the other
-    for (int e = 4; e < 8; ++e)
-        differs("MIX knob " + std::to_string(e + 1), [&](Rig& r, int v) {
-            r.key(Key::Mixer);
-            for (int k = 0; k < 40; ++k) r.ui->turn(e, -8);
-            for (int k = 0; k < v; ++k) r.ui->turn(e, 8);
-        }, 0, 36);
+    // Pages you play from, each knob turned from one end of its travel to the other: FX's desk, and MIX's lower four, which act on the whole mix
+    struct Played { const char* page; Key key; int from; };
+    left = 0;
+    for (const Played& p : {Played{"MIX", Key::Mixer, 4}, Played{"FX DESK", Key::ModK, 0}})
+        for (int e = p.from; e < 8; ++e)
+            differs(std::string(p.page) + " knob " + std::to_string(e + 1), [&](Rig& r, int v) {
+                r.key(p.key);
+                for (int k = 0; k < 40; ++k) r.ui->turn(e, -8);
+                for (int k = 0; k < v; ++k) r.ui->turn(e, 8);
+            }, 0, 9);
+    left = 316;
     namespace col = engines::colour;
     for (int i = 0; i < col::kParams; ++i) {
         if (i == col::ENV_DECAY || i == col::DUCK) continue;   // ENV DECAY is the bead's pace, seen in time; DUCK's picture is FX's DUCK row

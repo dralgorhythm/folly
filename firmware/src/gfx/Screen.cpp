@@ -188,7 +188,6 @@ static void laneMark(Canvas& cv, int cx, int cy, uint8_t source, uint32_t c, boo
 // (shape = source, lit = sounding, hollow = muted or left out by a solo). REC writing the lane keys' steps (L9) says REC in place of the name. Returns its ends.
 static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, int& x0, int& x1) {
     const Ground& pat = ui.pattern();
-    const Project& pj = ui.project();
     const Place pl = ui.place();
     Str<24> name, cap, keys;
     uint32_t nameC = acc;

@@ -1,0 +1,1 @@
+| 2026-12-22 | R22 | 31 screen references: FX's desk and SETUP draw each send as its scene, a synth lane's lamp on HOME carries a mark for its ROOT, a muted lane's world name is drawn at full strength | FX CHARACTER on the desk and ROOT on HOME moved no picture, and a muted world's name had a contrast of 2.4 to 1 (design audit) | Integrator, row R22 of the release review |
