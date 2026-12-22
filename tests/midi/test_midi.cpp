@@ -255,6 +255,8 @@ static void testControlMap() {
     CHECK(CM::map(ev(Type::ControlChange, 20 + cap::kLanes - 1, 10), c) && c.what == Ctl::Throw && c.index == cap::kLanes - 1 && c.value == 0);
     CHECK(CM::map(ev(Type::ControlChange, 102, 64), c) && c.what == Ctl::InsertOn && c.index == 0 && c.value == 1);
     CHECK(CM::map(ev(Type::ControlChange, 102 + cap::kLanes - 1, 0), c) && c.index == cap::kLanes - 1 && c.value == 0);
+    // a note in the control queue is a chord key (Instrument::chordNote puts it there); is() leaves notes to that
+    CHECK(CM::map(ev(Type::NoteOn, 61, 90), c) && c.what == Ctl::ChordKey && c.index == 61 && c.value == 90);
     // the CCs a lane's notes answer, and the neighbours of the map's ranges, are not the map's
     for (int cc : {1, 7, 19, 64, 101, 120, 121, 123}) CHECK(!CM::is(ev(Type::ControlChange, cc, 64)) && !CM::map(ev(Type::ControlChange, cc, 64), c));
     CHECK(!CM::is(ev(Type::ControlChange, 20 + cap::kLanes, 64)) && !CM::is(ev(Type::ControlChange, 102 + cap::kLanes, 64)) && !CM::is(ev(Type::ControlChange, 88, 64)));

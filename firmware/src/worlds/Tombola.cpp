@@ -184,11 +184,14 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
     const int32_t vRef = s.vRef ? s.vRef : 1;
     if (s.hitAge < 255) ++s.hitAge;
     if (s.hop < 255) ++s.hop;
+    if (s.turnAge < 255) ++s.turnAge;
 
     const Spin sp = spin(k[kSpin]);
     if (sp.dir && in.tick % sp.period == 0) {
         int a = (int)(s.angle % kClicksPerTurn) + sp.dir * sp.clicks;
         s.angle = (uint32_t)((a + kClicksPerTurn) % kClicksPerTurn);
+        s.turned = (int8_t)(sp.dir * sp.clicks);
+        s.turnAge = 0;
     }
     const Gravity g = gravity((int)s.angle, gravityQ4(k[kGravity]));
 

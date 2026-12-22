@@ -23,6 +23,7 @@
     X(WorldB, "WORLD B")                                    \
     X(InKey, "IN KEY")                                      \
     X(Borrowed, "BORROWED")                                 \
+    X(NoChordInKey, "NO CHORD IN KEY")                      \
     X(ReadOnlyMidi, "MIDI IS PER LANE")                     \
     X(ReadOnly, "@ IS READ ONLY")                           \
     /* the transport, patterns and lanes */                 \
@@ -205,6 +206,7 @@
     X(BaseIsForKeyChord, "PITCH FREE: NO BASE")             \
     X(NothingOnKnob, "NOTHING ON THIS KNOB")                \
     X(NothingToTurn, "NOTHING TO TURN")                     \
+    X(NothingToPick, "NOTHING TO PICK HERE")                \
     X(NoSamplesOnCard, "NO SAMPLES ON CARD")                \
     X(NeedsArpMode, "NEEDS AN ARP MODE")                    \
     X(NeedsChord, "NEEDS A CHORD")                          \
@@ -226,7 +228,6 @@
     X(NothingToMerge, "NOTHING BEFORE TO MERGE")            \
     X(NotOnThisPage, "NOT ON THIS PAGE")                    \
     X(NotUsedByBanks, "NOT USED BY BANKS")                  \
-    X(SizeNotLockable, "SIZE CAN'T BE LOCKED")              \
     X(SetupNotLockable, "SETUP KNOB: NOT LOCKABLE")         \
     X(AmpIsOff, "THE AMP IS OFF")                           \
     X(TimeFollowsTempo, "TIME FOLLOWS TEMPO")
@@ -238,6 +239,7 @@
     X(AgainReplaces, GLYPH_SHIFT " + " GLYPH_OK " AGAIN REPLACES @") \
     X(NoEmptySlot, "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE") \
     X(NothingToPlay, "NOTHING TO PLAY YET: TOP F HAS SONGS") \
+    X(NothingToSave, "NOTHING TO SAVE HERE: TOP F SAVES SONGS") \
     X(NoPatternCopied, "NO PATTERN COPIED: " GLYPH_SHIFT " + C COPIES IT") \
     X(NothingCopied, "NOTHING COPIED: C COPIES THE LANE") \
     X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING " CLEARS THEM") \

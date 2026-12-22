@@ -21,7 +21,7 @@ namespace app {
 
 constexpr uint32_t kTurnLitMs = 600;   // a knob's capsule stays lit this long after its last detent
 constexpr uint32_t kShiftMapMs = 350;  // SHIFT held this long alone draws the panel map (a quick SHIFT + gesture never flashes it)
-constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 400, kBusyHoldMs = 10000;
+constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kBusyHoldMs = 10000;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // small helpers
@@ -179,6 +179,14 @@ bool Ui::worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const {
 }
 
 const WorldSetup& Ui::worldSetup(int slot) const { return pattern().worlds[slot < 0 ? 0 : slot < cap::kWorldSlots ? slot : cap::kWorldSlots - 1]; }
+
+int Ui::worldLane(int slot, int channel) const {
+    for (int i = 0; i < kLanes; ++i) {
+        const LaneHead& l = pattern().lanes[i];
+        if (l.source == SRC_WORLD && l.world == slot && l.channel == channel && laneHeard(i)) return i;
+    }
+    return -1;
+}
 
 bool Ui::worldChoosing(int& gives) const {
     gives = worldMode_.gives();
@@ -790,9 +798,11 @@ void Ui::handKey(int slot) {
 }
 
 // DECK held, stopped (design 13.1): a lane key types its Ground into the song at the ROW cursor, and the cursor moves on, the same typing
-// move as chords and notes. Playing, the lane keys stay what they were: the song is not rewritten under the sequencer by a slip.
+// move as chords and notes. Playing a Ground, it goes to that Ground after the one playing, from any page. Playing the song, it does nothing: the
+// song is not rewritten under the sequencer by a slip.
 void Ui::rowKey(int key) {
     deckUsed_ = true;
+    if (tp_.playing && !tp_.songPlaying) { selectPattern(key); return; }
     if (tp_.playing) { say(Toast::StopToType); return; }
     if (ps.mode != Mode::Song) setMode(Mode::Song);
     deckFace_ = kDeckSong;
@@ -814,25 +824,33 @@ void Ui::chordKey(int key) {
     }
     const int degree = key < kDegrees ? key : lastChord_;
     lastChord_ = (uint8_t)degree;
-    static const char* const kNumerals[kDegrees] = {"I", "II", "III", "IV", "V", "VI", "VII"};
-    Str<40> lab;
-    lab.add("CHORD ").add(kNumerals[degree]);
-    undo_.name(lab.c_str());
+    playChord(degree, false, false);
+}
+
+// A chord of the key, from a lane key or a MIDI keyboard (app/ChordKeys.h). Playing, it lands: with REC, in the slot it replaces too.
+void Ui::playChord(int degree, bool borrow, bool again) {
+    static const char* const kNumerals[lim::kChordDegree.hi + 1] = {"I", "II", "III", "IV", "V", "VI", "VII"};
+    Str<40> lab, name;
+    name.add(kNumerals[degree]);
+    if (borrow) name.add(" BORROWED");
+    lab.add("CHORD ").add(name.c_str());
+    if (!again) undo_.name(lab.c_str());
     undo_.lands(lab.c_str());
     if (!tp_.playing) {
-        harmonyMode_.writeSlot(degree);
-        say(Toast::NameWritten, kNumerals[degree]);
+        harmonyMode_.writeSlot(degree, borrow);
+        say(Toast::NameWritten, name.c_str());
         return;
     }
     const bool rec = recHeld_ || recLatched_;
     if (recHeld_) recUsed_ = true;
-    const core::LandGrid grid = ps.shift ? core::LandGrid::Step : core::LandGrid::Bar;
-    if (!tp_.landings.push(core::Landing{core::LandKind::Chord, grid, (uint8_t)degree, 0, (uint16_t)(rec ? 1 : 0)})) { say(Toast::TooManyWaiting); return; }
+    const core::LandGrid grid = ps.shift && !again ? core::LandGrid::Step : core::LandGrid::Bar;
+    const uint8_t a = (uint8_t)(degree | (borrow ? core::kChordTapBorrow : 0));
+    if (!tp_.landings.push(core::Landing{core::LandKind::Chord, grid, a, 0, (uint16_t)(rec ? 1 : 0)})) { say(Toast::TooManyWaiting); return; }
+    if (again) return;
     const bool now = grid == core::LandGrid::Step;
     chordWait_ = barWait(now ? 0 : (uint16_t)(degree + 1));
     dirty();
-    say(rec ? (now ? Toast::NameWrittenNow : Toast::NameWrittenAtBar) : now ? Toast::NameNow : Toast::NameAtBar, kNumerals[degree]);
-
+    say(rec ? (now ? Toast::NameWrittenNow : Toast::NameWrittenAtBar) : now ? Toast::NameNow : Toast::NameAtBar, name.c_str());
 }
 
 void Ui::throwSet(int lane, int slot, bool on) {
@@ -853,7 +871,17 @@ void Ui::tempUp() {
     dirty();
 }
 
+// Three bars acts on what is highlighted, nine dots + three bars does the page's bigger action (save, deal, now). A page with neither says so.
+static bool hasBiggerAction(Mode m) { return m == Mode::ProjectM || m == Mode::Browse || m == Mode::Sound || m == Mode::Song || m == Mode::Save || m == Mode::Record; }
+
+void Ui::okKey() {
+    const bool lanes = ps.mode == Mode::Play || ps.mode == Mode::Mixer || ps.mode == Mode::Source || ps.mode == Mode::Listen;
+    if (lanes) openPlace(viewOf(Place::Excite));   // the lane picked: its sound
+    else say(Toast::NothingToPick);
+}
+
 void Ui::pressKey(Key k) {
+    if (k == Key::Ok && ps.shift && !hasBiggerAction(ps.mode)) { say(Toast::NothingToSave); return; }
     if (controller().key(k)) return;   // the mode's own keys; the rest do the same in every mode
     switch (k) {
         case Key::Play: {
@@ -880,6 +908,7 @@ void Ui::pressKey(Key k) {
         // on a screen with a list (SONG rows, BROWSE, FX views, PROJECT card slots) the mode takes up/down; elsewhere they pick a lane
         case Key::Up: selectLane((ps.sel + 9) % kLanes); break;
         case Key::Down: selectLane((ps.sel + 1) % kLanes); break;
+        case Key::Ok: okKey(); break;
         case Key::Add: addKey(); break;
         case Key::Copy: copyKey(); break;
         case Key::Paste: pasteKey(); break;
@@ -1625,6 +1654,10 @@ void Ui::layerUp(int i) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 
+// The pages whose picture moves between steps while it plays, so they are drawn at the display's own pace and not once a 16th (8 frames a second at
+// 120 BPM). A page joins when its frame while playing fits that pace (docs/LEDGER.md, Screens).
+static bool movesBetweenSteps(Mode m, int page) { return m == Mode::World || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page == kFaceColour); }
+
 void Ui::tick() {
     if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; homeCount_ = 0; say(Toast::KitTookTweak); }
     if (tp_.kit.settled != tp_.kit.landed) undo_.follows();
@@ -1702,6 +1735,7 @@ void Ui::tick() {
     if (shown != lastShown_) { lastShown_ = shown; dirty(); }
     if (ps.mode == Mode::Play)
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
+    if (tp_.playing && movesBetweenSteps(ps.mode, page())) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
     if ((ps.mode == Mode::Mixer || (ps.mode == Mode::Listen && tp_.playing)) && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }   // (LISTEN: its tracks move)
     if (ps.mode == Mode::Record) {
         Toast m;
