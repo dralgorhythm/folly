@@ -13,7 +13,30 @@
 namespace app {
 
 // Song: unreachable since the L11 cut (no SONG key); the value stays so the web state's mode numbers hold until X07 renumbers them
-enum class Mode : uint8_t { Play, Step, Sound, Mixer, Browse, ProjectM, Song, Fx, Save, Record, Info, World, Listen, Source };   // append-only (the web state names them by number)
+// A page is one row here: its Mode (this order is the enum's and is append-only: the web state names modes by number), the name in the pill,
+// its Place on the panel map (app/modes/Views.h; Count: no key opens it), its controller (a member of Ui; INFO's and DECK's second faces
+// and a sound page's Place are chosen in Ui::controller and Ui::place), its drawing (gfx/pages, called from gfx/Screen.cpp) and its accent.
+// A new page: one row, its controller as a Ui member and its draw function.
+#define FOLLY_MODES(X)                                           \
+    X(Play, "PLAY", Home, playMode_, drawPlay, 0x5cb8b0)         \
+    X(Step, "STEP", Step, stepMode_, drawStepMode, 0xe8a640)     \
+    X(Sound, "SOUND", Excite, soundMode_, drawSound, 0x5cb8b0)   /* its accent is its sound page's (Screen.cpp accent()) */ \
+    X(Mixer, "MIX", Mix, mixerMode_, drawMixer, 0x9cc87a)        \
+    X(Browse, "SOUNDS", File, browseMode_, drawBrowse, 0xd08a50) \
+    X(ProjectM, "PROJECTS", Memory, projectMode_, drawProject, 0xd8ccb8) \
+    X(Song, "DECK", Deck, tableMode_, drawDeck, 0xa8c4c8)        /* DECK: the table and hand, then the song (design 13.1, 13.2; the old SONG mode's number) */ \
+    X(Fx, "FX", Fx, fxMode_, drawFx, 0xa894d0)                   \
+    X(Save, "SAVE", Count, saveMode_, drawSave, 0xd08a50)        \
+    X(Record, "REC", Rec, recordMode_, drawRecord, 0xd4604e)     \
+    X(Info, "INFO", Info, harmonyMode_, drawInfo, 0xd8ccb8)      /* INFO: HARMONY, then the list */ \
+    X(World, "WORLD", World, worldMode_, drawWorld, 0xf0c060)    /* the scene itself is views::kWorld's (drawScreen); its row draws what sits on it */ \
+    X(Listen, "LISTEN", Listen, listenMode_, drawListen, 0x96c8b4) \
+    X(Source, "SOURCE", Source, sourceMode_, drawSource, 0xe8c07a)
+
+#define X(mode, name, place, controller, draw, accent) mode,
+enum class Mode : uint8_t { FOLLY_MODES(X) Count };
+#undef X
+static_assert((int)Mode::Play == 0 && (int)Mode::Song == 6 && (int)Mode::Save == 8 && (int)Mode::Source == 13, "a Mode's number is in saved web states: append only");
 
 enum class Key : uint8_t {
     Stop, Play, Rec, Up, Add, Down, Left, Ok, Right, Copy, Clear, Paste, Mute, Fill, StepK,   // left keypad

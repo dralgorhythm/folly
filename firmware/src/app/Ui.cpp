@@ -67,23 +67,16 @@ void Ui::settle() {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // bindings: what the eight knobs do in this mode
 
-// The controller of the mode on screen: the one place that says which controller each mode has (a new mode is one more line here)
+// The controller of the mode on screen: its row's in FOLLY_MODES (app/PanelState.h), but for the second face of INFO (the list) and of DECK
+// (the song).
 ModeController& Ui::controller() {
+    if (ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::LIST) return projectMode_;
+    if (ps.mode == Mode::Song && deckFace_ == kDeckSong) return rowMode_;
     switch (ps.mode) {
-        case Mode::Play: return playMode_;
-        case Mode::ProjectM: return projectMode_;
-        case Mode::Info: return harmonyMode_.face() == HarmonyMode::LIST ? (ModeController&)projectMode_ : harmonyMode_;   // INFO: HARMONY, then the list
-        case Mode::Step: return stepMode_;
-        case Mode::Song: return deckFace_ == kDeckSong ? (ModeController&)rowMode_ : tableMode_;   // DECK: TABLE, then the song (the old SONG mode's number)
-        case Mode::Sound: return soundMode_;
-        case Mode::Mixer: return mixerMode_;
-        case Mode::Browse: return browseMode_;
-        case Mode::Save: return saveMode_;
-        case Mode::Fx: return fxMode_;
-        case Mode::Record: return recordMode_;
-        case Mode::World: return worldMode_;
-        case Mode::Listen: return listenMode_;
-        case Mode::Source: return sourceMode_;
+#define X(mode, name, place, controller, draw, accent) case Mode::mode: return controller;
+        FOLLY_MODES(X)
+#undef X
+        case Mode::Count: break;
     }
     return playMode_;
 }
@@ -515,26 +508,18 @@ void Ui::ensurePage() {   // a sound page the lane's engine has not got: the sam
     ps.page = faceOf(p, e, 0).page;
 }
 
-Place Ui::place() const {
-    switch (ps.mode) {
-        case Mode::Play: return Place::Home;
-        case Mode::Step: return Place::Step;
-        case Mode::Sound: {
-            const Place p = placeOfSoundPage(ps.page, sound().engine);
-            return p == Place::Count ? Place::Excite : p;
-        }
-        case Mode::Fx: return Place::Fx;
-        case Mode::Mixer: return Place::Mix;
-        case Mode::Browse: return Place::File;
-        case Mode::ProjectM: return Place::Memory;
-        case Mode::Info: return Place::Info;
-        case Mode::Song: return Place::Deck;
-        case Mode::Record: return Place::Rec;
-        case Mode::World: return Place::World;
-        case Mode::Listen: return Place::Listen;
-        case Mode::Source: return Place::Source;
-        default: return Place::Count;   // SAVE: no key opens it
+Place Ui::place() const {   // its row's in FOLLY_MODES; a sound page's is its page's (Count on SAVE: no key opens it)
+    if (ps.mode == Mode::Sound) {
+        const Place p = placeOfSoundPage(ps.page, sound().engine);
+        return p == Place::Count ? Place::Excite : p;
     }
+    switch (ps.mode) {
+#define X(mode, name, place, controller, draw, accent) case Mode::mode: return Place::place;
+        FOLLY_MODES(X)
+#undef X
+        case Mode::Count: break;
+    }
+    return Place::Count;
 }
 
 int Ui::face() const {
