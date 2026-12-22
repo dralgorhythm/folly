@@ -1,0 +1,14 @@
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+
+// What the board says of itself: NEMDIAG.TXT (docs/BOARD_TESTING.md) and, with a probe, the debug mailbox (board/DebugHook.h).
+namespace board {
+
+void paintStack();   // the very first thing: formatDiag counts how much paint is left
+int knobReport(char* t, size_t cap);
+int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs);
+void writeDiagFile(uint32_t now, uint32_t presentMaxUs);   // only if the card holds NEMDIAG.TXT
+void publishDebugStatus(uint32_t now);   // DBOY_DEBUG_HOOK builds
+
+}  // namespace board
