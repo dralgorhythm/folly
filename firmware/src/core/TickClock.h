@@ -44,6 +44,11 @@ class TickClock {
     }
     double sampleOf(TickPos p) const { return place(p >> kTickFracBits < TickPos(cur_.step) * cap::kTicksPerStep ? prev_ : cur_, p); }
     double sampleOfStep(uint32_t step) const { return sampleOf(TickPos(step) * kPosPerStep); }
+    // Where step `step` would start with no swing: what a clock sent out goes by. An even step is on its line; an odd one a plain step after it.
+    double sampleUnswung(uint32_t step) const {
+        const uint32_t even = step & ~1u;
+        return sampleOfStep(even) + (step & 1 ? (even < cur_.step ? prev_ : cur_).len : 0.0);
+    }
     double stepSamples() const { return cur_.len; }
     int swingPct() const { return static_cast<int>(cur_.late * 100.0 + 0.5); }
     uint32_t anchorStep() const { return cur_.step; }

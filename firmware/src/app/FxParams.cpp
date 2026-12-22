@@ -249,14 +249,42 @@ const char* fxLabel(const FxSettings& fx, int view, int i) {
     return fxDef(view, i).name;
 }
 
-void formatFxValue(Text& out, const FxSettings& fx, int view, int i, int part) {
-    const int v = fxValues(fx, view, part)[i];
+// The last value the running model still hears: SPRING's springs carry nothing over 4 kHz (fx/FxSpring.cpp kDampMaxHz), half-way up DAMP.
+static int topOf(const FxSettings& fx, int view, int i) {
+    constexpr int kDamp = 2, kSpring = 3, kSpringTop = 64;   // count-ok: the reverb's DAMP knob, the model's row and DAMP's value for 4 kHz
+    return view == FX_REVERB && i == kDamp && fx.reverb[kFxModel] == kSpring ? kSpringTop : fxMax(fxDef(view, i));
+}
+
+int fxStops(const FxSettings& fx, int view, int i) {
+    const fx::ModelDef* m = i == kFxCharacter ? modelOf(fx, view) : nullptr;
+    return m ? m->nStops : fxDef(view, i).list ? fxDef(view, i).nList : 0;
+}
+
+void formatFxValue(Text& out, const FxSettings& fx, int view, int i, int v) {
     const fx::ModelDef* m = modelOf(fx, view);
     if (m && i == kFxCharacter && m->nStops > 1) { out.add(m->stops[stopOf(*m, v)]); return; }
-    formatFx(out, fxDef(view, i), v);
+    const int top = topOf(fx, view, i);
+    formatFx(out, fxDef(view, i), v < top ? v : top);
+}
+
+int fxTurned(const FxSettings& fx, int view, int i, int v, int detents) {
+    const int top = topOf(fx, view, i), stops = fxStops(fx, view, i), way = detents > 0 ? 1 : detents < 0 ? -1 : 0;
+    if (!stops) v = (v < top ? v : top) + detents;
+    else if (top < 127) v += way;   // (a list: its rows)
+    else {
+        const int at = stopOf(*modelOf(fx, view), v) + way, last = stops - 1;
+        v = ((at < 0 ? 0 : at > last ? last : at) * 127 + last / 2) / last;
+    }
+    return v < 0 ? 0 : v > top ? top : v;
+}
+
+float fxPlace(const FxSettings& fx, int view, int i, int v) {
+    const int top = topOf(fx, view, i);
+    return top > 0 ? (float)(v < top ? v : top) / (float)top : 0.0f;
 }
 
 bool fxIgnored(const FxSettings& fx, int view, int i) {
+    if (view == FX_PUNCH) return i == kPunchReso && fx.punch[kPunchModel] != 0;   // (RESO is FILTER's)
     const fx::ModelDef* m = modelOf(fx, view);
     return m && i >= 0 && i < kFxParams && (m->ignores >> i & 1u);
 }

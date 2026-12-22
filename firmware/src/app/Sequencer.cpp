@@ -413,6 +413,16 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     clock_ = end;
 }
 
+DBOY_COLD void Sequencer::clockInside(int ticks) {
+    const uint32_t next = (uint32_t)(tp_.gstep + 1);
+    if (!begun()) return;
+    ticks_.start(next, (double)clock_ + ticks * stepSamples() / 6.0, stepSamples(), swing());
+    lineKey_ = kNoLine;
+    clockBpm_ = bpm();
+    clockSwing_ = swing();
+    retime(posOf(core::tickOf(next, 0)));
+}
+
 void Sequencer::step(uint32_t nowMs) {
     SEQ_SPAN(step, nStep);
     tp_.gstep = tp_.gstep + 1;
