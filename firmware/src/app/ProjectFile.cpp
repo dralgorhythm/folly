@@ -464,7 +464,23 @@ int fxBlocks(FxSettings& fx, FxBlock* out) {
     return n;
 }
 constexpr int kFxBlocks = 8;
-void putFx(Out& o, const FxSettings& fxIn) {
+bool gOldFx;   // the file being read is from before COMP's knobs and ROOM's EARLY did what they say (FX is read before every GRND)
+constexpr int kFxNow = 1;   // the byte after FX's blocks: they do. A file with no value that an older build heard otherwise goes without it
+bool fxMoved(const FxSettings& fx, core::UnitId unit, int index, int16_t v) { return fxFromOld(fx, unit, index, v) != v; }
+bool fxMoved(const FxSettings& fx) {
+    for (int i = 0; i < kCompValues; ++i) if (fxMoved(fx, core::unit::FxComp, i, fx.comp[i])) return true;
+    return fxMoved(fx, core::unit::FxReverb, kFxCharacter, fx.reverb[kFxCharacter]);
+}
+bool fxMoved(const Project& pj) {   // ... or a step's lock, or a move of the song
+    for (const Ground& g : pj.grounds)
+        for (int i = 0; i < g.nLocks; ++i) {
+            core::ParamId p;
+            if (lockParam(g.locks[i].key, core::kNoUnit, &p) && fxMoved(pj.fx, p.unit, p.index, g.locks[i].value)) return true;
+        }
+    for (int i = 0; i < pj.moves.n; ++i) if (fxMoved(pj.fx, pj.moves.v[i].unit, pj.moves.v[i].index, pj.moves.v[i].value)) return true;
+    return fxMoved(pj.fx);
+}
+void putFx(Out& o, const FxSettings& fxIn, bool moved) {
     FxBlock b[kFxBlocks];
     const int n = fxBlocks(const_cast<FxSettings&>(fxIn), b);   // (read only)
     o.u8(n);
@@ -474,6 +490,7 @@ void putFx(Out& o, const FxSettings& fxIn) {
         o.u8(b[i].cols);
         for (int k = 0; k < b[i].rows * b[i].cols; ++k) o.u16(b[i].v[k]);
     }
+    if (moved) o.u8(kFxNow);
 }
 void getFx(Cur& c, FxSettings& fx) {
     FxBlock b[kFxBlocks];
@@ -495,6 +512,10 @@ void getFx(Cur& c, FxSettings& fx) {
     constexpr int kActive = 0, kAttack = 3, kRelease = 4, kMakeup = 5;   // count-ok: COMP's knobs (app/FxParams.cpp kComp)
     if (!fx.comp[kActive] && fx.comp[kAttack] == 85 && fx.comp[kRelease] == 75)
         for (int k = kAttack; k <= kMakeup; ++k) fx.comp[k] = (int16_t)fxDefault(FX_COMP, k);
+    gOldFx = c.u8(0) < kFxNow;
+    if (!gOldFx) return;
+    for (int k = 0; k < kCompValues; ++k) fx.comp[k] = fxFromOld(fx, core::unit::FxComp, k, fx.comp[k]);
+    fx.reverb[kFxCharacter] = fxFromOld(fx, core::unit::FxReverb, kFxCharacter, fx.reverb[kFxCharacter]);
 }
 
 // ---- GRND: one section per Ground that differs from a new one
@@ -661,6 +682,7 @@ void getGround(Cur& c, Project& pj) {
         int16_t value = r.i16(0);
         r.skip();
         if (gOldColour && kind == LK_PARAM && unit == core::unit::Colour && index == engines::colour::BITS) value = engines::colour::bitsFromOld(value);
+        if (gOldFx && kind == LK_PARAM) value = fxFromOld(pj.fx, unit, index, value);
         if (lane < 0 || lane >= cap::kLanes || step < 0 || step >= cap::kMaxSteps || index < 0) continue;
         int key = -1;
         if (kind == LK_PARAM) key = lockKeyOf({unit, (uint8_t)index}, pj.sounds[lane].engine);
@@ -798,6 +820,7 @@ void getMoves(Cur& c, Project& pj) {
             m.slot = (uint8_t)q.u8(0); m.step = (uint16_t)(q.u16(0) & 0x7fff); m.kind = (MoveKind)q.u8(0); m.unit = (UnitId)q.u16(0);
             m.index = (uint8_t)q.u8(0); m.at = (uint8_t)q.u8(0); m.value = (int16_t)q.u16(0);
             m.jump = q.u8(0) & 1;
+            if (gOldFx) m.value = fxFromOld(pj.fx, m.unit, m.index, m.value);
         }
         q.skip();
     }
@@ -1040,7 +1063,7 @@ void putKit(Out& o, const Sound* sounds, ParamsOf paramsOf, int* sections) {
 void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib, int* sections, int* grounds) {
     section(o, kTagMeta, sections, [&](Out& s) { putMeta(s, pj); });
     putKit(o, pj.sounds, paramsOf, sections);   // ahead of every GRND: a lock resolves against its lane's engine
-    section(o, kTagFx, sections, [&](Out& s) { putFx(s, pj.fx); });
+    section(o, kTagFx, sections, [&](Out& s) { putFx(s, pj.fx, fxMoved(pj)); });
     for (int i = 0; i < cap::kGrounds; ++i) {
         if (!memcmp(&pj.grounds[i], &blank(), sizeof(Ground))) continue;
         section(o, kTagGround, sections, [&](Out& s) { putGround(s, pj.grounds[i], i, pj); });
@@ -1097,7 +1120,7 @@ uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, ParamsOf paramsOf,
             s.raw(k.name, (size_t)len);
         });
         putKit(o, k.sounds, paramsOf, sections);
-        section(o, kTagFx, sections, [&](Out& s) { putFx(s, k.fx); });
+        section(o, kTagFx, sections, [&](Out& s) { putFx(s, k.fx, fxMoved(k.fx)); });
         section(o, kTagSamples, sections, [&](Out& s) { putKitSamples(s, k.sounds, lib); });
     });
 }
@@ -1150,7 +1173,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     if (!readHeader(src, h)) return false;
     makeProject(scratch, paramsOf);   // what no section says stays new
     for (int16_t& m : gMap) m = -1;
-    gOldColour = false;
+    gOldColour = gOldFx = false;
     bool samples = false, oldKeys = false;
     In in{&src, true, 0};
     Cur body{&in, h.size - (uint32_t)kFileHeaderBytes};
