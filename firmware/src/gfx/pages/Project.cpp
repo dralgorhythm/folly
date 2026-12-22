@@ -1,3 +1,4 @@
+#include "app/LaneTrack.h"
 #include "app/Row.h"
 #include "app/Starters.h"
 #include "gfx/ArtPixel.h"
@@ -5,43 +6,128 @@
 
 namespace gfx::page {
 
-// EXPORT, the last tape on the shelf: a Ground to files
+// EXPORT, the last tape on the shelf: a Ground, or the song, to files. The picture is what the files will hold, a column per step (per few steps of
+// something long): one band with every lane stacked in it for the mix, a strip per lane for the stems, a punched sheet for the MIDI file. While it
+// works, what is written is lit and the rest waits dim. A lane that plays by itself has no steps to show before it plays: it is a thread.
+namespace {
+
+struct ExportCols {
+    static constexpr int kMost = 64;   // columns across the picture
+    int n = 0;
+    uint32_t lanes = 0, itself = 0;    // a bit per lane that sounds in it, and per lane that plays by itself somewhere in it
+    uint16_t hit[kMost] = {};          // a bit per lane that has a step there
+};
+static_assert(cap::kLanes <= 16, "a column's lanes fit its bits");
+
+ExportCols exportCols(const Project& pj, int song) {
+    ExportCols c;
+    const bool row = song == app::kRowSong;
+    const int slots = row ? pj.rowLen : 1;
+    auto stepsOf = [&](int s) { return row ? app::rowSlotSteps(pj, s) : (uint32_t)pj.grounds[song].bars * cap::kStepsPerBar; };
+    uint32_t total = 0, at = 0;
+    for (int s = 0; s < slots; ++s) total += stepsOf(s);
+    if (!total) return c;
+    c.n = total < (uint32_t)ExportCols::kMost ? (int)total : ExportCols::kMost;
+    for (int s = 0; s < slots; ++s) {
+        const Ground& g = pj.grounds[row ? pj.row[s].ground : song];
+        const uint32_t steps = stepsOf(s);
+        for (int li = 0; li < cap::kLanes; ++li) {
+            if (!lanePlaysOn(pj, g, li) || pj.sounds[li].mute) continue;
+            c.lanes |= 1u << li;
+            if (playsByItself(g.lanes[li])) { c.itself |= 1u << li; continue; }
+            const int len = g.lanes[li].len ? g.lanes[li].len : 1;
+            const bool smp = samplerOf(pj, li);
+            for (uint32_t i = 0; i < steps; ++i)
+                if (stepView(g, li, (int)(i % (uint32_t)len), false, smp).on) c.hit[(uint64_t)(at + i) * (uint32_t)c.n / total] |= (uint16_t)(1u << li);
+        }
+        at += steps;
+    }
+    return c;
+}
+
+constexpr int kExX = 32, kExW = 896, kExY = 140, kExH = 220;   // the picture
+
+// The picture of `kind`; `done`: how far the export is, in thousandths of the whole (a full one when none runs).
+void drawExportCols(Canvas& cv, const ExportCols& c, int kind, int done) {
+    constexpr uint32_t kBand = 0x1c1814;
+    constexpr int kWait = 70, kGap = 2;   // what waits to be written, and the gap between columns
+    int lanes = 0;
+    for (int li = 0; li < cap::kLanes; ++li) lanes += c.lanes >> li & 1;
+    const bool midi = kind == EXPORT_MIDI, stems = kind == EXPORT_STEMS;
+    const int mid = kExY + kExH / 2;
+    if (!stems) cv.fill(kExX, kExY, kExW, kExH, midi ? kCardStock : kBand, 255, 4);
+    if (midi)
+        for (int x = kExX + 10; x < kExX + kExW - 10; x += 28)
+            for (int side = 0; side < 2; ++side) cv.fill(x, side ? kExY + kExH - 11 : kExY + 5, 6, 6, kScreenBg, 255, 3);
+    if (!lanes) return;
+    auto colX = [&](int i) { return kExX + 8 + i * (kExW - 16) / c.n; };
+    if (!stems && !midi) {   // the mix: every lane that hits, one inside the other round the middle
+        cv.fill(kExX + 8, mid, kExW - 16, 1, kTabLine);
+        const int unit = (kExH - 16) / lanes / 2;
+        for (int i = 0; i < c.n; ++i) {
+            const int x = colX(i), w = colX(i + 1) - x - kGap, a = i * 1000 < done * c.n ? 255 : kWait;
+            int k = 0;
+            for (int li = 0; li < cap::kLanes; ++li) k += c.hit[i] >> li & 1;
+            for (int li = 0; li < cap::kLanes; ++li)
+                if (c.hit[i] >> li & 1) { cv.fill(x, mid - k * unit, w, 2 * k * unit, kBand, 255, 2); cv.fill(x, mid - k * unit, w, 2 * k * unit, kPartHex[li], a, 2); --k; }
+        }
+    }
+    const int rowH = midi ? (kExH - 36) / lanes : kExH / lanes, top = midi ? kExY + 18 : kExY;
+    int r = 0;
+    for (int li = 0; li < cap::kLanes; ++li) {
+        if (!(c.lanes >> li & 1)) continue;
+        const int y = top + r * rowH, my = y + rowH / 2;
+        const int mine = stems ? done * lanes - r * 1000 : done;   // the stems are written one after the other
+        ++r;
+        if (stems) cv.fill(kExX, y, kExW, rowH - 3, kBand, 255, 3);
+        if (c.itself >> li & 1) art::dots(cv, kExX + 10, my, kExX + kExW - 12, my, 12, kPartHex[li], mine > 0 ? 255 : kWait);
+        if (!stems && !midi) continue;
+        const int h = midi ? (rowH - 4 < 12 ? rowH - 4 : 12) : (rowH - 9 < 48 ? rowH - 9 : 48);
+        for (int i = 0; i < c.n; ++i) {
+            if (!(c.hit[i] >> li & 1)) continue;
+            const int x = colX(i), w = colX(i + 1) - x - kGap;
+            cv.fill(x, my - (h + (stems ? 3 : 0)) / 2, w, h, kPartHex[li], i * 1000 < mine * c.n ? 255 : kWait, midi ? 4 : 2);
+        }
+    }
+}
+
+}  // namespace
+
 static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Project& pj = ui.project();
-    const int song = ui.exportSongIndex();
+    const int song = ui.exportSongIndex(), kind = ui.exportKind();
     Text t;
     if (song == app::kRowSong) {   // the song: the row once through
         uint32_t steps = 0;
         for (int s = 0; s < pj.rowLen; ++s) steps += app::rowSlotSteps(pj, s);
         const int bars = (int)(steps / cap::kStepsPerBar);
-        cv.text(F::kDisplay700_22, 32, 150, "THE SONG", acc);
+        cv.text(F::kDisplay700_22, kExX, 99, "THE SONG", acc);
         t.num(pj.rowLen).add(pj.rowLen == 1 ? " slot" GLYPH_DOT : " slots" GLYPH_DOT).num(bars).add(bars == 1 ? " bar" : " bars");
     } else {
         const Ground& g = pj.grounds[song];
         t.add("GROUND ").num(song + 1);
-        cv.text(F::kDisplay700_22, 32, 150, t.c_str(), acc);
+        cv.text(F::kDisplay700_22, kExX, 99, t.c_str(), acc);
         t.clear();
         t.num(g.bars).add(g.bars == 1 ? " bar" GLYPH_DOT : " bars" GLYPH_DOT).num(app::bpmOf(pj, g)).add(" BPM");
     }
-    cv.text(F::kMono400_16, 224, 153, t.c_str(), kInk);
-    static const char* const kAbout[kExportKinds] = {"The Ground once through, stereo, 16-bit, 44.1 kHz, effects and all.", "A WAV for each lane that plays. They keep their effects, and line up from the start.",
-                                                     "A MIDI file: a track for each lane, with the notes as they play."};
-    cv.text(F::kMono400_16, 32, 198, kAbout[ui.exportKind()], kInk);
-    cv.text(F::kMono400_16, 32, 226, ui.exportPlace(), kDim);
+    cv.text(F::kMono400_16, 224, 102, t.c_str(), kInk);
+    static const char* const kAbout[kExportKinds] = {"one stereo WAV, effects and all", "a WAV per lane, with its effects", "a MIDI file, a track per lane"};
+    cv.text(F::kMono400_16, kExX + kExW, 102, kAbout[kind], kDim, Align::Right);
+    const ExportCols c = exportCols(pj, song);
     if (ui.exporting()) {
         const ExportStatus& e = ui.exportStatus();
-        const int w = 896;
-        cv.fill(32, 300, w, 22, 0x2c251f, 255, 3);
-        cv.fill(32, 300, w * e.percent / 100, 22, acc, 255, 3);
+        drawExportCols(cv, c, e.kind, e.percent * 10);
         t.clear();
-        if (e.kind == EXPORT_STEMS) t.add("STEM ").num(e.stem).ch('/').num(e.stems).add(GLYPH_DOT);
+        if (e.kind == EXPORT_STEMS && e.stems) t.add("STEM ").num(e.stem).ch('/').num(e.stems).add(GLYPH_DOT);
         t.add(e.kind == EXPORT_MIDI ? "WRITING" : "RENDERING").add(GLYPH_DOT).num(e.percent).add("%");
-        cv.text(F::kDisplay700_22, 32, 335, t.c_str(), kInk);
-        cv.text(F::kMono400_16, 32, 372, "No sound while it works. STOP gives up.", kDim);
+        cv.text(F::kDisplay700_22, kExX, 374, t.c_str(), kInk);
+        cv.text(F::kMono400_16, kExX, 408, e.kind == EXPORT_MIDI ? GLYPH_STOP " gives up." : "No sound while it works. " GLYPH_STOP " gives up.", kDim);
         return;
     }
-    cv.text(F::kMono600_18, 32, 300, ui.exportKind() == EXPORT_MIDI ? GLYPH_OK " starts. What plays plays on." : GLYPH_OK " starts. No sound while it works, and " GLYPH_STOP " gives up.", kInk);
-    if (ui.exportNote()[0]) cv.text(F::kMono400_16, 32, 340, ui.exportNote(), acc);
+    drawExportCols(cv, c, kind, 1000);
+    cv.text(F::kMono600_18, kExX, 374, kind == EXPORT_MIDI ? GLYPH_OK " starts. What plays plays on." : GLYPH_OK " starts. No sound while it works, and " GLYPH_STOP " gives up.", kInk);
+    const char* const note = ui.exportNote();
+    cv.text(F::kMono400_16, kExX, 408, note[0] ? note : ui.exportPlace(), note[0] ? acc : kDim);
 }
 
 // MEMORY (PROJECT): a shelf of tapes. The one under the cursor is out of the shelf, big: its label carries what it is (the demo, a new
