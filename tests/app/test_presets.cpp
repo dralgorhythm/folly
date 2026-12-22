@@ -158,7 +158,7 @@ static void testFormat() {
         {"engine 13 (COLOUR)", 8, 13}, {"role ARP (a phrase KIND, no sound's role)", 10, (uint8_t)Role::Arp}, {"role 200", 10, 200},
         {"0 voices", 11, 0}, {"6 voices", 11, 6}, {"73 values", 12, 73}, {"17 COLOUR values", 13, 17},
         {"an empty name", 16, 0}, {"a name starting with a space", 16, ' '}, {"a name with a control character", 18, 7}, {"a name with a high byte", 18, 0xC3},
-        {"a 21 character name", 36, 'x'}, {"stray bytes after the name's end", 16 + 11, 'z'}, {"a byte in the last two name bytes", 38, 1}, {"an unknown mask flag", 43, 32},
+        {"a 21 character name", 36, 'x'}, {"stray bytes after the name's end", 16 + 11, 'z'}, {"a byte in the last two name bytes", 38, 1}, {"an unknown mask flag", 43, 64},
     };
     for (const Bad& x : bad) {
         std::vector<uint8_t> b = good;
@@ -752,8 +752,20 @@ static void testEngines() {
         encodePresetFile(t, b.data());
         PresetRecord back;
         ok(parseBytes(b, &back) == PresetParse::Ok && back.mask == PM_LEVEL, "PM_LEVEL reads back from a version 2 file");
-        b[kPresetOffSends + kPresetSends] = 32; refix(b);
-        ok(parseBytes(b) == PresetParse::Field, "a mask bit past PM_LEVEL is refused");
+        b[kPresetOffSends + kPresetSends] = 64; refix(b);
+        ok(parseBytes(b) == PresetParse::Field, "a mask bit past PM_MATCHED is refused");
+        // DRIVE and BITS: written as today's; the same bytes without PM_MATCHED are an older file, whose sound is kept
+        namespace col = engines::colour;
+        t.colour[col::DRIVE] = 500; t.colour[col::BITS] = 500;
+        encodePresetFile(t, b.data());
+        ok(parseBytes(b, &back) == PresetParse::Ok && back.mask == PM_LEVEL && !memcmp(back.colour, t.colour, sizeof t.colour), "DRIVE and BITS read back as written");
+        b[kPresetOffSends + kPresetSends] = PM_LEVEL; refix(b);
+        ok(parseBytes(b, &back) == PresetParse::Ok && back.colour[col::LEVEL] == -120 + col::driveTrim(500) && back.colour[col::DRIVE] == 500 && back.colour[col::BITS] == 125,
+           "an older file: the trim takes DRIVE's cut back, BITS names the same depth (9 bits)");
+        b[kPresetOffSends + kPresetSends] = 0; refix(b);
+        ok(parseBytes(b, &back) == PresetParse::Ok && back.mask == PM_LEVEL && back.colour[col::LEVEL] == col::driveTrim(500), "... and one with no trim of its own gets one");
+        ok(col::bitsFromOld(0) == 0 && col::bitsFromOld(400) == 0 && col::bitsFromOld(1000) == 1000 && col::driveTrim(0) == 0, "BITS over 10 bits was silent: off; 2 bits stays 2 bits");
+        t.colour[col::DRIVE] = t.colour[col::BITS] = 0;
         st.put(t, fname(720, "Trimmed"));
         freshLibrary();
         presetsOpen(st);

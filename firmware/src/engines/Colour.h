@@ -14,9 +14,9 @@ namespace colour {
 
 // Param (engines/ColourParams.h, append-only): FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY, ENV_DECAY, BITS, RATE.
 // FILTER -1000..1000: below 0 a low pass closing toward 20 Hz, above 0 a high pass opening toward 20 kHz, 0 off (one knob, a DJ filter).
-// RESO 0..1000 (Q 0.7..11). ENV -1000..1000 (+-5 octaves of cutoff at full velocity). DRIVE 0..1000. LEVEL in 0.1 dB, -600 (mute)..+60.
+// RESO 0..1000 (Q 0.7..11). ENV -1000..1000 (+-5 octaves of cutoff at full velocity). DRIVE 0..1000 (level-matched: driveCut). LEVEL in 0.1 dB, -600 (mute)..+60.
 // PAN -1000..1000 (balance: the centre is unity on both sides, so a neutral stage is exact). REVERB, DELAY 0..1000.
-// Deeper tab: ENV_DECAY ms; BITS 0 off..1000 (16 down to 2 bits); RATE 0 off..1000 (sample and hold down to 1/64 of the rate);
+// Deeper tab: ENV_DECAY ms; BITS 0 off..1000 (10 down to 2 bits); RATE 0 off..1000 (sample and hold down to 1/64 of the rate);
 // DRIFT 0 off..1000 (design L22): each hit gets its own small offset to level, pitch and tone, at full up to the k* bounds below.
 // kParamDefs, kPage, kDeepPage: engines/ColourParams.h (the panel names them without the DSP).
 
@@ -31,15 +31,15 @@ constexpr int kDriftRamp = 64;
 
 // The parts, each bypassed on its own when neutral (design L7 cost rule): a neutral part has no code in the loop that runs.
 enum Part : uint8_t { kFilter = 1, kDrive = 2, kBits = 4, kRate = 8, kFilterEnv = 16 };
-// shed() rungs, in the order the governor takes them (bit i of the mask = rung i): bits, rate, drive, then filter quality (the envelope stops
-// moving the cutoff). Voices are shed last, by the engines; COLOUR never drops a note.
-enum Rung : uint16_t { kShedBits = 1, kShedRate = 2, kShedDrive = 4, kShedFilterQuality = 8 };
+// shed() rungs, in the order the governor takes them (bit i of the mask = rung i): bits, rate, then filter quality (the envelope stops
+// moving the cutoff). DRIVE and the filter are the sound itself and are never shed. Voices are shed last, by the engines; COLOUR never drops a note.
+enum Rung : uint16_t { kShedBits = 1, kShedRate = 2, kShedFilterQuality = 4 };
 
 struct Patch {
     uint8_t parts;               // Part bits that run
     uint8_t mode;                // 0 low pass, 2 high pass (lean::Svf)
     float cutoffHz, q, envOct, envK;
-    float driveG, driveMix;
+    float driveG, driveDry, driveWet;   // out = dry x + wet softClip(G x), both with driveCut in them
     float bitScale, bitInv;
     float rate;                  // held samples per sample (0..1]
     float gainL, gainR;

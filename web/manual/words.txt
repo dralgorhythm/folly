@@ -69,7 +69,7 @@ STEP SAMPLE: Another sample for this step only.
 FILTER: Left of the middle closes a low-pass, right opens a high-pass. The middle is off.
 RESO: Rings at the filter's edge.
 ENV: How far each hit pushes the filter.
-DRIVE: Warm at first, then dirty.
+DRIVE: Warm at first, then dirty, about as loud as before.
 LEVEL: The lane's volume.
 PAN: Left or right.
 DELAY: How much goes to send A, a delay unless you change it.
