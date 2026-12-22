@@ -28,7 +28,7 @@ run cmake -S tests -B tests/build >/dev/null
 runf "error|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
 mkdir -p content/data/banks
 if [ ! -f content/data/banks/BANKS.NPK ]; then echo "baking PRISM's card banks (content/data/banks/BANKS.NPK)"; runf "banks" tests/build/bake_banks content/data/wavetables content/data/banks/BANKS.NPK; fi
-runf "tests passed|tests failed|Failed|FAIL" ctest --test-dir tests/build --output-on-failure -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
+runf "tests passed|tests failed|Failed|FAIL|host tests cost" python3 tools/run_tests.py tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
 
 step "the page's reading of wb_state (web/www/web-state.js is what web/src/WebState.def makes)"
 tmp=$(mktemp -d)
