@@ -7022,7 +7022,50 @@ static void testMint() {
     r.ui->settle();
 }
 
+// A knob whose value a card holds shows where it goes back to: on every page, for every card, each mark is the bar the knob has once the card
+// has lifted, and a knob the lift moves has a mark (home mark, gesture feedback).
+static void testCardHomes() {
+    const auto frame = [](Rig& r) { UiFrameState f; r.ui->settle(); r.ui->frame(f); return f; };
+    int marks = 0;
+    for (int d = 0; d < kDeckCards; ++d) {
+        if (kDeck[d].slot == CardSlot::None) continue;
+        Rig r;
+        makeDemo(*r.pj);
+        const CardCtx ctx{0, 0, nullptr};
+        const Project was = *r.pj;
+        const auto swaps = [&](CardDo w) { for (int i = 0; i < kDeck[d].nFx; ++i) if (kDeck[d].fx(i).what == w) return true; return false; };
+        const bool open = swaps(CardDo::Swap) || swaps(CardDo::TurnChords);   // (these say nothing: Cards.h, beneath)
+        for (int p = 0; p < kViewCount; ++p) {
+            const ViewRow& v = viewOf((Place)p);
+            for (int face = 0;; ++face) {
+                *r.pj = was;
+                r.tp.cards.home(*r.pj);
+                if (!r.tp.cards.land(*r.pj, kDeck[d].id, ctx)) break;
+                r.home();
+                if (v.place != Place::Home) r.key(v.key);
+                if (face >= r.ui->faces()) break;
+                for (int i = 0; i < face; ++i) r.key(Key::Right);
+                if (r.ui->place() != v.place) break;
+                std::unique_ptr<Project> held(new Project(*r.pj));
+                const UiFrameState f = frame(r);
+                ok(!memcmp(held.get(), r.pj, sizeof(Project)), std::string(kDeck[d].name) + ": looking under it changes nothing");
+                r.tp.cards.lift(*r.pj, kDeck[d].slot, ctx);
+                const UiFrameState g = frame(r);
+                for (int i = 0; i < 8; ++i) {
+                    if (f.home[i] >= 0.0f) ++marks;
+                    const std::string at = std::string(kDeck[d].name) + ", " + v.name + " " + std::to_string(face + 1) + ", " + f.cells[i].label.c_str();
+                    ok(f.home[i] < 0.0f || fabsf(f.home[i] - g.cells[i].bar) < 1e-4f, at + ": the mark is where it goes");
+                    ok(open || f.home[i] >= 0.0f || f.cells[i].bar < 0.0f || fabsf(f.cells[i].bar - g.cells[i].bar) < 1e-4f, at + ": it moves and had no mark");
+                    ok(g.home[i] < 0.0f, at + ": lifted, no mark is left");
+                }
+            }
+        }
+    }
+    ok(marks > 20, "cards hold knobs on many pages, " + std::to_string(marks) + " marks");
+}
+
 int main() {
+    testCardHomes();
     shippedPresets();   // the library, as the card would give it
     testPhrasePrint();
     testBrowseEngines();
