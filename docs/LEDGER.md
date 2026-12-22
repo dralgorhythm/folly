@@ -234,7 +234,7 @@ to a minute). Reported, not gated; the integrator weighs streams by cost per use
 ## CPU estimates per unit (not gated)
 
 Voice units (1 u = one plain lean voice, 249 cycles/sample at 550 MHz on the board; the governor's line is 33 u at 550,
-~31 u at 520: `board/board-budgets.md` in the project files). Host estimates until K3 gives each kernel its board ratio.
+~31 u at 520: the board check log in `docs/BOARD_TESTING.md`). Host estimates until K3 gives each kernel its board ratio.
 
 | Unit | Cost | Kind | Source |
 |---|---|---|---|
