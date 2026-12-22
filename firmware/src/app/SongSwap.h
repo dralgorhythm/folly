@@ -60,7 +60,7 @@ inline void exchange(T& a, T& b) { exchange(&a, &b, sizeof(T)); }
 
 // (The fields' order, and what to decide for a new one: app/ProjectParts.h.)
 constexpr size_t kHeadFrom = offsetof(Project, bpm), kHeadTo = offsetof(Project, hand);   // bpm, swing, key, scale, master, TEMP's two
-constexpr size_t kTailFrom = offsetof(Project, nRowEvents), kTailTo = offsetof(Project, kit);   // the row's counts
+constexpr size_t kTailFrom = offsetof(Project, rowKits), kTailTo = offsetof(Project, kit);   // the row's kit names and its counts
 
 // The audio interrupt's half (or the main loop's with the audio held). Returns the bytes that changed places, for the cost's test.
 inline size_t usedRowEvents(const Project& a, const Project& b) { const size_t n = a.nRowEvents > b.nRowEvents ? a.nRowEvents : b.nRowEvents; return (n < cap::kRowEvents ? n : cap::kRowEvents) * sizeof(RowEvent); }

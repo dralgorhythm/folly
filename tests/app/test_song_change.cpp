@@ -120,7 +120,7 @@ static void testHalves() {
         for (int i = 0; i < songswap::kRestPieces; ++i) songswap::rest(*c, *d, i, 2, true);
         c->idle = d0->idle; c->ampHeld = d0->ampHeld; d->idle = c0->idle; d->ampHeld = c0->ampHeld;
         ok(!memcmp((const void*)c.get(), (const void*)d0.get(), sizeof(Project)) && !memcmp((const void*)d.get(), (const void*)c0.get(), sizeof(Project)), "and whole with the row in the interrupt's half");
-        ok(with - first == sizeof c->row + 128 * sizeof(RowEvent) + 4, "the row adds its slots, the changes in use and its counts to the interrupt's half, and no knob move: " + std::to_string(with - first));
+        ok(with - first == sizeof c->row + 128 * sizeof(RowEvent) + sizeof c->rowKits + 4, "the row adds its slots, the changes in use, its kit names and its counts to the interrupt's half, and no knob move: " + std::to_string(with - first));
     }
     a->idle = b0->idle; a->ampHeld = b0->ampHeld; b->idle = a0->idle; b->ampHeld = a0->ampHeld;
     ok(!memcmp((const void*)a.get(), (const void*)b0.get(), sizeof(Project)) && !memcmp((const void*)b.get(), (const void*)a0.get(), sizeof(Project)), "the two halves exchange two songs whole");

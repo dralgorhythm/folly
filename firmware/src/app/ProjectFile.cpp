@@ -757,6 +757,21 @@ void getRow(Cur& c, Project& pj) {
         q.skip();
     }
 }
+// RKIT: the names of the card's kits and the player's own that slots play on (count, bytes a name, the names; a slot says which by place).
+void putRowKits(Out& o, const Project& pj) {
+    o.u8(cap::kRowKits);
+    o.u8((int)sizeof(pj.rowKits[0]));
+    o.raw(pj.rowKits, sizeof(pj.rowKits));
+}
+void getRowKits(Cur& c, Project& pj) {
+    const int names = c.u8(0), bytes = c.u8(0);
+    memset(pj.rowKits, 0, sizeof(pj.rowKits));
+    for (int i = 0; i < names && c.in->ok; ++i) {
+        Cur q = c.sub((uint32_t)bytes);
+        if (i < cap::kRowKits) q.take(pj.rowKits[i], (size_t)bytes < sizeof(pj.rowKits[i]) - 1 ? (size_t)bytes : sizeof(pj.rowKits[i]) - 1);
+        q.skip();
+    }
+}
 // AUTO: the song's knob moves (count, record size, records), written after ROW, whose slots they are in.
 // A song with a move that jumps has a byte more in each: a build before it reads the rest, and glides there.
 constexpr int kMoveBytes = 10;
@@ -1040,6 +1055,7 @@ void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
     for (const Phrase& ph : pj.phrases) phrases = phrases || ph.id;
     if (phrases) section(o, kTagPhrases, sections, [&](Out& s) { putPhrases(s, pj); });
     if (pj.rowLen || pj.rowLoop) section(o, kTagRow, sections, [&](Out& s) { putRow(s, pj); });   // (LOOP can be set before the first slot is; with neither, the file is as before)
+    if (rowNamesKit(pj)) section(o, kTagRowKits, sections, [&](Out& s) { putRowKits(s, pj); });   // (a song on its own sounds and the factory's is the file it was)
     if (pj.rowLen && pj.moves.n) section(o, kTagMoves, sections, [&](Out& s) { putMoves(s, pj); });
     bool deck = pj.mints != 0;   // (the count outlives its cards: a number is never used twice)
     for (const MintedCard& m : pj.minted) deck = deck || m.id;
@@ -1148,6 +1164,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
             else if (t == kTagSamples) { getSamples(s, lib, missing); samples = true; }
             else if (t == kTagPhrases) getPhrases(s, scratch);
             else if (t == kTagRow) getRow(s, scratch);
+            else if (t == kTagRowKits) getRowKits(s, scratch);
             else if (t == kTagMoves) getMoves(s, scratch);
             else if (t == kTagDeck) getDeck(s, scratch);
         }

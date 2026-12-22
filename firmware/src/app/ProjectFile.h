@@ -64,6 +64,7 @@ constexpr uint32_t tag(const char (&t)[5]) { return (uint32_t)(uint8_t)t[0] | (u
 constexpr uint32_t kTagMeta = tag("META"), kTagKit = tag("KIT "), kTagFx = tag("FX  "), kTagGround = tag("GRND"), kTagSlices = tag("SLIC"),
                    kTagLoops = tag("LOOP"), kTagSamples = tag("SMPL"), kTagPhrases = tag("PHRS"),   // PHRS: written only when the project holds a phrase
                    kTagRow = tag("ROW "),        // the song row (app/Row.h): written only when it has a slot
+                   kTagRowKits = tag("RKIT"),    // the kits its slots name (Project::rowKits): written only when a slot names one
                    kTagMoves = tag("AUTO"),      // its knob moves (app/SongMoves.h): written only when it has one
                    kTagDeck = tag("DECK");       // the project's own cards (app/Mint.h): written only when it has one
 
