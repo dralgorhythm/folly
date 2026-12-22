@@ -304,14 +304,14 @@ void cardDuringATurn() {
         TempOverlay over(*r.pj, r.tp.temp, r.tp.pat);
         const CardCtx c{0, 0, nullptr, &over};
         const uint16_t id = cardId(k);
-        const CardSlot slot = cardById(id)->slot;
+        const CardSlot slot = deckCard(id)->slot;
         if (lift) r.tp.cards.land(*r.pj, id, c);
         const auto interrupt = [&] { if (lift) r.tp.cards.lift(*r.pj, slot, c); else r.tp.cards.land(*r.pj, id, c); };
         Temp& t = r.ui->temp();
         if (held) t.press();
         const auto turn = [&] {   // FILTER and a world knob, each read, then written
             int16_t& f = r.pj->sounds[0].colour[engines::colour::FILTER];
-            uint8_t& w = knobOf(g.worlds[0], cardById(cardId("D06"))->fx(0).index);
+            uint8_t& w = knobOf(g.worlds[0], deckCard(cardId("D06"))->fx(0).index);
             const int a = f, b = w;
             if (!late) interrupt();
             f = (int16_t)(a + 20);
@@ -326,7 +326,7 @@ void cardDuringATurn() {
         if (held) ok(d.empty(), n + ": the song is as it was," + d);
         else {
             ok(out.sounds[0].colour[engines::colour::FILTER] == 20, n + ": the turn is 20, and is " + std::to_string(out.sounds[0].colour[engines::colour::FILTER]));
-            const int knob = cardById(cardId("D06"))->fx(0).index;
+            const int knob = deckCard(cardId("D06"))->fx(0).index;
             if (std::string(k) != "M04") ok(knobOf(out.grounds[0].worlds[0], knob) == 33, n + ": the world knob is 33, and is " + std::to_string(knobOf(out.grounds[0].worlds[0], knob)));
         }
         if (held) { t.home(*r.pj); r.tp.temp.held = 0; }
@@ -397,7 +397,7 @@ void roomIsMeasuredAtHome() {
     for (int full = 0; full < 2; ++full) {   // full: the song's own value is at the end, and TEMP holds it in the middle
         Rig r;
         makeFactoryProject(0, *r.pj);
-        const CardDef* d = cardById(cardId("D07"));
+        const CardDef* d = deckCard(cardId("D07"));
         const CardFx& f = d->fx(0);
         const core::ParamDef& p = engines::colour::kParamDefs[f.index];
         const int end = f.by > 0 ? p.hi : p.lo;
