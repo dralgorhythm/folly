@@ -1,3 +1,4 @@
+#include "gfx/WaveScratch.h"
 #include "gfx/pages/FxPicture.h"
 
 namespace gfx::page {
@@ -83,7 +84,7 @@ static void drawDuck(Canvas& cv, const Ui& ui, const UiFrameState& f, int gx, in
     const float ms = 60000.0f / (float)(bpmOf(pj, g) * cap::kStepsPerBeat) * (float)len;   // the pass
     const float fall = expf(-ms / (float)w / (float)fxReal(fxDef(FX_COMP, kFxDuckRelease), pj.fx.comp[kFxDuckRelease]));
     const float deep = self ? 0.0f : ui.fxLaneDuck() * 0.001f * (float)fxReal(fxDef(FX_COMP, kFxDuckDepth), pj.fx.comp[kFxDuckDepth]) * 0.01f;
-    int16_t ys[kWidth + 1];
+    int16_t* const ys = gColumns.a;
     float e = 0.0f;
     for (int pass = 0; pass < 2; ++pass)   // count-ok: settle, then draw
         for (int i = 0, k = 0; i < w; ++i) {
@@ -111,7 +112,7 @@ static void drawFxSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
             case FxMode::ROW_SEND_A: case FxMode::ROW_SEND_B: slotTitle(t, pj, r == FxMode::ROW_SEND_B, false); break;   // (the row says which slot)
             case FxMode::ROW_INSERT: t.add("LANE ").num(part + 1).ch(' ').add(fxDef(FX_AMP, 0).list[clampi(pj.fx.amp[part][0], 0, fxDef(FX_AMP, 0).nList - 1)]); break;
             case FxMode::ROW_DUCK: t.add("LANE ").num(pj.fx.comp[kFxDuckSource] + 1).add(" PUMPS"); break;
-            case FxMode::ROW_MIX: t.add("PUNCH ").add(fxDef(FX_PUNCH, 0).list[clampi(pj.fx.punch[kPunchModel], 0, 1)]).add(", WIDTH"); break;
+            case FxMode::ROW_MIX: t.add("PUNCH ").add(fxDef(FX_PUNCH, 0).list[clampi(pj.fx.punch[kPunchModel], 0, kPunchModels - 1)]).add(", WIDTH"); break;
             default: t.add(pj.fx.comp[0] ? "ON " : "OFF ").add(fxDef(FX_COMP, 2).list[clampi(pj.fx.comp[2], 0, 8)]); break;
         }
         cv.text(F::kDisplay600_16, 46, y + 10, FxMode::rowName(r), sel ? kDark : kInk, Align::Left, kLs04);

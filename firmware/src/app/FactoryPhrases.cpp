@@ -11,7 +11,7 @@ namespace {
 #ifdef DBOY_ALL_PHRASES
 #include "app/PhraseTableAll.inc"   // every factory phrase: the host's (tests/app/phrase_card.cpp bakes the card files from it)
 #else
-#include "app/PhraseTable.inc"      // the builtin few: the rest are card files (/PHRASES/FACTORY), read by board::Card::loadPhrases
+#include "app/PhraseTable.inc"      // the builtin few and the Starters': the rest are card files (/PHRASES/FACTORY), read by board::Card::loadPhrases
 #endif
 
 constexpr int kPhraseCount = (int)(sizeof(kFactoryPhrases) / sizeof(kFactoryPhrases[0]));
@@ -57,6 +57,12 @@ bool factoryPhrase(int i, Phrase& out) {
     }
     sanitize(out);
     return true;
+}
+
+bool factoryPhraseById(uint16_t id, Phrase& out) {
+    for (int i = 0; i < kPhraseCount; ++i)
+        if (kFactoryPhrases[i].id == id) return factoryPhrase(i, out);
+    return false;
 }
 
 int addFactoryPhrases(PhraseBank& bank) {

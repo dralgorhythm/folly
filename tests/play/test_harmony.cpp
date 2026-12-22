@@ -324,6 +324,39 @@ void testWorldAdvance() {
           changes, taps.size(), midBar, unearned);
 }
 
+// TURNAROUND (design 14.5): FILL pressed `from` and let go `to` (steps since PLAY), a loop of Am F C G a bar each. The bass's root by step.
+std::vector<int> turnBass(int on, int from, int to, int scale = kMinor, int from2 = -1, int to2 = -1) {
+    g_opts = Opts{};
+    Run r([](app::Project& pj) { makeBand(pj); for (int i = 0; i < pj.grounds[0].lanes[kBass].len; ++i) ::on(pj.grounds[0], kBass, i); pj.grounds[0].lanes[kBass].energy = app::ER_OFF; });
+    r.pj->grounds[0].prog.turnaround = (uint8_t)on;
+    r.pj->scale = (uint8_t)scale;
+    int hold = 0;
+    r.play(6, 32, [&](Run& x) {
+        const int g = x.tp.gstep, want = (g >= from - 1 && g < to - 1) || (g >= from2 - 1 && g < to2 - 1 && from2 >= 0);
+        if (want == hold) return;
+        hold = want;
+        x.tp.landings.push(core::Landing{core::LandKind::Fill, core::LandGrid::Step, (uint8_t)(want ? app::FH_FILL : app::FH_NONE), 0, 0});
+    });
+    std::vector<int> pcs(6 * cap::kStepsPerBar, -1);
+    for (const Note& n : r.lane(kBass)) { const size_t s = n.tick / cap::kTicksPerStep; if (s < pcs.size()) pcs[s] = app::mod(n.pitch, 12); }
+    return pcs;
+}
+void testTurnaround() {
+    constexpr int A = 9, E = 4, F = 5, C = 0, G = 7, S = cap::kStepsPerBar;
+    const std::vector<int> off = turnBass(0, 4, S);
+    CHECK(off[0] == A && off[S - 1] == A && off[S] == F && off[2 * S] == C && off[3 * S] == G, "off: FILL never touches the chords");
+    std::vector<int> p = turnBass(1, 6, S);   // pressed between beats: the V from the next one, the I on the line, then where the loop would be
+    CHECK(p[7] == A && p[8] == E && p[S - 1] == E, "the V from the next beat to the line: %d %d %d", p[7], p[8], p[S - 1]);
+    CHECK(p[S] == A && p[2 * S - 1] == A && p[2 * S] == C && p[3 * S] == G, "the line resolves on the I, then the loop goes on: %d %d %d", p[S], p[2 * S], p[3 * S]);
+    p = turnBass(1, 4, 9);
+    CHECK(p[4] == E && p[11] == E && p[12] == A && p[S] == F, "let go early: the chord is back on the next beat and the line is the loop's: %d %d %d", p[11], p[12], p[S]);
+    p = turnBass(1, 4, 2 * S + 6);   // held past the line, a plateau: the V again only in the bar it is let go in
+    CHECK(p[S] == A && p[2 * S] == C && p[2 * S + 7] == C && p[2 * S + 8] == E && p[3 * S] == A && p[4 * S] == A && p[5 * S] == F,
+          "a plateau: %d %d %d %d %d", p[2 * S], p[2 * S + 7], p[2 * S + 8], p[3 * S], p[5 * S]);
+    p = turnBass(1, S - 2, S + 1);
+    CHECK(p[S - 1] == A && p[S] == F, "pressed after the last beat: too late for a V, so none and no I: %d %d", p[S - 1], p[S]);
+}
+
 // C11b: a sampler lane on KEY or CHORD plays the same harmony as a synth lane would, as semitones over the lane's tonic (the instrument tunes a
 // sample tagged with a root to the key, so degree 0 sounds the key); a FREE sampler lane still reads its note as plain semitones.
 void makeSamplerBand(app::Project& pj) {
@@ -393,6 +426,7 @@ int main() {
     testStray();
     testGroundLanding();
     testWorldAdvance();
+    testTurnaround();
     printf("harmony: %d failed\n", fails);
     return fails ? 1 : 0;
 }

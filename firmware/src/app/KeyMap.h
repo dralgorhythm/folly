@@ -49,7 +49,7 @@ constexpr bool leftBlock(Key k) { return k <= Key::StepK || k == Key::Spare; }  
 
 constexpr Key kLaneKeys = Key::Count;   // a row for the ten lane keys (they are layer keys, not a Key)
 
-enum class How : uint8_t { Tap, Shift, Hold, Twice, WithRec };   // a press; SHIFT + it; held; pressed twice; with REC held
+enum class How : uint8_t { Tap, Shift, Hold, Twice, WithRec, WithTemp };   // a press; SHIFT + it; held; pressed twice; with REC held; with TEMP held
 enum class Where : uint8_t { Any, Home, Step, Lists, Fx, Harmony, Projects, Sounds, Sounding, Shaping, Mix, World, Deck, Table, Source };   // on every page; on HOME; on STEP; on a page with a list; on FX; on INFO's HARMONY; on PROJECTS; on SOUNDS; on the pages that shape a sound or hear it; on EXCITE, BODY and COLOUR; on MIX; on WORLD; on DECK (the song); on DECK's TABLE face; on SOURCE
 
 struct Gesture {
@@ -90,12 +90,14 @@ inline constexpr Gesture kGestures[] = {
     {Key::Ok, How::Shift, Where::Shaping, "save the lane's sound as a preset", true, "SAVE"},
     {Key::Ok, How::Tap, Where::Step, "the step under the cursor on or off", true},
     {Key::Ok, How::Tap, Where::Harmony, "BORROW the slot's chord from the parallel scale, or put it back in key", true},
+    {Key::Ok, How::Shift, Where::Harmony, "TURNAROUND on or off: the last bar of a held FILL plays the V, and the bar line it drops on the I", true, "TURNAROUND"},
     {Key::Ok, How::Tap, Where::Source, "a phrase from a MIDI file with chords: they become the Ground's chords (any other: as anywhere)", true},
     {Key::Ok, How::Tap, Where::Lists, "pick the row", true},
     {Key::Ok, How::Shift, Where::Projects, "save the song on the row (NEW or a factory song: into the first empty slot)", true, "SAVE"},
     {Key::Ok, How::Shift, Where::Sounds, "save the lane's sound as a preset; on a kit or an alternate, swap now instead of on the bar", true, "SAVE"},
     {Key::Ok, How::Tap, Where::Table, "the picked hand slot's card lands on the bar, or lifts when it is down", true},
     {Key::Ok, How::Shift, Where::Table, "the picked hand slot's card lands or lifts now", true, "NOW"},
+    {Key::Ok, How::WithTemp, Where::Table, "mints a card of your own: what TEMP holds, kept to play again from the hand", true, "MINT"},
     {Key::Ok, How::Tap, Where::Deck, "a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1)", true},
     {Key::Ok, How::Shift, Where::Deck, "deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing)", true, "DEAL"},
     {Key::Ok, How::Tap, Where::Fx, "the desk: open the SLOTS row of the knob turned last; SLOTS: back to the desk", true},
@@ -109,6 +111,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Clear, How::Twice, Where::Any, "empty the lane", true},
     {Key::Clear, How::Hold, Where::Home, "empty the Ground (the sounds stay)", true},
     {Key::Clear, How::Tap, Where::Table, "the picked card leaves the hand (down on the table, it lifts first)", true},
+    {Key::Clear, How::Twice, Where::Table, "a card you minted is thrown away for good", true},
     {Key::Clear, How::Tap, Where::Deck, "take the picked slot out of the song", true},
     {Key::Clear, How::Shift, Where::Deck, "take the picked slot's changes out, and keep the slot", true, "CLEAR SLOT"},
     {Key::Clear, How::Twice, Where::Projects, "delete the song on the row from the card", true},
@@ -143,6 +146,22 @@ inline constexpr Gesture kGestures[] = {
 };
 inline constexpr int kGestureCount = (int)(sizeof(kGestures) / sizeof(kGestures[0]));
 
+// What the device itself reads: the rows with a `brief`, without the sentences (they are for the manual and the tests, and would be 4 KB of flash).
+struct Brief { Key key; How how; Where where; const char* brief; };
+constexpr int briefCount() {
+    int n = 0;
+    for (const Gesture& g : kGestures) n += g.brief != nullptr;
+    return n;
+}
+struct Briefs { Brief row[briefCount()]; };
+constexpr Briefs briefs() {
+    Briefs b{};
+    int n = 0;
+    for (const Gesture& g : kGestures) if (g.brief) b.row[n++] = {g.key, g.how, g.where, g.brief};
+    return b;
+}
+inline constexpr Briefs kBriefs = briefs();
+
 // What a key that opens no page is called on the panel map (SHIFT held), at most 10 characters; a page key shows its page's name (Views.h kViews).
 constexpr const char* nameOf(Key k) {
     switch (k) {
@@ -156,15 +175,15 @@ constexpr const char* nameOf(Key k) {
 }
 
 inline const char* nameOn(Key k, Where here) {   // the same, as that page has it
-    for (const Gesture& g : kGestures) if (g.key == k && g.how == How::Tap && g.where == here && g.brief) return g.brief;
+    for (const Brief& g : kBriefs.row) if (g.key == k && g.how == How::Tap && g.where == here) return g.brief;
     return nameOf(k);
 }
 
 // The SHIFT + key row for a page: one for that page first, else one for anywhere; null when SHIFT + the key does nothing there
-inline const Gesture* shiftRow(Key k, Where here) {
-    const Gesture* any = nullptr;
-    for (const Gesture& g : kGestures) {
-        if (g.key != k || g.how != How::Shift || !g.brief) continue;
+inline const Brief* shiftRow(Key k, Where here) {
+    const Brief* any = nullptr;
+    for (const Brief& g : kBriefs.row) {
+        if (g.key != k || g.how != How::Shift) continue;
         if (g.where == here) return &g;
         if (g.where == Where::Any) any = &g;
     }
@@ -191,7 +210,7 @@ inline Where whereAt(Place p, int face) {
 constexpr const char* howOf(How h) {
     switch (h) {
         case How::Tap: return "press"; case How::Shift: return "SHIFT +"; case How::Hold: return "hold";
-        case How::Twice: return "twice"; case How::WithRec: return "REC held +";
+        case How::Twice: return "twice"; case How::WithRec: return "REC held +"; case How::WithTemp: return "TEMP held +";
     }
     return "?";
 }
