@@ -101,7 +101,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         drawSheet(cv, pj, f.tp.pat, kX, 0, -1, 0, nullptr, false, all);
         if (would) cv.fill(kX, kSheetY, kSheetW, kSheetH, kScreenBg, kFaint);
         t.add("GROUND ").num(f.tp.pat + 1);
-        cv.text(F::kDisplay600_16, kX + 14, kSheetY + 20, t.c_str(), kCardInk, Align::Left, kLs06);
+        cv.text(F::kDisplay600_16, kX + 14, kSheetY + 14, t.c_str(), kCardInk, Align::Left, kLs06);
         cv.stroke(kX + kSheetW + 12, kSheetY, kW - kSheetW - 12, kSheetH, 2, kOffText, true, 255, 4);
         // the ways to start one, the keys drawn as keys
         struct Way { const char* keys[2]; const char* does; };
@@ -122,6 +122,20 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         }
         return;
     }
+    Text soon;
+    if (live && !made && f.tp.playRow < n) {   // the card on its way, and how far off it is
+        const int s = f.tp.playRow;
+        const uint32_t gl = app::rowSlotSteps(pj, s) / pj.row[s].times, in = f.tp.shownStep >= 0 ? (uint32_t)f.tp.shownStep % gl : 0;
+        int bars = 0;
+        if (const app::RowEvent* e = app::rowNextCard(pj, s, (uint32_t)(pj.row[s].times - f.tp.repLeft) * gl + in, bars)) {
+            app::CardDef own;
+            if (const app::CardDef* c = app::cardOf(pj, e->what.v, own)) {
+                soon.add(c->name);
+                if (!bars) soon.add(" THIS BAR");
+                else soon.add(" IN ").num(bars).add(bars == 1 ? " BAR" : " BARS");
+            }
+        }
+    }
     uint32_t total = 0;
     for (int s = 0; s < n; ++s) total += slotSteps(s);
     const bool changes = ui.onChanges() && !made && !would;
@@ -131,26 +145,12 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         else t.add("NO");
         t.add(in == 1 ? " CHANGE IN SLOT " : " CHANGES IN SLOT ").num(cur + 1);
     } else t.num(n).add(n == 1 ? " SLOT" : " SLOTS").add(GLYPH_DOT).num((int)(total / cap::kStepsPerBar)).add(" BARS");
-    if (!made && !changes) t.add(GLYPH_DOT).add(pj.rowLoop ? "LOOPS" : "PLAYS ONCE");
+    if (!made && !changes && soon.empty()) t.add(GLYPH_DOT).add(pj.rowLoop ? "LOOPS" : "PLAYS ONCE");
     if (would) t.add(GLYPH_DOT "NOT DEALT YET");
     else if (live) t.add(ui.taking() ? GLYPH_DOT "RECORDING" : GLYPH_DOT "PLAYING");
     else if (!changes) t.add(GLYPH_DOT "PLAY STARTS AT SLOT ").num(ui.rowPlaySlot() + 1);
-    cv.text(F::kMono400_16, 224, 101, t.c_str(), kInk);
-    if (live && !made && f.tp.playRow < n) {   // the card on its way, and how far off it is
-        const int s = f.tp.playRow;
-        const uint32_t gl = app::rowSlotSteps(pj, s) / pj.row[s].times, in = f.tp.shownStep >= 0 ? (uint32_t)f.tp.shownStep % gl : 0;
-        int bars = 0;
-        if (const app::RowEvent* e = app::rowNextCard(pj, s, (uint32_t)(pj.row[s].times - f.tp.repLeft) * gl + in, bars)) {
-            app::CardDef own;
-            if (const app::CardDef* c = app::cardOf(pj, e->what.v, own)) {
-                t.clear();
-                t.add(c->name);
-                if (!bars) t.add(" THIS BAR");
-                else t.add(" IN ").num(bars).add(bars == 1 ? " BAR" : " BARS");
-                cv.text(F::kMono400_16, kX + kW, 101, t.c_str(), kAmber, Align::Right);
-            }
-        }
-    }
+    const int told = 224 + cv.text(F::kMono400_16, 224, 101, t.c_str(), kInk);
+    if (!soon.empty()) fitText(cv, kX + kW, 101, kX + kW - told - 24, soon.c_str(), kAmber, Align::Right);
     // the strip: 896 px for the whole song, a slot at least 6 px wide; the changes placed in a slot are ticks along its foot
     constexpr int kY = 128, kH = 24;
     // the roll: as many sheets as fit, moved along so the picked one is in the middle
@@ -171,15 +171,17 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int pass = on ? sl.times - f.tp.repLeft : (int)(ps / gl);
         const int step = on && f.tp.shownStep >= 0 ? (int)((uint32_t)f.tp.shownStep % gl) : (int)(ps % gl), bar = step / kSteps;
         cv.fill(x0, kY, w, kH, on ? kCardStock : kCardLine, 255, 3);
-        if (w >= 26) {   // count-ok: pixels, room for the Ground's two digits
-            t.clear();
-            t.num(sl.ground + 1);
-            cv.text(F::kMono400_16, x0 + 6, kY + 1, t.c_str(), on ? kCardInk : kCardStock);
-        }
         if (s == cur) cv.stroke(x0 - 2, kY - 2, w + 4, kH + 4, 2, acc, false, 255, 4);
         if (on) {   // where the song is inside the slot
             const uint32_t in = (uint32_t)pass * gl + (uint32_t)step;
             cv.fill(x0 + (int)((uint64_t)(in < steps ? in : steps - 1) * (uint32_t)w / steps), kY, 3, kH, kCardInk);
+        }
+        if (w >= 26) {   // count-ok: pixels, room for the Ground's two digits
+            t.clear();
+            t.num(sl.ground + 1);
+            const int tw = Canvas::measure(F::kMono400_16, t.c_str());
+            if (on) cv.fill(x0 + 3, kY + 1, tw + 6, 18, kCardStock);   // the mark of the place passes behind it
+            cv.text(F::kMono400_16, x0 + 6, kY - 1, t.c_str(), on ? kCardInk : kCardStock);
         }
         const int x = rollX + s * kSheetW;
         const bool seen = x < kWidth && x + kSheetW > 0;
@@ -234,11 +236,11 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         if (s == cur) cv.stroke(x + 1, kSheetY - 2, kSheetW - 3, kSheetH + 4, 4, acc, false, 255, 4);
         t.clear();
         t.add("GROUND ").num(sl.ground + 1);
-        cv.text(F::kDisplay600_16, x + 14, kSheetY + 18, t.c_str(), kCardInk, Align::Left, kLs06);
+        cv.text(F::kDisplay600_16, x + 14, kSheetY + 14, t.c_str(), kCardInk, Align::Left, kLs06);
         t.clear();
         if (g.bars > 1) t.add("BAR ").num(bar + 1).ch('/').num(g.bars).add("  ");
         t.ch('x').num(sl.times);
-        cv.text(F::kMono400_16, x + kSheetW - 14, kSheetY + 18, t.c_str(), kCardInk, Align::Right);
+        cv.text(F::kMono400_16, x + kSheetW - 14, kSheetY + 13, t.c_str(), kCardInk, Align::Right);
         const char* kit = app::slotKitName(sl.kit);
         const int pitch = kit && sl.times > 8 ? 8 : 16;   // count-ok: pixels, and the times that fit beside a kit's name
         for (int k = 0; k < sl.times; ++k)   // its times over, the ones played inked in
