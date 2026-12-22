@@ -244,6 +244,22 @@ void Ui::gestures(UiFrameState& f) const {
     songHomes(b, f.home);
 }
 
+bool Ui::handOn() const { constexpr uint32_t kMs = 100; return turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kMs; }
+void Ui::heardNow(int16_t* v, int n) const {
+    const Sound& so = pj_.sounds[ps.sel];
+    int nd = 0;
+    const core::ParamDef* defs = engines::paramsOf(so.engine, &nd);
+    bool moved = false;
+    for (int i = 0; tp_.playing && i < n && i < nd; ++i) v[i] = (int16_t)lroundf(soundMode_.heard(defs[i], i, (float)v[i], moved));
+    ease_.to(v, n, 1u << 31 | (uint32_t)so.engine << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return i >= nd || isChoice(defs[i]); });
+}
+void Ui::easedPage(int16_t* v, int page) const {
+    ease_.to(v, kParamsPerPage, 3u << 30 | (uint32_t)page << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return pageDef(page).p[i].list || pageDef(page).p[i].unit == Unit::Sample; });
+}
+void Ui::easedFx(int16_t* v, int n, int view) const {
+    ease_.to(v, n, 1u << 30 | (uint32_t)view << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return i >= kFxParams || fxDef(view, i).list != nullptr; });
+}
+
 void Ui::chase(UiFrameState& f) const {
     constexpr float kFastest = 1.1f, kSlowest = 0.12f, kPull = 7.0f, kGather = 0.09f;   // bars a second, and the seconds it takes to get to its pace
     const float to = ps.mode == Mode::Sound ? f.cells[0].bar : -1.0f;
@@ -2732,6 +2748,7 @@ void Ui::tick() {
     if (late_ >= 0 && now - pictureAt_ >= kPictureMs) { late_ = -1; pictureAt_ = now; dirty(); }
     if (turnEnc_ >= 0 && now - turnAt_ >= kTurnLitMs) { turnEnc_ = -1; dirty(); }
     if (turnEnc_ >= 0 && (ps.mode == Mode::Sound || ps.mode == Mode::Fx || ps.mode == Mode::Source) && now - turnAt_ < kSpringMs) dirty();   // what a turn sets swinging in a scene
+    if (ease_.on()) dirty();   // a scene still on its way to its values
     if (chase_.on) dirty();   // a runner still on its way
     const int shown = tp_.playing ? tp_.shownStep : -1;
     if (shown != lastShown_) { lastShown_ = shown; shownAt_ = now; dirty(); }

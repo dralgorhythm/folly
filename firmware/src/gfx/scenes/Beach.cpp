@@ -155,7 +155,7 @@ void beachWave(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const Moves slow = in.moves.every(kLazy);
     auto thrown = [](const Moves& m) { return ringing(m, 70.0f, 260.0f); };
     const float hit = thrown(in.moves), drive = (float)v[DRIVE] / 127.0f, high = (float)v[ENV] / 127.0f;
-    const float base = (float)cutHz(v[CUTOFF]), k = 1.0f / (0.5f + (float)v[RESO] * 14.0f / 127.0f), hp = v[HPF] > 0 ? (float)cutHz(v[HPF]) / 8.0f : 0.0f;
+    const float base = (float)cutHz(v[CUTOFF]) * exp2f(in.cut), k = 1.0f / (0.5f + (float)v[RESO] * 14.0f / 127.0f), hp = v[HPF] > 0 ? (float)cutHz(v[HPF]) / 8.0f : 0.0f;
     constexpr int kFoot = 345, kBands = 2;
     int16_t *const ys = gColumns.a, *const rise = gColumns.b;
     auto wave = [&](float env, float swell, uint32_t at) {   // the filter's curve with that much of a hit's envelope on it (as audio/Sampler.cpp throws it), and a swell running along it
