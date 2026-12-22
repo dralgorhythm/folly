@@ -2,6 +2,8 @@
 #include <nemesis/dsp/FastMath.h>
 #include <nemesis/dsp/GampEffect.h>
 
+#include "core/Cold.h"
+
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -838,7 +840,7 @@ namespace nemesis::dsp
         }
     }
 
-    void GampEffect::refresh() noexcept
+    DBOY_COLD void GampEffect::refresh() noexcept
     {
         const Voicing& v = voicingFor (model_);
 
