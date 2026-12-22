@@ -1951,6 +1951,11 @@ static void testChordKeyboard() {
     r.key(Key::SongK);
     ok(pg.slots[1].degree == 0 && pg.slots[0].degree == 3, "UNDO takes back one chord");
     for (int i = 0; i < 4; ++i) { pg.slots[i].degree = 0; pg.slots[i].flags = 0; }
+    r.ui->keyDown(Key::Info); press({67}); lift(); r.ui->keyUp(Key::Info);
+    r.tp.pat = 1;
+    ok(r.ui->harmonySlot() == 0, "another Ground's chords are written from its first slot");
+    r.tp.pat = 0;
+    pg.slots[0].degree = pg.slots[1].degree = pg.slots[2].degree = pg.slots[3].degree = 0;
     r.key(Key::Play);
     const auto toBar = [&](int bar) { for (int b = 0; r.tp.gstep < bar * cap::kStepsPerBar + 1 && b < 20000; ++b) { r.run(1); r.ui->chordKeys(down); } };
     toBar(0);
@@ -3704,6 +3709,22 @@ static void testSlices() {
         Sound bare;
         makeSound(bare, core::unit::Prism, engines::paramsOf);
         ok(so.engine == core::unit::Prism && so.trim < 0 && memcmp(so.params, bare.params, sizeof so.params) != 0, "and a new synth lane PRISM's start");
+    }
+    {   // a hit or a note loaded where a break ran is played by the lane's steps
+        Rig r;
+        for (int i = 1; i < 5; ++i) { r.lib->items[i].cat = r.lib->items[1].cat; r.lib->items[i].role = i < 3 ? 0 : (uint8_t)Role::Chord; }
+        r.ui->layerDown(8);
+        r.ui->layerUp(8);
+        r.lane(8).smpParam(PG_SMP, 0) = 1;
+        r.lane(8).smpParam(PG_SLC, SLC_MODE) = SLICE_SYNC;
+        const auto on = [&] { r.sv.now += 5000; r.ui->tick(); r.turn(4, 1); return r.lane(8).smpParam(PG_SLC, SLC_MODE); };
+        ok(on() == SLICE_SYNC && r.lane(8).sample() == 2, "another break plays on in SYNC");
+        ok(on() == SLICE_OFF && r.lane(8).sample() == 3, "a stab over a break is no longer cut and run on its own clock");
+        r.key(Key::SongK);
+        ok(r.lane(8).sample() == 2 && r.lane(8).smpParam(PG_SLC, SLC_MODE) == SLICE_SYNC, "UNDO brings the break back as it ran");
+        on();
+        r.lane(8).smpParam(PG_SLC, SLC_MODE) = SLICE_SYNC;
+        ok(on() == SLICE_SYNC && r.lane(8).sample() == 4, "a stab the player runs in SYNC stays so from one to the next");
     }
     {   // the table of maps
         Project* p = new Project;

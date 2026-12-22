@@ -8,7 +8,6 @@
 
 #include <math.h>
 #include <new>
-#include <string.h>
 
 #include "audio/WaveBanks.h"
 #include "engines/EngineDsp.h"
@@ -1520,12 +1519,6 @@ const EngineDesc kDesc = {
      {"DECAY", kPerHit | kPerBar, {DECAY, kNoParam}, ListenLaw::Octaves, 3}},
     init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets),
 };
-
-const Preset* findPreset(const char* name) {
-    for (int i = 0; i < kPresetCount; ++i)
-        if (strcmp(kPresets[i].name, name) == 0) return &kPresets[i];
-    return nullptr;
-}
 
 }  // namespace prism
 }  // namespace engines

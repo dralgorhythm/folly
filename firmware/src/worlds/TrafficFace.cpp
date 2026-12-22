@@ -3,6 +3,7 @@
 // braked for it. Cars move a cell a step, so a frame changes only the marks: the cheap drawing design L19 asks for.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
+#include "gfx/Pets.h"
 #include "worlds/Q15Sine.h"
 #include "worlds/Traffic.h"
 
@@ -204,6 +205,18 @@ void sheep(gfx::Canvas& c, int x, int y, int dir, int age) {
     sprite(c, x - kSheepW / 2, y - off - hop - kSheepH / 2, dir, kSheepW, kSheep, sizeof kSheep / sizeof kSheep[0], kSheepPal);
 }
 
+// Fern at the foot of the sheep field: a run from end to end, starting and stopping gently, then a sit.
+void herd(gfx::Canvas& c, const gfx::Pets& p) {
+    constexpr int kFrom = 573, kTo = 756, kGrassY = 345, kStride = 15;
+    constexpr uint32_t kRunMs = 4200, kLapMs = 9000;
+    const uint32_t lap = p.moves.runMs / kLapMs, ms = p.moves.runMs % kLapMs;
+    const bool back = lap & 1, runs = ms > 0 && ms < kRunMs;
+    const int t = runs ? (int)(ms * 256 / kRunMs) : ms ? 256 : 0, gone = (kTo - kFrom) * (t * t * (768 - 2 * t) >> 16) / 256;
+    const int x = back ? kTo - gone : kFrom + gone, flip = back ? gfx::Canvas::kMirror : 0;
+    if (runs) p.draw(c, gfx::pets::kFernRuns, gone / kStride % 2, x, kGrassY, flip);
+    else p.draw(c, gfx::pets::kFernFar, p.wags(), x, kGrassY, flip);
+}
+
 // Where car i's nose is, in Q8 cells, `u` ticks into the step: the model has moved the car already, so it is v (1 - u / step) cells short. The nose
 // leads the car's cell by one, which is where a flag counts it.
 int noseOf(const State& s, int i, int L, int u) {
@@ -229,6 +242,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     const int u = (int)((s.t + cap::kTicksPerStep - 1) % cap::kTicksPerStep);   // the tick of the step the state is as of
     stitches(c, L, flags);
     sign(c, limit(in.knobs[kLimit]));
+    if (in.pets) herd(c, *in.pets);
     uint32_t rang[kMaxCars] = {};
     for (int j = 0; j < flags; ++j) {
         const uint32_t col = in.lane[j] ? in.lane[j] : kNoLane;

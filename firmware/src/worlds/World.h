@@ -43,7 +43,7 @@
 #include "core/Id.h"
 #include "core/Tick.h"
 
-namespace gfx { class Canvas; }
+namespace gfx { class Canvas; struct Pets; }
 
 namespace worlds {
 
@@ -96,6 +96,7 @@ struct FaceIn {
     uint32_t       lane[cap::kWorldChannels]; // each channel's colour: the lane it is heard on, 0 when none plays it (or that lane is muted);
                                               // greyed while Energy holds its hits back (a ghost: it happens and makes no sound)
     uint32_t       part[cap::kWorldChannels]; // the same colours never greyed: for what stays lit after its hit
+    const gfx::Pets* pets;                    // who keeps the scene company (gfx/Pets.h), or null
 };
 constexpr uint8_t kNoChannel = 0xFF;
 

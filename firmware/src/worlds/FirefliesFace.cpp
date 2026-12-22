@@ -2,6 +2,7 @@
 // worth of ticks after it flashes. N small fills a frame: the cheap drawing the audit asks for.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
+#include "gfx/Pets.h"
 #include "worlds/Fireflies.h"
 #include "worlds/Q15Sine.h"
 
@@ -162,6 +163,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         for (const auto& p : kPairs)
             if (p[0] < n && p[1] < n) A::dots(c, kHome[p[0]][0], kHome[p[0]][1], kHome[p[1]][0], kHome[p[1]][1], 12, col);
     }
+    if (in.pets) in.pets->draw(c, gfx::pets::kFernLies, in.pets->moves.slow.ms < 1600, 513, 429, 0, 205);   // Fern on the bank: she looks up at them now and then
     for (int i = n; i < cap::kWorldChannels; ++i) {   // leaving: a dim light on its way out
         if (!s.here[i]) continue;
         int x, y;
