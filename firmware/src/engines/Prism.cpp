@@ -654,7 +654,6 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, 
     const float morph = fclamp(P.morph + mod.listen[1] + (P.dest == kToMorph ? 0.5f * lfo : 0.0f), 0.0f, 1.0f);
     v.ampDev = P.dest == kToLevel ? fmaxf(-1.0f, 0.5f * lfo) : 0.0f;   // as CATHODE's: 1 + depth/2 at the LFO's top
     const float shape = P.shape;
-    if (P.grit.on && !v.grit.wow.seg) grit::start(v.grit, v.seed, P.sr);   // (turned up under a note that began without it)
     const float semis = v.pitch + grit::control(v.grit, P.grit, kCtl, P.sr) + (P.dest == kToPitch ? 2.0f * lfo : 0.0f);   // GRIT's DRIFT and WOW
     const float cyc = hzOf(semis) * P.invSr;
     v.grit.cyc = fminf(cyc, 0.5f);
