@@ -72,8 +72,8 @@ void compile(const int16_t* v, float sampleRate, Patch& p);
 // clear. The result equals compile(v) bit for bit; the host re-applies its shed mask, as after compile().
 void lay(const int16_t* v, uint32_t moved, float sampleRate, Patch& p);
 inline bool neutral(const Patch& p) { return !p.parts && p.gainL == 1.0f && p.gainR == 1.0f; }
-// Lane units for the governor and the meter (1 u = one plain lean voice): 0 for each neutral part. From bench/engine_cost under callgrind
-// (2026-12-19, host estimate, 14 ns = 1 u): filter 0.44, drive 0.15, bits 0.11, rate 0.13; filter + envelope + drive about 0.5 u per lane.
+// Lane units for the governor and the meter (1 u = one plain lean voice): 0 for each neutral part. Fitted to the M7's instructions
+// (tests/qemu/costs.cpp).
 float cost(const Patch& p);
 // Takes the rungs in `mask` (Rung bits). The host re-applies its mask after every compile().
 void shed(Patch& p, uint16_t mask);

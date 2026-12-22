@@ -1,5 +1,6 @@
 // The Drum engine (engines/Drum.h). Written natively from public techniques (two-layer drum voices as on the Volca Drum, Simper's SVF for the
 // noise filter, the lean voice's short polynomials for every per-block exp2 and sine); Plaits' drum classes were read for reference only.
+#include "core/Cold.h"
 #include "engines/Drum.h"
 
 #include <math.h>
@@ -306,14 +307,19 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
     return alive;
 }
 
-// Voice units (1 u = one plain lean voice). Fitted to host instructions per voice-sample against the plain lean voice (bench/engine_cost
-// under callgrind, 2026-12-19, host estimate: kick 0.62, snare 0.91, clap 0.79, tom 0.69 u) and counting every layer as if it sounded the whole hit, so it
-// is an upper bound. No board ratio yet (K3).
-float cost(const void* patch) {
+// Voice units (1 u = one plain lean voice). Fitted to the M7's instructions (tests/qemu/costs.cpp) over a 16th: a layer costs its share of the
+// time the longer one sounds (a kick's click is short).
+DBOY_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    float u = 0.46f;   // the voice, the mix, the DC blocker, the two control updates per 16 samples
-    for (const LayerPatch& p : P.L)
-        if (p.on) u += isNoise(p.src) ? 0.30f : 0.16f;
+    constexpr int kBoth = sizeof P.L / sizeof P.L[0];
+    float len[kBoth], most = 1.0f;
+    for (int i = 0; i < kBoth; ++i) {
+        const LayerPatch& p = P.L[i];
+        len[i] = !p.on ? 0.0f : fminf((float)(p.attackN + p.decayN + (p.shape == kMulti ? kClapBursts * p.spaceN : 0)), 0.09f * P.sr);
+        most = fmaxf(most, len[i]);
+    }
+    float u = 0.21f;   // the voice, the mix, the DC blocker
+    for (int i = 0; i < kBoth; ++i) u += (isNoise(P.L[i].src) ? 0.33f : P.L[i].src == kTri ? 0.28f : 0.44f) * len[i] / most;
     return u;
 }
 

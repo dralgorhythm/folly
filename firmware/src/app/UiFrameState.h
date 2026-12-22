@@ -52,6 +52,8 @@ struct UiFrameState {
     int late = -1, lateValue = 0;   // a list knob turned fast: the page's picture still shows this knob at this value (Ui::pictureLater), -1 none
     uint8_t shiftMap = 0;       // SHIFT held alone: how much of the panel map lies over the page (C2), in kShiftMapParts
     uint32_t hitAgeMs = 0;      // since the selected lane last played a note
+    bool sounding = false;      // that lane has a voice sounding (or was struck a moment ago and is about to)
+    bool plays = false;         // its picture plays: the transport runs, or a hit by hand still plays out in it
     const audio::WaveBanks* banks = nullptr;   // PRISM's card banks (the sound pages' waves), null: none
     LaneTrack track[cap::kLanes];   // what the lanes that play by themselves just played (HOME; empty elsewhere)
     uint8_t glow[cap::kLanes] = {};   // HOME: how lit each lane's swatch is, 0..255: full on a hard hit, then down in kGlowSteps

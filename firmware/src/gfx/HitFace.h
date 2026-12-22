@@ -18,6 +18,7 @@ struct HitFaceIn {
     core::UnitId engine;
     const int16_t* v;      // the engine's values as they play, an open step's locks over them
     bool playing;
+    bool sounding;         // ... and a note of the lane sounds now: what lasts as long as the note does goes by this, not by its age
     uint32_t ageMs;        // since the lane last played a note; read only while playing
     uint32_t acc;
     const app::SampleLib* samples;   // what GRAIN reads
