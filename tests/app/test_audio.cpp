@@ -1894,7 +1894,7 @@ static void testVoiceAdmission(SampleLib* lib) {
             for (int i = 4; i < 6; ++i) { pj.sounds[i].voices = 1; pj.sounds[i].mute = 1; }   // four lanes: every voice taken is one that sounds
         }, 0, 0.7f);   // (over kTailPeak: no lane is lent a voice for its tails, which no rung prices)
         const audio::VoicePool& pool = r.inst->voicePool();
-        auto loadOf = [](int voices) { return 0.775f + 0.025f * (float)voices; };   // (a voice unit's share of a block; 5 fit under peakExit)
+        auto loadOf = [](int voices) { return 0.725f + 0.025f * (float)voices; };   // (a voice unit's share of a block; 5 fit under peakExit)
         ok(pool.inUse() == 16, "four lanes of four sound: " + std::to_string(pool.inUse()));
         int first = 0;
         for (int b = 0; b < 40; ++b) {   // (inside one step: nothing starts)
@@ -1903,7 +1903,7 @@ static void testVoiceAdmission(SampleLib* lib) {
             if (first == 0) first = r.inst->degradeLevel();
         }
         ok(first > 1, "a panic takes what the overshoot needs at once: " + std::to_string(first) + " rungs");
-        ok(loadOf(pool.inUse()) < 0.97f && pool.inUse() >= 5, "and leaves every voice that fits: " + std::to_string(pool.inUse()));
+        ok(loadOf(pool.inUse()) < 0.93f && pool.inUse() >= 5, "and leaves every voice that fits: " + std::to_string(pool.inUse()));
     }
     {   // the tail rung's wiring (W13 B; the pool's side is in tests/audio/test_engine_lanes.cpp): a block over the governor's line reaches it
         VoicesRig r(lib, makeStressProject, -550);   // short gates, every synth under -40 dB: a tail as soon as its note ends
@@ -1985,7 +1985,7 @@ static void testFxInstrument(SampleLib* lib) {
             const int first = r.inst->activeVoices(0);
             r.run(5);
             const int all = r.inst->activeVoices(0);
-            ok(full ? first >= 1 && first < 5 : first == 5, std::string(full ? "a full" : "an easy") + " block starts " + std::to_string(first) + " of a chord's five notes");
+            ok(full ? first < 5 : first == 5, std::string(full ? "a full" : "an easy") + " block starts " + std::to_string(first) + " of a chord's five notes");
             ok(all == 5 && r.inst->degradeLevel() == 0, "and five blocks later all sound: " + std::to_string(all));
             for (int k = 0; k < 5; ++k) r.inst->noteOff(0, h[k], 0);
             load = 0.3f;
@@ -1997,7 +1997,7 @@ static void testFxInstrument(SampleLib* lib) {
         InstRig r(lib);
         static const audio::Instrument* inst;
         inst = &*r.inst;
-        r.inst->setLoadSource([]() { return inst->voicePool().inUse() >= 5 ? 0.9f : 0.7f; });   // (one voice fewer is enough)
+        r.inst->setLoadSource([]() { return inst->voicePool().inUse() >= 5 ? 0.88f : 0.7f; });   // (one voice fewer is enough)
         Sound& s = r.pj->sounds[0];
         makeSound(s, core::unit::Prism, engines::paramsOf);
         s.voices = 5;

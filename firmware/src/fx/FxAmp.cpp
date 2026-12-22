@@ -18,7 +18,7 @@ void FxAmp::prepare(float sr) {
     amp_.setMono(true);
     amp_.setMixPercent(100.0f);
     amp_.setMic(0);            // dynamic
-    fade_.setTime(6.0f, sr);
+    fade_.setTime(1.5f, sr);    // down to nothing in 10 ms: what the governor takes off costs a whole amp till then
     fade_.snap(0.0f);
     primed_ = false;
 }
@@ -36,22 +36,10 @@ void FxAmp::apply() {
         primed_ = true;
         return;
     }
-    // every setter re-resolves a good part of the amp (about 5 us on the host: nearly a block's worth): only what moved is pushed
-    const bool all = !primed_ || s.model != have_.model || have_.lite;   // back from LITE: the class missed every edit since
-    if (all) {   // a new model moves every row: one refresh (FIREFORK B16), not eight (3.5x a steady block on M7)
-        amp_.setVoicing(kModel[s.model > 4 ? 4 : s.model], s.drive * 36.0f, 50.0f + s.bassDb / 12.0f * 50.0f, 50.0f + s.midDb / 12.0f * 50.0f,
-                        50.0f + s.trebleDb / 12.0f * 50.0f, s.presence * 100.0f, cab, s.levelDb);
-        have_ = s;
-        primed_ = true;
-        return;
-    }
-    if (s.drive != have_.drive) amp_.setGainDb(s.drive * 36.0f);
-    if (s.bassDb != have_.bassDb) amp_.setBassPercent(50.0f + s.bassDb / 12.0f * 50.0f);
-    if (s.midDb != have_.midDb) amp_.setMidPercent(50.0f + s.midDb / 12.0f * 50.0f);
-    if (s.trebleDb != have_.trebleDb) amp_.setTreblePercent(50.0f + s.trebleDb / 12.0f * 50.0f);
-    if (s.presence != have_.presence) amp_.setPresencePercent(s.presence * 100.0f);
-    if (s.cab != have_.cab) amp_.setCab(cab);
-    if (s.levelDb != have_.levelDb) amp_.setLevelDb(s.levelDb);
+    // one refresh however many knobs moved (FIREFORK B16): each of the class's own setters re-resolves the whole amp, a tenth of a block, and a sound
+    // that brings its amp moves them all at once (K9: SOUNDS scrolled over the demo ran a block to 114%). What did not move does not glide.
+    amp_.setVoicing(kModel[s.model > 4 ? 4 : s.model], s.drive * 36.0f, 50.0f + s.bassDb / 12.0f * 50.0f, 50.0f + s.midDb / 12.0f * 50.0f,
+                    50.0f + s.trebleDb / 12.0f * 50.0f, s.presence * 100.0f, cab, s.levelDb);
     have_ = s;
     primed_ = true;
 }
@@ -61,7 +49,7 @@ void FxAmp::set(const AmpSettings& s) {
     if (liteProbe_) want_.lite = true;   // (out of the ITCM'd apply: the probe costs the ledger nothing)
 }
 
-bool FxAmp::running() const { return want_.model > 0 || fade_.cur > 1e-4f; }
+bool FxAmp::running() const { return want_.model > 0 || fade_.cur > 1e-3f; }
 
 void FxAmp::process(float* l, float* r, int n) {
     if (!running()) return;
