@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""What would main be with this PR in it? Seconds, nothing built, nothing merged.
+"""What would main be with this PR in it? Nothing merged; seconds, or about a minute when both sides changed what the host tests build.
 
     tools/merge_trial.py 123          says what is wrong with main plus #123, or that nothing is; tools/merge_pr.py asks the same before it merges
     tools/merge_trial.py --self-test  the memory ratchet's own print is read back, and a sum under a floor is reported
 
-Two PRs can each be green and be red together. Two looks at the tree a merge would make find the kinds that a file or a sum can show:
+Two PRs can each be green and be red together. Three looks at the tree a merge would make:
   text    check_all.sh --text on that tree (a check one PR added against content another added; a generated file neither made)
   memory  main's free bytes less what the PR adds, against docs/LEDGER.md's floors. Nothing is linked: the ARM jobs' own tables are added up,
           from the last commit on main that was linked, plus each PR merged since, plus this one.
-What needs a compiler to see (a changed signature, a golden picture, a level) is still main's own run to find.
-Neither look blames a PR for what main already has wrong, told apart by the exact line: a line both share hides a second fault behind it. A number that can't be found is said and not guessed: it never stops a merge.
+  tests   the few host tests that pairs have broken (TESTS), built and run here, when the PR and main's merges since both changed code or content.
+          Its worktree stays in .git/merge-trial, so the next trial builds only what changed.
+A level, an audio golden and the rest of the tests are still main's own run to find.
+No look blames a PR for what main already has wrong, told apart by the exact line: a line both share hides a second fault behind it. But a test main
+already fails stops the merge all the same: main is red, whether or not its run has said so. What can't be compared is said and not guessed: it never stops a merge.
 """
 import json, os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -19,6 +22,10 @@ import mem_ratchet  # noqa: E402  (its ledger reader is the one home of the tabl
 
 REPO = "dralgorhythm/drumboy-nemesis"
 ARM_JOB = "firmware (ARM"   # ci.yml's ARM job, by the start of its name
+# The host tests that failed on main and on neither PR (2026-12-20 to 22: a saved field against a stored song, a word against its frame, pictures,
+# a control's list, a changed signature). A new kind of pair adds its test here, if it builds from what these build already.
+TESTS = ["project_file_v10", "text_fit", "screens_golden", "controls", "app"]
+BUILT = re.compile(r"^(firmware/(src|dsp)|content|tests)/")
 FAR = 30   # commits of main to look back over for one that was linked
 
 
@@ -54,6 +61,40 @@ def text_errors(commit):
     if r.returncode and not lines:
         print(f"text: not compared, the checks stopped on {commit[:7]} without naming a fault:\n  " + "\n  ".join((r.stdout + r.stderr).splitlines()[-5:]))
     return lines if r.returncode else []
+
+
+def both_built(tip, head):
+    """Did main's merges since the branch point and the PR each change something the host tests are built from or read?"""
+    base = git("merge-base", tip, head).stdout.strip()
+    return all(any(BUILT.match(f) for f in git("diff", "--name-only", base, side).stdout.splitlines()) for side in (tip, head))
+
+
+def test_errors(commit):
+    """What TESTS say of a commit: the failing ones or the compiler's errors, [] for nothing; None: they can't be built here."""
+    at = os.path.join(os.path.abspath(git("rev-parse", "--git-common-dir").stdout.strip()), "merge-trial")
+    r = git("-C", at, "checkout", "-q", "--force", "--detach", commit) if os.path.exists(os.path.join(at, ".git")) else \
+        git("worktree", "add", "-q", "--force", "--detach", at, commit)
+    if r.returncode:
+        print(f"tests: not compared, no worktree: {r.stderr.strip()}")
+        return None
+
+    def run(*args):
+        return subprocess.run(args, cwd=at, capture_output=True, text=True)
+    try:
+        made = run("cmake", "-S", "tests", "-B", "tests/build")
+    except FileNotFoundError:
+        made = None
+    if made is None or made.returncode:
+        print("tests: not compared, " + ("no cmake here" if made is None else "cmake stopped:\n  " + "\n  ".join(made.stderr.splitlines()[-5:])))
+        return None
+    r = run("cmake", "--build", "tests/build", f"-j{os.cpu_count()}", "--target", *(t + "_test" for t in TESTS))
+    if r.returncode:
+        errors = [re.sub(r"^.*/merge-trial/", "", x) for x in (r.stdout + r.stderr).splitlines() if re.search(r": error: |undefined reference", x)]
+        if not errors:
+            print("tests: not compared, the build stopped without a compiler's error:\n  " + "\n  ".join((r.stdout + r.stderr).splitlines()[-5:]))
+        return ["does not compile: " + x for x in dict.fromkeys(errors[:5])] or None
+    r = run("ctest", "--test-dir", "tests/build", f"-j{os.cpu_count()}", "-R", f"^({'|'.join(TESTS)})$")
+    return [f"host test {x} fails" for x in re.findall(r"^\s+\d+ - (\S+) \(", r.stdout, re.M)]
 
 
 def table(log):
@@ -146,6 +187,18 @@ def look(n, tip, head):
         if not mine:
             print("main fails these already, so they are not this PR's:\n  " + "\n  ".join(errs))
         errs = mine + ["-> merge main into the branch, put it right there and push"] * bool(mine)
+    if both_built(tip, head):
+        print(f"tests: building {', '.join(TESTS)} on main plus #{n} (about a minute the first time)", flush=True)
+        failing = test_errors(commit)
+        if failing:
+            old = test_errors(tip) or []
+            mine = [e for e in failing if e not in old]
+            errs += mine + ["-> merge main into the branch, put it right there and push"] * bool(mine)
+            if len(mine) < len(failing):
+                errs += [e for e in failing if e in old] + ["-> main fails that already without this PR: don't merge on top of it and don't repair it here. "
+                                                            "The integrator has a red main; retry when it is green"]
+        elif failing is not None:
+            print("tests: they pass")
     if have and adds is not None:
         with tempfile.NamedTemporaryFile("w", suffix=".md") as f:
             f.write(git("show", f"{tree}:docs/LEDGER.md").stdout)
@@ -188,5 +241,5 @@ if __name__ == "__main__":
     if len(sys.argv) != 2 or not sys.argv[1].isdigit():
         sys.exit(__doc__)
     wrong = findings(sys.argv[1])
-    print(f"main plus #{sys.argv[1]}: " + (wrong or "nothing wrong that a file or a sum can show"))
+    print(f"main plus #{sys.argv[1]}: " + (wrong or "nothing wrong that this can show"))
     sys.exit(1 if wrong else 0)
