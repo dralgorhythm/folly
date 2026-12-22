@@ -8,8 +8,11 @@
 #include <string>
 
 #include "app/Binding.h"
+#include "app/KnobTravel.h"
 #include "app/Model.h"
 #include "app/Theory.h"
+#include "engines/ColourParams.h"
+#include "engines/Registry.h"
 
 using namespace app;
 
@@ -258,6 +261,37 @@ static void levelInColour() {
     ok(std::string(c.value.c_str()) == "OFF", "the floor shows OFF");
 }
 
+static void knobTravel() {   // a time or a frequency moves by ratio (app/KnobTravel.h): every engine's and COLOUR's, from end to end and back
+    std::string bad;
+    const auto walk = [&](const char* who, const core::ParamDef* defs, int n) {
+        for (int i = 0; i < n; ++i) {
+            const core::ParamDef& d = defs[i];
+            if (!byRatio(d)) continue;
+            int v = d.lo, turns = 0;
+            for (float at = -1.0f; v < d.hi && turns <= 2 * kKnobTurn; ++turns) {
+                const float now = travelOf(d, d.hi, v);
+                if (now <= at) break;   // (a detent that moves nothing, or back)
+                at = now;
+                v = travelStep(d, d.hi, v, 1);
+            }
+            const bool up = v == d.hi && travelOf(d, d.hi, d.lo) == 0.0f && fabsf(travelOf(d, d.hi, d.hi) - 1.0f) < 1e-5f;
+            const int top = v;
+            v = travelStep(d, d.hi, v, -2 * kKnobTurn);
+            if (!up || v != d.lo || turns > 2 * kKnobTurn) bad += std::string(" ") + who + "." + d.name + " (" + std::to_string(turns) + " turns to " + std::to_string(top) + ")";
+        }
+    };
+    walk("COLOUR", engines::colour::kParamDefs, engines::colour::kParams);
+    for (int u = 0; u < 256; ++u) {
+        int n = 0;
+        const core::ParamDef* defs = engines::paramsOf((core::UnitId)u, &n);
+        const engines::EngineDesc* e = engines::find((core::UnitId)u);
+        if (defs && e) walk(e->name, defs, n);
+    }
+    ok(bad.empty(), "a time knob reaches both ends, and every detent moves it:" + bad);
+    const core::ParamDef decay = {"DECAY", 5, 8000, 300, core::Display::Ms, 0, nullptr};
+    ok(travelStep(decay, decay.hi, 300, 1) - 300 < 30 && travelStep(decay, decay.hi, 4000, 1) - 4000 > 100, "one detent is a little at 300 ms and a lot at 4 s");
+}
+
 int main() {
     everyRow();
     fineVsSingleStep();
@@ -266,6 +300,7 @@ int main() {
     boolTurn();
     hiFnVoices();
     levelInColour();
+    knobTravel();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
