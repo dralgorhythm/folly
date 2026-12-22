@@ -92,6 +92,12 @@ void mpuConfigure() {
     SCB_EnableDCache();
 }
 
+void mpuMakeCode(const void* code, uint32_t bytes) {
+    cleanBeforeDma(code, bytes);
+    setRegion(7, (uint32_t)code, bytes, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false);
+    SCB_InvalidateICache();   // (with its own barriers)
+}
+
 void cleanBeforeDma(const void* p, size_t len) {
     const uintptr_t start = (uintptr_t)p & ~(kLine - 1);
     const uintptr_t end = ((uintptr_t)p + len + kLine - 1) & ~(kLine - 1);
