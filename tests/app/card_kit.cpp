@@ -4,7 +4,7 @@
 //     kit <NAME>                                     a new kit, its effects the defaults
 //     file <n> <folder>/<file.wav> <path>            the pack file a sound plays, sorted by name; `tags <folder> <TAGS.TXT>` once per folder
 //     fx <view> <index> <value>                      one stored effect value
-//     sound <lane> <unit> <role> <voices> <trim>     lane 0 first; then its values:
+//     sound <lane> <unit> <role> <voices> <trim> [<preset id>]   lane 0 first (the id is what the lane is called by); then its values:
 //     p <index> <value> | c <index> <value>          the engine's (a sampler's: see s) and COLOUR's, as stored
 //     s <PAGE> <knob> <value>                        a sampler page's knob by its names, a list's value by its word
 //     sample <folder>/<file.wav>                     what a sampler or GRAIN sound plays
@@ -414,8 +414,9 @@ int main() {
             ok = (bool)(in >> a >> b >> v);
             if (ok) fxValues(kit.fx, a, 0)[b] = (int16_t)v;
         } else if (op == "sound") {
-            int unit = 0, role = 0, voices = 1, trim = 0;
+            int unit = 0, role = 0, voices = 1, trim = 0, preset = -1;
             ok = (bool)(in >> a >> unit >> role >> voices >> trim) && a >= 0 && a < cap::kLanes;
+            if (!(in >> preset)) preset = -1;   // (none: the lane goes by its role)
             if (ok) {
                 s = &kit.sounds[a];
                 makeSound(*s, (core::UnitId)unit, engines::paramsOf);
@@ -425,7 +426,7 @@ int main() {
                     defaultLanePages(audio::sounds::pagesOf(*s));
                     memcpy(audio::sounds::pagesOf(*s)[PG_GLOB], synth[PG_GLOB], sizeof synth[PG_GLOB]);
                 }
-                s->preset = -1;
+                s->preset = (int16_t)preset;
                 s->role = (uint8_t)role;
                 s->voices = (uint8_t)voices;
                 s->trim = (int16_t)trim;

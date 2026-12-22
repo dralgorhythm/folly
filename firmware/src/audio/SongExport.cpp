@@ -94,6 +94,8 @@ bool SongExport::start(int kind, int song) {
         savedSong_ = tp_.songIdx;
         savedRow_ = tp_.playRow;
         savedRep_ = tp_.repLeft;
+        savedFeeds_ = tp_.songKit.feeds;
+        tp_.songKit.feeds = false;   // (a render has what it can have: whoever starts it has read the samples of the kits its slots name, and nothing is read midway)
         savedNext_ = tp_.nextPat;
         savedStart_ = tp_.startRow;
         savedDegrade_ = inst_.autoDegrade();
@@ -208,6 +210,8 @@ void SongExport::finish(uint8_t result) {
         tp_.songIdx = savedSong_;
         tp_.playRow = savedRow_;
         tp_.repLeft = savedRep_;
+        tp_.songKit.feeds = savedFeeds_;
+        tp_.songKit.asked = 0;
         tp_.nextPat = savedNext_;
         tp_.startRow = savedStart_;
         tp_.jumpTo = -1;
