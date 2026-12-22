@@ -109,6 +109,56 @@ void takerig::testUndoWhileRecording() {
     }
 }
 
+// The pedal in a take: how far it goes is the song's, and so is its way back. A knob the hand takes from it goes home at STOP to where the pedal had it from.
+void takerig::testPedal() {
+    Rig r; withSong(r, 4);
+    r.home();
+    r.ui->keyDown(Key::StepK); r.key(viewOf(Place::Colour).key); r.ui->turn(0, 6); r.ui->keyUp(Key::StepK);
+    r.rest(300); r.songPage();
+    const int lane = r.ui->sel();
+    int knob = -1;
+    const std::unique_ptr<Project> own(new Project(*r.pj));
+    r.pedal(127);
+    for (int i = 0; i < cap::kColourParams; ++i) if (r.pj->sounds[lane].colour[i] != own->sounds[lane].colour[i]) knob = i;
+    ok(knob >= 0, "the pedal moves a knob of COLOUR");
+    if (knob < 0) return;
+    const auto at = [&](const Rig& q) { return (int)q.pj->sounds[lane].colour[knob]; };
+    const int home = own->sounds[lane].colour[knob], away = at(r);
+    r.pedal(0); r.rest(300);
+    ok(at(r) == home, "and at its rest it is home");
+    r.rec(); r.to(8); r.pedal(127); r.to(20); r.pedal(0); r.to(40); r.stop();
+    ok(at(r) == home && r.pj->moves.n >= 2, "a take of it: " + std::to_string(r.pj->moves.n) + " moves");
+    Rig q; *q.pj = *r.pj;
+    q.ui->undoing().start(); q.songPage(); q.key(Key::Play);
+    q.to(16); const int down = at(q);
+    q.to(30); const int up = at(q);
+    ok(down == away && up == home, "played back it goes there and comes home: " + std::to_string(down) + ", " + std::to_string(up));
+    q.stop();
+    ok(at(q) == home, "and at STOP it is home");
+    {   // UNDO and REDO with the pedal parked on the knob the song has: its value, and the song's, are nobody's
+        const std::unique_ptr<Project> clean(new Project(*q.pj));
+        q.home(); q.ui->keyDown(Key::StepK); q.key(viewOf(Place::Colour).key); q.ui->turn(0, -6); q.ui->keyUp(Key::StepK);
+        q.rest(300); q.songPage(); q.key(Key::Play);
+        q.to(12); const int song = at(q);
+        q.pedal(90); const int parked = at(q);
+        ok(q.tp.knobs.n && parked != song, "the pedal over the song's value: " + std::to_string(song) + ", " + std::to_string(parked));
+        q.with(Key::Mute, 2); q.to(18);
+        q.key(Key::SongK); q.to(20);
+        ok(at(q) == parked && !q.pj->sounds[1].mute, "UNDO takes the mute back and leaves the pedal where it is: " + std::to_string(at(q)));
+        q.shiftKey(Key::SongK); q.to(22); q.key(Key::SongK); q.to(24);
+        q.pedal(0); q.to(26);
+        q.stop(); q.rest(300);
+        ok(!memcmp(q.pj->sounds, clean->sounds, sizeof q.pj->sounds), "and all is home at the end: " + std::to_string(at(q)) + ", not " + std::to_string(home));
+        ok(!memcmp(q.pj->grounds, clean->grounds, sizeof q.pj->grounds), "the Grounds too");
+    }
+    r.rec(); r.to(8); r.pedal(127); r.to(12);
+    r.home(); r.key(viewOf(Place::Colour).key); r.ui->turn(0, -1);
+    r.to(16); r.pedal(0); r.to(20);
+    ok(at(r) != home, "the hand has it now, and the pedal leaves it there");
+    r.stop();
+    ok(at(r) == home, "at STOP it is where the player had it: " + std::to_string(at(r)) + ", not " + std::to_string(away));
+}
+
 // Nothing but the song itself empties a take: not a pedal left part way (it holds TEMP, and UNDO waits for it), not the next recording, not a save.
 void takerig::testNothingLost() {
     const auto parked = [](Rig& r) {   // the pedal has a move of TEMP's to make

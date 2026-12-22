@@ -12,6 +12,7 @@
 #include "app/Model.h"
 #include "app/Row.h"
 #include "app/Transport.h"
+#include "core/Cold.h"
 #include "core/Landing.h"
 
 namespace app {
@@ -73,13 +74,13 @@ class Take {
     void clear() { n_ = gone_ = 0; }
     void forget() { gone_ = 0; }   // what UNDO took from it does not come back
 
-    // A song played into an empty row (SongDraft): its slots go in, then the changes with write(). `pstep`: how far into its last Ground it got.
+    // A song played into an empty row (SongDraft): its slots go in, then the changes with write(). `moved`: the steps into its last slot a knob was last turned at, or 0.
     // A STOP a little after the Ground came round is a STOP on the line: under half a bar, with nothing landed in it, that time round is not one.
-    void slots(Project& pj, SongDraft& d, uint32_t pstep) const {
+    DBOY_COLD void slots(Project& pj, SongDraft& d, uint32_t moved) const {
         int n = d.n;
         RowSlot& last = d.slots[n - 1];
         const uint32_t from = (uint32_t)(last.times - 1) * pj.grounds[last.ground].bars * cap::kStepsPerBar;
-        const bool played = d.full || pstep > cap::kStepsPerBar / 2 || (n_ && hits_[n_ - 1].e.slot == n - 1 && hits_[n_ - 1].e.step >= from);
+        const bool played = d.full || d.at > cap::kStepsPerBar / 2 || moved > from || (n_ && hits_[n_ - 1].e.slot == n - 1 && hits_[n_ - 1].e.step >= from);
         if (!played && (n > 1 || last.times > 1) && --last.times == 0) --n;
         for (int s = 0; s < n; ++s)
             if (rowSlotInsert(pj, s, d.slots[s].ground)) pj.row[s].times = d.slots[s].times;

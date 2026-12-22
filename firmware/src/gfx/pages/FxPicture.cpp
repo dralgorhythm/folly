@@ -106,7 +106,7 @@ static void drawPunch(Canvas& cv, const int16_t* v, Box b, uint32_t acc) {
         const int stop = amount < 0 ? fx::FxRepeat::stopOf(amount) : 0;
         const int level = stop ? top + 4 : (top + foot) / 2, still = stop ? pw >> (stop - 1) : pw;   // where the tape stands: a half note is the width
         const float sway = amount > 0 ? (float)((foot - top) / 2 - 4) * (float)amount * 0.001f : 0.0f;
-        int16_t ys[kWidth + 1];
+        int16_t* const ys = gColumns.a;
         for (int i = 0; i < pw; ++i) {
             const float t = 6.2831853f * (float)i / (float)pw;
             ys[i] = (int16_t)(stop ? (i < still ? level + (foot - level) * i / still : foot) : level - jr(sway * (0.65f * sinf(2.0f * t) + 0.35f * sinf(1.236f * t))));

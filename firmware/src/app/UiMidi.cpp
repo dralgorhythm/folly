@@ -65,7 +65,7 @@ void Ui::morphTo(int cc) {
         temp_.pedalPress(pj_);
         say(Toast::Morphing);
     }
-    if (rest) { temp_.pedalRests(pj_, groundNow(), gone); tempUp(); }
+    if (rest) { hand_.pedalRests(taking()); temp_.pedalRests(pj_, groundNow(), gone); tempUp(); }
     else { temp_.theirs(pj_, groundNow(), gone); tempTurn(nullptr, cc, nullptr); }
     dirty();
 }

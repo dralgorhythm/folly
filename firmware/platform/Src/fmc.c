@@ -180,7 +180,7 @@ static void HAL_FMC_MspInit(void){
   HAL_GPIO_Init(GPIOD, &GPIO_InitStruct);
 
   /* Peripheral interrupt init */
-  HAL_NVIC_SetPriority(FMC_IRQn, DBOY_PREEMPT_BESIDE_AUDIO, 2);
+  HAL_NVIC_SetPriority(FMC_IRQn, 0, 2);
   HAL_NVIC_EnableIRQ(FMC_IRQn);
   /* USER CODE BEGIN FMC_MspInit 1 */
 
