@@ -11,8 +11,10 @@ namespace gfx {
 
 using SceneDraw = void (*)(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // `lane`: the lane's colour
 
-// The scene this page of the engine shows, or null.
+// The scene this page of the engine shows, or null. PRISM's are drawn by its own faces (gfx/PrismFace.h), over its backdrop all the same.
 SceneDraw sceneOf(core::UnitId engine, const engines::PageDef& page);
+bool hasScene(core::UnitId engine, const engines::PageDef& page);
+SceneDraw samplerScene(int page);   // the sampler's pages are app/Params.h's, not an engine's
 
 namespace scenes {
 void rainGarden(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // DRUM
@@ -20,6 +22,9 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane);     // STRING
 void snowPorch(Canvas& cv, const HitFaceIn& in, uint32_t lane);    // METAL
 void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // MODAL
 void observatory(Canvas& cv, const HitFaceIn& in, uint32_t lane);  // FM
+void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane);    // GRAIN
+void saltFlat(Canvas& cv, const HitFaceIn& in, uint32_t lane);     // the sampler's SAMPLE; `in.v` is the page's knobs
+void saltFlatFilter(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // its FILTER
 }
 
 }  // namespace gfx

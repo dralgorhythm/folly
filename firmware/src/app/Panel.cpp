@@ -35,9 +35,8 @@ int Panel::trackerRows() const {
 }
 
 bool Panel::laneHasContent(int ln) const {
-    const LaneHead& h = pattern().lanes[ln];
-    if (h.source == SRC_EUCLID && h.euK) return true;
-    for (int i = 0; i < h.len; ++i) if (stepOn(step(ln, i))) return true;
+    if (lanePlaysOn(pj_, pattern(), ln)) return true;
+    for (int i = 0; i < pattern().lanes[ln].len; ++i) if (stepOn(step(ln, i))) return true;   // (steps under a sound this build lacks are there to take, though silent)
     return false;
 }
 

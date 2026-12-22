@@ -343,6 +343,19 @@ static void testResolver() {
         res.fxLock(0, 3, &d, 1, 23);
         ok(res.fx().amp[3][1] == 99 && res.fx().amp[0][1] == pj->fx.amp[0][1], "an amp row is the lock's own sound's");
         res.fxReleaseAll();
+        // a Ground's switched off effects (M23) lie over everything: a send slot's by the effect it holds, and no step's lock brings one back
+        res.restFx(1u << OFF_REVERB | 1u << OFF_DUCK | 1u << OFF_PUNCH);
+        res.fxLock(6, 5, &hi, 1, 24);
+        pj->fx.punch[kPunchAmount] = 127;
+        ok(res.fx().comp[kFxDuckDepth] == 0 && punchAmount(res.fx().punch[kPunchAmount]) == 0, "DUCK and PUNCH off: no dip under a locked DEPTH, PUNCH at its centre");
+        ok(res.fx().send[2][1] == 0 && res.fx().send[2][0] == sendOf(*pj, 2, 0), "the reverb off: nothing sent into it, the delay as it was");
+        pj->fx.slots[0] = SLOT_REVERB; pj->fx.slots[1] = SLOT_DELAY;
+        ok(res.fx().send[2][0] == 0 && res.fx().send[2][1] == sendOf(*pj, 2, 1), "... in whichever slot it sits");
+        pj->fx.slots[0] = SLOT_DELAY; pj->fx.slots[1] = SLOT_REVERB;
+        pj->fx.punch[kPunchAmount] = (int16_t)fxDefault(FX_PUNCH, kPunchAmount);
+        res.fxReleaseAll();
+        res.restFx(0);
+        ok(plain(), "on again: the project's effects");
     }
     // a setup parameter (an effect's MODEL) is never laid on: fxLockable refuses it, and no legacy lock key can reach it
     const ParamId delayModel{unit::FxDelay, kFxModel}, reverbModel{unit::FxReverb, kFxModel};
@@ -430,6 +443,28 @@ struct InstRig {
         }
     }
 };
+
+// Effects off for one Ground (M23): Ground 1 with all of them off sounds as a project that uses none, Ground 2 plays them.
+static void testFxOff(SampleLib* lib) {
+    const auto render = [&](uint8_t off, bool dry, int ground) {
+        std::unique_ptr<InstRig> r(new InstRig(lib));
+        makeFactoryProject(0, *r->pj);
+        r->pj->grounds[1] = r->pj->grounds[0];
+        r->pj->grounds[0].fxOff = off;
+        r->pj->fx.punch[kPunchAmount] = dry ? (int16_t)fxDefault(FX_PUNCH, kPunchAmount) : 30;
+        if (dry) r->pj->fx.comp[kFxDuckDepth] = 0;
+        for (int l = 0; l < kSounds; ++l) for (int s = 0; s < kSendsUsed; ++s) setSend(*r->pj, l, s, dry ? 0 : 90);
+        r->tp.pat = (uint8_t)ground;
+        r->tp.playing = 1;
+        r->tp.playGen = r->tp.playGen + 1;
+        r->run(2000);
+        return r->L;
+    };
+    const std::vector<float> wet = render(0, false, 0), dry = render(0, true, 0), off = render(kFxOffAll, false, 0), other = render(kFxOffAll, false, 1);
+    ok(wet != dry, "(the effects are heard)");
+    ok(off == dry, "all off in the Ground that plays: the mix without them, sample for sample");
+    ok(other == wet, "off in Ground 1 only: Ground 2 plays them");
+}
 
 // The block clock (S12): an input stamped with the cycle counter finds the block it fell in and the sample inside it
 static uint32_t gCycles = 0;
@@ -840,6 +875,9 @@ static void testMidi(SampleLib* lib) {
         send(On, 1, 64, 100);
         r.run(20);
         ok(r.inst->activeVoices(0) == 1 && !ctl.pop(e), "ch 1 still plays lane 1");
+        for (int cc : {1, 64, 74, 121}) in.push(midi::Event{midi::Type::ControlChange, 0, (uint8_t)cc, 0});
+        r.run(1);
+        ok(ctl.pop(e) && e.data1 == 74 && !ctl.pop(e), "a CC no lane answers goes to the main loop (a learned knob), the wheel and the pedal do not");
         r.inst->setChordKeys(true);
         send(On, 1, 67, 100);
         r.run(20);
@@ -2242,6 +2280,53 @@ static size_t wavStart(const std::vector<uint8_t>& b, int level = 300) {
     return (size_t)-1;
 }
 
+// The lanes the sequencer gives a note to, a bit each: a Ground four times round (a sparse world has spoken by then), the row once through.
+static uint32_t lanesHeard(const Project& from, bool row) {
+    struct Count : NoteSink {
+        uint32_t lanes = 0;
+        int32_t noteOn(const NoteStart& n, int) override { lanes |= 1u << n.part; return 1; }
+        void noteOff(int, int32_t, int) override {}
+    } heard;
+    static Project pj;
+    pj = from;
+    pj.rowLoop = 0;
+    int steps = 0;
+    if (row) for (int s = 0; s < pj.rowLen; ++s) steps += (int)app::rowSlotSteps(pj, s);
+    else steps = pj.grounds[0].bars * cap::kStepsPerBar * 4;
+    Transport tp;
+    Sequencer q(pj, tp, heard);
+    tp.startRow = 0;
+    tp.songPlaying = row;
+    tp.playGen = 1;
+    tp.playing = 1;
+    for (int b = 0; b < 4000000 && tp.playing && tp.gstep < steps; ++b) q.process(256, 0);
+    return heard.lanes;
+}
+// STEMS has a file for every lane that plays, whatever plays it, in every song the device ships with (fresh review, structure 2)
+static void testStemsCoverTheSong() {
+    static Project pj;
+    const auto stems = [&](int song) { uint32_t m = 0; for (int l = 0; l < kLanes; ++l) m |= audio::SongExport::lanePlays(pj, song, l) ? 1u << l : 0u; return m; };
+    for (int i = 0; i < kFactoryProjects; ++i)
+        for (const bool row : {false, true}) {
+            makeFactoryProject(i, pj);
+            if (row && !pj.rowLen) continue;
+            const uint32_t left = lanesHeard(pj, row) & ~stems(row ? app::kRowSong : 0);
+            ok(!left, std::string(factoryProjectName(i)) + (row ? " as a song" : ", Ground 1") + ": every lane that sounds has a stem (left out, a bit a lane: " + std::to_string(left) + ")");
+        }
+    // the row's mutes: a lane the project mutes, opened over a Ground it plays on, and one the song closes before it could play
+    makeNewProject(pj);
+    app::rowSlotInsert(pj, 0, 0);
+    app::rowSlotInsert(pj, 1, 1);
+    for (const int l : {7, 8}) laneEd(pj, 1, l).st[4].ov = 1;
+    pj.sounds[7].mute = 1;
+    ok(!(stems(app::kRowSong) & 1u << 7) && stems(app::kRowSong) & 1u << 8, "a muted lane has no stem, one that plays in the second slot has");
+    app::rowEventAdd(pj, 1, 0, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 7, 0, 0});
+    app::rowEventAdd(pj, 0, 0, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 8, 0, 1});
+    ok(stems(app::kRowSong) & 1u << 7, "the song opens a muted lane: it has a stem");
+    pj.sounds[8].mute = 1;
+    ok(!(stems(app::kRowSong) & 1u << 8), "a lane closed all through the song has none");
+}
+
 static void testSongExport(SampleLib* lib) {
     static Project pj, scratch;
     static Transport tp;
@@ -3024,6 +3109,7 @@ int main() {
     testResolver();
     testInstrument(&lib);
     testBlockClock(&lib);
+    testFxOff(&lib);
     testLaneMeters(&lib);
     testReviewFindings(&lib);
     testMidi(&lib);
@@ -3040,6 +3126,7 @@ int main() {
     testFxLocks(&lib);
     testColourLocks(&lib);
     testSongExport(&lib);
+    testStemsCoverTheSong();
     testLiveControls(&lib);
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
