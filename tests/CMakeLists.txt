@@ -528,6 +528,12 @@ target_include_directories(recovery_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../
 target_compile_options(recovery_test PRIVATE -Wall -Wextra)
 add_test(NAME recovery COMMAND recovery_test)
 
+# A crash's record over a restart, and what the next start makes of it (release review A9)
+add_executable(crash_log_test board/test_crash_log.cpp)
+target_include_directories(crash_log_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(crash_log_test PRIVATE -Wall -Wextra)
+add_test(NAME crash_log COMMAND crash_log_test)
+
 # The headless play-through: hit-list goldens, the interrupt-race harness, play_run (tests/play/CMakeLists.txt; the WASM side is web/test/play.mjs)
 add_subdirectory(play)
 
