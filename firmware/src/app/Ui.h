@@ -128,6 +128,8 @@ class Ui : public Panel, public ViewSource {
     static constexpr int kDeckTable = 0, kDeckSong = 1, kDeckChanges = 2;   // DECK's faces (modes/Views.cpp kDeck)
     bool onTable() const { return ps.mode == Mode::Song && deckFace_ == kDeckTable; }   // DECK's TABLE face is on screen: the lane keys are the hand's cards
     bool onSong() const { return ps.mode == Mode::Song && deckFace_ != kDeckTable; }   // SONG or CHANGES: the same page (modes/RowMode.h)
+    bool onChanges() const { return ps.mode == Mode::Song && deckFace_ == kDeckChanges; }
+    int rowPlaySlot() const { return rowMode_.playSlot(); }   // where PLAY would start the song
     int rowChange() const { return rowMode_.change(); }   // and the change picked in it, an index of Project::rowEvents, or -1
     int handCursor() const { return tableMode_.cursor(); }   // TABLE: the hand slot picked
     int harmonySlot() const { return harmonyMode_.slot(); }   // HARMONY: the progression's slot cursor

@@ -57,11 +57,18 @@ void undo(Rig& r) { r.key(Key::SongK); if (r.ui->asking()) { r.sv.now += 500; r.
 void redo(Rig& r) { r.shiftKey(Key::SongK); }
 
 enum Lane { Synth, Sampler, OnPhrase, kLaneKinds };
+bool song = false;   // prepare: the project has a song, and its first slot is not the Ground that plays
 void prepare(Rig& r, int lane, bool playing) {
     static Kit staged;   // (a kit chosen while playing waits for its bar: app/KitSwap.h)
     r.tp.kit.staged = &staged;
     makeDemo(*r.pj);
     handDeal(r);
+    if (song) {
+        r.pj->rowLen = r.pj->nRowEvents = 0;
+        for (int i = 0; i < 2; ++i) rowSlotInsert(*r.pj, i, 1 - i);
+        rowEventAdd(*r.pj, 0, 4, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 3, 0, 1});
+        r.pj->grounds[1].bars = 2;
+    }
     r.sv.saveSlot(0, *r.pj);
     r.ui->startedOn({(int16_t)0, false});
     if (lane == OnPhrase) phraseLane(r, 1);
@@ -146,6 +153,7 @@ void everyInput() {
             for (int v = 0; v < (int)Place::Count; ++v)
                 for (int f = 0; f < kFacesPerKey; ++f) {
                     { Rig r; prepare(r, lane, false); if (!viewOf((Place)v).built || !open(r, v, f)) continue; }
+                    song = (Place)v == Place::Deck && f > 0;   // (an empty one has nothing to turn)
                     for (int sh = 0; sh < 2; ++sh) {
                         for (int e = 0; e < 8; ++e)
                             for (int d : {-2, 3}) once(lane, playing, v, f, sh, "knob " + std::to_string(e) + (d < 0 ? " left" : " right"), [&](Rig& r) { r.ui->turn(e, d); });
@@ -161,6 +169,7 @@ void everyInput() {
                             once(lane, playing, v, f, sh, "HAND " + std::to_string(i + 1), [&](Rig& r) { r.ui->keyDown(Key::Spare); r.ui->layerDown(i); r.ui->layerUp(i); r.ui->keyUp(Key::Spare); });
                     }
                 }
+    song = false;
     printf("%d inputs, %d changed the song, %d waited for a line\n", inputs, changed, waited);
 }
 
@@ -194,7 +203,9 @@ void session(uint32_t seed, bool playing) {
     std::mt19937 rng(seed);
     const auto r1 = [&](int n) { return (int)(rng() % (uint32_t)n); };
     Rig r;
+    song = seed % 2;
     prepare(r, r1(kLaneKinds), playing);
+    song = false;
     std::vector<Snap> states;
     rest(r);
     states.push_back(snap(r));
@@ -209,7 +220,7 @@ void session(uint32_t seed, bool playing) {
         else if (what < 8) { r.ui->keyDown(Key::Spare); const int l = r1(cap::kHandSlots); r.ui->layerDown(l); r.ui->layerUp(l); r.ui->keyUp(Key::Spare); }
         else if (what < 9) { r.ui->keyDown(Key::StepK); r.ui->turn(r1(8), 3); blocks(r, 20); r.ui->turn(r1(8), -3); r.ui->keyUp(Key::StepK); }
         else {
-            static constexpr Key kKeys[] = {Key::Osc1, Key::Osc2, Key::Sub, Key::Flt1, Key::Flt2, Key::Grit, Key::ModK, Key::Mixer, Key::Info, Key::Lane, Key::Right, Key::Add, Key::Copy, Key::Paste,
+            static constexpr Key kKeys[] = {Key::Osc1, Key::Osc2, Key::Sub, Key::Flt1, Key::Flt2, Key::Grit, Key::ModK, Key::Mixer, Key::Info, Key::Lane, Key::Right, Key::Glob, Key::Add, Key::Copy, Key::Paste,
                                             Key::Clear, Key::Mute, Key::PartK, Key::Ok};
             if (shift) r.ui->keyDown(Key::Shift);
             r.key(kKeys[r1((int)(sizeof(kKeys) / sizeof(kKeys[0])))]);
@@ -229,6 +240,7 @@ void session(uint32_t seed, bool playing) {
     rest(r);
     states.back() = snap(r);
     const int n = r.ui->undoing().undos();
+    ok(!r.ui->undoing().late(), name + ": an edit did not say that it is wide, and the look after it missed some of it");
     ok(n + 1 == (int)states.size(), name + ": " + std::to_string(n) + " gestures for " + std::to_string(states.size()) + " states");
     if (n + 1 != (int)states.size()) return;
     for (int i = n - 1; i >= 0; --i) {

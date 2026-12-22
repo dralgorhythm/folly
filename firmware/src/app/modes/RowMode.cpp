@@ -121,6 +121,7 @@ bool RowMode::apply(const Bind& bd, int d) {
     }
     if (bd.id == GroundBars || bd.id == GroundPace) {   // (one field each, read by the sequencer at its step lines)
         Ground& g = pj.grounds[ground()];
+        if (ground() != p_.transport().pat) p_.undoing().wide();   // (UNDO looks at the Ground on show first)
         if (bd.id == GroundBars) g.bars = (uint8_t)clampi(g.bars + d, 1, cap::kGroundBars);
         else if (d > 0) {   // OWN: what is heard now becomes the Ground's, so nothing jumps
             if (g.bpm == kFollowBpm) g.bpm = pj.bpm;
@@ -188,10 +189,12 @@ void RowMode::showChanges(bool on) {
 }
 
 int RowMode::playFrom() {
-    if (typed_ >= 0) cursor_ = (uint8_t)typed_;
+    cursor_ = (uint8_t)playSlot();
     typed_ = -1;
-    return cursor();
+    return cursor_;
 }
+
+int RowMode::playSlot() const { return typed_ >= 0 && typed_ < p_.project().rowLen ? typed_ : cursor(); }
 
 int RowMode::writeGround(int ground) {
     Project& pj = p_.project();

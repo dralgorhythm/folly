@@ -317,7 +317,7 @@ private:
 
     // The ranges in the order they are looked at. The first kHot are where a panel edit lands. Left out: what the device works out by itself (idle,
     // ampHeld, the loop fits), and what moves by itself on the card table (each slot's count of steps, the counters).
-    static constexpr int kTable = 4, kHot = kTable + kTableSlots + 2, kRanges = kHot + 2;
+    static constexpr int kTable = 4, kFar = kTable + kTableSlots + 1, kHot = kFar + 2 * kTableSlots + 1, kRanges = kHot + 2;
     void range(int i, size_t& from, size_t& to) const {
         using P = Project;
         switch (i) {
@@ -330,21 +330,35 @@ private:
             case kHot - 1: from = kBeside; to = kAllBytes; return;
             default: break;
         }
+        if (i >= kFar) {   // the Grounds the cards are on, or were at the last look, when that is not the one on show
+            uint32_t far = far_;
+            for (int k = i - kFar; k > 0; --k) far &= far - 1;
+            from = far ? offsetof(P, grounds) + (size_t)__builtin_ctz(far) * sizeof(Ground) : 0;
+            to = far ? from + sizeof(Ground) : 0;
+            return;
+        }
         const int s = i - kTable;   // the card table, between its slots' counts
         from = kCards + (s ? tp_.cards.stepsAt((CardSlot)(s - 1)) + sizeof(uint32_t) : 0);
         to = kCards + (s < kTableSlots ? tp_.cards.stepsAt((CardSlot)s) : tp_.cards.countersAt());
     }
+    uint32_t cardGrounds() const {
+        uint32_t on = 0;
+        for (int s = 0; s < kTableSlots; ++s) if (tp_.cards.idAt((CardSlot)s)) on |= 1u << tp_.cards.slot((CardSlot)s).ground;
+        return on;
+    }
     // The next `budget` bytes of the look under way (at_: how far it is, through the ranges).
     void look(size_t budget) {
         songKit();
+        if (at_ != 0 && stamp() != seenAt_) at_ = 0;   // the interrupt wrote since the last part: from the start, all one gesture
         if (at_ == 0) {   // (what came since the gesture opened is looked at with it, so it is not another)
             if (landsBare_) tag_.kit = kNoKit;   // (as in land)
             landsBare_ = false;
             seen();
             seenAt_ = stamp();
+            far_ = (cardsOn_ | cardGrounds()) & ~(1u << ground_);
         }
         lookOn(budget);
-        if (stamp() != seenAt_) {   // the interrupt wrote in the middle of it: from the start again, all one gesture
+        if (stamp() != seenAt_) {   // (or in the middle of this one)
             seen();
             at_ = 0;
         }
@@ -435,7 +449,9 @@ private:
             if (!budget) return;
         }
         at_ = kDone;
-        if (stamp() == seenAt_) wide_ = lateLook_ = false;
+        if (stamp() != seenAt_) return;
+        wide_ = lateLook_ = false;
+        cardsOn_ = cardGrounds();
     }
     void take(size_t from, size_t to, bool rest) {
         if (!own_ && !j_.open()) {   // it follows from the last gesture: it goes back with that one
@@ -471,6 +487,7 @@ private:
     uint32_t seenKit_ = 0;
     bool landsBare_ = false;
     int ground_ = 0, late_ = 0;
+    uint32_t far_ = 0, cardsOn_ = 0;   // Grounds, a bit each: what this look has besides ground_, and where the cards were at the end of the last one
     bool levelled_ = false;            // (that much of it is done)
     bool turned_ = false;              // a gesture went back and the journal is not level with it yet: `rest` does that
     uint32_t later_ = 0;               // the Grounds `rest` has still to bring back

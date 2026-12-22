@@ -3,6 +3,7 @@
 #include "app/KitSwap.h"
 #include "app/LaneTrack.h"
 #include "app/Row.h"
+#include "app/RowEdit.h"
 #include "gfx/ArtPixel.h"
 #include "gfx/pages/Page.h"
 
@@ -82,7 +83,8 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         if (pj.sounds[l].mute) own |= (uint16_t)(1u << l);
         if (app::laneMuted(pj, tp, l)) now |= (uint16_t)(1u << l);
     }
-    if (const int r = ui.rowRound()) t.add("ROUND ").num(r);
+    if (ui.onChanges()) t.add("CHANGES");
+    else if (const int r = ui.rowRound()) t.add("ROUND ").num(r);
     else t.add("SONG");
     cv.text(F::kDisplay600_16, kX, 102, t.c_str(), kDim, Align::Left, kLs04);
     t.clear();
@@ -101,10 +103,16 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     }
     uint32_t total = 0;
     for (int s = 0; s < n; ++s) total += slotSteps(s);
-    t.num(n).add(n == 1 ? " SLOT" : " SLOTS").add(GLYPH_DOT).num((int)(total / cap::kStepsPerBar)).add(" BARS");
-    if (!made) t.add(GLYPH_DOT).add(pj.rowLoop ? "LOOPS" : "PLAYS ONCE");
+    const bool changes = ui.onChanges() && !made;
+    if (changes) {
+        const int in = app::rowSlotEvents(pj, cur);
+        if (in) t.num(in);
+        else t.add("NO");
+        t.add(in == 1 ? " CHANGE IN SLOT " : " CHANGES IN SLOT ").num(cur + 1);
+    } else t.num(n).add(n == 1 ? " SLOT" : " SLOTS").add(GLYPH_DOT).num((int)(total / cap::kStepsPerBar)).add(" BARS");
+    if (!made && !changes) t.add(GLYPH_DOT).add(pj.rowLoop ? "LOOPS" : "PLAYS ONCE");
     if (live) t.add(ui.taking() ? GLYPH_DOT "RECORDING" : GLYPH_DOT "PLAYING");
-    else t.add(GLYPH_DOT "PLAY STARTS AT SLOT ").num(cur + 1);
+    else if (!changes) t.add(GLYPH_DOT "PLAY STARTS AT SLOT ").num(ui.rowPlaySlot() + 1);
     cv.text(F::kMono400_16, 224, 101, t.c_str(), kInk);
     if (live && !made && f.tp.playRow < n) {   // the card on its way, and how far off it is
         const int s = f.tp.playRow;
@@ -176,8 +184,15 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         if (pick >= 0) {   // last, over any it shares a step with: ringed on the strip, its column outlined on the sheet
             mark(pj.rowEvents[pick], acc, kCardInk);
             cv.fill(x0 + (int)((uint64_t)ps * (uint32_t)w / steps) - 1, kY + kH, 5, 5, acc, 255, 2);
-            if (seen && (int)(ps / kSteps) == pass * (int)(gl / kSteps) + bar)
-                cv.stroke(x + kGridX + (int)(ps % kSteps) * kColW - 1, kGridY - 7, kColW + 1, cap::kLanes * kRowH + 9, 2, kCardInk, false, 255, 4);
+            if (seen && (int)(ps / kSteps) == pass * (int)(gl / kSteps) + bar) {
+                const int cx = x + kGridX + (int)(ps % kSteps) * kColW - 1;
+                const core::Landing& what = pj.rowEvents[pick].what;
+                if (what.kind == core::LandKind::MuteSet && what.a < cap::kLanes) {   // one lane's: its cell, in its colour
+                    cv.fill(cx + 2, kGridY + what.a * kRowH, kColW - 3, kRowH, kPartHex[what.a]);
+                    cv.stroke(cx, kGridY + what.a * kRowH - 1, kColW + 1, kRowH + 2, 2, kCardInk);
+                }
+                cv.stroke(cx, kGridY - 7, kColW + 1, cap::kLanes * kRowH + 9, 2, kCardInk, false, 255, 4);
+            }
         }
         at += steps;
         if (!seen) continue;
