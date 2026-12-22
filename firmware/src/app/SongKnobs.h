@@ -130,6 +130,16 @@ class SongKnobs {
         }
     }
     bool gliding() const { return busy_; }
+    // No line of the song's comes for a while: each stays where its last one left it.
+    void rests() {
+        for (int i = 0; busy_ && i < log_.n; ++i) {
+            HeldKnob& h = log_.k[i];
+            if (h.leaps) h.to = h.from;   // (its jump was for a line that does not come)
+            else h.from = h.to;
+            h.leaps = 0;
+        }
+        busy_ = leaps_ = false;
+    }
     // The next line is in this block, and it is step `step` of slot `slot`: what jumps on it (TEMP let go in a take) does now, all of it, as a TEMP
     // let go by hand does, so the notes on the line are worked out from it. `keep(sounds)` comes first: a bit per lane whose engine's knobs jump.
     bool leaping() const { return leaps_; }

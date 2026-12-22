@@ -1,5 +1,5 @@
 // Host tests for the Modal engine (firmware/src/engines/Modal.cpp) and the shared exciter (engines/Exciter.h). The sound bounds are committed
-// before the goldens (research/kernel-bounds.md, "Modal engine (N04)"); the render goldens may only be pinned inside them.
+// before the goldens (docs/KERNEL_BOUNDS.md, "Modal engine (N04)"); the render goldens may only be pinned inside them.
 //   tests/build/engines/modal_test                          check
 //   DBOY_UPDATE_GOLDEN=1 tests/build/engines/modal_test     rewrite tests/engines/golden/modal_*.wav (a change that MEANS to change the sound:
 //                                                           add a line to the change manifest)
@@ -41,7 +41,7 @@ struct Bound {
     double decayLo, decayHi;   // ms to -60 dB
     double peakMs;             // the peak lands within this many ms of the hit
 };
-// research/kernel-bounds.md, "Modal engine (N04)", as written.
+// docs/KERNEL_BOUNDS.md, "Modal engine (N04)", as written.
 static const Bound kBounds[] = {
     {"TOM",     -8,   -0.5, 100,  600,  80,  250,  200,  800, 5},
     {"CONGA",   -8,   -0.5, 150, 1200, 150,  450,  150,  600, 5},

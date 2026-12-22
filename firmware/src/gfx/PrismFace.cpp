@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "app/Fmt.h"
+#include "app/KnobTravel.h"
 #include "audio/WaveBanks.h"
 #include "engines/Prism.h"
 #include "gfx/ArtPixel.h"
@@ -40,6 +41,7 @@ constexpr int kCols = kWaveCols;
 constexpr float kRate = 48000.0f;
 
 float u01(int v) { return (float)v * 0.001f; }
+int driveSeen(const int16_t* v) { return app::travelSeen(px::kDesc.params[px::DRIVE], v[px::DRIVE]); }
 int iround(float x) { return (int)floorf(x + 0.5f); }
 float clampf(float x, float lo, float hi) { return x < lo ? lo : x > hi ? hi : x; }
 float cutHz(float oct) { return 20.0f * powf(2.0f, clampf(oct, 0.0f, 9.965784f)); }   // octaves over 20 Hz, held at 20 kHz
@@ -454,7 +456,7 @@ void flag(Canvas& cv, const PrismFaceIn& in, float wind) {
 void puffs(Canvas& cv, const int16_t* v) {   // DRIVE: the hut's chimney
     constexpr int kPuffs = 7;
     for (int i = 0; i < kPuffs; ++i) {
-        const int size = (v[px::DRIVE] / 8 + i) / kPuffs;   // each click grows one of them
+        const int size = (driveSeen(v) / 8 + i) / kPuffs;   // each click grows one of them
         if (size > 0) scenes::round(cv, 861 + i * 6 - (i & 1) * 9, 336 - i * 21, 2.0f + (float)size, 2.0f + 0.8f * (float)size, 0x70808e);
     }
 }
@@ -540,7 +542,7 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
         burn(tall, turn, light.lights(light.from) ? (light.from + light.to) / 2 / kPx : -1000, (float)(light.to - light.from) / 144.0f);
         Band lights[3];   // count-ok: the lane's colour, green, violet
         lightsOf(in.acc, lights);
-        const float hot = u01(v[px::DRIVE]);   // DRIVE: the lane's own colour burns up through the others
+        const float hot = u01(driveSeen(v));   // DRIVE: the lane's own colour burns up through the others
         lights[0].to += 0.4f * hot;
         lights[1].to += 0.26f * hot;
         for (int i = 0; i < kCols; ++i) tall[i] = (int16_t)((float)tall[i] * (1.0f + 0.5f * hot));
@@ -566,7 +568,7 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
     light.draw(cv, gColumns.b, kBase, kHot);
     constexpr int kAdded = 14;
     for (int n = 0; n < kAdded && !second; ++n) {
-        const int h = (v[px::DRIVE] / 4 + n) / kAdded, x = 90 + n * 60;   // each click but a few raises one of them
+        const int h = (driveSeen(v) / 4 + n) / kAdded, x = 90 + n * 60;   // each click but a few raises one of them
         if (h > 0) cv.fill(x, ys[x / kPx] - h, kPx, h, kHot);
     }
     if (!second) flag(cv, in, in.playing ? 0.55f + 0.45f * env : 1.0f);

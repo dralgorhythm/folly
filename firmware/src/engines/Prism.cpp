@@ -1384,14 +1384,14 @@ constexpr uint8_t kLv = core::kLive;   // a performance knob (core::kLive): on i
 constexpr ParamDef kParamDefs[kParams] = {
     {"MODEL", 0, kModelCount - 1, kVa, Display::List, kLv, kModelNames},     {"SHAPE", 0, 1000, 400, Display::Permille, kLv, nullptr},
     {"TIMBRE", 0, 1000, 300, Display::Permille, kLv, nullptr},              {"MORPH", 0, 1000, 0, Display::Permille, kLv, nullptr},
-    {"SUB", 0, 1000, 0, Display::Permille, kLv, nullptr},                   {"NOISE", 0, 1000, 0, Display::Permille, kLv, nullptr},
+    {"SUB", 0, 1000, 0, Display::Permille, kLv | kLowFine, nullptr},                   {"NOISE", 0, 1000, 0, Display::Permille, kLv | kLowFine, nullptr},
     {"TUNE", 240, 1080, 600, Display::Pitch, 0, nullptr},                 {"VEL TIMB", 0, 1000, 0, Display::Permille, 0, nullptr},
     {"CUTOFF", 0, 1000, 700, Display::Permille, kLv, nullptr},              {"RESO", 0, 1000, 200, Display::Permille, kLv, nullptr},
     {"FTYPE", 0, kFilterTypes - 1, kLp, Display::List, kLv, kFilterNames},  {"F ENV", -1000, 1000, 300, Display::Bipolar, kLv, nullptr},
     {"F DECAY", 5, 8000, 400, Display::Ms, kLv, nullptr},                   {"KEYTRK", 0, 1000, 500, Display::Permille, kLv, nullptr},
-    {"DRIVE", 0, 1000, 0, Display::Permille, kLv, nullptr},                 {"VEL CUT", 0, 1000, 300, Display::Permille, kLv, nullptr},
+    {"DRIVE", 0, 1000, 0, Display::Permille, kLv | kLowFine, nullptr},                 {"VEL CUT", 0, 1000, 300, Display::Permille, kLv, nullptr},
     {"ATTACK", 0, 4000, 2, Display::Ms, 0, nullptr},                        {"DECAY", 5, 8000, 800, Display::Ms, 0, nullptr},
-    {"SUSTAIN", 0, 1000, 700, Display::Permille, 0, nullptr},               {"RELEASE", 5, 8000, 300, Display::Ms, 0, nullptr},
+    {"SUSTAIN", 0, 1000, 700, Display::Permille, kLowFine, nullptr},               {"RELEASE", 5, 8000, 300, Display::Ms, 0, nullptr},
     {"LFO RATE", 5, 2000, 500, Display::CentiHz, 0, nullptr},                 {"LFO DEPTH", 0, 1000, 0, Display::Permille, 0, nullptr},
     {"LFO DEST", 0, kLfoDests - 1, kToPitch, Display::List, 0, kDestNames}, {"LFO SHAPE", 0, kLfoShapes - 1, kSine, Display::List, 0, kShapeNames},
     {"O2 LEVEL", -1000, 1000, 0, Display::Bipolar, 0, nullptr},                {"O2 SHAPE", -1000, 1000, 333, Display::Bipolar, 0, nullptr},
@@ -1401,7 +1401,7 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"RATE", 0, 441, 441, Display::HectoHz, 0, nullptr},                     {"GRIT MIX", 0, 1000, 1000, Display::Permille, 0, nullptr},
     {"CLIP", 0, 1000, 0, Display::Permille, 0, nullptr},
     {"BANK", -1, 199, -1, Display::Bank, 0, nullptr},   // WAVETABLE's card bank (the catalogue id); -1: the built-in tables
-    {"HI CUT", 0, 20000, 0, Display::Hz, 0, nullptr},   // Hz; 0 off
+    {"HI CUT", 0, 20000, 0, Display::Hz, kOffAtTop, nullptr},   // Hz; 0 off
     {"GATE", 0, 1, 0, Display::List, 0, kGateNames},
     {"STACK", 0, 4, 0, Display::Plain, 0, nullptr},   // 0, 1: PRISM's spread
     {"GAIN", 0, 120, 0, Display::TenthDb, 0, nullptr},   // make-up after CLIP (a translated CATHODE patch can sit up to 13.5 dB over PRISM's)
@@ -1506,7 +1506,7 @@ PRISM_COLD const char* nameNow(const int16_t* v, int p) {
     }
 }
 
-// The presets the kernel bounds pin (research/kernel-bounds.md, "PRISM engine (N-C1)"): one per model.
+// The presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "PRISM engine (N-C1)"): one per model.
 //                MODEL       SHAPE TIMB MORPH SUB NOISE TUNE VELT | CUT  RESO FTYPE    FENV FDEC KEYT DRIVE VELC | ATK DEC  SUS  REL | RATE DEP DEST       SHAPE
 const Preset kPresets[] = {
     {"SAW BASS", {kVa,        500,  250,   0, 400,   0, 360,   0,    430, 550, kLadder,  500, 220, 300, 250, 200,    0, 420,   0, 120,  500,  0, kToPitch,  kSine}},

@@ -346,11 +346,11 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"SRC A", 0, 4, kSine, Display::List, 0, kSources},      {"TUNE A", 0, 1350, 330, Display::Pitch, kLv, nullptr},
     {"BEND A", -480, 480, 240, Display::Semis, kLv, nullptr},  {"TIME A", 1, 2000, 30, Display::Ms, kLv, nullptr},
     {"SHAPE A", 0, 2, kExp, Display::List, 0, kShapes},      {"ATTACK A", 0, 500, 0, Display::TenthMs, kLv, nullptr},
-    {"DECAY A", 5, 4000, 350, Display::Ms, kLv, nullptr},      {"LEVEL A", 0, 1000, 800, Display::Permille, kLv, nullptr},
+    {"DECAY A", 5, 4000, 350, Display::Ms, kLv, nullptr},      {"LEVEL A", 0, 1000, 800, Display::Permille, kLv | kLowFine, nullptr},
     {"SRC B", 0, 4, kNoiseHp, Display::List, 0, kSources},   {"TUNE B", 0, 1350, 1080, Display::Pitch, kLv, nullptr},
     {"BEND B", -480, 480, 0, Display::Semis, kLv, nullptr},    {"TIME B", 1, 2000, 30, Display::Ms, kLv, nullptr},
     {"SHAPE B", 0, 2, kExp, Display::List, 0, kShapes},      {"ATTACK B", 0, 500, 0, Display::TenthMs, kLv, nullptr},
-    {"DECAY B", 5, 4000, 15, Display::Ms, kLv, nullptr},       {"LEVEL B", 0, 1000, 200, Display::Permille, kLv, nullptr},
+    {"DECAY B", 5, 4000, 15, Display::Ms, kLv, nullptr},       {"LEVEL B", 0, 1000, 200, Display::Permille, kLv | kLowFine, nullptr},
     {"MOD A", 0, 2, kFall, Display::List, 0, kMods},         {"MOD B", 0, 2, kFall, Display::List, 0, kMods},
     {"RES A", 0, 1000, 200, Display::Permille, 0, nullptr},  {"RES B", 0, 1000, 200, Display::Permille, 0, nullptr},
     {"PHASE A", 0, 999, 0, Display::Cycle, 0, nullptr},      {"PHASE B", 0, 999, 0, Display::Cycle, 0, nullptr},
@@ -377,7 +377,7 @@ const EngineDesc kDesc = {
     init, compile, start, release, render, cost, shed, tail, level,
 };
 
-// The four presets the kernel bounds pin (research/kernel-bounds.md, "Drum engine (S10)").
+// The four presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "Drum engine (S10)").
 //            SRC       TUNE BEND TIME SHAPE  ATK DECAY LVL | layer B ...                              | MOD A, MOD B, RES A, RES B, PH A, PH B, SP A, SP B
 const Preset kPresets[] = {
     {"KICK",  {kSine,     303,  300,  28, kExp,   0,  420, 800,  kSine,     960, 120,  2, kExp,   0,   8, 250,  kFall, kFall, 200, 200,   0, 0,  90, 90}},

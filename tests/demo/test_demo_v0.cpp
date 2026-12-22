@@ -1,4 +1,4 @@
-// DEMO V0 (research/demo-plan.md section 3, issue #175): the factory project the scripted play-through runs on until the cutover. This checks the
+// DEMO V0 (issue #175): the factory project the scripted play-through runs on until the cutover. This checks the
 // project itself on the sequencer alone, with no audio, so it costs CI a few milliseconds: it is alive at once (feel test 1), it has an arc that
 // ends by itself (feel test 7's proxies: hits per bar in bands, no empty bar, no machine-gun lane), FILL lifts the Euclid lanes (from Lift, app/Energy.h) inside the bar it
 // is held, and two runs are identical. The key-driven script (tests/play/scripts/demo-v0.play) is played by the play harness, not here.

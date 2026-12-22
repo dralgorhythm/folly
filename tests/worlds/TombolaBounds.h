@@ -1,4 +1,4 @@
-// Tombola groove bounds (research/kernel-bounds.md, "Tombola (W07)"), written by the W07 stream from audit 03 §3.1 and
+// Tombola groove bounds (docs/KERNEL_BOUNDS.md, "Tombola (W07)"), written by the W07 stream from audit 03 §3.1 and
 // design L19 before the kernel, since no demo set uses Tombola (T2 picked Fireflies and Sandpile); the demo deputy owns
 // them from here. A golden may only be pinned inside them; a preset that sounds right but breaks one goes back to the
 // demo deputy, never a wider number here.

@@ -27,6 +27,11 @@ enum class Display : uint8_t {
 
 enum ParamFlag : uint8_t {
     kLive = 1,   // a performance knob: safe to turn while it plays, and it sits on its key's first face (design section 11)
+    // How its knob travels (app/KnobTravel.h), where even steps would spend much of the turn on nothing the ear hears. Never what a value means.
+    kLowFine = 2,    // most is heard near the bottom (a level, an amount): small steps there
+    kHighFine = 4,   // most is heard near the top (where a high-pass or a band sits: nothing lives at 20 Hz): small steps there
+    kOffAtTop = 8,   // a low-pass whose 0 is OFF: OFF lies past its brightest end, not one step from its darkest
+    kLowCoarse = 16, // the bottom is lost under the rest of the sound (noise behind a string): large steps there, near even ones after
 };
 
 struct ParamDef {

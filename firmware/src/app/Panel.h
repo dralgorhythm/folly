@@ -197,6 +197,7 @@ class Panel {
     // ---- what a mode asks of the whole panel: the shell (app::Ui) owns the active mode and the mode controllers, so it answers these
     virtual void setMode(Mode m, int page = -1) = 0;
     virtual void goBack() = 0;
+    virtual bool recKeeps() const = 0;      // REC is on, or has something of this run that STOP writes: the song it is for has to stay
     virtual void selectLane(int i) = 0;
     virtual void selectPattern(int p) = 0;
     virtual void settle() = 0;              // everything the UI points at, made valid for the model as it is now

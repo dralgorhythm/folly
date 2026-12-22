@@ -1,4 +1,4 @@
-// C2: the world contract (research/architecture-contracts.md §2, drafted by S08 Fireflies, frozen by S09).
+// C2: the world contract (drafted by S08 Fireflies, frozen by S09).
 //
 // A world is a small integer simulation that proposes hits on up to cap::kWorldChannels channels and
 // publishes cap::kReadings readings. It is a descriptor row plus one .cpp (the kernel, float-poisoned)
