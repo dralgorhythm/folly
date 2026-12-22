@@ -93,12 +93,24 @@ storage::CardFault gFault = storage::CardFault::None;
 uint32_t gVolume = 0;   // counts the mounts: a file left open over one (PRISM's banks) has to be opened again
 int gFaultStarts = 0;   // times the card was started again after a fault, since something last reached it whole
 
+bool gShipped = false;   // the card in the slot has a /FOLLY
 FRESULT gMounted = FR_OK;   // what the last mount said
 bool mountVolume() {
     gMounted = f_mount(&SDFatFS, SDPath, 1);
     if (gMounted != FR_OK) return false;
     ++gVolume;
+    FILINFO fi;
+    gShipped = f_stat("FOLLY", &fi) == FR_OK && (fi.fattrib & AM_DIR);
     return true;
+}
+
+// What a release puts on the card is all in one folder, /FOLLY, and nothing of the player's is ever written there: an update replaces the folder
+// whole (docs/INSTALL.txt). A card laid out before that has the same folders inside /CATHODE, beside the player's songs.
+template <size_t N>
+const char* shipped(char (&path)[N], const char* rest) {
+    strcpy(path, gShipped ? "FOLLY/" : "CATHODE/");
+    strncat(path, rest, N - strlen(path) - 1);
+    return path;
 }
 
 app::Toast gWhy = app::Toast::None;   // why the last write failed, when the card itself is well
@@ -390,6 +402,8 @@ static void readTags(SampleLib& lib, int first, const char* dirPath) {
     f_close(&gFile);
 }
 
+static constexpr const char* kShippedSamples = "FOLLY/SAMPLES/";
+
 int Card::indexSamples(SampleLib& lib) {
     if (!mounted()) return 0;
     if (!paths_) { paths_ = new char[kPathPool]; pathsCap_ = kPathPool; }
@@ -397,48 +411,62 @@ int Card::indexSamples(SampleLib& lib) {
     firstCardSample_ = lib.count;
     static DIR top, sub;
     static FILINFO fi;
-    if (f_opendir(&top, "Sample") != FR_OK) return 0;
     char folder[64];
-    while (f_readdir(&top, &fi) == FR_OK && fi.fname[0]) {
-        if (!(fi.fattrib & AM_DIR) || computers(fi)) continue;
-        strncpy(folder, fi.fname, sizeof(folder) - 1);
-        folder[sizeof(folder) - 1] = 0;
-        char catName[12];
-        strncpy(catName, folder, sizeof(catName) - 1);
-        catName[sizeof(catName) - 1] = 0;
-        upper(catName);
-        const int cat = lib.addCategory(catName);
-        char dirPath[80] = "Sample/";
-        strncat(dirPath, folder, sizeof(dirPath) - strlen(dirPath) - 1);
-        if (f_opendir(&sub, dirPath) != FR_OK) continue;
-        const int first = lib.count;
-        while (f_readdir(&sub, &fi) == FR_OK && fi.fname[0]) {
-            if (!isWav(fi) || lib.count >= kMaxSamples) continue;
-            const size_t need = strlen(folder) + 1 + strlen(fi.fname) + 1;
-            if (pathsUsed_ + need > pathsCap_) break;
-            char* path = paths_ + pathsUsed_;
-            strcpy(path, folder);
-            strcat(path, "/");
-            strcat(path, fi.fname);
-            pathsUsed_ += need;
-            SampleItem& it = lib.items[lib.count++];
-            memset(&it, 0, sizeof(it));
-            size_t n = strlen(fi.fname) - 4;   // the name without ".wav"
-            if (n > kSampleNameLen - 1) n = kSampleNameLen - 1;
-            memcpy(it.name, fi.fname, n);
-            it.name[n] = 0;
-            it.cat = (uint8_t)cat;
-            it.path = path;
+    for (const char* from : {kShippedSamples, "Sample/"}) {
+        shippedPaths_ = pathsUsed_;   // (at the second folder: all that the first one took)
+        if (f_opendir(&top, from) != FR_OK) continue;
+        while (f_readdir(&top, &fi) == FR_OK && fi.fname[0]) {
+            if (!(fi.fattrib & AM_DIR) || computers(fi)) continue;
+            strncpy(folder, fi.fname, sizeof(folder) - 1);
+            folder[sizeof(folder) - 1] = 0;
+            char catName[12];
+            strncpy(catName, folder, sizeof(catName) - 1);
+            catName[sizeof(catName) - 1] = 0;
+            upper(catName);
+            const int cat = lib.addCategory(catName);
+            char dirPath[80];
+            strcpy(dirPath, from);
+            strncat(dirPath, folder, sizeof(dirPath) - strlen(dirPath) - 1);
+            if (f_opendir(&sub, dirPath) != FR_OK) continue;
+            const int first = lib.count;
+            while (f_readdir(&sub, &fi) == FR_OK && fi.fname[0]) {
+                if (!isWav(fi) || lib.count >= kMaxSamples) continue;
+                const size_t need = strlen(folder) + 1 + strlen(fi.fname) + 1;
+                if (pathsUsed_ + need > pathsCap_) break;
+                char* path = paths_ + pathsUsed_;
+                strcpy(path, folder);
+                strcat(path, "/");
+                strcat(path, fi.fname);
+                pathsUsed_ += need;
+                SampleItem& it = lib.items[lib.count++];
+                memset(&it, 0, sizeof(it));
+                size_t n = strlen(fi.fname) - 4;   // the name without ".wav"
+                if (n > kSampleNameLen - 1) n = kSampleNameLen - 1;
+                memcpy(it.name, fi.fname, n);
+                it.name[n] = 0;
+                it.cat = (uint8_t)cat;
+                it.path = path;
+            }
+            f_closedir(&sub);
+            const uint8_t role = SampleLib::roleOfFolder(folder);   // (a folder's TAGS.TXT says better, file by file)
+            for (int i = first; i < lib.count; ++i) lib.items[i].role = role;
+            readTags(lib, first, dirPath);
         }
-        f_closedir(&sub);
-        const uint8_t role = SampleLib::roleOfFolder(folder);   // (a folder's TAGS.TXT says better, file by file)
-        for (int i = first; i < lib.count; ++i) lib.items[i].role = role;
-        readTags(lib, first, dirPath);
+        f_closedir(&top);
     }
-    f_closedir(&top);
     // sorted by folder and name, so the numbers a project stores mean the same samples while the card is the same
     qsort(&lib.items[firstCardSample_], (size_t)(lib.count - firstCardSample_), sizeof(SampleItem), byPath);
-    lib.sortedEnd = lib.count;
+    // a file in both, by the same name, is an older release's copy of ours: ours stays
+    int kept = firstCardSample_;
+    for (int i = firstCardSample_; i < lib.count; ++i) {
+        const SampleItem& it = lib.items[i];
+        if (kept > firstCardSample_ && !strcmp(lib.items[kept - 1].path, it.path)) {
+            if (isShipped(it.path)) lib.items[kept - 1] = it;
+        } else {
+            lib.items[kept++] = it;
+        }
+    }
+    lib.count = lib.sortedEnd = kept;
     return lib.count - firstCardSample_;
 }
 
@@ -629,7 +657,8 @@ void Card::dropRead() {
 Card::Load Card::beginRead(const SampleLib& lib, int i, int16_t* out, size_t capacity, bool cut) {
     dropRead();
     if (!mounted()) return Load::NoCard;
-    char path[300] = "Sample/";
+    char path[300];
+    strcpy(path, isShipped(lib.items[i].path) ? kShippedSamples : "Sample/");
     strncat(path, lib.items[i].path, sizeof(path) - strlen(path) - 1);
     if (f_open(&gSample, path, FA_READ) != FR_OK) return mounted() ? Load::Bad : Load::NoCard;
     gRead = SampleRead{};
@@ -890,7 +919,8 @@ struct CardPack : storage::NpkSource {
     uint32_t volume = 0, bytes = 0;   // the mount it was opened on, and its size then
     bool openFile() {
         volume = gVolume;
-        open = f_open(&gPack, "CATHODE/PACKS/PRISM/BANKS.NPK", FA_READ) == FR_OK;
+        char path[40];
+        open = f_open(&gPack, shipped(path, "PACKS/PRISM/BANKS.NPK"), FA_READ) == FR_OK;
         return open;
     }
     // The card was mounted again since: so is the file opened again. One of another size is another pack, whose banks lie elsewhere.
@@ -1037,8 +1067,9 @@ bool Card::exportClose(bool keep) {
     return false;
 }
 
-// ---- the preset library: /CATHODE/PRESETS/*.PRS and INDEX.PIX (app/PresetFile.h)
+// ---- the preset library: /FOLLY/PRESETS/*.PRS, the player's own in /CATHODE/PRESETS, and INDEX.PIX (app/PresetFile.h)
 namespace {
+const char kShippedPresets[] = "FOLLY/PRESETS";
 const char kIndexPath[] = "CATHODE/PRESETS/INDEX.PIX";
 // A preset is replaced where it lies, and its old bytes wait here until the new ones are read back. Beside the folder, so the folder's fingerprint never sees it.
 const char kJournalPath[] = "CATHODE/PRESET.JNL";
@@ -1053,20 +1084,23 @@ struct CardPresets : PresetStorage {
     bool list(void (*fn)(void*, const char*, uint32_t, uint32_t), void* ctx) override {
         static DIR dir;
         if (!card.mounted()) return false;
-        FRESULT r = f_opendir(&dir, kPresetDir);
-        if (r == FR_NO_PATH) return true;   // a card that has not been saved to: an empty library, which the first save makes
-        if (r != FR_OK) return false;
-        FILINFO fi;
-        while ((r = f_readdir(&dir, &fi)) == FR_OK && fi.fname[0])
-            if (!(fi.fattrib & AM_DIR) && !computers(fi)) fn(ctx, fi.fname, (uint32_t)fi.fsize, ((uint32_t)fi.fdate << 16) | fi.ftime);
-        f_closedir(&dir);
-        return r == FR_OK;   // a read error is not the end of the folder
+        for (const char* from : {kShippedPresets, kPresetDir}) {
+            if (from == kShippedPresets && !gShipped) continue;
+            FRESULT r = f_opendir(&dir, from);
+            if (r == FR_NO_PATH) continue;   // a card that has not been saved to: an empty library, which the first save makes
+            if (r != FR_OK) return false;
+            FILINFO fi;
+            while ((r = f_readdir(&dir, &fi)) == FR_OK && fi.fname[0])
+                if (!(fi.fattrib & AM_DIR) && !computers(fi) && folderOf(fi.fname) == from)
+                    fn(ctx, fi.fname, (uint32_t)fi.fsize, ((uint32_t)fi.fdate << 16) | fi.ftime);
+            f_closedir(&dir);
+            if (r != FR_OK) return false;   // a read error is not the end of the folder
+        }
+        return true;
     }
     bool readFile(const char* name, uint8_t* buf, size_t cap, size_t& n) override {
         char path[64];
-        strcpy(path, kPresetDir);
-        strcat(path, "/");
-        strncat(path, name, kPresetFileMax);
+        pathOf(path, name);
         n = 0;
         if (!card.mounted() || f_open(&gFile, path, FA_READ) != FR_OK) return false;
         UINT got = 0;
@@ -1090,8 +1124,15 @@ struct CardPresets : PresetStorage {
         UINT got = 0;
         return indexOpen_ && f_tell(&gFile) == offset && f_read(&gFile, buf, (UINT)len, &got) == FR_OK && got == len;
     }
+    // A file's name says whose it is: the library's start with their number, below kPresetFirstUser. On a card with /FOLLY those come from there
+    // alone, so what an older release left in the player's folder is passed over.
+    static const char* folderOf(const char* name) {
+        int id = 0;
+        for (; *name >= '0' && *name <= '9' && id < kPresetFirstUser; ++name) id = id * 10 + (*name - '0');
+        return gShipped && id > 0 && id < kPresetFirstUser ? kShippedPresets : kPresetDir;
+    }
     static void pathOf(char* path, const char* name) {
-        strcpy(path, kPresetDir);
+        strcpy(path, folderOf(name));
         strcat(path, "/");
         strncat(path, name, kPresetFileMax);
     }
@@ -1234,25 +1275,30 @@ int Card::loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleL
     if (!mounted()) return 0;
     // the names first, sorted, keeping the first cap::kKitBank: which ones load never depends on the directory's order
     static DIR dir;
-    if (f_opendir(&dir, "CATHODE/KITS") != FR_OK) return 0;
-    static char names[cap::kKitBank][kKitNameMax];
+    struct Named { char name[kKitNameMax]; const char* from; };
+    static Named names[cap::kKitBank];
     int n = 0;
     FILINFO fi;
-    while (f_readdir(&dir, &fi) == FR_OK && fi.fname[0]) {
-        if (!kitFile(fi)) continue;
-        int at = 0;
-        while (at < n && strcmp(names[at], fi.fname) < 0) ++at;
-        if (at == cap::kKitBank) { ++skip; continue; }
-        if (n == cap::kKitBank) { --n; ++skip; }
-        memmove(names[at + 1], names[at], (size_t)(n - at) * sizeof names[0]);
-        strcpy(names[at], fi.fname);
-        ++n;
+    for (const char* from : {"FOLLY/KITS/", "CATHODE/KITS/"}) {
+        if (f_opendir(&dir, from) != FR_OK) continue;
+        while (f_readdir(&dir, &fi) == FR_OK && fi.fname[0]) {
+            if (!kitFile(fi)) continue;
+            int at = 0;
+            while (at < n && strcmp(names[at].name, fi.fname) < 0) ++at;
+            if (at < n && !strcmp(names[at].name, fi.fname)) continue;   // (an older release's copy of the same kit)
+            if (at == cap::kKitBank) { ++skip; continue; }
+            if (n == cap::kKitBank) { --n; ++skip; }
+            memmove(&names[at + 1], &names[at], (size_t)(n - at) * sizeof names[0]);
+            strcpy(names[at].name, fi.fname);
+            names[at].from = from;
+            ++n;
+        }
+        f_closedir(&dir);
     }
-    f_closedir(&dir);
     for (int k = 0; k < n; ++k) {
         char path[sizeof("CATHODE/KITS/") + kKitNameMax];
-        strcpy(path, "CATHODE/KITS/");
-        strcat(path, names[k]);
+        strcpy(path, names[k].from);
+        strcat(path, names[k].name);
         app::Kit* kit = bank.next();
         bool ok = kit && f_open(&gFile, path, FA_READ) == FR_OK;
         if (ok) {
@@ -1270,7 +1316,8 @@ int Card::loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleL
 int Card::loadKitAlts(app::KitAlts& alts, int* skipped) {
     if (skipped) *skipped = 0;
     alts.parse("", 0);
-    if (!mounted() || f_open(&gFile, "CATHODE/KITS/ALTS.TXT", FA_READ) != FR_OK) return 0;
+    char path[24];
+    if (!mounted() || f_open(&gFile, shipped(path, "KITS/ALTS.TXT"), FA_READ) != FR_OK) return 0;
     constexpr UINT kMax = 8192;   // (the factory's is about 2 KB)
     const UINT size = f_size(&gFile) < kMax ? (UINT)f_size(&gFile) : kMax;
     char* text = new char[size + 1];   // for the read only: no lasting RAM
@@ -1283,7 +1330,7 @@ int Card::loadKitAlts(app::KitAlts& alts, int* skipped) {
 }
 
 namespace {
-constexpr int kPhrasePathMax = 96;   // "PHRASES/<folder>/<file>": a longer path is skipped
+constexpr int kPhrasePathMax = 96;   // "FOLLY/PHRASES/<file>", "PHRASES/<folder>/<file>": a longer path is skipped
 enum PhraseFileKind { PF_NONE, PF_MIDI, PF_NATIVE };
 PhraseFileKind phraseFile(const char* name) {
     const char* dot = strrchr(name, '.');
@@ -1327,18 +1374,20 @@ int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::S
     int n = 0;
     static DIR dir, sub;
     FILINFO fi;
-    if (f_opendir(&dir, "PHRASES") == FR_OK) {
+    for (const char* from : {"FOLLY/PHRASES/", "PHRASES/"}) {
+        if (f_opendir(&dir, from) != FR_OK) continue;
         while (f_readdir(&dir, &fi) == FR_OK && fi.fname[0]) {
             char at[kPhrasePathMax];
             if (computers(fi)) continue;
-            if (strlen(fi.fname) + sizeof("PHRASES/") >= sizeof at) { ++skip; continue; }
-            strcpy(at, "PHRASES/");
+            if (strlen(fi.fname) + strlen(from) + 1 >= sizeof at) { ++skip; continue; }
+            strcpy(at, from);
             strcat(at, fi.fname);
             if (!(fi.fattrib & AM_DIR)) {
                 if (!phraseFile(fi.fname)) continue;
                 if (n < kMaxFiles) strcpy(paths[n++], at); else ++skip;
                 continue;
             }
+            if (gShipped && !strcmp(at, "PHRASES/FACTORY")) continue;   // an older release's
             if (f_opendir(&sub, at) != FR_OK) continue;
             FILINFO fj;
             while (f_readdir(&sub, &fj) == FR_OK && fj.fname[0]) {
@@ -1358,8 +1407,8 @@ int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::S
         const char* path = paths[i];
         const char* name = strrchr(path, '/') + 1;
         char folder[kPhrasePathMax] = {};
-        const char* slash = strchr(path + sizeof("PHRASES/") - 1, '/');
-        if (slash) memcpy(folder, path + sizeof("PHRASES/") - 1, (size_t)(slash - path) - (sizeof("PHRASES/") - 1));
+        const char* const in = strstr(path, "PHRASES/") + strlen("PHRASES/");
+        if (const char* slash = strchr(in, '/')) memcpy(folder, in, (size_t)(slash - in));
         int made = 0;
         if (f_open(&gFile, path, FA_READ) != FR_OK) { ++skip; continue; }
         if (phraseFile(name) == PF_MIDI) {
@@ -1439,7 +1488,8 @@ int Card::loadBackdrops(gfx::BackdropShelf& shelf) {
     if (!mounted()) return 0;
     // the ids first, then the files in ascending id order: which ones load never depends on the directory's order
     static DIR dir;
-    if (f_opendir(&dir, "CATHODE/BD") != FR_OK) return 0;
+    char path[24];
+    if (f_opendir(&dir, shipped(path, "BD")) != FR_OK) return 0;
     core::UnitId ids[cap::kBackdrops];
     int n = 0;
     FILINFO fi;
@@ -1459,8 +1509,8 @@ int Card::loadBackdrops(gfx::BackdropShelf& shelf) {
     uint8_t* spare = nullptr;
     size_t spareBytes = 0;
     for (int k = 0; k < n; ++k) {
-        char path[24] = "CATHODE/BD/bd00000.nbd";
-        for (int i = 0, v = ids[k]; i < kIdDigits; ++i, v /= 10) path[12 + kIdDigits - i] = (char)('0' + v % 10);
+        char* const end = path + strlen(shipped(path, "BD/bd00000.nbd")) - strlen(".nbd");
+        for (int i = 1, v = ids[k]; i <= kIdDigits; ++i, v /= 10) end[-i] = (char)('0' + v % 10);
         if (readNbd(path, shelf.bd[shelf.count], spare, spareBytes)) shelf.world[shelf.count++] = ids[k];
         else ++shelf.skipped;
     }
@@ -1471,7 +1521,8 @@ int Card::loadBackdrops(gfx::BackdropShelf& shelf) {
 bool Card::loadSplash(gfx::Backdrop& bd) {
     uint8_t* spare = nullptr;
     size_t spareBytes = 0;
-    const bool ok = mounted() && readNbd("CATHODE/BD/SPLASH.NBD", bd, spare, spareBytes);
+    char path[24];
+    const bool ok = mounted() && readNbd(shipped(path, "BD/SPLASH.NBD"), bd, spare, spareBytes);
     delete[] spare;
     return ok;
 }

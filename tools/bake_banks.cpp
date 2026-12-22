@@ -1,6 +1,6 @@
 // Host tool: bakes PRISM's card wavetable banks (audio/WaveBanks.h, N-C5) from the exported CATHODE banks (content/data/wavetables/wtNNN.wt,
 // DBWT v1, content/data/wavetables/FORMAT.md) into one data pack, BANKS.NPK (NPK1, storage/Npk.h), a "BANK" section a bank, by catalogue
-// index. The card holds it as /CATHODE/PACKS/PRISM/BANKS.NPK (tools/make_sd_content.py); tools/check_all.sh makes content/data/banks/BANKS.NPK.
+// index. The card holds it as /FOLLY/PACKS/PRISM/BANKS.NPK (tools/make_sd_content.py); tools/check_all.sh makes content/data/banks/BANKS.NPK.
 //
 //   bake_banks <in dir> <out file> [catalogue index ...]      (no indices: every wtNNN.wt in the directory)
 //

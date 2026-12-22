@@ -5,7 +5,7 @@
     tools/art/splash.py --check    exits 1 if any of them is not what this script writes
 
 The scenery is baked: one 320 x 180 picture on the 3 px art grid, at most 16 exact RGB565 colours, in the backdrop format (gfx/Backdrop.h).
-It lives on the card (CATHODE/BD/SPLASH.NBD, from content/art/splash.nbd by make_sd_content.py), not in flash: until the card is mounted,
+It lives on the card (FOLLY/BD/SPLASH.NBD, from content/art/splash.nbd by make_sd_content.py), not in flash: until the card is mounted,
 or with no file, gfx/Splash.cpp draws the plain mark instead, the word from the grid below on the night sky. What changes is drawn live from
 the tables written here: the moon at its phase, its path on the water, the eight lantern stones as start-up lights them, their reflections.
 This file is the one source of the emblems (ICONS) and their colours: a new world adds its grid and colour here.
