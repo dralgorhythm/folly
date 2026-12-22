@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "app/PhraseBank.h"
 #include "app/HotSet.h"
 #include "app/ProjectFile.h"
 #include "app/Sequencer.h"
@@ -93,6 +94,27 @@ class HostServices : public app::Services {
     void recStatus(app::RecStatus& o) override { o = recNow; }
     int recKeep() override { if (recNow.state != app::REC_DONE) return -1; recNow.state = app::REC_IDLE; ++recKeeps; return recNext; }
     void recDiscard() override { recNow.state = app::REC_IDLE; ++recDrops; }
+    // the card's phrases (none: the factory's); chordPhrase() is a bank of one, a chord part from a MIDI file (app/MidiPhrase.h)
+    const app::PhraseBank* bank = nullptr;
+    const app::PhraseBank* phrases() const override { return bank; }
+    static const app::PhraseBank& chordPhrase() {
+        static app::PhraseBank b;
+        static app::Phrase store;
+        static app::PhraseChords chords;
+        if (b.count()) return b;
+        app::Phrase ph{};
+        ph.id = 1000;
+        ph.kind = (uint8_t)app::Role::Chord;
+        ph.len = 16;   // count-ok: a bar
+        memcpy(ph.name, "NIGHT BUS", 9);
+        for (int i = 0; i < ph.len; ++i) { app::freshStep(ph.steps[i], 16); if (i % 4 == 0) ph.steps[i].flags = app::kStepOn; }
+        app::PhraseChords c{};
+        c.length = 4; c.rate = 2;
+        c.slots[1] = {3, app::kSlotBorrow}; c.slots[2].degree = 5; c.slots[3].degree = 6;
+        b.init(&store, 1, &chords);
+        b.add(ph, &c);
+        return b;
+    }
     void previewPreset(int part, int preset) override { const HeapOpen own; previews.push_back({part, preset}); }
     bool slotInfo(int slot, app::SlotInfo& out) override {
         ++slotReads;

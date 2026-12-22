@@ -316,7 +316,7 @@ int main() {
     }
     board::sessionPrepare();
     gCardOk = cardOk;
-    gPhrases.init(new app::Phrase[cap::kPhraseBank], cap::kPhraseBank);
+    gPhrases.init(new app::Phrase[cap::kPhraseBank], cap::kPhraseBank, new app::PhraseChords[cap::kPhraseBank]);
     board::fillPhrases(*project);
     gAlts.init(new app::KitAltRow[cap::kKitAltRows], cap::kKitAltRows);
     if (cardOk) board::card.loadKitAlts(gAlts);

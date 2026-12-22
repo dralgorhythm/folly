@@ -475,7 +475,9 @@ The card must be FAT32. Folly writes in these places and nowhere else:
 - `Sample/REC`: your takes.
 - `Export`: what you export.
 
-Your own samples go in folders inside `Sample`, and your own phrases, as short MIDI files, in `PHRASES`.
+Your own samples go in folders inside `Sample`, and your own phrases, as short MIDI files, in `PHRASES`. Folly reads them when it starts and each time you load a song, in that song's key.
+
+A MIDI file of chords brings its chords too. Pick it on {{key:SOURCE}}, and the screen lists them. Press {{key:OK}} and they become this Ground's chords.
 
 {{install:THE FIRST SAVE}}
 
