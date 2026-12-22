@@ -11,6 +11,7 @@
 // cloth and never changes, so a pick redraws a row, the heddles, the draft and the shuttle: the cheap drawing L19 asks for.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
+#include "gfx/Pets.h"
 #include "worlds/Loom.h"
 
 namespace worlds {
@@ -205,27 +206,14 @@ void tally(gfx::Canvas& c, int done, int total) {   // REPEAT and PHASE: chalk o
     }
 }
 
-// Jordan's two cats asleep in the yarn basket, peeking over its rim (backdrop: rim at y 401, x 753..888): the tuxedo,
-// black over its ears and one eye, and the long-haired ginger, eyes shut. When a thread error rolls a ball off the basket the
-// tuxedo's eyes follow it. Still otherwise (no idle motion), so they cost nothing between thread errors.
-void cats(gfx::Canvas& c, bool watching) {
-    static const char* const kTux[] = {
-        "...k.......k........", "..kBk.....kBk.......", ".kBBBkkkkkBBBk......", ".kBBBBBBBBBBBk......", "kBBBBBBBBBWWBBkkkk..",
-        "kBBgeBBBWgeWWBkBBBk.", "kBBBBBBWWWWWWBBBBBBk", "kBBBBBWWWpWWWWBBBBBk", ".kBBBWWWWWWWWBBBBBBk", "..kWWWWWWWWWWBBWWBBk",
-        ".kWWWWWWWWWWBBWWWWBk"};
-    static const char* const kTuxEyes[] = {"kBBgeBBBWgeWWBkBBBk.", "kBBegBBBWegWWBkBBBk."};   // row 5: ahead, or to the left
-    static const char* const kGinger[] = {
-        ".....k........k.......", "....kOk......kOk......", "...kOOOkkkkkkOOOk.....", "...kOcOOOoOoOOcOk.....",
-        "..kOOOOOoOoOOOOOOkkk..", ".kOOOOkkOOOOkkOOOOook.", "kcOOOOOOCCpCCOOOOOOoOk", "kCcOOOOCCCCCCCOOOOcOOk",
-        ".kCcOCCCCCCCCCCOcOoOok", "kCCCCCCCCCCCCCCcOOOOOk", ".kCCCCCCCCCCCCCCOOoOOk"};
-    static const Ink kFur[] = {{'k', 0x2a2018}, {'B', 0x2e2c34}, {'W', 0xf2eee4}, {'g', 0xa8c86a}, {'e', 0x1a1a1a}, {'p', 0xe89898},
-                               {'O', 0xe2a462}, {'o', 0xc08046}, {'c', 0xf0c890}, {'C', 0xf6e4c4}};
-    constexpr int kRimY = 399, kTuxRows = sizeof kTux / sizeof kTux[0], kGinRows = sizeof kGinger / sizeof kGinger[0];
-    const char* tux[kTuxRows];
-    for (int r = 0; r < kTuxRows; ++r) tux[r] = kTux[r];
-    tux[5] = kTuxEyes[watching ? 1 : 0];
-    sprite(c, 756, kRimY - kTuxRows * A::kPx, tux, kTuxRows, kFur, sizeof kFur / sizeof kFur[0]);
-    sprite(c, 819, kRimY - kGinRows * A::kPx, kGinger, kGinRows, kFur, sizeof kFur / sizeof kFur[0]);
+// Milo and Tiny in the yarn basket (backdrop: rim at y 401, x 753..888), and Fern sitting by the loom. Milo's eyes follow a ball that a thread
+// error rolls off the basket (it may be one a beat: no more than eyes); the rest is slow, each in turn: he blinks, Fern wags, Tiny wakes, Fern looks up.
+void company(gfx::Canvas& c, const gfx::Pets& p, bool rolling) {
+    constexpr int kRimY = 402, kMiloX = 753, kTinyX = 825, kFernX = 3, kFloorY = 438;
+    const uint32_t blink = p.turn(0, 4);
+    p.draw(c, gfx::pets::kTinyNaps, p.turn(2, 4) < 1500, kTinyX, kRimY);
+    p.draw(c, gfx::pets::kMiloNaps, rolling ? 2 : blink > 300 && blink < 480, kMiloX, kRimY);
+    p.draw(c, gfx::pets::kFernSits, p.turn(3, 4) < 1800 ? 2 : p.wags(1, 4), kFernX, kFloorY);
 }
 
 void yarnBall(gfx::Canvas& c, int roll) {   // a thread error: a yarn ball rolls off the basket, trailing its thread
@@ -280,7 +268,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     const int total = per < kTallyMax ? per : kTallyMax;
     tally(c, s.begun ? (int)(s.pick % (uint32_t)per) % total + 1 : 0, total);
     const bool rolling = s.sinceSlip < kTicksPerBeat;
-    cats(c, rolling);
+    if (in.pets) company(c, *in.pets, rolling);
     if (rolling) yarnBall(c, s.sinceSlip / cap::kTicksPerStep);
 }
 

@@ -46,7 +46,7 @@ trap, drum and bass, dub, ambient, synth-pop, and hand percussion.
 
 1. Write the `about` lines first: the thing each preset shows, its role, and how it differs from what is there.
 2. Build it, with `tests/build` fresh. `docs/PRESETS_AND_WAVETABLES.md` says where each kind lives and which tool makes it.
-3. Level and place it: `engine_presets.py trim` and `gen`, `card_levels.py gen`, `card_kits.py trim`, `sound_places.py gen`.
+3. Place it, then level it: `sound_places.py gen` (its place, and how loud it runs into DRIVE, which a driven sound's level needs), then `engine_presets.py trim` and `gen`, `card_levels.py gen`, `card_kits.py trim`; a kit in the firmware: `engine_presets.py kits loud`, then `starters.py gen`.
 4. Run `feature_sets.py check`, then `feature_sets.py pay` if it says something is paid. `list` names the world presets no Starter plays: look there first
    when a Starter needs a world.
 5. Render a short reel that says what plays when, and give it to someone with ears before calling the set finished.

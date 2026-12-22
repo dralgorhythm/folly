@@ -357,6 +357,41 @@ void testTurnaround() {
     CHECK(p[S - 1] == A && p[S] == F, "pressed after the last beat: too late for a V, so none and no I: %d %d", p[S - 1], p[S]);
 }
 
+// A tapped chord. The bass plays roots on every step; the pc of each bar's first and last step, with chord `v` (degree IV) tapped at step `at`.
+std::vector<int> tapBass(int rate, int at, core::LandGrid grid, uint16_t v, bool fill = false) {
+    g_opts = Opts{};
+    g_opts.rate = rate;
+    Run r([](app::Project& pj) { makeBand(pj); for (int i = 0; i < pj.grounds[0].lanes[kBass].len; ++i) ::on(pj.grounds[0], kBass, i); pj.grounds[0].lanes[kBass].energy = app::ER_OFF; });
+    r.pj->grounds[0].prog.turnaround = (uint8_t)fill;
+    int done = 0;
+    r.play(9, 32, [&](Run& x) {
+        if (!done && x.tp.gstep >= at) { done = 1; x.tp.landings.push(core::Landing{core::LandKind::Chord, grid, 3, 0, v}); }
+        if (fill && done == 1) { done = 2; x.tp.landings.push(core::Landing{core::LandKind::Fill, core::LandGrid::Step, (uint8_t)app::FH_FILL, 0, 0}); }
+        if (done == 2 && x.tp.gstep >= 2 * cap::kStepsPerBar) { done = 3; x.tp.landings.push(core::Landing{core::LandKind::Fill, core::LandGrid::Step, (uint8_t)app::FH_NONE, 0, 0}); }
+    });
+    std::vector<int> pcs(9 * 2, -1);
+    for (const Note& n : r.lane(kBass)) {
+        const int s = (int)(n.tick / cap::kTicksPerStep), bar = s / cap::kStepsPerBar, p = s % cap::kStepsPerBar;
+        if (bar < 9 && (p == 0 || p == cap::kStepsPerBar - 1)) pcs[bar * 2 + (p != 0)] = app::mod(n.pitch, 12);
+    }
+    return pcs;
+}
+void testTap() {
+    constexpr int A = 9, D = 2, F = 5, S = cap::kStepsPerBar;
+    constexpr uint16_t kStays = core::kChordStays;
+    using V = std::vector<int>;
+    const auto bars = [](const V& p, int from, const V& want) { return V(p.begin() + from * 2, p.begin() + from * 2 + (long)want.size()) == want; };
+    CHECK(bars(tapBass(4, 2, core::LandGrid::Bar, kStays), 0, {A, A, D, D, D, D, D, D, F, F}), "RATE 4: the IV from the bar line until the chord the Ground has next");
+    CHECK(bars(tapBass(4, 2, core::LandGrid::Step, kStays), 0, {A, D, D, D, D, D, D, D, F, F}), "with SHIFT, from where it landed");
+    CHECK(bars(tapBass(4, S - 2, core::LandGrid::Step, kStays), 0, {A, D, D, D, D, D, D, D, F, F}), "and in a bar's last step, when the next bar's chord is dealt already");
+    CHECK(bars(tapBass(4, 2, core::LandGrid::Bar, 0), 0, {A, A, D, D, A, A, A, A, F, F}), "a chord that does not stay (a held key's, an older song's) is a bar long");
+    CHECK(bars(tapBass(4, 3 * S + 2, core::LandGrid::Bar, kStays), 3, {A, A, D, D, D, D, D, D, D, D}), "on the line of a change it is the new slot's");
+    const V one = tapBass(1, 2, core::LandGrid::Bar, kStays);
+    CHECK(one[2] == D && one[4] != D, "RATE 1: a bar, as the Ground's own chords");
+    const V turn = tapBass(4, 2, core::LandGrid::Step, kStays, true);
+    CHECK(turn[2 * 4] == F, "and TURNAROUND over it leaves the progression where it was: %d", turn[2 * 4]);
+}
+
 // C11b: a sampler lane on KEY or CHORD plays the same harmony as a synth lane would, as semitones over the lane's tonic (the instrument tunes a
 // sample tagged with a root to the key, so degree 0 sounds the key); a FREE sampler lane still reads its note as plain semitones.
 void makeSamplerBand(app::Project& pj) {
@@ -427,6 +462,7 @@ int main() {
     testGroundLanding();
     testWorldAdvance();
     testTurnaround();
+    testTap();
     printf("harmony: %d failed\n", fails);
     return fails ? 1 : 0;
 }
