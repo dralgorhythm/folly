@@ -29,8 +29,8 @@ inline float travelRatio(const core::ParamDef& d) {
     return d.lo == 0 && d.show != core::Display::Ms ? kShortRatio : kTravelRatio;
 }
 inline bool travelsEvenly(const core::ParamDef& d) { return !byRatio(d) && !(d.flags & core::kTravel); }
-// Where a value stands between others: OFF is the most open a kOffAtTop knob gets.
-inline int travelRank(const core::ParamDef& d, int hi, int v) { return d.flags & core::kOffAtTop && v <= 0 ? hi : v; }
+// Where a value stands between others: OFF is the most open a kOffAtTop knob gets, and the cleanest a kDown one does.
+inline int travelRank(const core::ParamDef& d, int hi, int v) { return d.flags & (core::kOffAtTop | core::kDown) && v <= d.lo ? hi : v; }
 
 // `hi`: the knob's top now (a SAMPLE knob's is the last sample there is). 0..1 from lo to hi.
 inline float travelOf(const core::ParamDef& d, int hi, int v) {
