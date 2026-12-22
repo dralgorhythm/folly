@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "core/Capacity.h"
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
 
@@ -14,6 +15,15 @@ constexpr int kWaveCols = kWidth / art::kPx;
 struct Wave { int8_t y[kWaveCols]; };
 struct Waves { uint32_t key = 0; Wave a, b, c; };
 extern Waves gWaves;
+
+// A line or a filled band across the screen while it is worked out, a value a pixel column (Canvas::curve and columns copy it): one for every picture, as
+// only one is worked out at a time. On the stack each cost 2 to 5 KB of 16, under an audio interrupt that needs its own share (tools/stack_check.py).
+struct Columns { int16_t a[kWidth + 1], b[kWidth + 1]; uint8_t pick[kWidth]; };
+extern Columns gColumns;
+
+// The one voice an engine plays for a picture, and its compiled patch
+struct PictureVoice { alignas(8) uint8_t patch[cap::kPatchBytes], voice[cap::kVoiceBytes]; };
+extern PictureVoice gPictureVoice;
 
 // The hash: the page (`salt`, its own number for every kind of picture), the values, and what else the waves read.
 uint32_t waveKey(uint32_t salt, const int16_t* v, int n, uint32_t more);

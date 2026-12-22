@@ -35,7 +35,7 @@ project files. SDRAM is not a link-time region; its 256 KB floor is checked on t
 <!-- tools/mem_ratchet.py reads this table: region, floor (free bytes, or -), growth per PR (bytes). -->
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
-| FLASH | 102400 | 8192 | 100 KB is never spent (plan §7); a kernel is about 3 KB. (One-offs so far: the Folly splash, PR 429, 32768; F03 #309, PR 508, 16384 for the phrases, the card reader and the SOURCE page; W1, PR 557, 20480 for the sequencer, harmony and world slots at -O2, back to 8192 in W2's ledger edit, PR 564. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off.) |
+| FLASH | 65536 | 8192 | 64 KB is never spent (100 KB until 2026-12-22, when everything planned for after the release moved in front of it); a kernel is about 3 KB. (One-offs so far: the Folly splash, PR 429, 32768; F03 #309, PR 508, 16384 for the phrases, the card reader and the SOURCE page; W1, PR 557, 20480 for the sequencer, harmony and world slots at -O2, back to 8192 in W2's ledger edit, PR 564. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off.) |
 | RAM_D1 | 24576 | 1024 | 24 KB floor; met by S03's pools (synth, sampler) and amp slots (about 69 KB free after them), so it now holds |
 | DTCMRAM | 8192 | 1024 | 8 KB floor. (The one PR that moved the 16 KB stack here after K1 had 17408; back to 1024 since S12's ledger edit) |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
@@ -58,27 +58,28 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | PLAY worlds | 42 | swatches and embers as PLAY playhead, mean 12; the demo with every lane on: a mark a hit on the lanes the worlds play (B7) |
 | STEP playhead | 24 | the BAR capsule's beat (U05) |
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
-| FILTER turn | 88 | PRISM's FILTER page while CUTOFF turns and the lane plays: the curve and its colour move (until 2026-12-22 this row measured HOME: the page it opened is gone) |
+| FILTER turn | 62 | PRISM's FILTER page while CUTOFF turns and the lane plays: the curve and its colour move (until 2026-12-22 this row measured HOME: the page it opened is gone) |
 | MIX pump | 60 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
-| COLOUR hits | 28 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
+| COLOUR hits | 27 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
 | FX echoes | 16 | an echo lights as it sounds |
 | FX tail | 22 | the lit part of the reverb's tail moves away from the hit |
-| PRISM osc | 81 | the wave swells with each note in four steps: a redraw is its trace, about 80 (L19 aim ~60: over); still between steps |
-| PRISM osc 2 | 82 | as PRISM osc |
+| PRISM osc | 59 | the wave swells with each note in four steps: a redraw is its trace, about 60; still between steps |
+| PRISM osc 2 | 66 | as PRISM osc |
 | PRISM voice | 1 | the strings on the keyboard ring while the note is loud |
-| PRISM filter | 87 | the curve and the harmonics under it move while the envelope falls (L19 aim ~60: over) |
-| PRISM amp | 9 | a bead on the envelope |
-| PRISM filter 2 | 127 | two curves move while the envelope falls (L19 aim ~60: over) |
+| PRISM filter | 54 | the curve and the harmonics under it move while the envelope falls |
+| PRISM amp | 8 | a bead on the envelope |
+| PRISM filter 2 | 72 | two curves move while the envelope falls (L19 aim ~60: over) |
 | PRISM mod | 7 | a bead on the LFO's wave |
-| PRISM grit | 85 | as PRISM osc |
+| PRISM grit | 67 | as PRISM osc |
 | DRUM excite | 43 | the rain garden (gfx/scenes): a drop lands in each basin and its ring runs out, lighting the rings it passes; the garden is a backdrop (0 tiles) |
 | DRUM body | 43 | as DRUM excite |
-| MODAL body | 19 | a lit head runs along the hit; every struck engine's page without a scene works alike (gfx/HitFace.cpp) |
-| FM excite | 31 | as MODAL body |
+| MODAL body | 23 | the autumn pond (gfx/scenes): the mallet springs back, the leaves fly, six reeds dim each over its own decay |
+| FM excite | 21 | the observatory (gfx/scenes): the moon and its tail go round, the planets and the candle dim; the path stays |
+| METAL body | 50 | the porch in the snow (gfx/scenes): six weights swing for half a second, two lanterns dim over their DECAY, the snow is blown about |
 | GRAIN cloud | 7 | the grains are dealt again as they end; the sample under them stays |
-| STRING body | 50 | the string swings while DECAY rings |
+| STRING body | 43 | the washing line (gfx/scenes) swings while DECAY rings, with what hangs and sits on it, and the bird flies |
 | WORLD fireflies | 33 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (8 sizes) and a flash dies down in 4 steps in its lane's colour; the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
-| WORLD sandpile | 39 | the hopper slides to the marked heap and its grain falls; a wave throws a grain to each neighbour and lights the ground it crossed |
+| WORLD sandpile | 38 | the hopper slides to the marked heap and its grain falls; a wave throws a grain to each neighbour and lights the ground it crossed |
 | SOURCE world | 33 | the world's small face on the lane that plays it, and the lane's last pass |
 | SONG roll | 44 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | LISTEN meters | 29 | four needles swinging the whole of their reach, and what each listens to moving under it |
@@ -87,7 +88,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | WORLD loom | 151 | S05 Warp and Weft: the shuttle flies across in half a step laying the weft, over a warp that never changes (mean 25); the worst is the bar's wind-on, which rolls the cloth down over one step (L19 aim ~60: over) |
 | WORLD aftershock | 55 | S02 Echo Hall: the corridor fills the page; walls, rules and the listener are static, four ripples move every frame (mean 25), the listener and the wall light as a roll lands and turns |
 | WORLD constellation | 21 | S06 Night Map: the line glides across a fixed sky and lights the stars it crosses, a thread from it to each |
-| WORLD tombola | 44 | S07 Raffle: the beads (MISCHIEF 40: the crane knocks one sideways), the gravity arrow (a click at a time), the struck wall's sparks (#590); the hexagon is fixed |
+| WORLD tombola | 41 | S07 Raffle: the beads (MISCHIEF 40: the crane knocks one sideways), the gravity arrow (a click at a time), the struck wall's sparks (#590); the hexagon is fixed |
 | WORLD traffic | 77 | S08 Rush Hour: fourteen cars glide, so every frame redraws each where it was and is (mean 41); a car, its line and its flag light as it sounds (L19 aim ~60: over; was 102 with cars that hopped a step at a time) |
 
 ## Kernels
@@ -126,7 +127,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.fireflies | 4710 | Fireflies, Flams preset, 8 flies: one tick (a tick falls in at most one block) |
 | world.transport | 114 | Transport (world zero, plain steps), ENERGY 64: one tick |
 | world.aftershock | 352 | Aftershock, Seismic preset, a shock every beat (all rolls live): one tick |
-| world.sandpile | 292 | Sandpile, Scree preset (7 x 7, scattered, a release every 2 bars): one tick, the mean (includes the release plan counted ahead, kPlanWaves waves a tick, W04b) |
+| world.sandpile | 295 | Sandpile, Scree preset (7 x 7, scattered, a release every 2 bars): one tick, the mean (includes the release plan counted ahead, kPlanWaves waves a tick, W04b) |
 | world.sandpile.release | 1435 | Sandpile's release, worst tick: the 120-cell avalanche from its grain (one step before the window) to the downbeat: the plan counted ahead kPlanWaves waves a tick, then its nine hits (was 10,725 in one tick before W04b) |
 | world.loom | 416 | Loom, satin 8 three up, Mischief 64 (a thread-error draw a warp a pick): one tick, the mean |
 | world.loom.pick | 1311 | that run's worst tick: a pick's 16th (eight ranks of the draft, eight error draws, the float counters, the first warps the shuttle crosses) |

@@ -6,3 +6,7 @@ ringing 029153ce
 tombola 303b6c31
 traffic a8e7b821
 drum 922e48bb
+string 4130d131
+metal 03c7b447
+modal 77eb83b6
+fm b5232037

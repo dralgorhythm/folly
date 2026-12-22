@@ -66,7 +66,7 @@ tmp=$(mktemp -d); runf "world scenes|no unit|no PRISM" python3 tools/make_sd_con
 step "generated tables (PRISM wavetables: firmware/src/engines/PrismTables.inc is what tools/gen_prism_tables.py makes)"
 runf "FAILED|differs" python3 tools/gen_prism_tables.py --check
 
-step "the manual (web/www/manual.html and credits.html are what web/manual and the firmware's own tables make; every key, knob and page it names exists)"
+step "the manual (web/manual and the firmware's own tables make both pages; every key, knob and page they name exists)"
 runf "FAILED|manual:" python3 web/tools/make_manual_page.py --check
 runf "reported|FAILED" python3 web/tools/make_manual_page.py --self-test
 

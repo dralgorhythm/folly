@@ -65,7 +65,7 @@ add_executable(storage_test storage/test_storage.cpp storage/test_card.cpp stora
     ${FW}/app/MidiMap.cpp ${FW}/app/MidiPhrase.cpp ${FW}/app/FactoryPhrases.cpp ${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c
     ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c ${FF}/src/ffunicode.c)
 target_include_directories(storage_test PRIVATE storage storage/hal ${FW} ${FF}/App ${FF}/Target ${FF}/src)
-target_compile_definitions(storage_test PRIVATE ENABLE_DCACHE=1 DBOY_KEEP_PLAYING=1 SD_DMA_REACHES=sd_model_reaches DBOY_COST_LEAN=1 DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops")
+target_compile_definitions(storage_test PRIVATE ENABLE_DCACHE=1 DBOY_BOARD_SESSION=1 DBOY_KEEP_PLAYING=1 SD_DMA_REACHES=sd_model_reaches DBOY_COST_LEAN=1 DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops")
 set_source_files_properties(${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c
     ${FF}/src/ffunicode.c PROPERTIES COMPILE_OPTIONS -w)
 add_test(NAME storage COMMAND storage_test)
@@ -269,6 +269,14 @@ target_compile_definitions(first_time_test PRIVATE DBOY_ALL_PHRASES=1)
 target_compile_options(first_time_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME first_time COMMAND first_time_test)
 
+# Someone's first song on the panel, and every key once on every page: no slip loses a song (tests/app/test_key_answers.cpp)
+add_executable(key_answers_test app/test_key_answers.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(key_answers_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(key_answers_test)
+target_compile_definitions(key_answers_test PRIVATE DBOY_ALL_PHRASES=1)
+target_compile_options(key_answers_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME key_answers COMMAND key_answers_test)
+
 # The song must end as it began: cards, TEMP, saves, loads and UNDO, every table card and random sets (tests/app/test_performers.cpp)
 add_executable(performers_test app/test_performers.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(performers_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -338,7 +346,7 @@ with_engines(keymap_test)
 add_test(NAME keymap COMMAND keymap_test)
 
 # What the manual fills its key names and tables from: web/manual/facts.json, generated from the firmware's tables and diffed here
-# (DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test rewrites it; web/tools/make_manual_page.py makes the page).
+# (DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test rewrites it; web/tools/make_manual_page.py makes the page, which is not in git).
 add_executable(manual_facts_test app/test_manual_facts.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(manual_facts_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(manual_facts_test PRIVATE DBOY_MANUAL_FACTS="${CMAKE_CURRENT_SOURCE_DIR}/../web/manual/facts.json")

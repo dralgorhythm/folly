@@ -26,7 +26,7 @@ decision-relevant subset:
 | AXI SRAM | 320 KB | cached; DMA1/2 + SDMMC2 IDMA reach it | `.data/.bss`, **the stack** (DTCM move staged as `DBOY_STACK_DTCM`, #68), I2S DMA block (MPU non-cacheable), FxSection (~65 KB), `frameArena` (`gfx::kFrameArenaBytes` 48 KB; busiest frame 33.5 KB, held by the screen tests). ~69% used (2026-12-21) |
 | SRAM1/2 (D2), SRAM4 (D3) | 16+16 KB, 16 KB | SRAM4 is the only RAM BDMA reaches; both MPU non-cacheable | the debug mailbox (19.8 KB, `.RAM_D2`, clocked and cleared by `debugHookEarly`); I2C scratch in `.RAM_D3` |
 | SDRAM (FMC, 120 MHz SDCLK) | 16 MB | MPU Normal, non-shareable, **WBWA**; ~110-120 CPU cycles per 32 B line fill (UNVERIFIED) | engine heap + sample pool. Bandwidth is plentiful; **line-fill stalls inside the render ISR** are the cost |
-| Flash | 896 KB app | 3 WS @ 275 MHz, I-cached | cold code (usage: CI's ARM job; floor 100 KB in LEDGER). Global -O3 overflows the ITCM list |
+| Flash | 896 KB app | 3 WS @ 275 MHz, I-cached | cold code (usage: CI's ARM job; floor 64 KB in LEDGER). Global -O3 overflows the ITCM list |
 
 - **Clock:** 550 MHz needs VOS0 + the CPUFREQ_BOOST option bit (which disables TCM ECC);
   Boot reports the option bits in the mailbox (#78) but nothing falls back if boost is clear. Without boost the spec ceiling is 520 MHz (−5.5% budget).
@@ -52,12 +52,14 @@ decision-relevant subset:
 - **One translation unit per kernel.** Adding code to a shared `.cpp` changed GCC's inlining
   and slowed the old path 2-14% on M7 code only.
 - **Memory ledger** (`docs/LEDGER.md`): budget per owner per region from the ARM `.map`.
-  Floors (RAM_D1 24 KB, DTCM 8 KB, flash 100 KB, SDRAM heap 256 KB) are ratchets until met.
+  Floors (RAM_D1 24 KB, DTCM 8 KB, flash 64 KB, SDRAM heap 256 KB) are ratchets until met.
   ITCM has no free-bytes floor: what `gen_itcm.py`'s budget leaves free is to be spent on purpose; its gate is
   that the list fits and that the hot code stays in it (`tools/itcm_cover.py`: HOT_FIRST bytes placed,
   a LEDGER line, 512 B under fails: a renamed function leaves the voice in flash with every count
   unchanged), plus the
   share of profile samples running from flash on the board.
+- **One 16 KB stack for the main loop and the audio interrupt, and nothing stops it at its end** (below it is unused DTCM, today)**.** `tools/stack_check.py` adds up the deepest chains and fails
+  under 2 KB to spare. A column array for a picture is `gfx/WaveScratch.h`'s, not a local; a new table of function pointers goes in the tool's `CALLS`.
 - **After start-up nothing allocates; the heap is sealed** (`memory/SdramHeap.h`). Take what is needed once, before `sdramHeapSeal()` in `main()`;
   ctest `first_time` fails on a `new` during a press, and NEMDIAG counts them (`late_allocs`).
 - Board truth (measured vs estimated numbers): `board/board-budgets.md` in the project files;

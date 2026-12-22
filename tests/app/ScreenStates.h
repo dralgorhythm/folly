@@ -1,12 +1,16 @@
 #pragma once
 // The screens the firmware draws on the host, each reached through the UI the way the panel reaches it. Shared by render_screens (PPM files to look
 // at) and screens_golden_test (the committed reference images). A state is a name and a function that drives a fresh Rig into it.
+#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include <fstream>
 #include <functional>
 #include <initializer_list>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -27,33 +31,39 @@
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
 #include "gfx/Splash.h"
+#include "gfx/scenes/Scene.h"
 #include "views/WorldView.h"
+#include "worlds/Registry.h"
 
 using namespace app;
 namespace px = engines::prism;
 
-// The world backdrops the card holds, preloaded for the host (V01's baked test files, tests/board/backdrops): the WORLD page draws over them.
+// A unit's name as the test files spell it: "Drum" is drum
+inline std::string lowered(std::string s) {
+    for (char& c : s) c = (char)tolower((unsigned char)c);
+    return s;
+}
+
+// The backdrops the card holds, preloaded for the host (V01's baked test files, tests/board/backdrops): the worlds' and the engines' scenes draw
+// over them. frames.txt lists them, each named as its world or engine is, so a new one is a file and a line there.
 inline const gfx::BackdropShelf& testBackdrops() {
     static gfx::BackdropShelf shelf;
-    static const struct { const char* file; core::UnitId id; } kFiles[] = {
-        {"fireflies.nbd", core::unit::Fireflies}, {"sandpile.nbd", core::unit::Sandpile}, {"ringing.nbd", core::unit::Ringing},
-        {"loom.nbd", core::unit::Loom}, {"constellation.nbd", core::unit::Constellation}, {"tombola.nbd", core::unit::Tombola},
-        {"traffic.nbd", core::unit::Traffic}, {"drum.nbd", core::unit::Drum}};
-    constexpr int kN = sizeof kFiles / sizeof kFiles[0];
-    static_assert(kN <= cap::kBackdrops, "the test shelf holds every world's backdrop");
-    static std::vector<uint8_t> bytes[kN];
+    static std::vector<uint8_t> bytes[cap::kBackdrops];
     static bool loaded = false;
     if (loaded) return shelf;
     loaded = true;
     const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../board/backdrops/";
-    for (int i = 0; i < kN; ++i)
-        if (FILE* f = fopen((dir + kFiles[i].file).c_str(), "rb")) {
-            uint8_t buf[4096];
-            size_t n;
-            while ((n = fread(buf, 1, sizeof buf, f)) > 0) bytes[i].insert(bytes[i].end(), buf, buf + n);
-            fclose(f);
-            if (gfx::Backdrop::parse(bytes[i].data(), bytes[i].size(), shelf.bd[shelf.count])) shelf.world[shelf.count++] = kFiles[i].id;
-        }
+    std::ifstream list(dir + "frames.txt");
+    for (std::string name, hash; list >> name >> hash;) {
+        core::UnitId id = core::kNoUnit;
+        for (int i = 0; i < worlds::count(); ++i) if (lowered(worlds::at(i)->name) == name) id = worlds::at(i)->id;
+        for (int i = 0; i < engines::count(); ++i) if (lowered(engines::at(i)->name) == name) id = engines::at(i)->id;
+        if (id == core::kNoUnit || shelf.count == cap::kBackdrops) { printf("backdrop %s: no unit of that name, or the shelf is full\n", name.c_str()); exit(1); }
+        std::ifstream file(dir + name + ".nbd", std::ios::binary);
+        std::vector<uint8_t>& b = bytes[shelf.count];
+        b.assign(std::istreambuf_iterator<char>(file), {});
+        if (gfx::Backdrop::parse(b.data(), b.size(), shelf.bd[shelf.count])) shelf.world[shelf.count++] = id;
+    }
     return shelf;
 }
 
@@ -236,7 +246,8 @@ using ScreenStateList = std::vector<std::pair<std::string, ScreenSetup>>;
 
 // the states of the mockup reference shots, then the ones the golden gate adds (every mode and sub-view)
 inline const ScreenStateList& screenStates() {
-    static const ScreenStateList states = {
+    static const ScreenStateList states = [] {
+        ScreenStateList all = {
         {"play", [](Rig&) {}},
         {"play_demo", [](Rig& r) { makeDemo(*r.pj); }},   // HOME on the demo: every lane names its sound (a preset's name; a sampler's sample)
         {"play_demo_on", [](Rig& r) { makeDemo(*r.pj); r.play(6 * 375); }},   // ... playing: the lanes the worlds play show their hits (B7)
@@ -417,6 +428,15 @@ inline const ScreenStateList& screenStates() {
             r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 5; r.tp.queuedSlot = 2; r.tp.queuedDegree = 2; r.tp.queuedFlags = app::kChordBorrow;
             r.ui->tick();
         }},
+        {"harmony_turn", [](Rig& r) {   // TURNAROUND on, its V sounding; Sandpile's GRAIN moves the chords
+            r.pj->key = 9; r.pj->scale = 2;
+            app::Ground& g = r.pj->grounds[r.tp.pat];
+            g.worlds[1].type = core::unit::Sandpile;
+            g.prog.length = 3; g.prog.advance = app::ADV_WORLD; g.prog.world = 1; g.prog.channel = 0; g.prog.turnaround = 1;
+            r.key(Key::Info);
+            r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 4; r.tp.chordFlags = app::kChordBorrow | app::kChordTurn; r.tp.queuedSlot = 2;
+            r.ui->tick();
+        }},
         {"project-midi", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::Info); r.key(Key::Right); for (int i = 0; i < 9; ++i) r.key(Key::Down); r.ui->tick(); }},   // INFO, on lane 9
         {"save-new", [](Rig& r) {
              r.key(Key::PartK);
@@ -535,8 +555,6 @@ inline const ScreenStateList& screenStates() {
         {"string_body", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); }},
         {"grain_cloud", [](Rig& r) { r.engine(core::unit::Grain, Key::Flt1, 0); }},
         {"grain_body", [](Rig& r) { r.engine(core::unit::Grain, Key::Flt2, 0); }},
-        {"drum_body_play", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt2, 0); r.struckLane(3, 80); }},
-        {"string_body_play", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); r.struckLane(3, 80); }},
         // WORLD (U04): the demo set's Ground 1, Fireflies in slot A and Sandpile in B, played a few bars; the lane that taps each world selected
         {"world_fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); }},
         {"world_sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.play(6 * 375); r.key(Key::Osc1); }},
@@ -566,9 +584,31 @@ inline const ScreenStateList& screenStates() {
         {"listen_none", [](Rig& r) { r.key(Key::Amp); }},
         // SOURCE (F03): the default lane (EUCLID); a lane on MUSIC BOX (a lead: notes) playing, its neighbours in the scroll above and below; one on TRAP ROLL (a hat: hits as tall as loud)
         {"source_world", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2); }},
+        {"source_ladder", [](Rig& r) {   // a CHORD lane a world plays, RANGE 4, REACH 3, STRAY 30: its hits at their notes
+            makeDemo(*r.pj);
+            app::LaneHead& l = r.lane(2);
+            l.pitch = (uint8_t)app::Follow::Chord; l.range = 4; l.reach = 3; l.stray = 30;
+            r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2);
+        }},
+        {"source_fill", [](Rig& r) {   // a Euclid lane on KEY that strays, FILL held: ACCENT's rims and ROLL's ticks lit
+            r.key(Key::Osc2);
+            r.lane(0).pitch = (uint8_t)app::Follow::Key; r.lane(0).stray = 40; r.lane(0).energy = app::ER_BOTH;
+            r.ui->keyDown(Key::Fill);
+        }},
+        {"source_notes", [](Rig& r) {   // face two on the lane source_ladder has
+            makeDemo(*r.pj);
+            app::LaneHead& l = r.lane(2);
+            l.pitch = (uint8_t)app::Follow::Chord; l.range = 4; l.reach = 3; l.stray = 30;
+            r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2); r.key(Key::Right);
+        }},
+        {"source_notes_phrase", [](Rig& r) {   // ... on a pitched phrase, FILL held
+            phraseLane(r, 18); r.lane(0).pitch = (uint8_t)app::Follow::Key; r.lane(0).energy = app::ER_BOTH;
+            r.key(Key::Osc2); r.key(Key::Right); r.ui->keyDown(Key::Fill);
+        }},
         {"source_follow", [](Rig& r) { makeDemo(*r.pj); r.lane(1).source = SRC_FOLLOW; r.lane(1).follow = 0; r.ui->layerDown(1); r.ui->layerUp(1); r.play(6 * 375); r.key(Key::Osc2); }},
         {"source_euclid", [](Rig& r) { r.key(Key::Osc2); }},
         {"source_phrase", [](Rig& r) { phraseLane(r, 18); r.play(20 * 8); r.key(Key::Osc2); }},
+        {"source_chords", [](Rig& r) { r.sv.bank = &HostServices::chordPhrase(); r.pj->key = 9; r.pj->scale = kScaleMinor; r.ui->takePhrase(0, r.sv.bank->at(0)); r.lane(0).source = SRC_PHRASE; r.key(Key::Osc2); }},
         {"source_rhythm", [](Rig& r) { phraseLane(r, 49); r.key(Key::Osc2); }},
         // SHIFT held alone (C2): the panel map, on HOME and on STEP (their own SHIFT rows); SHIFT + a turn: no map, the knobs say FAST
         {"shift_map", [](Rig& r) { r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},
@@ -582,6 +622,15 @@ inline const ScreenStateList& screenStates() {
              r.key(Key::Glob);
              r.ui->layerDown(1); r.ui->layerUp(1);
              r.key(Key::Down); r.key(Key::Down);
+         }},
+        {"deck-table-mint", [](Rig& r) {   // a card just minted (design 13.3): TEMP held on FILTER, the third slot emptied, the three bars pressed
+             handDeal(r);
+             r.pj->hand[2] = 0;
+             r.ui->keyDown(Key::StepK);   // (the rig starts on HOME: its last knob is FILTER)
+             for (int i = 0; i < 9; ++i) r.ui->turn(7, -3);
+             r.key(Key::Glob);
+             r.key(Key::Down); r.key(Key::Down);
+             r.key(Key::Ok);
          }},
         {"hand_table", [](Rig& r) {
              handDeal(r);
@@ -610,7 +659,18 @@ inline const ScreenStateList& screenStates() {
         {"mark_ready", [](Rig&) {}},
         {"mark_new_moon", [](Rig&) {}},
         {"mark_nocard", [](Rig&) {}},
-    };
+        };
+        // every engine that has a scene, 80 ms into a hit
+        for (int i = 0; i < engines::count(); ++i) {
+            const core::UnitId id = engines::at(i)->id;
+            int n = 0;
+            const engines::PageDef* pages = enginePages(id, &n);
+            for (int p = 0; p < n; ++p)
+                if (pages[p].group == engines::Group::Body && gfx::sceneOf(id, pages[p]))
+                    all.push_back({lowered(engines::at(i)->name) + "_body_play", [id](Rig& r) { r.engine(id, Key::Flt2, 0); r.struckLane(3, 80); }});
+        }
+        return all;
+    }();
     return states;
 }
 

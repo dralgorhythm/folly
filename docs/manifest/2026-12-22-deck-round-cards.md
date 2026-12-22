@@ -1,0 +1,1 @@
+| 2026-12-22 | deck-round after the new demo cards | Screen golden `deck-round`: the next card in the title reads "Throw It to the Hall" instead of "Fireflies Wake" | PR 745 added the picture and PR 776 changed the demo's cards; each was green alone | integrator, found by the engine scenes thread |

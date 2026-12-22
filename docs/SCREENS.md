@@ -7,7 +7,7 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 |---|---|---|---|---|---|
 | L | HOME | HOME | HOME | yes | yes |
 | sine wave | WORLD | WORLD A, WORLD B | WORLD A, WORLD B | yes | yes |
-| tuning fork | SOURCE | SOURCE | SOURCE | yes | yes |
+| tuning fork | SOURCE | SOURCE, NOTES | SOURCE, NOTES | yes | yes |
 | ring between dots | STEP | STEPS, TRACKER, CHORD | STEPS, TRACKER, SAMPLES | yes | yes |
 | curve (left) | EXCITE | by engine, below | by engine, below | yes | yes |
 | curve (middle) | BODY | by engine, below | by engine, below | yes | yes |
@@ -40,4 +40,4 @@ table in Views.cpp.
 | PRISM | OSC, OSC 2, VOICE | FILTER, AMP, FILTER 2 | COLOUR, MOD, GRIT |
 | GRAIN | CLOUD | BODY | COLOUR, COLOUR+ |
 
-Screens: 36. Deepest key: 3 faces (soft ceiling 3).
+Screens: 37. Deepest key: 3 faces (soft ceiling 3).
