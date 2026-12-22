@@ -4,6 +4,7 @@
 #include "app/Mint.h"
 #include "app/roles/EngineControl.h"
 #include "app/Panel.h"
+#include "app/Row.h"
 
 namespace app {
 
@@ -73,9 +74,10 @@ bool TableMode::throwAway(uint16_t id) {
     Str<sizeof(MintedCard::name)> name(m->name);
     for (int s = 0; s < kTableSlots; ++s)
         if (table.idAt((CardSlot)s) == id || table.slot((CardSlot)s).covered == id) { p_.say(Toast::LiftCardFirst, name.c_str()); return true; }
+    if (rowPlaysCard(pj, id) >= 0) { p_.say(Toast::SongPlaysCard); return true; }   // (as a factory card can't go: the song would name nothing)
     p_.undoing().name(name.c_str(), true);
     {
-        const AudioHold hold(p_.engine());   // (a change of the row's that names it finds no card from here on)
+        const AudioHold hold(p_.engine());
         *m = MintedCard{};
     }
     for (uint16_t& h : pj.hand) if (h == id) h = kNoCard;

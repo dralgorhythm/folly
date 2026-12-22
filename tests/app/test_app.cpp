@@ -6997,7 +6997,14 @@ static void testMint() {
     ok(!r.pj->hand[1] && !r.tp.cards.any() && r.pj->minted[0].id == id && r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == filter, "the small ring: out of the hand and lifted, still the project's");
     r.turn(0, -1);
     ok(r.pj->hand[1] == id, "it waits in the list after the deck's cards: one click back from empty");
+    rowSlotInsert(*r.pj, 0, 0);
+    rowSlotInsert(*r.pj, 1, 0);
+    rowEventAdd(*r.pj, 1, 4, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, id});
     r.key(Key::Clear);
+    r.key(Key::Clear);
+    ok(r.pj->minted[0].id == id && has(r.toast(), "THE SONG PLAYS IT"), "a card the song plays is not thrown away, and the panel says why (L6): " + r.toast());
+    rowSlotRemove(*r.pj, 1);
+    rowSlotRemove(*r.pj, 0);
     r.key(Key::Clear);
     ok(!r.pj->minted[0].id && !r.pj->hand[1] && has(r.toast(), (name + " GONE").c_str()), "the small ring twice throws it away: " + r.toast());
     r.key(Key::Clear);
