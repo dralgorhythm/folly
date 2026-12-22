@@ -194,7 +194,7 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
                 p.line.add("four Grounds, made to be played");
             } else {   // a Starter, and its card's plain line
                 p.kind.add("NEW SONG ").num(i - kNewRow + 1);
-                if (const CardDef* c = cardById(kStarters[i - kNewRow].card)) p.line.add(c->plain);
+                if (const CardDef* c = deckCard(kStarters[i - kNewRow].card)) p.line.add(c->plain);
             }
         } else {
             SlotInfo si;

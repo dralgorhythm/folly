@@ -83,7 +83,7 @@ int main() {
     for (int i = 0; i < kDeckCards; ++i) cards += kDeck[i].suit == CardSuit::Starter;
     CHECK(kStarterCount == cards && kStarterCount == 12, "%d Starters for %d Starter cards", kStarterCount, cards);
     for (const StarterDef& s : kStarters) {
-        const CardDef* c = cardById(s.card);
+        const CardDef* c = deckCard(s.card);
         CHECK(c && c->suit == CardSuit::Starter, "Starter row %d is a Starter card", s.card);
     }
 
@@ -98,7 +98,7 @@ int main() {
     uint64_t dealt = 0;   // a bit per card id some Starter deals
     static_assert(kDeckCards < 64, "a bit per card");
     for (const StarterDef& s : kStarters) {
-        const char* name = cardById(s.card)->name;
+        const char* name = deckCard(s.card)->name;
         makeNewProject(pj);
         CHECK(dealStarter(pj, s.card, 0, true), "%s deals", name);
         before = pj;
@@ -187,7 +187,7 @@ int main() {
         // its hand (B2): each card is one that lands here: it changes what the lanes play, or how a lane sounds. A words-only Dare asks the player
         before = pj;
         for (uint16_t id : before.hand) {
-            const CardDef* c = cardById(id);
+            const CardDef* c = deckCard(id);
             if (!id) continue;
             CHECK(c && c->suit != CardSuit::Starter, "%s: hand card %d is a Dare or a Move", name, id);
             if (!c) continue;

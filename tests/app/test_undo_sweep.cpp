@@ -309,7 +309,7 @@ void songCard() {
     rowSlotInsert(pj, 0, 0);
     pj.row[0].times = 16;
     const uint16_t id = cardId("D07");   // Underwater: COLOUR's filter
-    const CardDef* d = cardById(id);
+    const CardDef* d = deckCard(id);
     rowEventAdd(pj, 0, 32, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, id});
     const std::unique_ptr<Project> home(new Project(pj));
     int lane = -1;

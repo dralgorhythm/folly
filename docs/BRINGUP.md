@@ -19,7 +19,7 @@ The stock bootloader (flash sector 0, never touched by us) installs firmware fro
 3. **Back to stock:** copy the stock package (`ref/02 Software/Firmware/Drumboy_Pro_Fw_01_01.bin`) to the root and power on. This works
    even if our firmware hangs at start-up, because the bootloader runs first.
 
-This path was tried on 2026-10-31 with a release build (`-DDBOY_DEBUG_HOOK=OFF`): about 20 s, and the flash read back identical to the image. `tools/make_install_zip.sh` builds what a user gets, and `docs/INSTALL.txt` is what they are told.
+This path was tried on 2026-10-31 with a release build (`-DDBOY_DEBUG_HOOK=OFF`): about 20 s, and the flash read back identical to the image. What a user gets, and how it is made: `docs/RELEASE.md`.
 
 Without a debugger, the only signs are the three LEDs (LED2 blinks: the main loop runs; LED0: an audio block over budget; LED1: an I2S
 error) and the screen. A hang before the screen comes up needs the ST-Link to find.
@@ -56,11 +56,8 @@ Check in this order; each step names what to change if it fails.
    STOP, and read its `knob_` line in `NEMDIAG.TXT`. `raw_a` far from `raw_b`: one line does not switch. `right` near `left`: the lines overlap or chatter.
 5. **LEDs.** Layer LEDs: selected lane lit, flicker on hits; in STEP the lit steps, the cursor blinking. The level bars follow the
    output.
-   **Boot image.** `Lcd::showBootImage` (from `main`, straight after `Lcd::init`) draws the picture in flash (`gfx/BootImage.*`, data from `tools/gen_boot_image.py`, source
-   `content/art/Nemesis.png`). It has not been seen on a board. Expect the picture to wipe down the panel in a few hundredths of a second, right way up, and to stay at least 2 s
-   (`kBootImageMs`), or until the first key or knob or a toast (a warning must not expire behind it). Nothing waits for it: the card, the audio and the keys start behind it.
-   `Lcd::lastPresentUs` holds the time it took until the first frame replaces it. A script's `snap` during those 2 s shows black: `tools/board_script.py` keys go straight to the UI, so they
-   do not end the picture, and the display list is not drawn until it ends. Wait 2 s after a reset before a `snap`.
+   **Start-up picture.** `splashStep` (`main.cpp`) draws the word folly and lights a stone of its arch for each step of the start-up (`gfx/Splash.cpp`); the scenery comes from
+   the card (`CATHODE/BD/SPLASH.NBD`), so without a card there is only the mark.
 6. **SD card.** With the stock card: `/Sample/<folder>/*.wav` is indexed at boot (2,500 files). Projects go to `/CATHODE/PROJn.DBP`. If the card does not mount: `Card::mount` (detect pin PC13
    low = card in; `hsd2` with the stock ClockDiv 32).
 7. **CPU.** MIXER view 2 shows the measured load. Re-run the cost benchmark on the board (`docs/CATHODE_COST.md`) and regenerate

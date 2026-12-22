@@ -599,9 +599,10 @@ namespace nemesis::dsp
         // §0.2's detection law and its own averaging window, both per type. Equal attack and
         // release make the branching one-pole a plain averager, which is what a detection
         // WINDOW is; the ballistics that shape the FEEL are on the gain, per §0.4.
-        detector_.setDetector (v.detector);
-        detector_.setAttackMs (static_cast<float> (v.detectorMs));
-        detector_.setReleaseMs (static_cast<float> (v.detectorMs));
+        const bool peak = peakReleaseMs_ > 0.0f; // FIREFORK A8: setPeakDetector
+        detector_.setDetector (peak ? Detector::Peak : v.detector);
+        detector_.setAttackMs (peak ? 0.0f : static_cast<float> (v.detectorMs));
+        detector_.setReleaseMs (peak ? peakReleaseMs_ : static_cast<float> (v.detectorMs));
 
         // The makeup, floored and pre-multiplied so the hot path adds it inside the exponent.
         makeupExponent_ = (makeupDb_ > kMakeupDbFloor ? makeupDb_ : kMakeupDbFloor) * kLog2PerDb;

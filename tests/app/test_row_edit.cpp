@@ -81,7 +81,7 @@ void names() {
     auto pj = song();
     const struct { core::Landing what; const char* name; } kNames[] = {
         {mute(3, true), "MUTE 4"}, {mute(9, false), "SOUND 10"}, {change(LandKind::Fill, FH_FILL), "FILL"}, {change(LandKind::Fill, FH_NONE), "FILL OFF"},
-        {change(LandKind::Fill, FH_DRAIN), "DRAIN"}, {change(LandKind::CardLand, 0, cardId("D07")), cardById(cardId("D07"))->name},
+        {change(LandKind::Fill, FH_DRAIN), "DRAIN"}, {change(LandKind::CardLand, 0, cardId("D07")), deckCard(cardId("D07"))->name},
         {change(LandKind::CardLand, 0, 65000), "CARD ?"}, {change(LandKind::CardLift, 2), "LIFT WHERE"}, {change(LandKind::PhraseNow, 0), "PHRASE 1"}};
     for (const auto& n : kNames) {
         pj->nRowEvents = 0;
