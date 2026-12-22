@@ -1,4 +1,5 @@
 #include "engines/Drum.h"
+#include "engines/Fm.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
 #include "engines/String.h"
@@ -16,6 +17,7 @@ constexpr Row kScenes[] = {
     {core::unit::String, engines::string::HARDNESS, engines::string::TUNE, scenes::rooftops},
     {core::unit::Metal, engines::metal::SET, engines::metal::LO_FREQ, scenes::snowPorch},
     {core::unit::Modal, engines::modal::HARDNESS, engines::modal::MATERIAL, scenes::autumnPond},
+    {core::unit::Fm, engines::fm::RATIO, engines::fm::TUNE, scenes::observatory},
 };
 }  // namespace
 

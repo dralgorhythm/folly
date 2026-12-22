@@ -19,6 +19,7 @@ void rainGarden(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // DRUM
 void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane);     // STRING
 void snowPorch(Canvas& cv, const HitFaceIn& in, uint32_t lane);    // METAL
 void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // MODAL
+void observatory(Canvas& cv, const HitFaceIn& in, uint32_t lane);  // FM
 }
 
 }  // namespace gfx
