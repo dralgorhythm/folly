@@ -524,6 +524,15 @@ inline const ScreenStateList& screenStates() {
              r.ui->layerDown(1); r.ui->layerUp(1);
              r.key(Key::Down); r.key(Key::Down);
          }},
+        {"deck-table-mint", [](Rig& r) {   // a card just minted (design 13.3): TEMP held on FILTER, the third slot emptied, the three bars pressed
+             handDeal(r);
+             r.pj->hand[2] = 0;
+             r.ui->keyDown(Key::StepK);   // (the rig starts on HOME: its last knob is FILTER)
+             for (int i = 0; i < 9; ++i) r.ui->turn(7, -3);
+             r.key(Key::Glob);
+             r.key(Key::Down); r.key(Key::Down);
+             r.key(Key::Ok);
+         }},
         {"hand_table", [](Rig& r) {
              handDeal(r);
              r.ui->keyDown(Key::Spare);

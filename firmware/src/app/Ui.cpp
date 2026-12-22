@@ -738,7 +738,8 @@ void Ui::throwKey(int lane) {
 // step (Sequencer::cardLand, which latches its roles against the last bar's hits). Stopped, it lands here and now, roles against no hits.
 void Ui::handKey(int slot) {
     const uint16_t id = pj_.hand[slot];
-    const CardDef* d = cardById(id);
+    CardDef own;
+    const CardDef* d = cardOf(pj_, id, own);
     if (!d) { say(Toast::NoCardOnKey, slot + 1); return; }
     if (d->slot == CardSlot::None) { say(Toast::StartersMakeGrounds); return; }   // (a Starter is not a table card: the DECK page plays it)
     const bool lift = tp_.cards.idAt(d->slot) == id;
@@ -1668,7 +1669,8 @@ void Ui::tick() {
     }
     if (tp_.cardRefusals != seenCardRefusals_) {   // a card reached its line and had nothing to change there
         seenCardRefusals_ = tp_.cardRefusals;
-        if (const CardDef* d = cardById(tp_.cardRefused)) say(Toast::NameDoesNothing, d->name);
+        CardDef own;
+        if (const CardDef* d = cardOf(pj_, tp_.cardRefused, own)) say(Toast::NameDoesNothing, d->name);
     }
     if (previewPending_ >= 0 && (int32_t)(now - previewAt_) >= 0) {
         preview_.previewPreset(curSound(), previewPending_);

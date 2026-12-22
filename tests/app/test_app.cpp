@@ -6282,6 +6282,66 @@ static void testPhrasePrint() {
     ok(on > 0 && chords == on, "a printed chord phrase: every hit holds a chord (" + std::to_string(chords) + " of " + std::to_string(on) + ")");
 }
 
+// Minting on TABLE (design 13.3; #171): with TEMP held, the three bars keeps what TEMP holds as a card of the project's own, in the picked hand
+// slot. Let go, the knob is home and the card plays the gesture again. The small ring twice throws a minted card away; UNDO brings it back.
+static void testMint() {
+    Rig r;
+    for (int i = 0; i < cap::kHandSlots; ++i) r.pj->hand[i] = 0;
+    r.home();
+    r.key(Key::Glob);
+    r.ui->keyDown(Key::StepK);
+    r.key(Key::Ok);
+    ok(has(r.toast(), "TEMP HOLDS NOTHING") && !r.pj->minted[0].id && !r.pj->mints, "TEMP held with nothing turned: nothing is minted, and the panel says so (" + r.toast() + ")");
+    r.ui->keyUp(Key::StepK);
+    r.ui->settle();
+    r.home();
+    const int16_t filter = r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER];
+    r.ui->keyDown(Key::StepK);
+    for (int i = 0; i < 9; ++i) r.turn(7, -3);
+    const int16_t held = r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER];
+    ok(held < filter, "TEMP holds FILTER down");
+    r.key(Key::Glob);
+    ok(r.ui->onTable(), "the double ring opens TABLE with TEMP still held");
+    r.key(Key::Down);
+    r.key(Key::Ok);
+    const uint16_t id = r.pj->minted[0].id;
+    const std::string name = r.pj->minted[0].name;
+    ok(isMinted(id) && r.pj->hand[1] == id && has(r.toast(), ("MINTED " + name).c_str()) && r.val(0) == name, "TEMP held + the three bars mints it into the picked slot: " + r.toast());
+    ok(r.pj->minted[0].nFx == 1 && r.pj->minted[0].fx[0].by == held - filter && r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == held, "the card holds how far FILTER was from home; TEMP still holds it");
+    r.ui->keyUp(Key::StepK);
+    r.ui->settle();
+    ok(r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == filter && r.pj->hand[1] == id, "TEMP let go: FILTER is home, the card stays");
+    r.key(Key::Ok);
+    ok(r.tp.cards.idAt((CardSlot)r.pj->minted[0].slot) == id && r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == held && has(r.toast(), name.c_str()), "played, it does the gesture again: " + r.toast());
+    r.key(Key::Clear);
+    ok(!r.pj->hand[1] && !r.tp.cards.any() && r.pj->minted[0].id == id && r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == filter, "the small ring: out of the hand and lifted, still the project's");
+    r.turn(0, -1);
+    ok(r.pj->hand[1] == id, "it waits in the list after the deck's cards: one click back from empty");
+    r.key(Key::Clear);
+    r.key(Key::Clear);
+    ok(!r.pj->minted[0].id && !r.pj->hand[1] && has(r.toast(), (name + " GONE").c_str()), "the small ring twice throws it away: " + r.toast());
+    r.key(Key::Clear);
+    ok(has(r.toast(), "GONE"), "a third press has nothing left to do");
+    r.key(Key::SongK);
+    ok(r.pj->minted[0].id == id && has(r.toast(), "UNDONE"), "UNDO brings it back: " + r.toast());
+    r.pj->hand[0] = cardId("D01");
+    r.key(Key::Up);
+    r.key(Key::Clear); r.key(Key::Clear);
+    ok(r.pj->minted[0].id == id && !r.pj->hand[0], "the second press does nothing for a deck card");
+    // a full hand: the card is still made, and waits in the list
+    for (int i = 0; i < cap::kHandSlots; ++i) r.pj->hand[i] = (uint16_t)(13 + i);
+    r.home();
+    r.ui->keyDown(Key::StepK);
+    for (int i = 0; i < 9; ++i) r.turn(7, -3);
+    r.key(Key::Glob);
+    r.key(Key::Ok);
+    ok(r.pj->minted[1].id && r.pj->mints == 2 && r.pj->hand[0] == 13 && has(r.toast(), "MINTED"), "a full hand: minted all the same (" + r.toast() + ")");
+    for (int k = 0; k < cap::kMintedCards; ++k) r.key(Key::Ok);
+    ok(r.pj->mints == cap::kMintedCards && has(r.toast(), "8 MINTED"), "the ninth is refused: " + r.toast());
+    r.ui->keyUp(Key::StepK);
+    r.ui->settle();
+}
+
 int main() {
     shippedPresets();   // the library, as the card would give it
     testPhrasePrint();
@@ -6299,6 +6359,7 @@ int main() {
     testRowPlays();
     testRowFace();
     testTableFace();
+    testMint();
     testHand();
     testStepRecord();
     testLaneKeyHands();
