@@ -162,7 +162,7 @@ struct Table { const char* id; const SessionRun* runs; int count; };
 const Table kTables[] = {DBOY_TABLE("K8", kK8), DBOY_TABLE("K7B", kK7B), DBOY_TABLE("K7", kK7), DBOY_TABLE("K6B", kK6B), DBOY_TABLE("K6C", kK6C), DBOY_TABLE("K3B", kK3B), DBOY_TABLE("K6", kK6), DBOY_TABLE("K4", kK4), DBOY_TABLE("K5", kK5), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2B", kK2B), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1B", kK1B), DBOY_TABLE("K1", kK1),
                          DBOY_TABLE("K0", kK0)};   // longest id first: "K1B" starts with "K1"
 const Table* gTable = &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1];   // K0
-bool gPoweredOn = false, gAwaitPower = false, gAgain = false;
+bool gPoweredOn = false, gAwaitPower = false, gAgain = false, gActive = false;
 
 // RTC backup registers: kept across a system reset while the board has power (VBAT or not), lost at power-off
 constexpr uint32_t kMagic = 0x4B30524Eu;   // "K0RN"
@@ -198,7 +198,7 @@ bool readRunFile(char* t, size_t cap) {   // NEMRUN.TXT: "K0" to start, "K0 next
 void saySkipped(int run) {
     char h[80];
     const int n = snprintf(h, sizeof(h), "\r\n=== %s run %d/%d did not finish (hang or power cut): skipped\r\n", gTable->id, run + 1, gTable->count);
-    card.append("NEMDIAG.TXT", h, (size_t)n);
+    writeDiag(h, (size_t)n);
 }
 
 }  // namespace
@@ -214,6 +214,8 @@ void sessionEarly() {
 }
 
 const char* sessionId() { return gTable->id; }
+bool sessionActive() { return gActive; }
+bool writeDiag(const char* text, size_t n) { return gActive ? card.append("NEMDIAG.TXT", text, n) : card.rewriteIfPresent("NEMDIAG.TXT", text, n); }
 bool sessionAgain() { return gAgain; }
 bool sessionPoweredOn() { return gPoweredOn; }
 bool sessionAwaitingPower() { return gAwaitPower; }
@@ -224,7 +226,8 @@ const SessionRun* sessionBegin(int& index, int& count, bool& done) {
     // why this boot happened: power-on and brown-out set their flags; a reset (NVIC_SystemReset) sets only SFTRSTF. The backup registers are the second witness (lost at power-off), in case the bootloader cleared the flags.
     backupOpen();
     gPoweredOn = (resetFlags() & (RCC_RSR_PORRSTF | RCC_RSR_BORRSTF)) != 0 || !backupValid();
-    if (!readRunFile(t, sizeof(t))) {   // no session: forget anything a earlier one left
+    gActive = readRunFile(t, sizeof(t));
+    if (!gActive) {   // no session: forget anything a earlier one left
         backupOpen();
         RTC->BKP0R = 0;
         return nullptr;
@@ -270,7 +273,7 @@ const SessionRun* sessionBegin(int& index, int& count, bool& done) {
 }
 
 void sessionFinish(int index, const char* block, size_t n) {
-    card.append("NEMDIAG.TXT", block, n);
+    writeDiag(block, n);
     char t[32];
     const int next = index + 1;
     const int kRunCount = gTable->count;
