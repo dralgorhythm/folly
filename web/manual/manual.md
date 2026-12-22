@@ -112,13 +112,13 @@ Home is where you play. Each row is a lane, with its hits from left to right.
 {{knobs:HOME}}
 
 - A lane key plays its sound and picks it. With {{key:SHIFT}} it picks without a sound. It does the same on the sound pages, on {{key:LISTEN}}, {{key:FX}} and {{key:SOUNDS}}, so you can turn a knob and hear it with the song stopped.
-- {{key:MUTE}} silences the lane at the next bar. With {{key:SHIFT}} it happens on the next step. **Hold** {{key:MUTE}} and tap lane keys to silence those lanes together, and again to bring them back. They make no sound and the picked lane stays picked.
+- {{key:MUTE}} silences the lane at the next bar. With {{key:SHIFT}} it happens on the next step. **Hold** {{key:MUTE}} and tap lane keys to silence those lanes together, and again to bring them back. They make no sound and the picked lane stays picked. A mute is the lane's, not the Ground's: it stays when the next Ground comes.
 - {{key:OK}} opens the sound of the lane you picked. It does the same on {{key:SOURCE}}, {{key:MIX}} and {{key:LISTEN}}.
 - {{key:COPY}} and {{key:PASTE}} copy a lane's rhythm to another lane. The sound stays where it is.
 - {{key:CLEAR}} clears your edits to the lane: steps you wrote all go, and a rhythm or a world plays on. Press it twice and the lane is empty.
 
 ### Grounds
-A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all ten lanes, their worlds and their chords. On HOME, press {{key:FACE BACK}} or {{key:FACE ON}} to move between them. While the music plays, the next one waits its turn. From any page, hold {{key:DECK}} and tap lane key 1 to 10 to go straight to that Ground.
+A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all ten lanes, their worlds and their chords. On HOME, press {{key:FACE BACK}} or {{key:FACE ON}} to move between them. While the music plays, the next one waits its turn. From any page, hold {{key:DECK}} and tap lane key 1 to 10 to go straight to that Ground. Do it while the music plays: when it is stopped, the same keys write a song, as {{ref:song}} tells.
 
 {{key:SHIFT}} with {{key:COPY}} copies a whole Ground, and with {{key:PASTE}} puts it down. Hold {{key:CLEAR}} for a second to empty one; the sounds stay.
 
@@ -134,7 +134,7 @@ The knobs turn the step in the white frame. On an empty step, the first turn put
 
 A step drawn faint is left out right now, by its {{knob:STEP/ENERGY}} or by {{knob:STEP/PLAYS}}.
 ### Play it in
-While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all, and stays when the bar comes round. Press {{key:REC}} again to stop recording; {{key:STOP}} ends it too. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want. It writes on lanes that play their own steps: one that plays a world or a phrase says so instead. When the whole song plays, {{key:REC}} does something else: {{ref:song}} tells you what.
+While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all, and stays when the bar comes round. Press {{key:REC}} again to stop recording; {{key:STOP}} ends it too. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want. It writes on lanes that play their own steps. On a lane that plays a world, a phrase or another lane, a step you write is not heard, and the screen says so: press {{key:PRINT}} while it plays, and what it plays becomes steps you can change. When the whole song plays, {{key:REC}} does something else: {{ref:song}} tells you what.
 
 With no song yet, {{key:REC}} and then {{key:PLAY}} on the empty song page makes one while you play. Every Ground you go to becomes the next slot, as many times over as you let it go round, with your changes in it. Hold {{key:DECK}} and press a lane key to choose the Ground that comes next.
 
@@ -148,7 +148,13 @@ With no song yet, {{key:REC}} and then {{key:PLAY}} on the empty song page makes
 A step holds up to {{word:locks per step}} locks.
 
 ### Lanes that follow the key
-On a lane that follows the key or the chords, the lane keys are ten notes instead of steps. When stopped, each one is written where the cursor is, and the cursor moves on. {{ref:harmony}} explains what it means to follow.
+On a lane that follows the key or the chords, the lane keys are ten notes instead of steps, and the top of {{key:STEP}} says `KEYS: NOTES`. When stopped, each one is written where the cursor is, and the cursor moves on. {{ref:harmony}} explains what it means to follow.
+
+### Record a melody
+1. Pick a lane that is empty or that you can spare. Press {{key:SOUNDS}}, turn {{knob:SOUNDS/ROLE}} to `LEAD`, find a sound with {{knob:SOUNDS/SCROLL}} and press {{key:OK}}. A lead follows the key by itself, so no note is wrong. If the shelf is empty, the lane plays samples: hold {{key:SHIFT}} and turn {{knob:SOUNDS/TYPE}} to `SYNTH` first.
+2. Press {{key:STEP}}. The lane keys are its notes now, low to high.
+3. Press {{key:PLAY}}, then {{key:REC}}, and play. Each note stays where it fell. On {{key:HOME}} a lane key plays only the lane's own note, so stay on this page.
+4. Press {{key:REC}} again when you like it. {{key:UNDO}} takes the notes back.
 
 ### Chords and arpeggios
 Press {{key:FACE ON}} until the page says `CHORD`. A chord needs enough voices on the lane; the page warns you when there are too few.
@@ -165,7 +171,7 @@ The tracker is another face of {{key:STEP}}: all ten lanes side by side, time ru
 
 - {{key:LANE UP}} and {{key:LANE DOWN}} move through time, and the lane keys pick the lane.
 - {{key:OK}} opens a step, and makes one where there is none.
-- Hold {{key:OK}} and use the arrows to move the note itself.
+- Hold {{key:OK}} and the arrows move the note itself: {{key:FACE BACK}} and {{key:FACE ON}} by one note, {{key:LANE UP}} and {{key:LANE DOWN}} by an octave.
 - {{key:CLEAR}} takes the step out.
 
 {{knobs:STEP/TRACKER}}
@@ -180,7 +186,7 @@ Every lane has a source, and {{key:SOURCE}} is where you choose it.
 - `EUCLID`: a number of hits, spread evenly.
 - `WORLD A` and `WORLD B`: one of the two worlds in this Ground.
 - `FOLLOW`: another lane's hits.
-- `PHRASE`: a ready-made part that fits the key, or one of your own: on a lane that plays steps, {{key:SHIFT}} + {{key:OK}} keeps them as `MINE 1`, and any lane in this song can play it.
+- `PHRASE`: a ready-made part that fits the key, or one of your own: on a lane that plays steps, {{key:SHIFT}} + {{key:OK}} keeps them as `MINE 1`, and any lane in this song can play it: turn {{knob:SOURCE PHRASE/KIND}} to the kind of lane it came from, then {{knob:SOURCE PHRASE/PHRASE}}.
 
 {{screen:SOURCE EUCLID|With EUCLID}}
 {{screen:SOURCE WORLD A|With a world}}
@@ -471,6 +477,7 @@ A song holds up to {{word:own cards}} of them, and they are saved with it. When 
 
 {{knobs:PROJECTS}}
 
+- {{key:SHIFT}} with {{knob:PROJECTS/ROW}} goes from one end of the shelf to the other in four stops: `DEMO`, the new songs, yours, and `EXPORT`.
 - {{key:OK}} loads the tape. {{key:UNDO}} brings back the song you were on, with every change you had made. While a song has unsaved changes, a small red dot sits beside the page name on every page, and its tape here says NOT SAVED.
 - {{key:SHIFT}} with {{key:OK}} saves. If another song is there, it asks first.
 - {{key:CLEAR}}, twice, deletes one of your songs from the card.
@@ -481,7 +488,7 @@ The first save after you switch on takes some seconds, because Folly checks the 
 
 {{shot:deck-round|A song of eleven parts, playing the second.}}
 
-Press {{key:DECK}}, then {{key:FACE ON}}. This page puts your Grounds in order, and {{key:PLAY}} here plays them from the part you picked.
+Press {{key:DECK}}, then {{key:FACE ON}}. This page puts your Grounds in order, and {{key:PLAY}} here plays them from the part you picked. The screen calls each part a `SLOT`, and counts them from 1.
 
 {{knobs:DECK/SONG}}
 
@@ -504,7 +511,7 @@ The same number always deals the same Round, as long as your Grounds stay as the
 
 {{shot:project-export|The last tape on the shelf.}}
 
-At the end of the shelf is `EXPORT`.
+At the end of the shelf is `EXPORT`: hold {{key:SHIFT}} and turn {{knob:PROJECTS/ROW}} to the right.
 
 {{screen:PROJECTS EXPORT|On EXPORT}}
 
