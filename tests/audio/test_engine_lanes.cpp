@@ -116,6 +116,18 @@ int main() {
         for (int l = 0; l < cap::kLanes; ++l) CHECK(!h.busy(l) && h.cost(l) == 0.0f);
     }
 
+    {   // a BODY patch waits for its turn, and the lane gets a sampler's sound meanwhile, in the same generation (EXPORT of a song on a kit): nothing waits any more
+        const Values modal(core::unit::Modal);
+        audio::VoicePool pool;
+        pool.init(cap::kVoices);
+        audio::EngineLanes h;
+        h.init(kSr, &pool, nullptr, nullptr);
+        h.bind(0, core::unit::Modal, modal.engine, modal.colour, 1, 1);
+        h.bind(0, core::unit::Sampler, modal.engine, modal.colour, 1, 1);
+        for (int i = 0; i < 2 * cap::kLanes; ++i) h.settleChanges();
+        CHECK(!h.engine(0));
+    }
+
     {   // a lane holds at most its VOICES: the oldest goes, in place, and the pool does not grow
         audio::VoicePool pool;
         pool.init(cap::kVoices);
