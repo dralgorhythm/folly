@@ -12,20 +12,3 @@ effect PUNCH FILTER
 effect PUNCH REPEAT
 effect PUNCH TAPE
 effect REVERB HALL
-engine FM CHORD DOM7
-engine FM CHORD MAJ7
-engine FM CHORD MAJOR
-engine FM CHORD MINOR
-engine FM CHORD STACK
-engine FM RATIO 0.5
-engine FM RATIO 2.5
-engine FM RATIO 3.5
-engine FM RATIO 6
-engine FM RATIO 8
-engine PRISM F2 BAL
-engine PRISM F2 ENV
-engine PRISM F2 KEYT
-engine PRISM F2 TYPE HP
-engine PRISM F2 TYPE LP24
-engine PRISM LFO SHAPE HOLD
-engine PRISM WOW
