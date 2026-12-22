@@ -51,6 +51,8 @@ public:
     struct Tag {
         Kind kind = Kind::Edit;
         uint8_t slot = 0;
+        uint32_t opened = 0;             // which gesture it is, counted since the start
+        uint32_t from = 0, landed = 0;   // the changes that landed in it: after number `from` and up to `landed` (Transport::landed)
         uint32_t kit = 0;   // whose sounds and effects it was made on (SongKitLog::epoch): 0 the player's own
         Str<cap::kUndoName> name;
     };
@@ -110,10 +112,12 @@ public:
         landing_.clear();
         landing_.add(what);
         postedAt_ = j_.undos();
+        postedIn_ = opens_;
         landingWide_ = landingWide_ || wide;
     }
     // After ready(): the last gesture is what the press that posted the newest change did besides (a kit's tags, a phrase kept for a card).
-    bool besidePost() const { return j_.undos() == postedAt_ + 1; }
+    bool besidePost() const { return j_.undos() == postedAt_ + 1 && j_.undoTag().opened == postedIn_; }   // (a take written since is another)
+    uint32_t opened() const { return opens_; }   // the last gesture's Tag::opened
     // The main loop is about to change something that follows from what is there already (a cut made again, the locks a kit left): no gesture.
     void follows() {
         if (away()) { restDue_ = true; return; }
@@ -283,6 +287,8 @@ private:
         j_.close();
         tag_ = Tag{};
         tag_.kit = tp_.songKit.epoch();
+        tag_.opened = ++opens_;
+        tag_.from = tag_.landed = seenLanded_;
         run_ = run;
         own_ = true;
         wide_ = false;
@@ -293,8 +299,8 @@ private:
         finish();
         const uint32_t n = tp_.landed - seenLanded_;
         if (!n) return;   // (a look was under way: it saw the landing, which is the gesture looked at)
-        seenLanded_ = seenLanded_ + n;
         open(0);
+        seenLanded_ = seenLanded_ + n;
         if (landsBare_) tag_.kit = kNoKit;   // (it landed with the song's kit: what it did to the sounds is not told from the kit)
         landsBare_ = false;
         if (n == 1) tag_.name = landing_;   // (count-ok: one)
@@ -342,6 +348,10 @@ private:
             landsBare_ = false;
             seen();
             seenAt_ = stamp();
+            if (own_) {
+                tag_.landed = seenLanded_;
+                if (j_.open()) j_.undoTag().landed = seenLanded_;
+            }
         }
         lookOn(budget);
         if (stamp() != seenAt_) {   // the interrupt wrote in the middle of it: from the start again, all one gesture
@@ -465,6 +475,7 @@ private:
     bool own_ = false;                 // what is found is the open gesture's (false: it follows from the last one)
     bool wide_ = false, restDue_ = false, lateLook_ = false;
     int postedAt_ = -1;   // the gestures there were when a change was last posted
+    uint32_t opens_ = 0, postedIn_ = 0;
     uint32_t run_ = 0, lastAt_ = 0, seenLanded_ = 0, seenAt_ = 0;
     uint8_t seenMoved_ = 0;
     static constexpr uint32_t kNoKit = ~0u;   // Tag::kit: a gesture whose change of the sounds is not in the journal

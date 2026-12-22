@@ -1,53 +1,15 @@
 // A take (app/Take.h): what the player does over a song that plays goes into it. The panel and a sequencer; a binary of its own, as test_song.cpp.
-#include <stdio.h>
-#include <string.h>
-
-#include <memory>
-#include <string>
-#include <vector>
-
-#include "HostServices.h"
-#include "LaneEd.h"
-#include "app/Row.h"
-#include "app/SampleLib.h"
-#include "app/Sequencer.h"
-#include "app/Ui.h"
+#include "TakeRig.h"
 
 using namespace app;
 using namespace laneed;
+using namespace takerig;
 
-static int checks = 0, fails = 0;
-static void ok(bool c, const std::string& m) {
+int takerig::checks = 0, takerig::fails = 0;
+void takerig::ok(bool c, const std::string& m) {
     ++checks;
     if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
 }
-
-struct Silent : NoteSink {
-    int32_t noteOn(const NoteStart&, int) override { return 0; }
-    void noteOff(int, int32_t, int) override {}
-};
-struct Rig {
-    std::unique_ptr<Project> pj{new Project};
-    Transport tp;
-    std::unique_ptr<SampleLib> lib{new SampleLib};
-    HostServices sv;
-    Silent sink;
-    std::unique_ptr<Ui> ui;
-    std::unique_ptr<Sequencer> seq;
-    Rig() {
-        makeDefaultProject(*pj);
-        ui.reset(new Ui(*pj, tp, *lib, sv));
-        seq.reset(new Sequencer(*pj, tp, sink));
-    }
-    void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
-    void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
-    void home() { key(Key::Lane); }
-    void tap(int i) { ui->layerDown(i); ui->layerUp(i); }
-    std::string toast() { const char* t = ui->toast(); return t ? t : ""; }
-    void run(int blocks) { for (int b = 0; b < blocks; ++b) seq->process(32, sv.now); }
-};
-
-static bool has(const std::string& s, const char* t) { return s.find(t) != std::string::npos; }
 
 // A take (design 13.1, app/Take.h): REC on while the song plays, and what lands goes into the song where it landed. Pressed as a player does, on
 // the panel; then the song played back lands the same changes on the same steps.
@@ -67,14 +29,6 @@ static void testTake() {
         r.ui->tick();
     };
     const auto rec = [](Rig& r) { r.ui->keyDown(Key::Rec); r.ui->keyDown(Key::Play); r.ui->keyUp(Key::Play); r.ui->keyUp(Key::Rec); };
-    const auto lines = [](const Project& pj) {
-        std::string v;
-        for (int i = 0; i < pj.nRowEvents; ++i) {
-            const RowEvent& e = pj.rowEvents[i];
-            v += std::to_string(e.slot) + ":" + std::to_string(e.step) + " " + std::to_string((int)e.what.kind) + "/" + std::to_string(e.what.a) + "/" + std::to_string(e.what.v) + "; ";
-        }
-        return v;
-    };
     const std::string M = std::to_string((int)core::LandKind::MuteSet), F = std::to_string((int)core::LandKind::Fill), L = std::to_string((int)core::LandKind::CardLand),
                       C = std::to_string((int)core::LandKind::Chord), card = std::to_string(cardId("D07"));
     {
@@ -267,6 +221,9 @@ int main() {
     testTake();
     testEmptySong();
     testOwnCard();
+    testUndoWhileRecording();
+    testNothingLost();
+    testPerformances();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
