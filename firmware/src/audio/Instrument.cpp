@@ -291,7 +291,7 @@ void Instrument::syncParts() {
         mix(snd::idle(*pj_));
         if (h != ladderSig_) {
             ladderSig_ = h;
-            buildLadder(*pj_, ladder_);
+            buildLadder(*pj_, desc_, ladder_);   // (desc_ is every sound as it is now: working them out again was half of a kit landing's cost)
             if (level_ > ladder_.count) level_ = ladder_.count;
             ladderMoved = true;
         }

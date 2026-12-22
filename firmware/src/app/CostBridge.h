@@ -31,6 +31,7 @@ struct Ladder {
     int count = 0;
 };
 void buildLadder(const Project& pj, Ladder& out);
+void buildLadder(const Project& pj, const cost::PartDesc* sounds, Ladder& out);   // the same from every sound's partDesc, when the caller holds them
 cost::PartDesc degradedPart(const Project& pj, int part, const Ladder& l, int level);
 float effTotal(const Project& pj, const Ladder& l, int level);
 void describeStep(Text& out, const cost::Step& s);   // "A: unison off (-0.23)"
