@@ -52,5 +52,6 @@ jobs:
             base-link.log
             base-link.map
           key: arm-link-map-${{ env.tree }}
+      - run: tools/staged_build.sh || true   # its objects too; ci.yml judges it
       - uses: actions/cache/save@v4
         with: { path: .ccache, key: "ccache-arm-${{ github.sha }}" }

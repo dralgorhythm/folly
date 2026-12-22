@@ -233,6 +233,10 @@ jobs:
           cmake -S firmware -B firmware/build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON   # the compile commands: tools/qemu_kernels.py builds with them
           cmake --build firmware/build -j"$(nproc)" 2>&1 | tee pr-link.log
           ccache -s
+      - name: Build with every staged option on   # what waits for the board; almost all cache hits
+        env:
+          ARM_GNU_ROOT: /usr
+        run: tools/staged_build.sh
       # The memory ratchet (docs/LEDGER.md): the same build of the base, on this runner, then region by region. The base's link table
       # is cached by its firmware sources: main's warm.yml writes it as the commit lands, so a PR builds the base only if it got here first. T2 runs whenever an ARM input or the ledger changed.
       - name: Base commit

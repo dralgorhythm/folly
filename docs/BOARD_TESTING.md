@@ -91,6 +91,8 @@ song write a `start` line at each start: power-on or not, the crash, and the son
 
 ### Staged changes (A/B builds)
 
+Every pull request builds the firmware once with all the options that are OFF turned ON together (`tools/staged_build.sh`), so declare a staged option as one `option(DBOY_... OFF)` line in `firmware/CMakeLists.txt`.
+
 Changes that only the board can judge land behind a CMake option that defaults to **OFF**, so main always builds what was
 last verified. To test one, build it both ways from the same commit and install each by SD in turn:
 
