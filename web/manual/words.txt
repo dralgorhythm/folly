@@ -255,7 +255,6 @@ LFO RATE: How fast the wobble is.
 LFO DEPTH: How far it goes.
 LFO DEST: What it wobbles.
 LFO SHAPE: The shape of the wobble.
-ENV>PD: Has no effect on a sample.
 ENV AMT+: More envelope on the filter.
 MOD WHL: How much a mod wheel does.
 AFTERT: How much pressing harder does.

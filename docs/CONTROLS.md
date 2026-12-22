@@ -46,7 +46,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | BODY | FILTER | SAMPLER | MODEL · CUTOFF · RESO · DRIVE | ENV AMT · HPF · — · — |
 | BODY | AMP | SAMPLER | ATTACK · DECAY · SUSTAIN · RELEASE | VEL SENS · LEVEL · PAN · CHOKE |
 | COLOUR | COLOUR | SAMPLER | FILTER · RESO · ENV · DRIVE | LEVEL · PAN · REVERB · DELAY |
-| COLOUR | MOD | SAMPLER | LFO RATE · LFO DEPTH · LFO DEST · LFO SHAPE | ENV>PD · ENV AMT+ · MOD WHL · AFTERT |
+| COLOUR | MOD | SAMPLER | LFO RATE · LFO DEPTH · LFO DEST · LFO SHAPE | — · ENV AMT+ · MOD WHL · AFTERT |
 | COLOUR | GRIT | SAMPLER | BITS · COMPAND · RATE · DRIFT | LOOP ERR · WOW · CLIP · MIX |
 | LISTEN | LISTEN | SAMPLER | *DEPTH* · *DEPTH* · *DEPTH* · *DEPTH* | *FROM* · *FROM* · *FROM* · *FROM* |
 | SOUNDS | SOUNDS | SAMPLER | ROLE · CATEGORY · LANE · TYPE (SHIFT: more) | SCROLL · SCROLL x3 ·  · SCROLLING |
@@ -81,4 +81,4 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | COLOUR+ | GRAIN | ENV DECAY · BITS · RATE · DRIFT | DUCK · — · — · — |
 | LISTEN | LISTEN | GRAIN | POSITION · SIZE · DENSITY · TUNE | FROM · FROM · FROM · FROM |
 
-Screens: 73. Knobs that do nothing: 70. Pages not built yet: DECK (1).
+Screens: 73. Knobs that do nothing: 71. Pages not built yet: DECK (1).
