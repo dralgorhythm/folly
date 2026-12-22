@@ -27,8 +27,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
 
 ITCM hot bytes placed: 6704 B
 
-The numbers are bytes. Today's free space and the design's spending plan: `research/sequencing-plan.md` §7 in the
-project files. SDRAM is not a link-time region; its 256 KB floor is checked on the host later (S01c and on).
+The numbers are bytes. SDRAM is not a link-time region; its 256 KB floor is checked on the host later (S01c and on).
 
 ## Regions
 

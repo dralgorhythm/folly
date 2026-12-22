@@ -423,7 +423,7 @@ const EngineDesc kDesc = {
     init, compile, start, release, render, cost, shed, tail, level,
 };
 
-// The five presets the kernel bounds pin (research/kernel-bounds.md, "Metal engine (S11)"). OPEN HAT is CLOSED HAT with longer decays.
+// The five presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "Metal engine (S11)"). OPEN HAT is CLOSED HAT with longer decays.
 //              SET       TUNE SPRD WAVE       RING NOISE  HPF | LO FREQ RES DECAY LEVEL | HI FREQ RES DECAY LEVEL
 const Preset kPresets[] = {
     {"CLOSED HAT", {k808,     558, 500, kSquare,     0, 150, 1080,  1100, 300,   40, 500,  1190, 400,   60, 900}},

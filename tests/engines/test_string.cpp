@@ -1,5 +1,5 @@
 // Host tests for the String engine (firmware/src/engines/String.cpp). The sound bounds are committed before the goldens
-// (research/kernel-bounds.md, "String engine (N05)"); the render goldens may only be pinned inside them.
+// (docs/KERNEL_BOUNDS.md, "String engine (N05)"); the render goldens may only be pinned inside them.
 //   tests/build/engines/string_test                          check
 //   DBOY_UPDATE_GOLDEN=1 tests/build/engines/string_test     rewrite tests/engines/golden/string_*.wav (a change that MEANS to change the sound:
 //                                                            add a line to the change manifest)
@@ -75,7 +75,7 @@ struct Bound {
     double decayLo, decayHi;   // ms to -60 dB
     double peakMs;             // the peak lands within this many ms of the hit
 };
-// research/kernel-bounds.md, "String engine (N05)", as written.
+// docs/KERNEL_BOUNDS.md, "String engine (N05)", as written.
 static const Bound kBounds[] = {
     {"PLUCK", -10, -1, 300, 2500, 1000, 2500, 3},
     {"BASS",  -10, -1,  80,  800,  700, 2000, 5},

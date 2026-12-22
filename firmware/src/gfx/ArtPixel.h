@@ -4,7 +4,7 @@
 #include "core/Capacity.h"
 #include "gfx/Canvas.h"
 
-// The visual package's art-pixel kit (research/aesthetics/final/nemesis-visual-package/kit, the render.py helpers), for the live marks a world
+// The visual package's art-pixel kit, for the live marks a world
 // face draws over its backdrop: shapes are built from the backdrop's 3 px art pixel, so the moving marks and the picture are one craft. What stands still
 // snaps to the art grid; what moves snaps only its shape and sits on whole screen pixels (3 px steps at 30 frames a second stutter). Integer only,
 // and each shape is as few Canvas commands as it can be (merged rows), since a face's commands share the frame's arena.
