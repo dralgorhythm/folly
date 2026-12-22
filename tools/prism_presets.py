@@ -12,6 +12,7 @@ import os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prs  # noqa: E402
+from card_levels import leveled  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = os.path.join(ROOT, "content/prism")
@@ -79,7 +80,7 @@ def files():
         z = [0] * 8
         p = dict(id=FIRST_ID + k, name=name, engine=ENGINE, role=role, voices=voices, v=list(v), colour=[], sends=list(sends), mask=0,
                  amp=z, delay=z, reverb=z, chorus=z)
-        out[prs.file_name(p)] = prs.encode_v2(p)
+        out[prs.file_name(p)] = leveled(prs.encode_v2(p))
     return out
 
 
