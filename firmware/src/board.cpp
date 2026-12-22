@@ -132,7 +132,17 @@ extern "C" void System_Initialize() {
     MX_TIM24_Init();
 }
 
-extern "C" void Sdram_Initialize() {
+#if DBOY_SDRAM_BL1
+constexpr uint32_t kSdramBurst = 1;   // staged (#71): what ST's own set-up of this memory family uses. The controller asks for every column itself
+#else
+constexpr uint32_t kSdramBurst = 2;   // as the stock firmware
+#endif
+
+extern "C" void Sdram_Start(uint32_t burst);
+extern "C" void Sdram_Initialize() { Sdram_Start(kSdramBurst); }
+
+// (burst: the memory's burst length, 1 or 2)
+extern "C" void Sdram_Start(uint32_t burst) {
     // Configure Sdram
     SDRAM_HandleTypeDef* hsdram = &hsdram1;
     FMC_SDRAM_CommandTypeDef Command;
@@ -161,7 +171,7 @@ extern "C" void Sdram_Initialize() {
     HAL_SDRAM_SendCommand(hsdram, &Command, SDRAM_TIMEOUT);
 
     // 4. Load Mode Register
-    tmpmrd = (uint32_t)SDRAM_MODEREG_BURST_LENGTH_2 | SDRAM_MODEREG_BURST_TYPE_SEQUENTIAL | SDRAM_MODEREG_CAS_LATENCY_2 | SDRAM_MODEREG_OPERATING_MODE_STANDARD | SDRAM_MODEREG_WRITEBURST_MODE_SINGLE;
+    tmpmrd = (uint32_t)(burst == 1 ? SDRAM_MODEREG_BURST_LENGTH_1 : SDRAM_MODEREG_BURST_LENGTH_2) | SDRAM_MODEREG_BURST_TYPE_SEQUENTIAL | SDRAM_MODEREG_CAS_LATENCY_2 | SDRAM_MODEREG_OPERATING_MODE_STANDARD | SDRAM_MODEREG_WRITEBURST_MODE_SINGLE;
     Command.CommandMode = FMC_SDRAM_CMD_LOAD_MODE;
     Command.CommandTarget = FMC_SDRAM_CMD_TARGET_BANK1;
     Command.AutoRefreshNumber = 1;

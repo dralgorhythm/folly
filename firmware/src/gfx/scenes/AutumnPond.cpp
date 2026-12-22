@@ -10,9 +10,9 @@
 //   BEND      where the ribbon on the post starts from, above or below, and BEND TIME how long it takes to come level
 // A hit brings the mallet down, throws the leaves and lights the reeds, each until its own mode is over; a light runs along the ribbon.
 #include "engines/Modal.h"
+#include "gfx/WaveScratch.h"
 #include "gfx/scenes/Scene.h"
 #include "gfx/scenes/Shapes.h"
-#include "gfx/WaveScratch.h"
 
 namespace gfx {
 namespace scenes {
