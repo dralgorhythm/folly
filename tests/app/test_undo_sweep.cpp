@@ -170,7 +170,8 @@ void everyByte() {
         std::unique_ptr<Project> pj(new Project), was(new Project);
         std::unique_ptr<Transport> tp(new Transport);
         makeDemo(*pj);
-        Undo u(*pj, *tp);
+        EngineControl engine;
+        Undo u(*pj, *tp, engine);
         memcpy((void*)was.get(), pj.get(), sizeof(Project));
         u.begin(0);
         if (!late) u.name("ALL", true);
