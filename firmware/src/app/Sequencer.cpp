@@ -368,7 +368,7 @@ void Sequencer::step(uint32_t nowMs) {
     heardEarly_ = 0;
     // The step after this one, read now when it starts before its line (a negative timing offset) so it can sound there; on a wrap only when
     // the same Ground plays on (a queued Ground's first step plays on its line).
-    const int nextPs = ps + 1 < groundLen() ? ps + 1 : wrapsSame() ? 0 : -1;
+    const int nextPs = !wraps(ps + 1) ? ps + 1 : wrapsSame() ? 0 : -1;
     const Ground& gr = ground();   // model: the playing Ground, read once a step (its lanes' lengths, the offsets)
     gr_ = &gr;   // (playStep reads it too)
     const bool fill = energy_ >= EN_LIFT;   // a Euclid rhythm's added hits (rank 2)
@@ -423,7 +423,7 @@ void Sequencer::step(uint32_t nowMs) {
         readEarly(li, j, mode, at + kPosPerStep, early, (uint32_t)ps + 1, g, fill, carded, nowMs);
     }
     tp_.pstep = (uint16_t)(ps + 1);
-    if (tp_.pstep >= groundLen() && !patternEnd()) ending_ = true;   // a song that stops: let the last step sound, then stop
+    if (wraps(tp_.pstep) && !patternEnd()) ending_ = true;   // a song that stops: let the last step sound, then stop
     readTempo();   // (the Ground the next step plays in: a new one's tempo holds from its first step)
 }
 
@@ -533,7 +533,7 @@ DBOY_COLD void Sequencer::rereadNext(uint32_t nowMs) {
     tp_.reread = 0;
     if (!running_ || tp_.gstep < 0 || tp_.clockExt) return;   // (before the first line, or a clock from outside: the line reads it)
     const int ps = tp_.pstep - 1;   // the step just read
-    const int nextPs = ps + 1 < groundLen() ? ps + 1 : wrapsSame() ? 0 : -1;
+    const int nextPs = !wraps(ps + 1) ? ps + 1 : wrapsSame() ? 0 : -1;
     if (ps < 0 || nextPs < 0) return;   // (a queued Ground's first step plays on its line)
     const uint32_t g = (uint32_t)tp_.gstep;
     const core::TickPos next = posOf(core::tickOf(g + 1, 0));

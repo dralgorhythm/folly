@@ -123,14 +123,19 @@ static void dimLineIn(const BindCtx& x, int, Cell& c) { c.dis = x.rec.source != 
 static void dimRate(const BindCtx& x, int, Cell& c) { c.dis = x.g.prog.advance == ADV_WORLD; if (c.dis) c.why = Toast::WorldMovesChords; }
 static void idleThreshold(const BindCtx& x, int, Cell& c) { c.idle = !x.rec.autoCapture && x.rec.stop == 0; }
 
+// TEMPO and SWING on a Ground with its own: the label names the Ground ("TEMPO G3"), so the player sees whose value the knob turns.
+static void ownPace(const BindCtx& x, int, Cell& c) {
+    if (x.g.bpm != kFollowBpm || x.g.swing != kFollowSwing) c.label.add(" G").num((int)(&x.g - x.pj.grounds) + 1);
+}
+
 static int hiRotate(const BindCtx& x) { return x.ln.len - 1; }
 static int hiVoices(const BindCtx& x) { return lim::voicesMax(x.pj.sounds[x.arg].engine == core::unit::Sampler); }
 
 // {id, label, type, ref, lo, hi, flags, barDen, barLo, mul, hiFn, show, after}
 static constexpr BindDesc kBindDescs[] = {
     // PLAY, PROJECT: the project's tempo and swing
-    {BD::Tempo, "TEMPO", REF(U16, bpmHome(x.pj, x.g)), lim::kBpm.lo, lim::kBpm.hi, BF_FINE | BF_PLACE},
-    {BD::Swing, "SWING", REF(U8, swingHome(x.pj, x.g)), lim::kSwing.lo, lim::kSwing.hi, BF_FINE | BF_PLACE | BF_PCT},
+    {BD::Tempo, "TEMPO", REF(U16, bpmHome(x.pj, x.g)), lim::kBpm.lo, lim::kBpm.hi, BF_FINE | BF_PLACE, 0.0f, 0, 1, nullptr, nullptr, ownPace},
+    {BD::Swing, "SWING", REF(U8, swingHome(x.pj, x.g)), lim::kSwing.lo, lim::kSwing.hi, BF_FINE | BF_PLACE | BF_PCT, 0.0f, 0, 1, nullptr, nullptr, ownPace},
     {BD::LaneLevel, "LEVEL", REF(I16, x.pj.sounds[x.lane].colour[engines::colour::LEVEL]), -600, 60, BF_FINE, 660.0f, -600, 5, nullptr, showLevel},
     // STEP: the lane's rotation and the cursor's step
     {BD::Rotate, "ROTATE", REF(U8, x.ln.euR), 0, kMaxSteps - 1, BF_WRAP | BF_PLACE, 0.0f, 0, 1, hiRotate},
