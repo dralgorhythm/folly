@@ -13,7 +13,7 @@ content/engines/*.PRS what it bakes to (version 2 card files, app/PresetFile.h: 
 
 The engines are read through tests/build/preset_lab (tests/engines/preset_lab.cpp: `cmake --build tests/build --target preset_lab`), so the
 tool never parses C++. A preset (each a dict in "presets"):
-    id      stable, in a factory engine block: 720..799 (the first 80), 141..199 (the per-engine counts, T55), 704..719 (GRAIN, #155). 10..140
+    id      stable, in a factory engine block: 720..799 (the first 80), 141..199 and 207..249 (the per-engine counts, T55), 704..719 (GRAIN, #155). 10..140
             and the scattered 200..703 are CATHODE's card files, 800..899 PRISM's (836.. its reserve); card ids stop at 899;
             900..999 are the built-in rows, 1000+ the player's saves
     name    1..20 printable ASCII, unique among all the card's presets (prs.py check over the card set catches a clash)
@@ -44,6 +44,7 @@ The kit lints (design 16.8), over the factory kits (content/kits/factory.json), 
     "kit_bar" holds the counts as they stand (E3, E4 findings at most; E5 passing pairs in % at least): a ratchet, so they only get better.
 Values are in ParamDef units, as the firmware stores them. A key- or chord-following role (tom) needs its TUNE on a C (multiple of 120)."""
 import json, os, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -58,7 +59,7 @@ OUT = os.path.join(REPO, "content", "engines")
 PACKS = os.path.join(REPO, "content", "packs")
 BUILT_IN = 12   # app/SampleLib.cpp buildFactorySamples: preset_lab numbers a preset's card samples from here
 LAB = os.environ.get("PRESET_LAB", os.path.join(REPO, "tests", "build", "preset_lab"))
-ID_BLOCKS = ((141, 199), (704, 799))   # the factory engine blocks (the integrator's, 2026-12-21; 704..719 GRAIN's); 800..899 PRISM's (content/prism)
+ID_BLOCKS = ((141, 199), (207, 249), (704, 799))   # the factory engine blocks (207..249: M28, once CATHODE files; the integrator's, 2026-12-21; 704..719 GRAIN's); 800..899 PRISM's (content/prism)
 ID_HI = ID_BLOCKS[-1][1]
 POLES = ("Dust", "Haunt", "Glitch", "none")
 FOLLOW = {"kick": "free", "snare": "free", "hat": "free", "ride": "free", "perc": "free", "tom": "key", "bass": "chord", "chord": "chord",
@@ -130,9 +131,14 @@ def heard_values(spec, eng):
 
 
 def lab_render(lines, wav_dir=None):
-    """preset_lab's output over these render lines, with the card samples they play."""
-    head = ["sample %d %s" % (n, sample_path(k)) for k, n in LAB_SAMPLES.items()]
-    return lab(["render"] + ([wav_dir] if wav_dir else []), "\n".join(head + lines) + "\n")
+    """preset_lab's output over these render lines, with the card samples they play. Every line is a sound of its own, so the cores share them."""
+    head = ["sample %d %s" % (n, sample_path(k)) for k, n in LAB_SAMPLES.items()] + [l for l in lines if l.startswith("banks ")]
+    lines = [l for l in lines if not l.startswith("banks ")]
+    cores = os.cpu_count() or 1
+    size = max(100, -(-len(lines) // (2 * cores)))   # two shares a core: some engines take longer than others
+    shares = [lines[i:i + size] for i in range(0, len(lines), size)]
+    with ThreadPoolExecutor(cores) as pool:
+        return "".join(pool.map(lambda some: lab(["render"] + ([wav_dir] if wav_dir else []), "\n".join(head + some) + "\n"), shares))
 
 
 def colour_of(spec, colour):

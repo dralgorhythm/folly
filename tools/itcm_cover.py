@@ -10,7 +10,7 @@ QEMU counts instructions, not where they run, and the memory ratchet only holds 
 the voice's work into a function itcm_functions.ld doesn't name (a renamed lambda: #285 on v10) ran from flash with nothing red.
 This walks the call graph with tools/gen_itcm.py's own walk and rules from the render and from every per-segment entry the host
 reaches through a pointer (engine rows, COLOUR's run table), and sums the HOT_FIRST bytes (the voice loop's passes and the
-per-sample DSP: what gen_itcm places first) that sit at ITCM addresses. Only the placed bytes are gated: hot code added in flash
+per-sample DSP) that sit at ITCM addresses. Only the placed bytes are gated: hot code added in flash
 on purpose is a placement decision (K0: cached flash is as fast for the hot kernel), so the share is reported, not held.
 """
 import os, re, subprocess, sys
@@ -22,7 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ITCM_LD = os.path.join(ROOT, "firmware/platform/itcm_functions.ld")
 LEDGER = os.path.join(ROOT, "docs/LEDGER.md")
 REGISTRY = os.path.join(ROOT, "firmware/src/engines/Registry.cpp")
-ITCM_END = 0x10000   # ITCMRAM is 0x100..0xFFFF (the null page below it traps: #80)
+ITCM_END = gen_itcm.ITCM_END   # ITCMRAM is 0x100..0xFFFF (the null page below it traps: #80)
 SLACK = 512          # bytes under the ledger line that fail: code-size drift passes, one lambda leaving does not
 
 PER_SEGMENT = gen_itcm.PER_SEGMENT   # the per-segment entries (engine rows, COLOUR): one home, in gen_itcm

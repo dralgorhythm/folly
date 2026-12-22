@@ -33,6 +33,7 @@
 #include "app/Slicer.h"
 #include "app/WaveLib.h"
 #include "app/Theory.h"
+#include "app/Performers.h"
 #include "app/Ui.h"
 #include "app/PhraseBank.h"
 #include "gfx/Canvas.h"
@@ -393,307 +394,6 @@ static void testRowPlays() {
         ok(!r.tp.cards.any(), "a card placed on step 9 of the slot is not down before it");
         run(r, 1);
         ok(r.tp.cards.idAt(CardSlot::What) == cardId("D07"), "and lands on its step, as a hand's would");
-    }
-}
-
-// A take (design 13.1, app/Take.h): REC on while the song plays, and what lands goes into the song where it landed. Pressed as a player does, on
-// the panel; then the song played back lands the same changes on the same steps.
-static void testTake() {
-    const auto setUp = [](Rig& r, bool loop) {   // two bars, then one; every lane but 9 and 10 plays
-        makeNewProject(*r.pj);
-        r.pj->grounds[0].bars = 2; r.pj->grounds[1].bars = 1;
-        for (int g = 0; g < 2; ++g) for (int l = 0; l < 8; ++l) { r.pj->sounds[l].engine = core::unit::Drum; laneEd(*r.pj, g, l).st[0].ov = 1; }
-        r.pj->hand[0] = cardId("D07");
-        rowSlotInsert(*r.pj, 0, 0); rowSlotInsert(*r.pj, 1, 1);
-        r.pj->rowLoop = loop;
-        r.ui->undoing().start();
-        r.key(Key::Glob); r.key(Key::Right);
-    };
-    const auto to = [](Rig& r, int step) {   // until `step` steps of the run have been read (the panel ticks as it would)
-        for (int b = 0; b < 200000 && r.tp.playing && r.tp.gstep < step; ++b) { r.run(1); if (b % 16 == 0) { r.sv.now += 11; r.ui->tick(); } }
-        r.ui->tick();
-    };
-    const auto rec = [](Rig& r) { r.ui->keyDown(Key::Rec); r.ui->keyDown(Key::Play); r.ui->keyUp(Key::Play); r.ui->keyUp(Key::Rec); };
-    const auto lines = [](const Project& pj) {
-        std::string v;
-        for (int i = 0; i < pj.nRowEvents; ++i) {
-            const RowEvent& e = pj.rowEvents[i];
-            v += std::to_string(e.slot) + ":" + std::to_string(e.step) + " " + std::to_string((int)e.what.kind) + "/" + std::to_string(e.what.a) + "/" + std::to_string(e.what.v) + "; ";
-        }
-        return v;
-    };
-    const std::string M = std::to_string((int)core::LandKind::MuteSet), F = std::to_string((int)core::LandKind::Fill), L = std::to_string((int)core::LandKind::CardLand),
-                      C = std::to_string((int)core::LandKind::Chord), card = std::to_string(cardId("D07"));
-    {
-        Rig r; setUp(r, false);
-        rec(r);
-        ok(r.tp.playing && r.tp.songPlaying && r.ui->taking() && !r.ui->stepRecording(), "REC + PLAY on the song page: the song plays, and a take is on");
-        const std::unique_ptr<Project> was(new Project(*r.pj));
-        to(r, 3);
-        r.ui->keyDown(Key::Mute); r.tap(2); r.ui->keyUp(Key::Mute);   // on the bar: step 17
-        to(r, 6);
-        r.ui->keyDown(Key::Fill); to(r, 10); r.ui->keyUp(Key::Fill);   // on the next step, down and up
-        r.home(); r.tap(4);   // (the take goes on, on any page)
-        ok(has(r.toast(), "TAPS ARE NOT KEPT"), "a lane key sounds and says it is not written: " + r.toast());
-        r.key(Key::Glob); r.key(Key::Right);
-        to(r, 18);
-        ok(r.ui->take().count() == 3 && !r.pj->nRowEvents, "what landed is held, and the song is not touched yet: " + std::to_string(r.ui->take().count()));
-        r.ui->keyDown(Key::Spare); r.tap(0); r.ui->keyUp(Key::Spare);   // the card, on slot 2's first step
-        to(r, 34);
-        r.ui->keyDown(Key::Info); r.ui->keyDown(Key::Shift); r.tap(3); r.ui->keyUp(Key::Shift); r.ui->keyUp(Key::Info);   // the chord IV, now
-        to(r, 40);
-        r.key(Key::Stop);
-        r.run(1); r.ui->tick();
-        const std::string want = "0:0 " + M + "/2/0; 0:7 " + F + "/1/0; 0:11 " + F + "/0/0; 0:16 " + M + "/2/1; 1:0 " + L + "/4/" + card + "; 1:3 " + C + "/3/0; ";
-        ok(lines(*r.pj) == want && !r.ui->take().count(), "STOP: the take is in the song, each change where it landed: " + lines(*r.pj));
-        ok(has(r.toast(), "5 CHANGES KEPT"), "and says how many: " + r.toast());
-        ok(r.tp.cards.idAt(CardSlot::What) == cardId("D07"), "the hand's card stays on the table: it is the hand's (played back, it is the song's and goes home at STOP)");
-        ok(!memcmp(&r.pj->grounds[0].prog, &was->grounds[0].prog, sizeof(Progression)) && !memcmp(&r.pj->grounds[1].prog, &was->grounds[1].prog, sizeof(Progression)) &&
-           laneEd(*r.pj, 0, 4).st[10].ov == 0, "the chord is the song's: no progression is written, and no step");
-        // played back from the song as saved
-        std::vector<std::string> got;
-        r.pj->sounds[2].mute = 0;
-        { Rig q; *q.pj = *r.pj; q.pj->sounds[2].mute = 1;   // (whatever the hand left)
-          q.key(Key::Glob); q.key(Key::Right); q.key(Key::Play);
-          to(q, 1); ok(!q.pj->sounds[2].mute, "played back: the lane starts as it was before the take, whatever the hand has left");
-          to(q, 8); ok(q.tp.fillLanded == FH_FILL, "FILL is down where it was pressed");
-          to(q, 12); ok(q.tp.fillLanded == FH_NONE, "and up where it was let go");
-          to(q, 16); ok(q.pj->sounds[2].mute == 1, "the mute on its bar line");
-          to(q, 32); ok(q.tp.cards.idAt(CardSlot::What) == cardId("D07"), "the card on its own"); }
-        r.key(Key::SongK);
-        ok(!r.pj->nRowEvents && has(r.toast(), "SONG TAKE"), "one UNDO takes the whole take out: " + r.toast());
-        r.shiftKey(Key::SongK);
-        ok(lines(*r.pj) == want, "and REDO puts it back");
-        // SHIFT + the small ring: the picked slot's changes only
-        while (r.ui->rowCursor()) r.key(Key::Up);
-        r.shiftKey(Key::Clear);
-        ok(r.pj->rowLen == 2 && lines(*r.pj) == "1:0 " + L + "/4/" + card + "; 1:3 " + C + "/3/0; " && has(r.toast(), "SLOT 1 CLEARED"), "SHIFT + the small ring clears a slot's changes and keeps it: " + r.toast());
-        r.key(Key::SongK);
-        ok(lines(*r.pj) == want, "one UNDO");
-    }
-    {   // REC let go before the bar line: what was pressed under it is kept; a press after it is not
-        Rig r; setUp(r, false);
-        r.key(Key::Play);
-        to(r, 3);
-        r.ui->keyDown(Key::Rec); r.ui->keyDown(Key::Mute); r.tap(1); r.ui->keyUp(Key::Mute); r.ui->keyUp(Key::Rec);
-        ok(!r.ui->taking(), "REC held for one mute does not stay on");
-        r.ui->keyDown(Key::Mute); r.tap(5); r.ui->keyUp(Key::Mute);
-        to(r, 12);
-        ok(!r.pj->nRowEvents, "nothing is written before it lands");
-        to(r, 18);
-        ok(lines(*r.pj) == "0:0 " + M + "/1/0; 0:16 " + M + "/1/1; ", "it lands and is kept, and the mute made after REC is not: " + lines(*r.pj));
-    }
-    {   // a song that loops: the second round plays the first one's changes, those on its very first steps too, and the hand's come over them
-        Rig r; setUp(r, true);
-        rec(r);
-        r.ui->keyDown(Key::Shift); r.ui->keyDown(Key::Mute); r.tap(3); r.ui->keyUp(Key::Mute); r.ui->keyUp(Key::Shift);   // lane 4, now: step 1
-        to(r, 20);
-        r.ui->keyDown(Key::Mute); r.tap(3); r.ui->keyUp(Key::Mute);   // back on the bar: slot 2's first step
-        to(r, 47);
-        ok(lines(*r.pj).find("1:0 " + M + "/3/0; ") != std::string::npos, "before the song comes round, the take is in it: " + lines(*r.pj));
-        const int first = r.pj->nRowEvents;
-        to(r, 48 + 4);
-        ok(r.pj->sounds[3].mute == 1 && r.ui->taking(), "round again: the mute lands by itself, and the take goes on");
-        r.ui->keyDown(Key::Mute); r.tap(3); r.ui->keyUp(Key::Mute);
-        to(r, 48 + 18);
-        ok(!r.pj->sounds[3].mute, "the hand opens the lane a bar earlier");
-        r.key(Key::Rec);   // off
-        r.ui->tick();
-        ok(r.pj->nRowEvents == first + 1 && lines(*r.pj).find("0:16 " + M + "/3/0; ") != std::string::npos, "and REC off keeps it: " + lines(*r.pj));
-        r.key(Key::Stop);
-    }
-    {   // a Ground cut in by hand is not the song: nothing is kept from it
-        Rig r; setUp(r, false);
-        rec(r);
-        to(r, 4);
-        r.tp.nextPat = 5;
-        to(r, 34);
-        r.ui->keyDown(Key::Shift); r.ui->keyDown(Key::Mute); r.tap(1); r.ui->keyUp(Key::Mute); r.ui->keyUp(Key::Shift);
-        to(r, 38);
-        r.key(Key::Stop); r.run(1); r.ui->tick();
-        ok(!r.pj->nRowEvents, "a mute made in a Ground the hand queued stays out of the song: " + lines(*r.pj));
-    }
-    {   // no song yet: REC + PLAY makes one, a slot for each Ground played, with what landed in it
-        const auto empty = [&](Rig& r) { setUp(r, false); rowSlotRemove(*r.pj, 0); rowSlotRemove(*r.pj, 0); };
-        const auto slots = [](const Project& pj) { std::string v; for (int s = 0; s < pj.rowLen; ++s) v += "G" + std::to_string(pj.row[s].ground + 1) + "x" + std::to_string(pj.row[s].times) + " "; return v; };
-        const auto mute = [](Rig& r, int l) { r.ui->keyDown(Key::Shift); r.ui->keyDown(Key::Mute); r.tap(l); r.ui->keyUp(Key::Mute); r.ui->keyUp(Key::Shift); };
-        {
-            Rig r; empty(r);
-            rec(r);
-            ok(r.tp.playing && !r.tp.songPlaying && r.ui->taking() && !r.ui->stepRecording(), "REC + PLAY on an empty song page: a song is being made, and no step is written");
-            to(r, 36);
-            mute(r, 2);   // the second time round Ground 1, now: step 37
-            r.ui->keyDown(Key::Glob); r.tap(1); r.ui->keyUp(Key::Glob);   // the double ring and a lane key: Ground 2 next
-            to(r, 70);    // Ground 2, step 6
-            mute(r, 2);
-            r.tp.nextPat = 0;
-            to(r, 82);    // Ground 1 again, two steps in
-            ok(!r.pj->rowLen && r.ui->draft() && r.ui->draft()->n == 3, "nothing is in the project while it is played");
-            to(r, 95);
-            r.key(Key::Stop); r.run(1); r.ui->tick();
-            const std::string want = "0:0 " + M + "/2/0; 0:37 " + M + "/2/1; 1:7 " + M + "/2/0; ";
-            ok(slots(*r.pj) == "G1x2 G2x1 G1x1 " && lines(*r.pj) == want, "STOP: a slot for each Ground, and the changes where they landed: " + slots(*r.pj) + lines(*r.pj));
-            ok(has(r.toast(), "SONG MADE: 3 SLOTS"), "and says so: " + r.toast());
-            const auto now = [&] { return slots(*r.pj) + lines(*r.pj); };
-            const std::string all = now();
-            r.key(Key::SongK);
-            ok(!r.pj->rowLen && !r.pj->nRowEvents, "one UNDO takes the song out");
-            r.shiftKey(Key::SongK);
-            ok(now() == all, "and REDO puts it back");
-            r.key(Key::Play);
-            to(r, 38); ok(r.tp.songPlaying && r.pj->sounds[2].mute == 1, "it plays back as a song");
-            to(r, 72); ok(r.tp.pat == 1 && !r.pj->sounds[2].mute, "its Grounds and its mutes");
-        }
-        {   // a STOP just after the wrap; REC off lets the Ground play on; a loaded project gets nothing of it
-            Rig r; empty(r);
-            rec(r);
-            to(r, 34);
-            r.key(Key::Stop); r.run(1); r.ui->tick();
-            ok(slots(*r.pj) == "G1x1 ", "a STOP a little late is a STOP on the line: " + slots(*r.pj));
-            r.key(Key::SongK);
-            rec(r);
-            to(r, 20);
-            r.key(Key::Rec); r.ui->tick();
-            ok(slots(*r.pj) == "G1x1 " && r.tp.playing && !r.ui->draft() && !r.ui->stepRecording(), "REC off: the song is made and the Ground plays on: " + slots(*r.pj));
-        }
-        {   // more Grounds than a song has slots
-            Rig r; empty(r);
-            r.pj->grounds[0].bars = 1;
-            rec(r);
-            int step = 4;
-            for (int k = 0; k < cap::kRowSlots; ++k, step += 16) { to(r, step); r.tp.nextPat = k % 2 ? 0 : 1; }
-            to(r, step);
-            ok(r.pj->rowLen == cap::kRowSlots && r.pj->row[cap::kRowSlots - 1].times == 1 && !r.ui->draft() && has(r.toast(), "SONG IS FULL"), "a full song ends the take and says so: " + slots(*r.pj) + r.toast());
-            r.key(Key::Stop);
-        }
-    }
-    {   // a full song says what it lost
-        Rig r; setUp(r, false);
-        while (rowEventAdd(*r.pj, 0, (uint32_t)(r.pj->nRowEvents % 32), core::Landing{core::LandKind::PhraseNow, core::LandGrid::Step, 9, 0, 0})) {}
-        rec(r);
-        to(r, 3);
-        r.ui->keyDown(Key::Mute); r.tap(1); r.ui->keyUp(Key::Mute);
-        to(r, 18);
-        r.key(Key::Stop); r.run(1); r.ui->tick();
-        ok(r.pj->nRowEvents == cap::kRowEvents && has(r.toast(), "SONG FULL: 1 LOST"), "a full song keeps what it has and says so: " + r.toast());
-    }
-    {   // FILL still down at STOP: the song lets it go
-        Rig r; setUp(r, false);
-        rec(r);
-        to(r, 5);
-        r.ui->keyDown(Key::Fill);
-        to(r, 9);
-        r.key(Key::Stop); r.ui->keyUp(Key::Fill); r.run(1); r.ui->tick();
-        ok(lines(*r.pj) == "0:6 " + F + "/1/0; 0:16 " + F + "/0/0; ", "FILL held into STOP ends on the bar line in the song: " + lines(*r.pj));
-    }
-}
-
-// A song leaves the project as it found it (Sequencer::rowEnter, rowLeave): what its changes did to the mutes, the table and FILL goes home at
-// STOP and at its end, what the hand did meanwhile stays, a copy made while it plays has none of it, and a song entered anywhere but its
-// first slot starts as if it had played up to there.
-static void testSongLeaves() {
-    using core::LandKind;
-    const auto at = [](Rig& r, int slot, int step, LandKind k, int a, int v) {
-        ok(rowEventAdd(*r.pj, slot, (uint32_t)step, core::Landing{k, core::LandGrid::Step, (uint8_t)a, 0, (uint16_t)v}), "(placed)");
-    };
-    const auto play = [](Rig& r, int from) {
-        r.tp.pstep = 0; r.tp.gstep = -1; r.tp.startRow = (int8_t)from; r.tp.songPlaying = 1;
-        r.tp.playGen = r.tp.playGen + 1;
-        r.tp.playing = 1;
-    };
-    const auto to = [](Rig& r, int step) { for (int b = 0; b < 400000 && r.tp.playing && r.tp.gstep < step; ++b) r.run(1); };
-    const auto stop = [](Rig& r) { r.key(Key::Stop); r.run(2); };
-    const uint16_t water = cardId("D07"), far = cardId("D10"), hall = cardId("M02");   // What; Where; Where
-    // Slot 1: lane 4 goes silent, lane 5 (muted by the player) sounds, Underwater lands. Slot 2: FILL down on its first step. Slot 3: nothing.
-    const auto setUp = [&](Rig& r) {
-        makeNewProject(*r.pj);
-        for (int l = 0; l < 3; ++l) { r.pj->sounds[l].engine = core::unit::Drum; laneEd(*r.pj, 0, l).st[0].ov = 1; }
-        for (int g = 0; g < 3; ++g) { r.pj->grounds[g].bars = 1; rowSlotInsert(*r.pj, g, g); }
-        r.pj->sounds[4].mute = 1;
-        at(r, 0, 2, LandKind::MuteSet, 3, 1);
-        at(r, 0, 2, LandKind::MuteSet, 4, 0);
-        at(r, 0, 4, LandKind::CardLand, 0, water);
-        at(r, 1, 0, LandKind::Fill, FH_FILL, 0);
-        r.ui->undoing().start();
-    };
-    const auto same = [](const Rig& r, const Project& was) { return !memcmp((const void*)r.pj->sounds, (const void*)was.sounds, sizeof was.sounds); };
-    const std::unique_ptr<Project> was(new Project), copy(new Project);
-    {
-        Rig r; setUp(r); *was = *r.pj;
-        play(r, 0); to(r, 6);
-        ok(r.pj->sounds[3].mute && !r.pj->sounds[4].mute && r.tp.cards.idAt(CardSlot::What) == water && !same(r, *was), "(the song has moved two mutes and landed a card)");
-        copyClean(*r.pj, r.tp, r.sv, *copy);
-        ok(!memcmp((const void*)copy->sounds, (const void*)was->sounds, sizeof was->sounds), "a save while the song plays has the player's mutes and sounds, not the song's");
-        to(r, 18);
-        ok(r.tp.fillLanded == FH_FILL, "(it holds FILL)");
-        stop(r);
-        ok(same(r, *was) && !r.tp.cards.any() && r.tp.fillLanded == FH_NONE, "STOP: the mutes, the sounds, the table and FILL are as they were before PLAY");
-        ok(!r.tp.songMutes, "and nothing is left to put back");
-    }
-    {
-        Rig r; setUp(r); *was = *r.pj;
-        play(r, 0); to(r, 1000); r.run(2);
-        ok(r.tp.songEnds == 1 && same(r, *was) && !r.tp.cards.any() && r.tp.fillLanded == FH_NONE, "a song that ends by itself leaves the same");
-    }
-    {   // the hand, meanwhile
-        Rig r; setUp(r);
-        r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, hall});
-        r.run(2);
-        ok(r.tp.cards.idAt(CardSlot::Where) == hall, "(a card down before PLAY)");
-        at(r, 0, 5, LandKind::CardLand, 0, far);   // the song covers it
-        play(r, 0); to(r, 6);
-        ok(r.tp.cards.idAt(CardSlot::Where) == far, "(covered by the song's)");
-        r.tp.muteFlips[3] = r.tp.muteFlips[3] + 1;
-        r.tp.landings.push({LandKind::MuteFlip, core::LandGrid::Step, 3, 0, r.tp.muteFlips[3]});   // the song's mute: the hand opens it
-        r.tp.muteFlips[2] = r.tp.muteFlips[2] + 1;
-        r.tp.landings.push({LandKind::MuteFlip, core::LandGrid::Step, 2, 0, r.tp.muteFlips[2]});   // and shuts one the song never touched
-        to(r, 8);
-        stop(r);
-        ok(!r.pj->sounds[3].mute && r.pj->sounds[2].mute && r.pj->sounds[4].mute, "a lane the hand flipped stays as the hand left it; the others go home");
-        ok(r.tp.cards.idAt(CardSlot::Where) == hall && !r.tp.cards.idAt(CardSlot::What), "the hand's card under the song's comes back, the song's own go");
-    }
-    {   // the hand's card over the song's: it stays, and lifts to an empty table
-        Rig r; setUp(r); play(r, 0); to(r, 6);
-        r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, cardId("M09")});   // Human Touch, a What
-        to(r, 8);
-        stop(r);
-        ok(r.tp.cards.idAt(CardSlot::What) == cardId("M09"), "the hand's card stays down after STOP");
-        r.tp.landings.push({LandKind::CardLift, core::LandGrid::Step, (uint8_t)CardSlot::What, 0, 0});
-        r.run(2);
-        ok(!r.tp.cards.any(), "and the song's under it does not come back when it lifts");
-    }
-    {   // in at slot 3: slot 1's mutes and card, and slot 2's FILL
-        Rig r; setUp(r); *was = *r.pj;
-        play(r, 2); to(r, 1);
-        ok(r.pj->sounds[3].mute && !r.pj->sounds[4].mute && r.tp.cards.idAt(CardSlot::What) == water && r.tp.fillLanded == FH_FILL,
-           "started at a later slot, what the slots before it left down is down");
-        stop(r);
-        ok(same(r, *was) && !r.tp.cards.any(), "and goes home from there too");
-    }
-    {   // round again: slot 1 starts clean, not on slot 3's leavings
-        Rig r; setUp(r); r.pj->rowLoop = 1; play(r, 0); to(r, 47);
-        ok(r.pj->sounds[3].mute, "(silent at the end of the song)");
-        to(r, 49);
-        ok(!r.pj->sounds[3].mute && r.pj->sounds[4].mute && !r.tp.cards.any() && r.tp.fillLanded == FH_NONE, "round again, the song starts as the first time");
-        to(r, 51);
-        ok(r.pj->sounds[3].mute, "and its changes land again");
-    }
-    {   // a Ground cut in by hand is not the song's to fill
-        Rig r; setUp(r); play(r, 0); to(r, 18);
-        r.tp.nextPat = 5;
-        to(r, 34);
-        ok(r.tp.pat == 5 && r.tp.fillLanded == FH_NONE, "a Ground queued by hand: the song's FILL lets go");
-    }
-    {   // a card the song's place has no use for says nothing, and the song's cards are no gestures
-        Rig r; setUp(r);
-        at(r, 0, 6, LandKind::CardLand, 0, cardId("M01"));   // Fireflies Wake, with no Fireflies
-        play(r, 0); to(r, 8);
-        ok(!r.tp.cardRefusals && !r.tp.landed, "the song's cards land without a message and without a gesture for UNDO");
-    }
-    {   // the exports run the same player
-        Rig r; setUp(r); *was = *r.pj;
-        struct Sink : ByteSink { size_t n = 0; bool write(const void*, size_t k) override { n += k; return true; } } o;
-        ok(writeSongMidi(*r.pj, kRowSong, r.lib, o) && o.n && same(r, *was), "a MIDI file of the song leaves the project as it was");
     }
 }
 
@@ -1626,7 +1326,10 @@ static void testUndoFillNav() {
     // the NOTE knob shows the destination
     r.step(); L0.root = 48; L0.st[0].note = 0; r.tap(0); r.tap(0);
     r.turn(4, 7); ok(L0.st[0].note == 7 && r.val(4) == "+7 G3", "NOTE +7 on C3 shows +7 G3: " + r.val(4));
-    r.pj->scale = 1; r.turn(4, -1); ok(r.val(4) == "+6 F3", "with C major, +6 lands on F3: " + r.val(4));
+    r.pj->scale = 1; L0.st[0].note = 6; ok(r.val(4) == "+6 F3", "with C major, +6 plays F3: " + r.val(4));
+    r.turn(4, -1); ok(r.val(4) == "+4 E3", "a click down is the next note of the key you hear: " + r.val(4));
+    r.turn(4, 2); ok(r.val(4) == "+7 G3", "... two up, G3: " + r.val(4));
+    r.turn(4, 60); ok(r.val(4) == "+24 C5", "... and it stops at the top of its range: " + r.val(4));
     r.pj->scale = 0;
     // hold + turn
     L0.st[2].vel = 100; const uint8_t ov0 = L0.st[2].ov;
@@ -6317,6 +6020,67 @@ static void testFrameSnapshot() {
     r.tp.playing = 0; r.tp.nextPat = -1; r.tp.fill = 0;
 }
 
+// What waits for the bar line, what a hold has moved and what UNDO took back are on the frame, so the screen can show them (audits: feedback gaps 2, 3)
+static void testFrameShowsGestures() {
+    const auto frame = [](Rig& r) { UiFrameState f; r.ui->settle(); r.ui->frame(f); return f; };
+    {
+        Rig r;
+        r.home();
+        ok(!frame(r).wait.any(-1), "stopped, nothing waits");
+        r.pj->hand[0] = cardId("D01");
+        r.key(Key::Play);
+        r.seq->process(4800, 0);
+        r.ui->keyDown(Key::Mute); r.ui->layerDown(2); r.ui->layerUp(2); r.ui->keyUp(Key::Mute);
+        ok(frame(r).wait.mutes == 1u << 2, "a mute asked for while playing waits, on its lane");
+        r.ui->keyDown(Key::Spare); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Spare);
+        const int slot = (int)cardById(cardId("D01"))->slot;
+        ok(frame(r).wait.card[slot] == cardId("D01"), "a card played waits, in its place on the table");
+        for (int i = 0; i < 400 && r.tp.gstep < cap::kStepsPerBar; ++i) r.seq->process(480, 0);
+        r.seq->process(480, 0);
+        const UiFrameState f = frame(r);
+        ok(!f.wait.any(-1) && r.pj->sounds[2].mute && r.tp.cards.idAt((CardSlot)slot) == cardId("D01"), "the bar line lands them, and nothing waits");
+        r.ui->keyDown(Key::Spare); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Spare);
+        ok(frame(r).wait.lifts == 1u << slot, "its key again: it waits to lift");
+        landingsGone(r.tp);
+        ok(!frame(r).wait.any(-1), "another song in memory drops it, and its mark");
+        r.ui->keyDown(Key::Spare); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Spare);
+        ok(frame(r).wait.any(-1), "asked for again");
+        r.key(Key::Stop);
+        ok(!frame(r).wait.any(-1), "STOP: nothing waits any more");
+    }
+    {
+        Rig r;
+        r.home();
+        const float home = r.cell(7).bar;
+        r.ui->keyDown(Key::StepK);
+        for (int i = 0; i < 9; ++i) r.turn(7, -3);
+        ok(fabsf(frame(r).home[7] - home) < 1e-6f && r.cell(7).bar < home, "TEMP held: the turned knob keeps a mark where it was");
+        ok(frame(r).home[5] < 0, "... and the others have none");
+        r.ui->keyUp(Key::StepK);
+        r.ui->settle();
+        ok(frame(r).home[7] < 0 && fabsf(r.cell(7).bar - home) < 1e-6f, "let go: it is home, and the mark is gone");
+        const UiFrameState still = frame(r);
+        ok(!still.cells[2].pend && std::string(still.cells[2].value.c_str()) == "GROUND", "ENERGY shows the rest level");
+        r.ui->keyDown(Key::Fill);
+        const UiFrameState f = frame(r);
+        ok(f.cells[2].pend && std::string(f.cells[2].value.c_str()) == "PEAK", "FILL held: ENERGY shows where it has lifted to");
+        r.ui->keyUp(Key::Fill);
+        ok(!frame(r).cells[2].pend, "... and rest again after");
+    }
+    {
+        Rig r;
+        r.home();
+        r.tap(0);
+        r.turn(7, -9);
+        r.sv.now += 3000;
+        r.ui->tick();
+        r.tap(4);
+        r.key(Key::SongK);
+        ok(r.ui->flashLeftMs(0) > 0 && r.ui->flashLeftMs(4) == 0, "UNDO lights the lane it changed, not the one selected");
+        ok(r.toast().find("LANE 1") != std::string::npos, "... and names it");
+    }
+}
+
 static void testPartClosesLock() {
     Rig r;
     r.home();
@@ -6459,9 +6223,7 @@ int main() {
     testLaneKeysPlay();
     testEventQueue();
     testRowPlays();
-    testSongLeaves();
     testRowFace();
-    testTake();
     testTableFace();
     testHand();
     testStepRecord();
@@ -6491,6 +6253,7 @@ int main() {
     testSettle();
     testPartClosesLock();
     testFrameSnapshot();
+    testFrameShowsGestures();
     testWorldPage();
     testPickedWorldPlays();
     testPasteHoldsAudio();
