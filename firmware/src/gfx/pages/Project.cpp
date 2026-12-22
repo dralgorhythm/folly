@@ -57,8 +57,10 @@ void drawExportCols(Canvas& cv, const ExportCols& c, int kind, int done) {
     const int mid = kExY + kExH / 2;
     if (!stems) cv.fill(kExX, kExY, kExW, kExH, midi ? kCardStock : kBand, 255, 4);
     if (midi)
-        for (int x = kExX + 10; x < kExX + kExW - 10; x += 28)
-            for (const int y : {kExY + 5, kExY + kExH - 11}) cv.fill(x, y, 6, 6, kScreenBg, 255, 3);
+        for (int x = kExX + 10; x < kExX + kExW - 10; x += 28) {   // its feed holes, above and below
+            cv.fill(x, kExY + 5, 6, 6, kScreenBg, 255, 3);
+            cv.fill(x, kExY + kExH - 11, 6, 6, kScreenBg, 255, 3);
+        }
     if (!lanes) return;
     auto colX = [&](int i) { return kExX + 8 + i * (kExW - 16) / c.n; };
     if (!stems && !midi) {   // the mix: every lane that hits, one inside the other round the middle
