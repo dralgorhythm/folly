@@ -1,7 +1,7 @@
 // The hit-list gate: every script in tests/play/scripts played headless (PlayRun.h) and held to tests/play/golden/<name>.hits, byte for byte. The WASM
 // build of the same runner is held to the same files (web/test/play.mjs), so a host/WASM divergence fails one side or the other.
 //   ctest --test-dir tests/build -R '^play$'           the gate
-//   DBOY_UPDATE_GOLDEN=1 tests/build/play/play_test    rewrite the goldens: a golden change needs a line in docs/CHANGE_MANIFEST.md
+//   DBOY_UPDATE_GOLDEN=1 tests/build/play/play_test    rewrite the goldens: a golden change needs a file in docs/manifest/
 #include <dirent.h>
 
 #include <algorithm>
