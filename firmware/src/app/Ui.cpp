@@ -1559,8 +1559,10 @@ void Ui::loadPlaying(int i) {
     n.on = true;
     n.slot = (int16_t)i;
     n.bar = tp_.gstep / cap::kStepsPerBar;
-    if (i < 0) makeFactoryProject(i + kFactoryProjects, next);   // (the firmware's own: nothing can go wrong with it)
-    else {
+    if (i < 0) {   // (the firmware's own: nothing can go wrong with it)
+        makeFactoryProject(i + kFactoryProjects, next);
+        next.loud = SongSwapLog::kFactory;
+    } else {
         // read first: a slot that cannot be read changes nothing, and what plays plays on
         int missing = 0;
         card_.busy(Toast::Loading);

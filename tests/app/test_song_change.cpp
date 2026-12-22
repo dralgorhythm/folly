@@ -240,6 +240,8 @@ static void testAsLoud() {
     makeSong(*r.made, kNew);
     r.made->loud = 0;
     ok(r.sv.saveSlot(4, *r.made), "(a song never measured is on the card)");
+    r.made->loud = 120;
+    ok(r.sv.saveSlot(5, *r.made), "(and a quiet one)");
     r.made->loud = 80;   // -20 dB, measured when it was saved
     ok(r.sv.saveSlot(3, *r.made), "(the new song is on the card)");
     r.pj->loud = 100;
@@ -251,9 +253,12 @@ static void testAsLoud() {
     r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
     r.to(40);
     ok(!strcmp(r.pj->name, "OLD ONE") && r.tp.song.match == 0 && r.tp.song.loud == 0, "UNDO brings the old one back at its own level: " + std::to_string(r.tp.song.match));
-    r.tp.song.loud = 60;   // as the first one plays, 8.25 dB over a song nobody has measured
+    r.tp.song.loud = 60;
     r.load(4); r.to(60);
-    ok(r.tp.song.match == SongSwapLog::kMostUp, "6 dB up at most: " + std::to_string(r.tp.song.match));
+    ok(!strcmp(r.pj->name, "NEW ONE") && r.tp.song.match == 0, "a song nobody has measured comes in as it was saved: " + std::to_string(r.tp.song.match));
+    r.tp.song.loud = 60;
+    r.load(5); r.to(80);
+    ok(r.tp.song.match == SongSwapLog::kMostUp, "9 dB up at most: " + std::to_string(r.tp.song.match));
     r.tp.song.loud = 90;
     r.ui->keyDown(Key::File); r.ui->keyUp(Key::File);
     r.ui->keyDown(Key::Shift); r.ui->keyDown(Key::Ok); r.ui->keyUp(Key::Ok); r.ui->keyUp(Key::Shift);

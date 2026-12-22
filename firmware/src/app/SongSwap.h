@@ -39,10 +39,10 @@ struct SongSwapLog {
     volatile int8_t matchWas = 0;   // ... and the one that left
     volatile uint8_t loud = 0;      // how loud the song that plays is without that, measured (audio interrupt); 0: not yet
     volatile uint8_t fresh = 0;     // songs loaded while stopped: another one is measured from there (main loop)
-    static constexpr int kUnmeasured = 93, kMostUp = 24, kMostDown = 48;   // a song never measured: as loud as the Starters. 6 dB up at most: the limiter takes the peaks; 12 down
-    void matches(uint8_t left, uint8_t comes) {   // Project::loud of each, on the line
-        const auto of = [](int measured, int saved) { return measured ? measured : saved ? saved : kUnmeasured; };
-        const int by = match - of(loud, left) + of(0, comes), to = by > kMostUp ? kMostUp : by < -kMostDown ? -kMostDown : by;
+    static constexpr int kFactory = 93, kMostUp = 36, kMostDown = 48;   // the firmware's own songs, within 2 dB. 9 dB up at most: the limiter takes the peaks; 12 down
+    void matches(uint8_t left, uint8_t comes) {   // Project::loud of each, on the line. One not known: nothing to match, the turn stays as it is
+        const int has = loud ? loud : left, by = has && comes ? match - has + comes : match;
+        const int to = by > kMostUp ? kMostUp : by < -kMostDown ? -kMostDown : by;
         const int8_t was = match;
         match = back ? matchWas : (int8_t)to;
         matchWas = was;
