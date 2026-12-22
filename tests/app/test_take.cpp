@@ -372,6 +372,17 @@ static void testKnobs() {
         stop(q);
         const SongKnob k{core::unit::Colour, MoveKind::Colour, engines::colour::LEVEL, (uint8_t)q.ui->sel()};
         ok(low < home && knobNow(q.pj->moves, 0, k, 6, false).from == low && knobNow(q.pj->moves, 0, k, 21, false).from == home, "the take has the hold and the way home");
+        int line = 9;   // the one it was let go for
+        while (line < 20 && !knobNow(q.pj->moves, 0, k, (uint32_t)line, false).leapt) ++line;
+        const KnobNow before = knobNow(q.pj->moves, 0, k, (uint32_t)line - 1, false);
+        ok(line < 20 && before.leaps && before.from == low && before.to == home, "it jumps home on the line it was let go for, line " + std::to_string(line));
+        play(q);
+        to(q, line - 1);
+        bool rests = level(q) == low;
+        int blocks = 0;
+        while (q.tp.gstep < line) { rests = rests && level(q) == low; q.seq->process(32, q.sv.now); ++blocks; }
+        ok(rests && blocks > 20 && level(q) == home, "and so it plays: at rest until then");
+        stop(q);
     }
     // a song made by playing it: its knobs are in it
     {
