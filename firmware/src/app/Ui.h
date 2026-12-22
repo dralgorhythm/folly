@@ -278,6 +278,7 @@ class Ui : public Panel, public ViewSource {
 
     // ---- undo and redo (UNDO, SHIFT + UNDO): app/Undo.h has the bytes, the panel's own state is put straight here
     void undo(bool again);   // `again`: redo
+    uint32_t idleGrounds() const;
     void undoNow(bool again);
     enum : uint8_t { DueNone, DueUndo, DueRedo };
     uint8_t undoDue_ = DueNone;   // pressed while TEMP's values were on their way home: it waits for them

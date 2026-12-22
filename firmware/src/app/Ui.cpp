@@ -1483,6 +1483,14 @@ void Ui::undo(bool again) {
     undoNow(again);
 }
 
+// The Grounds the sequencer does not read before its next change of Ground but one: not the playing one, the queued one, or the row's next.
+uint32_t Ui::idleGrounds() const {
+    uint32_t busy = 1u << (tp_.pat < kGrounds ? tp_.pat : 0);
+    if (const int next = tp_.nextPat; next >= 0 && next < kGrounds) busy |= 1u << next;
+    if (tp_.songPlaying && pj_.rowLen) busy |= 1u << pj_.row[tp_.playRow + 1 < pj_.rowLen ? tp_.playRow + 1 : 0].ground;
+    return ((1u << kGrounds) - 1) & ~busy;
+}
+
 void Ui::undoNow(bool again) {
     undo_.ready();
     const Undo::Tag* top = again ? undo_.next() : undo_.top();
@@ -1490,6 +1498,8 @@ void Ui::undoNow(bool again) {
     const Undo::Tag t = *top;
     const bool song = t.kind == Undo::Kind::Song;
     if (song && tp_.playing) stop();   // (as a load does)
+    if (song) engine_.quiet();
+    const uint32_t later = idleGrounds();
     if (t.kind == Undo::Kind::Delete && !card_.saveSlot(t.slot, undo_.gone())) {   // the only copy there is: it can be tried again
         say(card_.cardProblem() != Toast::None ? card_.cardProblem() : Toast::NotUndone);
         return;
@@ -1503,11 +1513,12 @@ void Ui::undoNow(bool again) {
     {
         const AudioHold hold(engine_);   // (the audio interrupt sees all of it as it was, or as it is)
         if (!undo_.still()) { undoDue_ = again ? DueRedo : DueUndo; return; }   // (something landed since it was compared: once more, next pass)
-        if (again) undo_.redo();
-        else undo_.undo();
+        if (again) undo_.redo(later);
+        else undo_.undo(later);
         if (song) landingsGone(tp_);
         tp_.reread = (1u << kLanes) - 1;   // (the step before read each lane's next step as it was, #456)
     }
+    undo_.rest([this](auto&& back) { const AudioHold hold(engine_); back(); });
     // what follows from the project, outside it
     for (int i = 0; i < kSounds; ++i) if (laneSample(i) != sample[i]) browser_.clearLaneFolder(i);   // (back in the sample's own folder)
     browser_.clearStepMoved();
