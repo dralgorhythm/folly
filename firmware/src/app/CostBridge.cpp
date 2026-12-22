@@ -11,44 +11,55 @@ const char* const kActionNames[] = {"release oldest voice", "unison width off", 
                                     "fold off", "converter off", "heavy filter to light", "filter 2 off", "amp to lite", "amp off",
                                     "delay off", "reverb off", "chorus off", "compressor off", "less detail"};
 
-// A lane's detail rungs (cost::Action::Detail), cumulative: COLOUR's first (bits, rate, drive, filter quality), then an engine row's own
-// shed() rungs; a rung that saves nothing is folded into the next. `row`: the lane's engine row (nullptr: the sampler, costed by its voices).
-static void laneDetails(const Sound& so, const engines::EngineDesc* row, cost::PartDesc& d) {
+// One half of a lane's detail rungs (cost::Action::Detail), cumulative: what is left to pay after each, and the shed mask it means. A rung that
+// saves nothing is folded into the next.
+struct Rungs {
+    int n = 0;
+    float cost[cost::kDetails + 1] = {};
+    uint8_t mask[cost::kDetails + 1] = {};
+    void add(float c, int k) { if (c < cost[n] - 1e-4f) { ++n; cost[n] = c; mask[n] = (uint8_t)((1u << k) - 1); } }
+};
+// COLOUR's (bits, rate, drive, filter quality), for the lane
+static Rungs colourRungs(const Sound& so) {
     namespace col = engines::colour;
+    Rungs r;
+    r.cost[0] = col::costOf(so.colour, 0);
+    for (int k = 1; k <= col::kShedRungs; ++k) r.add(col::costOf(so.colour, (uint8_t)((1u << k) - 1)), k);
+    return r;
+}
+// ...and an engine row's own shed() rungs, for a voice (nullptr: the sampler, costed by its voices)
+static Rungs engineRungs(const Sound& so, const engines::EngineDesc* row) {
     constexpr int kEngineRungs = 8;   // count-ok: the most rung bits an engine's shed() is asked for
     constexpr float kSr = 44100.0f;   // (the cost does not depend on it)
-    float lane[cost::kDetails + 1], voice[cost::kDetails + 1];
-    uint8_t cm[cost::kDetails + 1] = {}, em[cost::kDetails + 1] = {};
-    int nc = 0, ne = 0;
-    lane[0] = col::costOf(so.colour, 0);
-    for (int k = 1; k <= col::kShedRungs; ++k) {
-        const uint8_t m = (uint8_t)((1u << k) - 1);
-        const float c = col::costOf(so.colour, m);
-        if (c < lane[nc] - 1e-4f) { ++nc; lane[nc] = c; cm[nc] = m; }
+    Rungs r;
+    if (!row || !row->compile || !row->cost) return r;
+    alignas(16) unsigned char b[cap::kPatchBytes], t[cap::kPatchBytes];
+    const engines::HitCtx ctx{kSr, nullptr, nullptr, nullptr};
+    row->compile(so.params, ctx, b);
+    r.cost[0] = row->cost(b);
+    for (int k = 1; row->shed && k <= kEngineRungs && r.n < cost::kDetails - engines::colour::kShedRungs; ++k) {
+        memcpy(t, b, row->patchBytes);
+        row->shed(t, (uint8_t)((1u << k) - 1));
+        r.add(row->cost(t), k);
     }
-    voice[0] = 0.0f;
-    if (row && row->compile && row->cost) {
-        alignas(16) unsigned char b[cap::kPatchBytes], t[cap::kPatchBytes];
-        const engines::HitCtx ctx{kSr, nullptr, nullptr, nullptr};
-        row->compile(so.params, ctx, b);
-        voice[0] = row->cost(b);
-        for (int k = 1; row->shed && k <= kEngineRungs && nc + ne < cost::kDetails; ++k) {
-            memcpy(t, b, row->patchBytes);
-            const uint8_t m = (uint8_t)((1u << k) - 1);
-            row->shed(t, m);
-            const float c = row->cost(t);
-            if (c < voice[ne] - 1e-4f) { ++ne; voice[ne] = c; em[ne] = m; }
-        }
-    }
-    d.details = (uint8_t)(nc + ne);
+    return r;
+}
+// The two as the ladder walks them: COLOUR's first, then the row's.
+static void setDetails(cost::PartDesc& d, const Rungs& colour, const Rungs& engine) {
+    d.details = (uint8_t)(colour.n + engine.n);
     for (int i = 0; i <= d.details; ++i) {
-        const int ci = i < nc ? i : nc, ei = i > nc ? i - nc : 0;
-        d.laneAt[i] = lane[ci];
-        d.colourMask[i] = cm[ci];
-        d.voiceAt[i] = voice[ei];
-        d.engineMask[i] = em[ei];
+        const int ci = i < colour.n ? i : colour.n, ei = i - ci;
+        d.laneAt[i] = colour.cost[ci];
+        d.colourMask[i] = colour.mask[ci];
+        d.voiceAt[i] = engine.cost[ei];
+        d.engineMask[i] = engine.mask[ei];
     }
 }
+static_assert(engines::colour::kShedRungs < cost::kDetails, "a lane has room for COLOUR's rungs and its engine's");
+
+// Amps run in cap::kAmpSlots shared slots (FxSection::bindAmps): only a part holding one is costed, and one waiting for a slot plays dry.
+// A part keeps its slot while an amp turned off fades out (a few ms through its model): costed as CLEAN, the lightest model, until then.
+static uint8_t ampOf(const Project& pj, int part) { return (snd::ampHeld(pj) >> part) & 1 ? (uint8_t)clampi(snd::ampModel(pj, part), 1, 4) : 0; }
 
 cost::PartDesc partDesc(const Project& pj, int part, uint8_t priorityOverride) {
     cost::PartDesc d;
@@ -56,18 +67,25 @@ cost::PartDesc partDesc(const Project& pj, int part, uint8_t priorityOverride) {
     if (smp) {
         // NO_DESC: one audible slot, nothing else (the sampler's cost is its voice count), and the lane's COLOUR
         d.voice = cost::VoiceDesc();
-        laneDetails(pj.sounds[part], nullptr, d);
     } else {
         d.row = true;   // an engine row (an id this build lacks plays silent: no cost)
-        laneDetails(pj.sounds[part], engines::find(snd::kind(pj, part)), d);
     }
+    setDetails(d, colourRungs(pj.sounds[part]), engineRungs(pj.sounds[part], smp ? nullptr : engines::find(snd::kind(pj, part))));
     d.voices = (uint8_t)snd::voices(pj, part);
     d.priority = priorityOverride != 0xFF ? priorityOverride : (uint8_t)snd::priority(pj, part);
     d.sampler = smp;
-    // Amps run in cap::kAmpSlots shared slots (FxSection::bindAmps): only a part holding one is costed, and one waiting for a slot plays dry.
-    // A part keeps its slot while an amp turned off fades out (a few ms through its model): costed as CLEAN, the lightest model, until then.
-    d.amp = (snd::ampHeld(pj) >> part) & 1 ? (uint8_t)clampi(snd::ampModel(pj, part), 1, 4) : 0;
+    d.amp = ampOf(pj, part);
     return d;
+}
+
+void recolourDesc(const Project& pj, int part, cost::PartDesc& d) {
+    int at = d.details;                              // the engine's rungs start where its mask is still empty
+    while (at > 0 && d.engineMask[at]) --at;
+    Rungs engine;
+    engine.n = d.details - at;
+    for (int i = 0; i <= engine.n; ++i) { engine.cost[i] = d.voiceAt[at + i]; engine.mask[i] = d.engineMask[at + i]; }
+    setDetails(d, colourRungs(pj.sounds[part]), engine);
+    d.amp = ampOf(pj, part);
 }
 
 // The shared effects as one more part of the ladder: what is in use is what some part sends to, or the compressor being on. It has the
