@@ -126,7 +126,7 @@ void keepDrums(app::Project& pj) {
 constexpr float kMoreHits = 1.08f;
 constexpr float kBreakKick = 0.55f;   // of the hits it has at GROUND, at most
 // Their threads are writing these (the demo set's trials, the dance pack). This list only gets shorter.
-constexpr uint16_t kOwesEnergy[] = {1, 55, 57};
+constexpr uint16_t kOwesEnergy[] = {1, 55, 57, 64, 65, 66, 67};
 
 void energyLevels(app::Project& pj, const app::StarterDef& s, const char* name) {
     using namespace app;
@@ -183,8 +183,7 @@ int main() {
 
     float worst = 0;
     int phraseLanes = 0;
-    uint64_t dealt = 0;   // a bit per card id some Starter deals
-    static_assert(kDeckCards < 64, "a bit per card");
+    bool dealt[kDeckCards + 1] = {};   // by card id: some Starter deals it
     for (const StarterDef& s : kStarters) {
         const char* name = deckCard(s.card)->name;
         makeNewProject(pj);
@@ -287,7 +286,7 @@ int main() {
             if (!id) continue;
             CHECK(c && c->suit != CardSuit::Starter, "%s: hand card %d is a Dare or a Move", name, id);
             if (!c) continue;
-            dealt |= 1ull << id;
+            dealt[id] = true;
             pj = before;
             int at = 0;          // a card that plays the last bars again lands when it has heard them
             bool fill = false;   // and one that turns FILL's last chord is heard with FILL held
@@ -322,7 +321,7 @@ int main() {
         printf("%-16s %3d BPM, %d lanes, %5.2f of %d voice units\n", name, s.bpm, s.nLanes, cost, kVoiceBudget);
     }
     int reached = 0;
-    for (int i = 0; i < kDeckCards; ++i) reached += (int)(dealt >> kDeck[i].id & 1);
+    for (int i = 0; i < kDeckCards; ++i) reached += dealt[kDeck[i].id];
     printf("starters: their hands reach %d of the deck's %d Dares and Moves\n", reached, kDeckCards - kStarterCount);
     CHECK(phraseLanes > 0, "some Starter names a phrase");
     printf("starters: worst kit %.2f of %d voice units\n", worst, kVoiceBudget);

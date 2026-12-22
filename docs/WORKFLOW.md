@@ -2,6 +2,8 @@
 
 `main` is what works: the checks pass on it. Changes go in through a branch and a pull request. CI (`.github/workflows/ci.yml`) runs the tiers a change can affect; the `verify-and-ship` skill says which and how to read them.
 
+**From outside the team?** Ask in the pull request; a maintainer answers there and merges it. Where a page here names the integrator, a deputy or a thread, that is someone the maintainer asks, not you.
+
 1. **Branch** from an up-to-date `main`: `git switch main && git pull && git switch -c <kind>/<short-name>`. Kinds: `feature/`, `fix/`, `docs/`, `workflow/`.
 2. **Commit** in steps that make sense on their own. The message says what changed and why; the first line is the summary.
 3. **Check** before pushing: `tools/check_all.sh --quick` (the host tests and the preset files; `--text` is its five seconds that need no build), and `tools/arm_check.py --seed` when firmware code changed (CI's ARM job here: memory, instruction counts, the ledger's lines). `tools/check_all.sh` adds the website in Chrome.

@@ -12,11 +12,15 @@ void FxRepeat::prepare(float sampleRate) {
     sr_ = sampleRate;
     size_ = (int)(sr_ * kMaxSec) + 2 * kFade + 1;   // a whole slice plus its lead-in, never written over while it plays
     ring_.assign((size_t)size_ * 2, 0);
+    cum_.assign(kBuckets, 0);
     reset();
 }
 
 void FxRepeat::reset() {
     for (auto& v : ring_) v = 0;
+    for (auto& v : cum_) v = 0;
+    acc_ = rec_ = run_ = from_ = nMarks_ = 0;
+    nPosted_ = 0;
     w_ = 0;
     stop_ = OFF;
     xf_ = 0;
@@ -39,71 +43,106 @@ int FxRepeat::sliceFor(int stop, bool triplet) const {
     return len > most ? most : len < 2 * kFade ? 2 * kFade : len;
 }
 
+void FxRepeat::hit(int offset) {
+    if (nPosted_ < kPosted) posted_[nPosted_++] = (int16_t)offset;
+}
+
+void FxRepeat::record(const float* l, const float* r, int n) {
+    for (int k = 0; k < nPosted_; ++k) {
+        const uint32_t t = rec_ + (uint32_t)posted_[k];
+        if (!nMarks_ || t - mark_[(nMarks_ - 1) % kMarks] >= (uint32_t)kApart) mark_[nMarks_++ % kMarks] = t;
+    }
+    uint32_t acc = acc_;
+    for (int i = (int)(-rec_ & (kEvery - 1)); i < n; i += kEvery) {
+        const uint32_t t = rec_ + (uint32_t)i;
+        if ((t & ((1u << kBucketBits) - 1)) == 0) cum_[(t >> kBucketBits) % kBuckets] = acc;
+        const int32_t m = (store16(l[i]) + store16(r[i])) >> kSumShift;
+        acc += (uint32_t)(m * m);
+    }
+    acc_ = acc;
+    for (int i = 0; i < n; ++i) {
+        ring_[(size_t)w_ * 2] = store16(l[i]);
+        ring_[(size_t)w_ * 2 + 1] = store16(r[i]);
+        if (++w_ == size_) w_ = 0;
+    }
+    rec_ += (uint32_t)n;
+}
+
+float FxRepeat::level(uint32_t from, int len) const {
+    const uint32_t a = from >> kBucketBits, last = (rec_ - 1) >> kBucketBits;
+    uint32_t b = (from + (uint32_t)len) >> kBucketBits;
+    if ((int32_t)(b - last) > 0) b = last;
+    if ((int32_t)(b - a) <= 0) return 0.0f;
+    return (float)(cum_[b % kBuckets] - cum_[a % kBuckets]) / (float)(b - a);
+}
+
+void FxRepeat::pick(int len, bool keep) {
+    const uint32_t most = (uint32_t)(size_ - 2 * kFade - 1), held = rec_ < most ? rec_ : most;   // frames there are to loop
+    const int beat = sliceFor(QUARTER, false);
+    const float mix = level(rec_ - ((uint32_t)beat < held ? (uint32_t)beat : held), beat), enough = mix * kUnder * kUnder;
+    uint32_t best = rec_ - (uint32_t)len;
+    float loud = -1.0f;
+    if (keep && rec_ - from_ >= (uint32_t)len) { best = from_; loud = level(from_, len); }
+    const int marks = nMarks_ < (uint32_t)kMarks ? (int)nMarks_ : kMarks;
+    for (int k = 1; k <= marks && loud < enough; ++k) {
+        const uint32_t m = mark_[(nMarks_ - (uint32_t)k) % kMarks], ago = rec_ - m;
+        if (ago > held) break;
+        if (ago < (uint32_t)len) continue;
+        const float v = level(m, len);
+        if (v > loud) { loud = v; best = m; }
+    }
+    if (loud < 0.0f) loud = level(best, len);
+    from_ = best;
+    len_ = len;
+    g_ = at(w_ - (int)(rec_ - best));
+    p_ = (int)((rec_ - best + run_) % (uint32_t)len);   // in time: what plays is what played a whole number of slices ago
+    if (p_ >= len - 2 * kFade) p_ -= len;               // (too near the seam for a fade of its own: from the lead-in)
+    if (p_ < -kFade) p_ = -kFade;
+    const float over = mix * kOver * kOver;
+    gain_ = loud <= 0.0f || mix <= 0.0f ? 1.0f : loud > over ? sqrtf(over / loud) : loud < enough ? sqrtf(enough / loud) : 1.0f;
+    if (gain_ > kMostLift) gain_ = kMostLift;
+}
+
 void FxRepeat::process(float* l, float* r, int n) {
     // block rate: the knob's stop and the tempo (a seam starts a crossfade from wherever the sound is now)
-    if (stop_ == OFF && want_ != OFF) {   // grab the slice that just played
-        len_ = sliceFor(want_, wantT_);
-        g_ = at(w_ - len_);
-        p_ = 0;
+    const auto seam = [&] { oldPos_ = at(g_ + p_); oldGain_ = gain_; xf_ = kFade; oldDry_ = false; };
+    if (stop_ == OFF && want_ != OFF) {   // grab a slice of what just played
+        run_ = 0;
+        pick(sliceFor(want_, wantT_), false);
         xf_ = kFade;
         oldDry_ = true;
     } else if (stop_ != OFF && want_ == OFF) {   // let go: the loop out, the mix back
-        oldPos_ = at(g_ + p_);
-        xf_ = kFade;
-        oldDry_ = false;
+        seam();
     } else if (stop_ != OFF) {
         const int len = sliceFor(want_, wantT_);
         if (len != len_) {
-            int held = w_ - g_;   // what was recorded from the grab point to where recording stopped
-            if (held <= 0) held += size_;
-            if (len > held) {   // longer than what is held after it (a roll back up, or a slower tempo): the slice that ends where it stopped
-                oldPos_ = at(g_ + p_);
-                g_ = at(w_ - len);
-                p_ = -kFade;
-                xf_ = kFade;
-                oldDry_ = false;
-            } else if (p_ >= len - kFade) {   // shorter, and the head is already past it: restart the slice
-                oldPos_ = at(g_ + p_);
-                p_ = -kFade;
-                xf_ = kFade;
-                oldDry_ = false;
-            }
-            len_ = len;
+            seam();
+            pick(len, true);
         }
     }
     stop_ = want_;
-    if (stop_ == OFF && xf_ == 0) {   // not looping: record, and the mix passes untouched
-        for (int i = 0; i < n; ++i) {
-            ring_[(size_t)w_ * 2] = store16(l[i]);
-            ring_[(size_t)w_ * 2 + 1] = store16(r[i]);
-            if (++w_ == size_) w_ = 0;
-        }
-        return;
-    }
+    if (stop_ == OFF) record(l, r, n);   // not looping, or letting go: the mix as it came
+    nPosted_ = 0;
+    if (stop_ == OFF && xf_ == 0) return;   // the mix passes untouched
+    if (stop_ != OFF) run_ += (uint32_t)n;
     for (int i = 0; i < n; ++i) {
         float nl = l[i], nr = r[i];
-        if (stop_ == OFF) {   // releasing: the mix is recorded again from here
-            ring_[(size_t)w_ * 2] = store16(l[i]);
-            ring_[(size_t)w_ * 2 + 1] = store16(r[i]);
-            if (++w_ == size_) w_ = 0;
-        } else {
+        if (stop_ != OFF) {
             if (p_ >= len_ - kFade && xf_ == 0) {   // the wrap: the old head runs on to the slice's end while the new one leads back in
-                oldPos_ = at(g_ + p_);
+                seam();
                 p_ = -kFade;
-                xf_ = kFade;
-                oldDry_ = false;
             }
             const size_t k = (size_t)at(g_ + p_) * 2;
-            nl = load16(ring_[k]);
-            nr = load16(ring_[k + 1]);
+            nl = load16(ring_[k]) * gain_;
+            nr = load16(ring_[k + 1]) * gain_;
             ++p_;
         }
         if (xf_ > 0) {
             float ol = l[i], or_ = r[i];
             if (!oldDry_) {
                 const size_t k = (size_t)oldPos_ * 2;
-                ol = load16(ring_[k]);
-                or_ = load16(ring_[k + 1]);
+                ol = load16(ring_[k]) * oldGain_;
+                or_ = load16(ring_[k + 1]) * oldGain_;
                 oldPos_ = at(oldPos_ + 1);
             }
             const float x = (float)xf_ * (1.0f / (float)kFade);   // the old source's weight

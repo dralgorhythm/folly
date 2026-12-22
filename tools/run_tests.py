@@ -6,12 +6,20 @@
 A leaking test killed CI's host job twice in three days (audio_test 10 GB on 2026-12-20, undo_sweep 9.7 GB on 12-22; the runners have 8 GB).
 A dead runner leaves no test name and reads as bad luck, and on main it stops every merge. Any test process over LIMIT_MB is killed here, so its
 test fails with the reason. Watching reads /proc (Linux; elsewhere the tests just run).
+When a picture, a hit list or a generated page no longer matches its committed copy, it ends by saying what to do about that.
 Ends with the tests' processor time and the slowest five, the host tier's running cost. Reported, not gated: runners vary by 10 to 30%.
 """
 import os, re, resource, signal, subprocess, sys, threading
 
 LIMIT_MB = 2048   # the largest honest test holds about 300 MB
 EVERY = 0.25      # seconds between looks
+GOLDEN = re.compile(r"differs? from (its reference|golden|\S*golden/)|DBOY_UPDATE_GOLDEN=1")   # how the tests say a committed copy is out of date
+HINT = """
+golden: something the tests compare with a committed copy has changed (the FAIL lines above say what).
+golden: not meant? The change reached further than you thought: fix the code, not the copy.
+golden: meant? Write the copies again, read the diff, and give the reason in one new file (docs/manifest/README.md):
+golden:   DBOY_UPDATE_GOLDEN=1 ctest --test-dir {build} --rerun-failed; git diff --stat
+"""
 
 
 def processes():
@@ -45,9 +53,10 @@ def main(argv):
     done, killed = threading.Event(), []
     if os.path.isdir("/proc/self"):
         threading.Thread(target=watch, args=(p.pid, done, killed), daemon=True).start()
-    times = []
+    times, stale = [], False
     for line in p.stdout:
         sys.stdout.write(line)
+        stale = stale or bool(GOLDEN.search(line))
         m = re.search(r"Test +#\d+: (\S+) .*?([\d.]+) sec", line)
         if m:
             times.append((float(m[2]), m[1]))
@@ -55,6 +64,8 @@ def main(argv):
     done.set()
     for k in dict.fromkeys(killed):
         print("FAILED: " + k)
+    if stale and rc:
+        print(HINT.format(build=argv[0]))
     u = resource.getrusage(resource.RUSAGE_CHILDREN)
     print(f"host tests cost: {u.ru_utime + u.ru_stime:.0f} s of processor time; slowest: " + ", ".join(f"{n} {t:.0f} s" for t, n in sorted(times, reverse=True)[:5]))
     return rc or bool(killed)

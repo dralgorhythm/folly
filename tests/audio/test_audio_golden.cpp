@@ -15,7 +15,7 @@
 // records the toolchain the goldens were made on. Never compare these hashes with WASM or ARM.
 //
 //   DBOY_UPDATE_GOLDEN=1 tests/build/audio_golden_test     rewrites the goldens (keeping each scene's tolerance); the same for
-//                                                          audio_golden_fw_test. A changed golden needs a line in docs/CHANGE_MANIFEST.md
+//                                                          audio_golden_fw_test. A changed golden needs a file in docs/manifest/
 //                                                          (tools/check_manifest.py, in CI). When the gate fails in CI, the quick job
 //                                                          uploads the runner's regenerated goldens as the artifact "audio-golden".
 //   tests/build/audio_golden_test SCENE                     renders only the scenes whose name starts with SCENE
@@ -317,7 +317,7 @@ int main(int argc, char** argv) {
             if (f) fclose(f);
             continue;
         }
-        if (it == golden.end()) { printf("FAIL %s: no golden (a new or renamed scene: DBOY_UPDATE_GOLDEN=1, and a line in docs/CHANGE_MANIFEST.md)\n", sc.name.c_str()); ++fails; continue; }
+        if (it == golden.end()) { printf("FAIL %s: no golden (a new or renamed scene: DBOY_UPDATE_GOLDEN=1, and a file in docs/manifest/)\n", sc.name.c_str()); ++fails; continue; }
         const Golden& g = it->second;
         if (g.frames != frames) { printf("FAIL %s: %zu frames, the golden has %zu\n", sc.name.c_str(), frames, g.frames); ++fails; continue; }
         if (g.hash == h) continue;   // bit-identical
@@ -333,7 +333,7 @@ int main(int argc, char** argv) {
         for (const auto& [name, g] : golden)
             if (!seen.count(name)) {
                 if (update) { remove((dir() + "/" + name + ".f32").c_str()); continue; }
-                printf("FAIL %s: a golden with no scene (removed or renamed: DBOY_UPDATE_GOLDEN=1, and a line in docs/CHANGE_MANIFEST.md)\n", name.c_str());
+                printf("FAIL %s: a golden with no scene (removed or renamed: DBOY_UPDATE_GOLDEN=1, and a file in docs/manifest/)\n", name.c_str());
                 ++fails;
             }
     }

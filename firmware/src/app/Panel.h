@@ -130,6 +130,7 @@ class Panel {
     bool putStepEx(int ln, int i, const StepEx& e);   // ... written back (false: the pool is full; what fit is in)
 
     int16_t& pageValue(int page, int param);
+    void sampleKnobTurned(int lane, int page, int param);   // a loop is searched, and slices are cut, once the knob they follow has stopped
     int pageValue(int page, int param) const;
     int shownValue(int page, int param) const;   // what a cell shows: the open step lock's value if it has one for this knob, else the sound's
     int paramMax(int page, int param) const;
