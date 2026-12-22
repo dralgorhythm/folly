@@ -1,13 +1,6 @@
-<<<<<<< HEAD
 // What the governor and the MIXER's meter count in: one plain voice = 1.0 u. It was the plain voice of the retired CATHODE (one oscillator, a
 // state-variable low-pass, nothing else), and the numbers below are from a run of it on the board; an engine says its own cost in the same unit
 // (EngineDesc::cost, checked on the board). The governor reads real cycles, so a wrong figure only mis-orders the degrade ladder.
-=======
-// From the CATHODE engine's cost benchmark, gone with it (#368) and its generator: kept as it was, for the governor's order of filters.
-// Units: a plain voice (ONE audible phase-distortion oscillator, a low-pass, nothing else; the silent second slot is skipped) = 1.0.
-// Measured with the firmware's exact savings on (cost_bench with COST_CFG=fw), on the host, so these are
-// RELATIVE costs. Filter and drive extras are for kTableOversample and are scaled at use.
->>>>>>> origin/main
 #pragma once
 
 namespace cost {
