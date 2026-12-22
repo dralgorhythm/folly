@@ -13,6 +13,8 @@
 // loops exactly. Mischief draws by transport tick, so each pass of a loop differs.
 #include "worlds/Aftershock.h"
 
+#include <string.h>
+
 #include "core/Id.h"
 #include "core/Random.h"
 
@@ -36,7 +38,6 @@ constexpr uint32_t kMaxWidthQ8 = (2 * kTicksPerBar) << 8;
 static_assert(kMaxWidthQ8 * 112 / 64 >> 8 < 65536, "a flight must fit Pulse::gap");
 constexpr uint32_t kMaxRollTicks = kMaxRollBars * kTicksPerBar;
 static_assert(kMaxRollTicks < 65536, "a roll's age must fit Pulse::age");
-constexpr uint8_t kFloor = 6;   // an echo quieter than this is not heard and ends the roll
 
 // MISCHIEF: each echo has mischief * 129 / 65536 chance (25% at the top) of a flare: its velocity jumps
 // toward the shock's (never past it) by a Gutenberg-Richter step (each size half as likely as the one
@@ -76,12 +77,14 @@ void reset(void* p, uint32_t, const uint8_t*) {
     State& s = *static_cast<State*>(p);
     s = State{};
     for (uint8_t& q : s.quiet) q = 255;
+    s.flared = 255;
 }
 
 void tick(void* st, const WorldIn& in, WorldOut& out) {
     State& s = *static_cast<State*>(st);
     const uint8_t* k = in.knobs;
-    s.position = (uint8_t)positionQ(k[kPosition]);
+    memcpy(s.knobs, k, sizeof s.knobs);
+    if (s.flared < 255) ++s.flared;
     for (uint8_t& q : s.quiet) if (q < 255) ++q;
 
     // Live pulses first, so a shock heard this tick first echoes a full flight later.
@@ -90,7 +93,7 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
         if (!p.wQ8) continue;
         ++p.age;
         if (--p.wait) continue;
-        const uint32_t v = p.vel * absorbQ8(k[kAbsorb]) >> 8;   // the roll's envelope: a flare never lengthens it
+        const uint32_t v = echoVel(p, k);   // the roll's envelope: a flare never lengthens it
         if (v < kFloor) { p = Pulse{}; continue; }
         uint32_t heardVel = v;
         int nudge = 0;
@@ -101,6 +104,7 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
                 if (v < p.shock) heardVel += (p.shock - v) * (size + 1) / 8;
                 nudge = (int)((r >> 24) % 7) - 3;
                 out.mischiefFired = 1;
+                s.flared = 0;
             }
         }
         const uint8_t echo = p.bounce;
@@ -113,23 +117,13 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
                                          (uint8_t)(p.side ? 127 : 0),   // which wall: a LISTEN on value pans it ping-pong
                                          (uint8_t)(echo < cap::kRanks ? echo : cap::kRanks - 1)};
         }
-        p.vel = (uint8_t)v;
-        if (p.bounce < 255) ++p.bounce;
-        p.side ^= 1;
-        p.wQ8 = (uint32_t)((uint64_t)p.wQ8 * driftQ8(k[kDrift]) >> 8);
-        if (p.wQ8 < kMinGapQ8 || p.wQ8 > kMaxWidthQ8) { p = Pulse{}; continue; }
-        fly(p, k, nudge);
-        if (p.age + p.wait >= kMaxRollTicks) p = Pulse{};   // the next echo would fall past the roll's horizon
+        if (!bounce(p, k, v, nudge)) p = Pulse{};
     }
 
     // The input bus: each heard hit is a main shock.
     for (int h = 0; h < in.nHeard && in.heard; ++h) {
         if (in.heard[h].vel < kFloor) continue;
-        Pulse& p = s.p[quietest(s)];
-        p = Pulse{};
-        p.wQ8 = widthTicks(k[kWidth]) << 8;
-        p.vel = p.shock = in.heard[h].vel;
-        fly(p, k, 0);
+        begin(s.p[quietest(s)], k, in.heard[h].vel);
     }
 
     // Readings. Tension: the live echo energy (sum of what each roll last sounded). Phase: the loudest
@@ -151,6 +145,25 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
 }
 
 }   // namespace
+
+void begin(Pulse& p, const uint8_t* k, uint8_t vel) {
+    p = Pulse{};
+    p.wQ8 = widthTicks(k[kWidth]) << 8;
+    p.vel = p.shock = vel;
+    fly(p, k, 0);
+}
+
+uint32_t echoVel(const Pulse& p, const uint8_t* k) { return p.vel * absorbQ8(k[kAbsorb]) >> 8; }
+
+bool bounce(Pulse& p, const uint8_t* k, uint32_t vel, int nudge) {
+    p.vel = (uint8_t)vel;
+    if (p.bounce < 255) ++p.bounce;
+    p.side ^= 1;
+    p.wQ8 = (uint32_t)((uint64_t)p.wQ8 * driftQ8(k[kDrift]) >> 8);
+    if (p.wQ8 < kMinGapQ8 || p.wQ8 > kMaxWidthQ8) return false;
+    fly(p, k, nudge);
+    return p.age + p.wait < kMaxRollTicks;   // else the next echo would fall past the roll's horizon
+}
 
 uint32_t widthTicks(uint8_t w) { return kWidths[w * kWidthCount / 128]; }
 uint32_t positionQ(uint8_t x) { return 16 + x * 96u / 127; }

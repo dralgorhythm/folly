@@ -84,6 +84,7 @@
     X(TapsNotKept, "TAPS ARE NOT KEPT")                     \
     X(KitNotKept, "KIT IS NOT KEPT")                        \
     X(ChangesKept, "# CHANGES KEPT")                        \
+    X(SongMade, "SONG MADE: # SLOTS")                       \
     X(SongFullLost, "SONG FULL: # LOST")                    \
     X(RecWritesThese, "REC WRITES THESE")                    \
     X(RecWritesSteps, "REC WRITES STEP LANES")              \
@@ -142,6 +143,7 @@
     X(PatternEmpty, "GROUND # IS EMPTY")                     \
     X(PatternEmptied, "GROUND # EMPTIED")                    \
     X(Undone, "UNDONE: @")                                  \
+    X(CalledOff, "CALLED OFF: @")                           \
     X(Redone, "REDONE: @")                                  \
     X(UndoneOne, "ONE STEP UNDONE")                         \
     X(RedoneOne, "ONE STEP REDONE")                         \
@@ -278,6 +280,8 @@
     X(NothingCopied, "NOTHING COPIED: C COPIES THE LANE") \
     X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING " CLEARS THEM") \
     X(PatternLocksFull, "NO ROOM FOR MORE LOCKS") \
+    X(UndoAgainStops, "RIGHT S AGAIN STOPS AND UNDOES @") \
+    X(RedoAgainStops, "RIGHT S AGAIN STOPS AND REDOES @") \
     X(NothingToUndo, "NOTHING TO UNDO") \
     X(TempHoldsNothing, "TEMP HOLDS NOTHING") \
     X(NothingToRedo, "NOTHING TO REDO") \

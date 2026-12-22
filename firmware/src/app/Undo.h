@@ -109,8 +109,11 @@ public:
     void lands(const char* what, bool wide = false) {
         landing_.clear();
         landing_.add(what);
+        postedAt_ = j_.undos();
         landingWide_ = landingWide_ || wide;
     }
+    // After ready(): the last gesture is what the press that posted the newest change did besides (a kit's tags, a phrase kept for a card).
+    bool besidePost() const { return j_.undos() == postedAt_ + 1; }
     // The main loop is about to change something that follows from what is there already (a cut made again, the locks a kit left): no gesture.
     void follows() {
         if (away()) { restDue_ = true; return; }
@@ -198,29 +201,34 @@ public:
     int redos() const { return j_.redos(); }
     size_t used() const { return j_.used(); }
     // `later`: Grounds nothing reads now (a bit each). They are left out, for `rest` to bring back straight after, each under a hold of its own: a
-    // hold is then as long as one Ground and not as the song.
-    void undo(uint32_t later = 0) {
+    // hold is then as long as one Ground and not as the song. What a hold need not wait for, the journal's own half, is `rest`'s too.
+    void undo() { undo(0); rest([](auto&& back) { back(); }); }
+    void redo() { redo(0); rest([](auto&& back) { back(); }); }
+    void undo(uint32_t later) {
         const Ids was(tp_.cards);
-        while (j_.undos() && j_.undoTag().kind == Kind::Spent) step(false);
+        while (j_.undos() && j_.undoTag().kind == Kind::Spent) whole(false);
         const bool card = j_.undos() && j_.undoTag().kind == Kind::Delete;
-        step(false, card ? 0 : later);
-        if (card) j_.dropRedos();   // (the file is not deleted again)
+        if (card) whole(false), j_.dropRedos();   // (the file is not deleted again)
+        else step(false, later);
         settle(was);
     }
-    void redo(uint32_t later = 0) {
+    void redo(uint32_t later) {
         const Ids was(tp_.cards);
-        const int then = j_.undos() + 1;   // (only the last one turned can leave Grounds for `rest`)
-        const bool more = j_.redos() > 1 && j_.undoTagAt(then).kind == Kind::Spent;
-        step(true, more ? 0 : later);
-        while (j_.redos() && j_.redoTag().kind == Kind::Spent) step(true);   // (as undo passes over it)
+        const bool more = j_.redos() > 1 && j_.undoTagAt(j_.undos() + 1).kind == Kind::Spent;
+        if (!more) step(true, later);
+        else do whole(true); while (j_.redos() && j_.redoTag().kind == Kind::Spent);   // (as undo passes over it)
         settle(was);
     }
     template <class Held>
     void rest(Held&& held) {   // held(fn): runs fn with the audio held
+        level();
         for (; later_; later_ &= later_ - 1) {
-            j_.aim(later_ & (0u - later_), false);
+            const uint32_t one = later_ & (0u - later_);
+            j_.aim(one, false);
             while (j_.pick()) held([this] { j_.place(); });
+            keep(one, false);
         }
+        turned_ = false;
     }
 
     // What the panel put straight after an undo is not a gesture.
@@ -238,12 +246,23 @@ private:
     static constexpr uint32_t kRestMs = 600;
     static constexpr size_t kSlice = 4096, kAll = ~(size_t)0, kDone = ~(size_t)0;
 
+    void keep(uint32_t which, bool others) {
+        if (!turned_) return;
+        j_.aim(which, others);
+        while (j_.pick()) j_.keep();
+    }
+    void level() {   // the journal's half of all that is not left for `rest`: once
+        if (!levelled_) keep(~later_, true);
+        levelled_ = true;
+    }
     void turn(bool back, uint32_t later) {
         later_ = 0;
+        turned_ = levelled_ = false;
         if (!j_.turn(back)) return;
         j_.aim(~later, true);
         while (j_.pick()) j_.place();
         later_ = later;
+        turned_ = true;
     }
     struct Ids {
         uint16_t id[kTableSlots];
@@ -273,6 +292,7 @@ private:
     void land() {
         finish();
         const uint32_t n = tp_.landed - seenLanded_;
+        if (!n) return;   // (a look was under way: it saw the landing, which is the gesture looked at)
         seenLanded_ = seenLanded_ + n;
         open(0);
         if (landsBare_) tag_.kit = kNoKit;   // (it landed with the song's kit: what it did to the sounds is not told from the kit)
@@ -317,7 +337,12 @@ private:
     // The next `budget` bytes of the look under way (at_: how far it is, through the ranges).
     void look(size_t budget) {
         songKit();
-        if (at_ == 0) seenAt_ = stamp();
+        if (at_ == 0) {   // (what came since the gesture opened is looked at with it, so it is not another)
+            if (landsBare_) tag_.kit = kNoKit;   // (as in land)
+            landsBare_ = false;
+            seen();
+            seenAt_ = stamp();
+        }
         lookOn(budget);
         if (stamp() != seenAt_) {   // the interrupt wrote in the middle of it: from the start again, all one gesture
             seen();
@@ -363,7 +388,11 @@ private:
         j_.absorb(offsetof(Project, kit), offsetof(Project, kit) + sizeof(Project::kit));
     }
     // One gesture back or forth, on the sounds it was made on.
-    void step(bool again, uint32_t later = 0) {
+    void whole(bool again) {
+        step(again, 0);
+        rest([](auto&& back) { back(); });
+    }
+    void step(bool again, uint32_t later) {
         const auto go = [&] { turn(!again, later); };
         const Tag& t = again ? j_.redoTag() : j_.undoTag();
         const uint32_t kit = t.kit;
@@ -375,7 +404,10 @@ private:
             putKitPart(pj_, *tp_.songKit.home);
             tp_.cards.rebase(pj_);
         }
+        absorbKit();   // (the journal keeps what the shadow has as the way forward: these sounds, not the ones aside)
+        absorbCards();
         go();
+        level();
         if (own) {
             tp_.cards.unbase(pj_);
             takeKitPart(pj_, *tp_.songKit.home);
@@ -383,7 +415,9 @@ private:
         putKitPart(pj_, *aside_);
         tp_.cards.rebase(pj_);
         absorbKit();
+        absorbCards();
     }
+    void absorbCards() { j_.absorb(kCards, kBeside); }
     uint32_t stamp() const { return tp_.landed * 256u + tp_.cards.moved; }
     void lookOn(size_t budget) {
         size_t skip = at_;
@@ -430,12 +464,15 @@ private:
     bool landingWide_ = false;
     bool own_ = false;                 // what is found is the open gesture's (false: it follows from the last one)
     bool wide_ = false, restDue_ = false, lateLook_ = false;
+    int postedAt_ = -1;   // the gestures there were when a change was last posted
     uint32_t run_ = 0, lastAt_ = 0, seenLanded_ = 0, seenAt_ = 0;
     uint8_t seenMoved_ = 0;
     static constexpr uint32_t kNoKit = ~0u;   // Tag::kit: a gesture whose change of the sounds is not in the journal
     uint32_t seenKit_ = 0;
     bool landsBare_ = false;
     int ground_ = 0, late_ = 0;
+    bool levelled_ = false;            // (that much of it is done)
+    bool turned_ = false;              // a gesture went back and the journal is not level with it yet: `rest` does that
     uint32_t later_ = 0;               // the Grounds `rest` has still to bring back
     size_t at_ = kDone;
     const std::unique_ptr<Project> gone_;

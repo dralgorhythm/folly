@@ -77,11 +77,11 @@ void deal(Rig& r, int factory) {
 }
 
 // A card adds to a value once, and never to one that a card of another slot moves, but for the resting Energy: that is what the arithmetic of a lift
-// (CardTable) and of a turn a card came into (Temp::cardsCame) stands on.
+// (CardTable) and of a turn a card came into (Temp::cardsCame) stands on. (A Replay adds to nothing.)
 void slotsAreApart() {
     const auto apart = [](CardTarget a, CardTarget b) { return a != b && a >= CardTarget::Floor && b >= CardTarget::Floor; };   // two sections share no lane
     for (const CardDef* a : tableCards()) for (int i = 0; i < a->nFx; ++i) for (int j = 0; j < i; ++j)
-        ok(!(a->fx(i).what == a->fx(j).what && a->fx(i).index == a->fx(j).index) || apart(a->fx(i).target, a->fx(j).target), std::string(a->name) + " adds to one value twice");
+        ok(!(a->fx(i).what == a->fx(j).what && a->fx(i).what != CardDo::Replay && a->fx(i).index == a->fx(j).index) || apart(a->fx(i).target, a->fx(j).target), std::string(a->name) + " adds to one value twice");
     for (const CardDef* a : tableCards()) for (const CardDef* b : tableCards()) {
         if (a->slot >= b->slot) continue;
         for (int i = 0; i < a->nFx; ++i) for (int j = 0; j < b->nFx; ++j) {

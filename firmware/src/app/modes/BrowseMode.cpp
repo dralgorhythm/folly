@@ -76,6 +76,10 @@ const char* BrowseMode::kitName(int row) const {
     return b && row - factoryKits() < b->count() ? b->at(row - factoryKits()).name : nullptr;
 }
 bool BrowseMode::kitOnCard(int row) const { return row >= factoryKits(); }
+void BrowseMode::kitCalledOff() {
+    if (alts_) altOn_ = altWas_;
+    else kitOn_ = kitWas_;
+}
 bool BrowseMode::kitWaiting() const { return (kitOn_ >= 0 || altOn_ >= 0) && kitPending(p_.transport().kit); }
 
 // OK: the kit on the bar (now: at the next step), one undo. Refused, saying why: a swap still waiting, a full landing queue.
@@ -99,6 +103,7 @@ void BrowseMode::loadKit(bool now) {
         p_.say(r == KitPost::Full ? Toast::TooManyWaiting : Toast::KitLanding);
         return;
     }
+    kitWas_ = kitOn_;
     kitOn_ = row;
     for (int i = 0; i < kSounds; ++i) p_.undoing().beside.loaded[i] = pj.sounds[i].preset;   // (the preset tags follow once it lands; a factory kit's are its own)
     p_.engine().wavesChanged();   // the banks its sounds play, loaded before the bar
@@ -141,6 +146,7 @@ void BrowseMode::loadAlt(bool now) {
         p_.say(r == KitPost::Full ? Toast::TooManyWaiting : Toast::KitLanding);
         return;
     }
+    altWas_ = altOn_;
     altOn_ = idx_;
     p_.undoing().beside.loaded[pi] = (int16_t)h->id;
     p_.engine().wavesChanged();

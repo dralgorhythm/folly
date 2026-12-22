@@ -85,7 +85,7 @@ class Sequencer {
     void reseed(uint32_t seed = kSeed) { seed_ = seed; }
     uint32_t runSeed() const { return runSeed_; }   // this run's (audio/EngineLanes: DRIFT draws from it too)
     int pending() const { return q_.count(); }
-    int landingsWaiting() const { return landings_.waiting(); }   // taken from Transport::landings, not landed yet
+    int landingsWaiting() const { return tp_.due.waiting(); }   // taken from Transport::landings, not landed yet
     // The Energy level (app/Energy.h) this step plays at: what a world hit's rank and a step's window are cut against. Set at each step line.
     int energyLevel() const { return energy_; }
     // The main loop (P11 #235): the sound locks the next step's notes on lane `li` will carry (what step() puts in NoteStart::locks), so their
@@ -301,7 +301,7 @@ class Sequencer {
         if (e.start && e.fx == 0) sink_.releaseAhead(e.note.ahead);
         else if (e.fx == 1) fxShelf_.release(e.note.ahead);
     }
-    void land(core::Tick t, uint32_t place, bool all) { if (landings_.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
+    void land(core::Tick t, uint32_t place, bool all) { if (tp_.due.waiting()) landDue(t, place, all); }   // (inline: a step with none stays in ITCM)
     void landDue(core::Tick t, uint32_t place, bool all);   // the landings due on this step line (all: every one, now)
     // ---- cards (app/Cards.h, design L15, L16, L26): the table lives in the transport, app/Performers.h plays it; roles are resolved against these counts
     void kitLand(core::Tick t, const core::Landing& l);    // the staged kit lands (app/KitSwap.h)
@@ -311,6 +311,10 @@ class Sequencer {
     }
     __attribute__((always_inline)) void counted(int li) { ++barHits_[li]; }   // a lane's hit sounded (busiest: most hits in the last bar)
     void ratedStep(int li, int len, int mode, core::TickPos at, uint32_t place, bool fill, uint32_t nowMs);   // a lane a card halves or doubles
+    // Lanes a card repeats (CardDo::Replay): the ring holds each lane's bars, taken as the card lands. After PLAY there is nothing to repeat, so
+    // the lane plays by itself until it has played as many bars as the card asks for.
+    void replayStep(uint32_t g);
+    void replayLane(int li, uint32_t place, int nextPs, core::TickPos line, bool playedEarly, uint32_t nowMs);
     bool cardMasked(int li, uint32_t place, core::Tick t) const {   // a card masks this step of the bar on lane li (probed)
         if (!(tp_.cards.mask[li] >> (place % cap::kStepsPerBar) & 1)) return false;
         probe(core::ProbeKind::Silenced, t, li, (uint8_t)core::Origin::Step, (int)core::Why::CardMask);
@@ -331,6 +335,7 @@ class Sequencer {
     const Phrase* phraseFor(int li, uint32_t place);   // its phrase (taken on a bar line), or nullptr: silence
     void latchPhrase(int li);   // the lane takes LaneHead::phrase now (a bar line, or a PhraseNow landing)
     void phraseLane(int li, int len, uint32_t place, int nextPs, core::TickPos line, int mode, bool playedEarly, uint32_t nowMs);
+    void playRead(int li, int i, const StepCore& sc, int mode, core::TickPos line, int micro, uint32_t place, core::TickPos span, int chord, uint32_t nowMs);
     void phraseHits(int li, const Phrase& ph, int i, uint32_t place, core::TickPos line, int mode, int early, uint32_t nowMs);
     int pickSlice(const SliceMap& m, int li, int stepIx, int pos, uint32_t k, uint8_t& rev);
     void pushFxLocks(int li, int part, const Lock* locks, int n, core::TickPos here, core::TickPos until);
@@ -371,6 +376,7 @@ class Sequencer {
     bool rowEnters_ = false;   // PLAY, a jump, or round again: rowEnter at the next step line
     bool rowFill_ = false;     // FILL is down and the row holds it
     void rowStart();                              // PLAY: the slot to start from (Transport::startRow), its Ground
+    void draftNext();   // Transport::draft, at a wrap
     void rowStep(core::Tick t, uint32_t place);   // the row's changes due on this step line
     int rowAfter() const;                         // the Ground after this pass: itself, another, or kRowEnds
     static constexpr int kRowEnds = -1;
@@ -392,7 +398,6 @@ class Sequencer {
     uint32_t runSeed_ = kSeed;    // this run's
     core::ProbeSink probe_ = nullptr;
     void* probeCtx_ = nullptr;
-    Landings landings_;
     uint8_t drops_ = 0;   // Transport::drops, as last seen
     EnergyRamp ramp_;
     uint8_t energy_ = EN_GROUND;
@@ -404,6 +409,8 @@ class Sequencer {
     uint64_t ghost_[kLanes] = {};
     static_assert(cap::kMaxSteps <= 64, "a lane's ghost steps are one 64-bit row");
     HitRing* ring_ = nullptr;
+    uint32_t held_ = 0;           // the lanes the ring holds (replayStep), a bit each
+    int32_t replayFrom_[kLanes] = {};   // a lane waiting to be held: the step its bars are counted from
     uint32_t dice_ = 0;           // the step whose dice are drawn: the one being read (a step read early for its negative offset keeps its own)
     uint16_t phraseId_[kLanes] = {};   // a phrase lane's phrase, taken on its last bar line (phraseFor), and its slot in pj_.phrases (-1 none)
     int8_t phraseSlot_[kLanes] = {};

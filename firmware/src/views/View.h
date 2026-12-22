@@ -11,7 +11,7 @@ namespace app { class ViewSource; }
 
 // C4, the view contract (research/architecture-contracts.md section 4), DRAFT: U04 drafts it with the WORLD page and it freezes with the second
 // world face. A view is one row: what it copies from the interrupt side once a frame, and a pure drawing of that copy. It is for the worlds:
-// every other page is a plain draw function in gfx/pages, with its row in gfx/Screen.cpp's kModeViews.
+// every other page is a plain draw function in gfx/pages, with its row in app/PanelState.h's FOLLY_MODES.
 //
 //   * `frame` runs on the main loop before the frame is drawn and copies everything the view reads into the view's state (at most
 //     cap::kViewStateBytes). It sees the app only through app/roles/ViewSource.h, never app::Ui: what the audio interrupt moves comes copied

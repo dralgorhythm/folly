@@ -132,7 +132,8 @@ void FxReverb::set(float size01, float decaySec, float dampHz, float preMs, floa
     inG_.set(frozen() ? 0.0f : 1.0f);
     voice(model_);
     if (pending_ != model_) voice(pending_);
-    ret_.set(returnLin);
+    return_ = returnLin;
+    level();
     if (fabsf(size_ - appliedSize_) < 0.004f || clearing_) return;
     if (pristine_) {   // nothing has played since the memory was cleared: the lines simply move
         applyLines();
@@ -154,6 +155,7 @@ void FxReverb::setModel(int model) {
     character_ = kReverbModels[model].characterDef;
     if (pristine_) {   // nothing has run since the memory was cleared (boot, a project load): no tail to cut, so no dip and no clear
         model_ = model;
+        level();
         land();
     }
 }
@@ -182,6 +184,8 @@ void FxReverb::wake() {
     if (pending_ != model_) {   // picked while asleep: nothing is sounding, so straight to silencing the new model's memory
         duckG_.snap(0.0f);
         model_ = pending_;
+        level();
+        ret_.snap(ret_.tgt);
         clearing_ = true;
     }
 }
@@ -191,6 +195,8 @@ float FxReverb::process(const float* in, float* outL, float* outR, int n) {
     // would return every sample: Smooth::held), and they are not stepped. Bit for bit the slow path.
     if (changing() && !clearing_ && duckG_.tgt == 0.0f && duckG_.cur < 1e-4f) {
         model_ = pending_;   // faded out: change at the bottom, then silence the new model's memory before it is heard
+        level();
+        ret_.snap(ret_.tgt);
         clearing_ = true;
     }
     if (clearing_) {

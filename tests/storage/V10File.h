@@ -5,6 +5,7 @@
 
 #include <vector>
 
+#include "app/Kit.h"
 #include "app/Model.h"
 #include "app/ProjectFile.h"
 #include "engines/Colour.h"
@@ -16,13 +17,6 @@ namespace v10file {
 
 using namespace app::v10;
 
-struct MemSink : app::ByteSink {
-    std::vector<uint8_t> b;
-    bool write(const void* p, size_t n) override {
-        b.insert(b.end(), (const uint8_t*)p, (const uint8_t*)p + n);
-        return true;
-    }
-};
 struct MemSource : app::ByteSource {
     const uint8_t* p;
     size_t n, at = 0;
@@ -45,10 +39,15 @@ inline const core::ParamDef* registryParams(UnitId u, int* n) {
     return d->params;
 }
 
+inline std::vector<uint8_t> save(const app::Kit& k) {
+    std::vector<uint8_t> f(kMaxFileBytes);
+    f.resize(encodeKit(k, f.data(), (uint32_t)f.size(), registryParams));
+    return f;
+}
 inline std::vector<uint8_t> save(const Project& pj, const app::SampleLib* lib = nullptr) {
-    MemSink s;
-    writeProject(pj, s, registryParams, lib);
-    return s.b;
+    std::vector<uint8_t> f(kMaxFileBytes);
+    f.resize(encodeProject(pj, f.data(), (uint32_t)f.size(), registryParams, lib));
+    return f;
 }
 
 // Re-stamp a header's size and CRC after the body was changed (so a fuzzed body gets past the check and into sanitize).

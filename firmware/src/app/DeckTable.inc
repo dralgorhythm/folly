@@ -53,6 +53,8 @@ inline constexpr CardDef kDeck[] = {   // (inline: one copy in the image, howeve
     {50, CardSuit::Move, CardSlot::What, 0, 1, 47, "Late to the Story", "Come in at chapter two.", "Starts the chords one slot later. The first comes last."},
     {51, CardSuit::Move, CardSlot::What, 0, 1, 48, "Stay Here", "One chord. Look out of the window.", "Holds the first chord of the progression."},
     {52, CardSuit::Move, CardSlot::When, 0, 1, 49, "The Way Home", "Hold the fill. Let go. There it is.", "Turns TURNAROUND on: a held FILL ends on the V."},
+    {53, CardSuit::Move, CardSlot::When, 0, 1, 50, "Say That Again", "Whatever just happened, happen again.", "Repeats what the busiest lane played in the last 4 bars."},
+    {54, CardSuit::Move, CardSlot::When, 0, 2, 51, "Broken Telephone", "Pass it along. It arrives wrong.", "Repeats the busiest and highest lanes' 2 bars, out of order."},
 };
 // Every card's effects in deck order (a row's fx0 is its first): no card pays for effect slots it leaves empty.
 inline constexpr CardFx kDeckFx[] = {
@@ -63,7 +65,7 @@ inline constexpr CardFx kDeckFx[] = {
     {CardDo::Cycle, CardTarget::All, 0, 0, 1, 0},
     {CardDo::WorldKnob, CardTarget::All, kKnobMischief, 0, 64, 0},
     {CardDo::Offset, CardTarget::All, 0, 0, -700, 0},
-    {CardDo::Offset, CardTarget::Busiest, 9, 0, 600, 0},
+    {CardDo::Offset, CardTarget::Busiest, 9, 0, 450, 0},
     {CardDo::Offset, CardTarget::Busiest, 3, 0, 500, 0},
     {CardDo::Mute, CardTarget::Busiest, 0, 0, 0, 0},
     {CardDo::Offset, CardTarget::All, 6, 0, 500, 0},
@@ -85,7 +87,7 @@ inline constexpr CardFx kDeckFx[] = {
     {CardDo::Offset, CardTarget::Highest, 2, 0, 800, 0},
     {CardDo::Offset, CardTarget::Quietest, 7, 0, 450, 0},
     {CardDo::Repeat, CardTarget::Busiest, 0, 0, 4, 0},
-    {CardDo::Offset, CardTarget::Busiest, 9, 0, 500, 0},
+    {CardDo::Offset, CardTarget::Busiest, 9, 0, 350, 0},
     {CardDo::Rate, CardTarget::Busiest, 0, 0, 1, 0},
     {CardDo::Pitch, CardTarget::Highest, 0, 0, 12, 0},
     {CardDo::Offset, CardTarget::All, 12, 0, 700, 0},
@@ -106,6 +108,9 @@ inline constexpr CardFx kDeckFx[] = {
     {CardDo::TurnChords, CardTarget::None, 0, 0, 1, 0},
     {CardDo::Pedal, CardTarget::None, 0, 0, 0, 0},
     {CardDo::Turnaround, CardTarget::None, 0, 0, 0, 0},
+    {CardDo::Replay, CardTarget::Busiest, 0, 0, 4, 0},
+    {CardDo::Replay, CardTarget::Busiest, 0, 0, 2, 50},
+    {CardDo::Replay, CardTarget::Highest, 0, 0, 2, 50},
 };
 // The deck keys ("M01"), for cardId at compile time: a build that only names cards in constant expressions stores none.
-constexpr const char* kDeckKeys[] = {"S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11", "S12", "D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "D11", "D12", "M01", "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13", "M14", "M15", "M16", "M17", "D13", "M18", "M19", "M20", "M21", "M22", "M23", "M24", "M25", "M26", "M27"};
+constexpr const char* kDeckKeys[] = {"S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11", "S12", "D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "D11", "D12", "M01", "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13", "M14", "M15", "M16", "M17", "D13", "M18", "M19", "M20", "M21", "M22", "M23", "M24", "M25", "M26", "M27", "M28", "M29"};

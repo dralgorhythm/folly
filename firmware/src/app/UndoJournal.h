@@ -117,9 +117,9 @@ public:
     bool redo() { return all(false); }
 
     // The same in parts. The block has a stretch of up to 32 equal cells (`cells`); a part is some of them, and all that is not a cell or none of it.
-    //   turn(back); then for each part: aim(which, others); while (pick()) place();
-    // `pick` only looks: it can run before the hold that `place` needs. Every byte has to be in one part, and nothing else is asked of the journal
-    // until the last is placed.
+    //   turn(back); then for each part: aim(which, others); while (pick()) place();   and the same walk again with keep() for place()
+    // Only `place` writes the block, so only it needs the hold; `keep` then brings the shadow and the record level with it. Every byte has to be in
+    // one part, and nothing else is asked of the journal until the last is kept.
     void cells(size_t from, size_t size, int n) {
         cellsAt_ = from;
         cellSize_ = size;
@@ -164,10 +164,8 @@ public:
         left_ = n > kWalk ? runs_[n % kWalk].i : 0;
         return picked_ != 0;
     }
-    void place() {
-        for (int i = 0; i < picked_; ++i) swapRun(back_ ? runs_[(newest_ - 1 - i) % kWalk].at : runs_[i].at);
-        picked_ = 0;
-    }
+    void place() { swapRuns(true); }
+    void keep() { swapRuns(false); }
 
 private:
     bool takeIn(const uint8_t* b, size_t from, size_t to, const Tag& tag) {   // `b`: where offset 0 would be
@@ -294,6 +292,8 @@ private:
         if (!turn(back)) return false;
         aim(~0u, true);
         while (pick()) place();
+        aim(~0u, true);
+        while (pick()) keep();
         return true;
     }
     // How far the bytes from `at` on are all in the part, or all not (`in`), up to `end`.
@@ -315,29 +315,38 @@ private:
         }
         return false;
     }
-    void swapRun(size_t p) {
+    void swapRuns(bool block) {
+        for (int i = 0; i < picked_; ++i) swapRun(back_ ? runs_[(newest_ - 1 - i) % kWalk].at : runs_[i].at, block);
+        picked_ = 0;
+    }
+    void swapRun(size_t p, bool block) {
         const Head h = head(p);
         const size_t kept = p + kRunHead;   // (not wrapped: exchange does)
         for (size_t a = h.at; a < h.at + h.n;) {
             bool in;
             const size_t to = stretch(a, h.at + h.n, in);
-            if (in) exchange(a, to - a, wrap(kept + (a - h.at)));
+            if (in && block) copy(a, to - a, wrap(kept + (a - h.at)));
+            else if (in) exchange(a, to - a, wrap(kept + (a - h.at)));
             a = to;
         }
     }
-    // n bytes of the block at `at` and as many of the ring at `p` change places, and the shadow has the block's.
-    void exchange(size_t at, size_t n, size_t p) {
+    // n bytes of the ring at `p` go into the block at `at`.
+    void copy(size_t at, size_t n, size_t p) {
         size_t whole = n;
         uint8_t* block = bytes(at, whole);   // (a run never crosses parts: takeIn sees one at a time)
+        const size_t a = n < room_ - p ? n : room_ - p;
+        memcpy(block, ring_ + p, a);
+        memcpy(block + a, ring_, n - a);
+    }
+    // n bytes of the shadow at `at` (as the block was) and as many of the ring at `p` change places.
+    void exchange(size_t at, size_t n, size_t p) {
         uint8_t was[64];   // count-ok: a few cache lines at a time
         while (n) {
             size_t k = n < sizeof was ? n : sizeof was;
             if (k > room_ - p) k = room_ - p;
-            memcpy(was, block, k);
-            memcpy(block, ring_ + p, k);
+            memcpy(was, shadow_ + at, k);
             memcpy(shadow_ + at, ring_ + p, k);
             memcpy(ring_ + p, was, k);
-            block += k;
             at += k;
             n -= k;
             p = wrap(p + k);

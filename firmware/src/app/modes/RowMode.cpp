@@ -152,6 +152,7 @@ bool RowMode::insert(int at, const RowSlot& as) {
     Project& pj = p_.project();
     const AudioHold hold(p_.engine());
     if (!rowSlotInsert(pj, at, as.ground)) return false;
+    if (pj.moves.n) p_.undoing().wide();   // (the later slots' knob moves were numbered again)
     pj.row[at] = as;
     if (pj.rowLen == 1) p_.exportSession().setSong(kRowSong);   // the first slot: EXPORT makes the song now (design 13.1)
     return true;
