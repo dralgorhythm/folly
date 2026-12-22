@@ -33,6 +33,7 @@
 #include "fatfs.h"
 #include "main.h"
 #include "memory/SdramHeap.h"
+#include "app/Toasts.h"
 
 using namespace app;
 

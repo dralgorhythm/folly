@@ -43,6 +43,7 @@
 #include "gfx/TrackerLayout.h"
 #include "worlds/Registry.h"
 #include "LaneEd.h"
+#include "app/Toasts.h"
 #include <functional>
 
 using namespace app;

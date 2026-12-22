@@ -368,7 +368,7 @@ class Sequencer {
     NoteSink& sink_;
     double sr_ = 44100.0;
     uint64_t clock_ = 0;
-    uint32_t lastMs_ = 0;   // the block's time in ms (the lane LED flash of a key played)
+    uint32_t lastMs_ = 0;   // the block's time in ms (the lights: a key played, a landing)
     core::TickClock ticks_;       // where each step and each position inside one falls (samples), from PLAY
     static constexpr core::TickPos kNoLine = ~core::TickPos(0);
     core::TickPos lineKey_ = kNoLine;   // lineSample's memo: cleared wherever ticks_ changes

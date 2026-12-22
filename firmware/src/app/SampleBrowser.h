@@ -8,7 +8,7 @@
 #include "app/Fmt.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
-#include "app/Toasts.h"
+#include "app/Toast.h"
 #include "app/roles/Clock.h"
 #include "app/roles/SamplePreview.h"
 
@@ -19,7 +19,6 @@
 // each message. Main loop only. Header only.
 namespace app {
 
-static_assert(kSampleNameLen - 1 <= kToastNameMax, "a sample's toast shows all of its name (docs/SAMPLE_BROWSER.md)");
 
 
 class SampleBrowser {
@@ -71,36 +70,11 @@ public:
     // ---- the knobs
     // The sample knob. What the screen shows is picked: after the folder knob has moved the first detent, either way, takes the sample on show; then
     // each detent moves one sample, inside the folder. Until then the lane plays what it played.
-    Turn turn(const Pick& p, int dir) {
-        Turn t;
-        if (!lib_.count) return t;
-        const int now = p.own;
-        if (now < 0 && dir < 0) return t;                                  // LANE is the step knob's left stop
-        if (now < 0 || moved(p)) return put(shown(p));
-        const int to = lib_.catNext(now, dir);
-        if (to >= 0) return put(to);
-        if (p.step >= 0 && dir < 0) return put(-1);                        // past the folder's first: the step goes back to the lane's sample
-        t.kind = Turn::Say;
-        t.msg = ToastMsg{dir > 0 ? Toast::LastIn : Toast::FirstIn, 0, 0, lib_.cats[lib_.items[now].cat]};
-        return t;
-    }
+    Turn turn(const Pick& p, int dir);
 
     // The folder knob moves the knob's place only: nothing is picked, the lane and the step play on. The sample on show is heard when the knob
     // stops. Returns what to say (None: the knob is at the end of the folders, nothing changed).
-    ToastMsg folderTurn(const Pick& p, int dir) {
-        if (!lib_.count) return ToastMsg{};
-        const int was = folder(p), cat = lib_.catStep(was, dir, false);
-        if (cat == was) return ToastMsg{};
-        const int own = p.own;
-        if (p.step < 0) laneFolder_[p.lane] = lib_.items[own].cat == cat ? 0 : (uint8_t)cat;
-        else {
-            stepFolder_[p.lane] = (uint8_t)cat;
-            stepMoved_ = own >= 0 && lib_.items[own].cat != cat ? p.place : -1;
-        }
-        auditionWait_ = shown(p);
-        auditionAt_ = clock_.nowMs() + kPreviewDelayMs;
-        return ToastMsg{Toast::FolderSamples, lib_.catSize(cat), 0, lib_.cats[cat]};
-    }
+    ToastMsg folderTurn(const Pick& p, int dir);
 
     // ---- what a pick leaves behind (Ui has put the sample on the lane or the step, and calls these)
     // A lane's own sample has been set (a knob, FILE, a preset): the folder knob is back in its folder, and the folder remembers it.
@@ -115,12 +89,7 @@ public:
         return note(p, sample);
     }
     // What to say about a pick that has been made (the lane's or the step's).
-    ToastMsg note(const Pick& p, int sample) {
-        if (sample < 0) return ToastMsg{Toast::StepFollowsLane, p.step + 1};
-        const SampleItem& it = lib_.items[sample];
-        remember(sample);
-        return ToastMsg{Toast::PickedSample, lib_.catPlace(sample) + 1, lib_.catSize(it.cat), it.name};   // its place in its folder, and its name
-    }
+    ToastMsg note(const Pick& p, int sample);
     void remember(int sample) { if (sample >= 0 && sample < lib_.count) catLast_[lib_.items[sample].cat] = (int16_t)sample; }
 
     // The folder knob of a lane's own sample is put in folder `cat` (FILE's CATEGORY is the same memory); `own`: the lane's sample.

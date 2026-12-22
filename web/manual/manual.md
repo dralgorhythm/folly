@@ -66,7 +66,9 @@ The ten keys under the screen are the **lanes**, one sound each. The keys on the
 {{shot:shift_map|Hold SHIFT and the screen shows what every key does.}}
 
 ### The lights
-Each lane key glows in its lane's colour. The bar on the left of the panel is the volume. The bar on the right counts the bar, and shows how much Energy there is.
+Each lane key glows in its lane's colour. The lights always say what a lane key would do right now: hold {{key:FX}} and they show the lanes you have thrown, hold {{key:DECK}} and they show the Grounds with something on them. Slow blinking is where you are. Fast blinking is what comes on the next bar line.
+
+The bar on the left of the panel is the volume. The bar on the right counts the bar, and shows how much Energy there is. Its top light blinks while something you asked for waits for the bar line, and the whole bar flashes when it lands. With {{key:REC}} on, the bar turns inside out: it starts full and empties.
 
 ## play | Play it
 

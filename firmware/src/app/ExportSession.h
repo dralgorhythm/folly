@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #include "app/Fmt.h"
-#include "app/Toasts.h"
+#include "app/Toast.h"
 #include "app/roles/Exporter.h"
 
 // The song export's session, split out of Ui (docs/EXPORT.md): which song and what to make (EXPORT on PROJECT's knobs), whether a render is
@@ -38,40 +38,13 @@ public:
     const char* noteText() const { return noteText_.c_str(); }   // ... as words, on EXPORT until the next
 
     // Starts the render of the chosen song as the chosen kind. False: it did not start, and note() says why.
-    bool start() {
-        status_ = ExportStatus();
-        status_.kind = (uint8_t)kind_;
-        setNote(ToastMsg{});
-        if (!exporter_.exportStart(kind_, song_)) {
-            const Toast why = exporter_.exportWhy();
-            setNote(ToastMsg{why != Toast::None ? why : Toast::NotExported});
-            return false;
-        }
-        running_ = true;
-        return true;
-    }
+    bool start();
 
     const char* place() const { return exporter_.exportPlace(); }   // where an export goes, for the PROJECT screen
     void cancel() { exporter_.exportCancel(); }   // STOP: the render ends on a later pump, as stopped
 
     // A slice more of the render, from the main loop.
-    Pump pump() {
-        if (!running_) return Pump::Idle;
-        const uint8_t was = status_.percent;
-        if (exporter_.exportStep(status_)) return status_.percent != was ? Pump::Progress : Pump::Running;
-        running_ = false;
-        if (status_.result == EXPORT_DONE && status_.missing) setNote(ToastMsg{Toast::SamplesMissing, status_.missing});
-        else if (status_.result == EXPORT_DONE) {
-            const Toast saved = status_.kind == EXPORT_MIDI ? Toast::MidiSaved : status_.kind == EXPORT_STEMS ? Toast::StemsSaved : Toast::SongSaved;
-            setNote(ToastMsg{saved, 0, 0, exporter_.exportWhere()});
-        } else if (status_.result == EXPORT_STOPPED) {
-            setNote(ToastMsg{Toast::ExportStopped});
-        } else {
-            const Toast why = exporter_.exportWhy();
-            setNote(ToastMsg{why != Toast::None ? why : Toast::ExportFailed});
-        }
-        return Pump::Finished;
-    }
+    Pump pump();
 
 private:
     Exporter& exporter_;
@@ -80,7 +53,7 @@ private:
     ExportStatus status_;
     void setNote(const ToastMsg& m) {
         note_ = m;
-        toastText(noteText_, m);
+        toastInto(noteText_, m);
     }
     ToastMsg note_;
     Text noteText_;
