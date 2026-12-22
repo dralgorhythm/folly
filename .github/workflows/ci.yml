@@ -127,7 +127,7 @@ jobs:
     timeout-minutes: 30
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_MAXSIZE: 400M
+      CCACHE_MAXSIZE: 250M   # main's 200 and this PR's own
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
@@ -145,11 +145,15 @@ jobs:
           c++ --version
           python3 --version
 
+      # main's cache, in the four slices warm.yml writes
       - uses: actions/cache/restore@v4
-        with:
-          path: .ccache
-          key: ccache-host-${{ github.sha }}
-          restore-keys: ccache-host-
+        with: { path: .ccache, key: "ccache-host-0-${{ github.sha }}", restore-keys: "ccache-host-0-" }
+      - uses: actions/cache/restore@v4
+        with: { path: .ccache, key: "ccache-host-1-${{ github.sha }}", restore-keys: "ccache-host-1-" }
+      - uses: actions/cache/restore@v4
+        with: { path: .ccache, key: "ccache-host-2-${{ github.sha }}", restore-keys: "ccache-host-2-" }
+      - uses: actions/cache/restore@v4
+        with: { path: .ccache, key: "ccache-host-3-${{ github.sha }}", restore-keys: "ccache-host-3-" }
       # Then this PR's own last cache on top (ccache entries are content-addressed, so the two merge): a later push of the PR hits on
       # the files its own change made every test rebuild. Scoped to the PR's ref, so PRs never read each other's.
       - uses: actions/cache/restore@v4
@@ -161,6 +165,7 @@ jobs:
 
       - name: Quick checks
         run: |
+          ccache -c   # counts what the restores put together
           ccache -z
           tools/check_all.sh --quick
           ccache -s
