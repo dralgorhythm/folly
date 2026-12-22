@@ -23,7 +23,7 @@ struct State {
     uint8_t channel;             // the selected lane's channel on it, or worlds::kNoChannel
     bool choosing;               // the top knobs pick the world (B10)
     int8_t gives;                // the lane three bars gives it to, or -1
-    uint32_t lane[cap::kWorldChannels];   // the colour of the lane each channel is heard on, or 0
+    uint32_t lane[cap::kWorldChannels], part[cap::kWorldChannels];   // FaceIn::lane and ::part
     int8_t preset;               // the preset its setup is, or -1
 };
 static_assert(sizeof(State) <= cap::kViewStateBytes, "the WORLD view's state over C4's cap");
@@ -58,7 +58,8 @@ void frame(const app::ViewSource& ui, void* st) {
     s.slot = (int8_t)slot;
     for (int ch = 0; ch < cap::kWorldChannels; ++ch) {
         const int l = ui.worldLane(slot, ch);
-        s.lane[ch] = l < 0 ? 0 : worlds::sounds(s.v.rank[ch], ui.worldEnergy()) ? app::kPartHex[l] : ghost(app::kPartHex[l]);
+        s.part[ch] = l < 0 ? 0 : app::kPartHex[l];
+        s.lane[ch] = l < 0 || worlds::sounds(s.v.rank[ch], ui.worldEnergy()) ? s.part[ch] : ghost(s.part[ch]);
     }
     s.choosing = ui.worldChoosing(gives);
     s.gives = (int8_t)gives;
@@ -116,9 +117,10 @@ void drawChoice(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d) {
     c.text(gfx::fonts::kDisplay600_16, gfx::kWidth - 3 * kPadX, kTopY + 7 + kLine, t.c_str(), kAccent, gfx::Align::Right, 5);
 }
 
-// An empty slot: every world small, as it starts, for the WORLD knob to pick from
+// An empty slot: every world's own scene at a third, as it starts (one with no painting, its plain face), for the WORLD knob to pick from
 void drawShelf(gfx::Canvas& c, int slot) {
     constexpr int kCols = 4, kW = 212, kH = 142, kGapX = 20, kGapY = 32, kX = (gfx::kWidth - kCols * kW - (kCols - 1) * kGapX) / 2, kY = 92;
+    constexpr uint16_t kNoon = 32768;   // half way through the cycle
     c.text(gfx::fonts::kDisplay600_16, gfx::kWidth / 2, kTopY + 3, slot ? "WORLD B IS EMPTY: TURN WORLD TO CHOOSE" : "WORLD A IS EMPTY: TURN WORLD TO CHOOSE", kAccent,
            gfx::Align::Center, 10);
     for (int i = 0; i < worlds::places(); ++i) {
@@ -126,13 +128,23 @@ void drawShelf(gfx::Canvas& c, int slot) {
         const int x = kX + i % kCols * (kW + kGapX), y = kY + i / kCols * (kH + kGapY);
         if (y + kH > gfx::kHeight) return;
         c.fill(x, y, kW, kH, kPaper, 255, 6);
-        if (d->draw && d->presets) {
-            worlds::SlotView v;
-            startView(v, *d, d->preset[0].knobs, 0);
-            c.pushClip(x, y, kW, kH);
+        const gfx::Backdrop* bd = gShelf ? gShelf->find(d->id) : nullptr;
+        worlds::SlotView v;
+        if (d->presets) startView(v, *d, d->preset[0].knobs, 0);
+        c.pushClip(x, y, kW, kH);
+        if (bd && d->face && v.desc) {   // the page at a third, its middle in the frame
+            const int left = x - (gfx::kWidth / 3 - kW) / 2, top = y - (gfx::kHeight / 3 - kH) / 2;
+            worlds::FaceIn in{v.state, v.knobs, {}, kNoon, worlds::kNoChannel, 0, kAccent, {}, {}};
+            for (int ch = 0; ch < cap::kWorldChannels; ++ch) in.lane[ch] = in.part[ch] = app::kPartHex[ch];
+            for (int k = 0; k < cap::kReadings; ++k) in.readings[k] = v.readings[k];
+            c.picture(left, top, bd->w, bd->h, *bd, 0, 0);
+            c.beginThird(left, top);
+            d->face(in, c, worlds::WorldRect{0, 0, gfx::kWidth, gfx::kHeight});
+            c.endThird();
+        } else if (d->draw && v.desc) {
             d->draw(v.state, c, worlds::WorldRect{(int16_t)x, (int16_t)y, kW, kH}, kAccent);
-            c.popClip();
         }
+        c.popClip();
         c.stroke(x, y, kW, kH, 1, kDim, false, 90, 6);
         Str<32> t;
         upperWidth(t, d->name);
@@ -145,8 +157,9 @@ void draw(gfx::Canvas& c, const void* st, Rect a) {
     const worlds::WorldDesc* d = s.v.desc;
     if (!d) { drawShelf(c, s.slot); return; }
     if (d->face) {
-        worlds::FaceIn in{s.v.state, s.v.knobs, {}, s.v.cycle, s.channel, s.v.mischiefFired, kAccent, {}};
+        worlds::FaceIn in{s.v.state, s.v.knobs, {}, s.v.cycle, s.channel, s.v.mischiefFired, kAccent, {}, {}};
         memcpy(in.lane, s.lane, sizeof in.lane);
+        memcpy(in.part, s.part, sizeof in.part);
         for (int i = 0; i < cap::kReadings; ++i) in.readings[i] = s.v.readings[i];
         d->face(in, c, a);
     } else if (d->draw) {
