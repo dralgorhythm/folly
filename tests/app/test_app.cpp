@@ -6415,7 +6415,7 @@ static void testMint() {
     r.key(Key::Clear);
     ok(!r.pj->minted[0].id && !r.pj->hand[1] && has(r.toast(), (name + " GONE").c_str()), "the small ring twice throws it away: " + r.toast());
     r.key(Key::Clear);
-    ok(has(r.toast(), "GONE"), "a third press has nothing left to do");
+    ok(has(r.toast(), "NOTHING TO CLEAR") && !r.pj->minted[0].id, "a third press has nothing left to do and says so: " + r.toast());
     r.key(Key::SongK);
     ok(r.pj->minted[0].id == id && has(r.toast(), "UNDONE"), "UNDO brings it back: " + r.toast());
     r.pj->hand[0] = cardId("D01");
