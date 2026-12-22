@@ -3467,6 +3467,76 @@ static void testMonoPhrase(SampleLib* lib) {
 
 // MIX's lane meters: looking changes nothing anyone hears, with the effects in use or not; a lane that plays reads, a silent one doesn't; and
 // they stop when nobody looks.
+// A TEMP move let go inside a take (W44): the song plays the way home as the hand did, on the line, sample for sample. Live: TEMP holds the knob from
+// before PLAY and a release lands on `line`. The take: the same knob set by the song, with the release MoveTake writes.
+static void testTempInTake(SampleLib* lib) {
+    struct Case { const char* name; SongKnob knob; int away; };
+    const Case cases[] = {
+        {"a lane's FILTER", {core::unit::Colour, MoveKind::Colour, engines::colour::FILTER, 0}, -700},
+        {"a lane's LEVEL", {core::unit::Colour, MoveKind::Colour, engines::colour::LEVEL, 0}, -120},
+        {"an engine's knob", {core::unit::Drum, MoveKind::Sound, 0, 0}, 900},
+    };
+    for (const Case& c : cases)
+        for (int line : {7, 8, 16}) {   // off a hit, on one, and on the next slot's first
+            enum How { Live, Take, Glides };
+            const auto play = [&](How how) {
+                InstRig r(lib);
+                Project& pj = *r.pj;
+                makeNewProject(pj);
+                makeSound(pj.sounds[0], core::unit::Drum, engines::paramsOf);
+                for (int l = 0; l < kLanes; ++l) pj.sounds[l].mute = l != 0;
+                Ground& g = pj.grounds[0];
+                g.bars = 1;
+                for (int s = 0; s < 16; s += 2) {
+                    StepCore& st = stepAt(g, 0, s);
+                    st.flags |= kStepOn;
+                    st.vel = 100;
+                }
+                rowSlotInsert(pj, 0, 0);
+                rowSlotInsert(pj, 1, 0);
+                const KnobSpot at = knobSpot(pj, c.knob, 0);
+                const int home = valueAt(at.at, at.wide);
+                TempLog& t = r.tp.temp;
+                if (how == Live) {
+                    t.e[0] = TempEdit{(uint32_t)((uint8_t*)at.at - (uint8_t*)&pj), (int16_t)home, (uint8_t)at.wide, 0};
+                    t.n = 1;
+                    t.held = 1;
+                    putAt(at.at, at.wide, c.away);
+                } else {
+                    static MoveTake take;
+                    take.clear();
+                    take.turned(0, 0, c.knob, c.away);
+                    take.turned(line / 16, (uint32_t)line % 16, c.knob, home, 0, how == Take);
+                    take.write(pj, pj.moves, engines::paramsOf);
+                }
+                r.run(40);
+                r.tp.startRow = 0;
+                r.tp.songPlaying = 1;
+                r.tp.playing = 1;
+                r.tp.playGen = 1;
+                while (r.tp.gstep < line - 1) r.run(1);
+                r.run(8);
+                if (how == Live) {
+                    t.held = 0;
+                    t.posted = (uint8_t)(t.posted + 1);
+                    r.tp.landings.push(core::Landing{core::LandKind::TempRelease, core::LandGrid::Step, 0, 0, t.posted});
+                }
+                while (r.tp.gstep < line + 6) r.run(1);
+                ok(valueAt(at.at, at.wide) == home, std::string(c.name) + ": home after the release");
+                return r.L;
+            };
+            const std::vector<float> live = play(Live), take = play(Take), glides = play(Glides);
+            const auto apart = [&](const std::vector<float>& v) {
+                double most = 0;
+                for (size_t i = live.size() / 4; i < live.size() && i < v.size(); ++i) most = std::max(most, (double)std::fabs(v[i] - live[i]));   // (from the 2nd hit: the first one's knob is still on its way in the take)
+                return most;
+            };
+            const std::string n = std::string(c.name) + " let go on line " + std::to_string(line) + ": ";
+            ok(live.size() == take.size() && apart(take) < 1e-5, n + "the take is the live pass, " + std::to_string(apart(take)));
+            if (line == 8) ok(apart(glides) > 1e-3, n + "(a glide home is not: " + std::to_string(apart(glides)) + ")");
+        }
+}
+
 static void testLaneMeters(SampleLib* lib) {
     for (int fx = 0; fx < 2; ++fx) {
         const auto make = [&] {
@@ -3530,6 +3600,7 @@ int main() {
         for (const int root : {45, 48, 52}) high = std::max(high, testKitCutsNoStep(&lib, fxOff, root));
         ok(high > 0.5, "(one of the notes was cut high: " + std::to_string(high) + ")");
     }
+    testTempInTake(&lib);
     testLaneMeters(&lib);
     testReviewFindings(&lib);
     testMidi(&lib);

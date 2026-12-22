@@ -139,7 +139,10 @@ inline int rowGroundBars(Project& pj, int g, int was) {
     k = 0;
     for (int i = 0; i < l.n; ++i) {
         SongMove m = l.v[i];
-        if (place(m.slot, m.step)) l.v[k++] = m;
+        uint16_t step = m.step;
+        if (!place(m.slot, step)) continue;
+        m.step = step & 0x7fff;
+        l.v[k++] = m;
     }
     lost += l.n - k;
     std::fill(l.v + k, l.v + l.n, SongMove());
