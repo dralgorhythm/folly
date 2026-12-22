@@ -152,8 +152,32 @@ static void testSongLeaves() {
     }
 }
 
+// A Ground made shorter under the playhead (BARS on the song face) wraps on a bar line, never inside a bar; made longer, it plays on.
+static void testBarsUnderThePlayhead() {
+    Rig r;
+    makeNewProject(*r.pj);
+    r.pj->grounds[0].bars = 4;
+    r.tp.pstep = 0; r.tp.gstep = -1; r.tp.playGen = r.tp.playGen + 1; r.tp.playing = 1;
+    const auto to = [&](int step) { for (int b = 0; b < 400000 && r.tp.gstep < step; ++b) r.run(1); };
+    to(37);   // bar 3, step 6
+    ok(r.tp.pstep > 32 && r.tp.pstep < 48, "(inside bar 3)");
+    r.pj->grounds[0].bars = 1;
+    bool inside = true;
+    int last = r.tp.pstep;
+    for (int b = 0; b < 400000 && r.tp.gstep < 46; ++b) { r.run(1); inside = inside && r.tp.pstep >= last; last = r.tp.pstep; }
+    ok(inside && r.tp.pstep >= 38, "made one bar long while bar 3 plays: bar 3 plays to its end");
+    to(49);
+    ok(r.tp.pstep >= 1 && r.tp.pstep <= 3, "and the Ground wraps on that bar line");
+    to(66);
+    ok(r.tp.pstep >= 1 && r.tp.pstep <= 4, "then every bar");
+    r.pj->grounds[0].bars = 2;
+    to(82);
+    ok(r.tp.pstep >= 17 && r.tp.pstep <= 20, "made longer, it plays on into the new bar");
+}
+
 int main() {
     testSongLeaves();
+    testBarsUnderThePlayhead();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

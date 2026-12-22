@@ -522,6 +522,33 @@ static void testRowFace() {
 // DECK's TABLE face (design 13.2): the double ring always opens it; + and - pick a hand slot, the CARD knob fills it from the deck (a card
 // once in a hand, no Starters), a lane key or OK plays the card with no hold, CLEAR takes it out of the hand (lifting it first), the right
 // arrow shows the song, and UNDO takes a hand edit back.
+// M5, M6: the song face's bottom row turns the picked slot's Ground: BARS, and TEMPO SONG or OWN (tempo and swing together).
+static void testGroundPace() {
+    Rig r;
+    makeNewProject(*r.pj);
+    r.pj->bpm = 120; r.pj->swing = 55;
+    r.tp.pat = 2;
+    r.key(Key::Glob); r.key(Key::Right);
+    ok(r.label(5) == "BARS G3" && r.label(6) == "TEMPO G3" && r.val(6) == "SONG", "an empty song: the bottom row is the Ground on show's: " + r.labels(4) + " " + r.val(6));
+    const int bars = r.pj->grounds[2].bars;
+    r.turn(5, 3);
+    ok(r.pj->grounds[2].bars == bars + 3 && r.val(5) == std::to_string(bars + 3), "BARS sets how long the Ground is: " + r.val(5));
+    r.turn(5, -40);
+    ok(r.pj->grounds[2].bars == 1, "down to one bar");
+    r.turn(5, 40);
+    ok(r.pj->grounds[2].bars == cap::kGroundBars, "up to the longest");
+    r.turn(6, 1);
+    ok(r.pj->grounds[2].bpm == 120 && r.pj->grounds[2].swing == 55 && r.val(6) == "OWN", "TEMPO OWN: the Ground keeps what is heard now, so nothing jumps");
+    r.key(Key::Ok);   // a slot: Ground 3
+    r.tp.pat = 0;
+    ok(r.label(6) == "TEMPO G3", "with a slot picked, the row is that slot's Ground's");
+    r.pj->grounds[2].bpm = 90;
+    r.turn(6, 1);
+    ok(r.pj->grounds[2].bpm == 90, "OWN again changes nothing");
+    r.turn(6, -1);
+    ok(r.pj->grounds[2].bpm == kFollowBpm && r.pj->grounds[2].swing == kFollowSwing && r.val(6) == "SONG" && r.pj->bpm == 120, "SONG: it follows the project again");
+}
+
 static void testTableFace() {
     Rig r;
     const uint16_t d01 = cardId("D01"), m13 = cardId("M13");
@@ -6393,6 +6420,7 @@ int main() {
     testRowPlays();
     testRowFace();
     testTableFace();
+    testGroundPace();
     testHand();
     testStepRecord();
     testLaneKeyHands();
