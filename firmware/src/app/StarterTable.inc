@@ -56,7 +56,7 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Hat, 0, 5, SRC_WORLD, 0, 0, COMB_BOTH, 32, 60, 16, 0, 0, 0, 0, 100, 0, "x.x.x2x.x.x.x3x.", 69, 0, 0},   // Metal/CLOSED HAT on Tombola
     {Role::Perc, 0, 26, SRC_WORLD, 0, 1, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "", 69, 0, 0},   // Metal/COWBELL on Tombola
     {Role::Perc, 0, 20, SRC_WORLD, 0, 2, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "", 69, 0, 0},   // Modal/CONGA on Tombola
-    {Role::Lead, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 72, 16, 1, 0, 0, 0, 100, 0, "", 69, 0, 18},   // Modal/BELL plays MUSIC BOX
+    {Role::Lead, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 72, 16, 1, 0, 0, 0, 100, 0, "", 69, 0, 18},   // Modal/BELL plays WINDUP BOX
     {Role::Lead, 0, -80, SRC_STEPS, 0, 0, COMB_WORLD, 32, 84, 6, 1, 0, 0, 0, 100, 0, "x.xx...x.x..xx..", 69, 6, 0},   // Prism/CHOIR
     {Role::Bass, 0, -40, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 10, 2, 0, 0, 0, 100, 0, "x..x..x...x.x...", 75, 4, 0},   // FM/BASS
     {Role::Kick, 0, 40, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "X.....x...X.....", 79, 0, 0},   // Drum/KICK
@@ -86,7 +86,7 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Chord, 0, 5, SRC_STEPS, 0, 0, COMB_WORLD, 32, 72, 16, 2, 0, 0, 0, 100, 0, "", 90, 0, 30},   // FM/BELL plays SLOW ARP
     {Role::Kick, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 14, 60, 16, 0, 0, 0, 0, 100, 0, "X..x......x.x.", 90, 0, 0},   // Drum/KICK
     {Role::Snare, 0, 10, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 4, 100, 0, "....x......x....", 90, 0, 0},   // Drum/CLAP
-    {Role::Snare, 0, -73, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "", 90, 0, 10},   // Drum/SNARE plays WRONG FOOT
+    {Role::Snare, 0, -73, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "", 90, 0, 10},   // Drum/SNARE plays LEFT FIRST
     {Role::Hat, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "x.o.x.o.x.oox.o.", 90, 0, 0},   // Metal/CLOSED HAT
     {Role::Perc, 0, 12, SRC_WORLD, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "", 90, 0, 0},   // Modal/WOOD on Aftershock
     {Role::Snare, 0, 58, SRC_WORLD, 0, 1, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "", 90, 0, 0},   // Drum/CLAP on Aftershock

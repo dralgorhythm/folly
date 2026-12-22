@@ -366,6 +366,11 @@ inline const ScreenStateList& screenStates() {
              makeDemo(*r.pj); r.key(Key::Mixer);
              r.pj->fx.comp[0] = 1; r.pj->fx.comp[6] = 90; r.pj->fx.punch[kPunchAmount] = 900; r.pj->fx.punch[kPunchWidth] = 40; }},
         {"mix_demo", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); }},   // no lane a world plays reads "silent" (B7)
+        {"mix_names", [](Rig& r) {   // the longest words a sound's name has: each stays in its own lane's column
+             makeDemo(*r.pj);
+             const int16_t ids[] = {133, 137, 114, 26, 33, 113, 62, 105, 667, 630};
+             for (int l = 0; l < kLanes; ++l) r.pj->sounds[l].preset = ids[l];
+             r.key(Key::Mixer); }},
         {"browse", [](Rig& r) { r.key(Key::PartK); r.key(Key::Down); r.key(Key::Down); }},
         {"project", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::File); }},   // MEMORY
         {"osc-bank", [](Rig& r) { waveSet().present[4] = true; r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 4); r.page(r.ui->part(), PG_OSC1)[1] = 70; }},
@@ -641,7 +646,7 @@ inline const ScreenStateList& screenStates() {
              r.key(Key::Amp);
          }},
         {"listen_none", [](Rig& r) { r.key(Key::Amp); }},
-        // SOURCE (F03): the default lane (EUCLID); a lane on MUSIC BOX (a lead: notes) playing, its neighbours in the scroll above and below; one on TRAP ROLL (a hat: hits as tall as loud)
+        // SOURCE (F03): the default lane (EUCLID); a lane on WINDUP BOX (a lead: notes) playing, its neighbours in the scroll above and below; one on TRAP ROLL (a hat: hits as tall as loud)
         {"source_world", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2); }},
         {"source_ladder", [](Rig& r) {   // a CHORD lane a world plays, RANGE 4, REACH 3, STRAY 30: its hits at their notes
             makeDemo(*r.pj);
