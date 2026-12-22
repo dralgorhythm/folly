@@ -12,7 +12,8 @@ class SamplePreview {
     virtual void auditionSample(int sample) {}
     virtual Toast auditionProblem() { return kNoToast; }   // why the last auditionSample stayed silent, for the screen
     virtual void auditionSlice(int sample, int slice) {}
-    virtual void previewPreset(int part, int preset) {}  // three notes in the project key on a copy of the pages; the part is not changed
+    virtual void previewPreset(int part, int preset) {}  // the lane plays it in place of its own sound (the project is not changed) ...
+    virtual void previewOver() {}                        // ... until this
 };
 
 }  // namespace app

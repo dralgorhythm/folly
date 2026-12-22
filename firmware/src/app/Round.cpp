@@ -7,6 +7,7 @@
 #include "app/Energy.h"
 #include "app/Roles.h"
 #include "app/Row.h"
+#include "app/Deck.h"
 
 namespace app {
 namespace {

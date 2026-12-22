@@ -36,6 +36,7 @@
 #include "views/WorldView.h"
 #include "worlds/Registry.h"
 #include "app/Toasts.h"
+#include "app/Deck.h"
 
 using namespace app;
 namespace px = engines::prism;

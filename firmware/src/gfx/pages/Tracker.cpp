@@ -10,9 +10,9 @@ struct PopRow {
     Canvas& cv;
     int x, y;
     void line(int k, const char* label, const char* value, uint32_t col, const char* tag) const {
-        const int ry = y + 30 + k * 24;
+        const int ry = y + 36 + k * 25;
         cv.text(F::kDisplay600_16, x + 12, ry, label, kDim, Align::Left, kLs04);
-        cv.text(F::kMono400_16, x + 84, ry, value, col, Align::Left, 0, kPopW - 96 - (tag ? 28 : 0));
+        cv.text(F::kMono400_16, x + 100, ry, value, col, Align::Left, 0, kPopW - 112 - (tag ? 28 : 0));
         if (tag) cv.text(F::kDisplay600_16, x + kPopW - 12, ry, tag, kDim, Align::Right, kLs04);
     }
 };
@@ -30,12 +30,12 @@ static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
     cv.stroke(b.x, b.y, b.w, b.h, 2, acc, false, 255, 6);
     Text head;
     head.add("STEP ").num(ui.cursor() + 1).add(GLYPH_DOT "LANE ").num(ui.sel() + 1);
-    cv.text(F::kDisplay600_16, b.x + 12, b.y + 6, head.c_str(), acc, Align::Left, kLs04);
+    cv.text(F::kDisplay600_16, b.x + 12, b.y + 8, head.c_str(), acc, Align::Left, kLs04);
     Text side;
     if (!on) side.add("EMPTY");
     else if (ui.trackerRow() >= ln.len) side.add("REPEAT");
     if (st.nLocks) { if (!side.empty()) side.ch(' '); side.add("LK").num(st.nLocks); }
-    cv.text(F::kDisplay600_16, b.x + b.w - 12, b.y + 6, side.c_str(), st.nLocks ? kLock : kDim, Align::Right, kLs04);
+    cv.text(F::kDisplay600_16, b.x + b.w - 12, b.y + 8, side.c_str(), st.nLocks ? kLock : kDim, Align::Right, kLs04);
     const PopRow pr{cv, b.x, b.y};
     Text foot;
     uint32_t footCol = kDim;
@@ -81,7 +81,17 @@ static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
         if (foot.empty() && ln.arp.mode) foot.add("ARP ").add(kArpModes[ln.arp.mode]).add(" x").num(kArpRates[ln.arp.rate]).add(" OCT").num(ln.arp.oct);
         if (foot.empty() && ui.inScale()) foot.add("STAYS IN ").add(kNoteNames[pj.key]).ch(' ').add(kScales[pj.scale].name);
     }
-    cv.text(F::kDisplay600_16, b.x + 12, b.y + b.h - 28, foot.c_str(), footCol, Align::Left, kLs02, b.w - 24);
+    cv.text(F::kDisplay600_16, b.x + 12, b.y + b.h - 30, foot.c_str(), footCol, Align::Left, kLs02, b.w - 24);
+}
+
+// A CHORD lane's note in the four letters a cell has: R, 3 or 5, and the octave ("5-1")
+static void chordTone(const Project& pj, const LaneHead& ln, int note, Str<8>& out) {
+    Text t;
+    stepDegree(pj, ln, note, t);
+    out.ch(t.c_str()[0]);
+    const char* oct = t.c_str();
+    while (*oct && *oct != ' ') ++oct;
+    if (*oct) out.add(oct + 1);
 }
 
 void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
@@ -90,7 +100,7 @@ void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     const TransportView& tp = f.tp;
     const int rows = ui.trackerRows(), r0 = ui.trackerRow() / kTrackerRows * kTrackerRows, shown = rows - r0 < kTrackerRows ? rows - r0 : kTrackerRows;
     const int ph = tp.playing && tp.shownStep >= 0 && rows > 0 ? tp.shownStep % rows : -1;
-    const int ty = (kTrackRowH - F::kMono400_16.lineHeight()) / 2;
+    const int ty = (kTrackRowH - F::kMono400_16.lineHeight()) / 2 - 1;   // (a capital in the middle, and a line under it clear of the outline)
     // the lanes' heads: as on PLAY, number, part, root or sample
     for (int li = 0; li < kLanes; ++li) {
         const LaneHead& ln = pat.lanes[li];
@@ -98,16 +108,19 @@ void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
         const uint32_t lc = kPartHex[li];
         const bool sel = li == ui.sel();
         const int x = kTrackX + li * kTrackColW;
+        // its number on its colour, and its note or the first word of its sample
+        constexpr int kChipW = 24;
         Str<4> no;
         no.num(li + 1);
-        cv.text(sel ? F::kMono600_18 : F::kMono400_16, x + 4, 92, no.c_str(), sel ? kWhite : kDim);
-        const int bx = x + (li == 9 ? 26 : 16);
-        cv.fill(bx, 93, 20, 20, lc, mute ? 90 : 255, 3);
+        cv.fill(x + 3, 93, kChipW, 20, lc, mute ? 90 : 255, 3);
+        cv.text(F::kDisplay600_16, x + 3 + kChipW / 2, 92, no.c_str(), mute ? kInk : kDark, Align::Center);
         Text nt;
         if (mute) nt.ch('M');
-        else if (samplerOf(pj, li)) sampleName(nt, ui, li);
-        else noteName(nt, ln.root);
-        cv.text(F::kMono400_16, bx + 24, 92, nt.c_str(), mute ? kWarn : sel ? kWhite : kRoVal, Align::Left, 0, x + kTrackColW - bx - 26);
+        else if (samplerOf(pj, li)) {
+            sampleName(nt, ui, li);
+            for (int k = 0; k < nt.n; ++k) if (nt.s[k] == ' ') { nt.s[nt.n = k] = 0; }
+        } else noteName(nt, ln.root);
+        fitText(cv, x + kChipW + 8, 92, kTrackColW - kChipW - 12, nt.c_str(), mute ? kWarn : sel ? kWhite : kRoVal);
         if (sel) cv.fill(x + 2, 116, kTrackColW - 4, 2, acc);
     }
     if (rows > kTrackerRows) {
@@ -139,8 +152,8 @@ void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
             Str<8> note;
             if (smp) { note.ch(st.c.note < 0 ? '-' : '+'); note.pad(st.c.note < 0 ? -st.c.note : st.c.note, 2); }
             else if (stepPitch(pj, ln, st.c.note) >= 0) trackerNoteName(note, stepPitch(pj, ln, st.c.note));
-            else stepDegree(pj, ln, st.c.note, note);   // a CHORD lane: the tone
-            cv.text(F::kMono400_16, x + 6, y + ty, note.c_str(), mix(kPartHex[li], kWhite, 200), Align::Left, 0, 0, a);
+            else chordTone(pj, ln, st.c.note, note);
+            cv.text(F::kMono400_16, x + 5, y + ty, note.c_str(), mix(kPartHex[li], kWhite, 200), Align::Left, 0, 0, a);
             Str<4> vel;
             vel.num(st.c.vel);
             cv.text(F::kMono400_16, x + 74, y + ty, vel.c_str(), kCellText, Align::Right, 0, 0, a);
@@ -152,7 +165,7 @@ void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     }
     // outlines on top, as in STEP: the cursor (white, solid) and an open lock (lime, dashed)
     const Box cur = trackerCell(ui.sel(), ui.trackerRow() - r0);
-    cv.stroke(cur.x, cur.y, cur.w, cur.h, 2, kWhite, false, 255, 3);
+    cv.stroke(cur.x, cur.y, cur.w, cur.h + 1, 2, kWhite, false, 255, 3);
     if (ui.lockOpen()) {
         const LaneHead& ln = pat.lanes[ui.lockLane()];
         for (int r = 0; r < shown; ++r)
@@ -162,7 +175,7 @@ void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     if (rows > kTrackerRows)
         for (int i = 0; i < rows; ++i) {
             const int x = kTrackX + i * 900 / rows, w = kTrackX + (i + 1) * 900 / rows - x - 1;
-            cv.fill(x, 444, w, 5, i == ph ? kWhite : i >= r0 && i < r0 + kTrackerRows ? mix(acc, 0x14110e, 150) : kStepB4);
+            cv.fill(x, kMainTop + 1, w, 4, i == ph ? kWhite : i >= r0 && i < r0 + kTrackerRows ? mix(acc, 0x14110e, 150) : kStepB4);
         }
     if (ui.popover()) drawPopover(cv, ui, acc, popoverBox(cur));
 }

@@ -12,6 +12,7 @@
 
 
 #include "PresetHost.h"
+#include "app/PresetSound.h"
 #include "app/KitSwap.h"
 #include "app/Model.h"
 #include "app/Roles.h"
@@ -31,6 +32,7 @@
 #include "engines/Prism.h"
 #include "engines/Registry.h"
 #include "app/Toasts.h"
+#include "app/Deck.h"
 
 using namespace app;
 using namespace laneed;
@@ -759,6 +761,111 @@ static void testBlockClock(SampleLib* lib) {
     ok(r.inst->blockAt(start6 - 1280 * 3 + 400, &f) == 3 && f == 10, "three blocks back, across the wrap");
 }
 
+// A preset on trial (BROWSE): the lane plays it in the song exactly as it will once loaded, and the project is never written.
+static void testTrial(SampleLib* lib) {
+    const auto rig = [&](InstRig& r, int gate) {
+        r.pj->sounds[0].params[engines::prism::SUSTAIN] = 1000;
+        auto a = laneEd(*r.pj, 0, 0);
+        a.mute = 0; a.eu = 0; a.n = 4;
+        for (auto s : a.st) { s.ov = 1; s.gate = (uint8_t)gate; }
+        setLock(r.pj->grounds[0], stepPos(0, 1), engines::prism::CUTOFF, 300);   // (a knob of the lane's own engine)
+    };
+    const auto play = [](InstRig& r) { r.tp.playing = 1; ++r.tp.playGen; };
+    const auto load = [](InstRig& r, int id) {
+        Sound so;
+        FxSettings fx;
+        ok(presetSound(*r.pj, 0, id, so, fx), "(the preset makes a sound)");
+        if (so.engine != r.pj->sounds[0].engine) v10::setEngine(*r.pj, 0, so.engine, engines::paramsOf);
+        r.pj->sounds[0] = so;
+        r.pj->fx = fx;
+    };
+    const auto off = [](const std::vector<float>& x, const std::vector<float>& y, size_t from = 0) {   // the furthest apart
+        float d = x.size() == y.size() ? 0.0f : 9.0f;
+        for (size_t i = from; i < x.size() && i < y.size(); ++i) d = fmaxf(d, fabsf(x[i] - y[i]));
+        return d;
+    };
+    int rows = 0, pick = -1;
+    for (int e = 0; e < presetEngineCount(); ++e) {
+        const UnitId unit = presetEngineAt(e);
+        if (engines::find(unit) && (engines::find(unit)->flags & engines::kNeedsSamples)) continue;   // (GRAIN: its sample is the card's)
+        int id = -1;
+        for (int k = 0; k < presetCount() && id < 0; ++k) if (presetEngine(presetIdAt(k)) == unit) id = presetIdAt(k);
+        if (id < 0 || !presetLoad(id)) continue;
+        ++rows;
+        if (unit != core::unit::Prism) pick = id;
+        const std::string name = engineName(unit);
+        InstRig t(lib), l(lib), p(lib);
+        for (InstRig* r : {&t, &l, &p}) rig(*r, 20);
+        for (InstRig* r : {&t, &l, &p}) { auto a = laneEd(*r->pj, 0, 0); a.st[0].ov = 0; play(*r); }   // (the first hit is a step away: time for the trial to begin)
+        const std::unique_ptr<Project> was(new Project(*t.pj));
+        t.inst->previewPreset(0, id);
+        load(l, id);
+        for (InstRig* r : {&t, &l, &p}) r->run(900);
+        ok(!memcmp(was->sounds, t.pj->sounds, sizeof was->sounds) && !memcmp(&was->fx, &t.pj->fx, sizeof was->fx) && !memcmp(was->grounds, t.pj->grounds, sizeof was->grounds), "(" + name + ": the project is as it was)");
+        ok(off(t.L, l.L) == 0.0f && off(t.R, l.R) == 0.0f, name + " on trial sounds as it will loaded: " + std::to_string(off(t.L, l.L)));
+        ok(off(t.L, p.L) > 0.001f, "(" + name + ": which is not the lane's own sound)");
+        const size_t at = t.L.size();
+        load(t, id);   // OK: the project has it, and the trial ends
+        t.inst->endTrial();
+        t.run(900); l.run(900);
+        ok(off(t.L, l.L, at) == 0.0f, name + " taken: it goes on without a break: " + std::to_string(off(t.L, l.L, at)));
+    }
+    ok(rows > 4, "(" + std::to_string(rows) + " engines)");
+    {   // left without OK: the lane's own sound again, as if nothing had been tried
+        InstRig t(lib), p(lib);
+        for (InstRig* r : {&t, &p}) rig(*r, 20);
+        t.inst->previewPreset(0, pick);
+        t.run(400); p.run(400);
+        t.inst->endTrial();
+        t.run(12000); p.run(12000);
+        const size_t at = t.L.size();
+        for (InstRig* r : {&t, &p}) { play(*r); r->run(900); }
+        ok(off(t.L, p.L, at) < 1e-4f, "left: the lane plays its own sound as before: " + std::to_string(off(t.L, p.L, at)));
+    }
+    {   // a note that is held starts over in the new sound at once, and still ends with its step
+        InstRig t(lib), p(lib);
+        for (InstRig* r : {&t, &p}) {
+            rig(*r, 127);
+            auto a = laneEd(*r->pj, 0, 0);
+            a.n = 64;
+            for (int i = 1; i < 64; ++i) a.st[i].ov = 0;
+            play(*r);
+            r->run(400);
+        }
+        const size_t at = t.L.size();
+        t.inst->previewPreset(0, pick);
+        t.run(60); p.run(60);
+        ok(off(t.L, p.L, at) > 0.001f, "a held note changes over within 45 ms");
+        float jump = 0, own = 0;
+        for (size_t i = at; i < t.L.size(); ++i) jump = fmaxf(jump, fabsf(t.L[i] - t.L[i - 1]));
+        for (size_t i = 1; i < p.L.size(); ++i) own = fmaxf(own, fabsf(p.L[i] - p.L[i - 1]));
+        ok(jump < 0.2f, "without a click: " + std::to_string(jump) + " a sample, its own sound " + std::to_string(own));
+        t.tp.playing = 0;
+        t.inst->endTrial();
+        t.run(20000);
+        ok(t.inst->activeVoices(0) == 0, "and nothing is left on");
+    }
+    {   // a lane with nothing to play: three notes, a beat later while the song runs, at once when it does not
+        const auto first = [&](bool playing, bool hits) {
+            InstRig r(lib);
+            rig(r, 20);
+            auto a = laneEd(*r.pj, 0, 0);
+            for (auto s : a.st) s.ov = hits;
+            if (playing) play(r);
+            r.run(8);
+            const size_t at = r.L.size();
+            r.inst->previewPreset(0, pick);
+            r.run(1500);
+            size_t i = at;
+            while (i < r.L.size() && fabsf(r.L[i]) < 1e-4f) ++i;
+            return (double)(i - at) / 44100.0 * r.pj->bpm / 60.0;   // beats
+        };
+        const double still = first(false, false), alone = first(true, false);
+        ok(still < 0.1, "stopped, it is heard at once: " + std::to_string(still) + " beats");
+        ok(alone > 0.95 && alone < 1.1, "playing, an empty lane is heard after a beat: " + std::to_string(alone));
+    }
+}
+
 static void testInstrument(SampleLib* lib) {
     {   // one long synth note per beat; voices never exceed the part's VOICES
         InstRig r(lib);
@@ -908,47 +1015,21 @@ static void testInstrument(SampleLib* lib) {
         t.pj->sounds[0].trim = -450;
         t.tp.playing = 1;
         t.inst->previewPreset(0, pad);
-        t.run(1200);
-        const double with = rms(t.L, 0, t.L.size()) / rms(q.L, 0, q.L.size());
-        ok(with > 0.95, "and while the song plays: x " + std::to_string(with));
+        const int beat = (int)(60.0 / t.pj->bpm * 44100.0 / 32.0) + 2;
+        t.run(beat + 1200);   // (nothing on the lane: it is heard after a beat)
+        InstRig u(lib);   // (its oscillators run on while it is silent: the same wait for the other)
+        u.pj->sounds[0].trim = -450;
+        u.run(beat);
+        u.inst->previewPreset(0, pad);
+        u.run(1200);
+        const double with = rms(t.L, (size_t)beat * 32, t.L.size()) / rms(u.L, (size_t)beat * 32, u.L.size());
+        ok(with > 0.95 && with < 1.05, "and while the song plays: x " + std::to_string(with));
         int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
         ok(applyPresetSound(core::unit::Prism, v, colour, pad), "(the pad's values)");
         r.run(200 + (int)((float)v[engines::prism::RELEASE] * 0.001f * 44100.0f / 32.0f));   // its own release: whichever pad comes first may ring for seconds
         ok(r.inst->activeVoices(0) == 0, "and stops");
     }
-    {   // ... whatever engine the preset is, over the lane's own notes, which play on as they were
-        auto first = [](UnitId e) { for (int k = 0; k < presetCount(); ++k) if (presetEngine(presetIdAt(k)) == e) return presetIdAt(k); return -1; };
-        auto song = [&](int preset, bool playing) {
-            InstRig r(lib);
-            r.pj->sounds[0].params[engines::prism::SUSTAIN] = 1000;
-            auto a = laneEd(*r.pj, 0, 0);
-            a.mute = playing ? 0 : 1; a.eu = 0; a.n = 2;
-            for (auto s : a.st) { s.ov = 1; s.gate = 60; }
-            if (playing) { r.tp.playing = 1; r.tp.playGen = 1; }
-            r.run(20);
-            const Sound was = r.pj->sounds[0];
-            if (preset >= 0) r.inst->previewPreset(0, preset);
-            r.run(700);
-            ok(memcmp(&was, &r.pj->sounds[0], sizeof was) == 0, "(the lane's sound is as it was)");
-            return r.L;
-        };
-        const std::vector<float> plain = song(-1, true);
-        int heard = 0, rows = 0;
-        for (int e = 0; e < presetEngineCount(); ++e) {
-            const UnitId id = presetEngineAt(e);
-            const int p = first(id);
-            if (p < 0 || !presetLoad(p) || (engines::find(id) && (engines::find(id)->flags & engines::kNeedsSamples))) continue;   // (GRAIN: its sample is the card's)
-            ++rows;
-            const std::vector<float> alone = song(p, false), over = song(p, true);
-            const bool sounds = rms(alone, 0, alone.size()) > 0.0001;
-            heard += sounds;
-            ok(sounds, std::string("a ") + engineName(id) + " preset is heard on a PRISM lane: " + std::to_string(rms(alone, 0, alone.size())));
-            double d = 0;
-            for (size_t i = 0; i < over.size(); ++i) d += (over[i] - plain[i]) * (over[i] - plain[i]);
-            ok(sqrt(d / over.size()) > 0.0001, std::string("and over the lane's own notes: ") + engineName(id));
-        }
-        ok(rows > 4 && heard == rows, "(" + std::to_string(rows) + " engines)");
-    }
+    testTrial(lib);
     {   // the filter's CUTOFF and RESO reach the sound
         auto render = [&](int cutoff, int reso) {
             InstRig r(lib);

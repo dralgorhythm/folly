@@ -18,6 +18,7 @@
 #include "app/Sequencer.h"
 #include "app/Starters.h"
 #include "app/Transport.h"
+#include "app/Deck.h"
 
 namespace {
 
