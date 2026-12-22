@@ -161,4 +161,79 @@ void footer(Canvas& cv, const char* s) {
     cv.text(F::kDisplay600_16, 24, y, s, kCapInk);
 }
 
+// ---- a set's big moments (gfx/Moments.h), as light: in steps an art pixel or more deep, each fainter than the last
+constexpr uint32_t kLimelight = 0xffd68a;
+
+// A Round's cards: they come in from the right one after the other, stand along the foot and sink into it.
+static void drawDeal(Canvas& cv, uint32_t ms) {
+    constexpr int kCards = 8, kW = 36, kH = 51, kBand = 12, kFrom = 60, kFoot = kSideY - 6;
+    constexpr float kEach = 70.0f, kFly = 380.0f, kStay = 900.0f, kSink = 200.0f;
+    static_assert(kEach * (kCards - 1) + kStay + kSink <= (float)Moments::kDealMs, "the last card is gone in time");
+    for (int i = 0; i < kCards && ms < Moments::kDealMs; ++i) {
+        const float t = (float)ms - kEach * (float)i;
+        if (t < 0.0f || t >= kStay + kSink) continue;
+        const float left = t < kFly ? 1.0f - t / kFly : 0.0f, out = left * left, gone = t > kStay ? (t - kStay) / kSink : 0.0f;
+        const int x = kFrom + (kWidth - 2 * kFrom - kW) * i / (kCards - 1) + jr(out * (float)kWidth), h = kH - jr(gone * gone * kH);
+        if (h <= 0 || x >= kWidth) continue;
+        const int y = kFoot - h - jr(40.0f * left * (1.0f - left));
+        cv.fill(x + 3, y + 3, kW, h, kDark, 120, 4);
+        cv.fill(x, y, kW, h, kCardStock, 255, 4);
+        cv.fill(x + 3, y + 3, kW - 6, h < kBand + 3 ? (h > 3 ? h - 3 : 0) : kBand, kPartHex[i], 255, 2);
+    }
+}
+
+// Frost: spikes of ice in from both sides, each its own length
+static void drawFrost(Canvas& cv, float frost) {
+    if (frost <= 0.0f) return;
+    static constexpr uint8_t kLong[] = {54, 30, 75, 42, 24, 63, 36, 84, 27, 48, 69, 33, 57, 21, 45, 78};
+    constexpr int kTall = 24, kStep = 3, kRows = kHeight / kTall + 1;
+    for (int i = 0; i < 2 * kRows; ++i) {
+        const int most = kLong[(i * 7 + i / kRows) % (int)sizeof kLong], len = jr(frost * (float)most), y = i % kRows * kTall;
+        for (int k = 0; 2 * k * kStep < kTall; ++k) {   // a wedge, thinner a step at a time towards its tip
+            const int from = len * k * 2 * kStep / kTall, to = len * (k + 1) * 2 * kStep / kTall;
+            if (to > from) cv.fill(i < kRows ? from : kWidth - to, y + k * kStep, to - from, kTall - 2 * k * kStep, kFrost, 190 - 28 * k);
+        }
+    }
+}
+
+// A light or a shade as wide as the page is sent as whole rows of the screen's tiles, so each stays as it is while the edge goes on: a picture sends the few rows
+// that changed, not all of them.
+void drawMoments(Canvas& cv, const UiFrameState& f, int shade) {
+    constexpr int kRow = 20, kRows = kHeight / kRow, kBands = 5;   // board/Lcd.h's tiles
+    const Moments& m = f.moments;
+    if (m.shade > 0.0f) {   // the top row first, each in kSteps of its own depth
+        constexpr float kSteps = 5.0f, kAfter = 1.2f;   // how long the last row waits, in a row's own time
+        for (int r = 0; r < kRows; ++r) {
+            const float in = m.shade * (1.0f + kAfter) - kAfter * (float)r / kRows, deep = in <= 0.0f ? 0.0f : in >= 1.0f ? 1.0f : (float)(int)(in * kSteps) / kSteps;
+            const int a = jr(deep * (float)shade * (1.0f - (float)r / (kRows + 3)));
+            if (a > 0) cv.fill(0, r * kRow, kWidth, kRow, kDark, a);
+        }
+    }
+    drawFrost(cv, m.frost);
+    constexpr int kEach = 18, kTail = kEach * kBands;
+    int foot = kHeight, head = kHeight;
+    if (m.drop < Moments::kSweepMs) {
+        const float t = (float)m.drop / Moments::kSweepMs;
+        head = kHeight - 2 * kEach - jr(t * (1.6f - 0.6f * t) * (float)(kHeight + kTail - 2 * kEach));
+        foot = head + kTail < kHeight ? head + kTail : kHeight;
+    }
+    const float glow = m.climb > 0.0f ? m.climb * 0.66f : m.swell * 0.24f;
+    if (const int front = kHeight - jr(glow * (float)kHeight); front < foot) {   // up from the foot, and gone where the drop has been
+        for (int r = front / kRow; r < kRows && r * kRow < foot; ++r) {
+            const int y0 = r * kRow > front ? r * kRow : front, y1 = (r + 1) * kRow < foot ? (r + 1) * kRow : foot;
+            const int a = m.climb > 0.0f ? 24 + 86 * r / kRows : 90 * (r - kRows * 3 / 4 + 1) / (kRows - kRows * 3 / 4);
+            if (y1 > y0 && a > 0) cv.fill(0, y0, kWidth, y1 - y0, kLimelight, a);
+        }
+        if (m.climb > 0.0f) cv.fill(0, front - 3, kWidth, 3, kLimelight, 150);
+    }
+    if (m.drop < Moments::kSweepMs)   // up and out at the top, its tail after it
+        for (int k = 0; k < kBands; ++k) cv.fill(0, head + k * kEach, kWidth, kEach, kLimelight, 190 * (kBands - k) / kBands);
+    if (m.song < Moments::kAcrossMs) {
+        constexpr int kEach = 30;
+        head = jr((float)m.song / Moments::kAcrossMs * (float)(kWidth + kBands * kEach));
+        for (int k = 0; k < kBands; ++k) cv.fill(head - (k + 1) * kEach, 0, kEach, kHeight, kLimelight, 190 * (kBands - k) / kBands);
+    }
+    drawDeal(cv, m.deal);
+}
+
 }  // namespace gfx::page

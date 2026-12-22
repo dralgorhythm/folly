@@ -172,6 +172,12 @@ void restFx(FxSettings& fx, uint8_t off) {
     if (off >> OFF_PUNCH & 1) fx.punch[kPunchAmount] = (int16_t)fxDefault(FX_PUNCH, kPunchAmount);
 }
 
+bool fxFrozen(const FxSettings& fx) {
+    constexpr int kDecay = 1;   // count-ok: REVERB's second knob
+    for (const int16_t s : fx.slots) if (s == SLOT_REVERB && fx.reverb[kDecay] == fxMax(fxDef(FX_REVERB, kDecay))) return true;
+    return false;
+}
+
 void defaultFx(FxSettings& fx) {
     for (int v = 0; v < FX_VIEWS; ++v) {
         if (v == FX_SENDS) continue;

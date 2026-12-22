@@ -139,8 +139,19 @@ static bool drawEmberCap(Canvas& cv, const UiFrameState& f, int x) {
     return true;
 }
 
+// A song or a Round waits for its bar line: the fuse, along the top of every page, as long as what is left of the bar.
+static void drawFuse(Canvas& cv, const UiFrameState& f) {
+    if (f.moments.fuse < 0.0f) return;
+    constexpr int kThick = 4;
+    const int left = (int)(f.moments.fuse * (float)kWidth);
+    cv.fill(0, 0, left, kThick, kAmber);
+    cv.fill(left - 3, 0, 9, kThick + 2, kWhite, 255, 2);
+    cv.fill(left + 6, 1, 12, 2, kAmber, 110);
+}
+
 static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const TransportView& tp = f.tp;
+    drawFuse(cv, f);
     for (int i = 0; i < (int)(sizeof(f.cells) / sizeof(f.cells[0])); ++i) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i], f.live[i]);
     int x0 = 0, x1 = 0;
     drawPill(cv, ui, f, acc, x0, x1);
@@ -371,6 +382,8 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     cv.pushClip(0, top, kWidth, kMainTop + kMainH - top);
     kModeViews[(int)ui.mode()].draw(cv, ui, f, acc);
     cv.popClip();
+    if (ui.mode() == Mode::World) drawMoments(cv, f, 115);
+    else if (ui.mode() == Mode::Play) drawMoments(cv, f, 55);
     if (f.hand) drawHand(cv, ui, f, acc);
     else if (f.shiftMap) drawShiftMap(cv, ui, acc, f.shiftMap);
     drawFrame(cv, ui, f, acc);
