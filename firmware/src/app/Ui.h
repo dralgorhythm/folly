@@ -81,8 +81,8 @@ class Ui : public Panel, public ViewSource {
     int stepSub() const { return stepMode_.sub(); }
     // ---- the tracker: STEP's third view, the same steps as rows (modes/StepTracker.cpp, docs/TRACKER.md)
     bool tracker() const { return ps.mode == Mode::Step && stepMode_.sub() == 2; }
-    const SourceMode& source() const { return sourceMode_; }   // the SOURCE page's phrase walk (gfx/pages/Source.cpp)
-    const ListenMode& listen() const { return listenMode_; }   // the LISTEN page's points and source names (gfx/pages/Listen.cpp)
+    const SourceMode& source() const { return sourceMode_; }   // the SOURCE page's phrase walk (gfx/Screen.cpp)
+    const ListenMode& listen() const { return listenMode_; }   // the LISTEN page's points and source names (gfx/Screen.cpp)
     int trackerRow() const { return stepMode_.row(); }                // the cursor's row. Its step is cursor(): a lane shorter than the row repeats
     bool popover() const { return stepMode_.popover() && tracker(); }
     int trackerStop() const { return stepMode_.stop(); }              // the last move would have left +-24 semitones: +1 above, -1 below, else 0
