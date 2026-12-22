@@ -319,6 +319,10 @@ static void testHand() {
     ok(has(r.toast(), "STARTERS MAKE GROUNDS"), "a Starter is not a table card: " + r.toast());
     r.tap(5);
     ok(has(r.toast(), "KEY 6 IS EMPTY"), "an empty slot says so: " + r.toast());
+    const uint16_t m06 = cardId("M06");   // Loosen Up lowers QUANTIZE on the worlds: this project has none (B9)
+    r.pj->hand[3] = m06;
+    r.tap(3);
+    ok(has(r.toast(), "Loosen Up DOES NOTHING HERE") && !r.tp.cards.any() && r.pj->hand[3] == m06, "stopped, a card with nothing to change says so and stays in the hand: " + r.toast());
     r.ui->keyUp(Key::Spare);
     ok(!r.ui->handHeld(), "HAND let go");
     r.tap(1);
@@ -337,6 +341,12 @@ static void testHand() {
     ok(has(r.toast(), "LIFTS AT BAR") && r.tp.cards.idAt(CardSlot::What) == m13, "the key again lifts it at the bar: " + r.toast());
     r.run(6000);
     ok(!r.tp.cards.idAt(CardSlot::What), "and it is lifted by the bar line");
+    r.tap(3);
+    ok(has(r.toast(), "AT THE BAR"), "playing, the card with nothing to change waits for its bar like any other: " + r.toast());
+    r.run(6000);
+    r.ui->tick();   // (the panel hears of it on its next pass)
+    ok(has(r.toast(), "Loosen Up DOES NOTHING HERE") && !r.tp.cards.any() && r.pj->hand[3] == m06 && r.tp.cardRefusals == 1,
+       "at the bar it is refused: the panel says so, the table is empty and it is still in the hand: " + r.toast());
     r.ui->keyUp(Key::Spare);
 }
 

@@ -1,0 +1,91 @@
+#include "gfx/pages/Page.h"
+
+namespace gfx::page {
+
+// PLAY: the ten lanes
+constexpr int kRowsH = kPillY - 4 - kMainTop;   // HOME's rows end above the lane pill
+constexpr float kRowH = kRowsH / float(kLanes);
+
+void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    const Ground& pat = ui.pattern();
+    const Project& pj = ui.project();
+    const TransportView& tp = f.tp;
+    const SampleLib& lib = ui.samples();
+    for (int li = 0; li < kLanes; ++li) {
+        const LaneHead& ln = pat.lanes[li];
+        const bool mute = pj.sounds[li].mute;
+        const uint32_t lc = kPartHex[li];
+        const bool sel = li == ui.sel();
+        const int top = jr(kMainTop + kRowH * li), bot = jr(kMainTop + kRowH * (li + 1)) - 1;
+        const int h = bot - top;
+        uint32_t rowBg = kScreenBg;
+        if (sel) {
+            rowBg = mix(lc, 0x100d0a, 41);
+            const int left = ui.flashLeftMs(li);
+            if (left > 0) rowBg = mix(mix(lc, 0x14110e, 179), rowBg, left * 255 / 900);   // the row that just changed part flashes
+            cv.fill(0, top, kWidth, h, rowBg);
+            cv.fill(0, top, 5, h, lc);
+            cv.fill(5, top, kWidth - 5, 1, lc, 179);
+            cv.fill(5, bot - 1, kWidth - 5, 1, lc, 179);
+        }
+        cv.fill(0, bot, kWidth, 1, kLine);
+        const int ty = top + 8;
+        // lane number (with a small triangle when selected), part badge, M / A, root note or sample
+        Str<4> no;
+        no.num(li + 1);
+        if (sel) {
+            const int w = Canvas::measure(F::kMono600_18, no.c_str());
+            cv.text(F::kMono600_18, 32, ty, no.c_str(), kWhite, Align::Right);
+            cv.text(F::kDisplay600_16, 32 - w - 4, ty - 1, GLYPH_NEXT, lc, Align::Right);
+        } else {
+            cv.text(F::kMono400_16, 32, ty, no.c_str(), kDim, Align::Right, 0, 0, kOpacity70);
+        }
+        cv.fill(40, top + 6, 36, 23, lc, 255, 3);   // the lane's colour (a lane owns its sound: no part letter)
+        if (mute) cv.text(F::kMono600_18, 95, ty, "M", kWarn, Align::Center);
+        else if (ln.arp.mode) cv.text(F::kMono600_18, 95, ty, "A", acc, Align::Center);
+        Text nt;
+        if (samplerOf(pj, li)) nt.add(lib.count ? lib.items[clampi(sampleOf(pj, li), 0, lib.count - 1)].name : "?");
+        else {   // the sound's name, as a sampler lane's; a sound with neither preset nor role is its engine and its root (ROOT turns it)
+            const Sound& snd = pj.sounds[li];
+            nt.add(soundName(snd.engine, snd.preset, snd.role));
+            if (snd.engine != core::kNoUnit && !*presetName(snd.preset) && snd.role == (uint8_t)Role::None) { nt.ch(' '); noteName(nt, ln.root); }
+        }
+        cv.text(F::kMono400_16, 106, ty, nt.c_str(), sel ? kWhite : kRoVal, Align::Left, 0, 120, sel ? 255 : kOpacity70);
+        // the steps
+        const int n = ln.len;
+        const float cw = (714.0f - 3.0f * (n - 1)) / n;
+        const int ph = tp.playing && tp.shownStep >= 0 ? tp.shownStep % n : -1;
+        const int ga = sel ? 255 : kOpacity62;   // unselected lanes: the whole step row at .62
+        const bool smp = samplerOf(pj, li);
+        for (int i = 0; i < n; ++i) {
+            const int x = jr(232 + i * (cw + 3.0f)), x2 = jr(232 + i * (cw + 3.0f) + cw), w = x2 - x;
+            const int y = top + 8, sh = 20;
+            const StepView sv = stepView(pat, li, i, tp.fill, smp);
+            const bool b4 = i % 4 == 0, eu = sv.eu, on = sv.on, ov = sv.ov;
+            const uint32_t idle = sel ? (b4 ? mix(lc, kStepB4, 71) : mix(lc, kStepOff, 51)) : (b4 ? kStepB4 : kStepOff);
+            if (on && ov) {
+                cv.fill(x, y, w, sh, mute ? 0x4a4036 : lc, ga, 2);   // a step tapped on over the rhythm: filled, with a white underline (the playhead is an outline)
+                cv.fill(x, y + sh - 3, w, 3, kWhite, ga);
+            } else if (on) {
+                cv.fill(x, y, w, sh, mute ? 0x4a4036 : lc, ga, 2);
+            } else if (ov && eu) {
+                // a Euclid hit tapped off: crossed
+                cv.fill(x, y, w, sh, 0x18140f, ga, 2);
+                int16_t ys[128];   // count-ok: wider than any step on HOME, and m stops at it
+                const int m = w < 128 ? w : 128;
+                for (int k = 0; k < m; ++k) ys[k] = (int16_t)(y + sh / 2 + (w / 2 - k));
+                cv.pushClip(x, y, w, sh);
+                cv.curve(x, ys, m, 5, mix(lc, 0x18140f, 140 * ga / 255));
+                cv.popClip();
+            } else {
+                cv.fill(x, y, w, sh, idle, ga, 2);
+            }
+            if (sv.nLocks) cv.fill(x + w / 4, y + 3, w / 2, 3, kLock, ga, 2);
+            if (sv.chord) cv.fill(x, y + sh - 4, w, 4, kWhite, 204 * ga / 255);
+            if (smp && sv.smpOwn >= 0) cv.fill(x + w / 2 - 3, y + sh / 2 - 3, 6, 6, kWhite, ga, 3);
+            if (i == ph) cv.fill(x, y + sh + 2, w, 2, kWhite, ga);   // the playhead: one tick on the lane's own track (L19: a mark, not a column)
+        }
+    }
+}
+
+}  // namespace gfx::page

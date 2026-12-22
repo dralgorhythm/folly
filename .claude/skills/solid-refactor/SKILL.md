@@ -17,8 +17,8 @@ not just `Ui`.
 - **SRP — extract cohesive collaborators.** The `Ui` god-class was drained by pulling
   self-contained machinery into its own unit + tests (ToastCenter, UndoStack,
   Clipboard, SampleBrowser, Record/ExportSession, CardSlots). Smell to hunt: a file
-  with dozens of fields spanning unrelated jobs. Model to copy: `gfx/PrismFace.cpp` (a
-  file per page, plain functions; `gfx/Screen.cpp` is the file to shrink).
+  with dozens of fields spanning unrelated jobs. Model to copy: `gfx/pages/` (a
+  file per page, plain functions, what they share in `Page.h`).
 - **OCP — tables and controllers over parallel switches.** Behaviour that forced
   lockstep edits across several big `switch`es is now **data**: `ParamDef`/`PageDef`
   (`app/Params.h`), the binding descriptor table (`app/Binding.h` + `Bindings.cpp`),

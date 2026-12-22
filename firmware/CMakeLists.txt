@@ -78,7 +78,7 @@ option(DBOY_COLD_OS "Optimise the cold directories for size" ON)
 # DBOY_COLD (core/Cold.h). A new app/ file the interrupt runs goes on this list.
 set(DBOY_ISR_APP Sequencer.cpp Harmony.cpp WorldSlots.cpp)
 if(DBOY_COLD_OS)
-    file(GLOB _cold CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/app/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/app/modes/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/views/*.cpp
+    file(GLOB _cold CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/app/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/app/modes/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/pages/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/views/*.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/board/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/midi/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/codec/*.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/board.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/worlds/*Face.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/memory/*.cpp)
@@ -184,7 +184,10 @@ endif()
 option(DBOY_I2C_RECOVERY "Free a stuck keypad/codec or LED bus and set its chips up again (staged: not yet verified on the board)" OFF)
 option(DBOY_I2S_RECOVERY "Restart the audio transfer after a DMA or I2S error (staged: not yet verified on the board)" OFF)
 option(DBOY_RECOVERY_DRILL "TEST BUILDS ONLY: cause a bus or audio fault every 10 s" OFF)
-foreach(_opt DBOY_I2C_RECOVERY DBOY_I2S_RECOVERY DBOY_RECOVERY_DRILL)
+# A crash or a hang restarts the board into the kept song and writes its cause to the card. The drill crashes it once in each way. See board/CrashGuard.h.
+option(DBOY_CRASH_GUARD "Watchdog, and restart after a crash (staged: not yet verified on the board)" OFF)
+option(DBOY_CRASH_DRILL "TEST BUILDS ONLY: crash in each way, one after the other" OFF)
+foreach(_opt DBOY_I2C_RECOVERY DBOY_I2S_RECOVERY DBOY_RECOVERY_DRILL DBOY_CRASH_GUARD DBOY_CRASH_DRILL)
     if(${_opt})
         target_compile_definitions(dboy_cathode.elf PRIVATE ${_opt}=1)
     endif()
