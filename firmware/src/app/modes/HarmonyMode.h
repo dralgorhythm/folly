@@ -23,12 +23,13 @@ class HarmonyMode final : public ModeController {
 
     int face() const { return face_; }
     void setFace(int f);
-    int slot() const;   // the slot cursor, inside the progression's length
+    int slot() const;   // the slot cursor, inside the progression's length; on another Ground than the one it was moved on: the first slot
     void writeSlot(int degree, bool borrow = false);   // the slot under the cursor plays `degree` (in key, or borrowed), and the cursor moves on (HARMONY held, stopped: H04b)
 
    private:
     Panel& p_;
-    uint8_t face_ = HARMONY, slot_ = 0;
+    void toSlot(int s);
+    uint8_t face_ = HARMONY, slot_ = 0, ground_ = 0;   // ground_: the Ground slot_ was set on
 };
 
 }  // namespace app

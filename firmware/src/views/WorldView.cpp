@@ -6,6 +6,7 @@
 #include "app/Fmt.h"
 #include "app/Model.h"
 #include "app/roles/ViewSource.h"
+#include "gfx/Pets.h"
 #include "gfx/fonts/Fonts.h"
 #include "worlds/Registry.h"
 #include "worlds/WorldHost.h"
@@ -26,6 +27,7 @@ struct State {
     int8_t gives;                // the lane three bars gives it to, or -1
     uint32_t lane[cap::kWorldChannels], part[cap::kWorldChannels];   // FaceIn::lane and ::part
     int8_t preset;               // the preset its setup is, or -1
+    gfx::Pets pets;              // sheet null: not on the card
 };
 static_assert(sizeof(State) <= cap::kViewStateBytes, "the WORLD view's state over C4's cap");
 
@@ -65,6 +67,7 @@ void frame(const app::ViewSource& ui, void* st) {
     s.choosing = ui.worldChoosing(gives);
     s.gives = (int8_t)gives;
     s.preset = s.v.desc && (s.choosing || !ui.worldTurning()) ? (int8_t)worlds::presetOf(*s.v.desc, ui.worldSetup(slot).knobs) : -1;
+    s.pets = {backdropOf(core::unit::Loom + gfx::kCast), ui.moves()};
     s.bd = s.v.desc && gShelf ? gShelf->find(s.v.desc->id) : nullptr;
 }
 
@@ -119,10 +122,10 @@ void drawChoice(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d) {
 }
 
 // An empty slot: every world's own scene at a third, as it starts (one with no painting, its plain face), for the WORLD knob to pick from
-void drawShelf(gfx::Canvas& c, int slot) {
+void drawShelf(gfx::Canvas& c, const State& s) {
     constexpr int kCols = 4, kW = 212, kH = 142, kGapX = 20, kGapY = 32, kX = (gfx::kWidth - kCols * kW - (kCols - 1) * kGapX) / 2, kY = 92;
     constexpr uint16_t kNoon = 32768;   // half way through the cycle
-    c.text(gfx::fonts::kDisplay600_16, gfx::kWidth / 2, kTopY + 3, slot ? "WORLD B IS EMPTY: TURN WORLD TO CHOOSE" : "WORLD A IS EMPTY: TURN WORLD TO CHOOSE", kAccent,
+    c.text(gfx::fonts::kDisplay600_16, gfx::kWidth / 2, kTopY + 3, s.slot ? "WORLD B IS EMPTY: TURN WORLD TO CHOOSE" : "WORLD A IS EMPTY: TURN WORLD TO CHOOSE", kAccent,
            gfx::Align::Center, 10);
     for (int i = 0; i < worlds::places(); ++i) {
         const worlds::WorldDesc* d = worlds::atPlace(i + 1);
@@ -135,7 +138,7 @@ void drawShelf(gfx::Canvas& c, int slot) {
         c.pushClip(x, y, kW, kH);
         if (bd && d->face && v.desc) {   // the page at a third, its middle in the frame
             const int left = x - (gfx::kWidth / 3 - kW) / 2, top = y - (gfx::kHeight / 3 - kH) / 2;
-            worlds::FaceIn in{v.state, v.knobs, {}, kNoon, worlds::kNoChannel, 0, kAccent, {}, {}};
+            worlds::FaceIn in{v.state, v.knobs, {}, kNoon, worlds::kNoChannel, 0, kAccent, {}, {}, s.pets.sheet ? &s.pets : nullptr};
             for (int ch = 0; ch < cap::kWorldChannels; ++ch) in.lane[ch] = in.part[ch] = app::kPartHex[ch];
             for (int k = 0; k < cap::kReadings; ++k) in.readings[k] = v.readings[k];
             c.picture(left, top, bd->w, bd->h, *bd, 0, 0);
@@ -155,7 +158,7 @@ void drawShelf(gfx::Canvas& c, int slot) {
 
 void drawScene(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d, Rect a) {
     if (d->face) {
-        worlds::FaceIn in{s.v.state, s.v.knobs, {}, s.v.cycle, s.channel, s.v.mischiefFired, kAccent, {}, {}};
+        worlds::FaceIn in{s.v.state, s.v.knobs, {}, s.v.cycle, s.channel, s.v.mischiefFired, kAccent, {}, {}, s.pets.sheet ? &s.pets : nullptr};
         memcpy(in.lane, s.lane, sizeof in.lane);
         memcpy(in.part, s.part, sizeof in.part);
         for (int i = 0; i < cap::kReadings; ++i) in.readings[i] = s.v.readings[i];
@@ -167,7 +170,7 @@ void drawScene(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d, Rect 
 void draw(gfx::Canvas& c, const void* st, Rect a) {
     const State& s = *static_cast<const State*>(st);
     const worlds::WorldDesc* d = s.v.desc;
-    if (!d) { drawShelf(c, s.slot); return; }
+    if (!d) { drawShelf(c, s); return; }
     drawScene(c, s, d, a);
     drawChoice(c, s, d);
 }

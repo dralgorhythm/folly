@@ -73,8 +73,14 @@ bool HarmonyMode::apply(const Bind& bd, int d) {
 }
 
 int HarmonyMode::slot() const {
+    if (ground_ != p_.transport().pat) return 0;   // (its chords are written from the first)
     const int len = clampi(p_.pattern().prog.length, 1, cap::kChordSlots);
     return slot_ < len ? slot_ : len - 1;
+}
+
+void HarmonyMode::toSlot(int s) {
+    slot_ = (uint8_t)s;
+    ground_ = (uint8_t)p_.transport().pat;
 }
 
 void HarmonyMode::writeSlot(int degree, bool borrow) {
@@ -82,7 +88,7 @@ void HarmonyMode::writeSlot(int degree, bool borrow) {
     const int len = clampi(pg.length, 1, cap::kChordSlots), s = slot();
     pg.slots[s].degree = (uint8_t)clampi(degree, lim::kChordDegree.lo, lim::kChordDegree.hi);
     pg.slots[s].flags = (uint8_t)(borrow ? pg.slots[s].flags | kSlotBorrow : pg.slots[s].flags & ~kSlotBorrow);
-    slot_ = (uint8_t)((s + 1) % len);
+    toSlot((s + 1) % len);
     p_.dirty();
 }
 
@@ -97,7 +103,7 @@ bool HarmonyMode::key(Key k) {
     switch (k) {
         case Key::Left: case Key::Right:   // SHIFT + an arrow: the slot cursor (the arrows alone are the faces)
             if (!p_.ps.shift) return false;
-            slot_ = (uint8_t)((slot() + (k == Key::Right ? 1 : len - 1)) % len);
+            toSlot((slot() + (k == Key::Right ? 1 : len - 1)) % len);
             p_.dirty();
             return true;
         case Key::Up: case Key::Down: {   // + and −: the slot's degree, I..VII round

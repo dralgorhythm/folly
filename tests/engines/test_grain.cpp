@@ -119,11 +119,11 @@ static void testDescriptor() {
 }
 
 static void testPreset(const Bound& b, bool update) {
-    const Preset* pr = findPreset(b.name);
+    const int16_t* pr = presetValues(kDesc, b.name);
     CHECK(pr != nullptr);
     if (!pr) return;
-    const std::vector<float> x = enginehost::hitOnce(kDesc, pr->v, ms(4000));
-    enginehost::Lane L(kDesc, pr->v);
+    const std::vector<float> x = enginehost::hitOnce(kDesc, pr, ms(4000));
+    enginehost::Lane L(kDesc, pr);
     const double tail = kDesc.tail(L.patch);
     int at = 0;
     const double peak = lineDb(peakOf(x, &at)), cent = centroid(x, ms(200)), dec = decay60(x);
@@ -133,7 +133,7 @@ static void testPreset(const Bound& b, bool update) {
     CHECK_IN(cent, b.centLo, b.centHi, "centroid Hz");
     CHECK_IN(dec * 1000.0, b.decayLo, b.decayHi, "decay ms");
     CHECK_IN(dec, 0.9 * tail, 1.1 * tail, "decay against the descriptor");
-    checkHit(kDesc, pr->v, x, dec, tail, grain::kDeclickMs);
+    checkHit(kDesc, pr, x, dec, tail, grain::kDeclickMs);
     checkGolden(fileName(b.name), x, tail, update);
 }
 
@@ -350,7 +350,7 @@ static void testAnything() {
 
 static void testCostAndShed() {
     int16_t dense[grain::kParams];
-    std::memcpy(dense, findPreset("FROST")->v, sizeof dense);
+    std::memcpy(dense, presetValues(kDesc, "FROST"), sizeof dense);
     dense[DENSITY] = 1000; dense[TUNE] = 120; dense[SHIMMER] = 0;   // the dearest: every grain an octave up, low-passed
     enginehost::Lane L(kDesc, dense);
     const float full = kDesc.cost(L.patch);

@@ -5,6 +5,7 @@
 // The designed desert scene is the view stream's (U04); this face keeps the kernel's state legible.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
+#include "gfx/Pets.h"
 #include "worlds/Q15Sine.h"
 #include "worlds/Sandpile.h"
 
@@ -248,6 +249,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         const int r = cellR(s.lastDrop), t = s.dropAge;
         clod(c, from + 4 * t, siteY(r) - kTerrace[r] - t * (kFlyTicks - t), 9, 255 - 16 * t);
     }
+    if (in.pets) in.pets->draw(c, gfx::pets::kTinySuns, in.pets->wags(), 84, 285);   // Tiny asleep in the shade of the near rock
     constexpr int kLeapTicks = 36;
     lizard(c, s.flung < kLeapTicks ? (s.flung + 1) * 256 / (kLeapTicks + 1) : 0);
 }
