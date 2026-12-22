@@ -1989,7 +1989,7 @@ static void testLearn() {
         ok(!memcmp(&p0, r.pj, sizeof(Project)), "learning it turns nothing");
         cc(r, 74, 0, 2);
         const KnobRef k = r.ui->controllers().at(0).knob;
-        KnobSpot s;
+        LearnedSpot s;
         ok(knobSpot(*r.pj, 0, k, s) && *(int16_t*)s.at == s.lo, "0 is the knob's bottom");
         cc(r, 74, 127, 2);
         ok(*(int16_t*)s.at == s.hi, "127 its top");
@@ -2034,7 +2034,7 @@ static void testLearn() {
         Rig r;
         r.fxDesk();
         for (int i = 0; i < 8 && !r.ui->controllers().count(); ++i) { learn(r, i); if (has(r.toast(), "NOW MOVE")) cc(r, 70, 0); }
-        KnobSpot s;
+        LearnedSpot s;
         ok(r.ui->controllers().count() == 1 && knobSpot(*r.pj, 0, r.ui->controllers().at(0).knob, s), "a desk knob learns");
         const int home = *(int16_t*)s.at;
         r.ui->keyDown(Key::StepK);
@@ -2117,7 +2117,7 @@ static void testLearn() {
                     cc(r, 30, 1); cc(r, 30, 127); cc(r, 30, 0);
                     const Project p1 = *r.pj;
                     int moved = 0;
-                    KnobSpot s;
+                    LearnedSpot s;
                     knobSpot(*r.pj, r.tp.pat, r.ui->controllers().at(0).knob, s);
                     const size_t at = (size_t)((uint8_t*)s.at - (uint8_t*)r.pj);
                     for (size_t b = 0; b < sizeof(Project); ++b) if (((const uint8_t*)&p0)[b] != ((const uint8_t*)&p1)[b] && (b < at || b >= at + (size_t)s.wide)) ++moved;
@@ -2139,8 +2139,15 @@ static void testLearn() {
         LearnedList back;
         back.parse(t);
         ok(back.count() == cap::kLearned && back.at(cap::kLearned - 1).knob == full.at(cap::kLearned - 1).knob, "all of it fits the file");
-        const KnobSpot bi{nullptr, 2, -1000, 1000}, uni{nullptr, 2, 0, 1000};
+        const LearnedSpot bi{{nullptr, 2, -1000, 1000}}, uni{{nullptr, 2, 0, 1000}};
         ok(ccValue(bi, 0) == -1000 && ccValue(bi, 64) == 0 && ccValue(bi, 127) == 1000 && ccValue(uni, 0) == 0 && ccValue(uni, 127) == 1000, "64 is a two-sided knob's middle");
+        static Project pj;
+        makeNewProject(pj);
+        WorldSetup& w = pj.grounds[0].worlds[0];
+        w.type = core::unit::Tombola;
+        LearnedSpot spin;
+        const auto at = [&](int v) { w.knobs[0] = (uint8_t)ccValue(spin, v); return (int)worlds::stopOf(*spin.world, w.knobs, 0).shows; };
+        ok(knobSpot(pj, 0, KnobRef{KnobRef::World, 0, 0, 0}, spin) && at(0) == -7 && at(64) == 0 && at(73) == 1 && at(82) == 2 && at(127) == 7, "a World's knob goes from setting to setting");
     }
 }
 
@@ -7094,8 +7101,8 @@ static void testWorldPage() {
     ok(r.label(4) == "CYCLE" && r.label(5) == "MISCHIEF" && r.label(6) == "QUANTIZE" && r.label(7) == "CHANNEL", "the bottom row is CYCLE, MISCHIEF, QUANTIZE, CHANNEL (L5)");
     ok(r.val(7) == "FLY 2", "CHANNEL is the lane's, named by the world: " + r.val(7));
     Ground& g = r.pj->grounds[r.tp.pat];
-    const uint8_t rate0 = g.worlds[0].knobs[0];
-    r.turn(0, 3); ok(g.worlds[0].knobs[0] == rate0 + 3, "T1 turns the world's first knob in the Ground's setup");
+    const std::string rate0 = r.val(0);
+    r.turn(0, 1); ok(rate0 == "1/4" && r.val(0) == "1/4T", "T1 turns the world's first knob in the Ground's setup, a detent a setting, by its name: " + r.val(0));
     r.turn(4, 2); ok(g.worlds[0].cycle == 2 && r.val(4) == "2 BARS", "B1 sets CYCLE in bars: " + r.val(4));
     r.turn(4, -9); ok(g.worlds[0].cycle == 0 && r.val(4) == "OFF", "down to OFF");
     r.turn(6, 200); ok(g.worlds[0].quantize == 100, "QUANTIZE stops at 100");

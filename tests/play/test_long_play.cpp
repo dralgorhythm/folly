@@ -373,7 +373,7 @@ struct Player {
     void send(midi::Type t, int ch, int a, int b) { in.push({t, (uint8_t)ch, (uint8_t)a, (uint8_t)b}); }
 
     void play(const Act& x, int i) {
-        const int a = x.a, b = x.b, c = x.c, kind = x.what % 150;
+        const int a = x.a, b = x.b, c = x.c, kind = x.what % 156;
         const Key any = (Key)(b % (int)Key::Count);
         char t[96];
         snprintf(t, sizeof t, "action %d (%d %d %d %d %d)", i, kind, a, b, c, x.wait);
@@ -550,6 +550,40 @@ struct Player {
                 if ((a >> (4 + n)) & 1) tap(Key::SongK);
                 else { press(Key::Shift); tap(Key::Add); lift(Key::Shift); }
                 run((c >> n) % 5 ? (c >> n) % 1500 : 4000);
+            }
+        }
+        else if (kind < 151) {   // a song made by playing: no song yet, REC on, and Grounds, mutes, FILL and cards on the way
+            if (tp->playing) tap(Key::Stop);
+            if (pj->rowLen) {
+                tap(Key::File);
+                ui->slot_ = kNewRow + a % (kFactoryProjects - 1);
+                for (int n = 0; n < 3 && (n == 0 || ui->asking()); ++n) { tap(Key::Ok); run(50); }
+            }
+            tap(Key::Glob);
+            if (!ui->onSong()) tap(Key::Right);
+            press(Key::Rec); tap(Key::Play); lift(Key::Rec);
+            for (int n = 2 + b % 6; n > 0; --n) {
+                static constexpr Key kWith[] = {Key::Glob, Key::Glob, Key::Mute, Key::Spare};
+                const Key h = kWith[(c >> n) % 4];
+                press(h); lane((b >> n) % kLanes, 15); lift(h);
+                if (c % 3 == 0) { press(Key::Fill); run(300); lift(Key::Fill); }
+                turn((a >> n) % 8, (b >> n) % 5 - 2);
+                run((c >> n) % 5000);
+            }
+            if (a % 4) tap(Key::Stop);
+        }
+        else if (kind < 153) {   // SAVE, whatever plays and whatever is on the table, and now and then loaded again there and then
+            const int slot = b % 4;
+            sv.pulled = sv.saveFails = false;
+            const HeapOpen own;
+            sv.card[slot].clear();
+            tap(Key::File);
+            ui->slot_ = slot;
+            press(Key::Shift); tap(Key::Ok); lift(Key::Shift);
+            if (ui->asking()) { press(Key::Shift); tap(Key::Ok); lift(Key::Shift); }
+            if (!sv.card[slot].empty()) {
+                savedPlays(slot);
+                if (c % 3 == 0) { ui->slot_ = slot; for (int n = 0; n < 3 && (n == 0 || ui->asking()); ++n) { tap(Key::Ok); run(50); } }
             }
         }
         else {   // SOURCE: LILT and LEAN
