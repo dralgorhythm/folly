@@ -125,6 +125,15 @@ target_compile_definitions(dboy_cathode.elf PRIVATE
     DBOY_DEBUG_HOOK=${DEBUG_HOOK_VALUE}
     I2S_BLOCK_SIZE=${DBOY_AUDIO_BLOCK})
 
+# main.cpp and the files its loop calls: those that include board/Device.h, and with it the engine headers.
+set(DBOY_DEVICE_SRCS ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp)
+file(GLOB _board_srcs CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/board/*.cpp)
+foreach(_f ${_board_srcs})
+    file(STRINGS ${_f} _device REGEX "^#include \"board/Device.h\"")
+    if(_device)
+        list(APPEND DBOY_DEVICE_SRCS ${_f})
+    endif()
+endforeach()
 if(DBOY_FLOAT_DSP)
     target_compile_definitions(dboy_cathode.elf PRIVATE NEMESIS_DSP_FLOAT=1)
     if(DBOY_FAST_MATH)
@@ -133,11 +142,11 @@ if(DBOY_FLOAT_DSP)
     # Unsuffixed literals in the DSP are float, so `x * 0.5` is not silently promoted to a double multiply.
     # CathodeRenderer.cpp is included because the engine's inline processSample() is compiled there.
     # Only files already converted to Real (they include Real.h); the FX sources are still double.
-    # main.cpp is included too: it pulls the engine headers in through CathodeRenderer.h, and their inline code needs
+    # main.cpp and its files are included too: they pull the engine headers in, and their inline code needs
     # the same literal typing as the .cpp files or it fails to compile (float vs double std::clamp).
     # The same for every file of ours that includes the engine (src/audio: the renderer, the instrument, the patch map).
     file(GLOB _audio_srcs ${CMAKE_CURRENT_SOURCE_DIR}/src/audio/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/fx/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/lean/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/engines/*.cpp)
-    set(FLOAT_CONST_SRCS ${_audio_srcs} ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp)
+    set(FLOAT_CONST_SRCS ${_audio_srcs} ${DBOY_DEVICE_SRCS})
     foreach(_f ${DSP_FX_SRCS})
         file(READ ${_f} _txt)
         string(FIND "${_txt}" "nemesis/dsp/Real.h" _pos)
@@ -147,11 +156,11 @@ if(DBOY_FLOAT_DSP)
     endforeach()
     set_source_files_properties(${FLOAT_CONST_SRCS} PROPERTIES COMPILE_OPTIONS "-fsingle-precision-constant")
 endif()
-# main.cpp is cold too (start-up, the main loop, BoardServices; the I2S callbacks only call AudioEngine::onBlock), but the line above
+# They are cold too (start-up, the main loop, what it calls; the I2S callbacks only call AudioEngine::onBlock), but the line above
 # replaces its options, so -Os goes back on here. ~5 KB. SongExport.cpp too: it drives an export in main-loop slices (the instrument it
 # runs keeps -O2).
 if(DBOY_COLD_OS)
-    set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/audio/SongExport.cpp APPEND PROPERTY COMPILE_OPTIONS -Os)
+    set_property(SOURCE ${DBOY_DEVICE_SRCS} ${CMAKE_CURRENT_SOURCE_DIR}/src/audio/SongExport.cpp APPEND PROPERTY COMPILE_OPTIONS -Os)
 endif()
 
 target_compile_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
