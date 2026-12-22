@@ -1,1 +1,1 @@
-| 2026-12-22 | A release's files in /FOLLY (O17) | Screen golden `save-replace`: it replaces a sound the player saved (id 1000), since the library's own can no longer be saved over |
+| 2026-12-22 | #871 | Screen golden `save-replace` | It replaces a sound the player saved (id 1000): a release's files are all in /FOLLY now and an update replaces them, so the library's own sounds can no longer be saved over | Release review O17 |
