@@ -16,7 +16,7 @@ enum class LandKind : uint8_t {
     MuteFlip,   // lane `a` mutes or unmutes; `v` = the lane's flip count with this flip (Transport::muteFlips), so the UI can tell it is pending
     Fill,       // the FILL key: `a` = app::FillHold (none, FILL, SHIFT + FILL). Posted on the Step grid: Energy's own ramp aims at the bar line
     TempRelease,   // TEMP let go (app/Temp.h): every value it moved goes home; `v` = the release count (Transport::temp.posted), `a` = 1 for GLIDE
-    CardLand,      // card `v` lands on its table slot (app/Cards.h); `a` = the selected lane it was played with (role Selected)
+    CardLand,      // card `v` lands on its table slot (app/Cards.h); `a` = the selected lane it was played with (role Selected), and NewDrums' roll over it (app/Cards.h kRollShift)
     CardLift,      // the card on table slot `a` (CardSlot) lifts; the one it covered comes back. `v` = the card meant: under another by then, it goes
                    // from there and the one on top stays; gone, nothing lifts. 0 (an older song's, Round's): whichever is on top
     Chord,         // a tapped chord (H04b, HARMONY held + a lane key): `a` = degree 0..6, | kChordTapBorrow; `v` bit 0 = REC: write it into the slot

@@ -42,12 +42,13 @@ static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, con
     const Block look(pj.sounds[li]);
     const int mid = top + 18;
     cv.fill(kTrackX, mid - 1, kTrackW, 2, mix(c, bg, 90), alpha);
+    const int lean = leanPx(pj, ln, li, kTrackW / (ln.len ? ln.len : 1));
     bool any = false;
     for (int k = 0; k < LaneTrack::kPlaces; ++k) {
         const uint8_t v = tr.at[k];
         if (!v) continue;
         any = true;
-        const int h = 3 + (v & 0x7f) * (look.high - 3) / 127, x = kTrackX + k * kTrackW / LaneTrack::kPlaces;   // count-ok: a hit is never nothing
+        const int h = 3 + (v & 0x7f) * (look.high - 3) / 127, at = kTrackX + k * kTrackW / LaneTrack::kPlaces + lean, x = at < kTrackX ? kTrackX : at;   // count-ok: a hit is never nothing
         const uint32_t hc = v & LaneTrack::kBefore ? mix(c, bg, 110) : c;
         look.draw(cv, x, mid + h / 2, 8, h, hc, mix(hc, bg, 90), alpha);
     }
@@ -147,8 +148,10 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int ga = sel ? 255 : kOpacity62;   // unselected lanes: the whole step row at .62
         const bool smp = samplerOf(pj, li), itself = playsByItself(ln), heard = playsOwnSteps(ln);
         const Block look(pj.sounds[li]);
+        const int lean = leanPx(pj, ln, li, (int)(cw + 3.0f));   // (its hits stand off their cells, which stay)
         const int words = !itself ? kTrackX + kTrackW : drawTrack(cv, pat, pj, li, f.track[li], top, mute ? 0x4a4036 : lc, rowBg, ga, ui.muted(li));
-        for (int i = 0; i < n; ++i) {
+        for (int k = 0; k < n; ++k) {
+            const int i = lean > 0 ? n - 1 - k : k;   // (a late hit lies over the cell after it)
             const int x = jr(232 + i * (cw + 3.0f)), x2 = jr(232 + i * (cw + 3.0f) + cw), w = x2 - x;
             const int y = top + 8, sh = 20;
             const StepView sv = stepView(pat, li, i, tp.fill, smp);
@@ -159,12 +162,13 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
                 if (x + w <= words) cv.stroke(x, y + 4, w, sh - 8, 2, mix(hc, rowBg, 130), false, ga, 2);
                 continue;
             }
+            const int hx = i || lean > 0 ? x + lean : x;   // (the first, early: on the edge)
             if (on && !itself) cv.fill(x, y, w, sh, idle, ga, 2);   // (a quiet or filtered hit leaves its cell showing)
             if (on && ov) {
-                look.draw(cv, x, y + sh, w, look.high, hc, mix(hc, idle, 90), ga);   // a step tapped on over the rhythm: filled, with a white underline (the playhead is an outline)
-                cv.fill(x, y + sh - 3, w, 3, kWhite, ga);
+                look.draw(cv, hx, y + sh, w, look.high, hc, mix(hc, idle, 90), ga);   // a step tapped on over the rhythm: filled, with a white underline (the playhead is an outline)
+                cv.fill(hx, y + sh - 3, w, 3, kWhite, ga);
             } else if (on) {
-                look.draw(cv, x, y + sh, w, look.high, hc, mix(hc, idle, 90), ga);
+                look.draw(cv, hx, y + sh, w, look.high, hc, mix(hc, idle, 90), ga);
             } else if (ov && eu) {
                 // a Euclid hit tapped off: crossed
                 cv.fill(x, y, w, sh, 0x18140f, ga, 2);

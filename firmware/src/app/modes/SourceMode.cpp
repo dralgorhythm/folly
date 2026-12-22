@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "app/Harmony.h"
+#include "app/Lean.h"
 #include "app/Panel.h"
 #include "app/PhraseBank.h"
 #include "app/Print.h"
@@ -117,7 +118,7 @@ void SourceMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bind
         default: setBind(b, 1, B::Hits); setBind(b, 2, EuRotate); setBind(b, 3, OnFill); setBind(b, 4, Stray); break;
     }
     setBind(b, 6, Pitch);
-    setBind(b, 7, Base);
+    setBind(b, 7, Lean);
 }
 
 bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
@@ -219,6 +220,13 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
             c.value.add(kOnFillNames[h.energy < kEnergyResponses ? h.energy : 0]);
             c.bar = h.energy / (float)(kEnergyResponses - 1);
             return true;
+        case Lean: {   // the whole lane, in percent of a step: said as STEP's NUDGE says one step
+            const int l = leanOf(p_.project(), h, p_.ps.sel);
+            c.label.add("LEAN");
+            nudgeWords(c, l);
+            c.bar = (l - lim::kLean.lo) / (float)(lim::kLean.hi - lim::kLean.lo);
+            return true;
+        }
         default: return false;
     }
 }
@@ -238,6 +246,7 @@ bool SourceMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case Reach: value = h.reach; hi = lim::kReach.hi; return true;
         case Stray: value = h.stray; hi = lim::kStray.hi; return true;
         case OnFill: value = h.energy; hi = kEnergyResponses - 1; return true;
+        case Lean: value = leanOf(p_.project(), h, p_.ps.sel); lo = leanFloor(p_.project(), h, p_.ps.sel); hi = lim::kLean.hi; return true;
         default: return false;
     }
 }
@@ -312,6 +321,11 @@ bool SourceMode::apply(const Bind& bd, int d) {
             if (Harmony::followOf(h, p_.sound().role) == Follow::Free) return true;   // (a FREE lane's notes have no harmony to spread over or leave)
             uint8_t& v = bd.id == Range ? h.range : bd.id == Reach ? h.reach : h.stray;
             v = (uint8_t)clampi(v + d, 0, (bd.id == Range ? lim::kRange : bd.id == Reach ? lim::kReach : lim::kStray).hi);
+            return true;
+        }
+        case Lean: {
+            const int was = leanOf(p_.project(), h, p_.ps.sel), to = clampi(was + d, leanFloor(p_.project(), h, p_.ps.sel), lim::kLean.hi);
+            h.lean = (int8_t)(was * to < 0 ? 0 : to);   // (a fast turn stops on the grid, the one place a hand looks for)
             return true;
         }
         case OnFill: if (hasFill(h)) h.energy = (uint8_t)clampi(h.energy + sg, 0, kEnergyResponses - 1); return true;

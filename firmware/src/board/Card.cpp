@@ -1,3 +1,6 @@
+#include "core/capacity/Kits.h"
+#include "core/capacity/Phrases.h"
+#include "core/capacity/Screen.h"
 #include "board/Card.h"
 
 #include "app/FactoryPhrases.h"
@@ -2033,6 +2036,13 @@ bool Card::readIfPresent(const char* path, char* text, size_t cap) {
     f_close(&gFile);
     text[got] = 0;
     return true;
+}
+
+bool Card::moveFile(const char* from, const char* to) {
+    FILINFO fi;
+    if (!mounted() || f_stat(from, &fi) != FR_OK || !beginWrite()) return false;
+    f_unlink(to);
+    return f_rename(from, to) == FR_OK;
 }
 
 bool Card::append(const char* path, const char* text, size_t n) {

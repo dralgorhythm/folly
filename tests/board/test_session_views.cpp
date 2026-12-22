@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "app/ScreenStates.h"
+#include "engines/Grain.h"
 #include "worlds/Registry.h"
 
 static int bad = 0, checks = 0;
@@ -111,11 +112,29 @@ int main() {
     {
         Rig r;
         board::makeEnginesScene(*r.pj);
-        const char* const faces[] = {"EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "CLOUD", "BODY", "EXCITE", "OSC", "FILTER 2", "SAMPLE", "FILTER", "COLOUR", "LISTEN", "SLOTS", "SLOTS", "SOURCE", "NOTES", "STEPS", "MIX", "TABLE"};
+        const char* const faces[] = {"EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "CLOUD", "BODY", "EXCITE", "OSC", "FILTER 2", "SAMPLE", "FILTER", "COLOUR", "LISTEN", "SLOTS", "SLOTS", "SLOTS", "SOURCE", "NOTES", "STEPS", "MIX", "TABLE", "SOUNDS"};
         const std::vector<Part> parts = walk(r, board::ViewTour::Engines);
         for (size_t i = 0; i < parts.size(); ++i) check(parts[i].face == faces[i / 2], parts[i].name + " opens " + parts[i].face);
         const auto knobsOf = [&](const char* name) { for (const Part& p : parts) if (p.name == name) return p.knobs; return std::string(); };
         check(knobsOf("SEND A").rfind("MODE,", 0) == 0 && knobsOf("SEND B").rfind("SIZE,", 0) == 0, "each send on its own row");
+        check(knobsOf("CHORUS").rfind("RATE,", 0) == 0, "the chorus is slot A's: " + knobsOf("CHORUS"));
+    }
+    {
+        Rig r;
+        makeStressProject(*r.pj);
+        for (const Part& p : walk(r, board::ViewTour::Views)) check(p.place != Place::Home || p.name == "HOME", p.name + " opens a page on the full mix too");
+        check(r.tp.playing, "and it still plays");
+    }
+    for (const bool up : {false, true}) {   // K10: one GRAIN lane, struck on every step
+        Rig r;
+        board::makeGrainScene(*r.pj, up);
+        r.ui->startedOn({kDemoRow, 0});
+        r.key(Key::Play);
+        int most = 0;
+        for (int i = 0; i < 200; ++i) { r.play(8); int v = 0; for (int p = 0; p < kSounds; ++p) v += r.pj->sounds[p].mute ? 0 : 1; most = v > most ? v : most; }
+        const Sound& s = r.pj->sounds[0];
+        check(most == 1 && s.engine == core::unit::Grain && r.tp.playing, "one GRAIN lane plays alone");
+        check(s.params[engines::grain::DENSITY] == 1000 && s.params[engines::grain::TUNE] == (up ? 120 : 0), "as dense as it goes, at the pitch its name says");
     }
     {
         Rig r;

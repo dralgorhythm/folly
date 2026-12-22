@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "core/capacity/Screen.h"
 #include "gfx/Backdrop.h"
 #include "gfx/Canvas.h"
 #include "worlds/World.h"

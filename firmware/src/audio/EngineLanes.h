@@ -13,6 +13,7 @@
 // only; never allocates after init.
 #include <stdint.h>
 
+#include "core/capacity/Voices.h"
 #include "audio/VoicePool.h"
 #include "core/Capacity.h"
 #include "engines/Colour.h"
