@@ -72,6 +72,7 @@ class Reader : public Rig {
         if (ch_) ch_->played = true;
         tp.kit.staged = &staged_;   // (as main() does at start-up)
         tp.songKit.home = &yours_;
+        tp.song.other = &other_;
         wait(500);
     }
     ~Reader() {
@@ -180,6 +181,7 @@ class Reader : public Rig {
     }
 
     Kit staged_{}, yours_{};
+    Project other_;   // the song that waits for its bar line
     std::string id_;
     ManualChapter* ch_ = nullptr;
     size_t at_ = 0;                // lines read
@@ -279,7 +281,7 @@ void readPlayIt() {
     r.at("You cannot break it");
     r.press("PROJECTS");
     while (r.ui->slot() > kDemoRow) r.turn("ROW", -1);
-    r.press("OK"); r.is(name(r) == demo && r.tp.pat == 0, "the demo again");
+    r.press("OK"); r.wait(3000); r.is(name(r) == demo && r.tp.pat == 0, "the demo again");
     r.not_here("key:SHIFT", "held while it switches on, which the board reads before there is a panel");
 }
 
@@ -915,7 +917,7 @@ void readPerform() {
     r.at("To take a card of yours to another song");
     r.press("UNDO"); r.is(r.pj->minted[0].id, "(it is there again)");
     r.press("COPY"); r.is(has(toast(r), "COPIED"), "copied");
-    r.press("PROJECTS"); r.turn("ROW", 2); r.press("OK"); r.is(!r.pj->minted[0].id, "another song, with none of its own");
+    r.press("PROJECTS"); r.turn("ROW", 2); r.press("OK"); r.wait(3000); r.is(!r.pj->minted[0].id, "another song, with none of its own");
     r.press("DECK"); r.press("PASTE"); r.is(r.pj->minted[0].id, "and there it is"); r.press("UNDO"); r.press("UNDO");
 
     r.at("takes back the last thing you did");
@@ -948,6 +950,18 @@ void readProjects() {
     const uint32_t was = projectMark(*r.pj);
     r.press("OK"); r.is(projectMark(*r.pj) != was, "loaded"); r.press("UNDO"); r.is(projectMark(*r.pj) == was, "UNDO brings back the song you were on"); r.with("SHIFT", "UNDO");
     r.press("HOME"); r.turn("TEMPO", 3); r.wait(3000); r.is(r.ui->unsaved(), "NOT SAVED");
+    r.at("comes in without a stop");
+    r.press("HOME"); r.press("PLAY"); r.wait(700); r.press("PROJECTS");
+    const std::string old = r.pj->name, next = kStarters[2].name;
+    r.turnTo("ROW", "NEW 3");
+    while (r.tp.gstep % cap::kStepsPerBar != 2) r.wait(20);   // early in a bar
+    r.press("OK");
+    r.is(r.tp.playing && r.pj->name == old, "the old song plays to the end of its bar");
+    const auto changes = [&](const std::string& to, const char* how) { for (int i = 0; i < 60 && r.pj->name != to; ++i) r.wait(100); r.wait(200); r.is(r.tp.playing && r.pj->name == to, how); };
+    changes(next, "the new one starts, playing");
+    r.press("UNDO"); changes(old, "UNDO changes back, playing");
+    r.with("SHIFT", "UNDO"); changes(next, "and the new one again");
+    r.press("UNDO"); changes(old, "(back)"); r.press("STOP");
     r.at("with {{key:OK}} saves");
     r.press("PROJECTS"); r.with("SHIFT", "OK"); r.is(!r.sv.card[0].empty() && !r.ui->edited(), "saved");
     r.press("PROJECTS"); r.press("PROJECTS"); r.turnTo("ROW", "", 1);

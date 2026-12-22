@@ -16,6 +16,7 @@
 //   turn KNOB to TEXT  until it says TEXT, up first and then down
 //   on PAGE            stop unless this page is open (HOME, WORLD ...)
 //   world NAME         stop unless this world plays the selected lane
+//   song NAME          stop unless this is the song that plays
 //   wait SECONDS       bars N: to the Nth bar line from here
 // The events (out.json) are what a drawing of the panel needs to follow the picture: keys, clicks of a knob, the lane keys' lights and the two bars.
 #include "web_api.cpp"
@@ -229,6 +230,8 @@ void obey(const std::string& line) {
         const Place p = W->ui->place();
         const std::string here = p == Place::Count ? "a list" : viewOf(p).name;
         if (here != rest) wrong("the page is " + here);
+    } else if (verb == "song") {
+        if (rest != W->pj->name) wrong(std::string("the song is ") + W->pj->name);
     } else if (verb == "world") {
         const Ground& ground = W->ui->pattern();
         const LaneHead& lane = ground.lanes[W->ui->sel()];
