@@ -248,7 +248,7 @@ def measure(items, ms, wav_dir=None):
 def song_levels(recs):
     """{tag: LUFS} of records, each on its role's phrase through the whole instrument (tools/phrase_level.py): what E4, the kits' level and `trim` go by."""
     return phrase_level.measure([dict(tag=t, unit=r["engine"], role=r["role"], voices=r["voices"], values=r["v"], colour=r["colour"],
-                                      files=[(r["sample"], sample_path(r["sample"]))] if r["sample"] else []) for t, r in recs.items()])
+                                      files=[(r["sample"], sample_path(r["sample"]))] if r["sample"] else []) for t, r in recs.items()], takes=5)
 
 
 def sweep_colour(s, r, data, colour, loud):
