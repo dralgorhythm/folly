@@ -321,7 +321,7 @@ static void testHarmony() {
     const Ground& g0 = a.grounds[0];
     ok(g0.prog.length == 1 && g0.prog.slots[0].degree == 0 && g0.prog.rate == 1 && g0.prog.advance == ADV_BAR, "a new Ground is a drone on I");
     bool free = true;
-    for (const LaneHead& h : g0.lanes) ok(!h.lean, "a new lane plays on the grid");
+    for (const LaneHead& h : g0.lanes) ok(!h.lean && !h.accent, "a new lane plays on the grid, with no accent");
     for (const LaneHead& h : g0.lanes) free = free && h.pitch == (uint8_t)app::Follow::Auto && !h.base && !h.range && !h.stray && !h.reach;
     ok(free, "a new lane is AUTO (its sound's role says; none: semitones, FREE), no STRAY");
 
@@ -337,12 +337,13 @@ static void testHarmony() {
     h.lanes[2].pitch = (uint8_t)app::Follow::Chord; h.lanes[2].base = -3; h.lanes[2].range = 4; h.lanes[2].stray = 10; h.lanes[2].reach = 2;
     h.lanes[7].pitch = (uint8_t)app::Follow::Key;
     h.lanes[1].lean = app::lim::kLean.lo; h.lanes[2].lean = 7;   // LEAN is the lane's, on this Ground
+    h.lanes[1].accent = -35; h.lanes[2].accent = app::lim::kAccent.hi;   // and so is ACCENT
     sanitize(a, registryParams);
     std::vector<uint8_t> f1 = save(a);
     ok(load(f1, b) && !memcmp(&a, &b, sizeof(a)) && save(b) == f1, "harmony round-trips byte for byte");
 
     // what a load clamps
-    h.lanes[1].pitch = 200; h.lanes[1].base = 100; h.lanes[1].range = 99; h.lanes[1].stray = 255; h.lanes[1].reach = 99; h.lanes[1].lean = 100; h.lanes[2].lean = -100;
+    h.lanes[1].pitch = 200; h.lanes[1].base = 100; h.lanes[1].range = 99; h.lanes[1].stray = 255; h.lanes[1].reach = 99; h.lanes[1].lean = 100; h.lanes[2].lean = -100; h.lanes[1].accent = 127; h.lanes[2].accent = -128;
     g.prog.length = 0; g.prog.rate = 0; g.prog.slots[6].degree = 9; g.prog.slots[6].flags = 0xfe | kSlotBorrow; g.prog.advance = 9; g.prog.turnaround = 5;
     g.prog.world = 9; g.prog.channel = 99; g.prog.wander = 200; g.prog.stack = 7; g.prog.spread = 9;
     sanitize(a, registryParams);
@@ -352,6 +353,7 @@ static void testHarmony() {
     sanitize(a.grounds[4]);
     ok(a.grounds[4].fxOff == app::kFxOffAll, "a bit no effect has goes");
     ok(l.lean == app::lim::kLean.hi && h.lanes[2].lean == app::lim::kLean.lo, "LEAN clamps to half a step each way");
+    ok(l.accent == app::lim::kAccent.hi && h.lanes[2].accent == app::lim::kAccent.lo, "ACCENT clamps to its range");
     ok(l.pitch == (uint8_t)app::Follow::Free && l.base == app::lim::kBase.hi && l.range == app::lim::kRange.hi && l.stray == app::lim::kStray.hi && l.reach == app::lim::kReach.hi,
        "lane harmony clamps (an unknown PITCH plays FREE)");
     ok(g.prog.length == 1 && g.prog.rate == 1 && g.prog.slots[6].degree == app::lim::kChordDegree.hi && g.prog.slots[6].flags == kSlotBorrow && g.prog.advance == ADV_BAR &&

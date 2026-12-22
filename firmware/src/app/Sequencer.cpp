@@ -1,4 +1,5 @@
 #include "app/Sequencer.h"
+#include "app/Accent.h"
 #include "app/Take.h"
 #include "app/KitSwap.h"
 #include "app/Print.h"
@@ -438,12 +439,13 @@ void Sequencer::step(uint32_t nowMs) {
     const bool fill = energy_ >= EN_LIFT;   // a Euclid rhythm's added hits (rank 2)
     lifted_ = energy_ == EN_PEAK && gr.rest < EN_PEAK;   // FILL has lifted the band: each lane's Energy response (L13)
     uint32_t follow = 0;
-    int lean = 0;
+    int lean = 0, accent = 0;
     for (int li = 0; li < kLanes; ++li) {
         follow |= (uint32_t)(gr.lanes[li].source == SRC_FOLLOW) << li;   // model:
         lean |= gr.lanes[li].lean;   // model:
+        accent |= gr.lanes[li].accent;   // model:
     }
-    leans_ = lean != 0;
+    leans_ = (lean | accent) != 0;
     if (follow | followLanes_) findFollowers(follow);   // (most Grounds: no FOLLOW lane, and followers_ stays clear)
     dice_ = g;
     const uint32_t cardLanes = tp_.cards.carded;
@@ -560,6 +562,8 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::pushLeaning(const Ev& src, c
         e.at = timeOf(e);
     }
     if (head(e.note.lane).lean) e.ghost |= kLights;   // (flash left it dark)
+    if (const int a = head(e.note.lane).accent; a && e.start && !e.fx)   // ACCENT: only how hard it sounds. The trace, PRINT's ring and what a world hears keep the hit's own velocity
+        e.note.vel01 = accented(a, core::stepOf(core::tickAt(at) + cap::kTicksPerStep / 2), e.note.vel01);
     push(e);
 }
 

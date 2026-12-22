@@ -259,7 +259,7 @@ bool play(const Kit& k, const SampleLib& lib, int card, double seconds, int brea
     st.gate = 127;
     std::vector<float> L, R;
     const int frames = (int)(seconds * kRate);
-    const double bar = 240.0 / pj.grounds[0].bpm * kRate;
+    const double bar = 240.0 / (pj.grounds[0].bpm ? pj.grounds[0].bpm : pj.bpm) * kRate;   // (0: the Ground follows the song)
     const int join = (int)(floor(frames / bar / 4 + 0.01) * 2 * bar);   // on the two-bar line nearest the middle
     if (!render(pj, lib, frames, L, R, [&](int n) { pj.sounds[breakLane].mute = n < join - kBlock; })) return false;
     printf("play %s: the break joins at %.1f s\n", out.c_str(), join / (double)kRate);
