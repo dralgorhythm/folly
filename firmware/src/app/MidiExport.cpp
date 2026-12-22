@@ -90,6 +90,25 @@ const TempoMap& tempoMap(const Project& pj, int song) {
     return m;
 }
 
+// A lane that plays a tune is its notes in the file, also when it shares its channel: a trigger note would be one note over and over. It gets the
+// first channel no lane is on; a kick or a hat that shares one stays its trigger note there.
+bool tune(const Project& pj, int lane) {
+    const Sound& s = pj.sounds[lane];
+    return s.midiCh && lanesOnChannel(pj, s.midiCh) > 1 && roleDesc(s.role).autoFollow != Follow::Free;
+}
+int channelOf(const Project& pj, int lane) {   // 0..15
+    const auto own = [&](int l) { return pj.sounds[l].midiCh ? pj.sounds[l].midiCh - 1 : l; };
+    if (!tune(pj, lane)) return own(lane);
+    uint32_t taken = 1u << 9;   // (General MIDI's drums)
+    for (int l = 0; l < kLanes; ++l) taken |= 1u << own(l);
+    for (int l = 0;; ++l) {
+        if (!tune(pj, l)) continue;
+        const int ch = __builtin_ctz(~taken);
+        if (l == lane) return ch;
+        taken |= 1u << ch;
+    }
+}
+
 // The notes as they come off the sequencer, which hands them over in order of time
 class Collector : public NoteSink {
    public:
@@ -100,7 +119,7 @@ class Collector : public NoteSink {
     uint32_t notes[kLanes] = {};
 
     int32_t noteOn(const NoteStart& n, int offset) override {
-        const int note = noteOut(pj_, n.lane, n.pitch, n.sampler != 0);
+        const int note = tune(pj_, n.lane) ? clampi(n.sampler ? 60 + n.pitch : n.pitch, 0, 127) : noteOut(pj_, n.lane, n.pitch, n.sampler != 0);
         int vel = (int)(n.vel01 * 127.0f + 0.5f);
         vel = vel < 1 ? 1 : vel > 127 ? 127 : vel;
         const uint64_t at = base + (uint64_t)offset;
@@ -178,8 +197,7 @@ bool collect(Project& pj, int song, uint64_t len, Collector& c) {
 
 // `end`: the delta to the end of the track goes in the file
 bool laneEvents(const Project& pj, const Collector& c, int lane, uint32_t end, ByteSink& o) {
-    const int mch = pj.sounds[lane].midiCh;
-    const uint8_t ch = (uint8_t)((mch ? mch - 1 : lane) & 0x0F);
+    const uint8_t ch = (uint8_t)channelOf(pj, lane);
     uint32_t last = 0;
     bool ok = true;
     for (int i = 0; i < c.count && ok; ++i) {

@@ -27,8 +27,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
 
 ITCM hot bytes placed: 6704 B
 
-The numbers are bytes. Today's free space and the design's spending plan: `research/sequencing-plan.md` §7 in the
-project files. SDRAM is not a link-time region; its 256 KB floor is checked on the host later (S01c and on).
+The numbers are bytes. SDRAM is not a link-time region; its 256 KB floor is checked on the host later (S01c and on).
 
 ## Regions
 
@@ -58,15 +57,15 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | PLAY worlds | 41 | swatches and embers as PLAY playhead, mean 12; the demo with every lane on: a mark a hit on the lanes the worlds play (B7) |
 | STEP playhead | 24 | the BAR capsule's beat (U05) |
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
-| FILTER turn | 262 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (over a 33 ms frame at 0.15 ms a tile, while turning only) |
+| FILTER turn | 231 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (over a 33 ms frame at 0.15 ms a tile, while turning only) |
 | MIX pump | 49 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
 | COLOUR hits | 27 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
 | FX echoes | 203 | DELAY's lake fills the page: an echo lights as it sounds, the stone skips to it, and the lighthouse sweeps on the hit (gfx/pages/FxScene) |
-| FX tail | 205 | REVERB's fjord fills the page: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene) |
+| FX tail | 176 | REVERB's fjord fills the page: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene) |
 | PRISM osc | 81 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |
 | PRISM osc 2 | 70 | the wave swells with each note in four steps: a redraw is its trace, about 65; still between steps |
 | PRISM voice | 1 | the strings on the keyboard ring while the note is loud |
-| PRISM filter | 212 | the northern lights stand on the curve and move with it while the envelope falls; ENV's flag blows out on the hit |
+| PRISM filter | 177 | the northern lights stand on the curve and move with it while the envelope falls; ENV's flag blows out on the hit |
 | PRISM amp | 9 | a bead on the envelope |
 | PRISM filter 2 | 82 | two curves move while the envelope falls (L19 aim ~60: over) |
 | PRISM mod | 7 | a bead on the LFO's wave |
@@ -74,10 +73,10 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | DRUM excite | 114 | the rain garden (gfx/scenes): a drop falls from a leaf into each pond and a bright ring runs out, one for every hit still on its way; the frogs leap, call and blink |
 | DRUM body | 114 | as DRUM excite |
 | MODAL body | 145 | the autumn pond (gfx/scenes): the mallet falls, six rings light one after another and dim each over its own decay, the koi leaps and swims back |
-| FM excite | 61 | the tank (gfx/scenes/Aquarium): two jellyfish and the chord's small ones open and close, a hit lifts them and shakes their hems, fish go round the reef, two cats watch |
-| METAL body | 190 | the porch in the snow (gfx/scenes): the hit swings the chimes in turn, two lanterns light the air round them over their DECAY, two banks of mist drift, the hare crosses now and then |
+| FM excite | 57 | the tank (gfx/scenes/Aquarium): two jellyfish and the chord's small ones open and close, a hit lifts them and shakes their hems, fish go round the reef, two cats watch |
+| METAL body | 164 | the porch in the snow (gfx/scenes): the hit swings the chimes in turn, two lanterns light the air round them over their DECAY, two banks of mist drift, the hare crosses now and then |
 | GRAIN cloud | 64 | the field (gfx/scenes): rain falls into the wheat, a gust bows one clump after another, crows glide over; with SCAN up the clouds drift too |
-| STRING body | 112 | the washing line (gfx/scenes) swings with all that hangs on it while DECAY rings, and the bird flies to the aerial and back |
+| STRING body | 78 | the washing line (gfx/scenes) swings with all that hangs on it while DECAY rings, and the bird flies to the aerial and back |
 | WORLD fireflies | 33 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (8 sizes) and a flash dies down in 4 steps in its lane's colour; the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 42 | the hopper slides to the marked heap and its grain falls; a wave throws a grain to each neighbour and lights the ground it crossed; the sun glides over (R14) |
 | SAMPLER sample | 92 | a light runs along the sample's rocks where it reads and fades behind it, Fern runs from stake to stake, the surf comes in (gfx/scenes/Beach) |
@@ -85,7 +84,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | SOURCE world | 33 | the world's small face on the lane that plays it, and the lane's last pass |
 | SONG roll | 46 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | SOUNDS trial | 25 | the ring round the sound on trial opens with each note it plays; the field stays (mean 5) |
-| SOUNDS turn | 117 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 17) |
+| SOUNDS turn | 105 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 17) |
 | LISTEN meters | 29 | four needles swinging the whole of their reach, and what each listens to moving under it |
 | HARMONY keys | 122 | nothing moves inside a bar; at a bar line with a new chord the pad, two panels and the keys do, once (mean 1) |
 | WORLD ringing | 25 | S03 Bell Tower: a row slides the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the lead itself is static |
@@ -123,6 +122,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.comp | 4870 | FxComp, -18 dB, 4:1 |
 | fx.amp | 24987 | FxAmp, crunch, drive 0.5 |
 | fx.amp.first | 35227 | FxAmp's first block after a reset or model change (B16: one refresh, was ~89k local) |
+| fx.amp.turn | 43161 | The same amp with every knob moved at once (W28), as a sound that brings its amp does: the refresh, then the 10 ms glide of the cab and the tones re-resolved every eighth sample; worst block. By a setter a knob and every sample it was the 23% of a block that made K9's 114% |
 | fx.amp.lite | 5658 | FxAmp, crunch, drive 0.5, stepped to LITE by the governor (W17: fx/AmpLite.h) |
 | pool.tailrung | 31995 | The governor's tail rung (W13 B, audio/VoicePool.h endQuiet) at a full pool of 24 KICK voices under -40 dB, worst block: ranking the pool (about 1,350) and two voices ended through the steal fade (each fade renders the voice's next 64 frames now). The same block without the rung renders those 24 kicks, about 93,000 (24 x engine.drum.kick): the two it ends stop costing after their fade |
 | engine.drum.snare | 5152 | Drum, SNARE (tone + band noise), one voice re-struck every 64 blocks, two 16-sample segments per block |
@@ -159,8 +159,9 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | seq.step.fill | 22353 | The same scene with FILL held from PLAY (P03, app/Energy.h): the worst block is the bar's last step at Peak, where all ten lanes accent and roll (three hits each, thirty notes queued). CI's count scaled by the last change's local ratio (X03c #444: a queued start without its Lock[], CI 25,663) |
 | stress.step | 165290 | The whole instrument on the same scene: its worst block in 600, the step where ten notes start (sampler hits, locked patches, voices, effects), with the main loop's `prebuild` before every block (P11 #235): the best case |
 | stress.first | 169940 | The first block a fresh instrument renders on the same scene, PLAY down, no warm-up blocks: the step's ten starts with nothing built by an earlier block. What an engine builds on its first note lands only here (K3: CATHODE's PD tables, built in the interrupt, made this 294,000 and a 36 u block on the board; now built at boot) |
+| stress.mix | 155303 | The full mix from PLAY with an amp, the chorus, the reverb and COMP on, the load of the block before and the cycle counter fed as on the board (W29): worst of two seconds, the block where every effect wakes included. **A block is late from about 180,000** (93%, K9) |
 | stress.step.late | 166695 | The same with no prebuild: every locked patch built in the interrupt. **The bound the governor must assume**: a main-loop pass under a redraw (52-80 ms) can outlast a 16th (86 ms at 174 BPM). (P11 measured on top of #295 before PLATE: no prebuild and no curve tables 188,752, with both 175,811, local gcc 13) |
-| stress.voices | 138983 | K6's voice stress (24 held voices, the whole pool (16 when this row was made), three lanes of chords) with the ladder at its bottom, worst block. Before the governor's voice cap reached the lanes it was 251,341: 91 overruns on the board with every rung taken |
+| stress.voices | 143570 | K6's voice stress (24 held voices, the whole pool (16 when this row was made), three lanes of chords) with the ladder at its bottom, worst block. Before the governor's voice cap reached the lanes it was 251,341: 91 overruns on the board with every rung taken |
 | stress.kit | 174461 | The stress scene when a kit lands on its busiest step line, six lanes changing engine: the governor's ladder and every moved sound's patch on top of the step's notes. 211,525 before the ladder stopped working every sound out twice and copying a part for each action it tries (release review A14) |
 | stress.songkit | 174020 | The stress scene when the song itself changes the kit on a slot's downbeat (six lanes changing engine, a card on every lane's COLOUR): the player's own sounds put away, then the landing of stress.kit |
 | stress.card | 159068 | The stress scene when a card that closes every lane's filter lands on a downbeat: every lane costed again, the governor's ladder and ten COLOUR patches in one block. About 232,000 (gcc 13.2) when costing a lane compiled its COLOUR five times and its engine's patch once |

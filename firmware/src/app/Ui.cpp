@@ -757,6 +757,11 @@ void Ui::start() {
         tp_.draft.slots[0] = RowSlot{tp_.pat, 1, 0, 0};
         tp_.draft.n = 1;
         tp_.draft.at = tp_.draft.full = 0;
+        for (int s = 0; s < kTableSlots; ++s) {
+            const CardOnTable& t = tp_.cards.slot((CardSlot)s);
+            tp_.draft.cards[s][0] = t.id; tp_.draft.cardSel[s][0] = t.sel;
+            tp_.draft.cards[s][1] = t.covered; tp_.draft.cardSel[s][1] = t.coveredSel;
+        }
         tp_.draft.on = 1;
     }
     tp_.gstep = -1;
@@ -913,7 +918,7 @@ void Ui::keyUp(Key k) {
     }
 }
 
-// THROW (design 12.2, T24; latch: research/effects-multifx-borrow.md B5). The lane's send on the slot goes full while held (fx::FxSection::setThrow).
+// THROW (design 12.2, T24; it can latch). The lane's send on the slot goes full while held (fx::FxSection::setThrow).
 void Ui::throwKey(int lane) {
     const int s = ps.shift ? 1 : 0;
     const uint32_t bit = 1u << lane;
@@ -1492,6 +1497,7 @@ void Ui::loaded() {
     engine_.stopAllSound();
     throwsOver();
     tp_.pat = 0;   // (a song begins on its first Ground, wherever the last one was left)
+    rowMode_.songLoaded();
     exportSess_.setSong(pj_.rowLen ? kRowSong : 0);   // EXPORT makes the song when there is one (design 13.1)
     undo_.beside.ground = 0;
     tp_.nextPat = -1;
@@ -2108,15 +2114,27 @@ int Ui::putTake() {
 }
 
 int Ui::putRow() {
+    uint32_t places = 0;
     if (tp_.draft.n) {
-        if (!pj_.rowLen) take_.slots(pj_, tp_.draft, hand_.moves.lastIn(tp_.draft.n - 1));
+        if (!pj_.rowLen) {
+            take_.slots(pj_, tp_.draft, hand_.moves.lastIn(tp_.draft.n - 1));
+            places = Take::table(pj_, tp_.draft);
+        }
         takeSlots_ = pj_.rowLen;
         exportSess_.setSong(kRowSong);   // (as for a first slot put in by hand)
         tp_.draft.on = tp_.draft.n = 0;
         if (tp_.playing) recLatched_ = false;   // (the Ground plays on; the song is made)
         recUsed_ = true;
     }
-    return take_.write(pj_);
+    const int lost = take_.write(pj_, &places);
+    // The cards the take played are in the song now, so they go home with it: left on the table they would be down from its first step the next time.
+    tp_.cards.songTakes(places);
+    if (!tp_.playing) {
+        const uint16_t none[kLanes] = {};
+        TempOverlay over(pj_, tp_.temp, tp_.pat);
+        tp_.cards.songGoes(pj_, CardCtx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), 0, none, &over}, [](int, uint16_t) {});
+    }
+    return lost;
 }
 
 void Ui::writeRecorded() {

@@ -1506,7 +1506,7 @@ PRISM_COLD const char* nameNow(const int16_t* v, int p) {
     }
 }
 
-// The presets the kernel bounds pin (research/kernel-bounds.md, "PRISM engine (N-C1)"): one per model.
+// The presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "PRISM engine (N-C1)"): one per model.
 //                MODEL       SHAPE TIMB MORPH SUB NOISE TUNE VELT | CUT  RESO FTYPE    FENV FDEC KEYT DRIVE VELC | ATK DEC  SUS  REL | RATE DEP DEST       SHAPE
 const Preset kPresets[] = {
     {"SAW BASS", {kVa,        500,  250,   0, 400,   0, 360,   0,    430, 550, kLadder,  500, 220, 300, 250, 200,    0, 420,   0, 120,  500,  0, kToPitch,  kSine}},

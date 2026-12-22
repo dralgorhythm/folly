@@ -462,7 +462,7 @@ const EngineDesc kDesc = {
     init, compile, start, release, render, cost, shed, tail, level,
 };
 
-// The presets the kernel bounds pin (research/kernel-bounds.md, "String engine (N05)").
+// The presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "String engine (N05)").
 //              HARD NOISE BURST VELH | TUNE DECAY DAMP  POS  TUBE
 const Preset kPresets[] = {
     {"PLUCK", {  700,   80,    4,  300,   570, 1800,  450, 650,    0}},

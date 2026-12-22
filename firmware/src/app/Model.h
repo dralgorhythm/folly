@@ -394,7 +394,7 @@ struct Phrase {
 };
 static_assert(sizeof(Phrase) == 528, "a phrase is 16 B of head and 512 B of steps");
 
-// The song row (DECK's ROW face; research/timed-events-decision.md): Grounds in the order a song plays them, and the changes that land
+// The song row (DECK's ROW face): Grounds in the order a song plays them, and the changes that land
 // along the way. A change is the landing a hand posts (core/Landing.h), placed in a slot, so a slot that moves takes its changes with it.
 struct RowSlot {
     uint8_t ground;    // 0..cap::kGrounds-1
@@ -428,7 +428,8 @@ struct SongKnob {
 };
 struct SongMove {
     UnitId unit;
-    uint16_t step;     // steps from the slot's first step line, as a RowEvent's
+    uint16_t step : 15;   // steps from the slot's first step line, as a RowEvent's
+    uint16_t jump : 1;    // the knob is there on that line at once, and rests till then where it was (TEMP let go). 0: it glides there from the move before
     int16_t value;
     MoveKind kind;
     uint8_t index, at;

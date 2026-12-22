@@ -1,6 +1,6 @@
 ---
 name: viewport-redesign
-description: Method and budgets for Nemesis's screen on the Novatek-class 540×960 panel — lane-grid home, 3×3 pages, cheap world faces, the dirty-tile display path. Use when working on screen rendering, the UI view-model, display-path performance, or a page or world face.
+description: How the screen is drawn and what it may cost: pages, world faces, the display path. Use when working on a page, a world face, screen drawing or its speed.
 ---
 
 # viewport-redesign
@@ -98,7 +98,7 @@ behind clean seams:
 - A changed screen is a deliberate pixel change: regenerate, add a change-manifest line,
   review the PGM diff (`verify-and-ship`).
 - A new or changed knob shows up in `docs/CONTROLS.md` (`ctest -R controls`); a blank or unexplained greyed knob
-  fails unless already listed (AGENTS.md, "Every control says what it is").
+  fails unless already listed (`tests/app/golden/controls_blank.txt`, which only shrinks).
 
 ## Feedback loop
 

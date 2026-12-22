@@ -1,6 +1,6 @@
 // Loom faces. `draw` (any rect): the drawdown of this bar of picks, one column a warp, woven rows filled and the
 // coming ones faint, the pick being thrown outlined. `face` (the WORLD page): the visual package's cottage loom
-// (research/aesthetics/final/nemesis-visual-package/worlds/loom/render.py) over its backdrop. The cloth grows up
+// over its backdrop. The cloth grows up
 // from the breast beam one weft row a pick, and the full cloth winds down behind the beam at each bar of picks; each
 // warp band's run of raised picks is one float, full colour with a bright cap at the fell and muted once settled; the
 // heddles of the lifted bands stand up. The shuttle flies across the shed laying the weft behind it, and reaches each

@@ -10,7 +10,7 @@
 // plays nothing.
 namespace app {
 
-constexpr int kMaxSamples = 3072;     // the stock card has 2500
+constexpr int kMaxSamples = 4096;     // the stock card has 2500, our packs 384, the built-in ones 12: about 1200 are the player's (one costs 48 B of SDRAM here)
 constexpr int kMaxSampleCats = 64;    // the stock card's 19 folders, our packs' 19, the built-in six, ALL and REC make 46; the rest is the player's own (past the end a folder lands in the last category but one; the last place is REC's)
 constexpr int kSampleNameLen = 24;
 
@@ -47,7 +47,7 @@ struct SampleLib {
     int catNext(int i, int dir) const;   // the next sample of i's category that way, or -1 at its end
     int catStep(int c, int dir, bool all) const;   // the nearest category that way that has samples, or c at the end. `all`: ALL is one of them
     int catsInUse(int c, int& place) const;        // how many categories have samples, and c's place among them, from 0
-    // Tags (research/instrument-design.md 16.5, C11). A folder's TAGS.TXT (tools/sample_prep.py, tools/sample_pack.py) has a line a
+    // Tags (design 16.5, C11). A folder's TAGS.TXT (tools/sample_prep.py, tools/sample_pack.py) has a line a
     // file: name, role, root (MIDI or -), three columns read elsewhere, and level (dB), tab-separated, # comments. Tags samples first..end-1 (one
     // folder's) by file name, capitals not counted; returns how many. `text` need not end on a whole line: the rest is left over.
     // A sample no line names keeps the role its folder's name gives (roleOfFolder).

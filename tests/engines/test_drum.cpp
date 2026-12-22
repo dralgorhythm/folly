@@ -1,5 +1,5 @@
 // Host tests for the Drum engine and the COLOUR stage (firmware/src/engines). The sound bounds are the demo deputy's, committed before the
-// kernel (research/kernel-bounds.md, "Drum engine (S10)"); the render goldens may only be pinned inside them.
+// kernel (docs/KERNEL_BOUNDS.md, "Drum engine (S10)"); the render goldens may only be pinned inside them.
 //   tests/build/engines/drum_test                          check
 //   DBOY_UPDATE_GOLDEN=1 tests/build/engines/drum_test     rewrite tests/engines/golden/*.wav (a change that MEANS to change the sound:
 //                                                          add a line to the change manifest)
@@ -32,7 +32,7 @@ struct Bound {
     double decayLo, decayHi;     // ms to -60 dB
     double peakWithinMs;         // 0: none
 };
-// research/kernel-bounds.md, "Drum engine (S10)", as written. Kick "settles at" is read 150 to 300 ms in; the tom's pitch 100 to 250 ms in.
+// docs/KERNEL_BOUNDS.md, "Drum engine (S10)", as written. Kick "settles at" is read 150 to 300 ms in; the tom's pitch 100 to 250 ms in.
 static const Bound kBounds[] = {
     {"KICK",  -6.0, -0.5,   80,  400,  40,  70, 0.150, 0.300, false, 150, 600, 5},
     {"SNARE", -8.0, -0.5, 1500, 5000, 150, 250, 0.020, 0.100, true,  100, 350, 0},

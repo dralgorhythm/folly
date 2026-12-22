@@ -1,6 +1,6 @@
 ---
 name: verify-and-ship
-description: The Nemesis build/test/PR feedback loop. Use when building, running tests, checking a change, regenerating goldens, preparing a PR, or deciding whether something is ready to merge.
+description: Build, test, goldens, CI tiers and merging in this repo. Use when building, testing, regenerating a golden, reading a red check, or getting a change merged.
 ---
 
 # verify-and-ship
@@ -88,7 +88,7 @@ green **with no change to the references**.
   that moves a few pixels on an x86 build without it is this, not your change.
 - **Not caught by `check_all.sh` on macOS:** a missing `<cmath>`/`<math.h>` include
   that only breaks the Linux build. Add includes yourself; confirm on another system.
-- **Label shared WAVs.** Name the binary and commit beside any WAV shared for ears (AGENTS house style).
+- **Label shared WAVs.** Name the binary and commit beside any WAV shared for ears. The host renders (`render_song`, `demo_listen`) play the board's engine lanes.
 
 ## Firmware / hardware-touching changes
 
@@ -107,27 +107,8 @@ green **with no change to the references**.
   name the playbook step used. No board run ⇒ list it under **Not checked (only on the board)**,
   with the exact step to run.
 
-## Shipping (from `docs/WORKFLOW.md`)
+## Shipping
 
-1. Branch from fresh `main`: `git switch main && git pull && git switch -c <kind>/<name>`
-   (`kind` ∈ feature|fix|docs|workflow).
-2. Commit in self-contained steps; first line summarizes; say *why*.
-3. Run the gates above; the PR states the memory and instruction delta `arm_check.py` prints.
-4. Open the PR and fill the template.
-5. If the issue names a reviewer, get that review; otherwise green CI is the review.
-6. Merge with `tools/merge_pr.py N` only, as soon as the PR's own checks are green. Don't rebase
-   or rerun because `main` moved: only a conflict, or a refusal that names what breaks, needs a merge of `main`. It refuses while `main`
-   is red: one owner (the integrator, unless the "main is red" issue names another) lands the fix
-   in one PR with `--fix`; don't copy the fix into your own PR, just retry once main is green. If your PR is reverted on `main` (a bot comment says so),
-   fix it and open a new PR. Merge `main` in only on a conflict or a changed contract you depend
-   on, never "to be safe". One commit per PR on `main`. Never push to `main` directly.
-   Subscribe to PR activity only on your own PR: a PR's events go to one session, so subscribing
-   to another stream's PR cuts its author off from CI (AGENTS rule 6). Read others' PRs with `gh api`.
-
-## Feedback loop
-
-1. Make the smallest change for one concern.
-2. Validate at the cheapest level that can fail it (host test → quick → full).
-3. If red, shrink the change until green, then re-expand.
-4. Repeat until the right-sized gate is green and the golden references are either
-   untouched or deliberately, visibly regenerated.
+`docs/WORKFLOW.md` has the steps; merge as soon as your checks are green and a named review is in. While `main` is red, one owner (the
+integrator, unless the "main is red" issue names another) lands the fix in one PR with `--fix`: don't copy it into yours, retry once main is
+green. If a bot says your PR was reverted, fix it and open a new one.

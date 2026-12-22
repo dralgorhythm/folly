@@ -1,4 +1,4 @@
-// Host tests for PRISM, the macro oscillator (firmware/src/engines/Prism.cpp). The sound bounds are in research/kernel-bounds.md, "PRISM
+// Host tests for PRISM, the macro oscillator (firmware/src/engines/Prism.cpp). The sound bounds are in docs/KERNEL_BOUNDS.md, "PRISM
 // engine (N-C1)", drafted by the N-C1 stream; the goldens may only be pinned inside them.
 //   tests/build/engines/prism_test                          check
 //   DBOY_UPDATE_GOLDEN=1 tests/build/engines/prism_test     rewrite tests/engines/golden/prism_*.wav (a change that MEANS to change the sound:
@@ -55,7 +55,7 @@ struct Bound {
     double centLo, centHi;   // Hz, power-weighted, first 100 ms
     double decayLo, decayHi; // ms to -60 dB
 };
-// research/kernel-bounds.md, "PRISM engine (N-C1)", as written.
+// docs/KERNEL_BOUNDS.md, "PRISM engine (N-C1)", as written.
 static const Bound kBounds[] = {
     {"SAW BASS", -12, -1,   80,  900, 300,  700},
     {"PWM PAD",  -14, -1,  300, 2500, 1400, 2800},

@@ -1,4 +1,4 @@
-// A take: what the player does over a song that plays, kept in the song row (design 13.1; research/timed-events-decision.md). The sequencer says
+// A take: what the player does over a song that plays, kept in the song row (design 13.1). The sequencer says
 // what a hand's change was and where it landed (TakeHit); the take holds them in the order they came, and writes them into the row together, so
 // the row is not rewritten under the player at every press and the whole take is one gesture to UNDO.
 // What is written plays back the same from the song's first step: a value the take is the first to move is also set, as it was, at the start.
@@ -29,6 +29,20 @@ inline int landSubject(const Project& pj, const core::Landing& l) {
         if (const CardDef* d = cardOf(pj, l.v, own)) return kSubjectCards + (int)d->slot;
     }
     return -1;
+}
+
+// A change taken out of the song by hand: a FILL or a card goes with what lets it go, which has nothing left to do.
+DBOY_COLD inline void rowEventTakeOut(Project& pj, int i) {
+    const core::Landing was = pj.rowEvents[i].what;
+    const int s = landSubject(pj, was);
+    rowEventRemove(pj, i);
+    if (s < kSubjectCards || was.kind == core::LandKind::CardLift || (was.kind == core::LandKind::Fill && !was.a)) return;
+    for (; i < pj.nRowEvents; ++i) {
+        const core::Landing& l = pj.rowEvents[i].what;
+        if (landSubject(pj, l) != s) continue;
+        if (l.kind == core::LandKind::CardLift ? l.v == was.v : l.kind == core::LandKind::Fill && !l.a) rowEventRemove(pj, i);
+        return;
+    }
 }
 
 class Take {
@@ -85,9 +99,17 @@ class Take {
         for (int s = 0; s < n; ++s)
             if (rowSlotInsert(pj, s, d.slots[s].ground)) pj.row[s].times = d.slots[s].times;
     }
+    // ... and what lay on the table at PLAY, from its first step on: a saved song has no table.
+    DBOY_COLD static uint32_t table(Project& pj, const SongDraft& d) {
+        uint32_t places = 0;
+        for (int s = 0; s < kTableSlots; ++s)
+            for (int under = 1; under >= 0; --under)
+                if (d.cards[s][under] != kNoCard && rowEventAdd(pj, 0, 0, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, d.cardSel[s][under], 0, d.cards[s][under]})) places |= 1u << s;
+        return places;
+    }
     // Into the row, and the take is empty again. The caller holds the audio and names the gesture. Returns how many had no room (or whose slot
-    // is gone, cut shorter or taken out since).
-    int write(Project& pj) {
+    // is gone, cut shorter or taken out since). `places`: a bit for each place on the table the song has a change for now (CardTable::songTakes).
+    int write(Project& pj, uint32_t* places = nullptr) {
         int lost = 0, fill = -1;
         for (int i = 0; i < n_; ++i) clearOf(pj, hits_[i]);   // (all of them before the first is in: what the take itself writes stays)
         for (int i = 0; i < n_; ++i) {
@@ -95,6 +117,7 @@ class Take {
             seed(pj, h);
             if (!rowEventAdd(pj, h.e.slot, h.e.step, h.e.what)) { ++lost; continue; }
             if (h.e.what.kind == core::LandKind::Fill) fill = h.e.what.a ? i : -1;
+            if (const int c = landSubject(pj, h.e.what) - kSubjectCards; places && c >= 0 && c < kTableSlots) *places |= 1u << c;
         }
         if (fill >= 0) letGo(pj, hits_[fill].e);
         clear();

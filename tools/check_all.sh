@@ -128,6 +128,10 @@ done
 rm -rf "$tmp"
 runf "FAIL" python3 tools/check_ref.py   # the CATHODE reference (tests/ref) is the translator's alone: no firmware, web or other target links it
 
+step "what comments point at (tools/doc_refs.py: a design rule has its row in docs/DESIGN.md, a named doc exists, nothing needs a file outside the repo)"
+runf "doc_refs:|FAILED" python3 tools/doc_refs.py
+built runf "reported|FAILED" python3 tools/doc_refs.py --self-test
+
 step "change manifest (a changed golden or a looser docs/LEDGER.md needs a new docs/manifest/ entry; committed changes only)"
 if base=$(git merge-base origin/main HEAD 2>/dev/null); then run python3 tools/check_manifest.py "$base"; else echo "no origin/main here: CI checks it on the pull request"; fi
 
