@@ -19,7 +19,7 @@ has stops the build with the line to change. So after a change to the controls:
 
 Tokens: {{key:NAME}} {{knob:PAGE/LABEL}} (PAGE: a page, a page and face "BODY FILTER", an engine, a world, or a facts.json screen)
 {{n:lanes}} {{word:lanes}} (the number, as a word) {{list:PRISM/MODEL}} {{toast:NoCard}} {{ref:chapter}} {{shot:state|caption}}
-Tables: {{panel}} {{keys}} {{knobs:PAGE}} {{knobs:PAGE/FACE|title}} {{screen:NAME|title}} {{engine:PRISM}} {{worlds}} {{engines}} {{colourplus}} {{listens}} {{models:DELAY}} {{cards:Starter}} {{messages}}
+Tables: {{panel}} {{keys}} {{knobs:PAGE}} {{knobs:PAGE/FACE|title}} {{screen:NAME|title|words section}} {{engine:PRISM}} {{worlds}} {{engines}} {{colourplus}} {{listens}} {{models:DELAY}} {{cards:Starter}} {{messages}}
 {{install:HEADING}} {{notices}} {{mdtable:docs/MIDI.md}} {{include:credits.md}}"""
 import html, json, os, re, subprocess, sys, tempfile
 
@@ -208,11 +208,12 @@ class Manual:
 
     def screen(self, arg):
         name, _, title = arg.partition("|")
+        title, _, also = title.partition("|")   # (a words section to look in after the screen's own)
         if name not in self.facts["screens"]:
             raise Wrong(f"no screen {name} in facts.json")
         self.page_named.add(name.split()[0])
         knobs = [re.sub(r" \d+$", "", k) for k in self.facts["screens"][name]]
-        return self.grid(title or name, knobs, name, name.split()[0])
+        return self.grid(title or name, knobs, name, name.split()[0], *filter(None, [also]))
 
     def engine(self, name):
         """One engine's own pages: everything but the COLOUR faces every lane shares."""

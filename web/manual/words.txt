@@ -593,3 +593,4 @@ ExportFailed: The files were not finished. Check that the card has room.
 CardFull: Make room on the card in a computer.
 ClearWorksOnSlots: On the desk there is nothing to reset. {{key:FACE ON}} shows the slots.
 NoCardOnKey: That lane key holds no card.
+TempHoldsNothing: To make a card, hold {{key:TEMP}}, turn a knob a card can carry, and press again before you let go. The engines' own knobs and the effects cannot go on a card.
