@@ -18,7 +18,13 @@
 #include "app/Sequencer.h"
 #include "audio/Instrument.h"
 #include "engines/ColourParams.h"
+#include "engines/Drum.h"
+#include "engines/Fm.h"
+#include "engines/Grain.h"
+#include "engines/Modal.h"
+#include "engines/Prism.h"
 #include "engines/Registry.h"
+#include "engines/String.h"
 
 using namespace app;
 using namespace app::v10;
@@ -182,7 +188,6 @@ const Partner kPartners[] = {
     {core::unit::String, engines::string::BURST, engines::string::NOISE, 500}, {core::unit::Prism, engines::prism::FDECAY, engines::prism::FENV, 600},
 };
 
-template <class P>
 void engine(const engines::EngineDesc& d) {
     if (strncmp(d.name, only, strlen(only)) != 0) return;
     std::vector<From> from;

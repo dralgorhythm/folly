@@ -312,10 +312,12 @@ EngineLane lane;
 // Grain at its densest (DENSITY full, and a hit every eight blocks keeps all eight grains sounding, every one stereo), an octave up, on a sample in SDRAM as the board
 // holds it. shed: both of the governor's rungs.
 int16_t grainAudio[1 << 16] __attribute__((section(".sdram")));
+void freeStress();   // (below: the instruments of the stress rows, which have run)
 void grainPrepare(bool shed) {
     using namespace engines::grain;
     static app::SampleLib* lib = nullptr;
     if (!lib) {
+        freeStress();
         lib = new app::SampleLib;
         uint32_t s = 1;
         for (int16_t& x : grainAudio) { s = s * 1664525u + 1013904223u; x = (int16_t)(s >> 16); }   // count-ok: a noise word's top half
@@ -477,7 +479,7 @@ app::Transport firstTp;
 audio::Instrument* first = nullptr;
 app::SampleLib stressLib;
 app::Project stressPj __attribute__((section(".sdram")));
-int16_t stressStore[app::kFactoryFrames];   // (in the internal RAM: the heap has what .sdram leaves of the emulated board's 4 MB)
+int16_t stressStore[app::kFactoryFrames];   // (in the internal RAM: the heap has what .sdram leaves of the emulated board's 16 MB)
 void stressScene() {   // the stress project and the factory samples, built once (the sampler rows below read them too)
     static bool built = false;
     if (!built) { app::buildFactorySamples(stressLib, stressStore, app::kFactoryFrames); app::makeStressProject(stressPj); built = true; }
@@ -837,6 +839,12 @@ void mixPrepare() {
     for (int b = 0; b < 1400; ++b) mixBlock();   // (a second: everything rests)
     mixTp.playGen = mixTp.playGen + 1;
     mixTp.playing = 1;
+}
+void freeStress() {   // (the emulated board's memory is full: the rows that come after these need the room)
+    delete mixed;
+    mixed = nullptr;
+    delete retuned;
+    retuned = nullptr;
 }
 // engine.compile: the dearest compile() of any engine over random sounds, which runs in the audio interrupt for every lane that changes in a
 // block; engine.compile.dear: of those marked kDearCompile, which take turns, a lane a block. An engine over the first either gets cheaper or
