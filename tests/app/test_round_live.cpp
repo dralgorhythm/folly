@@ -16,7 +16,7 @@ void deal(Rig& r, int number) {
 }
 bool sameSong(const Project& a, const Project& b) { return rowMark(a) == rowMark(b); }
 void fresh(Rig& r, int starter, bool song) {
-    makeFactoryProject(starter, *r.pj);
+    makeFactoryProject(starter ? kNewRow - kDemoRow + starter - 1 : 0, *r.pj);
     while (r.pj->rowLen) rowSlotRemove(*r.pj, 0);
     r.pj->grounds[0].bars = 4;
     if (song) for (int g = 0; g < 2; ++g) rowSlotInsert(*r.pj, g, g);

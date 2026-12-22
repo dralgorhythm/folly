@@ -951,8 +951,8 @@ void readProjects() {
     r.at("goes from one end of the shelf to the other");
     r.hold("SHIFT");
     r.turn("ROW", -1); r.is(r.ui->slot() == kDemoRow, "DEMO");
-    for (int to : {kNewRow, 0, (int)kCardSlots, (int)kCardSlots}) { r.turn("ROW", 1); r.is(r.ui->slot() == to, "the new songs, yours, EXPORT: " + std::to_string(r.ui->slot())); }
-    for (int to : {0, kNewRow, kDemoRow}) { r.turn("ROW", -1); r.is(r.ui->slot() == to, "and back"); }
+    for (int to : {kEmptyRow, 0, (int)kCardSlots, (int)kCardSlots}) { r.turn("ROW", 1); r.is(r.ui->slot() == to, "the new songs, yours, EXPORT: " + std::to_string(r.ui->slot())); }
+    for (int to : {0, kEmptyRow, kDemoRow}) { r.turn("ROW", -1); r.is(r.ui->slot() == to, "and back"); }
     r.letGo("SHIFT");
     r.at("loads the tape");
     r.turn("ROW", 2);

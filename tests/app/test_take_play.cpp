@@ -15,7 +15,7 @@ const std::string M = std::to_string((int)core::LandKind::MuteSet), F = std::to_
                   C = std::to_string((int)core::LandKind::Chord);
 
 void fresh(Rig& r, int starter = 1) {   // a Starter with no song, on the song page
-    makeFactoryProject(starter, *r.pj);
+    makeFactoryProject(starter ? kNewRow - kDemoRow + starter - 1 : 0, *r.pj);
     while (r.pj->rowLen) rowSlotRemove(*r.pj, 0);
     r.pj->grounds[0].bars = 2;
     r.ui->undoing().start();
@@ -299,7 +299,7 @@ void perform(const Mix& mix, int starter, uint32_t dice, bool over) {
     const std::string name = std::string(mix.name) + (over ? ", over a song: " : ", a song made: ");
     const auto roll = [&](int n) { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return (int)(dice % (uint32_t)n); };
     Rig r;
-    makeFactoryProject(starter, *r.pj);
+    makeFactoryProject(starter ? kNewRow - kDemoRow + starter - 1 : 0, *r.pj);
     while (r.pj->rowLen) rowSlotRemove(*r.pj, 0);
     for (int g = 1; g < 3; ++g) dealStarter(*r.pj, kStarters[roll(kStarterCount)].card, g, false);
     for (int g = 0; g < 3; ++g) {

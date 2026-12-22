@@ -103,7 +103,7 @@ void demoAgain(Panel& p) { load(p, app::kDemoRow); play(p); }
 void loadAndUndo(Panel& p, int n) {   // each second: a load, PLAY; two later UNDO, which asks; then its second press, PLAY. (Both stop the song)
     constexpr int kPeriod = 5;
     const int at = n % kPeriod;
-    if (at == 0) load(p, app::kNewRow + 1 + n / kPeriod % (app::kFactoryProjects - 2));
+    if (at == 0) load(p, app::kNewRow + 1 + n / kPeriod % (cap::kStarters - 1));
     if (at == 2 || (at == 3 && p.ui.asking())) tap(p.ui, app::Key::SongK);
     if (at == 0 || at == 3) play(p);
 }
