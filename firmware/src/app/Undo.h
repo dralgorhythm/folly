@@ -220,6 +220,7 @@ public:
     // hold is then as long as one Ground and not as the song. What a hold need not wait for, the journal's own half, is `rest`'s too.
     void undo() { undo(0); rest([](auto&& back) { back(); }); }
     void redo() { redo(0); rest([](auto&& back) { back(); }); }
+    void redone(uint32_t now) { if (j_.undos()) j_.undoTag().at = now; }   // (as young as the REDO that brought it back)
     void undo(uint32_t later) {
         const Ids was(tp_.cards);
         while (j_.undos() && j_.undoTag().kind == Kind::Spent) whole(false);

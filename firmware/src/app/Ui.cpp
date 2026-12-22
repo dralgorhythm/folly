@@ -1903,7 +1903,7 @@ void Ui::undoNow(bool again) {
         {
             const PedalHome home(pj_, tp_.temp, groundNow());
             hand_.knobs().aside();   // (what goes back is the project's own, not what the song has set it to)
-            if (again) undo_.redo(later);
+            if (again) { undo_.redo(later); undo_.redone(clock_.nowMs()); }
             else undo_.undo(later);
             if (song) { landingsGone(tp_); tp_.knobs.n = 0; }
             else hand_.knobs().back();
