@@ -130,7 +130,8 @@ class KnobHand {
             const void* at = reinterpret_cast<const uint8_t*>(&pj_) + e.off;
             const int add = tp_.cards.added(pj_, at);
             if (e.glide && tp_.temp.gliding) put(slot, step, k, valueAt(at, e.wide) - add);
-            put(slot, e.glide && tp_.temp.gliding ? step + cap::kStepsPerBeat : step, k, e.home - add);
+            const bool glides = e.glide && tp_.temp.gliding;
+            put(slot, glides ? step + cap::kStepsPerBeat : step, k, e.home - add, !glides);
         }
     }
 
@@ -140,9 +141,9 @@ class KnobHand {
         uint32_t step;
         if (place(slot, step)) put(slot, step, k, value);
     }
-    void put(int slot, uint32_t step, const SongKnob& k, int value) {
+    void put(int slot, uint32_t step, const SongKnob& k, int value, bool jump = false) {
         round_ = tp_.songRound;
-        moves.turned(slot, step, k, value, when_);
+        moves.turned(slot, step, k, value, when_, jump);
     }
 
     Project& pj_;

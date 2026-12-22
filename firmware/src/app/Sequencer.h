@@ -392,6 +392,7 @@ class Sequencer {
     bool rowOn_ = false, rowAside_ = false;
     bool rowEnters_ = false;   // PLAY, a jump, or round again: rowEnter at the next step line
     bool soundsLanded_ = false;
+    void knobsLeap(uint64_t end);
     void knobsGlide(int frames);
     uint8_t knobSlot_ = 0;     // the slot whose knob moves are held
     bool rowFill_ = false;     // FILL is down and the row holds it
