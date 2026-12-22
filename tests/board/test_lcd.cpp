@@ -242,9 +242,32 @@ static void byteStability() {
     ok(memcmp(a, b, ca.used()) == 0, "the same frame is the same bytes, whatever the arena held");
 }
 
+// The message of a slow card operation goes over the last frame (gfx::drawToast, main's showBusy): on every screen it is the picture a whole new frame
+// would have been, whatever message was there before.
+static void toastOver() {
+    using board::Lcd;
+    static uint8_t arena2[sizeof(gArena)];
+    static uint32_t a[Lcd::kTilesX * Lcd::kStrips], b[Lcd::kTilesX * Lcd::kStrips];
+    for (const auto& [name, setup] : screenStates()) {
+        Rig r;
+        setup(r);
+        gfx::Canvas over(gArena, sizeof(gArena)), whole(arena2, sizeof(arena2));
+        drawScene(over, name, r);
+        for (const app::Toast t : {app::Toast::LoadingSamples, app::Toast::Saving}) {
+            r.ui->say(t);
+            gfx::drawToast(over, *r.ui);
+            gfx::drawScreen(whole, *r.ui);
+            over.signatures(a, Lcd::kTileW, Lcd::kStripRows, Lcd::kTilesX, Lcd::kStrips);
+            whole.signatures(b, Lcd::kTileW, Lcd::kStripRows, Lcd::kTilesX, Lcd::kStrips);
+            ok(!memcmp(a, b, sizeof a), name + ": a message over the last frame is the whole frame with it");
+        }
+    }
+}
+
 int main() {
     shippedPresets();
     byteStability();
+    toastOver();
 
     Pair p;
     {   // power-on: the mark is the panel's first frame, and all of it goes

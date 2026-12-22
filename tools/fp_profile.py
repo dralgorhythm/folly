@@ -1,86 +1,49 @@
 #!/usr/bin/env python3
-"""Static floating-point profile of the audio render path in a firmware ELF.
+"""Where the audio interrupt works in double precision, read from the image (needs the Arm toolchain's objdump on PATH).
 
-Walks the call graph from a root symbol (default: audio::Instrument::render) over direct bl/b.w calls and
-counts, across every reachable function, the single- vs double-precision FPU instructions and the calls to
-libm / libgcc double routines. It is a proxy for M7 cost: .f32 ops are single-cycle throughput, .f64 ops are
-several times slower, and a libm call is tens to hundreds of cycles. It does not weigh by loop trip counts.
+    tools/fp_profile.py ELF [--top N]
+
+Walks every function the audio interrupt can reach, engines and other calls through pointers included (the graph is tools/stack_check.py's), and counts the
+double-precision instructions and the calls into the maths library in each. Expected: the sequencer's and the clock's times, what is worked out once a note or a
+setting, and the sampler's place in its sample (renderAs), which is per sample and needs it: a float has too few bits for a place in a long sample. Anything
+else that runs per sample is a bug. It does not weigh by how often a line runs.
 """
-import argparse
-import collections
-import re
-import subprocess
-import sys
+import argparse, collections, re, subprocess
+import stack_check
 
-
-def unveneer(name):
-    """`__X_veneer` (a GNU ld long-branch stub) -> X."""
-    return name[2:-7] if name.startswith("__") and name.endswith("_veneer") else name
+OPS = re.compile(r"v(?!mov|ldr|str)\w+\.f64")
+LIB = re.compile(r"(sin|cos|tan|exp|exp2|log|log2|log10|pow|tanh|atan|atan2|floor|ceil|fmod|cbrt)f?|__aeabi_\w*d\w*")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("elf")
-    ap.add_argument("--objdump", required=True)
-    ap.add_argument("--root", default="_ZN5audio10Instrument6renderEPfS1_i")   # audio::Instrument::render, what the audio interrupt runs
-    ap.add_argument("--top", type=int, default=12)
+    ap.add_argument("--top", type=int, default=40)
     a = ap.parse_args()
-
-    dis = subprocess.run([a.objdump, "-d", "--no-show-raw-insn", a.elf], capture_output=True, text=True, check=True).stdout
-    funcs, cur = {}, None
-    for line in dis.splitlines():
-        m = re.match(r"^[0-9a-f]+ <(.+)>:$", line)
+    image = stack_check.Image(a.elf)
+    image.link()
+    seen, todo = set(), [f for f in image.name if re.search(stack_check.AUDIO, image.name[f])]
+    while todo:
+        f = todo.pop()
+        if f not in seen and f in image.name:
+            seen.add(f)
+            todo += image.calls[f]
+    text = subprocess.run(["arm-none-eabi-objdump", "-d", "-C", "--no-show-raw-insn", a.elf], capture_output=True, text=True, check=True).stdout
+    ops, lib, at = collections.Counter(), collections.Counter(), None
+    for line in text.splitlines():
+        m = re.match(r"([0-9a-f]{8}) <(.+)>:$", line)
         if m:
-            cur = m.group(1)
-            funcs[cur] = []
-        elif cur and line.startswith(" "):
-            funcs[cur].append(line.split("\t", 1)[1].strip() if "\t" in line else line.strip())
-
-    def callees(name):
-        out = set()
-        for ins in funcs.get(name, []):
-            m = re.match(r"(?:bl|b\.w|b)\s+[0-9a-f]+ <(.+?)(?:\+0x[0-9a-f]+)?>$", ins)
-            t = unveneer(m.group(1)) if m else None   # a call into ITCM goes through a linker veneer: follow it to the function
-            if t and t in funcs and t != name:
-                out.add(t)
-        return out
-
-    seen, stack = set(), [a.root]
-    if a.root not in funcs:
-        sys.exit(f"root {a.root} not found")
-    while stack:
-        f = stack.pop()
-        if f in seen:
-            continue
-        seen.add(f)
-        stack.extend(callees(f))
-
-    f32 = f64 = 0
-    per_fn = collections.Counter()
-    libcalls = collections.Counter()
-    for f in seen:
-        for ins in funcs[f]:
-            op = ins.split()[0] if ins else ""
-            if re.match(r"v(add|sub|mul|div|mla|mls|nmul|nmla|nmls|fma|fms|fnma|fnms|sqrt|cmp|cmpe|cvt|abs|neg|sel|max|min|rint[a-z]?)\.f32", op):
-                f32 += 1
-            elif re.match(r"v(add|sub|mul|div|mla|mls|nmul|nmla|nmls|fma|fms|fnma|fnms|sqrt|cmp|cmpe|cvt|abs|neg|sel|max|min|rint[a-z]?)\.f64", op) or op.endswith(".f64"):
-                f64 += 1
-                per_fn[f] += 1
-            m = re.match(r"(?:bl|b\.w|b)\s+[0-9a-f]+ <(.+?)(?:\+0x[0-9a-f]+)?>$", ins)
-            if m:
-                t = m.group(1)
-                if t not in funcs or re.match(r"^(sin|cos|tan|exp|exp2|log|log2|log10|pow|tanh|atan|atan2|sqrt|floor|ceil|fmod|round|fabs|cbrt|__aeabi_d|__aeabi_f|__aeabi_l2d|__aeabi_i2d|__aeabi_ui2d)[a-z0-9_]*f?$", t):
-                    libcalls[t] += 1
-    print(f"root: {a.root}")
-    print(f"functions reachable: {len(seen)}")
-    print(f"FPU single-precision instructions: {f32}")
-    print(f"FPU double-precision instructions: {f64}")
-    print("libm / libgcc calls (static call sites):")
-    for k, v in libcalls.most_common(a.top):
-        print(f"  {v:4d}  {k}")
-    print("functions with most double-precision instructions:")
-    for k, v in per_fn.most_common(a.top):
-        print(f"  {v:4d}  {k[:100]}")
+            at = int(m[1], 16)
+        elif at in seen and "\t" in line:
+            op, _, args = line.split("\t", 1)[1].strip().partition("\t")
+            ops[image.name[at]] += bool(OPS.match(op))
+            m = re.search(r"<(?:__)?(\w+?)(?:_veneer)?>$", args)
+            lib[image.name[at]] += bool(op.startswith("bl") and m and (LIB.fullmatch(m[1]) or LIB.fullmatch("__" + m[1])))
+    print(f"{len(seen)} functions in the audio interrupt's reach, {sum(ops.values())} double-precision instructions, {sum(lib.values())} calls into the maths library")
+    for name, n in sorted(ops.items(), key=lambda x: (-x[1], x[0]))[:a.top]:
+        if n:
+            print(f"  {n:4d} double {lib[name]:4d} library  {name[:120]}")
 
 
-main()
+if __name__ == "__main__":
+    main()
