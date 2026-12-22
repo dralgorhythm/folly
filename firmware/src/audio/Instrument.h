@@ -411,7 +411,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int meterLeft_ = 0;   // samples the lane meters still run
     static constexpr float kMeterRest = 0.5f, kMeterFall = 0.13f;   // seconds; the time a level takes to fall to 1/e (20 dB in 0.3 s)
     void meterLanes(int frames);
-    float partGain_[app::kSounds] = {};
+    float partGain_[app::kSounds] = {}, partGoal_[app::kSounds] = {};   // each lane's LEVEL as it plays, and where its knob is (glideLevels)
+    static constexpr float kLevelMs = 10.0f;
+    void glideLevels(int frames);
     float samplerFader(int p) const { return partGain_[p] * (sounds::synthPages(*pj_, p)[app::PG_GLOB][0] / 127.0f); }   // LEVEL, and GLOB.MASTER of older projects
     float samplerGain_[app::kSounds][2] = {};   // count-ok: left, right. The gains a plain sampler lane was last mixed at
 };

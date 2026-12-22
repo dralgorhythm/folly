@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <algorithm>
 #include <memory>
 #include <vector>
 
@@ -18,6 +19,7 @@
 #include "app/Sequencer.h"
 #include "audio/Instrument.h"
 #include "engines/ColourParams.h"
+#include "engines/Prism.h"
 #include "engines/Registry.h"
 
 using namespace app;
@@ -190,6 +192,46 @@ void testFader() {
                 printf("  FAIL %s %s 12 dB down%s: %.1f dB\n", unit == core::unit::Sampler ? "a sampler's" : "a synth's", trim ? "trim" : "LEVEL", amp ? " through its amp" : "", db);
             }
 }
+
+// LEVEL turned under a held note glides: 20 detents, one every 20 ms, bend the wave little more than the note itself does (audio review 12: 19 times)
+void testLevelGlides() {
+    static Project pj;
+    static SampleLib lib;
+    constexpr int kTurnEvery = 28, kTurns = 20, kStill = 700;   // blocks
+    for (const bool wet : {false, true}) {   // without the effects section, and through it
+        scene(pj);
+        pj.sounds[kKick].mute = 1;
+        pj.bpm = 40;
+        Sound& so = pj.sounds[kTone];
+        so.params[engines::prism::SUSTAIN] = 1000;
+        so.params[engines::prism::CUTOFF] = 250;
+        if (wet) so.colour[col::REVERB] = 1;
+        for (int i = 1; i < 16; ++i) stepAt(pj.grounds[0], kTone, i).flags = 0;
+        stepAt(pj.grounds[0], kTone, 0).gate = 127;
+        const auto inst = std::make_unique<audio::Instrument>();
+        Transport tp;
+        inst->init(kRate, pj, tp, lib);
+        tp.playing = 1;
+        tp.playGen = 1;
+        float l[kBlock], r[kBlock], a = 0, b = 0, bend[2] = {};
+        for (int n = 0; n < kStill + kTurns * kTurnEvery; ++n) {
+            const bool turning = n >= kStill;
+            if (turning && (n - kStill) % kTurnEvery == 0) so.colour[col::LEVEL] -= 5;
+            inst->beginBlock();
+            inst->render(l, r, kBlock);
+            for (const float x : l) {
+                if (n > kStill / 2) bend[turning] = std::max(bend[turning], fabsf(x - 2 * a + b));
+                b = a;
+                a = x;
+            }
+        }
+        printf("LEVEL turned%s: the wave bends %.1f times as sharply as the note alone\n", wet ? " with the effects running" : "", bend[1] / bend[0]);
+        ++checks;
+        if (bend[0] > 0 && bend[1] < 3 * bend[0]) continue;
+        ++failures;
+        printf("  FAIL LEVEL moves in steps\n");
+    }
+}
 }  // namespace
 
 int audibleFailures() {
@@ -199,6 +241,7 @@ int audibleFailures() {
     testColour(core::unit::Prism, "COLOUR");
     testColour(core::unit::Sampler, "a sampler's COLOUR");
     testFader();
+    testLevelGlides();
     testFx();
     testKickLocksItsPump();
     printf("audible: %d of %d settings change the sound\n", checks - failures, checks);
