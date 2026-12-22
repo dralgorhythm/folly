@@ -68,6 +68,18 @@ public:
     void dropRedos() { while (n_ > done_) dropNewest(); }
     const Tag& undoTagAt(int i) const { return rec(i).tag; }   // 0: the oldest
     Tag& undoTagAt(int i) { return rec(i).tag; }
+    // Whether gesture i changed something, and only runs for which fn(from, to).
+    template <class Fn>
+    bool within(int i, Fn&& fn) const {
+        const Rec& r = rec(i);
+        size_t p = r.at;
+        for (int k = 0; k < r.runs; ++k) {
+            const size_t a = where(p), n = length(p);
+            if (!fn(a, a + n)) return false;
+            p = (p + kRunHead + n) % room_;
+        }
+        return r.runs > 0;
+    }
     bool same(size_t from, size_t to) const {
         while (from < to) {
             size_t n = to - from;

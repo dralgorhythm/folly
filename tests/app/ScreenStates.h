@@ -392,6 +392,8 @@ inline const ScreenStateList& screenStates() {
             app::rowEventAdd(*r.pj, 1, 16, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 3, 0, 1});
             app::rowEventAdd(*r.pj, 3, 0, core::Landing{core::LandKind::Fill, core::LandGrid::Step, 1, 0, 0});
             r.pj->rowLoop = 1;
+            r.pj->row[1].kit = 2;   // PORCH LIGHT
+            r.pj->row[2].kit = 12;   // TWO WEATHERS
             r.key(Key::Glob); r.key(Key::Right); r.key(Key::Down); r.key(Key::Down);
             r.tp.playing = 1; r.tp.songPlaying = 1; r.tp.pat = 1; r.tp.playRow = 1; r.tp.repLeft = 1; r.tp.shownStep = 20;
             r.ui->tick();

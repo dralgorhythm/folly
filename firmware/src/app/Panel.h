@@ -89,6 +89,7 @@ class Panel {
     // The selected lane's sound: the one context every sound page, BROWSE, SAVE and the effects' per-sound rows act on (design L11: no PART key).
     // A lane owns its sound (v10): sound i is lane i's.
     int curSound() const { return ps.sel; }
+    bool songsEngine() const { return tp_.songKit.lanes >> ps.sel & 1; }   // the lane plays another engine than the player's: the song's kit is on (app/KitSwap.h)
     Sound& sound() { return pj_.sounds[curSound()]; }
     const Sound& sound() const { return pj_.sounds[curSound()]; }
     bool isSamplerPart(int s) const { return pj_.sounds[s].engine == core::unit::Sampler; }

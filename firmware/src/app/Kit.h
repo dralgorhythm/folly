@@ -42,6 +42,15 @@ struct KitSwapLog {
     volatile uint16_t engineLanes = 0;  // written before `landed`
     Kit* staged = nullptr;              // the kit waiting to land (main.cpp gives it a slot on the SDRAM heap)
 };
+// The song's kit (a song slot may name one, RowSlot::kit): on while the song plays on other sounds than the player's (app/KitSwap.h).
+struct SongKitLog {
+    Kit* home = nullptr;             // the player's own sounds and effects while the song's are on, without what cards and TEMP add (a slot on the SDRAM heap)
+    volatile uint8_t ready = 0;      // KitSwapLog::staged holds this slot kit (RowSlot::kit) for the song, 0 nothing (main loop)
+    volatile uint8_t on = 0;         // the slot kit sounding, 0 the player's own (sequencer)
+    volatile uint16_t lanes = 0;     // the lanes it changes the engine of: their engine locks are the player's engine's, and rest (sequencer)
+    volatile uint32_t moved = 0;     // counted at each change of it (sequencer)
+    uint32_t epoch() const { return on ? moved : 0; }   // whose values the sounds and the effects are: 0 the player's
+};
 inline bool kitPending(const KitSwapLog& k) { return k.posted != k.landed; }
 
 // The kits in RAM: a fixed array the caller gives (main.cpp news it on the SDRAM heap), filled when the device starts.

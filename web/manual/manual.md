@@ -444,6 +444,7 @@ Press {{key:DECK}}, then {{key:FACE ON}}. This page puts your Grounds in order, 
 - {{key:OK}} adds a copy of the picked part after it. On an empty song it starts with the Ground you were on.
 - {{key:LANE UP}} and {{key:LANE DOWN}} pick a part. {{key:CLEAR}} takes it out.
 - With the music stopped, hold {{key:DECK}} and tap lane keys 1 to 10 to write those Grounds one after another.
+- {{knob:DECK/KIT}} gives the picked part another factory kit. It changes on the bar, and your own sounds come back at a part that says `YOURS` and when the song stops. So do knobs you turn on the song's kit: they are not kept.
 
 ### Round: let Folly deal the song
 Turn {{knob:DECK/ROUND}} to a number, stop the music, and press {{key:SHIFT}} with {{key:PRINT}}. Folly shuffles your Grounds and your cards into a whole song: it grows, breaks, comes back and ends. It takes the place of the song that was there, and {{key:UNDO}} brings that one back.

@@ -10,10 +10,21 @@
 // TEMP held over a landing keeps nothing of the sounds and the effects (app/Temp.h, tempVoid): the kit is the news, and what TEMP had moved
 // there was the old kit's. The world knobs, the master and the key it holds still go home. The main loop says it when it was so.
 //
+// The song's kit: a slot of the song row may name a factory kit (RowSlot::kit). Every slot says its own, 0 being the player's sounds, so a song
+// entered anywhere sounds right. The main loop stages the next one ahead (songKitStage); the sequencer lands it on the slot's first bar line, or
+// the first one after it that finds it ready (what sounds stays whole until then). It is the song's, never the project's: the player's
+// own sounds and effects wait in SongKitLog::home, and come back at STOP, at the song's end and in a slot that names no kit. So does a knob
+// turned meanwhile: it was turned on the song's sounds. Nothing in the Grounds is touched: the locks of a lane whose engine is another
+// meanwhile are not read (SongKitLog::lanes). A save writes the player's own (Performers.h, copyClean), and UNDO reaches them (Undo.h).
+// No other kit or preset is loaded over it (BrowseMode says so).
+//
 // Header-only, as app/Landings.h: the landing half inlines into the sequencer.
 #pragma once
 #include <stdint.h>
 
+#include <atomic>
+
+#include "app/FactoryKits.h"
 #include "app/Kit.h"
 #include "app/Temp.h"
 #include "app/Transport.h"
@@ -40,7 +51,81 @@ DBOY_COLD inline uint16_t landKit(Project& pj, Transport& tp, const Kit& k) {
     return lanes;
 }
 
+// The kit part of the project: what a song's kit replaces, and what waits at home.
+DBOY_COLD inline void putKitPart(Project& pj, const Kit& k) {
+    for (int l = 0; l < cap::kLanes; ++l) putKitSound(pj.sounds[l], k.sounds[l]);
+    pj.fx = k.fx;
+    pj.kit = k.kit;
+}
+DBOY_COLD inline void takeKitPart(const Project& pj, Kit& k) {
+    memcpy(k.sounds, pj.sounds, sizeof k.sounds);
+    k.fx = pj.fx;
+    k.kit = pj.kit;
+}
+// The staged kit is slot kit `kit` and becomes the song's. The player's own goes to its place if it is what sounds.
+DBOY_COLD inline void songKitLand(Project& pj, Transport& tp, uint8_t kit) {
+    SongKitLog& s = tp.songKit;
+    tempVoid(tp.temp, s.on ? nullptr : &pj);
+    if (!s.on) {
+        tp.cards.unbase(pj);
+        takeKitPart(pj, *s.home);
+    }
+    const Kit& k = *tp.kit.staged;
+    uint16_t lanes = 0;
+    for (int l = 0; l < cap::kLanes; ++l) if (s.home->sounds[l].engine != k.sounds[l].engine) lanes |= (uint16_t)(1u << l);
+    s.lanes = lanes;
+    putKitPart(pj, k);
+    tp.cards.rebase(pj);
+    s.on = kit;
+    s.moved = s.moved + 1;
+}
+// The player's own sounds and effects are back. False: they were on. (Or the main loop's, with the audio held)
+DBOY_COLD inline bool songKitHome(Project& pj, Transport& tp) {
+    SongKitLog& s = tp.songKit;
+    if (!s.on) return false;
+    tempVoid(tp.temp);
+    putKitPart(pj, *s.home);
+    tp.cards.rebase(pj);
+    s.lanes = 0;
+    s.on = 0;
+    s.moved = s.moved + 1;
+    return true;
+}
+
 // ---- the main loop
+// Slot kit `kit`'s name, null for the player's own or one this build lacks.
+inline const char* slotKitName(uint8_t kit) {
+    const FactoryKitDef* k = kit ? factoryKit(kit - 1) : nullptr;
+    return k ? k->name : nullptr;
+}
+// The kit the song wants next is staged, ahead of its bar line. Every pass, and before PLAY (`slot`: the one it will start on).
+inline void songKitStage(const Project& pj, Transport& tp, int slot = -1) {
+    KitSwapLog& ks = tp.kit;
+    SongKitLog& s = tp.songKit;
+    if (slot < 0 && !(tp.playing && tp.songPlaying)) return;
+    if (!ks.staged || !s.home || !pj.rowLen || kitPending(ks)) return;
+    int at = slot >= 0 ? slot : tp.gstep < 0 ? tp.startRow : tp.playRow;   // (before the first step, playRow is the last run's)
+    if (at < 0) at = 0;
+    if (at >= pj.rowLen) return;
+    uint8_t was = s.on;
+    for (int n = 0; n < pj.rowLen; ++n) {   // (the slot playing, if its kit is still to come, else the next one that changes it)
+        const int jump = tp.jumpTo;
+        const uint8_t want = pj.row[at].kit;
+        if (want && want != was) {
+            if (want == s.ready) return;
+            s.ready = 0;
+            std::atomic_signal_fence(std::memory_order_seq_cst);   // (the interrupt reads the kit only while it is marked)
+            if (!factoryKitInto(want - 1, *ks.staged)) return;     // (not a kit of this build's: what sounds goes on)
+            std::atomic_signal_fence(std::memory_order_seq_cst);
+            s.ready = want;
+            return;
+        }
+        was = want;
+        if (n == 0 && slot < 0 && jump >= 0 && jump < pj.rowLen) at = jump;
+        else if (++at >= pj.rowLen) { if (!pj.rowLoop) return; at = 0; }
+    }
+}
+
 // The engine locks a landing left in the other Grounds: cleared once per landing. Call every tick (cheap when nothing landed).
 inline void settleKitSwap(Project& pj, Transport& tp, EngineControl& engine) {
     KitSwapLog& k = tp.kit;
@@ -74,6 +159,8 @@ inline KitPost postKitSwap(Project& pj, Transport& tp, EngineControl& engine, co
         tp.cards.rebase(pj);
         return KitPost::Landed;
     }
+    tp.songKit.ready = 0;   // (the song's is staged again after it)
+    std::atomic_signal_fence(std::memory_order_seq_cst);
     *ks.staged = k;   // (no swap waits: the interrupt does not read it)
     const uint8_t n = (uint8_t)(ks.posted + 1);
     ks.posted = n;    // (counted first: a landing is never seen before its count)

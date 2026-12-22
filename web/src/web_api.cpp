@@ -296,7 +296,9 @@ struct Web {
     uint32_t previewUntil = 0;
     Kit staged;             // the kit waiting for its bar line (app/KitSwap.h)
 
-    Web() { tp.kit.staged = &staged; }
+    Kit home;               // the player's own while the song plays on another
+
+    Web() { tp.kit.staged = &staged; tp.songKit.home = &home; }
 
     uint32_t nowMs() const { return (uint32_t)(samples * 1000ull / (uint64_t)kSr) + 1000u; }
 

@@ -14,7 +14,7 @@ namespace app {
 // gfx/pages/Row.cpp draws it as a paper roll, a punched sheet a slot.
 class RowMode final : public ModeController {
    public:
-    enum Tag : int16_t { SlotGround = B::Mode, SlotTimes, RowLoop, StarterPick, RoundPick };
+    enum Tag : int16_t { SlotGround = B::Mode, SlotTimes, RowLoop, StarterPick, RoundPick, SlotKit };
 
     explicit RowMode(Panel& p) : p_(p) {}
 
@@ -29,7 +29,7 @@ class RowMode final : public ModeController {
     void writeGround(int ground);   // the slot under the cursor plays `ground` (an empty row, or the cursor past its end: a new slot), and the cursor moves on
 
    private:
-    bool insert(int at, int ground, int times);
+    bool insert(int at, const RowSlot& as);
     void deal();   // SHIFT + OK: the Starter under the knob makes the picked slot's Ground (an empty row: the Ground on show)
     void dealRound();   // SHIFT + PRINT
     Panel& p_;

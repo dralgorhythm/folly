@@ -8,6 +8,7 @@
 #include <type_traits>
 
 #include "app/Fmt.h"
+#include "app/KitSwap.h"
 #include "app/Model.h"
 #include "app/Transport.h"
 #include "app/UndoJournal.h"
@@ -24,6 +25,10 @@
 // its line: a gesture of its own) and CardTable::moved (a card's ramp or LIFE: it follows from what came before, and goes back with it). One that
 // comes in the middle of a look joins the gesture looked at, whole: a card and the values it moved are never in two gestures.
 // While TEMP is held, and until its values are home, nothing is compared: what is left then (a setup move, a kept tweak) is one gesture.
+//
+// The song's kit (app/KitSwap.h) replaces the sounds and the effects for a while, and that is nobody's gesture. A gesture remembers whose they were
+// when it was made (Tag::kit). One made on the player's own, undone under the song's, is undone on the player's own, which wait at home; what one
+// did to the song's sounds went with them, so only the rest of it goes back, and one that did nothing else is spent.
 //
 // UNDO never touches a file on the card: a save is no gesture, and a deleted song goes back only to a slot that is still empty.
 //
@@ -46,10 +51,11 @@ public:
     struct Tag {
         Kind kind = Kind::Edit;
         uint8_t slot = 0;
+        uint32_t kit = 0;   // whose sounds and effects it was made on (SongKitLog::epoch): 0 the player's own
         Str<cap::kUndoName> name;
     };
 
-    Undo(Project& pj, Transport& tp) : pj_(pj), tp_(tp), gone_(new Project) { start(); }
+    Undo(Project& pj, Transport& tp) : pj_(pj), tp_(tp), gone_(new Project), aside_(new Kit) { start(); }
     Undo(const Undo&) = delete;
     Undo& operator=(const Undo&) = delete;
 
@@ -60,6 +66,8 @@ public:
         const Journal::Part parts[] = {{&pj_, sizeof(Project)}, {&tp_.cards, sizeof(CardTable)}, {&beside, sizeof(Beside)}};
         j_.init(parts, 3, shadow_, ring_, sizeof(ring_));   // count-ok: the three parts
         seen();
+        seenKit_ = tp_.songKit.moved;
+        landsBare_ = false;
         at_ = kDone;
         restDue_ = false;
         run_ = 0;
@@ -114,6 +122,7 @@ public:
     void tick(uint32_t now) {
         if (away()) return;
         rowMutes();
+        songKit();
         if (tp_.landed != seenLanded_ && at_ == kDone) land();
         if (tp_.cards.moved != seenMoved_ && at_ == kDone) follow();
         if (at_ == kDone && restDue_ && now - lastAt_ >= kRestMs) {
@@ -190,15 +199,16 @@ public:
     size_t used() const { return j_.used(); }
     void undo() {
         const Ids was(tp_.cards);
-        while (j_.undos() && j_.undoTag().kind == Kind::Spent) j_.undo();
+        while (j_.undos() && j_.undoTag().kind == Kind::Spent) step(false);
         const bool card = j_.undos() && j_.undoTag().kind == Kind::Delete;
-        j_.undo();
+        step(false);
         if (card) j_.dropRedos();   // (the file is not deleted again)
         settle(was);
     }
     void redo() {
         const Ids was(tp_.cards);
-        j_.redo();
+        step(true);
+        while (j_.redos() && j_.redoTag().kind == Kind::Spent) step(true);   // (as undo passes over it)
         settle(was);
     }
 
@@ -235,6 +245,7 @@ private:
     void open(uint32_t run) {
         j_.close();
         tag_ = Tag{};
+        tag_.kit = tp_.songKit.epoch();
         run_ = run;
         own_ = true;
         wide_ = false;
@@ -246,6 +257,8 @@ private:
         const uint32_t n = tp_.landed - seenLanded_;
         seenLanded_ = seenLanded_ + n;
         open(0);
+        if (landsBare_) tag_.kit = kNoKit;   // (it landed with the song's kit: what it did to the sounds is not told from the kit)
+        landsBare_ = false;
         if (n == 1) tag_.name = landing_;   // (count-ok: one)
         else tag_.name.num((int)n).add(" CHANGES ON THE LINE");
         wide_ = landingWide_;
@@ -286,6 +299,7 @@ private:
     // The next `budget` bytes of the look under way (at_: how far it is, through the ranges).
     void look(size_t budget) {
         rowMutes();
+        songKit();
         if (at_ == 0) seenAt_ = stamp();
         lookOn(budget);
         if (stamp() != seenAt_) {   // the interrupt wrote in the middle of it: from the start again, all one gesture
@@ -301,6 +315,66 @@ private:
             const size_t at = offsetof(Project, sounds) + (size_t)i * sizeof(Sound) + offsetof(Sound, mute);
             j_.absorb(at, at + sizeof(Sound::mute));
         }
+    }
+    // The song's kit came, or went: the sounds and the effects as they are, in no gesture.
+    void songKit() {
+        const uint32_t moved = tp_.songKit.moved;
+        if (seenKit_ == moved) return;
+        seenKit_ = moved;
+        landsBare_ = tp_.landed != seenLanded_;
+        j_.close();
+        for (int i = j_.undos() + j_.redos() - 1; i >= 0; --i) {   // what was done to a song's kit alone went with it
+            Tag& t = j_.undoTagAt(i);
+            if (t.kit && t.kit != kNoKit && t.kind == Kind::Edit && j_.within(i, [](size_t from, size_t to) { return ofKit(from, to); })) t.kind = Kind::Spent;
+        }
+        tag_.kit = tp_.songKit.epoch();   // (a turn still going on is another gesture on these sounds)
+        absorbKit();
+        if (landsBare_) return;
+        const bool own = own_;   // what the cards on the table had room for on these sounds follows from the last gesture, whatever is going on
+        own_ = false;
+        for (int i = kTable; i <= kTable + kTableSlots; ++i) {
+            size_t from, to;
+            range(i, from, to);
+            take(from, to, false);
+        }
+        own_ = own;
+    }
+    static bool ofKit(size_t from, size_t to) {
+        const auto in = [&](size_t a, size_t n) { return from >= a && to <= a + n; };
+        return in(offsetof(Project, sounds), sizeof(Project::sounds)) || in(offsetof(Project, fx), sizeof(Project::fx)) || in(offsetof(Project, kit), sizeof(Project::kit));
+    }
+    void absorbKit() {   // (not what a kit leaves with the lane: its mute, its MIDI channel and note)
+        constexpr size_t kMute = offsetof(Sound, mute), kAfter = offsetof(Sound, midiNote) + sizeof(Sound::midiNote);
+        static_assert(kMute < offsetof(Sound, midiCh) && offsetof(Sound, midiCh) < kAfter && kAfter - kMute == 3, "the lane's own three, side by side");   // count-ok: three bytes
+        for (int i = 0; i < cap::kLanes; ++i) {
+            const size_t at = offsetof(Project, sounds) + (size_t)i * sizeof(Sound);
+            j_.absorb(at, at + kMute);
+            j_.absorb(at + kAfter, at + sizeof(Sound));
+        }
+        j_.absorb(offsetof(Project, fx), offsetof(Project, fx) + sizeof(Project::fx));
+        j_.absorb(offsetof(Project, kit), offsetof(Project, kit) + sizeof(Project::kit));
+    }
+    // One gesture back or forth, on the sounds it was made on.
+    void step(bool again) {
+        const auto go = [&] { if (again) j_.redo(); else j_.undo(); };
+        const Tag& t = again ? j_.redoTag() : j_.undoTag();
+        const uint32_t kit = t.kit;
+        if (kit == tp_.songKit.epoch() || t.kind == Kind::Song) { go(); return; }
+        tp_.cards.unbase(pj_);
+        takeKitPart(pj_, *aside_);
+        const bool own = kit == 0;
+        if (own) {
+            putKitPart(pj_, *tp_.songKit.home);
+            tp_.cards.rebase(pj_);
+        }
+        go();
+        if (own) {
+            tp_.cards.unbase(pj_);
+            takeKitPart(pj_, *tp_.songKit.home);
+        }
+        putKitPart(pj_, *aside_);
+        tp_.cards.rebase(pj_);
+        absorbKit();
     }
     uint32_t stamp() const { return tp_.landed * 256u + tp_.cards.moved; }
     void lookOn(size_t budget) {
@@ -323,6 +397,7 @@ private:
     }
     void take(size_t from, size_t to, bool rest) {
         if (!own_ && !j_.open()) {   // it follows from the last gesture: it goes back with that one
+            if (j_.undos() && j_.undoTag().kit != tp_.songKit.epoch()) absorbKit();   // (what a card's ramp does to other sounds than that one's)
             if (j_.same(from, to)) return;
             if (!j_.reopen()) { j_.absorb(from, to); return; }
             j_.take(from, to, tag_);
@@ -350,9 +425,13 @@ private:
     uint32_t run_ = 0, lastAt_ = 0, seenLanded_ = 0, seenAt_ = 0;
     uint8_t seenRow_[cap::kLanes] = {};
     uint8_t seenMoved_ = 0;
+    static constexpr uint32_t kNoKit = ~0u;   // Tag::kit: a gesture whose change of the sounds is not in the journal
+    uint32_t seenKit_ = 0;
+    bool landsBare_ = false;
     int ground_ = 0, late_ = 0;
     size_t at_ = kDone;
     const std::unique_ptr<Project> gone_;
+    const std::unique_ptr<Kit> aside_;   // what sounds, while a gesture made on other sounds is undone
     alignas(8) uint8_t shadow_[kAllBytes];   // count-ok: an alignment
     uint8_t ring_[cap::kUndoRing];
 };

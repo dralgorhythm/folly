@@ -275,18 +275,32 @@ class CardTable {
         return lifted;
     }
     // A kit landed (app/KitSwap.h): the COLOUR values and the DUCK depth under the cards' offsets are the kit's now. Each offset goes on
-    // again from the new value, clamped, keeping what it really added, so its lift takes back only that. (Mute keeps its own: a kit keeps
-    // the lanes' mutes.)
+    // again from the new value, clamped, keeping what it really added, so its lift takes back only that. All of it, as the card says: the old
+    // kit may have had less room for it than this one has. (Mute keeps its own: a kit keeps the lanes' mutes.)
     void rebase(Project& pj) {
-        for (CardOnTable& t : t_)
+        for (CardOnTable& t : t_) {
+            CardDef own;
+            const CardDef* d = cardOf(pj, t.id, own);
             for (int i = 0; i < t.n; ++i) {
                 CardMove& m = t.moves[i];
                 if (m.what != CardDo::Offset && m.what != CardDo::Duck) continue;
-                const int d = m.did;
+                const int by = d ? want(d->fx(m.fx), t.steps) : m.did;
                 m.did = 0;
-                add(pj, pj.grounds[t.ground], m, d, nullptr);
+                add(pj, pj.grounds[t.ground], m, by, nullptr);
             }
+        }
         moved = (uint8_t)(moved + 1);
+    }
+    // What the cards add to a kit's values comes off, and each move remembers it: `rebase` puts it on again, over these values or another kit's.
+    DBOY_COLD void unbase(Project& pj) {
+        for (CardOnTable& t : t_)
+            for (int i = t.n - 1; i >= 0; --i) {
+                CardMove& m = t.moves[i];
+                if (m.what != CardDo::Offset && m.what != CardDo::Duck) continue;
+                const int16_t d = m.did;
+                add(pj, pj.grounds[t.ground], m, -d, nullptr);
+                m.did = d;
+            }
     }
     // How much the cards have added to the value at `at`
     int added(Project& pj, const void* at) const {

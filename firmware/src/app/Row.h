@@ -115,7 +115,7 @@ inline void sanitizeRow(Project& pj) {
         if (r.ground >= cap::kGrounds) r.ground = 0;
         if (r.times < lim::kRowTimes.lo) r.times = (uint8_t)lim::kRowTimes.lo;
         if (r.times > lim::kRowTimes.hi) r.times = (uint8_t)lim::kRowTimes.hi;
-        r.flags = r.pad = 0;
+        r.flags = 0;   // (a kit this build lacks stays in the slot, and plays nothing new: app/KitSwap.h)
     }
     int k = 0;
     for (int i = 0; i < pj.nRowEvents; ++i) {

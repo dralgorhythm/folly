@@ -623,6 +623,7 @@ void Ui::start() {
     const bool song = onSong() && pj_.rowLen > 0 && !tp_.clockExt;
     tp_.startRow = (int8_t)(song ? rowMode_.cursor() : -1);
     tp_.songPlaying = song ? 1 : 0;
+    if (song) songKitStage(pj_, tp_, rowMode_.cursor());
     if (song) say(Toast::SongFromSlot, rowMode_.cursor() + 1);
     tp_.gstep = -1;
     tp_.shownStep = -1;
@@ -1447,6 +1448,13 @@ void Ui::undoNow(bool again) {
     const Undo::Tag t = *top;
     const bool song = t.kind == Undo::Kind::Song;
     if (song && tp_.playing) stop();   // (as a load does)
+    if (song && tp_.songKit.on) {
+        {
+            const AudioHold hold(engine_);
+            songKitHome(pj_, tp_);
+        }
+        undo_.ready();
+    }
     if (t.kind == Undo::Kind::Delete && !card_.saveSlot(t.slot, undo_.gone())) {   // the only copy there is: it can be tried again
         say(card_.cardProblem() != Toast::None ? card_.cardProblem() : Toast::NotUndone);
         return;
@@ -1685,6 +1693,8 @@ void Ui::tick() {
     if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; homeCount_ = 0; say(Toast::KitTookTweak); }
     if (tp_.kit.settled != tp_.kit.landed) undo_.follows();
     settleKitSwap(pj_, tp_, engine_);   // a kit that landed: its engine locks in the Grounds that were not playing (app/KitSwap.h)
+    songKitStage(pj_, tp_);
+    if (songKitSeen_ != tp_.songKit.moved) { songKitSeen_ = tp_.songKit.moved; engine_.wavesChanged(); ensurePage(); dirty(); }   // the song changed the kit
     settle();
     writeRecorded();
     undo_.tick(clock_.nowMs());
