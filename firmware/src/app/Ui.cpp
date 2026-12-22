@@ -819,13 +819,9 @@ bool Ui::debugLoadPreset(int part, int id) {
     if (part < 0 || part >= kSounds || isSamplerPart(part)) return false;
     selectLane(part);   // (a lane owns its sound)
     setMode(Mode::Browse);   // (the typed transition: REC left, the back key and the lock as any switch leaves them)
-    browseMode_.setCat(0);
     settle();
-    int row = -1;
-    for (int k = 0, n = browseMode_.count(); k < n; ++k)
-        if (browseMode_.item(k) == id) { row = k; break; }
-    if (row < 0) return false;
-    browseMode_.setIdx(row);
+    browseMode_.show(id);
+    if (browseMode_.item(browseMode_.idx()) != id) return false;
     browseMode_.key(Key::Ok);
     previewPending_ = -1;   // selecting a row in BROWSE auditions it (three notes at once): not wanted when a script loads presets
     return true;
@@ -1555,9 +1551,7 @@ void Ui::tick() {
         if (const CardDef* d = cardById(tp_.cardRefused)) say(Toast::NameDoesNothing, d->name);
     }
     if (previewPending_ >= 0 && (int32_t)(now - previewAt_) >= 0) {
-        // (the preview plays a preset of the lane's own engine: another engine's is heard when it is loaded)
-        if (presetEngine(previewPending_) == pj_.sounds[curSound()].engine)
-            preview_.previewPreset(curSound(), previewPending_);
+        preview_.previewPreset(curSound(), previewPending_);
         previewPending_ = -1;
     }
     if (const ToastMsg why = browser_.pump(now)) say(why);

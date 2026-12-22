@@ -156,7 +156,7 @@ PUNCH: One big gesture on the whole mix.
 WIDTH: The whole mix, from mono to extra wide.
 
 [SOUNDS]
-ENGINE: Shows one engine's sounds, or ALL. Turned left past ALL it shows KITS and ALTERNATES.
+ENGINE: Shows one engine's sounds, or ALL. If it has none for your ROLE, you see everything it has. Turned left past ALL it shows KITS and ALTERNATES.
 ROLE: Shows one kind of sound: kicks, basses, pads and so on. On a sampler lane it also reaches KITS and ALTERNATES.
 CATEGORY: Shows one folder of samples.
 LANE: The lane that gets the sound.
