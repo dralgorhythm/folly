@@ -37,6 +37,7 @@ extern Faults faults;
 struct Stats {
     long transfers = 0, sectorsWritten = 0, sectorsRead = 0, dirtyOverDma = 0, staleToCard = 0;
     long busyViolations = 0;       // a command sent while the card was programming
+    long jumps = 0;                // reads that do not go on where the last one ended: a real card takes longer over those
     long misaligned = 0;           // cache maintenance on an address that is not a line boundary: it would hit a neighbour
     long lateLandings = 0;         // a transfer that completed after the driver had given up on it
 };

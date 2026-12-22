@@ -304,6 +304,8 @@ def check_kits(kits, fw):
                 errs.append("%s: %s has no preset %r (it has %s)" % (st, eng, preset, ", ".join(e["presets"])))
             check_values(st, eng, snd.get("set"), e["params"], errs)
             check_values(st, "COLOUR", snd.get("colour"), fw["colour"], errs)
+            if not (snd.get("colour") or {}).get("LOUD"):
+                errs.append("%s: no COLOUR LOUD, so DRIVE would change how loud it is: run tools/engine_presets.py kits loud" % st)
             tune = tune_of(e, preset, snd.get("set") or {})
             if fw["roles"].get(snd.get("role"), (None, "free"))[1] != "free" and tune is not None and tune % 120:
                 errs.append("%s: TUNE %d is not a C (a multiple of 120): a %s sound plays the lane's notes TUNE - 600 tenths away, "
@@ -621,11 +623,11 @@ def kit_table(kits, fw):
             pnames = [p[0] for p in e["params"]]
             cnames = [p[0] for p in fw["colour"]]
             row = ["{%d, %d}" % (pnames.index(n), v) for n, v in (snd.get("set") or {}).items()]
-            row += ["{kSetColour + %d, %d}" % (cnames.index(n), v) for n, v in (snd.get("colour") or {}).items()]
+            row += ["{kSetColour + %d, %d}" % (cnames.index(n), v) for n, v in (snd.get("colour") or {}).items() if n != "LOUD"]   # (LOUD, which every sound has, sits in its row)
             if row:
                 sets.append(", ".join(row) + ",   // %s %s" % (k["name"], snd["sound"]))
-            sounds.append("{core::unit::%s, %s, Role::%s, %d, %d, %d},   // %s" % (
-                ENGINES[eng][1], cstr(preset), fw["roles"][snd["role"]][0], snd.get("voices", 1), nsets, len(row), k["name"]))
+            sounds.append("{core::unit::%s, %s, Role::%s, %d, %d, %d, %d},   // %s" % (
+                ENGINES[eng][1], cstr(preset), fw["roles"][snd["role"]][0], snd.get("voices", 1), nsets, len(row), (snd.get("colour") or {}).get("LOUD", 0), k["name"]))
             nsets += len(row)
         fx_rows, _ = fx_sets(k.get("fx", {}), fw)
         if fx_rows:

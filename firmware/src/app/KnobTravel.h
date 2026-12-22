@@ -4,6 +4,7 @@
 // is the value, so no saved sound changes. A learned controller travels as the hand does.
 // An amount mostly heard at one end travels by squares (core/ParamDef.h kLowFine, kHighFine; kLowCoarse by a gentler power): a layer's LEVEL did 21 dB in its first sixteenth and
 // under 1 dB in each of its last eight.
+// A knob whose value counts down (core::kDown) travels from its top to one over its bottom, which is OFF.
 #pragma once
 #include <math.h>
 
@@ -27,13 +28,14 @@ inline float travelRatio(const core::ParamDef& d) {
     if (d.lo > 0 && (float)d.hi < kTravelRatio * (float)d.lo) return (float)d.hi / (float)d.lo;
     return d.lo == 0 && d.show != core::Display::Ms ? kShortRatio : kTravelRatio;
 }
-inline bool travelsEvenly(const core::ParamDef& d) { return !byRatio(d) && !(d.flags & (core::kLowFine | core::kHighFine | core::kLowCoarse)); }
-// Where a value stands between others: OFF is the most open a kOffAtTop knob gets.
-inline int travelRank(const core::ParamDef& d, int hi, int v) { return d.flags & core::kOffAtTop && v <= 0 ? hi : v; }
+inline bool travelsEvenly(const core::ParamDef& d) { return !byRatio(d) && !(d.flags & core::kTravel); }
+// Where a value stands between others: OFF is the most open a kOffAtTop knob gets, and the cleanest a kDown one does.
+inline int travelRank(const core::ParamDef& d, int hi, int v) { return d.flags & (core::kOffAtTop | core::kDown) && v <= d.lo ? hi : v; }
 
 // `hi`: the knob's top now (a SAMPLE knob's is the last sample there is). 0..1 from lo to hi.
 inline float travelOf(const core::ParamDef& d, int hi, int v) {
     if (hi <= d.lo) return 0.0f;
+    if (d.flags & core::kDown) return v <= d.lo ? 0.0f : (float)(hi - v) / (float)(hi - d.lo - 1);
     if (d.flags & core::kOffAtTop) return v <= 0 ? 1.0f : v <= kDarkest ? 0.0f : logf((float)v / (float)kDarkest) / logf(travelRatio(d)) * kLastOpen;
     const float even = (float)(v - d.lo) / (float)(hi - d.lo);
     if (d.flags & core::kLowFine) return sqrtf(even < 0.0f ? 0.0f : even);
@@ -45,6 +47,7 @@ inline float travelOf(const core::ParamDef& d, int hi, int v) {
 }
 inline int travelAt(const core::ParamDef& d, int hi, float at) {
     at = at < 0.0f ? 0.0f : at > 1.0f ? 1.0f : at;
+    if (d.flags & core::kDown) return hi - (int)(at * (float)(hi - d.lo - 1) + 0.5f);
     if (d.flags & core::kOffAtTop) return at > kLastOpen + kSliver ? 0 : (int)((float)kDarkest * powf(travelRatio(d), at < kLastOpen ? at / kLastOpen : 1.0f) + 0.5f);
     if (d.flags & core::kLowFine) at *= at;
     else if (d.flags & core::kHighFine) at = 1.0f - (1.0f - at) * (1.0f - at);
@@ -59,6 +62,10 @@ inline int travelSeen(const core::ParamDef& d, int v) {
 }
 // A turn of a knob that does not travel evenly: at least one value a detent, however short the time.
 inline int travelStep(const core::ParamDef& d, int hi, int v, int detents) {
+    if (d.flags & core::kDown) {
+        const int n = (v <= d.lo ? hi : v) - detents * (1 + (hi - d.lo - 1) / kKnobTurn);
+        return n > hi ? hi : n <= d.lo ? d.lo + 1 : n;
+    }
     if (d.flags & core::kOffAtTop) return v > 0 && v <= kDarkest && detents < 0 ? v : travelAt(d, hi, travelOf(d, hi, v) + (float)detents / (float)kKnobTurn);
     const int to = travelAt(d, hi, travelOf(d, hi, v) + (float)detents / (float)kKnobTurn), least = v + detents;
     const int n = detents > 0 ? (to > least ? to : least) : (to < least ? to : least);

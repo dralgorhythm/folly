@@ -19,7 +19,7 @@ template <class Tag, int kRecords>
 class UndoJournal {
 public:
     static constexpr size_t kRunHead = 6;    // a run: where (4 bytes), how long (2 bytes), then its bytes
-    static constexpr size_t kGap = 8;        // equal bytes that end a run: fewer cost less inside it than a new head
+    static constexpr size_t kGap = 12;       // equal bytes that end a run: fewer cost less inside it than a new head, or than going to one more place under the hold
     static constexpr size_t kRunMax = 0xFFFF;
 
     struct Part {

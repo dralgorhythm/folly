@@ -13,6 +13,7 @@
 // on the bar and each pass of a loop draws different Mischief.
 #include "worlds/Fireflies.h"
 
+#include "core/Cold.h"
 #include "core/Id.h"
 #include "core/Random.h"
 #include "worlds/Q15Sine.h"
@@ -203,6 +204,32 @@ int ladderFlashes(const uint8_t* knobs, int i) {
 void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   // FirefliesFace.cpp
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                // FirefliesFace.cpp too (the WORLD page, U04)
 
+// What the hand steps through (World.h KnobStop).
+// COUPLING under the hand: too weak to pull below kPullsFrom, and past kAllLocked every swarm that will lock has, so both ends go four a click.
+constexpr int kPullsFrom = 16, kAllLocked = 88;
+int couplingStop(int v) {
+    if (v < kPullsFrom) return v / 4;
+    if (v < kAllLocked) return kPullsFrom / 4 + v - kPullsFrom;
+    return kPullsFrom / 4 + kAllLocked - kPullsFrom + (v - kAllLocked) / 4;
+}
+
+DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
+    static constexpr const char* kRateName[kRates] = {"2 BARS", "1 BAR", "1/2", "1/4", "1/4T", "1/8", "1/16"};
+    static constexpr const char* kLadderName[kLadders] = {"16 BARS", "8 BARS", "4 BARS", "2 BARS", "1 BAR"};
+    const uint8_t v = knobs[knob];
+    switch (knob) {
+        case kRate: { const int i = v * kRates / 128; return {(uint8_t)i, 0, kRateName[i]}; }
+        case kDetune: {
+            if (v < kDetuneCentre) return {v, (int16_t)(v - kDetuneCentre)};
+            if (v == kDetuneCentre) return {v, 0, "UNISON"};
+            const int i = (v - kDetuneCentre - 1) * kLadders / (127 - kDetuneCentre), at = i < kLadders ? i : kLadders - 1;
+            return {(uint8_t)(kDetuneCentre + 1 + at), 0, kLadderName[at]};
+        }
+        case kCount: return {(uint8_t)(count(v) - 1), (int16_t)count(v)};
+        default: return {(uint8_t)couplingStop(v), v};
+    }
+}
+
 const WorldDesc kDesc = {
     core::unit::Fireflies, "Fireflies",
     {{"RATE", 64}, {"DETUNE", 44}, {"COUPLING", 42}, {"COUNT", 127}},
@@ -212,6 +239,7 @@ const WorldDesc kDesc = {
     sizeof(State),
     reset, tick, draw, face,
     kPreset, kPresets,
+    Ear::Deaf, 0, stop,
 };
 
 const WorldPreset kPreset[kPresets] = {

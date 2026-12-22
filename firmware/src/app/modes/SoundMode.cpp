@@ -24,6 +24,13 @@ const char* (*gBankName)(int) = nullptr;
 }
 void setBankNames(const char* (*name)(int id)) { gBankName = name; }
 
+// The sampler's GRIT, as core::kDown on an engine's knob: fewer bits and a lower rate are more grit, so a turn right goes there.
+static bool countsDown(const ParamDef& p) { return p.unit == Unit::Bits || p.unit == Unit::Rate; }
+static float pageBar(const ParamDef& p, int v, int lo, int hi) {
+    if (hi <= lo) return 0.0f;
+    return (float)(countsDown(p) ? hi - v : v - lo) / (float)(hi - lo);
+}
+
 void formatDisplay(Text& out, const core::ParamDef& d, int v) {
     using core::Display;
     switch (d.show) {
@@ -65,6 +72,8 @@ void formatDisplay(Text& out, const core::ParamDef& d, int v) {
             break;
         case Display::CentiHz: out.fixed(v / 100.0, 2).add(" Hz"); break;
         case Display::HectoHz: if (v <= d.lo || v >= d.hi) out.add("OFF"); else out.fixed(v / 10.0, 1).add(" kHz"); break;
+        case Display::Bits: if (v <= d.lo || v >= d.hi) out.add("OFF"); else out.num(v).add(" bit"); break;
+        case Display::Crush: if (v <= 0) out.add("OFF"); else out.fixed(10.0 - v * 0.008, 1).add(" bit"); break;
         default: out.num(v); break;
     }
 }
@@ -209,7 +218,7 @@ bool SoundMode::describe(const Bind& bd, int, Cell& c) const {
             const int lo = p_.paramMin(page, arg), hi = p_.paramMax(page, arg);
             c.label.add(p.name);
             formatParam(c.value, page, arg, val, &lib);
-            c.bar = hi > lo ? (float)(val - lo) / (float)(hi - lo) : 0.0f;
+            c.bar = pageBar(p, val, lo, hi);
             c.dis = p.name[0] == '-' && p.name[1] == 0;
             if (c.dis) c.why = Toast::NotOnThisPage;
             c.lock = locked;
@@ -300,6 +309,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
             if (hi == lo || (p.name[0] == '-' && p.name[1] == 0)) return true;
             // fine-vs-coarse as the field table's BF_FINE: a list, a sample or a short range turns one step each way, else a detent each (stepClamp)
             const uint16_t flags = (p.list || p.unit == Unit::Sample || hi - lo <= 24) ? 0 : BF_FINE;
+            const int turn = countsDown(p) ? -d : d;
             const int pos = p_.lockPos();
             const bool lk = pos >= 0;
             const int key = p_.lockKeyFor(page, arg);
@@ -308,7 +318,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
                 if (!lockable || key < 0) { p_.say(Toast::NotLockable); return true; }
                 if (key < kLockColour && p_.songsEngine()) { p_.say(Toast::SongHasKit); return true; }
                 const int val = p_.shownValue(page, arg);
-                const int nv = stepClamp(val, d, lo, hi, flags, 1);
+                const int nv = stepClamp(val, turn, lo, hi, flags, 1);
                 bool ok;
                 {
                     const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
@@ -319,7 +329,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
             } else {
                 int16_t& v = p_.pageValue(page, arg);
                 const int before = v;
-                v = (int16_t)stepClamp(v, d, lo, hi, flags, 1);
+                v = (int16_t)stepClamp(v, turn, lo, hi, flags, 1);
                 p_.sampleKnobTurned(p_.curLaneIndex(), page, arg);
                 if (page == PG_LOOP && arg == LP_AUTO && v != before && v != AUTO_OFF)   // a search measures how alike the ends are: the fade made to use that
                     p_.pageValue(PG_LOOP, LP_CURVE) = CURVE_MATCH;
@@ -351,7 +361,7 @@ bool SoundMode::gap(const Bind& bd, float& g) const {
     if (isDescFace(page)) {
         DescKnob k;
         if (!descKnob(page, arg, k) || descHi(*k.def) <= k.def->lo) { g = 0.0f; return true; }
-        const int v = descShown(k), hi = descHi(*k.def), next = descTurn(*k.def, v, v < hi ? 1 : -1);   // (at the top: the stop below it)
+        const int v = descShown(k), hi = descHi(*k.def), up = descTurn(*k.def, v, 1), next = up != v ? up : descTurn(*k.def, v, -1);   // (at the end: the stop before it)
         g = fabsf(travelOf(*k.def, hi, next) - travelOf(*k.def, hi, v));
         return true;
     }
@@ -404,7 +414,7 @@ float SoundMode::bar(const Bind& bd) const {
             if (p.unit == Unit::MidiCh) return 0.0f;                                           // held in the lanes now (PROJECT), read-only here
             const int val = p_.shownValue(page, arg);
             const int lo = p_.paramMin(page, arg), hi = p_.paramMax(page, arg);
-            return hi > lo ? (float)(val - lo) / (float)(hi - lo) : 0.0f;
+            return pageBar(p, val, lo, hi);
         }
         default: return -1.0f;
     }

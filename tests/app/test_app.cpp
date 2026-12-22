@@ -1951,6 +1951,11 @@ static void testChordKeyboard() {
     r.key(Key::SongK);
     ok(pg.slots[1].degree == 0 && pg.slots[0].degree == 3, "UNDO takes back one chord");
     for (int i = 0; i < 4; ++i) { pg.slots[i].degree = 0; pg.slots[i].flags = 0; }
+    r.ui->keyDown(Key::Info); press({67}); lift(); r.ui->keyUp(Key::Info);
+    r.tp.pat = 1;
+    ok(r.ui->harmonySlot() == 0, "another Ground's chords are written from its first slot");
+    r.tp.pat = 0;
+    pg.slots[0].degree = pg.slots[1].degree = pg.slots[2].degree = pg.slots[3].degree = 0;
     r.key(Key::Play);
     const auto toBar = [&](int bar) { for (int b = 0; r.tp.gstep < bar * cap::kStepsPerBar + 1 && b < 20000; ++b) { r.run(1); r.ui->chordKeys(down); } };
     toBar(0);
@@ -1989,7 +1994,7 @@ static void testLearn() {
         ok(!memcmp(&p0, r.pj, sizeof(Project)), "learning it turns nothing");
         cc(r, 74, 0, 2);
         const KnobRef k = r.ui->controllers().at(0).knob;
-        KnobSpot s;
+        LearnedSpot s;
         ok(knobSpot(*r.pj, 0, k, s) && *(int16_t*)s.at == s.lo, "0 is the knob's bottom");
         cc(r, 74, 127, 2);
         ok(*(int16_t*)s.at == s.hi, "127 its top");
@@ -2034,7 +2039,7 @@ static void testLearn() {
         Rig r;
         r.fxDesk();
         for (int i = 0; i < 8 && !r.ui->controllers().count(); ++i) { learn(r, i); if (has(r.toast(), "NOW MOVE")) cc(r, 70, 0); }
-        KnobSpot s;
+        LearnedSpot s;
         ok(r.ui->controllers().count() == 1 && knobSpot(*r.pj, 0, r.ui->controllers().at(0).knob, s), "a desk knob learns");
         const int home = *(int16_t*)s.at;
         r.ui->keyDown(Key::StepK);
@@ -2054,6 +2059,21 @@ static void testLearn() {
         const Project p0 = *r.pj;
         cc(r, 71, 127); cc(r, 71, 3);
         ok(!memcmp(&p0, r.pj, sizeof(Project)), "another engine on the lane: the controller waits");
+    }
+    {   // PRISM's BITS and RATE: a controller turned up is dirtier, as the knob turned right is
+        Rig r;
+        r.pj->sounds[0].engine = core::unit::Prism;
+        app::makeSound(r.pj->sounds[0], core::unit::Prism, engines::paramsOf);
+        int n = 0, seen = 0;
+        const core::ParamDef* d = engines::paramsOf(core::unit::Prism, &n);
+        for (int i = 0; i < n; ++i) {
+            if (!(d[i].flags & core::kDown)) continue;
+            LearnedSpot s;
+            ok(knobSpot(*r.pj, 0, KnobRef{KnobRef::Value, 0, (uint8_t)i, core::unit::Prism}, s), std::string(d[i].name) + " can be learned");
+            ok(ccValue(s, 0) == d[i].hi && ccValue(s, 127) == d[i].lo + 1 && ccValue(s, 40) > ccValue(s, 90), std::string(d[i].name) + " runs down as the controller goes up");
+            ++seen;
+        }
+        ok(seen == 2, "BITS and RATE: " + std::to_string(seen));
     }
     {   // a sampler lane: every knob of its pages but the sample learns, goes from end to end, and the screen follows
         Rig r;
@@ -2117,7 +2137,7 @@ static void testLearn() {
                     cc(r, 30, 1); cc(r, 30, 127); cc(r, 30, 0);
                     const Project p1 = *r.pj;
                     int moved = 0;
-                    KnobSpot s;
+                    LearnedSpot s;
                     knobSpot(*r.pj, r.tp.pat, r.ui->controllers().at(0).knob, s);
                     const size_t at = (size_t)((uint8_t*)s.at - (uint8_t*)r.pj);
                     for (size_t b = 0; b < sizeof(Project); ++b) if (((const uint8_t*)&p0)[b] != ((const uint8_t*)&p1)[b] && (b < at || b >= at + (size_t)s.wide)) ++moved;
@@ -2139,8 +2159,15 @@ static void testLearn() {
         LearnedList back;
         back.parse(t);
         ok(back.count() == cap::kLearned && back.at(cap::kLearned - 1).knob == full.at(cap::kLearned - 1).knob, "all of it fits the file");
-        const KnobSpot bi{nullptr, 2, -1000, 1000}, uni{nullptr, 2, 0, 1000};
+        const LearnedSpot bi{{nullptr, 2, -1000, 1000}}, uni{{nullptr, 2, 0, 1000}};
         ok(ccValue(bi, 0) == -1000 && ccValue(bi, 64) == 0 && ccValue(bi, 127) == 1000 && ccValue(uni, 0) == 0 && ccValue(uni, 127) == 1000, "64 is a two-sided knob's middle");
+        static Project pj;
+        makeNewProject(pj);
+        WorldSetup& w = pj.grounds[0].worlds[0];
+        w.type = core::unit::Tombola;
+        LearnedSpot spin;
+        const auto at = [&](int v) { w.knobs[0] = (uint8_t)ccValue(spin, v); return (int)worlds::stopOf(*spin.world, w.knobs, 0).shows; };
+        ok(knobSpot(pj, 0, KnobRef{KnobRef::World, 0, 0, 0}, spin) && at(0) == -7 && at(64) == 0 && at(73) == 1 && at(82) == 2 && at(127) == 7, "a World's knob goes from setting to setting");
     }
 }
 
@@ -3683,6 +3710,22 @@ static void testSlices() {
         makeSound(bare, core::unit::Prism, engines::paramsOf);
         ok(so.engine == core::unit::Prism && so.trim < 0 && memcmp(so.params, bare.params, sizeof so.params) != 0, "and a new synth lane PRISM's start");
     }
+    {   // a hit or a note loaded where a break ran is played by the lane's steps
+        Rig r;
+        for (int i = 1; i < 5; ++i) { r.lib->items[i].cat = r.lib->items[1].cat; r.lib->items[i].role = i < 3 ? 0 : (uint8_t)Role::Chord; }
+        r.ui->layerDown(8);
+        r.ui->layerUp(8);
+        r.lane(8).smpParam(PG_SMP, 0) = 1;
+        r.lane(8).smpParam(PG_SLC, SLC_MODE) = SLICE_SYNC;
+        const auto on = [&] { r.sv.now += 5000; r.ui->tick(); r.turn(4, 1); return r.lane(8).smpParam(PG_SLC, SLC_MODE); };
+        ok(on() == SLICE_SYNC && r.lane(8).sample() == 2, "another break plays on in SYNC");
+        ok(on() == SLICE_OFF && r.lane(8).sample() == 3, "a stab over a break is no longer cut and run on its own clock");
+        r.key(Key::SongK);
+        ok(r.lane(8).sample() == 2 && r.lane(8).smpParam(PG_SLC, SLC_MODE) == SLICE_SYNC, "UNDO brings the break back as it ran");
+        on();
+        r.lane(8).smpParam(PG_SLC, SLC_MODE) = SLICE_SYNC;
+        ok(on() == SLICE_SYNC && r.lane(8).sample() == 4, "a stab the player runs in SYNC stays so from one to the next");
+    }
     {   // the table of maps
         Project* p = new Project;
         makeDefaultProject(*p);
@@ -5079,6 +5122,40 @@ static void testGlobalAndMod() {
     ok(r.ui->mode() == Mode::Sound && r.label(2) == "LFO DEST", "a sampler lane has MOD");
     r.turn(2, 8);
     ok(r.val(2) == "AMP", "its LFO stops at AMP: " + r.val(2));
+}
+
+// BITS and RATE say how much is lost: on every sound a turn right loses more, the bar grows with it, and the number is what is left
+static void testGritTurnsOneWay() {
+    struct Face { const char* who; UnitId engine; int page; };
+    const Face faces[] = {{"PRISM", core::unit::Prism, enginePage("GRIT")}, {"COLOUR+", core::unit::Drum, kFaceColourDeep}, {"SAMPLER", core::unit::Sampler, PG_GRIT}};
+    for (const Face& f : faces) {
+        Rig r;
+        makeSound(r.pj->sounds[r.ui->part()], f.engine, engines::paramsOf);
+        if (f.engine == core::unit::Sampler) defaultLanePages(reinterpret_cast<int16_t(*)[kParamsPerPage]>(r.pj->sounds[r.ui->part()].params));
+        r.page(f.page);
+        int seen = 0;
+        for (int i = 0; i < 8; ++i) {
+            const std::string name = r.label(i);
+            if (name != "BITS" && name != "RATE") continue;
+            ++seen;
+            const std::string who = std::string(f.who) + " " + name, rest = r.val(i);
+            ok(r.cell(i).bar == 0.0f, who + " rests at the left: " + rest);
+            r.turn(i, -3);
+            ok(r.val(i) == rest, who + " has nothing to its left: " + r.val(i));
+            float bar = 0.0f;
+            bool grows = true;
+            for (int k = 0; k < 400; ++k) { r.turn(i, 1); grows = grows && r.cell(i).bar >= bar; bar = r.cell(i).bar; }
+            ok(grows && bar == 1.0f, who + "'s bar fills to the right");
+            const std::string most = r.val(i);
+            ok(most != rest && most != "OFF", who + " is at its dirtiest there: " + most);
+            if (name == "BITS") ok(has(most, " bit") && atof(most.c_str()) <= 2.0, who + " counts the bits left: " + most);
+            r.turn(i, -1);
+            ok(r.cell(i).bar < 1.0f && atof(r.val(i).c_str()) != atof(most.c_str()), who + " comes back: " + r.val(i));
+            for (int k = 0; k < 400; ++k) r.turn(i, -1);
+            ok(r.val(i) == rest, who + " and is clean again: " + r.val(i));
+        }
+        ok(seen == 2, std::string(f.who) + " has both");
+    }
 }
 
 static void testExportScreen() {
@@ -7094,8 +7171,8 @@ static void testWorldPage() {
     ok(r.label(4) == "CYCLE" && r.label(5) == "MISCHIEF" && r.label(6) == "QUANTIZE" && r.label(7) == "CHANNEL", "the bottom row is CYCLE, MISCHIEF, QUANTIZE, CHANNEL (L5)");
     ok(r.val(7) == "FLY 2", "CHANNEL is the lane's, named by the world: " + r.val(7));
     Ground& g = r.pj->grounds[r.tp.pat];
-    const uint8_t rate0 = g.worlds[0].knobs[0];
-    r.turn(0, 3); ok(g.worlds[0].knobs[0] == rate0 + 3, "T1 turns the world's first knob in the Ground's setup");
+    const std::string rate0 = r.val(0);
+    r.turn(0, 1); ok(rate0 == "1/4" && r.val(0) == "1/4T", "T1 turns the world's first knob in the Ground's setup, a detent a setting, by its name: " + r.val(0));
     r.turn(4, 2); ok(g.worlds[0].cycle == 2 && r.val(4) == "2 BARS", "B1 sets CYCLE in bars: " + r.val(4));
     r.turn(4, -9); ok(g.worlds[0].cycle == 0 && r.val(4) == "OFF", "down to OFF");
     r.turn(6, 200); ok(g.worlds[0].quantize == 100, "QUANTIZE stops at 100");
@@ -7837,6 +7914,7 @@ static void testListenMarks() {
 }
 
 int main() {
+    testGritTurnsOneWay();
     testCardHomes();
     testListenMarks();
     shippedPresets();   // the library, as the card would give it

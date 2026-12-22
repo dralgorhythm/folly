@@ -38,8 +38,9 @@ constexpr int kTensionCorrPctMin = 50;
 constexpr int kReadingMovePctMin = 15;
 constexpr int kReadingBarsMax = 8;
 // Constellation: (1) at the lowest Energy (rank 0 only) every preset sounds at least once every 2 bars; (2) velocity is monotone in
-// brightness; (3) a shooting star is at most one hit a bar, never the loudest of its bar unless every other hit there is rank 3.
+// brightness; (3) at most one shooting star a bar; it crosses the eight channels in order, one hit each, at least kMinHitGap apart, never two on
+// one tick, every hit rank 1 and quieter than any star (so never the loudest of its bar). 2026-12-22: it was one hit on one channel at rank 3.
 constexpr int kRankZeroGapBarsMax = 2;
-constexpr int kMeteorHitsPerBarMax = 1;
+constexpr int kMeteorsPerBarMax = 1, kMeteorRank = 1;
 
 }   // namespace bounds

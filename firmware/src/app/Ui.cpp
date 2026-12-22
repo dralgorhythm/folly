@@ -12,6 +12,7 @@
 #include "app/Cards.h"
 #include "app/Fmt.h"
 #include "app/KitSwap.h"
+#include "app/LoopHeld.h"
 #include "app/Looper.h"
 #include "app/Performers.h"
 #include "app/Print.h"
@@ -1078,7 +1079,7 @@ void Ui::chordKey(int key) {
     }
     const int degree = key < kDegrees ? key : lastChord_;
     lastChord_ = (uint8_t)degree;
-    playChord(degree, false, false);
+    playChord(degree, false, false, true);
 }
 
 static const char* chordName(int degree) {
@@ -1086,7 +1087,7 @@ static const char* chordName(int degree) {
     return kNumerals[clampi(degree, 0, lim::kChordDegree.hi)];
 }
 // A chord of the key, from a lane key or a MIDI keyboard (app/ChordKeys.h). Playing, it lands: with REC, in the slot it replaces too.
-void Ui::playChord(int degree, bool borrow, bool again) {
+void Ui::playChord(int degree, bool borrow, bool again, bool stays) {
     Str<40> lab, name;
     name.add(chordName(degree));
     if (borrow) name.add(" BORROWED");
@@ -1102,7 +1103,7 @@ void Ui::playChord(int degree, bool borrow, bool again) {
     if (recHeld_) recUsed_ = true;
     const core::LandGrid grid = ps.shift && !again ? core::LandGrid::Step : core::LandGrid::Bar;
     const uint8_t a = (uint8_t)(degree | (borrow ? core::kChordTapBorrow : 0));
-    if (!post(core::Landing{core::LandKind::Chord, grid, a, 0, (uint16_t)(slot ? 1 : 0)})) { say(Toast::TooManyWaiting); return; }
+    if (!post(core::Landing{core::LandKind::Chord, grid, a, 0, (uint16_t)((slot ? core::kChordWrite : 0) | (stays ? core::kChordStays : 0))})) { say(Toast::TooManyWaiting); return; }
     if (again) return;
     const bool now = grid == core::LandGrid::Step;
     chordWait_ = barWait(now ? 0 : (uint16_t)(degree + 1));
@@ -1493,9 +1494,7 @@ void Ui::loadNow() {
     int missing = 0;
     if (i < 0) {                              // (the firmware's own: nothing can go wrong with it)
         leaveSong();
-        Str<40> lab;
-        lab.add("LOAD OF ").add(factoryProjectName(i + kFactoryProjects));
-        undo_.name(lab.c_str(), true, Undo::Kind::Song);
+        nameLoad(i, factoryProjectName(i + kFactoryProjects));
         card_.loadFactory(i + kFactoryProjects, pj_);
         undo_.beside.slot = i;
         loaded();
@@ -1510,17 +1509,26 @@ void Ui::loadNow() {
     }
     leaveSong();
     card_.takePeek(pj_);
-    Str<40> lab;
-    lab.add("LOAD OF SLOT ").num(i + 1);
-    undo_.name(lab.c_str(), true, Undo::Kind::Song);
+    nameLoad(i, nullptr);
     undo_.beside.slot = i;
     loaded();
-    const int reset = oldSoundsConverted();   // (a project from before N-C5: its CATHODE lanes play as PRISM's nearest)
-    if (card_.loadFellBack()) say(Toast::OlderSaveLoaded);   // (the latest save was damaged: the one before it)
+    saysLoaded(card_.loadFellBack(), missing, oldSoundsConverted());
+}
+// What UNDO calls a song load: the slot's number, or the name of one of the firmware's own (slot under 0).
+void Ui::nameLoad(int slot, const char* name) {
+    Str<40> lab;
+    if (slot < 0) lab.add("LOAD OF ").add(name);
+    else lab.add("LOAD OF SLOT ").num(slot + 1);
+    undo_.name(lab.c_str(), true, Undo::Kind::Song);
+}
+// What a load says, the worst first: the latest save was damaged and this is the one before it; samples it names are not on the card; a
+// project from before N-C5 had its CATHODE lanes turned to PRISM's nearest. The last is told second when one of the others came first.
+void Ui::saysLoaded(bool fellBack, int missing, int reset) {
+    if (fellBack) say(Toast::OlderSaveLoaded);
     else if (missing) say(Toast::SamplesMissing, missing);
     else if (reset) say(Toast::OldSoundsConverted, reset);
     else say(Toast::Loaded, pj_.name);
-    if (reset && (card_.loadFellBack() || missing)) toasts_.then({Toast::OldSoundsConverted, reset});   // (both are told)
+    if (reset && (fellBack || missing)) toasts_.then({Toast::OldSoundsConverted, reset});
 }
 
 // ---- a song chosen while another plays (app/SongSwap.h). Not while a take is being recorded or a song is made by playing it (those stop
@@ -1609,10 +1617,7 @@ void Ui::songLanded() {
     undo_.beside.ground = tp_.song.left;   // (the Ground the old song was left on goes back with it)
     undo_.settled();
     undo_.follows();   // (the landing is a gesture, and the rest of the song is in it)
-    Str<40> lab;
-    if (n.slot < 0) lab.add("LOAD OF ").add(pj_.name);
-    else lab.add("LOAD OF SLOT ").num(n.slot + 1);
-    undo_.name(lab.c_str(), true, Undo::Kind::Song);
+    nameLoad(n.slot, pj_.name);
     undo_.beside.slot = n.slot;
     songGesture_ = undo_.opened();
     songOtherOld_ = true;
@@ -1631,11 +1636,7 @@ void Ui::songLanded() {
     engine_.wavesChanged();
     card_.songLanded();
     if (ps.mode == Mode::ProjectM) setMode(Mode::Play);
-    if (n.fellBack) say(Toast::OlderSaveLoaded);
-    else if (n.missing) say(Toast::SamplesMissing, n.missing);
-    else if (n.reset) say(Toast::OldSoundsConverted, n.reset);
-    else say(Toast::Loaded, pj_.name);
-    if (n.reset && (n.fellBack || n.missing)) toasts_.then({Toast::OldSoundsConverted, n.reset});
+    saysLoaded(n.fellBack, n.missing, n.reset);
     dirty();
 }
 
@@ -2546,7 +2547,7 @@ bool Ui::movesBetweenSteps() const {
     if (m == Mode::World || m == Mode::Listen || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page() == kFaceColour)) return true;
     if (onSong() && songOn()) return true;                      // the light crossing the sheet
     if (m == Mode::Browse) return browseMode_.sounds() && (clock_.nowMs() - tp_.hitAtMs[sel()] < kPulseMs || clock_.nowMs() - browseMode_.heardAt() < kPulseMs);   // the ring round the sound on trial
-    if (m == Mode::Source) return lane().source == SRC_WORLD;   // the world's small face
+    if (m == Mode::Source) return true;   // the world that plays the lane, or the light going round its own stones
     if (m != Mode::Sound || (p != Place::Excite && p != Place::Body && p != Place::Colour)) return false;
     return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0;
 }
@@ -2707,14 +2708,22 @@ void Ui::tick() {
     }
 }
 
+// A loop's points are searched for the project's own knobs. What the song, a take or a pedal moves plays from where the knobs stand: a search takes
+// tens of ms and lands when it can, so a sweep would never end one, and the song would play another loop the second time round.
 void Ui::refreshLoops() {
     if ((int32_t)(clock_.nowMs() - loopKnobAt_) < 150) return;   // still turning
     for (int l = 0; l < kLanes; ++l) {   // (a sampler's pages are its sound's: one pass over the sounds)
             const audio::sounds::Pages* pg = audio::sounds::pagesOf(pj_.sounds[l]);
             const int smp = laneSample(l);
-            const int16_t* sm = pg[lanePageIndex(PG_SMP)];
-            const int16_t* lp = pg[lanePageIndex(PG_LOOP)];
-            if (!isSamplerPart(l) || smp < 0 || smp >= lib_.count || sm[3] != 2 || lp[LP_AUTO] == AUTO_OFF) continue;
+            int16_t sm[kParamsPerPage], lp[kParamsPerPage];
+            bool away;
+            {
+                const AudioHold hold(engine_);   // (the song moves them there)
+                away = loopHeld(pj_, tp_, l, tp_.temp.pedal || taking());
+                memcpy(sm, pg[lanePageIndex(PG_SMP)], sizeof(sm));
+                memcpy(lp, pg[lanePageIndex(PG_LOOP)], sizeof(lp));
+            }
+            if (away || !isSamplerPart(l) || smp < 0 || smp >= lib_.count || sm[3] != 2 || lp[LP_AUTO] == AUTO_OFF) continue;
             const SampleItem& it = lib_.items[smp];
             if (!it.data || it.length < 2) continue;   // not in memory yet: a later tick
             const LoopFit* had = findLoopFit(pj_, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp));

@@ -8,7 +8,6 @@
 
 #include <math.h>
 #include <new>
-#include <string.h>
 
 #include "audio/WaveBanks.h"
 #include "engines/EngineDsp.h"
@@ -1397,8 +1396,8 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"O2 LEVEL", -1000, 1000, 0, Display::Bipolar, 0, nullptr},                {"O2 SHAPE", -1000, 1000, 333, Display::Bipolar, 0, nullptr},
     {"O2 TUNE", -240, 240, 0, Display::Semis, 0, nullptr},                  {"SUB OCT", -1, 2, 0, Display::Plain, 0, nullptr},
     {"LOW CUT", 0, 2000, 0, Display::Hz, 0, nullptr},                   {"ATK CURVE", 0, 1, 0, Display::List, 0, kCurveNames},
-    {"LFO FREE", 0, 1, 0, Display::List, 0, kOffOn},                        {"BITS", 0, 16, 16, Display::Plain, 0, nullptr},
-    {"RATE", 0, 441, 441, Display::HectoHz, 0, nullptr},                     {"GRIT MIX", 0, 1000, 1000, Display::Permille, 0, nullptr},
+    {"LFO FREE", 0, 1, 0, Display::List, 0, kOffOn},                        {"BITS", 0, 16, 16, Display::Bits, core::kDown, nullptr},
+    {"RATE", 0, 441, 441, Display::HectoHz, core::kDown, nullptr},                     {"GRIT MIX", 0, 1000, 1000, Display::Permille, 0, nullptr},
     {"CLIP", 0, 1000, 0, Display::Permille, 0, nullptr},
     {"BANK", -1, 199, -1, Display::Bank, 0, nullptr},   // WAVETABLE's card bank (the catalogue id); -1: the built-in tables
     {"HI CUT", 0, 20000, 0, Display::Hz, kOffAtTop, nullptr},   // Hz; 0 off
@@ -1520,12 +1519,6 @@ const EngineDesc kDesc = {
      {"DECAY", kPerHit | kPerBar, {DECAY, kNoParam}, ListenLaw::Octaves, 3}},
     init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets),
 };
-
-const Preset* findPreset(const char* name) {
-    for (int i = 0; i < kPresetCount; ++i)
-        if (strcmp(kPresets[i].name, name) == 0) return &kPresets[i];
-    return nullptr;
-}
 
 }  // namespace prism
 }  // namespace engines

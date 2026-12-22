@@ -444,6 +444,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // DRIFT on a sampler lane (W18): each hit's own level, pitch, tone and start, by the lane's DRIFT knob (GRIT), from the dice an engine
     // lane's hit draws (EngineLanes::drift). At DRIFT 0 the hit is untouched and no draw is made.
     void driftHit(int part, SampleHit& h, core::Tick t);
+    void loopHit(int lane, const sounds::Pages* smp, SampleHit& h);   // the points of a hit that loops
+    struct LoopSeen { int16_t knob[6] = {}; bool any = false; uint64_t moved = 0; };   // count-ok: what a loop's points come from
+    LoopSeen loopSeen_[app::kLanes];   // by the lane's last hit that looped, and when they were last others
     uint32_t smpLive_ = 0;   // live sampler hits so far: a key or MIDI note has no tick, so this stands in for one
     struct BlockStamp { volatile uint32_t seq = 0, n = 0, cycle = 0, period = 0, frames = 0; };
     BlockStamp bc_;

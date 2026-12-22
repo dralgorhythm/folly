@@ -27,6 +27,9 @@ jump. Loading keeps the lane's own LEVEL and PAN.
 **Every preset has a place, dark to bright and short to long** (`tools/sound_places.py`, measured on its role's phrase): two bytes in the file and the index, so
 SOUNDS can order the shelf by ear. A sound the player saves takes the place of the one it was made from; one saved before places has none.
 
+**DRIVE keeps a sound's loudness** because every sound carries how loud it runs into it: COLOUR's LOUD, in dB under full scale, no knob of its own, measured
+by the same tool. 0 is not known (a song or a sound saved before 2026-12-22): one curve for all, as it played then.
+
 **A name promises nothing the sound does not keep.** 83 presets were renamed for that (`content/data/renames.json`; `prs.py check --renamed` holds it).
 
 `tools/make_sd_content.py <dir>` lays out the whole card. Kits are `content/kits/factory.json` (in the firmware) and `content/kits/card.json` (`tools/card_kits.py`); the

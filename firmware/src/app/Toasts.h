@@ -152,6 +152,7 @@
     X(OthersBack, "OTHER LANES BACK")                       \
     X(OthersAtBar, "BAR: OTHERS BACK")                      \
     X(StepsKeep, "# STEPS HOLD @")                          \
+    X(NoLaneDucks, "NO LANE DUCKS YET")                     \
     X(StepHeld, "STEP # HELD")                              \
     X(LockStep, "LOCK STEP #")                              \
     X(LockOff, "LOCK OFF")                                  \
@@ -282,6 +283,7 @@
     X(SourceMakesHits, "SOURCE MAKES THE HITS")             \
     X(NotThisLanesWorld, "NOT THIS LANE'S WORLD")           \
     X(WorldHearsNothing, "WORLD HEARS NO LANE")             \
+    X(OnlyOneSetting, "ONLY ONE SETTING HERE")              \
     X(LanePlaysName, "LANE # PLAYS @")                      \
     X(NotUsedByEngine, "NOT USED BY ENGINE")                \
     X(NoSampleToSlice, "NO SAMPLE TO SLICE")                \

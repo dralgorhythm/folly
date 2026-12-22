@@ -625,6 +625,14 @@ void readWorlds() {
     r.with("SHIFT", "UNDO");
     r.at("The four below are the same in all of them");
     r.turn("QUANTIZE", 1); r.press("OK"); r.is(!r.knob("QUANTIZE"), "while you choose"); r.turn("GRID", 1); r.press("OK");
+    r.at("Each click of a world's own knob");
+    r.press("OK"); r.turnTo("WORLD", "Loom"); r.press("OK");
+    r.turn("WEAVE", 20);
+    const std::string twill = r.says("WEAVE");
+    r.turn("WEAVE", -1); r.is(r.says("WEAVE") != twill, "each click is another setting");
+    r.turn("WEAVE", 1); r.is(!r.dim("REPEAT"), "REPEAT is there on a wide weave"); r.turn("REPEAT", 1);
+    r.turn("WEAVE", -20); r.is(r.says("WEAVE") == "PLAIN" && r.knob("REPEAT") && r.dim("REPEAT"), "and is dimmed on a plain one");
+    r.press("OK"); r.turn("WORLD", -worlds::count()); r.press("OK");
     r.at("With {{knob:WORLD/MISCHIEF}} at 0");
     r.turn("MISCHIEF", 1); r.is(w.mischief > 0, "a little of it"); r.turn("MISCHIEF", -1); r.is(w.mischief == 0, "and none");
     r.at("About Aftershock");
