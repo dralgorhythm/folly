@@ -21,7 +21,7 @@ const ViewRow kViews[] = {
     {Place::Fx, Key::ModK, "FX", Mode::Fx, true, true},
     {Place::Mix, Key::Mixer, "MIX", Mode::Mixer, true, true},
     {Place::File, Key::PartK, "SOUNDS", Mode::Browse, false, true},
-    {Place::Deck, Key::Glob, "DECK", Mode::Song, true, true},   // ROW, the song, is its only face until TABLE is built (design 13.1)
+    {Place::Deck, Key::Glob, "DECK", Mode::Song, true, true},   // TABLE (the hand), then the song (design 13.1, 13.2)
     {Place::Memory, Key::File, "PROJECTS", Mode::ProjectM, false, true},
     {Place::Info, Key::Info, "INFO", Mode::Info, true, true},   // face one HARMONY plays (T34)
     {Place::Rec, Key::Rec, "REC", Mode::Record, true, true},
@@ -37,6 +37,7 @@ constexpr Face kSampleBody[] = {{"FILTER", PG_SFLT}, {"AMP", PG_SAMP}};
 constexpr Face kSampleColour[] = {{"COLOUR", kFaceColour}, {"MOD", PG_MOD}, {"GRIT", PG_GRIT}};
 constexpr Face kWorld[] = {{"WORLD A", -1}, {"WORLD B", -1}};   // the two world slots (U04): the arrows show the other
 constexpr Face kFx[] = {{"DESK", -1}, {"SLOTS", -1}};      // FX (design 12.2): the desk to play, the SLOTS list to set up
+constexpr Face kDeck[] = {{"TABLE", -1}, {"SONG", -1}};   // DECK (design 13.1, 13.2): the table and the hand, then the song
 constexpr Face kInfo[] = {{"HARMONY", -1}, {"SETUP", -1}};   // INFO (H04a, T34): the harmony to play, then the setup list
 constexpr Face kStep[] = {{"STEPS", -1}, {"TRACKER", -1}, {"CHORD", -1}};
 constexpr Face kStepSampler[] = {{"STEPS", -1}, {"TRACKER", -1}, {"SAMPLES", -1}};
@@ -94,6 +95,7 @@ Faces facesFor(Place p, UnitId engine) {
         case Place::World: return table(kWorld);
         case Place::Fx: return table(kFx);
         case Place::Info: return table(kInfo);
+        case Place::Deck: return table(kDeck);
         default: return Faces{{{viewOf(p).name, -1}}, 1};
     }
 }
