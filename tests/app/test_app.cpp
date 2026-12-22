@@ -4439,6 +4439,14 @@ static void testGlobalAndMod() {
     r.key(Key::Play);
     ok(has(r.toast(), "WAITING FOR MIDI CLOCK"), "PLAY says what it waits for: " + r.toast());
     r.key(Key::Stop);
+    {   // the screen shows the clock's tempo; the song keeps its own (audit 1222, performance 2)
+        const int own = r.pj->bpm;
+        const auto shown = [&] { UiFrameState f; r.ui->settle(); r.ui->frame(f); return (int)f.tp.bpm; };
+        ok(shown() == own, "following, none heard yet: the song's tempo");
+        r.tp.extBpm = (uint16_t)(own + 24);
+        ok(shown() == own + 24 && r.pj->bpm == own, "the tempo shown is the clock's, the song's stays");
+        r.tp.extBpm = 0;
+    }
     r.tp.clockExt = 0;
     r.pj->clock = 0;
     {   // CLOCK is the project's: a preset, a kit, a changed engine and an undo leave it, and a save keeps it whatever plays on lane 1
