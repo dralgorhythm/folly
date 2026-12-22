@@ -260,12 +260,14 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
 
 // The still picture under an engine's scene (gfx/scenes), or null: another page, or none on the card.
 static const Backdrop* sceneBackdrop(const Ui& ui) {
-    if (ui.mode() != Mode::Sound || ui.page() < kFaceEngine) return nullptr;
+    if (ui.mode() != Mode::Sound) return nullptr;
     const core::UnitId engine = ui.project().sounds[ui.part()].engine;
+    if (engine == core::unit::Sampler && samplerScene(ui.page())) return views::backdropOf(engine);
+    if (ui.page() < kFaceEngine) return nullptr;
     int n = 0;
     const engines::PageDef* pages = enginePages(engine, &n);
     const int at = enginePageOf(ui.page());
-    return at < n && sceneOf(engine, pages[at]) ? views::backdropOf(engine) : nullptr;
+    return at < n && hasScene(engine, pages[at]) ? views::backdropOf(engine) : nullptr;
 }
 
 void drawScreen(Canvas& cv, const Ui& ui) {
