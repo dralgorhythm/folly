@@ -154,7 +154,7 @@ def main():
     total = 0
     for name, file, size in SPECS:
         ascent, descent, glyphs, bits = build(name, file, size)
-        total += len(bits) + len(glyphs) * 16   # sizeof(gfx::Glyph)
+        total += len(bits) + len(glyphs) * 10   # sizeof(gfx::Glyph)
         h.append(f"extern const Font {name};   // {file} {size} px")
         c.append(f"static const uint8_t {name}_bits[{max(1, len(bits))}] = {{")
         for i in range(0, len(bits), 32):
