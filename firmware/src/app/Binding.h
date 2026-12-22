@@ -111,6 +111,7 @@ struct BindDesc {
 };
 
 const BindDesc& bindDesc(BD bd);
+const char* energyName(int level);   // an EnergyLevel as the ENERGY knob says it
 int bindHi(const BindDesc& e, const BindCtx& x);   // the upper limit now
 void bindDescribe(const BindDesc& e, const BindCtx& x, Cell& c);
 void bindApply(const BindDesc& e, const BindCtx& x, int d);   // a turn of `d` detents (more or less: the sign is the direction)

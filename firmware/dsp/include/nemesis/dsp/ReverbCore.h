@@ -252,6 +252,20 @@ namespace nemesis::dsp
             setLineDelaySamples (line, ms * sampleRate_ * 0.001);
         }
 
+        // FIREFORK B16 (#297): the line delays set since move to their new lengths while the network sounds, one line at a time, its read
+        // faded from the old length to the new. Nothing per sample while no line moves. landLineDelays(): they jump, as upstream.
+        void glideLineDelays() noexcept
+        {
+            glide_ = canGlide_;
+            dirty_ = true;
+        }
+        void landLineDelays() noexcept
+        {
+            glide_ = false;
+            moving_ = -1;
+            dirty_ = true;
+        }
+
         // §0.2's RT60, in seconds, measured at the UNDAMPED (low) band — §2.3 sets the
         // per-line gain from the low-frequency RT60 and lets damping shorten the top.
         // `<= 0` freezes the network (g == 1, the lossless prototype).
@@ -337,6 +351,8 @@ namespace nemesis::dsp
                 chunkCountdown_ = kControlChunk;
                 if (dirty_)
                     resolveControls();
+                if (glide_) // FIREFORK B16
+                    glideChunk();
                 if (modActive_) // FIREFORK B11: hold the LFO amplitude at 1 (float rounding of cos grows it)
                     for (int i = 0; i < numLines_; ++i)
                     {
@@ -378,7 +394,7 @@ namespace nemesis::dsp
 
             // FIREFORK B13: the loop's constants read once (each store into the state arrays below would otherwise make the compiler
             // read them again per line); the same values in the same expressions.
-            const Real lfoCos = lfoCos_, lfoSin = lfoSin_, modDepth = modDepth_, maxLineDelay = maxLineDelay_, dampCoef = dampCoef_;
+            const Real lfoCos = lfoCos_, lfoSin = lfoSin_, modDepth = modDepth_, maxLineDelay = readMax_, dampCoef = dampCoef_;
             for (int i = 0; i < numLines_; ++i)
             {
                 Real d = lineDelay_[static_cast<std::size_t> (i)];
@@ -578,6 +594,18 @@ namespace nemesis::dsp
         int lineMask_ = 0;
         int writePos_ = 0;
         Real maxLineDelay_ = 0.0;
+
+        // FIREFORK B16: a moving line is read from a stand-in, in the part of its own ring older than any line reaches: glideChunk() writes
+        // the two faded reads there a chunk ahead, and lineDelay_ points there, so the per-sample loop runs as it is.
+        static constexpr int kFade = 256; // samples a line's fade takes (12 ms at the half rate)
+        static constexpr int kSwing = 2 * static_cast<int> (kMaxModDepthSamples) + 4; // what a modulated read can reach over
+        static constexpr int kStandIn = kSwing + 4; // its room at the old end of the ring
+        std::array<Real, kMaxLines> target_ {}; // the lengths a glide is heading to
+        std::array<Real, kMaxLines> gainTo_ {}; // and their loop gains, eased to
+        Real readMax_ = 0.0; // the longest delay readLine may be asked for
+        int moving_ = -1, next_ = 0, fadePos_ = 0, from_ = 0, to_ = 0;
+        bool glide_ = false, canGlide_ = false;
+        void glideChunk() noexcept;
 
         std::vector<Real> lineBuf_; // numLines_ × lineSize_, contiguous
         std::array<Real, kMaxLines> requestedDelay_ {};

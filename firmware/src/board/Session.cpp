@@ -141,12 +141,28 @@ const SessionRun kK7B[] = {
     {"full mix no gov", 520, 0, SessionScene::Stress, 0, LoadNone, 60, 4000, FxFull},
     {"demo full gov", 520, 0, SessionScene::DemoFull, 1, LoadNone, 60, 4000},
 };
+// K8 (/mnt/project-files/board/k8-run-sheet.md): what is staged and off by default, on in one build (crash guard, both recoveries, the song kept while it
+// plays) and proven by drills that only these runs start. The person first: they play, then pull the power. Then by itself, and last the two hours
+const SessionRun kK8[] = {
+    {"play by hand", 520, 0, SessionScene::Kept, 1, LoadByHand, 3600, 4000},
+    {"power pulls", 520, 0, SessionScene::Kept, 1, LoadByHand, 3600, 4000},
+    {"recovery drill", 520, 0, SessionScene::Demo, 1, LoadRecoveryDrill | LoadTour, 130, 4000},
+    {"crash drill", 520, 0, SessionScene::Kept, 1, LoadCrashDrill, 30, 4000},
+    {"demo full gov", 520, 0, SessionScene::DemoFull, 1, LoadNone, 60, 4000},
+    {"demo set gov", 520, 0, SessionScene::Demo, 1, LoadNone, 60, 4000},
+    {"voices gov", 520, 0, SessionScene::StressVoices, 1, LoadNone, 60, 4000},
+    {"presets dry", 520, 0, SessionScene::Presets, 1, LoadNone, 60, 4000},
+    {"presets full mix", 520, 0, SessionScene::Presets, 1, LoadNone, 60, 4000, FxFull},
+    {"views", 520, 0, SessionScene::Views, 1, LoadViews, 300, 4000},
+    {"worlds full mix", 520, 0, SessionScene::Worlds, 1, LoadWorlds, 300, 4000, FxFull},
+    {"two hours", 520, 0, SessionScene::Kept, 1, LoadLong, 7200, 4000},
+};
 struct Table { const char* id; const SessionRun* runs; int count; };
 #define DBOY_TABLE(id, t) {id, t, (int)(sizeof(t) / sizeof(t[0]))}
-const Table kTables[] = {DBOY_TABLE("K7B", kK7B), DBOY_TABLE("K7", kK7), DBOY_TABLE("K6B", kK6B), DBOY_TABLE("K6C", kK6C), DBOY_TABLE("K3B", kK3B), DBOY_TABLE("K6", kK6), DBOY_TABLE("K4", kK4), DBOY_TABLE("K5", kK5), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2B", kK2B), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1B", kK1B), DBOY_TABLE("K1", kK1),
+const Table kTables[] = {DBOY_TABLE("K8", kK8), DBOY_TABLE("K7B", kK7B), DBOY_TABLE("K7", kK7), DBOY_TABLE("K6B", kK6B), DBOY_TABLE("K6C", kK6C), DBOY_TABLE("K3B", kK3B), DBOY_TABLE("K6", kK6), DBOY_TABLE("K4", kK4), DBOY_TABLE("K5", kK5), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2B", kK2B), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1B", kK1B), DBOY_TABLE("K1", kK1),
                          DBOY_TABLE("K0", kK0)};   // longest id first: "K1B" starts with "K1"
 const Table* gTable = &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1];   // K0
-bool gPoweredOn = false, gAwaitPower = false;
+bool gPoweredOn = false, gAwaitPower = false, gAgain = false;
 
 // RTC backup registers: kept across a system reset while the board has power (VBAT or not), lost at power-off
 constexpr uint32_t kMagic = 0x4B30524Eu;   // "K0RN"
@@ -179,10 +195,10 @@ bool readRunFile(char* t, size_t cap) {   // NEMRUN.TXT: "K0" to start, "K0 next
         if (strncmp(t, tb.id, strlen(tb.id)) == 0) { gTable = &tb; return true; }
     return false;   // not a session this build knows
 }
-int nextFrom(const char* t) {
-    if (strstr(t, "done")) return gTable->count;
-    const char* p = strstr(t, "next=");
-    return p ? atoi(p + 5) : 0;
+void saySkipped(int run) {
+    char h[80];
+    const int n = snprintf(h, sizeof(h), "\r\n=== %s run %d/%d did not finish (hang or power cut): skipped\r\n", gTable->id, run + 1, gTable->count);
+    card.append("NEMDIAG.TXT", h, (size_t)n);
 }
 
 }  // namespace
@@ -198,6 +214,7 @@ void sessionEarly() {
 }
 
 const char* sessionId() { return gTable->id; }
+bool sessionAgain() { return gAgain; }
 bool sessionPoweredOn() { return gPoweredOn; }
 bool sessionAwaitingPower() { return gAwaitPower; }
 
@@ -214,12 +231,12 @@ const SessionRun* sessionBegin(int& index, int& count, bool& done) {
     }
     const int kRunCount = gTable->count;
     count = kRunCount;
-    index = nextFrom(t);
+    const RunPlan plan = planRun(t, gTable->runs, kRunCount, !gPoweredOn && crashDrilling());
+    index = plan.index;
+    gAgain = plan.again;
     if (index >= kRunCount) {
-        if (strstr(t, "running=")) {   // the last run did not finish
-            char h[80];
-            const int n = snprintf(h, sizeof(h), "\r\n=== %s run %d/%d did not finish (hang or power cut): skipped\r\n", gTable->id, kRunCount, kRunCount);
-            card.append("NEMDIAG.TXT", h, (size_t)n);
+        if (plan.skipped >= 0) {
+            saySkipped(plan.skipped);
             char d[16];
             const int dn = snprintf(d, sizeof(d), "%s done\r\n", gTable->id);
             card.rewriteIfPresent("NEMRUN.TXT", d, (size_t)dn);
@@ -243,12 +260,7 @@ const SessionRun* sessionBegin(int& index, int& count, bool& done) {
     }
     // A run that never finished (a hang, or power cut while it played) is logged and skipped: NEMRUN.TXT already names the next one
     // while this one plays, so a power cycle moves on instead of hanging in the same place again.
-    const char* running = strstr(t, "running=");
-    if (running) {
-        char h[80];
-        const int n = snprintf(h, sizeof(h), "\r\n=== %s run %d/%d did not finish (hang or power cut): skipped\r\n", gTable->id, atoi(running + 8) + 1, kRunCount);
-        card.append("NEMDIAG.TXT", h, (size_t)n);
-    }
+    if (plan.skipped >= 0) saySkipped(plan.skipped);
     char w[40];
     const int n = (r.load & LoadByHand)   // a person's run comes back after a power cut, until they end it: it is never skipped as a hang
                       ? snprintf(w, sizeof(w), "%s next=%d\r\n", gTable->id, index)

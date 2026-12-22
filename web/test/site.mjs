@@ -149,7 +149,7 @@ async function demoChecks() {
   ok(await ev(`(() => { const d = document.querySelector("#demo").getContext("2d").getImageData(0, 0, 480, 200).data, seen = new Set(); for (let i = 0; i < d.length; i += 400) seen.add(d[i] + "," + d[i + 1]); return seen.size > 5; })()`), "start: the title screen is drawn");
   const a = await frameCount(); await sleep(1000); const b = await frameCount();
   ok(b - a >= 5 && b - a <= 35, "start: the title screen runs at 30 frames a second at most: " + (b - a));
-  await ev(`document.querySelector("#scores").scrollIntoView({ behavior: "instant" }); 1`);
+  await ev(`document.querySelector("#status").scrollIntoView({ behavior: "instant" }); 1`);
   await sleep(400);
   const c = await frameCount(); await sleep(600); const d = await frameCount();
   ok(c === d, "start: the title screen stops when it is off-screen: " + (d - c));
@@ -158,9 +158,11 @@ async function demoChecks() {
   ok(await frameCount() > d, "start: and it starts again when it is back");
   await call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await goto("index.html");
-  await until(`+(document.querySelector("#demo").dataset.frames || 0) > 0`, 5000, "the still frame");
-  const e = await frameCount(); await sleep(600); const f = await frameCount();
-  ok(e === f && e <= 3, "start: reduced motion holds one still frame: " + e + " then " + f);
+  // the picture arrives when its file does. After it, a window resize may draw it again, the same; a running animation would draw 18 in this time
+  await until(`+(document.querySelector("#demo").dataset.lit || 0) === 8`, 9000, "the still picture");
+  const picture = () => ev(`document.querySelector("#demo").toDataURL()`);
+  const e = await frameCount(), before = await picture(); await sleep(600); const f = await frameCount();
+  ok(f - e <= 1 && await picture() === before, "start: reduced motion holds one still picture: " + e + " frames then " + f);
   ok(await ev(`document.querySelector("#demo").dataset.lit`) === "8", "start: and that frame is the finished picture, the arch closed");
   ok(await ev(`getComputedStyle(document.querySelector(".scroll-text")).position === "static" && getComputedStyle(document.querySelector(".press")).animationName === "none"`), "start: reduced motion shows the scroller's words as plain text, and PRESS START does not blink");
   await call("Emulation.setEmulatedMedia", { features: [] });
@@ -171,30 +173,20 @@ async function startPage() {
   await goto("index.html");
   await common("start");
   await demoChecks();
-  ok(await ev(`document.querySelectorAll(".items .item").length`) >= 15, "start: the power-ups are there");
-  ok(await ev(`document.querySelectorAll(".map a").length`) === 10, "start: the stage select has its ten stages");
-  ok(await ev(`[...document.querySelectorAll(".map a")].every((a) => !!document.querySelector(a.getAttribute("href")))`), "start: every stage on the map exists");
-  ok(await ev(`document.querySelectorAll(".scores tbody tr").length`) === 10, "start: the hi-score table is there");
+  ok(await ev(`(() => { const a = [...document.querySelectorAll(".map a")]; return a.length === document.querySelectorAll(".tour").length && a.every((x) => !!document.querySelector(x.getAttribute("href"))); })()`), "start: the stage select and the stages match");
   const body = await ev("document.body.innerText");
-  for (const w of ["Seven parts", "slices", "Effects", "200 presets", "Beta 2", "New in Beta 2", "Tracker", "stems", "manual"]) ok(body.includes(w), "start: mentions " + w);
-  ok(await count(".soon") === 0, "start: nothing is labelled coming");
+  for (const w of ["Ten lanes", "worlds", "Starters", "stems", "manual", "test version"]) ok(body.toLowerCase().includes(w.toLowerCase()), "start: mentions " + w);
   ok(!/(cannot|can't|never|won't) (be )?(corrupt|damage|lose)/i.test(body), "start: makes no promise about cards");
   await shot("start_laptop");
   // the title screen is the board's start-up picture: the arch closes stone by stone, and every moon's steps are there
   await until(`+(document.querySelector("#demo").dataset.lit || 0) === 8`, 9000, "the arch to close");
   ok(await ev(`fetch("img/folly/splash.json").then((r) => r.json()).then((j) => Promise.all(j.phases.map((p) => new Promise((res) => { const i = new Image(); i.onload = () => res(i.width === j.w && i.height > j.h && p.steps.length === j.stones); i.onerror = () => res(false); i.src = p.src; })))).then((a) => a.length >= 2 && a.every(Boolean))`), "start: every moon's picture is there, with a step for each stone")
   ok(await ev(`(() => { const c = document.querySelector("#demo"); return c.getBoundingClientRect().width % c.width === 0 && c.getBoundingClientRect().height % c.height === 0; })()`), "start: the title screen is scaled by a whole number");
-  // the tour: real screens at their real size, every label on its frame, one note for each label, and a note lights its label under the pointer
+  // the stages: the manual's pictures (make_manual_page.py keeps them current), at their real size
   await ev(`document.querySelectorAll(".shot img").forEach((i) => (i.loading = "eager")); Promise.all([...document.querySelectorAll(".shot img")].map((i) => i.decode().catch(() => null))).then(() => 1)`);
   ok(await ev(`[...document.querySelectorAll(".shot img")].every((i) => i.naturalWidth === 960 && i.naturalHeight === 540)`), "start: the screens are the firmware's 960 x 540 frames");
-  ok(await count(".tour") === 10, "start: ten screens are shown");
-  ok(await ev(`[...document.querySelectorAll(".tour")].every((t) => t.querySelectorAll(".mark").length === t.querySelectorAll(".notes li").length && t.querySelectorAll(".mark").length >= 3)`), "start: each screen has its labels, one note for each");
-  ok(await ev(`[...document.querySelectorAll(".shot")].every((s) => { const i = s.querySelector("img").getBoundingClientRect(); return [...s.querySelectorAll(".mark")].every((m) => { const b = m.getBoundingClientRect(); return b.left >= i.left - 3 && b.right <= i.right + 3 && b.top >= i.top - 3 && b.bottom <= i.bottom + 3 && b.width > 8 && b.height > 8; }); })`), "start: every label is on its frame");
-  await ev(`document.querySelector(".tour .notes li:nth-child(2)").dataset.t = "note"; 1`);
-  await centre('[data-t="note"]').then(([x, y]) => call("Input.dispatchMouseEvent", { type: "mouseMoved", x, y }));
-  await until(`document.querySelector(".tour .mark:nth-of-type(2)").classList.contains("on")`, 2000, "a note to light its label");
   await shot("start_tour");
-  for (const [sel, name] of [["#stage-3", "start_stage3"], ["#stage-5", "start_stage5"], ["#scores", "start_scores"], ["#powerups", "start_powerups"], ["#status", "start_status"]]) {
+  for (const [sel, name] of [["#stage-1", "start_stage1"], ["#stage-4", "start_stage4"], ["#status", "start_status"]]) {
     await ev(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({ block: "start", behavior: "instant" }); 1`);
     await shot(name);
   }

@@ -97,7 +97,11 @@ static void showRecCapture(const BindCtx&, int v, Cell& c) { c.value.add(v ? "AU
 static void showRecThreshold(const BindCtx&, int v, Cell& c) { c.value.num(v).add(" dB"); }
 static void showRecChannel(const BindCtx&, int v, Cell& c) { c.value.add(kRecChannels[v]); }
 static void showRecMonitor(const BindCtx&, int v, Cell& c) { c.value.num(v * 100 / 127).ch('%'); }
-static void showEnergy(const BindCtx&, int v, Cell& c) { static const char* const kLevels[] = {"BREAK", "GROUND", "LIFT", "PEAK"}; c.value.add(kLevels[v]); }
+const char* energyName(int level) {
+    static const char* const kLevels[] = {"BREAK", "GROUND", "LIFT", "PEAK"};
+    return kLevels[level];
+}
+static void showEnergy(const BindCtx&, int v, Cell& c) { c.value.add(energyName(v)); }
 static void showTempRelease(const BindCtx&, int v, Cell& c) { c.value.add(v == TEMP_GLIDE ? "GLIDE" : "PUNCH"); }
 static void showTempLand(const BindCtx&, int v, Cell& c) { c.value.add(v == TEMP_LAND_BAR ? "BAR" : v == TEMP_LAND_BEAT ? "BEAT" : "16TH"); }
 static void showStack(const BindCtx&, int v, Cell& c) { static const char* const k[] = {"TRIAD", "SEVENTH", "NINTH"}; c.value.add(k[v]); }
@@ -238,6 +242,10 @@ void bindApply(const BindDesc& e, const BindCtx& x, int d) {
     if (!p) return;
     if (e.type == Fld::Bool) { store(e.type, p, d > 0 ? 1 : 0); return; }
     const int v = load(e.type, p);
+    if (e.id == BD::Note && x.pj.sounds[x.lane].engine != core::unit::Sampler && stepFollow(x.ln) == Follow::Free) {   // a FREE synth lane plays the scale: each click is its next note
+        store(e.type, p, nextInScale(x.pj, x.ln.root, v, signOf(d)));
+        return;
+    }
     store(e.type, p, stepClamp(v, d, e.lo, bindHi(e, x), e.flags, e.mul));
 }
 

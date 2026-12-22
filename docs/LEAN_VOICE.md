@@ -78,7 +78,7 @@ The largest single loads left are the reverb (about 11% in the fit, 15% on a typ
     tools/board_bench.py /tmp/all.json --lean on --voices 4 --hold 1.6       # about two hours
     tools/fit_lean_cost.py /tmp/all.json --table firmware/src/cost/LeanCostTable.h
 
-The ITCM list is `tools/board_profile.py` twice (notes held over the library, and `--play` for the drums and the sequencer) into `tools/gen_itcm.py --samples A --samples B`, then a rebuild.
+The ITCM list is `tools/gen_itcm.py`'s (its header says how), then a rebuild.
 
 `tools/board_script.py` has `lean on|off` (debug event 12) to change engine without a reflash, and `tools/board_bench.py --lean on|off` takes it. Since the board dropped the CATHODE engine `lean off` does nothing there, so these apply to a build that has both. The switch itself is one block of about 900%: measure a worst block on a build that boots on the engine in question.
 

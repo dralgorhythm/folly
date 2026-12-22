@@ -21,7 +21,7 @@ decision-relevant subset:
 
 | Region | Size | Reach / cost | Use it for |
 |---|---|---|---|
-| ITCM | 64 KB (default TCM_AXI_SHARED split) | CPU + MDMA only; 0 WS | hottest per-sample *code*, filled by `tools/gen_itcm.py` (budget 61,440 B). Regenerate the list from a **full-mix** board profile after an engine lands or leaves: single-kernel A/Bs fit the 32 KB I-cache and hide fetch cost |
+| ITCM | 64 KB (default TCM_AXI_SHARED split) | CPU + MDMA only; 0 WS | *code* that misses the 32 KB I-cache in a full mix (note starts, mode changes), picked by `tools/gen_itcm.py` within its budget. A hot loop gains nothing here (K0, K3B, K6C). Pick again after an engine lands or leaves |
 | DTCM | 128 KB | CPU + MDMA only; 0 WS; no D-cache | hot small *data*: FIR pools, PD sine table, voice state, the LCD strip (960×20 = 38.4 KB). **Never a DMA1/2/SDMMC2 target** |
 | AXI SRAM | 320 KB | cached; DMA1/2 + SDMMC2 IDMA reach it | `.data/.bss`, **the stack** (DTCM move staged as `DBOY_STACK_DTCM`, #68), I2S DMA block (MPU non-cacheable), FxSection (~65 KB), `frameArena` (`gfx::kFrameArenaBytes` 48 KB; busiest frame 33.5 KB, held by the screen tests). ~69% used (2026-12-21) |
 | SRAM1/2 (D2), SRAM4 (D3) | 16+16 KB, 16 KB | SRAM4 is the only RAM BDMA reaches; both MPU non-cacheable | the debug mailbox (19.8 KB, `.RAM_D2`, clocked and cleared by `debugHookEarly`); I2C scratch in `.RAM_D3` |
@@ -53,7 +53,7 @@ decision-relevant subset:
   and slowed the old path 2-14% on M7 code only.
 - **Memory ledger** (`docs/LEDGER.md`): budget per owner per region from the ARM `.map`.
   Floors (RAM_D1 24 KB, DTCM 8 KB, flash 100 KB, SDRAM heap 256 KB) are ratchets until met.
-  ITCM has no free-bytes floor: it is filled to `gen_itcm.py`'s budget by design; its gate is
+  ITCM has no free-bytes floor: what `gen_itcm.py`'s budget leaves free is to be spent on purpose; its gate is
   that the list fits and that the hot code stays in it (`tools/itcm_cover.py`: HOT_FIRST bytes placed,
   a LEDGER line, 512 B under fails: a renamed function leaves the voice in flash with every count
   unchanged), plus the
@@ -103,8 +103,7 @@ Code the audio ISR runs (engines, worlds, COLOUR, effects, the sequencer's step,
    region-0 (#80). Staged, awaiting a board A/B (`docs/BOARD_TESTING.md`): stack → DTCM, NVIC
    audio alone, SD 24 MHz, codec MCLK-first. Unmeasured on the board: CPU headroom with the lean
    voice, so take a DWT baseline before any cut.
-1. **Placement** — hottest functions to ITCM, their tables/state to DTCM
-   (`tools/gen_itcm.py` fed by `tools/board_profile.py` samples; P4 in `docs/DSP_REVIEW.md`).
+1. **Placement** — tables and state to DTCM; code that misses the I-cache to ITCM (`tools/gen_itcm.py`).
 2. **Keep SDRAM out of the per-sample loop** — stage each sampler voice's next-block span into
    DTCM at block start (MDMA only if the copy profiles hot); split engine heap and sample pool
    across SDRAM bank quadrants.
