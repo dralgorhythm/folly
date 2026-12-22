@@ -41,6 +41,10 @@ constexpr int kCapAlpha = 200, kCapShadow = 70, kCapEdgeAlpha = 40, kCapLitAlpha
 int capX(int i);   // the left edge of knob capsule i (0-3 above, 4-7 below)
 void capsule(Canvas& cv, int x, int y, int w, int h, uint32_t lit = 0, int r = kCapR);   // `lit`: a colour, 0 none
 
+// The one mark of a thing asked for that has not happened yet (a mute, a card, a chord, a Ground): an amber outline round it, pulsing on the beat
+// until it lands. Amber means nothing else on a page.
+inline void waitMark(Canvas& cv, const WaitingView& w, int x, int y, int wd, int h, int r) { cv.stroke(x, y, wd, h, 2, kAmber, false, w.beat ? 255 : 90, r); }
+
 struct StepView {
     StepCore c;
     bool on, eu, ov;    // it plays (rhythm and tap together), the rhythm has a hit here, the tap flag is set
@@ -92,7 +96,7 @@ void drawListen(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawSource(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawRow(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawDeck(Canvas&, const Ui&, const UiFrameState&, uint32_t);
-void drawHand(Canvas&, const Ui&, uint32_t);
+void drawHand(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 
 }  // namespace gfx::page
 

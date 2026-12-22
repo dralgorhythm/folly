@@ -56,6 +56,7 @@ constexpr int kWarm = 64, kRuns = 256;     // blocks before counting (lines fill
 float inL[kBlock], inR[kBlock], outL[kBlock], outR[kBlock];
 
 fx::FxReverb reverb;
+int reverbTurn = 0;
 fx::FxDelay delay;
 fx::FxChorus chorus;
 fx::FxComp comp;
@@ -614,6 +615,10 @@ struct Kernel {
 const Kernel kKernels[] = {
     {"fx.reverb", [] { reverb.prepare(kRate); reverb.set(0.7f, 2.5f, 6000, 20, 1, 0.3f, 120, 0.5f); },
      [] { reverb.process(inL, outL, outR, kBlock); /* its bus is mono: L + R */ }},
+    // SIZE turned without a pause (#297): a line is always on its way, so this is the most the default reverb can cost
+    {"fx.reverb.size", [] { reverb.prepare(kRate); reverb.set(0.7f, 2.5f, 6000, 20, 1, 0.3f, 120, 0.5f); reverbTurn = 0; },
+     [] { if (reverbTurn++ % 32 == 0) reverb.set(reverbTurn % 64 < 32 ? 0.2f : 0.9f, 2.5f, 6000, 20, 1, 0.3f, 120, 0.5f);
+          reverb.process(inL, outL, outR, kBlock); }},
     // DUCK: the envelope with a start in every block (its dearest case) and one ducked fader (each ducked part costs that loop again)
     {"fx.duck", [] { duck.prepare(kRate); },
      [] { duck.hit(3); duck.render(outL, 0, kBlock); duck.endCall(); for (int i = 0; i < kBlock; ++i) outR[i] += inL[i] * (1.0f - 0.8f * outL[i]); }},
