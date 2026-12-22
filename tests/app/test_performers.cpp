@@ -423,14 +423,47 @@ Kit kitOfRow(int row) {
     return k;
 }
 
-// Random sets: cards, TEMP, both, and both with kits, with saves and loads all along. At the end every card is lifted by hand and TEMP let go.
+// A song for the random sets: two parts, and on random steps of them knob moves, mutes and cards.
+template <class Rnd>
+void songOf(Project& pj, const std::vector<const CardDef*>& cards, Rnd&& rnd) {
+    while (pj.rowLen) rowSlotRemove(pj, 0);
+    pj.moves = MoveList{};
+    for (int g = 0; g < 2; ++g) { pj.grounds[g].bars = 1; rowSlotInsert(pj, g, g); }
+    for (int i = 0; i < 12; ++i) {   // each knob goes somewhere in one move or two
+        const int l = rnd(kLanes), w = rnd(cap::kWorldSlots);
+        const core::UnitId world = pj.grounds[0].worlds[w].type;
+        SongKnob k{core::unit::Colour, MoveKind::Colour, (uint8_t)rnd(cap::kColourParams), (uint8_t)l};
+        if (i % 4 == 1) k = SongKnob{pj.sounds[l].engine, MoveKind::Sound, (uint8_t)(1 + rnd(12)), (uint8_t)l};
+        else if (i % 4 == 2 && world != core::kNoUnit) k = SongKnob{world, MoveKind::World, (uint8_t)rnd(cap::kWorldKnobs), (uint8_t)w};
+        else if (i == 3) k = SongKnob{core::kNoUnit, MoveKind::Energy, 0, 0};
+        const KnobRange to = knobRange(k, engines::paramsOf);
+        if (!to.known || !knobSpot(pj, k, 0).at) continue;
+        for (int m = 0; m < 2; ++m) moveSet(pj.moves, moveOf(rnd(2), (uint32_t)rnd(cap::kStepsPerBar), k, to.lo + rnd(to.hi - to.lo + 1)));
+    }
+    for (int i = 0; i < 6; ++i) {
+        const int slot = rnd(2);
+        core::Landing l{core::LandKind::MuteSet, core::LandGrid::Step, 0, (uint8_t)rnd(kLanes), (uint16_t)rnd(2)};
+        if (i % 2) l = core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, cards[(size_t)rnd((int)cards.size())]->id};
+        rowEventAdd(pj, slot, (uint32_t)rnd(cap::kStepsPerBar), l);
+    }
+}
+bool mutes(const CardDef& d) {
+    for (int f = 0; f < d.nFx; ++f) if (d.fx(f).what == CardDo::Mute) return true;
+    return false;
+}
+
+// Random sets: cards, TEMP, both, both with kits, and the same over a song that moves knobs, mutes and lands cards itself, with saves and loads all along. At the end every card is lifted by hand and TEMP let go.
 void randomSets() {
-    const auto cards = tableCards();
-    for (int kind = 0; kind < 4; ++kind) for (uint32_t n = 0; n < 40; ++n) {
+    const auto all = tableCards();
+    std::vector<const CardDef*> still;
+    for (const CardDef* d : all) if (!mutes(*d)) still.push_back(d);
+    int turnedSongs = 0, turnedOwn = 0;
+    for (int kind = 0; kind < 6; ++kind) for (uint32_t n = 0; n < 40; ++n) {
         uint32_t x = n * 7919u + (uint32_t)kind * 104729u + 1;
         auto rnd = [&](int m) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; return (int)(x % (uint32_t)m); };
-        const bool temps = kind != 0, hands = kind != 1, kits = kind == 3;
-        static const char* const kKinds[] = {"cards", "TEMP", "cards and TEMP", "cards, TEMP and kits"};
+        const bool temps = kind != 0, hands = kind != 1, kits = kind == 3 || kind == 5, rows = kind >= 4;
+        const auto& cards = rows ? still : all;
+        static const char* const kKinds[] = {"cards", "TEMP", "cards and TEMP", "cards, TEMP and kits", "a song, cards and TEMP", "a song, cards, TEMP and kits"};
         const std::string who = std::string(kKinds[kind]) + ", seed " + std::to_string(n);
         Rig r;
         makeFactoryProject(1, *r.pj);
@@ -439,17 +472,43 @@ void randomSets() {
         deal(r, 0);
         for (int i = 0; i < 10; ++i) r.pj->hand[i] = cards[(size_t)rnd((int)cards.size())]->id;
         r.pj->tempRelease = (uint8_t)rnd(2);
+        if (rows) songOf(*r.pj, cards, rnd);
         projects(r, 0);
         save(r);
         const auto song = inSlot(r, 0);
+        const auto play = [&] {
+            if (rows) { key(r, Key::Glob); if (r.ui->mode() != Mode::Song || r.ui->face() == 0) key(r, Key::Right); while (r.ui->rowCursor()) key(r, Key::Up); }
+            key(r, Key::Play);
+        };
         r.ui->undoing().start();   // (the songs were written here, not played)
         Kit staged{};
         r.tp.kit.staged = &staged;
         run(r, 1);
-        key(r, Key::Play);
+        play();
         bool held = false;
         for (int s = 0; s < 50; ++s) {
             const int what = rnd(8);
+            if (rows && !r.tp.playing) play();
+            if (rows && !held && r.tp.songPlaying && !rnd(3)) {   // a turn of COLOUR: of a knob the song holds it is the song's, till STOP; of any other, the player's own
+                r.ui->layerDown(rnd(kLanes));
+                key(r, Key::Lane);
+                key(r, viewOf(Place::Colour).key);
+                const auto was = copyOf(*r.pj);
+                r.ui->turn(rnd(8), rnd(2) ? 3 : -3);
+                for (int l = 0; l < kLanes; ++l) for (int i = 0; i < cap::kColourParams; ++i) {
+                    int16_t& now = r.pj->sounds[l].colour[i];
+                    if (now == was->sounds[l].colour[i]) continue;
+                    bool songs = false;
+                    for (int k = 0; k < r.tp.knobs.n; ++k) songs = songs || r.tp.knobs.k[k].off == (uint32_t)((uint8_t*)&now - (uint8_t*)r.pj);
+                    if (songs) ++turnedSongs;
+                    else {   // (under a card, no further than its range)
+                        const core::ParamDef& d = engines::colour::kParamDefs[i];
+                        int16_t& own = song->sounds[l].colour[i];
+                        own = (int16_t)clampi(own + now - was->sounds[l].colour[i], d.lo, d.hi);
+                        ++turnedOwn;
+                    }
+                }
+            }
             if (what == 0) {
                 projects(r, 0);
                 save(r);
@@ -464,7 +523,7 @@ void randomSets() {
                 undo(r);
                 ok(differs(r.ui->clean(), *song).empty(), who + ": back after " + std::to_string(s) + " moves:" + differs(r.ui->clean(), *song));
                 key(r, Key::Lane);
-                key(r, Key::Play);
+                play();
             } else if (hands && (!temps || what < 4)) {
                 if (rnd(2)) r.ui->keyDown(Key::Shift);
                 hand(r, rnd(10));
@@ -515,6 +574,7 @@ void randomSets() {
         }
         ok(!r.tp.cards.any() && differs(*r.pj, *song).empty(), who + ": and in memory once every card is lifted by hand:" + differs(*r.pj, *song));
     }
+    ok(turnedSongs > 20 && turnedOwn > 20, "turns of the song's knobs and of others: " + std::to_string(turnedSongs) + ", " + std::to_string(turnedOwn));
 }
 
 // A minted card is the gesture again (design 13.3): landed on the song at home it plays what TEMP was playing when it was minted, on every

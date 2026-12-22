@@ -51,6 +51,10 @@ inline void putAt(void* at, int wide, int v) {
     if (wide == 2) *(int16_t*)at = (int16_t)v;
     else *(uint8_t*)at = (uint8_t)v;
 }
+// What a held knob is without the song: its home, and what the cards add there.
+inline int atHome(Project& pj, const HeldKnob& h, const CardTable& cards) {
+    return clampTo(h.home + (cards.any() ? cards.added(pj, heldAt(pj, h)) : 0), h.lo, h.hi);
+}
 constexpr bool ofGround(MoveKind k) { return k == MoveKind::World || k == MoveKind::Energy; }
 
 // Every held value home in `pj`, a copy or the project itself, TEMP home already; the cards go home with it. A value someone else wrote stays.
@@ -181,7 +185,7 @@ class SongKnobs {
             const int add = cards_.any() ? cards_.added(pj_, at) : 0;
             if (valueAt(at, h.wide) != h.last) { drop(i--); continue; }
             h.from = (int16_t)(h.last - add);   // (nothing glides till the next line)
-            putAt(at, h.wide, h.to = (int16_t)clampTo(h.home + add, h.lo, h.hi));
+            putAt(at, h.wide, h.to = (int16_t)atHome(pj_, h, cards_));
         }
     }
     DBOY_COLD void back() {

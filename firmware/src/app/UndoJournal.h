@@ -97,6 +97,9 @@ public:
         }
         return any;
     }
+    // The same for a value that someone holds away from where it belongs: `b` is what the bytes [from, to), all of one part, are to be taken for.
+    bool sameAs(const uint8_t* b, size_t from, size_t to) const { return !memcmp(b, shadow_ + from, to - from); }
+    bool takeAs(const uint8_t* b, size_t from, size_t to, const Tag& tag) { return takeIn(b - from, from, to, tag); }
     void close() { open_ = lost_ = false; }
 
     // The last gesture's bytes go back (redo: come again). The caller has taken everything first, so the parts and the shadow are the same.

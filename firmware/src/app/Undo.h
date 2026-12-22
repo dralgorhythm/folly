@@ -321,26 +321,33 @@ private:
         at_ = kDone;
         if (stamp() == seenAt_) wide_ = lateLook_ = false;
     }
-    void take(size_t from, size_t to, bool rest) {   // but the knobs the song holds: they go home by themselves, and what UNDO knows is home
+    // A knob the song holds is compared as the project has it: its home, with what the cards add there. So a card that lands on it is in the card's gesture.
+    void take(size_t from, size_t to, bool rest) {
         const KnobLog& log = tp_.knobs;
         for (int i = 0; i < log.n; ++i) {
             const HeldKnob h = log.k[i];
-            if (h.off + h.wide <= from || h.off >= to || valueAt(heldAt(pj_, h), h.wide) != h.last) continue;
+            const size_t end = h.off + h.wide;
+            if (end <= from || h.off >= to || valueAt(heldAt(pj_, h), h.wide) != h.last) continue;
             if (h.off > from) take(from, h.off, rest);
-            if (h.off + h.wide < to) take(h.off + h.wide, to, rest);
+            alignas(int16_t) uint8_t own[sizeof(int16_t)];
+            putAt(own, h.wide, atHome(pj_, h, tp_.cards));
+            const size_t a = h.off > from ? h.off : from, b = end < to ? end : to;
+            compare(a, b, rest, own + (a - h.off));
+            if (end < to) take(end, to, rest);
             return;
         }
-        compare(from, to, rest);
+        compare(from, to, rest, nullptr);
     }
-    void compare(size_t from, size_t to, bool rest) {
+    void compare(size_t from, size_t to, bool rest, const uint8_t* as) {   // `as`: what the bytes are to be taken for (null: what they are)
         if (!own_ && !j_.open()) {   // it follows from the last gesture: it goes back with that one
-            if (j_.same(from, to)) return;
-            if (!j_.reopen()) { j_.absorb(from, to); return; }
-            j_.take(from, to, tag_);
+            if (as ? j_.sameAs(as, from, to) : j_.same(from, to)) return;
+            if (!j_.reopen()) { if (!as) j_.absorb(from, to); return; }
+            if (as) j_.takeAs(as, from, to, tag_);
+            else j_.take(from, to, tag_);
             j_.close();
             return;
         }
-        if (j_.take(from, to, tag_) && rest && lateLook_) ++late_;
+        if ((as ? j_.takeAs(as, from, to, tag_) : j_.take(from, to, tag_)) && rest && lateLook_) ++late_;
     }
 
     void spend(int slot) {   // the deletes from `slot` (-1: every one) can no longer be taken back
