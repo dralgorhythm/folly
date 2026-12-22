@@ -1533,10 +1533,11 @@ void Ui::songTick() {
     if (s.settled != s.landed) {   // it landed: the rest of it, a piece a hold, before anything can queue a Ground or play the row
         for (int i = 0; i < songswap::kRestPieces; ++i) {
             const AudioHold hold(engine_);
-            songswap::rest(pj_, *s.other, i);
+            songswap::rest(pj_, *s.other, i, s.ground < kGrounds ? s.ground : 0);
         }
         s.settled = s.landed;
-        songLanded();
+        if (n.back) songBack(n);
+        else songLanded();
         return;
     }
     if (!n.on) return;
@@ -1548,6 +1549,13 @@ void Ui::songTick() {
         }
         n.on = false;
         card_.songWaits(nullptr);
+        if (n.back) {   // (the journal has it: as UNDO does stopped)
+            const bool again = n.back == kSongRedo;
+            undo_.songTurns(false);
+            n = NextSong();
+            undoNow(again);
+            return;
+        }
         slot_ = n.slot;
         loadNow();
         return;
@@ -1560,6 +1568,7 @@ void Ui::songTick() {
     undo_.lands(lab.c_str(), true);
     {
         const AudioHold hold(engine_);
+        s.ground = 0;
         s.posted = (uint8_t)(s.posted + 1);
         tp_.rowNext = RowNext::Loop;
         tp_.rowNextAt = (uint8_t)kGrounds;   // (no Ground of this project: the first of the other one, which the landing brings)
@@ -1569,12 +1578,16 @@ void Ui::songTick() {
 void Ui::songLanded() {
     const NextSong n = nextSong_;
     nextSong_ = NextSong();
+    undo_.beside.ground = tp_.song.left;   // (the Ground the old song was left on goes back with it)
+    undo_.settled();
     undo_.follows();   // (the landing is a gesture, and the rest of the song is in it)
     Str<40> lab;
     if (n.slot < 0) lab.add("LOAD OF ").add(pj_.name);
     else lab.add("LOAD OF SLOT ").num(n.slot + 1);
     undo_.name(lab.c_str(), true, Undo::Kind::Song);
     undo_.beside.slot = n.slot;
+    songGesture_ = undo_.opened();
+    songOtherOld_ = true;
     morph_.clear();
     takeKept_ = takeLost_ = takeSlots_ = 0;
     keysRec_ = 0;
@@ -1595,6 +1608,36 @@ void Ui::songLanded() {
     else if (n.reset) say(Toast::OldSoundsConverted, n.reset);
     else say(Toast::Loaded, pj_.name);
     if (n.reset && (n.fellBack || n.missing)) toasts_.then({Toast::OldSoundsConverted, n.reset});
+    dirty();
+}
+
+// UNDO or REDO of a change of song while the music plays, when the second project still holds the other song: no question and no stop.
+bool Ui::songBacks(const Undo::Tag& t, bool again) const {
+    return loadsPlaying() && t.kind == Undo::Kind::Song && songGesture_ && t.opened == songGesture_ && songOtherOld_ == !again && !nextSong_.on &&
+           !tp_.song.waits() && tp_.song.settled == tp_.song.landed && !tp_.songKit.on;
+}
+void Ui::songBack(const NextSong& n) {
+    const bool again = n.back == kSongRedo;
+    nextSong_ = NextSong();
+    undo_.swapped();
+    const Undo::Tag* top = again ? undo_.next() : undo_.top();
+    const Undo::Tag t = top ? *top : Undo::Tag();
+    if (again) undo_.redo();
+    else undo_.undo();
+    songOtherOld_ = again;
+    morph_.clear();
+    keysRec_ = 0;
+    browser_.forget();
+    throwsOver();
+    exportSess_.setSong(pj_.rowLen ? kRowSong : 0);
+    ps.closeLock();
+    engine_.wavesChanged();
+    ensurePage();
+    fixPage();
+    if (undo_.beside.slot >= 0 && !cardSlots_.has((int)undo_.beside.slot)) undo_.beside.slot = kNoSlot;
+    undo_.settled();
+    card_.songLanded();
+    say(again ? Toast::Redone : Toast::Undone, t.name.c_str());
     dirty();
 }
 
@@ -1960,6 +2003,23 @@ void Ui::undoNow(bool again) {
     if (!top) { say(again ? Toast::NothingToRedo : Toast::NothingToUndo); return; }
     const Undo::Tag t = *top;
     const bool song = t.kind == Undo::Kind::Song;
+    if (song && songBacks(t, again)) {   // the other song is still beside this one: they change places on the bar line, playing
+        NextSong n;
+        n.on = n.posted = true;
+        n.back = again ? kSongRedo : kSongUndo;
+        nextSong_ = n;
+        undo_.songTurns(true);
+        {
+            const AudioHold hold(engine_);
+            tp_.song.ground = tp_.song.left;
+            tp_.song.posted = (uint8_t)(tp_.song.posted + 1);
+            tp_.rowNext = RowNext::Loop;
+            tp_.rowNextAt = (uint8_t)kGrounds;
+        }
+        say(Toast::SongNext, tp_.song.other->name);
+        dirty();
+        return;
+    }
     if (song && tp_.playing) {   // (as a load does, but nobody asked for a load: the music stops on the second press)
         if (!confirmed(Ask::Song, undo_.undos() * 2 + again, again ? Toast::RedoAgainStops : Toast::UndoAgainStops, t.name.c_str())) return;
         stop();
