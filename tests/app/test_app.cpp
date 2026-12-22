@@ -191,7 +191,7 @@ struct Rig {
     void mix() { if (ui->mode() != Mode::Mixer) key(Key::Mixer); }
     // MEMORY on a row (it opens on the song in memory). okLoad, undoes: the press and, where it asks because work would go, its second
     void memory(int slot = 0) { if (ui->mode() != Mode::ProjectM) key(Key::File); turn(4, slot - ui->slot()); }
-    void again(Key k, bool shift) { if (!ui->asking()) return; sv.now += 400; if (shift) shiftKey(k); else key(k); }
+    void again(Key k, bool shift) { if (!ui->asking()) return; sv.now += 160; if (shift) shiftKey(k); else key(k); }
     void okLoad() { const int s = ui->slot(); memory(s); key(Key::Ok); again(Key::Ok, false); memory(s); }
     void undoes() { key(Key::SongK); again(Key::SongK, false); }
     void saves() { shiftKey(Key::Ok); again(Key::Ok, true); }
@@ -1786,6 +1786,7 @@ static void testPhraseChords() {
     r.key(Key::Osc2);
     r.key(Key::Ok);
     ok(!memcmp(&pg, &was, sizeof pg), "a lane with no phrase: three bars leaves the chords");
+    if (r.ui->mode() != Mode::Source) r.key(Key::Osc2);
     r.turn(0, 5);
     ok(phraseAt(*r.pj, r.ui->lane().phrase) && !memcmp(&pg, &was, sizeof pg), "the phrase is on the lane, the Ground keeps its chords");
     r.key(Key::Ok);
@@ -6383,6 +6384,46 @@ static void testFrameShowsGestures() {
     }
 }
 
+// Three bars opens the lane picked where a page has no use of its own for it, and says so where there is nothing to pick or save (release review C5);
+// the double ring held + a lane key goes to that Ground from any page while one plays (C7)
+static void testThreeBarsAndGrounds() {
+    Rig r;
+    for (const Key page : {Key::Lane, Key::Mixer, Key::Amp, Key::Osc2}) {
+        r.home();
+        r.tap(3);
+        if (page != Key::Lane) r.key(page);
+        r.key(Key::Ok);
+        ok(r.ui->place() == Place::Excite && r.ui->sel() == 3, "three bars opens the sound of the lane picked");
+    }
+    r.key(Key::Ok);
+    ok(r.toast() == "NOTHING TO PICK HERE", "on the sound itself there is nothing to pick: " + r.toast());
+    r.shiftKey(Key::Ok);
+    ok(r.ui->mode() == Mode::Save, "nine dots + three bars on a sound page saves the sound");
+    r.key(Key::Lane);   // (not saved: back to the sound)
+    r.home();
+    r.shiftKey(Key::Ok);
+    ok(has(r.toast(), "NOTHING TO SAVE HERE"), "on HOME it says where songs are saved: " + r.toast());
+    r.step();
+    const uint8_t was = r.lane(3).st[r.ui->cursor()].c.flags;
+    r.shiftKey(Key::Ok);
+    ok(r.lane(3).st[r.ui->cursor()].c.flags == was, "on STEP it changes no step");
+
+    const auto ground = [&](int lane) { r.ui->keyDown(Key::Glob); r.ui->layerDown(lane); r.ui->layerUp(lane); r.ui->keyUp(Key::Glob); };
+    r.mix();
+    r.key(Key::Play);
+    ground(4);
+    ok(r.tp.nextPat == 4 && r.ui->mode() == Mode::Mixer && r.pj->rowLen == 0, "playing, the double ring + lane 5 goes to Ground 5 next, from MIX, and writes no song");
+    ground(r.tp.pat);
+    ok(r.tp.nextPat == -1, "... the Ground playing: it stays");
+    r.key(Key::Stop);
+    r.key(Key::Play);
+    r.tp.songPlaying = 1;
+    ground(4);
+    ok(r.tp.nextPat == -1 && r.toast() == "STOP FIRST", "the song playing: it says stop first");
+    r.tp.songPlaying = 0;
+    r.key(Key::Stop);
+}
+
 static void testPartClosesLock() {
     Rig r;
     r.home();
@@ -6560,6 +6601,7 @@ int main() {
     testPartClosesLock();
     testFrameSnapshot();
     testFrameShowsGestures();
+    testThreeBarsAndGrounds();
     testWorldPage();
     testPickedWorldPlays();
     testPasteHoldsAudio();

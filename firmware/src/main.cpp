@@ -401,7 +401,7 @@ int main() {
 #if DBOY_DEBUG_HOOK
         board::soakStep(*project, *scratchProject, *samples);
         memcpy(board::debugMail.soak, &board::soakStatus, sizeof(board::soakStatus));
-        if (wasSoaking && !board::soakStatus.running && !gRun) board::writeDiagFile(now, presentMaxUs);   // the card test ended: its result in NEMDIAG.TXT (a session appends its own: this would write over its runs)
+        if (wasSoaking && !board::soakStatus.running && !gRun) board::writeDiagFile(now, presentMaxUs);   // the card test ended: its result in NEMDIAG.TXT (a session's block has it already)
         wasSoaking = board::soakStatus.running != 0;
 #endif
 #if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL

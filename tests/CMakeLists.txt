@@ -61,7 +61,7 @@ set_source_files_properties(${FW_ENGINES} PROPERTIES ${FW_ENGINES_PROPS})
 # ... and the world registry, which the sequencer runs (W00): every target that lists the engines gets it, faces and the Canvas they draw on included
 file(GLOB FW_WORLDS CONFIGURE_DEPENDS ${FW}/worlds/*.cpp)
 list(APPEND FW_ENGINES ${FW_WORLDS} ${FW}/gfx/Canvas.cpp ${FW}/gfx/fonts/Fonts.cpp)
-add_executable(storage_test storage/test_storage.cpp storage/test_card.cpp storage/SdModel.cpp ${FW}/storage/CardCheck.cpp ${FW}/board/Card.cpp ${FW}/board/CardSoak.cpp ${FW}/app/HotSet.cpp ${FW}/app/SampleCache.cpp ${FW}/gfx/Backdrop.cpp ${FW_MODEL_SRCS} ${FW_ENGINES} ${FW}/app/ProjectFile.cpp
+add_executable(storage_test storage/test_storage.cpp storage/test_card.cpp storage/SdModel.cpp ${FW}/storage/CardCheck.cpp ${FW}/board/Card.cpp ${FW}/board/CardSoak.cpp ${FW}/board/Session.cpp ${FW}/app/HotSet.cpp ${FW}/app/SampleCache.cpp ${FW}/gfx/Backdrop.cpp ${FW_MODEL_SRCS} ${FW_ENGINES} ${FW}/app/ProjectFile.cpp
     ${FW}/app/MidiMap.cpp ${FW}/app/MidiPhrase.cpp ${FW}/app/FactoryPhrases.cpp ${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c
     ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c ${FF}/src/ffunicode.c)
 target_include_directories(storage_test PRIVATE storage storage/hal ${FW} ${FF}/App ${FF}/Target ${FF}/src)

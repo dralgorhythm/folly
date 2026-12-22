@@ -5,6 +5,7 @@
 
 #include "audio/AudioEngine.h"
 #include "board/Card.h"
+#include "board/Session.h"
 #include "board/CardSoak.h"
 #include "board/DebugHook.h"
 #include "board/Device.h"
@@ -117,7 +118,7 @@ void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
     static char t[1280 + kKnobText];
 #endif
     const int n = formatDiag(t, sizeof(t), now, presentMaxUs);
-    if (n > 0) board::card.rewriteIfPresent("NEMDIAG.TXT", t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);   // (snprintf says what it wanted, not what fitted)
+    if (n > 0) writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);   // (snprintf says what it wanted, not what fitted)
 }
 
 #if DBOY_DEBUG_HOOK
