@@ -48,6 +48,7 @@ struct Event {
 constexpr int kEvents = 2 * kMidiMostNotes;   // 384 KB, taken once (midiExportInit), like the sequencer beside it
 Event* gEvents = nullptr;
 void* gSequencer = nullptr;
+void* gTransport = nullptr;   // the Transport a collection runs on
 bool gTooMany = false;
 
 // The file's tempo map: a stretch for each run of the song at one tempo (one for a Ground alone; a row has one a slot whose tempo
@@ -149,7 +150,7 @@ class Collector : public NoteSink {
 // The Ground once through, or the row (`song`: a Ground, or kRowSong). The same run each time: the sequencer starts from its own seed, on a
 // transport of its own
 bool collect(Project& pj, int song, uint64_t len, Collector& c) {
-    Transport tp;
+    Transport& tp = *new (gTransport) Transport;   // (some 4 KB: not on the main loop's stack, under the sequencer's own frames)
     if (song == kRowSong) { tp.songPlaying = 1; tp.startRow = 0; }
     else tp.pat = (uint8_t)song;
     tp.playing = 1;
@@ -203,6 +204,7 @@ void midiExportInit() {
     gEvents = new Event[kEvents];
     gMap = new TempoMap;
     gSequencer = ::operator new(sizeof(Sequencer));
+    gTransport = ::operator new(sizeof(Transport));
 }
 
 bool writeSongMidi(Project& pj, int song, const SampleLib* lib, ByteSink& out) {

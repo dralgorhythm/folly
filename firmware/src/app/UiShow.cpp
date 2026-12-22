@@ -1,4 +1,5 @@
 #include "app/Performers.h"
+#include "app/Toasts.h"
 #include "app/Ui.h"
 
 // The show: the demo set plays its own song round and round with nobody at the keys (INFO's list, OK twice; on the board also a file on the card).
@@ -7,6 +8,7 @@
 // there is the player's.
 namespace app {
 
+void Ui::playShow() { if (confirmed(Ask::Show, 0, Toast::ShowAgain)) startShow(); }
 bool Ui::startShow() {
     if (show_.on) return true;
     if (tp_.playing || exportSess_.running() || recSess_.status().state != REC_IDLE) { say(Toast::StopToType); return false; }

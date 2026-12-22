@@ -186,7 +186,135 @@ static void muteRules() {
     r.ui->keyUp(Key::Shift);
 }
 
+// Every key and page that gives the lane keys another job (Ui::layerDown) has its question answered, by a real press where one matters.
+static void heldKeyRules() {
+    Rig r;
+    makeDemo(*r.pj);
+    const uint32_t off = at(false, false), slowOn = at(true, false), fastOn = at(false, true);
+    const auto lights = [&](uint32_t ms) { return laneKeys(ledView(*r.ui, ms)); };
+    const auto asks = [&](const char* q, const std::string& when) { const LedView v = ledView(*r.ui, off); ok(!strcmp(laneQuestion(v), q), when + " asks " + q + ", not " + laneQuestion(v)); };
+    const auto tap = [&](int l) { r.ui->layerDown(l); r.ui->layerUp(l); };
+    // FX: thrown while its key is down, latched by a second tap, and on the lane keys afterwards
+    r.ui->keyDown(Key::ModK);
+    asks("WHICH LANES ARE THROWN", "FX held");
+    ok(lights(off) == 0, "FX held, nothing thrown: dark");
+    r.ui->layerDown(3);
+    ok(lights(off) == 1u << 3, "a lane thrown lights its key: " + bin(lights(off), 10));
+    r.ui->layerUp(3);
+    ok(lights(off) == 0, "let go, the throw is over");
+    tap(3);
+    ok(lights(off) == 1u << 3, "tapped again in the same hold, it stays: " + bin(lights(off), 10));
+    r.ui->keyUp(Key::ModK);
+    ok((lights(slowOn) ^ lights(off)) == 1u << 3, "FX up, the latched lane blinks slowly: " + bin(lights(slowOn), 10));
+    r.ui->keyDown(Key::ModK); tap(3); r.ui->keyUp(Key::ModK);
+    ok(lights(slowOn) == lights(off), "and stops when its key lets it go");
+    // INFO: the chord playing, the one that waits
+    r.play(300);
+    r.ui->keyDown(Key::Info);
+    asks("WHICH CHORD", "INFO held");
+    const int now = r.tp.chordDegree, next = (now + 3) % 7;   // count-ok: another degree of the seven
+    ok(lights(off) == 1u << now, "the chord the band is on: " + bin(lights(off), 10));
+    tap(next);
+    ok(lights(fastOn) == (1u << now | 1u << next) && lights(off) == 1u << now, "the one tapped blinks fast until its line: " + bin(lights(fastOn), 10));
+    r.play(3000);
+    ok(lights(off) == lights(fastOn) || r.tp.chordDegree != now, "landed, it waits no more");
+    r.ui->keyUp(Key::Info);
+    // DECK: the Grounds
+    r.ui->keyDown(Key::Glob);
+    asks("WHICH GROUNDS", "DECK held");
+    const uint16_t dark = lights(off);
+    ok(!(dark & 1u << r.tp.pat) && (lights(slowOn) ^ dark) == 1u << r.tp.pat, "the Ground playing blinks slowly: " + bin(dark, 10));
+    for (int g = 0; g < app::kLanes; ++g) {
+        bool any = false;
+        for (int l = 0; l < app::kLanes; ++l) any = any || app::lanePlaysOn(*r.pj, r.pj->grounds[g], l);
+        if (g != r.tp.pat) ok((dark >> g & 1) == any, "Ground " + std::to_string(g + 1) + " is lit if something plays on it");
+    }
+    const int other = r.tp.pat ? 0 : 1;
+    tap(other);
+    ok(r.tp.nextPat == other && (lights(fastOn) ^ lights(off)) == 1u << other, "the Ground queued blinks fast: " + bin(lights(fastOn), 10));
+    r.ui->keyUp(Key::Glob);
+    r.key(Key::Stop);
+}
+
+static void pageRules() {
+    Rig r;
+    const uint32_t off = at(false, false), slowOn = at(true, false);
+    const auto asks = [&](const char* q, const std::string& when) { const LedView v = ledView(*r.ui, off); ok(!strcmp(laneQuestion(v), q), when + " asks " + q + ", not " + laneQuestion(v)); };
+    // LISTEN: the lanes that listen
+    for (app::Sound& s : r.pj->sounds) for (app::Listen& l : s.listens) l = app::Listen{};
+    r.pj->sounds[4].listens[1] = app::Listen{app::LSRC_ZERO, 0, 0, 0, 300};
+    r.pj->sounds[5].listens[0] = app::Listen{app::LSRC_ZERO, 0, 0, 0, 0};   // no depth: it moves nothing
+    r.key(Key::Amp);
+    asks("WHICH LANES LISTEN", "LISTEN");
+    ok(laneKeys(ledView(*r.ui, off)) == 1u << 4 && laneKeys(ledView(*r.ui, slowOn)) == (1u << 4 | 1u), "lane 5 listens, lane 1 is selected: " + bin(laneKeys(ledView(*r.ui, slowOn)), 10));
+    // STEP with SHIFT: the keys pick lanes; on a lane that follows the harmony they are notes
+    r.key(Key::Lane);
+    r.stepNext();
+    r.lane(0).len = 16; r.lane(0).source = SRC_STEPS; r.lane(0).pitch = (uint8_t)app::Follow::Free;
+    asks("WHICH STEPS", "STEP");
+    r.ui->keyDown(Key::Shift);
+    asks("WHICH LANE", "STEP with SHIFT");
+    r.ui->keyUp(Key::Shift);
+    r.lane(0).pitch = (uint8_t)app::Follow::Key;
+    asks("WHICH NOTE", "STEP on a KEY lane");
+    for (int i = 0; i < 16; ++i) r.st(0, i).flags = 0;
+    ok(laneKeys(ledView(*r.ui, off)) == 0, "no note at the cursor: dark");
+    r.ui->layerDown(6);
+    ok(laneKeys(ledView(*r.ui, off)) == 1u << 6, "the note written at the cursor: " + bin(laneKeys(ledView(*r.ui, off)), 10));
+    r.ui->layerUp(6);
+    ok(laneKeys(ledView(*r.ui, off)) == 0, "the cursor moved on to an empty step: dark");
+    r.tp.playing = 1; r.tp.shownStep = 16;
+    ok(laneKeys(ledView(*r.ui, off)) == 1u << 6, "playing, the note of the step that sounds");
+    r.tp.playing = 0; r.tp.shownStep = -1;
+}
+
+// The right bar over the clock: what waits, what lands, FILL and REC
+static void rightBarRules() {
+    constexpr uint16_t kAll = (1u << kBarSegs) - 1u, kTop = 1u << (kBarSegs - 1);
+    const uint32_t off = at(false, false), fastOn = at(false, true), slowOn = at(true, false);
+    LedView v;
+    v.playing = true; v.shownStep = cap::kStepsPerBar + 4; v.bar = 1; v.bars = 4; v.ms = off;
+    const auto bar = [&](uint32_t ms) { v.ms = ms; return rightBar(v); };
+    const uint16_t plain = clockBar(v.shownStep, v.energy, off);
+    ok(bar(off) == plain && bar(fastOn) == plain && bar(slowOn) == plain, "nothing asked for: the clock alone");
+    v.wait.mutes = 1;
+    ok(bar(off) == plain && bar(fastOn) == (plain | kTop), "a mute that waits blinks the top segment fast: " + bin(bar(fastOn), 12));
+    v.wait = {}; v.nextPat = 2;
+    ok(bar(fastOn) == plain && bar(slowOn) == (plain | kTop), "a Ground with bars to go blinks it slowly");
+    v.bar = 3;
+    ok(bar(fastOn) == (plain | kTop) && bar(slowOn) == plain, "fast in the last bar before it");
+    v.nextPat = -1; v.landedAtMs = off - 50;
+    ok(bar(off) == kAll, "a landing: the whole bar");
+    v.landedAtMs = off - kLandMs;
+    ok(bar(off) == plain, "and then the clock again");
+    v.landedAtMs = 0;
+    v.fillHold = app::FH_FILL;
+    ok(bar(off) == clockBar(v.shownStep, app::EN_PEAK, off) && bar(off) != plain, "FILL held: Peak's look from the press");
+    v.fillHold = app::FH_DRAIN;
+    ok(bar(off) == clockBar(v.shownStep, app::EN_BREAK, off) && bar(off) != plain, "SHIFT + FILL: Break's");
+    v.fillHold = 0; v.rec = true;
+    ok(bar(off) == (~plain & kAll), "REC on: inside out");
+    v.wait.mutes = 1;
+    ok((bar(fastOn) ^ bar(off)) == kTop, "what waits still blinks over it");
+    v.shownStep = -1; v.wait = {};
+    ok(bar(slowOn) == kAll && bar(off) == 0, "stopped with REC on: it blinks slowly");
+    v.rec = false;
+    ok(bar(slowOn) == 0, "stopped: dark");
+    // on the instrument: a mute posted while playing waits, lands and flashes once
+    Rig r;
+    makeDemo(*r.pj);
+    r.play(2600);
+    ok(!r.tp.landedAtMs, "a song that only plays never flashes");
+    r.ui->keyDown(Key::Mute); r.ui->layerDown(1); r.ui->layerUp(1); r.ui->keyUp(Key::Mute);
+    ok(ledView(*r.ui, off).wait.mutes == 2u && !r.tp.landedAtMs, "a mute that waits for its bar");
+    r.play(3000);
+    ok(!ledView(*r.ui, off).wait.mutes && r.tp.landedAtMs, "landed, and the time is kept for the flash");
+}
+
 int main() {
+    heldKeyRules();
+    pageRules();
+    rightBarRules();
     laneRules();
     handRules();
     muteRules();

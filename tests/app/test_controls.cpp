@@ -21,6 +21,7 @@
 
 #include "ScreenStates.h"
 #include "engines/Registry.h"
+#include "app/Toasts.h"
 
 static bool env(const char* n) { const char* v = getenv(n); return v && *v && *v != '0'; }
 

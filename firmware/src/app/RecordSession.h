@@ -5,7 +5,7 @@
 
 #include "app/Fmt.h"
 #include "app/SampleLib.h"
-#include "app/Toasts.h"
+#include "app/Toast.h"
 #include "app/roles/CardStore.h"
 #include "app/roles/Recorder.h"
 
@@ -35,20 +35,7 @@ public:
     void open() { listen(true); refresh(); }               // the REC screen has come up
 
     // REC on the screen: start, arm, stop, give up, or (on a finished take) ask first and then start over. Returns what to say (None: nothing).
-    Toast key(int sampleCount) {
-        recorder_.recStatus(rec_);
-        if (rec_.state == REC_ARMED) { recorder_.recStop(); return Toast::RecDisarmed; }
-        if (rec_.state == REC_TAKING) { recorder_.recStop(); return Toast::None; }
-        if (rec_.state == REC_DONE) {   // AUTO STOP may have ended it unnoticed: the press that was meant to stop it must not lose it
-            if (!dropAsked_) { dropAsked_ = true; return Toast::RecAgainDrops; }
-            recorder_.recDiscard();
-        }
-        dropAsked_ = false;
-        if (sampleCount >= kMaxSamples) return Toast::SampleListFull;   // at REC, not at OK: a take that cannot be kept is not recorded at all
-        if (!recorder_.recStart(set_)) return recorder_.recNoRoom();
-        seen_ = set_.autoCapture ? REC_ARMED : REC_TAKING;
-        return set_.autoCapture ? Toast::WaitingForSound : Toast::Recording;
-    }
+    Toast key(int sampleCount);
 
     // OK (or walking off): false when there is no finished take. Otherwise the take becomes a sample, `sample` its number, or -1 if it
     // could not be kept; the caller names it, places it, and adds saveNote().
@@ -60,13 +47,7 @@ public:
         return true;
     }
     // Why a kept take is not on the card (None: it was saved).
-    ToastMsg saveNote() {
-        const int err = recorder_.recSaveError();
-        if (err == 0) return ToastMsg{};
-        const Toast why = card_.cardProblem();
-        if (err > 0 && why == Toast::None) return ToastMsg{Toast::CardErrorNum, err};
-        return ToastMsg{why != Toast::None ? why : Toast::NoCard};
-    }
+    ToastMsg saveNote();
 
     // CLEAR: drops a finished take (true), or does nothing.
     bool discard() {
@@ -87,20 +68,7 @@ public:
 
     // From the main loop while the REC screen shows: every kPollMs, the take's state and the meter. False: not yet. True: the screen is
     // to be redrawn, and `msg` is what to say about a change of state (None: nothing).
-    bool poll(uint32_t now, Toast& msg) {
-        msg = Toast::None;
-        if (now - last_ < kPollMs) return false;
-        last_ = now;
-        recorder_.recStatus(rec_);
-        level_ = rec_.peak > level_ ? rec_.peak : level_ * 0.8f;
-        if (rec_.state != seen_) {
-            if (rec_.state == REC_TAKING && seen_ == REC_ARMED) msg = Toast::Recording;
-            if (rec_.state == REC_DONE) msg = rec_.clipped ? Toast::TakeClipped : Toast::TakeDone;
-
-            seen_ = rec_.state;
-        }
-        return true;
-    }
+    bool poll(uint32_t now, Toast& msg);
 
 private:
     Recorder& recorder_;
