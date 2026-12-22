@@ -1,0 +1,24 @@
+#pragma once
+#include <stdint.h>
+
+#include "app/Toasts.h"
+
+// What the song needs from the card while it plays, a few ms a main-loop pass: its samples, PRISM's wave banks, and the sample someone asked to hear.
+namespace board {
+
+// The sample asked to be heard. heard false: only read (a board session's browsing)
+void auditionStart(int sample, bool heard);
+bool auditionPump();   // some more of it. True: it has just ended, well or not
+app::Toast auditionProblem();
+
+bool need(int i);   // sample i into the cache, some of it. False: stop trying for now
+void loadNeededSamples();
+void keepLanesSounding();
+void feedNewSong();   // another project is in: nothing known about the last one's samples holds
+
+void loadNeededWaves();
+void wavesChangedAt(uint32_t now);   // a preset or the WAVE knob changed: looked at once the knob has settled
+void wavesSettled(uint32_t now);
+void previewBanks(uint32_t now, const int16_t* params);   // a PRISM preset is being browsed: its card banks stay in memory while it plays (nullptr: it has none)
+
+}  // namespace board
