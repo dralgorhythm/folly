@@ -194,6 +194,8 @@ void Lcd::window(int x0, int y0, int x1, int y1) {
 
 // ---- the presenter (the host builds this part too)
 
+constexpr int kGap = 3;   // tiles: drawing this many costs about what one more walk of a full page's list does
+
 void Lcd::sleep(bool off) {
     power(!off);
     if (off) return;
@@ -233,23 +235,31 @@ bool Lcd::resume(uint32_t budgetUs) {
         const int s = strip_++;
         const uint32_t bits = dirty_[s];
         if (!bits) continue;
-        // the columns from the first tile to look at to the last
-        const int txa = __builtin_ctz(bits), txb = 31 - __builtin_clz(bits);
         const int y0 = s * kStripRows;
+        // the columns with a tile to look at. A gap of clean ones is left out where it is wide enough to pay for reading the list once more.
         const uint32_t r0 = ticks();
-        frame_->raster(gStrip, y0, kStripRows, txa * kTileW, (txb + 1) * kTileW);
+        for (uint32_t left = bits; left;) {
+            const int from = __builtin_ctz(left);
+            int to = from + 1;
+            for (int tx = to; tx < kTilesX && tx - to < kGap; ++tx) if (left >> tx & 1) to = tx + 1;
+            frame_->raster(gStrip, y0, kStripRows, from * kTileW, to * kTileW);
+            left &= ~((1u << to) - 1);
+        }
         rasterT_ += ticks() - r0;
-        for (int tx = txa; tx <= txb; ++tx) {
+        for (int tx = 0; tx < kTilesX; ++tx) {
             if (!(bits >> tx & 1)) continue;
             ++rastered_;
             // FNV-1a over the tile, a word (two pixels) at a time
             uint32_t h = 2166136261u;
             for (int r = 0; r < kStripRows; ++r) {
                 const uint16_t* px = gStrip + r * gfx::kWidth + tx * kTileW;
-                for (int i = 0; i < kTileW; i += 2) {
-                    uint32_t w;
-                    memcpy(&w, px + i, 4);   // two pixels a word, without an aliasing cast
-                    h = (h ^ w) * 16777619u;
+                for (int i = 0; i < kTileW; i += 8) {
+                    uint32_t w[4];
+                    memcpy(w, px + i, sizeof w);   // two pixels a word, without an aliasing cast
+                    h = (h ^ w[0]) * 16777619u;
+                    h = (h ^ w[1]) * 16777619u;
+                    h = (h ^ w[2]) * 16777619u;
+                    h = (h ^ w[3]) * 16777619u;
                 }
             }
             const int i = s * kTilesX + tx;
