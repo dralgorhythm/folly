@@ -262,8 +262,8 @@ int main() {
         h.phrase = 0;
         for (int i = 0; i < 5; ++i) sm.apply(bindAt(sm, 0), 1);
         ok(h.source == SRC_PHRASE && h.phrase != 0 && phraseAt(pj, h.phrase), "SOURCE to PHRASE takes a phrase into the project");
-        ok(bindAt(sm, 1).id == SourceMode::Kind && bindAt(sm, 2).id == SourceMode::Pick && bindAt(sm, 4).id == SourceMode::Rate && bindAt(sm, 5).id == SourceMode::OnFill,
-           "a phrase lane's knobs: KIND PHRASE ROTATE RATE, FILL");
+        ok(bindAt(sm, 1).id == SourceMode::Kind && bindAt(sm, 2).id == SourceMode::Pick && bindAt(sm, 4).id == SourceMode::Rate && bindAt(sm, 5).id == B::Length,
+           "a phrase lane's knobs: KIND PHRASE ROTATE RATE, LENGTH");
         const uint16_t first = h.phrase;
         const uint8_t kind = phraseAt(pj, first)->kind;
         sm.apply(bindAt(sm, 2), 1);

@@ -206,6 +206,8 @@
     /* why a knob is greyed (Cell::why) */                  \
     X(BaseIsForKeyChord, "PITCH FREE: NO BASE")             \
     X(FreeLaneNoRange, "PITCH FREE: NO RANGE")              \
+    X(WorldLanesOnly, "FOR WORLD LANES")                    \
+    X(OwnStepsOnly, "FOR A LANE'S STEPS")                   \
     X(FreeLaneNoStray, "PITCH FREE: NO STRAY")              \
     X(NothingOnKnob, "NOTHING ON THIS KNOB")                \
     X(NothingToTurn, "NOTHING TO TURN")                     \

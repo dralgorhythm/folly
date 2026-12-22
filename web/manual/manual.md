@@ -181,6 +181,9 @@ Every lane has a source, and {{key:SOURCE}} is where you choose it.
 {{screen:SOURCE PHRASE|With a phrase}}
 {{screen:SOURCE FOLLOW|Following a lane}}
 
+### The notes behind it
+{{key:FACE ON}} opens `NOTES`, the same for every source: what the lane's notes follow, how far a world spreads them, how often they stray, and what the lane does under {{key:FILL}}.
+
 ### A world and your steps together
 {{knob:SOURCE WORLD A/COMBINE}} decides who wins. `WORLD` plays the world alone. `BOTH` plays everything. `AGREE` plays only where the two meet. `SILENCE` lets your steps punch holes in the world.
 

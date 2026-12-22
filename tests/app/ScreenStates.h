@@ -528,6 +528,16 @@ inline const ScreenStateList& screenStates() {
             r.lane(0).pitch = (uint8_t)app::Follow::Key; r.lane(0).stray = 40; r.lane(0).energy = app::ER_BOTH;
             r.ui->keyDown(Key::Fill);
         }},
+        {"source_notes", [](Rig& r) {   // face two on the lane source_ladder has
+            makeDemo(*r.pj);
+            app::LaneHead& l = r.lane(2);
+            l.pitch = (uint8_t)app::Follow::Chord; l.range = 4; l.reach = 3; l.stray = 30;
+            r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2); r.key(Key::Right);
+        }},
+        {"source_notes_phrase", [](Rig& r) {   // ... on a pitched phrase, FILL held
+            phraseLane(r, 18); r.lane(0).pitch = (uint8_t)app::Follow::Key; r.lane(0).energy = app::ER_BOTH;
+            r.key(Key::Osc2); r.key(Key::Right); r.ui->keyDown(Key::Fill);
+        }},
         {"source_follow", [](Rig& r) { makeDemo(*r.pj); r.lane(1).source = SRC_FOLLOW; r.lane(1).follow = 0; r.ui->layerDown(1); r.ui->layerUp(1); r.play(6 * 375); r.key(Key::Osc2); }},
         {"source_euclid", [](Rig& r) { r.key(Key::Osc2); }},
         {"source_phrase", [](Rig& r) { phraseLane(r, 18); r.play(20 * 8); r.key(Key::Osc2); }},

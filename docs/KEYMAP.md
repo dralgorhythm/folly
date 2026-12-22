@@ -71,7 +71,7 @@ The device's messages say what happened; this page says how. Every page key open
 | D | press | anywhere | opens SOUNDS; again: HOME |
 | M (top right row) | press | anywhere | opens MIX; again: HOME |
 | sine wave | press | anywhere | opens WORLD (WORLD A, WORLD B); again: HOME |
-| tuning fork | press | anywhere | opens SOURCE; again: HOME |
+| tuning fork | press | anywhere | opens SOURCE (SOURCE, NOTES); again: HOME |
 | ring between dots | press | anywhere | opens STEP (STEPS, TRACKER, CHORD); again: HOME |
 | curve (left) | press | anywhere | opens EXCITE; again: HOME |
 | curve (middle) | press | anywhere | opens BODY; again: HOME |

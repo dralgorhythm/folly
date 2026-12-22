@@ -6242,8 +6242,16 @@ static void testSourceKnobs() {
     ok(r.label(3) == "FILL" && r.val(3) == "BOTH" && r.label(4) == "STRAY" && r.label(5) == "LENGTH", "Euclid: FILL and STRAY in the free places");
     r.turn(3, -1); ok(h.energy == ER_RATCHET && r.val(3) == "ROLL", "FILL: ROLL");
     h.source = SRC_PHRASE;
-    ok(r.label(5) == "FILL", "a FREE phrase lane has FILL by RATE");
-    h.pitch = (uint8_t)Follow::Key; ok(r.label(5) == "STRAY", "a pitched one STRAY");
+    ok(r.label(5) == "LENGTH", "a phrase lane keeps LENGTH on face one");
+    r.key(Key::Right);
+    ok(r.ui->face() == 1 && r.labels(0) == "PITCH,BASE,RANGE,STRAY" && r.labels(4).substr(0, 11) == "REACH,FILL,", "NOTES: " + r.labels(0) + " / " + r.labels(4));
+    h.pitch = (uint8_t)Follow::Key; h.range = 2;
+    r.turn(5, -1); ok(h.energy == ER_ACCENT, "FILL turns on a phrase lane");
+    r.turn(2, 3); ok(h.range == 2 && r.cell(2).dis && has(r.toast(), "WORLD LANES"), "RANGE is a world's, and says so: " + r.toast());
+    h.source = SRC_WORLD; h.combine = COMB_WORLD;
+    r.turn(2, 3); ok(h.range == 5, "and turns on a world lane");
+    ok(r.cell(5).dis, "where FILL has no steps to answer with");
+    r.key(Key::Osc2); r.key(Key::Osc2); ok(r.ui->face() == 0, "the key opens face one again");
 }
 
 int main() {

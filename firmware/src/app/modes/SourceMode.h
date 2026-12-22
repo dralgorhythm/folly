@@ -9,13 +9,16 @@ namespace app {
 // SOURCE (F03 #309, design 11.3 and 15): where the selected lane's rhythm comes from. Knob 0 is SOURCE (STEPS, EUCLID, WORLD A, WORLD B,
 // FOLLOW, PHRASE); knobs 1-4 are that source's own: a phrase's KIND, PHRASE (the scroll), ROTATE and RATE; Euclid's HITS and ROTATE; a
 // world's COMBINE, CHANNEL (which world it is, WORLD chooses) and RANGE; FOLLOW's lane. SHIFT + PHRASE or KIND lands the phrase now (the next step line). The bottom row ends LENGTH, PITCH, BASE. STRAY and FILL (what the
-// lane does while FILL lifts it) sit in the places a source leaves free; a world lane has REACH and a phrase lane STRAY (FREE: FILL) where LENGTH
-// is, which HOME has. Scrolling copies the bank's phrase (factory,
+// lane does while FILL lifts it) sit in the places a source leaves free; a world lane has REACH where LENGTH is. Scrolling copies the bank's phrase (factory,
 // then the card's) into the project (keepPhrase), and the lane takes it on the next bar line (the sequencer, F02). The screen draws the phrase as a pixel
-// roll with the phrases either side (gfx/pages/Source.cpp). One face.
+// roll with the phrases either side (gfx/pages/Source.cpp). 
+// Face two, NOTES, has the same eight places for every source: PITCH, BASE, RANGE, STRAY, then REACH, FILL, ROOT, LENGTH. Face one keeps those its
+// source has room for.
 class SourceMode final : public ModeController {
    public:
     enum Tag : int16_t { Src = B::Mode, Kind, Pick, Rotate, Rate, EuRotate, Combine, Target, Pitch, Base, Channel, Range, Stray, Reach, OnFill };
+
+    enum Face : uint8_t { SOURCE, NOTES };
 
     explicit SourceMode(Panel& p) : p_(p) {}
 
@@ -31,9 +34,13 @@ class SourceMode final : public ModeController {
     // any): its place in the bank, or -1. The screen's neighbours are the same walk.
     int bankNeighbour(int dir, uint8_t kind) const;
 
+    int face() const { return face_; }
+    void setFace(int f);
+
    private:
     void take(int bankIndex);   // the lane plays the bank's phrase `bankIndex` (kept in the project), from the next bar line
     Panel& p_;
+    uint8_t face_ = SOURCE;
 };
 
 }  // namespace app

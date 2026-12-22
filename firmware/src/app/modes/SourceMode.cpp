@@ -28,7 +28,15 @@ uint8_t nextKind(const PhraseBank& bank, uint8_t k, int dir) {
     return (uint8_t)Role::None;
 }
 
+// FILL accents and rolls the hits a lane reads from steps or a phrase: a world's own answer Energy by rank, a follower's are its leader's
+bool hasFill(const LaneHead& h) { return h.source != SRC_FOLLOW && (h.source != SRC_WORLD || h.combine == COMB_BOTH); }
+
 }  // namespace
+
+void SourceMode::setFace(int f) {
+    face_ = (uint8_t)(f == NOTES ? NOTES : SOURCE);
+    p_.dirty();
+}
 
 int SourceMode::sourcePlace(const LaneHead& h) {
     switch (h.source) {
@@ -68,11 +76,15 @@ void SourceMode::take(int bi) {
 
 void SourceMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
     const LaneHead& h = p_.lane();
-    const bool free = Harmony::followOf(h, p_.sound().role) == Follow::Free;
+    if (face_ == NOTES) {
+        setBind(b, 0, Pitch); setBind(b, 1, Base); setBind(b, 2, Range); setBind(b, 3, Stray);
+        setBind(b, 4, Reach); setBind(b, 5, OnFill); setBind(b, 6, B::Root); setBind(b, 7, B::Length);
+        return;
+    }
     setBind(b, 0, Src);
     setBind(b, 5, B::Length);
     switch (h.source) {
-        case SRC_PHRASE: setBind(b, 1, Kind); setBind(b, 2, Pick); setBind(b, 3, Rotate); setBind(b, 4, Rate); setBind(b, 5, free ? OnFill : Stray); break;
+        case SRC_PHRASE: setBind(b, 1, Kind); setBind(b, 2, Pick); setBind(b, 3, Rotate); setBind(b, 4, Rate); break;
         case SRC_EUCLID: setBind(b, 1, B::Hits); setBind(b, 2, EuRotate); setBind(b, 3, OnFill); setBind(b, 4, Stray); break;
         case SRC_WORLD: setBind(b, 1, Combine); setBind(b, 2, Channel); setBind(b, 3, Range); setBind(b, 4, Stray); setBind(b, 5, Reach); break;
         case SRC_FOLLOW: setBind(b, 1, Target); break;
@@ -155,12 +167,14 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
             return true;
         case Range:
             c.label.add("RANGE");
+            if (h.source != SRC_WORLD) { c.value.add("-"); c.dis = true; c.why = Toast::WorldLanesOnly; return true; }
             if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::FreeLaneNoRange; return true; }
             c.value.num(h.range);
             c.bar = h.range / (float)lim::kRange.hi;
             return true;
         case Reach:
             c.label.add("REACH");
+            if (h.source != SRC_WORLD) { c.value.add("-"); c.dis = true; c.why = Toast::WorldLanesOnly; return true; }
             if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::FreeLaneNoRange; return true; }
             c.value.ch('+').num(h.reach);
             c.bar = h.reach / (float)lim::kReach.hi;
@@ -173,6 +187,7 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
             return true;
         case OnFill:
             c.label.add("FILL");
+            if (!hasFill(h)) { c.value.add("-"); c.dis = true; c.why = Toast::OwnStepsOnly; return true; }
             c.value.add(kOnFillNames[h.energy < kEnergyResponses ? h.energy : 0]);
             c.bar = h.energy / (float)(kEnergyResponses - 1);
             return true;
@@ -252,12 +267,13 @@ bool SourceMode::apply(const Bind& bd, int d) {
         case Pitch: h.pitch = (uint8_t)clampi(h.pitch + sg, 0, kFollows - 1); return true;
         case Base: if (Harmony::followOf(h, p_.sound().role) != Follow::Free) h.base = (int8_t)clampi(h.base + d, lim::kBase.lo, lim::kBase.hi); return true;
         case Range: case Reach: case Stray: {
+            if (bd.id != Stray && h.source != SRC_WORLD) return true;
             if (Harmony::followOf(h, p_.sound().role) == Follow::Free) return true;   // (a FREE lane's notes have no harmony to spread over or leave)
             uint8_t& v = bd.id == Range ? h.range : bd.id == Reach ? h.reach : h.stray;
             v = (uint8_t)clampi(v + d, 0, (bd.id == Range ? lim::kRange : bd.id == Reach ? lim::kReach : lim::kStray).hi);
             return true;
         }
-        case OnFill: h.energy = (uint8_t)clampi(h.energy + sg, 0, kEnergyResponses - 1); return true;
+        case OnFill: if (hasFill(h)) h.energy = (uint8_t)clampi(h.energy + sg, 0, kEnergyResponses - 1); return true;
         default: return false;
     }
 }
