@@ -118,7 +118,7 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
         case B::None: c.dis = true; c.why = Toast::NothingOnKnob; break;
         case B::Root:
             if (smp) browser_.cell(pickFor(PickLane), c);
-            else { c.label.add(arg ? "LANE SMP" : "ROOT"); noteName(c.value, ln.root); }
+            else { c.label.add(arg ? "LANE SMP" : "ROOT"); noteName(c.value, ln.root, pj_); }
             break;
         case B::Folder: {
             c.label.add("FOLDER");
@@ -1075,7 +1075,7 @@ void Ui::chordKey(int key) {
     infoUsed_ = true;
     if (key > kAgain) {
         pj_.key = (uint8_t)mod(pj_.key + (key == kFifthDown ? -kFifth : kFifth), 12);
-        say(Toast::Key, kNoteNames[pj_.key]);
+        say(Toast::Key, spelt(pj_.key, pj_));
         return;
     }
     const int degree = key < kDegrees ? key : lastChord_;
@@ -1743,6 +1743,8 @@ void Ui::cardNews(Toast why) {
 void Ui::startedOn(const WorkPlace& at) {
     if (at.slot >= 0) cardSlots_.refresh(at.slot);
     undo_.beside.slot = at.slot >= 0 && !cardSlots_.has(at.slot) ? kNoSlot : at.slot;
+    if (at.slot < 0 && at.slot >= kDemoRow)   // one of the firmware's own: an update may have moved its row, and its name stays
+        for (int row = kDemoRow; row < 0; ++row) if (!strcmp(factoryProjectName(row - kDemoRow), pj_.name)) undo_.beside.slot = row;
     markSaved();
     keptMark_ = playMark_ = undo_.beside.mark;
     keptSlot_ = undo_.beside.slot;

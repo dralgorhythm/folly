@@ -97,7 +97,7 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, int ene
         if (mod(semis, kOctave) == 0) {
             cv.fill(kColX, y + h - 1, kCols * kPitch - 6, 1, kTabLine);
             Text t;
-            if (smp) t.sgn(semis); else noteName(t, ln.root + semis);
+            if (smp) t.sgn(semis); else noteName(t, ln.root + semis, pj);
             cv.text(F::kMono400_16, 20, clampi(y + h / 2 - 11, kTop, kBot - 21), t.c_str(), kDim);
         }
     }
@@ -195,7 +195,7 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, int ene
             else if (smp) t.sgn(st.c.note);
             else {
                 Text note, chord;
-                if (stepPitch(pj, ln, st.c.note) >= 0) noteName(note, stepPitch(pj, ln, st.c.note)); else note.sgn(st.c.note);
+                if (stepPitch(pj, ln, st.c.note) >= 0) noteName(note, stepPitch(pj, ln, st.c.note), pj); else note.sgn(st.c.note);
                 if (st.chord) chord.ch(' ').add(kChords[st.chord].name);
                 const auto fits = [&](const Text& more) { return Canvas::measure(F::kDisplay600_16, t.c_str()) + Canvas::measure(F::kDisplay600_16, more.c_str()) <= kFootW; };
                 if (!stepDegree(pj, ln, st.c.note, t)) t.clear(); else t.ch(' ');
@@ -259,7 +259,7 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     if (!smp) {
         if (pj.scale > 0) {
             Text k;
-            k.add("KEY ").add(kNoteNames[pj.key]).ch(' ').add(kScales[pj.scale].name);
+            k.add("KEY ").add(spelt(pj.key, pj)).ch(' ').add(kScales[pj.scale].name);
             if (x + Canvas::measure(F::kDisplay600_16, k.c_str(), kLs04) + 14 <= pageX - Canvas::measure(F::kDisplay600_16, pg.c_str(), kLs04))   // (with a warning there may be no room left: PROJECT has it)
                 cv.text(F::kDisplay600_16, x, 105, k.c_str(), kDim, Align::Left, kLs04);
         }
@@ -334,7 +334,7 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
                     it[ni].kind = Item::Big;
                     if (smp || !stepDegree(pj, ln, st.c.note, it[ni].text)) it[ni].text.sgn(st.c.note);   // a KEY or CHORD lane: its degree (H04c)
                     ++ni;
-                    if (!smp && stepPitch(pj, ln, st.c.note) >= 0) { it[ni].kind = Item::Note; noteName(it[ni].text, stepPitch(pj, ln, st.c.note)); ++ni; }
+                    if (!smp && stepPitch(pj, ln, st.c.note) >= 0) { it[ni].kind = Item::Note; noteName(it[ni].text, stepPitch(pj, ln, st.c.note), pj); ++ni; }
                     break;
                 case RVel:
                     if (!exists) break;

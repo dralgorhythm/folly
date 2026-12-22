@@ -116,7 +116,7 @@ bool HarmonyMode::key(Key k) {
                 int iv[kMaxChordNotes];
                 Str<12> name;
                 const int n = stackedChord(scale, s.degree, pg.stack, iv);
-                chordName(name, chordRoot(pj.key, scale, s.degree), iv, n);
+                chordName(name, chordRoot(pj.key, scale, s.degree), iv, n, pj);
                 p_.say(Toast::SlotIsNow, name.c_str(), slot() + 1);
             }
             p_.dirty();
