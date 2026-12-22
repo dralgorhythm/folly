@@ -37,6 +37,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | SOUNDS | SOUNDS | any | ENGINE · ROLE · LANE · TYPE (SHIFT: more) | SCROLL · SCROLL x3 ·  · SCROLLING |
 | DECK | TABLE | any | CARD 1 · — · — · — | — · — · — · — |
 | DECK | SONG | any | *GROUND* · *TIMES* · LOOP · STARTER | *KIT* · BARS G1 · TEMPO G1 · ROUND |
+| DECK | CHANGES | any | *GROUND* · *TIMES* · LOOP · STARTER | *KIT* · *CHANGE* · *WHEN* · ROUND |
 | PROJECTS | PROJECTS | any | *CURSOR* · *CHARACTER* · — · — | ROW · — · — · — |
 | INFO | HARMONY | any | KEY · SCALE · STACK · SPREAD | RATE · LENGTH · WANDER · *ADVANCE* |
 | INFO | SETUP | any | CLOCK · — · — · — | TEMP RELEASE · TEMP LAND · — · — |

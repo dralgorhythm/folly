@@ -9,7 +9,7 @@
 // The library is what the card is given (tests/app/PresetHost.h). Banks load from DBOY_WTP_DIR (default content/data/wtp: tools/check_all.sh
 // makes it with wt_pyramid). For each preset: its CATHODE values -> audio::makePatch -> lean::makeParams (the voice the board plays) -> PRISM
 // values by the rules in translate() below. Both are rendered through their C3 rows (engines/Engine.h) at notes 40 and 64, velocity 100, held
-// 1 s then released, and graded with docs/LEAN_VOICE.md "Grading against the old voice": level, a 256-sample envelope, third-octave bands
+// 1 s then released, and graded with tests/ref/LEAN_VOICE.md "Grading against the old voice": level, a 256-sample envelope, third-octave bands
 // smoothed over 6 frames. A: level <= 1 dB, envelope worst <= 2.5 dB, spectrum mean <= 1.5 dB, p95 <= 4 dB. B: 2.5 / 5 / 3 / 8. Else C.
 // PRISM has no level knob (a preset keeps the lane's LEVEL), so one gain per preset (both notes) is matched first and reported as `trim`;
 // the level that is graded is what is left per note.
@@ -135,7 +135,7 @@ std::vector<float> render(const engines::EngineDesc& d, const int16_t* values, i
     return out;
 }
 
-// ---- the grade (docs/LEAN_VOICE.md)
+// ---- the grade (tests/ref/LEAN_VOICE.md)
 float kx(const char* n, float d = 1.0f) { const char* e = getenv(n); return e ? (float)atof(e) : d; }   // a rule's factor, swept while tuning
 std::string gWho;   // the preset being graded, for the PT_BANDS lines
 void fft(std::vector<std::complex<float>>& a) {
