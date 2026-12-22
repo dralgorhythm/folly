@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -124,6 +125,14 @@ void testRoot(Rig& r) {
                 ok(same, what + " plays its root alone, at once");
             }
         }
+    // LEAN moves the lane's hits off the line by a copy of each (Sequencer::pushLeaning): the copy carries the mark
+    r.lane(fm::kMin7, 4, Follow::Free, 0, 0);
+    const std::vector<float> straight = r.play(kSingle);
+    for (int lean : {-10, 10}) {
+        r.pj->grounds[0].lanes[0].lean = (int8_t)lean;
+        const std::vector<float> leant = r.play(kSingle);
+        ok(leant != straight && r.play({typeOf("MIN"), 0, 0, 30}) == leant, "a leaned chord plays its root alone, leaned");
+    }
     // a lane that follows the chord: its voicing is led, so the root's octave is the voicing's; one note sounds, of the root's pitch class
     r.lane(fm::kMinor, 4, Follow::Chord, 2, 2);
     const std::vector<float> one = r.play({typeOf("MIN"), 0, 0, 0});
@@ -194,6 +203,21 @@ void testFile(Rig& r) {
     v10::setEngine(*back, 0, core::unit::Fm, engines::paramsOf);
     ok(back->sounds[0].stacks == 0, "a sound chosen since then does not");
 }
+
+// NoteStart::toRoot is a distance inside one voiced chord. Every chord type's width in every inversion, close and open; twice it leaves room for a scale and a STACK
+// (chordVoicing), so none reads as kChordRoot or kChordOther
+void testWidest() {
+    int widest = 0;
+    for (int type = 0; type < kChordCount; ++type)
+        for (int inv = 0; inv <= lim::kInv.hi; ++inv)
+            for (int spread = 0; spread <= 1; ++spread) {
+                int v[kMaxChordNotes];
+                const int n = chordNotes(0, type, inv, spread, v);
+                const auto [lo, hi] = std::minmax_element(v, v + n);
+                widest = std::max(widest, *hi - *lo);
+            }
+    ok(widest > 0 && 2 * widest < NoteStart::kChordRoot, "the widest chord is far from the marks: " + std::to_string(widest) + " semitones");
+}
 }  // namespace
 
 int main() {
@@ -202,6 +226,7 @@ int main() {
     testKept(r);
     testWhich(r);
     testFile(r);
+    testWidest();
     printf("chord sound: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

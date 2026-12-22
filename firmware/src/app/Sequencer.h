@@ -38,6 +38,7 @@ struct NoteStart {
     // A chord step's notes say where its root is, for a sound that plays only that (app/ChordSound.h). On the first note: kChordRoot, it is the root
     // itself, or the semitones from it to the root (so the root can start at once, not at the end of a strum). On the others: kChordOther. 0: not a
     // chord (a single note, an arpeggio's, a world's hit).
+    // A distance is never either constant: it stays inside one voiced chord (tests/app/test_chord_sound.cpp measures the widest).
     static constexpr int8_t kChordRoot = 127, kChordOther = -128;
     int8_t toRoot = 0;     // (beside `value`: one store clears both)
     float vel01;
