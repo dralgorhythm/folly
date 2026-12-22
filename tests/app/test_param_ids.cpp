@@ -95,7 +95,7 @@ static void keys() {
         ok(!(paramIsSetup(r.id) && row >= 0), "setup never locks " + line(r));
     }
     ok(rows == kFxLockRows, "every table row is a registry row");
-    ok(fxLockRow(ParamId{unit::FxReverb, 0}) < 0 && fxLockRow(ParamId{unit::FxComp, kFxDuckDepth}) >= 0, "REVERB SIZE does not lock; DUCK DEPTH does");
+    ok(fxLockRow(ParamId{unit::FxReverb, 0}) >= 0 && fxLockRow(ParamId{unit::FxComp, kFxDuckDepth}) >= 0, "REVERB SIZE and DUCK DEPTH lock");
     ok(lockKey(PG_SMP, 0) == 72 && lockKey(PG_SLC, SLC_SLICE) == 97, "legacy keys pinned");
 }
 
