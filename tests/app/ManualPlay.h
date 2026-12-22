@@ -2,8 +2,10 @@
 // The manual (web/manual/manual.md), played on the panel as someone reads it. Every line that names a key or a knob is read here in the manual's own
 // order: Reader::at() goes on to it, and what follows presses the keys and turns the knobs it names, and looks at what the line promises. A line that
 // is new, moved or gone stops here, so does a key or knob a line names that nothing here pressed, and so does a changed instrument. So a chapter and
-// its play change together. Included by test_first_time.cpp, after its helpers (ok, toast, name, has).
+// its play change together. And the other way round: a gesture the instrument has (KeyMap.h kGestures) that no chapter plays stops here too, unless
+// web/manual/owed.txt lists it, so a feature cannot land without its line in the manual. Included by test_first_time.cpp, after its helpers (ok, toast, name, has).
 #include <fstream>
+#include <map>
 #include <set>
 
 #include "app/KeyMap.h"
@@ -53,6 +55,14 @@ Key keyCalled(const std::string& name) {
     return Key::Count;
 }
 
+// The gestures of the panel map that some chapter's play has made, by their row
+std::set<int>& told() { static std::set<int> rows; return rows; }
+void tell(Key k, app::keymap::How how, app::keymap::Where here) {   // that page's rows, or the wider set's
+    using namespace app::keymap;
+    const auto mark = [&](Where w) { bool any = false; for (int i = 0; i < kGestureCount; ++i) if (kGestures[i].key == k && kGestures[i].how == how && kGestures[i].where == w) { told().insert(i); any = true; } return any; };
+    for (Where w = here; !mark(w) && w != Where::Any; w = wider(w)) {}
+}
+
 // Somebody with the manual open at one chapter, and the instrument in front of them.
 class Reader : public Rig {
    public:
@@ -82,15 +92,25 @@ class Reader : public Rig {
     void is(bool c, const std::string& m) { ok(c, id_ + (at_ ? ", line " + std::to_string(at_) : "") + ": " + m + (c ? "" : "   [" + toast(*this) + "]")); }
 
     // ---- the hands
-    void hold(const char* key) { done_.insert(std::string("key:") + key); { const HeapSealed s; ui->keyDown(keyCalled(key)); } rest(60); }
-    void letGo(const char* key) { { const HeapSealed s; ui->keyUp(keyCalled(key)); } rest(60); }
+    void hold(const char* key) { const Key k = keyCalled(key); done_.insert(std::string("key:") + key); touched(k); held_[k] = sv.now; { const HeapSealed s; ui->keyDown(k); } rest(60); }
+    void letGo(const char* key) {
+        const Key k = keyCalled(key);
+        if (held_.count(k) && sv.now - held_[k] > 400) tell(k, app::keymap::How::Hold, here());
+        held_.erase(k);
+        { const HeapSealed s; ui->keyUp(k); }
+        rest(60);
+    }
     void press(const char* key) { hold(key); letGo(key); rest(380); }
     void with(const char* held, const char* key) { hold(held); press(key); letGo(held); }
-    void lane(int n) { { const HeapSealed s; ui->layerDown(n - 1); } rest(40); { const HeapSealed s; ui->layerUp(n - 1); } rest(100); }   // lane key 1 to 10
+    void laneDown(int n) { touched(app::keymap::kLaneKeys); laneAt_ = sv.now; laneDown_ = true; const HeapSealed s; ui->layerDown(n - 1); }   // lane key 1 to 10
+    void laneUp(int n) { if (sv.now - laneAt_ > 400) tell(app::keymap::kLaneKeys, app::keymap::How::Hold, here()); laneDown_ = false; const HeapSealed s; ui->layerUp(n - 1); }
+    void lane(int n) { laneDown(n); rest(40); laneUp(n); rest(100); }
     // The knob the screen gives that name now, `d` clicks one at a time; what it says then.
     std::string turn(const char* label, int d) {
         done_.insert(std::string("knob:") + label);
         const int e = place(label);
+        for (const auto& h : held_) tell(h.first, app::keymap::How::Hold, here());
+        if (laneDown_) tell(app::keymap::kLaneKeys, app::keymap::How::Hold, here());
         if (e < 0) { is(false, std::string("a knob called ") + label + " on this page"); return ""; }
         for (int i = 0; i < abs(d); ++i) { const HeapSealed s; ui->turn(e, d > 0 ? 1 : -1); }
         return says(label);
@@ -127,6 +147,19 @@ class Reader : public Rig {
     void face(int n) { for (int i = 0; i < kFacesPerKey && ui->face() != n; ++i) press("FACE ON"); is(ui->face() == n, "FACE ON gets to face " + std::to_string(n)); }
 
    private:
+    app::keymap::Where here() { return app::keymap::whereAt(ui->place(), ui->face()); }
+    void touched(Key k) {   // which gestures of the panel map this press is
+        using namespace app::keymap;
+        const Where at = here();
+        const bool shift = held_.count(Key::Shift);
+        tell(k, shift ? How::Shift : How::Tap, at);
+        if (k == last_) tell(k, How::Twice, at);
+        if (held_.count(Key::Rec)) tell(k, How::WithRec, at);
+        if (held_.count(Key::StepK)) tell(k, How::WithTemp, at);
+        if (k == kLaneKeys && !shift) for (Place p : {Place::Excite, Place::Body, Place::Colour, Place::Listen, Place::Fx, Place::File}) if (ui->place() == p) tell(k, How::Tap, Where::Sounding);
+        for (const auto& h : held_) { tell(h.first, How::Hold, at); if (k == Key::Shift) tell(h.first, How::Shift, at); }   // (SHIFT may come second)
+        last_ = k;
+    }
     int place(const char* label) {
         ui->settle();
         ui->cells(cells_);
@@ -150,6 +183,10 @@ class Reader : public Rig {
     std::string id_;
     ManualChapter* ch_ = nullptr;
     size_t at_ = 0;                // lines read
+    std::map<Key, uint32_t> held_;   // keys down, and since when
+    Key last_ = Key::Count;
+    uint32_t laneAt_ = 0;   // a lane key: when it went down, and whether it is down
+    bool laneDown_ = false;
     std::set<std::string> done_;   // the keys and knobs used since the line began
     Cell cells_[8];                // count-ok: the eight knobs
 };
@@ -192,7 +229,7 @@ void readPanel() {
     const int fast = atoi(r.turn("TEMPO", 1).c_str());
     r.is(fast - from > slow - from, "with it a knob takes bigger steps: " + std::to_string(slow - from) + ", " + std::to_string(fast - from));
     r.letGo("SHIFT");
-    r.at("Each lane key glows in its lane's colour");
+    r.at("Each lane key has a light");
     {
         const auto view = [&] { return leds::ledView(*r.ui, r.sv.now); };
         r.press("HOME");
@@ -385,8 +422,11 @@ void readStep() {
     r.press("HOME");
     const int len = r.head().len, next = r.ground().lanes[1].len;
     r.turn("LENGTH", len > 16 ? -1 : 1); r.is(r.head().len != len && r.ground().lanes[1].len == next, "every lane its own length");
-    r.at("A step drawn faint is left out");
+    r.at("The knobs turn the step in the white frame");
     r.press("STEP");
+    const int frame = r.ui->cursor(); const bool plays = r.on(1, frame + 1);
+    r.with("SHIFT", "FACE ON"); r.is(r.ui->cursor() == frame + 1 && r.on(1, frame + 1) == plays, "the frame a step on, and nothing changed"); r.with("SHIFT", "FACE BACK"); r.is(r.ui->cursor() == frame, "and back");
+    r.at("A step drawn faint is left out");
     for (int i = 1; i <= 8 && r.on(1, r.ui->cursor() + 1); ++i) { r.lane(i); }   // onto an empty step
     const int at = r.ui->cursor() + 1;
     if (r.on(1, at)) r.lane(at);
@@ -403,6 +443,7 @@ void readStep() {
     r.press("REC"); r.is(r.ui->recWaits(), "stopped, it waits for PLAY"); r.press("PLAY"); r.is(r.ui->stepRecording(), "and writes then");
     r.press("REC");
     r.hold("REC"); r.lane(6); r.letGo("REC"); r.wait(300); r.is(r.hits(6) > 0 && !r.ui->stepRecording(), "held, for just the hits you want");
+    r.hold("REC"); r.press("PLAY"); r.letGo("REC"); r.is(r.ui->stepRecording() && r.tp.playing, "PLAY pressed in the hold, and it stays on"); r.press("REC");
     r.hold("SHIFT"); r.lane(1); r.letGo("SHIFT"); r.press("SOURCE"); r.turnTo("SOURCE", "PHRASE"); r.turn("PHRASE", 1); r.press("STEP"); r.lane(r.on(1, 2) ? 3 : 2);
     r.is(has(toast(r), "UNHEARD: PLAYS A PHRASE"), "a step on a phrase lane is not heard, and it says so");
     r.bars(3); r.press("PRINT"); r.is(r.head().source == SRC_STEPS && r.hits(1), "PRINT makes the phrase steps you can change");
@@ -430,15 +471,15 @@ void readStep() {
     if (!r.on(1, 1)) r.lane(1);
     const StepCore other = r.st(0, 1);
     const int vel = r.st(0, 0).vel, prob = r.st(0, 0).prob;
-    r.ui->layerDown(0); r.turn("VELOCITY", -3); r.turn("PROB", -3); r.ui->layerUp(0);
+    r.laneDown(1); r.turn("VELOCITY", -3); r.turn("PROB", -3); r.laneUp(1);
     r.is(r.st(0, 0).vel != vel && r.st(0, 0).prob != prob && !memcmp(&other, &r.st(0, 1), sizeof other) && r.on(1, 1), "only that step changes");
-    r.ui->layerDown(0); r.wait(800); r.ui->layerUp(0); r.is(r.ui->ps.lockOn && has(toast(r), "LOCK"), "let go without turning, its lock opens and the screen says so");
+    r.laneDown(1); r.wait(800); r.laneUp(1); r.is(r.ui->ps.lockOn && has(toast(r), "LOCK"), "let go without turning, its lock opens and the screen says so");
     r.at("3. Tap the step again to close the lock");
     r.press("COLOUR"); r.turn("LEVEL", -5);
     int first = 0;
     r.is(findLocks(r.ground(), stepPos(0, 0), &first) == 1 && !findLocks(r.ground(), stepPos(0, 1), &first), "the step remembers it, the others do not");
     r.press("STEP"); r.lane(1); r.is(!r.ui->ps.lockOn, "the step again closes it");
-    r.ui->layerDown(0); r.wait(800); r.ui->layerUp(0);
+    r.laneDown(1); r.wait(800); r.laneUp(1);
     r.press("CLEAR"); r.is(!findLocks(r.ground(), stepPos(0, 0), &first), "CLEAR throws its locks away");
 
     r.at("the lane keys are ten notes instead of steps");
@@ -485,6 +526,7 @@ void readStep() {
 
 void readTracker() {
     Reader r("tracker");
+    for (int l = 0; l < cap::kLanes; ++l) r.ground().lanes[l].len = 64;   // (more than one page of it)
     r.at("The tracker is another face of {{key:STEP}}");
     r.press("STEP");
     for (int i = 0; i < 3 && !r.ui->tracker(); ++i) r.press("FACE ON");
@@ -492,6 +534,8 @@ void readTracker() {
     r.at("move through time");
     r.press("LANE DOWN"); r.is(r.ui->trackerRow() == 1, "a step on"); r.press("LANE UP"); r.is(r.ui->trackerRow() == 0, "and back");
     r.lane(4); r.is(r.ui->sel() == 3 && r.ui->tracker(), "the lane keys pick the lane");
+    r.with("SHIFT", "LANE DOWN"); r.is(r.ui->trackerRow() > 1, "with SHIFT a page on"); r.with("SHIFT", "LANE UP"); r.is(r.ui->trackerRow() == 0, "and back");
+    r.with("SHIFT", "FACE ON"); r.is(r.ui->sel() == 4 && r.ui->tracker(), "the lane beside it"); r.with("SHIFT", "FACE BACK"); r.is(r.ui->sel() == 3, "and back");
     while (r.on(4, r.ui->cursor() + 1)) r.press("LANE DOWN");
     const int step = r.ui->cursor();
     r.at("opens a step, and makes one");
@@ -665,6 +709,7 @@ void readSounds() {
     r.press("OK"); r.is(memcmp(&own, &r.snd(), sizeof own) && r.home(), "loaded, and back where you were");
     r.press("UNDO"); r.is(own.engine == r.snd().engine && !memcmp(own.params, r.snd().params, sizeof own.params), "UNDO brings the old one back");
     r.press("SOUNDS"); r.turn("ROLE", 1); r.is(r.ui->browseCount() < all, "a role is a part of the shelf");
+    const std::string kind = r.says("ROLE"); r.press("FACE ON"); r.is(r.says("ROLE") != kind, "the next kind"); r.press("FACE BACK"); r.is(r.says("ROLE") == kind, "and the one before");
     r.at("swaps at the next step");
     r.turnTo("ENGINE", "KITS", -1); r.is(r.ui->browseKits(), "the kits, past ALL");
     r.bars(1); r.wait(200);
@@ -672,6 +717,11 @@ void readSounds() {
     const Sound kick = r.pj->sounds[0];
     r.with("SHIFT", "OK"); r.wait(300); r.is(memcmp(&kick, &r.pj->sounds[0], sizeof kick), "a kit, at the next step");
     r.press("STOP");
+    r.at("Your own ten sounds can be a kit too");
+    r.sv.withKits(); r.press("HOME"); r.press("SOUNDS"); r.turnTo("ENGINE", "KITS", -1); r.turn("SCROLL", 200);
+    r.is(r.knob("CHARACTER"), "the last row takes a name"); r.press("OK"); r.is(r.sv.kitBank.count() == 1, "kept on the card");
+    r.press("CLEAR"); r.is(r.sv.kitBank.count() == 1, "it asks"); r.press("CLEAR"); r.is(!r.sv.kitBank.count(), "deleted");
+    r.press("UNDO"); r.is(r.sv.kitBank.count() == 1, "and back"); r.sv.hasKits = false; r.press("HOME");
     r.at("On {{key:SOUNDS}} or any sound page, hold {{key:SHIFT}}");
     r.press("BODY");
     r.with("SHIFT", "OK"); r.is(r.ui->mode() == Mode::Save, "a name for it");
@@ -769,7 +819,7 @@ void readMix() {
     r.press("MIX"); r.sounded(); r.lane(2); r.is(r.ui->sel() == 1 && !r.sounded(), "the lane keys pick in silence");
     r.at("hold their lane keys and turn one of the top knobs");
     const Sound a = r.sound(0), b = r.sound(2);
-    r.ui->layerDown(0); r.ui->layerDown(2); r.turn("LEVEL", -4); r.ui->layerUp(0); r.ui->layerUp(2);
+    r.laneDown(1); r.laneDown(3); r.turn("LEVEL", -4); r.laneUp(1); r.laneUp(3);
     const auto level = [](const Sound& s) { return s.colour[engines::colour::LEVEL]; };
     r.is(level(r.sound(0)) < level(a) && level(r.sound(2)) < level(b), "they move together");
     r.wait(2000); r.press("UNDO"); r.is(level(r.sound(0)) == level(a) && level(r.sound(2)) == level(b), "one UNDO takes them all back");
@@ -787,9 +837,9 @@ void readFx() {
     r.at("opens the **desk**");
     r.press("FX"); r.is(r.ui->mode() == Mode::Fx && r.ui->face() == FxMode::DESK, "the desk");
     r.at("to **throw** that lane into A");
-    r.hold("FX"); r.ui->layerDown(2); r.is(r.ui->thrown(0) == 4, "lane 3 into A"); r.ui->layerUp(2); r.is(!r.ui->thrown(0), "while you hold it");
+    r.hold("FX"); r.laneDown(3); r.is(r.ui->thrown(0) == 4, "lane 3 into A"); r.laneUp(3); r.is(!r.ui->thrown(0), "while you hold it");
     r.lane(2); r.lane(2); r.is(r.ui->thrown(0) == 2, "again in the same hold, and it stays"); r.lane(2);
-    r.hold("SHIFT"); r.ui->layerDown(2); r.is(r.ui->thrown(1) == 4, "with SHIFT into B"); r.ui->layerUp(2); r.letGo("SHIFT"); r.letGo("FX");
+    r.hold("SHIFT"); r.laneDown(3); r.is(r.ui->thrown(1) == 4, "with SHIFT into B"); r.laneUp(3); r.letGo("SHIFT"); r.letGo("FX");
     r.at("takes you from a knob on the desk to its full set");
     r.open("FX"); r.press("OK"); r.is(r.ui->face() == FxMode::SLOTS, "its full set"); r.press("OK"); r.is(r.ui->face() == FxMode::DESK, "and back");
     r.at("is for the big moment");
@@ -825,6 +875,7 @@ void readPerform() {
     const auto down = [&] { return r.tp.cards.any(); };
     r.hold("HAND"); r.lane(1); r.letGo("HAND"); r.bars(1); r.is(down(), "a card on the next bar");
     r.hold("HAND"); r.lane(1); r.letGo("HAND"); r.bars(1); r.is(!down(), "again, and it lifts");
+    r.hold("HAND"); r.hold("SHIFT"); r.lane(1); r.wait(250); r.is(down(), "with SHIFT on the next step"); r.lane(1); r.wait(250); r.is(!down(), "and off again"); r.letGo("SHIFT"); r.letGo("HAND");
     r.at("opens the table, where you choose your own");
     r.press("STOP"); r.press("DECK"); r.is(r.ui->onTable(), "the table");
     r.at("pick a place in the hand");
@@ -836,6 +887,7 @@ void readPerform() {
     r.lane(1); r.bars(1); r.is(down(), "a lane key"); r.lane(1); r.bars(1); r.is(!down(), "lifts it");
     r.wait(200); r.press("OK"); r.is(!down(), "OK waits for the bar"); r.bars(1); r.is(down(), "and plays the picked one");
     r.wait(200); r.with("SHIFT", "OK"); r.wait(200); r.is(!down(), "with SHIFT at once");
+    r.hold("SHIFT"); r.lane(1); r.wait(200); r.is(down(), "a lane key too"); r.lane(1); r.wait(200); r.is(!down(), "and off"); r.letGo("SHIFT");
     r.at("takes the picked card out of the hand");
     r.press("LANE DOWN");
     const int gone = r.pj->hand[1];
@@ -860,6 +912,11 @@ void readPerform() {
     while (r.ui->handCursor() < mine) r.press("LANE DOWN");
     while (r.ui->handCursor() > mine) r.press("LANE UP");
     r.press("CLEAR"); r.press("CLEAR"); r.is(!r.pj->minted[0].id, "thrown away");
+    r.at("To take a card of yours to another song");
+    r.press("UNDO"); r.is(r.pj->minted[0].id, "(it is there again)");
+    r.press("COPY"); r.is(has(toast(r), "COPIED"), "copied");
+    r.press("PROJECTS"); r.turn("ROW", 2); r.press("OK"); r.is(!r.pj->minted[0].id, "another song, with none of its own");
+    r.press("DECK"); r.press("PASTE"); r.is(r.pj->minted[0].id, "and there it is"); r.press("UNDO"); r.press("UNDO");
 
     r.at("takes back the last thing you did");
     r.press("STOP"); r.press("COLOUR");
@@ -929,6 +986,11 @@ void readSong() {
     r.lane(1); r.is(has(toast(r), "SLOT 3 GROUND 1"), "the third too"); r.letGo("DECK"); r.is(row() == "1 2 1 ", "one after another: " + row());
     r.press("PLAY"); r.is(r.tp.songPlaying && r.tp.pat == 0, "and PLAY plays them from the first"); r.press("STOP");
 
+    r.at("put a Starter on the Ground this part plays");
+    while (r.ui->rowCursor() > 1) r.press("LANE UP");
+    while (r.ui->rowCursor() < 1) r.press("LANE DOWN");
+    const Ground had = r.pj->grounds[1]; r.turn("STARTER", 1); r.with("SHIFT", "OK"); r.is(memcmp(&had, &r.pj->grounds[1], sizeof had), "another beginning on it");
+    r.press("UNDO"); r.is(!memcmp(&had, &r.pj->grounds[1], sizeof had), "(and UNDO)");
     r.at("gives the picked part another factory kit");
     while (r.ui->rowCursor() > 1) r.press("LANE UP");
     while (r.ui->rowCursor() < 1) r.press("LANE DOWN");
@@ -1049,6 +1111,24 @@ void readCards() {
     r.press("PROJECTS"); r.press("OK"); r.is(name(r) != "", "a Starter");
 }
 
+// Every gesture is told in some chapter, or owed. The list only shrinks: a line for a gesture that is told, or that the instrument no longer has, comes off.
+void everyGestureIsTold() {
+    using namespace app::keymap;
+    std::set<std::string> owed;
+    std::ifstream in(DBOY_MANUAL_OWED);
+    for (std::string line; std::getline(in, line);) if (!line.empty() && line[0] != '#') owed.insert(line);
+    for (int i = 0; i < kGestureCount; ++i) {
+        const Gesture& g = kGestures[i];
+        const char* key = g.key == kLaneKeys ? "a lane key" : nameOf(g.key);
+        if (!key) if (const ViewRow* v = viewOfKey(g.key)) key = v->name;
+        const std::string row = std::string(key ? key : "?") + " | " + howOf(g.how) + " | " + whereOf(g.where);
+        const bool owes = owed.count(row);
+        if (!strncmp(g.does, "nothing", 7)) continue;   // (a key that does nothing on a page needs no line)
+        if (g.built && !told().count(i)) ok(owes, "no chapter of the manual plays \"" + row + "\" (" + g.does + "): say it in web/manual/manual.md and play it in ManualPlay.h");
+        else ok(!owes, "the manual tells \"" + row + "\" now: take its line off web/manual/owed.txt");
+    }
+}
+
 void playTheManual() {
     Rig().ui->phrases();   // (a host's own bank of phrases, made on first use)
     readPanel(); readPlayIt(); readFirstBeat(); readKeep();
@@ -1057,6 +1137,7 @@ void playTheManual() {
     readMix(); readFx(); readPerform();
     readProjects(); readSong(); readExport(); readShow(); readMidi(); readCard(); readCards();
     for (const ManualChapter& c : manual()) ok(c.played || c.lines.empty() || c.id == "what", "the manual's chapter " + c.id + " names keys or knobs, and nothing plays it");   // (`what` shows how a key is written)
+    everyGestureIsTold();
 }
 
 }  // namespace

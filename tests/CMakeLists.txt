@@ -291,7 +291,8 @@ add_test(NAME text_fit COMMAND text_fit_test)
 add_executable(first_time_test app/test_first_time.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(first_time_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(first_time_test)
-target_compile_definitions(first_time_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_MANUAL="${CMAKE_CURRENT_SOURCE_DIR}/../web/manual/manual.md")
+target_compile_definitions(first_time_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_MANUAL="${CMAKE_CURRENT_SOURCE_DIR}/../web/manual/manual.md"
+    DBOY_MANUAL_OWED="${CMAKE_CURRENT_SOURCE_DIR}/../web/manual/owed.txt")
 target_compile_options(first_time_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME first_time COMMAND first_time_test)
 
