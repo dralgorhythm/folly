@@ -59,6 +59,12 @@ const std::vector<View>& budgetViews() {
         {"FM excite", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); }, nullptr},
         {"GRAIN cloud", [](Rig& r) { r.engine(core::unit::Grain, Key::Flt1, 0); }, nullptr},
         {"STRING body", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); }, nullptr},
+        // the song page: the demo's Grounds as a roll, its worlds' holes punched as they play
+        {"SONG roll", [](Rig& r) {
+            makeDemo(*r.pj);
+            for (int i = 0; i < 4; ++i) app::rowSlotInsert(*r.pj, i, i);
+            r.key(Key::Glob);
+        }, nullptr},
         // WORLD (U04): the demo set's Ground 1, from a lane that taps Fireflies (slot A) and one that taps Sandpile (B); the scene over its backdrop
         {"WORLD fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Osc1); }, nullptr},
         {"WORLD sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.key(Key::Osc1); }, nullptr},
