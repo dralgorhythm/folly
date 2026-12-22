@@ -57,7 +57,7 @@ The device's messages say what happened; this page says how. Every page key open
 | small ring | hold | HOME | empty the Ground (the sounds stay) |
 | small ring | press | DECK TABLE | the picked card leaves the hand (down on the table, it lifts first) |
 | small ring | twice | DECK TABLE | a card you minted is thrown away for good |
-| small ring | press | DECK SONG | take the picked slot out of the song |
+| small ring | press | DECK SONG | take the picked slot out of the song (a change picked with CHANGE: that change, and the slot stays) |
 | small ring | SHIFT + | DECK SONG | take the picked slot's changes out, and keep the slot |
 | small ring | twice | PROJECTS | delete the song on the row from the card |
 | P | press | anywhere | paste onto the lane |

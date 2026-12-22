@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include <memory>
+#include <string>
 
 #include "HostServices.h"
 #include "LaneEd.h"
@@ -175,6 +176,49 @@ static void testSongLeaves() {
     }
 }
 
+// One change of the song by hand (design 13.1): CHANGE picks it, WHEN moves it, the small ring takes it out and leaves the slot; each is one UNDO
+static void testOneChange() {
+    Rig r;
+    makeNewProject(*r.pj);
+    for (int g = 0; g < 2; ++g) { r.pj->grounds[g].bars = 1; rowSlotInsert(*r.pj, g, g); }
+    const auto put = [&](int slot, int step, int lane, int on) {
+        rowEventAdd(*r.pj, slot, (uint32_t)step, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, (uint8_t)lane, 0, (uint16_t)on});
+    };
+    put(0, 2, 3, 1); put(0, 6, 3, 0); put(1, 1, 5, 1);
+    r.ui->undoing().start();
+    const auto rest = [&] { for (int i = 0; i < 80; ++i) { r.sv.now += 20; r.ui->tick(); } };
+    const auto says = [&](int e) { Cell c[8]; r.ui->settle(); r.ui->cells(c); return std::string(c[e].value.c_str()); };
+    const auto same = [&](const Project& was) { return r.pj->nRowEvents == was.nRowEvents && r.pj->rowLen == was.rowLen && !memcmp(r.pj->rowEvents, was.rowEvents, sizeof was.rowEvents); };
+    const std::unique_ptr<Project> was(new Project(*r.pj));
+    constexpr int kChange = 5, kWhen = 6;
+    r.key(Key::Glob); r.key(Key::Right);
+    ok(says(kChange) == "2 HERE" && r.ui->rowChange() < 0, "nothing is picked until the knob turns");
+    r.ui->turn(kWhen, 1);
+    ok(same(*was), "and WHEN moves nothing then");
+    r.ui->turn(kChange, 2);
+    ok(says(kChange) == "SOUND 4" && says(kWhen) == "1.2.3" && r.ui->rowChange() == 1, "CHANGE picks the second, by what it does and when");
+    rest();
+    ok(!r.ui->undoing().undos(), "picking is not an edit");
+    r.ui->turn(kWhen, -3); r.ui->turn(kWhen, -2);
+    ok(r.pj->nRowEvents == 3 && r.pj->rowEvents[0].step == 1 && r.ui->rowChange() == 0 && says(kChange) == "SOUND 4", "WHEN takes it over the other, and it stays picked");
+    rest();
+    r.key(Key::SongK);
+    ok(same(*was), "one UNDO for the turn");
+    rest();
+    r.key(Key::Clear);
+    ok(r.pj->nRowEvents == 2 && r.pj->rowLen == 2, "the small ring takes the change out, and the slot stays");
+    rest();
+    r.key(Key::SongK);
+    ok(same(*was), "one UNDO brings it back");
+    r.key(Key::Down);
+    ok(r.ui->rowChange() < 0 && says(kChange) == "1 HERE", "on another slot nothing is picked");
+    r.ui->turn(kChange, 1);
+    r.key(Key::Clear);
+    ok(r.pj->rowLen == 2 && r.pj->nRowEvents == 2 && says(kChange) == "NONE", "the last of a slot goes, and the knob says so");
+    r.key(Key::Clear);
+    ok(r.pj->rowLen == 1, "with none picked the small ring takes the slot");
+}
+
 // The card on its way, which the song page names (app::rowNextCard).
 static void testNextCard() {
     const std::unique_ptr<Project> pj(new Project);
@@ -192,6 +236,7 @@ static void testNextCard() {
 }
 
 int main() {
+    testOneChange();
     testSongLeaves();
     testNextCard();
     printf("%d checks, %d failed\n", checks, fails);

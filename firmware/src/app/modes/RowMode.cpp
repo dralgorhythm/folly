@@ -1,6 +1,7 @@
 #include "app/modes/RowMode.h"
 
 #include "app/Panel.h"
+#include "app/RowEdit.h"
 #include "app/Round.h"
 #include "app/Row.h"
 #include "app/Starters.h"
@@ -12,11 +13,20 @@ int RowMode::cursor() const {
     return n == 0 ? 0 : cursor_ < n ? cursor_ : n - 1;
 }
 
+int RowMode::change() const {
+    const Project& pj = p_.project();
+    const int at = cursor(), n = pj.rowLen ? rowSlotEvents(pj, at) : 0;   // (UNDO or a take may have changed how many)
+    if (!pick_ || pickSlot_ != at || !n) return -1;
+    return rowFirst(pj, at) + (pick_ < n ? pick_ : n) - 1;
+}
+
 void RowMode::bindings(Bind b[8]) const {   // count-ok: ModeController's eight knobs
     setBind(b, 0, SlotGround);
     setBind(b, 1, SlotTimes);
     setBind(b, 2, RowLoop);
     setBind(b, 3, StarterPick);
+    setBind(b, 5, ChangePick);
+    setBind(b, 6, ChangeWhen);
     setBind(b, 7, RoundPick);
 }
 
@@ -36,6 +46,22 @@ bool RowMode::describe(const Bind& bd, int, Cell& c) const {
             else c.value.ch('x').num(s.times);
             return true;
         case RowLoop: c.label.add("LOOP"); c.value.add(pj.rowLoop ? "ON" : "OFF"); return true;
+        case ChangePick: {
+            const int n = none ? 0 : rowSlotEvents(pj, cursor()), i = change();
+            c.label.add("CHANGE");
+            if (!n) { c.value.add("NONE"); c.dis = true; c.why = none ? Toast::NoSlotYet : Toast::NoChanges; return true; }
+            if (i < 0) { c.value.num(n).add(" HERE"); return true; }
+            c.label.ch(' ').num(i - rowFirst(pj, cursor()) + 1).ch('/').num(n);
+            rowEventName(c.value, pj, pj.rowEvents[i]);
+            return true;
+        }
+        case ChangeWhen: {
+            const int i = change();
+            c.label.add("WHEN");
+            if (i < 0) { c.value.add("-"); c.dis = true; c.why = none ? Toast::NoSlotYet : Toast::PickAChange; }
+            else rowStepName(c.value, pj.rowEvents[i].step);
+            return true;
+        }
         case RoundPick: c.label.add("ROUND"); c.value.num(round_); return true;
         case StarterPick: c.label.add("STARTER"); c.value.add(kStarters[starter_].name); return true;
         default: return false;
@@ -47,6 +73,21 @@ bool RowMode::apply(const Bind& bd, int d) {
     RowSlot& s = pj.row[cursor()];
     if (bd.id == StarterPick) {   // (the panel's own: nothing in the project moves until it is dealt)
         starter_ = (uint8_t)clampi(starter_ + signOf(d), 0, kStarterCount - 1);
+        return true;
+    }
+    if (bd.id == ChangePick) {   // (the panel's own too)
+        const int at = cursor(), n = pj.rowLen ? rowSlotEvents(pj, at) : 0, i = change();
+        pick_ = (uint16_t)clampi((i < 0 ? 0 : i - rowFirst(pj, at) + 1) + d, 0, n);
+        pickSlot_ = (uint8_t)at;
+        p_.dirty();
+        return true;
+    }
+    if (bd.id == ChangeWhen) {
+        const int i = change();
+        if (i < 0) return true;
+        const AudioHold hold(p_.engine());
+        pick_ = (uint16_t)(rowEventMove(pj, i, pj.rowEvents[i].step + d) - rowFirst(pj, cursor()) + 1);
+        p_.dirty();
         return true;
     }
     if (bd.id == RoundPick) {
@@ -71,6 +112,16 @@ bool RowMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case SlotGround: value = s.ground; lo = 0; hi = kGrounds - 1; return true;
         case SlotTimes: value = s.times; lo = lim::kRowTimes.lo; hi = lim::kRowTimes.hi; return true;
         case RowLoop: value = pj.rowLoop; lo = 0; hi = 1; return true;
+        case ChangePick: {
+            const int n = pj.rowLen ? rowSlotEvents(pj, cursor()) : 0, i = change();
+            if (!n) return false;
+            value = i < 0 ? 0 : i - rowFirst(pj, cursor()) + 1; lo = 0; hi = n; return true;
+        }
+        case ChangeWhen: {
+            const int i = change();
+            if (i < 0) return false;
+            value = pj.rowEvents[i].step; lo = 0; hi = (int)rowSlotSteps(pj, cursor()) - 1; return true;
+        }
         case RoundPick: value = round_; lo = kRoundNumber.lo; hi = kRoundNumber.hi; return true;
         case StarterPick: value = starter_; lo = 0; hi = kStarterCount - 1; return true;
         default: return false;
@@ -174,6 +225,19 @@ bool RowMode::key(Key k) {
                 const AudioHold hold(p_.engine());
                 rowSlotClear(pj, at);
                 p_.say(Toast::SlotCleared, at + 1);
+                return true;
+            }
+            if (const int i = change(); i >= 0) {   // the change picked, and not the slot; the next one takes its place under the knob
+                Str<24> what, of;
+                rowEventName(of, pj, pj.rowEvents[i]);
+                what.add(of.c_str()).add(" REMOVED");
+                p_.undoing().name(what.c_str(), true);
+                {
+                    const AudioHold hold(p_.engine());
+                    rowEventRemove(pj, i);
+                }
+                p_.say(Toast::NameRemoved, of.c_str());
+                p_.dirty();
                 return true;
             }
             {

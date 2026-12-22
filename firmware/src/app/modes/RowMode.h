@@ -10,11 +10,13 @@ namespace app {
 // CLEAR takes it out. Stopped, DECK held and a lane key types that Ground into the slot and moves on (Ui::rowKey). PLAY pressed here
 // plays the row from the slot under the cursor (Ui::start). The fourth knob picks a Starter and SHIFT + OK deals it onto the slot's Ground
 // (app/Starters.h dealStarter without the kit: the Ground only; the sounds, the hand, the key and the scale stay).
+// CHANGE picks one of the slot's changes (first to last; all the way left: none) and WHEN moves it, a step a click; CLEAR then takes that change
+// out and not the slot (app/RowEdit.h).
 // The last knob picks a Round and SHIFT + PRINT deals it: the whole song, shuffled (app/Round.h). Stopped only; UNDO brings the old song back.
 // gfx/pages/Row.cpp draws it as a paper roll, a punched sheet a slot.
 class RowMode final : public ModeController {
    public:
-    enum Tag : int16_t { SlotGround = B::Mode, SlotTimes, RowLoop, StarterPick, RoundPick };
+    enum Tag : int16_t { SlotGround = B::Mode, SlotTimes, RowLoop, StarterPick, RoundPick, ChangePick, ChangeWhen };
 
     explicit RowMode(Panel& p) : p_(p) {}
 
@@ -26,6 +28,7 @@ class RowMode final : public ModeController {
     int round() const;              // the Round the song is, as it was dealt; 0: it is none, or has been edited since
 
     int cursor() const;             // the slot picked, inside the row (0 for an empty row)
+    int change() const;             // the change picked in it, an index of Project::rowEvents; -1 none
     void writeGround(int ground);   // the slot under the cursor plays `ground` (an empty row, or the cursor past its end: a new slot), and the cursor moves on
 
    private:
@@ -34,6 +37,8 @@ class RowMode final : public ModeController {
     void dealRound();   // SHIFT + PRINT
     Panel& p_;
     uint8_t cursor_ = 0;
+    uint16_t pick_ = 0;       // which of the slot's changes, from 1; 0 none. Counted in slot pickSlot_: on another slot there is none
+    uint8_t pickSlot_ = 0;
     uint8_t starter_ = 0;   // the Starter under the STARTER knob (app/Starters.h kStarters)
     uint8_t round_ = 1;     // the Round under the ROUND knob
     uint8_t dealt_ = 0;     // the last one dealt, and the song it made (app::rowMark)
