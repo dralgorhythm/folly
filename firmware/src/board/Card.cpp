@@ -2035,6 +2035,13 @@ bool Card::readIfPresent(const char* path, char* text, size_t cap) {
     return true;
 }
 
+bool Card::moveFile(const char* from, const char* to) {
+    FILINFO fi;
+    if (!mounted() || f_stat(from, &fi) != FR_OK || !beginWrite()) return false;
+    f_unlink(to);
+    return f_rename(from, to) == FR_OK;
+}
+
 bool Card::append(const char* path, const char* text, size_t n) {
     if (!mounted() || !beginWrite()) return false;
     if (openWrite(gFile, path, FA_OPEN_APPEND | FA_WRITE) != FR_OK) return false;

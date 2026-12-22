@@ -146,9 +146,25 @@ const SessionRun kK9[] = {
 #endif
     {"the demo, two hours", 520, SessionScene::Kept, 1, LoadShow, 7200, 4000},
 };
+// K10: two builds of one commit on one card, the packed code (DBOY_PACKED_CODE) against the plain one. By hand and then by itself on the packed build, which waits
+// in the card's root; then the same without the hands on the plain one, which the session fetches from _next: so the board is left with the plain one.
+const SessionRun kK10[] = {
+    {"play by hand", 520, SessionScene::Kept, 1, LoadByHand, 3600, 4000},
+    {"demo full gov", 520, SessionScene::DemoFull, 1, LoadNone, 60, 4000},
+    {"full mix gov", 520, SessionScene::Stress, 1, LoadBrowse, 60, 4000, FxFull},
+    {"grain", 520, SessionScene::Grains, 0, LoadNone, 30, 4000},
+    {"grain octave up", 520, SessionScene::GrainsUp, 0, LoadNone, 30, 4000},
+    {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
+    {"engine views", 520, SessionScene::Engines, 1, LoadViews, 900, 4000},
+    {"pages full mix", 520, SessionScene::Stress, 1, LoadViews, 600, 4000, FxFull},   // knobs turning on pages while the mix is at its dearest: both want the SDRAM
+    {"worlds full mix", 520, SessionScene::Worlds, 1, LoadWorlds, 600, 4000, FxFull},
+};
+constexpr int kK10Runs = (int)(sizeof(kK10) / sizeof(kK10[0]));
+constexpr const char *kK10Then = "K10A", *kK10Waits = "_next/Drumboy_Pro_Fw_K10A.bin", *kK10Root = "Drumboy_Pro_Fw_K10A.bin";
 struct Table { const char* id; const SessionRun* runs; int count; };
 #define DBOY_TABLE(id, t) {id, t, (int)(sizeof(t) / sizeof(t[0]))}
-const Table kTables[] = {DBOY_TABLE("K9", kK9), DBOY_TABLE("K8", kK8), DBOY_TABLE("K7", kK7), DBOY_TABLE("K6", kK6), DBOY_TABLE("K4", kK4), DBOY_TABLE("K5", kK5), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1", kK1),
+const Table kTables[] = {{kK10Then, kK10 + 1, kK10Runs - 1}, DBOY_TABLE("K10", kK10),   // (before K1: a name is found by how it begins)
+                         DBOY_TABLE("K9", kK9), DBOY_TABLE("K8", kK8), DBOY_TABLE("K7", kK7), DBOY_TABLE("K6", kK6), DBOY_TABLE("K4", kK4), DBOY_TABLE("K5", kK5), DBOY_TABLE("K3", kK3), DBOY_TABLE("K2", kK2), DBOY_TABLE("K1", kK1),
                          DBOY_TABLE("K0", kK0)};
 const Table* gTable = &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1];   // K0
 bool gPoweredOn = false, gAwaitPower = false, gAgain = false, gActive = false;
@@ -172,6 +188,11 @@ bool readRunFile(char* t, size_t cap) {   // NEMRUN.TXT: "K0" to start, "K0 next
     for (const Table& tb : kTables)
         if (strncmp(t, tb.id, strlen(tb.id)) == 0) { gTable = &tb; return true; }
     return false;   // not a session this build knows
+}
+// The session is over: what NEMRUN.TXT says then. K10 goes on with its other build, if the card has it: the bootloader installs what is in the root.
+int sessionEnd(char* t, size_t cap) {
+    const bool next = gTable->runs == kK10 && card.moveFile(kK10Waits, kK10Root);
+    return next ? snprintf(t, cap, "%s\r\n", kK10Then) : snprintf(t, cap, "%s done\r\n", gTable->id);
 }
 void saySkipped(int run) {
     char h[80];
@@ -226,8 +247,9 @@ const SessionRun* sessionBegin(int& index, int& count, bool& done) {
         if (plan.skipped >= 0) {
             saySkipped(plan.skipped);
             char d[16];
-            const int dn = snprintf(d, sizeof(d), "%s done\r\n", gTable->id);
+            const int dn = sessionEnd(d, sizeof(d));
             card.rewriteIfPresent("NEMRUN.TXT", d, (size_t)dn);
+            if (strstr(d, "done") == nullptr) NVIC_SystemReset();
         }
         done = true;
         RTC->BKP0R = 0;
@@ -236,6 +258,10 @@ const SessionRun* sessionBegin(int& index, int& count, bool& done) {
     const SessionRun& r = gTable->runs[index];
     if ((r.load & LoadPowerOn) && !gPoweredOn) {   // asks for the power cycle; NEMRUN.TXT keeps naming this run, so switching off is not a hang
         gAwaitPower = true;   // the backup registers stay set: a power-off clears them
+        return &r;
+    }
+    if (kPackedCode && strcmp(gTable->id, kK10Then) == 0 && !gPoweredOn) {   // the bootloader did not see the plain build after a reset: it will after a power cycle
+        gAwaitPower = true;
         return &r;
     }
     const uint32_t want = r.mhz == 520 ? kBit520 : 0u;
@@ -262,7 +288,7 @@ void sessionFinish(int index, const char* block, size_t n) {
     char t[32];
     const int next = index + 1;
     const int kRunCount = gTable->count;
-    const int len = next >= kRunCount ? snprintf(t, sizeof(t), "%s done\r\n", gTable->id) : snprintf(t, sizeof(t), "%s next=%d\r\n", gTable->id, next);
+    const int len = next >= kRunCount ? sessionEnd(t, sizeof(t)) : snprintf(t, sizeof(t), "%s next=%d\r\n", gTable->id, next);
     card.rewriteIfPresent("NEMRUN.TXT", t, (size_t)len);
     if (next >= kRunCount) {
         RTC->BKP0R = 0;   // the next boot is the build as it is, and shows K0 DONE from the file

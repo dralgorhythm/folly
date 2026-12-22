@@ -1,5 +1,6 @@
 #include "board/SessionViews.h"
 
+#include "app/FxParams.h"
 #include "app/Model.h"
 #include "engines/Registry.h"
 #include "worlds/Registry.h"
@@ -17,6 +18,7 @@ constexpr View kViews[] = {
     {"FX SLOTS DUCK", 6, app::Key::ModK, 1, 3, false, 2, 50, 40},
     {"WORLD CHOOSER", 2, app::Key::Osc1, 0, 0, true, 0, 400, 6},
 };
+constexpr uint8_t kChorus = 1;   // FX, `faces`: slot A is made the chorus first
 constexpr View kEngines[] = {
     {"DRUM EXCITE", 0, app::Key::Flt1, 0, 0, false, 2, 50, 40},
     {"DRUM BODY", 0, app::Key::Flt2, 0, 0, false, 2, 50, 40},
@@ -37,11 +39,13 @@ constexpr View kEngines[] = {
     {"LISTEN", 0, app::Key::Amp, 0, 0, false, 0, 50, 40},
     {"SEND A", 6, app::Key::ModK, 0, SlotsSendA, false, 2, 50, 40},   // (FX: `rows` is the SLOTS row)
     {"SEND B", 6, app::Key::ModK, 0, SlotsSendB, false, 1, 50, 40},
+    {"CHORUS", 6, app::Key::ModK, kChorus, SlotsSendA, false, 1, 50, 40},
     {"SOURCE", 6, app::Key::Osc2, 0, 0, false, 1, 100, 8},
     {"NOTES", 6, app::Key::Osc2, 1, 0, false, 2, 100, 8},
     {"STEPS", 6, app::Key::Sub, 0, 0, false, 5, 50, 40},
     {"MIX", 6, app::Key::Mixer, 0, 0, false, 0, 50, 40},
     {"DECK TABLE", 6, app::Key::Glob, 0, 0, false, 0, 200, 4},
+    {"SOUNDS BRIGHT", 6, app::Key::PartK, 0, 0, false, 6, 200, 12},   // (a sound it stops on plays in the song: the turns are quicker than that)
 };
 struct List { const View* view; int n; };
 constexpr List listOf(ViewTour::Kind k) {   // (the worlds are a registry, not a list)
@@ -111,7 +115,14 @@ void ViewTour::open(app::Ui& ui) {
         const View& v = listOf(kind_).view[at_];
         if (kind_ == Engines) tap(ui, app::Key::Lane);   // from HOME, so every page opens on its first face
         select(ui, v.lane);
-        if (kind_ == Engines && v.key == app::Key::ModK) { openSlots(ui, (SlotsRow)v.rows); return; }
+        if (kind_ == Engines && v.key == app::Key::ModK) {
+            openSlots(ui, v.faces == kChorus ? SlotsSetup : (SlotsRow)v.rows);
+            if (v.faces == kChorus) {   // SLOT A goes one along a turn, whatever the turn; then its row, SEND A
+                for (int i = 0; i < app::SLOT_CHORUS; ++i) ui.turn(0, 1);
+                tap(ui, app::Key::Down);
+            }
+            return;
+        }
         tap(ui, v.key);
         for (int i = 0; i < v.faces; ++i) tap(ui, app::Key::Right);
         for (int i = 0; i < v.rows; ++i) tap(ui, app::Key::Down);
