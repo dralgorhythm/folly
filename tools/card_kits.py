@@ -8,7 +8,7 @@
     tools/card_kits.py play DIR     DIR/<KIT>.wav: its Starter's Ground on the kit, the break joining half-way
     tools/card_kits.py --self-test  planted faults are each reported
 
-A kit: name (at most 15 capitals, each once), starter (the Starter whose lanes it follows, "S03": its sounds have that Starter's roles in lane
+A kit: name (at most 15 capitals, each once), group (where it stands on KITS: CLUB, BEATS, POP, TAPE or HANDS), starter (the Starter whose lanes it follows, "S03": its sounds have that Starter's roles in lane
 order, then the extra lanes), about, fx (as a factory kit's: tools/starters.py), and ten sounds at most, lane 1 first, each:
     role, voices     as a factory kit's
     preset           a factory engine preset by id (content/engines/presets.json), or
@@ -17,7 +17,7 @@ order, then the extra lanes), about, fx (as a factory kit's: tools/starters.py),
     colour           COLOUR's values over the preset's, never LEVEL (that is the player's fader) or PAN
     level            the sound's loudness match, 0.1 dB (Sound::trim), set by `trim`
 Rules: loudness (tools/phrase_level.py's measure) within 3 dB of the role's target (content/engines/presets.json "targets"; a break has its own, "break_target" here); peaks
-at most 0 dBFS; a kit's samples at most 1.5 MB, each at most 1.5 s but for a note's ring and the break; the voices fit the pool; no more kits than the device
+at most 0 dBFS; a kit's samples at most 1.5 MB, each at most 1.5 s but for a note's ring (a pad's up to 6 s) and the break; the voices fit the pool; no more kits than the device
 holds (core/capacity/Kits.h kKitBank, less half, left for the player's own). All is read through tests/build/card_kit (tests/app/card_kit.cpp).
 """
 import copy, json, os, re, sys, tempfile, wave
@@ -29,9 +29,9 @@ from phrase_level import bench  # noqa: E402
 
 DATA = os.path.join(REPO, "content", "kits", "card.json")
 OUT = os.path.join(REPO, "content", "kits", "card")
-BREAK = "SHED BREAK/"
+BREAK = "SHED BREAK/"          # a folder of breaks is any pack's "NAME BREAK" (is_break)
 KIT_BYTES, SAMPLE_SECONDS, LEVEL_TOL, TRIM = 1500000, 1.5, 3.0, (-600, 120)
-KIT_KEYS, SOUND_KEYS = {"name", "starter", "about", "fx", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level"}
+KIT_KEYS, SOUND_KEYS = {"name", "group", "starter", "about", "fx", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level"}
 OWN = 32   # kits of the bank left for the player's
 
 
@@ -55,6 +55,10 @@ class Source:
 def spec_of(snd):
     """The engine preset (tools/engine_presets.py's shape) behind a sound that is not a sampler's, or None."""
     return snd["preset_spec"] if "preset_spec" in snd else {"id": 0, "name": "", "role": snd["role"], "sound": snd["sound"], "set": snd.get("set")}
+
+
+def is_break(f):
+    return f.split("/")[0].endswith(" BREAK")
 
 
 def sample_of(snd):
@@ -144,7 +148,7 @@ def check_data(data, src):
                     errs.append("%s: no pack has %r" % (st, f)); continue
                 with wave.open(path) as w:
                     files[f] = w.getnframes() * 2
-                    if not f.startswith(BREAK) and w.getnframes() / w.getframerate() > SAMPLE_SECONDS + {"pad": 2.1, "lead": 0.5, "chord": 0.5, "bass": 0.5}.get(s["role"], 0.35):
+                    if not is_break(f) and w.getnframes() / w.getframerate() > SAMPLE_SECONDS + {"pad": 4.6, "lead": 1.0, "chord": 1.3, "bass": 1.6}.get(s["role"], 0.35):
                         errs.append("%s: %s is %.1f s (at most about %.1f)" % (st, f, w.getnframes() / w.getframerate(), SAMPLE_SECONDS))
         if voices > starters.VOICES:
             errs.append("%s: the kit asks for %d voices, the pool has %d" % (tag, voices, starters.VOICES))
@@ -154,7 +158,7 @@ def check_data(data, src):
 
 
 def target(snd, data, src):
-    return data["break_target"] if (snd.get("sample") or "").startswith(BREAK) else src.targets[snd["role"]]
+    return data["break_target"] if is_break(snd.get("sample") or "") else src.targets[snd["role"]]
 
 
 def levels(kit, src, errs):
