@@ -49,6 +49,7 @@ class StepMode final : public ModeController {
     bool trackerOn() const;                           // this mode is on its tracker view (what Ui::tracker answers for the panel)
     bool inScaleNow() const;                           // IN SCALE as it bites: asked for, a scale set, and not a sampler lane (Ui::inScale)
     void enter();                                     // STEP pressed into the view: the row of the step the editor was on
+    void lengthen(int dir);
     bool trackerKey(Key k);                           // false: the key does what it does elsewhere
     void move(int d, bool octave);
     void open();

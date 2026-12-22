@@ -213,6 +213,12 @@ inline void phraseLane(Rig& r, uint16_t id) {
     }
 }
 
+// SHIFT is down: the panel map comes, a part a frame
+inline void shiftMapUp(Rig& r) {
+    r.sv.now += 400;
+    for (int i = 0; i < kShiftMapParts; ++i) { r.ui->tick(); r.sv.now += 40; }
+}
+
 // the demo's hand plus two more, a Where card and a Starter (which only the DECK page plays), on lane keys 1-5
 inline void handDeal(Rig& r) {
     static constexpr const char* kKeys[] = {"M01", "D01", "M13", "M02", "S04"};
@@ -474,6 +480,19 @@ inline const ScreenStateList& screenStates() {
             r.tp.playing = 1; r.tp.songPlaying = 1; r.tp.playRow = 1; r.tp.pat = r.pj->row[1].ground; r.tp.repLeft = r.pj->row[1].times; r.tp.shownStep = 6;
             r.ui->tick();
         }},
+        {"deck-round-would", [](Rig& r) {   // ROUND turned: the song it would deal, faint, in place of the one there
+            app::makeDemo(*r.pj);
+            r.key(Key::Glob); r.key(Key::Right);
+            r.ui->turn(7, 4);
+            r.ui->tick();
+        }},
+        {"deck-starter-would", [](Rig& r) {   // STARTER turned: the picked slot's Ground as it would be, faint, among the others
+            const uint8_t g[] = {0, 1, 0, 2};
+            for (int i = 0; i < 4; ++i) app::rowSlotInsert(*r.pj, i, g[i]);
+            r.key(Key::Glob); r.key(Key::Right); r.key(Key::Down);
+            r.ui->turn(3, 2);
+            r.ui->tick();
+        }},
         {"harmony", [](Rig& r) {   // INFO's face one (H04a): A minor, four chords, the third borrowed; the second sounding, the third dealt next
             r.pj->key = 9; r.pj->scale = 2;
             app::Progression& pg = r.pj->grounds[r.tp.pat].prog;
@@ -679,11 +698,11 @@ inline const ScreenStateList& screenStates() {
         {"source_chords", [](Rig& r) { r.sv.bank = &HostServices::chordPhrase(); r.pj->key = 9; r.pj->scale = kScaleMinor; r.ui->takePhrase(0, r.sv.bank->at(0)); r.lane(0).source = SRC_PHRASE; r.key(Key::Osc2); }},
         {"source_rhythm", [](Rig& r) { phraseLane(r, 49); r.key(Key::Osc2); }},
         // SHIFT held alone (C2): the panel map, on HOME and on STEP (their own SHIFT rows); SHIFT + a turn: no map, the knobs say FAST
-        {"shift_map", [](Rig& r) { r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},
-        {"shift_map_step", [](Rig& r) { r.stepNext(); r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},
-        {"shift_map_tracker", [](Rig& r) { r.stepNext(); r.key(Key::Right); r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},   // SHIFT + an arrow: the lanes
-        {"shift_map_list", [](Rig& r) { r.key(viewOf(Place::Memory).key); r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},   // + and − are the rows
-        {"shift_map_sound", [](Rig& r) { r.key(Key::Flt1); r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},   // three bars reads SAVE
+        {"shift_map", [](Rig& r) { r.ui->keyDown(Key::Shift); shiftMapUp(r); }},
+        {"shift_map_step", [](Rig& r) { r.stepNext(); r.ui->keyDown(Key::Shift); shiftMapUp(r); }},
+        {"shift_map_tracker", [](Rig& r) { r.stepNext(); r.key(Key::Right); r.ui->keyDown(Key::Shift); shiftMapUp(r); }},   // SHIFT + an arrow: the lanes
+        {"shift_map_list", [](Rig& r) { r.key(viewOf(Place::Memory).key); r.ui->keyDown(Key::Shift); shiftMapUp(r); }},   // + and − are the rows
+        {"shift_map_sound", [](Rig& r) { r.key(Key::Flt1); r.ui->keyDown(Key::Shift); shiftMapUp(r); }},   // three bars reads SAVE
         {"shift_turn", [](Rig& r) { r.soundPage(PG_FLT1); r.ui->keyDown(Key::Shift); r.ui->turn(0, 1); r.sv.now += 400; r.ui->tick(); }},
         // HAND held (P05, design L15): the table and the hand over the page; then two cards down (stopped: they land at once) and HAND held again
         {"hand", [](Rig& r) { handDeal(r); r.ui->keyDown(Key::Spare); }},
