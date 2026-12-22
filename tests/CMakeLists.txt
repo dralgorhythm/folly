@@ -675,6 +675,8 @@ function(share_firmware_objects)
             list(APPEND _exes ${_t})
         endif()
     endforeach()
+    list(APPEND _exes play_core)   # tests/play's library: the same firmware files again, in another folder's targets
+    get_filename_component(_fw_abs ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ABSOLUTE)
     # 1. expand $<TARGET_PROPERTY:x,SOURCES> (and its EXCLUDE filter) to x's literal list, before x is rewritten
     foreach(_t ${_exes})
         get_target_property(_srcs ${_t} SOURCES)
@@ -716,6 +718,7 @@ function(share_firmware_objects)
             list(APPEND _all_incs ${_i})
         endif()
         list(FILTER _i EXCLUDE REGEX "^${CMAKE_CURRENT_SOURCE_DIR}(/|$)")     # tests/ shadows no firmware header
+        list(REMOVE_ITEM _i ${FW} ${_fw_abs})                                  # every one of these sources sees firmware/src, however it is spelled
         get_target_property(_l ${_t} LINK_LIBRARIES)
         list(FILTER _l EXCLUDE REGEX "^(fw_dsp|fw_dsp_config|Threads::Threads)$")   # the fork's headers and defines change no object outside it
         foreach(_p d o i l)
