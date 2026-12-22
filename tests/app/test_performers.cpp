@@ -10,6 +10,8 @@
 
 #include "ScreenStates.h"
 #include "app/FactoryKits.h"
+#include "app/Mint.h"
+#include "app/Row.h"
 #include "app/Performers.h"
 
 static int checks = 0, fails = 0;
@@ -438,6 +440,81 @@ void randomSets() {
     }
 }
 
+// A minted card is the gesture again (design 13.3): landed on the song at home it plays what TEMP was playing when it was minted, on every
+// value a card can move; lifted, the song is as it was. A card the row or the hand names lands through the same door as a deck card.
+void mintedPlaysWhatTempPlayed() {
+    Rig r;
+    deal(r, 0);
+    Project& pj = *r.pj;
+    Ground& g = pj.grounds[0];
+    const auto song = copyOf(pj);
+    TempLog log{};
+    auto hold = [&](void* at, int wide, int by) {
+        TempEdit& e = log.e[log.n];
+        e = TempEdit{(uint32_t)((uint8_t*)at - (uint8_t*)&pj), 0, (uint8_t)wide, 0};
+        e.home = (int16_t)tempGet(pj, e);
+        tempPut(pj, e, e.home + by);
+        log.n = (uint8_t)(log.n + 1);
+    };
+    uint16_t hits[cap::kLanes] = {};
+    int playing = 0;
+    for (int l = 0; l < cap::kLanes; ++l) if (pj.sounds[l].engine != core::kNoUnit && !pj.sounds[l].mute) { hits[l] = (uint16_t)(1 + l % 3); ++playing; }
+    ok(playing >= 3, "the factory song has lanes that play");
+    log.held = 1;
+    using namespace engines::colour;
+    for (int l = 0, n = 0; l < cap::kLanes && n < 3; ++l)
+        if (hits[l]) { hold(&pj.sounds[l].colour[n == 0 ? FILTER : n == 1 ? REVERB : DRIVE], 2, n == 0 ? -250 : 180); ++n; }
+    for (int l = cap::kLanes - 1; l >= 0; --l) if (hits[l]) { hold(&g.lanes[l].root, 1, 5); break; }
+    hold(&g.rest, 1, g.rest < EN_PEAK ? 1 : -1);
+    const bool world = g.worlds[0].type != core::kNoUnit;
+    if (world) hold(&g.worlds[0].knobs[0], 1, g.worlds[0].knobs[0] < 100 ? 17 : -17);
+    const auto during = copyOf(pj);
+    const CardCtx ctx{0, 0, hits};
+    uint16_t id = 0;
+    ok(mintCard(pj, log, ctx, id) == Minted::Made && isMinted(id) && pj.minted[0].nFx == (world ? 6 : 5), "TEMP's hold is minted");
+    tempHome(pj, log);
+    const auto home = copyOf(pj);
+    ok(differs(pj, *song).empty(), "TEMP is home: the song is as it was," + differs(pj, *song));
+    CardTable table;
+    ok(table.land(pj, id, ctx) && table.idAt((CardSlot)pj.minted[0].slot) == id, "the minted card lands on its slot");
+    ok(differs(pj, *during).empty(), "and plays what TEMP was playing," + differs(pj, *during));
+    for (int i = 0; i < 40; ++i) table.step(pj, (uint32_t)i, ctx);
+    ok(differs(pj, *during).empty(), "it stays (no LIFE, no ramp)");
+    ok(table.lift(pj, (CardSlot)pj.minted[0].slot, ctx) && !memcmp(&pj, home.get(), sizeof(Project)), "lifted: the song is as it was, byte for byte");
+
+    // through the landing queue, as the hand and the row play it
+    run(r, 1);
+    key(r, Key::Lane);
+    key(r, Key::Play);
+    run(r, 8);
+    const uint32_t landed = r.tp.landed;
+    r.tp.landings.push(core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, id});
+    for (int b = 0; b < 400 && r.tp.landed == landed; ++b) run(r, 1);
+    ok(r.tp.landed != landed && r.tp.cards.idAt((CardSlot)pj.minted[0].slot) == id, "a CardLand of its id lands it in the interrupt");
+    r.tp.landings.push(core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, (uint16_t)(id + 1)});
+    run(r, 200);
+    ok(r.tp.cards.idAt((CardSlot)pj.minted[0].slot) == id, "an id the project does not have lands nothing");
+
+    // in the song row, through a save and a load
+    key(r, Key::Play);
+    run(r, 4);
+    ok(rowSlotInsert(pj, 0, 0) && rowEventAdd(pj, 0, 2, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, id}), "the song row plays the minted card");
+    projects(r, 0);
+    save(r);
+    pj.minted[0] = MintedCard{};
+    pj.nRowEvents = 0;
+    projects(r, 0);
+    load(r);
+    run(r, 4);
+    const CardSlot slot = (CardSlot)pj.minted[0].slot;
+    ok(pj.minted[0].id == id && pj.nRowEvents == 1 && !r.tp.cards.idAt(slot), "saved and loaded: the card and the row's change are back, the table is clear");
+    r.tp.pat = 0; r.tp.pstep = 0; r.tp.gstep = -1; r.tp.startRow = 0; r.tp.songPlaying = 1;
+    r.tp.playGen = r.tp.playGen + 1;
+    r.tp.playing = 1;
+    for (int b = 0; b < 400 && r.tp.cards.idAt(slot) != id; ++b) run(r, 1);
+    ok(r.tp.songPlaying && r.tp.cards.idAt(slot) == id, "and the song lands it");
+}
+
 }  // namespace
 
 int main() {
@@ -450,6 +527,7 @@ int main() {
     roomIsMeasuredAtHome();
     everyCardUnderTemp();
     randomSets();
+    mintedPlaysWhatTempPlayed();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

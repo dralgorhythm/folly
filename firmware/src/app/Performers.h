@@ -89,7 +89,8 @@ class Performers final : public TempOverlay {
     DBOY_COLD void cardLand(core::Tick t, const core::Landing& l, const uint16_t* hits) {
         CardTable& c = tp_.cards;
         if (l.kind == core::LandKind::CardLand) {
-            const CardDef* d = cardById(l.v);
+            CardDef own;
+            const CardDef* d = cardOf(pj_, l.v, own);
             if (!d) return;
             if (c.land(pj_, l.v, ctx(l.a, hits))) {
                 tp_.landed = tp_.landed + 1;
