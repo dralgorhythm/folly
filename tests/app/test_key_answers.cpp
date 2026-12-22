@@ -50,6 +50,7 @@ void pass(Rig& r, uint32_t ms) { r.sv.now += ms; r.ui->tick(); }
 void open(Rig& r, const Spot& at) {
     makeDemo(*r.pj);
     handDeal(r);
+    if (at.place == Place::Deck && at.face == 1) for (int i = 0; i < 2; ++i) rowSlotInsert(*r.pj, i, i);   // (a song to act on; an empty one: ctest take)
     r.sv.saveSlot(0, *r.pj);
     r.ui->startedOn({(int16_t)0, false});
     pass(r, 10);
@@ -70,7 +71,7 @@ std::string words(const Spot& s) { return std::string(viewOf(s.place).name) + " 
 bool already(const Spot& s, int k) {
     if (k == (int)Key::Lane) return s.place == Place::Home;
     if (k == (int)Key::Stop) return !s.playing;
-    if (k == (int)Key::Up) return s.place == Place::File || (s.place == Place::Deck && s.face == 0) || (s.place == Place::Info && s.face == 1);   // the top of a list
+    if (k == (int)Key::Up) return s.place == Place::File || s.place == Place::Deck || (s.place == Place::Info && s.face == 1);   // the top of a list
     return false;
 }
 
