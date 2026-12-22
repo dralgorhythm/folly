@@ -178,7 +178,7 @@ bool CardTable::plays(const Project& pj, const CardCtx& c, int l) {
 
 bool CardTable::fits(CardDo w, const LaneHead& h) {
     if (w == CardDo::NextPhrase) return h.source == SRC_PHRASE;
-    if (w != CardDo::Rate && w != CardDo::Repeat && w != CardDo::Mask && w != CardDo::Replay) return true;
+    if (fitsAnyLane(w)) return true;
     if (!h.len) return false;
     if (w == CardDo::Replay) return h.source != SRC_FOLLOW;   // (its hits are its target's)
     if (h.source == SRC_STEPS || h.source == SRC_EUCLID) return true;
@@ -192,40 +192,57 @@ bool CardTable::room(Project& pj, Ground& g, const CardMove& m, int by, const Ov
     return by > 0 ? v < p.hi : by < 0 && v > p.lo;
 }
 
-bool CardTable::fitsCard(const CardDef& d, CardTarget tg, const LaneHead& h) {
-    for (int i = 0; i < d.nFx; ++i)
-        if (d.fx(i).target == tg && !fits(d.fx(i).what, h)) return false;
-    return true;
+// The lanes a role may fall on: they play, and every move the card makes on that role fits them (most moves fit any lane, so the card is read once).
+DBOY_COLD uint32_t CardTable::mayTake(const Project& pj, const Ground& g, CardTarget tg, const CardCtx& c, const CardDef& d) {
+    static_assert(kCardDos <= 32, "a bit per kind of move");
+    uint32_t picky = 0;
+    for (int i = 0; i < d.nFx; ++i) {
+        const CardFx f = d.fx(i);
+        if (f.target == tg && !fitsAnyLane(f.what)) picky |= 1u << (int)f.what;
+    }
+    uint32_t m = 0;
+    for (int l = 0; l < cap::kLanes; ++l) {
+        bool ok = plays(pj, c, l);
+        for (uint32_t k = picky; ok && k; k &= k - 1) ok = fits((CardDo)__builtin_ctz(k), g.lanes[l]);
+        if (ok) m |= 1u << l;
+    }
+    return m;
 }
 
 DBOY_COLD uint32_t CardTable::lanes(const Project& pj, const Ground& g, CardTarget tg, const CardCtx& c, const CardDef& d) {
+    constexpr uint32_t kEvery = (1u << cap::kLanes) - 1u;
+    if (tg == CardTarget::All) return kEvery;
+    if (tg == CardTarget::Selected) return 1u << (c.sel & kSelLane) & kEvery;
     if (tg == CardTarget::AllButHighest) {
         const uint32_t top = lanes(pj, g, CardTarget::Highest, c, d);
-        return top ? ((1u << cap::kLanes) - 1u) & ~top : 0;   // (nothing plays: no top lane, and the card does nothing)
+        return top ? kEvery & ~top : 0;   // (nothing plays: no top lane, and the card does nothing)
     }
     uint32_t m = 0;
-    int best = -1;
-    bool sounded = false;
-    if (c.hits)
-        for (int l = 0; l < cap::kLanes; ++l) sounded = sounded || (c.hits[l] && plays(pj, c, l) && fitsCard(d, tg, g.lanes[l]));
+    if (tg == CardTarget::Busiest || tg == CardTarget::Quietest || tg == CardTarget::Lowest || tg == CardTarget::Highest) {
+        uint32_t may = mayTake(pj, g, tg, c, d), sounded = 0;
+        if (c.hits)
+            for (uint32_t b = may; b; b &= b - 1) if (c.hits[__builtin_ctz(b)]) sounded |= b & -b;
+        if (sounded) may = sounded;   // (one that sounded in the last bar, if any did)
+        int best = 0;
+        for (uint32_t b = may; b; b &= b - 1) {   // the first lane with the highest key
+            const int key = keyOf(pj, g, tg, c, __builtin_ctz(b));
+            if (!m || key > best) { best = key; m = b & -b; }
+        }
+        return m;
+    }
     for (int l = 0; l < cap::kLanes; ++l) {
         const LaneHead& h = g.lanes[l];
         switch (tg) {
-            case CardTarget::Selected: if (l == (c.sel & kSelLane)) m |= 1u << l; break;
-            case CardTarget::All: m |= 1u << l; break;
             case CardTarget::WorldA: case CardTarget::WorldB:
                 if (h.source == SRC_WORLD && h.world == (tg == CardTarget::WorldA ? 0 : 1)) m |= 1u << l;
                 break;
             case CardTarget::Floor: case CardTarget::Motion: case CardTarget::Harmony: case CardTarget::Air:
                 if ((int)roleDesc(pj.sounds[l].role).group - (int)RoleGroup::Floor == (int)tg - (int)CardTarget::Floor) m |= 1u << l;
                 break;
-            case CardTarget::Busiest: case CardTarget::Quietest: case CardTarget::Lowest: case CardTarget::Highest:
-                if (plays(pj, c, l) && fitsCard(d, tg, h) && (!sounded || c.hits[l]) && (best < 0 || keyOf(pj, g, tg, c, l) > keyOf(pj, g, tg, c, best))) best = l;
-                break;
             default: break;
         }
     }
-    return best >= 0 ? 1u << best : m;
+    return m;
 }
 
 int CardTable::keyOf(const Project& pj, const Ground& g, CardTarget tg, const CardCtx& c, int l) {
@@ -457,8 +474,10 @@ DBOY_COLD bool CardTable::put(Project& pj, CardOnTable& t, const CardDef& d, con
     t.n = 0;
     t.steps = 0;
     Ground& g = pj.grounds[t.ground];
+    CardTarget known = CardTarget::None;   // the target `on` was worked out for: a card's moves on one role share its lane, whatever the first of them changed
+    uint32_t on = 0;
     for (int i = 0; i < d.nFx; ++i) {
-        const CardFx& f = d.fx(i);
+        const CardFx f = d.fx(i);
         if (f.what == CardDo::Swap) {
             if (g.worlds[0].type == core::kNoUnit && g.worlds[1].type == core::kNoUnit) continue;
             tradeWorlds(g, c.over);
@@ -494,7 +513,9 @@ DBOY_COLD bool CardTable::put(Project& pj, CardOnTable& t, const CardDef& d, con
             continue;
         }
         const bool world = worldKind(f.what);
-        uint32_t at = world ? slots(g, f) : f.target == CardTarget::Lane ? (f.arg < cap::kLanes ? 1u << f.arg : 0u) : lanes(pj, g, f.target, c, d);
+        const bool lane = f.target == CardTarget::Lane;   // (each move its own)
+        if (!world && !lane && f.target != known) { known = f.target; on = lanes(pj, g, known, c, d); }
+        uint32_t at = world ? slots(g, f) : lane ? (f.arg < cap::kLanes ? 1u << f.arg : 0u) : on;
         if (f.what == CardDo::Offset && f.index == engines::colour::DUCK) at &= ~(1u << duckSource(pj));
         for (uint32_t b = at; b; b &= b - 1) {
             const int x = __builtin_ctz(b);
