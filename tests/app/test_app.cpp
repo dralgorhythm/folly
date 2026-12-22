@@ -1196,7 +1196,7 @@ static void testEmptyPattern() {
         for (auto s : l.st) empty = empty && !s.ov && !s.nLocks && !s.note && s.vel == 100 && s.prob == 100 && s.gate == l.gate;
     }
     ok(empty, "CLEAR held for a second empties every lane: no rhythm, no tapped steps, no locks, fresh steps");
-    ok(has(r.toast(), "P1 EMPTIED"), "and says so, and how to undo: " + r.toast());
+    ok(has(r.toast(), "GROUND 1 EMPTIED"), "and says so, and how to undo: " + r.toast());
     ok(L0.root == before->lanes[0].root && L0.mute == 1 && L0.n == before->lanes[0].len,
        "the lanes keep their sound, level, mute and length");
     ok(memcmp(&r.pj->grounds[1], &other, sizeof(Ground)) == 0, "the other patterns stay as they were");
@@ -1212,7 +1212,7 @@ static void testEmptyPattern() {
     holdClear(r, 1000);
     r.sv.now += 1000;
     holdClear(r, 1000);
-    ok(has(r.toast(), "P1 IS EMPTY"), "a second hold finds nothing to do: " + r.toast());
+    ok(has(r.toast(), "GROUND 1 IS EMPTY"), "a second hold finds nothing to do: " + r.toast());
     r.key(Key::SongK); ok(same(r, *before), "and the first hold's undo still brings the pattern back");
 
     r.sv.now += 1000;
@@ -2222,7 +2222,7 @@ static void testFx() {
         ok(r.tp.pat == 3, "CC69 = 3, stopped: P4 at once");
         r.key(Key::Play);
         ctl(midi::Ctl::Ground, 6, 0);
-        ok(r.tp.pat == 3 && r.tp.nextPat == 6 && has(r.toast(), "P7 AFTER P4"), "playing: P7 queued for the end of P4: " + r.toast());
+        ok(r.tp.pat == 3 && r.tp.nextPat == 6 && has(r.toast(), "GROUND 7 AFTER 4"), "playing: P7 queued for the end of P4: " + r.toast());
         r.key(Key::Stop);
         ctl(midi::Ctl::Punch, 0, 20);
         ok(r.pj->fx.punch[kPunchAmount] == 20, "CC87 sets PUNCH");
