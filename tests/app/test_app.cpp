@@ -6214,6 +6214,36 @@ static void testThreeBarsAndGrounds() {
     r.key(Key::Stop);
 }
 
+// MIX: lane keys held together turn together, each from its own place; one UNDO takes the turn back (M19)
+static void testMixHold() {
+    Rig r;
+    r.mix();
+    const auto level = [&](int l) { return (int)r.pj->sounds[l].colour[engines::colour::LEVEL]; };
+    r.pj->sounds[1].colour[engines::colour::LEVEL] = -100;
+    r.pj->sounds[4].colour[engines::colour::LEVEL] = -200;
+    r.ui->settle();
+    const int other = level(2), master = r.pj->master;
+    r.ui->layerDown(1); r.ui->layerDown(4);
+    const auto knob = [&] { UiFrameState f; r.ui->settle(); r.ui->frame(f); return std::string(f.cells[0].label.c_str()); };
+    ok(has(knob(), " +1"), "the knob says one more lane turns with it: " + knob());
+    r.turn(0, -4);
+    ok(level(1) == -120 && level(4) == -220 && level(2) == other, "two keys held: both levels move by the same, no other");
+    r.turn(4, -1);
+    ok(r.pj->master != master && level(1) == -120, "the bottom row is still the whole mix");
+    r.ui->layerUp(1);
+    r.turn(0, -1);
+    ok(level(1) == -120 && level(4) == -225, "one key let go: its lane stays");
+    r.ui->layerUp(4);
+    r.key(Key::SongK);
+    r.key(Key::SongK);
+    r.key(Key::SongK);
+    ok(level(1) == -100 && level(4) == -200, "UNDO: the held turn goes back on both lanes at once");
+    r.ui->layerDown(1); r.ui->layerDown(4);
+    r.home();
+    r.mix();
+    ok(!has(knob(), " +"), "leaving MIX lets the lanes go");
+}
+
 static void testPartClosesLock() {
     Rig r;
     r.home();
@@ -6496,6 +6526,7 @@ int main() {
     testFrameSnapshot();
     testFrameShowsGestures();
     testThreeBarsAndGrounds();
+    testMixHold();
     testWorldPage();
     testPickedWorldPlays();
     testPasteHoldsAudio();

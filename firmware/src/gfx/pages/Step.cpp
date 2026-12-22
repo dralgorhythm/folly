@@ -41,7 +41,7 @@ static void drawLaneStrip(Canvas& cv, const Ui& ui, const TransportView& tp, int
 // A chance under 100% or a condition makes the block see-through in a dashed outline, with the words over it; a step its ENERGY window or PLAYS
 // leaves out right now is nearly gone. The window's levels are four bars in the step's key. A step that is off keeps a thin mark where its note would be (the picked one, a dashed block), and a
 // keyboard on its side at the left holds the picked step's notes down. The knobs have the picked step's numbers.
-static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, uint32_t lc, uint32_t acc, int ph) {
+static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, int energy, uint32_t lc, uint32_t acc, int ph) {
     constexpr int kCols = 8, kColX = 110, kPitch = 104, kColW = 98;   // eight steps a page
     constexpr int kChipY = 134, kChipH = 28, kTop = 166, kBot = 384, kFootY = 386, kKeyX = 60, kKeyW = 42;
     const LaneHead& ln = ui.lane();
@@ -50,7 +50,6 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, uint32_
     const SampleLib& lib = ui.samples();
     const int li = ui.sel(), s0 = ui.stepPage() * 8;
     const bool smp = samplerOf(pj, li);
-    const int energy = tp.playing ? ui.transport().energy : g.rest;
     // a step's notes, in semitones over the lane's root; returns how many
     auto notesOf = [&](const StepView& st, int* out) {
         if (st.chord && !smp) {
@@ -236,7 +235,7 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     drawTabs(cv, 936, 101, tabs, 3, ui.face(), acc);
     cv.text(F::kDisplay600_16, pageX, 105, pg.c_str(), kDim, Align::Right, kLs04);
 
-    if (ui.stepSub() == 0) { drawNotes(cv, ui, tp, lc, acc, ph); return; }
+    if (ui.stepSub() == 0) { drawNotes(cv, ui, tp, f.energy, lc, acc, ph); return; }
 
     // the rows
     enum Row : uint8_t { RStep, RNote, RVel, RProb, RSample, RChord, RInv, RVoicing };

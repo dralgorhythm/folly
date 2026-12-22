@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_changes  # noqa: E402
 
 REPO = os.environ.get("GITHUB_REPOSITORY", "dralgorhythm/drumboy-nemesis")
-INFRA = re.compile(r"runner has received a shutdown signal|The operation was canceled|lost communication with the server|exit code 143\b")
+INFRA = re.compile(r"runner has received a shutdown signal|The operation was canceled|lost communication with the server|exit code 143\b|the packages did not download")
 
 
 def gh(*args, raw=False):
