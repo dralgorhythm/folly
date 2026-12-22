@@ -182,16 +182,30 @@ void Input::drain(app::Ui& ui) {
     }
 }
 
+#if DBOY_KEY_LEVEL
+static bool lineLow(int pad) {   // by Input::Pad
+    static GPIO_TypeDef* const kPort[] = {MX_X_INT_GPIO_Port, MX_A_INT_GPIO_Port, MX_B_INT_GPIO_Port};
+    static const uint16_t kPin[] = {MX_X_INT_Pin, MX_A_INT_Pin, MX_B_INT_Pin};
+    return !(kPort[pad]->IDR & kPin[pad]);
+}
+constexpr uint32_t kSweepMs = 250;   // the line says when a pad must be read: the sweep is only for a line that is stuck
+#else
+constexpr uint32_t kSweepMs = 50;
+#endif
+
 void Input::collect() {
     const uint32_t ms = HAL_GetTick();
-    // an expander holds its interrupt line until it is read; a missed edge would leave it held, so every pad is also read every 50 ms
-    const bool sweep = ms - lastPoll_ >= 50;
+    // an expander holds its interrupt line until it is read; a missed edge would leave it held, so every pad is also read now and then
+    const bool sweep = ms - lastPoll_ >= kSweepMs;
     if (sweep) lastPoll_ = ms;
     for (int p = 0; p < 3; ++p) {
 #if DBOY_I2C_RECOVERY
         if (!ok_[p] && !revivePad(p, ms)) continue;
 #else
         if (!ok_[p]) continue;
+#endif
+#if DBOY_KEY_LEVEL
+        if (line_[p].owes(lineLow(p))) pending_[p] = 1;
 #endif
         // the stock 1 ms settle after an interrupt before reading
         if (pending_[p] && !armed_[p]) { armed_[p] = true; pendingSince_[p] = ms; }
@@ -215,6 +229,9 @@ void Input::collect() {
         failures_ = 0;
         const uint16_t changed = (uint16_t)(s ^ state_[p]);
         state_[p] = s;
+#if DBOY_KEY_LEVEL
+        line_[p].read(changed != 0, lineLow(p));
+#endif
         for (int b = 0; b < 16; ++b) {
             if (!((changed >> b) & 1)) continue;
             const bool down = !((s >> b) & 1);   // active low
