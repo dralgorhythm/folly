@@ -1906,7 +1906,7 @@ void Ui::songTurns(const Undo::Tag& t, bool again) {
     if (to == RowNext::Loop && !tp_.songPlaying) { tp_.rowNext = RowNext::None; return; }   // (it had not begun)
     tp_.rowNextAt = to == RowNext::Loop ? t.wasAt : again || t.was == RowNext::None ? 0 : t.wasAt;
     tp_.jumpTo = -1;
-    if (!pj_.rowLen) tp_.rowNextAt = tp_.pat;
+    if (!pj_.rowLen && to != RowNext::Loop) tp_.rowNextAt = tp_.pat;   // (a Ground that looped is the one to go back to, not the Round's)
     tp_.rowNext = pj_.rowLen ? to : RowNext::Loop;
 }
 
