@@ -3,12 +3,16 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <initializer_list>
+#include <string>
+
 #include "app/FactoryPhrases.h"
 #include "app/Harmony.h"
 #include "app/Kit.h"
 #include "app/PhraseBank.h"
 #include "app/Landings.h"
 #include "app/Row.h"
+#include "app/Take.h"
 #include "fx/FxModels.h"
 #include "../core/Check.h"
 #include "V10File.h"
@@ -359,6 +363,87 @@ static void testPhrases() {
     ok(bank.add(k4) && !bank.add(k5), "and stops at its capacity");
 }
 
+// A take (app/Take.h): what the hand did over the song goes into the row where it landed, plays back the same from the song's first step, and
+// is the same again after a save and a load.
+static void testTake() {
+    const auto ok = [](bool good, const std::string& what) { ::ok(good, what.c_str()); };
+    using core::Landing; using core::LandKind; using core::LandGrid;
+    const auto hit = [](int slot, int step, Landing l, int was = 0, int wasSel = 0) {
+        return app::TakeHit{app::RowEvent{(uint8_t)slot, 0, (uint16_t)step, l}, (uint8_t)wasSel, (uint16_t)was};
+    };
+    const auto muteOf = [](int lane, int on) { return Landing{LandKind::MuteSet, LandGrid::Bar, (uint8_t)lane, 0, (uint16_t)on}; };
+    const auto fillOf = [](int hold) { return Landing{LandKind::Fill, LandGrid::Step, (uint8_t)hold, 0, 0}; };
+    const auto line = [](const app::RowEvent& e) {
+        return std::to_string(e.slot) + ":" + std::to_string(e.step) + " " + std::to_string((int)e.what.kind) + "/" + std::to_string(e.what.a) + "/" + std::to_string(e.what.v);
+    };
+    const auto lines = [&] { std::string v; for (int i = 0; i < a.nRowEvents; ++i) v += line(a.rowEvents[i]) + "; "; return v; };
+    const auto song = [] {   // two bars twice, then one bar
+        makeTypical(a);
+        a.grounds[1].bars = 2; a.grounds[2].bars = 1;
+        app::rowSlotInsert(a, 0, 1); app::rowSlotInsert(a, 1, 2);
+        a.row[0].times = 2;
+    };
+    const int M = (int)LandKind::MuteSet, F = (int)LandKind::Fill, L = (int)LandKind::CardLand, U = (int)LandKind::CardLift;
+    const auto str = [](std::initializer_list<int> v) { std::string s; int i = 0; for (int x : v) s += std::to_string(x) + (i == 0 ? ":" : i == 1 ? " " : i < 4 ? "/" : "; "), i = (i + 1) % 5; return s; };
+    static app::Take t;
+    song();
+    t.add(hit(0, 16, muteOf(3, 1), 0)); t.add(hit(0, 40, fillOf(1))); t.add(hit(0, 45, fillOf(0))); t.add(hit(1, 0, muteOf(3, 0), 1));
+    ok(t.write(a) == 0 && t.count() == 0, "a take goes into the row whole, and is empty again");
+    ok(lines() == str({0, 0, M, 3, 0, 0, 16, M, 3, 1, 0, 40, F, 1, 0, 0, 45, F, 0, 0, 1, 0, M, 3, 0}),
+       "each change where it landed, and the lane it was first to mute starts the song as it was: " + lines());
+    std::vector<uint8_t> f = save(a);
+    ok(load(f, b) && !memcmp(&a, &b, sizeof a), "the take survives a save and a load");
+    {   // played back: the same changes on the same steps
+        app::RowCursor cur;
+        app::rowSeek(cur, 0);
+        std::string got;
+        for (int g = b.row[0].ground; g >= 0; g = app::rowWrap(b, cur))
+            for (uint32_t s = 0; s < (uint32_t)b.grounds[g].bars * cap::kStepsPerBar; ++s)
+                app::rowDue(b, cur, s, [&](const Landing& l) { got += line(app::RowEvent{cur.slot, 0, (uint16_t)app::rowPlace(b, cur, s), l}) + "; "; });
+        ok(got == lines(), "and plays the same changes on the same steps: " + got);
+    }
+    // over a song that has changes: the mute it already sets is not seeded again, and one on the same step is replaced
+    t.add(hit(0, 32, muteOf(3, 0), 1)); t.add(hit(1, 0, muteOf(3, 1), 0));
+    ok(t.write(a) == 0 && lines() == str({0, 0, M, 3, 0, 0, 16, M, 3, 1, 0, 32, M, 3, 0, 0, 40, F, 1, 0, 0, 45, F, 0, 0, 1, 0, M, 3, 1}),
+       "a second take over the first: " + lines());
+
+    // cards: the one that was down when the take began starts the song
+    const uint16_t what = app::cardId("D07");
+    const app::CardDef* d = app::cardById(what);
+    song();
+    t.add(hit(0, 16, Landing{LandKind::CardLand, LandGrid::Bar, 4, 0, what}, app::kNoCard)); t.add(hit(1, 0, Landing{LandKind::CardLift, LandGrid::Bar, (uint8_t)d->slot, 0, 0}, what, 4));
+    ok(t.write(a) == 0 && lines() == str({0, 16, L, 4, what, 1, 0, U, (int)d->slot, 0}), "a card lands and lifts; the table was empty, so nothing is set at the start: " + lines());
+    song();
+    t.add(hit(0, 16, Landing{LandKind::CardLift, LandGrid::Bar, (uint8_t)d->slot, 0, 0}, what, 4));
+    ok(t.write(a) == 0 && lines() == str({0, 0, L, 4, what, 0, 16, U, (int)d->slot, 0}), "a card lifted that was down before the take: the song starts with it: " + lines());
+
+    // FILL still down when the take ends
+    song();
+    t.add(hit(0, 40, fillOf(1)));
+    t.write(a);
+    ok(lines() == str({0, 40, F, 1, 0, 0, 48, F, 0, 0}), "FILL never let go: let go on the next bar line: " + lines());
+    song();
+    t.add(hit(0, 60, fillOf(2)));
+    t.write(a);
+    ok(lines() == str({0, 60, F, 2, 0, 1, 0, F, 0, 0}), "in a slot's last bar: on the next slot's first step: " + lines());
+    song();
+    t.add(hit(1, 9, fillOf(1)));
+    t.write(a);
+    ok(lines() == str({0, 0, F, 0, 0, 1, 9, F, 1, 0}), "in the song's last bar: at its start, for a song that loops: " + lines());
+
+    // no room, no slot
+    song();
+    int n = 0;
+    while (t.add(hit(0, n % 64, Landing{LandKind::Chord, LandGrid::Bar, 2, 0, 0}))) ++n;
+    ok(n == cap::kRowEvents && t.write(a) == 0 && a.nRowEvents == cap::kRowEvents, "a take holds as many as the row, and they fit an empty one");
+    t.add(hit(0, 0, muteOf(1, 1))); t.add(hit(0, 1, muteOf(1, 0)));
+    ok(t.write(a) == 2 && a.nRowEvents == cap::kRowEvents, "a full row takes no more, and the take says how many it lost");
+    song();
+    t.add(hit(1, 0, muteOf(1, 1))); t.add(hit(0, 40, muteOf(2, 1)));
+    app::rowSlotRemove(a, 1); a.row[0].times = 1;
+    ok(t.write(a) == 2, "a change whose slot is gone, or is shorter now, is lost and counted");
+}
+
 // The song row (app/Row.h, section ROW): a project with no row writes no section; slots and their changes round-trip; an edit keeps the
 // changes with their slot and in order; a load clamps; the cursor plays each change once, on its step, and walks the slots.
 static void testRow() {
@@ -390,7 +475,7 @@ static void testRow() {
 
     // the cursor: slot 0 is Ground 1 (two bars) twice, then slot 1, then round again
     app::RowCursor cur;
-    app::rowSeek(a, cur, 0);
+    app::rowSeek(cur, 0);
     std::vector<int> got;
     auto play = [&](uint32_t pstep) { app::rowDue(a, cur, pstep, [&](const Landing& l) { got.push_back((int)l.kind * 1000 + (int)pstep); }); };
     for (uint32_t s = 0; s < 32; ++s) play(s);
@@ -403,14 +488,39 @@ static void testRow() {
     got.clear();
     for (uint32_t s = 4; s < 16; ++s) play(s);
     ok(got == std::vector<int>{(int)LandKind::Fill * 1000 + 8}, "a slot joined part way plays what is still to come");
-    ok(app::rowWrap(a, cur) == 1 && cur.slot == 0 && cur.next == 0, "a row that loops goes back to its first slot");
-    app::rowSeek(a, cur, 0);
+    ok(app::rowWrap(a, cur) == 1 && cur.slot == 0 && cur.pass == 0, "a row that loops goes back to its first slot");
+    app::rowSeek(cur, 0);
     play(5);
     got.clear();
     play(6);
-    ok(got.empty() && cur.next == 1, "a change whose step has gone by is passed over, not played late");
+    ok(got.empty(), "a change whose step has gone by is passed over, not played late");
+    {   // the row changes under a cursor in the middle of a slot: what is still to come plays, once, whatever came or went before it
+        const Landing late{LandKind::MuteSet, LandGrid::Step, 5, 0, 1};
+        memcpy(&b, &a, sizeof a);
+        app::rowSeek(cur, 0);
+        got.clear();
+        for (uint32_t s = 0; s < 32; ++s) {
+            if (s == 7) ok(app::rowEventAdd(a, 0, 3, late) && app::rowEventAdd(a, 0, 20, late), "changes go in behind the cursor and ahead of it");
+            if (s == 22) { app::rowEventRemove(a, 0); app::rowEventRemove(a, 0); }
+            play(s);
+        }
+        ok(got == (std::vector<int>{(int)LandKind::MuteSet * 1000, (int)LandKind::MuteSet * 1000 + 20}), "the one ahead plays, the one behind does not");
+        app::rowWrap(a, cur);
+        got.clear();
+        for (uint32_t s = 0; s < 32; ++s) play(s);
+        ok(got.size() == 2, "and two taken out behind it cost the second pass nothing");
+        memcpy(&a, &b, sizeof a);
+    }
+    {   // a mute (or FILL) on a step that has one for the same lane takes its place, and is the last of that step
+        memcpy(&b, &a, sizeof a);
+        const Landing off{LandKind::MuteSet, LandGrid::Step, 3, 0, 0}, other{LandKind::MuteSet, LandGrid::Step, 4, 0, 1};
+        ok(app::rowEventAdd(a, 0, 0, other) && app::rowEventAdd(a, 0, 0, off) && a.nRowEvents == b.nRowEvents + 1 && a.rowEvents[0].what.a == 4 &&
+           a.rowEvents[1].what.a == 3 && a.rowEvents[1].what.v == 0 && a.rowEvents[2].what.kind == LandKind::CardLand,
+           "a lane's mute set again on the same step: one change, the last one made");
+        memcpy(&a, &b, sizeof a);
+    }
     a.rowLoop = 0;
-    app::rowSeek(a, cur, 1);
+    app::rowSeek(cur, 1);
     ok(app::rowWrap(a, cur) == -1, "a row that stops ends after its last slot");
 
     // edits move a slot's changes with it
@@ -424,8 +534,8 @@ static void testRow() {
     while (app::rowSlotInsert(a, a.rowLen, 0)) {}
     ok(a.rowLen == cap::kRowSlots, "the row fills to its capacity and then refuses");
     int n = 0;
-    while (app::rowEventAdd(a, n % 3, (uint32_t)(n % 16), fill)) ++n;
-    ok(n == cap::kRowEvents, "and so do its changes");
+    while (app::rowEventAdd(a, n % 3, (uint32_t)(n % 16), chord)) ++n;
+    ok(n == cap::kRowEvents && !app::rowEventAdd(a, 0, 0, fill), "and so do its changes");
     ok(load(save(a), b) && !memcmp(&a, &b, sizeof a), "a full row round-trips");
     printf("  a full row: %zu bytes more\n", save(a).size() - plain);
 
@@ -448,7 +558,7 @@ static void testRow() {
     sanitize(a, registryParams);
     ok(!memcmp(&a, &b, sizeof a), "sanitize is idempotent on the row");
     ok(load(save(a), b) && !memcmp(&a, &b, sizeof a), "and the kept kind survives a save and a load");
-    app::rowSeek(a, cur, 0);
+    app::rowSeek(cur, 0);
     got.clear();
     for (uint32_t s = 0; s < 16; ++s) play(s);
     ok(got == std::vector<int>{(int)LandKind::MuteSet * 1000 + 1}, "the kind this build lacks plays nothing");
@@ -634,6 +744,7 @@ static void testRegistryFits() {
 int main() {
     testPhrases();
     testRow();
+    testTake();
     testFactoryPhrases();
     testHarmony();
     testOldFile();
