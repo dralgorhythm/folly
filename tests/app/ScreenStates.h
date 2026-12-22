@@ -407,6 +407,17 @@ inline const ScreenStateList& screenStates() {
             r.tp.playing = 1; r.tp.songPlaying = 1; r.tp.pat = 1; r.tp.playRow = 1; r.tp.repLeft = 1; r.tp.shownStep = 20;
             r.ui->tick();
         }},
+        {"deck-row-take", [](Rig& r) {   // the song with a take on (design 13.1): one change placed before, three that have just landed and are not in it yet
+            r.pj->grounds[1].bars = 2;
+            for (int i = 0; i < 3; ++i) app::rowSlotInsert(*r.pj, i, i % 2);
+            app::rowEventAdd(*r.pj, 0, 8, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 3, 0, 1});
+            r.key(Key::Glob); r.key(Key::Right);
+            r.tp.playing = 1; r.tp.songPlaying = 1; r.tp.pat = 1; r.tp.playRow = 1; r.tp.repLeft = 1; r.tp.shownStep = 13;
+            r.key(Key::Rec);
+            const int at[] = {4, 10, 12};
+            for (int k : at) r.tp.taken.push(app::TakeHit{app::RowEvent{1, 0, (uint16_t)k, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 2, 0, 1}}, 0, 0, 0});
+            r.ui->tick();
+        }},
         {"deck-round", [](Rig& r) {   // a dealt Round (app/Round.h) playing its second slot: its number, the next card and how far off it is
             app::makeDemo(*r.pj);
             r.key(Key::Glob); r.key(Key::Right);
@@ -426,6 +437,15 @@ inline const ScreenStateList& screenStates() {
             pg.slots[2].flags = app::kSlotBorrow;
             r.key(Key::Info); r.shiftKey(Key::Right); r.shiftKey(Key::Right);
             r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 5; r.tp.queuedSlot = 2; r.tp.queuedDegree = 2; r.tp.queuedFlags = app::kChordBorrow;
+            r.ui->tick();
+        }},
+        {"harmony_turn", [](Rig& r) {   // TURNAROUND on, its V sounding; Sandpile's GRAIN moves the chords
+            r.pj->key = 9; r.pj->scale = 2;
+            app::Ground& g = r.pj->grounds[r.tp.pat];
+            g.worlds[1].type = core::unit::Sandpile;
+            g.prog.length = 3; g.prog.advance = app::ADV_WORLD; g.prog.world = 1; g.prog.channel = 0; g.prog.turnaround = 1;
+            r.key(Key::Info);
+            r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 4; r.tp.chordFlags = app::kChordBorrow | app::kChordTurn; r.tp.queuedSlot = 2;
             r.ui->tick();
         }},
         {"project-midi", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::Info); r.key(Key::Right); for (int i = 0; i < 9; ++i) r.key(Key::Down); r.ui->tick(); }},   // INFO, on lane 9
@@ -575,6 +595,27 @@ inline const ScreenStateList& screenStates() {
         {"listen_none", [](Rig& r) { r.key(Key::Amp); }},
         // SOURCE (F03): the default lane (EUCLID); a lane on MUSIC BOX (a lead: notes) playing, its neighbours in the scroll above and below; one on TRAP ROLL (a hat: hits as tall as loud)
         {"source_world", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2); }},
+        {"source_ladder", [](Rig& r) {   // a CHORD lane a world plays, RANGE 4, REACH 3, STRAY 30: its hits at their notes
+            makeDemo(*r.pj);
+            app::LaneHead& l = r.lane(2);
+            l.pitch = (uint8_t)app::Follow::Chord; l.range = 4; l.reach = 3; l.stray = 30;
+            r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2);
+        }},
+        {"source_fill", [](Rig& r) {   // a Euclid lane on KEY that strays, FILL held: ACCENT's rims and ROLL's ticks lit
+            r.key(Key::Osc2);
+            r.lane(0).pitch = (uint8_t)app::Follow::Key; r.lane(0).stray = 40; r.lane(0).energy = app::ER_BOTH;
+            r.ui->keyDown(Key::Fill);
+        }},
+        {"source_notes", [](Rig& r) {   // face two on the lane source_ladder has
+            makeDemo(*r.pj);
+            app::LaneHead& l = r.lane(2);
+            l.pitch = (uint8_t)app::Follow::Chord; l.range = 4; l.reach = 3; l.stray = 30;
+            r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2); r.key(Key::Right);
+        }},
+        {"source_notes_phrase", [](Rig& r) {   // ... on a pitched phrase, FILL held
+            phraseLane(r, 18); r.lane(0).pitch = (uint8_t)app::Follow::Key; r.lane(0).energy = app::ER_BOTH;
+            r.key(Key::Osc2); r.key(Key::Right); r.ui->keyDown(Key::Fill);
+        }},
         {"source_follow", [](Rig& r) { makeDemo(*r.pj); r.lane(1).source = SRC_FOLLOW; r.lane(1).follow = 0; r.ui->layerDown(1); r.ui->layerUp(1); r.play(6 * 375); r.key(Key::Osc2); }},
         {"source_euclid", [](Rig& r) { r.key(Key::Osc2); }},
         {"source_phrase", [](Rig& r) { phraseLane(r, 18); r.play(20 * 8); r.key(Key::Osc2); }},
@@ -592,6 +633,15 @@ inline const ScreenStateList& screenStates() {
              r.key(Key::Glob);
              r.ui->layerDown(1); r.ui->layerUp(1);
              r.key(Key::Down); r.key(Key::Down);
+         }},
+        {"deck-table-mint", [](Rig& r) {   // a card just minted (design 13.3): TEMP held on FILTER, the third slot emptied, the three bars pressed
+             handDeal(r);
+             r.pj->hand[2] = 0;
+             r.ui->keyDown(Key::StepK);   // (the rig starts on HOME: its last knob is FILTER)
+             for (int i = 0; i < 9; ++i) r.ui->turn(7, -3);
+             r.key(Key::Glob);
+             r.key(Key::Down); r.key(Key::Down);
+             r.key(Key::Ok);
          }},
         {"hand_table", [](Rig& r) {
              handDeal(r);

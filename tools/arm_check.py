@@ -173,7 +173,7 @@ def main(argv):
         rc, text = report(base, head)
         print("If a line got looser (a Kernels row up, the ITCM line down), add a docs/manifest/ entry; CI's manifest check decides.")
     for l in text.splitlines():
-        if re.match(r"FAIL|::warning::|(FLASH|RAM_D1|DTCMRAM|ITCMRAM) +\d+ +\d+ +[+-]|ITCM hot bytes placed|start-up:", l):
+        if re.match(r"FAIL|::warning::|(FLASH|RAM_D1|DTCMRAM|ITCMRAM) +\d+ +\d+ +[+-]|ITCM hot bytes placed|start-up:|stack:", l):
             print(l)
     print(("FAIL" if rc else "ok") + f": CI's ARM job on this tree (full report: {os.path.relpath(OUT, ROOT)}/report.md)")
     return rc

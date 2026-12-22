@@ -5,6 +5,7 @@
 
 #include "core/Cold.h"
 
+#include "app/Energy.h"
 #include "app/Model.h"
 #include "app/Roles.h"
 #include "app/Theory.h"
@@ -17,6 +18,8 @@
 // CHORD lane plays in them (degrees, chord tones, led voicings, STRAY). The Sequencer owns one and calls it from the step block and the world
 // host (sequencer cut 2, architecture 2026-12-21); it never queues an event, reads the clock or touches the sink. Integer maths and table reads.
 namespace app {
+
+constexpr uint8_t kChordTurn = 4;   // with Transport.h's ChordFlag bits: TURNAROUND plays this chord (the V under a held FILL, or the I it drops to)
 
 // A chord as it is dealt, with its tones worked out once, so a note reads a table and a lane's voicing is led once per chord.
 struct HeardChord {
@@ -39,9 +42,9 @@ class Harmony {
     // PLAY: the playing Ground's progression starts on the bar of the step at `at`; `seed` is the run's (WANDER and STRAY draw from it)
     void start(core::Tick at, uint32_t seed);
     // A step line (after its landings, so a Ground that landed on it starts its progression). (inline: most lines are neither a bar line nor
-    // the step before one, two compares in the step block)
+    // the step before one, two compares in the step block; FILL held or just let go is the third, for TURNAROUND)
     void step(core::Tick tick, int ps) {
-        if ((ps % cap::kStepsPerBar == 0 && tick != chord_.at) || (ps + 1) % cap::kStepsPerBar == 0) barStep(tick, ps);
+        if ((ps % cap::kStepsPerBar == 0 && tick != chord_.at) || (ps + 1) % cap::kStepsPerBar == 0 || turn_ != TurnOff || five_ || tp_.fillLanded == FH_FILL) barStep(tick, ps);
     }
     // A tapped chord lands (H04b, design 14.5)
     void tap(core::Tick t, const core::Landing& l);
@@ -77,6 +80,10 @@ class Harmony {
 
    private:
     static constexpr core::Tick kNoAdvance = 0xffffffffu;
+    // TURNAROUND's place in a FILL, step for step with EnergyRamp (Energy.h): rising to the bar line, held past it, let go and running out to one
+    enum Turn : uint8_t { TurnOff, TurnRise, TurnHeld, TurnFinish };
+    void turnStep(int ps);
+    void resolve();
     void barStep(core::Tick tick, int ps);
     void deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from, int startBar);
     void dealTones(HeardChord& c);
@@ -98,6 +105,9 @@ class Harmony {
     core::Tick advanceAt_ = kNoAdvance;   // ADV_WORLD: the earliest hit on the progression's channel not yet spent on a change
     core::Tick advanceSpent_ = 0;         // the bar line of the last world-driven change: a hit before it (one burst) is spent
     uint16_t serial_ = 0;
+    uint8_t turn_ = TurnOff;              // Turn
+    bool five_ = false;                   // the V sounds in chord_ now; under it, the chord it replaced:
+    uint8_t underDegree_ = 0, underFlags_ = 0;
     int voice_[kLanes][kMaxChordNotes] = {};   // each CHORD lane's last led voicing, before SPREAD (voiceLead's prev)
     uint8_t voiceN_[kLanes] = {};
     uint16_t voiceSerial_[kLanes] = {}, voiceKey_[kLanes] = {};   // the chord and (notch, stack, spread) it was led for

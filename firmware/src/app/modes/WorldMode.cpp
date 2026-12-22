@@ -8,6 +8,15 @@
 namespace app {
 
 namespace {
+// GRID's stops, coarse to fine (QGrid's own order is the file's)
+constexpr uint8_t kGridStops[] = {QG_4, QG_8, QG_8T, QG_16, QG_16T, QG_32};
+constexpr const char* kGridNames[] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
+constexpr int kGridCount = (int)(sizeof(kGridStops) / sizeof(kGridStops[0]));
+static_assert(kGridCount == kQGrids && sizeof(kGridNames) / sizeof(kGridNames[0]) == kQGrids, "a stop and a name per grid");
+int gridStop(uint8_t grid) {
+    for (int i = 0; i < kGridCount; ++i) if (kGridStops[i] == grid) return i;
+    return 0;
+}
 constexpr int kTopKnobs = 4;   // the top knob row; the bottom row is the run controls
 int ownSlot(const LaneHead& l) { return l.source == SRC_WORLD && l.world < cap::kWorldSlots ? l.world : 0; }
 const worlds::WorldDesc* worldOf(const Ground& g, const LaneHead& l) {   // the world the lane plays, if it has channels to play
@@ -103,7 +112,7 @@ void WorldMode::done() {
 void WorldMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
     if (choosing()) { setBind(b, 0, Type); setBind(b, 1, Preset); setBind(b, 2, Seed); setBind(b, 3, Hears); }
     else for (int i = 0; i < cap::kWorldKnobs && i < kTopKnobs; ++i) setBind(b, i, WorldKnob, i);
-    setBind(b, 4, Cycle); setBind(b, 5, Mischief); setBind(b, 6, Quantize); setBind(b, 7, Channel);
+    setBind(b, 4, Cycle); setBind(b, 5, Mischief); setBind(b, 6, choosing() ? Grid : Quantize); setBind(b, 7, Channel);
 }
 
 bool WorldMode::describe(const Bind& bd, int, Cell& c) const {
@@ -133,6 +142,11 @@ bool WorldMode::describe(const Bind& bd, int, Cell& c) const {
             c.label.add("QUANTIZE");
             c.value.num(w.quantize).ch('%');
             c.bar = w.quantize / 100.0f;
+            return true;
+        case Grid:
+            c.label.add("GRID");
+            c.value.add(kGridNames[gridStop(w.grid)]);
+            c.bar = gridStop(w.grid) / (float)(kGridCount - 1);
             return true;
         case Channel: describeChannel(p_.pattern(), laneTaps() ? p_.lane() : LaneHead{}, c); return true;
         case Type:
@@ -172,6 +186,7 @@ bool WorldMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case Cycle: value = w.cycle; hi = cap::kGroundBars; return true;
         case Mischief: value = w.mischief; hi = lim::kWorldKnob.hi; return true;
         case Quantize: value = w.quantize; hi = lim::kQuantize.hi; return true;
+        case Grid: value = gridStop(w.grid); hi = kGridCount - 1; return true;
         case Channel: return laneTaps() && placeChannel(p_.pattern(), p_.lane(), value, hi);
         case Type: value = worlds::placeOf(w.type); hi = worlds::places(); return true;
         case Preset: {
@@ -200,6 +215,7 @@ bool WorldMode::apply(const Bind& bd, int d) {
         case Cycle: turn(w.cycle, 0, cap::kGroundBars); return true;   // (the sequencer takes a new loop on the next bar line)
         case Mischief: turn(w.mischief, lim::kWorldKnob.lo, lim::kWorldKnob.hi); return true;
         case Quantize: turn(w.quantize, lim::kQuantize.lo, lim::kQuantize.hi); return true;
+        case Grid: w.grid = kGridStops[clampi(gridStop(w.grid) + (d > 0 ? 1 : -1), 0, kGridCount - 1)]; return true;
         case Channel: if (laneTaps()) turnChannel(p_.pattern(), p_.lane(), d); return true;
         case Type: {   // (the sequencer starts another world on the bar line; the page shows it at once)
             const int from = worlds::placeOf(w.type), to = clampi(from + (d > 0 ? 1 : -1), 0, worlds::places());

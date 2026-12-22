@@ -1514,7 +1514,20 @@ static void testHarmony() {
     r.shiftKey(Key::Left); r.shiftKey(Key::Left); ok(r.ui->harmonySlot() == 2, "the cursor goes round inside LENGTH");
     r.turn(5, -2); ok(pg.length == 1 && r.ui->harmonySlot() == 0, "a shorter progression pulls the cursor in");
     r.turn(6, 1); ok(pg.wander > 0, "WANDER");
-    r.turn(7, 1); ok(pg.advance == ADV_WORLD && r.cell(4).dis, "ADVANCE WORLD; RATE is then dimmed");
+    Ground& g = r.pj->grounds[r.tp.pat];
+    r.turn(7, 1); ok(pg.advance == ADV_BAR && has(r.toast(), "NO WORLD"), "ADVANCE with no world on the Ground stays on BAR and says why: " + r.toast());
+    g.worlds[0].type = core::unit::Fireflies; g.worlds[1].type = core::unit::Sandpile;
+    const int inA = worlds::find(core::unit::Fireflies)->channels, inB = worlds::find(core::unit::Sandpile)->channels;
+    r.turn(7, 1); ok(pg.advance == ADV_WORLD && pg.world == 0 && pg.channel == 0 && r.cell(4).dis && r.val(7) == "A FLY 1", "ADVANCE: world A's first channel; RATE is then dimmed: " + r.val(7));
+    for (int i = 0; i < inA; ++i) r.turn(7, 1);
+    ok(pg.world == 1 && pg.channel == 0 && r.val(7).substr(0, 2) == "B ", "past A's channels, B's: " + r.val(7));
+    for (int i = 0; i < inB + 3; ++i) r.turn(7, 1);
+    ok(pg.world == 1 && pg.channel == inB - 1, "and it stops on B's last");
+    g.worlds[1].type = core::kNoUnit;
+    ok(r.val(7) == "NOTHING", "a world that has gone moves nothing, and ADVANCE says so");
+    r.turn(7, -1); ok(pg.advance == ADV_BAR && r.val(7) == "BAR" && !r.cell(4).dis, "a turn down brings BAR and RATE back");
+    r.shiftKey(Key::Ok); ok(pg.turnaround == 1 && !(pg.slots[0].flags & kSlotBorrow) && has(r.toast(), "TURNAROUND ON"), "SHIFT + three bars: TURNAROUND, and no BORROW");
+    r.key(Key::SongK); ok(pg.turnaround == 0, "one UNDO takes it back");
     r.key(Key::Right); ok(r.ui->face() == 1 && r.label(0) == "CLOCK" && r.label(1) != "SCALE", "▷: the SETUP list, CLOCK first (KEY and SCALE are HARMONY's)");
     r.key(Key::Info); r.key(Key::Info); ok(r.ui->face() == 0, "the INFO key opens face one again");
 }
@@ -2245,7 +2258,7 @@ static void testFx() {
     ok(pj->fx.send[1][1] == 0, "no send column lives in a project (the two sends are the sound's COLOUR, the chorus is a slot's)");
     pj->fx.slots[0] = pj->fx.slots[1] = SLOT_CHORUS; pj->fx.punch[kPunchModel] = 9;
     sanitizeFx(pj->fx);
-    ok(pj->fx.slots[0] == SLOT_CHORUS && pj->fx.slots[1] != SLOT_CHORUS && pj->fx.punch[kPunchModel] == 1, "two slots never hold the same effect; PUNCH's MODEL is clamped");
+    ok(pj->fx.slots[0] == SLOT_CHORUS && pj->fx.slots[1] != SLOT_CHORUS && pj->fx.punch[kPunchModel] == kPunchModels - 1, "two slots never hold the same effect; PUNCH's MODEL is clamped");
     delete pj;
 
     // the FX screen (design 12.2): the DESK to play, the SLOTS list to set up, on ◁ ▷; no tabs
@@ -6181,6 +6194,34 @@ static void testTrackerTiles() {
     ok(off <= 4, "the playhead on the other page is a mark under the grid: " + std::to_string(off));
 }
 
+// SOURCE's note and FILL knobs (roadmap audit M2, M7): RANGE, STRAY, REACH on a world lane, STRAY and FILL on one with steps, greyed with a reason on FREE
+static void testSourceKnobs() {
+    Rig r;
+    r.key(Key::Osc2);
+    LaneHead& h = r.pj->grounds[r.tp.pat].lanes[r.ui->sel()];
+    h.source = SRC_WORLD; h.pitch = (uint8_t)Follow::Chord;
+    ok(r.labels(0) == "SOURCE,COMBINE,CHANNEL,RANGE" && r.labels(4) == "STRAY,REACH,PITCH,BASE", "a world lane: " + r.labels(0) + " / " + r.labels(4));
+    r.turn(3, 4); r.turn(4, 10); r.turn(5, 3);
+    ok(h.range == 4 && h.stray == 10 && h.reach == 3 && r.val(4) == "10%" && r.val(5) == "+3", "RANGE, STRAY and REACH turn the lane's");
+    r.turn(3, 99); ok(h.range == lim::kRange.hi, "RANGE stops at its limit");
+    h.pitch = (uint8_t)Follow::Free;
+    r.turn(4, 5); ok(h.stray == 10 && r.cell(3).dis && r.cell(4).dis && r.cell(5).dis && has(r.toast(), "PITCH FREE"), "FREE: they do nothing and say why: " + r.toast());
+    h.source = SRC_EUCLID; h.energy = ER_BOTH;
+    ok(r.label(3) == "FILL" && r.val(3) == "BOTH" && r.label(4) == "STRAY" && r.label(5) == "LENGTH", "Euclid: FILL and STRAY in the free places");
+    r.turn(3, -1); ok(h.energy == ER_RATCHET && r.val(3) == "ROLL", "FILL: ROLL");
+    h.source = SRC_PHRASE;
+    ok(r.label(5) == "LENGTH", "a phrase lane keeps LENGTH on face one");
+    r.key(Key::Right);
+    ok(r.ui->face() == 1 && r.labels(0) == "PITCH,BASE,RANGE,STRAY" && r.labels(4).substr(0, 11) == "REACH,FILL,", "NOTES: " + r.labels(0) + " / " + r.labels(4));
+    h.pitch = (uint8_t)Follow::Key; h.range = 2;
+    r.turn(5, -1); ok(h.energy == ER_ACCENT, "FILL turns on a phrase lane");
+    r.turn(2, 3); ok(h.range == 2 && r.cell(2).dis && has(r.toast(), "WORLD LANES"), "RANGE is a world's, and says so: " + r.toast());
+    h.source = SRC_WORLD; h.combine = COMB_WORLD;
+    r.turn(2, 3); ok(h.range == 5, "and turns on a world lane");
+    ok(r.cell(5).dis, "where FILL has no steps to answer with");
+    r.key(Key::Osc2); r.key(Key::Osc2); ok(r.ui->face() == 0, "the key opens face one again");
+}
+
 // PART moves to another part's lane: a lock open on the old lane closes, as any lane change closes it (#56). Before, the lock stayed on lane 1
 // (part A) while the SOUND pages showed part B, and a turn wrote part B's page into a lane 1 step.
 // UiFrameState (#59 step 4): one copy of what the interrupt moves, and the cells, as the live accessors give them
@@ -6202,6 +6243,11 @@ static void testWorldPage() {
     r.turn(4, 2); ok(g.worlds[0].cycle == 2 && r.val(4) == "2 BARS", "B1 sets CYCLE in bars: " + r.val(4));
     r.turn(4, -9); ok(g.worlds[0].cycle == 0 && r.val(4) == "OFF", "down to OFF");
     r.turn(6, 200); ok(g.worlds[0].quantize == 100, "QUANTIZE stops at 100");
+    r.key(Key::Ok); ok(r.label(6) == "GRID" && r.val(6) == "1/16", "choosing, QUANTIZE's place is its GRID: " + r.val(6));
+    r.turn(6, -1); ok(g.worlds[0].grid == QG_8T && r.val(6) == "1/8T", "GRID goes coarse to fine: " + r.val(6));
+    for (int i = 0; i < 9; ++i) r.turn(6, 1);
+    ok(g.worlds[0].grid == QG_32 && r.val(6) == "1/32", "and stops at 1/32");
+    r.key(Key::Ok); ok(r.label(6) == "QUANTIZE", "three bars again: QUANTIZE");
     r.turn(7, 1); ok(g.lanes[3].channel == 2 && r.val(7) == "FLY 3", "B4 moves the lane to the world's next channel");
     // the copy: while playing, the slot the sequencer runs (its own state), and stopped, the world as its setup starts it
     worlds::SlotView v;
@@ -6538,6 +6584,66 @@ static void testPhrasePrint() {
     ok(on > 0 && chords == on, "a printed chord phrase: every hit holds a chord (" + std::to_string(chords) + " of " + std::to_string(on) + ")");
 }
 
+// Minting on TABLE (design 13.3; #171): with TEMP held, the three bars keeps what TEMP holds as a card of the project's own, in the picked hand
+// slot. Let go, the knob is home and the card plays the gesture again. The small ring twice throws a minted card away; UNDO brings it back.
+static void testMint() {
+    Rig r;
+    for (int i = 0; i < cap::kHandSlots; ++i) r.pj->hand[i] = 0;
+    r.home();
+    r.key(Key::Glob);
+    r.ui->keyDown(Key::StepK);
+    r.key(Key::Ok);
+    ok(has(r.toast(), "TEMP HOLDS NOTHING") && !r.pj->minted[0].id && !r.pj->mints, "TEMP held with nothing turned: nothing is minted, and the panel says so (" + r.toast() + ")");
+    r.ui->keyUp(Key::StepK);
+    r.ui->settle();
+    r.home();
+    const int16_t filter = r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER];
+    r.ui->keyDown(Key::StepK);
+    for (int i = 0; i < 9; ++i) r.turn(7, -3);
+    const int16_t held = r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER];
+    ok(held < filter, "TEMP holds FILTER down");
+    r.key(Key::Glob);
+    ok(r.ui->onTable(), "the double ring opens TABLE with TEMP still held");
+    r.key(Key::Down);
+    r.key(Key::Ok);
+    const uint16_t id = r.pj->minted[0].id;
+    const std::string name = r.pj->minted[0].name;
+    ok(isMinted(id) && r.pj->hand[1] == id && has(r.toast(), ("MINTED " + name).c_str()) && r.val(0) == name, "TEMP held + the three bars mints it into the picked slot: " + r.toast());
+    ok(r.pj->minted[0].nFx == 1 && r.pj->minted[0].fx[0].by == held - filter && r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == held, "the card holds how far FILTER was from home; TEMP still holds it");
+    r.ui->keyUp(Key::StepK);
+    r.ui->settle();
+    ok(r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == filter && r.pj->hand[1] == id, "TEMP let go: FILTER is home, the card stays");
+    r.key(Key::Ok);
+    ok(r.tp.cards.idAt((CardSlot)r.pj->minted[0].slot) == id && r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == held && has(r.toast(), name.c_str()), "played, it does the gesture again: " + r.toast());
+    r.key(Key::Clear);
+    ok(!r.pj->hand[1] && !r.tp.cards.any() && r.pj->minted[0].id == id && r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == filter, "the small ring: out of the hand and lifted, still the project's");
+    r.turn(0, -1);
+    ok(r.pj->hand[1] == id, "it waits in the list after the deck's cards: one click back from empty");
+    r.key(Key::Clear);
+    r.key(Key::Clear);
+    ok(!r.pj->minted[0].id && !r.pj->hand[1] && has(r.toast(), (name + " GONE").c_str()), "the small ring twice throws it away: " + r.toast());
+    r.key(Key::Clear);
+    ok(has(r.toast(), "NOTHING TO CLEAR") && !r.pj->minted[0].id, "a third press has nothing left to do and says so: " + r.toast());
+    r.key(Key::SongK);
+    ok(r.pj->minted[0].id == id && has(r.toast(), "UNDONE"), "UNDO brings it back: " + r.toast());
+    r.pj->hand[0] = cardId("D01");
+    r.key(Key::Up);
+    r.key(Key::Clear); r.key(Key::Clear);
+    ok(r.pj->minted[0].id == id && !r.pj->hand[0], "the second press does nothing for a deck card");
+    // a full hand: the card is still made, and waits in the list
+    for (int i = 0; i < cap::kHandSlots; ++i) r.pj->hand[i] = (uint16_t)(13 + i);
+    r.home();
+    r.ui->keyDown(Key::StepK);
+    for (int i = 0; i < 9; ++i) r.turn(7, -3);
+    r.key(Key::Glob);
+    r.key(Key::Ok);
+    ok(r.pj->minted[1].id && r.pj->mints == 2 && r.pj->hand[0] == 13 && has(r.toast(), "MINTED"), "a full hand: minted all the same (" + r.toast() + ")");
+    for (int k = 0; k < cap::kMintedCards; ++k) r.key(Key::Ok);
+    ok(r.pj->mints == cap::kMintedCards && has(r.toast(), "8 MINTED"), "the ninth is refused: " + r.toast());
+    r.ui->keyUp(Key::StepK);
+    r.ui->settle();
+}
+
 int main() {
     shippedPresets();   // the library, as the card would give it
     testPhrasePrint();
@@ -6555,6 +6661,7 @@ int main() {
     testRowPlays();
     testRowFace();
     testTableFace();
+    testMint();
     testHand();
     testStepRecord();
     testLaneKeyHands();
@@ -6589,6 +6696,7 @@ int main() {
     testFrameShowsGestures();
     testThreeBarsAndGrounds();
     testMixHold();
+    testSourceKnobs();
     testWorldPage();
     testPickedWorldPlays();
     testPasteHoldsAudio();

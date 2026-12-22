@@ -23,6 +23,8 @@
     X(WorldB, "WORLD B")                                    \
     X(InKey, "IN KEY")                                      \
     X(Borrowed, "BORROWED")                                 \
+    X(TurnaroundOn, "TURNAROUND ON")                        \
+    X(TurnaroundOff, "TURNAROUND OFF")                      \
     X(NoChordInKey, "NO CHORD IN KEY")                      \
     X(ReadOnlyMidi, "MIDI IS PER LANE")                     \
     X(ReadOnly, "@ IS READ ONLY")                           \
@@ -34,6 +36,7 @@
     X(EndOfSong, "END OF SONG")                             \
     X(RowFull, "SONG IS FULL")                            \
     X(SlotAdded, "SLOT # ADDED")                            \
+    X(SlotCleared, "SLOT # CLEARED")                        \
     X(SlotRemoved, "SLOT # REMOVED")                        \
     X(SongFromSlot, "SONG FROM SLOT #")                     \
     X(SlotIsGround, "SLOT # GROUND #")                      \
@@ -74,6 +77,10 @@
     X(RecOn, "REC ON")                                      \
     X(RecOff, "REC OFF")                                    \
     X(RecWaits, "REC WAITS FOR PLAY")                       \
+    X(TapsNotKept, "TAPS ARE NOT KEPT")                     \
+    X(KitNotKept, "KIT IS NOT KEPT")                        \
+    X(ChangesKept, "# CHANGES KEPT")                        \
+    X(SongFullLost, "SONG FULL: # LOST")                    \
     X(RecWritesSteps, "REC WRITES STEP LANES")              \
     X(RecDeviceOnly, "REC: DEVICE ONLY")                    \
     X(Recorder, "RECORDER")                                 \
@@ -89,6 +96,9 @@
     X(NameLifted, "@ LIFTED")                               \
     X(LiftCardFirst, "LIFT @ FIRST")                        \
     X(CardOutOfHand, "@ LEFT THE HAND")                     \
+    X(Minted, "MINTED @")                                   \
+    X(DeckFull, "# MINTED")                                 \
+    X(CardGone, "@ GONE")                                   \
     X(NameDoesNothing, "@ DOES NOTHING HERE")               \
     X(NameNow, "@ NOW")                                     \
     X(NameAtBar, "@ AT THE BAR")                            \
@@ -213,6 +223,10 @@
     X(CpuRestored, "RESTORED: @")                           \
     /* why a knob is greyed (Cell::why) */                  \
     X(BaseIsForKeyChord, "PITCH FREE: NO BASE")             \
+    X(FreeLaneNoRange, "PITCH FREE: NO RANGE")              \
+    X(WorldLanesOnly, "FOR WORLD LANES")                    \
+    X(OwnStepsOnly, "FOR A LANE'S STEPS")                   \
+    X(FreeLaneNoStray, "PITCH FREE: NO STRAY")              \
     X(NothingOnKnob, "NOTHING ON THIS KNOB")                \
     X(NothingToTurn, "NOTHING TO TURN")                     \
     X(NothingToPick, "NOTHING TO PICK HERE")                \
@@ -254,6 +268,7 @@
     X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING " CLEARS THEM") \
     X(PatternLocksFull, "NO ROOM FOR MORE LOCKS") \
     X(NothingToUndo, "NOTHING TO UNDO") \
+    X(TempHoldsNothing, "TEMP HOLDS NOTHING") \
     X(NothingToRedo, "NOTHING TO REDO") \
     X(UndoIsS, "RIGHT S UNDOES: " GLYPH_RING " ONLY ERASES") \
     X(NotUndone, "NOT UNDONE") \
