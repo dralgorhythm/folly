@@ -3,10 +3,6 @@
 
 #include "board/Recovery.h"
 
-#ifndef DBOY_CODEC_MCLK_FIRST
-#define DBOY_CODEC_MCLK_FIRST 0   // CMake option, staged (#73)
-#endif
-
 // Line-in ADC analog gain, in 1.5 dB steps: 0x0 = 0 dB, 0x3 = +4.5 dB, 0xF = +22.5 dB.
 #define LINE_IN_ADC_GAIN 0x00
 
@@ -181,14 +177,6 @@ HAL_StatusTypeDef Dac::i2cWaitReady(uint32_t timeout) {
 void Dac::initialize() {
     /// @brief Initializes SGTL5000 codec, routing, and startup gain staging.
 
-#if DBOY_CODEC_MCLK_FIRST
-    // 0. SYS_MCLK FIRST (staged, #73): PC7 I2S3_MCK is the codec's only clock and the datasheet wants it running before I2C. The stock order
-    // below starts it at step 6, after a dozen writes. The DMA plays the zeroed buffers (silence) meanwhile; give the codec a moment to lock.
-    __HAL_UNLOCK(&hi2s3);
-    HAL_I2SEx_TransmitReceive_DMA(&hi2s3, (uint16_t*)i2s_txBuffer, (uint16_t*)i2s_rxBuffer, I2S_TOTAL_BUFFER_SIZE);
-    HAL_Delay(2);
-#endif
-
     // 1. DEVICE PRESENCE CHECK
     // Verify codec responds on I2C before configuration.
 #if DBOY_I2C_RECOVERY
@@ -237,12 +225,11 @@ void Dac::initialize() {
     writeRegisterMask(DAP_CONTROL_REG, DAP_CONTROL_DAP_EN_MASK, DAP_CONTROL_DAP_EN_SHIFT, 0x00);
     writeRegisterMask(REF_CTRL_REG, REF_CTRL_SMALL_POP_MASK, REF_CTRL_SMALL_POP_SHIFT, 0x01);
 
-#if !DBOY_CODEC_MCLK_FIRST
     // 6. I2S HARDWARE START
     // Start full-duplex I2S clocks before final analog stage enable.
+    // (They are also the codec's own clock. Its datasheet wants that before any I2C, yet on the board the four checked above read back as written: codec_readback=0x0000 on every run, K7.)
     __HAL_UNLOCK(&hi2s3);
     HAL_I2SEx_TransmitReceive_DMA(&hi2s3, (uint16_t*)i2s_txBuffer, (uint16_t*)i2s_rxBuffer, I2S_TOTAL_BUFFER_SIZE);
-#endif
 
     // 7. ANALOG POWER OPTIMIZATION
     // Register 0x0030 (CHIP_ANA_POWER): Value 0x40BD
