@@ -79,7 +79,7 @@ static const board::SessionRun* gRun = nullptr;
 static uint32_t gReadyMs = 0;   // HAL_GetTick when the main loop started
 static board::CrashRecord gCrash;   // how the last run ended (board/CrashGuard.h)
 // Keeping the work at a stop (BoardServices::keepWork), for NEMDIAG.TXT: how long a write took, and the longest main-loop pass with one in it
-struct KeepStats { uint32_t checkMs = 0, kept = 0, lastMs = 0, maxMs = 0, maxPassMs = 0; bool inPass = false; };
+struct KeepStats { uint32_t checkMs = 0, kept = 0, lastMs = 0, maxMs = 0, maxPassMs = 0, playing = 0, playingFailed = 0, pieceMaxMs = 0; bool inPass = false; };
 static KeepStats gKeep;
 constexpr uint32_t kDiagAfterMs = 4000;   // NEMDIAG.TXT is written this long after a STOP: after the work is kept (Ui::kKeepMs), never in its way
 
@@ -323,6 +323,10 @@ class BoardServices : public app::Services {
         gKeep.inPass = true;
         return ok;
     }
+#if DBOY_KEEP_PLAYING
+    bool keepsPlaying() override { return !gRun && !rendering && board::card.mounted(); }
+    bool keepPlaying(const app::Project& pj, const app::WorkPlace& at) override { return board::card.beginKeep(pj, at, *samples); }
+#endif
     app::Project& draft() override { return *scratchProject; }
     void takePeek(app::Project& pj) override {
         beforeLoad();
@@ -457,6 +461,20 @@ static void cardStartedAgain() {
 }
 
 // A lane whose sample was just changed plays the one it had until the new one is whole (SampleItem::standIn).
+// One piece of the song being kept while it plays (Card::beginKeep), and how long the card held the loop for it
+static void keepPiece() {
+#if DBOY_KEEP_PLAYING
+    if (board::card.reading()) return;   // a sample somebody is waiting for goes first
+    const uint32_t t0 = HAL_GetTick();
+    const board::Card::Keep k = board::card.keepSome();
+    if (k == board::Card::Keep::Idle) return;
+    const uint32_t ms = HAL_GetTick() - t0;
+    if (ms > gKeep.pieceMaxMs) gKeep.pieceMaxMs = ms;
+    if (k == board::Card::Keep::Done) ++gKeep.playing;
+    if (k == board::Card::Keep::Failed) ++gKeep.playingFailed;
+#endif
+}
+
 static void keepLanesSounding() {
     for (int l = 0; l < app::kLanes; ++l) {
         const app::Sound& so = project->sounds[l];
@@ -604,7 +622,7 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
         "codec_readback=0x%04x\r\n"
         "backdrops=%d skipped=%d kb=%lu load_ms=%lu\r\n"
         "kits=%d kits_skipped=%d\r\n"
-        "boot_ms=%lu boot_card_check_ms=%lu keeps=%lu keep_ms_last=%lu keep_ms_max=%lu keep_pass_ms_max=%lu play_delay_us_max=%lu card_restarts=%lu\r\n"
+        "boot_ms=%lu boot_card_check_ms=%lu keeps=%lu keep_ms_last=%lu keep_ms_max=%lu keep_pass_ms_max=%lu play_delay_us_max=%lu card_restarts=%lu play_keeps=%lu play_keeps_failed=%lu keep_piece_ms_max=%lu\r\n"
         "soak running=%lu rounds=%lu/%lu megabytes=%lu card_checks=%lu error=%lu error_round=%lu error_detail=%lu\r\n"
         "staged stack_dtcm=%d nvic_audio_alone=%d codec_mclk_first=%d sd_clkdiv=%d sd_flow=%d cpu_520=%d fx_half_rate=%d lcd_pass_us=%lu\r\n",
         (unsigned long)now, (unsigned long)SystemCoreClock,
@@ -623,7 +641,8 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
         gKits.count(), gKitsSkipped,
         (unsigned long)gReadyMs, (unsigned long)gKeep.checkMs, (unsigned long)gKeep.kept, (unsigned long)gKeep.lastMs, (unsigned long)gKeep.maxMs,
         (unsigned long)gKeep.maxPassMs, (unsigned long)(board::input.stats().maxPlayCycles / (SystemCoreClock / 1000000u)),
-        (unsigned long)board::card.restarts(), (unsigned long)board::soakStatus.running, (unsigned long)board::soakStatus.rounds, (unsigned long)board::soakStatus.target,
+        (unsigned long)board::card.restarts(), (unsigned long)gKeep.playing, (unsigned long)gKeep.playingFailed, (unsigned long)gKeep.pieceMaxMs,
+        (unsigned long)board::soakStatus.running, (unsigned long)board::soakStatus.rounds, (unsigned long)board::soakStatus.target,
         (unsigned long)board::soakStatus.megabytes, (unsigned long)board::soakStatus.cardChecks, (unsigned long)board::soakStatus.error,
         (unsigned long)board::soakStatus.errorRound, (unsigned long)board::soakStatus.errorDetail,
         DBOY_STACK_DTCM, DBOY_NVIC_AUDIO_ALONE, DBOY_CODEC_MCLK_FIRST, DBOY_SD_CLKDIV, DBOY_SD_FLOW, DBOY_CPU_520, FX_HALF_RATE,
@@ -1173,6 +1192,7 @@ int main() {
         if (wavesDirtyAt && (int32_t)(now - wavesDirtyAt) >= 0) { wavesDirtyAt = 0; loadNeededWaves(); }
         if (auditionPump() && services.auditionProblem() != app::Toast::None) ui->say(services.auditionProblem());
         keepLanesSounding();
+        keepPiece();
         const bool due = now - lastSamples >= 200;
         if (due && !rendering) { lastSamples = now; loadNeededWaves(); }
         if ((due || board::card.reading()) && !rendering) loadNeededSamples();   // (a render has what it can have, and must not lose a sample midway)

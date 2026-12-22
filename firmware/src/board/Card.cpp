@@ -22,6 +22,9 @@
 #ifndef DBOY_SD_FLOW
 #define DBOY_SD_FLOW 0
 #endif
+#ifndef DBOY_KEEP_PLAYING   // staged: the song kept while it plays (release review A10)
+#define DBOY_KEEP_PLAYING 0
+#endif
 
 namespace board {
 
@@ -42,6 +45,9 @@ static FIL gFile;                         // one, static, in AXI RAM (the SD DMA
 static FIL gSample;                       // the sample being read in pieces, over many passes of the main loop
 static FIL gExport;                       // an export stays open while the main loop goes on, and the card's other work with it
 static FIL gPack;                         // PRISM's card banks (BANKS.NPK): open from boot, read a bank at a time
+#if DBOY_KEEP_PLAYING
+static FIL gKeepFile;                     // the kept work, written in pieces while someone plays
+#endif
 alignas(32) static uint8_t gBuf[4096];    // read buffer for sample conversion
 
 namespace {
@@ -715,6 +721,10 @@ void Card::loadProjectSamples(SampleLib& lib, const Project& pj) {
 
 
 namespace {
+#if DBOY_KEEP_PLAYING
+constexpr uint32_t kKeepBytes = 256u * 1024u;   // a full project is about 135 KB; a bigger one waits for the stop
+uint8_t* gKeepBytes = nullptr;
+#endif
 struct FileSink : ByteSink {
     FIL& f;
     uint32_t crc = 0, bytes = 0;
@@ -1199,6 +1209,9 @@ void Card::allocateOnce() {
     gCheckMap = new uint8_t[kClusterMapBytes];
     gCheckFolders = new uint32_t[storage::kCardCheckFolders];
     gPhraseRead = new PhraseRead;
+#if DBOY_KEEP_PLAYING
+    gKeepBytes = new uint8_t[kKeepBytes];
+#endif
 }
 
 int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib, int key, int scale, int* skipped) {
@@ -1439,7 +1452,160 @@ bool Card::slotInfo(int slot, SlotInfo& out) {
 bool Card::saveSlot(int slot, const Project& pj, const SampleLib& lib) { return writeSlot(slot, pj, lib, nullptr); }
 bool Card::keepWork(const Project& pj, const WorkPlace& at, const SampleLib& lib) { return writeSlot(kWorkSlot, pj, lib, &at); }
 
+namespace {
+SlotMark markFor(uint32_t generation, uint32_t bytes, uint32_t crc) {
+    SlotMark m;
+    memcpy(m.magic, "DBGN", 4);
+    m.generation = generation;
+    m.projectBytes = bytes;
+    m.crc = crc;
+    m.markCrc = crc32(&m, offsetof(SlotMark, markCrc));
+    return m;
+}
+}  // namespace
+
+#if DBOY_KEEP_PLAYING
+namespace {
+struct MemorySink : ByteSink {
+    uint32_t bytes = 0;
+    bool write(const void* d, size_t n) override {
+        if (n > kKeepBytes - bytes) return false;
+        memcpy(gKeepBytes + bytes, d, n);
+        bytes += (uint32_t)n;
+        return true;
+    }
+};
+
+// writeSlot's steps, a piece a call
+struct KeepJob {
+    enum Step : uint8_t { Idle, Look, CheckCurrent, Open, Write, Verify } step = Idle;
+    uint32_t bytes = 0, crc = 0, projectBytes = 0;   // the whole file as it will be, and how much of it is the song
+    uint32_t done = 0, seen = 0;                     // of the step, and its CRC so far
+    uint32_t volume = 0;
+    SlotFile f[2];   // count-ok: WORK.DBP and WORK.BAK, taken in turn
+    int current = -1;
+    char path[32] = "";
+    bool open = false;
+} gKeep;
+
+void keepPath(int which) { slotPath(gKeep.path, kCardSlots, kSlotExt[which]); }
+void closeKeep() {
+    if (gKeep.open) f_close(&gKeepFile);
+    gKeep.open = false;
+}
+bool openKeep(BYTE how) {
+    gKeep.done = gKeep.seen = 0;
+    return gKeep.open = f_open(&gKeepFile, gKeep.path, how) == FR_OK;
+}
+// one piece of the open file into gKeep.seen; false: the card did not give it
+bool readKeep(uint32_t upTo) {
+    const UINT want = upTo - gKeep.done < sizeof(gBuf) ? (UINT)(upTo - gKeep.done) : (UINT)sizeof(gBuf);
+    UINT got;
+    if (f_read(&gKeepFile, gBuf, want, &got) != FR_OK || got != want) return false;
+    gKeep.seen = crc32(gBuf, got, gKeep.seen);
+    gKeep.done += got;
+    return true;
+}
+}  // namespace
+
+bool Card::beginKeep(const Project& pj, const WorkPlace& at, const SampleLib& lib) {
+    dropKeep();
+    if (!gKeepBytes || !mounted() || readOnly_ || !(looked_ || checked_) || !beginWrite()) return false;
+    MemorySink sink;
+    if (!writeProject(pj, sink, &lib)) return false;
+    const WorkMark w = {{'W', 'O', 'R', 'K'}, at.slot, at.starter, at.edited};
+    if (!sink.write(&w, sizeof(w)) || kKeepBytes - sink.bytes < sizeof(SlotMark)) return false;
+    gKeep = KeepJob{};
+    gKeep.projectBytes = sink.bytes;
+    gKeep.volume = gVolume;
+    gKeep.step = KeepJob::Look;
+    return true;
+}
+
+void Card::dropKeep() {
+    const bool half = gKeep.step == KeepJob::Write || gKeep.step == KeepJob::Verify;
+    const bool same = gKeep.volume == gVolume && mounted();
+    gKeep.step = KeepJob::Idle;
+    if (same) closeKeep();
+    gKeep.open = false;
+    if (half && same) f_unlink(gKeep.path);   // what was kept is still kept
+}
+
+Card::Keep Card::keepSome() {
+    if (gKeep.step == KeepJob::Idle) return Keep::Idle;
+    if (gKeep.volume != gVolume || !mounted() || readOnly_) { dropKeep(); return Keep::Failed; }
+    bool ok = true;
+    switch (gKeep.step) {
+        case KeepJob::Look:
+            ok = lookAt(kWorkSlot, 0, gKeep.f[0]) && lookAt(kWorkSlot, 1, gKeep.f[1]);
+            if (!ok) break;
+            gKeep.current = newest(gKeep.f);
+            gKeep.step = KeepJob::Open;
+            if (gKeep.current >= 0 && gKeep.f[gKeep.current].marked) {   // (writeSlot: the only copy for a while has to be good all through)
+                keepPath(gKeep.current);
+                if (openKeep(FA_READ)) gKeep.step = KeepJob::CheckCurrent;
+                else gKeep.f[gKeep.current].whole = false;
+            }
+            break;
+        case KeepJob::CheckCurrent: {
+            SlotFile& f = gKeep.f[gKeep.current];
+            const bool read = readKeep(f.projectBytes);
+            if (read && gKeep.done < f.projectBytes) break;
+            f.whole = read && gKeep.seen == f.crc && f_size(&gKeepFile) == f.projectBytes + sizeof(SlotMark);
+            closeKeep();
+            gKeep.step = KeepJob::Open;
+            break;
+        }
+        case KeepJob::Open: {
+            const SlotFile* f = gKeep.f;
+            const SlotMark m = markFor((f[0].generation > f[1].generation ? f[0].generation : f[1].generation) + 1, gKeep.projectBytes, crc32(gKeepBytes, gKeep.projectBytes));
+            memcpy(gKeepBytes + gKeep.projectBytes, &m, sizeof(m));
+            gKeep.bytes = gKeep.projectBytes + (uint32_t)sizeof(m);
+            gKeep.crc = crc32(gKeepBytes, gKeep.bytes);
+            keepPath(newest(f) == 0 ? 1 : 0);
+            ok = openKeep(FA_CREATE_ALWAYS | FA_WRITE);
+            gKeep.step = KeepJob::Write;
+            break;
+        }
+        case KeepJob::Write: {
+            const UINT n = gKeep.bytes - gKeep.done < sizeof(gBuf) ? (UINT)(gKeep.bytes - gKeep.done) : (UINT)sizeof(gBuf);
+            memcpy(gBuf, gKeepBytes + gKeep.done, n);   // (the SD DMA does not reach SDRAM)
+            UINT put;
+            ok = f_write(&gKeepFile, gBuf, n, &put) == FR_OK && put == n;
+            gKeep.done += n;
+            if (!ok || gKeep.done < gKeep.bytes) break;
+            ok = f_close(&gKeepFile) == FR_OK;
+            gKeep.open = false;
+            ok = ok && openKeep(FA_READ) && f_size(&gKeepFile) == gKeep.bytes;
+            gKeep.step = KeepJob::Verify;
+            break;
+        }
+        case KeepJob::Verify:
+            ok = readKeep(gKeep.bytes);
+            if (ok && gKeep.done < gKeep.bytes) break;
+            if (ok && gKeep.seen == gKeep.crc) {
+                closeKeep();
+                gKeep.step = KeepJob::Idle;
+                gFaultStarts = 0;
+                return Keep::Done;
+            }
+            SD_BlockWrites();   // (fileIs: a card that hands back something else is not written to again)
+            ok = false;
+            break;
+        case KeepJob::Idle: break;
+    }
+    if (ok) return Keep::More;
+    dropKeep();
+    return Keep::Failed;
+}
+#else
+bool Card::beginKeep(const Project&, const WorkPlace&, const SampleLib&) { return false; }
+void Card::dropKeep() {}
+Card::Keep Card::keepSome() { return Keep::Idle; }
+#endif
+
 bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const WorkPlace* at) {
+    if (slot == kWorkSlot) dropKeep();
     if (!beginWrite()) return false;
     SlotFile f[2];
     if (!lookAt(slot, 0, f[0]) || !lookAt(slot, 1, f[1])) return false;
@@ -1460,12 +1626,7 @@ bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const Wo
         const WorkMark w = {{'W', 'O', 'R', 'K'}, at->slot, at->starter, at->edited};
         ok = ok && sink.write(&w, sizeof(w));
     }
-    SlotMark m;
-    memcpy(m.magic, "DBGN", 4);
-    m.generation = latest + 1;
-    m.projectBytes = sink.bytes;
-    m.crc = sink.crc;
-    m.markCrc = crc32(&m, offsetof(SlotMark, markCrc));
+    const SlotMark m = markFor(latest + 1, sink.bytes, sink.crc);
     ok = ok && sink.write(&m, sizeof(m));
     ok = (f_close(&gFile) == FR_OK) && ok && fileIs(path, sink.bytes, sink.crc);
     if (!ok) {
@@ -1516,6 +1677,7 @@ bool Card::copyWorkAside() {
 }
 
 bool Card::readSlot(int slot, Project& pj, Project& scratch, const SampleLib& lib, int& missing, WorkPlace* at) {
+    if (slot == kWorkSlot) dropKeep();
     if (!mounted()) return false;
     SlotFile f[2];
     if (!lookAt(slot, 0, f[0]) || !lookAt(slot, 1, f[1])) return false;

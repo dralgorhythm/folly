@@ -261,16 +261,18 @@ class Ui : public Panel, public ViewSource {
     void markSaved() { saveMark_ = projectMark(clean()); saveMarked_ = true; unsaved_ = unsavedDue_ = false; }
     uint32_t saveMark_ = 0;             // projectMark as last loaded, dealt or saved
     bool saveMarked_ = false;
-    // Work is kept for the next start once playing has stopped and the hands have rested (design L17): never while playing, never a held TEMP.
-    static constexpr uint32_t kKeepMs = 800;
+    // Work is kept for the next start once playing has stopped and the hands have rested (design L17): never a held TEMP.
+    // While playing, every kKeepPlayingMs at most, if the card can (CardStore::keepsPlaying).
+    static constexpr uint32_t kKeepMs = 800, kKeepPlayingMs = 20000;
     void touched() { keepDue_ = unsavedDue_ = true; keepAt_ = touchedAt_ = clock_.nowMs(); }
     void lookUnsaved(uint32_t now);      // edited(), once the hands have rested: playing or not
     bool unsaved_ = false, unsavedDue_ = false;
-    uint32_t touchedAt_ = 0;             // the last input itself
     void keepWork(uint32_t now);
     bool keepDue_ = false, keepFailed_ = false, keptEdited_ = false;
     uint32_t keepAt_ = 0, keptMark_ = 0;   // the last input; projectMark as last kept
     int keptSlot_ = kNoSlot;
+    void keepPlaying(uint32_t now);
+    uint32_t touchedAt_ = 0, playKeepAt_ = 0, playMark_ = 0;   // the last input itself; the last look while playing, and the song on the card or on its way there
     int loadedStarter_ = 0;             // the Starter loadedSlot_ kNewSlot was dealt from
     int deleteAsked_ = -1;              // a delete asks for CLEAR twice, within a few seconds
     uint32_t deleteAskedAt_ = 0;
