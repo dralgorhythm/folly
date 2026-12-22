@@ -1,3 +1,1 @@
-| Golden | Why |
-|---|---|
-| `deck-starter-would` | Warp and Weft's kick and snare have hits that come in at LIFT and PEAK, so the song page shows them on the would-be card |
+| 2026-12-22 | ENERGY on the Starters | Seventeen Starters say which hits leave at BREAK and GROUND and which come at LIFT and PEAK (`when` in `content/deck/cards.json`). At rest each plays the same hits at the same moments as before. `deck-starter-would` moves because Warp and Weft's kick and snare have hits that come in later. Two Weathers deals Fresh Dice in place of Switch Chairs, which needs two phrase lanes. Waltz Kick and One Drop are no longer compiled in, so the card's phrases are three files again | ENERGY moved most Starters less than 1 dB and never took the kick away | Jordan |
