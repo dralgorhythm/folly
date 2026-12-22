@@ -107,7 +107,7 @@
     {"folder": "TONES", "role": "LEAD", "name": "Bowed Machine", "make": {"kind": "hit", "layers": [{"from": "cyborg_c4"}], "note": 48, "wow": 9, "len": 2.3, "release": 0.5}},
     {"folder": "TONES", "role": "LEAD", "name": "Dust Pluck", "make": {"kind": "hit", "layers": [{"from": "sc_004"}], "note": 60, "sampler": [8, 16000], "len": 0.4, "release": 0.1}},
     {"folder": "TONES", "role": "LEAD", "name": "Hung Gong High", "make": {"kind": "hit", "layers": [{"from": "cyb_fgong_loud8", "st": -0.41}], "note": 79, "len": 2.6, "release": 0.6}},
-    {"folder": "TONES", "role": "LEAD", "name": "Hung Gong Mid", "make": {"kind": "hit", "layers": [{"from": "cyb_fgong_soft10", "st": 0.22}], "note": 66, "len": 2.6, "release": 0.6}},
+    {"folder": "TONES", "role": "LEAD", "name": "Hung Gong Mid", "make": {"kind": "hit", "layers": [{"from": "cyb_fgong_soft10", "st": 0.22}], "note": 67, "len": 2.6, "release": 0.6}},
     {"folder": "TONES", "role": "LEAD", "name": "Hung Gong Low", "make": {"kind": "hit", "layers": [{"from": "cyb_fgong_soft01", "st": -0.04}], "note": 59, "len": 2.6, "release": 0.6}},
     {"folder": "TONES", "role": "LEAD", "name": "Hung Gong Damped", "make": {"kind": "hit", "layers": [{"from": "cyb_fgong_damp1", "st": -0.07}], "note": 77, "len": 1.2, "release": 0.6}},
     {"folder": "HANDS", "role": "KICK", "name": "Djembe Bass", "make": {"kind": "hit", "layers": [{"from": "swirl_djembe_vl12_rr1"}], "len": 0.8, "release": 0.15}},
