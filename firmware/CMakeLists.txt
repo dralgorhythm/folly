@@ -203,6 +203,12 @@ foreach(_opt DBOY_I2C_RECOVERY DBOY_I2S_RECOVERY DBOY_RECOVERY_DRILL DBOY_CRASH_
     endif()
 endforeach()
 
+# The keys are read when an expander's line says so, and no more on a 50 ms timer (#74). See board/Input.h PadLine.
+option(DBOY_KEY_LEVEL "Read a keypad while its interrupt line is low (staged: not yet verified on the board)" OFF)
+if(DBOY_KEY_LEVEL)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KEY_LEVEL=1)
+endif()
+
 # The song is kept while it plays, not only at a STOP: written in 4 KB pieces between passes of the main loop (release review A10). Off until the
 # board says how long a card holds the panel for one piece (docs/BOARD_TESTING.md).
 option(DBOY_KEEP_PLAYING "Keep the song every 20 s while it plays (staged: not yet verified on the board)" OFF)
@@ -240,8 +246,8 @@ option(DBOY_STACK_USAGE "Write -fstack-usage reports (.su) for every object" OFF
 if(DBOY_STACK_USAGE)
     target_compile_options(dboy_cathode.elf PRIVATE -fstack-usage)
 endif()
-# ST's HAL and CubeMX output are not held to our warning bar.
-set_source_files_properties(${HAL_SRCS} ${PLAT_SRCS} PROPERTIES COMPILE_OPTIONS "-w")
+# ST's HAL and CubeMX output are not held to our warning bar. (APPEND: setting the property would drop DBOY_COLD_OS's -Os.)
+set_property(SOURCE ${HAL_SRCS} ${PLAT_SRCS} APPEND PROPERTY COMPILE_OPTIONS -w)
 
 # itcm_functions.ld (tools/gen_itcm.py) is INCLUDEd by the linker script: relink when either changes.
 set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${PLAT}/itcm_functions.ld")
