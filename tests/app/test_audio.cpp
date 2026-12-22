@@ -11,6 +11,7 @@
 #include <vector>
 
 
+#include "core/capacity/Voices.h"
 #include "PresetHost.h"
 #include "app/PresetSound.h"
 #include "app/KitSwap.h"

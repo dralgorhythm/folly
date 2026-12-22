@@ -9,6 +9,8 @@
 #include <sstream>
 #include <string>
 
+#include "core/capacity/Undo.h"
+#include "core/capacity/Voices.h"
 #include "ScreenStates.h"
 #include "app/Cards.h"
 #include "app/FxParams.h"

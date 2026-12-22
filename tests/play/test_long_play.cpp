@@ -24,6 +24,7 @@
 #include <vector>
 
 #define HEAP_SEAL_COUNTS
+#include "core/capacity/Kits.h"
 #include "HeapSeal.h"
 #include "ScreenStates.h"
 #include "audio/Instrument.h"

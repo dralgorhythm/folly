@@ -9,6 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "core/capacity/Kits.h"
 #include "app/Model.h"
 #include "app/Roles.h"
 #include "core/Capacity.h"

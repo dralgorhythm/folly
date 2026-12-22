@@ -1,3 +1,4 @@
+#include "core/capacity/Kits.h"
 #include "app/modes/BrowseMode.h"
 
 #include <cstring>

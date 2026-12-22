@@ -7,6 +7,8 @@
 #include <initializer_list>
 #include <string>
 
+#include "core/capacity/Kits.h"
+#include "core/capacity/Phrases.h"
 #include "app/FactoryPhrases.h"
 #include "app/Harmony.h"
 #include "app/Kit.h"

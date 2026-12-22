@@ -1,3 +1,4 @@
+#include "core/capacity/Screen.h"
 #include "gfx/Screen.h"
 
 #include "app/KeyMap.h"
