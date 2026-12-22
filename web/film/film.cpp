@@ -7,7 +7,7 @@
 //
 // One order a line, # starts a comment:
 //   title WORDS        what the film is called
-//   say WORDS          a new step of the lesson, and its words; {PLAY} in them is that key's picture
+//   say WORDS          a new step of the lesson, and its words; {PLAY} in them is that key's picture. The hands wait while they are read
 //   roll / cut         film from here / stop filming (the setting up is not filmed)
 //   starter NAME       open PROJECTS, go to the Starter of that name, load it: a Starter's row changes when the packs do, its name stays
 //   press KEY          keys by the names the panel map gives them: PLAY, WORLD, FACE ON; LANE 1 to LANE 10
@@ -33,7 +33,7 @@
 
 namespace {
 constexpr int kFps = 30, kRenderFrames = 32;
-constexpr double kPressS = 0.14, kAfterPressS = 0.22, kClickS = 0.03, kReachS = 0.25;   // a calm hand: a key down, the pause after it, one click, going to a knob
+constexpr double kPressS = 0.14, kAfterPressS = 0.22, kClickS = 0.03, kReachS = 0.25, kReadWordS = 0.24;   // a calm hand: a key down, the pause after it, one click, going to a knob; the eyes: a word
 constexpr int kMostClicks = 420;
 
 std::string gLine;
@@ -215,6 +215,7 @@ void obey(const std::string& line) {
             if (const std::string name = rest.substr(a + 1, b - a - 1); laneOf(name) < 0) keyOf(name);
         }
         gFilm.step(rest);
+        run(kReadWordS * (1 + std::count(rest.begin(), rest.end(), ' ')));
     }
     else if (verb == "roll") gFilm.rolling = true;
     else if (verb == "cut") gFilm.rolling = false;

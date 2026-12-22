@@ -1,0 +1,48 @@
+# "Make a first beat", from no notes at all.
+title Make a beat
+press PROJECTS
+turn ROW to EMPTY SONG
+press OK
+press HOME
+wait 0.5
+press PLAY
+bars 1
+roll
+say An empty song: ten sounds, no notes. Tap {LANE 1}, the kick, and press {STEP}.
+press LANE 1
+wait 0.6
+press STEP
+on STEP
+wait 0.6
+say The lane keys are steps now. Put the kick on 1 and 5.
+press LANE 1
+wait 0.4
+press LANE 5
+wait 0.4
+say {LANE 10} turns to the next eight steps. The same again.
+press LANE 10
+wait 0.4
+press LANE 1
+wait 0.4
+press LANE 5
+bars 2
+say Go {HOME} and pick {LANE 3}, the hat. {SOURCE} has a quicker way: turn HITS, and it spreads them evenly.
+press HOME
+press LANE 3
+wait 0.4
+press SOURCE
+on SOURCE
+wait 0.5
+turn HITS to 7
+bars 2
+say One more. {HOME}, {LANE 2}, {SOURCE}. Two hits, and ROTATE until they answer the kick.
+press HOME
+press LANE 2
+wait 0.3
+press SOURCE
+turn HITS to 2
+turn ROTATE to 4
+wait 0.5
+press HOME
+bars 3
+cut

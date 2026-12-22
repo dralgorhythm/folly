@@ -38,7 +38,7 @@ constexpr float driveGain(int drive) { return 1.0f + 9.0f * ((float)drive * 0.00
 constexpr float driveMix(int drive) { return drive >= 250 ? 1.0f : (float)drive * 0.001f * 4.0f; }   // fades the clipper in over the first quarter of the knob: no jump off zero
 }  // namespace
 
-float driveCut(int drive, int loud) {
+__attribute__((optimize("Os"))) float driveCut(int drive, int loud) {   // (a turn or a lock, never a sample)
     if (drive <= 0) return 1.0f;
     if (loud > 0) {
         // The clipped signal's level is a soft knee in its own: 1.5 g under it, a ceiling over it. kKnee is fitted to 552 sounds (every preset,
@@ -69,7 +69,7 @@ uint8_t partsOf(const int16_t* v) {   // the parts these values run (Part bits):
     return (uint8_t)((filterOn ? kFilter : 0) | (filterOn && v[ENV] != 0 ? kFilterEnv : 0) | (v[DRIVE] > 0 ? kDrive : 0) | (v[BITS] > 0 ? kBits : 0) |
                      (v[RATE] > 0 ? kRate : 0));
 }
-void groups(const int16_t* v, float sr, uint32_t moved, Patch& p) {
+__attribute__((optimize("Os"))) void groups(const int16_t* v, float sr, uint32_t moved, Patch& p) {
     const int f = v[FILTER];
     if (moved & kFilterGroup) {
         p.mode = f < 0 ? 0 : 2;
