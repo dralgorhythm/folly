@@ -31,7 +31,7 @@ DATA = os.path.join(REPO, "content", "kits", "card.json")
 OUT = os.path.join(REPO, "content", "kits", "card")
 BREAK = "SHED BREAK/"
 KIT_BYTES, SAMPLE_SECONDS, LEVEL_TOL, TRIM = 1500000, 1.5, 3.0, (-600, 120)
-KIT_KEYS, SOUND_KEYS = {"name", "starter", "about", "fx", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level"}
+KIT_KEYS, SOUND_KEYS = {"name", "starter", "group", "about", "fx", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level"}
 OWN = 32   # kits of the bank left for the player's
 
 
@@ -65,7 +65,7 @@ def lines_of(kit, src):
     """The bench's lines that describe this kit."""
     sounds = [dict(s, preset_spec=src.presets[s["preset"]]) if "preset" in s else s for s in kit["sounds"]]
     files = sorted({f for f in map(sample_of, sounds) if f})
-    out = ["kit " + kit["name"]] + ["file %s\t%s" % (f, presets.sample_path(f)) for f in files]
+    out = ["kit " + kit["name"], "group %d" % starters.KIT_GROUPS.index(kit["group"])] + ["file %s\t%s" % (f, presets.sample_path(f)) for f in files]
     out += ["tags " + os.path.join(os.path.dirname(presets.sample_path(f)), "TAGS.TXT") for f in files]
     out += ["fx %d %d %d" % (src.views.index(starters.FX_VIEWS[e][0]), i, v) for e, i, v in starters.fx_sets(kit.get("fx", {}), src.fw)[0]]
     names = [p["name"] for p in src.colour]
@@ -102,6 +102,8 @@ def check_data(data, src):
         if not isinstance(name, str) or not re.fullmatch(r"[A-Z0-9 ]{1,%d}" % starters.NAME_MAX, name) or name in names or name in src.names:
             errs.append("%s: name is 1..%d capitals, digits and spaces, and no other kit's" % (tag, starters.NAME_MAX))
         names.add(name)
+        if k.get("group") not in starters.KIT_GROUPS[1:]:
+            errs.append("%s: group is one of %s" % (tag, ", ".join(starters.KIT_GROUPS[1:])))
         errs += ["%s: %s" % (tag, e) for e in starters.fx_sets(k.get("fx", {}), src.fw)[1]]
         sounds = k.get("sounds") or []
         if not 1 <= len(sounds) <= starters.LANES:
@@ -215,6 +217,7 @@ def trim(data, src, errs):
 
 def self_test(data, src):
     plants = {
+        "a kit in no group": lambda d: d["kits"][0].pop("group"),
         "a kit too many": lambda d: d["kits"].extend(dict(copy.deepcopy(d["kits"][0]), name="K%d" % i) for i in range(20)),
         "a factory kit's name": lambda d: d["kits"][0].__setitem__("name", "PORCH LIGHT"),
         "a name twice": lambda d: d["kits"][1].__setitem__("name", d["kits"][0]["name"]),

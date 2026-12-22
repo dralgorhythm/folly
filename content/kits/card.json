@@ -2,7 +2,7 @@
   "about": "Kits for the card that play the sample packs beside the engines (M27): what a flash kit cannot carry. Checked and written to content/kits/card/*.KIT by tools/card_kits.py, whose docstring explains the fields. Each follows the lanes of one Starter, so it drops onto that Ground; the lanes after them are extra, and lane 10 is a break (but in NO DRUMMER).",
   "break_target": -28,
   "kits": [
-    {"name": "ATTIC TAPES", "starter": "S01", "about": "a cardboard-box band in an attic: cajon and rope snare, a clock for a shaker, voices for a keyboard",
+    {"name": "ATTIC TAPES", "group": "TAPE", "starter": "S01", "about": "a cardboard-box band in an attic: cajon and rope snare, a clock for a shaker, voices for a keyboard",
      "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 60, "MODE": "1/8.", "FEEDBACK": 40, "TONE": 2200}, "REVERB": {"MODEL": "SPRING", "CHARACTER": 45, "DECAY": 1.6, "DAMP": 3500}},
      "sounds": [
        {"role": "kick", "sample": "ATTIC KICK/Cajon Bass.wav", "set": {"SAMPLE PITCH": -3}, "level": 41},
@@ -15,7 +15,7 @@
        {"role": "lead", "sample": "SHED VOX/Far Voice.wav", "voices": 2, "colour": {"REVERB": 400, "DELAY": 200}, "level": -121},
        {"role": "lead", "preset": 792, "voices": 2, "colour": {"REVERB": 300}, "level": -191},
        {"role": "perc", "sample": "SHED BREAK/Back Stairs 98.wav", "set": {"SLICE MODE": "SYNC", "FILTER HPF": 30}, "level": 8}]},
-    {"name": "BELFRY", "starter": "S03", "about": "a choir and one bell in fog: timpani, a hall clock, the sea a long way down",
+    {"name": "BELFRY", "group": "TAPE", "starter": "S03", "about": "a choir and one bell in fog: timpani, a hall clock, the sea a long way down",
      "fx": {"DELAY": {"CHARACTER": 80, "MODE": "1/4", "FEEDBACK": 45, "TONE": 2500}, "REVERB": {"MODEL": "CLOUD", "CHARACTER": 20, "DECAY": 5.5, "DAMP": 3500, "PRE-DLY": 40, "LOW CUT": 200}},
      "sounds": [
        {"role": "kick", "sample": "ATTIC KICK/Concert Bass pp.wav", "colour": {"REVERB": 200}, "level": 45},
@@ -28,7 +28,7 @@
        {"role": "perc", "sample": "SHED FOLEY/Hall Clock.wav", "colour": {"REVERB": 400}, "level": -65},
        {"role": "perc", "sample": "SHED FOLEY/Sea Hush.wav", "colour": {"REVERB": 300}, "level": -94},
        {"role": "perc", "sample": "SHED BREAK/Wrong Foot 92.wav", "set": {"SLICE MODE": "SYNC", "FILTER HPF": 35}, "colour": {"REVERB": 250}, "level": 12}]},
-    {"name": "CUT SAND", "starter": "S04", "about": "hand drums cut to grains, plucked wood and wire, dust in the echo",
+    {"name": "CUT SAND", "group": "HANDS", "starter": "S04", "about": "hand drums cut to grains, plucked wood and wire, dust in the echo",
      "fx": {"DELAY": {"MODEL": "LORES", "CHARACTER": 50, "MODE": "1/16.", "FEEDBACK": 45}, "REVERB": {"MODEL": "ROOM", "DECAY": 0.8}},
      "sounds": [
        {"role": "kick", "sample": "ATTIC KICK/Darbuka Doum.wav", "level": 46},
@@ -41,7 +41,7 @@
        {"role": "lead", "preset": 174, "voices": 2, "colour": {"DELAY": 250}, "level": -64},
        {"role": "bass", "preset": 163, "level": -58},
        {"role": "perc", "sample": "SHED BREAK/Rope Walk 118.wav", "set": {"SLICE MODE": "SYNC", "FILTER HPF": 40}, "level": 10}]},
-    {"name": "HELIUM FAIR", "starter": "S07", "about": "a fairground on helium: chipped voices, a sneeze on the offbeat, a music box, a bass that bounces",
+    {"name": "HELIUM FAIR", "group": "POP", "starter": "S07", "about": "a fairground on helium: chipped voices, a sneeze on the offbeat, a music box, a bass that bounces",
      "fx": {"DELAY": {"MODEL": "PITCH", "CHARACTER": "+12", "MODE": "1/16.", "FEEDBACK": 35}, "REVERB": {"MODEL": "ROOM", "CHARACTER": 65, "DECAY": 0.9, "DAMP": 9000}, "COMP": {"DUCK REL": 180}},
      "sounds": [
        {"role": "kick", "preset": 724, "level": -58},
@@ -54,7 +54,7 @@
        {"role": "bass", "preset": 785, "colour": {"DUCK": 500}, "level": -21},
        {"role": "perc", "sample": "SHED VOX/Stutter Go.wav", "colour": {"DELAY": 250}, "level": -178},
        {"role": "perc", "sample": "SHED BREAK/Flat Run 136.wav", "set": {"SLICE MODE": "SYNC", "FILTER HPF": 45}, "colour": {"DUCK": 400}, "level": 16}]},
-    {"name": "GHOST CLUB", "starter": "S08", "about": "a club with nobody in it: pressure kick, crowd stabs, one small voice on top, a radio left on",
+    {"name": "GHOST CLUB", "group": "CLUB", "starter": "S08", "about": "a club with nobody in it: pressure kick, crowd stabs, one small voice on top, a radio left on",
      "fx": {"DELAY": {"MODEL": "LORES", "CHARACTER": 35, "MODE": "1/8.", "FEEDBACK": 45}, "REVERB": {"DECAY": 1.4, "DAMP": 11000, "LOW CUT": 250}, "COMP": {"DUCK REL": 200}},
      "sounds": [
        {"role": "kick", "preset": 721, "level": -55},
@@ -67,7 +67,7 @@
        {"role": "chord", "sample": "SHED VOX/Hyper Stack.wav", "voices": 3, "colour": {"DUCK": 600, "REVERB": 200}, "level": -159},
        {"role": "perc", "preset": 225, "colour": {"DELAY": 250}, "level": -196},
        {"role": "perc", "sample": "SHED BREAK/Flat Run 136.wav", "set": {"SLICE MODE": "SYNC", "FILTER HPF": 45}, "colour": {"DUCK": 500}, "level": 16}]},
-    {"name": "LAST BUS", "starter": "S10", "about": "dub at the last stop: rain on the roof, drips in the echo, a word slowed until it sings",
+    {"name": "LAST BUS", "group": "TAPE", "starter": "S10", "about": "dub at the last stop: rain on the roof, drips in the echo, a word slowed until it sings",
      "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 65, "MODE": "1/8.", "FEEDBACK": 60, "TONE": 1800, "HPF": 250}, "REVERB": {"MODEL": "SPRING", "CHARACTER": 60, "DECAY": 2.4}},
      "sounds": [
        {"role": "kick", "preset": 726, "level": -125},
@@ -80,7 +80,7 @@
        {"role": "lead", "preset": 235, "voices": 2, "colour": {"DELAY": 350, "REVERB": 250}, "level": -194},
        {"role": "perc", "sample": "SHED FOLEY/Tent Rain.wav", "level": -95},
        {"role": "perc", "sample": "SHED BREAK/Loft Slouch 84.wav", "set": {"SLICE MODE": "SYNC", "FILTER HPF": 30}, "colour": {"DELAY": 100}, "level": 13}]},
-    {"name": "CONCRETE ROOM", "starter": "S02", "about": "techno: a rumbling kick in a bare hall, one stab, one bell, a ride that never stops",
+    {"name": "CONCRETE ROOM", "group": "CLUB", "starter": "S02", "about": "techno: a rumbling kick in a bare hall, one stab, one bell, a ride that never stops",
      "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 45, "MODE": "1/8.", "FEEDBACK": 50, "TONE": 2600, "HPF": 300}, "REVERB": {"MODEL": "HALL", "DECAY": 2.4, "DAMP": 5000, "LOW CUT": 250}, "COMP": {"DUCK REL": 170}, "PUNCH": {"MODEL": "FILTER", "RESO": 45}},
      "sounds": [
        {"role": "kick", "preset": 420, "level": -97},
@@ -93,7 +93,7 @@
        {"role": "lead", "preset": 464, "voices": 2, "colour": {"DELAY": 250, "REVERB": 350}, "level": -240},
        {"role": "ride", "preset": 440, "colour": {"DUCK": 300}, "level": -285},
        {"role": "perc", "sample": "SHED BREAK/Boiler Room 104.wav", "set": {"SLICE MODE": "SYNC", "FILTER HPF": 60}, "colour": {"DUCK": 400}, "level": 25}]},
-    {"name": "VOLT GARDEN", "starter": "S11", "about": "electro and trap: a broken long kick, hexagon toms, robots for a choir",
+    {"name": "VOLT GARDEN", "group": "BEATS", "starter": "S11", "about": "electro and trap: a broken long kick, hexagon toms, robots for a choir",
      "fx": {"DELAY": {"MODEL": "PINGPONG", "MODE": "1/8T", "FEEDBACK": 45}, "REVERB": {"MODEL": "PLATE", "DECAY": 1.2, "DAMP": 9000}, "COMP": {"DUCK REL": 220}, "PUNCH": {"MODEL": "REPEAT"}},
      "sounds": [
        {"role": "kick", "preset": 424, "level": -77},
@@ -106,7 +106,7 @@
        {"role": "chord", "preset": 454, "voices": 1, "colour": {"DELAY": 250, "REVERB": 150}, "level": -179},
        {"role": "bass", "preset": 465, "level": -45},
        {"role": "perc", "sample": "SHED BREAK/Flat Run 136.wav", "set": {"SLICE MODE": "SYNC", "FILTER HPF": 60}, "level": 23}]},
-    {"name": "LATE TRAIN", "starter": "S04", "about": "garage: a knocking kick, a clap that is not quite together, chimes, a voice from the platform",
+    {"name": "LATE TRAIN", "group": "CLUB", "starter": "S04", "about": "garage: a knocking kick, a clap that is not quite together, chimes, a voice from the platform",
      "fx": {"DELAY": {"MODEL": "LORES", "CHARACTER": 40, "MODE": "1/8.", "FEEDBACK": 40}, "REVERB": {"MODEL": "ROOM", "CHARACTER": 55, "DECAY": 0.8}, "COMP": {"DUCK REL": 140}, "PUNCH": {"MODEL": "REPEAT"}},
      "sounds": [
        {"role": "kick", "preset": 421, "level": -83},
@@ -119,7 +119,7 @@
        {"role": "lead", "preset": 476, "voices": 1, "colour": {"DELAY": 150, "REVERB": 250}, "level": -215},
        {"role": "bass", "preset": 786, "colour": {"DUCK": 500}, "level": -68},
        {"role": "perc", "sample": "SHED BREAK/Two Left Shoes 110.wav", "set": {"SLICE MODE": "SYNC", "FILTER HPF": 40}, "level": 12}]},
-    {"name": "CRATE SOUP", "starter": "S06", "about": "dusty hip-hop: a loft beat, an old grand, a thumb piano and a horn from the next room",
+    {"name": "CRATE SOUP", "group": "BEATS", "starter": "S06", "about": "dusty hip-hop: a loft beat, an old grand, a thumb piano and a horn from the next room",
      "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 70, "MODE": "1/4", "FEEDBACK": 35, "TONE": 1800}, "REVERB": {"MODEL": "SPRING", "CHARACTER": 35, "DECAY": 1.4, "DAMP": 3000}, "PUNCH": {"MODEL": "TAPE"}},
      "sounds": [
        {"role": "kick", "sample": "ATTIC KICK/Bass Drum Thud.wav", "colour": {"DRIVE": 200}, "level": 50},
@@ -132,7 +132,7 @@
        {"role": "bass", "sample": "PORCH BASS/Harp Low.wav", "colour": {"DRIVE": 200}, "level": -73},
        {"role": "hat", "preset": 747, "level": -119},
        {"role": "perc", "sample": "SHED BREAK/Loft Slouch 84.wav", "set": {"SLICE MODE": "SYNC", "FILTER HPF": 30}, "level": 13}]},
-    {"name": "TAPE CHASE", "starter": "S08", "about": "fast breaks: a runaway loop over a slow round sub, glass on top",
+    {"name": "TAPE CHASE", "group": "BEATS", "starter": "S08", "about": "fast breaks: a runaway loop over a slow round sub, glass on top",
      "fx": {"DELAY": {"MODEL": "DIGITAL", "MODE": "1/16T", "FEEDBACK": 35}, "REVERB": {"MODEL": "HALL", "DECAY": 3.0, "DAMP": 8000, "LOW CUT": 300}, "COMP": {"DUCK REL": 120}, "PUNCH": {"MODEL": "REPEAT"}},
      "sounds": [
        {"role": "kick", "preset": 724, "level": -58},
@@ -145,7 +145,7 @@
        {"role": "perc", "sample": "SHED VOX/Stutter No.wav", "colour": {"DELAY": 250}, "level": -167},
        {"role": "pad", "preset": 474, "voices": 3, "colour": {"REVERB": 400, "DUCK": 400}, "level": -311},
        {"role": "perc", "sample": "SHED BREAK/Cellar Rush 168.wav", "set": {"SLICE MODE": "SYNC", "FILTER HPF": 40}, "level": 14}]},
-    {"name": "HEXAGON HEART", "starter": "S05", "about": "synth-pop: a studio snare, six-sided toms, everything wide and a little sad",
+    {"name": "HEXAGON HEART", "group": "POP", "starter": "S05", "about": "synth-pop: a studio snare, six-sided toms, everything wide and a little sad",
      "fx": {"SLOTS": {"SLOT A": "CHORUS", "SLOT B": "REVERB"}, "CHORUS": {"RATE": 0.6, "DEPTH": 55, "WIDTH": 100}, "REVERB": {"MODEL": "PLATE", "DECAY": 1.7, "DAMP": 7000, "PRE-DLY": 35}, "COMP": {"DUCK REL": 180}, "PUNCH": {"MODEL": "FILTER"}},
      "sounds": [
        {"role": "kick", "preset": 721, "level": -55},
@@ -158,7 +158,7 @@
        {"role": "lead", "preset": 153, "voices": 1, "colour": {"DELAY": 500, "REVERB": 300}, "level": -259},
        {"role": "tom", "preset": 443, "colour": {"REVERB": 350}, "level": -146},
        {"role": "perc", "sample": "SHED BREAK/Two Left Shoes 110.wav", "set": {"SLICE MODE": "SYNC", "FILTER HPF": 60}, "level": 21}]},
-    {"name": "NO DRUMMER", "starter": "S03", "about": "no drums: thunder, a finger snap, an ocarina and a harp by the sea",
+    {"name": "NO DRUMMER", "group": "HANDS", "starter": "S03", "about": "no drums: thunder, a finger snap, an ocarina and a harp by the sea",
      "fx": {"DELAY": {"MODEL": "REVERSE", "CHARACTER": 50, "MODE": "1/4", "FEEDBACK": 35}, "REVERB": {"MODEL": "HALL", "SIZE": 85, "DECAY": 6.0, "DAMP": 4500, "PRE-DLY": 40, "LOW CUT": 180}, "PUNCH": {"MODEL": "TAPE"}},
      "sounds": [
        {"role": "kick", "preset": 446, "colour": {"REVERB": 300}, "level": -156},
@@ -171,7 +171,7 @@
        {"role": "chord", "sample": "PORCH CHORD/Folk Harp.wav", "voices": 3, "colour": {"DELAY": 150, "REVERB": 400}, "level": -164},
        {"role": "perc", "sample": "SHED FOLEY/Ember.wav", "colour": {"REVERB": 200}, "level": -100},
        {"role": "perc", "sample": "SHED FOLEY/Sea Hush.wav", "colour": {"REVERB": 300}, "level": -94}]},
-    {"name": "SIX HANDS", "starter": "S12", "about": "hand percussion: frame drums, claps and shakers in one room, a mbira in the middle",
+    {"name": "SIX HANDS", "group": "HANDS", "starter": "S12", "about": "hand percussion: frame drums, claps and shakers in one room, a mbira in the middle",
      "fx": {"DELAY": {"MODEL": "DIGITAL", "MODE": "1/8T", "FEEDBACK": 30, "TONE": 2500}, "REVERB": {"MODEL": "ROOM", "CHARACTER": 60, "DECAY": 1.1, "DAMP": 6000}, "PUNCH": {"MODEL": "FILTER"}},
      "sounds": [
        {"role": "kick", "sample": "ATTIC KICK/Frame Low.wav", "colour": {"REVERB": 100}, "level": 47},

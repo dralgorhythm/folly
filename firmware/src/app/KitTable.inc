@@ -240,18 +240,18 @@ inline constexpr KitFx kKitFx[] = {
     {FX_DELAY, 8, 1}, {FX_DELAY, 0, 2}, {FX_DELAY, 2, 47}, {FX_DELAY, 9, 127}, {FX_REVERB, 1, 60}, {FX_REVERB, 6, 94}, {FX_COMP, 0, 1}, {FX_COMP, 6, 76},   // VENDING MACHINE
 };
 inline constexpr FactoryKitDef kFactoryKits[] = {
-    {1, "PORCH LIGHT", 0, 0, 9, 9},   // Dust + Haunt
-    {2, "FAULT LINE", 9, 9, 8, 8},   // Glitch + Haunt
-    {3, "BELL TOWER", 17, 17, 7, 10},   // Haunt + Dust
-    {4, "HOURGLASS", 24, 27, 9, 7},   // Dust + Glitch
-    {5, "WARP AND WEFT", 33, 34, 8, 9},   // Dust + Haunt
-    {6, "NIGHT MAP", 41, 43, 8, 9},   // Haunt + Dust
-    {7, "RAFFLE", 49, 52, 8, 8},   // Dust + Glitch
-    {8, "RUSH HOUR", 57, 60, 6, 8},   // Glitch + Haunt
-    {9, "BARE BONES", 63, 68, 3, 0},   // none
-    {10, "SLOW BURN", 66, 68, 8, 9},   // Dust + Haunt
-    {11, "TWO WEATHERS", 74, 77, 8, 7},   // Glitch + Haunt
-    {12, "HALL OF ECHOES", 82, 84, 8, 9},   // Dust + Haunt
-    {13, "LAST CAROUSEL", 90, 93, 10, 9},   // Dust + Haunt
-    {14, "VENDING MACHINE", 100, 102, 10, 8},   // Glitch + Haunt
+    {1, "PORCH LIGHT", 0, 0, 9, 9, 2},   // BEATS Dust + Haunt
+    {2, "FAULT LINE", 9, 9, 8, 8, 1},   // CLUB Glitch + Haunt
+    {3, "BELL TOWER", 17, 17, 7, 10, 4},   // TAPE Haunt + Dust
+    {4, "HOURGLASS", 24, 27, 9, 7, 5},   // HANDS Dust + Glitch
+    {5, "WARP AND WEFT", 33, 34, 8, 9, 5},   // HANDS Dust + Haunt
+    {6, "NIGHT MAP", 41, 43, 8, 9, 4},   // TAPE Haunt + Dust
+    {7, "RAFFLE", 49, 52, 8, 8, 3},   // POP Dust + Glitch
+    {8, "RUSH HOUR", 57, 60, 6, 8, 3},   // POP Glitch + Haunt
+    {9, "BARE BONES", 63, 68, 3, 0, 2},   // BEATS none
+    {10, "SLOW BURN", 66, 68, 8, 9, 4},   // TAPE Dust + Haunt
+    {11, "TWO WEATHERS", 74, 77, 8, 7, 1},   // CLUB Glitch + Haunt
+    {12, "HALL OF ECHOES", 82, 84, 8, 9, 2},   // BEATS Dust + Haunt
+    {13, "LAST CAROUSEL", 90, 93, 10, 9, 4},   // TAPE Dust + Haunt
+    {14, "VENDING MACHINE", 100, 102, 10, 8, 3},   // POP Glitch + Haunt
 };

@@ -91,6 +91,7 @@ bool factoryKitInto(int id, Kit& out) {
     for (int l = 0; l < cap::kLanes; ++l) factoryKitSound(*k, l, out.sounds[l]);
     factoryKitFx(*k, out.fx);
     out.kit = k->id;
+    out.group = k->group;
     return true;
 }
 
