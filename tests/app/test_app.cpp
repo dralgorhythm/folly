@@ -5221,6 +5221,12 @@ static void testFactoryProjects() {
     r.turn(4, -r.ui->slot()); r.turn(5, 1); ok(r.ui->slot() == 0 && r.val(5) == "-", "your own songs are in none, and nothing is past them");
     r.turn(5, -1); ok(r.val(5) == kStarterPacks[kStarterPackCount - 1].name, "back from there: the last pack");
     r.turn(4, kEmptyRow - r.ui->slot()); ok(r.val(5) == "-", "the empty song is in none"); r.turn(5, 1); ok(r.ui->slot() == kNewRow, "the first pack is after it");
+    {
+        Rig e;
+        makeFactoryProject(kNewRow - kDemoRow, *e.pj);
+        e.ui->startedOn({(int16_t)(kNewRow + 5), false});
+        ok(e.ui->loadedSlot() == kNewRow, "a Starter kept by a firmware with other rows is found by its name");
+    }
     r.turn(4, kDemoRow - r.ui->slot()); r.turn(5, 1); ok(r.ui->slot() == kNewRow, "from DEMO: the first");
     r.turn(4, -5); ok(r.ui->slot() == kDemoRow && r.val(4) == "DEMO", "and DEMO tops the list: " + r.val(4));
     r.key(Key::Up); ok(r.ui->slot() == kDemoRow, "so does the up key");
