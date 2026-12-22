@@ -14,6 +14,7 @@
 #include "engines/Prism.h"
 #include "engines/Registry.h"
 #include "worlds/Sandpile.h"
+#include "app/Deck.h"
 
 namespace app {
 

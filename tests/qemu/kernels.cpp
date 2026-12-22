@@ -51,6 +51,7 @@
 #include "worlds/Traffic.h"
 #include "worlds/Transport.h"
 #include "worlds/WorldHost.h"
+#include "app/Deck.h"
 
 namespace {
 

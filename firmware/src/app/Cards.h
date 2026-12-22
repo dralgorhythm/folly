@@ -95,26 +95,12 @@ struct CardDef {
     CardFx fx(int i) const;
 };
 
-#include "app/DeckTable.inc"   // constexpr CardDef kDeck[]: generated, never edited by hand
-
-constexpr int kDeckCards = (int)(sizeof(kDeck) / sizeof(kDeck[0]));
-static_assert(sizeof(kDeckKeys) / sizeof(kDeckKeys[0]) == kDeckCards, "a key per card");
-inline CardFx CardDef::fx(int i) const {
-    if (!mint) return kDeckFx[fx0 + i];
-    const MintFx& f = mint[i];
-    return CardFx{(CardDo)f.what, (CardTarget)f.target, f.index, f.ramp, f.by, f.arg};
-}
-constexpr bool sameKey(const char* a, const char* b) { return *a == *b && (!*a || sameKey(a + 1, b + 1)); }
-constexpr uint16_t cardId(const char* key, int i = 0) {   // a card's id by its deck key ("M01"); kNoCard if there is none
-    return i >= kDeckCards ? kNoCard : sameKey(kDeckKeys[i], key) ? kDeck[i].id : cardId(key, i + 1);
-}
-inline const CardDef* deckCard(uint16_t id) {
-    return id >= 1 && id <= kDeckCards && kDeck[id - 1].id == id ? &kDeck[id - 1] : nullptr;   // ids run 1..N (deck.py checks)
-}
+// The deck itself (kDeck, its keys, cardId("M01")) is in app/Deck.h: a file that names a card or walks the deck includes that, so a new or
+// changed card does not compile every file that only lands cards again. Both are defined in app/Deck.cpp.
+const CardDef* deckCard(uint16_t id);   // the deck's card with that id, or null
 
 // A project's own cards (Project::minted, made by app/Mint.h). Their ids start far above the deck's and are never used twice in a project.
 constexpr uint16_t kMintBase = 0x4000;
-static_assert(kDeckCards < kMintBase, "the deck's ids stay under the minted ones");
 constexpr bool isMinted(uint16_t id) { return id >= kMintBase; }
 inline const MintedCard* mintedById(const Project& pj, uint16_t id) {
     if (isMinted(id))

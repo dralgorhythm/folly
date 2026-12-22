@@ -18,6 +18,7 @@
 #include "app/SampleLib.h"
 #include "app/Sequencer.h"
 #include "app/Ui.h"
+#include "app/Deck.h"
 
 using namespace app;
 using namespace laneed;

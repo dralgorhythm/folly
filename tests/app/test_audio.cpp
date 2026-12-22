@@ -31,6 +31,7 @@
 #include "engines/Prism.h"
 #include "engines/Registry.h"
 #include "app/Toasts.h"
+#include "app/Deck.h"
 
 using namespace app;
 using namespace laneed;

@@ -19,6 +19,7 @@
 #include "../app/FinishedSong.h"
 #include "../core/Check.h"
 #include "V10File.h"
+#include "app/Deck.h"
 
 using namespace v10file;
 using app::Kit;
