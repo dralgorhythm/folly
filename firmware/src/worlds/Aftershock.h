@@ -29,7 +29,9 @@ struct Pulse {
 struct State {
     Pulse   p[kPulses];
     uint8_t quiet[kChannels];   // ticks since each channel last hit (saturates), for kMinHitGap across rolls
-    uint8_t position;           // POSITION as last ticked, of 128: for the face, which has no knobs
+    // For the face only: nothing below decides a hit.
+    uint8_t knobs[kKnobs];      // as last ticked: the small face has no others
+    uint8_t flared;             // ticks since Mischief flared an echo (saturates): the cat's paw
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Aftershock state over the world cap");
 
@@ -43,6 +45,12 @@ uint32_t widthTicks(uint8_t widthKnob);   // the echo period at POSITION centre 
 uint32_t positionQ(uint8_t positionKnob); // where the hit enters, of 128 across the corridor: 16..112, centre 64
 uint32_t absorbQ8(uint8_t absorbKnob);    // velocity kept per echo, Q8: 240 (long tail) .. 128 (-6 dB)
 uint32_t driftQ8(uint8_t driftKnob);      // width scale per bounce, Q8: 160 (closing) .. 350 (opening), 256 at the centre
+
+// A roll's life, exposed so the face can dot its path ahead: begin() it, then at each landing echoVel() (under kFloor: it ends, unheard) and bounce().
+constexpr uint8_t kFloor = 6;   // an echo quieter than this is not heard and ends the roll
+void begin(Pulse& p, const uint8_t* knobs, uint8_t vel);
+uint32_t echoVel(const Pulse& p, const uint8_t* knobs);
+bool bounce(Pulse& p, const uint8_t* knobs, uint32_t vel, int nudge);   // off on the next flight, `nudge` ticks late; false: the roll is over
 
 }   // namespace aftershock
 }   // namespace worlds

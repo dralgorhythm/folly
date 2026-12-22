@@ -10,7 +10,7 @@
 #include "gfx/fonts/Fonts.h"
 
 // What the pages share: their colours, the frame's capsules, a lane's steps, and a few ways to set text. A page is one file beside this one
-// with one draw function, declared at the end of this file and given its row in Screen.cpp's kModeViews.
+// with one draw function, declared at the end of this file and given its row in app/PanelState.h's FOLLY_MODES.
 namespace gfx::page {
 
 using namespace app;

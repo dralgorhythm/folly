@@ -9,7 +9,7 @@ namespace gfx {
 
 using namespace page;
 
-// One table per Mode (order matches enum class Mode): the view's draw entry point, its accent, and its corner name.
+// One row per Mode, from app/PanelState.h's FOLLY_MODES: the view's draw entry point, its accent, and its corner name.
 struct ModeView {
     void (*draw)(Canvas&, const Ui&, const UiFrameState&, uint32_t);
     uint32_t accent;
@@ -20,22 +20,10 @@ struct ModeView {
 static void drawWorld(Canvas&, const Ui&, const UiFrameState&, uint32_t) {}   // the scene is the view's; the lane pill is the frame's
 
 static constexpr ModeView kModeViews[] = {
-    {drawPlay,     0x5cb8b0, "PLAY"},
-    {drawStepMode, 0xe8a640, "STEP"},
-    {drawSound,    0x5cb8b0, "SOUND"},   // accent overridden per sound page by accent() below
-    {drawMixer,    0x9cc87a, "MIX"},
-    {drawBrowse,   0xd08a50, "SOUNDS"},
-    {drawProject,  0xd8ccb8, "PROJECTS"},
-    {drawDeck,     0xa8c4c8, "DECK"},    // Mode::Song: DECK, the table and hand, then the song (design 13.1, 13.2)
-    {drawFx,       0xa894d0, "FX"},
-    {drawSave,     0xd08a50, "SAVE"},
-    {drawRecord,   0xd4604e, "REC"},
-    {drawInfo,     0xd8ccb8, "INFO"},
-    {drawWorld,    0xf0c060, "WORLD"},   // the scene itself is views::kWorld's (drawScreen); this row draws what sits on it
-    {drawListen,   0x96c8b4, "LISTEN"},
-    {drawSource,   0xe8c07a, "SOURCE"},
+#define X(mode, name, place, controller, draw, accent) {draw, accent, name},
+    FOLLY_MODES(X)
+#undef X
 };
-static_assert(sizeof(kModeViews) / sizeof(kModeViews[0]) == (int)Mode::Source + 1, "one row per Mode, in enum order");
 
 static uint32_t modeAccent(Mode m) { return kModeViews[(int)m].accent; }
 
