@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "app/CostBridge.h"
+#include "engines/ColourParams.h"
 #include "engines/Registry.h"
 
 namespace app {
@@ -208,6 +209,7 @@ const Ground& blank() {
     return *gBlank;
 }
 bool gUsed[kMaxSamples];
+bool gOldColour;   // the file being read is from before DRIVE and BITS changed: its BITS locks are converted (KIT is read first)
 int16_t gMap[kMaxSamples];
 
 // How many of a unit's values to write: its table's count when the build knows it (a later firmware gives appended ones their defaults), else
@@ -305,8 +307,9 @@ void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
     }
     o.u8(s.role);   // (appended: an older file's sounds play NONE)
     o.u16(s.trim);  // (appended: an older file's sounds have their loudness match inside LEVEL)
+    o.u8(1);        // (appended: DRIVE and BITS are today's; an older file's are converted, engines/ColourParams.h)
 }
-void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
+bool getSound(Cur& c, Sound& s, ParamsOf paramsOf) {   // true: a file from before DRIVE was level-matched
     const uint8_t ch = s.midiCh, note = s.midiNote;   // makeProject's channel map stays unless the file says otherwise
     makeSound(s, (UnitId)c.u16(core::kNoUnit), paramsOf);
     s.preset = c.i16(s.preset);
@@ -333,6 +336,12 @@ void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
     const int role = c.u8(0);
     s.trim = c.i16(0);
     s.role = isSoundRole((uint8_t)role) ? (uint8_t)role : 0;   // (a newer file's role this build lacks reads as NONE)
+    const bool old = !c.u8(0);
+    if (old) {
+        s.trim = (int16_t)(s.trim + engines::colour::driveTrim(s.colour[engines::colour::DRIVE]));   // (sanitize clamps it)
+        s.colour[engines::colour::BITS] = engines::colour::bitsFromOld(s.colour[engines::colour::BITS]);
+    }
+    return old;
 }
 
 // ---- FX: blocks keyed by the effect's unit id, each a rows x columns table (X04/X10 re-key them into slots, as new blocks)
@@ -539,8 +548,9 @@ void getGround(Cur& c, Project& pj) {
         Cur r = c.sub((uint32_t)lockBytes);
         const int lane = r.u8(-1), step = r.u8(-1), kind = r.u8(-1), index = r.u8(-1);
         const UnitId unit = (UnitId)r.u16(core::kNoUnit);
-        const int16_t value = r.i16(0);
+        int16_t value = r.i16(0);
         r.skip();
+        if (gOldColour && kind == LK_PARAM && unit == core::unit::Colour && index == engines::colour::BITS) value = engines::colour::bitsFromOld(value);
         if (lane < 0 || lane >= cap::kLanes || step < 0 || step >= cap::kMaxSteps || index < 0) continue;
         int key = -1;
         if (kind == LK_PARAM) key = lockKeyOf({unit, (uint8_t)index}, pj.sounds[lane].engine);
@@ -992,6 +1002,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     if (!readHeader(src, h)) return false;
     makeProject(scratch, paramsOf);   // what no section says stays new
     for (int16_t& m : gMap) m = -1;
+    gOldColour = false;
     bool samples = false;
     In in{&src, true, 0};
     Cur body{&in, h.size - (uint32_t)kFileHeaderBytes};
@@ -1007,7 +1018,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
                 const int n = s.u8(0);
                 for (int k = 0; k < n && in.ok; ++k) {
                     Cur r = s.sub16();
-                    if (k < cap::kLanes) getSound(r, scratch.sounds[k], paramsOf);
+                    if (k < cap::kLanes) gOldColour |= getSound(r, scratch.sounds[k], paramsOf);
                     r.skip();
                 }
             } else if (t == kTagFx) getFx(s, scratch.fx);

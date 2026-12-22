@@ -163,7 +163,7 @@ int main() {
 
     // ---- LIFE: Chop It Up lifts itself on the bar line after 2 bars
     t.land(pj, id("M13"), ctx());
-    ok(t.repeat[3] == 4 && colour(3, engines::colour::BITS) == before.sounds[3].colour[engines::colour::BITS] + 500, "Chop It Up: the busiest lane chops in fours, BITS up");
+    ok(t.repeat[3] == 4 && colour(3, engines::colour::BITS) == before.sounds[3].colour[engines::colour::BITS] + 350, "Chop It Up: the busiest lane chops in fours, BITS up");
     uint32_t lifted = 0, at = 0;
     for (uint32_t s = 5; s < 5 + 4 * cap::kStepsPerBar && !lifted; ++s) { lifted = t.step(pj, s, ctx()); at = s; }   // landed at step 4 of the bar
     ok(lifted == 1u << (int)CardSlot::What && at == 3 * cap::kStepsPerBar, "...it lifts itself on the first bar line after its 2 bars");

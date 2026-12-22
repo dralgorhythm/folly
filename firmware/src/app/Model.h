@@ -29,7 +29,7 @@ constexpr int kTrackerRows = 16;   // a page of the tracker
 struct Range { int16_t lo, hi; };
 namespace lim {
 constexpr Range kBpm{40, 240}, kSwing{0, 50}, kKey{0, 11}, kLevel{0, 127}, kPrio{0, 3};
-constexpr Range kTrim{-600, 120};   // a sound's loudness match, 0.1 dB
+constexpr Range kTrim{-600, 240};   // a sound's loudness match, 0.1 dB
 constexpr Range kRoot{12, 108};                      // a lane's root, a MIDI note
 constexpr Range kNote{-24, 24};                      // a step's note against the root (a sampler lane: semitones); a slice's pitch too
 constexpr Range kVel{1, 127}, kGate{1, 127}, kProb{0, 100}, kInv{0, 3}, kStrum{0, 120};
