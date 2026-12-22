@@ -16,16 +16,8 @@
 #ifndef DBOY_CPU_520
 #define DBOY_CPU_520 0
 #endif
-#ifndef DBOY_NVIC_AUDIO_ALONE
-#define DBOY_NVIC_AUDIO_ALONE 0
-#endif
 
 #include "board/Session.h"
-
-// main.h; a board session may change it before the peripherals start
-extern "C" {
-volatile uint32_t gPreemptBesideAudio = DBOY_NVIC_AUDIO_ALONE ? 1U : 0U;
-}
 
 extern "C" void SystemClock_Config(void) {
     RCC_OscInitTypeDef RCC_OscInitStruct = {0};
