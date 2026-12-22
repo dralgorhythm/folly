@@ -3,13 +3,34 @@
 
 #include <string.h>
 
+#include "app/FactoryPhrases.h"
 #include "app/Kit.h"
 #include "engines/ColourParams.h"
 
 namespace app {
 namespace {
 
-void dealLane(Ground& g, int lane, const StarterLane& d) {
+constexpr uint8_t kPhraseChord = 1;   // MAJ: what a chord phrase's hits play (Sequencer phraseHits), the triad of the chord that sounds
+
+// Lane `lane` plays factory phrase `id`, kept in the project's table. A table whose every phrase is played somewhere has no room: the lane then
+// holds the same steps as its own, so a Starter always sounds as written.
+void dealPhrase(Project& pj, Ground& g, int lane, uint16_t id) {
+    Phrase ph;
+    if (!factoryPhraseById(id, ph)) return;
+    LaneHead& h = g.lanes[lane];
+    h.len = ph.len;
+    if (keepPhrase(pj, ph) >= 0) {
+        h.source = SRC_PHRASE;
+        h.phrase = id;
+        return;
+    }
+    for (int i = 0; i < ph.len; ++i) {
+        stepAt(g, lane, i) = ph.steps[i];
+        if (ph.kind == (uint8_t)Role::Chord && stepOn(ph.steps[i])) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), kPhraseChord);
+    }
+}
+
+void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
     LaneHead& h = g.lanes[lane];
     h.source = d.source;
     h.world = d.world;
@@ -22,6 +43,7 @@ void dealLane(Ground& g, int lane, const StarterLane& d) {
     h.base = d.base;
     h.range = d.range;
     h.energy = defaultResponse(d.role);
+    if (d.phrase) { dealPhrase(pj, g, lane, d.phrase); return; }
     const int n = (int)strlen(d.hits);
     for (int i = 0, hit = 0; n && i < d.len; ++i) {
         const char c = d.hits[i % n];
@@ -91,7 +113,7 @@ bool dealStarter(Project& pj, uint16_t card, int ground, bool kit) {
         ws.hear = d.hear;
         ws.seed = d.seed;
     }
-    for (int l = 0; l < s->nLanes; ++l) dealLane(g, l, kStarterLanes[s->lane0 + l]);
+    for (int l = 0; l < s->nLanes; ++l) dealLane(pj, g, l, kStarterLanes[s->lane0 + l]);
     refreshIdle(pj);
     return true;
 }

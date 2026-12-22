@@ -204,18 +204,19 @@ void saySkipped(int run) {
 }  // namespace
 
 int sessionClock(int buildMhz) {
+    if (!kBoardSessions) return buildMhz;
     backupOpen();
     if (!backupValid()) return buildMhz;
     return (RTC->BKP2R & kBit520) ? 520 : 550;
 }
 
 void sessionEarly() {
-    if (backupValid()) gPreemptBesideAudio = (RTC->BKP2R & kBitNvic) ? 1U : 0U;
+    if (kBoardSessions && backupValid()) gPreemptBesideAudio = (RTC->BKP2R & kBitNvic) ? 1U : 0U;
 }
 
 const char* sessionId() { return gTable->id; }
-bool sessionActive() { return gActive; }
-bool writeDiag(const char* text, size_t n) { return gActive ? card.append("NEMDIAG.TXT", text, n) : card.rewriteIfPresent("NEMDIAG.TXT", text, n); }
+bool sessionActive() { return kBoardSessions && gActive; }
+bool writeDiag(const char* text, size_t n) { return sessionActive() ? card.append("NEMDIAG.TXT", text, n) : card.rewriteIfPresent("NEMDIAG.TXT", text, n); }
 bool sessionAgain() { return gAgain; }
 bool sessionPoweredOn() { return gPoweredOn; }
 bool sessionAwaitingPower() { return gAwaitPower; }
@@ -223,6 +224,7 @@ bool sessionAwaitingPower() { return gAwaitPower; }
 const SessionRun* sessionBegin(int& index, int& count, bool& done) {
     char t[48];
     done = false;
+    if (!kBoardSessions) return nullptr;
     // why this boot happened: power-on and brown-out set their flags; a reset (NVIC_SystemReset) sets only SFTRSTF. The backup registers are the second witness (lost at power-off), in case the bootloader cleared the flags.
     backupOpen();
     gPoweredOn = (resetFlags() & (RCC_RSR_PORRSTF | RCC_RSR_BORRSTF)) != 0 || !backupValid();

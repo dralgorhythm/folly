@@ -1,0 +1,1 @@
+| 2026-12-22 | Five cards for phrases and sections; phrases on sixteen Starter lanes (M12, M14) | Golden `deck-round` (+ `hashes.txt`): the Round on show is dealt from a deck with five more cards, so its cards differ | Design 15 and 16.2: cards that turn a phrase over, trade two, and work a section of the band | Integrator, 2026-12-22 05:26Z, rows M14 and M12 |
