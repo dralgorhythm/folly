@@ -83,6 +83,12 @@ void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             cv.text(F::kDisplay600_16, kBigX + kBig - tw / 2 + 8, kBigY - 8, s.tag.c_str(), kDark, Align::Center, kLs06);
         }
     }
+    if (n <= 0) {   // never a blank page: what is missing, and the knob that helps
+        Text why, todo;
+        ui.browseEmpty(why, todo);
+        cv.text(F::kDisplay700_22, kWidth / 2, 176, why.c_str(), kInk, Align::Center, kLs02);
+        cv.text(F::kMono400_16, kWidth / 2, 210, todo.c_str(), kDim, Align::Center, kLs04);
+    }
     // the crate's tabs: every item, in its colour; the cursor's tall
     constexpr int kTabsX = 80, kTabsW = kWidth - 2 * kTabsX, kTabsY = 380, kTabH = 14;
     const int per = n > 0 ? kTabsW / n : 1, shown = n < kTabsW / 2 ? n : kTabsW / 2, tabW = per > 16 ? 14 : per > 3 ? per - 2 : 1;

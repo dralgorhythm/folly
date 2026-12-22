@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <set>
 #include <string>
 #include <map>
 #include <vector>
@@ -483,9 +484,7 @@ static void testSampler() {
     r.tap(7); r.key(Key::PartK); r.turn(3, -1);
     ok(partEd(*r.pj, 7).type == PT_SAMPLER && has(r.toast(), GLYPH_SHIFT " + TURN CHANGES TYPE"), "INSTRUMENT needs SHIFT");
     r.shiftTurn(3, -1);
-    int prisms = 0;   // (BROWSE opens on the lane's own engine's presets)
-    for (int k = 0; k < presetCount(); ++k) prisms += presetEngine(presetIdAt(k)) == core::unit::Prism;
-    ok(r.pj->sounds[7].engine == core::unit::Prism && r.ui->browseCount() == prisms, "INSTRUMENT turns the lane's sound into a PRISM");
+    ok(r.pj->sounds[7].engine == core::unit::Prism && r.val(0) == "ALL" && r.ui->browseCount() > 0 && r.val(3) == "SYNTH", "INSTRUMENT turns the lane's sound into a PRISM");
     r.key(Key::Flt1); ok(r.ui->page() == enginePage("OSC"), "and EXCITE now opens the oscillator face");
     r.home(); r.key(Key::PartK); r.shiftTurn(3, 1); ok(partEd(*r.pj, 7).type == PT_SAMPLER, "and back"); r.home();
     // copy/paste: the rhythm and steps, never the sound (a lane owns its sound)
@@ -1054,6 +1053,69 @@ static void testUndoFillNav() {
     r.turn(7, 5); ok(L0.st[r.ui->cursor()].strum == 0, "strum is disabled while an arp is on");
     r.turn(0, -2); r.turn(7, 3); ok(L0.st[r.ui->cursor()].strum == 12, "strum works with the arp off");
     r.home();
+}
+
+// SOUNDS opens on what suits the lane, whatever plays it, and no turn of its filters ends on an empty page (release review B6)
+static void testSoundsList() {
+    auto engines = [](Rig& r) {
+        std::set<int> e;
+        for (int i = 0; i < r.ui->browseCount(); ++i) e.insert((int)presetEngine(r.ui->browseItem(i)));
+        return e;
+    };
+    {   // the list a lane opens on: its role, from every engine
+        Rig r;
+        r.pj->sounds[0].role = (uint8_t)Role::Bass;
+        r.key(Key::PartK);
+        ok(r.val(0) == "ALL" && r.val(1) == roleDesc((uint8_t)Role::Bass).name, "a bass lane opens on every engine's basses: " + r.val(0) + ", " + r.val(1));
+        bool all = r.ui->browseCount() > 0;
+        for (int i = 0; i < r.ui->browseCount(); ++i) all = all && presetRole(r.ui->browseItem(i)) == (int)Role::Bass;
+        ok(all && engines(r).size() > 1, "and lists nothing else, from " + std::to_string(engines(r).size()) + " engines");
+        // another engine's sound is heard before it is loaded
+        const UnitId own = r.pj->sounds[0].engine;
+        int row = -1;
+        for (int i = 0; i < r.ui->browseCount(); ++i) if (presetEngine(r.ui->browseItem(i)) != own) row = i;
+        ok(row > 0, "(one of them is another engine's)");
+        while (r.ui->browseIdx() < row) r.key(Key::Down);
+        r.sv.previews.clear();
+        r.sv.now += 1000; r.ui->tick();
+        ok(r.sv.previews.size() == 1 && r.sv.previews[0].preset == r.ui->browseItem(row) && r.pj->sounds[0].engine == own, "scrolling plays another engine's sound, the lane keeps its own");
+        // loaded, the page comes back on it
+        const int id = r.ui->browseItem(row);
+        r.key(Key::Ok); r.key(Key::PartK);
+        ok(r.ui->browseItem(r.ui->browseIdx()) == id, "and SOUNDS opens on the sound the lane has");
+    }
+    {   // every ENGINE at every ROLE
+        Rig r;
+        r.key(Key::PartK);
+        int stops = 0;
+        for (bool more = true; more;) {
+            for (int was = r.ui->browseCat();; was = r.ui->browseCat()) { r.turn(1, -1); if (r.ui->browseCat() == was) break; }
+            for (;;) {
+                ok(r.ui->browseCount() > 0, "ENGINE " + r.val(0) + ", ROLE " + r.val(1) + " lists sounds");
+                ++stops;
+                const int was = r.ui->browseCat();
+                r.turn(1, 1);
+                if (r.ui->browseCat() == was) break;
+            }
+            const std::string at = r.val(0);
+            r.turn(0, 1);
+            ok(r.ui->browseCount() > 0, "ENGINE to " + r.val(0) + " never lands on nothing");
+            more = r.val(0) != at;
+        }
+        ok(stops > presetEngineCount(), "(" + std::to_string(stops) + " stops)");
+    }
+    {   // an engine with no sound for the role shows all it has, and the role comes back with the next one that has
+        Rig r;
+        r.pj->sounds[0].role = (uint8_t)Role::Bass;
+        r.key(Key::PartK);
+        bool fell = false;
+        for (int k = 0; k < presetEngineCount(); ++k) {
+            r.turn(0, 1);
+            fell = fell || r.ui->browseCat() == 0;
+        }
+        while (r.val(0) != "ALL") r.turn(0, -1);
+        ok(fell && r.val(1) == roleDesc((uint8_t)Role::Bass).name, "ROLE stands at ALL on an engine without it, and is itself again after");
+    }
 }
 
 static void testCost() {
@@ -4046,7 +4108,7 @@ static void testSavePreset() {
     }
     // a built-in preset (an engine's own) can only be saved as new
     r.key(Key::PartK);
-    r.turn(0, -1);   // ENGINE: ALL
+    while (r.ui->browseCat() > 0) r.turn(1, -1);   // ROLE: ALL
     for (int i = 0, row = -1; i < r.ui->browseCount() && row < 0; ++i)
         if (r.ui->browseItem(i) == kPresetBuiltinFirst + 9) { row = i; while (r.ui->browseIdx() < row) r.key(Key::Down); }
     r.key(Key::Ok);   // FM's BELL
@@ -5595,14 +5657,12 @@ static void testBrowseEngines() {
     const Sound before = so;
     ok(before.engine == core::unit::Prism, "lane 1 starts as a PRISM");
     r.key(Key::PartK);
-    int prisms = 0;
-    for (int k = 0; k < presetCount(); ++k) prisms += presetEngine(presetIdAt(k)) == core::unit::Prism;
-    ok(r.ui->mode() == Mode::Browse && r.label(0) == "ENGINE" && r.val(0) == "PRISM" && r.label(1) == "ROLE" && r.val(1) == "ALL" && r.ui->browseCount() == prisms,
-       "BROWSE opens on the lane's own engine, every role: " + r.val(0) + " " + std::to_string(r.ui->browseCount()));
-    r.turn(0, -1);
-    ok(r.val(0) == "ALL" && r.ui->browseCount() == presetCount(), "ENGINE ALL: every preset");
-    r.turn(0, 2);
-    ok(r.val(0) == "DRUM" && r.ui->browseCount() == 4, "ENGINE DRUM: its four");
+    ok(r.ui->mode() == Mode::Browse && r.label(0) == "ENGINE" && r.val(0) == "ALL" && r.label(1) == "ROLE",
+       "BROWSE opens on every engine: " + r.val(0) + " " + std::to_string(r.ui->browseCount()));
+    while (r.ui->browseCat() > 0) r.turn(1, -1);
+    ok(r.val(1) == "ALL" && r.ui->browseCount() == presetCount(), "ENGINE ALL, ROLE ALL: every preset");
+    while (r.val(0) != "DRUM") r.turn(0, 1);
+    ok(r.ui->browseCount() == 4, "ENGINE DRUM: its four");
     r.turn(1, 1);
     ok(r.val(1) == "KICK" && r.ui->browseCount() == 1 && r.ui->browseItem(0) == kPresetBuiltinFirst, "ROLE KICK: the one kick");
     r.key(Key::Ok);
@@ -5614,7 +5674,7 @@ static void testBrowseEngines() {
     r.key(Key::SongK);
     ok(so.engine == core::unit::Prism && memcmp(so.params, before.params, sizeof(so.params)) == 0 && so.preset == before.preset, "one undo: the PRISM sound as it was");
     r.key(Key::PartK);
-    ok(r.val(0) == "PRISM", "and BROWSE opens on PRISM again");
+    ok(r.val(0) == "ALL", "and BROWSE opens on every engine again");
     r.key(Key::PartK);
 }
 
@@ -5674,6 +5734,7 @@ int main() {
     testPatterns();
     testUndoFillNav();
     testEmptyPattern();
+    testSoundsList();
     testCost();
     testHarmony();
     testHarmonyHold();

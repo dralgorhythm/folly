@@ -588,6 +588,39 @@ static void testInstrument(SampleLib* lib) {
         r.run(200 + (int)((float)v[engines::prism::RELEASE] * 0.001f * 44100.0f / 32.0f));   // its own release: whichever pad comes first may ring for seconds
         ok(r.inst->activeVoices(0) == 0, "and stops");
     }
+    {   // ... whatever engine the preset is, over the lane's own notes, which play on as they were
+        auto first = [](UnitId e) { for (int k = 0; k < presetCount(); ++k) if (presetEngine(presetIdAt(k)) == e) return presetIdAt(k); return -1; };
+        auto song = [&](int preset, bool playing) {
+            InstRig r(lib);
+            r.pj->sounds[0].params[engines::prism::SUSTAIN] = 1000;
+            auto a = laneEd(*r.pj, 0, 0);
+            a.mute = playing ? 0 : 1; a.eu = 0; a.n = 2;
+            for (auto s : a.st) { s.ov = 1; s.gate = 60; }
+            if (playing) { r.tp.playing = 1; r.tp.playGen = 1; }
+            r.run(20);
+            const Sound was = r.pj->sounds[0];
+            if (preset >= 0) r.inst->previewPreset(0, preset);
+            r.run(700);
+            ok(memcmp(&was, &r.pj->sounds[0], sizeof was) == 0, "(the lane's sound is as it was)");
+            return r.L;
+        };
+        const std::vector<float> plain = song(-1, true);
+        int heard = 0, rows = 0;
+        for (int e = 0; e < presetEngineCount(); ++e) {
+            const UnitId id = presetEngineAt(e);
+            const int p = first(id);
+            if (p < 0 || !presetLoad(p) || (engines::find(id) && (engines::find(id)->flags & engines::kNeedsSamples))) continue;   // (GRAIN: its sample is the card's)
+            ++rows;
+            const std::vector<float> alone = song(p, false), over = song(p, true);
+            const bool sounds = rms(alone, 0, alone.size()) > 0.0005;
+            heard += sounds;
+            ok(sounds, std::string("a ") + engineName(id) + " preset is heard on a PRISM lane: " + std::to_string(rms(alone, 0, alone.size())));
+            double d = 0;
+            for (size_t i = 0; i < over.size(); ++i) d += (over[i] - plain[i]) * (over[i] - plain[i]);
+            ok(sqrt(d / over.size()) > 0.0003, std::string("and over the lane's own notes: ") + engineName(id));
+        }
+        ok(rows > 4 && heard == rows, "(" + std::to_string(rows) + " engines)");
+    }
     {   // the filter's CUTOFF and RESO reach the sound
         auto render = [&](int cutoff, int reso) {
             InstRig r(lib);

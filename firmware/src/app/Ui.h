@@ -141,7 +141,7 @@ class Ui : public Panel, public ViewSource {
     int exportKind() const { return exportSess_.kind(); }
     int deleteAsked() const { return deleteAsked_; }   // the slot CLEAR is asking about, -1: none
     int browseCat() const override { return browseMode_.cat(); }
-    void browseReselect(int id) override { for (int i = 0; i < browseMode_.count(); ++i) if (browseMode_.item(i) == id) browseMode_.setIdx(i); }
+    void browseReselect(int id) override { browseMode_.show(id); }
     int browseIdx() const { return browseMode_.idx(); }
     int browseLoaded(int part) const { return undo_.beside.loaded[part]; }
     bool browseKits() const { return browseMode_.kits(); }                             // BROWSE lists KITS
@@ -165,6 +165,7 @@ class Ui : public Panel, public ViewSource {
     bool cutSlices(int lane, int smp, bool asked);
     // BROWSE: the list on screen (presets for a synth part, samples for a sampler part)
     int browseCount() const { return browseMode_.count(); }
+    void browseEmpty(Text& why, Text& todo) const { browseMode_.emptyLine(why, todo); }   // the list on show is empty: what the page says
     int browseItem(int i) const { return browseMode_.item(i); }         // preset or sample index of list row i
 
     // ---- the cost model's view, for the MIXER
