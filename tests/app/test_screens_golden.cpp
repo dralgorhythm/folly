@@ -182,7 +182,7 @@ static void everyKnobIsDrawn() {
     left = 316;
     namespace col = engines::colour;
     for (int i = 0; i < col::kParams; ++i) {
-        if (i == col::ENV_DECAY) continue;   // the bead's pace, seen in time
+        if (i == col::ENV_DECAY || i == col::LOUD) continue;   // the bead's pace, seen in time; no knob
         differs(std::string("COLOUR ") + col::kParamDefs[i].name, [&](Rig& r, int v) {
             int16_t* c = r.sound(0).colour;
             c[col::FILTER] = -400;

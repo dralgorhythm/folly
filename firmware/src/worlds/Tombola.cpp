@@ -301,9 +301,18 @@ void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   //
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                // TombolaFace.cpp too (the WORLD page)
 
 // What the hand steps through (World.h KnobStop).
+// BOUNCE under the hand: its first third hardly moves a hit and its last is where the pattern lives, so the low values go four a click, then two.
+constexpr int kBounceTwos = 44, kBounceOnes = 80;
+int bounceStop(int v) {
+    if (v < kBounceTwos) return v / 4;
+    if (v < kBounceOnes) return kBounceTwos / 4 + (v - kBounceTwos) / 2;
+    return kBounceTwos / 4 + (kBounceOnes - kBounceTwos) / 2 + v - kBounceOnes;
+}
+
 DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
     const uint8_t v = knobs[knob];
     if (knob == kBalls) return {(uint8_t)(balls(v) - 1), (int16_t)balls(v)};
+    if (knob == kBounce) return {(uint8_t)bounceStop(v), v};
     if (knob != kSpin) return {v, v};
     const Spin s = spin(v);
     if (!s.dir) return {kSpinRows, 0, "STILL"};

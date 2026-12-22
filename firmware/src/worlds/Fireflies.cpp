@@ -205,6 +205,14 @@ void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   //
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                // FirefliesFace.cpp too (the WORLD page, U04)
 
 // What the hand steps through (World.h KnobStop).
+// COUPLING under the hand: too weak to pull below kPullsFrom, and past kAllLocked every swarm that will lock has, so both ends go four a click.
+constexpr int kPullsFrom = 16, kAllLocked = 88;
+int couplingStop(int v) {
+    if (v < kPullsFrom) return v / 4;
+    if (v < kAllLocked) return kPullsFrom / 4 + v - kPullsFrom;
+    return kPullsFrom / 4 + kAllLocked - kPullsFrom + (v - kAllLocked) / 4;
+}
+
 DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
     static constexpr const char* kRateName[kRates] = {"2 BARS", "1 BAR", "1/2", "1/4", "1/4T", "1/8", "1/16"};
     static constexpr const char* kLadderName[kLadders] = {"16 BARS", "8 BARS", "4 BARS", "2 BARS", "1 BAR"};
@@ -218,7 +226,7 @@ DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
             return {(uint8_t)(kDetuneCentre + 1 + at), 0, kLadderName[at]};
         }
         case kCount: return {(uint8_t)(count(v) - 1), (int16_t)count(v)};
-        default: return {v, v};
+        default: return {(uint8_t)couplingStop(v), v};
     }
 }
 

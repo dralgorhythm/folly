@@ -472,11 +472,5 @@ const EngineDesc kDesc = {
     init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets),
 };
 
-const Preset* findPreset(const char* name) {
-    for (int i = 0; i < kPresetCount; ++i)
-        if (strcmp(kPresets[i].name, name) == 0) return &kPresets[i];
-    return nullptr;
-}
-
 }  // namespace string
 }  // namespace engines

@@ -97,6 +97,7 @@ int16_t farEnd(int v, int lo, int hi) { return (int16_t)(v - lo > hi - v ? lo : 
 void prepareColour(Project& pj, int i) {
     int16_t* c = pj.sounds[kTone].colour;
     if (i == col::RESO || i == col::ENV) c[col::FILTER] = -500;
+    if (i == col::LOUD) c[col::DRIVE] = 500;   // (what DRIVE's level match goes by)
     if (i == col::ENV_DECAY) { c[col::FILTER] = -600; c[col::ENV] = 800; }
 }
 void testColour(UnitId engine, const char* what) {

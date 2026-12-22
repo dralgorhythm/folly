@@ -85,10 +85,10 @@ static void testDescriptor() {
 }
 
 static void testPreset(const Bound& b, bool update) {
-    const modal::Preset* pr = modal::findPreset(b.name);
+    const int16_t* pr = presetValues(modal::kDesc, b.name);
     CHECK(pr != nullptr);
     if (!pr) return;
-    const int16_t* v = pr->v;
+    const int16_t* v = pr;
     const std::vector<float> x = enginehost::hitOnce(modal::kDesc, v, ms(3000));
     const double tail = tailOf(v);
     int at = 0;
@@ -121,7 +121,7 @@ static void testPreset(const Bound& b, bool update) {
 static void testBend() {
     // measured on one pitch (STRETCH 0 puts every mode on TUNE), where zero crossings read the pitch alone
     int16_t v[modal::kParams];
-    std::memcpy(v, modal::findPreset("TOM")->v, sizeof v);
+    std::memcpy(v, presetValues(modal::kDesc, "TOM"), sizeof v);
     v[modal::STRETCH] = 0;
     const std::vector<float> x = enginehost::hitOnce(modal::kDesc, v, ms(500));
     const double early = pitchHz(x, 0.002, 0.030), late = pitchHz(x, 0.200, 0.400);
@@ -136,7 +136,7 @@ static void testBend() {
 
 // Every listen point moves what it names, is sampled per hit (moving it mid-hit changes nothing), and is clean at the ends of its range.
 static void testListens() {
-    const int16_t* tom = modal::findPreset("TOM")->v;
+    const int16_t* tom = presetValues(modal::kDesc, "TOM");
     const double d0 = decay60(enginehost::hitOnce(modal::kDesc, tom, ms(3000)));
     CHECK(decay60(hitWith(tom, ms(3000), {{0, -1.0f}})) < 0.35 * d0);       // DECAY -1: a quarter
     CHECK(decay60(hitWith(tom, ms(3000), {{0, 0.5f}})) > 1.5 * d0);         // DECAY +0.5: twice
@@ -144,7 +144,7 @@ static void testListens() {
     CHECK(centroid(hitWith(tom, ms(200), {{1, 1.0f}}), ms(200)) > 1.1 * c0);  // POSITION to the edge: thinner
     CHECK(centroid(hitWith(tom, ms(200), {{2, 1.0f}}), ms(200)) > 1.1 * c0);  // HARDNESS up: brighter
     CHECK(centroid(hitWith(tom, ms(200), {{2, -1.0f}}), ms(200)) < 0.9 * c0); // HARDNESS down: darker
-    const int16_t* mar = modal::findPreset("MARIMBA")->v;
+    const int16_t* mar = presetValues(modal::kDesc, "MARIMBA");
     const std::vector<double> up = peaksHz(hitWith(mar, ms(500), {{3, 1.0f}}), ms(500), 30, 20000, 1);
     CHECK(!up.empty() && std::fabs(cents(up[0], 2 * hzOf(mar[modal::TUNE]))) <= 50);   // TUNE +1: an octave
     // per hit: a listen that moves after the hit's first render leaves that hit as it was
@@ -186,7 +186,7 @@ static void testRestrike() {
     }
     // a re-strike that locks a higher TUNE (fewer modes under Nyquist) lets the old upper modes ring out cleanly
     int16_t lo[modal::kParams], hi[modal::kParams];
-    std::memcpy(lo, modal::findPreset("BELL")->v, sizeof lo);
+    std::memcpy(lo, presetValues(modal::kDesc, "BELL"), sizeof lo);
     std::memcpy(hi, lo, sizeof hi);
     hi[modal::TUNE] = 1150;
     enginehost::Lane L(modal::kDesc, lo);
@@ -212,18 +212,18 @@ static void testShedAndLanes() {
         CHECK(r0 <= before && r1 <= r0);
         CHECK(allClean(enginehost::play(L, {{0, 127, 60}}, ms(300))));
     }
-    enginehost::Lane full(modal::kDesc, modal::findPreset("TOM")->v);
+    enginehost::Lane full(modal::kDesc, presetValues(modal::kDesc, "TOM"));
     const float c = modal::kDesc.cost(full.patch);
     modal::kDesc.shed(full.patch, 3);
     CHECK(modal::kDesc.cost(full.patch) < c);
-    const int16_t* v = modal::findPreset("TOM")->v;
+    const int16_t* v = presetValues(modal::kDesc, "TOM");
     enginehost::Lane a(modal::kDesc, v, 0), b(modal::kDesc, v, 1);
     const std::vector<float> x = enginehost::play(a, {{0, 127, 60}}, ms(60)), y = enginehost::play(b, {{0, 127, 60}}, ms(60));
     double d = 0;
     for (size_t i = 0; i < x.size(); ++i) d = std::fmax(d, std::fabs((double)x[i] - y[i]));
     CHECK(d > 1e-5);
     int16_t one[modal::kParams];
-    std::memcpy(one, modal::findPreset("BELL")->v, sizeof one);
+    std::memcpy(one, presetValues(modal::kDesc, "BELL"), sizeof one);
     one[modal::STRETCH] = 0;
     const std::vector<double> pk = peaksHz(enginehost::hitOnce(modal::kDesc, one, ms(500)), ms(500), 30, 20000, 2);
     CHECK(!pk.empty() && std::fabs(cents(pk[0], hzOf(one[modal::TUNE]))) < 50);
