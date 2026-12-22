@@ -493,6 +493,11 @@ Hold {{key:INFO}}, turn a knob on Folly, then move a knob or a pedal on your con
 
 To undo it, hold {{key:INFO}}, turn the knob again and press {{key:CLEAR}}.
 
+### Morph with a pedal
+Hold {{key:TEMP}}, turn a few knobs, and let go. The song goes home, and the pedal remembers where you went. Press it down and every one of those knobs travels there together. Bring it up and the song is home again.
+
+It is CC 89. To use another pedal, hold {{key:INFO}}, press {{key:TEMP}} and move the pedal.
+
 ### From a pedal or a controller
 These work on every channel, with nothing to teach.
 

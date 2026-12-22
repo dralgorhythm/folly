@@ -470,7 +470,11 @@ void Ui::turn(int enc, int detents) {
 
 Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t group) {
     const auto change = [&] {   // (one lambda: Temp::edit is built once, 1.8 KB of flash)
-        if (!bd) { tempPut(pj_, *to, d); return; }
+        if (!bd) {
+            if (to) tempPut(pj_, *to, d);
+            else morph_.sweep(pj_, tp_.pat < kGrounds ? tp_.pat : 0, tp_.temp, d);
+            return;
+        }
         apply(*bd, d);
         Bind other = *bd;
         for (int l = 0; l < kLanes; ++l)
@@ -701,6 +705,7 @@ void Ui::keyDown(Key k) {
             return;
         case Key::StepK:
             undo_.name("TEMP");
+            if (morphing_) { morphing_ = false; say(Toast::Temp); dirty(); return; }   // (the pedal's hold goes on under the hand)
             if (!tempPending(tp_.temp)) homeCount_ = 0;
             temp_.press(); say(Toast::Temp); dirty(); return;   // TEMP (design L12): held, the knobs' turns go home when it is let go
         case Key::Rec:
@@ -763,7 +768,7 @@ void Ui::keyUp(Key k) {
     if (k == Key::Clear) clearDown_ = false;
     if (k == Key::Shift) { ps.shift = false; dirty(); }
     if (k == Key::Fill && fillHold_ != FH_NONE) { tp_.fill = 0; postFill(FH_NONE); dirty(); }
-    if (k == Key::StepK && temp_.held()) tempUp();
+    if (k == Key::StepK && temp_.held() && !morphing_) { morph_.take(pj_, tp_.pat < kGrounds ? tp_.pat : 0, tp_.temp); tempUp(); }
     if (k == Key::Spare && handDown_) { handDown_ = false; dirty(); }
     if (k == Key::Glob && deckDown_) {
         deckDown_ = false;
@@ -1045,7 +1050,7 @@ void Ui::muteLane(int l, bool now) {
     undo_.name(lab.c_str());
     undo_.lands(lab.c_str());
     if (!tp_.playing) {
-        so.mute = !so.mute;
+        handFlipsMute(pj_, tp_, l);
         say(so.mute ? Toast::LaneMuted : Toast::LaneOn, l + 1);
         return;
     }
@@ -1060,7 +1065,7 @@ void Ui::muteLane(int l, bool now) {
     bool muted, pending;
     {
         const AudioHold hold(engine_);   // the mute and the count of landed flips, from the same moment
-        muted = so.mute != 0;
+        muted = laneMuted(pj_, tp_, l);
         pending = mutePending(tp_, l);
     }
     const bool will = muted != pending;   // what the lane is once what waits has landed
@@ -1297,6 +1302,8 @@ void Ui::exportSong() {
 // What a project that has just arrived needs
 // The song in memory goes for another (UNDO brings it back as it is, with its Ground): the cards and TEMP leave it first, so none of it reaches the next.
 void Ui::leaveSong() {
+    if (morphing_) { morphing_ = false; tempUp(); }
+    morph_.clear();
     settleKitSwap(pj_, tp_, engine_);
     tempEnds(pj_, tp_, engine_);
     TakeHit h;
@@ -1496,6 +1503,14 @@ void Ui::undo(bool again) {
     undoNow(again);
 }
 
+// The Grounds the sequencer does not read before its next change of Ground but one: not the playing one, the queued one, or the row's next.
+uint32_t Ui::idleGrounds() const {
+    uint32_t busy = 1u << (tp_.pat < kGrounds ? tp_.pat : 0);
+    if (const int next = tp_.nextPat; next >= 0 && next < kGrounds) busy |= 1u << next;
+    if (tp_.songPlaying && pj_.rowLen) busy |= 1u << pj_.row[tp_.playRow + 1 < pj_.rowLen ? tp_.playRow + 1 : 0].ground;
+    return ((1u << kGrounds) - 1) & ~busy;
+}
+
 void Ui::undoNow(bool again) {
     undo_.ready();
     const Undo::Tag* top = again ? undo_.next() : undo_.top();
@@ -1503,6 +1518,8 @@ void Ui::undoNow(bool again) {
     const Undo::Tag t = *top;
     const bool song = t.kind == Undo::Kind::Song;
     if (song && tp_.playing) stop();   // (as a load does)
+    if (song) engine_.quiet();
+    const uint32_t later = idleGrounds();
     if (t.kind == Undo::Kind::Delete && !card_.saveSlot(t.slot, undo_.gone())) {   // the only copy there is: it can be tried again
         say(card_.cardProblem() != Toast::None ? card_.cardProblem() : Toast::NotUndone);
         return;
@@ -1516,11 +1533,12 @@ void Ui::undoNow(bool again) {
     {
         const AudioHold hold(engine_);   // (the audio interrupt sees all of it as it was, or as it is)
         if (!undo_.still()) { undoDue_ = again ? DueRedo : DueUndo; return; }   // (something landed since it was compared: once more, next pass)
-        if (again) undo_.redo();
-        else undo_.undo();
+        if (again) undo_.redo(later);
+        else undo_.undo(later);
         if (song) landingsGone(tp_);
         tp_.reread = (1u << kLanes) - 1;   // (the step before read each lane's next step as it was, #456)
     }
+    undo_.rest([this](auto&& back) { const AudioHold hold(engine_); back(); });
     // what follows from the project, outside it
     for (int i = 0; i < kSounds; ++i) if (laneSample(i) != sample[i]) browser_.clearLaneFolder(i);   // (back in the sample's own folder)
     browser_.clearStepMoved();
