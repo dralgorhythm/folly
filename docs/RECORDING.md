@@ -2,11 +2,11 @@
 
 SHIFT + REC opens the REC screen (REC alone records the lane keys into steps). It takes what comes in at the line input, or what the Drumboy itself is playing, and turns it into a sample.
 
-The knobs and their words are the manual's (Recording). CAPTURE on AUTO waits for the sound, AUTO STOP ends the take after that long below the threshold and leaves the silence out. A take is mono.
+The knobs and their words are the manual's (Recording). CAPTURE on AUTO, as it starts, waits for the sound, so a take begins with it. AUTO STOP ends the take after that long below the threshold and leaves the silence out. A take is mono.
 
 **REC** starts, or arms when CAPTURE is AUTO. Pressing it again stops a take, or gives up waiting. On a finished take it asks first, and a second REC drops the take and starts over: AUTO STOP may have ended it while you were reaching for the key.
 
-**OK** keeps the take on the selected lane, if that lane is on a sampler. Otherwise it goes to SOUNDS, in the folder REC. **○** drops it. Leaving the screen keeps a finished take, so one is never lost by walking off.
+**OK** keeps the take on the selected lane. A lane with a synth on it becomes a sampler; one UNDO brings the synth back. **○** drops the take. Leaving the screen keeps a finished take in SOUNDS, in the folder REC, and leaves the lane alone, so one is never lost by walking off.
 
 The sample list holds 4,096 samples. When it is full REC says so and does not start: a take that could not be kept is never recorded. **●** and MUTE do nothing on this screen, so a slip of the finger does not change the project.
 

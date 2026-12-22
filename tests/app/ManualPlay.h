@@ -801,10 +801,12 @@ void readRecording() {
     r.sv.recOn = true;
     r.at("Plug something into LINE IN");
     r.lane(8); r.with("SHIFT", "REC"); r.is(r.ui->mode() == Mode::Record, "the recorder");
-    r.at("starts the take, and stops it");
-    r.turnTo("CAPTURE", "MANUAL", -1);
-    r.press("REC"); r.is(r.sv.recNow.state == REC_TAKING, "a take"); r.press("REC"); r.is(r.sv.recNow.state == REC_DONE, "stopped");
+    r.at("gets it ready");
+    r.press("REC"); r.is(r.sv.recNow.state == REC_ARMED, "it waits for the first sound");
+    r.sv.recNow.state = REC_TAKING;
+    r.press("REC"); r.is(r.sv.recNow.state == REC_DONE, "stopped");
     r.press("OK"); r.is(r.sv.recKeeps == 1, "kept");
+    r.press("UNDO");
     r.at("records your playing");
     r.press("HOME"); r.press("REC"); r.is(r.ui->recWaits(), "on its own it is for the lane keys");
 }
