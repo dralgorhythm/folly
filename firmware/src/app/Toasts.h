@@ -68,6 +68,7 @@
     /* TEMP, REC, PRINT */                                  \
     X(Temp, "TEMP")                                         \
     X(TempFull, "TEMP IS FULL")                             \
+    X(Morphing, "MORPH")                                    \
     X(NothingToMorph, "TURN KNOBS WITH TEMP")               \
     X(TweakKept, "TWEAK KEPT")                              \
     X(NothingToKeep, "NOTHING TO KEEP")                     \

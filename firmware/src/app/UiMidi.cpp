@@ -60,7 +60,7 @@ void Ui::morphTo(int cc) {
         morphing_ = true;
         homeCount_ = 0;
         temp_.press();
-        say(Toast::Name, "MORPH");
+        say(Toast::Morphing);
     }
     tempTurn(nullptr, rest ? 0 : cc, nullptr);
     if (rest) { morphing_ = false; tempUp(); }
