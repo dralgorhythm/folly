@@ -33,13 +33,6 @@ namespace audio {
 
 // Bitmask of cost::Action that the degrade ladder has applied to a part (1 << action).
 using ActionMask = uint16_t;
-inline ActionMask actionsAt(const cost::Step* ladder, int steps, int level, int part) {
-    ActionMask m = 0;
-    for (int i = 0; i < level && i < steps; ++i)
-        if (ladder[i].part == part) m |= (ActionMask)(1u << (int)ladder[i].action);
-    return m;
-}
-
 class Instrument : public AudioRenderer, public app::NoteSink {
    public:
     // Allocates the engines and the tables (SDRAM on the board): before the audio starts.
@@ -261,6 +254,12 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int sendOn(const app::NoteStart& n);      // a sent-note slot + 1, or 0
     void sendOff(int slot);
     void sendAllOff();
+    // What the ladder has taken `level` rungs up: each sound as it runs there, and the actions of every part (the shared effects are the last).
+    struct Taken {
+        cost::PartState sound[app::kSounds];
+        ActionMask actions[app::kSounds + 1];
+    };
+    void takenAt(int level, Taken& out);
     void syncParts();
     int allocNote(int part, int midi, bool live);   // a slot, or -1
     bool queue(const Ev& e);

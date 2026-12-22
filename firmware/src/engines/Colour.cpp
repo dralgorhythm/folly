@@ -100,24 +100,20 @@ void compile(const int16_t* v, float sr, Patch& p) {
 
 void lay(const int16_t* v, uint32_t moved, float sr, Patch& p) { groups(v, sr, moved, p); }
 
-float costOf(const int16_t* v, uint16_t mask) {
-    Patch p{};
-    p.parts = partsOf(v);   // (no compile: the governor asks for every rung of every lane when a card moves them all)
-    shed(p, mask);
-    return cost(p);
+namespace {
+uint8_t partsLeft(uint8_t parts, uint16_t mask) {
+    return (uint8_t)(parts & ~((mask & kShedBits ? kBits : 0) | (mask & kShedRate ? kRate : 0) | (mask & kShedFilterQuality ? kFilterEnv : 0)));
 }
+float costOf(uint8_t parts) {   // the M7's instructions (tests/qemu/costs.cpp); under RATE the bits are worked out once a held sample
+    const bool rate = parts & kRate;
+    return (parts & kFilter ? 0.16f : 0.0f) + (parts & kFilterEnv ? 0.02f : 0.0f) + (parts & kDrive ? 0.12f : 0.0f) +
+           (rate ? 0.06f : 0.0f) + (parts & kBits ? (rate ? 0.01f : 0.12f) : 0.0f);
+}
+}  // namespace
 
-float cost(const Patch& p) {   // the M7's instructions (tests/qemu/costs.cpp); under RATE the bits are worked out once a held sample
-    const bool rate = p.parts & kRate;
-    return (p.parts & kFilter ? 0.16f : 0.0f) + (p.parts & kFilterEnv ? 0.02f : 0.0f) + (p.parts & kDrive ? 0.12f : 0.0f) +
-           (rate ? 0.06f : 0.0f) + (p.parts & kBits ? (rate ? 0.01f : 0.12f) : 0.0f);
-}
-
-void shed(Patch& p, uint16_t mask) {
-    if (mask & kShedBits) p.parts &= (uint8_t)~kBits;
-    if (mask & kShedRate) p.parts &= (uint8_t)~kRate;
-    if (mask & kShedFilterQuality) p.parts &= (uint8_t)~kFilterEnv;
-}
+float costOf(const int16_t* v, uint16_t mask) { return costOf(partsLeft(partsOf(v), mask)); }   // (no patch made: the governor asks for every rung of every lane when a card moves them all)
+float cost(const Patch& p) { return costOf(p.parts); }
+void shed(Patch& p, uint16_t mask) { p.parts = partsLeft(p.parts, mask); }
 
 void reset(State& s) { s = State{}; }
 
