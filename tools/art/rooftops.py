@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""STRING's backdrop painter: a washing line over the rooftops at dusk. python3 rooftops.py OUT.png
+"""STRING's backdrop painter: a washing line over the rooftops at dusk. python3 rooftops.py OUT.png [CAST.png]
 The left post, the line's height and the parapet the right post slides along sit where gfx/scenes/Rooftops.cpp draws (kPost, kLineY, kWall), in art
 px (screen / 3). The sky between them stays calm: the line, the birds and the washing are drawn there."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from pk import *
+from cast import *
 SKY0, SKY1, SKY2, SKY3, SKY4, CLOUD, FAR, FAR2, WALL0, WALL1, WALL2, TILE0, TILE1, WIN, POST0, POST1 = range(16)
 PAL = [0x1c1630, 0x2c2044, 0x4a2c58, 0x7a4066, 0xb46066, 0xd88a72, 0x3e2850, 0x54345c, 0x140f1e, 0x2a1e30, 0x46303e, 0x5e3440, 0x8a4a48, 0xf4c46a, 0x5a4030, 0xa07a50]
 POST, WALLY = 36, 131
@@ -43,5 +43,43 @@ def paint():
     p.rect(POST - 2, 62, POST + 2, WALLY, POST0); p.rect(POST - 2, 62, POST - 1, WALLY, POST1)
     p.rect(POST - 7, 65, POST + 7, 67, POST0); p.rect(POST - 7, 65, POST + 7, 66, POST1); p.rect(POST - 5, WALLY - 3, POST + 5, WALLY, POST0)
     p.clean(1, keep=(CLOUD, WIN, FAR, FAR2, POST1)); return p
+CREAM, CREAM1, CREAM2, BEAK, EYE, INK, PEG, BLUE, BLUE1, RED, RED1 = range(4, 15)
+def cast():
+    p = Sheet([0xf4e8d0, 0xd0bca0, 0xa08c80, 0xf0a83c, 0x140e1c, 0x181224, 0xc08850, 0x6c8cb0, 0x48648c, 0xc8584c, 0x943c40])
+    # the bird, looking left: perched, wings up, wings down. Its feet at the bottom middle of a 36 by 30 window
+    def body(x, y):
+        p.m(p.poly([(x + 8, y - 2), (x + 17, y + 3), (x + 16, y + 6), (x + 7, y + 4)]), SHADE)
+        b = p.ell(x, y, 10, 8.4); p.m(b, LANE); p.m(b & ~p.ell(x - 1, y - 2, 10, 8), SHADE)
+        p.m(p.ell(x - 4, y + 3, 5.4, 4), LIT)
+        h = p.ell(x - 7, y - 7, 6.2, 5.8); p.m(h, LANE); p.m(h & (p.yy < y - 10) & (p.xx < x - 5), LIT)
+        p.rect(x - 17, y - 7, x - 12, y - 5, BEAK); p.rect(x - 16, y - 5, x - 13, y - 4, BEAK)
+        p.rect(x - 10, y - 9, x - 7, y - 6, CREAM); p.rect(x - 10, y - 8, x - 8, y - 6, EYE)
+    x, y = 20, 18; body(x, y)
+    p.m(p.poly([(x - 2, y - 4), (x + 8, y - 3), (x + 14, y + 4), (x + 3, y + 4)]), SHADE); p.m(p.poly([(x - 1, y - 3), (x + 6, y - 2), (x + 9, y + 1), (x + 2, y + 1)]), LANE)
+    for k in (-3, 1): p.rect(x + k, y + 8, x + k + 1, y + 12, BEAK)
+    x = 60; p.m(p.poly([(x - 3, y - 3), (x + 2, y - 17), (x + 16, y - 16), (x + 9, y - 1)]), SHADE); body(x, y); p.m(p.poly([(x - 5, y), (x - 7, y - 16), (x + 5, y - 17), (x + 7, y)]), LANE); p.m(p.poly([(x - 5, y - 6), (x - 7, y - 16), (x - 1, y - 17), (x, y - 6)]), LIT)
+    x = 100; body(x, y); p.m(p.poly([(x - 5, y - 3), (x + 7, y - 3), (x + 13, y + 12), (x + 1, y + 11)]), SHADE); p.m(p.poly([(x - 4, y - 2), (x + 4, y - 2), (x + 7, y + 7), (x, y + 7)]), LANE)
+    # the washing, its pegs at the top of a 34 by 48 window each
+    def cloth(m, c, c1, lit): p.m(m, c); p.m(m & ~np.roll(m, 4, 1) & False, c1); p.m(p.edge(m, 0, 1) | p.edge(m, 0, 2) | p.edge(m, 0, 3), c1); p.m(p.edge(m, 0, -1), lit)
+    def pegs(*xs):
+        for q in xs: p.rect(q, 60, q + 2, 65, PEG)
+    m = p.poly([(8, 62), (30, 62), (37, 72), (32, 77), (29, 74), (30, 100), (8, 100), (9, 74), (6, 77), (1, 72)]); cloth(m, LANE, SHADE, LIT)   # a shirt
+    p.m(p.ell(19, 62, 5, 4), SHADE)
+    for q in (70, 78, 86, 94): p.rect(18, q, 20, q + 2, LIT)
+    pegs(9, 27)
+    m = p.poly([(44, 62), (66, 62), (68, 106), (58, 106), (55, 76), (52, 106), (42, 106)]); cloth(m, BLUE, BLUE1, CREAM1); p.rect(44, 62, 67, 65, BLUE1); pegs(45, 63)   # trousers
+    for q, w in ((78, 0), (92, 1)):   # socks
+        m = p.poly([(q, 62), (q + 8, 62), (q + 8, 78), (q + 13, 82), (q + 11, 87), (q + 2, 85), (q, 80)]); cloth(m, LANE if w else RED, SHADE if w else RED1, LIT)
+        p.rect(q, 65, q + 8, 67, CREAM); p.rect(q, 69, q + 8, 71, CREAM); pegs(q + 3)
+    m = (p.xx >= 112) & (p.xx < 144) & (p.yy >= 62) & (p.yy < 108); cloth(m, CREAM, CREAM1, CREAM)   # a towel
+    for q in (90, 94, 98): p.rect(112, q, 144, q + 2, LANE)
+    for q in range(112, 144, 3): p.rect(q, 108, q + 1, 110, CREAM1)
+    p.rect(122, 66, 124, 88, CREAM1); p.rect(133, 66, 134, 86, CREAM1); pegs(114, 139)
+    m = p.poly([(156, 62), (170, 62), (170, 78), (180, 104), (146, 104), (156, 78)]); cloth(m, RED, RED1, CREAM); p.m(m & (p.yy > 76) & (p.yy < 80), CREAM)   # a dress
+    for q, r in ((156, 88), (166, 86), (162, 96), (172, 97), (153, 99)): p.rect(q, r, q + 2, r + 2, CREAM)
+    pegs(157, 167)
+    p.text(200, 60, ["....c....c.....", "....cc..cc.....", "....cccccc.....", "....eccecc.....", "....cccccc.....", ".....cccc......", "....ccccc......", "...ccccccc.....", "...cccccccc....", "...cccccccc....", "...cccccccc....", "...cc.ccccc..cc", "...cc.ccccccccc"], {'c': INK, 'e': BEAK})
+    return p
 if __name__ == '__main__':
     pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
+    if len(sys.argv) > 2: cast().save(sys.argv[2])
