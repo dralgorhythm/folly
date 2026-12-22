@@ -695,6 +695,12 @@ target_compile_options(listens_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(listens_test PRIVATE fw_dsp)
 add_test(NAME listens COMMAND listens_test)
 
+# The tests' own files at -O1: they are most of a build and little of a run. The firmware they judge stays at -O3, and so
+# does the check that carries the maths it measures in its own file
+file(GLOB_RECURSE _own CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
+list(FILTER _own EXCLUDE REGEX "/tests/(ref|build[^/]*)/|/fastmath_check\\.cpp$")
+set_property(SOURCE ${_own} DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/play APPEND PROPERTY COMPILE_OPTIONS -O1)
+
 # Compile each shared firmware source once per set of flags it can see, not once per test binary (CI's host tier was ~1,300
 # compiles a run on two cores; a header change missed ccache in every copy). Must stay last: it rewrites the executables defined
 # above. A firmware .cpp that several executables list with the same effective flags becomes one object library they all take
