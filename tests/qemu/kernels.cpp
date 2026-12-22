@@ -682,7 +682,7 @@ void pedalPrepare() {
     int n = 0;
     for (int i = 4; i < cap::kSoundParams; ++i)   // count-ok: past the knobs the song has
         for (int l = 0; l < cap::kLanes && n < cap::kTempEdits; ++l) {
-            app::KnobSpot s;
+            app::LearnedSpot s;
             if (!app::knobSpot(knobsPj, 0, app::KnobRef{app::KnobRef::Value, (uint8_t)l, (uint8_t)i, knobsPj.sounds[l].engine}, s)) continue;
             app::TempEdit e{(uint32_t)((uint8_t*)s.at - (uint8_t*)&knobsPj), 0, (uint8_t)s.wide, 0};
             e.home = (int16_t)app::tempGet(knobsPj, e);

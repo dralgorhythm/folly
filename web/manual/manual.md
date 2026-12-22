@@ -223,6 +223,8 @@ The rest of the time the four knobs above the screen belong to the world. The fo
 {{knobs:WORLD|While you choose}}
 {{screen:WORLD PLAY|While it plays, here Fireflies|Fireflies}}
 
+Each click of a world's own knob is the next setting you can hear, by its name where it has one: `1/8`, `PLAIN BOB`, `4 BARS`. A dimmed knob has only one setting for now. In Loom that happens to {{knob:Loom/REPEAT}} on a plain weave.
+
 With {{knob:WORLD/MISCHIEF}} at 0 a world always does the same thing, so it is safe to build on. A little of it, and no two bars are quite alike.
 
 {{worlds}}
