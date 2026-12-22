@@ -288,6 +288,8 @@ class Ui : public Panel, public ViewSource {
     };
     HomeBar homes_[cap::kTempEdits];
     int homeCount_ = 0;
+    uint16_t mixHeld_ = 0;   // MIX: the lane keys down now, a bit a lane
+    uint16_t mixGroup() const;   // MIX: the lanes a lane's knob turns together, 0: only the one selected
     const HomeBar* homeOf(const Bind& b) const;
     float homeBar(const Bind& b) const;   // where a knob that is away from home goes back to, as its bar shows it; < 0: it is home
     void gestures(UiFrameState& f) const;
@@ -343,6 +345,11 @@ class Ui : public Panel, public ViewSource {
     int lastShown_ = -1;
     uint32_t lastLive_ = 0, lastIdle_ = 0, busyUntil_[kSounds] = {};
     int lastDegrade_ = 0;
+    // HOME's lanes light when they play: a step of kGlowMs each, brightest first (0: out). Two bits a lane, packed, to see a change
+    static constexpr int kGlowSteps = 3, kGlowMs = 70;
+    int glowStep(int lane) const;
+    uint32_t glowSteps() const;
+    uint32_t lastGlow_ = 0;
 
     PlayMode playMode_;         // the controllers (modes/): each owns its own view-state
     ProjectMode projectMode_;   //   the view, the MIDI lane

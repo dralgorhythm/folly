@@ -18,6 +18,8 @@
 #include <stdlib.h>
 #include <sys/stat.h>
 
+#include <functional>
+#include <set>
 #include <map>
 
 #include "ScreenStates.h"
@@ -117,12 +119,65 @@ static void viewIsPureDraw(const std::string& name) {
     ok(memcmp(sigA, sigB, sizeof(sigA)) == 0, name + ": C4 rule 1, ... and the same tile signatures");
 }
 
+// Every knob of an effect, and of COLOUR, moves its picture: low, middle and high of its travel are three different drawings (the capsules are left
+// out of the comparison). What is not drawn is named here, with why.
+static void everyKnobIsDrawn() {
+    using namespace app;
+    std::vector<uint16_t> fb;
+    const auto pictureOf = [&](const std::function<void(Rig&)>& setup) {
+        renderScreen("knob drawn", setup, fb);
+        std::vector<uint16_t> in;   // the picture alone: right of FX's row list, under the page's title, over the pill
+        for (int y = 130; y < 440; ++y) in.insert(in.end(), fb.begin() + y * gfx::kWidth + 316, fb.begin() + (y + 1) * gfx::kWidth);
+        return fnv1a(in);
+    };
+    const auto differs = [&](const std::string& knob, const std::function<void(Rig&, int)>& set, int lo, int hi) {
+        std::set<uint64_t> seen;
+        for (int v : {lo, lo + (hi - lo) / 3, hi}) seen.insert(pictureOf([&](Rig& r) { set(r, v); }));
+        const size_t want = hi - lo < 2 ? 2 : 3;
+        ok(seen.size() >= want, knob + ": turning it changes its picture (" + std::to_string(seen.size()) + " different drawings of " + std::to_string(want) + ")");
+    };
+    struct Fx { int view, row; uint32_t unseen; };   // unseen: a bit for each knob with no picture
+    static const Fx kPictures[] = {
+        {FX_DELAY, FxMode::ROW_SEND_A, 1u << 1},                // TIME: MODE is a note length here (FREE is tried on its own below)
+        {FX_REVERB, FxMode::ROW_SEND_B, 0},
+        {FX_CHORUS, FxMode::ROW_SEND_A, 1u << 5 | 1u << 6},     // TONE and HPF: the lines are the copies' time, which has no tone
+        {FX_COMP, FxMode::ROW_COMP, 1u << 7},                   // SC HPF: what the detector hears, not what comes out
+        {FX_AMP, FxMode::ROW_INSERT, 0},
+        {FX_PUNCH, FxMode::ROW_MIX, 1u << kPunchModel},         // MODEL is on SETUP's row
+    };
+    for (const Fx& p : kPictures)
+        for (int i = 0; i < fxCount(p.view); ++i) {
+            if (p.unseen >> i & 1u) continue;
+            const FxParamDef& d = fxDef(p.view, i);
+            differs(std::string(fxViewName(p.view)) + " " + d.name, [&](Rig& r, int v) {
+                if (p.view == FX_CHORUS) { r.pj->fx.slots[0] = SLOT_CHORUS; r.pj->fx.chorus[3] = 60; }
+                if (p.view == FX_COMP) r.pj->fx.comp[0] = 1;
+                if (p.view == FX_AMP) r.pj->fx.amp[r.ui->part()][0] = 2;
+                if (p.view == FX_PUNCH) r.pj->fx.punch[kPunchAmount] = 30;
+                fxValues(r.pj->fx, p.view, r.ui->part())[i] = (int16_t)v;
+                r.fxRow(p.row);
+            }, 0, fxMax(d));
+        }
+    differs("DELAY TIME, MODE at FREE", [](Rig& r, int v) { r.pj->fx.delay[0] = 0; r.pj->fx.delay[1] = (int16_t)v; r.fxRow(FxMode::ROW_SEND_A); }, 0, 127);
+    namespace col = engines::colour;
+    for (int i = 0; i < col::kParams; ++i) {
+        if (i == col::ENV_DECAY || i == col::DUCK) continue;   // ENV DECAY is the bead's pace, seen in time; DUCK's picture is FX's DUCK row
+        differs(std::string("COLOUR ") + col::kParamDefs[i].name, [&](Rig& r, int v) {
+            int16_t* c = r.sound(0).colour;
+            c[col::FILTER] = -400;
+            c[i] = (int16_t)v;
+            r.key(Key::Grit);
+        }, col::kParamDefs[i].lo, col::kParamDefs[i].hi);
+    }
+}
+
 int main() {
     const std::string dir = DBOY_GOLDEN_DIR;
     const bool update = getenv("DBOY_UPDATE_GOLDEN") && *getenv("DBOY_UPDATE_GOLDEN") && *getenv("DBOY_UPDATE_GOLDEN") != '0';
     shippedPresets();   // the library, as the card would give it
 
     for (const char* s : {"world_fireflies", "world_sandpile", "world_ringing", "world_loom", "world_constellation", "world_tombola", "world_traffic", "world_empty"}) viewIsPureDraw(s);
+    everyKnobIsDrawn();
 
     const std::map<std::string, uint64_t> want = readHashes(dir + "/hashes.txt");
     std::map<std::string, uint64_t> have;

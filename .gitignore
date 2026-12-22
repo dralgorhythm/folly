@@ -27,3 +27,4 @@ __pycache__/
 /web/www/drumboy_hr.wasm
 /web/www/data/
 /web/www/downloads/
+.arm-debs/

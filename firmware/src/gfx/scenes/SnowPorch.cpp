@@ -27,7 +27,7 @@ constexpr float kGustMs = 800.0f;
 float yOf(float pitch) { return (float)kPitchLo - pitch * (float)(kPitchLo - kPitchHi) / (float)kPitchMax; }
 
 // The sets as they hang: how far above the lowest each one is, in octaves (the engine's ratios), out of order so that the tall and short mix.
-struct Hung { uint8_t n; float octave[6]; };
+struct Hung { uint8_t n; float octave[6]; };   // count-ok: the most any set hangs
 constexpr Hung kHung[] = {
     {6, {0.568f, 1.395f, 0.0f, 1.962f, 0.848f, 1.348f}},
     {2, {0.0f, 0.567f}},
