@@ -1,5 +1,5 @@
 # Techno and trance, batch 1: fifty patches (ids 300-349; only ever append, a patch's position is its id). tools/genre_presets.py builds them (--set techno).
-# Engine facts (docs/PATCH_MAP.md): the filter envelope decays with the amp decay and has no sustain; FINE is the detune; UNISON sits on the SUB page and costs voices;
+# Engine facts (tests/ref/PATCH_MAP.md): the filter envelope decays with the amp decay and has no sustain; FINE is the detune; UNISON sits on the SUB page and costs voices;
 # no glide, no pitch envelope (so no kick drum, no laser zaps); the LFO PD destination moves one table position for both oscillators; OSC 2's pitch is always
 # written out (the panel's default is a fifth up). Noise-only sounds use SUB NOISE with both oscillators at level 0. Drums are not synthesized here: a hat, a
 # clap and a tick are short noise or metallic-bank bursts for a sequencer lane. Only banks with a converted file (genre_presets.py banks).

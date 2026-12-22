@@ -1,20 +1,18 @@
 #!/usr/bin/env python3
 """Preset files for the Drumboy Pro (firmware/src/app/PresetFile.h): one .PRS file per preset in /CATHODE/PRESETS on the card.
-This tool writes version 1 (CATHODE only, 148 bytes: what content/ holds) and reads both versions; version 2 (256 bytes, any engine, C06 #334)
-is what the firmware's SAVE writes, and the firmware reads version 1 files and converts them as it reads them.
+This tool writes version 1 (CATHODE only, 148 bytes: the translator's originals in tests/ref/content) and reads both versions. The firmware reads
+and writes version 2 only (256 bytes, any engine, C06 #334), so a file `new` makes is not for the card (#368).
 
   prs.py show FILE...            print presets
   prs.py export FILE             a preset as JSON on stdout (edit it, then `new`)
   prs.py new SPEC.json [-d DIR] [--id N]  make a preset file from a JSON description (the id: the next free one from 1000, or N; an \"id\" in the JSON is ignored)
   prs.py check DIR [--renamed]   validate a folder of presets (duplicate ids and names, damaged files); --renamed also fails on a file that still has a name from content/data/renames.json
 
-Copy the files into /CATHODE/PRESETS on the card. The firmware notices the change at the next boot and rebuilds its index (INDEX.PIX) itself.
-
 A JSON description:
   {"name": "My Bass", "category": "BASS", "voices": 2, "banks": [null, 12],
    "pages": {"OSC1": [8 values], "OSC2": [...], "SUB": [...], "FLT1": [...], "FLT2": [...], "GRIT": [...], "AMP": [...], "MOD": [...], "GLOB": [...]},
    "fx": {"sends": [delay, reverb, chorus], "amp": [8 values] or null, "delay": [8] or null, "reverb": [8] or null, "chorus": [8] or null}}
-Values are the knob numbers the panel shows (docs/PRESETS_AND_WAVETABLES.md lists the pages). A "banks" entry is a wavetable catalogue number, or null
+Values are the knob numbers the panel shows (tests/ref/PATCH_MAP.md lists the pages). A "banks" entry is a wavetable catalogue number, or null
 for the oscillator's basic wave (OSC1/OSC2 WAVE 0-3 in the pages). Values outside a knob's range are brought into it by the firmware."""
 import json, os, re, struct, sys, zlib
 

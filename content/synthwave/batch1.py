@@ -1,5 +1,5 @@
 # Synthwave, batch 1: ten patches across the types (tools/genre_presets.py builds them; ids 200-209: only ever append to a batch, a patch's position is its id).
-# Engine facts these lean on (docs/PATCH_MAP.md): the filter envelope has a 1 ms attack, decays over AMP DECAY x 0.8 + 20 ms and has no sustain, so a
+# Engine facts these lean on (tests/ref/PATCH_MAP.md): the filter envelope has a 1 ms attack, decays over AMP DECAY x 0.8 + 20 ms and has no sustain, so a
 # held pad or brass opens at the note's start and then settles; a slow swell comes from the AMP ATTACK and the LFO. FINE on OSC 1 / OSC 2 is the
 # detune that stands in for analog drift. UNISON (SUB page, acts on OSC 1, up to x4) costs voices. No glide, no phaser. A wavetable bank must have a
 # converted file (tools/genre_presets.py banks); the table position is PD_SHAPE and the LFO's PD destination moves it for BOTH oscillators.

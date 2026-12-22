@@ -94,12 +94,12 @@ uint32_t gBackdropMs = 0;   // what reading them added to the boot
 // The FP mode the audio render ran in, read inside its interrupt after each block (a handler starts from FPDSCR, not main's FPSCR).
 volatile uint32_t gIsrFpscr = 0;
 
-// Before a long card operation (a project load, a save): the screen says so, since nothing is drawn while it runs.
+// Before a long card operation (a project load, a save): the screen says so, since nothing is drawn while it runs. Over the last frame, not with a new
+// one: this is called from deep inside a key or a knob, and a whole page drawn there takes 7 KB of the stack on top (tools/stack_check.py).
 void showBusy(app::Toast msg) {
     if (!ui || !canvas) return;
     ui->say(msg);
-    ui->settle();   // drawing reads, never settles: the pattern may have switched since the last input
-    gfx::drawScreen(*canvas, *ui);
+    gfx::drawToast(*canvas, *ui);
     lcd.present(*canvas);
 }
 }  // namespace device
@@ -365,6 +365,7 @@ int main() {
     audioEngine.setRecorder(&recorder);
     // the card's samples for the boot project: after the instrument, so the cache is sized from what SDRAM has left
     if (samples->count > firstCard) {
+        gfx::drawScreen(*canvas, *ui);   // (the first frame)
         showBusy(app::Toast::LoadingSamples);
         board::card.loadProjectSamples(*samples, *project);
     }
@@ -395,6 +396,10 @@ int main() {
     bool wasSoaking = false;
 #endif
     memory::sdramHeapSeal();   // from here on nothing takes memory
+    if (cardOk && !board::sessionActive()) {   // NEMSHOW.TXT at the card's root: the demo plays by itself from power-on (docs/BOARD_TESTING.md); a key gives the instrument back
+        char first[2];
+        if (board::card.readIfPresent("NEMSHOW.TXT", first, sizeof(first))) ui->startShow();
+    }
     gReadyMs = HAL_GetTick();   // boot to the main loop (storage row, audit fix 4)
     while (true) {
         const uint32_t now = HAL_GetTick();
@@ -452,7 +457,7 @@ int main() {
             static bool dark = false;
             static uint32_t lastMidi = 0, activity = 0;
             if (midi::stats.messages != lastMidi) { lastMidi = midi::stats.messages; activity = now; }
-            if (ui->exporting()) activity = now;   // (a long render is not an idle Drumboy, and it ends with a message)
+            if (ui->exporting() || ui->showing()) activity = now;   // (a long render is not an idle Drumboy, and it ends with a message; a show is there to be seen)
             const uint32_t last = board::input.activityMs() > activity ? board::input.activityMs() : activity;
             if (!dark && now - last >= (uint32_t)SCREENSAVER_MS) { dark = true; lcd.sleep(true); board::input.setScreenDark(true); }
             else if (dark && (board::input.wakeAsked() || now - last < (uint32_t)SCREENSAVER_MS)) {
@@ -483,6 +488,7 @@ int main() {
         else if (transport.playing) diagAt = 0;
         else if (wasPlaying) diagAt = (now + kDiagAfterMs) | 1u;
         else if (diagAt && (int32_t)(now - diagAt) >= 0) { diagAt = 0; board::writeDiagFile(now, presentMaxUs); }   // after a STOP: the opt-in diagnostics file (docs/BOARD_TESTING.md)
+        board::showDiag(now);
         wasPlaying = transport.playing;
         if (board::leds.update(*ui, instrument.peak(0), instrument.peak(1))) instrument.clearPeaks();   // the peaks since the last update
         if (now - lastBlink >= 500) { lastBlink = now; LED2_TOGGLE; }   // heartbeat: the main loop is alive

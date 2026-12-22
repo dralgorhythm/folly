@@ -4,3 +4,7 @@
   Header set Cross-Origin-Embedder-Policy "require-corp"
 </IfModule>
 AddType application/wasm .wasm
+# Packed on the way out, Online Folly is a third of the size (needs mod_deflate)
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE application/wasm application/javascript text/javascript text/css text/html application/octet-stream
+</IfModule>

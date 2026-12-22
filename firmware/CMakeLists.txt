@@ -39,8 +39,8 @@ option(DBOY_FLOAT_DSP "Build the CATHODE DSP in single precision" ON)
 # Cheap exp2/log2/tan/log1p/expm1 (dsp/include/nemesis/dsp/FastMath.h) in place of newlib's float libm. Needs FLOAT_DSP.
 option(DBOY_FAST_MATH "Use fast approximations for per-sample transcendentals" ON)
 
-# The DSP-review optimizations (docs/DSP_REVIEW.md): EXACT = bit-identical (bench/render_cov + cov_diff --exact),
-# APPROX = ~1 ulp .. 1e-8 (checked spectrally and for aliasing). Only the effects' oversampler (AMP) reads them now.
+# The effects cores' optimizations: EXACT = bit-identical,
+# APPROX = ~1 ulp .. 1e-8 (checked spectrally and for aliasing). Only the AMP's oversampler reads them.
 option(DBOY_FORK_EXACT "Bit-identical DSP optimizations" ON)
 option(DBOY_FORK_APPROX "Nearly exact DSP optimizations (needs DBOY_FORK_EXACT)" ON)
 # Screen saver: the display and its backlight go off after this many milliseconds without a key, knob or MIDI action (0 = never). Board scripts (tools/board_script.py)

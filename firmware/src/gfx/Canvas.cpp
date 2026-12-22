@@ -40,7 +40,7 @@ Canvas::Canvas(uint8_t* arena, size_t size) {
 }
 
 void Canvas::begin(uint32_t background) {
-    len_ = 0;
+    len_ = under_ = 0;
     overflow_ = false;
     cuts_ = 0;
     bg_ = rgb565(background);

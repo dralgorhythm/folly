@@ -137,6 +137,41 @@ void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
     if (n > 0) writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);   // (snprintf says what it wanted, not what fitted)
 }
 
+// The show's laps: what the soak is judged by (docs/BOARD_TESTING.md, the two-hour run). Counts are since power-on, load_* is the lap's own.
+void showDiag(uint32_t now) {
+    static struct { bool on; uint32_t loops, at, max, blocks, lost; uint64_t sum; } s;
+    const bool on = ui->showing();
+    if (!on && !s.on) return;
+    const uint32_t loops = ui->showLoops();
+    if (on && s.on && loops == s.loops) return;
+    perf::BlockStats& a = audioEngine.stats;
+    char t[352];
+    int n = 0;
+    if (on && !s.on) {
+        s.max = 0;
+        diagKeeps();   // (the block after a STOP goes after the laps, not over them)
+        n = snprintf(t, sizeof(t), "show start commit=%s uptime_s=%lu\r\n", kBuildId, (unsigned long)(now / 1000u));
+    } else if (on) {
+        const uint32_t budget = audioEngine.budgetCycles(), blocks = a.count - s.blocks;
+        const uint32_t most = (uint32_t)((uint64_t)a.max * 1000u / budget), avg = blocks ? (uint32_t)((a.sum - s.sum) * 1000u / blocks / budget) : 0;
+        n = snprintf(t, sizeof(t),
+                     "show lap=%lu uptime_s=%lu lap_ms=%lu overruns=%lu late_blocks=%lu load_max=%lu.%lu%% load_avg=%lu.%lu%% degrade=%d i2s=%lu/%lu late_allocs=%lu stack_free_min=%lu "
+                     "card_restarts=%lu lines_lost=%lu\r\n",
+                     (unsigned long)loops, (unsigned long)(now / 1000u), (unsigned long)(now - s.at), (unsigned long)a.overruns, (unsigned long)audioEngine.late.count,
+                     (unsigned long)(most / 10u), (unsigned long)(most % 10u), (unsigned long)(avg / 10u), (unsigned long)(avg % 10u), instrument.degradeLevel(),
+                     (unsigned long)audioEngine.i2sOverruns, (unsigned long)audioEngine.i2sUnderruns, (unsigned long)memory::sdramHeapLate().count, (unsigned long)stackFreeBytes(),
+                     (unsigned long)board::card.restarts(), (unsigned long)s.lost);
+    }
+    if (a.max > s.max) s.max = a.max;
+    a.max = on ? 0 : s.max;   // (since power-on again, once it is over)
+    s.on = on;
+    s.loops = loops;
+    s.at = now;
+    s.blocks = a.count;
+    s.sum = a.sum;
+    if (n > 0 && !writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1)) ++s.lost;
+}
+
 #if DBOY_DEBUG_HOOK
 // What the debug mailbox shows the script (board/DebugHook.h): once a main-loop pass, from the values the loop already has.
 void publishDebugStatus(uint32_t now) {
