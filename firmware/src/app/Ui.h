@@ -329,6 +329,19 @@ class Ui : public Panel, public ViewSource {
     void stop();
     void loadSlot() override;   // asks first if the song in memory has edits no save holds
     void loadNow();
+    // The same while the music plays (app/SongSwap.h): the song waits beside the one playing and takes its place on a bar line.
+    bool loadsPlaying() const;
+    void loadPlaying(int slot);
+    void songTick();     // every pass: posts the song that waits once its samples are in, finishes the one that has landed
+    void songLanded();   // what follows from the project being another song, with the music going on
+    struct NextSong {
+        bool on = false, posted = false;
+        int16_t slot = 0;
+        int16_t missing = 0;
+        int32_t bar = 0;         // the bar it was chosen in: past the next bar line it waits for no sample
+        bool fellBack = false;
+        int16_t reset = 0;
+    } nextSong_;
     void saveSlot() override;
     void copyName(Str<16>& out) const;
     void deleteSlot() override;

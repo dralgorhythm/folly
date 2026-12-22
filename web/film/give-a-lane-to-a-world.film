@@ -1,0 +1,30 @@
+# "The worlds" and "Keep what you heard".
+title Give a lane to a world
+starter BARE BONES
+press HOME
+press PLAY
+bars 1
+roll
+say A kick, a snare and a hat. Pick the hat and press {WORLD}.
+press LANE 3
+wait 0.4
+press WORLD
+on WORLD
+wait 1
+say Turn WORLD until you like the look of one.
+turn WORLD to Loom
+wait 1
+say Press {OK}, and the lane is the world's to play.
+press OK
+world Loom
+bars 3
+say The knobs on top are the world's own now. Turn anything.
+turn WEAVE by -30
+bars 2
+say Did it play something good? Press {PRINT}. Those hits are your steps now, to keep or change.
+press PRINT
+wait 1
+press STEP
+on STEP
+bars 2
+cut

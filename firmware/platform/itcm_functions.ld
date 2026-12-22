@@ -92,7 +92,7 @@
 *(.text._ZThn4_N5audio10Instrument12reserveAheadEiPKN3app4LockEi)
 *(.text._ZThn4_N5audio10Instrument6noteOnERKN3app9NoteStartEi)
 *(.text._ZThn4_N5audio10Instrument7noteOffEili)
-*(.text._ZZN3app9Sequencer4playILb0EEEviiRKNS_3v108StepCoreEiyimyimENKUlyjimE_clEydim)
+*(.text._ZZN3app9Sequencer4playILb0EEEviiRKNS_3v108StepCoreEiyimyimENKUlymimE_clEymim)
 *(.text.__aeabi_d2ulz)
 *(.text.__ieee754_sqrtf)
 *(.text.expf)
