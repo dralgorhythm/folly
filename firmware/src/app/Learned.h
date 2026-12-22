@@ -14,6 +14,7 @@
 #include "app/FxParams.h"
 #include "app/Model.h"
 #include "app/ParamIds.h"
+#include "app/Temp.h"
 #include "core/Capacity.h"
 #include "core/Cold.h"
 #include "engines/Registry.h"
@@ -21,7 +22,7 @@
 namespace app {
 
 struct KnobRef {
-    enum Kind : char { None = 0, Value = 'V', Listen = 'L', World = 'W', Master = 'M' };   // (the file's letters)
+    enum Kind : char { None = 0, Value = 'V', Listen = 'L', World = 'W', Master = 'M', Morph = 'T' };   // (the file's letters; Morph: no one knob, the last TEMP hold's)
     char kind = None;
     uint8_t at = 0;        // the lane (a shared effect's: 0), or the world slot
     uint8_t index = 0;     // ParamId::index, the LISTEN column, or the world's knob (kWorldKnobs: MISCHIEF)
@@ -123,6 +124,43 @@ struct Learned {
     KnobRef knob;
 };
 
+// MORPH (borrow B6): a pedal between home (0) and what the last TEMP hold had turned (127). It is that hold, made again and held by the pedal, so
+// TEMP's rules are its rules: cards move home under it, shadowed worlds keep their groove, UNDO and a save see the song at home. The turned values
+// are kept by knob, so on another Ground or after a preset the ones that still mean something move, and the rest wait.
+class MorphHold {
+   public:
+    static constexpr int kRest = 2;   // count-ok: a worn pedal's bottom is not always 0
+    int count() const { return n_; }
+    void clear() { n_ = 0; }
+    // TEMP is about to be let go: what it holds away. A hold that turned nothing leaves the one before.
+    DBOY_COLD void take(Project& pj, int g, const TempLog& log) {
+        if (!log.n) return;
+        n_ = 0;
+        for (int i = 0; i < log.n; ++i) {
+            const TempEdit& e = log.e[i];
+            const KnobRef r = e.off == kTempVoid ? KnobRef{} : knobAt(pj, g, e.off);
+            if (r.kind) e_[n_++] = {r, (int16_t)tempGet(pj, e)};
+        }
+    }
+    // Every knob `cc` of the way from home, home being TEMP's log's for a value it holds already.
+    DBOY_COLD void sweep(Project& pj, int g, const TempLog& log, int cc) const {
+        for (int i = 0; i < n_; ++i) {
+            KnobSpot s;
+            if (!knobSpot(pj, g, e_[i].knob, s)) continue;
+            TempEdit t{(uint32_t)((uint8_t*)s.at - (uint8_t*)&pj), 0, (uint8_t)s.wide, 0};
+            int home = tempGet(pj, t);
+            for (int k = 0; k < log.n; ++k) if (log.e[k].off == t.off) home = log.e[k].home;
+            const int away = e_[i].value < s.lo ? s.lo : e_[i].value > s.hi ? s.hi : e_[i].value;
+            tempPut(pj, t, home + (away - home) * cc / kCcTop);
+        }
+    }
+
+   private:
+    struct Turned { KnobRef knob; int16_t value; };
+    Turned e_[cap::kTempEdits];
+    int n_ = 0;
+};
+
 class LearnedList {
    public:
     int count() const { return n_; }
@@ -178,7 +216,7 @@ class LearnedList {
             while (*t == ' ') ++t;
             if (*t && *t != '\n') r.kind = *t++;
             const int at = number(t, 255), unit = number(t, 65535), index = number(t, 255);   // count-ok: a byte, an id, a byte
-            const bool kind = r.kind == KnobRef::Value || r.kind == KnobRef::Listen || r.kind == KnobRef::World || r.kind == KnobRef::Master;
+            const bool kind = r.kind == KnobRef::Value || r.kind == KnobRef::Listen || r.kind == KnobRef::World || r.kind == KnobRef::Master || r.kind == KnobRef::Morph;
             r.at = (uint8_t)at;
             r.unit = (core::UnitId)unit;
             r.index = (uint8_t)index;
