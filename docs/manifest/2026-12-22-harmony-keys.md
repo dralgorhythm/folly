@@ -1,0 +1,1 @@
+| 2026-12-22 | HARMONY draws its chords as notes: the progression is a piano roll, and a keyboard holds down the chord that sounds | Screen golden `harmony` | The page was two rows of boxes with chord names; STACK, SPREAD and BORROW now change a picture, and the sounding chord is seen on the keys | Jordan, 2026-12-21 16:15Z (play faces first, no boring lists or tables) |

@@ -65,6 +65,22 @@ const std::vector<View>& budgetViews() {
             for (int i = 0; i < 4; ++i) app::rowSlotInsert(*r.pj, i, i);
             r.key(Key::Glob);
         }, nullptr},
+        // LISTEN: four needles swinging the whole of their reach, each on a source of its own kind (here the numbers are the test's, not the engine's)
+        {"LISTEN meters", [](Rig& r) {
+            makeDemo(*r.pj);
+            const Listen l[] = {{LSRC_ZERO, 0, 0, 0, 1000}, {LSRC_VEL, 0, 0, 0, -1000}, {LSRC_VALUE, 0, 0, 0, 500}, {LSRC_WORLD, 0, 1, 0, 1000}};
+            for (int i = 0; i < 4; ++i) r.pj->sounds[0].listens[i] = l[i];
+            r.key(Key::Amp);
+        }, [](Rig& r, int f) {
+            for (int i = 0; i < 4; ++i) r.sv.listenNow[i] = (float)((f + i * 7) % 60) / 59.0f * (float)r.pj->sounds[0].listens[i].depth / 1000.0f;
+        }},
+        // HARMONY: eight ninth chords a bar each, so a bar line moves the panel, the pad and the keys at once
+        {"HARMONY keys", [](Rig& r) {
+            Progression& pg = r.pj->grounds[0].prog;
+            pg.length = 8; pg.rate = 1; pg.stack = 2;
+            for (int i = 0; i < 8; ++i) pg.slots[i].degree = (uint8_t)(i * 3 % 7);
+            r.key(Key::Info); r.ui->tick();
+        }, nullptr},
         // WORLD (U04): the demo set's Ground 1, from a lane that taps Fireflies (slot A) and one that taps Sandpile (B); the scene over its backdrop
         {"WORLD fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Osc1); }, nullptr},
         {"WORLD sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.key(Key::Osc1); }, nullptr},
