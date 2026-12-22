@@ -34,11 +34,11 @@ class Lzma {
 public:
     Lzma(Model& m, const uint8_t* in) : m_(m), in_(in + 1) {   // (the first byte is always 0)
         for (Chance* p = (Chance*)&m; p < (Chance*)(&m + 1); ++p) *p = 1024;
-        for (int i = 0; i < 4; ++i) code_ = code_ << 8 | *in_++;
+        for (int i = 0; i < 4; ++i) code_ = code_ << 8 | *in_++;   // count-ok: the bytes of a uint32_t
     }
 
     void unpack(uint8_t* const out, uint8_t* const end) {
-        uint32_t back[4] = {0, 0, 0, 0};   // the last four distances, less one
+        uint32_t back[4] = {0, 0, 0, 0};   // count-ok: LZMA keeps the last four distances, less one
         int state = 0;
         uint8_t* at = out;
         while (at < end) {
