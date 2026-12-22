@@ -149,7 +149,7 @@ class Resolver {
     static int16_t clampFx(int v, int hi) { return (int16_t)(v < 0 ? 0 : v > hi ? hi : v); }
     // May an overlay (a step's lock, TEMP, a card) lay a value on this effects parameter? Never on a setup parameter (app::paramIsSetup, an
     // effect's MODEL: a model change fades and clears the effect over many blocks). The ParamId-keyed overlays ask this first; a step's lock
-    // can name only app::kFxLocks rows, which leave setup out (and REVERB SIZE, for now).
+    // can name only app::kFxLocks rows, which leave setup out.
     static constexpr bool fxLockable(core::ParamId id) { return app::unitIsFx(id.unit) && !app::paramIsSetup(id); }
     // The effects as they play this block: base with each sound's DELAY and REVERB sends from its COLOUR (eff: they move with recompose),
     // and the held sets laid on (lane order: the higher lane wins). Composed again only when a set, a send or base moved.

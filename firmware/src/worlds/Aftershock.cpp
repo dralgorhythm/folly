@@ -162,6 +162,7 @@ uint32_t driftQ8(uint8_t d) {
 }
 
 void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   // AftershockFace.cpp
+void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                 // AftershockFace.cpp
 
 const WorldDesc kDesc = {
     core::unit::Aftershock, "Aftershock",
@@ -170,7 +171,7 @@ const WorldDesc kDesc = {
     {"FIRST", "SECOND", "TAIL"},
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
-    reset, tick, draw, nullptr,
+    reset, tick, draw, face,
     kPreset, kPresets, Ear::Needs,
 };
 

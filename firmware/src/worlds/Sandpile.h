@@ -16,6 +16,8 @@ constexpr int kSide = 8;                    // the largest pile is kSide x kSide
 constexpr int kCells = kSide * kSide;
 constexpr int kMaxHits = 16;                // a release sounds at most this many hits (waves group to fit)
 constexpr int kCellMax = 15;                // a cell is a nibble: a grain on a full cell rolls off
+constexpr uint8_t kNoAim = 0xFF;
+constexpr int kAimSteps = 4;                // how many steps ahead the hopper knows its next site
 constexpr int kPlanWaves = 4;               // waves a tick the release's plan counts ahead (its per-tick cost bound)
 
 enum PlanStage : uint8_t { kPlanNone, kPlanCount, kPlanBusiest, kPlanReady };
@@ -46,6 +48,15 @@ struct State {
     uint8_t  planPeak;       // the busiest wave, then (grouped releases) the busiest group (saturates)
     uint8_t  planSum;        // busiest pass: cells in the group so far (saturates)
     uint8_t  planIn;         // busiest pass: waves in the group so far
+    // For the face only: nothing below decides a hit.
+    uint8_t  fell[kSide];    // the cells the last wave (or group) toppled, a bit each (cell x of row r is bit x)
+    uint8_t  swept[kSide];   // every cell this avalanche has toppled
+    uint8_t  sub;            // the tick of the step the state is as of
+    uint8_t  dropAge;        // ticks since the last grain landed (saturates)
+    uint8_t  rolled;         // that grain rolled off the dam
+    uint8_t  aim;            // the cell the next grain will land in, or kNoAim
+    uint8_t  aimIn;          // steps until it does, 1..kAimSteps
+    uint8_t  aimAge;         // steps the hopper has known (saturates)
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Sandpile state over the world cap");
 

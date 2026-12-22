@@ -316,14 +316,14 @@ static void testFace() {
             st->n = 200;
             st->road = 3;
             st->flags = 99;
-            st->sheep = 7;
-            st->sheepAge = 0;
+            st->sheepAt = 0xFF;
+            st->sheepAge = 1;
             memset(st->pos, 0xFF, sizeof st->pos);
             memset(st->vel, 0xFF, sizeof st->vel);
         }
         for (int which = 0; which < 2; ++which) {
             c.begin(0);
-            FaceIn in{copy, s.knobs, {}, 0, kNoChannel, 0, 0xF0A030};
+            FaceIn in{copy, s.knobs, {}, 0, kNoChannel, 0, 0xF0A030, {0xc8602e}};
             if (which) traffic::kDesc.face(in, c, page);
             else traffic::kDesc.draw(copy, c, area, 0xF0A030);
             CHECK(!c.overflowed(), "%s overflowed the arena", which ? "scene" : "face");
@@ -336,6 +336,18 @@ static void testFace() {
             CHECK(lit > 0, "the %s drew nothing", which ? "scene" : "face");
         }
     }
+    // cars move inside a step, not once a step: a quarter of the way through it the scene has changed, with no flag, sheep or step in between
+    uint32_t sig[2][gfx::kHeight / 20 * (gfx::kWidth / 32)];
+    k[traffic::kCars] = 0;   // one car
+    start(s, &traffic::kDesc, 3, k);
+    for (Tick t = 0; t < cap::kTicksPerStep + 1; ++t) worlds::tick(s, t, h, 64);
+    for (int i = 0; i < 2; ++i) {
+        c.begin(0);
+        traffic::kDesc.face(FaceIn{s.state, s.knobs, {}, 0, kNoChannel, 0, 0xF0A030, {}}, c, page);
+        c.signatures(sig[i], 32, 20, gfx::kWidth / 32, gfx::kHeight / 20);
+        for (Tick t = 0; t < cap::kTicksPerStep / 4; ++t) worlds::tick(s, cap::kTicksPerStep + 1 + t, h, 64);
+    }
+    CHECK(memcmp(sig[0], sig[1], sizeof sig[0]) != 0, "a car stands still inside its step");
     printf("  face: %zu B of commands a frame; scene: %zu B (24 cars, the sheep)\n", worstDraw, worstFace);
 }
 

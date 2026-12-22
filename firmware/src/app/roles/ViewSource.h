@@ -19,6 +19,8 @@ class ViewSource {
     virtual bool worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const = 0;
     // The Ground on show's setup for a slot (0..cap::kWorldSlots-1): what PLAY starts there.
     virtual const v10::WorldSetup& worldSetup(int slot) const = 0;
+    // The lane a slot's channel is heard on (the first, when several tap it), or -1: none plays it, or none that is heard.
+    virtual int worldLane(int slot, int channel) const = 0;
     // The WORLD page is choosing (its top knobs pick the world), and the lane that three bars gives to it, or -1: a lane plays it already.
     virtual bool worldChoosing(int& gives) const = 0;
 };

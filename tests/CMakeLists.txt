@@ -221,6 +221,11 @@ target_include_directories(phrase_card PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fi
 target_link_libraries(phrase_card PRIVATE fw_dsp_config)
 target_compile_definitions(phrase_card PRIVATE DBOY_ALL_PHRASES=1 DBOY_PHRASE_TABLE="${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/app/PhraseTable.inc")
 target_compile_definitions(project_file_v10_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_PHRASE_CARD="${CMAKE_CURRENT_SOURCE_DIR}/../content/phrases/card")
+# A keyboard on MIDI IN sets the chord (M15, app/ChordKeys.h).
+add_executable(chord_keys_test app/test_chord_keys.cpp)
+target_include_directories(chord_keys_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(chord_keys_test PRIVATE -Wall -Wextra)
+add_test(NAME chord_keys COMMAND chord_keys_test)
 # Phrases from Standard MIDI Files (F05 #311, app/MidiPhrase.*) and their fuzzer (tests/fuzz/fuzz_midi.cpp, under ASan and UBSan).
 add_executable(midi_phrase_test app/test_midi_phrase.cpp ../firmware/src/app/MidiPhrase.cpp ${_v10_file_srcs})
 target_include_directories(midi_phrase_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -354,6 +359,13 @@ with_engines(screen_budget_test)
 target_compile_definitions(screen_budget_test PRIVATE DBOY_LCD_FAKE_BUS=1 DBOY_LEDGER="${CMAKE_CURRENT_SOURCE_DIR}/../docs/LEDGER.md")
 target_compile_options(screen_budget_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME screen_budget COMMAND screen_budget_test)
+
+# A page filmed as the board shows it while it plays, for looking at motion (film.cpp says how); no test runs it.
+add_executable(film $<FILTER:$<TARGET_PROPERTY:screen_budget_test,SOURCES>,EXCLUDE,test_screen_budget> app/film.cpp)
+target_include_directories(film PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(film)
+target_compile_definitions(film PRIVATE DBOY_LCD_FAKE_BUS=1)
+target_compile_options(film PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 # The engines' scenes (gfx/scenes): every click of every knob on a scene's page changes the scene.
 add_executable(scenes_test app/test_scenes.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)

@@ -607,6 +607,52 @@ void getRow(Cur& c, Project& pj) {
         q.skip();
     }
 }
+// DECK: the project's own cards (app/Mint.h). The count so far, then a record per card: its id, slot and LIFE, the name's size and the name,
+// then its moves (count, record size, records). A move's kind and target are CardDo and CardTarget by value (append-only); sanitize drops
+// one this build cannot make.
+constexpr int kMintFxBytes = 8;
+void putDeck(Out& o, const Project& pj) {
+    int n = 0;
+    for (const MintedCard& m : pj.minted) n += m.id != 0;
+    o.u16(pj.mints);
+    o.u8(n);
+    for (const MintedCard& m : pj.minted) {
+        if (!m.id) continue;
+        record(o, [&](Out& r) {
+            r.u16(m.id); r.u8(m.slot); r.u8(m.life);
+            r.u8((int)sizeof(m.name));
+            for (char ch : m.name) r.u8((uint8_t)ch);
+            r.u8(m.nFx);
+            r.u8(kMintFxBytes);
+            for (int i = 0; i < m.nFx; ++i) { const MintFx& f = m.fx[i]; r.u8(f.what); r.u8(f.target); r.u8(f.index); r.u8(f.ramp); r.u16((uint16_t)f.by); r.u16(f.arg); }
+        });
+    }
+}
+void getDeck(Cur& c, Project& pj) {
+    memset(pj.minted, 0, sizeof(pj.minted));
+    pj.mints = (uint16_t)c.u16(0);
+    const int n = c.u8(0);
+    for (int e = 0, at = 0; e < n && c.in->ok; ++e) {
+        Cur r = c.sub16();
+        if (at < cap::kMintedCards) {
+            MintedCard& m = pj.minted[at++];
+            m.id = (uint16_t)r.u16(0); m.slot = (uint8_t)r.u8(0); m.life = (uint8_t)r.u8(0);
+            const int chars = r.u8(0);
+            for (int i = 0; i < chars && c.in->ok; ++i) { const int ch = r.u8(0); if (i < (int)sizeof(m.name)) m.name[i] = (char)ch; }
+            const int moves = r.u8(0), bytes = r.u8(0);
+            for (int i = 0; i < moves && c.in->ok; ++i) {
+                Cur q = r.sub((uint32_t)bytes);
+                if (m.nFx < cap::kMintFx) {
+                    MintFx& f = m.fx[m.nFx++];
+                    f.what = (uint8_t)q.u8(0xff); f.target = (uint8_t)q.u8(0xff); f.index = (uint8_t)q.u8(0); f.ramp = (uint8_t)q.u8(0);
+                    f.by = (int16_t)q.u16(0); f.arg = (uint16_t)q.u16(0);
+                }
+                q.skip();
+            }
+        }
+        r.skip();
+    }
+}
 void putSlices(Out& o, const Project& pj) {
     int n = 0;
     for (const SliceMap& m : pj.slices) n += m.sample >= 0;
@@ -810,6 +856,9 @@ void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
     for (const Phrase& ph : pj.phrases) phrases = phrases || ph.id;
     if (phrases) section(o, kTagPhrases, sections, [&](Out& s) { putPhrases(s, pj); });
     if (pj.rowLen) section(o, kTagRow, sections, [&](Out& s) { putRow(s, pj); });   // (a project with no row writes none: its file is as before)
+    bool deck = false;
+    for (const MintedCard& m : pj.minted) deck = deck || m.id;
+    if (deck) section(o, kTagDeck, sections, [&](Out& s) { putDeck(s, pj); });   // (after META in the file: the hand is checked against it by sanitize, not by order)
 }
 
 }  // namespace
@@ -910,6 +959,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
             else if (t == kTagSamples) { getSamples(s, lib, missing); samples = true; }
             else if (t == kTagPhrases) getPhrases(s, scratch);
             else if (t == kTagRow) getRow(s, scratch);
+            else if (t == kTagDeck) getDeck(s, scratch);
         }
         s.skip();   // the rest of a known section, or all of one this build does not know
     }
