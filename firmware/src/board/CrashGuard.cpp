@@ -112,10 +112,9 @@ bool crashDrilling() { return RTC->BKP16R > 0 && RTC->BKP16R <= kDrillWays; }   
 
 static void drill(uint32_t now) {
     constexpr uint32_t kDrillAfterMs = 12000;
-    static uint32_t from = 0;
+    static Since armed;
     if (!gDrill) return;
-    if (!from) from = now | 1u;
-    if (now - from < kDrillAfterMs) return;
+    if (armed(now) < kDrillAfterMs) return;
     const uint32_t step = RTC->BKP16R;
     if (step >= kDrillWays) return;
     RTC->BKP16R = step + 1u;
@@ -136,10 +135,9 @@ bool crashDrilling() { return false; }
 void crashService() {
     const uint32_t now = HAL_GetTick();
     crashAlive();
-    static uint32_t from = 0;
+    static Since up;
     static bool calm = false;
-    if (!from) from = now | 1u;
-    if (!calm && now - from >= (gDrill ? kDrillCalmMs : kCalmMs)) { calm = true; crashLog().calm(); }
+    if (up(now) >= (gDrill ? kDrillCalmMs : kCalmMs) && !calm) { calm = true; crashLog().calm(); }
 #if DBOY_CRASH_DRILL
     drill(now);
 #endif

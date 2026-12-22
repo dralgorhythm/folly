@@ -499,6 +499,7 @@ int main() {
             static uint32_t lastMidi = 0, activity = 0;
             if (midi::stats.messages != lastMidi) { lastMidi = midi::stats.messages; activity = now; }
             if (ui->exporting() || ui->showing()) activity = now;   // (a long render is not an idle Drumboy, and it ends with a message; a show is there to be seen)
+            if (board::kBoardSessions && gRun && !(gRun->load & board::LoadByHand)) activity = now;   // (nor is a session's run: its frames are what it counts)
             const uint32_t last = board::input.activityMs() > activity ? board::input.activityMs() : activity;
             if (!dark && now - last >= (uint32_t)SCREENSAVER_MS) { dark = true; lcd.sleep(true); board::input.setScreenDark(true); }
             else if (dark && (board::input.wakeAsked() || now - last < (uint32_t)SCREENSAVER_MS)) {
