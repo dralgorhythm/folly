@@ -325,7 +325,7 @@ typedef struct
 #define SDMMC_SDR25_SWITCH_PATTERN         ((uint32_t)0x80FFFF01U)
 #define SDMMC_SDR12_SWITCH_PATTERN         ((uint32_t)0x80FFFF00U)
 
-#define SDMMC_MAX_VOLT_TRIAL               ((uint32_t)0x0000FFFFU)
+#define SDMMC_MAX_VOLT_TRIAL               ((uint32_t)4000U)   /* FIREFORK (dboy): about 2 s, not 36: a card gets 1 s to power up */
 
 #define SDMMC_MAX_TRIAL                    ((uint32_t)0x0000FFFFU)
 

@@ -22,6 +22,7 @@
 #include "audio/WaveBanks.h"
 #include "bdma.h"
 #include "board/Card.h"
+#include "board/CrashGuard.h"
 #include "board/CardSoak.h"
 #include "board/DebugHook.h"
 #include "board/Input.h"
@@ -76,6 +77,7 @@ static app::Project* scratchProject = nullptr;
 static int firstCardSample = 0;
 static const board::SessionRun* gRun = nullptr;
 static uint32_t gReadyMs = 0;   // HAL_GetTick when the main loop started
+static board::CrashRecord gCrash;   // how the last run ended (board/CrashGuard.h)
 // Keeping the work at a stop (BoardServices::keepWork), for NEMDIAG.TXT: how long a write took, and the longest main-loop pass with one in it
 struct KeepStats { uint32_t checkMs = 0, kept = 0, lastMs = 0, maxMs = 0, maxPassMs = 0; bool inPass = false; };
 static KeepStats gKeep;
@@ -123,6 +125,7 @@ static void splashBegin() {
     lcd.present(*canvas);
 }
 static void splashStep() {
+    crashAlive();
     if (gSplash.lit >= gfx::splash::kStoneCount) return;
     ++gSplash.lit;
     gfx::drawSplash(*canvas, gSplash);
@@ -951,6 +954,7 @@ int main() {
     SystemClock_Config();   // (a board session may ask for another clock: board/Session.h)
     PeriphCommonClock_Config();
 
+    gCrash = board::crashBegin();   // how the last run ended; from here the watchdog is on, if this build has it
     board::sessionEarly();   // ... and NVIC layout, before the peripherals take their priorities
     System_Initialize();
     Sdram_Initialize();
@@ -1036,7 +1040,9 @@ int main() {
     else if (gRun) app::makeDefaultProject(*project);   // DEMO, on the built-in drums: the same scene on every card
     else {   // L17: the last song, as it was at the last stop; with none, or SHIFT held at power-on, the demo set
         board::input.collect();
-        if (cardOk && !board::input.shiftHeld()) work = board::card.loadWork(*project, *scratchProject, *samples, workAt, workMissing);
+        const bool spared = board::crashSparesSong(gCrash);
+        if (cardOk && !spared) board::card.copyWorkAside();
+        if (cardOk && spared && !board::input.shiftHeld()) work = board::card.loadWork(*project, *scratchProject, *samples, workAt, workMissing);
         if (work != board::Card::Work::Loaded) {
             app::makeDemo(*project);
             workAt = {app::kDemoRow, false};
@@ -1045,6 +1051,11 @@ int main() {
         if (cardOk) board::card.checkCard();   // (now, behind the start-up picture: the first keep must not stall a set)
         gKeep.checkMs = HAL_GetTick() - checkFrom;
         splashStep();
+    }
+    if (cardOk && gCrash.kind != board::Crash::None) {
+        char line[192];
+        const size_t n = board::crashLine(gCrash, line, sizeof(line));
+        board::card.append("/CATHODE/CRASH.TXT", line, n);
     }
     if (gRun) { gS = new SessionState; sessionCard(); }
     gCardOk = cardOk;
@@ -1056,7 +1067,9 @@ int main() {
     gHot.fill(*project, gAlts);
     ui = new app::Ui(*project, transport, *samples, services);
     ui->startedOn(workAt);
-    if (work == board::Card::Work::Damaged) ui->say(app::Toast::WorkUnreadable);
+    if (!board::crashSparesSong(gCrash)) ui->say(app::Toast::CrashDemo);
+    else if (gCrash.kind != board::Crash::None && work == board::Card::Work::Loaded) ui->say(app::Toast::CrashSongBack);
+    else if (work == board::Card::Work::Damaged) ui->say(app::Toast::WorkUnreadable);
     else if (work == board::Card::Work::Loaded && workMissing) ui->say(app::Toast::SamplesMissing, workMissing);
     else if (work == board::Card::Work::Loaded) ui->say(app::Toast::Resumed, project->name);
     splashStep();
@@ -1126,6 +1139,7 @@ int main() {
         if (gKeep.inPass && now - passFrom > gKeep.maxPassMs) gKeep.maxPassMs = now - passFrom;
         gKeep.inPass = false;
         passFrom = now;
+        board::crashService();
         board::input.poll(*ui);   // = collect() + drain(): every pass, also while a frame is going out over several (the events play at once)
 #if DBOY_DEBUG_HOOK
         board::debugHookService(*ui, *project, [](bool on) { instrument.setAutoDegrade(on); }, *canvas);   // events from the script on the computer (tools/board_script.py)
