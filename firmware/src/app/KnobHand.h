@@ -48,6 +48,7 @@ class KnobHand {
         rest_ = pj_.grounds[ground_].rest;
         guard_ = Temp::guardHash(pj_, ground_, samplers_);
         carded_ = tp_.cards.moved;
+        kits_ = kits();
         const uint8_t* p = reinterpret_cast<const uint8_t*>(&pj_);
         size_t k = 0;
         tempScope(ground_, samplers_, [&](size_t off, size_t len, int, bool) { memcpy(was_ + k, p + off, len); k += len; });
@@ -64,7 +65,7 @@ class KnobHand {
             if (rec) keep(k, valueAt(p + off, wide) - tp_.cards.added(pj_, p + off));
         };
         const size_t rest = offsetof(Project, grounds) + (size_t)ground_ * sizeof(Ground) + offsetof(Ground, rest);
-        if (tp_.pat == ground_ && (tp_.songPlaying || tp_.draft.on)) {
+        if (tp_.pat == ground_ && kits_ == kits() && (tp_.songPlaying || tp_.draft.on)) {
             if (p[rest] != rest_) one(rest, 1, rest_);
             else if (Temp::guardHash(pj_, ground_, samplers_) == guard_) {   // (a setup turn, such as a MODEL, stays, and what follows from it too)
                 size_t k = 0;
@@ -102,6 +103,7 @@ class KnobHand {
     }
 
    private:
+    uint32_t kits() const { return tp_.songKit.moved + tp_.kit.landed; }   // (one that came in the middle of a turn: every knob is another's)
     void keep(const SongKnob& k, int value) {
         int slot;
         uint32_t step;
@@ -116,7 +118,7 @@ class KnobHand {
     Transport& tp_;
     SongKnobs knobs_;
     int ground_ = 0;
-    uint32_t samplers_ = 0, guard_ = 0;
+    uint32_t samplers_ = 0, guard_ = 0, kits_ = 0;
     uint8_t rest_ = 0, carded_ = 0, round_ = 0, landed_ = 0;
     bool tempKept_ = false;
     alignas(2) uint8_t was_[kTempScopeBytes];   // count-ok: an alignment. The scope as the turn found it

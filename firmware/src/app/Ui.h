@@ -217,11 +217,11 @@ class Ui : public Panel, public ViewSource {
     void writeRecorded();   // the taps REC was on for, as the sequencer placed them (Transport::recorded)
     void openRecorder();
     // A take (app/Take.h): with REC on while the song plays, a landing goes out marked, the sequencer says where it landed, and the song gets them
-    // together, one gesture: when REC goes off (once the ones on their way have landed), at STOP, and before the song comes round again.
+    // together, one gesture: when REC goes off (once the ones on their way have landed), at STOP, at a save, and before the song comes round again.
+    // Only writeTake empties a take (and leaveSong, which leaves it in the song that goes).
     bool post(core::Landing l) { return post(l, taking()); }   // false: the queue is full
     bool post(core::Landing l, bool rec);
     void takeTick();
-    void writeTake();
     KnobHand hand_{pj_, tp_};      // the knobs turned while the song plays, and the take's moves of them
     MoveList movesNext_;           // the song's list with the take in it, before it goes in
     uint8_t seenKnobs_ = 0;        // KnobLog::moved, as last drawn
@@ -229,9 +229,17 @@ class Ui : public Panel, public ViewSource {
     bool takeHas() const { return take_.count() || hand_.moves.count(); }
     int putRow();                  // its slots and changes (audio held)
     mutable int16_t wasHeld_[cap::kSongKnobs] = {};   // (songHomes)
+    void takeHits();               // what the sequencer has said so far goes into the take
+    void writeTake();              // those too, then all of it into the song: a gesture
+    void keepTake();               // (its second half)
+    bool takeAlone(const Undo::Tag* top, bool again);   // UNDO, REDO while recording: the take's last change, if no gesture has it
+    void takeTurn(const Undo::Tag& t, bool again);      // the take's changes in a gesture that went back or came again
+    void songSays(const TakeHit& h, bool again);        // a lane's mute was the song's before the hand's, and is again
+    void landName(Str<40>& out, const core::Landing& l) const;
     int putTake();                 // the take into the project, no gesture; how many changes had no room
     uint8_t takeSlots_ = 0;        // slots a song made by playing it got, until the panel has said so
     Take take_;
+    uint32_t takeFrom_ = 0;        // Undo::opened() as the song being made began: nothing older is undone under it
     uint8_t takeWaits_ = 0;        // marked landings the sequencer has not answered
     uint8_t takeRound_ = 0;        // the song's round (Transport::songRound) the take's changes are of
     uint8_t takeKit_ = 0;          // KitSwapLog::landed, as last seen
@@ -436,6 +444,7 @@ class Ui : public Panel, public ViewSource {
     uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong (the double ring always opens TABLE: design 13.2)
     HarmonyMode harmonyMode_;   //   INFO's face, the progression's slot cursor
     SourceMode sourceMode_;     //   (none: the lane's head is the state)
+    uint32_t songKitSeen_ = 0;  // SongKitLog::moved, as last looked at
     uint8_t voided_ = 0;        // TempLog::voided, as last said
     StepLock printed_[cap::kGroundLocks];   // addKey's: the lane's locks before PRINT writes over them (the Ui lives in SDRAM: neither the stack nor RAM_D1)
     Temp temp_;                 // TEMP's main-loop side (app/Temp.h): its log is the transport's

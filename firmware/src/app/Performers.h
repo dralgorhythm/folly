@@ -1,6 +1,6 @@
 // The song without its performers. A card on the table and a held TEMP write what they do into the song itself, so what is in memory can be the
 // song plus what is being played on it. What is kept is the song alone:
-//   copyClean        a save, the work file and the edit mark take a copy, and on the copy TEMP's values, the cards and the song row's mutes go home. What plays
+//   copyClean        a save, the work file and the edit mark take a copy, and on the copy TEMP's values, the cards and the song row's mutes and kit go home. What plays
 //                    does not move, and the cards stay down.
 //   performersHome   a load, a new song and the undo of a load: here TEMP and the cards go home in memory, the table is cleared and no change
 //                    waits for a bar line any more, so nothing of the old song reaches the next one.
@@ -33,6 +33,7 @@ DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineCo
     const AudioHold hold(engine);   // (some 4 KB: a ramp or a landing may have come since the big copy began, so what performers move is read again, with their logs)
     moved |= grounds();
     memcpy((void*)&out, &pj, offsetof(Project, fx) + sizeof(Project::fx));
+    out.kit = pj.kit;
     for (; moved; moved &= moved - 1) {
         const int g = __builtin_ctz(moved);
         memcpy(out.grounds[g].lanes, pj.grounds[g].lanes, sizeof(Ground::lanes));
@@ -43,6 +44,7 @@ DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineCo
     tempHome(out, tp.temp);
     CardTable t = tp.cards;
     knobsHome(out, tp.knobs, t);
+    if (tp.songKit.on) putKitPart(out, *tp.songKit.home);
 }
 
 inline void tempOver(TempLog& t) {   // nothing held, nothing to take home
@@ -77,6 +79,7 @@ DBOY_COLD inline void performersHome(Project& pj, Transport& tp, EngineControl& 
     tempHome(pj, tp.temp);
     knobsHome(pj, tp.knobs, tp.cards);
     tp.knobs.n = 0;
+    songKitHome(pj, tp);
     songMutesHome(tp);
     landingsGone(tp);
 }

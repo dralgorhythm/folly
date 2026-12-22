@@ -485,11 +485,12 @@ void songOf(Project& pj, const std::vector<const CardDef*>& cards, Rnd&& rnd) {
 void randomSets() {
     const auto cards = tableCards();
     int turnedSongs = 0, turnedOwn = 0;
-    for (int kind = 0; kind < 6; ++kind) for (uint32_t n = 0; n < 40; ++n) {
+    for (int kind = 0; kind < 8; ++kind) for (uint32_t n = 0; n < 40; ++n) {
         uint32_t x = n * 7919u + (uint32_t)kind * 104729u + 1;
         auto rnd = [&](int m) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; return (int)(x % (uint32_t)m); };
-        const bool temps = kind != 0, hands = kind != 1, kits = kind == 3 || kind == 5, rows = kind >= 4;
-        static const char* const kKinds[] = {"cards", "TEMP", "cards and TEMP", "cards, TEMP and kits", "a song, cards and TEMP", "a song, cards, TEMP and kits"};
+        const bool temps = kind != 0, hands = kind != 1, kits = kind == 3 || kind == 5 || kind == 7, rows = kind >= 4, slotKits = kind >= 6;
+        static const char* const kKinds[] = {"cards", "TEMP", "cards and TEMP", "cards, TEMP and kits", "a song, cards and TEMP", "a song, cards, TEMP and kits",
+                                              "a song with a kit in it, cards and TEMP", "a song with a kit in it, cards, TEMP and kits"};
         const std::string who = std::string(kKinds[kind]) + ", seed " + std::to_string(n);
         Rig r;
         makeFactoryProject(1, *r.pj);
@@ -499,6 +500,7 @@ void randomSets() {
         for (int i = 0; i < 10; ++i) r.pj->hand[i] = cards[(size_t)rnd((int)cards.size())]->id;
         r.pj->tempRelease = (uint8_t)rnd(2);
         if (rows) songOf(*r.pj, cards, rnd);
+        if (slotKits) r.pj->row[rnd(2)].kit = (uint8_t)(1 + rnd(kFactoryKitCount));
         projects(r, 0);
         save(r);
         const auto song = inSlot(r, 0);
@@ -507,8 +509,9 @@ void randomSets() {
             key(r, Key::Play);
         };
         r.ui->undoing().start();   // (the songs were written here, not played)
-        Kit staged{};
+        Kit staged{}, home{};
         r.tp.kit.staged = &staged;
+        r.tp.songKit.home = &home;
         run(r, 1);
         play();
         bool held = false;
@@ -529,7 +532,7 @@ void randomSets() {
                     if (now == was->sounds[l].colour[i]) continue;
                     bool songs = false;
                     for (int k = 0; k < r.tp.knobs.n; ++k) songs = songs || r.tp.knobs.k[k].off == (uint32_t)((uint8_t*)&now - (uint8_t*)r.pj);
-                    if (songs) ++turnedSongs;
+                    if (songs || r.tp.songKit.on) ++turnedSongs;
                     else {   // (under a card, no further than its range)
                         const core::ParamDef& d = engines::colour::kParamDefs[i];
                         int16_t& own = song->sounds[l].colour[i];

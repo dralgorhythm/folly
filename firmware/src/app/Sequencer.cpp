@@ -264,7 +264,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         running_ = false;
         ending_ = false;
         land(0, 0, true);   // what waited for this run's bar line lands now, before the new run
-        if (rowOn_ || tp_.knobs.n) { rowLeave(0); rowOn_ = false; }
+        if (rowOn_ || tp_.knobs.n) { rowLeave(0); rowKit(0, 0); rowOn_ = false; }
     }
     if (!tp_.playing) {
         readTempo();
@@ -272,7 +272,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         if (running_) { dropStarts(); running_ = false; ending_ = false; tp_.shownStep = -1; }
         if (drops_ != tp_.drops) { drops_ = tp_.drops; tp_.due = core::Landings(); performers_.drop(); }   // (they were another song's)
         land(0, 0, true);   // stopped: nothing waits for a bar line that will not come
-        if (rowOn_ || tp_.knobs.n) { rowLeave(0); rowOn_ = false; }   // (after what the hand had posted: a mute flipped by hand stays as the hand left it)
+        if (rowOn_ || tp_.knobs.n) { rowLeave(0); rowKit(0, 0); rowOn_ = false; }   // (after what the hand had posted: a mute flipped by hand stays as the hand left it)
         if (performers_.gliding()) performers_.glidesEnd();
         tp_.energy = ground().rest;
         deliver(end, nowMs);
@@ -361,7 +361,7 @@ void Sequencer::step(uint32_t nowMs) {
     energize(tick, (uint32_t)ps);
     harm_.step(tick, ps);   // (after land(): a Ground that landed on this line starts its progression)
     tp_.shownStep = (int16_t)ps;
-    if (ring_) ring_->mark(tp_.gstep, ps);
+    if (ring_) ring_->mark(tp_.gstep, ps, tp_.pat);
     heardLanes_ = 0;   // the lanes some slot hears this step (most steps: none, and no lane pays for hear())
     static_assert(kLanes <= 32, "heardLanes_ is a lane mask");
     for (int s = 0; s < cap::kWorldSlots; ++s) if (ground().worlds[s].hear < kLanes) heardLanes_ |= 1u << ground().worlds[s].hear;
@@ -824,14 +824,17 @@ DBOY_COLD void Sequencer::take(core::Tick t, const core::Landing& l) {
     core::Landing kept = l;
     if (l.kind == core::LandKind::MuteFlip && l.a < kLanes) {
         kept.kind = core::LandKind::MuteSet;
-        h.was = app::laneMuted(pj_, tp_, l.a);
+        h.was = laneMuteSet(pj_, tp_, l.a);   // (a card may silence the lane besides: that is the card's change)
+        h.wasSel = tp_.songMutes >> l.a & 1;
     }
     const int card = landSubject(pj_, l) - kSubjectCards;
     if (card >= 0 && card < kTableSlots) {
         h.was = tp_.cards.idAt((CardSlot)card);
         h.wasSel = tp_.cards.slot((CardSlot)card).sel & ~kSongsCard;
     }
+    const uint32_t before = tp_.landed;
     const bool landed = landOne(t, l);
+    if (tp_.landed != before) h.landed = tp_.landed;
     if (kept.kind == core::LandKind::MuteSet) kept.v = pj_.sounds[l.a].mute;
     h.round = tp_.songRound;
     if (landed && running_ && tp_.draft.on && rowStores(kept.kind)) {
@@ -884,9 +887,21 @@ DBOY_COLD void Sequencer::rowStep(core::Tick t, uint32_t place) {
         performers_.knobs().enter(row_.slot, fresh, performers_);
         knobSlot_ = row_.slot;
     }
+    if (place % cap::kStepsPerBar == 0 && rowKit(t, pj_.row[row_.slot].kit)) performers_.knobs().replay(row_.slot, performers_);   // (each bar: one that was not ready in time lands on the next)
     if (tp_.knobs.n) performers_.knobs().line(row_.slot, rowPlace(pj_, row_, place), performers_);
     rowDue(pj_, row_, place, [&](const core::Landing& l) { if (!tookIt(l)) landOne(t, l, true); });
     took_ = 0;
+}
+// The song plays on slot kit `kit` from here (app/KitSwap.h): nothing if it does already, or if it is not staged yet.
+DBOY_COLD bool Sequencer::rowKit(core::Tick t, uint8_t kit) {
+    SongKitLog& k = tp_.songKit;
+    if (kit == k.on || (kit && (kit != k.ready || kitPending(tp_.kit)))) return false;
+    performers_.knobs().kitGoes(performers_);
+    if (kit) songKitLand(pj_, tp_, kit);
+    else songKitHome(pj_, tp_);
+    performers_.drop();   // (what glided was the other kit's)
+    probe(ProbeKind::Landing, t, (int)core::LandKind::KitSwap, 0, kit);
+    return true;
 }
 // The song leaves the project as it found it: at STOP, at its end, and before it is entered anywhere but by playing on into it.
 DBOY_COLD void Sequencer::rowLeave(core::Tick t) {
@@ -932,6 +947,7 @@ DBOY_COLD int Sequencer::rowAfter() const {
 DBOY_COLD void Sequencer::kitLand(core::Tick t, const core::Landing& l) {
     KitSwapLog& k = tp_.kit;
     if (k.staged && (uint8_t)l.v == k.posted) {
+        songKitHome(pj_, tp_);   // (a kit by hand is the project's; the song's comes back on the next bar)
         k.engineLanes = landKit(pj_, tp_, *k.staged);
         performers_.knobs().kitLanded();
         performers_.drop();   // (what glided was the old kit's)

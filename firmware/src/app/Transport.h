@@ -39,8 +39,9 @@ struct TakeHit {
     static constexpr uint8_t kNotInSong = 0xff;
     RowEvent e;
     uint8_t round;    // Transport::songRound when it landed
-    uint8_t wasSel;   // CardLand, CardLift: the lane the card before was played with
+    uint8_t wasSel;   // CardLand, CardLift: the lane the card before was played with; MuteSet: 1, the mute before was the song's
     uint16_t was;     // MuteSet: the lane's mute; CardLand, CardLift: the card on that place of the table (kNoCard: none); the others: 0
+    uint32_t landed;  // Transport::landed with this one counted: which gesture of UNDO's it is in. 0: in none (a chord, FILL)
 };
 // The song the hand makes by playing (design 13.1): PLAY with REC on over an empty song page. The Grounds loop and change as they do without a song,
 // and each one played is a slot, as many times over as it went round; the last is the one playing, this time round counted. It is not in the
@@ -135,6 +136,7 @@ struct Transport {
     volatile uint16_t cardRefused = 0;   // the last card that landed and had nothing to change (CardTable::land): the panel says so
     volatile uint32_t cardRefusals = 0;  // how many have been: the panel speaks when it moves
     KitSwapLog kit;    // a kit swap on the bar (app/KitSwap.h): the main loop stages and posts, the sequencer lands
+    SongKitLog songKit;   // the kit the song plays on (app/KitSwap.h, songKitLand)
     // Counted when a change the player made lands and writes the project (a mute, a card, a kit): UNDO (app/Undo.h) looks for what it changed.
     volatile uint32_t landed = 0;
     // The song row's mutes: a bit per lane the song decides now (songMutes) and what it says (songMuted). Never written to Sound::mute, which

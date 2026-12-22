@@ -69,7 +69,19 @@ public:
     void dropRedos() { while (n_ > done_) dropNewest(); }
     const Tag& undoTagAt(int i) const { return rec(i).tag; }   // 0: the oldest
     Tag& undoTagAt(int i) { return rec(i).tag; }
-    // `as` (same, take): what [from, to), all of one part, is to be taken for: a value that someone holds away from where it belongs. Null: what it is.
+    // Whether gesture i changed something, and only runs for which fn(from, to).
+    template <class Fn>
+    bool within(int i, Fn&& fn) const {
+        const Rec& r = rec(i);
+        size_t p = r.at;
+        for (int k = 0; k < r.runs; ++k) {
+            const Head h = head(p);
+            if (!fn(h.at, h.at + h.n)) return false;
+            p = after(p, h);
+        }
+        return r.runs > 0;
+    }
+    // `as` (same, absorb, take): what [from, to), all of one part, is to be taken for: a value that someone holds away from where it belongs. Null: what it is.
     bool same(size_t from, size_t to, const uint8_t* as = nullptr) const {
         while (from < to) {
             size_t n = to - from;
@@ -80,10 +92,10 @@ public:
         return true;
     }
     // [from, to) as it is now, as if it had always been so: no gesture has it.
-    void absorb(size_t from, size_t to) {
+    void absorb(size_t from, size_t to, const uint8_t* as = nullptr) {
         for (size_t i = from; i < to;) {
             size_t n = to - i;
-            const uint8_t* b = bytes(i, n);
+            const uint8_t* b = as ? as : bytes(i, n);
             memcpy(shadow_ + i, b, n);
             i += n;
         }

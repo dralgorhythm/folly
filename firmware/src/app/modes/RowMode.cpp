@@ -1,11 +1,19 @@
 #include "app/modes/RowMode.h"
 
+#include "app/KitSwap.h"
 #include "app/Panel.h"
 #include "app/Round.h"
 #include "app/Row.h"
 #include "app/Starters.h"
 
 namespace app {
+
+// The KIT knob's list: the player's own sounds, then the factory kits as they are listed
+static uint8_t slotKitAt(int i) { return i > 0 ? (uint8_t)(kFactoryKits[i - 1].id + 1) : 0; }
+static int slotKitIndex(uint8_t kit) {
+    for (int i = 0; i < kFactoryKitCount; ++i) if (slotKitAt(i + 1) == kit) return i + 1;
+    return 0;
+}
 
 int RowMode::cursor() const {
     const int n = p_.project().rowLen;
@@ -17,7 +25,8 @@ void RowMode::bindings(Bind b[8]) const {   // count-ok: ModeController's eight 
     setBind(b, 1, SlotTimes);
     setBind(b, 2, RowLoop);
     setBind(b, 3, StarterPick);
-    setBind(b, 5, GroundBars);   // (4 is RAMP's: design 13.1)
+    setBind(b, 4, SlotKit);
+    setBind(b, 5, GroundBars);
     setBind(b, 6, GroundPace);
     setBind(b, 7, RoundPick);
 }
@@ -36,6 +45,13 @@ bool RowMode::describe(const Bind& bd, int, Cell& c) const {
             c.label.add("TIMES");
             if (none) { c.value.add("-"); c.dis = true; c.why = Toast::NoSlotYet; }
             else c.value.ch('x').num(s.times);
+            return true;
+        case SlotKit:
+            c.label.add("KIT");
+            if (none) { c.value.add("-"); c.dis = true; c.why = Toast::NoSlotYet; }
+            else if (const char* k = slotKitName(s.kit)) c.value.add(k);
+            else if (s.kit) c.value.ch('?').num(s.kit - 1);
+            else c.value.add("YOURS");
             return true;
         case RowLoop: c.label.add("LOOP"); c.value.add(pj.rowLoop ? "ON" : "OFF"); return true;
         case RoundPick: c.label.add("ROUND"); c.value.num(round_); return true;
@@ -79,10 +95,11 @@ bool RowMode::apply(const Bind& bd, int d) {
         round_ = (uint8_t)clampi(round_ + d, kRoundNumber.lo, kRoundNumber.hi);
         return true;
     }
-    if (!pj.rowLen && bd.id != RowLoop) return bd.id == SlotGround || bd.id == SlotTimes;   // (greyed: Ui has said why)
+    if (!pj.rowLen && bd.id != RowLoop) return bd.id == SlotGround || bd.id == SlotTimes || bd.id == SlotKit;   // (greyed: Ui has said why)
     switch (bd.id) {   // (one byte each: the sequencer reads whichever value is there at the wrap)
         case SlotGround: s.ground = (uint8_t)clampi(s.ground + d, 0, kGrounds - 1); break;
         case SlotTimes: s.times = (uint8_t)clampi(s.times + d, lim::kRowTimes.lo, lim::kRowTimes.hi); break;
+        case SlotKit: s.kit = slotKitAt(clampi(slotKitIndex(s.kit) + signOf(d), 0, kFactoryKitCount)); break;
         case RowLoop: pj.rowLoop = d > 0 ? 1 : 0; break;
         default: return false;
     }
@@ -96,6 +113,7 @@ bool RowMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
         case SlotGround: value = s.ground; lo = 0; hi = kGrounds - 1; return true;
         case SlotTimes: value = s.times; lo = lim::kRowTimes.lo; hi = lim::kRowTimes.hi; return true;
+        case SlotKit: value = slotKitIndex(s.kit); lo = 0; hi = kFactoryKitCount; return true;
         case RowLoop: value = pj.rowLoop; lo = 0; hi = 1; return true;
         case RoundPick: value = round_; lo = kRoundNumber.lo; hi = kRoundNumber.hi; return true;
         case StarterPick: value = starter_; lo = 0; hi = kStarterCount - 1; return true;
@@ -106,12 +124,12 @@ bool RowMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
 }
 
 // A slot goes in at `at`, under a hold: the sequencer's cursor reads the row at its step lines.
-bool RowMode::insert(int at, int ground, int times) {
+bool RowMode::insert(int at, const RowSlot& as) {
     Project& pj = p_.project();
     const AudioHold hold(p_.engine());
-    if (!rowSlotInsert(pj, at, ground)) return false;
+    if (!rowSlotInsert(pj, at, as.ground)) return false;
     if (pj.moves.n) p_.undoing().wide();   // (the later slots' knob moves were numbered again)
-    pj.row[at].times = (uint8_t)times;
+    pj.row[at] = as;
     if (pj.rowLen == 1) p_.exportSession().setSong(kRowSong);   // the first slot: EXPORT makes the song now (design 13.1)
     return true;
 }
@@ -120,7 +138,7 @@ void RowMode::writeGround(int ground) {
     Project& pj = p_.project();
     ground = clampi(ground, 0, kGrounds - 1);
     if (cursor_ >= pj.rowLen) {   // past the end (or an empty row): typing adds a slot
-        if (!insert(pj.rowLen, ground, 1)) { p_.say(Toast::RowFull); return; }
+        if (!insert(pj.rowLen, RowSlot{(uint8_t)ground, 1, 0, 0})) { p_.say(Toast::RowFull); return; }
         cursor_ = pj.rowLen;
     } else {
         pj.row[cursor_].ground = (uint8_t)ground;
@@ -186,7 +204,7 @@ bool RowMode::key(Key k) {
             return true;
         case Key::Ok:   // a copy of the slot, after it; an empty row starts with the Ground on show. SHIFT: deal the Starter
             if (p_.ps.shift) { deal(); return true; }
-            if (!insert(n ? at + 1 : 0, n ? pj.row[at].ground : p_.transport().pat, n ? pj.row[at].times : 1)) { p_.say(Toast::RowFull); return true; }
+            if (!insert(n ? at + 1 : 0, n ? RowSlot(pj.row[at]) : RowSlot{(uint8_t)p_.transport().pat, 1, 0, 0})) { p_.say(Toast::RowFull); return true; }
             cursor_ = (uint8_t)(n ? at + 1 : 0);
             p_.say(Toast::SlotAdded, cursor_ + 1);
             return true;

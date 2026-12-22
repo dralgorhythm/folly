@@ -87,17 +87,12 @@ class SongKnobs {
             groundOver(over);
             for (int i = 0; i < log_.n; ++i) { log_.k[i].from = log_.k[i].to; log_.k[i].hand = 0; }   // (what the slot before set stays)
         }
-        const int ground = pj_.row[slot].ground, first = movesFrom(l, slot);
-        if (fresh)   // the last move of each knob in the slots before, the nearest first
-            for (int i = first - 1; i >= 0; --i) {
-                const SongKnob k = knobOf(l.v[i]);
-                if (i + 1 < first && l.v[i + 1].slot == l.v[i].slot && knobOf(l.v[i + 1]) == k) continue;
-                if (ofGround(k.kind) || named(k)) continue;
-                if (HeldKnob* h = hold(k, ground, over)) { h->from = h->to = l.v[i].value; h->moves = 1; }
-            }
-        for (int i = first; i < l.n && l.v[i].slot == slot; ++i)
-            if (i == first || !(knobOf(l.v[i - 1]) == knobOf(l.v[i]))) hold(knobOf(l.v[i]), ground, over);
+        takeUp(slot, fresh, over);
     }
+    // The slot's kit comes, or the player's own again: what the lanes and the effects had goes home to the sounds that go (`kitGoes`), and the new ones are
+    // as the slots of that kit have set them by now (`replay`).
+    DBOY_COLD void kitGoes(Overlay& over) { letGo(Part::Kit, over); }
+    DBOY_COLD void replay(int slot, Overlay& over) { if (pj_.moves.n) takeUp(slot, true, over); }
     // A step line, `step` steps into slot `slot`: where each knob goes over it. What a step reads (an engine's own knob, a world's, ENERGY) is set
     // for it now, if it is not there yet; the rest follows in the next blocks (glide), a few at a time, as every lane set in one block is a lane
     // worked out again in it.
@@ -137,10 +132,10 @@ class SongKnobs {
     static constexpr int kInBlock = 2;                            // knobs moved in one block
     static constexpr int kRound = cap::kSongKnobs / kInBlock;     // blocks until each has had its turn
     // The Ground changes: what was its goes home.
-    void groundOver(Overlay& over) { letGo(false, over); }
+    void groundOver(Overlay& over) { letGo(Part::Ground, over); }
     // The song stops: everything home.
     void leave(Overlay& over) {
-        letGo(true, over);
+        letGo(Part::All, over);
         busy_ = false;
     }
     // A kit landed: the sounds' and the effects' values are the kit's now.
@@ -250,8 +245,25 @@ class SongKnobs {
         log_.moved = (uint8_t)(log_.moved + 1);
         return Set::Moved;
     }
-    DBOY_COLD void letGo(bool all, Overlay& over) {
-        for (int i = 0; i < log_.n; ++i) if (all || ofGround(log_.k[i].knob.kind)) { goHome(log_.k[i], over); drop(i--); }
+    // The slot's knobs are held, and with `before` the last move of each knob in the slots before it that have its kit, the nearest first.
+    DBOY_COLD void takeUp(int slot, bool before, Overlay& over) {
+        const MoveList& l = pj_.moves;
+        const int ground = pj_.row[slot].ground, first = movesFrom(l, slot);
+        int from = slot;
+        while (before && from && pj_.row[from - 1].kit == pj_.row[slot].kit) --from;
+        for (int i = first - 1; i >= 0 && l.v[i].slot >= from; --i) {
+            const SongKnob k = knobOf(l.v[i]);
+            if (i + 1 < first && l.v[i + 1].slot == l.v[i].slot && knobOf(l.v[i + 1]) == k) continue;
+            if (ofGround(k.kind) || named(k)) continue;
+            if (HeldKnob* h = hold(k, ground, over)) { h->from = h->to = l.v[i].value; h->moves = 1; }
+        }
+        for (int i = first; i < l.n && l.v[i].slot == slot; ++i)
+            if (i == first || !(knobOf(l.v[i - 1]) == knobOf(l.v[i]))) hold(knobOf(l.v[i]), ground, over);
+    }
+    enum class Part : uint8_t { Ground, Kit, All };
+    DBOY_COLD void letGo(Part part, Overlay& over) {
+        for (int i = 0; i < log_.n; ++i)
+            if (part == Part::All || ofGround(log_.k[i].knob.kind) == (part == Part::Ground)) { goHome(log_.k[i], over); drop(i--); }
     }
     void goHome(HeldKnob& h, Overlay& over) {
         void* at = heldAt(pj_, h);
