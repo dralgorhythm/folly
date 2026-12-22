@@ -39,6 +39,7 @@ constexpr SetDef kSets[] = {
 constexpr int kSetCount = sizeof kSets / sizeof kSets[0];
 static_assert(kSetCount == kPlate + 1, "a ratio table per Set");
 
+constexpr float kRoundFrom = 0.06f;                          // of the rate: a triangle over this gives way to a sine
 constexpr int kBands = 2;                                   // LO and HI
 
 struct BandPatch {
@@ -232,6 +233,16 @@ void cluster(Voice& v, const Patch& P, float noise, float* buf, int m) {
         reach[i] = !edges ? 0u : inc[i] < (1u << 30) ? inc[i] << 2 : ~0u;
     }
     static_assert(N % 2 == 0, "the ring takes the oscillators in pairs");
+    // A triangle played high gives way to a sine as its harmonics near half the rate, and a ringing pair fades as its sum does: past it they
+    // come back as low tones, and the bands of a bowl or a bell, which stand low, let little else through.
+    float round[N] = {}, pair[N] = {};
+    bool high = false;
+    for (int i = 0; W == kTriangle && i < N; ++i) {
+        const float f = (float)inc[i] * (1.0f / 4294967296.0f);
+        round[i] = lean::fclamp((f - kRoundFrom) * 20.0f, 0.0f, 1.0f);
+        pair[i] = lean::fclamp(5.0f - 10.0f * (f + (float)inc[i ^ 1] * (1.0f / 4294967296.0f)), 0.0f, 1.0f);
+        high |= round[i] > 0.0f;
+    }
     constexpr float invN = 1.0f / (float)N, invPairs = 2.0f / (float)N;
     const float ring = P.ring;
     const bool hpOn = P.hpOn;
@@ -268,8 +279,17 @@ void cluster(Voice& v, const Patch& P, float noise, float* buf, int m) {
             rx = 1.0f - 2.0f * invPairs * (float)ringHi - invPairs * ringSoft;
         } else {
             float o[N], sum = 0.0f, prod = 0.0f;
-            for (int i = 0; i < N; ++i) { o[i] = osc(ph[i], W); sum += o[i]; }
-            for (int i = 0; i + 1 < N; i += 2) prod += o[i] * o[i + 1];
+            if (!high) {
+                for (int i = 0; i < N; ++i) { o[i] = osc(ph[i], W); sum += o[i]; }
+                for (int i = 0; i + 1 < N; i += 2) prod += o[i] * o[i + 1];
+            } else {
+                for (int i = 0; i < N; ++i) {   // toward the sine of the triangle's own first harmonic
+                    const float t = osc(ph[i], W), t2 = t * t;
+                    o[i] = t + round[i] * t * (0.2733f - t2 * (0.5236f - t2 * 0.0645f));
+                    sum += o[i];
+                }
+                for (int i = 0; i + 1 < N; i += 2) prod += pair[i] * o[i] * o[i + 1];
+            }
             x = sum * invN;
             rx = prod * invPairs;
         }
@@ -348,7 +368,9 @@ float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     // two squares: their edges are looked for on every sample, and four samples a cycle are near one
     const float edges = P.wave == kSquare && P.n == 2 ? 0.24f + 0.35f * fminf(4.0f * P.baseHz * P.invSr, 1.0f) : 0.0f;
-    return 0.27f + (P.wave == kTriangle ? 0.135f : 0.107f) * (float)P.n + (P.hpOn ? 0.09f : 0.0f) + edges;
+    // triangles whose top one is high enough to be rounded (cluster)
+    const float round = P.wave == kTriangle && P.baseHz * lean::fastExp2(P.lr[P.n - 1] * P.spread) * P.invSr > kRoundFrom ? 0.1f * (float)P.n : 0.0f;
+    return 0.27f + (P.wave == kTriangle ? 0.135f : 0.107f) * (float)P.n + (P.hpOn ? 0.09f : 0.0f) + edges + round;
 }
 
 // Rung 0: drop the high-pass (the bands still shape the cluster).
