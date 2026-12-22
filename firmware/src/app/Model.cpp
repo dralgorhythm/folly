@@ -386,6 +386,7 @@ void sanitize(Ground& g) {
         clampTo(w.quantize, lim::kQuantize.lo, lim::kQuantize.hi);
         clampTo(w.cycle, 0, cap::kGroundBars);
         if (w.grid >= kQGrids) w.grid = QG_16;
+        clampTo(w.shyMischief, 0, 1);
         memset(w.pad, 0, sizeof(w.pad));
     }
     for (WorldSetup& w : g.worlds) if (w.hear >= cap::kLanes) w.hear = kHearNone;   // (a lane the slot plays itself stays: it hears that lane's own steps, as while it was made)

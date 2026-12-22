@@ -556,6 +556,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
             for (uint8_t k : w.knobs) r.u8(k);
             r.u8(w.mischief); r.u8(w.quantize); r.u8(w.cycle); r.u8(w.hear); r.u8(w.grid);
             r.u32(w.seed);
+            r.u8(w.shyMischief);   // (appended: an older song's Worlds keep the MISCHIEF they had)
         });
     int steps = 0;
     for (int i = 0; i < cap::kGroundSteps; ++i) steps += memcmp(&g.steps[i], &z.steps[i], sizeof(StepCore)) != 0;
@@ -635,6 +636,7 @@ void getGround(Cur& c, Project& pj) {
             w.mischief = (uint8_t)r.u8(w.mischief); w.quantize = (uint8_t)r.u8(w.quantize); w.cycle = (uint8_t)r.u8(w.cycle);
             w.hear = (uint8_t)r.u8(w.hear); w.grid = (uint8_t)r.u8(w.grid);
             w.seed = r.u32(w.seed);
+            w.shyMischief = r.u8(1) != 0 && w.type != core::kNoUnit;
         }
         r.skip();
     }
