@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "app/FxParams.h"
+#include "app/Model.h"
 #include "app/Params.h"
 #include "app/Roles.h"
 #include "app/WaveLib.h"
@@ -69,9 +70,12 @@ struct PresetRecord {
     uint8_t amp[kFxParams], delay[kFxParams], reverb[kFxParams], chorus[kFxParams];
 };
 enum : uint8_t { PM_DELAY = 1, PM_REVERB = 2, PM_CHORUS = 4, PM_AMP = 8, PM_ALL = 15,
-                 PM_LEVEL = 16 };   // version 2 only: the preset's COLOUR LEVEL is its loudness match (a factory preset's trim to its role's
+                 PM_LEVEL = 16,
+                 PM_MATCHED = 32 };   // version 2 only: the preset's COLOUR LEVEL is its loudness match (a factory preset's trim to its role's
                                     // target, design 16.8 E4): loading makes it the sound's trim. LEVEL and PAN are always the lane's
 
+// PM_MATCHED is the file's alone (never in a record): its DRIVE and BITS are today's. One without it that uses either is older, and parsing keeps
+// its sound (engines/ColourParams.h). Written only where it matters, so every other file stays as it was.
 enum class PresetParse : uint8_t { Ok, Size, Magic, Version, Crc, Field };
 
 // CRC-32 (zlib's), in steps: state = presetCrcUpdate(state, bytes...) from 0xFFFFFFFF, the CRC is the complement.
@@ -192,6 +196,17 @@ constexpr int kPresetOffName = 16, kPresetOffSends = 40, kPresetOffFx = 44, kPre
 constexpr int kPresetOffValues = kPresetOffColour + 2 * cap::kColourParams;
 static_assert(kPresetOffValues + 2 * cap::kSoundParams + 4 == kPresetSize, "the version 2 layout fills its 256 bytes");
 
+// A file from before DRIVE was level-matched and BITS began at 10 bits, made to sound as it did (engines/ColourParams.h).
+inline void presetFromOld(PresetRecord& r) {
+    namespace col = engines::colour;
+    if (const int t = col::driveTrim(r.colour[col::DRIVE])) {
+        const int was = r.mask & PM_LEVEL ? r.colour[col::LEVEL] : 0;
+        r.colour[col::LEVEL] = (int16_t)(was + t < lim::kTrim.hi ? was + t : lim::kTrim.hi);
+        r.mask |= PM_LEVEL;
+    }
+    r.colour[col::BITS] = col::bitsFromOld(r.colour[col::BITS]);
+}
+
 inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) {
     if (n != (size_t)kPresetSize) return PresetParse::Size;
     if (presetCrc(d, kPresetSize - 4) != presetRd32(d + kPresetSize - 4)) return PresetParse::Crc;
@@ -219,11 +234,16 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
         memcpy(r.sample, d + kPresetOffValues + 2 * nv, (size_t)room);   // (r is zeroed and one longer: it ends)
         for (const char* c = r.sample; *c; ++c) if (*c < 0x20) return PresetParse::Field;   // (a signed char: past ASCII is refused too)
     }
+    core::ParamDef trim = cd[engines::colour::LEVEL];   // LEVEL as a trim (PM_LEVEL) goes higher than the fader
+    trim.hi = (int16_t)lim::kTrim.hi;
     for (int i = 0; i < colours && i < cap::kColourParams; ++i)
-        r.colour[i] = i < nc ? clampDef((int16_t)presetRd16(d + kPresetOffColour + 2 * i), cd[i]) : cd[i].def;
+        r.colour[i] = i < nc ? clampDef((int16_t)presetRd16(d + kPresetOffColour + 2 * i), i == engines::colour::LEVEL ? trim : cd[i]) : cd[i].def;
     for (int i = 0; i < kPresetSends; ++i) r.send[i] = d[kPresetOffSends + i] > 127 ? 127 : d[kPresetOffSends + i];
     r.mask = d[kPresetOffSends + kPresetSends];
-    if (r.mask & ~(PM_ALL | PM_LEVEL)) return PresetParse::Field;
+    if (r.mask & ~(PM_ALL | PM_LEVEL | PM_MATCHED)) return PresetParse::Field;
+    if (!(r.mask & PM_LEVEL)) r.colour[engines::colour::LEVEL] = clampDef(r.colour[engines::colour::LEVEL], cd[engines::colour::LEVEL]);
+    if (!(r.mask & PM_MATCHED)) presetFromOld(r);
+    r.mask &= (uint8_t)~PM_MATCHED;
     presetFxIn(d + kPresetOffFx, r);
     presetBanksOf(r);
     out = r;
@@ -254,7 +274,8 @@ inline void encodePresetFile(const PresetRecord& r, uint8_t out[kPresetSize]) {
     out[13] = (uint8_t)(colours < cap::kColourParams ? colours : cap::kColourParams);
     memcpy(out + kPresetOffName, r.name, kPresetNameMax + 2);
     memcpy(out + kPresetOffSends, r.send, kPresetSends);
-    out[kPresetOffSends + kPresetSends] = r.mask;
+    const bool matched = r.colour[engines::colour::DRIVE] > 0 || r.colour[engines::colour::BITS] > 0;
+    out[kPresetOffSends + kPresetSends] = (uint8_t)(r.mask | (matched ? PM_MATCHED : 0));
     memcpy(out + kPresetOffFx, r.amp, kFxParams);
     memcpy(out + kPresetOffFx + kFxParams, r.delay, kFxParams);
     memcpy(out + kPresetOffFx + 2 * kFxParams, r.reverb, kFxParams);

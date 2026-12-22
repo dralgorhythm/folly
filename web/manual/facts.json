@@ -320,6 +320,8 @@
   "amps": 2,
   "song slots": 30,
   "starters": 12,
-  "hand": 10
+  "hand": 10,
+  "own cards": 8,
+  "card moves": 6
 }
 }

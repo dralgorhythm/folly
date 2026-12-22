@@ -53,20 +53,11 @@ struct SessionState {
 };
 static SessionState* gS = nullptr;
 
-// K2 (#183): the v10 project through the card. CRC-32 of the NMPJ bytes writeProject makes, before saving and after loading.
+// K2 (#183): the v10 project through the card. CRC-32 of the NMPJ bytes encodeProject makes, before saving and after loading.
 struct NmpjCheck { int did = 0; bool ok = false, fellBack = false; int missing = 0, reset = 0; uint32_t bytes = 0, crc = 0, expect = 0; };   // did: 1 save, 2 load
 static NmpjCheck* gNmpj = nullptr;
 constexpr int kK2Slot = app::kCardSlots - 1;   // the last card slot (PROJ30): K2 writes here
-struct CrcSink : app::ByteSink {
-    uint32_t crc = 0, bytes = 0;
-    bool write(const void* d, size_t n) override { crc = app::crc32(d, n, crc); bytes += (uint32_t)n; return true; }
-};
-static uint32_t projectCrc(const app::Project& pj, uint32_t* bytes = nullptr) {
-    CrcSink c;
-    app::writeProject(pj, c, samples);
-    if (bytes) *bytes = c.bytes;
-    return c.crc;
-}
+static uint32_t projectCrc(const app::Project& pj, uint32_t* bytes = nullptr) { return board::card.songCrc(pj, *samples, bytes); }
 // the stress scene's effect variants (board/Session.h SessionFx)
 static void sessionFx(app::Project& pj, uint8_t fx) {
     const bool full = fx == board::FxFull || fx == board::FxFullLite;

@@ -27,15 +27,14 @@ class ByteSource {
 
 uint32_t crc32(const void* data, size_t len, uint32_t crc = 0);
 // The project file (NMPJ, below) with the registries (engines::paramsOf). DBPJ, the file before the type flip, has no importer.
-// `lib`: the samples the project's numbers refer to (their names go into the file); null writes none.
-bool writeProject(const Project& pj, ByteSink& out, const SampleLib* lib = nullptr);
-// The same bytes into memory, encoded once: for a song that is kept while it plays (Card::beginKeep). Their count; 0 if `room` does not hold them.
+// The file's bytes into `out`, and their count; 0 if `room` does not hold them (nothing is written past it). `lib`: the samples the project's
+// numbers refer to (their names go into the file); null writes none.
 uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, const SampleLib* lib = nullptr);
 void projectFileInit();   // takes the memory a save compares against: at start-up on the board, whose heap is sealed after it (else at the first save)
 // Reads into `scratch` and only copies it to `out` when the file is good. `missing`: the samples the file names that `lib` lacks.
 bool readProject(ByteSource& in, Project& scratch, Project& out, const SampleLib* lib = nullptr, int* missing = nullptr);
-// A kit file (v10::writeKit below) with the registries; readKit reads through `scratch`.
-bool writeKit(const Kit& k, ByteSink& out, const SampleLib* lib = nullptr);
+// A kit file (v10::encodeKit below) with the registries; readKit reads through `scratch`.
+uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, const SampleLib* lib = nullptr);
 bool readKit(ByteSource& in, Project& scratch, Kit& out, const SampleLib* lib = nullptr, int* missing = nullptr);
 // Clamp every field into its range, with the registries.
 void sanitize(Project& pj);
@@ -82,7 +81,6 @@ constexpr int kFileHeaderBytes = 36;
 
 // `paramsOf`: the registries (engines and COLOUR). A sound's values are written up to its engine's count, so a later firmware that appends a
 // parameter gives it its default; an engine this build lacks keeps every value. `lib`: the samples' lasting names go into SMPL (null: none).
-bool writeProject(const Project& pj, ByteSink& out, ParamsOf paramsOf, const SampleLib* lib = nullptr);
 uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, ParamsOf paramsOf, const SampleLib* lib = nullptr);
 // Reads into `scratch` and copies it to `out` only when the whole file is good (magic, version, frame, size, CRC). Missing sections and fields
 // take makeProject's defaults; everything is then sanitized. `lib`: the samples on this card, looked up by SMPL's names and renumbered;
@@ -90,7 +88,7 @@ uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, ParamsOf 
 bool readProject(ByteSource& in, Project& scratch, Project& out, ParamsOf paramsOf, const SampleLib* lib = nullptr, int* missing = nullptr);
 // A kit file (app/Kit.h, C07 #335): the same frame with META (the kit's name, nothing else), KIT, FX and SMPL (its sampler sounds'
 // samples), and no Ground. Any project file reads as a kit: its sounds and effects. readKit reads through `scratch` as readProject does.
-bool writeKit(const Kit& k, ByteSink& out, ParamsOf paramsOf, const SampleLib* lib = nullptr);
+uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, ParamsOf paramsOf, const SampleLib* lib = nullptr);
 bool readKit(ByteSource& in, Project& scratch, Kit& out, ParamsOf paramsOf, const SampleLib* lib = nullptr, int* missing = nullptr);
 bool readHeader(ByteSource& in, FileHeader& h);   // the 36 header bytes, checked (magic, version, size)
 void headerInfo(const FileHeader& h, SlotInfo& out);
