@@ -21,10 +21,10 @@ void rainGarden(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // DRUM
 void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane);     // STRING
 void snowPorch(Canvas& cv, const HitFaceIn& in, uint32_t lane);    // METAL
 void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // MODAL
-void observatory(Canvas& cv, const HitFaceIn& in, uint32_t lane);  // FM
+void aquarium(Canvas& cv, const HitFaceIn& in, uint32_t lane);  // FM
 void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane);    // GRAIN
-void saltFlat(Canvas& cv, const HitFaceIn& in, uint32_t lane);     // the sampler's SAMPLE; `in.v` is the page's knobs
-void saltFlatFilter(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // its FILTER
+void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane);     // the sampler's SAMPLE; `in.v` is the page's knobs
+void beachWave(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // its FILTER
 }
 
 }  // namespace gfx
