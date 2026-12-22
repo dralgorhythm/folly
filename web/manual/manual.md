@@ -238,6 +238,8 @@ The scales are {{list:SCALE}}.
 
 {{key:SOUNDS}} is one long shelf. On a synth lane it holds sounds, on a sampler lane it holds samples.
 
+It opens on sounds for the job the lane does: basses on a bass lane, kicks on a kick lane, from every engine. Turn {{knob:SOUNDS/ROLE}} to `ALL` for the whole shelf. Scroll and stop, and the sound plays, even while the song runs. Your lane keeps its own sound until you press {{key:OK}}.
+
 {{knobs:SOUNDS}}
 
 {{key:OK}} loads the sound and takes you back to where you were. {{key:UNDO}} brings the old one back.
@@ -386,10 +388,11 @@ There are two effects that every lane can share, A and B. A starts as a delay an
 {{knobs:FX/SLOTS SEND A}}
 {{knobs:FX/SLOTS SEND B}}
 {{knobs:FX/SLOTS INSERT}}
+{{knobs:FX/SLOTS DUCK}}
 {{knobs:FX/SLOTS MIX}}
 {{knobs:FX/SLOTS COMP}}
 
-`INSERT` is an amp for one lane. Up to {{word:amps}} lanes can have one at a time.
+`INSERT` is an amp for one lane. Up to {{word:amps}} lanes can have one at a time. `DUCK` pushes a lane down each time the kick plays, so the kick has room: tap a lane's key to pick it, then turn `DUCK`.
 
 ### The delays
 {{models:DELAY}}

@@ -246,6 +246,7 @@ inline constexpr ParamRow kParamRows[] = {
     R(unit::FxPunch, 3, FX_PUNCH, kPunchWidth, "PUNCH.WIDTH"),
     RS(unit::FxSlot, 0, FX_SLOTS, 0, "SLOTS.A"),
     RS(unit::FxSlot, 1, FX_SLOTS, 1, "SLOTS.B"),
+    RS(unit::FxComp, 10, FX_COMP, kFxDuckSource, "COMP.DUCK_SOURCE"),   // B16: the lane whose hits pump the others
 };
 #undef R
 #undef RS
@@ -265,7 +266,7 @@ constexpr bool paramRowsUnique() {
 constexpr bool paramRowsInRange() {
     for (int i = 0; i < kParamRowCount; ++i) {
         const ParamRow& r = kParamRows[i];
-        if (!paramUnit(r.id.unit) || r.slot >= (unitIsFx(r.id.unit) ? kFxValues : kParamsPerPage)) return false;
+        if (!paramUnit(r.id.unit) || r.slot >= (unitIsFx(r.id.unit) ? kCompValues : kParamsPerPage)) return false;
         if (unitIsFx(r.id.unit) ? r.page >= FX_VIEWS : r.page >= PG_COUNT) return false;
         if (!r.name || !r.name[0]) return false;
         for (const char* c = r.name; *c; ++c) if (*c == ' ' || *c == '\t') return false;   // one token in the committed list

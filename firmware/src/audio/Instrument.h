@@ -324,7 +324,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // test, an export) goes in 32-frame pieces, so every target runs the blocks the board runs (was 128: 7.5 KB of AXI the board never used).
     static constexpr int kFxFrames = 32;
     fx::FxSection fx_;
-    int duckSource_ = 0;            // DUCK's source sound (X10b's DUCK row makes it a setting; lane 1, the kick, until then)
+    int duckSource_ = 0;            // DUCK's source sound: the project's SOURCE, as of the last syncParts()
     float partL_[app::kSounds][kFxFrames], partR_[app::kSounds][kFxFrames];
     float* outL_[app::kSounds] = {};
     float* outR_[app::kSounds] = {};
@@ -361,14 +361,16 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     bool autoDegrade_ = true;
     LevelTrace trace_;
 
-    // a preset preview: three notes on the part with the preset's patch
+    // a preset preview: three notes with the preset's engine, values and COLOUR on a lane of its own (EngineLanes::kPreview), heard through the
+    // part's fader and effects. The part keeps its engine, its patch and the notes it is playing.
     int16_t previewValues_[cap::kSoundParams] = {};
-    bool previewOwn_ = false;   // the preset is the lane's engine's: its notes play previewValues_ (else the lane's own sound)
-    int previewPart_ = -1;
-    int previewLane_ = -1;       // the lane of the last preview: it keeps the preset's trim while the notes ring
-    int16_t previewTrim_ = 0;
+    int16_t previewColour_[cap::kColourParams] = {};
+    int16_t previewTrim_ = 0;   // its loudness match (Sound::trim)
+    uint32_t previewGen_ = 0;
+    int previewPart_ = -1;      // while its notes are held (-1: none)
+    int previewOut_ = 0;        // the part whose buffer it renders into, its tail too
+    void renderPreview(int from, int to);
     int16_t seenTrim_[app::kSounds] = {};
-    int16_t playedTrim(int p) const;
     float laneGain(int p, const int16_t* colour) const;   // LEVEL over the trim
     PreviewNote preview_[3];
     uint64_t clock_ = 0;

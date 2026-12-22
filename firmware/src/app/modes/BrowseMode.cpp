@@ -29,6 +29,29 @@ bool BrowseMode::listed(int id) const {
     return (e == core::kNoUnit || presetEngine(id) == e) && (cat_ == 0 || presetRole(id) == (int)soundRoleAt(cat_ - 1));
 }
 
+bool BrowseMode::any(int cat) const {
+    const UnitId e = engineFilter();
+    for (int k = 0; k < presetCount(); ++k) {
+        const int id = presetIdAt(k);
+        if ((e == core::kNoUnit || presetEngine(id) == e) && (cat == 0 || presetRole(id) == (int)soundRoleAt(cat - 1))) return true;
+    }
+    return false;
+}
+
+void BrowseMode::show(int id) {
+    if (!listed(id)) eng_ = cat_ = role_ = 0;
+    for (int i = 0, n = count(); i < n; ++i)
+        if (item(i) == id) { idx_ = i; return; }
+}
+
+void BrowseMode::emptyLine(Text& why, Text& todo) const {
+    if (alts_) { why.add("NO ALTERNATES FOR THIS LANE"); todo.add("TURN THE FIRST KNOB RIGHT"); return; }
+    if (!p_.isSamplerPart(p_.curSound())) { why.add("NO SOUNDS HERE"); return; }
+    if (!p_.samples().count) { why.add("NO SAMPLES ON CARD"); todo.add("PUT WAV FILES ON IT"); return; }
+    why.add("NO ").add(srole_ > 0 ? roleDesc((uint8_t)soundRoleAt(srole_ - 1)).name : "SAMPLES").add(" IN ").add(catName(cat_));
+    todo.add("TURN ROLE OR CATEGORY TO ALL");
+}
+
 bool BrowseMode::sampleListed(int i) const {
     const SampleItem& it = p_.samples().items[i];
     return (cat_ == 0 || it.cat == cat_) && (srole_ <= 0 || it.role == (uint8_t)soundRoleAt(srole_ - 1));
@@ -160,19 +183,23 @@ void BrowseMode::fix() {
 }
 
 // FILE opens where the sample knobs are: the folder of the lane's sample (or the one its folder knob went to), on that sample. A synth lane's list
-// opens on its own engine's presets, every role.
+// opens on every engine's sounds for the job the lane does (its ROLE), on the one it has when that is among them.
 void BrowseMode::open() {
     smp_ = p_.isSamplerPart(p_.curSound());
     cat_ = 0;
     idx_ = 0;
     eng_ = 0;
+    role_ = 0;
     srole_ = 0;
     kits_ = false;
     alts_ = false;
     if (!smp_) {
-        const UnitId own = p_.project().sounds[p_.curSound()].engine;
-        for (int i = 0; i < presetEngineCount(); ++i)
-            if (presetEngineAt(i) == own) eng_ = i + 1;
+        const int pi = p_.curSound(), on = p_.undoing().beside.loaded[pi];
+        const uint8_t lane = p_.project().sounds[pi].role, does = isSoundRole(lane) || on < 0 ? lane : (uint8_t)presetRole(on);
+        for (int c = 1; c < catCount(); ++c)
+            if ((uint8_t)soundRoleAt(c - 1) == does && any(c)) cat_ = role_ = c;
+        for (int i = 0, n = on < 0 ? 0 : count(); i < n; ++i)
+            if (item(i) == on) { idx_ = i; break; }
         return;
     }
     if (!p_.samples().count) return;
@@ -183,7 +210,10 @@ void BrowseMode::open() {
 
 void BrowseMode::catMove(int dir) {
     if (!p_.isSamplerPart(p_.curSound())) {
-        cat_ = clampi(cat_ + dir, 0, catCount() - 1);
+        int to = cat_ + dir;   // (a role this engine has no sound for is passed over)
+        while (to > 0 && to < catCount() && !any(to)) to += dir;
+        if (to < 0 || to >= catCount()) return;
+        cat_ = role_ = to;
         idx_ = 0;
         return;
     }
@@ -227,7 +257,7 @@ void BrowseMode::preview() {
 // OK: the preset on the part, or the sample on the lane; then back to where the player came from
 void BrowseMode::load() {
     const int it = item(idx_);
-    if (it < 0) return;
+    if (it < 0) { p_.say(p_.isSamplerPart(p_.curSound()) && !p_.samples().count ? Toast::NoSamplesOnCard : Toast::NoPresetsHere); return; }
     Project& pj = p_.project();
     if (p_.isSamplerPart(p_.curSound())) {
         const int li = p_.curLaneIndex();
@@ -275,6 +305,7 @@ void BrowseMode::setBank(int to) {
     if (alts_) { altOn_ = -1; idx_ = 0; if (!count()) p_.say(Toast::NoAlternates); return; }   // (no kit, a lane with no role, or a kit that names none)
     if (kits_) { idx_ = kitOn_ >= 0 && kitOn_ < count() ? kitOn_ : 0; return; }
     (smp ? srole_ : eng_) = to;   // (back from KITS: ALL)
+    if (!smp) cat_ = any(role_) ? role_ : 0;   // (an engine with no sound for the role shows all it has; the next one that has takes the role up again)
     idx_ = 0;
 }
 
@@ -313,8 +344,8 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
             c.label.add("TYPE"); c.value.add(p_.isSamplerPart(part) ? "SAMPLER" : "SYNTH");
             c.tag.add("SHIFT"); c.costTag = true;
             return true;
-        case Scroll: c.label.add("SCROLL"); c.value.num(idx_ + 1).ch('/').num(count()); return true;
-        case Scroll3: c.label.add("SCROLL x3"); c.value.num(idx_ + 1).ch('/').num(count()); return true;
+        case Scroll: c.label.add("SCROLL"); c.value.num(count() ? idx_ + 1 : 0).ch('/').num(count()); return true;
+        case Scroll3: c.label.add("SCROLL x3"); c.value.num(count() ? idx_ + 1 : 0).ch('/').num(count()); return true;
         case BrowseOk: c.label.add(GLYPH_OK); c.value.add("LOADS IT"); c.ro = true; return true;   // the keys that act here, as PROJECT's SD CARD line says its own
         case BrowsePreview: c.label.add("SCROLLING"); c.value.add("PLAYS IT"); c.ro = true; return true;
         default: return false;
