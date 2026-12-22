@@ -275,6 +275,60 @@ static void testSamplesLate() {
     }
 }
 
+// Chosen in the last slot of the song that plays (two times a Ground of two bars, 64 steps): it lands where that song ends, whenever in the slot it was
+// chosen; chosen again it comes on the bar line. Before the last slot it is the bar line, as ever.
+static void testLastSlot() {
+    const auto rig = [](Rig& r, bool loop) {
+        r.pj->row[0].times = 2;
+        rowSlotInsert(*r.pj, 1, 2);
+        r.pj->row[1].times = 2;
+        r.pj->rowLoop = loop;
+        r.tp.songPlaying = 1;
+        r.play(1);
+    };
+    for (const bool loop : {false, true})
+        for (const int at : {66, 81, 97, 111, 113, 126}) {   // count-ok: the slot is steps 64 to 127
+            Rig r;
+            rig(r, loop);
+            r.to(at);
+            ok(r.tp.playRow == 1, "(the last slot plays)");
+            r.load(3);
+            ok(has(r.toast(), at < 111 ? "NEW ONE AT SONG END" : "NEW ONE AT BAR"), "chosen at step " + std::to_string(at) + " it says when it comes: " + r.toast());
+            r.to(150);
+            ok(r.all(0, 128, kOld) && r.all(128, 150, kNew) && r.isNew() && r.tp.playing && r.tp.songPlaying, "chosen at step " + std::to_string(at) + " it follows the song's end, every step");
+        }
+    {
+        Rig r;
+        rig(r, false);
+        r.to(70); r.load(3); r.to(74); r.load(3);
+        ok(has(r.toast(), "NEW ONE AT BAR"), "chosen again it says it comes on the bar: " + r.toast());
+        r.to(100);
+        ok(r.all(64, 80, kOld) && r.all(80, 100, kNew) && r.isNew(), "and does");
+    }
+    {
+        Rig r;
+        rig(r, false);
+        r.to(40); r.load(3);
+        ok(has(r.toast(), "NEW ONE AT BAR"), "before the last slot it is the bar line: " + r.toast());
+        r.to(60);
+        ok(r.all(0, 48, kOld) && r.all(48, 60, kNew), "as ever");
+    }
+    {
+        Rig r;
+        rig(r, false);
+        r.sv.songSamplesIn = false;
+        r.to(120); r.load(3); r.to(140);
+        ok(r.tp.playing && r.all(0, 128, kOld) && r.all(128, 140, kNew), "chosen in the last bar with its samples not in, it comes all the same: the music does not stop");
+    }
+    {   // the old song's own changes go on to its last step
+        Rig r;
+        rig(r, false);
+        ok(rowEventAdd(*r.pj, 1, 60, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 0, kOld, 1}), "(it mutes its lane four steps before its end)");
+        r.to(70); r.load(3); r.to(140);
+        ok(r.all(64, 124, kOld) && !(r.sink.lanes[125] & 3u) && r.all(128, 140, kNew), "a change in the old song's last bar still lands");
+    }
+}
+
 static void testReadFails() {
     Rig r;
     r.sv.readFails = true;
@@ -339,10 +393,10 @@ static void testSecondThoughts() {
         third(r);
         r.play(); r.to(5); r.load(4); r.to(20);
         r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
-        r.to(24); r.load(3); r.to(40);
+        r.to(24); r.load(3); r.to(52);   // (the third song is one slot of 32 steps, from step 16: its end is step 48)
         ok(r.isNew() && r.tp.playing, "a song chosen while UNDO waits for the bar comes instead of it");
         r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
-        r.to(60);
+        r.to(70);
         ok(!strcmp(r.pj->name, "THIRD ONE"), "and UNDO then goes back to the one that played: " + r.toast());
     }
     for (int at = 0; at < 1200; at += 7) {   // whichever block around the bar line it is chosen in
@@ -414,6 +468,7 @@ int main() {
     testOnTheBar();
     testClockStays();
     testSamplesLate();
+    testLastSlot();
     testReadFails();
     testStopMeanwhile();
     printf("song change: %d checks, %d failed\n", checks, fails);
