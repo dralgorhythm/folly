@@ -65,6 +65,8 @@ test ends, the firmware writes the result to it (`soak ... error=0` = passed; an
 
 ### A board session in one card load (`NEMRUN.TXT`)
 
+Build the card with `-DDBOY_BOARD_SESSION=ON`: a normal build leaves the runner out (13 KB of flash) and ignores `NEMRUN.TXT`.
+
 A file `NEMRUN.TXT` at the card's root holding `K0` makes the build step through the run table in `board/Session.cpp` by itself:
 each run sets the clock (520/550) and the NVIC layout (`gPreemptBesideAudio`) through a restart (RTC backup registers), builds its
 scene (DEMO, or the §8.1 stress project `app::makeStressProject`), plays it with no one at the keys, and appends a block to
