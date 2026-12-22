@@ -11,6 +11,7 @@
 //     write <file.KIT>
 //     banks <BANKS.NPK>                              PRISM's card banks, for the presets that play one (kept from then on)
 //     level                                          a line per lane: `level <lane> <loudness LUFS> <peak dBFS>`, the lane alone, dry, playing its
+//                                                    (`place` instead: `place <lane> <bright> <length>`, the bytes of Place.h, on the same phrase)
 //                                                    role's phrase (kPhrases): what the ear gets in a song, not what one hit's peak says
 //     play <Starter card> <seconds> <break lane> <out.wav>   the Starter's Ground on this kit; the break lane, hit once a pass, joins half-way
 #include <math.h>
@@ -28,6 +29,7 @@
 
 #include "SaveTo.h"
 #include "Loudness.h"
+#include "Place.h"
 #include "PresetHost.h"
 #include "app/FxParams.h"
 #include "app/Kit.h"
@@ -190,7 +192,7 @@ const Phrase& phraseOf(const Sound& s) {
     return kPhrases[4];   // count-ok: PERC, for a sound with no role
 }
 
-bool levels(const Kit& k, const SampleLib& lib) {
+bool levels(const Kit& k, const SampleLib& lib, bool places) {
     static Project pj;
     for (int lane = 0; lane < cap::kLanes; ++lane) {
         if (k.sounds[lane].engine == core::kNoUnit) continue;
@@ -228,6 +230,11 @@ bool levels(const Kit& k, const SampleLib& lib) {
         refreshIdle(pj);
         std::vector<float> L, R;
         if (!render(pj, lib, (int)(15.0 * steps / kPhraseBpm * kRate), L, R, [](int) {})) return false;
+        if (places) {
+            const place::Place at = place::measure(L, R, kRate);
+            printf("place %d %d %d\n", lane, place::bright(at), place::length(at));
+            continue;
+        }
         double peak = 0;
         for (size_t i = 0; i < L.size(); ++i) peak = fmax(peak, fmax(fabs(L[i]), fabs(R[i])));
         printf("level %d %.2f %.2f\n", lane, loudness(L, R, kRate), 20 * log10(peak + 1e-12));
@@ -346,8 +353,8 @@ int main() {
             std::ifstream f(rest(), std::ios::binary);
             gBanks.b.assign((std::istreambuf_iterator<char>(f)), {});
             ok = !gBanks.b.empty();
-        } else if (op == "level") {
-            ok = levels(kit, lib->lib);
+        } else if (op == "level" || op == "place") {
+            ok = levels(kit, lib->lib, op == "place");
         } else if (op == "play") {
             double seconds = 0;
             ok = (bool)(in >> a >> seconds >> b) && b >= 0 && b < cap::kLanes && play(kit, lib->lib, a, seconds, b, rest());

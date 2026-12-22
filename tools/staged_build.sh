@@ -1,6 +1,6 @@
 #!/bin/sh
 # The firmware with every option that is OFF in firmware/CMakeLists.txt turned ON, built and linked once: code that waits for a board run is compiled by
-# no other check, and breaks unseen until its card is built. Nobody runs this image. A new option is in it by being declared.
+# no other check, and breaks unseen until its card is built. Nobody runs this image, but its packed code (DBOY_PACKED_CODE) is unpacked in an emulated core. A new option is in it by being declared.
 #   tools/staged_build.sh [build directory]      (the ARM compiler on PATH, ARM_GNU_ROOT as for the normal build)
 set -eu
 cd "$(dirname "$0")/.."
@@ -9,6 +9,7 @@ on=$(sed -nE 's/^option\((DBOY_[A-Z0-9_]+) .* OFF\).*/\1/p' firmware/CMakeLists.
 mkdir -p "$out"
 if cmake -S firmware -B "$out" $(printf -- '-D%s=ON ' $on) > "$out/log" 2>&1 && cmake --build "$out" -j"$(nproc)" >> "$out/log" 2>&1; then
     echo "staged options: all $(echo "$on" | wc -l) on, builds"
+    python3 tools/pack_code.py "$out/dboy_cathode.elf" --check
 else
     grep -E -A6 "error|undefined reference|overflowed|multiple definition" "$out/log" | head -60 || tail -40 "$out/log"
     echo "FAIL staged options: the firmware does not build with all of them on (tools/staged_build.sh): $(echo $on)"

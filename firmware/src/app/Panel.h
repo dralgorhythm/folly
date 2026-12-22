@@ -120,7 +120,7 @@ class Panel {
     static int fromLock(int key, int16_t v);
     int lockPos() const;                         // the open lock's step, as a pool position (-1: none, or not on the Ground now)
     // Why a lock did not go in at pool position `pos`: the step is full, or the Ground's pool is
-    static Toast lockRefusal(const Ground& g, int pos) { return findLocks(g, pos, nullptr) >= kLocksPerStep ? Toast::StepLocksFull : Toast::PatternLocksFull; }
+    static Toast lockRefusal(const Ground& g, int pos);
     bool lockHas(int key) const;                 // the open lock's step holds `key`
     int engineLocks(int pos, Lock* out) const;   // a step's engine-range locks as the cost model reads them (CATHODE's key is page*8+slot, as lockKey's)
     StepEx stepEx(int ln, int i) const;          // a step's chord, inversion, voicing and strum (LS_* locks)
@@ -155,8 +155,8 @@ class Panel {
     void say(const ToastMsg& m);
     void say(Toast t, int a = 0, int b = 0) { say(ToastMsg{t, a, b, nullptr}); }
     void say(Toast t, const char* name, int a = 0) { say(ToastMsg{t, a, 0, name}); }
-    Toast cardOr(Toast otherwise) { const Toast why = card_.cardProblem(); return why != Toast::None ? why : otherwise; }   // what is wrong with the card, if anything is
-    Toast cardFailure() { return cardOr(Toast::CardWriteFailed); }   // why a card write failed
+    Toast cardOr(Toast otherwise) { const Toast why = card_.cardProblem(); return why != kNoToast ? why : otherwise; }   // what is wrong with the card, if anything is
+    Toast cardFailure();   // why a card write failed
     void dirty() { ++rev_; }
     void syncLoaded() { for (int i = 0; i < kSounds; ++i) undo_.beside.loaded[i] = pj_.sounds[i].preset; }   // the BROWSE list's tags
 

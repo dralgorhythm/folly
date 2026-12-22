@@ -1,4 +1,5 @@
 #include "app/Ui.h"
+#include "app/Toasts.h"
 
 // MIDI DIN control (#400; the map is midi/ControlMap.h, the table for players docs/MIDI.md). A switcher or controller does what the panel's own
 // keys do, through the same paths: PC is a slot LOAD (stops what plays; one undo takes it back), CC69 picks a Ground (playing, it queues for the

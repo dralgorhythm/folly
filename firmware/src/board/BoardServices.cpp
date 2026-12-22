@@ -4,6 +4,7 @@
 
 #include "app/FactoryPhrases.h"
 #include "app/PresetFile.h"
+#include "app/Toasts.h"
 #include "audio/AudioEngine.h"
 #include "board/Card.h"
 #include "board/Device.h"

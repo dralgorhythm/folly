@@ -98,7 +98,7 @@ bool Leds::update(Ui& ui, float peakL, float peakR) {
     // left: the master peak, quick up, slower down; right: the bar clock (app/LedRules.h)
     const float peak = peakL > peakR ? peakL : peakR;
     level_ = peak > level_ ? peak : level_ * 0.85f;
-    const uint16_t l = leds::peakBar(level_), r = leds::clockBar(v.shownStep, v.energy, ms);
+    const uint16_t l = leds::peakBar(level_), r = leds::rightBar(v);
     if (l != barL_ && write(1, l)) barL_ = l;
     if (r != barR_ && write(2, r)) barR_ = r;
     return true;

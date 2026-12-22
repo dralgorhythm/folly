@@ -6,6 +6,7 @@
 #include "app/MidiMap.h"
 #include "app/Panel.h"
 #include "app/Cards.h"
+#include "app/Toasts.h"
 #include "app/modes/SaveMode.h"
 #include "audio/Sounds.h"
 

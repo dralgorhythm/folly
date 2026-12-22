@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "app/PresetFile.h"
+#include "app/Toasts.h"
 #include "audio/CardBanks.h"
 #include "board/Card.h"
 #include "board/Device.h"

@@ -15,18 +15,19 @@ import glob, json, os, re, struct, sys, zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import phrase_level, prs  # noqa: E402
+import phrase_level, prs, sound_places  # noqa: E402
 
 LEVELS = os.path.join(REPO, "content", "data", "levels.json")
 BANKS = os.path.join(REPO, "content", "data", "banks", "BANKS.NPK")
 PARAMS = os.path.join(REPO, "firmware", "src", "app", "Params.cpp")
 NOT_CARD = ("content/engines", "content/prism-migrated", "content/candidates")
 PM_LEVEL, LEVEL, TOL, TRIM = 16, 4, 1.0, (-600, 60)   # app/PresetFile.h, engines/Colour.h, dB, COLOUR LEVEL's range
-ROW = re.compile(r"ROW\((\w+), (\w+), (\d+), (\w+)(?:, (-?\d+))?\)")
+ROW = re.compile(r"ROW\((\w+), (\w+), (\d+), (\w+)(?:, (-?\d+))?((?:, \d+)*)\)")   # (the rest: its place, tools/sound_places.py)
 
 
 def leveled(b, levels=None):
-    """A version 2 preset file's bytes with its trim from levels.json; as they are when it has none there."""
+    """A version 2 preset file's bytes with its place, and its trim from levels.json; without the trim when it has none there."""
+    b = sound_places.placed(b)
     levels = json.load(open(LEVELS)) if levels is None else levels
     trim = levels.get(str(struct.unpack_from("<H", b, 6)[0]))
     if b[4] != 2 or trim is None:
@@ -73,7 +74,7 @@ def trims():
         c = list(p["colour"]) or list(flat)
         c[LEVEL] = 0
         add(str(p["id"]), prs.ROLES[p["role"]].lower(), p["engine"], p["voices"], (list(p["v"]) + [0] * 99)[:params[p["engine"]]], c)
-    for ns, unit, i, r, _ in ROW.findall(open(PARAMS).read()):
+    for ns, unit, i, r, _, _ in ROW.findall(open(PARAMS).read()):
         if i.isdigit():
             e = engs[ns.upper()]
             add((ns, i), r.lower(), e["id"], 3 if r in ("Chord", "Pad") else 1, e["presets"][int(i)]["v"], flat)   # (a row has no voices: a chord's)
@@ -93,7 +94,7 @@ def main(argv):
         for f in card_files():
             b = open(f, "rb").read()
             open(f, "wb").write(leveled(b, card))
-        src = ROW.sub(lambda m: "ROW(%s, %s, %s, %s, %d)" % (m.group(1, 2, 3, 4) + (rows[(m.group(1), m.group(3))],)), src)
+        src = ROW.sub(lambda m: "ROW(%s, %s, %s, %s, %d%s)" % (m.group(1, 2, 3, 4) + (rows[(m.group(1), m.group(3))], m.group(6))), src)
         open(PARAMS, "w").write(src)
         print("card_levels: %d card presets and %d built-in rows on their role's level" % (len(card), len(rows)))
         return 0
@@ -106,7 +107,7 @@ def main(argv):
         b = open(f, "rb").read()
         if leveled(b, have) != b:
             errs.append("%s does not carry its trim" % os.path.relpath(f, REPO))
-    for ns, unit, i, r, t in ROW.findall(src):
+    for ns, unit, i, r, t, _ in ROW.findall(src):
         if i.isdigit() and (t == "" or abs(int(t) - rows[(ns, i)]) > TOL * 10):
             errs.append("Params.cpp %s %s: trim %s, measured %d (0.1 dB)" % (ns, i, t, rows[(ns, i)]))
     for e in errs:

@@ -52,13 +52,14 @@ sounds_changed() {
     local base; base=$(git merge-base origin/main HEAD 2>/dev/null) || return 0
     [ "$base" = "$(git rev-parse HEAD)" ] && git diff --quiet HEAD && return 0
     git diff --name-only "$base" | grep -vE '^firmware/src/app/(Ui[A-Za-z]*\.|modes/|KeyMap|LedRules|Toasts|Undo|MidiExport)' |   # (the panel: it plays nothing)
-        grep -qE '^(firmware/src/(audio|core|dsp|engines|app)/|content/|tools/(card_|engine_|phrase_|sample_|prs|check_all)|tests/(app/(card_kit|Loudness)|engines/preset_lab))'
+        grep -qE '^(firmware/src/(audio|core|dsp|engines|app)/|content/|tools/(card_|engine_|phrase_|sample_|sound_|prs|check_all)|tests/(app/(card_kit|Loudness|Place)|engines/preset_lab))'
 }
 
 step "factory engine presets (content/engines: the data against the engines, the files it bakes, the E1 E4 E6 render lints)"
 if sounds_changed; then
 runf "engine_presets:.*(ok|FAILED|E[0-9]|not)|reported|FAILED" python3 tools/engine_presets.py check --self-test
 runf "card_levels:" python3 tools/card_levels.py check   # every other preset on its role's level too (B14)
+runf "sound_places:" python3 tools/sound_places.py check   # and where the shelf has it, dark to bright and short to long (W5)
 else echo "no sound changed since main: main checked them"; fi
 
 step "the card's kits (content/kits/card: the data, each sound's level, and the .KIT files it writes)"

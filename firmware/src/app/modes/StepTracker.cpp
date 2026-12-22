@@ -1,6 +1,7 @@
 #include "app/Panel.h"
 #include "app/Fmt.h"
 #include "app/StepNote.h"
+#include "app/Toasts.h"
 #include "app/modes/StepMode.h"
 
 // The tracker: STEP's third view. It is a second way into the same steps, so nothing here is new data: the row is a place on screen, the step it stands for is row % lane length,

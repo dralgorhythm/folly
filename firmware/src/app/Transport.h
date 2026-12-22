@@ -146,6 +146,7 @@ struct Transport {
     SongKitLog songKit;   // the kit the song plays on (app/KitSwap.h, songKitLand)
     // Counted when a change the player made lands and writes the project (a mute, a card, a kit): UNDO (app/Undo.h) looks for what it changed.
     volatile uint32_t landed = 0;
+    volatile uint32_t landedAtMs = 0;   // when one last landed on its line while playing, a chord or a Ground queued by hand too (the right bar flashes)
     // The song row's mutes: a bit per lane the song decides now (songMutes) and what it says (songMuted). Never written to Sound::mute, which
     // is the player's alone, so a song cannot be saved with a lane silenced that nobody muted. A flip by hand takes the lane back from the
     // song; the song's end forgets them all (songMutesHome).

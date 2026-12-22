@@ -5,6 +5,7 @@
 
 #include "app/FxParams.h"
 #include "app/ProjectFile.h"
+#include "app/Toasts.h"
 #include "audio/AudioEngine.h"
 #include "board/Card.h"
 #include "board/CardSoak.h"

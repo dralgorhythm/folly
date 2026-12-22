@@ -1,7 +1,7 @@
 #ifndef __APP_ROLES_SAMPLEPREVIEW_H
 #define __APP_ROLES_SAMPLEPREVIEW_H
 
-#include "app/Toasts.h"
+#include "app/Toast.h"
 
 namespace app {
 
@@ -10,7 +10,7 @@ class SamplePreview {
    public:
     virtual ~SamplePreview() {}
     virtual void auditionSample(int sample) {}
-    virtual Toast auditionProblem() { return Toast::None; }   // why the last auditionSample stayed silent, for the screen
+    virtual Toast auditionProblem() { return kNoToast; }   // why the last auditionSample stayed silent, for the screen
     virtual void auditionSlice(int sample, int slice) {}
     virtual void previewPreset(int part, int preset) {}  // the lane plays it in place of its own sound (the project is not changed) ...
     virtual void previewOver() {}                        // ... until this

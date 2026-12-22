@@ -7,6 +7,7 @@
 #include <string>
 
 #include "app/RecordSession.h"
+#include "app/Toasts.h"
 
 using namespace app;
 

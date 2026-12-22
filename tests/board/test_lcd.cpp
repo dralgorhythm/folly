@@ -15,6 +15,7 @@
 #include "board/Lcd.h"
 #include "gfx/Screen.h"
 #include "gfx/fonts/Fonts.h"
+#include "app/Toasts.h"
 
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {
