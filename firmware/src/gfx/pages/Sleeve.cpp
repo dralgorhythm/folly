@@ -10,7 +10,7 @@ uint32_t roleColour(int role) {
         case RoleGroup::Motion: return 0x5cb8b0;
         case RoleGroup::Harmony: return 0xddb24a;
         case RoleGroup::Air: return 0x9a87c8;
-        default: return 0x8a7e6e;
+        default: return kDim;
     }
 }
 

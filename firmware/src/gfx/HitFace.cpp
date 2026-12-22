@@ -17,7 +17,7 @@ namespace F = fonts;
 namespace dr = engines::drum;
 using art::kPx;
 
-constexpr uint32_t kDim = 0x8a7e6e, kRule = 0x241e19, kHot = 0xfff6e6, kTwo = 0x5cb8b0;
+constexpr uint32_t kDim = 0x9a8d7c, kRule = 0x241e19, kHot = 0xfff6e6, kTwo = 0x5cb8b0;
 constexpr int kTop = 87, kH = 366, kFoot = kTop + kH - 30;
 constexpr float kRate = 48000.0f;
 constexpr int kSeg = 16;            // the most render() takes

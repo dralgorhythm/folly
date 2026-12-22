@@ -10,6 +10,7 @@
 #include "app/KitSwap.h"
 #include "app/Learned.h"
 #include "app/Row.h"
+#include "app/RowEdit.h"
 #include "app/modes/Views.h"
 #include "midi/ControlMap.h"
 
@@ -381,6 +382,15 @@ void readStep() {
     r.press("REC"); r.press("PLAY"); r.is(r.ui->draft(), "a song is being made");
     r.hold("DECK"); r.lane(2); r.letGo("DECK"); r.bars(r.ground().bars + 1); r.is(r.tp.pat == 1, "the Ground that comes next");
     r.bars(1); r.press("STOP"); r.is(r.pj->rowLen == 2 && r.pj->row[1].ground == 1, "every Ground is the next slot");
+
+    r.at("To mend one change");
+    rowEventAdd(*r.pj, 0, 4, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 2, 0, 1});
+    const int changes = rowSlotEvents(*r.pj, 0);
+    r.press("DECK"); r.press("DECK"); r.press("FACE ON"); r.press("LANE UP"); r.press("FACE ON"); r.is(r.ui->onChanges(), "the page after the song");
+    r.turn("CHANGE", 1); r.is(r.ui->rowChange() == 0, "a change in the slot");
+    const int step = r.pj->rowEvents[0].step;
+    r.turn("WHEN", 1); r.is(r.ui->rowChange() >= 0 && r.pj->rowEvents[r.ui->rowChange()].step > step, "moves a step");
+    r.press("CLEAR"); r.is(rowSlotEvents(*r.pj, 0) == changes - 1 && r.pj->rowLen == 2, "CLEAR takes it out, and the slot stays");
 
     r.at("**Hold** a step and turn a knob");
     r.press("HOME"); r.press("FACE BACK"); r.hold("SHIFT"); r.lane(1); r.letGo("SHIFT"); r.press("STEP");
@@ -895,6 +905,17 @@ void readExport() {
     r.press("OK"); r.is(r.ui->exporting(), "it starts"); r.press("STOP"); r.is(r.sv.exportCancels, "it gives up");
 }
 
+void readShow() {
+    Reader r("show");
+    const int was = r.pj->rowLen;
+    r.at("press {{key:OK}} twice");
+    r.press("INFO"); r.press("FACE ON"); r.press("OK"); r.is(!r.ui->showing(), "once only asks"); r.press("OK"); r.is(r.ui->showing() && r.tp.playing, "the demo plays");
+    r.at("Touch any key or knob");
+    r.bars(2); r.press("MIX"); r.is(!r.ui->showing() && !r.tp.playing && r.pj->rowLen == was, "the song is back"); r.is(r.ui->mode() == Mode::Info, "and the touch opened nothing");
+    r.press("UNDO"); r.is(!r.ui->showing(), "UNDO is a key again");
+    r.not_here("key:PRINT", "it has nothing to keep");
+}
+
 void readMidi() {
     Reader r("midi");
     const auto cc = [&](int n, int v) { r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)n, (uint8_t)v}); r.ui->midiKnobs(); };
@@ -946,7 +967,7 @@ void playTheManual() {
     readHome(); readStep(); readTracker(); readSource(); readWorlds(); readEnergy(); readHarmony();
     readSounds(); readEngines(); readPrism(); readSampler(); readRecording(); readColour(); readListen();
     readMix(); readFx(); readPerform();
-    readProjects(); readSong(); readExport(); readMidi(); readCard(); readCards();
+    readProjects(); readSong(); readExport(); readShow(); readMidi(); readCard(); readCards();
     for (const ManualChapter& c : manual()) ok(c.played || c.lines.empty() || c.id == "what", "the manual's chapter " + c.id + " names keys or knobs, and nothing plays it");   // (`what` shows how a key is written)
 }
 

@@ -301,7 +301,7 @@ PRISM_COLD void start(void* voice, const void* patch, const NoteEvent& ev, const
     const Patch& P = *static_cast<const Patch*>(patch);
     const bool restrike = v.active;
     const float last = v.last;
-    v = Voice{};
+    memset(static_cast<void*>(&v), 0, sizeof v);   // (in place: Voice{} is built on the stack and copied)
     for (int i = 0; i < kSaws; ++i) v.ph[i] = P.model == kSupersaw || (P.model == kWavetable && P.stack) ? (P.stack ? (i < kStackMax ? kStackPhase[i] : 0u) : kSawPhase[i]) : 0u;
     if (P.model == kChip) {   // a pulse starts halfway through its high part: the cycle is symmetric, so a fast decay leaves no offset
         const int region = (int)(P.shape * ((float)kChipWidths + 0.999f));

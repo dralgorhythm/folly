@@ -45,9 +45,9 @@ static void drawCard(Canvas& cv, int x, int y, int w, int h, const CardDef& d, b
     cv.fill(x + 3, y + 3, w - 6, h - 6, kCardStock, 255, 2);            // the stock
     cv.fill(x + 3, y + h - 9, w - 6, 6, kCardShade);                    // a worn foot
     cv.fill(x + 6, y + 6, w - 12, bandH, band, 255, 1);                 // the slot's band
-    suitPip(cv, x + 6 + 14, y + 6 + bandH / 2, d.suit, kCardStock);
+    suitPip(cv, x + 6 + 14, y + 6 + bandH / 2, d.suit, kCardInk);
     const char* slot = d.slot == CardSlot::When ? "WHEN" : d.slot == CardSlot::What ? "WHAT" : d.slot == CardSlot::Where ? "WHERE" : "START";
-    if (big) cv.text(F::kDisplay600_16, x + w - 12, y + 6 + (bandH - 18) / 2, slot, kCardStock, Align::Right, kLs06);
+    if (big) cv.text(F::kDisplay600_16, x + w - 12, y + 6 + (bandH - 18) / 2, slot, kCardInk, Align::Right, kLs06);
     if (big) sigil(cv, x + w / 2, y + 6 + bandH + 8, 5, d.id, band, kCardShade);
     const int ty = y + 6 + bandH + (big ? 40 : 6);
     const int nl = wrapText(cv, big ? F::kDisplay700_22 : F::kDisplay600_16, x + 8, ty, w - 16, big ? 24 : 18, big ? 2 : 3, d.name, kCardInk, Align::Center);
@@ -147,7 +147,7 @@ void drawTable(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
 
 // DECK: TABLE, then the song.
 void drawDeck(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    if (ui.face() == Ui::kDeckSong) drawRow(cv, ui, f, acc);
+    if (ui.onSong()) drawRow(cv, ui, f, acc);
     else drawTable(cv, ui, f, acc);
 }
 
