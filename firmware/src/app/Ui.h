@@ -354,7 +354,9 @@ class Ui : public Panel, public ViewSource {
     void loadPlaying(int slot);
     void nameLoad(int slot, const char* name);                  // a song load, as UNDO calls it
     void saysLoaded(bool fellBack, int missing, int reset);     // what it says once it is in
+    Str<16> leftName_;   // the song a load leaves with changes that no save holds
     void songTick();     // every pass: posts the song that waits once its samples are in, finishes the one that has landed
+    void songCalledOff();   // the one that waits gives up its bar line
     void songKits();
     const char* slotKitMissing();
     void songLanded();   // what follows from the project being another song, with the music going on

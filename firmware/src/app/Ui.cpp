@@ -1538,6 +1538,10 @@ void Ui::loadNow() {
         say(Toast::SlotEmpty, i + 1);
         return;
     }
+    if (!nextSong_.on) {   // (one that waits for its bar has said what it leaves)
+        leftName_.clear();
+        if (i != undo_.beside.slot && edited()) leftName_.add(pj_.name);   // (before the read: both use the card's room)
+    }
     if (loadsPlaying()) { loadPlaying(i); return; }
     if (tp_.playing) stop();
     int missing = 0;
@@ -1547,7 +1551,7 @@ void Ui::loadNow() {
         card_.loadFactory(i + kFactoryProjects, pj_);
         undo_.beside.slot = i;
         loaded();
-        say(Toast::Loaded, pj_.name);
+        saysLoaded(false, 0, 0);
         return;
     }
     // read first: a slot that cannot be read costs neither the project in memory nor the undo waiting on the copy
@@ -1571,13 +1575,15 @@ void Ui::nameLoad(int slot, const char* name) {
     undo_.name(lab.c_str(), true, Undo::Kind::Song);
 }
 // What a load says, the worst first: the latest save was damaged and this is the one before it; samples it names are not on the card; a
-// project from before N-C5 had its CATHODE lanes turned to PRISM's nearest. The last is told second when one of the others came first.
+// project from before N-C5 had its CATHODE lanes turned to PRISM's nearest. The last is told second when one of the others came first; else a song
+// left with changes no save holds is (UNDO brings it back with them).
 void Ui::saysLoaded(bool fellBack, int missing, int reset) {
     if (fellBack) say(Toast::OlderSaveLoaded);
     else if (missing) say(Toast::SamplesMissing, missing);
     else if (reset) say(Toast::OldSoundsConverted, reset);
     else say(Toast::Loaded, pj_.name);
     if (reset && (fellBack || missing)) toasts_.then({Toast::OldSoundsConverted, reset});
+    else if (leftName_.size()) toasts_.then({Toast::SongNotSaved, 0, 0, leftName_.c_str()});
     if (const char* kit = slotKitMissing()) toasts_.then({Toast::SlotKitMissing, 0, 0, kit});
 }
 
@@ -1587,7 +1593,7 @@ bool Ui::loadsPlaying() const {
     return tp_.playing && tp_.song.other && !tp_.draft.on && !takeHas() && !show_.on && !exportSess_.running();
 }
 void Ui::loadPlaying(int i) {
-    if (tp_.song.waits() || tp_.song.settled != tp_.song.landed) return;   // (one at a time: the one on its way lands first)
+    songCalledOff();   // (the last one chosen is the one that comes)
     Project& next = *tp_.song.other;
     NextSong n;
     n.on = true;
@@ -1614,6 +1620,24 @@ void Ui::loadPlaying(int i) {
     say(Toast::SongNext, next.name);
     dirty();
 }
+// The song that waits gives up its line: another was chosen, or the music stopped. If it has landed meanwhile it comes in whole first. It is
+// still the next one (songTick posts it again) until something else is written where it waits; an UNDO called off is not made.
+void Ui::songCalledOff() {
+    SongSwapLog& s = tp_.song;
+    if (s.waits()) {
+        const AudioHold hold(engine_);
+        if (s.waits()) {
+            s.posted = s.landed;
+            tp_.rowNext = RowNext::None;
+        }
+    }
+    if (s.settled != s.landed) songTick();
+    nextSong_.posted = false;
+    if (nextSong_.back && tp_.playing) {
+        undo_.songTurns(false);
+        nextSong_ = NextSong();
+    }
+}
 void Ui::songTick() {
     SongSwapLog& s = tp_.song;
     NextSong& n = nextSong_;
@@ -1629,11 +1653,7 @@ void Ui::songTick() {
     }
     if (!n.on) return;
     if (!tp_.playing) {   // stopped meanwhile: as any load while stopped
-        if (n.posted) {
-            const AudioHold hold(engine_);
-            s.posted = s.landed;
-            tp_.rowNext = RowNext::None;
-        }
+        songCalledOff();
         n.on = false;
         card_.songWaits(nullptr);
         if (n.back) {   // (the journal has it: as UNDO does stopped)
