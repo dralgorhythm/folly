@@ -4,8 +4,9 @@ browse-alts f866c14e1a8d4ad8
 browse-kits 772e74864bdc288e
 browse-none 6b25e9942f32f6d5
 colour d22799894410ef2e
-deck-row feeee532a88d048e
-deck-row-empty c1a100c24365577f
+deck-row 014cdebcd9a9b376
+deck-row-empty 9d06119c58eaa163
+deck-table c180ece37a12abdb
 drum2 4436da778ecae88f
 drum_body 2fc9493e0f121ffc
 drum_body_play c54bf7768d8b9c7e

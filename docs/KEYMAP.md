@@ -33,8 +33,10 @@ The device's messages say what happened; this page says how. Every page key open
 | three bars | press | a list | pick the row |
 | three bars | SHIFT + | PROJECTS | save the song on the row (NEW or a factory song: into the first empty slot) |
 | three bars | SHIFT + | SOUNDS | save the lane's sound as a preset; on a kit or an alternate, swap now instead of on the bar |
-| three bars | press | DECK | a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1) |
-| three bars | SHIFT + | DECK | deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing) |
+| three bars | press | DECK TABLE | the picked hand slot's card lands on the bar, or lifts when it is down |
+| three bars | SHIFT + | DECK TABLE | the picked hand slot's card lands or lifts now |
+| three bars | press | DECK SONG | a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1) |
+| three bars | SHIFT + | DECK SONG | deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing) |
 | three bars | press | FX | the desk: open the SLOTS row of the knob turned last; SLOTS: back to the desk |
 | three bars | press | WORLD | choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane |
 | ▷ | press | anywhere | the page's face after (a page of one face: the lane after) |
@@ -46,7 +48,8 @@ The device's messages say what happened; this page says how. Every page key open
 | small ring | press | anywhere | clear the lane's edits (a step lock open: its locks) |
 | small ring | twice | anywhere | empty the lane |
 | small ring | hold | HOME | empty the Ground (the sounds stay) |
-| small ring | press | DECK | take the picked slot out of the song |
+| small ring | press | DECK TABLE | the picked card leaves the hand (down on the table, it lifts first) |
+| small ring | press | DECK SONG | take the picked slot out of the song |
 | small ring | twice | PROJECTS | delete the song on the row from the card |
 | P | press | anywhere | paste onto the lane |
 | P | SHIFT + | anywhere | paste the whole Ground |
@@ -75,7 +78,7 @@ The device's messages say what happened; this page says how. Every page key open
 | ring with a dot (left) | press | anywhere | opens LISTEN; again: HOME |
 | ring with a dot (middle) | press | anywhere | opens FX (DESK, SLOTS); again: HOME |
 | ring with a dot (middle) | hold | anywhere | THROW: + a lane key, the lane full into send A while held (SHIFT: B); the lane key again in the hold latches it, once more lets it go |
-| double ring | press | anywhere | opens DECK; again: HOME |
+| double ring | press | anywhere | opens DECK (TABLE, SONG); again: HOME |
 | double ring | hold | anywhere | the song: + lane keys 1-10 write Grounds 1-10 into the picked slot and move on (stopped) |
 | L | press | anywhere | HOME |
 | I | press | anywhere | opens INFO (HARMONY, SETUP); again: HOME |
@@ -86,6 +89,8 @@ The device's messages say what happened; this page says how. Every page key open
 | lane keys 1-10 | press | HOME | play the lane's sound and select the lane |
 | lane keys 1-10 | SHIFT + | HOME | select the lane without playing it |
 | lane keys 1-10 | press | the sound pages, LISTEN, FX, SOUNDS | play the lane's sound and select the lane (nine dots held: select it in silence) |
+| lane keys 1-10 | press | DECK TABLE | the hand's cards: key n lands card n on the bar, or lifts it when it is down |
+| lane keys 1-10 | SHIFT + | DECK TABLE | the hand's card lands or lifts now |
 | lane keys 1-10 | press | STEP | a KEY or CHORD lane: ten notes from BASE (stopped: written at the cursor, which moves on; REC: written where played); a FREE lane: steps 1-8 of the page on or off, 9 and 10 page back and on |
 | lane keys 1-10 | hold | STEP | a FREE lane: turn a knob to change that step alone; let go without turning and the step's lock opens (tap the step again to close it) |
 | lane keys 1-10 | SHIFT + | STEP | select the lane |
