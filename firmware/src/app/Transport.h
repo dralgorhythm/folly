@@ -113,6 +113,7 @@ struct Transport {
     // The song leaves the mutes as it found them: a bit per lane whose mute is the song row's now, and what each was before (songMutesHome).
     // A flip by hand takes the lane back from the song.
     volatile uint16_t songMutes = 0, songMuteWas = 0;
+    static_assert(cap::kLanes <= 16, "a bit per lane");
 };
 
 // Whether lane `lane`, muted or not, is heard: a solo decides for every lane while there is one.

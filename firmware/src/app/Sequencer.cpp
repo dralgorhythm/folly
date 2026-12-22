@@ -804,7 +804,7 @@ DBOY_COLD void Sequencer::rowStart() {
     rowOn_ = tp_.songPlaying && pj_.rowLen > 0;
     if (!rowOn_) { tp_.songPlaying = 0; return; }   // (no row: PLAY loops the Ground on show, and the panel is told)
     const int s = tp_.startRow >= 0 && tp_.startRow < pj_.rowLen ? tp_.startRow : 0;
-    rowSeek(pj_, row_, s);
+    rowSeek(row_, s);
     rowEnters_ = true;
     tp_.jumpTo = -1;
     tp_.playRow = row_.slot;
@@ -1055,7 +1055,7 @@ DBOY_COLD bool Sequencer::patternEnd() {
         const int slot = row_.slot, pass = row_.pass;
         int next;   // (after a Ground the hand cut in with, the row goes on as if its own pass had just ended)
         const bool jumped = tp_.jumpTo >= 0 && tp_.jumpTo < pj_.rowLen;
-        if (jumped) { rowSeek(pj_, row_, tp_.jumpTo); next = pj_.row[row_.slot].ground; }
+        if (jumped) { rowSeek(row_, tp_.jumpTo); next = pj_.row[row_.slot].ground; }
         else next = rowWrap(pj_, row_);
         tp_.jumpTo = -1;
         const bool back = rowAside_;
