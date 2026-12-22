@@ -64,7 +64,7 @@ static void testSongLeaves() {
     const auto to = [](Rig& r, int step) { for (int b = 0; b < 400000 && r.tp.playing && r.tp.gstep < step; ++b) r.run(1); };
     const auto stop = [](Rig& r) { r.key(Key::Stop); r.run(2); };
     const uint16_t water = cardId("D07"), far = cardId("D10"), hall = cardId("M02");   // What; Where; Where
-    // Slot 1: lane 4 goes silent, lane 5 (muted by the player) sounds, Underwater lands. Slot 2: FILL down on its first step. Slot 3: nothing.
+    // Slot 1: lane 4 goes silent, lane 5 (muted by the player) sounds, Deep Water lands. Slot 2: FILL down on its first step. Slot 3: nothing.
     const auto setUp = [&](Rig& r) {
         makeNewProject(*r.pj);
         for (int l = 0; l < 3; ++l) { r.pj->sounds[l].engine = core::unit::Drum; laneEd(*r.pj, 0, l).st[0].ov = 1; }
@@ -554,7 +554,7 @@ static void testSongKit() {
         KitRig r; *was = *r.pj;
         r.play(0); r.to(17);
         r.sv.now += 5000;
-        r.ui->undoing().lands("Underwater");
+        r.ui->undoing().lands("Deep Water");
         r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, cardId("D07")});
         r.to(20); r.stop(); r.go(200);
         ok(r.tp.cards.any() && !same(*r.pj, *was), "(the card stays down after STOP, over the player's own)");
@@ -564,7 +564,7 @@ static void testSongKit() {
     {   // the same bar line has the song's kit and a card by hand
         KitRig r; *was = *r.pj;
         r.play(0); r.to(10);
-        r.ui->undoing().lands("Underwater");
+        r.ui->undoing().lands("Deep Water");
         r.tp.landings.push({LandKind::CardLand, core::LandGrid::Bar, 0, 0, cardId("D07")});
         r.to(20);
         ok(r.tp.cards.any() && r.tp.songKit.on, "(both landed)");

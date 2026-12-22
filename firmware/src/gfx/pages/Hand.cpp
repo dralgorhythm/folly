@@ -50,7 +50,7 @@ static void drawCard(Canvas& cv, int x, int y, int w, int h, const CardDef& d, b
     if (big) cv.text(F::kDisplay600_16, x + w - 12, y + 6 + (bandH - 18) / 2, slot, kCardStock, Align::Right, kLs06);
     if (big) sigil(cv, x + w / 2, y + 6 + bandH + 12, 5, d.id, band, kCardShade);
     const int ty = y + 6 + bandH + (big ? 50 : 6);
-    const int nl = wrapText(cv, big ? F::kDisplay700_22 : F::kDisplay600_16, x + 8, ty, w - 16, big ? 24 : 18, big ? 2 : 3, d.name, kCardInk, Align::Center);
+    const int nl = wrapText(cv, big ? F::kDisplay700_22 : F::kDisplay600_16, x + (big ? 8 : 4), ty, w - (big ? 16 : 8), big ? 24 : 18, big ? 2 : 3, d.name, kCardInk, Align::Center);
     if (big && d.line) {
         cv.fill(x + w / 2 - 20, ty + nl * 24 + 6, 40, 2, kCardLine);                         // a rule under the name
         wrapText(cv, F::kMono400_16, x + 12, ty + nl * 24 + 16, w - 24, 18, 2, d.line, kCardLine, Align::Center);

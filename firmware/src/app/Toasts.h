@@ -88,6 +88,8 @@
     X(RecWaits, "REC WAITS FOR PLAY")                       \
     X(TapsNotKept, "TAPS ARE NOT KEPT")                     \
     X(KitNotKept, "KIT IS NOT KEPT")                        \
+    X(KnobNotKept, "KNOB IS NOT KEPT")                      \
+    X(SongKnobsFull, "SONG KNOBS ARE FULL")                 \
     X(ChangesKept, "# CHANGES KEPT")                        \
     X(SongMade, "SONG MADE: # SLOTS")                       \
     X(SongFullLost, "SONG FULL: # LOST")                    \
@@ -166,7 +168,7 @@
     X(Resumed, "@ IS BACK")                                 \
     X(OlderSaveLoaded, "OLDER SAVE LOADED")                 \
     X(SamplesMissing, "SAMPLES MISSING: #")                 \
-    X(CathodeSoundsReset, "# CATHODE SOUNDS RESET")         \
+    X(OldSoundsConverted, "# OLD SOUNDS CONVERTED")         \
     X(SavedToSlot, "SAVED TO SLOT #")                       \
     X(OverwroteSlot, "OVERWROTE SLOT #")                    \
     X(SampleMemoryFull, "SAMPLE MEMORY FULL")               \

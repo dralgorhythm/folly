@@ -356,12 +356,14 @@ private:
     }
     // The next `budget` bytes of the look under way (at_: how far it is, through the ranges).
     void look(size_t budget) {
-        if (tp_.temp.held && budget > kSlice) budget = kSlice;   // (the audio is held for it)
+        if (moving() && budget > kSlice) budget = kSlice;   // (the audio is held for it)
         atHome([&] { lookAt(budget); });
     }
+    // The interrupt may be setting knobs that are held: their list and their values are read together.
+    bool moving() const { return tp_.temp.held || tp_.knobs.n || (tp_.songPlaying && pj_.moves.n); }
     template <class Fn>
     void atHome(Fn&& fn) {   // with what a pedal holds at home (held by the key, nothing is looked at)
-        if (!tp_.temp.held) { fn(); return; }
+        if (!moving()) { fn(); return; }
         const AudioHold hold(engine_);
         const PedalHome home(pj_, tp_.temp, tp_.pat < kGrounds ? tp_.pat : 0);
         fn();
@@ -413,16 +415,18 @@ private:
         const auto in = [&](size_t a, size_t n) { return from >= a && to <= a + n; };
         return in(offsetof(Project, sounds), sizeof(Project::sounds)) || in(offsetof(Project, fx), sizeof(Project::fx)) || in(offsetof(Project, kit), sizeof(Project::kit));
     }
-    void absorbKit() {   // (not what a kit leaves with the lane: its mute, its MIDI channel and note)
+    void absorbKit(bool home = false) {   // (`home`: the knobs the song holds are home already)
+        const auto absorbs = [&](size_t from, size_t to) { if (home) j_.absorb(from, to); else owned(from, to, Look::Absorb); };
+        // (not what a kit leaves with the lane: its mute, its MIDI channel and note)
         constexpr size_t kMute = offsetof(Sound, mute), kAfter = offsetof(Sound, midiNote) + sizeof(Sound::midiNote);
         static_assert(kMute < offsetof(Sound, midiCh) && offsetof(Sound, midiCh) < kAfter && kAfter - kMute == 3, "the lane's own three, side by side");   // count-ok: three bytes
         for (int i = 0; i < cap::kLanes; ++i) {
             const size_t at = offsetof(Project, sounds) + (size_t)i * sizeof(Sound);
-            j_.absorb(at, at + kMute);
-            j_.absorb(at + kAfter, at + sizeof(Sound));
+            absorbs(at, at + kMute);
+            absorbs(at + kAfter, at + sizeof(Sound));
         }
-        j_.absorb(offsetof(Project, fx), offsetof(Project, fx) + sizeof(Project::fx));
-        j_.absorb(offsetof(Project, kit), offsetof(Project, kit) + sizeof(Project::kit));
+        absorbs(offsetof(Project, fx), offsetof(Project, fx) + sizeof(Project::fx));
+        absorbs(offsetof(Project, kit), offsetof(Project, kit) + sizeof(Project::kit));
     }
     // One gesture back or forth, on the sounds it was made on.
     void whole(bool again) {
@@ -441,7 +445,7 @@ private:
             putKitPart(pj_, *tp_.songKit.home);
             tp_.cards.rebase(pj_);
         }
-        absorbKit();   // (the journal keeps what the shadow has as the way forward: these sounds, not the ones aside)
+        absorbKit(true);   // (the journal keeps what the shadow has as the way forward: these sounds, not the ones aside)
         absorbCards();
         go();
         level();
@@ -451,7 +455,7 @@ private:
         }
         putKitPart(pj_, *aside_);
         tp_.cards.rebase(pj_);
-        absorbKit();
+        absorbKit(true);
         absorbCards();
     }
     void absorbCards() { j_.absorb(kCards, kBeside); }
@@ -476,16 +480,43 @@ private:
         wide_ = lateLook_ = false;
         cardsOn_ = cardGrounds();
     }
-    void take(size_t from, size_t to, bool rest) {
+    // A knob the song holds is taken for what the project has: its home, with what the cards add there. So a card that lands on it is in the card's gesture.
+    // It is compared, a late look (`rest`) or not, or absorbed.
+    enum class Look : uint8_t { Hot, Rest, Absorb };
+    void owned(size_t from, size_t to, Look look) {
+        const KnobLog& log = tp_.knobs;
+        while (from < to) {
+            size_t end = to;   // up to the next held value, or, on one, to its end
+            HeldKnob h{};
+            for (int i = 0; i < log.n; ++i) {
+                const HeldKnob& k = log.k[i];
+                if (k.off + k.wide <= from || k.off >= end || valueAt(heldAt(pj_, k), k.wide) != k.last) continue;
+                h = k;
+                end = k.off > from ? k.off : from;
+            }
+            alignas(int16_t) uint8_t own[sizeof(int16_t)];
+            const uint8_t* as = nullptr;
+            if (end == from) {
+                putAt(own, h.wide, app::atHome(pj_, h, tp_.cards));
+                as = own + (from - h.off);
+                end = h.off + h.wide < to ? h.off + h.wide : to;
+            }
+            if (look == Look::Absorb) j_.absorb(from, end, as);
+            else compare(from, end, look == Look::Rest, as);
+            from = end;
+        }
+    }
+    void take(size_t from, size_t to, bool rest) { owned(from, to, rest ? Look::Rest : Look::Hot); }
+    void compare(size_t from, size_t to, bool rest, const uint8_t* as) {   // `as`: what the bytes are to be taken for (null: what they are)
         if (!own_ && !j_.open()) {   // it follows from the last gesture: it goes back with that one
             if (j_.undos() && j_.undoTag().kit != tp_.songKit.epoch()) absorbKit();   // (what a card's ramp does to other sounds than that one's)
-            if (j_.same(from, to)) return;
-            if (!j_.reopen()) { j_.absorb(from, to); return; }
-            j_.take(from, to, tag_);
+            if (j_.same(from, to, as)) return;
+            if (!j_.reopen()) { if (!as) j_.absorb(from, to); return; }
+            j_.take(from, to, tag_, as);
             j_.close();
             return;
         }
-        if (j_.take(from, to, tag_) && rest && lateLook_) ++late_;
+        if (j_.take(from, to, tag_, as) && rest && lateLook_) ++late_;
     }
 
     void spend(int slot) {   // the deletes from `slot` (-1: every one) can no longer be taken back
