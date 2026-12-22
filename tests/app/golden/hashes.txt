@@ -7,8 +7,9 @@ card_mutes 8d59908dcec0dbdc
 colour 6fed80a2bd6f0f26
 colour_deep 8715bbb35d8338e2
 colour_hit 10f6c8b51d66ebd6
-deck-row 014cdebcd9a9b376
-deck-row-empty 9d06119c58eaa163
+deck-round 6a2529714f5c1c8f
+deck-row 4413e1b01ce6b148
+deck-row-empty aac286d526abe0c9
 deck-table c180ece37a12abdb
 drum2 4436da778ecae88f
 drum_body 68d255da693a0067
@@ -21,7 +22,7 @@ fm_body f79f1a41bb8a9c64
 fm_excite f98f1fa3c39cca90
 fx-amp 815fd99c9b086120
 fx-chorus e1d20a7630835c84
-fx-comp 0e5c0f52ef6630fc
+fx-comp 65ec613d790cc61d
 fx-delay ceaf4aa23314848f
 fx-delay-echo 0888de1f3598b33d
 fx-duck 2997a50e557863bf
@@ -103,6 +104,7 @@ shift_turn d81cbbbf9da04ae4
 slice 84ea2430877eefde
 slice_edit ec05e30f1d16eb65
 smp 8df7901cf13bc9bf
+source_chords a25c7d2a8e9b63f2
 source_euclid 49d51cc2c0204c0e
 source_follow 566ff3748fb83cf0
 source_phrase 05e6b54a59db2aa5
