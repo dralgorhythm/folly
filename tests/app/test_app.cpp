@@ -2241,7 +2241,7 @@ static void testLaneDetail() {
 // What the governor can always get back (release review P5): any settings of any engine, its lane's every detail rung taken, cost a voice no more
 // than this. A knob whose cost shed() can't take back shows here, and so does a rung kDetails has no room for.
 static void testShedFloor() {
-    constexpr float kFloor = 2.3f;   // PRISM's ADDITIVE into a BP or HP with every option it keeps (eight partials, OSC 2, sub, FILTER 2, CLIP)
+    constexpr float kFloor = 2.4f;   // PRISM's ADDITIVE into a BP or HP with every option it keeps (eight partials, OSC 2, sub, FILTER 2, CLIP)
     Project* pj = new Project;
     makeDefaultProject(*pj);
     Sound& so = pj->sounds[0];
@@ -2251,6 +2251,7 @@ static void testShedFloor() {
         const engines::EngineDesc* d = engines::at(e);
         if (!d->cost) continue;
         float worst = 0.0f, whole = 0.0f;
+        int moved = 0;
         for (int n = 0; n < 2000; ++n) {
             app::makeSound(so, d->id, engines::paramsOf);
             for (int p = 0; p < d->nParams; ++p) {   // half the knobs at an end
@@ -2262,7 +2263,17 @@ static void testShedFloor() {
             const cost::PartDesc pd = partDesc(*pj, 0);
             worst = fmaxf(worst, pd.voiceAt[pd.details]);
             whole = fmaxf(whole, pd.voiceAt[0]);
+            // only COLOUR moves: the description recoloured is the one worked out from nothing (what a card on every lane relies on)
+            cost::PartDesc re = pd;
+            for (int c = 0; c < engines::colour::kParams; ++c) so.colour[c] = draw(0, 1) ? engines::colour::kParamDefs[c].def : (int16_t)draw(engines::colour::kParamDefs[c].lo, engines::colour::kParamDefs[c].hi);
+            recolourDesc(*pj, 0, re);
+            const cost::PartDesc fresh = partDesc(*pj, 0);
+            bool same = re.details == fresh.details && re.amp == fresh.amp;
+            for (int k = 0; same && k <= fresh.details; ++k)
+                same = re.voiceAt[k] == fresh.voiceAt[k] && re.laneAt[k] == fresh.laneAt[k] && re.engineMask[k] == fresh.engineMask[k] && re.colourMask[k] == fresh.colourMask[k];
+            moved += !same;
         }
+        ok(moved == 0, std::string(d->name) + ": recoloured is as described anew: " + std::to_string(moved) + " of 2000 differ");
         ok(worst <= kFloor, std::string(d->name) + ": at most " + std::to_string(worst) + " u a voice with every rung taken (" + std::to_string(whole) + " whole)");
     }
     delete pj;

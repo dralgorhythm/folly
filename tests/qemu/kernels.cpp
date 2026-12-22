@@ -538,6 +538,33 @@ void kitBlock() {
     kitInst->beginBlock();
     kitInst->render(outL, outR, kBlock);
 }
+// stress.card: the stress scene as a song of one-bar slots when a card that closes every lane's filter (Underwater) lands on a downbeat: every
+// lane's cost, the governor's ladder and every lane's filter, in one block. The window holds the landing, not the bars before it.
+app::Transport cardTp;
+audio::Instrument* cardInst = nullptr;
+app::Project cardPj __attribute__((section(".sdram")));
+constexpr int kCardSlots = 3, kCardFrom = 2200, kCardRuns = 300;   // blocks: the second slot's downbeat is at 2363
+void cardPrepare() {
+    stressScene();
+    app::makeStressProject(cardPj);
+    cardPj.grounds[0].bars = 1;
+    cardPj.rowLen = 0;
+    cardPj.nRowEvents = 0;
+    cardPj.rowLoop = false;
+    for (int i = 0; i < kCardSlots; ++i) app::rowSlotInsert(cardPj, i, 0);
+    app::rowEventAdd(cardPj, 1, 0, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, app::cardId("D07")});
+    cardInst = new audio::Instrument;
+    cardInst->init(44100.0, cardPj, cardTp, stressLib);
+    cardTp.startRow = 0;
+    cardTp.songPlaying = 1;
+    cardTp.playing = 1;
+    cardTp.playGen = 1;
+}
+void cardBlock() {
+    cardInst->prebuild();
+    cardInst->beginBlock();
+    cardInst->render(outL, outR, kBlock);
+}
 constexpr int kStressRuns = 600;   // four steps at 140 BPM, two of them locked
 
 // The sampler (audio/Sampler.h), the one sound source no engine row measured (perf audit W7, 2026-12-21). Its hits come from the stress
@@ -648,6 +675,7 @@ const Kernel kKernels[] = {
     {"stress.step.late", [] { if (!late) late = stressInstrument(lateTp); }, stressLateBlock, kStressRuns, true},
     {"stress.voices", voicesPrepare, voicesBlock, kStressRuns, true, 450},   // (warm: three steps, the climb)
     {"stress.kit", kitPrepare, kitBlock, kStressRuns, true, 0},
+    {"stress.card", cardPrepare, cardBlock, kCardRuns, true, kCardFrom},
     {"sampler.voice", [] { samplerPrepare(false); }, samplerRun},
     {"sampler.grit", [] { samplerPrepare(true); }, samplerRun},
     {"sampler.noteon", samplerNoteOnPrepare, samplerNoteOn},
