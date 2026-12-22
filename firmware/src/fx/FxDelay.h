@@ -60,6 +60,8 @@ class FxDelay {
     int model_ = DIGITAL, pending_ = DIGITAL;
     int duck_ = 0;          // samples left of the dip around a model change
     int fresh_ = 0;         // samples written since the model changed, while younger than the ring: older samples read as silence
+    void level() { ret_.set(return_ * kDelayModels[model_].level); }   // RETURN, at the running model's level
+    float return_ = 0.0f;   // RETURN, as set
     Ramp ret_, duckG_;
 };
 

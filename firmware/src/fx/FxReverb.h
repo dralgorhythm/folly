@@ -53,6 +53,7 @@ class FxReverb {
     void applyLines();   // the lines jump to SIZE: nothing is sounding
     void glideLines();   // they move there under the sound (#297)
     static Engine engineOf(int m);
+    void level() { ret_.set(return_ * kReverbModels[model_].level); }   // RETURN, at the running model's level
     bool live(Engine e) const;   // running, or the one a change is heading to: the only engines set at control rate
     void voice(int m);           // the shared knobs into model m's engine
     float inputGain(int n);      // FREEZE's input fade for a block of n
@@ -68,6 +69,7 @@ class FxReverb {
     void land();
     float character_ = kReverbModels[kBootModel].characterDef;
     float lowCut_ = 120.0f, damp_ = 6000.0f, pre_ = 20.0f, mod_ = 0.3f;
+    float return_ = 0.0f;   // RETURN, as set
     float sr_ = 44100.0f, size_ = 0.6f, appliedSize_ = -1.0f, decay_ = 2.5f;
     int probe_ = 0;
     Smooth ret_, duckG_, width_, inG_;   // duckG_: the fade out and in around a model change; inG_: the input, faded out while frozen
