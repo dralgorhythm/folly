@@ -4778,8 +4778,9 @@ static void testMidiExport() {
     struct Refuse : ByteSink { size_t left; explicit Refuse(size_t n) : left(n) {} bool write(const void*, size_t n) override { if (n > left) return false; left -= n; return true; } };
     { Refuse r(40); *work = *pj; ok(!writeSongMidi(*work, 0, lib, r), "a card that refuses is reported"); }
 
-    // the factory's: every one, in full, and as long as its Ground says
+    // the factory's: every one with notes, in full, and as long as its Ground says
     for (int i = 0; i < kFactoryProjects; ++i) {
+        if (i - kFactoryProjects == kEmptyRow) continue;
         makeFactoryProject(i, *pj);
         MemSink f;
         const std::string name = factoryProjectName(i);
@@ -5000,7 +5001,17 @@ static void testFactoryProjects() {
 
     Rig r;
     r.memory();
-    r.turn(4, -1); ok(r.ui->slot() == -1 && r.val(4) == "NEW " + std::to_string(cap::kStarters) && r.label(4) == "ROW", "ROW goes on past slot 1 to the new songs: " + r.val(4));
+    r.turn(4, -1); ok(r.ui->slot() == kEmptyRow && r.val(4) == "EMPTY SONG", "ROW goes on past slot 1 to the empty song: " + r.val(4));
+    {
+        Rig e;
+        e.pj->grounds[2].bpm = 99;
+        e.memory(); e.turn(4, -1); e.okLoad();
+        bool none = std::string(e.pj->name) == "NEW SONG";
+        for (const Ground& g : e.pj->grounds) none = none && groundEmpty(*e.pj, g);
+        ok(none && e.ui->rowLoaded(kEmptyRow) && !e.ui->unsaved(), "OK there gives a song with no notes in any Ground: " + e.toast());
+        e.undoes(); ok(e.pj->grounds[2].bpm == 99, "UNDO gives the last song back");
+    }
+    r.turn(4, -1); ok(r.ui->slot() == kEmptyRow - 1 && r.val(4) == "NEW " + std::to_string(cap::kStarters) && r.label(4) == "ROW", "and then to the new songs: " + r.val(4));
     r.turn(4, 1 - cap::kStarters); ok(r.ui->slot() == kNewRow && r.val(4) == "NEW 1", "the first of them");
     r.turn(4, -5); ok(r.ui->slot() == kDemoRow && r.val(4) == "DEMO", "and DEMO tops the list: " + r.val(4));
     r.key(Key::Up); ok(r.ui->slot() == kDemoRow, "so does the up key");
