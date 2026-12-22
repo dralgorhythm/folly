@@ -25,7 +25,7 @@ tool never parses C++. A preset (each a dict in "presets"):
     sample  an engine that plays a sample (GRAIN): the card sample, "FOLDER/File.wav" of a pack under content/packs. The file carries that name
             (app/PresetFile.h); SAMPLE in `set` is the built-in sample that plays where a card lacks it (one with no pack)
     pitch   with `sample`, on a role that follows the key or chord: the note the sample sounds at, in tenths of a MIDI semitone, or "none" for
-            one with no note to follow (a cymbal, chimes). pitch + TUNE must be a C, within half a semitone
+            one with no note to follow (a cymbal, chimes). It must come to a C with TUNE and key_shift, within half a semitone
 The lints (design 16.8), each over every preset:
     E1 role coverage   every role in "bar" has at least that many presets, from at least two engines (the launch bar of 12 is the full C08)
     E4 level           loudness at rest within +-3 dB of the role's target ("targets", LUFS of its role's phrase, tools/phrase_level.py)
@@ -44,7 +44,7 @@ The kit lints (design 16.8), over the factory kits (content/kits/factory.json), 
                        kit. Over all pairs (design 16.8: at least 80%). Every preset into every kit is reported beside it, not barred
     "kit_bar" holds the counts as they stand (E3, E4 findings at most; E5 passing pairs in % at least): a ratchet, so they only get better.
 Values are in ParamDef units, as the firmware stores them. A key- or chord-following role (tom) needs its TUNE on a C (multiple of 120)."""
-import json, os, subprocess, sys, tempfile
+import glob, json, os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -64,6 +64,7 @@ ID_BLOCKS = ((141, 199), (207, 249), (420, 455), (464, 484), (704, 799))   # the
 ID_HI = ID_BLOCKS[-1][1]
 POLES = ("Dust", "Haunt", "Glitch", "none")
 ONE_NOTE = ("DRUM", "METAL", "MODAL", "STRING")   # the engines that are one object (engines/Engine.h kOneObject): a new note takes the last one's place
+ROOTED = ("BASS", "CHORD", "LEAD", "PAD")   # the TAGS.TXT roles whose root the firmware follows (app/Roles.h: groups Harmony and Air)
 FOLLOW = {"kick": "free", "snare": "free", "hat": "free", "ride": "free", "perc": "free", "tom": "key", "bass": "chord", "chord": "chord",
           "lead": "key", "pad": "chord"}   # = app/Roles.h kRoles' Follow (a role's AUTO)
 KEYS = {"id", "name", "role", "pole", "sound", "set", "colour", "voices", "about", "sample", "pitch"}
@@ -162,6 +163,18 @@ def check_vals(tag, what, sets, params, errs):
             errs.append("%s: %s %s = %r is not a whole number in %d..%d" % (tag, what, k, x, p["lo"], p["hi"]))
 
 
+def key_shift(sample):
+    """What GRAIN adds by itself, in tenths of a semitone (app/SampleLib.cpp keyShift): a sample tagged with a root and a note's role is brought to C."""
+    folder, name = sample.split("/")
+    for tags in glob.glob(os.path.join(PACKS, "*", "Sample", folder, "TAGS.TXT")):
+        for line in open(tags):
+            f = line.split("\t")
+            if f[0] == name and f[1] in ROOTED and f[2].isdigit():
+                up = -int(f[2]) % 12
+                return 10 * (up - 12 if up > 6 else up)
+    return 0
+
+
 def check_data(data, engs, colour):
     errs, ids, names = [], set(), set()
     for s in data.get("presets", []):
@@ -211,9 +224,9 @@ def check_data(data, engs, colour):
                 errs.append("%s: SAMPLE is the built-in stand-in, 0..%d" % (tag, BUILT_IN - 1))
             pitch = s.get("pitch")
             if FOLLOW[s["role"]] != "free" and pitch != "none":
-                off = (pitch + values_of(s, eng)[names_.index("TUNE")] + 60) % 120 - 60 if isinstance(pitch, int) else None
+                off = (pitch + key_shift(s["sample"]) + values_of(s, eng)[names_.index("TUNE")] + 60) % 120 - 60 if isinstance(pitch, int) else None
                 if off is None or abs(off) > 5:
-                    errs.append("%s: pitch %r + TUNE is not a C: a %s follows the key" % (tag, pitch, s["role"]))
+                    errs.append("%s: pitch %r, the engine's shift and TUNE do not make a C: a %s follows the key" % (tag, pitch, s["role"]))
         elif tune and FOLLOW[s["role"]] != "free" and values_of(s, eng)[names_.index(tune)] % 120:
             errs.append("%s: %s %d is not a C (a multiple of 120): a %s follows the key" % (tag, tune, values_of(s, eng)[names_.index(tune)], s["role"]))
     return errs
@@ -697,6 +710,7 @@ def self_test():
         ("a value out of range", dict(good, id=ID_HI - 3, name="Plant C", set={"TUNE A": 99999})),
         ("COLOUR PAN", dict(good, id=ID_HI - 4, name="Plant D", colour={"PAN": -100})),
         ("a chord on one string", dict(good, id=ID_HI - 6, name="Plant F", role="chord", sound="STRING/PLUCK", set={})),
+        ("a tagged sample tuned twice", dict(next(p for p in data["presets"] if p["id"] == 474), id=ID_HI - 7, name="Plant G", set={"SAMPLE": 7, "TUNE": -30})),
         ("a tom off the key", dict(good, id=ID_HI - 5, name="Plant E", role="tom", sound="Drum/TOM", set={"TUNE A": 450})),
     ]
     missed = 0
