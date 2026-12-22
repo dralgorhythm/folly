@@ -221,12 +221,27 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.ens = kEnsemble;
     P.shape = u01(v[SHAPE]); P.timbre = u01(v[TIMBRE]); P.morph = u01(v[MORPH]);
     P.sub = u01(v[SUB]); P.noise = u01(v[NOISE]); P.velTimb = u01(v[VEL_TIMB]);
+    // what cost() and shed() read (HitCtx::costOnly), then the rest
+    P.reso = u01(v[RESO]);
+    P.drive = u01(v[DRIVE]);
+    P.o2Level = fabsf(u01(v[O2_LEVEL]));
+    P.clipG = v[CLIP] > 0 ? 1.0f + 6.0f * u01(v[CLIP]) : 0.0f;
+    grit::compile(P.grit, v[BITS], v[RATE], v[GRIT_MIX] > 0 ? u01(v[GRIT_MIX]) : 0.0f, u01(v[COMPAND]), u01(v[DRIFT]), u01(v[LOOP_ERR]), u01(v[WOW]), P.sr);
+    // CATHODE's dry ceiling, where a resonant peak can lift the output: a ladder past 0.6, an SVF past Q 3
+    P.ceil = P.ftype >= kLadder ? P.reso > 0.6f : P.reso > 0.85f;
+    P.lowCut = v[LOW_CUT] > 0 ? tanf(3.14159265f * fminf((float)v[LOW_CUT], 0.45f * P.sr) * P.invSr) : 0.0f;
+    P.ring = u01(v[RING]);
+    P.f2Type = (uint8_t)(v[F2_TYPE] > 0 && v[F2_TYPE] <= 4 ? v[F2_TYPE] : 0);
+    P.oscLevel = v[OSC_LEVEL] <= -600 ? 0.0f : v[OSC_LEVEL] >= 0 ? 1.0f : powf(10.0f, (float)v[OSC_LEVEL] * 0.005f);   // -60 dB: off
+    P.stack = (uint8_t)((P.model == kSupersaw || P.model == kWavetable) && v[STACK] >= 2 ? (v[STACK] < kStackMax ? v[STACK] : kStackMax) : 0);
+    P.stackSaw = v[TIMBRE] >= 328 && v[TIMBRE] <= 338;
+    P.hiCut = v[HI_CUT] > 0 ? kHiCutStages : 0;
+    if (ctx.costOnly) return;
     P.tune = (float)v[TUNE] * 0.1f + (float)v[FINE] * 0.01f;
     P.cutoff = 4.321928f + 9.965784f * u01(v[CUTOFF]);   // log2(20) .. log2(20000)
-    P.reso = u01(v[RESO]);
     P.fenv = 7.0f * (float)v[FENV] * 0.001f;
     P.fdecBlk = powf(kOf((float)v[FDECAY], P.sr), (float)kCtl);
-    P.keytrk = u01(v[KEYTRK]); P.drive = u01(v[DRIVE]); P.velCut = u01(v[VEL_CUT]);
+    P.keytrk = u01(v[KEYTRK]); P.velCut = u01(v[VEL_CUT]);
     P.attackN = (int32_t)((float)v[ATTACK] * 0.001f * P.sr + 0.5f);
     P.attackStep = P.attackN > 0 ? 1.0f / (float)P.attackN : 0.0f;
     P.decayK = kOf((float)v[DECAY], P.sr);
@@ -234,7 +249,7 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.relK = kOf((float)v[RELEASE], P.sr);
     P.lfoInc = (float)v[LFO_RATE] * 0.01f * P.invSr * (float)kCtl;
     P.lfoDepth = u01(v[LFO_DEPTH]);
-    P.o2Level = fabsf(u01(v[O2_LEVEL])); P.o2Sign = v[O2_LEVEL] < 0 ? -1.0f : 1.0f;   // under 0: OSC 2 inverted
+    P.o2Sign = v[O2_LEVEL] < 0 ? -1.0f : 1.0f;   // under 0: OSC 2 inverted
     P.o2Shape = v[O2_SHAPE] > 0 ? u01(v[O2_SHAPE]) : 0.0f;   // under 0: the sine side (o2Sine)
     P.o2Sine = v[O2_SHAPE] < 0 ? -u01(v[O2_SHAPE]) : 0.0f;
     P.o2Ratio = v[O2_FINE] == 0 ? powf(2.0f, (float)v[O2_TUNE] * (1.0f / 120.0f))   // (O2 FINE 0: bit-identical to the tenths alone)
@@ -243,34 +258,23 @@ PRISM_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
                                   : powf(2.0f, -1.0f - (float)v[SUB_OCT] + (float)v[SUB_TUNE] * (1.0f / 120.0f));
     if (v[ATK_CURVE] > 0 && P.attackN > 1) P.atkK = 1.0f - powf(1.0f - 1.0f / 1.3f, 1.0f / (float)P.attackN);
     P.lfoFree = v[LFO_FREE] > 0;
-    P.clipG = v[CLIP] > 0 ? 1.0f + 6.0f * u01(v[CLIP]) : 0.0f;
-    grit::compile(P.grit, v[BITS], v[RATE], v[GRIT_MIX] > 0 ? u01(v[GRIT_MIX]) : 0.0f, u01(v[COMPAND]), u01(v[DRIFT]), u01(v[LOOP_ERR]), u01(v[WOW]), P.sr);
-    // CATHODE's dry ceiling, where a resonant peak can lift the output: a ladder past 0.6, an SVF past Q 3
-    P.ceil = P.ftype >= kLadder ? P.reso > 0.6f : P.reso > 0.85f;
     P.ceilHold = (int32_t)(0.025f * P.sr + 0.5f);
     P.ceilRel = expf(-1.0f / (0.150f * P.sr));
-    P.lowCut = v[LOW_CUT] > 0 ? tanf(3.14159265f * fminf((float)v[LOW_CUT], 0.45f * P.sr) * P.invSr) : 0.0f;
     // The one-shot ring (a gate-0 hit, what the host sends when the engine decides): the attack, then DECAY to -60 dB.
     P.tail = (float)P.attackN * P.invSr + (float)v[DECAY] * 0.001f;
     P.declickN = (int32_t)(kDeclickMs * 0.001f * P.sr + 0.5f);
     P.gate = v[GATE] > 0;
     P.subInv = v[SUB_INV] > 0;
-    P.ring = u01(v[RING]);
     P.envTimb = (float)v[ENV_TIMB] * 0.001f;
-    P.f2Type = (uint8_t)(v[F2_TYPE] > 0 && v[F2_TYPE] <= 4 ? v[F2_TYPE] : 0);
     P.f2Par = v[F2_ROUTE] > 0;
     P.f2Off = (float)v[F2_CUT] * (1.0f / 120.0f);   // tenths of a semitone
     P.f2Env = 7.0f * (float)v[F2_ENV] * 0.001f;
     P.f2Kt = u01(v[F2_KEYT]);
     P.f2K = 2.0f - 1.96f * u01(v[F2_RESO]);
     P.f2G1 = 1.0f - u01(v[F2_BAL]);
-    P.oscLevel = v[OSC_LEVEL] <= -600 ? 0.0f : v[OSC_LEVEL] >= 0 ? 1.0f : powf(10.0f, (float)v[OSC_LEVEL] * 0.005f);   // -60 dB: off
     P.outG = kLevel * (v[GAIN] > 0 ? powf(10.0f, (float)v[GAIN] * 0.005f) : 1.0f);
-    P.stack = (uint8_t)((P.model == kSupersaw || P.model == kWavetable) && v[STACK] >= 2 ? (v[STACK] < kStackMax ? v[STACK] : kStackMax) : 0);
-    P.stackSaw = v[TIMBRE] >= 328 && v[TIMBRE] <= 338;
     P.stackDet = u01(v[STACK_DET]); P.stackMix = u01(v[STACK_MIX]);
-    if (v[HI_CUT] > 0) {
-        P.hiCut = kHiCutStages;
+    if (P.hiCut) {
         const float g = tanf(3.14159265f * fminf((float)v[HI_CUT], 0.45f * P.sr) * P.invSr);
         for (int s = 0; s < kHiCutStages; ++s) {
             const float k = 1.0f / kHiCutQ[s], a1 = 1.0f / (1.0f + g * (g + k));

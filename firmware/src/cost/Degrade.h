@@ -93,6 +93,15 @@ inline bool apply(PartDesc& p, Action a) {
     }
 }
 
+// All that apply() writes. An action is tried on the part itself and taken back, never on a copy: a part is mostly its tables, and a kit that lands
+// builds the ladder in the audio interrupt.
+struct Taken {
+    uint8_t voices, amp, fx, detail;
+    bool ampLite;
+    explicit Taken(const PartDesc& p) : voices(p.voices), amp(p.amp), fx(p.fx), detail(p.detail), ampLite(p.ampLite) {}
+    void back(PartDesc& p) const { p.voices = voices; p.amp = amp; p.fx = fx; p.detail = detail; p.ampLite = ampLite; }
+};
+
 // What the ladder is built from, folded into `h`: whoever keeps a ladder builds it again when this changes. The panel and the instrument both ask
 // here, so the ladder MIX names a step of is the one the governor walks.
 constexpr uint32_t kSignatureSeed = 2166136261u;
@@ -123,20 +132,21 @@ inline int buildLadderIn(PartDesc* work, int n, Step* out, int cap) {
         const uint16_t mask = kShedOrder[r].actions;
         for (int k = 0; k < n; ++k) {
             const int q = order[k];
-            PartDesc t = work[q];                 // the part an action is tried on: the same as work[q] until one applies (a refused action leaves it alone)
+            PartDesc& p = work[q];
             for (;;) {   // the action of this rung that saves the most on this part, again, until none applies
                 Action best = Action::Count; float bestSaved = 0.001f, now = -1.0f;
                 for (int a = 0; a < static_cast<int>(Action::Count); ++a) {
                     if (!((mask >> a) & 1)) continue;
-                    if (!apply(t, static_cast<Action>(a))) continue;
-                    if (now < 0.0f) now = partCost(work[q]);
-                    const float sv = now - partCost(t);
-                    t = work[q];
+                    const Taken was(p);
+                    if (!apply(p, static_cast<Action>(a))) continue;
+                    const float then = partCost(p);
+                    was.back(p);
+                    if (now < 0.0f) now = partCost(p);
+                    const float sv = now - then;
                     if (sv > bestSaved) { bestSaved = sv; best = static_cast<Action>(a); }
                 }
                 if (best == Action::Count) break;
-                apply(work[q], best);
-                t = work[q];
+                apply(p, best);
                 push(q, best, bestSaved);
             }
         }
