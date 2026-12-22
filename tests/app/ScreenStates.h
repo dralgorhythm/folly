@@ -490,6 +490,19 @@ inline const ScreenStateList& screenStates() {
             r.tp.playing = 1; r.tp.songPlaying = 1; r.tp.playRow = 1; r.tp.pat = r.pj->row[1].ground; r.tp.repLeft = r.pj->row[1].times; r.tp.shownStep = 6;
             r.ui->tick();
         }},
+        {"deck-round-would", [](Rig& r) {   // ROUND turned: the song it would deal, faint, in place of the one there
+            app::makeDemo(*r.pj);
+            r.key(Key::Glob); r.key(Key::Right);
+            r.ui->turn(7, 4);
+            r.ui->tick();
+        }},
+        {"deck-starter-would", [](Rig& r) {   // STARTER turned: the picked slot's Ground as it would be, faint, among the others
+            const uint8_t g[] = {0, 1, 0, 2};
+            for (int i = 0; i < 4; ++i) app::rowSlotInsert(*r.pj, i, g[i]);
+            r.key(Key::Glob); r.key(Key::Right); r.key(Key::Down);
+            r.ui->turn(3, 2);
+            r.ui->tick();
+        }},
         {"harmony", [](Rig& r) {   // INFO's face one (H04a): A minor, four chords, the third borrowed; the second sounding, the third dealt next
             r.pj->key = 9; r.pj->scale = 2;
             app::Progression& pg = r.pj->grounds[r.tp.pat].prog;

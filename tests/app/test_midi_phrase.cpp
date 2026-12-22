@@ -77,7 +77,7 @@ int main() {
     CHECK(p.id == 1000 && p.kind == (uint8_t)Role::Lead && p.len == 16 && !strcmp(p.name, "GROOVE"));
     CHECK(stepOn(p.steps[0]) && p.steps[0].note == 0 && p.steps[0].vel == 100);   // the highest note of the step, degree 0 from A
     CHECK(p.steps[4].note == 2 && p.steps[8].note == 4 && p.steps[12].note == 6);   // C E G: degrees 2 4 6 of A minor
-    CHECK(p.steps[8].micro == 5 && p.steps[4].gate == 64 && p.steps[12].gate == 127 && p.steps[0].gate == 32);   // micro in ticks; gates in 32nds
+    CHECK(p.steps[8].micro == 5 && p.steps[4].gate == 64 && gateLen(p.steps[12].gate) == 4 * kGatePerStep && p.steps[0].gate == 32);   // micro in ticks; gates in 32nds
     CHECK(!stepOn(p.steps[1]) && !stepOn(p.steps[15]));
     // as a bass: the lowest note (A3), as chord tones of the I triad from it (A C E: 0 1 2, an octave up 3 4 5; G is nearest the next A: 6)
     CHECK(read(smf::file(kDiv, {lead}), Role::Bass, 9, 2) == 1);
