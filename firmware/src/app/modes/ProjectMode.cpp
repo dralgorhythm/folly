@@ -190,10 +190,10 @@ bool ProjectMode::key(Key k) {
             if (p_.ps.shift) p_.saveSlot(); else p_.loadSlot();
             p_.dirty();
             return true;
-        case Key::Play: {   // stopped, on a tape that is not in: it goes in, and plays
+        case Key::Play: {   // on a tape that is not in: it goes in, and plays
             SlotInfo si;
             const bool tape = !info() && !exportRow() && p_.slot_ != p_.undoing().beside.slot && (p_.slot_ < 0 || p_.slotInfo(p_.slot_, si));
-            if (p_.transport().playing || !tape) return false;
+            if (!tape) return false;
             p_.loadSlot();
             return p_.undoing().beside.slot != p_.slot_;   // (it would not load, and says why: nothing plays)
         }

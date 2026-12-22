@@ -285,6 +285,11 @@ class Ui : public Panel, public ViewSource {
     uint32_t shiftAt_ = 0;
     bool shiftUsed_ = false;
     bool shiftMap() const;
+    // SHIFT or HAND tapped and nothing else: what it shows while held stays up for kPeekMs, or until the next touch (HAND's cards play from it)
+    Key peek_ = Key::Count;
+    uint32_t peekAt_ = 0;
+    void endPeek();
+    bool peeks(Key k, uint32_t downAt, bool used);
     // It covers the whole screen, a tenth of a second to send, so it comes and goes a part at a time and the page moves in between
     uint8_t mapParts_ = 0;
     uint32_t mapAt_ = 0;
@@ -363,7 +368,8 @@ class Ui : public Panel, public ViewSource {
     // THROW: the FX key held. A tap (nothing thrown while held) opens FX on its release; a lane key while it is held throws the lane into send
     // slot A (SHIFT: B) until let go; pressed again in the same hold it latches, and a press on a latched lane lets it go.
     bool fxDown_ = false, fxThrew_ = false;
-    bool handDown_ = false;
+    bool handDown_ = false, handUsed_ = false;   // HAND held (or its cards still shown after a tap); a card played, or it was no tap alone
+    uint32_t handAt_ = 0;
     bool muteDown_ = false, muteUsed_ = false, muteNow_ = false;   // M held / a lane key muted its lane while held / it was pressed with SHIFT
     // A card or a chord posted for the bar line, for the screen: it waits while the step it lands on is ahead, in the run it was asked in.
     struct BarWait {
