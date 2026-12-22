@@ -551,6 +551,7 @@ int main() {
     testNothingLost();
     testPedal();
     testPerformances();
+    testRoundLive();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

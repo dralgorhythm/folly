@@ -63,6 +63,7 @@ class Ui : public Panel, public ViewSource {
     void keyUp(Key k);
     bool recWaits() const { return recLatched_ && !tp_.playing; }   // REC was tapped while stopped: it records from PLAY on
     bool recOn() const { return recHeld_ || recLatched_; }   // REC: held, or tapped on
+    bool recKeeps() const override { return tp_.playing && (recOn() || tp_.draft.on || takeHas()); }
     bool stepRecording() const { return recOn() && tp_.playing && !songOn(); }   // the lane keys write steps (L9)
     bool taking() const { return recOn() && tp_.playing && songOn(); }   // the song plays: what lands goes into it, and no step is written (design 13.1)
     bool songOn() const { return tp_.songPlaying || tp_.draft.on; }   // the song plays, or is being made by playing it (SongDraft)
@@ -257,6 +258,7 @@ class Ui : public Panel, public ViewSource {
     void writeTake();              // those too, then all of it into the song: a gesture
     void keepTake();               // (its second half)
     bool takeAlone(const Undo::Tag* top, bool again);   // UNDO, REDO while recording: the take's last change, if no gesture has it
+    void songTurns(const Undo::Tag& t, bool again);     // ... and what plays, when the gesture was a whole song's (a Round)
     void takeTurn(const Undo::Tag& t, bool again);      // the take's changes in a gesture that went back or came again
     void songSays(const TakeHit& h, bool again);        // a lane's mute was the song's before the hand's, and is again
     void landName(Str<40>& out, const core::Landing& l) const;
