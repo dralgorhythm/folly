@@ -1,5 +1,5 @@
 // Ringing bounds (W03), committed with the kernel. Ringing is not in the demo set, so the demo deputy set none in
-// research/kernel-bounds.md; these are W03's, from audit 03 §3.5 and the ringers' published plain courses, and go to
+// docs/KERNEL_BOUNDS.md; these are W03's, from audit 03 §3.5 and the ringers' published plain courses, and go to
 // the demo deputy with the PR. A method that sounds right but breaks one goes back to the deputy, never a wider number.
 // Ticks: 24 a step, 96 a beat, 384 a bar.
 #pragma once
@@ -26,7 +26,7 @@ constexpr int kMinSameChannelGap = 6;
 // The build and release: TENSION is 0 at rounds and peaks at least this much (of 65535) somewhere in every plain course.
 constexpr int kTensionPeakPct = 60;
 
-// Demo deputy's additions (research/kernel-bounds.md, 2026-12-21): (1) place taps: a lane on a place sounds once a row at a
+// Demo deputy's additions (docs/KERNEL_BOUNDS.md, 2026-12-21): (1) place taps: a lane on a place sounds once a row at a
 // fixed offset, value = the bell, every working bell in every working place over a plain course; (2) the row home to rounds
 // reads TENSION 0 and PHASE 0 on the tick it starts; (3) kGrooveHitsMax applies only faster than a 16th: at a 16th, 16 a bar.
 // Every world: each named reading moves at least this much of full scale over 8 bars in at least one preset.

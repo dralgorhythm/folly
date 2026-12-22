@@ -231,19 +231,25 @@ void anotherDrummer() {
     ok(dealt && (sources & 1 << SRC_STEPS) && (sources & 1 << SRC_WORLD) && (sources & 1 << SRC_PHRASE), "it took over steps, worlds and phrases");
 }
 
-// The demo at BREAK: the floor and the stab step out but for the kick on the Ground's one, and it plays all of them at GROUND.
+// The demo at each ENERGY: at BREAK the floor and the stab step out but for the kick on the Ground's one, GROUND brings them, and a few hits
+// wait for LIFT and a few for PEAK.
 void demoBreaks() {
     Rig r;
     dealDemo(*r.pj);
     int cut = 0;
-    for (const Ground& g : r.pj->grounds)
+    for (const Ground& g : r.pj->grounds) {
+        int more[EN_PEAK + 1] = {};
         for (int l = 0; l < cap::kLanes; ++l)
             for (int i = 0; i < g.lanes[l].len; ++i) {
                 const StepCore& s = stepAt(g, l, i);
                 if (!stepOn(s)) continue;
-                ok(!belowWindow(s, EN_GROUND) && !aboveWindow(s, EN_PEAK), "the demo plays every step at GROUND and up");
-                cut += belowWindow(s, EN_BREAK);
+                ok(!aboveWindow(s, EN_PEAK), "ENERGY up never takes a hit of the demo away");
+                cut += energyLo(s) == EN_GROUND;
+                ++more[energyLo(s)];
             }
+        const int d = (int)(&g - r.pj->grounds);
+        if (d < 4) ok(more[EN_LIFT] >= 4 && more[EN_LIFT] + more[EN_PEAK] <= 40, "a few hits of each of the demo's Grounds wait for LIFT");   // count-ok: the demo's four Grounds
+    }
     ok(cut > 50, "ENERGY at BREAK takes the floor out of the demo");
 }
 
@@ -263,6 +269,83 @@ void leavingFx() {
     r.key(Key::Mixer);
     ok(!r.ui->toast(), "the row's name went with FX");
     ok(labels() == mix, "MIX reads as it did: " + labels());
+}
+
+// M held with a lane key held: that lane alone from the bar line; the same again brings back the ones that played, and one UNDO takes either back.
+void laneAlone() {
+    for (int playing = 0; playing < 2; ++playing) {
+        const std::string n = playing ? "playing: " : "stopped: ";
+        Rig r;
+        dealDemo(*r.pj);
+        run(r, 1);
+        if (playing) { key(r, Key::Play); run(r, 40); }
+        const auto muted = [&] { int m = 0; for (int i = 0; i < cap::kLanes; ++i) m |= (r.pj->sounds[i].mute != 0) << i; return m; };
+        const auto alone = [&](int lane) {
+            r.ui->keyDown(Key::Mute); r.ui->layerDown(lane);
+            for (int i = 0; i < 40; ++i) { r.sv.now += 20; r.ui->tick(); }
+            r.ui->layerUp(lane); r.ui->keyUp(Key::Mute);
+        };
+        const int was = muted(), all = (1 << cap::kLanes) - 1;
+        r.ui->undoing().start();
+        alone(0);
+        if (playing) { ok(muted() == was, n + "nothing before the bar line"); run(r, 1500); }
+        ok(muted() == (all & ~1), n + "lane 1 alone");
+        alone(0);
+        if (playing) run(r, 1500);
+        ok(muted() == was, n + "the same again: the lanes that played are back, and no other");
+        alone(6);
+        if (playing) run(r, 1500);
+        ok(muted() == (all & ~(1 << 6)), n + "another lane alone");
+        r.sv.now += 2000; r.ui->tick();
+        undo(r);
+        ok(muted() == was, n + "one UNDO brings all of them back");
+    }
+}
+
+// A change made more than half a minute ago is asked about before UNDO takes it back while the song plays, and not asked about when stopped.
+void undoOfOldThings() {
+    for (int playing = 0; playing < 2; ++playing) {
+        Rig r;
+        dealDemo(*r.pj);
+        run(r, 1);
+        if (playing) key(r, Key::Play);
+        r.ui->undoing().start();
+        const auto rest = [&](uint32_t ms) { for (uint32_t t = 0; t < ms; t += 20) { r.sv.now += 20; r.ui->tick(); } };
+        const auto filter = [&] { return r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER]; };
+        const int home = filter();
+        r.ui->turn(7, -8); rest(2000);
+        const int first = filter();
+        r.ui->turn(7, -8); rest(40000);
+        const int second = filter();
+        r.ui->turn(7, -8); rest(2000);
+        r.key(Key::SongK);
+        ok(filter() == second && !r.ui->asking(), "UNDO of a fresh turn is not asked about");
+        rest(500);
+        r.key(Key::SongK);
+        if (playing) {
+            ok(filter() == second && r.ui->asking(), "playing: a turn 40 s old is asked about, and still heard");
+            rest(500);
+            r.key(Key::SongK);
+        }
+        ok(filter() == first, "then it goes back");
+        rest(500);
+        r.key(Key::SongK);
+        ok(filter() == home, "and the ones behind it follow without a question");
+    }
+}
+
+// A knob whose value the Ground's steps hold says so (Ground 4's kicks hold DUCK DEPTH).
+void stepsKeepTheirOwn() {
+    Rig r;
+    dealDemo(*r.pj);
+    r.tp.pat = cap::kGrounds > 3 ? 3 : 0;   // count-ok: Ground 4
+    r.key(Key::ModK);
+    r.key(Key::Right);
+    for (int i = 0; i < 12 && !(r.ui->toast() && !strcmp(r.ui->toast(), "DUCK")); ++i) r.key(Key::Down);
+    r.ui->turn(2, 5);
+    ok(r.ui->toast() && !strcmp(r.ui->toast(), "16 STEPS HOLD DUCK DEPTH"), std::string("DUCK DEPTH says who holds it: ") + (r.ui->toast() ? r.ui->toast() : ""));
+    r.ui->turn(3, 5);
+    ok(!r.ui->toast() || !strstr(r.ui->toast(), "DUCK REL"), "and a knob nobody holds does not");
 }
 
 // The same landing deals the same beat wherever it comes from: lifted off by another card and back, or played again by the song.
@@ -874,6 +957,9 @@ int main() {
     anotherDrummer();
     demoBreaks();
     leavingFx();
+    laneAlone();
+    undoOfOldThings();
+    stepsKeepTheirOwn();
     drummerAgain();
     harmonyCards();
     twoOnTheRest();

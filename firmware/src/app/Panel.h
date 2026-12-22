@@ -130,6 +130,7 @@ class Panel {
     bool putStepEx(int ln, int i, const StepEx& e);   // ... written back (false: the pool is full; what fit is in)
 
     int16_t& pageValue(int page, int param);
+    void sampleKnobTurned(int lane, int page, int param);   // a loop is searched, and slices are cut, once the knob they follow has stopped
     int pageValue(int page, int param) const;
     int shownValue(int page, int param) const;   // what a cell shows: the open step lock's value if it has one for this knob, else the sound's
     int paramMax(int page, int param) const;
@@ -197,6 +198,7 @@ class Panel {
     // ---- what a mode asks of the whole panel: the shell (app::Ui) owns the active mode and the mode controllers, so it answers these
     virtual void setMode(Mode m, int page = -1) = 0;
     virtual void goBack() = 0;
+    virtual bool recKeeps() const = 0;      // REC is on, or has something of this run that STOP writes: the song it is for has to stay
     virtual void selectLane(int i) = 0;
     virtual void selectPattern(int p) = 0;
     virtual void settle() = 0;              // everything the UI points at, made valid for the model as it is now

@@ -129,9 +129,8 @@ static void drawSoundLabel(Canvas& cv, const Ui& ui, const UiFrameState& f, uint
     upper(v);
     auto wide = [](const char* s) { return Canvas::measure(F::kDisplay600_16, s, kLs06); };
     int np = 0;
-    const engines::PageDef* pages = enginePages(pj.sounds[ui.part()].engine, &np);
-    const int at = enginePageOf(ui.page());
-    if (ui.page() >= kFaceEngine && at < np && hasScene(pj.sounds[ui.part()].engine, pages[at]) && views::backdropOf(pj.sounds[ui.part()].engine + kCast)) cv.fill(15, 90, wide("LANE ") + wide(lno.c_str()) + wide(v.c_str()) + 18, 27, 0x0c0e18, 170, 6);   // a painted sky under it may be pale
+    enginePages(pj.sounds[ui.part()].engine, &np);
+    if (ui.page() >= kFaceEngine && enginePageOf(ui.page()) < np && views::backdropOf(pj.sounds[ui.part()].engine)) cv.fill(15, 90, wide("LANE ") + wide(lno.c_str()) + wide(v.c_str()) + 18, 27, 0x0c0e18, 170, 6);   // a painted sky under it may be pale
     int x = 24 + cv.text(F::kDisplay600_16, 24, 95, "LANE ", kDim, Align::Left, kLs06);
     x += cv.text(F::kDisplay600_16, x, 95, lno.c_str(), acc, Align::Left, kLs06);
     cv.text(F::kDisplay600_16, x, 95, v.c_str(), kDim, Align::Left, kLs06);
@@ -220,14 +219,18 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
     }
     if (page >= kFaceEngine) {
         int nd = 0, np = 0;
-        engines::paramsOf(so.engine, &nd);
+        const core::ParamDef* defs = engines::paramsOf(so.engine, &nd);
         const engines::PageDef* pages = enginePages(so.engine, &np);
         int16_t v[cap::kSoundParams];
         shownParams(ui.pattern(), pos, so, v, nd);
         if (enginePageOf(page) < np) {
             showLate(f, pages[enginePageOf(page)], v, nd);
             const HitFaceIn in{so.engine, v, f.plays, f.sounding, f.hitAgeMs, acc, &ui.samples(), f.turnMs, f.turnWay, f.moves, views::backdropOf(so.engine + kCast)};
-            if (const SceneDraw scene = sceneOf(so.engine, pages[enginePageOf(page)])) { scene(cv, in, kPartHex[ui.part()]); return; }
+            if (const SceneDraw scene = sceneOf(so.engine, pages[enginePageOf(page)])) {
+                for (int i = 0; i < nd; ++i) v[i] = (int16_t)travelSeen(defs[i], v[i]);   // (a scene shows the turn; a wave face plays the values)
+                scene(cv, in, kPartHex[ui.part()]);
+                return;
+            }
             if (drawHitFace(cv, pages[enginePageOf(page)], in)) return;
         }
     }

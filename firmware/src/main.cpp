@@ -314,6 +314,7 @@ int main() {
     // the kit bank: before the sample cache is sized from what SDRAM has left (each read goes through the scratch project)
     gKits.init(new app::Kit[cap::kKitBank], cap::kKitBank);
     transport.kit.staged = new app::Kit;   // the kit waiting for its bar line (app/KitSwap.h)
+    transport.song.other = new app::Project;   // the song that waits for its bar line, then the one that left (app/SongSwap.h)
     transport.songKit.home = new app::Kit;   // the player's own sounds while the song plays on another kit
     if (cardOk) board::card.loadKits(gKits, *scratchProject, *samples, &gKitsSkipped);
 
@@ -370,6 +371,7 @@ int main() {
     if (presets.ignored > 0) {
         ui->say(app::Toast::PresetsIgnored, presets.ignored);
     }
+    if (board::card.samplesIgnored() > 0) ui->say(app::Toast::SamplesIgnored, board::card.samplesIgnored());
 
     instrument.init(AUDIO_SAMPLE_RATE, *project, transport, *samples);
     instrument.setCycleCounter(perf::cycles);   // the per-section CPU numbers (the debug mailbox, the CPU meter)

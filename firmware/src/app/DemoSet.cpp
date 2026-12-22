@@ -1,4 +1,4 @@
-// THE DEMO SET (D02 #177): the performable set on the v10 model. Its content is the demo deputy's (research/demo-plan.md section 1); the
+// THE DEMO SET (D02 #177): the performable set on the v10 model. Its content is a matter of taste, so changing it is the owner's call; the
 // factory builders (FactoryProjects.cpp) are X06's and are regenerated on their own.
 #include <string.h>
 
@@ -20,7 +20,7 @@
 
 namespace app {
 
-// ---- THE DEMO SET (D02 #177): the performable set's skeleton on the v10 model (research/demo-plan.md section 1; the demo deputy writes it).
+// ---- THE DEMO SET (D02 #177): the performable set's skeleton on the v10 model.
 // Ten lanes, one sound each: 1 KICK, 2 CLAP (Drum); 3 HAT, 4 RIDE (Metal); 5 PERC (sampler); 6 TOM (Modal); 7 BASS, 8 STAB (Cathode);
 // 9 BELL (FM); 10 AIR (sampler). Four 4-bar Grounds: 1 "loose" 100 swung, 1b "build" 116, 2 "break" (no kick, the relative major's chords),
 // 3 "tight" 124 straight. World A is Fireflies (HAT both ways, RIDE, BELL), world B Sandpile (PERC the trickle, TOM the avalanches as
@@ -138,6 +138,18 @@ void tune(Ground& g, int which) {
     }
 }
 
+// Steps that play only from LIFT up (l) or at PEAK (p), quieter than the beat they decorate
+void waiting(Ground& g, int lane, const char* bar) {
+    for (int i = 0; i < g.lanes[lane].len; ++i) {
+        const char c = bar[i % cap::kStepsPerBar];
+        StepCore& st = stepAt(g, lane, i);
+        if (c == '.' || stepOn(st)) continue;
+        st.flags |= kStepOn;
+        st.vel = 72;
+        st.energy = packEnergy(c == 'l' ? EN_LIFT : EN_PEAK, EN_PEAK, 1);
+    }
+}
+
 void demoGround(Ground& g, int which) {
     makeGround(g);
     g.bars = kDemoBars;
@@ -209,6 +221,15 @@ void demoGround(Ground& g, int which) {
                 StepCore& st = stepAt(g, lane, i);
                 if (stepOn(st)) st.energy = packEnergy(EN_GROUND, energyHi(st), ratchet(st));
             }
+    // ENERGY up: a few hits wait for LIFT, and a few more for PEAK (FILL is PEAK too). Ground 1's claps are played by hand, so none wait there.
+    static constexpr int kWaits[] = {D_KICK, D_CLAP, D_HAT}, kWaitLanes = sizeof kWaits / sizeof kWaits[0];
+    static const char* const kWaiting[kDemoGrounds][kWaitLanes] = {   // a bar of KICK, CLAP and HAT: l from LIFT, p at PEAK, only where the lane has no hit
+        {"..........l....p", nullptr, nullptr},
+        {"..........l....p", ".......l.p......", "...l...p...l...p"},
+        {nullptr, nullptr, "l...l...l...l..."},
+        {".......p..l...l.", ".......l.p....l.", ".l.....p.l...p.."},
+    };
+    for (int k = 0; k < kWaitLanes; ++k) if (kWaiting[which][k]) waiting(g, kWaits[k], kWaiting[which][k]);
 }
 }  // namespace
 

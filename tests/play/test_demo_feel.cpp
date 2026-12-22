@@ -1,4 +1,4 @@
-// The demo set's feel tests (D04 #179, research/demo-plan.md section 2) on the set's own play-through, tests/play/scripts/demo.play: the run
+// The demo set's feel tests (D04 #179) on the set's own play-through, tests/play/scripts/demo.play: the run
 // the hit-list golden pins, scored here against what each test means. Two-run tests play the same script with one gesture taken out.
 //   1  alive at once: the kick, hats and bass sound within a beat of PLAY
 //   2  tight (the logic half): every lane-key tap sounds on its own tick, and what REC wrote plays back on the same ticks a Ground later

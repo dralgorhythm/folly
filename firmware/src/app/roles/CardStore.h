@@ -45,10 +45,16 @@ class CardStore {
     virtual bool keepPlaying(const Project& pj, const WorkPlace& at) { return false; }
     virtual Toast cardProblem() { return kNoToast; }   // why the card is not being written to, for the screen (None: it is)
     virtual bool loadFellBack() { return false; }        // the last load's newest save was damaged: this is the one before it
-    virtual void loadFactory(int i, Project& pj) { makeFactoryProject(i, pj); }
+    virtual void loadFactory(int i, Project& pj) { makeFactoryProject(i, pj, kits()); }
     virtual const Project* peekSlot(int slot, int& missing) = 0;   // reads a slot, touching nothing that plays. nullptr: it cannot be read. missing: samples the project uses that this card does not have. Stays until the next read
     virtual Project& draft() = 0;                        // a whole song's room to work in (a read's own: good until the next read)
     virtual void takePeek(Project& pj) = 0;              // that project becomes `pj`: what plays stops, its samples are loaded
+    // A song changed while another plays (app/SongSwap.h). songWaits: `pj` will land on a bar line (nullptr: it has, or will not), and the samples
+    // of its first Ground are read beside those of what plays. songReady: they are in memory, or will not be while the other song plays.
+    // songLanded: the project is the other song now; what plays goes on, and the samples it lacks come as any sample chosen while playing does.
+    virtual void songWaits(const Project* pj) {}
+    virtual bool songReady() { return true; }
+    virtual void songLanded() {}
     virtual bool deleteSlot(int slot) = 0;               // false: the project is still there
     virtual const KitBank* kits() const { return nullptr; }
     // A kit of the player's own (W12): to the card under its name and into the bank, over their own kit of that name. Stopped or playing: the

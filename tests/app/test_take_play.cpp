@@ -172,8 +172,8 @@ void takerig::testUndoWhileRecording() {
         ok(r.tp.cards.any() && on > 4 && !off, "the new drums play before the next bar line: " + std::to_string(on) + " hits of theirs, " + std::to_string(off) + " not");
         r.to(50); r.stop();
         const std::string made = drums(r, 5 * cap::kTicksPerStep);
-        r.with(Key::Spare, 0); r.rest(100);
-        ok(!r.tp.cards.any() && r.pj->nRowEvents == 1, "the take is the card: " + lines(*r.pj));
+        r.rest(100);
+        ok(!r.tp.cards.any() && r.pj->nRowEvents == 1, "the take is the card, and it went home with it: " + lines(*r.pj));
         Rig q; *q.pj = *r.pj;
         q.ui->undoing().start(); q.songPage(); q.key(Key::Play); q.to(50);
         const std::string again = drums(q, 5 * cap::kTicksPerStep);
@@ -323,6 +323,8 @@ void perform(const Mix& mix, int starter, uint32_t dice, bool over) {
     int total = 0;
     for (int s = 0; s < r.pj->rowLen; ++s) total += (int)rowSlotSteps(*r.pj, s);
 
+    // now and then a card lies on the table before PLAY
+    if (!over && (mix.does & kHand) && roll(2)) r.with(Key::Spare, 1 + roll(7));
     r.sink.hits.clear();
     r.rec();
     const int end = over ? total - 40 : 220 + roll(100);   // (what waits for a bar after the end is not the song's)
@@ -356,14 +358,32 @@ void perform(const Mix& mix, int starter, uint32_t dice, bool over) {
     ok(readProject(src, *scratch, *q.pj, q.lib.get(), &missing) && slots(*q.pj) + lines(*q.pj) == song, name + "the file has the song");
     q.ui->undoing().start();
     q.songPage(); q.key(Key::Play); q.to(last + 1); q.stop();
-    std::vector<Heard::Hit> back = q.sink.hits, differ;
-    for (auto* v : {&heard, &back}) {
-        v->erase(std::remove_if(v->begin(), v->end(), [&](const Heard::Hit& h) { return h.tick >= (long)last * cap::kTicksPerStep; }), v->end());
-        std::sort(v->begin(), v->end());
-    }
-    std::set_symmetric_difference(heard.begin(), heard.end(), back.begin(), back.end(), std::back_inserter(differ));
-    ok(!heard.empty() && differ.empty(), name + "played back it is what was heard: " + std::to_string(differ.size()) + " notes differ" +
-       (differ.empty() ? "" : ", the first at step " + std::to_string(differ[0].tick / cap::kTicksPerStep) + " on lane " + std::to_string(differ[0].lane + 1)) + "; " + song);
+    // ... and every play after it is that one again: here, where it was recorded, and there, where it was loaded
+    const auto again = [&](Rig& at) {
+        at.sink.hits.clear();
+        at.songPage();
+        while (at.ui->rowCursor()) at.key(Key::Up);
+        at.key(Key::Play); at.to(last + 1); at.stop(); at.rest(2000);
+        return at.sink.hits;
+    };
+    const auto cut = [&](std::vector<Heard::Hit> v) {
+        v.erase(std::remove_if(v.begin(), v.end(), [&](const Heard::Hit& h) { return h.tick >= (long)last * cap::kTicksPerStep; }), v.end());
+        std::sort(v.begin(), v.end());
+        return v;
+    };
+    heard = cut(heard);
+    const auto same = [&](std::vector<Heard::Hit> back, const char* what) {
+        std::vector<Heard::Hit> differ;
+        back = cut(back);
+        std::set_symmetric_difference(heard.begin(), heard.end(), back.begin(), back.end(), std::back_inserter(differ));
+        ok(!heard.empty() && differ.empty(), name + what + " it is what was heard: " + std::to_string(differ.size()) + " notes differ" +
+           (differ.empty() ? "" : ", the first at step " + std::to_string(differ[0].tick / cap::kTicksPerStep) + " on lane " + std::to_string(differ[0].lane + 1)) + "; " + song);
+    };
+    same(q.sink.hits, "saved, loaded and played");
+    q.rest(2000);
+    same(again(q), "played a second time after loading");
+    same(again(r), "played again where it was recorded");
+    same(again(r), "and a third time there");
 
     for (int n = 0; r.ui->undoing().undos() && n < 400; ++n) { r.key(Key::SongK); r.rest(30); }
     refreshIdle(*r.pj); refreshIdle(*home);

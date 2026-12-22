@@ -1,6 +1,6 @@
 ---
 name: add-a-kernel
-description: How to add a world (rhythm kernel) or an engine (sound kernel) to Nemesis as a registry row and one file, with its tests, bounds and cost. Use when writing or changing anything under firmware/src/worlds/ or firmware/src/engines/.
+description: Checklist for a world or an engine: contract, tests, bounds, cost. Use when writing or changing anything under firmware/src/worlds/ or firmware/src/engines/.
 ---
 
 # add-a-kernel
@@ -38,7 +38,7 @@ the header wins and this skill gets fixed.
 - **State ≤ `cap::kWorldBytes`, trivially copyable, no pointers** (CYCLE and TEMP shadows `memcpy` it).
 - The host does CYCLE, Energy/DENSITY thresholds on `rank`, quantize, merging and taps: don't
   repeat them in the world. A world never sees samples, seconds, BPM or another world.
-- `draw` reads a published copy, clamps every index, and stays within design L19: a static
+- `draw` reads a published copy, clamps every index, and stays within design L19 (`docs/DESIGN.md`): a static
   frame plus at most ~16 small moving marks.
 
 ## Engines (C3)
@@ -61,7 +61,7 @@ the header wins and this skill gets fixed.
 
 ## Done (tests a kernel PR carries)
 
-1. **Bounds first.** The demo deputy writes the bounds into the issue before you code: for a
+1. **Bounds first.** They go into `docs/KERNEL_BOUNDS.md` before you code (the demo deputy writes them; from outside, ask in the pull request): for a
    world, groove proxies per preset (density per bar, onset histogram against the 16th grid,
    repetition across bars, longest silence); for an engine, level window, spectral-centroid
    band, decay within ±10% of the descriptor, max sample jump at re-strike. Commit them before
@@ -82,7 +82,7 @@ the header wins and this skill gets fixed.
 
 ## Feedback loop
 
-1. Read the issue's bounds and the contract header.
+1. Read the bounds and the contract header.
 2. Write the property tests and bounds; then the kernel, one preset at a time.
 3. Host tests green → WASM parity → QEMU instruction count → slice-report delta in the PR.
 4. If a bound fails, the kernel is wrong, not the bound: bounds change only through the demo

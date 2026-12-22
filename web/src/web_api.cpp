@@ -233,6 +233,11 @@ struct WebServices : HostServices {
     bool worldView(int slot, worlds::SlotView& out) override;
     float laneLevel(int lane) override;
     float listenOut(int lane, int point) override;
+    // What the panel asks of the instrument; HostServices only notes it for the tests, so a call that is missing here does nothing on the page
+    const HitRing* hitRing() override;   // what PRINT keeps
+    void slotOn(int slot, bool on) override;
+    void insertOn(int lane, bool on) override;
+    void stopAllSound() override;
     void previewPreset(int part, int preset) override;
     void previewOver() override;
     void auditionSample(int sample) override;
@@ -388,10 +393,12 @@ struct Web {
     Kit staged;             // the kit waiting for its bar line (app/KitSwap.h)
 
     Kit home;               // the player's own while the song plays on another
+    Project otherSong;      // the song that waits for its bar line, then the one that left (app/SongSwap.h)
 
     Web() {
         tp.kit.staged = &staged;
         tp.songKit.home = &home;
+        tp.song.other = &otherSong;
         sv.withKits();
         alts.init(new KitAltRow[cap::kKitAltRows], cap::kKitAltRows);
         hot.init(new HotSound[cap::kHotSet], cap::kHotSet);
@@ -440,6 +447,11 @@ void WebServices::previewPreset(int part, int preset) {
     if (W->heardNext.sample < 0) W->inst->previewPreset(part, preset);
     else W->hearWaiting();
 }
+
+const HitRing* WebServices::hitRing() { return W->inst->hitRing(); }
+void WebServices::slotOn(int slot, bool on) { W->inst->slotOn(slot, on); }
+void WebServices::insertOn(int lane, bool on) { W->inst->insertOn(lane, on); }
+void WebServices::stopAllSound() { W->inst->stopAllSound(); }
 
 void WebServices::previewOver() {
     W->previewBankCount = 0;

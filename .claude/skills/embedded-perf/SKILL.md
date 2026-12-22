@@ -1,6 +1,6 @@
 ---
 name: embedded-perf
-description: Nemesis's performance budgets, memory topology, and cost model for the STM32H723. Use when optimizing DSP or rendering, placing code/data in fast memory, reasoning about audio dropouts or flash/RAM headroom, or justifying a perf change with numbers.
+description: Audio-path rules, memory map and cost model for the STM32H723. Use when writing code the audio interrupt runs, or for speed, dropouts, flash, RAM and fast memory.
 ---
 
 # embedded-perf
@@ -40,8 +40,8 @@ decision-relevant subset:
 - **Cost unit (u)** = one plain voice = 249 cycles/sample at 550 MHz (`cost/CostTable.h`).
   The governor's 85% line is ~31 u at 520 MHz, in **three lines**: voices × `EngineDesc::cost()`
   + busy lanes × `colour::cost()` (~0.36 u, 0 when neutral) + awake effects (5 u target), so an
-  average voice must cost about 1.4 u or less. Measured lines: `board/board-budgets.md` (project
-  files) and `docs/LEDGER.md`; per-engine cost is checked on the board per checkpoint, never as a merge gate.
+  average voice must cost about 1.4 u or less. Measured lines: the board check log in
+  `docs/BOARD_TESTING.md` and `docs/LEDGER.md`; per-engine cost is checked on the board per checkpoint, never as a merge gate.
 - **CI's cost metric is instructions per audio block**, per kernel, from the ARM build under
   `qemu-system-arm -M mps2-an500 -icount` (deterministic, firmware flags), ratcheted. Host x86
   counts and host ns do **not** track the M7 (the same change measured 25-37% faster on the
@@ -60,7 +60,7 @@ decision-relevant subset:
   under 2 KB to spare. A column array for a picture is `gfx/WaveScratch.h`'s, not a local; a new table of function pointers goes in the tool's `CALLS`.
 - **After start-up nothing allocates; the heap is sealed** (`memory/SdramHeap.h`). Take what is needed once, before `sdramHeapSeal()` in `main()`;
   ctest `first_time` fails on a `new` during a press, and NEMDIAG counts them (`late_allocs`).
-- Board truth (measured vs estimated numbers): `board/board-budgets.md` in the project files;
+- Board truth (measured vs estimated numbers): the board check log in `docs/BOARD_TESTING.md`;
   quote E numbers as estimates.
 
 ## Audio-path rules (each one checkable in review)

@@ -33,6 +33,7 @@ class FxSection {
     // What the CPU governor has taken from the effects (bit n = cost::Action n; cost/Degrade.h): the shared ones in `fxMask`, each part's amp in
     // `ampMask[p]`. The settings stay as they are; the effect is bypassed (faded out and not run) until the ladder gives it back.
     void setDegrade(uint16_t fxMask, const uint16_t ampMask[kSounds]);
+    float asleepUnits() const;      // what the amps and effects now asleep, but switched on, will cost a block once something sounds (voice units)
     bool active() const;
     // `out` is added to (it holds nothing of the parts yet)
     // `gain` is each part's level fader: applied AFTER the amp (the fader must not change how hard the amp is driven) and before the sends
@@ -43,6 +44,7 @@ class FxSection {
     // DUCK (fx/Duck.h): a start of the source lane `offset` samples into the coming process(); each part's amount (its COLOUR DUCK, 0..1);
     // RELEASE and master DEPTH (control rate)
     void duckHit(int offset) { duck_.hit(offset); }
+    void noteHit(int offset) { punch_.hit(offset); }   // any lane's start, for PUNCH's REPEAT
     void setDuckAmount(int part, float a01) { duckAmt_[part] = a01; }
     void setDuck(float releaseMs, float depth01) { duck_.set(releaseMs, depth01); }
     float duckLevel() const { return duck_.level(); }

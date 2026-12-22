@@ -23,7 +23,7 @@ The device's messages say what happened; this page says how. Every page key open
 | + | SHIFT + | STEP TRACKER | a page of steps up |
 | dot | press | anywhere | PRINT: what the lane played becomes its steps |
 | dot | press | anywhere | TEMP held: keep the turns made in this hold |
-| dot | SHIFT + | DECK SONG | deal the Round under the ROUND knob: a shuffled song of this project's Grounds and cards, in place of the song (stopped) |
+| dot | SHIFT + | DECK SONG | deal the Round under the ROUND knob: a shuffled song of this project's Grounds and cards, in place of the song; while anything plays it starts on the next bar |
 | − | press | anywhere | the lane after |
 | − | press | a list | the row below |
 | − | press | HARMONY | the slot's chord a degree down |
@@ -87,7 +87,7 @@ The device's messages say what happened; this page says how. Every page key open
 | P | SHIFT + | anywhere | paste the whole Ground |
 | P | press | DECK TABLE | the held card becomes one of this song's own, in the hand |
 | M (left) | press | anywhere | mute or unmute the lane (playing: on the bar) |
-| M (left) | hold | anywhere | + lane keys: mute or unmute those lanes (playing: on the bar; SHIFT: on the next step); the selected lane stays |
+| M (left) | hold | anywhere | + lane keys: mute or unmute those lanes (playing: on the bar; SHIFT: on the next step); the selected lane stays. Hold the lane key too: that lane alone, and again: the others back |
 | M (left) | SHIFT + | anywhere | mute or unmute on the next step |
 | F (left) | hold | anywhere | a fill while held; lane keys accent |
 | F (left) | SHIFT + | anywhere | drain Energy to the bar line while held |

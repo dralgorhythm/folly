@@ -3,7 +3,7 @@
 // a change can be compared with the build before it, and times FxSection::process.
 //   fx_cost SECONDS [OUT.f32]   a cost run (callgrind: --toggle-collect='fx::FxSection::process*' for instructions per sample)
 //   fx_cost --check             the render gate (ctest fx_render): 3 s against tests/fx/golden/stress.f32, three windows, SNR >= 60 dB
-//   DBOY_UPDATE_GOLDEN=1 fx_cost --check   rewrites the golden (a line in docs/CHANGE_MANIFEST.md)
+//   DBOY_UPDATE_GOLDEN=1 fx_cost --check   rewrites the golden (a file in docs/manifest/)
 // The scene moves a send at 1 s (part 0's delay to 90, part 3's reverb to 0), so the smoothed path is in the render too.
 #include <chrono>
 #include <cmath>

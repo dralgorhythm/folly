@@ -142,7 +142,7 @@ void pool(Canvas& cv, const Backdrop& cast, int cx, const Layer& l, const HitFac
     const bool second = cx > kPoolX[0];
     const float drift = outAt((float)l.time) / (float)kRx, way = (second ? 0.0f : kPi) + (second ? 1.0f : -1.0f) * (2.2f * drift - 1.0f);
     frog(cv, cast, cx + nearest((float)kRx * (0.68f + 0.16f * drift) * cosf(way)), kPoolY + nearest((float)(kRx * kSquash) * 0.0075f * sinf(way)), in.moves, second, turn.spring(), second ? Canvas::kMirror : 0);
-    const float full = (0.26f + 0.5f * (float)l.level * 0.001f) * (1.0f + 0.15f * turn.spring());   // of the painted drop
+    const float full = (0.26f + 0.36f * (float)l.level * 0.001f) * (1.0f + 0.15f * turn.spring());   // of the painted drop
     const bool under = l.bend < 0;
     const uint32_t c = mix(lane, kLit, 200 + l.level * 55 / 1000), lit = mix(lane, kLit, 60);
     const int tip = kTip - (under ? kHigh / 2 : l.bend * kHigh / 480) - nearest(9.0f * shaken(in.moves, 900.0f, 0.012f) + 9.0f * turn.spring());   // the leaf springs up as it lets go

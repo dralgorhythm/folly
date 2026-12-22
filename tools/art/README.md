@@ -19,8 +19,7 @@ cheap and checkable: **source → art grid → bake → firmware preview → che
    | value range | the screen spans > 0.25 luminance (p5..p95) | a scene needs a light mass and a dark mass |
    | mark contrast | live mark vs backdrop round its anchors > 0.15 | the world, not the scenery, must read first |
    | busyness | mean neighbour step < 0.06 | calm ground for moving marks |
-5. **Review** against the brief (research/instrument-design.md "The sound we are going for"; STYLE.md in the visual
-   package), side by side with today's, on the device render.
+5. **Review** against the brief (docs/DESIGN.md 16.11: the three poles), side by side with today's, on the device render.
 
 Composition rules learnt: the frame floats (U05), so compose all 540 rows, with the interesting parts between and below
 the capsules; the live layer's colours are fixed in the face code, so a palette that moves

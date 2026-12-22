@@ -1,6 +1,7 @@
 #pragma once
 #include <stdint.h>
 
+#include "app/Model.h"
 #include "app/Toast.h"
 
 // What the song needs from the card while it plays, a few ms a main-loop pass: its samples, PRISM's wave banks, and the sample someone asked to hear.
@@ -14,6 +15,9 @@ app::Toast auditionProblem();
 bool need(int i);   // sample i into the cache, some of it. False: stop trying for now
 void loadNeededSamples();
 void keepLanesSounding();
+// A song waits to land on its bar line (nullptr: none does): its first Ground's samples are read beside those of what plays.
+void songWaits(const app::Project* pj);
+bool songReady();   // they are in memory, or will not be (no room beside what plays)
 void feedNewSong();   // another project is in: nothing known about the last one's samples holds
 
 void loadNeededWaves();

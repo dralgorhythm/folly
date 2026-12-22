@@ -1,0 +1,21 @@
+# "HAND: cards".
+title Play a card
+press PROJECTS
+turn ROW to DEMO
+press OK
+press HOME
+press PLAY
+bars 2
+roll
+say Hold {HAND}. The cards you hold are laid out, one to a lane key.
+hold HAND
+wait 2
+say Press {LANE 2}. The card is played on the next bar.
+press LANE 2
+bars 3
+say Press it again and it lifts. Everything is as it was.
+press LANE 2
+bars 2
+let HAND
+bars 1
+cut

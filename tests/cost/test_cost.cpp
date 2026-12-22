@@ -212,7 +212,7 @@ static void testGovernor() {
     }
     {   // #408 (K4 full mix): the smoothed load is low but onset blocks peak near panic, and the amp step is ~0.09 of a block. Giving it back
         // overran on the next onset, climbed, and repeated about once a second. A spike every 700 blocks, 60 s of blocks:
-        auto plant = [](int lv, int i) { return (lv == 0 ? 0.62f : 0.53f) + (i % 700 == 699 ? 0.37f : 0.0f); };
+        auto plant = [](int lv, int i) { return (lv == 0 ? 0.63f : 0.53f) + (i % 700 == 699 ? 0.35f : 0.0f); };
         auto run = [&](Governor& g, float giveBack, int blocks, int& changes, int& overruns, bool spikes = true) {
             int last = g.level(); changes = overruns = 0;
             for (int i = 0; i < blocks; ++i) {
@@ -232,6 +232,14 @@ static void testGovernor() {
         CHECK(g.level() == 0 && ov == 0);
         Governor u; run(u, 0.0f, 82700, ch, ov);                                 // a caller that under-states the step: the backoff still
         CHECK(ov <= 6);                                                          // spaces the flaps out (1+2+4+8+16 s of waits)
+    }
+    {   // K9: a block is late from about 93%, so 91% panics; and so does a step line the caller sees coming, before any block was dear
+        Governor g; g.update(0.91f, 8, 0.0f, 3); CHECK(g.level() == 3);
+        Governor h; h.update(0.60f, 8, 0.0f, 2, 0.95f); CHECK(h.level() == 2);
+        for (int i = 0; i < 8000; ++i) h.update(0.40f, 8, 0.05f, 1, 0.84f);      // nothing is given back into a line that would not fit
+        CHECK(h.level() == 2);
+        for (int i = 0; i < 160000; ++i) h.update(0.40f, 8, 0.05f, 1, 0.50f);    // the dear lines are over
+        CHECK(h.level() == 0);
     }
 }
 

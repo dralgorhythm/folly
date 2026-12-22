@@ -487,7 +487,9 @@ static void testRowFace() {
         r.key(Key::SongK);
         r.tp.playing = 1;
         r.shiftKey(Key::Add);
-        ok(song(*r.pj, *was) && has(r.toast(), "STOP FIRST"), "not while anything plays: " + r.toast());
+        ok(song(*r.pj, *first) && has(r.toast(), "ROUND 7 AT BAR"), "while a Ground plays it is dealt for the bar line (test_round_live.cpp): " + r.toast());
+        r.key(Key::SongK);
+        ok(song(*r.pj, *was), "and UNDO before the line");
         r.tp.playing = 0;
     }
     // PLAY here plays the song from the cursor; elsewhere the Ground on show
@@ -1989,6 +1991,65 @@ static void testLearn() {
         cc(r, 71, 127); cc(r, 71, 3);
         ok(!memcmp(&p0, r.pj, sizeof(Project)), "another engine on the lane: the controller waits");
     }
+    {   // PRISM's BITS and RATE: a controller turned up is dirtier, as the knob turned right is
+        Rig r;
+        r.pj->sounds[0].engine = core::unit::Prism;
+        app::makeSound(r.pj->sounds[0], core::unit::Prism, engines::paramsOf);
+        int n = 0, seen = 0;
+        const core::ParamDef* d = engines::paramsOf(core::unit::Prism, &n);
+        for (int i = 0; i < n; ++i) {
+            if (!(d[i].flags & core::kDown)) continue;
+            KnobSpot s;
+            ok(knobSpot(*r.pj, 0, KnobRef{KnobRef::Value, 0, (uint8_t)i, core::unit::Prism}, s), std::string(d[i].name) + " can be learned");
+            ok(ccValue(s, 0) == d[i].hi && ccValue(s, 127) == d[i].lo + 1 && ccValue(s, 40) > ccValue(s, 90), std::string(d[i].name) + " runs down as the controller goes up");
+            ++seen;
+        }
+        ok(seen == 2, "BITS and RATE: " + std::to_string(seen));
+    }
+    {   // a sampler lane: every knob of its pages but the sample learns, goes from end to end, and the screen follows
+        Rig r;
+        makeNewProject(*r.pj);
+        const int lane = 7;
+        ok(r.ui->project().sounds[lane].engine == core::unit::Sampler, "lane 8 plays a sample");
+        r.ui->ps.sel = lane;
+        int learned = 0;
+        std::string bad;
+        for (int page : kLanePageIds)
+            for (int e = 0; e < kParamsPerPage; ++e) {
+                const app::ParamDef& p = pageDef(page).p[e];
+                r.ui->ps.mode = Mode::Sound;
+                r.ui->ps.page = page;
+                if (!strcmp(p.name, "-")) continue;
+                const Project p0 = *r.pj;
+                learn(r, e);
+                const bool takes = has(r.toast(), "NOW MOVE");
+                if (memcmp(&p0, r.pj, sizeof(Project))) bad += std::string(" ") + p.name + " moved;";
+                if (takes == (p.unit == Unit::Sample)) { bad += std::string(" ") + p.name + ": " + r.toast() + ";"; continue; }
+                if (!takes) continue;
+                ++learned;
+                cc(r, 31, 64);
+                for (const int v : {0, 127}) {
+                    cc(r, 31, v);
+                    const int want = v ? samplerMax(page, e) : p.min, now = r.pj->sounds[lane].params[lanePageIndex(page) * kParamsPerPage + e];
+                    app::Text shown;
+                    formatParam(shown, page, e, want, &r.ui->samples());
+                    if (now != want) bad += std::string(" ") + p.name + " at " + std::to_string(v) + " is " + std::to_string(now) + ";";
+                    if (page != PG_LOOP && r.val(e) != shown.c_str()) bad += std::string(" ") + p.name + " shows " + r.val(e) + ", not " + shown.c_str() + ";";
+                }
+            }
+        ok(learned == 51 && bad.empty(), "a sampler's knobs learn: " + std::to_string(learned) + bad);
+        // GRID by a controller cuts the sample again, as by hand
+        makeNewProject(*r.pj);
+        r.ui->ps.page = PG_SLC;
+        learn(r, SLC_GRID); cc(r, 31, 0);
+        learn(r, SLC_MODE); cc(r, 32, 64);
+        const auto settle = [&] { for (int i = 0; i < 10; ++i) { r.sv.now += 60; r.ui->tick(); } const SliceMap* m = findSlices(*r.pj, r.pj->sounds[lane].params[0]); return m ? (int)m->count : 0; };
+        cc(r, 32, 0); cc(r, 32, 127);
+        const int before = settle();
+        cc(r, 31, 127);
+        const int after = settle();
+        ok(before > 0 && after > before, "a grid by a controller cuts again: " + std::to_string(before) + " slices, then " + std::to_string(after));
+    }
     {   // every place, every face, every knob: one value or a no, and a no is not silent
         Rig r;
         int learned = 0, not_ = 0, wrong = 0;
@@ -2591,6 +2652,25 @@ static void testMidiMap() {
     ok(noteOut(*pj, 8, 5, true) == 38 && noteOut(*pj, 8, 70, false) == 38, "a lane on a shared channel sends its trigger note");
     ok(noteOut(*pj, 0, 67, false) == 67, "a synth lane alone sends its pitch");
     ok(noteOut(*pj, 0, 7, true) == 67 && noteOut(*pj, 0, 100, true) == 127, "a sampler lane alone sends base + offset, clamped");
+    // out: a tune on the drums' channel leaves it, on a free one near its own number; the drums stay, and a channel somebody chose stays
+    {
+        std::unique_ptr<Project> q(new Project(*pj));
+        const auto put = [&](int l, Role role, core::UnitId engine) { q->sounds[l].role = (uint8_t)role; q->sounds[l].engine = engine; };
+        const auto outs = [&] { return std::to_string(channelOut(*q, 7)) + " " + std::to_string(channelOut(*q, 8)) + " " + std::to_string(channelOut(*q, 9)); };
+        put(7, Role::Kick, core::unit::Drum); put(8, Role::Lead, core::unit::Prism); put(9, Role::Tom, core::unit::Sampler);
+        ok(outs() == "10 9 10" && noteOut(*q, 8, 70, false) == 70, "a lead on lane 9 sends its notes on 9: " + outs());
+        ok(noteOut(*q, 7, 70, false) == 36 && noteOut(*q, 9, 5, true) == 42, "a synth kick and a sampled tom still send their trigger notes");
+        put(8, Role::None, core::unit::Prism);
+        ok(channelOut(*q, 8) == 9, "a synth with no role is a tune");
+        put(7, Role::Bass, core::unit::Sampler); put(9, Role::Pad, core::unit::Fm);
+        ok(outs() == "8 9 11" && noteOut(*q, 7, -5, true) == 55, "three tunes, three channels: " + outs());
+        q->sounds[2].midiCh = 8;
+        ok(outs() == "9 11 12", "a channel another lane is on is not free: " + outs());
+        q->sounds[8].midiCh = 3; q->sounds[3].midiCh = 3;
+        ok(channelOut(*q, 8) == 3 && noteOut(*q, 8, 70, false) == 38 && channelOut(*q, 3) == 3, "a shared channel somebody chose is left as it is");
+        q->sounds[8].midiCh = 0;
+        ok(channelOut(*q, 8) == 0, "and so is OFF");
+    }
     // a lane moved off the shared channel leaves the other two sharing; the last one alone plays every note
     pj->sounds[9].midiCh = 0;
     pj->sounds[8].midiCh = 11;
@@ -2618,6 +2698,9 @@ static void testMidiMap() {
     for (int i = 0; i < 8; ++i) r2.key(Key::Down);
     ok(r2.ui->midiLane() == 8 && r2.label(1) == "TRIG NOTE" && r2.val(1) == "38 D2" && r2.val(2) == "3 LANES", "lane 9: " + r2.val(1) + " " + r2.val(2));
     ok(r2.cell(2).ro, "SHARING is read-only");
+    r2.pj->sounds[8].role = (uint8_t)Role::Lead;
+    ok(r2.val(2) == "OUT CH 9", "a lead there: the channel its notes go out on: " + r2.val(2));
+    r2.pj->sounds[8].role = (uint8_t)Role::Snare;
     r2.turn(1, 2);
     ok(r2.pj->sounds[8].midiNote == 40, "T2 sets the trigger note");
     r2.turn(0, -10);
@@ -4809,6 +4892,16 @@ static void testMidiExport() {
         int over = 0;
         for (size_t i = 0; i + 1 < f3.notes.size(); ++i) over += f3.notes[i].off > f3.notes[i + 1].on;
         ok(!f3.bad && f3.notes.size() == 8 && over == 0, "a repeated note ends before it starts again: " + std::to_string(over));
+
+        makeNewProject(*q); q->bpm = 120; q->swing = 0;   // lanes 8 to 10 start on one channel: a lead put on lane 9 is its notes, a kick on lane 8 its trigger note
+        q->sounds[7].role = (uint8_t)Role::Kick; q->sounds[8].role = (uint8_t)Role::Lead;
+        for (const int l : {7, 8}) for (const int s : {0, 4, 8}) { auto e = laneEd(*q, 0, l); q->grounds[0].lanes[l].pitch = (uint8_t)Follow::Free; e.root = 60; e.st[s].ov = 1; e.st[s].note = (int8_t)s; }
+        q->grounds[0].bars = 1;
+        MemSink e4; *work = *q; writeSongMidi(*work, 0, lib, e4); MidiFile f4(e4.bytes);
+        std::set<int> kick, lead, lanes;
+        for (const Sound& so : q->sounds) lanes.insert(so.midiCh - 1);
+        for (const MidiNote& n : f4.notes) (n.ch == 9 ? kick : lead).insert(n.note), ok(n.ch == 9 || !lanes.count(n.ch), "a tune's channel is no other lane's: " + std::to_string(n.ch + 1));
+        ok(q->sounds[8].midiCh == 10 && channelOut(*q, 8) == 9 && std::any_of(f4.notes.begin(), f4.notes.end(), [](const MidiNote& n) { return n.ch == 8; }) && kick == std::set<int>{36} && lead == std::set<int>{60, 64, 68}, "a lead on the drums' channel keeps its notes in the file: " + std::to_string(lead.size()));
 
         delete q;
     }

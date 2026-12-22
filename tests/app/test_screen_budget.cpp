@@ -7,7 +7,7 @@
 //   ctest --test-dir tests/build -R screen_budget     the gate: a view over its budget fails; one under it says to lower it
 //   tests/build/screen_budget_test --print            the measured table only (the slice report reads it)
 //
-// Budgets ratchet down only: lowering one is a plain edit; raising one needs a line in docs/CHANGE_MANIFEST.md.
+// Budgets ratchet down only: lowering one is a plain edit; raising one needs a file in docs/manifest/.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

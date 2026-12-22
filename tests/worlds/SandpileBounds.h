@@ -1,4 +1,4 @@
-// Sandpile groove bounds, set by the demo deputy (research/kernel-bounds.md, "Sandpile (W04)") from audit 03
+// Sandpile groove bounds, set by the demo deputy (docs/KERNEL_BOUNDS.md, "Sandpile (W04)") from audit 03
 // §3.8 and the demo set, committed before the kernel. A golden may only be pinned inside them; a preset that
 // sounds right but breaks one goes back to the demo deputy, never a wider number here.
 //

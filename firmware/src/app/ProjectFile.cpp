@@ -755,13 +755,17 @@ void getRow(Cur& c, Project& pj) {
     }
 }
 // AUTO: the song's knob moves (count, record size, records), written after ROW, whose slots they are in.
+// A song with a move that jumps has a byte more in each: a build before it reads the rest, and glides there.
 constexpr int kMoveBytes = 10;
 void putMoves(Out& o, const Project& pj) {
+    bool jumps = false;
+    for (int i = 0; i < pj.moves.n; ++i) jumps = jumps || pj.moves.v[i].jump;
     o.u16(pj.moves.n);
-    o.u8(kMoveBytes);
+    o.u8(kMoveBytes + jumps);
     for (int i = 0; i < pj.moves.n; ++i) {
         const SongMove& m = pj.moves.v[i];
         o.u8(m.slot); o.u16(m.step); o.u8((int)m.kind); o.u16(m.unit); o.u8(m.index); o.u8(m.at); o.u16(m.value);
+        if (jumps) o.u8(m.jump);
     }
 }
 void getMoves(Cur& c, Project& pj) {
@@ -771,8 +775,9 @@ void getMoves(Cur& c, Project& pj) {
         Cur q = c.sub((uint32_t)bytes);
         if (pj.moves.n < cap::kSongMoves) {
             SongMove& m = pj.moves.v[pj.moves.n++];
-            m.slot = (uint8_t)q.u8(0); m.step = (uint16_t)q.u16(0); m.kind = (MoveKind)q.u8(0); m.unit = (UnitId)q.u16(0);
+            m.slot = (uint8_t)q.u8(0); m.step = (uint16_t)(q.u16(0) & 0x7fff); m.kind = (MoveKind)q.u8(0); m.unit = (UnitId)q.u16(0);
             m.index = (uint8_t)q.u8(0); m.at = (uint8_t)q.u8(0); m.value = (int16_t)q.u16(0);
+            m.jump = q.u8(0) & 1;
         }
         q.skip();
     }
@@ -1026,9 +1031,9 @@ void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
     bool phrases = false;
     for (const Phrase& ph : pj.phrases) phrases = phrases || ph.id;
     if (phrases) section(o, kTagPhrases, sections, [&](Out& s) { putPhrases(s, pj); });
-    if (pj.rowLen) section(o, kTagRow, sections, [&](Out& s) { putRow(s, pj); });   // (a project with no row writes none: its file is as before)
+    if (pj.rowLen || pj.rowLoop) section(o, kTagRow, sections, [&](Out& s) { putRow(s, pj); });   // (LOOP can be set before the first slot is; with neither, the file is as before)
     if (pj.rowLen && pj.moves.n) section(o, kTagMoves, sections, [&](Out& s) { putMoves(s, pj); });
-    bool deck = false;
+    bool deck = pj.mints != 0;   // (the count outlives its cards: a number is never used twice)
     for (const MintedCard& m : pj.minted) deck = deck || m.id;
     if (deck) section(o, kTagDeck, sections, [&](Out& s) { putDeck(s, pj); });   // (after META in the file: the hand is checked against it by sanitize, not by order)
 }

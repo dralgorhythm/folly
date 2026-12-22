@@ -323,9 +323,9 @@ constexpr uint8_t kLv = core::kLive;   // a performance knob (core::kLive)
 constexpr ParamDef kParamDefs[kParams] = {
     {"RATIO", 0, kRatioCount - 1, 1, Display::List, kLv, kRatioNames},   {"FINE", -120, 120, 0, Display::Semis, 0, nullptr},
     {"INDEX", 0, 1000, 350, Display::Permille, kLv, nullptr},            {"IDX DECAY", 5, 8000, 400, Display::Ms, kLv, nullptr},
-    {"FEEDBACK", 0, 1000, 0, Display::Permille, kLv, nullptr},           {"VEL IDX", 0, 1000, 500, Display::Permille, 0, nullptr},
+    {"FEEDBACK", 0, 1000, 0, Display::Permille, kLv | kLowCoarse, nullptr},           {"VEL IDX", 0, 1000, 500, Display::Permille, 0, nullptr},
     {"TUNE", 0, 1350, 600, Display::Pitch, kLv, nullptr},                {"ATTACK", 0, 4000, 0, Display::Ms, 0, nullptr},
-    {"DECAY", 5, 8000, 800, Display::Ms, kLv, nullptr},                  {"SUSTAIN", 0, 1000, 0, Display::Permille, 0, nullptr},
+    {"DECAY", 5, 8000, 800, Display::Ms, kLv, nullptr},                  {"SUSTAIN", 0, 1000, 0, Display::Permille, kLowFine, nullptr},
     {"RELEASE", 5, 8000, 300, Display::Ms, 0, nullptr},                  {"CHORD", 0, kStack, kOff, Display::List, kLv, kChordNames},
 };
 constexpr PageDef kPages[] = {
@@ -348,7 +348,7 @@ const EngineDesc kDesc = {
     init, compile, start, release, render, cost, shed, tail, level,
 };
 
-// The presets the kernel bounds pin (research/kernel-bounds.md, "FM engine (N03)"). BELL is the demo's lane 9.
+// The presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "FM engine (N03)"). BELL is the demo's lane 9.
 //              RATIO FINE INDEX IDXDEC  FB VELIDX | TUNE ATK DECAY SUS  REL  CHORD
 const Preset kPresets[] = {
     {"BELL",  {2,      0,  450, 1200,    0,  400,    840,   0, 1600,   0, 300, kOff}},

@@ -16,7 +16,8 @@ namespace app {
 // (app/Starters.h dealStarter without the kit: the Ground only; the sounds, the hand, the key and the scale stay).
 // CHANGES, the face after it, is the same page with BARS and TEMPO given over to one of the slot's changes: CHANGE picks it (first to last; all
 // the way left: none), WHEN moves it, a step a click, and CLEAR takes it out and never the slot (app/RowEdit.h).
-// The last knob picks a Round and SHIFT + PRINT deals it: the whole song, shuffled (app/Round.h). Stopped only; UNDO brings the old song back.
+// The last knob picks a Round and SHIFT + PRINT deals it: the whole song, shuffled (app/Round.h). While anything plays it starts on the next bar line, and UNDO brings
+// back what played, on the next one.
 // gfx/pages/Row.cpp draws it as a paper roll, a punched sheet a slot.
 class RowMode final : public ModeController {
    public:
@@ -42,6 +43,7 @@ class RowMode final : public ModeController {
     int change() const;             // the change picked in it, an index of Project::rowEvents; -1 none
     int playSlot() const;           // the slot PLAY starts the song on
     int playFrom();                 // PLAY: that slot, and the cursor goes there
+    void songLoaded() { cursor_ = 0; typed_ = -1; pick_ = 0; }   // another song: from its first slot
     void showChanges(bool on);      // the face: CHANGES, or SONG
     int writeGround(int ground);    // which slot it wrote, -1 none (the song is full): the slot under the cursor plays `ground` (an empty row, or the cursor past its end: a new slot), and the cursor moves on
 

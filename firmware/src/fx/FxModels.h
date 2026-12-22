@@ -23,6 +23,10 @@ namespace detail {
 constexpr bool sameName(const char* a, const char* b) { return *a == *b && (*a == 0 || sameName(a + 1, b + 1)); }
 }  // namespace detail
 
+// PUNCH FILTER's COLOUR value at `amount` (-1000..1000): the knob's ends stop where a mix is still heard, the low pass at about 110 Hz (the kick
+// and the bass) and the high pass at about 3.6 kHz (the hats). COLOUR's own ends, 20 Hz and 20 kHz, are silence.
+constexpr int punchFilter(int amount) { return amount * 3 / 4; }
+
 inline constexpr const char* kPitchStopNames[] = {"-12", "-7", "-5", "0", "+5", "+7", "+12"};   // semitones (FxDelay.cpp kPitchSteps)
 inline constexpr int kPitchStopCount = (int)(sizeof(kPitchStopNames) / sizeof(kPitchStopNames[0]));
 inline constexpr int kModKnob = 5;   // count-ok: the reverb's MOD, knob 5 of its eight (app/FxParams.cpp kReverb)
@@ -41,7 +45,7 @@ inline constexpr int kDelayModelCount = (int)(sizeof(kDelayModels) / sizeof(kDel
 
 // The reverb models, a registry with stable ids: append a row, never renumber or remove one (a project will store the id). The committed list
 // tests/core/ids/reverb_models.ids holds it (tests/fx/fx_models.cpp, check_ids.py); the Model enum in FxReverb is tied to the rows below. One runs at a time
-// (research/effects-models.md, design section 12.1a); the shared eight knobs mean the same in every model, CHARACTER is the model's own.
+// (design section 12.1a); the shared eight knobs mean the same in every model, CHARACTER is the model's own.
 inline constexpr ModelDef kReverbModels[] = {
     {"HALL", "DIFFUSE", 0.6f},     // 0: the 8-line network (CHARACTER: its diffusers, 0.4..0.9; untouched until turned, so the default is today's)
     {"PLATE", "DIFFUSION", 0.7f},  // 1: Dattorro's plate on one full-rate ring (CHARACTER: the input allpasses)

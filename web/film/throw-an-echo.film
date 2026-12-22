@@ -1,0 +1,24 @@
+# "Effects": the throw, and PUNCH.
+title Throw an echo
+starter FAULT LINE
+press HOME
+press PLAY
+bars 1
+roll
+say Hold {FX}, and press a lane key while you hold it. That lane goes into the echo until you let go.
+hold FX
+wait 0.3
+hold LANE 2
+bars 1
+let LANE 2
+let FX
+bars 1
+say Tap {FX} for the desk. PUNCH is for the big moment.
+press FX
+wait 0.6
+turn PUNCH by -40
+bars 1
+say Bring it back to the middle, and the song is there, still in time.
+turn PUNCH by 40
+bars 2
+cut

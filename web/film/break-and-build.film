@@ -1,0 +1,30 @@
+# "Energy and FILL".
+title Break it down, build it up
+press PROJECTS
+turn ROW to DEMO
+press OK
+press HOME
+press PLAY
+bars 1
+press FACE ON   # its second part: the first is quiet
+bars 5
+roll
+say Turn ENERGY down to BREAK. The kick is gone, and the rest thins out.
+turn ENERGY to BREAK
+bars 2
+say Hold {FILL}. It climbs to the bar line. Let go, and it comes home.
+hold FILL
+bars 1
+let FILL
+bars 1
+say Turn ENERGY to PEAK, and everything plays.
+turn ENERGY to PEAK
+bars 2
+say Hold {SHIFT} and then {FILL} for the opposite: it drains.
+hold SHIFT
+hold FILL
+bars 1
+let FILL
+let SHIFT
+bars 3
+cut

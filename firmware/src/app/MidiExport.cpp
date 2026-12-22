@@ -178,8 +178,8 @@ bool collect(Project& pj, int song, uint64_t len, Collector& c) {
 
 // `end`: the delta to the end of the track goes in the file
 bool laneEvents(const Project& pj, const Collector& c, int lane, uint32_t end, ByteSink& o) {
-    const int mch = pj.sounds[lane].midiCh;
-    const uint8_t ch = (uint8_t)((mch ? mch - 1 : lane) & 0x0F);
+    const int out = channelOut(pj, lane);
+    const uint8_t ch = (uint8_t)(out ? out - 1 : lane);   // (a lane with MIDI off is in the file all the same)
     uint32_t last = 0;
     bool ok = true;
     for (int i = 0; i < c.count && ok; ++i) {
