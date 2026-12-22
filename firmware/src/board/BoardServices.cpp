@@ -249,7 +249,17 @@ class BoardServices : public app::Services {
         audioEngine.setRenderer(nullptr);
         HAL_Delay(2);
         showBusy(app::Toast::Loading);
-        exporter->setMissing(board::card.ensureProjectSamples(*samples, *project));
+        int missing = board::card.ensureProjectSamples(*samples, *project);
+        // and those of the card's kits its slots name (app/KitSwap.h): the render reads nothing midway, so a slot's kit lands with what is here now
+        if (song == app::kRowSong)
+            for (int i = 0; i < cap::kRowKits; ++i) {
+                const app::Kit* k = app::rowKitUsed(*project, i) ? app::slotKitOnCard(*project, &gKits, (uint8_t)(app::kSlotKitNamed + i)) : nullptr;
+                for (int l = 0; k && l < app::kLanes; ++l) {
+                    const int s = k->sounds[l].params[0];
+                    if (core::playsSample(k->sounds[l].engine) && s >= 0 && s < samples->count && !samples->items[s].data && board::card.ensureLoaded(*samples, s) != board::Card::Load::Ok) ++missing;
+                }
+            }
+        exporter->setMissing(missing);
         if (exporter->start(kind, song)) { rendering = true; return true; }
         audioEngine.setRenderer(&instrument);
         return false;
