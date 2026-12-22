@@ -62,6 +62,7 @@ const std::vector<View>& budgetViews() {
         // WORLD (U04): the demo set's Ground 1, from a lane that taps Fireflies (slot A) and one that taps Sandpile (B); the scene over its backdrop
         {"WORLD fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Osc1); }, nullptr},
         {"WORLD sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.key(Key::Osc1); }, nullptr},
+        {"SOURCE world", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Osc2); }, nullptr},   // Fireflies small, the lane's pass
         // the six worlds after the demo's two (W02-W03, W05-W08), each from the Starter that plays it (C03), the lane on its first channel selected
         {"WORLD aftershock", [](Rig& r) { r.starter("S02", 1, 0); }, nullptr},
         {"WORLD ringing", [](Rig& r) { r.starter("S03", 2, 0); }, nullptr},

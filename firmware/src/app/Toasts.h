@@ -212,6 +212,8 @@
     X(NoWorldInSlot, "NO WORLD IN SLOT")                    \
     X(SourceMakesHits, "SOURCE MAKES THE HITS")             \
     X(NotThisLanesWorld, "NOT THIS LANE'S WORLD")           \
+    X(WorldHearsNothing, "WORLD HEARS NO LANE")             \
+    X(LanePlaysName, "LANE # PLAYS @")                      \
     X(NotUsedByEngine, "NOT USED BY ENGINE")                \
     X(NoSampleToSlice, "NO SAMPLE TO SLICE")                \
     X(SlicesFull, "SLICES ARE FULL")                        \
