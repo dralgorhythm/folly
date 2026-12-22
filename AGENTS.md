@@ -116,6 +116,7 @@ names the hot files it touches.
   `tests/app/golden/`, `tests/play/scripts` + `golden`, `web/www/web-state.js`.
   **One open PR per hot file**; a stream that needs a held file starts on its other files or waits.
   The queue's head carries the `right-of-way` label and `tools/merge_pr.py` holds the others.
+  Lists with a line per screen (`PER_ROW` there, `hashes.txt` first) hold nobody.
 - **`docs/LEDGER.md` is not hot** (Jordan 2026-12-21). Re-seed your rows in the PR itself
   and merge on your own green. If main moved a row you re-seed, merge main in and take
   main's value plus your own delta.
