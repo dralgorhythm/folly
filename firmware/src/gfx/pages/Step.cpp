@@ -248,9 +248,10 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     Text w;
     int first = 0;
     const int locks = findLocks(g, stepPos(li, ui.cursor()), &first);
-    const RootOnly root = !ln.arp.mode && kChords[cur.chord].count > 1 ? rootOnly(pj.sounds[li], lib, &g.locks[first], locks) : RootOnly::No;   // (a chord step that plays one note says so)
+    const bool taken = need > 1 && takesChord(pj.sounds[li], &g.locks[first], locks);   // (one FM voice plays the step's chord: nothing to warn of)
+    const RootOnly root = need > 1 && !taken ? rootOnly(pj.sounds[li], lib, &g.locks[first], locks) : RootOnly::No;   // (a chord step that plays one note says so)
     if (root != RootOnly::No) w.add("ROOT ONLY: ").add(root == RootOnly::ChordSound ? "THE SOUND IS A CHORD" : "1 VOICE");
-    else if (need > have) w.add("CHORD ").num(need).add(" NOTES > ").num(have).add(" VOICES");
+    else if (need > have && !taken) w.add("CHORD ").num(need).add(" NOTES > ").num(have).add(" VOICES");
     const auto wide = [](const char* s) { return Canvas::measure(F::kDisplay600_16, s, kLs04) + 14; };
     if (w.empty() || x + wide(t.c_str()) + wide(w.c_str()) <= pageX - wide(pg.c_str()) + 14)   // (the warning comes first)
         x += cv.text(F::kDisplay600_16, x, 105, t.c_str(), kDim, Align::Left, kLs04) + 14;

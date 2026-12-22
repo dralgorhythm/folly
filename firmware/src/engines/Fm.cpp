@@ -36,10 +36,11 @@ struct ChordDef { int8_t n; int8_t semis[kMaxNotes]; };
 constexpr ChordDef kChordDefs[] = {
     {1, {0}}, {2, {0, 12}}, {2, {0, 7}}, {3, {0, 5, 7}}, {3, {0, 4, 7}}, {3, {0, 3, 7}},
     {4, {0, 4, 7, 11}}, {4, {0, 3, 7, 10}}, {4, {0, 4, 7, 10}}, {4, {0, 7, 12, 19}},
+    {3, {0, 3, 6}}, {4, {0, 3, 6, 10}}, {3, {0, 2, 7}}, {3, {0, 4, 8}},
 };
 constexpr const char* kChordNames[] = {"OFF", "OCT", "FIFTH", "SUS4", "MAJOR", "MINOR", "MAJ7", "MIN7", "DOM7", "STACK"};
 constexpr int kChordCount = sizeof kChordDefs / sizeof kChordDefs[0];
-static_assert(kChordCount == kStack + 1 && sizeof kChordNames / sizeof kChordNames[0] == kChordCount, "a row and a name per Chord");
+static_assert(kChordCount == fm::kChordTypes && sizeof kChordNames / sizeof kChordNames[0] == kStack + 1, "a row per Chord, a name per one the knob has");
 
 enum Stage : uint8_t { kIdleStage, kAttack, kDecay, kRelease };   // 0: the all-zero voice is idle
 
@@ -362,6 +363,16 @@ const int8_t* chordNotes(int chord, int* n) {
     const ChordDef& c = kChordDefs[chord >= 0 && chord < kChordCount ? chord : 0];
     *n = c.n;
     return c.semis;
+}
+int chordWithin(uint32_t classes) {
+    int best = kOff, most = 2;
+    for (int c = kSus4; c < kChordCount; ++c) {
+        uint32_t have = 0;
+        for (int i = 0; i < kChordDefs[c].n; ++i) have |= 1u << (kChordDefs[c].semis[i] % 12);
+        const int n = __builtin_popcount(have);
+        if (!(have & ~classes) && n > most) { best = c; most = n; }
+    }
+    return best;
 }
 float ratioOf(int ratio) { return kRatios[ratio >= 0 && ratio < kRatioCount ? ratio : 1]; }
 

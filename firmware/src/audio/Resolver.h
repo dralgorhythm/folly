@@ -55,7 +55,7 @@ class Resolver {
                       offsetof(sounds::Table, params) < offsetof(sounds::Table, colour) && offsetof(sounds::Table, colour) < offsetof(sounds::Table, listens),
                   "the watched words are the head, params and COLOUR");
     static constexpr uint64_t kColourWords = (~0ull >> (64 - kWatched)) & ~(~0ull >> (64 - kColourWord));   // dirty bits of COLOUR's words
-    static constexpr uint64_t kParamWords = (~0ull >> (64 - kColourWord)) & (~0ull << (offsetof(sounds::Table, params) / 4));   // ... and of the engine's
+    static constexpr int kParamWord = (int)(offsetof(sounds::Table, params) / 4);   // the engine's params: up to COLOUR
     static constexpr int kNoSlot = -1;
 
     void bind(const app::Project& pj) {
@@ -95,9 +95,7 @@ class Resolver {
                 --patches;
                 turn_ = s + 1 < kSounds ? s + 1 : 0;
             }
-            uint64_t d = 0;
-            for (int w = 0; w < kWatched; ++w)
-                if (b[w] != e[w]) { e[w] = b[w]; d |= 1ull << w; }
+            const uint64_t d = take<0>(b, e) | (uint64_t)take<32>(b, e) << 32;   // count-ok: the two halves of a 64-bit mask (a 64-bit shift a word was half of this pass)
             dirty_[s] = d;
             if (d & kColourWords) fxMoved_ = true;   // a send may have moved: fx() composes again
             if (d & ~kColourWords) gen_[s] = gen_[s] + 1;   // (COLOUR is no part of a patch)
@@ -188,8 +186,9 @@ class Resolver {
         fxMoved_ = true;
     }
     const app::FxSettings& fx() {
-        if (!fxMoved_ && memcmp(&fxSeen_, fxBase_, sizeof(app::FxSettings)) == 0) return fxEff_;
+        if (!fxMoved_ && sameFx(fxSeen_, *fxBase_)) return fxEff_;
         fxMoved_ = false;
+        made_ = made_ + 1 ? made_ + 1 : 1;
         fxSeen_ = *fxBase_;
         fxEff_ = fxSeen_;
         for (int s = 0; s < kSounds && s < app::kFxParts; ++s) {
@@ -199,6 +198,16 @@ class Resolver {
         if (fxHeld_) layFxLocks();
         if (fxOff_) app::restFx(fxEff_, fxOff_);
         return fxEff_;
+    }
+    uint32_t made() const { return made_; }   // which composition fx() last gave: another number, another one. Never 0 after the first
+    static uint32_t wordAt(const unsigned char* p) { uint32_t w; memcpy(&w, p, 4); return w; }
+    static bool sameFx(const app::FxSettings& a, const app::FxSettings& b) {   // (every block asks, and nearly always they are: no way out half way, which costs a branch a word)
+        constexpr int kFxLast = (int)sizeof(app::FxSettings) - 4;   // the last word is read from the end: the values are 2 bytes
+        const unsigned char *x = reinterpret_cast<const unsigned char*>(&a), *y = reinterpret_cast<const unsigned char*>(&b);
+        uint32_t any = 0;
+#pragma GCC unroll 8
+        for (int i = 0; i < kFxLast; i += 4) any |= wordAt(x + i) ^ wordAt(y + i);
+        return !(any | (wordAt(x + kFxLast) ^ wordAt(y + kFxLast)));
     }
     void layFxLocks() {
         // the held sets in lane order, so where two lanes lock the same parameter the higher lane wins; when it lets go, the lower lane's lock
@@ -240,10 +249,20 @@ class Resolver {
     typedef uint32_t __attribute__((may_alias)) Word;
     static const Word* words(const sounds::Table& p) { return reinterpret_cast<const Word*>(&p); }
     static Word* words(sounds::Table& p) { return reinterpret_cast<Word*>(&p); }
+    // words From..From+31 of b into e: a bit for each that moved
+    template <int From>
+    __attribute__((always_inline)) static uint32_t take(const Word* b, Word* e) {
+        uint32_t d = 0;
+#pragma GCC unroll 4
+        for (int w = From; w < (From + 32 < kWatched ? From + 32 : kWatched); ++w)
+            if (b[w] != e[w]) { e[w] = b[w]; d |= 1u << (w - From); }
+        return d;
+    }
     static bool paramsMoved(const Word* b, const Word* e) {   // the engine's params moved, with COLOUR or without, and nothing of the head
-        uint64_t d = 0;
-        for (int w = 0; w < kWatched; ++w) d |= (uint64_t)(b[w] != e[w]) << w;
-        return (d & kParamWords) && !(d & ~(kParamWords | kColourWords));
+        uint32_t head = 0, params = 0;
+        for (int w = 0; w < kParamWord; ++w) head |= b[w] ^ e[w];
+        for (int w = kParamWord; w < kColourWord; ++w) params |= b[w] ^ e[w];
+        return params && !head;
     }
     static_assert(offsetof(app::Project, sounds) % 4 == 0, "the project's sounds start on a word");
     const sounds::Table* base_ = nullptr;
@@ -266,6 +285,7 @@ class Resolver {
     uint32_t colourTouched_ = 0;
     int fxHeld_ = 0;
     uint8_t fxOff_ = 0;          // restFx
+    uint32_t made_ = 0;
     bool fxMoved_ = true;        // a set came or went, or a send moved, since fx() last composed
     app::FxSettings fxSeen_;     // base as fx() last composed it
     app::FxSettings fxEff_;

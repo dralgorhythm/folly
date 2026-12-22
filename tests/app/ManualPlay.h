@@ -401,6 +401,11 @@ void readHome() {
     r.press("PLAY"); r.press("MIX");
     r.hold("DECK"); r.lane(3); r.letGo("DECK"); r.bars(r.ground().bars + 1); r.is(r.tp.pat == 2 && r.ui->mode() == Mode::Mixer && !r.pj->rowLen, "from any page, straight to a Ground");
     r.press("STOP");
+    r.at("Some Starters bring their next parts");
+    r.press("HOME"); r.press("FACE BACK"); r.is(r.tp.pat == 1 && r.hits(1) && r.ground().rest > r.pj->grounds[0].rest, "Ground 2 lifts the song");
+    r.press("FACE ON"); r.is(r.tp.pat == 2 && !r.hits(1) && r.ground().rest < r.pj->grounds[0].rest, "Ground 3 breaks it down");
+    r.press("PLAY"); r.bars(1); r.hold("FILL"); r.press("FACE BACK"); r.bars(1); r.letGo("FILL"); r.is(r.tp.pat == 1, "the break, FILL on its last bar, and back to the lift");
+    r.press("STOP"); r.press("FACE ON");
     r.at("copies a whole Ground");
     r.press("HOME"); r.press("FACE BACK"); r.press("FACE BACK");
     r.with("SHIFT", "FACE ON");
@@ -722,6 +727,7 @@ void readSounds() {
     const std::string kind = r.says("ROLE"); r.press("FACE ON"); r.is(r.says("ROLE") != kind, "the next kind"); r.press("FACE BACK"); r.is(r.says("ROLE") == kind, "and the one before");
     r.at("swaps at the next step");
     r.turnTo("ENGINE", "KITS", -1); r.is(r.ui->browseKits(), "the kits, past ALL");
+    const int group = r.ui->browse().kitPlace(r.ui->browseIdx()).group; r.turn("GROUP", 1); r.is(r.ui->browse().kitPlace(r.ui->browseIdx()).group != group, "GROUP: the next group of kits"); r.turn("GROUP", -1);
     r.bars(1); r.wait(200);
     r.turn("SCROLL", 1);
     const Sound kick = r.pj->sounds[0];

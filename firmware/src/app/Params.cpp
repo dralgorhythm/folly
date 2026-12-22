@@ -151,7 +151,7 @@ const EnginePreset kEnginePresets[] = {
     ROW(drum, Drum, 0, Kick, -110, 65, 86, 7), ROW(drum, Drum, 1, Snare, -130, 163, 69, 14), ROW(drum, Drum, 2, Snare, -120, 157, 91, 16), ROW(drum, Drum, 3, Tom, -140, 46, 108, 11), // KICK SNARE CLAP TOM
     ROW(metal, Metal, 0, Hat, -110, 216, 90, 24), ROW(metal, Metal, 1, Hat, -190, 217, 166, 27), ROW(metal, Metal, 2, Ride, -250, 207, 188, 23), ROW(metal, Metal, 3, Perc, -205, 126, 130, 17), // CLOSED HAT OPEN HAT CYMBAL COWBELL
     ROW(metal, Metal, 4, Perc, -190, 150, 192, 23), // BELL
-    ROW(fm, Fm, 0, Lead, -245, 178, 197, 15), ROW(fm, Fm, 1, Bass, -35, 52, 95, 14), ROW(fm, Fm, 2, Lead, -185, 155, 127, 14), ROW(fm, Fm, 3, Chord, -170, 96, 156, 15), // BELL BASS PLUCK CHORD
+    ROW(fm, Fm, 0, Lead, -245, 178, 197, 15), ROW(fm, Fm, 1, Bass, -35, 52, 95, 14), ROW(fm, Fm, 2, Lead, -185, 155, 127, 14), ROW(fm, Fm, 3, Chord, -175, 96, 156, 15), // BELL BASS PLUCK CHORD
     ROW(modal, Modal, 0, Tom, -5, 65, 82, 21), ROW(modal, Modal, 1, Perc, -145, 93, 110, 19), ROW(modal, Modal, 2, Perc, -150, 140, 80, 18), ROW(modal, Modal, 3, Lead, -205, 110, 174, 14), // TOM CONGA WOOD MARIMBA
     ROW(modal, Modal, 4, Lead, -145, 145, 187, 19), // BELL
     ROW(string, String, 0, Lead, -130, 140, 191, 19), ROW(string, String, 1, Bass, -85, 109, 187, 11), ROW(string, String, 2, Lead, -125, 119, 137, 18), ROW(string, String, 3, Lead, -95, 115, 112, 18), // PLUCK BASS PIPE MUTE

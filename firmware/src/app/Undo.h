@@ -75,7 +75,7 @@ public:
     void start() {
         const Journal::Part parts[] = {{&pj_, sizeof(Project)}, {&tp_.cards, sizeof(CardTable)}, {&beside, sizeof(Beside)}};
         j_.init(parts, 3, shadow_, ring_, sizeof(ring_));   // count-ok: the three parts
-        j_.cells(offsetof(Project, grounds), sizeof(Ground), kGrounds);
+        j_.cells(parts::kGroundsAt, sizeof(Ground), kGrounds);
         seen();
         seenKit_ = tp_.songKit.moved;
         landsBare_ = false;
