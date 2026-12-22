@@ -97,7 +97,7 @@ You cannot break it. To start again, open {{key:PROJECTS}} and load `DEMO` once 
 
 Folly keeps what you are doing. When nothing plays and your hands are still, it writes the song to the card, and it is there when you switch on again. Stop the music before you pull the plug: it does not write while it plays.
 
-To put a song on the shelf, open {{key:PROJECTS}} and hold {{key:SHIFT}} while you press {{key:OK}}. From `DEMO` or a new song it goes into the first empty slot.
+To put a song on the shelf, open {{key:PROJECTS}} and hold {{key:SHIFT}} while you press {{key:OK}}. From `DEMO` or a new song it goes into the first empty slot. A copy in another slot gets a number after its name. To give a song a name of its own, turn {{knob:PROJECTS/CURSOR}} and {{knob:PROJECTS/CHARACTER}} on its row, then save it again.
 
 {{ref:projects}} has the rest.
 
