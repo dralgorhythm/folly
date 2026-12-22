@@ -1,6 +1,8 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
 
 // A board session without a probe (docs/BOARD_TESTING.md, "K0"): a file NEMRUN.TXT at the card's root makes this build step through a
 // table of runs by itself. Each run sets the core clock and the NVIC layout (both need a restart, so they are kept in RTC backup
@@ -9,8 +11,10 @@
 // nothing here runs and the build is the build.
 namespace board {
 
-enum class SessionScene : uint8_t { Boot, Stress, Demo, DemoV0, DemoFull, StressVoices };   // Boot: factory project 0 (DEMO's pattern); Stress: design §8.1; Demo: the demo set; DemoFull: the demo set with every lane in (K4); StressVoices: the stress scene asking for more voices than the pool has (K6)
+enum class SessionScene : uint8_t { Boot, Stress, Demo, DemoV0, DemoFull, StressVoices, Kept, Presets, Views, Worlds };   // Boot: factory project 0 (DEMO's pattern); Stress: design §8.1; Demo: the demo set; DemoFull: the demo set with every lane in (K4); StressVoices: the stress scene asking for more voices than the pool has (K6)
                                                                   // (D02); DemoV0: the demo play-through's project
+// K8. Kept: whatever a start loads, the player's own song, and it is kept as they play (every other scene leaves that song alone); each start of such a run
+// writes a line saying what came back. Presets: the voice stress on the six dearest shipped presets. Views, Worlds: what the two view tours look at.
 enum SessionLoad : uint16_t { LoadNone = 0, LoadBrowse = 1, LoadTour = 2, LoadTaps = 4,   // what the runner does while it plays (taps: a person
                                                                                        // taps keys, as the screen asks; the runner presses nothing)
                              LoadSave = 8,      // before playing: save the scene to the K2 card slot (NMPJ)
@@ -19,7 +23,13 @@ enum SessionLoad : uint16_t { LoadNone = 0, LoadBrowse = 1, LoadTour = 2, LoadTa
                              LoadByHand = 64,   // a person plays: the runner waits for their PLAY and presses nothing. STOP and PLAY are theirs as often as
                                                 // they like; the run ends when they HOLD STOP for 3 s (K7: one stray STOP ended K6's), and a power cut plays it again
                              LoadOldProject = 128,   // before playing: load the K2 card slot over the scene, a project an older build saved (K7: its CATHODE sounds)
-                             LoadSoak = 256 };  // the card soak (board/CardSoak.h, 300 rounds) while the scene plays; the run ends with it (#70)
+                             LoadSoak = 256,    // the card soak (board/CardSoak.h, 300 rounds) while the scene plays; the run ends with it (#70)
+                             LoadRecoveryDrill = 512,   // bus and audio faults (board/Recovery.h), only in a build with DBOY_RECOVERY_DRILL
+                             LoadCrashDrill = 1024,     // the board crashes itself (board/CrashGuard.h), only in a build with DBOY_CRASH_DRILL: the run
+                                                        // goes on over its restarts, and ends when no crash is left
+                             LoadViews = 2048,          // board/SessionViews.h: the pages that move most, still and with a knob turning; the run ends with it
+                             LoadWorlds = 4096,         // ... and WORLD on each world
+                             LoadLong = 8192 };         // a small knob change every 25 s, as a player makes them, and a line in NEMDIAG.TXT every 10 minutes
 // the stress scene's effects: as built, + bus comp, + chorus sends, + an amp; K2: all three at once; the reverb alone (no delay send),
 // and the reverb alone with its lines cut to a cache-resident length (FxSection::setReverbProbe: the cycle gap is the cache misses)
 enum SessionFx : uint8_t { FxPlain = 0, FxComp = 1, FxChorus = 2, FxAmp = 3, FxFull = 4, FxReverbOnly = 5, FxReverbShort = 6,
@@ -34,8 +44,23 @@ struct SessionRun {
     uint16_t load;         // SessionLoad
     uint16_t secs;
     uint16_t passUs = 0;   // the display's time per main-loop pass (gLcdPassUs; 0 = a frame in one pass)
-    uint8_t fx = FxPlain;  // SessionFx, stress scene only
+    uint8_t fx = FxPlain;  // SessionFx, the stress scenes only
 };
+
+// Where NEMRUN.TXT says the session stands. A run that is named as running did not finish: it is skipped (a hang comes back every time), but for a
+// person's run, which never is named so, and the crash drill, whose restarts are the run (drilling: board/CrashGuard.h, false after a power-on).
+struct RunPlan { int index = 0, skipped = -1; bool again = false; };   // index: the run to play, `count` or more when the session is over
+inline RunPlan planRun(const char* text, const SessionRun* runs, int count, bool drilling) {
+    RunPlan p;
+    if (const char* next = strstr(text, "next=")) p.index = atoi(next + 5);
+    if (strstr(text, "done")) p.index = count;
+    const char* at = strstr(text, "running=");
+    const int was = at ? atoi(at + 8) : -1;
+    if (was < 0 || was >= count) return p;
+    if (drilling && (runs[was].load & LoadCrashDrill)) { p.index = was; p.again = true; }
+    else p.skipped = was;
+    return p;
+}
 
 // Before SystemClock_Config (no card yet): the clock and NVIC layout the current run asked for, else the build's own.
 int sessionClock(int buildMhz);
@@ -44,6 +69,7 @@ void sessionEarly();                       // sets gPreemptBesideAudio for the r
 // After the card is mounted. Returns the run to play now, or nullptr (no session, or it is done: `done` says which). May not return:
 // a run that needs another clock or NVIC layout restarts the board into it.
 const SessionRun* sessionBegin(int& index, int& count, bool& done);
+bool sessionAgain();                       // this start goes on with a run that a drilled crash broke off
 const char* sessionId();                   // "K0", "K1", "K1B", "K2", "K2B", "K3": the table NEMRUN.TXT named (after sessionBegin)
 bool sessionPoweredOn();                   // this boot came from power-on (or brown-out), not a reset (RCC reset flags, read in sessionBegin)
 bool sessionAwaitingPower();               // the run needs a power-on and this boot was a reset: it waits, and NEMRUN.TXT still names it

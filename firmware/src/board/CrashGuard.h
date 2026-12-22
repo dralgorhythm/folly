@@ -10,7 +10,7 @@
 #define DBOY_CRASH_GUARD 0   // a crash or a hang restarts the board into the kept song, and its cause goes on the card (release review A9)
 #endif
 #ifndef DBOY_CRASH_DRILL
-#define DBOY_CRASH_DRILL 0   // test builds only: one crash of each kind, one after the other
+#define DBOY_CRASH_DRILL 0   // test builds only: a board session can crash the board, once in each way (crashDrillArm)
 #endif
 
 // A board that crashed comes back by itself. A processor fault or Error_Handler writes down what happened and restarts at once. A main loop that
@@ -22,11 +22,8 @@ namespace board {
 
 constexpr uint32_t kStuckMs = 8000;    // longer than any pass of a healthy loop: the card driver and the start-up count as progress at every step
 constexpr uint32_t kDogMs = 2000;
-#if DBOY_CRASH_DRILL
-constexpr uint32_t kCalmMs = 5000;     // (the drill's crashes come close together, and each must come back into the kept song)
-#else
 constexpr uint32_t kCalmMs = 60000;    // this long without a crash, and the next one is the first again
-#endif
+constexpr uint32_t kDrillCalmMs = 5000;   // while the drill runs: its crashes come close together, and each must come back into the kept song
 
 enum class Crash : uint8_t { None, Fault, Halt, Stuck, Watchdog, Count };   // Halt: Error_Handler
 constexpr const char* kCrashName[(int)Crash::Count] = {"none", "fault", "error handler", "main loop stuck", "watchdog"};
@@ -103,6 +100,11 @@ inline size_t crashLine(const CrashRecord& c, char* t, size_t cap) {
 uint32_t resetFlags();        // why the chip restarted (RCC_RSR), read once and cleared, so the next start sees only its own cause
 CrashRecord crashBegin();     // early in main: the last run's end, and the watchdog on from here
 void crashService();          // once a pass of the main loop
+
+// DBOY_CRASH_DRILL: from now on the board crashes 12 s after each start this is called in, each time in another way, until it has done them all. fresh: from
+// the first way again. The way it has come to outlives the restarts, not a power-off. In any other build these do nothing.
+void crashDrillArm(bool fresh);
+bool crashDrilling();         // a drill has begun, and its last restart was its own
 
 }  // namespace board
 

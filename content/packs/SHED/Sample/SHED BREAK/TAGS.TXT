@@ -1,0 +1,8 @@
+Loft Slouch 84.wav	-	-	-16.9	84	5.714
+Wrong Foot 92.wav	-	-	-15.2	92	5.217
+Back Stairs 98.wav	-	-	-18.1	98	4.898
+Boiler Room 104.wav	-	-	-13.4	104	4.615
+Two Left Shoes 110.wav	-	-	-17.7	110	4.364
+Rope Walk 118.wav	-	-	-14.5	118	4.068
+Flat Run 136.wav	-	-	-13.6	136	3.529
+Cellar Rush 168.wav	-	-	-13.4	168	2.857

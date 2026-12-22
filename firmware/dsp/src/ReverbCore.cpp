@@ -154,6 +154,12 @@ namespace nemesis::dsp
             kMinLineDelaySamples,
             static_cast<Real> (lineSize_) - kMaxModDepthSamples - 2.0);
 
+        // FIREFORK B16: room at the old end of each ring for a stand-in, written a chunk ahead, past the longest read (else a glide is a jump)
+        readMax_ = static_cast<Real> (lineSize_ - 2);
+        canGlide_ = wantLine + kMaxModDepthSamples + 2.0 + kControlChunk + 1 < static_cast<Real> (lineSize_ - kStandIn);
+        glide_ = false;
+        moving_ = -1;
+
         lineStride_ = lineSize_ + 261; // FIREFORK B12: each line's write in a D-cache set of its own
         lineBuf_.assign (static_cast<std::size_t> (numLines_) * static_cast<std::size_t> (lineStride_), 0.0);
 
@@ -231,6 +237,8 @@ namespace nemesis::dsp
 
         writePos_ = 0;
         prePos_ = 0;
+        glide_ = false; // FIREFORK B16: nothing left to fade
+        moving_ = -1;
 
         for (int i = 0; i < kMaxLines; ++i)
         {
@@ -284,15 +292,17 @@ namespace nemesis::dsp
         const int lo = static_cast<int> (kMinLineDelaySamples);
         const int hi = static_cast<int> (maxLineDelay_);
 
+        auto& len = glide_ ? target_ : lineDelay_; // FIREFORK B16: gliding, these are where the lines are going
+        auto& gain = glide_ ? gainTo_ : decayGain_;
         for (int i = 0; i < numLines_; ++i)
         {
             const int p = pickDistinctPrime (requestedDelay_[static_cast<std::size_t> (i)],
-                lineDelay_.data(),
+                len.data(),
                 i,
                 lo,
                 hi);
-            lineDelay_[static_cast<std::size_t> (i)] = static_cast<Real> (p);
-            decayGain_[static_cast<std::size_t> (i)] = decayGainFor (static_cast<Real> (p), rt60_, sampleRate_);
+            len[static_cast<std::size_t> (i)] = static_cast<Real> (p);
+            gain[static_cast<std::size_t> (i)] = decayGainFor (static_cast<Real> (p), rt60_, sampleRate_);
         }
 
         // §0.4 per-line damping.
@@ -358,5 +368,55 @@ namespace nemesis::dsp
         }
 
         dirty_ = false;
+    }
+
+    // FIREFORK B16: one chunk of a glide: ends the moving line's fade, starts the next line's, and writes the stand-in a chunk ahead.
+    void ReverbCore::glideChunk() noexcept
+    {
+        constexpr int kAhead = kControlChunk + 1; // the samples from one chunk boundary to the next
+        const int standIn = lineSize_ - kStandIn; // the stand-in's near end, samples back from the write head
+
+        if (moving_ >= 0 && fadePos_ >= kFade + kSwing + 2) // (its swing reads back over the fade's end)
+        {
+            lineDelay_[static_cast<std::size_t> (moving_)] = static_cast<Real> (to_ + kSwing / 2);
+            moving_ = -1;
+        }
+        for (int k = 0; k < numLines_ && moving_ < 0; ++k)
+        {
+            const int i = next_;
+            next_ = next_ + 1 < numLines_ ? next_ + 1 : 0;
+            const auto u = static_cast<std::size_t> (i);
+            if (lineDelay_[u] == target_[u])
+                continue;
+            moving_ = i;
+            fadePos_ = 0;
+            from_ = static_cast<int> (lineDelay_[u]) - kSwing / 2; // the near end of the read's swing, before and after
+            to_ = static_cast<int> (target_[u]) - kSwing / 2;
+            lineDelay_[u] = static_cast<Real> (standIn + kSwing / 2);
+            Real* const line = lineBuf_.data() + u * static_cast<std::size_t> (lineStride_);
+            for (int d = 1; d < kSwing + 2; ++d) // what the stand-in would have held: the line as it was
+                line[(writePos_ - standIn - d) & lineMask_] = line[(writePos_ - from_ - d) & lineMask_];
+        }
+        if (moving_ < 0) // every line is there
+        {
+            decayGain_ = gainTo_;
+            glide_ = false;
+            return;
+        }
+        for (int i = 0; i < numLines_; ++i)
+        {
+            const auto u = static_cast<std::size_t> (i);
+            decayGain_[u] += 0.1 * (gainTo_[u] - decayGain_[u]);
+        }
+        Real* const line = lineBuf_.data() + static_cast<std::size_t> (moving_) * static_cast<std::size_t> (lineStride_);
+        // one more than the chunk: a linear read takes its nearer neighbour too
+        for (int s = 0; s <= kAhead; ++s)
+        {
+            const int pos = fadePos_ + s;
+            const Real g = pos < kFade ? static_cast<Real> (pos) * (1.0 / kFade) : 1.0; // straight: it can never add energy to the loop
+            const Real x = line[(writePos_ + s - from_) & lineMask_];
+            line[(writePos_ + s - standIn) & lineMask_] = x + g * (line[(writePos_ + s - to_) & lineMask_] - x);
+        }
+        fadePos_ += kAhead;
     }
 }
