@@ -90,6 +90,22 @@ constexpr float kFade = 1e-5f;   // -100 dBFS
 bool ringing(const State& s);
 void process(State& s, const Patch& p, float sampleRate, const float* inL, const float* inR, float* outL, float* outR, int n);
 
+// A value that moves under a sounding note (a turn of a knob, a card, a lock let go) is faded to over kMove samples from the patch that was
+// playing, both heard at once, so no part steps, starts or stops dead. A new hit takes the values as they are: a lock on its step holds from
+// its first sample. The host starts a fade when it makes the new patch; while none runs a lane plays process() and nothing here costs.
+constexpr int kMove = 128;   // 2.9 ms
+struct Pan { float l = 1.0f, r = 1.0f; };   // a patch's gains without the host's own (its LEVEL glide, which is never faded here)
+struct Fade {
+    Patch was;           // what played before the move
+    Pan pan;
+    State old;           // and its state, which runs on
+    int32_t left = 0;    // samples left; 0: no fade
+};
+bool same(const Patch& a, const Pan& pa, const Patch& b, const Pan& pb);   // they sound the same
+void begin(Fade& f, State& s, const Patch& now);   // `now` plays from here on, faded in from `was` and `pan` (the host has set them)
+// process() of the new patch with the fade over it; `gain` is the host's gain on `was`.
+void processFade(Fade& f, State& s, const Patch& p, float gain, float sampleRate, const float* inL, const float* inR, float* outL, float* outR, int n);
+
 }  // namespace colour
 }  // namespace engines
 

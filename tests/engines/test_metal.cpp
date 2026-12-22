@@ -9,6 +9,7 @@
 #include "../core/IdList.h"
 #include "EngineHost.h"
 #include "Measure.h"
+#include "engines/EngineDsp.h"
 #include "engines/Metal.h"
 #include "engines/Registry.h"
 
@@ -231,6 +232,32 @@ static void testIdList() {
     CHECK(e.empty());
 }
 
+// O23: the squares' edges fall between samples, so what is over half the rate does not fold back: two octaves up the cowbell holds its two
+// tones' harmonics and little else (naive edges left -17 dB of false tones).
+static void testFalseTones() {
+    const metal::Preset* p = metal::findPreset("COWBELL");
+    CHECK(p != nullptr);
+    if (!p) return;
+    enginehost::Lane lane(metal::kDesc, p->v);
+    lane.strike(127, 84);
+    std::vector<float> x(8192, 0.0f);
+    lane.render(x.data(), (int)x.size());
+    x.erase(x.begin(), x.begin() + 512);   // (past the attack, and faded in and out: the decaying lines stay narrow)
+    x.resize(4096);
+    for (size_t i = 0; i < x.size(); ++i) x[i] *= 0.5f - 0.5f * std::cos(2.0f * (float)M_PI * (float)i / (float)x.size());
+    const Spectrum s = spectrum(x, (int)x.size());
+    const double f0 = 4.0 * engines::dsp::hzOfTune(p->v[metal::TUNE]), f1 = 1.4815 * f0;
+    double tot = 0, off = 0;
+    for (size_t i = 4; i < s.mag.size(); ++i) {
+        const double f = (double)i * s.hzPerBin, e = s.mag[i] * s.mag[i];
+        tot += e;
+        const auto from = [&](double h) { return std::fabs(f - h * std::fmax(1.0, std::round(f / h))); };
+        if (std::fmin(from(f0), from(f1)) > 80.0) off += e;
+    }
+    std::printf("COWBELL at C6: false tones %.1f dB\n", 10 * std::log10(off / tot));
+    CHECK(off < 1e-3 * tot);
+}
+
 int main() {
     const char* u = std::getenv("DBOY_UPDATE_GOLDEN");
     const bool update = u && *u && *u != '0';
@@ -239,6 +266,7 @@ int main() {
     testIdList();
     std::printf("Metal presets (velocity 127, COLOUR neutral):\n");
     for (const Bound& b : kBounds) testPreset(b, update);
+    testFalseTones();
     testListens();
     testChoke();
     testShedAndLanes();

@@ -356,6 +356,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     volatile uint32_t chordDown_[4] = {};   // the interrupt's   // count-ok: 128 notes in words
     uint32_t throwOn_[cap::kSendSlots] = {};               // what the section has (the audio's)
     bool useFx_ = false;            // this block's parts go through the effects section
+    uint32_t struck_ = 0;           // a bit per part with a hit since the last block's glideLevels
     uint32_t sounding_ = 0;         // a bit per part that rendered anything into its buffers this block
     uint64_t previewFxUntil_ = 0;   // the preview's effects stay on until its notes have released (a few seconds after the last note-off)
     app::FxSettings previewFx_;     // the effects while a preset is previewed: the project's with the preset's sends, amp and shared settings on its part
