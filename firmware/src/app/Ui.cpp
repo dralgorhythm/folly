@@ -469,7 +469,11 @@ void Ui::turn(int enc, int detents) {
 
 Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t group) {
     const auto change = [&] {   // (one lambda: Temp::edit is built once, 1.8 KB of flash)
-        if (!bd) { tempPut(pj_, *to, d); return; }
+        if (!bd) {
+            if (to) tempPut(pj_, *to, d);
+            else morph_.sweep(pj_, tp_.pat < kGrounds ? tp_.pat : 0, tp_.temp, d);
+            return;
+        }
         apply(*bd, d);
         Bind other = *bd;
         for (int l = 0; l < kLanes; ++l)
@@ -693,6 +697,7 @@ void Ui::keyDown(Key k) {
             return;
         case Key::StepK:
             undo_.name("TEMP");
+            if (morphing_) { morphing_ = false; say(Toast::Temp); dirty(); return; }   // (the pedal's hold goes on under the hand)
             if (!tempPending(tp_.temp)) homeCount_ = 0;
             temp_.press(); say(Toast::Temp); dirty(); return;   // TEMP (design L12): held, the knobs' turns go home when it is let go
         case Key::Rec:
@@ -755,7 +760,7 @@ void Ui::keyUp(Key k) {
     if (k == Key::Clear) clearDown_ = false;
     if (k == Key::Shift) { ps.shift = false; dirty(); }
     if (k == Key::Fill && fillHold_ != FH_NONE) { tp_.fill = 0; postFill(FH_NONE); dirty(); }
-    if (k == Key::StepK && temp_.held()) tempUp();
+    if (k == Key::StepK && temp_.held() && !morphing_) { morph_.take(pj_, tp_.pat < kGrounds ? tp_.pat : 0, tp_.temp); tempUp(); }
     if (k == Key::Spare && handDown_) { handDown_ = false; dirty(); }
     if (k == Key::Glob && deckDown_) {
         deckDown_ = false;
@@ -1289,6 +1294,8 @@ void Ui::exportSong() {
 // What a project that has just arrived needs
 // The song in memory goes for another (UNDO brings it back as it is, with its Ground): the cards and TEMP leave it first, so none of it reaches the next.
 void Ui::leaveSong() {
+    if (morphing_) { morphing_ = false; tempUp(); }
+    morph_.clear();
     settleKitSwap(pj_, tp_, engine_);
     tempEnds(pj_, tp_, engine_);
     undo_.leaves(tp_.pat);

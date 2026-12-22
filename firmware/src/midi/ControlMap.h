@@ -11,12 +11,12 @@
 // (Ui::midiControl, app/UiMidi.cpp).
 namespace midi {
 
-enum class Ctl : uint8_t { None, LoadSlot, Ground, SlotOn, Punch, Throw, InsertOn, ChordKey, Knob };
+enum class Ctl : uint8_t { None, LoadSlot, Ground, SlotOn, Punch, Throw, InsertOn, ChordKey, Knob, Morph };
 
 struct Control {
     Ctl what = Ctl::None;
     uint8_t index = 0;   // the card slot, Ground, send slot, lane or (ChordKey) MIDI note; Knob: a learned one (app/Learned.h), its place in the list
-    uint8_t value = 0;   // PUNCH: 0..127; the switches: 0 off, 1 on
+    uint8_t value = 0;   // PUNCH, MORPH: 0..127; the switches: 0 off, 1 on
     uint8_t slot = 0;    // THROW: the send slot
 };
 
@@ -25,6 +25,7 @@ struct ControlMap {
     static constexpr uint8_t kGroundCC = 69;
     static constexpr uint8_t kSlotCC = 85;        // + send slot
     static constexpr uint8_t kPunchCC = 87;
+    static constexpr uint8_t kMorphCC = 89;
     static constexpr uint8_t kThrowCC = 20;       // + lane, into slot A; + 32 too, into slot B
     static constexpr uint8_t kThrowB = 32;
     static constexpr uint8_t kInsertCC = 102;     // + lane
@@ -46,6 +47,7 @@ struct ControlMap {
         if (cc == kGroundCC) return v < cap::kGrounds && set(out, Ctl::Ground, v, 0);
         if (cc >= kSlotCC && cc < kSlotCC + cap::kSendSlots) return set(out, Ctl::SlotOn, (uint8_t)(cc - kSlotCC), on);
         if (cc == kPunchCC) return set(out, Ctl::Punch, 0, v);
+        if (cc == kMorphCC) return set(out, Ctl::Morph, 0, v);
         if (const uint8_t lane = (uint8_t)((cc & ~kThrowB) - kThrowCC); lane < cap::kLanes && cc < 2 * kThrowB) {   // count-ok: slot A's range, then slot B's
             out.slot = cc >= kThrowB ? 1 : 0;
             return set(out, Ctl::Throw, lane, on);
