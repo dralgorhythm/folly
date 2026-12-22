@@ -92,6 +92,25 @@ static void keepCompLevel(Project& pj) {
     if (pj.fx.comp[kActive]) pj.fx.comp[kMakeup] = (int16_t)clampi(pj.fx.comp[kMakeup] + kQuieter, 0, 127);
 }
 
+// PUNCH's FILTER from before its ends stopped where the mix is still heard (fx::punchFilter): the same cutoff is a third further from the centre
+// now. Its value, its locks and the song's moves; past three quarters of the old travel it stays at the end, the furthest there is.
+static void keepPunchFilter(Project& pj) {
+    if (pj.fx.punch[kPunchModel] != 0) return;
+    const auto keep = [](int16_t& v) {
+        constexpr int kEnd = 127;   // count-ok: the stored travel, whose centre is between 63 and 64
+        const int off = 2 * v - kEnd;
+        v = (int16_t)clampi((off * 4 / 3 + kEnd + (off > 0)) / 2, 0, kEnd);
+    };
+    keep(pj.fx.punch[kPunchAmount]);
+    const int key = lockKeyOf({core::unit::FxPunch, (uint8_t)kPunchAmount}, core::kNoUnit);
+    for (Ground& g : pj.grounds)
+        for (int i = 0; i < g.nLocks; ++i) if (g.locks[i].key == key) keep(g.locks[i].value);
+    for (int i = 0; i < pj.moves.n; ++i) {
+        SongMove& m = pj.moves.v[i];
+        if (m.kind == MoveKind::Fx && m.unit == core::unit::FxPunch && m.index == kPunchAmount) keep(m.value);
+    }
+}
+
 // A STRING or METAL lane from before those engines held their loudness across the keys: its trim takes what the notes it plays gained or lost, on
 // average, so the song keeps its mix.
 static void keepKeyLevel(Project& pj, int lane) {
@@ -310,7 +329,7 @@ const Ground& blank() {
 }
 bool gUsed[kMaxSamples];
 // What a file's sounds are, written after each: 0 (or nothing), then DRIVE and BITS as they are today (engines/ColourParams.h), then STRING and METAL level across the keys,
-// then a chord sound playing a chord step's root (app/ChordSound.h)
+// then a chord sound playing a chord step's root (app/ChordSound.h), and PUNCH's FILTER as it reaches today (older by half an hour, on a day when only we had the build)
 enum : uint8_t { kSoundsDrive = 1, kSoundsKeys = 2, kSoundsRoot = 3, kSoundsNow = kSoundsRoot };
 bool gOldColour;   // the file being read is from before DRIVE and BITS changed: its BITS locks are converted (KIT is read first)
 int16_t gMap[kMaxSamples];
@@ -1147,7 +1166,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     makeProject(scratch, paramsOf);   // what no section says stays new
     for (int16_t& m : gMap) m = -1;
     gOldColour = false;
-    bool samples = false, oldKeys = false;
+    bool samples = false, oldKeys = false, oldPunch = false;
     In in{&src, true, 0};
     Cur body{&in, h.size - (uint32_t)kFileHeaderBytes};
     for (int i = 0; i < h.sections && in.ok; ++i) {
@@ -1166,6 +1185,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
                         const int made = getSound(r, scratch.sounds[k], paramsOf);
                         gOldColour |= made < kSoundsDrive;
                         oldKeys |= made < kSoundsKeys;
+                        oldPunch |= made < kSoundsRoot;
                     }
                     r.skip();
                 }
@@ -1189,6 +1209,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
         keepDriveLocks(scratch);
         keepCompLevel(scratch);
     }
+    if (oldPunch) keepPunchFilter(scratch);
     for (int l = 0; l < cap::kLanes && oldKeys; ++l) keepKeyLevel(scratch, l);
     tidy(scratch);
     out = scratch;

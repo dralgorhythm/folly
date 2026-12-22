@@ -285,7 +285,65 @@ static void testStopMeanwhile() {
     ok(r.all(0, 8, kNew), "PLAY plays it");
 }
 
+// A second song chosen while the first waits: the last one chosen comes, on the same bar line.
+static void testSecondThoughts() {
+    const auto third = [](Rig& r) {
+        std::unique_ptr<Project> p(new Project);
+        makeSong(*p, kNew);
+        snprintf(p->name, sizeof p->name, "THIRD ONE");
+        ok(r.sv.saveSlot(4, *p), "(a third song is on the card)");
+    };
+    {
+        Rig r;
+        third(r);
+        r.play(); r.to(5); r.load(4); r.to(9); r.load(3);
+        ok(has(r.toast(), "NEW ONE AT BAR"), "the second choice says it is the one that comes: " + r.toast());
+        r.to(40);
+        ok(r.all(0, 16, kOld) && r.all(16, 40, kNew) && r.isNew() && r.ui->loadedSlot() == 3 && r.sv.songsLanded == 1, "and it comes, alone, on the first bar line");
+        r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+        r.to(60);
+        ok(!strcmp(r.pj->name, "OLD ONE") && r.tp.playing, "one UNDO goes back to the song that played: " + r.toast());
+    }
+    {
+        Rig r;
+        third(r);
+        r.play(); r.to(5); r.load(3); r.to(9);
+        r.sv.readFails = true;
+        r.load(4);
+        r.sv.readFails = false;
+        r.to(40);
+        ok(r.isNew() && r.all(16, 40, kNew), "a second choice that cannot be read leaves the first to come");
+    }
+    {
+        Rig r;
+        third(r);
+        r.play(); r.to(5); r.load(4); r.to(20);
+        r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+        r.to(24); r.load(3); r.to(40);
+        ok(r.isNew() && r.tp.playing, "a song chosen while UNDO waits for the bar comes instead of it");
+        r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+        r.to(60);
+        ok(!strcmp(r.pj->name, "THIRD ONE"), "and UNDO then goes back to the one that played: " + r.toast());
+    }
+    for (int at = 0; at < 1200; at += 7) {   // whichever block around the bar line it is chosen in
+        Rig r;
+        third(r);
+        r.play(); r.to(5); r.load(4); r.to(14);
+        for (int b = 0; b < at; ++b) r.block();
+        r.load(3);
+        const int from = r.tp.gstep;
+        for (int b = 0; b < 200000 && r.tp.gstep < from + 34 && r.ui->loadedSlot() != 3; ++b) r.block();
+        r.to(r.tp.gstep + 2);
+        const int end = r.tp.gstep;
+        if (!r.isNew() || r.ui->loadedSlot() != 3 || !r.tp.playing) { ok(false, "chosen " + std::to_string(at) + " blocks after step 14 it comes too: " + r.pj->name + ", slot " + std::to_string(r.ui->loadedSlot()) + ", from " + std::to_string(from) + ", at " + std::to_string(r.tp.gstep) + ", " + r.toast()); break; }
+        bool any = true;
+        for (int g = 0; g < end; ++g) any = any && (r.sink.lanes[(size_t)g] & 3u);
+        if (!any) { ok(false, "chosen " + std::to_string(at) + " blocks after step 14: a step went silent"); break; }
+    }
+}
+
 int main() {
+    testSecondThoughts();
     testNoRow();
     testMoves();
     testAlone();

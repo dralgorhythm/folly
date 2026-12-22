@@ -1565,7 +1565,7 @@ bool Ui::loadsPlaying() const {
     return tp_.playing && tp_.song.other && !tp_.draft.on && !takeHas() && !show_.on && !exportSess_.running();
 }
 void Ui::loadPlaying(int i) {
-    if (tp_.song.waits() || tp_.song.settled != tp_.song.landed) return;   // (one at a time: the one on its way lands first)
+    songCalledOff();   // (the last one chosen is the one that comes)
     Project& next = *tp_.song.other;
     NextSong n;
     n.on = true;
@@ -1591,6 +1591,24 @@ void Ui::loadPlaying(int i) {
     say(Toast::SongNext, next.name);
     dirty();
 }
+// The song that waits gives up its line: another was chosen, or the music stopped. If it has landed meanwhile it comes in whole first. It is
+// still the next one (songTick posts it again) until something else is written where it waits; an UNDO called off is not made.
+void Ui::songCalledOff() {
+    SongSwapLog& s = tp_.song;
+    if (s.waits()) {
+        const AudioHold hold(engine_);
+        if (s.waits()) {
+            s.posted = s.landed;
+            tp_.rowNext = RowNext::None;
+        }
+    }
+    if (s.settled != s.landed) songTick();
+    nextSong_.posted = false;
+    if (nextSong_.back && tp_.playing) {
+        undo_.songTurns(false);
+        nextSong_ = NextSong();
+    }
+}
 void Ui::songTick() {
     SongSwapLog& s = tp_.song;
     NextSong& n = nextSong_;
@@ -1606,11 +1624,7 @@ void Ui::songTick() {
     }
     if (!n.on) return;
     if (!tp_.playing) {   // stopped meanwhile: as any load while stopped
-        if (n.posted) {
-            const AudioHold hold(engine_);
-            s.posted = s.landed;
-            tp_.rowNext = RowNext::None;
-        }
+        songCalledOff();
         n.on = false;
         card_.songWaits(nullptr);
         if (n.back) {   // (the journal has it: as UNDO does stopped)
