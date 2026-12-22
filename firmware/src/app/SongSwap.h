@@ -44,7 +44,8 @@ inline void exchange(void* a, void* b, size_t n) {
     auto* x = static_cast<uint8_t*>(a);
     auto* y = static_cast<uint8_t*>(b);
     constexpr size_t kWord = sizeof(uint32_t);
-    if ((((uintptr_t)x | (uintptr_t)y) & (kWord - 1)) == 0) {
+    if ((((uintptr_t)x ^ (uintptr_t)y) & (kWord - 1)) == 0) {   // (the same place in two projects: both reach a word's start together)
+        for (; n && ((uintptr_t)x & (kWord - 1)); ++x, ++y, --n) { const uint8_t t = *x; *x = *y; *y = t; }
         for (; n >= kWord; x += kWord, y += kWord, n -= kWord) {
             uint32_t p, q;
             memcpy(&p, x, kWord);
@@ -60,7 +61,7 @@ inline void exchange(T& a, T& b) { exchange(&a, &b, sizeof(T)); }
 
 // (The fields' order, and what to decide for a new one: app/ProjectParts.h.)
 constexpr size_t kHeadFrom = offsetof(Project, bpm), kHeadTo = offsetof(Project, hand);   // bpm, swing, key, scale, master, TEMP's two
-constexpr size_t kTailFrom = offsetof(Project, nRowEvents), kTailTo = offsetof(Project, kit);   // the row's counts
+constexpr size_t kTailFrom = offsetof(Project, rowKits), kTailTo = offsetof(Project, kit);   // the row's kit names and its counts
 
 // The audio interrupt's half (or the main loop's with the audio held). Returns the bytes that changed places, for the cost's test.
 inline size_t usedRowEvents(const Project& a, const Project& b) { const size_t n = a.nRowEvents > b.nRowEvents ? a.nRowEvents : b.nRowEvents; return (n < cap::kRowEvents ? n : cap::kRowEvents) * sizeof(RowEvent); }
