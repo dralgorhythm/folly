@@ -268,6 +268,12 @@ class Ui : public Panel, public ViewSource {
     bool recHeld_ = false, recUsed_ = false, recLatched_ = false;   // REC held / something played while held / tapped (or REC + PLAY): on until the next tap or STOP
     int8_t turnEnc_ = -1;   // the knob last turned and when (Ui::frame lights its capsule for kTurnLitMs)
     int8_t turnWay_ = 0;
+    // UiFrameState::chase: where the runner is, how fast it goes (bars a second), when that was worked out, and on which lane's page. Moved on as a
+    // picture is made, so it lies where it is at that very moment.
+    struct Chase { float at = 0.0f, speed = 0.0f; uint32_t ms = 0; int32_t page = -1; bool on = false; };
+    void chase(UiFrameState& f) const;
+    mutable Chase chase_;
+    uint32_t runMs_ = 0, runSeen_ = 0, soundedAt_ = 0;   // UiFrameState::runMs, the last tick that added to it, and the last a voice sounded at
     uint32_t turnAt_ = 0;
     // SHIFT held alone for kShiftMapMs draws the panel map (C2, control clarity); a key, knob or lane key while it is held was a SHIFT + gesture: no map
     uint32_t shiftAt_ = 0;

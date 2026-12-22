@@ -56,6 +56,10 @@ struct UiFrameState {
     int turnWay = 0;            // ... and which way: 1 up, -1 down
     int late = -1, lateValue = 0;   // a list knob turned fast: the page's picture still shows this knob at this value (Ui::pictureLater), -1 none
     uint8_t shiftMap = 0;       // SHIFT held alone: how much of the panel map lies over the page (C2), in kShiftMapParts
+    uint32_t runMs = 0;         // how long the selected lane has sounded, added up: what runs through a scene goes by this, so a new note never sends it back
+    bool running = false;       // ... it is adding up now (and a moment past a note, so a short gap is no stop)
+    float chase = 0.0f;         // what runs after the page's first knob, on that knob's bar: it gets there at a runner's pace, not click by click
+    int chaseWay = 0;           // ... and which way it is running: 1 up, -1 down, 0: it is there
     uint32_t hitAgeMs = 0;      // since the selected lane last played a note
     bool sounding = false;      // that lane has a voice sounding (or was struck a moment ago and is about to)
     bool plays = false;         // its picture plays: the transport runs, or a hit by hand still plays out in it

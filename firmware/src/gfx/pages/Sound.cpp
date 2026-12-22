@@ -123,7 +123,10 @@ static void drawSoundLabel(Canvas& cv, const Ui& ui, const UiFrameState& f, uint
     }
     upper(v);
     auto wide = [](const char* s) { return Canvas::measure(F::kDisplay600_16, s, kLs06); };
-    if (views::backdropOf(pj.sounds[ui.part()].engine + kCast)) cv.fill(15, 90, wide("LANE ") + wide(lno.c_str()) + wide(v.c_str()) + 18, 27, 0x0c0e18, 170, 6);   // a painted sky under it may be pale
+    int np = 0;
+    const engines::PageDef* pages = enginePages(pj.sounds[ui.part()].engine, &np);
+    const int at = enginePageOf(ui.page());
+    if (ui.page() >= kFaceEngine && at < np && hasScene(pj.sounds[ui.part()].engine, pages[at]) && views::backdropOf(pj.sounds[ui.part()].engine + kCast)) cv.fill(15, 90, wide("LANE ") + wide(lno.c_str()) + wide(v.c_str()) + 18, 27, 0x0c0e18, 170, 6);   // a painted sky under it may be pale
     int x = 24 + cv.text(F::kDisplay600_16, 24, 95, "LANE ", kDim, Align::Left, kLs06);
     x += cv.text(F::kDisplay600_16, x, 95, lno.c_str(), acc, Align::Left, kLs06);
     cv.text(F::kDisplay600_16, x, 95, v.c_str(), kDim, Align::Left, kLs06);
@@ -207,7 +210,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         if (enginePageOf(page) >= np) return;
         const engines::PageDef& pg = pages[enginePageOf(page)];
         showLate(f, pg, v, engines::prism::kParams);
-        drawPrismFace(cv, pg, PrismFaceIn{v, f.banks, f.plays, f.sounding, f.hitAgeMs, f.active, hasScene(so.engine, pg) ? kPartHex[ui.part()] : acc, f.turnMs, f.turnWay, views::backdropOf(so.engine + kCast)});
+        drawPrismFace(cv, pg, PrismFaceIn{v, f.banks, f.plays, f.sounding, f.hitAgeMs, f.active, hasScene(so.engine, pg) ? kPartHex[ui.part()] : acc, f.turnMs, f.turnWay, f.runMs, f.running, f.chase, f.chaseWay, views::backdropOf(so.engine + kCast)});
         return;
     }
     if (page >= kFaceEngine) {
