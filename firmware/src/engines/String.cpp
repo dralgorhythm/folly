@@ -258,13 +258,14 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
     // A harder pluck is a narrower pulse, and at one peak a narrower pulse carries less: weighed by its width against a normal hit's, it is
     // brighter at the loudness its velocity asks for (at one peak, half of every accent was lost)
     const float even = sqrtf(exciter::strikeWidth(P.ex, dsp::hardOf(100.0f), mod.listen[2], P.sr) * v.a.invW);
-    v.gp = v.vel * even * kLevel * yield / pulsePeak(v.a.height, v.a.w, L, v.pickWait, P.tube);
+    const float key = lean::fastExp2(keyGain(lean::fastLog2(v.pitchMul) + mod.listen[3]));
+    v.gp = v.vel * even * key * kLevel * yield / pulsePeak(v.a.height, v.a.w, L, v.pickWait, P.tube);
     // the burst: NOISE 1000 is kNoiseLevel RMS after its low-pass (white noise in [-1, 1) has a variance of 1/3), less what a burst longer
     // than a period builds up in the loop
     const float lpA = v.a.lpA > 1e-6f ? v.a.lpA : 1e-6f;
     const float rms = exciter::kNoiseGain * sqrtf(lpA / (3.0f * (2.0f - lpA)));
     const float burstLen = P.burstN * (1.0f / 13.8f);   // the burst's energy length: -60 dB over burstN is a power time constant of burstN/13.8
-    v.gn = v.vel * yield * kNoiseLevel / rms * (burstLen > L ? sqrtf(L / burstLen) : 1.0f);
+    v.gn = v.vel * key * yield * kNoiseLevel / rms * (burstLen > L ? sqrtf(L / burstLen) : 1.0f);
     v.exciting = 1;
     // the loop
     Tap t[kMaxTaps];

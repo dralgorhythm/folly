@@ -45,12 +45,8 @@ def rows(text):
 
 def all_rows(ref):
     """Every entry row at ref: the frozen table in CHANGE_MANIFEST.md plus each one-PR file under docs/manifest/."""
-    out = rows(show(ref, MANIFEST))
-    r = subprocess.run(["git", "ls-tree", "--name-only", ref, ENTRIES + "/"], capture_output=True, text=True)
-    for path in sorted(r.stdout.split()):
-        if path.endswith(".md") and not path.endswith("README.md"):
-            out += rows(show(ref, path))
-    return out
+    r = subprocess.run(["git", "grep", "-h", "|", ref, "--", f"{ENTRIES}/*.md", f":!{ENTRIES}/README.md"], capture_output=True, text=True)
+    return rows(show(ref, MANIFEST)) + rows(r.stdout)
 
 
 def ledger_rows(text):

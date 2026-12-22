@@ -2,15 +2,17 @@
 # Everything that is checked before a change goes in, on this computer: the host tests, the preset files, the DSP fork, the ARM build. CI runs --quick plus the ARM and WASM builds (.github/workflows/ci.yml).
 #   tools/check_all.sh           all of it
 #   tools/check_all.sh --quick   the host tests and the preset files only (a few minutes; ctest runs one test per core)
+#   tools/check_all.sh --text    only what reads files and needs nothing built: seconds (tools/merge_pr.py runs it on the tree a merge would make)
 #   --allow-skip                 a full run passes with a step skipped for a missing toolchain or source (without it, a skip fails the run)
 set -u
 cd "$(dirname "$0")/.."
-quick=0; allow_skip=0
+quick=0; text=0; allow_skip=0
 for a in "$@"; do
     case "$a" in
         --quick) quick=1 ;;
+        --text) quick=1; text=1 ;;
         --allow-skip) allow_skip=1 ;;
-        *) echo "unknown option: $a (--quick, --allow-skip)"; exit 2 ;;
+        *) echo "unknown option: $a (--quick, --text, --allow-skip)"; exit 2 ;;
     esac
 done
 fail=0
@@ -18,11 +20,15 @@ fail=0
 skip() { echo "skipped: $*"; [ $allow_skip = 1 ] || { echo "FAILED: a step was skipped (pass --allow-skip to accept it)"; fail=1; }; }
 # like runf, but shows the last $1 lines of the output
 runt() { local n=$1; shift; local out; out=$("$@" 2>&1); local rc=$?; printf '%s\n' "$out" | tail -n "$n"; [ $rc = 0 ] || { echo "FAILED ($rc): $*"; fail=1; }; }
+# what a --text run leaves out: a line that needs tests/build or measures, and the checkers' own self-tests (one commit can't break them for another)
+[ $text = 1 ] && nobuild=--no-build || nobuild=
+built() { [ $text = 1 ] || "$@"; }
 step() { printf '\n== %s\n' "$1"; }
 run() { "$@" || { echo "FAILED: $*"; fail=1; return 1; }; }
 # runs a command, shows only the lines of its output that match $1, and fails if the command did (a pipe into grep would hide that)
 runf() { local pat=$1; shift; local out; out=$("$@" 2>&1); local rc=$?; printf '%s\n' "$out" | grep -E "$pat"; [ $rc = 0 ] || { echo "FAILED ($rc): $*"; fail=1; }; }
 
+if [ $text = 0 ]; then
 step "host tests (tests/build)"
 run cmake -S tests -B tests/build >/dev/null
 runf "error|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
@@ -36,16 +42,17 @@ if tests/build/web_state > "$tmp/ws.js"; then
     if cmp -s "$tmp/ws.js" web/www/web-state.js; then echo "web/www/web-state.js matches web/src/WebState.def"; else echo "FAILED: web/www/web-state.js differs from WebState.def: tests/build/web_state > web/www/web-state.js"; fail=1; fi
 else echo "FAILED: tests/build/web_state"; fail=1; fi
 rm -rf "$tmp"
+fi
 
 step "the factory deck (content/deck/cards.json: ids, face lengths, slots, firmware names, plain lines)"
 runf "." python3 tools/deck.py check
-runf "reported|FAILED" python3 tools/deck.py --self-test
+built runf "reported|FAILED" python3 tools/deck.py --self-test
 step "the twelve Starters (each Starter's brief: sounds, worlds, lanes against the firmware; StarterTable.inc is what it bakes)"
 runf "starters:|FAILED" python3 tools/starters.py check
-runf "reported|FAILED" python3 tools/starters.py --self-test
+built runf "reported|FAILED" python3 tools/starters.py --self-test
 step "the factory phrases (content/phrases: KINDs, hits, notes, the palette's thirds, a phrase per Starter; PhraseTable.inc is what it bakes)"
-runf "phrases:|FAILED" python3 tools/phrases.py check
-runf "reported|FAILED" python3 tools/phrases.py --self-test
+runf "phrases:|FAILED" python3 tools/phrases.py check $nobuild
+built runf "reported|FAILED" python3 tools/phrases.py --self-test
 
 # The measuring checks run when something that could change a sound's level did, so the rest of the work does not wait for them; always on main.
 sounds_changed() {
@@ -56,34 +63,35 @@ sounds_changed() {
 }
 
 step "factory engine presets (content/engines: the data against the engines, the files it bakes, the E1 E4 E6 render lints)"
-if sounds_changed; then
+if [ $text = 1 ]; then echo "left out: they measure"
+elif sounds_changed; then
 runf "engine_presets:.*(ok|FAILED|E[0-9]|not)|reported|FAILED" python3 tools/engine_presets.py check --self-test
 runf "card_levels:" python3 tools/card_levels.py check   # every other preset on its role's level too (B14)
 runf "sound_places:" python3 tools/sound_places.py check   # and where the shelf has it, dark to bright and short to long (W5)
 else echo "no sound changed since main: main checked them"; fi
 
 step "every feature has sounds that show it (docs/PRESET_STRATEGY.md; what is owed: content/data/owed_sets.txt)"
-runf "feature_sets:" python3 tools/feature_sets.py check
-runf "FAILED|MISSED" python3 tools/feature_sets.py --self-test
+runf "feature_sets:" python3 tools/feature_sets.py check $nobuild
+built runf "FAILED|MISSED" python3 tools/feature_sets.py --self-test
 
 step "the card's kits (content/kits/card: the data, each sound's level, and the .KIT files it writes)"
-runf "card_kits:|FAILED" python3 tools/card_kits.py check
-runf "reported|FAILED" python3 tools/card_kits.py --self-test
+built runf "card_kits:|FAILED" python3 tools/card_kits.py check
+built runf "reported|FAILED" python3 tools/card_kits.py --self-test
 
 step "data packs (content/packs/*: PACK.NPK is what src bakes to and reads back; damaged packs refused)"
 runf "." python3 tools/bake_pack.py check
-runf "reported|FAILED" python3 tools/bake_pack.py --self-test
-runf "reported|FAILED" python3 tools/sample_pack.py --self-test   # the sample packs' rules (bake_pack.py check runs them on content/packs)
-if sounds_changed; then runf "FAILED|level" python3 tools/sample_pack.py levels check; fi   # each file's level is what it measures (A6)
+built runf "reported|FAILED" python3 tools/bake_pack.py --self-test
+built runf "reported|FAILED" python3 tools/sample_pack.py --self-test   # the sample packs' rules (bake_pack.py check runs them on content/packs)
+if [ $text = 0 ] && sounds_changed; then runf "FAILED|level" python3 tools/sample_pack.py levels check; fi   # each file's level is what it measures (A6)
 runf "sky:|FAILED" python3 tools/bake_sky.py check   # the Constellation world's star table (firmware/src/worlds/ConstellationSky.inc)
-tmp=$(mktemp -d); runf "world scenes|no unit|no PRISM" python3 tools/make_sd_content.py "$tmp"; rm -rf "$tmp"   # a release card has every piece, or this fails
+if [ $text = 0 ]; then tmp=$(mktemp -d); runf "world scenes|no unit|no PRISM" python3 tools/make_sd_content.py "$tmp"; rm -rf "$tmp"; fi   # a release card has every piece, or this fails
 
 step "generated tables (PRISM wavetables: firmware/src/engines/PrismTables.inc is what tools/gen_prism_tables.py makes)"
 runf "FAILED|differs" python3 tools/gen_prism_tables.py --check
 
 step "the manual (web/manual and the firmware's own tables make both pages; every key, knob and page they name exists)"
 runf "FAILED|manual:" python3 web/tools/make_manual_page.py --check
-runf "reported|FAILED" python3 web/tools/make_manual_page.py --self-test
+built runf "reported|FAILED" python3 web/tools/make_manual_page.py --self-test
 
 step "preset files"
 runf "." python3 tools/prs.py check content/presets
@@ -101,7 +109,7 @@ cp content/presets/*.PRS "$tmp/all/"
 for d in content/presets2 content/synthwave content/techno content/synthpop content/trance content/ebm content/royksopp content/delerium content/voice content/prism content/engines; do ls "$d"/*.PRS >/dev/null 2>&1 && cp "$d"/*.PRS "$tmp/all/"; done
 runf "." python3 tools/prs.py check "$tmp/all" --renamed   # everything the card is given together: no id twice (genre_presets.py and cut_more.py also keep the names apart)
 runf "." python3 tools/prs.py check content/candidates
-runf "FAILED" python3 tools/prism_presets.py --check   # PRISM's own presets (content/prism, N-C4)
+built runf "FAILED" python3 tools/prism_presets.py --check   # PRISM's own presets (content/prism, N-C4)
 runf "FAIL" python3 tools/factory_prism.py --check   # the firmware's own lanes as PRISM (content/prism-migrated -> app/FactoryPrism.h, N-C5)
 runf "FAIL" python3 tools/cathode_swap.py --check   # the card library: each passing translation in its folder, no CATHODE file left (N-C5)
 before=$fail
@@ -122,6 +130,9 @@ runf "FAIL" python3 tools/check_ref.py   # the CATHODE reference (tests/ref) is 
 
 step "change manifest (a changed golden or a looser docs/LEDGER.md needs a new docs/manifest/ entry; committed changes only)"
 if base=$(git merge-base origin/main HEAD 2>/dev/null); then run python3 tools/check_manifest.py "$base"; else echo "no origin/main here: CI checks it on the pull request"; fi
+
+step "what a merge would make of main (tools/merge_trial.py reads the memory ratchet's own table)"
+built runf "reported|FAILED" python3 tools/merge_trial.py --self-test
 
 step "count lint (no literal count outside firmware/src/core/Capacity.h unless // count-ok: <reason>; committed changes only)"
 if base=$(git merge-base origin/main HEAD 2>/dev/null); then run python3 tools/count_lint.py "$base"; else echo "no origin/main here: CI checks it on the pull request"; fi

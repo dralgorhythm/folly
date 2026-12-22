@@ -52,7 +52,7 @@ MEMORY
   RAM_D1  (xrw)    : ORIGIN = 0x24000000,   LENGTH = 320K
   RAM_D2  (xrw)    : ORIGIN = 0x30000000,   LENGTH = 32K
   RAM_D3  (xrw)    : ORIGIN = 0x38000000,   LENGTH = 16K
-  SDRAM_CODE (rx)  : ORIGIN = 0xC0FC0000,   LENGTH = 256K  /* code unpacked at start-up (memory/PackedCode.h); the rest of the SDRAM is the heap */
+  PACKED   (rx)    : ORIGIN = 0xC1000000 - PACKED_BYTES, LENGTH = PACKED_BYTES   /* the end of the SDRAM (firmware/CMakeLists.txt); the rest is the heap (memory/SdramHeap.h) */
 }
 
 /* Define output sections */
@@ -81,8 +81,34 @@ SECTIONS
     _eitcm = .;
   } >ITCMRAM AT> FLASH
 
-  /* Empty, or platform/packed_code.ld (the option DBOY_PACKED_CODE) */
-  INCLUDE packed_code_choice.ld
+  /* The static constructors: they run before SDRAM exists, so .packed must not claim them */
+  .startup :
+  {
+    . = ALIGN(4);
+    *(.text.startup .text.startup.*)
+  } >FLASH
+
+  /* What is packed in flash and used from SDRAM (memory/Packed.h): every text, the tables that are read when something is chosen or loaded, and with
+     DBOY_PACKED_CODE some code. It is placed where it is used; tools/pack_image.py puts it, packed, behind the image. Before .text and .rodata, so they
+     do not claim it. Nothing may read it before memory::unpack(), and no interrupt may name a table of it (tools/pack_image.py --check). */
+  .packed :
+  {
+    _spacked = .;
+    INCLUDE packed_code_choice.ld
+    . = ALIGN(4);
+    */src/app/Factory*.cpp.*(.rodata .rodata.*)
+    */src/app/Starters.cpp.*(.rodata .rodata.*)
+    */src/app/DemoSet.cpp.*(.rodata .rodata.*)
+    */src/app/WaveLib.cpp.*(.rodata .rodata.*)
+    */src/app/Toasts.cpp.*(.rodata .rodata.*)
+    */src/app/Bindings.cpp.*(.rodata.*kBindDescs*)
+    */src/app/modes/*(.rodata .rodata.*)
+    */src/gfx/SplashArt.cpp.*(.rodata .rodata.*)
+    *(.rodata.str* .rodata.*.str*)
+    . = ALIGN(4);
+    _epacked = .;
+  } >PACKED
+  _flash_end = ORIGIN(FLASH) + LENGTH(FLASH);
 
   /* The program code and other data goes into FLASH */
   .text :
