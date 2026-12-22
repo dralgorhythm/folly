@@ -1266,6 +1266,39 @@ static void testTakes() {
     CHECK(board::card.writeProblem() != nullptr);
     CHECK(memcmp(before.data(), sd::image(), before.size()) == 0);
     printf("  takes: a refused card keeps the take in memory and is not written\n");
+
+    // switched on with no card, takes made, then a card put in: the takes are written under names of their own, and load from their files
+    baseCard();
+    pin(false);
+    CHECK(!boot());
+    new (lib) SampleLib;
+    static int16_t drums[app::kFactoryFrames];
+    app::buildFactorySamples(*lib, drums, app::kFactoryFrames);
+    const int builtIn = lib->count;
+    CHECK(board::card.indexSamples(*lib) == 0);
+    project(1);
+    board::card.loadProjectSamples(*lib, *pj);
+    int sound = 0;
+    for (int i = 0; i < builtIn; ++i) sound += lib->items[i].data != nullptr;
+    CHECK(builtIn > 0 && sound == builtIn);   // (a song opened with no card in leaves the built-in drums playing)
+    const int late = take(5), late2 = take(6);
+    board::card.endLend();
+    CHECK(late >= 0 && late2 >= 0 && !strncmp(lib->items[late].name, "UNSAV", 5) && !lib->items[late].path);
+    const int16_t* audio = lib->items[late].data;
+    const std::vector<int16_t> was(audio, audio + lib->items[late].length);
+    CHECK(board::card.hasLateTakes(*lib) && !board::card.hasLateTakes(*lib, true));   // (no use trying again: the same slot, still empty)
+    CHECK(board::card.keepLateTakes(*lib) == 2 && !strncmp(lib->items[late].name, "UNSAV", 5));
+    pin(true);
+    CHECK(loopFor(200) == 1 && board::card.hasLateTakes(*lib, true));
+    CHECK(board::card.keepLateTakes(*lib) == 0 && !board::card.hasLateTakes(*lib));
+    CHECK(!strncmp(lib->items[late].name, "REC", 3) && lib->items[late].path && lib->items[late2].path && strcmp(lib->items[late].path, lib->items[late2].path));
+    project(1);
+    pj->sounds[0].engine = core::unit::Sampler;
+    pj->sounds[0].params[0] = (int16_t)late;
+    board::card.loadProjectSamples(*lib, *pj);   // (empties the memory)
+    CHECK(lib->items[late].data && lib->items[late].length == was.size() && !memcmp(lib->items[late].data, was.data(), was.size() * 2));
+    CHECK(problems(true) == 0);
+    printf("  takes: made with no card, on the card once it is back\n");
 }
 
 // World backdrops (V01): read at boot from CATHODE/BD/bdNNNNN.nbd into memory, in ascending id order, the bad ones skipped, nothing written,

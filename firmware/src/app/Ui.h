@@ -357,6 +357,7 @@ class Ui : public Panel, public ViewSource {
     void saysLoaded(bool fellBack, int missing, int reset);     // what it says once it is in
     Str<16> leftName_;   // the song a load leaves with changes that no save holds
     void songTick();     // every pass: posts the song that waits once its samples are in, finishes the one that has landed
+    void saysUnread(int slot);   // why that slot could not be read
     void songCalledOff();   // the one that waits gives up its bar line
     void songKits();
     const char* slotKitMissing();
