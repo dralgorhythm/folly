@@ -24,6 +24,15 @@ inline int stepPitch(const Project& pj, const LaneHead& ln, int note) {
     }
 }
 
+// The next note of the scale up or down (dir 1 or -1) that is not the one playing now, or `note` at the end of its range: a note outside the scale plays as its
+// neighbour, so going to that neighbour would change nothing you can hear.
+inline int nextInScale(const Project& pj, int root, int note, int dir) {
+    const int now = scaleNote(root + note, pj.key, pj.scale);
+    for (int n = note + dir; n >= lim::kNote.lo && n <= lim::kNote.hi; n += dir)
+        if (root + n != now && scaleNote(root + n, pj.key, pj.scale) == root + n) return n;
+    return note;
+}
+
 // A KEY or CHORD step's degree: "III", "III +1" (an octave up), "DEG 4" in a scale of other than seven steps, "3RD", "ROOT -1". False on
 // a FREE lane (its number is the semitones).
 template <int N>
