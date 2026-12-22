@@ -1,11 +1,13 @@
 #include "gfx/scenes/Shapes.h"
 
+#include "gfx/WaveScratch.h"
+
 namespace gfx {
 namespace scenes {
 
 void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c) {
     constexpr int kHalf = 216;
-    int16_t lo[2 * kHalf], hi[2 * kHalf];
+    int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     static const uint8_t pick[2 * kHalf] = {};
     const int wide = (nearest(rx) + kPx) / kPx * kPx, half = wide < kHalf ? wide : kHalf;
     for (int i = 0; i < half; ++i) {
