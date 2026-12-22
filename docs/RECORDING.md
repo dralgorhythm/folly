@@ -1,6 +1,6 @@
 # Recording
 
-REC opens the REC screen. It takes what comes in at the line input, or what the Drumboy itself is playing, and turns it into a sample.
+SHIFT + REC opens the REC screen (REC alone records the lane keys into steps). It takes what comes in at the line input, or what the Drumboy itself is playing, and turns it into a sample.
 
 | Knob | What it does |
 |---|---|

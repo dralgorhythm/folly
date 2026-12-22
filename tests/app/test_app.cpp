@@ -718,9 +718,22 @@ static void testStepRecord() {   // design L9 (U03 #158): held REC writes what t
     ok(r.tp.playing && r.ui->stepRecording(), "REC + PLAY: recording stays on with both hands free (and it does not stop the run)");
     r.key(Key::Rec);
     ok(!r.ui->stepRecording() && has(r.ui->toast() ? r.ui->toast() : "", "REC OFF"), "REC again: off");
-    // a tap of REC alone, nothing played: the recorder, as ever
+    // a tap of REC alone: on until the next, or STOP
     r.key(Key::Rec);
-    ok(r.ui->mode() == Mode::Record || has(r.ui->toast() ? r.ui->toast() : "", "DEVICE ONLY"), "REC tapped alone opens the recorder");
+    ok(r.ui->stepRecording() && r.ui->mode() == Mode::Play && has(r.toast(), "REC ON"), "REC tapped while playing records the beat");
+    tapAt(16 * 4 + 11.0);
+    r.ui->tick();
+    ok(stepOn(stepAt(g, 9, 11)), "what the lane key plays is written");
+    r.key(Key::Stop);
+    ok(!r.ui->stepRecording() && !r.ui->recWaits(), "STOP ends the take");
+    r.key(Key::Rec);
+    ok(r.ui->recWaits() && has(r.toast(), "WAITS FOR PLAY"), "REC tapped while stopped waits");
+    r.key(Key::Play);
+    ok(r.ui->stepRecording(), "and records from PLAY on");
+    r.key(Key::Rec);
+    ok(!r.ui->stepRecording() && r.tp.playing, "tapped again: off, and the song plays on");
+    r.shiftKey(Key::Rec);
+    ok(r.ui->mode() == Mode::Record || has(r.ui->toast() ? r.ui->toast() : "", "DEVICE ONLY"), "SHIFT + REC opens the audio recorder");
 }
 
 static void testPatterns() {   // (the SONG screen is cut, L11)
@@ -2394,27 +2407,27 @@ static void testLoops() {
 static void testRecord() {
     {   // a web page has no recorder
         Rig r;
-        r.key(Key::Rec);
+        r.shiftKey(Key::Rec);
         ok(r.ui->mode() == Mode::Play && has(r.toast(), "DEVICE ONLY"), "REC says so where there is no recorder");
     }
     Rig r;
     r.sv.recOn = true;
     r.tap(7);
-    r.key(Key::Rec);
+    r.shiftKey(Key::Rec);
     ok(r.ui->mode() == Mode::Record && r.sv.recListening, "REC opens the screen and the input");
     {   // the plain way out, and back: goBack is not setMode
         Rig g;
         g.sv.recOn = true;
-        g.key(Key::Rec);
+        g.shiftKey(Key::Rec);
         g.key(Key::Rec);
         ok(g.sv.recListening, "a take runs");
         g.key(Key::Lane);
         ok(g.ui->mode() == Mode::Play && !g.sv.recListening, "the LANE key leaves the REC screen properly: no take runs on out of sight");
-        g.key(Key::Rec);
+        g.shiftKey(Key::Rec);
         ok(g.sv.recListening, "REC opens it again");
         g.key(Key::Mixer);
         ok(g.ui->mode() == Mode::Mixer && !g.sv.recListening, "another screen closes the input");
-        g.key(Key::Rec);
+        g.shiftKey(Key::Rec);
         ok(g.ui->mode() == Mode::Record && g.sv.recListening, "and back on the REC screen the input is open again");
     }
     ok(r.label(0) == "SOURCE" && r.label(3) == "THRESHOLD" && r.label(6) == "AUTO STOP", "with its knobs");
@@ -2463,7 +2476,7 @@ static void testRecord() {
     r.home();
     ok(r.sv.recKeeps == 2 && !r.sv.recListening, "walking off keeps what was recorded, and closes the input");
     r.sv.recRoom = false;
-    r.key(Key::Rec);
+    r.shiftKey(Key::Rec);
     r.key(Key::Rec);
     ok(has(r.toast(), "NO ROOM FOR TAKES"), "with no memory it says so");
     r.home();
@@ -2785,7 +2798,7 @@ static void testSampleBrowser() {
         it.cat = (uint8_t)r.lib->addCategory("REC");
         r.sv.recNext = r.lib->count++;
         r.sv.recOn = true;
-        r.key(Key::Rec);
+        r.shiftKey(Key::Rec);
         r.key(Key::Rec);
         r.sv.recNow.state = REC_DONE;
         r.key(Key::Ok);
@@ -2945,7 +2958,7 @@ static void testRecordFixes() {
         r.sv.recOn = true;
         r.tap(7);
         const int was = r.lane(7).sample();
-        r.key(Key::Rec);
+        r.shiftKey(Key::Rec);
         ok(r.ui->mode() == Mode::Record, "the screen opens");
         r.key(Key::Rec);
         ok(r.sv.recNow.state == REC_IDLE, "REC does not start");
@@ -2956,7 +2969,7 @@ static void testRecordFixes() {
         r.home();
         ok(r.sv.recKeeps == 0 && r.lane(7).sample() == was, "nothing was kept, nothing changed");
         r.lib->count = kMaxSamples - 1;
-        r.key(Key::Rec);
+        r.shiftKey(Key::Rec);
         r.ui->turn(2, -1);
         r.key(Key::Rec);
         ok(r.sv.recNow.state == REC_TAKING, "one place left: a take can be made");
@@ -2966,7 +2979,7 @@ static void testRecordFixes() {
         Rig r;
         r.sv.recOn = true;
         r.tap(7);
-        r.key(Key::Rec);
+        r.shiftKey(Key::Rec);
         const Ground before = r.pj->grounds[r.tp.pat]; const Sound sb = r.pj->sounds[7];
         const std::string toastBefore = r.toast();
         r.key(Key::Add);
