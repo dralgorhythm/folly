@@ -17,7 +17,7 @@ constexpr float kDb60 = 6.9078f;   // exp(-kDb60) is -60 dB: how every DECAY is 
 inline int nearest(float v) { return (int)floorf(v + 0.5f); }
 inline float root4(float v) { return sqrtf(sqrtf(v)); }   // a time as a distance: 1 ms and 4 s both to be seen, and a click near the top still a pixel
 
-// A filled round, `rx` by `ry` (at most 36), in columns an art pixel wide.
+// A filled round, `rx` by `ry` (at most 216), in columns an art pixel wide.
 void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c);
 
 }  // namespace scenes

@@ -44,8 +44,9 @@ metal_excite a4ce35e4d9720d75
 mix1 1f0eeb563bfc02df
 mix_demo ca7d4c34d0fd2314
 mix_solo 855da98aed861afe
-modal_body ba00614ec80207d7
-modal_excite e07fd2f9c1149adb
+modal_body f0254d1c7be9e896
+modal_body_play ef6b0a855e5158cd
+modal_excite 8e59259da6e9ba48
 mute_held e7a69ca7f97549b1
 osc-bank 287d608bd77eaefe
 osc-bank-missing 287d608bd77eaefe
