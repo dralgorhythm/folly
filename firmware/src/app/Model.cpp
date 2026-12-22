@@ -254,6 +254,7 @@ void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf) {
     Sound& s = pj.sounds[lane];
     s.engine = engine;
     s.preset = -1;
+    s.trim = 0;   // (it matched the old sound)
     defaultValues(s.params, cap::kSoundParams, engine, paramsOf);
     for (Ground& g : pj.grounds) clearLaneEngineLocks(g, lane);
 }
@@ -419,7 +420,7 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
         s.mute = s.mute ? 1 : 0;
         if (s.midiCh > lim::kMidiCh.hi) s.midiCh = 0;   // a damaged channel: MIDI off, not some other channel
         clampTo(s.midiNote, lim::kMidiNote.lo, lim::kMidiNote.hi);
-        memset(s.pad, 0, sizeof(s.pad));
+        clampTo(s.trim, lim::kTrim.lo, lim::kTrim.hi);
         sanitizeValues(s.params, cap::kSoundParams, s.engine, paramsOf);
         sanitizeValues(s.colour, cap::kColourParams, core::unit::Colour, paramsOf);
         for (Listen& l : s.listens) {

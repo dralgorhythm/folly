@@ -8,8 +8,7 @@
 #include "app/Model.h"
 
 // A 32-bit fingerprint of what the player made in a project: equal marks, nothing changed between them. The panel asks it "has this song been
-// edited since it was loaded or saved" (Ui::edited) and "since the action UNDO would take back" (UndoStack::changedSince), so an edit nobody
-// records, a knob or a step, still counts. Left out: what the device works out by itself (idle, ampHeld, the loop fits). About 150 KB read out of
+// edited since it was loaded or saved" (Ui::edited). Left out: what the device works out by itself (idle, ampHeld, the loop fits). About 150 KB read out of
 // SDRAM: on a key press, never on a tick that changes nothing. Main loop only.
 namespace app {
 

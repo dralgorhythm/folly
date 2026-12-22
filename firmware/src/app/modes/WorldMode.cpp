@@ -90,7 +90,7 @@ void WorldMode::done() {
     if (li < 0) return;
     Str<40> lab;
     lab.add("WORLD ON LANE ").num(li + 1);
-    p_.undoStack().laneSnap(lab.c_str(), p_.transport().pat, li, p_.sound(), g);
+    p_.undoing().name(lab.c_str());
     if (g.worlds[s].hear == li) g.worlds[s].hear = kHearNone;
     LaneHead& l = g.lanes[li];
     l.source = SRC_WORLD;

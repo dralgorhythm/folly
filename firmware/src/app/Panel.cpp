@@ -45,7 +45,7 @@ void Panel::switchEngine(int ln, bool sampler) {
     Sound& so = pj_.sounds[ln];
     Str<40> lab;
     lab.add("LANE ").num(ln + 1).add(sampler ? " MADE A SAMPLER" : " MADE A SYNTH");
-    undo_.soundEngine(lab.c_str(), ln, so, loaded_[ln]);
+    undo_.name(lab.c_str(), true);   // (its locks go in every Ground)
     const AudioHold hold(engine_);   // (the instrument reads the engine, its values and the lane's locks together)
     so.engine = sampler ? core::unit::Sampler : core::unit::Prism;
     so.preset = -1;
@@ -63,7 +63,7 @@ void Panel::switchEngine(int ln, bool sampler) {
     }
     so.voices = (uint8_t)clampi(so.voices, 1, lim::voicesMax(sampler));
     for (Ground& g : pj_.grounds) clearLaneEngineLocks(g, ln);
-    loaded_[ln] = -1;
+    undo_.beside.loaded[ln] = -1;
 }
 
 const PhraseBank& Panel::phrases() const {
@@ -77,6 +77,7 @@ const PhraseBank& Panel::phrases() const {
 }
 
 bool Panel::takePhrase(int ln, const Phrase& ph) {
+    undo_.wide();   // (the project's phrase table)
     const AudioHold hold(engine_);
     if (keepPhrase(pj_, ph) < 0) return false;
     LaneHead& h = pattern().lanes[ln];
@@ -223,13 +224,11 @@ void Panel::pickFolderTurn(const Pick& p, int dir) {
     if (const ToastMsg msg = browser_.folderTurn(p, dir)) say(msg);
 }
 
-void Panel::setLaneSample(int li, int sample, bool run) {
+void Panel::setLaneSample(int li, int sample) {
     int16_t& v = audio::sounds::pagesOf(pj_.sounds[li])[lanePageIndex(PG_SMP)][0];
-    if (!(run && undo_.laneSampleRun(li))) {
-        Str<40> lab;
-        lab.add("SAMPLE ON LANE ").num(li + 1);
-        undo_.laneSample(lab.c_str(), li, kSampleKey, v);
-    }
+    Str<40> lab;
+    lab.add("SAMPLE ON LANE ").num(li + 1);
+    undo_.name(lab.c_str());
     v = (int16_t)sample;
     browser_.lanePicked(li, sample);
     loopKnobAt_ = clock_.nowMs();
@@ -239,19 +238,16 @@ void Panel::setLaneSample(int li, int sample, bool run) {
 void Panel::pickPut(const Pick& p, int sample) {
     ToastMsg note;
     if (p.step < 0) {
-        setLaneSample(p.lane, sample, true);
+        setLaneSample(p.lane, sample);
         note = browser_.note(p, sample);
     } else {
         Ground& g = pattern();
         const int pos = stepPos(p.lane, p.step);
-        const int was = lockValue(g, pos, kSampleKey, -1);
         if (sample < 0) removeLock(g, pos, kSampleKey);
         else if (!setLock(g, pos, kSampleKey, (int16_t)sample)) { say(lockRefusal(g, pos)); return; }
-        if (!undo_.stepRun(tp_.pat, p.lane, p.step)) {   // a run of turns is one undo (a tracker's edit has the whole step already)
-            Str<40> lab;
-            lab.add("SAMPLE ON STEP ").num(p.step + 1);
-            undo_.stepSample(lab.c_str(), tp_.pat, p.lane, p.step, kSampleKey, was);
-        }
+        Str<40> lab;
+        lab.add("SAMPLE ON STEP ").num(p.step + 1);
+        undo_.name(lab.c_str());
         ps.markLockEdited();
         note = browser_.stepPicked(p, sample);
     }
@@ -287,10 +283,6 @@ bool Panel::shownLoop(uint32_t& start, uint32_t& end, double& fade, double& lap,
     const bool rev = sm[6] == 1;
     lap = rev ? ((double)it.length - 1.0 - r.fade < r.end ? (double)it.length - 1.0 - r.fade : r.end) - r.start : r.end - (r.start > r.fade ? r.start : r.fade);
     return true;
-}
-
-void Panel::rememberSlices(const SliceMap& m, bool fresh) {
-    undo_.slices(m, fresh);   // (a run of edits is one undo)
 }
 
 }  // namespace app
