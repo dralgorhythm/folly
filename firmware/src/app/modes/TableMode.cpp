@@ -58,6 +58,11 @@ void TableMode::mint() {
     }
     if (made == Minted::Nothing) { p_.say(Toast::TempHoldsNothing); return; }
     if (made == Minted::Full) { p_.say(Toast::DeckFull, cap::kMintedCards); return; }
+    toHand(id);
+}
+
+void TableMode::toHand(uint16_t id) {
+    Project& pj = p_.project();
     const MintedCard* m = mintedById(pj, id);
     p_.undoing().name(m->name, true);
     int to = pj.hand[cursor_] == kNoCard ? cursor_ : -1;
@@ -152,6 +157,27 @@ bool TableMode::key(Key k) {
             if (isMinted(id)) out_ = id;
             p_.say(Toast::CardOutOfHand, name.c_str());
             p_.dirty();
+            return true;
+        }
+        case Key::Copy: {   // the minted card under the cursor is held, for PASTE here or in another song (SHIFT: the Ground's, as everywhere)
+            if (p_.ps.shift) return false;
+            const MintedCard* m = mintedById(pj, pj.hand[cursor_]);
+            if (!m) { p_.say(Toast::CopiesOwnCards); return true; }
+            p_.clipboard().putCard(*m);
+            p_.say(Toast::CardCopied, m->name);
+            return true;
+        }
+        case Key::Paste: {   // the held card becomes one of this song's own, in the hand as a mint is
+            if (p_.ps.shift) return false;
+            if (!p_.clipboard().hasCard()) { p_.say(Toast::NoCardCopied); return true; }
+            uint16_t id = kNoCard;
+            Minted made;
+            {
+                const AudioHold hold(p_.engine());   // (the card is there or not for the interrupt)
+                made = mintCopy(pj, p_.clipboard().card(), id);
+            }
+            if (made != Minted::Made) { p_.say(Toast::DeckFull, cap::kMintedCards); return true; }
+            toHand(id);
             return true;
         }
         default: return false;
