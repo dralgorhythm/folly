@@ -2769,10 +2769,12 @@ void Ui::refreshLoops() {
             fresh.frames = it.length;
             fresh.start = s;
             fresh.end = e;
+            undo_.follows();
             {
                 const AudioHold hold(engine_);
                 *to = fresh;
             }
+            undo_.workedOut(*to);
             if (l == curLaneIndex()) {
                 say(found ? Toast::LoopFound : Toast::NoBetterLoop);
             }
@@ -2814,6 +2816,7 @@ bool Ui::cutSlices(int l, int smp, bool asked) {
         *to = fresh;
     }
     if (clean) markSaved();
+    if (!asked) undo_.workedOut(*to);
     soundMode_.resetSel();
     if (l != curLaneIndex()) return true;
     say(Toast::Slices, n, kSliceBeats[clampi(slc[SLC_BEATS], 0, kSliceBeatChoices - 1)]);
