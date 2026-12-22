@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Checks the two release packages before anybody else sees them (docs/RELEASE.md).
+
+    tools/release_check.py INSTALL.zip SITE.zip
+
+One commit, with nothing changed after it, in the image and in both LICENSES.txt; the firmware file as the stock bootloader wants it; the licences, the
+notices and every sample pack's credits in place; and the name Nemesis only where it says whose work Folly is built on.
+"""
+import io, os, re, struct, sys, zipfile, zlib
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+IMAGE = re.compile(r"Drumboy_Pro_Fw_Folly_[^/]*\.bin")
+NOTICES = ("Randomwaves", "Ulf Sandfrost", "tonal", "STMicroelectronics", "Apache License", "FatFs", "Chakra Petch", "IBM Plex Mono", "newlib", "HYG database", "ESC-10", "Speech Commands", "Versilian")
+WEB_NOTICES = ("Ulf Sandfrost", "tonal", "Emscripten", "musl", "Jersey 10", "HYG database")
+CREDIT = re.compile(rb"(based on|modified version of|built on) nemesis|drumboy-nemesis|window\.Nemesis|N7nemesis3dsp", re.I)   # the last three: the source's address, a name in the code, a C++ type
+CREDIT_FILES = ("LICENSES.txt", "credits.html", "manual.html")   # whole texts about whose work it is
+bad = []
+
+
+def check(ok, what):
+    if not ok:
+        bad.append(what)
+
+
+def text(z, name):
+    return z.read(name).decode("utf-8").replace("\r\n", "\n") if name in z.namelist() else ""
+
+
+def common(z, which, notices):
+    """the commit a package says it is from"""
+    licences = text(z, "LICENSES.txt")
+    check(text(z, "COPYING.txt") == open(os.path.join(ROOT, "LICENSE"), encoding="utf-8").read(), f"{which}: COPYING.txt is not the GPL as in LICENSE")
+    for n in notices:
+        check(n in licences, f"{which}: LICENSES.txt does not name {n}")
+    for name in z.namelist():
+        if name.endswith((".zip", ".pdf", ".png", ".wav")) or name.rsplit("/", 1)[-1] in CREDIT_FILES:
+            continue
+        for m in re.finditer(rb"nemesis", z.read(name), re.I):
+            near = z.read(name)[max(0, m.start() - 24):m.end() + 8]
+            check(CREDIT.search(near), f"{which}: {name} says Nemesis: {near!r}")
+    m = re.search(r"built from commit (\S+) of", licences)
+    check(m and re.fullmatch(r"[0-9a-f]{40}", m.group(1)), f"{which}: made from files that no commit has, or from none: {m and m.group(1)}")
+    return m.group(1) if m else ""
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    install, site = (zipfile.ZipFile(p) for p in sys.argv[1:])
+    commit = common(install, "install", NOTICES)
+    check(common(site, "site", WEB_NOTICES) == commit, "the two packages are from different commits")
+
+    images = [n for n in install.namelist() if IMAGE.fullmatch(n)]
+    check(len(images) == 1, f"install: {len(images)} firmware files at the top")
+    for n in images:
+        b = install.read(n)
+        size, crc = struct.unpack("<II", b[28:36])
+        check(b[:24] == b"RW_DRUMBOY_PRO_FIRMWARE " and size == len(b) - 36 and crc == zlib.crc32(b[36:]), f"install: {n} is not a whole package")
+        check(commit[:12].encode() + b"\0" in b, f"install: the image does not hold the commit {commit[:12]}")
+        check(n in text(install, "INSTALL.txt"), f"install: INSTALL.txt does not name {n}")
+        print(f"{n}: commit {commit[:12]}, {size} bytes, CRC {crc:08x}")
+    names = install.namelist()
+    for pack in sorted({n.split("/")[2] for n in names if n.startswith("CATHODE/PACKS/") and n.count("/") > 2}):
+        check(f"CATHODE/PACKS/{pack}/CREDITS.TXT" in names, f"install: the pack {pack} has no CREDITS.TXT")
+    for folder in sorted({n.split("/")[1] for n in names if n.startswith("Sample/")}):   # a sample folder's first word is its pack
+        check(f"CATHODE/PACKS/{folder.split()[0]}/CREDITS.TXT" in names, f"install: the samples in {folder} have no credits")
+    for need in ("PHRASES/", "CATHODE/PRESETS/", "CATHODE/KITS/", "CATHODE/BD/"):
+        check(any(n.startswith(need) for n in names), f"install: no {need}")
+
+    for need in ("index.html", "credits.html", "manual.html", "drumboy.wasm", "drumboy_hr.wasm", "fonts/OFL-Jersey10.txt", "downloads/folly-manual.pdf"):
+        check(need in site.namelist(), f"site: no {need}")
+    offered = re.search(r'href="(downloads/[^"]*install\.zip)"', text(site, "install.html"))
+    check(offered and offered.group(1) in site.namelist(), "site: install.html offers a package that is not there")
+    if offered and offered.group(1) in site.namelist():
+        check(zipfile.ZipFile(io.BytesIO(site.read(offered.group(1)))).read(images[0]) == install.read(images[0]) if images else False, "site: it offers another firmware than INSTALL.zip")
+
+    for b in dict.fromkeys(bad):
+        print("FAIL", b)
+    print(f"{len(bad)} to fix" if bad else "both packages are ready to hand over")
+    return bool(bad)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

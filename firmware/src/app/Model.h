@@ -380,7 +380,7 @@ struct RowSlot {
     uint8_t ground;    // 0..cap::kGrounds-1
     uint8_t times;     // lim::kRowTimes: how many times it plays before the next slot
     uint8_t flags;     // none yet
-    uint8_t pad;       // count-ok: padding byte, not a count
+    uint8_t kit;       // the kit it plays on: 0 the project's own sounds, else a factory kit's id + 1 (rowKit; app/KitSwap.h, the song's kit)
 };
 struct RowEvent {
     uint8_t slot;      // the slot it is in

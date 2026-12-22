@@ -468,7 +468,7 @@ app::Transport firstTp;
 audio::Instrument* first = nullptr;
 app::SampleLib stressLib;
 app::Project stressPj __attribute__((section(".sdram")));
-int16_t stressStore[app::kFactoryFrames] __attribute__((section(".sdram")));
+int16_t stressStore[app::kFactoryFrames];   // (in the internal RAM: the heap has what .sdram leaves of the emulated board's 4 MB)
 void stressScene() {   // the stress project and the factory samples, built once (the sampler rows below read them too)
     static bool built = false;
     if (!built) { app::buildFactorySamples(stressLib, stressStore, app::kFactoryFrames); app::makeStressProject(stressPj); built = true; }
@@ -543,6 +543,43 @@ void kitBlock() {
     kitInst->prebuild();
     kitInst->beginBlock();
     kitInst->render(outL, outR, kBlock);
+}
+// stress.songkit: the same six lanes when the song changes the kit itself on a slot's downbeat (app/KitSwap.h, songKitLand): the player's own
+// sounds are put away first, on a table with a card on every lane's COLOUR.
+app::Transport songKitTp;
+audio::Instrument* songKitInst = nullptr;
+app::Project songKitPj __attribute__((section(".sdram")));
+app::Kit songKitStaged __attribute__((section(".sdram"))), songKitOwn __attribute__((section(".sdram")));
+constexpr int kSongKitFrom = 2200, kSongKitRuns = 300;   // blocks: the second slot's downbeat is at 2363
+void songKitPrepare() {
+    stressScene();
+    app::makeStressProject(songKitPj);
+    songKitPj.grounds[0].bars = 1;
+    songKitPj.rowLen = songKitPj.nRowEvents = 0;
+    app::rowSlotInsert(songKitPj, 0, 0);
+    app::rowSlotInsert(songKitPj, 1, 0);
+    songKitPj.row[1].kit = 2;
+    app::rowEventAdd(songKitPj, 0, 0, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, app::cardId("D07")});
+    songKitStaged.fx = songKitPj.fx;
+    songKitStaged.kit = 1;
+    for (int l = 0; l < app::kLanes; ++l) {
+        songKitStaged.sounds[l] = songKitPj.sounds[l];
+        if (l < kKitDrums) app::makeSound(songKitStaged.sounds[l], core::unit::Drum, engines::paramsOf);
+    }
+    songKitTp.kit.staged = &songKitStaged;
+    songKitTp.songKit.home = &songKitOwn;
+    songKitTp.songKit.ready = 2;
+    songKitInst = new audio::Instrument;
+    songKitInst->init(44100.0, songKitPj, songKitTp, stressLib);
+    songKitTp.startRow = 0;
+    songKitTp.songPlaying = 1;
+    songKitTp.playing = 1;
+    songKitTp.playGen = 1;
+}
+void songKitBlock() {
+    songKitInst->prebuild();
+    songKitInst->beginBlock();
+    songKitInst->render(outL, outR, kBlock);
 }
 // stress.card: the stress scene as a song of one-bar slots when a card that closes every lane's filter (Underwater) lands on a downbeat: every
 // lane's cost, the governor's ladder and every lane's filter, in one block. The window holds the landing, not the bars before it.
@@ -768,6 +805,7 @@ const Kernel kKernels[] = {
     {"stress.step.late", [] { if (!late) late = stressInstrument(lateTp); }, stressLateBlock, kStressRuns, true},
     {"stress.voices", voicesPrepare, voicesBlock, kStressRuns, true, 450},   // (warm: three steps, the climb)
     {"stress.kit", kitPrepare, kitBlock, kStressRuns, true, 0},
+    {"stress.songkit", songKitPrepare, songKitBlock, kSongKitRuns, true, kSongKitFrom},
     {"stress.card", cardPrepare, cardBlock, kCardRuns, true, kCardFrom},
     {"hold.longest", holdPrepare, holdRun, 1, true, 0, &holdLongest},
     {"sampler.voice", [] { samplerPrepare(false); }, samplerRun},

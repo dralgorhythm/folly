@@ -16,6 +16,7 @@
 #include "board/BoardServices.h"
 #include "board/Card.h"
 #include "board/CardSoak.h"
+#include "board/BuildId.h"
 #include "board/CrashGuard.h"
 #include "board/DebugHook.h"
 #include "board/Device.h"
@@ -282,6 +283,7 @@ int main() {
     // the kit bank: before the sample cache is sized from what SDRAM has left (each read goes through the scratch project)
     gKits.init(new app::Kit[cap::kKitBank], cap::kKitBank);
     transport.kit.staged = new app::Kit;   // the kit waiting for its bar line (app/KitSwap.h)
+    transport.songKit.home = new app::Kit;   // the player's own sounds while the song plays on another kit
     if (cardOk) board::card.loadKits(gKits, *scratchProject, *samples, &gKitsSkipped);
 
     // the preset library: the index (64 bytes a preset, in SDRAM); a preset's file is read when it is previewed or loaded. A changed folder is read again.
@@ -314,7 +316,7 @@ int main() {
     }
     if (cardOk && gCrash.kind != board::Crash::None) {
         char line[192];
-        const size_t n = board::crashLine(gCrash, line, sizeof(line));
+        const size_t n = board::crashLine(gCrash, board::kBuildId, line, sizeof(line));
         board::card.append("/CATHODE/CRASH.TXT", line, n);
     }
     board::sessionPrepare();

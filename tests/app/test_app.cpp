@@ -588,7 +588,7 @@ static void testTableFace() {
     ok(r.ui->place() == Place::Deck && r.ui->onTable() && r.ui->faces() == 2 && r.ui->face() == 0 && r.label(0) == "CARD 1" && r.val(0) == "-", "the double ring opens TABLE, face one of two: " + r.labels(0));
     r.turn(0, 1);
     const uint16_t first = r.pj->hand[0];
-    const CardDef* fd = cardById(first);
+    const CardDef* fd = deckCard(first);
     ok(fd && fd->slot != CardSlot::None && r.val(0) == fd->name, "CARD turns the first table card of the deck into slot 1: " + r.val(0));
     r.key(Key::Down);
     ok(r.ui->handCursor() == 1 && r.label(0) == "CARD 2", "- picks the next hand slot");
@@ -597,7 +597,7 @@ static void testTableFace() {
     bool once = true, starters = false;
     for (int k = 0; k < kDeckCards + 4; ++k) {
         r.turn(0, 1);
-        const CardDef* d = cardById(r.pj->hand[1]);
+        const CardDef* d = deckCard(r.pj->hand[1]);
         once = once && r.pj->hand[1] != first;
         starters = starters || (d && d->slot == CardSlot::None);
     }
@@ -6775,7 +6775,7 @@ static void testFrameShowsGestures() {
         r.ui->keyDown(Key::Mute); r.ui->layerDown(2); r.ui->layerUp(2); r.ui->keyUp(Key::Mute);
         ok(frame(r).wait.mutes == 1u << 2, "a mute asked for while playing waits, on its lane");
         r.ui->keyDown(Key::Spare); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Spare);
-        const int slot = (int)cardById(cardId("D01"))->slot;
+        const int slot = (int)deckCard(cardId("D01"))->slot;
         ok(frame(r).wait.card[slot] == cardId("D01"), "a card played waits, in its place on the table");
         for (int i = 0; i < 400 && r.tp.gstep < cap::kStepsPerBar; ++i) r.seq->process(480, 0);
         r.seq->process(480, 0);
