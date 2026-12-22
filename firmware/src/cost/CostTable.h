@@ -1,6 +1,6 @@
 // What the governor and the MIXER's meter count in: one plain voice = 1.0 u. It was the plain voice of the retired CATHODE (one oscillator, a
-// state-variable low-pass, nothing else), and the numbers below are from a run of it on the board; an engine says its own cost in the same unit
-// (EngineDesc::cost, checked on the board). The governor reads real cycles, so a wrong figure only mis-orders the degrade ladder.
+// state-variable low-pass, nothing else); an engine says its own cost in the same unit (EngineDesc::cost, held to the emulator's counts by
+// tests/qemu/costs.cpp). The governor reads real cycles, so a wrong figure only mis-orders the degrade ladder.
 #pragma once
 
 namespace cost {
@@ -8,13 +8,14 @@ namespace cost {
 constexpr int kPlainCycles = 249;   // cycles a sample of the plain voice on the board
 constexpr int kVoiceBudget = 33;    // plain voices that bring the board from idle (3.9%) to the governor's 85%, sounding together (x 1.20)
 
-constexpr float kSamplerVoice = 0.713f;   // one voice of a sampler lane
+// Measured on the board in the full mix (cards K6 and K7).
+constexpr float kSamplerVoice = 1.04f;   // one voice of a sampler lane, its lane with it
 
 // the effects
-constexpr float kCostDelay = 2.478f;
-constexpr float kCostReverb = 4.633f;
-constexpr float kCostChorus = 1.518f;
-constexpr float kCostComp = 1.834f;   // not in the bench's presets: the host's ratio to the reverb
-constexpr float kCostAmp[5] = {0.0f, 2.903f, 3.549f, 3.790f, 3.790f};   // off, clean, crunch, lead, bass
+constexpr float kCostDelay = 1.6f;
+constexpr float kCostReverb = 3.5f;    // PLATE
+constexpr float kCostChorus = 1.5f;
+constexpr float kCostComp = 0.86f;
+constexpr float kCostAmp[5] = {0.0f, 4.0f, 4.43f, 4.7f, 4.7f};   // off, clean, crunch; lead and bass are estimates (the bench had them 7% over crunch)
 
 }  // namespace cost
