@@ -33,6 +33,7 @@
 #include "app/Slicer.h"
 #include "app/WaveLib.h"
 #include "app/Theory.h"
+#include "app/Performers.h"
 #include "app/Ui.h"
 #include "app/PhraseBank.h"
 #include "gfx/Canvas.h"
@@ -6037,6 +6038,10 @@ static void testFrameShowsGestures() {
         ok(!f.wait.any(-1) && r.pj->sounds[2].mute && r.tp.cards.idAt((CardSlot)slot) == cardId("D01"), "the bar line lands them, and nothing waits");
         r.ui->keyDown(Key::Spare); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Spare);
         ok(frame(r).wait.lifts == 1u << slot, "its key again: it waits to lift");
+        landingsGone(r.tp);
+        ok(!frame(r).wait.any(-1), "another song in memory drops it, and its mark");
+        r.ui->keyDown(Key::Spare); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Spare);
+        ok(frame(r).wait.any(-1), "asked for again");
         r.key(Key::Stop);
         ok(!frame(r).wait.any(-1), "STOP: nothing waits any more");
     }

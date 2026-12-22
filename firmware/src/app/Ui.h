@@ -268,12 +268,13 @@ class Ui : public Panel, public ViewSource {
         uint32_t run = 0;
         uint16_t what = 0;   // the card, or the degree + 1; 0: nothing
         bool lift = false;
+        uint8_t drops = 0;   // Transport::drops then: another song in memory drops what waited
     };
     BarWait cardWait_[kTableSlots], chordWait_;
     BarWait barWait(uint16_t what, bool lift = false) const {
-        return {(tp_.gstep + cap::kStepsPerBar) / cap::kStepsPerBar * cap::kStepsPerBar, tp_.playGen, what, lift};
+        return {(tp_.gstep + cap::kStepsPerBar) / cap::kStepsPerBar * cap::kStepsPerBar, tp_.playGen, what, lift, tp_.drops};
     }
-    bool waits(const BarWait& w) const { return w.what && tp_.playing && w.run == tp_.playGen && tp_.gstep < w.at; }
+    bool waits(const BarWait& w) const { return w.what && tp_.playing && w.run == tp_.playGen && w.drops == tp_.drops && tp_.gstep < w.at; }
     // Where TEMP's knobs go home to, as their bars show it: a knob the hold has turned, and its bar before the first turn.
     struct HomeBar {
         Bind knob;
