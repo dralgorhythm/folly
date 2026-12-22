@@ -11,12 +11,13 @@ const char* const kActionNames[] = {"release oldest voice", "amp to lite", "amp 
                                     "delay off", "reverb off", "chorus off", "compressor off", "less detail"};
 
 // One half of a lane's detail rungs (cost::Action::Detail), cumulative: what is left to pay after each, and the shed mask it means. A rung that
-// saves nothing is folded into the next.
+// saves next to nothing (under kWorth) is folded into the next: the sound would lose something and the load would not notice.
+constexpr float kWorth = 0.03f;   // voice units
 struct Rungs {
     int n = 0;
     float cost[cost::kDetails + 1] = {};
     uint8_t mask[cost::kDetails + 1] = {};
-    void add(float c, int k) { if (c < cost[n] - 1e-4f) { ++n; cost[n] = c; mask[n] = (uint8_t)((1u << k) - 1); } }
+    void add(float c, int k) { if (c < cost[n] - kWorth) { ++n; cost[n] = c; mask[n] = (uint8_t)((1u << k) - 1); } }
 };
 // COLOUR's (bits, rate, drive, filter quality), for the lane
 static Rungs colourRungs(const Sound& so) {

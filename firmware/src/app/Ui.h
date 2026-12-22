@@ -7,6 +7,7 @@
 #include "app/Cell.h"
 #include "app/Panel.h"
 #include "app/ProjectMark.h"
+#include "app/KnobHand.h"
 #include "app/Take.h"
 #include "app/Temp.h"
 #include "app/UiFrameState.h"
@@ -64,6 +65,7 @@ class Ui : public Panel, public ViewSource {
     bool taking() const { return recOn() && tp_.playing && songOn(); }   // the song plays: what lands goes into it, and no step is written (design 13.1)
     bool songOn() const { return tp_.songPlaying || tp_.draft.on; }   // the song plays, or is being made by playing it (SongDraft)
     const SongDraft* draft() const { return tp_.draft.on ? &tp_.draft : nullptr; }
+    const MoveTake& takeMoves() const { return hand_.moves; }   // and of knob turns
     const Take& take() const { return take_; }   // what the take has that the song has not yet
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
     bool deckHeld() const { return deckDown_; }      // DECK held: the lane keys type Grounds into the song (design 13.1)
@@ -231,6 +233,13 @@ class Ui : public Panel, public ViewSource {
     bool post(core::Landing l) { return post(l, taking()); }   // false: the queue is full
     bool post(core::Landing l, bool rec);
     void takeTick();
+    KnobHand hand_{pj_, tp_};      // the knobs turned while the song plays, and the take's moves of them
+    MoveList movesNext_;           // the song's list with the take in it, before it goes in
+    uint8_t seenKnobs_ = 0;        // KnobLog::moved, as last drawn
+    uint8_t seenFull_ = 0;
+    bool takeHas() const { return take_.count() || hand_.moves.count(); }
+    int putRow();                  // its slots and changes (audio held)
+    mutable int16_t wasHeld_[cap::kSongKnobs] = {};   // (songHomes)
     void takeHits();               // what the sequencer has said so far goes into the take
     void writeTake();              // those too, then all of it into the song: a gesture
     void keepTake();               // (its second half)
@@ -239,7 +248,6 @@ class Ui : public Panel, public ViewSource {
     void songSays(const TakeHit& h, bool again);        // a lane's mute was the song's before the hand's, and is again
     void landName(Str<40>& out, const core::Landing& l) const;
     int putTake();                 // the take into the project, no gesture; how many changes had no room
-    uint16_t draftStep_ = 0;       // Transport::pstep as the run last had it: where a STOP cut the song being made
     uint8_t takeSlots_ = 0;        // slots a song made by playing it got, until the panel has said so
     Take take_;
     uint32_t takeFrom_ = 0;        // Undo::opened() as the song being made began: nothing older is undone under it
@@ -262,6 +270,7 @@ class Ui : public Panel, public ViewSource {
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
     // (ROOT, FOLDER, LENGTH, HITS) are the one switch left in Ui.cpp; the knobs that only turn a number are rows of a table (app/Binding.h, Bindings.cpp).
     ModeController& controller();
+    void ownSteps(int l);        // lane l plays its own steps from now on, and says so
     bool biggerAction() const;   // nine dots + three bars does something on this page: the key map has a row for it
     const ModeController& controller() const;
     void finishCell(int i, Cell& c) const;
@@ -351,6 +360,7 @@ class Ui : public Panel, public ViewSource {
     uint16_t mixHeld_ = 0;   // MIX: the lane keys down now, a bit a lane
     uint16_t mixGroup() const;   // MIX: the lanes a lane's knob turns together, 0: only the one selected
     const HomeBar* homeOf(const Bind& b) const;
+    void songHomes(const Bind b[8], float home[8]) const;   // the same for the knobs the song holds   // count-ok: the eight knobs
     float placeOf(const Bind& b, float* stop) const;   // where a knob stands, 0..1, and how far off its next stop is; < 0: it has no place
     void cardHomes(const Bind* b, float* out) const;
     float homeBar(const Bind& b) const;   // where a knob that is away from home goes back to, as its bar shows it; < 0: it is home

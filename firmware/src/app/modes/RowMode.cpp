@@ -121,6 +121,7 @@ bool RowMode::apply(const Bind& bd, int d) {
     }
     if (bd.id == GroundBars || bd.id == GroundPace) {   // (one field each, read by the sequencer at its step lines)
         Ground& g = pj.grounds[ground()];
+        if (bd.id == GroundBars && p_.transport().draft.on) { p_.say(Toast::StopToType); return true; }   // (the song being made is counted in its Grounds' bars)
         if (ground() != p_.transport().pat) p_.undoing().wide();   // (UNDO looks at the Ground on show first)
         if (bd.id == GroundBars) g.bars = (uint8_t)clampi(g.bars + d, 1, cap::kGroundBars);
         else if (d > 0) {   // OWN: what is heard now becomes the Ground's, so nothing jumps

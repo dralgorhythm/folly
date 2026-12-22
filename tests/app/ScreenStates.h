@@ -437,6 +437,14 @@ inline const ScreenStateList& screenStates() {
             for (int k : at) r.tp.taken.push(app::TakeHit{app::RowEvent{1, 0, (uint16_t)k, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 2, 0, 1}}, 0, 0, 0});
             r.ui->tick();
         }},
+        {"deck-row-knobs", [](Rig& r) {   // the song moves knobs (design 13.1): two lanes' in the first slot, a lane's and an effect's in the second
+            for (int i = 0; i < 2; ++i) app::rowSlotInsert(*r.pj, i, i);
+            const auto put = [&](int slot, core::UnitId unit, app::MoveKind kind, int at) { app::moveSet(r.pj->moves, app::moveOf(slot, 0, app::SongKnob{unit, kind, 1, (uint8_t)at}, 100)); };
+            put(0, core::unit::Colour, app::MoveKind::Colour, 1); put(0, core::unit::Colour, app::MoveKind::Colour, 6);
+            put(1, core::unit::Colour, app::MoveKind::Colour, 3); put(1, core::unit::FxDelay, app::MoveKind::Fx, 0);
+            r.key(Key::Glob); r.key(Key::Right);
+            r.ui->tick();
+        }},
         {"deck-row-change", [](Rig& r) {   // a change picked in the picked slot, stopped: its bar on the sheet, its step ringed
             r.pj->grounds[1].bars = 2;
             for (int i = 0; i < 3; ++i) app::rowSlotInsert(*r.pj, i, i % 2);
@@ -494,9 +502,9 @@ inline const ScreenStateList& screenStates() {
              while (r.ui->browseIdx() < row) r.key(Key::Down);
              r.key(Key::Ok);
              setSend(*r.pj, r.ui->part(), 0, 40); r.pj->fx.amp[r.ui->part()][0] = 2;
-             r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SFLT : PG_FLT1);
+             r.key(Key::Flt1);
              r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
-             for (int i = 0; i < 6; ++i) r.shiftKey(Key::Right);
+             for (int i = 0; i < 6; ++i) r.key(Key::Right);
          }},
         {"save-replace", [](Rig& r) {
              r.key(Key::PartK);
