@@ -173,7 +173,7 @@ BRIGHT: The next darker sound to the left, the next brighter one to the right.
 LENGTH: The next shorter sound to the left, the next longer one to the right.
 
 [PROJECTS]
-CURSOR: Which letter of the song's name to change. It works on the song you are in.
+CURSOR: Which letter of the song's name to change. It works on the song you are in, once that is saved.
 CHARACTER: Changes that letter. Save the song to keep its new name.
 ROW: Moves along the shelf: DEMO, the empty song, the Starters, your songs, then EXPORT. With SHIFT it jumps from one of these to the next.
 PACK: Goes from one Starter Pack to the next, on its first song.
