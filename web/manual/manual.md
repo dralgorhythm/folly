@@ -544,7 +544,7 @@ The same number always deals the same Round, as long as your Grounds stay as the
 
 {{shot:project-export|The last tape on the shelf.}}
 
-At the end of the shelf is `EXPORT`: turn {{knob:PROJECTS/ROW}} to the right, one click past the first empty tape after your last song. To stop at the empty tapes in between, press {{key:LANE DOWN}}.
+At the end of the shelf is `EXPORT`: turn {{knob:PROJECTS/ROW}} to the right, one click past the first empty tape after your last song.
 
 {{screen:PROJECTS EXPORT|On EXPORT}}
 
