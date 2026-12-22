@@ -1,4 +1,4 @@
-// Host tests for the FM engine (firmware/src/engines/Fm.cpp). The sound bounds are in research/kernel-bounds.md, "FM engine (N03)": BELL is
+// Host tests for the FM engine (firmware/src/engines/Fm.cpp). The sound bounds are in docs/KERNEL_BOUNDS.md, "FM engine (N03)": BELL is
 // the Metal table's Bell row as written, the rest drafted by the N03 stream for the demo deputy. The goldens may only be pinned inside them.
 //   tests/build/engines/fm_test                          check
 //   DBOY_UPDATE_GOLDEN=1 tests/build/engines/fm_test     rewrite tests/engines/golden/fm_*.wav (a change that MEANS to change the sound: add a
@@ -40,7 +40,7 @@ struct Bound {
     double decayLo, decayHi; // ms to -60 dB
     bool rootStrongest;      // the strongest peak sits within 50 cents of the tuned pitch, and note +12 moves it an octave
 };
-// research/kernel-bounds.md, "FM engine (N03)", as written.
+// docs/KERNEL_BOUNDS.md, "FM engine (N03)", as written.
 static const Bound kBounds[] = {
     {"BELL",  -12, -1, 1000, 5000, 600, 2500, true},
     {"BASS",  -10, -1,   60,  600, 200, 1200, true},

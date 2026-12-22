@@ -320,7 +320,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         running_ = false;
         ending_ = false;
         land(0, 0, true);   // what waited for this run's bar line lands now, before the new run
-        if (rowOn_ || tp_.knobs.n) { rowLeave(0); rowKit(0, 0); rowOn_ = false; }
+        if (rowOn_ || tp_.knobs.n) rowHome(0);
     }
     if (!tp_.playing) {
         readTempo(false);
@@ -333,7 +333,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
             if (ring_) ring_->restart();
         }
         land(0, 0, true);   // stopped: nothing waits for a bar line that will not come
-        if (rowOn_ || tp_.knobs.n) { rowLeave(0); rowKit(0, 0); rowOn_ = false; }   // (after what the hand had posted: a mute flipped by hand stays as the hand left it)
+        if (rowOn_ || tp_.knobs.n) rowHome(0);   // (after what the hand had posted: a mute flipped by hand stays as the hand left it)
         if (performers_.gliding()) performers_.glidesEnd();
         tp_.energy = ground().rest;
         deliver(end, nowMs);
@@ -344,8 +344,9 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         running_ = true;
         ending_ = false;
         gen_ = tp_.playGen;
+        tp_.rowNext = RowNext::None;
         runSeed_ = seed_;   // (a reseed during a run waits for the next PLAY)
-        rowStart();         // (before the tempo is read: the row's first Ground is the one that plays)
+        rowStart(tp_.startRow);   // (before the tempo is read: the row's first Ground is the one that plays)
         readTempo(false);
         ramp_.reset();
         energy_ = ground().rest;   // (a run starts at rest: the first step reports no change)
@@ -434,7 +435,7 @@ void Sequencer::step(uint32_t nowMs) {
     heardEarly_ = 0;
     // The step after this one, read now when it starts before its line (a negative timing offset) so it can sound there; on a wrap only when
     // the same Ground plays on (a queued Ground's first step plays on its line).
-    const int nextPs = !wraps(ps + 1) ? ps + 1 : wrapsSame() ? 0 : -1;
+    const int nextPs = placeAfter(ps);
     const Ground& gr = ground();   // model: the playing Ground, read once a step (its lanes' lengths, the offsets)
     gr_ = &gr;   // (playStep reads it too)
     const bool fill = energy_ >= EN_LIFT;   // a Euclid rhythm's added hits (rank 2)
@@ -496,7 +497,8 @@ void Sequencer::step(uint32_t nowMs) {
         readEarly(li, j, mode, at + kPosPerStep, early, (uint32_t)ps + 1, g, fill, carded, nowMs);
     }
     tp_.pstep = (uint16_t)(ps + 1);
-    if (wraps(tp_.pstep) && !patternEnd()) ending_ = true;   // a song that stops: let the last step sound, then stop
+    if (turnsAt(tp_.pstep)) rowTurns();
+    else if (wraps(tp_.pstep) && !patternEnd()) ending_ = true;   // a song that stops: let the last step sound, then stop
     if (tp_.draft.on) tp_.draft.at = tp_.pstep;
     readTempo(true);   // (the Ground the next step plays in: a new one's tempo holds from its first step)
 }
@@ -638,7 +640,7 @@ DBOY_COLD void Sequencer::rereadNext(uint32_t nowMs) {
     tp_.reread = 0;
     if (!running_ || tp_.gstep < 0 || tp_.clockExt) return;   // (before the first line, or a clock from outside: the line reads it)
     const int ps = tp_.pstep - 1;   // the step just read
-    const int nextPs = !wraps(ps + 1) ? ps + 1 : wrapsSame() ? 0 : -1;
+    const int nextPs = placeAfter(ps);
     if (ps < 0 || nextPs < 0) return;   // (a queued Ground's first step plays on its line)
     const uint32_t g = (uint32_t)tp_.gstep;
     const core::TickPos next = posOf(core::tickOf(g + 1, 0));
@@ -770,19 +772,20 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
         pushFxLocks(li, part, fxl, nf, noSooner((int64_t)((at < line ? at : line) + leant)), line + span + leant);
     }
     const uint64_t lineAt = lineSample(line);   // (the line's sample, read from the clock once per step for every lane: K4, step is memory-bound)
-    // a note at `pos` (plus `lagSec`, a strum's), `gate` long; both in musical time, so the tick clock places them, swing and all
-    auto emit = [&](core::TickPos pos, double lagSec, int pitch, uint32_t gate) {
+    // a note at `pos` (plus `lag` samples, a strum's), `gate` long; both in musical time, so the tick clock places them, swing and all
+    auto emit = [&](core::TickPos pos, uint32_t lag, int pitch, uint32_t gate) {
         if (scale) pitch = scaled(pitch);
         e.note.pitch = (int8_t)clampi(pitch, smp ? -48 : 0, smp ? 48 : 127);
         e.note.sampler = smp ? 1 : 0;
         e.note.tick = core::tickAt(pos);
         e.pos = pos;
-        e.lag = (uint32_t)(lagSec * sr_ + 0.5);
+        e.lag = lag;
         e.gate = gate;
         e.at = pos == line ? lineAt + e.lag : timeOf(e);   // (on the line: timeOf's OnStep rule is down(b) + down(0.5) + lag, and minAt is 0)
         if (ns) reserve(e, sl, ns);
         pushLeant(e, at);
     };
+    const auto strum = [&](int k) { return (uint32_t)(k * st.strum / 1000.0 * sr_ + 0.5); };   // (a chord's k-th note, in samples)
     const Arp& arp = laneArp(li);
     if (arp.mode > 0) {
         const int count = kArpRates[clampi(arp.rate, 0, kArpRateCount - 1)];
@@ -798,12 +801,12 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
         probe(ProbeKind::Hit, tick, li, kStepOrigin, hitVel);   // (an arpeggio already splits its step: a ratchet does not)
         if (followed) hitFollowers(li, hitAt(tick), nowMs);
         for (int n = 0; n < count; ++n) {
-            emit(at + n * sub, 0.0, seq[n], (uint32_t)(sub * arp.gate / 100));
+            emit(at + n * sub, 0, seq[n], (uint32_t)(sub * arp.gate / 100));
             if (followed) echoNote(e, li, seq[n], at);   // (its pitch before the scale; a KEY or CHORD lane's as it plays)
         }
     } else {
         uint32_t gate = (uint32_t)(span * gateLen(st.gate) / kGatePerStep);
-        if (nn > 1) e.note.toRoot = toRoot(li, f, smp, st.note, core::tickAt(line), notes, nn);   // (the first note's; the rest are kChordOther)
+        if (__builtin_expect(nn > 1, 0)) e.note.toRoot = toRoot(li, f, smp, st.note, core::tickAt(line), notes, nn);   // (the first note's; the rest are kChordOther)
         if (f != Follow::Free) {
             if (head(li).stray)   // STRAY, note k of the step on its k-th dice (a ratchet repeats the step's notes as they fell)
                 for (int k = 0; k < nn; ++k) notes[k] = harm_.strayed(li, head(li).stray, f, notes[k], tick, (uint32_t)k);
@@ -812,11 +815,13 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
         if (ratchets == 1) {
             probe(ProbeKind::Hit, tick, li, kStepOrigin, hitVel);
             if (followed) hitFollowers(li, hitAt(tick), nowMs);
-            for (int k = 0;;) {   // (a single note never pays for the chord's mark)
-                emit(at, k * st.strum / 1000.0, notes[k], gate);
+            uint32_t lag = 0;
+            for (int k = 0;;) {   // (a single note pays for neither the strum nor the chord's mark)
+                emit(at, lag, notes[k], gate);
                 if (followed) echoNote(e, li, notes[k], at);
                 if (++k >= nn) break;
                 e.note.toRoot = NoteStart::kChordOther;
+                lag = strum(k);
             }
         } else {   // a ratchet splits the step into even hits, each the step's notes, none longer than its share (32-bit: no division call)
             const uint32_t sub = (uint32_t)span / (uint32_t)ratchets;
@@ -827,11 +832,13 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
                 if (probe_) probe(ProbeKind::Hit, core::tickAt(pos), li, kStepOrigin, hitVel);
                 if (followed) hitFollowers(li, hitAt(core::tickAt(pos)), nowMs);
                 e.note.toRoot = first;
+                uint32_t lag = 0;
                 for (int k = 0;;) {
-                    emit(pos, k * st.strum / 1000.0, notes[k], gate);
+                    emit(pos, lag, notes[k], gate);
                     if (followed) echoNote(e, li, notes[k], at);
                     if (++k >= nn) break;
                     e.note.toRoot = NoteStart::kChordOther;
+                    lag = strum(k);
                 }
             }
         }
@@ -1022,11 +1029,12 @@ DBOY_COLD void Sequencer::take(core::Tick t, const core::Landing& l) {
 }
 
 // ---- the song row (app/Row.h). The same landings a hand posts, from the slot playing; the Ground's wrap asks the row what plays next.
-DBOY_COLD void Sequencer::rowStart() {
+DBOY_COLD void Sequencer::rowStart(int slot) {
+    rowGoes_ = false;
     rowAside_ = tp_.songAside = false;
     rowOn_ = tp_.songPlaying && pj_.rowLen > 0;
     if (!rowOn_) { tp_.songPlaying = 0; return; }   // (no row: PLAY loops the Ground on show, and the panel is told)
-    const int s = tp_.startRow >= 0 && tp_.startRow < pj_.rowLen ? tp_.startRow : 0;
+    const int s = slot >= 0 && slot < pj_.rowLen ? slot : 0;
     rowSeek(row_, s);
     rowEnters_ = true;
     tp_.jumpTo = -1;
@@ -1039,6 +1047,29 @@ DBOY_COLD void Sequencer::rowStart() {
         tp_.patChanges = tp_.patChanges + 1;
     }
     tp_.nextPat = -1;   // (a Ground queued while stopped was for the loop, not for the song)
+}
+// The song is another one now, or none: it starts here, on the bar line the next step is on, wherever the Ground that played was in its bars.
+DBOY_COLD void Sequencer::rowTurns() {
+    const bool song = tp_.rowNext == RowNext::Song && pj_.rowLen;
+    const int at = tp_.rowNextAt;
+    const int8_t queued = tp_.nextPat;   // (a Ground the hand has queued since: at the first one's wrap)
+    tp_.rowNext = RowNext::None;
+    tp_.pstep = 0;
+    groundPass_ = 0;
+    if (song) {
+        tp_.songPlaying = 1;
+        rowStart(at);
+        tp_.nextPat = queued;
+    } else {
+        rowGoes_ = rowOn_;
+        rowAside_ = tp_.songAside = false;
+        tp_.songPlaying = 0;
+        if (at < kGrounds && at != tp_.pat) {
+            tp_.pat = (uint8_t)at;
+            tp_.patChanges = tp_.patChanges + 1;
+        }
+    }
+    harm_.begins(core::tickOf((uint32_t)(tp_.gstep + 1), 0));
 }
 bool Sequencer::tookIt(const core::Landing& l) const {
     const int s = landSubject(pj_, l);
@@ -1053,7 +1084,11 @@ DBOY_COLD void Sequencer::knobsGlide(int frames) {
     performers_.knobs().glide((float)(in / (in + left)), left <= (double)(frames * (SongKnobs::kRound + 2)), performers_);
 }
 DBOY_COLD void Sequencer::rowStep(core::Tick t, uint32_t place) {
-    if (rowAside_ || row_.slot >= pj_.rowLen) return;
+    if (rowGoes_) {
+        rowHome(t);
+        return;
+    }
+    if (rowAside_ || tp_.rowNext != RowNext::None || row_.slot >= pj_.rowLen) { performers_.knobs().rests(); return; }
     const uint8_t knobsMoved = tp_.knobs.moved;
     if (rowEnters_ || row_.slot != knobSlot_) {
         const bool fresh = rowEnters_;
@@ -1083,6 +1118,12 @@ DBOY_COLD bool Sequencer::rowKit(core::Tick t, uint8_t kit) {
 DBOY_COLD void Sequencer::rowLeave(core::Tick t) {
     performers_.songGoes(t, lastBarHits_);
     if (rowFill_) landOne(t, core::Landing{core::LandKind::Fill, core::LandGrid::Step, FH_NONE, 0, 0}, true);
+}
+// The song is over: all it moved goes home on this line, its cards, mutes, FILL, knobs and kit, and a Ground plays.
+DBOY_COLD void Sequencer::rowHome(core::Tick t) {
+    rowGoes_ = rowOn_ = false;
+    rowLeave(t);
+    rowKit(t, 0);
 }
 // Entered at the cursor's slot, the song is as if it had played up to there: the last mute of each lane, the cards still down (the one a card
 // covers too) and a FILL still held. A card with a LIFE is not brought back: when it would have lifted is anyone's guess after a jump.
@@ -1176,7 +1217,7 @@ DBOY_COLD void Sequencer::tempEarly(uint64_t end) {
 
 // The same for a song's knobs that jump on the next line (app/SongKnobs.h leap): a TEMP let go in a take.
 DBOY_COLD void Sequencer::knobsLeap(uint64_t end) {
-    if (!running_ || !tp_.playing || tp_.playGen != gen_ || tp_.clockExt || ending_ || rowAside_ || row_.slot >= pj_.rowLen) return;
+    if (!running_ || !tp_.playing || tp_.playGen != gen_ || tp_.clockExt || ending_ || rowAside_ || rowGoes_ || tp_.rowNext != RowNext::None || row_.slot >= pj_.rowLen) return;
     if (ticks_.sampleOfStep((uint32_t)(tp_.gstep + 1)) >= (double)end) return;
     performers_.knobs().leap(row_.slot, rowPlace(pj_, row_, tp_.pstep), performers_, [&](uint32_t sounds) { sink_.keepSounding(sounds); });
 }

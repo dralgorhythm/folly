@@ -35,14 +35,14 @@ struct NoteStart {
     uint8_t sampler;       // which of the two `pitch` is (the part's type when the step was read)
     uint8_t value;         // a world hit's value, 0..127 (design L4): what LISTEN's VALUE reads (audio/Listens.h); 0 for every other hit.
                            // (Here, in the padding before vel01: a bigger NoteStart costs every queued event's copy, seq.step +3.7% on QEMU.)
-    float vel01;
-    int8_t slice;          // a sampler lane: the slice it plays, -1 the sample as ever
-    uint8_t sliceRev;      // 1: this hit plays its slice the other way round (RND REV)
     // A chord step's notes say where its root is, for a sound that plays only that (app/ChordSound.h). On the first note: kChordRoot, it is the root
     // itself, or the semitones from it to the root (so the root can start at once, not at the end of a strum). On the others: kChordOther. 0: not a
     // chord (a single note, an arpeggio's, a world's hit).
     static constexpr int8_t kChordRoot = 127, kChordOther = -128;
-    int8_t toRoot = 0;
+    int8_t toRoot = 0;     // (beside `value`: one store clears both)
+    float vel01;
+    int8_t slice;          // a sampler lane: the slice it plays, -1 the sample as ever
+    uint8_t sliceRev;      // 1: this hit plays its slice the other way round (RND REV)
     core::Tick tick;       // when it falls in musical time, ticks since PLAY (C1): what the hit list pins. A strum's notes share their step's
     uint8_t rank;          // 0 a step's; a world hit's rank (design L4), what Energy cuts on
     // The step's sound locks as the sink holds them from the read (NoteSink::reserveAhead), or kNoAhead: none (X03c: a queued start carries no
@@ -403,18 +403,23 @@ class Sequencer {
     void knobsGlide(int frames);
     uint8_t knobSlot_ = 0;     // the slot whose knob moves are held
     bool rowFill_ = false;     // FILL is down and the row holds it
-    void rowStart();                              // PLAY: the slot to start from (Transport::startRow), its Ground
+    bool rowGoes_ = false;     // the song has gone and a Ground loops: what it moved goes home at the next step line
+    void rowTurns();           // Transport::rowNext, at a bar's end
+    void rowStart(int slot);                      // PLAY: the slot to start from (Transport::startRow), its Ground
     void draftNext();   // Transport::draft, at a wrap
     void rowStep(core::Tick t, uint32_t place);   // the row's changes due on this step line
     int rowAfter() const;                         // the Ground after this pass: itself, another, or kRowEnds
     static constexpr int kRowEnds = -1;
     bool wrapsSame() const { return tp_.nextPat < 0 && (!rowOn_ || rowAfter() == tp_.pat); }   // the Ground playing plays on past its wrap
+    bool turnsAt(int ps) const { return tp_.rowNext != RowNext::None && ps % cap::kStepsPerBar == 0; }   // another song starts there
+    int placeAfter(int ps) const { return turnsAt(ps + 1) ? -1 : !wraps(ps + 1) ? ps + 1 : wrapsSame() ? 0 : -1; }   // the step after `ps`; -1: another Ground's or song's
     bool landOne(core::Tick t, const core::Landing& l, bool song = false);   // one change lands (the hand's from the queue; `song`: the row's from its slot). False: nothing came of it
     void take(core::Tick t, const core::Landing& l);   // the same for one the hand made with REC on over the song: and where it landed (Transport::taken)
     uint16_t took_ = 0;   // a bit per landSubject (app/Take.h) the take set on this line: the row leaves those to the hand
     bool tookIt(const core::Landing& l) const;
     void rowEnter(core::Tick t);   // the row is entered at its cursor: what the slots before it left down is down
     bool rowKit(core::Tick t, uint8_t kit);       // the slot's kit lands, or the player's own comes back (0). False: it is on already, or not staged
+    void rowHome(core::Tick t);    // the song is over: all it moved goes home
     void rowLeave(core::Tick t);   // what the row moved (mutes, cards, FILL) goes home
     uint32_t gen_ = 0;            // Transport::playGen when this run started
     uint32_t fxToken_ = 0;

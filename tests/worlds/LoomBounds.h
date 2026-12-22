@@ -1,4 +1,4 @@
-// Loom groove bounds (W06 #147), committed before the kernel, from audit 03 §3.7, research/kernel-bounds.md's
+// Loom groove bounds (W06 #147), committed before the kernel, from audit 03 §3.7, docs/KERNEL_BOUNDS.md's
 // proxies and design section 16 (Loom is Dust: odd loops that drift against the bar). No demo deputy wrote them
 // ahead of the stream, so the stream did; a preset that sounds right but breaks one goes back to the design
 // owner, never a wider number here.
@@ -37,7 +37,7 @@ constexpr int kRank0PerChannelPerBarMin = 1;
 constexpr int kErrorShareDivMin = 8;
 constexpr int kGhostVelMax = 64;
 
-// Demo deputy additions (research/kernel-bounds.md, reviewed 2026-12-21).
+// Demo deputy additions (docs/KERNEL_BOUNDS.md, reviewed 2026-12-21).
 // Every world: each reading moves >= 15% of full scale over one cycle or 8 bars in at least one preset.
 constexpr int kReadingMovePct = 15;
 // Loom (1): in Herringbone TENSION spans >= 25% of full scale over one period; PHASE rises through each repeat and

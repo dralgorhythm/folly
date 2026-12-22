@@ -423,7 +423,7 @@ const EngineDesc kDesc = {
     init, compile, start, release, render, cost, shed, tail, level,
 };
 
-// The presets the kernel bounds pin (research/kernel-bounds.md, "Modal engine (N04)"). TOM is the demo's lane 6.
+// The presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "Modal engine (N04)"). TOM is the demo's lane 6.
 //               HARD NOISE BURST VELH | MATERIAL  TUNE STRETCH DECAY DAMP  POS  BEND  TIME
 const Preset kPresets[] = {
     {"TOM",     {  450,  150,   10,  300,  kMembrane,  450,  500,   450, 600,  250,   20,  150}},

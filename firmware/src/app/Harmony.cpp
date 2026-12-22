@@ -152,6 +152,12 @@ void Harmony::dealQueued(core::Tick at, int gi) {
     publish();
 }
 
+// The Ground starts anew at `at`, a bar line inside its bars or not: its progression from the first chord.
+void Harmony::begins(core::Tick at) {
+    deal(queued_, playing(), at, nullptr, 0);
+    publish();
+}
+
 void Harmony::publish() {
     tp_.chordSlot = chord_.slot;
     tp_.chordDegree = chord_.degree;

@@ -119,7 +119,7 @@ inline void songKitStage(const Project& pj, Transport& tp, int slot = -1) {
     SongKitLog& s = tp.songKit;
     if (slot < 0 && !(tp.playing && tp.songPlaying)) return;
     if (!ks.staged || !s.home || !pj.rowLen || kitPending(ks)) return;
-    int at = slot >= 0 ? slot : tp.gstep < 0 ? tp.startRow : tp.playRow;   // (before the first step, playRow is the last run's)
+    int at = slot >= 0 ? slot : tp.rowNext == RowNext::Song ? tp.rowNextAt : tp.gstep < 0 ? tp.startRow : tp.playRow;   // (before the first step, playRow is the last run's)
     if (at < 0) at = 0;
     if (at >= pj.rowLen) return;
     uint8_t was = s.on;

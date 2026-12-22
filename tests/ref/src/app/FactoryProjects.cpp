@@ -553,7 +553,7 @@ void makeStressProject(Project& pj) {
 
 const char* factoryProjectName(int i) { return kFactoryNames[i]; }
 
-void makeFactoryProject(int i, Project& pj) {
+void makeFactoryProject(int i, Project& pj, const KitBank*) {
     switch (i) {
         case 1: makeTechno(pj); break;
         case 2: makeMaschine(pj); break;

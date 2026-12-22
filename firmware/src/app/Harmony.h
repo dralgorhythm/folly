@@ -40,6 +40,7 @@ class Harmony {
 
     // PLAY: the playing Ground's progression starts on the bar of the step at `at`; `seed` is the run's (WANDER and STRAY draw from it)
     void start(core::Tick at, uint32_t seed);
+    void begins(core::Tick at);                 // another song starts on the bar line at `at`
     // A step line (after its landings, so a Ground that landed on it starts its progression). (inline: most lines are neither a bar line nor
     // the step before one, two compares in the step block; FILL held or just let go is the third, for TURNAROUND)
     void step(core::Tick tick, int ps) {

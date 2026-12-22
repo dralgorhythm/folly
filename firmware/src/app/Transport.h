@@ -93,6 +93,10 @@ class TapRing {
 
 enum ChordFlag : uint8_t { kChordBorrow = 1, kChordWandered = 2 };   // Transport::chordFlags
 
+// The song was changed under a run (a Round dealt, or its UNDO): what the next bar line starts. Until then what plays plays on, but for the changes
+// of the song that went.
+enum class RowNext : uint8_t { None, Song, Loop };
+
 struct Transport {
     volatile uint8_t playing = 0;
     volatile uint8_t songPlaying = 0;
@@ -107,6 +111,8 @@ struct Transport {
     volatile int8_t startRow = -1;     // the SONG screen is open: a START from outside plays the song from this row (the UI keeps it up to date)
     volatile uint8_t playRow = 0, repLeft = 0;
     volatile int8_t jumpTo = -1;       // a song row picked with OK while the song plays
+    volatile RowNext rowNext = RowNext::None;   // the main loop asks, with the audio held as it writes the row; the sequencer clears it
+    volatile uint8_t rowNextAt = 0;    // ... from which slot, or on which Ground
     volatile uint16_t pstep = 0;       // step within the pattern
     volatile int32_t gstep = -1;       // steps since PLAY (swing alternates on it)
     volatile int16_t shownStep = -1;   // the step sounding now (the playhead)

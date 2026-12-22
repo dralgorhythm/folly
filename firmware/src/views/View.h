@@ -10,7 +10,7 @@
 
 namespace app { class ViewSource; }
 
-// C4, the view contract (research/architecture-contracts.md section 4), DRAFT: U04 drafts it with the WORLD page and it freezes with the second
+// C4, the view contract, DRAFT: U04 drafts it with the WORLD page and it freezes with the second
 // world face. A view is one row: what it copies from the interrupt side once a frame, and a pure drawing of that copy. It is for the worlds:
 // every other page is a plain draw function in gfx/pages, with its row in app/PanelState.h's FOLLY_MODES.
 //
