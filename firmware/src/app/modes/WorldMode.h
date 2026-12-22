@@ -8,11 +8,11 @@ namespace app {
 // WORLD (U04, design L5 and 11.3): the world the selected lane taps, its scene on screen (views/WorldView.cpp). Top row: the world's own four
 // knobs; bottom row: CYCLE, MISCHIEF, QUANTIZE and the lane's CHANNEL. They edit the slot's setup on the Ground on show, which the sequencer
 // latches at the next step (C2). The arrows show the other slot.
-// Three bars opens CHOOSE over the scene (B10): the top knobs become WORLD, PRESET, SEED and HEARS, so a world is picked by looking at it. An
+// Three bars opens CHOOSE over the scene (B10): the top knobs become WORLD, PRESET, SEED and HEARS (and QUANTIZE its GRID), so a world is picked by looking at it. An
 // empty slot is always choosing. Three bars again closes it, and gives the world to the selected lane if no lane plays it yet.
 class WorldMode final : public ModeController {
    public:
-    enum Tag : int16_t { WorldKnob = B::Mode, Cycle, Mischief, Quantize, Channel, Type, Preset, Seed, Hears };
+    enum Tag : int16_t { WorldKnob = B::Mode, Cycle, Mischief, Quantize, Channel, Type, Preset, Seed, Hears, Grid };
 
     explicit WorldMode(Panel& p) : p_(p) {}
 

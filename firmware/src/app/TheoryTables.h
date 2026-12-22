@@ -13,7 +13,7 @@ struct ChordType {
     const char* symbol;
 };
 // Sorted by pcs.
-static const ChordType kChordTypes[] = {
+inline constexpr ChordType kChordTypes[] = {
     {0x049, "dim"},
     {0x051, "Mb5"},
     {0x081, "5"},

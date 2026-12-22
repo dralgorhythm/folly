@@ -15,6 +15,8 @@ DBOY_COLD void Harmony::start(core::Tick at, uint32_t seed) {
     seed_ = seed;
     advanceAt_ = kNoAdvance;
     advanceSpent_ = 0;
+    turn_ = TurnOff;
+    five_ = false;
     deal(chord_, playing(), at, nullptr, tp_.pstep / cap::kStepsPerBar);
     queued_ = chord_;
     memset(voiceN_, 0, sizeof(voiceN_));
@@ -28,12 +30,52 @@ void Harmony::barStep(core::Tick tick, int ps) {
         if (queued_.at == tick && queued_.ground == gi) chord_ = queued_;
         else deal(chord_, gi, tick, chord_.ground == gi ? &chord_ : nullptr, 0);
         queued_ = chord_;
+        five_ = false;
         publish();
     }
+    if (turn_ != TurnOff || five_ || tp_.fillLanded == FH_FILL) turnStep(ps);
     if ((ps + 1) % cap::kStepsPerBar == 0) {   // the next step starts a bar: deal its chord (on the queued Ground when this one wraps into it)
         const int next = ps + 1 >= pj_.grounds[gi].bars * cap::kStepsPerBar && tp_.nextPat >= 0 && tp_.nextPat < kGrounds ? tp_.nextPat : gi;
         dealQueued(tick + (core::Tick)cap::kTicksPerStep, next);
+        if (five_ && queued_.ground == chord_.ground && !(queued_.flags & kChordTurn)) { resolve(); publish(); }   // (dealt early by a world hit, before the V)
     }
+}
+
+// TURNAROUND (design 14.5, T32), a Ground's switch: the last bar of a held FILL plays the V from the next beat, and the bar line it drops on
+// plays the I; the bar after, the progression is where it would have been. A FILL let go before the line gives the chord back on the next
+// beat, as Energy falls back. A Ground that lands on the line starts its own progression instead.
+DBOY_COLD void Harmony::turnStep(int ps) {
+    const bool hold = tp_.fillLanded == FH_FILL, line = ps % cap::kStepsPerBar == 0;
+    if (line && turn_ != TurnOff) turn_ = hold ? TurnHeld : TurnOff;
+    else if (turn_ == TurnOff || turn_ == TurnRise) turn_ = hold ? TurnRise : TurnOff;
+    else turn_ = hold ? TurnHeld : TurnFinish;
+    if (ps % cap::kStepsPerBeat != 0) return;   // (chords change on beats: a V let go between two holds to the next)
+    const bool want = pj_.grounds[playing()].prog.turnaround && (turn_ == TurnRise || turn_ == TurnFinish);
+    if (want == five_) return;
+    HeardChord& c = chord_;
+    if (want) {
+        underDegree_ = c.degree;
+        underFlags_ = c.flags;
+        const int sc = pj_.scale;   // a key with no leading note borrows its parallel's V: it is the pull home
+        c.degree = lim::kChordDegree.lo + 4;
+        c.flags = (uint8_t)(kChordTurn | (!scaleHas(sc, 11) && scaleHas(parallelScale(sc), 11) ? kChordBorrow : 0));
+    } else {
+        c.degree = underDegree_;
+        c.flags = underFlags_;
+    }
+    five_ = want;
+    c.pscale = 0xff;   // (its tones: on the next note that needs them, chordAt)
+    c.serial = nextSerial();
+    if (queued_.at <= c.at) queued_ = c;
+    publish();
+}
+
+// The chord dealt for the bar line the V leads to: the I
+DBOY_COLD void Harmony::resolve() {
+    queued_.degree = lim::kChordDegree.lo;
+    queued_.flags = kChordTurn;
+    queued_.pscale = 0xff;
+    queued_.serial = nextSerial();
 }
 
 // Deal into `c` the chord for the bar line at `at` on Ground `gi`, following `from` (the chord before it on the same Ground), or starting the
@@ -102,6 +144,7 @@ DBOY_COLD void Harmony::tap(core::Tick t, const core::Landing& l) {
 DBOY_COLD void Harmony::dealQueued(core::Tick at, int gi) {
     if (queued_.at == at && queued_.ground == gi) return;   // (a world hit run ahead dealt it already)
     deal(queued_, gi, at, chord_.ground == gi ? &chord_ : nullptr, 0);
+    if (five_ && chord_.ground == gi) resolve();
     publish();
 }
 

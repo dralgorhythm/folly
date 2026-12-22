@@ -14,6 +14,8 @@
 namespace gfx {
 
 Waves gWaves;
+Columns gColumns;
+PictureVoice gPictureVoice;
 uint32_t waveKey(uint32_t salt, const int16_t* v, int n, uint32_t more) {
     uint32_t h = 2166136261u ^ salt;
     auto add = [&](uint32_t x) { h = (h ^ x) * 16777619u; };
@@ -71,7 +73,8 @@ void play(const int16_t* v, Layer what, const audio::WaveBanks* banks, float gai
     }
     if (what == kSubAlone) { e[px::O2_LEVEL] = 0; e[px::NOISE] = 0; e[px::OSC_LEVEL] = -600; e[px::SUB] = 1000; }
 
-    alignas(8) uint8_t patch[cap::kPatchBytes], voice[cap::kVoiceBytes] = {};
+    uint8_t *const patch = gPictureVoice.patch, *const voice = gPictureVoice.voice;
+    memset(voice, 0, sizeof gPictureVoice.voice);
     const engines::HitCtx ctx{kRate, nullptr, nullptr, nullptr, banks};
     px::kDesc.compile(e, ctx, patch);
     core::NoteEvent ev{};
@@ -79,7 +82,7 @@ void play(const int16_t* v, Layer what, const audio::WaveBanks* banks, float gai
     px::kDesc.start(voice, patch, ev, ctx);
     void* const voices[1] = {voice};
     engines::ModIn mod{};
-    float buf[kCols + 16];
+    static float buf[kCols + 16];
     constexpr int kSeg = 16;   // the most render() takes
     float peak = 1e-4f;
     for (int at = -kLead; at < kCols; at += kSeg) {
@@ -106,7 +109,7 @@ float level(const int16_t* v, uint32_t age) {
 }
 
 void trace(Canvas& cv, const Wave& w, float amp, uint32_t c, int thickness) {
-    int16_t ys[kWidth];
+    int16_t* const ys = gColumns.a;
     for (int i = 0; i < kCols; ++i) {
         const int y = kMid - art::snap(iround((float)w.y[i] * amp * (float)kAmp / 127.0f));
         for (int j = 0; j < kPx; ++j) ys[i * kPx + j] = (int16_t)y;
@@ -134,7 +137,7 @@ constexpr int kSkyMid = 222, kSkyAmp = 84;
 constexpr uint32_t kNight = 0x101a30;
 int hemOf(const Wave& w, int col, float amp) { return kSkyMid - iround((float)w.y[col] * amp * (float)kSkyAmp / 127.0f); }
 void curtain(Canvas& cv, const Wave& w, float amp, uint32_t c, int folds) {
-    int16_t ys[kWidth];
+    int16_t* const ys = gColumns.a;
     for (int k = folds; k >= 0; --k) {   // the folds above the hem, each fainter
         const int up = k * 12;
         for (int i = 0; i < kCols; ++i)
@@ -161,7 +164,7 @@ void lightsFace(Canvas& cv, const PrismFaceIn& in) {
         const int half = iround(loud * 24.0f), at = (int)(in.ageMs % kSweepMs * (uint32_t)(kCols + 48) / kSweepMs) - 24;
         const int from = at - half < 0 ? 0 : at - half, to = at + half > kCols ? kCols : at + half;
         if (to > from && half > 0) {
-            int16_t ys[kWidth];
+            int16_t* const ys = gColumns.a;
             for (int i = from; i < to; ++i)
                 for (int j = 0; j < kPx; ++j) ys[(i - from) * kPx + j] = (int16_t)hemOf(gWaves.a, i, 1.0f);
             cv.curve(from * kPx, ys, (to - from) * kPx, 7, mix(kHot, in.acc, 80 + iround(175.0f * loud)));
@@ -334,7 +337,7 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
     const bool on2 = v[px::F2_TYPE] > 0;
     const float fc2 = stepped(oct1 + (float)v[px::F2_CUT] / 120.0f + 7.0f * u01(v[px::F2_ENV]) * env);
     const bool par = v[px::F2_ROUTE] > 0;
-    int16_t ys[kWidth], y1[kWidth];
+    int16_t *const ys = gColumns.a, *const y1 = gColumns.b;
     for (int i = 0; i < kCols; ++i) {
         const float f = 20.0f * powf(1000.0f, (float)i / (float)kCols);
         C a = one(v, f, fc1), h = a;
@@ -413,7 +416,7 @@ void ampFace(Canvas& cv, const PrismFaceIn& in) {
     };
     auto yOf = [&](float e) { return floorY - art::snap(iround(powf(clampf(e, 0.0f, 1.0f), 0.6f) * (float)(floorY - ceilY))); };
     constexpr int x0 = 24, w = kWidth - 2 * x0;
-    int16_t ys[kWidth];
+    int16_t* const ys = gColumns.a;
     for (int x = 0; x < w; ++x) ys[x] = (int16_t)yOf(at((float)(x / kPx * kPx) * total / (float)w));
     cv.curve(x0, ys, w, 4, in.acc, floorY, in.acc, 0x26);
     if (!ring) {
@@ -450,7 +453,7 @@ void modFace(Canvas& cv, const PrismFaceIn& in) {
             default: return sinf(6.2831853f * p);
         }
     };
-    int16_t ys[kWidth];
+    int16_t* const ys = gColumns.a;
     const float show = depth > 0.0f ? 0.12f + 0.88f * depth : 0.5f;
     for (int x = 0; x < w; ++x) ys[x] = (int16_t)(kMid - art::snap(iround(wave((float)(x / kPx * kPx) / (float)w * kSecs * hz) * show * (float)kAmp)));
     cv.fill(x0, kMid, w, 1, kRule);
