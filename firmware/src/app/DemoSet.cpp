@@ -11,6 +11,7 @@
 #include "app/Params.h"
 #include "app/Row.h"
 #include "engines/ColourParams.h"
+#include "engines/Fm.h"
 #include "engines/Prism.h"
 #include "engines/Registry.h"
 #include "worlds/Sandpile.h"
@@ -41,18 +42,20 @@ constexpr uint8_t kLooseMischief = 1;
 constexpr uint32_t kSandpileSeed = 4865;
 constexpr int kSwing58 = 16, kSwing54 = 8;
 constexpr int16_t kStabCutoff = 300, kStabListen = 1000;   // STAB's resting cutoff (of 1000) and how far Sandpile TENSION opens it
-// The mix, peak-balanced from solo renders of Grounds 1 and 3 on the lean voice, the board's (2026-12-21; the 2026-12-20 numbers came from the
-// plain host render_song, which plays every engine row as a sine and left HAT, RIDE and TOM about 7 dB too quiet): COLOUR LEVEL in 0.1 dB per
-// lane. KICK peaks near -6 dBFS; HAT, RIDE and TOM sit 12 to 14 dB under it, BASS 5 dB, BELL and STAB about 10 dB.
-constexpr int16_t kLevel[kDemoLanes] = {-60, -83, -61, -111, 60, 10, 60, -117, -120, -85};
+// The mix: COLOUR LEVEL in 0.1 dB per lane, from renders of each lane alone on the lean voice, the board's (never the plain host render_song: it
+// plays every engine row as a sine). 2026-12-22, after Jordan heard it as harsh and unbalanced: the kick leads but isn't the whole mix, HAT and
+// RIDE hold the top, and BELL (darker, lower, nearer the middle) no longer fills 1 to 8 kHz by itself.
+constexpr int16_t kLevel[kDemoLanes] = {-80, -83, -20, -91, 60, 30, 60, -117, -148, -85};
 constexpr int16_t kDrift = 250;     // KICK, CLAP and HAT while the set is loose (COLOUR DRIFT, per mille); Ground 3 locks it off but on CLAP
 constexpr int16_t kDuck[kDemoLanes] = {0, 0, 0, 0, 0, 0, 700, 750, 0, 450};   // COLOUR DUCK under the kick; Ground 3's kicks raise the depth
 // The room (2026-12-21, C2): the kick, the bass and the stab hold the middle; the two worlds' lanes sit either side of it, and the tune, the
 // bell and the tom share one long room.
-constexpr int16_t kPan[kDemoLanes] = {0, 0, 300, -450, 650, -400, 0, 0, 500, -150};
+constexpr int16_t kPan[kDemoLanes] = {0, 0, 300, -450, 650, -400, 0, 0, 300, -150};
 constexpr int16_t kReverb[kDemoLanes] = {0, 160, 0, 120, 200, 300, 0, 220, 420, 520}, kDelay[kDemoLanes] = {0, 0, 0, 0, 250, 0, 0, 160, 260, 280};
-// COLOUR FILTER (per mille, 0 open): the closed hat thinned from below, the marimba and the bell a little darker, so the tune has the top
-constexpr int16_t kFilter[kDemoLanes] = {0, 0, 200, 0, 0, -250, 0, 0, -150, 0};
+// COLOUR FILTER (per mille, 0 open): the closed hat thinned from below, the marimba and the bell darker, so the tune and the cymbals have the top
+constexpr int16_t kFilter[kDemoLanes] = {0, 0, 200, 0, 0, -250, 0, 0, -260, 0};
+constexpr int16_t kPercTrim = 140;   // 0.1 dB: the trickle's hits are soft, and LEVEL alone left it 44 dB under the mix
+constexpr int16_t kBellIndex = 280;   // FM INDEX (of 1000): at the preset's 450 the bell alone filled 2 to 8 kHz
 constexpr int kClapLate = 5;        // ticks: the clap sits behind the beat
 
 // A rhythm as it reads, repeated over the lane: x a hit, X an accent, o a quiet one, . nothing.
@@ -222,6 +225,7 @@ bool makeDemo(Project& pj) {
     found &= enginePreset(pj.sounds[D_RIDE], core::unit::Metal, "CYMBAL");
     found &= enginePreset(pj.sounds[D_TOM], core::unit::Modal, "MARIMBA");
     found &= enginePreset(pj.sounds[D_BELL], core::unit::Fm, "BELL");
+    pj.sounds[D_BELL].params[fm::INDEX] = kBellIndex;
     {   // STAB: PRISM's seven-saw HYPER (the Justice/hyperpop stab), its cutoff set low so the listen below opens it
         const uint8_t ch = pj.sounds[D_STAB].midiCh, note = pj.sounds[D_STAB].midiNote;
         found &= enginePreset(pj.sounds[D_STAB], core::unit::Prism, "HYPER");
@@ -259,6 +263,7 @@ bool makeDemo(Project& pj) {
         pj.sounds[l].colour[engines::colour::DELAY] = kDelay[l];
     }
     for (const int l : {(int)D_KICK, (int)D_CLAP, (int)D_HAT}) pj.sounds[l].colour[engines::colour::DRIFT] = kDrift;
+    pj.sounds[D_PERC].trim = kPercTrim;
     pj.sounds[D_PERC].colour[engines::colour::BITS] = 213;   // about 8 bits: grit you hear, not silence at the trickle's level   // digital grit in the organic groove (the glitch pole, as a thread)
     pj.fx.comp[kFxDuckDepth] = 0;   // no pump until Ground 3's kicks lock it up
     // The set's listens: BELL's FM INDEX follows Fireflies' SPREAD (D03), so the bell is bright while the swarm is scattered and turns pure as

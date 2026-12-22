@@ -135,6 +135,8 @@ void SaveMode::record(PresetRecord& rec) const {
     rec.engine = so.engine;
     rec.role = (uint8_t)soundRoleAt(cat_);
     rec.voices = (uint8_t)clampi(so.voices, 1, kPresetVoicesMax);
+    rec.place[0] = (uint8_t)presetBright(so.preset);   // near the sound it was made from
+    rec.place[1] = (uint8_t)presetLength(so.preset);
     memcpy(rec.v, so.params, sizeof(rec.v));
     if (core::playsSample(so.engine) && so.params[0] >= 0 && so.params[0] < p_.samples().count && p_.samples().items[so.params[0]].path) {   // a card sample goes by its lasting name
         char key[256];

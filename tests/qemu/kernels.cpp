@@ -836,14 +836,14 @@ constexpr int kStressRuns = 600;   // four steps at 140 BPM, two of them locked
 // The sampler (audio/Sampler.h), the one sound source no engine row measured (perf audit W7, 2026-12-21). Its hits come from the stress
 // scene's sampled lanes (6-9: KICK_808, SNARE, HAT_CLOSED, CONGA), at the board's rate. sampler.voice and sampler.grit: one hit re-struck
 // every 128 blocks (93 ms, a 16th at 160 BPM) on one voice, so the cutoff sweep (120 ms) never settles; the old hit's 6 ms fade overlaps
-// the new one for 8 blocks in 128. sampler.noteon: the four lanes' note-on work in one block.
+// the new one for 8 blocks in 128. sampler.fine: the same a fifth up, where a hit is read twice a sample. sampler.noteon: the four lanes' note-on work in one block.
 audio::Sampler sampler;
 audio::SampleHit samplerHit;
 int samplerBlock = 0;
-void samplerPrepare(bool grit) {
+void samplerPrepare(bool grit, int semis = 2) {
     stressScene();
     sampler.init(44100.0);
-    audio::makeHit(audio::sounds::samplerPages(stressPj, 0, 6), nullptr, 0, 7, 100, stressLib, 44100.0, samplerHit);   // a fifth up: pitched
+    audio::makeHit(audio::sounds::samplerPages(stressPj, 0, 6), nullptr, 0, semis, 100, stressLib, 44100.0, samplerHit);   // two semitones up: pitched, read once a sample
     samplerHit.mode = 1;   // gated, so the hit lasts past its sample's one-shot length
     samplerHit.cutoff = 1200; samplerHit.peak = 9000; samplerHit.q = 2.0f; samplerHit.hpf = 60; samplerHit.drive = 0.3f;   // filtered: LP sweeping down, HP, drive
     if (grit) {   // GRIT: bits and rate down, companding, the clip, the pitch wandering both ways, an LFO on the cutoff
@@ -965,6 +965,7 @@ const Kernel kKernels[] = {
     {"engine.compile.dear", [] {}, [] { compileRun(true); }, 1, true, 0, &compileWorst},
     {"sampler.voice", [] { samplerPrepare(false); }, samplerRun},
     {"sampler.grit", [] { samplerPrepare(true); }, samplerRun},
+    {"sampler.fine", [] { samplerPrepare(false, 7); }, samplerRun},
     {"sampler.noteon", samplerNoteOnPrepare, samplerNoteOn},
     {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::metal::findPreset("CYMBAL")->v); }, [] { lane.block(); }},
     {"engine.fm", [] { lane.prepare(engines::fm::kDesc, engines::fm::findPreset("BELL")->v); }, [] { lane.block(); }},

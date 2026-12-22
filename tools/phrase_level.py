@@ -5,6 +5,8 @@ in a song (audio review 2026-12-22, finding 3): it knew nothing of how long a so
 import os, statistics, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
+import prs
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BENCH = os.environ.get("CARD_KIT", os.path.join(REPO, "tests", "build", "card_kit"))
 BANKS = os.path.join(REPO, "content", "data", "banks", "BANKS.NPK")
@@ -32,8 +34,18 @@ def level(sounds):
     return {t: statistics.median(v) for t, v in seen.items()}
 
 
-def measure(sounds, shift=0, place=None):
-    """{tag: LUFS} of sounds, each on one lane, `shift` lanes on from its place in the list (or from place[tag]): dicts of tag, unit, role (a number
+def places(sounds, takes=9):
+    """{tag: (bright, length)} of sounds, 1 to 255 (tests/app/Place.h), the same whatever list they come in: each alone on the first lane, and one
+    that plays a sample in grains, whose dice move it, the middle of `takes` lanes."""
+    seen = {}
+    for shift in range(takes):
+        for t, v in measure([s for s in sounds if shift == 0 or s["unit"] in prs.SAMPLE_ENGINES], shift, {s["tag"]: 0 for s in sounds}, "place").items():
+            seen.setdefault(t, []).append(v)
+    return {t: tuple(statistics.median_low(x) for x in zip(*v)) for t, v in seen.items()}
+
+
+def measure(sounds, shift=0, place=None, what="level"):
+    """{tag: LUFS} (or with "place": (bright, length)) of sounds, each on one lane, `shift` lanes on from its place in the list (or from place[tag]): dicts of tag, unit, role (a number
     of app/Roles.h), voices, trim (0.1 dB), values, colour, and files (what it plays: [(lasting name, path)], the first one its sample) with
     set (its sampler pages' knobs: {"PAGE\\tKNOB": word})."""
     kits = []   # {lane: sound}
@@ -52,7 +64,7 @@ def measure(sounds, shift=0, place=None):
             out.append("sound %d %d %d %d %d" % (lane, s["unit"], s["role"], s.get("voices", 1), s.get("trim", 0)))
             out += ["p %d %d" % (i, v) for i, v in enumerate(s.get("values") or [])] + ["c %d %d" % (i, v) for i, v in enumerate(s["colour"])]
             out += ["s %s\t%s" % x for x in s.get("set", {}).items()] + (["sample " + s["files"][0][0]] if s.get("files") else [])
-        return out + ["level"]
+        return out + [what]
     jobs = max(1, min(os.cpu_count() or 1, len(kits)))
     head = ["banks " + BANKS] if os.path.exists(BANKS) else []
 
@@ -60,7 +72,8 @@ def measure(sounds, shift=0, place=None):
         out, err = bench(head + [l for part in kits[k::jobs] for l in kit(part)])
         if err:
             sys.exit("phrase_level: " + err)
-        return [float(l.split()[2]) for l in out.splitlines() if l.startswith("level ")]
+        found = [l.split()[2:] for l in out.splitlines() if l.startswith(what + " ")]
+        return [float(f[0]) if what == "level" else tuple(map(int, f)) for f in found]
     res = {}
     with ThreadPoolExecutor(jobs) as pool:
         for k, levels in enumerate(pool.map(go, range(jobs))):

@@ -122,6 +122,40 @@ static void testHits(const SampleLib& lib) {
     ok(h.smp == &lib.items[lib.count - 1], "a sample number past the library is held to the last sample (a project from another card)");
 }
 
+// A sample pitched up is low-passed as it is read: what it holds above the new top of the band is gone, not folded back as a false tone, and what
+// lies under it keeps its level. Forwards, in reverse and looped.
+static void testSamplerPitchedUp() {
+    constexpr int kFrames = 44100;
+    static int16_t tone[2][kFrames];
+    for (int i = 0; i < kFrames; ++i) {
+        tone[0][i] = (int16_t)(16000 * sin(2 * M_PI * 3000.0 / 44100.0 * i));    // 6 kHz an octave up
+        tone[1][i] = (int16_t)(16000 * sin(2 * M_PI * 18000.0 / 44100.0 * i));   // 36 kHz: folds to 8.1 kHz
+    }
+    const auto loud = [&](const int16_t* data, double step, bool reverse, int mode) {
+        SampleHit h;
+        h.data = data; h.length = kFrames; h.start = 0; h.end = kFrames - 1; h.step = step; h.reverse = reverse; h.mode = (uint8_t)mode;
+        h.loopTurn = 0; h.loopLen = h.end;
+        h.attack = 0.001f; h.decayTau = 1.0f; h.sustain = 1.0f; h.releaseTau = 0.05f;
+        h.level = 1.0f; h.cutoff = h.peak = 18000; h.q = 0.7f; h.bits = 16;
+        audio::Sampler s;
+        s.init(44100.0);
+        s.start(h, 1, 0);
+        double sum = 0;
+        for (int b = 0; b < 200; ++b) {
+            float l[32] = {}, r[32] = {};
+            s.render(l, r, 32);
+            if (b >= 50) for (const float x : l) sum += (double)x * x;
+        }
+        return sqrt(sum / (150 * 32));
+    };
+    for (const bool reverse : {false, true})
+        for (const int mode : {0, 2}) {
+            const double was = loud(tone[0], 1.0, reverse, mode), kept = loud(tone[0], 2.0, reverse, mode), folded = loud(tone[1], 2.0, reverse, mode);
+            ok(near(kept / was, 1.0, 0.06), "a tone an octave up keeps its level");
+            ok(folded < kept * 0.05, "a tone pitched past the top of the band does not fold back");
+        }
+}
+
 // The shared sampler voice pool (audio::SamplerPool, S03 #130): a sampler sharing it sounds bit for bit as one with voices of its own, it never
 // hands out more than it has, a hit with none free takes the quietest fading voice (across the samplers) before a sounding one, and voices come back.
 static void testSamplerPool(const SampleLib& lib) {
@@ -3380,6 +3414,7 @@ int main() {
     buildFactorySamples(lib, store.data(), store.size());
     testHits(lib);
     testSampler(lib);
+    testSamplerPitchedUp();
     testSamplerPool(lib);
     testResolver();
     testInstrument(&lib);
