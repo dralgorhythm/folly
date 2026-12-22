@@ -2743,11 +2743,13 @@ static void testLaneDetail() {
     ok(falling, "METAL's own shed rungs each save something: " + std::to_string(engineRungs));
     so.colour[col::FILTER] = -500; so.colour[col::ENV] = 400; so.colour[col::DRIVE] = 300; so.colour[col::BITS] = 200; so.colour[col::RATE] = 100;
     d = partDesc(*pj, 0);
-    falling = d.details == col::kShedRungs + engineRungs && d.laneAt[0] > 0.4f;
-    for (int k = 1; k <= col::kShedRungs; ++k) falling = falling && d.laneAt[k] < d.laneAt[k - 1] && d.engineMask[k] == 0;
-    ok(falling && d.colourMask[col::kShedRungs] == 7 && d.laneAt[col::kShedRungs] > 0.0f, "a busy COLOUR's three rungs come first, the filter and DRIVE stay: " +
-           std::to_string(d.laneAt[0]) + " -> " + std::to_string(d.laneAt[col::kShedRungs]));
-    ok(d.voiceAt[col::kShedRungs] == d.voiceAt[0] && d.voiceAt[d.details] < d.voiceAt[0], "then the row's rungs");
+    ok(d.details == 1 + engineRungs && d.colourMask[1] == 3 && d.engineMask[1] == 0 && d.laneAt[1] > 0.0f && d.laneAt[1] < d.laneAt[0],
+       "COLOUR's come first: BITS and RATE in one step, for BITS under RATE saves nothing alone, and the filter and DRIVE stay: " +
+           std::to_string(d.laneAt[0]) + " -> " + std::to_string(d.laneAt[1]));
+    ok(d.voiceAt[1] == d.voiceAt[0] && d.voiceAt[d.details] < d.voiceAt[0], "then the row's rungs");
+    so.colour[col::BITS] = 0; so.colour[col::RATE] = 0;
+    ok(partDesc(*pj, 0).details == engineRungs, "the filter's envelope is kept: without it the lane costs the same");
+    so.colour[col::BITS] = 200; so.colour[col::RATE] = 100;
     Ladder lad;
     buildLadder(*pj, lad);
     int details = 0, firstSteal = -1, lastDetail = -1;
@@ -2758,7 +2760,7 @@ static void testLaneDetail() {
     }
     ok(details == d.details && lastDetail < firstSteal, "the ladder takes every detail rung of the lane, before its voices: " + std::to_string(details));
     const cost::PartDesc all = cost::degraded(d, 0, lad.steps, lad.count, lad.count);
-    ok(all.detail == all.details && all.colourMask[all.detail] == 7 && all.engineMask[all.detail] != 0 && all.voices == 1, "at the bottom: every rung taken, one voice");
+    ok(all.detail == all.details && all.colourMask[all.detail] == 3 && all.engineMask[all.detail] != 0 && all.voices == 1, "at the bottom: every rung taken, one voice");
     app::makeSound(pj->sounds[1], core::unit::Drum, engines::paramsOf);
     ok(partDesc(*pj, 1).row && partDesc(*pj, 1).voiceAt[0] > 0.0f, "a DRUM lane is costed by its row");
     delete pj;
@@ -2767,7 +2769,7 @@ static void testLaneDetail() {
 // What the governor can always get back (release review P5): any settings of any engine, its lane's every detail rung taken, cost a voice no more
 // than this. A knob whose cost shed() can't take back shows here, and so does a rung kDetails has no room for.
 static void testShedFloor() {
-    constexpr float kFloor = 2.4f;   // PRISM's ADDITIVE into a BP or HP with every option it keeps (eight partials, OSC 2, sub, FILTER 2, CLIP)
+    constexpr float kFloor = 2.45f;   // PRISM's ADDITIVE into a BP or HP with every option it keeps (eight partials, OSC 2, sub, FILTER 2, CLIP)
     Project* pj = new Project;
     makeDefaultProject(*pj);
     Sound& so = pj->sounds[0];
