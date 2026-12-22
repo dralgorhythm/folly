@@ -1961,10 +1961,10 @@ static void testSessionLog() {
 }
 
 // What the main loop reads in one pass, on a card with as many presets as one is sold with: the engines' own files, which the kits' alternates name, and
-// others up to 385. In sectors, because time is the card's own (the board read some 12 sectors a millisecond).
+// others up to 440. In sectors, because time is the card's own (the board read some 12 sectors a millisecond).
 static void testReadsOnePass() {
-    constexpr int kShipped = 385;
-    constexpr long kOnePass = 100;   // sectors: one search of a folder of that size, on this card of one-sector clusters. A sold card (64) needs half: some 4 ms
+    constexpr int kShipped = 440;
+    constexpr long kOnePass = 115;   // sectors: one search of a folder of that size, on this card of one-sector clusters. A sold card (64) needs half: some 5 ms
     baseCard();
     static FATFS fs;
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
