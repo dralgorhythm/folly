@@ -50,6 +50,7 @@ KINDS = {
     "turnaround":     ((), "when", ("turns",)),
     "swap_phrases":   ((), "when", ("swaps",)),
     "duck":           (("by",), None, ("raises", "lowers", "pumps", "deepens")),
+    "replay":         (("target", "bars", "mischief"), "when", ("repeats",)),
 }
 TABLE = os.path.join(REPO, "firmware", "src", "app", "DeckTable.inc")
 
@@ -205,6 +206,8 @@ def check(deck, params, knobs):
                 errs.append("%s: plain line does not name DUCK" % tag)
             if kind == "repeat" and e.get("hits") not in (2, 3, 4):
                 errs.append("%s: repeat splits each step into 2, 3 or 4 hits" % tag)
+            if kind == "replay" and (e.get("bars") not in (1, 2, 4) or not isinstance(e.get("mischief"), int) or not 0 <= e["mischief"] <= 100):
+                errs.append("%s: replay repeats 1, 2 or 4 bars, mischief 0..100 percent" % tag)
             if kind == "rate" and e.get("times") not in (0.5, 2):
                 errs.append("%s: rate halves or doubles (L16)" % tag)
             if kind == "mask" and not all(isinstance(s, int) and s >= 1 for s in e.get("steps", [])):
@@ -243,7 +246,7 @@ TARGETS = {"selected": "Selected", "busiest": "Busiest", "quietest": "Quietest",
            "harmony": "Harmony", "air": "Air", None: "None"}
 DO = {"offset": "Offset", "mute": "Mute", "world_knob": "WorldKnob", "reseed": "Reseed", "cycle": "Cycle", "rate": "Rate",
       "mask": "Mask", "swap_worlds": "Swap", "resting_energy": "Rest", "repeat": "Repeat", "pitch": "Pitch", "length": "Length", "duck": "Duck", "swing": "Swing", "swap_phrases": "SwapPhrases",
-      "next_phrase": "NextPhrase", "key": "Key", "scale": "Scale", "turn_chords": "TurnChords", "pedal": "Pedal", "turnaround": "Turnaround"}
+      "next_phrase": "NextPhrase", "key": "Key", "scale": "Scale", "turn_chords": "TurnChords", "pedal": "Pedal", "turnaround": "Turnaround", "replay": "Replay"}
 
 
 def table(deck, knobs):
@@ -282,6 +285,8 @@ def table(deck, knobs):
                 arg = "%d /* %s */" % (scales().index(e["scale"]), e["scale"])
             elif kind == "length":
                 by = e["steps"]
+            elif kind == "replay":
+                by, arg = e["bars"], e["mischief"]
             elif kind == "mask":
                 arg = "0x%04x" % sum(1 << ((s - 1) % 16) for s in e["steps"])
             elif kind == "energy_response":
