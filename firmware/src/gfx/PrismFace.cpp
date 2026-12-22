@@ -105,9 +105,11 @@ void play(const int16_t* v, Layer what, const audio::WaveBanks* banks, float gai
 
 uint32_t keyOf(const PrismFaceIn& in, uint32_t page) { return waveKey(page, in.v, px::kParams, in.banks ? in.banks->gen() + 1 : 0); }
 
-// How hard the last note still sounds, 0..1: its attack, then its decay toward SUSTAIN (60 dB over DECAY).
-float level(const int16_t* v, uint32_t age) {
-    const float t = (float)age, a = (float)v[px::ATTACK];
+// How hard the last note still sounds, 0..1: its attack, then its decay toward SUSTAIN (60 dB over DECAY), and nothing once it is over.
+float level(const PrismFaceIn& in) {
+    if (!in.sounding) return 0.0f;
+    const int16_t* v = in.v;
+    const float t = (float)in.ageMs, a = (float)v[px::ATTACK];
     if (t < a) return t / a;
     const float s = u01(v[px::SUSTAIN]);
     return s + (1.0f - s) * expf(-6.9078f * (t - a) / (float)(v[px::DECAY] > 0 ? v[px::DECAY] : 1));
@@ -124,7 +126,7 @@ void trace(Canvas& cv, const Wave& w, float amp, uint32_t c, int thickness) {
 
 // The wave swells with each note while the lane plays (in steps, so a held level redraws nothing) and stands at full size when it stops.
 constexpr int kSwell = 4;
-int swellOf(const PrismFaceIn& in) { return in.playing ? iround(level(in.v, in.ageMs) * (float)kSwell) : kSwell; }
+int swellOf(const PrismFaceIn& in) { return in.playing ? iround(level(in) * (float)kSwell) : kSwell; }
 void struck(Canvas& cv, const Wave& w, const PrismFaceIn& in, float amp = 1.0f) {
     const int s = swellOf(in);
     trace(cv, w, amp * (0.4f + 0.6f * (float)s / (float)kSwell), in.playing && s == kSwell ? kHot : in.acc, 4);
@@ -164,7 +166,7 @@ void lightsFace(Canvas& cv, const PrismFaceIn& in) {
     if (o2 > 0.0f) curtain(cv, gWaves.b, 1.0f, mix(kTwo, kNight, 130), 0);
     curtain(cv, gWaves.a, 1.0f, in.acc, 3);
     if (in.playing) {   // the light on the hem: once across in half a second, then again while the note holds
-        const float loud = level(v, in.ageMs);
+        const float loud = level(in);
         constexpr uint32_t kSweepMs = 600;
         const int half = iround(loud * 24.0f), at = (int)(in.ageMs % kSweepMs * (uint32_t)(kCols + 48) / kSweepMs) - 24;
         const int from = at - half < 0 ? 0 : at - half, to = at + half > kCols ? kCols : at + half;
@@ -202,8 +204,8 @@ void osc2Face(Canvas& cv, const PrismFaceIn& in) {
     cv.fill(0, kMid, kWidth, 1, kRule);
     int x = 24;
     if (sub > 0.0f) trace(cv, gWaves.c, 1.0f, mix(kSubC, 0x14110e, 130), 3);
-    trace(cv, gWaves.a, tall, kOff, 3);
-    if (o2 > 0.0f) struck(cv, gWaves.b, PrismFaceIn{v, in.banks, in.playing, in.ageMs, in.turning, kTwo}, tall);
+    trace(cv, gWaves.a, tall * (0.4f + 0.6f * (float)swellOf(in) / (float)kSwell), kOff, 3);
+    if (o2 > 0.0f) struck(cv, gWaves.b, PrismFaceIn{v, in.banks, in.playing, in.sounding, in.ageMs, in.turning, kTwo}, tall);
     else trace(cv, gWaves.b, tall, mix(kTwo, 0x14110e, 90), 3);
     legend(cv, x, o2 > 0.0f ? "OSC 2" : "OSC 2 (LEVEL 0)", kTwo);
     legend(cv, x, "OSC 1", kOff);
@@ -331,6 +333,8 @@ void bayFace(Canvas& cv, const int16_t* v, float base, bool playing) {
         cv.fill(flag < 0.0f ? x - len : x, kIce - tall - 12 + k * kPx, len, kPx, 0xd8683c);
     }
     cv.fill(x - 1, kIce - tall - 12, kPx, 12, kSteel);
+}
+void puffs(Canvas& cv, const int16_t* v) {   // DRIVE: the hut's chimney
     constexpr int kPuffs = 7;
     for (int i = 0; i < kPuffs; ++i) {
         const int size = (v[px::DRIVE] / 8 + i) / kPuffs;   // each click grows one of them
@@ -372,7 +376,9 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
         const int16_t yh = (int16_t)dbY(h), ya = (int16_t)dbY(a);
         for (int j = 0; j < kPx; ++j) { ys[i * kPx + j] = yh; y1[i * kPx + j] = ya; }
     }
-    // the sound's harmonics standing in the filter, lit as high as they get through
+    constexpr float kNote = 110.0f;   // A2: a note whose harmonics fill the picture
+    const scenes::Passing light(xOfHz(kNote), in.ageMs, level(in));   // the note on its way through, from its fundamental up
+    // the sound's harmonics standing in the filter, lit as high as they get through, and brighter as the note passes them
     constexpr int kHarmonics = 48, kStep = 2 * kPx, kTall = 250;   // to 5 kHz, where a bar still has an art pixel to itself
     const uint32_t key = keyOf(in, 3);
     if (!second && gWaves.key != key) {   // their levels, kept as bar steps in the second wave's room
@@ -388,25 +394,26 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
     }
     if (!second) {
         constexpr int kNotch = 3 * kStep;   // a bar goes up and down by this much, so a small move of the curve redraws few of them
-        constexpr float kNote = 110.0f;   // A2: a note whose harmonics fill the picture
         for (int n = 1; n <= kHarmonics; ++n) {
             const int x = art::snap(iround(logf(kNote * (float)n / 20.0f) / logf(1000.0f) * (float)kWidth));
             const int full = gWaves.b.y[n - 1] * kStep, thru = full - (ys[x] - (kTop + 130)) / kNotch * kNotch;
             if (full <= 0) continue;
             cv.fill(x, kBase - full, kStep, full, 0x24384c);
             const int lit = thru < kTall ? thru : kTall;
-            if (lit > 0) cv.fill(x, kBase - lit, kStep, lit, mix(in.acc, kNight, 150));
+            if (lit > 0) cv.fill(x, kBase - lit, kStep, lit, light.lights(x) ? mix(in.acc, kHot, 170) : mix(in.acc, kNight, 150));
         }
     }
     if (!second) bayFace(cv, v, base, in.playing);
     else if (on2) secondMarks(cv, v, base + (float)v[px::F2_CUT] / 120.0f, in.playing);
     if (on2 || second) cv.curve(0, y1, kWidth, 2, second && on2 ? kTwo : kOff);
     cv.curve(0, ys, kWidth, 4, in.acc);
+    light.draw(cv, ys, kBase, kHot);
     constexpr int kAdded = 14;
     for (int n = 0; n < kAdded && !second; ++n) {
         const int h = (v[px::DRIVE] / 4 + n) / kAdded, x = 90 + n * 60;   // each click but a few raises one of them
         if (h > 0) cv.fill(x, ys[x] - h, kPx, h, kHot);
     }
+    if (!second) puffs(cv, v);   // (last: they take the curve's columns)
     if (!second && !on2) return;   // the curve and CUTOFF's own capsule say the rest
     int x = 24;
     app::Text t;
@@ -486,7 +493,7 @@ void modFace(Canvas& cv, const PrismFaceIn& in) {
     for (int x = 0; x < w; ++x) ys[x] = (int16_t)(kMid - art::snap(iround(wave((float)(x / kPx * kPx) / (float)w * kSecs * hz) * show * (float)kAmp)));
     cv.fill(x0, kMid, w, 1, kRule);
     cv.curve(x0, ys, w, 4, depth > 0.0f ? in.acc : kOff);
-    if (in.playing && depth > 0.0f) {
+    if (in.sounding && depth > 0.0f) {
         const int bx = (int)((float)(in.ageMs % 2000u) * 0.001f / kSecs * (float)w) / 6 * 6;
         art::disc(cv, x0 + bx, ys[bx], 9, kHot);
     }

@@ -348,7 +348,7 @@ struct Listen {
 struct Sound {
     UnitId engine;     // an engine's id; kNoUnit: silent. An id this build lacks plays silent and is saved back as it was
     int16_t preset;    // the preset list's number, -1 none
-    uint8_t voices;    // 1..cap::kVoices: most it takes from the shared pool
+    uint8_t voices;    // 1..cap::kLaneVoices: most it takes from the shared pool
     uint8_t priority;  // lim::kPrio (what the governor gives up last)
     uint8_t mute;
     uint8_t midiCh;    // lim::kMidiCh, 0 off
@@ -579,7 +579,7 @@ void makeDemoV0(Project& pj);
 bool makeDemo(Project& pj);          // the demo set (D02): boot loads it when there is no project (L17). False: a preset it names does not exist
 void makeDemoSong(Project& pj);     // ... and the set as a song: the row that plays it with no hands on it, round and round, for a soak and a shop window
 void makeStressProject(Project& pj);
-void makeVoiceStressProject(Project& pj);   // the stress scene asking for more voices than the pool has (board K6)
+void makeVoiceStressProject(Project& pj);   // the stress scene asking for every voice of the pool (board K6)
 void makeExactScene(Project& pj);   // the flip's proof (tests/audio exact-v10): renders bit-identically through the converter
 
 }  // namespace app

@@ -155,7 +155,7 @@ class EngineLanes {
         uint16_t shedEngine = 0, shedColour = 0;
         int8_t shared = -1;                       // the Locked copy of the lane's spare as it is now, for the chord's other notes; -1: none
         uint16_t sharedShed = 0;                  // ... shed this far
-        Slot slots[cap::kVoices];
+        Slot slots[cap::kLaneVoices];
         Kind voiceKind() const override { return kEngine; }
         bool voiceHeld(const void* voice) const override;
         void fadeVoice(void* voice, float* l, float* r, int frames) override;

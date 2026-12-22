@@ -66,7 +66,7 @@ decision-relevant subset:
 ## Audio-path rules (each one checkable in review)
 
 Code the audio ISR runs (engines, worlds, COLOUR, effects, the sequencer's step, the sampler):
-1. **`-O2`.** `DBOY_COLD_OS` puts `-Os` on whole folders. An `app/` file the ISR runs is listed in
+1. **`-O2`.** `firmware/CMakeLists.txt` puts `-Os` on whole folders. An `app/` file the ISR runs is listed in
    `DBOY_ISR_APP` (`firmware/CMakeLists.txt`, -O2) and its edit-time functions take `DBOY_COLD`
    (`core/Cold.h`). Moving the sequencer files there cut seq.step 14% (W1, PR 557); marking hot
    functions alone gave 3.7%, because inline helpers keep the file's level.

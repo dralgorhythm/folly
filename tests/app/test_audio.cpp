@@ -1514,8 +1514,8 @@ static void testFxSection() {
 // voices that sound, tails included, and a chord wider than what is left must not start the notes it cannot keep.
 struct VoicesRig : InstRig {
     static float load;
-    explicit VoicesRig(SampleLib* lib, void (*scene)(Project&), int levelTenthDb = 0) : InstRig(lib) {
-        load = 0.2f;
+    explicit VoicesRig(SampleLib* lib, void (*scene)(Project&), int levelTenthDb = 0, float at = 0.2f) : InstRig(lib) {
+        load = at;
         scene(*pj);
         for (int i = 0; i < 6; ++i) pj->sounds[i].colour[engines::colour::LEVEL] = (int16_t)levelTenthDb;
         delete inst;
@@ -1543,11 +1543,11 @@ static void testVoiceAdmission(SampleLib* lib) {
         // panic is judged they would be counted twice, and one spike would take more than it needs
         VoicesRig r(lib, [](Project& pj) {
             makeVoiceStressProject(pj);
-            for (int i = 4; i < 6; ++i) { pj.sounds[i].voices = 1; pj.sounds[i].mute = 1; }   // four lanes of four: every voice taken is one that sounds
-        });
+            for (int i = 4; i < 6; ++i) { pj.sounds[i].voices = 1; pj.sounds[i].mute = 1; }   // four lanes: every voice taken is one that sounds
+        }, 0, 0.7f);   // (over kTailPeak: no lane is lent a voice for its tails, which no rung prices)
         const audio::VoicePool& pool = r.inst->voicePool();
         auto loadOf = [](int voices) { return 0.775f + 0.025f * (float)voices; };   // (a voice unit's share of a block; 5 fit under peakExit)
-        ok(pool.inUse() == 16, "four lanes hold the pool: " + std::to_string(pool.inUse()));
+        ok(pool.inUse() == 16, "four lanes of four sound: " + std::to_string(pool.inUse()));
         int first = 0;
         for (int b = 0; b < 40; ++b) {   // (inside one step: nothing starts)
             VoicesRig::load = loadOf(pool.inUse());

@@ -60,11 +60,9 @@
  * Notice: This is applicable only for cortex M7 based platform.
  */
 /* USER CODE BEGIN enableSDDmaCacheMaintenance */
-/* FIREFORK (dboy): on exactly when the D-cache is (CMake option DBOY_DCACHE sets ENABLE_DCACHE). The SDMMC's DMA works on RAM behind the cache:
+/* FIREFORK (dboy): on, as the D-cache is. The SDMMC's DMA works on RAM behind the cache:
    the rules are at beforeFunctionSection below. */
-#if defined(ENABLE_DCACHE) && ENABLE_DCACHE
 #define ENABLE_SD_DMA_CACHE_MAINTENANCE  1
-#endif
 /* USER CODE END enableSDDmaCacheMaintenance */
 
 /*
