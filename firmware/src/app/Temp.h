@@ -347,6 +347,24 @@ class Temp {
         return Taken;
     }
 
+    // How many values in the scope the last turn moved (held or not), and the first of them: what one knob is (app/Learned.h). Its `home` is the
+    // value before the turn.
+    DBOY_COLD int moved(const Project& pj, int gi, TempEdit& first) const {
+        const uint8_t* p = reinterpret_cast<const uint8_t*>(&pj);
+        int n = 0;
+        size_t k = 0;
+        tempRanges(gi, [&](size_t off, size_t len, int wide, bool) {
+            for (size_t b = 0; b < len; b += (size_t)wide) {
+                if (memcmp(before_ + k + b, p + off + b, (size_t)wide) == 0 || n++) continue;
+                int16_t was = before_[k + b];
+                if (wide == 2) memcpy(&was, before_ + k + b, 2);
+                first = TempEdit{(uint32_t)(off + b), was, (uint8_t)wide, 0};
+            }
+            k += len;
+        }, [](size_t, size_t) {}, tempSamplers(pj));
+        return n;
+    }
+
     // TEMP up. Returns the landing to post (playing), or false: nothing to land, or stopped (the caller writes home now with home()).
     bool release(const Project& pj, core::Landing& out) {
         log_.held = 0;

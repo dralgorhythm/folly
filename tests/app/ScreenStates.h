@@ -55,7 +55,7 @@ inline const gfx::BackdropShelf& testBackdrops() {
     const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../board/backdrops/";
     std::ifstream list(dir + "frames.txt");
     for (std::string name, hash; list >> name >> hash;) {
-        core::UnitId id = core::kNoUnit;
+        core::UnitId id = name == "sampler" ? core::unit::Sampler : core::kNoUnit;   // its pages are not in the engine registry
         for (int i = 0; i < worlds::count(); ++i) if (lowered(worlds::at(i)->name) == name) id = worlds::at(i)->id;
         for (int i = 0; i < engines::count(); ++i) if (lowered(engines::at(i)->name) == name) id = engines::at(i)->id;
         if (id == core::kNoUnit || shelf.count == cap::kBackdrops) { printf("backdrop %s: no unit of that name, or the shelf is full\n", name.c_str()); exit(1); }
@@ -376,6 +376,11 @@ inline const ScreenStateList& screenStates() {
          }},
         {"fx-setup", [](Rig& r) { r.fxRow(FxMode::ROW_SETUP); r.ui->turn(1, 2); }},
         {"fx-mix", [](Rig& r) { r.fxRow(FxMode::ROW_MIX); r.ui->turn(1, 30); r.ui->turn(0, 25); }},
+        {"fx-off-row", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_A); r.shiftKey(Key::Ok); }},
+        {"fx-off", [](Rig& r) {   // the reverb and PUNCH off while this Ground plays: the desk draws both dim and says so
+            r.pj->grounds[0].fxOff = 1u << OFF_REVERB | 1u << OFF_PUNCH;
+            r.key(Key::ModK);
+        }},
         {"fx-duck", [](Rig& r) {   // a pad under the kick: its DUCK most of the way, DEPTH full
             r.fxRow(FxMode::ROW_DUCK);
             r.ui->layerDown(6); r.ui->layerUp(6);
@@ -535,6 +540,10 @@ inline const ScreenStateList& screenStates() {
         {"project-unsaved", [](Rig& r) {   // edited since it was saved: the dot in the pill (every page), the tag on its tape here
              r.sv.saveSlot(1, *r.pj); r.ui->startedOn({1, false}); r.key(Key::File); r.pj->bpm = 99; r.sv.now += 1000; r.ui->tick(); }},
         {"project-export", [](Rig& r) { r.key(Key::File); while (r.ui->slot() != kCardSlots) r.ui->turn(4, 1); }},   // MEMORY's last row
+        {"project-export-midi", [](Rig& r) { r.key(Key::File); while (r.ui->slot() != kCardSlots) r.ui->turn(4, 1); r.ui->turn(6, 1); r.ui->turn(6, 1); }},   // a punched sheet
+        {"project-export-run", [](Rig& r) {   // the stems, 65% written
+             r.key(Key::File); while (r.ui->slot() != kCardSlots) r.ui->turn(4, 1);
+             r.ui->turn(6, 1); r.sv.exportPercent = 65; r.key(Key::Ok); r.ui->tick(); }},
         // U02 #157: the descriptor faces. COLOUR opens on the shared page (here a low pass with some resonance, a level trim and a reverb send);
         // an engine lane's EXCITE and BODY are its C3 row's pages
         {"colour", [](Rig& r) {
@@ -695,9 +704,15 @@ inline const ScreenStateList& screenStates() {
             int n = 0;
             const engines::PageDef* pages = enginePages(id, &n);
             for (int p = 0; p < n; ++p)
-                if (pages[p].group == engines::Group::Body && gfx::sceneOf(id, pages[p]))
+                if (pages[p].group == engines::Group::Body && gfx::hasScene(id, pages[p]))
                     all.push_back({lowered(engines::at(i)->name) + "_body_play", [id](Rig& r) { r.engine(id, Key::Flt2, 0); r.struckLane(3, 80); }});
         }
+        // the sampler's two, a snare 80 ms in
+        all.push_back({"sampler_sample_play", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SMP); r.struckLane(8, 80); }});
+        all.push_back({"sampler_filter_play", [](Rig& r) {
+                           r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SFLT);
+                           r.page(8, lanePageIndex(PG_SFLT))[1] = 70; r.page(8, lanePageIndex(PG_SFLT))[4] = 60;
+                           r.struckLane(8, 60); }});
         return all;
     }();
     return states;

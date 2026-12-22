@@ -1,7 +1,10 @@
+#include "app/Params.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
+#include "engines/Grain.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
+#include "engines/Prism.h"
 #include "engines/String.h"
 #include "gfx/scenes/Scene.h"
 
@@ -18,13 +21,21 @@ constexpr Row kScenes[] = {
     {core::unit::Metal, engines::metal::SET, engines::metal::LO_FREQ, scenes::snowPorch},
     {core::unit::Modal, engines::modal::HARDNESS, engines::modal::MATERIAL, scenes::autumnPond},
     {core::unit::Fm, engines::fm::RATIO, engines::fm::TUNE, scenes::observatory},
+    {core::unit::Grain, engines::grain::SAMPLE, engines::grain::TUNE, scenes::rainField},
+    {core::unit::Prism, engines::prism::MODEL, engines::prism::CUTOFF, nullptr},
 };
+const Row* rowOf(core::UnitId engine, const engines::PageDef& page) {
+    for (const Row& r : kScenes)
+        if (r.engine == engine && (page.knob[0] == r.excite || page.knob[0] == r.body)) return &r;
+    return nullptr;
+}
 }  // namespace
 
 SceneDraw sceneOf(core::UnitId engine, const engines::PageDef& page) {
-    for (const Row& r : kScenes)
-        if (r.engine == engine && (page.knob[0] == r.excite || page.knob[0] == r.body)) return r.draw;
-    return nullptr;
+    const Row* r = rowOf(engine, page);
+    return r ? r->draw : nullptr;
 }
+bool hasScene(core::UnitId engine, const engines::PageDef& page) { return rowOf(engine, page) != nullptr; }
+SceneDraw samplerScene(int page) { return page == app::PG_SMP ? scenes::saltFlat : page == app::PG_SFLT ? scenes::saltFlatFilter : nullptr; }
 
 }  // namespace gfx
