@@ -4,7 +4,8 @@
 
     tools/card_kits.py check        exit 1 on a finding, or when a .KIT file is stale
     tools/card_kits.py gen          writes content/kits/card/*.KIT
-    tools/card_kits.py trim         sets every sound's "level" so it lands on its role's target, and COLOUR LOUD, then gen
+    tools/card_kits.py trim         sets every sound's "level" so it lands on its role's target, and COLOUR LOUD, then `even`
+    tools/card_kits.py even         moves each kit's levels together until it is as loud as the others over the same songs, then gen
     tools/card_kits.py play DIR     DIR/<KIT>.wav: its Starter's Ground on the kit, the break joining half-way
     tools/card_kits.py --self-test  planted faults are each reported
 
@@ -19,9 +20,9 @@ order, then the extra lanes), about, fx (as a factory kit's: tools/starters.py),
 Rules: loudness (tools/phrase_level.py's measure) within 3 dB of the role's target (content/engines/presets.json "targets"; a break has its own, "break_target" here); peaks
 at most 0 dBFS; a kit's samples at most 1.5 MB, each at most 1.5 s but for a note's ring (a pad's up to 6 s) and the break; the voices fit the pool; no more kits than the device
 holds (core/capacity/Kits.h kKitBank, less half, left for the player's own); a Starter that names a card kit is as loud on it as on its factory
-kit, within 2 dB; COMP turned up never makes a kit quieter. All is read through tests/build/card_kit (tests/app/card_kit.cpp).
+kit, within 2 dB; chosen from KITS over a song that plays, no kit is louder or quieter than the others (EVEN_TOL, over the five songs of EVEN); COMP turned up never makes a kit quieter. All is read through tests/build/card_kit (tests/app/card_kit.cpp).
 """
-import copy, json, os, re, sys, tempfile, wave
+import copy, json, os, re, statistics, sys, tempfile, wave
 from concurrent.futures import ThreadPoolExecutor
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -33,6 +34,7 @@ DATA = os.path.join(REPO, "content", "kits", "card.json")
 OUT = os.path.join(REPO, "content", "kits", "card")
 BREAK = "SHED BREAK/"          # a folder of breaks is any pack's "NAME BREAK" (is_break)
 KIT_BYTES, SAMPLE_SECONDS, LEVEL_TOL, STARTER_TOL, TRIM = 1500000, 1.5, 3.0, 2.0, (-600, 120)
+EVEN, EVEN_TOL = ("S01", "S02", "S08", "S10", "S12"), 0.5   # five songs whose mean is within 0.2 dB of the mean over all 24 (2026-12-22); dB from the middle kit, so two kits are 1 dB apart at most
 COMP_MIX, COMP_TOL = (0, 50, 100), 0.2   # %, dB
 KIT_KEYS, SOUND_KEYS = {"name", "group", "starter", "about", "fx", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level"}
 ONE_NOTE = ("DRUM", "METAL", "MODAL", "STRING")   # the engines that are one object (engines/Engine.h kOneObject)
@@ -232,6 +234,34 @@ def check_comp(data, src, errs):
             errs.append("%s: turning COMP up makes the song quieter (off, half, full: %s dB): raise its COMP THRESH or MAKEUP" % (k["name"], ", ".join("%.1f" % x for x in at)))
 
 
+def unevenness(data, src, errs):
+    """How much louder than the middle kit each one is, dB, chosen over the same songs (their steps, its sounds and effects)."""
+    songs = ["over %d %.3f" % (src.starters[k]["id"], 4 * 240 / src.starters[k]["brief"]["bpm"]) for k in EVEN]
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        runs = list(pool.map(lambda k: bench(lines_of(k, src) + songs), data["kits"]))
+    loud = [[float(l.split()[2]) for l in out.splitlines() if l.startswith("over ")] for out, _ in runs]
+    for k, (_, err), at in zip(data["kits"], runs, loud):
+        if err or len(at) != len(songs):
+            errs.append("kit %s: over the songs: %s" % (k["name"], err or "no levels"))
+    if errs:
+        return [0] * len(loud)
+    middle = [statistics.median(at) for at in zip(*loud)]
+    return [statistics.mean(x - m for x, m in zip(at, middle)) for at in loud]
+
+
+def check_even(data, src, errs):
+    for k, d in zip(data["kits"], unevenness(data, src, errs)):
+        if abs(d) > EVEN_TOL:
+            errs.append("%s: %.1f dB %s than the other kits over the same songs (at most %.1f): run tools/card_kits.py even" % (k["name"], abs(d), "louder" if d > 0 else "quieter", EVEN_TOL))
+
+
+def even(data, src, errs):
+    for _ in range(2):   # (once more: the master's limiter and COMP answer the level)
+        for k, d in zip(data["kits"], unevenness(data, src, errs)):
+            for s in k["sounds"]:
+                s["level"] = max(TRIM[0], min(TRIM[1], s.get("level", 0) - round(d * 10)))
+
+
 def write(data, src, folder, errs):
     for k in data["kits"]:
         err = bench(lines_of(k, src) + ["write " + os.path.join(folder, k["name"] + ".KIT")])[1]
@@ -245,6 +275,7 @@ def check(data, src):
         check_levels(data, src, errs)
         check_starters(data, src, errs)
         check_comp(data, src, errs)
+        check_even(data, src, errs)
     if not errs:
         with tempfile.TemporaryDirectory() as tmp:
             write(data, src, tmp, errs)
@@ -281,6 +312,7 @@ def trim(data, src, errs):
         for k in data["kits"]:
             for s, (loud, _) in zip(k["sounds"], levels(k, src, errs)):
                 s["level"] = max(TRIM[0], min(TRIM[1], s.get("level", 0) + round((target(s, data, src) - loud) * 10)))
+    even(data, src, errs)
 
 
 def self_test(data, src):
@@ -306,6 +338,7 @@ def self_test(data, src):
         "a kick too quiet": lambda d: d["kits"][0]["sounds"][0].__setitem__("level", -200),
         "an unknown sampler knob": lambda d: d["kits"][0]["sounds"][0].__setitem__("set", {"SAMPLE SPARKLE": 1}),
         "an unknown word": lambda d: d["kits"][0]["sounds"][9].__setitem__("set", {"SLICE MODE": "MAYBE"}),
+        "a kit louder than the others": lambda d: [s.__setitem__("level", s["level"] + 15) for s in d["kits"][0]["sounds"]],
         "a COMP that takes and doesn't give back": lambda d: d["kits"][0].__setitem__("fx", {"COMP": {"THRESH": -40, "RATIO": "4:1", "MAKEUP": 3}}),
     }
     bad = 0
@@ -314,26 +347,27 @@ def self_test(data, src):
         plant(d)
         errs = check_data(d, src)
         if name in late and not errs:
-            d["kits"] = d["kits"][:1]
+            d["kits"] = d["kits"][:3] if "kit" in name.split() else d["kits"][:1]
             check_levels(d, src, errs)
             check_comp(d, src, errs)
+            check_even(d, src, errs)
         print("%s: %s" % ("reported" if errs else "FAILED: not reported", name))
         bad += not errs
     return bad
 
 
 def main(argv):
-    if len(argv) < 2 or argv[1] not in ("check", "gen", "trim", "play", "--self-test") or (argv[1] == "play") != (len(argv) == 3):
+    if len(argv) < 2 or argv[1] not in ("check", "gen", "trim", "even", "play", "--self-test") or (argv[1] == "play") != (len(argv) == 3):
         print(__doc__); return 2
     data, src = json.load(open(DATA)), Source()
     if argv[1] == "--self-test":
         return 1 if self_test(data, src) else 0
     errs = check(data, src) if argv[1] == "check" else check_data(data, src, argv[1] != "trim")
-    if argv[1] == "trim" and not errs:
-        trim(data, src, errs)
+    if argv[1] in ("trim", "even") and not errs:
+        (trim if argv[1] == "trim" else even)(data, src, errs)
         if not errs:
             save(data)
-    if argv[1] in ("gen", "trim") and not errs:
+    if argv[1] in ("gen", "trim", "even") and not errs:
         os.makedirs(OUT, exist_ok=True)
         for f in os.listdir(OUT):
             if f.endswith(".KIT") and f[:-4] not in [k["name"] for k in data["kits"]]:
