@@ -1,0 +1,304 @@
+// Films the site's lessons and demos. A script says what someone does at the panel; this plays it on the instrument and films the screen with its sound,
+// so every film is made again from its script when the instrument changes, and a script that no longer works stops here with its line.
+// web/tools/film.py runs this, for all of them.
+//
+//   film <web/www/data> <script> <out.wav> <out.json>  > frames.rgb      960 x 540, rgb24, kFps a second
+//   film <web/www/data> <script>                                          play it and film nothing: does the script still work?
+//
+// One order a line, # starts a comment:
+//   title WORDS        what the film is called
+//   say WORDS          a new step of the lesson, and its words; {PLAY} in them is that key's picture
+//   roll / cut         film from here / stop filming (the setting up is not filmed)
+//   starter NAME       open PROJECTS, go to the Starter of that name, load it: a Starter's row changes when the packs do, its name stays
+//   press KEY          keys by the names the panel map gives them: PLAY, WORLD, FACE ON; LANE 1 to LANE 10
+//   hold KEY / let KEY
+//   turn KNOB by N     N clicks of the knob the screen calls that now
+//   turn KNOB to TEXT  until it says TEXT, up first and then down
+//   on PAGE            stop unless this page is open (HOME, WORLD ...)
+//   world NAME         stop unless this world plays the selected lane
+//   wait SECONDS       bars N: to the Nth bar line from here
+// The events (out.json) are what a drawing of the panel needs to follow the picture: keys, clicks of a knob, the lane keys' lights and the two bars.
+#include "web_api.cpp"
+
+#include <cctype>
+#include <cstdlib>
+#include <fstream>
+#include <iterator>
+#include <set>
+#include <sstream>
+
+#include "app/KeyMap.h"
+#include "app/Starters.h"
+#include "app/modes/Views.h"
+
+namespace {
+constexpr int kFps = 30, kRenderFrames = 32;
+constexpr double kPressS = 0.14, kAfterPressS = 0.22, kClickS = 0.03, kReachS = 0.25;   // a calm hand: a key down, the pause after it, one click, going to a knob
+constexpr int kMostClicks = 420;
+
+std::string gLine;
+int gLineNo = 0;
+[[noreturn]] void wrong(const std::string& why) {
+    fprintf(stderr, "line %d: %s\n    %s\n", gLineNo, why.c_str(), gLine.c_str());
+    exit(1);
+}
+
+std::vector<uint8_t> slurp(const std::string& path) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) { fprintf(stderr, "no %s: run web/tools/make_data.py\n", path.c_str()); exit(1); }
+    return {std::istreambuf_iterator<char>(f), {}};
+}
+
+std::string quoted(const std::string& s) {
+    std::string out = "\"";
+    for (char c : s) { if (c == '"' || c == '\\') out += '\\'; out += c; }
+    return out + '"';
+}
+
+struct Film {
+    FILE* frames = nullptr;                  // null: nothing is filmed
+    bool rolling = false;
+    long shot = 0;                           // frames so far
+    uint64_t heard = 0;                      // samples filmed so far
+    std::vector<int16_t> sound;
+    std::string title, steps, events;
+    uint32_t lights = ~0u;
+    int level = -1;
+
+    double now() const { return heard / kSr; }
+    void event(const std::string& what) {
+        if (!rolling) return;
+        char at[32];
+        snprintf(at, sizeof at, "[%.3f,", now());
+        events += (events.empty() ? "" : ",\n") + std::string(at) + what + "]";
+    }
+    void step(const std::string& words) {
+        char at[32];
+        snprintf(at, sizeof at, "[%.3f,", now());
+        steps += (steps.empty() ? "" : ",\n") + std::string(at) + quoted(words) + "]";
+    }
+    void picture() {
+        static std::vector<uint8_t> rgba((size_t)gfx::kWidth * gfx::kHeight * 4), rgb((size_t)gfx::kWidth * gfx::kHeight * 3);
+        static uint32_t drawn = ~0u;
+        if (const uint32_t r = wb_revision(); r != drawn) {
+            drawn = r;
+            wb_frame(rgba.data());
+            for (size_t i = 0, o = 0; i < rgba.size(); i += 4) for (int c = 0; c < 3; ++c) rgb[o++] = rgba[i + (size_t)c];
+        }
+        if (frames) fwrite(rgb.data(), 1, rgb.size(), frames);
+        ++shot;
+    }
+    void lightsNow() {
+        if (const uint32_t l = wb_layer_leds(0); l != lights) { lights = l; event("\"l\"," + std::to_string(l)); }
+        // the left bar, as the board lights it: twelve segments from -44 dB to -1 dB, up at once and down slowly
+        static float held = 0;
+        const float p = std::max(wb_peak(0), wb_peak(1));
+        wb_clear_peaks();
+        held = p > held ? p : held * 0.85f;
+        const float db = held > 0 ? 20 * log10f(held) : -99;
+        const int n = db < -44 ? 0 : std::min(12, 1 + (int)((db + 44) / 43 * 11));
+        if (n != level) { level = n; event("\"v\"," + std::to_string(n)); }
+    }
+};
+Film gFilm;
+
+std::string gData;
+void fetch() {   // what the page would fetch: a sound's bank or sample, when it first plays
+    char name[40];
+    static int ids[256];
+    static std::set<int> asked;
+    for (int i = 0, n = wb_missing_banks(ids); i < n; ++i) {
+        snprintf(name, sizeof name, "/banks/%03d.bin", ids[i]);
+        const auto d = slurp(gData + name);
+        wb_bank_add(ids[i], d.data(), (int)d.size());
+    }
+    for (int i = 0, n = wb_missing_samples(ids, 256); i < n; ++i) {
+        if (!asked.insert(ids[i]).second) continue;
+        snprintf(name, sizeof name, "/samples/%03d.bin", wb_sample_file(ids[i]));
+        const auto d = slurp(gData + name);
+        wb_sample_add(ids[i], d.data(), (int)d.size());
+    }
+}
+
+void block() {
+    float l[kRenderFrames], r[kRenderFrames];
+    fetch();
+    wb_render(l, r, kRenderFrames);
+    if (!gFilm.rolling) return;
+    for (int i = 0; i < kRenderFrames; ++i)
+        for (float x : {l[i], r[i]}) gFilm.sound.push_back((int16_t)lrintf(std::clamp(x, -1.0f, 1.0f) * 32767));
+    gFilm.heard += kRenderFrames;
+    if (gFilm.heard * kFps >= (uint64_t)(gFilm.shot * (long)kSr)) { gFilm.lightsNow(); gFilm.picture(); }
+}
+void run(double seconds) { for (long n = lrint(seconds * kSr / kRenderFrames); n > 0; --n) block(); }
+
+// ---- the hands
+int laneOf(const std::string& key) {
+    if (key.rfind("LANE ", 0) || !isdigit((unsigned char)key[5])) return -1;
+    const int n = atoi(key.c_str() + 5);
+    if (n < 1 || n > kLanes) wrong("lanes go from 1 to " + std::to_string(kLanes));
+    return n - 1;
+}
+Key keyOf(const std::string& name) {
+    for (int k = 0; k < (int)Key::Count; ++k) {
+        const char* n = app::keymap::nameOf((Key)k);
+        if (!n) if (const ViewRow* v = viewOfKey((Key)k)) n = v->name;
+        if (n && name == n) return (Key)k;
+    }
+    wrong("no key is called " + name);
+}
+void key(const std::string& name, bool down) {
+    const int lane = laneOf(name);
+    const int k = lane < 0 ? (int)keyOf(name) : 0;
+    if (lane >= 0) wb_layer(lane, down); else wb_key(k, down);
+    gFilm.event(std::string(lane >= 0 ? "\"p\"," : "\"k\",") + std::to_string(lane >= 0 ? lane : k) + (down ? ",1" : ",0"));
+}
+
+void cells(Cell (&c)[8]) { W->ui->settle(); W->ui->cells(c); }
+int knobOf(const std::string& label) {
+    Cell c[8];
+    cells(c);
+    for (int i = 0; i < 8; ++i) if (label == c[i].label.c_str()) return i;
+    std::string have;
+    for (const Cell& x : c) have += std::string(" ") + x.label.c_str() + ",";
+    wrong("no knob here is called " + label + "; there are" + have);
+}
+std::string says(int knob) { Cell c[8]; cells(c); return c[knob].value.c_str(); }
+void click(int knob, int way) {
+    wb_turn(knob, way);
+    gFilm.event("\"n\"," + std::to_string(knob) + "," + std::to_string(way));
+    run(kClickS);
+}
+void turnTo(int knob, const std::string& want) {   // up to the end of its travel, then down
+    for (int way : {1, -1}) {
+        int still = 0;
+        for (int n = 0; n < kMostClicks; ++n) {
+            const std::string was = says(knob);
+            if (was == want) return;
+            click(knob, way);
+            still = says(knob) == was ? still + 1 : 0;
+            if (still > 12) break;
+        }
+    }
+    wrong("it never says " + want + "; now it says " + says(knob));
+}
+
+void press(const std::string& name) { key(name, true); run(kPressS); key(name, false); run(kAfterPressS); }
+void starter(const std::string& name) {
+    for (int i = 0; i < kStarterCount; ++i) {
+        if (name != kStarters[i].name) continue;
+        press("PROJECTS");
+        turnTo(knobOf("ROW"), "NEW " + std::to_string(i + 1));   // as PROJECTS says its row (ProjectMode)
+        press("OK");
+        return;
+    }
+    wrong("no Starter is called " + name);
+}
+
+void bars(int n) {
+    const Transport& tp = W->tp;
+    if (!tp.playing) wrong("nothing plays, so no bar comes");
+    const int to = (tp.gstep / cap::kStepsPerBar + n) * cap::kStepsPerBar;
+    while (tp.playing && tp.gstep < to) block();
+}
+
+void obey(const std::string& line) {
+    std::istringstream in(line);
+    std::string verb, rest;
+    in >> verb;
+    std::getline(in >> std::ws, rest);
+    if (verb == "title") gFilm.title = rest;
+    else if (verb == "say") {
+        for (size_t a = rest.find('{'), b; a != std::string::npos; a = rest.find('{', b)) {   // a key in the words is a key there is
+            b = rest.find('}', a);
+            if (b == std::string::npos) wrong("a { with no }");
+            if (const std::string name = rest.substr(a + 1, b - a - 1); laneOf(name) < 0) keyOf(name);
+        }
+        gFilm.step(rest);
+    }
+    else if (verb == "roll") gFilm.rolling = true;
+    else if (verb == "cut") gFilm.rolling = false;
+    else if (verb == "press") press(rest);
+    else if (verb == "starter") starter(rest);
+    else if (verb == "hold") { key(rest, true); run(kPressS); }
+    else if (verb == "let") { key(rest, false); run(kAfterPressS); }
+    else if (verb == "wait") run(atof(rest.c_str()));
+    else if (verb == "bars") bars(atoi(rest.c_str()));
+    else if (verb == "on") {
+        const Place p = W->ui->place();
+        const std::string here = p == Place::Count ? "a list" : viewOf(p).name;
+        if (here != rest) wrong("the page is " + here);
+    } else if (verb == "world") {
+        const Ground& ground = W->ui->pattern();
+        const LaneHead& lane = ground.lanes[W->ui->sel()];
+        const worlds::WorldDesc* d = lane.source == SRC_WORLD ? worlds::find(ground.worlds[lane.world].type) : nullptr;
+        if (!d || rest != d->name) wrong(d ? std::string("the lane is played by ") + d->name : "no world plays this lane");
+    } else if (verb == "turn") {
+        const size_t by = rest.rfind(" by "), to = rest.rfind(" to ");
+        if (by == std::string::npos && to == std::string::npos) wrong("turn KNOB by N, or turn KNOB to TEXT");
+        const bool count = by != std::string::npos;
+        const int knob = knobOf(rest.substr(0, count ? by : to));
+        const std::string goal = rest.substr((count ? by : to) + 4);
+        run(kReachS);
+        if (!count) turnTo(knob, goal);
+        else {
+            const int n = atoi(goal.c_str());
+            const std::string was = says(knob);
+            for (int i = 0; i < abs(n); ++i) click(knob, n < 0 ? -1 : 1);
+            if (n && says(knob) == was) wrong("the knob does nothing: it still says " + was);
+        }
+        run(kReachS);
+    } else wrong("no order is called " + verb);
+}
+
+void wav(const std::string& path) {
+    FILE* f = fopen(path.c_str(), "wb");
+    if (!f) { fprintf(stderr, "cannot write %s\n", path.c_str()); exit(1); }
+    const uint32_t bytes = (uint32_t)(gFilm.sound.size() * 2), rate = (uint32_t)kSr;
+    auto u32 = [&](uint32_t v) { fwrite(&v, 4, 1, f); };
+    auto u16 = [&](uint16_t v) { fwrite(&v, 2, 1, f); };
+    fwrite("RIFF", 1, 4, f); u32(36 + bytes); fwrite("WAVEfmt ", 1, 8, f);
+    u32(16); u16(1); u16(2); u32(rate); u32(rate * 4); u16(4); u16(16);
+    fwrite("data", 1, 4, f); u32(bytes);
+    fwrite(gFilm.sound.data(), 2, gFilm.sound.size(), f);
+    fclose(f);
+}
+}  // namespace
+
+int main(int argc, char** argv) {
+    if (argc != 3 && argc != 5) { fprintf(stderr, "usage: film <data> <script> [<out.wav> <out.json> > frames.rgb]\n"); return 2; }
+    gData = argv[1];
+    if (argc == 5) gFilm.frames = stdout;
+    wb_init();
+    const auto prs = slurp(gData + "/prs.bin");
+    for (size_t o = 0; o < prs.size();) {
+        const size_t len = prs[o++];
+        const std::string name((const char*)&prs[o], len);
+        o += len;
+        const int size = prs[o] | prs[o + 1] << 8;
+        o += 2;
+        wb_preset_add(name.c_str(), &prs[o], size);
+        o += (size_t)size;
+    }
+    wb_presets_ready();
+    auto index = slurp(gData + "/banks/index.bin");
+    wb_banks_index(index.data(), (int)index.size());
+    index = slurp(gData + "/samples/index.bin");
+    wb_samples_index(index.data(), (int)index.size());
+    run(0.5);
+
+    std::ifstream script(argv[2]);
+    if (!script) { fprintf(stderr, "no script %s\n", argv[2]); return 2; }
+    while (std::getline(script, gLine)) {
+        ++gLineNo;
+        const std::string line = gLine.substr(0, gLine.find('#'));
+        if (line.find_first_not_of(" \t\r") != std::string::npos) obey(line.substr(0, line.find_last_not_of(" \t\r") + 1));
+    }
+    if (argc == 5) {
+        wav(argv[3]);
+        std::ofstream out(argv[4]);
+        out << "{\"title\":" << quoted(gFilm.title) << ",\"fps\":" << kFps << ",\"seconds\":" << gFilm.now() << ",\n\"steps\":[" << gFilm.steps << "],\n\"events\":[" << gFilm.events << "]}\n";
+    }
+    fprintf(stderr, "%s: %.1f s, %ld pictures\n", argv[2], gFilm.now(), gFilm.shot);
+    return 0;
+}

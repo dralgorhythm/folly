@@ -297,7 +297,8 @@ add_test(NAME text_fit COMMAND text_fit_test)
 add_executable(first_time_test app/test_first_time.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(first_time_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(first_time_test)
-target_compile_definitions(first_time_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_MANUAL="${CMAKE_CURRENT_SOURCE_DIR}/../web/manual/manual.md")
+target_compile_definitions(first_time_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_MANUAL="${CMAKE_CURRENT_SOURCE_DIR}/../web/manual/manual.md"
+    DBOY_MANUAL_OWED="${CMAKE_CURRENT_SOURCE_DIR}/../web/manual/owed.txt")
 target_compile_options(first_time_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME first_time COMMAND first_time_test)
 
@@ -755,6 +756,17 @@ target_include_directories(listens_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../f
 target_compile_options(listens_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(listens_test PRIVATE fw_dsp)
 add_test(NAME listens COMMAND listens_test)
+
+# The filming tool for the site's lessons and demos (web/film/film.cpp): the browser's instrument (web/src/web_api.cpp) built for this computer. The test
+# plays every script in web/film and films nothing, so a change that breaks a lesson fails here and not on the site.
+include(${CMAKE_CURRENT_SOURCE_DIR}/../web/backdrops.cmake)
+add_executable(film_lessons ../web/film/film.cpp ${_render_srcs} ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/SongExport.cpp ../firmware/src/audio/WaveBanks.cpp)
+target_include_directories(film_lessons PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../web/film/host ${CMAKE_CURRENT_SOURCE_DIR}/../web/src ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/app ${CMAKE_CURRENT_BINARY_DIR}/gen)
+target_link_libraries(film_lessons PRIVATE fw_dsp)
+target_compile_definitions(film_lessons PRIVATE DBOY_ALL_PHRASES=1)
+target_compile_options(film_lessons PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME films COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/../web/tools/film.py --check --tool $<TARGET_FILE:film_lessons>)
 
 # The tests' own files at -O1: they are most of a build and little of a run. The firmware they judge stays at -O3, and so
 # does the check that carries the maths it measures in its own file
