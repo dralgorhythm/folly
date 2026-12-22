@@ -108,7 +108,6 @@ static void showStack(const BindCtx&, int v, Cell& c) { static const char* const
 static void showSpread(const BindCtx&, int v, Cell& c) { static const char* const k[] = {"CLOSE", "OPEN", "WIDE"}; c.value.add(k[v]); }
 static void showRate(const BindCtx&, int v, Cell& c) { c.value.num(v).add(v == 1 ? " BAR" : " BARS"); }
 static void showLength(const BindCtx&, int v, Cell& c) { c.value.num(v).add(v == 1 ? " CHORD" : " CHORDS"); }
-static void showAdvance(const BindCtx&, int v, Cell& c) { c.value.add(v == ADV_WORLD ? "WORLD" : "BAR"); }
 static void showRecStop(const BindCtx&, int v, Cell& c) { if (v == 0) c.value.add("OFF"); else c.value.fixed(kRecStops[v], 1).add(" s"); }
 
 // ---- what a cell says besides its value
@@ -186,7 +185,6 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::ProgRate, "RATE", REF(U8, x.g.prog.rate), lim::kChordRate.lo, lim::kChordRate.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showRate, dimRate},
     {BD::ProgLength, "LENGTH", REF(U8, x.g.prog.length), 1, cap::kChordSlots, BF_PLACE, 0.0f, 0, 1, nullptr, showLength},
     {BD::ProgWander, "WANDER", REF(U8, x.g.prog.wander), lim::kWander.lo, lim::kWander.hi, BF_FINE | BF_PCT, 100.0f},
-    {BD::ProgAdvance, "ADVANCE", REF(U8, x.g.prog.advance), 0, kAdvances - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showAdvance},
     // HOME: the selected lane's COLOUR filter, LEVEL's neighbour: left closes a low pass, right a high pass, the middle is open
     {BD::LaneFilter, "FILTER", REF(I16, x.pj.sounds[x.lane].colour[engines::colour::FILTER]), -1000, 1000, BF_FINE, 2000.0f, -1000, 20, nullptr, showFilter},
 };

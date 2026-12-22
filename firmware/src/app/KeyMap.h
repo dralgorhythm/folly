@@ -89,6 +89,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Ok, How::Shift, Where::Shaping, "save the lane's sound as a preset", true, "SAVE"},
     {Key::Ok, How::Tap, Where::Step, "the step under the cursor on or off", true},
     {Key::Ok, How::Tap, Where::Harmony, "BORROW the slot's chord from the parallel scale, or put it back in key", true},
+    {Key::Ok, How::Shift, Where::Harmony, "TURNAROUND on or off: the last bar of a held FILL plays the V, and the bar line it drops on the I", true, "TURNAROUND"},
     {Key::Ok, How::Tap, Where::Source, "a phrase from a MIDI file with chords: they become the Ground's chords (any other: as anywhere)", true},
     {Key::Ok, How::Tap, Where::Lists, "pick the row", true},
     {Key::Ok, How::Shift, Where::Projects, "save the song on the row (NEW or a factory song: into the first empty slot)", true, "SAVE"},
@@ -143,6 +144,22 @@ inline constexpr Gesture kGestures[] = {
 };
 inline constexpr int kGestureCount = (int)(sizeof(kGestures) / sizeof(kGestures[0]));
 
+// What the device itself reads: the rows with a `brief`, without the sentences (they are for the manual and the tests, and would be 4 KB of flash).
+struct Brief { Key key; How how; Where where; const char* brief; };
+constexpr int briefCount() {
+    int n = 0;
+    for (const Gesture& g : kGestures) n += g.brief != nullptr;
+    return n;
+}
+struct Briefs { Brief row[briefCount()]; };
+constexpr Briefs briefs() {
+    Briefs b{};
+    int n = 0;
+    for (const Gesture& g : kGestures) if (g.brief) b.row[n++] = {g.key, g.how, g.where, g.brief};
+    return b;
+}
+inline constexpr Briefs kBriefs = briefs();
+
 // What a key that opens no page is called on the panel map (SHIFT held), at most 10 characters; a page key shows its page's name (Views.h kViews).
 constexpr const char* nameOf(Key k) {
     switch (k) {
@@ -156,15 +173,15 @@ constexpr const char* nameOf(Key k) {
 }
 
 inline const char* nameOn(Key k, Where here) {   // the same, as that page has it
-    for (const Gesture& g : kGestures) if (g.key == k && g.how == How::Tap && g.where == here && g.brief) return g.brief;
+    for (const Brief& g : kBriefs.row) if (g.key == k && g.how == How::Tap && g.where == here) return g.brief;
     return nameOf(k);
 }
 
 // The SHIFT + key row for a page: one for that page first, else one for anywhere; null when SHIFT + the key does nothing there
-inline const Gesture* shiftRow(Key k, Where here) {
-    const Gesture* any = nullptr;
-    for (const Gesture& g : kGestures) {
-        if (g.key != k || g.how != How::Shift || !g.brief) continue;
+inline const Brief* shiftRow(Key k, Where here) {
+    const Brief* any = nullptr;
+    for (const Brief& g : kBriefs.row) {
+        if (g.key != k || g.how != How::Shift) continue;
         if (g.where == here) return &g;
         if (g.where == Where::Any) any = &g;
     }
