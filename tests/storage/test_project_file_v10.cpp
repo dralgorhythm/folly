@@ -244,6 +244,33 @@ static void testOldColour() {
     ok(!memcmp(&a, &b, sizeof a), "... with DRIVE's cut in the trim, and BITS and its locks at the same depth");
 }
 
+// REVERB's DECAY ended at 12 s before its last stops reached 30 s: a song from before keeps the tail it was saved with, wherever DECAY is set.
+static void testOldTails() {
+    const auto& decay = app::fxDef(app::FX_REVERB, 1);
+    for (int v = 0; v < 127; ++v) {
+        const double was = 0.2 * pow(60.0, v / 127.0), is = app::fxReal(decay, app::decayFromOld((int16_t)v));
+        ok(fabs(is / was - 1.0) < 0.06, "every old DECAY has a stop within 6% of its tail");
+    }
+    ok(app::decayFromOld(127) == 127 && app::fxReal(decay, 126) > 29.9, "FREEZE stays FREEZE, and the stop under it is 30 s");
+    makeTypical(a);
+    a.fx.reverb[1] = 126;
+    const int key = lockKeyOf({core::unit::FxReverb, 1}, a.sounds[2].engine);
+    ok(key >= 0 && app::setLock(a.grounds[0], app::stepPos(2, 0), (uint8_t)key, 122), "a DECAY lock on lane 3");
+    app::rowSlotInsert(a, 0, 0);
+    app::SongMove m{};
+    m.kind = app::MoveKind::Fx; m.unit = core::unit::FxReverb; m.index = 1; m.value = 120;
+    a.moves.v[a.moves.n++] = m;
+    sanitize(a, registryParams);
+    ok(a.moves.n == 1, "and one in the song");
+    std::vector<uint8_t> f = save(a);
+    ok(load(f, b) && !memcmp(&a, &b, sizeof a), "a file written now is not converted");
+    soundsMade(f, 3);
+    ok(load(f, b), "the older file loads");
+    a.fx.reverb[1] = 117; a.moves.v[0].value = 115;
+    app::setLock(a.grounds[0], app::stepPos(2, 0), (uint8_t)key, 115);
+    ok(!memcmp(&a, &b, sizeof a), "... with its knob, its lock and its move at the tails they were");
+}
+
 // X10: DELAY and REVERB store MODEL and CHARACTER after their eight knobs. A file from before (8 columns) loads them as the defaults, and a
 // picked model round-trips
 static void testFxModels() {
@@ -1196,6 +1223,7 @@ int main() {
     testFxLocks();
     testOldColour();
     testOldKeys();
+    testOldTails();
     testFxModels();
     testDamage();
     testRegistryFits();
