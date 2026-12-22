@@ -16,11 +16,13 @@ constexpr int kPartBars = 8;                      // a part of the arc, before i
 constexpr int kPartsLo = 7, kPartsHi = 14;        // count-ok: parts of a Round, each a slot of the row
 static_assert(kPartsHi <= cap::kRowSlots, "a Round fits the row");
 
+constexpr int kHalves = 2;                         // a part changes its lanes once, half way
+
 enum class Part : uint8_t { Open, Build, Peak, Break, End };
 
 struct Shape {
     uint8_t busy;        // which Ground it wants: 0 the sparsest, kBusiest the busiest
-    uint8_t lanes[2];    // how many of the Ground's lanes sound in its first and its second half, percent
+    uint8_t lanes[kHalves];    // how many of the Ground's lanes sound in its first and its second half, percent
     uint8_t hits;        // how full it may get: hits a bar, as a percent of the song's fullest Ground (a lane past it stays out)
     uint8_t card;        // the chance it has a card, percent
 };
@@ -234,7 +236,7 @@ class Dealer {
         return silences(c);
     }
     // A card for this part, or none. A Move takes the whole part, a Dare its second half. A card that mutes never spans a line where lanes come and go.
-    void card(Part p, int slot, int g, const Lay& y, const uint32_t in[2], uint32_t half, uint32_t steps) {
+    void card(Part p, int slot, int g, const Lay& y, const uint32_t in[kHalves], uint32_t half, uint32_t steps) {
         for (int i = 0; i < nCards_; ++i) {
             const CardDef* d = cardById(cards_[i]);
             const bool whole = d->suit == CardSuit::Move && slot && !silences(*d);
@@ -275,7 +277,7 @@ class Dealer {
         if (lift_ >= 0) { event(s, 0, core::LandKind::CardLift, lift_, 0); lift_ = -1; }
         if (fill_) { event(s, 0, core::LandKind::Fill, FH_NONE, 0); fill_ = false; }
         for (uint8_t& j : jitter_) j = (uint8_t)d_.below(14);   // count-ok: a little over a group's step, so two groups can swap: no two breaks are the same
-        uint32_t in[2];   // (a build goes on from what the break or the opening on its own Ground left sounding)
+        uint32_t in[kHalves];   // (a build goes on from what the break or the opening on its own Ground left sounding)
         in[0] = lanes(p, gr, y, shape.lanes[0], p == Part::Build && g == before ? ~muted_ : 0);
         in[1] = lanes(p, gr, y, shape.lanes[1], shape.lanes[1] > shape.lanes[0] ? in[0] : 0);
         mutes(s, 0, y, in[0]);
