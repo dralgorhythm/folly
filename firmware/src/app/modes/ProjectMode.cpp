@@ -118,7 +118,7 @@ bool ProjectMode::key(Key k) {
             p_.dirty();
             return true;
         case Key::Clear:
-            if (p_.ps.shift) return false;   // (SHIFT + CLEAR is the undo: the same everywhere)
+            if (p_.ps.shift) return false;   // (SHIFT + CLEAR says where UNDO is: the same everywhere)
             if (!info() && !exportRow()) p_.deleteSlot();
             return true;
         default: return false;

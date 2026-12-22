@@ -18,7 +18,7 @@
 #include "app/Slicer.h"
 #include "app/ToastCenter.h"
 #include "app/Transport.h"
-#include "app/UndoStack.h"
+#include "app/Undo.h"
 
 // The panel's boundary: the context a mode controller (app/modes/) is built over, in place of a friend `Ui&` reaching into Ui's private internals (GitHub
 // issue #33). It owns the shared mutable PanelState, holds the Project, the Transport, the sample library, the already-extracted collaborators (the
@@ -36,7 +36,7 @@ class Panel {
     Panel(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : pj_(pj), tp_(tp), lib_(lib),
           clock_(sv), random_(sv), preview_(sv), recorder_(sv), card_(sv), status_(sv), engine_(sv),
-          browser_(lib, sv, sv), cardSlots_(sv), recSess_(sv, sv), exportSess_(sv) {}
+          browser_(lib, sv, sv), cardSlots_(sv), recSess_(sv, sv), exportSess_(sv), undo_(pj, tp) {}
     virtual ~Panel() {}
 
     // ---- the shared mutable UI state (cursor, sel, page, shift, the lock, the held key)
@@ -63,12 +63,11 @@ class Panel {
     CardSlots cardSlots_;       // the card's slots as last read (the PROJECT screen draws from it)
     RecordSession recSess_;     // the REC screen: settings, the take, the meter
     ExportSession exportSess_;  // EXPORT on PROJECT: song, kind, the render running
-    UndoStack undo_;
+    Undo undo_;                 // what each press and turn changed, and what the panel keeps beside the project (undo_.beside)
     ToastCenter toasts_;
 
    public:
     // ---- the rest of the shared panel state (not nav/edit, but read and written across the shell and more than one mode)
-    int16_t loaded_[kSounds] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};   // the preset each sound last loaded in BROWSE (the list's tags)
     int slot_ = 0;                     // the card slot the load/save/delete act on (PROJECTS); below 0: one of the firmware's own (kDemoRow, kNewRow)
     bool autoDegrade_ = true;          // the CPU governor is on (MIXER; the engine reads it)
     int previewPending_ = -1;          // a synth preset about to audition (BROWSE), after the knob settles
@@ -97,7 +96,7 @@ class Panel {
     bool pageExists(int page) const;
     int trackerRows() const;           // the longest lane on show
     bool laneHasContent(int ln) const; // a rhythm or a tapped step, on the Ground on show
-    void switchEngine(int ln, bool sampler);   // lane ln's sound to CATHODE or the sampler, at its defaults (one undo; its engine locks go)
+    void switchEngine(int ln, bool sampler);   // lane ln's sound to CATHODE or the sampler, at its defaults (its engine locks go)
     // Lane ln (the Ground on show) plays phrase `ph` from its next bar line: kept in the project's table (keepPhrase), LENGTH the phrase's (up to
     // LENGTH's top), ROTATE inside it. False: the table is full of phrases lanes play (nothing changes). Holds the audio: the sequencer reads both.
     bool takePhrase(int ln, const Phrase& ph);
@@ -141,13 +140,12 @@ class Panel {
     void pickTurn(const Pick& p, int dir);
     void pickFolderTurn(const Pick& p, int dir);
     void pickPut(const Pick& p, int sample);
-    void setLaneSample(int lane, int sample, bool run);   // `run`: a run of turns is one undo
+    void setLaneSample(int lane, int sample);
 
     const SliceMap* shownSlices() const;   // the slices of the sample on screen (nullptr: none)
     SliceMap* shownSlices() { return const_cast<SliceMap*>(static_cast<const Panel*>(this)->shownSlices()); }   // the one place the cast lives (SoundMode edits them)
     // The loop of the sample on screen, as it plays now. `lap`: one time round. `xfade`: the XFADE shown (a step can lock it). `sample`: the one shown.
     bool shownLoop(uint32_t& start, uint32_t& end, double& fade, double& lap, int xfade, int sample) const;
-    void rememberSlices(const SliceMap& m, bool fresh);
 
     // ---- the panel's own small helpers a mode leans on
     // A toast (and a redraw): an entry of the toast table (app/Toasts.h), its numbers `a`, `b` and its `name`
@@ -156,7 +154,7 @@ class Panel {
     void say(Toast t, const char* name, int a = 0) { say(ToastMsg{t, a, 0, name}); }
     Toast cardFailure() { const Toast why = card_.cardProblem(); return why != Toast::None ? why : Toast::CardWriteFailed; }   // why a card write failed
     void dirty() { ++rev_; }
-    void syncLoaded() { for (int i = 0; i < kSounds; ++i) loaded_[i] = pj_.sounds[i].preset; }   // the BROWSE list's tags
+    void syncLoaded() { for (int i = 0; i < kSounds; ++i) undo_.beside.loaded[i] = pj_.sounds[i].preset; }   // the BROWSE list's tags
 
     Project& project() { return pj_; }
     const Project& project() const { return pj_; }
@@ -175,7 +173,7 @@ class Panel {
     CardSlots& cardSlots() { return cardSlots_; }
     RecordSession& recSession() { return recSess_; }
     ExportSession& exportSession() { return exportSess_; }
-    UndoStack& undoStack() { return undo_; }
+    Undo& undoing() { return undo_; }
     // The song without the cards on the table and what TEMP holds (app/Performers.h): the project itself, or the card's draft
     const Project& clean() {
         if (!tp_.playing && !performing(tp_)) return pj_;

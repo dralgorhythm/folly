@@ -58,7 +58,7 @@ prism_osc2 792b021b5c6db5ea
 prism_osc_play 534ad694648cbe70
 prism_voice 9f746aadd3d56d6a
 project 4a6f1b48eb466025
-project-asks 650be83339f73f9f
+project-asks 71f67f49dfccdf27
 project-export 90201edebef2e877
 project-factory efadd5f57657c21e
 project-info faed2b74c2a59599
@@ -67,8 +67,8 @@ project-unsaved 7091fe62b419478b
 rec b42ecf82039458b7
 save-new f247b1cdc274f098
 save-replace 2cb5f208da093a49
-shift_map 35ce600f6923d2eb
-shift_map_step ed383cb096c26fca
+shift_map efced71264a12965
+shift_map_step 26bb43d067d64220
 shift_turn 6418d6ebb9e15f44
 slice 84ea2430877eefde
 slice_edit ec05e30f1d16eb65

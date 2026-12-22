@@ -101,6 +101,9 @@ bool RowMode::key(Key k) {
         case Key::Clear:
             if (!n) return true;
             {
+                Str<24> what;
+                what.add("SLOT ").num(at + 1).add(" REMOVED");
+                p_.undoing().name(what.c_str(), true);   // (the song is the whole project's: UNDO brings the slot and its changes back)
                 const AudioHold hold(p_.engine());
                 rowSlotRemove(pj, at);
             }
