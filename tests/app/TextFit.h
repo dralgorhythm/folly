@@ -103,10 +103,12 @@ struct TextFit {
             pos += c.size;
             const Box b{c.x, c.y, c.x + c.w, c.y + c.h, c.op == Op::Fill || c.op == Op::Stroke ? c.radius : 0}, in = meet(b, clip);
             constexpr int kHides = 110;   // of 255: less than this is a tint
+            constexpr int kLight = 30;    // a band of light that goes over the page is at most this deep
             const int16_t* p = reinterpret_cast<const int16_t*>(Canvas::payloadOf(c));
             switch (c.op) {
                 case Op::Clip: clip = b; break;
                 case Op::Fill:
+                    if (c.alpha < 255 && ((c.w == kWidth && c.h <= kLight) || (c.h == kHeight && c.w <= kLight))) break;   // a light that goes over the page (gfx/Moments.h): it is gone in a moment
                     if (c.alpha >= kHides) {
                         rub(in, c.w <= 4 || c.h <= 4, over, "fill");
                         boxes.erase(std::remove_if(boxes.begin(), boxes.end(), [&](const Box& o) {   // a box mostly under it holds nothing now

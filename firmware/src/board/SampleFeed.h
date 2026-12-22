@@ -18,6 +18,7 @@ void keepLanesSounding();
 // A song waits to land on its bar line (nullptr: none does): its first Ground's samples are read beside those of what plays.
 void songWaits(const app::Project* pj);
 bool songReady();   // they are in memory, or will not be (no room beside what plays)
+bool songLost();    // the card is out, and one of them is not in memory
 void feedNewSong();   // another project is in: nothing known about the last one's samples holds
 
 void loadNeededWaves();
