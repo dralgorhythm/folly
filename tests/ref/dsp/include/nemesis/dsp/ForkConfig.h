@@ -6,7 +6,7 @@
 // FIREFORK: switches for the Drumboy firmware. Every default equals upstream behaviour, so the default build stays bit-identical
 // (bench/render_ref_* proves it).
 //
-// Compile-time (set by the build, docs/DSP_REVIEW.md):
+// Compile-time (set by the build):
 //   NEMESIS_FORK_EXACT   optimizations that are bit-identical to the same build without them (proven by bench/render_cov +
 //                       cov_diff --exact in double and float). Hot-path code, so no run-time branch.
 //   NEMESIS_FORK_APPROX  optimizations that change the output by about 1 ulp .. 1e-8 (dropped near-zero FIR taps, reciprocal

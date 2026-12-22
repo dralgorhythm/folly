@@ -168,7 +168,7 @@ bool ProjectMode::key(Key k) {
             return true;
         }
         case Key::Ok:
-            if (info()) { p_.say(Toast::NothingToPick); return true; }
+            if (info()) { p_.playShow(); return true; }
             if (exportRow()) { p_.exportSong(); return true; }
             if (p_.ps.shift) p_.saveSlot(); else p_.loadSlot();
             p_.dirty();

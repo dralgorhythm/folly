@@ -9,10 +9,9 @@ description: Nemesis's performance budgets, memory topology, and cost model for 
 
 The budgets and invariants that keep audio glitch-free on real silicon, and the rule
 that every perf change carries a measured number. Canonical docs:
-`docs/HARDWARE_AUDIT.md` (silicon ground truth, contract, profiling playbook, backlog),
-`docs/OPTIMIZATION_PLAN.md` (the plan + ground rules), `docs/CATHODE_COST.md` (where a
-voice spends its time), `docs/DSP_REVIEW.md` (ITCM/DTCM placement), `docs/FX_ANALYSIS.md`
-(FX memory/flash). This skill is the decision frame; those docs hold the measured truth.
+`docs/HARDWARE_AUDIT.md` (silicon ground truth, contract, profiling playbook, backlog) and
+`docs/LEDGER.md` (what each kernel costs and each region holds, checked by CI). This skill is
+the decision frame; those hold the measured truth.
 
 ## The hardware you're budgeting for
 
@@ -22,14 +21,13 @@ decision-relevant subset:
 | Region | Size | Reach / cost | Use it for |
 |---|---|---|---|
 | ITCM | 64 KB (default TCM_AXI_SHARED split) | CPU + MDMA only; 0 WS | *code* that misses the 32 KB I-cache in a full mix (note starts, mode changes), picked by `tools/gen_itcm.py` within its budget. A hot loop gains nothing here (K0, K3B, K6C). Pick again after an engine lands or leaves |
-| DTCM | 128 KB | CPU + MDMA only; 0 WS; no D-cache | hot small *data*: FIR pools, PD sine table, voice state, the LCD strip (960×20 = 38.4 KB). **Never a DMA1/2/SDMMC2 target** |
-| AXI SRAM | 320 KB | cached; DMA1/2 + SDMMC2 IDMA reach it | `.data/.bss`, **the stack** (DTCM move staged as `DBOY_STACK_DTCM`, #68), I2S DMA block (MPU non-cacheable), FxSection (~65 KB), `frameArena` (`gfx::kFrameArenaBytes` 48 KB; busiest frame 33.5 KB, held by the screen tests). ~69% used (2026-12-21) |
+| DTCM | 128 KB | CPU + MDMA only; 0 WS; no D-cache | hot small *data*: FIR pools, PD sine table, voice state, **the stack**, the LCD strip (960×20 = 38.4 KB). **Never a DMA1/2/SDMMC2 target** |
+| AXI SRAM | 320 KB | cached; DMA1/2 + SDMMC2 IDMA reach it | `.data/.bss`, I2S DMA block (MPU non-cacheable), FxSection (~65 KB), `frameArena` (`gfx::kFrameArenaBytes` 48 KB; busiest frame 33.5 KB, held by the screen tests). ~69% used (2026-12-21) |
 | SRAM1/2 (D2), SRAM4 (D3) | 16+16 KB, 16 KB | SRAM4 is the only RAM BDMA reaches; both MPU non-cacheable | the debug mailbox (19.8 KB, `.RAM_D2`, clocked and cleared by `debugHookEarly`); I2C scratch in `.RAM_D3` |
 | SDRAM (FMC, 120 MHz SDCLK) | 16 MB | MPU Normal, non-shareable, **WBWA**; ~110-120 CPU cycles per 32 B line fill (UNVERIFIED) | engine heap + sample pool. Bandwidth is plentiful; **line-fill stalls inside the render ISR** are the cost |
 | Flash | 896 KB app | 3 WS @ 275 MHz, I-cached | cold code (usage: CI's ARM job; floor 64 KB in LEDGER). Global -O3 overflows the ITCM list |
 
-- **Clock:** 550 MHz needs VOS0 + the CPUFREQ_BOOST option bit (which disables TCM ECC);
-  Boot reports the option bits in the mailbox (#78) but nothing falls back if boost is clear. Without boost the spec ceiling is 520 MHz (−5.5% budget).
+- **Clock:** 520 MHz (`DBOY_CPU_520`). 550 needs the CPUFREQ_BOOST option bit, which is clear on the board we have.
 - **Display:** 540×960 Novatek-class panel (likely *not* a true NT35510, whose GRAM caps at
   480×864) bit-banged on GPIOB/GPIOD, **no TE line**. ~65 ns ≈ 36 cycles per pixel best case;
   DMA/timer offload buys CPU, not speed (PD4/WR has no timer AF). Details in `viewport-redesign`.
@@ -87,31 +85,22 @@ Code the audio ISR runs (engines, worlds, COLOUR, effects, the sequencer's step,
 
 ## The cost model — measure, don't guess
 
-- **A change with no number does not merge.** Record cycles/sample (DWT counter) for
-  the benchmark patches, before and after.
-- Host benches (`bench/engine_cost.cpp`, `tests/cost/`) give **relative** costs on Apple
-  Silicon / double / `-O2`. The M7 has no NEON, a smaller cache, different float — so
-  **absolute numbers differ and the ranking can shift**. Re-run on the board with the
-  DWT counter before committing to a cut.
-- Know the hot spots before optimizing: per `docs/CATHODE_COST.md`, the PD oscillator's
-  **decimating FIR** is the single most expensive function (~15% of a plain voice), then
-  the generator; with a heavy filter the **non-linear filter cores** dominate. Modulation
-  costs ~8–11% *even when nothing is routed* — a prime target.
+- **A change with no number does not merge.** Record the kernel's QEMU row before and
+  after, and the board's load (DWT) when the claim is about the board.
+- Host timings (`bench/engine_cost.cpp`) are relative at best: the M7 has no NEON and a smaller
+  cache, so the ranking can shift. Compare `docs/LEDGER.md` Kernels rows (`tools/arm_check.py`),
+  then the board. Emulator gains shrink there: 12% counted was 5% measured (W1), and W5's gave nothing.
+- Know the hot spots first: the Kernels rows rank kernels, `tools/board_profile.py` (probe) functions.
 
 ## Levers (roughly in order)
 
 0. **Configuration before algorithms** — the audit backlog (`docs/HARDWARE_AUDIT.md` § Audit
-   backlog, with status). Landed: FPDSCR FZ|DN (#79), boost/TCM option bytes reported (#78), MPU
-   region-0 (#80). Staged, awaiting a board A/B (`docs/BOARD_TESTING.md`): stack → DTCM, NVIC
-   audio alone, SD 24 MHz, codec MCLK-first. Unmeasured on the board: CPU headroom with the lean
-   voice, so take a DWT baseline before any cut.
+   backlog, with status). What waits for a board A/B is staged (`docs/BOARD_TESTING.md`).
 1. **Placement** — tables and state to DTCM; code that misses the I-cache to ITCM (`tools/gen_itcm.py`).
-2. **Keep SDRAM out of the per-sample loop** — stage each sampler voice's next-block span into
-   DTCM at block start (MDMA only if the copy profiles hot); split engine heap and sample pool
-   across SDRAM bank quadrants.
+2. **Keep SDRAM out of the per-sample loop.** (Staging sample spans in DTCM and splitting the banks were
+   looked at and not built: the backlog's status says why.)
 3. **Don't compute what isn't routed** — gate the modulation path.
-4. **Build-time subset** — compile only needed filter cores (`DBOY_FILTER_MODELS=…`).
-5. **Precision / math** — single precision or fast-math where goldens allow (deliberate,
+4. **Precision / math** — single precision or fast-math where goldens allow (deliberate,
    measured, toleranced). `Wide` stays `double` on purpose (phase/pitch); audit *per-sample*
    F64 with objdump, never `-Werror=double-promotion`. Optimisation level is per function/file
    (flash ceiling), never global.
@@ -121,9 +110,9 @@ LCD DMA, faster I2C (codec caps I2C3 at 400 kHz), a framebuffer, SDRAM write-thr
 
 ## Feedback loop
 
-1. Pick the hot spot from `docs/CATHODE_COST.md` or a board profile (don't guess); the
+1. Pick the hot spot from the Kernels rows or a board profile (don't guess); the
    measurement recipes are the playbook in `docs/HARDWARE_AUDIT.md`.
-2. Record the baseline (host cycles/sample; board DWT if it's a real cut).
+2. Record the baseline (`tools/arm_check.py`; board DWT if it's a real cut).
 3. Make one lever change.
 4. Re-measure + run goldens. Faster *and* bits unchanged (or deliberately regenerated)?
    Keep it, note the number in the PR. Else revert and pick another lever.

@@ -201,6 +201,7 @@ class Panel {
     virtual void saveSlot() = 0;
     virtual void deleteSlot() = 0;
     virtual void exportSong() = 0;
+    virtual void playShow() = 0;            // the demo plays by itself until a key is touched (Ui::startShow); asks first
     virtual void playHand(int slot) = 0;    // the hand's card on `slot`: it lands, or lifts when it is down (on the bar; SHIFT now)
     virtual void openSaveMode() = 0;        // SAVE PRESET (SHIFT + OK on BROWSE or a sound page)
     virtual int browseCat() const = 0;      // the BROWSE category (SAVE borrows it for a new preset)

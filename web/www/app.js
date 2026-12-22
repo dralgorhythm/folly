@@ -13,6 +13,7 @@ import { createVerdicts } from "./app-verdicts.js";
 import { createPanel } from "./app-panel.js";
 import { createBench, pianoLights } from "./app-bench.js";
 
+let audioOn = "audio off";   // what the strip says of the sound once the engine is up
 const setMaster = () => engine.send({ cmd: "master", v: +$("#master").value });
 
 // ---- the parts
@@ -24,18 +25,21 @@ const engine = createEngine({
     loaded: (m) => bench.onLoaded(m),
     stats: (m) => panel.stats(m),
     frame: (m) => panel.frame(m),
-    error: (m) => { console.error(m.msg); toast("engine error: " + m.msg.split("\n")[0], 6000); },
+    loading: (m) => panel.loading(m),
+    error: (m) => { console.error(m.msg); if (!engine.ready) { panel.failed("Folly did not load. Reload the page to try again, or use a current Chrome, Edge, Firefox or Safari."); $("#audioState").textContent = "did not load"; return; } toast("engine error: " + m.msg.split("\n")[0], 6000); },
   },
 });
 const audio = createAudio({
   engine,
   onStart(ctx) {
-    $("#audioState").textContent = "audio on · " + ctx.sampleRate + " Hz";
+    audioOn = "audio on · " + ctx.sampleRate + " Hz";
+    if (engine.ready) $("#audioState").textContent = audioOn;
     document.querySelector(".dot").classList.add("live");
     $("#start").style.display = "none";
     setMaster();
   },
   onUnderruns: (n) => { $("#audioState").textContent = "audio on · underruns " + n; },
+  onFail: (e) => toast("The sound did not start: " + e.message + ". Press again.", 6000),
 });
 const panel = createPanel({ engine, startAudio: () => audio.start() });
 const player = createPlayer({ engine, audio, target: { category: () => library.current()?.cat, id: () => library.selId }, lights: pianoLights });
@@ -46,24 +50,30 @@ const bench = createBench({ engine, player, library, verdicts, setMaster });
 // the engine says it is up, with its presets
 function onReady(m) {
   library.setList(m.list);
+  audio.ignoreUnderruns();   // (what ran dry while it loaded)
+  $("#audioState").textContent = audioOn;
+  panel.ready();
   if (BENCH) library.buildList();
   if (!BENCH) { setMaster(); return; }
   bench.onReady(m);
 }
 
 // ---- the page
-function noEngineNote() {   // no shared memory: nothing can run, and the visitor should hear why, not meet a dead panel
+function noEngineNote() {   // nothing can run here, and the visitor should hear why, not meet a dead panel
   if ($("#noEngine")) return;
   const m = document.createElement("div");
   m.id = "noEngine";
   m.className = "wide-note";
   m.style.display = "block";
-  m.textContent = isSecureContext ? "Folly cannot run on this server: it does not send the two headers the sound engine needs. The start page still works."
+  m.textContent = crossOriginIsolated ? "This browser lacks what Folly's sound engine needs. A current Chrome, Edge, Firefox or Safari runs it."
+    : isSecureContext ? "Folly cannot run on this server: it does not send the two headers the sound engine needs. The start page still works."
     : "Folly needs an https address to run. The start page still works.";
   document.querySelector("main").before(m);
 }
 function wire() {
   panel.buildKeys();
+  $("#audioState").textContent = "loading";
+  plateNote("Loading");
   $("#start").onclick = () => audio.start();
   $("#master").oninput = (e) => engine.send({ cmd: "master", v: +e.target.value });
   setInterval(panel.tick, 80);
@@ -81,4 +91,4 @@ window.Nemesis = {
 };
 
 wire();
-if (!engine.start()) noEngineNote();
+if (!engine.start()) { noEngineNote(); panel.failed(""); $("#audioState").textContent = "no sound here"; $("#start").style.display = "none"; }

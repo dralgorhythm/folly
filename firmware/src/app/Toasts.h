@@ -33,6 +33,8 @@
     X(WaitingSync, "WAITING FOR SYNC")                      \
     X(StayingOn, "STAYING ON GROUND #")                      \
     X(PatternNext, "GROUND # AFTER #")                        \
+    X(ShowOn, "DEMO: ANY KEY ENDS")                  \
+    X(ShowOver, "@ IS BACK")                               \
     X(EndOfSong, "END OF SONG")                             \
     X(RowFull, "SONG IS FULL")                            \
     X(SlotAdded, "SLOT # ADDED")                            \
@@ -280,6 +282,7 @@
 // comes up, so it stays until the next press or turn, and it may name the key that gets past it: at most ten words and 48 characters. A key is
 // named by what is printed on it (app/KeyMap.h kCaps). A row belongs here only if it stays true until the player does something.
 #define FOLLY_ERRORS(X) \
+    X(ShowAgain, GLYPH_OK " AGAIN PLAYS THE DEMO") \
     X(AgainReplaces, GLYPH_SHIFT " + " GLYPH_OK " AGAIN REPLACES @") \
     X(NoEmptySlot, "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE") \
     X(NothingToPlay, "NOTHING TO PLAY YET: TOP F HAS SONGS") \

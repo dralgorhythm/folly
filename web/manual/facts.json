@@ -74,6 +74,7 @@
   {"key": 7, "how": "press", "where": "HARMONY", "does": "BORROW the slot's chord from the parallel scale, or put it back in key", "built": true},
   {"key": 7, "how": "SHIFT +", "where": "HARMONY", "does": "TURNAROUND on or off: the last bar of a held FILL plays the V, and the bar line it drops on the I", "built": true},
   {"key": 7, "how": "press", "where": "SOURCE", "does": "a phrase from a MIDI file with chords: they become the Ground's chords (any other: as anywhere)", "built": true},
+  {"key": 7, "how": "twice", "where": "anywhere", "does": "INFO's SETUP: the demo plays by itself; the first touch gives the song back as it was, and does nothing else", "built": true},
   {"key": 7, "how": "press", "where": "a list", "does": "pick the row", "built": true},
   {"key": 7, "how": "press", "where": "INFO SETUP", "does": "nothing", "built": true},
   {"key": 7, "how": "SHIFT +", "where": "PROJECTS", "does": "save the song on the row (NEW or a factory song: into the first empty slot)", "built": true},
@@ -275,6 +276,7 @@
   {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "Broken Telephone", "line": "Pass it along. It arrives wrong.", "plain": "Repeats the busiest and highest lanes' 2 bars, out of order."}
 ],
 "errors": {
+  "ShowAgain": " AGAIN PLAYS THE DEMO",
   "AgainReplaces": " +  AGAIN REPLACES @",
   "NoEmptySlot": "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE",
   "NothingToPlay": "NOTHING TO PLAY YET: TOP F HAS SONGS",
