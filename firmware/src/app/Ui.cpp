@@ -935,8 +935,8 @@ void Ui::tempUp() {
     dirty();
 }
 
-// Three bars acts on what is highlighted, nine dots + three bars does the page's bigger action (save, deal, now, TURNAROUND). A page with neither says so.
-static bool hasBiggerAction(Mode m) { return m == Mode::ProjectM || m == Mode::Browse || m == Mode::Sound || m == Mode::Song || m == Mode::Save || m == Mode::Record; }
+// Three bars acts on what is highlighted, nine dots + three bars does the page's bigger action (save, deal, now, TURNAROUND, off here). A page with neither says so.
+static bool hasBiggerAction(Mode m) { return m == Mode::ProjectM || m == Mode::Browse || m == Mode::Sound || m == Mode::Song || m == Mode::Save || m == Mode::Record || m == Mode::Fx; }
 
 void Ui::okKey() {
     const bool lanes = ps.mode == Mode::Play || ps.mode == Mode::Mixer || ps.mode == Mode::Source || ps.mode == Mode::Listen;
@@ -1789,7 +1789,15 @@ void Ui::layerUp(int i) {
 
 // The pages whose picture moves between steps while it plays, so they are drawn at the display's own pace and not once a 16th (8 frames a second at
 // 120 BPM). A page joins when its frame while playing fits that pace (docs/LEDGER.md, Screens).
-static bool movesBetweenSteps(Mode m, int page) { return m == Mode::World || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page == kFaceColour); }
+// WORLD, MIX, FX and COLOUR do all the time; the first page of EXCITE and of BODY, an engine's scene (gfx/scenes), while the lane's last hit plays out in it.
+bool Ui::movesBetweenSteps() const {
+    constexpr uint32_t kPlaysOutMs = 4000;   // about the longest DECAY
+    const Mode m = mode();
+    const Place p = place();
+    if (m == Mode::World || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page() == kFaceColour)) return true;
+    if (m != Mode::Sound || face() != 0) return false;
+    return (p == Place::Excite || p == Place::Body) && clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs;
+}
 
 void Ui::tick() {
     if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; homeCount_ = 0; say(Toast::KitTookTweak); }
@@ -1871,7 +1879,7 @@ void Ui::tick() {
     if (shown != lastShown_) { lastShown_ = shown; dirty(); }
     if (ps.mode == Mode::Play)
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
-    if (tp_.playing && movesBetweenSteps(ps.mode, page())) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
+    if (tp_.playing && movesBetweenSteps()) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
     if ((ps.mode == Mode::Mixer || (ps.mode == Mode::Listen && tp_.playing)) && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }   // (LISTEN: its tracks move)
     if (ps.mode == Mode::Record) {
         Toast m;

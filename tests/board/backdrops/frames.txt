@@ -10,3 +10,6 @@ string 4130d131
 metal 03c7b447
 modal 77eb83b6
 fm b5232037
+grain 5ffb141f
+prism 968aecb8
+sampler 59e0db7e
