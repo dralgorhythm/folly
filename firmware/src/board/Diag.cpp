@@ -22,9 +22,6 @@ using namespace device;
 #ifndef DBOY_STACK_DTCM
 #define DBOY_STACK_DTCM 0
 #endif
-#ifndef DBOY_NVIC_AUDIO_ALONE
-#define DBOY_NVIC_AUDIO_ALONE 0
-#endif
 #ifndef DBOY_CPU_520
 #define DBOY_CPU_520 0
 #endif
@@ -81,7 +78,7 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
         "kits=%d kits_skipped=%d\r\n"
         "boot_ms=%lu boot_card_check_ms=%lu keeps=%lu keep_ms_last=%lu keep_ms_max=%lu keep_pass_ms_max=%lu play_delay_us_max=%lu card_restarts=%lu play_keeps=%lu play_keeps_failed=%lu play_keep_pass_ms_max=%lu\r\n"
         "soak running=%lu rounds=%lu/%lu megabytes=%lu card_checks=%lu error=%lu error_round=%lu error_detail=%lu\r\n"
-        "staged stack_dtcm=%d nvic_audio_alone=%d sd_clkdiv=%d sd_flow=%d cpu_520=%d fx_half_rate=%d lcd_pass_us=%lu\r\n",
+        "staged stack_dtcm=%d sd_clkdiv=%d sd_flow=%d cpu_520=%d fx_half_rate=%d lcd_pass_us=%lu\r\n",
         kBuildId, (unsigned long)now, (unsigned long)SystemCoreClock,
         (unsigned long)opt, (unsigned long)((opt >> 2) & 1u), (unsigned long)(opt & 3u),
         (unsigned long)fpd, (unsigned long)((fpd >> 24) & 1u), (unsigned long)((fpd >> 25) & 1u),
@@ -103,7 +100,7 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
         (unsigned long)board::soakStatus.running, (unsigned long)board::soakStatus.rounds, (unsigned long)board::soakStatus.target,
         (unsigned long)board::soakStatus.megabytes, (unsigned long)board::soakStatus.cardChecks, (unsigned long)board::soakStatus.error,
         (unsigned long)board::soakStatus.errorRound, (unsigned long)board::soakStatus.errorDetail,
-        DBOY_STACK_DTCM, DBOY_NVIC_AUDIO_ALONE, DBOY_SD_CLKDIV, DBOY_SD_FLOW, DBOY_CPU_520, FX_HALF_RATE,
+        DBOY_STACK_DTCM, DBOY_SD_CLKDIV, DBOY_SD_FLOW, DBOY_CPU_520, FX_HALF_RATE,
         (unsigned long)gLcdPassUs);
     if (n > 0 && n < (int)cap) n += knobReport(t + n, cap - n);
 #if DBOY_LCD_ID

@@ -374,6 +374,8 @@ class Sequencer {
     RowCursor row_;
     bool rowOn_ = false, rowAside_ = false;
     bool rowEnters_ = false;   // PLAY, a jump, or round again: rowEnter at the next step line
+    void knobsGlide(int frames);
+    uint8_t knobSlot_ = 0;     // the slot whose knob moves are held
     bool rowFill_ = false;     // FILL is down and the row holds it
     void rowStart();                              // PLAY: the slot to start from (Transport::startRow), its Ground
     void draftNext();   // Transport::draft, at a wrap
@@ -386,7 +388,7 @@ class Sequencer {
     uint16_t took_ = 0;   // a bit per landSubject (app/Take.h) the take set on this line: the row leaves those to the hand
     bool tookIt(const core::Landing& l) const;
     void rowEnter(core::Tick t);   // the row is entered at its cursor: what the slots before it left down is down
-    void rowKit(core::Tick t, uint8_t kit);       // the slot's kit lands, or the player's own comes back (0)
+    bool rowKit(core::Tick t, uint8_t kit);       // the slot's kit lands, or the player's own comes back (0). False: it is on already, or not staged
     void rowLeave(core::Tick t);   // what the row moved (mutes, cards, FILL) goes home
     uint32_t gen_ = 0;            // Transport::playGen when this run started
     uint32_t fxToken_ = 0;

@@ -437,6 +437,14 @@ inline const ScreenStateList& screenStates() {
             for (int k : at) r.tp.taken.push(app::TakeHit{app::RowEvent{1, 0, (uint16_t)k, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 2, 0, 1}}, 0, 0, 0});
             r.ui->tick();
         }},
+        {"deck-row-knobs", [](Rig& r) {   // the song moves knobs (design 13.1): two lanes' in the first slot, a lane's and an effect's in the second
+            for (int i = 0; i < 2; ++i) app::rowSlotInsert(*r.pj, i, i);
+            const auto put = [&](int slot, core::UnitId unit, app::MoveKind kind, int at) { app::moveSet(r.pj->moves, app::moveOf(slot, 0, app::SongKnob{unit, kind, 1, (uint8_t)at}, 100)); };
+            put(0, core::unit::Colour, app::MoveKind::Colour, 1); put(0, core::unit::Colour, app::MoveKind::Colour, 6);
+            put(1, core::unit::Colour, app::MoveKind::Colour, 3); put(1, core::unit::FxDelay, app::MoveKind::Fx, 0);
+            r.key(Key::Glob); r.key(Key::Right);
+            r.ui->tick();
+        }},
         {"deck-row-change", [](Rig& r) {   // a change picked in the picked slot, stopped: its bar on the sheet, its step ringed
             r.pj->grounds[1].bars = 2;
             for (int i = 0; i < 3; ++i) app::rowSlotInsert(*r.pj, i, i % 2);
@@ -494,9 +502,9 @@ inline const ScreenStateList& screenStates() {
              while (r.ui->browseIdx() < row) r.key(Key::Down);
              r.key(Key::Ok);
              setSend(*r.pj, r.ui->part(), 0, 40); r.pj->fx.amp[r.ui->part()][0] = 2;
-             r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SFLT : PG_FLT1);
+             r.key(Key::Flt1);
              r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
-             for (int i = 0; i < 6; ++i) r.shiftKey(Key::Right);
+             for (int i = 0; i < 6; ++i) r.key(Key::Right);
          }},
         {"save-replace", [](Rig& r) {
              r.key(Key::PartK);
@@ -601,7 +609,7 @@ inline const ScreenStateList& screenStates() {
         {"prism_osc_play", [](Rig& r) { r.prism(Key::Flt1, 0, {{px::O2_LEVEL, 500}, {px::DECAY, 400}, {px::SUSTAIN, 0}}); r.struckLane(3, 100); }},
         {"prism_filter_play", [](Rig& r) { r.prism(Key::Flt2, 0, {{px::CUTOFF, 400}, {px::RESO, 600}, {px::FENV, 500}}); r.struckLane(3, 100); }},
         {"prism_amp_play", [](Rig& r) { r.prism(Key::Flt2, 1, {{px::DECAY, 400}, {px::SUSTAIN, 0}}); r.struckLane(3, 100); }},
-        {"prism_mod_play", [](Rig& r) { r.prism(Key::Grit, 1, {{px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToTimbre}}); r.struckLane(3, 1300); }},
+        {"prism_mod_play", [](Rig& r) { r.prism(Key::Grit, 1, {{px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToTimbre}}); r.struckLane(3, 1300); r.sv.active[3] = 1; }},
         {"prism_needs", [](Rig& r) { r.prism(Key::Flt1, 0, {}); r.ui->turn(4, 1); }},
         // the struck engines' pages (gfx/HitFace.cpp), each at its defaults; drum_excite and fm_body are above
         {"drum_body", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt2, 0); }},
@@ -673,6 +681,8 @@ inline const ScreenStateList& screenStates() {
         // SHIFT held alone (C2): the panel map, on HOME and on STEP (their own SHIFT rows); SHIFT + a turn: no map, the knobs say FAST
         {"shift_map", [](Rig& r) { r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},
         {"shift_map_step", [](Rig& r) { r.stepNext(); r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},
+        {"shift_map_tracker", [](Rig& r) { r.stepNext(); r.key(Key::Right); r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},   // SHIFT + an arrow: the lanes
+        {"shift_map_list", [](Rig& r) { r.key(viewOf(Place::Memory).key); r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},   // + and − are the rows
         {"shift_map_sound", [](Rig& r) { r.key(Key::Flt1); r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},   // three bars reads SAVE
         {"shift_turn", [](Rig& r) { r.soundPage(PG_FLT1); r.ui->keyDown(Key::Shift); r.ui->turn(0, 1); r.sv.now += 400; r.ui->tick(); }},
         // HAND held (P05, design L15): the table and the hand over the page; then two cards down (stopped: they land at once) and HAND held again

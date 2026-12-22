@@ -16,6 +16,7 @@ struct PrismFaceIn {
     const int16_t* v;                 // the patch as it plays: engines::prism::kParams values, an open step's locks over them
     const audio::WaveBanks* banks;    // the card's wavetable banks, or null (WAVETABLE then draws its built-in tables, as it plays)
     bool playing;
+    bool sounding;         // ... and a note of the lane sounds now: what lasts as long as the note does goes by this, not by its age
     uint32_t ageMs;                   // since the lane last played a note; read only while playing
     int turning;                      // the knob being turned, or -1: when it waits for something, the page says what
     uint32_t acc;
