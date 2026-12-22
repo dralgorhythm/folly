@@ -63,7 +63,7 @@ void frame(const app::ViewSource& ui, void* st) {
     }
     s.choosing = ui.worldChoosing(gives);
     s.gives = (int8_t)gives;
-    s.preset = s.v.desc ? (int8_t)worlds::presetOf(*s.v.desc, ui.worldSetup(slot).knobs) : -1;
+    s.preset = s.v.desc && (s.choosing || !ui.worldTurning()) ? (int8_t)worlds::presetOf(*s.v.desc, ui.worldSetup(slot).knobs) : -1;
     s.bd = s.v.desc && gShelf ? gShelf->find(s.v.desc->id) : nullptr;
 }
 
