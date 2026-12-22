@@ -62,7 +62,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | MIX pump | 49 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
 | COLOUR hits | 27 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
 | FX echoes | 186 | DELAY's lake fills the page: an echo lights as it sounds, the stone skips to it, and the lighthouse sweeps on the hit (gfx/pages/FxScene) |
-| FX tail | 34 | the lit part of the reverb's tail moves away from the hit |
+| FX tail | 220 | REVERB's fjord fills the page: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene; about 33 ms at 0.15 ms a tile) |
 | PRISM osc | 71 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |
 | PRISM osc 2 | 70 | the wave swells with each note in four steps: a redraw is its trace, about 65; still between steps |
 | PRISM voice | 1 | the strings on the keyboard ring while the note is loud |
@@ -71,17 +71,17 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | PRISM filter 2 | 80 | two curves move while the envelope falls (L19 aim ~60: over) |
 | PRISM mod | 7 | a bead on the LFO's wave |
 | PRISM grit | 67 | as PRISM osc 2 |
-| DRUM excite | 40 | the rain garden (gfx/scenes): a drop lands in each basin and its ring runs out, lighting the rings it passes; the garden is a backdrop (0 tiles) |
-| DRUM body | 40 | as DRUM excite |
+| DRUM excite | 50 | the rain garden (gfx/scenes): a drop lands in each pond, its rings light as they run out, and the frog leaps |
+| DRUM body | 50 | as DRUM excite |
 | MODAL body | 139 | the autumn pond (gfx/scenes): the mallet springs back, the leaves fly, the koi leaps, six rings light and dim each over its own decay |
-| FM excite | 19 | the observatory (gfx/scenes): the moon and its tail go round, the planets and the candle dim; the path stays |
-| METAL body | 54 | the porch in the snow (gfx/scenes): six weights swing for half a second, two lanterns dim over their DECAY, the snow is blown about |
-| GRAIN cloud | 14 | the field (gfx/scenes): the drops fall while a note sounds, a light runs along the hills; with SCAN up the cloud drifts too (81 at full SPRAY and SCAN) |
-| STRING body | 34 | the washing line (gfx/scenes) swings while DECAY rings, with what hangs and sits on it, and the bird flies |
+| FM excite | 61 | the desert night (gfx/scenes): the moon goes round with its tail, the cat's head follows it, the flower and the planets dim in steps |
+| METAL body | 190 | the porch in the snow (gfx/scenes): the hit swings the chimes in turn, two lanterns light the air round them and dim over their DECAY, the snow is blown about, the hare runs (over the 60-tile aim: half a second after each hit) |
+| GRAIN cloud | 44 | the field (gfx/scenes): the drops fall and the wheat under them bows while a note sounds, a light runs along the hills, the crows beat their wings; with SCAN up the clouds drift too |
+| STRING body | 112 | the washing line (gfx/scenes) swings with all that hangs on it while DECAY rings, and the bird flies |
 | WORLD fireflies | 33 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (8 sizes) and a flash dies down in 4 steps in its lane's colour; the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 42 | the hopper slides to the marked heap and its grain falls; a wave throws a grain to each neighbour and lights the ground it crossed; the sun glides over (R14) |
-| SAMPLER sample | 24 | a train crosses in front of the sample's rocks, its smoke behind it (gfx/scenes/SaltFlat) |
-| SAMPLER filter | 14 | the lamp is thrown to the kite and falls back; the curve stays, a light runs along it while the hit sounds |
+| SAMPLER sample | 78 | a train crosses in front of the sample's rocks, its smoke behind it (gfx/scenes/SaltFlat) |
+| SAMPLER filter | 72 | the camp on the salt: the ridge a hit throws the curve to lights up, the fire and the kite leap; the curve stays, a light runs along it while the hit sounds |
 | SOURCE world | 33 | the world's small face on the lane that plays it, and the lane's last pass |
 | SONG roll | 46 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | LISTEN meters | 29 | four needles swinging the whole of their reach, and what each listens to moving under it |

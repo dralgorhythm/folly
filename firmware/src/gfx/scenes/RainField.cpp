@@ -67,8 +67,8 @@ void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     {
         const float pull = (float)v[g::SCAN] * 0.055f;   // px, the way it blows
         const float len = fabsf(pull), droop = 24.0f - len * 0.4f;
-        for (int k = 3; k >= 0; --k) {   // count-ok: the sock in four rings, hanging when there is no wind
-            const int out = nearest(len * 0.28f * (float)k), x = pull < 0.0f ? kPoleX - out - kSockRing.w * kPx : kPoleX + out, y = kPoleY + nearest(droop * (float)k + (on ? 5.0f * sinf(age * 0.012f + (float)k) * len / 55.0f : 0.0f));
+        for (int k = 3; k >= 0; --k) {   // count-ok: the sock in four rings, hanging when there is no wind (its reach rounds up at SCAN's very end: the last click is one thousandth)
+            const int out = nearest(len * 0.32885f * (float)k), x = pull < 0.0f ? kPoleX - out - kSockRing.w * kPx : kPoleX + out, y = kPoleY + nearest(droop * (float)k + (float)(2 * k) * sinf((float)v[g::SCAN] * 0.06f) + (on ? 5.0f * sinf(age * 0.012f + (float)k) * len / 55.0f : 0.0f));
             cv.figure(x, y, kSockRing.w, kSockRing.h, cast, kSockRing.x + k * kSockStep, kSockRing.y, lane, hot, pull < 0.0f ? Canvas::kMirror : 0);
         }
     }
@@ -107,7 +107,7 @@ void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         const int spot = i * 41 % kDrizzle, col = spot % 14, row = spot / 14;   // each click hangs one more; in rows and columns until DETUNE
         const uint32_t r = scatter((uint32_t)i);
         const float dx = ragged * (float)((int)(r % 45u) - 22), dy = ragged * (float)((int)((r >> 8) % 31u) - 15);
-        cv.fill(x + nearest((float)wide * ((float)(2 * col + 1) / 14.0f - 1.0f) + dx), base + 9 + nearest((float)row * 14.4f + dy), 2 * kPx, 9, mix(lane, kPale, 130), 170);
+        cv.fill(x + nearest((float)wide * ((float)(2 * col + 1) / 14.0f - 1.0f) + dx), base + 9 + nearest((float)row * 14.4f + dy), 2 * kPx, 6 + (v[g::GAIN] / 2 + 200 + i % 40) % 200 / 40 * kPx, mix(lane, kPale, 130), 170);
     }
     // the grains: each falls, or rises from the pool, and is dealt a new place when it lands
     const float overlap = 0.25f * powf(4.0f * (float)g::kOverlap, (float)v[g::DENSITY] * 0.001f);
@@ -135,9 +135,9 @@ void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     for (int s = -1; s <= 1; s += 2) cloud(cv, cast, x + s * off, y + 15, 92, mix(c, kPale, 200), kLit, s < 0 ? 0 : Canvas::kMirror);   // count-ok: one to each side
     cloud(cv, cast, x, y - 6, nearest((96.0f + (float)v[g::SPRAY] * 0.1f) * (0.88f + 0.4f * gain)), c, lit);
     for (int i = 0; i < kStars; ++i) {
-        const int grown = (v[g::SHIMMER] / 8 + i) / kStars;   // each click grows one of them
+        const int grown = ((v[g::SHIMMER] + 7) / 8 + i) / kStars;   // each click grows one of them
         if (grown == 0) continue;
-        const int sx = 190 + i * 62, sy = 84 + (int)(scatter((uint32_t)i) % 51u), size = 40 + grown * 18;
+        const int sx = 190 + i * 62, sy = 84 + (int)(scatter((uint32_t)i) % 51u), size = 98 + grown * 14;
         cv.figure(sx - (kStarFig.w * size >> 8) * kPx / 2, sy - (kStarFig.h * size >> 8) * kPx / 2, kStarFig.w, kStarFig.h, cast, kStarFig.x, kStarFig.y, lane, kLit, 0, 255, 0, 0, size);
     }
 }

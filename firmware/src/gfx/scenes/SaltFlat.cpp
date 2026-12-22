@@ -142,7 +142,7 @@ void saltFlatFilter(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     }
     ridge(base);
     const float drive = (float)v[DRIVE] / 127.0f;
-    const uint32_t body = mix(mix(kRed, lane, nearest(150.0f * drive)), kRock, 90 + nearest(60.0f * drive + 60.0f * struck)), edge = mix(kSun, lane, nearest(170.0f * drive));
+    const uint32_t body = mix(mix(kRed, lane, nearest(150.0f * drive)), kRock, 90 + nearest(60.0f * drive)), edge = mix(kSun, lane, nearest(170.0f * drive));
     cv.curve(0, ys, kWidth, 3 * kPx, edge, kShore, body, 255);
     if (in.sounding) Passing(0, in.ageMs, 1.0f).draw(cv, ys, kShore - 3, kLit);
     for (int x = 0; x < kWidth; ++x) ys[x] = (int16_t)(kShore + 6);

@@ -110,7 +110,7 @@ void pool(Canvas& cv, const Backdrop& cast, int cx, const Layer& l, const HitFac
     const uint32_t hot = mix(lane, kLit, 225), faint = mix(lane, kWater, 70 + l.level * 130 / 1000);
     const Turn turn{in.turnMs, in.turnWay};
     flecks(cv, cx, kPoolY, reach, 0, kEdgeDots, false, kPx, faint);   // how far it goes
-    if (l.attack > 0) flecks(cv, cx, kPoolY, begin, 0, kEdgeDots / 2, false, 2 * kPx, hot, sqrtf((float)l.attack) * 0.15f);   // (they turn as they go out: a tenth of a millisecond is less than a pixel)
+    if (l.attack > 0) flecks(cv, cx, kPoolY, begin, 0, kEdgeDots / 2, false, 2 * kPx, hot, sqrtf((float)l.attack) * 0.4f);   // (they turn as they go out: a tenth of a millisecond is less than a pixel)
     // the rings
     float r = 0.0f;
     for (int k = 0; k < kMostRings; ++k) {

@@ -168,7 +168,7 @@ void snowPorch(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     if (v[mt::NOISE] > 0) {
         const float gust = on && age < kGustMs ? sinf(kPi * age / kGustMs) : 0.0f;
         for (int k = 0; k < kFlakes; ++k) {
-            const int grown = (v[mt::NOISE] * 60 / 1000 + (k * 7 + 3) % kFlakes) / kFlakes;   // more of them, then larger
+            const int grown = ((v[mt::NOISE] * 60 + 999) / 1000 + (k * 7 + 3) % kFlakes) / kFlakes;   // more of them, then larger
             const float fine = (float)((v[mt::NOISE] + k * 1000 / kFlakes) % 1000) * 0.001f;   // and every click drifts them
             if (grown == 0) continue;
             const Figure& f = kFlake[grown > 1 && k % 3 == 0 ? 0 : 1];
