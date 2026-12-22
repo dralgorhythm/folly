@@ -3,7 +3,9 @@ browse 68f9b184f966cbf0
 browse-alts f866c14e1a8d4ad8
 browse-kits 772e74864bdc288e
 browse-none 6b25e9942f32f6d5
-colour d22799894410ef2e
+colour 6fed80a2bd6f0f26
+colour_deep 8715bbb35d8338e2
+colour_hit 10f6c8b51d66ebd6
 deck-round fe44bbfb74367ba7
 deck-row 4413e1b01ce6b148
 deck-row-empty aac286d526abe0c9
