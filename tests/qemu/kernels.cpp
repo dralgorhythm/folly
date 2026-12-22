@@ -62,6 +62,8 @@ fx::FxChorus chorus;
 fx::FxComp comp;
 fx::Duck duck;
 fx::FxPunch punch;
+fx::FxLimit limiter;
+float limiterPeak[2];
 fx::FxAmp amp;
 // a world runs once per tick, and a tick (>= 115 samples at 240 BPM) falls in at most one block, so a world's block is one tick
 worlds::Slot world;
@@ -642,6 +644,10 @@ const Kernel kKernels[] = {
      [] { punch.process(outL, outR, kBlock); }},
     {"fx.punch.repeat", [] { punch.prepare(kRate); punch.setModel(fx::FxPunch::REPEAT); punch.setBpm(120); punch.set(700, 0); punch.process(outL, outR, kBlock); },   /* REPEAT looping a sixteenth */
      [] { punch.process(outL, outR, kBlock); }},
+    {"fx.limit", [] { limiter.prepare(kRate); },   /* the master limiter on a quiet mix: MAIN's gain and the meters */
+     [] { for (int i = 0; i < kBlock; ++i) { outL[i] = inL[i]; outR[i] = inR[i]; } limiter.process(outL, outR, kBlock, 0.1f, limiterPeak[0], limiterPeak[1]); }},
+    {"fx.limit.work", [] { limiter.prepare(kRate); },   /* the same turning a loud mix down */
+     [] { for (int i = 0; i < kBlock; ++i) { outL[i] = inL[i]; outR[i] = inR[i]; } limiter.process(outL, outR, kBlock, 8.0f, limiterPeak[0], limiterPeak[1]); }},
     {"fx.delay", [] { delay.prepare(kRate); delay.set(375, 0.45f, 5000, 0.5f, 0.2f, 120, 0.5f); },
      [] { delay.process(inL, inR, outL, outR, kBlock); }},
     {"fx.chorus", [] { chorus.prepare(kRate); chorus.set(0.6f, 0.5f, 8, 0.2f, 1, 8000, 100, 0.5f); },

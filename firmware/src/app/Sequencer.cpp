@@ -953,6 +953,7 @@ void Sequencer::ratedStep(int li, int len, int mode, core::TickPos at, uint32_t 
 // block's start instead (at most a block, 0.7 ms, early), so the values are home in the recompose that block's notes play from.
 
 DBOY_COLD void Sequencer::tempLand(core::Tick t, const core::Landing& l) {
+    if (l.v != tp_.temp.cancelled) sink_.keepSounding(tempSoundsMoved(pj_, tp_.temp));
     if (performers_.tempLand(t, l, clock_, running_ ? stepSamples() * cap::kStepsPerBeat : 0)) worlds_.landShadows(t);   // (a shadowed slot hands back from here)
     performers_.tempLanded(l);
 }
