@@ -67,13 +67,13 @@ ENV: How far each hit pushes the filter.
 DRIVE: Warm at first, then dirty.
 LEVEL: The lane's volume.
 PAN: Left or right.
-REVERB: How much goes to send B, a reverb unless you change it.
 DELAY: How much goes to send A, a delay unless you change it.
+REVERB: How much goes to send B, a reverb unless you change it.
 ENV DECAY: How long the filter's push lasts.
 BITS: Fewer bits: grainy, then broken.
 RATE: A lower sample rate: hollow, then ringing.
 DRIFT: Makes each hit a little different.
-DUCK: How far this sound dips when lane 1, usually the kick, plays.
+DUCK: How far this sound dips when the kick plays. The FX page's DUCK row picks another lane to do it.
 
 [FX DESK]
 MODE: The echo's time: FREE, or a length that follows the tempo.
@@ -124,11 +124,15 @@ PRESENCE: Bite at the very top.
 CAB: The speaker cabinet.
 LEVEL: The amp's volume.
 
+[FX SLOTS DUCK]
+SOURCE: The lane that pushes the others down each time it plays.
+DUCK: How far the selected lane dips.
+DUCK DEPTH: Scales every lane's DUCK at once.
+DUCK REL: How fast the mix comes back up.
+
 [FX SLOTS MIX]
 PUNCH: The desk's PUNCH.
 RESO: How much it rings.
-DUCK DEPTH: Scales every lane's DUCK at once.
-DUCK REL: How fast the mix comes back up.
 WIDTH: The whole mix, from mono to extra wide.
 
 [FX SLOTS COMP]
@@ -144,8 +148,8 @@ SC HPF: Stops the bass from setting it off.
 [MIX]
 LEVEL: The lane's volume.
 PAN: Left or right.
-SEND A: How much goes to slot A.
-SEND B: How much goes to slot B.
+DELAY: How much goes to send A, a delay unless you change it.
+REVERB: How much goes to send B, a reverb unless you change it.
 MAIN: The volume of everything.
 COMP: The compressor on the whole mix.
 PUNCH: One big gesture on the whole mix.
@@ -213,7 +217,7 @@ PLAY: ONESHOT plays to the end, GATED stops with the step, LOOP goes round.
 PITCH: In semitones.
 FINE: In hundredths of a semitone.
 REVERSE: Plays it backwards.
-LEVEL: The sample's own volume.
+GAIN: The sample's own volume, before its filter and envelope.
 
 [SAMPLER SLICE]
 MODE: STEP gives each step its own slice. SYNC runs the loop at the song's tempo.
@@ -248,7 +252,7 @@ DECAY: How long it takes to fall to SUSTAIN.
 SUSTAIN: How loud it holds.
 RELEASE: How long it lasts after the step.
 VEL SENS: How much a harder hit is louder.
-LEVEL: The volume.
+AMP LEVEL: How loud the envelope gets.
 PAN: Left or right.
 CHOKE: Lanes in the same group cut each other, like an open and a closed hat.
 

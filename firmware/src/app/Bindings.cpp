@@ -79,7 +79,13 @@ static void showPan(const BindCtx&, int v, Cell& c) {   // COLOUR PAN, -1000..10
     if (v == 0) c.value.add("CENTRE");
     else c.value.ch(v < 0 ? 'L' : 'R').num((v < 0 ? -v : v) / 10);
 }
-static void showSend(const BindCtx&, int v, Cell& c) { c.value.num(v / 10).ch('%'); }   // COLOUR REVERB / DELAY, 0..1000
+static void showSend(const BindCtx& x, int slot, int v, Cell& c) {   // a sound's COLOUR send, 0..1000, named as everywhere by what its slot holds
+    c.label.add(sendName(x.pj, slot)).ch(' ').num(x.arg + 1);
+    c.col = kPartHex[x.arg];
+    c.value.num(v / 10).ch('%');
+}
+static void showSendA(const BindCtx& x, int v, Cell& c) { showSend(x, 0, v, c); }
+static void showSendB(const BindCtx& x, int v, Cell& c) { showSend(x, 1, v, c); }
 static void showLevel(const BindCtx&, int v, Cell& c) {   // COLOUR LEVEL, 0.1 dB; its floor is off
     if (v <= -600) c.value.add("OFF");
     else c.value.fixed(v / 10.0, 1).add(" dB");
@@ -162,8 +168,8 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::TempLand, "TEMP LAND", REF(U8, x.pj.tempLand), 0, kTempLands - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showTempLand},
     // MIX's top row (design 5): the selected lane's COLOUR pan and its two sends (send A feeds slot A: COLOUR's DELAY column; B: REVERB, app::sendOf)
     {BD::LanePan, "PAN ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::PAN]), -1000, 1000, BF_FINE | BF_PART, 2000.0f, -1000, 20, nullptr, showPan},
-    {BD::SendA, "SEND A ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::DELAY]), 0, 1000, BF_FINE | BF_PART, 1000.0f, 0, 10, nullptr, showSend},
-    {BD::SendB, "SEND B ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::REVERB]), 0, 1000, BF_FINE | BF_PART, 1000.0f, 0, 10, nullptr, showSend},
+    {BD::SendA, nullptr, REF(I16, x.pj.sounds[x.arg].colour[engines::colour::DELAY]), 0, 1000, BF_FINE | BF_PART, 1000.0f, 0, 10, nullptr, showSendA},
+    {BD::SendB, nullptr, REF(I16, x.pj.sounds[x.arg].colour[engines::colour::REVERB]), 0, 1000, BF_FINE | BF_PART, 1000.0f, 0, 10, nullptr, showSendB},
     // INFO, HARMONY (H04a, design 14.5): every chord lane's chord, then the Ground's progression
     {BD::ProgStack, "STACK", REF(U8, x.g.prog.stack), lim::kStack.lo, lim::kStack.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showStack},
     {BD::ProgSpread, "SPREAD", REF(U8, x.g.prog.spread), lim::kSpread.lo, lim::kSpread.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showSpread},

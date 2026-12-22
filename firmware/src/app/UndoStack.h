@@ -229,12 +229,14 @@ public:
             if (e.kind == Kind::SlotDelete && e.idx == slot) dropAt(i);
         }
     }
-    // The values of the effects view `view` (of row `part`: AMP and SENDS) a reset replaced: `n` of them.
-    void fxSnap(const char* label, int view, int part, const int16_t* values, int n) {
+    // The values of the effects view `view` (of row `part`: AMP and SENDS) a reset replaced: `n` of them, the first being value `from`.
+    void fxSnap(const char* label, int view, int part, const int16_t* values, int n, int from = 0) {
         Level& l = remember(Kind::FxSnap, label);
         l.e.idx = (uint8_t)view;
         l.e.part = (uint8_t)part;
-        for (int i = 0; i < n; ++i) l.fxVals[i] = values[i];
+        l.e.ground = (uint8_t)n;
+        l.e.lane = (uint8_t)from;
+        for (int i = 0; i < n; ++i) l.fxVals[i] = values[from + i];
     }
     // Slices edited: one undo for a run of edits on a sample, unless `fresh`.
     void slices(const SliceMap& before, bool fresh) {
@@ -298,7 +300,7 @@ public:
                 {
                     const AudioHold hold(engine);
                     if (u.idx == FX_SENDS) for (int i = 0; i < kSendsUsed; ++i) setSend(pj, u.part, i, l.fxVals[i]);   // (DELAY and REVERB: the sound's COLOUR)
-                    else for (int i = 0, n = fxCount(u.idx); i < n; ++i) fxValues(pj.fx, u.idx, u.part)[i] = l.fxVals[i];   // (PUNCH: three)
+                    else for (int i = 0; i < u.ground; ++i) fxValues(pj.fx, u.idx, u.part)[u.lane + i] = l.fxVals[i];
                 }
                 break;
             }
@@ -389,7 +391,7 @@ private:
         v10::StepCore step = {};                 // StepSnap: the step's core and its locks
         v10::StepLock stepLocks[cap::kLocksPerStep] = {};
         int nStepLocks = 0;
-        int16_t fxVals[kFxParams] = {};          // FxSnap: the values a reset replaced (e.idx: the view, e.part: the row)
+        int16_t fxVals[kFxParams] = {};          // FxSnap: the values a reset replaced (e.idx: the view, e.part: the row, e.lane: the first value, e.ground: how many)
         Project* project = nullptr;              // ProjectSnap, SlotDelete: allocated the first time this level holds one, then kept
     };
 

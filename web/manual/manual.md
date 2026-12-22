@@ -381,10 +381,11 @@ There are two effects that every lane can share, A and B. A starts as a delay an
 {{knobs:FX/SLOTS SEND A}}
 {{knobs:FX/SLOTS SEND B}}
 {{knobs:FX/SLOTS INSERT}}
+{{knobs:FX/SLOTS DUCK}}
 {{knobs:FX/SLOTS MIX}}
 {{knobs:FX/SLOTS COMP}}
 
-`INSERT` is an amp for one lane. Up to {{word:amps}} lanes can have one at a time.
+`INSERT` is an amp for one lane. Up to {{word:amps}} lanes can have one at a time. `DUCK` pushes a lane down each time the kick plays, so the kick has room: tap a lane's key to pick it, then turn `DUCK`.
 
 ### The delays
 {{models:DELAY}}

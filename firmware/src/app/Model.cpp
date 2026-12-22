@@ -588,6 +588,8 @@ int sendOf(const Project& pj, int sound, int e) {
     return sendFromColour(pj.sounds[sound].colour[e == 0 ? engines::colour::DELAY : engines::colour::REVERB]);
 }
 
+const char* sendName(const Project& pj, int slot) { return fxViewName(clampi(pj.fx.slots[slot & 1], 0, SLOT_EFFECTS - 1)); }
+
 void setSend(Project& pj, int sound, int e, int v) {
     if (sound < 0 || sound >= kFxParts || e < 0 || e >= kSendsUsed) return;
     v = v < 0 ? 0 : v > 127 ? 127 : v;

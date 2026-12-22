@@ -195,7 +195,7 @@ int main() {
     t.land(pj, id("M16"), ctx());
     ok(pj.fx.comp[kFxDuckDepth] == 127 && colour(1, engines::colour::DUCK) == before.sounds[1].colour[engines::colour::DUCK] + 700,
        "Pump: DUCK DEPTH full and DUCK up on the lanes");
-    ok(colour(kDuckSourceLane, engines::colour::DUCK) == before.sounds[kDuckSourceLane].colour[engines::colour::DUCK], "...never on the kick that pumps them");
+    ok(colour(duckSource(pj), engines::colour::DUCK) == before.sounds[duckSource(before)].colour[engines::colour::DUCK], "...never on the kick that pumps them");
     t.lift(pj, CardSlot::What, ctx());
     ok(same(), "Pump lifts exactly");
     t.land(pj, id("M17"), ctx());

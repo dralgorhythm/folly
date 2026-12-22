@@ -163,7 +163,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         else t.add("FILTER OFF");
         Text lv;
         formatDisplay(lv, col::kParamDefs[col::LEVEL], v(col::LEVEL));
-        t.add("   LEVEL ").add(lv.c_str()).add("   REVERB ").num((v(col::REVERB) + 5) / 10).add("%   DELAY ").num((v(col::DELAY) + 5) / 10).ch('%');
+        t.add("   LEVEL ").add(lv.c_str()).add("   ").add(sendName(pj, 0)).ch(' ').num((v(col::DELAY) + 5) / 10).add("%   ").add(sendName(pj, 1)).ch(' ').num((v(col::REVERB) + 5) / 10).ch('%');
     } else {
         int nd = 0;
         const core::ParamDef* defs = engines::paramsOf(so.engine, &nd);
