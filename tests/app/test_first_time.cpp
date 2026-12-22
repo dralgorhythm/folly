@@ -4,7 +4,9 @@
 // Run: ctest --test-dir tests/build -R first_time
 #include <memory>
 
+#define HEAP_SEAL_COUNTS   // every press below also runs on a sealed heap: the board has no memory to give after start-up
 #include "ScreenStates.h"
+#include "app/Slicer.h"
 
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {
@@ -17,9 +19,9 @@ namespace {
 std::string toast(Rig& r) { const char* t = r.ui->toast(); return t ? t : ""; }
 std::string name(Rig& r) { return std::string(r.pj->name); }
 bool has(const std::string& s, const char* t) { return s.find(t) != std::string::npos; }
-void wait(Rig& r, uint32_t ms) { r.sv.now += ms; r.ui->tick(); }
-void press(Rig& r, Key k) { r.key(k); wait(r, 500); }   // (as a person presses: the loop runs, and half a second goes by)
-void shifted(Rig& r, Key k) { r.ui->keyDown(Key::Shift); r.key(k); r.ui->keyUp(Key::Shift); wait(r, 500); }
+void wait(Rig& r, uint32_t ms) { const HeapSealed s; r.sv.now += ms; r.ui->tick(); }
+void press(Rig& r, Key k) { const HeapSealed s; r.key(k); wait(r, 500); }   // (as a person presses: the loop runs, and half a second goes by)
+void shifted(Rig& r, Key k) { const HeapSealed s; r.ui->keyDown(Key::Shift); r.key(k); r.ui->keyUp(Key::Shift); wait(r, 500); }
 void tapNotes(Rig& r) {   // five steps put in on STEP
     press(r, Key::Sub);
     for (int i = 0; i < 5; ++i) { r.ui->layerDown(i); r.ui->layerUp(i); wait(r, 100); }
@@ -28,7 +30,7 @@ void tapNotes(Rig& r) {   // five steps put in on STEP
 void knob(Rig& r) {   // the first knob here that changes the song
     const uint32_t was = projectMark(*r.pj);
     for (int e = 0; e < 8 && projectMark(*r.pj) == was; ++e)
-        for (int d : {3, -3}) if (projectMark(*r.pj) == was) r.ui->turn(e, d);
+        for (int d : {3, -3}) if (projectMark(*r.pj) == was) { const HeapSealed s; r.ui->turn(e, d); }
     ok(projectMark(*r.pj) != was, "a knob changes the song");
 }
 
@@ -162,6 +164,7 @@ void powerOff() {
         b.ui->startedOn(r.sv.workAt);
         wait(b, 10);
         ok(projectMark(*b.pj) == was && name(b) == name(r), std::string(after) + ": the song comes back whole");
+        ok(b.ui->unsaved() == edited, std::string(after) + ": and the mark with it");
         ok(b.ui->loadedSlot() == r.ui->loadedSlot() && b.ui->edited() == edited, std::string(after) + ": on its row, edited or not as it was");
         const int keeps = b.sv.keeps;
         press(b, Key::Lane);
@@ -174,7 +177,10 @@ void powerOff() {
     press(r, Key::File);
     press(r, Key::Ok);
     back("a new song");
+    ok(!r.ui->unsaved(), "a new song has nothing to lose");
     tapNotes(r);
+    wait(r, 1000);
+    ok(r.ui->unsaved(), "five steps: the mark is on");
     back("five steps");
     press(r, Key::Flt2);
     knob(r);
@@ -190,7 +196,18 @@ void powerOff() {
     press(r, Key::File);
     shifted(r, Key::Ok);
     ok(!r.ui->edited() && r.ui->loadedSlot() == 0, "saved: " + toast(r));
+    ok(!r.ui->unsaved(), "a save takes the mark off");
     back("a save");
+    press(r, Key::Lane);
+    press(r, Key::Play);
+    knob(r);
+    wait(r, 1000);
+    ok(r.ui->unsaved() && r.ui->unsaved() == r.ui->edited(), "an edit while playing puts it on, without a STOP");
+    press(r, Key::Stop);
+    press(r, Key::File);
+    shifted(r, Key::Ok);
+    wait(r, 1000);
+    ok(!r.ui->unsaved() && !r.ui->edited(), "and the next save takes it off: " + toast(r));
     const std::vector<uint8_t> slot = r.sv.card[0];
     tapNotes(r);
     back("an edit of a saved song");
@@ -287,6 +304,8 @@ void noSinglePressLosesASong() {
 }  // namespace
 
 int main() {
+    projectFileInit();   // (as main() does at start-up)
+    slicerInit();
     firstSong();
     undoLeavesTheCard();
     powerOff();
@@ -294,6 +313,7 @@ int main() {
     playingIsNotEditing();
     loadsStartAtTheTop();
     noSinglePressLosesASong();
+    ok(gLateAllocs == 0, "a press took memory after start-up: " + std::to_string(gLateAllocs) + " times, " + std::to_string(gLateBytes) + " bytes");
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

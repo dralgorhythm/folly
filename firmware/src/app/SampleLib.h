@@ -17,6 +17,7 @@ constexpr int kSampleNameLen = 24;
 struct SampleItem {
     char name[kSampleNameLen];
     uint8_t cat;                 // index into SampleLib::cats (never 0: 0 is ALL)
+    uint16_t standIn;            // while the card is still being read for this one: the sample a hit plays instead (its number + 1; 0: none)
     uint32_t length;             // frames
     uint32_t rate;               // Hz
     const int16_t* data;         // nullptr: not loaded (yet)
@@ -56,6 +57,11 @@ struct SampleLib {
     int keyShift(int i, int key) const;
     float seconds(int i) const { return items[i].rate ? (float)items[i].length / (float)items[i].rate : 0.0f; }
 };
+
+// The library as the instrument has it, for what is given only a number or a lasting name: a SAMPLE knob's text (core::Display::Sample), and a
+// preset that plays a sample (presetLoad finds it by its lasting name). Set once at start-up; unset: numbers.
+void setSampleLib(const SampleLib* lib);
+const SampleLib* sampleLib();
 
 // The mockup's twelve synthesised drum samples (same seed, same formulas). `storage` must hold kFactoryFrames int16 values.
 constexpr uint32_t kFactoryRate = 44100;

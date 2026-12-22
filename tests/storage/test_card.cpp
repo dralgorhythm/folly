@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "../app/HeapSeal.h"
 #include "FatAudit.h"
 #include "SdModel.h"
 #include "Smf.h"
@@ -14,6 +15,7 @@
 #include "app/PresetFile.h"
 #include "app/Roles.h"
 #include "app/Kit.h"
+#include "app/MidiPhrase.h"
 #include "app/ProjectFile.h"
 #include "board/Card.h"
 #include "board/CardSoak.h"
@@ -34,7 +36,7 @@ size_t sdramHeapBytesUsed() { return 0; }
 bool inSdram(const void*) { return false; }
 }
 
-constexpr int kCardPresets = 40 + 22;   // and the ones built into the firmware: the engines' 22 (count-ok: a test expectation)
+constexpr int kCardPresets = 40 + 26;   // and the ones built into the firmware: the engines' 26 (count-ok: a test expectation)
 
 static SampleLib* lib;
 static Project* pj;
@@ -1224,7 +1226,7 @@ static void testTakes() {
 static long gBigBlocks = 0;
 static long gFirmwareBytes = -1;   // counted while >= 0: every byte taken, given back or not, as the board's bump heap sees it
 void* operator new(size_t n) {
-    if (gFirmwareBytes >= 0) gFirmwareBytes += (long)n;
+    if (gFirmwareBytes >= 0 && !gHeapOpen) gFirmwareBytes += (long)n;
     void* p = malloc(n ? n : 1);
     if (!p) throw std::bad_alloc();
     return p;
@@ -1232,7 +1234,7 @@ void* operator new(size_t n) {
 void operator delete(void* p) noexcept { free(p); }
 void operator delete(void* p, size_t) noexcept { free(p); }
 void* operator new[](size_t n) {
-    if (gFirmwareBytes >= 0) gFirmwareBytes += (long)n;
+    if (gFirmwareBytes >= 0 && !gHeapOpen) gFirmwareBytes += (long)n;
     if (n >= gfx::kBackdropHeader + 1000 && n <= gfx::kBackdropFileMax) ++gBigBlocks;
     void* p = malloc(n ? n : 1);
     if (!p) throw std::bad_alloc();
@@ -1496,6 +1498,21 @@ static void testFullCache() {
         for (int i = 3; i < n; ++i) lib->items[first + i].data = kept0 + (size_t)i * kFrames;
         lib->items[first + n].data = kept0 + kFrames;
     }
+    {   // the lane still plays the sample it had while the new one is read, in pieces, into its hole: that one is not the hole
+        const int next = lib->count++;
+        lib->items[next] = lib->items[b];
+        lib->items[next].data = nullptr;
+        pj->sounds[1].params[0] = (int16_t)next;                   // was: the third
+        lib->items[next].standIn = (uint16_t)(first + 2 + 1);
+        using Load = board::Card::Load;
+        CHECK(board::card.loadSome(*lib, next) == Load::Full && board::card.makeHole(*lib, *pj, lo, hi) && lo != kept2 && lib->items[first + 2].data == kept2);
+        int pieces = 0;
+        Load r;
+        while ((r = board::card.loadSome(*lib, next)) == Load::More) { ++pieces; CHECK(!lib->items[next].data && lib->items[first + 2].data == kept2 && kept2[0] == 1000); }
+        CHECK(r == Load::Ok && pieces > 2 && lib->items[next].data == lo && lo[0] == 2000 && lo[kFrames - 1] == 2000 && !lib->items[next].standIn);
+        pj->sounds[1].params[0] = (int16_t)(first + 2);
+        lib->items[next].data = nullptr;
+    }
     // no gap long enough: the cache lifts, packs, and takes it at the end
     wav("Sample/Full/C.wav", 3000, kFrames * 2);
     lib->items[b].data = nullptr;
@@ -1514,6 +1531,143 @@ static void testFullCache() {
     printf("  full sample cache: a picked sample takes an unused one's place, the project's stay; packed only when no gap is long enough\n");
 }
 
+// A sample read while someone plays comes in pieces, a few ms a call, and the keys are polled between them (release review A8). It is the same audio as one
+// read whole, whatever else the main loop does with the card meanwhile, and nothing is half published when the read is let go.
+static void testReadsInPieces() {
+    baseCard();
+    static FATFS fs;
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    constexpr uint32_t kFrames = 240000;   // 5 s, stereo, 16 bit: 960 KB
+    const auto wav = [](uint32_t frames, int mark) {
+        std::vector<uint8_t> v(44 + (size_t)frames * 4);
+        const auto w32 = [&](size_t at, uint32_t x) { for (int k = 0; k < 4; ++k) v[at + k] = (uint8_t)(x >> (8 * k)); };
+        memcpy(&v[0], "RIFF", 4); w32(4, (uint32_t)v.size() - 8); memcpy(&v[8], "WAVEfmt ", 8); w32(16, 16);
+        v[20] = 1; v[22] = 2; w32(24, 48000); w32(28, 192000); v[32] = 4; v[34] = 16; memcpy(&v[36], "data", 4); w32(40, frames * 4);
+        for (uint32_t i = 0; i < frames * 2; ++i) { const int16_t x = (int16_t)(i * 7 + mark); memcpy(&v[44 + i * 2], &x, 2); }
+        return v;
+    };
+    putFile("Sample/Kick/Long.wav", wav(kFrames, 1));
+    putFile("Sample/Kick/Other.wav", wav(20000, 99));
+    f_mount(nullptr, SDPath, 0);
+    CHECK(boot());
+    static SampleLib own;
+    memset(&own, 0, sizeof own);
+    CHECK(board::card.indexSamples(own) == 3);
+    board::card.openPool();
+    const auto item = [&](const char* name) { for (int i = 0; i < own.count; ++i) if (!strcmp(own.items[i].name, name)) return i; return -1; };
+    const int big = item("Long"), other = item("Other");
+    CHECK(big >= 0 && other >= 0);
+    if (big < 0 || other < 0) return;
+    const auto good = [&](int i, int mark) {
+        const SampleItem& it = own.items[i];
+        if (!it.data) return false;
+        for (uint32_t f = 0; f < it.length; ++f) if (it.data[f] != (int16_t)(((int16_t)(f * 14 + mark) + (int16_t)(f * 14 + 7 + mark)) / 2)) return false;
+        return true;
+    };
+    using Load = board::Card::Load;
+    long worst = 0, calls = 0;
+    const auto whole = [&](bool audition, int i, auto between) {
+        Load r;
+        do {
+            const long was = sd::stats.sectorsRead;
+            r = audition ? board::card.auditionSome(own, i) : board::card.loadSome(own, i);
+            const long took = sd::stats.sectorsRead - was;
+            if (took > worst) worst = took;
+            ++calls;
+            if (r == Load::More) CHECK((!own.items[i].data || own.items[i].partial) && board::card.reading());   // (a preview plays until the whole is there)
+            between();
+        } while (r == Load::More);
+        return r;
+    };
+    sd::resetCounts();
+    CHECK(whole(false, big, [] {}) == Load::Ok && good(big, 1) && own.items[big].length == kFrames);
+    CHECK(!board::card.reading());
+    CHECK(calls > 20 && worst * 10 < sd::stats.sectorsRead);
+    printf("  card: a 960 KB sample read in %ld pieces, the largest %ld of %ld sectors\n", calls, worst, sd::stats.sectorsRead);
+
+    // with saves, looks at slots and the main loop's own poll in between, and the open bank pack and an export beside it
+    board::card.loadProjectSamples(own, *pj);
+    CHECK(!own.items[big].data);
+    int k = 0;
+    project(1);
+    CHECK(whole(false, big, [&] {
+        SlotInfo info;
+        if (++k % 16 == 0) CHECK(board::card.saveSlot(0, *pj, *lib));
+        else if (k % 4 == 0) CHECK(k < 16 || board::card.slotInfo(0, info));
+        board::card.poll();
+    }) == Load::Ok && good(big, 1));
+
+    // let go for another sample, for a preview, for a recording: what is asked for next is right
+    board::card.loadProjectSamples(own, *pj);
+    CHECK(board::card.loadSome(own, big) == Load::More);
+    CHECK(whole(false, other, [] {}) == Load::Ok && good(other, 99) && !own.items[big].data);
+    CHECK(board::card.loadSome(own, big) == Load::More);
+    CHECK(whole(true, big, [] {}) == Load::Ok && good(big, 1) && own.items[big].partial && own.items[big].length == 144000);
+    CHECK(whole(false, big, [] {}) == Load::Ok && good(big, 1) && good(other, 99) && !own.items[big].partial);
+    board::card.loadProjectSamples(own, *pj);
+    CHECK(board::card.loadSome(own, big) == Load::More);
+    size_t room = 0;
+    CHECK(board::card.lendPool(room) != nullptr && !board::card.reading());
+    CHECK(board::card.loadSome(own, big) == Load::Full);
+    board::card.endLend();
+    CHECK(board::card.ensureLoaded(own, big) == Load::Ok && good(big, 1));
+
+    // the card pulled half way: not a bad file, and read from the top when it is back; the same after a fault
+    board::card.loadProjectSamples(own, *pj);
+    CHECK(board::card.loadSome(own, big) == Load::More);
+    pin(false);
+    loopFor(200);
+    CHECK(board::card.loadSome(own, big) == Load::NoCard && !own.items[big].bad);
+    pin(true);
+    loopFor(200);
+    CHECK(board::card.loadSome(own, big) == Load::More);
+    sd::faults.writeRejected = 1;
+    CHECK(!board::card.saveSlot(0, *pj, *lib));
+    sd::faults = sd::Faults{};
+    CHECK(board::card.saveSlot(0, *pj, *lib));
+    CHECK(!own.items[big].bad);
+    Load r = board::card.loadSome(own, big);
+    if (r == Load::NoCard) r = board::card.ensureLoaded(own, big);   // (the volume it was opened on is gone: asked again)
+    else if (r == Load::More) r = board::card.ensureLoaded(own, big);
+    CHECK(r == Load::Ok && good(big, 1) && good(other, 99) == (own.items[other].data != nullptr));
+    printf("  card: a read in pieces survives saves, a preview, a recording, a pull and a fault\n");
+}
+
+// Everything the main loop asks of a card after start-up takes no memory: the board's heap is sealed by then (memory/SdramHeap.h). The start is main()'s,
+// with the card out, so what a card needs has to be there before the card is.
+static void testSealedHeap() {
+    static app::Phrase mem[cap::kPhraseBank];
+    app::PhraseBank bank;
+    bank.init(mem, cap::kPhraseBank);
+    baseCard();
+    pin(false);
+    CHECK(!boot());
+    projectFileInit();
+    midiPhrasesInit();
+    project(1);
+    int missing = 0, id = -1;
+    SlotInfo info;
+    const PresetRecord r = preset("Sealed", 3);
+    PresetRecord rec = r;
+    gFirmwareBytes = 0;
+    pin(true);
+    CHECK(loopFor(200) == 1);
+    presetsOpen(board::card.presets());
+    CHECK(board::card.saveSlot(0, *pj, *lib) && board::card.saveSlot(0, *pj, *lib) && board::card.slotInfo(0, info));
+    CHECK(board::card.loadSlot(0, *pj, *scratch, *lib, missing));
+    CHECK(board::card.keepWork(*pj, {0, 0, true}, *lib));
+    board::card.loadPhrases(bank, *scratch, *lib, 0, 0);
+    CHECK(presetSave(rec, -1, id) == PresetSave::Ok);
+    sd::faults.writeRejected = 2;
+    CHECK(!board::card.saveSlot(0, *pj, *lib));
+    sd::faults.writeRejected = -1;
+    CHECK(board::card.saveSlot(0, *pj, *lib) && board::card.deleteSlot(0));
+    CHECK(board::card.exportOpen("Export/A", "B.wav") && board::card.exportWrite(mem, 100) && board::card.exportRewrite(0, mem, 44) && board::card.exportClose(true));
+    CHECK(gFirmwareBytes == 0);
+    gFirmwareBytes = -1;
+    printf("  card: a session with a late card, a fault, saves, loads and an export takes no memory\n");
+}
+
 void testCard() {
     lib = new SampleLib;
     pj = new Project;
@@ -1525,6 +1679,8 @@ void testCard() {
     testWriteErrors();
     testCardComesBack();
     testPackSurvives();
+    testSealedHeap();
+    testReadsInPieces();
     testReviewCases();
     testAttackCases();
     testFolderGrowth();

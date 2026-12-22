@@ -34,6 +34,7 @@ void FxSection::init(float sr) {
 }
 
 void FxSection::setDegrade(uint16_t fxMask, const uint16_t ampMask[kSounds]) {
+    if (compOut_) fxMask |= 1u << 14;
     if (fxMask != degFx_) { degFx_ = fxMask; degDirty_ = true; }
     for (int p = 0; p < kSounds; ++p) if (ampMask[p] != degAmp_[p]) { degAmp_[p] = ampMask[p]; degDirty_ = true; }
 }
