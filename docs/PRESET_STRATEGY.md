@@ -20,7 +20,8 @@ is any good is decided by listening.
 | **Way of playing or sequencing** (listening, slices, takes, lean, morph) | One Starter or demo Ground that uses it from bar one, and two kits or phrases that set it up | That it can be touched and does something |
 | **Sample pack** | One kit that plays it; a role, level and, if it has a note, a root for every file | What the engines cannot do: rooms, hands, breath, objects |
 
-A Starter Pack is wider than a set. It gathers examples that belong together, from a song down to single sounds, so there are few of them.
+A Starter Pack is wider than a set. It gathers examples that belong together, from a song down to single sounds, so there are few of them. Every Starter has a break, a build and a peak:
+each ENERGY level plays more than the one under it (`when` in its brief; `tests/play/test_starters.cpp` counts).
 
 ## What one preset has to do
 

@@ -1,0 +1,19 @@
+# "Your songs": the next song comes in on the bar line, and UNDO brings the last one back.
+title Change songs without a stop
+starter RUSH HOUR
+press HOME
+press PLAY
+bars 2
+roll
+say A song is playing. Press {PROJECTS}, the F at the top, turn ROW to another one and press {OK}.
+starter RAFFLE
+say The old song plays to the end of its bar, and the new one starts on that line.
+song RAFFLE
+bars 4
+say Not that one? {UNDO}. The song you left comes back on the bar, still playing.
+press UNDO
+bars 1
+wait 0.3
+song RUSH HOUR
+bars 4
+cut
