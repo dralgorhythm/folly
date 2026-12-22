@@ -136,7 +136,7 @@ class Input {
     int failures_ = 0;              // consecutive failed reads: the bus is reset after a few (the stock keyboard_resetI2C)
     uint32_t lastPoll_ = 0;
 #if DBOY_KEY_LEVEL
-    PadLine line_[3];
+    PadLine line_[kPads];
 #endif
     uint32_t activityMs_ = 0;
     bool dark_ = false, wakeAsked_ = false;
