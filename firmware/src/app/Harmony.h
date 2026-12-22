@@ -87,6 +87,7 @@ class Harmony {
     void barStep(core::Tick tick, int ps);
     void deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from, int startBar);
     void dealTones(HeardChord& c);
+    bool dealLine(core::Tick at, int gi);   // queued_ is the chord of the bar line at `at` on Ground `gi`. False: it was already
     void dealQueued(core::Tick at, int gi);
     void publish();
     int chordVoicing(int li, const HeardChord& c, int tonic, int notch, int* out);

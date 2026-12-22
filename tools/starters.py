@@ -22,8 +22,6 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
     bpm, swing (none|light|medium|heavy), energy (low|mid|high: the resting Energy), poles ("Dust + Haunt", design 16.11; "none")
     world_a, world_b   a world's name (design T9) or null; a = {preset, knobs, hear, seed, mischief, quantize, cycle} sets slot A up
     bars               the Ground's length, 1..4 (a lane holds 64 steps)
-    level              every lane's LEVEL when it starts a song, 0.1 dB (default 0): what brings the twelve within 3 dB of each other.
-                       tests/app/test_starter_level.cpp measures it and prints each one's loudness
     key, scale         the key's note (app/Theory.h kNoteNames, sharps) and a kScales name: the project's, when the Starter starts one (H06)
     progression        {chords, rate, stack, spread, wander}: up to 8 degrees as numerals I..VII (case is ignored: the scale gives each
                        its quality; a trailing * borrows it from the parallel major or minor), bars per chord, STACK, SPREAD, WANDER
@@ -34,6 +32,8 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
         hits           X accent, x hit, o ghost, 2 3 4 a ratchet of that many, y a hit on every second pass of the lane,
                        z on every fourth (the turnaround that keeps a loop from standing still), . rest; repeated over `len` steps (default the Ground's)
         notes          one per hit, repeated: scale degrees on a KEY lane, chord tones on a CHORD lane, semitones on a FREE one
+        level          its LEVEL when the Starter starts a song, 0.1 dB: the mix. The kit's sound is on its role's loudness (tools/engine_presets.py
+                       kits trim), so another sound on the lane keeps the mix. tests/app/test_starter_level.cpp holds the twelve within 3 dB
         root gate micro prob mute base range  as the lane head and steps name them (app/Model.h lim::)
         phrase         a factory phrase by name (content/phrases/factory.json), in place of hits, notes and len: the lane's SOURCE is
                        PHRASE, so CHANNEL scrolls to the next of its kind. It carries its own gate, micro and chances, plays CHORD
@@ -63,13 +63,13 @@ POLES = ("Dust", "Haunt", "Glitch")
 COMBINE = {"world": "COMB_WORLD", "both": "COMB_BOTH", "agree": "COMB_AGREE", "silence": "COMB_STEPS_SILENCE"}
 FOLLOW = {"free": 0, "key": 1, "chord": 2}   # app::Follow (Theory.h)
 PHRASE_FOLLOW = {"bass": "chord", "chord": "chord", "arp": "chord", "lead": "key"}   # what a phrase's notes are (design 15); a drum kind has none
-WITH_PHRASE = ("phrase", "root", "mute", "base", "range")   # all a phrase lane says: the rest is the phrase's
+WITH_PHRASE = ("phrase", "root", "mute", "level", "base", "range")   # all a phrase lane says: the rest is the phrase's
 HITS = set("Xxo.234yz")
 LANES, MAX_STEPS, STEPS_PER_BAR, VOICES, KNOBS, CHANNELS = 10, 64, 16, 16, 4, 8   # core/Capacity.h
 NOTE, ROOT, GATE, MICRO, PROB, BASE, RANGE, KNOB = (-24, 24), (12, 108), (1, 127), (-12, 11), (0, 100), (-21, 21), (0, 14), (0, 127)
 SET_COLOUR = 0x80   # app/Starters.h kSetColour
 HAND_CARDS = (3, 5)   # cards a Starter deals (the hand has a slot per lane key)
-LEVEL = (-60, 60)   # a Starter's level, 0.1 dB: COLOUR LEVEL goes no higher
+LEVEL = (-300, 60)   # a lane's level, 0.1 dB: COLOUR LEVEL goes no higher
 CHORD_SLOTS = 8     # core/Capacity.h kChordSlots
 NUMERALS = ("I", "II", "III", "IV", "V", "VI", "VII")
 
@@ -335,7 +335,6 @@ def check(deck, kits, fw):
             for k in hand:
                 if k not in playable(deck):
                     errs.append("%s: hand card %r is not a Dare or a Move in the deck" % (tag, k))
-        in_range(tag, "level", b.get("level", 0), LEVEL, errs)
         bars = b.get("bars")
         if not isinstance(bars, int) or not 1 <= bars <= MAX_STEPS // STEPS_PER_BAR:
             errs.append("%s: bars is 1..%d" % (tag, MAX_STEPS // STEPS_PER_BAR)); bars = 1
@@ -382,7 +381,7 @@ def check(deck, kits, fw):
                     errs.append("%s: no factory phrase is called %r" % (lt, ln["phrase"]))
                 for key in set(ln) - set(WITH_PHRASE):
                     errs.append("%s: %r beside a phrase (a phrase lane has %s)" % (lt, key, ", ".join(WITH_PHRASE)))
-                for k, r in (("root", ROOT), ("base", BASE), ("range", RANGE)):
+                for k, r in (("root", ROOT), ("level", LEVEL), ("base", BASE), ("range", RANGE)):
                     if k in ln:
                         in_range(lt, k, ln[k], r, errs)
                 continue
@@ -393,7 +392,7 @@ def check(deck, kits, fw):
             hits = ln.get("hits", "")
             if not isinstance(hits, str) or set(hits) - HITS:
                 errs.append("%s: hits uses only %s" % (lt, "".join(sorted(HITS)))); hits = ""
-            for k, r in (("root", ROOT), ("gate", GATE), ("micro", MICRO), ("prob", PROB), ("base", BASE), ("range", RANGE)):
+            for k, r in (("root", ROOT), ("level", LEVEL), ("gate", GATE), ("micro", MICRO), ("prob", PROB), ("base", BASE), ("range", RANGE)):
                 if k in ln:
                     in_range(lt, k, ln[k], r, errs)
             for x in ln.get("notes", []):
@@ -476,16 +475,16 @@ def table(deck, kits, fw):
             hits = ln.get("hits", "")
             if on_world and comb == "COMB_WORLD":
                 hits = ""   # the world plays it alone: no steps
-            lanes.append("{Role::%s, %d, %s, %d, %d, %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, %d, %d, %d},   // %s" % (
-                role, 1 if ln.get("mute") else 0, src, slot, ch, comb,
+            lanes.append("{Role::%s, %d, %d, %s, %d, %d, %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, %d, %d, %d},   // %s" % (
+                role, 1 if ln.get("mute") else 0, ln.get("level", 0), src, slot, ch, comb,
                 ln.get("len", bars * STEPS_PER_BAR), ln.get("root", 60), ln.get("gate", 16), pitch, ln.get("base", 0), ln.get("range", 0),
                 ln.get("micro", 0), ln.get("prob", 100), fw["chords"].index(ln["chord"]) if "chord" in ln else 0,
                 cstr(hits), note0, len(ln.get("notes", [])), phrase["id"] if phrase else 0,
                 snd["sound"] + (" plays %s" % phrase["name"] if phrase else "") + (" on %s" % name + (" (not built: its steps)" if not on_world else "") if w else "")))
         pr = b["progression"]
         slots = ["{%d, %s}" % (d, "kSlotBorrow" if bor else "0") for d, bor in map(degree, pr["chords"])]
-        defs.append("    {%d, %s, %d, %d, %d, %d, %s, %d, %d, %d, {%s}, %d, %d, {%s}, %d, %d, %d, %d, %d, {%s}},   // %s %s, %s; %s %s %s; hand %s" % (
-            c["id"], cstr(c["name"].upper()), b["kit"], b.get("level", 0), b["bpm"], SWING[b["swing"]], REST[b["energy"]], bars, lane0, len(b["lanes"]), ", ".join(worlds),
+        defs.append("    {%d, %s, %d, %d, %d, %s, %d, %d, %d, {%s}, %d, %d, {%s}, %d, %d, %d, %d, %d, {%s}},   // %s %s, %s; %s %s %s; hand %s" % (
+            c["id"], cstr(c["name"].upper()), b["kit"], b["bpm"], SWING[b["swing"]], REST[b["energy"]], bars, lane0, len(b["lanes"]), ", ".join(worlds),
             fw["notes"].index(b["key"]), fw["scales"].index(b["scale"]), ", ".join(slots), len(slots), pr.get("rate", 1),
             pr.get("stack", 0), pr.get("spread", 0), pr.get("wander", 0),
             ", ".join(str(playable(deck)[k]) for k in b["hand"]),

@@ -39,8 +39,8 @@ option(DBOY_FLOAT_DSP "Build the CATHODE DSP in single precision" ON)
 # Cheap exp2/log2/tan/log1p/expm1 (dsp/include/nemesis/dsp/FastMath.h) in place of newlib's float libm. Needs FLOAT_DSP.
 option(DBOY_FAST_MATH "Use fast approximations for per-sample transcendentals" ON)
 
-# The DSP-review optimizations (docs/DSP_REVIEW.md): EXACT = bit-identical (bench/render_cov + cov_diff --exact),
-# APPROX = ~1 ulp .. 1e-8 (checked spectrally and for aliasing). Only the effects' oversampler (AMP) reads them now.
+# The effects cores' optimizations: EXACT = bit-identical,
+# APPROX = ~1 ulp .. 1e-8 (checked spectrally and for aliasing). Only the AMP's oversampler reads them.
 option(DBOY_FORK_EXACT "Bit-identical DSP optimizations" ON)
 option(DBOY_FORK_APPROX "Nearly exact DSP optimizations (needs DBOY_FORK_EXACT)" ON)
 # Screen saver: the display and its backlight go off after this many milliseconds without a key, knob or MIDI action (0 = never). Board scripts (tools/board_script.py)
@@ -72,6 +72,8 @@ file(GLOB FATFS_SRCS CONFIGURE_DEPENDS ${PLAT}/FatFs/src/*.c ${PLAT}/FatFs/App/*
 
 # DBOY_COLD_OS: -Os on the code that is never in the audio path (the UI, graphics, board drivers, MIDI, the codec setup, ST's HAL, FatFs). The app region is 99% full, and
 # this takes ~88 KB (10%) back without touching the engine's -O2. The audio functions and the ITCM list are unaffected (measured by T5, 2026-10-28).
+# The worlds are at -Os too, faces and kernels: a kernel ticks 96 times a beat, one a block at most, so it is no part of the dearest block
+# (72 scenes of tests/qemu/scenes.cpp, 2026-12-22: 6.9 KB back, the dearest block +0.0% in the middle scene, +1.0% in the worst).
 option(DBOY_COLD_OS "Optimise the cold directories for size" ON)
 # DBOY_ISR_APP: the files of app/ that the audio interrupt runs (the sequencer and what it drives). They keep -O2 like the engines; the glob
 # below had them at -Os from when app/ was only the UI (QEMU 2026-12-21: seq.step 18,011 -> 15,473 at -O2). What is cold inside them is marked
@@ -80,7 +82,7 @@ set(DBOY_ISR_APP Sequencer.cpp Harmony.cpp WorldSlots.cpp)
 if(DBOY_COLD_OS)
     file(GLOB _cold CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/app/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/app/modes/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/pages/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/scenes/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/views/*.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/board/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/midi/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/codec/*.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/board.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/worlds/*Face.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/board.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/worlds/*.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/memory/*.cpp)
     foreach(_isr ${DBOY_ISR_APP})
         list(REMOVE_ITEM _cold ${CMAKE_CURRENT_SOURCE_DIR}/src/app/${_isr})
@@ -183,6 +185,15 @@ target_compile_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
     -fno-math-errno
     -Wall -Wno-unused-parameter
     $<$<CONFIG:Release>:${DBOY_OPT_LEVEL}> $<$<CONFIG:Debug>:-Og -g3>)
+# Partial redundancy elimination copies code to save a load on one path. Only the files that earn it keep it: the engines (without it STRING's
+# string build is 11% dearer), the step (1.5%) and PUNCH's tape (9%). Elsewhere it was flash for at most 0.6% of a block (72 scenes, 2026-12-22).
+file(GLOB PRE_SRCS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/engines/*.cpp)
+list(APPEND PRE_SRCS ${CMAKE_CURRENT_SOURCE_DIR}/src/fx/FxTape.cpp)
+foreach(_isr ${DBOY_ISR_APP})
+    list(APPEND PRE_SRCS ${CMAKE_CURRENT_SOURCE_DIR}/src/app/${_isr})
+endforeach()
+target_compile_options(dboy_cathode.elf PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-tree-pre>)
+set_property(SOURCE ${PRE_SRCS} APPEND PROPERTY COMPILE_OPTIONS -ftree-pre)
 # The 16 KB stack at the top of DTCM instead of the end of AXI SRAM (#68). Board-verified in K1 (docs/BOARD_TESTING.md).
 option(DBOY_STACK_DTCM "Put the stack in DTCM (verified on the board in K1)" ON)
 if(DBOY_STACK_DTCM)

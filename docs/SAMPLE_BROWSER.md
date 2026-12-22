@@ -6,13 +6,7 @@ To put your own samples on a card (any WAV, trimmed, 48 kHz mono, named to fit, 
 
 Every knob that picks a sample works the same way. **Turn it** and it moves one sample inside the folder. **Hold SHIFT and turn it** and it moves one folder. SHIFT is the panel's big step on any knob; on a sample knob the big step is a folder.
 
-| Where | Knob |
-|---|---|
-| PLAY, on a sampler lane | B1 |
-| STEP, on a sampler lane | T1, the lane's sample |
-| STEP 2/3, SAMPLE PER STEP | T1, the lane's sample. B1, the step's sample lock |
-| STEP 3/3, TRACKER | B3, the step's sample lock |
-| SAMPLE page (OSC 1) | T1. With a step's lock open it is the step's sample lock |
+The same knob is on HOME, on SAMPLE, and as a step's own sample on STEP's SAMPLES and TRACKER faces.
 
 The knob's cell shows the folder, the place in the folder and the sample:
 
@@ -29,7 +23,7 @@ Nothing that plays. The lane keeps its sample, and a step keeps its lock. The kn
 
 The name on the cell turns amber: that sample is on show, not picked, and it is heard once when the knob stops. The first turn of the sample knob, either way, picks the sample on show. After that each turn moves one sample. To leave without picking, turn the folder knob back to the folder of the sample in use, or leave it: the lane plays on.
 
-A pick is live, as the sample knob always was: the lane plays the new sample at its next hit. UNDO takes back a whole run of turns in one go, for a lane or for a step. Moving the folder knob is nothing to undo. To listen without changing anything, use FILE: it plays the list and only OK loads.
+A pick is live, as the sample knob always was: the lane plays the new sample at its next hit. UNDO takes back a whole run of turns in one go, for a lane or for a step. Moving the folder knob is nothing to undo. To listen without changing anything, use SOUNDS: it plays the list and only OK loads.
 
 ## Where it starts
 
@@ -42,15 +36,11 @@ A pick is live, as the sample knob always was: the lane plays the new sample at 
 
 A folder with no samples is passed over. Takes are in the folder REC, like any other, at the end of it.
 
-## FILE
+## SOUNDS
 
-FILE on a sampler part is the same list, on a whole screen. It opens in the folder the lane's knob is in, on the lane's sample. Its CATEGORY knob and LEFT and RIGHT move the same folder memory, so a folder chosen in FILE is the one the sample knob is in afterwards, and the other way round. CATEGORY also has ALL, the whole list. OK loads to the lane; a step's lock is picked with its knob.
+SOUNDS on a sampler lane is the same list, on a whole screen. It opens in the folder the lane's knob is in, on the lane's sample. Its CATEGORY knob and LEFT and RIGHT move the same folder memory, so a folder chosen there is the one the sample knob is in afterwards, and the other way round. CATEGORY also has ALL, the whole list. OK loads to the lane; a step's lock is picked with its knob.
 
-ROLE (the knob where a synth lane has ENGINE; KITS is its left stop) narrows the list to one role across every folder, or inside the one CATEGORY is on. A sample's role comes from its folder's `TAGS.TXT` (one line a file: name, role, root, notes, and in the factory packs a level in dB that every hit of the file takes, so a folder's files play equally loud; `tools/sample_prep.py` and `tools/sample_pack.py` write it), else from the folder's name (`KICK`, `Hats`, `ATTIC SNARE`: the last word, plurals and sample_prep's words such as HIHAT or CLAP too). FILE opens on ALL. A BASS, CHORD, LEAD or PAD sample tagged with a root plays tuned to the project's key (its root on the key, the nearer way); drums play as they are.
-
-## On the web panel
-
-The web panel's knobs have stops, so they show a place: the sample's place in the folder, or with SHIFT down the folder's place among the folders. A step's knob has LANE at its left stop.
+ROLE narrows the list to one role across every folder, or inside the one CATEGORY is on. A sample's role comes from its folder's `TAGS.TXT` (one line a file: name, role, root, notes, and in the factory packs a level in dB that every hit of the file takes, so a folder's files play equally loud; `tools/sample_prep.py` and `tools/sample_pack.py` write it), else from the folder's name (`KICK`, `Hats`, `ATTIC SNARE`: the last word, plurals and sample_prep's words such as HIHAT or CLAP too). SOUNDS opens on ALL. A BASS, CHORD, LEAD or PAD sample tagged with a root plays tuned to the project's key (its root on the key, the nearer way); drums play as they are.
 
 ## Previews
 
@@ -58,6 +48,3 @@ A preview reads the card, tens of milliseconds, and the panel waits for it. A sl
 
 A sample over about 12 seconds does not fit the preview buffer. The screen says TOO LONG TO PREVIEW, and the sample can still be picked and played on a lane. A file that cannot be read says so too.
 
-## In the code
-
-`SampleBrowser` (`firmware/src/app/SampleBrowser.h`, header only, tests in `tests/app/test_sample_browser.cpp`) holds the folder memory (`laneFolder_`, `stepFolder_`, `stepMoved_`, `catLast_`), the knob's cell and the audition debounce, over `SampleLib` and the `Services` audition hooks. `SampleBrowser::Pick` says what a knob picks for: a lane's own sample, or a step's lock; `Ui::pickAt` fills it in from the project (the sample it has, the lane's, the step's place). `turn` is the sample knob and says what the turn comes to (pick a sample, or say why not); `Ui::pickPut` puts the pick on the lane or the step (with its undo) and tells the browser what it left behind. `folderTurn` is the folder knob, `cell` draws both knobs' cell, and `bindings` swaps a sample knob for `B::Folder` while SHIFT is down. `SampleLib`'s `cat*` functions walk a category: its samples need not sit together, as built-in samples and takes are elsewhere in the list.
