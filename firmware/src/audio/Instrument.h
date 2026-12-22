@@ -92,7 +92,12 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // ---- requests from the main loop (a lock-free queue the audio interrupt drains)
     void auditionSample(int sample);
     void auditionSlice(int sample, int slice);   // one slice of a sample the project has cut
-    void previewPreset(int part, int preset);
+    // ---- a sound on trial (the main loop, under an AudioHold): `part` plays it in place of its own from the next block on, the song's notes and the
+    // player's keys, and the project is never written. What the lane holds starts over in the new sound; a lane with nothing to play for a beat (at
+    // once when stopped) plays three notes. endTrial: its own sound again. Loading the same preset then goes on without a break.
+    void trySound(int part, const app::Sound& so, const app::FxSettings& fx);
+    void previewPreset(int part, int preset);   // trySound with what loading the preset (read: presetReady) would make of the lane
+    void endTrial();
     void stopAllSound();
     void stopSamplers();   // the sampler parts and the audition fade out (6 ms); the synth parts play on
     void stopReading(const int16_t* lo, const int16_t* hi);   // only the hits that read sample memory in [lo, hi) fade out (6 ms)
@@ -186,7 +191,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // A note on an engine lane. Every allocation of a slot gets a new generation; an event or a handle that names an older
     // generation does nothing (the slot has been reused).
     struct Note {
-        bool used = false, live = false, preview = false;
+        bool used = false, live = false;
         uint16_t gen = 0;
         int8_t midi = 0, voice = -1;
         uint64_t group = 0;
@@ -218,7 +223,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         uint8_t type, part;
         int16_t a;
     };
-    enum : uint8_t { ReqAudition = 1, ReqPreview, ReqStop, ReqStopSamplers, ReqAuditionSlice, ReqStopReading };
+    enum : uint8_t { ReqAudition = 1, ReqStop, ReqStopSamplers, ReqAuditionSlice, ReqStopReading };
     // a note being played from MIDI in, so its note-off finds it
     struct MidiHeld {
         bool used = false;
@@ -256,7 +261,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void sendOff(int slot);
     void sendAllOff();
     void syncParts();
-    int allocNote(int part, int midi, bool live, bool preview);   // a slot, or -1
+    int allocNote(int part, int midi, bool live);   // a slot, or -1
     bool queue(const Ev& e);
     void startLaneNote(const Ev& e);
     void dropSurplusStarts();
@@ -364,8 +369,6 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     bool useFx_ = false;            // this block's parts go through the effects section
     uint32_t struck_ = 0;           // a bit per part with a hit since the last block's glideLevels
     uint32_t sounding_ = 0;         // a bit per part that rendered anything into its buffers this block
-    uint64_t previewFxUntil_ = 0;   // the preview's effects stay on until its notes have released (a few seconds after the last note-off)
-    app::FxSettings previewFx_;     // the effects while a preset is previewed: the project's with the preset's sends, amp and shared settings on its part
 
     // the degrade ladder over the parts
     app::Ladder ladder_;
@@ -388,15 +391,17 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     bool autoDegrade_ = true;
     LevelTrace trace_;
 
-    // a preset preview: three notes with the preset's engine, values and COLOUR on a lane of its own (EngineLanes::kPreview), heard through the
-    // part's fader and effects. The part keeps its engine, its patch and the notes it is playing.
-    int16_t previewValues_[cap::kSoundParams] = {};
-    int16_t previewColour_[cap::kColourParams] = {};
-    int16_t previewTrim_ = 0;   // its loudness match (Sound::trim)
-    uint32_t previewGen_ = 0;
-    int previewPart_ = -1;      // while its notes are held (-1: none)
-    int previewOut_ = 0;        // the part whose buffer it renders into, its tail too
-    void renderPreview(int from, int to);
+    // the sound on trial. The main loop writes the half not playing and asks; the block after next takes it (the one between keeps its lanes' last
+    // samples, so a note that ends with its engine fades from there, as at a kit's landing)
+    struct Trial { alignas(4) app::Sound sound; app::FxSettings fx; };   // (on a word: Resolver::lay reads it by words, as it does the project)
+    enum : uint8_t { kTrialRests, kTrialAsked, kTrialKept };
+    Trial trial_[2];   // count-ok: the one that plays and the one being written
+    uint8_t trialAt_ = 0, trialStep_ = kTrialRests;
+    int8_t trialOn_ = -1, trialNext_ = -1;   // the lane that plays it, and the one asked for (-1: none)
+    const app::Sound& sound(int p) const { return p == trialOn_ ? trial_[trialAt_].sound : pj_->sounds[p]; }   // what lane p plays
+    bool otherEngine(int p) const { return sound(p).engine != pj_->sounds[p].engine; }   // (its steps' locks name another engine's knobs)
+    void takeTrial();
+    int previewPart_ = -1;      // three notes for a lane with nothing to play (-1: none)
     int16_t seenTrim_[app::kSounds] = {};
     float laneGain(int p, const int16_t* colour) const;   // LEVEL over the trim
     PreviewNote preview_[3];

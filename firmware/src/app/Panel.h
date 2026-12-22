@@ -73,6 +73,7 @@ class Panel {
     bool autoDegrade_ = true;          // the CPU governor is on (MIXER; the engine reads it)
     int previewPending_ = -1;          // a synth preset about to audition (BROWSE), after the knob settles
     uint32_t previewAt_ = 0;
+    int trying_ = -1;                  // the lane that plays a preset on trial (-1: none)
     int sliceCutFor_ = -1;             // the sample whose SENS or GRID moved: cut anew when the knob has stopped
     uint32_t sliceCutAt_ = 0;
     uint32_t loopKnobAt_ = 0;          // the last turn of a knob that moves a loop

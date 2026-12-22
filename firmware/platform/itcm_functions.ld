@@ -33,7 +33,7 @@
 *(.text._ZN5audio10Instrument13updateListensEv)
 *(.text._ZN5audio10Instrument14renderSamplersEi)
 *(.text._ZN5audio10Instrument7sendOffEi)
-*(.text._ZN5audio10Instrument9allocNoteEiibb)
+*(.text._ZN5audio10Instrument9allocNoteEiib)
 *(.text._ZN5audio10Instrument9trimNotesEii)
 *(.text._ZN5audio11EngineLanes12renderVoicesERNS0_4LaneEPfS3_i)
 *(.text._ZN5audio11EngineLanes4bindEitPKsS2_im)

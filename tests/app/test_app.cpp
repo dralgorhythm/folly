@@ -1623,6 +1623,12 @@ static void testUndoFillNav() {
     int16_t before[cap::kSoundParams]; memcpy(before, r.pj->sounds[0].params, sizeof(before));
     r.key(Key::Down); r.sv.now += 50; r.ui->tick(); ok(r.sv.previews.empty(), "no preview while scrolling fast");
     r.sv.now += 200; r.ui->tick(); ok(r.sv.previews.size() == 1 && r.sv.previews[0].preset == r.ui->browseItem(1), "the preset plays after the knob settles");
+    ok(!r.sv.previewsOver, "the lane keeps playing it while the shelf is open");
+    r.key(Key::Down); r.sv.now += 50; r.key(viewOf(Place::File).key); r.ui->tick(); r.sv.now += 500; r.ui->tick();
+    ok(r.sv.previewsOver == 1 && r.sv.previews.size() == 1, "left: the lane has its own sound back, and the row under the last turn is not heard on the next page");
+    r.key(viewOf(Place::File).key); r.key(Key::Down); r.sv.now += 200; r.ui->tick(); r.ui->turn(2, 1); r.ui->tick();
+    ok(r.sv.previewsOver == 2, "another lane on the shelf: the first has its own sound back");
+    r.ui->turn(2, -1); r.ui->tick();
     ok(memcmp(before, r.pj->sounds[0].params, sizeof(before)) == 0, "the sound is not changed by a preview");
     for (int k = 0, n = r.ui->browseCount() + 5; k < n; ++k) r.key(Key::Down);   // (the whole list, however many presets the library holds)
     ok(r.ui->browseIdx() == r.ui->browseCount() - 1, "down stops at the end of the list");
@@ -3021,7 +3027,7 @@ static void testShedFloor() {
             // only COLOUR moves: the description recoloured is the one worked out from nothing (what a card on every lane relies on)
             cost::PartDesc re = pd;
             for (int c = 0; c < engines::colour::kParams; ++c) so.colour[c] = draw(0, 1) ? engines::colour::kParamDefs[c].def : (int16_t)draw(engines::colour::kParamDefs[c].lo, engines::colour::kParamDefs[c].hi);
-            recolourDesc(*pj, 0, re);
+            recolourDesc(*pj, 0, pj->sounds[0], re);
             const cost::PartDesc fresh = partDesc(*pj, 0);
             bool same = re.details == fresh.details && re.amp == fresh.amp;
             for (int k = 0; same && k <= fresh.details; ++k)

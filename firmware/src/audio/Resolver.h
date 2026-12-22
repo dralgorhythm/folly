@@ -60,12 +60,22 @@ class Resolver {
 
     void bind(const app::Project& pj) {
         base_ = sounds::tables(pj);
+        over_ = kNoSound;
         fxBase_ = &pj.fx;
         fxReleaseAll();
         for (int s = 0; s < kSounds; ++s) { eff_[s] = base_[s]; dirty_[s] = ~0ull >> (64 - kWords); gen_[s] = gen_[s] + 1; }
     }
 
     // ---- the audio interrupt
+    // A sound on trial (Instrument::trySound): from the next recompose `sound` plays `as`, with the effects `fx`, and base is not looked at for it.
+    // kNoSound: the project's again.
+    static constexpr int kNoSound = -1;
+    void lay(int sound, const sounds::Table* as, const app::FxSettings& fx) {
+        over_ = sound;
+        overAs_ = as;
+        fxBase_ = &fx;
+        fxMoved_ = true;
+    }
     // At the start of a block: every word of base that moved since the last block goes into eff and sets its dirty bit. Returns a bit per
     // sound that changed. (Phase 1: a memcmp per sound when nothing moved, the cost of the check it replaced.)
     // `patches`: of the sounds that moved in their engine's own params (and COLOUR) alone, how many follow in this block; the rest wait their
@@ -74,7 +84,7 @@ class Resolver {
         uint32_t changed = 0;
         waiting_ = false;
         for (int k = 0, s = patches < kSounds ? turn_ : 0; k < kSounds; ++k, s = s + 1 < kSounds ? s + 1 : 0) {
-            const Word* b = words(base_[s]);
+            const Word* b = words(s == over_ ? *overAs_ : base_[s]);
             Word* e = words(eff_[s]);
             uint32_t any = 0;
 #pragma GCC unroll 8
@@ -237,6 +247,8 @@ class Resolver {
     }
     static_assert(offsetof(app::Project, sounds) % 4 == 0, "the project's sounds start on a word");
     const sounds::Table* base_ = nullptr;
+    const sounds::Table* overAs_ = nullptr;   // lay()
+    int over_ = kNoSound;
     alignas(4) sounds::Table eff_[kSounds];
     uint64_t dirty_[kSounds] = {};
     volatile uint32_t gen_[kSounds] = {};

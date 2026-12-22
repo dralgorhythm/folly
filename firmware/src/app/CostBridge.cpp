@@ -61,23 +61,29 @@ static_assert(engines::colour::kShedRungs < cost::kDetails, "a lane has room for
 static uint8_t ampOf(const Project& pj, int part) { return (snd::ampHeld(pj) >> part) & 1 ? (uint8_t)clampi(snd::ampModel(pj, part), 1, 4) : 0; }
 
 cost::PartDesc partDesc(const Project& pj, int part, uint8_t priorityOverride) {
+    cost::PartDesc d = partDesc(pj, part, pj.sounds[part]);
+    if (priorityOverride != 0xFF) d.priority = priorityOverride;
+    return d;
+}
+
+cost::PartDesc partDesc(const Project& pj, int part, const Sound& so) {
     cost::PartDesc d;
-    const bool smp = snd::sampler(pj, part);
-    setDetails(d, colourRungs(pj.sounds[part]), engineRungs(pj.sounds[part], smp ? nullptr : engines::find(snd::kind(pj, part))));
-    d.voices = (uint8_t)snd::voices(pj, part);
-    d.priority = priorityOverride != 0xFF ? priorityOverride : (uint8_t)snd::priority(pj, part);
+    const bool smp = so.engine == core::unit::Sampler;
+    setDetails(d, colourRungs(so), engineRungs(so, smp ? nullptr : engines::find(so.engine)));
+    d.voices = so.voices;
+    d.priority = so.priority;
     d.sampler = smp;
     d.amp = ampOf(pj, part);
     return d;
 }
 
-void recolourDesc(const Project& pj, int part, cost::PartDesc& d) {
+void recolourDesc(const Project& pj, int part, const Sound& so, cost::PartDesc& d) {
     int at = d.details;                              // the engine's rungs start where its mask is still empty
     while (at > 0 && d.engineMask[at]) --at;
     Rungs engine;
     engine.n = d.details - at;
     for (int i = 0; i <= engine.n; ++i) { engine.cost[i] = d.voiceAt[at + i]; engine.mask[i] = d.engineMask[at + i]; }
-    setDetails(d, colourRungs(pj.sounds[part]), engine);
+    setDetails(d, colourRungs(so), engine);
     d.amp = ampOf(pj, part);
 }
 

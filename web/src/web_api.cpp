@@ -156,6 +156,7 @@ struct WebServices : HostServices {
     float laneLevel(int lane) override;
     float listenOut(int lane, int point) override;
     void previewPreset(int part, int preset) override;
+    void previewOver() override;
     void auditionSample(int sample) override;
     void auditionSlice(int sample, int slice) override;
     void wavesChanged() override { wavesDirty = true; }
@@ -292,9 +293,9 @@ struct Web {
     int libraryCount = 0;
     WebBankPack bankPack;
     audio::WaveBanks* cardBanks = new audio::WaveBanks;
-    int16_t previewBanks[audio::kBanksPerSound] = {};   // the banks of the preset being browsed, wanted until previewUntil (as firmware/src/board/SampleFeed.cpp)
+    int16_t previewBanks[audio::kBanksPerSound] = {};   // the banks of the preset being browsed (as firmware/src/board/SampleFeed.cpp)
     int previewBankCount = 0;
-    uint32_t previewUntil = 0;
+    uint32_t previewUntil = 0;   // wb_device_preview's end (0: none)
     Kit staged;             // the kit waiting for its bar line (app/KitSwap.h)
 
     Kit home;               // the player's own while the song plays on another
@@ -306,7 +307,7 @@ struct Web {
     // The banks the project and a preview play, as the board's main loop lists them
     int wantedBanks(int16_t ids[audio::kCardBanksWanted]) const {
         int n = audio::cardBanksOf(*pj, ids);
-        if ((int32_t)(previewUntil - nowMs()) > 0) for (int i = 0; i < previewBankCount; ++i) ids[n++] = previewBanks[i];
+        for (int i = 0; i < previewBankCount; ++i) ids[n++] = previewBanks[i];
         return n;
     }
     // Puts those that have come in the store; one still on its way plays the built-in wave until it lands
@@ -324,9 +325,13 @@ void WebServices::throwSend(int lane, int slot, bool on) { W->inst->throwSend(la
 void WebServices::previewPreset(int part, int preset) {
     if (!presetLoad(preset)) return;
     W->previewBankCount = cardBanksOfPreset(preset, W->previewBanks);
-    W->previewUntil = W->nowMs() + 4000;
     W->loadBanks();
     W->inst->previewPreset(part, preset);
+}
+
+void WebServices::previewOver() {
+    W->previewBankCount = 0;
+    W->inst->endTrial();
 }
 
 bool WebServices::exportStart(int kind, int song) {
@@ -440,8 +445,12 @@ EMSCRIPTEN_KEEPALIVE int wb_load_preset(int id) {
     if (!W->ui->debugLoadPreset(0, id)) return 0;
     return 1;
 }
-// The three notes the panel plays when a row is picked in BROWSE
-EMSCRIPTEN_KEEPALIVE void wb_device_preview(int id) { if (!W->ui->exporting()) W->sv.previewPreset(0, id); }
+// A preset on the first lane, as SOUNDS plays it; the lane has its own sound back after a while (nobody leaves a page here)
+EMSCRIPTEN_KEEPALIVE void wb_device_preview(int id) {
+    if (W->ui->exporting()) return;
+    W->sv.previewPreset(0, id);
+    W->previewUntil = W->nowMs() + 4000;
+}
 
 // ---- engine and sound
 EMSCRIPTEN_KEEPALIVE void wb_set_engine(int) {}   // (one engine now: the board's)
@@ -638,6 +647,7 @@ EMSCRIPTEN_KEEPALIVE void wb_render(float* left, float* right, int frames) {
     Web& w = *W;
     w.sv.now = w.nowMs();
     w.ui->tick();
+    if (w.previewUntil && (int32_t)(w.nowMs() - w.previewUntil) >= 0) { w.previewUntil = 0; w.sv.previewOver(); }
     w.loadBanks();
     if (w.ui->exporting()) {   // the instrument is taken: silence, and the clock goes on
         memset(left, 0, sizeof(float) * (size_t)frames);

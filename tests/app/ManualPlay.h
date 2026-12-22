@@ -628,7 +628,10 @@ void readSounds() {
     const Sound own = r.snd();
     const size_t heard = r.sv.previews.size();
     r.turn("SCROLL", 3); r.wait(1000);
-    r.is(r.sv.previews.size() > heard && !memcmp(&own, &r.snd(), sizeof own), "scroll and stop, and it plays; the lane keeps its own");
+    r.is(r.sv.previews.size() > heard && !memcmp(&own, &r.snd(), sizeof own), "scroll and stop, and it plays; nothing is changed");
+    const int over = r.sv.previewsOver;
+    r.press("HOME"); r.wait(50); r.is(r.sv.previewsOver == over + 1, "leave, and the lane has its own sound back");
+    r.press("SOUNDS"); r.turnTo("ROLE", "ALL", -1); r.turn("SCROLL", 3); r.wait(1000);
     r.press("OK"); r.is(memcmp(&own, &r.snd(), sizeof own), "until OK"); r.press("UNDO"); r.press("HOME");
     r.at("loads the sound and takes you back");
     r.press("HOME"); r.press("SOUNDS"); r.turn("SCROLL", 1);
