@@ -93,6 +93,9 @@ struct Transport {
     volatile uint8_t drops = 0;   // counted by the main loop when a song goes (app/Performers.h): the changes that waited for a bar line go with it
     volatile uint8_t muteFlips[kLanes] = {};
     volatile uint8_t muteLanded[kLanes] = {};
+    // Solo: a bit per lane that is heard, 0: no solo, each lane's own mute decides (laneHeard). The main loop writes it (Ui::soloLane); it is
+    // how the player listens, not part of the song: no save, UNDO or export has it.
+    volatile uint16_t solo = 0;
     TapRing<LiveHit> live;     // lane keys played on HOME (L9): main loop to sequencer
     TapRing<RecHit> recorded;  // the ones REC was on for, placed in the Ground: sequencer to main loop
     volatile uint8_t fillLanded = 0;   // the FILL key as the sequencer has it (app/Energy.h FillHold), from LandKind::Fill. The sequencer's
@@ -102,7 +105,14 @@ struct Transport {
     volatile uint16_t cardRefused = 0;   // the last card that landed and had nothing to change (CardTable::land): the panel says so
     volatile uint32_t cardRefusals = 0;  // how many have been: the panel speaks when it moves
     KitSwapLog kit;    // a kit swap on the bar (app/KitSwap.h): the main loop stages and posts, the sequencer lands
+    // Counted when a change the player made lands and writes the project (a mute, a card, a kit): UNDO (app/Undo.h) looks for what it changed.
+    volatile uint32_t landed = 0;
+    // Counted a lane when the song row sets its mute: nobody's gesture, so UNDO takes it as it is and never brings it back.
+    volatile uint8_t rowMuted[cap::kLanes] = {};
 };
+
+// Whether lane `lane`, muted or not, is heard: a solo decides for every lane while there is one.
+inline bool laneHeard(uint32_t solo, int lane, bool muted) { return solo ? (solo >> lane & 1) != 0 : !muted; }
 
 // A mute flip (or an odd number of them) on lane `lane` is posted and has not landed: the lane will change at its step line.
 inline bool mutePending(const Transport& tp, int lane) { return ((uint8_t)(tp.muteFlips[lane] - tp.muteLanded[lane]) & 1) != 0; }

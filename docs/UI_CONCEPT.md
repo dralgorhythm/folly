@@ -114,7 +114,7 @@ Per lane: **n** (steps, 1-32), **k** (hits, 0-n), **r** (rotation, 0..n-1), show
 - Turning n, k or r regenerates the lane's base pattern immediately and the grid redraws (Bjorklund distribution).
 - **Manual edits are an overlay on the Euclid base**, not a replacement: toggling a step stores "flip this step", so changing k later
   keeps your hand-made changes. CLEAR on a lane removes the overlay, a second press also turns Euclid off, and turning k brings it back. Holding CLEAR for a
-  second on PLAY or STEP empties every lane in the pattern (rhythm, tapped steps, locks, slice SYNC); the lanes keep their sounds, and one SHIFT + CLEAR brings it all back.
+  second on PLAY or STEP empties every lane in the pattern (rhythm, tapped steps, locks, slice SYNC); the lanes keep their sounds, and one UNDO brings it all back.
 - Lane length is independent per lane, so lanes of different n run polyrhythmically against the shared clock.
 
 ## 6b. Parameter locks (p-locks)
@@ -267,7 +267,7 @@ playing waits for the end of the current one.
   While a song plays it chooses the pattern (the PATTERN knob says so), the transport corner shows `▶ SONG`, and the playing row is
   marked with its repeat count.
 - **Project file.** A project is one file on the SD card: 16 patterns (every lane, step, lock, chord and per-step sample), 8 songs, the
-  seven parts' sounds, key, scale, tempo, swing and master level. The Drumboy starts with an empty project: the lanes and sounds are there, with nothing to play. PROJECT lists the firmware's three factory projects (F1 DEMO, F2 TECHNO, F3 MASCHINE) and then 30 card slots, in one scrolling list. B1 walks it; OK loads a row (undoable). A factory project loads as a copy to change and save to a slot; the original cannot be overwritten or deleted, and it keeps its name in its first slot. On a slot, SHIFT + OK
+  seven parts' sounds, key, scale, tempo, swing and master level. The Drumboy starts with an empty project: the lanes and sounds are there, with nothing to play. PROJECTS lists DEMO, a new song from each of the twelve Starters, and then 30 card slots, in one scrolling list. ROW walks it; OK loads a row (undoable). One of the firmware's own loads as a copy to change and save to a slot; the original cannot be overwritten or deleted, and it keeps its name in its first slot. On a slot, SHIFT + OK
   saves the whole project there, and ○ twice deletes it (undoable until the power goes or the next undoable action). The mockup keeps the card in the browser; the firmware will write the
   same structure to the SD card.
 - The CPU details (voice cost, heavy filters, degrade ladder) moved from PROJECT to MIXER view 2, next to the priorities they depend on.

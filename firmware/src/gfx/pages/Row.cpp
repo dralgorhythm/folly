@@ -1,0 +1,133 @@
+#include "app/KeyMap.h"
+#include "app/LaneTrack.h"
+#include "app/Row.h"
+#include "gfx/ArtPixel.h"
+#include "gfx/pages/Page.h"
+
+namespace gfx::page {
+
+// ROW (design 13.1): the song as a paper roll, punched like a player piano's. Along the top the whole song as a strip, each slot as wide as
+// it is long. Under it the roll: a sheet per slot, punched with one bar of its Ground, a row of holes per lane in the lane's colour. A lane that
+// plays by itself (a world, a phrase, a lane it follows) is a thread until the song reaches it; then its holes are what it has just played. The
+// roll keeps the picked slot in sight. Playing, a bar crosses the sheet a step at a time and the sheet turns to the bar being played.
+namespace {
+
+constexpr int kSheetW = 288, kSheetY = 160, kSheetH = 278, kEdge = 14;   // the sheet and its feed-hole edges
+constexpr int kColW = 17, kRowH = 20, kHole = 12, kGridX = 8, kGridY = kSheetY + 46;
+constexpr int kSteps = cap::kStepsPerBar;
+constexpr uint32_t kFeed = 0x14110e, kThread = 0xb09f7f;
+
+// One sheet: `bar` of the Ground is punched on it. `ph`: the step of that bar sounding now, -1 none; `track`: what the lanes just played, or null.
+void drawSheet(Canvas& cv, const Project& pj, int ground, int x, int bar, int ph, const LaneTrack* track, bool lit) {
+    const Ground& g = pj.grounds[ground];
+    const uint32_t paper = lit ? kCardStock : kCardShade;
+    cv.fill(x, kSheetY, kSheetW, kSheetH, paper);
+    cv.fill(x + kSheetW - 1, kSheetY, 1, kSheetH, kCardLine);   // the fold to the next sheet
+    for (int c = 0; c < kSteps; c += 2) {
+        cv.fill(x + kGridX + c * kColW + 14, kSheetY + 4, 6, 6, kFeed, 255, 3);
+        cv.fill(x + kGridX + c * kColW + 14, kSheetY + kSheetH - 10, 6, 6, kFeed, 255, 3);
+    }
+    for (int c = 4; c < kSteps; c += 4) cv.fill(x + kGridX + c * kColW - 1, kGridY, 1, cap::kLanes * kRowH, kCardLine, 60);   // the beats
+    if (ph >= 0) cv.fill(x + kGridX + ph * kColW, kGridY - 2, kColW - 1, cap::kLanes * kRowH + 2, kCardInk, 60, 3);
+    for (int li = 0; li < cap::kLanes; ++li) {
+        if (!lanePlaysOn(pj, g, li)) continue;
+        const LaneHead& h = g.lanes[li];
+        const int n = h.len ? h.len : 1, y = kGridY + li * kRowH + (kRowH - kHole) / 2;
+        const bool itself = playsByItself(h), smp = samplerOf(pj, li);
+        const uint32_t col = pj.sounds[li].mute ? kThread : kPartHex[li];
+        if (itself) art::dots(cv, x + kGridX + 6, y + kHole / 2, x + kGridX + kSteps * kColW - 8, y + kHole / 2, 9, mix(col, paper, 150));
+        for (int c = 0; c < kSteps; ++c) {
+            const int s = (bar * kSteps + c) % n;
+            bool on = stepView(g, li, s, false, smp).on, old = false;
+            if (itself && track && !on) {   // the loudest of what fell in this step, this pass or the one before
+                for (int p = s * LaneTrack::kPlaces / n; p < (s + 1) * LaneTrack::kPlaces / n; ++p)
+                    if (track[li].at[p]) { on = true; old = track[li].at[p] & LaneTrack::kBefore; }
+            }
+            if (!on) continue;
+            const int hx = x + kGridX + c * kColW + (kColW - kHole) / 2;
+            if (c == ph) cv.fill(hx - 2, y - 2, kHole + 4, kHole + 4, kCardInk, 255, 5);   // sounding now: ringed in ink
+            cv.fill(hx, y, kHole, kHole, old ? mix(col, paper, 110) : col, 255, 4);
+        }
+    }
+}
+
+}  // namespace
+
+void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    const Project& pj = ui.project();
+    const int n = pj.rowLen, cur = ui.rowCursor();
+    const bool live = f.tp.playing && f.tp.songPlaying;
+    constexpr int kX = 32, kW = 896;
+    cv.text(F::kDisplay600_16, kX, 102, "SONG", kDim, Align::Left, kLs04);
+    Text t;
+    if (!n) {   // the first sheet waits off the roll: the Ground on show, and the key that puts it on
+        cv.text(F::kMono400_16, 224, 101, "NO SONG YET", kInk);
+        drawSheet(cv, pj, f.tp.pat, kX, 0, -1, nullptr, false);
+        t.add("GROUND ").num(f.tp.pat + 1);
+        cv.text(F::kDisplay600_16, kX + 14, kSheetY + 20, t.c_str(), kCardInk, Align::Left, kLs06);
+        cv.stroke(kX + kSheetW + 12, kSheetY, kW - kSheetW - 12, kSheetH, 2, kOffText, true, 255, 4);
+        t.clear();
+        t.add(app::keymap::capOf(Key::Ok)).add(" adds the Ground on show");
+        cv.text(F::kMono400_16, kX + kSheetW + 12 + (kW - kSheetW - 12) / 2, kSheetY + kSheetH / 2 - 10, t.c_str(), kInk, Align::Center);
+        return;
+    }
+    uint32_t total = 0;
+    for (int s = 0; s < n; ++s) total += app::rowSlotSteps(pj, s);
+    t.num(n).add(n == 1 ? " SLOT" : " SLOTS").add(GLYPH_DOT).num((int)(total / cap::kStepsPerBar)).add(" BARS").add(GLYPH_DOT).add(pj.rowLoop ? "LOOPS" : "PLAYS ONCE");
+    if (live) t.add(GLYPH_DOT "PLAYING");
+    else t.add(GLYPH_DOT "PLAY STARTS AT SLOT ").num(cur + 1);
+    cv.text(F::kMono400_16, 224, 101, t.c_str(), kInk);
+    // the strip: 896 px for the whole song, a slot at least 6 px wide; the changes placed in a slot are ticks along its foot
+    constexpr int kY = 128, kH = 24;
+    // the roll: as many sheets as fit, moved along so the picked one is in the middle
+    const int rollW = n * kSheetW;
+    int rollX = rollW <= kW ? kX : kWidth / 2 - kSheetW / 2 - cur * kSheetW;
+    if (rollW > kW) rollX = clampi(rollX, kX + kW - rollW, kX);
+    uint32_t at = 0;
+    int ev = 0;
+    for (int s = 0; s < n; ++s) {
+        const app::RowSlot& sl = pj.row[s];
+        const Ground& g = pj.grounds[sl.ground];
+        const uint32_t steps = app::rowSlotSteps(pj, s), gl = steps / sl.times;
+        const int x0 = kX + (int)((uint64_t)at * kW / total), x1 = kX + (int)((uint64_t)(at + steps) * kW / total);
+        const int w = x1 - x0 - 2 > 6 ? x1 - x0 - 2 : 6;   // count-ok: pixels
+        const bool on = live && f.tp.playRow == s;
+        const int pass = on ? sl.times - f.tp.repLeft : 0;
+        const int step = on && f.tp.shownStep >= 0 ? (int)((uint32_t)f.tp.shownStep % gl) : 0, bar = step / kSteps;
+        cv.fill(x0, kY, w, kH, on ? kCardStock : kCardLine, 255, 3);
+        if (w >= 26) {   // count-ok: pixels, room for the Ground's two digits
+            t.clear();
+            t.num(sl.ground + 1);
+            cv.text(F::kMono400_16, x0 + 6, kY + 1, t.c_str(), on ? kCardInk : kCardStock);
+        }
+        if (s == cur) cv.stroke(x0 - 2, kY - 2, w + 4, kH + 4, 2, acc, false, 255, 4);
+        if (on) {   // where the song is inside the slot
+            const uint32_t in = (uint32_t)pass * gl + (uint32_t)step;
+            cv.fill(x0 + (int)((uint64_t)(in < steps ? in : steps - 1) * (uint32_t)w / steps), kY, 3, kH, kCardInk);
+        }
+        const int x = rollX + s * kSheetW;
+        const bool seen = x < kWidth && x + kSheetW > 0;
+        if (seen) drawSheet(cv, pj, sl.ground, x, bar, on ? step % kSteps : -1, on ? f.track : nullptr, on || (!live && s == cur));
+        for (; ev < pj.nRowEvents && pj.rowEvents[ev].slot <= s; ++ev) {
+            const uint32_t es = pj.rowEvents[ev].step;
+            if (pj.rowEvents[ev].slot != s || es >= steps) continue;
+            cv.fill(x0 + (int)((uint64_t)es * (uint32_t)w / steps), kY + kH - 7, 3, 7, kAmber);
+            if (seen && (int)(es / kSteps) == pass * (int)(gl / kSteps) + bar)   // and a flag on the sheet, over the step it lands on
+                cv.fill(x + kGridX + (int)(es % kSteps) * kColW, kGridY - 6, kColW - 1, 5, kWarn, 255, 2);
+        }
+        at += steps;
+        if (!seen) continue;
+        if (s == cur) cv.stroke(x + 1, kSheetY - 2, kSheetW - 3, kSheetH + 4, 4, acc, false, 255, 4);
+        t.clear();
+        t.add("GROUND ").num(sl.ground + 1);
+        cv.text(F::kDisplay600_16, x + 14, kSheetY + 18, t.c_str(), kCardInk, Align::Left, kLs06);
+        t.clear();
+        if (g.bars > 1) t.add("BAR ").num(bar + 1).ch('/').num(g.bars).add("  ");
+        t.ch('x').num(sl.times);
+        cv.text(F::kMono400_16, x + kSheetW - 14, kSheetY + 18, t.c_str(), kCardInk, Align::Right);
+        for (int k = 0; k < sl.times; ++k)   // its times over, the ones played inked in
+            cv.fill(x + 14 + k * 16, kSheetY + kSheetH - 25, 10, 6, on && k <= pass ? kCardInk : kThread, 255, 3);
+    }
+}
+
+}  // namespace gfx::page

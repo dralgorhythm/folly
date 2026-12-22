@@ -142,21 +142,24 @@ inline int buildLadder(const PartDesc* parts, int n, const Settings& s, Step* ou
         const uint16_t mask = kShedOrder[r].actions;
         for (int k = 0; k < n; ++k) {
             const int q = order[k];
+            PartDesc t = work[q];                 // the part an action is tried on: the same as work[q] until one applies (a refused action leaves it alone)
             for (;;) {   // the action of this rung that saves the most on this part, again, until none applies
-                Action best = Action::Count; float bestSaved = 0.001f;
+                Action best = Action::Count; float bestSaved = 0.001f, now = -1.0f;
                 for (int a = 0; a < static_cast<int>(Action::Count); ++a) {
                     if (!((mask >> a) & 1)) continue;
 #if DBOY_COST_LEAN
                     // unison off also takes the width with it, so it always saves more and the gentler step would never be taken: the width goes first
                     if (static_cast<Action>(a) == Action::UnisonOff && work[q].voice.width > 0.0f) continue;
 #endif
-                    PartDesc t = work[q];
                     if (!apply(t, static_cast<Action>(a))) continue;
-                    const float sv = partCost(work[q], s) - partCost(t, s);
+                    if (now < 0.0f) now = partCost(work[q], s);
+                    const float sv = now - partCost(t, s);
+                    t = work[q];
                     if (sv > bestSaved) { bestSaved = sv; best = static_cast<Action>(a); }
                 }
                 if (best == Action::Count) break;
                 apply(work[q], best);
+                t = work[q];
                 push(q, best, bestSaved);
             }
         }

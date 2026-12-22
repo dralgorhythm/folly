@@ -41,8 +41,8 @@ class BrowseMode final : public ModeController {
     bool kitOnCard(int row) const;        // the row is one of the card's kits (else the factory's)
     int kitOn() const { return kitOn_; }  // the row last swapped in (-1: none since BROWSE showed KITS)
     bool kitWaiting() const;              // that swap has not landed yet
-    void setCat(int c) { cat_ = c; }
-    void setIdx(int i) { idx_ = i; }
+    void emptyLine(Text& why, Text& todo) const;   // what the page says when the list on show is empty (nothing to list, and the knob that helps)
+    void show(int id);                    // the cursor on this preset (ENGINE and ROLE at ALL when they would hide it)
     int count() const;                    // rows in the list on screen
     int item(int row) const;              // preset or sample index of a row (-1: none)
     int catCount() const;
@@ -63,6 +63,7 @@ class BrowseMode final : public ModeController {
     const KitBank* bank() const;
     UnitId engineFilter() const;          // kNoUnit: ALL
     bool listed(int id) const;            // preset `id` passes ENGINE and ROLE
+    bool any(int cat) const;              // ENGINE has a preset of that ROLE
     bool sampleListed(int i) const;       // sample `i` passes the folder and ROLE
     int sampleRow(int i) const;           // sample `i`'s row in the list on show (0: not in it)
 
@@ -70,6 +71,7 @@ class BrowseMode final : public ModeController {
     bool smp_ = false;                    // the part type the category was picked for
     int cat_ = 0, idx_ = 0;
     int eng_ = 0;                         // ENGINE: 0 ALL, then presetEngineAt(eng_ - 1)
+    int role_ = 0;                        // a synth lane's ROLE as asked for: cat_ follows it, or stands at ALL on an engine with no sound of that role
     int srole_ = 0;                       // a sampler lane's ROLE (the ENGINE knob's place): 0 ALL, then soundRoleAt(srole_ - 1)
     bool kits_ = false;                   // KITS: the ENGINE/BANK knob's stop left of the rest
     int kitOn_ = -1;

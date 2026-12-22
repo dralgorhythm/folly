@@ -505,6 +505,39 @@ void voicesBlock() {
     voices->beginBlock();
     voices->render(outL, outR, kBlock);
 }
+// stress.kit: the stress scene when a kit lands (app/KitSwap.h) on its step line, six lanes changing engine: the governor's ladder, the patches
+// and the settings of every sound that moved, on top of the step's own notes. A kit change on the bar lands with the downbeat's hits.
+app::Transport kitTp;
+audio::Instrument* kitInst = nullptr;
+app::Project kitPj __attribute__((section(".sdram")));
+app::Kit kitStaged __attribute__((section(".sdram")));
+int kitBlocks = 0;
+constexpr int kKitPost = 300, kKitDrums = 6;   // the block the main loop posts it in; the lanes it gives DRUM
+void kitPrepare() {
+    stressScene();
+    app::makeStressProject(kitPj);
+    kitStaged.fx = kitPj.fx;
+    kitStaged.kit = 2;
+    for (int l = 0; l < app::kLanes; ++l) {
+        kitStaged.sounds[l] = kitPj.sounds[l];
+        if (l < kKitDrums) app::makeSound(kitStaged.sounds[l], core::unit::Drum, engines::paramsOf);
+    }
+    kitTp.kit.staged = &kitStaged;
+    kitInst = new audio::Instrument;
+    kitInst->init(44100.0, kitPj, kitTp, stressLib);
+    kitTp.playing = 1;
+    kitTp.playGen = 1;
+    kitBlocks = 0;
+}
+void kitBlock() {
+    if (kitBlocks++ == kKitPost) {
+        kitTp.kit.posted = 1;
+        kitTp.landings.push(core::Landing{core::LandKind::KitSwap, core::LandGrid::Step, 0, 0, 1});
+    }
+    kitInst->prebuild();
+    kitInst->beginBlock();
+    kitInst->render(outL, outR, kBlock);
+}
 constexpr int kStressRuns = 600;   // four steps at 140 BPM, two of them locked
 
 // The sampler (audio/Sampler.h), the one sound source no engine row measured (perf audit W7, 2026-12-21). Its hits come from the stress
@@ -614,6 +647,7 @@ const Kernel kKernels[] = {
     {"stress.first", [] { first = stressInstrument(firstTp); }, [] { first->beginBlock(); first->render(outL, outR, kBlock); }, 1, true, 0},
     {"stress.step.late", [] { if (!late) late = stressInstrument(lateTp); }, stressLateBlock, kStressRuns, true},
     {"stress.voices", voicesPrepare, voicesBlock, kStressRuns, true, 450},   // (warm: three steps, the climb)
+    {"stress.kit", kitPrepare, kitBlock, kStressRuns, true, 0},
     {"sampler.voice", [] { samplerPrepare(false); }, samplerRun},
     {"sampler.grit", [] { samplerPrepare(true); }, samplerRun},
     {"sampler.noteon", samplerNoteOnPrepare, samplerNoteOn},

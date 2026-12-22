@@ -80,6 +80,12 @@ void Instrument::stopSamplers() {
     stopsAsked_ = stopsAsked_ + 1;
     if (!push({ReqStopSamplers, 0, 0})) stopsAsked_ = stopsAsked_ - 1;
 }
+void Instrument::stopReading(const int16_t* lo, const int16_t* hi) {
+    readLo_ = lo;
+    readHi_ = hi;
+    stopsAsked_ = stopsAsked_ + 1;
+    if (!push({ReqStopReading, 0, 0})) stopsAsked_ = stopsAsked_ - 1;
+}
 void Instrument::previewPreset(int part, int preset) { push({ReqPreview, (uint8_t)part, (int16_t)preset}); }
 void Instrument::stopAllSound() {
     stopsAsked_ = stopsAsked_ + 1;
@@ -121,12 +127,15 @@ void Instrument::endPreview() {
 
 // Everything that reads the sample library's memory ends: the samplers, the audition, and the engines that play a sample (the rest play on).
 void Instrument::stopSamples() {
-    for (int p = 0; p < kSounds; ++p) {
-        sampler_[p].stopAll();
+    for (int p = 0; p < kSounds; ++p) sampler_[p].stopAll();
+    audition_.stopAll();
+    endSampleEngines();
+}
+void Instrument::endSampleEngines() {
+    for (int p = 0; p <= EngineLanes::kPreview; ++p) {   // (a preview's lane too)
         const engines::EngineDesc* d = lanes_->engine(p);
         if (d && (d->flags & engines::kNeedsSamples)) lanes_->endAll(p);
     }
-    audition_.stopAll();
 }
 
 void Instrument::takeRequests() {
@@ -168,21 +177,22 @@ void Instrument::takeRequests() {
                 break;
             }
             case ReqPreview: {
-                // three notes in the project key with the preset's patch on a copy of the part's pages; the part is not changed
+                // three notes in the project key, as the preset will sound once loaded, whatever its engine; the part is not changed
                 endPreview();   // a preview still sounding is let go first
                 const int p = r.part;
                 if (p >= kSounds || snd::sampler(*pj_, p) || !presetReady(r.a)) break;   // its file was read by presetLoad (main loop) before the request
-                {   // the preset's values when it is the lane's engine's (COLOUR is the lane's: the preview is the sound, not its level)
-                    int16_t colour[cap::kColourParams];
-                    memcpy(colour, res_.eff(p).colour, sizeof colour);
-                    previewOwn_ = presetEngine(r.a) == snd::kind(*pj_, p) && applyPresetSound(snd::kind(*pj_, p), previewValues_, colour, r.a);
-                }
+                const engines::EngineDesc* row = audio::rowOf(presetEngine(r.a));
+                if (!row) break;   // an engine this build lacks
+                lanes_->endAll(EngineLanes::kPreview);      // the last one's tail fades: the lane may be another engine's now
+                memcpy(previewColour_, res_.eff(p).colour, sizeof previewColour_);   // (the lane's PAN and LEVEL stay, as loading keeps them)
+                if (!applyPresetSound(presetEngine(r.a), previewValues_, previewColour_, r.a, &previewTrim_)) break;
+                lanes_->bind(EngineLanes::kPreview, row, previewValues_, previewColour_, 3, ++previewGen_);
                 previewFx_ = res_.fx();                     // the preset's effects too: what loading it will sound like (its sends in the section's rows)
                 applyPresetFx(previewFx_, p, r.a);
                 // ... unless the CPU is already busy: the degrade ladder is built from the project, so a preview's effects cannot be shed (a dry preview)
                 if (loadFn_ && loadFn_() > 0.65f) previewFx_ = res_.fx();
                 previewFxUntil_ = 0;
-                previewPart_ = p;
+                previewPart_ = previewOut_ = p;
                 const int root = 48 + pj_->key, third = scaleHas(pj_->scale, 3) && !scaleHas(pj_->scale, 4) ? 3 : 4;
                 const int notes[3] = {root, root + third, root + 7};
                 for (int k = 0; k < 3; ++k) {
@@ -214,6 +224,12 @@ void Instrument::takeRequests() {
                 stopSamples();
                 stopsTaken_ = stopsTaken_ + 1;
                 break;
+            case ReqStopReading:
+                for (int p = 0; p < kSounds; ++p) sampler_[p].stopReading(readLo_, readHi_);
+                audition_.stopReading(readLo_, readHi_);
+                endSampleEngines();   // (which memory their notes read is theirs to know)
+                stopsTaken_ = stopsTaken_ + 1;
+                break;
             default: break;
         }
     }
@@ -238,6 +254,8 @@ void Instrument::ctlPressure(int p, float v) {
 }
 
 
+float Instrument::laneGain(int p, const int16_t* colour) const { return snd::levelOf(colour[engines::colour::LEVEL], pj_->sounds[p].trim); }
+
 void Instrument::syncParts() {
     // the degrade ladder is rebuilt when what it is made of changes; the governor keeps its level (held to the new ladder), so a
     // knob turned under load does not hand the CPU back all at once
@@ -248,9 +266,11 @@ void Instrument::syncParts() {
     const uint32_t moved = res_.recompose();   // the parts whose values moved since the last block (eff is now this block's)
     for (int i = 0; i < kSounds; ++i) {
         const uint8_t amp = (uint8_t)snd::ampModel(*pj_, i);
-        changed[i] = amp != seenAmp_[i] || ((heldMoved >> i) & 1) || ((moved >> i) & 1);
+        const int16_t trim = pj_->sounds[i].trim;
+        changed[i] = amp != seenAmp_[i] || trim != seenTrim_[i] || ((heldMoved >> i) & 1) || ((moved >> i) & 1);
         if (!changed[i]) continue;
         seenAmp_[i] = amp;
+        seenTrim_[i] = trim;
         desc_[i] = partDesc(*pj_, i);
         anyChanged = true;
     }
@@ -276,7 +296,7 @@ void Instrument::syncParts() {
         mix(snd::idle(*pj_));
         if (h != ladderSig_) {
             ladderSig_ = h;
-            buildLadder(*pj_, ladder_);
+            buildLadder(*pj_, desc_, ladder_);   // (desc_ is every sound as it is now: working them out again was half of a kit landing's cost)
             if (level_ > ladder_.count) level_ = ladder_.count;
             ladderMoved = true;
         }
@@ -292,6 +312,7 @@ void Instrument::syncParts() {
     // Most blocks nothing below would change: no sound's values, amp or held slot moved (anyChanged covers recompose's moved bits, and a
     // sound's engine, voices, LEVEL and DUCK are among its watched words), the ladder and its level stand, no bank came or went. Then
     // every sound's pass would rebind the same values and write the same gains, so it is skipped (W11). syncAll_ forces one whole pass.
+    if (pj_->fx.comp[app::kFxDuckSource] != duckSource_) { duckSource_ = pj_->fx.comp[app::kFxDuckSource]; syncAll_ = true; }   // the old source pumps too now, the new one never does
     if (!syncAll_ && !anyChanged && !ladderMoved && banksGen == banksSeen_) return;
     syncAll_ = false;
     for (int i = 0; i < kSounds; ++i) {
@@ -324,7 +345,7 @@ void Instrument::syncParts() {
             if (redo) trimNotes(i, cap_[i]);   // fewer voices (the knob, the governor's voice rung): held notes go now, not at the next start
             lanes_->shed(i, shedEngine_[i], shedColour_[i]);   // the governor's detail rungs (CostBridge laneDetails: COLOUR's, then the row's own)
         }
-        partGain_[i] = (colourLaid_[i] >> engines::colour::LEVEL) & 1 ? snd::levelOf(res_.colour(i)[engines::colour::LEVEL]) : snd::level01(*pj_, i);   // the sound's level (COLOUR LEVEL; a step's lock on it holds)
+        partGain_[i] = laneGain(i, (colourLaid_[i] >> engines::colour::LEVEL) & 1 ? res_.colour(i) : pj_->sounds[i].colour);   // the sound's level (COLOUR LEVEL; a step's lock on it holds)
         fx_.setDuckAmount(i, i == duckSource_ ? 0.0f : (float)res_.colour(i)[engines::colour::DUCK] * 0.001f);   // (what plays, overlays on; the source never ducks itself)
     }
     banksSeen_ = banksGen;
@@ -883,7 +904,7 @@ void Instrument::trimNotes(int p, int most) {
         int sounding = 0, oldest = -1;
         for (int k = 0; k < kNotes; ++k) {
             const Note& o = notes_[p][k];
-            if (!o.used || o.voice < 0) continue;
+            if (!o.used || o.voice < 0 || o.preview) continue;   // (a preview has a lane of its own)
             ++sounding;
             if (oldest < 0 || o.order < notes_[p][oldest].order) oldest = k;
         }
@@ -896,15 +917,13 @@ void Instrument::startLaneNote(const Ev& e) {
     const int p = e.part;
     Note& n = notes_[p][e.note];
     if (!n.used || n.gen != e.gen) return;
-    trimNotes(p, cap_[p] - 1);   // room for this one
+    if (!n.preview) trimNotes(p, cap_[p] - 1);   // room for this one
     float vel = e.vel;
-    {   // the C3 lane: the note carries its own values (p-locks over eff, a preview's preset) or plays the lane's patch
+    {   // the C3 lane: the note carries its own values (p-locks over eff) or plays the lane's patch
         const uint32_t c0 = cyclesFn_ ? cyclesFn_() : 0;
         const int16_t* values = nullptr;
         bool spare = false;
-        if (n.preview && previewOwn_) {
-            values = previewValues_;
-        } else if (e.nLocks && aheadFits(p, e.locks, e.nLocks)) {
+        if (e.nLocks && aheadFits(p, e.locks, e.nLocks)) {
             spare = true;   // built a step ahead in the main loop (prebuild)
             ++ahead_.used;
         } else if (e.nLocks) {
@@ -924,7 +943,7 @@ void Instrument::startLaneNote(const Ev& e) {
         ev.tick = e.tick;
         ev.origin = e.live ? core::Origin::Live : core::Origin::Step;
         const uint32_t c1 = cyclesFn_ ? cyclesFn_() : 0;
-        const int32_t h = lanes_->start(p, ev, values, spare);
+        const int32_t h = lanes_->start(n.preview ? EngineLanes::kPreview : p, ev, values, spare);
         if (cyclesFn_) countStart(cyclesFn_() - c1, c1 - c0, values != nullptr);   // patch: the lock resolve; noteOn: the lane's start (a late build compiles in it; a prebuilt patch is copied)
         if (h == EngineLanes::kNoVoice) { n.used = false; return; }
         n.voice = 0;   // sounding: the lane's handle is the note's group
@@ -947,7 +966,7 @@ void Instrument::endLaneNote(int part, int k, int gen) {
     Note& n = notes_[part][k];
     if (!n.used || (gen >= 0 && n.gen != gen)) return;
     n.used = false;
-    if (n.voice >= 0) lanes_->release(part, (int32_t)(uint32_t)n.group);
+    if (n.voice >= 0) lanes_->release(n.preview ? EngineLanes::kPreview : part, (int32_t)(uint32_t)n.group);
     n.voice = -1;
 }
 
@@ -964,6 +983,18 @@ void Instrument::renderLanes(int from, int to) {
             continue;
         }
     }
+    if (lanes_->busy(EngineLanes::kPreview)) renderPreview(from, to);
+}
+
+// The preview's lane into the part's buffer, at the level the preset will have there (out of render, which runs from ITCM: it is rare)
+__attribute__((noinline)) void Instrument::renderPreview(int from, int to) {
+    const int p = previewOut_;
+    const float own = snd::levelOf(previewColour_[engines::colour::LEVEL], previewTrim_);
+    const float g = useFx_ ? (partGain_[p] > 0.0f ? own / partGain_[p] : 0.0f) : own;   // (the section's fader multiplies by the part's level)
+    lanes_->setGain(EngineLanes::kPreview, g * kLaneHeadroom, useFx_ ? partGain_[p] : 1.0f);
+    sounding_ |= 1u << p;
+    for (int i = from; i < to; i += EngineLanes::kSeg)
+        lanes_->render(EngineLanes::kPreview, outL_[p] + i, outR_[p] + i, to - i < EngineLanes::kSeg ? to - i : EngineLanes::kSeg);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -979,7 +1010,7 @@ void Instrument::recolour() {
         const uint32_t moved = laid | colourLaid_[p];   // what a lock holds now, and what one held until now (those go home)
         colourLaid_[p] = laid;
         lanes_->recolour(p, c, moved);
-        if ((moved >> engines::colour::LEVEL) & 1) partGain_[p] = (laid >> engines::colour::LEVEL) & 1 ? snd::levelOf(c[engines::colour::LEVEL]) : snd::level01(*pj_, p);
+        if ((moved >> engines::colour::LEVEL) & 1) partGain_[p] = laneGain(p, (laid >> engines::colour::LEVEL) & 1 ? c : pj_->sounds[p].colour);
         if ((moved >> engines::colour::DUCK) & 1) fx_.setDuckAmount(p, p == duckSource_ ? 0.0f : (float)c[engines::colour::DUCK] * 0.001f);
     }
 }
@@ -1101,6 +1132,15 @@ void Instrument::render(float* left, float* right, int frames) {
         }
         useFx = fx_.active();
     }
+    if (meterAsked_) { meterAsked_ = false; meterLeft_ = (int)(kMeterRest * sr_); }
+    else if (meterLeft_ > 0) meterLeft_ -= frames;
+    const bool meters = meterLeft_ > 0;
+    if (meters && !fxHoldReq_) useFx = true;   // (a lane has a buffer of its own to look at only there)
+    if (useFx != useFx_)   // a sampler's fader moves into the section or out of it: its glide goes on from the same level
+        for (int p = 0; p < kSounds; ++p) {
+            const float g = samplerFader(p);
+            for (float& was : samplerGain_[p]) was = useFx ? (g > 0.0f ? was / g : 0.0f) : was * g;
+        }
     useFx_ = useFx;
     sounding_ = 0;
     for (int p = 0; p < kSounds; ++p) {
@@ -1172,6 +1212,7 @@ void Instrument::render(float* left, float* right, int frames) {
         float gain[app::kSounds];
         for (int p = 0; p < app::kSounds; ++p) gain[p] = type_[p] == core::unit::Sampler ? samplerFader(p) : partGain_[p];
         fx_.process(outL_, outR_, gain, sounding_, left, right, frames);
+        if (meters) meterLanes(frames);
     } else fx_.skipDuckHits();
     if (cyclesFn_) sec_.fx += (uint32_t)(cyclesFn_() - cFx);
     audition_.render(left, right, frames);
@@ -1187,10 +1228,25 @@ void Instrument::render(float* left, float* right, int frames) {
     }
     peak_[0] = pl;
     peak_[1] = pr;
-    for (int p = 0; p < kSounds; ++p) active_[p] = type_[p] == core::unit::Sampler ? sampler_[p].active() : lanes_->sounding(p);
+    for (int p = 0; p < kSounds; ++p) active_[p] = type_[p] == core::unit::Sampler ? sampler_[p].active() : lanes_->sounding(p) + (p == previewOut_ ? lanes_->sounding(EngineLanes::kPreview) : 0);
     ++sec_.blocks;
     if (cyclesFn_) noteWorst(s0, f0);
     clock_ += (uint64_t)frames;
+}
+
+// The lanes' buffers after the section: what each adds to the mix, after its fader and DUCK. Every other sample, left and right: enough for a meter.
+__attribute__((noinline)) void Instrument::meterLanes(int frames) {
+    const float keep = 1.0f - (float)frames / (kMeterFall * sr_);
+    for (int p = 0; p < app::kSounds; ++p) {
+        float at = laneLevel_[p] * keep;
+        if ((sounding_ >> p) & 1u)
+            for (int i = 0; i < frames; i += 2) {
+                const float l = fabsf(outL_[p][i]), r = fabsf(outR_[p][i]);
+                if (l > at) at = l;
+                if (r > at) at = r;
+            }
+        laneLevel_[p] = at < 1e-5f ? 0.0f : at;
+    }
 }
 
 void Instrument::noteWorst(const SectionCycles& s0, const fx::FxSection::Cycles& f0) {

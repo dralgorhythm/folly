@@ -2,6 +2,7 @@
 
 #include "views/WorldView.h"
 
+#include "app/Fmt.h"
 #include "app/Model.h"
 #include "app/roles/ViewSource.h"
 #include "gfx/fonts/Fonts.h"
@@ -9,6 +10,8 @@
 #include "worlds/WorldHost.h"
 
 namespace views {
+
+using app::Str;
 
 namespace {
 const gfx::BackdropShelf* gShelf = nullptr;
@@ -18,50 +21,139 @@ struct State {
     const gfx::Backdrop* bd;     // its world's backdrop, or null
     int8_t slot;
     uint8_t channel;             // the selected lane's channel on it, or worlds::kNoChannel
-    bool ok;                     // the copy was taken (a build with no world view: false)
+    bool choosing;               // the top knobs pick the world (B10)
+    int8_t gives;                // the lane three bars gives it to, or -1
+    int8_t preset;               // the preset its setup is, or -1
 };
 static_assert(sizeof(State) <= cap::kViewStateBytes, "the WORLD view's state over C4's cap");
+
+// `d` as PLAY starts it: reset, and its first tick run (what it draws from is worked out there)
+void startView(worlds::SlotView& v, const worlds::WorldDesc& d, const uint8_t* knobs, uint32_t seed) {
+    v.desc = &d;
+    memcpy(v.knobs, knobs, sizeof(v.knobs));
+    d.reset(v.state, seed, v.knobs);
+    worlds::WorldHit hits[cap::kWorldChannels];
+    worlds::WorldIn in{};
+    worlds::WorldOut out{};
+    in.knobs = v.knobs;
+    in.seed = seed;
+    out.hits = hits;
+    out.cap = cap::kWorldChannels;
+    d.tick(v.state, in, out);
+    for (int i = 0; i < cap::kReadings; ++i) v.readings[i] = out.readings[i];
+}
 
 void frame(const app::ViewSource& ui, void* st) {
     State& s = *new (st) State();
     int slot = 0;
-    s.ok = ui.worldView(s.v, slot, s.channel);
+    int gives = -1;
+    worldOnShow(ui, s.v, slot, s.channel);
     s.slot = (int8_t)slot;
-    if (s.ok && !s.v.desc) {   // not running (stopped, or not yet started on a bar line): the world as its setup starts it, so the page shows what PLAY will
-        const app::WorldSetup& w = ui.worldSetup(slot);
-        if (const worlds::WorldDesc* d = worlds::find(w.type)) {
-            s.v.desc = d;
-            memcpy(s.v.knobs, w.knobs, sizeof(s.v.knobs));
-            d->reset(s.v.state, w.seed, s.v.knobs);
-        }
-    }
-    s.bd = s.ok && s.v.desc && gShelf ? gShelf->find(s.v.desc->id) : nullptr;
+    s.choosing = ui.worldChoosing(gives);
+    s.gives = (int8_t)gives;
+    s.preset = s.v.desc ? (int8_t)worlds::presetOf(*s.v.desc, ui.worldSetup(slot).knobs) : -1;
+    s.bd = s.v.desc && gShelf ? gShelf->find(s.v.desc->id) : nullptr;
 }
 
 const gfx::Backdrop* backdrop(const void* st) { return static_cast<const State*>(st)->bd; }
 
-constexpr uint32_t kAccent = 0xf0c060, kDim = 0x8a7e6e;
+constexpr uint32_t kAccent = 0xf0c060, kDim = 0x8a7e6e, kPaper = 0x14100c, kInk = 0xf2ead8;
+constexpr int kTopY = 62, kLine = 24, kPadX = 16;   // under the top knobs
+
+int upperWidth(Str<32>& t, const char* s) {
+    t.clear();
+    t.add(s);
+    for (int i = 0; i < t.n; ++i) if (t.s[i] >= 'a' && t.s[i] <= 'z') t.s[i] = (char)(t.s[i] - 'a' + 'A');
+    return gfx::Canvas::measure(gfx::fonts::kDisplay600_16, t.c_str(), 5);
+}
+
+// Names in a row, centred, the one that is on lit
+template <class NameAt>
+void drawNames(gfx::Canvas& c, int cx, int y, int n, int on, int gap, NameAt nameAt) {
+    Str<32> t;
+    int w = -gap;
+    for (int i = 0; i < n; ++i) w += upperWidth(t, nameAt(i)) + gap;
+    int x = cx - w / 2;
+    for (int i = 0; i < n; ++i) {
+        const int tw = upperWidth(t, nameAt(i));
+        if (i == on) c.fill(x - 7, y - 1, tw + 14, kLine - 3, kAccent, 255, 4);
+        c.text(gfx::fonts::kDisplay600_16, x, y, t.c_str(), i == on ? kPaper : kInk, gfx::Align::Left, 5);
+        x += tw + gap;
+    }
+}
+
+// Over the scene: what world and preset it is and the key that changes it; or, choosing, every world, the presets of the one on show, and what
+// that key does now
+void drawChoice(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d) {
+    const int cx = gfx::kWidth / 2;
+    Str<64> t;
+    t.add(GLYPH_OK "  ");
+    if (!s.choosing) {
+        t.add(d->name);
+        if (s.preset >= 0) t.add(GLYPH_DOT).add(d->preset[s.preset].name);
+        for (int i = 0; i < t.n; ++i) if (t.s[i] >= 'a' && t.s[i] <= 'z') t.s[i] = (char)(t.s[i] - 'a' + 'A');
+        const int w = gfx::Canvas::measure(gfx::fonts::kDisplay600_16, t.c_str(), 5) + 2 * kPadX;
+        c.fill(cx - w / 2, kTopY, w, kLine + 2, kPaper, 190, 13);
+        c.text(gfx::fonts::kDisplay600_16, cx, kTopY + 3, t.c_str(), kInk, gfx::Align::Center, 5);
+        return;
+    }
+    c.fill(kPadX, kTopY, gfx::kWidth - 2 * kPadX, 2 * kLine + 10, kPaper, 215, 12);
+    drawNames(c, cx, kTopY + 7, worlds::places(), worlds::placeOf(d->id) - 1, 26, [](int i) { return worlds::atPlace(i + 1)->name; });
+    drawNames(c, cx - 100, kTopY + 7 + kLine, d->presets, s.preset, 26, [d](int i) { return d->preset[i].name; });
+    if (s.gives >= 0) t.add("LANE ").num(s.gives + 1).add(" PLAYS IT");
+    else t.add("DONE");
+    c.text(gfx::fonts::kDisplay600_16, gfx::kWidth - 3 * kPadX, kTopY + 7 + kLine, t.c_str(), kAccent, gfx::Align::Right, 5);
+}
+
+// An empty slot: every world small, as it starts, for the WORLD knob to pick from
+void drawShelf(gfx::Canvas& c, int slot) {
+    constexpr int kCols = 4, kW = 212, kH = 142, kGapX = 20, kGapY = 32, kX = (gfx::kWidth - kCols * kW - (kCols - 1) * kGapX) / 2, kY = 92;
+    c.text(gfx::fonts::kDisplay600_16, gfx::kWidth / 2, kTopY + 3, slot ? "WORLD B IS EMPTY: TURN WORLD TO CHOOSE" : "WORLD A IS EMPTY: TURN WORLD TO CHOOSE", kAccent,
+           gfx::Align::Center, 10);
+    for (int i = 0; i < worlds::places(); ++i) {
+        const worlds::WorldDesc* d = worlds::atPlace(i + 1);
+        const int x = kX + i % kCols * (kW + kGapX), y = kY + i / kCols * (kH + kGapY);
+        if (y + kH > gfx::kHeight) return;
+        c.fill(x, y, kW, kH, kPaper, 255, 6);
+        if (d->draw && d->presets) {
+            worlds::SlotView v;
+            startView(v, *d, d->preset[0].knobs, 0);
+            c.pushClip(x, y, kW, kH);
+            d->draw(v.state, c, worlds::WorldRect{(int16_t)x, (int16_t)y, kW, kH}, kAccent);
+            c.popClip();
+        }
+        c.stroke(x, y, kW, kH, 1, kDim, false, 90, 6);
+        Str<32> t;
+        upperWidth(t, d->name);
+        c.text(gfx::fonts::kDisplay600_16, x + kW / 2, y + kH + 3, t.c_str(), kInk, gfx::Align::Center, 5);
+    }
+}
 
 void draw(gfx::Canvas& c, const void* st, Rect a) {
     const State& s = *static_cast<const State*>(st);
-    const worlds::WorldDesc* d = s.ok ? s.v.desc : nullptr;
-    if (!d || (!d->face && !d->draw)) {   // an empty slot (or a world with no drawing): say so, and where a world is set
-        const int y = a.y + a.h / 2 - 30;
-        c.text(gfx::fonts::kDisplay600_16, a.x + a.w / 2, y, s.slot ? "NO WORLD IN SLOT B" : "NO WORLD IN SLOT A", kAccent, gfx::Align::Center, 26);
-        c.text(gfx::fonts::kDisplay600_16, a.x + a.w / 2, y + 30, "SOURCE SETS ONE", kDim, gfx::Align::Center, 26);
-        return;
-    }
+    const worlds::WorldDesc* d = s.v.desc;
+    if (!d) { drawShelf(c, s.slot); return; }
     if (d->face) {
         worlds::FaceIn in{s.v.state, s.v.knobs, {}, s.v.cycle, s.channel, s.v.mischiefFired, kAccent};
         for (int i = 0; i < cap::kReadings; ++i) in.readings[i] = s.v.readings[i];
         d->face(in, c, a);
-    } else {
+    } else if (d->draw) {
         d->draw(s.v.state, c, a, kAccent);
     }
+    drawChoice(c, s, d);
 }
 }  // namespace
 
 const ViewDesc kWorld = {"WORLD", sizeof(State), frame, draw, backdrop};
+
+void worldOnShow(const app::ViewSource& ui, worlds::SlotView& v, int& slot, uint8_t& channel) {
+    if (!ui.worldView(v, slot, channel)) v = worlds::SlotView();   // (no sequencer to copy from: the setup's own)
+    const app::WorldSetup& w = ui.worldSetup(slot);
+    const worlds::WorldDesc* d = worlds::find(w.type);
+    if (d == v.desc) return;
+    v = worlds::SlotView();
+    if (d) startView(v, *d, w.knobs, w.seed);
+}
 
 void setBackdrops(const gfx::BackdropShelf* shelf) { gShelf = shelf; }
 

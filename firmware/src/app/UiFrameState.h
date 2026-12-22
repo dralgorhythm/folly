@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "app/Cell.h"
+#include "app/LaneTrack.h"
 #include "app/Model.h"   // kSounds
 
 // The read-only snapshot a frame is drawn from: what the audio interrupt moves (the transport, the voices, the degrade level), copied once so every part
@@ -26,11 +27,13 @@ struct UiFrameState {
     Cell cells[8];              // the knob strips, as Ui::cells() describes them
     float listen[cap::kListenPoints] = {};   // what the selected lane's listen points get now (the LISTEN page; 0 elsewhere)
     int voices[kSounds] = {};    // the voices each part has sounding (the MIXER meters)
+    float level[kSounds] = {};   // what each lane adds to the mix, 0..1 of full scale (the MIX page; 0 elsewhere)
     int degradeLevel = 0;       // ladder steps the CPU governor has applied (0 while it is off)
     int active = -1;            // the knob being turned (its capsule lights: design 5), -1 none
     bool shiftMap = false;      // SHIFT held alone: the panel map over the page (C2)
     uint32_t hitAgeMs = 0;      // since the selected lane last played a note
     const audio::WaveBanks* banks = nullptr;   // PRISM's card banks (the sound pages' waves), null: none
+    LaneTrack track[cap::kLanes];   // what the lanes that play by themselves just played (HOME; empty elsewhere)
     bool hand = false;          // HAND held: the hand over the page (gfx drawHand)
 };
 

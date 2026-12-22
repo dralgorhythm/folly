@@ -280,6 +280,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         ending_ = false;
         gen_ = tp_.playGen;
         runSeed_ = seed_;   // (a reseed during a run waits for the next PLAY)
+        rowStart();         // (before the tempo is read: the row's first Ground is the one that plays)
         readTempo();
         ramp_.reset();
         energy_ = ground().rest;   // (a run starts at rest: the first step reports no change)
@@ -352,6 +353,7 @@ void Sequencer::step(uint32_t nowMs) {
     const int ps = tp_.pstep;
     cardsStep(tick, (uint32_t)ps);     // before the landings: a card landing on this line counts its steps from the next
     land(tick, (uint32_t)ps, false);   // before the step is read: a change on this line plays from it
+    if (rowOn_) rowStep(tick, (uint32_t)ps);   // (the row's after the hand's: on one line, the row has the last word)
     energize(tick, (uint32_t)ps);
     harm_.step(tick, ps);   // (after land(): a Ground that landed on this line starts its progression)
     tp_.shownStep = (int16_t)ps;
@@ -363,7 +365,7 @@ void Sequencer::step(uint32_t nowMs) {
     heardEarly_ = 0;
     // The step after this one, read now when it starts before its line (a negative timing offset) so it can sound there; on a wrap only when
     // the same Ground plays on (a queued Ground's first step plays on its line).
-    const int nextPs = ps + 1 < groundLen() ? ps + 1 : tp_.nextPat < 0 ? 0 : -1;
+    const int nextPs = ps + 1 < groundLen() ? ps + 1 : wrapsSame() ? 0 : -1;
     const Ground& gr = ground();   // model: the playing Ground, read once a step (its lanes' lengths, the offsets)
     gr_ = &gr;   // (playStep reads it too)
     const bool fill = energy_ >= EN_LIFT;   // a Euclid rhythm's added hits (rank 2)
@@ -528,7 +530,7 @@ DBOY_COLD void Sequencer::rereadNext(uint32_t nowMs) {
     tp_.reread = 0;
     if (!running_ || tp_.gstep < 0 || tp_.clockExt) return;   // (before the first line, or a clock from outside: the line reads it)
     const int ps = tp_.pstep - 1;   // the step just read
-    const int nextPs = ps + 1 < groundLen() ? ps + 1 : tp_.nextPat < 0 ? 0 : -1;
+    const int nextPs = ps + 1 < groundLen() ? ps + 1 : wrapsSame() ? 0 : -1;
     if (ps < 0 || nextPs < 0) return;   // (a queued Ground's first step plays on its line)
     const uint32_t g = (uint32_t)tp_.gstep;
     const core::TickPos next = posOf(core::tickOf(g + 1, 0));
@@ -778,14 +780,45 @@ void Sequencer::phraseHits(int li, const Phrase& ph, int i, uint32_t place, core
 }
 
 DBOY_COLD void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
-    landings_.land(place, all, [&](const core::Landing& l) {
-        if (l.kind == core::LandKind::TempRelease) tempLand(t, l);
-        else if (l.kind == core::LandKind::CardLand || l.kind == core::LandKind::CardLift) performers_.cardLand(t, l, lastBarHits_);
-        else if (l.kind == core::LandKind::Chord) harm_.tap(t, l);
-        else if (l.kind == core::LandKind::KitSwap) kitLand(t, l);
-        else if (l.kind == core::LandKind::PhraseNow) { if (l.a < kLanes) { latchPhrase(l.a); probe(ProbeKind::Landing, t, (int)l.kind, l.a, 0); } }
-        else if (applyLanding(pj_, tp_, l)) probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
-    });
+    landings_.land(place, all, [&](const core::Landing& l) { landOne(t, l); });
+}
+DBOY_COLD void Sequencer::landOne(core::Tick t, const core::Landing& l) {
+    if (l.kind == core::LandKind::TempRelease) tempLand(t, l);
+    else if (l.kind == core::LandKind::CardLand || l.kind == core::LandKind::CardLift) performers_.cardLand(t, l, lastBarHits_);
+    else if (l.kind == core::LandKind::Chord) harm_.tap(t, l);
+    else if (l.kind == core::LandKind::KitSwap) kitLand(t, l);
+    else if (l.kind == core::LandKind::PhraseNow) { if (l.a < kLanes) { latchPhrase(l.a); probe(ProbeKind::Landing, t, (int)l.kind, l.a, 0); } }
+    else if (applyLanding(pj_, tp_, l)) {
+        if (l.kind == core::LandKind::MuteFlip) tp_.landed = tp_.landed + 1;
+        else if (l.kind == core::LandKind::MuteSet) tp_.rowMuted[l.a] = (uint8_t)(tp_.rowMuted[l.a] + 1);
+        probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
+    }
+}
+
+// ---- the song row (app/Row.h). The same landings a hand posts, from the slot playing; the Ground's wrap asks the row what plays next.
+DBOY_COLD void Sequencer::rowStart() {
+    rowAside_ = false;
+    rowOn_ = tp_.songPlaying && pj_.rowLen > 0;
+    if (!rowOn_) { tp_.songPlaying = 0; return; }   // (no row: PLAY loops the Ground on show, and the panel is told)
+    const int s = tp_.startRow >= 0 && tp_.startRow < pj_.rowLen ? tp_.startRow : 0;
+    rowSeek(pj_, row_, s);
+    tp_.jumpTo = -1;
+    tp_.playRow = row_.slot;
+    tp_.repLeft = pj_.row[s].times;
+    if (tp_.pat != pj_.row[s].ground) {
+        tp_.pat = pj_.row[s].ground;
+        tp_.patChanges = tp_.patChanges + 1;
+    }
+    tp_.nextPat = -1;   // (a Ground queued while stopped was for the loop, not for the song)
+}
+DBOY_COLD void Sequencer::rowStep(core::Tick t, uint32_t place) {
+    if (rowAside_ || row_.slot >= pj_.rowLen) return;
+    rowDue(pj_, row_, place, [&](const core::Landing& l) { landOne(t, l); });
+}
+DBOY_COLD int Sequencer::rowAfter() const {
+    if (tp_.jumpTo >= 0 && tp_.jumpTo < pj_.rowLen) return pj_.row[tp_.jumpTo].ground;
+    RowCursor c = row_;
+    return rowWrap(pj_, c);
 }
 
 // ---- a kit swap (app/KitSwap.h): every sound and the effects at once, on its step line. A landing whose count is not the last posted one
@@ -794,6 +827,8 @@ DBOY_COLD void Sequencer::kitLand(core::Tick t, const core::Landing& l) {
     KitSwapLog& k = tp_.kit;
     if (k.staged && (uint8_t)l.v == k.posted) {
         k.engineLanes = landKit(pj_, tp_, *k.staged);
+        performers_.drop();   // (what glided was the old kit's)
+        tp_.landed = tp_.landed + 1;
         probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
     } else k.engineLanes = 0;
     k.landed = (uint8_t)l.v;   // (after engineLanes: settleKitSwap reads it once it sees this)
@@ -979,6 +1014,25 @@ DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
 // model: the queued Ground takes over on the playing one's wrap. Songs went with the SONG key (design L11; DECK's ROW is their successor).
 DBOY_COLD bool Sequencer::patternEnd() {
     tp_.pstep = 0;
+    if (rowOn_ && tp_.nextPat < 0) {   // the row says what plays next (a Ground queued by hand goes first, below, and the row waits)
+        const int slot = row_.slot;
+        int next;   // (after a Ground the hand cut in with, the row goes on as if its own pass had just ended)
+        if (tp_.jumpTo >= 0 && tp_.jumpTo < pj_.rowLen) { rowSeek(pj_, row_, tp_.jumpTo); next = pj_.row[row_.slot].ground; }
+        else next = rowWrap(pj_, row_);
+        tp_.jumpTo = -1;
+        const bool back = rowAside_;
+        rowAside_ = false;
+        if (next == kRowEnds) return false;
+        tp_.playRow = row_.slot;
+        tp_.repLeft = (uint8_t)(pj_.row[row_.slot].times - row_.pass);
+        groundPass_ = back || next != tp_.pat || row_.slot != slot ? 0 : groundPass_ + 1;   // a new slot starts its passes again, as a Ground that lands
+        if (next != tp_.pat) {
+            tp_.pat = (uint8_t)next;
+            tp_.patChanges = tp_.patChanges + 1;
+        }
+        return true;
+    }
+    rowAside_ = rowOn_;   // (with the row on, a queued Ground is the hand's: it plays once and the row waits)
     groundPass_ = tp_.nextPat >= 0 ? 0 : groundPass_ + 1;   // a Ground that lands starts its passes again (COND_FIRST, A of B)
     if (tp_.nextPat >= 0) {
         tp_.pat = (uint8_t)tp_.nextPat;

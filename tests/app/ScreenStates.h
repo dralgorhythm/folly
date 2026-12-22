@@ -13,6 +13,7 @@
 #include "CardLib.h"
 #include "PresetHost.h"
 #include "HostServices.h"
+#include "app/Row.h"
 #include "app/FactoryPhrases.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
@@ -98,8 +99,9 @@ struct Rig {
     // The worlds playing (U04): a real sequencer under the Ui, so the WORLD page's copy is the slots' own. `blocks` audio blocks of 128 frames at 48 kHz
     QuietSink sink;
     Sequencer* seq = nullptr;
+    HitRing ring;
     void play(int blocks) {
-        if (!seq) { seq = new Sequencer(*pj, tp, sink); seq->setSampleRate(48000); sv.seq = seq; }
+        if (!seq) { seq = new Sequencer(*pj, tp, sink); seq->setSampleRate(48000); seq->setHitRing(&ring); sv.ring = &ring; sv.seq = seq; }
         if (!tp.playing) key(Key::Play);
         for (int b = 0; b < blocks; ++b) { seq->process(128, sv.now); if (b % 8 == 7) { sv.now += 21; ui->tick(); } }
     }
@@ -136,6 +138,14 @@ struct Rig {
     void prism(Key k, int face, std::initializer_list<std::pair<int, int>> values) {
         makeSound(sound(3), core::unit::Prism, engines::paramsOf);
         for (const auto& [p, v] : values) sound(3).params[p] = (int16_t)v;
+        ui->layerDown(3); ui->layerUp(3);
+        key(k);
+        for (int i = 0; i < face; ++i) key(Key::Right);
+        sv.now += 1500;   // past the page name's toast
+    }
+    // lane 4 on an engine at its defaults, opened on a sound key's face
+    void engine(core::UnitId id, Key k, int face) {
+        makeSound(sound(3), id, engines::paramsOf);
         ui->layerDown(3); ui->layerUp(3);
         key(k);
         for (int i = 0; i < face; ++i) key(Key::Right);
@@ -221,6 +231,7 @@ inline const ScreenStateList& screenStates() {
     static const ScreenStateList states = {
         {"play", [](Rig&) {}},
         {"play_demo", [](Rig& r) { makeDemo(*r.pj); }},   // HOME on the demo: every lane names its sound (a preset's name; a sampler's sample)
+        {"play_demo_on", [](Rig& r) { makeDemo(*r.pj); r.play(6 * 375); }},   // ... playing: the lanes the worlds play show their hits (B7)
         {"play_sel", [](Rig& r) {
              r.ui->layerDown(3); r.ui->layerUp(3);
              r.st(3, 2).flags = kStepOn; r.lock(3, 1, lockKey(PG_FLT1, 1), 90); r.chord(3, 4, 2); r.sound(1).mute = 1;
@@ -284,7 +295,15 @@ inline const ScreenStateList& screenStates() {
              r.lock(0, 4, lockKey(PG_FLT1, 1), 100); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SFLT : PG_FLT1); r.sv.now += 2000;
          }},
         {"mix1", [](Rig& r) { r.key(Key::Mixer); }},
-        {"rec", [](Rig& r) { r.sv.recOn = true; r.key(Key::Rec); r.key(Key::Rec); static std::vector<int16_t> take(66150); for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)(22000.0 * exp(-(double)(i % 22050) / 4000.0) * sin(i * 0.05)); r.sv.recNow.state = app::REC_TAKING; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 66150; r.sv.recNow.peak = 0.5f; r.sv.now += 100; r.ui->tick(); }},
+        {"mix_solo", [](Rig& r) {   // levels coming out, one lane panned with sends up, one muted, one heard alone
+             r.key(Key::Mixer);
+             for (int i = 0; i < kSounds; ++i) r.sv.laneNow[i] = i == 9 ? 0.0f : 0.5f / (float)(1 << i);
+             r.pj->sounds[1].mute = 1; r.ui->turn(1, -30); r.ui->turn(2, 40); r.ui->turn(3, 15);
+             r.ui->keyDown(Key::Shift); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Shift); r.sv.now += 5000; r.ui->tick(); }},
+        {"mute_held", [](Rig& r) { r.ui->keyDown(Key::Mute); r.sv.now += 50; r.ui->tick(); }},   // M held: the pill says what the lane keys do
+        {"rec_waits", [](Rig& r) { r.key(Key::Rec); r.sv.now += 5000; r.ui->tick(); }},   // REC tapped while stopped: the pill says what it waits for
+        {"rec", [](Rig& r) { r.sv.recOn = true; r.shiftKey(Key::Rec); r.key(Key::Rec); static std::vector<int16_t> take(66150); for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)(22000.0 * exp(-(double)(i % 22050) / 4000.0) * sin(i * 0.05)); r.sv.recNow.state = app::REC_TAKING; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 66150; r.sv.recNow.peak = 0.5f; r.sv.now += 100; r.ui->tick(); }},
+        {"mix_demo", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); }},   // no lane a world plays reads "silent" (B7)
         {"browse", [](Rig& r) { r.key(Key::PartK); r.key(Key::Down); r.key(Key::Down); }},
         {"project", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::File); }},   // MEMORY
         {"osc-bank", [](Rig& r) { waveSet().present[4] = true; r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 4); r.page(r.ui->part(), PG_OSC1)[1] = 70; }},
@@ -303,6 +322,11 @@ inline const ScreenStateList& screenStates() {
          }},
         {"fx-setup", [](Rig& r) { r.fxRow(FxMode::ROW_SETUP); r.ui->turn(1, 2); }},
         {"fx-mix", [](Rig& r) { r.fxRow(FxMode::ROW_MIX); r.ui->turn(1, 30); r.ui->turn(0, 25); }},
+        {"fx-duck", [](Rig& r) {   // a pad under the kick: its DUCK most of the way, DEPTH full
+            r.fxRow(FxMode::ROW_DUCK);
+            r.ui->layerDown(6); r.ui->layerUp(6);
+            r.ui->turn(1, 70);
+        }},
         {"project-info", [](Rig& r) { r.pj->tempLand = app::TEMP_LAND_BAR; r.key(Key::Info); r.key(Key::Right); r.ui->tick(); }},   // INFO's SETUP face, project row: KEY, SCALE, CLOCK, TEMP RELEASE and LAND
         {"step-notes", [](Rig& r) {   // STEP on a KEY lane (H04c): lane keys wrote III and V, the cursor on III, NOTE shows the degree
             int li = 0;
@@ -315,6 +339,18 @@ inline const ScreenStateList& screenStates() {
             r.ui->ps.cursor = 0;
             r.ui->layerDown(2); r.ui->layerUp(2); r.ui->layerDown(4); r.ui->layerUp(4);
             r.ui->ps.cursor = 0;
+            r.ui->tick();
+        }},
+        {"deck-row-empty", [](Rig& r) { r.key(Key::Glob); }},   // DECK's ROW face with no song yet: it names the keys that start one
+        {"deck-row", [](Rig& r) {   // ROW (design 13.1): A A B A with a turnaround, the second slot playing, the third picked, two changes placed
+            r.pj->grounds[1].bars = 2; r.pj->grounds[2].bars = 4;
+            const uint8_t g[] = {0, 1, 0, 2, 0}, times[] = {2, 1, 2, 1, 4};
+            for (int i = 0; i < 5; ++i) { app::rowSlotInsert(*r.pj, i, g[i]); r.pj->row[i].times = times[i]; }
+            app::rowEventAdd(*r.pj, 1, 16, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 3, 0, 1});
+            app::rowEventAdd(*r.pj, 3, 0, core::Landing{core::LandKind::Fill, core::LandGrid::Step, 1, 0, 0});
+            r.pj->rowLoop = 1;
+            r.key(Key::Glob); r.key(Key::Down); r.key(Key::Down);
+            r.tp.playing = 1; r.tp.songPlaying = 1; r.tp.pat = 1; r.tp.playRow = 1; r.tp.repLeft = 1; r.tp.shownStep = 20;
             r.ui->tick();
         }},
         {"harmony", [](Rig& r) {   // INFO's face one (H04a): A minor, four chords, the third borrowed; the second sounding, the third dealt next
@@ -382,18 +418,20 @@ inline const ScreenStateList& screenStates() {
         {"picker-file", [](Rig& r) { r.card(); r.folder(4, 2); r.pick(4, 12); r.key(Key::PartK); }},
         // C07: BROWSE's ENGINE knob turned left past ALL lists KITS; the third one swapped in while stopped (on at once: its row says ON)
         {"browse-alts", [](Rig& r) { r.alternates("S01", 2, Role::Perc, {907, 908, 914, 915}); r.key(Key::Down); r.key(Key::Ok); }},
+        {"project-name", [](Rig& r) { snprintf(r.pj->name, sizeof r.pj->name, "PORCH LIGHT"); r.key(Key::File); while (r.ui->slot() != 2) r.ui->turn(4, r.ui->slot() < 2 ? 1 : -1); r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); r.ui->turn(0, 6); }},   // the loaded song's row: its name being typed
+        {"browse-none", [](Rig& r) { r.key(Key::PartK); r.ui->turn(0, -1); }},   // a project with no kit has no ALTERNATES: the page says so
         {"browse-kits", [](Rig& r) { r.key(Key::PartK); for (int i = 0; i < 30; ++i) r.ui->turn(0, -1); r.key(Key::Down); r.key(Key::Down); r.key(Key::Ok); }},
         {"toast", [](Rig& r) { r.key(Key::Mute); r.key(Key::Mute); r.ui->say(Toast::LaneMuted, 1); }},
         {"step_empty", [](Rig& r) { r.stepNext(); r.lane(0).source = SRC_STEPS; r.shiftKey(Key::Right); }},
         {"slice", setupSlice},
         {"slice_edit", [](Rig& r) { setupSlice(r); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(1, 1); }},   // OK on the SLICE face: the slices one by one, the second one chosen and moved
         {"project-factory", [](Rig& r) { r.key(Key::File); while (r.ui->slot() != -1) r.ui->turn(4, 1); }},   // MEMORY on a factory song: its tape out
-        {"project-asks", [](Rig& r) {   // a load over unsaved work asks: the question over the slot it is about
+        {"project-asks", [](Rig& r) {   // a save over another song asks: the question over the slot it is about
              r.sv.saveSlot(1, *r.pj); r.ui->refreshCard(); r.ui->tick(); r.pj->bpm = 99; r.key(Key::File);
              while (r.ui->slot() != 1) r.ui->turn(4, 1);
-             r.key(Key::Ok); }},
+             r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); }},
         {"project-unsaved", [](Rig& r) {   // edited since it was saved: the dot in the pill (every page), the tag on its tape here
-             r.sv.saveSlot(1, *r.pj); r.ui->startedOn({1, 0, false}); r.key(Key::File); r.pj->bpm = 99; r.sv.now += 1000; r.ui->tick(); }},
+             r.sv.saveSlot(1, *r.pj); r.ui->startedOn({1, false}); r.key(Key::File); r.pj->bpm = 99; r.sv.now += 1000; r.ui->tick(); }},
         {"project-export", [](Rig& r) { r.key(Key::File); while (r.ui->slot() != kCardSlots) r.ui->turn(4, 1); }},   // MEMORY's last row
         // U02 #157: the descriptor faces. COLOUR opens on the shared page (here a low pass with some resonance, a level trim and a reverb send);
         // an engine lane's EXCITE and BODY are its C3 row's pages
@@ -420,6 +458,19 @@ inline const ScreenStateList& screenStates() {
         {"prism_amp_play", [](Rig& r) { r.prism(Key::Flt2, 1, {{px::DECAY, 400}, {px::SUSTAIN, 0}}); r.struckLane(3, 100); }},
         {"prism_mod_play", [](Rig& r) { r.prism(Key::Grit, 1, {{px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToTimbre}}); r.struckLane(3, 1300); }},
         {"prism_needs", [](Rig& r) { r.prism(Key::Flt1, 0, {}); r.ui->turn(4, 1); }},
+        // the struck engines' pages (gfx/HitFace.cpp), each at its defaults; drum_excite and fm_body are above
+        {"drum_body", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt2, 0); }},
+        {"drum_more", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt1, 1); }},
+        {"metal_excite", [](Rig& r) { r.engine(core::unit::Metal, Key::Flt1, 0); }},
+        {"metal_body", [](Rig& r) { r.engine(core::unit::Metal, Key::Flt2, 0); }},
+        {"modal_excite", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt1, 0); }},
+        {"modal_body", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt2, 0); }},
+        {"fm_excite", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); }},
+        {"string_body", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); }},
+        {"grain_cloud", [](Rig& r) { r.engine(core::unit::Grain, Key::Flt1, 0); }},
+        {"grain_body", [](Rig& r) { r.engine(core::unit::Grain, Key::Flt2, 0); }},
+        {"drum_body_play", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt2, 0); r.struckLane(3, 80); }},
+        {"string_body_play", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); r.struckLane(3, 80); }},
         // WORLD (U04): the demo set's Ground 1, Fireflies in slot A and Sandpile in B, played a few bars; the lane that taps each world selected
         {"world_fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); }},
         {"world_sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.play(6 * 375); r.key(Key::Osc1); }},
@@ -431,6 +482,10 @@ inline const ScreenStateList& screenStates() {
         {"world_constellation", [](Rig& r) { r.starter("S06", 3, 8 * 375); }},
         {"world_tombola", [](Rig& r) { r.starter("S07", 2, 8 * 375); }},
         {"world_traffic", [](Rig& r) { r.starter("S08", 1, 8 * 375); }},
+        // choosing (B10): over the scene playing; a slot's first world on a lane of steps, which three bars will give it; one that hears a lane
+        {"world_choose", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); r.key(Key::Ok); }},
+        {"world_choose_new", [](Rig& r) { r.key(Key::Osc1); for (int i = 0; i < 7; ++i) r.ui->turn(0, 1); r.ui->turn(1, 1); }},
+        {"world_choose_hears", [](Rig& r) { r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Osc1); r.ui->turn(0, 1); r.ui->turn(0, 1); }},
         // LISTEN (U05): the demo's kick (DRUM) with PITCH on the bar and DECAY on velocity (one turned down), the points getting something now;
         // and a sound with no listen points
         {"listen_drum", [](Rig& r) {
@@ -444,6 +499,8 @@ inline const ScreenStateList& screenStates() {
          }},
         {"listen_none", [](Rig& r) { r.key(Key::Amp); }},
         // SOURCE (F03): the default lane (EUCLID); a lane on MUSIC BOX (a lead: notes) playing, its neighbours in the scroll above and below; one on TRAP ROLL (a hat: hits as tall as loud)
+        {"source_world", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2); }},
+        {"source_follow", [](Rig& r) { makeDemo(*r.pj); r.lane(1).source = SRC_FOLLOW; r.lane(1).follow = 0; r.ui->layerDown(1); r.ui->layerUp(1); r.play(6 * 375); r.key(Key::Osc2); }},
         {"source_euclid", [](Rig& r) { r.key(Key::Osc2); }},
         {"source_phrase", [](Rig& r) { phraseLane(r, 18); r.play(20 * 8); r.key(Key::Osc2); }},
         {"source_rhythm", [](Rig& r) { phraseLane(r, 49); r.key(Key::Osc2); }},
@@ -479,7 +536,7 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
     fb.assign((size_t)gfx::kWidth * gfx::kHeight, 0);
     Rig r;
     setup(r);
-    if (name.rfind("picker", 0) != 0 && name != "tracker_toast" && name.rfind("prism", 0) != 0) r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; the picker's are part of the picture, PRISM's faces read a note's age)
+    if (name.rfind("picker", 0) != 0 && name != "tracker_toast" && name.rfind("prism", 0) != 0 && name.rfind("_body_play") == std::string::npos) r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; the picker's are part of the picture, PRISM's and the struck engines' faces read a note's age)
     if (name == "toast") r.ui->say(Toast::LaneMuted, 1);
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();

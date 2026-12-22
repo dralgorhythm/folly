@@ -20,7 +20,7 @@ const ParamDef kParamDefs[kParams] = {
     {"RATE", 0, 1000, 0, Display::Permille, 0, nullptr},       {"DRIFT", 0, 1000, 0, Display::Permille, 0, nullptr},
     {"DUCK", 0, 1000, 0, Display::Permille, 0, nullptr},
 };
-const PageDef kPage = {"COLOUR", Group::Colour, {FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY}};
+const PageDef kPage = {"COLOUR", Group::Colour, {FILTER, RESO, ENV, DRIVE, LEVEL, PAN, DELAY, REVERB}};
 const PageDef kDeepPage = {"COLOUR+", Group::Colour, {ENV_DECAY, BITS, RATE, DRIFT, DUCK, kNoParam, kNoParam, kNoParam}};
 
 namespace {

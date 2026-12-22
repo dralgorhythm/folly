@@ -44,12 +44,20 @@ struct FileSink : ByteSink {
     bool write(const void* d, size_t n) override { return f.write(d, n); }
 };
 
-// The Ground once through, in frames: where its first step would come round again (`song` names it: songs went with the SONG key, L11)
-double songLength(const Project& pj, int song) { return (pj.grounds[song].bars * cap::kStepsPerBar * 60.0 / app::bpmOf(pj, pj.grounds[song]) / 4.0 * kRate); }
+// The Ground once through, in frames: where its first step would come round again (`song` names it: songs went with the SONG key, L11),
+// or the song row once through (app::kRowSong)
+double songLength(const Project& pj, int song) {
+    if (song == app::kRowSong) return app::rowSamples(pj, kRate);
+    return (pj.grounds[song].bars * cap::kStepsPerBar * 60.0 / app::bpmOf(pj, pj.grounds[song]) / 4.0 * kRate);
+}
 
 }  // namespace
 
 bool SongExport::lanePlays(const Project& pj, int song, int lane) {
+    if (song == app::kRowSong) {   // the row: a lane that plays in any of its Grounds
+        for (int s = 0; s < pj.rowLen; ++s) if (lanePlays(pj, pj.row[s].ground, lane)) return true;
+        return false;
+    }
     const Sound& so = pj.sounds[lane];
     if (so.mute || so.engine == core::kNoUnit) return false;
     if (so.engine == core::unit::Sampler && so.params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] == SLICE_SYNC) return true;
@@ -59,7 +67,7 @@ bool SongExport::lanePlays(const Project& pj, int song, int lane) {
 }
 
 bool SongExport::start(int kind, int song) {
-    if (song < 0 || song >= kGrounds) return false;
+    if (song == app::kRowSong ? !pj_.rowLen : (song < 0 || song >= kGrounds)) return false;
     kind_ = kind;
     song_ = song;
     stem_ = 0;
@@ -77,8 +85,10 @@ bool SongExport::start(int kind, int song) {
         savedRow_ = tp_.playRow;
         savedRep_ = tp_.repLeft;
         savedNext_ = tp_.nextPat;
+        savedStart_ = tp_.startRow;
         savedDegrade_ = inst_.autoDegrade();
         tp_.fill = 0;
+        tp_.solo = 0;         // (nor a solo: the panel puts it back when the file is written)
         tp_.fillLanded = 0;   // (a file has no FILL in it)
         inst_.setAutoDegrade(false);
         inst_.setRendering(true);
@@ -107,8 +117,15 @@ void SongExport::startSong() {
     drain_ = false;
     inst_.clearFx();
     inst_.reseed();
-    tp_.pat = (uint8_t)song_;
-    tp_.nextPat = (int8_t)song_;   // (as if this Ground were queued again: a first step that plays ahead of its line is not read for the next time round)
+    if (song_ == app::kRowSong) {   // the sequencer follows the row from its first slot (Sequencer::rowStart sets the Ground)
+        tp_.songPlaying = 1;
+        tp_.startRow = 0;
+        tp_.nextPat = -1;
+    } else {
+        tp_.songPlaying = 0;
+        tp_.pat = (uint8_t)song_;
+        tp_.nextPat = (int8_t)song_;   // (as if this Ground were queued again: a first step that plays ahead of its line is not read for the next time round)
+    }
     tp_.jumpTo = -1;
     tp_.pstep = 0;
     tp_.gstep = -1;
@@ -126,7 +143,8 @@ bool SongExport::nextFile() {
     Str<48> folder;
     folderOf(pj_, folder);
     Str<64> name;
-    name.add("Song ").num(song_ + 1);
+    if (song_ == app::kRowSong) name.add("Song");   // the row is the song; a Ground alone is numbered
+    else name.add("Song ").num(song_ + 1);
     lane_ = -1;
     if (kind_ == EXPORT_MIDI) {
         name.add(".mid");
@@ -180,6 +198,7 @@ void SongExport::finish(uint8_t result) {
         tp_.playRow = savedRow_;
         tp_.repLeft = savedRep_;
         tp_.nextPat = savedNext_;
+        tp_.startRow = savedStart_;
         tp_.jumpTo = -1;
         tp_.pstep = 0;
         tp_.gstep = -1;

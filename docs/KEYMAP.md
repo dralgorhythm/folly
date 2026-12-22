@@ -11,8 +11,9 @@ The device's messages say what happened; this page says how. Every page key open
 | square | press | anywhere | stop (and cancel an export) |
 | triangle | press | anywhere | play, or stop |
 | triangle | REC held + | anywhere | keep recording on until REC again (and play) |
-| large ring | press | anywhere | open the recorder (when nothing was played while held) |
-| large ring | hold | anywhere | write what the lane keys play into the steps, timing kept |
+| large ring | press | anywhere | record what the lane keys play into the steps, until REC or STOP (stopped: from PLAY on) |
+| large ring | SHIFT + | anywhere | open the audio recorder |
+| large ring | hold | anywhere | record for as long as it is held |
 | + | press | anywhere | the lane before |
 | + | press | a list | the row above |
 | + | press | HARMONY | the slot's chord a degree up |
@@ -24,7 +25,7 @@ The device's messages say what happened; this page says how. Every page key open
 | − | press | HARMONY | the slot's chord a degree down |
 | − | press | FX | SLOTS: the row below (the desk: the lane after) |
 | ◁ | press | anywhere | the page's face before (a page of one face: the lane before) |
-| ◁ | SHIFT + | HOME | the Ground before |
+| ◁ | press | HOME | the Ground before |
 | ◁ | SHIFT + | STEP | the cursor back one step |
 | ◁ | SHIFT + | HARMONY | the slot cursor back one slot |
 | three bars | press | STEP | the step under the cursor on or off |
@@ -32,9 +33,12 @@ The device's messages say what happened; this page says how. Every page key open
 | three bars | press | a list | pick the row |
 | three bars | SHIFT + | PROJECTS | save the song on the row (NEW or a factory song: into the first empty slot) |
 | three bars | SHIFT + | SOUNDS | save the lane's sound as a preset; on a kit or an alternate, swap now instead of on the bar |
+| three bars | press | DECK | a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1) |
+| three bars | SHIFT + | DECK | deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing) |
 | three bars | press | FX | the desk: open the SLOTS row of the knob turned last; SLOTS: back to the desk |
+| three bars | press | WORLD | choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane |
 | ▷ | press | anywhere | the page's face after (a page of one face: the lane after) |
-| ▷ | SHIFT + | HOME | the Ground after |
+| ▷ | press | HOME | the Ground after |
 | ▷ | SHIFT + | STEP | the cursor on one step |
 | ▷ | SHIFT + | HARMONY | the slot cursor on one slot |
 | C | press | anywhere | copy the lane's rhythm and steps (never its sound) |
@@ -42,11 +46,12 @@ The device's messages say what happened; this page says how. Every page key open
 | small ring | press | anywhere | clear the lane's edits (a step lock open: its locks) |
 | small ring | twice | anywhere | empty the lane |
 | small ring | hold | HOME | empty the Ground (the sounds stay) |
+| small ring | press | DECK | take the picked slot out of the song |
 | small ring | twice | PROJECTS | delete the song on the row from the card |
-| small ring | SHIFT + | anywhere | undo |
 | P | press | anywhere | paste onto the lane |
 | P | SHIFT + | anywhere | paste the whole Ground |
 | M (left) | press | anywhere | mute or unmute the lane (playing: on the bar) |
+| M (left) | hold | anywhere | + lane keys: mute or unmute those lanes (playing: on the bar; SHIFT: on the next step); the selected lane stays |
 | M (left) | SHIFT + | anywhere | mute or unmute on the next step |
 | F (left) | hold | anywhere | a fill while held; lane keys accent |
 | F (left) | SHIFT + | anywhere | drain Energy to the bar line while held |
@@ -70,15 +75,19 @@ The device's messages say what happened; this page says how. Every page key open
 | ring with a dot (left) | press | anywhere | opens LISTEN; again: HOME |
 | ring with a dot (middle) | press | anywhere | opens FX (DESK, SLOTS); again: HOME |
 | ring with a dot (middle) | hold | anywhere | THROW: + a lane key, the lane full into send A while held (SHIFT: B); the lane key again in the hold latches it, once more lets it go |
-| double ring | press | anywhere | opens DECK; again: HOME (not built yet) |
+| double ring | press | anywhere | opens DECK; again: HOME |
+| double ring | hold | anywhere | the song: + lane keys 1-10 write Grounds 1-10 into the picked slot and move on (stopped) |
 | L | press | anywhere | HOME |
 | I | press | anywhere | opens INFO (HARMONY, SETUP); again: HOME |
 | I | hold | anywhere | HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the slot at the cursor |
-| S (right) | press | anywhere | undo |
+| S (right) | press | anywhere | undo: every press and every turn, the last first |
+| S (right) | SHIFT + | anywhere | redo what undo took back |
 | nine dots | hold | anywhere | the other half of a key (SHIFT + it) |
 | lane keys 1-10 | press | HOME | play the lane's sound and select the lane |
 | lane keys 1-10 | SHIFT + | HOME | select the lane without playing it |
+| lane keys 1-10 | press | the sound pages, LISTEN, FX, SOUNDS | play the lane's sound and select the lane (nine dots held: select it in silence) |
 | lane keys 1-10 | press | STEP | a KEY or CHORD lane: ten notes from BASE (stopped: written at the cursor, which moves on; REC: written where played); a FREE lane: steps 1-8 of the page on or off, 9 and 10 page back and on |
 | lane keys 1-10 | hold | STEP | a FREE lane: turn a knob to change that step alone; let go without turning and the step's lock opens (tap the step again to close it) |
 | lane keys 1-10 | SHIFT + | STEP | select the lane |
-| lane keys 1-10 | press | anywhere | select the lane |
+| lane keys 1-10 | press | anywhere | select the lane, in silence |
+| lane keys 1-10 | SHIFT + | MIX | solo: hear that lane alone, with any others picked so; again: no more. It stays on other pages until it is let go |

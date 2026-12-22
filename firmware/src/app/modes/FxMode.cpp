@@ -23,10 +23,11 @@ int slotView(const Project& pj, int s) {
     return e >= 0 && e < SLOT_EFFECTS ? e : s;   // (sanitized on load; the default order otherwise)
 }
 bool hasModel(int view) { return view == FX_DELAY || view == FX_REVERB; }   // the chorus has one model and no CHARACTER
+constexpr int kLaneDuckKey = kLockColour + engines::colour::DUCK, kDuckFull = 1000, kDuckStep = 10;   // count-ok: a lane's DUCK is stored in tenths of a percent and turns by one
 }  // namespace
 
 const char* FxMode::rowName(int row) {
-    static const char* const n[ROWS] = {"SETUP", "SEND A", "SEND B", "INSERT", "MIX", "COMP"};
+    static const char* const n[ROWS] = {"SETUP", "SEND A", "SEND B", "INSERT", "DUCK", "MIX", "COMP"};
     return row >= 0 && row < ROWS ? n[row] : "";
 }
 
@@ -47,11 +48,13 @@ int FxMode::rowKnobs(const Project& pj, int row, int out[kKnobs]) {
             return kFxParams;
         }
         case ROW_INSERT: for (int i = 0; i < kFxParams; ++i) out[i] = pack(FX_AMP, i); return kFxParams;
-        case ROW_MIX:   // what acts on the whole mix: PUNCH, the DUCK and the master WIDTH
+        case ROW_DUCK:   // the pump: which lane sets it off, how far the lane on screen dips (LaneDuck: bindings()), the depth of all, the way back
+            out[0] = pack(FX_COMP, kFxDuckSource); out[2] = pack(FX_COMP, kFxDuckDepth); out[3] = pack(FX_COMP, kFxDuckRelease);
+            return kFxParams / 2;
+        case ROW_MIX:   // what acts on the whole mix: PUNCH and the master WIDTH
             out[0] = pack(FX_PUNCH, kPunchAmount); out[1] = pack(FX_PUNCH, kPunchReso);
-            out[2] = pack(FX_COMP, kFxDuckDepth); out[3] = pack(FX_COMP, kFxDuckRelease);
-            out[4] = pack(FX_PUNCH, kPunchWidth);   // the master WIDTH (also MIX's last knob)
-            return 5;   // count-ok: the knobs above
+            out[2] = pack(FX_PUNCH, kPunchWidth);   // the master WIDTH (also MIX's last knob)
+            return 3;   // count-ok: the knobs above
         case ROW_COMP: for (int i = 0; i < kFxParams; ++i) out[i] = pack(FX_COMP, i); return kFxParams;
         default: return 0;
     }
@@ -70,6 +73,7 @@ void FxMode::bindings(Bind b[8]) const {
     if (face_ == DESK) deskKnobs(p_.project(), k);
     else rowKnobs(p_.project(), row_, k);
     for (int i = 0; i < kKnobs; ++i) if (k[i] >= 0) setBind(b, i, FxParam, k[i]);
+    if (face_ == SLOTS && row_ == ROW_DUCK) setBind(b, 1, LaneDuck);
 }
 
 int FxMode::partOf(int view) const {
@@ -83,7 +87,33 @@ int FxMode::lockKey(int arg) const {
     return k < 0 ? -1 : p_.lockKeyFor(app::lockPage((uint8_t)k), app::lockParam((uint8_t)k));
 }
 
+int FxMode::laneDuck() const {
+    const int s = partOf(FX_AMP), v = p_.project().sounds[s].colour[engines::colour::DUCK];
+    return p_.lockHas(kLaneDuckKey) ? lockValue(p_.pattern(), p_.lockPos(), kLaneDuckKey, 0) : v;
+}
+
+void FxMode::lockTo(int key, int v) {
+    const int pos = p_.lockPos();
+    bool ok;
+    {
+        const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
+        ok = setLock(p_.pattern(), pos, (uint8_t)key, (int16_t)v);
+    }
+    if (!ok) p_.say(Panel::lockRefusal(p_.pattern(), pos));
+    p_.ps.markLockEdited();
+}
+
 bool FxMode::describe(const Bind& bd, int i, Cell& c) const {
+    if (bd.id == LaneDuck) {
+        const int s = partOf(FX_AMP), v = laneDuck();
+        c.label.add("DUCK ").num(s + 1);
+        c.value.num(v / 10).ch('%');
+        c.bar = (float)v / kDuckFull;
+        c.col = kPartHex[s];
+        c.lock = p_.lockHas(kLaneDuckKey);
+        c.idle = s == p_.project().fx.comp[kFxDuckSource];   // the source never ducks itself
+        return true;
+    }
     if (bd.id != FxParam) return false;
     const Project& pj = p_.project();
     const int view = viewOf(bd.arg), idx = indexOf(bd.arg), fp = partOf(view);
@@ -118,6 +148,12 @@ bool FxMode::describe(const Bind& bd, int i, Cell& c) const {
 }
 
 bool FxMode::apply(const Bind& bd, int d) {
+    if (bd.id == LaneDuck) {
+        const int v = stepClamp(laneDuck(), d, 0, kDuckFull, BF_FINE, kDuckStep);
+        if (p_.lockPos() >= 0) lockTo(kLaneDuckKey, v);
+        else p_.project().sounds[p_.curSound()].colour[engines::colour::DUCK] = (int16_t)v;
+        return true;
+    }
     if (bd.id != FxParam) return false;
     const int sg = signOf(d);
     const int view = viewOf(bd.arg), idx = indexOf(bd.arg);
@@ -132,13 +168,7 @@ bool FxMode::apply(const Bind& bd, int d) {
         if (lkey < 0) return true;
         const bool first = !p_.lockHas(lkey);
         const int val = first ? fxValues(pj.fx, view, partOf(view))[idx] : Panel::fromLock(lkey, lockValue(p_.pattern(), pos, (uint8_t)lkey, 0));
-        bool ok;
-        {
-            const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
-            ok = setLock(p_.pattern(), pos, (uint8_t)lkey, Panel::toLock(lkey, clampi(val + step, 0, hi)));
-        }
-        if (!ok) p_.say(Panel::lockRefusal(p_.pattern(), pos));
-        p_.ps.markLockEdited();
+        lockTo(lkey, Panel::toLock(lkey, clampi(val + step, 0, hi)));
         return true;
     }
     if (view == FX_SLOTS) {   // one instance per effect: asking a slot for the other's effect swaps them (fx::FxSection::setSlot)
@@ -159,6 +189,7 @@ bool FxMode::apply(const Bind& bd, int d) {
 bool FxMode::place(const Bind&, int&, int&, int&) const { return false; }
 
 bool FxMode::gap(const Bind& bd, float& g) const {
+    if (bd.id == LaneDuck) { g = 0.0f; return true; }
     if (bd.id != FxParam) return false;
     const FxParamDef& d = fxDef(viewOf(bd.arg), indexOf(bd.arg));
     g = d.list && d.nList > 1 ? 1.0f / (float)(d.nList - 1) : 0.0f;
@@ -167,6 +198,7 @@ bool FxMode::gap(const Bind& bd, float& g) const {
 
 // The bar describe() sets on an FX knob, without building the cell (Ui::knobPlace). Must track describe() above.
 float FxMode::bar(const Bind& bd) const {
+    if (bd.id == LaneDuck) return (float)laneDuck() / kDuckFull;
     if (bd.id != FxParam) return -1.0f;
     const int view = viewOf(bd.arg), idx = indexOf(bd.arg);
     const FxParamDef& d = fxDef(view, idx);
@@ -196,7 +228,7 @@ bool FxMode::key(Key k) {
             return true;
         case Key::Add: case Key::Copy: case Key::Paste: return true;
         case Key::Clear:
-            if (p_.ps.shift || p_.ps.lockOn) return false;   // (SHIFT + CLEAR is the undo; a lock clears its own)
+            if (p_.ps.shift || p_.ps.lockOn) return false;   // (SHIFT + CLEAR says where UNDO is; a lock clears its own)
             if (face_ == DESK) { p_.say(Toast::ClearWorksOnSlots); return true; }
             reset();
             return true;
@@ -208,24 +240,25 @@ bool FxMode::key(Key k) {
 void FxMode::reset() {
     if (row_ == ROW_SETUP) { p_.say(Toast::NothingToClear); return; }
     Project& pj = p_.project();
-    const int view = row_ == ROW_SEND_A ? slotView(pj, 0) : row_ == ROW_SEND_B ? slotView(pj, 1) : row_ == ROW_INSERT ? FX_AMP : row_ == ROW_MIX ? FX_PUNCH : FX_COMP;
+    const int view = row_ == ROW_SEND_A ? slotView(pj, 0) : row_ == ROW_SEND_B ? slotView(pj, 1) : row_ == ROW_INSERT ? FX_AMP : row_ == ROW_MIX ? FX_PUNCH : FX_COMP;   // (DUCK: COMP's values past its knobs)
     FxSettings def;
     defaultFx(def);
-    const int part = partOf(view), n = fxCount(view);
+    const int part = partOf(view), from = row_ == ROW_DUCK ? kFxParams : 0, n = row_ == ROW_DUCK ? kCompValues - kFxParams : fxCount(view);
     int16_t* v = fxValues(pj.fx, view, part);
     const int16_t* d = fxValues(def, view, part);
     bool same = true;
-    for (int i = 0; i < n; ++i) same = same && v[i] == d[i];
+    for (int i = from; i < from + n; ++i) same = same && v[i] == d[i];
     if (same) { p_.say(Toast::AlreadyDefaults); return; }
+    const char* const name = row_ == ROW_DUCK ? rowName(row_) : fxViewName(view);
     Str<40> lab;
-    lab.add(fxViewName(view)).add(" RESET");
-    p_.undoStack().fxSnap(lab.c_str(), view, part, v, n);   // only what the reset replaced comes back: edits made after it stay
+    lab.add(name).add(" RESET");
+    p_.undoing().name(lab.c_str());
     {   // the effects read these in the audio interrupt: all of them change together
         const AudioHold hold(p_.engine());
-        for (int i = 0; i < n; ++i) v[i] = d[i];
+        for (int i = from; i < from + n; ++i) v[i] = d[i];
     }
     if (view == FX_AMP) p_.say(Toast::AmpReset, p_.ps.sel + 1);
-    else p_.say(Toast::FxReset, fxViewName(view));
+    else p_.say(Toast::FxReset, name);
 }
 
 void FxMode::entered() {

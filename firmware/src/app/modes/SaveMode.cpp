@@ -9,6 +9,14 @@ namespace app {
 
 static const char kSaveChars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-.()+#'";
 
+char nameChar(char c, int d) {
+    const int n = (int)sizeof(kSaveChars) - 1;
+    int i = 0;
+    while (i < n && kSaveChars[i] != c) ++i;
+    if (i == n) i = 0;   // a character not in the list (cannot be typed, but a loaded name may have one)
+    return kSaveChars[((i + d) % n + n) % n];
+}
+
 void SaveMode::bindings(Bind b[8]) const {
     setBind(b, 0, SvCursor); setBind(b, 1, SvChar); setBind(b, 2, SvCat); setBind(b, 3, SvMode); setBind(b, 4, SvTarget); setBind(b, 5, SvVoices); setBind(b, 6, SvPart);
 }
@@ -112,12 +120,7 @@ void SaveMode::open() {
 }
 
 void SaveMode::stepChar(int d) {
-    const int n = (int)sizeof(kSaveChars) - 1;
-    int i = 0;
-    while (i < n && kSaveChars[i] != name_[cur_]) ++i;
-    if (i == n) i = 0;   // a character not in the list (cannot be typed, but a loaded name may have one)
-    i = ((i + d) % n + n) % n;
-    name_[cur_] = kSaveChars[i];
+    name_[cur_] = nameChar(name_[cur_], d);
     edited_ = true;
     armUntil_ = 0;
     p_.dirty();
@@ -139,6 +142,8 @@ void SaveMode::record(PresetRecord& rec) const {
         rec.v[0] = 0;   // (where a card lacks it: the first built-in)
     }
     memcpy(rec.colour, so.colour, sizeof(rec.colour));
+    rec.colour[engines::colour::LEVEL] = so.trim;   // the sound's loudness match; the lane's LEVEL is the mix's, not the sound's
+    rec.mask |= PM_LEVEL;
     presetBanksOf(rec);
     const FxSettings& fx = p_.project().fx;
     const int part = p_.curSound();
@@ -185,7 +190,7 @@ void SaveMode::commit() {
         case PresetSave::Ok: {
             const int part = p_.curSound();
             p_.project().sounds[part].preset = (int16_t)id;
-            p_.loaded_[part] = (int16_t)id;
+            p_.undoing().beside.loaded[part] = (int16_t)id;
             p_.goBack();
             if (p_.ps.mode == Mode::Browse) p_.browseReselect(id);   // BROWSE comes back on the preset just saved (a stray OK then loads what it just saved)
             p_.say(Toast::PresetSaved, rec.name);

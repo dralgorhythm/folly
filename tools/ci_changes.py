@@ -31,7 +31,7 @@ def docs_only_path(path):
     return bool(DOCS.search(path)) and path not in GATED
 
 # Every tier reruns when the CI itself changes.
-CI = [".github/workflows/ci.yml", "tools/ci_changes.py"]
+CI = [".github/workflows/ci.yml", "tools/ci_changes.py", "tools/ci_apt.sh"]
 
 # What each costly tier builds or reads. "!" drops a path under an earlier entry.
 TIERS = {

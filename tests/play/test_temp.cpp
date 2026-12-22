@@ -229,10 +229,12 @@ void everyParamCase() {
     }
     CHECK(engine >= 0 && sampler >= 0, "the default project has an engine sound and a sampler (%d, %d)", engine, sampler);
     if (engine < 0 || sampler < 0) return;
+    app::CardTable cards;
+    HostServices sv;
     for (int k = 0; k < cap::kSoundParams; ++k) {
         static app::TempLog log;
         log = app::TempLog{};
-        app::Temp temp(log);
+        app::Temp temp(log, cards, sv);
         temp.press();
         const int16_t home = pj.sounds[engine].params[k];
         const app::Temp::Edit e = temp.edit(pj, 0, [&] { pj.sounds[engine].params[k] = (int16_t)(home + 5); });
@@ -243,7 +245,7 @@ void everyParamCase() {
     }
     static app::TempLog log;
     log = app::TempLog{};
-    app::Temp temp(log);
+    app::Temp temp(log, cards, sv);
     temp.press();
     const int glob = app::PG_GLOB * app::kParamsPerPage;
     const app::Temp::Edit e = temp.edit(pj, 0, [&] { pj.sounds[sampler].params[glob] = (int16_t)(pj.sounds[sampler].params[glob] + 1); });

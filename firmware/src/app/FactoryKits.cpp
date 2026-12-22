@@ -42,6 +42,16 @@ int16_t builtinId(core::UnitId engine, const char* name) {
 
 }  // namespace
 
+bool enginePreset(Sound& s, core::UnitId engine, const char* name) {
+    makeSound(s, engine, engines::paramsOf);
+    int n = 0;
+    engines::paramsOf(engine, &n);
+    const int16_t* v = presetValues(engine, name);
+    if (v) memcpy(s.params, v, sizeof(int16_t) * (size_t)n);
+    s.preset = builtinId(engine, name);
+    return v != nullptr;
+}
+
 const FactoryKitDef* factoryKit(int id) {
     for (const FactoryKitDef& k : kFactoryKits)
         if (k.id == id) return &k;
@@ -54,20 +64,16 @@ bool factoryKitSound(const FactoryKitDef& k, int lane, Sound& s) {
         return true;
     }
     const KitSoundDef& d = kKitSounds[k.sound0 + lane];
-    makeSound(s, d.engine, engines::paramsOf);
+    const bool found = enginePreset(s, d.engine, d.preset);
     s.voices = d.voices;
     s.role = (uint8_t)d.role;
-    int n = 0;
-    engines::paramsOf(d.engine, &n);
-    const int16_t* v = presetValues(d.engine, d.preset);
-    if (v) memcpy(s.params, v, sizeof(int16_t) * (size_t)n);
-    s.preset = builtinId(d.engine, d.preset);
     for (int i = 0; i < d.nSets; ++i) {
         const KitSet& set = kKitSets[d.set0 + i];
-        if (set.key >= kSetColour) s.colour[set.key - kSetColour] = set.value;
+        if (set.key == kSetColour + engines::colour::LEVEL) s.trim = set.value;   // (the kit's loudness match: the lane's LEVEL starts at 0 dB)
+        else if (set.key >= kSetColour) s.colour[set.key - kSetColour] = set.value;
         else s.params[set.key] = set.value;
     }
-    return v != nullptr;
+    return found;
 }
 
 bool factoryKitInto(int id, Kit& out) {

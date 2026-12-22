@@ -325,7 +325,7 @@ async function exportPanel() {
   await click("#start");
   await until("Nemesis.started", 6000, "the audio to start");
   await click(plateSel("PROJECTS")); await sleep(150);
-  await wheel(plateSel("B1"), -40, 40); await sleep(200);
+  await wheel(plateSel("B1"), -40, 100); await sleep(200);   // (well past the list's length: it stops at the last row)
   await until(`window.__st[${WS.projSub}] === 2`, 3000, "PROJECTS' last row, EXPORT");
   const made = async (name, n, press = true) => {
     const was = await ev(`Nemesis.exports.length`);
@@ -406,7 +406,7 @@ async function manualPage() {
   if (noDownloads) console.log("not checked: the manual's PDF (NEMESIS_NO_DOWNLOADS)");
   else ok(await ev(`fetch(document.querySelector("#pdf").href, { method: "HEAD" }).then((r) => r.status === 200)`), "manual: the PDF is there");
   const t = await ev("document.body.innerText");
-  for (const w of ["no warranty", "Windows", "macOS", "F1 DEMO", "not yet been proven"]) ok(t.toLowerCase().includes(w.toLowerCase()), "manual: mentions " + w);
+  for (const w of ["no warranty", "Windows", "macOS", "Bare Bones", "not yet been proven"]) ok(t.toLowerCase().includes(w.toLowerCase()), "manual: mentions " + w);
   ok(t.indexOf("no warranty") < t.toLowerCase().indexOf("installing on windows"), "manual: the disclaimer comes before the steps");
   await wide("manual, wide");
   await shot("manual_top");

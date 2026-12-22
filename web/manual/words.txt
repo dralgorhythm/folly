@@ -11,13 +11,17 @@ ROOT: The note the lane plays.
 KICK: On a sampler lane this is its sample, named for the folder it is in. SHIFT and turn picks another folder.
 LEVEL: The lane's own volume.
 LENGTH: How many steps before the lane repeats.
-HITS: Turn it to deal the lane an even spread of hits.
+FILTER: Left closes the lane down to its low end, right thins it to its top. The middle leaves it alone.
 
 [WORLD]
 CYCLE: Makes the world repeat after this many bars. OFF lets it run on.
 MISCHIEF: The only randomness. At 0 the world does the same thing every time.
 QUANTIZE: Pulls the world's hits onto the grid.
 CHANNEL: Which of the world's voices this lane listens to.
+WORLD: Which world is in this slot.
+PRESET: One of the world's four starting points.
+SEED: Another roll of the same dice.
+HEARS: The lane the world listens to.
 
 [SOURCE]
 SOURCE: Where the lane's hits come from.
@@ -27,8 +31,7 @@ LENGTH: How many steps before the lane repeats.
 PITCH: What the lane's notes follow: FREE, KEY, CHORD, or AUTO, which picks by the kind of sound.
 BASE: Where in the key or chord the lane sits. Only when PITCH follows one.
 COMBINE: How the world and the lane's own steps mix.
-WORLD: Which world is in this slot.
-SEED: Another roll of the same dice.
+CHANNEL: Which of the world's voices this lane listens to.
 LANE: The lane to follow.
 KIND: Which kind of phrase to look through.
 PHRASE: The phrase. It lands on the bar; with SHIFT, at the next step.
@@ -64,13 +67,13 @@ ENV: How far each hit pushes the filter.
 DRIVE: Warm at first, then dirty.
 LEVEL: The lane's volume.
 PAN: Left or right.
-REVERB: How much goes to send B, a reverb unless you change it.
 DELAY: How much goes to send A, a delay unless you change it.
+REVERB: How much goes to send B, a reverb unless you change it.
 ENV DECAY: How long the filter's push lasts.
 BITS: Fewer bits: grainy, then broken.
 RATE: A lower sample rate: hollow, then ringing.
 DRIFT: Makes each hit a little different.
-DUCK: How far this sound dips when lane 1, usually the kick, plays.
+DUCK: How far this sound dips when the kick plays. The FX page's DUCK row picks another lane to do it.
 
 [FX DESK]
 MODE: The echo's time: FREE, or a length that follows the tempo.
@@ -121,11 +124,15 @@ PRESENCE: Bite at the very top.
 CAB: The speaker cabinet.
 LEVEL: The amp's volume.
 
+[FX SLOTS DUCK]
+SOURCE: The lane that pushes the others down each time it plays.
+DUCK: How far the selected lane dips.
+DUCK DEPTH: Scales every lane's DUCK at once.
+DUCK REL: How fast the mix comes back up.
+
 [FX SLOTS MIX]
 PUNCH: The desk's PUNCH.
 RESO: How much it rings.
-DUCK DEPTH: Scales every lane's DUCK at once.
-DUCK REL: How fast the mix comes back up.
 WIDTH: The whole mix, from mono to extra wide.
 
 [FX SLOTS COMP]
@@ -141,15 +148,15 @@ SC HPF: Stops the bass from setting it off.
 [MIX]
 LEVEL: The lane's volume.
 PAN: Left or right.
-SEND A: How much goes to slot A.
-SEND B: How much goes to slot B.
+DELAY: How much goes to send A, a delay unless you change it.
+REVERB: How much goes to send B, a reverb unless you change it.
 MAIN: The volume of everything.
 COMP: The compressor on the whole mix.
 PUNCH: One big gesture on the whole mix.
 WIDTH: The whole mix, from mono to extra wide.
 
 [SOUNDS]
-ENGINE: Shows one engine's sounds, or ALL. Turned left past ALL it shows KITS and ALTERNATES.
+ENGINE: Shows one engine's sounds, or ALL. If it has none for your ROLE, you see everything it has. Turned left past ALL it shows KITS and ALTERNATES.
 ROLE: Shows one kind of sound: kicks, basses, pads and so on. On a sampler lane it also reaches KITS and ALTERNATES.
 CATEGORY: Shows one folder of samples.
 LANE: The lane that gets the sound.
@@ -160,9 +167,10 @@ OK: A reminder: the three bars load the sound.
 SCROLLING: A reminder, not a knob: scrolling plays the sound.
 
 [PROJECTS]
-ROW: Moves along the shelf: NEW, the factory songs, your songs, then EXPORT.
-STARTER: On NEW, which Starter to deal.
-GROUND: Which Ground to export.
+CURSOR: Which letter of the song's name to change. It works on the song you are in.
+CHARACTER: Changes that letter. Save the song to keep its new name.
+ROW: Moves along the shelf: DEMO, the new songs, your songs, then EXPORT.
+EXPORTS: What to export: the song, once there is one, or one Ground.
 EXPORT: What to make: a WAV, stems, or a MIDI file.
 
 [INFO]
@@ -211,7 +219,7 @@ PLAY: ONESHOT plays to the end, GATED stops with the step, LOOP goes round.
 PITCH: In semitones.
 FINE: In hundredths of a semitone.
 REVERSE: Plays it backwards.
-LEVEL: The sample's own volume.
+GAIN: The sample's own volume, before its filter and envelope.
 
 [SAMPLER SLICE]
 MODE: STEP gives each step its own slice. SYNC runs the loop at the song's tempo.
@@ -246,7 +254,7 @@ DECAY: How long it takes to fall to SUSTAIN.
 SUSTAIN: How loud it holds.
 RELEASE: How long it lasts after the step.
 VEL SENS: How much a harder hit is louder.
-LEVEL: The volume.
+AMP LEVEL: How loud the envelope gets.
 PAN: Left or right.
 CHOKE: Lanes in the same group cut each other, like an open and a closed hat.
 
@@ -255,7 +263,6 @@ LFO RATE: How fast the wobble is.
 LFO DEPTH: How far it goes.
 LFO DEST: What it wobbles.
 LFO SHAPE: The shape of the wobble.
-ENV>PD: Has no effect on a sample.
 ENV AMT+: More envelope on the filter.
 MOD WHL: How much a mod wheel does.
 AFTERT: How much pressing harder does.
@@ -531,9 +538,6 @@ SPRING: The twang of an old amp.
 CLOUD: A wash with an octave shimmering above it.
 
 [messages]
-AgainLeavesSong: UNDO would take you back to the song before this one. Press it again if that is what you want.
-AgainUndoes: You have changed things UNDO cannot see since then. Press it again to go back anyway.
-UnsavedAgainLoads: Save first if you want to keep this song, or press {{key:OK}} again to load over it.
 AgainReplaces: There is another song in that slot. Press the same keys again to replace it.
 NoEmptySlot: All your slots are full. Turn {{knob:PROJECTS/ROW}} to one you can lose, and save there.
 NothingToPlay: The song is empty. Open {{key:PROJECTS}} and load one, or put in some steps.
@@ -542,17 +546,17 @@ NothingCopied: Copy a lane first: {{key:COPY}}.
 StepLocksFull: One step holds {{n:locks per step}} locks. {{key:CLEAR}} empties it.
 PatternLocksFull: The Ground can hold no more locks. Clear some you do not need.
 NothingToUndo: You are back as far as UNDO goes.
+NothingToRedo: There is nothing to bring back: UNDO has not been used, or you have changed something since.
+UndoIsS: On this key {{key:SHIFT}} does nothing any more. The right S is UNDO.
 NotUndone: UNDO could not take that back. Nothing has changed.
-NoMemoryForUndo: The step was not kept for UNDO. Save before you go on.
-SlotEmpty: No song there. Turn {{knob:PROJECTS/ROW}} left to NEW to start one.
+SlotEmpty: No song there. Turn {{knob:PROJECTS/ROW}} left to a new song to start one.
 WorkUnreadable: The song you were on could not be read, so the demo is playing. Your saved songs are still on {{key:PROJECTS}}.
 CrashSongBack: Folly ran into a fault and restarted by itself. This is your song as it was last kept. Save it.
 CrashDemo: Folly restarted twice in a row, and the song may be the reason. A copy is on the card as CATHODE/CRASH.DBP, and your saved songs are still on {{key:PROJECTS}}.
 WorkNotKept: Save the song yourself, then check the card in a computer.
 SlotUnreadable: The file is damaged. Look for the song in your backup of the card.
 SlotNotDeleted: The card refused. Check it in a computer.
-FactoryCantDelete: The factory songs live in the firmware and always stay.
-PickASlotFirst: Turn {{knob:PROJECTS/ROW}} to one of your own songs, then clear it.
+PickASlotFirst: Turn {{knob:PROJECTS/ROW}} to one of your own songs, then clear it. The demo and the new songs live in the firmware and always stay.
 CardError: Switch off, take the card out and check it on a computer.
 CardRetry: That save did not reach the card. Push the card in and save again.
 CardErrorNum: The same, with a number to quote when you ask for help.
@@ -560,6 +564,7 @@ CardWriteFailed: Your song is still in memory. Do not switch off: try again, or 
 NoCard: Put the card in, then switch off and on.
 PresetNotSaved: The card refused. Check that it is not full.
 NoPresetsHere: Nothing fits. Turn {{knob:SOUNDS/ROLE}} or {{knob:SOUNDS/ENGINE}} to ALL.
+NotTheLoadedSong: You can only name the song you are in. Load or save it first.
 CloseLockFirst: A step's lock is open. Tap that step to close it.
 NameNeedsALetter: Give the sound a name with at least one letter in it.
 PresetGone: The sound you were replacing is not on the card now. Save it as a new one.
@@ -569,7 +574,8 @@ NameTaken: Another sound has that name. Change a letter.
 CannotSaveThat: There is nothing on this lane that can be saved as a sound.
 PresetUnreadable: That file is damaged. Copy it again from the install package.
 ShiftChangesInstrument: Changing a lane between synth and sampler loses its sound, so hold {{key:SHIFT}} while you turn.
-LetGoOfTemp: Let go of {{key:TEMP}}, then try again.
+LetGoOfTemp: Let go of {{key:TEMP}}, then press {{key:UNDO}} again.
+KitTookTweak: You were holding {{key:TEMP}} when a new kit or sound came in. Its own values stand.
 NotExported: Nothing was written. Try again.
 ExportFailed: The files were not finished. Check that the card has room.
 CardFull: Make room on the card in a computer.

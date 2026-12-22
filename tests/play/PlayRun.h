@@ -4,8 +4,7 @@
 // WebAssembly (play_run under Node, web/test/play.mjs), so the two targets are held to one golden: tests/play/golden/<script>.hits.
 //
 // A script (tests/play/scripts/*.play) is text, one record a line, `#` to the end of a line is a comment:
-//   project N                 factory project N (app/FactoryProjects.cpp; 0 is DEMO). Default 0
-//   project NAME              a project by name: a row of kProjects below (a demo that is not on the factory list)
+//   project NAME              a project by name: a row of kProjects below. Default boot
 //   seed N                    the run's seed: HostServices' dice. Default 1
 //   bars N                    the run ends with bar N (after the pre-roll, bar 0). Default 8
 //   BAR.BEAT.TICK key NAME down|up|tap      a panel key (kKeyNames below; tap = down and up in the same block)
@@ -68,7 +67,7 @@ struct Event {
 
 struct Script {
     std::string name;
-    std::string project = "0";                      // as written: a factory index or a kProjects name
+    std::string project = "boot";                   // a kProjects name
     std::function<void(app::Project&)> build;        // makes it
     uint32_t seed = 1;
     int bars = 8;
@@ -81,12 +80,14 @@ struct Hit {
     uint8_t lane, vel, rank;
 };
 
-// Projects a script may name. Append a row for a demo that is compiled in but not on the factory list.
+// Projects a script may name.
 struct NamedProject { const char* name; void (*build)(app::Project&); };
 inline const NamedProject kProjects[] = {
+    {"boot", app::makeDefaultProject}, // the default kit and its seed rhythms
     {"new", app::makeNewProject},      // what the Drumboy boots with when it has no save
     {"demo-v0", app::makeDemoV0},      // the demo play-through's project (tests/demo, D00)
-    {"demo", app::makeDemo},           // the demo set (D02): its play-through grows with D03 and D04
+    {"demo", [](app::Project& pj) { app::makeDemo(pj); }},   // the demo set (D02): its play-through grows with D03 and D04
+    {"hats", makeHats},                // two hats and a bass: WorldProjects.h
     {"worlds-fireflies", makeWorldsFireflies},   // lanes on worlds (W00): WorldProjects.h
     {"worlds-sandpile", makeWorldsSandpile},
     {"worlds-coupled", makeWorldsCoupled},
@@ -94,9 +95,6 @@ inline const NamedProject kProjects[] = {
 
 inline std::function<void(app::Project&)> projectBuilder(const std::string& p) {
     for (const NamedProject& n : kProjects) if (p == n.name) return n.build;
-    char* end = nullptr;
-    const long i = strtol(p.c_str(), &end, 10);
-    if (end && !*end && !p.empty() && i >= 0 && i < app::kFactoryProjects) return [i](app::Project& pj) { app::makeFactoryProject((int)i, pj); };
     return nullptr;
 }
 
@@ -126,7 +124,7 @@ inline bool parseScript(const std::string& text, const std::string& name, Script
         const int n = sscanf(line.c_str(), "%63s %63s %63s %63s", a, b, c, d);
         if (n <= 0) continue;
         auto bad = [&](const char* why) { err = name + ":" + std::to_string(lineNo) + ": " + why; return false; };
-        if (!strcmp(a, "project") && n == 2) { out.project = b; out.build = projectBuilder(b); if (!out.build) return bad("no such project: a factory index or a name in kProjects"); continue; }
+        if (!strcmp(a, "project") && n == 2) { out.project = b; out.build = projectBuilder(b); if (!out.build) return bad("no such project: a name in kProjects"); continue; }
         if (!strcmp(a, "seed") && n == 2) { out.seed = (uint32_t)strtoul(b, nullptr, 0); continue; }
         if (!strcmp(a, "bars") && n == 2) { out.bars = atoi(b); if (out.bars < 1 || out.bars > 1024) return bad("bars is 1..1024"); continue; }
         int bar = 0, beat = 0, tk = 0;

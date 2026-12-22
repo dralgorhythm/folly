@@ -4,8 +4,8 @@
 //                    does not move, and the cards stay down.
 //   performersHome   a load, a new song and the undo of a load: here TEMP and the cards go home in memory, the table is cleared and no change
 //                    waits for a bar line any more, so nothing of the old song reaches the next one.
-// TEMP goes home before the cards: a value a card had moved when TEMP took it goes back to the card's, then to the song's own. The other way
-// round (a card landing on a value TEMP holds) is not right yet: X4's one owner of temporary changes.
+// For any value: own is the song's; home is own plus the cards; what plays is home, or what TEMP turned it to. Cards measure what they add at home
+// (Cards.h), and TEMP's log holds home (Temp.h, TempOverlay), whichever came first. So TEMP goes home first, then the cards.
 #pragma once
 #include <string.h>
 
@@ -37,24 +37,31 @@ DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineCo
         memcpy(out.grounds[g].lanes, pj.grounds[g].lanes, sizeof(Ground::lanes));
         memcpy(out.grounds[g].worlds, pj.grounds[g].worlds, sizeof(Ground::worlds));
         out.grounds[g].rest = pj.grounds[g].rest;
+        out.grounds[g].swing = pj.grounds[g].swing;
     }
     tempHome(out, tp.temp);
     CardTable t = tp.cards;
     t.home(out);
 }
 
-// Stopped only: nothing is posted from here to the sequencer's next block, which lets go of what it holds (Transport::drops).
-DBOY_COLD inline void performersHome(Project& pj, Transport& tp, EngineControl& engine) {
-    settleKitSwap(pj, tp, engine);
-    const AudioHold hold(engine);
-    TempLog& t = tp.temp;
-    tempHome(pj, t);
+inline void tempOver(TempLog& t) {   // nothing held, nothing to take home
     t.n = 0;
     t.worlds = 0;
     t.held = 0;
     t.gliding = 0;
     t.landed = t.posted;
-    tp.cards.home(pj);
+}
+
+// A TEMP hold ends here and now, everything it moved at home. Stopped only.
+DBOY_COLD inline void tempEnds(Project& pj, Transport& tp, EngineControl& engine) {
+    const AudioHold hold(engine);
+    tempHome(pj, tp.temp);
+    tempOver(tp.temp);
+}
+
+// Another song is in memory, or about to be: no change waits for its bar line any more, and TEMP has nothing to take home. Audio held.
+DBOY_COLD inline void landingsGone(Transport& tp) {
+    tempOver(tp.temp);
     tp.kit.engineLanes = 0;
     tp.kit.landed = tp.kit.posted;
     tp.kit.settled = tp.kit.posted;
@@ -62,10 +69,19 @@ DBOY_COLD inline void performersHome(Project& pj, Transport& tp, EngineControl& 
     tp.drops = (uint8_t)(tp.drops + 1);
 }
 
+// Stopped only: nothing is posted from here to the sequencer's next block, which lets go of what it holds (Transport::drops).
+DBOY_COLD inline void performersHome(Project& pj, Transport& tp, EngineControl& engine) {
+    settleKitSwap(pj, tp, engine);
+    const AudioHold hold(engine);
+    tempHome(pj, tp.temp);
+    tp.cards.home(pj);
+    landingsGone(tp);
+}
+
 // ---- the audio interrupt's side: what the sequencer lands and steps
-class Performers {
+class Performers final : public TempOverlay {
    public:
-    Performers(Project& pj, Transport& tp) : pj_(pj), tp_(tp) {}
+    Performers(Project& pj, Transport& tp) : TempOverlay(pj, tp.temp, tp.pat), tp_(tp) {}
     void setProbe(core::ProbeSink sink, void* ctx) { probe_ = sink; probeCtx_ = ctx; }
 
     // A card lands and lifts on its step line, like any change; a ramp steps and a spent LIFE lifts at each step line, before that line's
@@ -75,8 +91,10 @@ class Performers {
         if (l.kind == core::LandKind::CardLand) {
             const CardDef* d = cardById(l.v);
             if (!d) return;
-            if (c.land(pj_, l.v, ctx(l.a, hits))) probe(core::ProbeKind::CardLand, t, (int)d->slot, l.v >> 8, l.v & 0xff);
-            else {   // nothing for it to change here: the table is as it was, and the panel says so (the card stays in the hand)
+            if (c.land(pj_, l.v, ctx(l.a, hits))) {
+                tp_.landed = tp_.landed + 1;
+                probe(core::ProbeKind::CardLand, t, (int)d->slot, l.v >> 8, l.v & 0xff);
+            } else {   // nothing for it to change here: the table is as it was, and the panel says so (the card stays in the hand)
                 tp_.cardRefused = l.v;
                 tp_.cardRefusals = tp_.cardRefusals + 1;
             }
@@ -84,7 +102,9 @@ class Performers {
         }
         if (l.a >= kTableSlots) return;
         const uint16_t id = c.idAt((CardSlot)l.a);
-        if (c.lift(pj_, (CardSlot)l.a, ctx(c.slot((CardSlot)l.a).coveredSel, hits))) probe(core::ProbeKind::CardLift, t, l.a, id >> 8, id & 0xff);
+        if (!c.lift(pj_, (CardSlot)l.a, ctx(c.slot((CardSlot)l.a).coveredSel, hits))) return;
+        tp_.landed = tp_.landed + 1;
+        probe(core::ProbeKind::CardLift, t, l.a, id >> 8, id & 0xff);
     }
     __attribute__((noinline)) void cardsMove(core::Tick t, uint32_t place, const uint16_t* hits) {
         CardTable& c = tp_.cards;
@@ -148,15 +168,14 @@ class Performers {
         }
         drop();
     }
-    void drop() { nGlide_ = 0; tp_.temp.gliding = 0; }   // (they were another song's)
+    void drop() { nGlide_ = 0; tp_.temp.gliding = 0; }   // (they were another song's, or another kit's)
 
    private:
-    CardCtx ctx(uint8_t sel, const uint16_t* hits) const { return CardCtx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), sel, hits}; }
+    CardCtx ctx(uint8_t sel, const uint16_t* hits) { return CardCtx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), sel, hits, this}; }
     void probe(core::ProbeKind kind, core::Tick t, int a, int b, int c) const {
         if (probe_) probe_(probeCtx_, core::ProbeEvent{t, kind, (uint8_t)a, (uint8_t)b, (uint8_t)c});
     }
 
-    Project& pj_;
     Transport& tp_;
     core::ProbeSink probe_ = nullptr;
     void* probeCtx_ = nullptr;

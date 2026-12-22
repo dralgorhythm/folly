@@ -5,10 +5,10 @@
 #include <initializer_list>
 
 #include "app/Cards.h"
+#include "app/FactoryKits.h"
 #include "app/FxParams.h"
 #include "app/Model.h"
 #include "app/Params.h"
-#include "app/PresetFile.h"
 #include "engines/ColourParams.h"
 #include "engines/Prism.h"
 #include "engines/Registry.h"
@@ -24,7 +24,7 @@ namespace app {
 // both straighten in Ground 3, where BASS, STAB and AIR pump under the kick (DUCK). The lanes the set brings in later start muted. Cathode and sampler sounds come from DEMO V0 (lanes 1, 2, 4, 5 there) until those engines are registry rows (X04 phase 2).
 // Boot loads it when there is no project (L17). D03 and D04 grow it; the script is tests/play/scripts/demo.play.
 namespace {
-enum DemoLane { D_KICK, D_CLAP, D_HAT, D_RIDE, D_PERC, D_TOM, D_BASS, D_STAB, D_BELL, D_AIR, kDemoLanes };
+enum DemoLane { D_KICK, D_CLAP, D_HAT, D_RIDE, D_PERC, D_TOM, D_BASS, D_STAB, D_BELL, D_TUNE, kDemoLanes };
 static_assert(kDemoLanes == cap::kLanes, "the set has a sound on every lane");
 enum DemoGround { G_LOOSE, G_BUILD, G_BREAK, G_TIGHT, kDemoGrounds };
 constexpr int kDemoBars = 4;                 // PRINT needs a phrase: 64-step lanes
@@ -43,20 +43,14 @@ constexpr int16_t kStabCutoff = 300, kStabListen = 1000;   // STAB's resting cut
 // The mix, peak-balanced from solo renders of Grounds 1 and 3 on the lean voice, the board's (2026-12-21; the 2026-12-20 numbers came from the
 // plain host render_song, which plays every engine row as a sine and left HAT, RIDE and TOM about 7 dB too quiet): COLOUR LEVEL in 0.1 dB per
 // lane. KICK peaks near -6 dBFS; HAT, RIDE and TOM sit 12 to 14 dB under it, BASS 5 dB, BELL and STAB about 10 dB.
-constexpr int16_t kLevel[kDemoLanes] = {-60, -83, -73, -111, 60, 10, 60, -157, -100, 58};
+constexpr int16_t kLevel[kDemoLanes] = {-60, -83, -73, -111, 60, 10, 60, -117, -120, -85};
 constexpr int16_t kDrift = 250;     // KICK, CLAP and HAT while the set is loose (COLOUR DRIFT, per mille); Ground 3 locks it off but on CLAP
-constexpr int16_t kDuck[kDemoLanes] = {0, 0, 0, 0, 0, 0, 700, 750, 0, 800};   // COLOUR DUCK under the kick; Ground 3's kicks raise the depth
+constexpr int16_t kDuck[kDemoLanes] = {0, 0, 0, 0, 0, 0, 700, 750, 0, 450};   // COLOUR DUCK under the kick; Ground 3's kicks raise the depth
+// The room (2026-12-21, C2): the kick, the bass and the stab hold the middle; the two worlds' lanes sit either side of it, and the tune, the
+// bell and the tom share one long room.
+constexpr int16_t kPan[kDemoLanes] = {0, 0, 300, -450, 650, -400, 0, 0, 500, -150};
+constexpr int16_t kReverb[kDemoLanes] = {0, 160, 0, 120, 200, 300, 0, 220, 420, 520}, kDelay[kDemoLanes] = {0, 0, 0, 0, 250, 0, 0, 160, 260, 280};
 constexpr int kClapLate = 5;        // ticks: the clap sits behind the beat
-
-// An engine's own preset (a built-in one: app/Params.h) on a sound, its id the sound's preset.
-void engineSound(Sound& s, UnitId engine, const char* name) {
-    makeSound(s, engine, engines::paramsOf);
-    for (int id = kPresetBuiltinFirst; id < kPresetFirstUser; ++id)
-        if (presetEngine(id) == engine && strcmp(presetName(id), name) == 0 && applyPresetSound(engine, s.params, s.colour, id)) {
-            s.preset = (int16_t)id;
-            return;
-        }
-}
 
 // A rhythm as it reads, repeated over the lane: x a hit, X an accent, o a quiet one, . nothing.
 void steps(Ground& g, int lane, const char* hits, int len = kDemoSteps) {
@@ -106,6 +100,32 @@ void progression(Ground& g, const uint8_t (&degrees)[kDemoBars], int borrowSlot 
     p.length = kDemoBars;
     p.rate = 1;
     p.advance = ADV_BAR;
+}
+
+// The tune, written: one four-bar line that the set tells four times. Ground 1 has only its answers (two notes over the borrowed D and the G), 1b
+// the whole line starting late in each bar, the break the line in full, long notes over F Lydian, and Ground 3 the same notes chopped to 16ths.
+// Semitones from A4; the G at the end of the break leads back to the E it starts on.
+struct TuneNote { uint8_t step; int8_t note; uint8_t gate; };   // gate: 32nds of a step, 127 about four steps
+void tune(Ground& g, int which) {
+    static constexpr TuneNote kLoose[] = {{18, 9, 127}, {24, 7, 127}, {50, 5, 127}, {56, 2, 127}};
+    static constexpr TuneNote kBuild[] = {{2, 7, 127}, {10, 3, 127}, {18, 2, 127}, {26, 5, 90}, {34, 0, 127}, {40, 7, 90}, {44, 3, 90}, {48, 2, 127}, {56, -2, 127}};
+    static constexpr TuneNote kBreak[] = {{0, 7, 127}, {6, 3, 120}, {10, 5, 127}, {16, 2, 127}, {26, 5, 127}, {32, 3, 127}, {38, 7, 120}, {42, 12, 127},
+                                          {48, 10, 127}, {56, 5, 120}, {60, 7, 110}};
+    static constexpr TuneNote kTight[] = {{0, 12, 40}, {3, 7, 30}, {6, 10, 30}, {10, 7, 60}, {16, 12, 40}, {19, 8, 30}, {22, 7, 30}, {26, 3, 60}, {32, 7, 40}, {35, 10, 30},
+                                          {38, 3, 30}, {42, 7, 60}, {48, 10, 40}, {51, 5, 30}, {54, 2, 30}, {58, 5, 40}, {62, 7, 40}};
+    const TuneNote* n = which == G_LOOSE ? kLoose : which == G_BUILD ? kBuild : which == G_BREAK ? kBreak : kTight;
+    const size_t count = which == G_LOOSE ? sizeof kLoose : which == G_BUILD ? sizeof kBuild : which == G_BREAK ? sizeof kBreak : sizeof kTight;
+    LaneHead& h = g.lanes[D_TUNE];
+    h.len = kDemoSteps;
+    h.pitch = (uint8_t)Follow::Free;
+    h.root = 69;   // A4
+    for (size_t i = 0; i < count / sizeof(TuneNote); ++i) {
+        StepCore& st = stepAt(g, D_TUNE, n[i].step);
+        st.flags |= kStepOn;
+        st.vel = i % 4 == 0 ? 112 : 96;
+        st.note = n[i].note;
+        st.gate = n[i].gate;
+    }
 }
 
 void demoGround(Ground& g, int which) {
@@ -162,7 +182,7 @@ void demoGround(Ground& g, int which) {
     tom.pitch = (uint8_t)Follow::Key;
     tom.root = 57;    // A3
     tom.range = 3;
-    steps(g, D_AIR, "x...............................................................");
+    tune(g, which);
     if (which == G_TIGHT) {   // tight: no drift on the machine half, and the kick drives the pump
         const int duck = lockKeyOf(core::ParamId{core::unit::FxComp, (uint8_t)kFxDuckDepth}, core::unit::Drum);
         for (const int lane : {(int)D_KICK, (int)D_HAT})
@@ -174,18 +194,14 @@ void demoGround(Ground& g, int which) {
 }
 }  // namespace
 
-void makeFactoryRow(int i, Project& pj) {
-    if (i == 0) makeDemo(pj);
-    else makeFactoryProject(i, pj);
-}
-
-void makeDemo(Project& pj) {
+bool makeDemo(Project& pj) {
+    bool found = true;   // every preset named below
     makeDemoV0(pj);   // the Cathode and sampler sounds and the effects; everything else is rebuilt here
     const Sound v0[cap::kLanes] = {pj.sounds[0], pj.sounds[1], pj.sounds[2], pj.sounds[3], pj.sounds[4], pj.sounds[5], pj.sounds[6],
                                    pj.sounds[7], pj.sounds[8], pj.sounds[9]};
     const FxSettings fx = pj.fx;
     struct From { int lane, v0; };   // the sounds that come from DEMO V0, and the lane each was on there
-    static const From kFrom[] = {{D_PERC, 1}, {D_BASS, 0}, {D_STAB, 3}, {D_AIR, 4}};   // (STAB keeps V0's sends; its voice is PRISM's below)
+    static const From kFrom[] = {{D_PERC, 1}, {D_BASS, 0}, {D_STAB, 3}, {D_TUNE, 4}};   // (STAB keeps V0's sends; its voice is PRISM's below)
     for (const From& f : kFrom) {
         pj.sounds[f.lane] = v0[f.v0];
         memcpy(pj.fx.amp[f.lane], fx.amp[f.v0], sizeof fx.amp[0]);
@@ -194,20 +210,30 @@ void makeDemo(Project& pj) {
     FxSettings fresh;
     defaultFx(fresh);
     using namespace engines;
-    engineSound(pj.sounds[D_KICK], core::unit::Drum, "KICK");
-    engineSound(pj.sounds[D_CLAP], core::unit::Drum, "CLAP");
-    engineSound(pj.sounds[D_HAT], core::unit::Metal, "CLOSED HAT");
-    engineSound(pj.sounds[D_RIDE], core::unit::Metal, "CYMBAL");
-    engineSound(pj.sounds[D_TOM], core::unit::Modal, "MARIMBA");
-    engineSound(pj.sounds[D_BELL], core::unit::Fm, "BELL");
+    found &= enginePreset(pj.sounds[D_KICK], core::unit::Drum, "KICK");
+    found &= enginePreset(pj.sounds[D_CLAP], core::unit::Drum, "CLAP");
+    found &= enginePreset(pj.sounds[D_HAT], core::unit::Metal, "CLOSED HAT");
+    found &= enginePreset(pj.sounds[D_RIDE], core::unit::Metal, "CYMBAL");
+    found &= enginePreset(pj.sounds[D_TOM], core::unit::Modal, "MARIMBA");
+    found &= enginePreset(pj.sounds[D_BELL], core::unit::Fm, "BELL");
     {   // STAB: PRISM's seven-saw HYPER (the Justice/hyperpop stab), its cutoff set low so the listen below opens it
         const uint8_t ch = pj.sounds[D_STAB].midiCh, note = pj.sounds[D_STAB].midiNote;
-        engineSound(pj.sounds[D_STAB], core::unit::Prism, "HYPER");
+        found &= enginePreset(pj.sounds[D_STAB], core::unit::Prism, "HYPER");
         pj.sounds[D_STAB].midiCh = ch;
         pj.sounds[D_STAB].midiNote = note;
         pj.sounds[D_STAB].params[prism::CUTOFF] = kStabCutoff;
     }
-    for (const int l : {(int)D_KICK, (int)D_CLAP, (int)D_HAT, (int)D_RIDE, (int)D_TOM, (int)D_BELL}) {
+    {   // TUNE: a sine with a slow swell and a shake, like an ondes (the Starter kit Night Map's lead)
+        Sound& s = pj.sounds[D_TUNE];
+        found &= enginePreset(s, core::unit::Prism, "SAW BASS");
+        static constexpr struct { uint8_t key; int16_t v; } kOndes[] = {{prism::SHAPE, 0}, {prism::TIMBRE, 0}, {prism::SUB, 0}, {prism::CUTOFF, 450},
+            {prism::RESO, 0}, {prism::FTYPE, 0}, {prism::FENV, 0}, {prism::DRIVE, 0}, {prism::ATTACK, 80}, {prism::DECAY, 4000}, {prism::SUSTAIN, 850},
+            {prism::RELEASE, 700}, {prism::LFO_RATE, 560}, {prism::LFO_DEPTH, 80}, {prism::TUNE, 600}};
+        for (const auto& k : kOndes) s.params[k.key] = k.v;
+        s.preset = -1;
+        s.role = (uint8_t)Role::Lead;
+    }
+    for (const int l : {(int)D_KICK, (int)D_CLAP, (int)D_HAT, (int)D_RIDE, (int)D_TOM, (int)D_BELL, (int)D_TUNE}) {
         pj.sounds[l].midiCh = v0[l].midiCh;
         pj.sounds[l].midiNote = v0[l].midiNote;
         memcpy(pj.fx.amp[l], fresh.amp[l], sizeof fx.amp[0]);
@@ -216,9 +242,14 @@ void makeDemo(Project& pj) {
     for (int l = 0; l < cap::kLanes; ++l) pj.sounds[l].mute = 0;
     for (const int l : {(int)D_RIDE, (int)D_PERC, (int)D_TOM, (int)D_BELL}) pj.sounds[l].mute = 1;   // the set brings them in (bars 9, 25)
     pj.sounds[D_STAB].voices = 3;   // chords
+    pj.sounds[D_BASS].role = (uint8_t)Role::Bass;   // (what the lane is called, and which lane a card for a bass or a chord finds)
+    pj.sounds[D_STAB].role = (uint8_t)Role::Chord;
     for (int l = 0; l < cap::kLanes; ++l) {
         pj.sounds[l].colour[engines::colour::LEVEL] = kLevel[l];
         pj.sounds[l].colour[engines::colour::DUCK] = kDuck[l];
+        pj.sounds[l].colour[engines::colour::PAN] = kPan[l];
+        pj.sounds[l].colour[engines::colour::REVERB] = kReverb[l];
+        pj.sounds[l].colour[engines::colour::DELAY] = kDelay[l];
     }
     for (const int l : {(int)D_KICK, (int)D_CLAP, (int)D_HAT}) pj.sounds[l].colour[engines::colour::DRIFT] = kDrift;
     pj.sounds[D_PERC].colour[engines::colour::BITS] = 550;   // about 8 bits: grit you hear, not silence at the trickle's level   // digital grit in the organic groove (the glitch pole, as a thread)
@@ -240,6 +271,7 @@ void makeDemo(Project& pj) {
     static_assert(kHand[0] && kHand[1] && kHand[2], "the demo's cards are in the deck");
     for (int i = 0; i < (int)(sizeof kHand / sizeof kHand[0]); ++i) pj.hand[i] = kHand[i];
     refreshIdle(pj);
+    return found;
 }
 
 }  // namespace app

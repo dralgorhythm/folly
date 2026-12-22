@@ -714,8 +714,7 @@ int main(int argc, char** argv) {
     auto addFactory = [&]() {   // every CATHODE lane the firmware builds itself
         struct Src { const char* name; void (*make)(app::Project&); };
         const Src srcs[] = {{"NEW", app::makeNewProject}, {"F1 DEMO", [](app::Project& p) { app::makeFactoryProject(0, p); }},
-                            {"F2 TECHNO", [](app::Project& p) { app::makeFactoryProject(1, p); }}, {"F3 MASCHINE", [](app::Project& p) { app::makeFactoryProject(2, p); }},
-                            {"DEMO SET", app::makeDemo}, {"DEMO V0", app::makeDemoV0}, {"STRESS", app::makeStressProject}, {"EXACT", app::makeExactScene}};
+                            {"DEMO SET", [](app::Project& p) { app::makeDemo(p); }}, {"DEMO V0", app::makeDemoV0}, {"STRESS", app::makeStressProject}, {"EXACT", app::makeExactScene}};
         static app::Project pj;
         for (int pi = 0; pi < (int)(sizeof srcs / sizeof srcs[0]); ++pi) {
             srcs[pi].make(pj);

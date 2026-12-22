@@ -31,10 +31,21 @@
     X(StayingOn, "STAYING ON P#")                           \
     X(PatternNext, "P# AFTER P#")                           \
     X(EndOfSong, "END OF SONG")                             \
+    X(RowFull, "SONG IS FULL")                            \
+    X(SlotAdded, "SLOT # ADDED")                            \
+    X(SlotRemoved, "SLOT # REMOVED")                        \
+    X(SongFromSlot, "SONG FROM SLOT #")                     \
+    X(SlotIsGround, "SLOT # GROUND #")                      \
+    X(StopToType, "STOP FIRST")                            \
+    X(NoSlotYet, "ADD A SLOT FIRST")                        \
+    X(GroundFrom, "G# FROM @")                              \
     X(Fill, "FILL TO THE BAR")                              \
     X(Drain, "DRAIN TO THE BAR")                            \
     X(LaneMuted, "LANE # MUTED")                            \
     X(LaneOn, "LANE # ON")                                  \
+    X(LaneSolo, "LANE # SOLO")                              \
+    X(LaneSoloOff, "LANE # SOLO OFF")                       \
+    X(SoloOff, "SOLO OFF")                                  \
     X(LaneStaysMuted, "LANE # STAYS MUTED")                 \
     X(LaneStaysOn, "LANE # STAYS ON")                       \
     X(LaneMutesAtBar, "BAR MUTES LANE #")                   \
@@ -55,6 +66,7 @@
     X(NothingToKeep, "NOTHING TO KEEP")                     \
     X(RecOn, "REC ON")                                      \
     X(RecOff, "REC OFF")                                    \
+    X(RecWaits, "REC WAITS FOR PLAY")                       \
     X(RecWritesSteps, "REC WRITES STEP LANES")              \
     X(RecDeviceOnly, "REC: DEVICE ONLY")                    \
     X(Recorder, "RECORDER")                                 \
@@ -100,14 +112,15 @@
     X(PatternEmpty, "P# IS EMPTY")                          \
     X(PatternEmptied, "P# EMPTIED")                         \
     X(Undone, "UNDONE: @")                                  \
-    X(UndoneLocksLost, "UNDONE, # LOCKS LOST")              \
+    X(Redone, "REDONE: @")                                  \
+    X(UndoneOne, "ONE STEP UNDONE")                         \
+    X(RedoneOne, "ONE STEP REDONE")                         \
     /* projects on the card */                              \
     X(SlotDeleted, "SLOT # DELETED")                        \
     X(UndoLosesSamples, "UNDO LOSES # SAMPLES")             \
     X(UndoBringsOlderSave, "UNDO BRINGS OLDER SAVE")        \
     X(DeleteAgain, GLYPH_RING " AGAIN DELETES @")           \
     X(DeleteUnreadable, "UNREADABLE: " GLYPH_RING " DELETES")  \
-    X(Dealt, "@ DEALT")                                     \
     X(Loaded, "@ LOADED")                                   \
     X(Resumed, "@ IS BACK")                                 \
     X(OlderSaveLoaded, "OLDER SAVE LOADED")                 \
@@ -201,7 +214,10 @@
     X(NoListenHere, "NO LISTEN HERE")                       \
     X(NothingToReplace, "NOTHING TO REPLACE")               \
     X(NoWorldInSlot, "NO WORLD IN SLOT")                    \
+    X(SourceMakesHits, "SOURCE MAKES THE HITS")             \
     X(NotThisLanesWorld, "NOT THIS LANE'S WORLD")           \
+    X(WorldHearsNothing, "WORLD HEARS NO LANE")             \
+    X(LanePlaysName, "LANE # PLAYS @")                      \
     X(NotUsedByEngine, "NOT USED BY ENGINE")                \
     X(NoSampleToSlice, "NO SAMPLE TO SLICE")                \
     X(SlicesFull, "SLICES ARE FULL")                        \
@@ -217,9 +233,6 @@
 // comes up, so it stays until the next press or turn, and it may name the key that gets past it: at most ten words and 48 characters. A key is
 // named by what is printed on it (app/KeyMap.h kCaps). A row belongs here only if it stays true until the player does something.
 #define FOLLY_ERRORS(X) \
-    X(AgainLeavesSong, "UNDO WOULD LEAVE THIS SONG: AGAIN TO DO IT") \
-    X(AgainUndoes, "EDITED SINCE: AGAIN UNDOES @") \
-    X(UnsavedAgainLoads, "UNSAVED EDITS: " GLYPH_OK " AGAIN LOADS OVER THEM") \
     X(AgainReplaces, GLYPH_SHIFT " + " GLYPH_OK " AGAIN REPLACES @") \
     X(NoEmptySlot, "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE") \
     X(NothingToPlay, "NOTHING TO PLAY YET: TOP F HAS SONGS") \
@@ -228,8 +241,9 @@
     X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING " CLEARS THEM") \
     X(PatternLocksFull, "PATTERN LOCKS FULL") \
     X(NothingToUndo, "NOTHING TO UNDO") \
+    X(NothingToRedo, "NOTHING TO REDO") \
+    X(UndoIsS, "RIGHT S UNDOES: " GLYPH_RING " ONLY ERASES") \
     X(NotUndone, "NOT UNDONE") \
-    X(NoMemoryForUndo, "NO MEMORY FOR UNDO") \
     X(SlotEmpty, "SLOT # IS EMPTY: TURN ROW LEFT FOR NEW") \
     X(WorkUnreadable, "LAST SONG UNREADABLE: THIS IS THE DEMO") \
     X(CrashSongBack, "RESTARTED AFTER A CRASH: LAST SONG IS BACK") \
@@ -237,7 +251,6 @@
     X(WorkNotKept, "WORK NOT KEPT: CARD WRITE FAILED") \
     X(SlotUnreadable, "SLOT # UNREADABLE") \
     X(SlotNotDeleted, "SLOT # NOT DELETED") \
-    X(FactoryCantDelete, "FACTORY CAN'T BE DELETED") \
     X(PickASlotFirst, "TURN ROW TO A SAVED SONG FIRST") \
     X(CardError, "CARD ERROR: CHECK IT ON A COMPUTER") \
     X(CardRetry, "CARD ERROR, NOT SAVED: TRY AGAIN") \
@@ -246,6 +259,7 @@
     X(NoCard, "NO CARD IN THE SLOT") \
     X(PresetNotSaved, "PRESET NOT SAVED") \
     X(NoPresetsHere, "NO PRESETS HERE") \
+    X(NotTheLoadedSong, "NOT THE LOADED SONG") \
     X(CloseLockFirst, "CLOSE THE LOCK FIRST: TAP ITS STEP") \
     X(NameNeedsALetter, "NAME NEEDS A LETTER") \
     X(PresetGone, "PRESET TO REPLACE GONE") \
@@ -256,6 +270,7 @@
     X(PresetUnreadable, "PRESET UNREADABLE") \
     X(ShiftChangesInstrument, GLYPH_SHIFT " + TURN CHANGES TYPE") \
     X(LetGoOfTemp, "LET GO OF TEMP FIRST: LEFT S") \
+    X(KitTookTweak, "THE NEW SOUNDS LET YOUR TWEAK GO") \
     X(NotExported, "NOT EXPORTED") \
     X(ExportFailed, "EXPORT FAILED") \
     X(CardFull, "THE CARD IS FULL") \

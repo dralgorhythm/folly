@@ -49,7 +49,7 @@ constexpr bool leftBlock(Key k) { return k <= Key::StepK || k == Key::Spare; }  
 constexpr Key kLaneKeys = Key::Count;   // a row for the ten lane keys (they are layer keys, not a Key)
 
 enum class How : uint8_t { Tap, Shift, Hold, Twice, WithRec };   // a press; SHIFT + it; held; pressed twice; with REC held
-enum class Where : uint8_t { Any, Home, Step, Lists, Fx, Harmony, Projects, Sounds };   // on every page; on HOME; on STEP; on a page with a list; on FX; on INFO's HARMONY; on PROJECTS; on SOUNDS
+enum class Where : uint8_t { Any, Home, Step, Lists, Fx, Harmony, Projects, Sounds, Sounding, Mix, World, Deck };   // on every page; on HOME; on STEP; on a page with a list; on FX; on INFO's HARMONY; on PROJECTS; on SOUNDS; on the pages that shape a sound; on MIX; on WORLD; on DECK (the song)
 
 struct Gesture {
     Key key;
@@ -57,7 +57,7 @@ struct Gesture {
     Where where;
     const char* does;   // a phrase, lower case, no full stop
     bool built;         // false: the key says so on the device and does nothing yet
-    const char* brief = nullptr;   // a SHIFT row's few words on the panel map (SHIFT held: gfx drawShiftMap), at most 10 characters
+    const char* brief = nullptr;   // the few words the panel map (SHIFT held: gfx drawShiftMap) has for a SHIFT row, or for what a key is on that page, at most 11 characters
 };
 
 // In panel order: the left keypad, then the right block, then the lane keys. Taken from app::Ui (keyDown, pressKey, the modes' key()).
@@ -65,8 +65,9 @@ inline constexpr Gesture kGestures[] = {
     {Key::Stop, How::Tap, Where::Any, "stop (and cancel an export)", true},
     {Key::Play, How::Tap, Where::Any, "play, or stop", true},
     {Key::Play, How::WithRec, Where::Any, "keep recording on until REC again (and play)", true},
-    {Key::Rec, How::Tap, Where::Any, "open the recorder (when nothing was played while held)", true},
-    {Key::Rec, How::Hold, Where::Any, "write what the lane keys play into the steps, timing kept", true},
+    {Key::Rec, How::Tap, Where::Any, "record what the lane keys play into the steps, until REC or STOP (stopped: from PLAY on)", true},
+    {Key::Rec, How::Shift, Where::Any, "open the audio recorder", true, "RECORDER"},
+    {Key::Rec, How::Hold, Where::Any, "record for as long as it is held", true},
     {Key::Up, How::Tap, Where::Any, "the lane before", true},
     {Key::Up, How::Tap, Where::Lists, "the row above", true},
     {Key::Down, How::Tap, Where::Any, "the lane after", true},
@@ -76,11 +77,11 @@ inline constexpr Gesture kGestures[] = {
     {Key::Up, How::Tap, Where::Fx, "SLOTS: the row above (the desk: the lane before)", true},
     {Key::Down, How::Tap, Where::Fx, "SLOTS: the row below (the desk: the lane after)", true},
     {Key::Left, How::Tap, Where::Any, "the page's face before (a page of one face: the lane before)", true},
-    {Key::Left, How::Shift, Where::Home, "the Ground before", true, "GROUND BACK"},
+    {Key::Left, How::Tap, Where::Home, "the Ground before", true, "GROUND BACK"},
     {Key::Left, How::Shift, Where::Step, "the cursor back one step", true, "STEP BACK"},
     {Key::Left, How::Shift, Where::Harmony, "the slot cursor back one slot", true, "SLOT BACK"},
     {Key::Right, How::Tap, Where::Any, "the page's face after (a page of one face: the lane after)", true},
-    {Key::Right, How::Shift, Where::Home, "the Ground after", true, "GROUND ON"},
+    {Key::Right, How::Tap, Where::Home, "the Ground after", true, "GROUND ON"},
     {Key::Right, How::Shift, Where::Step, "the cursor on one step", true, "STEP ON"},
     {Key::Right, How::Shift, Where::Harmony, "the slot cursor on one slot", true, "SLOT ON"},
     {Key::Ok, How::Tap, Where::Step, "the step under the cursor on or off", true},
@@ -88,7 +89,10 @@ inline constexpr Gesture kGestures[] = {
     {Key::Ok, How::Tap, Where::Lists, "pick the row", true},
     {Key::Ok, How::Shift, Where::Projects, "save the song on the row (NEW or a factory song: into the first empty slot)", true},
     {Key::Ok, How::Shift, Where::Sounds, "save the lane's sound as a preset; on a kit or an alternate, swap now instead of on the bar", true},
+    {Key::Ok, How::Tap, Where::Deck, "a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1)", true},
+    {Key::Ok, How::Shift, Where::Deck, "deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing)", true, "DEAL"},
     {Key::Ok, How::Tap, Where::Fx, "the desk: open the SLOTS row of the knob turned last; SLOTS: back to the desk", true},
+    {Key::Ok, How::Tap, Where::World, "choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane", true},
     {Key::Add, How::Tap, Where::Any, "PRINT: what the lane played becomes its steps", true},
     {Key::Add, How::Tap, Where::Any, "TEMP held: keep the turns made in this hold", true},
     {Key::Copy, How::Tap, Where::Any, "copy the lane's rhythm and steps (never its sound)", true},
@@ -96,11 +100,12 @@ inline constexpr Gesture kGestures[] = {
     {Key::Clear, How::Tap, Where::Any, "clear the lane's edits (a step lock open: its locks)", true},
     {Key::Clear, How::Twice, Where::Any, "empty the lane", true},
     {Key::Clear, How::Hold, Where::Home, "empty the Ground (the sounds stay)", true},
+    {Key::Clear, How::Tap, Where::Deck, "take the picked slot out of the song", true},
     {Key::Clear, How::Twice, Where::Projects, "delete the song on the row from the card", true},
-    {Key::Clear, How::Shift, Where::Any, "undo", true, "UNDO"},
     {Key::Paste, How::Tap, Where::Any, "paste onto the lane", true},
     {Key::Paste, How::Shift, Where::Any, "paste the whole Ground", true, "PASTE ALL"},
     {Key::Mute, How::Tap, Where::Any, "mute or unmute the lane (playing: on the bar)", true},
+    {Key::Mute, How::Hold, Where::Any, "+ lane keys: mute or unmute those lanes (playing: on the bar; SHIFT: on the next step); the selected lane stays", true},
     {Key::Mute, How::Shift, Where::Any, "mute or unmute on the next step", true, "MUTE NOW"},
     {Key::Fill, How::Hold, Where::Any, "a fill while held; lane keys accent", true},
     {Key::Fill, How::Shift, Where::Any, "drain Energy to the bar line while held", true, "DRAIN"},
@@ -108,16 +113,20 @@ inline constexpr Gesture kGestures[] = {
     {Key::Spare, How::Hold, Where::Any, "HAND: the table and the hand on screen; + a lane key, that card lands on the bar line (on the table: lifts)", true},
     {Key::Spare, How::Shift, Where::Any, "HAND + SHIFT + a lane key: the card lands or lifts on the next step", true, "CARD NOW"},
     {Key::ModK, How::Hold, Where::Any, "THROW: + a lane key, the lane full into send A while held (SHIFT: B); the lane key again in the hold latches it, once more lets it go", true},
+    {Key::Glob, How::Hold, Where::Any, "the song: + lane keys 1-10 write Grounds 1-10 into the picked slot and move on (stopped)", true},
     {Key::Info, How::Hold, Where::Any, "HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the slot at the cursor", true},
     {Key::Lane, How::Tap, Where::Any, "HOME", true},
-    {Key::SongK, How::Tap, Where::Any, "undo", true},
+    {Key::SongK, How::Tap, Where::Any, "undo: every press and every turn, the last first", true},
+    {Key::SongK, How::Shift, Where::Any, "redo what undo took back", true, "REDO"},
     {Key::Shift, How::Hold, Where::Any, "the other half of a key (SHIFT + it)", true},
     {kLaneKeys, How::Tap, Where::Home, "play the lane's sound and select the lane", true},
     {kLaneKeys, How::Shift, Where::Home, "select the lane without playing it", true, "SELECT"},
+    {kLaneKeys, How::Tap, Where::Sounding, "play the lane's sound and select the lane (nine dots held: select it in silence)", true},
     {kLaneKeys, How::Tap, Where::Step, "a KEY or CHORD lane: ten notes from BASE (stopped: written at the cursor, which moves on; REC: written where played); a FREE lane: steps 1-8 of the page on or off, 9 and 10 page back and on", true},
     {kLaneKeys, How::Hold, Where::Step, "a FREE lane: turn a knob to change that step alone; let go without turning and the step's lock opens (tap the step again to close it)", true},
     {kLaneKeys, How::Shift, Where::Step, "select the lane", true},
-    {kLaneKeys, How::Tap, Where::Any, "select the lane", true},
+    {kLaneKeys, How::Tap, Where::Any, "select the lane, in silence", true},
+    {kLaneKeys, How::Shift, Where::Mix, "solo: hear that lane alone, with any others picked so; again: no more. It stays on other pages until it is let go", true, "SOLO"},
 };
 inline constexpr int kGestureCount = (int)(sizeof(kGestures) / sizeof(kGestures[0]));
 
@@ -131,6 +140,11 @@ constexpr const char* nameOf(Key k) {
         case Key::Lane: return "HOME"; case Key::SongK: return "UNDO"; case Key::Shift: return "SHIFT";
         default: return nullptr;
     }
+}
+
+inline const char* nameOn(Key k, Where here) {   // the same, as that page has it
+    for (const Gesture& g : kGestures) if (g.key == k && g.how == How::Tap && g.where == here && g.brief) return g.brief;
+    return nameOf(k);
 }
 
 // The SHIFT + key row for a page: one for that page first, else one for anywhere; null when SHIFT + the key does nothing there
@@ -154,7 +168,9 @@ constexpr const char* howOf(How h) {
 constexpr const char* whereOf(Where w) {
     switch (w) {
         case Where::Any: return "anywhere"; case Where::Home: return "HOME"; case Where::Step: return "STEP"; case Where::Lists: return "a list";
-        case Where::Fx: return "FX"; case Where::Harmony: return "HARMONY"; case Where::Projects: return "PROJECTS"; case Where::Sounds: return "SOUNDS";
+        case Where::Fx: return "FX"; case Where::Harmony: return "HARMONY"; case Where::Projects: return "PROJECTS"; case Where::Sounds: return "SOUNDS"; case Where::Sounding: return "the sound pages, LISTEN, FX, SOUNDS"; case Where::Mix: return "MIX";
+        case Where::World: return "WORLD";
+        case Where::Deck: return "DECK";
     }
     return "?";
 }

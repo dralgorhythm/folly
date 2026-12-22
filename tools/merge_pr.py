@@ -10,7 +10,7 @@ yet, once per batch of merges, and a red main reverts the PR that broke it (tool
 not green, a conflict, a hot file held by the head of its queue, or a red main: from a failed main run until a later main run finishes green, so a revert or a fix shows
 green before anything else lands.
 Right of way (AGENTS.md, hot files): an open PR labelled `right-of-way` is the head of a hot-file queue; the integrator sets
-and clears the label. Any other PR sharing a file with it waits until it lands, CHANGE_MANIFEST.md included: GitHub ignores
+and clears the label. Any other PR sharing a file with it (the lists in PER_ROW aside) waits until it lands, CHANGE_MANIFEST.md included: GitHub ignores
 `merge=union`, so a new line there still marks the head as conflicted.
 Needs `gh` signed in.
 """
@@ -25,6 +25,9 @@ def api(*args):
 
 
 HOLD_LABEL = "right-of-way"
+# Generated lists with a line per screen or per row: they don't make two PRs wait for each other. The same line changed twice is a conflict,
+# which GitHub reports, and so are two lines side by side.
+PER_ROW = {"tests/app/golden/hashes.txt", "tests/app/golden/controls_blank.txt", "docs/CONTROLS.md", "docs/LEDGER.md"}
 
 
 def files(n):
@@ -45,7 +48,7 @@ def held_by(n):
         if str(h["number"]) == str(n):
             continue
         mine = files(n) if mine is None else mine
-        shared = sorted(mine & files(h["number"]))
+        shared = sorted((mine & files(h["number"])) - PER_ROW)
         if shared:
             return h, shared
     return None

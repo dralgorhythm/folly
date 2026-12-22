@@ -29,7 +29,7 @@ Nothing that plays. The lane keeps its sample, and a step keeps its lock. The kn
 
 The name on the cell turns amber: that sample is on show, not picked, and it is heard once when the knob stops. The first turn of the sample knob, either way, picks the sample on show. After that each turn moves one sample. To leave without picking, turn the folder knob back to the folder of the sample in use, or leave it: the lane plays on.
 
-A pick is live, as the sample knob always was: the lane plays the new sample at its next hit. SHIFT + ○ undoes a whole run of turns in one go, for a lane or for a step. Moving the folder knob is nothing to undo. To listen without changing anything, use FILE: it plays the list and only OK loads.
+A pick is live, as the sample knob always was: the lane plays the new sample at its next hit. UNDO takes back a whole run of turns in one go, for a lane or for a step. Moving the folder knob is nothing to undo. To listen without changing anything, use FILE: it plays the list and only OK loads.
 
 ## Where it starts
 

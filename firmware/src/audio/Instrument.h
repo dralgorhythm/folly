@@ -89,6 +89,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void previewPreset(int part, int preset);
     void stopAllSound();
     void stopSamplers();   // the sampler parts and the audition fade out (6 ms); the synth parts play on
+    void stopReading(const int16_t* lo, const int16_t* hi);   // only the hits that read sample memory in [lo, hi) fade out (6 ms)
     // The interrupt has taken every stop asked for so far (and the voices are fading out, 6 ms): what may overwrite sample memory
     // waits for this.
     bool stopsTaken() const { return stopsTaken_ == stopsAsked_; }
@@ -123,6 +124,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         (void)lane; (void)point;
         return 0.0f;
     }
+    // Lane `lane`'s level in the mix, 0..1 of full scale, falling 20 dB in 0.3 s. The meters run only while someone asks (MIX is open), and stop
+    // kMeterRest after the last look: they cost a pass over every sounding lane's buffer.
+    float laneLevel(int lane) { meterAsked_ = true; return lane >= 0 && lane < app::kSounds ? laneLevel_[lane] : 0.0f; }
     bool worldView(int slot, worlds::SlotView& out) const { if (!seq_ || slot < 0 || slot >= cap::kWorldSlots) return false; seq_->worldView(slot, out); return true; }   // the WORLD page's: under an AudioHold
 
     // ---- the main loop: locked patches a step ahead (P11 #235)
@@ -199,7 +203,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         uint8_t type, part;
         int16_t a;
     };
-    enum : uint8_t { ReqAudition = 1, ReqPreview, ReqStop, ReqStopSamplers, ReqAuditionSlice };
+    enum : uint8_t { ReqAudition = 1, ReqPreview, ReqStop, ReqStopSamplers, ReqAuditionSlice, ReqStopReading };
     // a note being played from MIDI in, so its note-off finds it
     struct MidiHeld {
         bool used = false;
@@ -244,6 +248,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void endLaneNote(int part, int note, int gen = -1);
     void endPreview();
     void stopSamples();
+    void endSampleEngines();
     void renderLanes(int from, int to);
     void renderSamplers(int frames);
     void trimNotes(int part, int most);
@@ -319,7 +324,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // test, an export) goes in 32-frame pieces, so every target runs the blocks the board runs (was 128: 7.5 KB of AXI the board never used).
     static constexpr int kFxFrames = 32;
     fx::FxSection fx_;
-    int duckSource_ = 0;            // DUCK's source sound (X10b's DUCK row makes it a setting; lane 1, the kick, until then)
+    int duckSource_ = 0;            // DUCK's source sound: the project's SOURCE, as of the last syncParts()
     float partL_[app::kSounds][kFxFrames], partR_[app::kSounds][kFxFrames];
     float* outL_[app::kSounds] = {};
     float* outR_[app::kSounds] = {};
@@ -356,10 +361,17 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     bool autoDegrade_ = true;
     LevelTrace trace_;
 
-    // a preset preview: three notes on the part with the preset's patch
+    // a preset preview: three notes with the preset's engine, values and COLOUR on a lane of its own (EngineLanes::kPreview), heard through the
+    // part's fader and effects. The part keeps its engine, its patch and the notes it is playing.
     int16_t previewValues_[cap::kSoundParams] = {};
-    bool previewOwn_ = false;   // the preset is the lane's engine's: its notes play previewValues_ (else the lane's own sound)
-    int previewPart_ = -1;
+    int16_t previewColour_[cap::kColourParams] = {};
+    int16_t previewTrim_ = 0;   // its loudness match (Sound::trim)
+    uint32_t previewGen_ = 0;
+    int previewPart_ = -1;      // while its notes are held (-1: none)
+    int previewOut_ = 0;        // the part whose buffer it renders into, its tail too
+    void renderPreview(int from, int to);
+    int16_t seenTrim_[app::kSounds] = {};
+    float laneGain(int p, const int16_t* colour) const;   // LEVEL over the trim
     PreviewNote preview_[3];
     uint64_t clock_ = 0;
 
@@ -380,12 +392,18 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     SectionCycles sec_;
     WorstBlock* worst_ = nullptr;
     void noteWorst(const SectionCycles& s0, const fx::FxSection::Cycles& f0);
+    const int16_t *readLo_ = nullptr, *readHi_ = nullptr;   // stopReading's: written before its request, read when that is taken
     volatile uint32_t stopsAsked_ = 0, stopsTaken_ = 0;
     // the block clock: written by the audio interrupt at each block's start under `seq` (odd while it writes), read by blockAt
     struct BlockStamp { volatile uint32_t seq = 0, n = 0, cycle = 0, period = 0, frames = 0; };
     BlockStamp bc_;
     void stampBlock();
     volatile float peak_[2] = {};
+    volatile bool meterAsked_ = false;
+    volatile float laneLevel_[app::kSounds] = {};
+    int meterLeft_ = 0;   // samples the lane meters still run
+    static constexpr float kMeterRest = 0.5f, kMeterFall = 0.13f;   // seconds; the time a level takes to fall to 1/e (20 dB in 0.3 s)
+    void meterLanes(int frames);
     float partGain_[app::kSounds] = {};
     float samplerFader(int p) const { return partGain_[p] * (sounds::synthPages(*pj_, p)[app::PG_GLOB][0] / 127.0f); }   // LEVEL, and GLOB.MASTER of older projects
     float samplerGain_[app::kSounds][2] = {};   // count-ok: left, right. The gains a plain sampler lane was last mixed at

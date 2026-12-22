@@ -25,7 +25,7 @@ static constexpr ModeView kModeViews[] = {
     {drawMixer,    0x9cc87a, "MIX"},
     {drawBrowse,   0xd08a50, "SOUNDS"},
     {drawProject,  0xd8ccb8, "PROJECTS"},
-    {drawPlay,     0xa8c4c8, "SONG"},    // (Mode::Song is unreachable since L11: a placeholder row keeps the table in enum order)
+    {drawRow,      0xa8c4c8, "DECK"},    // Mode::Song: DECK's ROW face, the song (design 13.1)
     {drawFx,       0xa894d0, "FX"},
     {drawSave,     0xd08a50, "SAVE"},
     {drawRecord,   0xd4604e, "REC"},
@@ -143,7 +143,7 @@ static void laneMark(Canvas& cv, int cx, int cy, uint8_t source, uint32_t c, boo
 
 // The pill, on every page (design 5's permanent line): the page's name (a lock open: where it is), the key's printed cap when the page isn't
 // named for it (C1: EXCITE · FLT 1), the faces as dots (the arrows move them: design 11.2), then the ten lanes as marks with the selected one lit
-// (shape = source, lit = sounding, hollow = muted). REC writing the lane keys' steps (L9) says REC in place of the name. Returns its ends.
+// (shape = source, lit = sounding, hollow = muted or left out by a solo). REC writing the lane keys' steps (L9) says REC in place of the name. Returns its ends.
 static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, int& x0, int& x1) {
     const Ground& pat = ui.pattern();
     const Project& pj = ui.project();
@@ -151,8 +151,11 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     Str<24> name, cap, keys;
     uint32_t nameC = acc;
     if (ui.stepRecording()) { name.add("REC"); nameC = kWarn; }   // the lane keys write steps (L9): the pill says so
+    else if (ui.recWaits()) name.add("REC " GLYPH_DOT " PLAY STARTS IT");
+    else if (ui.muteHeld()) name.add("MUTE " GLYPH_DOT " LANE KEYS");
     else if (ui.handHeld()) name.add("HAND");                       // the lane keys are the hand's cards
     else if (ui.harmonyHeld()) name.add("CHORDS");                  // the lane keys are chords (H04b)
+    else if (ui.deckHeld()) name.add("GROUNDS");                    // the lane keys type Grounds into the song (design 13.1)
     else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; }
     else if (pl != Place::Count) {
         name.add(viewOf(pl).name);
@@ -166,6 +169,8 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     } else {
         name.add(kModeViews[(int)ui.mode()].name);
     }
+    if (!keys.n && f.tp.playing && f.tp.songPlaying) keys.add(GLYPH_DOT "SONG ").num(f.tp.playRow + 1);   // the song is playing, and which slot (design 13.1)
+    if (ui.soloing()) keys.add(GLYPH_DOT "SOLO");   // (on every page: it silences the other lanes until it is let go)
     const int faces = ui.faces() > 1 ? ui.faces() : 0;
     constexpr int kPitch = 30, kPad = 14, kDot = 12;
     const int nameW = Canvas::measure(F::kDisplay600_16, name.c_str(), kLs02), capW = cap.n ? Canvas::measure(F::kDisplay600_16, cap.c_str(), kLs02) : 0;
@@ -192,7 +197,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     for (int li = 0; li < kLanes; ++li) {
         const int cx = lanes0 + kPitch / 2 + li * kPitch, cy = y0 + kPillH / 2;
         if (li == ui.sel()) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, mix(kPartHex[li], 0x100d0a, 41), 255, 4);
-        laneMark(cv, cx, cy, pat.lanes[li].source, kPartHex[li], f.voices[li] > 0, pj.sounds[li].mute);
+        laneMark(cv, cx, cy, pat.lanes[li].source, kPartHex[li], f.voices[li] > 0, !ui.laneHeard(li));
     }
 }
 
@@ -208,7 +213,7 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
     static_assert(sizeof(kLeft) == sizeof(kRight), "two blocks of the same shape");
     constexpr int kCols = 3, kCellW = 124, kCellH = 56, kPitchX = 132, kPitchY = 62, kTop = 64;
     const Place pl = ui.place();
-    const Where here = pl == Place::Home ? Where::Home : pl == Place::Step ? Where::Step : pl == Place::Info && ui.face() == 0 ? Where::Harmony : Where::Any;
+    const Where here = pl == Place::Home ? Where::Home : pl == Place::Step ? Where::Step : pl == Place::Info && ui.face() == 0 ? Where::Harmony : pl == Place::Mix ? Where::Mix : pl == Place::Deck ? Where::Deck : Where::Any;
     cv.fill(0, kTop - 4, kWidth, kPillY - kTop, kScreenBg, 235);
     const Key* const blocks[] = {kLeft, kRight};
     const int x0s[] = {48, kWidth - 48 - (kCols - 1) * kPitchX - kCellW};
@@ -223,7 +228,7 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
             const bool here_ = (v && v->place == pl) || k == Key::Shift;
             capsule(cv, x, y, kCellW, kCellH, here_ ? acc : 0);
             cv.text(F::kDisplay600_16, x + kCellW / 2, y + 2, capOf(k), kCapMute, Align::Center, kLs02, kCellW - 8);
-            const char* name = v ? v->name : nameOf(k);
+            const char* name = v ? v->name : nameOn(k, here);
             const bool built = v ? v->built : true;
             cv.text(F::kDisplay600_16, x + kCellW / 2, y + 19, name ? name : "", built ? kCapInk : kDim, Align::Center, kLs02, kCellW - 8);
             if (const Gesture* g = shiftRow(k, here)) cv.text(F::kDisplay600_16, x + kCellW / 2, y + 36, g->brief, kAmber, Align::Center, kLs02, kCellW - 8);

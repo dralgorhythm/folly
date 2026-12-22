@@ -52,8 +52,12 @@ class HostServices : public app::Services {
     const app::SampleLib* lib = nullptr;   // the samples projects are written and read against (their paths go into the file)
     const app::HotSet* hot = nullptr;      // role scroll's built alternates (app/HotSet.h; null: none)
     const app::HotSet* hotSet() const override { return hot; }
+    const app::HitRing* ring = nullptr;    // what the lanes just played (null: none kept)
+    const app::HitRing* hitRing() override { return ring; }
     const app::Sequencer* seq = nullptr;   // the world slots the WORLD page draws (null: none)
     float listenNow[cap::kListenPoints] = {};   // what the LISTEN page shows the selected lane's points getting
+    float laneNow[app::kSounds] = {};   // MIX's meters
+    float laneLevel(int lane) override { return laneNow[lane]; }
     float listenOut(int, int point) override { return point >= 0 && point < cap::kListenPoints ? listenNow[point] : 0.0f; }
     bool worldView(int slot, worlds::SlotView& out) override {
         if (!seq || slot < 0 || slot >= cap::kWorldSlots) return false;

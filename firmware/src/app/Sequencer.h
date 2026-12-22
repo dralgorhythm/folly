@@ -11,6 +11,7 @@
 #include "app/LockShelf.h"
 #include "app/Landings.h"
 #include "app/Model.h"
+#include "app/Row.h"
 #include "app/Performers.h"
 #include "app/Transport.h"
 #include "app/WorldSlots.h"
@@ -179,7 +180,7 @@ class Sequencer {
     const LaneHead& head(int li) const { return ground().lanes[li]; }
     const StepCore& core(int li, int i) const { return stepAt(ground(), li, i); }
     int laneLen(int li) const { return head(li).len; }
-    bool laneMuted(int li) const { return pj_.sounds[li].mute != 0; }
+    bool laneMuted(int li) const { return !laneHeard(tp_.solo, li, pj_.sounds[li].mute != 0); }   // (or left out by a solo)
     uint8_t laneSound(int li) const { return (uint8_t)li; }   // what NoteStart::part and the sink's calls name
     bool laneSampler(int li) const { return pj_.sounds[li].engine == core::unit::Sampler; }
     __attribute__((always_inline)) int laneRoot(int li) const { return head(li).root; }   // (inline: -Os outlines it once it has enough callers, and the step block pays a call per lane)
@@ -357,6 +358,17 @@ class Sequencer {
     uint64_t lineAt_ = 0;
     bool running_ = false;
     bool ending_ = false;         // the last step of a song that stops has played; stop where the next would start
+    // The song row (app/Row.h): PLAY with Transport::songPlaying follows it. The cursor says which slot and which time through; at a step
+    // line its changes land after the hand's, and at the Ground's wrap it names the next Ground. A Ground queued by hand plays once in
+    // between (rowAside_: the row waits, and none of its changes land), then the row goes on from where it was.
+    RowCursor row_;
+    bool rowOn_ = false, rowAside_ = false;
+    void rowStart();                              // PLAY: the slot to start from (Transport::startRow), its Ground
+    void rowStep(core::Tick t, uint32_t place);   // the row's changes due on this step line
+    int rowAfter() const;                         // the Ground after this pass: itself, another, or kRowEnds
+    static constexpr int kRowEnds = -1;
+    bool wrapsSame() const { return tp_.nextPat < 0 && (!rowOn_ || rowAfter() == tp_.pat); }   // the Ground playing plays on past its wrap
+    void landOne(core::Tick t, const core::Landing& l);   // one change lands (the hand's from the queue, the row's from its slot)
     uint32_t gen_ = 0;            // Transport::playGen when this run started
     uint32_t fxToken_ = 0;
     LockShelf<kLanes * 2> fxShelf_;   // the effects lock sets queued (Ev::fx 1 names one by NoteStart::ahead): a step's and the next's per lane

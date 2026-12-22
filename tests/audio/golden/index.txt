@@ -2,14 +2,12 @@
 # toolchain gcc-13.3.0/glibc-2.39
 exact-v10 176384 cceb92dd27271635 exact
 factory-demo 176384 01bfd57c775d0cbf exact
-factory-maschine 176384 c0c089e248da36c0 exact
-factory-techno 176384 ad3a27eb2fe69b30 exact
 fx-amp 132288 65b6e9d8e40b6d53 exact
 fx-chorus 132288 0232392b12b444f2 exact
 fx-comp 132288 789c85a33d31ace3 exact
 fx-delay 132288 385516b507914704 exact
 fx-reverb 132288 4bb5270c1bc61eff exact
-presets-library 8510528 2ea8ed9d8f755dda exact
+presets-library 8510528 7630c9f69d75030b exact
 prism-model-0 88192 eb15115124365847 exact
 prism-model-1 88192 6be563d98e502537 exact
 prism-model-2 88192 3a9df6a7000c335b exact

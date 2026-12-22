@@ -739,7 +739,7 @@ static void testEngines() {
     ok(applyPresetSound(core::unit::Prism, params, colour, 40) && params[pr::CUTOFF] == 99 && memcmp(params, c.v, sizeof(params)) == 0 &&
            colour[engines::colour::DRIVE] == 444 && colour[engines::colour::LEVEL] == -55,
        "a card preset: its values and its COLOUR (the lane's LEVEL kept)");
-    {   // a factory engine preset carries its level (PM_LEVEL, design 16.8 E4): loading takes its LEVEL, still keeps the lane's PAN
+    {   // a factory engine preset carries its level (PM_LEVEL, design 16.8 E4): it becomes the sound's trim, and the lane keeps its LEVEL and PAN
         PresetRecord t = makeRec(720, "Trimmed");
         t.engine = core::unit::Drum;
         t.role = (uint8_t)Role::Kick;
@@ -759,9 +759,11 @@ static void testEngines() {
         presetsOpen(st);
         colour[engines::colour::LEVEL] = -55;
         colour[engines::colour::PAN] = 300;
-        ok(presetLoad(720) && applyPresetSound(core::unit::Drum, params, colour, 720) && colour[engines::colour::LEVEL] == -120 &&
+        int16_t trim = 0;
+        ok(presetLoad(720) && applyPresetSound(core::unit::Drum, params, colour, 720, &trim) && trim == -120 && colour[engines::colour::LEVEL] == -55 &&
                colour[engines::colour::PAN] == 300,
-           "a preset with PM_LEVEL: its LEVEL replaces the lane's, the lane's PAN stays");
+           "a preset with PM_LEVEL: its LEVEL is the sound's trim, the lane's LEVEL and PAN stay");
+        ok(applyPresetSound(core::unit::Drum, params, colour, kPresetBuiltinFirst, &trim) && trim < 0 && trim != -120, "a built-in preset has its own trim");
         colour[engines::colour::LEVEL] = -55;
     }
     // a DRUM sound saved and read back

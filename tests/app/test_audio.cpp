@@ -200,6 +200,25 @@ static void testSampler(const SampleLib& lib) {
     s.release(g, 2205);
     for (size_t off = 0; off < 44100; off += 32) s.render(&L[off], &R[off], 32);
     ok(rms(L, 1000, 2000) > 0.01 && rms(L, 8000, 9000) < 1e-3, "gated: the hit fades after its gate (50 ms)");
+    {   // sample memory about to be written over: only the hits that read there fade
+        SamplerPages two;
+        SampleHit x, y;
+        makeHit(two.smp, nullptr, 0, 0, 120, lib, 44100.0, x);
+        two.smpParam(PG_SMP, 0) = 1;
+        makeHit(two.smp, nullptr, 0, 0, 120, lib, 44100.0, y);
+        ok(x.data != y.data, "two hits on two samples");
+        audio::Sampler m;
+        m.init(44100.0);
+        m.start(x, 4, 0);
+        m.start(y, 4, 0);
+        m.render(&L[0], &R[0], 32);
+        m.stopReading(x.data + x.length, x.data + x.length);
+        for (int k = 1; k < 12; ++k) m.render(&L[k * 32], &R[k * 32], 32);
+        ok(m.active() == 2, "nothing reads in the range: both play on");
+        m.stopReading(x.data, x.data + 1);
+        for (int k = 12; k < 23; ++k) m.render(&L[k * 32], &R[k * 32], 32);   // 8 ms
+        ok(m.active() == 1, "the one that reads there is gone in 8 ms, the other plays on: " + std::to_string(m.active()));
+    }
     // choke group: a second hit in the group cuts the first
     ln.smpParam(PG_SMP, 3) = 0;
     ln.smpParam(PG_SAMP, 7) = 1;
@@ -563,11 +582,57 @@ static void testInstrument(SampleLib* lib) {
         ok(pad >= 0 && presetLoad(pad), "(the library has a PRISM pad)");
         r.inst->previewPreset(0, pad);
         r.run(1200);
-        ok(rms(r.L, 0, r.L.size()) > 0.002 && memcmp(&before, &r.pj->sounds[0], sizeof(before)) == 0, "a preset preview sounds, the sound is unchanged");
+        ok(rms(r.L, 0, r.L.size()) > 0.0003 && memcmp(&before, &r.pj->sounds[0], sizeof(before)) == 0, "a preset preview sounds, the sound is unchanged");
+        InstRig q(lib);   // a preview plays at the preset's own loudness, not under the trim of the sound it may replace
+        q.pj->sounds[0].trim = -450;
+        q.inst->previewPreset(0, pad);
+        q.run(1200);
+        const double is = rms(q.L, 0, q.L.size()) / rms(r.L, 0, r.L.size());
+        ok(is > 0.99 && is < 1.01, "a preview is as loud on a lane with a trim: x " + std::to_string(is));
+        InstRig t(lib);   // ... with the song running too: it has a lane of its own, so the lane's notes keep their trim
+        t.pj->sounds[0].trim = -450;
+        t.tp.playing = 1;
+        t.inst->previewPreset(0, pad);
+        t.run(1200);
+        const double with = rms(t.L, 0, t.L.size()) / rms(q.L, 0, q.L.size());
+        ok(with > 0.95, "and while the song plays: x " + std::to_string(with));
         int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
         ok(applyPresetSound(core::unit::Prism, v, colour, pad), "(the pad's values)");
         r.run(200 + (int)((float)v[engines::prism::RELEASE] * 0.001f * 44100.0f / 32.0f));   // its own release: whichever pad comes first may ring for seconds
         ok(r.inst->activeVoices(0) == 0, "and stops");
+    }
+    {   // ... whatever engine the preset is, over the lane's own notes, which play on as they were
+        auto first = [](UnitId e) { for (int k = 0; k < presetCount(); ++k) if (presetEngine(presetIdAt(k)) == e) return presetIdAt(k); return -1; };
+        auto song = [&](int preset, bool playing) {
+            InstRig r(lib);
+            r.pj->sounds[0].params[engines::prism::SUSTAIN] = 1000;
+            auto a = laneEd(*r.pj, 0, 0);
+            a.mute = playing ? 0 : 1; a.eu = 0; a.n = 2;
+            for (auto s : a.st) { s.ov = 1; s.gate = 60; }
+            if (playing) { r.tp.playing = 1; r.tp.playGen = 1; }
+            r.run(20);
+            const Sound was = r.pj->sounds[0];
+            if (preset >= 0) r.inst->previewPreset(0, preset);
+            r.run(700);
+            ok(memcmp(&was, &r.pj->sounds[0], sizeof was) == 0, "(the lane's sound is as it was)");
+            return r.L;
+        };
+        const std::vector<float> plain = song(-1, true);
+        int heard = 0, rows = 0;
+        for (int e = 0; e < presetEngineCount(); ++e) {
+            const UnitId id = presetEngineAt(e);
+            const int p = first(id);
+            if (p < 0 || !presetLoad(p) || (engines::find(id) && (engines::find(id)->flags & engines::kNeedsSamples))) continue;   // (GRAIN: its sample is the card's)
+            ++rows;
+            const std::vector<float> alone = song(p, false), over = song(p, true);
+            const bool sounds = rms(alone, 0, alone.size()) > 0.0001;
+            heard += sounds;
+            ok(sounds, std::string("a ") + engineName(id) + " preset is heard on a PRISM lane: " + std::to_string(rms(alone, 0, alone.size())));
+            double d = 0;
+            for (size_t i = 0; i < over.size(); ++i) d += (over[i] - plain[i]) * (over[i] - plain[i]);
+            ok(sqrt(d / over.size()) > 0.0001, std::string("and over the lane's own notes: ") + engineName(id));
+        }
+        ok(rows > 4 && heard == rows, "(" + std::to_string(rows) + " engines)");
     }
     {   // the filter's CUTOFF and RESO reach the sound
         auto render = [&](int cutoff, int reso) {
@@ -2142,9 +2207,9 @@ static void testSongExport(SampleLib* lib) {
     hat.st[12].prob = 50;
     bass.st[2].ov = 1;
     pj.grounds[0].bars = 2;   // the export plays a Ground once through (songs went with the SONG key, L11)
-    const auto run = [&](int kind, MemFiles& f, int stopAfter = -1) {
+    const auto run = [&](int kind, MemFiles& f, int stopAfter = -1, int song = 0) {
         audio::SongExport e(pj, tp, inst, *lib, scratch, f);
-        if (!e.start(kind, 0)) return (int)-1;
+        if (!e.start(kind, song)) return (int)-1;
         ExportStatus st;
         int n = 0;
         while (e.step(st)) { if (++n == stopAfter) e.cancel(); if (n > 100000) { ok(false, "an export that does not end"); break; } }
@@ -2170,7 +2235,22 @@ static void testSongExport(SampleLib* lib) {
         }
         pj.grounds[0].bpm = kFollowBpm;
     }
-    ok(!tp.playing && !tp.songPlaying, "the transport is as it was");
+    {   // the song row exports as the song (app::kRowSong): Ground 1 (two bars at 120, 4 s) twice, once through though the row loops
+        MemFiles none, song;
+        ok(run(EXPORT_WAV, none, -1, app::kRowSong) == -1 && none.kept.empty(), "no row: nothing to export as the song");
+        app::rowSlotInsert(pj, 0, 0);
+        pj.row[0].times = 2;
+        pj.rowLoop = 1;
+        ok(run(EXPORT_WAV, song, -1, app::kRowSong) == EXPORT_DONE && song.kept.size() == 1, "a row exports");
+        if (song.kept.size() == 1) {
+            const double twice = (song.kept[0].bytes.size() - 44) / 4 / 44100.0;
+            ok(song.kept[0].path == "Export/NEW PROJECT/Song.wav", "named for the song: " + song.kept[0].path);
+            ok(twice >= 8.0 && twice < 12.0 && twice > seconds + 3.0, "Ground 1 twice is 8 s and a tail: " + std::to_string(twice) + " against " + std::to_string(seconds));
+        }
+        app::rowSlotRemove(pj, 0);
+        pj.rowLoop = 0;
+    }
+    ok(!tp.playing && !tp.songPlaying && tp.startRow == -1, "the transport is as it was");
 
     // everything else as it was, with the screen somewhere else than the song
     {
@@ -2833,6 +2913,48 @@ static void testMonoPhrase(SampleLib* lib) {
     }
 }
 
+// MIX's lane meters: looking changes nothing anyone hears, with the effects in use or not; a lane that plays reads, a silent one doesn't; and
+// they stop when nobody looks.
+static void testLaneMeters(SampleLib* lib) {
+    for (int fx = 0; fx < 2; ++fx) {
+        const auto make = [&] {
+            std::unique_ptr<InstRig> r(new InstRig(lib));
+            r->pj->sounds[0].mute = r->pj->sounds[7].mute = 0;   // a synth lane and a sampler lane
+            for (int l : {0, 7}) {
+                LaneHead& h = r->pj->grounds[0].lanes[l];
+                h.source = SRC_STEPS;
+                for (int i = 0; i < h.len; ++i) if (i % 4 == 0) stepAt(r->pj->grounds[0], l, i).flags |= kStepOn;
+            }
+            if (!fx) {   // nothing sent, no compressor, no DUCK: the lanes go straight to the output
+                r->pj->fx.comp[0] = 0;
+                r->pj->fx.comp[kFxDuckDepth] = 0;
+                for (Sound& so : r->pj->sounds) so.colour[engines::colour::DELAY] = so.colour[engines::colour::REVERB] = 0;
+            } else r->pj->sounds[0].colour[engines::colour::REVERB] = 500;
+            r->tp.playing = 1;
+            ++r->tp.playGen;
+            return r;
+        };
+        const auto a = make(), b = make();
+        float top0 = 0.0f, top7 = 0.0f, other = 0.0f, worst = 0.0f, loud = 0.0f;
+        for (int n = 0; n < 3000; ++n) {
+            if (n >= 400 && n < 1600 && n % 100 == 0) {   // MIX open, a look every 70 ms
+                top0 = fmaxf(top0, b->inst->laneLevel(0));
+                top7 = fmaxf(top7, b->inst->laneLevel(7));
+                other = fmaxf(other, b->inst->laneLevel(3));
+            }
+            a->run(1);
+            b->run(1);
+        }
+        for (size_t i = 0; i < a->L.size(); ++i) {
+            worst = fmaxf(worst, fmaxf(fabsf(a->L[i] - b->L[i]), fabsf(a->R[i] - b->R[i])));
+            loud = fmaxf(loud, fabsf(a->L[i]));
+        }
+        const std::string n = fx ? "effects on: " : "effects off: ";
+        ok(loud > 0.01f && worst < 1e-4f, n + "looking changes nothing (" + std::to_string(worst) + " of " + std::to_string(loud) + ")");
+        ok(top0 > 0.005f && top7 > 0.005f && other == 0.0f, n + "the lanes that play read, the silent one doesn't (" + std::to_string(top0) + ", " + std::to_string(top7) + ")");
+    }
+}
+
 int main() {
     shippedPresets();   // the library, as the card would give it
     static SampleLib lib;
@@ -2844,6 +2966,7 @@ int main() {
     testResolver();
     testInstrument(&lib);
     testBlockClock(&lib);
+    testLaneMeters(&lib);
     testReviewFindings(&lib);
     testMidi(&lib);
     testFxSection();

@@ -104,7 +104,7 @@ bool SoundMode::describeDesc(int arg, Cell& c) const {
     const engines::colour::Param sendA = engines::colour::DELAY, sendB = engines::colour::REVERB;
     if (k.def == &engines::colour::kParamDefs[sendA] || k.def == &engines::colour::kParamDefs[sendB]) {
         const int s = k.def == &engines::colour::kParamDefs[sendA] ? 0 : 1;
-        c.label.add(fxViewName(clampi(p_.project().fx.slots[s], 0, SLOT_EFFECTS - 1)));
+        c.label.add(sendName(p_.project(), s));
     } else {
         c.label.add(k.def->name);
     }
@@ -263,7 +263,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
                     --sel_;
                     break;
             }
-            p_.rememberSlices(*m, false);
+            p_.undoing().name("SLICES", true);
             {   // the sequencer and the hits read the table
                 const AudioHold hold(p_.engine());
                 *m = e;

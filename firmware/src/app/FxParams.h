@@ -16,10 +16,11 @@ constexpr int kFxParams = 8;   // the knobs of an effect's view
 // fx/FxModels.h) and CHARACTER (the model's own knob, 0..127, or its stops). They have no knob on today's eight-knob view: the desk and
 // SLOTS faces place them. MODEL is setup: never TEMP, a card or a lock (app/ParamIds.h kRowSetup)
 constexpr int kFxModel = 8, kFxCharacter = 9;   // count-ok: the value indices after the eight knobs
-constexpr int kFxValues = 10;                   // count-ok: eight knobs + two (DELAY, REVERB: MODEL, CHARACTER; COMP: DUCK DEPTH, RELEASE)
-// COMP stores two values more too (N09): DUCK DEPTH and DUCK RELEASE, the master of fx/Duck (each sound's COLOUR DUCK is its amount).
-// No knob on today's COMP view; they are ordinary ids, so a lock, a card, a Ground or TEMP can move them.
-constexpr int kFxDuckDepth = 8, kFxDuckRelease = 9;   // count-ok: COMP's value indices after the eight knobs
+constexpr int kFxValues = 10;                   // count-ok: eight knobs + two (DELAY, REVERB: MODEL, CHARACTER)
+// COMP stores three values more (N09, B16): DUCK DEPTH and DUCK RELEASE, the master of fx/Duck (each sound's COLOUR DUCK is its amount), and
+// DUCK SOURCE, the lane whose hits pump the others (setup). FX's DUCK row has them; DEPTH and RELEASE also move by a lock, a card or TEMP.
+constexpr int kFxDuckDepth = 8, kFxDuckRelease = 9, kFxDuckSource = 10;   // count-ok: COMP's value indices after the eight knobs
+constexpr int kCompValues = kFxDuckSource + 1;
 constexpr int kSends = 4;        // DELAY, REVERB, CHORUS, and one kept for later (always 0)
 constexpr int kSendsUsed = 3;
 constexpr int kFxParts = cap::kSounds;   // a row per sound
@@ -53,7 +54,7 @@ struct FxParamDef {
 const char* fxViewName(int view);
 const FxParamDef& fxDef(int view, int i);   // (FX_SENDS: i 0..2 are DELAY, REVERB, CHORUS)
 int fxCount(int view);                      // knobs in the view that hold a value
-int fxValueCount(int view);                 // values the view stores: fxCount, plus MODEL and CHARACTER for DELAY and REVERB, DUCK DEPTH and RELEASE for COMP
+int fxValueCount(int view);                 // values the view stores: fxCount, plus MODEL and CHARACTER for DELAY and REVERB, the three DUCK values for COMP
 inline int fxMax(const FxParamDef& d) { return d.list ? d.nList - 1 : 127; }
 int fxDefault(int view, int i);             // the default as the stored number
 double fxReal(const FxParamDef& d, int v);  // the value in real units (a list: the index)
@@ -64,7 +65,7 @@ constexpr int kDelayModes = 8;
 double delayMs(int mode, int timeValue, int bpm);
 
 struct FxSettings {
-    int16_t delay[kFxValues], reverb[kFxValues], chorus[kFxParams], comp[kFxValues];
+    int16_t delay[kFxValues], reverb[kFxValues], chorus[kFxParams], comp[kCompValues];
     int16_t punch[kPunchValues], slots[kSlotValues];   // X10b: the punch slot; each send slot's effect (SlotEffect, never both the same)
     int16_t amp[kFxParts][kFxParams];
     // The sends as FxSection reads them (0..127): column s feeds send slot s. A project stores none of them (the file keeps the block): each
