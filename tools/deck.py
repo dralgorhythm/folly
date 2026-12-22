@@ -40,6 +40,7 @@ KINDS = {
     "repeat":         (("target", "hits"), None, ("chops",)),
     "pitch":          (("target", "semitones"), "what", ("raises", "lowers")),
     "length":         (("target", "steps"), "when", ("sets", "shortens", "lengthens")),
+    "swing":          (("by",), "when", ("raises", "lowers", "adds", "drops")),
     "duck":           (("by",), None, ("raises", "lowers", "pumps", "deepens")),
 }
 TABLE = os.path.join(REPO, "firmware", "src", "app", "DeckTable.inc")
@@ -178,6 +179,8 @@ def check(deck, params, knobs):
                 errs.append("%s: pitch moves -24..24 semitones" % tag)
             if kind == "length" and (not isinstance(e.get("steps"), int) or not 1 <= e["steps"] <= 64):
                 errs.append("%s: length is 1..64 steps" % tag)
+            if kind == "swing" and not says(c["plain"], "SWING"):
+                errs.append("%s: plain line does not name SWING" % tag)
             if kind == "duck" and not says(c["plain"], "DUCK"):
                 errs.append("%s: plain line does not name DUCK" % tag)
             if kind == "repeat" and e.get("hits") not in (2, 3, 4):
@@ -212,7 +215,7 @@ def cstr(t):
 TARGETS = {"selected": "Selected", "busiest": "Busiest", "quietest": "Quietest", "lowest": "Lowest", "highest": "Highest",
            "world A": "WorldA", "world B": "WorldB", "all": "All", "all but highest": "AllButHighest", None: "None"}
 DO = {"offset": "Offset", "mute": "Mute", "world_knob": "WorldKnob", "reseed": "Reseed", "cycle": "Cycle", "rate": "Rate",
-      "mask": "Mask", "swap_worlds": "Swap", "resting_energy": "Rest", "repeat": "Repeat", "pitch": "Pitch", "length": "Length", "duck": "Duck"}
+      "mask": "Mask", "swap_worlds": "Swap", "resting_energy": "Rest", "repeat": "Repeat", "pitch": "Pitch", "length": "Length", "duck": "Duck", "swing": "Swing"}
 
 
 def table(deck, knobs):
