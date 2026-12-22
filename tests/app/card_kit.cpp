@@ -161,7 +161,7 @@ bool render(Project& pj, const SampleLib& lib, int frames, std::vector<float>& L
     return true;
 }
 
-// What a role plays while it is measured: two bars at 110 BPM in the role's register, drawn from the Starters' own lanes.
+// What a role plays while it is measured: two bars (a pad four) at 110 BPM in the role's register, drawn from the Starters' own lanes.
 struct Phrase {
     Role role;
     const char* hits;   // X accent, x hit, o ghost, over the two bars
@@ -177,11 +177,11 @@ constexpr Phrase kPhrases[] = {
     {Role::Perc, "..x..x....x..x..", 60, 16, {0, 0, 0, 0}, nullptr},
     {Role::Tom, "x.........x.o...", 60, 16, {0, 0, 0, 0}, nullptr},
     {Role::Bass, "x.....x...x.x...", 40, 20, {0, 0, 3, 7}, nullptr},
-    {Role::Chord, "..x...x.....x...", 60, 24, {0, 0, 0, 0}, "MIN"},
+    {Role::Chord, "..x...x.....x...", 60, 24, {0, 5, -4, 3}, "MIN"},
     {Role::Lead, "x.....x...x...x.", 72, 32, {0, 7, 3, 5}, nullptr},
-    {Role::Pad, "x...............................", 60, 127, {0, 0, 0, 0}, "MIN"},
+    {Role::Pad, "x...............................x...............................", 60, 127, {0, 5, 0, 0}, "MIN7"},
 };
-constexpr int kPhraseBpm = 110, kPhraseSteps = 32;   // count-ok: two bars
+constexpr int kPhraseBpm = 110, kPhraseBars = 2;
 constexpr Phrase kBreakPhrase = {Role::None, "x...............................", 60, 127, {0, 0, 0, 0}, nullptr};   // a sliced loop plays itself
 
 const Phrase& phraseOf(const Sound& s) {
@@ -201,16 +201,16 @@ bool levels(const Kit& k, const SampleLib& lib) {
         pj.bpm = kPhraseBpm;
         Ground& g = pj.grounds[0];
         makeGround(g);
-        g.bars = 2;   // count-ok: the phrase's
         const Phrase& ph = phraseOf(k.sounds[lane]);
+        const int len = (int)strlen(ph.hits), steps = std::max(len, kPhraseBars * cap::kStepsPerBar);
+        g.bars = (uint8_t)(steps / cap::kStepsPerBar);
         LaneHead& h = g.lanes[lane];
         h.source = SRC_STEPS;
-        h.len = kPhraseSteps;
+        h.len = (uint8_t)steps;
         h.root = (uint8_t)ph.root;
         h.gate = (uint8_t)ph.gate;
         h.pitch = 0;   // Follow::Free: the notes as written
-        const int len = (int)strlen(ph.hits);
-        for (int i = 0, hit = 0; i < kPhraseSteps; ++i) {
+        for (int i = 0, hit = 0; i < steps; ++i) {
             const char c = ph.hits[i % len];
             if (c == '.') continue;
             StepCore& st = stepAt(g, lane, i);
@@ -227,7 +227,7 @@ bool levels(const Kit& k, const SampleLib& lib) {
         }
         refreshIdle(pj);
         std::vector<float> L, R;
-        if (!render(pj, lib, (int)(480.0 / kPhraseBpm * kRate), L, R, [](int) {})) return false;
+        if (!render(pj, lib, (int)(15.0 * steps / kPhraseBpm * kRate), L, R, [](int) {})) return false;
         double peak = 0;
         for (size_t i = 0; i < L.size(); ++i) peak = fmax(peak, fmax(fabs(L[i]), fabs(R[i])));
         printf("level %d %.2f %.2f\n", lane, loudness(L, R, kRate), 20 * log10(peak + 1e-12));

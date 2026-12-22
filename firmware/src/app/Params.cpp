@@ -141,14 +141,14 @@ struct EnginePreset {
 };
 #define ROW(ns, u, i, role, trim) {core::unit::u, Role::role, &engines::ns::kPresets[i].name, engines::ns::kPresets[i].v, trim}
 const EnginePreset kEnginePresets[] = {
-    ROW(drum, Drum, 0, Kick, -110), ROW(drum, Drum, 1, Snare, -145), ROW(drum, Drum, 2, Snare, -110), ROW(drum, Drum, 3, Tom, -150), // KICK SNARE CLAP TOM
-    ROW(metal, Metal, 0, Hat, -200), ROW(metal, Metal, 1, Hat, -195), ROW(metal, Metal, 2, Ride, -215), ROW(metal, Metal, 3, Perc, -205), // CLOSED HAT OPEN HAT CYMBAL COWBELL
-    ROW(metal, Metal, 4, Perc, -125), // BELL
-    ROW(fm, Fm, 0, Lead, -220), ROW(fm, Fm, 1, Bass, -155), ROW(fm, Fm, 2, Lead, -230), ROW(fm, Fm, 3, Chord, -210), // BELL BASS PLUCK CHORD
-    ROW(modal, Modal, 0, Tom, -20), ROW(modal, Modal, 1, Perc, -165), ROW(modal, Modal, 2, Perc, -195), ROW(modal, Modal, 3, Lead, -225), // TOM CONGA WOOD MARIMBA
-    ROW(modal, Modal, 4, Lead, -145), // BELL
-    ROW(string, String, 0, Lead, -130), ROW(string, String, 1, Bass, -95), ROW(string, String, 2, Lead, -210), ROW(string, String, 3, Lead, -170), // PLUCK BASS PIPE MUTE
-    ROW(grain, Grain, 0, Pad, -190), ROW(grain, Grain, 1, Pad, -230), ROW(grain, Grain, 2, Perc, -170), ROW(grain, Grain, 3, Perc, -160), // FROST HAZE STUTTER GRAVEL
+    ROW(drum, Drum, 0, Kick, -110), ROW(drum, Drum, 1, Snare, -130), ROW(drum, Drum, 2, Snare, -120), ROW(drum, Drum, 3, Tom, -140), // KICK SNARE CLAP TOM
+    ROW(metal, Metal, 0, Hat, -200), ROW(metal, Metal, 1, Hat, -280), ROW(metal, Metal, 2, Ride, -340), ROW(metal, Metal, 3, Perc, -255), // CLOSED HAT OPEN HAT CYMBAL COWBELL
+    ROW(metal, Metal, 4, Perc, -240), // BELL
+    ROW(fm, Fm, 0, Lead, -245), ROW(fm, Fm, 1, Bass, -35), ROW(fm, Fm, 2, Lead, -185), ROW(fm, Fm, 3, Chord, -235), // BELL BASS PLUCK CHORD
+    ROW(modal, Modal, 0, Tom, -5), ROW(modal, Modal, 1, Perc, -195), ROW(modal, Modal, 2, Perc, -200), ROW(modal, Modal, 3, Lead, -150), // TOM CONGA WOOD MARIMBA
+    ROW(modal, Modal, 4, Lead, -140), // BELL
+    ROW(string, String, 0, Lead, -165), ROW(string, String, 1, Bass, -50), ROW(string, String, 2, Lead, -160), ROW(string, String, 3, Lead, -125), // PLUCK BASS PIPE MUTE
+    ROW(grain, Grain, 0, Pad, -265), ROW(grain, Grain, 1, Pad, -280), ROW(grain, Grain, 2, Perc, -205), ROW(grain, Grain, 3, Perc, -245), // FROST HAZE STUTTER GRAVEL
 };
 #undef ROW
 constexpr int kEngineRows = (int)(sizeof kEnginePresets / sizeof kEnginePresets[0]);
