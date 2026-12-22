@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include <memory>
+#include <string>
 
 #include "HostServices.h"
 #include "LaneEd.h"
@@ -18,15 +19,17 @@ using namespace app;
 using namespace laneed;
 
 static int checks = 0, fails = 0;
-static void ok(bool c, const char* m) {
+static void ok(bool c, const std::string& m) {
     ++checks;
-    if (!c) { ++fails; printf("FAIL %s\n", m); }
+    if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
 }
 
 struct Silent : NoteSink {
     int32_t noteOn(const NoteStart&, int) override { return 0; }
     void noteOff(int, int32_t, int) override {}
 };
+bool has(const std::string& s, const char* part) { return s.find(part) != std::string::npos; }
+
 struct Rig {
     std::unique_ptr<Project> pj{new Project};
     Transport tp;
@@ -41,6 +44,7 @@ struct Rig {
         seq.reset(new Sequencer(*pj, tp, sink));
     }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
+    std::string toast() { const char* t = ui->toast(); return t ? t : ""; }
     void run(int blocks) { for (int b = 0; b < blocks; ++b) seq->process(32, sv.now); }
 };
 
@@ -208,6 +212,103 @@ static void testSongLeaves() {
         struct Sink : ByteSink { size_t n = 0; bool write(const void*, size_t k) override { n += k; return true; } } o;
         ok(writeSongMidi(*r.pj, kRowSong, r.lib.get(), o) && o.n && same(r, *was), "a MIDI file of the song leaves the project as it was");
     }
+}
+
+// One change of the song by hand (design 13.1): CHANGE picks it, WHEN moves it, the small ring takes it out and leaves the slot; each is one UNDO
+static void testOneChange() {
+    Rig r;
+    makeNewProject(*r.pj);
+    for (int g = 0; g < 2; ++g) { r.pj->grounds[g].bars = 1; rowSlotInsert(*r.pj, g, g); }
+    const auto put = [&](int slot, int step, int lane, int on) {
+        rowEventAdd(*r.pj, slot, (uint32_t)step, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, (uint8_t)lane, 0, (uint16_t)on});
+    };
+    put(0, 2, 3, 1); put(0, 6, 3, 0); put(1, 1, 5, 1);
+    r.ui->undoing().start();
+    const auto rest = [&] { for (int i = 0; i < 80; ++i) { r.sv.now += 20; r.ui->tick(); } };
+    const auto says = [&](int e) { Cell c[8]; r.ui->settle(); r.ui->cells(c); return std::string(c[e].value.c_str()); };
+    const auto same = [&](const Project& was) { return r.pj->nRowEvents == was.nRowEvents && r.pj->rowLen == was.rowLen && !memcmp(r.pj->rowEvents, was.rowEvents, sizeof was.rowEvents); };
+    const std::unique_ptr<Project> was(new Project(*r.pj));
+    constexpr int kChange = 5, kWhen = 6;
+    r.key(Key::Glob); r.key(Key::Right); r.key(Key::Right);
+    ok(says(kChange) == "2 HERE" && r.ui->rowChange() < 0, "nothing is picked until the knob turns");
+    r.ui->turn(kWhen, 1);
+    ok(same(*was), "and WHEN moves nothing then");
+    r.ui->turn(kChange, 2);
+    ok(says(kChange) == "SOUND 4" && says(kWhen) == "1.2.3" && r.ui->rowChange() == 1, "CHANGE picks the second, by what it does and when");
+    rest();
+    ok(!r.ui->undoing().undos(), "picking is not an edit");
+    r.ui->turn(kWhen, -3); r.ui->turn(kWhen, -2);
+    ok(r.pj->nRowEvents == 3 && r.pj->rowEvents[0].step == 1 && r.ui->rowChange() == 0 && says(kChange) == "SOUND 4", "WHEN takes it over the other, and it stays picked");
+    rest();
+    r.key(Key::SongK);
+    ok(same(*was), "one UNDO for the turn");
+    rest();
+    r.key(Key::Clear);
+    ok(r.pj->nRowEvents == 2 && r.pj->rowLen == 2, "the small ring takes the change out, and the slot stays");
+    rest();
+    r.key(Key::SongK);
+    ok(same(*was), "one UNDO brings it back");
+    r.key(Key::Down);
+    ok(r.ui->rowChange() < 0 && says(kChange) == "1 HERE", "on another slot nothing is picked");
+    r.ui->turn(kChange, 1);
+    r.key(Key::Clear);
+    ok(r.pj->rowLen == 2 && r.pj->nRowEvents == 2 && says(kChange) == "NONE", "the last of a slot goes, and the knob says so");
+    r.key(Key::Clear);
+    ok(r.pj->rowLen == 2 && has(r.toast(), "NO CHANGES"), "with none there the small ring says so, and never takes the slot: " + r.toast());
+    r.key(Key::Left); r.key(Key::Clear);
+    ok(r.pj->rowLen == 1, "on SONG it takes the slot");
+}
+
+// Typing a song: each message names the slot it wrote, and PLAY starts where the typing did (audit finding 6), unless a slot was picked since
+static void testTyping() {
+    Rig r;
+    makeNewProject(*r.pj);
+    const auto type = [&](int g) { r.ui->keyDown(Key::Glob); r.ui->layerDown(g); r.ui->layerUp(g); r.ui->keyUp(Key::Glob); };
+    const int song[] = {0, 0, 1, 0};
+    for (int i = 0; i < 4; ++i) {
+        type(song[i]);
+        const std::string want = "SLOT " + std::to_string(i + 1) + " ";
+        ok(has(r.toast(), want.c_str()) && has(r.toast(), ("GROUND " + std::to_string(song[i] + 1)).c_str()), "typed: " + r.toast());
+    }
+    ok(r.pj->rowLen == 4 && r.pj->row[2].ground == 1, "four slots, whether the ring is held or pressed for each");
+    r.key(Key::Play);
+    ok(r.tp.songPlaying && r.tp.startRow == 0, "PLAY starts on the first slot typed");
+    r.key(Key::Stop);
+    r.key(Key::Down); r.key(Key::Down);
+    r.key(Key::Play);
+    ok(r.tp.startRow == 2, "and on the slot picked after that");
+    r.key(Key::Stop);
+    type(1);
+    ok(r.pj->rowLen == 4 && r.pj->row[2].ground == 1 && has(r.toast(), "SLOT 3 "), "typing over a slot names it: " + r.toast());
+    type(1);
+    r.key(Key::Up);
+    r.key(Key::Play);
+    ok(r.tp.startRow == 2, "a slot picked by hand after typing is where PLAY starts, slot " + std::to_string(r.tp.startRow + 1));
+    r.key(Key::Stop);
+}
+
+// PLAY says there is nothing to play only when what starts is empty, not when the Ground on show is (audit finding 9)
+static void testPlayLooksAhead() {
+    Rig r;
+    makeDemo(*r.pj);
+    int empty = -1;
+    for (int g = 0; g < kGrounds && empty < 0; ++g) {
+        bool any = false;
+        for (int l = 0; l < kLanes; ++l) any = any || lanePlaysOn(*r.pj, r.pj->grounds[g], l);
+        if (!any) empty = g;
+    }
+    ok(empty > 0, "(the demo has an empty Ground)");
+    r.pj->rowLen = 0;
+    rowSlotInsert(*r.pj, 0, 0);
+    r.tp.pat = empty;
+    r.key(Key::Glob); r.key(Key::Right); r.key(Key::Play);
+    ok(!has(r.toast(), "NOTHING TO PLAY"), "the song plays Ground 1: " + r.toast());
+    r.key(Key::Stop);
+    r.pj->row[0].ground = (uint8_t)empty;
+    r.tp.pat = 0;
+    r.key(Key::Play);
+    ok(has(r.toast(), "NOTHING TO PLAY"), "the song starts on an empty Ground: " + r.toast());
+    r.key(Key::Stop);
 }
 
 // A Ground made shorter under the playhead (BARS on the song face) wraps on a bar line, never inside a bar; made longer, it plays on.
@@ -399,6 +500,18 @@ static void testSongKit() {
         r.to(20); r.stop();
         ok(same(*r.pj, *was), "TEMP held over the change leaves nothing on the player's sounds");
     }
+    {   // another song loaded while a slot's kit is on: UNDO brings the song back with the player's own sounds
+        KitRig r; *was = *r.pj;
+        r.play(0); r.to(17);
+        ok(r.tp.songKit.on == 2, "(the song's kit is on)");
+        r.key(Key::File);
+        for (int i = 0; i < 80 && r.ui->slot() != kDemoRow; ++i) r.ui->turn(4, r.ui->slot() < kDemoRow ? 1 : -1);
+        for (int i = 0; i < 2; ++i) { r.sv.now += 500; r.key(Key::Ok); }
+        r.go(200);
+        ok(!same(*r.pj, *was) && !r.tp.songKit.on, "(another song)");
+        for (int i = 0; i < 3 && strcmp(r.pj->name, was->name); ++i) r.undo();
+        ok(same(*r.pj, *was), "UNDO of a load under a slot's kit: the player's own sounds are back");
+    }
     {   // UNDO
         KitRig r; *was = *r.pj;
         r.turn(0, -50);
@@ -487,6 +600,9 @@ static void testChordOnSlotStart() {
 
 int main() {
     testChordOnSlotStart();
+    testOneChange();
+    testTyping();
+    testPlayLooksAhead();
     testSongLeaves();
     testSongKit();
     testBarsUnderThePlayhead();
