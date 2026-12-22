@@ -262,6 +262,10 @@ It opens on sounds for the job the lane does: basses on a bass lane, kicks on a 
 
 On a synth lane, look for a sound by ear: turn {{knob:SOUNDS/BRIGHT}} for the next darker or brighter one, {{knob:SOUNDS/LENGTH}} for the next shorter or longer one. Turn back and you pass the same sounds again.
 
+{{shot:browse-trial|Every sound at its place: dark to bright, short to long. The numbers are your lanes.}}
+
+The field shows every sound at its place, dark ones on the left and long ones at the top. The big one is the sound you see and hear. An amber ring means it is only on trial. A dotted line leads back over the last five you heard, so you can find the good one again.
+
 {{knobs:SOUNDS}}
 
 {{key:OK}} loads the sound and takes you back to where you were. {{key:UNDO}} brings the old one back.

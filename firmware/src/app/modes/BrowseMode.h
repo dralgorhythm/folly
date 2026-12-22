@@ -47,6 +47,15 @@ class BrowseMode final : public ModeController {
     void show(int id);                    // the cursor on this preset (ENGINE and ROLE at ALL when they would hide it)
     int count() const;                    // rows in the list on screen
     int item(int row) const;              // preset or sample index of a row (-1: none)
+    bool sounds() const;                  // the list is synth sounds: they have a field, and BRIGHT and LENGTH walk it
+    template <class F>
+    void eachSound(F f) const {           // f(row, preset id) down the list of synth sounds: one walk over the presets, not one a row
+        for (int k = 0, row = 0; k < presetCount(); ++k) if (listed(presetIdAt(k))) f(row++, presetIdAt(k));
+    }
+    static constexpr int kHeard = 5;
+    int heard(int k) const { return k < heardN_ ? heard_[k] : -1; }   // the sounds played on trial since SOUNDS opened, the newest first (preset ids; -1: none)
+    uint32_t heardAt() const { return heardAt_; }
+    void hears(int id, uint32_t now);     // Ui::tick: this one plays now
     const NearField& field() const;       // the list's sounds by BRIGHT and LENGTH (synth sounds; empty for samples, KITS and ALTERNATES)
     int catCount() const;
     const char* catName(int c) const;
@@ -71,9 +80,10 @@ class BrowseMode final : public ModeController {
     bool sampleListed(int i) const;       // sample `i` passes the folder and ROLE
     int sampleRow(int i) const;           // sample `i`'s row in the list on show (0: not in it)
 
-    bool sounds() const;                  // the list is synth sounds: BRIGHT and LENGTH walk it
-
     Panel& p_;
+    int16_t heard_[kHeard] = {};
+    uint8_t heardN_ = 0;
+    uint32_t heardAt_ = 0;
     mutable NearField field_;             // of this ENGINE, ROLE and number of presets (fieldOf_: none yet), so it holds still while the page is open
     mutable int fieldOf_[3] = {-1, -1, -1};   // count-ok: those three
     bool smp_ = false;                    // the part type the category was picked for
