@@ -1,4 +1,5 @@
 // A take (app/Take.h): what the player does over a song that plays goes into it. The panel and a sequencer; a binary of its own, as test_song.cpp.
+#include "core/capacity/Hand.h"
 #include "TakeRig.h"
 #include "app/Performers.h"
 #include "app/ProjectFile.h"

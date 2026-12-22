@@ -3,6 +3,7 @@
 // (lean::VoicePool, audio::SamplerPool) keep cap::kStealFades of these; with all of them playing, a further steal stops dead.
 #pragma once
 
+#include "core/capacity/Voices.h"
 #include "core/Capacity.h"
 
 namespace audio {

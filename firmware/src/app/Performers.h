@@ -9,6 +9,7 @@
 #pragma once
 #include <string.h>
 
+#include "core/capacity/Hand.h"
 #include "app/KitSwap.h"
 #include "app/Model.h"
 #include "app/Temp.h"

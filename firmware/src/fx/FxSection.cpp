@@ -1,3 +1,4 @@
+#include "core/capacity/Voices.h"
 #include "fx/FxSection.h"
 
 #include <math.h>

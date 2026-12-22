@@ -310,6 +310,27 @@ void makeProject(Project& pj, ParamsOf paramsOf) {
     for (LoopFit& f : pj.loops) f.sample = -1;
 }
 
+int tunedBy(UnitId engine, const int16_t* params, ParamsOf paramsOf) {
+    int n = 0;
+    const core::ParamDef* d = paramsOf ? paramsOf(engine, &n) : nullptr;
+    for (int i = 0; d && i < n && i < cap::kSoundParams; ++i) {
+        if (!strcmp(d[i].name, "TUNE")) return d[i].show == core::Display::Pitch ? (int)lroundf((float)(params[i] - kPlainTune) / (float)kTuneOctave) * 12 : 0;   // (GRAIN's signed one brings its sample to a C)
+    }
+    return 0;
+}
+
+int homeRoot(int role, UnitId engine, const int16_t* params, ParamsOf paramsOf) {
+    const RoleDesc& r = roleDesc((uint8_t)role);
+    return clampi(r.home - (r.autoFollow == Follow::Free ? 0 : tunedBy(engine, params, paramsOf)), lim::kRoot.lo, lim::kRoot.hi);   // (a drum's TUNE is its sound, not its octave)
+}
+
+int rootWith(const LaneHead& h, const Sound& was, const Sound& is, ParamsOf paramsOf) {
+    if (!isSoundRole(is.role)) return h.root;
+    const int home = homeRoot(is.role, is.engine, is.params, paramsOf);
+    if (is.role != was.role) return (Follow)h.pitch == Follow::Free ? h.root : home;
+    return clampi(h.root + home - homeRoot(is.role, was.engine, was.params, paramsOf), lim::kRoot.lo, lim::kRoot.hi);
+}
+
 void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf) {
     Sound& s = pj.sounds[lane];
     s.engine = engine;
@@ -433,13 +454,14 @@ uint16_t nextOwnPhrase(const Project& pj) {
     return 0;
 }
 
-int keepPhrase(Project& pj, const Phrase& ph) {
+int keepPhrase(Project& pj, const Phrase& ph, const uint16_t* spare, int nSpare) {
+    const auto spared = [&](uint16_t id) { for (int i = 0; i < nSpare; ++i) if (spare[i] == id) return true; return false; };
     if (!ph.id) return -1;
     int at = findPhrase(pj, ph.id);
     for (int i = 0; i < cap::kProjectPhrases && at < 0; ++i)
         if (!pj.phrases[i].id) at = i;
     for (int i = 0; i < cap::kProjectPhrases && at < 0; ++i)
-        if (!isOwnPhrase(pj.phrases[i].id) && !phraseInUse(pj, pj.phrases[i].id)) at = i;
+        if (!isOwnPhrase(pj.phrases[i].id) && !phraseInUse(pj, pj.phrases[i].id) && !spared(pj.phrases[i].id)) at = i;
     if (at < 0) return -1;
     pj.phrases[at] = ph;
     sanitize(pj.phrases[at]);
