@@ -377,7 +377,17 @@ struct Player {
                 pass(4);
             }
         }
-        else if (kind < 86) for (int n = 0; n < 24 + a % 100; ++n) { send(midi::Type::Clock, 0, 0, 0); pass(4 + b % 12); }
+        else if (kind < 85) {   // a clock from outside, now and then with the song following it: GLOBAL's CLOCK
+            if (a % 3) { pj->clock = 1; pass(4); send(b % 4 ? midi::Type::Start : midi::Type::Continue, 0, 0, 0); }
+            for (int n = 0; n < 24 + a % 100; ++n) { send(midi::Type::Clock, 0, 0, 0); pass(4 + b % 12); }
+            if (c % 3) { send(midi::Type::Stop, 0, 0, 0); pass(4); }
+            if (c % 5) pj->clock = 0;
+        }
+        else if (kind < 86) {   // a controller that learns a knob, and turns it
+            tap(kOpens[b % kOpenKeys]);
+            press(Key::Info); turn(a % 8, 1); lift(Key::Info);
+            for (int n = 0; n < 6; ++n) { send(midi::Type::ControlChange, c % 16, 20 + c % 60, (b >> n) % 128); run(30); }
+        }
         else if (kind < 90) {   // the card
             const HeapOpen own;
             switch (a % 7) {

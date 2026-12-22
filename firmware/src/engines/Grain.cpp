@@ -170,6 +170,7 @@ void release(void* voice) {
 void stepEnvelope(Voice& v, const Patch& P) {
     switch (v.stage) {
         case kAttack:
+            if (v.attackLeft > P.attackN) v.attackLeft = P.attackN * (1.0f - v.env);   // (ATTACK turned down under the note: on from where it is)
             v.attackLeft -= (float)kCtl;
             if (v.attackLeft <= 0.0f) { v.env = 1.0f; v.stage = kDecay; }
             else v.env = 1.0f - v.attackLeft / P.attackN;

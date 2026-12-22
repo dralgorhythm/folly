@@ -164,6 +164,7 @@ void envBlock(Voice& v, const Patch& P, float* e, int m) {
     while (j < m) {
         switch (v.stage) {
             case kAttack: {
+                if (v.attackN > P.attackN) v.attackN = 1 + (int32_t)((1.0f - v.env) * (float)P.attackN);   // (ATTACK turned down under the note, as PRISM's)
                 const int k = m - j < v.attackN ? m - j : v.attackN;
                 float x = v.env;
                 for (int i = 0; i < k; ++i) { x += P.attackStep; e[j++] = x; }

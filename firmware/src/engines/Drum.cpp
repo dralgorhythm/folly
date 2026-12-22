@@ -192,6 +192,7 @@ float level(const void* voice) { const Voice& v = *static_cast<const Voice*>(voi
 
 // The amp envelope for m samples, value then step.
 void envBlock(Layer& s, const LayerPatch& p, float* e, int m) {
+    if (s.stage == kAttack && s.n > p.attackN) s.n = (int32_t)((1.0f - s.env) * (float)p.attackN);   // (ATTACK turned down under the hit: what is left of it, at the new rate)
     for (int j = 0; j < m; ++j) {
         e[j] = s.env;
         switch (s.stage) {
