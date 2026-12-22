@@ -506,7 +506,7 @@ Put your parts in order, press {{key:PLAY}} on this page, and then {{key:REC}}. 
 Your sounds stay as you made them. A knob the song moves goes home at {{key:STOP}}, and until then its bar has a mark where home is. Turn that knob while the song plays, and it is yours until the next part. A held {{key:TEMP}} is kept as you play it, there and back. The tempo, the master level, the key and the choice of a sound are not kept.
 
 ### Round: let Folly deal the song
-Turn {{knob:DECK/ROUND}} to a number, stop the music, and press {{key:SHIFT}} with {{key:PRINT}}. Folly shuffles your Grounds and your cards into a whole song: it grows, breaks, comes back and ends. It takes the place of the song that was there, and {{key:UNDO}} brings that one back.
+Turn {{knob:DECK/ROUND}} to a number, stop the music, and press {{key:SHIFT}} with {{key:PRINT}}. While you turn the knob, the page shows that song faintly, before you deal it. Folly shuffles your Grounds and your cards into a whole song: it grows, breaks, comes back and ends. It takes the place of the song that was there, and {{key:UNDO}} brings that one back.
 
 The same number always deals the same Round, as long as your Grounds stay as they are. It is an ordinary song, so change any part you like. While it plays, the page names the next card and how many bars away it is. When it stops, your mutes and cards are as you left them.
 
