@@ -1150,6 +1150,7 @@ static void testFieldOrder() {
         fclose(in);
     }
     makeEveryField(a);
+    for (Sound& so : a.sounds) so.stacks = 1;   // (the song is older than the rule of app/ChordSound.h, so its chords stay as they were)
     ok(!f.empty() && load(f, b), "every_field.nmpj loads");
     size_t at = 0;
     while (at < sizeof a && ((const uint8_t*)&a)[at] == ((const uint8_t*)&b)[at]) ++at;
