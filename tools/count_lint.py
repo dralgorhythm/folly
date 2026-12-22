@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The count lint (audit-plan §1.1): no literal count outside firmware/src/core/Capacity.h.
+"""The count lint (audit-plan §1.1): no literal count outside firmware/src/core/Capacity.h and core/capacity/.
 
     tools/count_lint.py BASE [HEAD]          lint the lines BASE..HEAD adds; exit 1 on a finding
     tools/count_lint.py --waivers [HEAD]     list every `// count-ok:` waiver in the tree (for the slice report)
@@ -19,7 +19,7 @@ DSP table sizes), or carries
 import re, subprocess, sys
 
 LINTED = re.compile(r"^(firmware/src|web/src)/.*\.(h|hpp|c|cc|cpp)$")
-EXEMPT = ("firmware/src/core/Capacity.h",)
+EXEMPT = ("firmware/src/core/Capacity.h", "firmware/src/core/capacity/")   # the capacities: the one file, and the narrow ones beside it
 WAIVER = re.compile(r"//\s*count-ok:\s*\S")
 NAMED = re.compile(r"^\s*(#\s*define\b|enum\b|(static\s+)?(inline\s+)?constexpr\b|(static\s+)?const\s+[\w:<>]+\s+k[A-Z]\w*\s*[\[=])")
 # not a type before a name (an index expression), or a text buffer (a byte size, not a count of things)
@@ -93,7 +93,7 @@ def main(argv):
         sys.exit(__doc__)
     bad = 0
     for path, ln, text in added_lines(argv[0], argv[1] if len(argv) > 1 else "HEAD"):
-        if LINTED.match(path) and path not in EXEMPT:
+        if LINTED.match(path) and not path.startswith(EXEMPT):
             if CAST_CLEAR.search(text.split("//", 1)[0]):
                 print(f"{path}:{ln}: memset behind a void* cast drops the type's defaults: x = T(), or new (&x) T()\n    {text.strip()}")
                 bad += 1

@@ -35,6 +35,7 @@
 
 #include <type_traits>
 
+#include "core/capacity/Hand.h"
 #include "app/Cards.h"
 #include "app/FxParams.h"
 #include "app/Model.h"

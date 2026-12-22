@@ -4,6 +4,7 @@
 #pragma once
 #include <string.h>
 
+#include "core/capacity/Phrases.h"
 #include "app/Model.h"
 #include "app/PhraseChords.h"
 

@@ -1,4 +1,5 @@
 // Role scroll's sounds, held ready (app/HotSet.h).
+#include "core/capacity/Kits.h"
 #include "app/HotSet.h"
 
 #include <string.h>

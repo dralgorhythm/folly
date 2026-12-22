@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "core/capacity/Voices.h"
 #include "audio/StealFade.h"
 #include "core/Capacity.h"
 #include "nemesis/dsp/ForkConfig.h"   // NEMESIS_FORK_FAST_DATA (the board: DTCM)

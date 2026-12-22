@@ -1,3 +1,4 @@
+#include "core/capacity/Phrases.h"
 #include "app/Panel.h"
 
 #include "app/FactoryKits.h"

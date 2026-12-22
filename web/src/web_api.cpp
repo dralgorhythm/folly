@@ -13,6 +13,7 @@
 
 #include <emscripten.h>
 
+#include "core/capacity/Screen.h"
 #include "HostServices.h"
 #include "app/LedRules.h"
 #include "app/Model.h"
