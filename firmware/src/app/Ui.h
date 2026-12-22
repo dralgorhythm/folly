@@ -277,6 +277,7 @@ class Ui : public Panel, public ViewSource {
     struct Chase { float at = 0.0f, speed = 0.0f; uint32_t ms = 0; int32_t page = -1; bool on = false; };
     void chase(UiFrameState& f) const;
     mutable Chase chase_;
+    struct Past { uint32_t at[UiFrameState::kPast] = {}; int8_t lane = -1; } past_;   // UiFrameState::past: when, and whose
     uint32_t runMs_ = 0, runSeen_ = 0, soundedAt_ = 0;   // UiFrameState::runMs, the last tick that added to it, and the last a voice sounded at
     uint32_t turnAt_ = 0;
     // SHIFT held alone for kShiftMapMs draws the panel map (C2, control clarity); a key, knob or lane key while it is held was a SHIFT + gesture: no map

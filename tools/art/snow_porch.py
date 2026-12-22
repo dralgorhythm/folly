@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""METAL's backdrop painter: a porch in the snow, where the chimes and the two lanterns hang. python3 snow_porch.py OUT.png
+"""METAL's backdrop painter: a porch in the snow, where the chimes and the two lanterns hang. python3 snow_porch.py OUT.png [CAST.png]
 The beam's under side is where gfx/scenes/SnowPorch.cpp hangs its cords (kBeam); the air under it stays calm, for the chimes and the lanterns' light."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from pk import *
+from cast import *
 SKY0, SKY1, SKY2, HILL, WOOD0, WOOD1, TREE, TREE2, SNOW0, SNOW1, SNOW2, BEAM0, BEAM1, BEAM2, WARM, ROOF = range(16)
 PAL = [0x2e4258, 0x3c546a, 0x50697e, 0x64809a, 0x1a1a22, 0x2a2830, 0x263648, 0x344a5e, 0x8aa2b8, 0xb4c6d4, 0xe4ecee, 0x241c1c, 0x3a2c28, 0x5a463a, 0xf0b45c, 0x4a3038]
 BEAM = 26
@@ -43,5 +43,32 @@ def paint():
     for x in list(range(20, 52, 4)) + list(range(70, 122, 5)) + list(range(200, 250, 5)) + list(range(270, 302, 4)):
         n = int(R.integers(2, 7)); p.a[BEAM:BEAM + n, x] = SNOW1; p.a[BEAM:BEAM + n // 2, x + 1] = SNOW0
     p.clean(1, keep=(SNOW0, SNOW1, SNOW2, WARM, WOOD0)); return p
+FUR, FUR1, FUR2, IRON, IRON1, EYE, PINK, CORD = range(4, 12)
+def cast():
+    p = Sheet([0xf8fcfc, 0xc4d8e4, 0x90a8c0, 0x1c1c26, 0x3c3c4c, 0x181420, 0xe8a0a8, 0xc8b49a])
+    # a paper lantern, 30 by 36
+    x, y = 18, 20; b = p.ell(x, y, 14, 12.6); p.m(b, LANE); p.m(b & ~p.ell(x - 2.4, y - 1, 13, 12.4), SHADE); p.m(p.ell(x - 4, y - 1, 5.6, 7), LIT)
+    for k in (-8, -4, 0, 4, 8): p.m(b & (p.yy == y + k), SHADE)
+    p.rect(x - 7, y - 16, x + 7, y - 12, IRON); p.rect(x - 7, y - 16, x + 7, y - 15, IRON1); p.rect(x - 7, y + 12, x + 7, y + 16, IRON); p.rect(x - 1, y - 18, x + 1, y - 16, CORD)
+    # a bell, 28 by 30
+    x, y = 52, 8; m = p.poly([(x - 6, y), (x + 5, y), (x + 9, y + 18), (x + 13, y + 23), (x - 14, y + 23), (x - 10, y + 18)]); p.m(m, LANE); p.m(m & (p.xx > x + 3 + (p.yy - y) * .2), SHADE); p.m(m & (p.xx < x - 3 - (p.yy - y) * .1) & (p.xx > x - 7 - (p.yy - y) * .1), LIT)
+    p.rect(x - 14, y + 21, x + 14, y + 24, SHADE); p.rect(x - 3, y - 4, x + 2, y, IRON1); p.rect(x - 9, y + 5, x + 9, y + 6, SHADE)
+    # a gong, 28 by 28
+    x, y = 86, 20; p.m(p.ell(x, y, 13.6, 13.6), SHADE); p.m(p.ell(x - .6, y - .6, 12.4, 12.4), LANE)
+    r = np.hypot(p.xx - x, p.yy - y); p.m((r > 8) & (r < 9.4), SHADE); p.m(p.ell(x, y, 4, 4), LIT); p.m(p.ell(x + 1, y + 1, 3, 3), LANE); p.m((r > 10) & (r < 11.4) & (p.xx < x - 2) & (p.yy < y - 2), LIT)
+    # flakes
+    for x, y, r in ((112, 10, 5), (126, 9, 3)):
+        for k in range(-r, r + 1): p.a[y + k, x] = FUR; p.a[y, x + k] = FUR
+        for k in range(-(r - 1), r): p.a[y + k, x + k] = FUR if abs(k) > r // 2 or r < 4 else FUR1; p.a[y + k, x - k] = FUR if abs(k) > r // 2 or r < 4 else FUR1
+        p.a[y, x] = FUR1
+    # the hare, looking left: sitting up, and in its leap
+    x, y = 16, 66; p.m(p.ell(x + 5, y + 4, 8, 7), FUR1); p.m(p.ell(x + 3, y + 3, 7.4, 6.6), FUR); p.m(p.ell(x - 4, y - 4, 5.4, 4.8), FUR); p.m(p.ell(x + 13, y + 6, 2.6, 2.4), FUR)
+    for dx in (-5, -1): p.m(p.poly([(x + dx - 1, y - 7), (x + dx, y - 19), (x + dx + 3, y - 18), (x + dx + 2, y - 6)]), FUR if dx < -2 else FUR1); p.rect(x + dx + (0 if dx < -2 else 1), y - 16, x + dx + (1 if dx < -2 else 2), y - 9, PINK)
+    p.rect(x - 7, y - 5, x - 5, y - 3, EYE); p.a[y - 3, x - 10] = PINK; p.rect(x - 5, y + 9, x + 10, y + 11, FUR1); p.rect(x - 7, y + 9, x - 1, y + 11, FUR)
+    x, y = 58, 66; p.m(p.poly([(x + 6, y - 2), (x + 19, y + 5), (x + 20, y + 8), (x + 5, y + 6)]), FUR1); b = p.ell(x + 2, y, 11, 5.6); p.m(b, FUR); p.m(b & (p.yy > y + 2), FUR1); p.m(p.ell(x - 10, y - 4, 5.2, 4.4), FUR); p.m(p.poly([(x - 8, y + 1), (x - 18, y + 6), (x - 17, y + 8), (x - 4, y + 4)]), FUR)
+    for dy in (0, 3): p.m(p.poly([(x - 9, y - 7 + dy), (x + 3, y - 14 + dy), (x + 4, y - 11 + dy), (x - 7, y - 5 + dy)]), FUR if dy else FUR1)
+    p.rect(x - 13, y - 5, x - 11, y - 3, EYE); p.m(p.ell(x + 13, y - 3, 2.4, 2.2), FUR)
+    return p
 if __name__ == '__main__':
     pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
+    if len(sys.argv) > 2: cast().save(sys.argv[2])

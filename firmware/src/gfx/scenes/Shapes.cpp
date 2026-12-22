@@ -5,6 +5,8 @@
 namespace gfx {
 namespace scenes {
 
+float Turn::spring() const { return live() ? (float)way * expf(-0.009f * (float)ms) * cosf(0.024f * (float)ms) : 0.0f; }
+
 void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c) {
     constexpr int kHalf = 216;
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;

@@ -298,6 +298,7 @@ void Ui::frame(UiFrameState& f) const {
     f.lateValue = lateValue_;
     f.hand = handDown_;
     f.hitAgeMs = clock_.nowMs() - tp_.hitAtMs[ps.sel];
+    for (int i = 0; i < UiFrameState::kPast; ++i) if (past_.at[i]) f.past[i] = clock_.nowMs() - past_.at[i];
     f.sounding = sounding();
     f.running = soundedAt_ && clock_.nowMs() - soundedAt_ < kRunOnMs;
     f.runMs = runMs_;
@@ -2283,6 +2284,11 @@ void Ui::tick() {
     if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
     if (sounding()) soundedAt_ = now;
+    if (const int sel = ps.sel; past_.lane != sel) past_ = Past{}, past_.lane = (int8_t)sel;
+    else if (const uint32_t hit = tp_.hitAtMs[sel]; hit != past_.at[0]) {
+        for (int i = UiFrameState::kPast - 1; i > 0; --i) past_.at[i] = past_.at[i - 1];
+        past_.at[0] = hit;
+    }
     if (soundedAt_ && now - soundedAt_ < kRunOnMs) runMs_ += now - runSeen_ < kRunOnMs ? now - runSeen_ : 0;
     runSeen_ = now;
     if (!exportSess_.running()) tp_.solo = show_.on ? 0 : soloHeard();
