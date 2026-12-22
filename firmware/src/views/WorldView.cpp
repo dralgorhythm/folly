@@ -138,9 +138,9 @@ void drawShelf(gfx::Canvas& c, int slot) {
             for (int ch = 0; ch < cap::kWorldChannels; ++ch) in.lane[ch] = in.part[ch] = app::kPartHex[ch];
             for (int k = 0; k < cap::kReadings; ++k) in.readings[k] = v.readings[k];
             c.picture(left, top, bd->w, bd->h, *bd, 0, 0);
-            c.beginThird(left, top);
+            c.beginSmall(left, top, 1);
             d->face(in, c, worlds::WorldRect{0, 0, gfx::kWidth, gfx::kHeight});
-            c.endThird();
+            c.endSmall();
         } else if (d->draw && v.desc) {
             d->draw(v.state, c, worlds::WorldRect{(int16_t)x, (int16_t)y, kW, kH}, kAccent);
         }

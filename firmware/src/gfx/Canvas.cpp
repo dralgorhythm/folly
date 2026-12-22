@@ -54,7 +54,7 @@ void Canvas::begin(uint32_t background) {
     cuts_ = 0;
     bg_ = rgb565(background);
     bd_ = nullptr;
-    third_ = false;
+    art_ = kPageArt;
     specks_ = 0;
     clipDepth_ = 0;
     clips_[0][0] = 0; clips_[0][1] = 0; clips_[0][2] = kWidth; clips_[0][3] = kHeight;
@@ -97,14 +97,16 @@ static int clampRadius(int r, int w, int h) {
     return imax(0, imin(r, 255));
 }
 
-constexpr int kThird = 3;
-static inline int third(int v) { return v >= 0 ? v / kThird : -((-v + kThird - 1) / kThird); }
+int Canvas::less(int v) const {
+    v *= art_;
+    return v >= 0 ? v / kPageArt : -((-v + kPageArt - 1) / kPageArt);
+}
 
-void Canvas::toThird(int& x, int& y, int& w, int& h) const {
-    x = tx_ + third(x);
-    y = ty_ + third(y);
-    w = imax(1, (w + 1) / kThird);
-    h = imax(1, (h + 1) / kThird);
+void Canvas::toSmall(int& x, int& y, int& w, int& h) const {
+    x = tx_ + less(x);
+    y = ty_ + less(y);
+    w = imax(1, less(w + 1));
+    h = imax(1, less(h + 1));
 }
 
 bool Canvas::clipped(int x, int y, int w, int h) const {
@@ -134,7 +136,7 @@ bool Canvas::speck(int x, int y, int w, int h, uint32_t col, int alpha) {
 
 void Canvas::fill(int x, int y, int w, int h, uint32_t col, int alpha, int radius) {
     if (w <= 0 || h <= 0 || alpha <= 0) return;
-    if (third_) { toThird(x, y, w, h); radius /= kThird; if (clipped(x, y, w, h) || (radius == 0 && speck(x, y, w, h, col, alpha))) return; }
+    if (small()) { toSmall(x, y, w, h); radius = less(radius); if (clipped(x, y, w, h) || (radius == 0 && speck(x, y, w, h, col, alpha))) return; }
     Cmd* c = push(Op::Fill);
     if (!c) return;
     c->x = (int16_t)x; c->y = (int16_t)y; c->w = (int16_t)w; c->h = (int16_t)h;
@@ -145,7 +147,7 @@ void Canvas::fill(int x, int y, int w, int h, uint32_t col, int alpha, int radiu
 
 void Canvas::stroke(int x, int y, int w, int h, int width, uint32_t col, bool dashed, int alpha, int radius) {
     if (w <= 0 || h <= 0 || width <= 0 || alpha <= 0) return;
-    if (third_) { toThird(x, y, w, h); width = imax(1, width / kThird); radius /= kThird; if (clipped(x, y, w, h)) return; }
+    if (small()) { toSmall(x, y, w, h); width = imax(1, less(width)); radius = less(radius); if (clipped(x, y, w, h)) return; }
     Cmd* c = push(Op::Stroke);
     if (!c) return;
     c->x = (int16_t)x; c->y = (int16_t)y; c->w = (int16_t)w; c->h = (int16_t)h;
@@ -166,7 +168,7 @@ int Canvas::measure(const Font& f, const char* s, int spacing16) {
 }
 
 int Canvas::text(const Font& f, int x, int y, const char* s, uint32_t col, Align a, int spacing16, int clipW, int alpha) {
-    if (!s || !*s || alpha <= 0 || third_) return 0;
+    if (!s || !*s || alpha <= 0 || small()) return 0;
     size_t n = strlen(s);
     if (n > 1024) n = 1024;   // a screen line is far shorter; keeps a command's size bounded
     int w = measure(f, s, spacing16);
@@ -211,24 +213,21 @@ int Canvas::text(const Font& f, int x, int y, const char* s, uint32_t col, Align
 void Canvas::curve(int x0, const int16_t* ys, int n, int thickness, uint32_t col, int fillTo, uint32_t fillColor, int fillAlpha) {
     if (n <= 0) return;
     if (n > kWidth + 1) n = kWidth + 1;
-    int16_t small[kWidth / kThird + 1];
-    if (third_) {
-        const int m = imax(1, n / kThird);
-        for (int i = 0; i < m; ++i) small[i] = (int16_t)(ty_ + third(ys[imin(n - 1, i * kThird + 1)]));
-        ys = small;
-        n = m;
-        x0 = tx_ + third(x0);
-        thickness = imax(1, thickness / kThird);
-        if (fillTo >= 0) fillTo = ty_ + third(fillTo);
+    const int from = n;   // the columns given
+    if (small()) {
+        n = imax(1, less(n));
+        x0 = tx_ + less(x0);
+        thickness = imax(1, less(thickness));
+        if (fillTo >= 0) fillTo = ty_ + less(fillTo);
         if (clipped(x0, 0, n, kHeight)) return;
     }
-    int top = ys[0], bot = ys[0];
-    for (int i = 1; i < n; ++i) { top = imin(top, ys[i]); bot = imax(bot, ys[i]); }
     Cmd* c = push(Op::Curve);
     if (!c) return;
     int16_t* copy = static_cast<int16_t*>(payload(c, sizeof(int16_t) * (size_t)n));
     if (!copy) return;
-    memcpy(copy, ys, sizeof(int16_t) * (size_t)n);
+    for (int i = 0; i < n; ++i) copy[i] = small() ? (int16_t)(ty_ + less(ys[imin(from - 1, (i * kPageArt + 1) / art_)])) : ys[i];
+    int top = copy[0], bot = copy[0];
+    for (int i = 1; i < n; ++i) { top = imin(top, copy[i]); bot = imax(bot, copy[i]); }
     c->x = (int16_t)x0;
     c->y = (int16_t)(top - thickness);
     c->w = (int16_t)n;
@@ -244,28 +243,31 @@ void Canvas::curve(int x0, const int16_t* ys, int n, int thickness, uint32_t col
 void Canvas::columns(int x0, const int16_t* lo, const int16_t* hi, const uint8_t* pick, int n, uint32_t a, uint32_t b, int wide) {
     if (n <= 0) return;
     if (n > kWidth) n = kWidth;
-    const int each = third_ ? kThird : 1;
-    n = imax(1, n / each);
-    const auto row = [&](int16_t v) { return third_ ? ty_ + third(v) : v; };
-    if (third_) x0 = tx_ + third(x0);
-    int top = row(lo[0]), bot = row(hi[0]);
-    for (int i = 1; i < n; ++i) { top = imin(top, row(lo[i * each])); bot = imax(bot, row(hi[i * each])); }
+    // (in a small scene a column an art pixel wide stays one; of the page's own px, every third or two of every three are kept)
+    const int from = n, across = small() && wide == kPageArt ? art_ : wide;
+    const bool thin = small() && wide != kPageArt;
+    if (thin) n = imax(1, less(n));
+    const auto at = [&](int i) { return thin ? imin(from - 1, (i * kPageArt + 1) / art_) : i; };
+    const auto row = [&](int16_t v) { return small() ? ty_ + less(v) : v; };
+    if (small()) x0 = tx_ + less(x0);
+    int top = row(lo[at(0)]), bot = row(hi[at(0)]);
+    for (int i = 1; i < n; ++i) { top = imin(top, row(lo[at(i)])); bot = imax(bot, row(hi[at(i)])); }
     Cmd* c = push(Op::Columns);
     if (!c) return;
     int16_t* p = static_cast<int16_t*>(payload(c, sizeof(int16_t) * 3 * (size_t)n));
     if (!p) return;
-    for (int i = 0; i < n; ++i) { p[3 * i] = (int16_t)row(lo[i * each]); p[3 * i + 1] = (int16_t)row(hi[i * each]); p[3 * i + 2] = pick[i * each]; }
+    for (int i = 0; i < n; ++i) { p[3 * i] = (int16_t)row(lo[at(i)]); p[3 * i + 1] = (int16_t)row(hi[at(i)]); p[3 * i + 2] = pick[at(i)]; }
     c->x = (int16_t)x0;
     c->y = (int16_t)top;
-    c->w = (int16_t)(n * wide);
-    c->a1 = (int16_t)wide;
+    c->w = (int16_t)(n * across);
+    c->a1 = (int16_t)across;
     c->h = (int16_t)(bot - top);
     c->c = rgb565(a);
     c->c2 = rgb565(b);
 }
 
 void Canvas::hatch(int x, int y, int w, int h, uint32_t col, int alpha) {
-    if (w <= 0 || h <= 0 || alpha <= 0 || third_) return;
+    if (w <= 0 || h <= 0 || alpha <= 0 || small()) return;
     Cmd* c = push(Op::Hatch);
     if (!c) return;
     c->x = (int16_t)x; c->y = (int16_t)y; c->w = (int16_t)w; c->h = (int16_t)h;
@@ -273,15 +275,16 @@ void Canvas::hatch(int x, int y, int w, int h, uint32_t col, int alpha) {
     c->alpha = (uint8_t)clampAlpha(alpha);
 }
 
-void Canvas::picture(int x, int y, int w, int h, const Backdrop& b, int sx, int sy) {
+void Canvas::picture(int x, int y, int w, int h, const Backdrop& b, int sx, int sy, int art) {
     if (sx < 0 || sy < 0) return;
     w = imin(w, b.w - sx);
     h = imin(h, b.h - sy);
     if (w <= 0 || h <= 0) return;
     Cmd* c = push(Op::Picture);
     if (!c) return;
-    c->x = (int16_t)x; c->y = (int16_t)y; c->w = (int16_t)w; c->h = (int16_t)h;
+    c->x = (int16_t)x; c->y = (int16_t)y; c->w = (int16_t)(w * art); c->h = (int16_t)(h * art);
     c->a1 = (int16_t)sx; c->a2 = (int16_t)sy;
+    c->radius = (uint8_t)art;
     c->bd = &b;
 }
 
@@ -289,20 +292,22 @@ void Canvas::figure(int x, int y, int w, int h, const Backdrop& sheet, int sx, i
     w = imin(w, sheet.w - sx) * size >> 8;
     h = imin(h, sheet.h - sy) * size >> 8;
     if (w <= 0 || h <= 0 || alpha <= 0) return;
+    int art = sheet.art;
+    if (small()) { art = imax(1, less(art)); x = tx_ + less(x); y = ty_ + less(y); swing = less(swing); if (clipped(x - swing, y, w * art + 2 * swing, h * art)) return; }
     Cmd* c = push(Op::Figure);
     if (!c) return;
-    c->x = (int16_t)(x - swing); c->y = (int16_t)y; c->w = (int16_t)(w * sheet.art + 2 * swing); c->h = (int16_t)(h * sheet.art);
+    c->x = (int16_t)(x - swing); c->y = (int16_t)y; c->w = (int16_t)(w * art + 2 * swing); c->h = (int16_t)(h * art);
     c->a1 = (int16_t)sx; c->a2 = (int16_t)sy;
     c->c = rgb565(col); c->c2 = rgb565(lit);
     c->alpha = (uint8_t)clampAlpha(alpha);
     c->flag = (uint8_t)(flip | phase << 2);
     c->radius = (uint8_t)swing;
     c->bd = &sheet;
-    if (uint32_t* step = static_cast<uint32_t*>(payload(c, sizeof(uint32_t)))) *step = (uint32_t)((256 << 8) / size);   // stored pixels a drawn one, in 1/256
+    if (uint32_t* p = static_cast<uint32_t*>(payload(c, 2 * sizeof(uint32_t)))) { p[0] = (uint32_t)((256 << 8) / size); p[1] = (uint32_t)art; }   // stored pixels a drawn one, in 1/256; px a drawn one
 }
 
 void Canvas::pushClip(int x, int y, int w, int h) {
-    if (third_) toThird(x, y, w, h);
+    if (small()) toSmall(x, y, w, h);
     const int16_t* cur = clips_[clipDepth_];
     const int x0 = imax(x, cur[0]), y0 = imax(y, cur[1]);
     int x1 = imin(x + w, cur[0] + cur[2]), y1 = imin(y + h, cur[1] + cur[3]);
@@ -482,19 +487,19 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
             case Op::Picture: {
                 const int xa = imax(cx0, c.x), xb = imin(cx1, c.x + c.w);
                 for (int y = ya; y < yb; ++y) {
-                    const uint8_t* src = c.bd->px + (size_t)(y - c.y + c.a2) * (c.bd->w / 2);
+                    const uint8_t* src = c.bd->px + (size_t)((y - c.y) / c.radius + c.a2) * (c.bd->w / 2);
                     uint16_t* row = strip + (y - y0) * kWidth;
                     for (int x = xa; x < xb; ++x) {
-                        const int sx = x - c.x + c.a1;
+                        const int sx = (x - c.x) / c.radius + c.a1;
                         row[x] = c.bd->pal[src[sx >> 1] >> ((sx & 1) * 4) & 15];
                     }
                 }
                 break;
             }
             case Op::Figure: {
-                const int art = c.bd->art, fw = c.w - 2 * c.radius;
+                const uint32_t* const how = reinterpret_cast<const uint32_t*>(payloadOf(c));
+                const int step = (int)how[0], art = (int)how[1], fw = c.w - 2 * c.radius;
                 const uint8_t* const px = c.bd->px;
-                const int step = (int)*reinterpret_cast<const uint32_t*>(payloadOf(c));
                 const int half = c.bd->w / 2, keys[4] = {px[0] & 15, px[0] >> 4, px[1] & 15, px[1] >> 4};
                 uint16_t pal[kBackdropColours];
                 memcpy(pal, c.bd->pal, sizeof pal);
