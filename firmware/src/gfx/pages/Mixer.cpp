@@ -35,7 +35,17 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         wrapText(cv, F::kMono400_16, x, 166, kInW, 18, 2, name.c_str(), kDim, Align::Left);   // (CLOSED HAT and RIM SHOT take two lines)
         cv.fill(x, kFadeY, 22, kFadeH, kStepOff, 255, 3);
         const int fh = faderAt((float)level);
-        cv.fill(x, kFadeY + kFadeH - fh, 22, fh, pc, 255, 3);
+        const int src = clampi(pj.fx.comp[kFxDuckSource], 0, kLanes - 1), duck = i == src ? 0 : p.colour[engines::colour::DUCK];
+        if (duck > 0) {   // DUCK pushes the fader down at each of its source's hits and lets it back up: a mark at how far, the shadow it leaves. By DUCK's own
+            // share of the height, not in the fader's dB, where a usual pump is a few pixels
+            const float deep = (float)duck * 0.001f, most = deep * (float)fxReal(fxDef(FX_COMP, kFxDuckDepth), pj.fx.comp[kFxDuckDepth]) * 0.01f;
+            const int now = jr((float)fh * (1.0f - deep * f.duck)), low = jr((float)fh * (1.0f - most));
+            cv.fill(x, kFadeY + kFadeH - fh, 22, fh, mix(pc, kStepOff, 80), 255, 3);
+            cv.fill(x, kFadeY + kFadeH - now, 22, now, pc, 255, 3);
+            cv.fill(x, kFadeY + kFadeH - low - 1, 22, 2, kPartHex[src]);   // in the colour of the lane that pushes
+        } else {
+            cv.fill(x, kFadeY + kFadeH - fh, 22, fh, pc, 255, 3);
+        }
         cv.fill(x + 25, kFadeY, 6, kFadeH, kMeterBg, 255, 2);
         const int mh = f.level[i] > 0.0f ? faderAt(200.0f * log10f(f.level[i])) : 0;
         cv.fill(x + 25, kFadeY + kFadeH - mh, 6, mh, kWhite, 255, 2);

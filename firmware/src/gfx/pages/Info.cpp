@@ -208,11 +208,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
             keysBorrow = borrow;
         }
     }
-    t.clear();
-    t.add(GLYPH_SHIFT " + ").add(app::keymap::capOf(Key::Left)).ch(' ').add(app::keymap::capOf(Key::Right)).add(" picks a slot" GLYPH_DOT);
-    t.add(app::keymap::capOf(Key::Up)).ch(' ').add(app::keymap::capOf(Key::Down)).add(" its chord" GLYPH_DOT).add(app::keymap::capOf(Key::Ok)).add(" borrows");
-    cv.text(F::kMono400_16, kX, 321, t.c_str(), kDim);
-    drawKeys(cv, pj, keys, nKeys, keysBorrow ? kAmber : kSounding, kX, 346, 92);
+    drawKeys(cv, pj, keys, nKeys, keysBorrow ? kAmber : kSounding, kX, 326, 112);
 }
 
 // INFO (design 13): face one is HARMONY; face two, SETUP, one list. Row 0 is the project's (clock, TEMP; the key and scale are HARMONY's), rows
