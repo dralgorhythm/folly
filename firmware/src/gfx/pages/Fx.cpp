@@ -114,17 +114,22 @@ static void drawFxGraph(Canvas& cv, const Project& pj, int bpm, int view, int pa
             break;
         }
         case FX_PUNCH: {   // the knob's swing off the centre: left and right are the two ways, the middle does nothing
-            const bool wide = gw >= 300, rep = v[kPunchModel] == 1;   // (the desk's box is narrow: no side words)
+            struct Sides { const char *left, *right; };
+            static constexpr Sides kSides[] = {{"LOW-PASS", "HIGH-PASS"}, {"TRIPLETS", "LOOPS 1/4 .. 1/32"}, {"STOPS IN 1/2 .. 1/16", "WOBBLES"}};   // by MODEL
+            const bool wide = gw >= 300;   // (the desk's box is narrow: no side words)
+            const FxParamDef& models = fxDef(FX_PUNCH, kPunchModel);
+            static_assert(sizeof kSides / sizeof kSides[0] == kPunchModels, "each PUNCH model says what its two sides do");
+            const int model = clampi(v[kPunchModel], 0, kPunchModels - 1);
             const int mid = gx + gw / 2, y = gy + gh - (wide ? 54 : 26), half = gw / 2 - 20, amt = punchAmount(v[kPunchAmount]);
             cv.fill(gx + 20, y, gw - 40, 14, kStepOff, 255, 4);
             cv.fill(mid - 1, y - 8, 2, 30, kInk);
             const int w = jr(half * (amt < 0 ? -amt : amt) / 1000.0);
             if (w > 1) cv.fill(amt < 0 ? mid - w : mid, y, w, 14, acc, 255, 4);
             if (wide) {
-                cv.text(F::kMono400_16, gx + 20, y + 22, rep ? "TRIPLETS" : "LOW-PASS", kDim);
-                cv.text(F::kMono400_16, gx + gw - 20, y + 22, rep ? "LOOPS 1/4 .. 1/32" : "HIGH-PASS", kDim, Align::Right);
+                cv.text(F::kMono400_16, gx + 20, y + 22, kSides[model].left, kDim);
+                cv.text(F::kMono400_16, gx + gw - 20, y + 22, kSides[model].right, kDim, Align::Right);
             }
-            a.add(fxDef(FX_PUNCH, 0).list[rep ? 1 : 0]);
+            a.add(models.list[model]);
             if (wide) a.add(amt == 0 ? "  OFF AT THE CENTRE" : amt < 0 ? "  LEFT" : "  RIGHT");
             b.add("PUNCH ").num(jr(real(kPunchAmount))).add("%  RESO ").num(jr(real(kPunchReso))).add("%  on the whole mix, before COMP");
             break;
@@ -239,7 +244,7 @@ static void drawFxSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
             case FxMode::ROW_SEND_A: case FxMode::ROW_SEND_B: slotTitle(t, pj, r == FxMode::ROW_SEND_B, false); break;   // (the row says which slot)
             case FxMode::ROW_INSERT: t.add("LANE ").num(part + 1).ch(' ').add(fxDef(FX_AMP, 0).list[clampi(pj.fx.amp[part][0], 0, fxDef(FX_AMP, 0).nList - 1)]); break;
             case FxMode::ROW_DUCK: t.add("LANE ").num(pj.fx.comp[kFxDuckSource] + 1).add(" PUMPS"); break;
-            case FxMode::ROW_MIX: t.add("PUNCH ").add(fxDef(FX_PUNCH, 0).list[clampi(pj.fx.punch[kPunchModel], 0, 1)]).add(", WIDTH"); break;
+            case FxMode::ROW_MIX: t.add("PUNCH ").add(fxDef(FX_PUNCH, 0).list[clampi(pj.fx.punch[kPunchModel], 0, kPunchModels - 1)]).add(", WIDTH"); break;
             default: t.add(pj.fx.comp[0] ? "ON " : "OFF ").add(fxDef(FX_COMP, 2).list[clampi(pj.fx.comp[2], 0, 8)]); break;
         }
         cv.text(F::kDisplay600_16, 46, y + 10, FxMode::rowName(r), sel ? kDark : kInk, Align::Left, kLs04);

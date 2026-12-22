@@ -33,6 +33,8 @@ class FxRepeat {
     static int stopOf(int amount);    // the knob's stop (either side)
     static bool tripletOf(int amount);   // left of the centre: the stop's triplet
     int sliceLen() const { return len_; }
+    int16_t* ring() { return ring_.data(); }   // TAPE's too (fx/FxTape.h): one model holds the slot at a time
+    int frames() const { return size_; }
 
    private:
     int sliceFor(int stop, bool triplet) const;   // samples

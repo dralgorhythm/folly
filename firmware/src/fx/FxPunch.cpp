@@ -11,6 +11,7 @@ void FxPunch::prepare(float sampleRate) {
     sr_ = sampleRate;
     amt_.setTime(kGlideMs, sampleRate, 1.0f);   // it lands within one unit of the knob (-1000..1000)
     repeat_.prepare(sampleRate);
+    tape_.prepare(sampleRate, repeat_.ring(), repeat_.frames());
     reset();
 }
 
@@ -22,6 +23,7 @@ void FxPunch::setModel(int model) {
     on_ = false;
     amt_.snap(amt_.tgt);
     compiled_ = 0x7fffffff;
+    tape_.stop();
     repeat_.stop();   // (no ring clear: control rate may be the audio interrupt; what it holds is only past mix)
 }
 
@@ -39,6 +41,7 @@ void FxPunch::reset() {
     on_ = false;
     repeat_.set(0, bpm_);
     repeat_.reset();
+    tape_.stop();
 }
 
 void FxPunch::compile() {
@@ -54,6 +57,11 @@ void FxPunch::process(float* l, float* r, int n) {
     if (model_ == REPEAT) {
         repeat_.set(raw_, bpm_);
         repeat_.process(l, r, n);
+        return;
+    }
+    if (model_ == TAPE) {
+        tape_.set(raw_, bpm_);
+        tape_.process(l, r, n);
         return;
     }
     filter(l, r, n);

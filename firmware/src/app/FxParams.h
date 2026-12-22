@@ -25,10 +25,11 @@ constexpr int kSends = 4;        // DELAY, REVERB, CHORUS, and one kept for late
 constexpr int kSendsUsed = 3;
 constexpr int kFxParts = cap::kSounds;   // a row per sound
 
-// FX_PUNCH (X10b): the punch slot's MODEL (FILTER, REPEAT: setup), AMOUNT (the knob, off at the centre) and RESO. FX_SLOTS: which shared effect each
+// FX_PUNCH (X10b): the punch slot's MODEL (FILTER, REPEAT, TAPE: setup), AMOUNT (the knob, off at the centre) and RESO. FX_SLOTS: which shared effect each
 // send slot holds (fx::FxSection::setSlot; setup). SENDS is retired from the panel (a sound's sends are its COLOUR; the chorus is a slot's), its
 // ids and file column kept.
 enum FxView : uint8_t { FX_DELAY, FX_REVERB, FX_CHORUS, FX_COMP, FX_AMP, FX_SENDS, FX_PUNCH, FX_SLOTS, FX_VIEWS };
+constexpr int kPunchModels = 3;   // count-ok: FILTER, REPEAT, TAPE (fx::FxPunch::Model)
 constexpr int kPunchValues = 4;   // count-ok: MODEL, AMOUNT, RESO, WIDTH
 constexpr int kPunchModel = 0, kPunchAmount = 1, kPunchReso = 2, kPunchWidth = 3;   // count-ok: FX_PUNCH's value indices (WIDTH: the master's, on the MIX row)
 constexpr int kSlotValues = 2;    // count-ok: slot A, slot B (cap::kSendSlots)
