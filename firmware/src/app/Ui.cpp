@@ -30,6 +30,7 @@ constexpr uint32_t kRunOnMs = 250;     // a runner in a scene goes on this long 
 constexpr uint32_t kSpringMs = 500;    // ... and a scene swings from it this long (gfx/scenes/Shapes.h Turn)
 constexpr uint32_t kTurnLitMs = 600;   // a knob's capsule stays lit this long after its last detent
 constexpr uint32_t kMapPartMs = 34;    // between two parts of the panel map: a frame
+constexpr uint32_t kPeekMs = 3000;     // SHIFT or HAND tapped and nothing else: its picture stays this long, or until the next touch
 constexpr uint32_t kShiftMapMs = 350;  // SHIFT held this long alone draws the panel map (a quick SHIFT + gesture never flashes it)
 constexpr int kMixLaneKnobs = 4;   // MIX: the top row is the lane's, the bottom the whole mix
 constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kBusyHoldMs = 10000;
@@ -393,7 +394,22 @@ float Ui::homeBar(const Bind& b) const {
     return h ? h->bar : -1.0f;
 }
 
-bool Ui::shiftMap() const { return ps.shift && !shiftUsed_ && clock_.nowMs() - shiftAt_ >= kShiftMapMs; }
+bool Ui::shiftMap() const { return peek_ == Key::Shift || (ps.shift && !shiftUsed_ && clock_.nowMs() - shiftAt_ >= kShiftMapMs); }
+
+// A tap on SHIFT or HAND alone: someone asks what the key does. What it shows while held stays up a moment, and the next touch acts as it always does.
+void Ui::endPeek() {
+    if (peek_ == Key::Spare) handDown_ = false;
+    if (peek_ != Key::Count) dirty();
+    peek_ = Key::Count;
+}
+
+// Whether SHIFT or HAND, let go now, was such a tap.
+bool Ui::peeks(Key k, uint32_t downAt, bool used) {
+    if (used || clock_.nowMs() - downAt >= kShiftMapMs) return false;
+    peek_ = k;
+    peekAt_ = clock_.nowMs();
+    return true;
+}
 
 // The knob's bar without building the whole cell, the same value describe() would put on c.bar: B::Table from its row, this mode's bespoke knobs from
 // their controller, and the knobs Ui's own switch owns (ROOT, FOLDER, LENGTH, HITS) here. < 0: no bar (knobPlace then uses the place() path).
@@ -502,6 +518,7 @@ void Ui::turn(int enc, int detents) {
     if (showTook(kShowKnobs + enc, true)) return;
     touched();
     shiftUse();
+    endPeek();
     turnEnc_ = (int8_t)enc;   // its capsule lights while it turns (design 5)
     turnWay_ = detents < 0 ? -1 : 1;
     turnAt_ = clock_.nowMs();
@@ -792,6 +809,8 @@ void Ui::keyDown(Key k) {
     }
     touched();
     settle();
+    const Key peeked = peek_;
+    endPeek();
     if (learnKey(k)) return;
     stepMode_.noTap();
     clearDown_ = false;
@@ -808,7 +827,7 @@ void Ui::keyDown(Key k) {
         if (gesture && k != Key::SongK) press();   // (what the key does next is another)
     }
     switch (k) {
-        case Key::Shift: ps.shift = true; shiftAt_ = clock_.nowMs(); shiftUsed_ = false; dirty(); return;
+        case Key::Shift: ps.shift = true; shiftAt_ = clock_.nowMs(); shiftUsed_ = peeked == k; dirty(); return;   // (tapped again: its map goes)
         case Key::Fill:   // momentary: Energy lifts to the bar line while held; SHIFT + FILL drains it (app/Energy.h)
             tp_.fill = ps.shift ? 0 : 1;
             postFill(ps.shift ? FH_DRAIN : FH_FILL);
@@ -834,7 +853,7 @@ void Ui::keyDown(Key k) {
             recUsed_ = false;
             dirty();
             return;
-        case Key::Spare: handDown_ = true; dirty(); return;   // HAND: held, the lane keys are the hand's cards (handKey)
+        case Key::Spare: handDown_ = true; handAt_ = clock_.nowMs(); handUsed_ = ps.shift || peeked == k; dirty(); return;   // HAND: held, the lane keys are the hand's cards (handKey)
         case Key::Glob:   // DECK: opens on its release, unless a lane key typed a Ground into the song while held (design 13.1)
             deckDown_ = true;
             deckUsed_ = false;
@@ -884,10 +903,14 @@ void Ui::keyUp(Key k) {
     if (k == Key::Lane) laneDown_ = false;
     if (k == Key::Ok) stepMode_.okUp();
     if (k == Key::Clear) clearDown_ = false;
-    if (k == Key::Shift) { ps.shift = false; dirty(); }
+    if (k == Key::Shift) {
+        peeks(k, shiftAt_, shiftUsed_);
+        ps.shift = false;
+        dirty();
+    }
     if (k == Key::Fill && fillHold_ != FH_NONE) { tp_.fill = 0; postFill(FH_NONE); dirty(); }
     if (k == Key::StepK && temp_.byHand()) { morph_.take(pj_, groundNow(), tp_.temp); tempUp(); }
-    if (k == Key::Spare && handDown_) { handDown_ = false; dirty(); }
+    if (k == Key::Spare && handDown_ && !peeks(k, handAt_, handUsed_)) { handDown_ = false; dirty(); }
     if (k == Key::Glob && deckDown_) {
         deckDown_ = false;
         dirty();
@@ -1136,7 +1159,12 @@ void Ui::pressKey(Key k) {
             if (!any) say(Toast::NothingToPlay);
             break;
         }
-        case Key::Stop: stop(); tp_.shownStep = -1; dirty(); break;
+        case Key::Stop:
+            if (!tp_.playing && recLatched_) { recLatched_ = false; say(Toast::RecOff); }   // (it waited for PLAY: STOP calls it off)
+            stop();
+            tp_.shownStep = -1;
+            dirty();
+            break;
         case Key::Lane: setMode(Mode::Play); break;   // HOME (design 11.3)
         case Key::SongK: undo(ps.shift); break;        // UNDO; SHIFT: REDO
         case Key::Left: case Key::Right:   // the faces of the page; on a page of one face, the lanes
@@ -1261,7 +1289,7 @@ void Ui::addKey() {
     }
     if (part) { say(Toast::PrintWantsAPass, gi + 1); return; }   // (the steps not heard yet would go)
     if (!plan.hits) {
-        say(Toast::LanePlayedNothing, li + 1);
+        say(laneMuted(pj_, tp_, li) ? Toast::LaneIsMuted : Toast::LanePlayedNothing, li + 1);
         return;
     }
     Str<40> lab;
@@ -1953,10 +1981,12 @@ bool Ui::noteLane() const {   // (a sampler lane too: KEY or CHORD plays its sam
     return Harmony::followOf(lane(), sound().role) != Follow::Free;   // (AUTO: by the sound's role)
 }
 
+// What makes a lane's hits, where its own steps don't.
+static const char* hitsFrom(uint8_t src) { return src == SRC_PHRASE ? "A PHRASE" : src == SRC_FOLLOW ? "A LANE" : "A WORLD"; }
+
 void Ui::stepWritten(const StepCore& st) {
     if (!(st.flags & kStepOn) || playsOwnSteps(lane())) return;
-    const uint8_t src = lane().source;
-    say(Toast::StepUnheard, src == SRC_PHRASE ? "A PHRASE" : src == SRC_FOLLOW ? "A LANE" : "A WORLD");
+    say(Toast::NotOnSteps, hitsFrom(lane().source), ps.sel + 1);
 }
 
 // A note key on STEP writes a note to hear. Where a world, a phrase, a leader or a rhythm makes the lane's hits, its steps would stay silent (or flip
@@ -2123,7 +2153,8 @@ void Ui::writeRecorded() {
     // what the sequencer placed: the lane's step on, at the tap's velocity and timing offset (a HOME tap says when, not what: its note stays;
     // a note key on STEP says which note too)
     RecHit h;
-    bool any = false, other = false;
+    bool any = false;
+    int other = -1;   // a lane whose hits something else makes
     const auto take = [&] {   // before the first write (one take, however many taps, is one gesture)
         if (any) return;
         undo_.begin(clock_.nowMs(), Undo::kRunTake, Undo::kNoEnd);
@@ -2147,9 +2178,9 @@ void Ui::writeRecorded() {
         }
         keysRec_ &= (uint16_t)~key;
         LaneHead& ln = pattern().lanes[h.lane];
-        if (ln.len == 0) { other = true; continue; }
+        if (ln.len == 0) { other = h.lane; continue; }
         if (!writesOwn(ln)) {
-            if (h.notch == kLiveBase) { other = true; continue; }   // (a tap on HOME picks lanes too: it doesn't take one off its world)
+            if (h.notch == kLiveBase) { other = h.lane; continue; }   // (a tap on HOME picks lanes too: it doesn't take one off its world)
             take();
             ownSteps(h.lane);
         }
@@ -2162,7 +2193,7 @@ void Ui::writeRecorded() {
         st.micro = (int8_t)clampi(h.micro, lim::kMicro.lo, lim::kMicro.hi);
         if (h.notch != kLiveBase) st.note = (int8_t)clampi(h.notch, lim::kNote.lo, lim::kNote.hi);   // a note key's note (H04c)
     }
-    if (other) say(Toast::RecWritesSteps);
+    if (other >= 0) say(Toast::NotOnSteps, hitsFrom(pattern().lanes[other].source), other + 1);
     if (any) dirty();
 }
 
@@ -2188,11 +2219,12 @@ void Ui::layerDown(int i) {
     toasts_.pressed();
     if (ps.mode == Mode::Save) return;
     if (muteDown_ && i < kLanes) { muteUsed_ = true; muteLane(i, muteNow_ || ps.shift); return; }   // M held: that lane's mute; the selected lane stays
-    if (handDown_ && i < cap::kHandSlots) { handKey(i); return; }   // HAND held: the hand's cards
+    if (peek_ == Key::Shift) endPeek();
+    if (handDown_ && i < cap::kHandSlots) { handUsed_ = true; handKey(i); return; }   // HAND held: the hand's cards
     if (fxDown_ && i < kLanes) { throwKey(i); return; }   // FX held: THROW
     if (infoDown_ && i < kLanes) { chordKey(i); return; }   // INFO held: chords
     if (deckDown_ && i < kLanes) { rowKey(i); return; }     // DECK held: the lane keys type Grounds into the song
-    if (onTable() && i < cap::kHandSlots) { handKey(i); return; }   // DECK's TABLE on screen: the hand's cards, after every held key
+    if (onTable() && i < cap::kHandSlots) { tableMode_.pick(i); handKey(i); return; }   // DECK's TABLE on screen: the hand's cards, after every held key
     if (tracker()) { stepMode_.layerDown(i); return; }
     if (ps.mode == Mode::Step && !ps.lockOn && ps.shift && i < kLanes) { selectLane(i); return; }   // SHIFT + a lane key: that lane (H04c)
     if (ps.mode == Mode::Step && !ps.lockOn && noteLane()) { noteKey(i); return; }   // a KEY or CHORD lane: the lane keys are its notes
@@ -2367,6 +2399,7 @@ void Ui::tick() {
     if (!shelf) previewPending_ = -1;
     if (trying_ >= 0 && (!shelf || trying_ != curSound())) {   // the shelf is left, or another lane is on it: the lane has its own sound (the one just loaded, or as it was)
         preview_.previewOver();
+        if (const int was = browseMode_.heard(0); was >= 0 && pj_.sounds[trying_].preset != was) say(Toast::NameNotKept, presetName(was));
         trying_ = -1;
         dirty();
     }
@@ -2390,6 +2423,7 @@ void Ui::tick() {
 
     }
     // things that change the screen without an input: a toast or a lane flash running out, the playhead, the MIXER's live numbers
+    if (peek_ != Key::Count && now - peekAt_ >= kPeekMs) endPeek();
     if (toasts_.changed(clock_.nowMs())) dirty();
     if (const int to = shiftMap() ? kShiftMapParts : 0; to != mapParts_ && now - mapAt_ >= kMapPartMs) {
         mapParts_ = (uint8_t)(mapParts_ + (to > mapParts_ ? 1 : -1));

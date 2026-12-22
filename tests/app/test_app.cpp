@@ -745,6 +745,62 @@ static void testThrowsEnd() {
     ok(!r.sv.thrown[0] && !r.ui->thrown(0), "so does another song");
 }
 
+// A newcomer's first ten minutes (W24): a key tapped to see what it does, and the ways on from what stops them
+static void testFirstTenMinutes() {
+    {
+        Rig r;
+        const auto mapUp = [&] { UiFrameState f; for (int i = 0; i < 8; ++i) { r.sv.now += 60; r.ui->tick(); } r.ui->frame(f); return f.shiftMap != 0; };
+        r.key(Key::Shift);
+        ok(mapUp(), "SHIFT tapped alone: the key map stays up");
+        r.sv.now += 3000;
+        ok(!mapUp(), "and goes by itself");
+        r.key(Key::Shift);
+        r.key(Key::Shift);
+        ok(!mapUp(), "SHIFT again: it goes at once");
+        r.key(Key::Shift);
+        r.tap(3);
+        ok(!mapUp() && r.ui->sel() == 3, "a lane key closes it and does what it always does");
+        r.ui->keyDown(Key::Shift);
+        r.ui->turn(1, 1);
+        r.ui->keyUp(Key::Shift);
+        ok(!mapUp(), "SHIFT with a knob was no question");
+        r.pj->hand[0] = cardId("D01");
+        r.key(Key::Spare);
+        ok(r.ui->handHeld(), "HAND tapped: its cards stay up");
+        r.tap(0);
+        ok(r.tp.cards.idAt(CardSlot::When) == cardId("D01"), "and a lane key plays the card it shows");
+        r.sv.now += 3100;
+        r.ui->tick();
+        ok(!r.ui->handHeld(), "then the hand goes");
+        r.key(Key::Spare);
+        r.key(Key::Lane);
+        r.tap(1);
+        ok(r.ui->sel() == 1, "another key closes it: a lane key is a lane again");
+        r.key(Key::Spare);
+        r.key(Key::Spare);
+        ok(!r.ui->handHeld(), "HAND again closes it");
+    }
+    {
+        Rig r;
+        r.key(Key::Rec);
+        ok(r.ui->recWaits(), "REC, stopped, waits for PLAY");
+        r.key(Key::Stop);
+        ok(!r.ui->recWaits() && has(r.toast(), "REC OFF"), "STOP calls it off: " + r.toast());
+        r.key(Key::Play);
+        ok(!r.ui->stepRecording(), "so the next PLAY records nothing");
+    }
+    {   // DECK's TABLE: OK is about the card whose key was pressed last
+        Rig r;
+        r.pj->hand[0] = cardId("D01");
+        r.pj->hand[1] = cardId("M13");
+        r.key(Key::Glob);
+        ok(r.ui->onTable(), "DECK opens on its table");
+        r.tap(1);
+        r.key(Key::Ok);
+        ok(!r.tp.cards.any(), "a card's key, then OK: that card lifts, and no other lands");
+    }
+}
+
 static void testHand() {
     Rig r;
     const uint16_t d01 = cardId("D01"), m13 = cardId("M13");
@@ -7721,6 +7777,7 @@ int main() {
     testKeepKit();
     testUndoWaits();
     testThrowsEnd();
+    testFirstTenMinutes();
     testHand();
     testStepRecord();
     testLaneKeyHands();

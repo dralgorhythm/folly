@@ -96,7 +96,6 @@
     X(SongMade, "SONG MADE: # SLOTS")                       \
     X(SongFullLost, "SONG FULL: # LOST")                    \
     X(RecWritesThese, "REC WRITES THESE")                    \
-    X(RecWritesSteps, "REC WRITES STEP LANES")              \
     X(LaneOnSteps, "LANE # PLAYS STEPS")                    \
     X(RecDeviceOnly, "REC: DEVICE ONLY")                    \
     X(Recorder, "RECORDER")                                 \
@@ -200,6 +199,7 @@
     X(KitLanding, "KIT STILL LANDING")                      \
     X(SongHasKit, "THE SONG'S KIT: STOP")     \
     X(ToLane, "@ > LANE #")                                 \
+    X(NameNotKept, "@ NOT KEPT")                            \
     X(VoicesCut, "VOICES CUT TO #")                         \
     X(LaneNowSampler, "LANE # NOW SAMPLER")                 \
     X(LaneNowSynth, "LANE # NOW SYNTH")                     \
@@ -254,7 +254,6 @@
     X(FreeLaneNoRange, "PITCH FREE: NO RANGE")              \
     X(WorldLanesOnly, "FOR WORLD LANES")                    \
     X(OwnStepsOnly, "FOR A LANE'S STEPS")                   \
-    X(StepUnheard, "UNHEARD: PLAYS @")                       \
     X(FreeLaneNoStray, "PITCH FREE: NO STRAY")              \
     X(NothingOnKnob, "NOTHING ON THIS KNOB")                \
     X(NothingToTurn, "NOTHING TO TURN")                     \
@@ -306,6 +305,8 @@
     X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING " CLEARS THEM") \
     X(PatternLocksFull, "NO ROOM FOR MORE LOCKS") \
     X(PrintWantsAPass, "PRINT KEEPS A WHOLE PASS: PLAY GROUND # ONCE") \
+    X(LaneIsMuted, "LANE # IS MUTED: LEFT M UNMUTES IT") \
+    X(NotOnSteps, "LANE # PLAYS @: " GLYPH_FORK ", SOURCE TO STEPS") \
     X(UndoAgainStops, "RIGHT S AGAIN STOPS AND UNDOES @") \
     X(RedoAgainStops, "RIGHT S AGAIN STOPS AND REDOES @") \
     X(NothingToUndo, "NOTHING TO UNDO") \
