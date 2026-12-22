@@ -351,6 +351,13 @@ target_compile_definitions(views_test PRIVATE DBOY_SCREENS_DOC="${CMAKE_CURRENT_
 target_compile_options(views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME views COMMAND views_test)
 
+# Every engine and World in the registries has all its parts, or a reasoned exception; a failure names the unit and the part.
+add_executable(units_test app/test_units.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(units_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(units_test)
+target_compile_options(units_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME units COMMAND units_test)
+
 # Every knob a player can reach (control clarity audit 2026-12-21): docs/CONTROLS.md is generated from the cells the screen draws and diffed here;
 # a knob with no label, or greyed without saying why, may only be one listed in app/golden/controls_blank.txt, which may only shrink.
 add_executable(controls_test app/test_controls.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
