@@ -362,7 +362,8 @@ void Instrument::syncParts() {
     const int goal = governor_.level() > level_ ? governor_.level() : level_;
     if (ladderMoved || goal != seenGoal_) {
         seenGoal_ = goal;
-        ladderMoved = true;   // (the lanes' voices go with them: cap_)
+        for (int i = 0; i < kSounds && !ladderMoved; ++i)   // (only a lane that has fewer: a pass over all of them costs a twentieth of a block)
+            if (cost::degraded(desc_[i], i, ladder_.steps, ladder_.count, goal).voices != cap_[i]) changed[i] = anyChanged = true;
         ActionMask am[kSounds];
         for (int i = 0; i < kSounds; ++i) am[i] = actionsAt(ladder_.steps, ladder_.count, goal, i);
         fx_.setDegrade(actionsAt(ladder_.steps, ladder_.count, goal, kSounds), am);
