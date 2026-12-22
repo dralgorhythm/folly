@@ -25,7 +25,7 @@ CALLS = [   # (who calls through a pointer, whom it can reach); demangled names,
     (r"^gfx::drawScreen\(", r"^gfx::page::draw\w+\(|^(worlds|views)::.*::(face|frame|scene|draw)\("),
     (r"^gfx::page::drawSound\(", r"^gfx::scenes::"),
     (r"^gfx::.*::play\(", ENGINE + r"(compile|start|render|tail)\("),
-    (r"^app::Ui::(turn|apply|key\w+|press\w*|tick|rowKey|loadNow)\(", r"^app::\w+Mode::(apply|key)\("),            # ModeController
+    (r"^app::Ui::(turn|apply|key\w+|pageKey|press\w*|tick|rowKey|loadNow)\(", r"^app::\w+Mode::(apply|key)\("),            # ModeController
     (r"^app::Ui::(bindings|describe|turn|apply|touched)\(", r"^app::\w+Mode::(bindings|describe|place|gap|bar)\("),
     (r"^app::\w+Mode::" + ACTS, r"^app::Ui::(setMode|goBack|selectLane|selectPattern|settle|ensurePage|pressKey|loadSlot|saveSlot|deleteSlot|exportSong|playHand|openSaveMode|browseReselect|refreshSlices)\("),   # app/Panel.h
     (r"^app::Panel::(?!say\()" + ACTS, r"^app::Ui::(settle|ensurePage|selectLane|refreshSlices)\("),

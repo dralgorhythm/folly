@@ -500,6 +500,18 @@ static void testSongKit() {
         r.to(20); r.stop();
         ok(same(*r.pj, *was), "TEMP held over the change leaves nothing on the player's sounds");
     }
+    {   // another song loaded while a slot's kit is on: UNDO brings the song back with the player's own sounds
+        KitRig r; *was = *r.pj;
+        r.play(0); r.to(17);
+        ok(r.tp.songKit.on == 2, "(the song's kit is on)");
+        r.key(Key::File);
+        for (int i = 0; i < 80 && r.ui->slot() != kDemoRow; ++i) r.ui->turn(4, r.ui->slot() < kDemoRow ? 1 : -1);
+        for (int i = 0; i < 2; ++i) { r.sv.now += 500; r.key(Key::Ok); }
+        r.go(200);
+        ok(!same(*r.pj, *was) && !r.tp.songKit.on, "(another song)");
+        for (int i = 0; i < 3 && strcmp(r.pj->name, was->name); ++i) r.undo();
+        ok(same(*r.pj, *was), "UNDO of a load under a slot's kit: the player's own sounds are back");
+    }
     {   // UNDO
         KitRig r; *was = *r.pj;
         r.turn(0, -50);
