@@ -168,7 +168,7 @@ bool levels(const Kit& k, const SampleLib& lib) {
         h.pitch = 0;   // Follow::Free: note 60, as preset_lab plays it
         StepCore& st = stepAt(pj.grounds[0], lane, 0);
         st.flags |= kStepOn;
-        st.vel = 127;
+        st.vel = 113;   // dsp::velGain is 1: the sound at its own level
         st.gate = 127;
         for (int i = 0; i < cap::kLanes; ++i) {
             pj.sounds[i].mute = i != lane;

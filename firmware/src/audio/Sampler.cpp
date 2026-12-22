@@ -5,6 +5,7 @@
 #include <math.h>
 
 #include "app/Looper.h"
+#include "engines/EngineDsp.h"
 
 namespace audio {
 
@@ -114,9 +115,9 @@ bool makeHit(const sounds::Pages* smp, const Lock* locks, int nLocks, int semis,
     h.decayTau = (float)(envMs(am[1]) / 1000.0 / 3.0 + 0.001);
     h.sustain = u01(am[2]);
     h.releaseTau = (float)(envMs(am[3]) / 1000.0 / 3.0 + 0.005);
-    // the level: velocity through VEL SENS, the sample's LEVEL, the AMP LEVEL (as the mockup's playSample)
+    // the level: the engines' velocity curve, more of it with VEL SENS, the sample's LEVEL, the AMP LEVEL (as the mockup's playSample)
     const float vs = u01(am[4]), v = vel / 127.0f;
-    h.level = v * (1.0f - vs * 0.6f + v * vs * 0.6f) * u01(sm[7]) * u01(am[5]) * 0.9f;
+    h.level = engines::dsp::velGain(vel) * (1.0f - vs * 0.6f + v * vs * 0.6f) * u01(sm[7]) * u01(am[5]) * 0.9f;
     h.pan = (am[6] - 64) / 64.0f;
     if (h.pan < -1) h.pan = -1;
     if (h.pan > 1) h.pan = 1;

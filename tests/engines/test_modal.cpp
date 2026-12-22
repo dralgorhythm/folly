@@ -92,7 +92,7 @@ static void testPreset(const Bound& b, bool update) {
     const std::vector<float> x = enginehost::hitOnce(modal::kDesc, v, ms(3000));
     const double tail = tailOf(v);
     int at = 0;
-    const double peak = dbfs(peakOf(x, &at)), cent = centroid(x, ms(200)), dec = decay60(x);
+    const double peak = lineDb(peakOf(x, &at)), cent = centroid(x, ms(200)), dec = decay60(x);
     const std::vector<double> pk = peaksHz(x, ms(500), 30, 20000, 1);
     std::printf("  %-8s peak %6.2f dBFS at %5.2f ms  centroid %6.0f Hz  strongest %6.0f Hz  decay %5.0f ms (descriptor %5.0f)\n", b.name, peak,
                 at * 1000.0 / kSr, cent, pk.empty() ? 0.0 : pk[0], dec * 1000, tail * 1000);
@@ -180,7 +180,7 @@ static void testRestrike() {
         const std::vector<float> roll = enginehost::play(L, hits, step * 17);
         CHECK(allClean(roll));
         CHECK_IN(peakOf(roll) / peakOf(one), 0.9, 2.0, "roll peak over a single hit's");
-        CHECK_IN(dbfs(peakOf(roll)), -120, -0.3, "roll peak dBFS (no clipping in a roll)");
+        CHECK_IN(lineDb(peakOf(roll)), -120, -0.3, "roll peak dBFS (no clipping in a roll)");
         // the body keeps ringing: just before the second hit, the roll equals the single hit
         CHECK(std::memcmp(roll.data(), one.data(), (size_t)step * sizeof(float)) == 0);
     }

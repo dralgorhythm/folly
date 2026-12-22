@@ -20,7 +20,7 @@
     {"id": 2, "key": "S02", "suit": "starter", "name": "Fault Line",
      "line": "The floor remembers every kick.",
      "plain": "Aftershock on A rolls after each kick. 128 BPM, straight.",
-     "brief": {"bpm": 128, "swing": "none", "world_a": "Aftershock", "world_b": null, "energy": "high", "poles": "Glitch + Haunt", "kit": 2, "key": "G", "scale": "MINOR", "progression": {"chords": ["i", "VI", "III", "VII"], "rate": 1}, "level": -5, "bars": 2, "a": {"preset": "Dropped ball", "mischief": 90, "hear": 1},
+     "brief": {"bpm": 128, "swing": "none", "world_a": "Aftershock", "world_b": null, "energy": "high", "poles": "Glitch + Haunt", "kit": 2, "key": "G", "scale": "MINOR", "progression": {"chords": ["i", "VI", "III", "VII"], "rate": 1}, "level": -8, "bars": 2, "a": {"preset": "Dropped ball", "mischief": 90, "hear": 1},
                "hand": ["D03", "D13", "M13", "D09", "M18"],
                "lanes": [
                  {"phrase": "FOUR FLOOR"},
@@ -76,7 +76,7 @@
     {"id": 6, "key": "S06", "suit": "starter", "name": "Night Map",
      "line": "Join the dots. Keep the time.",
      "plain": "Constellation on A plays bells and stabs. 84 BPM, swung.",
-     "brief": {"bpm": 84, "swing": "heavy", "world_a": "Constellation", "world_b": null, "energy": "low", "poles": "Haunt + Dust", "kit": 6, "key": "C", "scale": "MINOR", "progression": {"chords": ["i", "VI", "iv", "V*"], "rate": 1, "stack": 1, "spread": 1}, "level": 25, "bars": 2, "a": {"preset": "Zodiac"},
+     "brief": {"bpm": 84, "swing": "heavy", "world_a": "Constellation", "world_b": null, "energy": "low", "poles": "Haunt + Dust", "kit": 6, "key": "C", "scale": "MINOR", "progression": {"chords": ["i", "VI", "iv", "V*"], "rate": 1, "stack": 1, "spread": 1}, "level": 16, "bars": 2, "a": {"preset": "Zodiac"},
                "hand": ["D02", "D01", "D07", "M02"],
                "lanes": [
                  {"hits": "x.........x....."},
@@ -104,7 +104,7 @@
     {"id": 8, "key": "S08", "suit": "starter", "name": "Rush Hour",
      "line": "Everyone's late. Nobody stops.",
      "plain": "Traffic on A drives hats and claps. 132 BPM, straight.",
-     "brief": {"bpm": 132, "swing": "none", "world_a": "Traffic", "a": {"preset": "Rush Hour", "mischief": 40}, "world_b": null, "energy": "high", "poles": "Glitch + Haunt", "kit": 8, "key": "D#", "scale": "MINOR", "progression": {"chords": ["VI", "iv", "i", "v"], "rate": 1}, "level": -5, "bars": 2,
+     "brief": {"bpm": 132, "swing": "none", "world_a": "Traffic", "a": {"preset": "Rush Hour", "mischief": 40}, "world_b": null, "energy": "high", "poles": "Glitch + Haunt", "kit": 8, "key": "D#", "scale": "MINOR", "progression": {"chords": ["VI", "iv", "i", "v"], "rate": 1}, "level": -10, "bars": 2,
                "hand": ["D06", "D13", "M15", "D10", "M21"],
                "lanes": [
                  {"hits": "X.....x...X....."},
@@ -125,7 +125,7 @@
     {"id": 10, "key": "S10", "suit": "starter", "name": "Slow Burn",
      "line": "Low flame, long night.",
      "plain": "Fireflies on A, Sandpile on B, resting Energy low. 90 BPM.",
-     "brief": {"bpm": 90, "swing": "light", "world_a": "Fireflies", "world_b": "Sandpile", "energy": "low", "poles": "Dust + Haunt", "kit": 10, "key": "F#", "scale": "MINOR", "progression": {"chords": ["i", "VII"], "rate": 2, "stack": 1}, "level": 40, "bars": 2, "a": {"preset": "Scattered"}, "b": {"preset": "Drip"},
+     "brief": {"bpm": 90, "swing": "light", "world_a": "Fireflies", "world_b": "Sandpile", "energy": "low", "poles": "Dust + Haunt", "kit": 10, "key": "F#", "scale": "MINOR", "progression": {"chords": ["i", "VII"], "rate": 2, "stack": 1}, "level": 29, "bars": 2, "a": {"preset": "Scattered"}, "b": {"preset": "Drip"},
                "hand": ["M01", "D06", "D07", "M12", "M11"],
                "lanes": [
                  {"phrase": "ONE DROP"},
