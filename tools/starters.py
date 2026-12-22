@@ -201,8 +201,13 @@ def fx_sets(fx, fw):
     return out, errs
 
 
+PACKS = ("attic", "belfry", "arcade", "weather", "workbench")   # as PROJECTS shows them
+
+
 def starters(deck):
-    return [c for c in deck.get("cards", []) if c.get("suit") == "starter"]
+    """The Starter cards pack by pack (one with no pack last: check refuses it), in the deck's order within a pack."""
+    own = [c for c in deck.get("cards", []) if c.get("suit") == "starter"]
+    return sorted(own, key=lambda c: PACKS.index(c["pack"]) if c.get("pack") in PACKS else len(PACKS))
 
 
 def playable(deck):
@@ -307,6 +312,8 @@ def check(deck, kits, fw):
     for c in starters(deck):
         tag = "%s %s" % (c.get("key"), c.get("name"))
         b = c.get("brief") or {}
+        if c.get("pack") not in PACKS:
+            errs.append("%s: pack is one of %s" % (tag, ", ".join(PACKS)))
         if b.get("swing") not in SWING:
             errs.append("%s: swing is one of %s" % (tag, ", ".join(SWING)))
         if b.get("energy") not in REST:
@@ -496,7 +503,8 @@ def table(deck, kits, fw):
            "// fails when they drift). The Starters (app/Starters.h): the Ground each makes and the kit it deals.",
            "inline constexpr int8_t kStarterNotes[] = {%s};" % ", ".join(map(str, notes or [0])),
            "inline constexpr StarterLane kStarterLanes[] = {"] + ["    " + l for l in lanes] + ["};",
-           "inline constexpr StarterDef kStarters[] = {"] + defs + ["};"]
+           "inline constexpr StarterDef kStarters[] = {"] + defs + ["};",
+           "inline constexpr StarterPack kStarterPacks[] = {%s};" % ", ".join("{%s, %d}" % (cstr(p.upper()), sum(c["pack"] == p for c in starters(deck))) for p in PACKS)]
     return "\n".join(out) + "\n"
 
 
@@ -544,6 +552,7 @@ def self_test(deck, kits, fw):
     def sound(k, kid, i):
         return kit_by_id(k, kid)["sounds"][i]
     plants = {
+        "a Starter in no pack": lambda d, k: next(c for c in starters(d) if c["key"] == "S01").pop("pack"),
         "unknown preset": lambda d, k: sound(k, 1, 0).__setitem__("sound", "Drum/BOOM"),
         "unknown engine": lambda d, k: sound(k, 1, 0).__setitem__("sound", "Cathode/KICK"),
         "unknown param": lambda d, k: sound(k, 1, 0).__setitem__("set", {"SPARKLE": 1}),
