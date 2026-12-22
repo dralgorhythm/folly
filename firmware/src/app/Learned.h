@@ -80,6 +80,7 @@ DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, KnobSpot& s
     s = knobSpot(pj, k, g);
     if (!range.known) range = knobRange(k, engines::paramsOf);
     s.lo = range.lo, s.hi = range.hi, s.def = d;
+    if (r.kind == KnobRef::World && r.index < cap::kWorldKnobs) s.world = worlds::find(k.unit), s.knob = r.index;
     return s.at && range.known;
 }
 
@@ -102,6 +103,10 @@ DBOY_COLD inline KnobRef knobAt(Project& pj, int g, uint32_t off) {
 constexpr int kCcTop = 127, kCcMid = 64;   // count-ok: MIDI's
 inline int ccValue(const KnobSpot& s, int cc) {
     if (s.lo == -s.hi) return cc <= kCcMid ? s.lo * (kCcMid - cc) / kCcMid : s.hi * (cc - kCcMid) / (kCcTop - kCcMid);
+    if (s.world) {   // from setting to setting, as the hand (World.h KnobStop)
+        const uint8_t* knobs = (const uint8_t*)s.at - s.knob;
+        return worlds::valueAtStop(*s.world, knobs, s.knob, (worlds::lastStop(*s.world, knobs, s.knob) * cc + kCcTop / 2) / kCcTop);
+    }
     if (s.def && !travelsEvenly(*s.def)) return travelAt(*s.def, s.hi, (float)cc / (float)kCcTop);
     return s.lo + ((s.hi - s.lo) * cc + kCcTop / 2) / kCcTop;
 }

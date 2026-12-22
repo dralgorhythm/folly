@@ -13,5 +13,8 @@ const WorldDesc* at(int i);   // for listing and tests only; never stored
 int places();
 const WorldDesc* atPlace(int place);   // null for 0
 int placeOf(UnitId id);                // 0 for kNoUnit or an id this build lacks
-int presetOf(const WorldDesc& d, const uint8_t* knobs);   // the preset these knob values are, or -1
+int presetOf(const WorldDesc& d, const uint8_t* knobs);   // the preset these knob values play as, or -1
+KnobStop stopOf(const WorldDesc& d, const uint8_t* knobs, int knob);
+int lastStop(const WorldDesc& d, const uint8_t* knobs, int knob);   // the last KnobStop::at the knob has while the others stand so. 0: it has one setting
+uint8_t valueAtStop(const WorldDesc& d, const uint8_t* knobs, int knob, int at);   // the middle of the values that are stop `at` (clamped to those there are)
 }
