@@ -40,6 +40,7 @@
     X(StopToType, "STOP FIRST")                            \
     X(NoSlotYet, "ADD A SLOT FIRST")                        \
     X(GroundFrom, "G# FROM @")                              \
+    X(RoundDealt, "ROUND # DEALT")                          \
     X(Fill, "FILL TO THE BAR")                              \
     X(Drain, "DRAIN TO THE BAR")                            \
     X(LaneMuted, "LANE # MUTED")                            \
@@ -93,6 +94,7 @@
     X(NameWrittenNow, "@ WRITTEN NOW")                      \
     X(NameWrittenAtBar, "@ WRITTEN AT BAR")                 \
     X(Key, "KEY @")                                         \
+    X(ChordsFrom, "CHORDS FROM @")                          \
     /* copy, paste, clear, undo */                          \
     X(PatternCopied, "GROUND # COPIED")                      \
     X(LaneCopied, "LANE # COPIED")                          \

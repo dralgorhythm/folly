@@ -50,6 +50,8 @@ constexpr int16_t kDuck[kDemoLanes] = {0, 0, 0, 0, 0, 0, 700, 750, 0, 450};   //
 // bell and the tom share one long room.
 constexpr int16_t kPan[kDemoLanes] = {0, 0, 300, -450, 650, -400, 0, 0, 500, -150};
 constexpr int16_t kReverb[kDemoLanes] = {0, 160, 0, 120, 200, 300, 0, 220, 420, 520}, kDelay[kDemoLanes] = {0, 0, 0, 0, 250, 0, 0, 160, 260, 280};
+// COLOUR FILTER (per mille, 0 open): the closed hat thinned from below, the marimba and the bell a little darker, so the tune has the top
+constexpr int16_t kFilter[kDemoLanes] = {0, 0, 200, 0, 0, -250, 0, 0, -150, 0};
 constexpr int kClapLate = 5;        // ticks: the clap sits behind the beat
 
 // A rhythm as it reads, repeated over the lane: x a hit, X an accent, o a quiet one, . nothing.
@@ -248,6 +250,7 @@ bool makeDemo(Project& pj) {
         pj.sounds[l].colour[engines::colour::LEVEL] = kLevel[l];
         pj.sounds[l].colour[engines::colour::DUCK] = kDuck[l];
         pj.sounds[l].colour[engines::colour::PAN] = kPan[l];
+        pj.sounds[l].colour[engines::colour::FILTER] = kFilter[l];
         pj.sounds[l].colour[engines::colour::REVERB] = kReverb[l];
         pj.sounds[l].colour[engines::colour::DELAY] = kDelay[l];
     }
@@ -266,9 +269,10 @@ bool makeDemo(Project& pj) {
     for (Ground& g : pj.grounds) makeGround(g);
     for (int i = 0; i < kDemoGrounds; ++i) demoGround(pj.grounds[i], i);
     for (Ground& g : pj.grounds) g.lanes[D_KICK].energy = defaultResponse(Role::Kick);   // the kick holds the floor under FILL
-    // the hand (demo-plan 1a): a World Move (organic to locked), a Dare (awkward), a glitch Move, on the first three lane keys
-    constexpr uint16_t kHand[] = {cardId("M01"), cardId("D01"), cardId("M13")};   // Fireflies Wake, Nothing on the One, Chop It Up (at compile time: no keys in flash)
-    static_assert(kHand[0] && kHand[1] && kHand[2], "the demo's cards are in the deck");
+    // the hand (demo-plan 1a): a World Move (organic to locked), a Dare (awkward), a glitch Move and a throw, on the first four lane keys: together they
+    // reach all three places of the table
+    constexpr uint16_t kHand[] = {cardId("M01"), cardId("D01"), cardId("M13"), cardId("M02")};   // Fireflies Wake, Nothing on the One, Chop It Up, Throw It to the Hall (at compile time: no keys in flash)
+    static_assert(kHand[0] && kHand[1] && kHand[2] && kHand[3], "the demo's cards are in the deck");
     for (int i = 0; i < (int)(sizeof kHand / sizeof kHand[0]); ++i) pj.hand[i] = kHand[i];
     refreshIdle(pj);
     return found;
