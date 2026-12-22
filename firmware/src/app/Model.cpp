@@ -310,6 +310,27 @@ void makeProject(Project& pj, ParamsOf paramsOf) {
     for (LoopFit& f : pj.loops) f.sample = -1;
 }
 
+int tunedBy(UnitId engine, const int16_t* params, ParamsOf paramsOf) {
+    int n = 0;
+    const core::ParamDef* d = paramsOf ? paramsOf(engine, &n) : nullptr;
+    for (int i = 0; d && i < n && i < cap::kSoundParams; ++i) {
+        if (!strcmp(d[i].name, "TUNE")) return d[i].show == core::Display::Pitch ? (int)lroundf((float)(params[i] - kPlainTune) / (float)kTuneOctave) * 12 : 0;   // (GRAIN's signed one brings its sample to a C)
+    }
+    return 0;
+}
+
+int homeRoot(int role, UnitId engine, const int16_t* params, ParamsOf paramsOf) {
+    const RoleDesc& r = roleDesc((uint8_t)role);
+    return clampi(r.home - (r.autoFollow == Follow::Free ? 0 : tunedBy(engine, params, paramsOf)), lim::kRoot.lo, lim::kRoot.hi);   // (a drum's TUNE is its sound, not its octave)
+}
+
+int rootWith(const LaneHead& h, const Sound& was, const Sound& is, ParamsOf paramsOf) {
+    if (!isSoundRole(is.role)) return h.root;
+    const int home = homeRoot(is.role, is.engine, is.params, paramsOf);
+    if (is.role != was.role) return (Follow)h.pitch == Follow::Free ? h.root : home;
+    return clampi(h.root + home - homeRoot(is.role, was.engine, was.params, paramsOf), lim::kRoot.lo, lim::kRoot.hi);
+}
+
 void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf) {
     Sound& s = pj.sounds[lane];
     s.engine = engine;
