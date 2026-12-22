@@ -200,7 +200,7 @@ PM_MATCHED = 32   # PresetFile.h: DRIVE (COLOUR 3) and BITS (9) are today's; a f
 
 
 def decode_v2(b):
-    """A version 2 file (any engine): dict(id, name, engine, role, voices, v (its value count of int16), colour, sends, mask, amp, delay, reverb, chorus)."""
+    """A version 2 file (any engine): dict(id, name, engine, role, voices, v (its value count of int16), colour, sends, mask, amp, delay, reverb, chorus, place)."""
     if zlib.crc32(b[:BODY2 - 4]) & 0xFFFFFFFF != struct.unpack_from("<I", b, BODY2 - 4)[0]:
         raise PresetError("the checksum does not match")
     name = bytes(b[16:40]).rstrip(b"\0").decode("ascii", "replace")
@@ -208,7 +208,7 @@ def decode_v2(b):
     nv, nc = b[12], b[13]
     p = dict(version=2, id=struct.unpack_from("<H", b, 6)[0], name=name, engine=struct.unpack_from("<H", b, 8)[0], role=b[10], voices=b[11],
              colour=list(struct.unpack_from(f"<{nc}h", b, 76)), v=list(struct.unpack_from(f"<{nv}h", b, 108)), sends=list(b[40:43]), mask=b[43],
-             amp=list(b[44:52]), delay=list(b[52:60]), reverb=list(b[60:68]), chorus=list(b[68:76]))
+             amp=list(b[44:52]), delay=list(b[52:60]), reverb=list(b[60:68]), chorus=list(b[68:76]), place=list(b[14:16]))
     if not (ID_MIN <= p["id"] <= ID_MAX) or 900 <= p["id"] < FIRST_USER_ID:
         raise PresetError(f"id {p['id']} is not a card preset's (10..899, 1000..32000)")
     if p["engine"] not in ENGINES:
@@ -225,12 +225,13 @@ def decode_v2(b):
 
 def encode_v2(p):
     """A version 2 file from dict(id, name, engine, role, voices, v, colour, sends, mask) (app::encodePresetFile's layout) and, where the mask says so,
-    amp, delay, reverb, chorus (8 ints each). Mask bit PM_LEVEL 16: loading takes the preset's COLOUR LEVEL. "sample": the card sample a GRAIN preset plays, by its path under /Sample."""
+    amp, delay, reverb, chorus (8 ints each). Mask bit PM_LEVEL 16: loading takes the preset's COLOUR LEVEL. "sample": the card sample a GRAIN preset plays, by its path under /Sample. "place": how bright and how long it is (tools/sound_places.py; none: 0, 0)."""
     b = bytearray(BODY2)
     b[0:4] = b"DBPR"
     b[4] = 2
     struct.pack_into("<HH", b, 6, p["id"], p["engine"])
     b[10], b[11], b[12], b[13] = p["role"], p["voices"], len(p["v"]), len(p["colour"])
+    b[14:16] = bytes(p.get("place") or (0, 0))
     nb = p["name"].encode("ascii")
     b[16:16 + len(nb)] = nb
     b[40:43] = bytes(p["sends"])

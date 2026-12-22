@@ -122,12 +122,15 @@ static PresetInfo* gMem = nullptr;
 static void freshLibrary(int cap = kPresetCap) { presetsInit(gMem, cap); }
 
 static void testFormat() {
-    const PresetRecord base = makeRec(77, "Round Trip", 3, 4);
+    PresetRecord base = makeRec(77, "Round Trip", 3, 4);
+    base.place[0] = 200;
+    base.place[1] = 7;
     std::vector<uint8_t> good = bytesOf(base);
     PresetRecord got;
     ok(parseBytes(good, &got) == PresetParse::Ok && got.id == 77 && strcmp(got.name, "Round Trip") == 0 && got.engine == core::unit::Prism && got.role == role(3) &&
            got.voices == 4 && got.bank[0] == 255 && got.send[0] == 40 && got.mask == (PM_DELAY | PM_AMP) && memcmp(got.v, base.v, sizeof(got.v)) == 0 &&
-           memcmp(got.colour, base.colour, sizeof(got.colour)) == 0 && memcmp(got.delay, base.delay, kFxParams) == 0 && memcmp(got.amp, base.amp, kFxParams) == 0,
+           memcmp(got.colour, base.colour, sizeof(got.colour)) == 0 && memcmp(got.delay, base.delay, kFxParams) == 0 && memcmp(got.amp, base.amp, kFxParams) == 0 &&
+           got.place[0] == 200 && got.place[1] == 7,
        "a preset file reads back as it was written");
     ok(good[0] == 'D' && good[3] == 'R' && good[4] == 2 && good.size() == 256, "the file is 256 bytes starting DBPR, version 2");
 
@@ -235,11 +238,12 @@ static void testNames() {
     memset(&e, 0, sizeof(e));
     e.id = 500; e.engine = core::unit::Prism; e.role = (uint8_t)Role::Lead; e.voices = 3; e.bank[0] = 12; e.bank[1] = 255;
     strcpy(e.name, "Entry"); strcpy(e.file, "0500 Entry.PRS");
+    e.place[0] = 9; e.place[1] = 255;
     uint8_t buf[kPresetIndexEntry];
     encodePresetIndexEntry(e, buf);
     PresetInfo g;
     ok(decodePresetIndexEntry(buf, g) && g.id == 500 && g.engine == core::unit::Prism && g.role == (uint8_t)Role::Lead && strcmp(g.name, "Entry") == 0 &&
-           strcmp(g.file, "0500 Entry.PRS") == 0 && g.bank[0] == 12, "an index entry reads back");
+           strcmp(g.file, "0500 Entry.PRS") == 0 && g.bank[0] == 12 && g.place[0] == 9 && g.place[1] == 255, "an index entry reads back");
     buf[2] = (uint8_t)Role::Arp;
     ok(!decodePresetIndexEntry(buf, g), "an entry with a role no sound has is refused");
     encodePresetIndexEntry(e, buf);
@@ -538,12 +542,14 @@ static void testStale() {
     freshLibrary();
     presetsOpen(st);
     PresetRecord changed = makeRec(30, "New Name", 6, 1);
+    changed.place[0] = 50;
     changed.v[pr::BANK] = 12;   // (WAVETABLE on card bank 12: its BANK value, not the record's bank field)
     st.files[fname(30, "x")].data = bytesOf(changed);   // (same size, same date)
     freshLibrary();
     presetsOpen(st);
     ok(strcmp(presetName(30), "Old Name") == 0 && presetRole(30) == role(2) && presetVoices(30) == 3, "the list still shows the old description");
-    ok(presetLoad(30) && strcmp(presetName(30), "New Name") == 0 && presetRole(30) == role(6) && presetVoices(30) == 1, "loading takes the file's name, role and voices");
+    ok(presetLoad(30) && strcmp(presetName(30), "New Name") == 0 && presetRole(30) == role(6) && presetVoices(30) == 1 && presetBright(30) == 50,
+       "loading takes the file's name, role, voices and place");
     int b[2];
     presetBanks(30, b);
     ok(b[0] == -1 && b[1] == -1, "and no banks in the list (CATHODE's; a PRISM preset names its bank in BANK)");
@@ -558,6 +564,8 @@ static void testSave() {
     const int n0 = presetCount();
     ok(presetNextId() == 1000, "the first new id is 1000");
     PresetRecord rec = makeRec(0, "First Save", 4, 3);
+    rec.place[0] = 120;
+    rec.place[1] = 60;
     rec.v[pr::BANK] = 33;   // (card bank 33: in its BANK value)
     int id = -1;
     ok(presetSave(rec, -1, id) == PresetSave::Ok && id == 1000 && presetCount() == n0 + 1 && presetIdAt(presetCount() - 1) == 1000, "a new preset gets 1000 and goes last");
@@ -573,6 +581,7 @@ static void testSave() {
     freshLibrary();
     PresetOpen r = presetsOpen(st);
     ok(!r.rebuilt && r.count == 3 && st.fileReads == 0 && presetExists(1000), "the index already lists it");
+    ok(presetBright(1000) == 120 && presetLength(1000) == 60 && presetBright(555) == 0 && presetLength(-1) == 0, "with its place on the shelf; a number that is not there has none");
     // the saved file is a good preset file: it loads, and holds what was saved
     int16_t pg[cap::kSoundParams] = {}, col[cap::kColourParams] = {};
     ok(presetLoad(1000) && applyPresetSound(core::unit::Prism, pg, col, 1000) && pg[pr::BANK] == 33, "it loads, with its BANK");
@@ -688,7 +697,7 @@ static void testEngines() {
     for (int i = 0; i < n; ++i) {
         const int id = kPresetBuiltinFirst + i;
         const bool r = presetExists(id) && strcmp(presetName(id), rows[i].name) == 0 && presetEngine(id) == rows[i].engine && presetRole(id) == (int)rows[i].role &&
-                       presetReady(id) && presetLoad(id) && presetVoices(id) == 0;
+                       presetReady(id) && presetLoad(id) && presetVoices(id) == 0 && presetBright(id) > 0 && presetLength(id) > 0;
         if (!r && first.empty()) first = std::to_string(id) + " " + presetName(id);
         same = same && r;
     }
