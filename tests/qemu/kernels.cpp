@@ -314,10 +314,9 @@ EngineLane lane;
 int16_t grainAudio[1 << 16] __attribute__((section(".sdram")));
 void grainPrepare(bool shed) {
     using namespace engines::grain;
-    static app::SampleLib libHeld __attribute__((section(".sdram")));   // (not from the heap: what .sdram leaves of the emulated memory is spoken for)
     static app::SampleLib* lib = nullptr;
     if (!lib) {
-        lib = &libHeld;
+        lib = new app::SampleLib;
         uint32_t s = 1;
         for (int16_t& x : grainAudio) { s = s * 1664525u + 1013904223u; x = (int16_t)(s >> 16); }   // count-ok: a noise word's top half
         lib->items[0] = {};
