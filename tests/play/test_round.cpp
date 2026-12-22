@@ -83,7 +83,7 @@ struct Sink : app::NoteSink {   // hits, a chord's notes one, and none on a lane
     int32_t noteOn(const app::NoteStart& s, int) override { hits += pj.sounds[s.lane].engine != core::kNoUnit && last[s.lane] != (int64_t)s.tick; last[s.lane] = s.tick; return n++; }
     void noteOff(int, int32_t, int) override {}
 };
-struct Played { std::vector<int> bars, slot; uint32_t refused = 0; double seconds = 0; };
+struct Played { std::vector<int> bars, slot; int landed = 0; double seconds = 0; };
 Played play(Project& pj) {
     app::Transport tp;
     Sink sink(pj);
@@ -95,6 +95,7 @@ Played play(Project& pj) {
     tp.playGen = 1;
     Played r;
     int32_t bar = -1;
+    uint16_t down[app::kTableSlots] = {};
     uint64_t f = 0;
     for (; tp.playing && f < (uint64_t)kRate * 600; f += 32) {
         const int was = sink.hits;
@@ -102,8 +103,13 @@ Played play(Project& pj) {
         seq.process(32, (uint32_t)(f * 1000 / kRate));
         if (tp.gstep >= 0 && tp.gstep / cap::kStepsPerBar != bar) { bar = tp.gstep / cap::kStepsPerBar; r.bars.push_back(0); r.slot.push_back(f ? slot : 0); }
         if (!r.bars.empty()) r.bars.back() += sink.hits - was;
+        for (int c = 0; c < app::kTableSlots; ++c) {
+            const uint16_t id = tp.cards.idAt((app::CardSlot)c);
+            r.landed += id && id != down[c];
+            down[c] = id;
+        }
     }
-    r.refused = tp.cardRefusals;
+    seq.process(32, (uint32_t)(f * 1000 / kRate));   // (it leaves the project as it was in its first block stopped)
     r.seconds = (double)f / kRate;
     CHECK(tp.songEnds == 1, "the Round ends");
     return r;
@@ -151,8 +157,10 @@ int main(int argc, char** argv) {
             CHECK(app::dealRound(again, number) && !memcmp((const void*)&again, (const void*)&pj, sizeof pj), "%s %d: the same number, another song", n.name.c_str(), number);
             if (number > kPlayed && number != show) continue;
             const Played p = play(pj);
+            CHECK(!memcmp((const void*)&again, (const void*)&pj, sizeof pj), "%s %d: played, it left something changed", n.name.c_str(), number);
             ++songs;
-            CHECK(!p.refused, "%s %d: %u cards did nothing", n.name.c_str(), number, p.refused);
+            const int cards = (int)std::count_if(pj.rowEvents, pj.rowEvents + pj.nRowEvents, [](const app::RowEvent& e) { return e.what.kind == LandKind::CardLand; });
+            CHECK(p.landed == cards, "%s %d: %d of %d cards landed", n.name.c_str(), number, p.landed, cards);
             CHECK(p.seconds > 120 && p.seconds < 270, "%s %d: %.0f s", n.name.c_str(), number, p.seconds);
             // the arc, by slot: the last five are break, build, peak, peak, end
             std::vector<double> mean(pj.rowLen, 0);
