@@ -3,6 +3,7 @@
 
 #include "Global.h"
 #include "SGTL5000.h"
+#include "Settle.h"
 #include "i2c.h"
 #include "i2s.h"
 #include "main.h"
@@ -24,12 +25,9 @@ class Dac {
     void writeRegisterMask(uint16_t reg_, uint16_t mask, uint16_t shift_, uint16_t input_);
     HAL_StatusTypeDef i2cWaitReady(uint32_t timeout_);
 
-    /* Line-In Non-Blocking Enable State Machine ----------------- */
-
-    enum class LineInEnableStage : uint8_t { IDLE, WAIT_VAG, WAIT_ADC, WAIT_DIG, RAMP };
-    LineInEnableStage lineInStage  = LineInEnableStage::IDLE;
-    uint32_t          lineInTick   = 0;
-    uint8_t           lineInRampVol = 0;
+    codec::Settle settle_;   // used with DBOY_CODEC_SETTLE
+    uint8_t lineInGain_ = 0;
+    void openLineIn();
 
    public:
     /* Lifecycle ------------------------------------------------- */
@@ -47,6 +45,10 @@ class Dac {
     void enableLineIn();
     void setLineInGain(uint8_t gain);   // 0..15, 1.5 dB each
     void disableLineIn();
+#if DBOY_CODEC_SETTLE
+    void tick(uint32_t ms);   // every pass of the main loop: the outputs' unmute and the line input's steps, when their time has come
+    void finishLineIn();      // waits for what is left: a take must not start on an input that still settles
+#endif
 
     /* Post Processor / Effects ---------------------------------- */
 

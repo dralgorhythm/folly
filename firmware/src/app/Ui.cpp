@@ -601,6 +601,7 @@ void Ui::selectPattern(int p) {
         else say(Toast::PatternNext, p + 1, tp_.pat + 1);
 
     } else {
+        if (p == tp_.pat) say(Toast::StayingOn, p + 1);   // (the first, and the last)
         tp_.pat = (uint8_t)p;
         tp_.nextPat = -1;
         tp_.pstep = 0;
@@ -1075,7 +1076,7 @@ void Ui::pasteKey() {
     if (ps.shift) {   // SHIFT + P: the whole pattern (also into another project)
         if (!clip_.hasPattern()) { say(Toast::NoPatternCopied); return; }
         const int i = tp_.pat;
-        lab.add("PASTE ON P").num(i + 1);
+        lab.add("PASTE ON GROUND ").num(i + 1);
         undo_.name(lab.c_str());
         {
             const AudioHold hold(engine_);   // the sequencer reads the steps and their locks: it sees all of the Ground, or none
@@ -1151,7 +1152,7 @@ void Ui::emptyPattern() {
         return;
     }
     Str<40> lab;
-    lab.add("P").num(tp_.pat + 1).add(" EMPTIED");
+    lab.add("GROUND ").num(tp_.pat + 1).add(" EMPTIED");
     undo_.name(lab.c_str());   // (the press that began the hold is the same gesture: one undo brings back what was there before it)
     {
         const AudioHold hold(engine_);   // (its locks go: the pool shifts under the sequencer)

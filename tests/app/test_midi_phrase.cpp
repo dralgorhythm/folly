@@ -18,6 +18,7 @@ namespace {
 constexpr int kDiv = 96;            // ticks a quarter: 24 a sixteenth, as the instrument's step
 constexpr int kStep = kDiv / 4;
 Phrase out[kMidiPhrasesMax];
+PhraseChords chords;
 
 int read(const std::vector<uint8_t>& f, Role kind, int key = 0, int scale = 2, const char* name = "groove") {
     MidiPhraseOpts o;
@@ -26,11 +27,47 @@ int read(const std::vector<uint8_t>& f, Role kind, int key = 0, int scale = 2, c
     o.scale = scale;
     o.id = 1000;
     o.name = name;
-    return midiPhrases(f.data(), f.size(), o, out);
+    return midiPhrases(f.data(), f.size(), o, out, &chords);
+}
+// `sixteenths` long chords one after another, from the start
+std::vector<smf::Note> stack(const std::vector<std::vector<int>>& cs, int sixteenths) {
+    std::vector<smf::Note> n;
+    for (size_t i = 0; i < cs.size(); ++i)
+        for (int p : cs[i]) n.push_back({(uint32_t)(i * sixteenths * kStep), (uint32_t)(sixteenths * kStep), (uint8_t)p, 90, 0});
+    return n;
+}
+bool prog(int rate, std::initializer_list<int> degrees, int borrowed = -1) {
+    if (chords.rate != rate || chords.length != (int)degrees.size()) return false;
+    int i = 0;
+    for (int d : degrees) { if (chords.slots[i].degree != d || (chords.slots[i].flags != 0) != (i == borrowed)) return false; ++i; }
+    return true;
+}
+
+void testChords() {
+    const std::vector<int> Am = {57, 60, 64}, D = {54, 57, 62}, F = {53, 57, 60}, G = {55, 59, 62}, G7 = {55, 59, 62, 65};
+    // the demo's own, D inverted: I IV(borrowed) VI VII, a bar each; the phrase is its rhythm, every hit the chord
+    CHECK(read(smf::file(kDiv, {stack({Am, D, F, G}, 16)}), Role::None, 9, 2) == 1 && prog(1, {0, 3, 5, 6}, 1));
+    CHECK(out[0].kind == (uint8_t)Role::Chord && out[0].len == 64 && stepOn(out[0].steps[16]) && !out[0].steps[16].note && !stepOn(out[0].steps[17]));
+    CHECK(read(smf::file(kDiv, {stack({Am, F, G7, Am}, 32)}), Role::None, 9, 2) == 1 && prog(2, {0, 5, 6, 0}));   // eight bars, two a chord
+    CHECK(read(smf::file(kDiv, {stack({Am, F, Am, F, Am, F, Am, F}, 16)}), Role::None, 9, 2) == 1 && prog(1, {0, 5}));   // the loop, once
+    CHECK(read(smf::file(kDiv, {stack({Am, Am, Am, F}, 16)}), Role::None, 9, 2) == 1 && prog(1, {0, 0, 0, 5}));
+    CHECK(read(smf::file(kDiv, {stack({Am, Am, Am, Am}, 16)}), Role::None, 9, 2) == 1 && prog(1, {0}));
+    CHECK(read(smf::file(kDiv, {stack({Am, F, G, G}, 8)}), Role::None, 9, 2) == 1 && prog(1, {0, 6}));   // two in a bar: the first
+    CHECK(read(smf::file(kDiv, {stack({{}, Am, {}, F}, 16)}), Role::None, 9, 2) == 1 && prog(1, {0, 0, 0, 5}));   // a rest keeps the chord before it, the first bar the one after
+    CHECK(read(smf::file(kDiv, {stack({Am, F, Am, G, Am, F, G, G7, F, F}, 16)}), Role::None, 9, 2) == 1 && prog(1, {0, 5, 0, 6, 0, 5, 6, 6}));   // ten bars: the first eight
+    // an arpeggio is a chord part when its folder says so; in no folder it is a lead, and has no chords
+    std::vector<smf::Note> arp;
+    for (int i = 0; i < 32; ++i) arp.push_back({(uint32_t)(i * 2 * kStep), (uint32_t)kStep * 2, (uint8_t)(i < 8 || (i >= 16 && i < 24) ? Am[i % 3] : F[i % 3]), 90, 0});
+    CHECK(read(smf::file(kDiv, {arp}), Role::Chord, 9, 2) == 1 && prog(1, {0, 5}) && out[0].kind == (uint8_t)Role::Chord);
+    CHECK(read(smf::file(kDiv, {arp}), Role::None, 9, 2) == 1 && !chords.length && out[0].kind == (uint8_t)Role::Lead);
+    CHECK(read(smf::file(kDiv, {stack({Am, F}, 16)}), Role::Bass, 9, 2) == 1 && !chords.length);   // a BASS folder: the lowest notes, as before
+    CHECK(read(smf::file(kDiv, {stack({{60, 61, 62}}, 16)}), Role::None, 9, 2) == 1 && !chords.length && out[0].kind == (uint8_t)Role::Lead);   // a cluster is no chord
+    CHECK(read(smf::file(kDiv, {{{0, kStep, 36, 100, 9}, {0, kStep, 42, 100, 9}, {0, kStep, 38, 100, 9}}}), Role::None, 9, 2) == 3 && !chords.length);   // drums
 }
 }  // namespace
 
 int main() {
+    testChords();
     // a lead in A minor: A4 C5 E5 G5 on the quarters, the third a tick late, the last held a whole beat; a lower note under the first
     const int A = 69;
     std::vector<smf::Note> lead = {{0, kStep, A, 100, 0}, {0, kStep, A - 12, 60, 0}, {(uint32_t)kStep * 4, kStep * 2, A + 3, 90, 0},
