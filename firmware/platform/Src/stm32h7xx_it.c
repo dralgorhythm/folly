@@ -106,6 +106,7 @@ void NMI_Handler(void)
   /* USER CODE END NonMaskableInt_IRQn 1 */
 }
 
+#if !DBOY_CRASH_GUARD   /* FIREFORK (dboy): board/CrashGuard.cpp has these */
 /**
   * @brief This function handles Hard fault interrupt.
   */
@@ -166,6 +167,8 @@ void UsageFault_Handler(void)
   }
 }
 
+#endif
+
 /**
   * @brief This function handles System service call via SWI instruction.
   */
@@ -205,6 +208,7 @@ void PendSV_Handler(void)
   /* USER CODE END PendSV_IRQn 1 */
 }
 
+#if !DBOY_CRASH_GUARD
 /**
   * @brief This function handles System tick timer.
   */
@@ -218,6 +222,8 @@ void SysTick_Handler(void)
 
   /* USER CODE END SysTick_IRQn 1 */
 }
+
+#endif
 
 /******************************************************************************/
 /* STM32H7xx Peripheral Interrupt Handlers                                    */

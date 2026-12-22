@@ -418,7 +418,7 @@ The demo comes with a hand of cards. The page that will let you deal your own, {
 
 {{knobs:PROJECTS}}
 
-- {{key:OK}} loads the tape. {{key:UNDO}} brings back the song you were on, with every change you had made.
+- {{key:OK}} loads the tape. {{key:UNDO}} brings back the song you were on, with every change you had made. While a song has unsaved changes, a small red dot sits beside the page name on every page, and its tape here says NOT SAVED.
 - {{key:SHIFT}} with {{key:OK}} saves. If another song is there, it asks first.
 - {{key:CLEAR}}, twice, deletes one of your songs from the card.
 
