@@ -5,10 +5,11 @@
   prism_presets.py --check    fail when content/prism/ is not what the table makes (tools/check_all.sh)
 
 The sound brief is the palette in instrument-design.md 16.11 (Dust / Haunt / Glitch): PRISM takes the Glitch basses, supersaws and stabs, the Haunt
-leads, pads and breath, and the whimsy (CHIP, toy additive). Ids 800-847. Values are PRISM's own units (engines/Prism.h), by ParamDef index; a
-value the firmware finds out of range is brought into it on load. Sends are DELAY, REVERB, CHORUS (COLOUR takes DELAY and REVERB from them).
+leads, pads and breath, and the whimsy (CHIP, toy additive). Ids 800-899, in the order of the tables: only append. Values are PRISM's own units (engines/Prism.h), by ParamDef index; a
+value the firmware finds out of range is brought into it on load. A row of LATER names the knobs it sets (the rest rest at their defaults, read from
+engines/Prism.cpp), so it reaches the second filter, the grit and the rest that PRESETS' 24 columns stop short of. Sends are DELAY, REVERB, CHORUS (COLOUR takes DELAY and REVERB from them).
 """
-import os, sys
+import os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prs  # noqa: E402
@@ -70,13 +71,55 @@ PRESETS = [
     ("Digital Shard",   CHORD, 4, (35, 25, 0), (WAVETABLE, 850, 300,  700,   0,   0, 600,   0,  800, 300, LP,     300,  150, 400, 200, 200,    0,  300,    0,  120,  500,   0, PITCH,  SINE)),
 ]
 
+# name, role, voices, sends, {knob: value, a list's by its word}: what the pages past the first ones do, one thing each
+LATER = [
+    ("Two Throats",      LEAD,  1, (25, 35, 0),  {"MODEL": "VA", "SHAPE": 333, "TIMBRE": 250, "TUNE": 600, "CUTOFF": 380, "RESO": 750, "FTYPE": "BP", "F ENV": 0, "SUSTAIN": 800, "ATTACK": 30,
+                                                  "F2 TYPE": "BP", "F2 CUT": 230, "F2 RESO": 750, "F2 ROUTE": "PARALLEL", "F2 BAL": 350, "LFO RATE": 60, "LFO DEPTH": 350, "LFO DEST": "CUTOFF"}),
+    ("Closing Door",     PAD,   3, (0, 55, 20),  {"MODEL": "SUPERSAW", "SHAPE": 400, "TIMBRE": 600, "TUNE": 600, "CUTOFF": 780, "RESO": 100, "F ENV": 0, "ATTACK": 60, "DECAY": 4000, "SUSTAIN": 800, "RELEASE": 1200,
+                                                  "F DECAY": 2600, "F2 TYPE": "HP", "F2 CUT": -700, "F2 RESO": 350, "F2 ENV": 550}),
+    ("Deep Well",        BASS,  1, (0, 0, 0),    {"MODEL": "VA", "SHAPE": 333, "TIMBRE": 120, "TUNE": 360, "SUB": 400, "CUTOFF": 430, "RESO": 250, "F ENV": 250, "F DECAY": 300, "SUSTAIN": 600,
+                                                  "F2 TYPE": "LP24", "F2 CUT": 60, "F2 RESO": 300, "F2 KEYT": 700, "DRIVE": 250}),
+    ("Robot Thinking",   CHORD, 3, (30, 20, 0),  {"MODEL": "PWM", "SHAPE": 300, "TUNE": 600, "CUTOFF": 560, "RESO": 650, "F ENV": 0, "SUSTAIN": 850, "RELEASE": 150,
+                                                  "LFO RATE": 800, "LFO DEPTH": 550, "LFO DEST": "CUTOFF", "LFO SHAPE": "HOLD"}),
+    ("Warped Record",    CHORD, 3, (0, 35, 0),   {"MODEL": "PD", "SHAPE": 250, "TIMBRE": 350, "TUNE": 600, "CUTOFF": 620, "RESO": 100, "F ENV": 250, "F DECAY": 500, "DECAY": 1800, "SUSTAIN": 250, "RELEASE": 400,
+                                                  "WOW": 650, "DRIFT": 350, "BITS": 12, "RATE": 220, "COMPAND": 300}),
+    ("Phone Call",       LEAD,  1, (20, 15, 0),  {"MODEL": "FORMANT", "SHAPE": 200, "TIMBRE": 500, "TUNE": 720, "CUTOFF": 900, "F ENV": 0, "SUSTAIN": 800, "ATTACK": 15, "BITS": 6, "RATE": 80, "COMPAND": 900,
+                                                  "LOW CUT": 350, "LFO RATE": 35, "LFO DEPTH": 500, "LFO DEST": "TIMBRE"}),
+    ("Broken Bell Tower", LEAD, 1, (20, 50, 0),  {"MODEL": "VA", "SHAPE": 0, "TIMBRE": 0, "TUNE": 720, "CUTOFF": 850, "F ENV": 0, "RING": 1000, "O2 LEVEL": 700, "O2 TUNE": 67, "O2 SHAPE": 0, "DECAY": 2200, "SUSTAIN": 0, "RELEASE": 1200}),
+    ("Rubber Acid",      BASS,  1, (25, 0, 0),   {"MODEL": "VA", "SHAPE": 333, "TIMBRE": 0, "TUNE": 360, "CUTOFF": 330, "RESO": 850, "FTYPE": "ACID", "F ENV": 600, "F DECAY": 180, "VEL CUT": 700, "DRIVE": 350, "GAIN": 60,
+                                                  "DECAY": 300, "SUSTAIN": 300, "RELEASE": 60}),
+    ("Skipping Loop",    CHORD, 3, (15, 25, 0),  {"MODEL": "WAVETABLE", "SHAPE": 350, "TIMBRE": 450, "TUNE": 600, "CUTOFF": 760, "F ENV": 200, "F DECAY": 300, "DECAY": 900, "SUSTAIN": 400, "RELEASE": 200,
+                                                  "LOOP ERR": 700, "BITS": 8, "RATE": 160, "GRIT MIX": 800}),
+    ("Folding Paper",    LEAD,  1, (30, 35, 0),  {"MODEL": "FOLD", "SHAPE": 250, "TIMBRE": 80, "TUNE": 600, "CUTOFF": 820, "F ENV": 0, "F DECAY": 350, "ENV TIMB": 800, "VEL TIMB": 400, "DECAY": 700, "SUSTAIN": 500}),
+    ("Wide Load",        CHORD, 2, (20, 30, 0),  {"MODEL": "SUPERSAW", "SHAPE": 700, "TIMBRE": 800, "TUNE": 600, "CUTOFF": 700, "RESO": 200, "F ENV": 350, "F DECAY": 220, "DECAY": 380, "SUSTAIN": 200, "RELEASE": 160,
+                                                  "STACK": 4, "CLIP": 350, "SUB": 250, "SUB OCT": -1}),
+]
+
+
+def knobs():
+    """[(name, default, {word: value})] of PRISM's knobs, from the firmware's own table (a default given by name is its list's first word)."""
+    text = open(os.path.join(ROOT, "firmware/src/engines/Prism.cpp"), encoding="utf-8").read()
+    lists = {n: re.findall(r'"([^"]+)"', body) for n, body in re.findall(r"const char\* const (k\w+)\[\w*\] = \{([^}]*)\}", text)}
+    table = text[text.index("constexpr ParamDef kParamDefs"):]
+    return [(n, "0" if d.startswith("k") else d, {w: i for i, w in enumerate(lists.get(words, []))})
+            for n, d, words in re.findall(r'\{"([^"]+)", [^,]+, [^,]+, ([^,]+), Display::\w+, \w+, (\w+)\}', table[:table.index("\n};")])]
+
+
+def values(name, sets):
+    """A LATER row's values in Prism.h's order."""
+    table = knobs()
+    lost = set(sets) - {n for n, _, _ in table}
+    if lost:
+        raise prs.PresetError(f"{name}: PRISM has no {', '.join(sorted(lost))}")
+    return [words[sets[n]] if n in sets and words else sets[n] if n in sets else int(d) for n, d, words in table]
+
 
 def files():
     """{file name: bytes} the table makes."""
     out = {}
-    for k, (name, role, voices, sends, v) in enumerate(PRESETS):
-        if len(v) != 24:
-            raise prs.PresetError(f"{name}: 24 values, not {len(v)}")
+    if any(len(p[4]) != 24 for p in PRESETS):
+        raise prs.PresetError("a row of PRESETS has 24 values")
+    for k, (name, role, voices, sends, v) in enumerate(PRESETS + [(*p[:4], values(p[0], p[4])) for p in LATER]):
         z = [0] * 8
         p = dict(id=FIRST_ID + k, name=name, engine=ENGINE, role=role, voices=voices, v=list(v), colour=[], sends=list(sends), mask=0,
                  amp=z, delay=z, reverb=z, chorus=z)

@@ -16,6 +16,7 @@
 #include "engines/Registry.h"
 #include "worlds/Sandpile.h"
 #include "app/Deck.h"
+#include "app/Energy.h"
 
 namespace app {
 
@@ -200,6 +201,14 @@ void demoGround(Ground& g, int which) {
         for (int i = 0; i < kDemoSteps; ++i)
             if (duck >= 0 && stepOn(stepAt(g, D_KICK, i))) setLock(g, stepPos(D_KICK, i), (uint8_t)duck, 100);
     }
+    // ENERGY down at BREAK, or a drain (SHIFT + FILL): the floor and the stab step out, and only the kick on the Ground's own one stays. The
+    // break is stripped already.
+    if (which != G_BREAK)
+        for (const int lane : {(int)D_KICK, (int)D_CLAP, (int)D_STAB})
+            for (int i = lane == D_KICK ? 1 : 0; i < kDemoSteps; ++i) {
+                StepCore& st = stepAt(g, lane, i);
+                if (stepOn(st)) st.energy = packEnergy(EN_GROUND, energyHi(st), ratchet(st));
+            }
 }
 }  // namespace
 
@@ -244,7 +253,6 @@ bool makeDemo(Project& pj) {
             {prism::RELEASE, 700}, {prism::LFO_RATE, 560}, {prism::LFO_DEPTH, 80}, {prism::TUNE, 600}};
         for (const auto& k : kOndes) s.params[k.key] = k.v;
         s.preset = -1;
-        s.role = (uint8_t)Role::Lead;
     }
     for (const int l : {(int)D_KICK, (int)D_CLAP, (int)D_HAT, (int)D_RIDE, (int)D_TOM, (int)D_BELL, (int)D_TUNE}) {
         pj.sounds[l].midiCh = midiCh[l];
@@ -255,8 +263,10 @@ bool makeDemo(Project& pj) {
     for (int l = 0; l < cap::kLanes; ++l) pj.sounds[l].mute = 0;
     for (const int l : {(int)D_RIDE, (int)D_PERC, (int)D_TOM, (int)D_BELL}) pj.sounds[l].mute = 1;   // the set brings them in (bars 9, 25)
     pj.sounds[D_STAB].voices = 3;   // chords
-    pj.sounds[D_BASS].role = (uint8_t)Role::Bass;   // (what the lane is called, and which lane a card for a bass or a chord finds)
-    pj.sounds[D_STAB].role = (uint8_t)Role::Chord;
+    // What a lane is called where its sound has no name, and which lanes a card for the drums, a bass or a chord finds. (TOM and BELL have none: a
+    // role would move their PITCH AUTO off the notes their worlds play.)
+    static constexpr Role kLaneRole[kDemoLanes] = {Role::Kick, Role::Snare, Role::Hat, Role::Ride, Role::Perc, Role::None, Role::Bass, Role::Chord, Role::None, Role::Lead};
+    for (int l = 0; l < kDemoLanes; ++l) pj.sounds[l].role = (uint8_t)kLaneRole[l];
     for (int l = 0; l < cap::kLanes; ++l) {
         pj.sounds[l].colour[engines::colour::LEVEL] = kLevel[l];
         pj.sounds[l].colour[engines::colour::LOUD] = kLoud[l];
@@ -284,8 +294,9 @@ bool makeDemo(Project& pj) {
     for (Ground& g : pj.grounds) g.lanes[D_KICK].energy = defaultResponse(Role::Kick);   // the kick holds the floor under FILL
     // the hand (demo-plan 1a): a World Move (organic to locked), a Dare (awkward), a glitch Move and a throw, on the first four lane keys: together they
     // reach all three places of the table
-    constexpr uint16_t kHand[] = {cardId("M01"), cardId("D01"), cardId("M13"), cardId("M02")};   // Fireflies Wake, Nothing on the One, Chop It Up, Throw It to the Hall (at compile time: no keys in flash)
-    static_assert(kHand[0] && kHand[1] && kHand[2] && kHand[3], "the demo's cards are in the deck");
+    constexpr uint16_t kHand[] = {cardId("M01"), cardId("D01"), cardId("M13"), cardId("M02"),   // Fireflies Wake, Nothing on the One, Chop It Up, Throw It to the Hall (at compile time: no keys in flash)
+                                         cardId("M30"), cardId("D07"), cardId("M20")};   // then for whoever plays on: Another Drummer, Deep Water, Drums Only
+    static_assert(kHand[0] && kHand[1] && kHand[2] && kHand[3] && kHand[4] && kHand[5] && kHand[6], "the demo's cards are in the deck");
     for (int i = 0; i < (int)(sizeof kHand / sizeof kHand[0]); ++i) pj.hand[i] = kHand[i];
     refreshIdle(pj);
     return found;

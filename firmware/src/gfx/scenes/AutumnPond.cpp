@@ -9,7 +9,8 @@
 //   VEL HARD  the second mallet is the same stroke played softly: the further off, the softer
 //   NOISE     the leaves the stroke throws up, and BURST how far they go
 //   BEND      the koi's leap, over the water or under it, and BEND TIME how far it carries
-// A hit brings the mallet down, throws the leaves, sends the koi over and lights the rings from the rock outwards, each until its own mode is over.
+// A hit brings the mallet down, stirs the leaves and lights the rings from the rock outwards, each until its own mode is over. The koi leaps with some
+// of them, and swims back under the water before it leaps again.
 // A knob's turn makes the body jump. The place is painted by tools/art/autumn_pond.py, its figures too.
 #include "engines/Modal.h"
 #include "gfx/WaveScratch.h"
@@ -25,7 +26,7 @@ namespace md = engines::modal;
 constexpr int kMiddle = 480, kRock = 345, kRingY = 352, kShore = 192, kFishX = 690, kFishY = 402;
 constexpr uint32_t kLit = 0xfff4dc, kWater = 0x20585c, kPale = 0x90b4a0;
 constexpr int kReeds = 6, kThrown = 14, kFallen = 40;
-constexpr float kLeapMs = 260.0f, kThrowMs = 600.0f, kRingMs = 45.0f;
+constexpr float kRingMs = 45.0f;
 
 // The first six modes of each material, in octaves over the lowest (the engine's ratios), and the last of them: STRETCH spreads all by one reach.
 struct Body { float octave[kReeds]; int n; };
@@ -67,19 +68,19 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const Backdrop& cast = *in.cast;
     const int16_t* v = in.v;
     const int material = v[md::MATERIAL] <= md::kBell ? v[md::MATERIAL] : 0;
-    const bool on = in.playing && in.ageMs < 60000u;
-    const float age = on ? (float)in.ageMs : 0.0f, decay = (float)v[md::DECAY], hard = (float)v[md::HARDNESS] * 0.001f, damp = (float)v[md::DAMP] * 0.001f, pos = (float)v[md::POSITION] * 0.001f;
+    const Moves& m = in.moves;
+    const float decay = (float)v[md::DECAY], hard = (float)v[md::HARDNESS] * 0.001f, damp = (float)v[md::DAMP] * 0.001f, pos = (float)v[md::POSITION] * 0.001f;
     const Turn turn{in.turnMs, in.turnWay};
     const uint32_t up = mix(lane, kLit, 130);
     // the rings, the lowest mode's at the rock
     const Body& b = kBodies[material];
     const float stretch = (float)v[md::STRETCH] * 0.001f, last = b.octave[b.n - 1], reach = 0.25f + 0.085f * root4(decay);
     for (int i = b.n - 1; i >= 0; --i) {
-        const float ms = decay * exp2f(-4.0f * damp * b.octave[i] * stretch), after = age - kRingMs * (float)i;
+        const float ms = decay * exp2f(-4.0f * damp * b.octave[i] * stretch);
         const float strong = root4(ms / decay) * (0.3f + 0.7f * fabsf(cosf(0.5f * kPi * pos * (float)i)));
-        const float left = on && after >= 0.0f ? floorf(5.0f * seenFall(after, ms) + 0.7f) * 0.2f : 0.0f;   // in fifths: a ring is sent again only at a step
-        ring(cv, kMiddle, 162.0f + 9.0f * (float)i + 290.0f * reach * b.octave[i] / last * stretch, i, i == 0 || left > 0.5f ? 2 * kPx : kPx, left > 0.0f ? mix(kLit, up, nearest(255.0f * left)) : up,
-             nearest(35.0f + 90.0f * strong + 130.0f * left));
+        const float left = floorf(8.0f * ringing(m, 220.0f, 160.0f + 0.16f * ms, kRingMs * (float)i) + 0.5f) * 0.125f;   // in eighths: a ring is sent again only at a step
+        ring(cv, kMiddle, 162.0f + 9.0f * (float)i + 290.0f * reach * b.octave[i] / last * stretch, i, i < 2 ? 2 * kPx : kPx, left > 0.0f ? mix(kLit, up, nearest(255.0f * left)) : up,
+             nearest(35.0f + 110.0f * strong + 80.0f * left));
     }
     // the leaves on the water, from the banks in
     for (int i = 0; i < kFallen; ++i) {
@@ -98,37 +99,38 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         auto yAt = [&](float u) { return kFishY - nearest(high * 4.0f * u * (1.0f - u)); };
         constexpr int kDots = 12;
         for (int i = 0; i <= kDots; ++i) cv.fill(kFishX + wide * i / kDots, yAt((float)i / (float)kDots) + 12, 2 * kPx, 2 * kPx, i & 1 ? kPale : kLit, high < 0.0f ? 110 : 200);
-        if (v[md::BEND] && !on) for (int s = -1; s <= 1; ++s) cv.fill(kFishX + wide / 2 + s * 18, yAt(0.5f) - 30 + 6 * s * s, 6, 9, kLit);   // count-ok: the drops off its back
-        const float t = time > 300.0f ? time : 300.0f, u = on ? (age < t ? age / t : 1.0f) : 0.5f;
-        const int x = kFishX + nearest(u * (float)wide), y = yAt(u);
-        const bool under = high < 0.0f || (on && age >= t);
-        cv.figure(x - 46, y - (under ? 0 : 12), kKoi.w, kKoi.h, cast, kKoi.x, kKoi.y, lane, up, 0, under ? 120 : 255, 0, 0, 330);
-        if (on && age >= t && age < t + 200.0f) for (int s = -2; s <= 2; ++s) cv.fill(x + s * 15, kFishY - 24 + 6 * s * s, 6, 9, kLit);   // count-ok: its splash
+        const uint32_t leaps = time > 700.0f ? (uint32_t)time : 700u, over = m.slow.ms;
+        const bool air = over < leaps, home = over >= (uint32_t)Moves::kSlowMs;
+        const float u = air ? (float)over / (float)leaps : home ? 0.0f : 1.0f - strides((float)(over - leaps) / (float)(Moves::kSlowMs - leaps));
+        const int x = kFishX + nearest(u * (float)wide), y = air ? yAt(u) + 6 : kFishY + 6;
+        const float rises = high < 0.0f ? 0.0f : 3.0f * bout(over, 0, leaps), leaves = rises < 1.0f ? rises : 1.0f;   // how much of it is out of the water
+        cv.figure(x - 46, y - nearest(12.0f * leaves), kKoi.w, kKoi.h, cast, kKoi.x, kKoi.y, lane, up, air || home ? 0 : Canvas::kMirror, 120 + nearest(135.0f * leaves), 0, 0, 330);
+        if (const float fall = bout(over, leaps, leaps + 420); fall > 0.0f) for (int s = -2; s <= 2; ++s) cv.fill(kFishX + wide + s * 15, kFishY - nearest(fall * (float)(30 - 6 * s * s)), 6, 9, kLit);   // count-ok: its splash
         cv.fill(kFishX - 12, kFishY + 18, 24, kPx, kPale, 170);
         cv.fill(kFishX + wide - 15, kFishY + 18, 30, kPx, kPale, 170);
     }
     // the body, and where it is struck
     const Figure& f = kFigures[material];
-    const int size = 268 - v[md::TUNE] * 140 / 1350 + nearest(26.0f * turn.spring() - (on ? 14.0f * struckFor(age * 2.0f) : 0.0f));
+    const int size = 268 - v[md::TUNE] * 140 / 1350 + nearest(26.0f * turn.spring() - 14.0f * ringing(m, 45.0f, 70.0f));
     const int wide = (f.w * size >> 8) * kPx, tall = (f.h * size >> 8) * kPx, top = kRock - tall;
     cv.fill(kMiddle - wide / 2, kRock - kPx, wide, 2 * kPx, 0x2c2028, 120);
     cv.figure(kMiddle - wide / 2, top, f.w, f.h, cast, f.x, f.y, lane, up, 0, 255, 0, 0, size);
     const int sx = kMiddle + nearest(0.44f * pos * (float)wide), sy = top + (kSkinRow[material] * size >> 8) * kPx + (material == md::kBell ? nearest(pos * pos * 0.55f * (float)tall) : 0);
-    if (const float r = on ? struckFor(age) : 0.0f; r > 0.0f) round(cv, sx, sy, 15.0f + 45.0f * r, 4.0f + 7.0f * r, kLit);
+    if (const float r = ringing(m, 100.0f, 130.0f); r > 0.05f) round(cv, sx, sy, 15.0f + 45.0f * r, 4.0f + 7.0f * r, kLit);
     // the leaves over the stroke
     if (v[md::NOISE] > 0) {
-        const float t = on && age < kThrowMs ? 1.0f - (1.0f - age / kThrowMs) * (1.0f - age / kThrowMs) : 1.0f;
+        const float t = 0.86f + 0.24f * ringing(m, 160.0f, 500.0f);
         const float far = 60.0f + 105.0f * root4((float)v[md::BURST] * 0.002f), spin = (float)v[md::BURST] * 0.003f;
         for (int i = 0; i < kThrown; ++i) {
             const int grown = (v[md::NOISE] / 8 + i) / kThrown;   // each click grows one of them
             if (grown == 0) continue;
-            const float a = kPi * ((float)i + 0.5f) / (float)kThrown + 0.25f * sinf(spin + (float)i), d = far * t * (0.65f + 0.35f * (float)(i % 3) * 0.5f);
+            const float a = kPi * ((float)i + 0.5f) / (float)kThrown + 0.25f * sinf(spin + (float)i) + 0.05f * swaying(m.runMs, 3300, (float)i), d = far * t * (0.65f + 0.35f * (float)(i % 3) * 0.5f);
             const Figure& l = kLeaf[i & 1];
             cv.figure(sx - 9 + nearest(1.5f * d * cosf(a)), sy - 12 - nearest(d * sinf(a)), l.w, l.h, cast, l.x, l.y, lane, up, i & 2 ? Canvas::kMirror : 0, 255, 0, 0, 52 * (grown + 1));
         }
     }
     // the mallets: the second one waits, the first has just struck and goes back up
-    const float back = on && age < kLeapMs ? sinf(0.5f * kPi * age / kLeapMs) : 1.0f;
+    const float back = 1.0f - ringing(m, 80.0f, 260.0f);
     const float soft = hard * (1.0f - 0.8f * (float)v[md::VEL_HARD] * 0.001f);
     mallet(cv, cast, sx + 48 + v[md::VEL_HARD] * 150 / 1000 + v[md::POSITION] * 100 / 1000, sy - 72, soft, 120);
     mallet(cv, cast, sx, sy - nearest(36.0f - 21.0f * hard) - nearest(back * 48.0f), hard, 255);

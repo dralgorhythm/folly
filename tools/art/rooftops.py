@@ -3,7 +3,7 @@
 The left post, the line's height and the parapet the right post slides along sit where gfx/scenes/Rooftops.cpp draws (kPost, kLineY, kWall), in art
 px (screen / 3). The sky between them stays calm: the line, the birds and the washing are drawn there."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from cast import *
+from cast import *; import pets
 SKY0, SKY1, SKY2, SKY3, SKY4, CLOUD, FAR, FAR2, WALL0, WALL1, WALL2, TILE0, TILE1, WIN, POST0, POST1 = range(16)
 PAL = [0x1c1630, 0x2c2044, 0x4a2c58, 0x7a4066, 0xb46066, 0xd88a72, 0x3e2850, 0x54345c, 0x140f1e, 0x2a1e30, 0x46303e, 0x5e3440, 0x8a4a48, 0xf4c46a, 0x5a4030, 0xa07a50]
 POST, WALLY = 36, 131
@@ -43,9 +43,9 @@ def paint():
     p.rect(POST - 2, 62, POST + 2, WALLY, POST0); p.rect(POST - 2, 62, POST - 1, WALLY, POST1)
     p.rect(POST - 7, 65, POST + 7, 67, POST0); p.rect(POST - 7, 65, POST + 7, 66, POST1); p.rect(POST - 5, WALLY - 3, POST + 5, WALLY, POST0)
     p.clean(1, keep=(CLOUD, WIN, FAR, FAR2, POST1)); return p
-CREAM, CREAM1, CREAM2, BEAK, EYE, INK, PEG, BLUE, BLUE1, RED, RED1 = range(4, 15)
+CREAM, CREAM1, CREAM2, BEAK, EYE, INK, PEG, BLUE, BLUE1, RED, RED1, GINGER = range(4, 16)
 def cast():
-    p = Sheet([0xf4e8d0, 0xd0bca0, 0xa08c80, 0xf0a83c, 0x140e1c, 0x181224, 0xc08850, 0x6c8cb0, 0x48648c, 0xc8584c, 0x943c40])
+    p = Sheet([0xf4e8d0, 0xd0bca0, 0xa08c80, 0xf0a83c, 0x140e1c, 0x181224, 0xb97a42, 0x6c8cb0, 0x48648c, 0xc8584c, 0x943c40, 0xe0a868])
     # the bird, looking left: perched, wings up, wings down. Its feet at the bottom middle of a 36 by 30 window
     def body(x, y):
         p.m(p.poly([(x + 8, y - 2), (x + 17, y + 3), (x + 16, y + 6), (x + 7, y + 4)]), SHADE)
@@ -78,7 +78,13 @@ def cast():
     m = p.poly([(156, 62), (170, 62), (170, 78), (180, 104), (146, 104), (156, 78)]); cloth(m, RED, RED1, CREAM); p.m(m & (p.yy > 76) & (p.yy < 80), CREAM)   # a dress
     for q, r in ((156, 88), (166, 86), (162, 96), (172, 97), (153, 99)): p.rect(q, r, q + 2, r + 2, CREAM)
     pegs(157, 167)
-    p.text(200, 60, ["....c....c.....", "....cc..cc.....", "....cccccc.....", "....eccecc.....", "....cccccc.....", ".....cccc......", "....ccccc......", "...ccccccc.....", "...cccccccc....", "...cccccccc....", "...cccccccc....", "...cc.ccccc..cc", "...cc.ccccccccc"], {'c': INK, 'e': BEAK})
+    C = dict(ink=INK, white=CREAM, grey=CREAM1, eye=BLUE, nose=RED, pupil=EYE, fur=GINGER, glow2=CREAM1, rust=PEG, cream=CREAM); out = {}
+    for k, pose in enumerate((pets.milo_sit(left=True), pets.milo_sit(1, left=True), pets.milo_sit(1, 1, left=True))): out[f'kMilo{k}'] = pets.stamp(p, pose, 190 + 32 * k, 58, C)
+    out['kTiny'] = pets.stamp(p, pets.tiny_loaf(), 286, 62, C)
+    # an aerial's head: three bars and the boom they sit on
+    p.rect(210, 100, 260, 102, INK)
+    for q, h in ((212, 6), (224, 5), (236, 7), (248, 5), (257, 4)): p.rect(q, 101 - h, q + 2, 101 + h, INK)
+    print(out)
     return p
 if __name__ == '__main__':
     pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))

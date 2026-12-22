@@ -406,6 +406,11 @@ async function benchPage() {
   await until("typeof Nemesis !== 'undefined' && Nemesis.ready && document.querySelectorAll('.row-p').length >= 197", 20000, "the bench's preset list");
   await click(".row-p:nth-child(3)");
   await until(`Nemesis.selected === 2`, 3000, "the preset that was clicked to be selected");
+  // a preset that plays one of the card's samples: the page has it before the preset may sound (the panel's frames, which also ask, are not running here)
+  await ev(`Nemesis.worker.addEventListener("message", (e) => { if (e.data.ev === "loaded") window.__loaded = e.data; })`);
+  await ev(`[...document.querySelectorAll(".row-p")].find((r) => r.innerText.includes("Doum Organ")).click()`);
+  await until("window.__loaded?.id === 713", 5000, "a preset that plays a sample");
+  ok(await ev("window.__loaded.samples") === 1, "bench: it has fetched the preset's sample, and no other");
   await click('.tab[data-tab="panel"]');
   await frames();
   await click('[aria-label="PLAY"]');

@@ -23,7 +23,7 @@ tool never parses C++. A preset (each a dict in "presets"):
             COLOUR LEVEL is the preset's trim to its role's loudness: the file carries PM_LEVEL, so loading takes it (app/PresetFile.h). No PAN:
             that stays the lane's. `trim` writes each LEVEL so the preset sits on its target.
     sample  an engine that plays a sample (GRAIN): the card sample, "FOLDER/File.wav" of a pack under content/packs. The file carries that name
-            (app/PresetFile.h); SAMPLE in `set` is the built-in sample that plays where a card lacks it (the web page, a card with no pack)
+            (app/PresetFile.h); SAMPLE in `set` is the built-in sample that plays where a card lacks it (one with no pack)
     pitch   with `sample`, on a role that follows the key or chord: the note the sample sounds at, in tenths of a MIDI semitone, or "none" for
             one with no note to follow (a cymbal, chimes). pitch + TUNE must be a C, within half a semitone
 The lints (design 16.8), each over every preset:

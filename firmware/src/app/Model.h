@@ -38,6 +38,7 @@ constexpr Range kSongRep{1, 16}, kRowTimes{1, 16}, kRampBars{0, 8}, kMidiCh{0, 1
 constexpr Range kClock{0, 2};                       // INT, MIDI, SYNC
 constexpr Range kMicro{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2 - 1};   // a step's timing offset, ticks
 constexpr Range kLean{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2};          // a whole lane's, on top of its steps' own
+constexpr Range kAccent{-100, 100};                 // % (app/Accent.h): under 0 the beats, over 0 every third step
 constexpr Range kWorldKnob{0, 127}, kQuantize{0, 100}, kDepth{-1000, 1000};
 // harmony (design section 14), in degrees of the project scale: a lane's BASE, how far a hit's value reaches (RANGE) and how much further at
 // raised Energy (REACH); STRAY and WANDER are chances in %; a progression's chord is a degree, I..VII
@@ -225,6 +226,7 @@ struct LaneHead {
     uint8_t range;     // lim::kRange: degrees a world hit's value spreads over, either side of BASE (0: every hit plays BASE); step lanes ignore it
     uint8_t stray;     // lim::kStray: the chance a note lands one notch off (app::stray), dealt from the Ground's seed
     uint8_t reach;     // lim::kReach: degrees RANGE widens by while Energy is raised
+    int8_t accent;     // lim::kAccent (app/Accent.h; in what was padding, 0 in every older lane): how hard the lane's hits are lifted and lowered by where they fall
     // phrases (design section 15, F01; appended, all 0 in a new lane). LENGTH is `len`: the phrase plays its first `len` steps, looping
     uint16_t phrase;   // SRC_PHRASE: the phrase's id (Phrase::id), found in Project::phrases; 0 none (the lane is silent)
     uint8_t rotate;    // the step it starts on, 0..cap::kPhraseSteps-1 (wraps at the phrase's length)
@@ -568,6 +570,9 @@ SliceMap* sliceMapFor(Project& pj, int sample);              // ... a map for it
 const LoopFit* findLoopFit(const Project& pj, int sample, int wantS, int wantE, int algo, int search, int fadeKey);
 LoopFit* loopFitFor(Project& pj);                            // an entry to fill: a free one, or one no sampler sound asks for (nullptr: all in use)
 void samplesUsed(const Project& pj, bool* used, int count);  // every sample a sound (core::playsSample) or a step's sample lock names: used[i] for i < count
+// A sampler lane whose sample was just picked and is still on its way plays the one it had (SampleItem::standIn). lastHad: what each lane last had in
+// memory, + 1 (0: nothing in this song)
+void keepLanesSounding(const Project& pj, SampleLib& lib, int16_t lastHad[cap::kLanes]);
 void remapSamples(Project& pj, const int16_t* map, int count);   // every sample reference through map[old] (an entry < 0 leaves it)
 
 // ---- sends and levels, by sound

@@ -33,7 +33,7 @@ K0, K1, K2, DOG, DOG1, WOOD, WOOD1, COAT, SKIN, LAMP, WHITE, DOG2 = range(4, 16)
 def cast():
     """Five shores, a model's landmark each, and four with houses that stand between them: the left bank of the fjord, its open end at the right (the page mirrors it for the other bank). LANE is what
     glimmers along them when a sound comes by, LIT their windows; the rest is dark, and the page lets the fog have it."""
-    p = Sheet([0x0a0e20, 0x141a32, 0x222a48, 0xb85c2c, 0x7c3820, 0x3a2838, 0x6c4a48, 0x2c3458, 0xc09080, 0xffd890, 0xf4f0e4, 0xe09450]); L = 112
+    p = Sheet([0x0a0e20, 0x141a32, 0x222a48, 0xa8481f, 0x74301c, 0x3a2838, 0x6c4a48, 0x2c3458, 0xc09080, 0xffd890, 0xf4f0e4, 0xe09450]); L = 112
     def shore(top, seed, steep, h=9):
         xs = np.arange(W); hh = (h + steep * np.maximum(0, 1 - xs / 100.) ** 1.3 + wobble(W, 1.6, seed, 16)) * np.clip((L - xs) / 22., 0, 1) ** .55
         land = (p.yy >= top + 36 - hh[None, :]) & (p.yy < top + 36) & (p.xx < L); land &= p.yy >= top

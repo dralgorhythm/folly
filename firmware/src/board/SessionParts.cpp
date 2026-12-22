@@ -3,6 +3,9 @@
 #include "app/FxParams.h"
 #include "app/Model.h"
 #include "app/Theory.h"
+#include "app/SongKnobs.h"
+#include "core/capacity/Hand.h"
+#include "engines/ColourParams.h"
 #include "engines/Grain.h"
 #include "engines/Prism.h"
 #include "board/SessionViews.h"
@@ -131,6 +134,28 @@ void playBack(Panel& p) {
     tap(p.ui, app::Key::Play);
 }
 
+// ---- all at once
+void songKnobs(Panel& p) {
+    stop(p);
+    playBack(p);
+}
+void withPedal(Panel& p) {   // a TEMP hold turns as many knobs as it can, spread over the synth lanes: the pedal has them from then on
+    constexpr int kSynths = 6, kAway = 12;   // count-ok: the stress scene's synth lanes
+    page(p, app::Key::Flt2);
+    p.ui.keyDown(app::Key::StepK);
+    for (int k = 0; k < cap::kPageKnobs; ++k)
+        for (int l = 0; l < kSynths && p.tp.temp.n < cap::kTempEdits; ++l) {
+            laneTap(p.ui, l);
+            for (int n = 0; n < kAway; ++n) p.ui.turn(k, k % 2 ? 1 : -1);
+        }
+    p.ui.keyUp(app::Key::StepK);
+}
+void pedalSweep(Panel& p, int n) {   // down in a third of a second, and up again; never all the way home, which would let the hold go
+    constexpr int kFrom = 4, kTo = 127, kBy = 3, kWay = (kTo - kFrom) / kBy;
+    const int at = n % (2 * kWay);
+    p.ui.pedalTo(kFrom + kBy * (at < kWay ? at : 2 * kWay - at));
+}
+
 // open: at the part's start; step: every `everyMs` of it, n = 0 the first time
 struct Part { const char* name; uint16_t secs; void (*open)(Panel&); void (*step)(Panel&, int n) = nullptr; uint16_t everyMs = 0; bool toEnd = false; };   // toEnd: over when the song is
 constexpr Part kSongs[] = {
@@ -156,9 +181,13 @@ constexpr Part kMoves[] = {
     {"SIX KNOBS RECORDED", 20, record, sixKnobs, 60},
     {"SIX KNOBS PLAYED BACK", 20, playBack},
 };
+constexpr Part kAtOnce[] = {
+    {"SONG KNOBS", 40, songKnobs},
+    {"SONG KNOBS AND PEDAL", 60, withPedal, pedalSweep, 8},
+};
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
-constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves)};   // by PartTour::Kind
+constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce)};   // by PartTour::Kind
 
 }  // namespace
 
@@ -186,6 +215,25 @@ void makeChordsScene(app::Project& pj) {
             app::setLock(g, app::stepPos(l, k), app::lockKeyOfStep(app::LS_CHORD), (int16_t)four);
         }
     }
+    app::refreshIdle(pj);
+}
+
+void makeAtOnceScene(app::Project& pj) {
+    app::makeStressProject(pj);
+    pj.rowLoop = true;
+    app::rowSlotInsert(pj, 0, 0);
+    const uint32_t end = (uint32_t)app::rowSlotSteps(pj, 0) - 1;
+    int n = 0;
+    const auto glides = [&](const app::SongKnob& k) {
+        const app::KnobRange r = app::knobRange(k, engines::paramsOf);
+        if (n == cap::kSongKnobs || !r.known || r.jumps || !app::knobSpot(pj, k, 0).at) return;
+        app::moveSet(pj.moves, app::moveOf(0, 0, k, r.lo));
+        app::moveSet(pj.moves, app::moveOf(0, end, k, r.hi));
+        ++n;
+    };
+    for (int l = 0; l < cap::kLanes; ++l) glides({core::unit::Colour, app::MoveKind::Colour, engines::colour::FILTER, (uint8_t)l});
+    for (int i = 0; n < cap::kSongKnobs && i < cap::kSoundParams; ++i)
+        for (int l = 0; l < cap::kLanes; ++l) glides({pj.sounds[l].engine, app::MoveKind::Sound, (uint8_t)i, (uint8_t)l});
     app::refreshIdle(pj);
 }
 
