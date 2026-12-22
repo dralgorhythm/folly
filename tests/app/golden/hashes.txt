@@ -102,6 +102,7 @@ shift_turn d81cbbbf9da04ae4
 slice 84ea2430877eefde
 slice_edit ec05e30f1d16eb65
 smp 8df7901cf13bc9bf
+source_chords a25c7d2a8e9b63f2
 source_euclid 49d51cc2c0204c0e
 source_follow 566ff3748fb83cf0
 source_phrase 05e6b54a59db2aa5
@@ -139,6 +140,6 @@ world_empty ba7153824f644862
 world_fireflies 9877d472d85adbda
 world_loom e5102c9c5553a19a
 world_ringing eff7cca9ad434cb3
-world_sandpile e3fc79aa2e22a5de
+world_sandpile 82d0c80e90d1c2c2
 world_tombola ab16a8d6810e51bc
 world_traffic fbc5510e59657ce6

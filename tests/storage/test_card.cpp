@@ -1467,8 +1467,11 @@ static void testFullCache() {
 static void testPhrases() {
     static app::Phrase mem[cap::kPhraseBank];
     app::PhraseBank bank;
-    bank.init(mem, cap::kPhraseBank);
+    static app::PhraseChords chordMem[cap::kPhraseBank];
+    bank.init(mem, cap::kPhraseBank, chordMem);
     constexpr int kDiv = 96, kStep = kDiv / 4;
+    const uint32_t kBar = 16 * kStep;
+    const std::vector<uint8_t> pads = smf::file(kDiv, {{{0, kBar, 57, 90, 0}, {0, kBar, 60, 90, 0}, {0, kBar, 64, 90, 0}, {kBar, kBar, 53, 90, 0}, {kBar, kBar, 57, 90, 0}, {kBar, kBar, 60, 90, 0}}});
     const std::vector<uint8_t> lead = smf::file(kDiv, {{{0, kStep, 69, 100, 0}, {(uint32_t)kStep * 4, kStep, 72, 90, 0}}});
     std::vector<smf::Note> beat;
     for (uint32_t s = 0; s < 16; s += 4) beat.push_back({s * kStep, kStep, 36, 110, 9});
@@ -1525,6 +1528,17 @@ static void testPhrases() {
     seven.kind = (uint8_t)app::Role::Kick;
     CHECK(bank.add(seven));
     CHECK(board::card.loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 5 && bank.at(5).id == 1004 && bank.at(5).kind == (uint8_t)app::Role::Arp);
+    // a chord part keeps its chords beside its phrase (M15); a phrase with none says so
+    baseCard();
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK && f_mkdir("PHRASES") == FR_OK);
+    putFile("PHRASES/A.MID", lead);
+    putFile("PHRASES/PADS.MID", pads);
+    f_mount(nullptr, SDPath, 0);
+    CHECK(boot());
+    bank.clear();
+    CHECK(board::card.loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 2 && !bank.chordsOf(1000));
+    const app::PhraseChords* pc = bank.chordsOf(1001);
+    CHECK(pc && pc->length == 2 && pc->rate == 1 && pc->slots[0].degree == 0 && pc->slots[1].degree == 5);
     // no folder: nothing added
     baseCard();
     CHECK(boot());
