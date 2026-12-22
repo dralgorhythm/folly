@@ -162,6 +162,7 @@ static const SampleLib& factorySamples() {
 
 struct Rig {
     Project* pj = new Project;
+    Project away{};   // testMorph
     Transport tp;
     SampleLib* lib = new SampleLib(factorySamples());
     HostServices sv;
@@ -337,7 +338,7 @@ static void testRowPlays() {
             if (r.tp.gstep != seen && r.tp.gstep >= 0) {
                 seen = r.tp.gstep;
                 if (seen == 0) before = Line{r.tp.pat, r.tp.playRow, r.tp.repLeft, 0};   // (PLAY: the row has just named its first slot)
-                v.push_back(Line{before.pat, before.row, before.left, r.pj->sounds[3].mute});
+                v.push_back(Line{before.pat, before.row, before.left, (uint8_t)laneMuted(*r.pj, r.tp, 3)});
                 before = Line{r.tp.pat, r.tp.playRow, r.tp.repLeft, 0};
                 if (at) at(seen);
             }
@@ -1857,6 +1858,81 @@ static void testLearn() {
         ok(back.count() == cap::kLearned && back.at(cap::kLearned - 1).knob == full.at(cap::kLearned - 1).knob, "all of it fits the file");
         const KnobSpot bi{nullptr, 2, -1000, 1000}, uni{nullptr, 2, 0, 1000};
         ok(ccValue(bi, 0) == -1000 && ccValue(bi, 64) == 0 && ccValue(bi, 127) == 1000 && ccValue(uni, 0) == 0 && ccValue(uni, 127) == 1000, "64 is a two-sided knob's middle");
+    }
+}
+
+// MORPH (app/Learned.h MorphHold): a pedal between home and what the last TEMP hold turned.
+static void testMorph() {
+    auto cc = [](Rig& r, int n, int v) { r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)n, (uint8_t)v}); r.ui->midiKnobs(); };
+    // TEMP held, the desk's knobs turned, let go: the song is at home and the turned values are the pedal's
+    auto hold = [](Rig& r) { r.fxDesk(); r.ui->keyDown(Key::StepK); for (int e = 0; e < 8; ++e) r.ui->turn(e, e % 2 ? -9 : 9); r.away = *r.pj; r.ui->keyUp(Key::StepK); };
+    {
+        Rig r;
+        const Project home = *r.pj;
+        cc(r, 89, 100);
+        ok(!memcmp(&home, r.pj, sizeof(Project)) && has(r.toast(), "TURN KNOBS WITH TEMP"), "nothing to morph to yet, and it says so");
+        cc(r, 89, 0);
+        hold(r);
+        ok(!memcmp(&home, r.pj, sizeof(Project)) && memcmp(&home, &r.away, sizeof(Project)), "TEMP let go: home");
+        cc(r, 89, 127);
+        ok(!memcmp(&r.away, r.pj, sizeof(Project)) && r.ui->tempHeld(), "the pedal down: the whole hold, again");
+        cc(r, 89, 64);
+        ok(memcmp(&r.away, r.pj, sizeof(Project)) && memcmp(&home, r.pj, sizeof(Project)), "half way");
+        r.key(Key::SongK);
+        ok(has(r.toast(), "LET GO OF TEMP"), "UNDO waits for the pedal as it does for the key: " + r.toast());
+        cc(r, 89, 1);
+        ok(!memcmp(&home, r.pj, sizeof(Project)) && !r.ui->tempHeld(), "a worn pedal's rest: home, and let go");
+        cc(r, 89, 127); cc(r, 89, 0);
+        ok(!memcmp(&home, r.pj, sizeof(Project)), "again");
+        // the hand takes the hold over, and the pedal waits until it lets go
+        cc(r, 89, 90);
+        r.ui->keyDown(Key::StepK);
+        const Project at = *r.pj;
+        cc(r, 89, 10);
+        ok(!memcmp(&at, r.pj, sizeof(Project)), "the TEMP key down: the pedal waits");
+        r.ui->keyUp(Key::StepK);
+        ok(!memcmp(&home, r.pj, sizeof(Project)) && !r.ui->tempHeld(), "let go: home");
+        // a load with the pedal down starts clean
+        hold(r);
+        cc(r, 89, 127);
+        ok(r.sv.saveSlot(4, home), "slot 5 written");
+        midi::Control c; c.what = midi::Ctl::LoadSlot; c.index = 4;
+        r.ui->midiControl(c);
+        ok(!r.ui->tempHeld() && !memcmp(&home.fx, &r.pj->fx, sizeof(home.fx)), "a load with the pedal down: the new song, at home");
+        const Project loaded = *r.pj;
+        cc(r, 89, 60);
+        ok(!memcmp(&loaded, r.pj, sizeof(Project)), "and the old song's hold is gone");
+    }
+    {   // playing: home lands on TEMP LAND's line with nothing left to move
+        Rig r;
+        const Project home = *r.pj;
+        hold(r);
+        r.key(Key::Play);
+        cc(r, 89, 127); cc(r, 89, 0);
+        ok(!memcmp(&home.fx, &r.pj->fx, sizeof(home.fx)) && tempPending(r.tp.temp), "at rest it is home before the line");
+        cc(r, 89, 127);
+        ok(!memcmp(&r.away.fx, &r.pj->fx, sizeof(home.fx)) && r.ui->tempHeld(), "pressed again before it: the hold goes on");
+        cc(r, 89, 0);
+        ok(!memcmp(&home.fx, &r.pj->fx, sizeof(home.fx)), "and home again");
+    }
+    {   // any controller can be MORPH's; an engine's knob the lane no longer has is left alone
+        Rig r;
+        hold(r);
+        r.ui->keyDown(Key::Info); r.key(Key::StepK); r.ui->keyUp(Key::Info);
+        ok(!r.ui->tempHeld() && has(r.toast(), "NOW MOVE"), "HARMONY + TEMP asks for a controller");
+        cc(r, 11, 5);
+        ok(has(r.toast(), "CC 11 TURNS MORPH") && r.sv.controllers == "11 1 T 0 0 0\n", "learned: " + r.toast());
+        cc(r, 11, 127);
+        ok(!memcmp(&r.away, r.pj, sizeof(Project)), "CC 11 is the pedal");
+        cc(r, 11, 0);
+        app::makeSound(r.pj->sounds[0], core::unit::Metal, engines::paramsOf);
+        r.key(viewOf(Place::Excite).key);
+        r.ui->keyDown(Key::StepK); for (int e = 0; e < 8; ++e) r.ui->turn(e, 5); r.ui->keyUp(Key::StepK);
+        app::makeSound(r.pj->sounds[0], core::unit::Drum, engines::paramsOf);
+        const Project drum = *r.pj;
+        cc(r, 11, 127);
+        ok(!memcmp(&drum, r.pj, sizeof(Project)), "METAL's turns mean nothing to DRUM");
+        cc(r, 11, 0);
     }
 }
 
@@ -6824,6 +6900,7 @@ int main() {
     testHarmonyHold();
     testPhraseChords();
     testLearn();
+    testMorph();
     testChordKeyboard();
     testNoteKeys();
     testSongNames();
