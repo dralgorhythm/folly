@@ -57,6 +57,8 @@ class EngineLanes {
     // values it read still hold (audio/Instrument: prebuild).
     // Returns the engine row it compiled with (nullptr: the lane is silent, nothing built): a spare is only good for that row.
     const engines::EngineDesc* compileSpare(int lane, const int16_t* values);
+    // The lane's sounding notes keep the engine patch they play now to their end, whatever the lane's values do next (they share one copy).
+    void keepPatch(int lane);
     void release(int lane, int32_t handle);     // a handle whose voice was taken since does nothing
     void releaseAll(int lane);                  // every held voice of the lane goes to its release
     void endAll(int lane);                      // every voice ends through a short fade and reads nothing more (its samples are about to move)
@@ -111,6 +113,7 @@ class EngineLanes {
    private:
     void bindSilent(int lane, core::UnitId engine, const int16_t* values, const int16_t* colourValues, uint32_t gen);
     struct alignas(16) PatchBuf { unsigned char b[cap::kPatchBytes]; };
+    // A patch that is not the lane's: a note's with locks (its own), or the one the lane's notes kept (keepPatch: shared). Free with its last voice.
     struct Locked { PatchBuf p; int8_t lane = -1; uint32_t gen = 0; };
     struct Slot { void* v = nullptr; int8_t patch = -1; bool held = false; uint32_t order = 0; };   // patch: -1 the base, else a Locked index
 
@@ -150,6 +153,7 @@ class EngineLanes {
     void compile(Lane& L);
     void drop(int lane, int slot, bool giveBack);
     int freeLocked() const;
+    void unlock(Lane& L, Slot& s);
     int firstToLose(const Lane& L, int& n) const;
     void renderVoices(Lane& L, float* l, float* r, int n);
 
