@@ -29,8 +29,8 @@
     /* the transport, patterns and lanes */                 \
     X(WaitingMidiClock, "WAITING FOR MIDI CLOCK")           \
     X(WaitingSync, "WAITING FOR SYNC")                      \
-    X(StayingOn, "STAYING ON P#")                           \
-    X(PatternNext, "P# AFTER P#")                           \
+    X(StayingOn, "STAYING ON GROUND #")                      \
+    X(PatternNext, "GROUND # AFTER #")                        \
     X(EndOfSong, "END OF SONG")                             \
     X(RowFull, "SONG IS FULL")                            \
     X(SlotAdded, "SLOT # ADDED")                            \
@@ -93,15 +93,18 @@
     X(NameWrittenNow, "@ WRITTEN NOW")                      \
     X(NameWrittenAtBar, "@ WRITTEN AT BAR")                 \
     X(Key, "KEY @")                                         \
+    X(ChordsFrom, "CHORDS FROM @")                          \
     /* copy, paste, clear, undo */                          \
-    X(PatternCopied, "P# COPIED")                           \
+    X(PatternCopied, "GROUND # COPIED")                      \
     X(LaneCopied, "LANE # COPIED")                          \
-    X(PastedToPattern, "PASTED TO P#")                      \
+    X(PastedToPattern, "PASTED TO GROUND #")                 \
     X(PastedToLane, "PASTED TO LANE #")                     \
     X(PastedLocksLost, "PASTED, SOME LOCKS LOST")           \
     X(LockCleared, "LOCK CLEARED")                          \
     X(LocksCleared, "# LOCKS CLEARED")                      \
     X(NoLocksOnStep, "NO LOCKS ON STEP")                    \
+    X(SongEmpty, "SONG IS EMPTY")                           \
+    X(SlotIsNow, "SLOT # IS @")                             \
     X(StepEmpty, "STEP # IS EMPTY")                         \
     X(StepRemoved, "STEP # REMOVED")                        \
     X(StepHeld, "STEP # HELD")                              \
@@ -112,8 +115,8 @@
     X(LaneEmptied, "LANE # EMPTIED")                        \
     X(EditsCleared, "EDITS CLEARED")                        \
     X(NothingEmptied, "NOTHING EMPTIED")                    \
-    X(PatternEmpty, "P# IS EMPTY")                          \
-    X(PatternEmptied, "P# EMPTIED")                         \
+    X(PatternEmpty, "GROUND # IS EMPTY")                     \
+    X(PatternEmptied, "GROUND # EMPTIED")                    \
     X(Undone, "UNDONE: @")                                  \
     X(Redone, "REDONE: @")                                  \
     X(UndoneOne, "ONE STEP UNDONE")                         \
@@ -240,10 +243,10 @@
     X(NoEmptySlot, "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE") \
     X(NothingToPlay, "NOTHING TO PLAY YET: TOP F HAS SONGS") \
     X(NothingToSave, "NOTHING TO SAVE HERE: TOP F SAVES SONGS") \
-    X(NoPatternCopied, "NO PATTERN COPIED: " GLYPH_SHIFT " + C COPIES IT") \
+    X(NoPatternCopied, "NO GROUND COPIED: " GLYPH_SHIFT " + C COPIES IT") \
     X(NothingCopied, "NOTHING COPIED: C COPIES THE LANE") \
     X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING " CLEARS THEM") \
-    X(PatternLocksFull, "PATTERN LOCKS FULL") \
+    X(PatternLocksFull, "NO ROOM FOR MORE LOCKS") \
     X(NothingToUndo, "NOTHING TO UNDO") \
     X(NothingToRedo, "NOTHING TO REDO") \
     X(UndoIsS, "RIGHT S UNDOES: " GLYPH_RING " ONLY ERASES") \

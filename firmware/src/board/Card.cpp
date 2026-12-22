@@ -1314,9 +1314,10 @@ int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::S
             o.scale = scale;
             o.id = id;
             o.name = stem;
-            made = whole ? app::midiPhrases(buf, len, o, got) : 0;
+            app::PhraseChords chords{};
+            made = whole ? app::midiPhrases(buf, len, o, got, &chords) : 0;
             if (!made) { ++skip; continue; }
-            for (int k = 0; k < made; ++k) added += bank.add(got[k]) ? 1 : (++skip, 0);
+            for (int k = 0; k < made; ++k) added += bank.add(got[k], &chords) ? 1 : (++skip, 0);
         } else {
             FileSource src(gFile);
             const bool ok = app::readProject(src, scratch, scratch, &lib);
@@ -1774,8 +1775,11 @@ bool Card::deleteSlot(int slot) {
 
 bool Card::rewriteIfPresent(const char* path, const char* text, size_t n) {
     FILINFO fi;
-    if (!mounted() || f_stat(path, &fi) != FR_OK) return false;
-    if (!beginWrite()) return false;
+    return mounted() && f_stat(path, &fi) == FR_OK && writeText(path, text, n);
+}
+
+bool Card::writeText(const char* path, const char* text, size_t n) {
+    if (!mounted() || !beginWrite()) return false;
     if (f_open(&gFile, path, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
     UINT put = 0;
     bool ok = f_write(&gFile, text, (UINT)n, &put) == FR_OK && put == n;

@@ -39,6 +39,7 @@ void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {
 //   a cell that topples throws a grain to each neighbour, off the edge at the edge, and the neighbours grow as the grains arrive;
 //   the ground an avalanche has crossed stays lit in the colour of the lane that plays it, until it is over;
 //   a dammed cell (HOLD) stands white-hot over the rest, where the release will start, and grains roll off the dam.
+//   Mischief is the lizard's: it sleeps beside the field and leaps as a grain is thrown wide.
 // HOLD's rope round the field sags as the dam loads and lies on the sand while it releases; the sun sinks over the cycle.
 namespace {
 namespace A = gfx::art;
@@ -124,6 +125,34 @@ void rope(gfx::Canvas& c, int strain8, bool dropped) {
             }
             c.curve(xa, ys, n, A::kPx, 0xf0d6a8);
         }
+}
+
+// A pixel sprite from strings, one char an art pixel; each run of one colour in a row is one fill. (x, y): its top left, on whole pixels.
+struct Ink { char ch; uint32_t c; };
+template <int R, int I>
+void sprite(gfx::Canvas& c, int x, int y, const char* const (&rows)[R], const Ink (&ink)[I]) {
+    for (int r = 0; r < R; ++r)
+        for (const char* s = rows[r], *p = s; *p;) {
+            const char* e = p;
+            while (*e == *p) ++e;
+            for (const Ink& k : ink)
+                if (k.ch == *p) c.fill(x + (int)(p - s) * A::kPx, y + r * A::kPx, (int)(e - p) * A::kPx, A::kPx, k.c);
+            p = e;
+        }
+}
+
+// The lizard on the sand beside the field: asleep, or `leap` (Q8) of the way through a leap with a "!" over it.
+void lizard(gfx::Canvas& c, int leap) {
+    static const char* const kFlat[] = {"..............kkkkk...", ".......kkkkkkkLLLLLk..", "kkkkkkkGGLLLLLGGGGkGk.", ".kDGDGDGGGGGGGGGGGGGGk", "..kkkDDDDDDDDDDDDDDkk.", "......kDk.....kDk....."};
+    static const char* const kLeap[] = {"...............kkkkk..", "..............kLLLLLk.", "........kkkkkkGGGGeGk.", "kk....kkGLLLLLGGGGGGGk", ".kDk.kGGGGGGGGGGGGGkk.", "..kDGDGGGGGGGGGGGkk...", "...kkDDDDDDDDDDDk.....", "....kDk.....kDk.......", "...kDk.......kDk......"};
+    static const Ink kSkin[] = {{'k', 0x1c1008}, {'G', 0x7aa04a}, {'L', 0xb4d070}, {'D', 0x4a6a30}, {'e', 0xfff0c0}};
+    constexpr int kX = 828, kY = 345, kHigh = 42;
+    c.fill(kX + 6, kY + 18, 54, 6, 0x3a1a18, 90);   // its shadow stays on the sand
+    if (leap <= 0 || leap >= 256) { sprite(c, kX, kY, kFlat, kSkin); return; }
+    const int up = 4 * kHigh * leap * (256 - leap) >> 16;
+    sprite(c, kX, kY - 9 - up, kLeap, kSkin);
+    c.fill(kX + 72, kY - 48 - up, 6, 18, kGrainC);
+    c.fill(kX + 72, kY - 24 - up, 6, 6, kGrainC);
 }
 
 // The hopper on its trolley at x, and the grain it let go, `fall` (Q8) of the way down to y (0: none yet).
@@ -212,6 +241,8 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         const int r = cellR(s.lastDrop), t = s.dropAge;
         clod(c, from + 4 * t, siteY(r) - kTerrace[r] - t * (kFlyTicks - t), 9, 255 - 16 * t);
     }
+    constexpr int kLeapTicks = 36;
+    lizard(c, s.flung < kLeapTicks ? (s.flung + 1) * 256 / (kLeapTicks + 1) : 0);
 }
 
 }   // namespace sandpile

@@ -1,148 +1,15 @@
-#include "gfx/pages/Page.h"
+#include "gfx/pages/FxPicture.h"
 
 namespace gfx::page {
 
-// FX (design 12.2): DESK draws the two send slots' graphs, every lane's two sends (a thrown lane full) and PUNCH; SLOTS is the row list beside
-// the graph of the row picked. One small graph per effect of what its knobs do (the delay's taps, the reverb's decay, the compressor's curve, the
-// amp's tone, PUNCH's swing off the centre).
+// FX (design 12.2): DESK draws the two send slots, every lane's two sends (a thrown lane full) and PUNCH; SLOTS is the row list beside the picture of
+// the row picked (gfx/pages/FxPicture.h; DUCK's is here).
 
-// One effect's graph in the box. `title` (the desk, the setup row): a heading over one line of numbers; otherwise two lines of numbers.
-static void drawFxGraph(Canvas& cv, const Project& pj, int bpm, int view, int part, int gx, int gy, int gw, int gh, uint32_t acc, const char* title) {
-    const int16_t* v = fxValues(pj.fx, view, part);
-    auto real = [&](int i) { return fxReal(fxDef(view, i), v[i]); };
-    cv.fill(gx, gy, gw, gh, 0x18140f, 255, 6);
-    cv.stroke(gx, gy, gw, gh, 1, kLine, false, 255, 6);
-    Text a, b;
-    int16_t ys[kWidth + 1];
-    switch (view) {
-        case FX_DELAY: {
-            const double ms = delayMs(v[0], v[1], bpm), fb = real(2) / 100.0;
-            const int base = gy + gh - 28, hmax = gh - 90, sp = (gw - 104) / 8;   // count-ok: eight echoes after the dry tap
-            cv.fill(gx + 20, base, gw - 40, 1, kLine);
-            for (int k = 0; k <= 8; ++k) {   // count-ok: the same eight
-                const double lvl = k == 0 ? 1.0 : powf(fb, k) * 0.9;
-                const int hh = jr(hmax * lvl), x = gx + 52 + k * sp;
-                if (hh < 2) break;
-                const bool right = (k & 1) != 0 && real(4) > 20;   // the spread moves every other tap to the other side
-                cv.fill(x - 8, base - hh, 16, hh, k == 0 ? kInk : acc, k == 0 ? 255 : (right ? 150 : 230), 3);
-            }
-            a.add("TIME ").fixed(ms, 0).add(" ms");
-            if (v[0] > 0) a.add("  (").add(fxDef(FX_DELAY, 0).list[clampi(v[0], 0, kDelayModes - 1)]).add(" at ").num(bpm).add(" BPM)");
-            b.add("FEEDBACK ").num(jr(real(2))).add("%  TONE ");
-            formatFx(b, fxDef(FX_DELAY, 3), v[3]);
-            break;
-        }
-        case FX_REVERB: {
-            const double dec = real(1), pd = real(3);
-            const double win = dec * 1.25 + pd / 1000.0;
-            const int top = gy + 76, bot = gy + gh - 28;
-            cv.fill(gx + 20, bot, gw - 40, 1, kLine);
-            const int px = gx + 40, pw = gw - 80;
-            for (int i = 0; i < pw; ++i) {
-                const double t = win * i / pw - pd / 1000.0;
-                double db = t <= 0 ? 0.0 : -60.0 * t / dec;   // linear in dB: a reverb's decay
-                if (db < -60) db = -60;
-                ys[i] = (int16_t)jr(top + (bot - top) * (-db / 60.0));
-            }
-            cv.curve(px, ys, pw, 4, acc, bot, acc, 0x30);
-            const int n = 5 + jr(real(0) / 25);   // the size: the early reflections
-            for (int k = 0; k < n; ++k) {
-                const int x = px + jr(pw * (pd / 1000.0 + 0.012 + 0.018 * k * (0.4 + real(0) / 100.0)) / win), hh = jr((bot - top) * 0.6 * powf(0.78, k));
-                cv.fill(x, bot - hh, 3, hh, kInk, 150);
-            }
-            a.add("DECAY ").fixed(dec, dec < 10 ? 1 : 0).add(" s  PRE-DELAY ").num(jr(pd)).add(" ms");
-            b.add("SIZE ").num(jr(real(0))).add("%  DAMP ");
-            formatFx(b, fxDef(FX_REVERB, 2), v[2]);
-            break;
-        }
-        case FX_CHORUS: {
-            const double rate = real(0), depth = real(1) / 100.0;
-            const int mid = gy + gh / 2 + 18, amp = jr((gh / 2 - 62) * depth);
-            cv.fill(gx + 20, mid, gw - 40, 1, kLine);
-            const int pw = gw - 40;
-            for (int i = 0; i < pw; ++i) ys[i] = (int16_t)jr(mid - amp * sinf(6.283185307 * rate * 4.0 * i / pw));
-            cv.curve(gx + 20, ys, pw, 4, acc);
-            a.add("RATE ");
-            formatFx(a, fxDef(FX_CHORUS, 0), v[0]);
-            a.add("  DEPTH ").num(jr(real(1))).add("%  DELAY ").fixed(real(2), 0).add(" ms");
-            b.add("FEEDBACK ").num(jr(real(3))).add("%  WIDTH ").num(jr(real(4))).add("%");
-            break;
-        }
-        case FX_COMP: {
-            const int sz = gh - 20 < 270 ? gh - 20 : 270, sx = gx + (gw - sz) / 2, sy = gy + 12;
-            const double thr = real(1), ratio = compRatio(v[2]), mk = real(5);
-            for (int g = 0; g <= 5; ++g) {   // count-ok: a grid every 12 dB
-                cv.fill(sx + g * sz / 5, sy, 1, sz, kLine);
-                cv.fill(sx, sy + g * sz / 5, sz, 1, kLine);
-            }
-            // input -60..0 dB across, output -60..+12 dB up (the diagonal is no compression)
-            auto yOf = [&](double db) { return jr(sy + sz - (db + 60.0) / 72.0 * sz); };
-            for (int i = 0; i < sz; ++i) {
-                const double in = -60.0 + 60.0 * i / (sz - 1);
-                const double out = (in < thr ? in : thr + (in - thr) / ratio) + mk;
-                const int y = yOf(out);
-                ys[i] = (int16_t)(y < sy - 4 ? sy - 4 : y > sy + sz + 4 ? sy + sz + 4 : y);
-            }
-            for (int i = 0; i < sz; i += 6) cv.fill(sx + i, yOf(-60.0 + 60.0 * i / (sz - 1)), 3, 2, kDim, 120);
-            cv.curve(sx, ys, sz, 4, v[0] ? acc : kDim);
-            cv.fill(sx + jr((thr + 60.0) / 60.0 * sz), sy, 1, sz, kWarn, 160);
-            a.add("THRESH ");
-            formatFx(a, fxDef(FX_COMP, 1), v[1]);
-            a.add("  RATIO ").add(fxDef(FX_COMP, 2).list[clampi(v[2], 0, 8)]);
-            b.add(v[0] ? "ON" : "OFF").add("  MAKEUP ");
-            formatFx(b, fxDef(FX_COMP, 5), v[5]);
-            break;
-        }
-        case FX_AMP: {
-            const int mid = gy + gh / 2 + 10, pw = gw - 40, model = v[0], cab = v[6];
-            const double perDb = (gh / 2 - 26) / 17.0;   // the graph box: +-17 dB around its middle line
-            cv.fill(gx + 20, mid, pw, 1, kLine);
-            const double gB = real(2), gM = real(3), gT = real(4), pres = real(5) / 100.0 * 6.0;
-            const double cabLp = cab == 0 ? 0.0 : cab == 1 ? 6500.0 : cab == 2 ? 5500.0 : 4500.0;
-            for (int i = 0; i < pw; ++i) {
-                const double f = 40.0 * powf(16000.0 / 40.0, (double)i / (pw - 1));
-                const double lo = 1.0 / (1.0 + powf(f / 140.0, 2.0)), hi = 1.0 - 1.0 / (1.0 + powf(f / 2800.0, 2.0));
-                const double md = expf(-powf(logf(f / 800.0) / logf(2.0), 2.0) / 2.0);
-                double db = gB * lo + gM * md + (gT + pres * 0.5) * hi;
-                if (cabLp > 0) db -= 10.0 * log10f(1.0 + powf(f / cabLp, 4.0)) + 10.0 * log10f(1.0 + powf(80.0 / f, 4.0));
-                db = db < -17 ? -17 : db > 17 ? 17 : db;
-                ys[i] = (int16_t)jr(mid - db * perDb);
-            }
-            cv.curve(gx + 20, ys, pw, 4, model ? kPartHex[part] : kDim);
-            a.add("MODEL ").add(fxDef(FX_AMP, 0).list[clampi(model, 0, 4)]).add("  DRIVE ").num(jr(real(1))).add("%  CAB ").add(fxDef(FX_AMP, 6).list[clampi(cab, 0, 3)]);
-            b.add(model ? "an insert on the lane, before the sends" : "OFF: the lane is not changed");
-            break;
-        }
-        case FX_PUNCH: {   // the knob's swing off the centre: left and right are the two ways, the middle does nothing
-            struct Sides { const char *left, *right; };
-            static constexpr Sides kSides[] = {{"LOW-PASS", "HIGH-PASS"}, {"TRIPLETS", "LOOPS 1/4 .. 1/32"}, {"STOPS IN 1/2 .. 1/16", "WOBBLES"}};   // by MODEL
-            const bool wide = gw >= 300;   // (the desk's box is narrow: no side words)
-            const FxParamDef& models = fxDef(FX_PUNCH, kPunchModel);
-            static_assert(sizeof kSides / sizeof kSides[0] == kPunchModels, "each PUNCH model says what its two sides do");
-            const int model = clampi(v[kPunchModel], 0, kPunchModels - 1);
-            const int mid = gx + gw / 2, y = gy + gh - (wide ? 54 : 26), half = gw / 2 - 20, amt = punchAmount(v[kPunchAmount]);
-            cv.fill(gx + 20, y, gw - 40, 14, kStepOff, 255, 4);
-            cv.fill(mid - 1, y - 8, 2, 30, kInk);
-            const int w = jr(half * (amt < 0 ? -amt : amt) / 1000.0);
-            if (w > 1) cv.fill(amt < 0 ? mid - w : mid, y, w, 14, acc, 255, 4);
-            if (wide) {
-                cv.text(F::kMono400_16, gx + 20, y + 22, kSides[model].left, kDim);
-                cv.text(F::kMono400_16, gx + gw - 20, y + 22, kSides[model].right, kDim, Align::Right);
-            }
-            a.add(models.list[model]);
-            if (wide) a.add(amt == 0 ? "  OFF AT THE CENTRE" : amt < 0 ? "  LEFT" : "  RIGHT");
-            b.add("PUNCH ").num(jr(real(kPunchAmount))).add("%  RESO ").num(jr(real(kPunchReso))).add("%  on the whole mix, before COMP");
-            break;
-        }
-        default: break;
-    }
-    if (title) {
-        cv.text(F::kDisplay600_16, gx + 20, gy + 12, title, acc, Align::Left, kLs04, gw - 40);
-        if (!a.empty()) cv.text(F::kMono400_16, gx + 20, gy + 38, a.c_str(), kInk, Align::Left, 0, gw - 40);
-        return;
-    }
-    if (!a.empty()) cv.text(F::kMono400_16, gx + 20, gy + 14, a.c_str(), kInk, Align::Left, 0, gw - 40);
-    if (!b.empty()) cv.text(F::kMono400_16, gx + 20, gy + 40, b.c_str(), kDim, Align::Left, 0, gw - 40);
+// A picture under its heading
+static void drawTitled(Canvas& cv, const Ui& ui, const UiFrameState& f, int view, Box b, uint32_t acc, const char* title) {
+    constexpr int kHead = 26;
+    cv.text(F::kDisplay600_16, b.x + 4, b.y + 2, title, acc, Align::Left, kLs04, b.w - 8);
+    drawEffect(cv, ui, f, view, {b.x, b.y + kHead, b.w, b.h - kHead}, acc);
 }
 
 // "A · DELAY · TAPE": a slot, its effect and the effect's model
@@ -153,13 +20,13 @@ static void slotTitle(Text& t, const Project& pj, int s, bool named = true) {
     if (e != SLOT_CHORUS) t.add(" " GLYPH_DOT " ").add(fxDef(e, kFxModel).list[clampi(fxValues(pj.fx, e, 0)[kFxModel], 0, fxDef(e, kFxModel).nList - 1)]);
 }
 
-static void drawFxDesk(Canvas& cv, const Ui& ui, uint32_t acc) {
+static void drawFxDesk(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
     const int gy = 148, gh = 176, gw = 442;   // the two slots side by side, the lanes and PUNCH under them
     for (int s = 0; s < cap::kSendSlots; ++s) {
         Text t;
         slotTitle(t, pj, s);
-        drawFxGraph(cv, pj, bpmOf(pj, ui.pattern()), clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1), 0, 32 + s * (gw + 12), gy, gw, gh, s ? kInk : acc, t.c_str());
+        drawTitled(cv, ui, f, clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1), {32 + s * (gw + 12), gy, gw, gh}, s ? kInk : acc, t.c_str());
     }
     // every lane's two sends (its COLOUR), the lane on screen lit; a thrown lane's bar is full and outlined
     const int ly = gy + gh + 12, lh = 438 - ly, cw = 716 / kLanes;
@@ -177,7 +44,7 @@ static void drawFxDesk(Canvas& cv, const Ui& ui, uint32_t acc) {
             if (th) cv.stroke(bx - 2, by - 2, 16, bh + 4, 2, kWarn, false, 255, 4);
         }
     }
-    drawFxGraph(cv, pj, bpmOf(pj, ui.pattern()), FX_PUNCH, 0, 760, ly, 168, lh, acc, "PUNCH");
+    drawTitled(cv, ui, f, FX_PUNCH, {760, ly, 168, lh}, acc, "PUNCH");
 }
 
 // DUCK: what the source just played along the top, and under it the level of the lane on screen, pushed down by each of those hits by its own DUCK
@@ -251,21 +118,22 @@ static void drawFxSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         cv.text(F::kMono400_16, 292, y + 10, t.c_str(), sel ? kDark : kDim, Align::Right, 0, 184);
     }
     const int gx = 316, gw = 612, gh = 290;
+    const Box box{gx, gy, gw, gh};
     switch (row) {
         case FxMode::ROW_SETUP:   // what each slot holds, one above the other
             for (int s = 0; s < cap::kSendSlots; ++s) {
                 Text t;
                 slotTitle(t, pj, s);
-                drawFxGraph(cv, pj, bpmOf(pj, ui.pattern()), clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1), 0, gx, gy + s * (gh / 2 + 2), gw, gh / 2 - 2, s ? kInk : acc, t.c_str());
+                drawTitled(cv, ui, f, clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1), {gx, gy + s * (gh / 2 + 2), gw, gh / 2 - 2}, s ? kInk : acc, t.c_str());
             }
             break;
         case FxMode::ROW_SEND_A: case FxMode::ROW_SEND_B:
-            drawFxGraph(cv, pj, bpmOf(pj, ui.pattern()), clampi(pj.fx.slots[row == FxMode::ROW_SEND_B], 0, SLOT_EFFECTS - 1), 0, gx, gy, gw, gh, acc, nullptr);
+            drawEffect(cv, ui, f, clampi(pj.fx.slots[row == FxMode::ROW_SEND_B], 0, SLOT_EFFECTS - 1), box, acc);
             break;
-        case FxMode::ROW_INSERT: drawFxGraph(cv, pj, bpmOf(pj, ui.pattern()), FX_AMP, part, gx, gy, gw, gh, acc, nullptr); break;
+        case FxMode::ROW_INSERT: drawEffect(cv, ui, f, FX_AMP, box, acc); break;
         case FxMode::ROW_DUCK: drawDuck(cv, ui, f, gx, gy, gw, gh); break;
-        case FxMode::ROW_MIX: drawFxGraph(cv, pj, bpmOf(pj, ui.pattern()), FX_PUNCH, 0, gx, gy, gw, gh, acc, nullptr); break;
-        default: drawFxGraph(cv, pj, bpmOf(pj, ui.pattern()), FX_COMP, 0, gx, gy, gw, gh, acc, nullptr); break;
+        case FxMode::ROW_MIX: drawEffect(cv, ui, f, FX_PUNCH, box, acc); break;
+        default: drawEffect(cv, ui, f, FX_COMP, box, acc); break;
     }
 }
 
@@ -283,7 +151,7 @@ void drawFx(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         h.add("LANE ").num(ui.part() + 1);
         cv.text(F::kDisplay700_22, 32, 99, h.c_str(), kPartHex[ui.part()], Align::Left, 35);
     }
-    if (face == FxMode::DESK) drawFxDesk(cv, ui, acc);
+    if (face == FxMode::DESK) drawFxDesk(cv, ui, f, acc);
     else drawFxSlots(cv, ui, f, acc);
 }
 
