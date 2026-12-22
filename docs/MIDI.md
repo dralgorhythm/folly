@@ -31,6 +31,12 @@ SETUP's CLOCK on `MIDI` (the MIDI IN socket) or `SYNC` (pulses): the steps, the 
 comes in. The song keeps its own tempo: TEMPO still turns that one, and it is what you hear with CLOCK back on `INT`.
 If the other machine stops or its cable comes out, turn CLOCK to `INT`: Folly goes on alone from the step it was on.
 
+On `MIDI`, START plays the song from the slot picked if DECK's SONG page is open, and loops the Ground on show from any other page. STOP and CONTINUE go
+on where the song was. A machine or a DAW that says where it is (Song Position Pointer) takes the song there: the slot, the time round and the step,
+with the mutes, cards and FILL it would have there. Past the end of a song that stops, Folly is silent. On `SYNC`, PLAY on the SONG page plays the song.
+
+If the other machine stops or its cable comes out, turn CLOCK to `INT`: Folly goes on alone from the step it was on.
+
 ## What MIDI OUT sends
 
 On `INT`, START, STOP and a clock (24 ticks a beat) that stays with the steps through every change of tempo, Ground and song, so a drum machine

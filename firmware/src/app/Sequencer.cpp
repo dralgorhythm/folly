@@ -348,6 +348,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         tp_.rowNext = RowNext::None;
         runSeed_ = seed_;   // (a reseed during a run waits for the next PLAY)
         rowStart(tp_.startRow);   // (before the tempo is read: the row's first Ground is the one that plays)
+        if (tp_.startAt >= 0) rowGoTo();
         readTempo(false);
         ramp_.reset();
         energy_ = ground().rest;   // (a run starts at rest: the first step reports no change)
@@ -361,7 +362,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         harm_.start(core::tickOf((uint32_t)(tp_.gstep + 1), 0), runSeed_);
         early_ = 0;
         heardEarly_ = heardNow_ = 0;
-        groundPass_ = 0;
+        groundPass_ = rowOn_ ? row_.pass : 0;
         if (ring_) ring_->restart();
         held_ = 0;
         memset(replayFrom_, 0, sizeof(replayFrom_));
@@ -1069,6 +1070,20 @@ DBOY_COLD void Sequencer::rowStart(int slot) {
     }
     tp_.nextPat = -1;   // (a Ground queued while stopped was for the loop, not for the song)
 }
+// A clock outside starts the run somewhere inside the song: the slot, the time round and the step of its Ground (rowEnter: as if it had played up to there).
+DBOY_COLD void Sequencer::rowGoTo() {
+    uint32_t place = 0;
+    const bool there = rowOn_ && rowLocate(pj_, (uint32_t)tp_.startAt, row_, place);
+    tp_.startAt = -1;
+    if (!there) return;
+    tp_.pstep = (uint16_t)place;
+    tp_.playRow = row_.slot;
+    tp_.repLeft = (uint8_t)(pj_.row[row_.slot].times - row_.pass);
+    if (tp_.pat != pj_.row[row_.slot].ground) {
+        tp_.pat = pj_.row[row_.slot].ground;
+        tp_.patChanges = tp_.patChanges + 1;
+    }
+}
 // The song is another one now, or none: it starts here, on the bar line the next step is on, wherever the Ground that played was in its bars.
 DBOY_COLD void Sequencer::rowTurns() {
     const bool song = tp_.rowNext == RowNext::Song && pj_.rowLen;
@@ -1116,7 +1131,7 @@ DBOY_COLD void Sequencer::rowStep(core::Tick t, uint32_t place) {
     const TempOverlay::ManyLooks looks(performers_);
     if (rowEnters_ || row_.slot != knobSlot_ || (moves && movesLate_)) {
         const bool fresh = rowEnters_;
-        if (fresh) rowEnter(t);
+        if (fresh) rowEnter(t, rowPlace(pj_, row_, place));
         if (moves) performers_.knobs().enter(row_.slot, fresh || movesLate_, performers_);
         movesLate_ = !moves;
         knobSlot_ = row_.slot;
@@ -1188,15 +1203,15 @@ DBOY_COLD void Sequencer::songLand(core::Tick t) {
     probe(ProbeKind::Landing, t, (int)core::kLandKinds, 0, s.posted);
     s.landed = s.posted;
 }
-// Entered at the cursor's slot, the song is as if it had played up to there: the last mute of each lane, the cards still down (the one a card
+// Entered `place` steps into the cursor's slot, the song is as if it had played up to there: the last mute of each lane, the cards still down (the one a card
 // covers too) and a FILL still held. A card with a LIFE is not brought back: when it would have lifted is anyone's guess after a jump.
-DBOY_COLD void Sequencer::rowEnter(core::Tick t) {
+DBOY_COLD void Sequencer::rowEnter(core::Tick t, uint32_t place) {
     rowEnters_ = false;
     rowLeave(t);
     int mute[kLanes], top[kTableSlots], under[kTableSlots], fill = -1;
     for (int& i : mute) i = -1;
     for (int s = 0; s < kTableSlots; ++s) top[s] = under[s] = -1;
-    const int n = rowFirst(pj_, row_.slot);
+    const int n = rowFirst(pj_, row_.slot, place);
     for (int i = 0; i < n; ++i) {
         const core::Landing& l = pj_.rowEvents[i].what;
         if (pj_.rowEvents[i].step >= rowSlotSteps(pj_, pj_.rowEvents[i].slot)) continue;   // (past its slot's end: it never plays)

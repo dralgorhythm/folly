@@ -282,9 +282,30 @@ inline void rowSeek(RowCursor& c, int s) {
     c.slot = (uint8_t)s;
     c.pass = 0;
 }
+// Step `step` of the song, counted from its first slot: the cursor there, and how far into the Ground it is. A song that goes round is as long as it
+// takes; false: the song has stopped by then.
+inline bool rowLocate(const Project& pj, uint32_t step, RowCursor& c, uint32_t& pstep) {
+    uint32_t all = 0;
+    for (int s = 0; s < pj.rowLen; ++s) all += rowSlotSteps(pj, s);
+    if (!all || (step >= all && !pj.rowLoop)) return false;
+    step %= all;
+    int s = 0;
+    for (; step >= rowSlotSteps(pj, s); ++s) step -= rowSlotSteps(pj, s);
+    const uint32_t len = (uint32_t)pj.grounds[pj.row[s].ground].bars * cap::kStepsPerBar;
+    rowSeek(c, s);
+    c.pass = (uint8_t)(step / len);
+    pstep = step % len;
+    return true;
+}
 // Where the cursor is `pstep` steps into the playing Ground, in steps of its slot: where a change that lands now is placed.
 inline uint32_t rowPlace(const Project& pj, const RowCursor& c, uint32_t pstep) {
     return (uint32_t)c.pass * pj.grounds[pj.row[c.slot].ground].bars * cap::kStepsPerBar + pstep;
+}
+// ... and in steps of the song (rowLocate's other way round).
+inline uint32_t rowSongPlace(const Project& pj, const RowCursor& c, uint32_t pstep) {
+    uint32_t at = rowPlace(pj, c, pstep);
+    for (int s = 0; s < c.slot; ++s) at += rowSlotSteps(pj, s);
+    return at;
 }
 // A step line `pstep` steps into the playing Ground: `fn(landing)` for each change due on it, in order. A change whose step has gone by
 // (the player started mid-slot, or an edit landed while it played) is passed over, never played late.

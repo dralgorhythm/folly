@@ -767,12 +767,13 @@ void Ui::start() {
     if (tp_.clockExt) say(audio::sounds::clockSource(pj_) == 1 ? Toast::WaitingMidiClock : Toast::WaitingSync);
     tp_.pstep = 0;
     // PLAY on the ROW face plays the song from the slot under the cursor; anywhere else it loops the Ground on show (design 13.1)
-    const bool song = onSong() && pj_.rowLen > 0 && !tp_.clockExt;
+    const bool song = onSong() && pj_.rowLen > 0;
     tp_.startRow = (int8_t)(song ? rowMode_.playFrom() : -1);
-    tp_.songPlaying = song ? 1 : 0;
+    tp_.startAt = -1;
+    tp_.songPlaying = tp_.ranSong = song ? 1 : 0;
     if (song) songKits();
     if (song) songKitStage(pj_, tp_, rowMode_.cursor());
-    if (song) say(Toast::SongFromSlot, rowMode_.cursor() + 1);
+    if (song && !tp_.clockExt) say(Toast::SongFromSlot, rowMode_.cursor() + 1);
     if (onSong() && !pj_.rowLen && recOn() && !tp_.clockExt) {   // no song yet and REC on: what is played is the song, a slot for each Ground (SongDraft)
         takeFrom_ = undo_.opened();
         tp_.draft.slots[0] = RowSlot{tp_.pat, 1, 0, 0};
@@ -790,6 +791,17 @@ void Ui::start() {
     tp_.playGen = tp_.playGen + 1;
     tp_.playing = 1;   // last: the sequencer starts on this
     dirty();
+}
+
+// Stopped, and a clock outside may start it at any moment: from the slot it would (the song page's, or where the clock says), its kit staged.
+void Ui::waitsOutside() {
+    const bool song = onSong() && pj_.rowLen > 0;
+    tp_.startRow = (int8_t)(song ? rowMode_.playSlot() : -1);
+    if (!song && !(tp_.ranSong && tp_.startAt >= 0)) return;
+    RowCursor c;
+    uint32_t place;
+    if (tp_.startAt < 0 || !rowLocate(pj_, (uint32_t)tp_.startAt, c, place)) rowSeek(c, tp_.startRow < 0 ? 0 : tp_.startRow);
+    songKitStage(pj_, tp_, c.slot);
 }
 
 void Ui::stop() {
@@ -2616,6 +2628,7 @@ void Ui::tick() {
     if (rowMode_.lapsed()) dirty();
     songKits();
     if (nextSong_.posted && tp_.song.row && tp_.song.waits()) songKitStage(*tp_.song.other, tp_, 0);   // (the kit of the first slot of the song that comes, ahead of its line)
+    else if (tp_.clockExt && !tp_.playing) waitsOutside();
     else songKitStage(pj_, tp_);
     if (songKitSeen_ != tp_.songKit.moved) { songKitSeen_ = tp_.songKit.moved; engine_.wavesChanged(); ensurePage(); dirty(); }   // the song changed the kit
     settle();
