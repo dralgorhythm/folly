@@ -68,7 +68,7 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) const {
             c.label.add(smp ? "PITCH" : "NOTE");
             c.value.sgn(n);
             if (smp) c.value.add(" st");
-            else noteName(c.dest, clampi(scaleNote(ln.root + n, pj.key, pj.scale), 0, 127), Spelling(pj));   // (what plays: a high root and +24 run out of notes)
+            else noteName(c.dest, clampi(scaleNote(ln.root + n, pj.key, pj.scale), 0, 127), pj);   // (what plays: a high root and +24 run out of notes)
             c.warn = stop_ != 0;
             return true;
         }
