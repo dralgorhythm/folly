@@ -153,10 +153,7 @@ void drawShelf(gfx::Canvas& c, int slot) {
     }
 }
 
-void draw(gfx::Canvas& c, const void* st, Rect a) {
-    const State& s = *static_cast<const State*>(st);
-    const worlds::WorldDesc* d = s.v.desc;
-    if (!d) { drawShelf(c, s.slot); return; }
+void drawScene(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d, Rect a) {
     if (d->face) {
         worlds::FaceIn in{s.v.state, s.v.knobs, {}, s.v.cycle, s.channel, s.v.mischiefFired, kAccent, {}, {}};
         memcpy(in.lane, s.lane, sizeof in.lane);
@@ -166,6 +163,12 @@ void draw(gfx::Canvas& c, const void* st, Rect a) {
     } else if (d->draw) {
         d->draw(s.v.state, c, a, kAccent);
     }
+}
+void draw(gfx::Canvas& c, const void* st, Rect a) {
+    const State& s = *static_cast<const State*>(st);
+    const worlds::WorldDesc* d = s.v.desc;
+    if (!d) { drawShelf(c, s.slot); return; }
+    drawScene(c, s, d, a);
     drawChoice(c, s, d);
 }
 }  // namespace
@@ -179,6 +182,14 @@ void worldOnShow(const app::ViewSource& ui, worlds::SlotView& v, int& slot, uint
     if (d == v.desc) return;
     v = worlds::SlotView();
     if (d) startView(v, *d, w.knobs, w.seed);
+}
+
+const worlds::WorldDesc* drawWorldScene(gfx::Canvas& c, const app::ViewSource& ui, uint8_t& channel) {
+    State s;
+    frame(ui, &s);
+    channel = s.channel;
+    if (s.v.desc) drawScene(c, s, s.v.desc, Rect{0, 0, gfx::kWidth, gfx::kHeight});
+    return s.v.desc;
 }
 
 void setBackdrops(const gfx::BackdropShelf* shelf) { gShelf = shelf; }

@@ -1,3 +1,4 @@
+#include "app/LaneBytes.h"
 #include "app/ProjectFile.h"
 
 #include "app/Kit.h"
@@ -186,6 +187,7 @@ uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, const SampleLib* l
 bool readKit(ByteSource& in, Project& scratch, Kit& out, const SampleLib* lib, int* missing) {
     if (!readProject(in, scratch, scratch, lib, missing)) return false;
     kitOf(scratch, scratch.name, out);
+    for (Sound& s : out.sounds) s.stacks = 0;   // (a kit has no steps of its own to keep)
     return true;
 }
 void sanitize(Project& pj) {
@@ -296,8 +298,9 @@ const Ground& blank() {
     return *gBlank;
 }
 bool gUsed[kMaxSamples];
-// What a file's sounds are, written after each: 0 (or nothing), then DRIVE and BITS as they are today (engines/ColourParams.h), then STRING and METAL level across the keys
-enum : uint8_t { kSoundsDrive = 1, kSoundsKeys = 2, kSoundsNow = kSoundsKeys };
+// What a file's sounds are, written after each: 0 (or nothing), then DRIVE and BITS as they are today (engines/ColourParams.h), then STRING and METAL level across the keys,
+// then a chord sound playing a chord step's root (app/ChordSound.h)
+enum : uint8_t { kSoundsDrive = 1, kSoundsKeys = 2, kSoundsRoot = 3, kSoundsNow = kSoundsRoot };
 bool gOldColour;   // the file being read is from before DRIVE and BITS changed: its BITS locks are converted (KIT is read first)
 int16_t gMap[kMaxSamples];
 
@@ -397,6 +400,7 @@ void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
     o.u8(s.role);   // (appended: an older file's sounds play NONE)
     o.u16(s.trim);  // (appended: an older file's sounds have their loudness match inside LEVEL)
     o.u8(kSoundsNow);   // (appended: an older file's sounds are converted)
+    o.u8(s.stacks);
 }
 int getSound(Cur& c, Sound& s, ParamsOf paramsOf) {   // what the file's sounds are (kSoundsNow)
     const uint8_t ch = s.midiCh, note = s.midiNote;   // makeProject's channel map stays unless the file says otherwise
@@ -430,6 +434,7 @@ int getSound(Cur& c, Sound& s, ParamsOf paramsOf) {   // what the file's sounds 
         s.trim = (int16_t)(s.trim + engines::colour::driveTrim(s.colour[engines::colour::DRIVE]));   // (sanitize clamps it)
         s.colour[engines::colour::BITS] = engines::colour::bitsFromOld(s.colour[engines::colour::BITS]);
     }
+    s.stacks = made < kSoundsRoot || c.u8(0) != 0;   // (an older song's chords sound as they did)
     return made;
 }
 
@@ -525,13 +530,10 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
     o.u8(cap::kLanes);
     for (const LaneHead& h : g.lanes)
         record(o, [&](Out& r) {
-            r.u8(h.source); r.u8(h.world); r.u8(h.follow); r.u8(h.channel); r.u8(h.combine); r.u8(h.energy);
-            r.u8(h.len); r.u8(h.euK); r.u8(h.euR); r.u8(h.root); r.u8(h.gate);
-            r.u8(h.arp.mode); r.u8(h.arp.rate); r.u8(h.arp.oct); r.u8(h.arp.gate);
-            r.u8(h.pitch); r.u8((uint8_t)h.base); r.u8(h.range); r.u8(h.stray); r.u8(h.reach);   // H02, appended
-            r.u16(h.phrase); r.u8(h.rotate); r.u8(h.rate);   // F01, appended
-            r.u8((uint8_t)h.lean);   // LEAN, appended (an older file's lanes sit on the line)
-            r.u8((uint8_t)h.accent);   // ACCENT, appended (an older file's lanes have none)
+            for (const LaneByte& b : kLaneBytes) {   // (the order is the file's: app/LaneBytes.h)
+                if (b.wide == 2) r.u16((uint16_t)laneByteGet(h, b));
+                else r.u8((uint8_t)laneByteGet(h, b));
+            }
         });
     o.u8(cap::kWorldSlots);
     for (const WorldSetup& w : g.worlds)
@@ -597,17 +599,10 @@ void getGround(Cur& c, Project& pj) {
         Cur r = c.sub16();
         if (i < cap::kLanes) {
             LaneHead& h = g.lanes[i];
-            h.source = (uint8_t)r.u8(h.source); h.world = (uint8_t)r.u8(h.world); h.follow = (uint8_t)r.u8(h.follow);
-            h.channel = (uint8_t)r.u8(h.channel); h.combine = (uint8_t)r.u8(h.combine); h.energy = (uint8_t)r.u8(h.energy);
-            h.len = (uint8_t)r.u8(h.len); h.euK = (uint8_t)r.u8(h.euK); h.euR = (uint8_t)r.u8(h.euR);
-            h.root = (uint8_t)r.u8(h.root); h.gate = (uint8_t)r.u8(h.gate);
-            h.arp.mode = (uint8_t)r.u8(h.arp.mode); h.arp.rate = (uint8_t)r.u8(h.arp.rate);
-            h.arp.oct = (uint8_t)r.u8(h.arp.oct); h.arp.gate = (uint8_t)r.u8(h.arp.gate);
-            h.pitch = (uint8_t)r.u8(h.pitch); h.base = (int8_t)r.u8((uint8_t)h.base); h.range = (uint8_t)r.u8(h.range);
-            h.stray = (uint8_t)r.u8(h.stray); h.reach = (uint8_t)r.u8(h.reach);
-            h.phrase = (uint16_t)r.u16(h.phrase); h.rotate = (uint8_t)r.u8(h.rotate); h.rate = (uint8_t)r.u8(h.rate);
-            h.lean = (int8_t)r.u8((uint8_t)h.lean);
-            h.accent = (int8_t)r.u8((uint8_t)h.accent);
+            for (const LaneByte& b : kLaneBytes) {   // (a file that ends sooner leaves the rest as a new lane has them)
+                const int was = laneByteGet(h, b);
+                laneByteSet(h, b, b.wide == 2 ? (int)r.u16((uint16_t)was) : (int)r.u8((uint8_t)was));
+            }
         }
         r.skip();
     }
@@ -1082,6 +1077,7 @@ uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, ParamsOf paramsOf,
 bool readKit(ByteSource& in, Project& scratch, Kit& out, ParamsOf paramsOf, const SampleLib* lib, int* missing) {
     if (!readProject(in, scratch, scratch, paramsOf, lib, missing)) return false;
     kitOf(scratch, scratch.name, out);
+    for (Sound& s : out.sounds) s.stacks = 0;   // (a kit has no steps of its own to keep)
     return true;
 }
 

@@ -182,35 +182,30 @@ static void drawLadder(Canvas& cv, const LaneTrack& tr, const LaneHead& ln, int 
     }
 }
 
-// SOURCE on a lane a world plays: the world small, its name and the lane's channel beside it, and what the channel just played. WORLD chooses it.
+// SOURCE on a lane a world plays: the world itself by night (Screen.cpp), with what moves in it lit, its name and the lane's channel, and what the
+// channel just played. WORLD chooses it.
 static void drawWorldLane(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    constexpr int kX = 48, kY = kMainTop + 12, kW = 420, kH = 222, kTextX = kX + kW + 32;
-    worlds::SlotView v;
-    int slot = 0;
+    constexpr int kX = 48, kY = kMainTop + 4, kPassY = kMainTop + 246, kPassH = 92;
     uint8_t channel = 0;
-    views::worldOnShow(ui, v, slot, channel);
-    const worlds::WorldDesc* d = v.desc;
+    const worlds::WorldDesc* const d = views::drawWorldScene(cv, ui, channel);
     const uint32_t lane = kPartHex[ui.sel()];
-    cv.fill(kX, kY, kW, kH, kDark, 255, 6);
-    if (d && d->draw) {
-        cv.pushClip(kX, kY, kW, kH);
-        d->draw(v.state, cv, worlds::WorldRect{kX, kY, kW, kH}, acc);
-        cv.popClip();
-    }
-    cv.stroke(kX, kY, kW, kH, 1, kLine, false, 255, 6);
     Text t;
     t.add(d ? d->name : "NO WORLD YET");
     upper(t);
-    cv.text(F::kDisplay700_22, kTextX, kY + 60, t.c_str(), acc, Align::Left, kLs04);
-    if (d && channel < d->channels && d->channelName[channel]) cv.text(F::kDisplay600_16, kTextX, kY + 96, d->channelName[channel], lane, Align::Left, kLs04);
     Text key;
     key.add(keymap::capOf(Key::Osc1)).add(d ? "  CHANGES THE WORLD" : "  CHOOSES ONE");
-    cv.text(F::kDisplay600_16, kTextX, kY + 132, key.c_str(), kDim, Align::Left, kLs04);
+    const char* const plays = d && channel < d->channels && d->channelName[channel] ? d->channelName[channel] : "";
+    // the names in one line on a plate, as a page's label
+    const int nameW = Canvas::measure(F::kDisplay700_22, t.c_str(), kLs04), playsW = *plays ? Canvas::measure(F::kDisplay600_16, plays, kLs04) + 18 : 0, keyW = Canvas::measure(F::kDisplay600_16, key.c_str(), kLs04) + 24;
+    cv.fill(kX - 12, kY, nameW + playsW + keyW + 24, 33, 0x0c0e18, 190, 6);
+    cv.text(F::kDisplay700_22, kX, kY + 4, t.c_str(), acc, Align::Left, kLs04);
+    if (*plays) cv.text(F::kDisplay600_16, kX + nameW + 18, kY + 8, plays, lane, Align::Left, kLs04);
+    cv.text(F::kDisplay600_16, kX + nameW + playsW + 24, kY + 8, key.c_str(), kCapInk, Align::Left, kLs04);
     const LaneHead& ln = ui.pattern().lanes[ui.sel()];
     const Sound& sound = ui.project().sounds[ui.sel()];
     const int lean = leanPx(ui.project(), ln, ui.sel(), (kWidth - 2 * kX) / (ln.len ? ln.len : 1));
-    if (Harmony::followOf(ln, sound.role) == Follow::Free) drawPass(cv, f.track[ui.sel()], kY + kH + 16, 92, lane, lean, liftOf(f.tp, ln), ln.len);
-    else drawLadder(cv, f.track[ui.sel()], ln, kY + kH + 16, 92, lane, strayAlpha(ln, sound), ui.transport().energy > ui.pattern().rest,
+    if (Harmony::followOf(ln, sound.role) == Follow::Free) drawPass(cv, f.track[ui.sel()], kPassY, kPassH, lane, lean, liftOf(f.tp, ln), ln.len);
+    else drawLadder(cv, f.track[ui.sel()], ln, kPassY, kPassH, lane, strayAlpha(ln, sound), ui.transport().energy > ui.pattern().rest,
                     f.tp.playing && f.tp.shownStep >= 0 && ln.len ? f.tp.shownStep % ln.len : -1, lean);
 }
 

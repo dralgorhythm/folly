@@ -68,7 +68,7 @@ static void drawSample(Canvas& cv, const Ui& ui, uint32_t acc, const int16_t* pg
         hi16[x] = (int16_t)(lo16[x] + (hh > 1 ? hh : 1));
         pick[x] = f >= s0 && f <= s1 ? 0 : 1;   // dim outside the playing region
     }
-    cv.columns(x0, lo16, hi16, pick, w, acc, 0x3a3129);
+    cv.columns(x0, lo16, hi16, pick, w, acc, 0x6a6058);
     if (sl && sl->frames) {
         for (int k = 0; k < sl->count; ++k) {
             const int x = jr(x0 + (double)sl->s[k].start / sl->frames * w);
@@ -128,9 +128,7 @@ static void drawSoundLabel(Canvas& cv, const Ui& ui, const UiFrameState& f, uint
     }
     upper(v);
     auto wide = [](const char* s) { return Canvas::measure(F::kDisplay600_16, s, kLs06); };
-    int np = 0;
-    enginePages(pj.sounds[ui.part()].engine, &np);
-    if (ui.page() >= kFaceEngine && enginePageOf(ui.page()) < np && views::backdropOf(pj.sounds[ui.part()].engine)) cv.fill(15, 90, wide("LANE ") + wide(lno.c_str()) + wide(v.c_str()) + 18, 27, 0x0c0e18, 170, 6);   // a painted sky under it may be pale
+    if (views::backdropOf(pj.sounds[ui.part()].engine)) cv.fill(15, 90, wide("LANE ") + wide(lno.c_str()) + wide(v.c_str()) + 18, 27, 0x0c0e18, 170, 6);   // a painted sky under it may be pale
     int x = 24 + cv.text(F::kDisplay600_16, 24, 95, "LANE ", kDim, Align::Left, kLs06);
     x += cv.text(F::kDisplay600_16, x, 95, lno.c_str(), acc, Align::Left, kLs06);
     cv.text(F::kDisplay600_16, x, 95, v.c_str(), kDim, Align::Left, kLs06);
@@ -188,12 +186,13 @@ static void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, cons
     cv.fill(kSideX + (kSideRoom - 20) * (v[col::PAN] + 1000) / 2000, kPanY - 10, 20, 20, acc, 255, 10);
     // the sends, in slot order: what the hit throws into each
     constexpr uint32_t kFlashMs = 140;
+    cv.fill(kSideX - 8, kColTop + kColH + 2, kSideRoom + 16, 25, 0x0c0e18, 170, 6);   // (their names, over a scene)
     const int sends[cap::kSendSlots] = {v[col::DELAY], v[col::REVERB]};
     for (int k = 0; k < cap::kSendSlots; ++k) {
         const int x = kSideX + k * (kSideRoom - kColW), h = kColH * sends[k] / 1000;
-        cv.fill(x, kColTop, kColW, kColH, kStepOff, 255, 5);
+        cv.fill(x, kColTop, kColW, kColH, kStepOff, 200, 5);
         if (h) cv.fill(x, kColTop + kColH - h, kColW, h, hit && f.hitAgeMs < kFlashMs ? mix(kWhite, acc, 120) : acc, 230, 5);
-        cv.text(F::kDisplay600_16, x + kColW / 2, kColTop + kColH + 6, sendName(pj, k), kDim, Align::Center, kLs02);
+        cv.text(F::kDisplay600_16, x + kColW / 2, kColTop + kColH + 6, sendName(pj, k), kCapInk, Align::Center, kLs02);
     }
 }
 
@@ -235,7 +234,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         }
     }
     constexpr int kGridRows = 6;   // the faint rules behind the picture, as drawSound's
-    for (int i = 1; i < kGridRows; ++i) cv.fill(0, T + H * i / kGridRows, W, 1, 0x241e19);
+    if (!views::backdropOf(so.engine)) for (int i = 1; i < kGridRows; ++i) cv.fill(0, T + H * i / kGridRows, W, 1, 0x241e19);
     Text t;
     if (page == kFaceColour || page == kFaceColourDeep) {
         int16_t v[engines::colour::kParams];
@@ -280,7 +279,7 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         return;
     }
     // grid
-    for (int i = 1; i < 6; ++i) cv.fill(0, T + H * i / 6, W, 1, 0x241e19);   // count-ok: the curve view's six grid bands
+    if (!views::backdropOf(ui.project().sounds[ui.part()].engine)) for (int i = 1; i < 6; ++i) cv.fill(0, T + H * i / 6, W, 1, 0x241e19);   // count-ok: the curve view's six grid bands
     const int mid = H / 2 + 10;
     const double amp = 120;
     int16_t* const ys = gColumns.a;

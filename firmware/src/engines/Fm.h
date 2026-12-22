@@ -32,6 +32,7 @@ extern const Preset kPresets[];
 extern const int kPresetCount;
 // The chord's intervals in semitones (n of them, the root first), for the tests.
 const int8_t* chordNotes(int chord, int* n);
+constexpr bool wholeChord(int chord) { return chord > kFifth; }   // a chord of three notes or more: with OCT or FIFTH a voice is still one note
 float ratioOf(int ratio);
 
 }  // namespace fm

@@ -17,6 +17,7 @@ DBOY_COLD inline bool presetSound(const Project& pj, int sound, int id, Sound& s
     int16_t sends[kSends];
     if (!applyPresetFx(f, sound, id, sends, sendsInUse(pj, sound)) || !applyPresetSound(to, s.params, s.colour, id, &s.trim)) return false;
     s.engine = to;
+    s.stacks = 0;
     s.colour[engines::colour::DELAY] = sendToColour(sends[0]);   // (after its COLOUR: the sends live there)
     s.colour[engines::colour::REVERB] = sendToColour(sends[1]);
     if (presetVoices(id) > 0) s.voices = (uint8_t)presetVoices(id);   // the voices it was made for

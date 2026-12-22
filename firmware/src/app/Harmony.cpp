@@ -184,6 +184,14 @@ int Harmony::stepNotes(int li, const LaneHead& lh, Follow f, int stepNote, int c
     return voiceChord(root, iv, diatonicChord(pj_.scale, notch, n, iv), inv, spread, out);
 }
 
+int Harmony::rootAmong(const LaneHead& lh, Follow f, bool sampler, int stepNote, core::Tick at, const int* notes, int n) {
+    const int root = f == Follow::Free ? (sampler ? 0 : lh.root) + stepNote
+                     : f == Follow::Key ? note(lh.root, f, lh.base + stepNote, chordAt(at)) : laneTonic(lh.root, pj_.key) + chordAt(at).root;
+    int at0 = 0;
+    for (int k = n - 1; k >= 0; --k) if (mod(notes[k] - root, 12) == 0) at0 = k;
+    return at0;
+}
+
 // A CHORD lane's chord: `c` stacked to the Ground's STACK, led to the inversion nearest the lane's last one (its top line moves by step), inside a
 // window from the lane's tonic in BASE's octave so a loop never drifts, then SPREAD. Led once per chord and notch; later steps read it back.
 int Harmony::chordVoicing(int li, const HeardChord& c, int tonic, int notch, int* out) {
