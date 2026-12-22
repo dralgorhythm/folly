@@ -94,6 +94,7 @@ void drawSave(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawListen(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawSource(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawRow(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void drawDeck(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawHand(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 
 }  // namespace gfx::page

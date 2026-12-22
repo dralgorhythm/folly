@@ -154,6 +154,11 @@ struct Rig {
     // playing, `ms` after lane `lane` sounded
     void struckLane(int lane, uint32_t ms) { tp.playing = 1; tp.hitAtMs[lane] = sv.now; sv.now += ms; }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
+    void muteKeys(std::initializer_list<int> lanes) {   // left M held, these lanes tapped
+        ui->keyDown(Key::Mute); sv.now += 300; ui->tick();
+        for (int l : lanes) { ui->layerDown(l); ui->layerUp(l); }
+        ui->keyUp(Key::Mute);
+    }
     void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
     // the keys as the states were first written: FX's key cycled its views, STEP's its faces (STEPS, CHORD, TRACKER), a sound key opened its page
     void fxNext() { if (ui->mode() != Mode::Fx) key(Key::ModK); else key(Key::Down); }
@@ -341,7 +346,7 @@ inline const ScreenStateList& screenStates() {
             r.ui->ps.cursor = 0;
             r.ui->tick();
         }},
-        {"deck-row-empty", [](Rig& r) { r.key(Key::Glob); }},   // DECK's ROW face with no song yet: it names the keys that start one
+        {"deck-row-empty", [](Rig& r) { r.key(Key::Glob); r.key(Key::Right); }},   // DECK's ROW face with no song yet: it names the keys that start one
         {"deck-row", [](Rig& r) {   // ROW (design 13.1): A A B A with a turnaround, the second slot playing, the third picked, two changes placed
             r.pj->grounds[1].bars = 2; r.pj->grounds[2].bars = 4;
             const uint8_t g[] = {0, 1, 0, 2, 0}, times[] = {2, 1, 2, 1, 4};
@@ -349,7 +354,7 @@ inline const ScreenStateList& screenStates() {
             app::rowEventAdd(*r.pj, 1, 16, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 3, 0, 1});
             app::rowEventAdd(*r.pj, 3, 0, core::Landing{core::LandKind::Fill, core::LandGrid::Step, 1, 0, 0});
             r.pj->rowLoop = 1;
-            r.key(Key::Glob); r.key(Key::Down); r.key(Key::Down);
+            r.key(Key::Glob); r.key(Key::Right); r.key(Key::Down); r.key(Key::Down);
             r.tp.playing = 1; r.tp.songPlaying = 1; r.tp.pat = 1; r.tp.playRow = 1; r.tp.repLeft = 1; r.tp.shownStep = 20;
             r.ui->tick();
         }},
@@ -510,6 +515,12 @@ inline const ScreenStateList& screenStates() {
         {"shift_turn", [](Rig& r) { r.soundPage(PG_FLT1); r.ui->keyDown(Key::Shift); r.ui->turn(0, 1); r.sv.now += 400; r.ui->tick(); }},
         // HAND held (P05, design L15): the table and the hand over the page; then two cards down (stopped: they land at once) and HAND held again
         {"hand", [](Rig& r) { handDeal(r); r.ui->keyDown(Key::Spare); }},
+        {"deck-table", [](Rig& r) {   // DECK's TABLE face (design 13.2): the hand dealt, one card down, the third slot picked
+             handDeal(r);
+             r.key(Key::Glob);
+             r.ui->layerDown(1); r.ui->layerUp(1);
+             r.key(Key::Down); r.key(Key::Down);
+         }},
         {"hand_table", [](Rig& r) {
              handDeal(r);
              r.ui->keyDown(Key::Spare);
@@ -518,6 +529,20 @@ inline const ScreenStateList& screenStates() {
              r.ui->keyUp(Key::Spare);
              r.ui->keyDown(Key::Spare);
          }},
+        // What was asked for and waits for the bar line, playing: the one amber mark on HOME, MIX, the hand and the capsule beside the lanes
+        {"wait_mutes", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.muteKeys({1, 3, 6}); }},
+        {"wait_mix", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); r.play(3 * 375 + 60); r.muteKeys({1, 3, 9}); }},
+        {"wait_cards", [](Rig& r) {   // one card down, one coming, then the first lifting
+             handDeal(r);
+             r.ui->keyDown(Key::Spare);
+             r.ui->layerDown(1); r.ui->layerUp(1);
+             r.play(3 * 375);
+             r.ui->layerDown(2); r.ui->layerUp(2);
+             r.ui->layerDown(1); r.ui->layerUp(1);
+         }},
+        // a hold and what it changes: FILL's Energy on its knob; TEMP's FILTER turned, with a mark where it goes home to
+        {"fill_held", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.ui->keyDown(Key::Fill); r.play(330); }},
+        {"temp_held", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.ui->keyDown(Key::StepK); r.sv.now += 400; r.ui->tick(); for (int i = 0; i < 12; ++i) r.ui->turn(7, -3); }},
         // power-on, until the first frame (gfx::drawSplash, drawn by renderScreen): no stone lit yet; all lit, a waning gibbous; a new moon
         {"mark", [](Rig&) {}},
         {"mark_ready", [](Rig&) {}},

@@ -72,7 +72,7 @@ ModeController& Ui::controller() {
         case Mode::ProjectM: return projectMode_;
         case Mode::Info: return harmonyMode_.face() == HarmonyMode::LIST ? (ModeController&)projectMode_ : harmonyMode_;   // INFO: HARMONY, then the list
         case Mode::Step: return stepMode_;
-        case Mode::Song: return rowMode_;   // DECK's ROW face (the old SONG mode's number)
+        case Mode::Song: return deckFace_ == kDeckSong ? (ModeController&)rowMode_ : tableMode_;   // DECK: TABLE, then the song (the old SONG mode's number)
         case Mode::Sound: return soundMode_;
         case Mode::Mixer: return mixerMode_;
         case Mode::Browse: return browseMode_;
@@ -185,16 +185,8 @@ bool Ui::worldChoosing(int& gives) const {
     return worldMode_.choosing();
 }
 
-void Ui::frame(UiFrameState& f) const {
-    f.tp.playing = tp_.playing;
-    f.tp.songPlaying = tp_.songPlaying;
-    f.tp.pat = tp_.pat;
-    f.tp.nextPat = tp_.nextPat;
-    f.tp.fill = tp_.fill;
-    f.tp.songIdx = tp_.songIdx;
-    f.tp.playRow = tp_.playRow;
-    f.tp.repLeft = tp_.repLeft;
-    f.tp.shownStep = tp_.shownStep;
+// What the player's hands have set going, over what the project says: what waits for the bar, where TEMP's knobs go home to, and the Energy FILL plays at.
+void Ui::gestures(UiFrameState& f) const {
     if (tp_.playing) {
         for (int i = 0; i < kLanes; ++i) if (mutePending(tp_, i)) f.wait.mutes |= (uint16_t)(1u << i);
         for (int s = 0; s < kTableSlots; ++s) {
@@ -205,11 +197,29 @@ void Ui::frame(UiFrameState& f) const {
         if (waits(chordWait_)) f.wait.chord = (int8_t)(chordWait_.what - 1);
         f.wait.beat = f.tp.shownStep % cap::kStepsPerBeat < cap::kStepsPerBeat / 2;
     }
-    if (tempAway(tp_.temp)) {
-        Bind b[8];
-        bindings(b);
-        for (int i = 0; i < 8; ++i) if (const HomeBar* h = homeOf(b[i])) f.home[i] = h->bar;   // count-ok: the eight knobs
+    Bind b[8];
+    bindings(b);
+    const uint8_t rest = pattern().rest, energy = tp_.playing ? tp_.energy : tp_.fill ? (uint8_t)EN_PEAK : rest;   // (stopped, FILL held shows its steps)
+    const bool held = fillHold_ != FH_NONE || energy != rest;   // from the press: it climbs (or drains) from rest to the bar line
+    for (int i = 0; i < 8; ++i) {   // count-ok: the eight knobs
+        f.home[i] = homeBar(b[i]);
+        if (b[i].id != B::Table || b[i].bd != BD::Energy || i == f.active || !held) continue;   // (the ENERGY knob itself moves the rest level: turned, it shows that)
+        f.cells[i].value.clear();
+        f.cells[i].value.add(energyName(energy));
+        f.cells[i].pend = true;
     }
+}
+
+void Ui::frame(UiFrameState& f) const {
+    f.tp.playing = tp_.playing;
+    f.tp.songPlaying = tp_.songPlaying;
+    f.tp.pat = tp_.pat;
+    f.tp.nextPat = tp_.nextPat;
+    f.tp.fill = tp_.fill;
+    f.tp.songIdx = tp_.songIdx;
+    f.tp.playRow = tp_.playRow;
+    f.tp.repLeft = tp_.repLeft;
+    f.tp.shownStep = tp_.shownStep;
     cells(f.cells);
     for (int i = 0; i < kSounds; ++i) f.voices[i] = activeVoices(i);
     if (ps.mode == Mode::Mixer)
@@ -218,12 +228,13 @@ void Ui::frame(UiFrameState& f) const {
         for (int i = 0; i < cap::kListenPoints; ++i) f.listen[i] = status_.listenOut(curSound(), i);
     f.degradeLevel = degradeLevel();
     f.active = turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kTurnLitMs ? turnEnc_ : -1;
+    gestures(f);
     f.shiftMap = shiftMap();
     f.hand = handDown_;
     f.hitAgeMs = clock_.nowMs() - tp_.hitAtMs[ps.sel];
     f.banks = status_.waveBanks();
     const bool duck = ps.mode == Mode::Fx && fxMode_.face() == FxMode::SLOTS && fxMode_.row() == FxMode::ROW_DUCK;   // it draws what its source just played
-    const bool song = ps.mode == Mode::Song && tp_.songPlaying;   // the song page: the sheet being played shows it too
+    const bool song = onSong() && tp_.songPlaying;   // the song page: the sheet being played shows it too
     if (ps.mode != Mode::Play && ps.mode != Mode::Source && !duck && !song) return;
     const bool home = ps.mode == Mode::Play || song;   // SOURCE draws the selected lane, and the one it follows with every hit it has
     const HitRing* ring = status_.hitRing();
@@ -241,6 +252,11 @@ const Ui::HomeBar* Ui::homeOf(const Bind& b) const {
         if (h.knob.id == b.id && h.knob.arg == b.arg && h.knob.bd == b.bd && h.mode == ps.mode && h.face == face() && h.sel == ps.sel) return &h;
     }
     return nullptr;
+}
+
+float Ui::homeBar(const Bind& b) const {
+    const HomeBar* h = tempAway(tp_.temp) ? homeOf(b) : nullptr;
+    return h ? h->bar : -1.0f;
 }
 
 bool Ui::shiftMap() const { return ps.shift && !shiftUsed_ && clock_.nowMs() - shiftAt_ >= kShiftMapMs; }
@@ -465,6 +481,7 @@ int Ui::face() const {
     if (p == Place::World) return worldMode_.slot();   // its faces are the two slots, A and B
     if (p == Place::Fx) return fxMode_.face();         // DESK, SLOTS
     if (p == Place::Info) return harmonyMode_.face();  // HARMONY, SETUP
+    if (p == Place::Deck) return deckFace_;            // TABLE, SONG
     if (p == Place::Excite || p == Place::Body || p == Place::Colour) {
         const UnitId e = sound().engine;
         for (int i = 0, n = facesOf(p, e); i < n; ++i)
@@ -488,6 +505,7 @@ bool Ui::stepFace(int dir) {
     if (p == Place::Step) stepMode_.setFace(f);
     else if (p == Place::Fx) fxMode_.setFace(f);
     else if (p == Place::Info) harmonyMode_.setFace(f);
+    else if (p == Place::Deck) { deckFace_ = (uint8_t)f; dirty(); }
     else setMode(Mode::Sound, faceOf(p, sound().engine, f).page);
     say(Toast::Name, faceOf(p, sound().engine, f).name);
     return true;
@@ -514,6 +532,7 @@ void Ui::openPlace(const ViewRow& v) {
         case Place::Memory: slot_ = undo_.beside.slot == kNoSlot ? kNewRow : undo_.beside.slot; setMode(Mode::ProjectM); break;   // on the song in memory; none: the first new song
         case Place::World: worldMode_.entered(); setMode(Mode::World); break;
         case Place::Info: harmonyMode_.setFace(HarmonyMode::HARMONY); setMode(Mode::Info); break;   // face one first (design 11.2)
+        case Place::Deck: deckFace_ = kDeckTable; setMode(v.mode); break;   // always TABLE: a key takes you to one known place (design 13.2)
         default: setMode(v.mode); break;
     }
 }
@@ -545,7 +564,7 @@ void Ui::start() {
     if (tp_.clockExt) say(audio::sounds::clockSource(pj_) == 1 ? Toast::WaitingMidiClock : Toast::WaitingSync);
     tp_.pstep = 0;
     // PLAY on the ROW face plays the song from the slot under the cursor; anywhere else it loops the Ground on show (design 13.1)
-    const bool song = ps.mode == Mode::Song && pj_.rowLen > 0 && !tp_.clockExt;
+    const bool song = onSong() && pj_.rowLen > 0 && !tp_.clockExt;
     tp_.startRow = (int8_t)(song ? rowMode_.cursor() : -1);
     tp_.songPlaying = song ? 1 : 0;
     if (song) say(Toast::SongFromSlot, rowMode_.cursor() + 1);
@@ -747,6 +766,7 @@ void Ui::rowKey(int key) {
     deckUsed_ = true;
     if (tp_.playing) { say(Toast::StopToType); return; }
     if (ps.mode != Mode::Song) setMode(Mode::Song);
+    deckFace_ = kDeckSong;
     const int at = rowMode_.cursor() < pj_.rowLen && pj_.rowLen ? rowMode_.cursor() : pj_.rowLen;
     rowMode_.writeGround(key);
     if (at < pj_.rowLen) say(Toast::SlotIsGround, at + 1, key + 1);
@@ -1520,7 +1540,7 @@ void Ui::layerDown(int i) {
     toasts_.pressed();
     if (ps.mode == Mode::Save) return;
     if (muteDown_ && i < kLanes) { muteUsed_ = true; muteLane(i, muteNow_ || ps.shift); return; }   // M held: that lane's mute; the selected lane stays
-    if (handDown_ && i < cap::kHandSlots) { handKey(i); return; }   // HAND held: the hand's cards
+    if ((handDown_ || (onTable() && !deckDown_)) && i < cap::kHandSlots) { handKey(i); return; }   // HAND held, or DECK's TABLE on screen: the hand's cards
     if (fxDown_ && i < kLanes) { throwKey(i); return; }   // FX held: THROW
     if (infoDown_ && i < kLanes) { chordKey(i); return; }   // INFO held: chords
     if (deckDown_ && i < kLanes) { rowKey(i); return; }     // DECK held: the lane keys type Grounds into the song
