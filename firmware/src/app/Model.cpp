@@ -610,6 +610,16 @@ void samplesUsed(const Project& pj, bool* used, int count) {
     }
 }
 
+void keepLanesSounding(const Project& pj, SampleLib& lib, int16_t lastHad[cap::kLanes]) {
+    for (int l = 0; l < cap::kLanes; ++l) {
+        const Sound& so = pj.sounds[l];
+        const int want = so.params[0];
+        if (so.engine != core::unit::Sampler || want < 0 || want >= lib.count) continue;
+        if (lib.items[want].data) lastHad[l] = (int16_t)(want + 1);
+        else lib.items[want].standIn = (uint16_t)(lib.items[want].bad ? 0 : lastHad[l]);
+    }
+}
+
 void remapSamples(Project& pj, const int16_t* map, int count) {
     for (SliceMap& m : pj.slices) {   // a map for a sample nothing plays is not in the file's table, and its number means nothing here
         if (m.sample < 0) continue;

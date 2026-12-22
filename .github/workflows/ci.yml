@@ -331,11 +331,12 @@ jobs:
           emcmake cmake -S tests/play -B build-play
           cmake --build build-play --target play_run -j"$(nproc)"
           node web/test/play.mjs build-play/play_run.js
-      - name: A card-bank preset in WASM against the host's golden
+      - name: A card-bank preset in WASM against the host's golden, and the card's samples
         if: needs.changes.outputs.wasm == 'true'
         run: |
           python3 web/tools/make_data.py
           node web/test/banks.cjs
+          node web/test/samples.cjs
       - name: WASM pass marker
         if: needs.changes.outputs.wasm == 'true'
         run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/wasm
