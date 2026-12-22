@@ -23,7 +23,9 @@
 namespace app {
 
 
+constexpr uint32_t kPictureMs = 140;  // a list knob's picture changes no faster than this
 constexpr uint32_t kTurnLitMs = 600;   // a knob's capsule stays lit this long after its last detent
+constexpr uint32_t kMapPartMs = 34;    // between two parts of the panel map: a frame
 constexpr uint32_t kShiftMapMs = 350;  // SHIFT held this long alone draws the panel map (a quick SHIFT + gesture never flashes it)
 constexpr int kMixLaneKnobs = 4;   // MIX: the top row is the lane's, the bottom the whole mix
 constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kBusyHoldMs = 10000;
@@ -157,7 +159,10 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
 void Ui::finishCell(int i, Cell& c) const {
     const bool steps = ps.mode == Mode::Step && stepMode_.sub() == 0;   // STEPS: every knob is the picked step's
     if (steps && !playsOwnSteps(lane())) { c.dis = true; c.why = Toast::OwnStepsOnly; }
-    if ((steps || tracker()) && !c.idleExempt && !stepPlays(pattern(), ps.sel, ps.cursor, false)) c.idle = true;   // an empty step's knobs: the first turn puts the last note on it
+    // an empty step's knobs are dim: the first turn puts the last note on it. While its key is down for what may be a tap they show what the tap leaves,
+    // or all eight would light up and go dark again on every step switched off
+    const bool tap = steps && !ps.lockOn && ps.held.on && !ps.held.edited && !ps.held.lng;
+    if ((steps || tracker()) && !c.idleExempt && stepPlays(pattern(), ps.sel, ps.cursor, false) == tap) c.idle = true;
     // the corner tag: INFO on a read-only cell, LOCK on a locked one, a cost badge, else the knob's name
     if (c.ro) { c.tag.clear(); c.tag.add("INFO"); c.costTag = false; }
     else if (c.lock) { c.tag.clear(); c.tag.add("LOCK"); c.costTag = false; }
@@ -264,7 +269,9 @@ void Ui::frame(UiFrameState& f) const {
     f.degradeLevel = degradeLevel();
     f.active = turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kTurnLitMs ? turnEnc_ : -1;
     gestures(f);
-    f.shiftMap = shiftMap();
+    f.shiftMap = mapParts_;
+    f.late = pictureIsLate() ? late_ : -1;
+    f.lateValue = lateValue_;
     f.hand = handDown_;
     f.hitAgeMs = clock_.nowMs() - tp_.hitAtMs[ps.sel];
     f.sounding = sounding();
@@ -505,11 +512,26 @@ void Ui::turn(int enc, int detents) {
         }
         ps.held.markEdited();
     }
+    SoundMode::DescKnob list;
+    const bool lists = ps.mode == Mode::Sound && isDescFace(ps.page) && soundMode_.descKnob(ps.page, enc, list) && list.def->show == core::Display::List;
+    const int was = lists ? soundMode_.descShown(list) : 0;
     // held TEMP keeps what the turn moved, to put it back on release (a setup move, tempo or a MODEL, is not TEMP's: it stays)
     const Temp::Edit took = tempTurn(&b[enc], detents * coarse, nullptr, enc < kMixLaneKnobs ? mixGroup() : 0);
     if (took == Temp::Taken && c.bar >= 0.0f && homeCount_ < cap::kTempEdits && !homeOf(b[enc]))
         homes_[homeCount_++] = {b[enc], ps.mode, (int8_t)face(), (int8_t)ps.sel, c.bar < 1.0f ? c.bar : 1.0f};
+    if (lists) pictureLater(enc, was);
     dirty();
+}
+
+void Ui::pictureLater(int enc, int was) {
+    if (pictureIsLate() && late_ == enc) return;   // (it waits already, on the value it shows)
+    late_ = -1;
+    const uint32_t now = clock_.nowMs();
+    if (now - pictureAt_ >= kPictureMs) { pictureAt_ = now; return; }
+    late_ = (int8_t)enc;
+    lateValue_ = (int16_t)was;
+    latePage_ = ps.page;
+    lateLane_ = (int8_t)ps.sel;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -2109,7 +2131,7 @@ bool Ui::movesBetweenSteps() const {
     constexpr uint32_t kPlaysOutMs = 4000;   // about the longest DECAY
     const Mode m = mode();
     const Place p = place();
-    if (m == Mode::World || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page() == kFaceColour)) return true;
+    if (m == Mode::World || m == Mode::Listen || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page() == kFaceColour)) return true;
     if (m != Mode::Sound || (p != Place::Excite && p != Place::Body && p != Place::Colour)) return false;
     return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0;
 }
@@ -2212,7 +2234,13 @@ void Ui::tick() {
     }
     // things that change the screen without an input: a toast or a lane flash running out, the playhead, the MIXER's live numbers
     if (toasts_.changed(clock_.nowMs())) dirty();
-    if (shiftMap() != shiftMapShown_) { shiftMapShown_ = !shiftMapShown_; dirty(); }
+    if (const int to = shiftMap() ? kShiftMapParts : 0; to != mapParts_ && now - mapAt_ >= kMapPartMs) {
+        mapParts_ = (uint8_t)(mapParts_ + (to > mapParts_ ? 1 : -1));
+        mapAt_ = now;
+        dirty();
+    }
+    if (late_ >= 0 && now - pictureAt_ >= kPictureMs) { late_ = -1; pictureAt_ = now; dirty(); }
+    if (turnEnc_ >= 0 && now - turnAt_ >= kTurnLitMs) { turnEnc_ = -1; dirty(); }
     const int shown = tp_.playing ? tp_.shownStep : -1;
     if (shown != lastShown_) { lastShown_ = shown; dirty(); }
     if (ps.mode == Mode::Play)
@@ -2220,7 +2248,7 @@ void Ui::tick() {
     const bool byHand = playsByHand();
     if ((tp_.playing || byHand) && movesBetweenSteps()) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
     if (byHand != byHand_) { byHand_ = byHand; dirty(); }
-    if ((ps.mode == Mode::Mixer || (ps.mode == Mode::Listen && tp_.playing)) && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }   // (LISTEN: its tracks move)
+    if (ps.mode == Mode::Mixer && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }   // (stopped, its meters still fall)
     if (ps.mode == Mode::Record) {
         Toast m;
         if (recSess_.poll(now, m)) {

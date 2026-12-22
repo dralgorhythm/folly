@@ -205,10 +205,73 @@ void stays(Place place, int face) {
     for (const Left& g : kLeft) ok(after(&g) != still, words(s) + g.what + " can be heard and not seen");
 }
 
+// An answer is one change of the picture, not a flicker on the way to it (rows F1 to F5 of the release review; found by filming every page).
+void steady() {
+    UiFrameState f;
+    {   // a list knob turned fast: the number at once, the whole picture no more than about seven times a second
+        Rig r;
+        r.engine(core::unit::Metal, Key::Flt1, 0);
+        const auto drawn = [&] { r.ui->frame(f); return f.late == 0 ? f.lateValue : (int)r.pj->sounds[3].params[0]; };
+        int changes = 0, last = drawn();
+        const int from = last;
+        for (int ms = 0; ms < 480; ++ms) {
+            if (ms % 40 == 0) {
+                r.ui->turn(0, ms / 40 % 2 ? -1 : 1);
+                ok(r.pj->sounds[3].params[0] == (ms / 40 % 2 ? from : from + 1), "the sound follows every click");
+                if (!ms) ok(drawn() == from + 1, "one click shows at once");
+            }
+            pass(r, 1);
+            if (const int now = drawn(); now != last) { ++changes; last = now; }
+        }
+        ok(changes >= 1 && changes <= 5, "SET turned 25 clicks a second changed its picture " + std::to_string(changes) + " times in half a second");
+        r.ui->turn(0, 1);
+        r.ui->turn(0, 1);
+        pass(r, 200);
+        ok(drawn() == r.pj->sounds[3].params[0], "at rest the picture is the value");
+        r.ui->turn(0, -1);
+        r.ui->turn(0, -1);
+        r.key(Key::Flt2);
+        r.ui->frame(f);
+        ok(f.late < 0, "another page doesn't wait for this one's knob");
+    }
+    {   // the panel map comes and goes in parts, and a key that ends it leaves nothing behind
+        Rig r;
+        r.ui->keyDown(Key::Shift);
+        pass(r, 400);
+        for (int want = 1; want <= kShiftMapParts; ++want) { r.ui->frame(f); ok(f.shiftMap == want, "the map's part " + std::to_string(want)); pass(r, 40); }
+        r.ui->keyUp(Key::Shift);
+        for (int want = kShiftMapParts - 1; want >= 0; --want) { pass(r, 40); r.ui->frame(f); ok(f.shiftMap == want, "the map going, to " + std::to_string(want)); }
+    }
+    {   // a step tapped off: its knobs go dark once
+        Rig r;
+        r.stepNext();
+        r.st(0, 2).flags = kStepOn;
+        r.st(0, 3).flags = 0;
+        const auto dim = [&] { r.ui->frame(f); return f.cells[0].idle; };
+        r.ui->layerDown(2); ok(dim(), "a lit step's key down: dark, as the tap leaves it"); r.ui->layerUp(2); ok(dim(), "and dark after it");
+        r.ui->layerDown(3); ok(!dim(), "a dark step's key down: lit"); r.ui->layerUp(3); ok(!dim(), "and lit after it");
+        r.ui->layerDown(3); pass(r, 400); ok(!dim(), "held, it is that step's own knobs"); r.ui->layerUp(3);
+    }
+    {   // a world's setting is named at rest, not on the way past it
+        Rig r;
+        makeDemo(*r.pj);
+        r.ui->layerDown(3); r.ui->layerUp(3);
+        r.key(Key::Osc1);
+        pass(r, 2000);
+        ok(!r.ui->worldTurning(), "nothing turns");
+        r.ui->turn(3, 1);
+        ok(r.ui->worldTurning(), "LIMIT turns");
+        const uint32_t was = r.ui->revision();
+        pass(r, 700);
+        ok(!r.ui->worldTurning() && r.ui->revision() != was, "at rest again, and drawn again to say so");
+    }
+}
+
 }  // namespace
 
 int main() {
     shippedPresets();
+    steady();
     for (int p = 0; p < (int)Place::Count; ++p) {
         if ((Place)p == Place::Rec) continue;   // (the recorder is the device's: here REC only waits)
         for (int f = 0; f < kFacesPerKey; ++f) {
