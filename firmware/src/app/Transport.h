@@ -162,6 +162,9 @@ struct Transport {
     // song; the song's end forgets them all (songMutesHome).
     volatile uint16_t songMutes = 0, songMuted = 0;
     static_assert(cap::kLanes <= 16, "a bit per lane");
+    // (last: a step reads none of it, and what it reads stays near)
+    volatile int32_t startAt = -1;     // the song is entered here instead, in steps from its first slot (a clock outside that says where it is, or goes on). The run that starts takes it
+    volatile uint8_t ranSong = 0;      // the last run was the song's, so a CONTINUE from outside is too
 };
 
 // Whether lane `lane`, muted or not, is heard: a solo decides for every lane while there is one.

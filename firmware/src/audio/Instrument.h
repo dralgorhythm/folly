@@ -249,6 +249,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
 
     void takeRequests();
     void takeMidi();
+    void leaderStops();
+    void locate(uint32_t step);
+    bool songOver() const;
+    void goOn();
     void midiNoteOn(int ch, int note, int vel);
     void midiNoteOff(int ch, int note);
     int sendOn(const app::NoteStart& n);      // a sent-note slot + 1, or 0
