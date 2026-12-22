@@ -390,9 +390,32 @@ void kitLands() {
         }
 }
 
+// A mute lands on its bar while a knob is still turned: the look finds both at once, so one UNDO takes both back, and its name says both.
+void landsInATurn() {
+    int both = 0;
+    for (int early = 0; early < 12; ++early) {
+        Rig r;
+        prepare(r, 0, true);
+        r.ui->keyDown(Key::Mute); r.ui->layerDown(6); r.ui->layerUp(6); r.ui->keyUp(Key::Mute);
+        blocks(r, early * 16);
+        const uint8_t mute = r.pj->sounds[6].mute;
+        for (int i = 0; i < 400 && r.pj->sounds[6].mute == mute; ++i) { r.ui->turn(7, i & 1 ? 1 : -1); blocks(r, 2); }
+        for (int i = 0; i < 12; ++i) { r.ui->turn(7, -1); blocks(r, 2); }
+        rest(r);
+        ok(r.pj->sounds[6].mute != mute, "(the mute landed)");
+        undo(r);
+        const std::string said = r.ui->toast() ? r.ui->toast() : "";
+        const bool back = r.pj->sounds[6].mute == mute, named = said.find("LANE 7") != std::string::npos;
+        ok(back == named, "a mute that lands in a turn: UNDO " + std::string(back ? "took it back" : "left it") + " and said " + said);
+        both += back && said.find("FILTER") != std::string::npos;
+    }
+    ok(both, "one UNDO took back a knob and a mute together, and named both");
+}
+
 }  // namespace
 
 int main() {
+    landsInATurn();
     kitLands();
     songRow();
     songCard();

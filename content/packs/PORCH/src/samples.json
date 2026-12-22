@@ -1,0 +1,50 @@
+{
+  "name": "PORCH",
+  "prefix": "PORCH",
+  "about": "The third factory sample pack: real instruments that play notes, for the parts the engines imitate and these simply are. One note each, tuned, with its root, so the lane's key moves it.",
+  "upstream": {
+    "name": "Versilian Community Sample Library (VCSL)",
+    "repo": "sgossner/VCSL",
+    "url": "https://github.com/sgossner/VCSL",
+    "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+    "licence": "CC0-1.0",
+    "author": "Sam Gossner and the VCSL contributors"
+  },
+  "caps": {
+    "BASS": 1.8,
+    "CHORD": 2.0,
+    "LEAD": 1.8,
+    "PAD": 3.6
+  },
+  "samples": [
+    {"role": "BASS", "name": "Organ Pedal", "note": 36, "cents": -1, "start": 0.52, "src": "Aerophones/Edge-blown%20Aerophones/Pipe%20Organ/Quiet%20Pedal/NT5_PedalQuiet_C1_rr1.wav", "sha256": "7aa89e427c2c244c8ff1f51f72941e602b7eeb704ba4d2c99a61438ae029397e"},
+    {"role": "BASS", "name": "Harp Low", "note": 38, "cents": 10, "src": "Chordophones/Composite Chordophones/Concert Harp/KSHarp_D2_mf1.wav", "sha256": "b9cbdc08e43fc0b28ac70246df991cb390f5cbd7f31519b3cc7f70d283b70566"},
+    {"role": "BASS", "name": "Old Grand Bass", "note": 36, "cents": 16, "src": "Chordophones/Zithers/Grand%20Piano%2C%20Kawai/Sustains/GPiano_sus_C1_v4_rr1_Player.wav", "sha256": "e6079062e33fcafa1a92f0ec0ef5e7270d94a8b226d6d6ea64f15192ba464adc"},
+    {"role": "BASS", "name": "Tenor Sax Low", "note": 46, "cents": 8, "src": "Aerophones/Reed%20Aerophones/Tenor%20Saxophone/Vibrato/BrettTenor_Vib_Main_A%231_var2.wav", "sha256": "747909b44c5759c447f6741b842ffacffbcfa92579c2b625786f4e67c9323c21"},
+    {"role": "CHORD", "name": "Old Grand", "note": 60, "cents": 2, "src": "Chordophones/Zithers/Grand%20Piano%2C%20Kawai/Sustains/GPiano_sus_C3_v4_rr1_Player.wav", "sha256": "00b44abb888e6d56e7f628fc17aff3c93d87f500485ba2ab19100af090f75022"},
+    {"role": "CHORD", "name": "Mouth Organ", "note": 60, "cents": 1, "src": "Aerophones/Free%20Aerophones/Harmonica-Hohner-Super64/Sustains/Normal/Hohner-Super64_Normal%20_C3.wav", "sha256": "d5f9746ba72cbe028367df0a5c729d6a98d43a7a51f2f96203f52c199ef389a1"},
+    {"role": "CHORD", "name": "Folk Harp", "note": 60, "cents": -6, "src": "Chordophones/Composite%20Chordophones/Folk%20Harp/EWHarp_Normal_C3_v3_RR1.wav", "sha256": "f5263188078d1e297d6c8500e9238b61dbe0b9ac848da901880c408c38b1d37b"},
+    {"role": "CHORD", "name": "Chapel Organ", "note": 60, "cents": 0, "src": "Aerophones/Edge-blown%20Aerophones/Renaissance%20Organ/8'/RenOrgan_8foot_Room_C3_rr1.wav", "sha256": "90e36226d3448f39800afd68aad68f1902cb280899430789cb77d1ab93bdbb34"},
+    {"role": "CHORD", "name": "Strumstick", "note": 62, "cents": 2, "src": "Chordophones/Composite%20Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_D3_vl3_rr1.wav", "sha256": "0060bcaeddefd9028da377da0e05d035b476a95534b3fabd68a8f21a0f47a16b"},
+    {"role": "CHORD", "name": "Vibes Soft", "note": 60, "cents": 0, "src": "Idiophones/Struck%20Idiophones/Vibraphone/Soft%20Mallets/Vibes_soft_C3_v2_rr1_Main.wav", "sha256": "83950902ab4323f372bbf81b924fc05c6bd0ea42c9742db44464d562c20414bf"},
+    {"role": "LEAD", "name": "Ocarina", "note": 72, "cents": -15, "src": "Aerophones/Edge-blown%20Aerophones/Ocarina%2C%20Typical/Sustains/SusVib/StdOcarina_SusVib_C4.wav", "sha256": "c21a47a237a978b1fd556ec78b42ab9851ac3b9e7ebff417cca52426c4c48d61"},
+    {"role": "LEAD", "name": "Alto Recorder", "note": 72, "cents": 1, "src": "Aerophones/Edge-blown%20Aerophones/Baroque%20Alto%20Recorder/SusVib/AltRecorder_SusVib_C4_rr1_Main.wav", "sha256": "07acc029e2d6969336c41144b5c0bb264c74b48e1dd8abbe300feef624ebfd56"},
+    {"role": "LEAD", "name": "Bass Recorder", "note": 60, "cents": -4, "start": 0.06, "src": "Aerophones/Edge-blown%20Aerophones/Baroque%20Bass%20Recorder/Sustain/BassRecorder_Sus_C3_rr1_Main.wav", "sha256": "688091d0e49e972ae0462c81aa89035c34c448f40c445cdef0ca0551a8bf8cf2"},
+    {"role": "LEAD", "name": "Saxello", "note": 62, "cents": 2, "src": "Aerophones/Reed%20Aerophones/Saxello/Vibrato/BrettSaxello_SusVB_MainSpirit_D3_vl2_rr1.wav", "sha256": "ae96a2a4a554a5df32337be3d30279bca88b92a442519a34a97a2a7db8a56143"},
+    {"role": "LEAD", "name": "Harmonica", "note": 72, "cents": -1, "start": 0.2, "src": "Aerophones/Free%20Aerophones/Harmonica-Hohner-Special20-C/Sustains/Vib/Hohner-Special20_Vib_C4.wav", "sha256": "3279d2f3e046f3b5ac8545efcffff2b0942e9b2678e2408fc0f5637786bce015"},
+    {"role": "LEAD", "name": "Psaltery Pluck", "note": 72, "cents": 1, "src": "Chordophones/Zithers/Psaltery%2C%20Bowed%20and%20Plucked/Pluck/BowedPsaltery_C4_Main_Pluck_rr1.wav", "sha256": "752e4863fd3a0dad6a9ee78099d2aed57e3bee7842fe67b4b360072886b6e200"},
+    {"role": "LEAD", "name": "Zither", "note": 59, "cents": -19, "src": "Chordophones/Zithers/Dan%20Tranh/Normal/B2_ff_1.wav", "sha256": "838438a0a82c14ce78ca378a0ed571824f8863aa9531df8da444d76f71cfa890"},
+    {"role": "LEAD", "name": "Zither Bent", "note": 60, "cents": 6, "src": "Chordophones/Zithers/Dan%20Tranh/Vibrato/B2_vib_mf_1.wav", "sha256": "1adc195248597de8855e205b43fa0c058778ec3c6e4ea7e7656e891faf8887f3"},
+    {"role": "LEAD", "name": "Mbira", "note": 59, "cents": -30, "src": "Idiophones/Plucked%20Idiophones/Mbira%20dzaVadzimu%20Nyamaropa%2C%20Zimbabwe%2C%20Low%20B/MBira4_pluck_Main_B2_13_50_100_rr3.wav", "sha256": "0509244407cbf05ab4c46747569d216e6c8738010d17df52a8617fa30f458266"},
+    {"role": "LEAD", "name": "Thumb Piano", "note": 60, "cents": -7, "src": "Idiophones/Plucked%20Idiophones/Nyunga%20Nyunga%2C%20Mozambique%2C%20Low%20F/Mbira2_Normal_MainSpirit_C3_k15_vl3_rr3.wav", "sha256": "bdd13a5b283846c9a65d5576acaa74ef6970ea2b95b665852bd4d78d1e32793e"},
+    {"role": "LEAD", "name": "Balafon", "note": 72, "cents": 1, "src": "Idiophones/Struck%20Idiophones/Balafon/Traditional%20Mallet/EthnicXylo_tradM_C4_vl3_rr1_Mid.wav", "sha256": "049c4e67f93353d5e38e29d4886a8f4af82cc40d84267ec9262eb569172e4bf5"},
+    {"role": "LEAD", "name": "Glockenspiel", "note": 79, "cents": -8, "src": "Idiophones/Struck%20Idiophones/Glockenspiel/glock_soft_G4_01.wav", "sha256": "cd92f9402c28d3e951dc8d575ce61f0a550b7e316cb6427b1b455ac3aab09000"},
+    {"role": "LEAD", "name": "Hand Chime", "note": 72, "cents": -1, "src": "Idiophones/Struck%20Idiophones/Hand%20Chimes/sus_C4_r01_main.wav", "sha256": "89980f18db9e08a137d1fc18f0505281bd6c192021b9dd33dafb7d3117ef608c"},
+    {"role": "LEAD", "name": "Old Grand High", "note": 84, "cents": 1, "src": "Chordophones/Zithers/Grand%20Piano%2C%20Kawai/Sustains/GPiano_sus_C5_v4_rr1_Player.wav", "sha256": "07186b0ce733a10cc540fc37623cc7cf79d3557a119fea5b79d6b3eba379b930"},
+    {"role": "PAD", "name": "Wine Glass", "note": 75, "cents": -26, "start": 0.77, "src": "Idiophones/Friction%20Idiophones/Wine%20Glasses/Sustains/Slow/glass1_D%234_Slow_1_Main.wav", "sha256": "6cdc2f602fac912a768561b3831ebb9099c884cb5ea76c88befedf545bab1997"},
+    {"role": "PAD", "name": "Vibes Bowed", "note": 74, "cents": 0, "start": 1.19, "src": "Idiophones/Struck%20Idiophones/Vibraphone/Bowed/Vibes_bowed_D4_rr1_Main.wav", "sha256": "b5a6ab0a6c51b446832bc3686e27a62489f3169182ad4c872698912536d1ece6"},
+    {"role": "PAD", "name": "Pipe Organ Far", "note": 60, "cents": 3, "src": "Aerophones/Edge-blown%20Aerophones/Pipe%20Organ/Quiet/NT5_Man3Quiet_C3_rr1.wav", "sha256": "55b246625c8a2fe71c271d2335ba6cc5f12d3cd48cc691aa047197b7f825084f"},
+    {"role": "PAD", "name": "Psaltery Bowed", "note": 72, "cents": 3, "src": "Chordophones/Zithers/Psaltery%2C%20Bowed%20and%20Plucked/LongBow/BowedPsaltery_C4_Main_LongBow_rr1.wav", "sha256": "57f455c9412f2d642e8d423207aa7a12f48dde77293283d058636b08cd8fdfb0"},
+    {"role": "PAD", "name": "Zither Rain", "note": 59, "cents": -25, "start": 0.13, "src": "Chordophones/Zithers/Dan%20Tranh/Tremolo/B2_Trem_1.wav", "sha256": "7a0437a1911cebdc212500da927c1bdd0674e31439704ba6c928d93b27e47ce7"}
+  ]
+}

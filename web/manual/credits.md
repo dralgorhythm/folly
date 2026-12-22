@@ -9,7 +9,7 @@ Nemesis beta 2 was imported into this project on 15 December 2026 and has been c
 - **Emilie Gillet** of Mutable Instruments wrote Plaits and stmlib. Nemesis was built on them. Folly's engines are new: Plaits was read for reference, and its code is no longer in what you install.
 - **danigb** wrote tonal.js, where the chord names come from.
 - **David Nash** keeps the HYG star catalogue, and the **Stellarium** team and its contributors keep the sky cultures. The Constellation world and the Bright Sky pack come from their work.
-- The **Versilian Community Sample Library** gave its recordings away. The ATTIC samples come from there, and so does every drum in the SHED breaks.
+- The **Versilian Community Sample Library** gave its recordings away. The ATTIC and PORCH samples come from there, and so does every drum in the SHED breaks.
 - The clocks, fire, rain and sea in SHED come from **ESC-10**, gathered by **Karol J. Piczak** from people who recorded them for Freesound.
 - The voices in SHED were spoken by the volunteers of **Speech Commands**, collected by **Pete Warden** at Google. Folly makes them sing.
 

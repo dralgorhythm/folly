@@ -139,6 +139,7 @@ def firmware():
 
 
 FX_VIEWS = {"DELAY": ("FX_DELAY", "kDelay", "kDelayModel"), "REVERB": ("FX_REVERB", "kReverb", "kReverbModel"),
+            "CHORUS": ("FX_CHORUS", "kChorus", None), "PUNCH": ("FX_PUNCH", "kPunch", None),
             "COMP": ("FX_COMP", "kComp", "kCompDuck"), "SLOTS": ("FX_SLOTS", "kSlots", None)}   # effect -> (view, its table, the rows after it)
 
 
