@@ -84,7 +84,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | WORLD aftershock | 33 | S02 Echo Hall: stone walls and the listener are static; the front's ripple arcs and three echoes move out and home (#587) |
 | WORLD constellation | 19 | S06 Night Map: the line moves across a fixed sky and lights the stars it crosses (a lit star is a sparkle, #588) |
 | WORLD tombola | 44 | S07 Raffle: the beads (MISCHIEF 40: the crane knocks one sideways), the gravity arrow (a click at a time), the struck wall's sparks (#590); the hexagon is fixed |
-| WORLD traffic | 102 | S08 Rush Hour: every car on both roads hops a cell each step (gliding cost more, W08); ~150 tiles change a step, ~100 in bus cost since W16 (L19 aim ~60: over) |
+| WORLD traffic | 77 | S08 Rush Hour: fourteen cars glide, so every frame redraws each where it was and is (mean 41); a car, its line and its flag light as it sounds (L19 aim ~60: over; was 102 with cars that hopped a step at a time) |
 
 ## Kernels
 

@@ -180,6 +180,14 @@ bool Ui::worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const {
 
 const WorldSetup& Ui::worldSetup(int slot) const { return pattern().worlds[slot < 0 ? 0 : slot < cap::kWorldSlots ? slot : cap::kWorldSlots - 1]; }
 
+int Ui::worldLane(int slot, int channel) const {
+    for (int i = 0; i < kLanes; ++i) {
+        const LaneHead& l = pattern().lanes[i];
+        if (l.source == SRC_WORLD && l.world == slot && l.channel == channel && laneHeard(i)) return i;
+    }
+    return -1;
+}
+
 bool Ui::worldChoosing(int& gives) const {
     gives = worldMode_.gives();
     return worldMode_.choosing();

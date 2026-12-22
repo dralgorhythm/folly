@@ -23,6 +23,7 @@ struct State {
     uint8_t channel;             // the selected lane's channel on it, or worlds::kNoChannel
     bool choosing;               // the top knobs pick the world (B10)
     int8_t gives;                // the lane three bars gives it to, or -1
+    uint32_t lane[cap::kWorldChannels];   // the colour of the lane each channel is heard on, or 0
     int8_t preset;               // the preset its setup is, or -1
 };
 static_assert(sizeof(State) <= cap::kViewStateBytes, "the WORLD view's state over C4's cap");
@@ -49,6 +50,10 @@ void frame(const app::ViewSource& ui, void* st) {
     int gives = -1;
     worldOnShow(ui, s.v, slot, s.channel);
     s.slot = (int8_t)slot;
+    for (int ch = 0; ch < cap::kWorldChannels; ++ch) {
+        const int l = ui.worldLane(slot, ch);
+        s.lane[ch] = l < 0 ? 0 : app::kPartHex[l];
+    }
     s.choosing = ui.worldChoosing(gives);
     s.gives = (int8_t)gives;
     s.preset = s.v.desc ? (int8_t)worlds::presetOf(*s.v.desc, ui.worldSetup(slot).knobs) : -1;
@@ -134,7 +139,8 @@ void draw(gfx::Canvas& c, const void* st, Rect a) {
     const worlds::WorldDesc* d = s.v.desc;
     if (!d) { drawShelf(c, s.slot); return; }
     if (d->face) {
-        worlds::FaceIn in{s.v.state, s.v.knobs, {}, s.v.cycle, s.channel, s.v.mischiefFired, kAccent};
+        worlds::FaceIn in{s.v.state, s.v.knobs, {}, s.v.cycle, s.channel, s.v.mischiefFired, kAccent, {}};
+        memcpy(in.lane, s.lane, sizeof in.lane);
         for (int i = 0; i < cap::kReadings; ++i) in.readings[i] = s.v.readings[i];
         d->face(in, c, a);
     } else if (d->draw) {
