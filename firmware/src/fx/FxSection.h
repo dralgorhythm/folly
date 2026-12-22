@@ -3,6 +3,7 @@
 
 #include "app/FxParams.h"
 #include "core/Capacity.h"
+#include "cost/Degrade.h"
 #include "fx/FxAmp.h"
 #include "fx/FxChorus.h"
 #include "fx/FxComp.h"
@@ -47,7 +48,7 @@ class FxSection {
     void skipDuckHits() { duck_.endCall(); }   // a block the section sat out: its starts are over
     // A stem: COMP is the mix's, and one lane alone would work it differently. Taken out as the governor's CompOff takes it.
     void leaveCompOut(bool on) {
-        const uint16_t bit = 1u << 14;   // cost::Action::CompOff, as apply() reads it
+        constexpr uint16_t bit = cost::bit(cost::Action::CompOff);
         compOut_ = on;
         degFx_ = (uint16_t)(on ? degFx_ | bit : degFx_ & ~bit);
         degDirty_ = true;

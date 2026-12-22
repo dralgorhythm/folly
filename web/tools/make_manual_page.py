@@ -10,7 +10,7 @@ and from docs/CONTROLS.md (every knob on every page), docs/INSTALL.txt, THIRD_PA
     python3 web/tools/make_manual_page.py             write both pages
     python3 web/tools/make_manual_page.py --check     write nothing; fail on a name the firmware no longer has (tools/check_all.sh)
     python3 web/tools/make_manual_page.py --release   write both, and fail on what may wait until a release: words, pictures, chapters, the draft mark
-    python3 web/tools/make_manual_page.py --shots     draw the pictures the chapters use (needs tests/build/render_screens_lean and Pillow)
+    python3 web/tools/make_manual_page.py --shots     draw the pictures the chapters use (needs tests/build/render_shots and Pillow)
     python3 web/tools/make_manual_page.py --self-test
 
 A key, knob, page or message is never typed into a chapter: {{key:PROJECTS}} prints the cap as KeyMap.h has it, and a name the firmware no longer
@@ -508,7 +508,7 @@ def draw_shots(m):
     os.makedirs(f"{WWW}/{SHOTS}", exist_ok=True)
     if stale:
         with tempfile.TemporaryDirectory() as tmp:
-            subprocess.run([f"{ROOT}/tests/build/render_screens_lean", tmp, *stale], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run([f"{ROOT}/tests/build/render_shots", tmp, *stale], check=True, stdout=subprocess.DEVNULL)
             for s in stale:
                 Image.open(f"{tmp}/{s}.ppm").convert("P", palette=Image.ADAPTIVE, colors=256, dither=Image.Dither.NONE).save(f"{WWW}/{SHOTS}/{s}.png", optimize=True)
     for f in os.listdir(f"{WWW}/{SHOTS}"):

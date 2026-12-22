@@ -1366,7 +1366,7 @@ static void testFxSection() {
         r.send(0, 2, 100);
         r.run(10, [](int, size_t) { return 0.0f; });
         const uint16_t none[fx::FxSection::kSounds] = {};
-        r.s.setDegrade(1u << 13, none);                            // ChorusOff
+        r.s.setDegrade(cost::bit(cost::Action::ChorusOff), none);
         const size_t at = r.L.size() + 320;
         r.run(100, [at](int p, size_t i) { return p == 0 && i >= at && i < at + 2000 ? 0.3f : 0.0f; });
         ok(r.s.asleep(2), "an effect the ladder took stays asleep through a hit");
@@ -1406,7 +1406,7 @@ static void testFxSection() {
            "the lowest parts take the slots");
         // the governor bypasses part 0's amp: it keeps its slot (the ladder must save, not hand the amp to another part)
         uint16_t deg[fx::FxSection::kSounds] = {};
-        deg[0] = 1u << 10;                                         // AmpOff
+        deg[0] = cost::bit(cost::Action::AmpOff);
         over.s.setDegrade(0, deg);
         over.run(2000, tone);
         ok(over.s.ampSlot(0) == 0 && over.s.ampSlot(cap::kAmpSlots) < 0, "an amp the ladder bypassed keeps its slot");
@@ -1462,17 +1462,17 @@ static void testFxSection() {
         auto wetEnergy = [&](size_t a, size_t b) { double e = 0; for (size_t i = a; i < b; ++i) { const double w = r.L[i] - noise(0, i); e += w * w; } return e; };
         const double before = wetEnergy(40000, 47000);
         const uint16_t none[fx::FxSection::kSounds] = {};
-        r.s.setDegrade((uint16_t)(1u << 12), none);          // reverb off
+        r.s.setDegrade(cost::bit(cost::Action::ReverbOff), none);          // reverb off
         r.run(1500, noise);
         const double off = wetEnergy(r.L.size() - 7000, r.L.size());
         r.s.setDegrade(0, none);
         r.run(1500, noise);
         const double back = wetEnergy(r.L.size() - 7000, r.L.size());
         ok(before > 1e-3 && off < 1e-6 * before && back > 0.2 * before, "reverb off by the ladder: " + std::to_string(before) + " -> " + std::to_string(off) + " -> " + std::to_string(back));
-        // an amp: off (bit 10) passes the part through; to LITE (bit 9) is the same model in the short chain, near the same level
+        // an amp: off passes the part through; to LITE is the same model in the short chain, near the same level
         FxRig a2, a3;
         for (FxRig* q : {&a2, &a3}) { q->f.amp[0][0] = 2; q->f.amp[0][1] = 100; q->run(300, noise); }
-        const uint16_t ampOff[fx::FxSection::kSounds] = {(uint16_t)(1u << 10)}, ampLite[fx::FxSection::kSounds] = {(uint16_t)(1u << 9)};
+        const uint16_t ampOff[fx::FxSection::kSounds] = {cost::bit(cost::Action::AmpOff)}, ampLite[fx::FxSection::kSounds] = {cost::bit(cost::Action::AmpLite)};
         a2.s.setDegrade(0, ampOff);
         a2.run(800, noise);
         double dev = 0;

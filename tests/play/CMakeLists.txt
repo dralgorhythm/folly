@@ -23,7 +23,7 @@ file(GLOB FW_WORLDS CONFIGURE_DEPENDS ${FW}/worlds/*.cpp)   # the world registry
 set(PLAY_SRCS ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES} ${FW_WORLDS})
 add_library(play_core STATIC ${PLAY_SRCS})
 target_include_directories(play_core PUBLIC ${FW} ${CMAKE_CURRENT_SOURCE_DIR}/../app)
-target_compile_definitions(play_core PUBLIC DBOY_COST_LEAN=1 DBOY_PLAY_DIR="${CMAKE_CURRENT_SOURCE_DIR}")   # the firmware's cost table, as the board and the web build run
+target_compile_definitions(play_core PUBLIC DBOY_PLAY_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_options(play_core PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 add_executable(play_run play_run.cpp)
@@ -83,7 +83,7 @@ else()
     # the race harness under the sanitizers (its own copy of the sources, so the gate above stays at full speed; unoptimised, as 103 compiles cost far more than its few seconds' run)
     add_executable(play_race_test test_race.cpp ${PLAY_SRCS})
     target_include_directories(play_race_test PRIVATE ${FW} ${CMAKE_CURRENT_SOURCE_DIR}/../app)
-    target_compile_definitions(play_race_test PRIVATE DBOY_COST_LEAN=1 DBOY_PLAY_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(play_race_test PRIVATE DBOY_PLAY_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     target_compile_options(play_race_test PRIVATE -Wno-unused-parameter -Wno-maybe-uninitialized -O0 -g1 -fsanitize=address,undefined -fno-sanitize=null,nonnull-attribute,returns-nonnull-attribute -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
     target_link_options(play_race_test PRIVATE -fsanitize=address,undefined)
     add_test(NAME play_race COMMAND play_race_test)

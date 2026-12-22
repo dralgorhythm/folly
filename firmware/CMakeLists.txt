@@ -127,7 +127,6 @@ target_compile_definitions(dboy_cathode.elf PRIVATE
     DBOY_SESSION_K7B=$<BOOL:${DBOY_SESSION_K7B}>   # board K7B: follows K7 on the card (board/Session.cpp)
     DBOY_PLATE_PREFETCH=$<BOOL:${DBOY_PLATE_PREFETCH}>   # fx/FxPlate.cpp prefetch hints (#361)
     FX_HALF_RATE=$<BOOL:${DBOY_FX_HALF_RATE}>
-    DBOY_COST_LEAN=1   # the cost model's unit is the plain lean voice (cost/LeanCostTable.h)
     NEMESIS_FORK_EXACT=$<BOOL:${DBOY_FORK_EXACT}>
     NEMESIS_FORK_APPROX=$<BOOL:${DBOY_FORK_APPROX}>
     SCREENSAVER_MS=${DBOY_SCREENSAVER_MS}
