@@ -8,8 +8,15 @@
 // table of runs by itself. Each run sets the core clock and the NVIC layout (both need a restart, so they are kept in RTC backup
 // registers across NVIC_SystemReset), builds its scene, plays it for its time with no one at the keys, appends a block to NEMDIAG.TXT
 // and restarts into the next run. NEMRUN.TXT holds the next run's number, so a power cycle resumes where it was. No file, no session:
-// nothing here runs and the build is the build.
+// nothing here runs and the build is the build. Only a card build has it (-DDBOY_BOARD_SESSION=ON); in any other the calls return at once
+// and the linker leaves the runner out.
+#ifndef DBOY_BOARD_SESSION
+#define DBOY_BOARD_SESSION 0
+#endif
+
 namespace board {
+
+constexpr bool kBoardSessions = DBOY_BOARD_SESSION;
 
 enum class SessionScene : uint8_t { Boot, Stress, Demo, DemoV0, DemoFull, StressVoices, Kept, Presets, Views, Worlds };   // Boot: factory project 0 (DEMO's pattern); Stress: design §8.1; Demo: the demo set; DemoFull: the demo set with every lane in (K4); StressVoices: the stress scene asking for more voices than the pool has (K6)
                                                                   // (D02); DemoV0: the demo play-through's project

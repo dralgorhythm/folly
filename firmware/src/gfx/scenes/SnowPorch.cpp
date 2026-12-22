@@ -70,7 +70,7 @@ void lantern(Canvas& cv, int x, float pitch, const int16_t* band, float glow, ui
     const int y = nearest(yOf(pitch));
     const float r = 13.0f + 13.0f * level;
     const int ri = nearest(r);
-    const uint32_t light = mix(mix(lane, kSnow, 255 - nearest(110.0f * glow)), kDark, nearest((0.35f + 0.65f * level) * (170.0f + 85.0f * glow)));
+    const uint32_t paper = mix(lane, kDark, nearest(60.0f + 90.0f * level)), light = mix(kSnow, paper, nearest(255.0f * (glow > 0.4f ? 1.0f : 2.5f * glow) * (0.4f + 0.6f * level)));   // lit is bright, whatever the lane's colour
     cv.fill(x - 1, kBeam, kPx, y - ri - 6 - kBeam, kCord);
     // its halo in the cold air: tall for a wide band, a thin line for a narrow one
     {
@@ -83,7 +83,7 @@ void lantern(Canvas& cv, int x, float pitch, const int16_t* band, float glow, ui
             above[i] = (int16_t)(y - nearest(h));
             below[i] = (int16_t)(y + nearest(h));
         }
-        const uint32_t faint = mix(lane, kSnow, 150);
+        const uint32_t faint = mix(lane, kSnow, 190);
         cv.curve(x - half, above, 2 * half, kPx, faint);
         cv.curve(x - half, below, 2 * half, kPx, faint);
     }
