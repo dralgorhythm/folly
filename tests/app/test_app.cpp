@@ -8139,6 +8139,20 @@ static void testSecondEvening() {
     }
 }
 
+// PROJECTS: CURSOR and CHARACTER say what a song's name waits for (#1112)
+static void testNameWaits() {
+    Rig r;
+    const auto open = [&] { if (r.ui->mode() == Mode::ProjectM) r.key(Key::File); r.key(Key::File); };
+    const auto row = [&](int to) { r.turn(4, to - r.ui->slot()); };
+    open(); row(kNewRow);
+    ok(r.val(0) == "-", "a new song that is not in: its name is not yours to change: " + r.val(0));
+    r.key(Key::Ok); open(); row(kNewRow); ok(r.val(0) == "SAVE FIRST" && r.val(1) == "SAVE FIRST", "loaded, it wants a save first: " + r.val(0));
+    row(2); r.shiftKey(Key::Ok); row(4); r.shiftKey(Key::Ok);
+    ok(r.val(0) == "1/" + std::to_string(sizeof(Project::name) - 1), "saved, it can be named: " + r.val(0));
+    row(2); ok(r.val(0) == "LOAD FIRST" && r.val(1) == "LOAD FIRST", "another of yours has to be loaded: " + r.val(0));
+    row(3); ok(r.val(0) == "-", "an empty row has no name: " + r.val(0));
+}
+
 // A newcomer's second evening (W74): COPY and PASTE on PROJECTS are the song's on the row, and never a lane's
 static void testTapeCopy() {
     Rig r;
@@ -8194,6 +8208,7 @@ static void testLeavesUnsaved() {
 int main() {
     testSecondEvening();
     testTapeCopy();
+    testNameWaits();
     testLeavesUnsaved();
     testGritTurnsOneWay();
     testCardHomes();
