@@ -4817,8 +4817,8 @@ static void testFactoryProjects() {
 
     Rig r;
     r.memory();
-    r.turn(4, -1); ok(r.ui->slot() == -1 && r.val(4) == "NEW 12" && r.label(4) == "ROW", "ROW goes on past slot 1 to the new songs: " + r.val(4));
-    r.turn(4, -11); ok(r.ui->slot() == kNewRow && r.val(4) == "NEW 1", "the first of them");
+    r.turn(4, -1); ok(r.ui->slot() == -1 && r.val(4) == "NEW " + std::to_string(cap::kStarters) && r.label(4) == "ROW", "ROW goes on past slot 1 to the new songs: " + r.val(4));
+    r.turn(4, 1 - cap::kStarters); ok(r.ui->slot() == kNewRow && r.val(4) == "NEW 1", "the first of them");
     r.turn(4, -5); ok(r.ui->slot() == kDemoRow && r.val(4) == "DEMO", "and DEMO tops the list: " + r.val(4));
     r.key(Key::Up); ok(r.ui->slot() == kDemoRow, "so does the up key");
     r.pj->bpm = 77;

@@ -1,5 +1,5 @@
 #pragma once
-// The twelve factory kits (issue C09 #337; design 16.3, 16.7a, 16.11): one sound world per Starter, named as its Starter. The data is
+// The factory kits (issue C09 #337; design 16.3, 16.7a, 16.11): one sound world per Starter, named as its Starter. The data is
 // content/kits/factory.json, checked and baked by tools/starters.py into KitTable.inc; this file is its shape and the functions that build
 // a kit from it. A factory kit costs no RAM: it is built from flash when a Starter deals it, or into a Kit (app/Kit.h) when one is wanted whole.
 #include <stdint.h>

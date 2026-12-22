@@ -1,4 +1,4 @@
-// The twelve Starters (C03 #164): each deals onto a new project and plays. The table is tools/starters.py's (content/deck/cards.json); this
+// The Starters (C03 #164): each deals onto a new project and plays. The table is tools/starters.py's (content/deck/cards.json); this
 // holds what the data alone cannot: a dealt project is a valid one (sanitize leaves it byte for byte), every lane the Starter fills sounds within
 // eight bars and the empty ones stay silent, the Ground runs at the Starter's tempo, and the kit fits the voice budget (design 16 E7: every
 // factory kit playing its Starter stays under the board line). A Starter with a world never stands still (release review D10): each pass of its
@@ -81,7 +81,7 @@ int main() {
     // The table and the deck agree: one Starter per Starter card, in deck order
     int cards = 0;
     for (int i = 0; i < kDeckCards; ++i) cards += kDeck[i].suit == CardSuit::Starter;
-    CHECK(kStarterCount == cards && kStarterCount == 12, "%d Starters for %d Starter cards", kStarterCount, cards);
+    CHECK(kStarterCount == cards && kStarterCount == cap::kStarters, "%d Starters for %d Starter cards", kStarterCount, cards);
     for (const StarterDef& s : kStarters) {
         const CardDef* c = deckCard(s.card);
         CHECK(c && c->suit == CardSuit::Starter, "Starter row %d is a Starter card", s.card);

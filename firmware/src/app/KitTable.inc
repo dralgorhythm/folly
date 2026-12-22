@@ -91,6 +91,16 @@ inline constexpr KitSet kKitSets[] = {
     {22, 180}, {6, 900}, {kSetColour + 4, -115}, {kSetColour + 0, -250}, {kSetColour + 6, 700}, {kSetColour + 5, -300},   // HALL OF ECHOES Drum/CLAP
     {0, 320}, {6, 760}, {4, 600}, {kSetColour + 4, -120},   // HALL OF ECHOES String/BASS
     {1, 0}, {2, 0}, {4, 0}, {8, 800}, {9, 0}, {10, 0}, {11, 0}, {14, 0}, {16, 60}, {17, 4000}, {18, 850}, {19, 700}, {20, 560}, {21, 70}, {6, 600}, {kSetColour + 4, -190}, {kSetColour + 6, 550}, {kSetColour + 7, 250},   // HALL OF ECHOES Prism/SAW BASS
+    {2, 180}, {6, 280}, {15, 50}, {kSetColour + 0, -350}, {kSetColour + 4, -95},   // LAST CAROUSEL Drum/KICK
+    {6, 90}, {9, 1080}, {14, 140}, {kSetColour + 4, -110}, {kSetColour + 11, 250},   // LAST CAROUSEL Drum/SNARE
+    {5, 1000}, {6, 1020}, {10, 250}, {13, 55}, {14, 600}, {kSetColour + 4, -295},   // LAST CAROUSEL Metal/CLOSED HAT
+    {0, 900}, {5, 960}, {7, 40}, {kSetColour + 4, -285}, {kSetColour + 5, -400}, {kSetColour + 11, 250},   // LAST CAROUSEL Modal/WOOD
+    {0, 900}, {5, 900}, {7, 500}, {kSetColour + 4, -210}, {kSetColour + 5, 400},   // LAST CAROUSEL Modal/BELL
+    {0, 400}, {4, 360}, {5, 1600}, {6, 700}, {kSetColour + 4, -50}, {kSetColour + 0, -150}, {kSetColour + 11, 200},   // LAST CAROUSEL String/BASS
+    {0, 1}, {11, 0}, {2, 180}, {3, 3000}, {4, 150}, {5, 500}, {6, 600}, {7, 500}, {8, 3000}, {9, 800}, {10, 1500}, {kSetColour + 4, -395}, {kSetColour + 0, -200}, {kSetColour + 6, 550}, {kSetColour + 11, 400},   // LAST CAROUSEL FM/CHORD
+    {0, 850}, {4, 840}, {5, 1400}, {6, 300}, {7, 250}, {kSetColour + 4, -170}, {kSetColour + 6, 350}, {kSetColour + 7, 450}, {kSetColour + 11, 350},   // LAST CAROUSEL String/PLUCK
+    {0, 1}, {11, 0}, {2, 70}, {3, 5000}, {4, 80}, {5, 700}, {6, 600}, {7, 70}, {8, 5000}, {9, 850}, {10, 500}, {kSetColour + 4, -225}, {kSetColour + 6, 500}, {kSetColour + 7, 250}, {kSetColour + 11, 300},   // LAST CAROUSEL FM/CHORD
+    {0, 700}, {7, 2600}, {8, 200}, {5, 600}, {kSetColour + 4, -145}, {kSetColour + 6, 600}, {kSetColour + 7, 200},   // LAST CAROUSEL Modal/BELL
 };
 inline constexpr KitSoundDef kKitSounds[] = {
     {core::unit::Drum, "KICK", Role::Kick, 1, 0, 6},   // PORCH LIGHT
@@ -183,6 +193,16 @@ inline constexpr KitSoundDef kKitSounds[] = {
     {core::unit::Drum, "CLAP", Role::Snare, 1, 536, 6},   // HALL OF ECHOES
     {core::unit::String, "BASS", Role::Bass, 1, 542, 4},   // HALL OF ECHOES
     {core::unit::Prism, "SAW BASS", Role::Lead, 1, 546, 18},   // HALL OF ECHOES
+    {core::unit::Drum, "KICK", Role::Kick, 1, 564, 5},   // LAST CAROUSEL
+    {core::unit::Drum, "SNARE", Role::Snare, 1, 569, 5},   // LAST CAROUSEL
+    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 574, 6},   // LAST CAROUSEL
+    {core::unit::Modal, "WOOD", Role::Hat, 1, 580, 6},   // LAST CAROUSEL
+    {core::unit::Modal, "BELL", Role::Perc, 1, 586, 5},   // LAST CAROUSEL
+    {core::unit::String, "BASS", Role::Bass, 1, 591, 7},   // LAST CAROUSEL
+    {core::unit::Fm, "CHORD", Role::Pad, 4, 598, 15},   // LAST CAROUSEL
+    {core::unit::String, "PLUCK", Role::Lead, 3, 613, 9},   // LAST CAROUSEL
+    {core::unit::Fm, "CHORD", Role::Lead, 1, 622, 15},   // LAST CAROUSEL
+    {core::unit::Modal, "BELL", Role::Lead, 2, 637, 7},   // LAST CAROUSEL
 };
 inline constexpr KitFx kKitFx[] = {
     {FX_DELAY, 8, 2}, {FX_DELAY, 9, 70}, {FX_DELAY, 0, 2}, {FX_DELAY, 2, 47}, {FX_DELAY, 3, 64}, {FX_REVERB, 8, 3}, {FX_REVERB, 9, 57}, {FX_REVERB, 1, 68}, {FX_REVERB, 2, 57},   // PORCH LIGHT
@@ -196,6 +216,7 @@ inline constexpr KitFx kKitFx[] = {
     {FX_DELAY, 8, 2}, {FX_DELAY, 9, 83}, {FX_DELAY, 0, 2}, {FX_DELAY, 2, 83}, {FX_DELAY, 3, 51}, {FX_DELAY, 6, 82}, {FX_REVERB, 8, 3}, {FX_REVERB, 9, 76}, {FX_REVERB, 1, 77},   // SLOW BURN
     {FX_DELAY, 8, 1}, {FX_DELAY, 0, 4}, {FX_DELAY, 2, 53}, {FX_DELAY, 9, 127}, {FX_REVERB, 8, 4}, {FX_REVERB, 9, 57}, {FX_REVERB, 1, 93},   // TWO WEATHERS
     {FX_DELAY, 8, 2}, {FX_DELAY, 0, 1}, {FX_DELAY, 2, 40}, {FX_DELAY, 3, 64}, {FX_DELAY, 9, 51}, {FX_REVERB, 0, 114}, {FX_REVERB, 1, 91}, {FX_REVERB, 3, 38}, {FX_REVERB, 2, 69},   // HALL OF ECHOES
+    {FX_DELAY, 8, 2}, {FX_DELAY, 9, 70}, {FX_DELAY, 0, 2}, {FX_DELAY, 2, 47}, {FX_DELAY, 3, 64}, {FX_REVERB, 8, 3}, {FX_REVERB, 9, 57}, {FX_REVERB, 1, 68}, {FX_REVERB, 2, 57},   // LAST CAROUSEL
 };
 inline constexpr FactoryKitDef kFactoryKits[] = {
     {1, "PORCH LIGHT", 0, 0, 9, 9},   // Dust + Haunt
@@ -210,4 +231,5 @@ inline constexpr FactoryKitDef kFactoryKits[] = {
     {10, "SLOW BURN", 66, 68, 8, 9},   // Dust + Haunt
     {11, "TWO WEATHERS", 74, 77, 8, 7},   // Glitch + Haunt
     {12, "HALL OF ECHOES", 82, 84, 8, 9},   // Dust + Haunt
+    {13, "LAST CAROUSEL", 90, 93, 10, 9},   // Dust + Haunt
 };
