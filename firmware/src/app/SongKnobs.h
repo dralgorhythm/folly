@@ -3,8 +3,8 @@
 //
 // A knob the song has moved, or the hand while it records, is held here (KnobLog): where its value is, the project's own to go home to, and what it
 // was last set to. The value is set at the song's own level, under the cards and under TEMP (Overlay), as a card's is: a card's offset stays on it
-// and a held TEMP stays over it. A glide is worked out for every block, from one step line to the next; an
-// engine's own knobs move on the step lines alone (a voice keeps the patch it started with, so what is between them nobody would hear).
+// and a held TEMP stays over it. A glide goes on between the step lines, a few knobs a block; an engine's own
+// knobs and a Ground's move for the step lines alone (a voice keeps the patch it started with, so what is between them nobody would hear).
 //
 // The hand wins: a knob turned while the song plays is the hand's until the next slot. Anything else that writes a held value (a preset, a kit, UNDO's
 // own way back) makes it the project's again, and the song lets go of it.
@@ -36,6 +36,7 @@ struct HeldKnob {
     uint8_t wide;
     uint8_t jumps;
     uint8_t hand;     // the hand's, until the next slot
+    uint8_t moves;    // the song has set it by now, and it is not the hand's
 };
 struct KnobLog {   // Transport::knobs
     volatile uint8_t n = 0;
@@ -80,45 +81,57 @@ class SongKnobs {
         if (fresh) leave(over);
         else {
             groundOver(over);
-            for (int i = 0; i < log_.n; ++i) log_.k[i].hand = 0;
+            for (int i = 0; i < log_.n; ++i) { log_.k[i].from = log_.k[i].to; log_.k[i].hand = 0; }   // (what the slot before set stays)
         }
-        for (int i = 0; i < log_.n; ++i) log_.k[i].from = log_.k[i].to = 0;
         const int ground = pj_.row[slot].ground, first = movesFrom(l, slot);
         if (fresh)   // the last move of each knob in the slots before, the nearest first
             for (int i = first - 1; i >= 0; --i) {
                 const SongKnob k = knobOf(l.v[i]);
                 if (i + 1 < first && l.v[i + 1].slot == l.v[i].slot && knobOf(l.v[i + 1]) == k) continue;
                 if (ofGround(k.kind) || named(k)) continue;
-                if (HeldKnob* h = hold(k, ground, over)) set(*h, l.v[i].value, over);
+                if (HeldKnob* h = hold(k, ground, over)) { h->from = h->to = l.v[i].value; h->moves = 1; }
             }
         for (int i = first; i < l.n && l.v[i].slot == slot; ++i)
             if (i == first || !(knobOf(l.v[i - 1]) == knobOf(l.v[i]))) hold(knobOf(l.v[i]), ground, over);
     }
-    // A step line, `step` steps into slot `slot`: where each knob goes over it.
+    // A step line, `step` steps into slot `slot`: where each knob goes over it. What a step reads (an engine's own knob, a world's, ENERGY) is set
+    // for it now, if it is not there yet; the rest follows in the next blocks (glide), a few at a time, as every lane set in one block is a lane
+    // worked out again in it.
     void line(int slot, uint32_t step, Overlay& over) {
-        gliding_ = false;
+        busy_ = false;
         if (log_.turning) return;
         for (int i = 0; i < log_.n; ++i) {
             HeldKnob& h = log_.k[i];
-            if (h.hand) continue;
             const KnobNow now = knobNow(pj_.moves, slot, h.knob, step, h.jumps);
-            h.from = now.from;
-            h.to = h.knob.kind == MoveKind::Sound ? now.from : now.to;
-            if (!now.moved) { h.from = h.to = 0; continue; }
-            gliding_ = gliding_ || now.from != now.to;
-            if (!set(h, now.from, over)) { drop(i--); continue; }
+            if (now.moved) { h.from = now.from; h.to = now.to; h.moves = !h.hand; }
+            else h.from = h.to;
+            busy_ = busy_ || h.moves;
         }
-    }
-    bool gliding() const { return gliding_; }
-    // A block, `part` (0..1) of the way through the step.
-    void glide(float part, Overlay& over) {
-        if (log_.turning) return;
-        for (int i = 0; i < log_.n; ++i) {
+        int room = kOnLine;
+        for (int i = 0; i < log_.n && room; ++i) {
             HeldKnob& h = log_.k[i];
-            if (h.hand || h.from == h.to) continue;
-            if (!set(h, h.from + (int)((float)(h.to - h.from) * (part < 1.0f ? part : 1.0f)), over)) drop(i--);
+            if (!h.moves || !readAtStep(h)) continue;
+            const Set did = set(h, h.from, over);
+            if (did == Set::Gone) drop(i--);
+            else if (did == Set::Moved && !ofGround(h.knob.kind)) --room;
         }
     }
+    bool gliding() const { return busy_; }
+    // A block with no step line in it, `part` (0..1) of the way through the step; `last`: the next line is near, and what it reads is set for it.
+    void glide(float part, bool last, Overlay& over) {
+        if (log_.turning) return;
+        for (int looks = log_.n, room = kInBlock; looks > 0 && room; --looks) {
+            if (next_ >= log_.n) next_ = 0;
+            HeldKnob& h = log_.k[next_];
+            const int v = h.jumps || readAtStep(h) ? (last ? h.to : h.from) : h.from + (int)((float)(h.to - h.from) * part);
+            const Set did = h.moves ? set(h, v, over) : Set::There;
+            if (did == Set::Gone) { drop(next_); continue; }
+            room -= did == Set::Moved;
+            ++next_;
+        }
+    }
+    static constexpr int kInBlock = 2;                            // knobs moved in one block
+    static constexpr int kRound = cap::kSongKnobs / kInBlock;     // blocks until each has had its turn
     // The Ground changes: what was its goes home.
     DBOY_COLD void groundOver(Overlay& over) {
         for (int i = 0; i < log_.n; ++i) if (ofGround(log_.k[i].knob.kind)) { goHome(log_.k[i], over); drop(i--); }
@@ -127,7 +140,7 @@ class SongKnobs {
     DBOY_COLD void leave(Overlay& over) {
         for (int i = 0; i < log_.n; ++i) goHome(log_.k[i], over);
         log_.n = 0;
-        gliding_ = false;
+        busy_ = false;
     }
     // A kit landed: the sounds' and the effects' values are the kit's now.
     DBOY_COLD void kitLanded() { for (int i = 0; i < log_.n; ++i) if (!ofGround(log_.k[i].knob.kind)) drop(i--); }
@@ -155,7 +168,7 @@ class SongKnobs {
             if (!h) return true;
         }
         h->last = (int16_t)valueAt(at, wide);
-        h->from = h->to = 0;
+        h->moves = 0;
         h->hand = 1;
         return true;
     }
@@ -181,7 +194,7 @@ class SongKnobs {
             if (valueAt(at, h.wide) != h.to) h.home = (int16_t)(valueAt(at, h.wide) - add);
             h.last = (int16_t)clampTo(h.from + add, h.lo, h.hi);
             putAt(at, h.wide, h.last);
-            h.from = h.to = 0;
+            h.moves = 0;
         }
     }
 
@@ -201,7 +214,7 @@ class SongKnobs {
         HeldKnob& h = log_.k[log_.n];
         const KnobRange r = knobRange(k, engines::paramsOf);
         if (!r.known) return nullptr;
-        h = HeldKnob{k, off, (int16_t)home, (int16_t)valueAt(reinterpret_cast<uint8_t*>(&pj_) + off, wide), r.lo, r.hi, 0, 0, wide, r.jumps, 0};
+        h = HeldKnob{k, off, (int16_t)home, (int16_t)valueAt(reinterpret_cast<uint8_t*>(&pj_) + off, wide), r.lo, r.hi, 0, 0, wide, r.jumps, 0, 0};
         log_.n = (uint8_t)(log_.n + 1);
         return &h;
     }
@@ -222,16 +235,19 @@ class SongKnobs {
         log_.n = (uint8_t)(log_.n - 1);
     }
 
-    // The value, as the song has it. False: someone else has written it.
-    bool set(HeldKnob& h, int v, Overlay& over) {
+    static constexpr int kOnLine = 6;   // knobs a step line sets at once
+    static bool readAtStep(const HeldKnob& h) { return h.knob.kind == MoveKind::Sound || ofGround(h.knob.kind); }
+    // The value, as the song has it. Gone: someone else has written it.
+    enum class Set : uint8_t { There, Moved, Gone };
+    Set set(HeldKnob& h, int v, Overlay& over) {
         void* at = heldAt(pj_, h);
         const int home = over.home(at, h.wide);
-        if (home != h.last) return false;
+        if (home != h.last) return Set::Gone;
         const int d = v + (cards_.any() ? cards_.added(pj_, at) : 0) - home;
-        if (!d) return true;
+        if (!d) return Set::There;
         h.last = (int16_t)(home + over.add(at, h.wide, d, h.lo, h.hi));
         log_.moved = (uint8_t)(log_.moved + 1);
-        return true;
+        return Set::Moved;
     }
     DBOY_COLD void goHome(HeldKnob& h, Overlay& over) {
         void* at = heldAt(pj_, h);
@@ -243,7 +259,8 @@ class SongKnobs {
     Project& pj_;
     KnobLog& log_;
     CardTable& cards_;
-    bool gliding_ = false;
+    bool busy_ = false;   // a held knob is the song's on this step
+    int next_ = 0;        // the held knob whose turn it is
 };
 
 }  // namespace app

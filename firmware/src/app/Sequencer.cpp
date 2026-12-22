@@ -258,7 +258,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     landings_.take(tp_.landings);   // (a change posted in this block can land on a step in it)
     if (landings_.waiting()) tempEarly(end);
     if (performers_.gliding()) performers_.glide(clock_);
-    if (performers_.knobs().gliding() && running_) performers_.knobs().glide((float)(((double)clock_ - ticks_.sampleOfStep((uint32_t)tp_.gstep)) / stepSamples()), performers_);
+    if (performers_.knobs().gliding() && running_) knobsGlide(frames);
     if (running_ && tp_.playGen != gen_) {   // STOP and PLAY again between two blocks: the old run ends here
         dropStarts();
         running_ = false;
@@ -852,6 +852,12 @@ DBOY_COLD void Sequencer::rowStart() {
 bool Sequencer::tookIt(const core::Landing& l) const {
     const int s = landSubject(pj_, l);
     return s >= 0 && (took_ >> s & 1);
+}
+// Between the step lines, the knobs the song moves (app/SongKnobs.h). The block the next line falls in is the line's.
+DBOY_COLD void Sequencer::knobsGlide(int frames) {
+    const double in = (double)clock_ - ticks_.sampleOfStep((uint32_t)tp_.gstep), left = stepSamples() - in;
+    if (left <= (double)frames) return;
+    performers_.knobs().glide((float)(in / (in + left)), left <= (double)(frames * (SongKnobs::kRound + 1)), performers_);
 }
 DBOY_COLD void Sequencer::rowStep(core::Tick t, uint32_t place) {
     if (rowAside_ || row_.slot >= pj_.rowLen) return;

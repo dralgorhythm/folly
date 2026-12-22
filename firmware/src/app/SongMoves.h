@@ -203,7 +203,7 @@ DBOY_COLD inline void sanitizeMoves(Project& pj, ParamsOf paramsOf) {
 }
 
 // ---- what a knob is at a step
-// From `step` to the next one it goes from `from` to `to` in a line. `moved`: the slot has set it by now (else it is what it was when the slot began).
+// `from` on `step`, `to` on the next one: it goes from one to the other in a line, or jumps on the next. `moved`: the slot has set it by now (else it is what it was when the slot began).
 struct KnobNow { int16_t from = 0, to = 0; bool moved = false; };
 inline KnobNow knobNow(const MoveList& l, int slot, const SongKnob& k, uint32_t step, bool jumps) {
     KnobNow r;
@@ -213,9 +213,10 @@ inline KnobNow knobNow(const MoveList& l, int slot, const SongKnob& k, uint32_t 
     if (a.slot != slot || !(knobOf(a) == k)) return r;
     r.moved = true;
     r.from = r.to = a.value;
-    if (jumps || next >= l.n) return r;
+    if (next >= l.n) return r;
     const SongMove& b = l.v[next];
     if (b.slot != slot || !(knobOf(b) == k)) return r;
+    if (jumps) { if (b.step == step + 1) r.to = b.value; return r; }
     const int32_t len = b.step - a.step, d = b.value - a.value;
     const auto at = [&](uint32_t s) { return (int16_t)(a.value + d * (int32_t)(s - a.step) / len); };
     r.from = at(step);
