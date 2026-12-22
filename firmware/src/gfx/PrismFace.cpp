@@ -506,7 +506,7 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
         lights[1].to += 0.26f * hot;
         for (int i = 0; i < kCols; ++i) tall[i] = (int16_t)((float)tall[i] * (1.0f + 0.5f * hot));
         rays(cv, ys, tall, lights, 3);
-        if (v[px::KEYTRK]) for (int o = -2; o <= 2; o += 4) {   // KEY TRACK: the same curve for the lowest key and the highest
+        if (v[px::KEYTRK]) for (int o = -2; o <= 2; o += 4) {   // count-ok: KEY TRACK, the same curve for the lowest key and the highest
             int16_t* const far = gColumns.b;
             const float fc = cutHz(base + u01(v[px::KEYTRK]) * (float)o);
             for (int i = 0; i < kWidth; ++i) far[i] = (int16_t)dbY(one(v, 20.0f * powf(1000.0f, (float)(i / kPx) / (float)kCols), fc));
