@@ -27,6 +27,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include "ff_gen_drv.h"
 #include "sd_diskio.h"
+#include "main.h"
 
 #include <string.h>
 
@@ -202,6 +203,7 @@ static DRESULT SD_WaitDone(volatile UINT *done)
 
 static DRESULT SD_ReadBlocks(BYTE *buff, DWORD sector, UINT count)
 {
+  crashAlive();
   for (int attempt = 0; attempt < SD_READ_ATTEMPTS; attempt++)
   {
     if (SD_CheckStatusWithTimeout(WritesBlocked ? SD_TIMEOUT_AFTER_FAULT : SD_TIMEOUT) == 0)
@@ -224,6 +226,7 @@ static DRESULT SD_ReadBlocks(BYTE *buff, DWORD sector, UINT count)
 #if _USE_WRITE == 1
 static DRESULT SD_WriteBlocks(const BYTE *buff, DWORD sector, UINT count)
 {
+  crashAlive();
   if (SD_CheckStatusWithTimeout(SD_TIMEOUT) == 0)
   {
     SD_CACHE_CLEAN(buff, count * BLOCKSIZE);
