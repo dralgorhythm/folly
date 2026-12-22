@@ -2,6 +2,7 @@
 #include <cstdio>
 
 #include "board/Recovery.h"
+#include "codec/Settle.h"
 
 static int failures = 0;
 #define CHECK(c) do { if (!(c)) { std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); ++failures; } } while (0)
@@ -132,10 +133,52 @@ static void audioWatch() {
     }
 }
 
+// The codec's waits (codec/Settle.h), looked at every millisecond from a clock about to wrap
+static void codecSettles() {
+    using codec::Due;
+    using codec::Settle;
+    Settle s;
+    uint32_t ms = 0xFFFFFFF0u;
+    const auto next = [&](Due want) {   // how long until something is due; it must be `want`
+        for (uint32_t t = 0; t < 5000; ++t, ++ms)
+            if (const Due d = s.due(ms); d != Due::Nothing) { CHECK(d == want); return t; }
+        return 5000u;
+    };
+    CHECK(next(Due::Nothing) == 5000);
+    s.poweredOn(ms);
+    CHECK(next(Due::Outputs) == Settle::kVagMs);
+    CHECK(next(Due::Nothing) == 5000);   // once
+    s.stillMuted(ms);
+    CHECK(next(Due::Outputs) == Settle::kRetryMs);
+
+    // left before it settled: nothing opens, and the next time is still the long first one
+    s.lineInOn(ms);
+    ms += Settle::kLineFirstMs / 2;
+    CHECK(s.due(ms) == Due::Nothing && s.lineInSettles());
+    s.lineInOff();
+    CHECK(!s.lineInSettles() && next(Due::Nothing) == 5000);
+    s.lineInOn(ms);
+    CHECK(next(Due::LineInDigital) == Settle::kLineFirstMs);
+    CHECK(next(Due::LineInOpen) == Settle::kDigitalMs);
+    CHECK(!s.lineInSettles());
+    s.lineInOn(ms);
+    CHECK(next(Due::LineInDigital) == Settle::kLineMs);
+    s.lineInOff();   // between its two steps
+    CHECK(next(Due::Nothing) == 5000);
+
+    // both at once: neither holds the other up
+    s.poweredOn(ms);
+    s.lineInOn(ms);
+    CHECK(next(Due::LineInDigital) == Settle::kLineMs);
+    CHECK(next(Due::LineInOpen) == Settle::kDigitalMs);
+    CHECK(next(Due::Outputs) == Settle::kVagMs - Settle::kLineMs - Settle::kDigitalMs);
+}
+
 int main() {
     everyAbandonedTransfer();
     whatCannotBeFreed();
     audioWatch();
+    codecSettles();
     if (failures) std::printf("%d FAILED\n", failures);
     else std::printf("recovery: ok\n");
     return failures != 0;
