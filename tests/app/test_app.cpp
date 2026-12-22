@@ -7241,6 +7241,21 @@ static void testBrowseEngines() {
        "BROWSE opens on every engine: " + r.val(0) + " " + std::to_string(r.ui->browseCount()));
     while (r.ui->browseCat() > 0) r.turn(1, -1);
     ok(r.val(1) == "ALL" && r.ui->browseCount() == presetCount(), "ENGINE ALL, ROLE ALL: every preset");
+    {   // BRIGHT and LENGTH walk the list by ear, whatever its order: each click another sound, brighter to the end, and the lane tries it
+        ok(r.label(6) == "BRIGHT" && r.label(7) == "LENGTH", "the last two knobs: " + r.label(6) + ", " + r.label(7));
+        r.turn(6, -200);
+        const int dark = r.ui->browseItem(r.ui->browseIdx());
+        int steps = 0;
+        for (int was = -1; was != r.ui->browseIdx() && steps < 200; ++steps) { was = r.ui->browseIdx(); r.turn(6, 1); }
+        const int bright = r.ui->browseItem(r.ui->browseIdx());
+        ok(steps > 3 && presetBright(bright) > presetBright(dark), std::to_string(steps - 1) + " clicks from " + presetName(dark) + " to " + presetName(bright));
+        const size_t heard = r.sv.previews.size();
+        r.turn(7, r.ui->browseIdx() ? -1 : 1);
+        r.sv.now += 1000; r.ui->tick();
+        ok(r.sv.previews.size() == heard + 1 && r.sv.previews.back().preset == r.ui->browseItem(r.ui->browseIdx()), "stop, and the lane plays it");
+        ok(memcmp(&before, &so, sizeof so) == 0, "nothing is changed before OK");
+        r.turn(0, -1); ok(r.label(6) != "BRIGHT", "ALTERNATES has no such knobs"); r.turn(0, 1);
+    }
     while (r.val(0) != "DRUM") r.turn(0, 1);
     ok(r.ui->browseCount() == 4, "ENGINE DRUM: its four");
     r.turn(1, 1);

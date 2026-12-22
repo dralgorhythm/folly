@@ -3,6 +3,7 @@
 
 #include "app/HotSet.h"
 #include "app/Kit.h"
+#include "app/NearField.h"
 #include "app/Roles.h"
 #include "app/modes/ModeController.h"
 
@@ -19,7 +20,7 @@ namespace app {
 class BrowseMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
-    enum Tag : int16_t { Bank = B::Mode, Category, BrowseLane, Instrument, Scroll, Scroll3, BrowseOk, BrowsePreview };
+    enum Tag : int16_t { Bank = B::Mode, Category, BrowseLane, Instrument, Scroll, Scroll3, BrowseOk, BrowsePreview, Bright, Length };
 
     explicit BrowseMode(Panel& p) : p_(p) {}
 
@@ -46,6 +47,7 @@ class BrowseMode final : public ModeController {
     void show(int id);                    // the cursor on this preset (ENGINE and ROLE at ALL when they would hide it)
     int count() const;                    // rows in the list on screen
     int item(int row) const;              // preset or sample index of a row (-1: none)
+    const NearField& field() const;       // the list's sounds by BRIGHT and LENGTH (synth sounds; empty for samples, KITS and ALTERNATES)
     int catCount() const;
     const char* catName(int c) const;
     void open();                          // FILE: where the sample knobs are, the folder of the lane's sample, on that sample
@@ -69,7 +71,11 @@ class BrowseMode final : public ModeController {
     bool sampleListed(int i) const;       // sample `i` passes the folder and ROLE
     int sampleRow(int i) const;           // sample `i`'s row in the list on show (0: not in it)
 
+    bool sounds() const;                  // the list is synth sounds: BRIGHT and LENGTH walk it
+
     Panel& p_;
+    mutable NearField field_;             // of this ENGINE, ROLE and number of presets (fieldOf_: none yet), so it holds still while the page is open
+    mutable int fieldOf_[3] = {-1, -1, -1};   // count-ok: those three
     bool smp_ = false;                    // the part type the category was picked for
     int cat_ = 0, idx_ = 0;
     int eng_ = 0;                         // ENGINE: 0 ALL, then presetEngineAt(eng_ - 1)

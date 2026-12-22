@@ -260,6 +260,8 @@ The scales are {{list:SCALE}}.
 
 It opens on sounds for the job the lane does: basses on a bass lane, kicks on a kick lane, from every engine. Turn {{knob:SOUNDS/ROLE}} to `ALL` for the whole shelf. Scroll and stop, and your lane plays that sound: in the song while it runs, or three notes when it doesn't. Nothing is changed until you press {{key:OK}}. Leave the page and the lane has its own sound back.
 
+On a synth lane, look for a sound by ear: turn {{knob:SOUNDS/BRIGHT}} for the next darker or brighter one, {{knob:SOUNDS/LENGTH}} for the next shorter or longer one. Turn back and you pass the same sounds again.
+
 {{knobs:SOUNDS}}
 
 {{key:OK}} loads the sound and takes you back to where you were. {{key:UNDO}} brings the old one back.
