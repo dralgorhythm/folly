@@ -3,6 +3,7 @@
 
     tools/feature_sets.py check        exit 1 when a feature has no example and is not on the owed list, an owed line names nothing, or the
                                        firmware's worlds or effect models were not all read (a paid line is only a note)
+    tools/feature_sets.py check --no-build   the same without tests/build/preset_lab: the effects, the worlds and the deck, not the engines' knobs
     tools/feature_sets.py list         what is owed, what has a single example, and the world presets nobody plays
     tools/feature_sets.py pay          drop the paid lines from the owed list (it never adds one)
     tools/feature_sets.py --self-test  planted faults are each reported
@@ -130,9 +131,9 @@ def deck_sets(world, cards, demo):
     return out
 
 
-def read():
+def read(lab=True):
     """What the tree holds, as the arguments of the functions above."""
-    engs, colour = engine_presets.engines()
+    engs, colour = engine_presets.engines() if lab else ({}, [])
     presets = [prs.decode(open(f, "rb").read()) for f in sound_places.card_files()]
     kits = json.load(open(starters.KITS))["kits"] + json.load(open(CARD_KITS))["kits"]
     return dict(engs=engs, colour=colour, presets=presets, effs=effects(starters.firmware()), kits=kits, world=worlds(),
@@ -190,12 +191,14 @@ def self_test(t):
 
 
 def main(argv):
+    lab = argv != ["check", "--no-build"]
+    argv = argv if lab else ["check"]
     if argv not in (["check"], ["list"], ["pay"], ["--self-test"]):
         sys.exit(__doc__)
-    t = read()
+    t = read(lab)
     if argv == ["--self-test"]:
         return 1 if self_test(t) else 0
-    have, owed = shown(t), owed_lines()
+    have, owed = shown(t), [f for f in owed_lines() if lab or not f.startswith(("engine ", "colour "))]
     if argv == ["pay"]:
         head = [x for x in open(OWED, encoding="utf-8") if x.startswith("#")]
         open(OWED, "w", encoding="utf-8").write("".join(head) + "".join(f + "\n" for f in sorted(set(owed)) if not have.get(f, 1)))
