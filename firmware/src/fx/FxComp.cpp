@@ -5,10 +5,12 @@
 namespace fx {
 
 static constexpr int kControlStep = 8;   // count-ok: samples per gain-computer step (B15)
+static constexpr float kPeakMs = 5.0f;    // the detector's fall: long enough to ride over a bass note's cycles, short beside a hit
 
 void FxComp::prepare(float sr) {
     comp_.prepare(sr, 32);
     comp_.setType(3);                    // Bus
+    comp_.setPeakDetector(kPeakMs);      // hits are what it holds down, so the music between them comes up (audio review 6)
     comp_.setSaturationEnabled(false);
     comp_.setMixPercent(100.0f);         // the dry blend is ours (smoothed)
     comp_.setMakeupDb(0.0f);
