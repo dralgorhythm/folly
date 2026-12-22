@@ -112,7 +112,7 @@ static void sessionCard() {
     app::Project* scratch = new app::Project;
     c.ok = board::card.loadSlot(kK2Slot, *project, *scratch, *samples, c.missing);
     delete scratch;
-    c.reset = app::cathodeSoundsReset();
+    c.reset = app::oldSoundsConverted();
     c.fellBack = board::card.loadFellBack();
     c.crc = projectCrc(*project, &c.bytes);
 }

@@ -384,9 +384,6 @@ namespace nemesis::dsp
             stepBase_[0] = stepBase_[1] = stepBase_[2] = -1.0;
         }
 
-        void setAppliedUnit (std::string_view field, Real value) noexcept override;
-        [[nodiscard]] std::optional<Real> appliedUnit (std::string_view field) const noexcept override;
-
         // Control-rate setters, in REAL UNITS (the T-CORE-06 rule: the plain 0–127 value and its
         // §22.8 curve stay on the core side of the façade — except the ENUM row, whose plain
         // ordinal IS the value). Each stores the row and re-resolves the derived set, the
@@ -625,7 +622,7 @@ namespace nemesis::dsp
 
         // --- read-backs, in FORCE ------------------------------------------------------
         //
-        // `appliedUnit` answers with the ROW as dialed (what a surface must show); these answer
+        // The setters keep the ROW as dialed (what a surface must show); these answer
         // with what is actually running, which is the only claim a render cannot make.
         [[nodiscard]] Type type() const noexcept { return type_; }
         [[nodiscard]] Real appliedRatio() const noexcept { return ratio_; }
@@ -654,7 +651,7 @@ namespace nemesis::dsp
         // §14's GR meter, and the instrument rather than a bookkeeping copy of it: this is the
         // dB the hot path last turned into a multiplier, negated so it reads as REDUCTION
         // (positive = quieter). A row that never reached the ballistics reads back wrong here,
-        // which `appliedUnit` alone cannot see (the T-MASK-03 rule).
+        // which the row alone cannot tell (the T-MASK-03 rule).
         [[nodiscard]] Real gainReductionDb() const noexcept { return -smoothedGainDb_; }
         // [D-M-0312] THE GUI'S COPY of that, safe from ANY thread: a block-end snapshot of the reduction the
         // multiplier actually carries (`gainReductionDb()` PLUS ABI's resting offset, so the all-buttons-in
