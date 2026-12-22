@@ -298,10 +298,13 @@ void Panel::pickFolderTurn(const Pick& p, int dir) {
 }
 
 void Panel::setLaneSample(int li, int sample) {
-    int16_t& v = audio::sounds::pagesOf(pj_.sounds[li])[lanePageIndex(PG_SMP)][0];
+    audio::sounds::Pages* pg = audio::sounds::pagesOf(pj_.sounds[li]);
+    int16_t &v = pg[lanePageIndex(PG_SMP)][0], &mode = pg[lanePageIndex(PG_SLC)][SLC_MODE];
     Str<40> lab;
     lab.add("SAMPLE ON LANE ").num(li + 1);
     undo_.name(lab.c_str());
+    const auto oneShot = [this](int i) { return i >= 0 && i < lib_.count && lib_.items[i].role != 0; };   // (a break or a loop has no role: SampleLib::applyTags)
+    if (mode == SLICE_SYNC && oneShot(sample) && !oneShot(v)) mode = SLICE_OFF;   // a hit or a note where a loop ran: the lane's steps play it
     v = (int16_t)sample;
     browser_.lanePicked(li, sample);
     loopKnobAt_ = clock_.nowMs();
