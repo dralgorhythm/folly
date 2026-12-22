@@ -39,7 +39,6 @@ extern audio::WaveBanks* cardBanks;   // PRISM's card banks (/FOLLY/PACKS/PRISM/
 extern gfx::BackdropShelf* gBackdrops;
 extern uint32_t gBackdropMs;   // what reading them added to the boot
 extern app::KitBank gKits;
-extern int gKitsSkipped;
 extern app::HotSet gHot;
 extern app::PhraseBank gPhrases;
 
