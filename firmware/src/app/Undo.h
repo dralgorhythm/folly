@@ -356,12 +356,14 @@ private:
     }
     // The next `budget` bytes of the look under way (at_: how far it is, through the ranges).
     void look(size_t budget) {
-        if (tp_.temp.held && budget > kSlice) budget = kSlice;   // (the audio is held for it)
+        if (moving() && budget > kSlice) budget = kSlice;   // (the audio is held for it)
         atHome([&] { lookAt(budget); });
     }
+    // The interrupt may be setting knobs that are held: their list and their values are read together.
+    bool moving() const { return tp_.temp.held || tp_.knobs.n || (tp_.songPlaying && pj_.moves.n); }
     template <class Fn>
     void atHome(Fn&& fn) {   // with what a pedal holds at home (held by the key, nothing is looked at)
-        if (!tp_.temp.held) { fn(); return; }
+        if (!moving()) { fn(); return; }
         const AudioHold hold(engine_);
         const PedalHome home(pj_, tp_.temp, tp_.pat < kGrounds ? tp_.pat : 0);
         fn();

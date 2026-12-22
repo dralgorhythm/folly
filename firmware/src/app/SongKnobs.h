@@ -231,7 +231,7 @@ class SongKnobs {
         log_.n = (uint8_t)(log_.n - 1);
     }
 
-    static constexpr int kOnLine = 6;   // knobs a step line sets at once
+    static constexpr int kOnLine = 6;   // knobs a step line sets at once; the ones after them follow in the next blocks (glide), so on such a line they are heard a step late
     static bool readAtStep(const HeldKnob& h) { return h.knob.kind == MoveKind::Sound || ofGround(h.knob.kind); }
     // The value, as the song has it. Gone: someone else has written it.
     enum class Set : uint8_t { There, Moved, Gone };
