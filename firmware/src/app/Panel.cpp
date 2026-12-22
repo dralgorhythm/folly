@@ -1,5 +1,6 @@
 #include "app/Panel.h"
 
+#include "app/FactoryKits.h"
 #include "app/FactoryPhrases.h"
 #include "app/Looper.h"
 #include "app/PhraseBank.h"
@@ -40,7 +41,26 @@ bool Panel::laneHasContent(int ln) const {
     return false;
 }
 
-// A synth lane is PRISM at its defaults; a sampler (no registry row until X04's phase 2) takes today's lane pages and GLOBAL page.
+// Where a lane starts after a change of instrument (design 16.7a): a sound to play at once, at its role's loudness in the mix.
+constexpr const char* kPrismStart = "PD KEYS";
+constexpr int kPrismStartTrim = -195;    // 0.1 dB: its loudness (preset_lab) against the lead and chord target, -38 dB
+// The packs' one-shots of a role, brought to the role's level (0.1 dB, tools/card_kits.py trim's answers): drums as they are, the rest under them.
+static int samplerStartTrim(uint8_t role) {
+    switch ((Role)role) {
+        case Role::Kick: case Role::Snare: case Role::Tom: return 20;
+        case Role::Hat: case Role::Ride: return -200;
+        default: return -100;
+    }
+}
+
+// The card's first sample made for `role`, or its first sample.
+static int startSample(const SampleLib& lib, uint8_t role) {
+    for (int i = 0; role && i < lib.count; ++i)
+        if (lib.items[i].role == role && !lib.items[i].bad) return i;
+    return 0;
+}
+
+// A synth lane is PRISM's start; a sampler (no registry row until X04's phase 2) takes today's lane pages and GLOBAL page.
 void Panel::switchEngine(int ln, bool sampler) {
     Sound& so = pj_.sounds[ln];
     Str<40> lab;
@@ -49,16 +69,18 @@ void Panel::switchEngine(int ln, bool sampler) {
     const AudioHold hold(engine_);   // (the instrument reads the engine, its values and the lane's locks together)
     so.engine = sampler ? core::unit::Sampler : core::unit::Prism;
     so.preset = -1;
+    so.trim = (int16_t)(sampler ? samplerStartTrim(so.role) : kPrismStartTrim);   // (the old one matched the old sound)
     if (sampler) {
         int16_t synth[kSynthPages][kParamsPerPage];
         defaultSynthPages(synth);
         audio::sounds::Pages* pg = audio::sounds::pagesOf(so);
         memset(so.params, 0, sizeof(so.params));
         defaultLanePages(pg);
+        pg[lanePageIndex(PG_SMP)][0] = (int16_t)startSample(samples(), so.role);
         memcpy(pg[PG_GLOB], synth[PG_GLOB], sizeof(synth[PG_GLOB]));   // GLOBAL: the sampler's level, the bend range
     } else {
         Sound fresh;
-        makeSound(fresh, core::unit::Prism, engines::paramsOf);
+        enginePreset(fresh, core::unit::Prism, kPrismStart);
         memcpy(so.params, fresh.params, sizeof(so.params));
     }
     so.voices = (uint8_t)clampi(so.voices, 1, lim::voicesMax(sampler));

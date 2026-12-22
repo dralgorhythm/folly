@@ -2763,6 +2763,24 @@ static void testSlices() {
         r.ui->tick();
         ok(r.pj->slices[0].s[1].pitch == 3, "and then left alone");
     }
+    {   // a change of instrument starts on a sound: PRISM's start at its own level, the sampler on a sample made for the lane's role
+        Rig r;
+        Sound& so = r.pj->sounds[8];
+        int want = -1;
+        for (int i = 0; i < r.lib->count && want < 0; ++i) if (i > 0 && r.lib->items[i].role) want = i;
+        if (want < 0) { want = r.lib->count - 1; r.lib->items[want].role = (uint8_t)Role::Perc; }
+        const uint8_t role = r.lib->items[want].role;
+        for (int i = 0; i < want; ++i) if (r.lib->items[i].role == role) want = i;
+        so.role = role;
+        so.trim = 77;
+        static_cast<Panel&>(*r.ui).switchEngine(8, true);
+        ok(r.lane(8).sample() == want && so.trim != 77, "a new sampler lane plays the first sample of its role, at a start level");
+        so.trim = 77;
+        static_cast<Panel&>(*r.ui).switchEngine(8, false);
+        Sound bare;
+        makeSound(bare, core::unit::Prism, engines::paramsOf);
+        ok(so.engine == core::unit::Prism && so.trim < 0 && memcmp(so.params, bare.params, sizeof so.params) != 0, "and a new synth lane PRISM's start");
+    }
     {   // the table of maps
         Project* p = new Project;
         makeDefaultProject(*p);

@@ -378,7 +378,7 @@ bool BrowseMode::apply(const Bind& bd, int d) {
                 p_.say(Toast::ShiftChangesInstrument);
                 return true;
             }
-            p_.switchEngine(pi, to);   // (the sound at the new engine's defaults; one undo brings the old one back)
+            p_.switchEngine(pi, to);   // (the new engine's start; one undo brings the old one back)
             open();
             p_.ensurePage();
             p_.say(to ? Toast::LaneNowSampler : Toast::LaneNowSynth, pi + 1);
