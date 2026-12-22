@@ -137,7 +137,13 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
             c.bar = n > 1 ? (float)at / (float)(n - 1) : 0.0f;
             break;
         }
-        case B::Length: c.label.add("LENGTH"); c.value.num(ln.len); c.bar = ln.len / (float)kLenMax; break;
+        case B::Length:
+            c.label.add("LENGTH");
+            c.value.num(ln.len);
+            c.bar = ln.len / (float)kLenMax;
+            c.dis = ln.source == SRC_FOLLOW || (ln.source == SRC_WORLD && ln.combine == COMB_WORLD);   // (it plays none of its own steps, so nothing loops)
+            if (c.dis) c.why = Toast::OwnStepsOnly;
+            break;
         case B::Hits:
             c.label.add("HITS");
             c.value.num(ln.euK);
@@ -536,6 +542,7 @@ int Ui::face() const {
     if (p == Place::World) return worldMode_.slot();   // its faces are the two slots, A and B
     if (p == Place::Fx) return fxMode_.face();         // DESK, SLOTS
     if (p == Place::Info) return harmonyMode_.face();  // HARMONY, SETUP
+    if (p == Place::Source) return sourceMode_.face(); // SOURCE, NOTES
     if (p == Place::Deck) return deckFace_;            // TABLE, SONG
     if (p == Place::Excite || p == Place::Body || p == Place::Colour) {
         const UnitId e = sound().engine;
@@ -560,6 +567,7 @@ bool Ui::stepFace(int dir) {
     if (p == Place::Step) stepMode_.setFace(f);
     else if (p == Place::Fx) fxMode_.setFace(f);
     else if (p == Place::Info) harmonyMode_.setFace(f);
+    else if (p == Place::Source) sourceMode_.setFace(f);
     else if (p == Place::Deck) { deckFace_ = (uint8_t)f; dirty(); }
     else setMode(Mode::Sound, faceOf(p, sound().engine, f).page);
     say(Toast::Name, faceOf(p, sound().engine, f).name);
@@ -587,6 +595,7 @@ void Ui::openPlace(const ViewRow& v) {
         case Place::Memory: slot_ = undo_.beside.slot == kNoSlot ? kNewRow : undo_.beside.slot; setMode(Mode::ProjectM); break;   // on the song in memory; none: the first new song
         case Place::World: worldMode_.entered(); setMode(Mode::World); break;
         case Place::Info: harmonyMode_.setFace(HarmonyMode::HARMONY); setMode(Mode::Info); break;   // face one first (design 11.2)
+        case Place::Source: sourceMode_.setFace(SourceMode::SOURCE); setMode(Mode::Source); break;
         case Place::Deck: deckFace_ = kDeckTable; setMode(v.mode); break;   // always TABLE: a key takes you to one known place (design 13.2)
         default: setMode(v.mode); break;
     }
@@ -786,7 +795,8 @@ void Ui::throwKey(int lane) {
 // step (Sequencer::cardLand, which latches its roles against the last bar's hits). Stopped, it lands here and now, roles against no hits.
 void Ui::handKey(int slot) {
     const uint16_t id = pj_.hand[slot];
-    const CardDef* d = cardById(id);
+    CardDef own;
+    const CardDef* d = cardOf(pj_, id, own);
     if (!d) { say(Toast::NoCardOnKey, slot + 1); return; }
     if (d->slot == CardSlot::None) { say(Toast::StartersMakeGrounds); return; }   // (a Starter is not a table card: the DECK page plays it)
     const bool lift = tp_.cards.idAt(d->slot) == id;
@@ -890,7 +900,7 @@ void Ui::tempUp() {
     dirty();
 }
 
-// Three bars acts on what is highlighted, nine dots + three bars does the page's bigger action (save, deal, now, off here). A page with neither says so.
+// Three bars acts on what is highlighted, nine dots + three bars does the page's bigger action (save, deal, now, TURNAROUND, off here). A page with neither says so.
 static bool hasBiggerAction(Mode m) { return m == Mode::ProjectM || m == Mode::Browse || m == Mode::Sound || m == Mode::Song || m == Mode::Save || m == Mode::Record || m == Mode::Fx; }
 
 void Ui::okKey() {
@@ -900,7 +910,8 @@ void Ui::okKey() {
 }
 
 void Ui::pressKey(Key k) {
-    if (k == Key::Ok && ps.shift && !hasBiggerAction(ps.mode)) { say(Toast::NothingToSave); return; }
+    const bool harmony = ps.mode == Mode::Info && harmonyMode_.face() != HarmonyMode::LIST;   // (its bigger action: TURNAROUND)
+    if (k == Key::Ok && ps.shift && !harmony && !hasBiggerAction(ps.mode)) { say(Toast::NothingToSave); return; }
     if (controller().key(k)) return;   // the mode's own keys; the rest do the same in every mode
     switch (k) {
         case Key::Play: {
@@ -1733,7 +1744,8 @@ void Ui::tick() {
     }
     if (tp_.cardRefusals != seenCardRefusals_) {   // a card reached its line and had nothing to change there
         seenCardRefusals_ = tp_.cardRefusals;
-        if (const CardDef* d = cardById(tp_.cardRefused)) say(Toast::NameDoesNothing, d->name);
+        CardDef own;
+        if (const CardDef* d = cardOf(pj_, tp_.cardRefused, own)) say(Toast::NameDoesNothing, d->name);
     }
     if (previewPending_ >= 0 && (int32_t)(now - previewAt_) >= 0) {
         preview_.previewPreset(curSound(), previewPending_);

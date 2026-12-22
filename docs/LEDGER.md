@@ -73,11 +73,11 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | PRISM grit | 85 | as PRISM osc |
 | DRUM excite | 43 | the rain garden (gfx/scenes): a drop lands in each basin and its ring runs out, lighting the rings it passes; the garden is a backdrop (0 tiles) |
 | DRUM body | 43 | as DRUM excite |
-| MODAL body | 19 | a lit head runs along the hit; every struck engine's page without a scene works alike (gfx/HitFace.cpp) |
-| FM excite | 31 | as MODAL body |
-| METAL body | 46 | the porch in the snow (gfx/scenes): six weights swing for half a second, two lanterns dim over their DECAY, the snow is blown about |
+| MODAL body | 23 | the autumn pond (gfx/scenes): the mallet springs back, the leaves fly, six reeds dim each over its own decay |
+| FM excite | 21 | the observatory (gfx/scenes): the moon and its tail go round, the planets and the candle dim; the path stays |
+| METAL body | 50 | the porch in the snow (gfx/scenes): six weights swing for half a second, two lanterns dim over their DECAY, the snow is blown about |
 | GRAIN cloud | 7 | the grains are dealt again as they end; the sample under them stays |
-| STRING body | 48 | the washing line (gfx/scenes) swings while DECAY rings, with what hangs and sits on it, and the bird flies |
+| STRING body | 43 | the washing line (gfx/scenes) swings while DECAY rings, with what hangs and sits on it, and the bird flies |
 | WORLD fireflies | 33 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (8 sizes) and a flash dies down in 4 steps in its lane's colour; the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 39 | the hopper slides to the marked heap and its grain falls; a wave throws a grain to each neighbour and lights the ground it crossed |
 | SOURCE world | 33 | the world's small face on the lane that plays it, and the lane's last pass |

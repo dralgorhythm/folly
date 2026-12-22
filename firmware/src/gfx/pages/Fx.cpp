@@ -1,3 +1,4 @@
+#include "gfx/WaveScratch.h"
 #include "gfx/pages/FxPicture.h"
 
 namespace gfx::page {
@@ -95,7 +96,7 @@ static void drawDuck(Canvas& cv, const Ui& ui, const UiFrameState& f, int gx, in
     const float ms = 60000.0f / (float)(bpmOf(pj, g) * cap::kStepsPerBeat) * (float)len;   // the pass
     const float fall = expf(-ms / (float)w / (float)fxReal(fxDef(FX_COMP, kFxDuckRelease), pj.fx.comp[kFxDuckRelease]));
     const float deep = self || offHere(ui, OFF_DUCK) ? 0.0f : ui.fxLaneDuck() * 0.001f * (float)fxReal(fxDef(FX_COMP, kFxDuckDepth), pj.fx.comp[kFxDuckDepth]) * 0.01f;
-    int16_t ys[kWidth + 1];
+    int16_t* const ys = gColumns.a;
     float e = 0.0f;
     for (int pass = 0; pass < 2; ++pass)   // count-ok: settle, then draw
         for (int i = 0, k = 0; i < w; ++i) {

@@ -1,3 +1,4 @@
+#include "gfx/WaveScratch.h"
 #include "gfx/pages/Page.h"
 
 namespace gfx::page {
@@ -29,8 +30,8 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const int T = 180, H = 250, mid = T + H / 2;
     cv.fill(mx, mid, mw, 1, kLine);
     if ((r.state == REC_TAKING || r.state == REC_DONE) && r.data && r.frames > 1) {
-        static int16_t lo[kWidth], hi[kWidth];
-        static uint8_t pick[kWidth];
+        int16_t *const lo = gColumns.a, *const hi = gColumns.b;
+        uint8_t* const pick = gColumns.pick;
         const uint32_t span = r.frames > r.rate * 4 ? r.frames : r.rate * 4;   // four seconds, then the whole take
         for (int x = 0; x < mw; ++x) {
             const uint32_t a = (uint32_t)((uint64_t)x * span / mw), b = (uint32_t)((uint64_t)(x + 1) * span / mw);
