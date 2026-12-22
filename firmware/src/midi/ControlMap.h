@@ -11,12 +11,13 @@
 // (Ui::midiControl, app/UiMidi.cpp).
 namespace midi {
 
-enum class Ctl : uint8_t { None, LoadSlot, Ground, SlotOn, Punch, Throw, InsertOn, ChordKey };
+enum class Ctl : uint8_t { None, LoadSlot, Ground, SlotOn, Punch, Throw, InsertOn, ChordKey, Knob };
 
 struct Control {
     Ctl what = Ctl::None;
-    uint8_t index = 0;   // the card slot, Ground, send slot, lane or (ChordKey) MIDI note
+    uint8_t index = 0;   // the card slot, Ground, send slot, lane or (ChordKey) MIDI note; Knob: a learned one (app/Learned.h), its place in the list
     uint8_t value = 0;   // PUNCH: 0..127; the switches: 0 off, 1 on
+    uint8_t slot = 0;    // THROW: the send slot
 };
 
 struct ControlMap {
@@ -24,11 +25,13 @@ struct ControlMap {
     static constexpr uint8_t kGroundCC = 69;
     static constexpr uint8_t kSlotCC = 85;        // + send slot
     static constexpr uint8_t kPunchCC = 87;
-    static constexpr uint8_t kThrowCC = 20;       // + lane
+    static constexpr uint8_t kThrowCC = 20;       // + lane, into slot A; + 32 too, into slot B
+    static constexpr uint8_t kThrowB = 32;
     static constexpr uint8_t kInsertCC = 102;     // + lane
     static constexpr uint8_t kChordChannel = 16;  // notes on it (1..16) are the band's chord while no lane is on it (app/ChordKeys.h)
     static_assert(kSlotCC + cap::kSendSlots <= kPunchCC, "the slot switches run into PUNCH");
     static_assert(kThrowCC + cap::kLanes <= 32 && kInsertCC + cap::kLanes <= 120, "a lane CC left MIDI's undefined range");
+    static_assert(cap::kSendSlots == 2 && kThrowCC + kThrowB + cap::kLanes <= 64, "a slot B throw ran into the pedals");   // count-ok: A and B; CC64 is sustain
 
     // Whether `e` is a control message, and which (a note only reaches this queue as a chord key: Instrument::chordNote). Out-of-range values (a PC past the card slots, a CC69 past the Grounds) are not.
     static bool map(const Event& e, Control& out) {
@@ -43,17 +46,18 @@ struct ControlMap {
         if (cc == kGroundCC) return v < cap::kGrounds && set(out, Ctl::Ground, v, 0);
         if (cc >= kSlotCC && cc < kSlotCC + cap::kSendSlots) return set(out, Ctl::SlotOn, (uint8_t)(cc - kSlotCC), on);
         if (cc == kPunchCC) return set(out, Ctl::Punch, 0, v);
-        if (cc >= kThrowCC && cc < kThrowCC + cap::kLanes) return set(out, Ctl::Throw, (uint8_t)(cc - kThrowCC), on);
+        if (const uint8_t lane = (uint8_t)((cc & ~kThrowB) - kThrowCC); lane < cap::kLanes && cc < 2 * kThrowB) {   // count-ok: slot A's range, then slot B's
+            out.slot = cc >= kThrowB ? 1 : 0;
+            return set(out, Ctl::Throw, lane, on);
+        }
         if (cc >= kInsertCC && cc < kInsertCC + cap::kLanes) return set(out, Ctl::InsertOn, (uint8_t)(cc - kInsertCC), on);
         return false;
     }
-    // Whether `e` belongs to the map at all (the audio interrupt's test, kept small: it runs from ITCM). A PC or a CC69 out of range is
-    // the map's too, and map() then drops it: nothing else in the instrument answers a PC or those CCs.
+    // Whether `e` is the main loop's (the audio interrupt's test, kept small: it runs from ITCM): a PC, and every CC a lane's notes don't answer
+    // themselves (1 the wheel, 64 the pedal, 120 and on the channel modes). The map's own and the learned ones are among them; the loop drops the rest.
     static bool is(const Event& e) {
         if (e.type == Type::ProgramChange) return true;
-        if (e.type != Type::ControlChange) return false;
-        const uint8_t cc = e.data1;
-        return cc == kGroundCC || (cc >= kSlotCC && cc <= kPunchCC) || (uint8_t)(cc - kThrowCC) < cap::kLanes || (uint8_t)(cc - kInsertCC) < cap::kLanes;
+        return e.type == Type::ControlChange && e.data1 != 1 && e.data1 != 64 && e.data1 < 120;   // count-ok: MIDI's CC numbers
     }
 
    private:
