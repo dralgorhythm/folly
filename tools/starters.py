@@ -271,6 +271,8 @@ def check_kits(kits, fw):
                 errs.append("%s: %s has no preset %r (it has %s)" % (st, eng, preset, ", ".join(e["presets"])))
             check_values(st, eng, snd.get("set"), e["params"], errs)
             check_values(st, "COLOUR", snd.get("colour"), fw["colour"], errs)
+            if not (snd.get("colour") or {}).get("LOUD"):
+                errs.append("%s: no COLOUR LOUD, so DRIVE would change how loud it is: run tools/engine_presets.py kits loud" % st)
             tune = tune_of(e, preset, snd.get("set") or {})
             if fw["roles"].get(snd.get("role"), (None, "free"))[1] != "free" and tune is not None and tune % 120:
                 errs.append("%s: TUNE %d is not a C (a multiple of 120): a %s sound plays the lane's notes TUNE - 600 tenths away, "

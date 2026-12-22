@@ -123,6 +123,8 @@ def check_data(data, src):
             presets.check_vals(st, "COLOUR", s.get("colour"), src.colour, errs)
             if {"LEVEL", "PAN"} & set(s.get("colour") or {}):
                 errs.append("%s: COLOUR LEVEL and PAN are the player's" % st)
+            if not (s.get("colour") or {}).get("LOUD"):
+                errs.append("%s: no COLOUR LOUD, so DRIVE would change how loud it is: run tools/card_kits.py trim" % st)
             if "preset" in s:
                 if s["preset"] not in src.presets:
                     errs.append("%s: no factory engine preset %r" % (st, s["preset"])); continue
@@ -238,6 +240,7 @@ def self_test(data, src):
         "too many voices": lambda d: d["kits"][0]["sounds"][0].__setitem__("voices", 12),
         "samples past the limit": lambda d: [s.pop("preset", None) or s.__setitem__("sample", BREAK + f) for s, f in
                                              zip(d["kits"][0]["sounds"][5:9], ("Loft Slouch 84.wav", "Wrong Foot 92.wav", "Boiler Room 104.wav", "Rope Walk 118.wav"))],
+        "a sound DRIVE can't match": lambda d: d["kits"][0]["sounds"][0]["colour"].pop("LOUD"),
         "a break as a kick": lambda d: d["kits"][0]["sounds"][0].__setitem__("sample", "SHED FOLEY/Nope.wav"),
     }
     late = {   # found by the bench
