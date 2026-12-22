@@ -1,65 +1,20 @@
-// From the CATHODE engine's cost benchmark, gone with it (#368) and its generator: kept as it was, for the governor's order of filters.
-// Units: a plain voice (ONE audible phase-distortion oscillator, a low-pass, nothing else; the silent second slot is skipped) = 1.0.
-// Measured with the firmware's exact savings on (cost_bench with COST_CFG=fw), on the host, so these are
-// RELATIVE costs. Filter and drive extras are for kTableOversample and are scaled at use.
+// What the governor and the MIXER's meter count in: one plain voice = 1.0 u. It was the plain voice of the retired CATHODE (one oscillator, a
+// state-variable low-pass, nothing else), and the numbers below are from a run of it on the board; an engine says its own cost in the same unit
+// (EngineDesc::cost, checked on the board). The governor reads real cycles, so a wrong figure only mis-orders the degrade ladder.
 #pragma once
 
-namespace cost::table {
+namespace cost {
 
-constexpr int kBaselineNs = 150;   // the baseline voice on the measuring machine, for reference only
+constexpr int kPlainCycles = 249;   // cycles a sample of the plain voice on the board
+constexpr int kVoiceBudget = 33;    // plain voices that bring the board from idle (3.9%) to the governor's 85%, sounding together (x 1.20)
 
-constexpr float kFilterExtra[] = {   // order = cost::Filter
-    0.000f,   // LowPass
-    0.000f,   // BandPass
-    0.000f,   // HighPass
-    0.000f,   // Notch
-    0.000f,   // Formant
-    0.000f,   // Comb
-    0.000f,   // Ladder24
-    0.000f,   // Ladder12
-    0.000f,   // ScreamLp
-    0.000f,   // ScreamHp
-    0.107f,   // Acid
-    0.000f,   // SovietLp
-    0.000f,   // SovietBp
-    0.000f,   // SovietHp
-    0.153f,   // ClassicLp24
-    0.153f,   // ClassicLp12
-    0.160f,   // ClassicBp
-    0.160f,   // ClassicHp
-    0.000f,   // ReedLp
-    0.000f,   // ReedBp
-    0.000f,   // ReedHp
-    0.000f,   // StateLp
-    0.000f,   // StateBp
-    0.000f,   // StateHp
-    0.000f,   // StateNotch
-    0.000f,   // StateAp
-    0.000f,   // StateMorph
-    0.000f,   // ReedMorph
-};
+constexpr float kSamplerVoice = 0.713f;   // one voice of a sampler lane
 
-constexpr float kDrive = 0.133f;
-constexpr float kRing = 0.273f;
-constexpr float kFm = 0.013f;
-constexpr float kSync = 0.087f;
-constexpr float kWidthFixed = 0.273f;
-constexpr float kCompanding = 0.347f;
-constexpr float kFold = 0.207f;
-constexpr float kSlotCost = 0.180f;
-constexpr float kUnison2 = 0.167f;
-constexpr float kUnison4 = 0.233f;
-constexpr float kUnison8 = 0.433f;
-constexpr float kF2Series = 0.120f;
-constexpr float kF2Parallel = 0.087f;
-constexpr float kF2Stereo = 0.087f;
-constexpr float kOscWavetable = -0.080f;
-constexpr float kOscBitmask = 0.013f;
-constexpr float kOscPulse = -0.053f;
-constexpr float kOscMacro = -0.027f;
-constexpr float kOscMacroHeavy = 0.540f;
-constexpr float kHeavyThreshold = 0.200f;
-constexpr float kUnisonSlot1Factor = 0.800f;
-constexpr int kTableOversample = 2;   // filter-core and drive extras above were measured at this factor
+// the effects
+constexpr float kCostDelay = 2.478f;
+constexpr float kCostReverb = 4.633f;
+constexpr float kCostChorus = 1.518f;
+constexpr float kCostComp = 1.834f;   // not in the bench's presets: the host's ratio to the reverb
+constexpr float kCostAmp[5] = {0.0f, 2.903f, 3.549f, 3.790f, 3.790f};   // off, clean, crunch, lead, bass
 
-}  // namespace cost::table
+}  // namespace cost

@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
 """Lays out what goes on the SD card, in a folder you copy onto it:
     Drumboy_Pro_Fw_CATHODE.bin      the firmware image the stock bootloader installs from the card's root (make_sd_firmware.py)
-    CATHODE/PRESETS/*.PRS           the preset library, one file each (content/presets, made by gen_presets.py; content/presets2, made by cut_more.py; content/synthwave, content/techno, content/synthpop, content/trance, content/ebm, content/royksopp, content/delerium and content/voice, made by genre_presets.py; content/prism, made by prism_presets.py; content/engines, the factory engine presets, made by engine_presets.py;
+    FOLLY/PRESETS/*.PRS           the preset library, one file each (content/presets, made by gen_presets.py; content/presets2, made by cut_more.py; content/synthwave, content/techno, content/synthpop, content/trance, content/ebm, content/royksopp, content/delerium and content/voice, made by genre_presets.py; content/prism, made by prism_presets.py; content/engines, the factory engine presets, made by engine_presets.py;
                                     add your own with prs.py)
-    CATHODE/PACKS/PRISM/BANKS.NPK   PRISM's card wavetable banks + CREDITS.TXT (content/data/banks, made by bake_banks; made here when missing)
-    CATHODE/PACKS/NAME/             the data packs, PACK.NPK + CREDITS.TXT each (content/packs, made by bake_pack.py); a sample pack's CREDITS.TXT
-    CATHODE/KITS/ALTS.TXT           the factory kits' role alternates, for role scroll (content/kits/ALTS.TXT, made by engine_presets.py gen)
-    CATHODE/KITS/*.KIT              the kits that play the sample packs (content/kits/card, made by card_kits.py)
-    PHRASES/FACTORY/*.PHR           the factory phrases not compiled in (content/phrases/card, made by phrases.py card)
-    Sample/<FOLDER>/*.wav           the factory sample packs' one-shots and their TAGS.TXT (content/packs/NAME/Sample, made by sample_pack.py)
-    CATHODE/BD/SPLASH.NBD           the start-up picture's scenery (content/art/splash.nbd, made by tools/art/splash.py); without it the board shows the plain mark
-    CATHODE/BD/bdNNNNN.nbd          each world's scenery, NNNNN its unit id in core/Id.h (tests/board/backdrops, baked by bake_backdrop.py; the browser's and the tests' copy too)
-A missing piece is an error, never a smaller card. The samples (/Sample) and the projects (/CATHODE/PROJn.DBP) are the card's own. Usage: make_sd_content.py <out dir>"""
+    FOLLY/PACKS/PRISM/BANKS.NPK   PRISM's card wavetable banks + CREDITS.TXT (content/data/banks, made by bake_banks; made here when missing)
+    FOLLY/PACKS/NAME/             the data packs, PACK.NPK + CREDITS.TXT each (content/packs, made by bake_pack.py); a sample pack's CREDITS.TXT
+    FOLLY/KITS/ALTS.TXT           the factory kits' role alternates, for role scroll (content/kits/ALTS.TXT, made by engine_presets.py gen)
+    FOLLY/KITS/*.KIT              the kits that play the sample packs (content/kits/card, made by card_kits.py)
+    FOLLY/PHRASES/*.PHR           the factory phrases not compiled in (content/phrases/card, made by phrases.py card)
+    FOLLY/SAMPLES/<FOLDER>/*.wav    the factory sample packs' one-shots and their TAGS.TXT (content/packs/NAME/Sample, made by sample_pack.py)
+    FOLLY/BD/SPLASH.NBD           the start-up picture's scenery (content/art/splash.nbd, made by tools/art/splash.py); without it the board shows the plain mark
+    FOLLY/BD/bdNNNNN.nbd          each world's scenery, NNNNN its unit id in core/Id.h (tests/board/backdrops, baked by bake_backdrop.py; the browser's and the tests' copy too)
+All but the firmware image is in FOLLY, and nothing of the player's ever is: an update replaces that folder whole (docs/INSTALL.txt). Theirs, never in a
+release: /CATHODE (songs, sounds, settings, kits), /PHRASES, /Sample. A missing piece is an error, never a smaller card. Usage: make_sd_content.py <out dir>"""
 import json, os, re, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 out = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else sys.exit(__doc__)
-os.makedirs(f"{out}/CATHODE/PRESETS", exist_ok=True)
-os.makedirs(f"{out}/CATHODE/BD", exist_ok=True)
-shutil.copy(f"{ROOT}/content/art/splash.nbd", f"{out}/CATHODE/BD/SPLASH.NBD")
+os.makedirs(f"{out}/FOLLY/PRESETS", exist_ok=True)
+os.makedirs(f"{out}/FOLLY/BD", exist_ok=True)
+shutil.copy(f"{ROOT}/content/art/splash.nbd", f"{out}/FOLLY/BD/SPLASH.NBD")
 with open(f"{ROOT}/firmware/src/core/Id.h", encoding="utf-8") as fh:
     units = {name.lower(): int(n) for name, n in re.findall(r"constexpr UnitId (\w+)\s*=\s*(\d+);", fh.read())}
 nscenes = 0
@@ -26,29 +27,29 @@ for f in sorted(os.listdir(f"{ROOT}/tests/board/backdrops")):
     if f.endswith(".nbd"):
         if f[:-4] not in units:
             sys.exit(f"tests/board/backdrops/{f}: no unit of that name in core/Id.h")
-        shutil.copy(f"{ROOT}/tests/board/backdrops/{f}", f"{out}/CATHODE/BD/bd{units[f[:-4]]:05d}.nbd")
+        shutil.copy(f"{ROOT}/tests/board/backdrops/{f}", f"{out}/FOLLY/BD/bd{units[f[:-4]]:05d}.nbd")
         nscenes += 1
 nprs = 0
 for folder in ("presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice", "prism", "engines"):
     d = f"{ROOT}/content/{folder}"
     for f in sorted(os.listdir(d) if os.path.isdir(d) else []):
         if f.upper().endswith(".PRS") and not f.startswith("."):
-            shutil.copy(f"{d}/{f}", f"{out}/CATHODE/PRESETS/{f}")
+            shutil.copy(f"{d}/{f}", f"{out}/FOLLY/PRESETS/{f}")
             nprs += 1
 fw = f"{ROOT}/firmware/build/Drumboy_Pro_Fw_CATHODE.bin"
 if os.path.exists(fw):
     shutil.copy(fw, f"{out}/Drumboy_Pro_Fw_CATHODE.bin")
 else:
     print("no firmware image yet (build the firmware, then tools/make_sd_firmware.py)")
-os.makedirs(f"{out}/CATHODE/KITS", exist_ok=True)
-shutil.copy(f"{ROOT}/content/kits/ALTS.TXT", f"{out}/CATHODE/KITS/ALTS.TXT")   # the factory kits' role alternates (engine_presets.py gen)
+os.makedirs(f"{out}/FOLLY/KITS", exist_ok=True)
+shutil.copy(f"{ROOT}/content/kits/ALTS.TXT", f"{out}/FOLLY/KITS/ALTS.TXT")   # the factory kits' role alternates (engine_presets.py gen)
 kits = [f for f in sorted(os.listdir(f"{ROOT}/content/kits/card")) if f.endswith(".KIT")]
 for f in kits:
-    shutil.copy(f"{ROOT}/content/kits/card/{f}", f"{out}/CATHODE/KITS/{f}")
-os.makedirs(f"{out}/PHRASES/FACTORY", exist_ok=True)
+    shutil.copy(f"{ROOT}/content/kits/card/{f}", f"{out}/FOLLY/KITS/{f}")
+os.makedirs(f"{out}/FOLLY/PHRASES", exist_ok=True)
 for f in sorted(os.listdir(f"{ROOT}/content/phrases/card")):
     if f.upper().endswith(".PHR"):
-        shutil.copy(f"{ROOT}/content/phrases/card/{f}", f"{out}/PHRASES/FACTORY/{f}")
+        shutil.copy(f"{ROOT}/content/phrases/card/{f}", f"{out}/FOLLY/PHRASES/{f}")
 npacks = nsamples = 0
 banks = f"{ROOT}/content/data/banks/BANKS.NPK"
 baker = f"{ROOT}/tests/build/bake_banks"
@@ -58,24 +59,27 @@ if not os.path.exists(banks) and os.path.exists(baker):
     subprocess.run([baker, f"{ROOT}/content/data/wavetables", banks], check=True, stdout=subprocess.DEVNULL)
 if not os.path.exists(banks):
     sys.exit("no PRISM card banks: build the host tests first (tests/build/bake_banks makes content/data/banks/BANKS.NPK)")
-os.makedirs(f"{out}/CATHODE/PACKS/PRISM", exist_ok=True)
-shutil.copy(banks, f"{out}/CATHODE/PACKS/PRISM/BANKS.NPK")
-with open(f"{out}/CATHODE/PACKS/PRISM/CREDITS.TXT", "w") as fh:
+os.makedirs(f"{out}/FOLLY/PACKS/PRISM", exist_ok=True)
+shutil.copy(banks, f"{out}/FOLLY/PACKS/PRISM/BANKS.NPK")
+with open(f"{out}/FOLLY/PACKS/PRISM/CREDITS.TXT", "w") as fh:
     fh.write("PRISM's card wavetable banks: baked by tools/bake_banks.cpp from the CATHODE wavetables (content/data/wavetables),\n"
              "by Ulf Sandfrost, and changes since the import. GPL-3.0-or-later (see LICENSE).\n")
 npacks += 1
 for p in sorted(os.listdir(f"{ROOT}/content/packs")):
-    if os.path.isdir(f"{ROOT}/content/packs/{p}/Sample"):   # a sample pack (tools/sample_pack.py): its folders into /Sample, its credits beside the rest
+    if os.path.isdir(f"{ROOT}/content/packs/{p}/Sample"):   # a sample pack (tools/sample_pack.py): its folders into FOLLY/SAMPLES, its credits beside the rest
         for folder in sorted(os.listdir(f"{ROOT}/content/packs/{p}/Sample")):
-            shutil.copytree(f"{ROOT}/content/packs/{p}/Sample/{folder}", f"{out}/Sample/{folder}", dirs_exist_ok=True)
-            nsamples += sum(f.endswith(".wav") for f in os.listdir(f"{out}/Sample/{folder}"))
-        os.makedirs(f"{out}/CATHODE/PACKS/{p}", exist_ok=True)
-        shutil.copy(f"{ROOT}/content/packs/{p}/CREDITS.TXT", f"{out}/CATHODE/PACKS/{p}/CREDITS.TXT")
+            shutil.copytree(f"{ROOT}/content/packs/{p}/Sample/{folder}", f"{out}/FOLLY/SAMPLES/{folder}", dirs_exist_ok=True)
+            nsamples += sum(f.endswith(".wav") for f in os.listdir(f"{out}/FOLLY/SAMPLES/{folder}"))
+        os.makedirs(f"{out}/FOLLY/PACKS/{p}", exist_ok=True)
+        shutil.copy(f"{ROOT}/content/packs/{p}/CREDITS.TXT", f"{out}/FOLLY/PACKS/{p}/CREDITS.TXT")
         npacks += 1
     elif os.path.isfile(f"{ROOT}/content/packs/{p}/PACK.NPK"):
-        os.makedirs(f"{out}/CATHODE/PACKS/{p}", exist_ok=True)
+        os.makedirs(f"{out}/FOLLY/PACKS/{p}", exist_ok=True)
         for f in ("PACK.NPK", "CREDITS.TXT"):
-            shutil.copy(f"{ROOT}/content/packs/{p}/{f}", f"{out}/CATHODE/PACKS/{p}/{f}")
+            shutil.copy(f"{ROOT}/content/packs/{p}/{f}", f"{out}/FOLLY/PACKS/{p}/{f}")
         npacks += 1
-print(f"{out}: the firmware image, {nprs} presets in CATHODE/PRESETS, {len(kits)} kits in CATHODE/KITS"
-      f", {nscenes} world scenes in CATHODE/BD, {npacks} packs in CATHODE/PACKS and {nsamples} factory samples in Sample")
+beside = sorted(f for f in os.listdir(out) if f != "FOLLY" and not f.endswith(".bin"))
+if beside:
+    sys.exit(f"{out}: {', '.join(beside)} beside FOLLY: a release puts nothing where a player's files are (use an empty folder)")
+print(f"{out}: the firmware image, {nprs} presets in FOLLY/PRESETS, {len(kits)} kits in FOLLY/KITS"
+      f", {nscenes} world scenes in FOLLY/BD, {npacks} packs in FOLLY/PACKS and {nsamples} factory samples in FOLLY/SAMPLES")

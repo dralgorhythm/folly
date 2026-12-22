@@ -8,7 +8,7 @@
     bake_pack.py extract-bright-sky HYG.csv STELLARIUM_DIR   rebuilds content/packs/BRIGHTSKY/src from the upstream files
     bake_pack.py --self-test              damaged packs are each refused (check_all.sh)
 
-Folder convention. content/packs/NAME/ is the card's /CATHODE/PACKS/NAME/ exactly, minus src/: PACK.NPK plus CREDITS.TXT
+Folder convention. content/packs/NAME/ is the card's /FOLLY/PACKS/NAME/ exactly, minus src/: PACK.NPK plus CREDITS.TXT
 (tools/make_sd_content.py copies both). NAME is upper case letters and digits. A pack with src/samples.json is a sample pack
 instead (C12): Sample/ folders, no PACK.NPK; tools/sample_pack.py is its home and `check` runs its rules. src/ holds the trimmed upstream data the
 pack is baked from, so CI rebakes it without the 34 MB catalogue; extract-bright-sky is the one step that needs it.

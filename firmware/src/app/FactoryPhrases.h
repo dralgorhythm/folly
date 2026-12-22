@@ -1,7 +1,7 @@
 #pragma once
 // The factory phrases (issue F04 #310; design section 15, palette 16.11). The data is content/phrases/factory.json, checked and baked
 // by tools/phrases.py: the firmware compiles in only a few (PhraseTable.inc: the builtin ones, one of each KIND, so a card-less instrument
-// still scrolls, and those a Starter names, so it plays without a card); the rest are card files (/PHRASES/FACTORY/*.PHR) that board::Card::loadPhrases reads with their ids. A host build with
+// still scrolls, and those a Starter names, so it plays without a card); the rest are card files (/FOLLY/PHRASES/*.PHR) that board::Card::loadPhrases reads with their ids. A host build with
 // DBOY_ALL_PHRASES compiles in every one (PhraseTableAll.inc): tests, and the baker of those files. Each phrase is kept as the step
 // characters the tool documents (about 50 B, not the 528 B Phrase) and unpacked into a PhraseBank at start-up, never while playing.
 #include <stdint.h>

@@ -127,7 +127,7 @@ Result run(bool swap) {
         work();
         if (b == cardAt) {
             filterWas = rr.pj->sounds[changed].colour[colour::FILTER];
-            CHECK(tp.cards.land(*rr.pj, kUnderwater, app::CardCtx{0, 0, nullptr}), "Underwater lands");
+            CHECK(tp.cards.land(*rr.pj, kUnderwater, app::CardCtx{0, 0, nullptr}), "Deep Water lands");
             cardDid = (int16_t)(rr.pj->sounds[changed].colour[colour::FILTER] - filterWas);
             CHECK(cardDid < 0, "the card moved FILTER down (%d)", cardDid);
         }
@@ -138,7 +138,7 @@ Result run(bool swap) {
             CHECK(rr.pj->sounds[changed].engine == before[changed].engine && memcmp(&rr.pj->fx, &kit.fx, sizeof kit.fx) != 0, "nothing lands before the line");
         }
         if (b == liftAt) {
-            CHECK(tp.cards.lift(*rr.pj, app::CardSlot::What, app::CardCtx{0, 0, nullptr}), "Underwater lifts");
+            CHECK(tp.cards.lift(*rr.pj, app::CardSlot::What, app::CardCtx{0, 0, nullptr}), "Deep Water lifts");
             const int16_t home = swap ? kit.sounds[changed].colour[colour::FILTER] : filterWas;
             CHECK(rr.pj->sounds[changed].colour[colour::FILTER] == home, "the lift takes back only what the card added (%d, want %d)",
                   rr.pj->sounds[changed].colour[colour::FILTER], home);

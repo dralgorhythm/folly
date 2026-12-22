@@ -2,7 +2,7 @@
 // Role scroll's sounds, held ready (design 16.5, T43): "nothing on a landing path reads the card", so the alternates a lane can scroll to are
 // built before anyone asks. Two parts:
 //   KitAlts  the alternates each factory kit names per role (content/kits/factory.json "alts", tools/engine_presets.py gen writes the card's
-//            /CATHODE/KITS/ALTS.TXT), read once at start-up.
+//            /FOLLY/KITS/ALTS.TXT), read once at start-up.
 //   HotSet   the project's kit's alternates for the roles its lanes play, each a whole Sound built from its preset. Filled in the main loop when
 //            the project's kit or its lanes' roles change (a project load, a kit swap, a preset load), which reads the card: never while a
 //            landing waits on it, and one preset a pass, because a kit lands while the song plays and thirty files are 50 to 100 ms. A scroll copies one into a lane through the kit-swap landing.

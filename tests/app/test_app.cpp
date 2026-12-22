@@ -391,7 +391,7 @@ static void testRowPlays() {
     {   // a card in the row goes through the same door as a hand's (Sequencer::landOne)
         Rig r; setUp(r);
         r.pj->sounds[0].engine = core::unit::Drum; laneEd(*r.pj, 0, 0).st[0].ov = 1;
-        rowEventAdd(*r.pj, 0, 8, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, cardId("D07")});   // Underwater
+        rowEventAdd(*r.pj, 0, 8, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, cardId("D07")});   // Deep Water
         play(r);
         run(r, 8);
         ok(!r.tp.cards.any(), "a card placed on step 9 of the slot is not down before it");
@@ -1736,13 +1736,9 @@ static void testSoundsList() {
 
 static void testCost() {
     Rig r;
-    // (every synth lane is an engine row since CATHODE went (N-C5 #368): its cost is the row's compile + cost, the same on both tables)
+    // (every synth lane is an engine row since CATHODE went (N-C5 #368): its cost is the row's compile + cost)
     const float t0 = voiceTotal(*r.pj);
-#if DBOY_COST_LEAN
     ok(t0 <= kVoiceBudget && t0 > 3, "default total fits the budget: " + std::to_string(t0));
-#else
-    ok(t0 > 3, "default total: " + std::to_string(t0));
-#endif
     partEd(*r.pj, 7).voices = 8; ok(voiceTotal(*r.pj) > t0 + 1.0f, "8 voices on a sampler lane cost more"); partEd(*r.pj, 7).voices = 2;
     {   // all the lanes at the top go over, and the meter says so
         Rig o;
@@ -1752,6 +1748,17 @@ static void testCost() {
     }
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL 1" && r.label(1) == "PAN 1" && r.label(4) == "MAIN" && r.label(6) == "PUNCH", "MIX (design 5): LEVEL PAN SEND A SEND B / MAIN COMP PUNCH WIDTH: " + r.labels(0) + "," + r.labels(4));
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Play, "MIX again goes home");
+    {   // the panel's ladder follows a sound's own knobs, as the instrument's does: the step a message names is the step taken
+        Rig o;
+        Ladder fresh;
+        const int before = o.ui->ladder().count;
+        memset(o.pj->sounds[0].params, 0, sizeof o.pj->sounds[0].params);
+        buildLadder(*o.pj, fresh);
+        const Ladder& l = o.ui->ladder();
+        bool same = l.count == fresh.count;
+        for (int i = 0; same && i < l.count; ++i) same = !memcmp(&l.steps[i], &fresh.steps[i], sizeof l.steps[i]);
+        ok(same && before > 0, "the panel's ladder is the one its project gives, after a sound's own knobs moved");
+    }
     // the ladder
     const Ladder& lad = r.ui->ladder();
     ok(lad.count > 0, "the ladder is built: " + std::to_string(lad.count));
@@ -2884,7 +2891,7 @@ static void testLaneDetail() {
     app::makeSound(so, core::unit::Metal, engines::paramsOf);
     so.voices = 3;
     cost::PartDesc d = partDesc(*pj, 0);
-    ok(d.row && d.voiceAt[0] > 0.0f && fabsf(cost::partCost(d, kFwCost) - (3 * d.voiceAt[0] + d.laneAt[0])) < 1e-5f,
+    ok(d.voiceAt[0] > 0.0f && fabsf(cost::partCost(d) - (3 * d.voiceAt[0] + d.laneAt[0])) < 1e-5f,
        "a METAL lane is costed by its row: " + std::to_string(d.voiceAt[0]) + " u a voice");
     ok(d.laneAt[0] == 0.0f && d.colourMask[d.details] == 0, "a neutral COLOUR costs nothing and has no rung");
     const int engineRungs = d.details;
@@ -2912,7 +2919,7 @@ static void testLaneDetail() {
     const cost::PartDesc all = cost::degraded(d, 0, lad.steps, lad.count, lad.count);
     ok(all.detail == all.details && all.colourMask[all.detail] == 3 && all.engineMask[all.detail] != 0 && all.voices == 1, "at the bottom: every rung taken, one voice");
     app::makeSound(pj->sounds[1], core::unit::Drum, engines::paramsOf);
-    ok(partDesc(*pj, 1).row && partDesc(*pj, 1).voiceAt[0] > 0.0f, "a DRUM lane is costed by its row");
+    ok(partDesc(*pj, 1).voiceAt[0] > 0.0f, "a DRUM lane is costed by its row");
     delete pj;
 }
 
@@ -2970,7 +2977,7 @@ static void testFxCost() {
     ok(fabsf(voiceTotal(*pj) - base - fxCostOf(*pj)) < 1e-5f, "the voice total includes them");
     pj->fx.amp[2][0] = 2;                   // a crunch amp on part C
     pj->ampHeld = 1u << 2;                  // holding a slot (the Instrument copies FxSection's binding in)
-    ok(fabsf(partCost(*pj, 2) - cost::partCost(partDesc(*pj, 2), kFwCost)) < 1e-6f && partDesc(*pj, 2).amp == 2, "a part's cost includes its amp");
+    ok(fabsf(partCost(*pj, 2) - cost::partCost(partDesc(*pj, 2))) < 1e-6f && partDesc(*pj, 2).amp == 2, "a part's cost includes its amp");
     {   // an amp waiting for a slot plays dry, so it costs nothing
         Project q = *pj;
         q.ampHeld = 0;
@@ -7346,8 +7353,49 @@ static void testCardHomes() {
     ok(marks > 20, "cards hold knobs on many pages, " + std::to_string(marks) + " marks");
 }
 
+// LISTEN's marks: on every engine, each knob a live point moves carries one while it plays, off the knob's own place, and nothing else does.
+static void testListenMarks() {
+    for (int e = 0; e < engines::count(); ++e) {
+        const engines::EngineDesc& d = *engines::at(e);
+        for (int p = 0; p < cap::kListenPoints; ++p) {
+            const engines::ListenPoint& pt = d.listen[p];
+            if (!pt.name) continue;
+            const std::string at = std::string(d.name) + " " + pt.name;
+            Rig r;
+            Sound& so = r.pj->sounds[0];
+            makeSound(so, d.id, engines::paramsOf);
+            for (const uint8_t k : pt.knob) if (k != engines::kNoParam) so.params[k] = (int16_t)((d.params[k].lo + 3 * d.params[k].hi) / 4);
+            so.listens[p] = Listen{LSRC_ZERO, 0, 0, LM_PER_HIT, -600};
+            r.sv.listenNow[p] = -0.3f;
+            int want = 0, marks = 0;
+            for (const uint8_t k : pt.knob) want += k != engines::kNoParam;
+            for (const Place page : {Place::Excite, Place::Body, Place::Colour}) {
+                r.home();
+                r.key(viewOf(page).key);
+                for (int face = 0, n = r.ui->faces(); face < n; ++face) {
+                    if (face) r.key(Key::Right);
+                    UiFrameState f, still;
+                    r.tp.playing = false;
+                    r.ui->frame(still);
+                    r.tp.playing = true;
+                    r.ui->frame(f);
+                    r.tp.playing = false;
+                    for (int i = 0; i < 8; ++i) {
+                        ok(still.live[i] < 0.0f, at + ": stopped, no mark");
+                        if (f.live[i] < 0.0f) continue;
+                        ++marks;
+                        ok(fabsf(f.live[i] - f.cells[i].bar) > 1e-3f || pt.law == engines::ListenLaw::Balance, at + ", " + f.cells[i].label.c_str() + ": the mark stands off the knob's own place");
+                    }
+                }
+            }
+            ok(marks == want, at + ": " + std::to_string(marks) + " knobs marked of " + std::to_string(want));
+        }
+    }
+}
+
 int main() {
     testCardHomes();
+    testListenMarks();
     shippedPresets();   // the library, as the card would give it
     testPhrasePrint();
     testBrowseEngines();

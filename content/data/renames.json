@@ -5,7 +5,7 @@
   "Breath Flute": "Breath Tone",
   "Mellow Bugle": "Mellow Glow",
   "Willow Piper": "Willow Drift",
-  "Nasal Pipes": "Nasal Column",
+  "Nasal Pipes": "Pinched Square",
   "Singing Floor": "Ringing Floor",
   "Gossamer Strings": "Gossamer Veil",
   "Parlour Harp": "Parlour Pluck",
@@ -65,7 +65,7 @@
   "Soft Vibes": "Tremolo Bars",
   "CS-80 Chord Brass": "Heavy Chord Stab",
   "Choir Hit Chord": "Air Hit Chord",
-  "Space Echo Drone": "Tape Echo Drone",
+  "Space Echo Drone": "Lost Echo Drone",
   "Tape Shaker": "Tape Rustle",
   "Vocoder Chords": "Formant Chords",
   "Robot Voice Ring": "Robot Ring Lead",
@@ -84,6 +84,14 @@
   "Violin Lead": "Silk Lead",
   "Spirit Whisper": "Spirit Air",
   "Electro Piano Dark": "Dark Electro Keys",
-  "Saw Choir": "Saw Stack"
+  "Saw Choir": "Saw Stack",
+  "Bright Poly": "Daylight Poly",
+  "Leeb Pulse Bass": "Furnace Pulse Bass",
+  "Nasal Column": "Pinched Square",
+  "Mask Chew": "Chewed Square Bass",
+  "Hypno Pulse Seq": "Tunnel Seq",
+  "Eple Keys": "Orchard Keys",
+  "Tape Echo Drone": "Lost Echo Drone",
+  "Trance Gate Pad": "Strobe Pad"
  }
 }

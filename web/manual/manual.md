@@ -372,6 +372,8 @@ With {{key:SHIFT}}, {{knob:LISTEN/FROM}} sets how it moves: `SMOOTH` all the tim
 
 {{listens}}
 
+While it plays, a knob that something moves shows it on its own page: the bar ends where you set it, and a light mark runs to where it sounds now.
+
 Try a bass whose brightness follows the bar, or a hat that gets shorter when the pond gets busy.
 
 # The mix
@@ -571,9 +573,11 @@ A card Folly cannot use does no harm. Folly starts, plays the demo and says what
 
 Folly writes in these places and nowhere else:
 
-- `CATHODE`: your songs, your sounds and the packs that came with Folly.
+- `CATHODE`: your songs, your sounds and your settings.
 - `Sample/REC`: your takes.
 - `Export`: what you export.
+
+Everything that came with Folly is in `FOLLY`, and an update replaces that folder. Keep nothing of your own in it.
 
 Your own samples go in folders inside `Sample`, and your own phrases, as short MIDI files, in `PHRASES`. Folly reads them when it starts and each time you load a song, in that song's key.
 

@@ -370,7 +370,10 @@ const EngineDesc kDesc = {
     kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
     sizeof(Patch), sizeof(Voice), 0,
     kOneObject | kMono | kDecaysHeld,
-    {{"PITCH", kSmooth | kPerHit | kPerBar}, {"DECAY", kPerHit | kPerBar}, {"BALANCE", kSmooth | kPerHit | kPerBar}, {"BEND", kSmooth | kPerHit | kPerBar}},
+    {{"PITCH", kSmooth | kPerHit | kPerBar, {A_TUNE, B_TUNE}, ListenLaw::Add, 120},
+     {"DECAY", kPerHit | kPerBar, {A_DECAY, B_DECAY}, ListenLaw::Octaves, 1},
+     {"BALANCE", kSmooth | kPerHit | kPerBar, {A_LEVEL, B_LEVEL}, ListenLaw::Balance, 0},
+     {"BEND", kSmooth | kPerHit | kPerBar, {A_BEND, B_BEND}, ListenLaw::Scale, 0}},
     init, compile, start, release, render, cost, shed, tail, level,
 };
 

@@ -47,15 +47,15 @@ int main() {
 
     // ---- an offset on every lane, and a turn made under it stays
     fresh();
-    ok(t.land(pj, id("D07"), ctx()), "Underwater lands");
+    ok(t.land(pj, id("D07"), ctx()), "Deep Water lands");
     bool all = true;
     for (int l = 0; l < cap::kLanes; ++l) all &= colour(l, engines::colour::FILTER) == before.sounds[l].colour[engines::colour::FILTER] - 700 ||
                                                  colour(l, engines::colour::FILTER) == engines::colour::kParamDefs[engines::colour::FILTER].lo;
-    ok(all && t.idAt(CardSlot::What) == id("D07"), "Underwater: FILTER down 700 on all lanes (clamped)");
+    ok(all && t.idAt(CardSlot::What) == id("D07"), "Deep Water: FILTER down 700 on all lanes (clamped)");
     pj.sounds[5].colour[engines::colour::RESO] += 33;   // the player turns something else meanwhile
-    ok(t.lift(pj, CardSlot::What, ctx()), "Underwater lifts");
+    ok(t.lift(pj, CardSlot::What, ctx()), "Deep Water lifts");
     pj.sounds[5].colour[engines::colour::RESO] -= 33;
-    ok(same(), "Underwater: lifting puts every FILTER back exactly");
+    ok(same(), "Deep Water: lifting puts every FILTER back exactly");
 
     // ---- roles: busiest, quietest, lowest, highest, selected
     fresh();
@@ -83,17 +83,17 @@ int main() {
 
     // ---- covering, one level deep
     fresh();
-    t.land(pj, id("D07"), ctx());                   // Underwater
+    t.land(pj, id("D07"), ctx());                   // Deep Water
     t.land(pj, id("D08"), ctx());                   // Blown Speaker covers it
     ok(t.slot(CardSlot::What).covered == id("D07") && colour(0, engines::colour::FILTER) == before.sounds[0].colour[engines::colour::FILTER],
-       "a card covers the one on its slot (Underwater's moves taken away)");
+       "a card covers the one on its slot (Deep Water's moves taken away)");
     t.lift(pj, CardSlot::What, ctx());
     ok(t.idAt(CardSlot::What) == id("D07") && colour(3, engines::colour::BITS) == before.sounds[3].colour[engines::colour::BITS], "lifting brings the covered card back");
     t.lift(pj, CardSlot::What, ctx());
     ok(same() && !t.idAt(CardSlot::What), "...and lifting that one leaves the Ground as it was");
     t.land(pj, id("D07"), ctx());
     t.land(pj, id("D08"), ctx());
-    t.land(pj, id("M09"), ctx());                   // a third: Underwater drops
+    t.land(pj, id("M09"), ctx());                   // a third: Deep Water drops
     t.lift(pj, CardSlot::What, ctx());
     ok(t.idAt(CardSlot::What) == id("D08"), "one level deep: the third card brings back the second");
     t.lift(pj, CardSlot::What, ctx());
@@ -292,14 +292,14 @@ int main() {
     hits[3] = 9; hits[5] = 2;
     fresh();
     t = CardTable{};
-    ok(t.land(pj, id("D07"), ctx()), "Underwater down");
+    ok(t.land(pj, id("D07"), ctx()), "Deep Water down");
     const Project under = pj;
     for (int l = 0; l < cap::kLanes; ++l) pj.sounds[l].mute = 1;   // nothing plays: Sparkle has no highest lane
     const Project muted = pj;
     ok(!t.land(pj, id("M11"), ctx()) && !memcmp(&pj, &muted, sizeof pj) && t.idAt(CardSlot::What) == id("D07") && t.slot(CardSlot::What).n == cap::kLanes,
-       "Sparkle refused over Underwater: every FILTER offset is still down and still Underwater's");
+       "Sparkle refused over Deep Water: every FILTER offset is still down and still Deep Water's");
     for (int l = 0; l < cap::kLanes; ++l) pj.sounds[l].mute = 0;
-    ok(!memcmp(&pj, &under, sizeof pj) && t.lift(pj, CardSlot::What, ctx()) && same(), "and Underwater still lifts exactly");
+    ok(!memcmp(&pj, &under, sizeof pj) && t.lift(pj, CardSlot::What, ctx()) && same(), "and Deep Water still lifts exactly");
     t = CardTable{};
 
     // ---- the deck: every card resolves, ids run 1..N

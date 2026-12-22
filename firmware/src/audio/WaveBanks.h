@@ -6,7 +6,7 @@
 #include "storage/Npk.h"
 
 // PRISM's card wavetable banks (architecture ruling 2026-12-21, research/architecture-contracts.md): a pack on the card,
-// /CATHODE/PACKS/PRISM/BANKS.NPK (tools/bake_banks.cpp), one "BANK" section a bank, and a store of kSlots banks in SDRAM that the main loop
+// /FOLLY/PACKS/PRISM/BANKS.NPK (tools/bake_banks.cpp), one "BANK" section a bank, and a store of kSlots banks in SDRAM that the main loop
 // fills. A bank is kFrames frames of kLen samples, stored INTEGRATED like PRISM's built-in tables (engines/PrismTables.inc): the engine reads
 // the running integral and differences it over the phase step. Each frame carries one wrap sample (kStride = kLen + 1).
 //

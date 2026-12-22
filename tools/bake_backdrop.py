@@ -9,7 +9,7 @@ Refuses a picture that is not 960 x 540, has more than 16 colours, has a colour 
 research/aesthetics/kit/nemkit.py, snaps to these), or would store over 40 KB. The art pixel is the largest of 3, 2, 1 that the picture
 is drawn in exactly. The frame hash is FNV-1a (32-bit) over the 960 x 540 RGB565 pixels, little-endian, row-major, worked out from the PNG
 itself and not from the stored file: tests/board/test_backdrop.cpp holds the firmware's raster to it (the bit-identical golden).
-On the card the file goes to /CATHODE/BD/bdNNNNN.nbd, NNNNN the world's unit id (five digits) (firmware/src/core/Id.h). Needs Pillow and numpy."""
+On the card the file goes to /FOLLY/BD/bdNNNNN.nbd, NNNNN the world's unit id (five digits) (firmware/src/core/Id.h). Needs Pillow and numpy."""
 import argparse, struct, sys
 
 W, H, MAX_COLOURS, MAX_BYTES, HEADER = 960, 540, 16, 40 * 1024, 44
