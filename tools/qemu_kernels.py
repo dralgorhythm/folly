@@ -37,7 +37,7 @@ SECTIONS {
   .data : { *(.data*) *(.dtcm_data*) } > RAM
   .bss (NOLOAD) : { __bss_start__ = .; *(.bss*) *(.dtcm*) *(.axi*) *(.ram_d*) *(COMMON) . = ALIGN(8); __bss_end__ = .; } > RAM
   .sdram (NOLOAD) : { *(.sdram*) } > PSRAM
-  . = ALIGN(8); end = .; __end__ = .; __psram_end = ORIGIN(PSRAM) + LENGTH(PSRAM);
+  end = .; __end__ = .;
   __stack = ORIGIN(RAM) + LENGTH(RAM); __StackTop = __stack;
 }
 """
@@ -50,17 +50,6 @@ extern "C" void Reset_Handler(void) {
     *(volatile uint32_t*)0xE000ED88 |= 0xFu << 20;   // CPACR: the FPU on
     __asm volatile("dsb\n isb");
     _mainCRTStartup();                               // newlib's rdimon crt0: .bss, semihosting stdio, main, exit
-}
-// The heap is what .sdram leaves of the 16 MB PSRAM, not what rdimon finds in the 4 MB RAM beside .bss and the stack: a harness one
-// project larger used to end with exit 3 at whichever row asked next (W66).
-extern "C" char end, __psram_end;
-extern "C" int write(int, const void*, unsigned);
-extern "C" void* _sbrk(int n) {
-    static char* at = &end;
-    if (at + n > &__psram_end) { static const char m[] = "out of emulated memory: the harness holds more than the PSRAM has\n"; write(2, m, sizeof m - 1); return (void*)-1; }
-    char* was = at;
-    at += n;
-    return was;
 }
 extern "C" void Fault_Handler(void) { for (;;) {} }
 extern "C" void exit(int);
