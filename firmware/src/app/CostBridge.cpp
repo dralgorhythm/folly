@@ -109,9 +109,15 @@ float voiceTotal(const Project& pj) {
 }
 
 void buildLadder(const Project& pj, Ladder& out) {
+    cost::PartDesc sounds[kSounds];
+    for (int i = 0; i < kSounds; ++i) sounds[i] = partDesc(pj, i);
+    buildLadder(pj, sounds, out);
+}
+
+void buildLadder(const Project& pj, const cost::PartDesc* sounds, Ladder& out) {
     cost::PartDesc parts[kSounds + 1];
     for (int i = 0; i < kSounds; ++i) {
-        parts[i] = partDesc(pj, i);
+        parts[i] = sounds[i];
         if (snd::idleSound(pj, i)) { parts[i].voices = 1; parts[i].sampler = true; parts[i].amp = 0; }   // nothing to give up on it
     }
     parts[kSounds] = fxDesc(pj);   // the shared effects: the ladder's last "part"

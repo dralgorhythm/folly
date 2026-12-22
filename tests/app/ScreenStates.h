@@ -13,6 +13,7 @@
 #include "CardLib.h"
 #include "PresetHost.h"
 #include "HostServices.h"
+#include "app/Row.h"
 #include "app/FactoryPhrases.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
@@ -333,6 +334,18 @@ inline const ScreenStateList& screenStates() {
             r.ui->ps.cursor = 0;
             r.ui->tick();
         }},
+        {"deck-row-empty", [](Rig& r) { r.key(Key::Glob); }},   // DECK's ROW face with no song yet: it names the keys that start one
+        {"deck-row", [](Rig& r) {   // ROW (design 13.1): A A B A with a turnaround, the second slot playing, the third picked, two changes placed
+            r.pj->grounds[1].bars = 2; r.pj->grounds[2].bars = 4;
+            const uint8_t g[] = {0, 1, 0, 2, 0}, times[] = {2, 1, 2, 1, 4};
+            for (int i = 0; i < 5; ++i) { app::rowSlotInsert(*r.pj, i, g[i]); r.pj->row[i].times = times[i]; }
+            app::rowEventAdd(*r.pj, 1, 16, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 3, 0, 1});
+            app::rowEventAdd(*r.pj, 3, 0, core::Landing{core::LandKind::Fill, core::LandGrid::Step, 1, 0, 0});
+            r.pj->rowLoop = 1;
+            r.key(Key::Glob); r.key(Key::Down); r.key(Key::Down);
+            r.tp.playing = 1; r.tp.songPlaying = 1; r.tp.pat = 1; r.tp.playRow = 1; r.tp.repLeft = 1; r.tp.shownStep = 20;
+            r.ui->tick();
+        }},
         {"harmony", [](Rig& r) {   // INFO's face one (H04a): A minor, four chords, the third borrowed; the second sounding, the third dealt next
             r.pj->key = 9; r.pj->scale = 2;
             app::Progression& pg = r.pj->grounds[r.tp.pat].prog;
@@ -404,10 +417,10 @@ inline const ScreenStateList& screenStates() {
         {"slice", setupSlice},
         {"slice_edit", [](Rig& r) { setupSlice(r); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(1, 1); }},   // OK on the SLICE face: the slices one by one, the second one chosen and moved
         {"project-factory", [](Rig& r) { r.key(Key::File); while (r.ui->slot() != -1) r.ui->turn(4, 1); }},   // MEMORY on a factory song: its tape out
-        {"project-asks", [](Rig& r) {   // a load over unsaved work asks: the question over the slot it is about
+        {"project-asks", [](Rig& r) {   // a save over another song asks: the question over the slot it is about
              r.sv.saveSlot(1, *r.pj); r.ui->refreshCard(); r.ui->tick(); r.pj->bpm = 99; r.key(Key::File);
              while (r.ui->slot() != 1) r.ui->turn(4, 1);
-             r.key(Key::Ok); }},
+             r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); }},
         {"project-unsaved", [](Rig& r) {   // edited since it was saved: the dot in the pill (every page), the tag on its tape here
              r.sv.saveSlot(1, *r.pj); r.ui->startedOn({1, false}); r.key(Key::File); r.pj->bpm = 99; r.sv.now += 1000; r.ui->tick(); }},
         {"project-export", [](Rig& r) { r.key(Key::File); while (r.ui->slot() != kCardSlots) r.ui->turn(4, 1); }},   // MEMORY's last row

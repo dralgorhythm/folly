@@ -102,6 +102,10 @@ struct Transport {
     volatile uint16_t cardRefused = 0;   // the last card that landed and had nothing to change (CardTable::land): the panel says so
     volatile uint32_t cardRefusals = 0;  // how many have been: the panel speaks when it moves
     KitSwapLog kit;    // a kit swap on the bar (app/KitSwap.h): the main loop stages and posts, the sequencer lands
+    // Counted when a change the player made lands and writes the project (a mute, a card, a kit): UNDO (app/Undo.h) looks for what it changed.
+    volatile uint32_t landed = 0;
+    // Counted a lane when the song row sets its mute: nobody's gesture, so UNDO takes it as it is and never brings it back.
+    volatile uint8_t rowMuted[cap::kLanes] = {};
 };
 
 // A mute flip (or an odd number of them) on lane `lane` is posted and has not landed: the lane will change at its step line.

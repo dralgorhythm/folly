@@ -263,7 +263,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
                     --sel_;
                     break;
             }
-            p_.rememberSlices(*m, false);
+            p_.undoing().name("SLICES", true);
             {   // the sequencer and the hits read the table
                 const AudioHold hold(p_.engine());
                 *m = e;

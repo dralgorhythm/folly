@@ -113,16 +113,16 @@ target_include_directories(demo_v0_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../f
 target_compile_options(demo_v0_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME demo_v0 COMMAND demo_v0_test)
 
-# The one-level undo (firmware/src/app/UndoStack.h), split out of app::Ui: header only, a host unit test for every kind of undo.
 add_executable(energy_test app/test_energy.cpp)
 target_include_directories(energy_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(energy_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME energy COMMAND energy_test)
 
-add_executable(undo_stack_test app/test_undo_stack.cpp ${FW_MODEL_SRCS} ${FW_ENGINES})
-target_include_directories(undo_stack_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_options(undo_stack_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-add_test(NAME undo_stack COMMAND undo_stack_test)
+# The undo journal (firmware/src/app/UndoJournal.h): header only, no model
+add_executable(undo_journal_test app/test_undo_journal.cpp)
+target_include_directories(undo_journal_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(undo_journal_test PRIVATE -Wall -Wextra)
+add_test(NAME undo_journal COMMAND undo_journal_test)
 
 # The lane / pattern / song clipboard (firmware/src/app/Clipboard.h), split out of app::Ui: header only, a host unit test of its storage.
 add_executable(clipboard_test app/test_clipboard.cpp ${FW_MODEL_SRCS} ${FW_ENGINES})
@@ -264,6 +264,13 @@ target_include_directories(performers_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/.
 with_engines(performers_test)
 target_compile_options(performers_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME performers COMMAND performers_test)
+# UNDO covers every change (app/Undo.h): every key and knob on every page, and long random sessions
+add_executable(undo_sweep_test app/test_undo_sweep.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(undo_sweep_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(undo_sweep_test)
+target_compile_definitions(undo_sweep_test PRIVATE DBOY_ALL_PHRASES=1)
+target_compile_options(undo_sweep_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME undo_sweep COMMAND undo_sweep_test)
 
 # board/Lcd.cpp's presenter on a fake bus (tests/board): the tiles it sends against the plain presenter's, for every screen state, animations, the
 # forced full resends, frames over several passes and random display lists. Prints the host time per frame.
@@ -471,7 +478,7 @@ target_compile_options(engine_exact_test PRIVATE -O2 -ffp-contract=off -Wall -We
 target_link_libraries(engine_exact_test PRIVATE fw_dsp_exact)
 add_test(NAME engine_exact COMMAND engine_exact_test)
 # The factory presets' bench (C08 #336): tools/engine_presets.py reads the engines through it (dump) and renders its lints with it. Not a test.
-add_executable(preset_lab engines/preset_lab.cpp ../firmware/src/app/SampleLib.cpp ${_engine_srcs})
+add_executable(preset_lab engines/preset_lab.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/audio/WaveBanks.cpp ${_engine_srcs})
 target_include_directories(preset_lab PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engines ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(preset_lab PRIVATE fw_dsp_config)
 

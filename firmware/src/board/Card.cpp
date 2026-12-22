@@ -1416,7 +1416,7 @@ bool Card::loadSplash(gfx::Backdrop& bd) {
 }
 
 // ---- project slots: two files taken in turn, /CATHODE/PROJn.DBP and PROJn.BAK. A save writes over the older one, reads it back, and only then counts: the
-// newest whole file is the project, and the one before it is what SHIFT + CLEAR goes back to. Nothing is renamed: FatFs's rename is two directory writes, and a power
+// newest whole file is the project, and the one before it is what a damaged save falls back to. Nothing is renamed: FatFs's rename is two directory writes, and a power
 // cut between them leaves two names on one chain. A mark at the end of the file (after what readProject reads) counts the saves; a file without one is from
 // before this, and is older than anything with one.
 namespace {

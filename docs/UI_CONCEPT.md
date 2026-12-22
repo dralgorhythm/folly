@@ -114,7 +114,7 @@ Per lane: **n** (steps, 1-32), **k** (hits, 0-n), **r** (rotation, 0..n-1), show
 - Turning n, k or r regenerates the lane's base pattern immediately and the grid redraws (Bjorklund distribution).
 - **Manual edits are an overlay on the Euclid base**, not a replacement: toggling a step stores "flip this step", so changing k later
   keeps your hand-made changes. CLEAR on a lane removes the overlay, a second press also turns Euclid off, and turning k brings it back. Holding CLEAR for a
-  second on PLAY or STEP empties every lane in the pattern (rhythm, tapped steps, locks, slice SYNC); the lanes keep their sounds, and one SHIFT + CLEAR brings it all back.
+  second on PLAY or STEP empties every lane in the pattern (rhythm, tapped steps, locks, slice SYNC); the lanes keep their sounds, and one UNDO brings it all back.
 - Lane length is independent per lane, so lanes of different n run polyrhythmically against the shared clock.
 
 ## 6b. Parameter locks (p-locks)

@@ -228,7 +228,7 @@ bool FxMode::key(Key k) {
             return true;
         case Key::Add: case Key::Copy: case Key::Paste: return true;
         case Key::Clear:
-            if (p_.ps.shift || p_.ps.lockOn) return false;   // (SHIFT + CLEAR is the undo; a lock clears its own)
+            if (p_.ps.shift || p_.ps.lockOn) return false;   // (SHIFT + CLEAR says where UNDO is; a lock clears its own)
             if (face_ == DESK) { p_.say(Toast::ClearWorksOnSlots); return true; }
             reset();
             return true;
@@ -252,7 +252,7 @@ void FxMode::reset() {
     const char* const name = row_ == ROW_DUCK ? rowName(row_) : fxViewName(view);
     Str<40> lab;
     lab.add(name).add(" RESET");
-    p_.undoStack().fxSnap(lab.c_str(), view, part, v, n, from);   // only what the reset replaced comes back: edits made after it stay
+    p_.undoing().name(lab.c_str());
     {   // the effects read these in the audio interrupt: all of them change together
         const AudioHold hold(p_.engine());
         for (int i = from; i < from + n; ++i) v[i] = d[i];

@@ -16,6 +16,8 @@
 #include "app/modes/MixerMode.h"
 #include "app/modes/PlayMode.h"
 #include "app/modes/HarmonyMode.h"
+#include "app/modes/RowMode.h"
+#include "app/Row.h"
 #include "app/modes/ProjectMode.h"
 #include "app/modes/RecordMode.h"
 #include "app/modes/SaveMode.h"
@@ -42,7 +44,7 @@ class Ui : public Panel, public ViewSource {
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
           playMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this),
-          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), listenMode_(*this), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp, tp.cards, sv) { syncLoaded(); }
+          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), listenMode_(*this), rowMode_(*this), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp, tp.cards, sv) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -54,6 +56,7 @@ class Ui : public Panel, public ViewSource {
     void keyUp(Key k);
     bool stepRecording() const { return (recHeld_ || recLatched_) && tp_.playing; }   // the lane keys write steps (L9)
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
+    bool deckHeld() const { return deckDown_; }      // DECK held: the lane keys type Grounds into the song (design 13.1)
     bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
     bool handHeld() const { return handDown_; }   // HAND held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);
@@ -97,6 +100,7 @@ class Ui : public Panel, public ViewSource {
     float recLevel() const { return recSess_.level(); }   // the meter, 0..1
     int mixSub() const { return mixerMode_.sub(); }
     void settle() override;   // the UI's state made valid for the model as it is now (also before drawing)
+    int rowCursor() const { return rowMode_.cursor(); }   // ROW: the slot picked
     int harmonySlot() const { return harmonyMode_.slot(); }   // HARMONY: the progression's slot cursor
     int fxLaneDuck() const { return fxMode_.laneDuck(); }   // the lane's DUCK as FX's DUCK row shows it
     int fxRow() const { return fxMode_.row(); }       // FX SLOTS: the row on show (FxMode::Row)
@@ -125,22 +129,22 @@ class Ui : public Panel, public ViewSource {
     // At start-up, before the first tick: the project in memory came from `at` (the work kept at the last stop, or the demo).
     void startedOn(const WorkPlace& at);
     int slot() const { return slot_; }
-    int loadedSlot() const { return loadedSlot_; }
-    bool rowLoaded(int slot) const { return loadedSlot_ == slot; }   // is that row's song the one in memory?
+    int loadedSlot() const { return (int)undo_.beside.slot; }
+    bool rowLoaded(int slot) const { return undo_.beside.slot == slot; }   // is that row's song the one in memory?
     bool asking() const { return ask_ != Ask::None; }   // a press that would lose work waits for its second
-    bool edited() { return saveMarked_ && projectMark(clean()) != saveMark_; }   // since it was loaded, dealt or saved (it reads the whole project: on a press, not a frame)
+    bool edited() { return saveMarked_ && projectMark(clean()) != undo_.beside.mark; }   // since it was loaded, dealt or saved (it reads the whole project: on a press, not a frame)
     bool unsaved() const { return unsaved_; }   // edited(), as the screen shows it: looked at when the hands rest
     bool exporting() const { return exportSess_.running(); }
     const char* exportNote() const { return exportSess_.noteText(); }   // how the last one ended, on EXPORT until the next
     const char* exportPlace() const { return exportSess_.place(); }
     const ExportStatus& exportStatus() const { return exportSess_.status(); }
-    int exportSongIndex() const { return exportSess_.song(); }
+    int exportSongIndex() const { return projectMode_.exportSong(); }   // kRowSong: the song
     int exportKind() const { return exportSess_.kind(); }
     int deleteAsked() const { return deleteAsked_; }   // the slot CLEAR is asking about, -1: none
     int browseCat() const override { return browseMode_.cat(); }
     void browseReselect(int id) override { for (int i = 0; i < browseMode_.count(); ++i) if (browseMode_.item(i) == id) browseMode_.setIdx(i); }
     int browseIdx() const { return browseMode_.idx(); }
-    int browseLoaded(int part) const { return loaded_[part]; }
+    int browseLoaded(int part) const { return undo_.beside.loaded[part]; }
     bool browseKits() const { return browseMode_.kits(); }                             // BROWSE lists KITS
     const char* browseKitName(int row) const { return browseMode_.kitName(row); }
     bool browseKitOnCard(int row) const { return browseMode_.kitOnCard(row); }
@@ -214,6 +218,8 @@ class Ui : public Panel, public ViewSource {
     void saveSlot() override;
     void deleteSlot() override;
     void exportSong() override;
+    void rowKey(int key);   // DECK held + a lane key: that Ground into the song
+    void leaveSong();
     void loaded();
     void clearKey();
     void emptyPattern();
@@ -224,16 +230,22 @@ class Ui : public Panel, public ViewSource {
     void postFill(uint8_t hold);   // FillHold
     void tempUp();
 
-    // ---- undo (UNDO, or SHIFT + CLEAR), eight deep; the engine is UndoStack, the panel's own state is put straight here
-    void undo();
-
-    int loadedSlot_ = kNoSlot;   // below 0: one of the firmware's own (kDemoRow, kNewRow and on)
+    // ---- undo and redo (UNDO, SHIFT + UNDO): app/Undo.h has the bytes, the panel's own state is put straight here
+    void undo(bool again);   // `again`: redo
+    void undoNow(bool again);
+    enum : uint8_t { DueNone, DueUndo, DueRedo };
+    uint8_t undoDue_ = DueNone;   // pressed while TEMP's values were on their way home: it waits for them
+    void press() {   // a key or a lane key is about to act
+        if (popover()) undo_.begin(clock_.nowMs(), Undo::kRunPop, Undo::kNoEnd);   // (the tracker's edits of a step, until its popover closes)
+        else undo_.begin(clock_.nowMs());
+    }
 
     bool laneDown_ = false;     // the L key is held: a long hold goes home from wherever the player is
     // THROW: the FX key held. A tap (nothing thrown while held) opens FX on its release; a lane key while it is held throws the lane into send
     // slot A (SHIFT: B) until let go; pressed again in the same hold it latches, and a press on a latched lane lets it go.
     bool fxDown_ = false, fxThrew_ = false;
     bool handDown_ = false;
+    bool deckDown_ = false, deckUsed_ = false;   // DECK held / a lane key typed a Ground while held (its release then opens nothing)
     bool infoDown_ = false, infoUsed_ = false;   // INFO held / a lane key played a chord while held (its release then opens nothing)
     uint8_t lastChord_ = 0;                      // the last tapped chord's degree: lane key 8 plays it again
     void handKey(int slot);   // HAND + a lane key: that card lands on the table, or lifts if it is there (design L15: on the bar, SHIFT now)
@@ -247,18 +259,18 @@ class Ui : public Panel, public ViewSource {
     bool fillRepost_ = false;      // the queue was full: post it again
     bool clearDown_ = false;    // CLEAR on a lane is held, nothing else has been touched: a long hold empties the pattern
     uint32_t clearDownAt_ = 0;
-    UndoStack::Entry clearFrom_;           // what the press that started the hold took (kind None: nothing), and on which pattern
+    int clearFrom_ = 0;                    // the pattern it began on
+    bool clearTook_ = false;               // the press that started the hold took something
     uint32_t lastClear_ = 0;
     bool hasClearPress_ = false;
     // A press that would lose work asks, and again within kAskMs does it; any other key or knob lets the question go (SHIFT may be let go and held again).
-    enum class Ask : uint8_t { None, Undo, Load, Save };
+    enum class Ask : uint8_t { None, Save };
     Ask ask_ = Ask::None;
-    int askOn_ = 0;                     // what it is about (a slot, the undo's depth)
+    int askOn_ = 0;                     // what it is about (a slot, the undos there are)
     uint32_t askAt_ = 0;
     bool confirmed(Ask what, int on, Toast question, const char* name = nullptr);
     void letAskGo();
-    void markSaved() { saveMark_ = projectMark(clean()); saveMarked_ = true; unsaved_ = unsavedDue_ = false; }
-    uint32_t saveMark_ = 0;             // projectMark as last loaded, dealt or saved
+    void markSaved() { undo_.beside.mark = projectMark(clean()); saveMarked_ = true; unsaved_ = unsavedDue_ = false; }
     bool saveMarked_ = false;
     // Work is kept for the next start once playing has stopped and the hands have rested (design L17): never a held TEMP.
     // While playing, every kKeepPlayingMs at most, if the card can (CardStore::keepsPlaying).
@@ -291,9 +303,11 @@ class Ui : public Panel, public ViewSource {
     RecordMode recordMode_;     //   (none: the session is the panel's, above)
     WorldMode worldMode_;       //   the world slot on show
     ListenMode listenMode_;     //   the selected lane's four listen columns
+    RowMode rowMode_;           //   DECK's ROW face: the song row's slot cursor
     HarmonyMode harmonyMode_;   //   INFO's face, the progression's slot cursor
     SourceMode sourceMode_;     //   (none: the lane's head is the state)
     uint8_t voided_ = 0;        // TempLog::voided, as last said
+    StepLock printed_[cap::kGroundLocks];   // addKey's: the lane's locks before PRINT writes over them (the Ui lives in SDRAM: neither the stack nor RAM_D1)
     Temp temp_;                 // TEMP's main-loop side (app/Temp.h): its log is the transport's
 
     mutable Ladder ladder_;   // a cache: ladder() rebuilds it when the signature moves

@@ -139,6 +139,8 @@ void SaveMode::record(PresetRecord& rec) const {
         rec.v[0] = 0;   // (where a card lacks it: the first built-in)
     }
     memcpy(rec.colour, so.colour, sizeof(rec.colour));
+    rec.colour[engines::colour::LEVEL] = so.trim;   // the sound's loudness match; the lane's LEVEL is the mix's, not the sound's
+    rec.mask |= PM_LEVEL;
     presetBanksOf(rec);
     const FxSettings& fx = p_.project().fx;
     const int part = p_.curSound();
@@ -185,7 +187,7 @@ void SaveMode::commit() {
         case PresetSave::Ok: {
             const int part = p_.curSound();
             p_.project().sounds[part].preset = (int16_t)id;
-            p_.loaded_[part] = (int16_t)id;
+            p_.undoing().beside.loaded[part] = (int16_t)id;
             p_.goBack();
             if (p_.ps.mode == Mode::Browse) p_.browseReselect(id);   // BROWSE comes back on the preset just saved (a stray OK then loads what it just saved)
             p_.say(Toast::PresetSaved, rec.name);
