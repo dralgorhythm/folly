@@ -5,6 +5,7 @@
 #include "app/Fmt.h"
 #include "app/PresetFile.h"
 #include "app/Roles.h"
+#include "app/SamplerKnob.h"
 #include "app/SampleLib.h"
 #include "app/WaveLib.h"
 #include "app/Theory.h"
@@ -77,6 +78,7 @@ static const PageDef kPages[PG_COUNT] = {
 static const char* const kPageKeys[PG_COUNT] = {"OSC1", "OSC2", "SUB", "FLT1", "FLT2", "GRIT", "AMP", "MOD", "GLOB", "SMP", "FLT1", "AMP", "SLC", "LOOP"};
 
 const PageDef& pageDef(int page) { return kPages[page]; }
+const SamplerKnob& samplerKnob(int) { static const SamplerKnob none{}; return none; }   // firmware/src/app/Model.cpp asks; nothing here holds a song's knob moves
 const char* pageKey(int page) { return kPageKeys[page]; }
 
 // A knob's 128 values come from a table (the same doubles: tools/gen_param_curves.py); anything else from the formula

@@ -281,7 +281,7 @@ void drawStones(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const bool lifted = f.tp.fill || ui.transport().energy > g.rest;
     const uint32_t lane = kPartHex[li];
     Meadow m{cv, views::backdropOf(core::unit::Transport + kCast), seen, !ph ? Shown::Ring : notes ? Shown::Tune : Shown::Row, lane, lifted ? kInk : mix(lane, kDark, 120), lifted || (!ph && f.active == 3) ? ln.energy : (uint8_t)0,
-             strayAlpha(ln, pj.sounds[li]), !ph ? 100 : chords ? 200 : 178, !plays ? -1.0f : ph ? fmodf((float)ln.rotate + at * rate, (float)n) : at, 15000.0f / ((float)(f.tp.bpm ? f.tp.bpm : 120) * rate),
+             strayAlpha(ln, pj.sounds[li]), !ph ? 100 : chords ? 200 : 178, !plays ? -1.0f : ph ? around((float)ln.rotate + at * rate, (float)n) : at, 15000.0f / ((float)(f.tp.bpm ? f.tp.bpm : 120) * rate),
              scenes::struckFor((float)f.hitAgeMs), (float)f.hitAgeMs};
     m.drawAll(f.turnMs);
 

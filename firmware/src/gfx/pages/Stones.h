@@ -11,7 +11,7 @@
 // keeps it from picture to picture.
 namespace gfx::page {
 
-inline float around(float v, float n) { v = fmodf(v, n); return v < 0.0f ? v + n : v; }   // into 0..n
+inline float around(float v, float n) { v = (float)fmod(v, n); return v < 0.0f ? v + n : v; }   // into 0..n (fmod: the firmware has it already, fmodf would be 1 KB more)
 inline void ease(float& v, float to, float part) { v = fabsf(to - v) < 0.01f ? to : v + (to - v) * part; }
 
 struct StonesSeen {
