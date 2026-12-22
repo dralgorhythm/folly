@@ -106,7 +106,7 @@ def main(argv):
         for _ in range(3):   # again if main moved while it was being looked at
             wrong = merge_trial.findings(n)
             if wrong:
-                sys.exit(f"#{n} passes alone and would break main as it is now: {wrong}\nMerge main into the branch, put it right there and push.")
+                sys.exit(f"#{n} passes alone and would break main as it is now: {wrong}")
             seen, main_head = main_head, api(f"repos/{REPO}/git/ref/heads/{base}")["object"]["sha"]
             if seen == main_head:
                 break

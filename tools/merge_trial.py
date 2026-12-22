@@ -9,7 +9,7 @@ Two PRs can each be green and be red together. Two looks at the tree a merge wou
   memory  main's free bytes less what the PR adds, against docs/LEDGER.md's floors. Nothing is linked: the ARM jobs' own tables are added up,
           from the last commit on main that was linked, plus each PR merged since, plus this one.
 What needs a compiler to see (a changed signature, a golden picture, a level) is still main's own run to find.
-Neither look blames a PR for what main already has wrong. A number that can't be found is said and not guessed: it never stops a merge.
+Neither look blames a PR for what main already has wrong, told apart by the exact line: a line both share hides a second fault behind it. A number that can't be found is said and not guessed: it never stops a merge.
 """
 import json, os, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -51,7 +51,9 @@ def text_errors(commit):
         finally:
             git("worktree", "remove", "--force", at)
     lines = [x for x in (r.stdout + r.stderr).splitlines() if "FAILED" in x and x != "SOME CHECKS FAILED"]
-    return (lines or ["check_all.sh --text failed and said nothing"]) if r.returncode else []
+    if r.returncode and not lines:
+        print(f"text: not compared, the checks stopped on {commit[:7]} without naming a fault:\n  " + "\n  ".join((r.stdout + r.stderr).splitlines()[-5:]))
+    return lines if r.returncode else []
 
 
 def table(log):
@@ -143,7 +145,7 @@ def look(n, tip, head):
         mine = [e for e in errs if e not in old]
         if not mine:
             print("main fails these already, so they are not this PR's:\n  " + "\n  ".join(errs))
-        errs = mine
+        errs = mine + ["-> merge main into the branch, put it right there and push"] * bool(mine)
     if have and adds is not None:
         with tempfile.NamedTemporaryFile("w", suffix=".md") as f:
             f.write(git("show", f"{tree}:docs/LEDGER.md").stdout)
@@ -152,7 +154,8 @@ def look(n, tip, head):
         with tempfile.NamedTemporaryFile("w", suffix=".py") as f:
             f.write(git("show", f"{tree}:tools/gen_itcm.py").stdout)
             f.flush()
-            errs += memory_errors(have, adds, floors, mem_ratchet.itcm_budget(f.name))
+            short = memory_errors(have, adds, floors, mem_ratchet.itcm_budget(f.name))
+        errs += short + ["-> give the bytes back in this PR, or ask the integrator: merging main in changes nothing"] * bool(short)
         flash = have.get("FLASH", (0, 0))[1]
         print(f"memory: about {flash} B of flash free on main ({note}); this adds {adds.get('FLASH', (0, 0))[1]} B")
     else:
