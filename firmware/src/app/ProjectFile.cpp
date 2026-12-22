@@ -646,6 +646,29 @@ void getRow(Cur& c, Project& pj) {
         q.skip();
     }
 }
+// AUTO: the song's knob moves (count, record size, records), written after ROW, whose slots they are in.
+constexpr int kMoveBytes = 10;
+void putMoves(Out& o, const Project& pj) {
+    o.u16(pj.moves.n);
+    o.u8(kMoveBytes);
+    for (int i = 0; i < pj.moves.n; ++i) {
+        const SongMove& m = pj.moves.v[i];
+        o.u8(m.slot); o.u16(m.step); o.u8((int)m.kind); o.u16(m.unit); o.u8(m.index); o.u8(m.at); o.u16(m.value);
+    }
+}
+void getMoves(Cur& c, Project& pj) {
+    const int n = c.u16(0), bytes = c.u8(0);
+    pj.moves.n = 0;
+    for (int i = 0; i < n && c.in->ok; ++i) {
+        Cur q = c.sub((uint32_t)bytes);
+        if (pj.moves.n < cap::kSongMoves) {
+            SongMove& m = pj.moves.v[pj.moves.n++];
+            m.slot = (uint8_t)q.u8(0); m.step = (uint16_t)q.u16(0); m.kind = (MoveKind)q.u8(0); m.unit = (UnitId)q.u16(0);
+            m.index = (uint8_t)q.u8(0); m.at = (uint8_t)q.u8(0); m.value = (int16_t)q.u16(0);
+        }
+        q.skip();
+    }
+}
 // DECK: the project's own cards (app/Mint.h). The count so far, then a record per card: its id, slot and LIFE, the name's size and the name,
 // then its moves (count, record size, records). A move's kind and target are CardDo and CardTarget by value (append-only); sanitize drops
 // one this build cannot make.
@@ -895,6 +918,7 @@ void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
     for (const Phrase& ph : pj.phrases) phrases = phrases || ph.id;
     if (phrases) section(o, kTagPhrases, sections, [&](Out& s) { putPhrases(s, pj); });
     if (pj.rowLen) section(o, kTagRow, sections, [&](Out& s) { putRow(s, pj); });   // (a project with no row writes none: its file is as before)
+    if (pj.rowLen && pj.moves.n) section(o, kTagMoves, sections, [&](Out& s) { putMoves(s, pj); });
     bool deck = false;
     for (const MintedCard& m : pj.minted) deck = deck || m.id;
     if (deck) section(o, kTagDeck, sections, [&](Out& s) { putDeck(s, pj); });   // (after META in the file: the hand is checked against it by sanitize, not by order)
@@ -1017,6 +1041,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
             else if (t == kTagSamples) { getSamples(s, lib, missing); samples = true; }
             else if (t == kTagPhrases) getPhrases(s, scratch);
             else if (t == kTagRow) getRow(s, scratch);
+            else if (t == kTagMoves) getMoves(s, scratch);
             else if (t == kTagDeck) getDeck(s, scratch);
         }
         s.skip();   // the rest of a known section, or all of one this build does not know
