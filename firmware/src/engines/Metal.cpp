@@ -237,7 +237,8 @@ void cluster(Voice& v, const Patch& P, float noise, float* buf, int m) {
     // come back as low tones, and the bands of a bowl or a bell, which stand low, let little else through.
     float round[N] = {}, pair[N] = {};
     bool high = false;
-    for (int i = 0; W == kTriangle && i < N; ++i) {
+    constexpr bool kRounds = W == kTriangle && N == kOsc;   // (no shipped sound plays the cowbell's pair as triangles)
+    for (int i = 0; kRounds && i < N; ++i) {
         const float f = (float)inc[i] * (1.0f / 4294967296.0f);
         round[i] = lean::fclamp((f - kRoundFrom) * 20.0f, 0.0f, 1.0f);
         pair[i] = lean::fclamp(5.0f - 10.0f * (f + (float)inc[i ^ 1] * (1.0f / 4294967296.0f)), 0.0f, 1.0f);
@@ -279,7 +280,7 @@ void cluster(Voice& v, const Patch& P, float noise, float* buf, int m) {
             rx = 1.0f - 2.0f * invPairs * (float)ringHi - invPairs * ringSoft;
         } else {
             float o[N], sum = 0.0f, prod = 0.0f;
-            if (!high) {
+            if (!kRounds || !high) {
                 for (int i = 0; i < N; ++i) { o[i] = osc(ph[i], W); sum += o[i]; }
                 for (int i = 0; i + 1 < N; i += 2) prod += o[i] * o[i + 1];
             } else {
@@ -369,7 +370,7 @@ float cost(const void* patch) {
     // two squares: their edges are looked for on every sample, and four samples a cycle are near one
     const float edges = P.wave == kSquare && P.n == 2 ? 0.24f + 0.35f * fminf(4.0f * P.baseHz * P.invSr, 1.0f) : 0.0f;
     // triangles whose top one is high enough to be rounded (cluster)
-    const float round = P.wave == kTriangle && P.baseHz * lean::fastExp2(P.lr[P.n - 1] * P.spread) * P.invSr > kRoundFrom ? 0.1f * (float)P.n : 0.0f;
+    const float round = P.wave == kTriangle && P.n == kOsc && P.baseHz * lean::fastExp2(P.lr[P.n - 1] * P.spread) * P.invSr > kRoundFrom ? 0.1f * (float)P.n : 0.0f;
     return 0.27f + (P.wave == kTriangle ? 0.135f : 0.107f) * (float)P.n + (P.hpOn ? 0.09f : 0.0f) + edges + round;
 }
 
