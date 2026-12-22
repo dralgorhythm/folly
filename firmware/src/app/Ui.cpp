@@ -1505,7 +1505,7 @@ void Ui::loadNow() {
     // read first: a slot that cannot be read costs neither the project in memory nor the undo waiting on the copy
     card_.busy(Toast::Loading);
     if (!card_.peekSlot(i, missing)) {
-        say(Toast::SlotUnreadable, i + 1);
+        saysUnread(i);
         return;
     }
     leaveSong();
@@ -1514,6 +1514,10 @@ void Ui::loadNow() {
     undo_.beside.slot = i;
     loaded();
     saysLoaded(card_.loadFellBack(), missing, oldSoundsConverted());
+}
+void Ui::saysUnread(int slot) {
+    if (card_.cardProblem() == Toast::NoCard) say(Toast::NoCard);
+    else say(Toast::SlotUnreadable, slot + 1);
 }
 // What UNDO calls a song load: the slot's number, or the name of one of the firmware's own (slot under 0).
 void Ui::nameLoad(int slot, const char* name) {
@@ -1551,7 +1555,7 @@ void Ui::loadPlaying(int i) {
         card_.busy(Toast::Loading);
         const Project* read = card_.peekSlot(i, missing);
         if (!read) {
-            say(Toast::SlotUnreadable, i + 1);
+            saysUnread(i);
             return;
         }
         next = *read;   // (the card's room is free again: the keep and the phrases use it while this one waits)
@@ -1598,6 +1602,13 @@ void Ui::songTick() {
         return;
     }
     if (n.posted) return;
+    if (card_.songLost()) {   // (it would come in with silent lanes: what plays is whole)
+        n = NextSong();
+        card_.songWaits(nullptr);
+        say(Toast::SongStays);
+        dirty();
+        return;
+    }
     if (!card_.songReady() && tp_.gstep / cap::kStepsPerBar <= n.bar) return;   // (its samples have until the first bar line)
     Str<40> lab;
     if (n.slot < 0) lab.add("LOAD OF ").add(tp_.song.other->name);

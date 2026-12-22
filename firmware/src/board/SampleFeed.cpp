@@ -122,6 +122,7 @@ void songWaits(const app::Project* pj) {
     if (pj) notFitting = -1;
 }
 bool songReady() { return !waiting || waitingReady; }
+bool songLost() { return waiting && !waitingReady && !board::card.mounted() && !recording() && !needGround(*waiting, waiting->grounds[0]); }
 
 void feedNewSong() {
     memset(laneHeard, 0, sizeof(laneHeard));

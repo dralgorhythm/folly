@@ -191,6 +191,7 @@ class BoardServices : public app::Services {
     bool slotInfo(int slot, app::SlotInfo& out) override { return board::card.slotInfo(slot, out); }
     bool saveSlot(int slot, const app::Project& pj) override {
         showBusy(app::Toast::Saving);
+        lateTakes();
         const bool ok = board::card.saveSlot(slot, pj, *samples);
         if (ok) app::presetsWriteIndex();
         return ok;
@@ -199,6 +200,7 @@ class BoardServices : public app::Services {
     static bool ownSong() { return !gRun || gRun->scene == SessionScene::Kept; }
     bool keepWork(const app::Project& pj, const app::WorkPlace& at) override {
         if (!ownSong()) return false;
+        lateTakes(true);
         const uint32_t t0 = HAL_GetTick();
         const bool ok = board::card.keepWork(pj, at, *samples);
         gKeep.lastMs = HAL_GetTick() - t0;
@@ -235,6 +237,7 @@ class BoardServices : public app::Services {
     }
     void songWaits(const app::Project* pj) override { board::songWaits(pj); }
     bool songReady() override { return board::songReady(); }
+    bool songLost() override { return board::songLost(); }
     void songLanded() override {   // (no voice stops and no echo is cleared: the old song's tails ring over the bar line)
         board::songWaits(nullptr);
         feedNewSong();
@@ -285,9 +288,16 @@ class BoardServices : public app::Services {
     void quiet() override { beforeLoad(); }
 
    private:
+    // Takes made while the card was out or full go onto it before the song that names them is written, and before a load empties their memory.
+    static void lateTakes(bool anew = false) {
+        if (!board::card.hasLateTakes(*samples, anew) || recording()) return;
+        showBusy(app::Toast::Saving);
+        board::card.keepLateTakes(*samples);
+    }
     // the sample cache is refilled for the new project: nothing may be playing from it. The audio interrupt takes the stop
     // (every voice fades out in 6 ms), then the cache is free.
     void beforeLoad() {
+        lateTakes();
         instrument.stopAllSound();
         const uint32_t t0 = HAL_GetTick();
         while (!instrument.stopsTaken() && HAL_GetTick() - t0 < 100) {}
