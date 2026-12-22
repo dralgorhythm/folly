@@ -309,7 +309,8 @@ void savedMidGlide() {
     run(r, 20);
     TempLog& t = r.tp.temp;
     t.e[0] = TempEdit{(uint32_t)((const uint8_t*)&column.depth - (const uint8_t*)r.pj), home, 2, 1};
-    t.n = 1;
+    t.e[1] = TempEdit{kTempVoid, 0, 2, 1};   // (one a new sound made void meanwhile: nothing to glide)
+    t.n = 2;   // count-ok: the two above
     column.depth = (int16_t)(home + 500);
     t.posted = (uint8_t)(t.posted + 1);
     r.tp.landings.push(core::Landing{core::LandKind::TempRelease, core::LandGrid::Step, 1, 0, t.posted});
