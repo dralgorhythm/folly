@@ -59,7 +59,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
 | FILTER turn | 231 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (over a 33 ms frame at 0.15 ms a tile, while turning only) |
 | MIX pump | 49 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
-| COLOUR hits | 27 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
+| COLOUR hits | 26 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
 | FX echoes | 203 | DELAY's lake fills the page: an echo lights as it sounds, the stone skips to it, and the lighthouse sweeps on the hit (gfx/pages/FxScene) |
 | FX tail | 166 | REVERB's fjord fills the page: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene) |
 | PRISM osc | 81 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |
@@ -81,7 +81,9 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | WORLD sandpile | 42 | the hopper slides to the marked heap and its grain falls; a wave throws a grain to each neighbour and lights the ground it crossed; the sun glides over (R14) |
 | SAMPLER sample | 92 | a light runs along the sample's rocks where it reads and fades behind it, Fern runs from stake to stake, the surf comes in (gfx/scenes/Beach) |
 | SAMPLER filter | 194 | the same beach at the edge of the water: the filter's curve is a wave as wide as the page and moves all the time, the surf, the fire and the kite with it (wide on purpose: the wave is the picture; about 29 ms at 0.15 ms a tile) |
-| SOURCE world | 33 | the world's small face on the lane that plays it, and the lane's last pass |
+| SOURCE world | 22 | the world that plays the lane, by night, and the lane's last pass |
+| SOURCE ring | 62 | a stone lights as it sounds, the next one fills, and a light goes round between them (mean 15) |
+| SOURCE phrase | 46 | the same in a row, a ratchet's stones side by side (mean 24) |
 | SONG roll | 46 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | SOUNDS trial | 25 | the ring round the sound on trial opens with each note it plays; the field stays (mean 5) |
 | SOUNDS turn | 105 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 17) |

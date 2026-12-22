@@ -57,6 +57,10 @@ void surf(Canvas& cv, const Moves& moves) {
 
 }  // namespace
 
+void fernSits(Canvas& cv, const Backdrop& cast, int x, int y, uint32_t turnMs, bool right) {
+    stand(cv, cast, Turn{turnMs, 0}.live() ? kLooksUp[turnMs / 120 & 1] : kSits, x, y, kLit, kLit, 256, right ? 0 : Canvas::kMirror);   // (none of the lane's colour is in her)
+}
+
 void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     if (!in.cast) return;
     const Backdrop& cast = *in.cast;
@@ -139,7 +143,7 @@ void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const float u = strides(gone), at = back ? 1.0f - u : u;
     const int x = from + nearest(at * far), way = nearest(fabsf(u * far));
     if (runs) stand(cv, cast, kRuns[way / 27 & 3], x, kSand + 6, lane, kLit, 256, faces ? Canvas::kMirror : 0);
-    else stand(cv, cast, turn.live() ? kLooksUp[in.turnMs / 120 & 1] : kSits, x, kSand + 6, lane, kLit, 256, faces ? 0 : Canvas::kMirror);   // turned round to where she came from
+    else fernSits(cv, cast, x, kSand + 6, in.turnMs, faces);   // turned round to where she came from
 }
 
 void beachWave(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
