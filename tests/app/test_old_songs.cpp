@@ -7,12 +7,16 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <algorithm>
 #include <memory>
+#include <random>
 #include <vector>
 
 #include "PresetHost.h"
 #include "app/Model.h"
+#include "app/OldSynth.h"
 #include "app/ProjectFile.h"
+#include "app/Params.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
 #include "engines/ColourParams.h"
@@ -130,12 +134,70 @@ void sound(Rig& rig) {
     presetWr32(file + kPresetSize - 4, presetCrc(file, kPresetSize - 4));
     ok(parsePresetFile(file, sizeof file, r) == PresetParse::Field, name, "a library sound of that synth stays out");
 }
+
+// Steps with one to four of the old synth's knobs locked, sounds and locks at random: whatever such a step needs of PRISM and a step holds eight locks, it keeps its
+// model and its loudness; no place goes to a knob that does nothing in that sound; and one with room for all has all.
+void lockedSteps() {
+    namespace col = engines::colour;
+    namespace pr = engines::prism;
+    static const int kPages[] = {PG_OSC1, PG_OSC2, PG_SUB, PG_FLT1, PG_FLT2, PG_GRIT, PG_AMP, PG_MOD, PG_GLOB};
+    std::mt19937 rng(3);
+    const auto any = [&](const ParamDef& d) { return (int16_t)(d.min + (int)(rng() % (unsigned)(d.max - d.min + 1))); };
+    auto pj = std::make_unique<Project>();
+    int crowded = 0, model = 0, level = 0, idle = 0, missing = 0;
+    for (int song = 0; song < 100; ++song) {
+        makeNewProject(*pj);
+        Sound& so = pj->sounds[0];
+        Ground& g = pj->grounds[0];
+        int16_t old[old_synth::kValues] = {}, steps[cap::kMaxSteps][old_synth::kValues];
+        for (int pg : kPages) for (int i = 0; i < kParamsPerPage; ++i) { const ParamDef& d = pageDef(pg).p[i]; old[pg * kParamsPerPage + i] = rng() % 3 ? (int16_t)d.def : any(d); }
+        so.engine = core::unit::Cathode;
+        memset(so.params, 0, sizeof so.params);
+        memcpy(so.params, old, sizeof old);
+        so.colour[col::LEVEL] = -100;
+        for (int s = 0; s < cap::kMaxSteps; ++s) {
+            memcpy(steps[s], old, sizeof old);
+            for (int n = 1 + s % 4; n > 0; --n) {
+                const int pg = kPages[rng() % 9], i = (int)(rng() % kParamsPerPage), key = pg * kParamsPerPage + i;
+                steps[s][key] = any(pageDef(pg).p[i]);
+                setLock(g, stepPos(0, s), (uint8_t)key, steps[s][key]);
+            }
+        }
+        sanitize(*pj);
+        ok(so.engine == core::unit::Prism, "locked steps", "the sound is converted");
+        int16_t lane[pr::kParams], v[pr::kParams];
+        int laneTrim = 0, trim = 0;
+        old_synth::toPrism(old, lane, &laneTrim);
+        for (int s = 0; s < cap::kMaxSteps && g.nLocks < cap::kGroundLocks; ++s) {
+            const int pos = stepPos(0, s), at = so.colour[col::LEVEL];
+            old_synth::toPrism(steps[s], v, &trim);
+            const core::ParamDef& d = col::kParamDefs[col::LEVEL];
+            const int loud = std::min((int)d.hi, std::max((int)d.lo, at + trim - laneTrim));
+            int needs = (loud != at) + (old_synth::pan(steps[s]) != old_synth::pan(old)), lost = 0;
+            for (int i = 0; i < pr::kParams; ++i) {
+                const bool differs = v[i] != so.params[i], waits = pr::needs(v, i) != nullptr, has = lockValue(g, pos, (uint8_t)i, 32767) != 32767;
+                needs += differs && !waits;
+                lost += differs && !waits && lockValue(g, pos, (uint8_t)i, so.params[i]) != v[i];
+                idle += has && waits;
+            }
+            crowded += needs > cap::kLocksPerStep;
+            missing += needs <= cap::kLocksPerStep && lost > 0;
+            model += lockValue(g, pos, pr::MODEL, so.params[pr::MODEL]) != v[pr::MODEL];
+            level += lockValue(g, pos, kLockColour + col::LEVEL, (int16_t)at) != loud;
+        }
+    }
+    char line[160];
+    snprintf(line, sizeof line, "%d crowded steps: %d with another model, %d at another level; %d locks that do nothing; %d steps that had room and lost one", crowded, model, level, idle, missing);
+    ok(crowded > 20 && !model && !level && !idle && !missing, "locked steps", line);
+    printf("%s\n", line);
+}
 }  // namespace
 
 int main() {
     shippedPresets();
     Rig rig;
     sound(rig);
+    lockedSteps();
     FILE* f = fopen(DBOY_STORAGE_FIXTURES "/old_songs.txt", "r");
     if (!f) { printf("no old_songs.txt\n"); return 1; }
     char line[256], name[16];

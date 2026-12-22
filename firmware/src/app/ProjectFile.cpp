@@ -81,6 +81,14 @@ static void keepCompLevel(Project& pj) {
     if (pj.fx.comp[kActive]) pj.fx.comp[kMakeup] = (int16_t)clampi(pj.fx.comp[kMakeup] + kQuieter, 0, 127);
 }
 
+// PRISM's knobs, the most heard first, after MODEL and the level: the order that kept 250 random crowded steps closest to their whole conversion
+// (on 250 others: 2.7 dB off on average over the spectrum, about 4 when taken by knob number).
+constexpr uint8_t kHeardFirst[] = {
+    engines::prism::NOISE, engines::prism::F2_TYPE, engines::prism::TUNE, engines::prism::TIMBRE, engines::prism::KEYTRK, engines::prism::FDECAY,
+    engines::prism::RESO, engines::prism::SHAPE, engines::prism::F2_CUT, engines::prism::CUTOFF, engines::prism::O2_TUNE, engines::prism::O2_SHAPE,
+    engines::prism::FTYPE, engines::prism::SUB, engines::prism::O2_LEVEL, engines::prism::BANK, engines::prism::STACK, engines::prism::OSC_LEVEL,
+};
+
 // CATHODE is gone (N-C5 #368): lane `lane`'s sound becomes the PRISM sound nearest to it, and so does every step that locks its knobs.
 static void convertOldSynth(Project& pj, int lane) {
     namespace col = engines::colour;
@@ -114,9 +122,13 @@ static void convertOldSynth(Project& pj, int lane) {
             if (!any) continue;
             int stepTrim = 0;
             old_synth::toPrism(step, v, &stepTrim);
-            for (int i = 0; i < pr::kParams; ++i) if (v[i] != so.params[i]) setLock(g, pos, (uint8_t)i, v[i]);
-            if (old_synth::pan(step) != old_synth::pan(old)) setLock(g, pos, kLockColour + col::PAN, (int16_t)old_synth::pan(step));
+            // One old knob can need more locks than a step holds (a louder OSC 2 trades places with OSC 1): then the least heard are left out.
+            const auto lock = [&](int i) { if (v[i] != so.params[i] && !pr::needs(v, i)) setLock(g, pos, (uint8_t)i, v[i]); };
+            lock(pr::MODEL);
             raiseStep(pj, g, lane, pos, stepTrim - trim);
+            if (old_synth::pan(step) != old_synth::pan(old)) setLock(g, pos, kLockColour + col::PAN, (int16_t)old_synth::pan(step));
+            for (const uint8_t i : kHeardFirst) lock(i);
+            for (int i = 0; i < pr::kParams; ++i) lock(i);
         }
 }
 
