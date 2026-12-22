@@ -240,6 +240,18 @@ inline const ScreenStateList& screenStates() {
              r.stepNext(); r.st(0, 2).flags = kStepOn; r.lock(0, 0, lockKey(PG_FLT1, 1), 90); r.chord(0, 4, 1);
              r.shiftKey(Key::Right); r.shiftKey(Key::Right);
          }},
+        {"step_melody", [](Rig& r) {   // STEPS with a tune on it: notes up and down, loud and soft, long and short, one by chance, one a chord
+             r.stepNext(); r.lane(0).source = SRC_STEPS;
+             const int note[] = {0, 7, 12, 10, 3, 5, 15, 12}, vel[] = {120, 70, 100, 40, 127, 60, 110, 90}, gate[] = {28, 16, 56, 10, 30, 20, 90, 12};
+             for (int i = 0; i < 8; ++i) if (i != 3 && i != 7) { StepCore& c = r.st(0, i); c.flags = kStepOn; c.note = (int8_t)note[i]; c.vel = (uint8_t)vel[i]; c.gate = (uint8_t)gate[i]; }
+             r.st(0, 5).prob = 45; r.chord(0, 4, 2);
+             r.shiftKey(Key::Right); r.shiftKey(Key::Right);
+             r.tp.playing = 1; r.tp.shownStep = 4; r.ui->tick();
+         }},
+        {"step_drum", [](Rig& r) {   // STEPS on a sampler lane: its hits at their pitches
+             r.ui->layerDown(7); r.ui->layerUp(7); r.stepNext();
+             r.st(7, 2).flags = kStepOn; r.st(7, 2).note = 5; r.st(7, 2).vel = 50; r.st(7, 4).note = -7;
+         }},
         {"step2", [](Rig& r) { r.stepNext(); r.stepNext(); r.chord(0, 0, 1); r.chord(0, 4, 8); r.lock(0, 4, lockKeyOfStep(LS_STRUM), 20); }},
         {"drum2", [](Rig& r) {
              r.ui->layerDown(7); r.ui->layerUp(7); r.stepNext(); r.stepNext(); r.shiftKey(Key::Right); r.shiftKey(Key::Right);

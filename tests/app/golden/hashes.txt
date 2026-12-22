@@ -32,7 +32,7 @@ hand_table cfb2e2ab4048a623
 harmony b2c3af29794ff84b
 listen_drum 6b0e8d2be68a75f7
 listen_none 040b38e1f4ead999
-lock e4063993f604483f
+lock d2715fd5154fa3f6
 mark 1895b16c00d577b8
 mark_new_moon 0d3d3d641799c481
 mark_nocard c315fc120d89f491
@@ -86,7 +86,7 @@ rec_waits ed5513bf3cf39e36
 save-new 06e9f0862d62adb6
 save-replace 0e5c359d89e743a2
 shift_map 4b641b51c0af72c3
-shift_map_step 48026127eab5181e
+shift_map_step 9e3f8e4db7b13c7f
 shift_turn 2853c4133427c1df
 slice 84ea2430877eefde
 slice_edit ec05e30f1d16eb65
@@ -96,11 +96,13 @@ source_follow 566ff3748fb83cf0
 source_phrase 05e6b54a59db2aa5
 source_rhythm 6024e37dc715c9a4
 source_world 7d7d26ac1551b0b1
-step-notes ee9da7c98764208b
-step1 9b2994fab691d5c1
+step-notes a95843dde01134e5
+step1 b38dd17fa727adae
 step2 a000f6586e56446b
-step_empty bff7fbe6d60b45e1
-step_tabs 5857874b0e7b208d
+step_drum 119ecb366363ca13
+step_empty 0f13aa1d81fa3838
+step_melody ba4bbe51d57cca80
+step_tabs b4e6a9ce1ae69d63
 string_body 5cf0918827c98892
 string_body_play 55f1d2375b6b456f
 toast 9fede76676bb2829
