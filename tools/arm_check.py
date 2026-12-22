@@ -78,8 +78,8 @@ def toolchain():
 def emulator():
     """unicorn, for tools/boot_check.py: kept beside the compiler, so nothing is installed into the system's Python."""
     home = os.path.expanduser("~/.cache/folly-arm/python")
-    if not os.path.isdir(home + "/unicorn") and subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "--target", home, UNICORN]).returncode:
-        sys.exit(f"Could not install {UNICORN} (tools/boot_check.py needs it): read the numbers from CI's ARM job")
+    if not os.path.isdir(home + "/unicorn"):   # no pip, no network: boot_check.py says it was skipped, and the rest still runs
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "--target", home, UNICORN])
     return home
 
 

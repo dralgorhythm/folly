@@ -11,10 +11,11 @@ stock 1.10 bootloader, so another version's leftovers are covered too. About a s
 NVIC, RCC and PWR are modelled as far as the start-up waits on them; every other register is plain memory. Whether a peripheral then works
 is for the board. (From the board thread's boot_irq.py.)
 """
-import os, struct, subprocess, sys
+import importlib.util, os, struct, subprocess, sys
 
 IMAGE = 0x08020000          # where the bootloader starts us (firmware/platform's linker script)
 END = "Sdram_Initialize"    # the call after System_Initialize in main
+NEEDED = (END, "Default_Handler", "HAL_GetTick", "uwTick")
 IRQS = 163                  # the H723's external interrupts, 0..162
 NVIC_ON, NVIC_OFF = 0xE000E100, 0xE000E180   # ISER, ICER
 RCC_CR, RCC_CFGR, PWR_CSR1, PWR_CPUCR3, PWR_D3CR = 0x58024400, 0x58024410, 0x58024804, 0x5802480C, 0x58024818
@@ -32,6 +33,9 @@ def boot(elf):
     for line in subprocess.run(["arm-none-eabi-nm", elf], check=True, capture_output=True, text=True).stdout.splitlines():
         at, kind, name = line.split()[-3:] if len(line.split()) == 3 else ("0", "U", "")
         names[name] = int(at, 16)
+    lost = [n for n in NEEDED if n not in names]
+    if lost:
+        sys.exit(f"FAIL {', '.join(lost)} not in the image: renamed? tools/boot_check.py (NEEDED) finds its way by these names")
     mu = u.Uc(u.UC_ARCH_ARM, u.UC_MODE_THUMB | u.UC_MODE_MCLASS)
     mu.ctl_set_cpu_model(r.UC_CPU_ARM_CORTEX_M7)
     for at, size in MEMORY:
@@ -88,6 +92,10 @@ def main(argv):
     args = [a for a in argv if a != "--print"]
     if len(args) != 1:
         sys.exit(__doc__)
+    if not importlib.util.find_spec("unicorn"):
+        ci = "GITHUB_ACTIONS" in os.environ   # a container may not reach pip: the other numbers still count there, and CI has the last word
+        print("FAIL unicorn is not installed" if ci else "start-up: NOT CHECKED here, unicorn is not installed (CI's ARM job checks it)")
+        return int(ci)
     done, pc, on, names, dead = boot(args[0])
     if not done:
         print(f"FAIL the start-up never reached {END}: it stopped at {pc:#x}. If it waits on a register this check doesn't model, add it to clocks() in tools/boot_check.py")

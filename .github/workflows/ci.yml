@@ -234,7 +234,7 @@ jobs:
       - name: Base commit
         if: github.event_name == 'pull_request'
         id: base
-        run: echo "tree=$(git rev-parse HEAD^1:firmware)" >> "$GITHUB_OUTPUT"
+        run: echo "tree=$(git rev-parse HEAD^1:firmware)-gcc$(arm-none-eabi-gcc -dumpfullversion)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         if: github.event_name == 'pull_request'
         id: base-link
