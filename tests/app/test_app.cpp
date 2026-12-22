@@ -2063,7 +2063,7 @@ static void testLearn() {
         const core::ParamDef* d = engines::paramsOf(core::unit::Prism, &n);
         for (int i = 0; i < n; ++i) {
             if (!(d[i].flags & core::kDown)) continue;
-            KnobSpot s;
+            LearnedSpot s;
             ok(knobSpot(*r.pj, 0, KnobRef{KnobRef::Value, 0, (uint8_t)i, core::unit::Prism}, s), std::string(d[i].name) + " can be learned");
             ok(ccValue(s, 0) == d[i].hi && ccValue(s, 127) == d[i].lo + 1 && ccValue(s, 40) > ccValue(s, 90), std::string(d[i].name) + " runs down as the controller goes up");
             ++seen;
