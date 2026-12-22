@@ -16,8 +16,11 @@
 #include "core/capacity/Screen.h"
 #include "HostServices.h"
 #include "app/LedRules.h"
+#include "app/HotSet.h"
+#include "app/Kit.h"
 #include "app/Model.h"
 #include "app/Params.h"
+#include "app/ProjectFile.h"
 #include "app/Roles.h"
 #include "app/SampleLib.h"
 #include "app/MidiExport.h"
@@ -230,13 +233,14 @@ struct WebServices : HostServices {
     bool worldView(int slot, worlds::SlotView& out) override;
     float laneLevel(int lane) override;
     float listenOut(int lane, int point) override;
-    const HitRing* hitRing() override;
-    const audio::WaveBanks* waveBanks() override;
-    int activeVoices(int part) override;
-    void stopAllSound() override;
-    void quiet() override;
+    // What the panel asks of the instrument; HostServices only notes it for the tests, so a call that is missing here does nothing on the page
+    const HitRing* hitRing() override;   // what PRINT keeps
     void slotOn(int slot, bool on) override;
     void insertOn(int lane, bool on) override;
+    void stopAllSound() override;
+    const audio::WaveBanks* waveBanks() override;
+    int activeVoices(int part) override;
+    void quiet() override;
     void previewPreset(int part, int preset) override;
     void previewOver() override;
     void auditionSample(int sample) override;
@@ -383,6 +387,8 @@ struct Web {
     int16_t previewBanks[audio::kBanksPerSound] = {};   // the banks of the preset being browsed (as firmware/src/board/SampleFeed.cpp)
     int previewBankCount = 0;
     WebSamples pack;
+    KitAlts alts;           // each factory kit's alternates, and those the lanes can scroll to now, built (as firmware/src/main.cpp)
+    HotSet hot;
     int16_t lastHad[cap::kLanes] = {};   // (keepLanesSounding)
     // What is to be heard once its sample is here: a preset on a lane, or the sample itself. As on the board, the first note waits for the audio
     struct { int sample = -1, part = 0, preset = -1; } heardNext;
@@ -391,7 +397,14 @@ struct Web {
 
     Kit home;               // the player's own while the song plays on another
 
-    Web() { tp.kit.staged = &staged; tp.songKit.home = &home; }
+    Web() {
+        tp.kit.staged = &staged;
+        tp.songKit.home = &home;
+        sv.withKits();
+        alts.init(new KitAltRow[cap::kKitAltRows], cap::kKitAltRows);
+        hot.init(new HotSound[cap::kHotSet], cap::kHotSet);
+        sv.hot = &hot;
+    }
 
     uint32_t nowMs() const { return (uint32_t)(samples * 1000ull / (uint64_t)kSr) + 1000u; }
 
@@ -436,6 +449,11 @@ void WebServices::previewPreset(int part, int preset) {
     else W->hearWaiting();
 }
 
+const HitRing* WebServices::hitRing() { return W->inst->hitRing(); }
+void WebServices::slotOn(int slot, bool on) { W->inst->slotOn(slot, on); }
+void WebServices::insertOn(int lane, bool on) { W->inst->insertOn(lane, on); }
+void WebServices::stopAllSound() { W->inst->stopAllSound(); }
+
 void WebServices::previewOver() {
     W->previewBankCount = 0;
     W->heardNext.sample = -1;
@@ -477,13 +495,9 @@ int WebServices::recKeep() {
 bool WebServices::worldView(int slot, worlds::SlotView& out) { return W->inst && W->inst->worldView(slot, out); }
 float WebServices::laneLevel(int lane) { return W->inst ? W->inst->laneLevel(lane) : 0.0f; }
 float WebServices::listenOut(int lane, int point) { return W->inst ? W->inst->listenOut(lane, point) : 0.0f; }
-const HitRing* WebServices::hitRing() { return W->inst ? W->inst->hitRing() : nullptr; }
 const audio::WaveBanks* WebServices::waveBanks() { return W->cardBanks; }
 int WebServices::activeVoices(int part) { return W->inst ? W->inst->activeVoices(part) : 0; }
-void WebServices::stopAllSound() { if (W->inst) W->inst->stopAllSound(); }
 void WebServices::quiet() { stopAllSound(); }
-void WebServices::slotOn(int slot, bool on) { if (W->inst) W->inst->slotOn(slot, on); }
-void WebServices::insertOn(int lane, bool on) { if (W->inst) W->inst->insertOn(lane, on); }
 void WebServices::auditionSample(int sample) {   // (as firmware/src/board/BoardServices.cpp does: a pack's sample is heard once it is here)
     W->heardNext = {sample, 0, -1};
     if (sample >= 0) W->hearWaiting();
@@ -548,6 +562,20 @@ EMSCRIPTEN_KEEPALIVE int wb_samples_index(const uint8_t* data, int n) { return n
 EMSCRIPTEN_KEEPALIVE int wb_missing_samples(int* out, int most) { return W->missingSamples(out, most); }
 EMSCRIPTEN_KEEPALIVE int wb_sample_file(int i) { return i - W->pack.first; }   // its place in the index: the file's number
 EMSCRIPTEN_KEEPALIVE int wb_sample_add(int i, const uint8_t* data, int n) { return n >= 0 && W->pack.add(i, data, (size_t)n) ? 1 : 0; }
+
+// The card's kits: each .KIT file in the order of their names, once the samples' list is in (a kit names its samples), and ALTS.TXT. 1: taken
+EMSCRIPTEN_KEEPALIVE int wb_kit_add(const uint8_t* data, int n) {
+    struct : ByteSource {
+        const uint8_t* at; size_t left;
+        bool read(void* d, size_t k) override { if (k > left) return false; memcpy(d, at, k); at += k; left -= k; return true; }
+    } file;
+    file.at = data;
+    file.left = n > 0 ? (size_t)n : 0;
+    static Project scratch;
+    Kit* kit = W->sv.kitBank.next();
+    return kit && readKit(file, scratch, *kit, W->lib) && W->sv.kitBank.add() ? 1 : 0;
+}
+EMSCRIPTEN_KEEPALIVE int wb_kit_alts(const uint8_t* text, int n) { return n > 0 && W->alts.parse((const char*)text, (size_t)n) > 0 ? 1 : 0; }
 
 // ---- the library
 EMSCRIPTEN_KEEPALIVE int wb_preset_count() { return presetCount(); }
@@ -775,6 +803,7 @@ EMSCRIPTEN_KEEPALIVE void wb_render(float* left, float* right, int frames) {
     if (w.previewUntil && (int32_t)(w.nowMs() - w.previewUntil) >= 0) { w.previewUntil = 0; w.sv.previewOver(); }
     w.loadBanks();
     w.hearWaiting();
+    w.hot.step(*w.pj, w.alts);
     keepLanesSounding(*w.pj, *w.lib, w.lastHad);
     if (w.ui->exporting()) {   // the instrument is taken: silence, and the clock goes on
         memset(left, 0, sizeof(float) * (size_t)frames);

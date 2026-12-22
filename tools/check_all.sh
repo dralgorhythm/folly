@@ -151,7 +151,7 @@ if [ $quick = 0 ]; then
     else skip "no emcmake (Emscripten) for the WASM kernels (tests/kernels.cmake)"; fi
     [ -d build-web ] && run cmake --build build-web -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"   # (else these test the last engine built, not this code)
     if [ -f web/www/drumboy.wasm ]; then
-        [ -f web/www/data/samples/index.bin ] || runf "." python3 web/tools/make_data.py   # (a fresh clone has no data/)
+        [ -f web/www/data/kits.bin ] || runf "." python3 web/tools/make_data.py   # (a fresh clone has no data/)
         runt 6 node web/test/banks.cjs   # a card-bank preset against the host's golden
         runt 10 node web/test/samples.cjs   # the card's samples, and GRAIN in tune on them
         python3 web/serve.py 8799 >/dev/null 2>&1 &

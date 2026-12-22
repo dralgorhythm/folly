@@ -11,7 +11,7 @@
 namespace app {
 
 constexpr int kMaxSamples = 3072;     // the stock card has 2500
-constexpr int kMaxSampleCats = 48;    // and 19 folders, each one with no built-in namesake on top of the built-in six and ALL (past the end a folder lands in the last category; the place after that is REC's)
+constexpr int kMaxSampleCats = 64;    // the stock card's 19 folders, our packs' 19, the built-in six, ALL and REC make 46; the rest is the player's own (past the end a folder lands in the last category but one; the last place is REC's)
 constexpr int kSampleNameLen = 24;
 
 struct SampleItem {

@@ -22,6 +22,7 @@ struct TransportView {
     uint8_t playing = 0, songPlaying = 0, pat = 0, fill = 0, songIdx = 0, playRow = 0, repLeft = 0;
     int8_t nextPat = -1;
     int16_t shownStep = -1;
+    int32_t gstep = -1;     // that step counted from PLAY (ACCENT's threes fall by it)
     uint8_t stepPart = 0;   // how far that step has sounded, 0..255 of it: what glides between steps
     uint16_t bpm = 0;   // the tempo heard (app/Transport.h tempoHeard)
 };
