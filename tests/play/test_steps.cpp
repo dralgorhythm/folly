@@ -678,7 +678,30 @@ void aheadTests() {
     }
 }
 
+// Energy at Peak: a lane's response accents its hits wherever Peak came from. The roll is FILL's alone (tests/demo holds that side).
+void peakTests() {
+    const auto at = [](int rest, app::EnergyResponse resp) {
+        Run r([&](app::Project& pj) {
+            blank(pj);
+            app::Ground& g = pj.grounds[0];
+            g.rest = (uint8_t)rest;
+            g.lanes[0].len = 16;
+            g.lanes[0].energy = resp;
+            for (int i = 0; i < 16; i += 4) on(g, 0, i);
+        });
+        r.play(2);
+        return sounded(r, 0);
+    };
+    const std::vector<Sounded> ground = at(app::EN_GROUND, app::ER_BOTH), peak = at(app::EN_PEAK, app::ER_BOTH), off = at(app::EN_PEAK, app::ER_OFF);
+    CHECK(ground.size() == 8 && peak.size() == 8 && off.size() == 8, "resting at Peak adds no roll: %zu hits, %zu at Ground", peak.size(), ground.size());
+    for (size_t i = 0; i < peak.size() && i < ground.size() && i < off.size(); ++i) {
+        CHECK(peak[i].vel == std::min(127, ground[i].vel * 5 / 4) && peak[i].vel > ground[i].vel, "hit %zu at Peak plays at %d, %d at Ground", i, peak[i].vel, ground[i].vel);
+        CHECK(off[i].vel == ground[i].vel, "a lane that doesn't answer stays as it is: %d, %d", off[i].vel, ground[i].vel);
+    }
+}
+
 int main() {
+    peakTests();
     conditionTests();
     gateTests();
     keyTests();
