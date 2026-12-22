@@ -50,7 +50,7 @@ class KnobHand {
         carded_ = tp_.cards.moved;
         const uint8_t* p = reinterpret_cast<const uint8_t*>(&pj_);
         size_t k = 0;
-        tempRanges(ground_, [&](size_t off, size_t len, int, bool) { memcpy(was_ + k, p + off, len); k += len; }, [](size_t, size_t) {}, samplers_);
+        tempScope(ground_, samplers_, [&](size_t off, size_t len, int, bool) { memcpy(was_ + k, p + off, len); k += len; });
     }
     // `temp`: a held TEMP took the turn (its values go home by themselves). `rec`: the take keeps it.
     DBOY_COLD What after(bool temp, bool rec) {
@@ -68,12 +68,12 @@ class KnobHand {
             if (p[rest] != rest_) one(rest, 1, rest_);
             else if (Temp::guardHash(pj_, ground_, samplers_) == guard_) {   // (a setup turn, such as a MODEL, stays, and what follows from it too)
                 size_t k = 0;
-                tempRanges(ground_, [&](size_t off, size_t len, int wide, bool) {
+                tempScope(ground_, samplers_, [&](size_t off, size_t len, int wide, bool) {
                     if (memcmp(was_ + k, p + off, len) != 0)
                         for (size_t b = 0; b < len; b += (size_t)wide)
                             if (memcmp(was_ + k + b, p + off + b, (size_t)wide) != 0) one(off + b, wide, valueAt(was_ + k + b, wide));
                     k += len;
-                }, [](size_t, size_t) {}, samplers_);
+                });
             }
         }
         tempKept_ = tempKept_ || (temp && rec);

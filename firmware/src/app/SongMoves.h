@@ -9,8 +9,6 @@
 #include <stdint.h>
 #include <string.h>
 
-#include <algorithm>
-
 #include "app/Cards.h"   // kKnobMischief
 #include "app/FxParams.h"
 #include "app/Model.h"
@@ -122,7 +120,7 @@ DBOY_COLD inline KnobRange knobRange(const SongKnob& k, ParamsOf paramsOf) {
 }
 
 // ---- the list (Project::moves), in moveKey order. Edits: the main loop, audio held.
-inline int moveFirst(const MoveList& l, uint64_t key) {   // the first at or after `key`
+__attribute__((noinline)) inline int moveFirst(const MoveList& l, uint64_t key) {   // the first at or after `key`
     int lo = 0, hi = l.n;
     while (lo < hi) {
         const int mid = (lo + hi) / 2;
@@ -147,6 +145,23 @@ inline bool moveSet(MoveList& l, const SongMove& m) {
     l.v[at] = m;
     ++l.n;
     return true;
+}
+// By key, and of two on one step the lower value first (which comes later in a damaged file must not decide).
+DBOY_COLD inline void movesSort(SongMove* v, int n) {
+    int gap = 1;
+    while (gap < n) gap = gap * 3 + 1;
+    for (; gap; gap /= 3)
+        for (int i = gap; i < n; ++i) {
+            const SongMove m = v[i];
+            const uint64_t key = moveKey(m);
+            int j = i;
+            for (; j >= gap; j -= gap) {
+                const uint64_t k = moveKey(v[j - gap]);
+                if (k < key || (k == key && v[j - gap].value <= m.value)) break;
+                v[j] = v[j - gap];
+            }
+            v[j] = m;
+        }
 }
 constexpr uint64_t slotKey(int slot) { return (uint64_t)slot << 56; }
 inline int movesFrom(const MoveList& l, int slot) { return moveFirst(l, slotKey(slot)); }   // where slot `slot`'s begin
@@ -174,10 +189,8 @@ DBOY_COLD inline void sanitizeMoves(Project& pj, ParamsOf paramsOf) {
         if (k && moveKey(l.v[k - 1]) >= moveKey(m)) sorted = false;
         l.v[k++] = m;
     }
-    if (!sorted) {   // (a damaged file only.) A heap sort keeps no order between equals: the place in the file would decide, so the value does
-        const auto less = [](const SongMove& a, const SongMove& b) { return moveKey(a) != moveKey(b) ? moveKey(a) < moveKey(b) : a.value < b.value; };
-        std::make_heap(l.v, l.v + k, less);
-        std::sort_heap(l.v, l.v + k, less);
+    if (!sorted) {   // (a damaged file only)
+        movesSort(l.v, k);
         int n = 0;
         for (int i = 0; i < k; ++i) {
             if (n && moveKey(l.v[n - 1]) == moveKey(l.v[i])) --n;
@@ -239,7 +252,7 @@ class MoveTake {
     // Into `l`, a copy of the song's list (the caller puts it back with the audio held: one copy, however long the take), and the take is empty again.
     // Returns how many had no room.
     DBOY_COLD int write(const Project& pj, MoveList& l, ParamsOf paramsOf) {
-        std::sort(s_, s_ + n_, [](const SongMove& a, const SongMove& b) { return moveKey(a) < moveKey(b); });
+        movesSort(s_, n_);
         int lost = lost_;
         runs_ = 0;
         for (int i = 0; i < n_;) {
