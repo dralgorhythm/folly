@@ -193,7 +193,9 @@ int Harmony::stepNotes(int li, const LaneHead& lh, Follow f, int stepNote, int c
     const int n = kChords[ct].count;
     if (n < kTriad) return chordNotes(root, ct, inv, spread, out);   // a single note, a fifth, an octave
     int iv[kMaxChordNotes];
-    return voiceChord(root, iv, diatonicChord(pj_.scale, notch, n, iv), inv, spread, out);
+    diatonicChord(pj_.scale, notch, n, iv);
+    if (n == kNinth && !pj_.grounds[c.ground].flatNinths) easeNinth(iv);
+    return voiceChord(root, iv, n, inv, spread, out);
 }
 
 int Harmony::rootAmong(const LaneHead& lh, Follow f, bool sampler, int stepNote, core::Tick at, const int* notes, int n) {
