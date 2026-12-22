@@ -10,6 +10,7 @@
 #include <atomic>
 
 #include "app/ChordSound.h"
+#include "app/LoopHeld.h"
 #include "app/MidiMap.h"
 #include "app/PresetSound.h"
 #include "core/Cold.h"
@@ -515,7 +516,7 @@ void Instrument::midiNoteOn(int ch, int note, int vel) {
             const int k = ((pitch % sm->count) + sm->count) % sm->count;
             if ((sm->s[k].flags & SLICE_MUTED) || !applySlice(hit, smp, *sm, k, false, bpm(), r.lane)) return;
         } else {
-            applyLoopFit(hit, *pj_, (int)(hit.smp - lib_->items));
+            loopHit(r.lane, smp, hit);
         }
         driftHit(part, hit, (core::Tick)smpLive_++);
         const int32_t sh = sampler_[part].start(hit, cap_[part], 0);
@@ -935,6 +936,23 @@ void Instrument::driftHit(int part, SampleHit& h, core::Tick t) {
     if (by > 0.0) h.start += by;
 }
 
+// A loop at rest plays as its knobs say, with a hard join if XFADE is OFF. While they move, or something but the player's own project holds them,
+// nobody has listened to the join, so it gets a short one (joinLoop); so does every hit until a second after the last change.
+__attribute__((noinline)) void Instrument::loopHit(int lane, const snd::Pages* smp, SampleHit& h) {
+    if (h.mode != 2) return;
+    LoopSeen& was = loopSeen_[lane];
+    const int16_t now[] = {snd::smp(smp, PG_SMP, 0), snd::smp(smp, PG_SMP, 1), snd::smp(smp, PG_SMP, 2), snd::smp(smp, PG_LOOP, LP_XFADE), snd::smp(smp, PG_LOOP, LP_SFINE), snd::smp(smp, PG_LOOP, LP_EFINE)};
+    static_assert(sizeof now == sizeof was.knob, "one of each");
+    if (memcmp(was.knob, now, sizeof now)) {
+        if (was.any && was.knob[0] == now[0]) was.moved = clock_ + (uint64_t)(uint32_t)sr_;   // (another sample is another loop, not a turn)
+        else was.moved = 0;
+        was.any = true;
+        memcpy(was.knob, now, sizeof now);
+    }
+    if (applyLoopFit(h, *pj_, (int)(h.smp - lib_->items))) return;
+    if (clock_ < was.moved || loopHeld(*pj_, *tp_, lane, true)) joinLoop(h, sr_);
+}
+
 int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     app::Lock locks[app::kLocksPerStep];   // (the start names its locks by handle: let go of them first, whatever happens to the note)
     const int nLocks = reserved_.take(ns.ahead, locks);
@@ -963,7 +981,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
             const SliceMap* sm = findSlices(*pj_, (int)(hit.smp - lib_->items));
             played = sm && applySlice(hit, ln, *sm, ns.slice, ns.sliceRev != 0, bpm(), ns.lane);
         } else if (played) {
-            applyLoopFit(hit, *pj_, (int)(hit.smp - lib_->items));
+            loopHit(ns.lane, ln, hit);
         }
         if (played) {
             recolour();   // (a DRIFT locked on this step is in the patch before the dice are read)

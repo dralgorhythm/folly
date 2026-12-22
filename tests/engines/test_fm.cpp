@@ -84,10 +84,10 @@ static void testDescriptor() {
 }
 
 static void testPreset(const Bound& b, bool update) {
-    const fm::Preset* pr = fm::findPreset(b.name);
+    const int16_t* pr = presetValues(fm::kDesc, b.name);
     CHECK(pr != nullptr);
     if (!pr) return;
-    const int16_t* v = pr->v;
+    const int16_t* v = pr;
     const std::vector<float> x = enginehost::hitOnce(fm::kDesc, v, ms(3000));
     const double tail = tailOf(v);
     int at = 0;
@@ -134,7 +134,7 @@ static void testPreset(const Bound& b, bool update) {
 // No oversampling: the index is held under the band. A high note with the index at full scale stays one clean partial (no fold-back).
 static void testBandLimit() {
     int16_t v[fm::kParams];
-    std::memcpy(v, fm::findPreset("BELL")->v, sizeof v);
+    std::memcpy(v, presetValues(fm::kDesc, "BELL"), sizeof v);
     v[fm::INDEX] = 1000; v[fm::IDX_DECAY] = 8000; v[fm::FEEDBACK] = 1000; v[fm::TUNE] = 1200;   // MIDI 120, 8.4 kHz
     v[fm::RATIO] = 4;                                                                         // modulator 16.7 kHz
     const std::vector<float> x = enginehost::hitOnce(fm::kDesc, v, ms(300));
@@ -155,7 +155,7 @@ static void testBandLimit() {
 
 // The listen points move what they name; nothing breaks at the ends of their ranges or while they move.
 static void testListens() {
-    const int16_t* b = fm::findPreset("BELL")->v;
+    const int16_t* b = presetValues(fm::kDesc, "BELL");
     const double c0 = centroid(enginehost::hitOnce(fm::kDesc, b, ms(200)), ms(100));
     enginehost::Lane hot(fm::kDesc, b);   // INDEX up: brighter
     hot.mod.listen[0] = 0.5f;
@@ -178,7 +178,7 @@ static void testListens() {
             CHECK(allClean(enginehost::play(L, {{0, 127, 60}}, ms(500))));
         }
     {   // INDEX and FEEDBACK moving (Smooth) stay clean and step-free
-        enginehost::Lane L(fm::kDesc, fm::findPreset("BASS")->v);
+        enginehost::Lane L(fm::kDesc, presetValues(fm::kDesc, "BASS"));
         L.strike(127);
         std::vector<float> out((size_t)(ms(400) / enginehost::kSeg * enginehost::kSeg), 0.0f);
         for (int i = 0; i < (int)out.size(); i += enginehost::kSeg) {
@@ -196,7 +196,7 @@ static void testListens() {
 // detune (design L22) moves the pitch by its cents.
 static void testGateAndDetune() {
     int16_t v[fm::kParams];
-    std::memcpy(v, fm::findPreset("PLUCK")->v, sizeof v);
+    std::memcpy(v, presetValues(fm::kDesc, "PLUCK"), sizeof v);
     v[fm::SUSTAIN] = 500; v[fm::RELEASE] = 200;
     enginehost::Lane L(fm::kDesc, v);
     strikeEv(L, 127, 60, 96);
@@ -217,7 +217,7 @@ static void testGateAndDetune() {
     strikeEv(one, 127, 60, 0);
     std::vector<float> os((size_t)ms(1500), 0.0f);
     CHECK(one.render(os.data(), (int)os.size()) == 0);
-    const int16_t* b = fm::findPreset("BELL")->v;
+    const int16_t* b = presetValues(fm::kDesc, "BELL");
     enginehost::Lane up(fm::kDesc, b), down(fm::kDesc, b);
     strikeEv(up, 127, 60, 0, 50);
     std::vector<float> ux((size_t)ms(500), 0.0f);
@@ -234,7 +234,7 @@ static void testCostAndShed() {
         const bool chord = fm::kPresets[p].v[fm::CHORD] != fm::kOff;   // design ceiling 1.3 u a voice; a 4-note chord in one voice under 2
         CHECK_IN(fm::kDesc.cost(L.patch), 0.3, chord ? 2.0 : 1.3, "preset cost() units");
     }
-    const int16_t* c = fm::findPreset("CHORD")->v;
+    const int16_t* c = presetValues(fm::kDesc, "CHORD");
     enginehost::Lane k(fm::kDesc, c);
     const float before = fm::kDesc.cost(k.patch);
     fm::kDesc.shed(k.patch, 1);
@@ -249,7 +249,7 @@ static void testCostAndShed() {
         for (double f : pk) found = found || std::fabs(cents(f, tunedHz(c) * std::pow(2.0, semis[i] / 12.0))) <= 50;
         CHECK(found);
     }
-    enginehost::Lane one(fm::kDesc, fm::findPreset("BELL")->v);
+    enginehost::Lane one(fm::kDesc, presetValues(fm::kDesc, "BELL"));
     const float single = fm::kDesc.cost(one.patch);
     fm::kDesc.shed(one.patch, 1);
     CHECK(fm::kDesc.cost(one.patch) == single);
