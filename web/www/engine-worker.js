@@ -1,6 +1,7 @@
 // The instrument in a Web Worker: runs the WebAssembly module, keeps a ring buffer (shared with the audio worklet) filled ahead of the sound card,
 // fetches the preset library and the wavetable banks it needs, and answers the page's messages.
-importScripts(self.location.search.includes("hr=1") ? "drumboy_hr.js" : "drumboy.js");   // ?hr=1: the effects at half the sample rate
+const MODULE = self.location.search.includes("hr=1") ? "drumboy_hr" : "drumboy";   // ?hr=1: the effects at half the sample rate
+importScripts(MODULE + ".js");
 importScripts("web-state.js");   // STATE: how many values wb_state gives (made from web/src/WebState.def)
 
 const BLOCK = 128, AHEAD = 1536;   // frames per render call; how far ahead of the sound card the ring is kept
@@ -67,8 +68,18 @@ function cstr(s) {
   return p;
 }
 
-async function loadLibrary() {
-  const buf = new Uint8Array(await (await fetch("data/prs.bin")).arrayBuffer());
+// The module, compiled as it comes, and how much has come, so the page can say so: on a slow line this is most of the wait. `total` is 0 when the server
+// packs the file (it says only the packed size).
+async function fetchModule(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + ": " + r.status);
+  const total = r.headers.get("content-encoding") ? 0 : +r.headers.get("content-length") || 0;
+  let got = 0;
+  const counted = r.body.pipeThrough(new TransformStream({ transform(part, out) { got += part.length; postMessage({ ev: "loading", got, total }); out.enqueue(part); } }));
+  return WebAssembly.compileStreaming(new Response(counted, { headers: { "content-type": "application/wasm" } }));
+}
+
+function loadLibrary(buf) {
   let o = 0;
   while (o < buf.length) {
     const nl = buf[o++];
@@ -125,7 +136,10 @@ onmessage = async (e) => {
   try {
     switch (m.cmd) {
       case "init": {
-        M = await createDrumboy();
+        const library = fetchBytes("data/prs.bin");   // (asked for with the module, not after it)
+        library.catch(() => {});                      // (loadLibrary says what went wrong)
+        const code = await fetchModule(MODULE + ".wasm");
+        M = await createDrumboy({ instantiateWasm(imports, done) { WebAssembly.instantiate(code, imports).then((i) => done(i, code)); return {}; } });
         M._wb_init();
         cap = m.cap;
         hdr = new Int32Array(m.sab, 0, 4);
@@ -133,7 +147,7 @@ onmessage = async (e) => {
         ringR = new Float32Array(m.sab, 16 + cap * 4, cap);
         pL = M._malloc(BLOCK * 4); pR = M._malloc(BLOCK * 4);
         loadBankIndex().catch(noBank);   // (not waited for: the page opens without it)
-        const list = await loadLibrary();
+        const list = loadLibrary(await library);
         postMessage({ ev: "ready", list });
         pump();
         break;

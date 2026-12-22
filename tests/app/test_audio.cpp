@@ -1612,6 +1612,39 @@ static void testFxInstrument(SampleLib* lib) {
         r.run(900);
         ok(r.inst->activeVoices(0) >= 1 && r.inst->activeVoices(0) < 5, "under load a held chord gives up voices: " + std::to_string(r.inst->activeVoices(0)) + " left at level " + std::to_string(r.inst->degradeLevel()));
     }
+    {   // a chord that lands on a nearly full block starts over the next few, every note of it; with room it starts at once
+        static float load;
+        for (const bool full : {false, true}) {
+            InstRig r(lib);
+            load = 0.3f;
+            r.inst->setLoadSource([]() { return load; });
+            Sound& s = r.pj->sounds[0];
+            makeSound(s, core::unit::Prism, engines::paramsOf);
+            s.voices = 5;
+            s.params[engines::prism::SUSTAIN] = 1000;
+            r.run(10);
+            load = full ? 0.84f : 0.3f;   // (under the governor's line: nothing is given up)
+            r.inst->beginBlock();
+            int32_t h[5];
+            for (int k = 0; k < 5; ++k) {
+                NoteStart ns{};
+                ns.pitch = (int8_t)(48 + 3 * k);
+                ns.vel01 = 0.8f;
+                h[k] = r.inst->noteOn(ns, 0);
+            }
+            float l[32], q[32];
+            r.inst->render(l, q, 32);
+            const int first = r.inst->activeVoices(0);
+            r.run(5);
+            const int all = r.inst->activeVoices(0);
+            ok(full ? first >= 1 && first < 5 : first == 5, std::string(full ? "a full" : "an easy") + " block starts " + std::to_string(first) + " of a chord's five notes");
+            ok(all == 5 && r.inst->degradeLevel() == 0, "and five blocks later all sound: " + std::to_string(all));
+            for (int k = 0; k < 5; ++k) r.inst->noteOff(0, h[k], 0);
+            load = 0.3f;
+            r.run(4000);
+            ok(r.inst->activeVoices(0) == 0, "each ends at its own note-off: " + std::to_string(r.inst->activeVoices(0)));
+        }
+    }
     {   // a note the governor lets go stops costing at once, however long its release: it does not climb on for nothing while a tail rings
         InstRig r(lib);
         static const audio::Instrument* inst;

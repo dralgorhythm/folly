@@ -216,7 +216,14 @@ void sessionEarly() {
 
 const char* sessionId() { return gTable->id; }
 bool sessionActive() { return kBoardSessions && gActive; }
-bool writeDiag(const char* text, size_t n) { return sessionActive() ? card.append("NEMDIAG.TXT", text, n) : card.rewriteIfPresent("NEMDIAG.TXT", text, n); }
+static bool gDiagKeeps = false;
+void diagKeeps() { gDiagKeeps = true; }
+bool writeDiag(const char* text, size_t n) {
+    constexpr const char* kFile = "NEMDIAG.TXT";
+    char first[2];
+    if (sessionActive() || (gDiagKeeps && card.readIfPresent(kFile, first, sizeof(first)))) return card.append(kFile, text, n);
+    return card.rewriteIfPresent(kFile, text, n);
+}
 bool sessionAgain() { return gAgain; }
 bool sessionPoweredOn() { return gPoweredOn; }
 bool sessionAwaitingPower() { return gAwaitPower; }
