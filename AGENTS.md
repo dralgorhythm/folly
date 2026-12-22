@@ -15,8 +15,9 @@ This file holds what the code can't tell you. Load a skill or a `docs/` file whe
 4. **Audio never drops.** Before writing code the audio interrupt runs (engines, worlds, effects, sequencer, sampler, mixer), read the audio-path
    rules in `embedded-perf`. A performance change with no number does not merge.
 5. **Every stored byte has an owner and a budget** (`docs/LEDGER.md`). Size a buffer from its measured peak, with a test that holds the peak.
-   Run `tools/arm_check.py --seed` before pushing firmware code: CI's compiler and counts on your machine.
-6. **Nothing goes to `main` but a squash merge by `tools/merge_pr.py N`.** Merge main in, never rebase, and only on a conflict or a contract
+6. **Before a push: `tools/check_all.sh --quick`**, and `tools/arm_check.py --seed` for firmware code (CI's compiler and counts on your machine).
+   Work isn't done until they pass; a push to learn a number costs a full CI run.
+7. **Nothing goes to `main` but a squash merge by `tools/merge_pr.py N`.** Merge main in, never rebase, and only on a conflict or a contract
    change. Subscribe only to PRs you opened: a PR's events go to one session, and taking another's has stalled three.
 
 ## Merging: the go is given
@@ -31,9 +32,9 @@ branches, tests, staging and merges, and on how a release is audited (`docs/AUDI
 ## How we build
 
 - **A new kind of thing is a registry row and a file**, never a `switch` or a count: ids are append-only (`core/Id.h`, `core/ParamId.h`), files
-  store ids and not positions, capacities live in `core/Capacity.h`. A shared resource is slots with defaults.
+  store ids and not positions, capacities live in `core/Capacity.h` (or `core/capacity/`, when few files use one). A shared resource is slots with defaults.
 - **Contracts are headers** under `firmware/src/`: C1 `core/Tick.h`, `core/NoteEvent.h`; C2 `worlds/World.h`; C3 `engines/Engine.h`,
-  `core/ParamDef.h`; C4 `views/View.h` (draft); C5 `fx/FxModels.h`. The architecture reviewer sees a change to one, or to this file or a skill.
+  `core/ParamDef.h`; C4 `views/View.h` (draft); C5 `fx/FxModels.h`. The architecture reviewer (thread "Specify architecture contracts for launch") sees a change to one, or to this file or a skill.
 - **The screen is the instrument.** The first face of a page draws its state as shapes that move with the sound, not a text list or a blank
   field. A control shows the name players use, and says why when it does nothing. Docs name a knob by its label, never by a number.
 - **A feature ships with the presets, kit or Starter that shows it** (`docs/PRESET_STRATEGY.md`).
