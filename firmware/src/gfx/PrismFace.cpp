@@ -302,14 +302,7 @@ void ridge(Canvas& cv, const int16_t* v, float oct, int gap, uint32_t c) {   // 
     const float fc = cutHz(oct);
     for (int x = gap / 2; x < kWidth; x += gap) cv.fill(x, dbY(one(v, 20.0f * powf(1000.0f, (float)x / (float)kWidth), fc)), kPx, kPx, c);
 }
-void hutSmoke(Canvas& cv, const int16_t* v) {   // ahead of the curves: a round works in the columns they are kept in
-    constexpr int kPuffs = 7;
-    for (int i = 0; i < kPuffs; ++i) {
-        const int size = (v[px::DRIVE] / 8 + i) / kPuffs;   // each click grows one of them
-        if (size > 0) scenes::round(cv, 861 + i * 6 - (i & 1) * 9, 336 - i * 21, 2.0f + (float)size, 2.0f + 0.8f * (float)size, 0x70808e);
-    }
-}
-void bayFace(Canvas& cv, const int16_t* v, float base, bool playing, float struck) {
+void bayFace(Canvas& cv, const int16_t* v, float base, bool playing) {
     constexpr int kIce = 402;
     constexpr uint32_t kSteel = 0x8ab0c4, kLamp = 0xf0c070;
     const float open = 7.0f * u01(v[px::FENV]);
@@ -330,7 +323,6 @@ void bayFace(Canvas& cv, const int16_t* v, float base, bool playing, float struc
     const int sway = iround(9.0f * sinf(4.0f * scenes::turns(ms))), dip = iround(5.0f * cosf(4.0f * scenes::turns(ms)));
     cv.fill(x - 1, kIce - tall, kPx, tall, kSteel);
     cv.fill(sway < 0 ? x + sway : x, kIce - tall, (sway < 0 ? -sway : sway) + 1, kPx, kSteel);
-    if (const int r = iround(18.0f * struck); r > 0) cv.fill(x + sway - 6 - r, kIce - tall + 10 + dip - r, 12 + 2 * r, 12 + 2 * r, mix(kLamp, kNight, 120), 255, 6 + r);   // each hit flares it
     cv.fill(x + sway - 6, kIce - tall + 9 + dip, 12, 15, kLamp);
     cv.fill(x + sway - 3, kIce - tall + 12 + dip, 6, 9, kHot);
     const float flag = 0.055f * (float)v[px::FENV];   // px: which way ENV throws it and how far, past 20 kHz too
@@ -339,6 +331,11 @@ void bayFace(Canvas& cv, const int16_t* v, float base, bool playing, float struc
         cv.fill(flag < 0.0f ? x - len : x, kIce - tall - 12 + k * kPx, len, kPx, 0xd8683c);
     }
     cv.fill(x - 1, kIce - tall - 12, kPx, 12, kSteel);
+    constexpr int kPuffs = 7;
+    for (int i = 0; i < kPuffs; ++i) {
+        const int size = (v[px::DRIVE] / 8 + i) / kPuffs;   // each click grows one of them
+        if (size > 0) scenes::round(cv, 861 + i * 6 - (i & 1) * 9, 336 - i * 21, 2.0f + (float)size, 2.0f + 0.8f * (float)size, 0x70808e);
+    }
 }
 // Filter 2's own two: the dotted curve is where a hit throws it (ENV), and the posts are where five notes, an octave apart, have it, middle C the
 // tallest (KEY TRACK).
@@ -362,7 +359,6 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
     const bool on2 = v[px::F2_TYPE] > 0;
     const float fc2 = stepped(oct1 + (float)v[px::F2_CUT] / 120.0f + 7.0f * u01(v[px::F2_ENV]) * env);
     const bool par = v[px::F2_ROUTE] > 0;
-    if (!second) hutSmoke(cv, v);
     int16_t *const ys = gColumns.a, *const y1 = gColumns.b;
     for (int i = 0; i < kCols; ++i) {
         const float f = 20.0f * powf(1000.0f, (float)i / (float)kCols);
@@ -402,7 +398,7 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
             if (lit > 0) cv.fill(x, kBase - lit, kStep, lit, mix(in.acc, kNight, 150));
         }
     }
-    if (!second) bayFace(cv, v, base, in.playing, in.playing ? scenes::struckFor((float)in.ageMs) : 0.0f);
+    if (!second) bayFace(cv, v, base, in.playing);
     else if (on2) secondMarks(cv, v, base + (float)v[px::F2_CUT] / 120.0f, in.playing);
     if (on2 || second) cv.curve(0, y1, kWidth, 2, second && on2 ? kTwo : kOff);
     cv.curve(0, ys, kWidth, 4, in.acc);

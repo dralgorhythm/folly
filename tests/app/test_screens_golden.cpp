@@ -188,6 +188,34 @@ static void everyKnobIsDrawn() {
     }
 }
 
+// An outline is the same on its left and right and on its top and bottom, whichever columns are sent.
+static void outlinesAreWhole() {
+    static uint8_t arena[4096];
+    constexpr int kRows = 60;
+    static uint16_t whole[gfx::kWidth * kRows], part[gfx::kWidth * kRows];
+    struct Box { int w, h, width, radius; };
+    for (const Box& b : {Box{155, 49, 1, 14}, Box{84, 38, 1, 19}, Box{60, 40, 2, 0}, Box{61, 41, 3, 2}}) {
+        const int x = 100, y = 5;
+        const std::string name = "an outline " + std::to_string(b.w) + "x" + std::to_string(b.h) + ", corner " + std::to_string(b.radius);
+        gfx::Canvas cv(arena, sizeof(arena));
+        cv.begin(0);
+        cv.stroke(x, y, b.w, b.h, b.width, 0xffffff, false, 255, b.radius);
+        cv.raster(whole, 0, kRows);
+        const auto at = [&](int px, int py) { return whole[(y + py) * gfx::kWidth + x + px]; };
+        bool mirrored = true;
+        for (int py = 0; py < b.h; ++py)
+            for (int px = 0; px < b.w; ++px) mirrored = mirrored && at(px, py) == at(b.w - 1 - px, py) && at(px, py) == at(px, b.h - 1 - py);
+        ok(mirrored, name + ": both sides and both ends are the same");
+        bool same = true;
+        for (int from = x - 1; from < x + b.w; from += 7) {   // count-ok: any narrow range of columns
+            cv.raster(part, 0, kRows, from, from + 7);
+            for (int py = 0; py < kRows; ++py)
+                for (int px = from; px < from + 7; ++px) same = same && part[py * gfx::kWidth + px] == whole[py * gfx::kWidth + px];
+        }
+        ok(same, name + ": a few columns of it are drawn as they are in the whole");
+    }
+}
+
 int main() {
     const std::string dir = DBOY_GOLDEN_DIR;
     const bool update = getenv("DBOY_UPDATE_GOLDEN") && *getenv("DBOY_UPDATE_GOLDEN") && *getenv("DBOY_UPDATE_GOLDEN") != '0';
@@ -195,6 +223,7 @@ int main() {
 
     for (const char* s : {"world_fireflies", "world_sandpile", "world_ringing", "world_loom", "world_constellation", "world_tombola", "world_traffic", "world_empty"}) viewIsPureDraw(s);
     everyKnobIsDrawn();
+    outlinesAreWhole();
 
     const std::map<std::string, uint64_t> want = readHashes(dir);
     std::map<std::string, uint64_t> have;

@@ -335,8 +335,8 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
     else
         for (int r = 0; r < rows; ++r)
             for (int x = x0; x < x1; ++x) strip[r * kWidth + x] = bg_;
-    // the column range is one more clip, under every clip the list sets (kx0: the list's own left edge, where a stroke's row walk starts)
-    int cx0 = x0, cy0 = 0, cx1 = x1, cy1 = kHeight, kx0 = 0;
+    // the column range is one more clip, under every clip the list sets
+    int cx0 = x0, cy0 = 0, cx1 = x1, cy1 = kHeight;
     size_t pos = 0;
     while (pos < len_) {
         const Cmd& c = *reinterpret_cast<const Cmd*>(arena_ + pos);
@@ -344,8 +344,7 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
         pos += c.size;
         if (c.op == Op::Nop) continue;
         if (c.op == Op::Clip) {
-            kx0 = imax(0, c.x);
-            cx0 = imax(x0, kx0); cy0 = imax(0, c.y); cx1 = imin(x1, c.x + c.w); cy1 = imin(kHeight, c.y + c.h);
+            cx0 = imax(x0, c.x); cy0 = imax(0, c.y); cx1 = imin(x1, c.x + c.w); cy1 = imin(kHeight, c.y + c.h);
             continue;
         }
         const int extra = c.op == Op::Text ? 4 : 0;   // glyph ink may reach a little past the line box
@@ -380,13 +379,12 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                 const int dash = wd * 3;
                 // dashed: each side gets an odd number of segments, so every corner sits on a dash (as Chrome draws it)
                 const int segX = imax(1, c.w / dash) | 1, segY = imax(1, c.h / dash) | 1;
-                // Each row is walked from the list's own clip edge, whatever the column range: the jump over the inside skips the pixels up to
-                // the right side, the corner's among them, and a walk started elsewhere would skip others.
-                const int xa = imax(kx0, c.x), xb = imin(cx1, c.x + c.w);
+                const int xa = imax(cx0, c.x), xb = imin(cx1, c.x + c.w);
                 const int innerR = r > wd ? r - wd : 0;
                 for (int y = ya; y < yb; ++y) {
                     const int ry = y - c.y;
                     const bool band = ry < wd || ry >= c.h - wd;
+                    const int right = c.x + c.w - (ry < r || ry >= c.h - r ? imax(r, wd) : wd);   // where this row's right side starts, its corner included
                     uint16_t* row = strip + (y - y0) * kWidth;
                     for (int x = xa; x < xb; ++x) {
                         const int rx = x - c.x;
@@ -394,13 +392,12 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                         int cov = 256;
                         const bool nearCorner = r && (ry < r || ry >= c.h - r) && (rx < r || rx >= c.w - r);
                         if (nearCorner) {
-                            if (x < cx0) continue;
                             cov = roundCover(rx, ry, c.w, c.h, r) - roundCover(rx - wd, ry - wd, c.w - 2 * wd, c.h - 2 * wd, innerR);
                         } else if (!band && !side) {
-                            x = imax(x, c.x + c.w - wd - 1);   // jump over the inside
+                            x = imax(x, right - 1);   // jump over the inside
                             continue;
                         }
-                        if (x < cx0 || cov <= 0) continue;
+                        if (cov <= 0) continue;
                         if (c.flag) {
                             const bool on = band ? ((rx * segX / c.w) & 1) == 0 : ((ry * segY / c.h) & 1) == 0;
                             if (!on) continue;
