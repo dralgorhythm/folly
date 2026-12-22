@@ -137,7 +137,8 @@ bool TableMode::key(Key k) {
             CardDef own;
             const CardDef* d = cardOf(pj, id, own);
             if (!d) {   // an empty slot: CLEAR again on the minted card it just took out throws that away
-                if (out && throwAway(out)) out_ = mintedById(pj, out) ? out : kNoMinted;   // (still down: it waits for its lift)
+                if (!out) { p_.say(Toast::NothingToClear); return true; }
+                if (throwAway(out)) out_ = mintedById(pj, out) ? out : kNoMinted;   // (still down: it waits for its lift)
                 return true;
             }
             Str<24> name(d->name);   // count-ok: a card's name, kept past the change (a minted one's lives in the project)

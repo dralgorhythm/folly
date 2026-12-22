@@ -5,12 +5,13 @@
 
 #include "app/Fmt.h"
 #include "app/PanelState.h"
+#include "app/modes/Views.h"
 
 // The key map (WB02 #343, design section 17, T48): what every key does, as data. The device's toasts say only what happened (four words of
 // state); how to do something lives on one page generated from this table and the panel map (app/modes/Views.h): docs/KEYMAP.md and the
 // printable docs/keymap.html, written by tests/build/keymap_test and diffed by ctest keymap, so the page cannot go stale against the table.
 // A key that opens a page is in kViews; everything else a key does is a row here (a press row replaces its "opens" line). A new key behaviour is a new row, in the same PR.
-// Header only: nothing in the firmware reads it yet, so it costs the binary nothing.
+// The panel map on screen (SHIFT held) reads its SHIFT rows, and ctest key_answers presses every key on every page to hold the table to what they do.
 namespace app::keymap {
 
 // What is printed on a key: `print` as the screen draws it (a letter, or the symbol's glyph), `panel` its name in web/www/panel.js, whose drawings were
@@ -49,7 +50,7 @@ constexpr bool leftBlock(Key k) { return k <= Key::StepK || k == Key::Spare; }  
 constexpr Key kLaneKeys = Key::Count;   // a row for the ten lane keys (they are layer keys, not a Key)
 
 enum class How : uint8_t { Tap, Shift, Hold, Twice, WithRec, WithTemp };   // a press; SHIFT + it; held; pressed twice; with REC held; with TEMP held
-enum class Where : uint8_t { Any, Home, Step, Lists, Fx, Harmony, Projects, Sounds, Sounding, Shaping, Mix, World, Deck, Table };   // on every page; on HOME; on STEP; on a page with a list; on FX; on INFO's HARMONY; on PROJECTS; on SOUNDS; on the pages that shape a sound or hear it; on EXCITE, BODY and COLOUR; on MIX; on WORLD; on DECK (the song); on DECK's TABLE face
+enum class Where : uint8_t { Any, Home, Step, Lists, Fx, Harmony, Projects, Sounds, Sounding, Shaping, Mix, World, Deck, Table, Source };   // on every page; on HOME; on STEP; on a page with a list; on FX; on INFO's HARMONY; on PROJECTS; on SOUNDS; on the pages that shape a sound or hear it; on EXCITE, BODY and COLOUR; on MIX; on WORLD; on DECK (the song); on DECK's TABLE face; on SOURCE
 
 struct Gesture {
     Key key;
@@ -88,6 +89,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Ok, How::Shift, Where::Shaping, "save the lane's sound as a preset", true, "SAVE"},
     {Key::Ok, How::Tap, Where::Step, "the step under the cursor on or off", true},
     {Key::Ok, How::Tap, Where::Harmony, "BORROW the slot's chord from the parallel scale, or put it back in key", true},
+    {Key::Ok, How::Tap, Where::Source, "a phrase from a MIDI file with chords: they become the Ground's chords (any other: as anywhere)", true},
     {Key::Ok, How::Tap, Where::Lists, "pick the row", true},
     {Key::Ok, How::Shift, Where::Projects, "save the song on the row (NEW or a factory song: into the first empty slot)", true, "SAVE"},
     {Key::Ok, How::Shift, Where::Sounds, "save the lane's sound as a preset; on a kit or an alternate, swap now instead of on the bar", true, "SAVE"},
@@ -168,6 +170,23 @@ inline const Gesture* shiftRow(Key k, Where here) {
     return any;
 }
 
+// The page as the rows name it
+inline Where whereAt(Place p, int face) {
+    switch (p) {
+        case Place::Home: return Where::Home;
+        case Place::World: return Where::World;
+        case Place::Step: return Where::Step;
+        case Place::Fx: return Where::Fx;
+        case Place::Info: return face == 0 ? Where::Harmony : Where::Any;
+        case Place::Mix: return Where::Mix;
+        case Place::Deck: return face == 0 ? Where::Table : Where::Deck;
+        case Place::Memory: return Where::Projects;
+        case Place::File: return Where::Sounds;
+        case Place::Excite: case Place::Body: case Place::Colour: return Where::Shaping;
+        default: return Where::Any;
+    }
+}
+
 constexpr const char* howOf(How h) {
     switch (h) {
         case How::Tap: return "press"; case How::Shift: return "SHIFT +"; case How::Hold: return "hold";
@@ -180,7 +199,7 @@ constexpr const char* whereOf(Where w) {
         case Where::Any: return "anywhere"; case Where::Home: return "HOME"; case Where::Step: return "STEP"; case Where::Lists: return "a list";
         case Where::Fx: return "FX"; case Where::Harmony: return "HARMONY"; case Where::Projects: return "PROJECTS"; case Where::Sounds: return "SOUNDS"; case Where::Sounding: return "the sound pages, LISTEN, FX, SOUNDS"; case Where::Shaping: return "EXCITE, BODY, COLOUR"; case Where::Mix: return "MIX";
         case Where::World: return "WORLD";
-        case Where::Deck: return "DECK SONG"; case Where::Table: return "DECK TABLE";
+        case Where::Deck: return "DECK SONG"; case Where::Table: return "DECK TABLE"; case Where::Source: return "SOURCE";
     }
     return "?";
 }
