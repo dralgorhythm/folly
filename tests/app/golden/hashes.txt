@@ -53,11 +53,12 @@ mark_ready 62babbd3ed98c968
 metal_body eb7b508d71ea32f4
 metal_body_play 9700467cf896a401
 metal_excite 45f2d9ff139fe8fb
-mix1 988d3ccc1ba3df90
-mix_demo 2f17f7c46d6c464b
-mix_duck a92bd842f4cdbd8a
-mix_hold 66cac69415e7c150
-mix_solo 09ef3efdba7b8149
+mix1 d2ab12d21afb0b98
+mix_demo 0fbc10cdc9aafcdb
+mix_duck 5eda86448eb4e5a2
+mix_hold eb36e9dacc52d8d1
+mix_master b381016806c04849
+mix_solo 0b5653ec658f18bd
 modal_body 4b4d3b71a3aa194a
 modal_body_play 9eb88aed9a04cd37
 modal_excite 5ef3446e48ee96a6
@@ -149,7 +150,7 @@ tracker_sampler 233a8aa8d9cb233a
 tracker_stop 5e081f65a229941b
 tracker_toast b39f405ec0138619
 wait_cards f5d85acc3df9e637
-wait_mix 133d0b985523acc2
+wait_mix d0c07c4286339b7c
 wait_mutes 182a041f17503110
 world_aftershock 4539017e44602d60
 world_choose dc299aae2edf5afa
