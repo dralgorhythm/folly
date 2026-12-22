@@ -107,7 +107,7 @@ int main() {
         }
         o << "| " << s.place << " | " << s.face << " | " << (s.engine.empty() ? "any" : s.engine) << " | " << rows[0] << " | " << rows[1] << " |\n";
     }
-    o << "\nScreens: " << screens.size() << ". Knobs that do nothing: " << nBlank << ". Pages not built yet:";
+    o << "\nPages not built yet:";   // no totals in the file: two PRs that change different rows would clash on them (the run prints them)
     int unbuilt = 0;   // (held keys not built yet are in docs/KEYMAP.md)
     for (int v = 0; v < kViewCount; ++v) if (!kViews[v].built) { o << " " << kViews[v].name; ++unbuilt; }
     o << " (" << unbuilt << ").\n";
