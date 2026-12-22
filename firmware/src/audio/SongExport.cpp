@@ -3,6 +3,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "app/KitSwap.h"
 #include "app/MidiExport.h"
 
 namespace audio {
@@ -128,6 +129,7 @@ void SongExport::startSong() {
     if (song_ == app::kRowSong) {   // the sequencer follows the row from its first slot (Sequencer::rowStart sets the Ground)
         tp_.songPlaying = 1;
         tp_.startRow = 0;
+        app::songKitStage(pj_, tp_, 0);
         tp_.nextPat = -1;
     } else {
         tp_.songPlaying = 0;
@@ -231,6 +233,7 @@ bool SongExport::step(ExportStatus& s, int blocks) {
 
     for (int b = 0; b < blocks; ++b) {
         float l[kBlock], r[kBlock];
+        app::songKitStage(pj_, tp_);
         inst_.beginBlock();
         inst_.render(l, r, kBlock);
         if (drain_) {

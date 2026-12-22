@@ -115,13 +115,17 @@ struct State {
     uint32_t rng;
 };
 
+// The pulse's width for a strike at velocity 0..1, with the hardness moved by `hardShift` (a listen, -1..1).
+inline float strikeWidth(const Patch& p, float vel, float hardShift, float sr) {
+    const float w = widthOf(lean::fclamp(p.hardness + hardShift - p.velHard * (1.0f - vel), 0.0f, 1.0f), sr);
+    return w < 1.0f ? 1.0f : w;
+}
+
 // Strike at velocity 0..1, with the hardness moved by `hardShift` (a listen, -1..1). The width is what the body weighs its modes with:
 // width() after strike().
 inline void strike(State& s, const Patch& p, float vel, float hardShift, uint8_t lane, float sr) {
-    const float h = lean::fclamp(p.hardness + hardShift - p.velHard * (1.0f - vel), 0.0f, 1.0f);
     s.t = 0.0f;
-    s.w = widthOf(h, sr);
-    if (s.w < 1.0f) s.w = 1.0f;
+    s.w = strikeWidth(p, vel, hardShift, sr);
     s.invW = 1.0f / s.w;
     s.height = 1.57079633f * s.invW;   // pi / (2 w): the half-sine's area is 1
     s.env = p.noise > 0.0f ? p.noise : 0.0f;
