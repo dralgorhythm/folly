@@ -200,6 +200,22 @@ inline int diatonicChord(int scale, int degree, int notes, int* out) {
     return n;
 }
 
+// STACK, how a Ground's chords stack those thirds: a triad, a seventh, a ninth, or the ninth with every flat ninth left in.
+enum Stack : uint8_t { STACK_TRIAD, STACK_SEVENTH, STACK_NINTH, STACK_FLAT_NINTH };
+constexpr int kStacks = 4;
+inline int stackNotes(int stack) { return kTriad + (stack < STACK_NINTH ? stack : (int)STACK_NINTH); }
+
+// The scale puts a flat ninth on a minor chord (the V and II of MINOR, the III and VII of MAJOR), a semitone against its root. A player takes the
+// eleventh there, or over a flat fifth, which the eleventh rubs too, the root again. Over a major third the flat ninth is the sound wanted, and stays.
+inline void easeNinth(int* iv) {
+    if (iv[4] == 13 && iv[1] == 3) iv[4] = iv[2] == 7 ? 17 : 12;
+}
+inline int stackedChord(int scale, int degree, int stack, int* out) {
+    const int n = diatonicChord(scale, degree, stackNotes(stack), out);
+    if (stack == STACK_NINTH) easeNinth(out);
+    return n;
+}
+
 // A chord tone counted from the root (0 root, 1 third, 2 fifth...), past the top an octave up, below 0 an octave down: what a
 // CHORD lane's stored number means. Semitones above the root.
 inline int chordTone(const int* iv, int n, int index) {

@@ -5,6 +5,7 @@
 // chords differs from the pass before.
 //   ctest --test-dir tests/build -R starters
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <algorithm>
@@ -23,6 +24,7 @@
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 #include "app/Deck.h"
+#include "app/Energy.h"
 
 namespace {
 
@@ -120,6 +122,34 @@ void keepDrums(app::Project& pj) {
     }
 }
 
+// ENERGY (W49): what a player hears at each of its four levels, counted in hits over eight bars. Each level plays more than the one under it by
+// kMoreHits at least, so a turn of the knob is heard, and at BREAK the kick has gone or thinned, so there is something to come back to.
+constexpr float kMoreHits = 1.08f;
+constexpr float kBreakKick = 0.55f;   // of the hits it has at GROUND, at most
+// Their threads are writing these (the demo set's trials, the dance pack). This list only gets shorter.
+constexpr uint16_t kOwesEnergy[] = {64, 65, 66, 67};
+
+void energyLevels(app::Project& pj, const app::StarterDef& s, const char* name) {
+    using namespace app;
+    Ground& g = pj.grounds[0];
+    int all[cap::kRanks] = {}, kick[cap::kRanks] = {};
+    uint32_t mark = 0;
+    for (int e = 0; e < cap::kRanks; ++e) {
+        g.rest = (uint8_t)e;
+        const Sink k = play(pj, s.bpm);
+        for (int l = 0; l < cap::kLanes; ++l) all[e] += k.hits[l];
+        if ((Role)pj.sounds[0].role == Role::Kick) kick[e] = k.hits[0];
+        if (e == s.rest) for (size_t i = 0; i < k.pitches.size(); ++i) mark = (mark * 31u + (uint32_t)k.pitches[i]) * 31u + (uint32_t)k.frames[i];
+        if (getenv("ENERGY_LANES")) { printf("   %d:", e); for (int l = 0; l < s.nLanes; ++l) printf(" %3d", k.hits[l]); printf("\n"); }
+    }
+    g.rest = s.rest;
+    printf("%-16s ENERGY, hits: %4d %4d %4d %4d, kick %2d %2d %2d %2d; at rest (%d) %08x\n", name, all[0], all[1], all[2], all[3], kick[0], kick[1], kick[2], kick[3], s.rest, (unsigned)mark);
+    if (std::find(std::begin(kOwesEnergy), std::end(kOwesEnergy), s.card) != std::end(kOwesEnergy)) return;
+    for (int e = 1; e < cap::kRanks; ++e)
+        CHECK((float)all[e] >= (float)all[e - 1] * kMoreHits, "%s: ENERGY at level %d plays %d hits, one under it %d: write `when` in its brief (tools/starters.py)", name, e, all[e], all[e - 1]);
+    if (s.rest != EN_BREAK) CHECK((float)kick[EN_BREAK] <= (float)kick[EN_GROUND] * kBreakKick, "%s: the kick stays at BREAK, %d hits of %d", name, kick[EN_BREAK], kick[EN_GROUND]);
+}
+
 }  // namespace
 
 int main() {
@@ -167,7 +197,7 @@ int main() {
         for (const Ground& other : pj.grounds) CHECK(bpmOf(pj, other) == s.bpm && swingOf(pj, other) == s.swing, "%s: every Ground plays at the song's tempo and swing", name);
         CHECK(g.bars == s.bars && g.rest == s.rest, "%s: the Ground carries its length and rest", name);
         CHECK(pj.key == s.key && pj.scale == s.scale, "%s: a song started from it is in its key and scale (H06)", name);
-        CHECK(g.prog.length == s.nChords && g.prog.rate == s.rate && memcmp(g.prog.slots, s.prog, sizeof(ChordSlot) * s.nChords) == 0,
+        CHECK(g.prog.length == s.chords.n && g.prog.rate == s.chords.rate && memcmp(g.prog.slots, s.chords.prog, sizeof(ChordSlot) * s.chords.n) == 0,
               "%s: the Ground carries its progression", name);
         const FactoryKitDef* kit = factoryKit(s.kit);
         CHECK(kit && (s.nLanes <= kit->nSounds || s.cardKit), "%s: its kit %d exists and has a sound for every lane it plays, or the card's has", name, s.kit);
@@ -240,9 +270,39 @@ int main() {
             else CHECK(sink.hits[l] == 0, "%s: empty lane %d is silent", name, l + 1);
         }
 
+        energyLevels(pj, s, name);
+
+        // its next parts (W51): each its own Ground of the same song, on the same worlds and sounds, that shares a chord with the first and is
+        // told from it by what plays; the lift is fuller, the break barer, and FILL brings hits in every one of them
+        const auto hitsOn = [&](int ground, int rest) {
+            static Project at;
+            at = pj;
+            at.grounds[0] = pj.grounds[ground];
+            at.grounds[0].rest = (uint8_t)rest;
+            int n = 0;
+            for (int h : play(at, s.bpm).hits) n += h;
+            return n;
+        };
+        for (int p = 0; p < s.nParts; ++p) {
+            const Ground& next = pj.grounds[1 + p];
+            const int there = hitsOn(1 + p, next.rest), home = hitsOn(0, g.rest);
+            CHECK(p ? there * 2 < home : there > home, "%s part %d: %d hits in %d bars for %d at home (a lift, then a break)", name, p + 2, there, kBars, home);
+            CHECK(memcmp(next.worlds, g.worlds, sizeof g.worlds) == 0 && next.bars == g.bars, "%s part %d: the same worlds and length", name, p + 2);
+            int shared = 0;
+            for (int i = 0; i < next.prog.length; ++i)
+                for (int k = 0; k < g.prog.length; ++k) if (next.prog.slots[i].degree == g.prog.slots[k].degree) { ++shared; break; }
+            CHECK(shared * 2 >= next.prog.length, "%s part %d: %d of its %d chords are the first part's", name, p + 2, shared, next.prog.length);
+        }
+        for (int p = 0; s.nParts && p <= s.nParts; ++p) {
+            const int rest = hitsOn(p, pj.grounds[p].rest), peak = hitsOn(p, EN_PEAK);
+            CHECK(peak >= rest + 2 * kBars, "%s part %d: FILL brings %d hits in %d bars", name, p + 1, peak - rest, kBars);
+        }
+        for (int p = s.nParts + 1; p < cap::kGrounds; ++p)
+            for (int l = 0; l < cap::kLanes; ++l) CHECK(!lanePlaysOn(pj, pj.grounds[p], l), "%s: Ground %d is empty", name, p + 1);
+
         // it changes as it goes on (D10); one with no world is a plain loop to build on
         if (s.worlds[0].type != core::kNoUnit) {
-            const int pass = s.nChords * s.rate;
+            const int pass = s.chords.n * s.chords.rate;
             const float same = repeats(play(pj, s.bpm, kNoCard, pass * kPasses), s.bpm, pass);
             CHECK(same <= kSame, "%s: %.0f%% of a %d-bar pass comes back unchanged", name, same * 100, pass);
             printf("%-16s repeats %.0f%% of each %d bars\n", name, same * 100, pass);
@@ -274,7 +334,7 @@ int main() {
         pj = before;
 
         // the progression reaches the notes: the same eight bars over a drone on I play other pitches
-        if (s.nChords > 1) {
+        if (s.chords.n > 1) {
             before = pj;
             pj.grounds[0].prog.length = 1;
             pj.grounds[0].prog.slots[0] = ChordSlot{0, 0};

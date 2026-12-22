@@ -50,8 +50,8 @@ class FxDelay {
     float dL_ = 0.0f, dR_ = 0.0f;                                    // the read distances at the end of the last block
     float lpL_ = 0.0f, lpR_ = 0.0f, hpL_ = 0.0f, hpR_ = 0.0f;        // the loop filters
     float character_ = 0.0f, apG_ = 0.0f, cross_ = 1.0f, drive_ = 1.0f, invDrive_ = 1.0f, wow_ = 0.0f, flutter_ = 0.0f, wowPh_ = 0.0f, flPh_ = 0.0f;
-    float holdInc_ = 1.0f, quant_ = 0.0f, invQuant_ = 0.0f;          // LORES: the held rate (new samples per sample) and the bit step
-    float holdPh_ = 0.0f, holdL_ = 0.0f, holdR_ = 0.0f;               // LORES: the sample-and-hold
+    float holdInc_ = 1.0f, quant_ = 0.0f;          // LORES: the held rate (new samples per sample) and the bit step
+    float holdPh_ = 0.0f, holdL_ = 0.0f, holdR_ = 0.0f, crushLvl_ = 0.0f;   // LORES: the sample-and-hold, the level its bits follow
     float fade_ = 0.5f;   // REVERSE: the heads' fade, a share of a slice
     float psStep_ = 0.0f, psPh_ = 0.0f;   // PITCH: how far the shifter's heads move through their window per sample, and where they are
     float psLast_ = 0.0f;                 // PITCH: the last moving step (INTERVAL 0 lets the heads run on with it to their wrap, then parks them)

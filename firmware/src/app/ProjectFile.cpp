@@ -53,6 +53,13 @@ uint32_t crc32(const void* data, size_t len, uint32_t crc) {
 static int gOldSounds = 0;
 int oldSoundsConverted() { return gOldSounds; }
 
+// STACK in the file: 2 was the only ninth until 2026-12-22, and it kept every flat ninth, so it still says that one, and 3 the ninth that eases them.
+static uint8_t fileStack(uint8_t stack) {
+    if (stack == STACK_NINTH) return STACK_FLAT_NINTH;
+    if (stack == STACK_FLAT_NINTH) return STACK_NINTH;
+    return stack;
+}
+
 // `by` more on the LEVEL step `pos` plays at (its lock, or the lane's own), 0.1 dB. A step whose locks are full stays as it is.
 static void raiseStep(const Project& pj, Ground& g, int lane, int pos, int by) {
     namespace col = engines::colour;
@@ -186,8 +193,11 @@ bool readProject(ByteSource& in, Project& scratch, Project& out, const SampleLib
 uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, const SampleLib* lib) { return v10::encodeProject(pj, out, room, engines::paramsOf, lib); }
 uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, const SampleLib* lib) { return v10::encodeKit(k, out, room, engines::paramsOf, lib); }
 bool readKit(ByteSource& in, Project& scratch, Kit& out, const SampleLib* lib, int* missing) {
-    if (!readProject(in, scratch, scratch, lib, missing)) return false;
+    if (!v10::readKit(in, scratch, out, engines::paramsOf, lib, missing)) return false;
+    const uint8_t group = out.group;
+    sanitizeTodaysPages(scratch);
     kitOf(scratch, scratch.name, out);
+    out.group = group;
     for (Sound& s : out.sounds) s.stacks = 0;   // (a kit has no steps of its own to keep)
     return true;
 }
@@ -525,7 +535,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         r.u8(kChordSlotBytes);
         for (const ChordSlot& s : p.slots) { r.u8(s.degree); r.u8(s.flags); }
         r.u8(g.rest);   // (appended: a file without it rests at a new Ground's level)
-        r.u8(p.stack); r.u8(p.spread);   // H03, appended after the slot list (an older file's chord lanes play close triads)
+        r.u8(fileStack(p.stack)); r.u8(p.spread);   // H03, appended after the slot list (an older file's chord lanes play close triads)
         r.u8(g.fxOff);   // M23, appended (an older file's Grounds have every effect on)
     });
     o.u8(cap::kLanes);
@@ -591,7 +601,7 @@ void getGround(Cur& c, Project& pj) {
             s.skip();
         }
         g.rest = (uint8_t)r.u8(g.rest);
-        p.stack = (uint8_t)r.u8(p.stack); p.spread = (uint8_t)r.u8(p.spread);
+        p.stack = fileStack((uint8_t)r.u8(fileStack(p.stack))); p.spread = (uint8_t)r.u8(p.spread);
         g.fxOff = (uint8_t)r.u8(g.fxOff);
         r.skip();
     }
@@ -1042,7 +1052,7 @@ void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
 }  // namespace
 
 // The body `body(out, &sections, &grounds)` writes, and then the header before it. The file's size; 0: it does not fit.
-template <class Body> static uint32_t encodeFile(uint8_t* out, uint32_t room, const char* nameIn, int bpm, Body&& body) {
+template <class Body> static uint32_t encodeFile(uint8_t* out, uint32_t room, const char* nameIn, int bpm, int group, Body&& body) {
     if (room < (uint32_t)kFileHeaderBytes) return 0;
     int sections = 0, grounds = 0;
     Out b(out + kFileHeaderBytes, room - (uint32_t)kFileHeaderBytes);
@@ -1059,16 +1069,16 @@ template <class Body> static uint32_t encodeFile(uint8_t* out, uint32_t room, co
     o.raw(name, sizeof(name));
     o.u16(bpm);
     o.u8(grounds);
-    o.u8(0);
+    o.u8(group);
     return o.n + b.n;
 }
 
 uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, ParamsOf paramsOf, const SampleLib* lib) {
-    return encodeFile(out, room, pj.name, pj.bpm, [&](Out& o, int* sections, int* grounds) { putBody(o, pj, paramsOf, lib, sections, grounds); });
+    return encodeFile(out, room, pj.name, pj.bpm, 0, [&](Out& o, int* sections, int* grounds) { putBody(o, pj, paramsOf, lib, sections, grounds); });
 }
 
 uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, ParamsOf paramsOf, const SampleLib* lib) {
-    return encodeFile(out, room, k.name, 0, [&](Out& o, int* sections, int*) {
+    return encodeFile(out, room, k.name, 0, k.group, [&](Out& o, int* sections, int*) {
         section(o, kTagMeta, sections, [&](Out& s) {   // the name only: a reader gives the rest a new project's values
             const int len = textLen(k.name, (int)sizeof(k.name) - 1);
             s.u8(len);
@@ -1080,9 +1090,26 @@ uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, ParamsOf paramsOf,
     });
 }
 
+// The file as it is read, and the header's last byte kept: a kit's group, which a project has no place for.
+struct HeadSeen : ByteSource {
+    ByteSource& in;
+    uint32_t at = 0;
+    uint8_t last = 0;
+    explicit HeadSeen(ByteSource& i) : in(i) {}
+    bool read(void* data, size_t len) override {
+        if (!in.read(data, len)) return false;
+        constexpr uint32_t kLast = kFileHeaderBytes - 1;
+        if (at <= kLast && kLast - at < len) last = ((const uint8_t*)data)[kLast - at];
+        at += (uint32_t)len;
+        return true;
+    }
+};
+
 bool readKit(ByteSource& in, Project& scratch, Kit& out, ParamsOf paramsOf, const SampleLib* lib, int* missing) {
-    if (!readProject(in, scratch, scratch, paramsOf, lib, missing)) return false;
+    HeadSeen seen(in);
+    if (!readProject(seen, scratch, scratch, paramsOf, lib, missing)) return false;
     kitOf(scratch, scratch.name, out);
+    out.group = seen.last < kKitGroupCount ? seen.last : 0;
     for (Sound& s : out.sounds) s.stacks = 0;   // (a kit has no steps of its own to keep)
     return true;
 }
@@ -1101,7 +1128,7 @@ bool readHeader(ByteSource& in, FileHeader& h) {
     h.name[sizeof(h.name) - 1] = 0;
     h.bpm = u16(32);
     h.grounds = b[34];
-    h.songs = b[35];
+    h.group = b[35];
     return !memcmp(h.magic, "NMPJ", 4) && h.version == kFormatVersion && h.size >= (uint32_t)kFileHeaderBytes && h.size <= kMaxFileBytes;
 }
 
@@ -1164,7 +1191,7 @@ void headerInfo(const FileHeader& h, SlotInfo& out) {
     memcpy(out.name, h.name, sizeof(out.name));
     out.name[sizeof(out.name) - 1] = 0;
     out.usedPatterns = h.grounds;
-    out.songs = h.songs;
+    out.songs = 0;
     out.bpm = h.bpm;
 }
 

@@ -24,8 +24,6 @@ const char* (*gBankName)(int) = nullptr;
 }
 void setBankNames(const char* (*name)(int id)) { gBankName = name; }
 
-// The sampler's GRIT, as core::kDown on an engine's knob: fewer bits and a lower rate are more grit, so a turn right goes there.
-static bool countsDown(const ParamDef& p) { return p.unit == Unit::Bits || p.unit == Unit::Rate; }
 static float pageBar(const ParamDef& p, int v, int lo, int hi) {
     if (hi <= lo) return 0.0f;
     return (float)(countsDown(p) ? hi - v : v - lo) / (float)(hi - lo);

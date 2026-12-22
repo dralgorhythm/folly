@@ -344,6 +344,7 @@ static void testHarmony() {
     sanitize(a, registryParams);
     std::vector<uint8_t> f1 = save(a);
     ok(load(f1, b) && !memcmp(&a, &b, sizeof(a)) && save(b) == f1, "harmony round-trips byte for byte");
+    for (int s = 0; s < app::kStacks; ++s) { g.prog.stack = (uint8_t)s; ok(load(save(a), b) && b.grounds[3].prog.stack == s, "each STACK is saved and loaded"); }
 
     // what a load clamps
     h.lanes[1].pitch = 200; h.lanes[1].base = 100; h.lanes[1].range = 99; h.lanes[1].stray = 255; h.lanes[1].reach = 99; h.lanes[1].lean = 100; h.lanes[2].lean = -100; h.lanes[1].accent = 127; h.lanes[2].accent = -128;
@@ -883,6 +884,8 @@ static void testKits() {
     a.fx.reverb[0] = 99;
     sanitize(a, registryParams);
     kitOf(a, "PORCH LIGHT", ka);
+    ok(ka.group == 0, "a kit from a song is in no group: the player's own");
+    ka.group = 3;
     const std::vector<uint8_t> kf = save(ka);
     ok(!kf.empty(), "a kit writes");
     ok(findSection(kf, kTagGround) < 0 && findSection(kf, kTagKit) > 0 && findSection(kf, kTagFx) > 0, "a kit file has KIT and FX, no Ground");
@@ -892,11 +895,16 @@ static void testKits() {
     memset(&kb, 0, sizeof kb);
     ok(readKit(src, c, kb, registryParams) && !memcmp(&ka, &kb, sizeof ka), "a kit loads back byte for byte");
     ok(save(kb) == kf, "kit: save-load-save is byte-identical");
+    ok(kb.group == 3 && kf[kFileHeaderBytes - 1] == 3, "its group is the header's last byte");   // count-ok: the group given above
+    std::vector<uint8_t> later = kf;
+    later[kFileHeaderBytes - 1] = 250;
+    MemSource ls(later);
+    ok(readKit(ls, c, kb, registryParams) && kb.group == 0, "a group this build does not know is none: the kit still loads");
     const std::vector<uint8_t> pf = save(a);
     MemSource ps(pf);
     memset(&kb, 0, sizeof kb);
     ok(readKit(ps, c, kb, registryParams) && !memcmp(kb.sounds, a.sounds, sizeof kb.sounds) && !memcmp(&kb.fx, &a.fx, sizeof kb.fx) &&
-           !strcmp(kb.name, "TYPICAL"), "a project file reads as a kit: its sounds, effects and name");
+           !strcmp(kb.name, "TYPICAL") && kb.group == 0, "a project file reads as a kit: its sounds, effects and name");
     std::vector<uint8_t> bad = kf;
     bad[bad.size() / 2] ^= 0x40;
     MemSource bs(bad);
@@ -1137,7 +1145,8 @@ static void makeEveryField(Project& pj) {
     w.type = core::unit::Fireflies; w.mischief = 71; w.quantize = 64; w.cycle = 2; w.hear = 6; w.grid = QG_32; w.seed = 0x9abcdef0u;
     for (int i = 0; i < cap::kWorldKnobs; ++i) w.knobs[i] = (uint8_t)(101 + i);
     Progression& p = g.prog;
-    p.length = 3; p.rate = 2; p.wander = 45; p.advance = ADV_WORLD; p.world = 1; p.channel = 3; p.turnaround = 1; p.stack = 2; p.spread = 1;
+    p.length = 3; p.rate = 2; p.wander = 45; p.advance = ADV_WORLD; p.world = 1; p.channel = 3; p.turnaround = 1; p.stack = app::STACK_FLAT_NINTH; p.spread = 1;   // (the file says 2, that day's only ninth)
+   
     p.slots[1] = {4, kSlotBorrow};
     StepCore& st = stepAt(g, 2, 5);
     st.flags = kStepOn; st.note = -7; st.vel = 99; st.gate = 57; st.prob = 83; st.micro = -3; st.energy = packEnergy(1, 2, 3); st.cond = condAofB(2, 5);

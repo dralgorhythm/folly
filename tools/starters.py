@@ -51,6 +51,10 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
                        the diatonic chord of that size on its note
         world, channel, combine   "A" or "B", the world's channel by name (or 1-based number), world|both|agree|silence. A world
                        this build lacks leaves its slot empty and the lane plays `hits` until the world lands (gen again then)
+    parts              optional, at most 2: the Grounds after the first when the Starter starts a song. The first is home, the next the lift (a
+                       chorus, a drop), the last the break. Kit, key, tempo, worlds, levels and mutes are the song's. Each part has its `energy`,
+                       its `progression` (default the first's) and `lanes`: {"6": the lane, written whole, "1": null for a silent one}; a lane
+                       it leaves out plays what it plays at home
 Values are in ParamDef units, as the firmware stores them. The Starters carry their key and progression since H06 (#305).
 """
 import copy, json, math, os, re, sys
@@ -81,6 +85,7 @@ NOTE, ROOT, GATE, LEAN, ACCENT, PROB, BASE, RANGE, KNOB = (-24, 24), (12, 108), 
 SET_COLOUR = 0x80   # app/Starters.h kSetColour
 HAND_CARDS = (3, 5)   # cards a Starter deals (the hand has a slot per lane key)
 LEVEL = (-300, 60)   # a lane's level, 0.1 dB: COLOUR LEVEL goes no higher
+PARTS = 2           # Grounds a Starter fills after its first
 CHORD_SLOTS = 8     # core/Capacity.h kChordSlots
 NUMERALS = ("I", "II", "III", "IV", "V", "VI", "VII")
 
@@ -265,6 +270,7 @@ def channel_of(world, ch):
 
 
 SOUND_KEYS = ("role", "sound", "set", "colour", "voices")
+KIT_GROUPS = re.findall(r'"([A-Z]+)"', re.search(r"kKitGroups\[\] = \{(.*?)\}", open(os.path.join(REPO, "firmware", "src", "app", "Kit.h")).read()).group(1))   # the first is no group: the player's own
 NAME_MAX = 15   # app/Kit.h Kit::name, less its zero
 
 
@@ -279,6 +285,8 @@ def check_kits(kits, fw):
         name = k.get("name")
         if not isinstance(name, str) or not name or len(name) > NAME_MAX or name != name.upper() or not name.isascii():
             errs.append("%s: name is 1..%d ASCII capitals" % (tag, NAME_MAX))
+        if k.get("group") not in KIT_GROUPS[1:]:
+            errs.append("%s: group is one of %s" % (tag, ", ".join(KIT_GROUPS[1:])))
         poles = k.get("poles")
         if poles != "none" and (not isinstance(poles, str) or not all(p.strip() in POLES for p in poles.replace(",", "+").split("+"))):
             errs.append("%s: poles names its pair from %s (design 16.11), or none" % (tag, ", ".join(POLES)))
@@ -346,6 +354,103 @@ def roles_of(kit, card):
     return own + [s.get("role") for s in card["sounds"]][len(own):] if card else own
 
 
+def check_chords(tag, pr, errs):
+    if not isinstance(pr, dict) or not isinstance(pr.get("chords"), list) or not 1 <= len(pr["chords"]) <= CHORD_SLOTS:
+        errs.append("%s: progression is {chords: 1..%d numerals, rate, stack, spread, wander}" % (tag, CHORD_SLOTS))
+    else:
+        for ch in pr["chords"]:
+            if degree(ch) is None:
+                errs.append("%s: chord %r is not a numeral I..VII (with * to borrow)" % (tag, ch))
+        in_range(tag, "progression rate", pr.get("rate", 1), (1, 16), errs)
+        in_range(tag, "progression stack", pr.get("stack", 0), (0, 2), errs)
+        in_range(tag, "progression spread", pr.get("spread", 0), (0, 2), errs)
+        in_range(tag, "progression wander", pr.get("wander", 0), (0, 100), errs)
+
+
+def check_lane(lt, ln, bars, slots, fw, errs):
+    for key in SOUND_KEYS:
+        if key in ln:
+            errs.append("%s: %r belongs to the kit's sound, not the lane" % (lt, key))
+    if "phrase" in ln:
+        if ln["phrase"] not in fw["phrases"]:
+            errs.append("%s: no factory phrase is called %r" % (lt, ln["phrase"]))
+        for key in set(ln) - set(WITH_PHRASE):
+            errs.append("%s: %r beside a phrase (a phrase lane has %s)" % (lt, key, ", ".join(WITH_PHRASE)))
+        for k, r in (("root", ROOT), ("level", LEVEL), ("bare", LEVEL), ("base", BASE), ("range", RANGE)):
+            if k in ln:
+                in_range(lt, k, ln[k], r, errs)
+        if "when" in ln and ln["phrase"] in fw["phrases"]:
+            own = fw["phrases"][ln["phrase"]]["hits"]
+            check_when(lt, ln["when"], own, len(own), errs)
+        return
+    if ln.get("pitch") is not None and ln["pitch"] not in FOLLOW:
+        errs.append("%s: pitch is one of %s" % (lt, ", ".join(FOLLOW)))
+    n = ln.get("len", bars * STEPS_PER_BAR)
+    in_range(lt, "len", n, (1, MAX_STEPS), errs)
+    hits = ln.get("hits", "")
+    if not isinstance(hits, str) or set(hits) - HITS:
+        errs.append("%s: hits uses only %s" % (lt, "".join(sorted(HITS)))); hits = ""
+    elif re.search(r"(^|\.)_", hits):
+        errs.append("%s: _ holds the hit before it, and there is none" % lt)
+    for k, r in (("root", ROOT), ("level", LEVEL), ("bare", LEVEL), ("gate", GATE), ("lean", LEAN), ("accent", ACCENT), ("prob", PROB), ("base", BASE), ("range", RANGE)):
+        if k in ln:
+            in_range(lt, k, ln[k], r, errs)
+    if "when" in ln:
+        if ln.get("world") and ln.get("combine", "world") == "world":
+            errs.append("%s: when beside a world that plays the lane alone: its hits come and go by their rank" % lt)
+        else:
+            check_when(lt, ln["when"], hits, n if isinstance(n, int) else 0, errs)
+    for x in ln.get("notes", []):
+        in_range(lt, "a note", x, NOTE, errs)
+    if "chord" in ln and ln["chord"] not in fw["chords"][1:]:
+        errs.append("%s: chord is one of %s" % (lt, ", ".join(fw["chords"][1:])))
+    w = ln.get("world")
+    if w is None:
+        if not hits.strip("."):
+            errs.append("%s: a steps lane with no hits plays nothing" % lt)
+        for k in ("channel", "combine"):
+            if k in ln:
+                errs.append("%s: %s without a world" % (lt, k))
+        return
+    if w not in slots:
+        errs.append("%s: world %r: the brief has no world on that slot" % (lt, w)); return
+    name, built = slots[w]
+    ch = channel_of(built, ln.get("channel"))
+    if ch is None or not 0 <= ch < (len(built["channels"]) if built else CHANNELS):
+        if built or not isinstance(ln.get("channel"), (int, str)):
+            errs.append("%s: %s has no channel %r%s" % (lt, name, ln.get("channel"),
+                        " (it has %s)" % ", ".join(built["channels"]) if built else ""))
+    if ln.get("combine", "world") not in COMBINE:
+        errs.append("%s: combine is one of %s" % (lt, ", ".join(COMBINE)))
+    if (not built or ln.get("combine", "world") != "world") and not hits.strip("."):
+        errs.append("%s: needs hits (%s)" % (lt, "its steps until %s lands" % name if not built else "COMBINE uses them"))
+
+
+def check_parts(tag, b, bars, slots, fw, errs):
+    parts = b.get("parts", [])
+    if not isinstance(parts, list) or len(parts) > PARTS:
+        errs.append("%s: parts is a list of at most %d" % (tag, PARTS)); return
+    for n, part in enumerate(parts):
+        pt = "%s part %d" % (tag, n + 2)
+        for key in set(part) - {"energy", "progression", "lanes"}:
+            errs.append("%s: %r is not a part's (energy, progression, lanes): the rest is the song's" % (pt, key))
+        if part.get("energy") not in REST:
+            errs.append("%s: energy is one of %s" % (pt, ", ".join(REST)))
+        if "progression" in part:
+            check_chords(pt, part["progression"], errs)
+        lanes = part.get("lanes")
+        if not isinstance(lanes, dict) or not lanes:
+            errs.append("%s: lanes is {lane number: the lane, or null for a silent one}, one or more" % pt); continue
+        for i, ln in lanes.items():
+            lt = "%s lane %s" % (pt, i)
+            if i not in map(str, range(1, len(b["lanes"]) + 1)):
+                errs.append("%s: the Starter has %d lanes" % (lt, len(b["lanes"]))); continue
+            for key in set(ln or {}) & {"level", "bare", "mute"}:
+                errs.append("%s: %r is the lane's in the whole song, not a part's" % (lt, key))
+            if ln is not None:
+                check_lane(lt, ln, bars, slots, fw, errs)
+
+
 def check(deck, kits, fw):
     errs, waiting = check_kits(kits, fw), []
     for c in starters(deck):
@@ -364,17 +469,7 @@ def check(deck, kits, fw):
             errs.append("%s: key is one of %s" % (tag, " ".join(fw["notes"])))
         if b.get("scale") not in fw["scales"][1:]:
             errs.append("%s: scale is one of %s" % (tag, ", ".join(fw["scales"][1:])))
-        pr = b.get("progression")
-        if not isinstance(pr, dict) or not isinstance(pr.get("chords"), list) or not 1 <= len(pr["chords"]) <= CHORD_SLOTS:
-            errs.append("%s: progression is {chords: 1..%d numerals, rate, stack, spread, wander}" % (tag, CHORD_SLOTS))
-        else:
-            for ch in pr["chords"]:
-                if degree(ch) is None:
-                    errs.append("%s: chord %r is not a numeral I..VII (with * to borrow)" % (tag, ch))
-            in_range(tag, "progression rate", pr.get("rate", 1), (1, 16), errs)
-            in_range(tag, "progression stack", pr.get("stack", 0), (0, 2), errs)
-            in_range(tag, "progression spread", pr.get("spread", 0), (0, 2), errs)
-            in_range(tag, "progression wander", pr.get("wander", 0), (0, 100), errs)
+        check_chords(tag, b.get("progression"), errs)
         hand = b.get("hand")
         if not isinstance(hand, list) or not HAND_CARDS[0] <= len(hand) <= HAND_CARDS[1] or len(set(map(str, hand))) != len(hand):
             errs.append("%s: hand is %d to %d different cards, by deck key" % ((tag,) + HAND_CARDS))
@@ -423,63 +518,8 @@ def check(deck, kits, fw):
         if len(lanes) > len(roles):
             errs.append("%s: %d lanes, but its kit has %d sounds (lane i plays sound i)" % (tag, len(lanes), len(roles)))
         for i, ln in enumerate(lanes):
-            lt = "%s lane %d" % (tag, i + 1)
-            for key in SOUND_KEYS:
-                if key in ln:
-                    errs.append("%s: %r belongs to the kit's sound, not the lane" % (lt, key))
-            if "phrase" in ln:
-                if ln["phrase"] not in fw["phrases"]:
-                    errs.append("%s: no factory phrase is called %r" % (lt, ln["phrase"]))
-                for key in set(ln) - set(WITH_PHRASE):
-                    errs.append("%s: %r beside a phrase (a phrase lane has %s)" % (lt, key, ", ".join(WITH_PHRASE)))
-                for k, r in (("root", ROOT), ("level", LEVEL), ("bare", LEVEL), ("base", BASE), ("range", RANGE)):
-                    if k in ln:
-                        in_range(lt, k, ln[k], r, errs)
-                if "when" in ln and ln["phrase"] in fw["phrases"]:
-                    own = fw["phrases"][ln["phrase"]]["hits"]
-                    check_when(lt, ln["when"], own, len(own), errs)
-                continue
-            if ln.get("pitch") is not None and ln["pitch"] not in FOLLOW:
-                errs.append("%s: pitch is one of %s" % (lt, ", ".join(FOLLOW)))
-            n = ln.get("len", bars * STEPS_PER_BAR)
-            in_range(lt, "len", n, (1, MAX_STEPS), errs)
-            hits = ln.get("hits", "")
-            if not isinstance(hits, str) or set(hits) - HITS:
-                errs.append("%s: hits uses only %s" % (lt, "".join(sorted(HITS)))); hits = ""
-            elif re.search(r"(^|\.)_", hits):
-                errs.append("%s: _ holds the hit before it, and there is none" % lt)
-            for k, r in (("root", ROOT), ("level", LEVEL), ("bare", LEVEL), ("gate", GATE), ("lean", LEAN), ("accent", ACCENT), ("prob", PROB), ("base", BASE), ("range", RANGE)):
-                if k in ln:
-                    in_range(lt, k, ln[k], r, errs)
-            if "when" in ln:
-                if ln.get("world") and ln.get("combine", "world") == "world":
-                    errs.append("%s: when beside a world that plays the lane alone: its hits come and go by their rank" % lt)
-                else:
-                    check_when(lt, ln["when"], hits, n if isinstance(n, int) else 0, errs)
-            for x in ln.get("notes", []):
-                in_range(lt, "a note", x, NOTE, errs)
-            if "chord" in ln and ln["chord"] not in fw["chords"][1:]:
-                errs.append("%s: chord is one of %s" % (lt, ", ".join(fw["chords"][1:])))
-            w = ln.get("world")
-            if w is None:
-                if not hits.strip("."):
-                    errs.append("%s: a steps lane with no hits plays nothing" % lt)
-                for k in ("channel", "combine"):
-                    if k in ln:
-                        errs.append("%s: %s without a world" % (lt, k))
-                continue
-            if w not in slots:
-                errs.append("%s: world %r: the brief has no world on that slot" % (lt, w)); continue
-            name, built = slots[w]
-            ch = channel_of(built, ln.get("channel"))
-            if ch is None or not 0 <= ch < (len(built["channels"]) if built else CHANNELS):
-                if built or not isinstance(ln.get("channel"), (int, str)):
-                    errs.append("%s: %s has no channel %r%s" % (lt, name, ln.get("channel"),
-                                " (it has %s)" % ", ".join(built["channels"]) if built else ""))
-            if ln.get("combine", "world") not in COMBINE:
-                errs.append("%s: combine is one of %s" % (lt, ", ".join(COMBINE)))
-            if (not built or ln.get("combine", "world") != "world") and not hits.strip("."):
-                errs.append("%s: needs hits (%s)" % (lt, "its steps until %s lands" % name if not built else "COMBINE uses them"))
+            check_lane("%s lane %d" % (tag, i + 1), ln, bars, slots, fw, errs)
+        check_parts(tag, b, bars, slots, fw, errs)
         for s in ("a", "b"):
             hear = (b.get(s) or {}).get("hear")
             if hear is None:
@@ -496,13 +536,44 @@ def cstr(t):
     return '"' + t.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def lane_row(b, kit, i, ln, notes, fw):
+    """(the StarterLane of lane `i` (0-based) playing `ln` of a brief, its comment); its notes go on `notes`."""
+    snd = kit["sounds"][i] if i < len(kit["sounds"]) else {"role": roles_of(kit, card_kit(b))[i], "sound": "%s's own" % b["card_kit"]}   # (silent without the card)
+    note0 = len(notes)
+    notes.extend(ln.get("notes", []))
+    role, autof = fw["roles"][snd["role"]]
+    phrase = fw["phrases"].get(ln.get("phrase"))
+    pitch = FOLLOW[ln.get("pitch", PHRASE_FOLLOW.get(phrase["kind"], autof) if phrase else autof)]
+    w = ln.get("world")
+    name = b.get("world_" + w.lower()) if w else None
+    built = fw["worlds"].get(name) if name else None
+    on_world = built is not None
+    src = "SRC_WORLD" if on_world else "SRC_STEPS"
+    slot = 0 if w != "B" else 1
+    ch = channel_of(built, ln.get("channel")) if on_world else 0
+    comb = COMBINE[ln.get("combine", "world")] if on_world else "COMB_WORLD"
+    hits = ln.get("hits", "")
+    if on_world and comb == "COMB_WORLD":
+        hits = ""   # the world plays it alone: no steps
+    row = "{Role::%s, %d, %d, %d, %s, %d, %d, %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, %s, %d, %d, %d}" % (
+        role, 1 if ln.get("mute") else 0, ln.get("level", 0), ln.get("bare", ln.get("level", 0)), src, slot, ch, comb,
+        ln.get("len", b["bars"] * STEPS_PER_BAR), ln.get("root", 60), ln.get("gate", 16), pitch, ln.get("base", 0), ln.get("range", 0),
+        ln.get("lean", 0), ln.get("accent", 0), ln.get("prob", 100), fw["chords"].index(ln["chord"]) if "chord" in ln else 0,
+        cstr(hits), cstr(ln.get("when", "")), note0, len(ln.get("notes", [])), phrase["id"] if phrase else 0)
+    return row, (snd["sound"] + (" plays %s" % phrase["name"] if phrase else "") + (" on %s" % name + (" (not built: its steps)" if not on_world else "") if w else ""))
+
+
+def chords_row(pr):
+    slots = ["{%d, %s}" % (d, "kSlotBorrow" if bor else "0") for d, bor in map(degree, pr["chords"])]
+    return "{{%s}, %d, %d, %d, %d, %d}" % (", ".join(slots), len(slots), pr.get("rate", 1), pr.get("stack", 0), pr.get("spread", 0), pr.get("wander", 0))
+
+
 def table(deck, kits, fw):
     """The C++ of firmware/src/app/StarterTable.inc."""
-    defs, lanes, notes = [], [], []
+    defs, lanes, notes, changes, parts = [], [], [], [], []
     for c in starters(deck):
         b = c["brief"]
         kit = kit_by_id(kits, b["kit"])
-        roles = roles_of(kit, card_kit(b))
         bars = b["bars"]
         worlds = []
         for s in ("a", "b"):
@@ -520,41 +591,25 @@ def table(deck, kits, fw):
                 kHear(hear), "0x%xu" % setup["seed"] if "seed" in setup else "kDefaultSeed"))
         lane0 = len(lanes)
         for i, ln in enumerate(b["lanes"]):
-            snd = kit["sounds"][i] if i < len(kit["sounds"]) else {"role": roles[i], "sound": "%s's own" % b["card_kit"]}   # (silent without the card)
-            note0 = len(notes)
-            notes += ln.get("notes", [])
-            role, autof = fw["roles"][snd["role"]]
-            phrase = fw["phrases"].get(ln.get("phrase"))
-            pitch = FOLLOW[ln.get("pitch", PHRASE_FOLLOW.get(phrase["kind"], autof) if phrase else autof)]
-            w = ln.get("world")
-            name = b.get("world_" + w.lower()) if w else None
-            built = fw["worlds"].get(name) if name else None
-            on_world = built is not None
-            src = "SRC_WORLD" if on_world else "SRC_STEPS"
-            slot = 0 if w != "B" else 1
-            ch = channel_of(built, ln.get("channel")) if on_world else 0
-            comb = COMBINE[ln.get("combine", "world")] if on_world else "COMB_WORLD"
-            hits = ln.get("hits", "")
-            if on_world and comb == "COMB_WORLD":
-                hits = ""   # the world plays it alone: no steps
-            lanes.append("{Role::%s, %d, %d, %d, %s, %d, %d, %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, %s, %d, %d, %d},   // %s" % (
-                role, 1 if ln.get("mute") else 0, ln.get("level", 0), ln.get("bare", ln.get("level", 0)), src, slot, ch, comb,
-                ln.get("len", bars * STEPS_PER_BAR), ln.get("root", 60), ln.get("gate", 16), pitch, ln.get("base", 0), ln.get("range", 0),
-                ln.get("lean", 0), ln.get("accent", 0), ln.get("prob", 100), fw["chords"].index(ln["chord"]) if "chord" in ln else 0,
-                cstr(hits), cstr(ln.get("when", "")), note0, len(ln.get("notes", [])), phrase["id"] if phrase else 0,
-                snd["sound"] + (" plays %s" % phrase["name"] if phrase else "") + (" on %s" % name + (" (not built: its steps)" if not on_world else "") if w else "")))
+            lanes.append("%s,   // %s" % lane_row(b, kit, i, ln, notes, fw))
+        part0 = len(parts)
+        for n, part in enumerate(b.get("parts", [])):
+            change0 = len(changes)
+            for i, ln in part["lanes"].items():
+                changes.append("{%d, %s},   // %s part %d: %s" % ((int(i) - 1,) + lane_row(b, kit, int(i) - 1, ln or {}, notes, fw)[:1] + (c["key"], n + 2, "" if ln else "silent")))
+            parts.append("{%s, %s, %d, %d},   // %s part %d" % (REST[part["energy"]], chords_row(part.get("progression", b["progression"])), change0, len(changes) - change0, c["key"], n + 2))
         pr = b["progression"]
-        slots = ["{%d, %s}" % (d, "kSlotBorrow" if bor else "0") for d, bor in map(degree, pr["chords"])]
-        defs.append("    {%d, %s, %d, %s, %d, %d, %s, %d, %d, %d, {%s}, %d, %d, {%s}, %d, %d, %d, %d, %d, {%s}},   // %s %s, %s; %s %s %s; hand %s" % (
+        defs.append("    {%d, %s, %d, %s, %d, %d, %s, %d, %d, %d, {%s}, %d, %d, %s, %d, %d, {%s}},   // %s %s, %s; %s %s %s; hand %s" % (
             c["id"], cstr(c["name"].upper()), b["kit"], cstr(b["card_kit"]) if b.get("card_kit") else "nullptr", b["bpm"], SWING[b["swing"]], REST[b["energy"]], bars, lane0, len(b["lanes"]), ", ".join(worlds),
-            fw["notes"].index(b["key"]), fw["scales"].index(b["scale"]), ", ".join(slots), len(slots), pr.get("rate", 1),
-            pr.get("stack", 0), pr.get("spread", 0), pr.get("wander", 0),
+            fw["notes"].index(b["key"]), fw["scales"].index(b["scale"]), chords_row(pr), part0, len(parts) - part0,
             ", ".join(str(playable(deck)[k]) for k in b["hand"]),
             c["key"], c["name"], b["poles"], b["key"], b["scale"], " ".join(pr["chords"]), " ".join(b["hand"])))
     out = ["// Generated by tools/starters.py gen from content/deck/cards.json (each Starter's brief): never edit by hand (tools/starters.py check",
            "// fails when they drift). The Starters (app/Starters.h): the Ground each makes and the kit it deals.",
            "inline constexpr int8_t kStarterNotes[] = {%s};" % ", ".join(map(str, notes or [0])),
            "inline constexpr StarterLane kStarterLanes[] = {"] + ["    " + l for l in lanes] + ["};",
+           "inline constexpr StarterChange kStarterChanges[] = {"] + ["    " + x for x in changes] + ["};",
+           "inline constexpr StarterPart kStarterParts[] = {"] + ["    " + x for x in parts] + ["};",
            "inline constexpr StarterDef kStarters[] = {"] + defs + ["};",
            "inline constexpr StarterPack kStarterPacks[] = {%s};" % ", ".join("{%s, %d}" % (cstr(p.upper()), sum(c["pack"] == p for c in starters(deck))) for p in PACKS)]
     return "\n".join(out) + "\n"
@@ -580,7 +635,7 @@ def kit_table(kits, fw):
         fx_rows, _ = fx_sets(k.get("fx", {}), fw)
         if fx_rows:
             fx.append(", ".join("{%s, %d, %d}" % (FX_VIEWS[e][0], i, v) for e, i, v in fx_rows) + ",   // %s" % k["name"])
-        defs.append("    {%d, %s, %d, %d, %d, %d},   // %s" % (k["id"], cstr(k["name"]), sound0, nfx, len(k["sounds"]), len(fx_rows), k["poles"]))
+        defs.append("    {%d, %s, %d, %d, %d, %d, %d},   // %s %s" % (k["id"], cstr(k["name"]), sound0, nfx, len(k["sounds"]), len(fx_rows), KIT_GROUPS.index(k["group"]), k["group"], k["poles"]))
         nfx += len(fx_rows)
     out = ["// Generated by tools/starters.py gen from content/kits/factory.json: never edit by hand (tools/starters.py check fails when they",
            "// drift). The factory kits (app/FactoryKits.h): one sound world per Starter.",
@@ -604,6 +659,7 @@ def self_test(deck, kits, fw):
     def sound(k, kid, i):
         return kit_by_id(k, kid)["sounds"][i]
     plants = {
+        "a kit in no group": lambda d, k: k["kits"][0].pop("group"),
         "a Starter in no pack": lambda d, k: next(c for c in starters(d) if c["key"] == "S01").pop("pack"),
         "unknown preset": lambda d, k: sound(k, 1, 0).__setitem__("sound", "Drum/BOOM"),
         "unknown engine": lambda d, k: sound(k, 1, 0).__setitem__("sound", "Cathode/KICK"),
@@ -651,6 +707,10 @@ def self_test(deck, kits, fw):
         "no hand": lambda d, k: brief(d, "S01").pop("hand"),
         "unknown phrase": lambda d, k: brief(d, "S09")["lanes"].__setitem__(0, {"phrase": "NOPE"}),
         "hits beside a phrase": lambda d, k: lane(d, "S09", 0).__setitem__("phrase", "FOUR FLOOR"),
+        "a part's level": lambda d, k: brief(d, "S01")["parts"][0]["lanes"]["1"].__setitem__("level", 5),
+        "a part's lane past the kit": lambda d, k: brief(d, "S01")["parts"][0]["lanes"].__setitem__("10", None),
+        "a part with no energy": lambda d, k: brief(d, "S01")["parts"][0].pop("energy"),
+        "three parts": lambda d, k: brief(d, "S01").__setitem__("parts", brief(d, "S01")["parts"][:1] * 3),
         "unknown chord": lambda d, k: lane(d, "S01", 0).__setitem__("chord", "MAJ13"),
     }
     bad = 0
