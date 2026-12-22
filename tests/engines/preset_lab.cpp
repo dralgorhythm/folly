@@ -23,23 +23,12 @@
 #include "audio/WaveBanks.h"
 #include "engines/Colour.h"
 #include "engines/ColourParams.h"
-#include "engines/Drum.h"
-#include "engines/Fm.h"
-#include "engines/Grain.h"
-#include "engines/Metal.h"
-#include "engines/Modal.h"
 #include "engines/Prism.h"
 #include "engines/Registry.h"
-#include "engines/String.h"
 
 using namespace engines;
 
 namespace {
-
-struct Table { const EngineDesc* d; const char* name; int n; const char* (*name_at)(int); const int16_t* (*v_at)(int); };
-#define TABLE(ns) {&ns::kDesc, #ns, ns::kPresetCount, [](int i) { return ns::kPresets[i].name; }, [](int i) { return (const int16_t*)ns::kPresets[i].v; }}
-const Table kTables[] = {TABLE(drum), TABLE(metal), TABLE(fm), TABLE(modal), TABLE(string), TABLE(prism), TABLE(grain)};
-#undef TABLE
 
 void jsonStr(const char* s) {
     std::putchar('"');
@@ -65,29 +54,29 @@ void dumpParams(const ParamDef* p, int n) {
 int dump() {
     static const char* const kGroups[] = {"EXCITE", "BODY", "COLOUR"};
     std::printf("{\"engines\":[");
-    for (size_t t = 0; t < sizeof kTables / sizeof kTables[0]; ++t) {
-        const Table& T = kTables[t];
-        std::printf("%s{\"id\":%d,\"name\":", t ? "," : "", (int)T.d->id);
-        jsonStr(T.d->name);
-        std::printf(",\"ns\":\"%s\",\"params\":", T.name);
-        dumpParams(T.d->params, T.d->nParams);
+    for (int e = 0; e < count(); ++e) {
+        const EngineDesc& d = *at(e);
+        std::printf("%s{\"id\":%d,\"name\":", e ? "," : "", (int)d.id);
+        jsonStr(d.name);
+        std::printf(",\"params\":");
+        dumpParams(d.params, d.nParams);
         std::printf(",\"faces\":[");
-        for (int p = 0; p < T.d->nPages; ++p) {
-            const PageDef& pg = T.d->pages[p];
+        for (int p = 0; p < d.nPages; ++p) {
+            const PageDef& pg = d.pages[p];
             std::printf("%s{\"name\":", p ? "," : "");
             jsonStr(pg.name);
             std::printf(",\"group\":\"%s\",\"knobs\":[", kGroups[(int)pg.group]);
             bool first = true;
             for (int k = 0; k < cap::kPageKnobs; ++k)
-                if (pg.knob[k] < T.d->nParams) { std::printf("%s%d", first ? "" : ",", pg.knob[k]); first = false; }
+                if (pg.knob[k] < d.nParams) { std::printf("%s%d", first ? "" : ",", pg.knob[k]); first = false; }
             std::printf("]}");
         }
         std::printf("],\"presets\":[");
-        for (int i = 0; i < T.n; ++i) {
+        for (int i = 0; i < d.presets.count; ++i) {
             std::printf("%s{\"name\":", i ? "," : "");
-            jsonStr(T.name_at(i));
+            jsonStr(d.presets.name(i));
             std::printf(",\"v\":[");
-            for (int k = 0; k < T.d->nParams; ++k) std::printf("%s%d", k ? "," : "", T.v_at(i)[k]);
+            for (int k = 0; k < d.nParams; ++k) std::printf("%s%d", k ? "," : "", d.presets.values(i)[k]);
             std::printf("]}");
         }
         std::printf("]}");
