@@ -24,7 +24,7 @@ constexpr float kAuditionLevel = 0.6f;
 constexpr float kTailRung = 0.01f;          // W13 B: a falling voice under -40 dB (after its lane's gain) is the first thing a heavy block gives up
 constexpr float kTailPeak = 0.65f;          // tails ring past their lane's VOICES only while the recent peak is under this: the rest of the block stays free for new notes
 constexpr float kStartLine = 0.88f;         // the load a block's note starts may bring it to, by the block before; the rest start a block later
-constexpr int kStartsAlways = 1;            // ... but never fewer, so every note starts
+constexpr int kStartsAlways = 1;            // ... but never fewer once some wait, so every note starts (none need start in the block a full instrument is still queueing them)
 constexpr float kQueueUnits = 0.3f;         // what a note that came this block has cost already: read, priced and queued by the sequencer
 constexpr float kNoLimit = 1e9f;
 }  // namespace
@@ -460,7 +460,7 @@ void Instrument::midiNoteOn(int ch, int note, int vel) {
     }
     const int k = allocNote(part, pitch, true, false);
     if (k < 0) return;
-    Ev e{};
+    Ev e;
     e.on = 1;
     e.part = (uint8_t)part;
     e.note = (uint8_t)k;
@@ -483,7 +483,7 @@ void Instrument::releaseHeld(MidiHeld& m) {
     m.used = false;
     m.sustained = false;
     if (!m.engine) { sampler_[m.part].release(m.handle, 0); return; }
-    Ev e{};
+    Ev e;
     e.on = 0;
     e.part = m.part;
     e.note = (uint8_t)m.handle;
@@ -845,9 +845,8 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         const int v127 = (int)(ns.vel01 * 127.0f + 0.5f);
         listens_.hit(p, (uint8_t)(v127 < 1 ? 1 : v127 > 127 ? 127 : v127), ns.value);
     }
-    Ev e;   // (not zeroed: only nLocks of its locks are read)
+    Ev e;
     e.on = 1;
-    e.live = 0;
     e.part = (uint8_t)p;
     e.note = (uint8_t)k;
     e.gen = notes_[p][k].gen;
@@ -868,7 +867,7 @@ void Instrument::noteOff(int part, int32_t handle, int offset) {
     if (!(handle & kLaneTag)) { sampler_[part].release(handle, offset); return; }   // by the handle, not the part's type now
     const int k = handle & 31, gen = (handle >> 5) & 0x3FF;
     if (k >= kNotes || !notes_[part][k].used || notes_[part][k].gen != gen) return;
-    Ev e{};
+    Ev e;
     e.on = 0;
     e.part = (uint8_t)part;
     e.note = (uint8_t)k;
@@ -1200,7 +1199,7 @@ void Instrument::render(float* left, float* right, int frames) {
         for (PreviewNote& pn : preview_) {
             if (pn.state == 0 && pn.at < end) {
                 const int k = allocNote(previewPart_, pn.midi, false, true);
-                Ev e{};
+                Ev e;
                 e.on = 1;
                 e.part = (uint8_t)previewPart_;
                 e.offset = (int16_t)(pn.at > clock_ ? pn.at - clock_ : 0);
@@ -1216,7 +1215,7 @@ void Instrument::render(float* left, float* right, int frames) {
                 }
             }
             if (pn.state == 1 && pn.off < end) {
-                Ev e{};
+                Ev e;
                 e.on = 0;
                 e.part = (uint8_t)previewPart_;
                 e.note = (uint8_t)pn.slot;
@@ -1242,7 +1241,7 @@ void Instrument::render(float* left, float* right, int frames) {
         if (e.on) {
             const EngineLanes::StartCost c = lanes_->startCost(e.part);
             room -= c.once + c.stays;
-            if (++starts > kStartsAlways && room < 0.0f && nev_ - i < kChordNotes / 2) break;
+            if (++starts > (waited ? kStartsAlways : 0) && room < 0.0f && nev_ - i < kChordNotes / 2) break;
             startsCost_ += c.once;
         }
         const int at = e.offset < 0 ? 0 : e.offset > frames ? frames : e.offset;

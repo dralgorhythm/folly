@@ -82,7 +82,7 @@ struct EngineDesc {
     float (*level  )(const void* voice);
 };
 
-static_assert(cap::kVoices <= 32, "render() returns one bit per voice in a uint32_t");
+static_assert(cap::kLaneVoices <= 32, "render() returns one bit per voice in a uint32_t");
 
 constexpr bool fitsCaps(const EngineDesc& d) {
     return d.patchBytes <= cap::kPatchBytes && d.voiceBytes <= cap::kVoiceBytes && d.nParams < kNoParam;

@@ -493,7 +493,7 @@ void stressLateBlock() {
     late->beginBlock();
     late->render(outL, outR, kBlock);
 }
-// stress.voices: K6's voice stress (six lanes asking for 24 held voices of a pool of 16, three of them chords) with the ladder at its bottom: a
+// stress.voices: K6's voice stress (six lanes asking for 24 held voices, the whole pool, three of them chords) with the ladder at its bottom: a
 // load source that always reads an overrun. What this block costs is what the governor can save a full pool to, so it must fit.
 app::Transport voicesTp;
 audio::Instrument* voices = nullptr;

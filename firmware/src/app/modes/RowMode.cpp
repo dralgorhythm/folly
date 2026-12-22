@@ -123,10 +123,21 @@ bool RowMode::apply(const Bind& bd, int d) {
         Ground& g = pj.grounds[ground()];
         if (bd.id == GroundBars && p_.transport().draft.on) { p_.say(Toast::StopToType); return true; }   // (the song being made is counted in its Grounds' bars)
         if (ground() != p_.transport().pat) p_.undoing().wide();   // (UNDO looks at the Ground on show first)
-        if (bd.id == GroundBars) g.bars = (uint8_t)clampi(g.bars + d, 1, cap::kGroundBars);
+        if (bd.id == GroundBars) {
+            const int was = g.bars, now = clampi(g.bars + d, 1, cap::kGroundBars);
+            if (now != was) {
+                if (pj.moves.n) p_.undoing().wide();   // (the song's knob moves are numbered again)
+                const AudioHold hold(p_.engine());
+                g.bars = (uint8_t)now;
+                if (const int lost = rowGroundBars(pj, ground(), was)) p_.say(Toast::ChangesFellOff, lost);
+            }
+        }
         else if (d > 0) {   // OWN: what is heard now becomes the Ground's, so nothing jumps
             if (g.bpm == kFollowBpm) g.bpm = pj.bpm;
-            if (g.swing == kFollowSwing) g.swing = pj.swing;
+            if (g.swing == kFollowSwing) {
+                const AudioHold hold(p_.engine());   // (a card may hold the project's swing: it holds the Ground's from here)
+                p_.transport().cards.swingOwn(pj, ground());
+            }
         } else { g.bpm = kFollowBpm; g.swing = kFollowSwing; }
         p_.dirty();
         return true;

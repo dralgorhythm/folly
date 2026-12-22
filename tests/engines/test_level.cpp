@@ -5,6 +5,7 @@
 //     on the peak of what it writes. Checked wherever the voice is above the tail's end (-60 dB of the hit's peak);
 //   - before that it is never under the peak so far (a new note reads at least its velocity: never taken for a quiet one). An FM or PRISM
 //     voice held on a sustaining patch is never ranked, so it is not judged until a bucket after its release;
+//   - a voice with an attack stage reads its velocity until the attack is over (a slow pad is on its way up, not quiet);
 //   - once render() has let the voice go, level() is 0, and an all-zero voice reads 0.
 // Reported: the largest gap between level() and the peak of the 2 x kBucket samples after it on a falling voice (what the lag costs).
 #include <cmath>
@@ -66,16 +67,21 @@ void one(const Table& t, int p, int note, uint8_t vel, bool gated, Worst& worst,
         for (int i = lo < 0 ? 0 : lo; i < hi && i < (int)out.size(); ++i) pk = std::fmax(pk, std::fabs(out[(size_t)i]));
         return pk;
     };
+    bool rising = true;   // the attack: the level has read the velocity since the note began, and the voice is not falling yet
+    double top = 0.0;
     for (size_t b = 0; b < lv.size(); ++b) {
         if (lv[b] < 0.0f) break;
         const int at = (int)(b + 1) * kSeg;
         const double l = lv[b], near = peak(at - B, at), far = peak(at - 2 * B, at);
+        top = std::fmax(top, near);
+        rising = rising && lv[b] == dsp::velGain(vel) && near >= 0.5 * top;
         if (far < dsp::kTailEnd * hitPk) continue;   // past the tail's end
         ++readings;
         // the first bucket after the start, and after a sustaining voice's release: at least the peak
         const bool sustained = gated && !(t.d->flags & kDecaysHeld);
         if (sustained && at < holdN) continue;   // held and sustaining: never ranked, so never measured (it reads its velocity)
         const bool first = at < B || (sustained && at < holdN + B);
+        if (rising && at >= B) continue;   // reads its velocity, never the little it has reached
         const bool bad = first ? l < peak(at - B, at) * 0.9999 : (l < near * 0.9999 || l > far * 1.0001);
         if (bad) {
             ++over;

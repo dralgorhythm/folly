@@ -20,6 +20,7 @@
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 #include "app/MidiMap.h"
+#include "app/Mint.h"
 #include "app/Model.h"
 #include "app/Roles.h"
 #include "engines/ColourParams.h"
@@ -554,6 +555,38 @@ static void testRowFace() {
 // once in a hand, no Starters), a lane key or OK plays the card with no hold, CLEAR takes it out of the hand (lifting it first), the right
 // arrow shows the song, and UNDO takes a hand edit back.
 // M5, M6: the song face's bottom row turns the picked slot's Ground: BARS, and TEMPO SONG or OWN (tempo and swing together).
+// L5: BARS turned after a take. A change keeps its time round and its place in it; one past the new end goes and is counted.
+static void testBarsMoveChanges() {
+    Rig r;
+    makeNewProject(*r.pj);
+    Project& pj = *r.pj;
+    pj.grounds[0].bars = 2;
+    pj.grounds[1].bars = 2;
+    rowSlotInsert(pj, 0, 0); pj.row[0].times = 4;
+    rowSlotInsert(pj, 1, 1); pj.row[1].times = 2;
+    const auto mute = [](int lane, int v) { return core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, (uint8_t)lane, 0, (uint16_t)v}; };
+    rowEventAdd(pj, 0, 3, mute(1, 1));     // 1st time round, bar 1
+    rowEventAdd(pj, 0, 99, mute(2, 1));    // 4th time round, step 3
+    rowEventAdd(pj, 0, 117, mute(3, 1));   // 4th time round, bar 2, step 5
+    rowEventAdd(pj, 1, 40, mute(4, 1));    // the other Ground's
+    const SongKnob k{core::kNoUnit, MoveKind::Energy, 0, 0};
+    moveSet(pj.moves, moveOf(0, 70, k, 2));   // 3rd time round, step 6
+    moveSet(pj.moves, moveOf(0, 90, k, 1));   // 3rd time round, bar 2
+    const auto steps = [&] { std::string v; for (int i = 0; i < pj.nRowEvents; ++i) v += std::to_string(pj.rowEvents[i].slot) + ":" + std::to_string(pj.rowEvents[i].step) + " "; for (int i = 0; i < pj.moves.n; ++i) v += "m" + std::to_string(pj.moves.v[i].step) + " "; return v; };
+    r.key(Key::Glob); r.key(Key::Right);
+    ok(r.label(5) == "BARS G1", "(the song face, slot 1's Ground)");
+    r.turn(5, 1);
+    ok(steps() == "0:3 0:147 0:165 1:40 m102 m122 ", "three bars: each change is in the same time round, at the same place: " + steps());
+    r.turn(5, -2);
+    ok(steps() == "0:3 0:51 1:40 m38 " && has(r.toast(), "2 CHANGES FELL OFF"), "one bar: the two in bar 2 are gone and the panel counts them: " + steps() + r.toast());
+    Project* was = new Project(pj);
+    sanitize(pj, nullptr);
+    ok(!memcmp((void*)&pj, (void*)was, sizeof(Project)), "and both lists are still valid ones");
+    delete was;
+    r.key(Key::SongK);
+    ok(steps() == "0:3 0:99 0:117 1:40 m70 m90 " && pj.grounds[0].bars == 2, "UNDO takes the turn back, changes and knob moves with the bars: " + steps());
+}
+
 static void testGroundPace() {
     Rig r;
     makeNewProject(*r.pj);
@@ -578,6 +611,15 @@ static void testGroundPace() {
     ok(r.pj->grounds[2].bpm == 90, "OWN again changes nothing");
     r.turn(6, -1);
     ok(r.pj->grounds[2].bpm == kFollowBpm && r.pj->grounds[2].swing == kFollowSwing && r.val(6) == "SONG" && r.pj->bpm == 120, "SONG: it follows the project again");
+    // L9: OWN while a card holds the project's swing for this Ground
+    r.pj->swing = 4;
+    const uint16_t none[cap::kLanes] = {};
+    const CardCtx c{2, 0, none};
+    ok(r.tp.cards.land(*r.pj, cardId("M06"), c) && r.pj->swing == 22, "(Loosen Up is down on Ground 3: the project's swing is the card's)");
+    r.turn(6, 1);
+    ok(r.pj->grounds[2].swing == 22 && r.pj->swing == 4, "TEMPO OWN under a card: what is heard stays, and the project's swing is its own again");
+    r.tp.cards.lift(*r.pj, CardSlot::When, c);
+    ok(r.pj->grounds[2].swing == 4 && r.pj->swing == 4, "the card lifts: the Ground's own swing is the value under it, not the card's");
 }
 
 static void testTableFace() {
@@ -2217,7 +2259,7 @@ static void testProjectFile() {
     Project* p = new Project; makeDefaultProject(*p);
     laneEd(*p, 0, 0).n = 0; laneEd(*p, 0, 0).st[0].chord = 200; p->bpm = 5; partEd(*p, 0).voices = 40;
     sanitize(*p);
-    ok(laneEd(*p, 0, 0).n == 1 && laneEd(*p, 0, 0).st[0].chord == kChordCount - 1 && p->bpm == 40 && partEd(*p, 0).voices == cap::kVoices, "sanitize clamps a damaged project");
+    ok(laneEd(*p, 0, 0).n == 1 && laneEd(*p, 0, 0).st[0].chord == kChordCount - 1 && p->bpm == 40 && partEd(*p, 0).voices == cap::kLaneVoices, "sanitize clamps a damaged project");
     delete p;
 }
 
@@ -7151,6 +7193,18 @@ static void testMint() {
     const std::string name = r.pj->minted[0].name;
     ok(isMinted(id) && r.pj->hand[1] == id && has(r.toast(), ("MINTED " + name).c_str()) && r.val(0) == name, "TEMP held + the three bars mints it into the picked slot: " + r.toast());
     ok(r.pj->minted[0].nFx == 1 && r.pj->minted[0].fx[0].by == held - filter && r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == held, "the card holds how far FILTER was from home; TEMP still holds it");
+    {
+        Str<96> says;
+        mintSays(r.pj->minted[0], says);
+        ok(std::string(says.c_str()) == (held > filter ? "FILTER UP" : "FILTER DOWN"), std::string("its page says what it changes (LS): ") + says.c_str());
+        MintedCard two = r.pj->minted[0];
+        two.nFx = 3;
+        two.fx[1] = two.fx[0];
+        two.fx[2] = MintFx{(uint8_t)CardDo::Rest, (uint8_t)CardTarget::None, 0, 0, -1, 0};
+        Str<96> more;
+        mintSays(two, more);
+        ok(std::string(more.c_str()) == std::string(says.c_str()) + ", ENERGY DOWN", std::string("a knob kept twice is said once: ") + more.c_str());
+    }
     r.ui->keyUp(Key::StepK);
     r.ui->settle();
     ok(r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == filter && r.pj->hand[1] == id, "TEMP let go: FILTER is home, the card stays");
@@ -7294,6 +7348,7 @@ int main() {
     testRowFace();
     testTableFace();
     testGroundPace();
+    testBarsMoveChanges();
     testMint();
     testUndoWaits();
     testThrowsEnd();
