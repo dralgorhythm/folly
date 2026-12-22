@@ -56,6 +56,16 @@ class EngineLanes {
     void setTailRoom(float units) { tailRoom_ = units; }
     // What one more note adds, in voice units: to the block it starts in alone, and to every block while it sounds (when it takes a new voice).
     struct StartCost { float once, stays; };
+    // `own`: it brings its own patch (locks); `late`: not made a step ahead, so it is compiled as it starts.
+    StartCost startCost(int lane, bool own, bool late) const {
+        StartCost c = startCost(lane);
+        if (own ? late : lanes_[lane].stale) c.once += compileUnits(lanes_[lane]);
+        return c;
+    }
+    // Once a block, before its notes: an engine that is dear to compile (kDearCompile) works out one changed lane's patch a block, or a change
+    // that moves every lane (a kit, a top knob) costs a third of a block at once. Till its turn a lane plays on with the patch it had, a few
+    // blocks (0.7 ms each); a note that starts on it brings the turn forward. Returns what the sounds that changed cost this block, in voice units.
+    float settleChanges();
     StartCost startCost(int lane) const {
         const Lane& L = lanes_[lane];
         if (!L.d) return {0.0f, 0.0f};
@@ -143,6 +153,7 @@ class EngineLanes {
         float after = 1.0f;                       // setGain: applied past the lane, only counted here (voiceLevel)
         float panL = 1.0f, panR = 1.0f;           // COLOUR's gains at 0 dB (faderOutside: setGain scales them)
         bool compiled = false;
+        bool stale = false;                       // the values moved and the base patch has not followed yet (settleChanges)
         int cap = 1;
         PatchBuf base;
         engines::colour::Patch cp{};
@@ -168,6 +179,7 @@ class EngineLanes {
 
     const void* patchOf(const Lane& L, const Slot& s) const { return s.patch < 0 ? L.base.b : locked_[s.patch].p.b; }
     void compile(Lane& L);
+    void freshen(Lane& L);                    // the base patch from the lane's values, if they moved since it was made
     void drop(int lane, int slot, bool giveBack);
     int freeLocked() const;
     void unlock(Lane& L, Slot& s);
@@ -175,6 +187,11 @@ class EngineLanes {
     static constexpr float kTailWorth = 0.003f;   // -50 dB, after the lane's gain
     static constexpr int kSpareVoices = 4;
     static constexpr float kStealBlocks = 4.0f;   // a steal renders the old voice's fade at once: two blocks of it, at up to twice cost()'s average
+    static constexpr float kChangeUnits = 2.0f;   // a changed sound: its values resolved, COLOUR, the governor's ladder; its engine's compile() on top
+    static float compileUnits(const Lane& L) { return !L.d ? 0.0f : L.d->flags & engines::kDearCompile ? 1.8f : 0.3f; }   // MODAL's; the dearest of the rest
+    float changes_ = 0.0f;
+    bool paused_ = false;                         // settleChanges left this block alone
+    int turn_ = 0;                                // the lane settleChanges looked at last
     static constexpr float kStartUnits = 1.0f, kStrikeUnits = 0.4f;   // a PRISM note, and a struck engine's: its start and its first control block
     bool lendTail(const Lane& L, int pick, int sounding);
     void renderVoices(Lane& L, float* l, float* r, int n);

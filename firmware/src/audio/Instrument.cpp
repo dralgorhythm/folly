@@ -1224,12 +1224,12 @@ void Instrument::render(float* left, float* right, int frames) {
     if (level_ > 0) dropSurplusStarts();
     // A block starts the notes it has room for; the rest of a big chord, and what comes after it, waits for the next one (0.7 ms).
     int pos = 0, i = 0, starts = 0;
-    startsCost_ = kQueueUnits * (float)(nev_ - waited);
+    startsCost_ = kQueueUnits * (float)(nev_ - waited) + lanes_->settleChanges();
     float room = startRoom_ - startsCost_;
     for (; i < nev_; ++i) {
         const Ev& e = ev_[i];
         if (e.on) {
-            const EngineLanes::StartCost c = lanes_->startCost(e.part);
+            const EngineLanes::StartCost c = lanes_->startCost(e.part, e.nLocks > 0, !aheadFits(e.part, e.locks, e.nLocks));
             room -= c.once + c.stays;
             if (++starts > (waited ? kStartsAlways : 0) && room < 0.0f && nev_ - i < kChordNotes / 2) break;
             startsCost_ += c.once;

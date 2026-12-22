@@ -2936,7 +2936,7 @@ static void testShedFloor() {
         const engines::EngineDesc* d = engines::at(e);
         if (!d->cost) continue;
         float worst = 0.0f, whole = 0.0f;
-        int moved = 0;
+        int moved = 0, priced = 0;
         for (int n = 0; n < 2000; ++n) {
             app::makeSound(so, d->id, engines::paramsOf);
             for (int p = 0; p < d->nParams; ++p) {   // half the knobs at an end
@@ -2945,6 +2945,19 @@ static void testShedFloor() {
                 so.params[p] = (int16_t)(at == 0 ? k.lo : at == 1 ? k.hi : draw(k.lo, k.hi));
             }
             for (int c = 0; c < engines::colour::kParams; ++c) so.colour[c] = (int16_t)draw(engines::colour::kParamDefs[c].lo, engines::colour::kParamDefs[c].hi);
+            // a patch made only to be costed (HitCtx::costOnly) costs what the one that plays does, whole and with each rung taken
+            // on the one before it, as the ladder asks (the lanes shed a whole patch once)
+            alignas(16) unsigned char plays[cap::kPatchBytes], costed[cap::kPatchBytes], shed[cap::kPatchBytes];
+            d->compile(so.params, {44100.0f, nullptr, nullptr, nullptr}, plays);
+            d->compile(so.params, {44100.0f, nullptr, nullptr, nullptr, nullptr, true}, costed);
+            bool as = d->cost(plays) == d->cost(costed);
+            for (int k = 1; d->shed && k <= 8; ++k) {
+                memcpy(shed, plays, d->patchBytes);
+                d->shed(shed, (uint8_t)((1u << k) - 1));
+                d->shed(costed, (uint8_t)((1u << k) - 1));
+                as = as && d->cost(shed) == d->cost(costed);
+            }
+            priced += !as;
             const cost::PartDesc pd = partDesc(*pj, 0);
             worst = fmaxf(worst, pd.voiceAt[pd.details]);
             whole = fmaxf(whole, pd.voiceAt[0]);
@@ -2958,6 +2971,7 @@ static void testShedFloor() {
                 same = re.voiceAt[k] == fresh.voiceAt[k] && re.laneAt[k] == fresh.laneAt[k] && re.engineMask[k] == fresh.engineMask[k] && re.colourMask[k] == fresh.colourMask[k];
             moved += !same;
         }
+        ok(priced == 0, std::string(d->name) + ": a patch made to be costed costs what the played one does: " + std::to_string(priced) + " of 2000 differ");
         ok(moved == 0, std::string(d->name) + ": recoloured is as described anew: " + std::to_string(moved) + " of 2000 differ");
         ok(worst <= kFloor, std::string(d->name) + ": at most " + std::to_string(worst) + " u a voice with every rung taken (" + std::to_string(whole) + " whole)");
     }
