@@ -191,7 +191,7 @@ Every lane has a source, and {{key:SOURCE}} is where you choose it.
 {{knob:SOURCE WORLD A/COMBINE}} decides who wins. `WORLD` plays the world alone. `BOTH` plays everything. `AGREE` plays only where the two meet. `SILENCE` lets your steps punch holes in the world.
 
 ### Keep what you heard
-{{key:PRINT}} takes what the lane just played and makes it the lane's steps. It works after the fact, so there is nothing to arm: hear it, like it, press it.
+{{key:PRINT}} takes what the lane just played and makes it the lane's steps. It works after the fact, so there is nothing to arm: hear it, like it, press it. It keeps one whole time round the Ground, so let it come round once first.
 
 ## worlds | The worlds
 

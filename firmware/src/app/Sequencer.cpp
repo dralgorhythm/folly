@@ -360,7 +360,7 @@ void Sequencer::step(uint32_t nowMs) {
     energize(tick, (uint32_t)ps);
     harm_.step(tick, ps);   // (after land(): a Ground that landed on this line starts its progression)
     tp_.shownStep = (int16_t)ps;
-    if (ring_) ring_->mark(tp_.gstep, ps);
+    if (ring_) ring_->mark(tp_.gstep, ps, tp_.pat);
     heardLanes_ = 0;   // the lanes some slot hears this step (most steps: none, and no lane pays for hear())
     static_assert(kLanes <= 32, "heardLanes_ is a lane mask");
     for (int s = 0; s < cap::kWorldSlots; ++s) if (ground().worlds[s].hear < kLanes) heardLanes_ |= 1u << ground().worlds[s].hear;

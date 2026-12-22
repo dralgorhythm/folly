@@ -328,7 +328,7 @@ static void edges() {
     {   // through the panel: one undo puts it all back; with nothing played, ● says so and leaves the undo waiting
         play::Script s;
         std::string err;
-        play::parseScript("project demo\nseed 1\nbars 3\n1.1.0 key Play tap\n", "undo", s, err);
+        play::parseScript("project demo\nseed 1\nbars 5\n1.1.0 key Play tap\n", "undo", s, err);
         play::Runner r(s);
         r.ui->keyDown(Key::Add);
         r.ui->keyUp(Key::Add);
@@ -347,11 +347,36 @@ static void edges() {
     }
 }
 
+// ---- 4. PRINT never takes a step it has not heard (fresh audit, ergonomics 3): pressed at every beat from PLAY on, and into the next Ground, a lane is
+// either left alone, and the panel says why, or it has a whole pass
+static void wholePass() {
+    int refused = 0, printed = 0;
+    for (int to = 0; to < 2; ++to)
+        for (int beat = 0; beat < 40; ++beat) {
+            const int first = to * 4;   // (the demo's Ground 1 is four bars)
+            const std::string at = std::to_string(first + beat / 4 + 1) + "." + std::to_string(beat % 4 + 1) + ".6";
+            play::Script s;
+            std::string err;
+            play::parseScript("project demo\nseed 1\nbars " + std::to_string(first + beat / 4 + 1) + "\n1.1.0 key Play tap\n" + (to ? "1.2.0 key Right tap\n" : "") + at + " key Add tap\n", "pass", s, err);
+            play::Runner r(s);
+            const Ground was = r.pj->grounds[to];
+            r.run(s);
+            const std::string said = r.ui->toast() ? r.ui->toast() : "", name = "Ground " + std::to_string(to + 1) + ", beat " + std::to_string(beat + 1) + ": ";
+            const bool whole = beat >= was.bars * 4;
+            ok(r.tp.pat == to, name + "that Ground plays");
+            ok(has(said.c_str(), whole ? "PRINTED" : "WHOLE PASS"), name + said);
+            if (!whole) ok(!memcmp(&was, &r.pj->grounds[to], sizeof(was)), name + "refused, and not a step has changed");
+            ++(whole ? printed : refused);
+        }
+    ok(refused && printed, "(both happened)");
+}
+
 int main() {
     const bool five = feelFive();
     offsets();
     printMidStep();
     edges();
+    wholePass();
     printf("feel 5 %s\n", five ? "pass" : "fail");
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
