@@ -90,7 +90,8 @@ static void hand(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, 
     const int sx0 = (kWidth - kTableSlots * kBigW - (kTableSlots - 1) * kBigGap) / 2;
     for (int s = 0; s < kTableSlots; ++s) {
         const uint16_t comes = f.wait.card[s];
-        const CardDef* d = cardById(comes ? comes : table.idAt((CardSlot)s));
+        CardDef own;
+        const CardDef* d = cardOf(pj, comes ? comes : table.idAt((CardSlot)s), own);
         const int x = sx0 + s * (kBigW + kBigGap);
         if (d) drawCard(cv, x, kTop, kBigW, kBigH, *d, true, false, acc);
         else cardPlace(cv, x, kTop, kBigW, kBigH, kSlotName[s], kDim);
@@ -100,7 +101,8 @@ static void hand(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, 
     const int hx0 = (kWidth - (cap::kHandSlots - 1) * kPitch - kCardW) / 2;
     for (int i = 0; i < cap::kHandSlots; ++i) {
         const uint16_t id = pj.hand[i];
-        const CardDef* d = cardById(id);
+        CardDef own;
+        const CardDef* d = cardOf(pj, id, own);
         const int centre2 = 2 * i - (cap::kHandSlots - 1);                    // the fan: cards drop toward the ends
         const int x = hx0 + i * kPitch, y = kHandTop + centre2 * centre2 / 8;
         const bool down = d && d->slot != CardSlot::None && table.idAt(d->slot) == id;
@@ -119,7 +121,8 @@ void drawHand(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) { h
 // state of that slot: its number, its card and the card's own line.
 void drawTable(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     hand(cv, ui, f, acc, ui.handCursor());
-    const CardDef* d = cardById(ui.project().hand[ui.handCursor()]);
+    CardDef own;
+    const CardDef* d = cardOf(ui.project(), ui.project().hand[ui.handCursor()], own);
     constexpr int kX = 840, kW = 108;   // the margin right of the table's three places
     Str<12> no;
     no.add("CARD ").num(ui.handCursor() + 1);
