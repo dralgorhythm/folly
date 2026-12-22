@@ -1234,12 +1234,15 @@ void Instrument::render(float* left, float* right, int frames) {
     for (int i = 1; i < nev_; ++i)
         for (int j = i; j > 0 && ev_[j - 1].offset > ev_[j].offset; --j) { const Ev t = ev_[j]; ev_[j] = ev_[j - 1]; ev_[j - 1] = t; }
     if (level_ > 0) dropSurplusStarts();
-    // A block starts the notes it has room for; the rest of a big chord, and what comes after it, waits for the next one (0.7 ms). So does all of
-    // it when a step line changed the sounds: they are bound at the start of a block, and the downbeat of a kit plays the kit.
+    // A block starts the notes it has room for; the rest of a big chord, and what comes after it, waits for the next one (0.7 ms). All of it
+    // waits when a step line changed the sounds, so a kit's downbeat plays the kit: the next block binds them, the one after starts the notes.
+    if (seq_->soundsLanded()) binding_ = kBinding;
+    const bool binds = binding_ > 0;
+    if (binds) --binding_;
     int pos = 0, i = 0, starts = 0;
     startsCost_ = kQueueUnits * (float)(nev_ - waited);
     float room = startRoom_ - startsCost_;
-    for (; i < nev_ && !seq_->soundsLanded(); ++i) {
+    for (; i < nev_ && !binds; ++i) {
         const Ev& e = ev_[i];
         if (e.on) {
             const EngineLanes::StartCost c = lanes_->startCost(e.part);

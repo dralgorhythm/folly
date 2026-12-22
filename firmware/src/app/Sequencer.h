@@ -85,7 +85,7 @@ class Sequencer {
     void reseed(uint32_t seed = kSeed) { seed_ = seed; }
     uint32_t runSeed() const { return runSeed_; }   // this run's (audio/EngineLanes: DRIFT draws from it too)
     int pending() const { return q_.count(); }
-    // The last block's step line changed the sounds (a kit, a knob of the song's): its notes are for what the next block plays with.
+    // The last block's step line changed the sounds (a kit, a knob of the song's): its notes are for what is bound after it.
     bool soundsLanded() const { return soundsLanded_; }
     int landingsWaiting() const { return tp_.due.waiting(); }   // taken from Transport::landings, not landed yet
     // The Energy level (app/Energy.h) this step plays at: what a world hit's rank and a step's window are cut against. Set at each step line.

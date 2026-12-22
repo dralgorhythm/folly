@@ -335,6 +335,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int nev_ = 0;                    // (between blocks: the starts that wait for the next one)
     float startRoom_ = 1e9f;         // what this block's note starts may cost, in voice units; no limit without a load to read
     float startsCost_ = 0.0f;        // what the last block's starts took of it, and will not again
+    static constexpr int kBinding = 2;   // blocks a note waits when its step line changed the sounds
+    int binding_ = 0;
 
     // The effects: with none in use the parts are summed straight into the output as before (bit for bit); otherwise each part has its
     // own buffer pair, which the section amps, sends and mixes. Sized to the board's block (I2S_BLOCK_SIZE 32): a longer render (a host
