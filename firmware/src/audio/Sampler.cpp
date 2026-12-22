@@ -282,6 +282,10 @@ void Sampler::stopAll() {
     for (Voice* v : v_) if (v) fade(*v, 0.006f);
 }
 
+void Sampler::stopReading(const int16_t* lo, const int16_t* hi) {
+    for (Voice* v : v_) if (v && v->h.data < hi && v->h.data + v->h.length > lo) fade(*v, 0.006f);
+}
+
 int32_t Sampler::start(const SampleHit& h, int maxVoices, int offset) {
     if (maxVoices < 1) maxVoices = 1;
     if (maxVoices > kVoices) maxVoices = kVoices;

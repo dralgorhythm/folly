@@ -333,17 +333,11 @@ class BoardServices : public app::Services {
         pj = *scratchProject;
         afterLoad(pj);
     }
-    // (noinline, both loads: otherwise each body is copied whole into its non-virtual thunk)
+    // (noinline: otherwise the body is copied whole into its non-virtual thunk)
     __attribute__((noinline)) void loadFactory(int i, app::Project& pj) override {
         showBusy(app::Toast::Loading);
         beforeLoad();
-        app::makeFactoryRow(i, pj);
-        afterLoad(pj);
-    }
-    __attribute__((noinline)) void loadStarter(uint16_t card, app::Project& pj) override {
-        beforeLoad();
-        app::makeNewProject(pj);
-        app::dealStarter(pj, card, 0, true);
+        app::makeFactoryProject(i, pj);
         afterLoad(pj);
     }
     const app::Project* peekSlot(int slot, int& missing) override {
@@ -416,8 +410,9 @@ static uint32_t tickMs() { return HAL_GetTick(); }
 
 // The samples the pattern on screen (and a queued one) needs, loaded before they are played: a lane moved to the sampler part, a
 // sample picked with a knob, a sample lock.
-// One sample into the cache. If the cache is full, the samples the project no longer uses are dropped first; the samplers fade out for
-// that (their voices read from memory that moves), the synth parts play on. False: stop trying for now (no card, no room at all, or it is still being read).
+// One sample into the cache. If the cache is full, samples the project no longer uses make way for it; what plays from the others plays on
+// (but a GRAIN lane's notes, which end). False: stop trying for now (no card, no room at all, or it is still being read).
+static bool letGoStandIn(int i);
 static bool need(int i) {
     // (memory comes back without anyone saying so: a wavetable's slot retires a while after its last note. So it is tried again, and only the first time says so)
     static uint32_t triedAt = 0;
@@ -427,13 +422,24 @@ static bool need(int i) {
     const auto noRoom = [&] { notFitting = i; if (!again) ui->say(app::Toast::SampleMemoryFull); return false; };
     board::Card::Load r = board::card.loadSome(*samples, i);
     if (r == board::Card::Load::Full) {
-        if (!board::card.canEvict(*samples, *project)) return noRoom();
-        instrument.stopSamplers();
-        const uint32_t t0 = HAL_GetTick();
-        while (!instrument.stopsTaken() && HAL_GetTick() - t0 < 100) {}
-        HAL_Delay(8);
-        if (board::card.evictUnused(*samples, *project)) r = board::card.loadSome(*samples, i);
-        if (r == board::Card::Load::Full) return noRoom();
+        if (!board::card.canEvict(*samples, *project)) return letGoStandIn(i) ? false : noRoom();
+        const auto faded = [] {   // the audio interrupt has the request, and what it fades is silent (6 ms)
+            const uint32_t t0 = HAL_GetTick();
+            while (!instrument.stopsTaken() && HAL_GetTick() - t0 < 100) {}
+            HAL_Delay(8);
+        };
+        const int16_t *lo, *hi;
+        if (board::card.makeHole(*samples, *project, lo, hi)) {
+            instrument.stopReading(lo, hi);
+            faded();
+        } else {   // the project's own samples lie in the way: they close up, and until they have, no sampler lane plays
+            board::card.liftCache(*samples, *project);
+            instrument.stopSamplers();
+            faded();
+            board::card.packCache(*samples);
+        }
+        r = board::card.loadSome(*samples, i);
+        if (r == board::Card::Load::Full) return letGoStandIn(i) ? false : noRoom();
     }
     if (again) notFitting = -1;
     return r != board::Card::Load::NoCard && r != board::Card::Load::More;   // (More: the rest on the next passes.) a bad file is marked and skipped, the rest still load
@@ -483,6 +489,15 @@ static void keepLanesSounding() {
         if (samples->items[want].data) laneHeard[l] = (int16_t)(want + 1);
         else samples->items[want].standIn = (uint16_t)(samples->items[want].bad ? 0 : laneHeard[l]);
     }
+}
+
+// With no room for both, the lane gives up the sample it had: silent until the new one is whole. True: there was one, so it is worth another try.
+static bool letGoStandIn(int i) {
+    const int had = samples->items[i].standIn;
+    if (!had) return false;
+    samples->items[i].standIn = 0;
+    for (int16_t& heard : laneHeard) if (heard == had) heard = 0;
+    return true;
 }
 
 static void loadNeededSamples() {
@@ -1049,7 +1064,7 @@ int main() {
     // NEMRUN.TXT: a board session (board/Session.h, docs/BOARD_TESTING.md). It may restart the board into the run's clock and NVIC layout.
     gRun = cardOk ? board::sessionBegin(gRunIndex, gRunCount, gRunDone) : nullptr;
     board::Card::Work work = board::Card::Work::None;
-    app::WorkPlace workAt{app::kNoSlot, 0, false};
+    app::WorkPlace workAt{app::kNoSlot, false};
     int workMissing = 0;
     if (gRun && (gRun->scene == board::SessionScene::Stress || gRun->scene == board::SessionScene::StressVoices)) {
         if (gRun->scene == board::SessionScene::StressVoices) app::makeVoiceStressProject(*project);
@@ -1062,7 +1077,7 @@ int main() {
         for (app::Sound& s : project->sounds) s.mute = 0;
     }
     else if (gRun && gRun->scene == board::SessionScene::DemoV0) app::makeDemoV0(*project);   // DEMO V0 (the demo play-through's project)
-    else if (gRun) app::makeFactoryProject(0, *project);   // DEMO, on the built-in drums: the same scene on every card
+    else if (gRun) app::makeDefaultProject(*project);   // DEMO, on the built-in drums: the same scene on every card
     else {   // L17: the last song, as it was at the last stop; with none, or SHIFT held at power-on, the demo set
         board::input.collect();
         const bool spared = board::crashSparesSong(gCrash);
@@ -1070,7 +1085,7 @@ int main() {
         if (cardOk && spared && !board::input.shiftHeld()) work = board::card.loadWork(*project, *scratchProject, *samples, workAt, workMissing);
         if (work != board::Card::Work::Loaded) {
             app::makeDemo(*project);
-            workAt = {-app::kFactoryProjects, 0, false};
+            workAt = {app::kDemoRow, false};
         }
         const uint32_t checkFrom = HAL_GetTick();
         if (cardOk) board::card.checkCard();   // (now, behind the start-up picture: the first keep must not stall a set)
