@@ -139,6 +139,17 @@ public:
         at_ = 0;
     }
 
+    // The main loop has written `what` of the project, which it worked out by itself from what is there (a sample's cut, its loop points), after
+    // follows(). With something to redo it is in no gesture: joining the last one would end what can be redone, and what it leaves behind when
+    // its sample goes is an entry no lane plays, which the next one takes.
+    template <class T>
+    void workedOut(const T& what) {
+        const size_t at = (size_t)((const uint8_t*)&what - (const uint8_t*)&pj_);
+        if (!j_.redos()) return;
+        j_.absorb(at, at + sizeof(T));
+        settled();   // (a song that was as saved still is: its mark moved with the cut)
+    }
+
     // Every pass of the main loop.
     void tick(uint32_t now) {
         if (away()) return;
