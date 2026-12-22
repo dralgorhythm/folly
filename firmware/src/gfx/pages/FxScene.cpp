@@ -394,11 +394,20 @@ void chorusSea(Canvas& cv, const UiFrameState& f, const int16_t* v, Box b, uint3
 // the two sides stand open, DAMP how cold and dull the far answers are, LOW CUT the fog lying on the water, MOD how it drifts, RETURN how bright
 // the answers are. MODEL is what stands on the shores: a cathedral (DIFFUSE: more of them behind), a shipyard's steel (DIFFUSION), a village (EARLY:
 // how large its near houses are), pylons and their wire (TENSION: how level it hangs), clouds that let stars go up (SHIMMER).
-// The dog in the boat turns its head to each answer.
+// The dog in the boat is half asleep: nothing here hurries.
 constexpr Figure kShores[] = {{0, 0, 112, 36}, {0, 36, 112, 36}, {0, 72, 112, 36}, {0, 108, 112, 36}, {0, 144, 112, 34}}, kHomes[] = {{118, 104, 112, 36}, {118, 140, 112, 36}, {230, 104, 88, 36}, {230, 140, 88, 36}}, kBanks[] = {{118, 0, 200, 27}, {118, 30, 200, 27}}, kGlow = {118, 63, 61, 34};
 constexpr uint32_t kDogCoat = 0xb85c2c;   // as DOG in tools/art/reverb_fjord.py
 constexpr Figure kBoat = {190, 59, 60, 34}, kDog = {262, 71, 15, 15}, kDogLooks = {280, 66, 17, 10}, kDogFaces = {300, 66, 17, 10}, kDogTail[] = {{282, 86, 16, 7}, {300, 80, 10, 15}};
 static_assert(sizeof kShores / sizeof kShores[0] == fx::kReverbModelCount, "a shore for each reverb model");
+// How brightly a place `at` ms away still shines: it comes up slowly and sinks slower, and a new hit takes over from the last without a flash.
+[[gnu::noinline]] float glimmer(const UiFrameState& f, bool frozen, float at, float rise, float fall) {
+    float swell = 0.0f;
+    for (int h = 0; h < UiFrameState::kPast && f.tp.playing; ++h) {
+        const float since = (float)f.past[h] - at, here = since < 0.0f ? 0.0f : since < rise ? since / rise : frozen ? 1.0f : expf((rise - since) / fall);
+        if (here > swell) swell = here;
+    }
+    return swell;
+}
 void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast) {
     constexpr int8_t kHomeOf[] = {1, -1, 3, 0, -1, 2, 1, 3};   // which homes stand on each shore, the nearest first; -1 the model's landmark
     constexpr int kFar = 258, kMiddle = 640, kLayers = 8, kPx = scenes::kPx, kWater = 156;   // y of the far end of the water, and how much nearer your feet are
@@ -419,21 +428,12 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
             cv.figure(x - (kGlow.w * gs >> 8) * kPx / 2, y - (kGlow.h * gs >> 8) * kPx / 2, kGlow.w, kGlow.h, cast, kGlow.x, kGlow.y, c, c, 0, nearest(strong * (float)(88 - 16 * i)), 0, 0, gs);
         }
     };
-    // how brightly a place still shines, `at` ms away: it comes up slowly and sinks slower, and a new hit takes over from the last without a flash
-    auto glimmer = [&](float at, float rise, float fall) {
-        float swell = 0.0f;
-        for (int h = 0; h < UiFrameState::kPast && age >= 0.0f; ++h) {
-            const float since = (float)f.past[h] - at, here = since < 0.0f ? 0.0f : since < rise ? since / rise : frozen ? 1.0f : expf(-(since - rise) / fall);
-            if (here > swell) swell = here;
-        }
-        return swell;
-    };
     for (int k = kLayers - 1; k >= 0; --k) {   // the far ones first
         const float at = 30.0f * exp2f((float)k) * (0.3f + 1.5f * size) + late;
         const float left = frozen ? 1.0f : 1.0f - at / dec, n = near(at);
         if (left <= 0.0f) continue;
         const float strong = left * (0.25f + 0.75f * back);
-        const float swell = age < 0.0f ? 0.25f : glimmer(at, 320.0f, 600.0f + 0.5f * at);   // stopped, they only glimmer; below in eighths, so that a shore is sent again only at a step
+        const float swell = age < 0.0f ? 0.25f : glimmer(f, frozen, at, 320.0f, 600.0f + 0.5f * at);   // stopped, they only glimmer; below in eighths, so that a shore is sent again only at a step
         const float lit = floorf(8.0f * swell * (0.45f + 0.55f * strong) + 0.5f) / 8.0f;
         const Figure& g = model == CLOUD || kHomeOf[k] < 0 ? kShores[model] : kHomes[kHomeOf[k]];   // the model's landmark on one shore near and one far, homes on the others, each its own
         const int s = 6 * nearest((float)kShores[0].w / (float)g.w * 430.0f / 6.0f * n * (0.75f + 0.5f * size) * (model == ROOM && k < 4 ? 0.7f + 0.6f * own : 1.0f)), wide = (g.w * s >> 8) * kPx, high = (g.h * s >> 8) * kPx;
@@ -475,7 +475,7 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
         cv.curve(kMiddle - half, ys, 2 * half, n > 0.4f ? 2 * kPx : kPx, mix(mix(acc, kPale, 130), kFog, alpha));
     }
     // you, your lantern and your dog
-    const float flare = floorf(6.0f * glimmer(0.0f, 280.0f, 900.0f) + 0.5f) / 6.0f;
+    const float flare = floorf(6.0f * glimmer(f, frozen, 0.0f, 280.0f, 900.0f) + 0.5f) / 6.0f;
     const int bx = 408, by = 333 + nearest(2.0f * sinf(time * 0.9f) + 3.0f * turn.spring()), lx = bx + 52 * kPx, ly = by + 6 * kPx;
     if (flare > 0.0f) glow(lx, ly, 330.0f, flare * 1.1f, mix(kLamp, acc, 120));
     // she is half asleep: by the time sounded, never by a hit, her head drifts to one shore and then the other, breathing, and now and then the tail goes over once
@@ -483,11 +483,12 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
     const int dx = bx + 31 * kPx, dy = by + 10 * kPx, wags = sinf(time * 0.6f) > 0.8f, looks = aside > 0.25f ? 1 : aside < -0.25f ? -1 : 0;
     const int hx = dx + kPx + nearest(4.0f * aside), hy = dy - 8 * kPx + nearest(1.5f + 1.5f * sinf(time * 1.3f));
     const Figure &t = kDogTail[wags], &h = looks ? kDogLooks : kDogFaces;
-    cv.figure(dx - (wags ? 7 : 11) * kPx, dy + (wags ? 0 : 6) * kPx, t.w, t.h, cast, t.x, t.y, acc, kLamp);
-    cv.figure(dx, dy, kDog.w, kDog.h, cast, kDog.x, kDog.y, acc, kLamp);
-    cv.figure(hx, hy, h.w, h.h, cast, h.x, h.y, acc, kLamp, looks < 0 ? Canvas::kMirror : 0);
+    auto put = [&](const Figure& g, int x, int y, int flip = 0) { cv.figure(x, y, g.w, g.h, cast, g.x, g.y, acc, kLamp, flip); };
+    put(t, dx - (wags ? 7 : 11) * kPx, dy + (wags ? 0 : 6) * kPx);
+    put(kDog, dx, dy);
+    put(h, hx, hy, looks < 0 ? Canvas::kMirror : 0);
     if (!looks) for (int e = 0; e < 2; ++e) cv.fill(hx + (6 + 4 * e) * kPx, hy + 3 * kPx, kPx, kPx, kDogCoat);   // count-ok: her two eyes, the lids half down
-    cv.figure(bx, by, kBoat.w, kBoat.h, cast, kBoat.x, kBoat.y, acc, kLamp);
+    put(kBoat, bx, by);
     if (flare > 0.0f) cv.fill(lx - 6, ly - 6, 12, 15, kWhite, nearest(255.0f * flare));
 }
 
@@ -537,9 +538,11 @@ void chorusReef(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t ac
             hi[i] = kHeight;
             lo[i] = (int16_t)(438 - high - nearest(9.0f * sinf((float)i * 0.045f) + 5.0f * sinf((float)i * 0.11f + 1.0f)) / kPx * kPx);
         }
-        cv.columns(0, lo, hi, gColumns.pick, kWidth / kPx, 0x84744c, 0x84744c, kPx);
-        for (int i = 0; i < kWidth / kPx; ++i) hi[i] = (int16_t)(lo[i] + 9);
-        cv.columns(0, lo, hi, gColumns.pick, kWidth / kPx, 0xb09868, 0xb09868, kPx);
+        constexpr uint32_t kSand[] = {0x84744c, 0xb09868};   // the whole of it, then its lit edge
+        for (const uint32_t c : kSand) {
+            cv.columns(0, lo, hi, gColumns.pick, kWidth / kPx, c, c, kPx);
+            for (int i = 0; i < kWidth / kPx; ++i) hi[i] = (int16_t)(lo[i] + 9);
+        }
     }
     // the dry sound, a stroke with each hit, and the boat over it
     const float age = f.tp.playing ? (float)f.hitAgeMs : 10000.0f, stroke = age < 420.0f ? age / 420.0f : 1.0f;

@@ -59,17 +59,19 @@ void flower(Canvas& cv, const Orbit& o, bool closed, uint32_t lane) {
     }
 }
 
+void centred(Canvas& cv, const Backdrop& cast, const Figure& f, int x, int y, uint32_t lane, uint32_t lit, int size) {
+    cv.figure(x - (f.w * kPx * size >> 9), y - (f.h * kPx * size >> 9), f.w, f.h, cast, f.x, f.y, lane, lit, 0, 255, 0, 0, size);
+}
+
 void globe(Canvas& cv, const Backdrop& cast, int x, int y, float r, uint32_t c, uint32_t lit) {
     const Globe& g = r > 50.0f ? kGlobes[0] : r > 31.0f ? kGlobes[1] : kGlobes[2];
     const int size = nearest(256.0f * r / g.r);
-    cv.figure(x - (g.f.w * size >> 8) * kPx / 2, y - (g.f.h * size >> 8) * kPx / 2, g.f.w, g.f.h, cast, g.f.x, g.f.y, c, lit, 0, 255, 0, 0, size);
+    centred(cv, cast, g.f, x, y, c, lit, size);
 }
 
 void star(Canvas& cv, const Backdrop& cast, int x, int y, float companion, uint32_t lane, uint32_t lit) {
-    const Figure& f = kStars[0];
-    cv.figure(x - f.w * kPx / 2, y - f.h * kPx / 2, f.w, f.h, cast, f.x, f.y, lane, lit);
-    const Figure& s = kStars[1];
-    cv.figure(x + nearest(30.0f * cosf(companion)) - 7, y + nearest(30.0f * sinf(companion)) - 7, s.w, s.h, cast, s.x, s.y, lane, lit, 0, 255, 0, 0, 128);
+    centred(cv, cast, kStars[0], x, y, lane, lit, 256);
+    centred(cv, cast, kStars[1], x + nearest(30.0f * cosf(companion)), y + nearest(30.0f * sinf(companion)), lane, lit, 128);
 }
 
 }  // namespace
@@ -108,14 +110,13 @@ void observatory(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         const int size = 2 * kPx + (kTail - k) * 9 / kTail;
         if (k) cv.fill(mx - size / 2, my - size / 2, size, size, mix(kStar, lane, 230 - 17 * k), 255 - 14 * k);
     }
-    cv.figure(mx - 25, my - 25, kMoon.w, kMoon.h, cast, kMoon.x, kMoon.y, lane, lit);
+    centred(cv, cast, kMoon, mx, my, lane, lit, 256);
     // the constellation: up to the top, down to SUSTAIN, along it, and out
     {
         const EnvelopeLine sky(env, kSkyX, kSkyTop, kSkyFoot, 8.2f, 24);
         sky.draw(cv, kPx, mix(lane, kNight, 190));
         for (int k = 0; k < 3; ++k) star(cv, cast, sky.x[k == 2 ? 4 : k + 1], sky.y[k == 2 ? 4 : k + 1], 4.0f * scenes::turns(sky.ms[k]), lane, kStar);   // count-ok: a star for each time
-        const Figure& s = kStars[1];
-        for (int k = 0; k < 4; k += 3) cv.figure(sky.x[k] - 13, sky.y[k] - 13, s.w, s.h, cast, s.x, s.y, lane, kStar);   // count-ok: where it starts, and where SUSTAIN ends
+        for (int k = 0; k < 4; k += 3) centred(cv, cast, kStars[1], sky.x[k], sky.y[k], lane, kStar, 256);   // count-ok: where it starts, and where SUSTAIN ends
         int x, y;
         if (on && sky.head(age, x, y)) round(cv, x, y, 10.0f, 10.0f, kStar);   // where the note is in it
     }
