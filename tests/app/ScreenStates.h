@@ -668,6 +668,23 @@ inline const ScreenStateList& screenStates() {
              r.ui->layerDown(1); r.ui->layerUp(1);
          }},
         // a hold and what it changes: FILL's Energy on its knob; TEMP's FILTER turned, with a mark where it goes home to
+        // after they land, on a page that is none of theirs: two cards, one of them part burnt down, lane 2 thrown into A and lane 5 into B, FILL held
+        {"strip_live", [](Rig& r) {
+             makeDemo(*r.pj); handDeal(r);
+             r.ui->keyDown(Key::Spare);
+             for (int l : {1, 2}) { r.ui->layerDown(l); r.ui->layerUp(l); }
+             r.ui->keyUp(Key::Spare);
+             r.ui->keyDown(Key::ModK);
+             for (int k = 0; k < 2; ++k) { r.ui->layerDown(1); r.ui->layerUp(1); }   // twice: it stays
+             r.ui->keyDown(Key::Shift);
+             for (int k = 0; k < 2; ++k) { r.ui->layerDown(4); r.ui->layerUp(4); }
+             r.ui->keyUp(Key::Shift);
+             r.ui->keyUp(Key::ModK);
+             r.play(200);
+             r.stepNext();
+             r.ui->keyDown(Key::Fill);
+             r.play(1100);
+         }},
         {"fill_held", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.ui->keyDown(Key::Fill); r.play(330); }},
         {"temp_held", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.ui->keyDown(Key::StepK); r.sv.now += 400; r.ui->tick(); for (int i = 0; i < 12; ++i) r.ui->turn(7, -3); }},
         // power-on, until the first frame (gfx::drawSplash, drawn by renderScreen): no stone lit yet; all lit, a waning gibbous; a new moon

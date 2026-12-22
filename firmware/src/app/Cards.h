@@ -135,6 +135,7 @@ struct CardMove {
     int16_t old;
 };
 
+struct CardLife { uint8_t bars = 0, life = 0; };   // the bars a card on the table has left, of its LIFE (0 of 0: it stays until it is lifted)
 struct CardOnTable {
     uint16_t id = kNoCard;
     uint16_t covered = kNoCard;   // the card it covers, back when it lifts
@@ -194,6 +195,13 @@ class CardTable {
 
     const CardOnTable& slot(CardSlot s) const { return t_[(int)s]; }
     uint16_t idAt(CardSlot s) const { return t_[(int)s].id; }
+    CardLife lifeAt(const Project& pj, CardSlot s) const {
+        CardDef own;
+        const CardDef* d = cardOf(pj, idAt(s), own);
+        if (!d || !d->life) return {};
+        const uint32_t gone = slot(s).steps / cap::kStepsPerBar;
+        return {(uint8_t)(gone < d->life ? d->life - gone : 0), d->life};
+    }
 
     // Card `id` lands: it takes its slot, covering what was there. False: no such card, a Starter, or a card with nothing to change here
     // (no lane its move works on, every value already at its end: release review B9). A card that is refused leaves the table and the

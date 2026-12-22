@@ -73,7 +73,6 @@ static void drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, co
 static void drawEmbers(Canvas& cv, const UiFrameState& f) {
     constexpr int kEmbers = cap::kStepsPerBar * 4, kW = 8, kFloor = 84;   // count-ok: four embers a step
     static constexpr uint8_t kHigh[cap::kRanks] = {4, 9, 15, 23};
-    static constexpr uint32_t kHeat[cap::kRanks] = {0x5a4232, 0x964a28, 0xd4703a, 0xffdc9a};
     const int e = f.energy < cap::kRanks ? f.energy : cap::kRanks - 1;
     const int at = f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep % cap::kStepsPerBar : -1;
     for (int k = 0; k < kEmbers; ++k) {

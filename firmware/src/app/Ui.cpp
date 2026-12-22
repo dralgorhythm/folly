@@ -213,6 +213,11 @@ void Ui::gestures(UiFrameState& f) const {
         if (waits(chordWait_)) f.wait.chord = (int8_t)(chordWait_.what - 1);
         f.wait.beat = f.tp.shownStep % cap::kStepsPerBeat < cap::kStepsPerBeat / 2;
     }
+    for (int s = 0; s < kTableSlots; ++s) {
+        f.cards[s] = tp_.cards.idAt((CardSlot)s);
+        f.cardLeft[s] = tp_.cards.lifeAt(pj_, (CardSlot)s);
+    }
+    for (int s = 0; s < cap::kSendSlots; ++s) f.thrown[s] = (uint16_t)thrown(s);
     Bind b[8];   // count-ok: the eight knobs
     bindings(b);
     const uint8_t rest = pattern().rest, energy = tp_.playing ? tp_.energy : tp_.fill ? (uint8_t)EN_PEAK : rest;   // (stopped, FILL held shows its steps)
