@@ -403,7 +403,7 @@ static std::vector<uint16_t> frameOf(Rig& r);
 static void testRowFace() {
     Rig r;
     makeNewProject(*r.pj);
-    r.key(Key::Glob);
+    r.key(Key::Glob); r.key(Key::Right);
     ok(r.ui->mode() == Mode::Song && r.label(0) == "GROUND" && r.label(1) == "TIMES" && r.label(2) == "LOOP" && r.cell(0).dis, "DECK opens ROW; an empty song greys the slot's knobs: " + r.labels(0));
     r.turn(0, 1);
     ok(has(r.toast(), "ADD A SLOT FIRST") && !r.pj->rowLen, "and turning one says why: " + r.toast());
@@ -472,7 +472,7 @@ static void testRowFace() {
         for (int y = 0; y < gfx::kHeight; ++y) rows += memcmp(&song[(size_t)y * gfx::kWidth], &loop[(size_t)y * gfx::kWidth], sizeof(uint16_t) * gfx::kWidth) != 0;
         ok(rows > 4 && rows < 40, "HOME's pill says SONG 2 while the song plays: " + std::to_string(rows) + " rows differ");
     }
-    r.key(Key::Glob);
+    r.key(Key::Glob); r.key(Key::Right);
     {   // the sheet being played shows what a world just played on it: a hit in the ring is a hole in the paper
         LaneHead& h = r.pj->grounds[9].lanes[2];
         const LaneHead was = h;
@@ -512,10 +512,63 @@ static void testRowFace() {
     r.key(Key::Play);
     // EXPORT makes the song now
     ok(r.ui->exportSongIndex() == kRowSong, "with a song, EXPORT makes the song");
-    r.key(Key::Glob); r.key(Key::Clear); r.key(Key::Clear);
+    r.key(Key::Glob); r.key(Key::Right); r.key(Key::Clear); r.key(Key::Clear);
     ok(!r.pj->rowLen && r.ui->exportSongIndex() == 0, "the last slot removed: EXPORT is Ground 1 again");
     for (int i = 0; i < cap::kRowSlots + 2; ++i) r.key(Key::Ok);
     ok(r.pj->rowLen == cap::kRowSlots && has(r.toast(), "SONG IS FULL"), "the song fills and then says so: " + r.toast());
+}
+
+// DECK's TABLE face (design 13.2): the double ring always opens it; + and - pick a hand slot, the CARD knob fills it from the deck (a card
+// once in a hand, no Starters), a lane key or OK plays the card with no hold, CLEAR takes it out of the hand (lifting it first), the right
+// arrow shows the song, and UNDO takes a hand edit back.
+static void testTableFace() {
+    Rig r;
+    const uint16_t d01 = cardId("D01"), m13 = cardId("M13");
+    for (int i = 0; i < cap::kHandSlots; ++i) r.pj->hand[i] = 0;
+    r.key(Key::Glob);
+    ok(r.ui->place() == Place::Deck && r.ui->onTable() && r.ui->faces() == 2 && r.ui->face() == 0 && r.label(0) == "CARD 1" && r.val(0) == "-", "the double ring opens TABLE, face one of two: " + r.labels(0));
+    r.turn(0, 1);
+    const uint16_t first = r.pj->hand[0];
+    const CardDef* fd = cardById(first);
+    ok(fd && fd->slot != CardSlot::None && r.val(0) == fd->name, "CARD turns the first table card of the deck into slot 1: " + r.val(0));
+    r.key(Key::Down);
+    ok(r.ui->handCursor() == 1 && r.label(0) == "CARD 2", "- picks the next hand slot");
+    r.turn(0, 1);
+    ok(r.pj->hand[1] && r.pj->hand[1] != first, "a card sits in a hand once: slot 2's first card is not slot 1's");
+    bool once = true, starters = false;
+    for (int k = 0; k < kDeckCards + 4; ++k) {
+        r.turn(0, 1);
+        const CardDef* d = cardById(r.pj->hand[1]);
+        once = once && r.pj->hand[1] != first;
+        starters = starters || (d && d->slot == CardSlot::None);
+    }
+    ok(once && !starters, "all the way round the deck: never slot 1's card, never a Starter");
+    r.turn(0, -1); r.turn(0, 1);
+    r.key(Key::SongK);
+    ok(has(r.toast(), "UNDONE"), "a hand edit is a project edit: UNDO takes it back (" + r.toast() + ")");
+    r.pj->hand[0] = d01; r.pj->hand[1] = m13;
+    r.tap(0);
+    ok(r.tp.cards.idAt(CardSlot::When) == d01 && has(r.toast(), "DOWN") && r.ui->sel() != 0 + 100, "on TABLE lane key 1 plays hand card 1, no hold: " + r.toast());
+    r.key(Key::Up);
+    r.turn(0, 1);
+    ok(r.pj->hand[0] == d01 && has(r.toast(), "LIFT Nothing on the One FIRST"), "a card that is down is not swapped out by the knob: " + r.toast());
+    r.key(Key::Ok);
+    ok(!r.tp.cards.idAt(CardSlot::When), "the three bars plays the picked slot's card: down, it lifts (" + r.toast() + ")");
+    r.key(Key::Ok);
+    ok(r.tp.cards.idAt(CardSlot::When) == d01, "and lands again");
+    r.key(Key::Clear);
+    ok(!r.pj->hand[0] && !r.tp.cards.any() && has(r.toast(), "LEFT THE HAND"), "the small ring takes the card out of the hand, lifting it first: " + r.toast());
+    r.key(Key::Clear);
+    ok(!r.pj->hand[0] && r.pj->hand[1] == m13, "on an empty slot it does nothing");
+    r.key(Key::Right);
+    ok(r.ui->place() == Place::Deck && r.ui->onSong() && r.label(0) == "GROUND", "the right arrow shows the song: " + r.labels(0));
+    r.tap(1);
+    ok(!r.tp.cards.any(), "there, lane keys are not cards");
+    r.key(Key::Glob); r.key(Key::Glob);
+    ok(r.ui->onTable(), "home and back: the double ring opens TABLE again, not the face last used");
+    r.key(Key::Glob);
+    r.tap(1);
+    ok(!r.tp.cards.any() && r.ui->sel() == 1, "on HOME a lane key is a lane");
 }
 
 static void testHand() {
@@ -2182,6 +2235,36 @@ static void testLaneDetail() {
     ok(all.detail == all.details && all.colourMask[all.detail] == 15 && all.engineMask[all.detail] != 0 && all.voices == 1, "at the bottom: every rung taken, one voice");
     app::makeSound(pj->sounds[1], core::unit::Drum, engines::paramsOf);
     ok(partDesc(*pj, 1).row && partDesc(*pj, 1).voiceAt[0] > 0.0f, "a DRUM lane is costed by its row");
+    delete pj;
+}
+
+// What the governor can always get back (release review P5): any settings of any engine, its lane's every detail rung taken, cost a voice no more
+// than this. A knob whose cost shed() can't take back shows here, and so does a rung kDetails has no room for.
+static void testShedFloor() {
+    constexpr float kFloor = 2.3f;   // PRISM's ADDITIVE into a BP or HP with every option it keeps (eight partials, OSC 2, sub, FILTER 2, CLIP)
+    Project* pj = new Project;
+    makeDefaultProject(*pj);
+    Sound& so = pj->sounds[0];
+    uint32_t seed = 1;
+    auto draw = [&](int lo, int hi) { seed = seed * 1664525u + 1013904223u; return lo + (int)((seed >> 8) % (uint32_t)(hi - lo + 1)); };
+    for (int e = 0; e < engines::count(); ++e) {
+        const engines::EngineDesc* d = engines::at(e);
+        if (!d->cost) continue;
+        float worst = 0.0f, whole = 0.0f;
+        for (int n = 0; n < 2000; ++n) {
+            app::makeSound(so, d->id, engines::paramsOf);
+            for (int p = 0; p < d->nParams; ++p) {   // half the knobs at an end
+                const core::ParamDef& k = d->params[p];
+                const int at = draw(0, 3);
+                so.params[p] = (int16_t)(at == 0 ? k.lo : at == 1 ? k.hi : draw(k.lo, k.hi));
+            }
+            for (int c = 0; c < engines::colour::kParams; ++c) so.colour[c] = (int16_t)draw(engines::colour::kParamDefs[c].lo, engines::colour::kParamDefs[c].hi);
+            const cost::PartDesc pd = partDesc(*pj, 0);
+            worst = fmaxf(worst, pd.voiceAt[pd.details]);
+            whole = fmaxf(whole, pd.voiceAt[0]);
+        }
+        ok(worst <= kFloor, std::string(d->name) + ": at most " + std::to_string(worst) + " u a voice with every rung taken (" + std::to_string(whole) + " whole)");
+    }
     delete pj;
 }
 
@@ -6081,6 +6164,7 @@ int main() {
     testEventQueue();
     testRowPlays();
     testRowFace();
+    testTableFace();
     testHand();
     testStepRecord();
     testLaneKeyHands();
@@ -6115,6 +6199,7 @@ int main() {
     testFx();
     testFxCost();
     testLaneDetail();
+    testShedFloor();
     testPresetFx();
     testSavePreset();
     testParts();

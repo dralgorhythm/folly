@@ -26,7 +26,11 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int hw = cv.text(F::kDisplay700_22, x, 135, no.c_str(), pc, Align::Left, 35);
         const bool solo = ui.soloed(i);
         cv.text(F::kDisplay600_16, x + hw + 6, 140, solo ? "SOLO" : p.mute ? "MUTE" : smp ? "SMP" : "SYN", solo ? kGood : p.mute ? kWarn : kDim, Align::Left, kLs04);
-        cv.text(F::kMono400_16, x, 173, idle ? "silent" : smp ? "samples" : soundName(p.engine, p.preset, p.role), kDim, Align::Left, 0, kInW);
+        Text name;
+        if (idle) name.add("silent");
+        else if (smp) sampleName(name, ui, i);
+        else name.add(soundName(p.engine, p.preset, p.role));
+        wrapText(cv, F::kMono400_16, x, 166, kInW, 18, 2, name.c_str(), kDim, Align::Left);   // (CLOSED HAT and RIM SHOT take two lines)
         cv.fill(x, kFadeY, 22, kFadeH, kStepOff, 255, 3);
         const int fh = faderAt((float)level);
         cv.fill(x, kFadeY + kFadeH - fh, 22, fh, pc, 255, 3);
