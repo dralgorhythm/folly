@@ -83,6 +83,7 @@
     X(KitNotKept, "KIT IS NOT KEPT")                        \
     X(ChangesKept, "# CHANGES KEPT")                        \
     X(SongFullLost, "SONG FULL: # LOST")                    \
+    X(RecWritesThese, "REC WRITES THESE")                    \
     X(RecWritesSteps, "REC WRITES STEP LANES")              \
     X(RecDeviceOnly, "REC: DEVICE ONLY")                    \
     X(Recorder, "RECORDER")                                 \

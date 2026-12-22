@@ -302,6 +302,14 @@ inline bool stepPlays(const Ground& g, int lane, int i, bool fill) {
     return euclidHit(h.len, k, h.euR, i % h.len) != on;
 }
 
+// The hits HITS counts: a STEPS lane's written ones, else the Euclid rhythm's.
+int laneHits(const Ground& g, int lane);
+// Lane `lane` as a Euclid rhythm of `k` hits. Written steps make way for it (kept, they would flip its hits), and it starts where the first of them was;
+// every step plays when it is hit, and keeps its note, velocity and gate. The caller holds the audio.
+void spreadHits(Ground& g, int lane, int k);
+// The lane's steps one place on (dir 1) or back (-1), round its length, each with its locks. The caller holds the audio.
+void turnSteps(Ground& g, int lane, int dir);
+
 // Key <-> what it names, given the lane's engine. lockParam: false for a step extra (lockStep gives it, else -1). lockKeyOf: -1 when the
 // unit is neither `engine` nor COLOUR, or the index is past what a sound holds.
 bool lockParam(uint8_t key, UnitId engine, core::ParamId* out);

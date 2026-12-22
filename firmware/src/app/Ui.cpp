@@ -148,8 +148,8 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
             break;
         case B::Hits:
             c.label.add("HITS");
-            c.value.num(ln.euK);
-            c.bar = ln.len ? (float)ln.euK / ln.len : 0;
+            c.value.num(laneHits(pattern(), ps.sel));
+            c.bar = ln.len ? (float)laneHits(pattern(), ps.sel) / ln.len : 0;
             c.dis = ln.source != SRC_STEPS && ln.source != SRC_EUCLID;   // (a turn would take the lane off its world, phrase or leader)
             if (c.dis) c.why = Toast::SourceMakesHits;
             break;
@@ -333,7 +333,7 @@ float Ui::knobBar(const Bind& bd) {
             return n > 1 ? (float)at / (float)(n - 1) : 0.0f;
         }
         case B::Length: return ln.len / (float)kLenMax;
-        case B::Hits: return ln.len ? (float)ln.euK / ln.len : 0.0f;
+        case B::Hits: return ln.len ? (float)laneHits(pattern(), ps.sel) / ln.len : 0.0f;
         case B::Root: return isSamplerPart(ps.sel) ? browser_.bar(pickFor(PickLane)) : -1.0f;   // a synth root has no bar: knobPlace's own switch places it
         default: return -1.0f;
     }
@@ -407,9 +407,10 @@ void Ui::apply(const Bind& bd, int d) {
             fixPage();
         }
             break;
-        case B::Hits:
-            ln.euK = (uint8_t)clampi(ln.euK + sg, 0, ln.len);
-            if (ln.euK) ln.source = SRC_EUCLID;   // an emptied lane: hits bring the rhythm back
+        case B::Hits: {
+            const AudioHold hold(engine_);   // (written steps and the rhythm that takes their place change together)
+            spreadHits(pattern(), ps.sel, laneHits(pattern(), ps.sel) + sg);
+        }
             break;
         default: break;
     }
@@ -652,6 +653,7 @@ void Ui::start() {
 
 void Ui::stop() {
     if (tp_.playing) recLatched_ = false;   // (a take ends with the run)
+    recSaid_ = false;
     tp_.playing = 0;
     tp_.gstep = -1;
     tp_.pstep = 0;
@@ -729,6 +731,7 @@ void Ui::keyDown(Key k) {
         case Key::ModK:   // FX: opens on its release, unless it threw a lane while held
             fxDown_ = true;
             fxThrew_ = false;
+            dirty();
             return;
         case Key::Count: return;
         default: pressKey(k); return;
@@ -778,6 +781,7 @@ void Ui::keyUp(Key k) {
     }
     if (k == Key::ModK && fxDown_) {
         fxDown_ = false;
+        dirty();
         for (uint32_t& t : throwTapped_) t = 0;
         if (!fxThrew_) pressKey(Key::ModK);
     }
@@ -1168,7 +1172,7 @@ void Ui::clearKey() {
         say(Toast::LaneEmpty, ps.sel + 1);
         return;
     }
-    const bool second = hasClearPress_ && now - lastClear_ < kDoubleClearMs;
+    const bool second = (hasClearPress_ && now - lastClear_ < kDoubleClearMs) || ln.source == SRC_STEPS;   // (written steps are all the lane has)
     Str<40> label;
     if (second) {
         label.add("LANE ").num(ps.sel + 1).add(" EMPTIED");
@@ -1603,7 +1607,10 @@ void Ui::noteKey(int i) {
     LiveHit h{(uint8_t)ps.sel, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_, (uint8_t)(rec ? 1 : 0)};
     h.notch = (int8_t)i;
     tp_.live.push(h);
-    if (tp_.playing) return;
+    if (tp_.playing) {
+        if (!rec && !taking() && !recSaid_) { recSaid_ = true; say(Toast::RecWritesThese); }   // (stopped, the same keys write)
+        return;
+    }
     const int len = lane().len;
     if (len <= 0) return;
     StepCore& st = step(ps.sel, ps.cursor % len);
