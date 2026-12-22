@@ -1224,6 +1224,7 @@ static void testFxSection() {
         FxRig off;
         off.f.amp[0][0] = 0;
         off.f.comp[0] = 1;
+        off.f.comp[5] = 0;     // no makeup
         off.f.comp[6] = 0;     // comp MIX 0 so only the dry bus remains
         off.run(300, sine);
         double dev = 0;

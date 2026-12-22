@@ -341,10 +341,24 @@ void Instrument::syncParts() {
             if (redo) trimNotes(i, cap_[i]);   // fewer voices (the knob, the governor's voice rung): held notes go now, not at the next start
             lanes_->shed(i, shedEngine_[i], shedColour_[i]);   // the governor's detail rungs (CostBridge laneDetails: COLOUR's, then the row's own)
         }
-        partGain_[i] = laneGain(i, (colourLaid_[i] >> engines::colour::LEVEL) & 1 ? res_.colour(i) : pj_->sounds[i].colour);   // the sound's level (COLOUR LEVEL; a step's lock on it holds)
+        const bool locked = (colourLaid_[i] >> engines::colour::LEVEL) & 1;
+        partGoal_[i] = laneGain(i, locked ? res_.colour(i) : pj_->sounds[i].colour);   // the sound's level (COLOUR LEVEL; a step's lock on it holds)
+        if (locked) partGain_[i] = partGoal_[i];   // (its hit starts on it)
         fx_.setDuckAmount(i, i == duckSource_ ? 0.0f : (float)res_.colour(i)[engines::colour::DUCK] * 0.001f);   // (what plays, overlays on; the source never ducks itself)
     }
     banksSeen_ = banksGen;
+}
+
+// A turn of LEVEL or MAIN glides (kLevelMs), a block at a time. Taken at once: a lane that is silent, and a move of 6 dB or more, which no hand
+// makes inside a glide: a card's or a load's, whose downbeat must not start soft.
+__attribute__((noinline)) void Instrument::glideLevels(int frames, float main) {
+    const float k = 1.0f - expf(-(float)frames * 1000.0f / (kLevelMs * (float)sr_));
+    const auto glide = [k](float& now, float to, bool heard) {
+        const bool near = fabsf(to - now) < 1e-3f * to, turned = now > 0.5f * to && now < 2.0f * to;
+        now = near || !turned || !heard ? to : now + k * (to - now);
+    };
+    for (int p = 0; p < kSounds; ++p) if (partGain_[p] != partGoal_[p]) glide(partGain_[p], partGoal_[p], (sounding_ >> p) & 1u);
+    if (main_ != main) glide(main_, main, true);
 }
 
 void Instrument::setBanks(const WaveBanks* banks) {
@@ -1020,7 +1034,7 @@ void Instrument::recolour() {
         const uint32_t moved = laid | colourLaid_[p];   // what a lock holds now, and what one held until now (those go home)
         colourLaid_[p] = laid;
         lanes_->recolour(p, c, moved);
-        if ((moved >> engines::colour::LEVEL) & 1) partGain_[p] = laneGain(p, (laid >> engines::colour::LEVEL) & 1 ? c : pj_->sounds[p].colour);
+        if ((moved >> engines::colour::LEVEL) & 1) partGain_[p] = partGoal_[p] = laneGain(p, (laid >> engines::colour::LEVEL) & 1 ? c : pj_->sounds[p].colour);
         if ((moved >> engines::colour::DUCK) & 1) fx_.setDuckAmount(p, p == duckSource_ ? 0.0f : (float)c[engines::colour::DUCK] * 0.001f);
     }
 }
@@ -1153,6 +1167,8 @@ void Instrument::render(float* left, float* right, int frames) {
             for (float& was : samplerGain_[p]) was = useFx ? (g > 0.0f ? was / g : 0.0f) : was * g;
         }
     useFx_ = useFx;
+    const float main = pj_->master / 127.0f * kMasterScale;
+    if (main != main_ || memcmp(partGain_, partGoal_, sizeof partGain_) != 0) glideLevels(frames, main);
     sounding_ = 0;
     for (int p = 0; p < kSounds; ++p) {
         if (useFx) {
@@ -1229,7 +1245,7 @@ void Instrument::render(float* left, float* right, int frames) {
     audition_.render(left, right, frames);
     // the master, its limiter, the meters
     float pl = peak_[0], pr = peak_[1];
-    limit_.process(left, right, frames, pj_->master / 127.0f * kMasterScale, pl, pr);
+    limit_.process(left, right, frames, main_, pl, pr);
     peak_[0] = pl;
     peak_[1] = pr;
     for (int p = 0; p < kSounds; ++p) active_[p] = type_[p] == core::unit::Sampler ? sampler_[p].active() : lanes_->sounding(p) + (p == previewOut_ ? lanes_->sounding(EngineLanes::kPreview) : 0);

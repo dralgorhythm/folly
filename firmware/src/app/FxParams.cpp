@@ -30,7 +30,7 @@ static const FxParamDef kChorus[kFxParams] = {
     LIN("WIDTH", Pct, 0, 100, 100), EXP("TONE", Hz, 1000, 16000, 8000), EXP("HPF", Hz, 20, 1000, 100), LIN("RETURN", Pct, 0, 100, 100)};
 static const FxParamDef kComp[kFxParams] = {
     LST("ACTIVE", kOff, 0), LIN("THRESH", Db, -60, 0, -18), LST("RATIO", kRatio, 3), EXP("ATTACK", Ms, 0.1, 100, 10),
-    EXP("RELEASE", Ms, 10, 1000, 150), LIN("MAKEUP", Db, 0, 24, 3), LIN("MIX", Pct, 0, 100, 100), EXP("SC HPF", Hz, 20, 300, 60)};
+    EXP("RELEASE", Ms, 10, 1000, 150), LIN("MAKEUP", Db, 0, 24, 6), LIN("MIX", Pct, 0, 100, 100), EXP("SC HPF", Hz, 20, 300, 60)};
 // DUCK DEPTH and RELEASE (values 8 and 9 of COMP): DEPTH scales every sound's DUCK amount, RELEASE is the envelope's fall (fx/Duck.h)
 // SOURCE: the lane whose hits pump the others; lane 1, the kick, unless told otherwise (a file without it reads that too)
 static const char* const kDuckSources[] = {"LANE 1", "LANE 2", "LANE 3", "LANE 4", "LANE 5", "LANE 6", "LANE 7", "LANE 8", "LANE 9", "LANE 10"};

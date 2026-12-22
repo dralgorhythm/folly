@@ -21,7 +21,7 @@ fm_body f79f1a41bb8a9c64
 fm_excite f98f1fa3c39cca90
 fx-amp ea1a3204b8c625f4
 fx-chorus 87d05cb21350c0f0
-fx-comp 0e66a8d2325c7fa8
+fx-comp 8564b0fdba02d275
 fx-delay 98811c17750c9013
 fx-delay-echo 72f128b33dc7352d
 fx-duck 152dce0cd4515e58
