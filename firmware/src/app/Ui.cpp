@@ -301,7 +301,8 @@ void Ui::frame(UiFrameState& f) const {
     f.late = pictureIsLate() ? late_ : -1;
     f.lateValue = lateValue_;
     f.hand = handDown_;
-    f.hitAgeMs = clock_.nowMs() - tp_.hitAtMs[ps.sel];
+    f.nowMs = clock_.nowMs();
+    f.hitAgeMs = f.nowMs - tp_.hitAtMs[ps.sel];
     f.sounding = sounding();
     f.moves = moves_.at(clock_.nowMs());
     chase(f);
@@ -1584,7 +1585,7 @@ void Ui::songTick() {
     if (s.settled != s.landed) {   // it landed: the rest of it, a piece a hold, before anything can queue a Ground or play the row
         for (int i = 0; i < songswap::kRestPieces; ++i) {
             const AudioHold hold(engine_);
-            songswap::rest(pj_, *s.other, i, s.ground < kGrounds ? s.ground : 0);
+            songswap::rest(pj_, *s.other, i, s.ground < kGrounds ? s.ground : 0, s.row);
         }
         s.settled = s.landed;
         if (n.back) songBack(n);
@@ -1619,7 +1620,9 @@ void Ui::songTick() {
     undo_.lands(lab.c_str(), true);
     {
         const AudioHold hold(engine_);
-        s.ground = 0;
+        const Project& next = *s.other;   // (a song with a row plays it, from its first slot's Ground; any other loops its first Ground)
+        s.row = next.rowLen > 0 && next.row[0].ground < kGrounds;
+        s.ground = s.row ? next.row[0].ground : 0;
         s.posted = (uint8_t)(s.posted + 1);
         tp_.rowNext = RowNext::Loop;
         tp_.rowNextAt = (uint8_t)kGrounds;   // (no Ground of this project: the first of the other one, which the landing brings)
@@ -2091,6 +2094,7 @@ void Ui::undoNow(bool again) {
         {
             const AudioHold hold(engine_);
             tp_.song.ground = tp_.song.left;
+            tp_.song.row = 0;   // (back on the Ground it left, looping: where in its row it was is not kept)
             tp_.song.posted = (uint8_t)(tp_.song.posted + 1);
             tp_.rowNext = RowNext::Loop;
             tp_.rowNextAt = (uint8_t)kGrounds;
@@ -2597,7 +2601,7 @@ bool Ui::movesBetweenSteps() const {
     if (m == Mode::World || m == Mode::Listen || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page() == kFaceColour)) return true;
     if (onSong() && songOn()) return true;                      // the light crossing the sheet
     if (m == Mode::Browse) return browseMode_.sounds() && (clock_.nowMs() - tp_.hitAtMs[sel()] < kPulseMs || clock_.nowMs() - browseMode_.heardAt() < kPulseMs);   // the ring round the sound on trial
-    if (m == Mode::Source) return true;   // the world that plays the lane, or the light going round its own stones
+    if (m == Mode::Source) return true;   // the world that plays the lane, or the light going from stone to stone
     if (m != Mode::Sound || (p != Place::Excite && p != Place::Body && p != Place::Colour)) return false;
     return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0;
 }
@@ -2626,7 +2630,8 @@ void Ui::tick() {
     songTick();   // (first: the journal must not look at a song half in)
     kitSettles();
     if (rowMode_.lapsed()) dirty();
-    songKitStage(pj_, tp_);
+    if (nextSong_.posted && tp_.song.row && tp_.song.waits()) songKitStage(*tp_.song.other, tp_, 0);   // (the kit of the first slot of the song that comes, ahead of its line)
+    else songKitStage(pj_, tp_);
     if (songKitSeen_ != tp_.songKit.moved) { songKitSeen_ = tp_.songKit.moved; engine_.wavesChanged(); ensurePage(); dirty(); }   // the song changed the kit
     settle();
     writeRecorded();
@@ -2728,7 +2733,7 @@ void Ui::tick() {
     }
     if (late_ >= 0 && now - pictureAt_ >= kPictureMs) { late_ = -1; pictureAt_ = now; dirty(); }
     if (turnEnc_ >= 0 && now - turnAt_ >= kTurnLitMs) { turnEnc_ = -1; dirty(); }
-    if (turnEnc_ >= 0 && (ps.mode == Mode::Sound || ps.mode == Mode::Fx) && now - turnAt_ < kSpringMs) dirty();   // what a turn sets swinging in a scene
+    if (turnEnc_ >= 0 && (ps.mode == Mode::Sound || ps.mode == Mode::Fx || ps.mode == Mode::Source) && now - turnAt_ < kSpringMs) dirty();   // what a turn sets swinging in a scene
     if (chase_.on) dirty();   // a runner still on its way
     const int shown = tp_.playing ? tp_.shownStep : -1;
     if (shown != lastShown_) { lastShown_ = shown; shownAt_ = now; dirty(); }

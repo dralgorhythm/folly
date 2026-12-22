@@ -138,6 +138,9 @@ to the root and restarts: the bootloader installs the plain one, and `K10A` does
 bootloader did not see the file after a reset. Every block says `packed=1` or `packed=0`. Limits: the "Flash space" row below; GRAIN's cost is lane 1 in
 `units_x100` (six grains, on average) and in `worst_block` (eight).
 
+**K11** (run sheet `/mnt/project-files/board/k11-run-sheet.md`): one build, packed if K10 passes the packed code. By hand, then K9's loads and parts again, the five songs, the views
+with the pages under the first ones and SOURCE on a lane a world plays, the worlds and three laps of the demo. Limits as K9's, and 0 late blocks everywhere.
+
 ### Staged changes (A/B builds)
 
 Every pull request builds the firmware once with all the options that are OFF turned ON together (`tools/staged_build.sh`), so declare a staged option as one `option(DBOY_... OFF)` line in `firmware/CMakeLists.txt`.
