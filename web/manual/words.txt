@@ -173,6 +173,16 @@ ROW: Moves along the shelf: DEMO, the new songs, your songs, then EXPORT.
 EXPORTS: What to export: the song, once there is one, or one Ground.
 EXPORT: What to make: a WAV, stems, or a MIDI file.
 
+[DECK TABLE]
+CARD: The card in the picked place of your hand.
+
+[DECK SONG]
+GROUND: Which Ground the picked part plays.
+TIMES: How many times it plays before the song moves on.
+LOOP: At the end, start again or stop.
+STARTER: The Starter that {{key:SHIFT}} with {{key:OK}} deals onto this part's Ground.
+ROUND: The number of the Round that {{key:SHIFT}} with {{key:PRINT}} deals.
+
 [INFO]
 KEY: The song's home note.
 SCALE: The notes that belong to the song.
