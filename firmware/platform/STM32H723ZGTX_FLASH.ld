@@ -34,10 +34,10 @@
 /* Entry Point */
 ENTRY(Reset_Handler)
 
-/* Highest address of the user mode stack. DBOY_STACK_DTCM (CMake, --defsym) moves it from the end of AXI SRAM to the end of DTCM:
-   zero wait states and no D-cache traffic for the main loop's and the render ISR's spills (docs/HARDWARE_AUDIT.md, #68).
+/* Highest address of the user mode stack: the end of DTCM, zero wait states and no D-cache traffic for the main loop's and the render ISR's spills
+   (docs/HARDWARE_AUDIT.md, #68; proven in K1).
    Safe for DMA: the SD driver bounces buffers outside AXI SRAM (SD_DMA_REACHES) and no other DMA uses stack memory. */
-_estack = DEFINED(DBOY_STACK_DTCM) ? ORIGIN(DTCMRAM) + LENGTH(DTCMRAM) : ORIGIN(RAM_D1) + LENGTH(RAM_D1);
+_estack = ORIGIN(DTCMRAM) + LENGTH(DTCMRAM);
 /* Generate a link error if heap and stack don't fit into RAM */
 _Min_Heap_Size = 0x2000;      /* required amount of heap  */
 _Min_Stack_Size = 0x4000; /* required amount of stack */
@@ -178,7 +178,6 @@ SECTIONS
     PROVIDE ( end = . );
     PROVIDE ( _end = . );
     . = . + _Min_Heap_Size;
-    . = . + (DEFINED(DBOY_STACK_DTCM) ? 0 : _Min_Stack_Size);
     . = ALIGN(8);
   } >RAM_D1
 
@@ -193,11 +192,11 @@ SECTIONS
     _edtcm_bss = .;
   } >DTCMRAM
 
-  /* With DBOY_STACK_DTCM the stack takes the top of DTCM: a link error if it does not fit above .dtcm_bss. */
+  /* The stack takes the top of DTCM: a link error if it does not fit above .dtcm_bss. */
   ._dtcm_stack (NOLOAD) :
   {
     . = ALIGN(8);
-    . = . + (DEFINED(DBOY_STACK_DTCM) ? _Min_Stack_Size : 0);
+    . = . + _Min_Stack_Size;
   } >DTCMRAM
 
   .RAM_D2 (NOLOAD) :

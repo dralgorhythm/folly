@@ -35,6 +35,8 @@ struct WaitingView {
     static_assert(kTableSlots == 3, "any() asks every slot");   // count-ok: When, What, Where
 };
 
+constexpr int kShiftMapParts = 3;   // it is drawn and taken away in thirds, left to right
+
 struct UiFrameState {
     TransportView tp;
     uint16_t group = 0;         // MIX: the lanes whose keys are held, that turn together (a bit a lane); 0: none
@@ -47,7 +49,8 @@ struct UiFrameState {
     int degradeLevel = 0;       // ladder steps the CPU governor has applied (0 while it is off)
     float duck = 0.0f;          // how far DUCK's envelope is down now, 0..1, its DEPTH in it (the MIX page; 0 elsewhere)
     int active = -1;            // the knob being turned (its capsule lights: design 5), -1 none
-    bool shiftMap = false;      // SHIFT held alone: the panel map over the page (C2)
+    int late = -1, lateValue = 0;   // a list knob turned fast: the page's picture still shows this knob at this value (Ui::pictureLater), -1 none
+    uint8_t shiftMap = 0;       // SHIFT held alone: how much of the panel map lies over the page (C2), in kShiftMapParts
     uint32_t hitAgeMs = 0;      // since the selected lane last played a note
     bool sounding = false;      // that lane has a voice sounding (or was struck a moment ago and is about to)
     bool plays = false;         // its picture plays: the transport runs, or a hit by hand still plays out in it

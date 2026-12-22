@@ -105,6 +105,7 @@ class Ui : public Panel, public ViewSource {
     int worldLane(int slot, int channel) const override;
     uint8_t worldEnergy() const override { return tp_.playing ? tp_.energy : pattern().rest; }
     bool worldChoosing(int& gives) const override;
+    bool worldTurning() const override { return turnEnc_ >= 0 && turnEnc_ < cap::kWorldKnobs; }
     void frame(UiFrameState& f) const;   // the snapshot a frame is drawn from (after settle(); app/UiFrameState.h)
     // Where its value sits between its limits, 0..1, or below 0 if it has none. For a panel whose knobs have stops (the web version). `stop`: how far apart its values are on that
     // travel, 0 when they are too close to matter, so a drag between two values of a short list can go to the nearer one.
@@ -134,6 +135,8 @@ class Ui : public Panel, public ViewSource {
     int mixSub() const { return mixerMode_.sub(); }
     void settle() override;   // the UI's state made valid for the model as it is now (also before drawing)
     int rowCursor() const { return rowMode_.cursor(); }   // ROW: the slot picked
+    const Project* rowWouldBe(int* ground) const { return rowMode_.wouldBe(ground); }   // what STARTER or ROUND would deal, null none
+    int rowRoundPick() const { return rowMode_.roundPick(); }   // the number under ROUND
     int rowRound() const { return rowMode_.round(); }     // the Round the song is, 0 none
     static constexpr int kDeckTable = 0, kDeckSong = 1, kDeckChanges = 2;   // DECK's faces (modes/Views.cpp kDeck)
     bool onTable() const { return ps.mode == Mode::Song && deckFace_ == kDeckTable; }   // DECK's TABLE face is on screen: the lane keys are the hand's cards
@@ -266,8 +269,19 @@ class Ui : public Panel, public ViewSource {
     uint32_t turnAt_ = 0;
     // SHIFT held alone for kShiftMapMs draws the panel map (C2, control clarity); a key, knob or lane key while it is held was a SHIFT + gesture: no map
     uint32_t shiftAt_ = 0;
-    bool shiftUsed_ = false, shiftMapShown_ = false;
+    bool shiftUsed_ = false;
     bool shiftMap() const;
+    // It covers the whole screen, a tenth of a second to send, so it comes and goes a part at a time and the page moves in between
+    uint8_t mapParts_ = 0;
+    uint32_t mapAt_ = 0;
+    // A list knob (a MODEL, a filter's TYPE) turned fast swaps the whole picture at every click, which strobes: the sound and the number follow at once,
+    // the picture at most once in kPictureMs. late_: the knob the picture still shows as it was, -1 none
+    void pictureLater(int enc, int was);
+    bool pictureIsLate() const { return late_ >= 0 && latePage_ == ps.page && lateLane_ == ps.sel && ps.mode == Mode::Sound; }
+    int8_t late_ = -1, lateLane_ = 0;
+    int16_t lateValue_ = 0;
+    int latePage_ = 0;
+    uint32_t pictureAt_ = 0;
     void shiftUse() { if (ps.shift && !shiftUsed_) { shiftUsed_ = true; dirty(); } }
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
     // (ROOT, FOLDER, LENGTH, HITS) are the one switch left in Ui.cpp; the knobs that only turn a number are rows of a table (app/Binding.h, Bindings.cpp).

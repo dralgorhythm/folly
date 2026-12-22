@@ -38,7 +38,7 @@ class VoiceClient {
 
 // The order a voice is given up in (W13 B, architecture 2026-12-21). Ranked voices go first: released ones and held ones that fall on their
 // own, the quietest first by 6 dB step (the float's exponent: no near-tie can flip between the host, WASM and the board), the oldest among
-// equals. Then held voices that sustain, oldest first, so a pad in its attack is never taken for a quiet one.
+// equals. Then held voices that sustain, by the same rule: a pad in its attack reads its velocity (C3 level()), never the little it has reached.
 struct StealRank {
     bool ranked;
     int step;       // 6 dB steps: the level's binary exponent (0 for silence)
@@ -50,7 +50,7 @@ struct StealRank {
     }
     static StealRank of(bool held, bool falls, float level, uint32_t at) {
         const bool ranked = !held || falls;
-        return {ranked, ranked ? stepOf(level) : 0, at};
+        return {ranked, stepOf(level), at};
     }
     bool before(const StealRank& o) const {   // this one goes before o
         if (ranked != o.ranked) return ranked;
@@ -110,7 +110,7 @@ class VoicePool {
         const int i = index(v);
         if (i >= 0) own_[i].at = ++stamp_;
     }
-    // Every voice sounds: the one to take is the first in StealRank's order (the quietest falling voice, else the oldest sustaining one),
+    // Every voice sounds: the one to take is the first in StealRank's order (the quietest falling voice, else the quietest sustaining one),
     // across all the clients. A voice of the asking client is taken in place (ownSlot), as a part steals inside its own voices; another
     // client's note ends there (its slot is free again) through a short fade.
     void* victim(const VoiceClient* asking, int& ownSlot) {
@@ -191,8 +191,7 @@ class VoicePool {
     }
     StealRank rank(int i) const {
         const VoiceClient* c = own_[i].client;
-        const bool held = c->voiceHeld(v_[i]), ranked = !held || c->voiceFalls(v_[i]);
-        return StealRank::of(held, ranked && held, ranked ? c->voiceLevel(v_[i]) : 0.0f, own_[i].at);
+        return StealRank::of(c->voiceHeld(v_[i]), c->voiceFalls(v_[i]), c->voiceLevel(v_[i]), own_[i].at);
     }
     int index(const void* v) const {
         for (int i = 0; i < n_; ++i) if (v_[i] == v) return i;

@@ -53,7 +53,8 @@ void rankOrder() {
     CHECK(heldFall.before(relQuiet));                // a struck body held down ranks by its level like a released voice
     CHECK(StealRank::of(false, false, 0.3f, 2).before(StealRank::of(false, false, 0.4f, 3)));   // equal step: the older
     CHECK(StealRank::of(false, false, 0.4f, 2).before(StealRank::of(false, false, 0.3f, 3)));
-    CHECK(StealRank::of(true, false, 1.0f, 2).before(StealRank::of(true, false, 1.0f, 3)));     // sustaining: oldest first
+    CHECK(StealRank::of(true, false, 1.0f, 2).before(StealRank::of(true, false, 1.0f, 3)));     // sustaining, as loud: oldest first
+    CHECK(StealRank::of(true, false, 0.1f, 3).before(StealRank::of(true, false, 1.0f, 2)));     // sustaining: the one heard least, though younger
 }
 
 void victimAcrossClients() {

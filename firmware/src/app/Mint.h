@@ -93,7 +93,35 @@ inline const char* word(const MintFx& f) {
     }
 }
 
+
+// What a move changes, as a knob is called on its page.
+inline const char* knobWord(const MintFx& f) {
+    switch ((CardDo)f.what) {
+        case CardDo::Offset: return f.index < engines::colour::kParams ? engines::colour::kParamDefs[f.index].name : "SOUND";
+        case CardDo::Duck: return "DUCK";
+        case CardDo::Swing: return "SWING";
+        case CardDo::Rest: return "ENERGY";
+        case CardDo::Pitch: return "PITCH";
+        case CardDo::WorldKnob: return f.index == kKnobMischief ? "MISCHIEF" : f.index == kKnobQuantize ? "QUANTIZE" : (CardTarget)f.target == CardTarget::WorldB ? "WORLD B" : "WORLD A";
+        default: return "MOVE";
+    }
+}
+
 }  // namespace mint
+
+// What a minted card changes, for its page (LS): each move's knob and which way, in the order they were kept ("FILTER UP, DELAY DOWN").
+// A knob that comes twice (two lanes' FILTER, three of a world's knobs) is said once, with the first one's way.
+template <class S>
+inline void mintSays(const MintedCard& m, S& out) {
+    for (int i = 0; i < m.nFx && i < cap::kMintFx; ++i) {
+        const char* w = mint::knobWord(m.fx[i]);
+        bool said = false;
+        for (int k = 0; k < i; ++k) said = said || mint::knobWord(m.fx[k]) == w;
+        if (said) continue;
+        if (out.size()) out.add(", ");
+        out.add(w).add(m.fx[i].by < 0 ? " DOWN" : " UP");
+    }
+}
 
 // How far a move's value can travel: the size of its range.
 inline int mintSpan(const MintFx& f) {
