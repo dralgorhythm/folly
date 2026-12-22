@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "core/capacity/Kits.h"
 #include "SaveTo.h"
 #include "app/PhraseBank.h"
 #include "app/HotSet.h"

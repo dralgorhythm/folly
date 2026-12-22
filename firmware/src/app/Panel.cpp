@@ -1,3 +1,4 @@
+#include "core/capacity/Phrases.h"
 #include "app/Panel.h"
 
 #include "app/FactoryKits.h"
@@ -95,6 +96,24 @@ void Panel::switchEngine(int ln, bool sampler) {
     so.voices = (uint8_t)clampi(so.voices, 1, lim::voicesMax(sampler));
     for (Ground& g : pj_.grounds) clearLaneEngineLocks(g, ln);
     undo_.beside.loaded[ln] = -1;
+}
+
+bool Panel::rootMoves(int ln, const Sound& to) const {
+    const Sound& was = pj_.sounds[ln];
+    if (isSoundRole(to.role) && to.role != was.role) return true;   // (its gate, if not its ROOT)
+    for (const Ground& g : pj_.grounds) if (rootWith(g.lanes[ln], was, to, engines::paramsOf) != g.lanes[ln].root) return true;
+    return false;
+}
+
+void Panel::rootFollows(int ln, const Sound& to, bool empty) {
+    const Sound& was = pj_.sounds[ln];
+    const bool part = isSoundRole(to.role) && to.role != was.role;
+    for (Ground& g : pj_.grounds) {
+        LaneHead& h = g.lanes[ln];
+        if (empty && lanePlaysOn(pj_, g, ln)) continue;
+        if (part && (Follow)h.pitch != Follow::Free) h.gate = roleDesc(to.role).gate;
+        h.root = (uint8_t)rootWith(h, was, to, engines::paramsOf);
+    }
 }
 
 const PhraseBank& Panel::phrases() const {

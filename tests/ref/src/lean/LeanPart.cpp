@@ -1,3 +1,4 @@
+#include "core/capacity/Voices.h"
 #include "lean/LeanPart.h"
 
 #include <math.h>
