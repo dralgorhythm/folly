@@ -21,21 +21,23 @@ struct RoleDesc {
     RoleGroup group;         // RoleGroup::None: a phrase KIND only, never a sound's role
     Follow autoFollow;   // what PITCH AUTO means on a lane whose sound has this role
     Role phraseKind;         // the KIND its phrases come from; Role::None: no phrases (PAD)
+    uint8_t home;            // the note its part sits around, as heard (app/Model.h homeRoot: the ROOT that puts a sound there)
+    uint8_t gate;            // how long a note typed on its lane lasts, in 32nds of a step, until a hand says otherwise
 };
 
 inline constexpr RoleDesc kRoles[] = {   // (inline: one copy in the firmware, however many files read it at run time)
-    {Role::None, "NONE", RoleGroup::None, Follow::Free, Role::None},
-    {Role::Kick, "KICK", RoleGroup::Floor, Follow::Free, Role::Kick},
-    {Role::Snare, "SNARE", RoleGroup::Floor, Follow::Free, Role::Snare},
-    {Role::Hat, "HAT", RoleGroup::Motion, Follow::Free, Role::Hat},
-    {Role::Ride, "RIDE", RoleGroup::Motion, Follow::Free, Role::Hat},
-    {Role::Perc, "PERC", RoleGroup::Motion, Follow::Free, Role::Perc},
-    {Role::Tom, "TOM", RoleGroup::Motion, Follow::Key, Role::Perc},
-    {Role::Bass, "BASS", RoleGroup::Harmony, Follow::Chord, Role::Bass},
-    {Role::Chord, "CHORD", RoleGroup::Harmony, Follow::Chord, Role::Chord},
-    {Role::Lead, "LEAD", RoleGroup::Harmony, Follow::Key, Role::Lead},
-    {Role::Pad, "PAD", RoleGroup::Air, Follow::Chord, Role::None},
-    {Role::Arp, "ARP", RoleGroup::None, Follow::Chord, Role::Arp},
+    {Role::None, "NONE", RoleGroup::None, Follow::Free, Role::None, 60, 16},
+    {Role::Kick, "KICK", RoleGroup::Floor, Follow::Free, Role::Kick, 60, 16},
+    {Role::Snare, "SNARE", RoleGroup::Floor, Follow::Free, Role::Snare, 60, 16},
+    {Role::Hat, "HAT", RoleGroup::Motion, Follow::Free, Role::Hat, 60, 16},
+    {Role::Ride, "RIDE", RoleGroup::Motion, Follow::Free, Role::Hat, 60, 16},
+    {Role::Perc, "PERC", RoleGroup::Motion, Follow::Free, Role::Perc, 60, 16},
+    {Role::Tom, "TOM", RoleGroup::Motion, Follow::Key, Role::Perc, 48, 16},
+    {Role::Bass, "BASS", RoleGroup::Harmony, Follow::Chord, Role::Bass, 40, 24},
+    {Role::Chord, "CHORD", RoleGroup::Harmony, Follow::Chord, Role::Chord, 60, 16},
+    {Role::Lead, "LEAD", RoleGroup::Harmony, Follow::Key, Role::Lead, 72, 24},
+    {Role::Pad, "PAD", RoleGroup::Air, Follow::Chord, Role::None, 60, 64},
+    {Role::Arp, "ARP", RoleGroup::None, Follow::Chord, Role::Arp, 60, 16},
 };
 constexpr int kRoleCount = (int)Role::Count;
 static_assert(sizeof(kRoles) / sizeof(kRoles[0]) == (size_t)kRoleCount, "one row per Role, in enum order");

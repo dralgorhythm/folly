@@ -179,6 +179,14 @@ DBOY_COLD void Instrument::takeTrial() {
     trialAt_ ^= 1;
     trialOn_ = (int8_t)to;
     const Trial& t = trial_[trialAt_];
+    if (to >= 0) {
+        const LaneHead& h = pj_->grounds[tp_->pat < kGrounds ? tp_->pat : 0].lanes[to];
+        const auto base = [&](int root, uint8_t role) {   // the note the lane's 0 is
+            const Follow f = (Follow)h.pitch == Follow::Auto ? roleDesc(role).autoFollow : (Follow)h.pitch;
+            return f == Follow::Free ? root : laneTonic(root, pj_->key);
+        };
+        trialShift_ = (int8_t)(base(rootWith(h, pj_->sounds[to], t.sound, engines::paramsOf), t.sound.role) - base(h.root, pj_->sounds[to].role));
+    }
     res_.lay(to, to < 0 ? nullptr : &t.sound, to < 0 || !memcmp(&t.fx, &pj_->fx, sizeof t.fx) ? pj_->fx : t.fx);
     if (to < 0 || held) return;
     // three notes where the lane plays, up the key's chord (a drum: its own note three times), unless it plays first
@@ -1043,7 +1051,7 @@ void Instrument::startLaneNote(const Ev& e) {
         const float v01 = vel > 1 ? 1.0f : vel;
         const int v127 = (int)(v01 * 127.0f + 0.5f);
         ev.lane = (uint8_t)p;
-        ev.note = (int8_t)n.midi;
+        ev.note = (int8_t)trialNote(p, n.midi);
         ev.vel = (uint8_t)(v127 < 1 ? 1 : v127);
         ev.step = core::kNoStep;
         ev.ratchet = 1;
