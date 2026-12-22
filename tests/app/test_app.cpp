@@ -1531,6 +1531,46 @@ static void testHarmonyHold() {
     ok(r.ui->mode() != Mode::Record, "and REC's release does not open the recorder");
 }
 
+// The same from a keyboard on MIDI IN (app/ChordKeys.h): stopped, a chord writes the slot; playing, it lands on the bar and stays while it is held.
+static void testChordKeyboard() {
+    Rig r;
+    Progression& pg = r.pj->grounds[r.tp.pat].prog;
+    r.pj->key = 9; r.pj->scale = kScaleMinor;
+    pg.length = 4; pg.rate = 1;
+    for (int i = 0; i < 4; ++i) { pg.slots[i].degree = 0; pg.slots[i].flags = 0; }
+    NoteSet down;
+    auto press = [&](std::initializer_list<int> ns) { r.ui->chordKeys(down); for (int n : ns) { down.set(n); midi::Control c; c.what = midi::Ctl::ChordKey; c.index = (uint8_t)n; r.ui->midiControl(c); } r.ui->chordKeys(down); };
+    auto lift = [&] { down = NoteSet{}; r.ui->chordKeys(down); };
+    r.ui->keyDown(Key::Info); press({62, 66, 69}); lift(); r.ui->keyUp(Key::Info);
+    ok(pg.slots[0].degree == 3 && (pg.slots[0].flags & kSlotBorrow) && r.ui->harmonySlot() == 1 && has(r.toast(), "IV BORROWED"), "stopped: D F# A in A minor writes IV borrowed, the cursor moves on: " + r.toast());
+    ok(r.ui->mode() == Mode::Play, "and HARMONY's hold opens no page");
+    press({67}); lift();
+    ok(pg.slots[1].degree == 6 && !(pg.slots[1].flags & kSlotBorrow), "one finger on G: VII");
+    press({60, 61}); lift();
+    ok(r.ui->harmonySlot() == 2 && has(r.toast(), "NO CHORD IN KEY"), "no chord of the key: said, nothing written: " + r.toast());
+    r.key(Key::SongK);
+    ok(pg.slots[1].degree == 0 && pg.slots[0].degree == 3, "UNDO takes back one chord");
+    for (int i = 0; i < 4; ++i) { pg.slots[i].degree = 0; pg.slots[i].flags = 0; }
+    r.key(Key::Play);
+    const auto toBar = [&](int bar) { for (int b = 0; r.tp.gstep < bar * cap::kStepsPerBar + 1 && b < 20000; ++b) { r.run(1); r.ui->chordKeys(down); } };
+    toBar(0);
+    press({65, 69, 72});
+    for (int b = 0; b < 100; ++b) { r.run(1); r.sv.now += 1; r.ui->chordKeys(down); }
+    ok(r.tp.chordDegree == 0 && has(r.toast(), "VI AT THE BAR"), "playing: F A C waits for the bar line: " + r.toast());
+    toBar(1); ok(r.tp.chordDegree == 5, "VI from the bar");
+    toBar(2); ok(r.tp.chordDegree == 5, "held: still VI a bar later");
+    toBar(3); ok(r.tp.chordDegree == 5, "and another");
+    lift();
+    toBar(4); ok(r.tp.chordDegree == 0 && pg.slots[1].degree == 0, "let go: the progression goes on, as it was");
+    r.ui->keyDown(Key::Rec);
+    press({62, 65, 69});
+    for (int b = 0; b < 100; ++b) { r.run(1); r.sv.now += 1; r.ui->chordKeys(down); }
+    toBar(6);
+    lift();
+    r.ui->keyUp(Key::Rec);
+    ok(pg.slots[1].degree == 3 && pg.slots[2].degree == 3 && pg.slots[3].degree == 0, "REC held: a chord held for two bars is written in both slots");
+}
+
 // STEP on a KEY or CHORD lane (H04c): the lane keys are its notes. Stopped they write at the cursor and move it on; with REC they write where
 // they fell; SHIFT + a key selects a lane; a FREE lane keeps the step grid. The NOTE knob shows the degree.
 static void testNoteKeys() {
@@ -6270,6 +6310,7 @@ int main() {
     testCost();
     testHarmony();
     testHarmonyHold();
+    testChordKeyboard();
     testNoteKeys();
     testSongNames();
     testProjectFile();
