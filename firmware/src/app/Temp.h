@@ -207,10 +207,31 @@ class TempOverlay : public Overlay {
             }
         }
         app::swapWorlds(g);
+        if (sieved_) sieve();
     }
+    // Many values are about to be looked up here, and nothing goes into the log meanwhile: a row's line, with sixteen song knobs going home and
+    // coming back, asks some eighty times what a pedal holds. While this stands a value that is not in the log mostly costs no look through it.
+    class ManyLooks {
+       public:
+        explicit ManyLooks(TempOverlay& o) : o_(o) { if (tempAway(o.log_) && o.log_.n > 2) o.sieve(); }   // count-ok: a log this short is looked through as fast
+        ~ManyLooks() { o_.sieved_ = false; }
+        ManyLooks(const ManyLooks&) = delete;
+        ManyLooks& operator=(const ManyLooks&) = delete;
+
+       private:
+        TempOverlay& o_;
+    };
 
    protected:
+    DBOY_COLD void sieve() {
+        memset(sieve_, 0, sizeof(sieve_));
+        for (int i = 0; i < log_.n; ++i) sieve_[word(log_.e[i].off)] |= bit(log_.e[i].off);
+        sieved_ = true;
+    }
+    static constexpr int word(uint32_t off) { return (int)(off >> 6 & (kSieve - 1)); }   // (values are 2 bytes apart: 32 a word)
+    static constexpr uint32_t bit(uint32_t off) { return 1u << (off >> 1 & 31); }
     TempEdit* find(uint32_t off) const {
+        if (sieved_ && !(sieve_[word(off)] & bit(off))) return nullptr;
         for (TempEdit *e = log_.e, *end = e + log_.n; e < end; ++e) if (e->off == off && tempMine(pj_, log_, *e)) return e;   // (sixteen song knobs look here in one block)
         return nullptr;
     }
@@ -218,6 +239,9 @@ class TempOverlay : public Overlay {
     Project& pj_;
     TempLog& log_;
     const volatile uint8_t& pat_;
+    static constexpr int kSieve = 16;   // words
+    uint32_t sieve_[kSieve] = {};       // ManyLooks: a bit for every value the log holds, some of them shared
+    bool sieved_ = false;
 };
 
 // The scope and the guard, as byte ranges of the Project. `gi`: the playing Ground (its world knobs are in scope, the rest of it is guarded).

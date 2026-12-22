@@ -411,7 +411,7 @@ void drawSource(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             int iv[kMaxChordNotes];
             const int n = diatonicChord(scale, c->slots[i].degree, kTriad, iv);
             t.ch(' ');
-            chordName(t, chordRoot(pj.key, scale, c->slots[i].degree), iv, n);
+            chordName(t, chordRoot(pj.key, scale, c->slots[i].degree), iv, n, pj);
         }
         cv.text(F::kMono400_16, kX + kW, kMainTop + 82, t.c_str(), kInk, Align::Right);
     }

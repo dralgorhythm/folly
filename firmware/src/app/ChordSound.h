@@ -1,6 +1,6 @@
 #pragma once
 // A sound that is a whole chord by itself: FM with CHORD on, or a sample recorded as one. A chord step stacks a second chord on it, a quarter to a
-// third of it out of key (audits: check-1222), so such a lane plays a chord step's root alone. A lane of one voice plays the root too: its notes
+// third of it out of key (audits: check-1222), so such a lane plays a chord step's root alone; an FM voice then takes the step's chord as its own. A lane of one voice plays the root too: its notes
 // would only end one another, and the last of them, the top, is not the chord.
 #include "app/Model.h"
 #include "app/SampleLib.h"
@@ -23,6 +23,16 @@ inline RootOnly rootOnly(const Sound& s, const SampleLib& lib, const L* locks, i
         if (smp ? v >= 0 && v < lib.count && lib.items[v].chord : engines::fm::wholeChord(v)) return RootOnly::ChordSound;
     }
     return s.voices <= 1 ? RootOnly::OneVoice : RootOnly::No;
+}
+
+// Whether an FM sound that is a chord takes a chord step's own chord for that step (as a CHORD lock on it, Sequencer::chordStep), so it stays in the
+// song's key: one voice plays it, or, where FM has no such chord (a fifth, an octave), CHORD is off and each note has its voice. A step that locks
+// CHORD itself has chosen.
+template <class L>
+inline bool takesChord(const Sound& s, const L* locks, int n) {
+    if (s.stacks || s.engine != core::unit::Fm || !engines::fm::wholeChord(s.params[engines::fm::CHORD])) return false;
+    for (int i = 0; i < n; ++i) if (locks[i].key == engines::fm::CHORD) return false;
+    return true;
 }
 
 }  // namespace app
