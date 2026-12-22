@@ -842,7 +842,8 @@ DBOY_COLD void Sequencer::rowEnter(core::Tick t) {
         else if (l.kind == core::LandKind::Fill) fill = i;
         else if (l.kind == core::LandKind::CardLift && l.a < kTableSlots) { top[l.a] = under[l.a]; under[l.a] = -1; }
         else if (l.kind == core::LandKind::CardLand) {
-            const CardDef* d = cardById(l.v);
+            CardDef own;
+            const CardDef* d = cardOf(pj_, l.v, own);
             if (!d || d->slot == CardSlot::None || d->life) continue;
             under[(int)d->slot] = top[(int)d->slot];
             top[(int)d->slot] = i;

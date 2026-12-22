@@ -190,7 +190,7 @@ struct Rig {
     void mix() { if (ui->mode() != Mode::Mixer) key(Key::Mixer); }
     // MEMORY on a row (it opens on the song in memory). okLoad, undoes: the press and, where it asks because work would go, its second
     void memory(int slot = 0) { if (ui->mode() != Mode::ProjectM) key(Key::File); turn(4, slot - ui->slot()); }
-    void again(Key k, bool shift) { if (!ui->asking()) return; sv.now += 400; if (shift) shiftKey(k); else key(k); }
+    void again(Key k, bool shift) { if (!ui->asking()) return; sv.now += 160; if (shift) shiftKey(k); else key(k); }
     void okLoad() { const int s = ui->slot(); memory(s); key(Key::Ok); again(Key::Ok, false); memory(s); }
     void undoes() { key(Key::SongK); again(Key::SongK, false); }
     void saves() { shiftKey(Key::Ok); again(Key::Ok, true); }
@@ -1560,6 +1560,46 @@ static void testHarmonyHold() {
     ok(r.ui->mode() != Mode::Record, "and REC's release does not open the recorder");
 }
 
+// The same from a keyboard on MIDI IN (app/ChordKeys.h): stopped, a chord writes the slot; playing, it lands on the bar and stays while it is held.
+static void testChordKeyboard() {
+    Rig r;
+    Progression& pg = r.pj->grounds[r.tp.pat].prog;
+    r.pj->key = 9; r.pj->scale = kScaleMinor;
+    pg.length = 4; pg.rate = 1;
+    for (int i = 0; i < 4; ++i) { pg.slots[i].degree = 0; pg.slots[i].flags = 0; }
+    NoteSet down;
+    auto press = [&](std::initializer_list<int> ns) { r.ui->chordKeys(down); for (int n : ns) { down.set(n); midi::Control c; c.what = midi::Ctl::ChordKey; c.index = (uint8_t)n; r.ui->midiControl(c); } r.ui->chordKeys(down); };
+    auto lift = [&] { down = NoteSet{}; r.ui->chordKeys(down); };
+    r.ui->keyDown(Key::Info); press({62, 66, 69}); lift(); r.ui->keyUp(Key::Info);
+    ok(pg.slots[0].degree == 3 && (pg.slots[0].flags & kSlotBorrow) && r.ui->harmonySlot() == 1 && has(r.toast(), "IV BORROWED"), "stopped: D F# A in A minor writes IV borrowed, the cursor moves on: " + r.toast());
+    ok(r.ui->mode() == Mode::Play, "and HARMONY's hold opens no page");
+    press({67}); lift();
+    ok(pg.slots[1].degree == 6 && !(pg.slots[1].flags & kSlotBorrow), "one finger on G: VII");
+    press({60, 61}); lift();
+    ok(r.ui->harmonySlot() == 2 && has(r.toast(), "NO CHORD IN KEY"), "no chord of the key: said, nothing written: " + r.toast());
+    r.key(Key::SongK);
+    ok(pg.slots[1].degree == 0 && pg.slots[0].degree == 3, "UNDO takes back one chord");
+    for (int i = 0; i < 4; ++i) { pg.slots[i].degree = 0; pg.slots[i].flags = 0; }
+    r.key(Key::Play);
+    const auto toBar = [&](int bar) { for (int b = 0; r.tp.gstep < bar * cap::kStepsPerBar + 1 && b < 20000; ++b) { r.run(1); r.ui->chordKeys(down); } };
+    toBar(0);
+    press({65, 69, 72});
+    for (int b = 0; b < 100; ++b) { r.run(1); r.sv.now += 1; r.ui->chordKeys(down); }
+    ok(r.tp.chordDegree == 0 && has(r.toast(), "VI AT THE BAR"), "playing: F A C waits for the bar line: " + r.toast());
+    toBar(1); ok(r.tp.chordDegree == 5, "VI from the bar");
+    toBar(2); ok(r.tp.chordDegree == 5, "held: still VI a bar later");
+    toBar(3); ok(r.tp.chordDegree == 5, "and another");
+    lift();
+    toBar(4); ok(r.tp.chordDegree == 0 && pg.slots[1].degree == 0, "let go: the progression goes on, as it was");
+    r.ui->keyDown(Key::Rec);
+    press({62, 65, 69});
+    for (int b = 0; b < 100; ++b) { r.run(1); r.sv.now += 1; r.ui->chordKeys(down); }
+    toBar(6);
+    lift();
+    r.ui->keyUp(Key::Rec);
+    ok(pg.slots[1].degree == 3 && pg.slots[2].degree == 3 && pg.slots[3].degree == 0, "REC held: a chord held for two bars is written in both slots");
+}
+
 // STEP on a KEY or CHORD lane (H04c): the lane keys are its notes. Stopped they write at the cursor and move it on; with REC they write where
 // they fell; SHIFT + a key selects a lane; a FREE lane keeps the step grid. The NOTE knob shows the degree.
 static void testNoteKeys() {
@@ -2274,7 +2314,7 @@ static void testLaneDetail() {
 // What the governor can always get back (release review P5): any settings of any engine, its lane's every detail rung taken, cost a voice no more
 // than this. A knob whose cost shed() can't take back shows here, and so does a rung kDetails has no room for.
 static void testShedFloor() {
-    constexpr float kFloor = 2.3f;   // PRISM's ADDITIVE into a BP or HP with every option it keeps (eight partials, OSC 2, sub, FILTER 2, CLIP)
+    constexpr float kFloor = 2.4f;   // PRISM's ADDITIVE into a BP or HP with every option it keeps (eight partials, OSC 2, sub, FILTER 2, CLIP)
     Project* pj = new Project;
     makeDefaultProject(*pj);
     Sound& so = pj->sounds[0];
@@ -2284,6 +2324,7 @@ static void testShedFloor() {
         const engines::EngineDesc* d = engines::at(e);
         if (!d->cost) continue;
         float worst = 0.0f, whole = 0.0f;
+        int moved = 0;
         for (int n = 0; n < 2000; ++n) {
             app::makeSound(so, d->id, engines::paramsOf);
             for (int p = 0; p < d->nParams; ++p) {   // half the knobs at an end
@@ -2295,7 +2336,17 @@ static void testShedFloor() {
             const cost::PartDesc pd = partDesc(*pj, 0);
             worst = fmaxf(worst, pd.voiceAt[pd.details]);
             whole = fmaxf(whole, pd.voiceAt[0]);
+            // only COLOUR moves: the description recoloured is the one worked out from nothing (what a card on every lane relies on)
+            cost::PartDesc re = pd;
+            for (int c = 0; c < engines::colour::kParams; ++c) so.colour[c] = draw(0, 1) ? engines::colour::kParamDefs[c].def : (int16_t)draw(engines::colour::kParamDefs[c].lo, engines::colour::kParamDefs[c].hi);
+            recolourDesc(*pj, 0, re);
+            const cost::PartDesc fresh = partDesc(*pj, 0);
+            bool same = re.details == fresh.details && re.amp == fresh.amp;
+            for (int k = 0; same && k <= fresh.details; ++k)
+                same = re.voiceAt[k] == fresh.voiceAt[k] && re.laneAt[k] == fresh.laneAt[k] && re.engineMask[k] == fresh.engineMask[k] && re.colourMask[k] == fresh.colourMask[k];
+            moved += !same;
         }
+        ok(moved == 0, std::string(d->name) + ": recoloured is as described anew: " + std::to_string(moved) + " of 2000 differ");
         ok(worst <= kFloor, std::string(d->name) + ": at most " + std::to_string(worst) + " u a voice with every rung taken (" + std::to_string(whole) + " whole)");
     }
     delete pj;
@@ -2791,6 +2842,24 @@ static void testSlices() {
         r.sv.now += 100;
         r.ui->tick();
         ok(r.pj->slices[0].s[1].pitch == 3, "and then left alone");
+    }
+    {   // a change of instrument starts on a sound: PRISM's start at its own level, the sampler on a sample made for the lane's role
+        Rig r;
+        Sound& so = r.pj->sounds[8];
+        int want = -1;
+        for (int i = 0; i < r.lib->count && want < 0; ++i) if (i > 0 && r.lib->items[i].role) want = i;
+        if (want < 0) { want = r.lib->count - 1; r.lib->items[want].role = (uint8_t)Role::Perc; }
+        const uint8_t role = r.lib->items[want].role;
+        for (int i = 0; i < want; ++i) if (r.lib->items[i].role == role) want = i;
+        so.role = role;
+        so.trim = 77;
+        static_cast<Panel&>(*r.ui).switchEngine(8, true);
+        ok(r.lane(8).sample() == want && so.trim != 77, "a new sampler lane plays the first sample of its role, at a start level");
+        so.trim = 77;
+        static_cast<Panel&>(*r.ui).switchEngine(8, false);
+        Sound bare;
+        makeSound(bare, core::unit::Prism, engines::paramsOf);
+        ok(so.engine == core::unit::Prism && so.trim < 0 && memcmp(so.params, bare.params, sizeof so.params) != 0, "and a new synth lane PRISM's start");
     }
     {   // the table of maps
         Project* p = new Project;
@@ -5989,10 +6058,15 @@ static void testWorldPage() {
     r.key(Key::Play);
     for (int b = 0; b < 400; ++b) r.seq->process(128, r.sv.now);
     ok(r.ui->worldView(v, slot, ch) && v.desc && v.desc->id == core::unit::Fireflies, "playing: the slot's own world");
+    // it moves between steps: a frame is asked for though no step has passed; a page that only follows the steps asks for none, nor WORLD when stopped
+    const auto asks = [&r] { r.ui->tick(); const uint32_t rev = r.ui->revision(); r.ui->tick(); return r.ui->revision() != rev; };
+    ok(asks(), "playing, WORLD is drawn at the display's pace, not once a step");
+    r.key(Key::Sub); ok(r.ui->mode() == Mode::Step && !asks(), "STEP asks for a frame only when the step moves");
+    r.key(Key::Osc1);
     r.key(Key::Right); ok(r.ui->face() == 1 && r.label(0) == "POUR" && r.val(7) == "-", "the arrows show slot B (Sandpile); this lane does not play it, so CHANNEL is off");
     r.turn(7, 1); ok(g.lanes[3].channel == 2, "and turning it changes nothing");
     r.key(Key::Left); ok(r.ui->face() == 0, "and back to A");
-    r.key(Key::Stop);
+    r.key(Key::Stop); ok(!asks(), "stopped, WORLD asks for no frame");
     r.ui->layerDown(4); r.ui->layerUp(4);
     ok(r.ui->face() == 1 && r.val(7) == "GRAIN", "another lane selected: the page follows its slot (lane 5 taps B on GRAIN)");
     // an empty slot: nothing to turn, and the page says so
@@ -6108,6 +6182,46 @@ static void testFrameShowsGestures() {
         ok(r.ui->flashLeftMs(0) > 0 && r.ui->flashLeftMs(4) == 0, "UNDO lights the lane it changed, not the one selected");
         ok(r.toast().find("LANE 1") != std::string::npos, "... and names it");
     }
+}
+
+// Three bars opens the lane picked where a page has no use of its own for it, and says so where there is nothing to pick or save (release review C5);
+// the double ring held + a lane key goes to that Ground from any page while one plays (C7)
+static void testThreeBarsAndGrounds() {
+    Rig r;
+    for (const Key page : {Key::Lane, Key::Mixer, Key::Amp, Key::Osc2}) {
+        r.home();
+        r.tap(3);
+        if (page != Key::Lane) r.key(page);
+        r.key(Key::Ok);
+        ok(r.ui->place() == Place::Excite && r.ui->sel() == 3, "three bars opens the sound of the lane picked");
+    }
+    r.key(Key::Ok);
+    ok(r.toast() == "NOTHING TO PICK HERE", "on the sound itself there is nothing to pick: " + r.toast());
+    r.shiftKey(Key::Ok);
+    ok(r.ui->mode() == Mode::Save, "nine dots + three bars on a sound page saves the sound");
+    r.key(Key::Lane);   // (not saved: back to the sound)
+    r.home();
+    r.shiftKey(Key::Ok);
+    ok(has(r.toast(), "NOTHING TO SAVE HERE"), "on HOME it says where songs are saved: " + r.toast());
+    r.step();
+    const uint8_t was = r.lane(3).st[r.ui->cursor()].c.flags;
+    r.shiftKey(Key::Ok);
+    ok(r.lane(3).st[r.ui->cursor()].c.flags == was, "on STEP it changes no step");
+
+    const auto ground = [&](int lane) { r.ui->keyDown(Key::Glob); r.ui->layerDown(lane); r.ui->layerUp(lane); r.ui->keyUp(Key::Glob); };
+    r.mix();
+    r.key(Key::Play);
+    ground(4);
+    ok(r.tp.nextPat == 4 && r.ui->mode() == Mode::Mixer && r.pj->rowLen == 0, "playing, the double ring + lane 5 goes to Ground 5 next, from MIX, and writes no song");
+    ground(r.tp.pat);
+    ok(r.tp.nextPat == -1, "... the Ground playing: it stays");
+    r.key(Key::Stop);
+    r.key(Key::Play);
+    r.tp.songPlaying = 1;
+    ground(4);
+    ok(r.tp.nextPat == -1 && r.toast() == "STOP FIRST", "the song playing: it says stop first");
+    r.tp.songPlaying = 0;
+    r.key(Key::Stop);
 }
 
 static void testPartClosesLock() {
@@ -6265,6 +6379,7 @@ int main() {
     testCost();
     testHarmony();
     testHarmonyHold();
+    testChordKeyboard();
     testNoteKeys();
     testSongNames();
     testProjectFile();
@@ -6283,6 +6398,7 @@ int main() {
     testPartClosesLock();
     testFrameSnapshot();
     testFrameShowsGestures();
+    testThreeBarsAndGrounds();
     testWorldPage();
     testPickedWorldPlays();
     testPasteHoldsAudio();

@@ -86,7 +86,8 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const uint32_t gl = app::rowSlotSteps(pj, s) / pj.row[s].times, in = f.tp.shownStep >= 0 ? (uint32_t)f.tp.shownStep % gl : 0;
         int bars = 0;
         if (const app::RowEvent* e = app::rowNextCard(pj, s, (uint32_t)(pj.row[s].times - f.tp.repLeft) * gl + in, bars)) {
-            if (const app::CardDef* c = app::cardById(e->what.v)) {
+            app::CardDef own;
+            if (const app::CardDef* c = app::cardOf(pj, e->what.v, own)) {
                 t.clear();
                 t.add(c->name);
                 if (!bars) t.add(" THIS BAR");

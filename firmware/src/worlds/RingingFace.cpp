@@ -23,7 +23,8 @@ const char* const kDigit[kMaxBells] = {"1", "2", "3", "4", "5", "6", "7", "8"};
 // The copy, clamped: everything the drawings index with.
 struct Lead {
     uint8_t rows[kMaxLead][kMaxBells];
-    int n, w, len, now, struck;   // bells, working bells, rows in the lead, the row ringing, the place that just struck (-1: none)
+    int n, w, len, now;           // bells, working bells, rows in the lead, the row ringing
+    int struck, struckRow;        // the place that just struck (-1: none) and its row: a row's last strike makes the next one `now`
     uint8_t method;
 };
 
@@ -39,7 +40,9 @@ void work(const State& s, Lead& d) {
         for (int p = 0; p < kMaxBells; ++p) d.rows[r][p] = d.rows[r - 1][p];
         apply(d.rows[r], (uint8_t)d.w, placesMade(d.method, (uint8_t)d.w, (uint8_t)(r - 1), s.call <= kSingle ? s.call : (uint8_t)kPlain));
     }
-    d.struck = s.place > 0 && s.place <= d.n && s.age < cap::kTicksPerStep ? s.place - 1 : -1;
+    const bool last = !s.place && d.now > 0;   // (a lead's last strike has no row left to show it on)
+    d.struck = s.age >= cap::kTicksPerStep ? -1 : last ? d.n - 1 : s.place > 0 && s.place <= d.n ? s.place - 1 : -1;
+    d.struckRow = last ? d.now - 1 : d.now;
 }
 
 int placeOf(const Lead& d, int r, int bell) {
@@ -68,7 +71,7 @@ void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {
     for (int r = 0; r < d.len; ++r)
         for (int p = 0; p < d.n; ++p) {
             const int b = d.rows[r][p];
-            const bool treble = b == 0, hit = r == d.now && p == d.struck;
+            const bool treble = b == 0, hit = r == d.struckRow && p == d.struck;
             c.fill(x0 + p * px - dot / 2, y0 + r * py - dot / 2, dot, dot, accent, hit ? 255 : treble ? 220 : 50 + 12 * b);
         }
 }
@@ -88,8 +91,8 @@ const char* const kStage[kMaxBells + 1] = {"", "", "", "SINGLES", "MINIMUS", "DO
 
 // A bell of `wa` art px wide in a slot centred on cx, hanging under the beam: crown, waist, flared lip. Up: it has just
 // struck and is swung mouth up (the lip on top), with the sound leaving it: rings of brackets, one more ring half a
-// step, each fainter than the last.
-void bell(gfx::Canvas& c, int cx, int beamY, int wa, bool up, int age) {
+// step, each fainter than the last, in the colour of the lane that plays it (0: none does, and no sound leaves).
+void bell(gfx::Canvas& c, int cx, int beamY, int wa, bool up, int age, uint32_t sound) {
     const int x = A::snap(cx - wa * A::kPx / 2), y = beamY + A::kPx, h = (wa + 1) * A::kPx;
     const int crown = wa / 2 > 1 ? wa / 2 : 1, cxs = x + (wa - crown) / 2 * A::kPx;
     const int lipY = up ? y + A::kPx : y + h - A::kPx, crownY = up ? y + h - A::kPx : y + A::kPx;
@@ -102,13 +105,13 @@ void bell(gfx::Canvas& c, int cx, int beamY, int wa, bool up, int age) {
         c.fill(x + (wa + 1) * A::kPx, y + h / 2, A::kPx, A::kPx, kRope);
         constexpr int kRings = 2;
         const int rings = 1 + age * kRings / cap::kTicksPerStep, mid = y + h / 2;
-        for (int k = 0; k < rings && k < kRings; ++k) {
+        for (int k = 0; sound && k < rings && k < kRings; ++k) {
             const int off = (3 + 2 * k) * A::kPx, alpha = 230 - 70 * k;
             for (int side = -1; side <= 1; side += 2) {   // "(" on the left, ")" on the right
                 const int edge = side < 0 ? x - off : x + wa * A::kPx + off - A::kPx;
-                c.fill(edge, mid - A::kPx, A::kPx, 3 * A::kPx, kBronzeLit, alpha);
-                c.fill(edge - side * A::kPx, mid - 3 * A::kPx, A::kPx, 2 * A::kPx, kBronzeLit, alpha);
-                c.fill(edge - side * A::kPx, mid + 2 * A::kPx, A::kPx, 2 * A::kPx, kBronzeLit, alpha);
+                c.fill(edge, mid - A::kPx, A::kPx, 3 * A::kPx, sound, alpha);
+                c.fill(edge - side * A::kPx, mid - 3 * A::kPx, A::kPx, 2 * A::kPx, sound, alpha);
+                c.fill(edge - side * A::kPx, mid + 2 * A::kPx, A::kPx, 2 * A::kPx, sound, alpha);
             }
         }
     }
@@ -132,17 +135,22 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     c.text(gfx::fonts::kDisplay600_16, kSheetX + kSheetW / 2, kTitleY, title, kInk, gfx::Align::Center);
     const int px = kSheetW / kMaxBells, py = kSheetH / d.len > 24 ? 24 : kSheetH / d.len;
     const int x0 = kSheetX + (kSheetW - px * d.n) / 2 + px / 2, y0 = kSheetY + (kSheetH - py * d.len) / 2 + py / 2;
-    c.fill(A::snap(x0 - px / 2), A::snap(y0 + d.now * py - py / 2), px * d.n, py, kMark);
+    const bool places = in.knobs && tapOf(in.knobs[kTap]) == kTapPlace;
+    const int chan = places ? d.struck : s.lastBell;
+    const uint32_t sound = chan >= 0 && chan < cap::kWorldChannels ? in.lane[chan] : 0;   // the lane that plays the strike
+    // the mark slides down to a new row once the last one's final strike is over
+    constexpr int kSlideTicks = 6;
+    const int slid = s.place || s.age >= kSlideTicks || !d.now ? 0 : py - py * s.age / kSlideTicks;
+    c.fill(A::snap(x0 - px / 2), A::snap(y0 - py / 2) + d.now * py - slid, px * d.n, py, kMark);
     path(c, d, 0, x0, px, y0, py, kRed);
     // the selected lane's tap: with TAP on BELLS its bell's blue line; on PLACES its place, a column down the lead
-    const bool places = in.knobs && tapOf(in.knobs[kTap]) == kTapPlace;
     const int follow = !places && in.channel < d.n && in.channel > 0 ? in.channel : -1;
     if (follow > 0) path(c, d, follow, x0, px, y0, py, kBlue);
     if (places && in.channel < d.n) c.fill(A::snap(x0 + in.channel * px - px / 2 + 3), A::snap(y0 - py / 2), px - 6, py * d.len, kBlue, 48, 3);
     for (int r = 0; r < d.len; ++r)
         for (int p = 0; p < d.n; ++p) {
             const int b = d.rows[r][p];
-            if (r == d.now && p == d.struck) c.fill(A::snap(x0 + p * px - 9), A::snap(y0 + r * py - 9), 18, 18, kRope, 160, 3);
+            if (r == d.struckRow && p == d.struck) c.fill(A::snap(x0 + p * px - 9), A::snap(y0 + r * py - 9), 18, 18, sound ? sound : kBronzeLit, sound ? 220 : 120, 3);
             c.text(gfx::fonts::kMono400_16, x0 + p * px, y0 + r * py - 8, kDigit[b], b == 0 ? kRed : b == follow ? kBlue : kInk, gfx::Align::Center);
         }
 
@@ -156,7 +164,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
         const int slot = kBayW / count;
         for (int i = 0; i < count; ++i) {
             const int b = first + i;
-            bell(c, kBayX + slot * i + slot / 2, beamY, 5 + b * 3 / (d.n - 1), b == s.lastBell && s.age < cap::kTicksPerStep, s.age);
+            bell(c, kBayX + slot * i + slot / 2, beamY, 5 + b * 3 / (d.n - 1), b == s.lastBell && s.age < cap::kTicksPerStep, s.age, sound);
         }
     }
 

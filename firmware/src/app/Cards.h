@@ -24,6 +24,7 @@
 #pragma once
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "app/Energy.h"
 #include "app/Model.h"
@@ -54,7 +55,9 @@ enum class CardDo : uint8_t {
     Swing,      // by: percent on the swing the Ground plays at: its own, or the project's when it follows
 };
 // World: the slots whose type is `arg`. AllButHighest: every lane but the highest-rooted one that plays (Music Box's "top lane only")
-enum class CardTarget : uint8_t { Selected, Busiest, Quietest, Lowest, Highest, WorldA, WorldB, All, World, None, AllButHighest };
+// Lane: lane `arg`, whatever it plays (a minted card's move on a lane that held no role: app/Mint.h).
+enum class CardTarget : uint8_t { Selected, Busiest, Quietest, Lowest, Highest, WorldA, WorldB, All, World, None, AllButHighest, Lane };
+constexpr int kCardDos = (int)CardDo::Swing + 1, kCardTargets = (int)CardTarget::Lane + 1;   // what this build knows: a stored move past either is a later build's
 constexpr uint8_t kKnobMischief = cap::kWorldKnobs, kKnobQuantize = cap::kWorldKnobs + 1;
 constexpr int kTableSlots = (int)CardSlot::None;
 inline int duckSource(const Project& pj) { return pj.fx.comp[kFxDuckSource]; }   // the lane that pumps the others: a card never ducks it under itself
@@ -78,20 +81,43 @@ struct CardDef {
     const char* name;
     const char* line;
     const char* plain;
-    const CardFx& fx(int i) const;
+    const MintFx* mint = nullptr;   // a minted card's moves, in its project (cardOf); the deck's are kDeckFx's
+    CardFx fx(int i) const;
 };
 
 #include "app/DeckTable.inc"   // constexpr CardDef kDeck[]: generated, never edited by hand
 
 constexpr int kDeckCards = (int)(sizeof(kDeck) / sizeof(kDeck[0]));
 static_assert(sizeof(kDeckKeys) / sizeof(kDeckKeys[0]) == kDeckCards, "a key per card");
-inline const CardFx& CardDef::fx(int i) const { return kDeckFx[fx0 + i]; }
+inline CardFx CardDef::fx(int i) const {
+    if (!mint) return kDeckFx[fx0 + i];
+    const MintFx& f = mint[i];
+    return CardFx{(CardDo)f.what, (CardTarget)f.target, f.index, f.ramp, f.by, f.arg};
+}
 constexpr bool sameKey(const char* a, const char* b) { return *a == *b && (!*a || sameKey(a + 1, b + 1)); }
 constexpr uint16_t cardId(const char* key, int i = 0) {   // a card's id by its deck key ("M01"); kNoCard if there is none
     return i >= kDeckCards ? kNoCard : sameKey(kDeckKeys[i], key) ? kDeck[i].id : cardId(key, i + 1);
 }
 inline const CardDef* cardById(uint16_t id) {
     return id >= 1 && id <= kDeckCards && kDeck[id - 1].id == id ? &kDeck[id - 1] : nullptr;   // ids run 1..N (deck.py checks)
+}
+
+// A project's own cards (Project::minted, made by app/Mint.h). Their ids start far above the deck's and are never used twice in a project.
+constexpr uint16_t kMintBase = 0x4000;
+static_assert(kDeckCards < kMintBase, "the deck's ids stay under the minted ones");
+constexpr bool isMinted(uint16_t id) { return id >= kMintBase; }
+inline const MintedCard* mintedById(const Project& pj, uint16_t id) {
+    if (isMinted(id))
+        for (const MintedCard& m : pj.minted) if (m.id == id) return &m;
+    return nullptr;
+}
+// Card `id` as project `pj` knows it: the deck's, or one of its own, written into `own` (it points into the project: use it and let it go).
+inline const CardDef* cardOf(const Project& pj, uint16_t id, CardDef& own) {
+    if (!isMinted(id)) return cardById(id);
+    const MintedCard* m = mintedById(pj, id);
+    if (!m) return nullptr;
+    own = CardDef{id, CardSuit::Move, (CardSlot)m->slot, m->life, m->nFx, 0, m->name, "One of your own.", "Does again what TEMP was holding when you kept it.", m->fx};
+    return &own;
 }
 
 // One value a card on the table moved. `at`: a lane, or a world slot for the world kinds. Continuous kinds: `did` is what was added.
@@ -157,6 +183,11 @@ class CardTable {
     uint8_t repeat[cap::kLanes] = {};   // 0 as written; n: each step plays n hits
     uint32_t carded = 0;                // a bit per lane any of the three is set on (most steps: none, one test for all ten lanes)
     bool any() const { return t_[0].id | t_[1].id | t_[2].id; }   // count-ok: the three table slots
+    // The lane role `tg` (busiest, quietest, lowest, highest) falls on now, as a card with any move would find it; -1: no lane plays.
+    static int roleLane(const Project& pj, const Ground& g, CardTarget tg, const CardCtx& c) {
+        const uint32_t m = lanes(pj, g, tg, c, CardDef{});
+        return m ? __builtin_ctz(m) : -1;
+    }
 
     const CardOnTable& slot(CardSlot s) const { return t_[(int)s]; }
     uint16_t idAt(CardSlot s) const { return t_[(int)s].id; }
@@ -165,7 +196,8 @@ class CardTable {
     // (no lane its move works on, every value already at its end: release review B9). A card that is refused leaves the table and the
     // project exactly as they were, so the caller can say so and the card stays in the hand.
     bool land(Project& pj, uint16_t id, const CardCtx& c) {
-        const CardDef* d = cardById(id);
+        CardDef own;
+        const CardDef* d = cardOf(pj, id, own);
         if (!d || d->slot == CardSlot::None) return false;
         CardOnTable& t = t_[(int)d->slot];
         const CardOnTable was = t;
@@ -191,7 +223,8 @@ class CardTable {
         const uint8_t backSel = t.coveredSel;
         undo(pj, t, c.over);
         t = CardOnTable{};
-        if (const CardDef* d = cardById(back)) {
+        CardDef own;
+        if (const CardDef* d = cardOf(pj, back, own)) {
             CardCtx cc = c;
             cc.sel = backSel;
             put(pj, t, *d, cc);
@@ -226,7 +259,8 @@ class CardTable {
             CardOnTable& t = t_[s];
             if (!t.id) continue;
             ++t.steps;
-            const CardDef* d = cardById(t.id);
+            CardDef own;
+            const CardDef* d = cardOf(pj, t.id, own);
             if (!d) continue;
             if (d->life && t.steps >= (uint32_t)d->life * cap::kStepsPerBar && place % cap::kStepsPerBar == 0) {
                 lift(pj, (CardSlot)s, c);
@@ -279,10 +313,11 @@ class CardTable {
     // brings back, LIFE starts again, and a ramp goes on from what it has given.
     size_t stepsAt(CardSlot s) const { return (size_t)((const uint8_t*)&t_[(int)s].steps - (const uint8_t*)this); }
     size_t countersAt() const { return (size_t)((const uint8_t*)&moved - (const uint8_t*)this); }
-    DBOY_COLD void cameBack(CardSlot s) {
+    DBOY_COLD void cameBack(const Project& pj, CardSlot s) {
         CardOnTable& t = t_[(int)s];
         t.steps = 0;
-        const CardDef* d = cardById(t.id);
+        CardDef own;
+        const CardDef* d = cardOf(pj, t.id, own);
         for (int i = 0; d && i < t.n; ++i) {
             const CardFx& f = d->fx(t.moves[i].fx);
             if (!f.ramp || !rampsIn(t.moves[i].what)) continue;
@@ -402,7 +437,8 @@ class CardTable {
         addTo(&g.rest, 1, -all, EN_BREAK, EN_PEAK);
         for (CardOnTable& u : t_) {
             if (&u == &t || u.ground != t.ground) continue;
-            const CardDef* d = cardById(u.id);
+            CardDef own;
+            const CardDef* d = cardOf(pj, u.id, own);
             for (int i = 0; d && i < u.n; ++i) if (u.moves[i].what == CardDo::Rest) add(pj, g, u.moves[i], want(d->fx(u.moves[i].fx), u.steps), nullptr);
         }
     }
@@ -448,7 +484,7 @@ class CardTable {
                 continue;
             }
             const bool world = worldKind(f.what);
-            uint32_t at = world ? slots(g, f) : lanes(pj, g, f.target, c, d);
+            uint32_t at = world ? slots(g, f) : f.target == CardTarget::Lane ? (f.arg < cap::kLanes ? 1u << f.arg : 0u) : lanes(pj, g, f.target, c, d);
             if (f.what == CardDo::Offset && f.index == engines::colour::DUCK) at &= ~(1u << duckSource(pj));
             for (uint32_t b = at; b; b &= b - 1) {
                 const int x = __builtin_ctz(b);
@@ -496,7 +532,8 @@ class CardTable {
     // A card's kept moves made again, after an undo put its values home: the card a refused one would have covered goes back as it was
     // (its lanes, its ramps, its LIFE), not resolved afresh.
     DBOY_COLD void redo(Project& pj, CardOnTable& t, Overlay* over) {
-        const CardDef* d = cardById(t.id);
+        CardDef own;
+        const CardDef* d = cardOf(pj, t.id, own);
         if (!d) return;
         Ground& g = pj.grounds[t.ground];
         for (int i = 0; i < t.n; ++i) {
@@ -572,5 +609,35 @@ class CardTable {
             }
     }
 };
+
+
+// Whether a stored move is one this build can make without reading past a table (a file is not trusted).
+inline bool mintFxValid(const MintFx& f) {
+    if (f.what >= kCardDos || f.target >= kCardTargets) return false;
+    const CardDo w = (CardDo)f.what;
+    if (w == CardDo::Offset && f.index >= engines::colour::kParams) return false;
+    if (w == CardDo::WorldKnob && f.index > kKnobQuantize) return false;
+    return (CardTarget)f.target != CardTarget::Lane || f.arg < cap::kLanes;
+}
+// A loaded project's own cards: each has an id of its own, a table slot and only moves this build can make (the others are dropped, and a
+// card left with none is too); the hand lets go of a minted id the project no longer has; the count is past every number in use.
+DBOY_COLD inline void sanitizeMinted(Project& pj) {
+    for (int i = 0; i < cap::kMintedCards; ++i) {
+        MintedCard& m = pj.minted[i];
+        bool keep = isMinted(m.id) && m.slot < kTableSlots;
+        for (int j = 0; j < i; ++j) keep = keep && pj.minted[j].id != m.id;
+        int n = 0;
+        for (int k = 0; keep && k < m.nFx && k < cap::kMintFx; ++k)
+            if (mintFxValid(m.fx[k])) m.fx[n++] = m.fx[k];
+        if (!keep || !n) { memset(&m, 0, sizeof(m)); continue; }
+        memset(&m.fx[n], 0, sizeof(MintFx) * (size_t)(cap::kMintFx - n));
+        m.nFx = (uint8_t)n;
+        m.pad = 0;
+        m.name[sizeof(m.name) - 1] = 0;
+        for (size_t k = strlen(m.name); k < sizeof(m.name); ++k) m.name[k] = 0;
+        if ((uint16_t)(m.id - kMintBase) > pj.mints) pj.mints = (uint16_t)(m.id - kMintBase);
+    }
+    for (uint16_t& id : pj.hand) if (isMinted(id) && !mintedById(pj, id)) id = kNoCard;
+}
 
 }  // namespace app

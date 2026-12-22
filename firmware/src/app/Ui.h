@@ -15,6 +15,7 @@
 #include "app/modes/FxMode.h"
 #include "app/modes/MixerMode.h"
 #include "app/modes/PlayMode.h"
+#include "app/ChordKeys.h"
 #include "app/modes/HarmonyMode.h"
 #include "app/modes/RowMode.h"
 #include "app/modes/TableMode.h"
@@ -70,6 +71,7 @@ class Ui : public Panel, public ViewSource {
     void layerUp(int i);
     void turn(int encoder, int detents);
     void midiControl(const midi::Control& c);   // MIDI DIN control (#400, midi/ControlMap.h), from the main loop; the body is app/UiMidi.cpp
+    void chordKeys(const NoteSet& down);   // the keyboard that sets the chord (app/ChordKeys.h): the notes held, each pass before midiControl; UiMidi.cpp
     void tick();                         // timers: the long press, transport events from the sequencer
 
     // ---- what the screen and the LEDs read
@@ -77,6 +79,7 @@ class Ui : public Panel, public ViewSource {
     // What the C4 views copy (app/roles/ViewSource.h)
     bool worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const override;
     const WorldSetup& worldSetup(int slot) const override;
+    int worldLane(int slot, int channel) const override;
     bool worldChoosing(int& gives) const override;
     void frame(UiFrameState& f) const;   // the snapshot a frame is drawn from (after settle(); app/UiFrameState.h)
     // Where its value sits between its limits, 0..1, or below 0 if it has none. For a panel whose knobs have stops (the web version). `stop`: how far apart its values are on that
@@ -232,6 +235,7 @@ class Ui : public Panel, public ViewSource {
     void copyName(Str<16>& out) const;
     void deleteSlot() override;
     void exportSong() override;
+    void okKey();   // three bars, where the page has no use of its own for it
     void rowKey(int key);   // DECK held + a lane key: that Ground into the song
     void leaveSong();
     void loaded();
@@ -299,6 +303,8 @@ class Ui : public Panel, public ViewSource {
     uint32_t throwHeld_[cap::kSendSlots] = {}, throwLatch_[cap::kSendSlots] = {}, throwTapped_[cap::kSendSlots] = {};
     void throwKey(int lane);
     void chordKey(int key);   // INFO held + a lane key (H04b)
+    void playChord(int degree, bool borrow, bool again);   // it lands, or (stopped) is written; `again`: a held chord for one more bar, said once
+    ChordKeys chordKeys_;
     void noteKey(int key);
     void throwSet(int lane, int slot, bool on);
     uint32_t laneDownAt_ = 0;
