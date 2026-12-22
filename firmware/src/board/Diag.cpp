@@ -79,7 +79,7 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
         "codec_readback=0x%04x\r\n"
         "backdrops=%d skipped=%d kb=%lu load_ms=%lu\r\n"
         "kits=%d kits_skipped=%d\r\n"
-        "boot_ms=%lu boot_card_check_ms=%lu keeps=%lu keep_ms_last=%lu keep_ms_max=%lu keep_pass_ms_max=%lu play_delay_us_max=%lu card_restarts=%lu play_keeps=%lu play_keeps_failed=%lu play_keep_pass_ms_max=%lu\r\n"
+        "boot_ms=%lu card_check_ms=%lu card_checked_at_ms=%lu keeps=%lu keep_ms_last=%lu keep_ms_max=%lu keep_pass_ms_max=%lu play_delay_us_max=%lu card_restarts=%lu play_keeps=%lu play_keeps_failed=%lu play_keep_pass_ms_max=%lu\r\n"
         "soak running=%lu rounds=%lu/%lu megabytes=%lu card_checks=%lu error=%lu error_round=%lu error_detail=%lu\r\n"
         "staged stack_dtcm=%d nvic_audio_alone=%d sd_clkdiv=%d sd_flow=%d cpu_520=%d fx_half_rate=%d lcd_pass_us=%lu\r\n",
         kBuildId, (unsigned long)now, (unsigned long)SystemCoreClock,
@@ -97,7 +97,7 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
         (unsigned)dac.initReadbackMismatch,
         gBackdrops ? gBackdrops->count : 0, gBackdrops ? gBackdrops->skipped : 0, (unsigned long)(gBackdrops ? gBackdrops->bytes() / 1024u : 0), (unsigned long)gBackdropMs,
         gKits.count(), gKitsSkipped,
-        (unsigned long)gReadyMs, (unsigned long)gKeep.checkMs, (unsigned long)gKeep.kept, (unsigned long)gKeep.lastMs, (unsigned long)gKeep.maxMs,
+        (unsigned long)gReadyMs, (unsigned long)(gKeep.checkUs / 1000u), (unsigned long)gKeep.checkedAtMs, (unsigned long)gKeep.kept, (unsigned long)gKeep.lastMs, (unsigned long)gKeep.maxMs,
         (unsigned long)gKeep.maxPassMs, (unsigned long)(board::input.stats().maxPlayCycles / (SystemCoreClock / 1000000u)),
         (unsigned long)board::card.restarts(), (unsigned long)gKeep.playing, (unsigned long)gKeep.playingFailed, (unsigned long)gKeep.playPassMaxMs,
         (unsigned long)board::soakStatus.running, (unsigned long)board::soakStatus.rounds, (unsigned long)board::soakStatus.target,
@@ -105,6 +105,9 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
         (unsigned long)board::soakStatus.errorRound, (unsigned long)board::soakStatus.errorDetail,
         DBOY_STACK_DTCM, DBOY_NVIC_AUDIO_ALONE, DBOY_SD_CLKDIV, DBOY_SD_FLOW, DBOY_CPU_520, FX_HALF_RATE,
         (unsigned long)gLcdPassUs);
+    if (n > 0 && n < (int)cap) n += snprintf(t + n, cap - n, "boot_at");
+    for (int i = 0; i < gBoot.count && n > 0 && n < (int)cap; ++i) n += snprintf(t + n, cap - n, " %s=%lu", gBoot.at[i].name, (unsigned long)gBoot.at[i].ms);
+    if (n > 0 && n < (int)cap) n += snprintf(t + n, cap - n, "\r\n");
     if (n > 0 && n < (int)cap) n += knobReport(t + n, cap - n);
 #if DBOY_LCD_ID
     if (n > 0 && n < (int)cap) {
@@ -135,7 +138,7 @@ void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
 #else
     constexpr size_t kIdText = 0;
 #endif
-    static char t[1376 + kKnobText + kExtra + kIdText];
+    static char t[1536 + kKnobText + kExtra + kIdText];
     const int n = formatDiag(t, sizeof(t), now, presentMaxUs);
     if (n > 0) writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);   // (snprintf says what it wanted, not what fitted)
 }

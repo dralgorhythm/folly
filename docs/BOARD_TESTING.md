@@ -52,7 +52,8 @@ USB-C on the Drumboy is **power only** (no data lines reach the MCU; schematic, 
   tiles sent, free SDRAM, where the stack lives (`stack_at`: 0x2002... DTCM, 0x2405... AXI) and the least stack ever left
   free (`stack_free_min`, bytes; 0 = it reached its bottom), which codec registers did not hold their init value
   (`codec_readback`, 0 = all held; see `codec/Dac.h`) and the staged options the build was made with (`staged ...`), plus the card test's result (`soak ...`, below),
-  and the line `boot_ms ...`: start-up, the whole-card check's share of it, how long keeping the work took (last, longest, and the longest main-loop
+  the line `boot_at ...`: when each step of the start-up was done, in ms since power-on (`sound`: the audio runs),
+  and the line `boot_ms ...`: start-up, the whole-card check behind it (`card_check_ms`, its time in all; `card_checked_at_ms`, when it was done, 0: not yet), how long keeping the work took (last, longest, and the longest main-loop
   pass with one in it) and the longest wait from a PLAY press to the transport starting,
   and how often the card was started again after a fault or a return (`card_restarts`). Delete the file and nothing is written.
 

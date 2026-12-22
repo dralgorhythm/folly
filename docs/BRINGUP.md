@@ -57,7 +57,8 @@ Check in this order; each step names what to change if it fails.
 5. **LEDs.** Layer LEDs: selected lane lit, flicker on hits; in STEP the lit steps, the cursor blinking. The level bars follow the
    output.
    **Start-up picture.** `splashStep` (`main.cpp`) draws the word folly and lights a stone of its arch for each step of the start-up (`gfx/Splash.cpp`); the scenery comes from
-   the card (`CATHODE/BD/SPLASH.NBD`), so without a card there is only the mark.
+   the card (`CATHODE/BD/SPLASH.NBD`), so without a card there is only the mark. The panel's start-up sequence asks for 690 ms of waits; `main` gives `Lcd::init`
+   a piece of the start-up for each (the drums, the keys, the memory, the card), so a new step that needs no screen belongs in that list, not after it.
 6. **SD card.** With the stock card: `/Sample/<folder>/*.wav` is indexed at boot (2,500 files). Projects go to `/CATHODE/PROJn.DBP`. If the card does not mount: `Card::mount` (detect pin PC13
    low = card in; `hsd2` with the stock ClockDiv 32).
 7. **CPU.** MIXER view 2 shows the measured load. Re-run the cost benchmark on the board (`docs/CATHODE_COST.md`) and regenerate
@@ -125,7 +126,7 @@ Check in this order; each step names what to change if it fails.
 18. **Starting empty, and the factory projects.** Boot: nothing plays, and PLAY says why. On PROJECT, B1 walks F1 F2 F3 and on to slot 30. Load F2 and F3, play each song to its end and watch the load and the overruns: both use three synth voices with up to seven sample voices. Time how long PROJECT takes to open the first time with many slots full: thirty slots are read once. A project saved to slot 10 or above must show as `PROJ10.DBP` on a computer. Keys, levels and locks are judged by ear: the host render only proves they play and differ.
 19. **Switching off** (`docs/STORAGE.md`, the kept work). Turn a knob, STOP, wait two seconds, pull the power: the next start has the song as it was, on
    its row of PROJECTS. Again, pulling the power right after STOP: the song of this stop or of the one before it, never a broken one. Hold SHIFT (nine
-   dots) at power-on: the demo set. Time the start with and without a card (the whole-card read now happens there), and STOP then PLAY quickly while
+   dots) at power-on: the demo set. Time the start with and without a card (the whole-card check runs behind the first picture), and STOP then PLAY quickly while
    work is being kept: how long PLAY waits is not measured yet.
 17. **Deleting a project.** On PROJECT, save to a free slot and press ○: the row asks for four seconds and nothing else has changed. Press ○ again: the slot is empty, and the card shows no `PROJn.DBP` or `PROJn.BAK` for it on a computer. SHIFT + ○ puts it back and it loads. How long is the wait on a large project, and does the audio carry on through it?
 

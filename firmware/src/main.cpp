@@ -68,6 +68,7 @@ app::Project* scratchProject = nullptr;
 int firstCardSample = 0;
 const board::SessionRun* gRun = nullptr;
 uint32_t gReadyMs = 0;   // HAL_GetTick when the main loop started
+BootSteps gBoot;
 KeepStats gKeep;
 audio::SongExport* exporter = nullptr;
 bool rendering = false;
@@ -93,6 +94,8 @@ gfx::BackdropShelf* gBackdrops = nullptr;
 uint32_t gBackdropMs = 0;   // what reading them added to the boot
 // The FP mode the audio render ran in, read inside its interrupt after each block (a handler starts from FPDSCR, not main's FPSCR).
 volatile uint32_t gIsrFpscr = 0;
+
+void bootAt(const char* step) { if (gBoot.count < BootSteps::kMax) gBoot.at[gBoot.count++] = {step, HAL_GetTick()}; }
 
 // Before a long card operation (a project load, a save): the screen says so, since nothing is drawn while it runs.
 void showBusy(app::Toast msg) {
@@ -130,6 +133,7 @@ static void splashBegin() {
     for (uint32_t w : gBootNoise) h = (h ^ w) * 16777619u;
     gBootNoise[0] += h | 1;
     gSplash.phase = gfx::splash::phaseFrom(h);
+    gSplash.lit = 2;   // (the drums and the card)
     gfx::drawSplash(*canvas, gSplash);
     lcd.present(*canvas);
 }
@@ -139,6 +143,31 @@ static void splashStep() {
     ++gSplash.lit;
     gfx::drawSplash(*canvas, gSplash);
     lcd.present(*canvas);   // only the lit stone's tiles go
+}
+
+// What a load or a render will want later comes at the start: after the card has taken its cache, SDRAM is the engines' and what is asked for too late never comes
+static void takeMemory() {
+    project = new app::Project;
+    scratchProject = new app::Project;
+    exporter = new audio::SongExport(*project, transport, instrument, *samples, *scratchProject, board::exportFiles());
+    app::midiExportInit();
+    app::projectFileInit();
+    app::midiPhrasesInit();
+    app::slicerInit();
+#if DBOY_DEBUG_HOOK
+    board::soakInit();
+#endif
+}
+
+// A piece of the whole-card check the first write needs (board/Card.h): behind the player's back from the first picture on, not in front of it
+static void checkCardPiece() {
+    if (gRun || board::card.reading()) return;   // (a session's run measures; a sample somebody is waiting for goes first)
+    static bool going = false;
+    const uint32_t t0 = perf::cycles();
+    const bool more = board::card.checkSome();
+    if (more || going) gKeep.checkUs += (perf::cycles() - t0) / (SystemCoreClock / 1000000u);
+    if (going && !more) gKeep.checkedAtMs = HAL_GetTick();
+    going = more;
 }
 
 static float blockLoad() { return (float)audioEngine.stats.last / (float)audioEngine.budgetCycles(); }
@@ -232,41 +261,36 @@ int main() {
     board::debugHookEarly();     // the debug mailbox's RAM (SRAM1/2) clocked and cleared before the audio interrupt writes it
     perf::cycleCounterEnable();
 
-    lcd.init();
+    // The panel's own waits, 690 ms in all, are spent on what needs neither it nor what comes later: a piece in each, shorter than its wait as far as we know
+    static bool cardOk = false;
+    static constexpr board::Lcd::Meanwhile kMeanwhile[] = {
+        // the samples: the twelve built-in drums, then the card's (indexed below, loaded when needed)
+        [] {
+            samples = new app::SampleLib;
+            app::buildFactorySamples(*samples, new int16_t[app::kFactoryFrames], app::kFactoryFrames);
+            firstCardSample = samples->count;
+        },
+        [] { board::input.init(); board::leds.init(); },
+        takeMemory,
+        [] {
+            cardOk = board::card.mount();
+#if DBOY_DIM
+            if (cardOk) board::dimmer.load();
+#endif
+        },
+        // the start-up picture's scenery is on the card: with none, the plain mark (gfx/Splash.h)
+        [] {
+            static gfx::Backdrop scenery;
+            if (cardOk && board::card.loadSplash(scenery)) gfx::setSplashScenery(&scenery);
+        },
+    };
+    lcd.init(kMeanwhile, sizeof kMeanwhile / sizeof kMeanwhile[0]);
     static gfx::Canvas frame(frameArena, sizeof(frameArena));
     canvas = &frame;
     splashBegin();   // until the first frame: nothing waits for it, the rest of the start-up runs on behind it
-    board::input.init();
-    board::leds.init();
-    splashStep();
-
-    // the samples: the twelve built-in drums, then the card's (indexed now, loaded when needed)
-    samples = new app::SampleLib;
-    int16_t* factory = new int16_t[app::kFactoryFrames];
-    app::buildFactorySamples(*samples, factory, app::kFactoryFrames);
-    splashStep();
-    const int firstCard = samples->count;
-    firstCardSample = firstCard;
-    // what a load or a render will want later comes now: after the card has taken its cache, SDRAM is the engines' and what is asked for too late never comes
-    project = new app::Project;
-    scratchProject = new app::Project;
-    exporter = new audio::SongExport(*project, transport, instrument, *samples, *scratchProject, board::exportFiles());
-    app::midiExportInit();
-    app::projectFileInit();
-    app::midiPhrasesInit();
-    app::slicerInit();
-#if DBOY_DEBUG_HOOK
-    board::soakInit();
-#endif
-    const bool cardOk = board::card.mount();
-#if DBOY_DIM
-    if (cardOk) board::dimmer.load();
-#endif
-    // the start-up picture's scenery is on the card: from here the plain mark becomes the whole picture (gfx/Splash.h)
-    static gfx::Backdrop splashScenery;
-    if (cardOk && board::card.loadSplash(splashScenery)) gfx::setSplashScenery(&splashScenery);
-    splashStep();
+    bootAt("picture");
     if (cardOk) board::card.indexSamples(*samples);
+    bootAt("samples");
     splashStep();
     // the world backdrops: before the sample cache is sized from what SDRAM has left, and never during play
     gBackdrops = new gfx::BackdropShelf;
@@ -277,6 +301,7 @@ int main() {
     }
     views::setBackdrops(gBackdrops);   // the WORLD page's scenes (U04)
     splashStep();
+    bootAt("scenes");
 
     app::setSampleLib(samples);   // SAMPLE knobs show names, and presets find the samples they name
 
@@ -293,6 +318,7 @@ int main() {
         presets = app::presetsOpen(board::card.presets());
     }
     splashStep();
+    bootAt("presets");
 
     // NEMRUN.TXT: a board session (board/Session.h, docs/BOARD_TESTING.md). It may restart the board into the run's clock and NVIC layout.
     board::sessionOpen(cardOk);
@@ -308,9 +334,6 @@ int main() {
             app::makeDemo(*project);
             workAt = {app::kDemoRow, false};
         }
-        const uint32_t checkFrom = HAL_GetTick();
-        if (cardOk) board::card.checkCard();   // (now, behind the start-up picture: the first keep must not stall a set)
-        gKeep.checkMs = HAL_GetTick() - checkFrom;
         board::sessionLoaded(gCrash, work);
         splashStep();
     }
@@ -320,6 +343,7 @@ int main() {
         board::card.append("/CATHODE/CRASH.TXT", line, n);
     }
     board::sessionPrepare();
+    bootAt("song");
     gCardOk = cardOk;
     gPhrases.init(new app::Phrase[cap::kPhraseBank], cap::kPhraseBank, new app::PhraseChords[cap::kPhraseBank]);
     board::fillPhrases(*project);
@@ -365,7 +389,7 @@ int main() {
     audioEngine.setRenderer(&instrument);
     audioEngine.setRecorder(&recorder);
     // the card's samples for the boot project: after the instrument, so the cache is sized from what SDRAM has left
-    if (samples->count > firstCard) {
+    if (samples->count > firstCardSample) {
         showBusy(app::Toast::LoadingSamples);
         board::card.loadProjectSamples(*samples, *project);
     }
@@ -374,7 +398,9 @@ int main() {
     midi::start();         // DIN MIDI in on USART1
     midi::startOut();      // DIN MIDI out on USART6: before the audio, which sends on it
     board::sessionMeasure();   // before the audio: nothing interrupts it
+    bootAt("lanes");
     dac.initialize();      // also starts the I2S DMA
+    bootAt("sound");
 
     uint32_t drawnRev = 0, lastFrame = 0, lastBlink = 0, lastSamples = 0;
     bool screenDark = false;   // the screen saver has the display off
@@ -444,6 +470,7 @@ int main() {
         if (board::auditionPump() && board::auditionProblem() != app::Toast::None) ui->say(board::auditionProblem());
         board::keepLanesSounding();
         keepPiece();
+        checkCardPiece();
         const bool due = now - lastSamples >= 200;
         if (due && !rendering) { lastSamples = now; board::loadNeededWaves(); }
         if ((due || board::card.reading()) && !rendering) board::loadNeededSamples();   // (a render has what it can have, and must not lose a sample midway)

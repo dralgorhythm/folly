@@ -17,7 +17,9 @@ namespace board {
 
 class Lcd {
    public:
-    void init();                                  // reset, start-up sequence, landscape, black, backlight on
+    // Reset, start-up sequence, landscape, black, backlight on. The controller asks for waits: `work[i]` runs in the i-th of them, and only what is left is waited.
+    using Meanwhile = void (*)();
+    void init(const Meanwhile* work = nullptr, int count = 0);
     // A frame, in one go (start + resume to the end). The frame must not change until it is out.
     void present(const gfx::Canvas& frame) { start(frame); while (!resume(0)) {} }
     // A frame over several main-loop passes: start() takes its signatures, each resume() sends whole strips until budgetUs is spent (at
