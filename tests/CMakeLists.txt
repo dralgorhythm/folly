@@ -89,6 +89,12 @@ target_include_directories(song_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firm
 with_engines(song_test)
 target_compile_options(song_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME song COMMAND song_test)
+# a song chosen while another plays (W35)
+add_executable(song_change_test app/test_song_change.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
+target_include_directories(song_change_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(song_change_test)
+target_compile_options(song_change_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME song_change COMMAND song_change_test)
 # the demo by itself, and the player's song back
 add_executable(show_test app/test_show.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
 target_include_directories(show_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)

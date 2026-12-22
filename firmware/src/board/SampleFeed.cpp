@@ -88,25 +88,40 @@ bool need(int i) {
 
 void keepLanesSounding() { app::keepLanesSounding(*project, *samples, laneHeard); }
 
+// The song that waits for its bar line (app/SongSwap.h), and whether its first Ground's samples are all in memory or never will be.
+static const app::Project* waiting = nullptr;
+static bool waitingReady = false;
+
+// Every sample Ground `g` of `pj` plays: a lane's own, and a step's sample lock (value 0). False: stop trying for now.
+static bool needGround(const app::Project& pj, const app::Ground& g) {
+    for (int l = 0; l < app::kLanes; ++l) {
+        if (!core::playsSample(pj.sounds[l].engine)) continue;
+        if (!need(pj.sounds[l].params[0])) return false;
+        for (int k = 0; k < g.nLocks; ++k) {
+            const app::StepLock& sl = g.locks[k];
+            if (sl.pos / app::kMaxSteps == l && sl.key == 0 && !need(sl.value)) return false;
+        }
+    }
+    return true;
+}
+
 // The samples the pattern on screen (and a queued one) needs, loaded before they are played: a lane moved to the sampler part, a
-// sample picked with a knob, a sample lock.
+// sample picked with a knob, a sample lock. Then those of the song that waits: what plays keeps its own (Card::makeHole keeps the project's).
 void loadNeededSamples() {
     if (auditionWanted >= 0) return;   // (one read at a time, and what someone waits to hear goes first)
     if (recording()) return;   // (a recording is in the free memory: nothing moves until it ends)
     const int pats[] = {transport.pat, transport.nextPat};
-    for (int pi : pats) {
-        if (pi < 0) continue;
-        const app::Ground& g = project->grounds[pi];
-        for (int l = 0; l < app::kLanes; ++l) {
-            if (!core::playsSample(project->sounds[l].engine)) continue;
-            if (!need(project->sounds[l].params[0])) return;
-            for (int k = 0; k < g.nLocks; ++k) {   // a step's sample lock (value 0)
-                const app::StepLock& sl = g.locks[k];
-                if (sl.pos / app::kMaxSteps == l && sl.key == 0 && !need(sl.value)) return;
-            }
-        }
-    }
+    for (int pi : pats)
+        if (pi >= 0 && !needGround(*project, project->grounds[pi])) return;
+    if (waiting && !waitingReady && needGround(*waiting, waiting->grounds[0])) waitingReady = true;
 }
+
+void songWaits(const app::Project* pj) {
+    waiting = pj;
+    waitingReady = false;
+    if (pj) notFitting = -1;
+}
+bool songReady() { return !waiting || waitingReady; }
 
 void feedNewSong() {
     memset(laneHeard, 0, sizeof(laneHeard));

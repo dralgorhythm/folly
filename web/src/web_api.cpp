@@ -393,10 +393,12 @@ struct Web {
     Kit staged;             // the kit waiting for its bar line (app/KitSwap.h)
 
     Kit home;               // the player's own while the song plays on another
+    Project otherSong;      // the song that waits for its bar line, then the one that left (app/SongSwap.h)
 
     Web() {
         tp.kit.staged = &staged;
         tp.songKit.home = &home;
+        tp.song.other = &otherSong;
         sv.withKits();
         alts.init(new KitAltRow[cap::kKitAltRows], cap::kKitAltRows);
         hot.init(new HotSound[cap::kHotSet], cap::kHotSet);
