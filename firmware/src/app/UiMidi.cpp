@@ -32,9 +32,9 @@ void Ui::midiControl(const midi::Control& c) {
         }
         case midi::Ctl::Throw: {
             const uint32_t bit = 1u << c.index;
-            const bool was = (throwLatch_[0] | throwHeld_[0]) & bit;
-            if (c.value) throwLatch_[0] |= bit;
-            else { throwLatch_[0] &= ~bit; throwHeld_[0] &= ~bit; }
+            const bool was = (throws_.latch[0] | throws_.held[0]) & bit;
+            if (c.value) throws_.latch[0] |= bit;
+            else { throws_.latch[0] &= ~bit; throws_.held[0] &= ~bit; }
             if (was == (c.value != 0)) return;   // (a controller repeats itself: say it once)
             throwSet(c.index, 0, c.value != 0);
             say(c.value ? Toast::ThrownA : Toast::ThrowOff, c.index + 1);
