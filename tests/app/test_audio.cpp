@@ -505,6 +505,55 @@ static void testSlotDownbeat(SampleLib* lib) {
     }
 }
 
+// ... at the kit's level from its first sample, over a lane that still rings: a move of 6 dB or more is taken at once when a hit lands with it,
+// and that hit waits for the kit (O23 met a kit's first beat).
+static void testKitLevelDownbeat(SampleLib* lib, core::UnitId engine) {
+    InstRig r(lib);
+    Project& pj = *r.pj;
+    makeNewProject(pj);
+    if (engine != core::unit::Sampler) makeSound(pj.sounds[0], engine, engines::paramsOf);
+    else {
+        pj.sounds[0] = pj.sounds[kLanes - 1];   // (a new song's last lane is a sample's)
+        ok(pj.sounds[0].engine == core::unit::Sampler, "(a sample lane)");
+    }
+    for (int l = 0; l < kLanes; ++l) pj.sounds[l].mute = l != 0;
+    for (Ground& g : pj.grounds) g.bars = 1;
+    pj.grounds[0].lanes[0].len = 16;
+    pj.grounds[0].lanes[0].gate = gateOf(8 * kGatePerStep);   // it rings into the next beat
+    for (int i = 0; i < 16; i += 4) {
+        StepCore& c = stepAt(pj.grounds[0], 0, i);
+        c.flags |= kStepOn;
+        c.vel = 110;
+        c.gate = pj.grounds[0].lanes[0].gate;
+    }
+    const std::unique_ptr<Kit> staged(new Kit), own(new Kit);
+    staged->fx = pj.fx;
+    staged->kit = 1;
+    for (int l = 0; l < kLanes; ++l) staged->sounds[l] = pj.sounds[l];
+    pj.sounds[0].colour[engines::colour::LEVEL] = -300;   // tenths of a dB: the kit is 30 dB louder
+    pj.rowLen = 0;
+    pj.nRowEvents = 0;
+    pj.moves.n = 0;
+    rowSlotInsert(pj, 0, 0);
+    rowSlotInsert(pj, 1, 0);
+    pj.row[1].kit = 2;
+    r.tp.kit.staged = staged.get();
+    r.tp.songKit.home = own.get();
+    r.tp.songKit.ready = 2;
+    r.tp.startRow = 0;
+    r.tp.songPlaying = 1;
+    r.tp.playing = 1;
+    r.tp.playGen = 1;
+    const double beat = 60.0 / pj.bpm * 44100.0;
+    r.run((int)(8 * beat / 32) - 4);
+    const auto level = [&](int b) {   // of beat b's first 10 ms
+        double e = 0;
+        for (size_t i = (size_t)(b * beat) + 64, end = i + 441; i < end; ++i) e += r.L[i] * r.L[i];
+        return std::sqrt(e / 441);
+    };
+    ok(level(5) > 1e-3 && std::fabs(level(4) / level(5) - 1) < 0.05, "a louder kit's downbeat starts at the kit's level (" + std::string(engine == core::unit::Sampler ? "a sample" : "PRISM") + "): " + std::to_string(level(3)) + " | " + std::to_string(level(4)) + ", then " + std::to_string(level(5)));
+}
+
 // Effects off for one Ground (M23): Ground 1 with all of them off sounds as a project that uses none, Ground 2 plays them.
 static void testFxOff(SampleLib* lib) {
     const auto render = [&](uint8_t off, bool dry, int ground) {
@@ -3207,6 +3256,8 @@ int main() {
     testBlockClock(&lib);
     testFxOff(&lib);
     testSlotDownbeat(&lib);
+    testKitLevelDownbeat(&lib, core::unit::Prism);
+    testKitLevelDownbeat(&lib, core::unit::Sampler);
     testLaneMeters(&lib);
     testReviewFindings(&lib);
     testMidi(&lib);
