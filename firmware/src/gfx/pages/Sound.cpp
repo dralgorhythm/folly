@@ -186,7 +186,8 @@ static void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, cons
     cv.fill(kSideX + (kSideRoom - 20) * (v[col::PAN] + 1000) / 2000, kPanY - 10, 20, 20, acc, 255, 10);
     // the sends, in slot order: what the hit throws into each
     constexpr uint32_t kFlashMs = 140;
-    cv.fill(kSideX - 8, kColTop + kColH + 2, kSideRoom + 16, 25, 0x0c0e18, 170, 6);   // (their names, over a scene)
+    const auto spill = [&](int k) { const int over = Canvas::measure(F::kDisplay600_16, sendName(pj, k), kLs02) - kColW; return over > 0 ? (over + 1) / 2 : 0; };   // how far a name reaches past its column
+    cv.fill(kSideX - spill(0) - 8, kColTop + kColH + 2, kSideRoom + spill(0) + spill(1) + 16, 25, 0x0c0e18, 170, 6);   // (their names, over a scene)
     const int sends[cap::kSendSlots] = {v[col::DELAY], v[col::REVERB]};
     for (int k = 0; k < cap::kSendSlots; ++k) {
         const int x = kSideX + k * (kSideRoom - kColW), h = kColH * sends[k] / 1000;
