@@ -250,7 +250,7 @@ It works on worlds and on your own steps, so one key makes a break or a build ou
 
 - {{key:SHIFT}} with {{key:FACE BACK}} or {{key:FACE ON}} picks a slot. {{key:LANE UP}} and {{key:LANE DOWN}} change its chord. {{key:OK}} borrows the chord from the parallel key, which is where the sad ones come from.
 - {{key:SHIFT}} with {{key:OK}} turns the turnaround on. The last bar of a held {{key:FILL}} then plays the fifth chord, and the bar line comes home.
-- **Hold** {{key:INFO}} on any page and the lane keys play chords: 1 to 7 are the chords of the key, 8 is the last one again, 9 and 10 move the key. They land on the bar, or at once with {{key:SHIFT}}.
+- **Hold** {{key:INFO}} on any page and the lane keys play chords: 1 to 7 are the chords of the key, 8 is the last one again, 9 and 10 move the key. They land on the bar, or at once with {{key:SHIFT}}, and stay until the Ground's next chord.
 
 ### What a lane follows
 {{key:SOURCE}} has a second page, `NOTES`. There `PITCH` says how a lane listens. `FREE` ignores the key, as a kick should. `KEY` stays in the scale. `CHORD` moves with the chords. `AUTO` picks one by the kind of sound: a bass follows the chords, a snare does not. `BASE` sets where in the key or chord the lane sits.
@@ -529,7 +529,7 @@ Put your parts in order, press {{key:PLAY}} on this page, and then {{key:REC}}. 
 
 Your sounds stay as you made them. What the song moves goes home at {{key:STOP}}, the cards you played into it too. Until then a knob it moved has a mark on its bar where home is. Turn that knob while the song plays, and it is yours until the next part. A held {{key:TEMP}} is kept as you play it, there and back. The tempo, the master level, the key and the choice of a sound are not kept.
 
-On a sampler lane every knob is kept but the sample, `AUTO` and `SEARCH` on the loop page, and `SENS` and `GRID` on the slice page. While you sweep `START` or `END` this way, `AUTO` rests and the loop runs from where the knobs stand, so turn up `XFADE` if you hear it click.
+On a sampler lane every knob is kept but the sample, `AUTO` and `SEARCH` on the loop page, and `SENS` and `GRID` on the slice page. While you sweep `START` or `END`, `AUTO` rests, and the loop runs from where the knobs stand.
 
 ### Round: let Folly deal the song
 Turn {{knob:DECK/ROUND}} to a number, and press {{key:SHIFT}} with {{key:PRINT}}. While you turn the knob, the page shows that song faintly, before you deal it. Folly shuffles your Grounds and your cards into a whole song: it grows, breaks, comes back and ends. It takes the place of the song that was there, and {{key:UNDO}} brings that one back. If something plays, the Round starts on the next bar, and after {{key:UNDO}} what played before comes back on the next bar too. While you record, stop first.

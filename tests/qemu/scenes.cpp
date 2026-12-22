@@ -187,7 +187,7 @@ void cardBanks(int) {
     for (int i = 0; i < kSynths; ++i) {
         int16_t* p = pj.sounds[i].params;
         pj.sounds[i].engine = prism::kDesc.id;
-        memcpy(p, prism::findPreset("GLASS")->v, sizeof prism::kPresets[0].v);
+        memcpy(p, presetValues(prism::kDesc, "GLASS"), sizeof prism::kPresets[0].v);
         p[prism::BANK] = 0;
         if (i & 1) { p[prism::O2_LEVEL] = 790; p[prism::O2_SHAPE] = 800; p[prism::O2_BANK] = 0; }
     }
