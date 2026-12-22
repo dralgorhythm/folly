@@ -839,12 +839,12 @@ static void testTheory() {
     Text t;
     fmtHz(t, cutHz(100)); ok(t == "4.2k Hz", "cutoff 100 = " + std::string(t.c_str()));
     // P11 #235: the curves are tables (tools/gen_param_curves.py) of the formulas' doubles, unfused: a build that contracts envMs's
-    // multiply-add into an FMA (this one, -mfma) differs from them by at most an ulp. volatile: libm's pow at run time, never the compiler's folding
+    // multiply-add into an FMA (this one, -mfma) differs from them by at most an ulp, and so does semitones(), one octave of doubles shifted. volatile: libm's pow at run time, never the compiler's folding
     bool curves = true;
     auto near = [](double a, double b) { return fabs(a - b) <= 1e-15 * fabs(b); };
     for (volatile int v = 0; v < 128; ++v)
         curves = curves && cutHz(v) == 30.0 * pow(16000.0 / 30.0, v / 127.0) && near(envMs(v), 2.0 + pow(v / 127.0, 2.2) * 2500.0);
-    for (volatile int k = -72; k <= 72; ++k) curves = curves && semitones(k) == pow(2.0, k / 12.0);
+    for (volatile int k = -72; k <= 72; ++k) curves = curves && near(semitones(k), pow(2.0, k / 12.0));
     ok(curves, "cutHz, envMs and semitones tables hold their formulas' values");
     Text p1, p2, p3; formatParam(p1, PG_AMP, 6, 64, nullptr); formatParam(p2, PG_AMP, 6, 0, nullptr); formatParam(p3, PG_AMP, 6, 127, nullptr);
     ok(p1 == "C" && p2 == "L100" && p3 == "R100", "pan L/C/R");
