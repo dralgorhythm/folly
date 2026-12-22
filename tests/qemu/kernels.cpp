@@ -582,7 +582,7 @@ void songKitBlock() {
     songKitInst->beginBlock();
     songKitInst->render(outL, outR, kBlock);
 }
-// stress.card: the stress scene as a song of one-bar slots when a card that closes every lane's filter (Underwater) lands on a downbeat: every
+// stress.card: the stress scene as a song of one-bar slots when a card that closes every lane's filter (Deep Water) lands on a downbeat: every
 // lane's cost, the governor's ladder and every lane's filter, in one block. The window holds the landing, not the bars before it.
 app::Transport cardTp;
 audio::Instrument* cardInst = nullptr;

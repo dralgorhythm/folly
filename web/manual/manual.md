@@ -372,6 +372,8 @@ With {{key:SHIFT}}, {{knob:LISTEN/FROM}} sets how it moves: `SMOOTH` all the tim
 
 {{listens}}
 
+While it plays, a knob that something moves shows it on its own page: the bar ends where you set it, and a light mark runs to where it sounds now.
+
 Try a bass whose brightness follows the bar, or a hat that gets shorter when the pond gets busy.
 
 # The mix

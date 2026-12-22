@@ -46,6 +46,8 @@ class ModeController {
     // The knob's value bar 0..1 for Ui::knobPlace, without building the cell (hit on every web knob-drag), for this mode's bespoke knobs whose cell carries
     // one. It must return the same value describe() puts on c.bar. < 0: no bar, or not this controller's knob (Ui's own switch, or the place() path, has it).
     virtual float bar(const Bind& b) const { (void)b; return -1.0f; }
+    // Where on that bar a knob that LISTEN moves sounds now, 0..1. < 0: nothing moves it.
+    virtual float live(const Bind& b) const { (void)b; return -1.0f; }
 
     // A key pressed while this mode is on screen, before Ui's own handling. True: done. False: falls through to Ui (the keys that do the same everywhere,
     // and this mode's keys where it has nothing of its own to do).

@@ -234,6 +234,7 @@ void Ui::gestures(UiFrameState& f) const {
     const bool held = fillHold_ != FH_NONE || energy != rest;   // from the press: it climbs (or drains) from rest to the bar line
     for (int i = 0; i < 8; ++i) {   // count-ok: the eight knobs
         f.home[i] = homeBar(b[i]);
+        if (tp_.playing) f.live[i] = controller().live(b[i]);
         if (f.home[i] < 0.0f && f.cells[i].bar >= 0.0f) f.home[i] = under[i];
         if (b[i].id != B::Table || b[i].bd != BD::Energy || i == f.active || !held) continue;   // (the ENERGY knob itself moves the rest level: turned, it shows that)
         f.cells[i].value.clear();
