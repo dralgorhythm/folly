@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""The card's kits (M27; design 16.3, 16.7a): content/kits/card.json is their home, content/kits/card/*.KIT the files the card gets
+(tools/make_sd_content.py). A flash kit is engine presets only; a card kit also plays the sample packs, by their lasting names.
+
+    tools/card_kits.py check        exit 1 on a finding, or when a .KIT file is stale
+    tools/card_kits.py gen          writes content/kits/card/*.KIT
+    tools/card_kits.py trim         sets every sound's "level" so it lands on its role's target, then gen
+    tools/card_kits.py play DIR     DIR/<KIT>.wav: its Starter's Ground on the kit, the break joining half-way
+    tools/card_kits.py --self-test  planted faults are each reported
+
+A kit: name (at most 15 capitals, each once), starter (the Starter whose lanes it follows, "S03": its sounds have that Starter's roles in lane
+order, then the extra lanes), about, fx (as a factory kit's: tools/starters.py), and ten sounds at most, lane 1 first, each:
+    role, voices     as a factory kit's
+    preset           a factory engine preset by id (content/engines/presets.json), or
+    sound            "ENGINE/PRESET", an engine's own, or
+    sample           "FOLDER/File.wav" of a pack: a sampler lane, `set` its pages' knobs ("SAMPLE PITCH", "SLICE MODE": app/Params.cpp)
+    colour           COLOUR's values over the preset's, never LEVEL (that is the player's fader) or PAN
+    level            the sound's loudness match, 0.1 dB (Sound::trim), set by `trim`
+Rules: loudness within 3 dB of the role's target (content/engines/presets.json "targets"; a break has its own, "break_target" here); peaks
+at most 0 dBFS; a kit's samples at most 1.5 MB, each at most 1.5 s but for the break; the voices fit the pool; no more kits than the device
+holds (core/Capacity.h kKitBank, less two left for the player's own). All is read through tests/build/card_kit (tests/app/card_kit.cpp).
+"""
+import copy, json, os, re, subprocess, sys, tempfile, wave
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO, "tools"))
+import engine_presets as presets, starters  # noqa: E402
+
+DATA = os.path.join(REPO, "content", "kits", "card.json")
+OUT = os.path.join(REPO, "content", "kits", "card")
+BENCH = os.environ.get("CARD_KIT", os.path.join(REPO, "tests", "build", "card_kit"))
+BREAK = "SHED BREAK/"
+KIT_BYTES, SAMPLE_SECONDS, LEVEL_TOL, TRIM = 1500000, 1.5, 3.0, (-600, 120)
+KIT_KEYS, SOUND_KEYS = {"name", "starter", "about", "fx", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level"}
+OWN = 2   # kits of the bank left for the player's
+
+
+class Source:
+    """What a kit may name: the engines, the engine presets, the Starters and their kits, the firmware's constants."""
+    def __init__(self):
+        self.engines, self.colour = presets.engines()
+        self.presets = {p["id"]: p for p in json.load(open(presets.DATA))["presets"]}
+        self.targets = json.load(open(presets.DATA))["targets"]
+        self.fw = starters.firmware()
+        self.starters = {c["key"]: c for c in starters.starters(json.load(open(starters.DECK)))}
+        factory = json.load(open(starters.KITS))
+        self.lanes = {k: [s["role"] for s in starters.kit_by_id(factory, c["brief"]["kit"])["sounds"]] for k, c in self.starters.items()}
+        self.names = {k["name"] for k in factory["kits"]}
+        self.sampler = int(re.search(r"\bSampler = (\d+)", open(os.path.join(REPO, "firmware/src/core/Id.h")).read()).group(1))
+        self.bank = int(re.search(r"kKitBank\s*= (\d+)", open(os.path.join(REPO, "firmware/src/core/Capacity.h")).read()).group(1))
+        views = re.search(r"enum FxView[^{]*\{([^}]*)\}", open(os.path.join(REPO, "firmware/src/app/FxParams.h")).read()).group(1)
+        self.views = [v.strip() for v in views.split(",")]
+
+
+def spec_of(snd):
+    """The engine preset (tools/engine_presets.py's shape) behind a sound that is not a sampler's, or None."""
+    return snd["preset_spec"] if "preset_spec" in snd else {"id": 0, "name": "", "role": snd["role"], "sound": snd["sound"], "set": snd.get("set")}
+
+
+def sample_of(snd):
+    return snd.get("sample") or spec_of(snd).get("sample")
+
+
+def lines_of(kit, src):
+    """The bench's lines that describe this kit."""
+    sounds = [dict(s, preset_spec=src.presets[s["preset"]]) if "preset" in s else s for s in kit["sounds"]]
+    files = sorted({f for f in map(sample_of, sounds) if f})
+    out = ["kit " + kit["name"]] + ["file %s\t%s" % (f, presets.sample_path(f)) for f in files]
+    out += ["tags " + os.path.join(os.path.dirname(presets.sample_path(f)), "TAGS.TXT") for f in files]
+    out += ["fx %d %d %d" % (src.views.index(starters.FX_VIEWS[e][0]), i, v) for e, i, v in starters.fx_sets(kit.get("fx", {}), src.fw)[0]]
+    names = [p["name"] for p in src.colour]
+    for lane, s in enumerate(sounds):
+        role = presets.prs.ROLES.index(s["role"].upper())
+        if "sample" in s:
+            unit, values, colour = src.sampler, None, presets.colour_of({}, src.colour)
+        else:
+            p = spec_of(s)
+            eng = src.engines[p["sound"].split("/")[0].upper()]
+            unit, values, colour = eng["id"], presets.values_of(p, eng), presets.colour_of(p, src.colour)
+        colour[names.index("LEVEL")] = 0
+        for k, v in (s.get("colour") or {}).items():
+            colour[names.index(k)] = v
+        out.append("sound %d %d %d %d %d" % (lane, unit, role, s.get("voices", 1), s.get("level", 0)))
+        out += ["p %d %d" % (i, v) for i, v in enumerate(values or [])] + ["c %d %d" % (i, v) for i, v in enumerate(colour)]
+        if "sample" in s:
+            for k, v in (s.get("set") or {}).items():
+                page, knob = next(((p, k[len(p) + 1:]) for p in ("AMP ENV", "SAMPLE", "FILTER", "MOD", "GRIT", "SLICE", "LOOP") if k.startswith(p + " ")), ("?", k))
+                out.append("s %s\t%s\t%s" % (page, knob, v))
+        if sample_of(s):
+            out.append("sample " + sample_of(s))
+    return out
+
+
+def bench(lines):
+    if not os.path.exists(BENCH):
+        sys.exit("card_kits: %s is not built (cmake --build tests/build --target card_kit)" % BENCH)
+    r = subprocess.run([BENCH], input="\n".join(lines) + "\n", capture_output=True, text=True)
+    return r.stdout, r.stderr.strip() if r.returncode else ""
+
+
+def check_data(data, src):
+    errs, names = [], set()
+    kits = data.get("kits", [])
+    if len(kits) > src.bank - OWN:
+        errs.append("%d kits: the device holds %d, and %d are the player's" % (len(kits), src.bank, OWN))
+    for k in kits:
+        tag, name = "kit %s" % k.get("name"), k.get("name")
+        errs += ["%s: %r is not a kit's (%s)" % (tag, x, ", ".join(sorted(KIT_KEYS))) for x in set(k) - KIT_KEYS]
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Z0-9 ]{1,%d}" % starters.NAME_MAX, name) or name in names or name in src.names:
+            errs.append("%s: name is 1..%d capitals, digits and spaces, and no other kit's" % (tag, starters.NAME_MAX))
+        names.add(name)
+        errs += ["%s: %s" % (tag, e) for e in starters.fx_sets(k.get("fx", {}), src.fw)[1]]
+        sounds = k.get("sounds") or []
+        if not 1 <= len(sounds) <= starters.LANES:
+            errs.append("%s: sounds is a list of 1..%d" % (tag, starters.LANES))
+        want = src.lanes.get(k.get("starter"))
+        if want is None or [s.get("role") for s in sounds[:len(want)]] != want:
+            errs.append("%s: its first lanes are Starter %s's roles, in order: %s" % (tag, k.get("starter"), ", ".join(want or ["no such Starter"])))
+        voices, files = 0, {}
+        for i, s in enumerate(sounds):
+            st = "%s sound %d" % (tag, i + 1)
+            errs += ["%s: %r is not a sound's (%s)" % (st, x, ", ".join(sorted(SOUND_KEYS))) for x in set(s) - SOUND_KEYS]
+            if s.get("role") not in presets.FOLLOW:
+                errs.append("%s: role %r is not a sound role" % (st, s.get("role"))); continue
+            if sum(x in s for x in ("preset", "sound", "sample")) != 1:
+                errs.append("%s: exactly one of preset, sound, sample" % st); continue
+            starters.in_range(st, "voices", s.get("voices", 1), (1, starters.VOICES), errs)
+            starters.in_range(st, "level", s.get("level", 0), TRIM, errs)
+            voices += s.get("voices", 1) if isinstance(s.get("voices", 1), int) else 0
+            presets.check_vals(st, "COLOUR", s.get("colour"), src.colour, errs)
+            if {"LEVEL", "PAN"} & set(s.get("colour") or {}):
+                errs.append("%s: COLOUR LEVEL and PAN are the player's" % st)
+            if "preset" in s:
+                if s["preset"] not in src.presets:
+                    errs.append("%s: no factory engine preset %r" % (st, s["preset"])); continue
+                if s.get("set"):
+                    errs.append("%s: a preset plays as it is (`colour` may change)" % st)
+                f = src.presets[s["preset"]].get("sample")
+            elif "sound" in s:
+                en, _, base = s["sound"].partition("/")
+                eng = src.engines.get(en.upper())
+                if not eng or base not in [p["name"] for p in eng["presets"]]:
+                    errs.append("%s: sound %r is ENGINE/PRESET, an engine's own" % (st, s["sound"])); continue
+                presets.check_vals(st, en, s.get("set"), eng["params"], errs)
+                f = None
+            else:
+                f = s["sample"]
+            if f:
+                path = presets.sample_path(f)
+                if not path:
+                    errs.append("%s: no pack has %r" % (st, f)); continue
+                with wave.open(path) as w:
+                    files[f] = w.getnframes() * 2
+                    if not f.startswith(BREAK) and w.getnframes() / w.getframerate() > SAMPLE_SECONDS + (0.5 if s["role"] in ("lead", "pad", "chord", "bass") else 0.35):
+                        errs.append("%s: %s is %.1f s (at most about %.1f)" % (st, f, w.getnframes() / w.getframerate(), SAMPLE_SECONDS))
+        if voices > starters.VOICES:
+            errs.append("%s: the kit asks for %d voices, the pool has %d" % (tag, voices, starters.VOICES))
+        if sum(files.values()) > KIT_BYTES:
+            errs.append("%s: its samples are %.2f MB (at most %.1f)" % (tag, sum(files.values()) / 1e6, KIT_BYTES / 1e6))
+    return errs
+
+
+def target(snd, data, src):
+    return data["break_target"] if (snd.get("sample") or "").startswith(BREAK) else src.targets[snd["role"]]
+
+
+def levels(kit, src, errs):
+    """[(loudness, peak)] per sound, dry, one hit."""
+    out, err = bench(lines_of(kit, src) + ["level"])
+    if err:
+        errs.append("kit %s: %s" % (kit["name"], err)); return []
+    return [tuple(map(float, l.split()[2:])) for l in out.splitlines() if l.startswith("level ")]
+
+
+def check_levels(data, src, errs):
+    for k in data["kits"]:
+        for i, (s, (loud, peak)) in enumerate(zip(k["sounds"], levels(k, src, errs))):
+            t, tag = target(s, data, src), "kit %s sound %d (%s)" % (k["name"], i + 1, s.get("sample") or s.get("sound") or s.get("preset"))
+            if abs(loud - t) > LEVEL_TOL:
+                errs.append("%s: loudness %.1f dB, the target is %.1f +-%.0f" % (tag, loud, t, LEVEL_TOL))
+            if peak > 0:
+                errs.append("%s: peaks at %+.1f dBFS" % (tag, peak))
+
+
+def write(data, src, folder, errs):
+    for k in data["kits"]:
+        err = bench(lines_of(k, src) + ["write " + os.path.join(folder, k["name"] + ".KIT")])[1]
+        if err:
+            errs.append("kit %s: %s" % (k["name"], err))
+
+
+def check(data, src):
+    errs = check_data(data, src)
+    if not errs:
+        check_levels(data, src, errs)
+    if not errs:
+        with tempfile.TemporaryDirectory() as tmp:
+            write(data, src, tmp, errs)
+            read = lambda d: {f: open(os.path.join(d, f), "rb").read() for f in (os.listdir(d) if os.path.isdir(d) else []) if f.endswith(".KIT")}
+            fresh, there = read(tmp), read(OUT)
+            errs += ["content/kits/card/%s is stale: run tools/card_kits.py gen" % f for f in sorted(set(fresh) | set(there)) if fresh.get(f) != there.get(f)]
+    return errs
+
+
+def save(data):
+    """card.json as it is laid out: a line per sound."""
+    dump = lambda x: json.dumps(x, ensure_ascii=False)
+    kits = []
+    for k in data["kits"]:
+        head = ", ".join("%s: %s" % (dump(x), dump(k[x])) for x in ("name", "starter", "about"))
+        kits.append("    {%s,\n     \"fx\": %s,\n     \"sounds\": [\n%s]}" % (head, dump(k.get("fx", {})), ",\n".join("       " + dump(s) for s in k["sounds"])))
+    top = ",\n".join("  %s: %s" % (dump(x), dump(data[x])) for x in data if x != "kits")
+    open(DATA, "w").write("{\n%s,\n  \"kits\": [\n%s\n  ]\n}\n" % (top, ",\n".join(kits)))
+
+
+def trim(data, src, errs):
+    for _ in range(2):   # (once more, for a sound whose COLOUR drive or the clip answers the level)
+        for k in data["kits"]:
+            for s, (loud, _) in zip(k["sounds"], levels(k, src, errs)):
+                s["level"] = max(TRIM[0], min(TRIM[1], s.get("level", 0) + round((target(s, data, src) - loud) * 10)))
+
+
+def self_test(data, src):
+    plants = {
+        "a kit too many": lambda d: d["kits"].extend(dict(copy.deepcopy(d["kits"][0]), name="K%d" % i) for i in range(20)),
+        "a factory kit's name": lambda d: d["kits"][0].__setitem__("name", "PORCH LIGHT"),
+        "a name twice": lambda d: d["kits"][1].__setitem__("name", d["kits"][0]["name"]),
+        "another Starter's lanes": lambda d: d["kits"][0].__setitem__("starter", "S08"),
+        "an unknown effect": lambda d: d["kits"][0].__setitem__("fx", {"FLANGER": {}}),
+        "an unknown preset": lambda d: d["kits"][0]["sounds"][5].__setitem__("preset", 9),
+        "a sample no pack has": lambda d: d["kits"][0]["sounds"][0].__setitem__("sample", "ATTIC KICK/Nope.wav"),
+        "two sources": lambda d: d["kits"][0]["sounds"][0].__setitem__("preset", 784),
+        "the player's fader": lambda d: d["kits"][0]["sounds"][0].__setitem__("colour", {"LEVEL": -100}),
+        "too many voices": lambda d: d["kits"][0]["sounds"][0].__setitem__("voices", 12),
+        "samples past the limit": lambda d: [s.pop("preset", None) or s.__setitem__("sample", BREAK + f) for s, f in
+                                             zip(d["kits"][0]["sounds"][5:9], ("Loft Slouch 84.wav", "Wrong Foot 92.wav", "Boiler Room 104.wav", "Rope Walk 118.wav"))],
+        "a break as a kick": lambda d: d["kits"][0]["sounds"][0].__setitem__("sample", "SHED FOLEY/Nope.wav"),
+    }
+    late = {   # found by the bench
+        "a kick too quiet": lambda d: d["kits"][0]["sounds"][0].__setitem__("level", -200),
+        "an unknown sampler knob": lambda d: d["kits"][0]["sounds"][0].__setitem__("set", {"SAMPLE SPARKLE": 1}),
+        "an unknown word": lambda d: d["kits"][0]["sounds"][9].__setitem__("set", {"SLICE MODE": "MAYBE"}),
+    }
+    bad = 0
+    for name, plant in list(plants.items()) + list(late.items()):
+        d = copy.deepcopy(data)
+        plant(d)
+        errs = check_data(d, src)
+        if name in late and not errs:
+            d["kits"] = d["kits"][:1]
+            check_levels(d, src, errs)
+        print("%s: %s" % ("reported" if errs else "FAILED: not reported", name))
+        bad += not errs
+    return bad
+
+
+def main(argv):
+    if len(argv) < 2 or argv[1] not in ("check", "gen", "trim", "play", "--self-test") or (argv[1] == "play") != (len(argv) == 3):
+        print(__doc__); return 2
+    data, src = json.load(open(DATA)), Source()
+    if argv[1] == "--self-test":
+        return 1 if self_test(data, src) else 0
+    errs = check(data, src) if argv[1] == "check" else check_data(data, src)
+    if argv[1] == "trim" and not errs:
+        trim(data, src, errs)
+        if not errs:
+            save(data)
+    if argv[1] in ("gen", "trim") and not errs:
+        os.makedirs(OUT, exist_ok=True)
+        for f in os.listdir(OUT):
+            if f.endswith(".KIT") and f[:-4] not in [k["name"] for k in data["kits"]]:
+                os.remove(os.path.join(OUT, f))
+        write(data, src, OUT, errs)
+    if argv[1] == "play" and not errs:
+        os.makedirs(argv[2], exist_ok=True)
+        for k in data["kits"]:
+            c = src.starters[k["starter"]]
+            seconds = 8 * 240 / c["brief"]["bpm"]
+            out, err = bench(lines_of(k, src) + ["play %d %.3f %d %s" % (c["id"], seconds, len(k["sounds"]) - 1, os.path.join(argv[2], k["name"] + ".wav"))])
+            print(out.strip())
+            errs += [err] if err else []
+    for e in errs:
+        print("FAILED: " + e)
+    print("card_kits: %d kits, %s" % (len(data["kits"]), "FAILED" if errs else "ok"))
+    return 1 if errs else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

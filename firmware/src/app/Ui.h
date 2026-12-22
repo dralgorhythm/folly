@@ -234,6 +234,7 @@ class Ui : public Panel, public ViewSource {
     void copyName(Str<16>& out) const;
     void deleteSlot() override;
     void exportSong() override;
+    void okKey();   // three bars, where the page has no use of its own for it
     void rowKey(int key);   // DECK held + a lane key: that Ground into the song
     void leaveSong();
     void loaded();

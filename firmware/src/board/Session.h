@@ -69,6 +69,9 @@ void sessionEarly();                       // sets gPreemptBesideAudio for the r
 // After the card is mounted. Returns the run to play now, or nullptr (no session, or it is done: `done` says which). May not return:
 // a run that needs another clock or NVIC layout restarts the board into it.
 const SessionRun* sessionBegin(int& index, int& count, bool& done);
+bool sessionActive();                      // NEMRUN.TXT names a session, going on or done (after sessionBegin)
+bool writeDiag(const char* text, size_t n);   // NEMDIAG.TXT, and nothing else writes it: in a session at the end, after its runs' blocks; without one it
+                                           // replaces what is there, and only if the card holds the file. False: nothing was written, or not all of it
 bool sessionAgain();                       // this start goes on with a run that a drilled crash broke off
 const char* sessionId();                   // "K0", "K1", "K1B", "K2", "K2B", "K3": the table NEMRUN.TXT named (after sessionBegin)
 bool sessionPoweredOn();                   // this boot came from power-on (or brown-out), not a reset (RCC reset flags, read in sessionBegin)
