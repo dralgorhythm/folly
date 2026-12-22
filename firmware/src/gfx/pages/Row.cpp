@@ -3,6 +3,7 @@
 #include "app/KitSwap.h"
 #include "app/LaneTrack.h"
 #include "app/Row.h"
+#include "app/RowEdit.h"
 #include "gfx/ArtPixel.h"
 #include "gfx/pages/Page.h"
 
@@ -19,8 +20,17 @@ constexpr int kColW = 17, kRowH = 20, kHole = 12, kGridX = 8, kGridY = kSheetY +
 constexpr int kSteps = cap::kStepsPerBar;
 constexpr uint32_t kFeed = 0x14110e, kThread = 0xb09f7f;
 
+// Which lanes are silent, a bit each, at every step of one bar of the song
+struct Mutes {
+    uint16_t at[kSteps];
+};
+uint16_t withChange(uint16_t m, const app::RowEvent& e) {
+    if (e.what.kind != core::LandKind::MuteSet) return m;
+    return (uint16_t)(e.what.v ? m | 1u << e.what.a : m & ~(1u << e.what.a));
+}
+
 // One sheet: `bar` of the Ground is punched on it. `ph`: the step of that bar sounding now, -1 none; `track`: what the lanes just played, or null.
-void drawSheet(Canvas& cv, const Project& pj, int ground, int x, int bar, int ph, const LaneTrack* track, bool lit) {
+void drawSheet(Canvas& cv, const Project& pj, int ground, int x, int bar, int ph, const LaneTrack* track, bool lit, const Mutes& mutes) {
     const Ground& g = pj.grounds[ground];
     const uint32_t paper = lit ? kCardStock : kCardShade;
     cv.fill(x, kSheetY, kSheetW, kSheetH, paper);
@@ -36,8 +46,10 @@ void drawSheet(Canvas& cv, const Project& pj, int ground, int x, int bar, int ph
         const LaneHead& h = g.lanes[li];
         const int n = h.len ? h.len : 1, y = kGridY + li * kRowH + (kRowH - kHole) / 2;
         const bool itself = playsByItself(h), smp = samplerOf(pj, li);
-        const uint32_t col = pj.sounds[li].mute ? kThread : kPartHex[li];
-        if (itself) art::dots(cv, x + kGridX + 6, y + kHole / 2, x + kGridX + kSteps * kColW - 8, y + kHole / 2, 9, mix(col, paper, 150));
+        bool heard = false;
+        for (int c = 0; c < kSteps; ++c) heard = heard || !(mutes.at[c] >> li & 1);
+        const uint32_t lane = heard ? kPartHex[li] : kThread;
+        if (itself) art::dots(cv, x + kGridX + 6, y + kHole / 2, x + kGridX + kSteps * kColW - 8, y + kHole / 2, 9, mix(lane, paper, 150));
         for (int c = 0; c < kSteps; ++c) {
             const int s = (bar * kSteps + c) % n;
             bool on = stepView(g, li, s, false, smp).on, old = false;
@@ -46,6 +58,7 @@ void drawSheet(Canvas& cv, const Project& pj, int ground, int x, int bar, int ph
                     if (track[li].at[p]) { on = true; old = track[li].at[p] & LaneTrack::kBefore; }
             }
             if (!on) continue;
+            const uint32_t col = mutes.at[c] >> li & 1 ? kThread : kPartHex[li];
             const int hx = x + kGridX + c * kColW + (kColW - kHole) / 2;
             if (c == ph) cv.fill(hx - 2, y - 2, kHole + 4, kHole + 4, kCardInk, 255, 5);   // sounding now: ringed in ink
             cv.fill(hx, y, kHole, kHole, old ? mix(col, paper, 110) : col, 255, 4);
@@ -64,13 +77,22 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const bool live = f.tp.playing && f.tp.songPlaying;
     constexpr int kX = 32, kW = 896;
     Text t;
-    if (const int r = ui.rowRound()) t.add("ROUND ").num(r);
+    const app::Transport& tp = ui.transport();
+    uint16_t own = 0, now = 0;   // the lanes silent before the song touches them, and at this moment
+    for (int l = 0; l < cap::kLanes; ++l) {
+        if (pj.sounds[l].mute) own |= (uint16_t)(1u << l);
+        if (app::laneMuted(pj, tp, l)) now |= (uint16_t)(1u << l);
+    }
+    if (ui.onChanges()) t.add("CHANGES");
+    else if (const int r = ui.rowRound()) t.add("ROUND ").num(r);
     else t.add("SONG");
     cv.text(F::kDisplay600_16, kX, 102, t.c_str(), kDim, Align::Left, kLs04);
     t.clear();
     if (!n) {   // the first sheet waits off the roll: the Ground on show, and the key that puts it on
         cv.text(F::kMono400_16, 224, 101, "NO SONG YET", kInk);
-        drawSheet(cv, pj, f.tp.pat, kX, 0, -1, nullptr, false);
+        Mutes all;
+        for (uint16_t& m : all.at) m = now;
+        drawSheet(cv, pj, f.tp.pat, kX, 0, -1, nullptr, false, all);
         t.add("GROUND ").num(f.tp.pat + 1);
         cv.text(F::kDisplay600_16, kX + 14, kSheetY + 20, t.c_str(), kCardInk, Align::Left, kLs06);
         cv.stroke(kX + kSheetW + 12, kSheetY, kW - kSheetW - 12, kSheetH, 2, kOffText, true, 255, 4);
@@ -82,10 +104,16 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     }
     uint32_t total = 0;
     for (int s = 0; s < n; ++s) total += slotSteps(s);
-    t.num(n).add(n == 1 ? " SLOT" : " SLOTS").add(GLYPH_DOT).num((int)(total / cap::kStepsPerBar)).add(" BARS");
-    if (!made) t.add(GLYPH_DOT).add(pj.rowLoop ? "LOOPS" : "PLAYS ONCE");
+    const bool changes = ui.onChanges() && !made;
+    if (changes) {
+        const int in = app::rowSlotEvents(pj, cur);
+        if (in) t.num(in);
+        else t.add("NO");
+        t.add(in == 1 ? " CHANGE IN SLOT " : " CHANGES IN SLOT ").num(cur + 1);
+    } else t.num(n).add(n == 1 ? " SLOT" : " SLOTS").add(GLYPH_DOT).num((int)(total / cap::kStepsPerBar)).add(" BARS");
+    if (!made && !changes) t.add(GLYPH_DOT).add(pj.rowLoop ? "LOOPS" : "PLAYS ONCE");
     if (live) t.add(ui.taking() ? GLYPH_DOT "RECORDING" : GLYPH_DOT "PLAYING");
-    else t.add(GLYPH_DOT "PLAY STARTS AT SLOT ").num(cur + 1);
+    else if (!changes) t.add(GLYPH_DOT "PLAY STARTS AT SLOT ").num(ui.rowPlaySlot() + 1);
     cv.text(F::kMono400_16, 224, 101, t.c_str(), kInk);
     if (live && !made && f.tp.playRow < n) {   // the card on its way, and how far off it is
         const int s = f.tp.playRow;
@@ -117,8 +145,10 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int x0 = kX + (int)((uint64_t)at * kW / total), x1 = kX + (int)((uint64_t)(at + steps) * kW / total);
         const int w = x1 - x0 - 2 > 6 ? x1 - x0 - 2 : 6;   // count-ok: pixels
         const bool on = live && f.tp.playRow == s;
-        const int pass = on ? sl.times - f.tp.repLeft : 0;
-        const int step = on && f.tp.shownStep >= 0 ? (int)((uint32_t)f.tp.shownStep % gl) : 0, bar = step / kSteps;
+        const int pick = s == cur ? ui.rowChange() : -1;   // the change picked: its bar is on the sheet, unless the song is in this slot
+        const uint32_t ps = pick >= 0 && pj.rowEvents[pick].step < steps ? pj.rowEvents[pick].step : 0;
+        const int pass = on ? sl.times - f.tp.repLeft : (int)(ps / gl);
+        const int step = on && f.tp.shownStep >= 0 ? (int)((uint32_t)f.tp.shownStep % gl) : (int)(ps % gl), bar = step / kSteps;
         cv.fill(x0, kY, w, kH, on ? kCardStock : kCardLine, 255, 3);
         if (w >= 26) {   // count-ok: pixels, room for the Ground's two digits
             t.clear();
@@ -132,7 +162,17 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         }
         const int x = rollX + s * kSheetW;
         const bool seen = x < kWidth && x + kSheetW > 0;
-        if (seen) drawSheet(cv, pj, sl.ground, x, bar, on ? step % kSteps : -1, on ? f.track : nullptr, on || (!live && s == cur));
+        Mutes mutes{};   // the bar on show, as the song's changes leave the lanes; from the step that sounds on, as they are now (a hand may have been there)
+        const uint32_t first = ((uint32_t)pass * (gl / kSteps) + (uint32_t)bar) * kSteps;
+        int k = app::rowFirst(pj, s);
+        const auto upTo = [&](uint32_t to) { for (; k < pj.nRowEvents && pj.rowEvents[k].slot == s && pj.rowEvents[k].step <= to; ++k) own = withChange(own, pj.rowEvents[k]); };
+        for (int c = 0; c < kSteps; ++c) {
+            upTo(first + (uint32_t)c);
+            if (on && c == step % kSteps) own = now;
+            mutes.at[c] = own;
+        }
+        upTo(steps - 1);   // and on to the slot's end, for the next one
+        if (seen) drawSheet(cv, pj, sl.ground, x, bar, on ? step % kSteps : -1, on ? f.track : nullptr, on || (!live && s == cur), mutes);
         const auto mark = [&](const app::RowEvent& e, uint32_t tick, uint32_t flag) {
             const uint32_t es = e.step;
             if (e.slot != s || es >= steps) return;
@@ -140,8 +180,21 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             if (seen && (int)(es / kSteps) == pass * (int)(gl / kSteps) + bar)   // and a flag on the sheet, over the step it lands on
                 cv.fill(x + kGridX + (int)(es % kSteps) * kColW, kGridY - 6, kColW - 1, 5, flag, 255, 2);
         };
-        for (; ev < pj.nRowEvents && pj.rowEvents[ev].slot <= s; ++ev) mark(pj.rowEvents[ev], kAmber, kWarn);
+        for (; ev < pj.nRowEvents && pj.rowEvents[ev].slot <= s; ++ev) if (ev != pick) mark(pj.rowEvents[ev], kAmber, kWarn);
         for (int i = 0; i < ui.take().count(); ++i) mark(ui.take().at(i), kWarn, kWarn);   // the take's, as they land
+        if (pick >= 0) {   // last, over any it shares a step with: ringed on the strip, its column outlined on the sheet
+            mark(pj.rowEvents[pick], acc, kCardInk);
+            cv.fill(x0 + (int)((uint64_t)ps * (uint32_t)w / steps) - 1, kY + kH, 5, 5, acc, 255, 2);
+            if (seen && (int)(ps / kSteps) == pass * (int)(gl / kSteps) + bar) {
+                const int cx = x + kGridX + (int)(ps % kSteps) * kColW - 1;
+                const core::Landing& what = pj.rowEvents[pick].what;
+                if (what.kind == core::LandKind::MuteSet && what.a < cap::kLanes) {   // one lane's: its cell, in its colour
+                    cv.fill(cx + 2, kGridY + what.a * kRowH, kColW - 3, kRowH, kPartHex[what.a]);
+                    cv.stroke(cx, kGridY + what.a * kRowH - 1, kColW + 1, kRowH + 2, 2, kCardInk);
+                }
+                cv.stroke(cx, kGridY - 7, kColW + 1, cap::kLanes * kRowH + 9, 2, kCardInk, false, 255, 4);
+            }
+        }
         at += steps;
         uint32_t lanes = 0;   // the lanes with a knob that moves in this slot; past them, the mix's, the effects', the worlds' and ENERGY's
         const auto moves = [&](const app::SongKnob& k) {

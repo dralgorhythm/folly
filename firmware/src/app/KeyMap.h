@@ -114,7 +114,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Clear, How::Hold, Where::Home, "empty the Ground (the sounds stay)", true},
     {Key::Clear, How::Tap, Where::Table, "the picked card leaves the hand (down on the table, it lifts first)", true},
     {Key::Clear, How::Twice, Where::Table, "a card you minted is thrown away for good", true},
-    {Key::Clear, How::Tap, Where::Deck, "take the picked slot out of the song", true},
+    {Key::Clear, How::Tap, Where::Deck, "take the picked slot out of the song (CHANGES: the change picked with CHANGE, and the slot stays)", true},
     {Key::Clear, How::Shift, Where::Deck, "take the picked slot's changes out, and keep the slot", true, "CLEAR SLOT"},
     {Key::Clear, How::Twice, Where::Projects, "delete the song on the row from the card", true},
     {Key::Paste, How::Tap, Where::Any, "paste onto the lane", true},
