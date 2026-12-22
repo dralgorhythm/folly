@@ -1,5 +1,8 @@
+#include "app/KeyMap.h"
 #include "app/PhraseBank.h"
 #include "gfx/pages/Page.h"
+#include "views/WorldView.h"
+#include "worlds/Registry.h"
 
 namespace gfx::page {
 
@@ -61,13 +64,66 @@ static void drawStepRing(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
     cv.text(F::kMono400_16, kCx, kCy + 14, line.c_str(), kDim, Align::Center);
 }
 
+// A lane's last pass along the page, a mark a hit, as HOME draws it but large (app/LaneTrack.h): the pass before stays dim ahead of the playhead
+static void drawPass(Canvas& cv, const LaneTrack& tr, int y, int h, uint32_t c) {
+    constexpr int kX = 48, kW = kWidth - 2 * kX, kBeats = LaneTrack::kPlaces / cap::kStepsPerBeat;
+    cv.fill(kX, y, kW, h, kStepOff, 255, 3);
+    for (int b = 1; b < kBeats / cap::kStepsPerBeat; ++b) cv.fill(kX + b * kW * cap::kStepsPerBeat / kBeats, y, 1, h, kLine);
+    for (int k = 0; k < LaneTrack::kPlaces; ++k) {
+        const uint8_t v = tr.at[k];
+        if (!v) continue;
+        const int bar = 8 + (v & 0x7f) * (h - 16) / 127;
+        cv.fill(kX + 2 + k * kW / LaneTrack::kPlaces, y + h - 4 - bar, 10, bar, v & LaneTrack::kBefore ? mix(c, kStepOff, 90) : c, 255, 2);
+    }
+}
+
+// SOURCE on a lane a world plays: the world small, its name and the lane's channel beside it, and what the channel just played. WORLD chooses it.
+static void drawWorldLane(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    constexpr int kX = 48, kY = kMainTop + 12, kW = 420, kH = 222, kTextX = kX + kW + 32;
+    worlds::SlotView v;
+    int slot = 0;
+    uint8_t channel = 0;
+    views::worldOnShow(ui, v, slot, channel);
+    const worlds::WorldDesc* d = v.desc;
+    const uint32_t lane = kPartHex[ui.sel()];
+    cv.fill(kX, kY, kW, kH, kDark, 255, 6);
+    if (d && d->draw) {
+        cv.pushClip(kX, kY, kW, kH);
+        d->draw(v.state, cv, worlds::WorldRect{kX, kY, kW, kH}, acc);
+        cv.popClip();
+    }
+    cv.stroke(kX, kY, kW, kH, 1, kLine, false, 255, 6);
+    Text t;
+    t.add(d ? d->name : "NO WORLD YET");
+    upper(t);
+    cv.text(F::kDisplay700_22, kTextX, kY + 60, t.c_str(), acc, Align::Left, kLs04);
+    if (d && channel < d->channels && d->channelName[channel]) cv.text(F::kDisplay600_16, kTextX, kY + 96, d->channelName[channel], lane, Align::Left, kLs04);
+    Text key;
+    key.add(keymap::capOf(Key::Osc1)).add(d ? "  CHANGES THE WORLD" : "  CHOOSES ONE");
+    cv.text(F::kDisplay600_16, kTextX, kY + 132, key.c_str(), kDim, Align::Left, kLs04);
+    drawPass(cv, f.track[ui.sel()], kY + kH + 16, 92, lane);
+}
+
+// SOURCE on a lane that follows another: that lane's last pass, and this one's under it
+static void drawFollow(Canvas& cv, const Ui& ui, const UiFrameState& f) {
+    const int from = ui.pattern().lanes[ui.sel()].follow, lanes[] = {from, ui.sel()};
+    if (from >= kLanes) return;
+    for (int k = 0; k < 2; ++k) {   // count-ok: the lane followed, then the one that follows
+        const int y = kMainTop + 14 + k * 170;
+        Text t;
+        t.add(k ? "LANE " : "FOLLOWS LANE ").num(lanes[k] + 1);
+        cv.text(F::kDisplay600_16, 48, y, t.c_str(), kPartHex[lanes[k]], Align::Left, kLs04);
+        drawPass(cv, f.track[lanes[k]], y + 28, 116, kPartHex[lanes[k]]);
+    }
+}
+
 void drawSource(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
     const LaneHead& ln = ui.pattern().lanes[ui.sel()];
-    const int place = SourceMode::sourcePlace(ln);
     if (ln.source == SRC_EUCLID || ln.source == SRC_STEPS) { drawStepRing(cv, ui, f, acc); return; }
     if (ln.source != SRC_PHRASE) {
-        cv.text(F::kDisplay700_22, kWidth / 2, kMainTop + kMainH / 2 - 12, SourceMode::sourceName(place), acc, Align::Center, kLs04);
+        if (ln.source == SRC_WORLD) drawWorldLane(cv, ui, f, acc);
+        else drawFollow(cv, ui, f);
         return;
     }
     const Phrase* ph = phraseAt(pj, ln.phrase);

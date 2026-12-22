@@ -14,6 +14,7 @@
 #include "CardLib.h"
 #include "PresetHost.h"
 #include "HostServices.h"
+#include "app/Starters.h"
 #include "app/CostBridge.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
@@ -37,6 +38,7 @@
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
 #include "gfx/TrackerLayout.h"
+#include "worlds/Registry.h"
 #include "LaneEd.h"
 #include <functional>
 
@@ -434,6 +436,24 @@ static void testRowFace() {
     ok(r.pj->rowLen == 3 && r.pj->row[0].ground == 1 && has(r.toast(), "UNDONE: SLOT 1 REMOVED"), "UNDO brings the removed slot back: " + r.toast());
     r.key(Key::Clear);
     ok(r.pj->rowLen == 2 && r.pj->row[0].ground == 8, "and it can go again");
+    {   // the fourth knob picks a Starter; SHIFT + OK deals it onto the picked slot's Ground: the Ground only, and UNDO takes it back
+        ok(r.label(3) == "STARTER" && r.val(3) == kStarters[0].name, "the fourth knob is STARTER: " + r.val(3));
+        r.turn(3, 2); r.turn(3, -1);
+        ok(r.val(3) == kStarters[1].name, "it scrolls the Starters by name: " + r.val(3));
+        const int g = r.pj->row[r.ui->rowCursor()].ground;
+        const std::unique_ptr<Project> was(new Project(*r.pj));
+        r.shiftKey(Key::Ok);
+        Str<32> want;
+        want.ch('G').num(g + 1).add(" FROM ").add(kStarters[1].name);
+        ok(r.pj->rowLen == was->rowLen && has(r.toast(), want.c_str()), "SHIFT + OK deals it and adds no slot: " + r.toast());
+        ok(r.pj->grounds[g].bpm == kStarters[1].bpm && r.pj->grounds[g].bars == kStarters[1].bars && memcmp(&r.pj->grounds[g], &was->grounds[g], sizeof(Ground)) != 0, "that Ground is the Starter's");
+        bool others = true;
+        for (int i = 0; i < kGrounds; ++i) others = others && (i == g || !memcmp(&r.pj->grounds[i], &was->grounds[i], sizeof(Ground)));
+        ok(others && !memcmp(r.pj->sounds, was->sounds, sizeof was->sounds) && !memcmp(r.pj->hand, was->hand, sizeof was->hand) && r.pj->key == was->key && r.pj->scale == was->scale && r.pj->kit == was->kit,
+           "no other Ground, and not the sounds, the hand, the key, the scale or the kit");
+        r.key(Key::SongK);
+        ok(!memcmp(&r.pj->grounds[g], &was->grounds[g], sizeof(Ground)) && has(r.toast(), "UNDONE"), "UNDO brings the Ground back: " + r.toast());
+    }
     // PLAY here plays the song from the cursor; elsewhere the Ground on show
     for (int g = 0; g < kGrounds; ++g) { r.pj->sounds[0].engine = core::unit::Drum; laneEd(*r.pj, g, 0).st[0].ov = 1; }   // (something to play)
     r.key(Key::Down);
@@ -455,6 +475,16 @@ static void testRowFace() {
     r.key(Key::Glob);
     r.ui->keyDown(Key::Glob); r.tap(2); r.ui->keyUp(Key::Glob);
     ok(r.pj->row[1].ground == 9 && has(r.toast(), "STOP FIRST"), "playing, the ring and a lane key rewrite nothing: " + r.toast());
+    {   // playing: the Ground the sequencer is in is not rebuilt under it; another Ground is
+        const std::unique_ptr<Project> was(new Project(*r.pj));
+        r.shiftKey(Key::Ok);   // (the cursor is on slot 2, which is playing)
+        ok(!memcmp(&r.pj->grounds[9], &was->grounds[9], sizeof(Ground)) && has(r.toast(), "STOP FIRST"), "a Starter is not dealt onto the Ground that is playing: " + r.toast());
+        r.key(Key::Up);
+        const int g = r.pj->row[0].ground;
+        r.shiftKey(Key::Ok);
+        ok(g != r.tp.pat && memcmp(&r.pj->grounds[g], &was->grounds[g], sizeof(Ground)) != 0 && r.tp.playing, "but onto another slot's Ground it is, and the song plays on: " + r.toast());
+        r.key(Key::Down);
+    }
     r.key(Key::Play);
     r.key(Key::Glob);
     ok(r.ui->mode() == Mode::Play, "the ring again goes home");
@@ -829,7 +859,7 @@ static void testLaneTrack() {   // HOME's track of a lane a world plays (B7): th
     LaneHead h{};
     h.source = SRC_WORLD;
     h.len = 16;
-    auto track = [&](const HitRing& r) { LaneTrack t; trackOf(r, 2, h, 1, t); return t; };
+    auto track = [&](const HitRing& r) { LaneTrack t; trackOf(r, 2, h, 1, false, t); return t; };
     auto places = [](const LaneTrack& t) { int n = 0; for (uint8_t v : t.at) n += v != 0; return n; };
     HitRing ring;
     ring.restart();
@@ -5814,7 +5844,36 @@ static void testWorldPage() {
     ok(r.ui->face() == 1 && r.val(7) == "GRAIN", "another lane selected: the page follows its slot (lane 5 taps B on GRAIN)");
     // an empty slot: nothing to turn, and the page says so
     makeDefaultProject(*r.pj);
-    ok(r.label(0) == "-" && r.cell(0).dis, "no world in the slot: its knobs are off");
+    ok(r.label(0) == "WORLD" && r.val(0) == "NONE" && r.cell(1).dis, "no world in the slot: the top knobs choose one (B10)");
+    r.turn(0, 1);
+    r.key(Key::Ok);
+    ok(r.label(0) == "RATE" && r.pj->grounds[r.tp.pat].lanes[r.ui->sel()].source == SRC_WORLD, "chosen, three bars gives it to the lane and brings its own knobs");
+    r.key(Key::SongK);
+    ok(r.pj->grounds[r.tp.pat].lanes[r.ui->sel()].source != SRC_WORLD, "UNDO gives the lane its steps back");
+}
+
+// A world picked on WORLD from an empty slot and given to the lane sounds within two bars of PLAY, whichever it is (B10)
+static void testPickedWorldPlays() {
+    for (int w = 1; w <= worlds::places(); ++w) {
+        Rig r;
+        HitRing ring;
+        r.seq->setHitRing(&ring);
+        r.sv.seq = r.seq;
+        r.ui->layerDown(2); r.ui->layerUp(2);
+        r.key(Key::Osc1);
+        for (int i = 0; i < w; ++i) r.turn(0, 1);
+        r.key(Key::Ok);
+        const LaneHead& l = r.pj->grounds[r.tp.pat].lanes[2];
+        const char* name = worlds::atPlace(w)->name;
+        ok(l.source == SRC_WORLD && r.pj->grounds[r.tp.pat].worlds[0].type == worlds::atPlace(w)->id, std::string("the lane plays ") + name);
+        const int before = ring.count(2);
+        r.key(Key::Play);
+        for (int b = 0; b < 2 * 760; ++b) r.seq->process(128, r.sv.now);   // two bars at 118 BPM, in blocks at 48 kHz
+        ok(ring.count(2) > before, std::string(name) + " sounds on the lane it was given to");
+        r.key(Key::Stop);
+        for (int i = 0; i < w + 1 && l.source == SRC_WORLD; ++i) r.key(Key::SongK);
+        ok(l.source != SRC_WORLD, std::string("UNDO takes ") + name + " off the lane");
+    }
 }
 
 static void testFrameSnapshot() {
@@ -6009,6 +6068,7 @@ int main() {
     testPartClosesLock();
     testFrameSnapshot();
     testWorldPage();
+    testPickedWorldPlays();
     testPasteHoldsAudio();
     testFx();
     testFxCost();
