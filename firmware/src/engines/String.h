@@ -42,7 +42,6 @@ constexpr int keyTrim(float note) {   // what that takes from a note, 0.1 dB
 struct Preset { const char* name; int16_t v[kParams]; };
 extern const Preset kPresets[];
 extern const int kPresetCount;
-const Preset* findPreset(const char* name);
 
 }  // namespace string
 }  // namespace engines

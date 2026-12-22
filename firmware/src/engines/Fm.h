@@ -30,7 +30,6 @@ extern const EngineDesc kDesc;
 struct Preset { const char* name; int16_t v[kParams]; };
 extern const Preset kPresets[];
 extern const int kPresetCount;
-const Preset* findPreset(const char* name);
 // The chord's intervals in semitones (n of them, the root first), for the tests.
 const int8_t* chordNotes(int chord, int* n);
 float ratioOf(int ratio);
