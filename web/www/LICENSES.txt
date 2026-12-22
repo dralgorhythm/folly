@@ -38,6 +38,7 @@ What is on the card and whose it is
 
 - The Bright Sky pack: star and sky-culture data from the HYG database v4.1, by David Nash (astronexus), and from Stellarium's sky cultures, by its team and contributors. Creative Commons BY-SA 4.0. The names are in the pack's CREDITS.TXT.
 - The ATTIC samples, from the Versilian Community Sample Library, by Sam Gossner and contributors. Creative Commons CC0 1.0. Each file's source is in the pack's CREDITS.TXT.
+- The SHED samples, made for Folly and changed from their sources (cut, played as patterns, pitched, stretched, filtered): from the Versilian Community Sample Library (CC0 1.0); from ESC-10, by Karol J. Piczak, Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/); and from Speech Commands v0.02, by Pete Warden and Google, Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/). Each file's sources are in the pack's CREDITS.TXT.
 - The wavetable banks and the presets that came from Nemesis, by Ulf Sandfrost, with changes since: GNU General Public License version 3 or later.
 
 Where the engines come from
