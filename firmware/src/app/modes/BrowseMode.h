@@ -21,6 +21,8 @@ namespace app {
 // knobs type another (CURSOR, CHARACTER, as a song's on PROJECTS); OK writes the song's sounds and effects to the card under it and into the
 // list (CardStore::keepKit), over the player's own kit of that name after a second press. The small ring twice deletes a kit the player kept,
 // and UNDO straight after puts it back; on any other row it says why not, and the lane is left alone.
+struct KitPlace { int group = 0, at = 0, of = 0; };   // kKitGroups, and the kit's place among the group's, from 1
+
 class BrowseMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
@@ -44,11 +46,12 @@ class BrowseMode final : public ModeController {
     const HotSound* alt(int row) const;   // an ALTERNATES row's sound (nullptr: none)
     int altOn() const { return altOn_; }  // the row last put on the lane (-1: none since BROWSE showed them)
     const char* kitName(int row) const;   // a KITS row's name (nullptr: none)
-    bool kitOnCard(int row) const;        // the row is one of the card's kits (else the factory's)
-    const char* kitSub(int row) const;    // what kind of row it is, for its second line
+    KitPlace kitPlace(int row) const { return placeIn(kitAt(row)); }   // the group a row stands in, and its place there
+    int kitAt(int row) const;             // the kit on a row: the factory's, then the bank's, by number (the KEEP row's is one past them; -1: none)
     bool keepRow(int row) const;          // the KITS list's last row, with a card's bank: KEEP AS KIT (W12)
     bool kitOwn(int row) const;           // a kit the player kept: theirs to replace and to delete
-    int kitOn() const { return kitOn_; }  // the row last swapped in (-1: none since BROWSE showed KITS)
+    bool kitIsOn(int row) const { return kitOn_ >= 0 && kitAt(row) == kitOn_; }   // it was the last swapped in
+    int kitOn() const { return kitOn_ < 0 ? -1 : rowOf(kitOn_); }  // the row last swapped in (-1: none since BROWSE showed KITS)
     void kitCalledOff();                  // UNDO took that swap back before it landed: the tag is where it was
     bool kitWaiting() const;              // that swap has not landed yet
     void emptyLine(Text& why, Text& todo) const;   // what the page says when the list on show is empty (nothing to list, and the knob that helps)
@@ -84,6 +87,13 @@ class BrowseMode final : public ModeController {
     void loadAlt(bool now);
     void setBank(int to);                 // the ENGINE/BANK knob's stop: -2 KITS, -1 ALTERNATES, then ALL and each engine (or role)
     int factoryKits() const;
+    int allKits() const;                  // the factory's and the bank's
+    int groupOf(int kit) const;           // kKitGroups
+    int kitsIn(int group) const;
+    int firstOf(int group) const;         // the row of its first kit
+    KitPlace placeIn(int kit) const;
+    int rowOf(int kit) const;             // the row it stands on
+    void groupStep(int dir);
     const KitBank* bank() const;
     UnitId engineFilter() const;          // kNoUnit: ALL
     bool listed(int id) const;            // preset `id` passes ENGINE and ROLE
@@ -104,7 +114,7 @@ class BrowseMode final : public ModeController {
     int role_ = 0;                        // a synth lane's ROLE as asked for: cat_ follows it, or stands at ALL on an engine with no sound of that role
     int srole_ = 0;                       // a sampler lane's ROLE (the ENGINE knob's place): 0 ALL, then soundRoleAt(srole_ - 1)
     bool kits_ = false;                   // KITS: the ENGINE/BANK knob's stop left of the rest
-    int kitOn_ = -1, kitWas_ = -1;
+    int kitOn_ = -1, kitWas_ = -1;        // by number (kitAt): a row moves when the bank changes
     bool alts_ = false;                   // ALTERNATES: the stop between ALL and KITS
     int altOn_ = -1, altWas_ = -1;
     char keepName_[sizeof(Kit::name)] = "";   // the KEEP row's name, as typed (CURSOR and CHARACTER, as a song's on PROJECTS)

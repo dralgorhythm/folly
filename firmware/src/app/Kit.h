@@ -12,11 +12,17 @@
 
 namespace app {
 
+// What a kit is for: KITS lists them group by group and its GROUP knob steps from one to the next. Ids are in kit files: append only.
+// Tools read the names here (tools/starters.py KIT_GROUPS).
+constexpr const char* kKitGroups[] = {"YOURS", "CLUB", "BEATS", "POP", "TAPE", "HANDS"};   // 0: none given (the player's own, and files from before): last in the list
+constexpr int kKitGroupCount = (int)(sizeof(kKitGroups) / sizeof(kKitGroups[0]));
+
 struct Kit {
     char name[sizeof(Project::name)];
     Sound sounds[cap::kLanes];
     FxSettings fx;
     uint8_t kit;   // the factory kit it is (FactoryKits.h id), or grew from (a project's), 0 none: a kit file's (its META holds only the name)
+    uint8_t group;   // kKitGroups
 };
 
 // The project's sounds and effects (and its factory kit id) as a kit named `name`.

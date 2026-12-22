@@ -1093,6 +1093,7 @@ DBOY_COLD void Sequencer::rowStep(core::Tick t, uint32_t place) {
     if (rowAside_ || tp_.rowNext != RowNext::None || row_.slot >= pj_.rowLen) { performers_.knobs().rests(); return; }
     const uint8_t knobsMoved = tp_.knobs.moved;
     const bool moves = tp_.song.settled == tp_.song.landed;   // (a song that came on this bar line: its knob moves follow from the main loop, app/SongSwap.h)
+    const TempOverlay::ManyLooks looks(performers_);
     if (rowEnters_ || row_.slot != knobSlot_ || (moves && movesLate_)) {
         const bool fresh = rowEnters_;
         if (fresh) rowEnter(t);
@@ -1261,6 +1262,7 @@ DBOY_COLD void Sequencer::tempEarly(uint64_t end) {
 DBOY_COLD void Sequencer::knobsLeap(uint64_t end) {
     if (!running_ || !tp_.playing || tp_.playGen != gen_ || tp_.clockExt || ending_ || rowAside_ || rowGoes_ || tp_.rowNext != RowNext::None || row_.slot >= pj_.rowLen) return;
     if (ticks_.sampleOfStep((uint32_t)(tp_.gstep + 1)) >= (double)end) return;
+    const TempOverlay::ManyLooks looks(performers_);
     performers_.knobs().leap(row_.slot, rowPlace(pj_, row_, tp_.pstep), performers_, [&](uint32_t sounds) { sink_.keepSounding(sounds); });
 }
 

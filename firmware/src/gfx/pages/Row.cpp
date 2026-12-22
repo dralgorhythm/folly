@@ -30,7 +30,8 @@ uint16_t withChange(uint16_t m, const app::RowEvent& e) {
 }
 
 // One sheet: `bar` of the Ground is punched on it. `ph`: the step of that bar sounding now, -1 none, and `part` of it gone, of 256; `track`: what the lanes just played, or null.
-void drawSheet(Canvas& cv, const Project& pj, int ground, int x, int bar, int ph, int part, const LaneTrack* track, bool lit, const Mutes& mutes) {
+// `energy`: the level it plays at: a hit that level leaves out is dim, as on HOME.
+void drawSheet(Canvas& cv, const Project& pj, int ground, int x, int bar, int ph, int part, const LaneTrack* track, bool lit, const Mutes& mutes, int energy) {
     const Ground& g = pj.grounds[ground];
     const uint32_t paper = lit ? kCardStock : kCardShade;
     cv.fill(x, kSheetY, kSheetW, kSheetH, paper);
@@ -53,7 +54,9 @@ void drawSheet(Canvas& cv, const Project& pj, int ground, int x, int bar, int ph
         if (itself) art::dots(cv, x + kGridX + 6, y + kHole / 2, x + kGridX + kSteps * kColW - 8, y + kHole / 2, 9, mix(lane, paper, 150));
         for (int c = 0; c < kSteps; ++c) {
             const int s = (bar * kSteps + c) % n;
-            bool on = stepView(g, li, s, false, smp).on, old = false;
+            const StepView sv = stepView(g, li, s, false, smp);
+            bool on = sv.on, old = false;
+            const bool out = on && (belowWindow(sv.c, energy) || aboveWindow(sv.c, energy));
             if (itself && track && !on) {   // the loudest of what fell in this step, this pass or the one before
                 for (int p = s * LaneTrack::kPlaces / n; p < (s + 1) * LaneTrack::kPlaces / n; ++p)
                     if (track[li].at[p]) { on = true; old = track[li].at[p] & LaneTrack::kBefore; }
@@ -62,7 +65,7 @@ void drawSheet(Canvas& cv, const Project& pj, int ground, int x, int bar, int ph
             const uint32_t col = mutes.at[c] >> li & 1 ? kThread : kPartHex[li];
             const int hx = x + kGridX + c * kColW + (kColW - kHole) / 2;
             if (c == ph) cv.fill(hx - 2, y - 2, kHole + 4, kHole + 4, kCardInk, 255, 5);   // sounding now: ringed in ink
-            cv.fill(hx, y, kHole, kHole, old ? mix(col, paper, 110) : col, 255, 4);
+            cv.fill(hx, y, kHole, kHole, old ? mix(col, paper, 110) : out ? mix(col, paper, 90) : col, 255, 4);
         }
     }
 }
@@ -98,7 +101,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         cv.text(F::kMono400_16, 224, 101, would ? "NOT DEALT YET" : "NO SONG YET", kInk);
         Mutes all;
         for (uint16_t& m : all.at) m = now;
-        drawSheet(cv, pj, f.tp.pat, kX, 0, -1, 0, nullptr, false, all);
+        drawSheet(cv, pj, f.tp.pat, kX, 0, -1, 0, nullptr, false, all, pj.grounds[f.tp.pat].rest);
         if (would) cv.fill(kX, kSheetY, kSheetW, kSheetH, kScreenBg, kFaint);
         t.add("GROUND ").num(f.tp.pat + 1);
         cv.text(F::kDisplay600_16, kX + 14, kSheetY + 14, t.c_str(), kCardInk, Align::Left, kLs06);
@@ -195,7 +198,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             mutes.at[c] = own;
         }
         upTo(steps - 1);   // and on to the slot's end, for the next one
-        if (seen) drawSheet(cv, pj, sl.ground, x, bar, on ? step % kSteps : -1, f.tp.stepPart, on ? f.track : nullptr, on || (!live && s == cur), mutes);
+        if (seen) drawSheet(cv, pj, sl.ground, x, bar, on ? step % kSteps : -1, f.tp.stepPart, on ? f.track : nullptr, on || (!live && s == cur), mutes, on ? f.energy : g.rest);
         const auto mark = [&](const app::RowEvent& e, uint32_t tick, uint32_t flag) {
             const uint32_t es = e.step;
             if (e.slot != s || es >= steps) return;

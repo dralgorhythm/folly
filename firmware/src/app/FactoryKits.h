@@ -45,6 +45,7 @@ struct FactoryKitDef {
     uint16_t fx0;        // its effects in kKitFx
     uint8_t nSounds;
     uint8_t nFx;
+    uint8_t group;       // kKitGroups (app/Kit.h)
 };
 
 #include "app/KitTable.inc"   // kKitSets, kKitSounds, kKitFx, kFactoryKits: generated, never edited by hand

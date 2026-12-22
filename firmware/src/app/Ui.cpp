@@ -15,6 +15,7 @@
 #include "app/LoopHeld.h"
 #include "app/Looper.h"
 #include "app/Performers.h"
+#include "app/ProjectParts.h"
 #include "app/Print.h"
 #include "app/MidiMap.h"
 #include "app/Slicer.h"
@@ -2084,7 +2085,7 @@ void Ui::undoNow(bool again) {
     uint32_t later = idleGrounds();
     if (temp_.byPedal())   // (a Ground it still holds a value on goes back with the first part)
         for (int i = 0; i < tp_.temp.n; ++i)
-            if (const uint32_t g = (tp_.temp.e[i].off - (uint32_t)offsetof(Project, grounds)) / (uint32_t)sizeof(Ground); g < (uint32_t)kGrounds) later &= ~(1u << g);
+            if (const uint32_t g = (uint32_t)parts::groundOf(tp_.temp.e[i].off); g < (uint32_t)kGrounds) later &= ~(1u << g);
     if (t.kind == Undo::Kind::Delete && !card_.saveSlot(t.slot, undo_.gone())) {   // the only copy there is: it can be tried again
         say(card_.cardProblem() != Toast::None ? card_.cardProblem() : Toast::NotUndone);
         return;

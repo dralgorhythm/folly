@@ -110,7 +110,7 @@ DBOY_COLD inline void tempHome(Project& pj, const TempLog& t) {
 // is kept, app/KitSwap.h).
 // `lane`: that lane's sound alone.
 DBOY_COLD inline void tempVoid(TempLog& t, Project* home = nullptr, int lane = -1) {
-    constexpr size_t kFrom = offsetof(Project, sounds), kFxAt = offsetof(Project, fx);
+    constexpr size_t kFrom = parts::kSounds, kFxAt = parts::kFx;
     if (!tempAway(t) && !t.gliding) return;
     bool any = false;
     for (int i = 0; i < t.n; ++i) {
@@ -207,10 +207,31 @@ class TempOverlay : public Overlay {
             }
         }
         app::swapWorlds(g);
+        if (sieved_) sieve();
     }
+    // Many values are about to be looked up here, and nothing goes into the log meanwhile: a row's line, with sixteen song knobs going home and
+    // coming back, asks some eighty times what a pedal holds. While this stands a value that is not in the log mostly costs no look through it.
+    class ManyLooks {
+       public:
+        explicit ManyLooks(TempOverlay& o) : o_(o) { if (tempAway(o.log_) && o.log_.n > 2) o.sieve(); }   // count-ok: a log this short is looked through as fast
+        ~ManyLooks() { o_.sieved_ = false; }
+        ManyLooks(const ManyLooks&) = delete;
+        ManyLooks& operator=(const ManyLooks&) = delete;
+
+       private:
+        TempOverlay& o_;
+    };
 
    protected:
+    DBOY_COLD void sieve() {
+        memset(sieve_, 0, sizeof(sieve_));
+        for (int i = 0; i < log_.n; ++i) sieve_[word(log_.e[i].off)] |= bit(log_.e[i].off);
+        sieved_ = true;
+    }
+    static constexpr int word(uint32_t off) { return (int)(off >> 6 & (kSieve - 1)); }   // (values are 2 bytes apart: 32 a word)
+    static constexpr uint32_t bit(uint32_t off) { return 1u << (off >> 1 & 31); }
     TempEdit* find(uint32_t off) const {
+        if (sieved_ && !(sieve_[word(off)] & bit(off))) return nullptr;
         for (TempEdit *e = log_.e, *end = e + log_.n; e < end; ++e) if (e->off == off && tempMine(pj_, log_, *e)) return e;   // (sixteen song knobs look here in one block)
         return nullptr;
     }
@@ -218,6 +239,9 @@ class TempOverlay : public Overlay {
     Project& pj_;
     TempLog& log_;
     const volatile uint8_t& pat_;
+    static constexpr int kSieve = 16;   // words
+    uint32_t sieve_[kSieve] = {};       // ManyLooks: a bit for every value the log holds, some of them shared
+    bool sieved_ = false;
 };
 
 // The scope and the guard, as byte ranges of the Project. `gi`: the playing Ground (its world knobs are in scope, the rest of it is guarded).
@@ -226,7 +250,7 @@ class TempOverlay : public Overlay {
 // range, tuning), which are guarded; an engine's values there are its own parameters 64 to 71, in scope as the rest (release review A18).
 template <class Scope, class Guard>
 constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t samplers = 0) {
-    constexpr size_t kSounds = offsetof(Project, sounds);
+    constexpr size_t kSounds = parts::kSounds;
     constexpr size_t kGlob = (size_t)PG_GLOB * kParamsPerPage;   // a sound's GLOBAL page: part-wide settings, never a tweak
     static_assert(kGlob + kParamsPerPage <= (size_t)cap::kSoundParams, "GLOBAL is inside a sound's values");
     scope(offsetof(Project, master), 1, 1, false);
@@ -254,7 +278,7 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t sampler
         guard(s + offsetof(Sound, midiCh), 2);
     }
     {   // the shared effects: every value but the setup ones
-        const size_t f = offsetof(Project, fx);
+        const size_t f = parts::kFx;
         const size_t dm = f + offsetof(FxSettings, delay) + kFxModel * 2, rm = f + offsetof(FxSettings, reverb) + kFxModel * 2;
         scope(f, dm - f, 2, false);
         guard(dm, 2);
@@ -312,7 +336,7 @@ inline uint32_t tempSoundsMoved(const Project& pj, const TempLog& log) {
     uint32_t m = 0;
     for (int i = 0; i < log.n; ++i) {
         const TempEdit& e = log.e[i];
-        const uint32_t from = e.off - (uint32_t)offsetof(Project, sounds), s = from / (uint32_t)sizeof(Sound);   // (an offset before the sounds, or a void one, wraps past them)
+        const uint32_t from = e.off - (uint32_t)parts::kSounds, s = from / (uint32_t)sizeof(Sound);   // (an offset before the sounds, or a void one, wraps past them)
         if (s < (uint32_t)cap::kLanes && from % sizeof(Sound) - offsetof(Sound, params) < sizeof(Sound::params) && tempGet(pj, e) != e.home) m |= 1u << s;
     }
     return m;
