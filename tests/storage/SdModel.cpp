@@ -118,6 +118,9 @@ void landRead() {
             memcpy(lineAt(l).ram, from + (l - base), kLine);
             if (wasDirty) { stats.dirtyOverDma++; if (chance(faults.evictPercent)) evict(l); }
         });
+        static uint32_t goesOn = 0;
+        stats.jumps += xfer.sector + i != goesOn;
+        goesOn = xfer.sector + i + 1;
         stats.sectorsRead++;
     }
 }
