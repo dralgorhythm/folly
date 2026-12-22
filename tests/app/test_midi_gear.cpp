@@ -102,6 +102,7 @@ struct Rig {
             for (midi::Event e; control.pop(e);) ui->midiIn(e);
             ui->midiKnobs();
             ui->tick();
+            inst->setLivePart(ui->part());   // (as main.cpp does)
             if (tickEvery > 0) for (tickIn -= kBlock; tickIn <= 0; tickIn += tickEvery) send(midi::Type::Clock);
             float l[kBlock], r[kBlock];
             inst->beginBlock();
@@ -332,6 +333,70 @@ static void keyboard() {
     }
 }
 
+// REC on: what a keyboard plays is written on the steps, where it fell, as long as it was held, and plays back the same.
+static void recorded() {
+    const int kLane = 5;
+    struct Case { const char* what; int ch, pitch; uint8_t role; } cases[] = {
+        {"a keyboard on the lane's channel", 6, (int)Follow::Free, 0}, {"a keyboard on a channel no lane has, the lane on screen", 12, (int)Follow::Free, 0},
+        {"a lane in the key", 6, (int)Follow::Key, 0}, {"a lane on the chord", 6, (int)Follow::Chord, 0}};
+    for (const Case& c : cases) {
+        std::unique_ptr<Project> a(new Project);
+        makeSong(*a, "KEYS", 0, 120);
+        for (auto st : laneEd(*a, 0, 0).st) st.ov = 0;
+        a->sounds[kLane].midiCh = 6;
+        a->grounds[0].lanes[kLane].pitch = (uint8_t)c.pitch;
+        const int root = a->grounds[0].lanes[kLane].root;
+        Rig r(*a);
+        r.ui->layerDown(kLane); r.blocks(1); r.ui->layerUp(kLane); r.blocks(40);
+        r.ui->undoing().start();
+        r.key(Key::Rec);
+        r.key(Key::Play);
+        const int notes[] = {root, root + 7, root + 12, root + 36};   // the last is past a step's reach: an octave down
+        const int at[] = {2, 5, 8, 12}, held[] = {1, 1, 3, 1};
+        for (int k = 0; k < 4; ++k) {
+            r.to(at[k]);
+            r.send(midi::Type::NoteOn, c.ch - 1, notes[k], 70 + k); r.to(at[k] + held[k]);
+            r.send(midi::Type::NoteOff, c.ch - 1, notes[k], 0); r.blocks(2);
+        }
+        r.key(Key::Rec);
+        r.to(16);
+        int on = 0;
+        for (int i = 0; i < 16; ++i) on += stepOn(stepAt(r.pj->grounds[0], kLane, i));
+        ok(on == 4, std::string(c.what) + ": four keys, four steps (" + std::to_string(on) + ")");
+        const size_t from = r.f.notes.size();
+        r.pj->sounds[kLane].midiCh = 6;
+        r.to(33);
+        std::vector<int> heard;
+        for (size_t i = from; i < r.f.notes.size(); ++i) heard.push_back(r.f.notes[i].note);
+        for (int k = 0; k < 4; ++k) {
+            const StepCore& st = stepAt(r.pj->grounds[0], kLane, at[k]);
+            const int want = k == 3 ? root + 24 : notes[k];
+            ok(stepOn(st) && st.vel == 70 + k && abs(st.micro) <= 1, std::string(c.what) + ": on its step, as hard as it was played");
+            if (k == 2) ok(abs(gateLen(st.gate) - 3 * kGatePerStep) <= kGatePerStep / 8, std::string(c.what) + ": as long as it was held (" + std::to_string(gateLen(st.gate)) + ")");
+            if (c.pitch == (int)Follow::Free) ok(st.note == want - root, std::string(c.what) + ": the note played (" + std::to_string(st.note) + ")");
+        }
+        if (c.pitch != (int)Follow::Free) ok(heard.size() >= 4 && heard[0] % 12 == notes[0] % 12 && heard[2] == heard[0] + 12, std::string(c.what) + ": it plays back the notes played");
+        r.key(Key::SongK);
+        on = 0;
+        for (int i = 0; i < 16; ++i) on += stepOn(stepAt(r.pj->grounds[0], kLane, i));
+        ok(!on, std::string(c.what) + ": one UNDO takes the take back");
+    }
+    // drums on one channel: a pad is a hit on its lane, with the lane's own sound
+    std::unique_ptr<Project> a(new Project);
+    makeSong(*a, "PADS", 0, 120);
+    for (auto st : laneEd(*a, 0, 0).st) st.ov = 0;
+    for (int l : {7, 8}) { a->sounds[l].midiCh = 10; a->sounds[l].midiNote = (uint8_t)(36 + l); }
+    for (int l : {7, 8}) for (auto st : laneEd(*a, 0, l).st) st.ov = 0;
+    Rig r(*a);
+    r.key(Key::Rec); r.key(Key::Play);
+    r.to(3); r.send(midi::Type::NoteOn, 9, 44, 90); r.blocks(4); r.send(midi::Type::NoteOff, 9, 44, 0);
+    r.to(6);
+    ok(stepOn(stepAt(r.pj->grounds[0], 8, 3)) && !stepOn(stepAt(r.pj->grounds[0], 7, 3)), "a pad is written on its own lane");
+    r.key(Key::Rec);
+    r.to(9); r.send(midi::Type::NoteOn, 9, 44, 90); r.blocks(4); r.to(12);
+    ok(!stepOn(stepAt(r.pj->grounds[0], 8, 9)), "and with REC off nothing is written");
+}
+
 int main() {
     projectFileInit();
     slicerInit();
@@ -340,6 +405,7 @@ int main() {
     songFollows();
     cablePulled();
     keyboard();
+    recorded();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

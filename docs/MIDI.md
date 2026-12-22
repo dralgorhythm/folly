@@ -25,6 +25,13 @@ still go to the lanes by their channels, as before (PROJECT > MIDI).
 - **A MIDI throw is a latch.** The FX page shows it; FX + the lane key lets it go too.
 - CC 69 follows the HX Stomp's snapshot convention, so its switchers' snapshot buttons pick Grounds as they are.
 
+## Recording a keyboard
+
+With REC on while the Ground plays, the notes of a keyboard are written on its lane's steps: where they fell, as hard and as
+long as you played them. Its lane is the one on its MIDI CH; on a channel no lane has, it is the lane on screen. A step holds one note, so of keys
+struck together the last one stays. On a lane that follows the key or the chord, the nearest scale step or chord tone is kept. Drum pads that share a
+channel write a hit on the lane of their note. UNDO takes the whole take back. Slices are not written.
+
 ## Following another machine's clock
 
 SETUP's CLOCK on `MIDI` (the MIDI IN socket) or `SYNC` (pulses): the steps, the delay and the tempo on screen follow what

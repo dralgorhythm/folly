@@ -2437,10 +2437,11 @@ void Ui::writeRecorded() {
     };
     while (tp_.recorded.pop(h)) {
         if (h.lane >= kLanes) continue;
-        const uint16_t key = h.key < kLanes ? (uint16_t)(1u << h.key) : (uint16_t)0;
+        const uint32_t key = h.key < kLanes * 2 ? 1u << h.key : 0u;
+        if (songOn() && !h.gate) { if (!takeSaid_) { takeSaid_ = true; say(Toast::TapsNotKept); } continue; }   // (a MIDI key's, over the song: playLane says it for a lane key)
         if (h.gate) {   // the key is up: the note it wrote is as long as it was held
             if (!(keysRec_ & key)) continue;
-            keysRec_ &= (uint16_t)~key;
+            keysRec_ &= ~key;
             Ground& g = pj_.grounds[h.ground];
             const int len = g.lanes[h.lane].len;
             if (!len || !writesOwn(g.lanes[h.lane])) continue;
@@ -2450,7 +2451,7 @@ void Ui::writeRecorded() {
             st.gate = gateLen(h.gate) > len * kGatePerStep ? gateOf(len * kGatePerStep) : h.gate;
             continue;
         }
-        keysRec_ &= (uint16_t)~key;
+        keysRec_ &= ~key;
         LaneHead& ln = pattern().lanes[h.lane];
         if (ln.len == 0) { other = h.lane; continue; }
         if (!writesOwn(ln)) {
@@ -2629,6 +2630,7 @@ void Ui::tick() {
     else songKitStage(pj_, tp_);
     if (songKitSeen_ != tp_.songKit.moved) { songKitSeen_ = tp_.songKit.moved; engine_.wavesChanged(); ensurePage(); dirty(); }   // the song changed the kit
     settle();
+    tp_.recKeys = recOn() && tp_.playing;
     writeRecorded();
     fitGround();
     takeTick();
