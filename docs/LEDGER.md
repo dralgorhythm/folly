@@ -118,7 +118,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.limit.work | 1867 | The same turning a loud mix down: the envelope and its gain on every sample (about 0.15 u more) |
 | fx.delay | 3520 | FxDelay, 375 ms, feedback 0.45 (W2: the return and dip glides on fx::Ramp; W4: the line as int16, half the SDRAM lines a read and a write pull, about 18 instructions a sample dearer; local gcc 13 scaled) |
 | fx.chorus | 3829 | FxChorus (W2: LFO, glides and tone at control rate, 16 samples, local gcc 13 scaled) |
-| fx.comp | 5002 | FxComp, -18 dB, 4:1 |
+| fx.comp | 4870 | FxComp, -18 dB, 4:1 |
 | fx.amp | 24987 | FxAmp, crunch, drive 0.5 |
 | fx.amp.first | 34750 | FxAmp's first block after a reset or model change (B16: one refresh, was ~89k local) |
 | fx.amp.lite | 5658 | FxAmp, crunch, drive 0.5, stepped to LITE by the governor (W17: fx/AmpLite.h) |
@@ -160,7 +160,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.step.late | 169067 | The same with no prebuild: every locked patch built in the interrupt. **The bound the governor must assume**: a main-loop pass under a redraw (52-80 ms) can outlast a 16th (86 ms at 174 BPM). (P11 measured on top of #295 before PLATE: no prebuild and no curve tables 188,752, with both 175,811, local gcc 13) |
 | stress.voices | 165442 | K6's voice stress (24 held voices asked of a pool of 16, three lanes of chords) with the ladder at its bottom, worst block. Before the governor's voice cap reached the lanes it was 251,341: 91 overruns on the board with every rung taken |
 | stress.kit | 172760 | The stress scene when a kit lands on its busiest step line, six lanes changing engine: the governor's ladder and every moved sound's patch on top of the step's notes. 211,525 before the ladder stopped working every sound out twice and copying a part for each action it tries (release review A14) |
-| stress.card | 176511 | The stress scene when a card that closes every lane's filter lands on a downbeat: every lane costed again, the governor's ladder and ten COLOUR patches in one block. About 232,000 (gcc 13.2) when costing a lane compiled its COLOUR five times and its engine's patch once |
+| stress.songkit | 178821 | The stress scene when the song itself changes the kit on a slot's downbeat (six lanes changing engine, a card on every lane's COLOUR): the player's own sounds put away, then the landing of stress.kit |
+| stress.card | 180161 | The stress scene when a card that closes every lane's filter lands on a downbeat: every lane costed again, the governor's ladder and ten COLOUR patches in one block. About 232,000 (gcc 13.2) when costing a lane compiled its COLOUR five times and its engine's patch once |
 | hold.longest | 14973 | The longest the panel holds the audio interrupt off while a song plays, in the biggest song there is (16 Grounds, 512 locks each): a kit that changes every engine lands, its old locks are cleared, UNDO takes it back. 761,298, nearly four blocks, when UNDO swapped the whole song in one hold, a byte at a time. 29,498 while the journal copied its own half under the hold too |
 | sampler.voice | 5423 | Sampler (audio/Sampler.h), one hit of the stress scene's KICK_808 a fifth up (gated), the low pass sweeping 9000 -> 1200 Hz at Q 2, high-pass 60 Hz, drive 0.3; re-struck every 128 blocks on one voice so the sweep never settles (W7) |
 | sampler.grit | 7898 | The same with GRIT: 8 bits, 11,025 Hz, compand 0.5, clip 0.4, drift and wow 0.3, an LFO on the cutoff (the moving path) |
@@ -196,6 +197,7 @@ manifest file in `docs/manifest/`.
 | stress.step.late | 177664 | The bound the governor must assume (no prebuild): count at adoption plus 3% W1: CI's 175,296 plus 3% (was 183,132). W-close (PR 577): CI's 172,489 plus 3% (was 180,555). |
 | stress.voices | 168350 | The most a full voice pool may cost once the governor has taken every rung: count at adoption plus 3% |
 | stress.kit | 177943 | A kit change on the busiest step (A14), so a landing stays near the step it lands on: count at adoption plus 3% |
+| stress.songkit | 184186 | A kit change written into a song lands on downbeats, so it stays near the downbeat it lands on: count at adoption plus 3% |
 | stress.card | 185565 | A card on every lane (a dealt song lands them on downbeats), so a landing stays near the downbeat it lands on: count at adoption plus 3% |
 | hold.longest | 15422 | What the longest hold adds to a block has to fit beside the block's own work (shipped songs peak at 72%): count at adoption plus 3% |
 | fx.chorus | 3944 | W2 locked in (PR 564: control-rate LFO and glides, 7155 -> 3829): CI's 3,829 plus 3% |

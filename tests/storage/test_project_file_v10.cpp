@@ -438,7 +438,7 @@ static void testTake() {
 
     // cards: the one that was down when the take began starts the song
     const uint16_t what = app::cardId("D07");
-    const app::CardDef* d = app::cardById(what);
+    const app::CardDef* d = app::deckCard(what);
     song();
     t.add(hit(0, 16, Landing{LandKind::CardLand, LandGrid::Bar, 4, 0, what}, app::kNoCard)); t.add(hit(1, 0, Landing{LandKind::CardLift, LandGrid::Bar, (uint8_t)d->slot, 0, 0}, what, 4));
     ok(t.write(a) == 0 && lines() == str({0, 16, L, 4, what, 1, 0, U, (int)d->slot, 0}), "a card lands and lifts; the table was empty, so nothing is set at the start: " + lines());
@@ -495,11 +495,12 @@ static void testRow() {
     for (LandKind k : {LandKind::MuteFlip, LandKind::TempRelease, LandKind::KitSwap})
         ok(!app::rowEventAdd(a, 0, 0, Landing{k, LandGrid::Step, 0, 0, 0}), "a kind that points at RAM or flips is refused");
     a.rowLoop = 1;
+    a.row[1].kit = 5;
     memcpy(&b, &a, sizeof a);
     sanitize(a, registryParams);
     ok(!memcmp(&a, &b, sizeof a), "a valid row comes out of sanitize byte for byte");
     std::vector<uint8_t> f = save(a);
-    ok(findSection(f, kTagRow) >= 0 && f.size() - plain == 12 + 3 + 2 * 3 + 3 + 4 * 8, "ROW: 12 B of frame, 3 B a slot, 8 B a change");
+    ok(findSection(f, kTagRow) >= 0 && f.size() - plain == 12 + 3 + 2 * 4 + 3 + 4 * 8, "ROW: 12 B of frame, 4 B a slot, 8 B a change");
     ok(load(f, b) && !memcmp(&a, &b, sizeof a) && save(b) == f, "the row round-trips byte for byte");
 
     // the cursor: slot 0 is Ground 1 (two bars) twice, then slot 1, then round again
@@ -595,16 +596,16 @@ static void testRow() {
     // the record sizes are in the file, so a later build can append fields
     f = save(a);
     const long at = findSection(f, kTagRow);
-    ok(at >= 0 && f[at + 12 + 2] == 3 && f[at + 12 + 3 + 2 * 3 + 2] == 8, "the slot's and the change's record sizes are stored");
+    ok(at >= 0 && f[at + 12 + 2] == 4 && f[at + 12 + 3 + 2 * 4 + 2] == 8, "the slot's and the change's record sizes are stored");
 
     // MuteSet lands as a state (app/Landings.h)
     makeTypical(a);
     Project& pjx = a;
     app::Transport tp;
     pjx.sounds[3].mute = 0; tp.muteFlips[3] = 5; tp.muteLanded[3] = 4;   // (a hand's flip still waiting)
-    ok(app::applyLanding(pjx, tp, mute) && app::laneMuted(pjx, tp, 3) && pjx.sounds[3].mute == 0 && app::mutePending(tp, 3), "MuteSet mutes, writes no mute in the project, and leaves a hand's waiting flip pending");
-    ok(app::applyLanding(pjx, tp, mute) && app::laneMuted(pjx, tp, 3), "again: still muted (a state, not a flip)");
-    ok(!app::applyLanding(pjx, tp, Landing{LandKind::MuteSet, LandGrid::Step, 99, 0, 1}), "a lane that is not there: dropped");
+    ok(app::muteSetLands(tp, mute) && app::laneMuted(pjx, tp, 3) && pjx.sounds[3].mute == 0 && app::mutePending(tp, 3), "MuteSet mutes, writes no mute in the project, and leaves a hand's waiting flip pending");
+    ok(app::muteSetLands(tp, mute) && app::laneMuted(pjx, tp, 3), "again: still muted (a state, not a flip)");
+    ok(!app::muteSetLands(tp, Landing{LandKind::MuteSet, LandGrid::Step, 99, 0, 1}), "a lane that is not there: dropped");
 }
 
 // The factory phrases (F04 #310, app/FactoryPhrases.h): each unpacks valid and whole, a held note and a ratchet read as written, all of
@@ -801,8 +802,9 @@ static void testOldFile() {
     }
     ok(!f.empty() && load(f, b), "the pre-H02 file loads");
     makeTypical(a);
-    a.fx.comp[5] = 16;   // (the MAKEUP it was saved with, 3 dB: a new default does not re-voice a saved song)
-    ok(!memcmp(&a, &b, sizeof(a)), "... as today's typical project, byte for byte");
+    ok(!memcmp(&a, &b, sizeof(a)), "... as today's typical project, byte for byte (its COMP was off, so it has today's ATTACK, RELEASE and MAKEUP)");
+    a.fx.comp[0] = 1; a.fx.comp[3] = 85; a.fx.comp[4] = 75; a.fx.comp[5] = 32;
+    ok(load(save(a), c) && !memcmp(&a, &c, sizeof(a)), "a song saved with COMP on keeps its own");
     bool drone = true, free = true;
     for (const Ground& g : b.grounds) {
         drone = drone && g.prog.length == 1 && g.prog.slots[0].degree == 0 && g.prog.rate == 1 && g.prog.advance == ADV_BAR && !g.prog.wander && !g.prog.turnaround;
@@ -920,7 +922,7 @@ static void testDeck() {
     ok(m.fx[5].what == (uint8_t)CardDo::Rest && m.fx[5].by == 1, "the resting Energy");
     app::CardDef own;
     const app::CardDef* d = app::cardOf(a, id, own);
-    ok(d && d->id == id && d->nFx == 6 && d->fx(0).by == -300 && d->fx(1).target == CardTarget::Lane && !strcmp(d->name, "LOWEST 01") && !app::cardById(id),
+    ok(d && d->id == id && d->nFx == 6 && d->fx(0).by == -300 && d->fx(1).target == CardTarget::Lane && !strcmp(d->name, "LOWEST 01") && !app::deckCard(id),
        "the project knows its card; the deck does not");
     app::tempHome(a, log);
     log = app::TempLog{};

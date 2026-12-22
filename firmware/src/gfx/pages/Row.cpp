@@ -1,5 +1,6 @@
 #include "app/Cards.h"
 #include "app/KeyMap.h"
+#include "app/KitSwap.h"
 #include "app/LaneTrack.h"
 #include "app/Row.h"
 #include "gfx/ArtPixel.h"
@@ -150,8 +151,11 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         if (g.bars > 1) t.add("BAR ").num(bar + 1).ch('/').num(g.bars).add("  ");
         t.ch('x').num(sl.times);
         cv.text(F::kMono400_16, x + kSheetW - 14, kSheetY + 18, t.c_str(), kCardInk, Align::Right);
+        const char* kit = app::slotKitName(sl.kit);
+        const int pitch = kit && sl.times > 8 ? 8 : 16;   // count-ok: pixels, and the times that fit beside a kit's name
         for (int k = 0; k < sl.times; ++k)   // its times over, the ones played inked in
-            cv.fill(x + 14 + k * 16, kSheetY + kSheetH - 25, 10, 6, on && k <= pass ? kCardInk : kThread, 255, 3);
+            cv.fill(x + 14 + k * pitch, kSheetY + kSheetH - 25, pitch - 6 < 4 ? 4 : pitch - 6, 6, on && k <= pass ? kCardInk : kThread, 255, 3);   // count-ok: pixels
+        if (kit) cv.text(F::kMono400_16, x + kSheetW - 14, kSheetY + kSheetH - 33, kit, kCardInk, Align::Right);
     }
 }
 

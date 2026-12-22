@@ -282,6 +282,7 @@ int main() {
     // the kit bank: before the sample cache is sized from what SDRAM has left (each read goes through the scratch project)
     gKits.init(new app::Kit[cap::kKitBank], cap::kKitBank);
     transport.kit.staged = new app::Kit;   // the kit waiting for its bar line (app/KitSwap.h)
+    transport.songKit.home = new app::Kit;   // the player's own sounds while the song plays on another kit
     if (cardOk) board::card.loadKits(gKits, *scratchProject, *samples, &gKitsSkipped);
 
     // the preset library: the index (64 bytes a preset, in SDRAM); a preset's file is read when it is previewed or loaded. A changed folder is read again.

@@ -1246,7 +1246,7 @@ static void testFxSection() {
         off.f.comp[6] = 0;     // comp MIX 0 so only the dry bus remains
         off.run(300, sine);
         double dev = 0;
-        for (size_t i = 2000; i < 9000; ++i) dev = std::max(dev, (double)fabsf(off.L[i] - sine(0, i)));
+        for (size_t i = 4000; i < 9000; ++i) dev = std::max(dev, (double)fabsf(off.L[i] - sine(0, i)));   // (from 90 ms: MIX has glided home)
         ok(dev < 1e-3, "amp OFF: the part passes through unchanged: " + std::to_string(dev));
     }
     {   // no clicks: moving a return, a send or the comp makeup mid-signal does not step the output
