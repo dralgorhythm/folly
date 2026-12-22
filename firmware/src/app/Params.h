@@ -66,6 +66,8 @@ struct ParamDef {
     const char* const* list;   // names for a list parameter, else null
     Unit unit;
 };
+// The sampler's GRIT, as core::kDown on an engine's knob: fewer bits and a lower rate are more grit, so a turn right goes there.
+inline bool countsDown(const ParamDef& p) { return p.unit == Unit::Bits || p.unit == Unit::Rate; }
 
 struct PageDef {
     const char* title;

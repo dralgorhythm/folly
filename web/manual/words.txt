@@ -193,7 +193,7 @@ KIT: The sounds the picked part plays on: YOURS, or a factory kit.
 [INFO]
 KEY: The song's home note.
 SCALE: The notes that belong to the song.
-STACK: How tall the chords are: TRIAD, SEVENTH or NINTH.
+STACK: How tall the chords are: TRIAD, SEVENTH or NINTH. On a minor chord whose ninth would clash, NINTH plays the eleventh; NINTH b9 keeps the clash.
 SPREAD: How far apart their notes sit.
 RATE: How many bars each chord lasts.
 LENGTH: How many chords before they come round.

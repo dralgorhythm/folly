@@ -53,6 +53,13 @@ uint32_t crc32(const void* data, size_t len, uint32_t crc) {
 static int gOldSounds = 0;
 int oldSoundsConverted() { return gOldSounds; }
 
+// STACK in the file: 2 was the only ninth until 2026-12-22, and it kept every flat ninth, so it still says that one, and 3 the ninth that eases them.
+static uint8_t fileStack(uint8_t stack) {
+    if (stack == STACK_NINTH) return STACK_FLAT_NINTH;
+    if (stack == STACK_FLAT_NINTH) return STACK_NINTH;
+    return stack;
+}
+
 // `by` more on the LEVEL step `pos` plays at (its lock, or the lane's own), 0.1 dB. A step whose locks are full stays as it is.
 static void raiseStep(const Project& pj, Ground& g, int lane, int pos, int by) {
     namespace col = engines::colour;
@@ -528,7 +535,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         r.u8(kChordSlotBytes);
         for (const ChordSlot& s : p.slots) { r.u8(s.degree); r.u8(s.flags); }
         r.u8(g.rest);   // (appended: a file without it rests at a new Ground's level)
-        r.u8(p.stack); r.u8(p.spread);   // H03, appended after the slot list (an older file's chord lanes play close triads)
+        r.u8(fileStack(p.stack)); r.u8(p.spread);   // H03, appended after the slot list (an older file's chord lanes play close triads)
         r.u8(g.fxOff);   // M23, appended (an older file's Grounds have every effect on)
     });
     o.u8(cap::kLanes);
@@ -594,7 +601,7 @@ void getGround(Cur& c, Project& pj) {
             s.skip();
         }
         g.rest = (uint8_t)r.u8(g.rest);
-        p.stack = (uint8_t)r.u8(p.stack); p.spread = (uint8_t)r.u8(p.spread);
+        p.stack = fileStack((uint8_t)r.u8(fileStack(p.stack))); p.spread = (uint8_t)r.u8(p.spread);
         g.fxOff = (uint8_t)r.u8(g.fxOff);
         r.skip();
     }

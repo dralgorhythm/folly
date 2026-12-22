@@ -344,6 +344,7 @@ static void testHarmony() {
     sanitize(a, registryParams);
     std::vector<uint8_t> f1 = save(a);
     ok(load(f1, b) && !memcmp(&a, &b, sizeof(a)) && save(b) == f1, "harmony round-trips byte for byte");
+    for (int s = 0; s < app::kStacks; ++s) { g.prog.stack = (uint8_t)s; ok(load(save(a), b) && b.grounds[3].prog.stack == s, "each STACK is saved and loaded"); }
 
     // what a load clamps
     h.lanes[1].pitch = 200; h.lanes[1].base = 100; h.lanes[1].range = 99; h.lanes[1].stray = 255; h.lanes[1].reach = 99; h.lanes[1].lean = 100; h.lanes[2].lean = -100; h.lanes[1].accent = 127; h.lanes[2].accent = -128;
@@ -1144,7 +1145,8 @@ static void makeEveryField(Project& pj) {
     w.type = core::unit::Fireflies; w.mischief = 71; w.quantize = 64; w.cycle = 2; w.hear = 6; w.grid = QG_32; w.seed = 0x9abcdef0u;
     for (int i = 0; i < cap::kWorldKnobs; ++i) w.knobs[i] = (uint8_t)(101 + i);
     Progression& p = g.prog;
-    p.length = 3; p.rate = 2; p.wander = 45; p.advance = ADV_WORLD; p.world = 1; p.channel = 3; p.turnaround = 1; p.stack = 2; p.spread = 1;
+    p.length = 3; p.rate = 2; p.wander = 45; p.advance = ADV_WORLD; p.world = 1; p.channel = 3; p.turnaround = 1; p.stack = app::STACK_FLAT_NINTH; p.spread = 1;   // (the file says 2, that day's only ninth)
+   
     p.slots[1] = {4, kSlotBorrow};
     StepCore& st = stepAt(g, 2, 5);
     st.flags = kStepOn; st.note = -7; st.vel = 99; st.gate = 57; st.prob = 83; st.micro = -3; st.energy = packEnergy(1, 2, 3); st.cond = condAofB(2, 5);

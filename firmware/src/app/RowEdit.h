@@ -60,7 +60,7 @@ inline void rowEventName(Str<N>& out, const Project& pj, const RowEvent& e) {
         case core::LandKind::Chord: {
             const int scale = l.a & core::kChordTapBorrow ? parallelScale(pj.scale) : pj.scale, degree = l.a & (core::kChordTapBorrow - 1);
             int iv[kMaxChordNotes];
-            romanName(out, degree, chordType(iv, diatonicChord(scale, degree, kTriad + pj.grounds[pj.row[e.slot].ground].prog.stack, iv)));
+            romanName(out, degree, chordType(iv, stackedChord(scale, degree, pj.grounds[pj.row[e.slot].ground].prog.stack, iv)));
             return;
         }
         case core::LandKind::PhraseNow: out.add("PHRASE ").num(l.a + 1); return;
