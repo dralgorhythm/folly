@@ -390,7 +390,7 @@ void drawSource(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     float at = -1.0f;
     if (f.tp.playing && f.tp.shownStep >= 0 && ln.len && ph->len) {
         const float i = whereIn(f, f.tp.shownStep % ln.len, 0.0f), k = ln.rate == PR_HALF ? i * 0.5f : ln.rate == PR_DOUBLE ? 2.0f * i : i;
-        at = fmodf((float)ln.rotate + k, (float)ph->len);
+        at = (float)fmod(ln.rotate + k, ph->len);
     }
     const SourceMode& sm = ui.source();
     const PhraseShelf bank(ui.phrases(), pj);
