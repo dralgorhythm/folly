@@ -181,19 +181,14 @@ void StepMode::layerDown(int i) {
 }
 
 void StepMode::touch(const Bind& bd) {
-    if (bd.id == B::Table) {   // a field knob that edits the step says so in its row
-        if (bindDesc(bd.bd).flags & BF_STEP_EDIT) begin();
-        return;
+    const bool edits = bd.id == B::Table ? (bindDesc(bd.bd).flags & BF_STEP_EDIT) != 0   // a field knob that edits the step says so in its row
+                                         : bd.id == B::StepSample || bd.id == StepSlice || (bd.id >= StepNudge && bd.id <= StepPlays);
+    if (trackerOn()) {
+        if (edits) begin();
+        else if (bd.id == B::Folder) open();   // the folder knob moves the knob's place, nothing is picked: the popover shows it
+        return;   // (NOTE and OCTAVE begin in move; IN SCALE edits no step)
     }
-    switch (bd.id) {
-        case B::StepSample: case StepSlice:
-            begin();
-            break;
-        case B::Folder:   // the folder knob moves the knob's place, nothing is picked: the popover shows it
-            open();
-            break;
-        default: break;   // (NOTE and OCTAVE begin in move; IN SCALE edits no step)
-    }
+    if (edits && !stepPlays(p_.pattern(), p_.ps.sel, p_.ps.cursor, false)) p_.step(p_.ps.sel, p_.ps.cursor).flags ^= kStepOn;   // a turn on an empty step is heard: the note drawn there goes on
 }
 
 }  // namespace app

@@ -13,6 +13,7 @@ namespace app {
 // lane does while FILL lifts it) sit in the places a source leaves free; a world lane has REACH where LENGTH is. Scrolling copies the bank's phrase (factory,
 // then the card's) into the project (keepPhrase), and the lane takes it on the next bar line (the sequencer, F02). The screen draws the phrase as a pixel
 // roll with the phrases either side (gfx/pages/Source.cpp). 
+// Nine dots + three bars keeps a lane's own steps as a phrase of the project (MINE 1 to 8), after the bank's on the PHRASE knob.
 // Face two, NOTES, has the same eight places for every source: PITCH, BASE, RANGE, STRAY, then REACH, FILL, ROOT, LENGTH. Face one keeps those its
 // source has room for.
 class SourceMode final : public ModeController {
@@ -27,21 +28,22 @@ class SourceMode final : public ModeController {
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
-    bool key(Key k) override;   // three bars: the chords of the phrase's file become the Ground's progression
+    bool key(Key k) override;   // three bars: the chords of the phrase's file become the Ground's progression; with nine dots: the lane's own steps are kept as a phrase
 
     const PhraseChords* chords() const;   // what three bars takes; null: the lane's phrase has none
 
     // SOURCE's six places: the lane's source with the world slot folded in (WORLD A, WORLD B)
     static int sourcePlace(const LaneHead& h);
     static const char* sourceName(int place);
-    // The phrase `dir` steps from the lane's in the bank (Panel::phrases; -1, +1, round the end; 0: the lane's own), of `kind` (Role; NONE:
-    // any): its place in the bank, or -1. The screen's neighbours are the same walk.
+    // The phrase `dir` steps from the lane's on the shelf (PhraseShelf: the bank, then the project's own; -1, +1, round the end; 0: the lane's own), of `kind` (Role; NONE:
+    // any): its place on the shelf, or -1. The screen's neighbours are the same walk.
     int bankNeighbour(int dir, uint8_t kind) const;
 
     int face() const { return face_; }
     void setFace(int f);
 
    private:
+    void keepSteps();           // the lane's own steps as a phrase of this project
     void take(int bankIndex);   // the lane plays the bank's phrase `bankIndex` (kept in the project), from the next bar line
     Panel& p_;
     uint8_t face_ = SOURCE;

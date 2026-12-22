@@ -357,6 +357,36 @@ static void testFace() {
     printf("  face: %zu B of commands per frame, scene %zu B\n", worstDraw, worstFace);
 }
 
+// The avalanche's path, for the page: the last wave's cells at its front, the ones before it older, none lost, all in the band it began in.
+static void testPath() {
+    Slot s;
+    start(s, &sandpile::kDesc, 3, preset(sandpile::kScree));
+    const auto& st = *reinterpret_cast<const sandpile::State*>(s.state);
+    TimedHit h[64];
+    uint8_t path[sandpile::kSide] = {}, age[sandpile::kCells] = {};
+    int waves = 0, grew = 0, first = 0;
+    for (Tick t = 0; t < 16 * kTicksPerBar; ++t) {
+        const int n = worlds::tick(s, t, h, 64);
+        for (int i = 0; i < n; ++i) {
+            if (h[i].channel == sandpile::kGrain) continue;
+            if (st.hitNo == 1) { memset(path, 0, sizeof path); memset(age, 0, sizeof age); first = h[i].channel; }
+            ++waves;
+            grew += h[i].channel != first;
+            CHECK(st.began == first, "tick %d: the path is of band %d, and it began in %d", (int)t, st.began, first);
+            for (int r = 0; r < sandpile::kSide; ++r) {
+                path[r] |= st.fell[r];
+                CHECK((st.wakeLo[r] | st.wakeHi[r]) == path[r], "tick %d row %d: the path lost a cell", (int)t, r);
+                for (int x = 0; x < sandpile::kSide; ++x) {
+                    uint8_t& a = age[r * sandpile::kSide + x];
+                    a = st.fell[r] >> x & 1 ? 3 : a > 1 ? (uint8_t)(a - 1) : a;
+                    CHECK((st.wakeLo[r] >> x & 1) + 2 * (st.wakeHi[r] >> x & 1) == a, "tick %d cell %d,%d: the wrong age", (int)t, r, x);
+                }
+            }
+        }
+    }
+    CHECK(waves > 8 && grew > 0, "%d waves, %d of them in a larger band than their avalanche began in", waves, grew);
+}
+
 // The hopper tells the truth: the cell it marks, and the step it says, are where and when the next grain lands (Mischief's throws included).
 static void testAim() {
     for (int p = 0; p < sandpile::kPresets; ++p)
@@ -455,6 +485,7 @@ int main() {
     testDrip();
     testRegistry();
     testFace();
+    testPath();
     testAim();
     testGoldens(golden.c_str());
     costPerTick();

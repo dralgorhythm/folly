@@ -1,6 +1,8 @@
 #ifndef __APP_STEPNOTE_H
 #define __APP_STEPNOTE_H
 
+#include "app/Binding.h"   // energyName
+#include "app/Energy.h"
 #include "app/Fmt.h"
 #include "app/Model.h"
 #include "app/Theory.h"
@@ -47,6 +49,30 @@ inline bool stepDegree(const Project& pj, const LaneHead& ln, int note, Str<N>& 
     else out.add("DEG ").num(mod(notch, n) + 1);
     if (oct) out.ch(' ').sgn(oct);
     return true;
+}
+
+// The levels a step plays at, in the ENERGY knob's words: "ALL", "PEAK", "LIFT UP", "TO GROUND", "GROUND-LIFT".
+template <int N>
+inline void windowName(Str<N>& out, int lo, int hi) {
+    if (lo == EN_BREAK && hi == EN_PEAK) out.add("ALL");
+    else if (lo == hi) out.add(energyName(lo));
+    else if (hi == EN_PEAK) out.add(energyName(lo)).add(" UP");
+    else if (lo == EN_BREAK) out.add("TO ").add(energyName(hi));
+    else out.add(energyName(lo)).ch('-').add(energyName(hi));
+}
+
+// When a step plays (its condition), as the PLAYS knob and the note field say it.
+template <int N>
+inline void condName(Str<N>& out, uint8_t cond) {
+    static const char* const kBasic[] = {"ALWAYS", "FILL", "NOT FILL", "FIRST"};
+    static_assert(sizeof(kBasic) / sizeof(kBasic[0]) == kCondBasic, "a word for each condition");
+    if (cond < kCondAofB) out.add(kBasic[cond < kCondBasic ? cond : 0]);
+    else out.num(condA(cond)).add(" OF ").num(condB(cond));
+}
+
+// The lane plays steps of its own: not a world's hits alone, another lane's or a phrase's.
+inline bool playsOwnSteps(const LaneHead& ln) {
+    return ln.source == SRC_STEPS || ln.source == SRC_EUCLID || (ln.source == SRC_WORLD && ln.combine != COMB_WORLD);
 }
 
 }  // namespace app

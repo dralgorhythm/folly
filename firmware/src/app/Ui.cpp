@@ -3,6 +3,7 @@
 #include "app/ProjectFile.h"
 
 #include "app/Harmony.h"
+#include "app/StepNote.h"
 #include "app/Roles.h"
 
 
@@ -140,8 +141,8 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
             break;
         case B::Hits:
             c.label.add("HITS");
-            c.value.num(ln.euK);
-            c.bar = ln.len ? (float)ln.euK / ln.len : 0;
+            c.value.num(laneHits(pattern(), ps.sel));
+            c.bar = ln.len ? (float)laneHits(pattern(), ps.sel) / ln.len : 0;
             c.dis = ln.source != SRC_STEPS && ln.source != SRC_EUCLID;   // (a turn would take the lane off its world, phrase or leader)
             if (c.dis) c.why = Toast::SourceMakesHits;
             break;
@@ -152,7 +153,9 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
 
 // what every cell gets, whoever filled it
 void Ui::finishCell(int i, Cell& c) const {
-    if (tracker() && !c.idleExempt && !stepPlays(pattern(), ps.sel, ps.cursor, false)) c.idle = true;   // an empty step's knobs: the first turn puts the last note on it
+    const bool steps = ps.mode == Mode::Step && stepMode_.sub() == 0;   // STEPS: every knob is the picked step's
+    if (steps && !playsOwnSteps(lane())) { c.dis = true; c.why = Toast::OwnStepsOnly; }
+    if ((steps || tracker()) && !c.idleExempt && !stepPlays(pattern(), ps.sel, ps.cursor, false)) c.idle = true;   // an empty step's knobs: the first turn puts the last note on it
     // the corner tag: INFO on a read-only cell, LOCK on a locked one, a cost badge, else the knob's name
     if (c.ro) { c.tag.clear(); c.tag.add("INFO"); c.costTag = false; }
     else if (c.lock) { c.tag.clear(); c.tag.add("LOCK"); c.costTag = false; }
@@ -324,7 +327,7 @@ float Ui::knobBar(const Bind& bd) {
             return n > 1 ? (float)at / (float)(n - 1) : 0.0f;
         }
         case B::Length: return ln.len / (float)kLenMax;
-        case B::Hits: return ln.len ? (float)ln.euK / ln.len : 0.0f;
+        case B::Hits: return ln.len ? (float)laneHits(pattern(), ps.sel) / ln.len : 0.0f;
         case B::Root: return isSamplerPart(ps.sel) ? browser_.bar(pickFor(PickLane)) : -1.0f;   // a synth root has no bar: knobPlace's own switch places it
         default: return -1.0f;
     }
@@ -398,9 +401,10 @@ void Ui::apply(const Bind& bd, int d) {
             fixPage();
         }
             break;
-        case B::Hits:
-            ln.euK = (uint8_t)clampi(ln.euK + sg, 0, ln.len);
-            if (ln.euK) ln.source = SRC_EUCLID;   // an emptied lane: hits bring the rhythm back
+        case B::Hits: {
+            const AudioHold hold(engine_);   // (written steps and the rhythm that takes their place change together)
+            spreadHits(pattern(), ps.sel, laneHits(pattern(), ps.sel) + sg);
+        }
             break;
         default: break;
     }
@@ -449,7 +453,6 @@ void Ui::turn(int enc, int detents) {
         }
         ps.held.markEdited();
     }
-    if (tracker()) stepMode_.touch(b[enc]);
     // held TEMP keeps what the turn moved, to put it back on release (a setup move, tempo or a MODEL, is not TEMP's: it stays)
     const Temp::Edit took = tempTurn(&b[enc], detents * coarse, nullptr, enc < kMixLaneKnobs ? mixGroup() : 0);
     if (took == Temp::Taken && c.bar >= 0.0f && homeCount_ < cap::kTempEdits && !homeOf(b[enc]))
@@ -467,6 +470,7 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
             else morph_.sweep(pj_, tp_.pat < kGrounds ? tp_.pat : 0, tp_.temp, d);
             return;
         }
+        if (ps.mode == Mode::Step) stepMode_.touch(*bd);
         apply(*bd, d);
         Bind other = *bd;
         for (int l = 0; l < kLanes; ++l)
@@ -639,6 +643,7 @@ void Ui::start() {
 
 void Ui::stop() {
     if (tp_.playing) recLatched_ = false;   // (a take ends with the run)
+    recSaid_ = false;
     tp_.playing = 0;
     tp_.gstep = -1;
     tp_.pstep = 0;
@@ -717,6 +722,7 @@ void Ui::keyDown(Key k) {
         case Key::ModK:   // FX: opens on its release, unless it threw a lane while held
             fxDown_ = true;
             fxThrew_ = false;
+            dirty();
             return;
         case Key::Count: return;
         default: pressKey(k); return;
@@ -766,6 +772,7 @@ void Ui::keyUp(Key k) {
     }
     if (k == Key::ModK && fxDown_) {
         fxDown_ = false;
+        dirty();
         for (uint32_t& t : throwTapped_) t = 0;
         if (!fxThrew_) pressKey(Key::ModK);
     }
@@ -922,7 +929,7 @@ void Ui::tempUp() {
 }
 
 // Three bars acts on what is highlighted, nine dots + three bars does the page's bigger action (save, deal, now, TURNAROUND, off here). A page with neither says so.
-static bool hasBiggerAction(Mode m) { return m == Mode::ProjectM || m == Mode::Browse || m == Mode::Sound || m == Mode::Song || m == Mode::Save || m == Mode::Record || m == Mode::Fx; }
+static bool hasBiggerAction(Mode m) { return m == Mode::ProjectM || m == Mode::Browse || m == Mode::Sound || m == Mode::Song || m == Mode::Save || m == Mode::Record || m == Mode::Fx || m == Mode::Source; }
 
 void Ui::okKey() {
     const bool lanes = ps.mode == Mode::Play || ps.mode == Mode::Mixer || ps.mode == Mode::Source || ps.mode == Mode::Listen;
@@ -1156,7 +1163,7 @@ void Ui::clearKey() {
         say(Toast::LaneEmpty, ps.sel + 1);
         return;
     }
-    const bool second = hasClearPress_ && now - lastClear_ < kDoubleClearMs;
+    const bool second = (hasClearPress_ && now - lastClear_ < kDoubleClearMs) || ln.source == SRC_STEPS;   // (written steps are all the lane has)
     Str<40> label;
     if (second) {
         label.add("LANE ").num(ps.sel + 1).add(" EMPTIED");
@@ -1604,7 +1611,10 @@ void Ui::noteKey(int i) {
     LiveHit h{(uint8_t)ps.sel, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_, (uint8_t)(rec ? 1 : 0)};
     h.notch = (int8_t)i;
     tp_.live.push(h);
-    if (tp_.playing) return;
+    if (tp_.playing) {
+        if (!rec && !taking() && !recSaid_) { recSaid_ = true; say(Toast::RecWritesThese); }   // (stopped, the same keys write)
+        return;
+    }
     const int len = lane().len;
     if (len <= 0) return;
     StepCore& st = step(ps.sel, ps.cursor % len);
