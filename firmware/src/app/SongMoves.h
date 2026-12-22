@@ -319,6 +319,7 @@ class MoveTake {
    private:
     // One knob's turns in one slot. A line is drawn as far as it passes every turn within half a stop of a 128-stop knob; its ends are what is kept.
     DBOY_COLD int run(MoveList& l, int from, int to, const KnobRange& r) {
+        if (r.known) for (int i = from; i < to; ++i) s_[i].value = (int16_t)clampTo((int)s_[i].value, (int)r.lo, (int)r.hi);   // (what the hand set less what a card added can lie outside the knob)
         const SongMove first = s_[from];
         const SongKnob k = knobOf(first);
         const KnobNow own = first.step ? knobNow(l, first.slot, k, first.step - 1u, r.jumps) : KnobNow{};   // the song's, on the step before
