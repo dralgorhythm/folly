@@ -74,10 +74,11 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | GRAIN cloud | 7 | the grains are dealt again as they end; the sample under them stays |
 | STRING body | 50 | the string swings while DECAY rings |
 | WORLD fireflies | 21 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
-| WORLD sandpile | 43 | U04: a grain changes one dune; a toppling throws a dust puff; the hopper moves to the grain's site |
+| WORLD sandpile | 45 | U04: a grain changes one dune; a toppling throws a dust puff; the hopper moves to the grain's site |
+| SOURCE world | 33 | the world's small face on the lane that plays it, and the lane's last pass |
 | WORLD ringing | 26 | S03 Bell Tower: a row moves the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the lead itself is static |
 | WORLD loom | 153 | S05 Warp and Weft: a pick is ~70-90 (one cloth row, the eight heddles, the pencil draft, the shuttle hopping band to band as each sounds, the sounded band ringing); the worst is the bar's wind-on, which redraws the cloth (L19 aim ~60: over) |
-| WORLD aftershock | 30 | S02 Echo Hall: stone walls and the listener are static; the front's ripple arcs and three echoes move out and home (#587) |
+| WORLD aftershock | 33 | S02 Echo Hall: stone walls and the listener are static; the front's ripple arcs and three echoes move out and home (#587) |
 | WORLD constellation | 19 | S06 Night Map: the line moves across a fixed sky and lights the stars it crosses (a lit star is a sparkle, #588) |
 | WORLD tombola | 26 | S07 Raffle: the beads, the gravity arrow (a click at a time), the struck wall's sparks (#590); the hexagon is fixed |
 | WORLD traffic | 102 | S08 Rush Hour: every car on both roads hops a cell each step (gliding cost more, W08); ~150 tiles change a step, ~100 in bus cost since W16 (L19 aim ~60: over) |

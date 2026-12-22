@@ -274,6 +274,7 @@ const WorldDesc kDesc = {
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
     reset, tick, draw, face,
+    kPreset, kPresets, Ear::Listens,
 };
 
 // Named for the pole each leans toward (design 16.11): Ringing is Haunt and Dust.

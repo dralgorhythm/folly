@@ -200,6 +200,7 @@ const WorldDesc kDesc = {
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
     reset, tick, draw, face,
+    kPreset, kPresets, Ear::Deaf, 3,
 };
 
 // Named for the sky each turns (and the last for its hush): a beat a sector for the zodiac, an 8th for the moon's 28 and 27, the
