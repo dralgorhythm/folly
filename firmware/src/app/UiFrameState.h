@@ -38,6 +38,7 @@ struct WaitingView {
 
 constexpr int kShiftMapParts = 3;   // it is drawn and taken away in thirds, left to right
 
+constexpr uint32_t kLongAgoMs = 100000;
 struct UiFrameState {
     TransportView tp;
     uint16_t group = 0;         // MIX: the lanes whose keys are held, that turn together (a bit a lane); 0: none
@@ -51,6 +52,8 @@ struct UiFrameState {
     int degradeLevel = 0;       // ladder steps the CPU governor has applied (0 while it is off)
     float duck = 0.0f;          // how far DUCK's envelope is down now, 0..1, its DEPTH in it (the MIX page; 0 elsewhere)
     int active = -1;            // the knob being turned (its capsule lights: design 5), -1 none
+    uint32_t turnMs = kLongAgoMs;   // since a knob last turned
+    int turnWay = 0;            // ... and which way: 1 up, -1 down
     int late = -1, lateValue = 0;   // a list knob turned fast: the page's picture still shows this knob at this value (Ui::pictureLater), -1 none
     uint8_t shiftMap = 0;       // SHIFT held alone: how much of the panel map lies over the page (C2), in kShiftMapParts
     uint32_t hitAgeMs = 0;      // since the selected lane last played a note

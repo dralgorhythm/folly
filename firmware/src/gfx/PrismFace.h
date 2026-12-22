@@ -20,6 +20,9 @@ struct PrismFaceIn {
     uint32_t ageMs;                   // since the lane last played a note; read only while playing
     int turning;                      // the knob being turned, or -1: when it waits for something, the page says what
     uint32_t acc;
+    uint32_t turnMs;       // since a knob last turned
+    int turnWay;           // ... and which way
+    const Backdrop* cast;  // the scene's figures (gfx/Cast.h), or null
 };
 void drawPrismFace(Canvas& cv, const engines::PageDef& page, const PrismFaceIn& in);
 

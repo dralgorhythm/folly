@@ -25,9 +25,10 @@ with open(f"{ROOT}/firmware/src/core/Id.h", encoding="utf-8") as fh:
 nscenes = 0
 for f in sorted(os.listdir(f"{ROOT}/tests/board/backdrops")):
     if f.endswith(".nbd"):
-        if f[:-4] not in units:
+        unit, cast = f[:-4].removesuffix("_cast"), f.endswith("_cast.nbd")   # a scene's figures: gfx/Cast.h's kCast above its unit
+        if unit not in units:
             sys.exit(f"tests/board/backdrops/{f}: no unit of that name in core/Id.h")
-        shutil.copy(f"{ROOT}/tests/board/backdrops/{f}", f"{out}/FOLLY/BD/bd{units[f[:-4]]:05d}.nbd")
+        shutil.copy(f"{ROOT}/tests/board/backdrops/{f}", f"{out}/FOLLY/BD/bd{units[unit] + 1000 * cast:05d}.nbd")
         nscenes += 1
 nprs = 0
 for folder in ("presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice", "prism", "engines"):

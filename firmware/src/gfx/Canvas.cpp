@@ -21,6 +21,12 @@ static inline void blend(uint16_t& px, uint16_t c, int a) {
     px = (uint16_t)(r | (r >> 16));
 }
 
+// -most..most: a wave of 32 steps, near enough a sine (two parabolas)
+static inline int swung(int step, int most) {
+    const int t = (step & 15) - 8, up = 64 - t * t;
+    return (step & 16 ? -up : up) * most / 64;
+}
+
 // coverage 0..256 of pixel (px, py) inside the rounded rectangle [0,w) x [0,h) with corner radius r (r <= 0: square)
 static inline int roundCover(int px, int py, int w, int h, int r) {
     if (px < 0 || py < 0 || px >= w || py >= h) return 0;
@@ -235,7 +241,7 @@ void Canvas::curve(int x0, const int16_t* ys, int n, int thickness, uint32_t col
     c->a2 = (int16_t)fillTo;
 }
 
-void Canvas::columns(int x0, const int16_t* lo, const int16_t* hi, const uint8_t* pick, int n, uint32_t a, uint32_t b) {
+void Canvas::columns(int x0, const int16_t* lo, const int16_t* hi, const uint8_t* pick, int n, uint32_t a, uint32_t b, int wide) {
     if (n <= 0) return;
     if (n > kWidth) n = kWidth;
     const int each = third_ ? kThird : 1;
@@ -251,7 +257,8 @@ void Canvas::columns(int x0, const int16_t* lo, const int16_t* hi, const uint8_t
     for (int i = 0; i < n; ++i) { p[3 * i] = (int16_t)row(lo[i * each]); p[3 * i + 1] = (int16_t)row(hi[i * each]); p[3 * i + 2] = pick[i * each]; }
     c->x = (int16_t)x0;
     c->y = (int16_t)top;
-    c->w = (int16_t)n;
+    c->w = (int16_t)(n * wide);
+    c->a1 = (int16_t)wide;
     c->h = (int16_t)(bot - top);
     c->c = rgb565(a);
     c->c2 = rgb565(b);
@@ -276,6 +283,22 @@ void Canvas::picture(int x, int y, int w, int h, const Backdrop& b, int sx, int 
     c->x = (int16_t)x; c->y = (int16_t)y; c->w = (int16_t)w; c->h = (int16_t)h;
     c->a1 = (int16_t)sx; c->a2 = (int16_t)sy;
     c->bd = &b;
+}
+
+void Canvas::figure(int x, int y, int w, int h, const Backdrop& sheet, int sx, int sy, uint32_t col, uint32_t lit, int flip, int alpha, int swing, int phase, int size) {
+    w = imin(w, sheet.w - sx) * size >> 8;
+    h = imin(h, sheet.h - sy) * size >> 8;
+    if (w <= 0 || h <= 0 || alpha <= 0) return;
+    Cmd* c = push(Op::Figure);
+    if (!c) return;
+    c->x = (int16_t)(x - swing); c->y = (int16_t)y; c->w = (int16_t)(w * sheet.art + 2 * swing); c->h = (int16_t)(h * sheet.art);
+    c->a1 = (int16_t)sx; c->a2 = (int16_t)sy;
+    c->c = rgb565(col); c->c2 = rgb565(lit);
+    c->alpha = (uint8_t)clampAlpha(alpha);
+    c->flag = (uint8_t)(flip | phase << 2);
+    c->radius = (uint8_t)swing;
+    c->bd = &sheet;
+    if (uint32_t* step = static_cast<uint32_t*>(payload(c, sizeof(uint32_t)))) *step = (uint32_t)((256 << 8) / size);   // stored pixels a drawn one, in 1/256
 }
 
 void Canvas::pushClip(int x, int y, int w, int h) {
@@ -435,9 +458,8 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
             }
             case Op::Columns: {
                 const int16_t* p = reinterpret_cast<const int16_t*>(payloadOf(c));
-                for (int i = 0; i < c.w; ++i) {
-                    const int x = c.x + i;
-                    if (x < cx0 || x >= cx1) continue;
+                for (int x = imax(cx0, c.x); x < imin(cx1, c.x + c.w); ++x) {
+                    const int i = (x - c.x) / c.a1;
                     const uint16_t col = p[3 * i + 2] ? c.c2 : c.c;
                     for (int y = imax(ya, p[3 * i]); y < imin(yb, p[3 * i + 1]); ++y) strip[(y - y0) * kWidth + x] = col;
                 }
@@ -465,6 +487,28 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                     for (int x = xa; x < xb; ++x) {
                         const int sx = x - c.x + c.a1;
                         row[x] = c.bd->pal[src[sx >> 1] >> ((sx & 1) * 4) & 15];
+                    }
+                }
+                break;
+            }
+            case Op::Figure: {
+                const int art = c.bd->art, fw = c.w - 2 * c.radius;
+                const uint8_t* const px = c.bd->px;
+                const int step = (int)*reinterpret_cast<const uint32_t*>(payloadOf(c));
+                const int half = c.bd->w / 2, keys[4] = {px[0] & 15, px[0] >> 4, px[1] & 15, px[1] >> 4};
+                uint16_t pal[kBackdropColours];
+                memcpy(pal, c.bd->pal, sizeof pal);
+                pal[keys[1]] = c.c;
+                pal[keys[2]] = c.c2;
+                pal[keys[3]] = (uint16_t)(c.c >> 1 & 0x7BEF);
+                for (int y = ya; y < yb; ++y) {
+                    const int down = (y - c.y) / art, row = c.flag & kUpset ? c.h / art - 1 - down : down;
+                    const uint8_t* src = px + (size_t)((row * step >> 8) + c.a2) * half;
+                    const int at = c.x + c.radius + (c.radius ? swung(down * 5 + (c.flag >> 2), c.radius) : 0);   // count-ok: how fast the swing goes down the water
+                    uint16_t* out = strip + (y - y0) * kWidth;
+                    for (int x = imax(cx0, at); x < imin(cx1, at + fw); ++x) {
+                        const int over = (x - at) / art, sx = c.a1 + ((c.flag & kMirror ? fw / art - 1 - over : over) * step >> 8), i = src[sx >> 1] >> ((sx & 1) * 4) & 15;
+                        if (i != keys[0]) blend(out[x], pal[i], c.alpha);
                     }
                 }
                 break;
@@ -515,8 +559,8 @@ static inline uint32_t fold(uint32_t sig, uint32_t h) {
 uint32_t Canvas::pieceOf(const Cmd& c, int x0, int x1, int& top, int& bot) {
     const int16_t* p = reinterpret_cast<const int16_t*>(payloadOf(c));
     const bool curve = c.op == Op::Curve;
-    const int half = curve ? (c.a1 - 1) / 2 : 0, reach = curve ? half + 1 : 0, each = curve ? 1 : 3;   // a stroke looks at its neighbours' ends too
-    const int i0 = imax(0, x0 - c.x - reach), i1 = imin(c.w, x1 - c.x + reach);
+    const int half = curve ? (c.a1 - 1) / 2 : 0, reach = curve ? half + 1 : 0, each = curve ? 1 : 3, wide = curve ? 1 : c.a1;   // a stroke looks at its neighbours' ends too
+    const int i0 = imax(0, x0 - c.x - reach) / wide, i1 = (imin(c.w, x1 - c.x + reach) + wide - 1) / wide;
     uint32_t h = 2166136261u;
     auto mixIn = [&h](uint32_t word) { h = (h ^ word) * 16777619u; };
     mixIn((uint32_t)c.op | (uint32_t)c.radius << 8 | (uint32_t)(uint16_t)c.a1 << 16);

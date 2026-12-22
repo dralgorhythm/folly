@@ -26,6 +26,7 @@
 #include "WebModel.h"
 #include "WebState.h"
 #include "app/WaveLib.h"
+#include "gfx/Cast.h"
 #include "audio/CardBanks.h"
 #include "audio/Instrument.h"
 #include "audio/WaveBanks.h"
@@ -268,9 +269,14 @@ static bool sameName(const char* a, const char* b) {
 }
 static void loadBackdrops(gfx::BackdropShelf& shelf) {
     for (const WebBackdrop& b : kWebBackdrops) {
-        core::UnitId id = core::kNoUnit;
-        for (int i = 0; i < worlds::count(); ++i) if (sameName(worlds::at(i)->name, b.unit)) id = worlds::at(i)->id;
-        for (int i = 0; i < engines::count(); ++i) if (sameName(engines::at(i)->name, b.unit)) id = engines::at(i)->id;
+        std::string name = b.unit;
+        const bool cast = name.size() > 5 && name.substr(name.size() - 5) == "_cast";   // a scene's figures (gfx/Cast.h)
+        if (cast) name.resize(name.size() - 5);
+        core::UnitId id = sameName("sampler", name.c_str()) ? core::unit::Sampler : sameName("fxdelay", name.c_str()) ? core::unit::FxDelay
+                        : sameName("fxreverb", name.c_str()) ? core::unit::FxReverb : sameName("fxchorus", name.c_str()) ? core::unit::FxChorus : core::kNoUnit;
+        for (int i = 0; i < worlds::count(); ++i) if (sameName(worlds::at(i)->name, name.c_str())) id = worlds::at(i)->id;
+        for (int i = 0; i < engines::count(); ++i) if (sameName(engines::at(i)->name, name.c_str())) id = engines::at(i)->id;
+        if (cast && id != core::kNoUnit) id = (core::UnitId)(id + gfx::kCast);
         if (id != core::kNoUnit && shelf.count < cap::kBackdrops && gfx::Backdrop::parse(b.bytes, b.n, shelf.bd[shelf.count])) shelf.world[shelf.count++] = id;
     }
 }

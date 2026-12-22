@@ -267,6 +267,7 @@ class Ui : public Panel, public ViewSource {
     bool recOn() const { return recHeld_ || recLatched_; }
     bool recHeld_ = false, recUsed_ = false, recLatched_ = false;   // REC held / something played while held / tapped (or REC + PLAY): on until the next tap or STOP
     int8_t turnEnc_ = -1;   // the knob last turned and when (Ui::frame lights its capsule for kTurnLitMs)
+    int8_t turnWay_ = 0;
     uint32_t turnAt_ = 0;
     // SHIFT held alone for kShiftMapMs draws the panel map (C2, control clarity); a key, knob or lane key while it is held was a SHIFT + gesture: no map
     uint32_t shiftAt_ = 0;

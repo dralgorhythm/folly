@@ -7,6 +7,7 @@
 #include "gfx/pages/Page.h"
 #include "gfx/scenes/Scene.h"
 #include "gfx/scenes/Shapes.h"
+#include "views/WorldView.h"
 
 namespace gfx::page {
 
@@ -112,8 +113,6 @@ static void drawSoundLabel(Canvas& cv, const Ui& ui, const UiFrameState& f, uint
     const Project& pj = ui.project();
     Str<4> lno;
     lno.num(ui.part() + 1);
-    int x = 24 + cv.text(F::kDisplay600_16, 24, 95, "LANE ", kDim, Align::Left, kLs06);
-    x += cv.text(F::kDisplay600_16, x, 95, lno.c_str(), acc, Align::Left, kLs06);
     Text v;
     v.add(GLYPH_DOT).add(faceOf(ui.place(), pj.sounds[ui.part()].engine, ui.face()).name);
     if (samplerOf(pj, ui.part())) v.add(GLYPH_DOT "SAMPLER");
@@ -123,6 +122,10 @@ static void drawSoundLabel(Canvas& cv, const Ui& ui, const UiFrameState& f, uint
         else if (!lanePlaysOn(pj, ui.pattern(), ui.part())) v.add(GLYPH_DOT "NO NOTES");
     }
     upper(v);
+    auto wide = [](const char* s) { return Canvas::measure(F::kDisplay600_16, s, kLs06); };
+    if (views::backdropOf(pj.sounds[ui.part()].engine + kCast)) cv.fill(15, 90, wide("LANE ") + wide(lno.c_str()) + wide(v.c_str()) + 18, 27, 0x0c0e18, 170, 6);   // a painted sky under it may be pale
+    int x = 24 + cv.text(F::kDisplay600_16, 24, 95, "LANE ", kDim, Align::Left, kLs06);
+    x += cv.text(F::kDisplay600_16, x, 95, lno.c_str(), acc, Align::Left, kLs06);
     cv.text(F::kDisplay600_16, x, 95, v.c_str(), kDim, Align::Left, kLs06);
 }
 
@@ -204,7 +207,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         if (enginePageOf(page) >= np) return;
         const engines::PageDef& pg = pages[enginePageOf(page)];
         showLate(f, pg, v, engines::prism::kParams);
-        drawPrismFace(cv, pg, PrismFaceIn{v, f.banks, f.plays, f.sounding, f.hitAgeMs, f.active, hasScene(so.engine, pg) ? kPartHex[ui.part()] : acc});
+        drawPrismFace(cv, pg, PrismFaceIn{v, f.banks, f.plays, f.sounding, f.hitAgeMs, f.active, hasScene(so.engine, pg) ? kPartHex[ui.part()] : acc, f.turnMs, f.turnWay, views::backdropOf(so.engine + kCast)});
         return;
     }
     if (page >= kFaceEngine) {
@@ -215,7 +218,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         shownParams(ui.pattern(), pos, so, v, nd);
         if (enginePageOf(page) < np) {
             showLate(f, pages[enginePageOf(page)], v, nd);
-            const HitFaceIn in{so.engine, v, f.plays, f.sounding, f.hitAgeMs, acc, &ui.samples()};
+            const HitFaceIn in{so.engine, v, f.plays, f.sounding, f.hitAgeMs, acc, &ui.samples(), f.turnMs, f.turnWay, views::backdropOf(so.engine + kCast)};
             if (const SceneDraw scene = sceneOf(so.engine, pages[enginePageOf(page)])) { scene(cv, in, kPartHex[ui.part()]); return; }
             if (drawHitFace(cv, pages[enginePageOf(page)], in)) return;
         }
@@ -260,7 +263,7 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (const SceneDraw scene = samplerOf(ui.project(), ui.part()) ? samplerScene(page) : nullptr) {
         const SampleLib& lib = ui.samples();
         const SampleItem* smp = page == PG_SMP && pg[0] >= 0 && pg[0] < lib.count ? &lib.items[pg[0]] : nullptr;
-        scene(cv, HitFaceIn{core::unit::Sampler, pg, f.plays, f.sounding, f.hitAgeMs, acc, &lib}, kPartHex[ui.part()]);
+        scene(cv, HitFaceIn{core::unit::Sampler, pg, f.plays, f.sounding, f.hitAgeMs, acc, &lib, f.turnMs, f.turnWay, views::backdropOf(core::unit::Sampler + kCast)}, kPartHex[ui.part()]);
         if (smp && (!smp->data || !smp->length)) footer(cv, (Text().add(smp->name).add("   (not loaded)")).c_str());
         drawSoundLabel(cv, ui, f, acc);
         return;

@@ -49,11 +49,17 @@ class Canvas {
     // A stroked polyline given as one y per column from x0 (at most kWidth + 1 columns), optionally filled down to `fillTo`.
     void curve(int x0, const int16_t* ys, int n, int thickness, uint32_t c, int fillTo = -1, uint32_t fillColor = 0, int fillAlpha = 0);
     // Vertical 1-px bars, one per column from x0: rows [lo, hi) in colour a (pick 0) or b (pick 1). A waveform in one command.
-    void columns(int x0, const int16_t* lo, const int16_t* hi, const uint8_t* pick, int n, uint32_t a, uint32_t b);
+    // `wide`: each is that many pixels across (an art pixel: a third of the list's bytes), n of them.
+    void columns(int x0, const int16_t* lo, const int16_t* hi, const uint8_t* pick, int n, uint32_t a, uint32_t b, int wide = 1);
     // CSS repeating-linear-gradient(135deg, transparent 0 9px, colour 9px 18px): the hatch of a read-only cell
     void hatch(int x, int y, int w, int h, uint32_t c, int alpha);
     // A window of a backdrop at one screen pixel a stored one (a third of its size on the page), its top left at (sx, sy) of the stored picture.
     void picture(int x, int y, int w, int h, const Backdrop& b, int sx, int sy);
+    // A figure off a cast sheet (gfx/Cast.h), at the sheet's art pixel, its top left at (x, y). The sheet's first four stored pixels are its keys:
+    // see-through, and the three that take `c`, `lit` and c's shade. `flip`: kMirror, its left to the right; kUpset, upside down, as water has it,
+    // each row then swung up to `swing` px to the side. `size`: of 256, drawn that much smaller, still in whole art pixels.
+    static constexpr int kMirror = 1, kUpset = 2;
+    void figure(int x, int y, int w, int h, const Backdrop& sheet, int sx, int sy, uint32_t c, uint32_t lit, int flip = 0, int alpha = 255, int swing = 0, int phase = 0, int size = 256);
     // Until endThird(), what is recorded is a page-sized scene drawn at a third (the backdrops' art pixel becomes one pixel), its top left at (x, y).
     // Text and hatches are left out: neither reads at that size.
     void beginThird(int x, int y) { third_ = true; tx_ = (int16_t)x; ty_ = (int16_t)y; }
@@ -92,13 +98,13 @@ class Canvas {
     size_t used() const { return len_; }
 
    private:
-    enum class Op : uint8_t { Nop, Fill, Stroke, Text, Curve, Clip, Hatch, Columns, Picture, Specks };
+    enum class Op : uint8_t { Nop, Fill, Stroke, Text, Curve, Clip, Hatch, Columns, Picture, Specks, Figure };
     struct Cmd {
         Op op;
         uint8_t alpha, flag, radius;   // flag: dashed
         int16_t x, y, w, h;            // bounds (curve and columns: x0, top, n, height)
         uint16_t c, c2;                // colours, RGB565
-        int16_t a1, a2;                // stroke width / text spacing16 / curve thickness; curve fillTo. A picture: sx, sy
+        int16_t a1, a2;                // stroke width / text spacing16 / curve thickness; curve fillTo. A picture or a figure: sx, sy; columns: a1 their width
         uint32_t size;                 // bytes of this command and its payload (the payload follows the command)
         union {
             const Font* font;          // text
