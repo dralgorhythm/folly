@@ -129,8 +129,8 @@ void trace(Canvas& cv, const Wave& w, float amp, uint32_t c, int thickness) {
 constexpr int kSwell = 4;
 int swellOf(const PrismFaceIn& in) { return in.playing ? iround(level(in) * (float)kSwell) : kSwell; }
 void struck(Canvas& cv, const Wave& w, const PrismFaceIn& in, float amp = 1.0f) {
-    const int s = swellOf(in);
-    trace(cv, w, amp * (0.4f + 0.6f * (float)s / (float)kSwell), in.playing && s == kSwell ? kHot : in.acc, 4);
+    const int lit = in.playing ? iround(4.0f * scenes::struckFor((float)in.ageMs)) : 0;   // the hit's light, in fourths: long enough to see
+    trace(cv, w, amp * (0.4f + 0.6f * (float)swellOf(in) / (float)kSwell), lit ? mix(in.acc, kHot, 255 * lit / 4) : in.acc, 4);
 }
 
 void legend(Canvas& cv, int& x, const char* name, uint32_t c) {

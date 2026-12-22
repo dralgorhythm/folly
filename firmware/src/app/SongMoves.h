@@ -1,5 +1,5 @@
 // Knob moves in the song (N3a; design 13.1): a value a knob reached, placed at a step of a song slot, as a change is (app/Row.h). Between two of
-// the same knob in one slot the value glides (a choice, such as a waveform, jumps); after the last one it stays; before the first one it is
+// the same knob in one slot the value glides (a choice, such as a waveform, jumps, and any knob does to a move marked `jump`); after the last one it stays; before the first one it is
 // what the slots before left, and with none, the project's own.
 // A knob is named by what it belongs to and its place there (SongKnob), never by where the value sits in memory: a lane that has another engine
 // now, a world that was taken out or an effect this build lacks leaves its moves where they are, and they play nothing.
@@ -20,8 +20,9 @@
 namespace app {
 
 constexpr SongKnob knobOf(const SongMove& m) { return SongKnob{m.unit, m.kind, m.index, m.at}; }
-constexpr SongMove moveOf(int slot, uint32_t step, const SongKnob& k, int value) { return SongMove{k.unit, (uint16_t)step, (int16_t)value, k.kind, k.index, k.at, (uint8_t)slot}; }
+constexpr SongMove moveOf(int slot, uint32_t step, const SongKnob& k, int value, bool jump = false) { return SongMove{k.unit, (uint16_t)(step & 0x7fff), jump, (int16_t)value, k.kind, k.index, k.at, (uint8_t)slot}; }
 constexpr bool operator==(const SongKnob& a, const SongKnob& b) { return a.unit == b.unit && a.kind == b.kind && a.index == b.index && a.at == b.at; }
+static_assert(cap::kGroundBars * cap::kStepsPerBar * lim::kRowTimes.hi < 1 << 15, "SongMove::step holds a slot's last step");
 constexpr uint64_t moveKey(int slot, const SongKnob& k, uint32_t step) {   // the list's order: a slot's moves together, and in it a knob's
     return (uint64_t)(uint8_t)slot << 56 | (uint64_t)k.kind << 48 | (uint64_t)k.at << 40 | (uint64_t)k.unit << 24 | (uint64_t)k.index << 16 | (step & 0xffff);
 }
@@ -222,7 +223,8 @@ DBOY_COLD inline void sanitizeMoves(Project& pj, ParamsOf paramsOf) {
 
 // ---- what a knob is at a step
 // `from` on `step`, `to` on the next one: it goes from one to the other in a line, or jumps on the next. `moved`: the slot has set it by now (else it is what it was when the slot began).
-struct KnobNow { int16_t from = 0, to = 0; bool moved = false; };
+// `leaps`: it is at `from` to the last sample before the next line and at `to` on it; `leapt`: it did so on this one.
+struct KnobNow { int16_t from = 0, to = 0; bool moved = false, leaps = false, leapt = false; };
 inline KnobNow knobNow(const MoveList& l, int slot, const SongKnob& k, uint32_t step, bool jumps) {
     KnobNow r;
     const int next = moveFirst(l, moveKey(slot, k, step + 1));   // (a slot's last step is far below the key's 16 bits: Row.h)
@@ -231,10 +233,14 @@ inline KnobNow knobNow(const MoveList& l, int slot, const SongKnob& k, uint32_t 
     if (a.slot != slot || !(knobOf(a) == k)) return r;
     r.moved = true;
     r.from = r.to = a.value;
+    r.leapt = a.jump && a.step == step;
     if (next >= l.n) return r;
     const SongMove& b = l.v[next];
     if (b.slot != slot || !(knobOf(b) == k)) return r;
-    if (jumps) { if (b.step == step + 1) r.to = b.value; return r; }
+    if (jumps || b.jump) {
+        if (b.step == step + 1) { r.to = b.value; r.leaps = b.jump; }
+        return r;
+    }
     const int32_t len = b.step - a.step, d = b.value - a.value;
     const auto at = [&](uint32_t s) { return (int16_t)(a.value + d * (int32_t)(s - a.step) / len); };
     r.from = at(step);
@@ -290,11 +296,12 @@ class MoveTake {
         return false;
     }
     // The knob reached `value`, `step` steps into slot `slot`, in gesture `when` (Undo::opened). (Full: this one is not kept; write() counts it.)
-    void turned(int slot, uint32_t step, const SongKnob& k, int value, uint32_t when = 0) {
-        const SongMove m = moveOf(slot, step, k, value);
+    // `jump`: it was there on that line at once (SongMove::jump).
+    void turned(int slot, uint32_t step, const SongKnob& k, int value, uint32_t when = 0, bool jump = false) {
+        const SongMove m = moveOf(slot, step, k, value, jump);
         gone_ = 0;
         for (int i = n_ - 1; i >= 0 && s_[i].slot == slot && s_[i].step == step; --i)
-            if (knobOf(s_[i]) == k) { s_[i].value = (int16_t)value; when_[i] = when; return; }
+            if (knobOf(s_[i]) == k) { s_[i].value = (int16_t)value; s_[i].jump |= m.jump; when_[i] = when; return; }
         if (n_ == cap::kSongMoves) { ++lost_; return; }
         when_[n_] = when;
         s_[n_++] = m;
@@ -350,6 +357,12 @@ class MoveTake {
         };
         for (int i = from + 1; i < to; ++i) {
             const SongMove& m = s_[i];
+            if (m.jump) {   // it rested where it was, to the line it jumped on
+                if (open && last.value != a.value) keep(last);
+                open = false;
+                keep(a = m);
+                continue;
+            }
             if (m.step > s_[i - 1].step + 1) turn(moveOf(m.slot, m.step - 1u, k, s_[i - 1].value));   // it rested till here
             turn(m);
         }

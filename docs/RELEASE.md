@@ -8,8 +8,8 @@ here can be done and undone on your own machine. Only the last section reaches t
 1. `main` is green, and the board has run a build of it: `docs/BOARD_TESTING.md`. Only options whose row there has passed are on.
 2. **The version.** `git grep -nE 'B(ETA|eta) ?2|beta-2'` finds every place that says it: `docs/INSTALL.txt`, `web/manual/manual.md` (front matter), `web/www/site.js`,
    `web/test/site.mjs`, `tools/make_install_page.py`, `tools/make_site_zip.sh`. Leave the lines about Nemesis beta 2. Then run `tools/make_install_page.py`.
-3. **The manual.** Take the `draft` line out of `web/manual/manual.md`. `python3 web/tools/make_manual_page.py --release` lists what is still missing: words for a knob go into
-   `web/manual/words.txt`, and `--shots` draws the pictures again.
+3. **The manual.** Take the `draft` line out of `web/manual/manual.md`. `python3 web/tools/make_manual_page.py --release` lists the pictures that have gone stale, and
+   `--shots` draws them again. (Words cannot be missing by then: a new knob, message or gesture with none fails its own pull request.)
 4. **The credit's wording** follows how much of the code is still Nemesis's: run the count in `docs/RELEASE_LICENSING.md` (d) again.
 5. Commit all of it. A package made with uncommitted changes says so, and `release_check.py` refuses it.
 

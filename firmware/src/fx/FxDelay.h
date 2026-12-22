@@ -6,7 +6,7 @@
 #include "fx/FxModels.h"
 #include "fx/FxUtil.h"
 
-// The delay slot: one MODEL runs at a time (Hydrasynth and microKORG 2 style; research/effects-models.md, design section 12.1a). Every model shares
+// The delay slot: one MODEL runs at a time (Hydrasynth and microKORG 2 style; design section 12.1a). Every model shares
 // one stereo ring with one write pointer, runs at full rate and reads the shared knobs the same way: TIME (MODE syncs it), FEEDBACK, TONE (the
 // loop's low-pass), SPREAD (the right line earlier by up to a quarter), MOD (a slow wobble of up to 4 ms), HPF (the loop's high-pass) and RETURN. A
 // model adds only the maths its character needs, set by its one CHARACTER knob (label and range from the model). A shared send effect: 100% wet out.

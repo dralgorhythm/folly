@@ -3,7 +3,7 @@
 // for a whole lead (8 to 16 rows), so a frame changes the row mark and the striking bell only: the cheap drawing L19 asks
 // for, with nothing scrolling (audit 04: "move the highlight").
 //
-// The WORLD page's scene sits over the belfry village backdrop (research/aesthetics/gemini, 05_ringing_belfry_village):
+// The WORLD page's scene sits over the belfry village backdrop:
 // the diagram is pinned on its parchment, the bells hang in the dark belfry opening (the one that just struck swings mouth
 // up), the clock below shows PHASE, home to rounds at twelve, and a lead end that was called says so in a bubble.
 #include "gfx/ArtPixel.h"

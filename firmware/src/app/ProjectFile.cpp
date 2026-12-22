@@ -755,13 +755,17 @@ void getRow(Cur& c, Project& pj) {
     }
 }
 // AUTO: the song's knob moves (count, record size, records), written after ROW, whose slots they are in.
+// A song with a move that jumps has a byte more in each: a build before it reads the rest, and glides there.
 constexpr int kMoveBytes = 10;
 void putMoves(Out& o, const Project& pj) {
+    bool jumps = false;
+    for (int i = 0; i < pj.moves.n; ++i) jumps = jumps || pj.moves.v[i].jump;
     o.u16(pj.moves.n);
-    o.u8(kMoveBytes);
+    o.u8(kMoveBytes + jumps);
     for (int i = 0; i < pj.moves.n; ++i) {
         const SongMove& m = pj.moves.v[i];
         o.u8(m.slot); o.u16(m.step); o.u8((int)m.kind); o.u16(m.unit); o.u8(m.index); o.u8(m.at); o.u16(m.value);
+        if (jumps) o.u8(m.jump);
     }
 }
 void getMoves(Cur& c, Project& pj) {
@@ -771,8 +775,9 @@ void getMoves(Cur& c, Project& pj) {
         Cur q = c.sub((uint32_t)bytes);
         if (pj.moves.n < cap::kSongMoves) {
             SongMove& m = pj.moves.v[pj.moves.n++];
-            m.slot = (uint8_t)q.u8(0); m.step = (uint16_t)q.u16(0); m.kind = (MoveKind)q.u8(0); m.unit = (UnitId)q.u16(0);
+            m.slot = (uint8_t)q.u8(0); m.step = (uint16_t)(q.u16(0) & 0x7fff); m.kind = (MoveKind)q.u8(0); m.unit = (UnitId)q.u16(0);
             m.index = (uint8_t)q.u8(0); m.at = (uint8_t)q.u8(0); m.value = (int16_t)q.u16(0);
+            m.jump = q.u8(0) & 1;
         }
         q.skip();
     }

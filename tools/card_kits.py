@@ -18,7 +18,8 @@ order, then the extra lanes), about, fx (as a factory kit's: tools/starters.py),
     level            the sound's loudness match, 0.1 dB (Sound::trim), set by `trim`
 Rules: loudness (tools/phrase_level.py's measure) within 3 dB of the role's target (content/engines/presets.json "targets"; a break has its own, "break_target" here); peaks
 at most 0 dBFS; a kit's samples at most 1.5 MB, each at most 1.5 s but for a note's ring (a pad's up to 6 s) and the break; the voices fit the pool; no more kits than the device
-holds (core/capacity/Kits.h kKitBank, less half, left for the player's own). All is read through tests/build/card_kit (tests/app/card_kit.cpp).
+holds (core/capacity/Kits.h kKitBank, less half, left for the player's own); a Starter that names a card kit is as loud on it as on its factory
+kit, within 2 dB. All is read through tests/build/card_kit (tests/app/card_kit.cpp).
 """
 import copy, json, os, re, sys, tempfile, wave
 
@@ -30,7 +31,7 @@ from phrase_level import bench  # noqa: E402
 DATA = os.path.join(REPO, "content", "kits", "card.json")
 OUT = os.path.join(REPO, "content", "kits", "card")
 BREAK = "SHED BREAK/"          # a folder of breaks is any pack's "NAME BREAK" (is_break)
-KIT_BYTES, SAMPLE_SECONDS, LEVEL_TOL, TRIM = 1500000, 1.5, 3.0, (-600, 120)
+KIT_BYTES, SAMPLE_SECONDS, LEVEL_TOL, STARTER_TOL, TRIM = 1500000, 1.5, 3.0, 2.0, (-600, 120)
 KIT_KEYS, SOUND_KEYS = {"name", "group", "starter", "about", "fx", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level"}
 OWN = 32   # kits of the bank left for the player's
 
@@ -179,6 +180,22 @@ def check_levels(data, src, errs):
                 errs.append("%s: peaks at %+.1f dBFS" % (tag, peak))
 
 
+def check_starters(data, src, errs):
+    """A Starter that plays one of these kits (its brief's card_kit) is as loud on it as on the factory kit it plays without the card."""
+    kits = {k["name"]: k for k in data["kits"]}
+    for c in src.starters.values():
+        k = kits.get(c["brief"].get("card_kit"))
+        if not k:
+            continue
+        job = "%d %.3f 0 -" % (c["id"], 8 * 240 / c["brief"]["bpm"])
+        out, err = bench(lines_of(k, src) + ["song " + job, "bare " + job])
+        loud = [float(l.split()[2]) for l in out.splitlines() if l.startswith("song ")]
+        if err or len(loud) != 2:
+            errs.append("Starter %s on %s: %s" % (c["key"], k["name"], err or "no levels")); continue
+        if abs(loud[0] - loud[1]) > STARTER_TOL:
+            errs.append("Starter %s: %.1f dB on %s, %.1f without the card (at most %.0f apart): turn its lanes' `level` or `bare`" % (c["key"], loud[0], k["name"], loud[1], STARTER_TOL))
+
+
 def write(data, src, folder, errs):
     for k in data["kits"]:
         err = bench(lines_of(k, src) + ["write " + os.path.join(folder, k["name"] + ".KIT")])[1]
@@ -190,6 +207,7 @@ def check(data, src):
     errs = check_data(data, src)
     if not errs:
         check_levels(data, src, errs)
+        check_starters(data, src, errs)
     if not errs:
         with tempfile.TemporaryDirectory() as tmp:
             write(data, src, tmp, errs)

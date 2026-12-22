@@ -105,6 +105,9 @@ jobs:
       - name: Change manifest
         if: github.event_name == 'pull_request'
         run: python3 tools/check_manifest.py HEAD^1
+      # A docs-only PR stops at T0, so what comments and docs point at is checked here (T1 runs it again with everything else).
+      - name: What comments and docs point at
+        run: python3 tools/doc_refs.py
       # The count lint (no literal count outside core/Capacity.h) and the T0 part of the slice report: tiers, waivers, goldens,
       # manifest lines and runner-minutes per merged PR. In the log and on the run's summary page.
       - name: Count lint and slice report (T0)

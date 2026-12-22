@@ -1,4 +1,4 @@
-// Host tests for the Grain engine (firmware/src/engines/Grain.cpp). The sound bounds are in research/kernel-bounds.md, "Grain engine (N06)",
+// Host tests for the Grain engine (firmware/src/engines/Grain.cpp). The sound bounds are in docs/KERNEL_BOUNDS.md, "Grain engine (N06)",
 // drafted by the N06 stream for the demo deputy. The goldens may only be pinned inside them.
 //   tests/build/engines_test_grain                          check
 //   DBOY_UPDATE_GOLDEN=1 tests/build/engines_test_grain     rewrite tests/engines/golden/grain_*.wav (a change that MEANS to change the
@@ -25,7 +25,7 @@ struct Bound {
     double centLo, centHi;   // Hz, power-weighted, first 200 ms
     double decayLo, decayHi; // ms to -60 dB
 };
-// research/kernel-bounds.md, "Grain engine (N06)", as written.
+// docs/KERNEL_BOUNDS.md, "Grain engine (N06)", as written.
 static const Bound kBounds[] = {
     {"FROST",   -24, -1, 3000, 14000, 1800, 3000},
     {"HAZE",    -20, -1,  100,  1500, 1300, 2300},

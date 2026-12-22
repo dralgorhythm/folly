@@ -3,7 +3,7 @@
 
 #include <vector>
 
-// The SPRING reverb model (research/effects-models.md): two springs of a tank, each a loop of a delay (the spring's transit time) and a
+// The SPRING reverb model: two springs of a tank, each a loop of a delay (the spring's transit time) and a
 // chain of stretched allpasses, (a + z^-K) / (1 + a z^-K), that disperse every pass: below sr / 2K the low frequencies take longer round
 // than the high ones, the falling chirp and "drip" of a spring, and two low-passes take away the chain's mirror images above it. After
 // Valimaki, Parker and Abel's spring models (JAES 2010), cut down to a short chain. Mono in, one spring per side out, wet only.
