@@ -131,7 +131,6 @@ bool FxMode::describe(const Bind& bd, int i, Cell& c) const {
     if (bd.id != FxParam) return false;
     const Project& pj = p_.project();
     const int view = viewOf(bd.arg), idx = indexOf(bd.arg), fp = partOf(view);
-    const FxParamDef& d = fxDef(view, idx);
     const bool lk = p_.lockPos() >= 0;
     const int lkey = lockKey(bd.arg);
     const bool locked = p_.lockHas(lkey);
@@ -140,11 +139,11 @@ bool FxMode::describe(const Bind& bd, int i, Cell& c) const {
     const bool setup = p_.ps.mode == Mode::Fx && face_ == SLOTS && row_ == ROW_SETUP;   // (MIX shows PUNCH and WIDTH too, whichever row was left open here)
     if (setup && view != FX_SLOTS && view != FX_PUNCH) c.label.add(i < 3 ? "A " : "B ");   // count-ok: slot A's three knobs
     if (setup && view == FX_PUNCH) c.label.add("PUNCH ");
-    c.label.add(d.name);
+    c.label.add(fxLabel(pj.fx, view, idx));
     if (view == FX_PUNCH && idx == kPunchAmount && punchAmount(v) == 0) c.value.add("OFF");   // (the centre: 63 and 64 read 0, app/FxParams.h)
     else if (view == FX_PUNCH && idx == kPunchWidth && mixWidth(v) == 1.0f) c.value.add("100%");   // (likewise: exactly as it came in)
-    else formatFx(c.value, d, v);
-    c.bar = d.list ? (d.nList > 1 ? (float)v / (float)(d.nList - 1) : 0.0f) : v / 127.0f;
+    else formatFxValue(c.value, pj.fx, view, idx, v);
+    c.bar = fxPlace(pj.fx, view, idx, v);
     if (view == FX_AMP) c.col = kPartHex[fp];
     c.lock = locked;
     if (lk && lkey < 0) {   // setup (the slots, MODEL, CAB) does not lock
@@ -152,6 +151,7 @@ bool FxMode::describe(const Bind& bd, int i, Cell& c) const {
         c.why = Toast::SetupNotLockable;
     }
     if (lk && view == FX_AMP && fxValues(pj.fx, view, fp)[0] == 0) { c.dis = true; c.why = Toast::AmpIsOff; }   // an amp that is off has nothing to lock
+    if (fxIgnored(pj.fx, view, idx)) { c.dis = true; c.why = Toast::NotUsedByModel; }
     // the delay's TIME only counts when MODE is FREE: otherwise the tempo sets it (turning it says why nothing happens)
     if (view == FX_DELAY && idx == 1 && pj.fx.delay[0] != 0) {
         c.dis = true;
@@ -170,12 +170,8 @@ bool FxMode::apply(const Bind& bd, int d) {
         return true;
     }
     if (bd.id != FxParam) return false;
-    const int sg = signOf(d);
     const int view = viewOf(bd.arg), idx = indexOf(bd.arg);
     Project& pj = p_.project();
-    const FxParamDef& fd = fxDef(view, idx);
-    const int hi = fxMax(fd);
-    const int step = (fd.list || hi <= 24) ? sg : d;
     if (face_ == DESK) lastRow_ = view == FX_PUNCH ? ROW_MIX : view == slotView(pj, 1) ? ROW_SEND_B : ROW_SEND_A;   // OK opens it
     const int pos = p_.lockPos();
     if (pos >= 0) {   // the step's own: held for the step, then the project's value is back
@@ -183,11 +179,11 @@ bool FxMode::apply(const Bind& bd, int d) {
         if (lkey < 0) return true;
         const bool first = !p_.lockHas(lkey);
         const int val = first ? fxValues(pj.fx, view, partOf(view))[idx] : Panel::fromLock(lkey, lockValue(p_.pattern(), pos, (uint8_t)lkey, 0));
-        lockTo(lkey, Panel::toLock(lkey, clampi(val + step, 0, hi)));
+        lockTo(lkey, Panel::toLock(lkey, fxTurned(pj.fx, view, idx, val, d)));
         return true;
     }
     if (view == FX_SLOTS) {   // one instance per effect: asking a slot for the other's effect swaps them (fx::FxSection::setSlot)
-        const int now = pj.fx.slots[idx], want = clampi(now + sg, 0, hi);
+        const int now = pj.fx.slots[idx], want = fxTurned(pj.fx, view, idx, now, d);
         if (want == now) return true;
         const int other = idx ^ 1;
         const AudioHold hold(p_.engine());   // (both slots change together)
@@ -197,12 +193,19 @@ bool FxMode::apply(const Bind& bd, int d) {
         return true;
     }
     int16_t& slot = fxValues(pj.fx, view, partOf(view))[idx];
-    slot = (int16_t)clampi(slot + step, 0, hi);
+    const int16_t to = (int16_t)fxTurned(pj.fx, view, idx, slot, d);
+    if (idx == kFxModel && hasModel(view)) {
+        if (to == slot) return true;
+        const AudioHold hold(p_.engine());   // (its CHARACTER goes with it: at DIGITAL's 0, PINGPONG would not cross and LORES would not crush)
+        setFxModel(pj.fx, view, to);
+        return true;
+    }
+    slot = to;
     if (const int key = lockKey(bd.arg); key >= 0) {   // (the kick's steps may hold DUCK DEPTH: the knob turns and nothing is heard)
         const Ground& g = p_.pattern();
         int n = 0;
         for (int i = 0; i < g.nLocks; ++i) n += g.locks[i].key == key && (view != FX_AMP || g.locks[i].pos / cap::kMaxSteps == p_.curSound());
-        if (n) p_.say(Toast::StepsKeep, fd.name, n);
+        if (n) p_.say(Toast::StepsKeep, fxLabel(pj.fx, view, idx), n);
         else if (view == FX_COMP && (idx == kFxDuckDepth || idx == kFxDuckRelease) && !anyDuck()) p_.say(Toast::NoLaneDucks);   // (nor these, with every lane's own DUCK at 0)
     }
     return true;
@@ -213,8 +216,8 @@ bool FxMode::place(const Bind&, int&, int&, int&) const { return false; }
 bool FxMode::gap(const Bind& bd, float& g) const {
     if (bd.id == LaneDuck) { g = 0.0f; return true; }
     if (bd.id != FxParam) return false;
-    const FxParamDef& d = fxDef(viewOf(bd.arg), indexOf(bd.arg));
-    g = d.list && d.nList > 1 ? 1.0f / (float)(d.nList - 1) : 0.0f;
+    const int n = fxStops(p_.project().fx, viewOf(bd.arg), indexOf(bd.arg));
+    g = n > 1 ? 1.0f / (float)(n - 1) : 0.0f;
     return true;
 }
 
@@ -223,10 +226,9 @@ float FxMode::bar(const Bind& bd) const {
     if (bd.id == LaneDuck) return (float)laneDuck() / kDuckFull;
     if (bd.id != FxParam) return -1.0f;
     const int view = viewOf(bd.arg), idx = indexOf(bd.arg);
-    const FxParamDef& d = fxDef(view, idx);
     const int lkey = lockKey(bd.arg);
     const int v = p_.lockHas(lkey) ? Panel::fromLock(lkey, lockValue(p_.pattern(), p_.lockPos(), (uint8_t)lkey, 0)) : fxValues(p_.project().fx, view, partOf(view))[idx];
-    return d.list ? (d.nList > 1 ? (float)v / (float)(d.nList - 1) : 0.0f) : v / 127.0f;
+    return fxPlace(p_.project().fx, view, idx, v);
 }
 
 void FxMode::setFace(int f) {

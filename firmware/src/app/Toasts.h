@@ -138,6 +138,7 @@
     X(NoEmptyGround, "NO GROUND IS EMPTY")                   \
     X(LaneCopied, "LANE # COPIED")                          \
     X(PastedToPattern, "PASTED TO GROUND #")                 \
+    X(PastedSoundsDiffer, "PASTED, SOUNDS DIFFER")           \
     X(PastedToLane, "PASTED TO LANE #")                     \
     X(PastedLocksLost, "PASTED, SOME LOCKS LOST")           \
     X(LockCleared, "LOCK CLEARED")                          \
@@ -293,6 +294,7 @@
     X(NotUsedByBanks, "NOT USED BY BANKS")                  \
     X(SetupNotLockable, "SETUP KNOB: NOT LOCKABLE")         \
     X(AmpIsOff, "THE AMP IS OFF")                           \
+    X(NotUsedByModel, "NOT USED BY MODEL")                  \
     X(TimeFollowsTempo, "TIME FOLLOWS TEMPO")
 
 // What stops a press: an error, a refusal, or a question before work is lost (Jordan 2026-12-21, control ergonomics). Eyes are on the keys when one
