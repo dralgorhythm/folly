@@ -1,6 +1,7 @@
 #include "board/CrashGuard.h"
 
 #include "main.h"
+#include "memory/DmaBuffers.h"
 
 namespace board {
 
@@ -16,6 +17,14 @@ uint32_t resetFlags() {
 }
 
 }  // namespace board
+
+// The audio transfer goes round by itself: left alone, a stopped board repeats its last 1.45 ms as a buzz until the power goes. The transfer runs on over
+// zeros, so the codec keeps its clocks and has nothing to click about. Interrupts are off, so nobody fills it again.
+extern "C" void crashSilence(void) {
+    __disable_irq();
+    for (volatile uint32_t& s : dmaBuffers.tx) s = 0;   // (uncached: memory::mpuConfigure)
+    __DSB();
+}
 
 #if DBOY_CRASH_GUARD
 
@@ -57,7 +66,7 @@ void startDog() {
 }
 
 [[noreturn]] void crashed(CrashRecord c) {
-    __disable_irq();
+    crashSilence();
     openRegisters();
     CrashLog log = crashLog();
     c.upMs = HAL_GetTick();
@@ -179,14 +188,6 @@ __attribute__((naked)) void SysTick_Handler(void) {
     __asm volatile("mrs r0, msp\n b crashTick\n");
 }
 
-// a fault takes the whole stack for itself: the one it came on may be what ran out
-__attribute__((naked)) void HardFault_Handler(void) {
-    __asm volatile("mrs r0, msp\n ldr r1, =_estack\n msr msp, r1\n isb\n b crashFault\n .ltorg\n");
-}
-void MemManage_Handler(void) __attribute__((alias("HardFault_Handler"), nothrow));
-void BusFault_Handler(void) __attribute__((alias("HardFault_Handler"), nothrow));
-void UsageFault_Handler(void) __attribute__((alias("HardFault_Handler"), nothrow));
-
 }  // extern "C"
 
 #else
@@ -198,4 +199,22 @@ void crashDrillArm(bool) {}
 bool crashDrilling() { return false; }
 }  // namespace board
 
+extern "C" __attribute__((used)) void crashFault(const uint32_t*) {   // the board stops where it is, as it always did, but not with a buzz
+    crashSilence();
+    while (true) {
+    }
+}
+
 #endif  // DBOY_CRASH_GUARD
+
+extern "C" {
+
+// a fault takes the whole stack for itself: the one it came on may be what ran out
+__attribute__((naked)) void HardFault_Handler(void) {
+    __asm volatile("mrs r0, msp\n ldr r1, =_estack\n msr msp, r1\n isb\n b crashFault\n .ltorg\n");
+}
+void MemManage_Handler(void) __attribute__((alias("HardFault_Handler"), nothrow));
+void BusFault_Handler(void) __attribute__((alias("HardFault_Handler"), nothrow));
+void UsageFault_Handler(void) __attribute__((alias("HardFault_Handler"), nothrow));
+
+}  // extern "C"
