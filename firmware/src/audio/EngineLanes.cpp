@@ -15,7 +15,7 @@ void EngineLanes::init(float sampleRate, VoicePool* pool, const SharedTables* ta
     pool_ = pool;
     uint32_t arena = arenaBytes;   // SDRAM per lane (C3: taken in init only), the most any registered engine asks for
     for (int i = 0; i < engines::count(); ++i) if (engines::at(i)->arenaBytes > arena) arena = engines::at(i)->arenaBytes;
-    for (int i = 0; i < cap::kLanes; ++i) {
+    for (int i = 0; i <= kPreview; ++i) {
         Lane& L = lanes_[i];
         L.host = this;
         L.index = i;
