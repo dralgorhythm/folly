@@ -1113,6 +1113,7 @@ static void testEveryByteIsSaved() {
 // project's and need nothing here. Never save the file again from a later build: it is what that day's build wrote.
 static void makeEveryField(Project& pj) {
     makeTypical(pj);
+    for (Sound& so : pj.sounds) so.colour[engines::colour::LOUD] = 0;   // (its sounds are from the day before LOUD, and none is made up for them)
     pj.key = 5; pj.scale = 3; pj.master = 91; pj.tempRelease = 1; pj.tempLand = 2; pj.kit = 7; pj.clock = 1;
     Sound& s = pj.sounds[0];
     s.voices = 3; s.priority = 2; s.mute = 1; s.midiCh = 11; s.midiNote = 47; s.trim = -225; s.role = (uint8_t)app::Role::Lead;
