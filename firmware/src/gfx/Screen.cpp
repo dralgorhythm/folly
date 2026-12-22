@@ -208,6 +208,22 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     }
 }
 
+// The page as the key table names it (app/KeyMap.h), for the SHIFT rows it has of its own.
+static app::keymap::Where whereOf(Place pl, int face) {
+    using app::keymap::Where;
+    switch (pl) {
+        case Place::Home: return Where::Home;
+        case Place::Step: return Where::Step;
+        case Place::Info: return face == 0 ? Where::Harmony : Where::Any;
+        case Place::Mix: return Where::Mix;
+        case Place::Deck: return face == Ui::kDeckSong ? Where::Deck : Where::Table;
+        case Place::Memory: return Where::Projects;
+        case Place::File: return Where::Sounds;
+        case Place::Excite: case Place::Body: case Place::Colour: return Where::Shaping;
+        default: return Where::Any;
+    }
+}
+
 // SHIFT held alone (C2, control clarity; Jordan's pick 2026-12-21: the screen names the keys, no sticker, L10): the panel's two key blocks as they sit,
 // each key with what is printed on it, what it is now (its page, or app/KeyMap.h nameOf) and, in amber, what SHIFT + it does on this page (KeyMap.h's SHIFT
 // rows). The order inside a block is the board's (docs/UI_CONCEPT.md section 1: a trio, a 3x3, a trio, then the block's odd key, at the outer corner).
@@ -220,7 +236,7 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
     static_assert(sizeof(kLeft) == sizeof(kRight), "two blocks of the same shape");
     constexpr int kCols = 3, kCellW = 124, kCellH = 56, kPitchX = 132, kPitchY = 62, kTop = 64;
     const Place pl = ui.place();
-    const Where here = pl == Place::Home ? Where::Home : pl == Place::Step ? Where::Step : pl == Place::Info && ui.face() == 0 ? Where::Harmony : pl == Place::Mix ? Where::Mix : pl == Place::Deck && ui.face() == Ui::kDeckSong ? Where::Deck : pl == Place::Deck ? Where::Table : Where::Any;
+    const Where here = whereOf(pl, ui.face());
     cv.fill(0, kTop - 4, kWidth, kPillY - kTop, kScreenBg, 235);
     const Key* const blocks[] = {kLeft, kRight};
     const int x0s[] = {48, kWidth - 48 - (kCols - 1) * kPitchX - kCellW};
