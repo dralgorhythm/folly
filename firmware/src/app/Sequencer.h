@@ -180,7 +180,7 @@ class Sequencer {
     const LaneHead& head(int li) const { return ground().lanes[li]; }
     const StepCore& core(int li, int i) const { return stepAt(ground(), li, i); }
     int laneLen(int li) const { return head(li).len; }
-    bool laneMuted(int li) const { return pj_.sounds[li].mute != 0; }
+    bool laneMuted(int li) const { return !laneHeard(tp_.solo, li, pj_.sounds[li].mute != 0); }   // (or left out by a solo)
     uint8_t laneSound(int li) const { return (uint8_t)li; }   // what NoteStart::part and the sink's calls name
     bool laneSampler(int li) const { return pj_.sounds[li].engine == core::unit::Sampler; }
     __attribute__((always_inline)) int laneRoot(int li) const { return head(li).root; }   // (inline: -Os outlines it once it has enough callers, and the step block pays a call per lane)

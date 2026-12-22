@@ -93,6 +93,9 @@ struct Transport {
     volatile uint8_t drops = 0;   // counted by the main loop when a song goes (app/Performers.h): the changes that waited for a bar line go with it
     volatile uint8_t muteFlips[kLanes] = {};
     volatile uint8_t muteLanded[kLanes] = {};
+    // Solo: a bit per lane that is heard, 0: no solo, each lane's own mute decides (laneHeard). The main loop writes it (Ui::soloLane); it is
+    // how the player listens, not part of the song: no save, UNDO or export has it.
+    volatile uint16_t solo = 0;
     TapRing<LiveHit> live;     // lane keys played on HOME (L9): main loop to sequencer
     TapRing<RecHit> recorded;  // the ones REC was on for, placed in the Ground: sequencer to main loop
     volatile uint8_t fillLanded = 0;   // the FILL key as the sequencer has it (app/Energy.h FillHold), from LandKind::Fill. The sequencer's
@@ -107,6 +110,9 @@ struct Transport {
     // Counted a lane when the song row sets its mute: nobody's gesture, so UNDO takes it as it is and never brings it back.
     volatile uint8_t rowMuted[cap::kLanes] = {};
 };
+
+// Whether lane `lane`, muted or not, is heard: a solo decides for every lane while there is one.
+inline bool laneHeard(uint32_t solo, int lane, bool muted) { return solo ? (solo >> lane & 1) != 0 : !muted; }
 
 // A mute flip (or an odd number of them) on lane `lane` is posted and has not landed: the lane will change at its step line.
 inline bool mutePending(const Transport& tp, int lane) { return ((uint8_t)(tp.muteFlips[lane] - tp.muteLanded[lane]) & 1) != 0; }

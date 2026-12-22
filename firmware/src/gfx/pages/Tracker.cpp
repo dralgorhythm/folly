@@ -95,7 +95,7 @@ void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     // the lanes' heads: as on PLAY, number, part, root or sample
     for (int li = 0; li < kLanes; ++li) {
         const LaneHead& ln = pat.lanes[li];
-        const bool mute = pj.sounds[li].mute;
+        const bool mute = !ui.laneHeard(li);
         const uint32_t lc = kPartHex[li];
         const bool sel = li == ui.sel();
         const int x = kTrackX + li * kTrackColW;
@@ -132,7 +132,7 @@ void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
             const bool rep = row >= ln.len, smp = samplerOf(pj, li);
             const StepView st = stepView(pat, li, i, tp.fill, smp);
             const bool on = st.on;
-            const int a = rep ? 100 : pj.sounds[li].mute ? kOpacity60 : 255;
+            const int a = rep ? 100 : !ui.laneHeard(li) ? kOpacity60 : 255;
             if (!on) {
                 cv.text(F::kMono400_16, x + 6, y + ty, "---  --", kOffText, Align::Left, 0, 0, rep ? 150 : 255);
                 continue;
