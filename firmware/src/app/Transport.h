@@ -30,6 +30,16 @@ struct RecHit {
     uint16_t place;  // steps from the Ground's start (the lane's step is place % its length)
     int8_t notch = kLiveBase;   // the note key's notch: the step's note (kLiveBase: the step keeps its note)
 };
+// What became of a change the hand made with REC on while the song plays (core::kLandRec): `e` as the song row stores it, where it landed, and
+// what was there before it. One for every such change, in the order they landed; e.slot is kNotInSong when it is not one the song keeps (the song
+// had stopped or was waiting for a Ground of the hand's, a card that changed nothing, a kind a row cannot hold).
+struct TakeHit {
+    static constexpr uint8_t kNotInSong = 0xff;
+    RowEvent e;
+    uint8_t round;    // Transport::songRound when it landed
+    uint8_t wasSel;   // CardLand, CardLift: the lane the card before was played with
+    uint16_t was;     // MuteSet: the lane's mute; CardLand, CardLift: the card on that place of the table (kNoCard: none); the others: 0
+};
 // One producer, one consumer (the main loop and the audio interrupt, either way round). A full ring refuses: the tap is counted as
 // dropped, never half-posted.
 template <class T>
@@ -98,6 +108,8 @@ struct Transport {
     volatile uint16_t solo = 0;
     TapRing<LiveHit> live;     // lane keys played on HOME (L9): main loop to sequencer
     TapRing<RecHit> recorded;  // the ones REC was on for, placed in the Ground: sequencer to main loop
+    TapRing<TakeHit> taken;    // the changes REC was on for while the song played, placed in it: sequencer to main loop (app/Take.h)
+    volatile uint8_t songRound = 0;   // counted each time the song goes back to a slot it has passed, or starts
     volatile uint8_t fillLanded = 0;   // the FILL key as the sequencer has it (app/Energy.h FillHold), from LandKind::Fill. The sequencer's
     volatile uint8_t energy = 1;       // and the Energy level playing now (EnergyLevel), written by the sequencer at each step line
     TempLog temp;   // TEMP's edit log (app/Temp.h): the main loop writes it while held, the sequencer lands it

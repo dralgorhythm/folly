@@ -12,6 +12,7 @@ The device's messages say what happened; this page says how. Every page key open
 | triangle | press | anywhere | play, or stop |
 | triangle | REC held + | anywhere | keep recording on until REC again (and play) |
 | large ring | press | anywhere | record what the lane keys play into the steps, until REC or STOP (stopped: from PLAY on) |
+| large ring | press | DECK SONG | the song plays (on any page): what lands goes into it where it lands, mutes, FILL, cards and chords, until REC or STOP; the lane keys sound and are not written |
 | large ring | SHIFT + | anywhere | open the audio recorder |
 | large ring | hold | anywhere | record for as long as it is held |
 | + | press | anywhere | the lane before |
@@ -50,6 +51,7 @@ The device's messages say what happened; this page says how. Every page key open
 | small ring | hold | HOME | empty the Ground (the sounds stay) |
 | small ring | press | DECK TABLE | the picked card leaves the hand (down on the table, it lifts first) |
 | small ring | press | DECK SONG | take the picked slot out of the song |
+| small ring | SHIFT + | DECK SONG | take the picked slot's changes out, and keep the slot |
 | small ring | twice | PROJECTS | delete the song on the row from the card |
 | P | press | anywhere | paste onto the lane |
 | P | SHIFT + | anywhere | paste the whole Ground |
@@ -82,7 +84,7 @@ The device's messages say what happened; this page says how. Every page key open
 | double ring | hold | anywhere | the song: + lane keys 1-10 write Grounds 1-10 into the picked slot and move on (stopped) |
 | L | press | anywhere | HOME |
 | I | press | anywhere | opens INFO (HARMONY, SETUP); again: HOME |
-| I | hold | anywhere | HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the slot at the cursor |
+| I | hold | anywhere | HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot, or into the song while it plays), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the slot at the cursor |
 | S (right) | press | anywhere | undo: every press and every turn, the last first |
 | S (right) | SHIFT + | anywhere | redo what undo took back |
 | nine dots | hold | anywhere | the other half of a key (SHIFT + it) |

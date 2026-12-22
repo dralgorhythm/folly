@@ -369,7 +369,7 @@ static void testTake() {
     const auto ok = [](bool good, const std::string& what) { ::ok(good, what.c_str()); };
     using core::Landing; using core::LandKind; using core::LandGrid;
     const auto hit = [](int slot, int step, Landing l, int was = 0, int wasSel = 0) {
-        return app::TakeHit{app::RowEvent{(uint8_t)slot, 0, (uint16_t)step, l}, (uint8_t)wasSel, (uint16_t)was};
+        return app::TakeHit{app::RowEvent{(uint8_t)slot, 0, (uint16_t)step, l}, 0, (uint8_t)wasSel, (uint16_t)was};
     };
     const auto muteOf = [](int lane, int on) { return Landing{LandKind::MuteSet, LandGrid::Bar, (uint8_t)lane, 0, (uint16_t)on}; };
     const auto fillOf = [](int hold) { return Landing{LandKind::Fill, LandGrid::Step, (uint8_t)hold, 0, 0}; };
@@ -552,7 +552,7 @@ static void testRow() {
     sanitize(a, registryParams);
     ok(a.row[0].ground == 0 && a.row[0].times == 1 && a.row[1].times == 16 && a.row[5].ground == 0 && a.rowLoop == 1, "slots clamp; a slot past the row is zeroed");
     ok(a.nRowEvents == 3 && a.rowEvents[0].what.kind == LandKind::MuteSet && (int)a.rowEvents[1].what.kind == 200 && a.rowEvents[1].what.v == 77 &&
-       a.rowEvents[2].slot == 1 && a.rowEvents[2].what.grid == LandGrid::Step && a.rowEvents[2].pad == 0 && a.rowEvents[2].what.pad == 0,
+       a.rowEvents[2].slot == 1 && a.rowEvents[2].what.grid == LandGrid::Step && a.rowEvents[2].pad == 0 && a.rowEvents[2].what.flags == 0,
        "changes: out-of-row and unstorable go, order comes back, a later build's kind is kept as it is");
     memcpy(&b, &a, sizeof a);
     sanitize(a, registryParams);

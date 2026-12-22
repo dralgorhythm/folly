@@ -34,10 +34,11 @@ struct Landing {
     LandKind kind;
     LandGrid grid;
     uint8_t a;
-    uint8_t pad;   // count-ok: padding byte, not a count
+    uint8_t flags;   // kLandRec. Never stored: the song row keeps 0 here (app/Row.h rowStored)
     uint16_t v;
 };
 static_assert(sizeof(Landing) == 6, "a landing is 6 bytes");
+constexpr uint8_t kLandRec = 1;   // posted with REC on while the song plays: the sequencer says where it landed (Transport::taken), for the take
 
 constexpr int gridSteps(LandGrid g) { return g == LandGrid::Bar ? cap::kStepsPerBar : g == LandGrid::Beat ? cap::kStepsPerBeat : 1; }
 // Whether the step at `place` (steps from the Ground's start) is on grid g.

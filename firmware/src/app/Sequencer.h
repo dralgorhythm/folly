@@ -368,7 +368,9 @@ class Sequencer {
     int rowAfter() const;                         // the Ground after this pass: itself, another, or kRowEnds
     static constexpr int kRowEnds = -1;
     bool wrapsSame() const { return tp_.nextPat < 0 && (!rowOn_ || rowAfter() == tp_.pat); }   // the Ground playing plays on past its wrap
-    void landOne(core::Tick t, const core::Landing& l);   // one change lands (the hand's from the queue, the row's from its slot)
+    bool landOne(core::Tick t, const core::Landing& l, bool hand);   // one change lands (the hand's from the queue, the row's from its slot). False: nothing came of it
+    void take(core::Tick t, const core::Landing& l);   // the same for one the hand made with REC on over the song: and where it landed (Transport::taken)
+    uint16_t took_ = 0;                                // a bit per landSubject (app/Take.h) the take set on this line: the row leaves those to the hand
     uint32_t gen_ = 0;            // Transport::playGen when this run started
     uint32_t fxToken_ = 0;
     LockShelf<kLanes * 2> fxShelf_;   // the effects lock sets queued (Ev::fx 1 names one by NoteStart::ahead): a step's and the next's per lane

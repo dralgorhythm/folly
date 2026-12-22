@@ -86,25 +86,29 @@ class Performers final : public TempOverlay {
 
     // A card lands and lifts on its step line, like any change; a ramp steps and a spent LIFE lifts at each step line, before that line's
     // landings, so a card's steps count from the line after it landed and a lift plays from the line it falls on. `hits`: each lane's in the last bar.
-    DBOY_COLD void cardLand(core::Tick t, const core::Landing& l, const uint16_t* hits) {
+    // `hand`: the player played it, so it is a gesture of its own; one the song lands follows from what came before, as a spent LIFE does (app/Undo.h).
+    // False: nothing changed.
+    DBOY_COLD bool cardLand(core::Tick t, const core::Landing& l, const uint16_t* hits, bool hand) {
         CardTable& c = tp_.cards;
         if (l.kind == core::LandKind::CardLand) {
             const CardDef* d = cardById(l.v);
-            if (!d) return;
+            if (!d) return false;
             if (c.land(pj_, l.v, ctx(l.a, hits))) {
-                tp_.landed = tp_.landed + 1;
+                if (hand) tp_.landed = tp_.landed + 1;
                 probe(core::ProbeKind::CardLand, t, (int)d->slot, l.v >> 8, l.v & 0xff);
-            } else {   // nothing for it to change here: the table is as it was, and the panel says so (the card stays in the hand)
-                tp_.cardRefused = l.v;
-                tp_.cardRefusals = tp_.cardRefusals + 1;
+                return true;
             }
-            return;
+            // nothing for it to change here: the table is as it was, and the panel says so (the card stays in the hand)
+            tp_.cardRefused = l.v;
+            tp_.cardRefusals = tp_.cardRefusals + 1;
+            return false;
         }
-        if (l.a >= kTableSlots) return;
+        if (l.a >= kTableSlots) return false;
         const uint16_t id = c.idAt((CardSlot)l.a);
-        if (!c.lift(pj_, (CardSlot)l.a, ctx(c.slot((CardSlot)l.a).coveredSel, hits))) return;
-        tp_.landed = tp_.landed + 1;
+        if (!c.lift(pj_, (CardSlot)l.a, ctx(c.slot((CardSlot)l.a).coveredSel, hits))) return false;
+        if (hand) tp_.landed = tp_.landed + 1;
         probe(core::ProbeKind::CardLift, t, l.a, id >> 8, id & 0xff);
+        return true;
     }
     __attribute__((noinline)) void cardsMove(core::Tick t, uint32_t place, const uint16_t* hits) {
         CardTable& c = tp_.cards;
