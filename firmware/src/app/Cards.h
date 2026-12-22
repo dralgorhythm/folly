@@ -154,6 +154,11 @@ struct CardOnTable {
     CardMove moves[cap::kCardMoves];
 };
 
+// Byte `off` of the project belongs to lane `lane`'s sound: the sound itself, or its amp.
+constexpr bool ofLaneSound(size_t off, int lane) {
+    const size_t s = offsetof(Project, sounds) + (size_t)lane * sizeof(Sound), a = offsetof(Project, fx) + offsetof(FxSettings, amp) + (size_t)lane * sizeof(FxSettings::amp[0]);
+    return (off >= s && off < s + sizeof(Sound)) || (off >= a && off < a + sizeof(FxSettings::amp[0]));
+}
 inline int clampTo(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 inline int valueAt(const void* at, int wide) { return wide == 2 ? *(const int16_t*)at : *(const uint8_t*)at; }
 inline int addTo(void* at, int wide, int d, int lo, int hi) {   // adds `d` to a value of 1 or 2 bytes, clamped; what was really added

@@ -117,6 +117,20 @@ run), the demo, the voice stress, the six dearest presets, the views that move m
 `view` line each, still and with a knob turning), and last two hours with a `long` line every 10 minutes. Runs that play the person's own
 song write a `start` line at each start: power-on or not, the crash, and the song that came back (tempo, CRC, levels).
 
+**K9** (run sheet `/mnt/project-files/board/k9-run-sheet.md`), the release candidate's card: one run by hand, then by itself every load, late block and frame
+time, and last the demo for two hours (`show` lines, limits above). Build it with `DBOY_BOARD_SESSION`, `DBOY_SEQ_CYCLES`, `DBOY_CODEC_SETTLE`, `DBOY_KEY_LEVEL`,
+`DBOY_LCD_SOFT_EDGES`, `DBOY_LCD_ID`, `DBOY_DIM` and `DBOY_SDRAM_TEST` (a session tests the memory once, on the way into its `memory` run). With the two drills
+as well it does K8's fault runs too. `board/SessionParts.h` plays the songs, the chords and the moves (a card on the full mix, kits, presets, a Round, knobs
+recorded): a `part` line each, written as the part ends, with its own load, late blocks, longest gap, voices, governor and frame times.
+
+| `part`, `view` and run | Pass |
+|---|---|
+| every run's block, every `part` and `view` line | `late_blocks` 0 and `overruns` 0, but for `5 LANES, PLAY FIVE TIMES`, `KITS` and `SONGS LOADED AND UNDONE`: read `block_gap_us_max` there (726 is a block) |
+| songs, demo full | `load_max` 80% or less, `governor=0` |
+| full mix, voices, presets, chords on six lanes, `CARDS` | `load_max` under 100% |
+| views | `frame_us_max` under 33,000 (30 pictures a second) |
+| memory | `burst=2 pipe=2` and `burst=1 pipe=2`: `errors=0`, `refresh_error=0` |
+
 ### Staged changes (A/B builds)
 
 Every pull request builds the firmware once with all the options that are OFF turned ON together (`tools/staged_build.sh`), so declare a staged option as one `option(DBOY_... OFF)` line in `firmware/CMakeLists.txt`.
@@ -137,8 +151,8 @@ to ON and moves its row from **Open board checks** to the log; the next change t
 | `DBOY_CRASH_GUARD` | K8 run 4, and no new line in `CRASH.TXT` from runs 5 to 12 |
 | `DBOY_I2C_RECOVERY`, `DBOY_I2S_RECOVERY` | K8 run 3, and every `recovery` count 0 in run 12 |
 | `DBOY_KEEP_PLAYING` | K8 runs 1, 2 and 12: `play_keep_pass_ms_max` < 30 |
-| `DBOY_SDRAM_BL1` | the card after K8: `DBOY_SDRAM_TEST` first, then its own A/B |
-| `DBOY_CODEC_SETTLE`, `DBOY_KEY_LEVEL`, `DBOY_LCD_SOFT_EDGES`, `DBOY_DIM` | the card after K8, by hand; one build can carry all four |
+| `DBOY_SDRAM_BL1` | K9's `memory` run first, then its own A/B |
+| `DBOY_CODEC_SETTLE`, `DBOY_KEY_LEVEL`, `DBOY_LCD_SOFT_EDGES`, `DBOY_DIM` | K9, run 1, by hand; one build carries all four |
 | `DBOY_CPU_520` (ON; OFF is 550 MHz) | an A/B once the debug probe can recover a board that does not start |
 
 The rest are tools, not choices: `DBOY_BOARD_SESSION`, `DBOY_SEQ_CYCLES`, `DBOY_SDRAM_TEST`, `DBOY_LCD_ID` and the two drills.

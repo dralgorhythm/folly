@@ -622,6 +622,7 @@ add_test(NAME memory_march COMMAND memory_march_test)
 
 # A board session: which run a start goes on with, and the view tour (firmware/src/board/SessionViews.h) walked on the host panel
 add_executable(session_views_test board/test_session_views.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/board/SessionViews.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/board/SessionParts.cpp
                $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(session_views_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(session_views_test)

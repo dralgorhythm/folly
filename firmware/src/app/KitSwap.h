@@ -52,6 +52,12 @@ DBOY_COLD inline uint16_t landKit(Project& pj, Transport& tp, const Kit& k) {
     return lanes;
 }
 
+// The hand gives lane `lane` another sound, a preset or an instrument: what TEMP and the song would bring home there was the old one's. The caller holds the audio.
+DBOY_COLD inline void laneSoundGoes(Transport& tp, int lane) {
+    tempVoid(tp.temp, nullptr, lane);
+    knobsVoidLane(tp.knobs, lane);
+}
+
 // The kit part of the project: what a song's kit replaces, and what waits at home.
 DBOY_COLD inline void putKitPart(Project& pj, const Kit& k) {
     for (int l = 0; l < cap::kLanes; ++l) putKitSound(pj.sounds[l], k.sounds[l]);

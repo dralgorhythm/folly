@@ -1,0 +1,39 @@
+#pragma once
+#include <stdint.h>
+
+#include "app/Ui.h"
+
+// What a board session plays to load the audio (board/Session.h LoadSongs, LoadChords, LoadMoves): one part after another, each with a line of its own in
+// NEMDIAG.TXT. Like the view tour (board/SessionViews.h) it works the panel, so a host test walks it (tests/board/test_session_views.cpp).
+namespace board {
+
+class PartTour {
+   public:
+    // Songs: the demo and the dearest Starters with every lane on, FILL held for the second half. Chords: long tails on one lane, then two, up to six.
+    // Moves: what a player does in the middle of a song that costs the most, first on the full mix, then on the demo.
+    enum Kind : uint8_t { Songs, Chords, Moves };
+    explicit PartTour(Kind k) : kind_(k) {}
+    static int count(Kind k);
+
+    // Once a pass of the main loop. True when a part has just ended: name() says which one, until the next pass.
+    bool step(app::Ui& ui, app::Project& pj, app::Transport& tp, uint32_t now);
+    bool started() const { return started_; }   // this pass opened a part: what is measured starts here
+    const char* name() const;
+    bool done() const { return at_ >= count(kind_); }
+
+   private:
+    Kind kind_;
+    int at_ = -1;
+    bool ended_ = true, started_ = false;
+    uint32_t from_ = 0;
+    int steps_ = 0;
+};
+
+// The cards of Moves' CARDS, by id: the one that closes every filter, and the two that replay every lane
+inline constexpr uint16_t kDearCard[] = {19, 53, 54};
+inline constexpr int kDearCards = sizeof(kDearCard) / sizeof(kDearCard[0]);
+
+// The chords' scene: six PRISM lanes, a four-note chord on every beat, four voices each and RELEASE near its top; the first lane on, the rest muted.
+void makeChordsScene(app::Project& pj);
+
+}  // namespace board
