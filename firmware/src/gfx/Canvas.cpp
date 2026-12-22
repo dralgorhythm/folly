@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "gfx/FontBits.h"
+
 namespace gfx {
 
 static inline int imin(int a, int b) { return a < b ? a : b; }
@@ -34,6 +36,7 @@ static inline int roundCover(int px, int py, int w, int h, int r) {
 }
 
 Canvas::Canvas(uint8_t* arena, size_t size) {
+    unpackFonts();
     const uintptr_t a = (uintptr_t)arena, aligned = (a + 7) & ~(uintptr_t)7;
     arena_ = reinterpret_cast<uint8_t*>(aligned);
     cap_ = size > aligned - a ? size - (aligned - a) : 0;
@@ -310,7 +313,7 @@ void Canvas::rasterText(const Cmd& c, uint16_t* strip, int base, int y0, int y1,
         const int gx = floorDiv16(pen16 + 8) + g->dx, gy = c.y + g->top;
         pen16 += g->adv16 + c.a1;
         if (!g->w || gy >= y1 || gy + g->h <= y0 || gx >= cx1 || gx + g->w <= cx0) continue;
-        const uint8_t* bits = f.bits + g->off;
+        const uint8_t* bits = fontBits + f.at + g->off;
         const int ra = imax(y0, gy), rb = imin(y1, gy + g->h);
         const int xa = imax(cx0, gx), xb = imin(cx1, gx + g->w);
         for (int y = ra; y < rb; ++y) {
