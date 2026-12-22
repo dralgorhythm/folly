@@ -20,6 +20,7 @@
 #include "board/DebugHook.h"
 #include "board/Device.h"
 #include "board/Diag.h"
+#include "board/Dimmer.h"
 #include "board/Input.h"
 #include "board/Leds.h"
 #include "board/Recovery.h"
@@ -254,6 +255,9 @@ int main() {
     board::soakInit();
 #endif
     const bool cardOk = board::card.mount();
+#if DBOY_DIM
+    if (cardOk) board::dimmer.load();
+#endif
     // the start-up picture's scenery is on the card: from here the plain mark becomes the whole picture (gfx/Splash.h)
     static gfx::Backdrop splashScenery;
     if (cardOk && board::card.loadSplash(splashScenery)) gfx::setSplashScenery(&splashScenery);
@@ -419,6 +423,9 @@ int main() {
             if (midi::ControlMap::map(e, c)) ui->midiControl(c);
         }
         ui->tick();
+#if DBOY_DIM
+        board::dimmer.keep(now, transport.playing || rendering);
+#endif
         if (gHot.stale(*project)) gHot.fill(*project, gAlts);   // a load, a kit swap or a preset changed what the lanes can scroll to (reads the card)
         instrument.setLivePart(ui->part());   // a MIDI channel no lane uses plays the part on screen
         instrument.prebuild();   // the next step's locked patches, out of the audio interrupt (P11 #235)
