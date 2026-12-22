@@ -268,7 +268,7 @@ void drawSource(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         playing = (ln.rotate + k) % ph->len;
     }
     const SourceMode& sm = ui.source();
-    const PhraseBank& bank = ui.phrases();
+    const PhraseShelf bank(ui.phrases(), pj);
     const int prev = sm.bankNeighbour(-1, ph->kind), next = sm.bankNeighbour(+1, ph->kind);
     if (prev >= 0) {
         drawRoll(cv, bank.at(prev), kX, kMainTop + 22, kW, kSideH, kDim, -1, melodic);

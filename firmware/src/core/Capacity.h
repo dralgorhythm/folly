@@ -44,6 +44,7 @@ constexpr int kCardFx         = 3;     // effects on one card (app/Cards.h): the
 constexpr int kCardMoves      = 24;    // values one card on the table has moved (a lane or a world slot each): two effects on all ten lanes, and room
 constexpr int kPhraseSteps    = 64;    // the longest phrase (design section 15): a lane's worth of steps, kMaxSteps
 constexpr int kProjectPhrases = 16;    // phrases a project holds (app/Model.h Project::phrases, F01): what its lanes play, embedded so it plays without the card (528 B each)
+constexpr int kOwnPhrases     = 8;     // of those, the most made from the player's own steps (they stay while no lane plays them, so half the table is left to scroll with)
 constexpr int kPhraseBank     = 128;   // phrases held in SDRAM to scroll through (app/PhraseBank.h): factory, packs and the card's (66 KB)
 constexpr int kPhraseFileBytes = 16384; // the largest .mid file the card's /PHRASES gives a phrase from (read whole, at start-up only)
 constexpr int kKitBank        = 16;    // kits held in RAM (app/Kit.h, C07): read from the card at start-up, 2,468 B each (39 KB)
