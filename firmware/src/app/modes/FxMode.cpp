@@ -132,9 +132,9 @@ bool FxMode::describe(const Bind& bd, int i, Cell& c) const {
     c.bar = d.list ? (d.nList > 1 ? (float)v / (float)(d.nList - 1) : 0.0f) : v / 127.0f;
     if (view == FX_AMP) c.col = kPartHex[fp];
     c.lock = locked;
-    if (lk && lkey < 0) {   // setup (the slots, MODEL, CAB) and REVERB SIZE do not lock
+    if (lk && lkey < 0) {   // setup (the slots, MODEL, CAB) does not lock
         c.dis = true;
-        c.why = view == FX_REVERB && idx == 0 ? Toast::SizeNotLockable : Toast::SetupNotLockable;
+        c.why = Toast::SetupNotLockable;
     }
     if (lk && view == FX_AMP && fxValues(pj.fx, view, fp)[0] == 0) { c.dis = true; c.why = Toast::AmpIsOff; }   // an amp that is off has nothing to lock
     // the delay's TIME only counts when MODE is FREE: otherwise the tempo sets it (turning it says why nothing happens)

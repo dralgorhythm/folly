@@ -184,17 +184,30 @@ inline constexpr KitSoundDef kKitSounds[] = {
     {core::unit::String, "BASS", Role::Bass, 1, 558, 4},   // HALL OF ECHOES
     {core::unit::Prism, "SAW BASS", Role::Lead, 1, 562, 18},   // HALL OF ECHOES
 };
+inline constexpr KitFx kKitFx[] = {
+    {FX_DELAY, 8, 2}, {FX_DELAY, 9, 70}, {FX_DELAY, 0, 2}, {FX_DELAY, 2, 47}, {FX_DELAY, 3, 64}, {FX_REVERB, 8, 3}, {FX_REVERB, 9, 57}, {FX_REVERB, 1, 68}, {FX_REVERB, 2, 57},   // PORCH LIGHT
+    {FX_DELAY, 8, 1}, {FX_DELAY, 0, 2}, {FX_DELAY, 2, 47}, {FX_DELAY, 6, 88}, {FX_DELAY, 9, 127}, {FX_REVERB, 1, 60}, {FX_REVERB, 6, 94}, {FX_COMP, 9, 67},   // FAULT LINE
+    {FX_DELAY, 9, 102}, {FX_DELAY, 0, 1}, {FX_DELAY, 2, 60}, {FX_DELAY, 3, 64}, {FX_REVERB, 8, 4}, {FX_REVERB, 9, 32}, {FX_REVERB, 1, 105}, {FX_REVERB, 2, 57}, {FX_REVERB, 3, 25}, {FX_REVERB, 6, 86},   // BELL TOWER
+    {FX_DELAY, 8, 3}, {FX_DELAY, 9, 70}, {FX_DELAY, 0, 4}, {FX_DELAY, 2, 60}, {FX_REVERB, 8, 2}, {FX_REVERB, 1, 43}, {FX_REVERB, 9, 64},   // HOURGLASS
+    {FX_DELAY, 8, 2}, {FX_DELAY, 0, 6}, {FX_DELAY, 2, 33}, {FX_DELAY, 3, 72}, {FX_DELAY, 9, 51}, {FX_REVERB, 8, 2}, {FX_REVERB, 1, 50}, {FX_REVERB, 2, 69}, {FX_REVERB, 9, 64},   // WARP AND WEFT
+    {FX_DELAY, 8, 4}, {FX_DELAY, 9, 89}, {FX_DELAY, 0, 1}, {FX_DELAY, 2, 47}, {FX_DELAY, 3, 78}, {FX_REVERB, 1, 100}, {FX_REVERB, 2, 64}, {FX_REVERB, 3, 29}, {FX_REVERB, 5, 57},   // NIGHT MAP
+    {FX_DELAY, 8, 5}, {FX_DELAY, 9, 127}, {FX_DELAY, 0, 4}, {FX_DELAY, 2, 47}, {FX_REVERB, 8, 2}, {FX_REVERB, 9, 83}, {FX_REVERB, 1, 47}, {FX_REVERB, 2, 101},   // RAFFLE
+    {FX_DELAY, 8, 3}, {FX_DELAY, 9, 44}, {FX_DELAY, 0, 2}, {FX_DELAY, 2, 60}, {FX_REVERB, 1, 56}, {FX_REVERB, 2, 114}, {FX_REVERB, 6, 94}, {FX_COMP, 9, 64},   // RUSH HOUR
+    {FX_DELAY, 8, 2}, {FX_DELAY, 9, 83}, {FX_DELAY, 0, 2}, {FX_DELAY, 2, 83}, {FX_DELAY, 3, 51}, {FX_DELAY, 6, 82}, {FX_REVERB, 8, 3}, {FX_REVERB, 9, 76}, {FX_REVERB, 1, 77},   // SLOW BURN
+    {FX_DELAY, 8, 1}, {FX_DELAY, 0, 4}, {FX_DELAY, 2, 53}, {FX_DELAY, 9, 127}, {FX_REVERB, 8, 4}, {FX_REVERB, 9, 57}, {FX_REVERB, 1, 93},   // TWO WEATHERS
+    {FX_DELAY, 8, 2}, {FX_DELAY, 0, 1}, {FX_DELAY, 2, 40}, {FX_DELAY, 3, 64}, {FX_DELAY, 9, 51}, {FX_REVERB, 0, 114}, {FX_REVERB, 1, 91}, {FX_REVERB, 3, 38}, {FX_REVERB, 2, 69},   // HALL OF ECHOES
+};
 inline constexpr FactoryKitDef kFactoryKits[] = {
-    {1, "PORCH LIGHT", 0, 9},   // Dust + Haunt
-    {2, "FAULT LINE", 9, 8},   // Glitch + Haunt
-    {3, "BELL TOWER", 17, 7},   // Haunt + Dust
-    {4, "HOURGLASS", 24, 9},   // Dust + Glitch
-    {5, "WARP AND WEFT", 33, 8},   // Dust + Haunt
-    {6, "NIGHT MAP", 41, 8},   // Haunt + Dust
-    {7, "RAFFLE", 49, 8},   // Dust + Glitch
-    {8, "RUSH HOUR", 57, 6},   // Glitch + Haunt
-    {9, "BARE BONES", 63, 3},   // none
-    {10, "SLOW BURN", 66, 8},   // Dust + Haunt
-    {11, "TWO WEATHERS", 74, 8},   // Glitch + Haunt
-    {12, "HALL OF ECHOES", 82, 8},   // Dust + Haunt
+    {1, "PORCH LIGHT", 0, 0, 9, 9},   // Dust + Haunt
+    {2, "FAULT LINE", 9, 9, 8, 8},   // Glitch + Haunt
+    {3, "BELL TOWER", 17, 17, 7, 10},   // Haunt + Dust
+    {4, "HOURGLASS", 24, 27, 9, 7},   // Dust + Glitch
+    {5, "WARP AND WEFT", 33, 34, 8, 9},   // Dust + Haunt
+    {6, "NIGHT MAP", 41, 43, 8, 9},   // Haunt + Dust
+    {7, "RAFFLE", 49, 52, 8, 8},   // Dust + Glitch
+    {8, "RUSH HOUR", 57, 60, 6, 8},   // Glitch + Haunt
+    {9, "BARE BONES", 63, 68, 3, 0},   // none
+    {10, "SLOW BURN", 66, 68, 8, 9},   // Dust + Haunt
+    {11, "TWO WEATHERS", 74, 77, 8, 7},   // Glitch + Haunt
+    {12, "HALL OF ECHOES", 82, 84, 8, 9},   // Dust + Haunt
 };

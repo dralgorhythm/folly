@@ -14,11 +14,11 @@ int HarmonyMode::slot() const {
     return slot_ < len ? slot_ : len - 1;
 }
 
-void HarmonyMode::writeSlot(int degree) {
+void HarmonyMode::writeSlot(int degree, bool borrow) {
     Progression& pg = p_.pattern().prog;
     const int len = clampi(pg.length, 1, cap::kChordSlots), s = slot();
     pg.slots[s].degree = (uint8_t)clampi(degree, lim::kChordDegree.lo, lim::kChordDegree.hi);
-    pg.slots[s].flags &= (uint8_t)~kSlotBorrow;
+    pg.slots[s].flags = (uint8_t)(borrow ? pg.slots[s].flags | kSlotBorrow : pg.slots[s].flags & ~kSlotBorrow);
     slot_ = (uint8_t)((s + 1) % len);
     p_.dirty();
 }

@@ -11,6 +11,7 @@
 #include "app/Kit.h"
 #include "app/PhraseBank.h"
 #include "app/Landings.h"
+#include "app/Mint.h"
 #include "app/Row.h"
 #include "app/Take.h"
 #include "fx/FxModels.h"
@@ -120,8 +121,8 @@ static void testFxLocks() {
     const int drive = lockKeyOf(core::ParamId{core::unit::FxAmp, 1}, a.sounds[1].engine);
     ok(depth >= kLockFx && thresh >= kLockFx && drive >= kLockFx, "DUCK DEPTH, COMP THRESH and AMP DRIVE have effect lock keys on any lane");
     ok(lockKeyOf(core::ParamId{core::unit::FxDelay, (uint8_t)app::kFxModel}, a.sounds[1].engine) < 0 &&
-       lockKeyOf(core::ParamId{core::unit::FxReverb, 0}, a.sounds[1].engine) < 0 && lockKeyOf(core::ParamId{core::unit::FxSend, 0}, a.sounds[1].engine) < 0,
-       "MODEL (setup), REVERB SIZE and the retired FxSend DELAY have none");
+       lockKeyOf(core::ParamId{core::unit::FxReverb, 0}, a.sounds[1].engine) >= kLockFx && lockKeyOf(core::ParamId{core::unit::FxSend, 0}, a.sounds[1].engine) < 0,
+       "MODEL (setup) and the retired FxSend DELAY have none; REVERB SIZE has one");
     setLock(g, stepPos(1, 2), (uint8_t)depth, 40);
     setLock(g, stepPos(1, 2), (uint8_t)thresh, 77);
     setLock(g, stepPos(1, 2), (uint8_t)drive, 91);
@@ -741,9 +742,99 @@ static void testRegistryFits() {
     ok(engines::colour::kParams <= cap::kColourParams, "COLOUR's parameters fit a sound");
 }
 
+// The project's own cards (app/Mint.h, section DECK): a project with none writes no section; a card minted from what TEMP holds comes back
+// from a save and a load equal, with the hand that holds it; a load drops a move this build cannot make and a hand's id for a card that is gone.
+static void testDeck() {
+    using app::CardDo; using app::CardTarget; using app::MintedCard; using app::kMintBase;
+    makeTypical(a);
+    ok(findSection(save(a), kTagDeck) < 0, "a project with no card of its own writes no DECK");
+    const size_t plain = save(a).size();
+    app::TempLog log{};
+    auto hold = [&](void* at, int wide, int to) {
+        app::TempEdit& e = log.e[log.n];
+        e = app::TempEdit{(uint32_t)((uint8_t*)at - (uint8_t*)&a), 0, (uint8_t)wide, 0};
+        e.home = (int16_t)app::tempGet(a, e);
+        app::tempPut(a, e, to);
+        log.n = (uint8_t)(log.n + 1);
+    };
+    Ground& g = a.grounds[0];
+    for (int l = 0; l < cap::kLanes; ++l) g.lanes[l].root = (uint8_t)(40 + l);   // lane 0 the lowest, lane 9 the highest
+    g.worlds[0].type = core::unit::Fireflies;
+    log.held = 1;
+    hold(&a.sounds[0].colour[engines::colour::FILTER], 2, a.sounds[0].colour[engines::colour::FILTER] - 300);
+    hold(&a.sounds[0].params[0], 2, a.sounds[0].params[0] + 5);   // an engine's own knob: no card makes it
+    hold(&a.sounds[4].colour[engines::colour::DRIVE], 2, a.sounds[4].colour[engines::colour::DRIVE] + 120);
+    hold(&g.lanes[9].root, 1, g.lanes[9].root + 7);
+    hold(&g.worlds[0].knobs[1], 1, g.worlds[0].knobs[1] + 20);
+    hold(&g.worlds[0].mischief, 1, g.worlds[0].mischief + 9);
+    hold(&g.rest, 1, g.rest + 1);
+    hold(&a.grounds[1].rest, 1, a.grounds[1].rest + 1);   // another Ground's: not this card's
+    const app::CardCtx ctx{0, 0, nullptr};
+    uint16_t id = 0;
+    ok(app::mintCard(a, log, ctx, id) == app::Minted::Made && id == kMintBase + 1 && a.mints == 1, "TEMP's hold mints card 1");
+    const MintedCard& m = a.minted[0];
+    ok(m.id == id && m.nFx == 6 && m.slot == (uint8_t)app::CardSlot::What && !strcmp(m.name, "LOWEST 01"), "six moves, a What card, named by its first move and its number");
+    ok(m.fx[0].what == (uint8_t)CardDo::Offset && m.fx[0].target == (uint8_t)CardTarget::Lowest && m.fx[0].index == engines::colour::FILTER && m.fx[0].by == -300,
+       "the lowest lane's FILTER, by how far TEMP had it from home");
+    ok(m.fx[1].target == (uint8_t)CardTarget::Lane && m.fx[1].arg == 4 && m.fx[1].by == 120, "a lane with no role is named itself");
+    ok(m.fx[2].what == (uint8_t)CardDo::Pitch && m.fx[2].target == (uint8_t)CardTarget::Highest && m.fx[2].by == 7, "the highest lane's root");
+    ok(m.fx[3].what == (uint8_t)CardDo::WorldKnob && m.fx[3].target == (uint8_t)CardTarget::WorldA && m.fx[3].index == 1 && m.fx[3].by == 20 &&
+       m.fx[4].index == app::kKnobMischief && m.fx[4].by == 9, "world A's knob and its MISCHIEF");
+    ok(m.fx[5].what == (uint8_t)CardDo::Rest && m.fx[5].by == 1, "the resting Energy");
+    app::CardDef own;
+    const app::CardDef* d = app::cardOf(a, id, own);
+    ok(d && d->id == id && d->nFx == 6 && d->fx(0).by == -300 && d->fx(1).target == CardTarget::Lane && !strcmp(d->name, "LOWEST 01") && !app::cardById(id),
+       "the project knows its card; the deck does not");
+    app::tempHome(a, log);
+    log = app::TempLog{};
+    uint16_t none = 7;
+    ok(app::mintCard(a, log, ctx, none) == app::Minted::Nothing && none == 7 && a.mints == 1 && !a.minted[1].id, "TEMP holds nothing: nothing is minted");
+    a.hand[3] = id;
+    memcpy(&b, &a, sizeof a);
+    sanitize(a, registryParams);
+    ok(!memcmp(&a, &b, sizeof a), "a minted card comes out of sanitize byte for byte");
+    std::vector<uint8_t> f = save(a);
+    ok(findSection(f, kTagDeck) >= 0 && f.size() - plain == 12 + 3 + 2 + 4 + 1 + 12 + 2 + 6 * 8, "DECK: 12 B of frame, 3 B of counts, 21 B a card and 8 B a move");
+    ok(app::rowSlotInsert(a, 0, 0) && app::rowEventAdd(a, 0, 4, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, id}), "the song row plays it at a step");
+    f = save(a);
+    memset(&b, 0x5a, sizeof b);
+    ok(load(f, b) && !memcmp(&a, &b, sizeof a) && save(b) == f, "mint, save, load: the same card, byte for byte");
+    ok(b.rowEvents[0].what.v == id && app::cardOf(b, b.rowEvents[0].what.v, own) && own.nFx == 6, "and the row's change still names it");
+
+    // a later build's move, a move past a table, a card twice, a hand holding a card that is gone
+    memcpy(&b, &a, sizeof a);
+    b.minted[0].fx[1].what = 200;
+    b.minted[0].fx[3].index = 99;
+    b.minted[1] = b.minted[0];
+    b.minted[2] = b.minted[0]; b.minted[2].id = (uint16_t)(kMintBase + 9); b.minted[2].nFx = 1; b.minted[2].fx[0].target = 77;
+    b.hand[4] = (uint16_t)(kMintBase + 9); b.hand[5] = (uint16_t)(kMintBase + 300); b.hand[6] = 999;
+    sanitize(b, registryParams);
+    ok(b.minted[0].nFx == 4 && b.minted[0].fx[1].what == (uint8_t)CardDo::Pitch && b.minted[0].fx[2].index == app::kKnobMischief && !b.minted[0].fx[4].by,
+       "a move this build cannot make is dropped, the rest close up");
+    ok(!b.minted[1].id && !b.minted[2].id && b.hand[3] == id && !b.hand[4] && !b.hand[5] && b.hand[6] == 999,
+       "an id is one card; a card left with no move is gone, and the hand lets go of it (a deck id this build lacks stays)");
+    // more than six held: the six that travelled furthest across their range, in TEMP's order
+    log = app::TempLog{};
+    log.held = 1;
+    for (int l = 0; l < 8; ++l) hold(&a.sounds[l].colour[engines::colour::DRIVE], 2, a.sounds[l].colour[engines::colour::DRIVE] + (l == 2 || l == 5 ? 10 : 100 + l));
+    app::MintFx six[cap::kMintFx];
+    ok(app::mintMoves(a, log, ctx, six) == 6 && six[0].by == 100 && six[1].by == 101 && six[2].by == 103 && six[3].by == 104 && six[4].by == 106 && six[5].by == 107,
+       "eight held: the two smallest are left out");
+    app::tempHome(a, log);
+    log = app::TempLog{};
+    for (int i = 1; i < cap::kMintedCards; ++i) { a.minted[i] = a.minted[0]; a.minted[i].id = (uint16_t)(kMintBase + 1 + i); }
+    a.mints = cap::kMintedCards;
+    log.held = 1;
+    hold(&g.rest, 1, g.rest + 1);
+    ok(app::mintCard(a, log, ctx, none) == app::Minted::Full && a.mints == cap::kMintedCards, "a full deck refuses, and uses no number");
+    f = save(a);
+    ok(load(f, b) && !memcmp(&a, &b, sizeof a), "a full deck round-trips");
+}
+
 int main() {
     testPhrases();
     testRow();
+    testDeck();
     testTake();
     testFactoryPhrases();
     testHarmony();

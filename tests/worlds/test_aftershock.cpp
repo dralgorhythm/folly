@@ -321,7 +321,7 @@ static void testRegistry() {
 }
 
 static void testFace() {
-    alignas(8) static uint8_t arena[16384];
+    alignas(8) static uint8_t arena[49152];
     static uint16_t strip[gfx::kWidth * 16];
     gfx::Canvas c(arena, sizeof arena);
     Slot s;
@@ -350,6 +350,22 @@ static void testFace() {
     }
     CHECK(lit > 0, "the face drew nothing");
     printf("  face: %zu B of commands per frame\n", c.used());
+    // the WORLD page's scene, of a real copy and a garbled one
+    for (int garble = 0; garble < 2; ++garble) {
+        uint8_t copy[cap::kWorldBytes];
+        memcpy(copy, s.state, sizeof copy);
+        if (garble) memset(copy, 0xFF, sizeof(aftershock::State));
+        FaceIn in{};
+        in.st = copy;
+        in.knobs = s.knobs;
+        in.channel = kNoChannel;
+        in.lane[0] = 0xC8602E;
+        c.begin(0);
+        aftershock::kDesc.face(in, c, WorldRect{0, 0, gfx::kWidth, gfx::kHeight});
+        CHECK(!c.overflowed(), "scene overflowed the arena");
+        for (int y0 = 0; y0 < gfx::kHeight; y0 += 16) c.raster(strip, y0, 16);
+        printf("  scene: %zu B of commands\n", c.used());
+    }
 }
 
 static uint64_t hashOf(const Hits& hs) {   // FNV-1a over every hit of a run

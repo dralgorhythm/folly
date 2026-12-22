@@ -10,6 +10,11 @@ static_assert(midi::ControlMap::kSlots == kCardSlots, "PC reaches every card slo
 
 void Ui::midiControl(const midi::Control& c) {
     if (exportSess_.running()) return;   // the whole instrument is busy (as for the keys)
+    if (c.what == midi::Ctl::ChordKey) {   // (chordKeys plays it, once the chord's keys are down)
+        chordKeys_.strike(c.index, clock_.nowMs());
+        if (infoDown_) infoUsed_ = true;
+        return;
+    }
     undo_.begin(clock_.nowMs(), Undo::kRunMidi + ((uint32_t)c.what + 1) * 256 + (uint32_t)c.index * 8192);
     switch (c.what) {
         case midi::Ctl::LoadSlot:
@@ -43,8 +48,17 @@ void Ui::midiControl(const midi::Control& c) {
             engine_.insertOn(c.index, c.value != 0);
             say(c.value ? Toast::InsertOn : Toast::InsertOff, c.index + 1);
             return;
-        case midi::Ctl::None: return;
+        case midi::Ctl::ChordKey: case midi::Ctl::None: return;
     }
+}
+
+void Ui::chordKeys(const NoteSet& down) {
+    const ChordKeys::Say s = chordKeys_.poll(down, clock_.nowMs(), tp_.playing != 0, tp_.gstep);
+    if (s == ChordKeys::Say::None || exportSess_.running()) return;
+    const FoundChord c = chordOf(chordKeys_.chord(), pj_.key, pj_.scale);
+    if (!c.ok() || c.degree > lim::kChordDegree.hi) { if (s != ChordKeys::Say::Hold) say(Toast::NoChordInKey); return; }
+    if (s != ChordKeys::Say::Hold) undo_.begin(clock_.nowMs());   // (a chord is a gesture; held on, it is still that one)
+    playChord(c.degree, c.borrow, s == ChordKeys::Say::Hold);
 }
 
 }  // namespace app
