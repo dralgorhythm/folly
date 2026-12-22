@@ -56,7 +56,7 @@ extern "C" void Fault_Handler(void) { for (;;) {} }
 extern "C" void exit(int);
 extern "C" void Error_Handler(void) { exit(3); }   // the firmware's fatal stop (out of SDRAM): end the run
 extern "C" char end, __heap_top;
-extern "C" void* __wrap__sbrk(int n) {   // newlib's own stops halfway through the PSRAM
+extern "C" void* __wrap__sbrk(int n) {   // newlib's own stops about 256 KB short of the end
     static char* top = &end;
     if (n > &__heap_top - top) return (void*)-1;
     char* const was = top;
