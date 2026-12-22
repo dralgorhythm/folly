@@ -1,0 +1,71 @@
+LOFT: factory sample pack for the Folly firmware (tools/sample_pack.py)
+
+Made for Folly from recordings in these collections (tools/sample_make.py; the recipes are in the repository, src/samples.json):
+  tr: Fischer drum machine samples (https://github.com/tidalcycles/sounds-tr808-fischer), by Michael Fischer (Technopolis), commit 85fbecf1bec32553395625ea659e2a56dfd7c0e1, licence CC0-1.0
+  fugue: Stargate sample pack: Fugue State Audio (https://github.com/stargatedaw/stargate-sample-pack), by Fugue State Audio, commit dbfd6ec52d4ed53b60bdbea5fc6adf295127c027, licence CC0-1.0
+  black: Black And Blue Basses (https://github.com/sfzinstruments/karoryfer.black-and-blue-basses), by Karoryfer Samples, commit 6e7d674cdb41be7a54dbccb15472401ad01099b9, licence CC0-1.0
+  growl: Growlybass (https://github.com/sfzinstruments/karoryfer.growlybass), by Karoryfer Samples, commit 4f483268fc66b5a6d5781d421c0d11b8d08d3fc6, licence CC0-1.0
+  cyborg: String Cyborgs (https://github.com/sfzinstruments/karoryfer.string-cyborgs), by Karoryfer Samples, commit f2238b3e36ae64c6383356221dc89c9c476c7b11, licence CC0-1.0
+  cyb: cybernetic-samples (https://github.com/d0kt0r0/cybernetic-samples), by the Cybernetic Orchestra, commit 47b394009fbd75a6a43215f5753f66c365bf70e1, licence CC0-1.0
+  tine: jRhodes3d (https://github.com/sfzinstruments/jlearman.jRhodes3d), by Jeffrey Learman, commit 4508215a0ec6613a2af19d6f4dc7b329e0e7bba0, licence CC-BY-4.0
+  sc: supercontinent sample bank (https://github.com/dktr0/supercontinent), by Eldad Tsabary, Chiho Oka, Abhinay Khoparzi and the supercontinent ensemble, commit 9c9d2c5392164d323a28c1d2730b04174f5e6f97, licence CC0-1.0
+  vsco: VSCO 2 Community Edition (https://github.com/sgossner/VSCO-2-CE), by Versilian Studios (Sam Gossner, Simon Dalzell), commit 440300901dfe9275fd84e0b7763af1f8443ae62e, licence CC0-1.0
+  swirl: Swirly Drums (https://github.com/sfzinstruments/karoryfer.swirly-drums), by Karoryfer Samples, commit c40dafe0011cb2e54c0c220ff0fa308a11fc60f5, licence CC0-1.0
+  fpw: FreePats world percussion (https://github.com/freepats/world-percussion), by Xavimart, Gonzalo and Roberto (FreePats), commit e54eb2912a0d6d4444ab205d52f778e27da0fc96, licence CC0-1.0
+  karo: Stargate sample pack: Karoryfer percussion (https://github.com/stargatedaw/stargate-sample-pack), by Karoryfer Samples, commit dbfd6ec52d4ed53b60bdbea5fc6adf295127c027, licence CC0-1.0
+Changes: cut, played as patterns, pitched, stretched, filtered, coloured and normalised (mono, 48 kHz).
+
+file <- the recordings it is made from
+LOFT TONES/Long Sub.wav <- tr: bd8/BD0010.WAV
+LOFT TONES/Driven Sub.wav <- tr: bd8/BD5010.WAV
+LOFT TONES/Short Sub.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/kicks/sdbkit-sub-a.wav
+LOFT TONES/Fingered Bass.wav <- black: Samples/darkblack/reg/darkblack_c3_mf_rr1.wav
+LOFT TONES/Dub Bass.wav <- black: Samples/babyblue/reg/babyblue_c3_ff_rr1.wav
+LOFT TONES/Growl Bass.wav <- growl: sustain/c3_ff_rr1.wav
+LOFT TONES/Clipped Bass.wav <- growl: staccato/c3_staccato_rr1.wav
+LOFT TONES/Rosin Bass.wav <- cyborg: Samples/ironface/c2_dist.wav
+LOFT TONES/Rosin Reese.wav <- cyborg: Samples/blackheart/C1.wav; cyborg: Samples/ironface/c2_oscillator_tuned.wav; cyborg: Samples/zinc/full/c3.wav
+LOFT TONES/Garage Organ Bass.wav <- cyb: sounds/org/org05.wav; cyb: sounds/org/org12.wav
+LOFT TONES/Worn Tines.wav <- tine: jRhodes3d-mono/A_059__B3_4.flac
+LOFT TONES/Worn Tines Min9.wav <- tine: jRhodes3d-mono/A_050__D3_4.flac; tine: jRhodes3d-mono/A_055__G3_4.flac; tine: jRhodes3d-mono/A_059__B3_4.flac; tine: jRhodes3d-mono/A_062__D4_4.flac; tine: jRhodes3d-mono/A_065__F4_4.flac
+LOFT TONES/Worn Tines Maj7.wav <- tine: jRhodes3d-mono/A_050__D3_4.flac; tine: jRhodes3d-mono/A_055__G3_4.flac; tine: jRhodes3d-mono/A_059__B3_4.flac; tine: jRhodes3d-mono/A_062__D4_4.flac; tine: jRhodes3d-mono/A_065__F4_4.flac
+LOFT TONES/Worn Tines Sus.wav <- tine: jRhodes3d-mono/A_050__D3_4.flac; tine: jRhodes3d-mono/A_055__G3_4.flac; tine: jRhodes3d-mono/A_059__B3_4.flac; tine: jRhodes3d-mono/A_065__F4_4.flac
+LOFT TONES/Tines Dub Stab.wav <- tine: jRhodes3d-mono/A_050__D3_4.flac; tine: jRhodes3d-mono/A_055__G3_4.flac; tine: jRhodes3d-mono/A_059__B3_4.flac; tine: jRhodes3d-mono/A_062__D4_4.flac
+LOFT TONES/Rave Stab Min.wav <- cyborg: Samples/ironface/c3_dist.wav; sc: etCmin/022.wav; sc: etCmin/025.wav
+LOFT TONES/Rave Stab Sus.wav <- sc: etCsus4/022.wav; sc: etCsus4/025.wav; sc: etCsus4/027.wav
+LOFT TONES/Deep Stab Min.wav <- sc: etCmin/012.wav; sc: etCmin/022.wav
+LOFT TONES/House Organ Min7.wav <- cyb: sounds/org/org05.wav
+LOFT TONES/Disco String Stab.wav <- vsco: Strings/Viola Section/spic/Violas_spic_C2_v2_rr1.wav; vsco: Strings/Viola Section/spic/Violas_spic_C4_v2_rr1.wav; vsco: Strings/Viola Section/spic/Violas_spic_G2_v2_rr1.wav
+LOFT TONES/Brass Punch.wav <- growl: sustain/c4_ff_rr1.wav; vsco: Brass/Trumpet/stac/Sum_SHTrumpet_stac_C3_v3_rr1.wav; vsco: Brass/Trumpet/stac/Sum_SHTrumpet_stac_C5_v3_rr1.wav; vsco: Brass/Trumpet/stac/Sum_SHTrumpet_stac_G3_v3_rr1.wav
+LOFT TONES/Bowed Machine.wav <- cyborg: Samples/zinc/full/c4.wav
+LOFT TONES/Dust Pluck.wav <- sc: etC4filter/004.wav
+LOFT TONES/Hung Gong High.wav <- cyb: sounds/fgong/fgong loud8.wav
+LOFT TONES/Hung Gong Mid.wav <- cyb: sounds/fgong/fgong soft10.wav
+LOFT TONES/Hung Gong Low.wav <- cyb: sounds/fgong/fgong soft01.wav
+LOFT TONES/Hung Gong Damped.wav <- cyb: sounds/fgong/fgong damp1.wav
+LOFT HANDS/Djembe Bass.wav <- swirl: Samples/djembe/djembe_vl12_rr1.wav
+LOFT HANDS/Djembe Tone.wav <- swirl: Samples/djembe/djembe_vl10_rr1.wav
+LOFT HANDS/Djembe Slap.wav <- swirl: Samples/djembe/djembe_vl9_rr1.wav
+LOFT HANDS/Darbuka Edge.wav <- swirl: Samples/darbouka/darbouka_vl12_rr1.wav
+LOFT HANDS/Flamenco Cajon Low.wav <- fpw: samples/CajonFlamenco/209.flac
+LOFT HANDS/Flamenco Cajon Slap.wav <- fpw: samples/CajonFlamenco/217.flac
+LOFT HANDS/Flamenco Cajon Tap.wav <- fpw: samples/CajonFlamenco/101.flac
+LOFT HANDS/Castanets.wav <- fpw: samples/Castanets/01.flac
+LOFT HANDS/Castanets Two.wav <- fpw: samples/Castanets/14.flac
+LOFT HANDS/Egg Shaker.wav <- fpw: samples/EggShaker/fast_02.flac
+LOFT HANDS/Egg Shaker Slow.wav <- fpw: samples/EggShaker/slow_14.wav
+LOFT HANDS/Two Hands.wav <- fpw: samples/HandClap/01_05.flac; fpw: samples/HandClap/01_09.flac
+LOFT HANDS/Old Field Drum.wav <- karo: stargate-sample-pack/karoryfer/percussion/medieval_drum_24.wav
+LOFT HANDS/Small Field Drum.wav <- karo: stargate-sample-pack/karoryfer/percussion/medieval_drum_20.wav
+LOFT HANDS/Jingle Drum.wav <- karo: stargate-sample-pack/karoryfer/percussion/canvas_head_drum_with_jingles_14.wav
+LOFT HANDS/Wide Frame Drum.wav <- karo: stargate-sample-pack/karoryfer/percussion/frame_drum_16.wav
+LOFT HANDS/Bones Up.wav <- karo: stargate-sample-pack/karoryfer/percussion/bones_up.wav
+LOFT HANDS/Bones Down.wav <- karo: stargate-sample-pack/karoryfer/percussion/bones_down.wav
+LOFT HANDS/Teeth Drop.wav <- karo: stargate-sample-pack/karoryfer/percussion/cow_teeth_drop.wav
+LOFT HANDS/Antlers.wav <- karo: stargate-sample-pack/karoryfer/percussion/antlers_large_clash.wav
+LOFT HANDS/Chain Drop.wav <- karo: stargate-sample-pack/karoryfer/percussion/chain_drop.wav
+LOFT HANDS/Smith Anvil.wav <- karo: stargate-sample-pack/karoryfer/percussion/jewelers_anvil.wav
+LOFT HANDS/Pitchfork.wav <- karo: stargate-sample-pack/karoryfer/percussion/pitchfork_socket.wav
+LOFT HANDS/Iron Last.wav <- karo: stargate-sample-pack/karoryfer/percussion/shoemakers_last.wav
+LOFT HANDS/Kettle Tap.wav <- cyb: sounds/kettle/1kettle.wav
+LOFT HANDS/Kettle Tap High.wav <- cyb: sounds/kettle/4kettle.wav

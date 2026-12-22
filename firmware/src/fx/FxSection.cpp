@@ -30,7 +30,7 @@ void FxSection::init(float sr) {
             send_[p][e].snap(0.0f);
         }
     }
-    for (int e = 0; e < EFFECTS; ++e) { sleeping_[e] = true; quiet_[e] = 0; peak_[e] = 0.0f; byp_[e].setTime(10.0f, sr); byp_[e].snap(1.0f); }
+    for (int e = 0; e < EFFECTS; ++e) { sleeping_[e] = true; quiet_[e] = 0; peak_[e] = 0.0f; byp_[e].setTime(1.5f, sr); byp_[e].snap(1.0f); }
     width_.setTime(20.0f, sr); width_.snap(1.0f);
     inited_ = true;
     haveApplied_ = false;
@@ -144,11 +144,23 @@ uint8_t FxSection::ampHeld() const {
     return m;
 }
 
+float FxSection::asleepUnits() const {
+    constexpr float kCost[EFFECTS] = {cost::kCostDelay, cost::kCostReverb, cost::kCostChorus};
+    float u = 0.0f;
+    for (int k = 0; k < cap::kAmpSlots; ++k)
+        if (partOf_[k] >= 0 && amp_[k].running() && amp_[k].resting()) u += cost::ampCost(ampSet_[partOf_[k]].model, ampSet_[partOf_[k]].lite);
+    for (int e = 0; e < EFFECTS; ++e) {
+        if (!sleeping_[e] || byp_[e].tgt < 0.5f) continue;
+        for (int p = 0; p < kSounds; ++p) if (send_[p][e].tgt > 0.0f) { u += kCost[e]; break; }
+    }
+    return u;
+}
+
 bool FxSection::active() const {
     if (!inited_ || !haveApplied_) return false;
     for (int k = 0; k < cap::kAmpSlots; ++k) if (amp_[k].running()) return true;
     for (int e = 0; e < EFFECTS; ++e) {
-        if (byp_[e].tgt < 0.5f && byp_[e].cur < 1e-4f) continue;
+        if (byp_[e].tgt < 0.5f && byp_[e].cur < 1e-3f) continue;
         if (!sleeping_[e]) return true;
         for (int p = 0; p < kSounds; ++p) if (send_[p][e].tgt > 0.0f) return true;   // asleep with a send up: the section has to see the signal that wakes it
     }
@@ -266,7 +278,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         bool sending = false;
         for (int p = 0; p < kSounds; ++p) sending = sending || send_[p][e].tgt > 0.0f || !send_[p][e].settled();
         // bypassed by the ladder: faded out over a few ms, then not run at all (what is in its lines stays frozen until it is given back)
-        if (byp_[e].tgt < 0.5f && byp_[e].cur < 1e-4f) { wasByp_[e] = true; continue; }
+        if (byp_[e].tgt < 0.5f && byp_[e].cur < 1e-3f) { wasByp_[e] = true; continue; }
         if (wasByp_[e]) { wasByp_[e] = false; if (e == DELAY) delay_.wake(); else if (e == REVERB) reverb_.wake(); sleeping_[e] = false; quiet_[e] = 0; }
         if (!sending && sleeping_[e]) continue;
         if (sleeping_[e]) {   // a send up is not enough: something has to reach it. Woken here, so its settings are the ones just applied

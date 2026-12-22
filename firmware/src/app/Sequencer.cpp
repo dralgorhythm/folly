@@ -1,4 +1,5 @@
 #include "app/Sequencer.h"
+#include "app/Accent.h"
 #include "app/Take.h"
 #include "app/KitSwap.h"
 #include "app/Print.h"
@@ -311,6 +312,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     if (tp_.live.waiting()) playLive(frames);   // (before the steps: a tap and a step on one sample keep that order)
     tp_.due.take(tp_.landings);   // (a change posted in this block can land on a step in it)
     if (tp_.due.waiting()) tempEarly(end);
+    if (tp_.knobs.n && rowOn_ && (performers_.knobs().leaping() || tp_.pstep == 0)) knobsLeap(end);
     if (performers_.gliding()) performers_.glide(clock_);
     if (performers_.knobs().gliding() && running_) knobsGlide(frames);
     if (running_ && tp_.playGen != gen_) {   // STOP and PLAY again between two blocks: the old run ends here
@@ -438,12 +440,13 @@ void Sequencer::step(uint32_t nowMs) {
     const bool fill = energy_ >= EN_LIFT;   // a Euclid rhythm's added hits (rank 2)
     lifted_ = energy_ == EN_PEAK && gr.rest < EN_PEAK;   // FILL has lifted the band: each lane's Energy response (L13)
     uint32_t follow = 0;
-    int lean = 0;
+    int lean = 0, accent = 0;
     for (int li = 0; li < kLanes; ++li) {
         follow |= (uint32_t)(gr.lanes[li].source == SRC_FOLLOW) << li;   // model:
         lean |= gr.lanes[li].lean;   // model:
+        accent |= gr.lanes[li].accent;   // model:
     }
-    leans_ = lean != 0;
+    leans_ = (lean | accent) != 0;
     if (follow | followLanes_) findFollowers(follow);   // (most Grounds: no FOLLOW lane, and followers_ stays clear)
     dice_ = g;
     const uint32_t cardLanes = tp_.cards.carded;
@@ -560,6 +563,8 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::pushLeaning(const Ev& src, c
         e.at = timeOf(e);
     }
     if (head(e.note.lane).lean) e.ghost |= kLights;   // (flash left it dark)
+    if (const int a = head(e.note.lane).accent; a && e.start && !e.fx)   // ACCENT: only how hard it sounds. The trace, PRINT's ring and what a world hears keep the hit's own velocity
+        e.note.vel01 = accented(a, core::stepOf(core::tickAt(at) + cap::kTicksPerStep / 2), e.note.vel01);
     push(e);
 }
 
@@ -1153,6 +1158,13 @@ DBOY_COLD void Sequencer::tempEarly(uint64_t end) {
     const core::Tick t = core::tickOf(next, 0);
     tp_.due.landIf((uint32_t)tp_.pstep, false, [](const core::Landing& l) { return l.kind == core::LandKind::TempRelease; },
                      [&](const core::Landing& l) { tempLand(t, l); });
+}
+
+// The same for a song's knobs that jump on the next line (app/SongKnobs.h leap): a TEMP let go in a take.
+DBOY_COLD void Sequencer::knobsLeap(uint64_t end) {
+    if (!running_ || !tp_.playing || tp_.playGen != gen_ || tp_.clockExt || ending_ || rowAside_ || row_.slot >= pj_.rowLen) return;
+    if (ticks_.sampleOfStep((uint32_t)(tp_.gstep + 1)) >= (double)end) return;
+    performers_.knobs().leap(row_.slot, rowPlace(pj_, row_, tp_.pstep), performers_, [&](uint32_t sounds) { sink_.keepSounding(sounds); });
 }
 
 DBOY_COLD int Sequencer::locksAhead(int li, Lock* out) const {

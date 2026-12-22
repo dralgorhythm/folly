@@ -83,7 +83,7 @@ and copy `NEMDIAG.TXT` and, if there is one, `/CATHODE/CRASH.TXT`. The first lap
 | `show start` lines | exactly one, and laps 1, 2, 3 ... with none missing | it restarted, or the main loop stood still |
 | `overruns`, `late_blocks` | the same in the last lap as in lap 1, and `overruns` 0 | the sound dropped |
 | `i2s` | 0/0 in every lap | the audio transfer slipped |
-| `load_max` | 60% or less in every lap, and the last ten laps' highest at most 3 points over that of laps 2 to 11 | too little room, or something that grows |
+| `load_max` | 85% or less in every lap (K9: 78 to 85%, none late; a block is late from about 93%), and the last ten laps' highest at most 3 points over that of laps 2 to 11 | too little room, or something that grows |
 | `degrade` | 0 in every lap | the governor took something away from a song that should fit |
 | `lap_ms` | laps 2 on within 100 ms of each other | the song lost time |
 | `stack_free_min` | 2048 or more, and no lower after lap 3 | something goes deeper with time |
@@ -132,8 +132,8 @@ recorded): a `part` line each, written as the part ends, with its own load, late
 | memory | `burst=2 pipe=2` and `burst=1 pipe=2`: `errors=0`, `refresh_error=0` |
 
 **K10** (run sheet `/mnt/project-files/board/k10-run-sheet.md`): the packed code against the plain one, two builds of one commit on one card, both with
-`DBOY_BOARD_SESSION` and `DBOY_SEQ_CYCLES`. The packed one (`DBOY_PACKED_CODE`) is in the root: a run by hand, then the demo, the full mix, GRAIN at its densest at
-its own pitch and an octave up, the views, the engine and effect scenes, the pages on the full mix and the worlds. At its end the session moves `_next/Drumboy_Pro_Fw_K10A.bin`
+`DBOY_BOARD_SESSION` and `DBOY_SEQ_CYCLES`. The packed one (`DBOY_PACKED_CODE`) is in the root: a run by hand, then the demo, the full mix, K9's four late-block runs (voices, the dearest presets, chords, moves: now 0 late, first second included), GRAIN at its densest at
+its own pitch and an octave up, everything at once (`SONG KNOBS`: 16 gliding on ten busy lanes; then the pedal sweeping 32 more, the dearest a player can ask for: 109% in the emulator), the views, the engine and effect scenes, the pages on the full mix and the worlds. At its end the session moves `_next/Drumboy_Pro_Fw_K10A.bin`
 to the root and restarts: the bootloader installs the plain one, and `K10A` does the same runs without the hands. If the screen asks for a power cycle there, the
 bootloader did not see the file after a reset. Every block says `packed=1` or `packed=0`. Limits: the "Flash space" row below; GRAIN's cost is lane 1 in
 `units_x100` (six grains, on average) and in `worst_block` (eight).

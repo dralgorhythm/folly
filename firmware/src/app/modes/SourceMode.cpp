@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "app/Accent.h"
 #include "app/Harmony.h"
 #include "app/Lean.h"
 #include "app/Panel.h"
@@ -117,7 +118,7 @@ void SourceMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bind
         case SRC_FOLLOW: setBind(b, 1, Target); break;
         default: setBind(b, 1, B::Hits); setBind(b, 2, EuRotate); setBind(b, 3, OnFill); setBind(b, 4, Stray); break;
     }
-    setBind(b, 6, Pitch);
+    setBind(b, 6, Lilt);
     setBind(b, 7, Lean);
 }
 
@@ -227,6 +228,14 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
             c.bar = (l - lim::kLean.lo) / (float)(lim::kLean.hi - lim::kLean.lo);
             return true;
         }
+        case Lilt: {   // which hits are lifted, and how far: right of the middle every third step, left of it the beats
+            c.label.add("LILT");
+            if (!h.accent) { c.value.add("OFF"); c.bar = 0.5f; return true; }
+            c.value.num(h.accent < 0 ? -h.accent : h.accent).ch('%');
+            c.dest.add(h.accent < 0 ? "BEATS" : "THREES");
+            c.bar = (h.accent - lim::kAccent.lo) / (float)(lim::kAccent.hi - lim::kAccent.lo);
+            return true;
+        }
         default: return false;
     }
 }
@@ -246,6 +255,7 @@ bool SourceMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case Reach: value = h.reach; hi = lim::kReach.hi; return true;
         case Stray: value = h.stray; hi = lim::kStray.hi; return true;
         case OnFill: value = h.energy; hi = kEnergyResponses - 1; return true;
+        case Lilt: value = h.accent / kLiltStep; lo = lim::kAccent.lo / kLiltStep; hi = lim::kAccent.hi / kLiltStep; return true;
         case Lean: value = leanOf(p_.project(), h, p_.ps.sel); lo = leanFloor(p_.project(), h, p_.ps.sel); hi = lim::kLean.hi; return true;
         default: return false;
     }
@@ -326,6 +336,11 @@ bool SourceMode::apply(const Bind& bd, int d) {
         case Lean: {
             const int was = leanOf(p_.project(), h, p_.ps.sel), to = clampi(was + d, leanFloor(p_.project(), h, p_.ps.sel), lim::kLean.hi);
             h.lean = (int8_t)(was * to < 0 ? 0 : to);   // (a fast turn stops on the grid, the one place a hand looks for)
+            return true;
+        }
+        case Lilt: {
+            const int was = h.accent, to = clampi(was + d * kLiltStep, lim::kAccent.lo, lim::kAccent.hi);
+            h.accent = (int8_t)(was * to < 0 ? 0 : to);   // (as LEAN: a fast turn stops in the middle)
             return true;
         }
         case OnFill: if (hasFill(h)) h.energy = (uint8_t)clampi(h.energy + sg, 0, kEnergyResponses - 1); return true;

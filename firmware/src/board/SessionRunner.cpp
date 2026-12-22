@@ -436,6 +436,7 @@ bool sessionScene() {
         case SessionScene::Views: makeViewsScene(*project); break;
         case SessionScene::Engines: makeEnginesScene(*project); break;
         case SessionScene::Chords: makeChordsScene(*project); break;
+        case SessionScene::AtOnce: makeAtOnceScene(*project); break;
         case SessionScene::Grains: case SessionScene::GrainsUp: makeGrainScene(*project, gRun->scene == SessionScene::GrainsUp); break;
         case SessionScene::Worlds:
             makeWorldsScene(*project);

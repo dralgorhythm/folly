@@ -86,7 +86,7 @@ You cannot break it. To start again, open {{key:PROJECTS}} and load `DEMO` once 
 
 ## first | Make a first beat
 
-1. Open {{key:PROJECTS}}. Turn {{knob:PROJECTS/ROW}} to one of the new songs, `NEW 1` and on.
+1. Open {{key:PROJECTS}}. Turn {{knob:PROJECTS/ROW}} to one of the new songs, `NEW 1` and on. They stand in five packs, and {{knob:PROJECTS/PACK}} goes from one pack to the next.
 2. Each is a Starter: a small beginning, with a kit, an idea and a few cards. Pick one and press {{key:PLAY}}: it loads, takes you home and plays. {{key:OK}} loads it and waits. Bare Bones is the plainest: a kick, a snare and a hat. To start from nothing, pick `EMPTY SONG`, after the last of them: ten sounds and no notes.
 3. Tap a lane key to pick a drum, then press {{key:STEP}}. The lane keys are now steps 1 to 8. Tap them on and off. 9 and 10 turn the page.
 4. Press {{key:HOME}}, pick another lane, press {{key:SOURCE}} and turn {{knob:SOURCE/HITS}}. The lane gets that many hits, spread evenly.
@@ -199,6 +199,8 @@ Every lane has a source, and {{key:SOURCE}} is where you choose it.
 ### The whole lane, early or late
 {{knob:SOURCE/LEAN}} pulls the whole lane early or late, whatever plays it, up to half a step each way. A snare a little late drags; a hat a little early pushes. The picture shows the hits standing off their lines, and the steps keep their own {{knob:STEP/NUDGE}}.
 
+{{knob:SOURCE/LILT}} gives a lane a shape without touching a step. To the right it lifts every third step and lowers the rest, so the stress moves across the bar and comes round every three bars. To the left it lifts the beats. The further you turn, the bigger the difference, and in the middle it is off. The lifted hits stand taller on every page.
+
 ### The notes behind it
 {{key:FACE ON}} opens `NOTES`, the same for every source: what the lane's notes follow, how far a world spreads them, how often they stray, and what the lane does under {{key:FILL}}.
 
@@ -249,7 +251,7 @@ It works on worlds and on your own steps, so one key makes a break or a build ou
 - **Hold** {{key:INFO}} on any page and the lane keys play chords: 1 to 7 are the chords of the key, 8 is the last one again, 9 and 10 move the key. They land on the bar, or at once with {{key:SHIFT}}.
 
 ### What a lane follows
-On {{key:SOURCE}}, {{knob:SOURCE/PITCH}} says how a lane listens. `FREE` ignores the key, as a kick should. `KEY` stays in the scale. `CHORD` moves with the chords. `AUTO` picks one by the kind of sound: a bass follows the chords, a snare does not. On its second page, `NOTES`, `BASE` sets where in the key or chord the lane sits.
+{{key:SOURCE}} has a second page, `NOTES`. There `PITCH` says how a lane listens. `FREE` ignores the key, as a kick should. `KEY` stays in the scale. `CHORD` moves with the chords. `AUTO` picks one by the kind of sound: a bass follows the chords, a snare does not. `BASE` sets where in the key or chord the lane sits.
 
 The scales are {{list:SCALE}}.
 
@@ -517,7 +519,7 @@ Put your parts in order, press {{key:PLAY}} on this page, and then {{key:REC}}. 
 
 {{key:REC}} again or {{key:STOP}} ends the take. Made a wrong move? {{key:UNDO}} while you record takes back only the last one, and the recording goes on. After {{key:STOP}}, one {{key:UNDO}} takes the whole take out. {{key:SHIFT}} with {{key:CLEAR}} on this page empties the picked part of its changes and keeps the part.
 
-Your sounds stay as you made them. A knob the song moves goes home at {{key:STOP}}, and until then its bar has a mark where home is. Turn that knob while the song plays, and it is yours until the next part. A held {{key:TEMP}} is kept as you play it, there and back. The tempo, the master level, the key and the choice of a sound are not kept.
+Your sounds stay as you made them. What the song moves goes home at {{key:STOP}}, the cards you played into it too. Until then a knob it moved has a mark on its bar where home is. Turn that knob while the song plays, and it is yours until the next part. A held {{key:TEMP}} is kept as you play it, there and back. The tempo, the master level, the key and the choice of a sound are not kept.
 
 ### Round: let Folly deal the song
 Turn {{knob:DECK/ROUND}} to a number, stop the music, and press {{key:SHIFT}} with {{key:PRINT}}. While you turn the knob, the page shows that song faintly, before you deal it. Folly shuffles your Grounds and your cards into a whole song: it grows, breaks, comes back and ends. It takes the place of the song that was there, and {{key:UNDO}} brings that one back.

@@ -25,8 +25,8 @@ before the trim, tuned, and faded over the last third of a second.
 
 A pack may also make its samples (M26: SHED's breaks, foley and voices): "upstreams" {key: as "upstream", or with "archive" {url, sha256} in
 place of repo and commit: a tar whose members are the files}, "sources" {alias: {up, src, sha256}}, and samples [{folder, role, name, make}]
-with "from" [aliases] (a break names its own in its lanes). "folder" is BREAK, FOLEY or VOX, in the folder's name where a one-shot's role
-is; "role" is what the device tags it with, "-" for none. "make" is tools/sample_make.py's recipe. A voice's root is the note it was made on.
+with "from" [aliases] (a break names its own in its lanes). "folder" is one of FOLDERS, in the folder's name where a one-shot's role
+is (a folder of mixed roles, DRUMS or TONES or HANDS, keeps a pack to few of the card's places for folders); "role" is what the device tags it with, "-" for none. "make" is tools/sample_make.py's recipe. A voice's root is the note it was made on.
 
 `check` needs only the standard library (CI has no numpy); `build` needs numpy (and what sample_make.py says). The rules: licence one of
 CC0-1.0, CC-BY-3.0 or CC-BY-4.0 (NC, ND, private or stock refused: E10); every file listed, every listed file there, 48 kHz
@@ -44,15 +44,16 @@ CACHE = os.path.join(os.path.expanduser("~"), ".cache", "folly-packs")
 ALLOWED = {"CC0-1.0", "CC-BY-3.0", "CC-BY-4.0"}
 SHORT = {"KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM"}   # Floor and Motion: the 1.5 s rule (design 16.5)
 ROLES = SHORT | {"BASS", "CHORD", "LEAD", "PAD"}
-FOLDERS = {"BREAK", "FOLEY", "VOX"}   # a made sample's folder, beside the role folders
-LOOP_LIMIT = 8.0        # s: a loop is the cache's budget (design 16.5)
+FOLDERS = {"BREAK", "FOLEY", "VOX", "DRUMS", "HANDS", "TONES"}   # a made sample's folder, beside the role folders
+LOOP_LIMIT = 8.0        # s: a loop, or a held tone, is the cache's budget (design 16.5)
 MAX_MB = 6.0            # T45: the first factory pack, under 6 MB on the card
 FOLDER_LEN = 11         # the board's category name (app/SampleLib.h)
 FADE_S, NOTE_FADE_S = 0.02, 0.35   # s: a one-shot's end at its cap, and a note's, which rings on past it
 # LUFS of a role's phrase (tools/phrase_level.py) at COLOUR LEVEL and trim 0: about what the packs' files of that role had by themselves, so the
 # offsets go both ways. A sampler lane's start trim (app/Panel.cpp samplerStartTrim) is the way from here to content/engines/presets.json's targets.
 LEVELS = {"KICK": -31.0, "SNARE": -36.0, "HAT": -33.0, "RIDE": -33.0, "PERC": -34.0, "TOM": -34.0, "BASS": -25.0, "CHORD": -25.0, "LEAD": -25.0,
-          "PAD": -25.0, "BREAK": -29.0, "VOX": -25.0}
+          "PAD": -25.0, "BREAK": -29.0, "VOX": -25.0,
+          "TONES": -34.0}   # a tone with no role is a bed: it lies under the song
 LEVEL_MAX, LEVEL_TOL = 24.0, 1.0   # dB: the device's range (app/SampleLib.cpp), and how far `levels check` lets a file be off
 
 
@@ -69,7 +70,9 @@ def licence_of(data, s):
 
 
 def aliases(s):
-    """The sources a made sample plays: its "from", or its break lanes'."""
+    """The sources a made sample plays: its "from", its break lanes' or its hit layers'."""
+    if s["make"].get("kind") == "hit":
+        return sorted({l["from"] for l in s["make"]["layers"]})
     if s["make"].get("kind") == "break":
         return sorted({a for lane in s["make"]["lanes"] for pool in lane["from"].values() for a in pool})
     return s.get("from", [])
@@ -78,7 +81,7 @@ def aliases(s):
 def root_of(s):
     if "note" in s:
         return str(s["note"])
-    return str(s["make"]["note"]) if s.get("make", {}).get("kind") == "vox" and s["role"] != "-" else None
+    return str(s["make"]["note"]) if "note" in s.get("make", {}) and s["role"] != "-" else None
 
 
 def bpm_of(s):
@@ -108,13 +111,25 @@ def cut_note(raw_path, cap, s):
     return pcm_of(sp.trim(y), cap, fade=NOTE_FADE_S)
 
 
+def read_source(path, name):
+    """A source recording. FLAC goes through ffmpeg first (build only)."""
+    import sample_prep as sp
+    if not name.lower().endswith(".flac"):
+        return sp.read_wav(path)
+    import subprocess
+    with tempfile.TemporaryDirectory() as t:
+        wav = os.path.join(t, "x.wav")
+        subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-c:a", "pcm_s24le", wav], check=True)
+        return sp.read_wav(wav)
+
+
 def made(data, s):
     """A made sample's PCM (tools/sample_make.py), from its sources. A loop keeps its exact length: no trim, no fade."""
     import sample_make as sm
     import sample_prep as sp
     src = {}
     for a in aliases(s):
-        x, rate = sp.read_wav(fetch(data["upstreams"][data["sources"][a]["up"]], data["sources"][a]))
+        x, rate = read_source(fetch(data["upstreams"][data["sources"][a]["up"]], data["sources"][a]), data["sources"][a]["src"])
         src[a] = sp.resample(x, rate)
         if s["make"]["kind"] == "break":
             src[a] = sp.trim(src[a])
@@ -215,7 +230,7 @@ def data_errs(data):
         if "make" not in s and s.get("role") in ROLES - SHORT and not (isinstance(s.get("note"), int) and 24 <= s["note"] <= 96 and abs(s.get("cents", 99)) <= 60):
             errs.append("%s: a sound that plays notes gives its note (MIDI) and the cents that tune it to it" % tag)
         cap, kind = cap_of(data, s), s.get("folder") or s["role"]
-        limit = SHORT_LIMIT if kind in SHORT or kind == "FOLEY" else LOOP_LIMIT if kind == "BREAK" else None
+        limit = SHORT_LIMIT if kind in SHORT | {"FOLEY", "DRUMS", "HANDS"} else LOOP_LIMIT if kind in ("BREAK", "TONES") else None
         if limit and (cap is None or cap > limit):
             errs.append("%s: %s needs a cap of at most %.1f s (E8)" % (tag, kind, limit))
     return errs

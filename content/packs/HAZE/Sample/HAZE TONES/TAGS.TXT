@@ -1,0 +1,11 @@
+Tape Strings.wav	PAD	48	-15.0	-	5.462	3.0
+Far Strings.wav	PAD	60	-16.1	-	6.000	1.0
+Backward Tines.wav	PAD	60	-10.8	-	2.446	-1.0
+Volt Drone.wav	PAD	-	-12.1	-	4.925	0.0
+Cold Glass Min.wav	PAD	60	-14.8	-	5.445	1.5
+Slow Min Fog.wav	PAD	60	-15.4	-	5.441	1.5
+Crackle Bed.wav	-	-	-15.8	-	3.914	1.5
+Tape Hiss Bed.wav	-	-	-20.5	-	5.000	6.5
+Brush Bed.wav	-	-	-17.9	-	4.986	-0.5
+Far Thunder.wav	-	-	-21.3	-	5.827	1.5
+Water Bed.wav	-	-	-17.1	-	4.982	1.5

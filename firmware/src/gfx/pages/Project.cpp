@@ -196,7 +196,8 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
                 p.kind.add("EMPTY SONG");
                 p.line.add("ten sounds and no notes");
             } else {   // a Starter, and its card's plain line
-                p.kind.add("NEW SONG ").num(i - kNewRow + 1);
+                const PackPlace at = packOf(i - kNewRow);
+                p.kind.add(kStarterPacks[at.pack].name).ch(' ').num(i - kNewRow - at.first + 1).ch('/').num(at.count);
                 if (const CardDef* c = deckCard(kStarters[i - kNewRow].card)) p.line.add(c->plain);
             }
         } else {
@@ -235,12 +236,16 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     }
     // the shelf
     const int total = -kDemoRow + kCardSlots;
-    constexpr int kShelfX = 40, kShelfW = kWidth - 2 * kShelfX, kSpineY = 372, kSpineH = 52, kDemoGap = 46, kGroupGap = 24;   // (kDemoGap: DEMO's name fits over its one spine)
-    const int pitch = (kShelfW - kDemoGap - kGroupGap) / total, sw = pitch - 4;
+    constexpr int kShelfX = 40, kShelfW = kWidth - 2 * kShelfX, kSpineY = 372, kSpineH = 52, kDemoGap = 46, kGroupGap = 24, kPackGap = 8;   // (kDemoGap: DEMO's name fits over its one spine)
+    const int pitch = (kShelfW - kDemoGap - kGroupGap - kStarterPackCount * kPackGap) / total, sw = pitch - 4;
+    const auto packAt = [](int i) { return i < kNewRow ? -1 : i < kEmptyRow ? packOf(i - kNewRow).pack : (int)kStarterPackCount; };   // (a row that is no Starter: before them, or after)
+    const int selPack = packAt(sel);
     cv.fill(kShelfX - 8, kSpineY + kSpineH, kShelfW + 16, 4, 0x3a2a1e);   // the shelf's board
     for (int j = 0; j < total; ++j) {
         const int i = j + kDemoRow;
-        const int x = kShelfX + j * pitch + (i >= kNewRow ? kDemoGap : 0) + (i >= 0 ? kGroupGap : 0);
+        const int pack = packAt(i);
+        const int x = kShelfX + j * pitch + (i >= kNewRow ? kDemoGap : 0) + (i >= 0 ? kGroupGap : 0) + (pack > 0 ? pack * kPackGap : 0);
+        const bool starter = pack >= 0 && pack < kStarterPackCount, lit = i == sel || (starter && pack == selPack);   // the pack the row is in stands out from the others
         const bool on = i == sel;
         const int y = on ? kSpineY - 10 : kSpineY;
         bool has = true;
@@ -253,8 +258,8 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
             c = tapeColour(i, nullptr);
         }
         if (has) {
-            cv.fill(x, y, sw, kSpineH, c, on ? 255 : 190, 2);
-            cv.fill(x + 3, y + 8, sw - 6, 12, kCardStock, on ? 255 : 170, 1);   // the spine's label
+            cv.fill(x, y, sw, kSpineH, c, lit ? 255 : starter ? 130 : 190, 2);
+            cv.fill(x + 3, y + 8, sw - 6, 12, kCardStock, lit ? 255 : starter ? 120 : 170, 1);   // the spine's label
         } else {
             cv.stroke(x, y, sw, kSpineH, 1, kOffText, true, 200, 2);
         }
@@ -263,7 +268,11 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
         // the shelf's three parts, each named over its first spine; the one the row is in is lit
         const char* part = i == kDemoRow ? "DEMO" : i == kNewRow ? "NEW SONG" : i == 0 ? "YOURS" : nullptr;
         const bool here = i == kDemoRow ? sel == kDemoRow : i < 0 ? sel < 0 && sel != kDemoRow : sel >= 0;
-        if (part) cv.text(F::kDisplay600_16, x, kSpineY - 41, part, here ? kInk : kDim, Align::Left, kLs04);
+        if (i == kNewRow && selPack >= 0 && selPack < kStarterPackCount) {   // ... with the name of the pack the row is in
+            Text t;
+            t.add(part).add(GLYPH_DOT).add(kStarterPacks[selPack].name);
+            cv.text(F::kDisplay600_16, x, kSpineY - 41, t.c_str(), kInk, Align::Left, kLs04);
+        } else if (part) cv.text(F::kDisplay600_16, x, kSpineY - 41, part, here ? kInk : kDim, Align::Left, kLs04);
     }
     cv.text(F::kDisplay600_16, kShelfX + kShelfW, kSpineY - 41, "EXPORT", kDim, Align::Right, kLs04);   // the page past its end
 }

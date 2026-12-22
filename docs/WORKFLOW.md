@@ -9,4 +9,18 @@
 5. **Review**: if the issue names a reviewer (architecture for a contract, audit for a gate or manifest line, demo for feel, board for an SD row), they review before merge; otherwise CI is the review. The PR merges on its own green; main's batch run and auto-revert catch a stale base.
 6. **Merge** with `tools/merge_pr.py N` when CI is green and any named review is done (it refuses a red check, a conflict, a red `main`, or a pair that would break it: `tools/merge_trial.py`; a moved `main` needs no rebase): a squash merge, so `main` gets one commit per pull request.
 
+## When several changes are in flight
+
+The integrator (thread "Sequence the instrument redesign roadmap") holds the order; an issue names the hot files it touches.
+
+- **Hot files:** `app/Sequencer.*`, `app/Transport.h`, `app/Ui.*`, `app/modes/Views.*`, each picture in `tests/app/golden/` (a file, not the folder),
+  `tests/play/scripts` and `golden`, `web/www/web-state.js`. Several PRs may be open on one: most don't touch the same lines. The queue's head
+  carries the `right-of-way` label, and `merge_pr.py` holds another PR only when a trial merge says it would put the head in conflict. Say in the
+  PR which hot files it edits.
+- **A generated file is made again after a merge, never merged by hand:** goldens with `DBOY_UPDATE_GOLDEN=1`, `web-state.js` with
+  `tests/build/web_state > web/www/web-state.js`, the manual's facts with `DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test`.
+- **`docs/LEDGER.md` is not hot** (Jordan 2026-12-21). Re-seed your own rows in the PR. A row in conflict takes main's value plus your own delta.
+  A one-off raise needs a note to the integrator before the PR goes up; the integrator restores the budget after it lands.
+- **Several PRs per thread are fine**, on `claude/<thread>-<topic>` branches.
+
 What GitHub cannot enforce here: branch protection needs a paid plan for a private repository, so "no direct pushes to `main`" is a rule we keep, not a setting. Tests must build on Linux as well as macOS (include `<math.h>` and the like yourself); `tools/check_all.sh` does not catch that, a build on another system does.
