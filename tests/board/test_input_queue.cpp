@@ -83,6 +83,31 @@ static void stampSemantics() {
     CHECK(s.take(9) == 1);        // a stamp of cycle 0 still counts
 }
 
+// The line's level alone (no edges) finds every change of a chip that pulls it from a change until the next read, and never reads a dead line every pass
+static void lineLevel() {
+    board::PadLine l;
+    bool low = false;
+    int pin = 0, seen = 0, reads = 0, missed = 0, changes = 0;
+    uint32_t rnd = 1;
+    for (int pass = 0; pass < 100000; ++pass) {
+        rnd = rnd * 1664525u + 1013904223u;
+        if (rnd >> 29 == 0) { ++pin; low = true; ++changes; }
+        if (!l.owes(low)) { missed += pin != seen; continue; }
+        ++reads;
+        const bool changed = pin != seen;
+        seen = pin;
+        low = rnd >> 20 & 1 && rnd >> 21 & 1;   // now and then a key moves in the moment after the read
+        if (low) { ++pin; ++changes; }
+        l.read(changed, low);
+    }
+    CHECK(missed == 0 && changes > 1000 && reads <= changes);
+    board::PadLine dead;
+    int dry = 0;
+    for (int pass = 0; pass < 1000; ++pass) if (dead.owes(true)) { ++dry; dead.read(false, true); }
+    CHECK(dry == 1);
+    CHECK(!dead.owes(false) && dead.owes(true));   // it went up once: trusted again
+}
+
 // an interrupt racing the read: every stamp an interrupt sets is taken by exactly one read, never cleared unseen or taken twice
 static void stampInterleaved() {
     constexpr uint32_t kMarks = 1000000;
@@ -119,6 +144,7 @@ int main() {
     ringInterleaved();
     ringWraps();
     stampSemantics();
+    lineLevel();
     stampInterleaved();
     if (failures) { std::printf("%d input queue checks failed\n", failures); return 1; }
     std::printf("input queue: all checks passed\n");
