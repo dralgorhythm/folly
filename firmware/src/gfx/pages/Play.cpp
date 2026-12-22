@@ -47,7 +47,6 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Ground& pat = ui.pattern();
     const Project& pj = ui.project();
     const TransportView& tp = f.tp;
-    const SampleLib& lib = ui.samples();
     for (int li = 0; li < kLanes; ++li) {
         const LaneHead& ln = pat.lanes[li];
         const bool mute = !ui.laneHeard(li);   // (or a solo leaves it out)
@@ -82,7 +81,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         else if (mute) cv.text(F::kMono600_18, 95, ty, "M", kWarn, Align::Center);
         else if (ln.arp.mode) cv.text(F::kMono600_18, 95, ty, "A", acc, Align::Center);
         Text nt;
-        if (samplerOf(pj, li)) nt.add(lib.count ? lib.items[clampi(sampleOf(pj, li), 0, lib.count - 1)].name : "?");
+        if (samplerOf(pj, li)) sampleName(nt, ui, li);
         else {   // the sound's name, as a sampler lane's; a sound with neither preset nor role is its engine and its root (ROOT turns it)
             const Sound& snd = pj.sounds[li];
             nt.add(soundName(snd.engine, snd.preset, snd.role));
