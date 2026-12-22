@@ -1,6 +1,10 @@
 #include "app/MidiMap.h"
 
+#include "app/Roles.h"
+
 namespace app {
+
+constexpr int kMiddleC = 60;
 
 int lanesOnChannel(const Project& pj, int ch) {
     int n = 0;
@@ -26,10 +30,34 @@ bool routeIn(const Project& pj, int pattern, int ch, int note, MidiRoute& out) {
     return false;
 }
 
+static bool tune(const Sound& s) {
+    const RoleGroup g = roleDesc(s.role).group;
+    if (g == RoleGroup::None) return s.engine != core::kNoUnit && s.engine != core::unit::Sampler;   // (no role: a synth is a lead, as PRINT takes it)
+    return g == RoleGroup::Harmony || g == RoleGroup::Air;
+}
+
+bool leavesDrums(const Project& pj, int lane) {
+    return lane >= kDrumLane && pj.sounds[lane].midiCh == kDrumChannel && tune(pj.sounds[lane]) && lanesOnChannel(pj, kDrumChannel) > 1;
+}
+
+int channelOut(const Project& pj, int lane) {
+    if (!leavesDrums(pj, lane)) return pj.sounds[lane].midiCh;
+    uint32_t taken = 1u | 1u << kDrumChannel;   // a bit per channel (0 is off)
+    for (const Sound& s : pj.sounds) taken |= 1u << s.midiCh;
+    for (int l = kDrumLane;; ++l) {
+        if (!leavesDrums(pj, l)) continue;
+        int ch = l + 1;   // the lane's own number where it is free, so it doesn't move with what the lanes beside it play
+        while (taken >> ch & 1) ch = ch % lim::kMidiCh.hi + 1;
+        if (l == lane) return ch;
+        taken |= 1u << ch;
+    }
+}
+
 int noteOut(const Project& pj, int lane, int pitch, bool sampler) {
     const Sound& m = pj.sounds[lane];
     int n;
-    if (m.midiCh && lanesOnChannel(pj, m.midiCh) > 1) n = m.midiNote;   // a shared channel: the lane is its trigger note
+    if (leavesDrums(pj, lane)) n = sampler ? kMiddleC + pitch : pitch;   // (its trigger note is a drum's: a sample's own pitch goes out as middle C)
+    else if (m.midiCh && lanesOnChannel(pj, m.midiCh) > 1) n = m.midiNote;   // a shared channel: the lane is its trigger note
     else n = sampler ? m.midiNote + pitch : pitch;
     return n < 0 ? 0 : n > 127 ? 127 : n;
 }

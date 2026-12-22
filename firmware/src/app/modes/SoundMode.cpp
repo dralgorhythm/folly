@@ -149,10 +149,8 @@ int SoundMode::descHi(const core::ParamDef& d) const {
 }
 
 int SoundMode::descTurn(const core::ParamDef& d, int v, int detents) const {
-    if (byRatio(d)) return travelStep(d, descHi(d), v, detents);
-    const uint16_t flags = descMul(d) > 1 ? BF_FINE : 0;
-    if (d.flags & core::kDown) return stepClamp(v <= d.lo ? d.hi : v, -detents, d.lo + 1, d.hi, flags, descMul(d));
-    return stepClamp(v, detents, d.lo, descHi(d), flags, descMul(d));
+    if (!travelsEvenly(d)) return travelStep(d, descHi(d), v, detents);
+    return stepClamp(v, detents, d.lo, descHi(d), descMul(d) > 1 ? BF_FINE : 0, descMul(d));
 }
 
 bool SoundMode::applyDesc(int arg, int d) {

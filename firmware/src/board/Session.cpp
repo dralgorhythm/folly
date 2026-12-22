@@ -163,6 +163,7 @@ const SessionRun kK10[] = {
     {"engine views", 520, SessionScene::Engines, 1, LoadViews, 900, 4000},
     {"pages full mix", 520, SessionScene::Stress, 1, LoadViews, 600, 4000, FxFull},   // knobs turning on pages while the mix is at its dearest: both want the SDRAM
     {"worlds full mix", 520, SessionScene::Worlds, 1, LoadWorlds, 600, 4000, FxFull},
+    {"the demo, three laps", 520, SessionScene::Kept, 1, LoadShow, 600, 4000},
 };
 constexpr int kK10Runs = (int)(sizeof(kK10) / sizeof(kK10[0]));
 constexpr const char *kK10Then = "K10A", *kK10Waits = "_next/Drumboy_Pro_Fw_K10A.bin", *kK10Root = "Drumboy_Pro_Fw_K10A.bin";

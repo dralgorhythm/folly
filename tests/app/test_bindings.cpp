@@ -261,23 +261,28 @@ static void levelInColour() {
     ok(std::string(c.value.c_str()) == "OFF", "the floor shows OFF");
 }
 
-static void knobTravel() {   // a time or a frequency moves by ratio (app/KnobTravel.h): every engine's and COLOUR's, from end to end and back
-    std::string bad;
+static void knobTravel() {   // a time, a frequency or an amount that does not travel evenly (app/KnobTravel.h): every engine's and COLOUR's, from end to end and back
+    std::string bad, two;
     const auto walk = [&](const char* who, const core::ParamDef* defs, int n) {
         for (int i = 0; i < n; ++i) {
             const core::ParamDef& d = defs[i];
-            if (!byRatio(d)) continue;
-            int v = d.lo, turns = 0;
-            for (float at = -1.0f; v < d.hi && turns <= 2 * kKnobTurn; ++turns) {
+            const int way = d.flags & core::kTravel;
+            if (way & (way - 1)) two += std::string(" ") + who + "." + d.name;
+            if (travelsEvenly(d)) continue;
+            const bool off = d.flags & core::kOffAtTop;   // (its ends: the darkest, and OFF)
+            const bool down = d.flags & core::kDown;        // (its ends: the top, and one over the bottom)
+            const int bottom = off ? kDarkest : down ? d.hi : d.lo, end = off ? 0 : down ? d.lo + 1 : d.hi;
+            int v = bottom, turns = 0;
+            for (float at = -1.0f; v != end && turns <= 2 * kKnobTurn; ++turns) {
                 const float now = travelOf(d, d.hi, v);
                 if (now <= at) break;   // (a detent that moves nothing, or back)
                 at = now;
                 v = travelStep(d, d.hi, v, 1);
             }
-            const bool up = v == d.hi && travelOf(d, d.hi, d.lo) == 0.0f && fabsf(travelOf(d, d.hi, d.hi) - 1.0f) < 1e-5f;
+            const bool up = v == end && travelOf(d, d.hi, bottom) == 0.0f && fabsf(travelOf(d, d.hi, end) - 1.0f) < 1e-5f;
             const int top = v;
             v = travelStep(d, d.hi, v, -2 * kKnobTurn);
-            if (!up || v != d.lo || turns > 2 * kKnobTurn) bad += std::string(" ") + who + "." + d.name + " (" + std::to_string(turns) + " turns to " + std::to_string(top) + ")";
+            if (!up || v != bottom || turns > 2 * kKnobTurn) bad += std::string(" ") + who + "." + d.name + " (" + std::to_string(turns) + " turns to " + std::to_string(top) + ")";
         }
     };
     walk("COLOUR", engines::colour::kParamDefs, engines::colour::kParams);
@@ -287,7 +292,13 @@ static void knobTravel() {   // a time or a frequency moves by ratio (app/KnobTr
         const engines::EngineDesc* e = engines::find((core::UnitId)u);
         if (defs && e) walk(e->name, defs, n);
     }
-    ok(bad.empty(), "a time knob reaches both ends, and every detent moves it:" + bad);
+    ok(bad.empty(), "a knob that travels unevenly reaches both ends, and every detent moves it:" + bad);
+    ok(two.empty(), "a knob travels one way (core::kTravel):" + two);
+    const core::ParamDef level = {"LEVEL", 0, 1000, 800, core::Display::Permille, core::kLowFine, nullptr}, pass = {"HPF", 0, 1350, 0, core::Display::Pitch, core::kHighFine, nullptr};
+    ok(travelAt(level, 1000, 0.5f) == 250 && travelAt(pass, 1350, 0.5f) == 1013, "a level's middle is a quarter, a high-pass's middle three quarters of the way");
+    const core::ParamDef cut = {"HI CUT", 0, 20000, 0, core::Display::Hz, core::kOffAtTop, nullptr};
+    ok(travelStep(cut, cut.hi, 0, 1) == 0 && travelStep(cut, cut.hi, 0, -1) == 20000 && travelStep(cut, cut.hi, 20000, 1) == 0 && travelStep(cut, cut.hi, 20000, -1) > 18000, "a low-pass turned down from OFF starts to close, and is OFF again one detent past its top");
+    ok(travelStep(cut, cut.hi, 60, -1) == 60 && travelStep(cut, cut.hi, 60, 1) > 100, "an older song's darker value stays until it is turned up");
     const core::ParamDef decay = {"DECAY", 5, 8000, 300, core::Display::Ms, 0, nullptr};
     ok(travelStep(decay, decay.hi, 300, 1) - 300 < 30 && travelStep(decay, decay.hi, 4000, 1) - 4000 > 100, "one detent is a little at 300 ms and a lot at 4 s");
 }

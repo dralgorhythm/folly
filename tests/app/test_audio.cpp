@@ -1311,6 +1311,30 @@ static void testMidi(SampleLib* lib) {
         for (const Sent& m : gSent) if ((m.st & 0xF0) == 0x90 && (m.d2 < 1 || m.d2 > 127)) velOk = false;
         ok(velOk, "note-on velocities 1..127");
     }
+    {   // out: a lead on lane 9 sends its own notes, on 9, beside a kick that sends its trigger note on 10 (the MIDI file has the same: test_app.cpp)
+        InstRig r(lib);
+        gSent.clear();
+        r.inst->setMidi(&in, recordOut);
+        makeSound(r.pj->sounds[8], core::unit::Prism, engines::paramsOf);
+        r.pj->sounds[8].role = (uint8_t)Role::Lead;
+        r.pj->sounds[8].midiCh = kDrumChannel; r.pj->sounds[8].midiNote = 38;
+        r.pj->sounds[7].role = (uint8_t)Role::Kick;
+        for (const int l : {7, 8}) {
+            auto e = laneEd(*r.pj, 0, l);
+            e.mute = 0; e.eu = 0; e.root = 60;
+            r.pj->grounds[0].lanes[l].pitch = (uint8_t)Follow::Free;
+            for (auto st : e.st) st.ov = 0;
+            for (const int s : {0, 4, 8}) { e.st[s].ov = 1; e.st[s].note = (int8_t)s; }
+        }
+        r.tp.playing = 1; r.tp.playGen = 1;
+        r.run(3000);
+        r.tp.playing = 0;
+        r.inst->stopAllSound();
+        r.run(3000);
+        std::string why;
+        ok(countSent(0x98, 60) && countSent(0x98, 64) && countSent(0x98, 68) && balanced(why), "a lead on lane 9 sends its three notes on 9: " + std::to_string(countSent(0x98)) + " " + why);
+        ok(countSent(0x99) > 0 && countSent(0x99) == countSent(0x99, 36), "and the kick beside it only its trigger note on 10");
+    }
     {   // out: a note whose part is a sampler with no sample still goes out (and ends)
         static SampleLib none;   // no samples at all: no hit starts
         InstRig r(&none);

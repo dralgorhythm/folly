@@ -138,6 +138,18 @@ void tune(Ground& g, int which) {
     }
 }
 
+// Steps that play only from LIFT up (l) or at PEAK (p), quieter than the beat they decorate
+void waiting(Ground& g, int lane, const char* bar) {
+    for (int i = 0; i < g.lanes[lane].len; ++i) {
+        const char c = bar[i % cap::kStepsPerBar];
+        StepCore& st = stepAt(g, lane, i);
+        if (c == '.' || stepOn(st)) continue;
+        st.flags |= kStepOn;
+        st.vel = 72;
+        st.energy = packEnergy(c == 'l' ? EN_LIFT : EN_PEAK, EN_PEAK, 1);
+    }
+}
+
 void demoGround(Ground& g, int which) {
     makeGround(g);
     g.bars = kDemoBars;
@@ -209,6 +221,15 @@ void demoGround(Ground& g, int which) {
                 StepCore& st = stepAt(g, lane, i);
                 if (stepOn(st)) st.energy = packEnergy(EN_GROUND, energyHi(st), ratchet(st));
             }
+    // ENERGY up: a few hits wait for LIFT, and a few more for PEAK (FILL is PEAK too). Ground 1's claps are played by hand, so none wait there.
+    static constexpr int kWaits[] = {D_KICK, D_CLAP, D_HAT}, kWaitLanes = sizeof kWaits / sizeof kWaits[0];
+    static const char* const kWaiting[kDemoGrounds][kWaitLanes] = {   // a bar of KICK, CLAP and HAT: l from LIFT, p at PEAK, only where the lane has no hit
+        {"..........l....p", nullptr, nullptr},
+        {"..........l....p", ".......l.p......", "...l...p...l...p"},
+        {nullptr, nullptr, "l...l...l...l..."},
+        {".......p..l...l.", ".......l.p....l.", ".l.....p.l...p.."},
+    };
+    for (int k = 0; k < kWaitLanes; ++k) if (kWaiting[which][k]) waiting(g, kWaits[k], kWaiting[which][k]);
 }
 }  // namespace
 
