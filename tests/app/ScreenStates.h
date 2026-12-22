@@ -713,6 +713,12 @@ inline const ScreenStateList& screenStates() {
         {"source_phrase", [](Rig& r) { phraseLane(r, 18); r.play(20 * 8); r.key(Key::Osc2); }},
         {"source_chords", [](Rig& r) { r.sv.bank = &HostServices::chordPhrase(); r.pj->key = 9; r.pj->scale = kScaleMinor; r.ui->takePhrase(0, r.sv.bank->at(0)); r.lane(0).source = SRC_PHRASE; r.key(Key::Osc2); }},
         {"source_rhythm", [](Rig& r) { phraseLane(r, 49); r.key(Key::Osc2); }},
+        // LEAN: a lane's hits off their lines, on SOURCE's pictures, HOME's rows and STEP's field (over a step's own NUDGE)
+        {"lean_ring", [](Rig& r) { r.lane(0).euK = 5; r.lane(0).lean = 9; r.play(20 * 8); r.key(Key::Osc2); }},
+        {"lean_phrase", [](Rig& r) { phraseLane(r, 18); r.lane(0).lean = -7; r.play(20 * 8); r.key(Key::Osc2); }},
+        {"lean_world", [](Rig& r) { makeDemo(*r.pj); r.lane(2).lean = 12; r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2); }},
+        {"lean_home", [](Rig& r) { makeDemo(*r.pj); for (int l = 0; l < app::kLanes; ++l) r.lane(l).lean = (int8_t)(12 - l % 3 * 12); r.play(6 * 375); }},
+        {"lean_step", [](Rig& r) { r.lane(0).lean = 8; app::stepAt(r.pj->grounds[0], 0, 4).micro = -12; r.stepNext(); }},
         // SHIFT held alone (C2): the panel map, on HOME and on STEP (their own SHIFT rows); SHIFT + a turn: no map, the knobs say FAST
         {"shift_map", [](Rig& r) { r.ui->keyDown(Key::Shift); shiftMapUp(r); }},
         {"shift_map_step", [](Rig& r) { r.stepNext(); r.ui->keyDown(Key::Shift); shiftMapUp(r); }},

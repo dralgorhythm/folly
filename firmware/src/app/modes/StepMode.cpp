@@ -1,5 +1,6 @@
 #include "app/modes/StepMode.h"
 
+#include "app/Lean.h"
 #include "app/Panel.h"
 #include "app/StepNote.h"
 #include "app/Toasts.h"
@@ -83,8 +84,7 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) const {
         case StepNudge: {   // how far off its line it plays, in percent of a step
             const int m = p_.step(p_.ps.sel, p_.ps.cursor).micro;
             c.label.add("NUDGE");
-            if (m) c.value.sgn((m * 100 + (m > 0 ? 1 : -1) * cap::kTicksPerStep / 2) / cap::kTicksPerStep).ch('%'); else c.value.add("ON GRID");
-            if (m) c.dest.add(m < 0 ? "EARLY" : "LATE");
+            nudgeWords(c, m);
             return true;
         }
         case StepRatchet: {
