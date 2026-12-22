@@ -745,6 +745,43 @@ static void testChordsArpSequencer() {
     ok(r.seq->pending() == 0, "nothing left in the queue");
 }
 
+static void testLaneTrack() {   // HOME's track of a lane a world plays (B7): the last pass of the hit ring, laid along the lane
+    constexpr uint32_t kStep = cap::kTicksPerStep;
+    LaneHead h{};
+    h.source = SRC_WORLD;
+    h.len = 16;
+    auto track = [&](const HitRing& r) { LaneTrack t; trackOf(r, 2, h, 1, t); return t; };
+    auto places = [](const LaneTrack& t) { int n = 0; for (uint8_t v : t.at) n += v != 0; return n; };
+    HitRing ring;
+    ring.restart();
+    ok(places(track(ring)) == 0, "nothing played: an empty track");
+    ring.keep(2, 3 * kStep, 1, 0, 100, 16, kNoStep);                 // the pass before: overwritten when the head passed it
+    ring.keep(2, 9 * kStep, 1, 0, 90, 16, kNoStep);                  // the pass before, not reached again
+    ring.keep(2, 18 * kStep + kStep / 2, 1, 0, 80, 16, kNoStep);     // this pass, step 2 and a half
+    ring.keep(2, 19 * kStep, 0, 0, 70, 16, kNoStep);                 // another Ground's
+    ring.keep(2, 20 * kStep, 1, 0, 60, 16, 4);                       // a step of the lane's own
+    ring.keep(2, 23 * kStep, 1, 0, 50, 16, kNoStep);                 // decided ahead of the playhead
+    ring.mark(21, 21);
+    LaneTrack t = track(ring);
+    ok(places(t) == 2 && t.at[2 * 4 + 2] == 80 && t.at[9 * 4] == (90 | LaneTrack::kBefore), "this pass bright where it fell, the one before dim ahead of the head, nothing else");
+    ring.mark(21, 5);   // a Ground that landed eleven steps ago: the lane's place counts from there
+    t = track(ring);
+    ok(t.at[2 * 4 + 2] == 80 && places(t) == 2, "the place is the Ground's, not the run's");
+    h.source = SRC_PHRASE;
+    ok(places(track(ring)) == 3, "a phrase's hits are its steps: they show");
+
+    auto pj = std::make_unique<Project>();
+    makeDefaultProject(*pj);
+    LaneHead& l = pj->grounds[0].lanes[7];
+    for (Ground& g : pj->grounds) g.lanes[7].source = SRC_STEPS;
+    for (Ground& g : pj->grounds) for (int i = 0; i < g.lanes[7].len; ++i) stepAt(g, 7, i).flags &= (uint8_t)~kStepOn;
+    l.source = SRC_WORLD; l.world = 0;
+    pj->grounds[0].worlds[0].type = core::kNoUnit;
+    ok(!lanePlays(*pj, 7), "an empty world slot plays nothing");
+    pj->grounds[0].worlds[0].type = core::unit::Fireflies;
+    ok(lanePlays(*pj, 7), "a world's lane plays, so MIX never calls it silent");
+}
+
 static void testLaneKeysPlay() {   // design L9 (U03 #158): on HOME a lane key plays its sound and selects; SHIFT selects silently
     Rig r;
     r.run(1);
@@ -5670,6 +5707,7 @@ int main() {
     testSampler();
     testChordsArpSequencer();
     testCounterDiceAndTicks();
+    testLaneTrack();
     testLaneKeysPlay();
     testEventQueue();
     testRowPlays();
