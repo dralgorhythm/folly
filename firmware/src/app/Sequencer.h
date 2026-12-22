@@ -38,6 +38,11 @@ struct NoteStart {
     float vel01;
     int8_t slice;          // a sampler lane: the slice it plays, -1 the sample as ever
     uint8_t sliceRev;      // 1: this hit plays its slice the other way round (RND REV)
+    // A chord step's notes say where its root is, for a sound that plays only that (app/ChordSound.h). On the first note: kChordRoot, it is the root
+    // itself, or the semitones from it to the root (so the root can start at once, not at the end of a strum). On the others: kChordOther. 0: not a
+    // chord (a single note, an arpeggio's, a world's hit).
+    static constexpr int8_t kChordRoot = 127, kChordOther = -128;
+    int8_t toRoot = 0;
     core::Tick tick;       // when it falls in musical time, ticks since PLAY (C1): what the hit list pins. A strum's notes share their step's
     uint8_t rank;          // 0 a step's; a world hit's rank (design L4), what Energy cuts on
     // The step's sound locks as the sink holds them from the read (NoteSink::reserveAhead), or kNoAhead: none (X03c: a queued start carries no
@@ -46,6 +51,7 @@ struct NoteStart {
     static constexpr uint8_t kNoAhead = 0xFF;
     uint8_t ahead = kNoAhead;
 };
+static_assert(sizeof(NoteStart) == 24, "a bigger NoteStart costs every queued event's copy (see value)");
 
 class NoteSink {
    public:

@@ -1,0 +1,207 @@
+// A chord step on a sound that is a whole chord, or on a lane of one voice, plays the chord's root alone (app/ChordSound.h): sample for sample what
+// the lane plays with no chord on the step. A song from before the rule keeps every note.
+//   ctest --test-dir tests/build -R chord_sound
+#include <stdio.h>
+#include <string.h>
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "SaveTo.h"
+#include "app/ChordSound.h"
+#include "app/Kit.h"
+#include "app/Model.h"
+#include "app/PresetSound.h"
+#include "app/ProjectFile.h"
+#include "app/SampleLib.h"
+#include "app/Theory.h"
+#include "audio/Instrument.h"
+#include "engines/Registry.h"
+
+using namespace app;
+namespace fm = engines::fm;
+
+namespace {
+int checks = 0, fails = 0;
+void ok(bool c, const std::string& m) {
+    ++checks;
+    if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
+}
+
+struct MemSink : ByteSink {
+    std::vector<uint8_t> bytes;
+    bool write(const void* d, size_t n) override { bytes.insert(bytes.end(), (const uint8_t*)d, (const uint8_t*)d + n); return true; }
+};
+struct MemSource : ByteSource {
+    const std::vector<uint8_t>& bytes;
+    size_t pos = 0;
+    explicit MemSource(const std::vector<uint8_t>& b) : bytes(b) {}
+    bool read(void* d, size_t n) override {
+        if (pos + n > bytes.size()) return false;
+        memcpy(d, bytes.data() + pos, n);
+        pos += n;
+        return true;
+    }
+};
+
+struct Step { int chord, inv, spread, strum; };
+constexpr Step kSingle{0, 0, 0, 0};
+int typeOf(const char* name) {
+    for (int i = 0; i < kChordCount; ++i) if (!strcmp(kChords[i].name, name)) return i;
+    return 0;
+}
+
+struct Rig {
+    SampleLib lib;
+    std::vector<int16_t> store = std::vector<int16_t>(kFactoryFrames);
+    std::unique_ptr<Project> pj{new Project};
+    Rig() { buildFactorySamples(lib, store.data(), store.size()); }
+
+    // lane 1 alone: FM with `chord` in its voices, a step on beats 1 and 3
+    void lane(int chord, int voices, Follow f, int key, int scale) {
+        makeDefaultProject(*pj);
+        pj->key = (uint8_t)key;
+        pj->scale = (uint8_t)scale;
+        for (int l = 0; l < kLanes; ++l) pj->sounds[l].mute = l != 0;
+        v10::setEngine(*pj, 0, core::unit::Fm, engines::paramsOf);
+        pj->sounds[0].params[fm::CHORD] = (int16_t)chord;
+        pj->sounds[0].voices = (uint8_t)voices;
+        LaneHead& h = pj->grounds[0].lanes[0];
+        h.source = SRC_STEPS;
+        h.len = 16;
+        h.root = 60;
+        h.pitch = (uint8_t)f;
+    }
+    std::vector<float> play(const Step& s, int note = 0) {
+        Ground& g = pj->grounds[0];
+        for (int i = 0; i < 16; ++i) {
+            StepCore& c = stepAt(g, 0, i);
+            c.flags = (uint8_t)(i % 8 == 0 ? c.flags | kStepOn : c.flags & ~kStepOn);
+            c.note = (int8_t)note;
+            clearLocks(g, stepPos(0, i));
+        }
+        for (int i = 0; i < 16; i += 8) {
+            const int v[] = {s.chord, s.inv, s.spread, s.strum};
+            for (int k = 0; k < kLockSteps; ++k) if (v[k]) setLock(g, stepPos(0, i), lockKeyOfStep((LockStep)k), (int16_t)v[k]);
+        }
+        Transport tp;
+        std::unique_ptr<audio::Instrument> inst(new audio::Instrument);
+        inst->init(44100.0, *pj, tp, lib);
+        tp.playing = 1;
+        tp.playGen = 1;
+        std::vector<float> out;
+        float l[32], r[32];
+        for (int b = 0; b < 44100 * 2 / 32; ++b) {
+            inst->beginBlock();
+            inst->render(l, r, 32);
+            out.insert(out.end(), l, l + 32);
+            out.insert(out.end(), r, r + 32);
+        }
+        return out;
+    }
+};
+bool sounds(const std::vector<float>& x) { for (float v : x) if (v > 0.01f) return true; return false; }
+
+void testRoot(Rig& r) {
+    const struct { const char* name; Follow f; int note; } lanes[] = {{"FREE", Follow::Free, 0}, {"FREE on the second step of the scale", Follow::Free, 2}, {"KEY", Follow::Key, 1}};
+    const Step steps[] = {{typeOf("MIN7"), 0, 0, 0}, {typeOf("MIN"), 1, 0, 0}, {typeOf("MAJ7"), 2, 1, 0}, {typeOf("MIN"), 2, 0, 30}, {typeOf("OCT"), 0, 0, 0}};
+    for (const auto& l : lanes)
+        for (const auto& [chord, voices] : {std::pair<int, int>{fm::kMin7, 4}, {fm::kOff, 1}}) {
+            r.lane(chord, voices, l.f, 2, 2);
+            const std::vector<float> root = r.play(kSingle, l.note);
+            ok(sounds(root), "it sounds");
+            for (const Step& s : steps) {
+                const std::string what = std::string(l.name) + (chord ? ", a chord sound: " : ", one voice: ") + kChords[s.chord].name + " inversion " + std::to_string(s.inv) + (s.strum ? " strummed" : "");
+                // (an inversion lifts the root with the notes under it: then its octave)
+                const std::vector<float> got = r.play(s, l.note);
+                bool same = got == root;
+                if (!same && s.inv) {
+                    r.pj->grounds[0].lanes[0].root += 12;
+                    same = r.play(kSingle, l.note) == got;
+                    r.pj->grounds[0].lanes[0].root -= 12;
+                }
+                ok(same, what + " plays its root alone, at once");
+            }
+        }
+    // a lane that follows the chord: its voicing is led, so the root's octave is the voicing's; one note sounds, of the root's pitch class
+    r.lane(fm::kMinor, 4, Follow::Chord, 2, 2);
+    const std::vector<float> one = r.play({typeOf("MIN"), 0, 0, 0});
+    bool found = false;
+    for (int oct : {-12, 0, 12}) {
+        r.pj->grounds[0].lanes[0].root = (uint8_t)(60 + oct);
+        found = found || r.play(kSingle) == one;
+    }
+    ok(sounds(one) && found, "a CHORD lane's led chord too");
+}
+
+void testKept(Rig& r) {
+    const Step min{typeOf("MIN"), 0, 0, 0};
+    r.lane(fm::kOff, 4, Follow::Free, 0, 0);
+    ok(r.play(min) != r.play(kSingle), "a sound that is one note plays the whole chord");
+    r.lane(fm::kFifth, 4, Follow::Free, 0, 0);
+    ok(r.play(min) != r.play(kSingle), "and one that is a fifth: a chord step stays a chord");
+    r.lane(fm::kOff, 4, Follow::Free, 0, 0);
+    r.pj->sounds[0].params[fm::CHORD] = fm::kMin7;
+    r.pj->sounds[0].stacks = 1;
+    ok(r.play(min) != r.play(kSingle), "a song from before the rule keeps every note");
+    r.pj->grounds[0].lanes[0].arp.mode = 1;
+    const std::vector<float> was = r.play(min);
+    r.pj->sounds[0].stacks = 0;
+    ok(r.play(min) == was, "an arpeggio still walks the chord");
+}
+
+void testWhich(Rig& r) {
+    r.lane(fm::kOff, 4, Follow::Free, 0, 0);
+    Sound s = r.pj->sounds[0];
+    const Lock on{(uint8_t)fm::CHORD, 0, fm::kMajor};
+    ok(rootOnly(s, r.lib, &on, 0) == RootOnly::No && rootOnly(s, r.lib, &on, 1) == RootOnly::ChordSound, "a step that locks CHORD on is a chord sound");
+    s.engine = core::unit::Sampler;
+    s.params[0] = 3;
+    ok(rootOnly(s, r.lib, &on, 0) == RootOnly::No, "a sample of one note is not");
+    r.lib.items[3].path = "LOFT TONES/Rave Stab Min.wav";
+    const char tags[] = "Rave Stab Min.wav\tCHORD\t60\t-9.4\t-\t0.590\t0.5\tWHOLE\n";
+    ok(r.lib.applyTags(3, 4, tags, sizeof tags - 1) == 1 && r.lib.items[3].level == 1 && rootOnly(s, r.lib, &on, 0) == RootOnly::ChordSound, "one its folder's TAGS.TXT calls WHOLE is");
+    const char plain[] = "Rave Stab Min.wav\tCHORD\t60\t-9.4\t-\t0.590\t0.5\n";
+    r.lib.applyTags(3, 4, plain, sizeof plain - 1);
+    ok(rootOnly(s, r.lib, &on, 0) == RootOnly::No, "and no other");
+    r.lib.items[3].path = nullptr;
+}
+
+void testFile(Rig& r) {
+    r.lane(fm::kMin7, 4, Follow::Free, 0, 0);
+    std::unique_ptr<Project> back(new Project), scratch(new Project);
+    for (int stacks : {0, 1}) {
+        r.pj->sounds[0].stacks = (uint8_t)stacks;
+        MemSink f;
+        MemSource src(f.bytes);
+        ok(writeProject(*r.pj, f, &r.lib) && readProject(src, *scratch, *back, &r.lib) && back->sounds[0].stacks == stacks, "saved and loaded: " + std::to_string(stacks));
+    }
+    std::unique_ptr<Kit> kit(new Kit), kb(new Kit);
+    kitOf(*r.pj, "STACKS", *kit);
+    MemSink f;
+    MemSource src(f.bytes);
+    ok(kit->sounds[0].stacks == 1 && writeKit(*kit, f, &r.lib) && readKit(src, *scratch, *kb, &r.lib) && kb->sounds[0].stacks == 0, "a kit from a file brings the rule");
+    for (const char* name : {"k8", "dec22"}) {
+        FILE* o = fopen((std::string(DBOY_STORAGE_FIXTURES "/") + name + "_song.nmpj").c_str(), "rb");
+        struct Src : ByteSource { FILE* f; bool read(void* d, size_t n) override { return fread(d, 1, n, f) == n; } } os;
+        os.f = o;
+        bool all = o && readProject(os, *scratch, *back, &r.lib);
+        for (int l = 0; l < kLanes; ++l) all = all && back->sounds[l].stacks == 1;
+        if (o) fclose(o);
+        ok(all, std::string(name) + "'s song keeps its chords as they were");
+    }
+    v10::setEngine(*back, 0, core::unit::Fm, engines::paramsOf);
+    ok(back->sounds[0].stacks == 0, "a sound chosen since then does not");
+}
+}  // namespace
+
+int main() {
+    Rig r;
+    testRoot(r);
+    testKept(r);
+    testWhich(r);
+    testFile(r);
+    printf("chord sound: %d checks, %d failed\n", checks, fails);
+    return fails ? 1 : 0;
+}

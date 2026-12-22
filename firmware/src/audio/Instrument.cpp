@@ -9,6 +9,7 @@
 
 #include <atomic>
 
+#include "app/ChordSound.h"
 #include "app/MidiMap.h"
 #include "app/PresetSound.h"
 #include "core/Cold.h"
@@ -897,13 +898,19 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     // the lane's MIDI channel hears it too: the sent note's slot rides in the handle, so the end goes out where the start did
     const int sent = rendering_ ? 0 : sendOn(ns);
     const int32_t sentBits = (int32_t)sent << kSentShift;
+    // a chord step on a sound that is a chord already: its root alone (the MIDI channel above has the whole chord)
+    int pitch = ns.pitch;
+    if (ns.toRoot && ns.toRoot != NoteStart::kChordRoot && rootOnly(sound(p), *lib_, locks, p == trialOn_ && otherEngine(p) ? 0 : nLocks) != RootOnly::No) {
+        if (ns.toRoot == NoteStart::kChordOther) return sent ? (sentBits | kNoInternal) : -1;
+        pitch += ns.toRoot;
+    }
     // the part changed type between the step being read and now (a strum, an arp): its pitch means something else, so it does not sound
     if (snd::sampler(*pj_, p) != (ns.sampler != 0)) return sent ? (sentBits | kNoInternal) : -1;
     if (snd::sampler(*pj_, p)) {
         const snd::Pages* ln = snd::samplerPages(*pj_, ns.pattern, ns.lane);
         SampleHit hit;
         int32_t h = -1;
-        bool played = makeHit(ln, locks, nLocks, ns.pitch, ns.vel01 * 127.0f, *lib_, sr_, hit, pj_->key);
+        bool played = makeHit(ln, locks, nLocks, pitch, ns.vel01 * 127.0f, *lib_, sr_, hit, pj_->key);
         if (played && ns.slice >= 0) {   // (the table may have changed since the note was queued: then nothing, not the whole sample)
             const SliceMap* sm = findSlices(*pj_, (int)(hit.smp - lib_->items));
             played = sm && applySlice(hit, ln, *sm, ns.slice, ns.sliceRev != 0, bpm(), ns.lane);
@@ -920,7 +927,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         return (h & ((1 << kSentShift) - 1)) | sentBits;
     }
     if (p == previewPart_ && preview_[0].state == 0) endPreview();   // the lane plays: its own notes show the sound on trial
-    const int k = nev_ < kChordNotes - 1 ? allocNote(p, ns.pitch, false) : -1;   // (room is kept for an end)
+    const int k = nev_ < kChordNotes - 1 ? allocNote(p, pitch, false) : -1;   // (room is kept for an end)
     if (k < 0) return sent ? (sentBits | kNoInternal) : -1;
     {   // LISTEN's VEL, VALUE and PER HIT read the lane's latest hit
         const int v127 = (int)(ns.vel01 * 127.0f + 0.5f);

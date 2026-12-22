@@ -795,15 +795,19 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
         }
     } else {
         uint32_t gate = (uint32_t)(span * gateLen(st.gate) / kGatePerStep);
+        const int rootAt = nn > 1 ? harm_.rootAmong(head(li), f, smp, st.note, core::tickAt(line), notes, nn) : 0;
         if (f != Follow::Free) {
             if (head(li).stray)   // STRAY, note k of the step on its k-th dice (a ratchet repeats the step's notes as they fell)
                 for (int k = 0; k < nn; ++k) notes[k] = harm_.strayed(li, head(li).stray, f, notes[k], tick, (uint32_t)k);
             if (smp) toTonic(li, notes, nn);
         }
+        const int toRoot = rootAt == 0 ? (int)NoteStart::kChordRoot : scale ? scaled(notes[rootAt]) - scaled(notes[0]) : notes[rootAt] - notes[0];
+        const auto mark = [&](int k) { if (nn > 1) e.note.toRoot = (int8_t)(k ? (int)NoteStart::kChordOther : toRoot); };
         if (ratchets == 1) {
             probe(ProbeKind::Hit, tick, li, kStepOrigin, hitVel);
             if (followed) hitFollowers(li, hitAt(tick), nowMs);
             for (int k = 0; k < nn; ++k) {
+                mark(k);
                 emit(at, k * st.strum / 1000.0, notes[k], gate);
                 if (followed) echoNote(e, li, notes[k], at);
             }
@@ -815,6 +819,7 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
                 if (probe_) probe(ProbeKind::Hit, core::tickAt(pos), li, kStepOrigin, hitVel);
                 if (followed) hitFollowers(li, hitAt(core::tickAt(pos)), nowMs);
                 for (int k = 0; k < nn; ++k) {
+                    mark(k);
                     emit(pos, k * st.strum / 1000.0, notes[k], gate);
                     if (followed) echoNote(e, li, notes[k], at);
                 }

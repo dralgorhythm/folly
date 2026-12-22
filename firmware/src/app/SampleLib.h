@@ -26,6 +26,7 @@ struct SampleItem {
     uint8_t bad;                 // the file could not be read: not tried again until the card is started again
     uint8_t role;                // app::Role, from the folder's TAGS.TXT or else the folder's name (0: none)
     uint8_t root;                // the MIDI note a pitched sample sounds at, from TAGS.TXT (0: none)
+    uint8_t chord;               // it was recorded as a whole chord, from TAGS.TXT (app/ChordSound.h)
     uint8_t partial;             // data holds only the start of the sample (a preview of a long one: board/Card loadForAudition)
 };
 
@@ -48,7 +49,7 @@ struct SampleLib {
     int catStep(int c, int dir, bool all) const;   // the nearest category that way that has samples, or c at the end. `all`: ALL is one of them
     int catsInUse(int c, int& place) const;        // how many categories have samples, and c's place among them, from 0
     // Tags (research/instrument-design.md 16.5, C11). A folder's TAGS.TXT (tools/sample_prep.py, tools/sample_pack.py) has a line a
-    // file: name, role, root (MIDI or -), three columns read elsewhere, and level (dB), tab-separated, # comments. Tags samples first..end-1 (one
+    // file: name, role, root (MIDI or -), three columns read elsewhere, level (dB), and WHOLE when it is a whole chord, tab-separated, # comments. Tags samples first..end-1 (one
     // folder's) by file name, capitals not counted; returns how many. `text` need not end on a whole line: the rest is left over.
     // A sample no line names keeps the role its folder's name gives (roleOfFolder).
     int applyTags(int first, int end, const char* text, size_t n, size_t* used = nullptr);
