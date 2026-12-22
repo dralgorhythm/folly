@@ -6,7 +6,7 @@ It is STEP's second face (the right arrow). Every key and knob on it: `docs/KEYM
 
 ## The screen
 
-Sixteen rows, ten columns of 90 px. A cell shows the note and the velocity, `C-4 100`, and `C-4` is the note the step editor calls C4. A sharp is `C#4`. An empty step is dashes. On a sampler lane the note is a pitch, `+03`. Below octave 0, which only a low root reaches, the sign can't be the dash: `C_1`, `C#_1`.
+Sixteen rows, ten columns of 90 px. A cell shows the note and the velocity, `C-4 100`, and `C-4` is the note the step editor calls C4. A black key is `C#4`, or `Db4` in a key with flats. An empty step is dashes. On a sampler lane the note is a pitch, `+03`. Below octave 0, which only a low root reaches, the sign can't be the dash: `C_1`, `C#_1`.
 
 The note is the one that plays: with a project scale set, a synth lane shows the note after the scale has moved it, and a high root that runs out of notes shows the top one. It is the same on the NOTE knob.
 
@@ -37,7 +37,7 @@ Any knob on an empty step puts the last note on it first, so there is one rule, 
 
 On a synth lane the chord's notes come from `stepPitches()`, written to match the sequencer step for step and tested against it, so with a scale they are the notes after the scale.
 
-Where the lane's sound is a chord by itself (FM with CHORD on, a sample marked WHOLE in its folder's TAGS.TXT), or has one voice, a chord step plays its root alone, and the header says ROOT ONLY and why (`app/ChordSound.h`). The MIDI channel still sends the whole chord, an arpeggio still walks it, and a song saved before this rule keeps every note.
+Where the lane's sound is a chord by itself, a chord step doesn't stack on it (`app/ChordSound.h`). An FM sound with CHORD on takes the step's chord for that step, in one voice, so it stays in the song's key. A sample marked WHOLE in its folder's TAGS.TXT can't change its chord: it plays the step's root alone, as does any lane of one voice and a step that locks CHORD itself, and the header says ROOT ONLY and why. The MIDI channel still sends the whole chord, an arpeggio still walks it, and a song saved before this rule keeps every note.
 
 On a sampler lane the sample knob works as in the sample browser (docs/SAMPLE_BROWSER.md): SHIFT turns the folder and nothing is picked until the knob turns again, with the name in amber until then. A step with no sample of its own shows the lane's, unless the folder knob is elsewhere: then it shows, in amber, what the next turn takes. A chord on a sampler lane does play, so a step that has one says so, but it can't be set here.
 
