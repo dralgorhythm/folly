@@ -76,7 +76,8 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | WORLD fireflies | 21 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 45 | U04: a grain changes one dune; a toppling throws a dust puff; the hopper moves to the grain's site |
 | SOURCE world | 33 | the world's small face on the lane that plays it, and the lane's last pass |
-| SONG roll | 45 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
+| SONG roll | 41 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
+| LISTEN meters | 29 | four needles swinging the whole of their reach, and what each listens to moving under it |
 | WORLD ringing | 26 | S03 Bell Tower: a row moves the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the lead itself is static |
 | WORLD loom | 153 | S05 Warp and Weft: a pick is ~70-90 (one cloth row, the eight heddles, the pencil draft, the shuttle hopping band to band as each sounds, the sounded band ringing); the worst is the bar's wind-on, which redraws the cloth (L19 aim ~60: over) |
 | WORLD aftershock | 33 | S02 Echo Hall: stone walls and the listener are static; the front's ripple arcs and three echoes move out and home (#587) |

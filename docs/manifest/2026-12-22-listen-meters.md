@@ -1,0 +1,1 @@
+| 2026-12-22 | LISTEN is four needle meters, each with a cable down to what it listens to, in place of four sliders | Screen goldens `listen_drum` and `listen_none` | The page was still and mostly empty until something was set; the needle, the reach and the source now each have a picture that moves | Jordan, 2026-12-21 16:15Z (play faces first, engaging and audio-visual) |
