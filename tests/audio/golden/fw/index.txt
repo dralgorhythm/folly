@@ -1,13 +1,13 @@
 # scene frames fnv1a64 tolerance (exact, or an SNR in dB): tests/audio/test_audio_golden.cpp. A change here needs a line in docs/CHANGE_MANIFEST.md
 # toolchain gcc-13.3.0/glibc-2.39
-exact-v10 176384 930b2d645042070e 60
+exact-v10 176384 fe2033e8031b462f 60
 factory-demo 176384 4d5a00a935efed2f 60
 fx-amp 132288 d491fde36551730f 60
 fx-chorus 132288 aa763d15e6686c61 60
 fx-comp 132288 a8d5337258007223 60
 fx-delay 132288 c9a4be3f56e00edd 60
-fx-reverb 132288 e0ee3f73292bfc60 60
-presets-library 8995584 2bc9e24b72a9ddd3 60
+fx-reverb 132288 62dfdc03e7ba9e11 60
+presets-library 8995584 a0e9b5b700b0f6e6 60
 prism-model-0 88192 c65f12393ac447a7 60
 prism-model-1 88192 ef76fb8cbe48a4bf 60
 prism-model-2 88192 2da5433060b6881b 60

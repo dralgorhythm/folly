@@ -4,17 +4,23 @@
 
 namespace fx {
 
-// Dattorro's plate (J. Audio Eng. Soc. 1997) at 44.1 kHz: his 29,761 Hz table x 1.48. Lines 0-3 the input allpasses, 4-6 arm A (allpass,
-// allpass, delay), 7-9 arm B, 10 the pre-delay (its length is set apart).
-static const float kLen[] = {210, 158, 561, 410, 996, 2667, 6598, 4436, 1800, 3720};
+// Dattorro's plate (J. Audio Eng. Soc. 1997) at 44.1 kHz: his input allpasses x 1.48 (lines 0-3), then a loop of our own: 4-6 arm A (allpass,
+// allpass, delay), 7-9 arm B, 10 the pre-delay (its length is set apart). The loop's allpasses are short on purpose. An allpass holds the
+// frequencies it resonates at up to 4x as long as it is, so they go round the loop less often and outlive the rest: with one of 4,436 samples
+// here the tail rang every 119 ms (PLATE) and 40 ms (ROOM) and sagged. Lengths, gain and taps are from a search at equal tail length
+// (docs/manifest/2026-12-22-plate-loop.md); tests/fx/fx_tails.cpp holds the result.
+static const float kLen[] = {210, 158, 561, 410, 841, 934, 7986, 1011, 1000, 8445};
 static const float kSizeMax = 1.5f;                       // PLATE spans 0.7..1.5 of the table (the HALL's SIZE range); ROOM 0.25..0.5
 static const float kPreMaxMs = 200.0f;
 static const float kEarlyMs[2][3] = {{7.1f, 17.3f, 31.9f}, {11.3f, 23.9f, 41.0f}};   // ROOM's first reflections, left and right
 static const float kEarlyGain[3] = {0.9f, 0.6f, 0.4f};
-static const float kModMax = 40.0f;                       // samples of arm A's modulated read at MOD 100 (ROOM: a third)
-static const float kArmAp = 0.6f;                         // the loop's allpasses ("decay diffusion")
+static const float kModMax = 40.0f;                       // samples of arm A's modulated read at MOD 100 (ROOM: two thirds)
+static const float kArmAp = 0.55f;                        // the loop's allpasses ("decay diffusion")
+// DECAY's seconds to the loop's: tails as long as they were with the old loop, whose allpasses stretched them by a third and let none die in
+// less than about 1.9 passes (PLATE: 1.5 s, so DECAY did nothing under 0.8 s). The floor is softer now, and the knob works to its bottom
+static const float kDecayScale = 1.33f, kDecayPasses = 1.9f;
 static constexpr int kInputAps = 4;   // count-ok: Dattorro's input diffusers, lines 0-3
-static const float kInGain = 0.44f, kOutGain = 0.6f;      // level-matched to the HALL (tail RMS 0.4-2.4 s after a clap, same send and return)
+static const float kInGain = 0.44f, kOutGain = 0.55f;     // level-matched to the HALL (tail RMS 0.4-2.4 s after a clap, same send and return)
 static const float kCloudIn = 0.75f;                      // CLOUD's input allpasses: Dattorro's most diffuse, fixed (CHARACTER is the shimmer)
 static const float kCloudOut = 1.12f;                     // CLOUD's return over the plate's: level-matched to PLATE (tail RMS after a clap)
 static const float kShimmerMax = 0.7f;                    // SHIMMER 100: 70% of arm B's feedback comes through the shifter
@@ -22,8 +28,9 @@ static const float kShimmerMax = 0.7f;                    // SHIMMER 100: 70% of
 // arm A's modulated read swings over the last kSwing samples of line 9 (MOD at most kModMax either way, and the margins flatScan keeps)
 static constexpr int kSwing = 2 * 40 + 8;   // count-ok: 2 * kModMax + 8
 static constexpr int kArmALine = 9;         // count-ok: the line arm A reads (arm B's delay)
-// the output taps: {line, 1/fraction of its length}, left then right. A line has at most one tap a side
-static constexpr int kTapAt[2][4][2] = {{{6, 3}, {5, 2}, {7, 4}, {9, 5}}, {{9, 3}, {8, 2}, {4, 4}, {6, 5}}};   // count-ok: two sides, four pairs
+// the output taps: {line, thousandths of its length}, left then right. A line has at most one tap a side
+static constexpr int kTapAt[2][4][2] = {{{6, 418}, {5, 500}, {7, 696}, {9, 569}}, {{9, 702}, {8, 500}, {4, 600}, {6, 200}}};   // count-ok: two sides, four pairs
+static int tapOf(int len, int thousandths) { return len * thousandths / 1000; }
 
 static int pow2Above(int n) { int p = 1; while (p < n) p <<= 1; return p; }
 static float onePole(float hz, float sr) { return 1.0f - expf(-6.2831853f * hz / sr); }
@@ -62,7 +69,7 @@ void FxPlate::set(float size01, float decaySec, float dampHz, float preMs, float
     character_ = character01;
     kLp_ = freeze_ ? 1.0f : onePole(dampHz, sr_);   // (1: the damping passes everything)
     kHp_ = onePole(lowCutHz, sr_);
-    depth_ = mod01 * kModMax * (layout_ == ROOM ? 0.33f : 1.0f);
+    depth_ = mod01 * kModMax * (layout_ == ROOM ? 0.66f : 1.0f);
     voice();
 }
 
@@ -88,7 +95,7 @@ void FxPlate::sources(int i, int* at) const {
     at[TAIL] = base_[i] + len_[i] - (i == kArmALine ? kSwing : 1);   // (arm A's line: the near end of the read's swing)
     at[TAP_L] = at[TAP_R] = -1;
     for (int side = 0; side < 2; ++side)   // count-ok: left, right
-        for (const auto& t : kTapAt[side]) if (t[0] == i) at[TAP_L + side] = base_[i] + len_[i] / t[1];
+        for (const auto& t : kTapAt[side]) if (t[0] == i) at[TAP_L + side] = base_[i] + tapOf(len_[i], t[1]);
 }
 
 // the next line that is not at its length starts its fade; with none left the glide is over
@@ -135,8 +142,8 @@ void FxPlate::voice() {
     // a pass round the loop is both arms: krt twice. -60 dB after DECAY seconds
     float loop = 0.0f;
     for (int i = 4; i < kLines - 1; ++i) loop += (float)tgt_[i];
-    const float d = decay_ < 0.1f ? 0.1f : decay_;
-    kRtTo_ = powf(10.0f, -3.0f * (loop / sr_) / (2.0f * d));
+    const float pass = loop / sr_, d = kDecayScale * decay_, least = kDecayPasses * pass;
+    kRtTo_ = powf(10.0f, -3.0f * pass / (2.0f * sqrtf(d * d + least * least)));
     if (kRtTo_ > 0.98f) kRtTo_ = 0.98f;
     if (!gliding_) kRt_ = kRtTo_;
     if (freeze_) kRt_ = kRtTo_ = 1.0f;   // lossless: the allpasses keep the energy (FxReverb stops the modulation, so the read is whole samples)
@@ -160,8 +167,8 @@ void FxPlate::offsets() {
     modBase_ = base_[kArmALine];
     cross_ = (int)(modCentre_ - depth_) - 2;   // arm A's lowest read of line 9, back from its head (two spare: the LFO may drift a hair past 1)
     for (int k = 0; k < kTaps; ++k) {
-        tapL_[k] = kTapAt[0][k][0] == moving_ ? standIn_[TAP_L] : base_[kTapAt[0][k][0]] + len_[kTapAt[0][k][0]] / kTapAt[0][k][1];
-        tapR_[k] = kTapAt[1][k][0] == moving_ ? standIn_[TAP_R] : base_[kTapAt[1][k][0]] + len_[kTapAt[1][k][0]] / kTapAt[1][k][1];
+        tapL_[k] = kTapAt[0][k][0] == moving_ ? standIn_[TAP_L] : base_[kTapAt[0][k][0]] + tapOf(len_[kTapAt[0][k][0]], kTapAt[0][k][1]);
+        tapR_[k] = kTapAt[1][k][0] == moving_ ? standIn_[TAP_R] : base_[kTapAt[1][k][0]] + tapOf(len_[kTapAt[1][k][0]], kTapAt[1][k][1]);
     }
     if (moving_ == kArmALine) {
         modBase_ = standIn_[TAIL];
