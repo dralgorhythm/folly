@@ -242,7 +242,8 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
 // SHIFT held alone (C2, control clarity; Jordan's pick 2026-12-21: the screen names the keys, no sticker, L10): the panel's two key blocks as they sit,
 // each key with what is printed on it, what it is now (its page, or app/KeyMap.h nameOf) and, in amber, what SHIFT + it does on this page (KeyMap.h's SHIFT
 // rows). The order inside a block is the board's (a trio, a 3x3, a trio, then the block's odd key, at the outer corner).
-static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
+// `parts`: how many of its thirds are up, two columns of keys each
+static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc, int parts) {
     using namespace app::keymap;
     static constexpr Key kLeft[] = {Key::Stop, Key::Play, Key::Rec, Key::Add, Key::Up, Key::Clear, Key::Left, Key::Ok, Key::Right,
                                     Key::Copy, Key::Down, Key::Paste, Key::Mute, Key::Fill, Key::StepK, Key::Spare};
@@ -252,9 +253,11 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
     constexpr int kCols = 3, kCellW = 124, kCellH = 56, kPitchX = 132, kPitchY = 62, kTop = 64;
     const Place pl = ui.place();
     const Where here = whereAt(pl, ui.face());
-    cv.fill(0, kTop - 4, kWidth, kPillY - kTop, kScreenBg, 235);
     const Key* const blocks[] = {kLeft, kRight};
     const int x0s[] = {48, kWidth - 48 - (kCols - 1) * kPitchX - kCellW};
+    const int kEdge[app::kShiftMapParts + 1] = {0, x0s[0] + 2 * kPitchX - 4, x0s[1] + kPitchX - 4, kWidth};
+    const int right = kEdge[parts];
+    for (int i = 0; i < parts; ++i) cv.fill(kEdge[i], kTop - 4, kEdge[i + 1] - kEdge[i], kPillY - kTop, kScreenBg, 235);   // (one fill that grew would be sent again whole)
     const int perBlock = int(sizeof(kLeft) / sizeof(kLeft[0]));
     constexpr int kBlocks = int(sizeof(blocks) / sizeof(blocks[0]));
     for (int b = 0; b < kBlocks; ++b)
@@ -262,6 +265,7 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
             const Key k = blocks[b][i];
             const int col = i < perBlock - 1 ? i % kCols : b == 0 ? 0 : kCols - 1, row = i / kCols;   // the odd key: the outer corner
             const int x = x0s[b] + col * kPitchX, y = kTop + row * kPitchY;
+            if (x >= right) continue;
             const ViewRow* v = viewOfKey(k);
             const bool here_ = (v && v->place == pl) || k == Key::Shift;
             capsule(cv, x, y, kCellW, kCellH, here_ ? acc : 0);
@@ -307,7 +311,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     kModeViews[(int)ui.mode()].draw(cv, ui, f, acc);
     cv.popClip();
     if (f.hand) drawHand(cv, ui, f, acc);
-    else if (f.shiftMap) drawShiftMap(cv, ui, acc);
+    else if (f.shiftMap) drawShiftMap(cv, ui, acc, f.shiftMap);
     drawFrame(cv, ui, f, acc);
     // the toast: centred, 100 px above the bottom
     if (const char* msg = ui.toast()) {

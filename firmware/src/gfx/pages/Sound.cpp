@@ -180,6 +180,10 @@ static void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, cons
 }
 
 // A descriptor face (U02 #157). An engine's own faces are gfx/PrismFace.cpp and gfx/HitFace.cpp; an engine with no row in either draws its eight knobs as columns.
+// A list knob turned fast: the picture is the value it last showed (UiFrameState::late).
+static void showLate(const UiFrameState& f, const engines::PageDef& pg, int16_t* v, int n) {
+    if (f.late >= 0 && f.late < cap::kPageKnobs && pg.knob[f.late] < n) v[pg.knob[f.late]] = (int16_t)f.lateValue;
+}
 static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
     const Sound& so = pj.sounds[ui.part()];
@@ -191,6 +195,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         shownParams(ui.pattern(), pos, so, v, engines::prism::kParams);
         if (enginePageOf(page) >= np) return;
         const engines::PageDef& pg = pages[enginePageOf(page)];
+        showLate(f, pg, v, engines::prism::kParams);
         drawPrismFace(cv, pg, PrismFaceIn{v, f.banks, f.tp.playing != 0, f.hitAgeMs, f.active, hasScene(so.engine, pg) ? kPartHex[ui.part()] : acc});
         return;
     }
@@ -201,6 +206,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         int16_t v[cap::kSoundParams];
         shownParams(ui.pattern(), pos, so, v, nd);
         if (enginePageOf(page) < np) {
+            showLate(f, pages[enginePageOf(page)], v, nd);
             const HitFaceIn in{so.engine, v, f.tp.playing != 0, f.hitAgeMs, acc, &ui.samples()};
             if (const SceneDraw scene = sceneOf(so.engine, pages[enginePageOf(page)])) { scene(cv, in, kPartHex[ui.part()]); return; }
             if (drawHitFace(cv, pages[enginePageOf(page)], in)) return;
