@@ -8,6 +8,7 @@ namespace app {
 static constexpr int kHopsMax = 8192;     // a hop is 5 ms, longer for a sample past 40 s
 static constexpr int kCandidates = 128;
 static constexpr int kLookBack = 6;       // hops: 30 ms
+static constexpr int kLeadInUnder = 50;     // quieter than the loudest by this, 34 dB, it is the room before the sound
 static float* gOnset = nullptr;           // slicerInit (the SDRAM heap on the board)
 
 static void clearSlice(Slice& s, uint32_t start) {
@@ -32,6 +33,20 @@ static uint32_t zeroBefore(const int16_t* d, uint32_t at, uint32_t reach) {
     for (uint32_t i = at; i >= lo && i > 0; --i)
         if ((d[i - 1] <= 0 && d[i] >= 0) || (d[i - 1] >= 0 && d[i] <= 0)) return i;
     return at;
+}
+
+// The wait before a recording's first sound is not a slice: the first step would play nothing. The slices then begin at that sound.
+static void dropLeadIn(const int16_t* d, uint32_t n, SliceMap& m) {
+    if (m.count < 2) return;
+    int before = 0, top = 0;
+    for (uint32_t i = 0; i < n; ++i) {
+        const int v = d[i] < 0 ? -d[i] : d[i];
+        if (v > top) top = v;
+        if (i < m.s[1].start && v > before) before = v;
+    }
+    if (before * kLeadInUnder > top) return;
+    for (int i = 1; i < m.count; ++i) m.s[i - 1] = m.s[i];
+    memset(&m.s[--m.count], 0, sizeof(Slice));
 }
 
 void slicerInit() { if (!gOnset) gOnset = new float[kHopsMax]; }
@@ -132,6 +147,7 @@ int detectSlices(const int16_t* d, uint32_t n, uint32_t rate, int sens, int grid
         const uint32_t s = zeroBefore(d, at, reach);
         if (s > out.s[out.count - 1].start + reach) clearSlice(out.s[out.count++], s);
     }
+    dropLeadIn(d, n, out);
     return out.count;
 }
 

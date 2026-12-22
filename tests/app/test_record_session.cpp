@@ -43,6 +43,7 @@ struct FakeRec : Recorder, CardStore {
 static void keyTests() {
     FakeRec sv;
     RecordSession r(sv, sv);
+    r.settings().autoCapture = 0;
     Toast m = r.key(0);   // manual: starts a take
     ok(sv.starts == 1 && m == Toast::Recording, "manual REC starts a take and says so");
     ok(sv.listens == 0, "key() does not touch the input");
@@ -176,7 +177,7 @@ static void pollTests() {
 
     // a take that ends by itself
     sv.st.state = REC_DONE;
-    ok(r.poll(160, msg) && msg == Toast::TakeDone, "a take that ended says so");
+    ok(r.poll(160, msg) && msg == Toast::None, "a take that ended leaves it to the screen, whose line says what each key does");
     ok(r.poll(200, msg) && msg == Toast::None, "said once");
     sv.st.state = REC_IDLE;
     r.poll(240, msg);
