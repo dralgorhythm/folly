@@ -337,14 +337,17 @@ void bayFace(Canvas& cv, const int16_t* v, float base, bool playing) {
         if (size > 0) scenes::round(cv, 861 + i * 6 - (i & 1) * 9, 336 - i * 21, 2.0f + (float)size, 2.0f + 0.8f * (float)size, 0x70808e);
     }
 }
-// Filter 2's own two: the dotted curve is where a hit throws it (ENV), and the marks on the floor are where five notes, an octave apart, have it (KEY TRACK).
+// Filter 2's own two: the dotted curve is where a hit throws it (ENV), and the posts are where five notes, an octave apart, have it, middle C the
+// tallest (KEY TRACK).
 void secondMarks(Canvas& cv, const int16_t* v, float oct2, bool playing) {
     if (v[px::F2_ENV] && !playing) {
         const float fc = cutHz(oct2 + 7.0f * (u01(v[px::FENV]) + u01(v[px::F2_ENV])));
         for (int x = 6; x < kWidth; x += 12) cv.fill(x, dbY(two(v, 20.0f * powf(1000.0f, (float)x / (float)kWidth), fc)), kPx, kPx, kTwo);
     }
-    for (int k = -2; k <= 2; ++k)   // count-ok: C2 to C6
-        cv.fill(xOfHz(cutHz(oct2 + (u01(v[px::KEYTRK]) + u01(v[px::F2_KEYT])) * (float)k)) - 4, kBase + (k + 2) * kPx, 9, 2 * kPx, k ? kTwo : kInk);
+    for (int k = -2; k <= 2; ++k) {   // count-ok: C2 to C6
+        const int tall = k ? 21 : 36;
+        cv.fill(xOfHz(cutHz(oct2 + (u01(v[px::KEYTRK]) + u01(v[px::F2_KEYT])) * (float)k)) - 1, kBase + 6 - tall, 2 * kPx, tall, k ? kTwo : kInk);
+    }
 }
 void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
     const int16_t* v = in.v;
