@@ -222,7 +222,7 @@ def save(data):
     dump = lambda x: json.dumps(x, ensure_ascii=False)
     kits = []
     for k in data["kits"]:
-        head = ", ".join("%s: %s" % (dump(x), dump(k[x])) for x in ("name", "starter", "about"))
+        head = ", ".join("%s: %s" % (dump(x), dump(k[x])) for x in ("name", "group", "starter", "about") if x in k)
         kits.append("    {%s,\n     \"fx\": %s,\n     \"sounds\": [\n%s]}" % (head, dump(k.get("fx", {})), ",\n".join("       " + dump(s) for s in k["sounds"])))
     top = ",\n".join("  %s: %s" % (dump(x), dump(data[x])) for x in data if x != "kits")
     open(DATA, "w").write("{\n%s,\n  \"kits\": [\n%s\n  ]\n}\n" % (top, ",\n".join(kits)))
