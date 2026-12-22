@@ -531,6 +531,52 @@ static void testCostAndShed() {
     }
 }
 
+// Every model under every rung, on patches that run all PRISM's options: the note still sounds, near the level it had, and a rung taken or given
+// back under a held note puts no step into it (a wrong filter's state, or a stage's old one, reads as a step far over the signal).
+static void testShedUnderANote() {
+    const int half = 8192;
+    for (int model = 0; model < prism::kModelCount; ++model)
+        for (int ftype = 0; ftype < prism::kFilterTypes; ++ftype) {
+            std::vector<int16_t> v = plain(model);
+            v[prism::SHAPE] = 300; v[prism::TIMBRE] = 400; v[prism::MORPH] = 300; v[prism::STACK] = 4; v[prism::STACK_DET] = 200; v[prism::STACK_MIX] = 700;
+            v[prism::O2_LEVEL] = 500; v[prism::O2_TUNE] = 120; v[prism::SUB] = 300; v[prism::HI_CUT] = 9500;
+            v[prism::BITS] = 10; v[prism::RATE] = 250; v[prism::LOOP_ERR] = 300; v[prism::COMPAND] = 500;
+            v[prism::FTYPE] = (int16_t)ftype; v[prism::CUTOFF] = 750; v[prism::RESO] = 600; v[prism::FENV] = 0; v[prism::DRIVE] = 200;
+            v[prism::SUSTAIN] = 1000;
+            for (int k = 0; k < 4; ++k)
+                for (int back = 0; back < 2; ++back) {
+                    enginehost::Lane more(prism::kDesc, v.data()), fewer(prism::kDesc, v.data()), L(prism::kDesc, v.data());
+                    prism::kDesc.shed(more.patch, (uint16_t)((1 << k) - 1));
+                    prism::kDesc.shed(fewer.patch, (uint16_t)((2 << k) - 1));
+                    CHECK(prism::kDesc.cost(fewer.patch) <= prism::kDesc.cost(more.patch) + 1e-4f);
+                    engines::NoteEvent ev{};
+                    ev.note = 48; ev.vel = 110; ev.gate = 0xFFFF; ev.ratchet = 1; ev.step = core::kNoStep;
+                    std::vector<float> x((size_t)(2 * half), 0.0f);
+                    if (back) {   // (the full patch first, so the parts taken have old state to come back to)
+                        std::memcpy(L.patch, more.patch, sizeof L.patch);
+                        prism::kDesc.start(L.voice, L.patch, ev, L.ctx);
+                        std::vector<float> lead(4096, 0.0f);
+                        L.render(lead.data(), 4096);
+                    }
+                    std::memcpy(L.patch, back ? fewer.patch : more.patch, sizeof L.patch);
+                    if (!back) prism::kDesc.start(L.voice, L.patch, ev, L.ctx);
+                    L.render(x.data(), half - 8);   // the change falls inside a control block, as a hit's offset can make it
+                    std::memcpy(L.patch, back ? more.patch : fewer.patch, sizeof L.patch);
+                    L.render(x.data() + half - 8, half + 8);
+                    CHECK(allClean(x));
+                    double a = 0.0, b = 0.0;
+                    float peak = 0.0f, at = 0.0f;
+                    for (int i = half / 2; i < half - 8; ++i) { a += x[i] * x[i]; peak = std::fmax(peak, std::fabs(x[i])); }
+                    for (int i = half - 8; i < half + 64; ++i) at = std::fmax(at, std::fabs(x[i]));
+                    for (int i = half + half / 2; i < 2 * half; ++i) { b += x[i] * x[i]; peak = std::fmax(peak, std::fabs(x[i])); }
+                    a /= half / 2 - 8; b /= half / 2;
+                    const std::string what = std::string(back ? "rung given back " : "rung taken ") + std::to_string(k) + ", model " + std::to_string(model) + ", filter " + std::to_string(ftype);
+                    CHECK_IN(10.0 * std::log10(b / a), -9.0, 9.0, (what + ": level change, dB").c_str());
+                    CHECK_IN(at / peak, 0.0, 1.6, (what + ": peak at the change over the note's").c_str());
+                }
+        }
+}
+
 static void testIdList() {
     std::vector<IdRow> r;
     for (int i = 0; i < prism::kDesc.nParams; ++i) {
@@ -869,6 +915,7 @@ int main() {
     testGate();
     testChord();
     testCostAndShed();
+    testShedUnderANote();
     testOsc2();
     testCharacter();
     testBank();

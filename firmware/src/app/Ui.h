@@ -17,6 +17,7 @@
 #include "app/modes/PlayMode.h"
 #include "app/modes/HarmonyMode.h"
 #include "app/modes/RowMode.h"
+#include "app/modes/TableMode.h"
 #include "app/Row.h"
 #include "app/modes/ProjectMode.h"
 #include "app/modes/RecordMode.h"
@@ -44,7 +45,7 @@ class Ui : public Panel, public ViewSource {
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
           playMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this),
-          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), listenMode_(*this), rowMode_(*this), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp, tp.cards, sv) { syncLoaded(); }
+          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), recordMode_(*this), worldMode_(*this), listenMode_(*this), rowMode_(*this), tableMode_(*this), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp, tp.cards, sv) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -106,6 +107,10 @@ class Ui : public Panel, public ViewSource {
     int mixSub() const { return mixerMode_.sub(); }
     void settle() override;   // the UI's state made valid for the model as it is now (also before drawing)
     int rowCursor() const { return rowMode_.cursor(); }   // ROW: the slot picked
+    static constexpr int kDeckTable = 0, kDeckSong = 1;   // DECK's faces (modes/Views.cpp kDeck)
+    bool onTable() const { return ps.mode == Mode::Song && deckFace_ == kDeckTable; }   // DECK's TABLE face is on screen: the lane keys are the hand's cards
+    bool onSong() const { return ps.mode == Mode::Song && deckFace_ == kDeckSong; }
+    int handCursor() const { return tableMode_.cursor(); }   // TABLE: the hand slot picked
     int harmonySlot() const { return harmonyMode_.slot(); }   // HARMONY: the progression's slot cursor
     int fxLaneDuck() const { return fxMode_.laneDuck(); }   // the lane's DUCK as FX's DUCK row shows it
     int fxRow() const { return fxMode_.row(); }       // FX SLOTS: the row on show (FxMode::Row)
@@ -261,6 +266,7 @@ class Ui : public Panel, public ViewSource {
     bool deckDown_ = false, deckUsed_ = false;   // DECK held / a lane key typed a Ground while held (its release then opens nothing)
     bool infoDown_ = false, infoUsed_ = false;   // INFO held / a lane key played a chord while held (its release then opens nothing)
     uint8_t lastChord_ = 0;                      // the last tapped chord's degree: lane key 8 plays it again
+    void playHand(int slot) override { handKey(slot); }
     void handKey(int slot);   // HAND + a lane key: that card lands on the table, or lifts if it is there (design L15: on the bar, SHIFT now)
     uint32_t throwHeld_[cap::kSendSlots] = {}, throwLatch_[cap::kSendSlots] = {}, throwTapped_[cap::kSendSlots] = {};
     void throwKey(int lane);
@@ -317,6 +323,8 @@ class Ui : public Panel, public ViewSource {
     WorldMode worldMode_;       //   the world slot on show
     ListenMode listenMode_;     //   the selected lane's four listen columns
     RowMode rowMode_;           //   DECK's ROW face: the song row's slot cursor
+    TableMode tableMode_;       //   DECK's TABLE face: the hand slot picked
+    uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong (the double ring always opens TABLE: design 13.2)
     HarmonyMode harmonyMode_;   //   INFO's face, the progression's slot cursor
     SourceMode sourceMode_;     //   (none: the lane's head is the state)
     uint8_t voided_ = 0;        // TempLog::voided, as last said
