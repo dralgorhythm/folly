@@ -161,7 +161,7 @@ SCROLLING: A reminder, not a knob: scrolling plays the sound.
 
 [PROJECTS]
 ROW: Moves along the shelf: DEMO, the new songs, your songs, then EXPORT.
-GROUND: Which Ground to export.
+EXPORTS: What to export: the song, once there is one, or one Ground.
 EXPORT: What to make: a WAV, stems, or a MIDI file.
 
 [INFO]

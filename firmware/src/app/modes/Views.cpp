@@ -21,7 +21,7 @@ const ViewRow kViews[] = {
     {Place::Fx, Key::ModK, "FX", Mode::Fx, true, true},
     {Place::Mix, Key::Mixer, "MIX", Mode::Mixer, true, true},
     {Place::File, Key::PartK, "SOUNDS", Mode::Browse, false, true},
-    {Place::Deck, Key::Glob, "DECK", Mode::Play, true, false},
+    {Place::Deck, Key::Glob, "DECK", Mode::Song, true, true},   // ROW, the song, is its only face until TABLE is built (design 13.1)
     {Place::Memory, Key::File, "PROJECTS", Mode::ProjectM, false, true},
     {Place::Info, Key::Info, "INFO", Mode::Info, true, true},   // face one HARMONY plays (T34)
     {Place::Rec, Key::Rec, "REC", Mode::Record, true, true},
