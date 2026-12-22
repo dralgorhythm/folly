@@ -55,12 +55,17 @@ enum class CardDo : uint8_t {
     Swing,      // by: percent on the swing the Ground plays at: its own, or the project's when it follows
     SwapPhrases,   // the lowest and the highest lane that play a phrase trade them (PHRASE, LENGTH, ROTATE)
     NextPhrase,    // the lane plays the next phrase of its phrase's KIND that the project holds (Ui::handKey keeps one there first)
+    Key,           // by: semitones the project's key moves, round the octave (every KEY and CHORD lane, and the chords, with it)
+    Scale,         // arg: the project's scale (a kScales index)
+    TurnChords,    // by: slots the Ground's progression starts later, the ones passed over coming last
+    Pedal,         // the Ground's progression stays on its first chord
+    Turnaround,    // the Ground's TURNAROUND comes on (a held FILL's last bar plays the V)
 };
 // World: the slots whose type is `arg`. AllButHighest: every lane but the highest-rooted one that plays (Music Box's "top lane only")
 // Lane: lane `arg`, whatever it plays (a minted card's move on a lane that held no role: app/Mint.h). Floor, Motion, Harmony, Air: every lane
 // whose sound's role is in that group (app/Roles.h, design 16.2): a section of the band.
 enum class CardTarget : uint8_t { Selected, Busiest, Quietest, Lowest, Highest, WorldA, WorldB, All, World, None, AllButHighest, Lane, Floor, Motion, Harmony, Air };
-constexpr int kCardDos = (int)CardDo::NextPhrase + 1, kCardTargets = (int)CardTarget::Air + 1;   // what this build knows: a stored move past either is a later build's
+constexpr int kCardDos = (int)CardDo::Turnaround + 1, kCardTargets = (int)CardTarget::Air + 1;   // what this build knows: a stored move past either is a later build's
 constexpr uint8_t kKnobMischief = cap::kWorldKnobs, kKnobQuantize = cap::kWorldKnobs + 1;
 constexpr int kTableSlots = (int)CardSlot::None;
 inline int duckSource(const Project& pj) { return pj.fx.comp[kFxDuckSource]; }   // the lane that pumps the others: a card never ducks it under itself
@@ -566,6 +571,12 @@ class CardTable {
                 continue;
             }
             if (f.what == CardDo::SwapPhrases) { took = swapPhrases(pj, g, t, (uint8_t)i, c) || took; continue; }
+            if (harmonyKind(f.what)) {
+                CardMove m{f.what, 0, 0, (uint8_t)i, 0, 0};
+                took = harmony(pj, g, m, f, c.over) || took;
+                push(t, m);
+                continue;
+            }
             const bool world = worldKind(f.what);
             uint32_t at = world ? slots(g, f) : f.target == CardTarget::Lane ? (f.arg < cap::kLanes ? 1u << f.arg : 0u) : lanes(pj, g, f.target, c, d);
             if (f.what == CardDo::Offset && f.index == engines::colour::DUCK) at &= ~(1u << duckSource(pj));
@@ -646,6 +657,7 @@ class CardTable {
                 case CardDo::Reseed: g.worlds[m.at].seed ^= (uint32_t)(uint16_t)m.did | ((uint32_t)(uint16_t)m.old << 16); break;
                 case CardDo::Swap: tradeWorlds(g, over); break;
                 case CardDo::NextPhrase: nextPhrase(pj, g, m.at); break;
+                case CardDo::Key: case CardDo::Scale: case CardDo::TurnChords: case CardDo::Pedal: case CardDo::Turnaround: harmony(pj, g, m, f, over); break;
                 case CardDo::SwapPhrases:
                     for (int j = 0; j < t.n; ++j) if (t.moves[j].what == m.what && t.moves[j].at == m.index) layPhrase(pj, g, m.at, t.moves[j]);
                     break;
@@ -677,11 +689,40 @@ class CardTable {
                 case CardDo::Reseed: g.worlds[m.at].seed ^= (uint32_t)(uint16_t)m.did | ((uint32_t)(uint16_t)m.old << 16); break;
                 case CardDo::Swap: tradeWorlds(g, over); break;
                 case CardDo::SwapPhrases: case CardDo::NextPhrase: layPhrase(pj, g, m.at, m); break;
+                case CardDo::Key: case CardDo::Scale: case CardDo::TurnChords: case CardDo::Pedal: case CardDo::Turnaround: harmonyHome(pj, g, m); break;
                 default: break;
             }
         }
         t.n = 0;
         moved = (uint8_t)(moved + 1);
+    }
+    // The harmony's moves (design 14.5): one value each, the song's or its Ground's, kept in `old` as it was at home. False: nothing would change.
+    static bool harmonyKind(CardDo w) { return w == CardDo::Key || w == CardDo::Scale || w == CardDo::TurnChords || w == CardDo::Pedal || w == CardDo::Turnaround; }
+    static bool harmony(Project& pj, Ground& g, CardMove& m, const CardFx& f, const Overlay* over) {
+        Progression& pr = g.prog;
+        const auto home = [&](const uint8_t& v) { return (int16_t)(over ? over->home(&v, 1) : v); };
+        switch (m.what) {
+            case CardDo::Key: m.old = home(pj.key); pj.key = (uint8_t)((m.old + 12 + f.by % 12) % 12); return pj.key != m.old;
+            case CardDo::Scale: m.old = home(pj.scale); pj.scale = (uint8_t)(f.arg < kScaleCount ? f.arg : m.old); return pj.scale != m.old;
+            case CardDo::Pedal: m.old = home(pr.length); pr.length = 1; return m.old > 1;
+            case CardDo::Turnaround: m.old = home(pr.turnaround); pr.turnaround = 1; return !m.old;
+            default:   // TurnChords: `did`, the slots it turned, and `old`, by how many: turned back the same way, whatever LENGTH is by then
+                m.did = pr.length;
+                m.old = (int16_t)(pr.length > 1 ? (f.by % pr.length + pr.length) % pr.length : 0);
+                turn(pr, m.did, m.old);
+                return m.old != 0;
+        }
+    }
+    static void harmonyHome(Project& pj, Ground& g, const CardMove& m) {
+        if (m.what == CardDo::Key) pj.key = (uint8_t)m.old;
+        else if (m.what == CardDo::Scale) pj.scale = (uint8_t)m.old;
+        else if (m.what == CardDo::Pedal) g.prog.length = (uint8_t)m.old;
+        else if (m.what == CardDo::Turnaround) g.prog.turnaround = (uint8_t)m.old;
+        else turn(g.prog, m.did, m.did - m.old);
+    }
+    static void turn(Progression& pr, int n, int by) {   // the first `n` slots, `by` places toward the start
+        const Progression was = pr;
+        for (int i = 0; i < n; ++i) pr.slots[i] = was.slots[(i + by) % n];
     }
     static uint32_t mixOf(uint32_t a, uint32_t b) {   // never 0, so a reseed always moves the seed
         uint32_t x = a * 0x9E3779B9u ^ b;

@@ -136,7 +136,7 @@ void knobs(const Spot& s) {
             r.ui->turn(e, d);
             const Knob now = knob(r, e);
             answers = answers || now.value != was.value || !said(r).empty();
-            if (was.bar >= 0 && now.bar >= 0 && !was.fixed)
+            if (was.bar >= 0 && now.bar >= 0 && !was.fixed && was.value.rfind("ROTATE ", 0))   // (ROTATE goes round: back from 0 is the last step)
                 ok(d < 0 ? now.bar <= was.bar : now.bar >= was.bar, words(s) + "knob " + std::to_string(e + 1) + " runs backwards: " + was.value + " to " + now.value);
         }
         ok(answers, words(s) + "knob " + std::to_string(e + 1) + " says nothing");

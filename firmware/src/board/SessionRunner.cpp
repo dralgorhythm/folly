@@ -135,10 +135,10 @@ static void longRun(uint32_t now) {
     if (now - gS->lastLine < kLineMs) return;
     gS->lastLine = now;
     char t[320];
-    int n = snprintf(t, sizeof(t), "long minute=%lu overruns=%lu late_blocks=%lu load_max=%lu%% i2s=%lu/%lu late_allocs=%lu play_keeps=%lu play_keeps_failed=%lu keep_piece_ms_max=%lu card_restarts=%lu",
+    int n = snprintf(t, sizeof(t), "long minute=%lu overruns=%lu late_blocks=%lu load_max=%lu%% i2s=%lu/%lu late_allocs=%lu play_keeps=%lu play_keeps_failed=%lu play_keep_pass_ms_max=%lu card_restarts=%lu",
                      (unsigned long)((now - gS->startAt) / 60000u), (unsigned long)audioEngine.stats.overruns, (unsigned long)audioEngine.late.count, (unsigned long)((uint64_t)audioEngine.stats.max * 100u / audioEngine.budgetCycles()),
                      (unsigned long)audioEngine.i2sOverruns, (unsigned long)audioEngine.i2sUnderruns, (unsigned long)memory::sdramHeapLate().count, (unsigned long)gKeep.playing,
-                     (unsigned long)gKeep.playingFailed, (unsigned long)gKeep.pieceMaxMs, (unsigned long)board::card.restarts());
+                     (unsigned long)gKeep.playingFailed, (unsigned long)gKeep.playPassMaxMs, (unsigned long)board::card.restarts());
 #if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY
     const RecoveryStats& r = recoveryStats;
     n += snprintf(t + n, sizeof(t) - n, " freed=%lu stuck=%lu chips=%lu audio=%lu", (unsigned long)(r.freed[0] + r.freed[1]), (unsigned long)(r.stuck[0] + r.stuck[1]),
