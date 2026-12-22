@@ -106,7 +106,7 @@ constexpr bool sameKey(const char* a, const char* b) { return *a == *b && (!*a |
 constexpr uint16_t cardId(const char* key, int i = 0) {   // a card's id by its deck key ("M01"); kNoCard if there is none
     return i >= kDeckCards ? kNoCard : sameKey(kDeckKeys[i], key) ? kDeck[i].id : cardId(key, i + 1);
 }
-inline const CardDef* cardById(uint16_t id) {
+inline const CardDef* deckCard(uint16_t id) {
     return id >= 1 && id <= kDeckCards && kDeck[id - 1].id == id ? &kDeck[id - 1] : nullptr;   // ids run 1..N (deck.py checks)
 }
 
@@ -121,7 +121,7 @@ inline const MintedCard* mintedById(const Project& pj, uint16_t id) {
 }
 // Card `id` as project `pj` knows it: the deck's, or one of its own, written into `own` (it points into the project: use it and let it go).
 inline const CardDef* cardOf(const Project& pj, uint16_t id, CardDef& own) {
-    if (!isMinted(id)) return cardById(id);
+    if (!isMinted(id)) return deckCard(id);
     const MintedCard* m = mintedById(pj, id);
     if (!m) return nullptr;
     own = CardDef{id, CardSuit::Move, (CardSlot)m->slot, m->life, m->nFx, 0, m->name, "One of your own.", "Does again what TEMP was holding when you kept it.", m->fx};
