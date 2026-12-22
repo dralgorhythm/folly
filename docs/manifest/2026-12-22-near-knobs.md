@@ -1,0 +1,1 @@
+| 2026-12-22 | W5 BRIGHT and LENGTH on SOUNDS | Screen golden browse: the last two knobs read BRIGHT and LENGTH, where they said "OK loads it" and "scrolling plays it" | A synth sound is found by ear: the next darker or brighter, shorter or longer one a click away, whatever order the list has | Jordan (Wave 3, row W5) |
