@@ -85,7 +85,6 @@ audio::WaveBanks* cardBanks = nullptr;   // PRISM's card banks (/FOLLY/PACKS/PRI
 audio::Recorder recorder;
 // The kit bank (app/Kit.h, C07 #335): the card's kits, read at boot into SDRAM (main() fills it), so a kit swap never reads the card.
 app::KitBank gKits;
-int gKitsSkipped = 0;
 // Role scroll (design 16.5): each factory kit's alternates per role (/FOLLY/KITS/ALTS.TXT, read at boot) and, built from them, the sounds the
 // project's lanes can scroll to (app/HotSet.h), refilled in the main loop when the project's kit or its lanes' roles change.
 app::HotSet gHot;
@@ -311,11 +310,12 @@ int main() {
 
     app::setSampleLib(samples);   // SAMPLE knobs show names, and presets find the samples they name
 
-    // the kit bank: before the sample cache is sized from what SDRAM has left (each read goes through the scratch project)
+    // the kit bank: its memory before the sample cache is sized from what SDRAM has left; the kits come in behind the first sound (nextKit below)
     gKits.init(new app::Kit[cap::kKitBank], cap::kKitBank);
     transport.kit.staged = new app::Kit;   // the kit waiting for its bar line (app/KitSwap.h)
+    transport.song.other = new app::Project;   // the song that waits for its bar line, then the one that left (app/SongSwap.h)
     transport.songKit.home = new app::Kit;   // the player's own sounds while the song plays on another kit
-    if (cardOk) board::card.loadKits(gKits, *scratchProject, *samples, &gKitsSkipped);
+    if (cardOk) board::beginKits();
 
     // the preset library: the index (64 bytes a preset, in SDRAM); a preset's file is read when it is previewed or loaded. A changed folder is read again.
     app::presetsInit(new app::PresetInfo[app::kPresetCap], app::kPresetCap);
@@ -406,6 +406,7 @@ int main() {
     midi::setChannel(0);   // every channel: the lanes' table picks
     midi::start();         // DIN MIDI in on USART1
     midi::startOut();      // DIN MIDI out on USART6: before the audio, which sends on it
+    if (gRun) board::allKits();   // (a session's run measures: nothing of the start goes on behind it)
     board::sessionMeasure();   // before the audio: nothing interrupts it
     bootAt("lanes");
     dac.initialize();      // also starts the I2S DMA
@@ -425,6 +426,7 @@ int main() {
         char req[16];
         if (board::card.mounted() && board::card.takeIfPresent("NEMSOAK.TXT", req, sizeof(req))) {
             const long rounds = atol(req);
+            board::allKits();   // (the test has the scratch project for itself)
             board::soakStart(rounds > 0 ? (uint32_t)rounds : 100u);
         }
     }
@@ -487,7 +489,7 @@ int main() {
         if (board::auditionPump() && board::auditionProblem() != app::Toast::None) ui->say(board::auditionProblem());
         board::keepLanesSounding();
         keepPiece();
-        checkCardPiece();
+        if (!board::nextKit()) checkCardPiece();
         const bool due = now - lastSamples >= 200;
         if (due && !rendering) { lastSamples = now; board::loadNeededWaves(); }
         if ((due || board::card.reading()) && !rendering) board::loadNeededSamples();   // (a render has what it can have, and must not lose a sample midway)

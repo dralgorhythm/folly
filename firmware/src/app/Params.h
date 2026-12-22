@@ -41,7 +41,7 @@ inline int lanePageIndex(int page) {
 // parameter that is not setup (app/ParamIds.h kFxLocks: the run-time keys from kRtFxLock). The sequencer hands them to the effects section for
 // the step's length (Sequencer.h), not to a note.
 constexpr int PG_FXSEND = PG_COUNT;       // param 0..1: the DELAY, REVERB send
-static const uint8_t kLanePageIds[kLanePages] = {PG_SMP, PG_SFLT, PG_SAMP, PG_MOD, PG_GRIT, PG_SLC, PG_LOOP};
+static constexpr uint8_t kLanePageIds[kLanePages] = {PG_SMP, PG_SFLT, PG_SAMP, PG_MOD, PG_GRIT, PG_SLC, PG_LOOP};
 // The SLICE page's knobs (a step can lock SLICE, RANDOM and RND REV; the others are the lane's). SLC_MODE: OFF plays the sample as ever; STEP, a step that fires plays a slice; SYNC, the
 // loop plays through by itself at the tempo and each slice falls at its own place in it.
 enum SlicePage : uint8_t { SLC_MODE, SLC_SLICE, SLC_RANDOM, SLC_BEATS, SLC_FIT, SLC_REVRND, SLC_SENS, SLC_GRID };

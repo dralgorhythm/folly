@@ -449,19 +449,6 @@ constexpr PageDef kPages[] = {
 
 }  // namespace
 
-const EngineDesc kDesc = {
-    core::unit::String, "STRING",
-    kParamDefs, kParams,
-    kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
-    sizeof(Patch), sizeof(Voice), kArenaBytes,
-    kOneObject | kMono | kDecaysHeld,
-    {{"DECAY", kPerHit | kPerBar, {DECAY, kNoParam}, ListenLaw::Octaves, 2},
-     {"POSITION", kPerHit | kPerBar, {POSITION, kNoParam}, ListenLaw::Add, 1000},
-     {"HARDNESS", kPerHit | kPerBar, {HARDNESS, kNoParam}, ListenLaw::Add, 1000},
-     {"TUNE", kPerHit | kPerBar, {TUNE, kNoParam}, ListenLaw::Add, 120}},
-    init, compile, start, release, render, cost, shed, tail, level,
-};
-
 // The presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "String engine (N05)").
 //              HARD NOISE BURST VELH | TUNE DECAY DAMP  POS  TUBE
 const Preset kPresets[] = {
@@ -472,11 +459,18 @@ const Preset kPresets[] = {
 };
 const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 
-const Preset* findPreset(const char* name) {
-    for (int i = 0; i < kPresetCount; ++i)
-        if (strcmp(kPresets[i].name, name) == 0) return &kPresets[i];
-    return nullptr;
-}
+const EngineDesc kDesc = {
+    core::unit::String, "STRING",
+    kParamDefs, kParams,
+    kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
+    sizeof(Patch), sizeof(Voice), kArenaBytes,
+    kOneObject | kMono | kDecaysHeld,
+    {{"DECAY", kPerHit | kPerBar, {DECAY, kNoParam}, ListenLaw::Octaves, 2},
+     {"POSITION", kPerHit | kPerBar, {POSITION, kNoParam}, ListenLaw::Add, 1000},
+     {"HARDNESS", kPerHit | kPerBar, {HARDNESS, kNoParam}, ListenLaw::Add, 1000},
+     {"TUNE", kPerHit | kPerBar, {TUNE, kNoParam}, ListenLaw::Add, 120}},
+    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets),
+};
 
 }  // namespace string
 }  // namespace engines

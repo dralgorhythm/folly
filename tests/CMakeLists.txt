@@ -89,13 +89,19 @@ target_include_directories(song_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firm
 with_engines(song_test)
 target_compile_options(song_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME song COMMAND song_test)
+# a song chosen while another plays (W35)
+add_executable(song_change_test app/test_song_change.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
+target_include_directories(song_change_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(song_change_test)
+target_compile_options(song_change_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME song_change COMMAND song_change_test)
 # the demo by itself, and the player's song back
 add_executable(show_test app/test_show.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
 target_include_directories(show_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(show_test)
 target_compile_options(show_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME show COMMAND show_test)
-add_executable(take_test app/test_take.cpp app/test_take_play.cpp app/test_round_live.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
+add_executable(take_test app/test_take.cpp app/test_take_play.cpp app/test_round_live.cpp app/test_take_sampler.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
 target_include_directories(take_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(take_test)
 target_compile_options(take_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
@@ -345,6 +351,13 @@ target_compile_definitions(views_test PRIVATE DBOY_SCREENS_DOC="${CMAKE_CURRENT_
 target_compile_options(views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME views COMMAND views_test)
 
+# Every engine and World in the registries has all its parts, or a reasoned exception; a failure names the unit and the part.
+add_executable(units_test app/test_units.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(units_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(units_test)
+target_compile_options(units_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME units COMMAND units_test)
+
 # Every knob a player can reach (control clarity audit 2026-12-21): docs/CONTROLS.md is generated from the cells the screen draws and diffed here;
 # a knob with no label, or greyed without saying why, may only be one listed in app/golden/controls_blank.txt, which may only shrink.
 add_executable(controls_test app/test_controls.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
@@ -458,6 +471,13 @@ target_include_directories(grain_samples_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR
 target_link_libraries(grain_samples_test PRIVATE fw_dsp)
 target_compile_options(grain_samples_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME grain_samples COMMAND grain_samples_test)
+# A chord step on a sound that is a chord already plays its root (app/ChordSound.h)
+add_executable(chord_sound_test app/test_chord_sound.cpp $<FILTER:$<TARGET_PROPERTY:demo_listen_test,SOURCES>,EXCLUDE,test_demo_listen>)
+target_include_directories(chord_sound_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_definitions(chord_sound_test PRIVATE DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures")
+target_link_libraries(chord_sound_test PRIVATE fw_dsp)
+target_compile_options(chord_sound_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME chord_sound COMMAND chord_sound_test)
 add_executable(fastmath_check lean/fastmath_check.cpp)
 target_include_directories(fastmath_check PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(fastmath_check PRIVATE fw_dsp)
@@ -529,7 +549,7 @@ target_compile_options(web_state PRIVATE -Wall -Wextra -Wno-unused-parameter)
 #   audio_golden_fw  the production flags (contraction on, as the board): a 60 dB sanity gate that prints every scene that moved
 #                    (tests/audio/golden/fw).
 # Only these targets get -ffp-contract=off: the screen goldens and the fastmath limits assume FMA contraction. DBOY_UPDATE_GOLDEN=1 rewrites
-# the goldens (and needs a line in docs/CHANGE_MANIFEST.md).
+# the goldens (and needs a file in docs/manifest/).
 set(AUDIO_GOLDEN_SRCS audio/test_audio_golden.cpp ${_engine_srcs} ${FW_MODEL_SRCS} ${FW_ENGINES}
     ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp
     ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp

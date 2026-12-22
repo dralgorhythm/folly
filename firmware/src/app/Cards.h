@@ -313,11 +313,12 @@ class CardTable {
     // Whether a lane-kind move can be heard on a lane like this. The sequencer applies a rate only where it reads the lane's own steps, and
     // a mask or a chop where a step or a phrase plays; a world's hits pass all three by (Sequencer::step, phraseLane).
     static bool fits(CardDo w, const LaneHead& h);
+    static constexpr bool fitsAnyLane(CardDo w) { return w != CardDo::NextPhrase && w != CardDo::Rate && w != CardDo::Repeat && w != CardDo::Mask && w != CardDo::Replay; }
     // Whether a continuous move has anywhere to go: its value is not already at the end `by` pushes it to.
     static bool room(Project& pj, Ground& g, const CardMove& m, int by, const Overlay* over);
 
-    // Whether every move card `d` makes on role `tg` works on a lane like this: the role is one lane for the whole card.
-    static bool fitsCard(const CardDef& d, CardTarget tg, const LaneHead& h);
+    // The lanes that play and that every move card `d` makes on role `tg` works on, a bit each: the role is one lane for the whole card.
+    DBOY_COLD static uint32_t mayTake(const Project& pj, const Ground& g, CardTarget tg, const CardCtx& c, const CardDef& d);
     // The lanes a lane-kind effect targets, as a bit each. A role (busiest, quietest, lowest, highest) is picked among the lanes that play
     // and that every move the card makes on that role works on, so a rate card never spends itself on a lane a world plays; and among
     // those, the ones that sounded in the last bar when any did, so "the quietest lane" is one that can be heard.
@@ -386,23 +387,28 @@ inline bool mintFxValid(const MintFx& f) {
     return (CardTarget)f.target != CardTarget::Lane || f.arg < cap::kLanes;
 }
 // A loaded project's own cards: each has an id of its own, a table slot and only moves this build can make (the others are dropped, and a
-// card left with none is too); the hand lets go of a minted id the project no longer has; the count is past every number in use.
+// card left with none is too; what is left closes up, as the file keeps it); the hand lets go of a minted id the project no longer has; the
+// count is past every number in use.
 DBOY_COLD inline void sanitizeMinted(Project& pj) {
+    int at = 0;
     for (int i = 0; i < cap::kMintedCards; ++i) {
         MintedCard& m = pj.minted[i];
         bool keep = isMinted(m.id) && m.slot < kTableSlots;
-        for (int j = 0; j < i; ++j) keep = keep && pj.minted[j].id != m.id;
+        for (int j = 0; j < at; ++j) keep = keep && pj.minted[j].id != m.id;
         int n = 0;
         for (int k = 0; keep && k < m.nFx && k < cap::kMintFx; ++k)
             if (mintFxValid(m.fx[k])) m.fx[n++] = m.fx[k];
-        if (!keep || !n) { memset(&m, 0, sizeof(m)); continue; }
+        if (!keep || !n) continue;
         memset(&m.fx[n], 0, sizeof(MintFx) * (size_t)(cap::kMintFx - n));
         m.nFx = (uint8_t)n;
         m.pad = 0;
         m.name[sizeof(m.name) - 1] = 0;
         for (size_t k = strlen(m.name); k < sizeof(m.name); ++k) m.name[k] = 0;
         if ((uint16_t)(m.id - kMintBase) > pj.mints) pj.mints = (uint16_t)(m.id - kMintBase);
+        if (at != i) pj.minted[at] = m;
+        ++at;
     }
+    memset(&pj.minted[at], 0, sizeof(MintedCard) * (size_t)(cap::kMintedCards - at));
     for (uint16_t& id : pj.hand) if (isMinted(id) && !mintedById(pj, id)) id = kNoCard;
 }
 

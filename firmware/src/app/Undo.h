@@ -11,6 +11,7 @@
 #include "app/Fmt.h"
 #include "app/KitSwap.h"
 #include "app/Model.h"
+#include "app/ProjectParts.h"
 #include "app/Transport.h"
 #include "app/UndoJournal.h"
 #include "app/roles/EngineControl.h"
@@ -54,6 +55,7 @@ public:
     struct Tag {
         Kind kind = Kind::Edit;
         uint8_t slot = 0;
+        uint32_t at = 0;                 // when it was last added to, ms
         uint32_t opened = 0;             // which gesture it is, counted since the start
         uint32_t from = 0, landed = 0;   // the changes that landed in it: after number `from` and up to `landed` (Transport::landed)
         RowNext was = RowNext::None;   // the whole song was changed: what played before (None with `song`: nothing did)
@@ -90,6 +92,8 @@ public:
         const bool goesOn = run && run == run_ && (window == kNoEnd || now - lastAt_ < window);
         lastAt_ = now;
         restDue_ = true;
+        tag_.at = now;   // (a gesture that goes on is as young as its last input)
+        if (goesOn && own_ && j_.open()) j_.undoTag().at = now;
         if (away()) return;   // (all of a TEMP hold is one gesture)
         if (!goesOn) {
             follow();
@@ -158,7 +162,21 @@ public:
     const Project& before() const { return *reinterpret_cast<const Project*>(shadow_); }
 
     // The TEMP key is held, or what it moved is not home yet.
-    bool away() const { return tempByHand(tp_.temp) || tempPending(tp_.temp) || tp_.temp.gliding; }
+    bool away() const { return songTurns_ || tempByHand(tp_.temp) || tempPending(tp_.temp) || tp_.temp.gliding; }
+
+    // A change of song is going back or coming again on a bar line (app/SongSwap.h): the two songs change places there by themselves, so until
+    // they have nothing is compared (after ready()). Then swapped(): the project already is what the next undo or redo writes, and the landing
+    // that made it so is no gesture. The caller calls undo() or redo() next, with no hold: nothing a step reads changes under it.
+    void songTurns(bool on) { songTurns_ = on; }
+    void swapped() {
+        songTurns_ = false;
+        seen();
+        landing_.clear();
+        landingWide_ = false;
+        at_ = kDone;
+        own_ = false;
+        j_.close();
+    }
 
     // ---- the card's half
     // The song was saved to a slot. No gesture: the name it got and what the panel keeps of the save stay whatever is undone, and a song deleted
@@ -217,6 +235,7 @@ public:
     // hold is then as long as one Ground and not as the song. What a hold need not wait for, the journal's own half, is `rest`'s too.
     void undo() { undo(0); rest([](auto&& back) { back(); }); }
     void redo() { redo(0); rest([](auto&& back) { back(); }); }
+    void redone(uint32_t now) { if (j_.undos()) j_.undoTag().at = now; }   // (as young as the REDO that brought it back)
     void undo(uint32_t later) {
         const Ids was(tp_.cards);
         while (j_.undos() && j_.undoTag().kind == Kind::Spent) whole(false);
@@ -297,6 +316,7 @@ private:
         tag_ = Tag{};
         tag_.kit = tp_.songKit.epoch();
         tag_.opened = ++opens_;
+        tag_.at = lastAt_;
         tag_.from = tag_.landed = seenLanded_;
         with_.clear();
         run_ = run;
@@ -338,9 +358,9 @@ private:
     void range(int i, size_t& from, size_t& to) const {
         using P = Project;
         switch (i) {
-            case 0: from = 0; to = offsetof(P, idle); return;
-            case 1: from = offsetof(P, sounds); to = offsetof(P, grounds); return;
-            case 2: from = offsetof(P, grounds) + (size_t)ground_ * sizeof(Ground); to = from + sizeof(Ground); return;
+            case 0: from = 0; to = parts::kOwnFrom; return;
+            case 1: from = parts::kSounds; to = parts::kSoundsTo; return;
+            case 2: from = parts::groundAt(ground_); to = from + sizeof(Ground); return;
             case 3: from = offsetof(P, row); to = sizeof(P); return;   // (the song row, the kit id, the clock)
             case kHot: from = offsetof(P, grounds); to = offsetof(P, loops); return;   // (the slices are last in it)
             case kHot + 1: from = offsetof(P, phrases); to = offsetof(P, row); return;
@@ -350,7 +370,7 @@ private:
         if (i >= kFar) {   // the Grounds the cards are on, or were at the last look, when that is not the one on show
             uint32_t far = far_;
             for (int k = i - kFar; k > 0; --k) far &= far - 1;
-            from = far ? offsetof(P, grounds) + (size_t)__builtin_ctz(far) * sizeof(Ground) : 0;
+            from = far ? parts::groundAt(__builtin_ctz(far)) : 0;
             to = far ? from + sizeof(Ground) : 0;
             return;
         }
@@ -425,17 +445,14 @@ private:
         }
         own_ = own;
     }
-    static bool ofKit(size_t from, size_t to) {
-        const auto in = [&](size_t a, size_t n) { return from >= a && to <= a + n; };
-        return in(offsetof(Project, sounds), sizeof(Project::sounds)) || in(offsetof(Project, fx), sizeof(Project::fx)) || in(offsetof(Project, kit), sizeof(Project::kit));
-    }
+    static bool ofKit(size_t from, size_t to) { return parts::ofKit(from, to); }
     void absorbKit(bool home = false) {   // (`home`: the knobs the song holds are home already)
         const auto absorbs = [&](size_t from, size_t to) { if (home) j_.absorb(from, to); else owned(from, to, Look::Absorb); };
         // (not what a kit leaves with the lane: its mute, its MIDI channel and note)
         constexpr size_t kMute = offsetof(Sound, mute), kAfter = offsetof(Sound, midiNote) + sizeof(Sound::midiNote);
         static_assert(kMute < offsetof(Sound, midiCh) && offsetof(Sound, midiCh) < kAfter && kAfter - kMute == 3, "the lane's own three, side by side");   // count-ok: three bytes
         for (int i = 0; i < cap::kLanes; ++i) {
-            const size_t at = offsetof(Project, sounds) + (size_t)i * sizeof(Sound);
+            const size_t at = parts::soundAt(i);
             absorbs(at, at + kMute);
             absorbs(at + kAfter, at + sizeof(Sound));
         }
@@ -561,6 +578,7 @@ private:
     bool levelled_ = false;            // (that much of it is done)
     bool turned_ = false;              // a gesture went back and the journal is not level with it yet: `rest` does that
     uint32_t later_ = 0;               // the Grounds `rest` has still to bring back
+    bool songTurns_ = false;           // songTurns()
     size_t at_ = kDone;
     const std::unique_ptr<Project> gone_;
     const std::unique_ptr<Kit> aside_;   // what sounds, while a gesture made on other sounds is undone

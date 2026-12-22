@@ -335,19 +335,6 @@ constexpr PageDef kPages[] = {
 
 }  // namespace
 
-const EngineDesc kDesc = {
-    core::unit::Fm, "FM",
-    kParamDefs, kParams,
-    kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
-    sizeof(Patch), sizeof(Voice), 0,
-    kChords | kMono,
-    {{"INDEX", kSmooth | kPerHit | kPerBar, {INDEX, kNoParam}, ListenLaw::Add, 1000},
-     {"RATIO", kPerHit | kPerBar, {RATIO, kNoParam}, ListenLaw::Steps, 4},
-     {"FEEDBACK", kSmooth | kPerHit | kPerBar, {FEEDBACK, kNoParam}, ListenLaw::Add, 1000},
-     {"DECAY", kPerHit | kPerBar, {DECAY, IDX_DECAY}, ListenLaw::Octaves, 3}},
-    init, compile, start, release, render, cost, shed, tail, level,
-};
-
 // The presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "FM engine (N03)"). BELL is the demo's lane 9.
 //              RATIO FINE INDEX IDXDEC  FB VELIDX | TUNE ATK DECAY SUS  REL  CHORD
 const Preset kPresets[] = {
@@ -358,11 +345,18 @@ const Preset kPresets[] = {
 };
 const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 
-const Preset* findPreset(const char* name) {
-    for (int i = 0; i < kPresetCount; ++i)
-        if (strcmp(kPresets[i].name, name) == 0) return &kPresets[i];
-    return nullptr;
-}
+const EngineDesc kDesc = {
+    core::unit::Fm, "FM",
+    kParamDefs, kParams,
+    kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
+    sizeof(Patch), sizeof(Voice), 0,
+    kChords | kMono,
+    {{"INDEX", kSmooth | kPerHit | kPerBar, {INDEX, kNoParam}, ListenLaw::Add, 1000},
+     {"RATIO", kPerHit | kPerBar, {RATIO, kNoParam}, ListenLaw::Steps, 4},
+     {"FEEDBACK", kSmooth | kPerHit | kPerBar, {FEEDBACK, kNoParam}, ListenLaw::Add, 1000},
+     {"DECAY", kPerHit | kPerBar, {DECAY, IDX_DECAY}, ListenLaw::Octaves, 3}},
+    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets),
+};
 
 const int8_t* chordNotes(int chord, int* n) {
     const ChordDef& c = kChordDefs[chord >= 0 && chord < kChordCount ? chord : 0];

@@ -410,19 +410,6 @@ DBOY_COLD int keyTrim(const int16_t* params, float note) {
     return (int)lroundf(-200.0f * log10f(keyGain(P, lean::fastExp2((note - 60.0f) * (1.0f / 12.0f)))));
 }
 
-const EngineDesc kDesc = {
-    core::unit::Metal, "METAL",
-    kParamDefs, kParams,
-    kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
-    sizeof(Patch), sizeof(Voice), 0,
-    kOneObject | kMono | kDecaysHeld,
-    {{"DECAY", kPerHit | kPerBar, {LO_DECAY, HI_DECAY}, ListenLaw::Octaves, 3},
-     {"TONE", kSmooth | kPerHit | kPerBar, {LO_FREQ, HI_FREQ}, ListenLaw::Add, 120},
-     {"SPREAD", kSmooth | kPerHit | kPerBar, {SPREAD, kNoParam}, ListenLaw::Add, 500},
-     {"NOISE", kSmooth | kPerHit | kPerBar, {NOISE, kNoParam}, ListenLaw::Square, 1000}},
-    init, compile, start, release, render, cost, shed, tail, level,
-};
-
 // The five presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "Metal engine (S11)"). OPEN HAT is CLOSED HAT with longer decays.
 //              SET       TUNE SPRD WAVE       RING NOISE  HPF | LO FREQ RES DECAY LEVEL | HI FREQ RES DECAY LEVEL
 const Preset kPresets[] = {
@@ -434,11 +421,18 @@ const Preset kPresets[] = {
 };
 const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 
-const Preset* findPreset(const char* name) {
-    for (int i = 0; i < kPresetCount; ++i)
-        if (strcmp(kPresets[i].name, name) == 0) return &kPresets[i];
-    return nullptr;
-}
+const EngineDesc kDesc = {
+    core::unit::Metal, "METAL",
+    kParamDefs, kParams,
+    kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
+    sizeof(Patch), sizeof(Voice), 0,
+    kOneObject | kMono | kDecaysHeld,
+    {{"DECAY", kPerHit | kPerBar, {LO_DECAY, HI_DECAY}, ListenLaw::Octaves, 3},
+     {"TONE", kSmooth | kPerHit | kPerBar, {LO_FREQ, HI_FREQ}, ListenLaw::Add, 120},
+     {"SPREAD", kSmooth | kPerHit | kPerBar, {SPREAD, kNoParam}, ListenLaw::Add, 500},
+     {"NOISE", kSmooth | kPerHit | kPerBar, {NOISE, kNoParam}, ListenLaw::Square, 1000}},
+    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets),
+};
 
 }  // namespace metal
 }  // namespace engines

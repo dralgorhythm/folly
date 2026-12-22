@@ -39,7 +39,7 @@ The numbers are bytes. SDRAM is not a link-time region; its 256 KB floor is chec
 | DTCMRAM | 8192 | 1024 | 8 KB floor. (The one PR that moved the 16 KB stack here after K1 had 17408; back to 1024 since S12's ledger edit) |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
 
-SDRAM spends (not gated; the heap never frees and is sealed after start-up, `memory/SdramHeap.h`, so each is taken once at boot): PRISM's card banks (audio::WaveBanks, #368): 24 slots × 32 KB (64 frames × 257 int16 = 32,896 B a slot), 789,504 B, plus its directory and names, 794,872 B in all (sizeof); taken only when the card has `/FOLLY/PACKS/PRISM/BANKS.NPK`, before the samples' share is sized. Audio reads a slot only through a live Ref (even generation, id set after the bank is fully written).
+SDRAM spends (not gated; the heap never frees and is sealed after start-up, `memory/SdramHeap.h`, so each is taken once at boot): PRISM's card banks (audio::WaveBanks, #368): 24 slots × 32 KB (64 frames × 257 int16 = 32,896 B a slot), 789,504 B, plus its directory and names, 794,872 B in all (sizeof); taken only when the card has `/FOLLY/PACKS/PRISM/BANKS.NPK`, before the samples' share is sized. Audio reads a slot only through a live Ref (even generation, id set after the bank is fully written). The song that waits for its bar line, then the one that left (`Transport::song.other`, `app/SongSwap.h`, W35): one `Project`, 165,992 B (sizeof), taken in main() with the staged kit.
 
 ## Screens
 
@@ -59,17 +59,17 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
 | FILTER turn | 231 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (over a 33 ms frame at 0.15 ms a tile, while turning only) |
 | MIX pump | 49 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
-| COLOUR hits | 27 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
+| COLOUR hits | 26 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
 | FX echoes | 203 | DELAY's lake fills the page: an echo lights as it sounds, the stone skips to it, and the lighthouse sweeps on the hit (gfx/pages/FxScene) |
-| FX tail | 176 | REVERB's fjord fills the page: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene) |
+| FX tail | 166 | REVERB's fjord fills the page: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene) |
 | PRISM osc | 81 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |
-| PRISM osc 2 | 70 | the wave swells with each note in four steps: a redraw is its trace, about 65; still between steps |
-| PRISM voice | 1 | the strings on the keyboard ring while the note is loud |
+| PRISM osc 2 | 190 | the wave and the lights standing on it swell with each note, in twelfths |
+| PRISM voice | 19 | the strings on the keyboard ring while the note is loud, their lights with them |
 | PRISM filter | 177 | the northern lights stand on the curve and move with it while the envelope falls; ENV's flag blows out on the hit |
-| PRISM amp | 9 | a bead on the envelope |
-| PRISM filter 2 | 82 | two curves move while the envelope falls (L19 aim ~60: over) |
-| PRISM mod | 7 | a bead on the LFO's wave |
-| PRISM grit | 67 | as PRISM osc 2 |
+| PRISM amp | 10 | a bead on the envelope |
+| PRISM filter 2 | 199 | two curves move while the envelope falls and the lights with them (L19 aim ~60: over; under 33 ms a picture by estimate) |
+| PRISM mod | 8 | a bead on the LFO's wave |
+| PRISM grit | 190 | as PRISM osc 2 |
 | DRUM excite | 113 | the rain garden (gfx/scenes): a drop falls from a leaf into each pond and a bright ring runs out, one for every hit still on its way; the frogs leap, call and blink |
 | DRUM body | 113 | as DRUM excite |
 | MODAL body | 145 | the autumn pond (gfx/scenes): the mallet falls, six rings light one after another and dim each over its own decay, the koi leaps and swims back |
@@ -81,7 +81,9 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | WORLD sandpile | 42 | the hopper slides to the marked heap and its grain falls; a wave throws a grain to each neighbour and lights the ground it crossed; the sun glides over (R14) |
 | SAMPLER sample | 92 | a light runs along the sample's rocks where it reads and fades behind it, Fern runs from stake to stake, the surf comes in (gfx/scenes/Beach) |
 | SAMPLER filter | 194 | the same beach at the edge of the water: the filter's curve is a wave as wide as the page and moves all the time, the surf, the fire and the kite with it (wide on purpose: the wave is the picture; about 29 ms at 0.15 ms a tile) |
-| SOURCE world | 33 | the world's small face on the lane that plays it, and the lane's last pass |
+| SOURCE world | 22 | the world that plays the lane, by night, and the lane's last pass |
+| SOURCE ring | 62 | a stone lights as it sounds, the next one fills, and a light goes round between them (mean 15) |
+| SOURCE phrase | 46 | the same in a row, a ratchet's stones side by side (mean 24) |
 | SONG roll | 46 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | SOUNDS trial | 25 | the ring round the sound on trial opens with each note it plays; the field stays (mean 5) |
 | SOUNDS turn | 105 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 17) |
@@ -92,7 +94,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | WORLD aftershock | 45 | S02 Echo Hall: four balls bounce along the chalkboard (mean 45 by film, 16 here), each landing throws chalk; the newest roll's dotted path dims as its ball flies it |
 | WORLD constellation | 21 | S06 Night Map: the line glides across a fixed sky and lights the stars it crosses, a thread from it to each |
 | WORLD tombola | 41 | S07 Raffle: the beads (MISCHIEF 40: the crane knocks one sideways), the gravity arrow (a click at a time), the struck wall's sparks (#590); the hexagon is fixed |
-| WORLD traffic | 86 | S08 Rush Hour: fourteen cars glide with a smear behind each, so every frame redraws each where it was and is; a car, its line and its flag light as it sounds (L19 aim ~60: over; was 102 with cars that hopped a step at a time) |
+| WORLD traffic | 88 | S08 Rush Hour: fourteen cars glide with a smear behind each, so every frame redraws each where it was and is; a car, its line and its flag light as it sounds (L19 aim ~60: over; was 102 with cars that hopped a step at a time; 2 are Fern running by the sheep) |
 
 ## Kernels
 
@@ -111,8 +113,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.reverb.size | 6143 | The same with SIZE turned end to end without a pause (#297): a line always on its way to its new length, its read and taps faded a block ahead. Still, it is the row above |
 | fx.duck | 753 | Duck (N09): a start in every block and one ducked fader (CI, after X10b: the section also asks PUNCH whether it runs; W2: the envelope in straight pieces of 16, local gcc 13 scaled) |
 | fx.punch | 2058 | PUNCH (X10b) on the mix: COLOUR's filter in stereo, a low pass half way down (about 0.4 u; 0 at the centre) |
-| fx.punch.rec | 868 | PUNCH holding REPEAT at the centre: it records the mix into its int16 ring (about 0.17 u; W4: fx::store16 rounds to nearest, local gcc 13 count 835, scaled to CI) |
-| fx.punch.repeat | 1166 | REPEAT looping a sixteenth: one int16 head plus the seam crossfade (about 0.25 u; local 1155) |
+| fx.punch.rec | 1143 | PUNCH holding REPEAT at the centre: it records the mix into its int16 ring (about 0.17 u; W4: fx::store16 rounds to nearest, local gcc 13 count 835, scaled to CI) |
+| fx.punch.repeat | 1399 | REPEAT looping a sixteenth: one int16 head plus the seam crossfade (about 0.25 u; local 1155) |
 | fx.punch.stop | 3782 | PUNCH's TAPE stopping over a half note (M17, fx/FxTape.h): the mix recorded, one stereo head read between four samples, the brake (about 0.47 u; still or at the centre it costs next to nothing) |
 | fx.punch.wobble | 3783 | TAPE wobbling, the knob at its end: the same head, moved by a wow and a flutter worked out once a block |
 | fx.limit | 640 | The master limiter (M17, fx/FxLimit.h) on a mix under its knee: MAIN's gain and the meters, as every block pays (the loop it replaced did the same work inside render()) |
@@ -129,11 +131,11 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.drum.kick | 3879 | Drum, KICK (two tones), as above |
 | colour.busy | 1847 | COLOUR on a mono lane: filter + envelope + drive |
 | colour.drift | 2354 | COLOUR busy as above with DRIFT at full: a drifted hit every 8 blocks (three draws, the level ramp on the lane sum, the tone moving the cutoff) |
-| colour.locks | 2319 | A step's COLOUR locks taking hold on ten lanes in one block (release review A12): FILTER and PAN move on each, so `colour::lay` works out one cutoff and the gains again, not the whole patch. About 230 instructions a lane; a lock on PAN or LEVEL alone costs no libm call. The most a step can ask (every lane, five libm values each) is about five times this |
+| colour.locks | 2415 | A step's COLOUR locks taking hold on ten lanes in one block (release review A12): FILTER and PAN move on each, so `colour::lay` works out one cutoff and the gains again, not the whole patch. About 230 instructions a lane; a lock on PAN or LEVEL alone costs no libm call. The most a step can ask (every lane, five libm values each) is about five times this |
 | world.fireflies | 5054 | Fireflies, Flams preset, 8 flies: one tick (a tick falls in at most one block) |
 | world.transport | 209 | Transport (world zero, plain steps), ENERGY 64: one tick |
 | world.aftershock | 398 | Aftershock, Seismic preset, a shock every beat (all rolls live): one tick |
-| world.sandpile | 310 | Sandpile, Scree preset (7 x 7, scattered, a release every 2 bars): one tick, the mean (includes the release plan counted ahead, kPlanWaves waves a tick, W04b) |
+| world.sandpile | 299 | Sandpile, Scree preset (7 x 7, scattered, a release every 2 bars): one tick, the mean (includes the release plan counted ahead, kPlanWaves waves a tick, W04b) |
 | world.sandpile.release | 1550 | Sandpile's release, worst tick: the 120-cell avalanche from its grain (one step before the window) to the downbeat: the plan counted ahead kPlanWaves waves a tick, then its nine hits (was 10,725 in one tick before W04b) |
 | world.loom | 468 | Loom, satin 8 three up, Mischief 64 (a thread-error draw a warp a pick): one tick, the mean |
 | world.loom.pick | 1588 | that run's worst tick: a pick's 16th (eight ranks of the draft, eight error draws, the float counters, the first warps the shuttle crosses) |
@@ -168,7 +170,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.replay | 165569 | The same song when a card makes every lane repeat its last bar (M18): the landing and the first steps read back from the hit ring. No dearer than the busiest step |
 | stress.knobs | 199251 | The stress scene as a song that glides 16 knobs (app/SongKnobs.h) all the way: every lane's filter and six engine knobs. Worst block, a step line. The moves add about 3,000 to the same scene at rest on those settings, because two knobs move in a block and none in the two blocks before a line. With every knob set in every block it was 245,830, over the block |
 | stress.pedal | 256163 | The same song once round, with a MORPH pedal sweeping 32 engine knobs on six lanes and no governor: what the block costs when nothing is given up. 305,372 when the pedal made all six patches in one block, step lines too. With the governor on, the worst block of the same scene with chords is 109% of a 520 MHz block at 1.95 cycles an instruction (128% before) |
-| hold.longest | 14139 | The longest the panel holds the audio interrupt off while a song plays, in the biggest song there is (16 Grounds, 512 locks each): a kit that changes every engine lands, its old locks are cleared, UNDO takes it back. 761,298, nearly four blocks, when UNDO swapped the whole song in one hold, a byte at a time. 29,498 while the journal copied its own half under the hold too |
+| hold.longest | 11496 | The longest the panel holds the audio interrupt off while a song plays, in the biggest song there is (16 Grounds, 512 locks each): a kit that changes every engine lands, its old locks are cleared, UNDO takes it back. 761,298, nearly four blocks, when UNDO swapped the whole song in one hold, a byte at a time. 29,498 while the journal copied its own half under the hold too |
 | stress.retune | 192850 | The stress scene with its six synth lanes on MODAL and every knob of all six moved at random in one block, 37 blocks apart, the governor reading the scene's own load; the interrupt's part alone. Harsher than a kit or a card; before O26 the same change cost two and a half blocks |
 | screen.page | 8369441 | Not a block: one page opening, its 27 strips drawn once (gfx::Canvas::raster, the main loop): a noisy backdrop, eight knob caps, forty labels, a filled curve, a comb of columns, a figure. 26,269,049 before the fills, curves and figures went by runs instead of by pixel; every key press that opens a page waits for it (K9: 106-127 ms a world, two thirds of it here) |
 | engine.compile | 1700 | The dearest `compile()` over 200 random sounds of any engine without `kDearCompile`: it runs in the audio interrupt for every lane that changes in a block. STRING was 24,484 |
@@ -176,7 +178,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | sampler.voice | 5423 | Sampler (audio/Sampler.h), one hit of the stress scene's KICK_808 two semitones up (gated), the low pass sweeping 9000 -> 1200 Hz at Q 2, high-pass 60 Hz, drive 0.3; re-struck every 128 blocks on one voice so the sweep never settles (W7) |
 | sampler.grit | 7997 | The same with GRIT: 8 bits, 11,025 Hz, compand 0.5, clip 0.4, drift and wow 0.3, an LFO on the cutoff (the moving path) |
 | sampler.fine | 9029 | sampler.voice a fifth up: over a step of 1.2 frames a hit is read twice a sample and low-passed, so nothing folds back as a false tone |
-| sampler.noteon | 6575 | The four sampled lanes' note-ons in one block: makeHit (pages + a locked DECAY into a SampleHit) and start, as a step striking them all does in the interrupt (W8 #569: no voice temporary, libm results kept per sampler; 7,967 before) |
+| sampler.noteon | 6643 | The four sampled lanes' note-ons in one block: makeHit (pages + a locked DECAY into a SampleHit) and start, as a step striking them all does in the interrupt (W8 #569: no voice temporary, libm results kept per sampler; 7,967 before) |
 | engine.string | 4004 | String engine, PIPE (the tube tap, Hermite reads, the 40 ms burst run twice by the pick comb), one lane re-struck every 8 blocks, so the burst never ends |
 | engine.prism.va | 8277 | PRISM engine (N-C1 #364), VA: SAW BASS (two polyBLEP oscillators, sub, drive, the ladder), one lane re-struck every 8 blocks |
 | engine.prism.va.hicut | 9631 | PRISM, VA: SAW BASS with HI CUT 9500 Hz (three Butterworth SVF stages over the oscillators, 0.25 u), as above |
@@ -234,7 +236,7 @@ to a minute). Reported, not gated; the integrator weighs streams by cost per use
 ## CPU estimates per unit (not gated)
 
 Voice units (1 u = one plain lean voice, 249 cycles/sample at 550 MHz on the board; the governor's line is 33 u at 550,
-~31 u at 520: `board/board-budgets.md` in the project files). Host estimates until K3 gives each kernel its board ratio.
+~31 u at 520: the board check log in `docs/BOARD_TESTING.md`). Host estimates until K3 gives each kernel its board ratio.
 
 | Unit | Cost | Kind | Source |
 |---|---|---|---|

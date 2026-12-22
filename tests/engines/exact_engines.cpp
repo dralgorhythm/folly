@@ -3,7 +3,7 @@
 //
 // The WAV goldens in test_drum.cpp are toleranced at 1e-3 (C3 rule 7), so a refactor can move the output inside that window unseen. This
 // tier can't be fooled that way: an engine or COLOUR change that means to be output-neutral leaves every line identical; one that means
-// to change the sound rewrites the file with a line in docs/CHANGE_MANIFEST.md. Like tests/audio's exact tier it holds for one g++ and
+// to change the sound rewrites it and says why in docs/manifest/. Like tests/audio's exact tier it holds for one g++ and
 // one libm (compile() calls powf): CI's pinned host runner. A mismatch prints the runner's hash, so the file can be taken from the log.
 //
 //   DBOY_UPDATE_GOLDEN=1 tests/build/engine_exact_test     rewrite golden/exact.txt
@@ -133,7 +133,7 @@ int main() {
     }
     for (const auto& kv : want)
         if (!got.count(kv.first)) { std::printf("FAIL %s: in golden/exact.txt but no longer rendered\n", kv.first.c_str()); ++bad; }
-    std::printf("%s: %zu cases, %d moved (an intended change: DBOY_UPDATE_GOLDEN=1 and a line in docs/CHANGE_MANIFEST.md)\n",
+    std::printf("%s: %zu cases, %d moved (an intended change: DBOY_UPDATE_GOLDEN=1 and a file in docs/manifest/)\n",
                 bad ? "FAIL" : "ok", got.size(), bad);
     return bad ? 1 : 0;
 }

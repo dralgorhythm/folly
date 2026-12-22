@@ -7,7 +7,7 @@
 //   ctest --test-dir tests/build -R screen_budget     the gate: a view over its budget fails; one under it says to lower it
 //   tests/build/screen_budget_test --print            the measured table only (the slice report reads it)
 //
-// Budgets ratchet down only: lowering one is a plain edit; raising one needs a line in docs/CHANGE_MANIFEST.md.
+// Budgets ratchet down only: lowering one is a plain edit; raising one needs a file in docs/manifest/.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -101,6 +101,8 @@ const std::vector<View>& budgetViews() {
         {"WORLD fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Osc1); }, nullptr},
         {"WORLD sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.key(Key::Osc1); }, nullptr},
         {"SOURCE world", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Osc2); }, nullptr},   // Fireflies small, the lane's pass
+        {"SOURCE ring", [](Rig& r) { r.lane(0).euK = 11; r.lane(0).accent = 90; r.key(Key::Osc2); }, nullptr},   // eleven stones, a light going round
+        {"SOURCE phrase", [](Rig& r) { phraseLane(r, 49); r.key(Key::Osc2); }, nullptr},                          // a rhythm in a row, ratchets side by side
         // the six worlds after the demo's two (W02-W03, W05-W08), each from the Starter that plays it (C03), the lane on its first channel selected
         {"WORLD aftershock", [](Rig& r) { r.starter("S02", 1, 0); }, nullptr},
         {"WORLD ringing", [](Rig& r) { r.starter("S03", 2, 0); }, nullptr},

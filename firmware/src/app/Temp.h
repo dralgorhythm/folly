@@ -40,6 +40,7 @@
 #include "app/FxParams.h"
 #include "app/Model.h"
 #include "app/Params.h"
+#include "app/ProjectParts.h"
 #include "app/roles/EngineControl.h"
 #include "core/Capacity.h"
 #include "core/Cold.h"
@@ -125,7 +126,7 @@ DBOY_COLD inline void tempVoid(TempLog& t, Project* home = nullptr, int lane = -
 
 // The slot world's knobs (then MISCHIEF) of Ground g that byte `off` of the project is one of; `knob` which. -1: none.
 inline int worldKnobAt(uint32_t off, int g, int& knob) {
-    const uint32_t w0 = (uint32_t)(offsetof(Project, grounds) + (size_t)g * sizeof(Ground) + offsetof(Ground, worlds));
+    const uint32_t w0 = (uint32_t)parts::worldsAt(g);
     if (off < w0 || off >= w0 + sizeof(Ground::worlds)) return -1;
     knob = (int)((off - w0) % sizeof(WorldSetup)) - (int)offsetof(WorldSetup, knobs);
     return knob >= 0 && knob <= cap::kWorldKnobs ? (int)((off - w0) / sizeof(WorldSetup)) : -1;
@@ -272,7 +273,7 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t sampler
         const size_t send = f + offsetof(FxSettings, send);
         scope(send, sizeof(FxSettings::send), 2, false);
     }
-    const size_t g = offsetof(Project, grounds) + (size_t)gi * sizeof(Ground);
+    const size_t g = parts::groundAt(gi);
     const size_t w0 = g + offsetof(Ground, worlds);
     guard(g, w0 - g);
     for (int s = 0; s < cap::kWorldSlots; ++s) {
@@ -418,7 +419,7 @@ class Temp {
             tempScope(gi, smp, [&](size_t off, size_t len, int, bool) { memcpy(p + off, before_ + k, len); k += len; });
             return Full;
         }
-        const size_t worlds = offsetof(Project, grounds) + (size_t)gi * sizeof(Ground) + offsetof(Ground, worlds);
+        const size_t worlds = parts::worldsAt(gi);
         k = 0;
         tempScope(gi, smp, [&](size_t off, size_t len, int wide, bool glide) {
             for (size_t b = 0; b < len; b += (size_t)wide) {
@@ -536,7 +537,7 @@ class Temp {
         };
         mark(s);
         {   // this turn moved the knob: its home is the value before it (the first time it moves: the caller logs it once)
-            const size_t w = offsetof(Project, grounds) + (size_t)gi * sizeof(Ground) + offsetof(Ground, worlds) + (size_t)s * sizeof(WorldSetup) + offsetof(WorldSetup, knobs);
+            const size_t w = parts::worldsAt(gi) + (size_t)s * sizeof(WorldSetup) + offsetof(WorldSetup, knobs);
             log_.worldHome[s][at - w] = (uint8_t)home;
         }
         uint8_t bits = (uint8_t)(1u << s);

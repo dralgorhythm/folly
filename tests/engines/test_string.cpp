@@ -115,10 +115,10 @@ static void testDescriptor() {
 }
 
 static void testPreset(const Bound& b, bool update) {
-    const st::Preset* pr = st::findPreset(b.name);
+    const int16_t* pr = presetValues(st::kDesc, b.name);
     CHECK(pr != nullptr);
     if (!pr) return;
-    const int16_t* v = pr->v;
+    const int16_t* v = pr;
     const std::vector<float> x = enginehost::hitOnce(st::kDesc, v, ms(4000));
     const double tail = tailOf(v);
     int at = 0;
@@ -153,7 +153,7 @@ static void testPreset(const Bound& b, bool update) {
 // rings at the string's period); at TUBE 1000 the even harmonics are gone.
 static void testTuning() {
     int16_t v[st::kParams];
-    std::memcpy(v, st::findPreset("PLUCK")->v, sizeof v);
+    std::memcpy(v, presetValues(st::kDesc, "PLUCK"), sizeof v);
     v[st::DAMP] = 1000;   // a dark string: its fundamental dominates, so zero crossings read it
     v[st::DECAY] = 3000;
     double worst = 0;
@@ -165,7 +165,7 @@ static void testTuning() {
         CHECK_IN(c, -10, 10, "pitch against TUNE, cents");
     }
     std::printf("  tuning: worst %.2f cents over TUNE 240..1050\n", worst);
-    std::memcpy(v, st::findPreset("PLUCK")->v, sizeof v);
+    std::memcpy(v, presetValues(st::kDesc, "PLUCK"), sizeof v);
     for (int16_t tube : {0, 250, 500, 750, 1000}) {
         v[st::TUBE] = tube;
         const std::vector<float> x = enginehost::hitOnce(st::kDesc, v, ms(500));
@@ -183,11 +183,11 @@ static void testTuning() {
 
 // Every listen point moves what it names, is sampled per hit (moving it mid-hit changes nothing), and is clean at the ends of its range.
 static void testListens() {
-    const int16_t* pl = st::findPreset("PLUCK")->v;
+    const int16_t* pl = presetValues(st::kDesc, "PLUCK");
     const double d0 = decay60(enginehost::hitOnce(st::kDesc, pl, ms(4000)));
     CHECK(decay60(hitWith(pl, ms(4000), {{0, -1.0f}})) < 0.35 * d0);       // DECAY -1: a quarter
     CHECK(decay60(hitWith(pl, ms(8000), {{0, 0.5f}})) > 1.5 * d0);         // DECAY +0.5: twice
-    const int16_t* bass = st::findPreset("BASS")->v;
+    const int16_t* bass = presetValues(st::kDesc, "BASS");
     const double c0 = centroid(enginehost::hitOnce(st::kDesc, bass, ms(200)), ms(200));
     CHECK(centroid(hitWith(bass, ms(200), {{1, 1.0f}}), ms(200)) > 1.1 * c0);  // POSITION to the bridge: thinner
     CHECK(centroid(hitWith(bass, ms(200), {{2, 1.0f}}), ms(200)) > 1.1 * c0);  // HARDNESS up: brighter
@@ -281,7 +281,7 @@ static void testShedAndLanes() {
             }
             CHECK(a == b);
         }
-    const int16_t* v = st::findPreset("PIPE")->v;
+    const int16_t* v = presetValues(st::kDesc, "PIPE");
     enginehost::Lane a(st::kDesc, v, 0), b(st::kDesc, v, 1);
     const std::vector<float> x = enginehost::play(a, {{0, 127, 60}}, ms(60)), y = enginehost::play(b, {{0, 127, 60}}, ms(60));
     double d = 0;

@@ -36,6 +36,7 @@
 
 #include <string.h>
 
+#include "core/Cold.h"
 #include "core/Id.h"
 #include "core/Random.h"
 
@@ -44,6 +45,9 @@
 namespace worlds {
 namespace sandpile {
 namespace {
+
+constexpr int kHoldBars[] = {0, 1, 2, 4, 8};
+constexpr int kHolds = sizeof(kHoldBars) / sizeof(kHoldBars[0]);
 
 enum Purpose : uint8_t { kPurposePour = 1, kPurposeSite, kPurposeMischief, kPurposeFill };
 
@@ -417,12 +421,23 @@ uint32_t pourQ8(uint8_t p) { return p * 256u / 127; }
 int siteRadius(uint8_t s, int n) { return s * (n / 2) / 127; }
 int side(uint8_t z) { return 4 + z * (kSide - 4 + 1) / 128; }
 int holdBars(uint8_t h) {
-    constexpr int kBars[] = {0, 1, 2, 4, 8};
-    return kBars[h * (int)(sizeof(kBars) / sizeof(kBars[0])) / 128];
+    return kHoldBars[h * kHolds / 128];
 }
 
 void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   // SandpileFace.cpp
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                // SandpileFace.cpp too (the WORLD page, U04)
+
+// What the hand steps through (World.h KnobStop).
+DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
+    static constexpr const char* kHoldName[kHolds] = {"OFF", "1 BAR", "2 BARS", "4 BARS", "8 BARS"};
+    const uint8_t v = knobs[knob];
+    switch (knob) {
+        case kSite: { const int r = siteRadius(v, side(knobs[kSize])); return {(uint8_t)r, (int16_t)r}; }
+        case kSize: return {(uint8_t)(side(v) - side(0)), (int16_t)side(v)};
+        case kHold: { const int i = v * kHolds / 128; return {(uint8_t)i, 0, kHoldName[i]}; }
+        default: return {v, v};
+    }
+}
 
 const WorldDesc kDesc = {
     core::unit::Sandpile, "Sandpile",
@@ -433,6 +448,7 @@ const WorldDesc kDesc = {
     sizeof(State),
     reset, tick, draw, face,
     kPreset, kPresets,
+    Ear::Deaf, 0, stop,
 };
 
 const WorldPreset kPreset[kPresets] = {

@@ -72,6 +72,7 @@ class Reader : public Rig {
         if (ch_) ch_->played = true;
         tp.kit.staged = &staged_;   // (as main() does at start-up)
         tp.songKit.home = &yours_;
+        tp.song.other = &other_;
         wait(500);
     }
     ~Reader() {
@@ -180,6 +181,7 @@ class Reader : public Rig {
     }
 
     Kit staged_{}, yours_{};
+    Project other_;   // the song that waits for its bar line
     std::string id_;
     ManualChapter* ch_ = nullptr;
     size_t at_ = 0;                // lines read
@@ -279,7 +281,7 @@ void readPlayIt() {
     r.at("You cannot break it");
     r.press("PROJECTS");
     while (r.ui->slot() > kDemoRow) r.turn("ROW", -1);
-    r.press("OK"); r.is(name(r) == demo && r.tp.pat == 0, "the demo again");
+    r.press("OK"); r.wait(3000); r.is(name(r) == demo && r.tp.pat == 0, "the demo again");
     r.not_here("key:SHIFT", "held while it switches on, which the board reads before there is a panel");
 }
 
@@ -291,7 +293,7 @@ void readFirstBeat() {
     r.turn("ROW", 1); r.is(r.ui->slot() == kNewRow + 1, "and ROW goes on to the next");
     r.turn("ROW", -1);
     r.turn("PACK", 1); r.is(r.ui->slot() == kNewRow + packFirst(1), "PACK goes to the next pack's first");
-    r.turn("PACK", -1); r.is(r.ui->slot() == kNewRow && kStarterPackCount == 5, "and back: five of them");
+    r.turn("PACK", -1); r.is(r.ui->slot() == kNewRow && kStarterPackCount == 6, "and back: six of them");
     r.at("2. Each is a Starter");
     for (int i = 0; i < kDeckCards && name(r) != "BARE BONES"; ++i) {   // (the one it calls the plainest)
         if (i) { r.press("STOP"); r.press("PROJECTS"); r.turn("ROW", 1); }
@@ -445,11 +447,11 @@ void readStep() {
     r.hold("REC"); r.lane(6); r.letGo("REC"); r.wait(300); r.is(r.hits(6) > 0 && !r.ui->stepRecording(), "held, for just the hits you want");
     r.hold("REC"); r.press("PLAY"); r.letGo("REC"); r.is(r.ui->stepRecording() && r.tp.playing, "PLAY pressed in the hold, and it stays on"); r.press("REC");
     r.hold("SHIFT"); r.lane(1); r.letGo("SHIFT"); r.press("SOURCE"); r.turnTo("SOURCE", "PHRASE"); r.turn("PHRASE", 1); r.press("STEP"); r.lane(r.on(1, 2) ? 3 : 2);
-    r.is(has(toast(r), "UNHEARD: PLAYS A PHRASE"), "a step on a phrase lane is not heard, and it says so");
+    r.is(has(toast(r), "LANE 1 PLAYS A PHRASE") && has(toast(r), "SOURCE TO STEPS"), "a step on a phrase lane is not heard, and it says why and what changes that");
     r.bars(3); r.press("PRINT"); r.is(r.head().source == SRC_STEPS && r.hits(1), "PRINT makes the phrase steps you can change");
     r.wait(3000);
     const bool was = r.on(1, 5);
-    r.lane(5); r.is(r.on(1, 5) != was && !has(toast(r), "UNHEARD"), "and it is heard from then on");
+    r.lane(5); r.is(r.on(1, 5) != was && !has(toast(r), "PLAYS A"), "and it is heard from then on");
     r.press("STOP");
     r.at("With no song yet");
     r.press("DECK"); r.press("FACE ON"); r.is(r.ui->onSong() && !r.pj->rowLen, "the empty song page");
@@ -618,6 +620,14 @@ void readWorlds() {
     r.with("SHIFT", "UNDO");
     r.at("The four below are the same in all of them");
     r.turn("QUANTIZE", 1); r.press("OK"); r.is(!r.knob("QUANTIZE"), "while you choose"); r.turn("GRID", 1); r.press("OK");
+    r.at("Each click of a world's own knob");
+    r.press("OK"); r.turnTo("WORLD", "Loom"); r.press("OK");
+    r.turn("WEAVE", 20);
+    const std::string twill = r.says("WEAVE");
+    r.turn("WEAVE", -1); r.is(r.says("WEAVE") != twill, "each click is another setting");
+    r.turn("WEAVE", 1); r.is(!r.dim("REPEAT"), "REPEAT is there on a wide weave"); r.turn("REPEAT", 1);
+    r.turn("WEAVE", -20); r.is(r.says("WEAVE") == "PLAIN" && r.knob("REPEAT") && r.dim("REPEAT"), "and is dimmed on a plain one");
+    r.press("OK"); r.turn("WORLD", -worlds::count()); r.press("OK");
     r.at("With {{knob:WORLD/MISCHIEF}} at 0");
     r.turn("MISCHIEF", 1); r.is(w.mischief > 0, "a little of it"); r.turn("MISCHIEF", -1); r.is(w.mischief == 0, "and none");
     r.at("About Aftershock");
@@ -915,7 +925,7 @@ void readPerform() {
     r.at("To take a card of yours to another song");
     r.press("UNDO"); r.is(r.pj->minted[0].id, "(it is there again)");
     r.press("COPY"); r.is(has(toast(r), "COPIED"), "copied");
-    r.press("PROJECTS"); r.turn("ROW", 2); r.press("OK"); r.is(!r.pj->minted[0].id, "another song, with none of its own");
+    r.press("PROJECTS"); r.turn("ROW", 2); r.press("OK"); r.wait(3000); r.is(!r.pj->minted[0].id, "another song, with none of its own");
     r.press("DECK"); r.press("PASTE"); r.is(r.pj->minted[0].id, "and there it is"); r.press("UNDO"); r.press("UNDO");
 
     r.at("takes back the last thing you did");
@@ -948,6 +958,18 @@ void readProjects() {
     const uint32_t was = projectMark(*r.pj);
     r.press("OK"); r.is(projectMark(*r.pj) != was, "loaded"); r.press("UNDO"); r.is(projectMark(*r.pj) == was, "UNDO brings back the song you were on"); r.with("SHIFT", "UNDO");
     r.press("HOME"); r.turn("TEMPO", 3); r.wait(3000); r.is(r.ui->unsaved(), "NOT SAVED");
+    r.at("comes in without a stop");
+    r.press("HOME"); r.press("PLAY"); r.wait(700); r.press("PROJECTS");
+    const std::string old = r.pj->name, next = kStarters[2].name;
+    r.turnTo("ROW", "NEW 3");
+    while (r.tp.gstep % cap::kStepsPerBar != 2) r.wait(20);   // early in a bar
+    r.press("OK");
+    r.is(r.tp.playing && r.pj->name == old, "the old song plays to the end of its bar");
+    const auto changes = [&](const std::string& to, const char* how) { for (int i = 0; i < 60 && r.pj->name != to; ++i) r.wait(100); r.wait(200); r.is(r.tp.playing && r.pj->name == to, how); };
+    changes(next, "the new one starts, playing");
+    r.press("UNDO"); changes(old, "UNDO changes back, playing");
+    r.with("SHIFT", "UNDO"); changes(next, "and the new one again");
+    r.press("UNDO"); changes(old, "(back)"); r.press("STOP");
     r.at("with {{key:OK}} saves");
     r.press("PROJECTS"); r.with("SHIFT", "OK"); r.is(!r.sv.card[0].empty() && !r.ui->edited(), "saved");
     r.press("PROJECTS"); r.press("PROJECTS"); r.turnTo("ROW", "", 1);

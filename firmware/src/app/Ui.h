@@ -110,6 +110,7 @@ class Ui : public Panel, public ViewSource {
     int worldLane(int slot, int channel) const override;
     uint8_t worldEnergy() const override { return tp_.playing ? tp_.energy : pattern().rest; }
     bool worldChoosing(int& gives) const override;
+    gfx::Moves moves() const override { return moves_.at(clock_.nowMs()); }
     bool worldTurning() const override { return turnEnc_ >= 0 && turnEnc_ < cap::kWorldKnobs; }
     void frame(UiFrameState& f) const;   // the snapshot a frame is drawn from (after settle(); app/UiFrameState.h)
     // Where its value sits between its limits, 0..1, or below 0 if it has none. For a panel whose knobs have stops (the web version). `stop`: how far apart its values are on that
@@ -287,6 +288,11 @@ class Ui : public Panel, public ViewSource {
     uint32_t shiftAt_ = 0;
     bool shiftUsed_ = false;
     bool shiftMap() const;
+    // SHIFT or HAND tapped and nothing else: what it shows while held stays up for kPeekMs, or until the next touch (HAND's cards play from it)
+    Key peek_ = Key::Count;
+    uint32_t peekAt_ = 0;
+    void endPeek();
+    bool peeks(Key k, uint32_t downAt, bool used);
     // It covers the whole screen, a tenth of a second to send, so it comes and goes a part at a time and the page moves in between
     uint8_t mapParts_ = 0;
     uint32_t mapAt_ = 0;
@@ -329,6 +335,29 @@ class Ui : public Panel, public ViewSource {
     void stop();
     void loadSlot() override;   // asks first if the song in memory has edits no save holds
     void loadNow();
+    // The same while the music plays (app/SongSwap.h): the song waits beside the one playing and takes its place on a bar line.
+    bool loadsPlaying() const;
+    void loadPlaying(int slot);
+    void nameLoad(int slot, const char* name);                  // a song load, as UNDO calls it
+    void saysLoaded(bool fellBack, int missing, int reset);     // what it says once it is in
+    void songTick();     // every pass: posts the song that waits once its samples are in, finishes the one that has landed
+    void songLanded();   // what follows from the project being another song, with the music going on
+    struct NextSong {
+        bool on = false, posted = false;
+        int16_t slot = 0;
+        int16_t missing = 0;
+        int32_t bar = 0;         // the bar it was chosen in: past the next bar line it waits for no sample
+        bool fellBack = false;
+        int16_t reset = 0;
+        uint8_t back = 0;        // 0: a load. kSongUndo, kSongRedo: the song UNDO or REDO brings back from where it waits
+    } nextSong_;
+    static constexpr uint8_t kSongUndo = 1, kSongRedo = 2;
+    // The change of song the second project remembers: the gesture it was (Undo::Tag::opened), and whether the song it holds is the one from
+    // before it (UNDO lands it back on the bar) or the one after (REDO does).
+    uint32_t songGesture_ = 0;
+    bool songOtherOld_ = false;
+    bool songBacks(const Undo::Tag& t, bool again) const;
+    void songBack(const NextSong& n);   // it has landed: the journal steps back or forth to where the project already is
     void saveSlot() override;
     void copyName(Str<16>& out) const;
     void deleteSlot() override;
@@ -365,7 +394,13 @@ class Ui : public Panel, public ViewSource {
     // THROW: the FX key held. A tap (nothing thrown while held) opens FX on its release; a lane key while it is held throws the lane into send
     // slot A (SHIFT: B) until let go; pressed again in the same hold it latches, and a press on a latched lane lets it go.
     bool fxDown_ = false, fxThrew_ = false;
-    bool handDown_ = false;
+    bool handDown_ = false, handUsed_ = false;   // HAND held (or its cards still shown after a tap); a card played, or it was no tap alone
+    uint32_t handAt_ = 0;
+    static constexpr uint32_t kOnlyMs = 600;   // M held and a lane key held this long: that lane alone
+    void onlyLane(int l, bool now);
+    int onlyKey_ = -1;             // the lane key held under M, until it has counted
+    uint32_t onlyAt_ = 0;
+    uint16_t onlyMuted_ = 0;       // the lanes onlyLane muted: the same again brings them back
     bool muteDown_ = false, muteUsed_ = false, muteNow_ = false;   // M held / a lane key muted its lane while held / it was pressed with SHIFT
     // A card or a chord posted for the bar line, for the screen: it waits while the step it lands on is ahead, in the run it was asked in.
     struct BarWait {
@@ -416,7 +451,7 @@ class Ui : public Panel, public ViewSource {
     void throwsOver();   // all of them let go: the run is over, or another song is in memory
     void throwKey(int lane);
     void chordKey(int key);   // INFO held + a lane key (H04b)
-    void playChord(int degree, bool borrow, bool again);   // it lands, or (stopped) is written; `again`: a held chord for one more bar, said once
+    void playChord(int degree, bool borrow, bool again, bool stays = false);   // it lands, or (stopped) is written; `again`: a held chord for one more bar, said once; `stays`: until the progression moves on
     ChordKeys chordKeys_;
     Temp::Edit tempTurn(const Bind* bd, int d, const TempEdit* to = nullptr, uint16_t group = 0);   // a turn of `bd` by `d`, `to` set to `d`, or neither: MORPH at `d`. `group`: MIX lanes whose knob turns along. TEMP held keeps what it moved
     // CC learn (app/Learned.h): HARMONY held, the knob turned last waits for a controller to move, until the next key
@@ -426,6 +461,7 @@ class Ui : public Panel, public ViewSource {
     void writeLearned();
     bool learnedDue_ = false;   // the list changed: written once stopped
     bool learnTurn(const Bind& bd, int d, const char* name);
+    bool learnAsk(const char* name);
     bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller
     void learnFrom(int cc, int channel);
     MorphHold morph_;           // MORPH (app/Learned.h): what the last TEMP hold turned
@@ -457,6 +493,9 @@ class Ui : public Panel, public ViewSource {
     uint32_t askAt_ = 0;
     bool confirmed(Ask what, int on, Toast question, const char* name = nullptr);
     void letAskGo();
+    static constexpr uint32_t kOldMs = 30000, kOldGoesOnMs = 10000;   // while playing: a change this old is asked about before UNDO takes it back; then not again for so long
+    uint32_t oldAt_ = 0;
+    bool oldGoesOn_ = false;
     void markSaved() { undo_.beside.mark = projectMark(clean()); saveMarked_ = true; unsaved_ = unsavedDue_ = false; }
     bool saveMarked_ = false;
     // Work is kept for the next start once playing has stopped and the hands have rested (design L17): never a held TEMP.

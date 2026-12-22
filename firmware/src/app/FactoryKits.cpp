@@ -5,32 +5,10 @@
 
 #include "app/Params.h"
 #include "app/PresetFile.h"
-#include "engines/Drum.h"
-#include "engines/Fm.h"
-#include "engines/Grain.h"
-#include "engines/Metal.h"
-#include "engines/Modal.h"
-#include "engines/Prism.h"
 #include "engines/Registry.h"
-#include "engines/String.h"
 
 namespace app {
 namespace {
-
-// The engine's own preset `name`: its values (nParams of them), or nullptr.
-const int16_t* presetValues(core::UnitId engine, const char* name) {
-    using namespace engines;
-    switch (engine) {
-        case core::unit::Drum: { const drum::Preset* p = drum::findPreset(name); return p ? p->v : nullptr; }
-        case core::unit::Metal: { const metal::Preset* p = metal::findPreset(name); return p ? p->v : nullptr; }
-        case core::unit::Fm: { const fm::Preset* p = fm::findPreset(name); return p ? p->v : nullptr; }
-        case core::unit::Modal: { const modal::Preset* p = modal::findPreset(name); return p ? p->v : nullptr; }
-        case core::unit::String: { const string::Preset* p = string::findPreset(name); return p ? p->v : nullptr; }
-        case core::unit::Prism: { const prism::Preset* p = prism::findPreset(name); return p ? p->v : nullptr; }
-        case core::unit::Grain: { const grain::Preset* p = grain::findPreset(name); return p ? p->v : nullptr; }
-        default: return nullptr;
-    }
-}
 
 // The built-in preset id the same preset has on the list (BROWSE, the role), or -1: PRISM's are not on it yet.
 int16_t builtinId(core::UnitId engine, const char* name) {
@@ -43,10 +21,9 @@ int16_t builtinId(core::UnitId engine, const char* name) {
 
 bool enginePreset(Sound& s, core::UnitId engine, const char* name) {
     makeSound(s, engine, engines::paramsOf);
-    int n = 0;
-    engines::paramsOf(engine, &n);
-    const int16_t* v = presetValues(engine, name);
-    if (v) memcpy(s.params, v, sizeof(int16_t) * (size_t)n);
+    const engines::EngineDesc* d = engines::find(engine);
+    const int16_t* v = d ? engines::presetValues(*d, name) : nullptr;
+    if (v) memcpy(s.params, v, sizeof(int16_t) * d->nParams);
     s.preset = builtinId(engine, name);
     return v != nullptr;
 }
@@ -66,6 +43,7 @@ bool factoryKitSound(const FactoryKitDef& k, int lane, Sound& s) {
     const bool found = enginePreset(s, d.engine, d.preset);
     s.voices = d.voices;
     s.role = (uint8_t)d.role;
+    s.colour[engines::colour::LOUD] = d.loud;
     for (int i = 0; i < d.nSets; ++i) {
         const KitSet& set = kKitSets[d.set0 + i];
         if (set.key == kSetColour + engines::colour::LEVEL) s.trim = set.value;   // (the kit's loudness match: the lane's LEVEL starts at 0 dB)

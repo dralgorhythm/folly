@@ -422,6 +422,7 @@ void Sequencer::step(uint32_t nowMs) {
     const int ps = tp_.pstep;
     cardsStep(tick, (uint32_t)ps);     // before the landings: a card landing on this line counts its steps from the next
     land(tick, (uint32_t)ps, false);   // before the step is read: a change on this line plays from it
+    if (songDue_) songLand(tick);      // (after the hand's: what it posted for this line was the old song's)
     if (rowOn_) rowStep(tick, (uint32_t)ps);   // (the row's after the hand's: on one line, the row has the last word)
     if (tp_.cards.replays | held_) replayStep(g);
     energize(tick, (uint32_t)ps);
@@ -574,6 +575,13 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::pushLeaning(const Ev& src, c
 DBOY_COLD __attribute__((noinline)) void Sequencer::toTonic(int li, int* notes, int n) const {
     const int t = smpTonic(li);
     for (int k = 0; k < n; ++k) notes[k] -= t;
+}
+
+// NoteStart::toRoot of a chord step's first note, before STRAY and the tonic (they move the root with it).
+DBOY_COLD __attribute__((noinline)) int8_t Sequencer::toRoot(int li, Follow f, bool smp, int stepNote, core::Tick t, const int* notes, int n) {
+    const int r = notes[harm_.rootAmong(head(li), f, smp, stepNote, t, notes, n)];
+    if (r == notes[0]) return NoteStart::kChordRoot;
+    return (int8_t)(!smp && f == Follow::Free ? scaled(r) - scaled(notes[0]) : r - notes[0]);
 }
 
 DBOY_COLD void Sequencer::echoNote(const Ev& src, int target, int raw, core::TickPos at) {
@@ -765,19 +773,20 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
         pushFxLocks(li, part, fxl, nf, noSooner((int64_t)((at < line ? at : line) + leant)), line + span + leant);
     }
     const uint64_t lineAt = lineSample(line);   // (the line's sample, read from the clock once per step for every lane: K4, step is memory-bound)
-    // a note at `pos` (plus `lagSec`, a strum's), `gate` long; both in musical time, so the tick clock places them, swing and all
-    auto emit = [&](core::TickPos pos, double lagSec, int pitch, uint32_t gate) {
+    // a note at `pos` (plus `lag` samples, a strum's), `gate` long; both in musical time, so the tick clock places them, swing and all
+    auto emit = [&](core::TickPos pos, uint32_t lag, int pitch, uint32_t gate) {
         if (scale) pitch = scaled(pitch);
         e.note.pitch = (int8_t)clampi(pitch, smp ? -48 : 0, smp ? 48 : 127);
         e.note.sampler = smp ? 1 : 0;
         e.note.tick = core::tickAt(pos);
         e.pos = pos;
-        e.lag = (uint32_t)(lagSec * sr_ + 0.5);
+        e.lag = lag;
         e.gate = gate;
         e.at = pos == line ? lineAt + e.lag : timeOf(e);   // (on the line: timeOf's OnStep rule is down(b) + down(0.5) + lag, and minAt is 0)
         if (ns) reserve(e, sl, ns);
         pushLeant(e, at);
     };
+    const auto strum = [&](int k) { return (uint32_t)(k * st.strum / 1000.0 * sr_ + 0.5); };   // (a chord's k-th note, in samples)
     const Arp& arp = laneArp(li);
     if (arp.mode > 0) {
         const int count = kArpRates[clampi(arp.rate, 0, kArpRateCount - 1)];
@@ -793,11 +802,12 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
         probe(ProbeKind::Hit, tick, li, kStepOrigin, hitVel);   // (an arpeggio already splits its step: a ratchet does not)
         if (followed) hitFollowers(li, hitAt(tick), nowMs);
         for (int n = 0; n < count; ++n) {
-            emit(at + n * sub, 0.0, seq[n], (uint32_t)(sub * arp.gate / 100));
+            emit(at + n * sub, 0, seq[n], (uint32_t)(sub * arp.gate / 100));
             if (followed) echoNote(e, li, seq[n], at);   // (its pitch before the scale; a KEY or CHORD lane's as it plays)
         }
     } else {
         uint32_t gate = (uint32_t)(span * gateLen(st.gate) / kGatePerStep);
+        if (__builtin_expect(nn > 1, 0)) e.note.toRoot = toRoot(li, f, smp, st.note, core::tickAt(line), notes, nn);   // (the first note's; the rest are kChordOther)
         if (f != Follow::Free) {
             if (head(li).stray)   // STRAY, note k of the step on its k-th dice (a ratchet repeats the step's notes as they fell)
                 for (int k = 0; k < nn; ++k) notes[k] = harm_.strayed(li, head(li).stray, f, notes[k], tick, (uint32_t)k);
@@ -806,20 +816,30 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
         if (ratchets == 1) {
             probe(ProbeKind::Hit, tick, li, kStepOrigin, hitVel);
             if (followed) hitFollowers(li, hitAt(tick), nowMs);
-            for (int k = 0; k < nn; ++k) {
-                emit(at, k * st.strum / 1000.0, notes[k], gate);
+            uint32_t lag = 0;
+            for (int k = 0;;) {   // (a single note pays for neither the strum nor the chord's mark)
+                emit(at, lag, notes[k], gate);
                 if (followed) echoNote(e, li, notes[k], at);
+                if (++k >= nn) break;
+                e.note.toRoot = NoteStart::kChordOther;
+                lag = strum(k);
             }
         } else {   // a ratchet splits the step into even hits, each the step's notes, none longer than its share (32-bit: no division call)
             const uint32_t sub = (uint32_t)span / (uint32_t)ratchets;
             if (gate > sub) gate = sub;
+            const int8_t first = e.note.toRoot;
             for (int r = 0; r < ratchets; ++r) {
                 const core::TickPos pos = at + (core::TickPos)(r * sub);
                 if (probe_) probe(ProbeKind::Hit, core::tickAt(pos), li, kStepOrigin, hitVel);
                 if (followed) hitFollowers(li, hitAt(core::tickAt(pos)), nowMs);
-                for (int k = 0; k < nn; ++k) {
-                    emit(pos, k * st.strum / 1000.0, notes[k], gate);
+                e.note.toRoot = first;
+                uint32_t lag = 0;
+                for (int k = 0;;) {
+                    emit(pos, lag, notes[k], gate);
                     if (followed) echoNote(e, li, notes[k], at);
+                    if (++k >= nn) break;
+                    e.note.toRoot = NoteStart::kChordOther;
+                    lag = strum(k);
                 }
             }
         }
@@ -1037,6 +1057,7 @@ DBOY_COLD void Sequencer::rowTurns() {
     tp_.rowNext = RowNext::None;
     tp_.pstep = 0;
     groundPass_ = 0;
+    songDue_ = tp_.song.waits();   // (another project: its first Ground comes on the line itself, with its sounds)
     if (song) {
         tp_.songPlaying = 1;
         rowStart(at);
@@ -1105,6 +1126,38 @@ DBOY_COLD void Sequencer::rowHome(core::Tick t) {
     rowGoes_ = rowOn_ = false;
     rowLeave(t);
     rowKit(t, 0);
+}
+// Another song on this bar line (app/SongSwap.h). All the old one moved goes home in it first, so it leaves as the player made it; then the
+// two change places as far as a step can read. No voice stops and no echo is cleared: the old song's tails ring over the line. The cards
+// on the table stay and sit on the new values, as over a kit.
+DBOY_COLD void Sequencer::songLand(core::Tick t) {
+    songDue_ = false;
+    SongSwapLog& s = tp_.song;
+    if (!s.waits() || !s.other) return;   // (called off since the bar's end)
+    rowHome(t);
+    tempHome(pj_, tp_.temp);
+    tempOver(tp_.temp);
+    knobsHome(pj_, tp_.knobs, tp_.cards);
+    tp_.knobs.n = 0;
+    tp_.cards.unbase(pj_);
+    const int to = s.ground < kGrounds ? s.ground : 0;
+    s.left = tp_.pat;
+    songswap::first(pj_, *s.other, to);
+    pj_.idle = 0;   // (which sounds nothing plays was the other song's answer: none is skipped until the main loop has looked again)
+    tp_.cards.rebase(pj_);
+    performers_.drop();   // (what glided was the other song's)
+    soundsLanded_ = true;
+    tp_.nextPat = -1;
+    tp_.jumpTo = -1;
+    tp_.pat = (uint8_t)to;   // (a song begins on its first Ground; one UNDO brings back, on the Ground it left on)
+    tp_.patChanges = tp_.patChanges + 1;
+    tp_.landedAtMs = lastMs_;
+    readTempo(false);
+    ramp_.reset();
+    harm_.begins(t);
+    tp_.landed = tp_.landed + 1;
+    probe(ProbeKind::Landing, t, (int)core::kLandKinds, 0, s.posted);
+    s.landed = s.posted;
 }
 // Entered at the cursor's slot, the song is as if it had played up to there: the last mute of each lane, the cards still down (the one a card
 // covers too) and a FILL still held. A card with a LIFE is not brought back: when it would have lifted is anyone's guess after a jump.

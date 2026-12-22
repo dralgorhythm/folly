@@ -46,6 +46,7 @@ bool Panel::laneHasContent(int ln) const {
 // Where a lane starts after a change of instrument (design 16.7a): a sound to play at once, at its role's loudness in the mix.
 constexpr const char* kPrismStart = "PD KEYS";
 constexpr int kPrismStartTrim = -160;    // 0.1 dB: its lead phrase (tools/phrase_level.py) against the lead target
+constexpr int kPrismStartLoud = 16, kSamplerStartLoud = 18;   // COLOUR LOUD: PD KEYS measured with it; the middle of the sample packs' (content/kits/card.json)
 // From the packs' level of a role (tools/sample_pack.py LEVELS, where each file's own offset puts it) to the role's level in a song
 // (content/engines/presets.json "targets"), 0.1 dB.
 static int samplerStartTrim(uint8_t role) {
@@ -80,6 +81,7 @@ void Panel::switchEngine(int ln, bool sampler) {
     so.engine = sampler ? core::unit::Sampler : core::unit::Prism;
     so.preset = -1;
     so.trim = (int16_t)(sampler ? samplerStartTrim(so.role) : kPrismStartTrim);   // (the old one matched the old sound)
+    so.colour[engines::colour::LOUD] = sampler ? kSamplerStartLoud : kPrismStartLoud;
     if (sampler) {
         int16_t synth[kSynthPages][kParamsPerPage];
         defaultSynthPages(synth);
@@ -250,8 +252,13 @@ int Panel::shownValue(int page, int param) const {
 
 int Panel::paramMax(int page, int param) const {
     const ParamDef& p = pageDef(page).p[param];
-    if (page == PG_MOD && param == 2 && isSamplerPart(curSound())) return 2;   // (LFO DEST: a sample has no phase distortion to move)
-    return p.unit == Unit::Sample ? (lib_.count > 0 ? lib_.count - 1 : 0) : p.max;
+    if (p.unit == Unit::Sample) return lib_.count > 0 ? lib_.count - 1 : 0;
+    return isSamplerPart(curSound()) ? samplerMax(page, param) : p.max;
+}
+
+void Panel::sampleKnobTurned(int lane, int page, int param) {
+    if (page == PG_SMP || page == PG_LOOP) loopKnobAt_ = clock_.nowMs();
+    if (page == PG_SLC && (param == SLC_SENS || param == SLC_GRID)) { sliceCutFor_ = laneSample(lane); sliceCutAt_ = clock_.nowMs(); }
 }
 int Panel::paramMin(int page, int param) const { return pageDef(page).p[param].min; }
 
@@ -293,10 +300,13 @@ void Panel::pickFolderTurn(const Pick& p, int dir) {
 }
 
 void Panel::setLaneSample(int li, int sample) {
-    int16_t& v = audio::sounds::pagesOf(pj_.sounds[li])[lanePageIndex(PG_SMP)][0];
+    audio::sounds::Pages* pg = audio::sounds::pagesOf(pj_.sounds[li]);
+    int16_t &v = pg[lanePageIndex(PG_SMP)][0], &mode = pg[lanePageIndex(PG_SLC)][SLC_MODE];
     Str<40> lab;
     lab.add("SAMPLE ON LANE ").num(li + 1);
     undo_.name(lab.c_str());
+    const auto oneShot = [this](int i) { return i >= 0 && i < lib_.count && lib_.items[i].role != 0; };   // (a break or a loop has no role: SampleLib::applyTags)
+    if (mode == SLICE_SYNC && oneShot(sample) && !oneShot(v)) mode = SLICE_OFF;   // a hit or a note where a loop ran: the lane's steps play it
     v = (int16_t)sample;
     browser_.lanePicked(li, sample);
     loopKnobAt_ = clock_.nowMs();

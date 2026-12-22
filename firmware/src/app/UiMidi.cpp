@@ -39,7 +39,7 @@ void Ui::midiKnobs() {
         if (l.want < 0) continue;
         const int cc = l.want;
         l.want = -1;
-        KnobSpot s;
+        LearnedSpot s;
         if (exportSess_.running() || !knobSpot(pj_, g, l.knob, s)) continue;
         const int v = ccValue(s, cc);
         const TempEdit to{(uint32_t)((uint8_t*)s.at - (uint8_t*)&pj_), 0, (uint8_t)s.wide, 0};
@@ -48,6 +48,7 @@ void Ui::midiKnobs() {
         undo_.begin(clock_.nowMs(), midiRun(midi::Ctl::Knob, i));
         undo_.name("CONTROLLER");
         tempTurn(nullptr, v, &to);
+        if (l.knob.unit == core::unit::Sampler) sampleKnobTurned(l.knob.at, kLanePageIds[l.knob.index / kParamsPerPage], l.knob.index % kParamsPerPage);
         dirty();
     }
 }
@@ -81,6 +82,12 @@ void Ui::readControllers() {
 bool Ui::learnTurn(const Bind& bd, int d, const char* name) {
     const int g = tp_.pat < kGrounds ? tp_.pat : 0;
     infoUsed_ = true;
+    if (bd.id == B::Param && isSamplerPart(ps.sel) && lanePageIndex(ps.page) >= 0 && lockPos() < 0) {   // a sampler's knob is known without a turn, and one can move others (AUTO sets CURVE) or cut slices
+        LearnedSpot s;
+        learnKnob_ = KnobRef{KnobRef::Value, (uint8_t)ps.sel, (uint8_t)(lanePageIndex(ps.page) * kParamsPerPage + bd.arg), core::unit::Sampler};
+        if (!knobSpot(pj_, g, learnKnob_, s)) learnKnob_ = KnobRef{};
+        return learnAsk(name);
+    }
     undo_.begin(clock_.nowMs());
     undo_.name(name);
     TempEdit e{};
@@ -92,8 +99,12 @@ bool Ui::learnTurn(const Bind& bd, int d, const char* name) {
     }
     learnKnob_ = n == 1 ? knobAt(pj_, g, e.off) : KnobRef{};
     dirty();
+    if (learnKnob_.kind) tempPut(pj_, e, e.home);
+    return learnAsk(name);
+}
+
+bool Ui::learnAsk(const char* name) {
     if (!learnKnob_.kind) { say(Toast::NotLearnable, name); return false; }
-    tempPut(pj_, e, e.home);
     learnName_.clear();
     learnName_.add(name);
     say(Toast::MoveController);

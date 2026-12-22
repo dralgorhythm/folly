@@ -51,6 +51,7 @@
     X(GroundFrom, "G# FROM @")                              \
     X(RoundDealt, "ROUND # DEALT")                          \
     X(RoundNext, "ROUND # AT BAR")                           \
+    X(SongNext, "@ AT BAR")                                 \
     X(Fill, "FILL TO THE BAR")                              \
     X(Drain, "DRAIN TO THE BAR")                            \
     X(LaneMuted, "LANE # MUTED")                            \
@@ -97,7 +98,6 @@
     X(SongMade, "SONG MADE: # SLOTS")                       \
     X(SongFullLost, "SONG FULL: # LOST")                    \
     X(RecWritesThese, "REC WRITES THESE")                    \
-    X(RecWritesSteps, "REC WRITES STEP LANES")              \
     X(LaneOnSteps, "LANE # PLAYS STEPS")                    \
     X(RecDeviceOnly, "REC: DEVICE ONLY")                    \
     X(Recorder, "RECORDER")                                 \
@@ -147,6 +147,12 @@
     X(SlotIsNow, "SLOT # IS @")                             \
     X(StepEmpty, "STEP # IS EMPTY")                         \
     X(StepRemoved, "STEP # REMOVED")                        \
+    X(Alone, "LANE # ALONE")                                \
+    X(AloneAtBar, "BAR: LANE # ALONE")                      \
+    X(OthersBack, "OTHER LANES BACK")                       \
+    X(OthersAtBar, "BAR: OTHERS BACK")                      \
+    X(StepsKeep, "# STEPS HOLD @")                          \
+    X(NoLaneDucks, "NO LANE DUCKS YET")                     \
     X(StepHeld, "STEP # HELD")                              \
     X(LockStep, "LOCK STEP #")                              \
     X(LockOff, "LOCK OFF")                                  \
@@ -202,6 +208,7 @@
     X(KitLanding, "KIT STILL LANDING")                      \
     X(SongHasKit, "THE SONG'S KIT: STOP")     \
     X(ToLane, "@ > LANE #")                                 \
+    X(NameNotKept, "@ NOT KEPT")                            \
     X(VoicesCut, "VOICES CUT TO #")                         \
     X(LaneNowSampler, "LANE # NOW SAMPLER")                 \
     X(LaneNowSynth, "LANE # NOW SYNTH")                     \
@@ -256,7 +263,6 @@
     X(FreeLaneNoRange, "PITCH FREE: NO RANGE")              \
     X(WorldLanesOnly, "FOR WORLD LANES")                    \
     X(OwnStepsOnly, "FOR A LANE'S STEPS")                   \
-    X(StepUnheard, "UNHEARD: PLAYS @")                       \
     X(FreeLaneNoStray, "PITCH FREE: NO STRAY")              \
     X(NothingOnKnob, "NOTHING ON THIS KNOB")                \
     X(NothingToTurn, "NOTHING TO TURN")                     \
@@ -277,6 +283,7 @@
     X(SourceMakesHits, "SOURCE MAKES THE HITS")             \
     X(NotThisLanesWorld, "NOT THIS LANE'S WORLD")           \
     X(WorldHearsNothing, "WORLD HEARS NO LANE")             \
+    X(OnlyOneSetting, "ONLY ONE SETTING HERE")              \
     X(LanePlaysName, "LANE # PLAYS @")                      \
     X(NotUsedByEngine, "NOT USED BY ENGINE")                \
     X(NoSampleToSlice, "NO SAMPLE TO SLICE")                \
@@ -308,7 +315,10 @@
     X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING " CLEARS THEM") \
     X(PatternLocksFull, "NO ROOM FOR MORE LOCKS") \
     X(PrintWantsAPass, "PRINT KEEPS A WHOLE PASS: PLAY GROUND # ONCE") \
+    X(LaneIsMuted, "LANE # IS MUTED: LEFT M UNMUTES IT") \
+    X(NotOnSteps, "LANE # PLAYS @: " GLYPH_FORK ", SOURCE TO STEPS") \
     X(UndoAgainStops, "RIGHT S AGAIN STOPS AND UNDOES @") \
+    X(UndoOlder, "OLDER: RIGHT S AGAIN UNDOES @") \
     X(RedoAgainStops, "RIGHT S AGAIN STOPS AND REDOES @") \
     X(NothingToUndo, "NOTHING TO UNDO") \
     X(TempHoldsNothing, "TEMP HOLDS NOTHING") \

@@ -291,17 +291,41 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc, int parts) {
         }
 }
 
-// The still picture under an engine's scene (gfx/scenes), or null: another page, or none on the card.
+// The scene's picture by night, under the pages behind it: the same pixels, every colour near the dark, so a page's lines and words read as on black.
+static const Backdrop* byNight(const Backdrop* bd) {
+    static Backdrop night;
+    if (!bd) return nullptr;
+    const uint32_t hash = bd->hash * 16777619u + 1u;
+    if (night.hash == hash) return &night;
+    night = *bd;
+    night.hash = hash;
+    constexpr int kEvery = 61;   // bytes of the picture looked at: enough to tell a snow field from a night
+    int sum = 0, n = 0;
+    for (int i = 0; i < bd->w * bd->h / 2; i += kEvery, ++n) { const uint16_t c = bd->pal[bd->px[i] & 15]; sum += (c >> 11) * 2 + (c >> 5 & 63) * 2 + (c & 31); }   // its light, 0..219
+    constexpr float kLeft = 100.0f, kDark = 45.0f;   // of 256: how much of a colour is left; less of a picture that is pale by day
+    const float light = (float)sum / (float)(n ? n : 1);
+    const int left = jr(light > kDark ? kLeft * sqrtf(kDark / light) : kLeft);
+    for (uint16_t& c : night.pal) c = (uint16_t)(((c >> 11) * left >> 8) << 11 | ((c >> 5 & 63) * left >> 8) << 5 | ((c & 31) * left >> 8));
+    return &night;
+}
+
+// The still picture under a page, or null (none on the card, or a page that is a board of its own): the first pages of an engine and of an effect
+// stand in their scene, and what belongs to a scene stands in it by night: an engine's further pages, its COLOUR, a lane a world plays, a take.
 static const Backdrop* sceneBackdrop(const Ui& ui) {
     if (ui.mode() == Mode::Fx) return page::fxBackdrop(ui);
+    if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));   // a take is a sample to be
+    if (ui.mode() == Mode::Source) {
+        const Backdrop* const world = ui.lane().source == SRC_WORLD ? views::backdropOf(ui.worldSetup(ui.lane().world).type) : nullptr;
+        return world ? byNight(world) : views::backdropOf(core::unit::Transport);   // the lane plays by itself: the stones' meadow
+    }
     if (ui.mode() != Mode::Sound) return nullptr;
     const core::UnitId engine = ui.project().sounds[ui.part()].engine;
-    if (engine == core::unit::Sampler && samplerScene(ui.page())) return views::backdropOf(engine);
-    if (ui.page() < kFaceEngine) return nullptr;
+    const Backdrop* const bd = views::backdropOf(engine);
+    if (engine == core::unit::Sampler && samplerScene(ui.page())) return bd;
     int n = 0;
     const engines::PageDef* pages = enginePages(engine, &n);
     const int at = enginePageOf(ui.page());
-    return at < n && hasScene(engine, pages[at]) ? views::backdropOf(engine) : nullptr;
+    return ui.page() >= kFaceEngine && at < n && hasScene(engine, pages[at]) ? bd : byNight(bd);
 }
 
 // The toast: centred, 100 px above the bottom, over the frame the canvas holds, in place of the one that was there.

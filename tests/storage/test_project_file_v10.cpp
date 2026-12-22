@@ -191,16 +191,17 @@ static void testUnknowns() {
 }
 
 // STRING and METAL lanes of a file from before those engines held their loudness across the keys take it in their trim (testOldKeys): `want` with it.
-static void takeKeyTrims(Project& want, const Project& got) {
+static void takeKeyTrims(Project& want, const Project& got) {   // (and an older file's chords stack as they did: app/ChordSound.h)
+    for (Sound& so : want.sounds) so.stacks = 1;
     for (int l = 0; l < cap::kLanes; ++l)
         if (want.sounds[l].engine == core::unit::String || want.sounds[l].engine == core::unit::Metal) want.sounds[l].trim = got.sounds[l].trim;
 }
 
-// The last byte of each sound in the file says what it was made for: `made` instead.
+// The last byte but one of each sound in the file says what it was made for (then STACKS): `made` instead.
 static void soundsMade(std::vector<uint8_t>& f, uint8_t made) {
     size_t at = (size_t)findSection(f, kTagKit) + 12;
     const int n = f[at++];
-    for (int i = 0; i < n; ++i) { at += 2 + (size_t)(f[at] | f[at + 1] << 8); f[at - 1] = made; }
+    for (int i = 0; i < n; ++i) { at += 2 + (size_t)(f[at] | f[at + 1] << 8); f[at - 2] = made; }
     restamp(f);
 }
 
@@ -742,7 +743,7 @@ static void testMoves() {
     sanitize(a, registryParams);
     ok(!memcmp(&a, &b, sizeof a), "a valid list comes out of sanitize byte for byte");
     std::vector<uint8_t> f = save(a);
-    ok(findSection(f, kTagMoves) >= 0 && f.size() - plain == 12 + 3 + (size_t)all * 10, "AUTO: 12 B of frame, 10 B a move");
+    ok(findSection(f, kTagMoves) >= 0 && f.size() - plain == 12 + 3 + 1 + (size_t)all * 10, "AUTO: 12 B of frame, 10 B a move, 1 B for what plays");
     ok(load(f, b) && !memcmp(&a, &b, sizeof a) && save(b) == f, "the moves round-trip byte for byte");
     // a move that jumps (TEMP let go in a take): the knob rests before it, and each move has a byte more in the file
     {
@@ -1007,6 +1008,14 @@ static void testDeck() {
        "a move this build cannot make is dropped, the rest close up");
     ok(!b.minted[1].id && !b.minted[2].id && b.hand[3] == id && !b.hand[4] && !b.hand[5] && b.hand[6] == 999,
        "an id is one card; a card left with no move is gone, and the hand lets go of it (a deck id this build lacks stays)");
+    // a dropped card in front of a good one: the good one moves up, as the file (which keeps no gaps) loads it back
+    memcpy(&b, &a, sizeof a);
+    b.minted[1] = b.minted[0]; b.minted[1].id = (uint16_t)(kMintBase + 2);
+    b.minted[0].slot = 0xff;
+    sanitize(b, registryParams);
+    ok(b.minted[0].id == kMintBase + 2 && b.minted[0].nFx == 6 && !b.minted[1].id && !b.hand[3], "a dropped card leaves no gap, and its neighbour moves up");
+    f = save(b);
+    ok(load(f, c) && !memcmp(&b, &c, sizeof b), "so what is left round-trips");
     // more than six held: the six that travelled furthest across their range, in TEMP's order
     log = app::TempLog{};
     log.held = 1;
@@ -1040,7 +1049,129 @@ static void testNoRoom() {
     }
 }
 
+// Every byte a hand can set comes back from the card. The first element of each array stands for the rest; each byte is changed to a value
+// sanitize lets stand, saved and loaded. A field added to a struct and left out of the file fails here by its place: everything else compiles and
+// passes without it, and the player's setting is gone at the next power-on.
+struct Span { const char* what; size_t at, bytes; std::vector<uint8_t> holes = {}; };
+// Which bytes of T the compiler put in to line fields up: 0. Asked of one record at a time: GCC 13 answers wrongly for a struct holding arrays of
+// structs, as a Ground does. (A compiler without the builtin takes them for fields: name such a byte `pad` and add it to neverStored.)
+template <class T> static std::vector<uint8_t> holes() {
+    std::vector<uint8_t> out(sizeof(T), 0xFF);
+#if defined(__has_builtin)
+#if __has_builtin(__builtin_clear_padding)
+    T t;
+    memset((void*)&t, 0xFF, sizeof t);
+    __builtin_clear_padding(&t);
+    memcpy(out.data(), (const void*)&t, sizeof t);
+#endif
+#endif
+    return out;
+}
+static bool neverStored(size_t at) {   // what lives only while the box is on, and padding
+    const size_t world = offsetof(Project, grounds) + offsetof(Ground, worlds);
+    return (at >= offsetof(Project, idle) && at < offsetof(Project, ampHeld) + sizeof(a.ampHeld)) || (at >= world + offsetof(WorldSetup, pad) && at < world + offsetof(WorldSetup, seed));
+}
+static void testEveryByteIsSaved() {
+#define IN_PROJECT(m) offsetof(Project, m)
+#define IN_GROUND(m) (offsetof(Project, grounds) + offsetof(Ground, m))
+    static const Span kSpans[] = {
+        {"Project", 0, IN_PROJECT(sounds)}, {"Sound", IN_PROJECT(sounds), sizeof(Sound)}, {"FxSettings", IN_PROJECT(fx), sizeof(a.fx)},
+        {"LaneHead", IN_GROUND(lanes), sizeof(LaneHead), holes<LaneHead>()}, {"WorldSetup", IN_GROUND(worlds), sizeof(WorldSetup), holes<WorldSetup>()}, {"Progression", IN_GROUND(prog), sizeof(Progression), holes<Progression>()},
+        {"StepCore", IN_GROUND(steps), sizeof(StepCore), holes<StepCore>()}, {"Ground, bars to seed", IN_GROUND(bars), IN_GROUND(seed) + sizeof(uint32_t) - IN_GROUND(bars)},
+        {"Ground.fxOff", IN_GROUND(fxOff), 1}, {"RowSlot", IN_PROJECT(row), sizeof(RowSlot), holes<RowSlot>()}, {"RowEvent", IN_PROJECT(rowEvents), sizeof(RowEvent), holes<RowEvent>()},
+        {"Project, nRowEvents to mints", IN_PROJECT(nRowEvents), IN_PROJECT(minted) - IN_PROJECT(nRowEvents)},
+    };
+#undef IN_PROJECT
+#undef IN_GROUND
+    app::finishedSong(a);
+    memset(a.name, 'A', sizeof(a.name) - 1);   // (a letter past the name's end is not part of it)
+    a.rowLen = 2;
+    a.row[0].times = a.row[1].times = 2;
+    a.rowEvents[0] = RowEvent{};
+    a.rowEvents[0].what.kind = core::LandKind::MuteSet;
+    a.nRowEvents = 1;
+    sanitize(a, registryParams);
+    static Project was;
+    was = a;
+    for (const Span& s : kSpans) {
+        int kept = 0;
+        for (size_t i = 0; i < s.bytes; ++i) {
+            const size_t at = s.at + i;
+            if (neverStored(at) || (!s.holes.empty() && !s.holes[i])) continue;
+            for (int by : {1, 2, 0xFF}) {
+                memcpy((void*)&a, (const void*)&was, sizeof a);
+                uint8_t& byte = ((uint8_t*)&a)[at];
+                const uint8_t set = byte = (uint8_t)(byte + by);
+                sanitize(a, registryParams);
+                if (byte != set) continue;   // not a value this byte may hold
+                const bool back = load(save(a), b) && ((const uint8_t*)&b)[at] == set;
+                kept += back;
+                if (!back) printf("  %s, byte %zu: set to %d, loads as %d. Write its field at the end of its record in ProjectFile.cpp and read it last\n", s.what, i, set, ((const uint8_t*)&b)[at]);
+                ok(back, "a setting is lost when the project is saved");
+                break;
+            }
+        }
+        printf("  %s: %d of %zu bytes set, saved and loaded\n", s.what, kept, s.bytes);
+        ok(kept > 0, "something in every struct could be set");
+    }
+}
+
+// every_field.nmpj was saved on 2026-12-22 with each field below at a value of its own. It loads as this function builds it today, so a field
+// written anywhere but the end of its record fails here: a build with it would read the songs people have one field out. New fields load as a new
+// project's and need nothing here. Never save the file again from a later build: it is what that day's build wrote.
+static void makeEveryField(Project& pj) {
+    makeTypical(pj);
+    for (Sound& so : pj.sounds) so.colour[engines::colour::LOUD] = 0;   // (its sounds are from the day before LOUD, and none is made up for them)
+    pj.key = 5; pj.scale = 3; pj.master = 91; pj.tempRelease = 1; pj.tempLand = 2; pj.kit = 7; pj.clock = 1;
+    Sound& s = pj.sounds[0];
+    s.voices = 3; s.priority = 2; s.mute = 1; s.midiCh = 11; s.midiNote = 47; s.trim = -225; s.role = (uint8_t)app::Role::Lead;
+    s.listens[1] = {LSRC_WORLD, 1, 2, LM_PER_HIT, 613};
+    Ground& g = pj.grounds[0];
+    g.bars = 3; g.swing = 17; g.bpm = 143; g.rampBars = 2; g.rest = 1; g.seed = 0x12345678u; g.fxOff = 5;
+    LaneHead& h = g.lanes[2];
+    h.source = SRC_WORLD; h.world = 1; h.follow = 4; h.channel = 2; h.combine = COMB_WORLD; h.energy = ER_BOTH; h.len = 13; h.euK = 7; h.euR = 6; h.root = 53; h.gate = 41;
+    h.arp = {2, 3, 4, 77};
+    h.pitch = 1; h.base = -9; h.range = 8; h.stray = 33; h.reach = 11; h.rotate = 21; h.rate = 1; h.lean = -4; h.accent = 62;
+    h.phrase = 0x1234;
+    WorldSetup& w = g.worlds[1];
+    w.type = core::unit::Fireflies; w.mischief = 71; w.quantize = 64; w.cycle = 2; w.hear = 6; w.grid = QG_32; w.seed = 0x9abcdef0u;
+    for (int i = 0; i < cap::kWorldKnobs; ++i) w.knobs[i] = (uint8_t)(101 + i);
+    Progression& p = g.prog;
+    p.length = 3; p.rate = 2; p.wander = 45; p.advance = ADV_WORLD; p.world = 1; p.channel = 3; p.turnaround = 1; p.stack = 2; p.spread = 1;
+    p.slots[1] = {4, kSlotBorrow};
+    StepCore& st = stepAt(g, 2, 5);
+    st.flags = kStepOn; st.note = -7; st.vel = 99; st.gate = 57; st.prob = 83; st.micro = -3; st.energy = packEnergy(1, 2, 3); st.cond = condAofB(2, 5);
+    pj.row[0] = {4, 3, 0, 9};
+    pj.row[1] = {1, 2, 0, 0};
+    pj.rowLen = 2; pj.rowLoop = 1;
+    pj.rowEvents[0] = RowEvent{1, 0, 18, {core::LandKind::MuteSet, (core::LandGrid)0, 3, 0, 1}};   // (a stored change has no grid)
+    pj.nRowEvents = 1;
+    static Project same;
+    same = pj;
+    sanitize(pj, registryParams);
+    ok(!memcmp(&same, &pj, sizeof pj), "every value makeEveryField sets is one a song may hold");
+}
+static void testFieldOrder() {
+    std::vector<uint8_t> f;
+    if (FILE* in = fopen(DBOY_STORAGE_FIXTURES "/every_field.nmpj", "rb")) {
+        int ch;
+        while ((ch = fgetc(in)) != EOF) f.push_back((uint8_t)ch);
+        fclose(in);
+    }
+    makeEveryField(a);
+    for (Sound& so : a.sounds) so.stacks = 1;   // (the song is older than the rule of app/ChordSound.h, so its chords stay as they were)
+    ok(!f.empty() && load(f, b), "every_field.nmpj loads");
+    size_t at = 0;
+    while (at < sizeof a && ((const uint8_t*)&a)[at] == ((const uint8_t*)&b)[at]) ++at;
+    const size_t lanes = offsetof(Project, grounds) + offsetof(Ground, lanes), worlds = offsetof(Project, grounds) + offsetof(Ground, worlds), end = offsetof(Project, grounds) + sizeof(Ground);
+    if (at < sizeof a)
+        printf("  first byte that differs: %zu of the Project (%s)\n", at, at >= lanes && at < worlds ? "a LaneHead of the first Ground" : at >= worlds && at < end ? "the first Ground, from its worlds on" : "outside the first Ground's lanes");
+    ok(at == sizeof a, "a song saved on 2026-12-22 loads field for field (a new field goes at the END of its record in ProjectFile.cpp, and is read last)");
+}
+
 int main() {
+    testFieldOrder();
+    testEveryByteIsSaved();
     testNoRoom();
     testPhrases();
     testRow();

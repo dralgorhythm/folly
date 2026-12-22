@@ -9,6 +9,8 @@
 
 #include <atomic>
 
+#include "app/ChordSound.h"
+#include "app/LoopHeld.h"
 #include "app/MidiMap.h"
 #include "app/PresetSound.h"
 #include "core/Cold.h"
@@ -514,7 +516,7 @@ void Instrument::midiNoteOn(int ch, int note, int vel) {
             const int k = ((pitch % sm->count) + sm->count) % sm->count;
             if ((sm->s[k].flags & SLICE_MUTED) || !applySlice(hit, smp, *sm, k, false, bpm(), r.lane)) return;
         } else {
-            applyLoopFit(hit, *pj_, (int)(hit.smp - lib_->items));
+            loopHit(r.lane, smp, hit);
         }
         driftHit(part, hit, (core::Tick)smpLive_++);
         const int32_t sh = sampler_[part].start(hit, cap_[part], 0);
@@ -934,6 +936,23 @@ void Instrument::driftHit(int part, SampleHit& h, core::Tick t) {
     if (by > 0.0) h.start += by;
 }
 
+// A loop at rest plays as its knobs say, with a hard join if XFADE is OFF. While they move, or something but the player's own project holds them,
+// nobody has listened to the join, so it gets a short one (joinLoop); so does every hit until a second after the last change.
+__attribute__((noinline)) void Instrument::loopHit(int lane, const snd::Pages* smp, SampleHit& h) {
+    if (h.mode != 2) return;
+    LoopSeen& was = loopSeen_[lane];
+    const int16_t now[] = {snd::smp(smp, PG_SMP, 0), snd::smp(smp, PG_SMP, 1), snd::smp(smp, PG_SMP, 2), snd::smp(smp, PG_LOOP, LP_XFADE), snd::smp(smp, PG_LOOP, LP_SFINE), snd::smp(smp, PG_LOOP, LP_EFINE)};
+    static_assert(sizeof now == sizeof was.knob, "one of each");
+    if (memcmp(was.knob, now, sizeof now)) {
+        if (was.any && was.knob[0] == now[0]) was.moved = clock_ + (uint64_t)(uint32_t)sr_;   // (another sample is another loop, not a turn)
+        else was.moved = 0;
+        was.any = true;
+        memcpy(was.knob, now, sizeof now);
+    }
+    if (applyLoopFit(h, *pj_, (int)(h.smp - lib_->items))) return;
+    if (clock_ < was.moved || loopHeld(*pj_, *tp_, lane, true)) joinLoop(h, sr_);
+}
+
 int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     app::Lock locks[app::kLocksPerStep];   // (the start names its locks by handle: let go of them first, whatever happens to the note)
     const int nLocks = reserved_.take(ns.ahead, locks);
@@ -941,21 +960,28 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     if (p >= kSounds) return -1;
     if (p == duckSource_) fx_.duckHit(offset);   // DUCK: the source's starts, not its audio (a start that then finds no voice still pumps, and so does one a stem leaves out)
     if (onlyLane_ >= 0 && ns.lane != onlyLane_) return -1;
+    fx_.noteHit(offset);
     // the lane's MIDI channel hears it too: the sent note's slot rides in the handle, so the end goes out where the start did
     const int sent = rendering_ ? 0 : sendOn(ns);
     const int32_t sentBits = (int32_t)sent << kSentShift;
+    // a chord step on a sound that is a chord already: its root alone (the MIDI channel above has the whole chord)
+    int pitch = ns.pitch;
+    if (ns.toRoot && ns.toRoot != NoteStart::kChordRoot && rootOnly(sound(p), *lib_, locks, p == trialOn_ && otherEngine(p) ? 0 : nLocks) != RootOnly::No) {
+        if (ns.toRoot == NoteStart::kChordOther) return sent ? (sentBits | kNoInternal) : -1;
+        pitch += ns.toRoot;
+    }
     // the part changed type between the step being read and now (a strum, an arp): its pitch means something else, so it does not sound
     if (snd::sampler(*pj_, p) != (ns.sampler != 0)) return sent ? (sentBits | kNoInternal) : -1;
     if (snd::sampler(*pj_, p)) {
         const snd::Pages* ln = snd::samplerPages(*pj_, ns.pattern, ns.lane);
         SampleHit hit;
         int32_t h = -1;
-        bool played = makeHit(ln, locks, nLocks, ns.pitch, ns.vel01 * 127.0f, *lib_, sr_, hit, pj_->key);
+        bool played = makeHit(ln, locks, nLocks, pitch, ns.vel01 * 127.0f, *lib_, sr_, hit, pj_->key);
         if (played && ns.slice >= 0) {   // (the table may have changed since the note was queued: then nothing, not the whole sample)
             const SliceMap* sm = findSlices(*pj_, (int)(hit.smp - lib_->items));
             played = sm && applySlice(hit, ln, *sm, ns.slice, ns.sliceRev != 0, bpm(), ns.lane);
         } else if (played) {
-            applyLoopFit(hit, *pj_, (int)(hit.smp - lib_->items));
+            loopHit(ns.lane, ln, hit);
         }
         if (played) {
             recolour();   // (a DRIFT locked on this step is in the patch before the dice are read)
@@ -967,7 +993,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         return (h & ((1 << kSentShift) - 1)) | sentBits;
     }
     if (p == previewPart_ && preview_[0].state == 0) endPreview();   // the lane plays: its own notes show the sound on trial
-    const int k = nev_ < kChordNotes - 1 ? allocNote(p, ns.pitch, false) : -1;   // (room is kept for an end)
+    const int k = nev_ < kChordNotes - 1 ? allocNote(p, pitch, false) : -1;   // (room is kept for an end)
     if (k < 0) return sent ? (sentBits | kNoInternal) : -1;
     {   // LISTEN's VEL, VALUE and PER HIT read the lane's latest hit
         const int v127 = (int)(ns.vel01 * 127.0f + 0.5f);
