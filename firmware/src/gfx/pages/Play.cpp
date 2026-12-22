@@ -1,10 +1,47 @@
 #include "gfx/pages/Page.h"
+#include "worlds/Registry.h"
 
 namespace gfx::page {
 
 // PLAY: the ten lanes
 constexpr int kRowsH = kPillY - 4 - kMainTop;   // HOME's rows end above the lane pill
 constexpr float kRowH = kRowsH / float(kLanes);
+
+constexpr int kTrackX = 232, kTrackW = 714;     // a row's steps
+
+// The row of a lane that plays by itself: a thin track in its colour with what it just played on it, a mark a hit, as tall as it was loud. The
+// playhead writes over the pass before, which stays dim ahead of it. Nothing played yet: the track says what will play it.
+static void drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, const LaneTrack& tr, int top, uint32_t c, uint32_t bg, int alpha) {
+    const LaneHead& ln = g.lanes[li];
+    const int mid = top + 18;
+    cv.fill(kTrackX, mid - 1, kTrackW, 2, mix(c, bg, 90), alpha);
+    bool any = false;
+    for (int k = 0; k < LaneTrack::kPlaces; ++k) {
+        const uint8_t v = tr.at[k];
+        if (!v) continue;
+        any = true;
+        const int h = 6 + (v & 0x7f) * 14 / 127, x = kTrackX + k * kTrackW / LaneTrack::kPlaces;
+        cv.fill(x, mid - h / 2, 8, h, v & LaneTrack::kBefore ? mix(c, bg, 110) : c, alpha, 2);
+    }
+    for (int i = ln.len / 2; i < ln.len; ++i) any = any || stepOn(stepAt(g, li, i));   // (steps of its own where the words would go)
+    if (any) return;
+    Text t;
+    if (ln.source == SRC_WORLD) {
+        const worlds::WorldDesc* w = ln.world < cap::kWorldSlots ? worlds::find(g.worlds[ln.world].type) : nullptr;
+        t.add(w ? w->name : "NO WORLD YET");
+        if (w && ln.channel < w->channels && w->channelName[ln.channel]) t.add(GLYPH_DOT).add(w->channelName[ln.channel]);
+    } else if (ln.source == SRC_FOLLOW) {
+        t.add("FOLLOWS LANE ").num(ln.follow + 1);
+    } else {
+        const Phrase* p = phraseAt(pj, ln.phrase);
+        t.add(p ? p->name : "NO PHRASE YET");
+    }
+    upper(t);
+    const int w = Canvas::measure(F::kDisplay600_16, t.c_str(), kLs04);
+    const int x = kTrackX + kTrackW - 28 - w;
+    cv.fill(x - 8, mid - 2, w + 16, 4, bg);   // the track opens for the words
+    cv.text(F::kDisplay600_16, x, mid - 11, t.c_str(), pj.sounds[li].mute ? kDim : c, Align::Left, kLs04, 0, alpha);
+}
 
 void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Ground& pat = ui.pattern();
@@ -56,7 +93,8 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const float cw = (714.0f - 3.0f * (n - 1)) / n;
         const int ph = tp.playing && tp.shownStep >= 0 ? tp.shownStep % n : -1;
         const int ga = sel ? 255 : kOpacity62;   // unselected lanes: the whole step row at .62
-        const bool smp = samplerOf(pj, li);
+        const bool smp = samplerOf(pj, li), itself = playsByItself(ln);
+        if (itself) drawTrack(cv, pat, pj, li, f.track[li], top, mute ? 0x4a4036 : lc, rowBg, ga);
         for (int i = 0; i < n; ++i) {
             const int x = jr(232 + i * (cw + 3.0f)), x2 = jr(232 + i * (cw + 3.0f) + cw), w = x2 - x;
             const int y = top + 8, sh = 20;
@@ -77,7 +115,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
                 cv.pushClip(x, y, w, sh);
                 cv.curve(x, ys, m, 5, mix(lc, 0x18140f, 140 * ga / 255));
                 cv.popClip();
-            } else {
+            } else if (!itself) {
                 cv.fill(x, y, w, sh, idle, ga, 2);
             }
             if (sv.nLocks) cv.fill(x + w / 4, y + 3, w / 2, 3, kLock, ga, 2);

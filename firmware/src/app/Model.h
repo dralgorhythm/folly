@@ -484,6 +484,9 @@ int lockFromRuntime(uint8_t key, bool sampler);   // ... and back: today's key a
 // Project::idle from the Grounds: a sound with no engine, or no lane step or Euclid hit on any Ground (`busy`: a bit per sound sounding now,
 // played from MIDI, say). Main loop.
 void refreshIdle(Project& pj, uint32_t busy = 0);
+// Something in the song plays this lane: steps, a Euclid rhythm, a world, another lane or a phrase. (refreshIdle asks less: what the voice budget
+// must hold room for before it sounds.)
+bool lanePlays(const Project& pj, int lane);
 
 }  // namespace v10
 

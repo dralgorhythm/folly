@@ -193,6 +193,14 @@ void Ui::frame(UiFrameState& f) const {
     f.hand = handDown_;
     f.hitAgeMs = clock_.nowMs() - tp_.hitAtMs[ps.sel];
     f.banks = status_.waveBanks();
+    if (ps.mode != Mode::Play) return;
+    const HitRing* ring = status_.hitRing();
+    for (int li = 0; ring && li < kLanes; ++li) {
+        const LaneHead& l = pattern().lanes[li];
+        if (!playsByItself(l)) continue;
+        const AudioHold hold(engine_);   // the ring is the audio interrupt's; a lane at a time, so no hold is long
+        trackOf(*ring, li, l, (int)(&pattern() - pj_.grounds), f.track[li]);
+    }
 }
 
 bool Ui::shiftMap() const { return ps.shift && !shiftUsed_ && clock_.nowMs() - shiftAt_ >= kShiftMapMs; }

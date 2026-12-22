@@ -98,8 +98,9 @@ struct Rig {
     // The worlds playing (U04): a real sequencer under the Ui, so the WORLD page's copy is the slots' own. `blocks` audio blocks of 128 frames at 48 kHz
     QuietSink sink;
     Sequencer* seq = nullptr;
+    HitRing ring;
     void play(int blocks) {
-        if (!seq) { seq = new Sequencer(*pj, tp, sink); seq->setSampleRate(48000); sv.seq = seq; }
+        if (!seq) { seq = new Sequencer(*pj, tp, sink); seq->setSampleRate(48000); seq->setHitRing(&ring); sv.ring = &ring; sv.seq = seq; }
         if (!tp.playing) key(Key::Play);
         for (int b = 0; b < blocks; ++b) { seq->process(128, sv.now); if (b % 8 == 7) { sv.now += 21; ui->tick(); } }
     }
@@ -229,6 +230,7 @@ inline const ScreenStateList& screenStates() {
     static const ScreenStateList states = {
         {"play", [](Rig&) {}},
         {"play_demo", [](Rig& r) { makeDemo(*r.pj); }},   // HOME on the demo: every lane names its sound (a preset's name; a sampler's sample)
+        {"play_demo_on", [](Rig& r) { makeDemo(*r.pj); r.play(6 * 375); }},   // ... playing: the lanes the worlds play show their hits (B7)
         {"play_sel", [](Rig& r) {
              r.ui->layerDown(3); r.ui->layerUp(3);
              r.st(3, 2).flags = kStepOn; r.lock(3, 1, lockKey(PG_FLT1, 1), 90); r.chord(3, 4, 2); r.sound(1).mute = 1;
@@ -292,6 +294,7 @@ inline const ScreenStateList& screenStates() {
              r.lock(0, 4, lockKey(PG_FLT1, 1), 100); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SFLT : PG_FLT1); r.sv.now += 2000;
          }},
         {"mix1", [](Rig& r) { r.key(Key::Mixer); }},
+        {"mix_demo", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); }},   // no lane a world plays reads "silent" (B7)
         {"rec", [](Rig& r) { r.sv.recOn = true; r.key(Key::Rec); r.key(Key::Rec); static std::vector<int16_t> take(66150); for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)(22000.0 * exp(-(double)(i % 22050) / 4000.0) * sin(i * 0.05)); r.sv.recNow.state = app::REC_TAKING; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 66150; r.sv.recNow.peak = 0.5f; r.sv.now += 100; r.ui->tick(); }},
         {"browse", [](Rig& r) { r.key(Key::PartK); r.key(Key::Down); r.key(Key::Down); }},
         {"project", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::File); }},   // MEMORY

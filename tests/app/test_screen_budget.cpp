@@ -39,6 +39,7 @@ struct View {
 const std::vector<View>& budgetViews() {
     static const std::vector<View> v = {
         {"PLAY playhead", [](Rig&) {}, nullptr},
+        {"PLAY worlds", [](Rig& r) { makeDemo(*r.pj); for (int i = 0; i < kSounds; ++i) r.pj->sounds[i].mute = 0; }, nullptr},   // the demo with every lane on
         {"STEP playhead", [](Rig& r) { r.stepNext(); }, nullptr},
         {"tracker playhead", [](Rig& r) { for (int i = 0; i < 3; ++i) r.stepNext(); }, nullptr},
         {"FILTER turn", [](Rig& r) { r.soundPage(PG_FLT1); }, [](Rig& r, int f) { r.ui->turn(0, (f / 8) % 2 ? -1 : 1); }},
@@ -104,6 +105,8 @@ Result measure(const View& v) {
     app::Sequencer seq(*r.pj, r.tp, sink);
     seq.setSampleRate(kRate);
     r.sv.seq = &seq;   // the WORLD page draws the slots this sequencer runs
+    seq.setHitRing(&r.ring);
+    r.sv.ring = &r.ring;   // HOME draws what its lanes just played
     v.open(r);
     r.key(Key::Play);
     const int frames = (int)(kBars * 16 * 60.0 / r.pj->bpm / 4.0 * kFps);   // (a world view: the demo's tempo, read after open)

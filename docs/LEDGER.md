@@ -55,6 +55,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | View | Budget (tiles) | Today |
 |---|---:|---|
 | PLAY playhead | 41 | one tick per lane on its own track (U01b, HOME C), the lane pill's lit lane marks and the BAR capsule's beat (U05) |
+| PLAY worlds | 21 | the demo with every lane on: a mark a hit on the lanes the worlds play (B7) |
 | STEP playhead | 34 | the BAR capsule's beat (U05) |
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
 | FILTER turn | 45 | the filter graph redraws on every detent; the turned knob's capsule lights (U05) |

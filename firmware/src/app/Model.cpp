@@ -616,6 +616,19 @@ int16_t levelToColour(int partLevel, int laneLevel) {
     return (int16_t)clampi((int)lround(db10), -600, 60);
 }
 
+bool lanePlays(const Project& pj, int lane) {
+    if (pj.sounds[lane].engine == core::kNoUnit) return false;
+    for (const Ground& g : pj.grounds) {
+        const LaneHead& h = g.lanes[lane];
+        if (h.source == SRC_EUCLID && h.euK) return true;
+        if (h.source == SRC_WORLD && h.world < cap::kWorldSlots && g.worlds[h.world].type != core::kNoUnit) return true;
+        if (h.source == SRC_FOLLOW) return true;
+        if (h.source == SRC_PHRASE && phraseAt(pj, h.phrase)) return true;
+        for (int j = 0; j < h.len; ++j) if (stepOn(stepAt(g, lane, j))) return true;
+    }
+    return false;
+}
+
 void refreshIdle(Project& pj, uint32_t busy) {
     uint32_t idle = 0;
     for (int i = 0; i < cap::kLanes; ++i) {
