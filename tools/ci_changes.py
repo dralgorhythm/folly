@@ -24,7 +24,8 @@ import hashlib, re, subprocess, sys
 DOCS = re.compile(r"^(research/|\.claude/|docs/|LICENSE)|\.md$")
 # ...except the docs the gates read: the ledger (memory ratchet, screen budgets, kernel rows) and the change manifest. They are host
 # inputs, so a ledger-only change runs T1, and merge_pr.py's stale-base rule sees main's ledger change as a host change.
-GATED = ("docs/LEDGER.md", "docs/CHANGE_MANIFEST.md")
+# The manual too: first_time plays its first beat.
+GATED = ("docs/LEDGER.md", "docs/CHANGE_MANIFEST.md", "web/manual/manual.md")
 
 
 def docs_only_path(path):
@@ -91,7 +92,7 @@ def self_test():
             assert host_hash(a) != host_hash(b), "the ledger is a host input"
             assert host_hash(b) != host_hash(c), "the change manifest is a host input"
             assert host_hash(c) == host_hash(e) == host_hash(f), "other docs are not"
-            assert not docs_only_path("docs/LEDGER.md") and docs_only_path("docs/NOTES.md") and docs_only_path("tools/README.md")
+            assert not docs_only_path("docs/LEDGER.md") and not docs_only_path("web/manual/manual.md") and docs_only_path("docs/NOTES.md") and docs_only_path("tools/README.md")
         finally:
             git = real
     print("ci_changes self-test: ok")

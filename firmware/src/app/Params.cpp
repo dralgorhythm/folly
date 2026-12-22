@@ -141,13 +141,13 @@ struct EnginePreset {
 };
 #define ROW(ns, u, i, role, trim) {core::unit::u, Role::role, &engines::ns::kPresets[i].name, engines::ns::kPresets[i].v, trim}
 const EnginePreset kEnginePresets[] = {
-    ROW(drum, Drum, 0, Kick, -115), ROW(drum, Drum, 1, Snare, -130), ROW(drum, Drum, 2, Snare, -120), ROW(drum, Drum, 3, Tom, -145), // KICK SNARE CLAP TOM
-    ROW(metal, Metal, 0, Hat, -200), ROW(metal, Metal, 1, Hat, -280), ROW(metal, Metal, 2, Ride, -330), ROW(metal, Metal, 3, Perc, -255), // CLOSED HAT OPEN HAT CYMBAL COWBELL
+    ROW(drum, Drum, 0, Kick, -110), ROW(drum, Drum, 1, Snare, -130), ROW(drum, Drum, 2, Snare, -120), ROW(drum, Drum, 3, Tom, -140), // KICK SNARE CLAP TOM
+    ROW(metal, Metal, 0, Hat, -200), ROW(metal, Metal, 1, Hat, -280), ROW(metal, Metal, 2, Ride, -340), ROW(metal, Metal, 3, Perc, -255), // CLOSED HAT OPEN HAT CYMBAL COWBELL
     ROW(metal, Metal, 4, Perc, -240), // BELL
-    ROW(fm, Fm, 0, Lead, -245), ROW(fm, Fm, 1, Bass, -25), ROW(fm, Fm, 2, Lead, -185), ROW(fm, Fm, 3, Chord, -235), // BELL BASS PLUCK CHORD
-    ROW(modal, Modal, 0, Tom, -10), ROW(modal, Modal, 1, Perc, -195), ROW(modal, Modal, 2, Perc, -200), ROW(modal, Modal, 3, Lead, -150), // TOM CONGA WOOD MARIMBA
+    ROW(fm, Fm, 0, Lead, -245), ROW(fm, Fm, 1, Bass, -35), ROW(fm, Fm, 2, Lead, -185), ROW(fm, Fm, 3, Chord, -235), // BELL BASS PLUCK CHORD
+    ROW(modal, Modal, 0, Tom, -5), ROW(modal, Modal, 1, Perc, -195), ROW(modal, Modal, 2, Perc, -200), ROW(modal, Modal, 3, Lead, -150), // TOM CONGA WOOD MARIMBA
     ROW(modal, Modal, 4, Lead, -140), // BELL
-    ROW(string, String, 0, Lead, -165), ROW(string, String, 1, Bass, -40), ROW(string, String, 2, Lead, -160), ROW(string, String, 3, Lead, -125), // PLUCK BASS PIPE MUTE
+    ROW(string, String, 0, Lead, -165), ROW(string, String, 1, Bass, -50), ROW(string, String, 2, Lead, -160), ROW(string, String, 3, Lead, -125), // PLUCK BASS PIPE MUTE
     ROW(grain, Grain, 0, Pad, -265), ROW(grain, Grain, 1, Pad, -280), ROW(grain, Grain, 2, Perc, -205), ROW(grain, Grain, 3, Perc, -245), // FROST HAZE STUTTER GRAVEL
 };
 #undef ROW

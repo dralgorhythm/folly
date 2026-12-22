@@ -40,6 +40,7 @@ class BrowseMode final : public ModeController {
     const char* kitName(int row) const;   // a KITS row's name (nullptr: none)
     bool kitOnCard(int row) const;        // the row is one of the card's kits (else the factory's)
     int kitOn() const { return kitOn_; }  // the row last swapped in (-1: none since BROWSE showed KITS)
+    void kitCalledOff();                  // UNDO took that swap back before it landed: the tag is where it was
     bool kitWaiting() const;              // that swap has not landed yet
     void emptyLine(Text& why, Text& todo) const;   // what the page says when the list on show is empty (nothing to list, and the knob that helps)
     void show(int id);                    // the cursor on this preset (ENGINE and ROLE at ALL when they would hide it)
@@ -74,9 +75,9 @@ class BrowseMode final : public ModeController {
     int role_ = 0;                        // a synth lane's ROLE as asked for: cat_ follows it, or stands at ALL on an engine with no sound of that role
     int srole_ = 0;                       // a sampler lane's ROLE (the ENGINE knob's place): 0 ALL, then soundRoleAt(srole_ - 1)
     bool kits_ = false;                   // KITS: the ENGINE/BANK knob's stop left of the rest
-    int kitOn_ = -1;
+    int kitOn_ = -1, kitWas_ = -1;
     bool alts_ = false;                   // ALTERNATES: the stop between ALL and KITS
-    int altOn_ = -1;
+    int altOn_ = -1, altWas_ = -1;
     Kit kit_{};                           // the kit being posted (built from flash or copied from the bank; the swap copies it again)
 };
 

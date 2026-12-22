@@ -151,9 +151,9 @@ void Ui::midiControl(const midi::Control& c) {
         case midi::Ctl::Morph: morphWant_ = (int8_t)c.value; return;
         case midi::Ctl::Throw: {
             const uint32_t bit = 1u << c.index;
-            const bool was = (throwLatch_[c.slot] | throwHeld_[c.slot]) & bit;
-            if (c.value) throwLatch_[c.slot] |= bit;
-            else { throwLatch_[c.slot] &= ~bit; throwHeld_[c.slot] &= ~bit; }
+            const bool was = (throws_.latch[c.slot] | throws_.held[c.slot]) & bit;
+            if (c.value) throws_.latch[c.slot] |= bit;
+            else { throws_.latch[c.slot] &= ~bit; throws_.held[c.slot] &= ~bit; }
             if (was == (c.value != 0)) return;   // (a controller repeats itself: say it once)
             throwSet(c.index, c.slot, c.value != 0);
             say(c.value ? (c.slot ? Toast::ThrownB : Toast::ThrownA) : Toast::ThrowOff, c.index + 1);

@@ -125,7 +125,7 @@ static void testPreset(const Bound& b, bool update) {
     enginehost::Lane L(kDesc, pr->v);
     const double tail = kDesc.tail(L.patch);
     int at = 0;
-    const double peak = dbfs(peakOf(x, &at)), cent = centroid(x, ms(200)), dec = decay60(x);
+    const double peak = lineDb(peakOf(x, &at)), cent = centroid(x, ms(200)), dec = decay60(x);
     std::printf("  %-8s peak %6.2f dBFS at %5.0f ms  centroid %6.0f Hz  decay %5.0f ms (descriptor %5.0f)  %.2f u\n", b.name, peak, at * 1000.0 / kSr, cent,
                 dec * 1000, tail * 1000, kDesc.cost(L.patch));
     CHECK_IN(peak, b.peakLo, b.peakHi, "peak dBFS");

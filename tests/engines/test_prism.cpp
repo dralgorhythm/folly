@@ -128,7 +128,7 @@ static void testPreset(const Bound& b, bool update) {
     const std::vector<float> x = enginehost::hitOnce(prism::kDesc, v, ms(3500));
     const double tail = tailOf(v);
     int at = 0;
-    const double peak = dbfs(peakOf(x, &at)), cent = centroid(x, ms(100)), dec = decay60(x);
+    const double peak = lineDb(peakOf(x, &at)), cent = centroid(x, ms(100)), dec = decay60(x);
     std::printf("  %-8s peak %6.2f dBFS at %6.2f ms  centroid %6.0f Hz  decay %5.0f ms (descriptor %5.0f)  cost %.2f u\n", b.name, peak,
                 at * 1000.0 / kSr, cent, dec * 1000, tail * 1000, [&] { enginehost::Lane L(prism::kDesc, v); return prism::kDesc.cost(L.patch); }());
     CHECK_IN(peak, b.peakLo, b.peakHi, "peak dBFS");
@@ -202,7 +202,7 @@ static void testMacros() {
                     v[prism::CUTOFF] = 500; v[prism::FENV] = 1000; v[prism::DECAY] = 600;
                     const std::vector<float> x = enginehost::hitOnce(prism::kDesc, v.data(), ms(700));
                     CHECK(allClean(x));
-                    CHECK_IN(dbfs(peakOf(x)), -60, 0, "peak at the macros' ends");
+                    CHECK_IN(lineDb(peakOf(x)), -60, 0, "peak at the macros' ends");
                 }
     struct Move { int model; Param p; int16_t lo, hi; const char* what; };
     const Move moves[] = {
@@ -255,7 +255,7 @@ static void testListens() {
             for (float& l : L.mod.listen) l = e;
             const std::vector<float> x = enginehost::play(L, {{0, 127, 60}}, ms(500));
             CHECK(allClean(x));
-            CHECK_IN(dbfs(peakOf(x)), -80, 0, "peak with every listen at an end");
+            CHECK_IN(lineDb(peakOf(x)), -80, 0, "peak with every listen at an end");
         }
     for (int p = 0; p < prism::kPresetCount; ++p) {   // TIMBRE, MORPH and CUTOFF moving (Smooth) stay clean and step-free
         enginehost::Lane L(prism::kDesc, prism::kPresets[p].v);
@@ -520,7 +520,7 @@ static void testCostAndShed() {
         CHECK(prism::kDesc.cost(k.patch) < 0.8f * before);
         const std::vector<float> x = enginehost::play(k, {{0, 127, 60}}, ms(500));
         CHECK(allClean(x));
-        CHECK_IN(dbfs(peakOf(x)), -15, -1, "HYPER after shed rung 0, peak");
+        CHECK_IN(lineDb(peakOf(x)), -15, -1, "HYPER after shed rung 0, peak");
     }
     {
         enginehost::Lane k(prism::kDesc, prism::findPreset("SAW BASS")->v);

@@ -65,6 +65,7 @@ POLES = ("Dust", "Haunt", "Glitch", "none")
 FOLLOW = {"kick": "free", "snare": "free", "hat": "free", "ride": "free", "perc": "free", "tom": "key", "bass": "chord", "chord": "chord",
           "lead": "key", "pad": "chord"}   # = app/Roles.h kRoles' Follow (a role's AUTO)
 KEYS = {"id", "name", "role", "pole", "sound", "set", "colour", "voices", "about", "sample", "pitch"}
+# (the lab's hits are at velocity 113, where dsp::velGain is 1: a preset is measured at its own level, no accent on it)
 POSITIONS = (0, 32, 64, 96, 127)
 SILENT_DB, SWEEP_PEAK_DB, LEVEL_TOL = -60.0, 3.0, 3.0
 RENDER_MS, SWEEP_MS = 1500, 600
@@ -231,7 +232,7 @@ def file_of(s):
 
 def render_lines(items, ms):
     """items: (tag, unit, values, colour). preset_lab's measures by tag: (peak, loudness, centroid, decay, clean)."""
-    lines = ["%s %d %d %s %d %s 60 127 %d" % (t, u, len(v), " ".join(map(str, v)), len(c), " ".join(map(str, c)), ms) for t, u, v, c in items]
+    lines = ["%s %d %d %s %d %s 60 113 %d" % (t, u, len(v), " ".join(map(str, v)), len(c), " ".join(map(str, c)), ms) for t, u, v, c in items]
     return lines
 
 
@@ -341,7 +342,7 @@ def kit_lints(data, engs, colour):
     def add(tag, spec, note):
         eng = engs[spec["sound"].split("/")[0].upper()]
         v, c = heard_values(spec, eng), colour_of(spec, colour)
-        lines.append("%s %d %d %s %d %s %d 127 %d" % (tag, eng["id"], len(v), " ".join(map(str, v)), len(c), " ".join(map(str, c)), note, RENDER_MS))
+        lines.append("%s %d %d %s %d %s %d 113 %d" % (tag, eng["id"], len(v), " ".join(map(str, v)), len(c), " ".join(map(str, c)), note, RENDER_MS))
     for k in kits:
         r = roots.get(k["id"], [])
         for i, snd in enumerate(k["sounds"]):

@@ -148,7 +148,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
         v.b[k].decayK = P.b[k].decayK;
     }
     v.rng = dsp::laneSeed(ev.lane, 0);
-    v.vel = (float)ev.vel * (1.0f / 127.0f);
+    v.vel = dsp::velGain(ev.vel);
     v.off = restrike ? last : 0.0f;
     v.offN = restrike && P.declickN > 0 ? P.declickN : 0;
     v.offStep = v.offN ? v.off / (float)v.offN : 0.0f;

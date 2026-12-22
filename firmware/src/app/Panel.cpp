@@ -47,10 +47,11 @@ constexpr int kPrismStartTrim = -160;    // 0.1 dB: its lead phrase (tools/phras
 // (content/engines/presets.json "targets"), 0.1 dB.
 static int samplerStartTrim(uint8_t role) {
     switch ((Role)role) {
-        case Role::Kick: case Role::Tom: return 35;
+        case Role::Kick: return 45;
+        case Role::Tom: return 35;
         case Role::Snare: return 25;
-        case Role::Hat: case Role::Ride: return -255;
-        case Role::Bass: return -60;
+        case Role::Hat: case Role::Ride: return -265;
+        case Role::Bass: return -70;
         case Role::Chord: case Role::Lead: return -110;
         case Role::Pad: return -215;
         default: return -135;

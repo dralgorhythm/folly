@@ -85,7 +85,7 @@ struct Mode { float u, v, c, s, g, f, r; };
 struct Voice {
     Mode m[kModes];
     exciter::State ex;
-    float vel, pitchMul, bend;
+    float vel, hard, pitchMul, bend;
     int32_t ctl, blocks;
     dsp::Level lv;                     // level() (W13 B)
     uint8_t n, nb, lane, active, fresh, exciting;   // n: modes rendered; nb: modes the hit set (the bend moves those)
@@ -180,7 +180,8 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     Voice& v = *static_cast<Voice*>(voice);
     (void)patch;
     if (!v.active) memset(&v, 0, sizeof v);   // a re-strike keeps the modes ringing: the hit adds to the body as it is
-    v.vel = (float)ev.vel * (1.0f / 127.0f);
+    v.vel = dsp::velGain(ev.vel);
+    v.hard = dsp::hardOf(ev.vel);
     v.pitchMul = ev.note >= 0 || ev.detune ? lean::fastExp2(((float)(ev.note >= 0 ? ev.note - 60 : 0) + (float)ev.detune * 0.01f) * (1.0f / 12.0f)) : 1.0f;   // detune: cents (design L22)
     v.lane = ev.lane;
     v.lv = dsp::Level{};   // a new hit reads at least its velocity again until its level has been measured
@@ -197,7 +198,7 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
     const float decayScale = lean::fastExp2(2.0f * mod.listen[0]);       // DECAY: x4 to /4
     const float pos = lean::fclamp(P.pos + mod.listen[1], 0.0f, 1.0f);   // POSITION: +-the whole range
     const float tuneOct = mod.listen[3];                                  // TUNE: +-1 octave
-    exciter::strike(v.ex, P.ex, v.vel, mod.listen[2], v.lane, P.sr);     // HARDNESS: +-the whole range
+    exciter::strike(v.ex, P.ex, v.hard, mod.listen[2], v.lane, P.sr);     // HARDNESS: +-the whole range
     v.exciting = 1;
     const float f0 = topped(P.baseHz * v.pitchMul * lean::fastExp2(tuneOct) * P.invSr);
     float f[kModes], g[kModes];

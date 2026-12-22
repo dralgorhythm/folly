@@ -11,6 +11,7 @@
 #include <map>
 #include <vector>
 
+#include "SaveTo.h"
 #include "CardLib.h"
 #include "PresetHost.h"
 #include "HostServices.h"
@@ -627,6 +628,72 @@ static void testTableFace() {
     r.key(Key::Glob);
     r.tap(1);
     ok(!r.tp.cards.any() && r.ui->sel() == 1, "on HOME a lane key is a lane");
+}
+
+// UNDO takes back what is about to happen before what has (fresh audit, ergonomics 1 and 2): the newest change that waits for its line goes first, a
+// queued Ground among them, and the song in memory is not swapped for another while it plays without a second press.
+static void testUndoWaits() {
+    Rig r;
+    const auto waitsCard = [](const Rig& r) { static UiFrameState f; f = UiFrameState(); r.ui->frame(f); return f.wait.card[0]; };
+    const uint16_t d01 = cardId("D01");
+    r.pj->hand[0] = d01;
+    r.pj->bpm = 99;
+    r.sv.saveSlot(4, *r.pj);
+    r.pj->bpm = 77;
+    r.ui->startedOn({(int16_t)kNoSlot, false});
+    midi::Control load; load.what = midi::Ctl::LoadSlot; load.index = 4;
+    r.ui->midiControl(load);
+    r.key(Key::Play);
+    const auto mute = [&](int l) { r.ui->keyDown(Key::Mute); r.ui->layerDown(l); r.ui->layerUp(l); r.ui->keyUp(Key::Mute); };
+    const auto undone = [&](const char* what) { r.key(Key::SongK); return has(r.toast(), what); };
+    mute(0);
+    r.key(Key::Right);   // Ground 2 next
+    mute(1);
+    r.ui->keyDown(Key::Spare); r.tap(0); r.ui->keyUp(Key::Spare);
+    ok(r.tp.nextPat == 1 && mutePending(r.tp, 0) && mutePending(r.tp, 1) && waitsCard(r) == d01, "two mutes, a Ground and a card wait");
+    ok(undone("CALLED OFF: Nothing on the One") && !waitsCard(r), "UNDO calls the newest off, the card: " + r.toast());
+    ok(undone("CALLED OFF: MUTE OF LANE 2") && !mutePending(r.tp, 1), "then the mute: " + r.toast());
+    ok(undone("STAYING ON GROUND 1") && r.tp.nextPat < 0 && mutePending(r.tp, 0), "then the Ground, queued before it: " + r.toast());
+    ok(undone("CALLED OFF: MUTE OF LANE 1") && !mutePending(r.tp, 0), "then the first mute: " + r.toast());
+    ok(undone("RIGHT S AGAIN STOPS AND UNDOES") && r.tp.playing && r.pj->bpm == 99, "nothing waits and the load is next: it asks, and the song plays on: " + r.toast());
+    r.turn(4, 1);
+    r.key(Key::SongK);
+    r.sv.now += 1000;
+    ok(undone("AGAIN STOPS") && r.tp.playing, "a knob let the question go: it asks again: " + r.toast());
+    r.sv.now += 500;
+    ok(undone("UNDONE: LOAD") && !r.tp.playing && r.pj->bpm == 77, "the second press stops and undoes: " + r.toast());
+    r.shiftKey(Key::SongK);
+    ok(has(r.toast(), "REDONE: LOAD") && r.pj->bpm == 99, "stopped, REDO doesn't ask: " + r.toast());
+}
+
+// A held key wins over the page on DECK's TABLE (fresh audit, design 3), and throws end with the run and with the song (ergonomics 8)
+static void testThrowsEnd() {
+    Rig r;
+    r.pj->hand[0] = cardId("D01");
+    r.sv.saveSlot(4, *r.pj);
+    const auto latch = [&](int l) { r.ui->keyDown(Key::ModK); r.tap(l); r.tap(l); r.ui->keyUp(Key::ModK); };
+    r.key(Key::Glob);
+    r.ui->keyDown(Key::ModK);
+    r.ui->layerDown(0);
+    ok(r.ui->onTable() && r.sv.thrown[0] == 1u && !r.tp.cards.any() && has(r.toast(), "LANE 1 INTO A"), "on TABLE, FX held + lane key 1 throws: " + r.toast());
+    r.ui->layerUp(0);
+    r.ui->keyUp(Key::ModK);
+    ok(r.ui->onTable() && !r.sv.thrown[0], "let go: no throw, still on TABLE");
+    r.ui->keyDown(Key::Info);
+    r.tap(1);
+    r.ui->keyUp(Key::Info);
+    ok(r.ui->onTable() && !r.tp.cards.any() && has(r.toast(), "II"), "I held + lane key 2 is a chord: " + r.toast());
+    r.tap(0);
+    ok(r.tp.cards.any(), "nothing held: the hand's card");
+    r.key(Key::Play);
+    latch(2);
+    ok(r.sv.thrown[0] == 4u, "a latched throw");
+    r.key(Key::Stop);
+    ok(!r.sv.thrown[0] && !r.ui->thrown(0), "STOP lets it go");
+    latch(2);
+    midi::Control load; load.what = midi::Ctl::LoadSlot; load.index = 4;
+    r.ui->midiControl(load);
+    ok(!r.sv.thrown[0] && !r.ui->thrown(0), "so does another song");
 }
 
 static void testHand() {
@@ -6974,6 +7041,8 @@ int main() {
     testTableFace();
     testGroundPace();
     testMint();
+    testUndoWaits();
+    testThrowsEnd();
     testHand();
     testStepRecord();
     testLaneKeyHands();
