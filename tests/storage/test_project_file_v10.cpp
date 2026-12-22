@@ -743,7 +743,7 @@ static void testMoves() {
     sanitize(a, registryParams);
     ok(!memcmp(&a, &b, sizeof a), "a valid list comes out of sanitize byte for byte");
     std::vector<uint8_t> f = save(a);
-    ok(findSection(f, kTagMoves) >= 0 && f.size() - plain == 12 + 3 + (size_t)all * 10, "AUTO: 12 B of frame, 10 B a move");
+    ok(findSection(f, kTagMoves) >= 0 && f.size() - plain == 12 + 3 + 1 + (size_t)all * 10, "AUTO: 12 B of frame, 10 B a move, 1 B for what plays");
     ok(load(f, b) && !memcmp(&a, &b, sizeof a) && save(b) == f, "the moves round-trip byte for byte");
     // a move that jumps (TEMP let go in a take): the knob rests before it, and each move has a byte more in the file
     {
@@ -1150,6 +1150,7 @@ static void testFieldOrder() {
         fclose(in);
     }
     makeEveryField(a);
+    for (Sound& so : a.sounds) so.stacks = 1;   // (the song is older than the rule of app/ChordSound.h, so its chords stay as they were)
     ok(!f.empty() && load(f, b), "every_field.nmpj loads");
     size_t at = 0;
     while (at < sizeof a && ((const uint8_t*)&a)[at] == ((const uint8_t*)&b)[at]) ++at;

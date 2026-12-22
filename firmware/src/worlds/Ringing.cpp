@@ -28,6 +28,7 @@
 
 #include <string.h>
 
+#include "core/Cold.h"
 #include "core/Id.h"
 #include "core/Random.h"
 
@@ -266,6 +267,19 @@ uint16_t courseRows(uint8_t m, uint8_t w) {   // a plain lead's lead head, and t
 void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   // RingingFace.cpp
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                    // RingingFace.cpp
 
+// What the hand steps through (World.h KnobStop).
+DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
+    static constexpr const char* kMethodName[kMethods] = {"PLAIN HUNT", "PLAIN BOB", "GRANDSIRE", "STEDMAN"};
+    static constexpr const char* kRateName[kRateCount] = {"1/4", "1/8 OPEN", "1/8", "1/8T", "1/16 OPEN", "1/16", "1/16T"};
+    const uint8_t v = knobs[knob];
+    switch (knob) {
+        case kMethod: return {methodOf(v), 0, kMethodName[methodOf(v)]};
+        case kBells: return {(uint8_t)(bellsOf(v) - kMinBells), bellsOf(v)};
+        case kRate: { const int i = v * kRateCount / 128; return {(uint8_t)i, 0, kRateName[i]}; }
+        default: return {tapOf(v), 0, tapOf(v) == kTapPlace ? "PLACES" : "BELLS"};
+    }
+}
+
 const WorldDesc kDesc = {
     core::unit::Ringing, "Ringing",
     {{"METHOD", 40}, {"BELLS", 120}, {"RATE", 100}, {"TAP", 0}},
@@ -274,7 +288,7 @@ const WorldDesc kDesc = {
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
     reset, tick, draw, face,
-    kPreset, kPresets, Ear::Listens,
+    kPreset, kPresets, Ear::Listens, 0, stop,
 };
 
 // Named for the pole each leans toward (design 16.11): Ringing is Haunt and Dust.
