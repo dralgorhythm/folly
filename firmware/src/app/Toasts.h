@@ -163,7 +163,7 @@
     X(Resumed, "@ IS BACK")                                 \
     X(OlderSaveLoaded, "OLDER SAVE LOADED")                 \
     X(SamplesMissing, "SAMPLES MISSING: #")                 \
-    X(CathodeSoundsReset, "# CATHODE SOUNDS RESET")         \
+    X(OldSoundsConverted, "# OLD SOUNDS CONVERTED")         \
     X(SavedToSlot, "SAVED TO SLOT #")                       \
     X(OverwroteSlot, "OVERWROTE SLOT #")                    \
     X(SampleMemoryFull, "SAMPLE MEMORY FULL")               \

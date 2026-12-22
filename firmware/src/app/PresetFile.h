@@ -7,6 +7,7 @@
 
 #include "app/FxParams.h"
 #include "app/Model.h"
+#include "app/OldSynth.h"
 #include "app/Params.h"
 #include "app/Roles.h"
 #include "app/WaveLib.h"
@@ -29,6 +30,7 @@ constexpr int kPresetSize = 256;           // a version 2 file: what the firmwar
 constexpr int kPresetMaxBytes = kPresetSize;   // the largest preset file of either version
 constexpr int kPresetIndexHeader = 16;
 constexpr int kPresetIndexEntry = 64;
+constexpr int kPresetIndexVersion = 3;
 constexpr int kPresetCap = 1024;           // presets on the card the firmware lists (64 KB of the index)
 constexpr int kPresetIdMin = 10;           // 0..2 are the factory's, built in (3..9 stay unused)
 constexpr int kPresetBuiltinFirst = 900;   // 900..999: the engines' own presets, built in (app/Params.cpp kEnginePresets); never a card file's
@@ -206,6 +208,16 @@ inline void presetFromOld(PresetRecord& r) {
     r.colour[col::BITS] = col::bitsFromOld(r.colour[col::BITS]);
 }
 
+// A sound the player saved from the synth before PRISM (their own ids only: the library has its translations): the PRISM sound nearest to it.
+inline void presetFromOldSynth(PresetRecord& r, const int16_t* old) {
+    namespace col = engines::colour;
+    int trim = 0;
+    old_synth::toPrism(old, r.v, &trim);
+    const int level = (r.mask & PM_LEVEL ? r.colour[col::LEVEL] : 0) + trim;
+    r.colour[col::LEVEL] = (int16_t)(level < lim::kTrim.lo ? lim::kTrim.lo : level > lim::kTrim.hi ? lim::kTrim.hi : level);
+    r.mask |= PM_LEVEL;   // (its pan is not kept: a preset never moves its lane's)
+}
+
 inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) {
     if (n != (size_t)kPresetSize) return PresetParse::Size;
     if (presetCrc(d, kPresetSize - 4) != presetRd32(d + kPresetSize - 4)) return PresetParse::Crc;
@@ -217,6 +229,8 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     r.voices = d[11];
     r.sampleAt = -1;
     const int nv = d[12], nc = d[13];
+    const bool oldSynth = r.engine == core::unit::Cathode && r.id >= kPresetFirstUser && nv == old_synth::kValues;
+    if (oldSynth) r.engine = core::unit::Prism;
     memcpy(r.name, d + kPresetOffName, kPresetNameMax + 2);
     const uint8_t none[kPresetBanks] = {255, 255};
     if (!presetHeadOk(r.id, r.engine, r.role, r.voices, none, r.name)) return PresetParse::Field;
@@ -226,7 +240,7 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     const core::ParamDef* cd = engines::paramsOf(core::unit::Colour, &colours);
     if (nv > cap::kSoundParams || nc > cap::kColourParams || !cd) return PresetParse::Field;
     auto clampDef = [](int v, const core::ParamDef& p) { return (int16_t)(v < p.lo ? p.lo : v > p.hi ? p.hi : v); };
-    for (int i = 0; i < count; ++i)
+    for (int i = 0; i < count && !oldSynth; ++i)
         r.v[i] = i < nv ? clampDef((int16_t)presetRd16(d + kPresetOffValues + 2 * i), defs[i]) : defs[i].def;
     if (core::playsSample(r.engine)) {
         const int room = 2 * (cap::kSoundParams - nv) < kPresetSampleMax ? 2 * (cap::kSoundParams - nv) : kPresetSampleMax;
@@ -242,6 +256,11 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     if (r.mask & ~(PM_ALL | PM_LEVEL | PM_MATCHED)) return PresetParse::Field;
     if (!(r.mask & PM_LEVEL)) r.colour[engines::colour::LEVEL] = clampDef(r.colour[engines::colour::LEVEL], cd[engines::colour::LEVEL]);
     if (!(r.mask & PM_MATCHED)) presetFromOld(r);
+    if (oldSynth) {
+        int16_t old[old_synth::kValues];
+        for (int i = 0; i < old_synth::kValues; ++i) old[i] = (int16_t)presetRd16(d + kPresetOffValues + 2 * i);
+        presetFromOldSynth(r, old);
+    }
     r.mask &= (uint8_t)~PM_MATCHED;
     presetFxIn(d + kPresetOffFx, r);
     presetBanksOf(r);
@@ -288,21 +307,21 @@ inline void encodePresetFile(const PresetRecord& r, uint8_t out[kPresetSize]) {
     presetWr32(out + kPresetSize - 4, presetCrc(out, kPresetSize - 4));
 }
 
-// ---- the index: a header ("DBPX", version 2, count, the folder's fingerprint), the entries (id, role, voices, banks, name[22], file[32], engine,
-// 2 spare), then the CRC-32 of all of it. Written and read one piece at a time, so the 64 KB it can reach never sits in memory. A version 1
-// index (no engines) is not read: the files are, and the index is written again.
+// ---- the index: a header ("DBPX", version 3, count, the folder's fingerprint), the entries (id, role, voices, banks, name[22], file[32], engine,
+// 2 spare), then the CRC-32 of all of it. Written and read one piece at a time, so the 64 KB it can reach never sits in memory. An index
+// of another version is not read: the files are, and it is written again. The version moves when files that were left out are listed (3: old-synth ones).
 inline size_t presetIndexSize(int count) { return (size_t)kPresetIndexHeader + (size_t)count * kPresetIndexEntry + 4; }
 
 inline void encodePresetIndexHeader(int count, uint32_t fingerprint, uint8_t out[kPresetIndexHeader]) {
     memset(out, 0, kPresetIndexHeader);
     memcpy(out, "DBPX", 4);
-    out[4] = 2;
+    out[4] = kPresetIndexVersion;
     presetWr16(out + 6, (uint32_t)count);
     presetWr32(out + 8, fingerprint);
 }
 // false: not an index this firmware reads, or a count that is too big
 inline bool decodePresetIndexHeader(const uint8_t* d, int& count, uint32_t& fingerprint) {
-    if (memcmp(d, "DBPX", 4) != 0 || d[4] != 2 || d[5] != 0) return false;
+    if (memcmp(d, "DBPX", 4) != 0 || d[4] != kPresetIndexVersion || d[5] != 0) return false;
     const int c = presetRd16(d + 6);
     if (c > kPresetCap) return false;
     count = c;

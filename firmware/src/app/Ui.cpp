@@ -1333,12 +1333,12 @@ void Ui::loadNow() {
     undo_.name(lab.c_str(), true, Undo::Kind::Song);
     undo_.beside.slot = i;
     loaded();
-    const int reset = cathodeSoundsReset();   // (a project from before N-C5: its CATHODE lanes are PRISM inits)
+    const int reset = oldSoundsConverted();   // (a project from before N-C5: its CATHODE lanes play as PRISM's nearest)
     if (card_.loadFellBack()) say(Toast::OlderSaveLoaded);   // (the latest save was damaged: the one before it)
     else if (missing) say(Toast::SamplesMissing, missing);
-    else if (reset) say(Toast::CathodeSoundsReset, reset);
+    else if (reset) say(Toast::OldSoundsConverted, reset);
     else say(Toast::Loaded, pj_.name);
-    if (reset && (card_.loadFellBack() || missing)) toasts_.then({Toast::CathodeSoundsReset, reset});   // (both are told)
+    if (reset && (card_.loadFellBack() || missing)) toasts_.then({Toast::OldSoundsConverted, reset});   // (both are told)
 }
 
 // A Ground (EXPORT's PATTERN knob; songs left the model at the flip) to files: the work goes on in tick(), a slice at a time

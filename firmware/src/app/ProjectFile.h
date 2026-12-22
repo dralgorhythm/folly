@@ -38,8 +38,8 @@ uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, const SampleLib* l
 bool readKit(ByteSource& in, Project& scratch, Kit& out, const SampleLib* lib = nullptr, int* missing = nullptr);
 // Clamp every field into its range, with the registries.
 void sanitize(Project& pj);
-// How many CATHODE sounds the last readProject/readKit/sanitize turned into PRISM at its defaults (a file from before N-C5 #368): the UI says so.
-int cathodeSoundsReset();
+// How many CATHODE sounds the last readProject/readKit/sanitize turned into PRISM's nearest (app/OldSynth.h; a file from before N-C5 #368): the UI says so.
+int oldSoundsConverted();
 
 // ==== NMPJ: the v10 project file (cutover X02 #136; design-audit 05 section 6)
 // One project is one file: a fixed header (magic, format version, section count, size, CRC-32 of everything after it, and the slot list's
