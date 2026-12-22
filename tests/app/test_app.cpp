@@ -473,6 +473,25 @@ static void testRowFace() {
         ok(rows > 4 && rows < 40, "HOME's pill says SONG 2 while the song plays: " + std::to_string(rows) + " rows differ");
     }
     r.key(Key::Glob);
+    {   // the sheet being played shows what a world just played on it: a hit in the ring is a hole in the paper
+        LaneHead& h = r.pj->grounds[9].lanes[2];
+        const LaneHead was = h;
+        h.source = SRC_WORLD; h.world = 0; r.pj->grounds[9].worlds[0].type = core::unit::Fireflies;
+        HitRing ring;
+        r.sv.ring = &ring;
+        ring.restart();
+        ring.mark(8, 8);
+        r.ui->tick();
+        const std::vector<uint16_t> thread = frameOf(r);
+        ring.keep(2, 4 * cap::kTicksPerStep, 9, 0, 100, 16, kNoStep);
+        r.ui->tick();
+        const std::vector<uint16_t> hole = frameOf(r);
+        int px = 0;
+        for (size_t i = 0; i < hole.size(); ++i) px += hole[i] != thread[i];
+        ok(px > 60 && px < 200, "a world's hit punches one hole in the sheet being played: " + std::to_string(px) + " pixels");
+        h = was; r.pj->grounds[9].worlds[0].type = core::kNoUnit;
+        r.sv.ring = nullptr;
+    }
     r.ui->keyDown(Key::Glob); r.tap(2); r.ui->keyUp(Key::Glob);
     ok(r.pj->row[1].ground == 9 && has(r.toast(), "STOP FIRST"), "playing, the ring and a lane key rewrite nothing: " + r.toast());
     {   // playing: the Ground the sequencer is in is not rebuilt under it; another Ground is

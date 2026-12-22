@@ -1,0 +1,2 @@
+| 2026-12-22 | INFO names its origin (#321) | Goldens project-info and project-midi: two dim lines at the top right of SETUP, "FOLLY, BUILT ON NEMESIS BY ULF SANDFROST" and "GPL 3 OR LATER, NO WARRANTY" | The device half of the credits; the full list is the site's credits page | Integrator (sequencing thread) |
+| 2026-12-22 | Two stress rows re-seeded | Kernels rows `stress.step.late` to 169,067 and `stress.voices` to 163,485: what main already counts (+1.8%, +1.2%) | Drift over several merges, each inside its own limit | Integrator (sequencing thread) |
