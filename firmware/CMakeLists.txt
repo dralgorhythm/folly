@@ -171,13 +171,13 @@ if(DBOY_CODEC_SETTLE)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_CODEC_SETTLE=1)
 endif()
 
-# Staged for the board (docs/BOARD_TESTING.md): the board gets itself back from a stuck I2C bus (#74) or a stopped I2S transfer (#73) instead of
+# On since K9 (docs/BOARD_TESTING.md): the board gets itself back from a stuck I2C bus (#74) or a stopped I2S transfer (#73) instead of
 # staying frozen or silent until the next power-on. The drill causes those faults on a timer, in a session's drill run (board/Session.h LoadRecoveryDrill): test builds only. See board/Recovery.h.
-option(DBOY_I2C_RECOVERY "Free a stuck keypad/codec or LED bus and set its chips up again (staged: not yet verified on the board)" OFF)
-option(DBOY_I2S_RECOVERY "Restart the audio transfer after a DMA or I2S error (staged: not yet verified on the board)" OFF)
+option(DBOY_I2C_RECOVERY "Free a stuck keypad/codec or LED bus and set its chips up again" ON)
+option(DBOY_I2S_RECOVERY "Restart the audio transfer after a DMA or I2S error" ON)
 option(DBOY_RECOVERY_DRILL "TEST BUILDS ONLY: a board session can cause a bus or audio fault every 10 s" OFF)
 # A crash or a hang restarts the board into the kept song and writes its cause to the card. The drill crashes it once in each way, in a session's drill run. See board/CrashGuard.h.
-option(DBOY_CRASH_GUARD "Watchdog, and restart after a crash (staged: not yet verified on the board)" OFF)
+option(DBOY_CRASH_GUARD "Watchdog, and restart after a crash" ON)
 option(DBOY_CRASH_DRILL "TEST BUILDS ONLY: a board session can crash the board in each way, one after the other" OFF)
 foreach(_opt DBOY_I2C_RECOVERY DBOY_I2S_RECOVERY DBOY_RECOVERY_DRILL DBOY_CRASH_GUARD DBOY_CRASH_DRILL)
     if(${_opt})
@@ -222,16 +222,20 @@ if(DBOY_DIM)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_DIM=1)
 endif()
 
-# The pages and scenes packed in flash and run from SDRAM: about 60 KB of flash back. See memory/PackedCode.h.
+# What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts and rarely read tables, always.
+# With the option also the pages and scenes, run from there: about 60 KB of flash more. PACKED_BYTES is one MPU region, so a power of two.
 option(DBOY_PACKED_CODE "Pack the drawing code in flash and run it from SDRAM (staged: not yet verified on the board)" OFF)
 if(DBOY_PACKED_CODE)
-    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    set(PACKED_BYTES 262144)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_CODE=1)
-    set(PACK_CODE COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/pack_code.py dboy_cathode.elf)
     configure_file(${PLAT}/packed_code.ld ${CMAKE_BINARY_DIR}/packed_code_choice.ld COPYONLY)
 else()
+    set(PACKED_BYTES 65536)
     file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/packed_code_choice.ld CONTENT "")
 endif()
+target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_BYTES=${PACKED_BYTES})
+target_link_options(dboy_cathode.elf PRIVATE -Wl,--defsym=PACKED_BYTES=${PACKED_BYTES})
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 # Core at 520 MHz, the in-spec ceiling without the CPUFREQ_BOOST option bit (#66). Units read cpufreq_boost=0, so 550 MHz runs ~6% over
 # spec with TCM ECC on. Default since the K0 board session (docs/BOARD_TESTING.md log, 2026-12-19). See board.cpp and docs/HARDWARE_AUDIT.md.
@@ -256,5 +260,5 @@ target_link_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
 
 add_custom_command(TARGET dboy_cathode.elf POST_BUILD
     COMMAND ${CMAKE_OBJCOPY} -O binary -R .packed dboy_cathode.elf dboy_cathode.bin
-    ${PACK_CODE}
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/pack_image.py dboy_cathode.elf
     COMMENT "Raw application image (flash at 0x08020000)")

@@ -39,7 +39,7 @@
 #include "i2c.h"
 #include "i2s.h"
 #include "memory/Mpu.h"
-#include "memory/PackedCode.h"
+#include "memory/Packed.h"
 #include "memory/SdramHeap.h"
 #include "midi/ControlMap.h"
 #include "midi/MidiIn.h"
@@ -201,7 +201,7 @@ static void keepPiece() {
 }
 
 #if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
-// Faults that would otherwise last until the next power-on (board/Recovery.h; staged, docs/BOARD_TESTING.md). The keys and LEDs look after
+// Faults that would otherwise last until the next power-on (board/Recovery.h). The keys and LEDs look after
 // their own chips when they are next used; the codec and the audio transfer have no such moment, so they are looked at here, every pass.
 static void recoveryService(uint32_t now) {
 #if DBOY_RECOVERY_DRILL
@@ -261,10 +261,8 @@ int main() {
 #if DBOY_SDRAM_TEST
     if (!board::kBoardSessions || board::sessionMemoryTest()) board::sdramTest();   // (a session says when, and plays on)
 #endif
-#if DBOY_PACKED_CODE
-    memory::unpackCode();   // the pages and scenes: nothing before here may call them
-    bootAt("code");
-#endif
+    memory::unpack();   // the texts, and with DBOY_PACKED_CODE the pages and scenes: nothing before here may use them
+    bootAt("unpacked");
     memory::sdramHeapEnable();   // from here on `new` comes from SDRAM (see SdramHeap.h)
     board::debugHookEarly();     // the debug mailbox's RAM (SRAM1/2) clocked and cleared before the audio interrupt writes it
     perf::cycleCounterEnable();

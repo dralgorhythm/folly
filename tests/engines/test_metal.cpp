@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdlib>
 
+#include "../app/Loudness.h"
 #include "../core/IdList.h"
 #include "EngineHost.h"
 #include "Measure.h"
@@ -258,6 +259,24 @@ static void testFalseTones() {
     CHECK(off < 1e-3 * tot);
 }
 
+// A melody keeps its loudness: the bands stand still while the oscillators move under them, so a bowl was 22 dB louder two octaves up.
+static double heard(const std::vector<float>& x) { return loudness(x, x, (int)enginehost::kSr); }
+static void testKeysLevel() {
+    static const int16_t kBowl[] = {metal::kPlate, 880, 420, metal::kTriangle, 100, 0, 960, 1060, 300, 2600, 900, 1160, 0, 1800, 600};   // Temple Bowl (content/engines)
+    static_assert(sizeof kBowl / sizeof kBowl[0] == metal::kParams, "a value per knob");
+    for (const int16_t* v : {metal::findPreset("BELL")->v, metal::findPreset("COWBELL")->v, metal::findPreset("CYMBAL")->v, kBowl}) {
+        double lo = 1e9, hi = -1e9;
+        for (int note = 48; note <= 72; note += 6) {
+            enginehost::Lane lane(metal::kDesc, v);
+            const double l = heard(enginehost::play(lane, {{0, 127, (int8_t)note}}, ms(1000)));
+            lo = std::fmin(lo, l);
+            hi = std::fmax(hi, l);
+        }
+        std::printf("C3 to C5: %.1f dB between its loudest and quietest note\n", hi - lo);
+        CHECK(hi - lo < 3.0);
+    }
+}
+
 int main() {
     const char* u = std::getenv("DBOY_UPDATE_GOLDEN");
     const bool update = u && *u && *u != '0';
@@ -267,6 +286,7 @@ int main() {
     std::printf("Metal presets (velocity 127, COLOUR neutral):\n");
     for (const Bound& b : kBounds) testPreset(b, update);
     testFalseTones();
+    testKeysLevel();
     testListens();
     testChoke();
     testShedAndLanes();

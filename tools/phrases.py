@@ -5,7 +5,8 @@ app/FactoryPhrases.cpp unpacks at start-up: a card-less instrument still scrolls
 files of phrases, content/phrases/card/FACTORYn.PHR, which make_sd_content.py puts in /FOLLY/PHRASES and board::Card::loadPhrases reads
 (their ids kept). PhraseTableAll.inc holds every phrase for the host: tests/app/phrase_card.cpp writes the .PHR files from it.
 
-    tools/phrases.py check        exit 1 on a finding (and when PhraseTable*.inc or the .PHR files are stale; needs tests/build/phrase_card)
+    tools/phrases.py check        exit 1 on a finding (and when PhraseTable*.inc or the .PHR files are stale; needs tests/build/phrase_card, or
+                                  --no-build to leave the .PHR files out)
     tools/phrases.py gen          writes firmware/src/app/PhraseTable.inc, PhraseTableAll.inc and content/phrases/card/*.PHR
     tools/phrases.py card         writes content/phrases/card/*.PHR (after gen and a rebuild of tests/build/phrase_card)
     tools/phrases.py --self-test  planted faults are each reported
@@ -215,7 +216,7 @@ def main(argv):
             if not os.path.exists(path) or open(path).read() != text:
                 errs.append("%s is stale: run tools/phrases.py gen" % os.path.relpath(path, REPO))
         have = {f: open(os.path.join(CARD, f), "rb").read() for f in sorted(os.listdir(CARD))} if os.path.isdir(CARD) else {}
-        if not errs and have != card_files():
+        if not errs and "--no-build" not in argv and have != card_files():
             errs.append("content/phrases/card is stale: run tools/phrases.py card")
     for e in errs:
         print("FAILED: " + e)

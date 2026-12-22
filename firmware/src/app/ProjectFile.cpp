@@ -8,8 +8,10 @@
 #include "app/CostBridge.h"
 #include "app/OldSynth.h"
 #include "engines/ColourParams.h"
+#include "engines/Metal.h"
 #include "engines/Prism.h"
 #include "engines/Registry.h"
+#include "engines/String.h"
 
 namespace app {
 
@@ -79,6 +81,26 @@ static void keepDriveLocks(Project& pj) {
 static void keepCompLevel(Project& pj) {
     constexpr int kActive = 0, kMakeup = 5, kQuieter = 12;   // count-ok: COMP's knobs (app/FxParams.cpp kComp); 2.3 dB in MAKEUP's steps
     if (pj.fx.comp[kActive]) pj.fx.comp[kMakeup] = (int16_t)clampi(pj.fx.comp[kMakeup] + kQuieter, 0, 127);
+}
+
+// A STRING or METAL lane from before those engines held their loudness across the keys: its trim takes what the notes it plays gained or lost, on
+// average, so the song keeps its mix.
+static void keepKeyLevel(Project& pj, int lane) {
+    Sound& snd = pj.sounds[lane];
+    const bool string = snd.engine == core::unit::String;
+    if (!string && snd.engine != core::unit::Metal) return;
+    int notes = 0, hits = 0;
+    for (const Ground& g : pj.grounds) {
+        const LaneHead& h = g.lanes[lane];
+        int on = 0;
+        for (int s = 0; h.source == SRC_STEPS && s < h.len; ++s)
+            if (stepOn(stepAt(g, lane, s))) { notes += h.root + stepAt(g, lane, s).note; ++on; }
+        if (!on && h.source != SRC_STEPS) { notes += h.root; on = 1; }   // (a world, a phrase: near its root)
+        hits += on;
+    }
+    if (!hits) return;
+    const float note = (float)notes / (float)hits;
+    snd.trim = (int16_t)clampi(snd.trim + (string ? engines::string::keyTrim(note) : engines::metal::keyTrim(snd.params, note)), lim::kTrim.lo, lim::kTrim.hi);
 }
 
 // PRISM's knobs, the most heard first, after MODEL and the level: the order that kept 250 random crowded steps closest to their whole conversion
@@ -274,6 +296,8 @@ const Ground& blank() {
     return *gBlank;
 }
 bool gUsed[kMaxSamples];
+// What a file's sounds are, written after each: 0 (or nothing), then DRIVE and BITS as they are today (engines/ColourParams.h), then STRING and METAL level across the keys
+enum : uint8_t { kSoundsDrive = 1, kSoundsKeys = 2, kSoundsNow = kSoundsKeys };
 bool gOldColour;   // the file being read is from before DRIVE and BITS changed: its BITS locks are converted (KIT is read first)
 int16_t gMap[kMaxSamples];
 
@@ -372,9 +396,9 @@ void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
     }
     o.u8(s.role);   // (appended: an older file's sounds play NONE)
     o.u16(s.trim);  // (appended: an older file's sounds have their loudness match inside LEVEL)
-    o.u8(1);        // (appended: DRIVE and BITS are today's; an older file's are converted, engines/ColourParams.h)
+    o.u8(kSoundsNow);   // (appended: an older file's sounds are converted)
 }
-bool getSound(Cur& c, Sound& s, ParamsOf paramsOf) {   // true: a file from before DRIVE was level-matched
+int getSound(Cur& c, Sound& s, ParamsOf paramsOf) {   // what the file's sounds are (kSoundsNow)
     const uint8_t ch = s.midiCh, note = s.midiNote;   // makeProject's channel map stays unless the file says otherwise
     makeSound(s, (UnitId)c.u16(core::kNoUnit), paramsOf);
     s.preset = c.i16(s.preset);
@@ -401,12 +425,12 @@ bool getSound(Cur& c, Sound& s, ParamsOf paramsOf) {   // true: a file from befo
     const int role = c.u8(0);
     s.trim = c.i16(0);
     s.role = isSoundRole((uint8_t)role) ? (uint8_t)role : 0;   // (a newer file's role this build lacks reads as NONE)
-    const bool old = !c.u8(0);
-    if (old) {
+    const int made = c.u8(0);
+    if (made < kSoundsDrive) {
         s.trim = (int16_t)(s.trim + engines::colour::driveTrim(s.colour[engines::colour::DRIVE]));   // (sanitize clamps it)
         s.colour[engines::colour::BITS] = engines::colour::bitsFromOld(s.colour[engines::colour::BITS]);
     }
-    return old;
+    return made;
 }
 
 // ---- FX: blocks keyed by the effect's unit id, each a rows x columns table (X04/X10 re-key them into slots, as new blocks)
@@ -1079,7 +1103,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     makeProject(scratch, paramsOf);   // what no section says stays new
     for (int16_t& m : gMap) m = -1;
     gOldColour = false;
-    bool samples = false;
+    bool samples = false, oldKeys = false;
     In in{&src, true, 0};
     Cur body{&in, h.size - (uint32_t)kFileHeaderBytes};
     for (int i = 0; i < h.sections && in.ok; ++i) {
@@ -1094,7 +1118,11 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
                 const int n = s.u8(0);
                 for (int k = 0; k < n && in.ok; ++k) {
                     Cur r = s.sub16();
-                    if (k < cap::kLanes) gOldColour |= getSound(r, scratch.sounds[k], paramsOf);
+                    if (k < cap::kLanes) {
+                        const int made = getSound(r, scratch.sounds[k], paramsOf);
+                        gOldColour |= made < kSoundsDrive;
+                        oldKeys |= made < kSoundsKeys;
+                    }
                     r.skip();
                 }
             } else if (t == kTagFx) getFx(s, scratch.fx);
@@ -1117,6 +1145,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
         keepDriveLocks(scratch);
         keepCompLevel(scratch);
     }
+    for (int l = 0; l < cap::kLanes && oldKeys; ++l) keepKeyLevel(scratch, l);
     tidy(scratch);
     out = scratch;
     return true;
