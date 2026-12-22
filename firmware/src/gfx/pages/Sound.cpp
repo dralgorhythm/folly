@@ -2,6 +2,7 @@
 #include "engines/Prism.h"
 #include "gfx/HitFace.h"
 #include "gfx/PrismFace.h"
+#include "gfx/WaveScratch.h"
 #include "gfx/pages/FxPicture.h"
 #include "gfx/pages/Page.h"
 #include "gfx/scenes/Scene.h"
@@ -46,8 +47,8 @@ static void drawSample(Canvas& cv, const Ui& ui, uint32_t acc, const int16_t* pg
     const int T = kMainTop;
     if (loop) cv.fill(jr(x0 + s0 * w), T + 20, jr((s1 - s0) * w), H - 40, acc, 0x22);
     const uint32_t n = smp.length;
-    static int16_t lo16[kWidth], hi16[kWidth];
-    static uint8_t pick[kWidth];
+    int16_t *const lo16 = gColumns.a, *const hi16 = gColumns.b;
+    uint8_t* const pick = gColumns.pick;
     for (int x = 0; x < w; ++x) {
         const uint32_t a = (uint32_t)((double)x / w * n), b0 = (uint32_t)((double)(x + 1) / w * n), b = b0 > a + 1 ? b0 : a + 1;
         const uint32_t stride = (b - a) / 12 > 1 ? (b - a) / 12 : 1;
@@ -130,7 +131,7 @@ static void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, cons
     const FilterShape s(v[col::FILTER], v[col::RESO]);
     const float level = (float)v[col::LEVEL] * 0.1f, reach = kEnvOct * (float)v[col::ENV] * 0.001f, drift = (float)v[col::DRIFT] * 0.001f;
     const int stepY = 1 + v[col::BITS] * 30 / 1000, stepX = 1 + v[col::RATE] * 47 / 1000;
-    int16_t ys[kWidth + 1];
+    int16_t* const ys = gColumns.a;
     auto yOf = [&](float db) { const int y = kFlat - jr(db * kPerDb); return y < kHigh ? kHigh : y > kLow ? kLow : y; };
     auto shape = [&](float oct, float db) {
         for (int x = 0; x < kCurveW; ++x) {
@@ -236,7 +237,7 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     for (int i = 1; i < 6; ++i) cv.fill(0, T + H * i / 6, W, 1, 0x241e19);   // count-ok: the curve view's six grid bands
     const int mid = H / 2 + 10;
     const double amp = 120;
-    int16_t ys[kWidth + 1];
+    int16_t* const ys = gColumns.a;
     auto path = [&](auto fn, int thickness = 3) {
         for (int x = 0; x <= W; ++x) ys[x] = (int16_t)(T + jr(fn((double)x / W)));
         cv.curve(0, ys, kWidth + 1, thickness, acc);

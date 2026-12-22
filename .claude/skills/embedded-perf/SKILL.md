@@ -58,6 +58,8 @@ decision-relevant subset:
   a LEDGER line, 512 B under fails: a renamed function leaves the voice in flash with every count
   unchanged), plus the
   share of profile samples running from flash on the board.
+- **One 16 KB stack for the main loop and the audio interrupt, and nothing stops it at its end** (below it is unused DTCM, today)**.** `tools/stack_check.py` adds up the deepest chains and fails
+  under 2 KB to spare. A column array for a picture is `gfx/WaveScratch.h`'s, not a local; a new table of function pointers goes in the tool's `CALLS`.
 - **After start-up nothing allocates; the heap is sealed** (`memory/SdramHeap.h`). Take what is needed once, before `sdramHeapSeal()` in `main()`;
   ctest `first_time` fails on a `new` during a press, and NEMDIAG counts them (`late_allocs`).
 - Board truth (measured vs estimated numbers): `board/board-budgets.md` in the project files;
