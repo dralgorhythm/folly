@@ -122,8 +122,10 @@ class Card {
     bool beginKeep(const app::Project& pj, const app::WorkPlace& at, const app::SampleLib& lib);
     Keep keepSome();
     Work loadWork(app::Project& pj, app::Project& scratch, const app::SampleLib& lib, app::WorkPlace& at, int& missing);
-    // Reads the whole card once, as the first write needs (seconds on a big card), and writes nothing: at start-up, so that no write stalls later.
-    void checkCard();
+    // The whole-card check the first write needs, about `reads` reads of the card at a time and writing nothing: a call a main-loop pass after every start of
+    // the card, so that no write stalls for it (seconds on a big card). A write that comes sooner does the rest at once. True: it is not done yet.
+    bool checkSome(uint32_t reads = 2);
+    static constexpr uint32_t kAllOfIt = 0xFFFFFFFFu;
     // A file too long for memory, written as it is made (audio/SongExport.h): a new file, never one that is there. A WAV's header is put right at the end, by exportRewrite.
     // Closing reads all of it back. False: the file is taken away if the card still takes writes. Otherwise part of it stays, for a computer to delete.
     bool exportOpen(const char* folder, const char* name);
@@ -171,7 +173,7 @@ class Card {
     static constexpr int kWorkSlot = app::kCardSlots;   // the kept work, after the slots
     bool writeSlot(int slot, const app::Project& pj, const app::SampleLib& lib, const app::WorkPlace* at);
     bool readSlot(int slot, app::Project& pj, app::Project& scratch, const app::SampleLib& lib, int& missing, app::WorkPlace* at);
-    bool looked_ = false;   // checkCard has run, and nothing was written since
+    bool looked_ = false, checking_ = false;   // the check has run, and nothing was written since; it has begun
     // the sample cache: one SDRAM block filled from the start, emptied as a whole (sized from what SDRAM has left)
     int16_t* cache_ = nullptr;
     size_t cacheFrames_ = 0, cacheUsed_ = 0;

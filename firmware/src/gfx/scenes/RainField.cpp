@@ -47,7 +47,7 @@ void cloud(Canvas& cv, int x, int y, float half, float puff, uint32_t c) {
 void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const int16_t* v = in.v;
     const Envelope env{v[g::ATTACK], v[g::DECAY], v[g::SUSTAIN], v[g::RELEASE]};
-    const bool on = in.playing && in.ageMs < 60000u;
+    const bool on = in.sounding && in.ageMs < 60000u;
     const float age = on ? (float)in.ageMs : 0.0f, loud = on ? env.at(age) : 0.0f;
     const uint32_t hot = mix(lane, kLit, 190);
     // the hills

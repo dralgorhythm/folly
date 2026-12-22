@@ -5,7 +5,7 @@
 // line, whatever its file is built for.
 //
 // The seam between hot and cold code is the file: firmware/CMakeLists.txt builds the UI, graphics, board and MIDI directories at -Os
-// (DBOY_COLD_OS, ~88 KB of flash) and everything the interrupt runs at -O2, including app/'s interrupt files, which it names
+// (~88 KB of flash) and everything the interrupt runs at -O2, including app/'s interrupt files, which it names
 // (DBOY_ISR_APP: the sequencer, the harmony, the world slots). Inside an -O2 file, DBOY_COLD marks what only runs on an edit, a landing,
 // PLAY, STOP or a tempo change, so the speed is paid for where the interrupt spends its time and nowhere else.
 //

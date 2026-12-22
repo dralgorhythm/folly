@@ -228,14 +228,14 @@ void readFirstBeat() {
     r.turn("ROW", -1);
     r.at("2. Each is a Starter");
     for (int i = 0; i < kDeckCards && name(r) != "BARE BONES"; ++i) {   // (the one it calls the plainest)
-        if (i) { r.press("PROJECTS"); r.turn("ROW", 1); }
-        r.press("OK");
+        if (i) { r.press("STOP"); r.press("PROJECTS"); r.turn("ROW", 1); }
+        r.press("OK"); r.is(!r.tp.playing, "OK loads it and waits");
+        r.press("STOP"); r.press("PROJECTS"); r.turn("ROW", i ? -1 : 1); r.press("PLAY"); r.press("STOP"); r.press("PROJECTS"); r.turn("ROW", i ? 1 : -1);   // (another one, and back)
+        r.press("PLAY");
     }
     r.is(name(r) == "BARE BONES" && r.home(), "Bare Bones is one of the new songs, and Folly goes home with it");
-    r.at("3. Press {{key:PLAY}}");
-    r.press("PLAY");
     r.is(r.tp.playing && r.hits(1) && r.hits(2) && r.hits(3) && !r.hits(4), "a kick, a snare and a hat play");
-    r.at("4. Tap a lane key to pick a drum");
+    r.at("3. Tap a lane key to pick a drum");
     r.lane(1);
     r.press("STEP");
     const bool second = r.on(1, 2);
@@ -246,27 +246,27 @@ void readFirstBeat() {
     r.lane(1);
     r.lane(9); r.lane(1); r.is(r.on(1, 1) != first, "9 turns it back");
     r.lane(1);
-    r.at("5. Press {{key:HOME}}, pick another lane");
+    r.at("4. Press {{key:HOME}}, pick another lane");
     r.press("HOME");
     r.lane(2);
     r.press("SOURCE");
     const int hits = r.hits(2);
     const std::string shown = r.turn("HITS", 1);
     r.is(r.hits(2) == hits + 1 && atoi(shown.c_str()) == hits + 1, "the lane gets that many hits: " + std::to_string(r.hits(2)) + ", HITS " + shown);
-    r.at("6. Want another sound?");
+    r.at("5. Want another sound?");
     r.press("SOUNDS");
     const Sound sound = r.snd();
     r.turn("SCROLL", 2);
     r.wait(1000);
     r.is(!memcmp(&sound, &r.snd(), sizeof(sound)), "listening changes nothing");
     r.press("OK"); r.is(memcmp(&sound, &r.snd(), sizeof(sound)), "OK brings the new sound");
-    r.at("7. Now give a lane to a world");
+    r.at("6. Now give a lane to a world");
     r.press("HOME");
     r.lane(4);
     r.press("WORLD");
     r.turn("WORLD", 1);
     r.press("OK"); r.is(r.head().source == SRC_WORLD, "the lane is the world's to play");
-    r.at("8. Did the world play something good?");
+    r.at("7. Did the world play something good?");
     r.bars(3);
     r.press("PRINT"); r.is(r.head().source == SRC_STEPS && r.hits(4) > 0, "what it played is the lane's steps");
 }
@@ -335,6 +335,10 @@ void readHome() {
     r.press("STOP");
     r.at("copies a whole Ground");
     r.press("HOME"); r.press("FACE BACK"); r.press("FACE BACK");
+    r.with("SHIFT", "FACE ON");
+    r.is(r.tp.pat > 0 && !memcmp(r.pj->grounds[0].steps, r.ground().steps, sizeof r.ground().steps) && r.hits(1), "a copy in the next empty Ground, and there with it");
+    r.press("UNDO"); r.is(!r.hits(1), "(and UNDO)");
+    while (r.tp.pat) r.press("FACE BACK");
     r.with("SHIFT", "COPY"); r.press("FACE ON"); r.with("SHIFT", "PASTE");
     r.is(r.tp.pat == 1 && !memcmp(r.pj->grounds[0].steps, r.pj->grounds[1].steps, sizeof r.pj->grounds[0].steps) && r.hits(1), "a Ground copied");
     const Sound kick = r.pj->sounds[0];
@@ -866,6 +870,7 @@ void readSong() {
     r.hold("DECK"); r.lane(1); r.lane(2);
     r.is(has(toast(r), "SLOT 2 GROUND 2"), "each says its slot");
     r.lane(1); r.is(has(toast(r), "SLOT 3 GROUND 1"), "the third too"); r.letGo("DECK"); r.is(row() == "1 2 1 ", "one after another: " + row());
+    r.press("PLAY"); r.is(r.tp.songPlaying && r.tp.pat == 0, "and PLAY plays them from the first"); r.press("STOP");
 
     r.at("gives the picked part another factory kit");
     while (r.ui->rowCursor() > 1) r.press("LANE UP");
