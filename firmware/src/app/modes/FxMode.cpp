@@ -128,8 +128,9 @@ bool FxMode::describe(const Bind& bd, int i, Cell& c) const {
     const bool locked = p_.lockHas(lkey);
     const int v = locked ? Panel::fromLock(lkey, lockValue(p_.pattern(), p_.lockPos(), (uint8_t)lkey, 0)) : fxValues(pj.fx, view, fp)[idx];
     // the setup row names each slot's MODEL and CHARACTER by its slot; the desk names slot B's knobs by their effect's first letter
-    if (face_ == SLOTS && row_ == ROW_SETUP && view != FX_SLOTS && view != FX_PUNCH) c.label.add(i < 3 ? "A " : "B ");   // count-ok: slot A's three knobs
-    if (face_ == SLOTS && row_ == ROW_SETUP && view == FX_PUNCH) c.label.add("PUNCH ");
+    const bool setup = p_.ps.mode == Mode::Fx && face_ == SLOTS && row_ == ROW_SETUP;   // (MIX shows PUNCH and WIDTH too, whichever row was left open here)
+    if (setup && view != FX_SLOTS && view != FX_PUNCH) c.label.add(i < 3 ? "A " : "B ");   // count-ok: slot A's three knobs
+    if (setup && view == FX_PUNCH) c.label.add("PUNCH ");
     c.label.add(d.name);
     if (view == FX_PUNCH && idx == kPunchAmount && punchAmount(v) == 0) c.value.add("OFF");   // (the centre: 63 and 64 read 0, app/FxParams.h)
     else if (view == FX_PUNCH && idx == kPunchWidth && mixWidth(v) == 1.0f) c.value.add("100%");   // (likewise: exactly as it came in)

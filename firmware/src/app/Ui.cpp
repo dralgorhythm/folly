@@ -596,6 +596,7 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
 
 void Ui::setMode(Mode m, int page) {
     if (ps.mode == Mode::Record && m != Mode::Record) recordMode_.leave();
+    if (ps.mode != m) toasts_.turned();
     ps.enterMode(m, page);
     mixHeld_ = 0;
     dirty();
@@ -606,6 +607,7 @@ void Ui::goBack() {
     int bp = 0;
     const Mode bm = ps.backTarget(bp);
     if (ps.mode == Mode::Record && bm != Mode::Record) recordMode_.leave();
+    toasts_.turned();
     ps.goBack(bm, bp);
     if (ps.mode == Mode::Record) {   // back on the REC screen: its input was closed on the way out
         recSess_.open();

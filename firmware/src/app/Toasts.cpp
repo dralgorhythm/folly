@@ -11,5 +11,6 @@ void toastWrite(char* out, int cap, const ToastMsg& m) {
     out[n] = 0;
 }
 bool toastStaysUp(Toast t) { return toastStays(t); }
+bool toastOfPage(Toast t) { return t == Toast::Name || t == Toast::Desk; }
 
 }  // namespace app
