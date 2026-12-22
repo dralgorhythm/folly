@@ -2,6 +2,7 @@
 #include "app/ProjectFile.h"
 
 #include "app/Harmony.h"
+#include "app/StepNote.h"
 #include "app/Roles.h"
 
 
@@ -157,7 +158,9 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
 
 // what every cell gets, whoever filled it
 void Ui::finishCell(int i, Cell& c) const {
-    if (tracker() && !c.idleExempt && !stepPlays(pattern(), ps.sel, ps.cursor, false)) c.idle = true;   // an empty step's knobs: the first turn puts the last note on it
+    const bool steps = ps.mode == Mode::Step && stepMode_.sub() == 0;   // STEPS: every knob is the picked step's
+    if (steps && !playsOwnSteps(lane())) { c.dis = true; c.why = Toast::OwnStepsOnly; }
+    if ((steps || tracker()) && !c.idleExempt && !stepPlays(pattern(), ps.sel, ps.cursor, false)) c.idle = true;   // an empty step's knobs: the first turn puts the last note on it
     // the corner tag: INFO on a read-only cell, LOCK on a locked one, a cost badge, else the knob's name
     if (c.ro) { c.tag.clear(); c.tag.add("INFO"); c.costTag = false; }
     else if (c.lock) { c.tag.clear(); c.tag.add("LOCK"); c.costTag = false; }
@@ -430,9 +433,11 @@ void Ui::turn(int enc, int detents) {
         }
         ps.held.markEdited();
     }
-    if (tracker()) stepMode_.touch(b[enc]);
     // held TEMP keeps what the turn moved, to put it back on release (a setup move, tempo or a MODEL, is not TEMP's: it stays)
-    const Temp::Edit took = temp_.edit(pj_, tp_.pat < kGrounds ? tp_.pat : 0, [&] { apply(b[enc], detents * coarse); });
+    const Temp::Edit took = temp_.edit(pj_, tp_.pat < kGrounds ? tp_.pat : 0, [&] {
+        if (ps.mode == Mode::Step) stepMode_.touch(b[enc]);
+        apply(b[enc], detents * coarse);
+    });
     if (took == Temp::Full) say(Toast::TempFull);
     if (took == Temp::Taken && c.bar >= 0.0f && homeCount_ < cap::kTempEdits && !homeOf(b[enc]))
         homes_[homeCount_++] = {b[enc], ps.mode, (int8_t)face(), (int8_t)ps.sel, c.bar < 1.0f ? c.bar : 1.0f};

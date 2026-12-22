@@ -214,6 +214,8 @@
     X(NoSamplesOnCard, "NO SAMPLES ON CARD")                \
     X(NeedsArpMode, "NEEDS AN ARP MODE")                    \
     X(NeedsChord, "NEEDS A CHORD")                          \
+    X(ArpSplitsStep, "ARP SPLITS THE STEP")                 \
+    X(HitsFirst, "TURN HITS FIRST")                         \
     X(ArpPlaysChord, "ARP PLAYS THE CHORD")                 \
     X(NeedsMidiChannel, "NEEDS A MIDI CHANNEL")             \
     X(LineInOnly, "LINE IN ONLY")                           \
@@ -287,7 +289,7 @@
 
 namespace app {
 
-enum class Toast : uint8_t {
+enum class Toast : uint16_t {
 #define FOLLY_TOAST_ID(id, text) id,
     FOLLY_TOASTS(FOLLY_TOAST_ID) FOLLY_ERRORS(FOLLY_TOAST_ID)
 #undef FOLLY_TOAST_ID

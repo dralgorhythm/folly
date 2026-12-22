@@ -88,7 +88,7 @@ void SourceMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bind
         case SRC_EUCLID: setBind(b, 1, B::Hits); setBind(b, 2, EuRotate); setBind(b, 3, OnFill); setBind(b, 4, Stray); break;
         case SRC_WORLD: setBind(b, 1, Combine); setBind(b, 2, Channel); setBind(b, 3, Range); setBind(b, 4, Stray); setBind(b, 5, Reach); break;
         case SRC_FOLLOW: setBind(b, 1, Target); break;
-        default: setBind(b, 3, OnFill); setBind(b, 4, Stray); break;
+        default: setBind(b, 1, B::Hits); setBind(b, 2, EuRotate); setBind(b, 3, OnFill); setBind(b, 4, Stray); break;
     }
     setBind(b, 6, Pitch);
     setBind(b, 7, Base);
@@ -141,6 +141,8 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
             c.label.add("ROTATE");
             c.value.num(h.euR);
             c.bar = h.len > 1 ? h.euR / (float)(h.len - 1) : 0.0f;
+            c.dis = h.source != SRC_EUCLID;   // (there is no rhythm to turn round until HITS makes one)
+            if (c.dis) c.why = Toast::HitsFirst;
             return true;
         case Combine:
             c.label.add("COMBINE");
