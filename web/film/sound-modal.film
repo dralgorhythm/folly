@@ -1,0 +1,12 @@
+# What the start page plays when MODAL is tapped.
+title MODAL
+wait .5
+roll
+press LANE 6
+wait .15
+press LANE 6
+wait .15
+press LANE 6
+wait .15
+wait 1.3
+cut

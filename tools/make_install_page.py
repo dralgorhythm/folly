@@ -47,12 +47,10 @@ page = """<!doctype html>
 </head>
 <body class="site">
 <a class="skip" href="#top">Skip to the page</a>
-<canvas id="sky" aria-hidden="true"></canvas>
 <header id="bar" class="menubar"></header>
-<div class="copper"></div>
 <main id="top" class="wrap">
-  <section class="heading"><h1 class="chrome">Install Beta 2</h1></section>
-  <section class="box"><h2 class="box-head">Download</h2>
+  <section class="heading"><h1>Install Beta 2</h1></section>
+  <section class="box">
     <p>The firmware, every preset and wavetable, and these instructions. Your samples are already on your Drumboy's card and are not changed. Read the steps below first.</p>
     <p class="btns"><a class="btn go" id="download" href="%s" download>Download Folly Beta 2</a></p>
   </section>

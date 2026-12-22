@@ -33,9 +33,10 @@ constexpr int kRank0PerChannelPerBarMin = 1;
 // SHIFT 0 threads every warp on one shaft: all eight channels sound on the same picks.
 
 // Mischief (thread errors): never at 0; at 127, at most 1 in 8 warp-picks changed, an added hit is quiet and at
-// the thinnest rank, and Mischief 64 with CYCLE 2 makes the cycles differ.
+// rank 1 (so it is heard at GROUND; the thinnest rank, until W79, was heard only at PEAK), no crossing on a beat goes missing,
+// and Mischief 64 with CYCLE 2 makes the cycles differ.
 constexpr int kErrorShareDivMin = 8;
-constexpr int kGhostVelMax = 64;
+constexpr int kGhostVelMax = 64, kGhostRank = 1;
 
 // Demo deputy additions (docs/KERNEL_BOUNDS.md, reviewed 2026-12-21).
 // Every world: each reading moves >= 15% of full scale over one cycle or 8 bars in at least one preset.

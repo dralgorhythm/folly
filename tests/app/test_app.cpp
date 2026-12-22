@@ -592,6 +592,59 @@ static void testBarsMoveChanges() {
     ok(steps() == "0:3 0:99 0:117 1:40 m70 m90 " && pj.grounds[0].bars == 2, "UNDO takes the turn back, changes and knob moves with the bars: " + steps());
 }
 
+// W69: a Ground is as long as what is in it until BARS says otherwise
+static void testGroundFits() {
+    Rig r;
+    makeNewProject(*r.pj);
+    r.home();
+    Ground& g = r.pj->grounds[r.tp.pat];
+    const auto tick = [&] { for (int i = 0; i < 40; ++i) { r.sv.now += 20; r.ui->tick(); } };
+    const auto len = [&](int d) { for (int k = 0; k < 8; ++k) if (r.label(k) == "LENGTH") r.turn(k, d); tick(); };
+    tick();
+    ok(g.bars == 1, "an empty Ground is a bar");
+    len(48);
+    ok(g.lanes[0].len == 64 && g.bars == 1, "a long lane with nothing on it changes nothing");
+    stepAt(g, 0, 2).flags |= kStepOn;
+    stepAt(g, 0, 50).flags |= kStepOn;
+    tick();
+    ok(g.bars == 4, "a hit in its fourth bar: four bars, " + std::to_string(g.bars));
+    r.key(Key::Play); for (int i = 0; i < 40000 && r.tp.pstep < 56; ++i) r.run(1);
+    ok(r.tp.pstep >= 56, "and the Ground plays all four: step " + std::to_string(r.tp.pstep));
+    r.key(Key::Stop);
+    const int undos = r.ui->undoing().undos();
+    len(-32);
+    ok(g.bars == 2 && r.ui->undoing().undos() == undos + 1, "shorter again with its lane, in the same gesture: " + std::to_string(g.bars));
+    r.undoes(); tick();
+    ok(g.bars == 4 && g.lanes[0].len == 64, "UNDO brings both back");
+    g.prog.length = 3; g.prog.rate = 2; tick();
+    ok(g.bars == 6, "three chords of two bars: six");
+    // in the song it grows and never shrinks by itself
+    r.key(Key::Glob); r.key(Key::Right); r.key(Key::Ok);
+    ok(r.pj->rowLen == 1, "(a slot)");
+    g.prog.length = 1; tick();
+    ok(g.bars == 6, "in the song it does not get shorter by itself");
+    g.prog.length = 4; tick();
+    ok(g.bars == 8, "but longer");
+    // the player's own
+    r.turn(5, -6); tick();
+    ok(g.bars == 2 && r.val(5) == "2", "BARS turned: it stays there");
+    g.prog.length = 5; tick();
+    ok(g.bars == 2, "whatever is in it");
+    r.turn(5, 8); g.prog.length = 6; tick();
+    ok(g.bars == 12, "and turned to what it needs, it follows again: " + std::to_string(g.bars));
+    r.tp.temp.held = 1; g.prog.length = 7; tick();
+    ok(g.bars == 12, "TEMP held: the lengths stay");
+    {
+        std::unique_ptr<Project> saved(new Project);
+        copyClean(*r.pj, r.tp, r.sv, *saved);
+        ok(saved->grounds[r.tp.pat].bars == 14, "but a save has the length it gets: " + std::to_string(saved->grounds[r.tp.pat].bars));
+    }
+    r.tp.temp.held = 0; tick();
+    ok(g.bars == 14, "once TEMP is up");
+    r.turn(5, -10); tick();
+    ok(g.fitted == 0, "(its own again)");
+}
+
 static void testGroundPace() {
     Rig r;
     makeNewProject(*r.pj);
@@ -8059,8 +8112,39 @@ static void testSecondEvening() {
     }
 }
 
+// A newcomer's second evening (W74): COPY and PASTE on PROJECTS are the song's on the row, and never a lane's
+static void testTapeCopy() {
+    Rig r;
+    const auto name = [&](int slot) { SlotInfo si; return r.sv.slotInfo(slot, si) ? std::string(si.name) : std::string(); };
+    const auto row = [&](int to) { r.turn(4, to - r.ui->slot()); };
+    r.key(Key::File);
+    row(kNewRow); r.key(Key::Ok);
+    r.key(Key::File); row(0); r.shiftKey(Key::Ok);
+    ok(name(0) == "PORCH LIGHT", "a song in slot 1: " + name(0));
+    r.key(Key::Paste); ok(has(r.toast(), "NO SONG COPIED"), "nothing held: " + r.toast());
+    r.pj->bpm = 140;   // changed since the save
+    const Ground before = r.pj->grounds[0];
+    r.key(Key::Copy); ok(has(r.toast(), "PORCH LIGHT COPIED"), "COPY holds the song on the row: " + r.toast());
+    row(3); r.key(Key::Paste);
+    ok(has(r.toast(), "SAVED TO SLOT 4") && name(3) == "PORCH LIGHT 2" && r.ui->slot() == 3, "PASTE makes a second one there: " + r.toast() + " " + name(3));
+    Project* const read = new Project;
+    int missing = 0;
+    ok(r.sv.loadSlot(3, *read, missing) && read->bpm == 100, "it is the one on the card, without what changed since");
+    ok(!memcmp(&before, &r.pj->grounds[0], sizeof(Ground)) && r.pj->bpm == 140 && r.ui->rowLoaded(0), "the song in memory is as it was, and still slot 1's");
+    row(0); r.key(Key::Paste);
+    ok(name(0) == "PORCH LIGHT" && name(1) == "PORCH LIGHT 3" && r.ui->slot() == 1, "onto a song: beside it, in the first empty slot: " + name(1));
+    row(5); r.key(Key::Copy); ok(has(r.toast(), "SLOT 6 IS EMPTY"), "an empty row: " + r.toast());
+    row(kNewRow); r.key(Key::Copy); ok(has(r.toast(), "TURN ROW TO A SAVED SONG"), "a Starter is no saved song: " + r.toast());
+    r.sv.saveFails = true; row(6); r.key(Key::Paste); ok(name(6).empty() && !has(r.toast(), "SAVED TO"), "a write that fails says so: " + r.toast()); r.sv.saveFails = false;
+    r.shiftKey(Key::Copy); ok(has(r.toast(), "GROUND 1 COPIED"), "with SHIFT it is the Ground, as anywhere: " + r.toast());
+    for (int i = 0; i < kCardSlots; ++i) r.key(Key::Paste);
+    ok(has(r.toast(), "NO EMPTY SLOT"), "a full card: " + r.toast());
+    delete read;
+}
+
 int main() {
     testSecondEvening();
+    testTapeCopy();
     testGritTurnsOneWay();
     testCardHomes();
     testListenMarks();
@@ -8081,6 +8165,7 @@ int main() {
     testRowPlays();
     testRowFace();
     testTableFace();
+    testGroundFits();
     testGroundPace();
     testTempNewSound();
     testBarsMoveChanges();

@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Films the site's lessons and demos: every script in web/film, played on the instrument by tests/build/film_lessons (web/film/film.cpp says what a script can order).
-For each it writes web/www/film/NAME.mp4 (screen and sound) and NAME.json (its steps, and every key, knob and light, for the page to draw the panel
-around the picture). They are not in git: the release makes them, so they always show the instrument it ships.
+For each it writes web/www/film/NAME.mp4 (screen and sound), NAME.jpg (one picture of it, shown until it plays) and NAME.json (its steps, and every key,
+knob and light). A script called sound-NAME makes only NAME's sound, sound-NAME.mp3. They are not in git: the release makes them, so they always show the
+instrument it ships. The start page (web/tools/make_start_page.mjs) uses those it finds.
 
     python3 web/tools/film.py [NAME ...]     film them all, or these (needs ffmpeg)
     python3 web/tools/film.py --check        play every script and film nothing: does each still work? (ctest: films)
     --tool PATH                              the filming tool, if it is not tests/build/film_lessons"""
-import concurrent.futures, os, subprocess, sys, tempfile
+import concurrent.futures, json, os, subprocess, sys, tempfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 DATA, SCRIPTS, OUT = f"{ROOT}/web/www/data", f"{ROOT}/web/film", f"{ROOT}/web/www/film"
+STILL = 0.6   # how far in the picture is taken: every lesson and world is in full swing by then
 
 
 def check(tool, name):
@@ -28,7 +30,25 @@ def film(tool, name):
             return (said + see.stderr).strip()
         both = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", picture, "-i", f"{tmp}/sound.wav", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
                                "-movflags", "+faststart", "-shortest", f"{OUT}/{name}.mp4"], capture_output=True, text=True)
-        return both.stderr.strip()
+        still = subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{shown(f'{OUT}/{name}.json') * STILL:.2f}", "-i", f"{OUT}/{name}.mp4", "-frames:v", "1", "-q:v", "4", f"{OUT}/{name}.jpg"],
+                               capture_output=True, text=True)
+        return (both.stderr + still.stderr).strip()
+
+
+def shown(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)["seconds"]
+
+
+def record(tool, name):
+    """The sound alone: levelled, because one engine's kick and another's pad are tapped one after the other."""
+    with tempfile.TemporaryDirectory() as tmp:
+        play = subprocess.run([tool, DATA, f"{SCRIPTS}/{name}.film", f"{tmp}/sound.wav", f"{tmp}/steps.json"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        if play.returncode:
+            return play.stderr.strip()
+        end = shown(f"{tmp}/steps.json") - 0.3
+        return subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"{tmp}/sound.wav", "-af", f"loudnorm=I=-18:TP=-2,afade=t=out:st={end:.2f}:d=0.3", "-ar", "44100", "-b:a", "128k", f"{OUT}/{name}.mp3"],
+                              capture_output=True, text=True).stderr.strip()
 
 
 def main(args):
@@ -44,7 +64,7 @@ def main(args):
     subprocess.run([sys.executable, f"{ROOT}/web/tools/make_data.py"], check=True, stdout=subprocess.DEVNULL)   # the sounds, as the page has them
     os.makedirs(OUT, exist_ok=True)
     with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
-        wrong = {n: w for n, w in zip(names, pool.map(lambda n: (check if checking else film)(tool, n), names)) if w}
+        wrong = {n: w for n, w in zip(names, pool.map(lambda n: (check if checking else record if n.startswith("sound-") else film)(tool, n), names)) if w}
     for n, w in wrong.items():
         print(f"FAILED: web/film/{n}.film: {w}")
     print(f"films: {len(names) - len(wrong)} of {len(names)} {'still work' if checking else 'made in web/www/film'}")

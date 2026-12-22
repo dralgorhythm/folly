@@ -479,7 +479,7 @@ app::Transport firstTp;
 audio::Instrument* first = nullptr;
 app::SampleLib stressLib;
 app::Project stressPj __attribute__((section(".sdram")));
-int16_t stressStore[app::kFactoryFrames];   // (in the internal RAM: the heap has what .sdram leaves of the emulated board's 4 MB)
+int16_t stressStore[app::kFactoryFrames];   // (in the internal RAM: the heap has what .sdram leaves of the emulated board's 16 MB)
 void stressScene() {   // the stress project and the factory samples, built once (the sampler rows below read them too)
     static bool built = false;
     if (!built) { app::buildFactorySamples(stressLib, stressStore, app::kFactoryFrames); app::makeStressProject(stressPj); built = true; }
