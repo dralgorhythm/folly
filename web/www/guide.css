@@ -1,0 +1,135 @@
+/* The start page, on top of site.css. Phones first: one column, and a line of section names under the thumb. */
+.guide{padding-bottom:58px}
+.guide *{margin:0}
+.guide .in{margin:0 auto}
+.guide .foot p+p{margin-top:10px}
+html:has(.guide){scroll-padding-top:0}
+.guide svg{display:block;overflow:visible}
+.guide svg text{fill:currentColor;font-family:var(--hand)}
+.guide svg .k{text-decoration:underline;text-underline-offset:3px;letter-spacing:.02em}
+.guide svg .gl{fill:none;stroke:currentColor;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.guide button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left;border-radius:0}
+.guide section{padding:52px 0 0}
+.guide h1{font-size:76px;line-height:1.05;letter-spacing:-.01em;margin-bottom:22px}
+.guide h2{margin-bottom:8px}
+.guide a.btn{margin:14px 6px 0 0}
+.big{font-size:21px;line-height:1.42;max-width:29em}
+.txt{max-width:35em}
+.txt+.txt{margin-top:10px}
+.btn+.txt{margin-top:18px}
+h3.sub{margin:34px 0 0}
+.top{padding:8px 0 0}
+.hero{width:100%;margin:14px 0 6px}
+.how{width:100%;max-width:520px;margin:16px auto 0}
+.names{display:flex;flex-wrap:wrap;gap:2px 18px;margin:12px 0 24px;font:400 20px/2.1 var(--hand)}
+.names a{color:inherit;text-underline-offset:4px;text-decoration-thickness:1.5px}
+
+/* a World: a sketch of how it works on its own paper, and the real screen */
+.leaf{background:var(--g);color:var(--t)}
+.leaf.open{--g:#dfeae3;--t:var(--ink)}
+.leaf .in{padding-top:26px;padding-bottom:28px}
+.leaf h3{font-size:46px;line-height:1.05}
+.leaf a{color:inherit}
+.idea{font:400 18px/1.25 var(--hand);margin-top:4px;opacity:.85}
+.sk{width:100%;margin:14px 0 12px}
+.blank{margin-top:14px} .blank svg{max-width:480px}
+.pic{position:relative;display:block;width:100%;aspect-ratio:16/9;background:#000;border-radius:5px;overflow:hidden}
+.guide button.pic{border-radius:5px;background:#000}
+.pic video,.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.guide .pic .btn{position:absolute;left:12px;bottom:12px;min-height:46px;padding:2px 18px 0 14px;margin:0;border:0;background:var(--paper);color:var(--ink);font-size:20px}
+.pic .btn svg{width:15px;height:15px;fill:currentColor}
+.pic[aria-pressed=true] .btn{display:none}
+.tell .pic{margin-top:16px}
+.note{font-size:17px;margin-top:12px}
+.chip{display:inline-grid;place-items:center;width:1.5em;height:1.5em;border:1.6px solid currentColor;border-radius:9px 5px 8px 6px/6px 9px 5px 8px;vertical-align:middle;margin:-.2em .05em 0;line-height:1}
+.chip svg{width:1.05em;height:1.05em}
+.chip b{font:400 .85em/1 var(--hand)}
+
+/* engines, echoes, rooms, cards, Starters */
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 14px;margin:16px 0 0}
+.tile{display:block;text-align:center;line-height:1.22}
+.tile svg{width:100%;max-width:112px;margin:0 auto 6px}
+.tile b,.card b,.cap b{font-family:var(--hand);font-weight:400;display:block}
+.tile b{font-size:19px}
+.tile span{font-size:16px;display:block}
+.guide button.tile{padding:4px 0 6px;border:2px solid transparent;border-radius:var(--edge);text-align:center}
+button.tile b{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px}
+.guide button.tile.on{border-color:var(--red);color:var(--red)}
+.next{opacity:.8}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 20px;margin-top:18px}
+.cd{width:100%;max-width:150px;margin-bottom:9px}
+.card b{font-size:22px;line-height:1.1}
+.card>span{font-size:17px;line-height:1.35;display:block;margin-top:3px}
+.packs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 22px;margin-top:18px}
+.pack h4{font-size:23px;line-height:1.1;border-bottom:2px solid;border-radius:0 0 90px 4px/0 0 5px 3px;padding-bottom:4px;margin-bottom:5px}
+.pack p{display:flex;justify-content:space-between;gap:8px;line-height:1.7;font-size:17px;white-space:nowrap}
+.pack i{font-style:normal;color:var(--soft)}
+.pack.open h4{border-bottom-style:dashed;color:var(--soft)}
+.pack.open p{border-bottom:1.5px dashed #1d2a3a55;line-height:1.55}
+
+/* lists: a name in the hand, and what it is */
+.grow{background:var(--sun);margin-top:56px;padding:44px 0 48px}
+.rows{margin-top:22px;border-top:2px solid}
+.rows div{padding:11px 0;border-bottom:1.5px solid var(--line);display:grid;grid-template-columns:7.2em 1fr;gap:2px 12px}
+.rows b{font:400 22px/1.2 var(--hand)}
+.rows b i{font:400 18px/1.3 var(--read);display:block;opacity:.8}
+.nums{margin-top:12px;max-width:36em}
+.nums p{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1.5px solid var(--line)}
+.nums b{font:600 18px/1.5 var(--read);text-align:right;white-space:nowrap}
+
+/* the keys, as they sit */
+.side{margin-top:22px}
+.side h3.sub{margin:0}
+.side+.side{margin-top:26px}
+.sides+.txt{margin-top:22px}
+.caps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px 12px;margin-top:12px}
+.cap{text-align:center;line-height:1.2}
+.cap svg{width:58px;margin:0 auto 3px}
+.cap .w{fill:var(--c);opacity:.4}
+.cap b{font-size:19px}
+.cap span{font-size:15.5px;display:block}
+.side:last-child .cap:last-child{grid-column:3}   /* the nine dots are in the corner */
+
+/* lessons and installing */
+.less{display:grid;gap:22px 36px;margin-top:18px}
+.les{display:grid;grid-template-columns:44% 1fr;gap:0 14px;align-items:start}
+.les h3{font-size:23px}
+.les p{line-height:1.32;font-size:17px;margin-top:4px}
+.guide .les .btn{min-height:40px;font-size:18px;padding:2px 13px 0 11px;left:7px;bottom:7px}
+.les ol{display:none;grid-column:1/-1;padding-left:1.2em;margin-top:9px}
+.les li{padding:3px 0}
+.guide .les .btn{font-family:var(--read);font-weight:600}
+.les li::marker{font-weight:600}
+.les .pic[aria-pressed=true]~ol li:not(.now){opacity:.7}
+.les.open{grid-template-columns:minmax(0,1fr)}
+.les.open ol{display:block}
+.les.open .pic+div{margin-top:9px}
+.inst{display:grid;gap:26px 34px;margin-top:16px}
+.inst .md{width:calc(100% - 8px);max-width:240px;margin:0 0 8px 8px}
+.inst b{font:400 23px/1.15 var(--hand);display:block;margin-bottom:3px}
+
+.jump{position:fixed;inset:auto 0 0;background:var(--ink);color:var(--paper);z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+.jump div{display:flex;max-width:620px;margin:0 auto}
+.jump a{flex:1;min-height:52px;display:grid;place-items:center;color:inherit;text-decoration:none;font:400 19px/1 var(--hand)}
+.jump a:hover{color:inherit;text-decoration:underline}
+
+@media (max-width:640px){ .guide .menubar{font-size:18px} }
+@media (max-width:375px){ .packs{column-gap:14px} .pack p{font-size:16px;gap:4px} }
+@media (max-width:350px){ .cap span,.tile span{font-size:14.5px} }
+@media (min-width:700px){
+  .tiles{grid-template-columns:repeat(5,minmax(0,1fr))} .tiles.six{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .cards{grid-template-columns:repeat(5,minmax(0,1fr))} .packs{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .sides{display:grid;grid-template-columns:1fr 1fr;gap:0 60px} .side+.side{margin-top:22px}
+  .less{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .inst{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (min-width:920px){
+  .guide h1{font-size:112px} .guide h2{font-size:50px} h3.sub{font-size:33px} .big{font-size:23px}
+  .guide a.btn{font-size:21px;padding:2px 22px 0;margin-right:12px}
+  .nums{display:grid;grid-template-columns:1fr 1fr;gap:0 60px;max-width:none}
+  .top .in{display:grid;grid-template-columns:1fr 1.25fr;gap:0 56px;align-items:center;min-height:calc(100dvh - 130px)}
+  .hero{max-width:620px}
+  .two{display:grid;grid-template-columns:1fr 1.15fr;gap:60px;align-items:center}
+  .leaf .in{display:grid;grid-template-columns:1.12fr 1fr;gap:56px;align-items:center;padding-top:52px;padding-bottom:56px}
+  .leaf:nth-child(odd) .draw{order:2}
+  .leaf h3{font-size:62px} .idea{font-size:21px} .sk{margin-bottom:0} .leaf .tell{font-size:20px;line-height:30px}
+}

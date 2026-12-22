@@ -1,60 +1,55 @@
-/* The Folly manual, on top of site.css: the same palette and the same pixel face for headings and labels, and a clear face for reading. On screen it is one long page. In print it is A4 on
-   dark pages, with the page number and the chapter's name in the margins: each part is a named @page (written into the page by web/tools/make_manual_page.py), because Chrome has no running strings.
-   Jersey 10 stays on the type scale of site.css (--t1, --t2, --t3 and their whole multiples). In print one of its pixels is 3/56 of an em, so 14pt, 28pt and 42pt keep the same grid. */
-:root{--read:"Helvetica Neue",Helvetica,Arial,"Segoe UI",Roboto,"Noto Sans",sans-serif;--mono:Menlo,ui-monospace,Consolas,"DejaVu Sans Mono",monospace}
-.doc{background:var(--k);font:400 17px/27px var(--read);-webkit-font-smoothing:antialiased;padding-bottom:48px}
+/* The Folly manual and the credits, on top of site.css: the same paper, the hand for headings and labels, Rosario for reading. On screen it is one long page. In print it is A4,
+   with the page number and the chapter's name in the margins: each part is a named @page (written into the page by web/tools/make_manual_page.py), because Chrome has no running strings. */
+.doc{font:400 18px/28px var(--read);padding-bottom:48px}
 .doc p,.doc li{max-width:760px}
-.doc h1,.doc h2,.doc h3,.doc h4,.cover,.part,.ch-no,.lab{font-family:var(--face);-webkit-font-smoothing:none}
+.doc h1,.doc h2,.doc h3,.doc h4,.cover,.part,.lab{font-family:var(--hand)}
 .doc svg{display:block;width:100%;height:auto}
-.doc svg text{font-family:var(--face)}
-.doc svg text.m{font-family:var(--mono)}
+.doc svg text{font-family:var(--hand)}
+.doc svg text.m{font-family:var(--read)}
 .doc figure{margin:16px 0 24px}
-.doc img{display:block;width:100%;height:auto;background:var(--k)}
-.doc a{color:var(--cyan)}
-.doc h3{font-size:var(--t2);line-height:40px;color:var(--orange);margin:32px 0 8px}
-.doc h4{font-size:var(--t1);line-height:28px;color:var(--cyan);margin:20px 0 4px;text-transform:uppercase}
+.doc img{display:block;width:100%;height:auto;background:none}
+.doc a{color:var(--blue)}
+.doc h3{font-size:29px;line-height:36px;margin:32px 0 8px}
+.doc h4{font-size:21px;line-height:28px;color:var(--blue);margin:20px 0 4px}
 .doc ul,.doc ol{margin:0 0 12px;padding-left:24px}
 .doc li{margin:0 0 6px}
-.doc li::marker{color:var(--orange)}
-.doc code{font:600 .92em/1 var(--mono);color:var(--ice)}
-.doc strong{color:var(--white);font-weight:700}
-.lead{font-size:20px;line-height:30px;color:var(--ice);max-width:760px}
+.doc li::marker{color:var(--red)}
+.doc code{font:600 .92em/1 var(--read);color:var(--soft)}
+.doc strong{color:var(--ink);font-weight:600}
+.lead{font-size:20px;line-height:30px;color:var(--soft);max-width:760px}
 
 /* keys and knobs in the text: what is printed on the key, then its name */
-kbd.k,kbd.kn{font:700 .8em/1.5 var(--mono);display:inline-block;white-space:nowrap;vertical-align:.04em;padding:0 .4em;margin:0 .05em;color:var(--white);background:var(--k);box-shadow:inset 0 0 0 1px var(--steel)}
-kbd.k i{font-style:normal;color:var(--orange);margin-right:.35em}
+kbd.k,kbd.kn{font:600 .84em/1.5 var(--read);display:inline-block;white-space:nowrap;vertical-align:.04em;padding:0 .45em;margin:0 .05em;color:var(--ink);background:#fff;border:1.5px solid var(--ink);border-radius:9px 5px 8px 6px/6px 9px 5px 8px}
+kbd.k i{font-style:normal;color:var(--red);margin-right:.35em}
 kbd.k i.g{display:inline-block;width:1.05em;height:1.05em;vertical-align:-.17em;margin-right:.3em}
 kbd.k i.g svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
-kbd.kn{color:var(--k);background:var(--cyan);box-shadow:none}
-kbd.lk{color:var(--k);background:var(--ice);box-shadow:none}
-b.scr{font:700 .84em/1.3 var(--mono);color:var(--white);letter-spacing:.02em}
+kbd.kn{background:#cfe0e8;border-color:var(--blue);border-radius:1em}
+kbd.lk{background:var(--tint)}
+b.scr{font:600 .92em/1.3 var(--read);letter-spacing:.02em}
 
 /* the cover and the pages between the parts */
-.cover{position:relative;background:#000 url(manual/cover.png) center/cover no-repeat;min-height:min(100vh,1200px);display:flex;flex-direction:column;justify-content:space-between;padding:24px 32px;margin:0 -16px;text-align:center}
-.cover h1{font-size:calc(var(--t3)*2);line-height:112px;margin:0}
-.cover .sub{font-size:var(--t2);line-height:40px;color:var(--white);margin:0;background:#000;display:inline-block;padding:0 12px}
-.cover .ver{display:inline-block;font-size:var(--t2);line-height:44px;color:var(--k);background:var(--orange);padding:0 16px}
-.part{text-align:center;padding:48px 16px;margin:32px 0;background:var(--navy)}
-.part h1,.part h2{font-size:calc(var(--t3)*2);line-height:112px;color:var(--orange);margin:0}
-.part p{font:var(--t2)/40px var(--face);margin:8px auto;color:var(--white);max-width:none}
+.cover{padding:18px 0 8px}
+.cover .name{font-size:27px;line-height:1.2;margin:0}
+.cover h1{font-size:84px;line-height:1.05}
+.cover .sub{font-size:21px;line-height:30px;margin:6px 0 20px}
+.cover img{max-width:760px;border-radius:5px}
+.part{margin:56px 0 24px;border-bottom:2.5px solid var(--ink);border-radius:0 0 90px 4px/0 0 6px 3px}
+.part h1,.part h2{font-size:54px;line-height:1.3;color:var(--red)}
 .pdf-get{margin:24px 0}
 
-/* a chapter's head: the number, the name, and copper */
+/* a chapter's head: the number, the name */
 .ch{margin:0 0 48px}
-.ch-head{display:flex;align-items:stretch;gap:12px;margin:40px 0 16px;background:var(--navy) url(manual/checker.png);image-rendering:pixelated}
-.ch-no{flex:none;min-width:84px;text-align:center;font-size:var(--t3);line-height:72px;color:var(--k);background:var(--orange)}
-.ch-head h1,.ch-head h2{flex:1;font-size:var(--t3);line-height:72px;padding:0 16px 0 16px;background:var(--deep);color:var(--white);margin:0}
-.ch-head h2.long{font-size:var(--t2)}
-.bars{height:18px;margin:0 0 16px;background:linear-gradient(180deg,#1a1058 0 11%,#6a1e9c 11% 22%,#c23a24 22% 33%,#ff8a30 33% 44%,#fffaf0 44% 56%,#ff8a30 56% 67%,#c23a24 67% 78%,#6a1e9c 78% 89%,#1a1058 89%)}
-.bar2{height:9px;margin:20px 0 12px;background:linear-gradient(180deg,#6a1e9c 0 34%,#ff8a30 34% 67%,#c23a24 67%)}
+.ch-head{display:flex;align-items:baseline;gap:14px;margin:44px 0 14px}
+.ch-no{flex:none;font-weight:600;font-size:27px;line-height:1.2;color:var(--red)}
+.ch-head h1,.ch-head h2{flex:1;font-size:42px;line-height:1.12}
 
 /* the contents */
 .toc{columns:2;column-gap:32px;margin:0 0 16px;padding:0;list-style:none}
 .toc li{margin:0;break-inside:avoid;max-width:none}
-.toc a{display:flex;gap:6px;color:var(--white);text-decoration:none;line-height:24px}
-.toc a i{flex:1;border-bottom:2px dotted var(--steel);margin-bottom:7px}
+.toc a{display:flex;gap:6px;color:var(--ink);text-decoration:none;line-height:24px}
+.toc a i{flex:1;border-bottom:2px dotted var(--soft);margin-bottom:7px}
 .toc a b{font-weight:400}
-.toc .n{color:var(--orange);font-family:var(--mono);min-width:2em}
+.toc .n{color:var(--red);font-family:var(--read);min-width:2em}
 .toc .pn{display:none}
 .toc h4{margin:0 0 4px}
 .pref{display:none}
@@ -62,72 +57,67 @@ b.scr{font:700 .84em/1.3 var(--mono);color:var(--white);letter-spacing:.02em}
 /* a real screen with what it says beside it */
 .shot{position:relative;max-width:760px}
 .side .shot{max-width:none}
-.shot figcaption,.fig figcaption{font:400 14px/20px var(--read);color:var(--ice);padding:4px 0 0}
-.shot .fr{box-shadow:0 -3px 0 var(--steel),0 3px 0 var(--steel),-3px 0 0 var(--steel),3px 0 0 var(--steel);margin:3px}
-.side{display:grid;grid-template-columns:minmax(0,62fr) minmax(0,38fr);gap:16px;align-items:start;background:var(--navy);padding:10px;margin:16px 0 24px;break-inside:avoid}
+.shot figcaption,.fig figcaption{font:400 16px/21px var(--hand);color:var(--soft);padding:6px 0 0}
+.shot .fr img{border-radius:4px}
+.side{display:grid;grid-template-columns:minmax(0,62fr) minmax(0,38fr);gap:18px;align-items:start;margin:18px 0 28px;break-inside:avoid}
 .side figure{margin:0}
-.side .say{font-size:15px;line-height:23px}
+.side .say{font-size:16px;line-height:23px}
 .side .say p{margin:0 0 8px}
 .side .say ul,.side .say ol{padding-left:18px;margin:0 0 8px}
 .side .say li{margin:0 0 4px}
-.fig{background:var(--k);padding:10px;margin:16px 0 24px;break-inside:avoid;box-shadow:0 -3px 0 var(--steel),0 3px 0 var(--steel),-3px 0 0 var(--steel),3px 0 0 var(--steel)}
-.tip,.warn{background:var(--navy);padding:8px 14px;margin:12px 0 16px;border-left:8px solid var(--cyan);break-inside:avoid}
-.warn{border-left-color:var(--orange)}
-.tip b.h,.warn b.h{display:block;font:var(--t1)/24px var(--face);text-transform:uppercase;color:var(--cyan);-webkit-font-smoothing:none}
-.warn b.h{color:var(--orange)}
+.fig{margin:16px 0 24px;break-inside:avoid}
+.tip,.warn{background:var(--tint);max-width:792px;padding:12px 16px;margin:14px 0 18px;border-radius:4px;break-inside:avoid}
+.warn{background:var(--sun)}
+.tip b.h,.warn b.h{display:block;font:400 21px/27px var(--hand)}
 .tip p,.warn p{margin:0 0 6px}
 .tip p:last-child,.warn p:last-child{margin:0}
-.steps{counter-reset:s;list-style:none;padding:0;margin:0 0 12px}
 .doc ol.go{counter-reset:s;list-style:none;padding:0}
 .doc ol.go>li{counter-increment:s;position:relative;padding-left:34px;margin:0 0 8px;break-inside:avoid}
-.doc ol.go>li::before{content:counter(s);position:absolute;left:0;top:2px;width:24px;height:24px;background:var(--orange);color:var(--k);font:400 var(--t1)/24px var(--face);text-align:center}
+.doc ol.go>li::before{content:counter(s) ".";position:absolute;left:0;top:0;font:600 18px/28px var(--read);color:var(--red)}   /* (numbers to follow are in the plain face: the pen's 4 reads as a 9) */
 
 /* tables */
-table.ref{width:100%;border-collapse:collapse;margin:12px 0 20px;font:400 14.5px/20px var(--read)}
-table.ref caption{caption-side:top;text-align:left;font:var(--t1)/26px var(--face);color:var(--cyan);text-transform:uppercase;-webkit-font-smoothing:none}
-table.ref th{font:700 12px/18px var(--mono);text-align:left;text-transform:uppercase;color:var(--k);background:var(--ice);padding:2px 6px;white-space:nowrap}
-table.ref td{padding:4px 6px;vertical-align:top;border-bottom:1px solid var(--navy);background:var(--deep)}
-table.ref tr:nth-child(even) td{background:#150c48}
-table.ref td.nm{font:700 12.5px/20px var(--mono);color:var(--orange);white-space:nowrap}
-table.ref td.rng{font:400 12px/20px var(--mono);color:var(--ice)}
-table.ref td.def{font:400 12px/20px var(--mono);color:var(--cyan);white-space:nowrap}
+table.ref{width:100%;border-collapse:collapse;margin:12px 0 20px;font:400 16px/22px var(--read)}
+table.ref caption{caption-side:top;text-align:left;font:400 20px/28px var(--hand);color:var(--blue)}
+table.ref th{font:400 18px/24px var(--hand);text-align:left;padding:2px 10px 4px 0;border-bottom:2px solid var(--ink);white-space:nowrap}
+table.ref td{padding:6px 10px 6px 0;vertical-align:top;border-bottom:1px solid var(--line)}
+table.ref td.nm{font-weight:600;white-space:nowrap}
+table.ref td.rng{color:var(--soft)}
+table.ref td.def{color:var(--blue);white-space:nowrap}
 table.ref tr{break-inside:avoid}
 table.ref thead{display:table-header-group}
-.dim{color:#8fb0dc}
+.dim{color:var(--soft)}
 
 /* the eight knobs of a page as they sit: four above the screen, four below */
 .knobs{margin:12px 0 20px;break-inside:avoid}
 .doc .knobs h4{margin:0 0 4px}
-.doc .knobs ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-.knobs ul+ul{margin-top:4px}
-.doc .knobs li{margin:0;padding:6px 10px 8px;background:var(--navy);border-top:4px solid var(--cyan);font-size:14px;line-height:19px}
-.doc .knobs .low li{border-top:0;border-bottom:4px solid var(--cyan)}
-.doc .knobs li.no,.doc .knobs .low li.no{background:none;border-color:var(--navy)}
-.knobs li b,.kl b{display:block;font:700 13px/20px var(--mono);color:var(--white)}
+.doc .knobs ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 14px}
+.knobs ul+ul{margin-top:14px}
+.doc .knobs li{margin:0;padding:6px 0 0;border-top:2px solid var(--ink);border-radius:0 90px 4px 0/0 6px 3px 0;font-size:16px;line-height:21px}
+.doc .knobs li.no{border-color:transparent}
+.doc .knobs li{padding-bottom:4px}
+.knobs li b,.kl b{display:block;font:600 16px/22px var(--read)}
 .doc .side .kl{list-style:none;padding:0}
 .doc .kl li{margin:0 0 6px}
-.kl b{color:var(--cyan)}
+.kl b{color:inherit}
 .doc .world h3{margin:0 0 4px}
 .scroll{overflow-x:auto;margin:12px 0 20px}
 .scroll table.ref{margin:0}
-.how{font:700 12px/20px var(--mono);color:var(--cyan)}
+.how{font-weight:600;color:var(--blue)}
 svg.defs{position:absolute;width:0;height:0}
 .doc svg.g{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
-kbd.k b{color:var(--ice)}
+kbd.k b{color:var(--soft)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.panel .pl{fill:#0b0b0d;stroke:var(--steel);stroke-width:3}
-.panel .bz{fill:#000;stroke:var(--steel);stroke-width:2}
-.panel .ky{fill:#17171b;stroke:#4a4a55;stroke-width:2}
+.panel .pl{fill:#fbfdfd;stroke:var(--ink);stroke-width:4}
+.panel .bz{fill:#000}
+.panel .ky{fill:#fff;stroke:var(--ink);stroke-width:3}
 .panel .ky.no{stroke-dasharray:6 6}
-.panel .ln{fill:#2a2440}
-.panel .en{fill:#111;stroke:var(--white);stroke-width:3}
-.panel .gl{fill:none;stroke:var(--white);stroke-width:7;color:var(--white);stroke-linecap:round;stroke-linejoin:round}
+.panel .ln{fill:#c5dfdd}
+.panel .en{fill:#fff;stroke:var(--ink);stroke-width:4}
+.panel .gl{fill:none;stroke:var(--ink);stroke-width:7;color:var(--ink);stroke-linecap:round;stroke-linejoin:round}
 .panel path.gl{stroke-width:4}
-.panel text{text-anchor:middle;fill:var(--white)}
-.panel .lt{font-size:42px}
-.panel .nm{font-size:22px;fill:var(--orange)}
-
-/* the small images in the lesson list */
+.panel text{text-anchor:middle;fill:var(--ink)}
+.panel .lt{font:600 40px var(--read)}
+.panel .nm{font:600 16px var(--read);letter-spacing:-.02em;fill:var(--red)}
 
 @media screen and (max-width:860px){
   .side{grid-template-columns:minmax(0,1fr)}
@@ -136,23 +126,22 @@ kbd.k b{color:var(--ice)}
   .doc .knobs li.no{display:none}
   .panel{overflow-x:auto}
   .panel svg{min-width:640px}
-  .cover{margin:0 -8px}
-  .cover h1,.part h1,.part h2{font-size:var(--t3);line-height:64px}
-  .ch-head h1,.ch-head h2,.ch-no{font-size:var(--t2);line-height:48px}
-  .ch-no{min-width:56px}
-  table.ref{font-size:13px;display:block;overflow-x:auto}
+  .cover h1{font-size:64px}
+  .part h1,.part h2{font-size:42px}
+  .ch-head h1,.ch-head h2{font-size:34px}
+  table.ref{display:block;overflow-x:auto}
 }
 
 /* ---- on paper */
 @media print{
-  html,body.site{background:#0e0838;color:var(--white);min-height:0}
-  #sky,.menubar,.copper,.skip,.pdf-get{display:none!important}
+  html,body.site{background:#fff;min-height:0}
+  .menubar,.skip,.pdf-get{display:none!important}
   .wrap{max-width:none;margin:0;padding:0}
   .doc{background:none;font:400 10pt/14.2pt var(--read);padding:0;orphans:2;widows:2}
   .doc p,.doc li{max-width:none}
   .doc p{margin:0 0 5pt}
   .doc figure{margin:6pt 0 9pt}
-  .doc h3{font-size:28pt;line-height:29pt;margin:11pt 0 4pt;break-after:avoid}
+  .doc h3{font-size:18pt;line-height:22pt;margin:11pt 0 4pt;break-after:avoid}
   .doc h4{font-size:14pt;line-height:16pt;margin:8pt 0 2pt;break-after:avoid}
   .doc li{margin:0 0 2.5pt}
   .doc ul,.doc ol{padding-left:14pt;margin:0 0 6pt}
@@ -162,62 +151,58 @@ kbd.k b{color:var(--ice)}
   b.scr{font-size:8.4pt}
   a{text-decoration:none}
 
-  .cover{height:297mm;width:210mm;min-height:0;margin:0;padding:12mm 14mm 16mm;break-after:page;page:cover;background-size:100% 100%}
-  .cover h1{font-size:112pt;line-height:112pt}
-  .cover .sub{font-size:28pt;line-height:32pt}
-  .cover .ver{font-size:28pt;line-height:34pt}
-  .part{margin:0 0 7mm;padding:0;break-before:page;break-after:avoid}
-  .part h1,.part h2{font-size:56pt;line-height:60pt}
-  .part p{font-size:28pt;line-height:32pt;margin:8pt 0}
-  .part .bars{display:none}
+  .cover{padding:26mm 0 0;break-after:page}
+  .cover .name{font-size:22pt;line-height:26pt}
+  .cover h1{font-size:88pt;line-height:92pt}
+  .cover .sub{font-size:15pt;line-height:20pt;margin:3mm 0 12mm}
+  .cover img{max-width:none;width:100%}
+  .part{margin:0 0 7mm;break-before:page;break-after:avoid}
+  .part h1,.part h2{font-size:40pt;line-height:52pt}
 
   .ch{margin:0 0 9mm}
-  .ch-head{margin:0 0 3mm;height:15mm;gap:2.5mm;break-after:avoid}
-  .ch-no{min-width:20mm;font-size:42pt;line-height:15mm}
-  .ch-head h2{font-size:42pt;line-height:15mm;padding:0 4mm}
-  .ch-head h2.long{font-size:28pt}
-  .bars{height:3mm;margin:0 0 4mm;break-after:avoid}
-  .bar2{height:2.4mm;margin:6pt 0 5pt}
+  .ch-head{margin:0 0 3mm;gap:3mm;break-after:avoid}
+  .ch-no{font-size:16pt}
+  .ch-head h1,.ch-head h2{font-size:27pt;line-height:30pt}
 
   .toc{column-count:2;column-gap:8mm}
   .toc a{line-height:12.8pt;font-size:9.6pt}
   .toc a i{margin-bottom:3pt;border-bottom-width:.6pt}
-  .toc .pn{display:inline;font-family:var(--mono);color:var(--cyan);font-size:8.6pt}
+  .toc .pn{display:inline;font-family:var(--read);color:var(--blue);font-size:8.6pt}
   .toc h4{margin:6pt 0 2pt}
   .pref{display:inline}
 
   .shot figcaption,.fig figcaption{font-size:8.2pt;line-height:11pt;padding:2pt 0 0}
-  .shot .fr{box-shadow:none;outline:.8pt solid var(--steel);margin:0}
-  .side{gap:4mm;padding:2.5mm;margin:6pt 0 9pt}
+  .side{gap:4mm;margin:6pt 0 9pt}
   .side .say{font-size:8.9pt;line-height:12.4pt}
   .side .say p{margin:0 0 3pt}
   .side .say ul,.side .say ol{padding-left:10pt;margin:0 0 3pt}
   .side .say li{margin:0 0 1.5pt}
-  .fig{padding:2.5mm;margin:6pt 0 9pt;box-shadow:none;outline:.8pt solid var(--steel)}
-  .tip,.warn{padding:4pt 8pt;margin:5pt 0 7pt;border-left-width:2mm;font-size:9.4pt;line-height:13pt}
+  .fig{margin:6pt 0 9pt}
+  .tip,.warn{padding:4pt 8pt;margin:5pt 0 7pt;font-size:9.4pt;line-height:13pt}
   .tip b.h,.warn b.h{font-size:14pt;line-height:15pt}
   .doc ol.go>li{padding-left:18pt;margin:0 0 3.5pt}
-  .doc ol.go>li::before{width:13pt;height:13pt;font-size:14pt;line-height:13pt;top:.5pt}
+  .doc ol.go>li::before{font-size:10pt;line-height:14.2pt}
   table.ref{font-size:8.7pt;line-height:11.8pt;margin:4pt 0 8pt}
   table.ref caption{font-size:14pt;line-height:16pt}
-  table.ref th{font-size:7.2pt;line-height:10pt;padding:1.2pt 3pt}
-  table.ref td{padding:1.8pt 3pt;border-bottom-width:.4pt}
+  table.ref th{font-size:10pt;line-height:13pt;padding:1pt 6pt 2pt 0;border-bottom-width:1pt}
+  table.ref td{padding:1.8pt 6pt 1.8pt 0;border-bottom-width:.4pt}
   table.ref td.nm{font-size:7.6pt;line-height:11.8pt;white-space:normal}
   table.ref tr,.doc .knobs,.shot,.side{break-inside:avoid}
   table.ref td.rng,table.ref td.def{font-size:7.2pt;line-height:11.8pt}
   .doc .knobs{margin:5pt 0 8pt}
-  .doc .knobs ul{gap:2pt}
-  .doc .knobs li{margin:0;padding:2pt 5pt 3pt;font-size:8.4pt;line-height:11pt;border-width:1.5pt}
-  .knobs li b,.kl b{font-size:7.8pt;line-height:11pt}
+  .doc .knobs ul{gap:4pt 9pt}
+  .doc .knobs li{margin:0;padding:2pt 0 3pt;font-size:8.4pt;line-height:11pt;border-width:1pt}
+  .doc .knobs li{padding-bottom:4px}
+.knobs li b,.kl b{font-size:7.8pt;line-height:11pt}
   .doc .kl li{margin:0 0 2pt}
   .how{font-size:7.6pt;line-height:11pt}
   .scroll{overflow:visible;margin:4pt 0 8pt}
   .doc .shot{max-width:135mm}
   .doc .side .shot{max-width:none}
 }
-@page{size:A4;margin:15mm 15mm 14mm;background:#0e0838;
-  @top-left{content:"FOLLY";font:400 14pt "Jersey 10",monospace;color:#ff8a30;vertical-align:bottom;padding-bottom:2.5mm}
-  @bottom-right{content:counter(page);font:400 14pt "Jersey 10",monospace;color:#fffaf0;vertical-align:top;padding-top:2.5mm}
-  @bottom-left{font:400 14pt "Jersey 10",monospace;color:#4f78b0;vertical-align:top;padding-top:2.5mm}
+@page{size:A4;margin:15mm 15mm 14mm;
+  @top-left{content:"Folly";font:400 12pt Mansalva,cursive;color:#b8451f;vertical-align:bottom;padding-bottom:2.5mm}
+  @bottom-right{content:counter(page);font:600 10pt Rosario,sans-serif;color:#1d2a3a;vertical-align:top;padding-top:2.5mm}
+  @bottom-left{font:400 12pt Mansalva,cursive;color:#4a5a6a;vertical-align:top;padding-top:2.5mm}
 }
-@page cover{margin:0;background:#000;@top-left{content:none}@top-right{content:none}@bottom-left{content:none}@bottom-right{content:none}}
+@page :first{@top-left{content:none}@top-right{content:none}@bottom-left{content:none}@bottom-right{content:none}}
