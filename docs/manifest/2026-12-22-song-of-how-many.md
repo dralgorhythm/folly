@@ -1,0 +1,1 @@
+| 2026-12-22 | While the song plays, the pill says which slot of how many | 4 screen references (`deck-row`, `deck-row-take`, `deck-row-made`, `deck-round`): SONG 2 reads SONG 2/5, so the pill is wider and its text moves | In the 20-minute set the song stopped into silence and no page had said that it was in its last slot | W75, audits/set-2-1222 row 2 |
