@@ -29,6 +29,8 @@ uint32_t crc32(const void* data, size_t len, uint32_t crc = 0);
 // The project file (NMPJ, below) with the registries (engines::paramsOf). DBPJ, the file before the type flip, has no importer.
 // `lib`: the samples the project's numbers refer to (their names go into the file); null writes none.
 bool writeProject(const Project& pj, ByteSink& out, const SampleLib* lib = nullptr);
+// The same bytes into memory, encoded once: for a song that is kept while it plays (Card::beginKeep). Their count; 0 if `room` does not hold them.
+uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, const SampleLib* lib = nullptr);
 void projectFileInit();   // takes the memory a save compares against: at start-up on the board, whose heap is sealed after it (else at the first save)
 // Reads into `scratch` and only copies it to `out` when the file is good. `missing`: the samples the file names that `lib` lacks.
 bool readProject(ByteSource& in, Project& scratch, Project& out, const SampleLib* lib = nullptr, int* missing = nullptr);
@@ -81,6 +83,7 @@ constexpr int kFileHeaderBytes = 36;
 // `paramsOf`: the registries (engines and COLOUR). A sound's values are written up to its engine's count, so a later firmware that appends a
 // parameter gives it its default; an engine this build lacks keeps every value. `lib`: the samples' lasting names go into SMPL (null: none).
 bool writeProject(const Project& pj, ByteSink& out, ParamsOf paramsOf, const SampleLib* lib = nullptr);
+uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, ParamsOf paramsOf, const SampleLib* lib = nullptr);
 // Reads into `scratch` and copies it to `out` only when the whole file is good (magic, version, frame, size, CRC). Missing sections and fields
 // take makeProject's defaults; everything is then sanitized. `lib`: the samples on this card, looked up by SMPL's names and renumbered;
 // `missing` counts the names this card lacks (their slices and loop points are dropped).

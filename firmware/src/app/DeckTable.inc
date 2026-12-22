@@ -48,6 +48,11 @@ inline constexpr CardDef kDeck[] = {   // (inline: one copy in the image, howeve
     {45, CardSuit::Move, CardSlot::Where, 2, 2, 41, "Drummers Only", "Everyone with a tune, take two bars off.", "Mutes the harmony and air lanes for two bars."},
     {46, CardSuit::Move, CardSlot::When, 0, 1, 43, "Trade Places", "The bass tries the tune. The tune digs in.", "Swaps the phrases of the lowest and highest phrase lanes."},
     {47, CardSuit::Move, CardSlot::When, 0, 1, 44, "Turn the Page", "Same player, next song in the book.", "Plays the next phrase of its kind on the selected lane."},
+    {48, CardSuit::Move, CardSlot::What, 4, 1, 45, "Up the Stairs", "Everyone climbs. Four bars, then back down.", "Raises the KEY a whole step for four bars."},
+    {49, CardSuit::Move, CardSlot::What, 0, 1, 46, "Other Weather", "Same tune, stranger sky.", "Sets the scale to LYDIAN."},
+    {50, CardSuit::Move, CardSlot::What, 0, 1, 47, "Late to the Story", "Come in at chapter two.", "Starts the chords one slot later. The first comes last."},
+    {51, CardSuit::Move, CardSlot::What, 0, 1, 48, "Stay Here", "One chord. Look out of the window.", "Holds the first chord of the progression."},
+    {52, CardSuit::Move, CardSlot::When, 0, 1, 49, "The Way Home", "Hold the fill. Let go. There it is.", "Turns TURNAROUND on: a held FILL ends on the V."},
 };
 // Every card's effects in deck order (a row's fx0 is its first): no card pays for effect slots it leaves empty.
 inline constexpr CardFx kDeckFx[] = {
@@ -96,6 +101,11 @@ inline constexpr CardFx kDeckFx[] = {
     {CardDo::Mute, CardTarget::Air, 0, 0, 0, 0},
     {CardDo::SwapPhrases, CardTarget::None, 0, 0, 0, 0},
     {CardDo::NextPhrase, CardTarget::Selected, 0, 0, 0, 0},
+    {CardDo::Key, CardTarget::None, 0, 0, 2, 0},
+    {CardDo::Scale, CardTarget::None, 0, 0, 0, 5 /* LYDIAN */},
+    {CardDo::TurnChords, CardTarget::None, 0, 0, 1, 0},
+    {CardDo::Pedal, CardTarget::None, 0, 0, 0, 0},
+    {CardDo::Turnaround, CardTarget::None, 0, 0, 0, 0},
 };
 // The deck keys ("M01"), for cardId at compile time: a build that only names cards in constant expressions stores none.
-constexpr const char* kDeckKeys[] = {"S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11", "S12", "D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "D11", "D12", "M01", "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13", "M14", "M15", "M16", "M17", "D13", "M18", "M19", "M20", "M21", "M22"};
+constexpr const char* kDeckKeys[] = {"S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11", "S12", "D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "D11", "D12", "M01", "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13", "M14", "M15", "M16", "M17", "D13", "M18", "M19", "M20", "M21", "M22", "M23", "M24", "M25", "M26", "M27"};

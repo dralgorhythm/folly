@@ -166,7 +166,7 @@ int16_t* fxValues(FxSettings& fx, int view, int part) {
 const int16_t* fxValues(const FxSettings& fx, int view, int part) { return fxValues(const_cast<FxSettings&>(fx), view, part); }
 
 void restFx(FxSettings& fx, uint8_t off) {
-    for (int s = 0; s < kSends; ++s)
+    for (int s = 0; s < kSlotValues; ++s)
         if (off >> fx.slots[s] & 1) for (int p = 0; p < kFxParts; ++p) fx.send[p][s] = 0;
     if (off >> OFF_DUCK & 1) fx.comp[kFxDuckDepth] = 0;
     if (off >> OFF_PUNCH & 1) fx.punch[kPunchAmount] = (int16_t)fxDefault(FX_PUNCH, kPunchAmount);
