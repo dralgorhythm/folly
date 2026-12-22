@@ -107,8 +107,7 @@ int main() {
         }
         o << "| " << s.place << " | " << s.face << " | " << (s.engine.empty() ? "any" : s.engine) << " | " << rows[0] << " | " << rows[1] << " |\n";
     }
-    // (no totals in the file: two merges that each took a knob off wrote the same one, git saw no conflict, and it was wrong)
-    o << "\nPages not built yet:";
+    o << "\nScreens: " << screens.size() << ". Knobs that do nothing: " << nBlank << ". Pages not built yet:";
     int unbuilt = 0;   // (held keys not built yet are in docs/KEYMAP.md)
     for (int v = 0; v < kViewCount; ++v) if (!kViews[v].built) { o << " " << kViews[v].name; ++unbuilt; }
     o << " (" << unbuilt << ").\n";
