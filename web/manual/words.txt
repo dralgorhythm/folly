@@ -43,11 +43,10 @@ RANGE: How far the world's hits spread either side of BASE. At 0 they all play i
 REACH: How much wider RANGE gets while Energy is up.
 
 [STEP]
-ROOT: The note the lane plays.
-KICK: The lane's sample, named for its folder.
-LENGTH: How many steps before the lane repeats.
-HITS: Turn it to deal the lane an even spread of hits.
-ROTATE: Turns the rhythm round, a step at a time.
+NUDGE: Plays the step early or late, up to half a step.
+RATCHET: Splits the step into this many even hits.
+ENERGY: The levels of the song's ENERGY this step plays at. GROUND UP leaves it out in a BREAK; PEAK keeps it for the top.
+PLAYS: When the step plays: ALWAYS, only in a FILL, never in one, only the FIRST time round, or one time in several (1 OF 4).
 NOTE: This step's note, counted from the root.
 PITCH: This step's pitch, in semitones.
 VELOCITY: How hard the step is hit.

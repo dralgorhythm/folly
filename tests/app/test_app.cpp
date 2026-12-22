@@ -675,9 +675,9 @@ static void testBasics() {
     ok(r.lib->count == 12, "12 factory samples");
     // PLAY encoders
     const int k0 = r.ln().k, n0 = r.ln().n;
-    r.step(); r.turn(2, 2); ok(r.ln().k == k0 + 2, "STEP's HITS raises k"); r.home();
+    r.key(Key::Osc2); r.turn(1, 2); ok(r.ln().k == k0 + 2, "SOURCE's HITS raises k"); r.home();
     { const int f0 = r.pj->sounds[0].colour[engines::colour::FILTER]; r.turn(7, -2); ok(r.pj->sounds[0].colour[engines::colour::FILTER] == f0 - 40 && r.label(7) == "FILTER", "HOME's FILTER is COLOUR's: " + r.val(7)); r.turn(7, 2); }
-    r.pj->grounds[r.tp.pat].lanes[0].source = SRC_WORLD; r.step(); r.turn(2, 1); ok(r.pj->grounds[r.tp.pat].lanes[0].source == SRC_WORLD && r.ln().k == k0 + 2 && has(r.toast(), "SOURCE"), "HITS leaves a lane on its world: " + r.toast()); r.pj->grounds[r.tp.pat].lanes[0].source = SRC_EUCLID; r.home();
+    r.pj->grounds[r.tp.pat].lanes[0].source = SRC_WORLD; r.step(); const uint8_t gate0 = r.lane(0).st[0].gate; r.turn(6, 4); ok(r.lane(0).st[0].gate == gate0 && has(r.toast(), "LANE'S STEPS"), "STEP on a lane its world plays alone turns nothing, and says why: " + r.toast()); r.pj->grounds[r.tp.pat].lanes[0].source = SRC_EUCLID; r.home();
     r.turn(6, -3); ok(r.ln().n == n0 - 3 && r.ln().k <= r.ln().n, "B3 lowers n, k stays <= n");
     const int bpm0 = r.pj->bpm; r.turn(0, 5); ok(r.pj->bpm == bpm0 + 5, "T1 tempo");
     ok(r.val(6) == std::to_string(r.ln().n), "screen shows n");
@@ -1273,13 +1273,13 @@ static void testEmptyPattern() {
     h.home();
     auto e = h.lane(0);
     ok(!e.eu && !e.k, "an emptied lane");
-    h.step();
-    for (int i = 0; i < 4; ++i) h.turn(2, 1);
+    h.key(Key::Osc2);
+    for (int i = 0; i < 4; ++i) h.turn(1, 1);
     ok(e.eu && e.k == 4, "HITS brings the rhythm back: " + std::to_string(e.k));
     bool hit = false;
     for (int i = 0; i < e.n; ++i) hit = hit || trig(e, i, false);
     ok(hit, "and the lane plays");
-    h.turn(2, -4);
+    h.turn(1, -4);
     ok(e.k == 0 && !laneHasContent(e), "HITS at 0 is empty again");
 }
 
@@ -1332,7 +1332,8 @@ static void testUndoFillNav() {
     r.turn(4, 60); ok(r.val(4) == "+24 C5", "... and it stops at the top of its range: " + r.val(4));
     r.pj->scale = 0;
     // hold + turn
-    L0.st[2].vel = 100; const uint8_t ov0 = L0.st[2].ov;
+    L0.st[2].vel = 100; if (!trig(L0, 2, false)) r.tap(2);
+    const uint8_t ov0 = L0.st[2].ov;
     r.ui->layerDown(2); ok(r.ui->cursor() == 2, "pressing a step key selects it at once");
     r.turn(5, -10); r.ui->layerUp(2);
     ok(L0.st[2].vel == 90 && L0.st[2].ov == ov0 && !r.ui->lockOpen(), "hold + turn edits the step, no toggle, no lock");
@@ -1354,7 +1355,7 @@ static void testUndoFillNav() {
         r.turn(6, 1); ok(h.len == cap::kMaxSteps, "and up again gives it back");
         h.len = was;
     }
-    r.step(); ok(r.labels(0) == "ROOT,LENGTH,HITS,ROTATE" && r.label(4) == "NOTE", "STEP: same names for the same parameters");
+    r.step(); ok(r.labels(0) == "NUDGE,RATCHET,ENERGY,PLAYS" && r.labels(4) == "NOTE,VELOCITY,GATE,PROB", "STEP: eight knobs, all the picked step's");
     r.step(2); ok(r.label(0) == "ARP" && r.label(4) == "CHORD", "the third face on a synth lane: ARP above, CHORD below");
     r.tap(0); r.tap(0);
     r.turn(4, 3); ok(L0.st[r.ui->cursor()].chord == 3, "B1 sets the chord");
@@ -3679,7 +3680,7 @@ static void testKnobStops() {
     ok(r.ui->knobPlace(0, &stop) >= 0.0f && fabs(stop - 1.0f / 200.0f) < 1e-6f, "TEMPO has 200 steps between its stops");
     r.ui->knobPlace(6, &stop);
     ok(fabs(stop - 1.0f / (float)cap::kMaxSteps) < 1e-6f, "LENGTH, up to all a lane holds");
-    r.step(); r.ui->knobPlace(2, &stop); r.home();
+    r.key(Key::Osc2); r.ui->knobPlace(1, &stop); r.home();
     ok(fabs(stop - 1.0f / 16.0f) < 1e-6f, "HITS, as many as the lane has steps");
     r.ui->knobPlace(5, &stop);
     ok(stop == 0.0f, "LEVEL: too fine to matter");
@@ -6341,6 +6342,42 @@ static void testPhrasePrint() {
 }
 
 // SOURCE's note and FILL knobs (roadmap audit M2, M7): RANGE, STRAY, REACH on a world lane, STRAY and FILL on one with steps, greyed with a reason on FREE
+// M1: the settings of a step no knob reached. NUDGE, RATCHET, ENERGY and PLAYS turn the step under the cursor; an empty step gets its note first
+static void testStepKnobs() {
+    Rig r;
+    LaneHead& h = r.pj->grounds[r.tp.pat].lanes[0];
+    h.source = SRC_STEPS;
+    r.step();
+    StepCore& s = stepAt(r.pj->grounds[r.tp.pat], 0, 0);
+    s.flags = 0;
+    ok(r.cell(0).idle && r.cell(5).idle, "an empty step's knobs rest");
+    r.turn(0, -6); ok(stepOn(s) && s.micro == -6 && r.val(0) == "-25% EARLY", "NUDGE puts the note there and pulls it a quarter step early: " + r.val(0));
+    r.key(Key::SongK); ok(!stepOn(s) && s.micro == 0, "one UNDO takes note and nudge back");
+    r.turn(5, 1); ok(stepOn(s), "so does VELOCITY");
+    r.turn(0, 99); ok(s.micro == lim::kMicro.hi && r.val(0) == "+46% LATE", "NUDGE stops short of the next line: " + r.val(0));
+    r.turn(0, -11); ok(r.val(0) == "ON GRID", "and in the middle it is on the grid: " + r.val(0));
+    r.turn(1, 2); ok(ratchet(s) == 3 && r.val(1) == "3 HITS" && energyLo(s) == EN_BREAK && energyHi(s) == EN_PEAK, "RATCHET, and the ENERGY window beside it stays: " + r.val(1));
+    ok(r.val(2) == "ALL" && r.val(3) == "ALWAYS", "a new step plays at every Energy, always");
+    const char* const up[] = {"GROUND UP", "LIFT UP", "PEAK", "PEAK"};
+    for (const char* w : up) { r.turn(2, 1); ok(r.val(2) == w, std::string("ENERGY up: ") + w + ", " + r.val(2)); }
+    const char* const down[] = {"LIFT UP", "GROUND UP", "ALL", "TO LIFT", "LIFT", "GROUND-LIFT", "GROUND", "TO GROUND", "BREAK", "BREAK"};
+    for (const char* w : down) { r.turn(2, -1); ok(r.val(2) == w, std::string("ENERGY down: ") + w + ", " + r.val(2)); }
+    ok(ratchet(s) == 3 && energyLo(s) == EN_BREAK && energyHi(s) == EN_BREAK, "and the hits beside it stay");
+    const char* const plays[] = {"FILL", "NOT FILL", "FIRST", "1 OF 2", "2 OF 2", "1 OF 3", "2 OF 3", "3 OF 3", "1 OF 4"};
+    for (const char* w : plays) { r.turn(3, 1); ok(r.val(3) == w, std::string("PLAYS: ") + w + ", " + r.val(3)); }
+    ok(s.cond == condAofB(1, 4), "1 OF 4 is A of B");
+    for (int i = 0; i < 60; ++i) r.turn(3, 1);
+    ok(s.cond == condAofB(8, 8) && r.val(3) == "8 OF 8", "and stops at 8 OF 8: " + r.val(3));
+    for (int i = 0; i < 60; ++i) r.turn(3, -1);
+    ok(s.cond == COND_ALWAYS, "every stop on the way back");
+    h.arp.mode = 1;
+    r.turn(1, 1); ok(ratchet(s) == 3 && r.cell(1).dis && has(r.toast(), "ARP SPLITS"), "an arpeggio splits the step itself: " + r.toast());
+    h.arp.mode = 0;
+    r.key(Key::Osc2);
+    ok(r.labels(0) == "SOURCE,HITS,ROTATE,FILL" && r.cell(2).dis, "HITS and ROTATE are SOURCE's: " + r.labels(0));
+    r.turn(1, 1); ok(h.source == SRC_EUCLID && !r.cell(2).dis, "HITS makes a rhythm, and ROTATE turns it round");
+}
+
 static void testSourceKnobs() {
     Rig r;
     r.key(Key::Osc2);
@@ -6370,6 +6407,7 @@ static void testSourceKnobs() {
 
 int main() {
     shippedPresets();
+    testStepKnobs();
     testSourceKnobs();   // the library, as the card would give it
     testPhrasePrint();
     testBrowseEngines();

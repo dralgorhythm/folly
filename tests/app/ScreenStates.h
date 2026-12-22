@@ -263,6 +263,15 @@ inline const ScreenStateList& screenStates() {
              r.shiftKey(Key::Right); r.shiftKey(Key::Right);
              r.tp.playing = 1; r.tp.shownStep = 4; r.ui->tick();
          }},
+        {"step_when", [](Rig& r) {   // STEPS at Lift: early, late, ratchets, an ENERGY window, FILL only, one pass of four, a left-out one with a chance
+             r.stepNext(); r.lane(0).source = SRC_STEPS;
+             for (int i = 0; i < 8; ++i) { StepCore& c = r.st(0, i); c.flags = kStepOn; c.note = (int8_t)(3 + 5 * (i % 3)); c.gate = 20; }
+             r.st(0, 0).micro = -9; r.st(0, 1).micro = 9; r.st(0, 2).energy = packEnergy(EN_BREAK, EN_PEAK, 4);
+             r.st(0, 3).energy = packEnergy(EN_LIFT, EN_PEAK, 3); r.st(0, 4).energy = packEnergy(EN_BREAK, EN_GROUND, 1);
+             r.st(0, 5).cond = COND_FILL; r.st(0, 6).cond = condAofB(1, 4); r.st(0, 7).cond = COND_NOT_FILL; r.st(0, 7).prob = 60;
+             for (int i = 0; i < 3; ++i) r.shiftKey(Key::Right);
+             r.tp.playing = 1; r.tp.energy = EN_LIFT; r.tp.shownStep = 2; r.ui->tick();
+         }},
         {"step_drum", [](Rig& r) {   // STEPS on a sampler lane: its hits at their pitches
              r.ui->layerDown(7); r.ui->layerUp(7); r.stepNext();
              r.st(7, 2).flags = kStepOn; r.st(7, 2).note = 5; r.st(7, 2).vel = 50; r.st(7, 4).note = -7;

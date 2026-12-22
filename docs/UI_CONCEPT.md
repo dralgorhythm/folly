@@ -147,7 +147,7 @@ the next step plays the part's normal sound again.
   0-3, voicing (close or open) and strum (0-120 ms). The step's note is the chord root. Chord data is per step, edited on STEP view 2.
 - **Arpeggio per lane.** Mode (off, up, down, up/down, random), rate (1, 2, 3, 4, 6 or 8 notes per step), octave range 1-4 and gate. The arp
   plays the chord's notes, or repeats a single note as a ratchet, spread evenly across the step. It restarts on every triggered step.
-- **STEP has two views**, toggled by pressing STEP again. View 1: ROOT, LENGTH, HITS, ROTATE above; NOTE, VELOCITY, GATE, PROB below. View 2:
+- **STEP has two views**, toggled by pressing STEP again. View 1: NUDGE, RATCHET, ENERGY, PLAYS above; NOTE, VELOCITY, GATE, PROB below. View 2:
   ARP mode, rate, octaves, gate above; CHORD, INVERSION, VOICING, STRUM below. Steps with a chord are marked on the PLAY grid.
 - **Cost.** A chord is several simultaneous notes, so it uses several voices. The STEP header warns when a chord needs more voices than the
   part has (the oldest voice is stolen). With an arp on, the notes are sequential and one voice is enough.
