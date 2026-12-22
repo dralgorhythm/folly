@@ -38,91 +38,6 @@ bool sounding(const UiFrameState& f, float at, float lasts) {
     return f.tp.playing && age >= at && age < at + lasts;
 }
 
-// DELAY: a bar of time from left to right. The hit is the light bar at the left; its echoes stand where they come back, the left side's over the
-// line and the right side's under it, SPREAD pulling the right ones earlier. MOD bends them, TONE darkens and HPF thins each one after the last.
-static void drawDelay(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v, Box b, uint32_t acc) {
-    constexpr int kThick = 16, kMostEchoes = 48, kPiece = 8, kBend = 7;
-    auto real = [&](int i) { return (float)fxReal(fxDef(FX_DELAY, i), v[i]); };
-    const int bpm = bpmOf(ui.project(), ui.pattern());
-    const float ms = (float)delayMs(v[0], v[1], bpm), beat = 60000.0f / (float)bpm, window = beat * cap::kStepsPerBar / cap::kStepsPerBeat;
-    const float fb = real(2) / 100.0f, dark = 1.0f - v[3] / 127.0f, early = 0.25f * real(4) / 100.0f, bend = real(5) / 100.0f;
-    const float thin = v[6] / 127.0f, back = real(7) / 100.0f;
-    const bool pingpong = v[kFxModel] == 1;   // fx::FxDelay::PINGPONG: one side at a time
-    const int x0 = b.x + kPad + kThick, pw = b.w - 2 * kPad - 2 * kThick, mid = b.y + b.h / 2, tall = b.h / 2 - 12;
-    for (int k = 0; k < cap::kStepsPerBar / cap::kStepsPerBeat; ++k) cv.fill(x0 + jr(pw * k * beat / window), b.y + 8, 1, b.h - 16, kLine);
-    cv.fill(b.x + kPad, mid, b.w - 2 * kPad, 1, kTabLine);
-    cv.fill(x0 - kThick / 2, mid - tall, kThick, 2 * tall, back > 0.0f ? kInk : kTabLine, 255, 3);   // (RETURN at 0: dim, nothing comes back)
-    float lvl = back;
-    for (int k = 1; k <= kMostEchoes; ++k, lvl *= fb) {
-        const int h = jr(tall * lvl);
-        if (h < 3) break;
-        const float age = (float)(k - 1) / (float)k;   // 0 for the first echo, toward 1
-        const int w = kThick - jr((kThick - 5) * thin * (0.4f + 0.6f * age));
-        const uint32_t c = mix(kBox, acc, jr(150 * dark * (0.3f + 0.7f * age)));
-        for (int side = 0; side < 2; ++side) {   // count-ok: left over the line, right under it
-            if (pingpong && (k & 1) == side) continue;
-            const float at = ms * (float)k * (side ? 1.0f - early : 1.0f);
-            if (at > window) continue;
-            const bool lit = sounding(f, at, 130.0f);
-            const int x = x0 + jr(pw * at / window) - w / 2;
-            for (int d = 0; d < h; d += kPiece) {   // in pieces, so MOD can bend the bar
-                const int n = h - d < kPiece ? h - d : kPiece, dx = jr(kBend * bend * sinf((float)d * 0.09f + (float)k));
-                cv.fill(x + dx, side ? mid + 1 + d : mid - d - n, w, n, lit ? kWhite : c);
-            }
-        }
-    }
-}
-
-// REVERB: the tail as a field of grains spreading from the hit, left over the line and right under it. DECAY is how far it reaches, SIZE how slowly it
-// fills in, DAMP darkens it with time, WIDTH parts the two sides, MOD sways it, LOW CUT thins the grains and PRE-DLY moves it off the hit.
-static void drawReverb(Canvas& cv, const UiFrameState& f, const int16_t* v, Box b, uint32_t acc) {
-    constexpr int kPitch = 9, kGrain = 7;
-    constexpr float kLongest = 12.0f, kFillMs = 260.0f;   // DECAY's longest, and how long the largest SIZE takes to fill in
-    auto real = [&](int i) { return (float)fxReal(fxDef(FX_REVERB, i), v[i]); };
-    const float size = real(0) / 100.0f, dec = real(1), late = real(3) * 0.001f, damp = 1.0f - v[2] / 127.0f, back = real(7) / 100.0f;
-    const bool frozen = v[1] == fxMax(fxDef(FX_REVERB, 1));
-    const int gap = jr(b.h * 0.1f * real(4) / 100.0f), w = kGrain - jr(4 * v[6] / 127.0f), sway = jr(10 * real(5) / 100.0f);
-    const int x0 = b.x + kPad + 8, n = (b.w - 2 * kPad - 16) / kPitch, mid = b.y + b.h / 2, tall = b.h / 2 - 8;
-    cv.fill(b.x + kPad, mid, b.w - 2 * kPad, 1, kTabLine);
-    for (int i = 0; i < n; ++i) {
-        const float a = (float)i / (float)n, t = a * a * kLongest - late;   // short tails get room: the square of the way across
-        if (t < 0.0f) continue;
-        const uint32_t rnd = ((uint32_t)i * 2654435761u) >> 7;
-        if (size > 0.0f && t * 1000.0f < kFillMs * size * (float)(rnd & 0xff) / 255.0f && i % 3) continue;   // count-ok: every third is an early reflection
-        const float db = frozen ? 0.0f : 60.0f * t / dec;
-        if (db >= 60.0f) break;
-        const float lvl = (1.0f - db / 60.0f) * back;
-        const uint32_t c = mix(kBox, acc, jr(200 * damp * (frozen ? 0.0f : db / 60.0f)));
-        const float next = (float)(i + 1) / (float)n, spans = (next * next * kLongest - late - t) * 1000.0f;
-        const bool lit = sounding(f, t * 1000.0f, spans > 120.0f ? spans : 120.0f);
-        const int at = mid + jr(sway * sinf((float)i * 0.55f));
-        for (int side = 0; side < 2; ++side) {   // count-ok: left over the line, right under it
-            const int rough = 70 + (int)((rnd >> (side * 9)) & 0x1f), h = jr((tall - gap - sway) * lvl * rough / 101.0f);
-            if (h > 1) cv.fill(x0 + i * kPitch, side ? at + gap + 1 : at - gap - h, w, h, lit ? kWhite : c, 255, 2);
-        }
-    }
-    cv.fill(x0 - 8, mid - tall, 5, 2 * tall, back > 0.0f ? kInk : kTabLine, 255, 2);   // the hit
-}
-
-// CHORUS: the straight line is the dry sound; under it, later by DELAY, the two copies wander at RATE by DEPTH, WIDTH apart in their turning.
-static void drawChorus(Canvas& cv, const int16_t* v, Box b, uint32_t acc) {
-    auto real = [&](int i) { return (float)fxReal(fxDef(FX_CHORUS, i), v[i]); };
-    constexpr float kTurn = 6.2831853f, kShownSec = 2.0f, kLatestMs = 45.0f;
-    const int dry = b.y + 16, room = b.h - 32, pw = b.w - 2 * kPad;
-    const float depth = real(1) / 100.0f, late = real(2), fb = real(3) / 100.0f, apart = kTurn / 2.0f * real(4) / 100.0f, back = real(7) / 100.0f;
-    int16_t* const ys = gColumns.a;
-    const uint32_t tones[2] = {acc, kInk};   // count-ok: left, right
-    for (int again = fb > 0.02f ? 1 : 0; again >= 0; --again)   // FEEDBACK: the copies once more, fainter and later
-        for (int side = 1; side >= 0; --side) {   // count-ok: left, right
-            for (int i = 0; i < pw; ++i) {
-                const float ms = late + late * 0.45f * depth * sinf(kTurn * real(0) * kShownSec * (float)i / (float)pw + (side ? apart : 0.0f));
-                ys[i] = (int16_t)(dry + jr((float)room * ms * (again ? 1.35f : 1.0f) / kLatestMs));
-            }
-            cv.curve(b.x + kPad, ys, pw, again ? 2 : 4, mix(kBox, tones[side], jr(255 - 235 * back * (again ? fb : 1.0f))));
-        }
-    cv.fill(b.x + kPad, dry - 1, pw, 3, kInk);
-}
-
 // COMP: on the left what comes out for what goes in; on the right a hit as it came (dim) and as it leaves, ATTACK letting its front through and
 // RELEASE letting go after it.
 static void drawComp(Canvas& cv, const int16_t* v, Box b, uint32_t acc) {
@@ -225,14 +140,12 @@ static void drawPunch(Canvas& cv, const int16_t* v, Box b, uint32_t acc) {
 }
 
 void drawEffect(Canvas& cv, const Ui& ui, const UiFrameState& f, int view, Box b, uint32_t acc) {
+    if (view < SLOT_EFFECTS) { drawFxScene(cv, ui, f, view, b, acc); return; }   // (a send slot's effect is its view)
     const int part = ui.part();
     const int16_t* v = fxValues(ui.project().fx, view, part);
     cv.fill(b.x, b.y, b.w, b.h, kBox, 255, 6);
     cv.stroke(b.x, b.y, b.w, b.h, 1, kLine, false, 255, 6);
     switch (view) {
-        case FX_DELAY: drawDelay(cv, ui, f, v, b, acc); break;
-        case FX_REVERB: drawReverb(cv, f, v, b, acc); break;
-        case FX_CHORUS: drawChorus(cv, v, b, acc); break;
         case FX_COMP: drawComp(cv, v, b, acc); break;
         case FX_AMP: drawAmp(cv, v, b, kPartHex[part]); break;
         case FX_PUNCH: drawPunch(cv, v, b, acc); break;

@@ -98,6 +98,11 @@ inline bool rowEventAdd(Project& pj, int slot, uint32_t step, const core::Landin
     ++pj.nRowEvents;
     return true;
 }
+inline int rowPlaysCard(const Project& pj, uint16_t id) {   // the first slot with a change that puts card `id` down, -1: the song does not play it
+    for (int i = 0; i < pj.nRowEvents; ++i)
+        if (pj.rowEvents[i].what.kind == core::LandKind::CardLand && pj.rowEvents[i].what.v == id) return pj.rowEvents[i].slot;
+    return -1;
+}
 // Every change and knob move of slot `s` goes; the slot stays. Returns how many changes went.
 inline int rowSlotClear(Project& pj, int s) {
     const int from = rowFirst(pj, s), to = rowFirst(pj, s + 1), n = to - from;
