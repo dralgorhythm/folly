@@ -261,6 +261,15 @@ class CardTable {
         derive();
         return true;
     }
+    // Card `id` under the one on slot s goes: it does not come back when that one lifts. Nothing that sounds changes. False: it is not there.
+    DBOY_COLD bool uncover(CardSlot s, uint16_t id) {
+        CardOnTable& t = t_[(int)s];
+        if (!t.id || !id || t.covered != id) return false;
+        t.covered = kNoCard;
+        t.coveredSel = 0;
+        return true;
+    }
+    uint16_t coveredAt(CardSlot s) const { return t_[(int)s].id ? t_[(int)s].covered : kNoCard; }
     // The song's card under a hand's is forgotten: it does not come back when the hand's lifts.
     DBOY_COLD void songForget(CardSlot s) {
         CardOnTable& t = t_[(int)s];

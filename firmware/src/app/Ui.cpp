@@ -881,7 +881,7 @@ void Ui::handKey(int slot) {
         return;
     }
     const core::LandGrid grid = ps.shift ? core::LandGrid::Step : core::LandGrid::Bar;
-    const core::Landing l = lift ? core::Landing{core::LandKind::CardLift, grid, (uint8_t)d->slot, 0, 0}
+    const core::Landing l = lift ? core::Landing{core::LandKind::CardLift, grid, (uint8_t)d->slot, 0, id}
                                  : core::Landing{core::LandKind::CardLand, grid, (uint8_t)ps.sel, 0, id};
     if (!post(l)) { say(Toast::TooManyWaiting); return; }
     cardWait_[(int)d->slot] = barWait(grid == core::LandGrid::Bar ? id : 0, lift);
@@ -1557,7 +1557,7 @@ bool Ui::callOff() {
                 CardDef own;
                 const CardDef* c = d.kind == core::LandKind::CardLand ? cardOf(pj_, d.v, own) : nullptr;
                 if (c && c->slot != CardSlot::None) cardWait_[(int)c->slot] = barWait(d.v);
-                if (d.kind == core::LandKind::CardLift && d.a < kTableSlots) cardWait_[d.a] = barWait(tp_.cards.idAt((CardSlot)d.a), true);
+                if (d.kind == core::LandKind::CardLift && d.a < kTableSlots) cardWait_[d.a] = barWait(d.v ? d.v : tp_.cards.idAt((CardSlot)d.a), true);
                 if (d.kind == core::LandKind::Chord) chordWait_ = barWait((uint16_t)((d.a & ~core::kChordTapBorrow) + 1));
             });
         }
