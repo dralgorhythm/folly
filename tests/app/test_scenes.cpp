@@ -1,7 +1,7 @@
 // The engines' scenes (gfx/scenes): a knob on a page that has one always shows in it. Each knob of the page is walked from one end of its travel to
 // the other a click at a time with the machine stopped, and the pixels of the scene (between the knob capsules and the lane pill) are compared
 // before and after each click. A click that moves the value and leaves the picture as it was is counted; none may come at either end, and at
-// most kStillPercent of a knob's clicks anywhere. A knob that has nothing to do in the patch as it stands (TIME with no BEND) is given its cause first.
+// most kStillPercent of a knob's clicks anywhere. And playing, each moves with a note and only with one. A knob that has nothing to do in the patch as it stands (TIME with no BEND) is given its cause first.
 //
 //   ctest --test-dir tests/build -R scenes
 #include <stdio.h>
@@ -70,6 +70,23 @@ int climb(Rig& r, const char* name, const char* param, int knob, int16_t& v, int
     printf("%s %-14s %-10s %3d clicks, %3d leave the scene as it was%s%s%s\n", ok ? "    " : "FAIL", name, param, clicks, still,
            firstStill ? ", the first one" : "", lastStill ? ", the last one" : "", whole ? "" : ", never reached the end");
     return ok ? 0 : 1;
+}
+
+// While the machine plays: a scene moves while its lane sounds, and stands still when the lane has nothing sounding.
+int alive(const Case& c) {
+    constexpr uint32_t kLater = 250, kLongAgo = 20000;
+    Rig r;
+    r.engine(c.engine, c.key, 0);
+    for (const auto& [i, v] : c.set) r.sound(3).params[i] = (int16_t)v;
+    auto moves = [&] { const auto was = scene(r); r.sv.now += kLater; return scene(r) != was; };
+    r.struckLane(3, 0);
+    r.sv.active[3] = 1;
+    const bool sounding = moves() && moves();
+    r.sv.active[3] = 0;
+    r.sv.now += kLongAgo;
+    const bool silent = moves() || moves();
+    printf("%s %-14s %s, %s\n", sounding && !silent ? "    " : "FAIL", c.name, sounding ? "moves with a note" : "a note moves nothing", silent ? "moves with none" : "still with none");
+    return sounding && !silent ? 0 : 1;
 }
 
 int walk(const Case& c, int knob) {
@@ -170,6 +187,7 @@ int main() {
     int fails = 0;
     for (const Page& p : kBehind)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += behind(p, k);
+    for (const Case& c : kCases) fails += alive(c);
     for (const Case& c : kCases)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += walk(c, k);
     for (const int page : {(int)PG_SMP, (int)PG_SFLT})

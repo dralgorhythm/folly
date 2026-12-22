@@ -20,10 +20,10 @@ inline constexpr KitSet kKitSets[] = {
     {0, 1}, {2, 60}, {3, 3000}, {7, 60}, {8, 4000}, {9, 750}, {10, 1100}, {6, 600}, {kSetColour + 4, -235}, {kSetColour + 6, 550},   // FAULT LINE FM/BELL
     {6, 600}, {2, 120}, {15, 40}, {kSetColour + 4, -110}, {kSetColour + 0, -450}, {kSetColour + 6, 200},   // BELL TOWER Drum/KICK
     {1, 760}, {9, 800}, {6, 200}, {kSetColour + 4, -95}, {kSetColour + 0, -300}, {kSetColour + 6, 600},   // BELL TOWER Drum/CLAP
-    {0, 700}, {7, 2600}, {8, 200}, {5, 600}, {kSetColour + 4, -135}, {kSetColour + 6, 500},   // BELL TOWER Modal/BELL
-    {0, 550}, {6, 540}, {7, 3200}, {8, 150}, {5, 600}, {kSetColour + 4, -100}, {kSetColour + 6, 500}, {kSetColour + 5, -300},   // BELL TOWER Modal/BELL
+    {0, 700}, {7, 2600}, {8, 200}, {5, 600}, {kSetColour + 4, -140}, {kSetColour + 6, 500},   // BELL TOWER Modal/BELL
+    {0, 550}, {6, 540}, {7, 3200}, {8, 150}, {5, 600}, {kSetColour + 4, -112}, {kSetColour + 6, 500}, {kSetColour + 5, -300},   // BELL TOWER Modal/BELL
     {0, 300}, {8, 750}, {5, 480}, {kSetColour + 4, 0}, {kSetColour + 6, 350}, {kSetColour + 0, -200},   // BELL TOWER Modal/TOM
-    {0, 200}, {1, 700}, {2, 500}, {5, 8000}, {6, 300}, {8, 350}, {kSetColour + 4, -180}, {kSetColour + 6, 350},   // BELL TOWER String/PIPE
+    {0, 200}, {1, 700}, {2, 500}, {5, 8000}, {6, 300}, {8, 350}, {kSetColour + 4, -160}, {kSetColour + 6, 350},   // BELL TOWER String/PIPE
     {16, 1400}, {19, 2600}, {5, 150}, {kSetColour + 4, -200}, {kSetColour + 6, 550},   // BELL TOWER Prism/CHOIR
     {6, 260}, {15, 150}, {kSetColour + 4, -100}, {kSetColour + 11, 250},   // HOURGLASS Drum/KICK
     {6, 90}, {14, 140}, {9, 1080}, {kSetColour + 4, -110}, {kSetColour + 11, 250},   // HOURGLASS Drum/SNARE
@@ -70,7 +70,7 @@ inline constexpr KitSet kKitSets[] = {
     {6, 700}, {15, 120}, {kSetColour + 4, -125}, {kSetColour + 0, -200},   // SLOW BURN Drum/KICK
     {1, 620}, {6, 60}, {7, 700}, {14, 120}, {15, 500}, {kSetColour + 4, -100}, {kSetColour + 6, 350}, {kSetColour + 7, 450}, {kSetColour + 11, 200},   // SLOW BURN Drum/SNARE
     {6, 980}, {13, 50}, {kSetColour + 4, -210}, {kSetColour + 11, 300},   // SLOW BURN Metal/CLOSED HAT
-    {kSetColour + 4, -155}, {kSetColour + 5, -300}, {kSetColour + 11, 250},   // SLOW BURN Modal/CONGA
+    {3, 0}, {kSetColour + 4, -155}, {kSetColour + 5, -300}, {kSetColour + 11, 250},   // SLOW BURN Modal/CONGA
     {2, 300}, {6, 600}, {kSetColour + 4, -215}, {kSetColour + 0, -150}, {kSetColour + 6, 400}, {kSetColour + 7, 300},   // SLOW BURN FM/BELL
     {16, 2}, {17, 130}, {18, 0}, {19, 80}, {21, 0}, {kSetColour + 4, -125}, {kSetColour + 7, 500}, {kSetColour + 6, 200},   // SLOW BURN Prism/DRAWBAR
     {4, 0}, {2, 40}, {3, 300}, {8, 900}, {9, 600}, {6, 600}, {kSetColour + 4, -155},   // SLOW BURN FM/BASS
@@ -162,27 +162,27 @@ inline constexpr KitSoundDef kKitSounds[] = {
     {core::unit::Drum, "KICK", Role::Kick, 1, 419, 4},   // SLOW BURN
     {core::unit::Drum, "SNARE", Role::Snare, 1, 423, 9},   // SLOW BURN
     {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 432, 4},   // SLOW BURN
-    {core::unit::Modal, "CONGA", Role::Perc, 1, 436, 3},   // SLOW BURN
-    {core::unit::Fm, "BELL", Role::Lead, 2, 439, 6},   // SLOW BURN
-    {core::unit::Prism, "DRAWBAR", Role::Chord, 3, 445, 8},   // SLOW BURN
-    {core::unit::Fm, "BASS", Role::Bass, 1, 453, 7},   // SLOW BURN
-    {core::unit::Fm, "CHORD", Role::Lead, 1, 460, 16},   // SLOW BURN
-    {core::unit::Drum, "KICK", Role::Kick, 1, 476, 6},   // TWO WEATHERS
-    {core::unit::Drum, "SNARE", Role::Snare, 1, 482, 4},   // TWO WEATHERS
-    {core::unit::Drum, "TOM", Role::Tom, 1, 486, 5},   // TWO WEATHERS
-    {core::unit::Modal, "WOOD", Role::Perc, 1, 491, 3},   // TWO WEATHERS
-    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 494, 4},   // TWO WEATHERS
-    {core::unit::Metal, "BELL", Role::Perc, 1, 498, 3},   // TWO WEATHERS
-    {core::unit::Prism, "PWM PAD", Role::Pad, 3, 501, 6},   // TWO WEATHERS
-    {core::unit::Fm, "BELL", Role::Chord, 2, 507, 8},   // TWO WEATHERS
-    {core::unit::Drum, "KICK", Role::Kick, 1, 515, 5},   // HALL OF ECHOES
-    {core::unit::Drum, "CLAP", Role::Snare, 1, 520, 4},   // HALL OF ECHOES
-    {core::unit::Drum, "SNARE", Role::Snare, 1, 524, 5},   // HALL OF ECHOES
-    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 529, 4},   // HALL OF ECHOES
-    {core::unit::Modal, "WOOD", Role::Perc, 1, 533, 3},   // HALL OF ECHOES
-    {core::unit::Drum, "CLAP", Role::Snare, 1, 536, 6},   // HALL OF ECHOES
-    {core::unit::String, "BASS", Role::Bass, 1, 542, 4},   // HALL OF ECHOES
-    {core::unit::Prism, "SAW BASS", Role::Lead, 1, 546, 18},   // HALL OF ECHOES
+    {core::unit::Modal, "CONGA", Role::Perc, 1, 436, 4},   // SLOW BURN
+    {core::unit::Fm, "BELL", Role::Lead, 2, 440, 6},   // SLOW BURN
+    {core::unit::Prism, "DRAWBAR", Role::Chord, 3, 446, 8},   // SLOW BURN
+    {core::unit::Fm, "BASS", Role::Bass, 1, 454, 7},   // SLOW BURN
+    {core::unit::Fm, "CHORD", Role::Lead, 1, 461, 16},   // SLOW BURN
+    {core::unit::Drum, "KICK", Role::Kick, 1, 477, 6},   // TWO WEATHERS
+    {core::unit::Drum, "SNARE", Role::Snare, 1, 483, 4},   // TWO WEATHERS
+    {core::unit::Drum, "TOM", Role::Tom, 1, 487, 5},   // TWO WEATHERS
+    {core::unit::Modal, "WOOD", Role::Perc, 1, 492, 3},   // TWO WEATHERS
+    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 495, 4},   // TWO WEATHERS
+    {core::unit::Metal, "BELL", Role::Perc, 1, 499, 3},   // TWO WEATHERS
+    {core::unit::Prism, "PWM PAD", Role::Pad, 3, 502, 6},   // TWO WEATHERS
+    {core::unit::Fm, "BELL", Role::Chord, 2, 508, 8},   // TWO WEATHERS
+    {core::unit::Drum, "KICK", Role::Kick, 1, 516, 5},   // HALL OF ECHOES
+    {core::unit::Drum, "CLAP", Role::Snare, 1, 521, 4},   // HALL OF ECHOES
+    {core::unit::Drum, "SNARE", Role::Snare, 1, 525, 5},   // HALL OF ECHOES
+    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 530, 4},   // HALL OF ECHOES
+    {core::unit::Modal, "WOOD", Role::Perc, 1, 534, 3},   // HALL OF ECHOES
+    {core::unit::Drum, "CLAP", Role::Snare, 1, 537, 6},   // HALL OF ECHOES
+    {core::unit::String, "BASS", Role::Bass, 1, 543, 4},   // HALL OF ECHOES
+    {core::unit::Prism, "SAW BASS", Role::Lead, 1, 547, 18},   // HALL OF ECHOES
 };
 inline constexpr KitFx kKitFx[] = {
     {FX_DELAY, 8, 2}, {FX_DELAY, 9, 70}, {FX_DELAY, 0, 2}, {FX_DELAY, 2, 47}, {FX_DELAY, 3, 64}, {FX_REVERB, 8, 3}, {FX_REVERB, 9, 57}, {FX_REVERB, 1, 68}, {FX_REVERB, 2, 57},   // PORCH LIGHT

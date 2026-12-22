@@ -91,6 +91,7 @@
     X(KnobNotKept, "KNOB IS NOT KEPT")                      \
     X(SongKnobsFull, "SONG KNOBS ARE FULL")                 \
     X(ChangesKept, "# CHANGES KEPT")                        \
+    X(ChangesFellOff, "# CHANGES FELL OFF")                 \
     X(SongMade, "SONG MADE: # SLOTS")                       \
     X(SongFullLost, "SONG FULL: # LOST")                    \
     X(RecWritesThese, "REC WRITES THESE")                    \
