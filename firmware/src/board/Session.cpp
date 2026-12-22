@@ -152,6 +152,7 @@ const SessionRun kK10[] = {
     {"play by hand", 520, SessionScene::Kept, 1, LoadByHand, 3600, 4000},
     {"demo full gov", 520, SessionScene::DemoFull, 1, LoadNone, 60, 4000},
     {"full mix gov", 520, SessionScene::Stress, 1, LoadBrowse, 60, 4000, FxFull},
+    {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
     {"grain", 520, SessionScene::Grains, 0, LoadNone, 30, 4000},
     {"grain octave up", 520, SessionScene::GrainsUp, 0, LoadNone, 30, 4000},
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},

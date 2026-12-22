@@ -23,11 +23,12 @@ constexpr bool kPackedCode = true;
 constexpr bool kPackedCode = false;
 #endif
 
-enum class SessionScene : uint8_t { Boot, Stress, Demo, DemoV0, DemoFull, StressVoices, Kept, Presets, Views, Worlds, Engines, Chords, Grains, GrainsUp };   // Boot: factory project 0 (DEMO's pattern); Stress: design §8.1; Demo: the demo set; DemoFull: the demo set with every lane in (K4); StressVoices: the stress scene asking for more voices than the pool has (K6)
+enum class SessionScene : uint8_t { Boot, Stress, Demo, DemoV0, DemoFull, StressVoices, Kept, Presets, Views, Worlds, Engines, Chords, Grains, GrainsUp, AtOnce };   // Boot: factory project 0 (DEMO's pattern); Stress: design §8.1; Demo: the demo set; DemoFull: the demo set with every lane in (K4); StressVoices: the stress scene asking for more voices than the pool has (K6)
                                                                   // (D02); DemoV0: the demo play-through's project
 // K8. Kept: whatever a start loads, the player's own song, and it is kept as they play (every other scene leaves that song alone); each start of such a run
 // writes a line saying what came back. Presets: the voice stress on the six dearest shipped presets. Views, Worlds, Engines: what the view tours look at.
-// K9. Chords: long tails. K10. Grains, GrainsUp: one GRAIN lane at its densest, at its own pitch and an octave up (board/SessionParts.h).
+// K9. Chords: long tails. K10. Grains, GrainsUp: one GRAIN lane at its densest, at its own pitch and an octave up; AtOnce: the stress scene as a song with
+// every knob a song can hold gliding (board/SessionParts.h).
 enum SessionLoad : uint16_t { LoadNone = 0, LoadBrowse = 1, LoadTour = 2, LoadTaps = 4,   // what the runner does while it plays (taps: a person
                                                                                        // taps keys, as the screen asks; the runner presses nothing)
                              LoadSave = 8,      // before playing: save the scene to the K2 card slot (NMPJ)
@@ -51,7 +52,7 @@ enum SessionFx : uint8_t { FxPlain = 0, FxComp = 1, FxChorus = 2, FxAmp = 3, FxF
                           FxFullLite = 7 };   // K6: the full mix with the amp held at LITE (FxSection::setAmpLiteProbe), for LITE's cost beside the full amp's
 
 // The parts a run plays one after another (board/SessionParts.h); the run ends with the last
-enum class SessionParts : uint8_t { None, Songs, Chords, Moves };
+enum class SessionParts : uint8_t { None, Songs, Chords, Moves, AtOnce };
 
 struct SessionRun {
     const char* name;
