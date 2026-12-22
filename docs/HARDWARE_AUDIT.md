@@ -217,7 +217,7 @@ Status (2026-12-18). The items are filed as issues #65-#77. **Landed:** 1 (#79),
 | 14 | `invalidateAfterDma` alignment assert | Prevents latent corruption | Low | Host compile + review | N |
 | 15 | LCD: elide repeated ODR stores; coalesce windows; dirty bounds instead of hash-all | −33% on fills; −~1.9 ms hash/frame | Low (golden gate covers pixels) | Step 10, `lastPresentUs` | Y |
 | 16 | Split `present()` across loop passes | Main-loop responsiveness during page turns | Low-medium | Step 11 | Y |
-| 17 | Timer-sampled encoder decoder (2-4 kHz) or encoder EXTI above audio; precompute `usToCycles` | Correct direction under load; 2× resolution | Low-medium (feel changes) | Fast-spin test under torture scene | Y |
+| 17 | **Landed (TIM7, 4 kHz, below audio: `board/Knob.h`).** Timer-sampled encoder decoder (2-4 kHz) or encoder EXTI above audio; precompute `usToCycles` | Correct direction under load; 2× resolution | Low-medium (feel changes) | Fast-spin test under torture scene | Y |
 | 18 | MIDI/sync timestamping (CYCCNT) and sample-offset application | Jitter ≪ 0.7 ms independent of block size | Medium (both targets) | Scope sync out vs in | Y |
 | 19 | Lower I2C3 DMA stream priority; ES0491 §2.5.1 bit for UART DMA | Correctness in principle | Low | Review | N |
 | 20 | Selective O3 on ITCM functions; `-flto` size experiment | Unverified CPU gain / flash relief | Medium (flash, gen_itcm naming) | Step 1 sizes + step 7 | Y |

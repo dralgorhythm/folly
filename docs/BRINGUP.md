@@ -51,8 +51,9 @@ Check in this order; each step names what to change if it fails.
 3. **Keys.** Each key should do what its stock legend's function is mapped to (`board/Input.cpp`, `kLeftKeys`, `kRightKeys`; the
    stock enums give the bit order). Note: the left 3x3 keeps the stock order: its top row prints **● + ○** (ADD, UP, CLEAR) and its bottom row **C − P** (− is
    DOWN), so + − ◁ ▷ are a cross around OK. `web/test/site.mjs` holds the web panel to this table. The bottom-left key (stock SONG) is unassigned.
-4. **Encoders.** `Input::kKnobOfEncoder` (which encoder is T1..B4), `kDirection` (+1/-1 per knob) and `kEventsPerDetent` (2; the
-   stock firmware uses 2 to 6 per step) are guesses until a knob is turned.
+4. **Encoders.** `Input::kKnobOfEncoder` (which encoder is T1..B4), `kDirection` (+1/-1 per knob) and `Knob::kStepsPerDetent`
+   (4, one whole cycle: 24 a turn). TIM7 samples both lines of every encoder (`board/Knob.h`). A knob that misbehaves: turn it ten times one way,
+   STOP, and read its `knob_` line in `NEMDIAG.TXT`. `raw_a` far from `raw_b`: one line does not switch. `right` near `left`: the lines overlap or chatter.
 5. **LEDs.** Layer LEDs: selected lane lit, flicker on hits; in STEP the lit steps, the cursor blinking. The level bars follow the
    output.
    **Boot image.** `Lcd::showBootImage` (from `main`, straight after `Lcd::init`) draws the picture in flash (`gfx/BootImage.*`, data from `tools/gen_boot_image.py`, source
