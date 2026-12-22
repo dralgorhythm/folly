@@ -35,6 +35,12 @@ struct NoteStart {
     uint8_t sampler;       // which of the two `pitch` is (the part's type when the step was read)
     uint8_t value;         // a world hit's value, 0..127 (design L4): what LISTEN's VALUE reads (audio/Listens.h); 0 for every other hit.
                            // (Here, in the padding before vel01: a bigger NoteStart costs every queued event's copy, seq.step +3.7% on QEMU.)
+    // A chord step's notes say where its root is, for a sound that plays only that (app/ChordSound.h). On the first note: kChordRoot, it is the root
+    // itself, or the semitones from it to the root (so the root can start at once, not at the end of a strum). On the others: kChordOther. 0: not a
+    // chord (a single note, an arpeggio's, a world's hit).
+    // A distance is never either constant: it stays inside one voiced chord (tests/app/test_chord_sound.cpp measures the widest).
+    static constexpr int8_t kChordRoot = 127, kChordOther = -128;
+    int8_t toRoot = 0;     // (beside `value`: one store clears both)
     float vel01;
     int8_t slice;          // a sampler lane: the slice it plays, -1 the sample as ever
     uint8_t sliceRev;      // 1: this hit plays its slice the other way round (RND REV)
@@ -46,6 +52,7 @@ struct NoteStart {
     static constexpr uint8_t kNoAhead = 0xFF;
     uint8_t ahead = kNoAhead;
 };
+static_assert(sizeof(NoteStart) == 24, "a bigger NoteStart costs every queued event's copy (see value)");
 
 class NoteSink {
    public:
@@ -243,6 +250,7 @@ class Sequencer {
     // a root to the key (SampleLib::keyShift), so degree 0 sounds the key. An untagged sample plays the same intervals from its own pitch.
     int smpTonic(int li) const { return laneTonic(laneRoot(li), pj_.key); }
     void toTonic(int li, int* notes, int n) const;   // (out of line: the step block pays one flag test)
+    int8_t toRoot(int li, Follow f, bool smp, int stepNote, core::Tick t, const int* notes, int n);
     // Which pass of lane li step line `place` of the playing Ground is in, counted since the Ground landed (or PLAY): what COND_FIRST and A of B
     // read. A lane shorter than its Ground passes several times in each of the Ground's; `place` may be groundLen() (the next pass's first line).
     uint32_t lanePass(int li, uint32_t place) const {

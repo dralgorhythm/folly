@@ -337,6 +337,7 @@ void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf) {
     Sound& s = pj.sounds[lane];
     s.engine = engine;
     s.preset = -1;
+    s.stacks = 0;
     s.trim = 0;   // (it matched the old sound)
     defaultValues(s.params, cap::kSoundParams, engine, paramsOf);
     for (Ground& g : pj.grounds) clearLaneEngineLocks(g, lane);
