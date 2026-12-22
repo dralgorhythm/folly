@@ -187,7 +187,61 @@ static void tape() {
     ok(was > 0.035, "TAPE hard right bends it far enough to hear plainly", was);
 }
 
+// REPEAT on drums: short hits on a grid with silence between them, grabbed anywhere in a step, at every stop on both sides. The loop is never the
+// gap between two hits, never far over the mix, starts in time, and an unlucky moment sounds like a lucky one.
+static void repeatOnHits() {
+    using R = fx::FxRepeat;
+    constexpr int kBpm = 120, kStep = (int)(kSr * 60.0f / kBpm) / 4;   // count-ok: four steps a beat
+    double least = 1e9, most = 0.0, late = 0.0;
+    for (const int knob : {11, 400, 700, 1000, -11, -400, -700, -1000})
+        for (int part = 0; part < 8; ++part) {   // count-ok: eighths of a step
+            fx::FxPunch p;
+            p.prepare(kSr);
+            p.setModel(fx::FxPunch::REPEAT);
+            p.setBpm(kBpm);
+            p.set(0, 0);
+            const long grab = 24L * kStep + part * kStep / 8;   // count-ok: a bar and a half in
+            std::vector<float> out;
+            double mix = 0.0;
+            for (long t = 0; t < grab + 16L * kStep; t += kBlock) {   // count-ok: a bar of the loop
+                float l[kBlock], r[kBlock];
+                if (t >= grab && t < grab + kBlock) p.set(knob, 0);
+                for (int i = 0; i < kBlock; ++i) {
+                    const long at = t + i, step = at / kStep, in = at % kStep;
+                    if (!in) p.hit(i);
+                    const float a = step % 4 == 0 ? 0.8f : 0.2f;   // count-ok: a kick on the beat, hats between
+                    l[i] = r[i] = in < 1500 ? a * sinf(6.2831853f * (step % 4 ? 3000.0f : 80.0f) * (float)in / kSr) * expf(-(float)in / 400.0f) : 0.0f;   // count-ok: 34 ms
+                    if (at >= 8L * kStep && at < 24L * kStep) mix += (double)l[i] * l[i];   // count-ok: the bar before
+                }
+                p.process(l, r, kBlock);
+                out.insert(out.end(), l, l + kBlock);
+            }
+            mix /= 16.0 * kStep;
+            const long from = grab + 8L * kStep;
+            const int len = p.repeat().sliceLen();
+            double loop = 0.0;
+            for (int i = 0; i < len; ++i) loop += (double)out[(size_t)(from + i)] * out[(size_t)(from + i)] / len;
+            const double db = 10.0 * log10(loop / mix + 1e-12);
+            least = fmin(least, db);
+            most = fmax(most, db);
+            if (knob > 0) {   // straight: each hit starts on the grid the song was on (32nds at the shortest)
+                int quiet = 0, onset = -1;
+                for (int i = 0; i < 2 * len && onset < 0; ++i) {
+                    if (fabsf(out[(size_t)(from + i)]) < 0.002f) ++quiet;
+                    else if (quiet > 400) onset = i;   // count-ok: a gap no wave of these leaves
+                    else quiet = 0;
+                }
+                const int grid = kStep / 2, off = (int)((from + onset) % grid);
+                if (onset >= 0) late = fmax(late, off > grid / 2 ? grid - off : off);
+            }
+        }
+    ok(least > -9.0, "REPEAT on hits: the quietest loop against the mix, dB", least);
+    ok(most < 3.0, "REPEAT on hits: the loudest", most);
+    ok(late < 0.004 * kSr, "REPEAT on hits: the loop plays in time (samples off the grid)", late);
+}
+
 int main() {
+    repeatOnHits();
     {   // centre: untouched, bit for bit, and nothing runs
         fx::FxPunch p;
         p.prepare(kSr);

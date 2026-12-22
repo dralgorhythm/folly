@@ -1121,14 +1121,16 @@ DBOY_COLD void Sequencer::songLand(core::Tick t) {
     knobsHome(pj_, tp_.knobs, tp_.cards);
     tp_.knobs.n = 0;
     tp_.cards.unbase(pj_);
-    songswap::first(pj_, *s.other);
+    const int to = s.ground < kGrounds ? s.ground : 0;
+    s.left = tp_.pat;
+    songswap::first(pj_, *s.other, to);
     pj_.idle = 0;   // (which sounds nothing plays was the other song's answer: none is skipped until the main loop has looked again)
     tp_.cards.rebase(pj_);
     performers_.drop();   // (what glided was the other song's)
     soundsLanded_ = true;
     tp_.nextPat = -1;
     tp_.jumpTo = -1;
-    tp_.pat = 0;   // (a song begins on its first Ground)
+    tp_.pat = (uint8_t)to;   // (a song begins on its first Ground; one UNDO brings back, on the Ground it left on)
     tp_.patChanges = tp_.patChanges + 1;
     tp_.landedAtMs = lastMs_;
     readTempo(false);
