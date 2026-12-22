@@ -55,6 +55,8 @@ constexpr int16_t kPan[kDemoLanes] = {0, 0, 300, -450, 650, -400, 0, 0, 300, -15
 constexpr int16_t kReverb[kDemoLanes] = {0, 160, 0, 120, 200, 300, 0, 220, 420, 520}, kDelay[kDemoLanes] = {0, 0, 0, 0, 250, 0, 0, 160, 260, 280};
 // COLOUR FILTER (per mille, 0 open): the closed hat thinned from below, the marimba and the bell darker, so the tune and the cymbals have the top
 constexpr int16_t kFilter[kDemoLanes] = {0, 0, 200, 0, 0, -250, 0, 0, -260, 0};
+// COLOUR LOUD: how loud each runs into DRIVE on its own pattern, as tools/phrase_level.py measures a preset's (TOM: the preset's)
+constexpr uint8_t kLoud[kDemoLanes] = {9, 17, 26, 27, 51, 21, 28, 14, 19, 22};
 constexpr int16_t kPercTrim = 140;   // 0.1 dB: the trickle's hits are soft, and LEVEL alone left it 44 dB under the mix
 constexpr int16_t kBellIndex = 280;   // FM INDEX (of 1000): at the preset's 450 the bell alone filled 2 to 8 kHz
 constexpr int kClapLate = 5;        // ticks: the clap sits behind the beat
@@ -257,6 +259,7 @@ bool makeDemo(Project& pj) {
     pj.sounds[D_STAB].role = (uint8_t)Role::Chord;
     for (int l = 0; l < cap::kLanes; ++l) {
         pj.sounds[l].colour[engines::colour::LEVEL] = kLevel[l];
+        pj.sounds[l].colour[engines::colour::LOUD] = kLoud[l];
         pj.sounds[l].colour[engines::colour::DUCK] = kDuck[l];
         pj.sounds[l].colour[engines::colour::PAN] = kPan[l];
         pj.sounds[l].colour[engines::colour::FILTER] = kFilter[l];

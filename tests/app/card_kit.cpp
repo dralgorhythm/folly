@@ -13,6 +13,8 @@
 //     level                                          a line per lane: `level <lane> <loudness LUFS> <peak dBFS>`, the lane alone, dry, playing its
 //                                                    (`place` instead: `place <lane> <bright> <length>`, the bytes of Place.h, on the same phrase)
 //                                                    role's phrase (kPhrases): what the ear gets in a song, not what one hit's peak says
+//     loud                                           `loud <lane> <LOUD> <error dB>`: COLOUR's LOUD (engines/ColourParams.h), the one that keeps the
+//                                                    phrase's loudness nearest its own over the whole of DRIVE, and how far off that still is
 //     play <Starter card> <seconds> <break lane> <out.wav>   the Starter's Ground on this kit; the break lane, hit once a pass, joins half-way
 #include <math.h>
 #include <stdio.h>
@@ -192,44 +194,77 @@ const Phrase& phraseOf(const Sound& s) {
     return kPhrases[4];   // count-ok: PERC, for a sound with no role
 }
 
-bool levels(const Kit& k, const SampleLib& lib, bool places) {
+// Lane `lane` alone, dry, playing its role's phrase; `drive`: at that much DRIVE instead of its own, with no LOUD, BITS or RATE.
+bool phrase(const Kit& k, const SampleLib& lib, int lane, std::vector<float>& L, std::vector<float>& R, int drive = -1) {
     static Project pj;
+    makeNewProject(pj);
+    applyKit(pj, k);
+    defaultFx(pj.fx);
+    cut(pj, lib);
+    pj.bpm = kPhraseBpm;
+    Ground& g = pj.grounds[0];
+    makeGround(g);
+    const Phrase& ph = phraseOf(k.sounds[lane]);
+    const int len = (int)strlen(ph.hits), steps = std::max(len, kPhraseBars * cap::kStepsPerBar);
+    g.bars = (uint8_t)(steps / cap::kStepsPerBar);
+    LaneHead& h = g.lanes[lane];
+    h.source = SRC_STEPS;
+    h.len = (uint8_t)steps;
+    h.root = (uint8_t)ph.root;
+    h.gate = (uint8_t)ph.gate;
+    h.pitch = 0;   // Follow::Free: the notes as written
+    for (int i = 0, hit = 0; i < steps; ++i) {
+        const char c = ph.hits[i % len];
+        if (c == '.') continue;
+        StepCore& st = stepAt(g, lane, i);
+        st.flags |= kStepOn;
+        st.vel = c == 'X' ? 124 : c == 'o' ? 56 : 100;   // (as a Starter's hits: app/Starters.cpp)
+        st.gate = (uint8_t)ph.gate;
+        st.note = ph.notes[hit++ % 4];
+        for (int n = 0; ph.chord && n < kChordCount; ++n)
+            if (!strcmp(kChords[n].name, ph.chord)) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), (int16_t)n);
+    }
+    for (int i = 0; i < cap::kLanes; ++i) {
+        pj.sounds[i].mute = i != lane;
+        pj.sounds[i].colour[engines::colour::DELAY] = pj.sounds[i].colour[engines::colour::REVERB] = 0;
+    }
+    if (drive >= 0) {
+        int16_t* c = pj.sounds[lane].colour;
+        c[engines::colour::DRIVE] = (int16_t)drive;
+        c[engines::colour::LOUD] = c[engines::colour::BITS] = c[engines::colour::RATE] = 0;
+    }
+    refreshIdle(pj);
+    return render(pj, lib, (int)(15.0 * steps / kPhraseBpm * kRate), L, R, [](int) {});
+}
+
+bool driveLoud(const Kit& k, const SampleLib& lib) {
+    constexpr int kDrives[] = {150, 400, 1000};   // count-ok: places of the knob; what lies between follows
     for (int lane = 0; lane < cap::kLanes; ++lane) {
         if (k.sounds[lane].engine == core::kNoUnit) continue;
-        makeNewProject(pj);
-        applyKit(pj, k);
-        defaultFx(pj.fx);
-        cut(pj, lib);
-        pj.bpm = kPhraseBpm;
-        Ground& g = pj.grounds[0];
-        makeGround(g);
-        const Phrase& ph = phraseOf(k.sounds[lane]);
-        const int len = (int)strlen(ph.hits), steps = std::max(len, kPhraseBars * cap::kStepsPerBar);
-        g.bars = (uint8_t)(steps / cap::kStepsPerBar);
-        LaneHead& h = g.lanes[lane];
-        h.source = SRC_STEPS;
-        h.len = (uint8_t)steps;
-        h.root = (uint8_t)ph.root;
-        h.gate = (uint8_t)ph.gate;
-        h.pitch = 0;   // Follow::Free: the notes as written
-        for (int i = 0, hit = 0; i < steps; ++i) {
-            const char c = ph.hits[i % len];
-            if (c == '.') continue;
-            StepCore& st = stepAt(g, lane, i);
-            st.flags |= kStepOn;
-            st.vel = c == 'X' ? 124 : c == 'o' ? 56 : 100;   // (as a Starter's hits: app/Starters.cpp)
-            st.gate = (uint8_t)ph.gate;
-            st.note = ph.notes[hit++ % 4];
-            for (int n = 0; ph.chord && n < kChordCount; ++n)
-                if (!strcmp(kChords[n].name, ph.chord)) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), (int16_t)n);
+        const auto level = [&](int drive, double& out) { std::vector<float> L, R; if (!phrase(k, lib, lane, L, R, drive)) return false; out = loudness(L, R, kRate); return true; };
+        double rest = 0, adds[std::size(kDrives)];   // what the clipper itself adds, without the cut
+        if (!level(0, rest)) return false;
+        for (size_t i = 0; i < std::size(kDrives); ++i) {
+            if (!level(kDrives[i], adds[i])) return false;
+            adds[i] -= rest + 20 * log10(engines::colour::driveCut(kDrives[i]));
         }
-        for (int i = 0; i < cap::kLanes; ++i) {
-            pj.sounds[i].mute = i != lane;
-            pj.sounds[i].colour[engines::colour::DELAY] = pj.sounds[i].colour[engines::colour::REVERB] = 0;
+        int best = 0;
+        double off = 1e9;
+        for (int at = 1; at <= engines::colour::kParamDefs[engines::colour::LOUD].hi; ++at) {
+            double worst = 0;
+            for (size_t i = 0; i < std::size(kDrives); ++i) worst = fmax(worst, fabs(adds[i] + 20 * log10(engines::colour::driveCut(kDrives[i], at))));
+            if (worst < off) { off = worst; best = at; }
         }
-        refreshIdle(pj);
+        printf("loud %d %d %.2f\n", lane, best, off);
+    }
+    return true;
+}
+
+bool levels(const Kit& k, const SampleLib& lib, bool places) {
+    for (int lane = 0; lane < cap::kLanes; ++lane) {
+        if (k.sounds[lane].engine == core::kNoUnit) continue;
         std::vector<float> L, R;
-        if (!render(pj, lib, (int)(15.0 * steps / kPhraseBpm * kRate), L, R, [](int) {})) return false;
+        if (!phrase(k, lib, lane, L, R)) return false;
         if (places) {
             const place::Place at = place::measure(L, R, kRate);
             printf("place %d %d %d\n", lane, place::bright(at), place::length(at));
@@ -355,6 +390,8 @@ int main() {
             ok = !gBanks.b.empty();
         } else if (op == "level" || op == "place") {
             ok = levels(kit, lib->lib, op == "place");
+        } else if (op == "loud") {
+            ok = driveLoud(kit, lib->lib);
         } else if (op == "play") {
             double seconds = 0;
             ok = (bool)(in >> a >> seconds >> b) && b >= 0 && b < cap::kLanes && play(kit, lib->lib, a, seconds, b, rest());

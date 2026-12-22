@@ -4,7 +4,7 @@
 
     tools/card_kits.py check        exit 1 on a finding, or when a .KIT file is stale
     tools/card_kits.py gen          writes content/kits/card/*.KIT
-    tools/card_kits.py trim         sets every sound's "level" so it lands on its role's target, then gen
+    tools/card_kits.py trim         sets every sound's "level" so it lands on its role's target, and COLOUR LOUD, then gen
     tools/card_kits.py play DIR     DIR/<KIT>.wav: its Starter's Ground on the kit, the break joining half-way
     tools/card_kits.py --self-test  planted faults are each reported
 
@@ -206,7 +206,18 @@ def save(data):
     open(DATA, "w").write("{\n%s,\n  \"kits\": [\n%s\n  ]\n}\n" % (top, ",\n".join(kits)))
 
 
+def drive_match(data, src, errs):
+    """Every sound's COLOUR LOUD as measured: what DRIVE's level match goes by (tests/app/card_kit.cpp)."""
+    for k in data["kits"]:
+        out, err = bench(lines_of(k, src) + ["loud"])
+        if err:
+            errs.append("kit %s: %s" % (k["name"], err))
+        for s, l in zip(k["sounds"], [l for l in out.splitlines() if l.startswith("loud ")]):
+            s.setdefault("colour", {})["LOUD"] = int(l.split()[2])
+
+
 def trim(data, src, errs):
+    drive_match(data, src, errs)
     for _ in range(2):   # (once more, for a sound whose COLOUR drive or the clip answers the level)
         for k in data["kits"]:
             for s, (loud, _) in zip(k["sounds"], levels(k, src, errs)):

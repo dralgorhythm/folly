@@ -510,11 +510,11 @@ def kit_table(kits, fw):
             pnames = [p[0] for p in e["params"]]
             cnames = [p[0] for p in fw["colour"]]
             row = ["{%d, %d}" % (pnames.index(n), v) for n, v in (snd.get("set") or {}).items()]
-            row += ["{kSetColour + %d, %d}" % (cnames.index(n), v) for n, v in (snd.get("colour") or {}).items()]
+            row += ["{kSetColour + %d, %d}" % (cnames.index(n), v) for n, v in (snd.get("colour") or {}).items() if n != "LOUD"]   # (LOUD, which every sound has, sits in its row)
             if row:
                 sets.append(", ".join(row) + ",   // %s %s" % (k["name"], snd["sound"]))
-            sounds.append("{core::unit::%s, %s, Role::%s, %d, %d, %d},   // %s" % (
-                ENGINES[eng][1], cstr(preset), fw["roles"][snd["role"]][0], snd.get("voices", 1), nsets, len(row), k["name"]))
+            sounds.append("{core::unit::%s, %s, Role::%s, %d, %d, %d, %d},   // %s" % (
+                ENGINES[eng][1], cstr(preset), fw["roles"][snd["role"]][0], snd.get("voices", 1), nsets, len(row), (snd.get("colour") or {}).get("LOUD", 0), k["name"]))
             nsets += len(row)
         fx_rows, _ = fx_sets(k.get("fx", {}), fw)
         if fx_rows:

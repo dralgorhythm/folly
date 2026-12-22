@@ -1,7 +1,7 @@
 // Where a descriptor's value (an engine's, COLOUR's: core/ParamDef.h) sits on its knob's travel, and where a turn takes it. Most travel evenly.
 // A time or a frequency travels by ratio: even milliseconds put PRISM's ATTACK at 33 ms one detent after 2, and spent two thirds of DECAY's
 // travel on lengths that sound alike (tests/app/knob_reach.cpp measures it). Only the hand and the drawn bar go through here: what is stored
-// is the value, so no saved sound changes.
+// is the value, so no saved sound changes. A knob whose value counts down (core::kDown) travels from its top to one over its bottom, which is OFF.
 #pragma once
 #include <math.h>
 
@@ -20,6 +20,7 @@ inline float travelRatio(const core::ParamDef& d) { return d.lo > 0 && (float)d.
 // `hi`: the knob's top now (a SAMPLE knob's is the last sample there is). 0..1 from lo to hi.
 inline float travelOf(const core::ParamDef& d, int hi, int v) {
     if (hi <= d.lo) return 0.0f;
+    if (d.flags & core::kDown) return v <= d.lo ? 0.0f : (float)(hi - v) / (float)(hi - d.lo - 1);
     const float even = (float)(v - d.lo) / (float)(hi - d.lo);
     if (!byRatio(d)) return even;
     const float r = travelRatio(d);

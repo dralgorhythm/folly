@@ -23,10 +23,13 @@ enum class Display : uint8_t {
     CentiHz,    // hundredths of a Hz
     HectoHz,    // hundreds of Hz; 0 and the top are OFF (a converter at the full rate)
     Sample,     // a sample of the library (app/SampleLib.h), by its number now: its name. Only an engine's value 0 (core/Id.h playsSample)
+    Bits,       // a word length: 0 and the top are OFF
+    Crush,      // 0..1000 read as the bits left of ten, down to two; 0 is OFF (COLOUR's BITS)
 };
 
 enum ParamFlag : uint8_t {
     kLive = 1,   // a performance knob: safe to turn while it plays, and it sits on its key's first face (design section 11)
+    kDown = 2,   // less of it is more of the effect (a converter's bits and rate): a turn right takes it down from its top, and its bar fills that way
 };
 
 struct ParamDef {

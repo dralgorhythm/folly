@@ -30,6 +30,7 @@ struct __attribute__((packed)) KitSoundDef {
     uint8_t voices;
     uint16_t set0;   // its sets in kKitSets
     uint8_t nSets;
+    uint8_t loud;    // COLOUR's LOUD (engines/ColourParams.h)
 };
 
 // One value of a kit's effects over their defaults, as the project stores it (app/FxParams.h: the view, its value index, the number).

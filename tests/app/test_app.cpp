@@ -4939,6 +4939,40 @@ static void testGlobalAndMod() {
     ok(r.val(2) == "AMP", "its LFO stops at AMP: " + r.val(2));
 }
 
+// BITS and RATE say how much is lost: on every sound a turn right loses more, the bar grows with it, and the number is what is left
+static void testGritTurnsOneWay() {
+    struct Face { const char* who; UnitId engine; int page; };
+    const Face faces[] = {{"PRISM", core::unit::Prism, enginePage("GRIT")}, {"COLOUR+", core::unit::Drum, kFaceColourDeep}, {"SAMPLER", core::unit::Sampler, PG_GRIT}};
+    for (const Face& f : faces) {
+        Rig r;
+        makeSound(r.pj->sounds[r.ui->part()], f.engine, engines::paramsOf);
+        if (f.engine == core::unit::Sampler) defaultLanePages(reinterpret_cast<int16_t(*)[kParamsPerPage]>(r.pj->sounds[r.ui->part()].params));
+        r.page(f.page);
+        int seen = 0;
+        for (int i = 0; i < 8; ++i) {
+            const std::string name = r.label(i);
+            if (name != "BITS" && name != "RATE") continue;
+            ++seen;
+            const std::string who = std::string(f.who) + " " + name, rest = r.val(i);
+            ok(r.cell(i).bar == 0.0f, who + " rests at the left: " + rest);
+            r.turn(i, -3);
+            ok(r.val(i) == rest, who + " has nothing to its left: " + r.val(i));
+            float bar = 0.0f;
+            bool grows = true;
+            for (int k = 0; k < 400; ++k) { r.turn(i, 1); grows = grows && r.cell(i).bar >= bar; bar = r.cell(i).bar; }
+            ok(grows && bar == 1.0f, who + "'s bar fills to the right");
+            const std::string most = r.val(i);
+            ok(most != rest && most != "OFF", who + " is at its dirtiest there: " + most);
+            if (name == "BITS") ok(has(most, " bit") && atof(most.c_str()) <= 2.0, who + " counts the bits left: " + most);
+            r.turn(i, -1);
+            ok(r.cell(i).bar < 1.0f && atof(r.val(i).c_str()) != atof(most.c_str()), who + " comes back: " + r.val(i));
+            for (int k = 0; k < 400; ++k) r.turn(i, -1);
+            ok(r.val(i) == rest, who + " and is clean again: " + r.val(i));
+        }
+        ok(seen == 2, std::string(f.who) + " has both");
+    }
+}
+
 static void testExportScreen() {
     Rig r;
     r.memory(); r.turn(4, kFactoryProjects + kCardSlots);
@@ -7684,6 +7718,7 @@ static void testListenMarks() {
 }
 
 int main() {
+    testGritTurnsOneWay();
     testCardHomes();
     testListenMarks();
     shippedPresets();   // the library, as the card would give it

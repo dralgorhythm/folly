@@ -6,6 +6,7 @@ content/engines/*.PRS what it bakes to (version 2 card files, app/PresetFile.h: 
     tools/engine_presets.py gen            rewrite content/engines/*.PRS from the data, and content/kits/ALTS.TXT from the kits' alternates
     tools/engine_presets.py render DIR     one WAV per preset into DIR (the listening set), and a table of what each measures
     tools/engine_presets.py kits trim      move each kit sound's COLOUR LEVEL onto its role's target (then tools/starters.py gen)
+    tools/engine_presets.py kits loud      measure each kit sound's COLOUR LOUD, what DRIVE's level match goes by (then tools/starters.py gen)
     tools/engine_presets.py kits           the kit lints E3 E4 E5 below, every finding listed (check counts them against "kit_bar")
     tools/engine_presets.py kits alts      propose each kit's alternates (E2) into content/kits/factory.json "alts": a starting point to listen to
     tools/engine_presets.py trim           rewrite each preset's COLOUR LEVEL in the data so its loudness sits on its role's target (E4)
@@ -219,6 +220,7 @@ def record(s, engs, colour):
     eng = engs[s["sound"].split("/")[0].upper()]
     c = colour_of(s, colour)
     cn = [p["name"] for p in colour]
+    c[cn.index("LOUD")] = c[cn.index("LOUD")] or sound_places.loud_of(s["id"])   # (a kit's sound has its own)
     send = lambda k: (c[cn.index(k)] * 127 + 500) // 1000   # COLOUR's 0..1000 as the file's 0..127 send (Model.cpp sendToColour's inverse)
     roles = prs.ROLES
     return dict(id=s["id"], name=s["name"], engine=eng["id"], role=roles.index(s["role"].upper()), voices=s.get("voices", 1),
@@ -249,10 +251,15 @@ def measure(items, ms, wav_dir=None):
 SONG_LEVELS = {}   # what song_levels has measured in this run: E4, the kits' lints and the self-test ask for the same presets
 
 
+def bench_sound(r):
+    """A record as tools/phrase_level.py takes a sound, but its tag."""
+    return dict(unit=r["engine"], role=r["role"], voices=r["voices"], values=r["v"], colour=r["colour"],
+                files=[(r["sample"], sample_path(r["sample"]))] if r["sample"] else [])
+
+
 def song_levels(recs):
     """{tag: LUFS} of records, each on its role's phrase through the whole instrument (tools/phrase_level.py): what E4, the kits' level and `trim` go by."""
-    sounds = {t: dict(unit=r["engine"], role=r["role"], voices=r["voices"], values=r["v"], colour=r["colour"],
-                      files=[(r["sample"], sample_path(r["sample"]))] if r["sample"] else []) for t, r in recs.items()}
+    sounds = {t: bench_sound(r) for t, r in recs.items()}
     new = {repr(s): dict(s, tag=repr(s)) for s in sounds.values() if repr(s) not in SONG_LEVELS}
     SONG_LEVELS.update(phrase_level.level(list(new.values())) if new else {})
     return {t: SONG_LEVELS[repr(s)] for t, s in sounds.items()}
@@ -490,6 +497,18 @@ def kit_trim(data, engs, colour):
     return moved
 
 
+def kit_loud(engs, colour):
+    """Each kit sound's COLOUR LOUD as measured (tools/phrase_level.py). Rewrites the kits file."""
+    kits = json.load(open(KITS))
+    recs = {(k["id"], i): record(dict(snd, id=0, name=""), engs, colour) for k in kits["kits"] for i, snd in enumerate(k["sounds"])}
+    m = phrase_level.loud([dict(bench_sound(r), tag=t) for t, r in recs.items()])
+    for k in kits["kits"]:
+        for i, snd in enumerate(k["sounds"]):
+            snd.setdefault("colour", {})["LOUD"] = m[k["id"], i][0]
+    write_kits(kits)
+    return len(m), max(off for _, off in m.values())
+
+
 def write_alts(kits):
     """Each kit's "alts" line (after its first line, before "sounds") rewritten or added, the hand layout kept."""
     lines, it = open(KITS).read().split("\n"), iter(kits["kits"])
@@ -521,6 +540,9 @@ def cmd_kits(argv):
     engs, colour = engines()
     if argv[:1] == ["trim"]:
         print("engine_presets: trimmed %d kit sounds (content/kits/factory.json: run tools/starters.py gen)" % kit_trim(data, engs, colour))
+        return 0
+    if argv[:1] == ["loud"]:
+        print("engine_presets: %d kit sounds measured; DRIVE moves none by over %.1f dB (content/kits/factory.json: run tools/starters.py gen)" % kit_loud(engs, colour))
         return 0
     found, swaps = kit_lints(data, engs, colour)
     kits = json.load(open(KITS))
