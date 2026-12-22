@@ -22,6 +22,7 @@ says the work was modified, or when (b3); and the Nemesis name is on the splash,
 | Randomwaves stock firmware parts (board start-up, panel init, SGTL5000 codec driver) | MIT | keep the copyright and permission text in the release notices (done: `firmware/LICENSE.stock-mit`, LICENSES.txt) |
 | Plaits + stmlib (Emilie Gillet) | MIT | same; keep the per-file headers. Never vendor `plaits/test` or `stmlib/test` (GPL upstream; host-only since #368; see `tests/ref/dsp/thirdparty/plaits/PROVENANCE.md`) |
 | STM32 HAL, CubeMX output, device headers, CMSIS | BSD-3 / Apache-2.0 | keep `LICENSE.txt` files and headers; ship the Apache text (done by `make_install_zip.sh`) |
+| newlib (the C library in the firmware), Emscripten's runtime and musl (in the `.wasm`) | BSD-style; MIT | keep the notices in the release's texts: `firmware/LICENSE.newlib`, LICENSES.txt |
 | FatFs (ChaN) | FatFs BSD-style | keep the notice in source; binary-only redistribution needs no notice, we ship it anyway |
 | Chakra Petch, IBM Plex Mono (screen bitmaps), Jersey 10 (site) | OFL-1.1 | ship the OFL texts. "Plex" is a Reserved Font Name: our bitmaps are a converted (modified) font, so never call them Plex in UI or files. Today they are `kMono*`/`kDisplay*`: compliant |
 | Bright Sky pack (HYG v4.1, Stellarium sky cultures) | CC BY-SA 4.0 | ship `CREDITS.TXT` beside the pack (done by `make_sd_content.py`); keep the pack a separate file, not compiled into the firmware or wasm |
@@ -55,9 +56,9 @@ that talk to it over MIDI or files. What it forbids: shipping a binary without t
    next to each `.bin`. LICENSES.txt, the manual and the credits page point at our repository,
    which is private today: that link has to open before a binary goes out.
 2. **Complete Corresponding Source** means everything needed to rebuild the shipped bytes: CMake files, the
-   linker script, `tools/make_*`, and the generators of checked-in tables (`gen_fonts.py`, `gen_boot_image.py`,
-   `gen_theory.mjs`, `bake_pack.py`). `ref/upstream` is not needed for a build, so it stays private. Before the
-   first release, prove it: a clean clone builds a byte-identical `.bin` with `make_install_zip.sh`.
+   linker script, `tools/make_*`, and the generators of checked-in tables (`gen_fonts.py`,
+   `gen_theory.mjs`, `bake_pack.py`). `ref/upstream` is not needed for a build, so it stays private. Proved on
+   2026-12-22: two clean clones and a source package without git gave one image (`docs/RELEASE.md`).
 3. **Modification notice** (§5a): the work must say it was modified and when. `THIRD_PARTY_NOTICES.md` now does;
    LICENSES.txt, the manual and the credits page say the same (R05 #321).
 4. **Installation Information** (§6, User Products): the firmware is made for a consumer device, so we must tell
@@ -68,8 +69,7 @@ that talk to it over MIDI or files. What it forbids: shipping a binary without t
 
 ## (c) Naming
 
-1. **Remove "Nemesis" from everything a user sees**: splash (`content/art/Nemesis.png` via
-   `tools/gen_boot_image.py`, golden `tests/app/boot_image_ref.pgm`), firmware file name
+1. **Remove "Nemesis" from everything a user sees** (done; `tools/release_check.py` holds the packages to it): splash, firmware file name
    (`Drumboy_Pro_Fw_Nemesis_*.bin`, `make_install_zip.sh`), the diagnostics text in `board/Diag.cpp`,
    the site (index and manual), and package names (`nemesis-*-install.zip`).
    Internal identifiers (`nemesis::` namespace, `NEMDIAG.TXT`, `CATHODE/` card folder) carry no legal weight:
