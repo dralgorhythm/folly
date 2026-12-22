@@ -4,7 +4,7 @@
 
     tools/card_kits.py check        exit 1 on a finding, or when a .KIT file is stale
     tools/card_kits.py gen          writes content/kits/card/*.KIT
-    tools/card_kits.py trim         sets every sound's "level" so it lands on its role's target, then gen
+    tools/card_kits.py trim         sets every sound's "level" so it lands on its role's target, and COLOUR LOUD, then gen
     tools/card_kits.py play DIR     DIR/<KIT>.wav: its Starter's Ground on the kit, the break joining half-way
     tools/card_kits.py --self-test  planted faults are each reported
 
@@ -130,6 +130,8 @@ def check_data(data, src):
             presets.check_vals(st, "COLOUR", s.get("colour"), src.colour, errs)
             if {"LEVEL", "PAN"} & set(s.get("colour") or {}):
                 errs.append("%s: COLOUR LEVEL and PAN are the player's" % st)
+            if not (s.get("colour") or {}).get("LOUD"):
+                errs.append("%s: no COLOUR LOUD, so DRIVE would change how loud it is: run tools/card_kits.py trim" % st)
             if "preset" in s:
                 if s["preset"] not in src.presets:
                     errs.append("%s: no factory engine preset %r" % (st, s["preset"])); continue
@@ -230,7 +232,18 @@ def save(data):
     open(DATA, "w").write("{\n%s,\n  \"kits\": [\n%s\n  ]\n}\n" % (top, ",\n".join(kits)))
 
 
+def drive_match(data, src, errs):
+    """Every sound's COLOUR LOUD as measured: what DRIVE's level match goes by (tests/app/card_kit.cpp)."""
+    for k in data["kits"]:
+        out, err = bench(lines_of(k, src) + ["loud %d" % src.starters[k["starter"]]["id"]])
+        if err:
+            errs.append("kit %s: %s" % (k["name"], err))
+        for s, l in zip(k["sounds"], [l for l in out.splitlines() if l.startswith("loud ")]):
+            s.setdefault("colour", {})["LOUD"] = int(l.split()[2])
+
+
 def trim(data, src, errs):
+    drive_match(data, src, errs)
     for _ in range(2):   # (once more, for a sound whose COLOUR drive or the clip answers the level)
         for k in data["kits"]:
             for s, (loud, _) in zip(k["sounds"], levels(k, src, errs)):
@@ -252,6 +265,7 @@ def self_test(data, src):
         "too many voices": lambda d: d["kits"][0]["sounds"][0].__setitem__("voices", 12),
         "samples past the limit": lambda d: [s.pop("preset", None) or s.__setitem__("sample", BREAK + f) for s, f in
                                              zip(d["kits"][0]["sounds"][5:9], ("Loft Slouch 84.wav", "Wrong Foot 92.wav", "Boiler Room 104.wav", "Rope Walk 118.wav"))],
+        "a sound DRIVE can't match": lambda d: d["kits"][0]["sounds"][0]["colour"].pop("LOUD"),
         "a break as a kick": lambda d: d["kits"][0]["sounds"][0].__setitem__("sample", "SHED FOLEY/Nope.wav"),
     }
     late = {   # found by the bench

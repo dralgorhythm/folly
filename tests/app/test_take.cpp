@@ -57,7 +57,7 @@ static void testTake() {
         to(r, 40);
         r.key(Key::Stop);
         r.run(1); r.ui->tick();
-        const std::string want = "0:0 " + M + "/2/0; 0:7 " + F + "/1/0; 0:11 " + F + "/0/0; 0:16 " + M + "/2/1; 1:0 " + L + "/4/" + card + "; 1:3 " + C + "/3/0; ";
+        const std::string want = "0:0 " + M + "/2/0; 0:7 " + F + "/1/0; 0:11 " + F + "/0/0; 0:16 " + M + "/2/1; 1:0 " + L + "/4/" + card + "; 1:3 " + C + "/3/2; ";
         ok(lines(*r.pj) == want && !r.ui->take().count(), "STOP: the take is in the song, each change where it landed: " + lines(*r.pj));
         ok(has(r.toast(), "5 CHANGES KEPT"), "and says how many: " + r.toast());
         ok(!r.tp.cards.any(), "the card is the song's now, and goes home with it: the next play starts with the table this one started with");
@@ -80,7 +80,7 @@ static void testTake() {
         // SHIFT + the small ring: the picked slot's changes only
         while (r.ui->rowCursor()) r.key(Key::Up);
         r.shiftKey(Key::Clear);
-        ok(r.pj->rowLen == 2 && lines(*r.pj) == "1:0 " + L + "/4/" + card + "; 1:3 " + C + "/3/0; " && has(r.toast(), "SLOT 1 CLEARED"), "SHIFT + the small ring clears a slot's changes and keeps it: " + r.toast());
+        ok(r.pj->rowLen == 2 && lines(*r.pj) == "1:0 " + L + "/4/" + card + "; 1:3 " + C + "/3/2; " && has(r.toast(), "SLOT 1 CLEARED"), "SHIFT + the small ring clears a slot's changes and keeps it: " + r.toast());
         r.key(Key::SongK);
         ok(lines(*r.pj) == want, "one UNDO");
     }

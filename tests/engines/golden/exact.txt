@@ -12,6 +12,7 @@ colour FILTER.hi c26336630a05b8a7
 colour FILTER.lo 6797ecf2268b5f6f
 colour LEVEL.hi 2d72363d09ebf70f
 colour LEVEL.lo 498b9b56505db7e3
+colour LOUD.hi ced2bffe85b8797f
 colour PAN.hi 023e7633b876a815
 colour PAN.lo bdddf9aab18ab4f5
 colour RATE.hi 5fd8edcd32b46623
