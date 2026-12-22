@@ -18,6 +18,7 @@ void WorldSlots::start(core::Tick at) {
     setLeads(gi);
     nextStep();
     memset(heard_, 0, sizeof(heard_));
+    heardAt_ = 0;   // (two hits heard on one tick are taken in the ring's order: from the same place each PLAY, or a song plays another echo the second time)
 }
 
 void WorldSlots::startSlot(Run& r, int s, int gi, core::Tick at) {
