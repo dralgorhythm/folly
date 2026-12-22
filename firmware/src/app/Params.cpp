@@ -143,7 +143,7 @@ struct EnginePreset {
     const char* const* name;   // the engine table's own (pointers, so this table is constant data)
     const int16_t* v;          // the engine's values, all of its nParams
     int16_t trim;              // its loudness match, 0.1 dB (tools/card_levels.py measures it against the role's target)
-    uint8_t place[2];          // bright, length (tools/sound_places.py)
+    uint8_t place[2];          // count-ok: bright and length (tools/sound_places.py)
 };
 #define ROW(ns, u, i, role, trim, bright, length) {core::unit::u, Role::role, &engines::ns::kPresets[i].name, engines::ns::kPresets[i].v, trim, {bright, length}}
 const EnginePreset kEnginePresets[] = {
