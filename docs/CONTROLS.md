@@ -8,9 +8,9 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | Page | Face | Lane | Top row | Bottom row |
 |---|---|---|---|---|
 | HOME | HOME | any | TEMPO · SWING · ENERGY · MAIN | ROOT · LEVEL · LENGTH · FILTER |
-| WORLD | WORLD A | any | WORLD · *PRESET* · SEED · *HEARS* | CYCLE · MISCHIEF · QUANTIZE · *CHANNEL* |
-| WORLD | WORLD B | any | WORLD · *PRESET* · SEED · *HEARS* | CYCLE · MISCHIEF · QUANTIZE · *CHANNEL* |
-| SOURCE | SOURCE | any | SOURCE · HITS · ROTATE · — | — · LENGTH · PITCH · *BASE* |
+| WORLD | WORLD A | any | WORLD · *PRESET* · SEED · *HEARS* | CYCLE · MISCHIEF · GRID · *CHANNEL* |
+| WORLD | WORLD B | any | WORLD · *PRESET* · SEED · *HEARS* | CYCLE · MISCHIEF · GRID · *CHANNEL* |
+| SOURCE | SOURCE | any | SOURCE · HITS · ROTATE · FILL | *STRAY* · LENGTH · PITCH · *BASE* |
 | STEP | STEPS | any | ROOT · LENGTH · HITS · ROTATE | NOTE · VELOCITY · GATE · PROB |
 | STEP | TRACKER | any | VELOCITY · GATE · PROB · *IN SCALE* | NOTE · OCTAVE · CHORD · *INVERSION* |
 | STEP | CHORD | any | ARP · *ARP RATE* · *ARP OCT* · *ARP GATE* | CHORD · *INVERSION* · *VOICING* · *STRUM* |
@@ -37,7 +37,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | DECK | TABLE | any | CARD 1 · — · — · — | — · — · — · — |
 | DECK | SONG | any | *GROUND* · *TIMES* · LOOP · STARTER | — · — · — · — |
 | PROJECTS | PROJECTS | any | *CURSOR* · *CHARACTER* · — · — | ROW · — · — · — |
-| INFO | HARMONY | any | KEY · SCALE · STACK · SPREAD | RATE · LENGTH · WANDER · ADVANCE |
+| INFO | HARMONY | any | KEY · SCALE · STACK · SPREAD | RATE · LENGTH · WANDER · *ADVANCE* |
 | INFO | SETUP | any | CLOCK · — · — · — | TEMP RELEASE · TEMP LAND · — · — |
 | HOME | HOME | SAMPLER | TEMPO · SWING · ENERGY · MAIN | KICK · LEVEL · LENGTH · FILTER |
 | STEP | STEPS | SAMPLER | KICK · LENGTH · HITS · ROTATE | PITCH · VELOCITY · GATE · PROB |

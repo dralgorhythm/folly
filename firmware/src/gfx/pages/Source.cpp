@@ -1,5 +1,8 @@
+#include "app/Energy.h"
+#include "app/Harmony.h"
 #include "app/KeyMap.h"
 #include "app/PhraseBank.h"
+#include "gfx/ArtPixel.h"
 #include "gfx/pages/Page.h"
 #include "views/WorldView.h"
 #include "worlds/Registry.h"
@@ -8,8 +11,10 @@ namespace gfx::page {
 
 // SOURCE (F03): the lane's source in words; on a phrase lane, the phrase as a pixel roll, its neighbours in the scroll dim above and below (what
 // the next click either way brings), and the step playing lit. A melodic phrase's hits sit at their notes; a rhythm phrase's on one line, as tall
-// as they are loud. A held note runs as long as its gate.
-static void drawRoll(Canvas& cv, const Phrase& ph, int x, int y, int w, int h, uint32_t col, int playing, bool melodic) {
+// as they are loud. A held note runs as long as its gate. `twin`: STRAY, a dim note beside each; `onFill`: the lane's answer to FILL, over the
+// roll, ACCENT a cap on every hit and ROLL three ticks on a bar's last step, lit while FILL lifts it.
+static void drawRoll(Canvas& cv, const Phrase& ph, int x, int y, int w, int h, uint32_t col, int playing, bool melodic, int twin = 0, uint8_t onFill = ER_OFF,
+                     bool lifted = false) {
     const int n = ph.len ? ph.len : 1;
     const int cw = w / n;
     int lo = 127, hi = -128;
@@ -24,6 +29,11 @@ static void drawRoll(Canvas& cv, const Phrase& ph, int x, int y, int w, int h, u
         if (!stepOn(s)) continue;
         const int len = cw * s.gate / 32 > 3 ? cw * s.gate / 32 : 3;
         const uint32_t c = i == playing ? kInk : col;
+        if (melodic && rows > 1 && twin) cv.fill(x + i * cw + 1 + cw / 3, y + 4 + (hi - s.note) * rh + (s.note < hi ? -rh / 2 : rh / 2), len * 2 / 3, rh > 4 ? rh - 2 : 2, col, twin, 2);
+        const uint32_t answer = lifted ? kInk : mix(col, kDark, 120);
+        if (onFill & ER_ACCENT) cv.fill(x + i * cw + 1, y + h + 2, cw - 3, 2, answer);
+        if ((onFill & ER_RATCHET) && (i + 1) % cap::kStepsPerBar == 0)
+            for (int k = 0; k < kFillRatchets; ++k) cv.fill(x + i * cw + 1 + k * (cw - 2) / kFillRatchets, y + h + 6, (cw - 2) / kFillRatchets - 2, 5, answer, 255, 1);
         if (melodic && rows > 1) cv.fill(x + i * cw + 1, y + 4 + (hi - s.note) * rh, len - 1, rh > 4 ? rh - 2 : 2, c, 255, 2);
         else {   // a ratchet's hits side by side in its step
             const int th = (h - 8) * s.vel / 127, r = ratchet(s), bw = (cw - 2) / r;
@@ -33,9 +43,15 @@ static void drawRoll(Canvas& cv, const Phrase& ph, int x, int y, int w, int h, u
     if (playing >= 0 && playing < n) cv.fill(x + playing * cw, y - 4, cw, 3, kInk);
 }
 
+// STRAY as every picture here shows it: a dim twin beside a note, as bright as the note is likely to leave its place
+static int strayAlpha(const LaneHead& ln, const Sound& s) {
+    return ln.stray && Harmony::followOf(ln, s.role) != Follow::Free ? 50 + ln.stray * 3 / 2 : 0;
+}
+
 // SOURCE on a step lane (EUCLID or STEPS): the lane's bar as a ring, step 1 at the top and clockwise, each hit a dot in the lane's colour
 // (what the sequencer plays: a Euclid rhythm with its tapped steps flipped, doubled under FILL), rests dim, every beat's rest a little
-// brighter, the step playing now ringed. The source's name sits in the middle; HITS, ROTATE and LENGTH turn the ring.
+// brighter, the step playing now ringed. FILL's answer is on the ring too, dim until FILL lifts the lane: ROLL three ticks outside a bar's last
+// hit, ACCENT a rim on every hit. STRAY puts a twin inside each hit. The source's name sits in the middle; HITS, ROTATE and LENGTH turn the ring.
 static void drawStepRing(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Ground& g = ui.pattern();
     const int li = ui.sel();
@@ -49,7 +65,19 @@ static void drawStepRing(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
     int hits = 0;
     const int step = (int)(2 * 3.14159265f * kR / n);                       // px between neighbours on the ring
     const int dot = step * 7 / 10 < 22 ? (step * 7 / 10 > 6 ? step * 7 / 10 : 6) : 22;
+    const bool lifted = f.tp.fill || ui.transport().energy > g.rest;
+    const uint32_t answer = lifted ? kInk : mix(kPartHex[li], kDark, 120);
+    const int twin = strayAlpha(ln, ui.project().sounds[li]);
+    int last = -1;   // the last hit of the bar walked: ROLL's
+    auto roll = [&](int i) {
+        if (i < 0 || !(ln.energy & ER_RATCHET)) return;
+        for (int k = 0; k < kFillRatchets; ++k) {
+            const float a = 2 * 3.14159265f * ((float)i + 0.3f * (float)(k - 1)) / (float)n;
+            art::disc(cv, kCx + (int)lroundf((kR + 22) * sinf(a)), kCy - (int)lroundf((kR + 22) * cosf(a)), 3, answer);
+        }
+    };
     for (int i = 0; i < n; ++i) {
+        if (i % cap::kStepsPerBar == 0) { roll(last); last = -1; }
         const float a = 2 * 3.14159265f * i / n;
         const int x = kCx + (int)lroundf(kR * sinf(a)), y = kCy - (int)lroundf(kR * cosf(a));
         const bool on = stepView(g, li, i, f.tp.fill, smp).on;
@@ -57,8 +85,14 @@ static void drawStepRing(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         const int d = on ? dot : dot / 2 > 4 ? dot / 2 : 4;
         const uint32_t c = on ? kPartHex[li] : i % cap::kStepsPerBeat == 0 ? kOffText : kTabLine;
         cv.fill(x - d / 2, y - d / 2, d, d, c, 255, d / 2);
+        if (on) {
+            last = i;
+            if (ln.energy & ER_ACCENT) cv.stroke(x - d / 2 - 2, y - d / 2 - 2, d + 4, d + 4, 1, answer, false, 255, d / 2 + 2);
+            if (twin) art::disc(cv, kCx + (int)lroundf((kR - 24) * sinf(a)), kCy - (int)lroundf((kR - 24) * cosf(a)), 4, kPartHex[li], twin);
+        }
         if (i == playing) cv.stroke(x - dot / 2 - 5, y - dot / 2 - 5, dot + 10, dot + 10, 2, kInk, false, 255, dot / 2 + 5);
     }
+    roll(last);
     Str<16> line;
     line.num(hits).add(" IN ").num(n);
     cv.text(F::kMono400_16, kCx, kCy + 14, line.c_str(), kDim, Align::Center);
@@ -74,6 +108,29 @@ static void drawPass(Canvas& cv, const LaneTrack& tr, int y, int h, uint32_t c) 
         if (!v) continue;
         const int bar = 8 + (v & 0x7f) * (h - 16) / 127;
         cv.fill(kX + 2 + k * kW / LaneTrack::kPlaces, y + h - 4 - bar, 10, bar, v & LaneTrack::kBefore ? mix(c, kStepOff, 90) : c, 255, 2);
+    }
+}
+
+// The same pass on a KEY or CHORD lane a world plays, each hit at its note: BASE the line through the middle, RANGE the band the hits spread over,
+// REACH the paler band they climb into while Energy is up (lit then), STRAY a twin beside each. The scale steps out as the bands grow.
+static void drawLadder(Canvas& cv, const LaneTrack& tr, const LaneHead& ln, int y, int h, uint32_t c, int twin, bool raised) {
+    constexpr int kX = 48, kW = kWidth - 2 * kX, kBars = LaneTrack::kPlaces / cap::kStepsPerBar;
+    constexpr int kSpans[] = {4, 7, 14, lim::kRange.hi + lim::kReach.hi};   // count-ok: notches the picture reaches either side of BASE
+    const int wide = ln.range + ln.reach, mid = y + h / 2;
+    int span = 0;
+    for (int s : kSpans) if (!span && (wide <= s || s == lim::kRange.hi + lim::kReach.hi)) span = s;
+    auto at = [&](int notch) { return notch * (h / 2 - 5) / span; };
+    cv.fill(kX, y, kW, h, kStepOff, 255, 3);
+    if (ln.reach) cv.fill(kX, mid - at(wide) - 4, kW, 2 * at(wide) + 8, mix(c, kStepOff, raised ? 90 : 26), 255, 3);
+    cv.fill(kX, mid - at(ln.range) - 4, kW, 2 * at(ln.range) + 8, mix(c, kStepOff, 60), 255, 3);
+    for (int b = 1; b < kBars; ++b) cv.fill(kX + b * kW / kBars, y, 1, h, kLine);
+    cv.fill(kX, mid, kW, 1, mix(c, kStepOff, 150));
+    for (int k = 0; k < LaneTrack::kPlaces; ++k) {
+        const uint8_t v = tr.at[k];
+        if (!v) continue;
+        const int notch = clampi(tr.note[k], -span, span), x = kX + 2 + k * kW / LaneTrack::kPlaces, ny = mid - at(notch) - 3;
+        if (twin) cv.fill(x + 3, ny + (notch >= span ? 6 : -6), 8, 5, c, twin, 2);
+        cv.fill(x, ny, 12, 7, v & LaneTrack::kBefore ? mix(c, kStepOff, 110) : kInk, 255, 2);
     }
 }
 
@@ -101,7 +158,10 @@ static void drawWorldLane(Canvas& cv, const Ui& ui, const UiFrameState& f, uint3
     Text key;
     key.add(keymap::capOf(Key::Osc1)).add(d ? "  CHANGES THE WORLD" : "  CHOOSES ONE");
     cv.text(F::kDisplay600_16, kTextX, kY + 132, key.c_str(), kDim, Align::Left, kLs04);
-    drawPass(cv, f.track[ui.sel()], kY + kH + 16, 92, lane);
+    const LaneHead& ln = ui.pattern().lanes[ui.sel()];
+    const Sound& sound = ui.project().sounds[ui.sel()];
+    if (Harmony::followOf(ln, sound.role) == Follow::Free) drawPass(cv, f.track[ui.sel()], kY + kH + 16, 92, lane);
+    else drawLadder(cv, f.track[ui.sel()], ln, kY + kH + 16, 92, lane, strayAlpha(ln, sound), ui.transport().energy > ui.pattern().rest);
 }
 
 // SOURCE on a lane that follows another: that lane's last pass, and this one's under it
@@ -144,7 +204,8 @@ void drawSource(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         drawRoll(cv, bank.at(prev), kX, kMainTop + 22, kW, kSideH, kDim, -1, melodic);
         cv.text(F::kMono400_16, kX, kMainTop + 6, bank.at(prev).name, kDim, Align::Left);
     }
-    drawRoll(cv, *ph, kX, kMainTop + 108, kW, kMainRollH, acc, playing, melodic);
+    const int twin = strayAlpha(ln, pj.sounds[ui.sel()]);
+    drawRoll(cv, *ph, kX, kMainTop + 108, kW, kMainRollH, acc, playing, melodic, twin, ln.energy, f.tp.fill || ui.transport().energy > ui.pattern().rest);
     cv.text(F::kDisplay700_22, kX, kMainTop + 78, ph->name, acc, Align::Left, kLs04);
     if (next >= 0) {
         drawRoll(cv, bank.at(next), kX, kMainTop + kMainH - kSideH - 8, kW, kSideH, kDim, -1, melodic);

@@ -86,6 +86,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Right, How::Shift, Where::Harmony, "the slot cursor on one slot", true, "SLOT ON"},
     {Key::Ok, How::Tap, Where::Step, "the step under the cursor on or off", true},
     {Key::Ok, How::Tap, Where::Harmony, "BORROW the slot's chord from the parallel scale, or put it back in key", true},
+    {Key::Ok, How::Shift, Where::Harmony, "TURNAROUND on or off: the last bar of a held FILL plays the V, and the bar line it drops on the I", true, "TURNAROUND"},
     {Key::Ok, How::Tap, Where::Lists, "pick the row", true},
     {Key::Ok, How::Shift, Where::Projects, "save the song on the row (NEW or a factory song: into the first empty slot)", true},
     {Key::Ok, How::Shift, Where::Sounds, "save the lane's sound as a preset; on a kit or an alternate, swap now instead of on the bar", true},

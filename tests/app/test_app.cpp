@@ -1481,7 +1481,20 @@ static void testHarmony() {
     r.shiftKey(Key::Left); r.shiftKey(Key::Left); ok(r.ui->harmonySlot() == 2, "the cursor goes round inside LENGTH");
     r.turn(5, -2); ok(pg.length == 1 && r.ui->harmonySlot() == 0, "a shorter progression pulls the cursor in");
     r.turn(6, 1); ok(pg.wander > 0, "WANDER");
-    r.turn(7, 1); ok(pg.advance == ADV_WORLD && r.cell(4).dis, "ADVANCE WORLD; RATE is then dimmed");
+    Ground& g = r.pj->grounds[r.tp.pat];
+    r.turn(7, 1); ok(pg.advance == ADV_BAR && has(r.toast(), "NO WORLD"), "ADVANCE with no world on the Ground stays on BAR and says why: " + r.toast());
+    g.worlds[0].type = core::unit::Fireflies; g.worlds[1].type = core::unit::Sandpile;
+    const int inA = worlds::find(core::unit::Fireflies)->channels, inB = worlds::find(core::unit::Sandpile)->channels;
+    r.turn(7, 1); ok(pg.advance == ADV_WORLD && pg.world == 0 && pg.channel == 0 && r.cell(4).dis && r.val(7) == "A FLY 1", "ADVANCE: world A's first channel; RATE is then dimmed: " + r.val(7));
+    for (int i = 0; i < inA; ++i) r.turn(7, 1);
+    ok(pg.world == 1 && pg.channel == 0 && r.val(7).substr(0, 2) == "B ", "past A's channels, B's: " + r.val(7));
+    for (int i = 0; i < inB + 3; ++i) r.turn(7, 1);
+    ok(pg.world == 1 && pg.channel == inB - 1, "and it stops on B's last");
+    g.worlds[1].type = core::kNoUnit;
+    ok(r.val(7) == "NOTHING", "a world that has gone moves nothing, and ADVANCE says so");
+    r.turn(7, -1); ok(pg.advance == ADV_BAR && r.val(7) == "BAR" && !r.cell(4).dis, "a turn down brings BAR and RATE back");
+    r.shiftKey(Key::Ok); ok(pg.turnaround == 1 && !(pg.slots[0].flags & kSlotBorrow) && has(r.toast(), "TURNAROUND ON"), "SHIFT + three bars: TURNAROUND, and no BORROW");
+    r.key(Key::SongK); ok(pg.turnaround == 0, "one UNDO takes it back");
     r.key(Key::Right); ok(r.ui->face() == 1 && r.label(0) == "CLOCK" && r.label(1) != "SCALE", "▷: the SETUP list, CLOCK first (KEY and SCALE are HARMONY's)");
     r.key(Key::Info); r.key(Key::Info); ok(r.ui->face() == 0, "the INFO key opens face one again");
 }
@@ -5947,6 +5960,11 @@ static void testWorldPage() {
     r.turn(4, 2); ok(g.worlds[0].cycle == 2 && r.val(4) == "2 BARS", "B1 sets CYCLE in bars: " + r.val(4));
     r.turn(4, -9); ok(g.worlds[0].cycle == 0 && r.val(4) == "OFF", "down to OFF");
     r.turn(6, 200); ok(g.worlds[0].quantize == 100, "QUANTIZE stops at 100");
+    r.key(Key::Ok); ok(r.label(6) == "GRID" && r.val(6) == "1/16", "choosing, QUANTIZE's place is its GRID: " + r.val(6));
+    r.turn(6, -1); ok(g.worlds[0].grid == QG_8T && r.val(6) == "1/8T", "GRID goes coarse to fine: " + r.val(6));
+    for (int i = 0; i < 9; ++i) r.turn(6, 1);
+    ok(g.worlds[0].grid == QG_32 && r.val(6) == "1/32", "and stops at 1/32");
+    r.key(Key::Ok); ok(r.label(6) == "QUANTIZE", "three bars again: QUANTIZE");
     r.turn(7, 1); ok(g.lanes[3].channel == 2 && r.val(7) == "FLY 3", "B4 moves the lane to the world's next channel");
     // the copy: while playing, the slot the sequencer runs (its own state), and stopped, the world as its setup starts it
     worlds::SlotView v;
@@ -6143,8 +6161,29 @@ static void testPhrasePrint() {
     ok(on > 0 && chords == on, "a printed chord phrase: every hit holds a chord (" + std::to_string(chords) + " of " + std::to_string(on) + ")");
 }
 
+// SOURCE's note and FILL knobs (roadmap audit M2, M7): RANGE, STRAY, REACH on a world lane, STRAY and FILL on one with steps, greyed with a reason on FREE
+static void testSourceKnobs() {
+    Rig r;
+    r.key(Key::Osc2);
+    LaneHead& h = r.pj->grounds[r.tp.pat].lanes[r.ui->sel()];
+    h.source = SRC_WORLD; h.pitch = (uint8_t)Follow::Chord;
+    ok(r.labels(0) == "SOURCE,COMBINE,CHANNEL,RANGE" && r.labels(4) == "STRAY,REACH,PITCH,BASE", "a world lane: " + r.labels(0) + " / " + r.labels(4));
+    r.turn(3, 4); r.turn(4, 10); r.turn(5, 3);
+    ok(h.range == 4 && h.stray == 10 && h.reach == 3 && r.val(4) == "10%" && r.val(5) == "+3", "RANGE, STRAY and REACH turn the lane's");
+    r.turn(3, 99); ok(h.range == lim::kRange.hi, "RANGE stops at its limit");
+    h.pitch = (uint8_t)Follow::Free;
+    r.turn(4, 5); ok(h.stray == 10 && r.cell(3).dis && r.cell(4).dis && r.cell(5).dis && has(r.toast(), "PITCH FREE"), "FREE: they do nothing and say why: " + r.toast());
+    h.source = SRC_EUCLID; h.energy = ER_BOTH;
+    ok(r.label(3) == "FILL" && r.val(3) == "BOTH" && r.label(4) == "STRAY" && r.label(5) == "LENGTH", "Euclid: FILL and STRAY in the free places");
+    r.turn(3, -1); ok(h.energy == ER_RATCHET && r.val(3) == "ROLL", "FILL: ROLL");
+    h.source = SRC_PHRASE;
+    ok(r.label(5) == "FILL", "a FREE phrase lane has FILL by RATE");
+    h.pitch = (uint8_t)Follow::Key; ok(r.label(5) == "STRAY", "a pitched one STRAY");
+}
+
 int main() {
-    shippedPresets();   // the library, as the card would give it
+    shippedPresets();
+    testSourceKnobs();   // the library, as the card would give it
     testPhrasePrint();
     testBrowseEngines();
     testKickHoldsTheFloor();

@@ -14,6 +14,8 @@ enum Place : uint8_t { P_STEPS, P_EUCLID, P_WORLD_A, P_WORLD_B, P_FOLLOW, P_PHRA
 const char* const kPlaceNames[kPlaces] = {"STEPS", "EUCLID", "WORLD A", "WORLD B", "FOLLOW", "PHRASE"};
 const char* const kRateNames[kPhraseRates] = {"NORMAL", "HALF", "DOUBLE"};
 const char* const kCombineNames[kCombines] = {"WORLD", "BOTH", "AGREE", "SILENCE"};
+const char* const kOnFillNames[] = {"OFF", "ACCENT", "ROLL", "BOTH"};
+static_assert(sizeof(kOnFillNames) / sizeof(kOnFillNames[0]) == kEnergyResponses, "a name per FILL response");
 const char* const kFollowNames[] = {"FREE", "KEY", "CHORD", "AUTO"};
 static_assert(sizeof(kFollowNames) / sizeof(kFollowNames[0]) == kFollows, "a name per PITCH setting");
 
@@ -66,15 +68,16 @@ void SourceMode::take(int bi) {
 
 void SourceMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
     const LaneHead& h = p_.lane();
+    const bool free = Harmony::followOf(h, p_.sound().role) == Follow::Free;
     setBind(b, 0, Src);
-    switch (h.source) {
-        case SRC_PHRASE: setBind(b, 1, Kind); setBind(b, 2, Pick); setBind(b, 3, Rotate); setBind(b, 4, Rate); break;
-        case SRC_EUCLID: setBind(b, 1, B::Hits); setBind(b, 2, EuRotate); break;
-        case SRC_WORLD: setBind(b, 1, Combine); setBind(b, 2, Channel); break;
-        case SRC_FOLLOW: setBind(b, 1, Target); break;
-        default: break;
-    }
     setBind(b, 5, B::Length);
+    switch (h.source) {
+        case SRC_PHRASE: setBind(b, 1, Kind); setBind(b, 2, Pick); setBind(b, 3, Rotate); setBind(b, 4, Rate); setBind(b, 5, free ? OnFill : Stray); break;
+        case SRC_EUCLID: setBind(b, 1, B::Hits); setBind(b, 2, EuRotate); setBind(b, 3, OnFill); setBind(b, 4, Stray); break;
+        case SRC_WORLD: setBind(b, 1, Combine); setBind(b, 2, Channel); setBind(b, 3, Range); setBind(b, 4, Stray); setBind(b, 5, Reach); break;
+        case SRC_FOLLOW: setBind(b, 1, Target); break;
+        default: setBind(b, 3, OnFill); setBind(b, 4, Stray); break;
+    }
     setBind(b, 6, Pitch);
     setBind(b, 7, Base);
 }
@@ -150,6 +153,29 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
             c.value.sgn(h.base);
             c.bar = (h.base - lim::kBase.lo) / (float)(lim::kBase.hi - lim::kBase.lo);
             return true;
+        case Range:
+            c.label.add("RANGE");
+            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::FreeLaneNoRange; return true; }
+            c.value.num(h.range);
+            c.bar = h.range / (float)lim::kRange.hi;
+            return true;
+        case Reach:
+            c.label.add("REACH");
+            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::FreeLaneNoRange; return true; }
+            c.value.ch('+').num(h.reach);
+            c.bar = h.reach / (float)lim::kReach.hi;
+            return true;
+        case Stray:
+            c.label.add("STRAY");
+            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::FreeLaneNoStray; return true; }
+            c.value.num(h.stray).ch('%');
+            c.bar = h.stray / (float)lim::kStray.hi;
+            return true;
+        case OnFill:
+            c.label.add("FILL");
+            c.value.add(kOnFillNames[h.energy < kEnergyResponses ? h.energy : 0]);
+            c.bar = h.energy / (float)(kEnergyResponses - 1);
+            return true;
         default: return false;
     }
 }
@@ -165,6 +191,10 @@ bool SourceMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case Channel: return placeChannel(p_.pattern(), h, value, hi);
         case Pitch: value = h.pitch; hi = kFollows - 1; return true;
         case Base: value = h.base; lo = lim::kBase.lo; hi = lim::kBase.hi; return true;
+        case Range: value = h.range; hi = lim::kRange.hi; return true;
+        case Reach: value = h.reach; hi = lim::kReach.hi; return true;
+        case Stray: value = h.stray; hi = lim::kStray.hi; return true;
+        case OnFill: value = h.energy; hi = kEnergyResponses - 1; return true;
         default: return false;
     }
 }
@@ -221,6 +251,13 @@ bool SourceMode::apply(const Bind& bd, int d) {
         }
         case Pitch: h.pitch = (uint8_t)clampi(h.pitch + sg, 0, kFollows - 1); return true;
         case Base: if (Harmony::followOf(h, p_.sound().role) != Follow::Free) h.base = (int8_t)clampi(h.base + d, lim::kBase.lo, lim::kBase.hi); return true;
+        case Range: case Reach: case Stray: {
+            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) return true;   // (a FREE lane's notes have no harmony to spread over or leave)
+            uint8_t& v = bd.id == Range ? h.range : bd.id == Reach ? h.reach : h.stray;
+            v = (uint8_t)clampi(v + d, 0, (bd.id == Range ? lim::kRange : bd.id == Reach ? lim::kReach : lim::kStray).hi);
+            return true;
+        }
+        case OnFill: h.energy = (uint8_t)clampi(h.energy + sg, 0, kEnergyResponses - 1); return true;
         default: return false;
     }
 }

@@ -6,15 +6,19 @@
 namespace app {
 
 // HARMONY (H04a, design 14.5, T34): face one of the INFO key, the INFO list (ProjectMode) is face two. The knobs are field rows: KEY SCALE STACK
-// SPREAD, then the Ground's progression RATE LENGTH WANDER ADVANCE. The keys edit the progression's slots: SHIFT + ◁ ▷ move the slot cursor (◁ ▷
-// alone are the faces, T17), + and − step its degree, OK toggles its BORROW. gfx/pages/Info.cpp draws the scale's seven chords and the slots.
+// SPREAD, then the Ground's progression RATE LENGTH WANDER ADVANCE (the bar, or a channel of either world, each a stop on the one knob). The keys edit the progression's slots: SHIFT + ◁ ▷ move the slot cursor (◁ ▷
+// alone are the faces, T17), + and − step its degree, OK toggles its BORROW, SHIFT + OK the Ground's TURNAROUND. gfx/pages/Info.cpp draws the scale's seven chords and the slots.
 class HarmonyMode final : public ModeController {
    public:
     enum Face : uint8_t { HARMONY, LIST };
+    enum Tag : int16_t { Advance = B::Mode };
 
     explicit HarmonyMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;   // count-ok: ModeController's eight knobs
+    bool describe(const Bind& b, int i, Cell& c) const override;
+    bool apply(const Bind& b, int d) override;
+    bool place(const Bind& b, int& value, int& lo, int& hi) const override;
     bool key(Key k) override;
 
     int face() const { return face_; }

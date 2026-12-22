@@ -1,7 +1,9 @@
+#include "app/Harmony.h"
 #include "app/KeyMap.h"
 #include "app/MidiMap.h"
 #include "gfx/ArtPixel.h"
 #include "gfx/pages/Page.h"
+#include "worlds/Registry.h"
 
 namespace gfx::page {
 
@@ -142,7 +144,15 @@ static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
     Text t;
     t.add(kNoteNames[pj.key]).ch(' ').add(kScales[pj.scale].name);
     t.add(GLYPH_DOT).num(len).add(len == 1 ? " CHORD" : " CHORDS");
-    if (pg.advance == ADV_WORLD) t.add(GLYPH_DOT "A WORLD MOVES THEM");
+    if (pg.advance == ADV_WORLD) {
+        const worlds::WorldDesc* d = pg.world < cap::kWorldSlots ? worlds::find(ui.pattern().worlds[pg.world].type) : nullptr;
+        if (d && pg.channel < d->channels && d->channelName[pg.channel]) {
+            Str<32> w;
+            w.add(d->name).ch(' ').add(d->channelName[pg.channel]);
+            upper(w);
+            t.add(GLYPH_DOT).add(w.c_str()).add(" MOVES THEM");
+        } else t.add(GLYPH_DOT "NOTHING MOVES THEM");
+    }
     else t.add(GLYPH_DOT "EVERY ").num(pg.rate).add(pg.rate == 1 ? " BAR" : " BARS");
     cv.text(F::kDisplay600_16, kX, 102, "CHORDS", kDim, Align::Left, kLs04);
     cv.text(F::kMono400_16, 224, 101, t.c_str(), kInk);
@@ -161,7 +171,17 @@ static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
     }
     // the progression: a panel per slot, 5 px for two semitones
     constexpr int ry = 188, rh = 128, kNoteH = 5, kFoot = ry + rh - 6;
-    const int pw = (kW + tg) / len - tg;
+    constexpr int kTurnW = 52;   // TURNAROUND: a V and an I after the last panel, each lit as it plays
+    const int pw = (kW - (pg.turnaround ? 2 * (kTurnW + tg) : 0) + tg) / len - tg;
+    if (pg.turnaround)
+        for (int k = 0; k < 2; ++k) {   // count-ok: the V, the I
+            const int x = kX + kW - (2 - k) * (kTurnW + tg) + tg, degree = k ? lim::kChordDegree.lo : lim::kChordDegree.lo + 4;
+            const bool on = live && (tp.chordFlags & kChordTurn) && tp.chordDegree == degree;
+            cv.fill(x, ry, kTurnW, rh, on ? kSounding : 0x1b1713, 255, 6);
+            if (!on) cv.stroke(x, ry, kTurnW, rh, 1, kDim, false, 160, 6);
+            cv.text(F::kDisplay700_22, x + kTurnW / 2, ry + rh / 2 - 12, k ? "I" : "V", on ? kDark : kInk, Align::Center);
+            if (!k) cv.text(F::kDisplay600_16, x + kTurnW / 2, ry + 8, "FILL", on ? kDark : kDim, Align::Center);
+        }
     int keys[kMaxChordNotes], nKeys = 0;
     bool keysBorrow = false;
     for (int i = 0; i < len; ++i) {
