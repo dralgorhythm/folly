@@ -3690,6 +3690,22 @@ static void testSlices() {
         makeSound(bare, core::unit::Prism, engines::paramsOf);
         ok(so.engine == core::unit::Prism && so.trim < 0 && memcmp(so.params, bare.params, sizeof so.params) != 0, "and a new synth lane PRISM's start");
     }
+    {   // a hit or a note loaded where a break ran is played by the lane's steps
+        Rig r;
+        for (int i = 1; i < 5; ++i) { r.lib->items[i].cat = r.lib->items[1].cat; r.lib->items[i].role = i < 3 ? 0 : (uint8_t)Role::Chord; }
+        r.ui->layerDown(8);
+        r.ui->layerUp(8);
+        r.lane(8).smpParam(PG_SMP, 0) = 1;
+        r.lane(8).smpParam(PG_SLC, SLC_MODE) = SLICE_SYNC;
+        const auto on = [&] { r.sv.now += 5000; r.ui->tick(); r.turn(4, 1); return r.lane(8).smpParam(PG_SLC, SLC_MODE); };
+        ok(on() == SLICE_SYNC && r.lane(8).sample() == 2, "another break plays on in SYNC");
+        ok(on() == SLICE_OFF && r.lane(8).sample() == 3, "a stab over a break is no longer cut and run on its own clock");
+        r.key(Key::SongK);
+        ok(r.lane(8).sample() == 2 && r.lane(8).smpParam(PG_SLC, SLC_MODE) == SLICE_SYNC, "UNDO brings the break back as it ran");
+        on();
+        r.lane(8).smpParam(PG_SLC, SLC_MODE) = SLICE_SYNC;
+        ok(on() == SLICE_SYNC && r.lane(8).sample() == 4, "a stab the player runs in SYNC stays so from one to the next");
+    }
     {   // the table of maps
         Project* p = new Project;
         makeDefaultProject(*p);
