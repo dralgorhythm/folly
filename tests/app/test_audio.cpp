@@ -869,6 +869,9 @@ static void testMidi(SampleLib* lib) {
         send(On, 1, 64, 100);
         r.run(20);
         ok(r.inst->activeVoices(0) == 1 && !ctl.pop(e), "ch 1 still plays lane 1");
+        for (int cc : {1, 64, 74, 121}) in.push(midi::Event{midi::Type::ControlChange, 0, (uint8_t)cc, 0});
+        r.run(1);
+        ok(ctl.pop(e) && e.data1 == 74 && !ctl.pop(e), "a CC no lane answers goes to the main loop (a learned knob), the wheel and the pedal do not");
         r.inst->setChordKeys(true);
         send(On, 1, 67, 100);
         r.run(20);
@@ -2271,6 +2274,53 @@ static size_t wavStart(const std::vector<uint8_t>& b, int level = 300) {
     return (size_t)-1;
 }
 
+// The lanes the sequencer gives a note to, a bit each: a Ground four times round (a sparse world has spoken by then), the row once through.
+static uint32_t lanesHeard(const Project& from, bool row) {
+    struct Count : NoteSink {
+        uint32_t lanes = 0;
+        int32_t noteOn(const NoteStart& n, int) override { lanes |= 1u << n.part; return 1; }
+        void noteOff(int, int32_t, int) override {}
+    } heard;
+    static Project pj;
+    pj = from;
+    pj.rowLoop = 0;
+    int steps = 0;
+    if (row) for (int s = 0; s < pj.rowLen; ++s) steps += (int)app::rowSlotSteps(pj, s);
+    else steps = pj.grounds[0].bars * cap::kStepsPerBar * 4;
+    Transport tp;
+    Sequencer q(pj, tp, heard);
+    tp.startRow = 0;
+    tp.songPlaying = row;
+    tp.playGen = 1;
+    tp.playing = 1;
+    for (int b = 0; b < 4000000 && tp.playing && tp.gstep < steps; ++b) q.process(256, 0);
+    return heard.lanes;
+}
+// STEMS has a file for every lane that plays, whatever plays it, in every song the device ships with (fresh review, structure 2)
+static void testStemsCoverTheSong() {
+    static Project pj;
+    const auto stems = [&](int song) { uint32_t m = 0; for (int l = 0; l < kLanes; ++l) m |= audio::SongExport::lanePlays(pj, song, l) ? 1u << l : 0u; return m; };
+    for (int i = 0; i < kFactoryProjects; ++i)
+        for (const bool row : {false, true}) {
+            makeFactoryProject(i, pj);
+            if (row && !pj.rowLen) continue;
+            const uint32_t left = lanesHeard(pj, row) & ~stems(row ? app::kRowSong : 0);
+            ok(!left, std::string(factoryProjectName(i)) + (row ? " as a song" : ", Ground 1") + ": every lane that sounds has a stem (left out, a bit a lane: " + std::to_string(left) + ")");
+        }
+    // the row's mutes: a lane the project mutes, opened over a Ground it plays on, and one the song closes before it could play
+    makeNewProject(pj);
+    app::rowSlotInsert(pj, 0, 0);
+    app::rowSlotInsert(pj, 1, 1);
+    for (const int l : {7, 8}) laneEd(pj, 1, l).st[4].ov = 1;
+    pj.sounds[7].mute = 1;
+    ok(!(stems(app::kRowSong) & 1u << 7) && stems(app::kRowSong) & 1u << 8, "a muted lane has no stem, one that plays in the second slot has");
+    app::rowEventAdd(pj, 1, 0, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 7, 0, 0});
+    app::rowEventAdd(pj, 0, 0, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 8, 0, 1});
+    ok(stems(app::kRowSong) & 1u << 7, "the song opens a muted lane: it has a stem");
+    pj.sounds[8].mute = 1;
+    ok(!(stems(app::kRowSong) & 1u << 8), "a lane closed all through the song has none");
+}
+
 static void testSongExport(SampleLib* lib) {
     static Project pj, scratch;
     static Transport tp;
@@ -2690,7 +2740,8 @@ static void testLiveControls(SampleLib* lib) {
     ok(tp.gstep == 1, "the sixth is the next");
     for (int i = 0; i < 48; ++i) { real(midi::Type::Clock); blocks(29); }
     ok(tp.gstep == 9, "a step for every six: " + std::to_string((int)tp.gstep));
-    ok(pj.bpm >= 117 && pj.bpm <= 121, "the tempo follows the clock: " + std::to_string((int)pj.bpm));
+    ok(tp.extBpm >= 117 && tp.extBpm <= 121, "the tempo heard follows the clock: " + std::to_string((int)tp.extBpm));
+    ok(pj.bpm == 90, "and the song keeps its own: " + std::to_string((int)pj.bpm));
     for (const uint8_t b : sent) if (b >= 0xF0) ok(b == 0xFA || b == 0xF8, "following, it passes on what comes in");
     { int f8 = 0; for (const uint8_t b : sent) f8 += b == 0xF8; ok(f8 == 55, "each tick once, and none of its own: " + std::to_string(f8)); }
     real(midi::Type::Stop); blocks(2);
@@ -2712,12 +2763,12 @@ static void testLiveControls(SampleLib* lib) {
     real(midi::Type::Stop); blocks(4);
     // a gap says nothing about the tempo
     {
-        const int was = pj.bpm;
+        const int was = tp.extBpm;
         real(midi::Type::Start); blocks(2);
         for (int i = 0; i < 20; ++i) { real(midi::Type::Clock); blocks(29); }
         blocks(30000);   // the master stops sending for a while
         for (int i = 0; i < 30; ++i) { real(midi::Type::Clock); blocks(29); }
-        ok(abs((int)pj.bpm - was) <= 2, "a gap in the ticks leaves the tempo: " + std::to_string((int)pj.bpm));
+        ok(abs((int)tp.extBpm - was) <= 2, "a gap in the ticks leaves the tempo: " + std::to_string((int)tp.extBpm));
         real(midi::Type::Stop); blocks(2);
         tp.nextPat = 2;
         real(midi::Type::Start); blocks(2);
@@ -2730,6 +2781,7 @@ static void testLiveControls(SampleLib* lib) {
     sent.clear();
     real(midi::Type::Start); real(midi::Type::Clock); blocks(4);
     ok(!tp.playing && tp.clockExt == 0, "CLOCK INT: nothing from outside moves it");
+    ok(tp.extBpm == 0, "and the clock that was followed is forgotten");
     {   // a big change of tempo cannot leave the clock and the steps apart
         std::vector<uint8_t> keep = sent;
         sent.clear();
@@ -2794,9 +2846,9 @@ static void testLiveControls(SampleLib* lib) {
     blocks(2);
     ok(tp.clockExt == 0, "a render keeps its own time");
     {
-        const int was = pj.bpm;
+        const int was = tp.extBpm;
         real(midi::Type::Start); real(midi::Type::Clock); blocks(4);
-        ok(!tp.playing && (int)pj.bpm == was, "and hears no clock");
+        ok(!tp.playing && (int)tp.extBpm == was, "and hears no clock");
     }
     inst.setRendering(false);
     inst.setClockInput(false);
@@ -3070,6 +3122,7 @@ int main() {
     testFxLocks(&lib);
     testColourLocks(&lib);
     testSongExport(&lib);
+    testStemsCoverTheSong();
     testLiveControls(&lib);
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

@@ -50,6 +50,9 @@ class CardStore {
     virtual const KitBank* kits() const { return nullptr; }
     virtual const HotSet* hotSet() const { return nullptr; }   // the project's kit's alternates, built (app/HotSet.h); none: BROWSE's ALTERNATES list is empty
     virtual const PhraseBank* phrases() const { return nullptr; }   // the phrases to scroll (app/PhraseBank.h): factory, then the card's, read at each load; none: the factory's only   // the card's kits, read when the device started (app/Kit.h); none: the factory's only
+    // The controllers that learned a knob (app/Learned.h), as text. Written while stopped only. False: there is none, or it was not written.
+    virtual bool readControllers(char* text, size_t cap) { return false; }
+    virtual bool writeControllers(const char* text, size_t n) { return false; }
     virtual void busy(Toast msg) {}                // before a slow card operation: the screen says so (nothing is drawn while it runs)
 };
 
