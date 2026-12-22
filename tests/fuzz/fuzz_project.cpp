@@ -121,6 +121,15 @@ int main() {
         for (int i = 0; i < cap::kGroundSteps; i += 3) g.steps[i].flags = kStepOn;
         for (int i = 0; i < cap::kGroundLocks; ++i) setLock(g, (i * 7) % cap::kGroundSteps, (uint8_t)(i % 90), (int16_t)(i * 13));
     }
+    for (int i = 0; i < cap::kMintedCards; ++i) {   // a full deck of its own cards (section DECK), every kind of move, in the hand
+        MintedCard& m = p.minted[i];
+        m.id = (uint16_t)(0x4000 + 1 + i);
+        m.slot = (uint8_t)(i % 3);
+        m.nFx = cap::kMintFx;
+        memcpy(m.name, "FUZZ 01", 8);
+        for (int k = 0; k < cap::kMintFx; ++k) m.fx[k] = MintFx{(uint8_t)((i + k) % 14), (uint8_t)((i * 3 + k) % 12), (uint8_t)(k % 8), (uint8_t)k, (int16_t)(k * 90 - 200), (uint16_t)(k % cap::kLanes)};
+        p.hand[i] = m.id;
+    }
     sanitize(p, registryParams);
     seeds.push_back(save(p));
     if (const char* dir = getenv("DBOY_FUZZ_SEEDS"))

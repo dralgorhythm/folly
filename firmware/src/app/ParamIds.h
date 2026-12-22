@@ -292,13 +292,10 @@ constexpr bool paramIsSetup(ParamId id) {
 // ---- effect locks (X10b part 1): a step locks an effect parameter by its ParamId. In RAM the lock's byte key is a row of kFxLocks, the table
 // below, built from the registry: kRtFxLock + row in the run-time key (the sequencer hands it to fxSet), v10::kLockFx + row in a Ground's
 // StepLock. The byte never leaves RAM: the file names the ParamId, so the table's order may change whenever a row is added.
-// Lockable: an FX parameter that is not setup, except FxSend (retired: a sound's sends are its COLOUR, locked there; the chorus is a slot's) and, for
-// now, REVERB SIZE (since #296 a SIZE change re-lands the lean reverbs and cuts the tail: a lock would silence the default reverb on every
-// locked step; it waits for the SIZE taste call, #297).
+// Lockable: an FX parameter that is not setup, except FxSend (retired: a sound's sends are its COLOUR, locked there; the chorus is a slot's).
 constexpr bool fxRowLockable(const ParamRow& r) {
     if (!unitIsFx(r.id.unit) || paramIsSetup(r.id)) return false;
     if (r.id.unit == unit::FxSend) return false;   // DELAY, REVERB: the sound's COLOUR; CHORUS: retired (X10b: the chorus is a slot's)
-    if (r.id.unit == unit::FxReverb && r.id.index == 0) return false;   // SIZE
     return true;
 }
 struct FxLockTable {

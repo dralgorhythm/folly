@@ -42,6 +42,7 @@ void Instrument::init(double sampleRate, Project& pj, Transport& tp, const Sampl
     tp_ = &tp;
     lib_ = &lib;
     res_.bind(pj);
+    syncAll_ = true;   // (what desc_ held was another project's)
     samplerPool_.init(cap::kSamplerVoices);   // the voices every sampler part and the audition draw from
     voicePool_.init(cap::kVoices);   // the voices every synth lane draws from (DTCM on the board)
     if (!lanes_) lanes_ = new EngineLanes;
@@ -271,7 +272,8 @@ void Instrument::syncParts() {
         if (!changed[i]) continue;
         seenAmp_[i] = amp;
         seenTrim_[i] = trim;
-        desc_[i] = partDesc(*pj_, i);
+        if (syncAll_ || (res_.dirty(i) & ~Resolver::kColourWords)) desc_[i] = partDesc(*pj_, i);
+        else recolourDesc(*pj_, i, desc_[i]);   // (a card can move every lane's filter in one block: ten patches not compiled only to cost the same)
         anyChanged = true;
     }
     const uint8_t fxMask = fxDesc(*pj_).fx;   // the shared effects in use
@@ -601,15 +603,28 @@ void Instrument::runClock() {
     if (pulseLeft_ > 0) pulseLeft_ -= (int)blockFrames_;
 }
 
+// A keyboard's note that sets the chord and not a lane's: true, the lanes don't get it. A note-off goes on to them as well: a key struck before
+// HARMONY went down is still a lane's to let go.
+DBOY_COLD bool Instrument::chordNote(const midi::Event& e) {
+    volatile uint32_t& w = chordDown_[(e.data1 >> 5) & 3];   // count-ok: 128 notes in words
+    const uint32_t bit = 1u << (e.data1 & 31);
+    if (e.type != midi::Type::NoteOn || !e.data2) { w = w & ~bit; return false; }
+    constexpr int kCh = midi::ControlMap::kChordChannel;
+    if (!ctlOut_ || !(chordAll_ || (e.channel + 1 == kCh && lanesOnChannel(*pj_, kCh) == 0))) return false;
+    if (ctlOut_->push(e)) w = w | bit;
+    return true;
+}
+
 void Instrument::takeMidi() {
     if (!midiIn_) return;
     midi::Event e;
     while (midiIn_->pop(e)) {
-        if (rendering_) continue;
+        if (rendering_) { for (volatile uint32_t& w : chordDown_) w = 0; continue; }   // (a note-off dropped here would hold its chord for good)
         if (midi::ControlMap::is(e)) {   // a switcher's or controller's message (midi/ControlMap.h): the main loop acts on it
             if (ctlOut_) ctlOut_->push(e);
             continue;
         }
+        if (e.type <= midi::Type::NoteOn && chordNote(e)) continue;
         const int ch = e.channel + 1;
         // the synth parts the message is for: those of the lanes on its channel, or the part on screen
         auto forParts = [&](auto fn) {

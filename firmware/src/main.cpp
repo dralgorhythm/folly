@@ -408,6 +408,12 @@ int main() {
 #endif
         if (board::card.poll()) cardStartedAgain();
         if (app::presetLibraryOpen() && !board::card.mounted()) app::presetsForget();   // pulled: nothing to offer any more
+        {   // a keyboard that sets the chord (app/ChordKeys.h): HARMONY held, its notes are chords on every channel
+            app::NoteSet down;
+            instrument.setChordKeys(ui->harmonyHeld());
+            instrument.chordKeys(down.w);
+            ui->chordKeys(down);   // (before the queue: a chord let go is played before the next one's keys)
+        }
         for (midi::Event e; midiControlQueue.pop(e);) {   // MIDI DIN control (#400): a switcher's PC, a controller's CCs
             midi::Control c;
             if (midi::ControlMap::map(e, c)) ui->midiControl(c);
