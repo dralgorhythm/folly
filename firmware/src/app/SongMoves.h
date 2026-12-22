@@ -15,6 +15,7 @@
 #include "app/Model.h"
 #include "app/ProjectParts.h"
 #include "app/Params.h"
+#include "app/SamplerKnob.h"
 #include "core/Capacity.h"
 #include "core/Cold.h"
 
@@ -55,9 +56,9 @@ inline KnobSpot knobSpot(Project& pj, const SongKnob& k, int ground) {
 // Whether a song keeps knob `index` of a sampler's pages. Not the sample itself, nor what a search of the sample follows (AUTO and SEARCH a loop's,
 // SENS and GRID its slices'): what they found goes with the sample, in the project, and not with a place in the song.
 inline bool samplerKept(int index) {
-    if (index >= kLanePages * kParamsPerPage) return false;
+    if (!index || index >= kLanePages * kParamsPerPage) return false;   // (0: the sample)
     const int page = kLanePageIds[index / kParamsPerPage], i = index % kParamsPerPage;
-    return pageDef(page).p[i].unit != Unit::Sample && !(page == PG_LOOP && (i == LP_AUTO || i == LP_SEARCH)) && !(page == PG_SLC && (i == SLC_SENS || i == SLC_GRID));
+    return !(page == PG_LOOP && (i == LP_AUTO || i == LP_SEARCH)) && !(page == PG_SLC && (i == SLC_SENS || i == SLC_GRID));
 }
 // The knob whose value is byte `off` of the project, Ground `ground` playing. False: not one a song keeps (what TEMP takes, app/Temp.h, but the
 // master level and the key; the sample a lane plays).
@@ -106,15 +107,13 @@ DBOY_COLD inline bool knobAt(const Project& pj, int ground, size_t off, SongKnob
 }
 
 // ---- what a knob's values are: its range, and whether it is a choice (it jumps). Main loop: a search of the tables.
+inline bool isChoice(const core::ParamDef& d) { return d.show == core::Display::List || d.show == core::Display::Bank || d.show == core::Display::Sample; }
 struct KnobRange { int16_t lo = 0, hi = 0; bool jumps = false, known = false, offEnd = false; };   // offEnd: lo is OFF, and lies past the other end of its turn (app/KnobTravel.h travelRank)
-inline int samplerMax(int page, int param) { return page == PG_MOD && param == 2 ? 2 : pageDef(page).p[param].max; }   // a sampler's (LFO DEST: a sample has no phase distortion to move)
 // A sampler's values are its pages' (app/Params.h), not a table of the engine registry.
 DBOY_COLD inline KnobRange samplerRange(int index) {
     if (index >= kLanePages * kParamsPerPage) return KnobRange{};
-    const int page = kLanePageIds[index / kParamsPerPage], i = index % kParamsPerPage;
-    const ParamDef& p = pageDef(page).p[i];
-    const int hi = samplerMax(page, i);
-    return KnobRange{p.min, (int16_t)hi, p.list || p.unit == Unit::Slice, p.min < hi};
+    const SamplerKnob& p = samplerKnob(index);
+    return KnobRange{p.min, p.max, p.jumps, p.min < p.max};
 }
 DBOY_COLD inline KnobRange knobRange(const SongKnob& k, ParamsOf paramsOf) {
     if (k.kind == MoveKind::Sound && k.unit == core::unit::Sampler) return samplerKept(k.index) ? samplerRange(k.index) : KnobRange{};
@@ -123,8 +122,7 @@ DBOY_COLD inline KnobRange knobRange(const SongKnob& k, ParamsOf paramsOf) {
             int n = 0;
             const core::ParamDef* d = paramsOf ? paramsOf(k.kind == MoveKind::Colour ? core::unit::Colour : k.unit, &n) : nullptr;
             if (!d || k.index >= n) return KnobRange{};
-            const core::Display s = d[k.index].show;
-            return KnobRange{d[k.index].lo, d[k.index].hi, s == core::Display::List || s == core::Display::Bank || s == core::Display::Sample, true, (d[k.index].flags & (core::kOffAtTop | core::kDown)) != 0};
+            return KnobRange{d[k.index].lo, d[k.index].hi, isChoice(d[k.index]), true, (d[k.index].flags & (core::kOffAtTop | core::kDown)) != 0};
         }
         case MoveKind::Listen: return KnobRange{(int16_t)lim::kDepth.lo, (int16_t)lim::kDepth.hi, false, true};
         case MoveKind::Fx: {

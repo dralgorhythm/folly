@@ -1,5 +1,5 @@
 // Sandpile (W04): the demo deputy's bounds (SandpileBounds.h) on the default preset over 3 seeds x 16 phrases,
-// the contract rules (channel gap, velocity, Energy subset, CYCLE loops, Mischief moves only the drop site),
+// the contract rules (channel gap, velocity, Energy subset, CYCLE loops, Mischief never moves a grain in time),
 // a 115-cell avalanche that still ends before the one, HOLD 0 interleaving, the face on a garbled copy, hit
 // goldens (every preset x Mischief 0 and 48 x 3 seeds x 16 bars) and the host cost per tick, worst tick apart.
 // The same binary runs under WASM (node) against the same golden file.
@@ -40,12 +40,13 @@ struct Run {
 };
 
 using Poke = void (*)(sandpile::State&);
-static Run run(const uint8_t* knobs, uint32_t seed, int bars, uint8_t mischief = 0, uint8_t cycle = 0, Poke poke = nullptr) {
+static Run run(const uint8_t* knobs, uint32_t seed, int bars, uint8_t mischief = 0, uint8_t cycle = 0, Poke poke = nullptr, bool shy = false) {
     Run r;
     Slot s;
     start(s, &sandpile::kDesc, seed, knobs);
     if (poke) poke(*reinterpret_cast<sandpile::State*>(s.state));
     s.mischief = mischief;
+    s.shyMischief = shy;
     setCycle(s, cycle);
     TimedHit h[64];
     const int hold = sandpile::holdBars(knobs[sandpile::kHold]);
@@ -287,14 +288,17 @@ static void testCycleLoops() {
     CHECK(a != b, "Mischief 64 with CYCLE 2: loops identical");
 }
 
-// Mischief moves the drop site only: the grains fall on the same ticks, the releases stay in their window.
-static void testMischiefMovesTheSiteOnly() {
+// Mischief throws a grain (where it lands and how hard), never when: the grains fall on the same ticks, the releases stay in their window.
+static void testMischiefKeepsTheTime() {
     for (int p = 0; p < sandpile::kPresets; ++p)
         for (uint32_t seed : kSeeds) {
             const Run a = run(preset(p), seed, bounds::kGoldenBars), b = run(preset(p), seed, bounds::kGoldenBars, 127);
             std::vector<Tick> ga, gb;
             for (const groove::Hit& h : a.hits) if (h.channel == sandpile::kGrain) ga.push_back(h.tick);
-            for (const groove::Hit& h : b.hits) if (h.channel == sandpile::kGrain) gb.push_back(h.tick);
+            for (const groove::Hit& h : b.hits) if (h.channel == sandpile::kGrain) {
+                gb.push_back(h.tick);
+                CHECK(h.vel <= bounds::kGrainVelMax, "%s seed %u: a grain at velocity %u", name(p), seed, h.vel);
+            }
             CHECK(ga == gb, "%s seed %u: Mischief moved a grain in time", name(p), seed);
             CHECK(b.mischiefTicks > 0, "%s seed %u: Mischief 127 never fired", name(p), seed);
         }
@@ -421,11 +425,11 @@ static uint64_t hashOf(const Hits& hs) {   // FNV-1a over every hit of a run
 static void testGoldens(const char* path) {
     std::string now;
     for (int p = 0; p < sandpile::kPresets; ++p)
-        for (uint8_t mischief : {(uint8_t)0, (uint8_t)48})
+        for (const char* as : {"0", "48", "48 as before"})   // (as before: WorldIn::shyMischief, what a song saved before 2026-12-22 plays; those lines never change)
             for (uint32_t seed : kSeeds) {
-                const Run r = run(preset(p), seed, bounds::kGoldenBars, mischief);
+                const Run r = run(preset(p), seed, bounds::kGoldenBars, (uint8_t)atoi(as), 0, nullptr, strchr(as, ' ') != nullptr);
                 char line[128];
-                snprintf(line, sizeof line, "%s|%u|%u|%zu|%016llx\n", name(p), mischief, seed, r.hits.size(), (unsigned long long)hashOf(r.hits));
+                snprintf(line, sizeof line, "%s|%s|%u|%zu|%016llx\n", name(p), as, seed, r.hits.size(), (unsigned long long)hashOf(r.hits));
                 now += line;
             }
     if (getenv("DBOY_UPDATE_GOLDEN")) {
@@ -481,7 +485,7 @@ int main() {
     testContract();
     testEnergySubset();
     testCycleLoops();
-    testMischiefMovesTheSiteOnly();
+    testMischiefKeepsTheTime();
     testDrip();
     testRegistry();
     testFace();

@@ -250,7 +250,8 @@ struct WorldSetup {
     uint8_t cycle;     // CYCLE in bars, 0 off .. cap::kGroundBars
     uint8_t hear;      // the lane on its input bus (C2), or kHearNone. Of a lane this slot or a higher one plays it hears only the lane's own steps (coupling order)
     uint8_t grid;      // QGrid
-    uint8_t pad[3];   // count-ok: padding bytes, not a count
+    uint8_t shyMischief;   // 1: saved before 2026-12-22, so it keeps the MISCHIEF it had (worlds::WorldIn); another World, or MISCHIEF turned up from 0, clears it
+    uint8_t pad[2];   // count-ok: padding bytes, not a count
     uint32_t seed;
 };
 
@@ -293,6 +294,8 @@ struct Ground {
     StepCore steps[cap::kGroundSteps];   // lane i's steps at i * cap::kMaxSteps
     StepLock locks[cap::kGroundLocks];   // the first nLocks, sorted by (pos, key)
     uint8_t fxOff;     // a bit per effect that is off while this Ground plays (app/FxParams.h FxOff); it sits in the alignment
+    uint8_t flatNinths;   // 1: saved before 2026-12-22 with a MIN9 step, so those keep the scale's own ninth on a KEY lane (Theory.h easeNinth); beside fxOff
+    uint8_t fitted;    // the length it last fitted itself to (groundFit), 0: none. While `bars` is still that, it follows its lanes and chords (barsToFit)
     // A bit per step that may hold locks (lane i, step j: bit j of locked[i]). Clear: the step holds none, so the sequencer skips the pool's
     // search (P11, K4: the search is cold SDRAM on every playing step). Derived, never saved: the lock functions below keep it (a bit may be
     // set with no lock left, never clear with one), sanitize() rebuilds it exactly. Not in StepCore::flags: a dozen writers assign that byte whole.
@@ -602,6 +605,12 @@ void refreshIdle(Project& pj, uint32_t busy = 0);
 // Something in the song plays this lane: steps, a Euclid rhythm, a world, another lane or a phrase. (refreshIdle asks less: what the voice budget
 // must hold room for before it sounds.)
 bool lanePlaysOn(const Project&, const Ground&, int lane);   // on one Ground
+// The bars it takes to hear all of it once: its longest lane that plays by its own length, or its chords. 1..cap::kGroundBars.
+int groundFit(const Project& pj, const Ground& g);
+// The length Ground `ground` should have now: its own once BARS was turned, else what is in it. In the song it only grows: getting shorter would drop
+// the changes past its new end. fitBars gives it that length (audio held, unless `pj` is a copy).
+int barsToFit(const Project& pj, int ground);
+void fitBars(Project& pj, int ground, int bars);
 // Nothing in the Ground plays, whatever its lanes are set to.
 bool groundEmpty(const Project& pj, const Ground& g);
 bool lanePlays(const Project& pj, int lane);
@@ -611,12 +620,11 @@ bool lanePlays(const Project& pj, int lane);
 // The cutover's type flip (X04): the project everything runs on is the v10 one. (The namespace goes when the last stream has moved, X09.)
 using namespace v10;   // v10 is the model
 
-// The firmware's own rows on PROJECTS, above the card's slots: DEMO, a new song from each Starter, then an empty one. And the other projects the firmware
+// The firmware's own rows on PROJECTS, above the card's slots: DEMO, an empty song, then a new one from each Starter. And the other projects the firmware
 // builds: the boot and empty projects, the demo play-through's and the board's stress scene, written on the v10 model (FactoryProjects.cpp, X06).
 constexpr int kFactoryProjects = 1 + cap::kStarters + 1;
-constexpr int kDemoRow = -kFactoryProjects, kNewRow = kDemoRow + 1;   // DEMO's row, and the first new song's
-constexpr int kEmptyRow = -1;                   // the empty song's: next to the card's first slot
-const char* factoryProjectName(int i);          // 0 is DEMO, 1.. a Starter, the last the empty song
+constexpr int kDemoRow = -kFactoryProjects, kEmptyRow = kDemoRow + 1, kNewRow = kEmptyRow + 1;   // DEMO's row, the empty song's, and the first Starter's (however many follow, the empty one stays near)
+const char* factoryProjectName(int i);          // row kDemoRow + i's
 class KitBank;
 void makeFactoryProject(int i, Project& pj, const KitBank* kits = nullptr);   // kits: the card's, for a Starter that plays one
 void makeDefaultProject(Project& pj);

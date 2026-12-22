@@ -213,8 +213,11 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         shownParams(ui.pattern(), pos, so, v, engines::prism::kParams);
         if (enginePageOf(page) >= np) return;
         const engines::PageDef& pg = pages[enginePageOf(page)];
+        const bool scene = hasScene(so.engine, pg);
         showLate(f, pg, v, engines::prism::kParams);
-        drawPrismFace(cv, pg, PrismFaceIn{v, f.banks, f.plays, f.sounding, f.hitAgeMs, f.active, hasScene(so.engine, pg) ? kPartHex[ui.part()] : acc, f.turnMs, f.turnWay, f.moves, f.chase, f.chaseWay, views::backdropOf(so.engine + kCast)});
+        const int cutoff = v[engines::prism::CUTOFF];
+        if (scene && pos < 0) ui.heardNow(v, engines::prism::kParams);
+        drawPrismFace(cv, pg, PrismFaceIn{v, cutoff, scene ? ui.laneMs() : 0, f.banks, f.plays, f.sounding, f.hitAgeMs, f.active, scene ? kPartHex[ui.part()] : acc, f.turnMs, f.turnWay, f.moves, f.chase, f.chaseWay, views::backdropOf(so.engine + kCast)});
         return;
     }
     if (page >= kFaceEngine) {
@@ -227,6 +230,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
             showLate(f, pages[enginePageOf(page)], v, nd);
             const HitFaceIn in{so.engine, v, f.plays, f.sounding, f.hitAgeMs, acc, &ui.samples(), f.turnMs, f.turnWay, f.moves, views::backdropOf(so.engine + kCast)};
             if (const SceneDraw scene = sceneOf(so.engine, pages[enginePageOf(page)])) {
+                if (pos < 0) ui.heardNow(v, nd);
                 for (int i = 0; i < nd; ++i) v[i] = (int16_t)travelSeen(defs[i], v[i]);   // (a scene shows the turn; a wave face plays the values)
                 scene(cv, in, kPartHex[ui.part()]);
                 return;
@@ -274,7 +278,13 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (const SceneDraw scene = samplerOf(ui.project(), ui.part()) ? samplerScene(page) : nullptr) {
         const SampleLib& lib = ui.samples();
         const SampleItem* smp = page == PG_SMP && pg[0] >= 0 && pg[0] < lib.count ? &lib.items[pg[0]] : nullptr;
-        scene(cv, HitFaceIn{core::unit::Sampler, pg, f.plays, f.sounding, f.hitAgeMs, acc, &lib, f.turnMs, f.turnWay, f.moves, views::backdropOf(core::unit::Sampler + kCast)}, kPartHex[ui.part()]);
+        if (ui.lockPos() < 0) ui.easedPage(pg, page);
+        HitFaceIn in{core::unit::Sampler, pg, f.plays, f.sounding, f.hitAgeMs, acc, &lib, f.turnMs, f.turnWay, f.moves, views::backdropOf(core::unit::Sampler + kCast)};
+        if (ui.shownValue(PG_MOD, 2) == 0) {   // the LFO, on CUTOFF (audio/Sampler.cpp modulate): an octave each way at full DEPTH
+            constexpr scenes::Lfo kOf[] = {scenes::Lfo::Sine, scenes::Lfo::Tri, scenes::Lfo::Saw, scenes::Lfo::Square};   // app::kWaves
+            in.cut = (float)ui.shownValue(PG_MOD, 1) / 127.0f * scenes::swung(f.moves, kOf[ui.shownValue(PG_MOD, 3) & 3], 0.2f + (float)ui.shownValue(PG_MOD, 0) * 12.0f / 127.0f);
+        }
+        scene(cv, in, kPartHex[ui.part()]);
         if (smp && (!smp->data || !smp->length)) footer(cv, (Text().add(smp->name).add("   (not loaded)")).c_str());
         drawSoundLabel(cv, ui, f, acc);
         return;

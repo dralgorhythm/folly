@@ -41,18 +41,21 @@ DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineCo
     };
     uint32_t moved = grounds();
     out = pj;
-    const AudioHold hold(engine);   // (some 4 KB: a ramp or a landing may have come since the big copy began, so what performers move is read again, with their logs)
-    moved |= grounds();
-    memcpy((void*)&out, &pj, offsetof(Project, fx) + sizeof(Project::fx));
-    out.kit = pj.kit;
-    for (; moved; moved &= moved - 1) {
-        const int g = __builtin_ctz(moved);
-        copyPerformed(out.grounds[g], pj.grounds[g]);
+    {
+        const AudioHold hold(engine);   // (some 4 KB: a ramp or a landing may have come since the big copy began, so what performers move is read again, with their logs)
+        moved |= grounds();
+        memcpy((void*)&out, &pj, offsetof(Project, fx) + sizeof(Project::fx));
+        out.kit = pj.kit;
+        for (; moved; moved &= moved - 1) {
+            const int g = __builtin_ctz(moved);
+            copyPerformed(out.grounds[g], pj.grounds[g]);
+        }
+        tempHome(out, tp.temp);
+        CardTable t = tp.cards;
+        knobsHome(out, tp.knobs, t);
+        if (tp.songKit.on) putKitPart(out, *tp.songKit.home);
     }
-    tempHome(out, tp.temp);
-    CardTable t = tp.cards;
-    knobsHome(out, tp.knobs, t);
-    if (tp.songKit.on) putKitPart(out, *tp.songKit.home);
+    for (int g = 0; g < kGrounds; ++g) fitBars(out, g, barsToFit(out, g));   // (what a card or TEMP kept from it: Ui::fitGround does the song's own once they are gone)
 }
 
 inline void tempOver(TempLog& t) {   // nothing held, nothing to take home
