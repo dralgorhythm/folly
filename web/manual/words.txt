@@ -185,6 +185,7 @@ TEMPO: SONG, or OWN to give that Ground a tempo and a swing of its own. {{key:HO
 LOOP: At the end, start again or stop.
 STARTER: The Starter that {{key:SHIFT}} with {{key:OK}} deals onto this part's Ground.
 ROUND: The number of the Round that {{key:SHIFT}} with {{key:PRINT}} deals.
+KIT: The sounds the picked part plays on: YOURS, or a factory kit.
 
 [INFO]
 KEY: The song's home note.

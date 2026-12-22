@@ -640,6 +640,7 @@ void Ui::start() {
     const bool song = onSong() && pj_.rowLen > 0 && !tp_.clockExt;
     tp_.startRow = (int8_t)(song ? rowMode_.cursor() : -1);
     tp_.songPlaying = song ? 1 : 0;
+    if (song) songKitStage(pj_, tp_, rowMode_.cursor());
     if (song) say(Toast::SongFromSlot, rowMode_.cursor() + 1);
     if (onSong() && !pj_.rowLen && recOn() && !tp_.clockExt) {   // no song yet and REC on: what is played is the song, a slot for each Ground (SongDraft)
         take_.clear();
@@ -1581,6 +1582,13 @@ void Ui::undoNow(bool again) {
         if (!confirmed(Ask::Song, undo_.undos() * 2 + again, again ? Toast::RedoAgainStops : Toast::UndoAgainStops, t.name.c_str())) return;
         stop();
     }
+    if (song && tp_.songKit.on) {
+        {
+            const AudioHold hold(engine_);
+            songKitHome(pj_, tp_);
+        }
+        undo_.ready();
+    }
     if (song) engine_.quiet();
     const uint32_t later = idleGrounds();
     if (t.kind == Undo::Kind::Delete && !card_.saveSlot(t.slot, undo_.gone())) {   // the only copy there is: it can be tried again
@@ -1924,6 +1932,8 @@ void Ui::kitSettles() {
 void Ui::tick() {
     if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; homeCount_ = 0; say(Toast::KitTookTweak); }
     kitSettles();
+    songKitStage(pj_, tp_);
+    if (songKitSeen_ != tp_.songKit.moved) { songKitSeen_ = tp_.songKit.moved; engine_.wavesChanged(); ensurePage(); dirty(); }   // the song changed the kit
     settle();
     writeRecorded();
     takeTick();

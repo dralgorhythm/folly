@@ -7,6 +7,7 @@
 #include <set>
 
 #include "app/KeyMap.h"
+#include "app/KitSwap.h"
 #include "app/Learned.h"
 #include "app/Row.h"
 #include "app/modes/Views.h"
@@ -56,6 +57,8 @@ class Reader : public Rig {
         for (ManualChapter& c : manual()) if (c.id == chapter) ch_ = &c;
         ok(ch_ != nullptr, "the manual has a chapter " + id_);
         if (ch_) ch_->played = true;
+        tp.kit.staged = &staged_;   // (as main() does at start-up)
+        tp.songKit.home = &yours_;
         wait(500);
     }
     ~Reader() {
@@ -100,7 +103,7 @@ class Reader : public Rig {
     bool knob(const char* label) { return place(label) >= 0; }
 
     // ---- time
-    void rest(uint32_t ms) { if (tp.playing) play((int)(ms * 375 / 1000)); else { const HeapSealed s; sv.now += ms; ui->tick(); } }
+    void rest(uint32_t ms) { if (tp.playing) play((int)(ms * 375 / 1000)); else { const HeapSealed s; if (seq) seq->process(128, sv.now); sv.now += ms; ui->tick(); } }   // (stopped, the audio goes on too)
     void wait(uint32_t ms) { rest(ms); }
     void bars(int n) {   // to the start of the n-th bar from here
         const int to = (tp.gstep / cap::kStepsPerBar + n) * cap::kStepsPerBar;
@@ -140,6 +143,7 @@ class Reader : public Rig {
         }
     }
 
+    Kit staged_{}, yours_{};
     std::string id_;
     ManualChapter* ch_ = nullptr;
     size_t at_ = 0;                // lines read
@@ -850,6 +854,20 @@ void readSong() {
     r.is(has(toast(r), "SLOT 2 GROUND 2"), "each says its slot");
     r.lane(1); r.is(has(toast(r), "SLOT 3 GROUND 1"), "the third too"); r.letGo("DECK"); r.is(row() == "1 2 1 ", "one after another: " + row());
 
+    r.at("gives the picked part another factory kit");
+    while (r.ui->rowCursor() > 1) r.press("LANE UP");
+    while (r.ui->rowCursor() < 1) r.press("LANE DOWN");
+    r.is(r.says("KIT") == "YOURS", "until then it plays on yours");
+    const Sound yours = r.sound(0);
+    for (int i = 0; i < 2; ++i) r.turn("KIT", 1);   // (the first may be the kit the song was made with)
+    r.is(r.pj->row[1].kit && !r.pj->row[0].kit && !memcmp(&yours, &r.sound(0), sizeof yours), "the picked part, and nothing yet");
+    r.press("PLAY"); r.wait(300); r.is(r.tp.songPlaying && memcmp(&yours, &r.sound(0), sizeof yours), "it plays on the other kit");
+    r.press("COLOUR"); r.turn("FILTER", 9); r.press("DECK"); if (!r.ui->onSong()) r.press("FACE ON");
+    r.bars(r.ground().bars + 1); r.is(r.tp.playRow == 2 && !memcmp(&yours, &r.sound(0), sizeof yours), "your own come back at a part that says YOURS, without the turn");
+    r.press("STOP");
+    while (r.ui->rowCursor() > 1) r.press("LANE UP");
+    r.press("PLAY"); r.wait(300); r.press("STOP"); r.wait(300); r.is(!memcmp(&yours, &r.sound(0), sizeof yours), "and when the song stops");
+    r.turnTo("KIT", "YOURS", -1);
     r.at("Put your parts in order");
     while (r.ui->rowCursor() > 0) r.press("LANE UP");
     r.press("PLAY"); r.press("REC"); r.is(r.ui->taking(), "a take");

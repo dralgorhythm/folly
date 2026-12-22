@@ -428,6 +428,7 @@ class Ui : public Panel, public ViewSource {
     uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong (the double ring always opens TABLE: design 13.2)
     HarmonyMode harmonyMode_;   //   INFO's face, the progression's slot cursor
     SourceMode sourceMode_;     //   (none: the lane's head is the state)
+    uint32_t songKitSeen_ = 0;  // SongKitLog::moved, as last looked at
     uint8_t voided_ = 0;        // TempLog::voided, as last said
     StepLock printed_[cap::kGroundLocks];   // addKey's: the lane's locks before PRINT writes over them (the Ui lives in SDRAM: neither the stack nor RAM_D1)
     Temp temp_;                 // TEMP's main-loop side (app/Temp.h): its log is the transport's
