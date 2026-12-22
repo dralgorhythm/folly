@@ -18,6 +18,7 @@
 // sunk warp is caught up by mistake (a soft ghost at the thinnest rank).
 #include "worlds/Loom.h"
 
+#include "core/Cold.h"
 #include "core/Id.h"
 #include "core/Random.h"
 
@@ -170,6 +171,20 @@ Tick crossAt(uint32_t pick, int warp) {
 void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   // LoomFace.cpp
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                 // LoomFace.cpp
 
+// What the hand steps through (World.h KnobStop).
+DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
+    static constexpr const char* kWeaveName[kWeaves] = {"PLAIN", "BASKET", "TWILL 3", "TWILL 4", "SATIN 5", "TWILL 6", "SATIN 7", "SATIN 8"};
+    const Draft d = decode(knobs);
+    switch (knob) {
+        case kWeave: return {d.weave, 0, kWeaveName[d.weave]};
+        case kShift: return {d.shift, d.shift};
+        case kRepeat:
+            if (shafts(d.weave) == 2 || !d.repeat) return {(uint8_t)(shafts(d.weave) == 2 ? 0 : kRepeatSteps - 1), 0, "STRAIGHT"};   // on two shafts, turning back is going on
+            return {(uint8_t)(d.repeat - kRepeatMin), d.repeat};
+        default: return {(uint8_t)(d.depth - 1), d.depth};
+    }
+}
+
 // Knob values sit mid-detent: WEAVE 8 detents of 16, SHIFT 8 of 16, REPEAT 9 of ~14 (the top one straight), FLOAT
 // spread over the weave's shafts.
 const WorldDesc kDesc = {
@@ -181,6 +196,7 @@ const WorldDesc kDesc = {
     sizeof(State),
     reset, tick, draw, face,
     kPreset, kPresets,
+    Ear::Deaf, 0, stop,
 };
 
 const WorldPreset kPreset[kPresets] = {

@@ -364,6 +364,16 @@ constexpr PageDef kPages[] = {
 
 }  // namespace
 
+// The four presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "Drum engine (S10)").
+//            SRC       TUNE BEND TIME SHAPE  ATK DECAY LVL | layer B ...                              | MOD A, MOD B, RES A, RES B, PH A, PH B, SP A, SP B
+const Preset kPresets[] = {
+    {"KICK",  {kSine,     303,  300,  28, kExp,   0,  420, 800,  kSine,     960, 120,  2, kExp,   0,   8, 250,  kFall, kFall, 200, 200,   0, 0,  90, 90}},
+    {"SNARE", {kSine,     540,   70,  15, kExp,   0,  160, 400,  kNoiseBp, 1000,   0, 30, kExp,   0, 230, 850,  kFall, kFall, 200, 300,   0, 0,  90, 90}},
+    {"CLAP",  {kNoiseBp,  860,    0,  30, kMulti, 0,  260, 900,  kNoiseBp,  920,   0, 30, kExp,   0,  60, 350,  kFall, kFall, 500, 400,   0, 0,  90, 90}},
+    {"TOM",   {kSine,     450,   50,  60, kExp,   0,  450, 850,  kNoiseBp,  810,   0, 30, kExp,   0,  25, 350,  kFall, kFall, 200, 250,   0, 0,  90, 90}},
+};
+const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
+
 const EngineDesc kDesc = {
     core::unit::Drum, "DRUM",
     kParamDefs, kParams,
@@ -374,18 +384,8 @@ const EngineDesc kDesc = {
      {"DECAY", kPerHit | kPerBar, {A_DECAY, B_DECAY}, ListenLaw::Octaves, 1},
      {"BALANCE", kSmooth | kPerHit | kPerBar, {A_LEVEL, B_LEVEL}, ListenLaw::Balance, 0},
      {"BEND", kSmooth | kPerHit | kPerBar, {A_BEND, B_BEND}, ListenLaw::Scale, 0}},
-    init, compile, start, release, render, cost, shed, tail, level,
+    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets),
 };
-
-// The four presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "Drum engine (S10)").
-//            SRC       TUNE BEND TIME SHAPE  ATK DECAY LVL | layer B ...                              | MOD A, MOD B, RES A, RES B, PH A, PH B, SP A, SP B
-const Preset kPresets[] = {
-    {"KICK",  {kSine,     303,  300,  28, kExp,   0,  420, 800,  kSine,     960, 120,  2, kExp,   0,   8, 250,  kFall, kFall, 200, 200,   0, 0,  90, 90}},
-    {"SNARE", {kSine,     540,   70,  15, kExp,   0,  160, 400,  kNoiseBp, 1000,   0, 30, kExp,   0, 230, 850,  kFall, kFall, 200, 300,   0, 0,  90, 90}},
-    {"CLAP",  {kNoiseBp,  860,    0,  30, kMulti, 0,  260, 900,  kNoiseBp,  920,   0, 30, kExp,   0,  60, 350,  kFall, kFall, 500, 400,   0, 0,  90, 90}},
-    {"TOM",   {kSine,     450,   50,  60, kExp,   0,  450, 850,  kNoiseBp,  810,   0, 30, kExp,   0,  25, 350,  kFall, kFall, 200, 250,   0, 0,  90, 90}},
-};
-const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 
 const Preset* findPreset(const char* name) {
     for (int i = 0; i < kPresetCount; ++i)

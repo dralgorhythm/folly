@@ -224,6 +224,7 @@ class Ui : public Panel, public ViewSource {
     bool sounding() const;            // the selected lane has a voice sounding, or was struck a moment ago
     bool playsByHand() const;         // stopped, and a hit by hand still plays out on the lane's sound page
     void refreshLoops();    // the lanes on an AUTO loop have its points (one search a call, when the knobs have stopped)
+    bool loopAway(int lane) const;   // its START, END or fade is the song's, a take's or a pedal's now: nothing is searched for it
     void refreshSlices() override;   // the lanes that want slices have them, for the sample as it is; one cut a call
     bool cutSlices(int lane, int smp, bool asked);
     // BROWSE: the list on screen (presets for a synth part, samples for a sampler part)
@@ -338,6 +339,8 @@ class Ui : public Panel, public ViewSource {
     // The same while the music plays (app/SongSwap.h): the song waits beside the one playing and takes its place on a bar line.
     bool loadsPlaying() const;
     void loadPlaying(int slot);
+    void nameLoad(int slot, const char* name);                  // a song load, as UNDO calls it
+    void saysLoaded(bool fellBack, int missing, int reset);     // what it says once it is in
     void songTick();     // every pass: posts the song that waits once its samples are in, finishes the one that has landed
     void songLanded();   // what follows from the project being another song, with the music going on
     struct NextSong {
