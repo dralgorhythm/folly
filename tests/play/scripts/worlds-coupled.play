@@ -5,6 +5,4 @@ project worlds-coupled
 seed 1
 bars 8
 1.1.0 key Play tap
-2.1.0 key Shift down
-2.1.0 key Right tap          # (SHIFT + the arrow: the Ground, design L9; was the T4 PATTERN knob)
-2.1.0 key Shift up
+2.1.0 key Right tap

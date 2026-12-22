@@ -36,7 +36,7 @@ void setRegion(uint8_t number, uint32_t base, uint32_t bytes, uint8_t access, ui
 
 namespace memory {
 
-void mpuConfigure(bool dataCache) {
+void mpuConfigure() {
     HAL_MPU_Disable();
 
     // 0. Background: no access, execute-never over 0x60000000-0xDFFFFFFF (FMC NOR/PSRAM banks, OCTOSPI, the unpopulated FMC
@@ -73,12 +73,10 @@ void mpuConfigure(bool dataCache) {
     // 3. FMC SDRAM bank 1 address space: no access (guard against speculative reads of unpopulated space).
     setRegion(3, 0xC0000000, 256u * 1024u * 1024u, MPU_REGION_NO_ACCESS, MPU_TEX_LEVEL0, false, false, false, true);
 
-    // 4. The 16 MB that exists: Normal memory, not shareable. With the data cache on it is write-back write-allocate
-    //    (TEX=1, C=1, B=1); with it off, non-cacheable (TEX=1, C=0, B=0). Either way it is NORMAL memory, which the
+    // 4. The 16 MB that exists: Normal memory, not shareable, write-back write-allocate (TEX=1, C=1, B=1), which the
     //    CPU may access unaligned. Without this region the SDRAM is Device memory (the default map for 0xC0000000)
     //    and an unaligned store (a packed struct member in SDRAM) is a UsageFault.
-    setRegion(4, 0xC0000000, 16u * 1024u * 1024u, MPU_REGION_FULL_ACCESS, MPU_TEX_LEVEL1, dataCache, dataCache, false,
-              true);
+    setRegion(4, 0xC0000000, 16u * 1024u * 1024u, MPU_REGION_FULL_ACCESS, MPU_TEX_LEVEL1, true, true, false, true);
 
     // 5. Null-pointer trap: ITCM sits at 0x00000000, so without this a write through a null pointer silently patches the hottest
     //    audio code instead of faulting. The linker starts ITCMRAM at 0x100 (STM32H723ZGTX_FLASH.ld); the first 256 B are no access.
@@ -90,10 +88,8 @@ void mpuConfigure(bool dataCache) {
 
     HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);   // keep the default map for everything not listed above
 
-    if (dataCache) {
-        SCB_InvalidateDCache();
-        SCB_EnableDCache();
-    }
+    SCB_InvalidateDCache();
+    SCB_EnableDCache();
 }
 
 void cleanBeforeDma(const void* p, size_t len) {

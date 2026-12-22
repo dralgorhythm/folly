@@ -7,6 +7,7 @@
 #include "app/Cell.h"
 #include "app/Panel.h"
 #include "app/ProjectMark.h"
+#include "app/KnobHand.h"
 #include "app/Take.h"
 #include "app/Temp.h"
 #include "app/UiFrameState.h"
@@ -64,6 +65,7 @@ class Ui : public Panel, public ViewSource {
     bool taking() const { return recOn() && tp_.playing && songOn(); }   // the song plays: what lands goes into it, and no step is written (design 13.1)
     bool songOn() const { return tp_.songPlaying || tp_.draft.on; }   // the song plays, or is being made by playing it (SongDraft)
     const SongDraft* draft() const { return tp_.draft.on ? &tp_.draft : nullptr; }
+    const MoveTake& takeMoves() const { return hand_.moves; }   // and of knob turns
     const Take& take() const { return take_; }   // what the take has that the song has not yet
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
     bool deckHeld() const { return deckDown_; }      // DECK held: the lane keys type Grounds into the song (design 13.1)
@@ -103,6 +105,7 @@ class Ui : public Panel, public ViewSource {
     int worldLane(int slot, int channel) const override;
     uint8_t worldEnergy() const override { return tp_.playing ? tp_.energy : pattern().rest; }
     bool worldChoosing(int& gives) const override;
+    bool worldTurning() const override { return turnEnc_ >= 0 && turnEnc_ < cap::kWorldKnobs; }
     void frame(UiFrameState& f) const;   // the snapshot a frame is drawn from (after settle(); app/UiFrameState.h)
     // Where its value sits between its limits, 0..1, or below 0 if it has none. For a panel whose knobs have stops (the web version). `stop`: how far apart its values are on that
     // travel, 0 when they are too close to matter, so a drag between two values of a short list can go to the nearer one.
@@ -132,6 +135,8 @@ class Ui : public Panel, public ViewSource {
     int mixSub() const { return mixerMode_.sub(); }
     void settle() override;   // the UI's state made valid for the model as it is now (also before drawing)
     int rowCursor() const { return rowMode_.cursor(); }   // ROW: the slot picked
+    const Project* rowWouldBe(int* ground) const { return rowMode_.wouldBe(ground); }   // what STARTER or ROUND would deal, null none
+    int rowRoundPick() const { return rowMode_.roundPick(); }   // the number under ROUND
     int rowRound() const { return rowMode_.round(); }     // the Round the song is, 0 none
     static constexpr int kDeckTable = 0, kDeckSong = 1, kDeckChanges = 2;   // DECK's faces (modes/Views.cpp kDeck)
     bool onTable() const { return ps.mode == Mode::Song && deckFace_ == kDeckTable; }   // DECK's TABLE face is on screen: the lane keys are the hand's cards
@@ -167,6 +172,7 @@ class Ui : public Panel, public ViewSource {
     int lockIdx() const { return ps.lockIdx; }
     // At start-up, before the first tick: the project in memory came from `at` (the work kept at the last stop, or the demo).
     void startedOn(const WorkPlace& at);
+    void cardNews(Toast why);   // no card, one that was pulled, one that cannot be read or written: at the start, or when it happens
     int slot() const { return slot_; }
     int nameCursor() const { return projectMode_.names() ? projectMode_.nameCursor() : -1; }   // PROJECTS: the place in the loaded song's name (-1: another row)
     int loadedSlot() const { return (int)undo_.beside.slot; }
@@ -206,6 +212,8 @@ class Ui : public Panel, public ViewSource {
     uint32_t revision() const { return rev_; }   // changes whenever the screen may need redrawing
 
     bool movesBetweenSteps() const;   // the page on show moves on its own while it plays (Ui.cpp)
+    bool sounding() const;            // the selected lane has a voice sounding, or was struck a moment ago
+    bool playsByHand() const;         // stopped, and a hit by hand still plays out on the lane's sound page
     void refreshLoops();    // the lanes on an AUTO loop have its points (one search a call, when the knobs have stopped)
     void refreshSlices() override;   // the lanes that want slices have them, for the sample as it is; one cut a call
     bool cutSlices(int lane, int smp, bool asked);
@@ -231,6 +239,13 @@ class Ui : public Panel, public ViewSource {
     bool post(core::Landing l) { return post(l, taking()); }   // false: the queue is full
     bool post(core::Landing l, bool rec);
     void takeTick();
+    KnobHand hand_{pj_, tp_};      // the knobs turned while the song plays, and the take's moves of them
+    MoveList movesNext_;           // the song's list with the take in it, before it goes in
+    uint8_t seenKnobs_ = 0;        // KnobLog::moved, as last drawn
+    uint8_t seenFull_ = 0;
+    bool takeHas() const { return take_.count() || hand_.moves.count(); }
+    int putRow();                  // its slots and changes (audio held)
+    mutable int16_t wasHeld_[cap::kSongKnobs] = {};   // (songHomes)
     void takeHits();               // what the sequencer has said so far goes into the take
     void writeTake();              // those too, then all of it into the song: a gesture
     void keepTake();               // (its second half)
@@ -239,7 +254,6 @@ class Ui : public Panel, public ViewSource {
     void songSays(const TakeHit& h, bool again);        // a lane's mute was the song's before the hand's, and is again
     void landName(Str<40>& out, const core::Landing& l) const;
     int putTake();                 // the take into the project, no gesture; how many changes had no room
-    uint16_t draftStep_ = 0;       // Transport::pstep as the run last had it: where a STOP cut the song being made
     uint8_t takeSlots_ = 0;        // slots a song made by playing it got, until the panel has said so
     Take take_;
     uint32_t takeFrom_ = 0;        // Undo::opened() as the song being made began: nothing older is undone under it
@@ -256,12 +270,24 @@ class Ui : public Panel, public ViewSource {
     uint32_t turnAt_ = 0;
     // SHIFT held alone for kShiftMapMs draws the panel map (C2, control clarity); a key, knob or lane key while it is held was a SHIFT + gesture: no map
     uint32_t shiftAt_ = 0;
-    bool shiftUsed_ = false, shiftMapShown_ = false;
+    bool shiftUsed_ = false;
     bool shiftMap() const;
+    // It covers the whole screen, a tenth of a second to send, so it comes and goes a part at a time and the page moves in between
+    uint8_t mapParts_ = 0;
+    uint32_t mapAt_ = 0;
+    // A list knob (a MODEL, a filter's TYPE) turned fast swaps the whole picture at every click, which strobes: the sound and the number follow at once,
+    // the picture at most once in kPictureMs. late_: the knob the picture still shows as it was, -1 none
+    void pictureLater(int enc, int was);
+    bool pictureIsLate() const { return late_ >= 0 && latePage_ == ps.page && lateLane_ == ps.sel && ps.mode == Mode::Sound; }
+    int8_t late_ = -1, lateLane_ = 0;
+    int16_t lateValue_ = 0;
+    int latePage_ = 0;
+    uint32_t pictureAt_ = 0;
     void shiftUse() { if (ps.shift && !shiftUsed_) { shiftUsed_ = true; dirty(); } }
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
     // (ROOT, FOLDER, LENGTH, HITS) are the one switch left in Ui.cpp; the knobs that only turn a number are rows of a table (app/Binding.h, Bindings.cpp).
     ModeController& controller();
+    void ownSteps(int l);        // lane l plays its own steps from now on, and says so
     bool biggerAction() const;   // nine dots + three bars does something on this page: the key map has a row for it
     const ModeController& controller() const;
     void finishCell(int i, Cell& c) const;
@@ -351,6 +377,7 @@ class Ui : public Panel, public ViewSource {
     uint16_t mixHeld_ = 0;   // MIX: the lane keys down now, a bit a lane
     uint16_t mixGroup() const;   // MIX: the lanes a lane's knob turns together, 0: only the one selected
     const HomeBar* homeOf(const Bind& b) const;
+    void songHomes(const Bind b[8], float home[8]) const;   // the same for the knobs the song holds   // count-ok: the eight knobs
     float placeOf(const Bind& b, float* stop) const;   // where a knob stands, 0..1, and how far off its next stop is; < 0: it has no place
     void cardHomes(const Bind* b, float* out) const;
     float homeBar(const Bind& b) const;   // where a knob that is away from home goes back to, as its bar shows it; < 0: it is home
@@ -391,6 +418,7 @@ class Ui : public Panel, public ViewSource {
     void morphTo(int cc);
     void stepWritten(const StepCore& st);   // a hand put a step on or off: says so when the lane plays something else and it will not be heard
     void noteKey(int key);
+    void noteDone();               // the key that wrote a note is up: the cursor moves on, past it
     void throwSet(int lane, int slot, bool on);
     uint32_t laneDownAt_ = 0;
     uint8_t fillHold_ = FH_NONE;   // what the FILL key holds, as posted (app/Energy.h)
@@ -419,6 +447,7 @@ class Ui : public Panel, public ViewSource {
     bool unsaved_ = false, unsavedDue_ = false;
     void keepWork(uint32_t now);
     bool keepDue_ = false, keepFailed_ = false, keptEdited_ = false;
+    Toast cardSaid_ = Toast::None;   // the last cardNews()
     uint32_t keepAt_ = 0, keptMark_ = 0;   // the last input; projectMark as last kept
     int keptSlot_ = kNoSlot;
     void keepPlaying(uint32_t now);
@@ -435,6 +464,7 @@ class Ui : public Panel, public ViewSource {
     int glowStep(int lane) const;
     uint32_t glowSteps() const;
     uint32_t lastGlow_ = 0;
+    bool byHand_ = false;     // playsByHand(), a pass ago: once more when it ends, for the picture at rest
 
     // The show: what the panel had, and what the player had on the table. Their song itself waits in the card store's draft.
     static constexpr int kShowLanes = (int)Key::Count, kShowKnobs = kShowLanes + kLanes, kNoInput = -1;   // what an input is called: a key, a lane key, a knob

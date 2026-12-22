@@ -256,7 +256,12 @@ bool SourceMode::apply(const Bind& bd, int d) {
                     break;
                 case P_PHRASE:
                     h.source = SRC_PHRASE;
-                    if (!phraseAt(p_.project(), h.phrase)) take(0);   // a lane new to phrases starts on the bank's first
+                    if (!phraseAt(p_.project(), h.phrase)) {   // a lane new to phrases starts on the first of its sound's kind (a PAD, which has none: a chord's; no role: the bank's first)
+                        const uint8_t role = p_.sound().role;
+                        const Role kind = role == (uint8_t)Role::Pad ? Role::Chord : roleDesc(role).phraseKind;
+                        const int first = PhraseShelf(p_.phrases(), p_.project()).next(-1, 1, (uint8_t)kind);
+                        take(first < 0 ? 0 : first);
+                    }
                     break;
                 default: h.source = SRC_STEPS; break;
             }

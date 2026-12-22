@@ -14,6 +14,7 @@
 #include "app/KitSwap.h"
 #include "app/Model.h"
 #include "app/Sequencer.h"
+#include "app/SongKnobs.h"
 #include "app/Transport.h"
 #include "app/Ui.h"
 #include "core/Random.h"
@@ -492,7 +493,7 @@ void stressLateBlock() {
     late->beginBlock();
     late->render(outL, outR, kBlock);
 }
-// stress.voices: K6's voice stress (six lanes asking for 24 held voices of a pool of 16, three of them chords) with the ladder at its bottom: a
+// stress.voices: K6's voice stress (six lanes asking for 24 held voices, the whole pool, three of them chords) with the ladder at its bottom: a
 // load source that always reads an overrun. What this block costs is what the governor can save a full pool to, so it must fit.
 app::Transport voicesTp;
 audio::Instrument* voices = nullptr;
@@ -622,6 +623,45 @@ void cardBlock() {
     cardInst->prebuild();
     cardInst->beginBlock();
     cardInst->render(outL, outR, kBlock);
+}
+// stress.knobs: the stress scene as a song that glides as many knobs as it can hold (app/SongKnobs.h) the whole way: every lane's filter,
+// and engines' own knobs with them. The moves are spread over the step's blocks, so a step line costs what the scene does with those settings.
+app::Transport knobsTp;
+audio::Instrument* knobsInst = nullptr;
+app::Project knobsPj __attribute__((section(".sdram")));
+void knobsPrepare() {
+    stressScene();
+    app::makeStressProject(knobsPj);
+    knobsPj.rowLen = 0;
+    knobsPj.nRowEvents = 0;
+    knobsPj.rowLoop = true;
+    knobsPj.moves.n = 0;
+    app::rowSlotInsert(knobsPj, 0, 0);
+    const int end = (int)app::rowSlotSteps(knobsPj, 0) - 1;
+    int n = 0;
+    const auto glides = [&](const app::SongKnob& k) {
+        const app::KnobRange r = app::knobRange(k, engines::paramsOf);
+        if (!r.known || r.jumps || n == cap::kSongKnobs || !app::knobSpot(knobsPj, k, 0).at) return;
+        app::moveSet(knobsPj.moves, app::moveOf(0, 0, k, r.lo));
+        app::moveSet(knobsPj.moves, app::moveOf(0, (uint32_t)end, k, r.hi));
+        ++n;
+    };
+    using app::MoveKind;
+    for (int l = 0; l < cap::kLanes; ++l) glides({core::unit::Colour, MoveKind::Colour, engines::colour::FILTER, (uint8_t)l});
+    for (int i = 0; i < 4; ++i) for (int l = 0; l < cap::kLanes; ++l) glides({knobsPj.sounds[l].engine, MoveKind::Sound, (uint8_t)i, (uint8_t)l});   // count-ok: an engine's first knobs
+    delete cardInst;   // (stress.replay has run: there is not room for one more beside it)
+    cardInst = nullptr;
+    knobsInst = new audio::Instrument;
+    knobsInst->init(44100.0, knobsPj, knobsTp, stressLib);
+    knobsTp.startRow = 0;
+    knobsTp.songPlaying = 1;
+    knobsTp.playing = 1;
+    knobsTp.playGen = knobsTp.playGen + 1;
+}
+void knobsBlock() {
+    knobsInst->prebuild();
+    knobsInst->beginBlock();
+    knobsInst->render(outL, outR, kBlock);
 }
 // hold.longest: the longest the panel keeps the audio interrupt out (app::AudioHold is PRIMASK on the board), in a song as big as they get (every
 // Ground in use, its lock pool full): a kit that changes every lane's engine lands, the panel clears the locks it left, and UNDO takes it all back.
@@ -823,6 +863,7 @@ const Kernel kKernels[] = {
     {"stress.songkit", songKitPrepare, songKitBlock, kSongKitRuns, true, kSongKitFrom},
     {"stress.card", cardPrepare, cardBlock, kCardRuns, true, kCardFrom},
     {"stress.replay", replayPrepare, cardBlock, kCardRuns, true, kCardFrom},
+    {"stress.knobs", knobsPrepare, knobsBlock, kStressRuns, true, 450},
     {"hold.longest", holdPrepare, holdRun, 1, true, 0, &holdLongest},
     {"sampler.voice", [] { samplerPrepare(false); }, samplerRun},
     {"sampler.grit", [] { samplerPrepare(true); }, samplerRun},

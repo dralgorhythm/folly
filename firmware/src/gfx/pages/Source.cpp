@@ -27,7 +27,7 @@ static void drawRoll(Canvas& cv, const Phrase& ph, int x, int y, int w, int h, u
         const StepCore& s = ph.steps[i];
         if (i && i % cap::kStepsPerBeat == 0) cv.fill(x + i * cw, y, 1, h, kLine);
         if (!stepOn(s)) continue;
-        const int len = cw * s.gate / 32 > 3 ? cw * s.gate / 32 : 3;
+        const int len = clampi(cw * gateLen(s.gate) / kGatePerStep, 3, (n - i) * cw);
         const uint32_t c = i == playing ? kInk : col;
         if (melodic && rows > 1 && twin) cv.fill(x + i * cw + 1 + cw / 3, y + 4 + (hi - s.note) * rh + (s.note < hi ? -rh / 2 : rh / 2), len * 2 / 3, rh > 4 ? rh - 2 : 2, col, twin, 2);
         const uint32_t answer = lifted ? kInk : mix(col, kDark, 120);

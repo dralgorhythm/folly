@@ -217,6 +217,18 @@ int laneHits(const Ground& g, int lane) {
     return n;
 }
 
+void laneToSteps(Ground& g, int lane) {
+    LaneHead& h = g.lanes[lane];
+    if (h.source == SRC_EUCLID) {
+        for (int i = 0; i < h.len; ++i) {
+            StepCore& s = stepAt(g, lane, i);
+            s.flags = (uint8_t)(stepPlays(g, lane, i, false) ? s.flags | kStepOn : s.flags & ~kStepOn);
+        }
+        h.euK = h.euR = 0;
+    }
+    h.source = SRC_STEPS;
+}
+
 void spreadHits(Ground& g, int lane, int k) {
     LaneHead& h = g.lanes[lane];
     if (h.source == SRC_STEPS) {
@@ -463,7 +475,7 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
     const core::ParamDef* colour = paramsOf ? paramsOf(core::unit::Colour, &nColour) : nullptr;
     for (Sound& s : pj.sounds) {
         clampTo(s.preset, -1, 32000);   // an id; one the card no longer has shows no name
-        clampTo(s.voices, 1, cap::kVoices);
+        clampTo(s.voices, 1, cap::kLaneVoices);
         clampTo(s.priority, lim::kPrio.lo, lim::kPrio.hi);
         s.mute = s.mute ? 1 : 0;
         if (s.midiCh > lim::kMidiCh.hi) s.midiCh = 0;   // a damaged channel: MIDI off, not some other channel
@@ -683,6 +695,11 @@ bool lanePlaysOn(const Project& pj, const Ground& g, int lane) {
 bool lanePlays(const Project& pj, int lane) {
     for (const Ground& g : pj.grounds) if (lanePlaysOn(pj, g, lane)) return true;
     return false;
+}
+
+bool groundEmpty(const Project& pj, const Ground& g) {
+    for (int l = 0; l < kLanes; ++l) if (lanePlaysOn(pj, g, l)) return false;
+    return true;
 }
 
 void refreshIdle(Project& pj, uint32_t busy) {

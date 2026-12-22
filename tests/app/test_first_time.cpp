@@ -271,6 +271,35 @@ void powerOff() {
     press(r, Key::Lane);
     wait(r, 2000);
     ok(toast(r).empty(), "once");
+
+    // what the start or a pull already said is not said again at every stop; a card that fills up is
+    Rig n;
+    wait(n, 10);
+    n.sv.saveFails = true;
+    n.sv.cardFault = Toast::NoCard;
+    n.ui->cardNews(Toast::NoCard);
+    ok(has(toast(n), "NO CARD IN THE SLOT"), "no card, at the start: " + toast(n));
+    press(n, Key::Flt2);
+    knob(n);
+    wait(n, 2000);
+    ok(toast(n).empty(), "and not again when the work cannot be kept: " + toast(n));
+    n.ui->cardNews(Toast::None);   // (one is put in)
+    n.sv.cardFault = Toast::CardFull;
+    knob(n);
+    wait(n, 2000);
+    ok(has(toast(n), "CARD FULL"), "a full card says it is full: " + toast(n));
+
+    // a new song looks for an empty slot: one with somebody else's file in it is passed over, and one the player chose is not
+    Rig o;
+    wait(o, 10);
+    o.sv.notOurs = 0;
+    press(o, Key::File);
+    while (o.ui->slot() >= 0) o.ui->turn(4, -1);
+    shifted(o, Key::Ok);
+    ok(o.sv.card[0].empty() && !o.sv.card[1].empty() && o.ui->slot() == 1, "saved to the next one: " + toast(o));
+    while (o.ui->slot() > 0) o.ui->turn(4, -1);
+    shifted(o, Key::Ok);
+    ok(o.sv.card[0].empty() && has(toast(o), "SOMETHING ELSE"), "the slot the player is on: " + toast(o));
 }
 
 // PROJECTS, FACTORY, DEMO is the set the instrument starts with, so there is a way back to it
@@ -294,7 +323,7 @@ void loadsStartAtTheTop() {
         r.sv.saveSlot(0, *r.pj);
         makeDemo(*r.pj);
         wait(r, 10);
-        for (int i = 0; i < ground; ++i) shifted(r, Key::Right);
+        for (int i = 0; i < ground; ++i) press(r, Key::Right);
         ok(r.tp.pat == ground, "on Ground " + std::to_string(ground + 1));
         press(r, Key::File);
         for (int i = 0; i < 40 && r.ui->slot() != row; ++i) r.ui->turn(4, r.ui->slot() < row ? 1 : -1);
@@ -328,16 +357,17 @@ void noSinglePressLosesASong() {
                         press(r, Key::Ok);
                         tapNotes(r);
                         press(r, Key::Lane);
+                        if (playing) press(r, Key::Play);   // (from HOME: on another song's row PLAY loads that one)
                         const ViewRow& row = viewOf((Place)v);
                         if ((Place)v != Place::Home) press(r, row.key);
                         if (f >= r.ui->faces()) break;
                         for (int i = 0; i < f; ++i) press(r, Key::Right);
                         if ((Place)v == Place::Memory) for (int i = 0; i < 40 && r.ui->slot() < 0; ++i) r.ui->turn(4, 1);   // (on the slot that holds the other song)
-                        if (playing) press(r, Key::Play);
                         const std::vector<uint8_t> card = r.sv.card[0];
                         if (sh) shifted(r, (Key)k); else press(r, (Key)k);
                         ++presses;
                         // (a load is one press, and one UNDO is the way back)
+                        if (name(r) != "PORCH LIGHT" && r.tp.playing) press(r, Key::Stop);   // (PLAY on a tape: UNDO of a whole song asks first while it plays)
                         if (name(r) != "PORCH LIGHT") press(r, Key::SongK);
                         const bool kept = name(r) == "PORCH LIGHT" && r.sv.card[0] == card;
                         ok(kept, std::string(row.name) + " face " + std::to_string(f + 1) + ": key " + std::to_string(k) + (sh ? " with SHIFT" : "") + " loses a song");

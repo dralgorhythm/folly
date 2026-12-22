@@ -97,11 +97,35 @@ int RowMode::ground() const {
     return g < kGrounds ? g : 0;
 }
 
+const Project* RowMode::wouldBe(int* ground) const {
+    if (shows_ == Shows::Nothing) return nullptr;
+    if (ground) *ground = shows_ == Shows::Round ? -1 : p_.project().rowLen ? p_.project().row[cursor()].ground : p_.transport().pat;
+    return would_.get();
+}
+
+bool RowMode::lapsed() {
+    if (shows_ == Shows::Nothing || p_.clock().nowMs() - showAt_ < kShowMs) return false;
+    shows_ = Shows::Nothing;
+    return true;
+}
+
+// Dealt on a copy of its own, clean of cards and TEMP as the deal itself is: the same picture the deal then makes.
+void RowMode::show(Shows what) {
+    Project& w = *would_;
+    copyClean(p_.project(), p_.transport(), p_.engine(), w);
+    const int g = w.rowLen ? w.row[cursor()].ground : p_.transport().pat;
+    const bool any = what == Shows::Round ? app::dealRound(w, round_) : dealStarter(w, kStarters[starter_].card, g, false);
+    shows_ = any ? what : Shows::Nothing;
+    showAt_ = p_.clock().nowMs();
+}
+
 bool RowMode::apply(const Bind& bd, int d) {
+    if (bd.id != StarterPick && bd.id != RoundPick) shows_ = Shows::Nothing;
     Project& pj = p_.project();
     RowSlot& s = pj.row[cursor()];
     if (bd.id == StarterPick) {   // (the panel's own: nothing in the project moves until it is dealt)
         starter_ = (uint8_t)clampi(starter_ + signOf(d), 0, kStarterCount - 1);
+        show(Shows::Starter);
         return true;
     }
     if (bd.id == ChangePick) {   // (the panel's own too)
@@ -121,17 +145,30 @@ bool RowMode::apply(const Bind& bd, int d) {
     }
     if (bd.id == GroundBars || bd.id == GroundPace) {   // (one field each, read by the sequencer at its step lines)
         Ground& g = pj.grounds[ground()];
+        if (bd.id == GroundBars && p_.transport().draft.on) { p_.say(Toast::StopToType); return true; }   // (the song being made is counted in its Grounds' bars)
         if (ground() != p_.transport().pat) p_.undoing().wide();   // (UNDO looks at the Ground on show first)
-        if (bd.id == GroundBars) g.bars = (uint8_t)clampi(g.bars + d, 1, cap::kGroundBars);
+        if (bd.id == GroundBars) {
+            const int was = g.bars, now = clampi(g.bars + d, 1, cap::kGroundBars);
+            if (now != was) {
+                if (pj.moves.n) p_.undoing().wide();   // (the song's knob moves are numbered again)
+                const AudioHold hold(p_.engine());
+                g.bars = (uint8_t)now;
+                if (const int lost = rowGroundBars(pj, ground(), was)) p_.say(Toast::ChangesFellOff, lost);
+            }
+        }
         else if (d > 0) {   // OWN: what is heard now becomes the Ground's, so nothing jumps
             if (g.bpm == kFollowBpm) g.bpm = pj.bpm;
-            if (g.swing == kFollowSwing) g.swing = pj.swing;
+            if (g.swing == kFollowSwing) {
+                const AudioHold hold(p_.engine());   // (a card may hold the project's swing: it holds the Ground's from here)
+                p_.transport().cards.swingOwn(pj, ground());
+            }
         } else { g.bpm = kFollowBpm; g.swing = kFollowSwing; }
         p_.dirty();
         return true;
     }
     if (bd.id == RoundPick) {
         round_ = (uint8_t)clampi(round_ + d, kRoundNumber.lo, kRoundNumber.hi);
+        show(Shows::Round);
         return true;
     }
     if (!pj.rowLen && bd.id != RowLoop) return bd.id == SlotGround || bd.id == SlotTimes || bd.id == SlotKit;   // (greyed: Ui has said why)
@@ -261,6 +298,7 @@ void RowMode::dealRound() {
 }
 
 bool RowMode::key(Key k) {
+    shows_ = Shows::Nothing;
     Project& pj = p_.project();
     const int n = pj.rowLen, at = cursor();
     if (k == Key::Up || k == Key::Down || k == Key::Ok || k == Key::Clear) typed_ = -1;   // (a slot was picked by hand)

@@ -10,7 +10,7 @@
 #include "worlds/Q15Sine.h"
 #include "worlds/Tombola.h"
 
-// Main-loop drawing, never in the audio path: compiled for size, as the firmware's other cold code is (DBOY_COLD_OS).
+// Main-loop drawing, never in the audio path: compiled for size, as the firmware's other cold code is (firmware/CMakeLists.txt).
 #if defined(__GNUC__) && !defined(__clang__)
 #define FACE_COLD __attribute__((optimize("Os")))
 #else

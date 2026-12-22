@@ -50,7 +50,7 @@ static bool valid(const Project& pj) {
     REQ(inRange(pj.bpm, lim::kBpm.lo, lim::kBpm.hi) && inRange(pj.swing, lim::kSwing.lo, lim::kSwing.hi));
     REQ(inRange(pj.key, lim::kKey.lo, lim::kKey.hi) && pj.scale < app::kScaleCount && pj.master <= lim::kLevel.hi);
     for (const Sound& s : pj.sounds) {
-        REQ(inRange(s.voices, 1, cap::kVoices) && s.priority <= lim::kPrio.hi && s.mute <= 1 && s.midiCh <= lim::kMidiCh.hi);
+        REQ(inRange(s.voices, 1, cap::kLaneVoices) && s.priority <= lim::kPrio.hi && s.mute <= 1 && s.midiCh <= lim::kMidiCh.hi);
         REQ(s.midiNote <= lim::kMidiNote.hi && s.preset >= -1);
         if (s.engine == kFake) {
             for (int i = 0; i < 3; ++i) REQ(inRange(s.params[i], kFakeDefs[i].lo, kFakeDefs[i].hi));

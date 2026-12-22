@@ -329,6 +329,22 @@ class CardTable {
         }
         moved = (uint8_t)(moved + 1);
     }
+    // The value at `at` becomes `v` under the cards: their offsets come off, and go on again from there as far as its range lets them.
+    DBOY_COLD void setUnder(Project& pj, void* at, int wide, int v, int lo, int hi, Overlay* over) {
+        const auto put = [&](int d) { return over ? over->add(at, wide, d, lo, hi) : addTo(at, wide, d, lo, hi); };
+        const int sum = any() ? added(pj, at) : 0;
+        put(v - (over ? over->home(at, wide) : valueAt(at, wide)));
+        if (!sum) return;
+        for (CardOnTable& t : t_)
+            for (int i = 0; i < t.n; ++i) {
+                CardMove& m = t.moves[i];
+                if (!continuous(m.what) || spotOf(pj, pj.grounds[t.ground], m).at != at) continue;
+                const int d = m.did;
+                m.did = 0;
+                add(pj, pj.grounds[t.ground], m, d, over);
+            }
+        moved = (uint8_t)(moved + 1);
+    }
     // What the cards add to a kit's values comes off, and each move remembers it: `rebase` puts it on again, over these values or another kit's.
     DBOY_COLD void unbase(Project& pj) {
         for (CardOnTable& t : t_)
@@ -363,6 +379,20 @@ class CardTable {
         look();
         for (int s = 0; s < kTableSlots; ++s)
             for (int i = 0; i < t_[s].n; ++i) trade(pj, t_[s], t_[s].moves[i], held[s][i], false);
+    }
+    // Ground `gi`, which follows the project's swing, gets its own (TEMPO OWN, L9). A card that holds the project's swing for this Ground holds
+    // the Ground's from here: what is heard does not jump, the project's is its own again, and the lift leaves the Ground the value under the card.
+    DBOY_COLD void swingOwn(Project& pj, int gi) {
+        int held = 0;
+        for (CardOnTable& t : t_)
+            for (int i = 0; t.id && t.ground == gi && i < t.n; ++i) {
+                CardMove& m = t.moves[i];
+                if (m.what != CardDo::Swing || !m.index) continue;
+                pj.swing = (uint8_t)(pj.swing - m.did);
+                m.index = 0;
+                held += m.did;
+            }
+        pj.grounds[gi].swing = (uint8_t)(pj.swing + held);
     }
     // Every card off, as a lift, and nothing comes back: `pj` has its own values again (app/Performers.h: TEMP has gone home before).
     DBOY_COLD void home(Project& pj) {
@@ -551,19 +581,20 @@ class CardTable {
     }
     // The resting Energy is the one value cards on two slots move (tests/app/test_performers.cpp), so a clamp may have held one of them back: all of them
     // come off as one sum, and the others go on again from there.
-    void restOff(Project& pj, CardOnTable& t) {
+    DBOY_COLD void restOff(Project& pj, CardOnTable& t, Overlay* over) {
         Ground& g = pj.grounds[t.ground];
         int all = 0;
         for (CardOnTable& u : t_) {
             if (u.ground != t.ground) continue;
             for (int i = 0; i < u.n; ++i) if (u.moves[i].what == CardDo::Rest) { all += u.moves[i].did; u.moves[i].did = 0; }
         }
-        addTo(&g.rest, 1, -all, EN_BREAK, EN_PEAK);
+        if (over) over->add(&g.rest, 1, -all, EN_BREAK, EN_PEAK);
+        else addTo(&g.rest, 1, -all, EN_BREAK, EN_PEAK);
         for (CardOnTable& u : t_) {
             if (&u == &t || u.ground != t.ground) continue;
             CardDef own;
             const CardDef* d = cardOf(pj, u.id, own);
-            for (int i = 0; d && i < u.n; ++i) if (u.moves[i].what == CardDo::Rest) add(pj, g, u.moves[i], want(d->fx(u.moves[i].fx), u.steps), nullptr);
+            for (int i = 0; d && i < u.n; ++i) if (u.moves[i].what == CardDo::Rest) add(pj, g, u.moves[i], want(d->fx(u.moves[i].fx), u.steps), over);
         }
     }
     static int want(const CardFx& f, uint32_t steps) {   // a ramped offset `steps` after its landing
@@ -764,7 +795,7 @@ class CardTable {
             CardMove& m = t.moves[i];
             switch (m.what) {
                 case CardDo::Offset: case CardDo::WorldKnob: case CardDo::Pitch: case CardDo::Duck: case CardDo::Swing: add(pj, g, m, -m.did, over); break;
-                case CardDo::Rest: restOff(pj, t); break;
+                case CardDo::Rest: restOff(pj, t, over); break;
                 case CardDo::Length: {
                     LaneHead& h = g.lanes[m.at];
                     h.len = (uint8_t)(m.old & 0xff);

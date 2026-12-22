@@ -64,6 +64,8 @@ struct PanelState {
         int i = 0, idx = 0;
         bool latch = false, edited = false, lng = false;
         uint32_t at = 0;
+        bool note = false;      // the key wrote a note there (a KEY or CHORD lane): letting go moves the cursor on, past it
+        uint8_t steps = 1;      // how many steps the arrows made it, while held
         bool tracker = false;   // on the tracker `i` is a lane, and it holds one cell
         void start(int key, int step, uint32_t now, bool tr = false) { *this = Hold{}; on = true; i = key; idx = step; at = now; tracker = tr; }
         void off() { on = false; }

@@ -154,7 +154,8 @@ class Panel {
     void say(const ToastMsg& m);
     void say(Toast t, int a = 0, int b = 0) { say(ToastMsg{t, a, b, nullptr}); }
     void say(Toast t, const char* name, int a = 0) { say(ToastMsg{t, a, 0, name}); }
-    Toast cardFailure() { const Toast why = card_.cardProblem(); return why != Toast::None ? why : Toast::CardWriteFailed; }   // why a card write failed
+    Toast cardOr(Toast otherwise) { const Toast why = card_.cardProblem(); return why != Toast::None ? why : otherwise; }   // what is wrong with the card, if anything is
+    Toast cardFailure() { return cardOr(Toast::CardWriteFailed); }   // why a card write failed
     void dirty() { ++rev_; }
     void syncLoaded() { for (int i = 0; i < kSounds; ++i) undo_.beside.loaded[i] = pj_.sounds[i].preset; }   // the BROWSE list's tags
 
@@ -183,6 +184,7 @@ class Panel {
         copyClean(pj_, tp_, engine_, card_.draft());
         return card_.draft();
     }
+    void copyGroundOn();   // the Ground on show into the next empty one, and there (playing: on its last bar)
     ToastCenter& toasts() { return toasts_; }
     int activeVoices(int part) const { return status_.activeVoices(part); }   // (the voice meters)
     bool slotInfo(int slot, SlotInfo& out) const { return cardSlots_.info(slot, out); }   // as last read: settle() reads the card first on PROJECT

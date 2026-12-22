@@ -32,7 +32,7 @@ constexpr Range kBpm{40, 240}, kSwing{0, 50}, kKey{0, 11}, kLevel{0, 127}, kPrio
 constexpr Range kTrim{-600, 240};   // a sound's loudness match, 0.1 dB
 constexpr Range kRoot{12, 108};                      // a lane's root, a MIDI note
 constexpr Range kNote{-24, 24};                      // a step's note against the root (a sampler lane: semitones); a slice's pitch too
-constexpr Range kVel{1, 127}, kGate{1, 127}, kProb{0, 100}, kInv{0, 3}, kStrum{0, 120};
+constexpr Range kVel{1, 127}, kGate{1, 188}, kProb{0, 100}, kInv{0, 3}, kStrum{0, 120};
 constexpr Range kArpOct{1, 4}, kArpGate{5, 100};
 constexpr Range kSongRep{1, 16}, kRowTimes{1, 16}, kMidiCh{0, 16}, kMidiNote{0, 127};
 constexpr Range kClock{0, 2};                       // INT, MIDI, SYNC
@@ -141,7 +141,7 @@ struct StepCore {      // 8 bytes: the pool is cap::kGroundSteps of them
     uint8_t flags;     // StepFlag
     int8_t note;       // lim::kNote, against the lane's root (a sampler: semitones)
     uint8_t vel;       // lim::kVel
-    uint8_t gate;      // lim::kGate, in 32nds of a step
+    uint8_t gate;      // lim::kGate, read through gateLen
     uint8_t prob;      // lim::kProb, %
     int8_t micro;      // timing offset in ticks, lim::kMicro (half a step each way, C1 §1.6)
     uint8_t energy;    // bits 0..1 the lowest Energy it plays at, 2..3 the highest, 4..6 ratchet count - 1
@@ -149,6 +149,14 @@ struct StepCore {      // 8 bytes: the pool is cap::kGroundSteps of them
 };
 static_assert(sizeof(StepCore) == 8, "design-audit 05 §3.2: a step core is 8 bytes");
 static_assert(cap::kRanks <= 4 && cap::kRatchets <= 8, "the energy byte holds two 2-bit levels and a 3-bit ratchet");
+// How long a note lasts, in 32nds of a step: a gate up to 127 is that many, and from 128 each is a whole step, 4 to 64 (four bars).
+constexpr int kGatePerStep = 32, kGateWhole = 128, kGateBias = kGateWhole - kGateWhole / kGatePerStep;
+constexpr int gateLen(int gate) { return gate < kGateWhole ? gate : (gate - kGateBias) * kGatePerStep; }
+constexpr uint8_t gateOf(int len) {   // the gate nearest to a length
+    return (uint8_t)(len < lim::kGate.lo ? lim::kGate.lo : len < kGateWhole ? len
+                   : (len + kGatePerStep / 2) / kGatePerStep + kGateBias > lim::kGate.hi ? lim::kGate.hi : (len + kGatePerStep / 2) / kGatePerStep + kGateBias);
+}
+static_assert(gateLen(kGateWhole) == kGateWhole && gateLen(lim::kGate.hi) == cap::kMaxSteps * kGatePerStep, "the two halves meet, and the longest note is the longest lane");
 constexpr int energyLo(const StepCore& s) { return s.energy & 3; }
 constexpr int energyHi(const StepCore& s) { return (s.energy >> 2) & 3; }
 constexpr int ratchet(const StepCore& s) { return ((s.energy >> 4) & 7) + 1; }   // 1..cap::kRatchets hits
@@ -305,6 +313,8 @@ inline bool stepPlays(const Ground& g, int lane, int i, bool fill) {
 // The hits HITS counts: a STEPS lane's written ones, else the Euclid rhythm's.
 int laneHits(const Ground& g, int lane);
 void fitHits(LaneHead& h);   // its HITS and ROTATE inside its length (a phrase lane's: inside a lane)
+// Lane `lane` plays its own steps from now on, whatever made its hits before. A rhythm's hits are written into them; a world's, a phrase's and a leader's are not.
+void laneToSteps(Ground& g, int lane);
 // Lane `lane` as a Euclid rhythm of `k` hits. Written steps make way for it (kept, they would flip its hits), and it starts where the first of them was;
 // every step plays when it is hit, and keeps its note, velocity and gate. The caller holds the audio.
 void spreadHits(Ground& g, int lane, int k);
@@ -347,7 +357,7 @@ struct Listen {
 struct Sound {
     UnitId engine;     // an engine's id; kNoUnit: silent. An id this build lacks plays silent and is saved back as it was
     int16_t preset;    // the preset list's number, -1 none
-    uint8_t voices;    // 1..cap::kVoices: most it takes from the shared pool
+    uint8_t voices;    // 1..cap::kLaneVoices: most it takes from the shared pool
     uint8_t priority;  // lim::kPrio (what the governor gives up last)
     uint8_t mute;
     uint8_t midiCh;    // lim::kMidiCh, 0 off
@@ -557,6 +567,8 @@ void refreshIdle(Project& pj, uint32_t busy = 0);
 // Something in the song plays this lane: steps, a Euclid rhythm, a world, another lane or a phrase. (refreshIdle asks less: what the voice budget
 // must hold room for before it sounds.)
 bool lanePlaysOn(const Project&, const Ground&, int lane);   // on one Ground
+// Nothing in the Ground plays, whatever its lanes are set to.
+bool groundEmpty(const Project& pj, const Ground& g);
 bool lanePlays(const Project& pj, int lane);
 
 }  // namespace v10
@@ -576,7 +588,7 @@ void makeDemoV0(Project& pj);
 bool makeDemo(Project& pj);          // the demo set (D02): boot loads it when there is no project (L17). False: a preset it names does not exist
 void makeDemoSong(Project& pj);     // ... and the set as a song: the row that plays it with no hands on it, round and round, for a soak and a shop window
 void makeStressProject(Project& pj);
-void makeVoiceStressProject(Project& pj);   // the stress scene asking for more voices than the pool has (board K6)
+void makeVoiceStressProject(Project& pj);   // the stress scene asking for every voice of the pool (board K6)
 void makeExactScene(Project& pj);   // the flip's proof (tests/audio exact-v10): renders bit-identically through the converter
 
 }  // namespace app

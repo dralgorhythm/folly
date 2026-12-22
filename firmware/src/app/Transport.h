@@ -8,6 +8,7 @@
 #include "app/Model.h"   // kLanes
 #include "app/Cards.h"
 #include "app/Kit.h"
+#include "app/SongKnobs.h"
 #include "app/Temp.h"
 #include "core/Cold.h"
 #include "core/Landing.h"
@@ -49,6 +50,7 @@ struct SongDraft {
     volatile uint8_t on = 0;
     volatile uint8_t n = 0;       // slots so far; with `on` gone, a draft that waits to be written
     volatile uint8_t full = 0;    // it ended because the song has no more slots
+    volatile uint16_t at = 0;     // steps into this time round of the last slot (the interrupt's: it goes with the slot's times)
     RowSlot slots[cap::kRowSlots] = {};
 };
 // One producer, one consumer (the main loop and the audio interrupt, either way round). A full ring refuses: the tap is counted as
@@ -124,6 +126,8 @@ struct Transport {
     TapRing<RecHit> recorded;  // the ones REC was on for, placed in the Ground: sequencer to main loop
     TapRing<TakeHit> taken;    // the changes REC was on for while the song played, placed in it: sequencer to main loop (app/Take.h)
     SongDraft draft;
+    volatile uint8_t songAside = 0;   // a Ground the hand queued plays, and the song waits
+    KnobLog knobs;                    // the knobs the song holds (app/SongKnobs.h)
     volatile uint8_t songRound = 0;   // counted each time the song goes back to a slot it has passed, or starts
     volatile uint8_t fillLanded = 0;   // the FILL key as the sequencer has it (app/Energy.h FillHold), from LandKind::Fill. The sequencer's
     volatile uint8_t energy = 1;       // and the Energy level playing now (EnergyLevel), written by the sequencer at each step line

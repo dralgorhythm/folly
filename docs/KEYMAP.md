@@ -10,9 +10,10 @@ The device's messages say what happened; this page says how. Every page key open
 |---|---|---|---|
 | square | press | anywhere | stop (and cancel an export) |
 | triangle | press | anywhere | play, or stop |
+| triangle | press | PROJECTS | stopped: load the song on the row, and play it (the song that is in: play) |
 | triangle | REC held + | anywhere | keep recording on until REC again (and play) |
 | large ring | press | anywhere | record what the lane keys play into the steps, until REC or STOP (stopped: from PLAY on) |
-| large ring | press | DECK SONG | the song plays (on any page): what lands goes into it where it lands, mutes, FILL, cards and chords, until REC or STOP; the lane keys sound and are not written. An empty song is made as you play, a slot for each Ground you go to |
+| large ring | press | DECK SONG | the song plays (on any page): what lands goes into it where it lands, mutes, FILL, cards, chords and knobs, until REC or STOP; the lane keys sound and are not written. An empty song is made as you play, a slot for each Ground you go to |
 | large ring | SHIFT + | anywhere | open the audio recorder |
 | large ring | hold | anywhere | record for as long as it is held |
 | + | press | anywhere | the lane before |
@@ -59,6 +60,7 @@ The device's messages say what happened; this page says how. Every page key open
 | three bars | press | WORLD | choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane |
 | ▷ | press | anywhere | the page's face after (a page of one face: the lane after) |
 | ▷ | press | HOME | the Ground after |
+| ▷ | SHIFT + | HOME | a copy of this Ground in the next empty one, and go there |
 | ▷ | SHIFT + | STEP | the cursor on one step |
 | ▷ | SHIFT + | STEP TRACKER | the lane after |
 | ▷ | press | WORLD | the lane's other world (A or B) |
@@ -119,8 +121,8 @@ The device's messages say what happened; this page says how. Every page key open
 | lane keys 1-10 | press | the sound pages, LISTEN, FX, SOUNDS | play the lane's sound and select the lane (nine dots held: select it in silence) |
 | lane keys 1-10 | press | DECK TABLE | the hand's cards: key n lands card n on the bar, or lifts it when it is down |
 | lane keys 1-10 | SHIFT + | DECK TABLE | the hand's card lands or lifts now |
-| lane keys 1-10 | press | STEP | a KEY or CHORD lane: ten notes from BASE (stopped: written at the cursor, which moves on; REC: written where played); a FREE lane: steps 1-8 of the page on or off, 9 and 10 page back and on |
-| lane keys 1-10 | hold | STEP | a FREE lane: turn a knob to change that step alone; let go without turning and the step's lock opens (tap the step again to close it) |
+| lane keys 1-10 | press | STEP | a KEY or CHORD lane: ten notes from BASE (stopped: written at the cursor, which moves on past it when you let go; REC: written where played); a FREE lane: steps 1-8 of the page on or off, 9 and 10 page back and on |
+| lane keys 1-10 | hold | STEP | a step's note: the knobs change that one alone, the right arrow makes it a step longer, the left a step shorter; a FREE lane, let go without either: the step's lock opens (tap the step again to close it) |
 | lane keys 1-10 | SHIFT + | STEP | select the lane |
 | lane keys 1-10 | press | anywhere | select the lane, in silence |
 | lane keys 1-10 | hold | MIX | several at once: the top knobs turn those lanes together, each from where it is |

@@ -5,7 +5,7 @@
 //   PLAY      what stands at END: a buffer stop (ONESHOT), a crossing gate (GATED), a track that curves back over the water (LOOP)
 //   PITCH     how high the sun stands, FINE the bar of cloud across it; both set how fast the train goes
 //   REVERSE   which way the train faces and runs
-// FILTER: the rocks are the curve.
+// FILTER: the rocks are the curve, and a light runs along them while a hit sounds, out where the filter lets nothing through.
 //   MODEL, CUTOFF, RESO, HPF   the curve, a mast standing at CUTOFF with a lamp as wide as RESO, a cactus at HPF
 //   ENV AMT   the kite: how far a hit throws CUTOFF up; its lamp goes there and falls back
 //   DRIVE     the harmonics it adds, standing on the ridge, and the campfire
@@ -137,6 +137,7 @@ void saltFlatFilter(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         down[x] = (int16_t)(kShore + 6 + h * 5 / 8);
     }
     cv.curve(0, ys, kWidth, 4, lane, kShore, mix(lane, kRock, 45), 255);
+    if (in.sounding) Passing(0, in.ageMs, 1.0f).draw(cv, ys, kShore - 3, kLit);
     // what stands on the ridge, before its columns are used again for the water
     const int x0 = xOf(base), x1 = xOf(top);
     const float thrown = in.playing && in.ageMs < 120u ? 1.0f - (float)in.ageMs / 120.0f : 0.0f, wide = 5.0f + (float)v[RESO] * 0.13f;
