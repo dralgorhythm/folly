@@ -651,6 +651,7 @@ void readEnergy() {
     makeDemo(*r.pj);
     r.at("sets where the Ground rests");
     for (const char* s : {"BREAK", "GROUND", "LIFT", "PEAK"}) r.turnTo("ENERGY", s, s[0] == 'B' ? -1 : 1);
+    r.press("PLAY"); r.bars(1); r.is(r.tp.energy == EN_PEAK, "it plays at Peak"); r.press("STOP");   // (how hard: tests/play/test_steps.cpp peakTests)
     r.turnTo("ENERGY", "GROUND", -1);
     r.at("Hold {{key:FILL}} and Energy climbs");
     r.press("PLAY"); r.bars(1);
