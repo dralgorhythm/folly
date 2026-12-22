@@ -950,7 +950,7 @@ void readProjects() {
     r.press("PROJECTS"); r.is(r.ui->mode() == Mode::ProjectM, "the shelf");
     r.at("goes from one end of the shelf to the other");
     r.hold("SHIFT");
-    r.turn("ROW", -1); r.is(r.ui->slot() == kDemoRow, "DEMO");
+    r.turn("ROW", -1); r.is(r.ui->slot() == kEmptyRow, "the empty song leads the new ones"); r.turn("ROW", -1); r.is(r.ui->slot() == kDemoRow, "DEMO");
     for (int to : {kEmptyRow, 0, (int)kCardSlots, (int)kCardSlots}) { r.turn("ROW", 1); r.is(r.ui->slot() == to, "the new songs, yours, EXPORT: " + std::to_string(r.ui->slot())); }
     for (int to : {0, kEmptyRow, kDemoRow}) { r.turn("ROW", -1); r.is(r.ui->slot() == to, "and back"); }
     r.letGo("SHIFT");

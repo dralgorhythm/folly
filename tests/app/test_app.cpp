@@ -7661,7 +7661,7 @@ static void testMintCopy() {
     ok(!r.pj->minted[1].id && !r.pj->hand[1] && r.pj->minted[0].id == made.id, "UNDO takes the paste back and leaves the first");
     // another song: the held card is still there after the load
     r.memory();
-    r.turn(4, -40); r.key(Key::Down);
+    r.turn(4, -40); r.key(Key::Down); r.key(Key::Down);
     ok(r.ui->slot() == kNewRow, "the first new song");
     r.okLoad();
     ok(!r.pj->minted[0].id && !r.pj->mints, "a new song has no cards of its own: " + r.toast());
