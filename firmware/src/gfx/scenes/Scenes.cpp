@@ -1,4 +1,5 @@
 #include "engines/Drum.h"
+#include "engines/Metal.h"
 #include "engines/String.h"
 #include "gfx/scenes/Scene.h"
 
@@ -12,6 +13,7 @@ struct Row {
 constexpr Row kScenes[] = {
     {core::unit::Drum, engines::drum::A_SRC, engines::drum::A_SHAPE, scenes::rainGarden},
     {core::unit::String, engines::string::HARDNESS, engines::string::TUNE, scenes::rooftops},
+    {core::unit::Metal, engines::metal::SET, engines::metal::LO_FREQ, scenes::snowPorch},
 };
 }  // namespace
 
