@@ -29,7 +29,7 @@ void onByteReceived() {
     ++stats.bytes;
     Event e;
     if (parser.feed(b, e)) {
-        if (e.type < Type::Clock) ++stats.messages;   // (a clock is not somebody playing: it does not keep the screen awake)
+        if (e.type < Type::Clock) ++stats.messages;   // (a clock or a song position is not somebody playing: it does not keep the screen awake)
         rxQueue.push(e);   // a full queue drops the new event and counts it (rxQueue.dropped())
     }
 }

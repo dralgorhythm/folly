@@ -83,6 +83,7 @@ void WorldMode::choose(int place) {
     const worlds::WorldDesc* d = worlds::atPlace(place);
     choose_ = true;
     w.type = d ? d->id : core::kNoUnit;
+    w.shyMischief = 0;
     if (!d) return;
     for (int k = 0; k < cap::kWorldKnobs && k < worlds::kKnobs; ++k) w.knobs[k] = d->knob[k].def;
     if (d->ear != worlds::Ear::Needs || w.hear < cap::kLanes) return;
@@ -229,7 +230,10 @@ bool WorldMode::apply(const Bind& bd, int d) {
             return true;
         }
         case Cycle: turn(w.cycle, 0, cap::kGroundBars); return true;   // (the sequencer takes a new loop on the next bar line)
-        case Mischief: turn(w.mischief, lim::kWorldKnob.lo, lim::kWorldKnob.hi); return true;
+        case Mischief:
+            if (!w.mischief) w.shyMischief = 0;
+            turn(w.mischief, lim::kWorldKnob.lo, lim::kWorldKnob.hi);   // (an older song's World: from 0 up it is today's)
+            return true;
         case Quantize: turn(w.quantize, lim::kQuantize.lo, lim::kQuantize.hi); return true;
         case Grid: w.grid = kGridStops[clampi(gridStop(w.grid) + (d > 0 ? 1 : -1), 0, kGridCount - 1)]; return true;
         case Channel: if (laneTaps()) turnChannel(p_.pattern(), p_.lane(), d); return true;

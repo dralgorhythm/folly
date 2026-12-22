@@ -30,8 +30,8 @@
 //
 // Deterministic at Mischief 0: the pour's timing and scattered sites hash (seed, steps since reset), and
 // steps live in the state, so CYCLE restores them and loops exactly. The phrase follows the transport tick,
-// so with CYCLE and HOLD the loop is their least common multiple. Mischief only moves a grain's drop site
-// (drawn by transport tick, so each pass of a loop differs).
+// so with CYCLE and HOLD the loop is their least common multiple. Mischief only throws a grain: to another drop site,
+// and harder (drawn by transport tick, so each pass of a loop differs).
 #include "worlds/Sandpile.h"
 
 #include <string.h>
@@ -64,8 +64,11 @@ constexpr uint16_t kSlipMax = 4, kSlideMax = 16;
 // size (127 at about 110 cells) and no hit is under kWaveFloor.
 constexpr int kGrainBase = 22, kGrainStep = 6, kGrainTallest = 6;
 constexpr int kPeakBase = 72, kWaveFloor = 20;
-// MISCHIEF: each grain has mischief * 129 / 65536 chance (25% at the top) of landing on any live cell.
-constexpr uint32_t kMischiefScale = 129;
+// MISCHIEF: each grain has this chance (of 65536) of being thrown, 37% half way up and 49% at the top: it lands on any live cell, and harder
+// than one let go. Shy (WorldIn): an even 0 to 25%, and no harder.
+constexpr uint32_t kShyScale = 129;
+constexpr int kThrownVel = 36;
+uint32_t throwQ16(const WorldIn& in) { return in.shyMischief ? in.mischief * kShyScale : in.mischief * (254u - in.mischief) * 2; }
 // TENSION: grains on the pile rescaled around the critical mean (about 2.1 a cell); raw, the pile hovers within
 // a few percent of one level and would read flat. Zero at kTensionLo grains a cell, full kTensionSpan above.
 constexpr int kTensionLoQ4 = 30, kTensionSpanQ4 = 16;   // per cell, Q4: 1.875 .. 2.875
@@ -254,7 +257,7 @@ uint8_t siteOf(const State& s, const WorldIn& in, uint32_t r, Tick tick, bool& t
     thrown = false;
     if (in.mischief) {
         const uint32_t m = core::rnd(in.seed, 0, tick, kPurposeMischief);
-        if ((m & 0xFFFF) < in.mischief * kMischiefScale) {
+        if ((m & 0xFFFF) < throwQ16(in)) {
             const int at = (int)core::below(core::nth(m, 1), (uint32_t)(n * n));
             thrown = at / n != row || at % n != col;
             row = at / n;
@@ -289,7 +292,7 @@ void pour(State& s, const WorldIn& in, WorldOut& out, bool dammed) {
     s.lastDrop = at;
     s.dropAge = 0;
     const int h = v < kGrainTallest ? v : kGrainTallest;
-    emit(out, kGrain, kGrainBase + kGrainStep * h, (uint8_t)(n > 1 ? col * 127 / (n - 1) : 64), 0);
+    emit(out, kGrain, kGrainBase + kGrainStep * h + (thrown && !in.shyMischief ? kThrownVel : 0), (uint8_t)(n > 1 ? col * 127 / (n - 1) : 64), 0);
 }
 
 // The hopper looks ahead: the pour's draws are its steps', so the next grain's site is known before it falls. The face moves the hopper there and

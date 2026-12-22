@@ -27,6 +27,7 @@ struct HitFaceIn {
     int turnWay = 0;                 // ... and which way
     Moves moves{};                   // what its scene goes by
     const Backdrop* cast = nullptr;  // the scene's figures (gfx/Cast.h), or null
+    float cut = 0.0f;                // the sampler's FILTER: how far its LFO has the cutoff from where it is, in octaves
 };
 // False: this engine's page has no picture here.
 bool drawHitFace(Canvas& cv, const engines::PageDef& page, const HitFaceIn& in);

@@ -1,0 +1,21 @@
+# What the start page plays when STRING is tapped.
+title STRING
+starter BARE BONES
+wait .5
+press LANE 7
+press SOUNDS
+turn ENGINE to STRING
+turn ROLE to LEAD
+turn SCROLL by 2
+wait .5
+press OK
+wait .4
+press HOME
+wait 3
+roll
+press LANE 7
+wait .4
+press LANE 7
+wait .4
+wait 1.4
+cut

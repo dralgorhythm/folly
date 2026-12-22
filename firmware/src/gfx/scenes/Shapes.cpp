@@ -20,6 +20,27 @@ float shaken(const Moves& m, float decayMs, float rate, float at) {
     for (const uint32_t ago : m.past) if (const float t = (float)ago - at; t > 0.0f) sum += seenFall(t, decayMs) * sinf(t * rate);
     return sum;
 }
+float lfoWave(Lfo shape, float c) {
+    const float p = c - floorf(c);
+    switch (shape) {
+        case Lfo::Tri: { const float q = p < 0.75f ? p : p - 1.0f; return 1.0f - 4.0f * fabsf(q - 0.25f); }
+        case Lfo::Square: return p < 0.5f ? 1.0f : -1.0f;
+        case Lfo::Saw: return 2.0f * p - 1.0f;
+        case Lfo::Hold: { uint32_t n = (uint32_t)(int)floorf(c) * 2654435761u; n ^= n >> 15; return (float)(n & 1023u) / 511.5f - 1.0f; }
+        default: return sinf(2.0f * kPi * p);
+    }
+}
+float swung(const Moves& m, Lfo shape, float hz, const uint32_t* clockMs) {
+    constexpr int kLooks = 8;
+    if (m.heard <= 0.0f || hz >= 9.0f) return 0.0f;
+    const uint32_t each = shape == Lfo::Sine || shape == Lfo::Tri ? 13 : 26;
+    float sum = 0.0f;
+    for (uint32_t ago = 0; ago < kLooks * each; ago += each) {
+        const uint32_t since = clockMs ? *clockMs - ago : m.past[0] >= ago ? m.past[0] - ago : m.past[1] - ago;   // (before the last note it was the one before's)
+        sum += lfoWave(shape, (float)(since % 3600000u) * hz * 0.001f);
+    }
+    return m.heard * (hz > 5.0f ? (9.0f - hz) / 4.0f : 1.0f) * sum / (float)kLooks;
+}
 float swaying(uint32_t ms, uint32_t period, float phase) { return sinf(2.0f * kPi * (float)(ms % period) / (float)period + phase); }
 float strides(float part) {
     constexpr float kEase = 0.14f, kPace = 1.0f / (1.0f - kEase);
