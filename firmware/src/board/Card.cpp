@@ -9,6 +9,7 @@
 
 #include "app/PresetFile.h"
 #include "app/ProjectFile.h"
+#include "app/Toasts.h"
 #include "fatfs.h"
 #include "gfx/Canvas.h"
 #include "main.h"

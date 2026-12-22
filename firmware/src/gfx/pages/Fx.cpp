@@ -20,7 +20,7 @@ static void drawTitled(Canvas& cv, const Ui& ui, const UiFrameState& f, int view
     Text t;
     if (off && b.w < 200) offIn(t, ui);   // (PUNCH's box holds no more)
     else t.add(title);
-    if (off && b.w >= 200) { t.add(" " GLYPH_DOT " "); offIn(t, ui); }
+    if (off && b.w >= 200) { t.add(GLYPH_DOT); offIn(t, ui); }
     cv.text(F::kDisplay600_16, b.x + 4, b.y + 2, t.c_str(), off ? kDim : acc, Align::Left, kLs04, b.w - 8);
     drawEffect(cv, ui, f, view, pic, acc);
     if (off) dimmed(cv, pic);
@@ -29,10 +29,10 @@ static void drawTitled(Canvas& cv, const Ui& ui, const UiFrameState& f, int view
 // "A · DELAY · TAPE": a slot, its effect and the effect's model
 static void slotTitle(Text& t, const Project& pj, int s, bool named = true) {
     const int e = clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1);
-    if (named) t.ch(s ? 'B' : 'A').add(" " GLYPH_DOT " ");
+    if (named) t.ch(s ? 'B' : 'A').add(GLYPH_DOT);
     t.add(fxViewName(e));
-    if (!fxValues(pj.fx, e, 0)[kFxParams - 1]) { t.add(" " GLYPH_DOT " OFF"); return; }   // (RETURN, the last knob, at 0: nothing of it is heard)
-    if (e != SLOT_CHORUS) t.add(" " GLYPH_DOT " ").add(fxDef(e, kFxModel).list[clampi(fxValues(pj.fx, e, 0)[kFxModel], 0, fxDef(e, kFxModel).nList - 1)]);
+    if (!fxValues(pj.fx, e, 0)[kFxParams - 1]) { t.add(GLYPH_DOT "OFF"); return; }   // (RETURN, the last knob, at 0: nothing of it is heard)
+    if (e != SLOT_CHORUS) t.add(GLYPH_DOT).add(fxDef(e, kFxModel).list[clampi(fxValues(pj.fx, e, 0)[kFxModel], 0, fxDef(e, kFxModel).nList - 1)]);
 }
 
 // Whether any lane ducks: DEPTH is up, and so is some lane's DUCK

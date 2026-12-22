@@ -61,12 +61,14 @@ class Ui : public Panel, public ViewSource {
     void keyDown(Key k);
     void keyUp(Key k);
     bool recWaits() const { return recLatched_ && !tp_.playing; }   // REC was tapped while stopped: it records from PLAY on
+    bool recOn() const { return recHeld_ || recLatched_; }   // REC: held, or tapped on
     bool stepRecording() const { return recOn() && tp_.playing && !songOn(); }   // the lane keys write steps (L9)
     bool taking() const { return recOn() && tp_.playing && songOn(); }   // the song plays: what lands goes into it, and no step is written (design 13.1)
     bool songOn() const { return tp_.songPlaying || tp_.draft.on; }   // the song plays, or is being made by playing it (SongDraft)
     const SongDraft* draft() const { return tp_.draft.on ? &tp_.draft : nullptr; }
     const MoveTake& takeMoves() const { return hand_.moves; }   // and of knob turns
     const Take& take() const { return take_; }   // what the take has that the song has not yet
+    WaitingView waiting() const;   // what was asked for and has not landed yet (the marks on screen, the lights)
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
     bool deckHeld() const { return deckDown_; }      // DECK held: the lane keys type Grounds into the song (design 13.1)
     bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
@@ -93,7 +95,7 @@ class Ui : public Panel, public ViewSource {
     // ---- the show: the demo plays by itself, round and round, for a shop window and a long run (app/UiShow.cpp). The first key, lane key or knob
     // ends it and does nothing else: the player's song, page and UNDO are as they were.
     bool startShow();                    // False: it can't now (something plays, or is held), and the panel says why
-    void playShow() override { if (confirmed(Ask::Show, 0, Toast::ShowAgain)) startShow(); }
+    void playShow() override;
     bool showing() const { return show_.on; }
     uint32_t showLoops() const { return show_.starts ? show_.starts - 1 : 0; }   // times the demo has gone round, this show
 
@@ -264,7 +266,6 @@ class Ui : public Panel, public ViewSource {
     bool recSaid_ = false;         // that a lane's note keys need REC to write while it plays, once a run
     uint16_t takeKept_ = 0, takeLost_ = 0;   // since REC went on: changes in the song, and those it had no room for
     uint32_t takeDropped_ = 0;     // Transport::taken's own count, as last seen
-    bool recOn() const { return recHeld_ || recLatched_; }
     bool recHeld_ = false, recUsed_ = false, recLatched_ = false;   // REC held / something played while held / tapped (or REC + PLAY): on until the next tap or STOP
     int8_t turnEnc_ = -1;   // the knob last turned and when (Ui::frame lights its capsule for kTurnLitMs)
     int8_t turnWay_ = 0;
@@ -458,7 +459,7 @@ class Ui : public Panel, public ViewSource {
     bool unsaved_ = false, unsavedDue_ = false;
     void keepWork(uint32_t now);
     bool keepDue_ = false, keepFailed_ = false, keptEdited_ = false;
-    Toast cardSaid_ = Toast::None;   // the last cardNews()
+    Toast cardSaid_ = kNoToast;   // the last cardNews()
     uint32_t keepAt_ = 0, keptMark_ = 0;   // the last input; projectMark as last kept
     int keptSlot_ = kNoSlot;
     void keepPlaying(uint32_t now);

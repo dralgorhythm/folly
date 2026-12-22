@@ -30,7 +30,7 @@ constexpr int kPresetSize = 256;           // a version 2 file: what the firmwar
 constexpr int kPresetMaxBytes = kPresetSize;   // the largest preset file of either version
 constexpr int kPresetIndexHeader = 16;
 constexpr int kPresetIndexEntry = 64;
-constexpr int kPresetIndexVersion = 3;
+constexpr int kPresetIndexVersion = 4;
 constexpr int kPresetCap = 1024;           // presets on the card the firmware lists (64 KB of the index)
 constexpr int kPresetIdMin = 10;           // 0..2 are the factory's, built in (3..9 stay unused)
 constexpr int kPresetBuiltinFirst = 900;   // 900..999: the engines' own presets, built in (app/Params.cpp kEnginePresets); never a card file's
@@ -42,6 +42,7 @@ constexpr int kPresetSampleMax = 63;       // the lasting name of the card sampl
 constexpr int kPresetVoicesMax = 5;        // a sound's voices a preset may ask for: 1..5
 constexpr int kPresetSends = 3;            // DELAY, REVERB, CHORUS
 constexpr int kPresetBanks = 2;            // CATHODE's oscillators that can play a wavetable bank: OSC 1, OSC 2
+constexpr int kPresetPlace = 2;            // where a sound sits on the shelf: bright (1 dark..255), length (1 short..255); 0: no place
 constexpr const char* kPresetDir = "CATHODE/PRESETS";
 constexpr const char* kPresetIndexName = "INDEX.PIX";
 
@@ -53,6 +54,7 @@ struct PresetInfo {
     uint8_t bank[kPresetBanks];            // CATHODE: the wavetable bank OSC 1 / OSC 2 plays (catalogue number), 255 none
     char name[kPresetNameMax + 2];
     char file[kPresetFileMax + 1];
+    uint8_t place[kPresetPlace];
 };
 
 // A preset in full, as the files hold it (a version 1 file converted).
@@ -61,6 +63,7 @@ struct PresetRecord {
     UnitId engine;
     uint8_t role, voices;
     uint8_t bank[kPresetBanks];
+    uint8_t place[kPresetPlace];           // as measured (tools/sound_places.py); a saved sound: the one it was made from's
     char name[kPresetNameMax + 2];
     int16_t v[cap::kSoundParams];          // the engine's values by ParamDef index, as a Sound holds them (CATHODE: WAVE is 4 + a bank); past its count: 0
     char sample[kPresetSampleMax + 1];     // an engine that plays a sample (playsSample): the lasting name of a card sample (SampleLib::keyOf), "" = v[0] is a built-in one's number
@@ -188,12 +191,12 @@ inline void presetColourDefaults(PresetRecord& r) {
 
 // ---- version 1 (148 bytes, CATHODE only) is not read since CATHODE went (N-C5 #368): content/prism-migrated has each such file as version 2.
 
-// ---- version 2: magic "DBPR", 2, id, engine, role, voices, value count, COLOUR count, tags (0: C11's), name[24], sends[3], mask, amp[8], delay[8],
+// ---- version 2: magic "DBPR", 2, id, engine, role, voices, value count, COLOUR count, place[2], name[24], sends[3], mask, amp[8], delay[8],
 // reverb[8], chorus[8], COLOUR int16[16], values int16[72], CRC-32. A value or COLOUR entry past its count (a file older than an appended
 // parameter) takes its default; every value is brought into its ParamDef's range. An engine that plays a sample (playsSample) keeps the lasting
 // name of a card sample after its values, zero-ended: another card numbers its samples its own way. Its value 0 is then the built-in sample
 // that plays where the card lacks it.
-constexpr int kPresetOffName = 16, kPresetOffSends = 40, kPresetOffFx = 44, kPresetOffColour = 76;
+constexpr int kPresetOffPlace = 14, kPresetOffName = 16, kPresetOffSends = 40, kPresetOffFx = 44, kPresetOffColour = 76;
 constexpr int kPresetOffValues = kPresetOffColour + 2 * cap::kColourParams;
 static_assert(kPresetOffValues + 2 * cap::kSoundParams + 4 == kPresetSize, "the version 2 layout fills its 256 bytes");
 
@@ -232,6 +235,7 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     const bool oldSynth = r.engine == core::unit::Cathode && r.id >= kPresetFirstUser && nv == old_synth::kValues;
     if (oldSynth) r.engine = core::unit::Prism;
     memcpy(r.name, d + kPresetOffName, kPresetNameMax + 2);
+    memcpy(r.place, d + kPresetOffPlace, kPresetPlace);
     const uint8_t none[kPresetBanks] = {255, 255};
     if (!presetHeadOk(r.id, r.engine, r.role, r.voices, none, r.name)) return PresetParse::Field;
     if (d[kPresetOffName + kPresetNameMax + 2] != 0 || d[kPresetOffName + kPresetNameMax + 3] != 0) return PresetParse::Field;
@@ -290,6 +294,7 @@ inline void encodePresetFile(const PresetRecord& r, uint8_t out[kPresetSize]) {
     out[11] = r.voices;
     out[12] = (uint8_t)count;
     out[13] = (uint8_t)(colours < cap::kColourParams ? colours : cap::kColourParams);
+    memcpy(out + kPresetOffPlace, r.place, kPresetPlace);
     memcpy(out + kPresetOffName, r.name, kPresetNameMax + 2);
     memcpy(out + kPresetOffSends, r.send, kPresetSends);
     const bool matched = r.colour[engines::colour::DRIVE] > 0 || r.colour[engines::colour::BITS] > 0;
@@ -307,9 +312,10 @@ inline void encodePresetFile(const PresetRecord& r, uint8_t out[kPresetSize]) {
     presetWr32(out + kPresetSize - 4, presetCrc(out, kPresetSize - 4));
 }
 
-// ---- the index: a header ("DBPX", version 3, count, the folder's fingerprint), the entries (id, role, voices, banks, name[22], file[32], engine,
-// 2 spare), then the CRC-32 of all of it. Written and read one piece at a time, so the 64 KB it can reach never sits in memory. An index
-// of another version is not read: the files are, and it is written again. The version moves when files that were left out are listed (3: old-synth ones).
+// ---- the index: a header ("DBPX", version 4, count, the folder's fingerprint), the entries (id, role, voices, banks, name[22], file[32], engine,
+// place[2]), then the CRC-32 of all of it. Written and read one piece at a time, so the 64 KB it can reach never sits in memory. An index
+// of another version is not read: the files are, and it is written again. The version moves when files that were left out are listed (3: old-synth ones)
+// or an entry says more (4: places).
 inline size_t presetIndexSize(int count) { return (size_t)kPresetIndexHeader + (size_t)count * kPresetIndexEntry + 4; }
 
 inline void encodePresetIndexHeader(int count, uint32_t fingerprint, uint8_t out[kPresetIndexHeader]) {
@@ -338,6 +344,7 @@ inline void encodePresetIndexEntry(const PresetInfo& e, uint8_t out[kPresetIndex
     memcpy(out + 6, e.name, kPresetNameMax + 2);
     memcpy(out + 28, e.file, kPresetFileMax + 1);
     presetWr16(out + 60, e.engine);
+    memcpy(out + 62, e.place, kPresetPlace);
 }
 // false: the fields are not valid
 inline bool decodePresetIndexEntry(const uint8_t* p, PresetInfo& x) {
@@ -351,6 +358,7 @@ inline bool decodePresetIndexEntry(const uint8_t* p, PresetInfo& x) {
     memcpy(x.file, p + 28, kPresetFileMax + 1);
     x.file[kPresetFileMax] = 0;
     x.engine = presetRd16(p + 60);
+    memcpy(x.place, p + 62, kPresetPlace);
     return presetHeadOk(x.id, x.engine, x.role, x.voices, x.bank, x.name) && presetFileNameOk(x.file);
 }
 

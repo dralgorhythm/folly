@@ -62,7 +62,7 @@ class SongExport {
     bool savedDegrade_ = true, drain_ = false;
     uint32_t drained_ = 0;
     int missing_ = 0;
-    app::Toast why_ = app::Toast::None;
+    app::Toast why_ = app::kNoToast;
     bool cancel_ = false, open_ = false, tail_ = false;
     uint8_t result_ = app::EXPORT_RUNNING;
     double songFrames_ = 0;

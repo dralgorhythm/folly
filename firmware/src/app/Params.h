@@ -111,6 +111,8 @@ bool presetExists(int id);
 const char* presetName(int id);                // "" for a number that is not on the list
 core::UnitId presetEngine(int id);                   // the engine it is for; kNoUnit for a number that is not on the list
 int presetRole(int id);                        // app::Role (Role::None: none, or not on the list)
+int presetBright(int id);                      // 1 dark..255 bright, one scale for every role; 0: it has no place, or is not on the list
+int presetLength(int id);                      // 1 short..255 long, likewise
 int presetVoices(int id);                      // 0: leave the sound's voices as they are (the built-in presets)
 void presetBanks(int id, int out[2]);          // the banks it plays, -1 none
 bool presetLoad(int id);                       // makes the preset's sound ready (false: its file is missing or damaged). Main loop only.

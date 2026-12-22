@@ -24,6 +24,9 @@ on the card. So a translated preset is changed by its original or the translator
 **Every preset is as loud as its role asks** (`tools/card_levels.py`, `engine_presets.py trim`; targets in `content/engines/presets.json`), so stepping through a role does not
 jump. Loading keeps the lane's own LEVEL and PAN.
 
+**Every preset has a place, dark to bright and short to long** (`tools/sound_places.py`, measured on its role's phrase): two bytes in the file and the index, so
+SOUNDS can order the shelf by ear. A sound the player saves takes the place of the one it was made from; one saved before places has none.
+
 **A name promises nothing the sound does not keep.** 83 presets were renamed for that (`content/data/renames.json`; `prs.py check --renamed` holds it).
 
 `tools/make_sd_content.py <dir>` lays out the whole card. Kits are `content/kits/factory.json` (in the firmware) and `content/kits/card.json` (`tools/card_kits.py`); the

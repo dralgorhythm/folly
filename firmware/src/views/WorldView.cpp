@@ -109,12 +109,12 @@ void drawChoice(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d) {
         c.text(gfx::fonts::kDisplay600_16, cx, kTopY + 3, t.c_str(), kInk, gfx::Align::Center, 5);
         return;
     }
-    c.fill(kPadX, kTopY, gfx::kWidth - 2 * kPadX, 2 * kLine + 10, kPaper, 215, 12);
-    drawNames(c, cx, kTopY + 7, worlds::places(), worlds::placeOf(d->id) - 1, 26, [](int i) { return worlds::atPlace(i + 1)->name; });
-    drawNames(c, cx - 100, kTopY + 7 + kLine, d->presets, s.preset, 26, [d](int i) { return d->preset[i].name; });
+    c.fill(kPadX, kTopY, gfx::kWidth - 2 * kPadX, 2 * kLine + 4, kPaper, 215, 12);
+    drawNames(c, cx, kTopY + 5, worlds::places(), worlds::placeOf(d->id) - 1, 26, [](int i) { return worlds::atPlace(i + 1)->name; });
+    drawNames(c, cx - 100, kTopY + 5 + kLine, d->presets, s.preset, 26, [d](int i) { return d->preset[i].name; });
     if (s.gives >= 0) t.add("LANE ").num(s.gives + 1).add(" PLAYS IT");
     else t.add("DONE");
-    c.text(gfx::fonts::kDisplay600_16, gfx::kWidth - 3 * kPadX, kTopY + 7 + kLine, t.c_str(), kAccent, gfx::Align::Right, 5);
+    c.text(gfx::fonts::kDisplay600_16, gfx::kWidth - 3 * kPadX, kTopY + 5 + kLine, t.c_str(), kAccent, gfx::Align::Right, 5);
 }
 
 // An empty slot: every world's own scene at a third, as it starts (one with no painting, its plain face), for the WORLD knob to pick from

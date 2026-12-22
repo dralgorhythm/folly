@@ -15,6 +15,7 @@
 #include "app/Mint.h"
 #include "app/Row.h"
 #include "app/Performers.h"
+#include "app/Deck.h"
 
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {

@@ -35,6 +35,7 @@ inline uint32_t slotColour(CardSlot s) {   // the band of a card: when, what or 
 }
 constexpr uint32_t kHeat[cap::kRanks] = {0x5a4232, 0x964a28, 0xd4703a, 0xffdc9a};   // Energy's embers, BREAK to PEAK
 constexpr int kMainTop = 87, kMainH = 366;
+constexpr int kFootBase = kMainH - 19;   // a line of text along the foot: its baseline, clear of the side capsules
 
 // the frame (design 5, the visual package's chrome(), U05 #393): translucent capsules floating over a full-bleed scene. Eight knob
 // capsules, each centred over its encoder (control-clarity audit finding 2: the encoders sit at 27 mm pitch, x ~130/363/597/830 px), and
@@ -44,7 +45,7 @@ constexpr int kMainTop = 87, kMainH = 366;
 constexpr int kCapW = 156, kCapH = 50, kCapTopY = 6, kCapBotY = 484, kCapR = 12;
 constexpr int kPillY = 448, kPillH = 28;
 constexpr int kKnobCx[] = {130, 363, 597, 830};   // the encoders' centres on the glass (audits/control-clarity fig1)
-constexpr int kSideW = 84, kSideH = 38, kSideY = kPillY + kPillH / 2 - kSideH / 2, kSideGap = 8;
+constexpr int kSideW = 92, kSideH = 38, kSideY = kPillY + kPillH / 2 - kSideH / 2, kSideGap = 8;
 constexpr uint32_t kCapFill = 0x14100c, kCapEdge = 0xf2ead8, kCapInk = 0xf2ead8, kCapMute = 0xb4a994;
 constexpr int kCapAlpha = 200, kCapShadow = 70, kCapEdgeAlpha = 40, kCapLitAlpha = 46;
 const Backdrop* fxBackdrop(const Ui& ui);   // FX SLOTS on a send slot: the place under the page, or null
@@ -83,6 +84,8 @@ struct Run {
     int ls;
 };
 int drawRuns(Canvas& cv, int x, int y, int width, int lineH, const Run* runs, int n);   // returns the y under it
+int fitText(Canvas& cv, int x, int y, int w, const char* s, uint32_t c, Align a = Align::Left, int alpha = 255);
+int wrapLines(const Font& f, int w, const char* s);   // how many lines wrapText would take
 int wrapText(Canvas& cv, const Font& f, int x, int y, int w, int lineH, int maxLines, const char* s, uint32_t c, Align a);
 void drawTabs(Canvas& cv, int right, int y, const char* const* names, int n, int on, uint32_t acc);
 int tabsWidth(const char* const* names, int n);

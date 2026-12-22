@@ -2,6 +2,7 @@
 
 #include "app/ListenFrom.h"
 #include "app/Panel.h"
+#include "app/Toasts.h"
 #include "audio/Listens.h"
 #include "core/Id.h"
 #include "engines/Registry.h"

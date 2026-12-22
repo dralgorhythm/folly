@@ -119,7 +119,7 @@ target_compile_definitions(render_screens PRIVATE DBOY_ALL_PHRASES=1)   # the sa
 target_compile_options(render_shots PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 # The toast and the lane flash (firmware/src/app/ToastCenter.h), split out of app::Ui: header only, host timing unit tests.
-add_executable(toast_center_test app/test_toast_center.cpp)
+add_executable(toast_center_test app/test_toast_center.cpp ${FW}/app/Toasts.cpp)
 target_include_directories(toast_center_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(toast_center_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME toast_center COMMAND toast_center_test)
@@ -151,18 +151,18 @@ add_test(NAME clipboard COMMAND clipboard_test)
 
 # The REC screen's session (firmware/src/app/RecordSession.h) and the song export's (ExportSession.h), split out of app::Ui: header only, host unit
 # tests against a fake Services.
-add_executable(record_session_test app/test_record_session.cpp ${FW_MODEL_SRCS} ${FW_ENGINES})
+add_executable(record_session_test app/test_record_session.cpp ${FW}/app/Toasts.cpp ${FW}/app/PanelSessions.cpp ${FW_MODEL_SRCS} ${FW_ENGINES})
 target_include_directories(record_session_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(record_session_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME record_session COMMAND record_session_test)
 
-add_executable(export_session_test app/test_export_session.cpp ${FW_MODEL_SRCS} ${FW_ENGINES})
+add_executable(export_session_test app/test_export_session.cpp ${FW}/app/Toasts.cpp ${FW}/app/PanelSessions.cpp ${FW_MODEL_SRCS} ${FW_ENGINES})
 target_include_directories(export_session_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(export_session_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME export_session COMMAND export_session_test)
 
 # The sample knobs' folder -> sample pick subsystem (firmware/src/app/SampleBrowser.h), split out of app::Ui: header only, a host unit test against a fake Services.
-add_executable(sample_browser_test app/test_sample_browser.cpp ${FW_MODEL_SRCS} ${FW_ENGINES})
+add_executable(sample_browser_test app/test_sample_browser.cpp ${FW}/app/Toasts.cpp ${FW}/app/PanelSessions.cpp ${FW_MODEL_SRCS} ${FW_ENGINES})
 target_include_directories(sample_browser_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(sample_browser_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME sample_browser COMMAND sample_browser_test)
@@ -279,6 +279,14 @@ target_include_directories(fonts_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fir
 with_engines(fonts_test)
 target_compile_definitions(fonts_test PRIVATE DBOY_ALL_PHRASES=1)
 add_test(NAME fonts COMMAND fonts_test)
+
+# Every text on every screen has room round it, whatever its value (tests/app/test_text_fit.cpp)
+add_executable(text_fit_test app/test_text_fit.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(text_fit_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(text_fit_test)
+target_compile_definitions(text_fit_test PRIVATE DBOY_ALL_PHRASES=1)
+target_compile_options(text_fit_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME text_fit COMMAND text_fit_test)
 
 add_executable(first_time_test app/test_first_time.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(first_time_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)

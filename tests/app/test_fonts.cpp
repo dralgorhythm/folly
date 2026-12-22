@@ -10,6 +10,7 @@
 #include "gfx/Canvas.h"
 #include "gfx/FontBits.h"
 #include "gfx/fonts/Fonts.h"
+#include "app/Deck.h"
 
 // The lines `s` takes as wrapText breaks it (gfx/pages/Page.cpp), and the width of its widest one.
 static int linesOf(const gfx::Font& f, const char* s, int w, int& widest) {

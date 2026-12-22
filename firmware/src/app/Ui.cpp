@@ -16,6 +16,7 @@
 #include "app/Print.h"
 #include "app/MidiMap.h"
 #include "app/Slicer.h"
+#include "app/Toasts.h"
 #include "app/WaveLib.h"
 #include "engines/Registry.h"
 #include "audio/Sounds.h"
@@ -196,17 +197,22 @@ bool Ui::worldChoosing(int& gives) const {
 }
 
 // What the player's hands have set going, over what the project says: what waits for the bar, where TEMP's knobs go home to, and the Energy FILL plays at.
-void Ui::gestures(UiFrameState& f) const {
-    if (tp_.playing) {
-        for (int i = 0; i < kLanes; ++i) if (mutePending(tp_, i)) f.wait.mutes |= (uint16_t)(1u << i);
-        for (int s = 0; s < kTableSlots; ++s) {
-            if (!waits(cardWait_[s])) continue;
-            if (cardWait_[s].lift) f.wait.lifts |= (uint8_t)(1u << s);
-            else f.wait.card[s] = cardWait_[s].what;
-        }
-        if (waits(chordWait_)) f.wait.chord = (int8_t)(chordWait_.what - 1);
-        f.wait.beat = f.tp.shownStep % cap::kStepsPerBeat < cap::kStepsPerBeat / 2;
+WaitingView Ui::waiting() const {
+    WaitingView w;
+    if (!tp_.playing) return w;
+    for (int i = 0; i < kLanes; ++i) if (mutePending(tp_, i)) w.mutes |= (uint16_t)(1u << i);
+    for (int s = 0; s < kTableSlots; ++s) {
+        if (!waits(cardWait_[s])) continue;
+        if (cardWait_[s].lift) w.lifts |= (uint8_t)(1u << s);
+        else w.card[s] = cardWait_[s].what;
     }
+    if (waits(chordWait_)) w.chord = (int8_t)(chordWait_.what - 1);
+    w.beat = tp_.shownStep % cap::kStepsPerBeat < cap::kStepsPerBeat / 2;
+    return w;
+}
+
+void Ui::gestures(UiFrameState& f) const {
+    f.wait = waiting();
     for (int s = 0; s < kTableSlots; ++s) {
         f.cards[s] = tp_.cards.idAt((CardSlot)s);
         f.cardLeft[s] = tp_.cards.lifeAt(pj_, (CardSlot)s);
