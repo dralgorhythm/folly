@@ -43,14 +43,14 @@ void chime(Canvas& cv, const Backdrop& cast, int set, int x0, int y, int sway, b
     const uint32_t shade = mix(c, kDark, 140);
     const int top = set == mt::k808 ? kBeam + 18 : y - 84, wx = x0 + sway * 5 / 4;
     auto xAt = [&](int yy) { return x0 + sway * (yy - kBeam) / (y - kBeam > 1 ? y - kBeam : 1); };
-    constexpr int kParts = 4;
-    for (int k = 0; k < kParts; ++k) {   // the cord in four pieces, leaning with the swing
-        const int a = kBeam + (top - kBeam) * k / kParts, b = kBeam + (top - kBeam) * (k + 1) / kParts;
+    constexpr int kPieces = 4;
+    for (int k = 0; k < kPieces; ++k) {   // the cord in four pieces, leaning with the swing
+        const int a = kBeam + (top - kBeam) * k / kPieces, b = kBeam + (top - kBeam) * (k + 1) / kPieces;
         cv.fill(xAt(a), a, kPx, b - a, kCord);
     }
     if (set == mt::k808) {
-        for (int k = 0; k < 2 * kParts; ++k) {   // a rod in eight, each a little further over
-            const int a = top + (y - top) * k / (2 * kParts), n = top + (y - top) * (k + 1) / (2 * kParts) - a, x = xAt(a);
+        for (int k = 0; k < 2 * kPieces; ++k) {   // a rod in eight, each a little further over
+            const int a = top + (y - top) * k / (2 * kPieces), n = top + (y - top) * (k + 1) / (2 * kPieces) - a, x = xAt(a);
             cv.fill(x - 12, a, 24, n, c);
             cv.fill(x - 9, a, 2 * kPx, n, lit);
             cv.fill(x + 6, a, 2 * kPx, n, shade);

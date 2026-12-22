@@ -31,7 +31,7 @@ def paint():
 
 K0, K1, K2, DOG, DOG1, WOOD, WOOD1, COAT, SKIN, LAMP, WHITE, DOG2 = range(4, 16)
 def cast():
-    """Five shores, a model each: the left bank of the fjord, its open end at the right (the page mirrors it for the other bank). LANE is what
+    """Five shores, a model's landmark each, and four with houses that stand between them: the left bank of the fjord, its open end at the right (the page mirrors it for the other bank). LANE is what
     glimmers along them when a sound comes by, LIT their windows; the rest is dark, and the page lets the fog have it."""
     p = Sheet([0x0a0e20, 0x141a32, 0x222a48, 0xb85c2c, 0x7c3820, 0x3a2838, 0x6c4a48, 0x2c3458, 0xc09080, 0xffd890, 0xf4f0e4, 0xe09450]); L = 112
     def shore(top, seed, steep, h=9):
@@ -74,6 +74,43 @@ def cast():
         m = p.ell(x, y, rx, ry) & (p.yy >= 144) & (p.yy < 178) & (p.xx < L); p.m(m, K1)
     c = (p.a == K1) & (p.yy >= 144); p.m(p.edge(c, -1, 0), LANE); p.m(p.edge(c & ~p.edge(c, -1, 0), -1, 0) & (p.xx % 3 > 0), LANE); p.m(c & (p.yy >= 172), K0)
     for x, y in ((20, 160), (34, 154), (48, 164), (62, 162), (78, 168), (12, 168), (92, 172)): p.rect(x, y, x + 2, y + 1, LIT)
+    # four shores where people live, between the landmarks, no two alike: 112 by 36, then 88 by 36
+    def land(ox, top, wide, seed, steep, h):
+        xs = np.arange(W) - ox; hh = (h + steep * np.maximum(0, 1 - xs / 80.) ** 1.3 + wobble(W, 1.6, seed, 16)) * np.clip((wide - xs) / 18., 0, 1) ** .55 * np.clip((xs + 9) / 18., 0, 1)
+        m = (p.yy >= top + 36 - hh[None, :]) & (p.yy < top + 36) & (p.xx >= ox) & (p.xx < ox + wide); p.m(m, K0); p.m(p.edge(m, -1, 0), LANE); return lambda x: int(top + 36 - hh[ox + x]) + 2
+    def lit(x, y, w=2, h=3): p.rect(x, y, x + w, y + h, LIT)
+    def pine(x, b, h):
+        rim(p.poly([(x - 1, b + 2), (x - h * .28, b - h * .08), (x - h * .1, b - h * .4), (x - h * .2, b - h * .4), (x, b - h), (x + h * .2, b - h * .4), (x + h * .1, b - h * .4), (x + h * .28, b - h * .08), (x + 1, b + 2)]))
+    def house(x, b, w, wall, roof): rim(p.poly([(x, b + 3), (x, b - wall), (x + w / 2, b - wall - roof), (x + w, b - wall), (x + w, b + 3)]))
+    # a wooden church, roof over roof up to its spire; boathouses on legs at the point
+    ox = 118; g = land(ox, 104, 112, 13, 7, 7); b = g(36)
+    pine(ox + 8, g(8), 17); pine(ox + 19, g(19), 13)
+    for w, up, h in ((32, 1, 6), (23, 8, 6), (14, 15, 6)): rim(p.poly([(ox + 38 - w / 2, b - up), (ox + 38 - w / 4, b - up - h), (ox + 38 + w / 4, b - up - h), (ox + 38 + w / 2, b - up)]))
+    p.rect(ox + 27, b - 2, ox + 49, b + 4, K0); rim(p.poly([(ox + 34, b - 18), (ox + 38, b - 27), (ox + 42, b - 18)])); lit(ox + 37, b - 4, 3, 6); lit(ox + 30, b - 2); lit(ox + 45, b - 2); lit(ox + 37, b - 13)
+    for x, w, wall in ((62, 14, 6), (79, 11, 8), (93, 13, 5)):
+        y = 134; house(ox + x, y - 3, w, wall, 5); lit(ox + x + 3, y - 6, w - 7, 2)
+        for q in (1, w - 3): p.rect(ox + x + q, y, ox + x + q + 2, y + 6, K0)
+    # a lighthouse on the rock, its keeper's long house, a wood behind
+    g = land(ox, 140, 112, 17, 8, 7)
+    for x, h in ((5, 15), (13, 20), (22, 16), (30, 12)): pine(ox + x, g(x), h)
+    b = g(50); house(ox + 38, b, 15, 9, 6); rim(p.poly([(ox + 52, b + 3), (ox + 52, b - 6), (ox + 55, b - 11), (ox + 74, b - 11), (ox + 77, b - 6), (ox + 77, b + 3)])); p.rect(ox + 68, b - 16, ox + 71, b - 9, K0)
+    lit(ox + 41, b - 7); lit(ox + 47, b - 7)
+    for x in (56, 63, 70): lit(ox + x, b - 4, 3, 3)
+    b = g(94); rim(p.poly([(ox + 90, b + 3), (ox + 92, b - 19), (ox + 98, b - 19), (ox + 100, b + 3)])); p.rect(ox + 90, b - 20, ox + 100, b - 18, K0); rim(p.poly([(ox + 91, b - 24), (ox + 95, b - 28), (ox + 99, b - 24)])); lit(ox + 93, b - 24, 4, 4); p.rect(ox + 92, b - 13, ox + 99, b - 10, LANE); p.rect(ox + 91, b - 5, ox + 99, b - 2, LANE)
+    # a mill on its hill, a barn under it
+    ox = 230; g = land(ox, 104, 88, 21, 11, 5); b = g(24)
+    rim(p.poly([(ox + 17, b + 3), (ox + 20, b - 11), (ox + 23, b - 14), (ox + 26, b - 14), (ox + 29, b - 11), (ox + 32, b + 3)])); lit(ox + 23, b - 3, 3, 4)
+    for sx, sy in ((1, .62), (-1, -.62), (.62, -1), (-.62, 1)):
+        for k in range(1, 12): x, y = ox + 24.5 + sx * k, b - 11 + sy * k; p.rect(int(x), int(y), int(x) + (1 if k < 4 else 2), int(y) + (1 if k < 4 else 2), LANE)
+    b = g(54); rim(p.poly([(ox + 43, b + 3), (ox + 43, b - 7), (ox + 46, b - 12), (ox + 52, b - 15), (ox + 58, b - 12), (ox + 61, b - 7), (ox + 61, b + 3)])); lit(ox + 50, b - 11, 4, 2); lit(ox + 47, b - 5, 3, 3); lit(ox + 55, b - 5, 3, 3); pine(ox + 4, g(4), 12); pine(ox + 70, g(70), 10); pine(ox + 77, g(77), 7)
+    p.rect(ox, 140, 318, 180, CLEAR)   # what grew below the first row
+    # the wharf: tall narrow gables shoulder to shoulder over the water
+    g = land(ox, 140, 88, 25, 3, 6)
+    for i, (x, w, wall, roof) in enumerate(((2, 12, 16, 6), (14, 10, 11, 6), (24, 13, 19, 7), (37, 10, 14, 5), (47, 12, 9, 7), (59, 11, 15, 6))):
+        house(ox + x, 171, w, wall, roof)
+        for y in range(171 - wall + 2, 170, 6): lit(ox + x + 3, y, 2, 3); (y // 6 + i) % 3 and lit(ox + x + w - 4, y, 2, 3)
+    p.rect(ox + 70, 170, ox + 86, 172, K0); p.rect(ox + 70, 170, ox + 86, 171, LANE)
+    for x in (74, 82): p.rect(ox + x, 171, ox + x + 1, 176, K0)
     # two banks of fog, 200 by 26, whole and soft-edged by the page, which lays three over each other: LANE the bank, LIT its crest
     for top, lumps in ((0, ((18, 9, 18), (48, 15, 26), (84, 20, 30), (122, 14, 26), (152, 18, 24), (182, 8, 18))), (30, ((14, 7, 14), (40, 17, 24), (74, 12, 26), (108, 21, 30), (146, 13, 24), (178, 10, 22)))):
         m = np.zeros((H, W), bool)
