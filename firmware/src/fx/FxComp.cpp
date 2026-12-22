@@ -11,6 +11,7 @@ void FxComp::prepare(float sr) {
     comp_.prepare(sr, 32);
     comp_.setType(3);                    // Bus
     comp_.setPeakDetector(kPeakMs);      // hits are what it holds down, so the music between them comes up (audio review 6)
+    comp_.setAsAsked(true);              // every click of RATIO, ATTACK and RELEASE is heard (W73)
     comp_.setSaturationEnabled(false);
     comp_.setMixPercent(100.0f);         // the dry blend is ours (smoothed)
     comp_.setMakeupDb(0.0f);
