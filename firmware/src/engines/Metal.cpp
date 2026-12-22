@@ -4,6 +4,7 @@
 #include "engines/Metal.h"
 
 #include <math.h>
+#include <new>
 #include <string.h>
 
 #include "engines/EngineDsp.h"
@@ -139,7 +140,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const bool restrike = v.active;
     const float last = v.last;
-    memset(static_cast<void*>(&v), 0, sizeof v);   // (in place: Voice{} is built on the stack and copied)
+    new (&v) Voice();   // (in place: v = Voice{} is built on the stack and copied)
     v.pitchMul = ev.note >= 0 || ev.detune ? lean::fastExp2(((float)(ev.note >= 0 ? ev.note - 60 : 0) + (float)ev.detune * 0.01f) * (1.0f / 12.0f)) : 1.0f;   // detune: cents (design L22)
     setIncs(v, P, 0.0f, P.spread);
     setBands(v, P, 0.0f);
