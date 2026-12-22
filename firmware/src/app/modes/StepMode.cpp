@@ -2,6 +2,7 @@
 
 #include "app/Panel.h"
 #include "app/StepNote.h"
+#include "app/Toasts.h"
 
 namespace app {
 

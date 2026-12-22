@@ -3,7 +3,7 @@
 
 #include "app/Model.h"
 #include "app/Fmt.h"
-#include "app/Toasts.h"
+#include "app/Toast.h"
 #include "cost/Degrade.h"
 
 // The cost model (firmware/src/cost) read from a project's sounds: each synth lane's engine row (compile + cost), a sampler's voices, COLOUR.

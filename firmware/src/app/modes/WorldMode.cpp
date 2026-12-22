@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "app/Panel.h"
+#include "app/Toasts.h"
 #include "worlds/Registry.h"
 
 namespace app {

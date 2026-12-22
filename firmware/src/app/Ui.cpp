@@ -16,6 +16,7 @@
 #include "app/Print.h"
 #include "app/MidiMap.h"
 #include "app/Slicer.h"
+#include "app/Toasts.h"
 #include "app/WaveLib.h"
 #include "engines/Registry.h"
 #include "audio/Sounds.h"

@@ -12,6 +12,7 @@
 #include "app/Sequencer.h"
 #include "app/Services.h"
 #include "HeapSeal.h"
+#include "app/Toasts.h"
 
 struct MemSink : app::ByteSink {
     std::vector<uint8_t> bytes;

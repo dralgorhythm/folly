@@ -5,6 +5,7 @@
 #include "app/Slicer.h"
 #include "app/Panel.h"
 #include "app/SampleLib.h"
+#include "app/Toasts.h"
 #include "audio/Listens.h"
 #include "audio/Sounds.h"
 #include "app/WaveLib.h"

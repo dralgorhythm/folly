@@ -6,6 +6,7 @@
 #include "app/Fmt.h"
 #include "app/MidiMap.h"
 #include "app/StepNote.h"
+#include "app/Toasts.h"
 #include "engines/ColourParams.h"
 
 // The field bindings: the knobs that turn one number of the project, a lane or a step between two limits (Binding.h). Each row says the label, where the

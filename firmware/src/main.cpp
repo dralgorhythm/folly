@@ -10,6 +10,7 @@
 #include "app/Model.h"
 #include "app/PresetFile.h"
 #include "app/ProjectFile.h"
+#include "app/Toasts.h"
 #include "app/modes/SoundMode.h"
 #include "audio/AudioEngine.h"
 #include "bdma.h"

@@ -5,6 +5,7 @@
 
 #include "app/KitSwap.h"
 #include "app/MidiExport.h"
+#include "app/Toasts.h"
 
 namespace audio {
 

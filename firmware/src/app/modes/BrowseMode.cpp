@@ -5,6 +5,7 @@
 #include "app/KitSwap.h"
 #include "app/Panel.h"
 #include "app/Roles.h"
+#include "app/Toasts.h"
 #include "app/modes/Views.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"

@@ -260,6 +260,7 @@ void WebServices::makeLine(const SampleLib& samples) {
 // The backdrops, baked into the module by web/CMakeLists.txt from the repo's .nbd files (the board reads the same bytes off its card)
 struct WebBackdrop { const char* unit; const uint8_t* bytes; size_t n; };
 #include "WebBackdrops.inc"
+#include "app/Toasts.h"
 
 // The shelf the WORLD page and the engines' scenes draw over: each file under the world or the engine whose name it carries (fireflies.nbd: "Fireflies")
 static bool sameName(const char* a, const char* b) {

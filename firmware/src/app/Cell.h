@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #include "app/Fmt.h"
-#include "app/Toasts.h"
+#include "app/Toast.h"
 
 namespace app {
 
@@ -14,7 +14,7 @@ struct Cell {
     Text value;
     Str<8> dest;           // the destination note after a step offset, drawn in the accent colour
     Str<16> tag;           // T1..B4, LOCK, INFO, SHIFT, a cost badge
-    Toast why = Toast::None;   // why a disabled (dis) cell can't be turned; Ui::turn says it when one is turned
+    Toast why = kNoToast;   // why a disabled (dis) cell can't be turned; Ui::turn says it when one is turned
 
     uint32_t col = 0;      // accent override (0xRRGGBB), 0 = the page accent
     float bar = -1.0f;     // the value bar 0..1, < 0 = none
