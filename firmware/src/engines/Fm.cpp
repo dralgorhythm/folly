@@ -335,6 +335,16 @@ constexpr PageDef kPages[] = {
 
 }  // namespace
 
+// The presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "FM engine (N03)"). BELL is the demo's lane 9.
+//              RATIO FINE INDEX IDXDEC  FB VELIDX | TUNE ATK DECAY SUS  REL  CHORD
+const Preset kPresets[] = {
+    {"BELL",  {2,      0,  450, 1200,    0,  400,    840,   0, 1600,   0, 300, kOff}},
+    {"BASS",  {1,      0,  500,  180,  350,  600,    360,   0,  500,   0, 120, kOff}},
+    {"PLUCK", {4,      0,  600,   90,  150,  700,    720,   0,  350,   0, 150, kOff}},
+    {"CHORD", {4,      0,  400,  300,  100,  500,    600,   2,  900,   0, 300, kMin7}},
+};
+const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
+
 const EngineDesc kDesc = {
     core::unit::Fm, "FM",
     kParamDefs, kParams,
@@ -345,18 +355,8 @@ const EngineDesc kDesc = {
      {"RATIO", kPerHit | kPerBar, {RATIO, kNoParam}, ListenLaw::Steps, 4},
      {"FEEDBACK", kSmooth | kPerHit | kPerBar, {FEEDBACK, kNoParam}, ListenLaw::Add, 1000},
      {"DECAY", kPerHit | kPerBar, {DECAY, IDX_DECAY}, ListenLaw::Octaves, 3}},
-    init, compile, start, release, render, cost, shed, tail, level,
+    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets),
 };
-
-// The presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "FM engine (N03)"). BELL is the demo's lane 9.
-//              RATIO FINE INDEX IDXDEC  FB VELIDX | TUNE ATK DECAY SUS  REL  CHORD
-const Preset kPresets[] = {
-    {"BELL",  {2,      0,  450, 1200,    0,  400,    840,   0, 1600,   0, 300, kOff}},
-    {"BASS",  {1,      0,  500,  180,  350,  600,    360,   0,  500,   0, 120, kOff}},
-    {"PLUCK", {4,      0,  600,   90,  150,  700,    720,   0,  350,   0, 150, kOff}},
-    {"CHORD", {4,      0,  400,  300,  100,  500,    600,   2,  900,   0, 300, kMin7}},
-};
-const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 
 const Preset* findPreset(const char* name) {
     for (int i = 0; i < kPresetCount; ++i)

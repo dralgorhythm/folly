@@ -449,6 +449,16 @@ constexpr PageDef kPages[] = {
 
 }  // namespace
 
+// The presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "String engine (N05)").
+//              HARD NOISE BURST VELH | TUNE DECAY DAMP  POS  TUBE
+const Preset kPresets[] = {
+    {"PLUCK", {  700,   80,    4,  300,   570, 1800,  450, 650,    0}},
+    {"BASS",  {  450,   60,    6,  300,   400, 1400,  650, 500,    0}},
+    {"PIPE",  {  550,  500,   40,  200,   600,  420,  350, 300, 1000}},
+    {"MUTE",  {  480,   40,    4,  300,   520,  240,  900, 450,    0}},
+};
+const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
+
 const EngineDesc kDesc = {
     core::unit::String, "STRING",
     kParamDefs, kParams,
@@ -459,18 +469,8 @@ const EngineDesc kDesc = {
      {"POSITION", kPerHit | kPerBar, {POSITION, kNoParam}, ListenLaw::Add, 1000},
      {"HARDNESS", kPerHit | kPerBar, {HARDNESS, kNoParam}, ListenLaw::Add, 1000},
      {"TUNE", kPerHit | kPerBar, {TUNE, kNoParam}, ListenLaw::Add, 120}},
-    init, compile, start, release, render, cost, shed, tail, level,
+    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets),
 };
-
-// The presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "String engine (N05)").
-//              HARD NOISE BURST VELH | TUNE DECAY DAMP  POS  TUBE
-const Preset kPresets[] = {
-    {"PLUCK", {  700,   80,    4,  300,   570, 1800,  450, 650,    0}},
-    {"BASS",  {  450,   60,    6,  300,   400, 1400,  650, 500,    0}},
-    {"PIPE",  {  550,  500,   40,  200,   600,  420,  350, 300, 1000}},
-    {"MUTE",  {  480,   40,    4,  300,   520,  240,  900, 450,    0}},
-};
-const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 
 const Preset* findPreset(const char* name) {
     for (int i = 0; i < kPresetCount; ++i)

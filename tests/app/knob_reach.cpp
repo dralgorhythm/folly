@@ -18,14 +18,7 @@
 #include "app/Sequencer.h"
 #include "audio/Instrument.h"
 #include "engines/ColourParams.h"
-#include "engines/Drum.h"
-#include "engines/Fm.h"
-#include "engines/Grain.h"
-#include "engines/Metal.h"
-#include "engines/Modal.h"
-#include "engines/Prism.h"
 #include "engines/Registry.h"
-#include "engines/String.h"
 
 using namespace app;
 using namespace app::v10;
@@ -190,13 +183,13 @@ const Partner kPartners[] = {
 };
 
 template <class P>
-void engine(const engines::EngineDesc& d, const P* presets, int count) {
+void engine(const engines::EngineDesc& d) {
     if (strncmp(d.name, only, strlen(only)) != 0) return;
     std::vector<From> from;
-    for (int i = 0; i < count; ++i) {
-        From f{presets[i].name, Project()};
+    for (int i = 0; i < d.presets.count; ++i) {
+        From f{d.presets.name(i), Project()};
         scene(f.pj, d.id);
-        memcpy(f.pj.sounds[kTone].params, presets[i].v, sizeof(presets[i].v));
+        memcpy(f.pj.sounds[kTone].params, d.presets.values(i), d.nParams * sizeof(int16_t));
         from.push_back(std::move(f));
     }
     bool seen[3] = {};   // count-ok: one a Group
@@ -299,13 +292,7 @@ void effects() {
 int main(int argc, char** argv) {
     if (argc > 1) only = argv[1];
     printf("a third (a list: a neighbour): median dB, most dB, sounds it is heard in (%.0f dB or more)\n", kHeard);
-    engine(engines::drum::kDesc, engines::drum::kPresets, engines::drum::kPresetCount);
-    engine(engines::metal::kDesc, engines::metal::kPresets, engines::metal::kPresetCount);
-    engine(engines::fm::kDesc, engines::fm::kPresets, engines::fm::kPresetCount);
-    engine(engines::modal::kDesc, engines::modal::kPresets, engines::modal::kPresetCount);
-    engine(engines::string::kDesc, engines::string::kPresets, engines::string::kPresetCount);
-    engine(engines::prism::kDesc, engines::prism::kPresets, engines::prism::kPresetCount);
-    engine(engines::grain::kDesc, engines::grain::kPresets, engines::grain::kPresetCount);
+    for (int i = 0; i < engines::count(); ++i) engine(*engines::at(i));
     sampler();
     effects();
     return 0;
