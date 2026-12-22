@@ -103,6 +103,19 @@ static void testChords() {
     nm.clear();
     chordName(nm, 60, -1);
     ok(!strcmp(nm.c_str(), "C?"), "no name prints ?");
+    const int sixth[3] = {0, 4, 9};
+    nm.clear();
+    chordName(nm, 57, sixth, 3);
+    ok(!strcmp(nm.c_str(), "F#m/A"), "a chord with no name of its own is named over its bass");
+    int nameless = 0;
+    for (int s = 0; s < kScaleCount; ++s)
+        for (int d = 0; d < scaleSteps(s); ++d) {
+            nm.clear();
+            const int n = diatonicChord(s, d, kTriad, iv);
+            chordName(nm, 60, iv, n);
+            nameless += strchr(nm.c_str(), '?') != nullptr;
+        }
+    ok(nameless == 0, "every triad HARMONY can show has a name");
 
     const int tri[3] = {0, 4, 7};
     ok(chordTone(tri, 3, 0) == 0 && chordTone(tri, 3, 2) == 7 && chordTone(tri, 3, 3) == 12 && chordTone(tri, 3, -1) == -5,

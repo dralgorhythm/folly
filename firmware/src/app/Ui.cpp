@@ -2017,12 +2017,13 @@ void Ui::layerUp(int i) {
 
 // The pages whose picture moves between steps while it plays, so they are drawn at the display's own pace and not once a 16th (8 frames a second at
 // 120 BPM). A page joins when its frame while playing fits that pace (docs/LEDGER.md, Screens).
-// WORLD, MIX, FX and COLOUR do all the time; the first page of EXCITE and of BODY, an engine's scene (gfx/scenes), while the lane's last hit plays out in it.
+// WORLD, MIX, FX and COLOUR do all the time, and SOURCE while a world plays the lane; the first page of EXCITE and of BODY, an engine's scene (gfx/scenes), while the lane's last hit plays out in it.
 bool Ui::movesBetweenSteps() const {
     constexpr uint32_t kPlaysOutMs = 4000;   // about the longest DECAY
     const Mode m = mode();
     const Place p = place();
     if (m == Mode::World || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page() == kFaceColour)) return true;
+    if (m == Mode::Source) return lane().source == SRC_WORLD;   // the world's small face
     if (m != Mode::Sound || face() != 0) return false;
     return (p == Place::Excite || p == Place::Body) && clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs;
 }

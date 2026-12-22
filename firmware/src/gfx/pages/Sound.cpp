@@ -6,6 +6,7 @@
 #include "gfx/pages/FxPicture.h"
 #include "gfx/pages/Page.h"
 #include "gfx/scenes/Scene.h"
+#include "gfx/scenes/Shapes.h"
 
 namespace gfx::page {
 
@@ -127,9 +128,9 @@ static void drawSoundLabel(Canvas& cv, const Ui& ui, uint32_t acc) {
 // At the right: PAN on its rail, and the two sends as columns that light on a hit.
 static void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, const Project& pj, uint32_t acc) {
     namespace col = engines::colour;
-    constexpr int kCurveW = 770, kFlat = kMainTop + 116, kLow = kMainTop + kMainH + 4, kHigh = kMainTop + 24, kPerDb = 4;
+    constexpr int kCurveW = 770, kBead = 16, kFlat = kMainTop + 116, kLow = kMainTop + kMainH + 4, kHigh = kMainTop + 24, kPerDb = 4;
     constexpr int kSideX = 800, kSideRoom = 128, kPanY = kMainTop + 58, kColW = 50, kColTop = kMainTop + 100, kColH = 210;
-    constexpr float kEnvOct = 5.0f, kFell = 6.9f, kDriftDb = 1.5f, kDriftOct = 0.25f;   // engines/Colour.h's ENV, -60 dB in ENV DECAY, DRIFT's bounds
+    constexpr float kEnvOct = 5.0f, kDriftDb = 1.5f, kDriftOct = 0.25f;   // engines/Colour.h's ENV, DRIFT's bounds
     const FilterShape s(v[col::FILTER], v[col::RESO]);
     const float level = (float)v[col::LEVEL] * 0.1f, reach = kEnvOct * (float)v[col::ENV] * 0.001f, drift = (float)v[col::DRIFT] * 0.001f;
     const int stepY = 1 + v[col::BITS] * 30 / 1000, stepX = 1 + v[col::RATE] * 47 / 1000;
@@ -157,10 +158,13 @@ static void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, cons
     }
     shape(0.0f, 0.0f);
     bristles(cv, 0, ys, kCurveW, (float)v[col::DRIVE] * 0.001f, kHigh, c);
-    cv.curve(0, ys, kCurveW, 4, c, kMainTop + kMainH, c, 0x26);
     const bool hit = f.tp.playing != 0;
+    cv.curve(0, ys, kCurveW, 4, c, kMainTop + kMainH, c, 0x26);
+    if (const int r = hit ? jr((float)kBead * scenes::struckFor((float)f.hitAgeMs)) : 0; r > 0) {   // each hit, where the filter has it
+        cv.fill(clampi(jr(acrossOf(s.hz) * kCurveW), kBead, kCurveW - kBead) - r, yOf(s.db(s.hz) + level) - r, 2 * r, 2 * r, kWhite, 230, r);
+    }
     if (s.on && reach != 0.0f) {
-        const float env = hit ? expf(-kFell * (float)f.hitAgeMs / (float)(v[col::ENV_DECAY] > 0 ? v[col::ENV_DECAY] : 1)) : 1.0f;
+        const float env = hit ? scenes::seenFall((float)f.hitAgeMs, (float)v[col::ENV_DECAY]) : 1.0f;
         const float at = acrossOf(s.hz) + reach * env / kOctavesShown;
         cv.fill(jr((at < 0.0f ? 0.0f : at > 1.0f ? 1.0f : at) * (kCurveW - 14)), yOf(s.db(s.hz) + level) - 7, 14, 14, kWhite, 255, 7);
     }

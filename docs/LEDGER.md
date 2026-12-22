@@ -58,7 +58,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | PLAY worlds | 42 | swatches and embers as PLAY playhead, mean 12; the demo with every lane on: a mark a hit on the lanes the worlds play (B7) |
 | STEP playhead | 24 | the BAR capsule's beat (U05) |
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
-| FILTER turn | 66 | PRISM's FILTER page while CUTOFF turns and the lane plays: the curve and its colour move (until 2026-12-22 this row measured HOME: the page it opened is gone) |
+| FILTER turn | 69 | PRISM's FILTER page while CUTOFF turns and the lane plays: the curve and its colour move (until 2026-12-22 this row measured HOME: the page it opened is gone) |
 | MIX pump | 47 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
 | COLOUR hits | 27 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
 | FX echoes | 25 | an echo lights as it sounds, and the lighthouse on the hit (gfx/pages/FxScene) |
@@ -66,7 +66,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | PRISM osc | 9 | the northern lights (gfx/PrismFace): the wave stays, a light runs along its hem as loud as the note |
 | PRISM osc 2 | 66 | the wave swells with each note in four steps: a redraw is its trace, about 65; still between steps |
 | PRISM voice | 1 | the strings on the keyboard ring while the note is loud |
-| PRISM filter | 50 | the curve and the harmonics under it move while the envelope falls |
+| PRISM filter | 54 | the curve and the harmonics under it move while the envelope falls |
 | PRISM amp | 8 | a bead on the envelope |
 | PRISM filter 2 | 72 | two curves move while the envelope falls (L19 aim ~60: over) |
 | PRISM mod | 7 | a bead on the LFO's wave |
@@ -75,7 +75,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | DRUM body | 40 | as DRUM excite |
 | MODAL body | 22 | the autumn pond (gfx/scenes): the mallet springs back, the leaves fly, six reeds dim each over its own decay |
 | FM excite | 20 | the observatory (gfx/scenes): the moon and its tail go round, the planets and the candle dim; the path stays |
-| METAL body | 48 | the porch in the snow (gfx/scenes): six weights swing for half a second, two lanterns dim over their DECAY, the snow is blown about |
+| METAL body | 54 | the porch in the snow (gfx/scenes): six weights swing for half a second, two lanterns dim over their DECAY, the snow is blown about |
 | GRAIN cloud | 15 | the field (gfx/scenes): the drops fall while a note sounds, a light runs along the hills; with SCAN up the cloud drifts too (81 at full SPRAY and SCAN) |
 | STRING body | 34 | the washing line (gfx/scenes) swings while DECAY rings, with what hangs and sits on it, and the bird flies |
 | WORLD fireflies | 33 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (8 sizes) and a flash dies down in 4 steps in its lane's colour; the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |

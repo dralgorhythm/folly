@@ -59,7 +59,7 @@ void observatory(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const bool on = in.playing && in.ageMs < 60000u;
     const float age = on ? (float)in.ageMs : 0.0f;
     const Envelope env{v[f::ATTACK], v[f::DECAY], v[f::SUSTAIN], v[f::RELEASE]};
-    const float idx = on ? expf(-kDb60 * age / (float)v[f::IDX_DECAY]) : 0.0f;   // how much of the index is left
+    const float idx = on ? seenFall(age, (float)v[f::IDX_DECAY]) : 0.0f;   // how much of the index is left
     const float loud = on ? env.at(age) : 0.0f;
     // the paths: how far it is pulled shrinks with the ratio, so that many lobes stay lobes
     const float ratio = f::ratioOf(v[f::RATIO]);

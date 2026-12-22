@@ -96,7 +96,7 @@ static void chordLabels(const Project& pj, int scale, int degree, int stack, Str
     int iv[kMaxChordNotes];
     const int n = diatonicChord(scale, degree, kTriad + stack, iv), type = chordType(iv, n);
     romanName(roman, degree, type);
-    chordName(name, degreeNote(pj.key, scale, degree), type);
+    chordName(name, degreeNote(pj.key, scale, degree), iv, n);
 }
 
 // The keyboard HARMONY draws its chords on: four octaves from a C, counted in semitones from the second one.
