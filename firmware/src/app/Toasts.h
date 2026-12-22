@@ -185,6 +185,7 @@
     X(OldSoundsConverted, "# OLD SOUNDS CONVERTED")         \
     X(SavedToSlot, "SAVED TO SLOT #")                       \
     X(OverwroteSlot, "OVERWROTE SLOT #")                    \
+    X(SongCopied, "@ COPIED")                               \
     X(SampleMemoryFull, "SAMPLE MEMORY FULL")               \
     X(PresetsIgnored, "PRESETS IGNORED: #")                 \
     X(SamplesIgnored, "SAMPLES IGNORED: #")                 \
@@ -207,6 +208,8 @@
     X(ReplaceAgain, GLYPH_OK " AGAIN REPLACES @")                  \
     X(PresetSaved, "@ SAVED")                               \
     X(KitLanding, "KIT STILL LANDING")                      \
+    X(SlotKitMissing, "NO KIT @")                          \
+    X(SongKitsFull, "# CARD KITS: FULL")                    \
     X(SongHasKit, "THE SONG'S KIT: STOP")     \
     X(ToLane, "@ > LANE #")                                 \
     X(NameNotKept, "@ NOT KEPT")                            \
@@ -228,7 +231,7 @@
     /* recording and export */                              \
     X(TakeDropped, "TAKE DROPPED")                          \
     X(TakeNotKept, "TAKE NOT KEPT")                         \
-    X(TakeKept, "@ KEPT")                                   \
+    X(TakeKept, "@ KEPT IN REC")                            \
     X(RecDisarmed, "REC DISARMED")                          \
     X(RecAgainDrops, GLYPH_REC " AGAIN DROPS TAKE")                \
     X(NoRoomForTakes, "NO ROOM FOR TAKES")                  \
@@ -236,7 +239,6 @@
     X(WaitingForSound, "WAITING FOR SOUND")                 \
     X(Recording, "RECORDING")                               \
     X(TakeClipped, "TAKE CLIPPED")                          \
-    X(TakeDone, "TAKE DONE")                                \
     X(SongSaved, "SONG SAVED TO @")                         \
     X(StemsSaved, "STEMS SAVED TO @")                       \
     X(MidiSaved, "MIDI SAVED TO @")                         \
@@ -308,6 +310,7 @@
     X(NothingToSave, "NOTHING TO SAVE HERE: TOP F SAVES SONGS") \
     X(NoPatternCopied, "NO GROUND COPIED: " GLYPH_SHIFT " + C COPIES IT") \
     X(NothingCopied, "NOTHING COPIED: C COPIES THE LANE") \
+    X(NoSongCopied, "NO SONG COPIED: C ON ONE COPIES IT") \
     X(KitStays, "@ IS NOT ONE YOU KEPT: IT STAYS") \
     X(KitNameTaken, "NAME TAKEN: CHARACTER TYPES ANOTHER") \
     X(KitNeedsName, "NO NAME: CHARACTER TYPES ONE") \

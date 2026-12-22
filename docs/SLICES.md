@@ -32,6 +32,6 @@ A run of edits is one undo.
 
 Slices belong to the sample, not the lane: every lane on that sample plays the same ones. A project holds the cuts of 16 samples, 32 slices each, in `Project::slices`. A cut is for a file of a given length. If the file changes the lane stays silent until the panel, which watches for this, has cut it again. A sample missing from the card loses its cut.
 
-`detectSlices` (`app/Slicer.cpp`) runs in the main loop on what is in memory, never in the audio interrupt. It follows how fast the wave moves in 5 ms hops, picks the sudden rises over the last 30 ms, and moves each cut back to a zero crossing. When a loop has more attacks than the table holds the loudest stay.
+`detectSlices` (`app/Slicer.cpp`) runs in the main loop on what is in memory, never in the audio interrupt. It follows how fast the wave moves in 5 ms hops, picks the sudden rises over the last 30 ms, and moves each cut back to a zero crossing. When a loop has more attacks than the table holds the loudest stay. The wait before a recording's first sound (34 dB under its loudest) is not a slice: slice 1 is that first sound.
 
 A slice runs 6 ms past its end and fades there, and the next slice of the lane crossfades over its attack, so at the loop's own tempo the slices add up to the loop with no hole between them.

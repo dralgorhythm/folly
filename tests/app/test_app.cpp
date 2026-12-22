@@ -3496,6 +3496,13 @@ static void testSlices() {
         ok(nHi > nLo, "a higher SENS finds more: " + std::to_string(nHi) + " against " + std::to_string(nLo));
         const std::vector<int16_t> silent(frames, 0);
         ok(detectSlices(silent.data(), frames, rate, 127, 0, m) == 1, "silence is one slice");
+        {   // a take that waited for its first sound, in a room that is not quite silent
+            std::vector<int16_t> late(rate / 2 + d.size());
+            for (size_t i = 0; i < late.size(); ++i) late[i] = i < rate / 2 ? (int16_t)(i % 7 * 9) : d[i - rate / 2];
+            SliceMap a, b;
+            const int plain = detectSlices(d.data(), frames, rate, 64, 0, a), waited = detectSlices(late.data(), (uint32_t)late.size(), rate, 64, 0, b);
+            ok(waited == plain && fabs((double)b.s[0].start - rate / 2) < rate * 0.01, "the wait before the first sound is no slice: " + std::to_string(waited) + " of " + std::to_string(plain));
+        }
         ok(detectSlices(nullptr, frames, rate, 64, 0, m) == 1 && detectSlices(d.data(), 10, rate, 64, 0, m) == 1, "no sample, or a tiny one, is one slice");
         ok(detectSlices(d.data(), frames, rate, 64, 16, m) == 16 && fabs((double)m.s[8].start - frames / 2) < rate * 0.003, "GRID 16: sixteen equal parts");
         std::vector<uint32_t> many;
@@ -4034,8 +4041,7 @@ static void testRecord() {
     r.turn(0, -1);
     r.turn(1, 4);
     ok(r.sv.recLast.gain == 4 && r.val(1) == "+6.0 dB", "GAIN in 1.5 dB steps");
-    r.turn(2, 1);
-    ok(r.ui->recSettings().autoCapture == 1 && r.val(2) == "AUTO", "CAPTURE AUTO");
+    ok(r.ui->recSettings().autoCapture == 1 && r.val(2) == "AUTO", "CAPTURE starts on AUTO, so a take begins with its sound");
     r.turn(3, -6);
     ok(r.ui->recSettings().thresholdDb == -36, "THRESHOLD in dB");
     r.turn(3, -100);
@@ -4052,7 +4058,7 @@ static void testRecord() {
     r.key(Key::Rec);
     ok(r.sv.recNow.state == REC_DONE, "REC ends the take");
     r.sv.now += 100; r.ui->tick();
-    ok(has(r.toast(), "TAKE DONE"), "and says what is next");
+    ok(!has(r.toast(), "TAKE"), "and no message lies over the line that says what each key does now: " + r.toast());
     r.key(Key::Rec);
     ok(r.sv.recNow.state == REC_DONE && has(r.toast(), " AGAIN DROPS"), "REC on a finished take asks first: it may have stopped by itself");
     const int was = r.lane(7).sample();
@@ -4060,6 +4066,24 @@ static void testRecord() {
     ok(r.sv.recKeeps == 1 && r.lane(7).sample() == r.sv.recNext, "OK puts the take on the lane");
     r.key(Key::SongK);
     ok(r.lane(7).sample() == was, "and UNDO takes it off");
+    r.home();
+    r.tap(0);   // a synth lane
+    const Sound synth = r.pj->sounds[0];
+    ok(synth.engine == core::unit::Prism, "lane 1 has a synth");
+    for (const bool ok_ : {true, false}) {
+        r.shiftKey(Key::Rec);
+        r.key(Key::Rec);
+        r.sv.recNow.state = REC_DONE;
+        r.sv.now += 100; r.ui->tick();
+        if (!ok_) { r.home(); ok(r.pj->sounds[0].engine == core::unit::Prism && has(r.toast(), "KEPT IN REC"), "walking off keeps the take and leaves the lane alone: " + r.toast()); break; }
+        r.key(Key::Ok);
+        ok(r.pj->sounds[0].engine == core::unit::Sampler && r.lane(0).sample() == r.sv.recNext && has(r.toast(), "> LANE 1"), "three bars puts a take on a synth lane too, as the screen says: " + r.toast());
+        r.key(Key::SongK);
+        ok(!memcmp(&r.pj->sounds[0], &synth, sizeof synth), "one UNDO brings the synth back");
+    }
+    r.tap(7);
+    r.shiftKey(Key::Rec);
+    r.sv.recKeeps = 1;
     r.ui->turn(2, -1);
     r.key(Key::Rec);
     ok(r.sv.recNow.state == REC_TAKING, "CAPTURE MANUAL starts at once");
@@ -8088,8 +8112,39 @@ static void testSecondEvening() {
     }
 }
 
+// A newcomer's second evening (W74): COPY and PASTE on PROJECTS are the song's on the row, and never a lane's
+static void testTapeCopy() {
+    Rig r;
+    const auto name = [&](int slot) { SlotInfo si; return r.sv.slotInfo(slot, si) ? std::string(si.name) : std::string(); };
+    const auto row = [&](int to) { r.turn(4, to - r.ui->slot()); };
+    r.key(Key::File);
+    row(kNewRow); r.key(Key::Ok);
+    r.key(Key::File); row(0); r.shiftKey(Key::Ok);
+    ok(name(0) == "PORCH LIGHT", "a song in slot 1: " + name(0));
+    r.key(Key::Paste); ok(has(r.toast(), "NO SONG COPIED"), "nothing held: " + r.toast());
+    r.pj->bpm = 140;   // changed since the save
+    const Ground before = r.pj->grounds[0];
+    r.key(Key::Copy); ok(has(r.toast(), "PORCH LIGHT COPIED"), "COPY holds the song on the row: " + r.toast());
+    row(3); r.key(Key::Paste);
+    ok(has(r.toast(), "SAVED TO SLOT 4") && name(3) == "PORCH LIGHT 2" && r.ui->slot() == 3, "PASTE makes a second one there: " + r.toast() + " " + name(3));
+    Project* const read = new Project;
+    int missing = 0;
+    ok(r.sv.loadSlot(3, *read, missing) && read->bpm == 100, "it is the one on the card, without what changed since");
+    ok(!memcmp(&before, &r.pj->grounds[0], sizeof(Ground)) && r.pj->bpm == 140 && r.ui->rowLoaded(0), "the song in memory is as it was, and still slot 1's");
+    row(0); r.key(Key::Paste);
+    ok(name(0) == "PORCH LIGHT" && name(1) == "PORCH LIGHT 3" && r.ui->slot() == 1, "onto a song: beside it, in the first empty slot: " + name(1));
+    row(5); r.key(Key::Copy); ok(has(r.toast(), "SLOT 6 IS EMPTY"), "an empty row: " + r.toast());
+    row(kNewRow); r.key(Key::Copy); ok(has(r.toast(), "TURN ROW TO A SAVED SONG"), "a Starter is no saved song: " + r.toast());
+    r.sv.saveFails = true; row(6); r.key(Key::Paste); ok(name(6).empty() && !has(r.toast(), "SAVED TO"), "a write that fails says so: " + r.toast()); r.sv.saveFails = false;
+    r.shiftKey(Key::Copy); ok(has(r.toast(), "GROUND 1 COPIED"), "with SHIFT it is the Ground, as anywhere: " + r.toast());
+    for (int i = 0; i < kCardSlots; ++i) r.key(Key::Paste);
+    ok(has(r.toast(), "NO EMPTY SLOT"), "a full card: " + r.toast());
+    delete read;
+}
+
 int main() {
     testSecondEvening();
+    testTapeCopy();
     testGritTurnsOneWay();
     testCardHomes();
     testListenMarks();

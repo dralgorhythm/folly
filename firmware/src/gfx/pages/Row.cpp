@@ -244,7 +244,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         if (g.bars > 1) t.add("BAR ").num(bar + 1).ch('/').num(g.bars).add("  ");
         t.ch('x').num(sl.times);
         cv.text(F::kMono400_16, x + kSheetW - 14, kSheetY + 13, t.c_str(), kCardInk, Align::Right);
-        const char* kit = app::slotKitName(sl.kit);
+        const char* kit = app::slotKitName(pj, sl.kit);
         const int pitch = kit && sl.times > 8 ? 8 : 16;   // count-ok: pixels, and the times that fit beside a kit's name
         for (int k = 0; k < sl.times; ++k)   // its times over, the ones played inked in
             cv.fill(x + 14 + k * pitch, kSheetY + kSheetH - 25, pitch - 6 < 4 ? 4 : pitch - 6, 6, on && k <= pass ? kCardInk : kThread, 255, 3);   // count-ok: pixels

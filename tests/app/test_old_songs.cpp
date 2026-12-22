@@ -21,6 +21,8 @@
 #include "audio/Instrument.h"
 #include "engines/ColourParams.h"
 #include "engines/Prism.h"
+#include "fx/FxReverb.h"
+#include <nemesis/dsp/CompEffect.h>
 
 using namespace app;
 
@@ -40,6 +42,21 @@ struct FileSource : ByteSource {
     explicit FileSource(FILE* file) : f(file) {}
     bool read(void* out, size_t n) override { return fread(out, 1, n, f) == n; }
 };
+
+// The file as a build wrote it whose section `tag` ended a byte earlier.
+bool cutLastByte(std::vector<uint8_t>& f, const char* tag) {
+    const auto n = [&](size_t i) { uint32_t v = 0; for (int b = 0; b < 4; ++b) v |= (uint32_t)f[i + b] << 8 * b; return v; };
+    const auto put = [&](size_t i, uint32_t v) { for (int b = 0; b < 4; ++b) f[i + b] = (uint8_t)(v >> 8 * b); };
+    for (size_t i = kFileHeaderBytes; i + 12 <= f.size(); i += 12 + n(i + 8)) {
+        if (memcmp(&f[i], tag, 4)) continue;
+        f.erase(f.begin() + (long)(i + 11 + n(i + 8)));
+        put(i + 8, n(i + 8) - 1);
+        put(8, n(8) - 1);
+        put(12, crc32(f.data() + kFileHeaderBytes, f.size() - kFileHeaderBytes));
+        return true;
+    }
+    return false;
+}
 
 struct Rig {
     SampleLib lib;
@@ -135,6 +152,58 @@ void sound(Rig& rig) {
     ok(parsePresetFile(file, sizeof file, r) == PresetParse::Field, name, "a library sound of that synth stays out");
 }
 
+// Effects from before COMP's RATIO, ATTACK and RELEASE and ROOM's EARLY did what they say: a file without FX's last byte is heard as it was, on the song, on a step and in a move
+// the song plays. A song saved today loads as it is.
+void oldEffects() {
+    using nemesis::dsp::CompEffect;
+    const char* name = "old effects";
+    constexpr int kRoom = fx::FxReverb::ROOM;
+    FxSettings room = {};
+    room.reverb[kFxModel] = kRoom;
+    constexpr int kRatio = 2, kAttack = 3, kRelease = 4;   // COMP's knobs (app/FxParams.cpp)
+    constexpr auto kBus = CompEffect::Type::Bus;
+    for (int i : {kRatio, kAttack, kRelease})
+        for (int v = 0; v <= fxMax(fxDef(FX_COMP, i)); ++v) {
+            const auto real = [&](int at) { return i == kRatio ? compRatio(at) : fxReal(fxDef(FX_COMP, i), at); };
+            const int asked = i == kRatio && v == 6 ? 12 : 0;   // (this stop said 12:1)
+            const double x = asked ? asked : real(v), was = i == kRatio ? CompEffect::ratioFor(kBus, x) : i == kAttack ? CompEffect::attackMsFor(kBus, x) : CompEffect::releaseMsFor(kBus, x);
+            const int now = fxFromOld(room, core::unit::FxComp, i, (int16_t)v);
+            ok(fabs(real(now) / was - 1.0) < 0.05 && fxFromOld(room, core::unit::FxComp, i, (int16_t)now) == now, name, "each stop becomes the one it sounded like, once");
+        }
+
+    const auto early = [&](int v) { const float c = (float)fxFromOld(room, core::unit::FxReverb, kFxCharacter, (int16_t)v) / 127.0f; return 4.0f * c * c; };   // (FxPlate's law)
+    for (int v = 0; v < 128; ++v) ok(fabsf(early(v) - 0.5f * (float)v / 127.0f) < 0.02f, name, "ROOM's first reflections are as loud as they were");
+    room.reverb[kFxModel] = fx::FxReverb::HALL;
+    ok(fxFromOld(room, core::unit::FxReverb, kFxCharacter, 64) == 64, name, "and no other model's knob moves");
+
+    auto pj = std::make_unique<Project>(), back = std::make_unique<Project>(), scratch = std::make_unique<Project>();
+    const auto load = [&](std::vector<uint8_t>& file) {
+        FILE* f = fmemopen(file.data(), file.size(), "rb");
+        FileSource src(f);
+        const bool read = readProject(src, *scratch, *back);
+        fclose(f);
+        return read;
+    };
+    const int key = kLockFx + fxLockRow({core::unit::FxComp, kRelease}), pos = stepPos(0, 0);
+    makeNewProject(*pj);
+    pj->fx.comp[kRatio] = 2;
+    setFxModel(pj->fx, FX_REVERB, kRoom);
+    pj->fx.reverb[kFxCharacter] = 64;
+    pj->fx.comp[kAttack] = 120;
+    pj->fx.comp[kRelease] = 10;
+    setLock(pj->grounds[0], pos, (uint8_t)key, 20);
+    pj->rowLen = 1;
+    pj->moves.v[pj->moves.n++] = SongMove{core::unit::FxComp, 0, 0, 4, MoveKind::Fx, kRatio, 0, 0};
+    std::vector<uint8_t> f(v10::kMaxFileBytes);
+    f.resize(encodeProject(*pj, f.data(), (uint32_t)f.size()));
+    ok(!f.empty() && load(f), name, "a song of today opens");
+    ok(back->fx.comp[kRatio] == 2 && back->fx.comp[kAttack] == 120 && back->fx.comp[kRelease] == 10 && back->fx.reverb[kFxCharacter] == 64 && lockValue(back->grounds[0], pos, key, -1) == 20 && back->moves.n == 1 && back->moves.v[0].value == 4,
+       name, "and holds what was turned");
+    ok(cutLastByte(f, "FX  ") && load(f), name, "as the build before wrote it, it opens");
+    ok(back->fx.comp[kRatio] == 3 && back->fx.comp[kAttack] == 105 && back->fx.comp[kRelease] == 64 && back->fx.reverb[kFxCharacter] == 32 && lockValue(back->grounds[0], pos, key, -1) == 64 && back->moves.n == 1 && back->moves.v[0].value == 3,
+       name, "4:1, 30 ms, 100 ms and EARLY at 25%, on the song, its step and its move");
+}
+
 // Steps with one to four of the old synth's knobs locked, sounds and locks at random: whatever such a step needs of PRISM and a step holds eight locks, it keeps its
 // model and its loudness; no place goes to a knob that does nothing in that sound; and one with room for all has all.
 void lockedSteps() {
@@ -198,6 +267,7 @@ int main() {
     Rig rig;
     sound(rig);
     lockedSteps();
+    oldEffects();
     FILE* f = fopen(DBOY_STORAGE_FIXTURES "/old_songs.txt", "r");
     if (!f) { printf("no old_songs.txt\n"); return 1; }
     char line[256], name[16];

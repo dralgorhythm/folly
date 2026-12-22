@@ -10,6 +10,8 @@
 #include <vector>
 
 #include "../core/IdList.h"
+#include "app/FxParams.h"
+#include "fx/FxComp.h"
 #include "fx/FxDelay.h"
 #include "fx/FxReverb.h"
 
@@ -105,6 +107,52 @@ bool crushed() {
 }
 }  // namespace
 
+// COMP: every stop of RATIO holds a loud note down further than the one before, and every quarter of RELEASE's turn, the fast one too, lets go sooner or later
+// than the next.
+bool compHeard() {
+    const auto level = [](float ratio, float releaseMs, float gain, bool after) {   // dB of the last 50 ms of a second; `after`: the first 50 ms behind it, 24 dB down
+        fx::FxComp c;
+        c.prepare(kSr);
+        c.set(true, -30.0f, ratio, 5.0f, releaseMs, 0.0f, 1.0f, 60.0f);
+        double sum = 0;
+        const int loud = (int)kSr, tail = (int)(kSr * 0.05f), total = loud + (after ? tail : 0);
+        for (int i = 0; i < total; i += kBlock) {
+            float l[kBlock], r[kBlock];
+            for (int k = 0; k < kBlock; ++k) l[k] = r[k] = (i + k < loud ? gain : gain / 16.0f) * std::sin(6.2831853f * 500.0f * (float)(i + k) / kSr);
+            c.process(l, r, kBlock);
+            for (int k = 0; k < kBlock; ++k) if (i + k >= total - tail) sum += l[k] * l[k];
+        }
+        return 10.0f * std::log10((float)sum / (float)tail + 1e-12f);
+    };
+    bool ok = true;
+    for (int i = 1; i < 9; ++i) ok = ok && level((float)app::compRatio(i), 200.0f, 0.5f, false) < level((float)app::compRatio(i - 1), 200.0f, 0.5f, false) - 0.1f;
+    for (float ms = 10.0f; ms < 700.0f; ms *= 3.16f) ok = ok && level(4.0f, ms, 0.5f, true) > level(4.0f, ms * 3.16f, 0.5f, true) + 0.3f;
+    return ok;
+}
+
+// ROOM's EARLY: each half of its turn brings the first 45 ms behind a click up.
+bool earlyHeard() {
+    float was = -1e9f;
+    for (const float early : {0.0f, 0.5f, 1.0f}) {
+        auto fx = std::make_unique<fx::FxReverb>();
+        fx->prepare(kSr);
+        fx->setModel(fx::FxReverb::ROOM);
+        fx->setCharacter(early);
+        fx->set(0.5f, 1.0f, 8000.0f, 0.0f, 1.0f, 0.0f, 20.0f, 1.0f);
+        float in[kBlock] = {1.0f}, l[kBlock], r[kBlock];
+        double sum = 0;
+        for (int i = 0; i < (int)(kSr * 0.045f); i += kBlock) {
+            fx->process(in, l, r, kBlock);
+            in[0] = 0.0f;
+            for (int k = 0; k < kBlock; ++k) sum += l[k] * l[k] + r[k] * r[k];
+        }
+        const float now = 10.0f * std::log10((float)sum + 1e-12f);
+        if (now < was + 1.5f) return false;
+        was = now;
+    }
+    return true;
+}
+
 int main() {
     const bool delays = level<fx::FxDelay>(fx::kDelayModels, fx::kDelayModelCount, fx::FxDelay::DIGITAL, [](fx::FxDelay& d, const std::vector<float>& x, std::vector<float>& l, std::vector<float>& r) {
         d.set(300.0f, 0.4f, 5000.0f, 0.5f, 0.1f, 150.0f, 1.0f);   // app/FxParams.cpp's defaults, as the reverb's below
@@ -123,6 +171,8 @@ int main() {
     if (e.empty()) e = checkIdList(std::string(DBOY_IDS_DIR) + "/reverb_models.ids", r);
     if (e.empty() && !(delays && reverbs)) e = "a model is louder or quieter than the rest: set its level (fx/FxModels.h)";
     if (e.empty() && !crushed()) e = "LORES loses a quiet echo, or holds one for good";
+    if (e.empty() && !compHeard()) e = "a stop of COMP's RATIO or RELEASE is not heard";
+    if (e.empty() && !earlyHeard()) e = "ROOM's EARLY is not heard";
     std::printf("%s fx_models%s%s\n", e.empty() ? "ok" : "FAIL", e.empty() ? "" : ": ", e.c_str());
     return e.empty() ? 0 : 1;
 }

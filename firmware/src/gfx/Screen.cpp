@@ -214,7 +214,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     } else {
         name.add(kModeViews[(int)ui.mode()].name);
     }
-    if (!keys.n && f.tp.playing && f.tp.songPlaying) keys.add(GLYPH_DOT "SONG ").num(f.tp.playRow + 1);   // the song is playing, and which slot (design 13.1)
+    if (!keys.n && f.tp.playing && f.tp.songPlaying) keys.add(GLYPH_DOT "SONG ").num(f.tp.playRow + 1).ch('/').num(ui.project().rowLen);   // the song is playing, which slot, and of how many: 9/9 is where it ends (design 13.1)
     if (ui.soloing()) keys.add(GLYPH_DOT "SOLO");   // (on every page: it silences the other lanes until it is let go)
     const int faces = ui.faces() > 1 ? ui.faces() : 0;
     constexpr int kPitch = 30, kPad = 14, kDot = 12;
