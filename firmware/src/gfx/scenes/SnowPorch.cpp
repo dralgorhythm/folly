@@ -26,7 +26,7 @@ constexpr int kMiddle = 480, kLanternX[] = {174, 786};
 constexpr uint32_t kSnow = 0xf2f8f8, kCord = 0xc8b49a, kDark = 0x1a1a22, kSteel = 0x9aa8b4, kMist = 0xb8ccda;
 constexpr int kFlakes = 30, kSwing = 20, kHareX = 640, kHareY = 432;
 constexpr Figure kLantern = {4, 2, 29, 34}, kBell = {38, 4, 28, 28}, kGong = {72, 6, 28, 28}, kFlake[] = {{107, 5, 11, 11}, {123, 6, 7, 7}}, kHare = {6, 47, 27, 31}, kHareRuns = {40, 52, 40, 23};
-constexpr Figure kMilo[] = {{5, 93, 19, 25}, {37, 93, 19, 25}, {69, 93, 25, 25}}, kTiny = {103, 94, 23, 18};
+constexpr Figure kMilo[] = {{5, 91, 22, 29}, {37, 91, 22, 29}, {69, 91, 26, 29}}, kTiny = {102, 93, 27, 20};
 
 float yOf(float pitch) { return (float)kPitchLo - pitch * (float)(kPitchLo - kPitchHi) / (float)kPitchMax; }
 

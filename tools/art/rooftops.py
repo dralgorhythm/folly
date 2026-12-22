@@ -45,7 +45,7 @@ def paint():
     p.clean(1, keep=(CLOUD, WIN, FAR, FAR2, POST1)); return p
 CREAM, CREAM1, CREAM2, BEAK, EYE, INK, PEG, BLUE, BLUE1, RED, RED1, GINGER = range(4, 16)
 def cast():
-    p = Sheet([0xf4e8d0, 0xd0bca0, 0xa08c80, 0xf0a83c, 0x140e1c, 0x181224, 0xc08850, 0x6c8cb0, 0x48648c, 0xc8584c, 0x943c40, 0xe2a462])
+    p = Sheet([0xf4e8d0, 0xd0bca0, 0xa08c80, 0xf0a83c, 0x140e1c, 0x181224, 0xb97a42, 0x6c8cb0, 0x48648c, 0xc8584c, 0x943c40, 0xe0a868])
     # the bird, looking left: perched, wings up, wings down. Its feet at the bottom middle of a 36 by 30 window
     def body(x, y):
         p.m(p.poly([(x + 8, y - 2), (x + 17, y + 3), (x + 16, y + 6), (x + 7, y + 4)]), SHADE)
@@ -78,8 +78,8 @@ def cast():
     m = p.poly([(156, 62), (170, 62), (170, 78), (180, 104), (146, 104), (156, 78)]); cloth(m, RED, RED1, CREAM); p.m(m & (p.yy > 76) & (p.yy < 80), CREAM)   # a dress
     for q, r in ((156, 88), (166, 86), (162, 96), (172, 97), (153, 99)): p.rect(q, r, q + 2, r + 2, CREAM)
     pegs(157, 167)
-    C = dict(ink=INK, sheen=CREAM2, white=CREAM, eye=BEAK, nose=RED, pupil=EYE, fur=GINGER, rust=PEG, cream=CREAM, shut=RED1); out = {}
-    for k, pose in enumerate((pets.milo_sit(), pets.milo_sit(1), pets.milo_sit(1, 1))): out[f'kMilo{k}'] = pets.stamp(p, pose, 190 + 32 * k, 58, C)
+    C = dict(ink=INK, white=CREAM, grey=CREAM1, eye=BLUE, nose=RED, pupil=EYE, fur=GINGER, glow2=CREAM1, rust=PEG, cream=CREAM); out = {}
+    for k, pose in enumerate((pets.milo_sit(left=True), pets.milo_sit(1, left=True), pets.milo_sit(1, 1, left=True))): out[f'kMilo{k}'] = pets.stamp(p, pose, 190 + 32 * k, 58, C)
     out['kTiny'] = pets.stamp(p, pets.tiny_loaf(), 286, 62, C)
     # an aerial's head: three bars and the boom they sit on
     p.rect(210, 100, 260, 102, INK)

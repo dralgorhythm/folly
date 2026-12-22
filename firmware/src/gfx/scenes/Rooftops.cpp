@@ -27,7 +27,7 @@ constexpr uint32_t kWire = 0xe8cfae, kLit = 0xfff6e6, kDark = 0x1a1222, kPipe = 
 constexpr uint32_t kWood = 0x5a4030, kWoodLit = 0xa07a50, kSky = 0x4a2c58;
 constexpr int kSwing = 15, kPipeR = 21, kFeathers = 14, kWashing = 6;   // px the line swings at the pluck; half the pipe's width
 constexpr int kAerialX = 324;
-constexpr Figure kPerched = {3, 5, 35, 26}, kWings[] = {{43, 1, 35, 26}, {83, 5, 35, 26}}, kMilo[] = {{191, 61, 19, 25}, {223, 61, 19, 25}, {255, 61, 25, 25}}, kTiny = {289, 66, 23, 18}, kAerial = {210, 94, 50, 15};
+constexpr Figure kPerched = {3, 5, 35, 26}, kWings[] = {{43, 1, 35, 26}, {83, 5, 35, 26}}, kMilo[] = {{197, 59, 22, 29}, {229, 59, 22, 29}, {257, 59, 26, 29}}, kTiny = {288, 65, 27, 20}, kAerial = {210, 94, 50, 15};
 constexpr int kFeet = 25;   // the row of the bird's feet
 struct Cloth { Figure f; int peg; };   // how far in from its left its first peg is
 constexpr Cloth kCloths[kWashing] = {{{1, 58, 37, 43}, 9}, {{42, 60, 27, 47}, 4}, {{78, 60, 14, 28}, 4}, {{112, 60, 32, 50}, 3}, {{92, 60, 14, 28}, 4}, {{146, 60, 35, 45}, 12}};
@@ -72,7 +72,7 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     cv.fill(right - 15, kWall - 9, 30, 9, kWood);
     const Moves::Act& act = in.moves.slow;
     const int tail = act.ms < 1400u && act.n % 3 == 0 ? 2 : swaying(ms, 5200) > 0.6f;   // he bats at a bird now and then
-    cv.figure(right - 27, kLineY - 48 - kMilo[tail].h * kPx, kMilo[tail].w, kMilo[tail].h, cast, kMilo[tail].x, kMilo[tail].y, lane, lit, act.n % 5 == 4 ? 0 : Canvas::kMirror);
+    cv.figure(right - (tail == 2 ? 45 : 33), kLineY - 48 - kMilo[tail].h * kPx, kMilo[tail].w, kMilo[tail].h, cast, kMilo[tail].x, kMilo[tail].y, lane, lit);
     cv.figure(570, kWall - kTiny.h * kPx + 3, kTiny.w, kTiny.h, cast, kTiny.x, kTiny.y, lane, lit);
     // the aerial
     const int aerial = 252 - nearest(126.0f * root4(decay * 0.0001f));

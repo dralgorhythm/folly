@@ -31,7 +31,7 @@ def paint():
     p.clean(1, keep=(WARM,)); return p
 INK, INK1, BEAK, STAR0, SOCK, SOCK1, PALE, COAT, DEEP, FEATHER, VEST, STEM = range(4, 16)
 def cast():
-    p = Sheet([0x1a1820, 0x34323f, 0xe0a048, 0xfff6e0, 0xd8683c, 0xa84428, 0xeae4e4, 0xb4522a, 0x7c3220, 0xe49a58, 0x2c9490, 0x8a7a48])
+    p = Sheet([0x1a1820, 0x34323f, 0xe0a048, 0xfff6e0, 0xd8683c, 0xa84428, 0xeae4e4, 0xa8481f, 0x74301c, 0xe0994e, 0x2c9490, 0x8a7a48])
     # the cloud, 104 by 48: LANE its body, LIT where the evening catches it, SHADE its wet underside
     puffs = ((18, 34, 15, 10), (36, 24, 17, 15), (58, 18, 20, 16), (80, 26, 16, 13), (94, 35, 11, 8), (50, 34, 30, 11), (76, 36, 22, 9))
     m = np.zeros((H, W), bool)
@@ -65,7 +65,7 @@ def cast():
                 a = nod * (1 + g * .16); xx, yy = x0 + 2 * g * math.sin(a), y0 - 2 * g * math.cos(a); q.ell(xx - .9, yy, 1.1, 1.4, 'ear'); q.ell(xx + .9, yy, 1.1, 1.4, 'shade' if g < 2 else 'ear'); q.dot(xx - .7, yy - 1, 1, 1, 'lit')
             q.limb([(x0 + 9 * math.sin(nod * 1.7), y0 - 9 * math.cos(nod * 1.7), .5), (x0 + 12 * math.sin(nod * 2), y0 - 12 * math.cos(nod * 2), .5)], 'ear')
         pets.stamp(p, q, 6 + 26 * k, 58, C)
-    F = dict(coat=COAT, deep=DEEP, pale=FEATHER, dark=INK, vest=VEST); print({n: pets.stamp(p, f, x, 60, F) for n, f, x in (('sits', pets.fern_sit(), 196), ('up', pets.fern_sit(1), 228), ('wags', pets.fern_sit(1, 1), 260))})
+    F = dict(coat=COAT, glow=SOCK, deep=DEEP, pale=FEATHER, dark=INK, vest=VEST); print({n: pets.stamp(p, f, x, 60, F) for n, f, x in (('sits', pets.fern_sit(), 196), ('up', pets.fern_sit(1), 228), ('wags', pets.fern_sit(1, 1), 260))})
     return p
 if __name__ == '__main__':
     pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))

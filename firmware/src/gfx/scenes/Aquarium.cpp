@@ -25,7 +25,7 @@ namespace f = engines::fm;
 
 constexpr int kX = 372, kY = 210, kFloor = 384, kReefX = 566, kReefTop = 306, kBench = 432;
 constexpr uint32_t kSea = 0x10284c, kLit = 0xf4f8ff, kSoft = 0x8ca0d0, kReef = 0x243c62, kReefLit = 0x4a6894;
-constexpr Figure kCats[][4] = {{{11, 5, 22, 30}, {45, 5, 22, 30}, {79, 5, 22, 30}, {113, 5, 22, 30}}, {{10, 43, 23, 31}, {44, 43, 23, 31}, {78, 43, 23, 31}, {112, 43, 23, 31}}};   // count-ok: looking ahead or aside, the tail down or up
+constexpr Figure kCats[][4] = {{{12, 4, 22, 33}, {46, 4, 22, 33}, {80, 4, 22, 33}, {114, 4, 22, 33}}, {{11, 42, 24, 34}, {45, 42, 24, 34}, {79, 42, 24, 34}, {113, 42, 24, 34}}};   // count-ok: looking ahead or aside, the tail down or up
 constexpr Figure kFish = {140, 8, 16, 8};
 
 struct Hem { float ratio, shaken, lean, run; };   // the modulator's cycles for one of the hem's, how far it shakes that, its own feedback, and how far round the wave has run

@@ -33,7 +33,7 @@ constexpr int kHorizon = 222, kShallows = 300, kSand = 414;
 constexpr int kLeft = 80, kBar = 5, kRowW = kSampleBars * kBar;
 constexpr uint32_t kLazy = 100;         // ms: what moves less than two pixels in that long is drawn again only that often
 constexpr float kOctaves = 9.965784f;   // 20 Hz to 20 kHz, the page's width
-constexpr Figure kRuns[] = {{6, 2, 41, 19}, {53, 3, 40, 22}, {99, 3, 40, 21}, {144, 2, 41, 23}}, kSits = {193, 3, 25, 25}, kLooksUp[] = {{225, 3, 24, 25}, {256, 3, 25, 25}}, kLies[] = {{6, 35, 36, 17}, {46, 35, 36, 17}};
+constexpr Figure kRuns[] = {{6, 2, 43, 21}, {52, 4, 43, 23}, {98, 3, 43, 23}, {144, 2, 43, 25}}, kSits = {193, 1, 26, 29}, kLooksUp[] = {{225, 0, 25, 30}, {257, 0, 25, 30}}, kLies[] = {{6, 32, 37, 21}, {46, 32, 37, 21}};
 constexpr Figure kHolds[] = {{95, 33, 14, 34}, {123, 33, 11, 34}, {151, 33, 14, 34}}, kSunFig = {178, 34, 45, 45}, kKiteFig = {233, 34, 23, 33}, kFires[] = {{6, 74, 24, 30}, {34, 74, 24, 30}, {62, 74, 24, 30}, {90, 74, 24, 30}};
 constexpr Figure kLogs = {126, 97, 26, 7}, kTent = {160, 78, 41, 26}, kStake = {211, 81, 18, 43}, kBall = {234, 84, 8, 8}, kGate = {248, 82, 31, 22}, kPaw = {288, 87, 5, 5};
 constexpr int kHand[][2] = {{12, 17}, {8, 15}, {12, 24}};   // where each of kHolds has the string: from its left, over its foot

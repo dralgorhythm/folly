@@ -33,8 +33,8 @@ def paint():
     p.rect(0, Y1 + 4, W, H, ROOM1); p.rect(0, Y1 + 9, W, Y1 + 13, BENCH); p.rect(0, Y1 + 9, W, Y1 + 10, FRAME1); p.dither((p.yy >= Y1 + 13) & (p.yy < Y1 + 19), ROOM, 2); p.m(p.yy >= Y1 + 19, ROOM)
     p.clean(1); return p
 def cast():
-    names = ['ink', 'sheen', 'white', 'fur', 'rust', 'fish', 'fish1', 'eye']
-    p = Sheet([0x04050a, 0x1c2438, 0xc8d4e0, 0xb07440, 0x7c4c30, 0xf0a850, 0xc86838, 0x0c101c]); C = pets.colours(p, names); out = {}
+    names = ['ink', 'sheen', 'white', 'fur', 'rust', 'fish', 'fish1', 'eye', 'nose', 'cream', 'glow2', 'grey']
+    p = Sheet([0x04050a, 0x1c2438, 0xc8d4e0, 0xb07440, 0x7c4c30, 0xf0a850, 0xc86838, 0x0c101c, 0xa86c74, 0xd8c8b0, 0xd09858, 0x7888a0]); C = pets.colours(p, names); out = {}
     for i, who in enumerate(('milo', 'tiny')):
         for k in range(4): out[f'{who}{k}'] = pets.stamp(p, pets.cat_back(who, k >> 1, k & 1), 4 + 34 * k, 2 + 38 * i, C)
     # a small fish looking right

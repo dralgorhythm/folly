@@ -45,7 +45,7 @@ def paint():
     p.clean(1, keep=(SNOW0, SNOW1, SNOW2, WARM, WOOD0)); return p
 FUR, FUR1, FUR2, IRON, IRON1, EYE, PINK, CORD = range(4, 12)
 def cast():
-    p = Sheet([0xf8fcfc, 0xc4d8e4, 0x90a8c0, 0x1c1c26, 0x3c3c4c, 0x181420, 0xe8a0a8, 0xc8b49a, 0xa8c86a, 0xe2a462, 0xb87038, 0xf6e4c4])
+    p = Sheet([0xf8fcfc, 0xc4d8e4, 0xf2cb94, 0x1c1c26, 0x3c3c4c, 0x181420, 0xe8a0a8, 0xc8b49a, 0x9cc8c0, 0xe0a868, 0xb97a42, 0xfaf0de])
     # a paper lantern, 30 by 36
     x, y = 18, 20; b = p.ell(x, y, 14, 12.6); p.m(b, LANE); p.m(b & ~p.ell(x - 2.4, y - 1, 13, 12.4), SHADE); p.m(p.ell(x - 4, y - 1, 5.6, 7), LIT)
     for k in (-8, -4, 0, 4, 8): p.m(b & (p.yy == y + k), SHADE)
@@ -68,7 +68,7 @@ def cast():
     x, y = 58, 66; p.m(p.poly([(x + 6, y - 2), (x + 19, y + 5), (x + 20, y + 8), (x + 5, y + 6)]), 14); b = p.ell(x + 2, y, 11, 5.6); p.m(b, CORD); p.m(b & (p.yy > y + 2), 14); p.m(p.ell(x - 10, y - 4, 5.2, 4.4), CORD); p.m(p.poly([(x - 8, y + 1), (x - 18, y + 6), (x - 17, y + 8), (x - 4, y + 4)]), CORD)
     for dy in (0, 3): p.m(p.poly([(x - 9, y - 7 + dy), (x + 3, y - 14 + dy), (x + 4, y - 11 + dy), (x - 7, y - 5 + dy)]), CORD if dy else 14)
     p.rect(x - 13, y - 5, x - 11, y - 3, EYE); p.m(p.ell(x + 13, y - 3, 2.4, 2.2), CORD)
-    C = dict(ink=IRON, sheen=IRON1, white=FUR, eye=12, nose=PINK, pupil=EYE, fur=13, rust=14, cream=15, shut=EYE)
+    C = dict(ink=IRON, sheen=IRON1, white=FUR, grey=FUR1, eye=12, nose=PINK, pupil=EYE, fur=13, glow2=FUR2, rust=14, cream=15)
     print({n: pets.stamp(p, q, x, 90, C) for n, q, x in (('sits', pets.milo_sit(), 4), ('tail', pets.milo_sit(1), 36), ('bats', pets.milo_sit(1, 1), 68), ('tiny', pets.tiny_loaf(), 100))})
     return p
 if __name__ == '__main__':

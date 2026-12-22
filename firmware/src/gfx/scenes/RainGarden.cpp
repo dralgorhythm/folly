@@ -31,7 +31,7 @@ constexpr int kPoolX[] = {255, 705}, kPoolY = 336, kRx = 180, kSquash = 42;   //
 constexpr int kDeep = 54;                         // how far down the deepest bubble is
 constexpr int kTip = 255, kHigh = 80;             // where the leaf's tip hangs with no bend, and how much higher with all of it
 constexpr uint32_t kWater = 0x1a3640, kLit = 0xf4fbf2;
-constexpr Figure kDrop = {4, 2, 21, 32}, kBubble = {30, 14, 21, 21}, kCrown = {58, 4, 32, 32}, kFallen = {98, 6, 34, 30}, kPad = {4, 59, 36, 15}, kFrog = {45, 48, 27, 20}, kLeap = {79, 46, 28, 26}, kCalls = {111, 48, 27, 21}, kBlinks = {143, 48, 27, 20}, kLeaf = {180, 2, 64, 39}, kMilo[] = {{181, 63, 19, 25}, {213, 63, 19, 25}};
+constexpr Figure kDrop = {4, 2, 21, 32}, kBubble = {30, 14, 21, 21}, kCrown = {58, 4, 32, 32}, kFallen = {98, 6, 34, 30}, kPad = {4, 59, 36, 15}, kFrog = {45, 48, 27, 20}, kLeap = {79, 46, 28, 26}, kCalls = {111, 48, 27, 21}, kBlinks = {143, 48, 27, 20}, kLeaf = {180, 2, 64, 39}, kMilo[] = {{181, 61, 22, 29}, {213, 61, 22, 29}};
 constexpr int kMostRings = 14;
 constexpr float kWide = 45.0f, kTight = 15.0f, kClosest = 9.0f;   // px between rings: at the bottom of TUNE, at its top, and with a BEND over that
 constexpr int kSweepLo = 700, kSweepHi = 2600;    // ms a ring takes to cross the water: DECAY's own time between these

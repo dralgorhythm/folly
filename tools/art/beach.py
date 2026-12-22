@@ -40,14 +40,14 @@ def paint():
             x = int(G.integers(x0, x1)); h = int(G.integers(8, 21)); lean = G.random() * .5 - .1; b = 152 + int(G.integers(0, 6))
             for q in range(h): xx = int(x + lean * q * q / 12); p.rect(xx, b - q, xx + 1, b - q + 1, NEAR if i % 3 else FAR)
     p.clean(1, keep=(FOAM, SKY4)); return p
-NAMES = ['coat', 'deep', 'pale', 'dark', 'vest', 'red', 'sun', 'lamp', 'white', 'wood', 'blue', 'skin']
+NAMES = ['coat', 'deep', 'pale', 'dark', 'vest', 'red', 'sun', 'lamp', 'white', 'wood', 'glow', 'skin']
 def person(arms=0, look=0):   # looking right; arms 0 the string held low, 1 pulled in, 2 let up high
-    s = pets.Pose(26, 36); s.limb([(10, 21, 2.3), (9.4, 27, 1.9), (9, 33, 1.5)], 'blue'); s.limb([(13, 21, 2.3), (14, 27, 1.9), (14.6, 33, 1.5)], 'blue'); s.dot(8, 33, 4, 2, 'wood'); s.dot(14, 33, 4, 2, 'wood')
+    s = pets.Pose(26, 36); s.limb([(10, 21, 2.3), (9.4, 27, 1.9), (9, 33, 1.5)], 'wood'); s.limb([(13, 21, 2.3), (14, 27, 1.9), (14.6, 33, 1.5)], 'wood'); s.dot(8, 33, 4, 2, 'dark'); s.dot(14, 33, 4, 2, 'dark')
     s.limb([(11.4, 12.6, 3.2), (11.4, 20, 3.4)], 'lane'); s.limb([(9.4, 12.6, 1.8), (9, 19, 2)], 'shade')
     hand = ((20, 15), (15.6, 17), (20, 7.6))[arms]; elbow = ((15.6, 17), (12, 18), (16, 12))[arms]; s.limb([(12.6, 12.6, 1.8), (*elbow, 1.6), (*hand, 1.3)], 'lit'); s.ell(*hand, 1.4, 1.3, 'skin')
     s.ell(12.4 - look * .6, 7, 3.4, 3.6, 'skin'); s.ell(11.6 - look, 4.8 + look * .6, 3.9, 2.9, 'red'); s.dot(9, 5, 6 - look, 1, 'white'); s.ell(10.6 - look * 1.4, 1.8 + look * .4, 1.3, 1.2, 'white'); s.dot(14, 7 - look, 1, 1, 'dark'); return s
 def cast():
-    pal = {**pets.FERN, 'red': 0xd8583c, 'sun': 0xf8a850, 'lamp': 0xfff0c0, 'white': 0xf0e4dc, 'wood': 0x54382c, 'blue': 0x3c5478, 'skin': 0xdca47c}
+    pal = {**pets.FERN, 'red': 0xd8583c, 'sun': 0xf8a850, 'lamp': 0xfff0c0, 'white': 0xf0e4dc, 'wood': 0x54382c, 'skin': 0xdca47c}
     p = Sheet([pal[n] for n in NAMES]); C = pets.colours(p, NAMES, {'tongue': 9, 'lane': LANE, 'lit': LIT, 'shade': SHADE}); out = {}
     x = 6
     for k in range(4): out[f'kRuns{k}'] = pets.stamp(p, pets.fern_run(k), x, 0, C); x += 46
