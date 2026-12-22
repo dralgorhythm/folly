@@ -81,7 +81,7 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Tom, 0, 11, SRC_WORLD, 0, 0, COMB_WORLD, 32, 60, 16, 1, 0, 0, 0, 100, 0, "", 90, 0, 0},   // Drum/TOM on Aftershock
     {Role::Perc, 0, 8, SRC_WORLD, 0, 1, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "", 90, 0, 0},   // Modal/WOOD on Aftershock
     {Role::Hat, 0, -25, SRC_WORLD, 1, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "", 90, 0, 0},   // Metal/CLOSED HAT on Fireflies
-    {Role::Perc, 0, 60, SRC_WORLD, 1, 1, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "", 90, 0, 0},   // Metal/BELL on Fireflies
+    {Role::Perc, 0, 0, SRC_WORLD, 1, 1, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "", 90, 0, 0},   // Metal/BELL on Fireflies
     {Role::Pad, 0, 60, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 2, 0, 0, 0, 100, 8, "x...............................", 90, 0, 0},   // Prism/PWM PAD
     {Role::Chord, 0, 5, SRC_STEPS, 0, 0, COMB_WORLD, 32, 72, 16, 2, 0, 0, 0, 100, 0, "", 90, 0, 30},   // FM/BELL plays SLOW ARP
     {Role::Kick, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 14, 60, 16, 0, 0, 0, 0, 100, 0, "X..x......x.x.", 90, 0, 0},   // Drum/KICK

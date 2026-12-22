@@ -147,7 +147,7 @@
                  {"world": "A", "channel": "FIRST", "level": 11},
                  {"world": "A", "channel": "SECOND", "level": 8},
                  {"world": "B", "channel": "FLY 1", "level": -25},
-                 {"world": "B", "channel": "FLY 2", "level": 60},
+                 {"world": "B", "channel": "FLY 2", "level": 0},
                  {"hits": "x...............................", "len": 32, "root": 60, "gate": 127, "chord": "MIN7", "level": 60},
                  {"phrase": "SLOW ARP", "root": 72, "level": 5}]}},
     {"id": 12, "key": "S12", "suit": "starter", "name": "Hall of Echoes",
