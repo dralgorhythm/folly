@@ -567,16 +567,11 @@ void cardBlock() {
     cardInst->beginBlock();
     cardInst->render(outL, outR, kBlock);
 }
-// stress.knobs: the stress scene as a song that glides as many knobs as it can hold (app/SongKnobs.h) the whole way: every block moves COLOURs, and a
-// step line engines' own knobs with them.
+// stress.knobs: the stress scene as a song that glides as many knobs as it can hold (app/SongKnobs.h) the whole way: every lane's filter,
+// and engines' own knobs with them. The moves are spread over the step's blocks, so a step line costs what the scene does with those settings.
 app::Transport knobsTp;
 audio::Instrument* knobsInst = nullptr;
 app::Project knobsPj __attribute__((section(".sdram")));
-#ifndef KW
-#define KW 0
-#endif
-int knobsWhat = KW % 10;
-constexpr bool kStill = KW >= 10;
 void knobsPrepare() {
     stressScene();
     app::makeStressProject(knobsPj);
@@ -590,17 +585,13 @@ void knobsPrepare() {
     const auto glides = [&](const app::SongKnob& k) {
         const app::KnobRange r = app::knobRange(k, engines::paramsOf);
         if (!r.known || r.jumps || n == cap::kSongKnobs || !app::knobSpot(knobsPj, k, 0).at) return;
-        if (kStill) { const app::KnobSpot p = app::knobSpot(knobsPj, k, 0); app::putAt(p.at, p.wide, r.lo + (r.hi - r.lo) * 3 / 8); ++n; return; }
         app::moveSet(knobsPj.moves, app::moveOf(0, 0, k, r.lo));
         app::moveSet(knobsPj.moves, app::moveOf(0, (uint32_t)end, k, r.hi));
         ++n;
     };
     using app::MoveKind;
-    if (knobsWhat == 0) for (int c : {engines::colour::FILTER, engines::colour::PAN}) for (int l = 0; l < cap::kLanes; ++l) glides({core::unit::Colour, MoveKind::Colour, (uint8_t)c, (uint8_t)l});
-    if (knobsWhat == 1) for (int i = 0; i < 12; ++i) for (int l = 0; l < cap::kLanes; ++l) glides({knobsPj.sounds[l].engine, MoveKind::Sound, (uint8_t)i, (uint8_t)l});
-    if (knobsWhat == 2) for (int r = 0; r < app::kFxLockRows; ++r) glides({app::kFxLocks.id[r].unit, MoveKind::Fx, app::kFxLocks.id[r].index, 0});
-    if (knobsWhat == 3) { for (int l = 0; l < cap::kLanes; ++l) glides({core::unit::Colour, MoveKind::Colour, engines::colour::FILTER, (uint8_t)l}); for (int i = 0; i < 12; ++i) for (int l = 0; l < cap::kLanes; ++l) glides({knobsPj.sounds[l].engine, MoveKind::Sound, (uint8_t)i, (uint8_t)l}); }
-    printf("what %d: %d knobs\n", knobsWhat, n);
+    for (int l = 0; l < cap::kLanes; ++l) glides({core::unit::Colour, MoveKind::Colour, engines::colour::FILTER, (uint8_t)l});
+    for (int i = 0; i < 4; ++i) for (int l = 0; l < cap::kLanes; ++l) glides({knobsPj.sounds[l].engine, MoveKind::Sound, (uint8_t)i, (uint8_t)l});   // count-ok: an engine's first knobs
     knobsInst = new audio::Instrument;
     knobsInst->init(44100.0, knobsPj, knobsTp, stressLib);
     knobsTp.startRow = 0;

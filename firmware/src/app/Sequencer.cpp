@@ -853,11 +853,13 @@ bool Sequencer::tookIt(const core::Landing& l) const {
     const int s = landSubject(pj_, l);
     return s >= 0 && (took_ >> s & 1);
 }
-// Between the step lines, the knobs the song moves (app/SongKnobs.h). The block the next line falls in is the line's.
+// Between the step lines, the knobs the song moves (app/SongKnobs.h). The block the next line falls in is the line's, and so
+// is the one before it: what is set in a block is worked out at the start of the next.
 DBOY_COLD void Sequencer::knobsGlide(int frames) {
-    const double in = (double)clock_ - ticks_.sampleOfStep((uint32_t)tp_.gstep), left = stepSamples() - in;
-    if (left <= (double)frames) return;
-    performers_.knobs().glide((float)(in / (in + left)), left <= (double)(frames * (SongKnobs::kRound + 1)), performers_);
+    const uint32_t step = (uint32_t)tp_.gstep;
+    const double in = (double)clock_ - ticks_.sampleOfStep(step), left = ticks_.sampleOfStep(step + 1) - (double)clock_;
+    if (left <= (double)(frames * 2)) return;
+    performers_.knobs().glide((float)(in / (in + left)), left <= (double)(frames * (SongKnobs::kRound + 2)), performers_);
 }
 DBOY_COLD void Sequencer::rowStep(core::Tick t, uint32_t place) {
     if (rowAside_ || row_.slot >= pj_.rowLen) return;

@@ -15,6 +15,7 @@
 #include "app/Sequencer.h"
 #include "app/Ui.h"
 #include "engines/ColourParams.h"
+#include "engines/Registry.h"
 
 using namespace app;
 using namespace laneed;
@@ -296,8 +297,12 @@ static void testKnobs() {
 
     play(r);
     int worst = 0;
-    for (int s = 0; s < 47; ++s) { to(r, s); const int d = abs(level(r) - hand[(size_t)s]); worst = d > worst ? d : worst; }   // (the glide goes on towards the next step's)
-    ok(worst <= 8, "played back, the knob goes where the hand took it: " + std::to_string(worst));
+    for (int s = 0; s < 47; ++s) {   // (its turn comes within a few blocks of the line; from there it is on its way to the next)
+        to(r, s); r.run(SongKnobs::kRound);
+        const int a = hand[(size_t)s], b = hand[(size_t)s + 1], v = level(r), lo = a < b ? a : b, hi = a < b ? b : a, d = v < lo ? lo - v : v > hi ? v - hi : 0;
+        worst = d > worst ? d : worst;
+    }
+    ok(worst <= 2, "played back, the knob goes where the hand took it: " + std::to_string(worst));
     copyClean(*r.pj, r.tp, r.sv, *copy);
     ok(same(*copy, *was), "a save while the song moves a knob has the project's own");
     to(r, 60); r.run(2);
@@ -379,6 +384,31 @@ static void testKnobs() {
         ok(same(*q.pj, *before) && q.pj->rowLen == 3 && q.pj->moves.n == 3, "STOP: the song is made, the knobs are home: " + std::to_string(q.pj->moves.n) + " " + q.toast());
         play(q); to(q, 30); ok(level(q) == first, "slot 1's knob"); to(q, 46); ok(level(q) == second && q.pj->grounds[1].rest != before->grounds[1].rest, "slot 2's knobs"); to(q, 60); ok(level(q) == second, "and it stays");
         stop(q); ok(same(*q.pj, *before), "home");
+    }
+
+    // as many knobs as a song can hold, all moving: a few in each block, and each where it should be when the next step reads it
+    {
+        Rig q; setUp(q);
+        q.pj->grounds[1].bars = 1;
+        const auto knobOn = [](int i) { return i < 10 ? SongKnob{core::unit::Colour, MoveKind::Colour, engines::colour::FILTER, (uint8_t)i} : SongKnob{core::unit::Drum, MoveKind::Sound, (uint8_t)(i - 9), 0}; };
+        const auto at = [&](int i) { const KnobSpot p = knobSpot(*q.pj, knobOn(i), 0); return valueAt(p.at, p.wide); };
+        for (int l = 0; l < cap::kLanes; ++l) if (l >= 8) q.pj->sounds[l].engine = core::unit::Drum;
+        for (int i = 0; i < cap::kSongKnobs; ++i) { const KnobRange k = knobRange(knobOn(i), engines::paramsOf); moveSet(q.pj->moves, moveOf(0, 0, knobOn(i), k.lo)); moveSet(q.pj->moves, moveOf(0, 31, knobOn(i), k.hi)); }
+        play(q);
+        int most = 0, off = 0;
+        while (q.tp.playing && q.tp.gstep < 30) {
+            int was_[cap::kSongKnobs], moved = 0;
+            for (int i = 0; i < cap::kSongKnobs; ++i) was_[i] = at(i);
+            const int step = q.tp.gstep;
+            q.run(1);
+            for (int i = 0; i < cap::kSongKnobs; ++i) moved += at(i) != was_[i];
+            if (step > 1 && moved > most) most = moved;
+            if (step > 1 && q.tp.gstep != step)
+                for (int i = 10; i < cap::kSongKnobs; ++i) off += abs(at(i) - knobNow(q.pj->moves, 0, knobOn(i), (uint32_t)q.tp.gstep, knobRange(knobOn(i), engines::paramsOf).jumps).from) > 1;
+        }
+        ok(most > 0 && most <= SongKnobs::kInBlock, "a block moves a few: " + std::to_string(most));
+        ok(off == 0, "a step reads its engine's knobs where the song has them: " + std::to_string(off) + " late");
+        stop(q);
     }
 
     // a card on the same knob: its offset rides on the song's, and both are gone at the end
