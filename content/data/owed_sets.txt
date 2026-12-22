@@ -1,11 +1,9 @@
 # Features no preset, kit or Starter shows yet (docs/PRESET_STRATEGY.md). Checked by tools/feature_sets.py. It only shrinks.
 card M22
-card M24
 card M26
 card M27
 card M28
 card M29
-card M30
 effect AMP SIM BASS
 effect AMP SIM CLEAN
 effect CHORUS

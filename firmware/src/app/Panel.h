@@ -104,6 +104,9 @@ class Panel {
     // LENGTH's top), ROTATE inside it. False: the table is full of phrases lanes play (nothing changes). Holds the audio: the sequencer reads both.
     bool takePhrase(int ln, const Phrase& ph);
     // The phrases PHRASE scrolls through: the card store's bank (the board's: factory and card), else the factory's alone, unpacked the first time
+    // the lane is about to play `to`: another role, and its ROOT goes where that role plays; another octave of TUNE, and ROOT makes up for it
+    bool rootMoves(int ln, const Sound& to) const;
+    void rootFollows(int ln, const Sound& to, bool empty);   // `empty`: only in the Grounds where it has no notes
     const PhraseBank& phrases() const;
     void emptyLane(int ln);            // no rhythm, fresh steps, no locks on the Ground on show; its sound (SYNC too: it is the sound's, on every Ground) stays (the caller holds the audio)
     bool lockOpen() const { return ps.lockedHere(tp_.pat); }

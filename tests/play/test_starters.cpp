@@ -16,6 +16,7 @@
 #include "app/Params.h"
 #include "app/Sequencer.h"
 #include "app/FactoryPhrases.h"
+#include "app/PhraseBank.h"
 #include "app/Starters.h"
 #include "app/Transport.h"
 #include "engines/ColourParams.h"
@@ -73,6 +74,24 @@ float repeats(const Sink& s, int bpm, int bars) {
         most = std::max(most, (float)both.size() / (float)(pass[p - 1].size() + pass[p].size() - both.size()));
     }
     return most;
+}
+
+// What the panel does before NewDrums lands (Ui::keepNewDrums): the project holds a phrase for each drum lane it deals to, lane 1 selected.
+void keepDrums(app::Project& pj) {
+    static app::Phrase store[cap::kPhraseBank];
+    static app::PhraseBank bank;
+    if (!bank.count()) { bank.init(store, cap::kPhraseBank); app::addFactoryPhrases(bank); }
+    uint16_t kept[cap::kLanes];
+    int n = 0;
+    for (int l = 0; l < cap::kLanes; ++l) {
+        if (!app::CardTable::drumLane(pj, pj.grounds[0], 0, l)) continue;
+        for (int i = 0; i < bank.count(); ++i) {
+            const app::Phrase& p = bank.at(i);
+            if (!app::CardTable::drumsMayPlay(pj, l, p) || pj.grounds[0].lanes[l].phrase == p.id) continue;
+            if (app::keepPhrase(pj, p, kept, n) >= 0) kept[n++] = p.id;
+            break;
+        }
+    }
 }
 
 }  // namespace
@@ -194,6 +213,7 @@ int main() {
             if (!c) continue;
             dealt |= 1ull << id;
             pj = before;
+            for (int i = 0; i < c->nFx; ++i) if (c->fx(i).what == CardDo::NewDrums) keepDrums(pj);
             const Sink with = play(pj, s.bpm, id);
             bool moved = with.pitches != sink.pitches || with.frames != sink.frames || memcmp(&pj.fx, &before.fx, sizeof pj.fx) != 0;
             for (int l = 0; l < s.nLanes; ++l) moved |= memcmp(pj.sounds[l].colour, before.sounds[l].colour, sizeof pj.sounds[l].colour) != 0;
