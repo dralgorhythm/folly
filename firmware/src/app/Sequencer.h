@@ -85,6 +85,8 @@ class Sequencer {
     void reseed(uint32_t seed = kSeed) { seed_ = seed; }
     uint32_t runSeed() const { return runSeed_; }   // this run's (audio/EngineLanes: DRIFT draws from it too)
     int pending() const { return q_.count(); }
+    // A step line falls in the block of `frames` that comes next: the dearest one there is, so what can wait does (audio interrupt).
+    bool lineAhead(int frames) const { return running_ && tp_.gstep >= 0 && ticks_.sampleOfStep((uint32_t)(tp_.gstep + 1)) < (double)clock_ + frames; }
     // The last block's step line changed the sounds (a kit, a knob of the song's): its notes are for what is bound after it.
     bool soundsLanded() const { return soundsLanded_; }
     int landingsWaiting() const { return tp_.due.waiting(); }   // taken from Transport::landings, not landed yet

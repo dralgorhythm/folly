@@ -1,0 +1,1 @@
+| 2026-12-22 | A parked pedal, a song's knobs, chords and 24 voices together (O25) | New Kernels row `stress.pedal` and its bound. `resolver.idle` 2278 to 2321, `resolver.note` 3126 to 3172. No golden moved | The four landed the same night and were each measured alone; together the worst block was 134% of its time, and is 109% | Row O25, 2026-12-22 |

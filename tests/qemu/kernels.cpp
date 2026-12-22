@@ -12,6 +12,7 @@
 
 #include "../app/HostServices.h"
 #include "app/KitSwap.h"
+#include "app/Learned.h"
 #include "app/Model.h"
 #include "app/Sequencer.h"
 #include "app/SongKnobs.h"
@@ -665,6 +666,38 @@ void knobsBlock() {
     knobsInst->beginBlock();
     knobsInst->render(outL, outR, kBlock);
 }
+// stress.pedal: the same song, round its end and in again, while a MORPH pedal (app/Learned.h) sweeps as many knobs as a TEMP hold can turn, on
+// all six engine lanes, a pass of the main loop every 11 blocks. No load source here: with one the governor's answer to a small change is a jump.
+HostServices pedalEngine;
+app::MorphHold pedal;
+int pedalAt = 0, pedalBlocks = 0;
+void pedalPrepare() {
+    app::TempLog& log = knobsTp.temp;
+    int n = 0;
+    for (int i = 4; i < cap::kSoundParams; ++i)   // count-ok: past the knobs the song has
+        for (int l = 0; l < cap::kLanes && n < cap::kTempEdits; ++l) {
+            app::KnobSpot s;
+            if (!app::knobSpot(knobsPj, 0, app::KnobRef{app::KnobRef::Value, (uint8_t)l, (uint8_t)i, knobsPj.sounds[l].engine}, s)) continue;
+            app::TempEdit e{(uint32_t)((uint8_t*)s.at - (uint8_t*)&knobsPj), 0, (uint8_t)s.wide, 0};
+            e.home = (int16_t)app::tempGet(knobsPj, e);
+            const int far = (s.hi - s.lo) / 4;
+            e.put = (int16_t)(e.home > (s.lo + s.hi) / 2 ? s.lo + far : s.hi - far);
+            app::tempPut(knobsPj, e, e.put);
+            log.e[n++] = e;
+        }
+    log.n = (uint8_t)n;
+    log.held = 1;
+    pedal.take(knobsPj, 0, log);
+    log.pedal = 1;
+}
+void pedalBlock() {
+    if (++pedalBlocks % 11 == 0) {   // count-ok: about 8 ms
+        pedalAt = (pedalAt + 3) % (2 * app::kCcTop);
+        pedal.sweep(knobsPj, 0, knobsTp.temp, pedalEngine, pedalAt < app::kCcTop ? pedalAt : 2 * app::kCcTop - pedalAt);
+    }
+    knobsBlock();
+}
+constexpr int kPedalRuns = 2400;   // a bar at 140 BPM: the song is one long, so it goes round once
 // hold.longest: the longest the panel keeps the audio interrupt out (app::AudioHold is PRIMASK on the board), in a song as big as they get (every
 // Ground in use, its lock pool full): a kit that changes every lane's engine lands, the panel clears the locks it left, and UNDO takes it all back.
 struct HoldClock : HostServices {
@@ -925,6 +958,7 @@ const Kernel kKernels[] = {
     {"stress.card", cardPrepare, cardBlock, kCardRuns, true, kCardFrom},
     {"stress.replay", replayPrepare, cardBlock, kCardRuns, true, kCardFrom},
     {"stress.knobs", knobsPrepare, knobsBlock, kStressRuns, true, 450},
+    {"stress.pedal", pedalPrepare, pedalBlock, kPedalRuns, true, 0},
     {"hold.longest", holdPrepare, holdRun, 1, true, 0, &holdLongest},
     {"stress.retune", retunePrepare, retuneBlock, kStressRuns, true, kWarm, &retuneTook},
     {"engine.compile", [] {}, [] { compileRun(false); }, 1, true, 0, &compileWorst},

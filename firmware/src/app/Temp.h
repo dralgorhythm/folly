@@ -59,6 +59,7 @@ struct TempEdit {
 struct TempLog {
     volatile uint8_t held = 0;         // TEMP is down (UI)
     volatile uint8_t pedal = 0;        // and it is a pedal that holds it, not the key (UI)
+    volatile uint8_t spread = 0;       // the pedal has moved knobs that lanes may not have followed yet (set with the values, the audio held; the interrupt clears it when all have)
     volatile uint8_t posted = 0;       // releases posted (UI); a landing's `v`
     volatile uint8_t landed = 0;       // releases landed or skipped (interrupt)
     volatile uint16_t cancelled = 0xffff;   // the release the UI took back by pressing again before it landed: skipped when it comes
@@ -208,7 +209,7 @@ class TempOverlay : public Overlay {
 
    protected:
     TempEdit* find(uint32_t off) const {
-        for (int i = 0; i < log_.n; ++i) if (log_.e[i].off == off && tempMine(pj_, log_, log_.e[i])) return &log_.e[i];
+        for (TempEdit *e = log_.e, *end = e + log_.n; e < end; ++e) if (e->off == off && tempMine(pj_, log_, *e)) return e;   // (sixteen song knobs look here in one block)
         return nullptr;
     }
     int ground() const { const int g = pat_; return g < kGrounds ? g : 0; }
@@ -350,6 +351,7 @@ class Temp {
     DBOY_COLD void pedalRests(Project& pj, int gi, Fn&& gone) {
         theirs(pj, gi, gone);
         const AudioHold hold(engine_);
+        log_.spread = 1;
         tempHome(pj, log_);
         for (int i = 0; i < log_.n; ++i) log_.e[i].off = kTempVoid;
         log_.pedal = 0;

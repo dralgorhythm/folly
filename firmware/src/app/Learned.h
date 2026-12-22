@@ -135,6 +135,7 @@ class MorphHold {
             for (int k = 0; k < log.n; ++k) if (log.e[k].off == t.off) e = &log.e[k];
             const int home = e ? e->home : tempGet(pj, t);
             const int away = e_[i].value < s.lo ? s.lo : e_[i].value > s.hi ? s.hi : e_[i].value;
+            log.spread = 1;
             tempPut(pj, t, home + (away - home) * cc / kCcTop);
             if (e) e->put = (int16_t)tempGet(pj, t);
         }

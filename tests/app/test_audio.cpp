@@ -287,6 +287,21 @@ static void testResolver() {
     const int wv = (int)(offsetof(Sound, voices) / 4);
     ok(res.dirty(2) == (1ull << w) && res.dirty(5) == (1ull << wv) && res.dirty(0) == 0, "dirty bits: the one word each that moved");
     ok(res.recompose() == 0 && res.dirty(2) == 0, "and the next block, none");
+    {   // a pedal's turn: a lane a block follows it, none when the block has no room, each in its turn; what is not an engine's knob never waits
+        const auto turn = [&](int by) { for (int s : {1, 4, 8}) pj->sounds[s].params[2] = (int16_t)(pj->sounds[s].params[2] + by); };
+        turn(5);
+        ok(res.recompose(0) == 0, "no room: every lane waits");
+        ok(res.recompose(1) == 1u << 1 && res.recompose(1) == 1u << 4, "then one a block");
+        turn(5);
+        ok(res.recompose(1) == 1u << 8 && res.recompose(1) == 1u << 1, "a pedal that moves on starves no lane");
+        pj->sounds[4].voices = 2;
+        const uint32_t g = res.generation(6);
+        pj->sounds[6].colour[engines::colour::FILTER] = 300;
+        ok(res.recompose(0) == ((1u << 4) | (1u << 6)) && res.generation(6) == g, "VOICES and COLOUR follow at once, and COLOUR is no part of a patch");
+        ok(res.dirtyColour(6) >> engines::colour::FILTER & 1, "the COLOUR knob that moved is named");
+        res.recompose();
+        ok(memcmp(&res.eff(8), &pj->sounds[8], 4 * audio::Resolver::kWatched) == 0, "and all are there in the end");
+    }
     // a note's locks: laid on eff
     const Lock locks[3] = {{lockKey(PG_FLT1, 1), 0, 90}, {lockKey(PG_GLOB, 0), 0, 1}, {lockKey(PG_AMP, 3), 0, 40}};
     Sound locked;
@@ -454,10 +469,77 @@ struct InstRig {
     }
 };
 
+// COLOUR turned under a held note: only COLOUR is worked out again, and it sounds as if the lane's patch had been made anew too.
+static void testColourTurned(SampleLib* lib) {
+    const auto play = [&](bool patchToo) {
+        InstRig r(lib);
+        Sound& s = r.pj->sounds[0];
+        makeSound(s, core::unit::Prism, engines::paramsOf);
+        s.params[engines::prism::SUSTAIN] = 1000;
+        r.run(4);
+        NoteStart ns{};
+        ns.pitch = 48;
+        ns.vel01 = 0.8f;
+        r.inst->noteOn(ns, 0);
+        r.run(20);
+        uint32_t seed = 1;
+        for (int k = 0; k < 60; ++k) {
+            seed = seed * 1664525u + 1013904223u;
+            const int at = (int)((seed >> 8) % engines::colour::kParams);
+            const core::ParamDef& d = engines::colour::kParamDefs[at];
+            s.colour[at] = (int16_t)(d.lo + (int)((seed >> 14) % (uint32_t)(d.hi - d.lo + 1)));
+            if (patchToo) s.preset = (int16_t)(s.preset + 1);   // (nothing hears it, but it is not COLOUR's)
+            r.run(5);
+        }
+        return r.L;
+    };
+    const std::vector<float> a = play(false), b = play(true);
+    float peak = 0.0f;
+    for (float v : a) peak = std::fmax(peak, std::fabs(v));
+    ok(a == b && peak > 0.01f, "COLOUR turned under a note sounds the same with its patch left alone");
+}
+
+// A parked pedal holds nobody up: knobs that jump on many lanes as their notes start (a song's) sound as they do without one. Its own move is
+// followed a lane a block, back to its rest too, and then it holds nobody up again.
+static void testPedalParked(SampleLib* lib) {
+    constexpr int kTurned = 4;
+    const auto turn = [](InstRig& r, int v) { for (int i = 0; i < kTurned; ++i) r.pj->sounds[i].params[engines::prism::TIMBRE] = (int16_t)v; };
+    const auto rig = [&](InstRig& r, bool parked) {
+        for (int i = 0; i < kTurned; ++i) { makeSound(r.pj->sounds[i], core::unit::Prism, engines::paramsOf); r.pj->sounds[i].params[engines::prism::SUSTAIN] = 1000; }
+        r.tp.temp.held = r.tp.temp.pedal = parked;
+        r.run(4);
+    };
+    const auto play = [&](bool parked) {
+        InstRig r(lib);
+        rig(r, parked);
+        for (int v : {900, 100, 600}) {
+            turn(r, v);
+            NoteStart ns{};
+            ns.pitch = 48;
+            ns.vel01 = 0.8f;
+            for (int i = 0; i < kTurned; ++i) r.inst->noteOn(ns, i);
+            r.run(40);
+        }
+        return r.L;
+    };
+    const std::vector<float> a = play(false), b = play(true);
+    float peak = 0.0f;
+    for (float v : a) peak = std::fmax(peak, std::fabs(v));
+    ok(a == b && peak > 0.01f, "knobs that jump on four lanes sound the same over a parked pedal");
+    InstRig r(lib);
+    rig(r, true);
+    turn(r, 900);
+    r.tp.temp.spread = 1;
+    r.tp.temp.held = r.tp.temp.pedal = 0;   // (its rest is a move like any other)
+    int blocks = 0;
+    while (r.tp.temp.spread && blocks < 100) { r.run(1); ++blocks; }
+    ok(blocks == kTurned, "a pedal's move is followed a lane a block: " + std::to_string(blocks));
+}
+
 // The song's kit and its knobs hold from the downbeat: the slot's first beat sounds as its others do, with another engine, with the same engine's
 // knobs turned, and with a knob the song moves there.
 static void testSlotDownbeat(SampleLib* lib) {
-    for (const char* what : {"another engine", "the same engine", "a song's knob"}) {
+    for (const bool pedal : {false, true}) for (const char* what : {"another engine", "the same engine", "a song's knob"}) {   // (a pedal on the move all along, too)
         const bool knob = what[0] == 'a' && what[1] == ' ';
         InstRig r(lib);
         Project& pj = *r.pj;
@@ -494,14 +576,15 @@ static void testSlotDownbeat(SampleLib* lib) {
         r.tp.playing = 1;
         r.tp.playGen = 1;
         const double beat = 60.0 / pj.bpm * 44100.0;
-        r.run((int)(8 * beat / 32) - 4);
+        r.tp.temp.held = r.tp.temp.pedal = pedal;
+        for (int b = (int)(8 * beat / 32) - 4; b > 0; --b) { r.tp.temp.spread = pedal; r.run(1); }
         const auto level = [&](int b) {   // of beat b's first 100 ms
             double e = 0;
             for (size_t i = (size_t)(b * beat), end = i + 4410; i < end; ++i) e += r.L[i] * r.L[i];
             return std::sqrt(e / 4410);
         };
         ok(level(5) > 1e-3 && std::fabs(level(4) / level(5) - 1) < 0.01 && std::fabs(level(3) / level(5) - 1) > 0.04,
-           std::string("the slot's downbeat plays ") + what + ": " + std::to_string(level(3)) + " | " + std::to_string(level(4)) + ", then " + std::to_string(level(5)));
+           std::string("the slot's downbeat plays ") + what + (pedal ? " under a pedal" : "") + ": " + std::to_string(level(3)) + " | " + std::to_string(level(4)) + ", then " + std::to_string(level(5)));
     }
 }
 
@@ -3206,6 +3289,8 @@ int main() {
     testInstrument(&lib);
     testBlockClock(&lib);
     testFxOff(&lib);
+    testColourTurned(&lib);
+    testPedalParked(&lib);
     testSlotDownbeat(&lib);
     testLaneMeters(&lib);
     testReviewFindings(&lib);
