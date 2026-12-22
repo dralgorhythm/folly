@@ -121,6 +121,8 @@ Home is where you play. Each row is a lane, with its hits from left to right.
 ### Grounds
 A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all ten lanes, their worlds and their chords. On HOME, press {{key:FACE BACK}} or {{key:FACE ON}} to move between them. While the music plays, the next one waits its turn. From any page, hold {{key:DECK}} and tap lane key 1 to 10 to go straight to that Ground. Do it while the music plays: when it is stopped, the same keys write a song, as {{ref:song}} tells.
 
+Some Starters bring their next parts with them: Ground 2 lifts the song and Ground 3 breaks it down, on the same sounds and in the same key. Go to the break, hold {{key:FILL}} for its last bar, and go back to the lift.
+
 To build the next part from this one, hold {{key:SHIFT}} and press {{key:FACE ON}} on HOME: a copy goes into the next empty Ground, and Folly goes there with you. {{key:SHIFT}} with {{key:COPY}} copies a whole Ground too, and with {{key:PASTE}} puts it down anywhere, in another song as well. Hold {{key:CLEAR}} for a second to empty one; the sounds stay.
 
 ## step | Steps
@@ -280,7 +282,7 @@ The field shows every sound at its place, dark ones on the left and long ones at
 ### Kits and alternates
 Turn the first knob to the left, past `ALL`.
 
-- `KITS` changes all ten sounds at once, on the bar, and brings the effects that go with them. Your rhythms stay. After the kits built into Folly come the ones on the card, which play samples too.
+- `KITS` changes all ten sounds at once, on the bar, and brings the effects that go with them. Your rhythms stay. They stand in groups, `CLUB`, `BEATS`, `POP`, `TAPE` and `HANDS`, and the second knob, `GROUP`, goes from one group to the next. The kits you keep are last, in `YOURS`.
 - `ALTERNATES` offers other sounds for the same job, picked to suit the kit.
 
 With {{key:SHIFT}}, {{key:OK}} swaps at the next step instead of on the bar.

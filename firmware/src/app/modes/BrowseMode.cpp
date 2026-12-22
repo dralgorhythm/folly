@@ -83,19 +83,61 @@ int BrowseMode::sampleRow(int i) const {
 // ---- KITS: the factory's (flash), then the card's (the bank read at start-up)
 int BrowseMode::factoryKits() const { return kFactoryKitCount; }
 const KitBank* BrowseMode::bank() const { return p_.card().kits(); }
+int BrowseMode::allKits() const { return factoryKits() + (bank() ? bank()->count() : 0); }
+int BrowseMode::groupOf(int k) const {
+    if (k < factoryKits()) return kFactoryKits[k].group;
+    const Kit& c = bank()->at(k - factoryKits());
+    return c.group < kKitGroupCount ? c.group : 0;
+}
+int BrowseMode::kitsIn(int group) const {
+    int n = 0;
+    for (int k = 0, all = allKits(); k < all; ++k) n += groupOf(k) == group;
+    return n;
+}
+// The groups in the order they stand: those with a name of ours, then YOURS (0), which the KEEP row ends.
+static int groupAt(int place) { return (place + 1) % kKitGroupCount; }
+static int placeOf(int group) { return (group + kKitGroupCount - 1) % kKitGroupCount; }
+int BrowseMode::firstOf(int group) const {
+    int row = 0;
+    for (int p = 0; p < placeOf(group); ++p) row += kitsIn(groupAt(p));
+    return row;
+}
+int BrowseMode::kitAt(int row) const {
+    if (row < 0) return -1;
+    const int n = allKits();
+    for (int p = 0; p < kKitGroupCount; ++p)
+        for (int k = 0; k < n; ++k) if (groupOf(k) == groupAt(p) && row-- == 0) return k;
+    return row == 0 && bank() ? n : -1;
+}
+KitPlace BrowseMode::placeIn(int kit) const {
+    KitPlace at;
+    if (kit < 0) return at;
+    const int n = allKits();
+    at.group = kit < n ? groupOf(kit) : 0;   // (the KEEP row's)
+    for (int k = 0; k < n; ++k) if (groupOf(k) == at.group) { ++at.of; at.at += k <= kit; }
+    return at;
+}
+int BrowseMode::rowOf(int kit) const {
+    const KitPlace at = placeIn(kit);
+    return firstOf(at.group) + at.at - 1;
+}
+// GROUP: the first kit of the next group that has any (YOURS always has its KEEP row); past the ends it stays.
+void BrowseMode::groupStep(int dir) {
+    int p = placeOf(kitPlace(idx_).group);
+    do p += dir;
+    while (p >= 0 && p < kKitGroupCount && !kitsIn(groupAt(p)) && !(groupAt(p) == 0 && bank()));
+    if (p < 0 || p >= kKitGroupCount) return;
+    idx_ = firstOf(groupAt(p));
+    ask_ = -1;
+    p_.dirty();
+}
 const char* BrowseMode::kitName(int row) const {
-    if (row < 0) return nullptr;
-    if (row < factoryKits()) return kFactoryKits[row].name;
-    const KitBank* b = bank();
     if (keepRow(row)) return keepName_;
-    return b && row - factoryKits() < b->count() ? b->at(row - factoryKits()).name : nullptr;
+    const int k = kitAt(row);
+    return k < 0 ? nullptr : k < factoryKits() ? kFactoryKits[k].name : bank()->at(k - factoryKits()).name;
 }
-bool BrowseMode::kitOnCard(int row) const { return row >= factoryKits(); }
-bool BrowseMode::keepRow(int row) const { return kits_ && bank() && row == factoryKits() + bank()->count(); }
-bool BrowseMode::kitOwn(int row) const { return kits_ && bank() && bank()->own(row - factoryKits()); }
-const char* BrowseMode::kitSub(int row) const {
-    return keepRow(row) ? "KEEP AS KIT" : kitOwn(row) ? "YOURS, ON THE CARD" : kitOnCard(row) ? "ON THE CARD" : "FACTORY KIT";
-}
+bool BrowseMode::keepRow(int row) const { return kits_ && bank() && row == allKits(); }
+bool BrowseMode::kitOwn(int row) const { return kits_ && bank() && bank()->own(kitAt(row) - factoryKits()); }
 void BrowseMode::keepNamed() {
     memset(keepName_, 0, sizeof(keepName_));
     strncpy(keepName_, p_.project().name, sizeof(keepName_) - 1);
@@ -124,7 +166,7 @@ void BrowseMode::keepKit() {
     switch (p_.card().keepKit(kit_, at)) {
         case KitKept::Kept:
             hasGone_ = false;
-            idx_ = factoryKits() + at;   // the cursor on it: there it is
+            idx_ = rowOf(factoryKits() + at);   // the cursor on it: there it is
             p_.say(has >= 0 ? Toast::NameReplaced : Toast::KitKept, keepName_);
             keepNamed();
             break;
@@ -149,15 +191,15 @@ void BrowseMode::clearKit() {
         return;
     }
     ask_ = -1;
-    const int at = idx_ - factoryKits();
+    const int kit = kitAt(idx_), at = kit - factoryKits();
     gone_ = bank()->at(at);
     p_.card().busy(Toast::Deleting);
     if (!p_.card().dropKit(at)) { p_.say(p_.cardFailure()); return; }
     hasGone_ = true;
     goneAt_ = p_.undoing().undos();
     goneIn_ = p_.undoing().opened();
-    if (kitOn_ == idx_) kitOn_ = -1;   // (what it put on the lanes stays: the song has its sounds)
-    else if (kitOn_ > idx_) --kitOn_;
+    if (kitOn_ == kit) kitOn_ = -1;   // (what it put on the lanes stays: the song has its sounds)
+    else if (kitOn_ > kit) --kitOn_;
     p_.say(Toast::KitDeleted, gone_.name);
     p_.dirty();
 }
@@ -169,7 +211,7 @@ bool BrowseMode::kitBack() {
     int at = -1;
     p_.card().busy(Toast::Saving);
     if (p_.card().keepKit(gone_, at) != KitKept::Kept) { hasGone_ = true; p_.say(p_.cardFailure()); return true; }   // (it can be tried again)
-    if (kits_) idx_ = factoryKits() + at;
+    if (kits_) idx_ = rowOf(factoryKits() + at);
     p_.say(Toast::KitBack, gone_.name);
     p_.dirty();
     return true;
@@ -189,9 +231,10 @@ void BrowseMode::loadKit(bool now) {
     Transport& tp = p_.transport();
     if (tp.songKit.on) { p_.say(Toast::SongHasKit); return; }   // (the lane's own sounds are at home until the song stops)
     if (kitPending(tp.kit)) { p_.say(Toast::KitLanding); return; }
-    if (row < factoryKits()) {
-        if (!factoryKitInto(kFactoryKits[row].id, kit_)) return;
-    } else kit_ = bank()->at(row - factoryKits());
+    const int kit = kitAt(row);
+    if (kit < factoryKits()) {
+        if (!factoryKitInto(kFactoryKits[kit].id, kit_)) return;
+    } else kit_ = bank()->at(kit - factoryKits());
     Project& pj = p_.project();
     Str<40> lab;
     lab.add("KIT ").add(name);
@@ -204,7 +247,7 @@ void BrowseMode::loadKit(bool now) {
         return;
     }
     kitWas_ = kitOn_;
-    kitOn_ = row;
+    kitOn_ = kit;
     for (int i = 0; i < kSounds; ++i) p_.undoing().beside.loaded[i] = pj.sounds[i].preset;   // (the preset tags follow once it lands; a factory kit's are its own)
     p_.engine().wavesChanged();   // the banks its sounds play, loaded before the bar
     p_.say(r == KitPost::Landed ? Toast::NameOn : now ? Toast::NameNow : Toast::NameAtBar, name);
@@ -258,7 +301,7 @@ void BrowseMode::loadAlt(bool now) {
 int BrowseMode::count() const {
     int n = 0;
     if (alts_) { const HotSet* h = p_.card().hotSet(); return h && altRole() ? h->count(altRole()) : 0; }
-    if (kits_) { const KitBank* b = bank(); return factoryKits() + (b ? b->count() + 1 : 0); }   // (with a bank: and the KEEP row)
+    if (kits_) return allKits() + (bank() ? 1 : 0);   // (with a bank: and the KEEP row)
     if (p_.isSamplerPart(p_.curSound())) {
         if (srole_ <= 0) return p_.samples().catSize(cat_);
         for (int i = 0; i < p_.samples().count; ++i) n += sampleListed(i);
@@ -436,7 +479,7 @@ void BrowseMode::setBank(int to) {
     kits_ = to == -2;
     alts_ = to == -1;
     if (alts_) { altOn_ = -1; idx_ = 0; if (!count()) p_.say(Toast::NoAlternates); return; }   // (no kit, a lane with no role, or a kit that names none)
-    if (kits_) { keepNamed(); ask_ = -1; idx_ = kitOn_ >= 0 && kitOn_ < count() ? kitOn_ : 0; return; }
+    if (kits_) { keepNamed(); ask_ = -1; idx_ = kitOn_ >= 0 ? clampi(rowOf(kitOn_), 0, count() - 1) : 0; return; }
     (smp ? srole_ : eng_) = to;   // (back from KITS: ALL)
     if (!smp) cat_ = any(role_) ? role_ : 0;   // (an engine with no sound for the role shows all it has; the next one that has takes the role up again)
     idx_ = 0;
@@ -468,7 +511,7 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
     }
     if (kits_) switch (bd.id) {
         case Bank: c.label.add(p_.isSamplerPart(part) ? "ROLE" : "ENGINE"); c.value.add("KITS"); return true;
-        case Category: c.label.add("KITS"); c.value.add("EVERY LANE"); c.ro = true; return true;
+        case Category: c.label.add("GROUP"); c.value.add(kKitGroups[kitPlace(idx_).group]); return true;
         case BrowseLane: c.label.add("LANE"); c.value.add("ALL"); c.ro = true; return true;
         case Instrument: c.label.add(GLYPH_SHIFT " + " GLYPH_OK); c.value.add("SWAPS NOW"); c.ro = true; return true;
         case BrowseOk: c.label.add(GLYPH_OK); c.value.add(p_.transport().playing ? "SWAPS AT BAR" : "SWAPS IT"); c.ro = true; return true;
@@ -514,7 +557,8 @@ bool BrowseMode::apply(const Bind& bd, int d) {
         }
         case Category:
             if (kits_ && keepRow(idx_)) keepCur_ = (uint8_t)clampi(keepCur_ + sg, 0, (int)sizeof(keepName_) - 2);
-            else if (!kits_ && !alts_) catMove(sg);
+            else if (kits_) groupStep(sg);
+            else if (!alts_) catMove(sg);
             return true;
         case BrowseLane:
             if (kits_ && keepRow(idx_)) {   // (ProjectMode's NameChar: typed past its end, and no spaces left at the end)
