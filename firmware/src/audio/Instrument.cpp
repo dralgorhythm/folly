@@ -416,6 +416,9 @@ void Instrument::syncParts() {
             if (res_.dirty(i) & Resolver::kColourWords) ++laneGen_[i];
             lanes_->bind(i, kind, nullptr, res_.colour(i), 1, laneGen_[i]);
             lanes_->shed(i, 0, shedColour_[i]);
+            // a voice the governor took goes now, not at the lane's next hit: with no relief to see it takes one after another. Over 4 ms, so it
+            // is gone before the next panic is judged (cost::GovernorConfig::panicHoldBlocks)
+            if (cap_[i] < sound(i).voices) sampler_[i].trim(cap_[i], 0.004f);
         }
         else {   // an engine row (DRUM, METAL, FM, MODAL, STRING...): its lane plays it through the C3 host
             if (const engines::EngineDesc* row = audio::rowOf(kind)) {
