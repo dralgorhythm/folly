@@ -1,5 +1,6 @@
 #include "app/Model.h"
 
+#include "app/Cards.h"
 #include "app/Kit.h"
 #include "app/Row.h"
 
@@ -413,6 +414,7 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
     clampTo(pj.clock, lim::kClock.lo, lim::kClock.hi);
     sanitizeRow(pj);
     sanitizeMoves(pj, paramsOf);
+    sanitizeMinted(pj);
     int nColour = 0;
     const core::ParamDef* colour = paramsOf ? paramsOf(core::unit::Colour, &nColour) : nullptr;
     for (Sound& s : pj.sounds) {

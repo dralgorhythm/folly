@@ -17,12 +17,14 @@ namespace app {
 // What a change sets, as a number two changes share when the later one decides alone: a lane's mute, a place on the table, the FILL key. -1: nothing
 // lasts (a chord, a phrase).
 constexpr int kSubjectCards = cap::kLanes, kSubjectFill = kSubjectCards + kTableSlots;
-inline int landSubject(const core::Landing& l) {
+inline int landSubject(const Project& pj, const core::Landing& l) {
     if (l.kind == core::LandKind::MuteSet) return l.a;
     if (l.kind == core::LandKind::Fill) return kSubjectFill;
     if (l.kind == core::LandKind::CardLift) return kSubjectCards + l.a;
-    if (l.kind == core::LandKind::CardLand)
-        if (const CardDef* d = cardById(l.v)) return kSubjectCards + (int)d->slot;
+    if (l.kind == core::LandKind::CardLand) {
+        CardDef own;
+        if (const CardDef* d = cardOf(pj, l.v, own)) return kSubjectCards + (int)d->slot;
+    }
     return -1;
 }
 
@@ -69,19 +71,19 @@ class Take {
    private:
     // Nothing in the row sets this value before the take does: the song starts with it as the player had it.
     static void seed(Project& pj, const TakeHit& h) {
-        const int s = landSubject(h.e.what);
+        const int s = landSubject(pj, h.e.what);
         if (s < 0 || s == kSubjectFill) return;
         const int upTo = rowFirst(pj, h.e.slot, (uint32_t)h.e.step + 1);
-        for (int i = 0; i < upTo; ++i) if (landSubject(pj.rowEvents[i].what) == s) return;
+        for (int i = 0; i < upTo; ++i) if (landSubject(pj, pj.rowEvents[i].what) == s) return;
         if (h.e.what.kind == core::LandKind::MuteSet) rowEventAdd(pj, 0, 0, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, h.e.what.a, 0, h.was});
         else if (h.was != kNoCard) rowEventAdd(pj, 0, 0, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, h.wasSel, 0, h.was});
     }
     // A card the row already lands or lifts on this step, on the same place of the table: the hand's came instead of it (Sequencer::rowStep).
     static void clearOf(Project& pj, const TakeHit& h) {
-        const int s = landSubject(h.e.what);
+        const int s = landSubject(pj, h.e.what);
         if (s < kSubjectCards || s == kSubjectFill) return;
         for (int i = rowFirst(pj, h.e.slot, h.e.step); i < pj.nRowEvents && pj.rowEvents[i].slot == h.e.slot && pj.rowEvents[i].step == h.e.step;)
-            if (landSubject(pj.rowEvents[i].what) == s) rowEventRemove(pj, i);
+            if (landSubject(pj, pj.rowEvents[i].what) == s) rowEventRemove(pj, i);
             else ++i;
     }
     // The take ended with FILL down: it is let go on the bar line after the press, or the song would keep it down.

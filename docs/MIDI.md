@@ -22,5 +22,18 @@ still go to the lanes by their channels, as before (PROJECT > MIDI).
 - **A MIDI throw is a latch.** The FX page shows it; FX + the lane key lets it go too.
 - CC 69 follows the HX Stomp's snapshot convention, so its switchers' snapshot buttons pick Grounds as they are.
 
+## A keyboard that sets the chord
+
+Notes on **channel 16** don't play a lane: they are the chord every KEY and CHORD lane follows. (If you put a lane on
+channel 16, it has the channel back.) A keyboard stuck on another channel does the same while HARMONY is held.
+
+- **One finger** is the chord built on that note. **More** are the chord of the key they fit best: a seventh, a ninth or an
+  inversion is still its chord. Notes from the parallel major or minor give a borrowed chord (D F# A in A minor is IV
+  borrowed). Notes that fit neither say NO CHORD IN KEY and change nothing.
+- **Playing**, the chord sounds from the next bar line (SHIFT held: from the next step) and stays while you hold any of its
+  keys. Let go before the bar's last beat and the Ground's own chords go on. With REC on, each bar you hold is written
+  into the Ground's progression.
+- **Stopped**, a chord is written at HARMONY's slot cursor when you lift a finger, and the cursor moves on.
+
 Not yet: THROW into slot B, learning a CC by holding a knob, and a MORPH CC that sweeps the effects toward the next
 Ground (`research/effects-multifx-borrow.md`, B6 and B7).

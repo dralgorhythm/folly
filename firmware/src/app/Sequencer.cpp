@@ -811,7 +811,7 @@ DBOY_COLD void Sequencer::take(core::Tick t, const core::Landing& l) {
         kept.kind = core::LandKind::MuteSet;
         h.was = pj_.sounds[l.a].mute;
     }
-    const int card = landSubject(l) - kSubjectCards;
+    const int card = landSubject(pj_, l) - kSubjectCards;
     if (card >= 0 && card < kTableSlots) {
         h.was = tp_.cards.idAt((CardSlot)card);
         h.wasSel = tp_.cards.slot((CardSlot)card).sel & ~kSongsCard;
@@ -825,7 +825,7 @@ DBOY_COLD void Sequencer::take(core::Tick t, const core::Landing& l) {
         h.e = RowEvent{(uint8_t)s, 0, (uint16_t)((uint32_t)(r.times - 1) * pj_.grounds[r.ground].bars * cap::kStepsPerBar + tp_.pstep), rowStored(kept)};
     } else if (landed && running_ && rowOn_ && !rowAside_ && row_.slot < pj_.rowLen && rowStores(kept.kind)) {
         h.e = RowEvent{row_.slot, 0, (uint16_t)rowPlace(pj_, row_, tp_.pstep), rowStored(kept)};
-        if (const int s = landSubject(kept); s >= 0) took_ |= (uint16_t)(1u << s);
+        if (const int s = landSubject(pj_, kept); s >= 0) took_ |= (uint16_t)(1u << s);
     } else h.e.slot = TakeHit::kNotInSong;
     tp_.taken.push(h);
 }
@@ -850,7 +850,7 @@ DBOY_COLD void Sequencer::rowStart() {
     tp_.nextPat = -1;   // (a Ground queued while stopped was for the loop, not for the song)
 }
 bool Sequencer::tookIt(const core::Landing& l) const {
-    const int s = landSubject(l);
+    const int s = landSubject(pj_, l);
     return s >= 0 && (took_ >> s & 1);
 }
 DBOY_COLD void Sequencer::rowStep(core::Tick t, uint32_t place) {
@@ -886,7 +886,8 @@ DBOY_COLD void Sequencer::rowEnter(core::Tick t) {
         else if (l.kind == core::LandKind::Fill) fill = i;
         else if (l.kind == core::LandKind::CardLift && l.a < kTableSlots) { top[l.a] = under[l.a]; under[l.a] = -1; }
         else if (l.kind == core::LandKind::CardLand) {
-            const CardDef* d = cardById(l.v);
+            CardDef own;
+            const CardDef* d = cardOf(pj_, l.v, own);
             if (!d || d->slot == CardSlot::None || d->life) continue;
             under[(int)d->slot] = top[(int)d->slot];
             top[(int)d->slot] = i;

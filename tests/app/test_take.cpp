@@ -389,7 +389,6 @@ static void testKnobs() {
         for (int l = 0; l < 8; ++l) { moveSet(r.pj->moves, moveOf(0, 0, SongKnob{core::unit::Colour, MoveKind::Colour, engines::colour::FILTER, (uint8_t)l}, -900)); moveSet(r.pj->moves, moveOf(0, 31, SongKnob{core::unit::Colour, MoveKind::Colour, engines::colour::FILTER, (uint8_t)l}, 900)); }
         const std::unique_ptr<Project> before(new Project(*r.pj));
         play(r); to(r, 6);
-        const auto over = [&] { return CardCtx{0, 0, nullptr}; };
         r.tp.landings.push(core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, quiet});
         to(r, 28);
         copyClean(*r.pj, r.tp, r.sv, *copy);
@@ -397,14 +396,25 @@ static void testKnobs() {
         stop(r);
         ok(r.tp.cards.any(), "the hand's card stays on the table");
         r.tp.cards.home(*r.pj);
-        (void)over;
         ok(same(*r.pj, *before), "the card lifted after the song: the project is as it was");
     }
+}
+
+// A card of the project's own (app/Cards.h cardOf) has its place on the table, as the deck's have: the take keeps the hand's.
+static void testOwnCard() {
+    const std::unique_ptr<Project> pj(new Project);
+    makeNewProject(*pj);
+    const core::Landing l{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, kMintBase + 1};
+    ok(landSubject(*pj, l) == -1, "a card the project does not have has no place");
+    pj->minted[0].id = kMintBase + 1;
+    pj->minted[0].slot = (uint8_t)CardSlot::Where;
+    ok(landSubject(*pj, l) == kSubjectCards + (int)CardSlot::Where, "its own card has the place it was made for");
 }
 
 int main() {
     testTake();
     testKnobs();
+    testOwnCard();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

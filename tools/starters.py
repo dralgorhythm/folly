@@ -12,6 +12,9 @@ in lane order (at most ten), each:
     role           a sound role (app/Roles.h): what PITCH follows on the lane that plays it (KEY, CHORD or FREE by the role)
     sound          "ENGINE/PRESET", an engine's own preset by name; `set` its values by ParamDef name, `colour` COLOUR's
     voices         most it takes from the shared pool (the kit's sum at most the pool)
+and, optional, `fx`: the effects it lands with, {effect: {knob: value}} for DELAY, REVERB, COMP and SLOTS by the names in app/FxParams.cpp.
+A value is in the knob's own unit (ms, Hz, s, dB, %), a list's by its word; DELAY and REVERB take MODEL and CHARACTER (a model with stops:
+the stop's word). A knob it leaves out has its default. A MODEL without a CHARACTER takes the model's own default.
 A sound whose role follows the key or the chord (tom, bass, chord, lead, pad) has its TUNE on a C (a multiple of 120 tenths; 600 plays the
 lane's notes as written), or the lane's notes land off the key: TUNE adds to every note.
 
@@ -38,7 +41,7 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
                        this build lacks leaves its slot empty and the lane plays `hits` until the world lands (gen again then)
 Values are in ParamDef units, as the firmware stores them. The Starters carry their key and progression since H06 (#305).
 """
-import copy, json, os, re, sys
+import copy, json, math, os, re, sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DECK = os.path.join(REPO, "content", "deck", "cards.json")
@@ -124,7 +127,70 @@ def firmware():
     for m in re.finditer(r"\{Role::(\w+), \"(\w+)\", RoleGroup::(\w+), Follow::(\w+),", roles):
         if m.group(3) != "None":
             fw["roles"][m.group(2).lower()] = (m.group(1), m.group(4).lower())
+    fw["fx"], fw["fx_models"] = fx_params()
     return fw
+
+
+FX_VIEWS = {"DELAY": ("FX_DELAY", "kDelay", "kDelayModel"), "REVERB": ("FX_REVERB", "kReverb", "kReverbModel"),
+            "COMP": ("FX_COMP", "kComp", "kCompDuck"), "SLOTS": ("FX_SLOTS", "kSlots", None)}   # effect -> (view, its table, the rows after it)
+
+
+def fx_params():
+    """{effect: [(knob, kind, a, b, words)]} in stored index order, read from app/FxParams.cpp; and {effect: [model rows of fx/FxModels.h]}."""
+    text = open(os.path.join(SRC, "app", "FxParams.cpp")).read()
+    models = open(os.path.join(SRC, "fx", "FxModels.h")).read()
+    words = {m.group(1): re.findall(r'"([^"]+)"', m.group(2)) for m in re.finditer(r'const char\* (?:const )?(\w+)\[\] = \{([^}]*)\}', text + models)}
+    rows = {}
+    for effect in ("Delay", "Reverb"):
+        rows[effect.upper()] = [(m.group(1), float(m.group(2)), words.get(m.group(3), [])) for m in
+                                re.finditer(r'\{"(\w+)", "\w+", ([\d.]+)f(?:, (\w+))?', block(models, "ModelDef k%sModels[]" % effect))]
+    out = {}
+    for effect, (_, table, after) in FX_VIEWS.items():
+        knobs = []
+        for t in filter(None, (table, after if effect == "COMP" else None)):
+            for m in re.finditer(r'(LIN|EXP|LST)\("([^"]+)", (\w+)(?:, ([-\d.]+), ([-\d.]+))?', block(text, "FxParamDef %s[" % t)):
+                kind, name, unit = m.group(1), m.group(2), m.group(3)
+                knobs.append((name, kind, 0, 0, words[unit]) if kind == "LST" else (name, kind, float(m.group(4)), float(m.group(5)), None))
+        if effect in rows:
+            knobs += [("MODEL", "LST", 0, 0, [r[0] for r in rows[effect]]), ("CHARACTER", "LIN", 0.0, 100.0, None)]
+        out[effect] = knobs
+    return out, rows
+
+
+def fx_sets(fx, fw):
+    """([(view, index, stored value)], [findings]) for a kit's `fx`."""
+    out, errs = [], []
+    if not isinstance(fx, dict):
+        return out, ["fx is {effect: {knob: value}}"]
+    for effect, values in fx.items():
+        knobs = fw["fx"].get(effect)
+        if not knobs or not isinstance(values, dict):
+            errs.append("fx %s: an effect is one of %s, with its knobs" % (effect, ", ".join(FX_VIEWS))); continue
+        names, model = [k[0] for k in knobs], None
+        if "MODEL" in values:
+            model = next((r for r in fw["fx_models"].get(effect, []) if r[0] == values["MODEL"]), None)
+            if model and "CHARACTER" not in values:
+                values = dict(values, CHARACTER=model[2][-1] if model[2] else model[1] * 100)
+        for name, v in values.items():
+            if name not in names:
+                errs.append("fx %s has no %r (it has %s)" % (effect, name, ", ".join(names))); continue
+            i = names.index(name)
+            _, kind, a, b, words = knobs[i]
+            stops = model[2] if name == "CHARACTER" and model else None
+            if words or stops:
+                if v not in (words or stops):
+                    errs.append("fx %s %s %r is not one of %s" % (effect, name, v, ", ".join(words or stops))); continue
+                at = (words or stops).index(v)
+                out.append((effect, i, at if words else round(at * 127 / (len(stops) - 1))))
+            elif isinstance(v, bool) or not isinstance(v, (int, float)) or not a <= v <= b:
+                errs.append("fx %s %s %r is outside %g..%g" % (effect, name, v, a, b))
+            else:
+                t = math.log(v / a) / math.log(b / a) if kind == "EXP" else (v - a) / (b - a)
+                out.append((effect, i, int(math.floor(t * 127 + 0.5))))
+    slots = [v for e, i, v in sorted(out) if e == "SLOTS"]
+    if len(slots) == 1 or len(slots) != len(set(slots)):
+        errs.append("fx SLOTS names both slots, two different effects")
+    return out, errs
 
 
 def starters(deck):
@@ -181,6 +247,7 @@ def check_kits(kits, fw):
         poles = k.get("poles")
         if poles != "none" and (not isinstance(poles, str) or not all(p.strip() in POLES for p in poles.replace(",", "+").split("+"))):
             errs.append("%s: poles names its pair from %s (design 16.11), or none" % (tag, ", ".join(POLES)))
+        errs += ["%s: %s" % (tag, e) for e in fx_sets(k.get("fx", {}), fw)[1]]
         sounds = k.get("sounds")
         if not isinstance(sounds, list) or not 1 <= len(sounds) <= LANES:
             errs.append("%s: sounds is a list of 1..%d" % (tag, LANES)); continue
@@ -416,7 +483,7 @@ def table(deck, kits, fw):
 
 def kit_table(kits, fw):
     """The C++ of firmware/src/app/KitTable.inc."""
-    sets, sounds, defs, nsets = [], [], [], 0
+    sets, sounds, defs, fx, nsets, nfx = [], [], [], [], 0, 0
     for k in kits["kits"]:
         sound0 = len(sounds)
         for snd in k["sounds"]:
@@ -431,11 +498,16 @@ def kit_table(kits, fw):
             sounds.append("{core::unit::%s, %s, Role::%s, %d, %d, %d},   // %s" % (
                 ENGINES[eng][1], cstr(preset), fw["roles"][snd["role"]][0], snd.get("voices", 1), nsets, len(row), k["name"]))
             nsets += len(row)
-        defs.append("    {%d, %s, %d, %d},   // %s" % (k["id"], cstr(k["name"]), sound0, len(k["sounds"]), k["poles"]))
+        fx_rows, _ = fx_sets(k.get("fx", {}), fw)
+        if fx_rows:
+            fx.append(", ".join("{%s, %d, %d}" % (FX_VIEWS[e][0], i, v) for e, i, v in fx_rows) + ",   // %s" % k["name"])
+        defs.append("    {%d, %s, %d, %d, %d, %d},   // %s" % (k["id"], cstr(k["name"]), sound0, nfx, len(k["sounds"]), len(fx_rows), k["poles"]))
+        nfx += len(fx_rows)
     out = ["// Generated by tools/starters.py gen from content/kits/factory.json: never edit by hand (tools/starters.py check fails when they",
            "// drift). The factory kits (app/FactoryKits.h): one sound world per Starter.",
            "inline constexpr KitSet kKitSets[] = {"] + ["    " + x for x in sets or ["{0, 0},"]] + ["};",
            "inline constexpr KitSoundDef kKitSounds[] = {"] + ["    " + x for x in sounds] + ["};",
+           "inline constexpr KitFx kKitFx[] = {"] + ["    " + x for x in fx or ["{0, 0, 0},"]] + ["};",
            "inline constexpr FactoryKitDef kFactoryKits[] = {"] + defs + ["};"]
     return "\n".join(out) + "\n"
 
@@ -465,6 +537,11 @@ def self_test(deck, kits, fw):
         "kit name too long": lambda d, k: kit_by_id(k, 1).__setitem__("name", "PORCH LIGHT AT NIGHT"),
         "kit name lower case": lambda d, k: kit_by_id(k, 1).__setitem__("name", "Porch Light"),
         "eleven sounds": lambda d, k: kit_by_id(k, 1).__setitem__("sounds", kit_by_id(k, 1)["sounds"] * 2),
+        "an unknown effect": lambda d, k: kit_by_id(k, 1).__setitem__("fx", {"FLANGER": {"RATE": 1}}),
+        "an unknown effect knob": lambda d, k: kit_by_id(k, 1).__setitem__("fx", {"DELAY": {"SPARKLE": 1}}),
+        "an effect value out of range": lambda d, k: kit_by_id(k, 1).__setitem__("fx", {"REVERB": {"DECAY": 13}}),
+        "an unknown effect model": lambda d, k: kit_by_id(k, 1).__setitem__("fx", {"REVERB": {"MODEL": "CAVE"}}),
+        "one slot": lambda d, k: kit_by_id(k, 1).__setitem__("fx", {"SLOTS": {"SLOT A": "CHORUS"}}),
         "no such kit": lambda d, k: brief(d, "S01").__setitem__("kit", 99),
         "more lanes than sounds": lambda d, k: kit_by_id(k, 9).__setitem__("sounds", kit_by_id(k, 9)["sounds"][:2]),
         "a sound field on a lane": lambda d, k: lane(d, "S01", 0).__setitem__("sound", "Drum/KICK"),

@@ -222,7 +222,7 @@ private:
         explicit Ids(const CardTable& c) { for (int s = 0; s < kTableSlots; ++s) id[s] = c.idAt((CardSlot)s); }
     };
     void settle(const Ids& was) {
-        for (int s = 0; s < kTableSlots; ++s) if (tp_.cards.idAt((CardSlot)s) != was.id[s]) tp_.cards.cameBack((CardSlot)s);
+        for (int s = 0; s < kTableSlots; ++s) if (tp_.cards.idAt((CardSlot)s) != was.id[s]) tp_.cards.cameBack(pj_, (CardSlot)s);
         tp_.cards.changed();
         seen();
         at_ = kDone;

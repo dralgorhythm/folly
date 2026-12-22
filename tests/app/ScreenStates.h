@@ -419,7 +419,7 @@ inline const ScreenStateList& screenStates() {
              for (int i = 0; i < r.ui->browseCount(); ++i) if (r.ui->browseItem(i) == 12) row = i;
              while (r.ui->browseIdx() < row) r.key(Key::Down);
              r.key(Key::Ok);
-             r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SFLT : PG_FLT1);
+             r.key(Key::Flt1);
              r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
              r.ui->turn(3, 1);
              r.key(Key::Ok);
@@ -544,6 +544,7 @@ inline const ScreenStateList& screenStates() {
         // SHIFT held alone (C2): the panel map, on HOME and on STEP (their own SHIFT rows); SHIFT + a turn: no map, the knobs say FAST
         {"shift_map", [](Rig& r) { r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},
         {"shift_map_step", [](Rig& r) { r.stepNext(); r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},
+        {"shift_map_sound", [](Rig& r) { r.key(Key::Flt1); r.ui->keyDown(Key::Shift); r.sv.now += 400; r.ui->tick(); }},   // three bars reads SAVE
         {"shift_turn", [](Rig& r) { r.soundPage(PG_FLT1); r.ui->keyDown(Key::Shift); r.ui->turn(0, 1); r.sv.now += 400; r.ui->tick(); }},
         // HAND held (P05, design L15): the table and the hand over the page; then two cards down (stopped: they land at once) and HAND held again
         {"hand", [](Rig& r) { handDeal(r); r.ui->keyDown(Key::Spare); }},
