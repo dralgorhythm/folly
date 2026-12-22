@@ -134,15 +134,41 @@ static void testOnTheBar() {
         ok(r.tp.gstep - 16 == r.tp.pstep - 1 || r.tp.gstep - 16 == r.tp.pstep - 1 + 32, "from its first step");
         ok(!strcmp(r.other->name, "OLD ONE") && r.sv.songsLanded == 1 && !r.sv.songWaiting, "the old song waits whole where the new one did");
         ok(!r.ui->edited(), "a song just loaded has nothing unsaved");
-        // UNDO: asked first, as it stops (until it lands on the bar too), then the old song is back as it was
-        r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
-        for (int b = 0; b < 300; ++b) r.block();   // (a second press at once is a bounce)
-        r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
-        for (int b = 0; b < 8; ++b) r.block();
+        // UNDO: no question and no stop. The old song is back on the next bar line, on the Ground it was left on, whole
         std::unique_ptr<Project> old(new Project);
         makeSong(*old, kOld);
-        ok(!strcmp(r.pj->name, "OLD ONE") && r.pj->key == 0 && !memcmp((const void*)r.pj->grounds, (const void*)old->grounds, sizeof old->grounds) && r.pj->rowLen == old->rowLen,
-           "UNDO brings the old song back whole: " + r.toast());
+        const auto isOld = [&] {
+            return !strcmp(r.pj->name, "OLD ONE") && r.pj->key == 0 && !memcmp((const void*)r.pj->grounds, (const void*)old->grounds, sizeof old->grounds) &&
+                   r.pj->rowLen == old->rowLen && !memcmp((const void*)r.pj->row, (const void*)old->row, sizeof old->row) &&
+                   !memcmp((const void*)r.pj->sounds, (const void*)old->sounds, sizeof old->sounds);
+        };
+        const auto undo = [&](bool again) {
+            if (again) r.ui->keyDown(Key::Shift);
+            r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+            if (again) r.ui->keyUp(Key::Shift);
+        };
+        undo(false);
+        ok(r.tp.playing && has(r.toast(), "OLD ONE AT BAR") && r.isNew(), "UNDO asks nothing and stops nothing: the old song waits for the bar: " + r.toast());
+        r.to(48); r.block(); r.block();
+        ok(has(r.toast(), "UNDONE: LOAD OF SLOT 4"), "on the bar line it says what went back: " + r.toast());
+        r.to(70);
+        ok(r.tp.playing && r.all(40, 48, kNew) && r.all(48, 70, kOld), "the new song to the end of its bar, the old one from the line, every step");
+        ok(isOld() && r.tp.pat == ground && r.seq->bpm() == 120, "the old song whole, on the Ground it was left on, at its tempo");
+        ok(r.ui->undoing().redos() == 1 && r.ui->loadedSlot() != 3, "and the journal stands before the load");
+        undo(true);
+        r.to(80); r.block(); r.block();
+        ok(has(r.toast(), "REDONE: LOAD OF SLOT 4"), "REDO the same way: " + r.toast());
+        r.to(100);
+        ok(r.tp.playing && r.all(70, 80, kOld) && r.all(80, 100, kNew) && r.isNew() && r.tp.pat == 0 && r.ui->loadedSlot() == 3, "the new song again from the next bar line, every step");
+        undo(false);
+        r.to(112); r.block(); r.block();
+        r.ui->keyDown(Key::Stop); r.ui->keyUp(Key::Stop);
+        for (int b = 0; b < 8; ++b) r.block();
+        ok(isOld() && has(r.toast(), "UNDONE"), "and back once more");
+        undo(true);
+        ok(!r.tp.playing && r.isNew() && has(r.toast(), "REDONE: LOAD"), "stopped, REDO is the journal's, and it has the same song: " + r.toast());
+        undo(false);
+        ok(isOld(), "as its UNDO has");
     }
 }
 

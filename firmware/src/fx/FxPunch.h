@@ -27,6 +27,7 @@ class FxPunch {
 
     // amount -1000..1000 (0, or within COLOUR's dead zone, is off); reso 0..1000 (Q 0.7..11)
     void set(int amount, int reso);
+    void hit(int offset) { if (model_ == REPEAT) repeat_.hit(offset); }   // a note starts there in the coming process(): a slice begins on one
     // in place on the mix; returns at once while off and still
     void process(float* l, float* r, int n);
     void reset();

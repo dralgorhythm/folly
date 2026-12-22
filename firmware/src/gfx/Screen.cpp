@@ -291,6 +291,21 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc, int parts) {
         }
 }
 
+// The scene's picture by night, under the pages behind it: the same pixels, every colour near the dark, so a page's lines and words read as on black.
+static const Backdrop* byNight(const Backdrop* bd) {
+    static Backdrop night;
+    if (!bd) return nullptr;
+    const uint32_t hash = bd->hash * 16777619u + 1u;
+    if (night.hash == hash) return &night;
+    night = *bd;
+    night.hash = hash;
+    for (uint16_t& c : night.pal) {
+        constexpr int kLeft = 100;   // of 256: how much of a colour is left
+        c = (uint16_t)(((c >> 11) * kLeft >> 8) << 11 | ((c >> 5 & 63) * kLeft >> 8) << 5 | ((c & 31) * kLeft >> 8));
+    }
+    return &night;
+}
+
 // The still picture under an engine's scene (gfx/scenes), or null: another page, or none on the card.
 static const Backdrop* sceneBackdrop(const Ui& ui) {
     if (ui.mode() == Mode::Fx) return page::fxBackdrop(ui);
@@ -301,7 +316,8 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
     int n = 0;
     const engines::PageDef* pages = enginePages(engine, &n);
     const int at = enginePageOf(ui.page());
-    return at < n && hasScene(engine, pages[at]) ? views::backdropOf(engine) : nullptr;
+    if (at >= n) return nullptr;
+    return hasScene(engine, pages[at]) ? views::backdropOf(engine) : byNight(views::backdropOf(engine));
 }
 
 // The toast: centred, 100 px above the bottom, over the frame the canvas holds, in place of the one that was there.

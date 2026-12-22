@@ -6,7 +6,7 @@
 
 Two rules, over the code, tests, tools and docs that git tracks (change-manifest entries are history and are left alone):
     design ids   "design L12", "design 14.3", "(design 12.2, T24)": each has a row in docs/DESIGN.md
-    paths        docs/NAME.md exists, and nothing sends the reader to research/ or /mnt/project-files, which only the project's own threads see
+    paths        docs/NAME.md exists, and nothing sends the reader to research/, board/NAME.md or /mnt/project-files, which only the project's own threads see
 """
 import os, re, subprocess, sys
 
@@ -14,15 +14,14 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DESIGN = "docs/DESIGN.md"
 SCOPE = re.compile(r"^(firmware/src/|tests/|tools/|web/(src|tools|test)/|docs/|README\.md$|AGENTS\.md$|\.claude/)")
 # docs/BOARD_TESTING.md keeps where each card's raw log lies: evidence for a result that is written beside it.
-# .claude/ and AGENTS.md are checked for design ids and docs/ paths only until the board budgets they name have a home here.
 SKIP = re.compile(r"^(tests/ref/|docs/manifest/|docs/CHANGE_MANIFEST\.md$|tools/(doc_refs|ci_changes)\.py$|docs/DESIGN\.md$)")
-OUTSIDE_OK = re.compile(r"^(docs/BOARD_TESTING\.md$|docs/INSPIRATION\.md$|\.claude/|AGENTS\.md$)")
+OUTSIDE_OK = re.compile(r"^(docs/BOARD_TESTING\.md$|docs/INSPIRATION\.md$)")
 TEXT = re.compile(r"\.(h|cpp|c|inc|py|sh|md|txt|play|cmake|mjs|js|def)$")
 
 ID = r"(?:[LT]\d+[a-z]?|\d+(?:\.\d+[a-z]?)?)"
 NEXT = r"(?:[LT]\d+[a-z]?|\d+\.\d+[a-z]?)"   # a second id after a comma: a bare number there is a count ("design L19, 16 marks")
 CITE = re.compile(r"\bdesign,? (?:sections? |§ ?)?(%s(?:(?:, | and |/)(?:§ ?)?%s)*)(?![\w-])" % (ID, NEXT))
-OUTSIDE = re.compile(r"(?<![\w/])research/[\w./-]+|/mnt/project-files[\w./-]*")
+OUTSIDE = re.compile(r"(?<![\w/])(?:research/[\w./-]+|board/[\w-]+\.md)|/mnt/project-files[\w./-]*")
 DOC = re.compile(r"(?<![\w/.])docs/[\w/-]+\.(?:md|txt|html)\b")
 
 
@@ -66,7 +65,7 @@ def self_test():
     ids = rows("| Rule | x |\n| L1 | a |\n| T7, T8 | b |\n| 11, 11.2 | c |\n")
     here = lambda p: p == "docs/HERE.md"
     cases = [("an id with no row", "// design L2: x", 1), ("a second id with no row", "// (design L1, T9)", 1), ("a section with no row", "// design section 11.3", 1),
-             ("a path outside the repo", "// see research/plan.md", 1), ("a project file", "// /mnt/project-files/a.md", 1), ("a doc that is gone", "// docs/GONE.md", 1),
+             ("a path outside the repo", "// see research/plan.md", 1), ("a project file", "// /mnt/project-files/a.md", 1), ("a board note", "// board/board-budgets.md", 1), ("a doc that is gone", "// docs/GONE.md", 1),
              ("ids that have rows", "// design L1, T8 and 11.2; docs/HERE.md", 0), ("a count after a citation", "// design L1, 16 marks", 0),
              ("the knob T9 with no citation", "// knob T9 is turned", 0)]
     bad = 0

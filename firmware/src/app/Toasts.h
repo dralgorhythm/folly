@@ -147,6 +147,11 @@
     X(SlotIsNow, "SLOT # IS @")                             \
     X(StepEmpty, "STEP # IS EMPTY")                         \
     X(StepRemoved, "STEP # REMOVED")                        \
+    X(Alone, "LANE # ALONE")                                \
+    X(AloneAtBar, "BAR: LANE # ALONE")                      \
+    X(OthersBack, "OTHER LANES BACK")                       \
+    X(OthersAtBar, "BAR: OTHERS BACK")                      \
+    X(StepsKeep, "# STEPS HOLD @")                          \
     X(StepHeld, "STEP # HELD")                              \
     X(LockStep, "LOCK STEP #")                              \
     X(LockOff, "LOCK OFF")                                  \
@@ -311,6 +316,7 @@
     X(LaneIsMuted, "LANE # IS MUTED: LEFT M UNMUTES IT") \
     X(NotOnSteps, "LANE # PLAYS @: " GLYPH_FORK ", SOURCE TO STEPS") \
     X(UndoAgainStops, "RIGHT S AGAIN STOPS AND UNDOES @") \
+    X(UndoOlder, "OLDER: RIGHT S AGAIN UNDOES @") \
     X(RedoAgainStops, "RIGHT S AGAIN STOPS AND REDOES @") \
     X(NothingToUndo, "NOTHING TO UNDO") \
     X(TempHoldsNothing, "TEMP HOLDS NOTHING") \

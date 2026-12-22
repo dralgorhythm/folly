@@ -1,0 +1,30 @@
+# "Choosing a sound": try them in the song, keep one, take it back.
+title Find a sound
+starter PORCH LIGHT
+press HOME
+press LANE 1
+press PLAY
+bars 1
+roll
+say Pick a lane, then press {SOUNDS}.
+press SOUNDS
+wait 1
+say Turn SCROLL and stop. Your lane plays that sound, in the song. Nothing has changed yet.
+turn SCROLL by 1
+bars 1
+turn SCROLL by 1
+bars 1
+turn SCROLL by 1
+bars 1
+say Want it brighter? Turn BRIGHT, and the next brighter one comes.
+turn BRIGHT by 1
+bars 1
+turn BRIGHT by 1
+bars 1
+say Press {OK} to keep it.
+press OK
+bars 2
+say Changed your mind? {UNDO} brings the old one back.
+press UNDO
+bars 2
+cut
