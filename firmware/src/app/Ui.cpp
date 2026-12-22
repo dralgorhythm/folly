@@ -1616,7 +1616,7 @@ void Ui::songTick() {
     if (s.settled != s.landed) {   // it landed: the rest of it, a piece a hold, before anything can queue a Ground or play the row
         for (int i = 0; i < songswap::kRestPieces; ++i) {
             const AudioHold hold(engine_);
-            songswap::rest(pj_, *s.other, i, s.ground < kGrounds ? s.ground : 0, s.row);
+            songswap::rest(pj_, *s.other, i, s.ground < kGrounds ? s.ground : 0, s.row, s.need);
         }
         s.settled = s.landed;
         if (n.back) songBack(n);
@@ -1643,7 +1643,13 @@ void Ui::songTick() {
         loadNow();
         return;
     }
-    if (n.posted) return;
+    if (n.posted) {   // a card or a kit since: the line brings all of it after all
+        if (s.waits() && (tp_.cards.any() || tp_.kit.posted != tp_.kit.landed)) {
+            const AudioHold hold(engine_);
+            if (s.waits()) s.need = SongNeed();
+        }
+        return;
+    }
     if (!card_.songReady() && tp_.gstep / cap::kStepsPerBar <= n.bar) return;   // (its samples have until the first bar line)
     Str<40> lab;
     if (n.slot < 0) lab.add("LOAD OF ").add(tp_.song.other->name);
@@ -1654,6 +1660,7 @@ void Ui::songTick() {
         const Project& next = *s.other;   // (a song with a row plays it, from its first slot's Ground; any other loops its first Ground)
         s.row = next.rowLen > 0 && next.row[0].ground < kGrounds;
         s.ground = s.row ? next.row[0].ground : 0;
+        s.need = songNeeds(next, s.ground, s.row);
         s.posted = (uint8_t)(s.posted + 1);
         tp_.rowNext = RowNext::Loop;
         tp_.rowNextAt = (uint8_t)kGrounds;   // (no Ground of this project: the first of the other one, which the landing brings)
@@ -2126,6 +2133,7 @@ void Ui::undoNow(bool again) {
             const AudioHold hold(engine_);
             tp_.song.ground = tp_.song.left;
             tp_.song.row = 0;   // (back on the Ground it left, looping: where in its row it was is not kept)
+            tp_.song.need = songNeeds(*tp_.song.other, tp_.song.ground < kGrounds ? tp_.song.ground : 0, false);
             tp_.song.posted = (uint8_t)(tp_.song.posted + 1);
             tp_.rowNext = RowNext::Loop;
             tp_.rowNextAt = (uint8_t)kGrounds;
@@ -2652,6 +2660,14 @@ bool Ui::playsByHand() const {
 }
 
 // A kit that landed: its engine locks in the Grounds that were not playing (app/KitSwap.h).
+// What the bar line brings of the coming song's slices, loops and phrases: what its first Ground plays. All of them where a card could give a
+// lane another sample or phrase on that very line: one on the table, which stays over the new song, one the row's first slot lands, or a kit.
+SongNeed Ui::songNeeds(const Project& next, int ground, bool row) const {
+    if (tp_.cards.any() || tp_.kit.posted != tp_.kit.landed) return {};
+    if (row && next.row[0].kit) return {};
+    if (row) for (int i = 0; i < next.nRowEvents && next.rowEvents[i].slot == 0; ++i) if (next.rowEvents[i].what.kind == core::LandKind::CardLand) return {};
+    return songswap::needs(next, ground);
+}
 // The kits a slot of the song may name: asked of the card when a song first names one (the board reads the rest of its kits then).
 void Ui::songKits() {
     if (tp_.songKit.bank) return;

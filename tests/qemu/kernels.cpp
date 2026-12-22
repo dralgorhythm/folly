@@ -1007,7 +1007,10 @@ void pageBlock() {
 
 // song.land, song.land.most: a song changed on the bar (app/SongSwap.h), the interrupt's half alone, to add to the step it falls on. Plain: two
 // songs with no slices, loops or phrases in use, coming in on a Ground (11,076 B change places). Most: every slice map, loop fit and phrase in
-// use, and a full song row with all its changes. An exchange costs the same each way, so every run is the same work.
+// use, and a full song row with all its changes, all of it on the line: what a card on the table or a kit landing with it asks for. Ground: the
+// same two songs with no card, at the most a Ground can play (a phrase a lane, every slice map and loop fit). An exchange costs the same each
+// way, so every run is the same work.
+constexpr app::SongNeed kLandGround{(uint16_t)((1u << cap::kLanes) - 1), 0xFFFF, 0xFFFFFFFF};   // count-ok: every bit
 app::Project &landA = songKitPj, &landB = kitPj;   // (stress.kit and stress.songkit have run: no room for two more songs)
 void landPrepare(bool most) {
     app::makeStressProject(landA);
@@ -1147,6 +1150,7 @@ const Kernel kKernels[] = {
     {"engine.prism.pd", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "PD KEYS")); }, [] { lane.block(); }},
     {"song.land", [] { landPrepare(false); }, [] { app::songswap::first(landA, landB, 0, false); }, 8, true, 0},
     {"song.land.most", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true); }, 8, true, 0},
+    {"song.land.ground", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true, kLandGround); }, 8, true, 0},
     {"stress.song", songPrepare, songBlock, kSongKitRuns, true, kSongKitFrom},   // (last: an instrument more than the rows above leave room for)
 };
 
