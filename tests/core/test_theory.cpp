@@ -3,11 +3,15 @@
 #include <string.h>
 #include <string>
 
+#include <string>
+
 #include "Check.h"
 #include "app/Theory.h"
 #include "fixtures/theory_tonal.h"
 
 using namespace app;
+
+struct InKey { int key, scale; };   // (what a project is to a note's name)
 
 static int scaleIndex(const char* name) {
     for (int i = 0; i < kScaleCount; ++i) if (!strcmp(kScales[i].name, name)) return i;
@@ -114,21 +118,44 @@ static void testChords() {
 
     Str<16> nm;
     diatonicChord(minor, 4, kTriad, iv);
-    chordName(nm, 57 + 7, chordType(iv, 3));
+    chordName(nm, 57 + 7, chordType(iv, 3), InKey{9, minor});
     ok(!strcmp(nm.c_str(), "Em"), "A minor's v is Em");
     nm.clear();
-    chordName(nm, 60, -1);
+    chordName(nm, 60, -1, InKey{9, minor});
     ok(!strcmp(nm.c_str(), "C?"), "no name prints ?");
     const int sixth[3] = {0, 4, 9};
     nm.clear();
-    chordName(nm, 57, sixth, 3);
+    chordName(nm, 57, sixth, 3, InKey{9, minor});
     ok(!strcmp(nm.c_str(), "F#m/A"), "a chord with no name of its own is named over its bass");
+    // a key is spelled with its own signature
+    const auto notesOf = [](int key, const char* scale) {   // the seven notes of the key, from its root
+        std::string out;
+        const int sc = scaleIndex(scale);
+        for (int i = 0; i < kScales[sc].count; ++i) out += std::string(i ? " " : "") + spelt(key + kScales[sc].deg[i], key, sc);
+        return out;
+    };
+    const auto spells = [&](int key, const char* scale, const char* want) { const std::string got = notesOf(key, scale); const std::string line = std::string(scale) + ": " + got; ok(got == want, line.c_str()); };
+    spells(10, "MINOR", "Bb C Db Eb F Gb Ab");
+    spells(3, "MAJOR", "Eb F G Ab Bb C D");
+    spells(3, "MINOR", "Eb F Gb Ab Bb B Db");   // (its sixth is written Cb: no key cap says that)
+    spells(9, "MINOR", "A B C D E F G");
+    spells(4, "MAJOR", "E F# G# A B C# D#");
+    spells(1, "MINOR", "C# D# E F# G# A B");
+    spells(6, "MAJOR", "F# G# A# B C# D# F");
+    spells(7, "DORIAN", "G A Bb C D E F");
+    spells(2, "HARM MIN", "D E F G A Bb C#");   // the raised seventh is a sharp
+    ok(!strcmp(spelt(10, 10, 0), "Bb"), "SCALE OFF is spelled as MAJOR, as its chords are");
+    ok(!strcmp(spelt(61, 0, 0), "C#"), "C has sharps");
+    const int tri0[3] = {0, 4, 7};
+    nm.clear();
+    chordName(nm, 61, chordType(tri0, 3), InKey{10, minor});
+    ok(!strcmp(nm.c_str(), "Db"), "B flat minor's III is Db");
     int nameless = 0;
     for (int s = 0; s < kScaleCount; ++s)
         for (int d = 0; d < scaleSteps(s); ++d) {
             nm.clear();
             const int n = diatonicChord(s, d, kTriad, iv);
-            chordName(nm, 60, iv, n);
+            chordName(nm, 60, iv, n, InKey{9, minor});
             nameless += strchr(nm.c_str(), '?') != nullptr;
         }
     ok(nameless == 0, "every triad HARMONY can show has a name");

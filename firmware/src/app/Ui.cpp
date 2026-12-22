@@ -118,7 +118,7 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
         case B::None: c.dis = true; c.why = Toast::NothingOnKnob; break;
         case B::Root:
             if (smp) browser_.cell(pickFor(PickLane), c);
-            else { c.label.add(arg ? "LANE SMP" : "ROOT"); noteName(c.value, ln.root); }
+            else { c.label.add(arg ? "LANE SMP" : "ROOT"); noteName(c.value, ln.root, pj_); }
             break;
         case B::Folder: {
             c.label.add("FOLDER");
@@ -1076,7 +1076,7 @@ void Ui::chordKey(int key) {
     infoUsed_ = true;
     if (key > kAgain) {
         pj_.key = (uint8_t)mod(pj_.key + (key == kFifthDown ? -kFifth : kFifth), 12);
-        say(Toast::Key, kNoteNames[pj_.key]);
+        say(Toast::Key, spelt(pj_.key, pj_));
         return;
     }
     const int degree = key < kDegrees ? key : lastChord_;

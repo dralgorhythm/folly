@@ -5823,11 +5823,12 @@ static void testTrackerViews() {
     }
     {   // the note as it is printed
         Text t;
-        trackerNoteName(t, 60); ok(!strcmp(t.c_str(), "C-4"), "C-4 is middle C, as STEP's C4");
-        t.clear(); trackerNoteName(t, 61); ok(!strcmp(t.c_str(), "C#4"), "a sharp");
-        t.clear(); trackerNoteName(t, 12); ok(!strcmp(t.c_str(), "C-0"), "octave 0");
-        t.clear(); trackerNoteName(t, 11); ok(!strcmp(t.c_str(), "B_1"), "below it: " + std::string(t.c_str()));
-        t.clear(); trackerNoteName(t, 1); ok(!strcmp(t.c_str(), "C#_1"), "a sharp below it");
+        struct { int key = 0, scale = 0; } inC;
+        trackerNoteName(t, 60, inC); ok(!strcmp(t.c_str(), "C-4"), "C-4 is middle C, as STEP's C4");
+        t.clear(); trackerNoteName(t, 61, inC); ok(!strcmp(t.c_str(), "C#4"), "a sharp");
+        t.clear(); trackerNoteName(t, 12, inC); ok(!strcmp(t.c_str(), "C-0"), "octave 0");
+        t.clear(); trackerNoteName(t, 11, inC); ok(!strcmp(t.c_str(), "B_1"), "below it: " + std::string(t.c_str()));
+        t.clear(); trackerNoteName(t, 1, inC); ok(!strcmp(t.c_str(), "C#_1"), "a sharp below it");
     }
 }
 
