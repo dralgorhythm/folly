@@ -2190,6 +2190,22 @@ static void testFx() {
         ok(r.pj->fx.delay[1] == fxDefault(FX_DELAY, 1) + 30, "TIME turns by detents");
         r.key(Key::Down);
         ok(r.ui->fxRow() == FxMode::ROW_SEND_B && r.labels(0) == "SIZE,DECAY,DAMP,PRE-DLY", "DOWN: SEND B, the reverb");
+        // SHIFT + the three bars on a row: its effect off for the Ground on show, and on again; UNDO takes it back
+        {
+            const uint8_t& off = r.pj->grounds[r.tp.pat].fxOff;
+            r.shiftKey(Key::Ok);
+            ok(off == 1u << OFF_REVERB && r.ui->face() == FxMode::SLOTS && has(r.toast(), "REVERB OFF IN G1"), "SHIFT + three bars: the reverb off here (" + std::string(r.toast()) + ")");
+            r.shiftKey(Key::Ok);
+            ok(off == 0 && has(r.toast(), "REVERB ON IN G1"), "again: on");
+            r.fxRow(FxMode::ROW_DUCK); r.shiftKey(Key::Ok);
+            r.fxRow(FxMode::ROW_MIX); r.shiftKey(Key::Ok);
+            ok(off == (1u << OFF_DUCK | 1u << OFF_PUNCH), "DUCK's row and MIX's (PUNCH)");
+            r.key(Key::SongK);
+            ok(off == 1u << OFF_DUCK, "UNDO takes the last one back");
+            r.key(Key::SongK);
+            ok(off == 0, "... and the one before");
+            r.fxRow(FxMode::ROW_SEND_B);
+        }
         // the setup row: what each slot holds; asking slot A for slot B's effect swaps them
         r.fxRow(FxMode::ROW_SETUP);
         ok(r.labels(0) == "SLOT A,A MODEL,A CHARACTER,SLOT B" && r.label(6) == "PUNCH MODEL", "SLOTS row: " + r.labels(0) + " / " + r.label(6));
@@ -6159,6 +6175,9 @@ static void testWorldPage() {
     const auto asks = [&r] { r.ui->tick(); const uint32_t rev = r.ui->revision(); r.ui->tick(); return r.ui->revision() != rev; };
     ok(asks(), "playing, WORLD is drawn at the display's pace, not once a step");
     r.key(Key::Sub); ok(r.ui->mode() == Mode::Step && !asks(), "STEP asks for a frame only when the step moves");
+    r.key(Key::Flt2); ok(r.ui->mode() == Mode::Sound && r.ui->face() == 0, "BODY's first page is a scene");
+    r.tp.hitAtMs[r.ui->sel()] = r.sv.now; ok(asks(), "drawn at the display's pace while the lane's hit plays out");
+    r.sv.now += 5000; ok(!asks(), "and not once the hit is over");
     r.key(Key::Osc1);
     r.key(Key::Right); ok(r.ui->face() == 1 && r.label(0) == "POUR" && r.val(7) == "-", "the arrows show slot B (Sandpile); this lane does not play it, so CHANNEL is off");
     r.turn(7, 1); ok(g.lanes[3].channel == 2, "and turning it changes nothing");

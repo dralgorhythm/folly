@@ -267,6 +267,7 @@ void sanitize(Ground& g) {
     if (g.bpm != kFollowBpm) clampTo(g.bpm, lim::kBpm.lo, lim::kBpm.hi);
     clampTo(g.rampBars, 0, cap::kGroundBars);
     clampTo(g.rest, EN_BREAK, EN_PEAK);
+    g.fxOff &= kFxOffAll;
     for (int i = 0; i < cap::kLanes; ++i) {
         LaneHead& h = g.lanes[i];
         if (h.source >= kSources) h.source = SRC_STEPS;

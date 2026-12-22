@@ -7,7 +7,8 @@ namespace app {
 
 // FX (design 12.2, X10b): two faces on ◁ ▷, no tabs. DESK is the one to play: four knobs of the effect in send slot A, three of slot B's, PUNCH
 // on the last. SLOTS is the list to set up: ▲ ▼ pick a row (SETUP: what the slots hold; SEND A, SEND B, the lane's INSERT, DUCK, the MIX's
-// PUNCH and WIDTH, COMP) and the knobs are that row's. OK on the desk opens the row of the knob last turned; OK on SLOTS goes back to the desk. A step's lock opens
+// PUNCH and WIDTH, COMP) and the knobs are that row's. OK on the desk opens the row of the knob last turned; OK on SLOTS goes back to the desk;
+// SHIFT + OK there switches the row's effect off for the Ground on show. A step's lock opens
 // on the desk, and every knob locks that the registry lets (app/ParamIds.h kFxLocks). The FX key itself is Ui's: a tap opens the page, held
 // with a lane key it THROWS (Ui::layerDown).
 class FxMode final : public ModeController {
@@ -40,6 +41,7 @@ class FxMode final : public ModeController {
     static const char* rowName(int row);
     // The knobs of a SLOTS row, packed as above (-1: an empty knob, e.g. MODEL while the slot holds the chorus). Returns how many.
     static int rowKnobs(const Project& pj, int row, int out[kKnobs]);
+    static int rowOff(const Project& pj, int row);   // the effect the row can switch off for a Ground (FxOff), -1: none
     static int deskKnobs(const Project& pj, int out[kKnobs]);
     void entered();   // the FX key from another mode: a step's lock opens on the desk; the toast names the face
 
@@ -48,6 +50,7 @@ class FxMode final : public ModeController {
     void lockTo(int key, int v);  // the open step's own value for a knob
     int lockKey(int arg) const;   // the knob's key in the Ground's lock pool (-1: it does not lock)
     void reset();
+    void switchOff(int fx);   // that effect off while the Ground on show plays, or on again
     void announce();
 
     Panel& p_;
