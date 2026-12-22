@@ -137,13 +137,10 @@ class SongKnobs {
     static constexpr int kInBlock = 2;                            // knobs moved in one block
     static constexpr int kRound = cap::kSongKnobs / kInBlock;     // blocks until each has had its turn
     // The Ground changes: what was its goes home.
-    DBOY_COLD void groundOver(Overlay& over) {
-        for (int i = 0; i < log_.n; ++i) if (ofGround(log_.k[i].knob.kind)) { goHome(log_.k[i], over); drop(i--); }
-    }
+    void groundOver(Overlay& over) { letGo(false, over); }
     // The song stops: everything home.
-    DBOY_COLD void leave(Overlay& over) {
-        for (int i = 0; i < log_.n; ++i) goHome(log_.k[i], over);
-        log_.n = 0;
+    void leave(Overlay& over) {
+        letGo(true, over);
         busy_ = false;
     }
     // A kit landed: the sounds' and the effects' values are the kit's now.
@@ -253,7 +250,10 @@ class SongKnobs {
         log_.moved = (uint8_t)(log_.moved + 1);
         return Set::Moved;
     }
-    DBOY_COLD void goHome(HeldKnob& h, Overlay& over) {
+    DBOY_COLD void letGo(bool all, Overlay& over) {
+        for (int i = 0; i < log_.n; ++i) if (all || ofGround(log_.k[i].knob.kind)) { goHome(log_.k[i], over); drop(i--); }
+    }
+    void goHome(HeldKnob& h, Overlay& over) {
         void* at = heldAt(pj_, h);
         if (over.home(at, h.wide) != h.last) return;
         cards_.setUnder(pj_, at, h.wide, h.home, h.lo, h.hi, &over);

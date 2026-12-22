@@ -597,6 +597,8 @@ void knobsPrepare() {
     using app::MoveKind;
     for (int l = 0; l < cap::kLanes; ++l) glides({core::unit::Colour, MoveKind::Colour, engines::colour::FILTER, (uint8_t)l});
     for (int i = 0; i < 4; ++i) for (int l = 0; l < cap::kLanes; ++l) glides({knobsPj.sounds[l].engine, MoveKind::Sound, (uint8_t)i, (uint8_t)l});   // count-ok: an engine's first knobs
+    delete cardInst;   // (stress.card has run: there is not room for one more beside it)
+    cardInst = nullptr;
     knobsInst = new audio::Instrument;
     knobsInst->init(44100.0, knobsPj, knobsTp, stressLib);
     knobsTp.startRow = 0;
