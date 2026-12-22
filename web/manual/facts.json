@@ -80,7 +80,7 @@
   {"key": 4, "how": "SHIFT +", "where": "DECK SONG", "does": "deal the Round under the ROUND knob: a shuffled song of this project's Grounds and cards, in place of the song (stopped)", "built": true},
   {"key": 9, "how": "press", "where": "anywhere", "does": "copy the lane's rhythm and steps (never its sound)", "built": true},
   {"key": 9, "how": "SHIFT +", "where": "anywhere", "does": "copy the whole Ground", "built": true},
-  {"key": 10, "how": "press", "where": "anywhere", "does": "clear the lane's edits (a step lock open: its locks)", "built": true},
+  {"key": 10, "how": "press", "where": "anywhere", "does": "clear the lane's edits: written steps all go, a rhythm or a world plays on (a step lock open: its locks)", "built": true},
   {"key": 10, "how": "twice", "where": "anywhere", "does": "empty the lane", "built": true},
   {"key": 10, "how": "hold", "where": "HOME", "does": "empty the Ground (the sounds stay)", "built": true},
   {"key": 10, "how": "press", "where": "DECK TABLE", "does": "the picked card leaves the hand (down on the table, it lifts first)", "built": true},

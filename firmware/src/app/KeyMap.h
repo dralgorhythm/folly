@@ -108,7 +108,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Add, How::Shift, Where::Deck, "deal the Round under the ROUND knob: a shuffled song of this project's Grounds and cards, in place of the song (stopped)", true, "DEAL ROUND"},
     {Key::Copy, How::Tap, Where::Any, "copy the lane's rhythm and steps (never its sound)", true},
     {Key::Copy, How::Shift, Where::Any, "copy the whole Ground", true, "COPY ALL"},
-    {Key::Clear, How::Tap, Where::Any, "clear the lane's edits (a step lock open: its locks)", true},
+    {Key::Clear, How::Tap, Where::Any, "clear the lane's edits: written steps all go, a rhythm or a world plays on (a step lock open: its locks)", true},
     {Key::Clear, How::Twice, Where::Any, "empty the lane", true},
     {Key::Clear, How::Hold, Where::Home, "empty the Ground (the sounds stay)", true},
     {Key::Clear, How::Tap, Where::Table, "the picked card leaves the hand (down on the table, it lifts first)", true},

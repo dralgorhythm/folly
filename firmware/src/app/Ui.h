@@ -67,6 +67,7 @@ class Ui : public Panel, public ViewSource {
     bool soloing() const { return solo_ != 0; }
     bool soloed(int lane) const { return solo_ >> lane & 1; }
     bool laneHeard(int lane) const { return app::laneHeard(tp_.solo, lane, pj_.sounds[lane].mute != 0); }   // not muted, or picked by a solo
+    bool fxHeld() const { return fxDown_; }   // FX held: the lane keys throw their lanes
     bool muteHeld() const { return muteDown_; }   // M held: the lane keys mute their lanes
     bool handHeld() const { return handDown_; }   // HAND held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);
@@ -164,6 +165,10 @@ class Ui : public Panel, public ViewSource {
     void browseReselect(int id) override { browseMode_.show(id); }
     int browseIdx() const { return browseMode_.idx(); }
     int browseLoaded(int part) const { return undo_.beside.loaded[part]; }
+    bool browseOn(int part, int id) const {   // the part plays preset `id` as the shelf has it (a kit may have started from it and changed it)
+        const Sound& s = pj_.sounds[part];
+        return browseLoaded(part) == id && soundIsPreset(s.engine, s.params, s.colour, id);
+    }
     bool browseKits() const { return browseMode_.kits(); }                             // BROWSE lists KITS
     const char* browseKitName(int row) const { return browseMode_.kitName(row); }
     bool browseKitOnCard(int row) const { return browseMode_.kitOnCard(row); }
@@ -210,6 +215,7 @@ class Ui : public Panel, public ViewSource {
     uint8_t takeRound_ = 0;        // the song's round (Transport::songRound) the take's changes are of
     uint8_t takeKit_ = 0;          // KitSwapLog::landed, as last seen
     bool takeSaid_ = false;        // that taps stay out, once a take
+    bool recSaid_ = false;         // that a lane's note keys need REC to write while it plays, once a run
     uint16_t takeKept_ = 0, takeLost_ = 0;   // since REC went on: changes in the song, and those it had no room for
     uint32_t takeDropped_ = 0;     // Transport::taken's own count, as last seen
     bool recOn() const { return recHeld_ || recLatched_; }

@@ -53,7 +53,7 @@ The device's messages say what happened; this page says how. Every page key open
 | ▷ | SHIFT + | HARMONY | the slot cursor on one slot |
 | C | press | anywhere | copy the lane's rhythm and steps (never its sound) |
 | C | SHIFT + | anywhere | copy the whole Ground |
-| small ring | press | anywhere | clear the lane's edits (a step lock open: its locks) |
+| small ring | press | anywhere | clear the lane's edits: written steps all go, a rhythm or a world plays on (a step lock open: its locks) |
 | small ring | twice | anywhere | empty the lane |
 | small ring | hold | HOME | empty the Ground (the sounds stay) |
 | small ring | press | DECK TABLE | the picked card leaves the hand (down on the table, it lifts first) |

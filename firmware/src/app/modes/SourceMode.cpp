@@ -166,7 +166,7 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
             c.label.add("ROTATE");
             c.value.num(h.euR);
             c.bar = h.len > 1 ? h.euR / (float)(h.len - 1) : 0.0f;
-            c.dis = h.source != SRC_EUCLID;   // (there is no rhythm to turn round until HITS makes one)
+            c.dis = !laneHits(p_.pattern(), p_.ps.sel);   // (nothing to turn round)
             if (c.dis) c.why = Toast::HitsFirst;
             return true;
         case Combine:
@@ -282,7 +282,14 @@ bool SourceMode::apply(const Bind& bd, int d) {
             return true;
         }
         case Rate: h.rate = (uint8_t)clampi(h.rate + sg, 0, kPhraseRates - 1); return true;
-        case EuRotate: if (h.len) h.euR = (uint8_t)((h.euR + sg + h.len) % h.len); return true;
+        case EuRotate:
+            if (!h.len) return true;
+            if (h.source == SRC_STEPS) {
+                const AudioHold hold(p_.engine());   // (the lock pool shifts under the sequencer)
+                turnSteps(p_.pattern(), p_.ps.sel, sg);
+            }
+            h.euR = (uint8_t)((h.euR + sg + h.len) % h.len);   // (written steps: how far they have been turned)
+            return true;
         case Combine: h.combine = (uint8_t)clampi(h.combine + sg, 0, kCombines - 1); return true;
         case Channel: turnChannel(p_.pattern(), h, sg); return true;
         case Target: {

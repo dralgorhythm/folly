@@ -6094,8 +6094,85 @@ static void testStepKnobs() {
     r.turn(1, 1); ok(ratchet(s) == 3 && r.cell(1).dis && has(r.toast(), "ARP SPLITS"), "an arpeggio splits the step itself: " + r.toast());
     h.arp.mode = 0;
     r.key(Key::Osc2);
-    ok(r.labels(0) == "SOURCE,HITS,ROTATE,FILL" && r.cell(2).dis, "HITS and ROTATE are SOURCE's: " + r.labels(0));
+    ok(r.labels(0) == "SOURCE,HITS,ROTATE,FILL" && !r.cell(2).dis, "HITS and ROTATE are SOURCE's: " + r.labels(0));
     r.turn(1, 1); ok(h.source == SRC_EUCLID && !r.cell(2).dis, "HITS makes a rhythm, and ROTATE turns it round");
+}
+
+// R7 (fresh ergonomics 5, 7): HITS n plays n hits whatever the lane had, and ROTATE moves written steps with their locks
+static void testHitsOnWrittenSteps() {
+    const auto plays = [](Ground& g, int lane) { int n = 0; for (int i = 0; i < g.lanes[lane].len; ++i) n += stepPlays(g, lane, i, false); return n; };
+    for (int written : {1, 4, 8, 16}) {
+        Rig r;
+        r.key(Key::Osc2);
+        Ground& g = r.pj->grounds[r.tp.pat];
+        LaneHead& h = g.lanes[0];
+        h.source = SRC_STEPS; h.len = 16; h.euK = 4; h.euR = 5;
+        for (int i = 0; i < cap::kMaxSteps; ++i) freshStep(stepAt(g, 0, i), h.gate);
+        for (int i = 0; i < 16; i += 16 / written) { stepAt(g, 0, i).flags = kStepOn; stepAt(g, 0, i).cond = COND_FILL; stepAt(g, 0, i).note = 3; }
+        const Ground was = g;
+        ok(r.val(1) == std::to_string(written), "HITS counts the written steps: " + r.val(1));
+        const int dir = written == 16 ? -1 : 1;
+        r.turn(1, dir);
+        ok(plays(g, 0) == written + dir && r.val(1) == std::to_string(written + dir) && stepPlays(g, 0, 0, false), "one click from " + std::to_string(written) + " written: " + std::to_string(plays(g, 0)) + " play");
+        ok(stepAt(g, 0, 0).cond == COND_ALWAYS && stepAt(g, 0, 0).note == 3, "each of them every time, with the step's own note");
+        r.key(Key::SongK); ok(!memcmp(&was, &g, sizeof(g)), "one UNDO brings the written steps back");
+    }
+    Rig r;
+    r.key(Key::Osc2);
+    Ground& g = r.pj->grounds[r.tp.pat];
+    LaneHead& h = g.lanes[1];
+    r.ui->layerDown(1); r.ui->layerUp(1);
+    h.source = SRC_STEPS; h.len = 5; h.euR = 0;
+    clearLaneLocks(g, 1);
+    for (int i = 0; i < cap::kMaxSteps; ++i) freshStep(stepAt(g, 1, i), h.gate);
+    ok(r.cell(2).dis, "ROTATE rests on an empty lane");
+    stepAt(g, 1, 0).flags = stepAt(g, 1, 3).flags = stepAt(g, 1, 7).flags = kStepOn;
+    ok(setLock(g, stepPos(1, 0), kLockColour, 11) && setLock(g, stepPos(1, 3), kLockColour, 33) && setLock(g, stepPos(1, 3), kLockColour + 1, 34) && setLock(g, stepPos(1, 7), kLockColour, 77) &&
+           setLock(g, stepPos(0, 4), kLockColour, 1) && setLock(g, stepPos(2, 0), kLockColour, 2), "locks on the lane, past its length, and on its neighbours");
+    const Ground was = g;
+    r.turn(2, 1); r.turn(2, 1);
+    ok(stepOn(stepAt(g, 1, 2)) && stepOn(stepAt(g, 1, 0)) && plays(g, 1) == 2 && stepOn(stepAt(g, 1, 7)) && r.val(2) == "2", "ROTATE: the steps go two on, round the lane's length, and the one past it stays: " + r.val(2));
+    ok(lockValue(g, stepPos(1, 2), kLockColour, 0) == 11 && lockValue(g, stepPos(1, 0), kLockColour, 0) == 33 && lockValue(g, stepPos(1, 0), kLockColour + 1, 0) == 34 && lockValue(g, stepPos(1, 7), kLockColour, 0) == 77 &&
+           lockValue(g, stepPos(0, 4), kLockColour, 0) == 1 && lockValue(g, stepPos(2, 0), kLockColour, 0) == 2, "with their locks");
+    r.turn(2, -1); r.turn(2, -1);
+    ok(!memcmp(&was, &g, sizeof(g)), "and back again, byte for byte");
+    for (int i = 0; i < 5; ++i) r.turn(2, 1);
+    ok(!memcmp(&was, &g, sizeof(g)), "so does once round");
+}
+
+// R13 (fresh ergonomics 10 to 13): SOUNDS says ON for a sound the lane plays as the shelf has it, and three messages
+static void testSoundsOnAndWords() {
+    Rig r;
+    Sound& s = r.pj->sounds[0];
+    r.key(Key::PartK);
+    r.turn(4, 1); r.key(Key::Ok);
+    const int id = r.ui->browseLoaded(0);
+    ok(id >= 0 && r.ui->browseOn(0, id), "a preset just loaded is ON");
+    s.colour[engines::colour::LEVEL] -= 10; s.colour[engines::colour::REVERB] += 10;
+    ok(r.ui->browseOn(0, id), "the mix's knobs leave it ON");
+    s.params[1] += 1;
+    ok(!r.ui->browseOn(0, id), "a value of its own changed: not ON");
+    r.key(Key::PartK);
+    const int first = r.ui->browseItem(0);
+    ok(r.ui->browseIdx() == 0 && first >= 0, "and SOUNDS opens on the role's first");
+    s.params[1] -= 1;
+    r.home(); r.key(Key::PartK);
+    ok(r.ui->browseItem(r.ui->browseIdx()) == id, "put back, it opens on it");
+    r.home();
+
+    Ground& g = r.pj->grounds[r.tp.pat];
+    g.lanes[0].source = SRC_STEPS;
+    stepAt(g, 0, 0).flags = kStepOn;
+    r.key(Key::Clear); ok(has(r.toast(), "LANE 1 EMPTIED"), "the small ring on written steps empties the lane, and says so: " + r.toast());
+    g.lanes[0].pitch = (uint8_t)Follow::Key;
+    r.step();
+    r.tp.playing = 1;
+    r.ui->layerDown(2); r.ui->layerUp(2);
+    ok(has(r.toast(), "REC WRITES THESE") && !stepOn(stepAt(g, 0, 0)), "a note key while it plays writes nothing, and says what would: " + r.toast());
+    r.key(Key::Add);
+    r.ui->layerDown(2); r.ui->layerUp(2);
+    ok(!has(r.toast(), "REC WRITES THESE"), "once a run");
+    r.tp.playing = 0;
 }
 
 // M13: a lane's own steps kept as a phrase of the project: every lane can scroll to it, and it plays the hits the steps played
@@ -6641,6 +6718,8 @@ int main() {
     testFrameShowsGestures();
     testThreeBarsAndGrounds();
     testMixHold();
+    testHitsOnWrittenSteps();
+    testSoundsOnAndWords();
     testStepKnobs();
     testOwnPhrase();
     testSourceKnobs();
