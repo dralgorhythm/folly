@@ -180,6 +180,7 @@ class Ui : public Panel, public ViewSource {
     int flashLeftMs(int lane) const { return toasts_.flashLeftMs(lane, clock_.nowMs()); }
     uint32_t revision() const { return rev_; }   // changes whenever the screen may need redrawing
 
+    bool movesBetweenSteps() const;   // the page on show moves on its own while it plays (Ui.cpp)
     void refreshLoops();    // the lanes on an AUTO loop have its points (one search a call, when the knobs have stopped)
     void refreshSlices() override;   // the lanes that want slices have them, for the sample as it is; one cut a call
     bool cutSlices(int lane, int smp, bool asked);
