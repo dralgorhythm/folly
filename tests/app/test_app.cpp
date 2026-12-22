@@ -2217,7 +2217,7 @@ static void testProjectFile() {
     Project* p = new Project; makeDefaultProject(*p);
     laneEd(*p, 0, 0).n = 0; laneEd(*p, 0, 0).st[0].chord = 200; p->bpm = 5; partEd(*p, 0).voices = 40;
     sanitize(*p);
-    ok(laneEd(*p, 0, 0).n == 1 && laneEd(*p, 0, 0).st[0].chord == kChordCount - 1 && p->bpm == 40 && partEd(*p, 0).voices == cap::kVoices, "sanitize clamps a damaged project");
+    ok(laneEd(*p, 0, 0).n == 1 && laneEd(*p, 0, 0).st[0].chord == kChordCount - 1 && p->bpm == 40 && partEd(*p, 0).voices == cap::kLaneVoices, "sanitize clamps a damaged project");
     delete p;
 }
 
