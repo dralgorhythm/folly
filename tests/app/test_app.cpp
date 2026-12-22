@@ -948,6 +948,21 @@ static void testSampler() {
     // copy/paste: the rhythm and steps, never the sound (a lane owns its sound)
     r.tap(7); const int st8 = r.lane(8).smpParam(PG_SMP, 1); r.lane(7).smpParam(PG_SMP, 1) = 33; r.lane(7).st[5].ov = 1; r.key(Key::Copy); r.tap(8); r.key(Key::Paste);
     ok(r.lane(8).smpParam(PG_SMP, 1) == st8 && r.lane(8).st[5].ov && isSampler(*r.pj, 8), "paste copies the steps and keeps the lane's own sound");
+    {   // a lane that follows lane 9, pasted onto lane 9: a lane never follows itself (a load would have made it follow another)
+        LaneHead *heads = r.pj->grounds[r.tp.pat].lanes, was = heads[7], was8 = heads[8];
+        heads[7].source = SRC_FOLLOW; heads[7].follow = 8;
+        r.tap(7); r.key(Key::Copy); r.tap(8); r.key(Key::Paste);
+        ok(heads[8].source == SRC_FOLLOW && heads[8].follow != 8, "a lane pasted onto the one it follows does not follow itself");
+        heads[7] = was; heads[8] = was8;
+    }
+    {   // a rhythm of 32 with 20 hits, a phrase of 16 taken and left: HITS fits the length it now has
+        LaneHead &h = r.pj->grounds[r.tp.pat].lanes[7], was = h;
+        h.source = SRC_PHRASE; h.len = 16; h.euK = 20; h.euR = 19;
+        fitHits(h); ok(h.euK == 20 && h.euR == 19, "a lane on a phrase keeps the HITS and ROTATE it had");
+        h.source = SRC_EUCLID;
+        fitHits(h); ok(h.euK == 16 && h.euR == 3, "... and back on EUCLID they fit its length");
+        h = was;
+    }
     // drum lane: sample per step
     r.home(); r.tap(7); r.step(); for (int i = 0; i < 64 && r.ui->cursor() != 2; ++i) r.shiftKey(Key::Right);
     ok(r.ui->cursor() == 2, "SHIFT + an arrow moves STEP's cursor");
@@ -3084,7 +3099,7 @@ static void testParts() {
             q.pages[PG_FLT1][3] = 100; q.pages[PG_FLT2][0] = 2; p->fx.amp[i][0] = 3;
         }
         refreshIdleParts(*p);
-        setSend(*p, 0, 1, 80); setSend(*p, 0, 0, 80); setSend(*p, 0, 2, 80); p->fx.comp[0] = 1;
+        setSend(*p, 0, 1, 80); setSend(*p, 0, 0, 80); p->fx.comp[0] = 1;
         Ladder l;
         buildLadder(*p, l);
         ok(l.count < cost::kMaxSteps, "the ladder of ten sounds at their dearest fits: " + std::to_string(l.count));
@@ -5350,17 +5365,17 @@ static void testPresetFx() {
         while (q.ui->browseIdx() < row2) q.key(Key::Down);
         const int part2 = q.ui->part();
         q.pj->fx.comp[0] = 1;                     // before the load: on, and not the preset's business
-        setSend(*q.pj, (part2 + 1) % 3, 2, 33);   // another part's send
+        setSend(*q.pj, (part2 + 1) % 3, 0, 33);   // another part's send
         const FxSettings pre = q.pj->fx;
         const int preSend[2] = {sendOf(*q.pj, part2, 0), sendOf(*q.pj, part2, 1)};
         q.key(Key::Ok);
         const FxSettings post = q.pj->fx;
-        ok(post.comp[0] == 1 && post.send[(part2 + 1) % 3][2] == 33, "a load leaves the compressor and the other parts' sends alone");
+        ok(post.comp[0] == 1 && sendOf(*q.pj, (part2 + 1) % 3, 0) == 33, "a load leaves the compressor and the other parts' sends alone");
         q.key(Key::SongK);
         ok(sendOf(*q.pj, part2, 0) == preSend[0] && sendOf(*q.pj, part2, 1) == preSend[1] && q.pj->fx.amp[part2][0] == pre.amp[part2][0],
            "undo gives back the part's sends and amp");
         ok(memcmp(&q.pj->fx, &pre, sizeof(pre)) == 0, "and every shared effect");
-        ok(q.pj->fx.comp[0] == 1 && sendOf(*q.pj, (part2 + 1) % 3, 2) == 33, "and the compressor and the other part's send");
+        ok(q.pj->fx.comp[0] == 1 && sendOf(*q.pj, (part2 + 1) % 3, 0) == 33, "and the compressor and the other part's send");
     }
     // a preset whose file cannot be read: a toast, and nothing changes
     {
@@ -7183,6 +7198,33 @@ static void testPhrasePrint() {
     ok(on > 0 && chords == on, "a printed chord phrase: every hit holds a chord (" + std::to_string(chords) + " of " + std::to_string(on) + ")");
 }
 
+// TEMP held over another instrument, or a preset: what it would bring home was the old sound's, so the new one stays as it was loaded.
+static void testTempNewSound() {
+    for (const bool preset : {false, true}) {
+        Rig r;
+        r.tap(0);
+        Sound& so = r.pj->sounds[0];
+        const Sound other = r.pj->sounds[1];
+        r.ui->keyDown(Key::StepK);
+        for (int i = 0; i < 9; ++i) r.turn(7, -3);
+        ok(tempAway(r.tp.temp), "(TEMP has moved the sound)");
+        const uint8_t voided = r.tp.temp.voided;
+        if (preset) {
+            r.key(Key::PartK);
+            r.turn(0, 1);
+            r.key(Key::Ok);
+        } else {
+            static_cast<Panel&>(*r.ui).switchEngine(0, true);
+        }
+        ok(r.tp.temp.voided != voided, "the new sound lets TEMP's tweak go");
+        const Sound loaded = so;
+        r.ui->keyUp(Key::StepK);
+        r.ui->settle();
+        ok(!r.ui->tempHeld() && !memcmp(&so, &loaded, sizeof so), preset ? "TEMP let go: the preset is as it was loaded" : "TEMP let go: the new instrument is as it started");
+        ok(!memcmp(&r.pj->sounds[1], &other, sizeof other), "and no other lane has anything of it");
+    }
+}
+
 // Minting on TABLE (design 13.3; #171): with TEMP held, the three bars keeps what TEMP holds as a card of the project's own, in the picked hand
 // slot. Let go, the knob is home and the card plays the gesture again. The small ring twice throws a minted card away; UNDO brings it back.
 static void testMint() {
@@ -7323,6 +7365,7 @@ int main() {
     testRowFace();
     testTableFace();
     testGroundPace();
+    testTempNewSound();
     testBarsMoveChanges();
     testMint();
     testUndoWaits();

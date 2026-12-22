@@ -105,7 +105,7 @@ class HostServices : public app::Services {
         memcpy(text, controllers.c_str(), controllers.size() + 1);
         return true;
     }
-    bool writeControllers(const char* text, size_t n) override { controllers.assign(text, n); ++controllerWrites; return true; }
+    bool writeControllers(const char* text, size_t n) override { const HeapOpen own; controllers.assign(text, n); ++controllerWrites; return true; }
     static const app::PhraseBank& chordPhrase() {
         static app::PhraseBank b;
         static app::Phrase store;

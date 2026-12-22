@@ -72,6 +72,7 @@ void Panel::switchEngine(int ln, bool sampler) {
     lab.add("LANE ").num(ln + 1).add(sampler ? " MADE A SAMPLER" : " MADE A SYNTH");
     undo_.name(lab.c_str(), true);   // (its locks go in every Ground)
     const AudioHold hold(engine_);   // (the instrument reads the engine, its values and the lane's locks together)
+    tempVoidLane(tp_.temp, ln);
     so.engine = sampler ? core::unit::Sampler : core::unit::Prism;
     so.preset = -1;
     so.trim = (int16_t)(sampler ? samplerStartTrim(so.role) : kPrismStartTrim);   // (the old one matched the old sound)

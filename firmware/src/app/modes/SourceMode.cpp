@@ -265,6 +265,7 @@ bool SourceMode::apply(const Bind& bd, int d) {
                     break;
                 default: h.source = SRC_STEPS; break;
             }
+            fitHits(h);   // (a phrase may have been shorter than the rhythm before it)
             return true;
         }
         case Kind: {
