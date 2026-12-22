@@ -62,6 +62,12 @@ static void testHits(const SampleLib& lib) {
     const double dur = lib.items[0].length;
     ok(makeHit(ln.smp, nullptr, 0, 0, 100, lib, 44100.0, h), "a hit from the lane's pages");
     ok(near(h.start, 0, 1e-9) && near(h.end, dur - 1, 1) && h.mode == 0, "one-shot plays the whole sample");
+    {   // the file's own level (TAGS.TXT) is on every hit
+        std::unique_ptr<SampleLib> some(new SampleLib(lib));
+        SampleHit up;
+        some->items[0].level = -12;
+        ok(makeHit(ln.smp, nullptr, 0, 0, 100, *some, 44100.0, up) && near(up.level / h.level, 0.5012, 1e-3), "-12 half dBs halve a hit");
+    }
     {   // a sample just picked, still being read from the card: the one the lane had, until the new one is whole
         std::unique_ptr<SampleLib> some(new SampleLib(lib));
         SampleItem& picked = some->items[0];

@@ -129,7 +129,7 @@ void sectionCards() {
                 const RoleGroup g = roleDesc(pj->sounds[l].role).group;
                 const bool in = floor ? g == RoleGroup::Floor : g == RoleGroup::Harmony || g == RoleGroup::Air;
                 any = any || (in && !song->sounds[l].mute);
-                ok(pj->sounds[l].mute == (in ? 1 : song->sounds[l].mute), std::string(s.name) + ": " + key + " mutes its section and no other lane");
+                ok(t.mutes(l) == (took && in) && pj->sounds[l].mute == song->sounds[l].mute, std::string(s.name) + ": " + key + " mutes its section and no other lane, and writes no mute");
             }
             ok(took == any, std::string(s.name) + ": " + key + " lands when its section plays");
             if (took) t.lift(*pj, CardSlot::Where, c);

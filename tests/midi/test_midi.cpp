@@ -256,6 +256,7 @@ static void testControlMap() {
     CHECK(!CM::map(ev(Type::ControlChange, 52 + cap::kLanes, 127), c) && !CM::map(ev(Type::ControlChange, 84, 127), c) && !CM::map(ev(Type::ControlChange, 116, 127), c));   // (nothing at + 64)
     c = Control{};
     CHECK(CM::map(ev(Type::ControlChange, 20 + cap::kLanes - 1, 10), c) && c.what == Ctl::Throw && c.index == cap::kLanes - 1 && c.value == 0);
+    CHECK(CM::map(ev(Type::ControlChange, 89, 33), c) && c.what == Ctl::Morph && c.value == 33);
     CHECK(CM::map(ev(Type::ControlChange, 102, 64), c) && c.what == Ctl::InsertOn && c.index == 0 && c.value == 1);
     CHECK(CM::map(ev(Type::ControlChange, 102 + cap::kLanes - 1, 0), c) && c.index == cap::kLanes - 1 && c.value == 0);
     // a note in the control queue is a chord key (Instrument::chordNote puts it there); is() leaves notes to that
