@@ -78,7 +78,7 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     for (int i = b.n - 1; i >= 0; --i) {
         const float ms = decay * exp2f(-4.0f * damp * b.octave[i] * stretch);
         const float strong = root4(ms / decay) * (0.3f + 0.7f * fabsf(cosf(0.5f * kPi * pos * (float)i)));
-        const float left = floorf(8.0f * ringing(m.every(66), 220.0f, 160.0f + 0.16f * ms, kRingMs * (float)i) + 0.5f) * 0.125f;   // in eighths: a ring is sent again only at a step
+        const float left = floorf(8.0f * ringing(m, 220.0f, 160.0f + 0.16f * ms, kRingMs * (float)i) + 0.5f) * 0.125f;   // in eighths: a ring is sent again only at a step
         ring(cv, kMiddle, 162.0f + 9.0f * (float)i + 290.0f * reach * b.octave[i] / last * stretch, i, i < 2 ? 2 * kPx : kPx, left > 0.0f ? mix(kLit, up, nearest(255.0f * left)) : up,
              nearest(35.0f + 110.0f * strong + 80.0f * left));
     }

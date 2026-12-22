@@ -12,7 +12,6 @@ namespace {
 using scenes::nearest;
 using scenes::round;
 
-constexpr int kPad = 20;
 constexpr uint32_t kLamp = 0xffe9b0, kStone = 0xd8d4cc, kBrick = 0xb4533e;
 
 float real(int view, const int16_t* v, int i) { return (float)fxReal(fxDef(view, i), v[i]); }
@@ -127,7 +126,7 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
     const float size = real(FX_REVERB, v, 0) / 100.0f, dec = real(FX_REVERB, v, 1) * 1000.0f, dull = 1.0f - v[2] / 127.0f, late = real(FX_REVERB, v, 3), back = real(FX_REVERB, v, 7) / 100.0f, own = (float)v[kFxCharacter] / 127.0f;
     const bool frozen = v[1] == fxMax(fxDef(FX_REVERB, 1));
     const scenes::Turn turn{f.turnMs, f.turnWay};
-    const float age = f.tp.playing ? (float)f.hitAgeMs : -1.0f, time = (float)(f.moves.runMs % 6000000u) * 0.001f, drift = (float)(f.moves.every(100).runMs % 6000000u) * 0.001f;   // the fog and the boat go by the time sounded, so no hit ever sends them back
+    const float age = f.tp.playing ? (float)f.hitAgeMs : -1.0f, time = (float)(f.moves.runMs % 6000000u) * 0.001f;   // the fog and the boat go by the time sounded, so no hit ever sends them back
     auto near = [](float ms) { return 1.0f / (1.0f + 0.62f * log2f(1.0f + ms / 90.0f)); };   // how large a thing stands, as many ms away: 1 at your feet
     auto rowOf = [&](float n) { return kFar + nearest((float)kWater * n); };
     auto open = [&](float n) { return 12.0f + (70.0f + 390.0f * v[4] / 127.0f) * powf(n, 1.6f); };   // half the open water there
@@ -144,7 +143,7 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
         const float left = frozen ? 1.0f : 1.0f - at / dec, n = near(at);
         if (left <= 0.0f) continue;
         const float strong = left * (0.25f + 0.75f * back);
-        const float swell = age < 0.0f ? 0.25f : scenes::ringing(f.moves.every(100), 320.0f, 600.0f + 0.5f * at, at, frozen);   // stopped, they only glimmer; below in eighths, so that a shore is sent again only at a step
+        const float swell = age < 0.0f ? 0.25f : scenes::ringing(f.moves, 320.0f, 600.0f + 0.5f * at, at, frozen);   // stopped, they only glimmer; below in eighths, so that a shore is sent again only at a step
         const float lit = floorf(8.0f * swell * (0.45f + 0.55f * strong) + 0.5f) / 8.0f;
         const Figure& g = model == CLOUD || kHomeOf[k] < 0 ? kShores[model] : kHomes[kHomeOf[k]];   // the model's landmark on one shore near and one far, homes on the others, each its own
         const int s = 6 * nearest((float)kShores[0].w / (float)g.w * 430.0f / 6.0f * n * (0.75f + 0.5f * size) * (model == ROOM && k < 4 ? 0.7f + 0.6f * own : 1.0f)), wide = (g.w * s >> 8) * kPx, high = (g.h * s >> 8) * kPx;
@@ -164,8 +163,9 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
         }
         // the fog between this shore and the next: always some; LOW CUT raises it
         const Figure& b = kBanks[k & 1];
+        const float drifts = (float)((f.moves.runMs + 33u * (uint32_t)k) / 100u * 100u % 6000000u) * 0.001f;   // (ten times a second is enough for fog, and not all of it at once)
         const float cut = v[6] / 127.0f, mist = floorf(4.0f * lit + 0.5f) * 0.25f;   // (a bank is wide: it takes the light in fourths)
-        const int from = nearest((3.0f + 42.0f * mod) * sinf(drift * (0.08f + 0.2f * mod) + 1.9f * (float)k)), rise = nearest(66.0f * n * cut + 7.0f * turn.spring());
+        const int from = nearest((3.0f + 42.0f * mod) * sinf(drifts * (0.08f + 0.2f * mod) + 1.9f * (float)k)), rise = nearest(66.0f * n * cut + 7.0f * turn.spring());
         for (int e = 1; e >= 0 && (k < 2 || k == 3 || k == 5); --e) {   // count-ok: the thin of it, then the thick, sliding past each other
             const int bs = 8 * nearest((36.0f * n + 11.0f) * (e ? 1.0f : 0.78f) * (0.8f + 0.5f * cut)), bw = (b.w * bs >> 8) * kPx, bh = (b.h * bs >> 8) * kPx;
             cv.figure(edge + (side ? -70 : 70) - bw / 2 + (e ? from : -from), y + nearest(21.0f * n) - bh - (e ? rise : rise / 2), b.w, b.h, cast, b.x, b.y, mix(answer, kFog, nearest(150.0f * mist * (0.4f + 0.6f * strong))), mix(answer, mix(kFogTop, kFog, 110), nearest(150.0f * mist)), side ? Canvas::kMirror : 0, e ? 70 + nearest(60.0f * cut) : 105 + nearest(85.0f * cut), 0, 0, bs);

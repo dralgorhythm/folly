@@ -4,7 +4,7 @@
 //   SCAN      the windsock: which way the grains are read, and how fast
 //   SIZE      how long the drops are, DENSITY how many of them there are and how thick
 //   REVERSE   the pool under it, from which that share of the drops rises
-//   GAIN      how heavy and dark the cloud is
+//   GAIN      how heavy the cloud is: large and low, or small and high
 //   TUNE      how high it hangs, DETUNE how ragged its rain is
 //   SHIMMER   the stars that are out, WIDTH how far the two small clouds stand off
 //   ATTACK, DECAY, SUSTAIN, RELEASE   the far hills, read from the left, a crow over each corner, the further round with the longer time
@@ -75,7 +75,7 @@ void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const int x = kLeft + nearest((float)v[g::POSITION] * 0.001f * (float)(kFieldW - 1)), reach = v[g::SPRAY] * kFieldW / 2000 + kBar;
     // the rain
     const float gain = (float)v[g::GAIN] / 240.0f, half = 78.0f + (float)v[g::SPRAY] * 0.12f + 36.0f * gain, puff = 21.0f + 15.0f * gain;
-    const int y = 214 - v[g::TUNE] * 62 / 240 + nearest(14.0f * turn.spring() + 30.0f * gain), base = y + nearest(puff * 0.6f);
+    const int y = 214 - v[g::TUNE] * 62 / 240 + nearest(14.0f * turn.spring() + 60.0f * gain), base = y + nearest(puff * 0.6f);
     const int wide = nearest(half * 0.8f);
     const float ragged = (float)v[g::DETUNE] * 0.09f, length = 6.0f + 5.0f * root4((float)v[g::SIZE]) + (float)v[g::SIZE] * 0.08f;
     for (int i = 0; i < kDrops; ++i) {   // each comes out of the cloud, falls at its own pace into the wheat (or rises from it), and has a new place the next time
@@ -115,7 +115,7 @@ void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     // the clouds over it all, and the stars
     const uint32_t c = mix(kStorm, mix(lane, kPale, 60), nearest(30.0f + 150.0f * gain)), lit = mix(kLit, mix(c, kPale, 150), nearest(150.0f - 120.0f * gain));
     const int off = nearest(half + 45.0f + (float)v[g::WIDTH] * 0.19f + 10.0f * turn.spring());
-    for (int s = -1; s <= 1; s += 2) cloud(cv, cast, x + s * off, y + 15, 92, mix(c, kPale, 200), kLit, s < 0 ? 0 : Canvas::kMirror);   // count-ok: one to each side
+    for (int s = -1; s <= 1; s += 2) cloud(cv, cast, x + s * (off + nearest(61.0f * gain + 0.5f)), y + 15, 92, mix(c, kPale, 200), kLit, s < 0 ? 0 : Canvas::kMirror);   // count-ok: one to each side
     cloud(cv, cast, x, y - 6, nearest((96.0f + (float)v[g::SPRAY] * 0.1f) * (0.88f + 0.4f * gain)), c, lit);
     for (int i = 0; i < kStars; ++i) {
         const int grown = ((v[g::SHIMMER] + 7) / 8 + i) / kStars;   // each click grows one of them
