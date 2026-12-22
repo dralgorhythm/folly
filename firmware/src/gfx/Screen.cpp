@@ -38,8 +38,8 @@ static uint32_t accent(const Ui& ui) {
 // a side capsule beside the pill: two small lines, a name and a value under it, centred
 static void sideCap(Canvas& cv, int x, const char* top, uint32_t topC, const char* val, uint32_t valC) {
     capsule(cv, x, kSideY, kSideW, kSideH, 0, kSideH / 2);
-    cv.text(F::kDisplay600_16, x + kSideW / 2, kSideY + 2, top, topC, Align::Center, kLs02, kSideW - 12);
-    cv.text(F::kMono400_16, x + kSideW / 2, kSideY + 19, val, valC, Align::Center, 0, kSideW - 12);   // regular 16: "118 BPM" fits the side capsule, semibold 18 does not
+    cv.text(F::kDisplay600_16, x + kSideW / 2, kSideY + 1, top, topC, Align::Center, kLs02, kSideW - 12);
+    cv.text(F::kMono400_16, x + kSideW / 2, kSideY + 16, val, valC, Align::Center, 0, kSideW - 12);   // regular 16: "118 BPM" fits the side capsule, semibold 18 does not
 }
 
 static bool plainTag(const Cell& c) {   // T1..B4: the knob's own name, which the capsule's place already says
