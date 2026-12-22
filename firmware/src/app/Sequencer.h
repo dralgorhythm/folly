@@ -366,6 +366,7 @@ class Sequencer {
     bool rowEnters_ = false;   // PLAY, a jump, or round again: rowEnter at the next step line
     bool rowFill_ = false;     // FILL is down and the row holds it
     void rowStart();                              // PLAY: the slot to start from (Transport::startRow), its Ground
+    void draftNext();   // Transport::draft, at a wrap
     void rowStep(core::Tick t, uint32_t place);   // the row's changes due on this step line
     int rowAfter() const;                         // the Ground after this pass: itself, another, or kRowEnds
     static constexpr int kRowEnds = -1;

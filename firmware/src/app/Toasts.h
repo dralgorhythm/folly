@@ -71,6 +71,7 @@
     X(TapsNotKept, "TAPS ARE NOT KEPT")                     \
     X(KitNotKept, "KIT IS NOT KEPT")                        \
     X(ChangesKept, "# CHANGES KEPT")                        \
+    X(SongMade, "SONG MADE: # SLOTS")                       \
     X(SongFullLost, "SONG FULL: # LOST")                    \
     X(RecWritesSteps, "REC WRITES STEP LANES")              \
     X(RecDeviceOnly, "REC: DEVICE ONLY")                    \

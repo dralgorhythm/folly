@@ -36,9 +36,20 @@ class Take {
     }
     int count() const { return n_; }
     const RowEvent& at(int i) const { return hits_[i].e; }
-    uint8_t round() const { return hits_[n_ - 1].round; }   // the last one's (count() > 0)
+    uint8_t round() const { return n_ ? hits_[n_ - 1].round : 0; }   // the last one's
     void clear() { n_ = 0; }
 
+    // A song played into an empty row (SongDraft): its slots go in, then the changes with write(). `pstep`: how far into its last Ground it got.
+    // A STOP a little after the Ground came round is a STOP on the line: under half a bar, with nothing landed in it, that time round is not one.
+    void slots(Project& pj, SongDraft& d, uint32_t pstep) const {
+        int n = d.n;
+        RowSlot& last = d.slots[n - 1];
+        const uint32_t from = (uint32_t)(last.times - 1) * pj.grounds[last.ground].bars * cap::kStepsPerBar;
+        const bool played = d.full || pstep > cap::kStepsPerBar / 2 || (n_ && hits_[n_ - 1].e.slot == n - 1 && hits_[n_ - 1].e.step >= from);
+        if (!played && (n > 1 || last.times > 1) && --last.times == 0) --n;
+        for (int s = 0; s < n; ++s)
+            if (rowSlotInsert(pj, s, d.slots[s].ground)) pj.row[s].times = d.slots[s].times;
+    }
     // Into the row, and the take is empty again. The caller holds the audio and names the gesture. Returns how many had no room (or whose slot
     // is gone, cut shorter or taken out since).
     int write(Project& pj) {

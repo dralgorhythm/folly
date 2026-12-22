@@ -135,6 +135,8 @@ While the song plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. W
 ### Record the song
 Press {{key:REC}} while the song plays, the one you put together on {{key:DECK}}, and it is your performance that is kept: mutes, {{key:FILL}}, cards and chords go into the song where they land. Move to any page while you do it. The lane keys still sound, but what you tap is not written, because a Ground can come back many times in a song. Press {{key:REC}} again or {{key:STOP}} to finish. {{key:UNDO}} takes the whole take out, and {{key:SHIFT}} with {{key:CLEAR}} on the song empties one slot of its changes.
 
+With no song yet, {{key:REC}} and then {{key:PLAY}} on the empty song page makes one while you play. Every Ground you go to becomes the next slot, as many times over as you let it go round, with your changes in it. Hold {{key:DECK}} and press a lane key to choose the Ground that comes next.
+
 ### One step at a time
 **Hold** a step and turn a knob, and only that step changes. This works for {{knob:STEP/VELOCITY}} and {{knob:STEP/PROB}}, and for the sound too:
 

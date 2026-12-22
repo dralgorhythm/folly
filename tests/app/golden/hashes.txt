@@ -6,6 +6,7 @@ browse-none 6b25e9942f32f6d5
 colour d22799894410ef2e
 deck-row 014cdebcd9a9b376
 deck-row-empty 9d06119c58eaa163
+deck-row-made 3df3de86e9205aca
 deck-row-take 513da8d0e3bd2fe6
 deck-table c180ece37a12abdb
 drum2 4436da778ecae88f

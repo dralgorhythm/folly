@@ -364,6 +364,16 @@ inline const ScreenStateList& screenStates() {
             for (int k : at) r.tp.taken.push(app::TakeHit{app::RowEvent{1, 0, (uint16_t)k, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 2, 0, 1}}, 0, 0, 0});
             r.ui->tick();
         }},
+        {"deck-row-made", [](Rig& r) {   // no song yet, REC + PLAY: the slots played so far, the last one going round for the second time
+            r.pj->grounds[1].bars = 2;
+            r.key(Key::Glob); r.key(Key::Right); r.key(Key::Rec); r.key(Key::Play);
+            r.tp.draft.slots[0].times = 2;
+            r.tp.draft.slots[1] = app::RowSlot{1, 2, 0, 0};
+            r.tp.draft.n = 2;
+            r.tp.pat = 1; r.tp.shownStep = 21; r.tp.pstep = 22;
+            r.tp.taken.push(app::TakeHit{app::RowEvent{1, 0, 50, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 2, 0, 1}}, 0, 0, 0});
+            r.ui->tick();
+        }},
         {"harmony", [](Rig& r) {   // INFO's face one (H04a): A minor, four chords, the third borrowed; the second sounding, the third dealt next
             r.pj->key = 9; r.pj->scale = 2;
             app::Progression& pg = r.pj->grounds[r.tp.pat].prog;
