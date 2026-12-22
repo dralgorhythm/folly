@@ -25,13 +25,14 @@ CALLS = [   # (who calls through a pointer, whom it can reach); demangled names,
     (r"^gfx::drawScreen\(", r"^gfx::page::draw\w+\(|^(worlds|views)::.*::(face|frame|scene|draw)\("),
     (r"^gfx::page::drawSound\(", r"^gfx::scenes::"),
     (r"^gfx::.*::play\(", ENGINE + r"(compile|start|render|tail)\("),
-    (r"^app::Ui::(turn|apply|key\w+|press\w*|tick|rowKey|loadNow)\(", r"^app::\w+Mode::(apply|key)\("),            # ModeController
+    (r"^app::Ui::(turn|apply|key\w+|pageKey|press\w*|tick|rowKey|loadNow)\(", r"^app::\w+Mode::(apply|key)\("),            # ModeController
     (r"^app::Ui::(bindings|describe|turn|apply|touched)\(", r"^app::\w+Mode::(bindings|describe|place|gap|bar)\("),
     (r"^app::\w+Mode::" + ACTS, r"^app::Ui::(setMode|goBack|selectLane|selectPattern|settle|ensurePage|pressKey|loadSlot|saveSlot|deleteSlot|exportSong|playHand|openSaveMode|browseReselect|refreshSlices)\("),   # app/Panel.h
     (r"^app::Panel::(?!say\()" + ACTS, r"^app::Ui::(settle|ensurePage|selectLane|refreshSlices)\("),
     (r"^app::(Ui|Panel|\w+Mode|RecordSession|SampleBrowser|CardSlots|Undo)::" + ACTS, r"^board::BoardServices::(?!export)"),   # app/Services.h
     (r"^app::ExportSession::", r"^board::BoardServices::export"),
     (r"^AudioEngine::", r"^audio::Instrument::(render|beginBlock)\("),
+    (r"^audio::Sampler::render(Voice)?\(", r"^void audio::Sampler::renderAs<|^audio::Sampler::renderAs<"),   # its loop per kind of hit
     (r"^app::Sequencer::", r"^audio::Instrument::(noteOn|noteOff|reserveAhead|releaseAhead|fx\w+|sliceCut|keepSounding)\("),   # app/Sequencer.h NoteSink
     (r"^app::WorldSlots::", r"^app::Sequencer::worldTap\("),   # its Tap
     (r"^worlds::(start|tick)\(", r"^worlds::.*::(start|tick)\("),
@@ -54,7 +55,13 @@ class Image:
             if at is None or len(part) < 2:
                 continue
             self.line(at, part[1].strip(), part[2] if len(part) > 2 else "")
-        self.memo = {}
+        # a call between flash and ITCM goes through a stub of the linker's, named after the function it jumps to
+        symbols = {n: int(v, 16) & ~1 for v, _, n in (l.split() for l in nm(elf) if len(l.split()) == 3)}
+        for f, name in self.name.items():
+            m = re.match(r"__(.+)_veneer$", name)
+            if m and m[1] in symbols:
+                self.calls[f].add(symbols[m[1]])
+        self.memo, self.ring, self.next = {}, {}, {}
 
     def line(self, at, op, args):
         self.frame[at] += pushed(op, args)
@@ -77,15 +84,57 @@ class Image:
                 self.calls[f].update(dst)
         return lost
 
-    def deepest(self, f, above=()):
-        if f in self.memo:
-            return self.memo[f]
+    def deepest(self, f):
+        """The deepest chain from f. Where functions can call each other round (a page's key opens a page that takes a key), which of them are still
+        unused decides how deep it goes on, so the answer is kept per function and what it can still reach: the same image gives the same number."""
+        if not self.ring:
+            self.rings()
+        ring = self.ring[f]
+        return self.within(f, ring, self.reach(f, ring - {f}))
+
+    def within(self, f, ring, free):
+        """The deepest chain from f through `free`, the functions of its ring it can still reach, and out of the ring."""
+        if (f, free) in self.memo:
+            return self.memo[f, free]
         best = (0, ())
-        for t in self.calls[f]:
-            if t in self.frame and t != f and t not in above:
-                best = max(best, self.deepest(t, above + (f,)))
-        self.memo[f] = (self.frame[f] + best[0], (f,) + best[1])
-        return self.memo[f]
+        for t in self.next[f]:
+            if t not in ring:
+                best = max(best, self.deepest(t))
+            elif t in free:
+                best = max(best, self.within(t, ring, self.reach(t, free - {t})))
+        self.memo[f, free] = (self.frame[f] + best[0], (f,) + best[1])
+        return self.memo[f, free]
+
+    def reach(self, f, free):
+        seen, todo = set(), [f]
+        while todo:
+            for t in self.next[todo.pop()]:
+                if t in free and t not in seen:
+                    seen.add(t)
+                    todo.append(t)
+        return frozenset(seen)
+
+    def rings(self):
+        """Which functions can call each other round (Tarjan's strongly connected components)."""
+        self.next = {f: sorted(t for t in self.calls[f] if t in self.frame and t != f) for f in self.frame}
+        order, low, stack = {}, {}, []
+
+        def visit(f):
+            order[f] = low[f] = len(order)
+            stack.append(f)
+            for t in self.next[f]:
+                if t not in order:
+                    visit(t)
+                if t not in self.ring:
+                    low[f] = min(low[f], low[t])
+            if low[f] == order[f]:
+                ring = frozenset(stack[stack.index(f):])
+                del stack[stack.index(f):]
+                self.ring.update(dict.fromkeys(ring, ring))
+
+        for f in self.next:
+            if f not in order:
+                visit(f)
 
     def root(self, pattern):
         found = [f for f in self.name if re.search(pattern, self.name[f])]
@@ -112,9 +161,12 @@ def pushed(op, args):
     return int(m[1]) if op.startswith("str") and m else 0
 
 
+def nm(elf):
+    return subprocess.run(["arm-none-eabi-nm", elf], capture_output=True, text=True, check=True).stdout.splitlines()
+
+
 def stack_size(elf):
-    out = subprocess.run(["arm-none-eabi-nm", elf], capture_output=True, text=True, check=True).stdout
-    at = {p[-1]: int(p[0], 16) for p in (l.split() for l in out.splitlines()) if p[-1] in ("_sstack", "_estack")}
+    at = {p[-1]: int(p[0], 16) for p in (l.split() for l in nm(elf)) if p[-1] in ("_sstack", "_estack")}
     return at["_estack"] - at["_sstack"]
 
 

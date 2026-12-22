@@ -44,9 +44,7 @@ bars 88
 24.4.60 key Mute tap        # TOM in on 25.1 (Sandpile slips)
 25.2.0 shot two-worlds
 31.3.0 key Fill down        # FILL from beat 3 ...
-32.1.0 key Shift down        # Ground 1b next (SHIFT + ▷: the Ground after, design L9)
-32.1.0 key Right tap
-32.1.0 key Shift up
+32.1.0 key Right tap              # Ground 1b next (the arrow alone: the Ground)
 32.4.90 key Fill up         # ... the drop on 33.1 into 1b at 116 (feel 4)
 33.2.0 shot build
 37.1.0 key Step down        # TEMP held: wreck the STAB (feel 3) ...
@@ -68,9 +66,7 @@ bars 88
 47.4.0 key Spare down        # HAND held: the Dare lifts on 48.1
 47.4.0 lane 2 tap
 47.4.0 key Spare up
-48.1.0 key Shift down        # Ground 2 next (SHIFT + ▷: the Ground after, design L9)
-48.1.0 key Right tap
-48.1.0 key Shift up
+48.1.0 key Right tap              # Ground 2 next (the arrow alone: the Ground)
 48.4.90 key Fill up         # drop on 49.1 into the break: no kick
 49.2.0 shot break
 55.3.0 key Shift down       # SHIFT + FILL: drain to Break by 56.1 ...
@@ -86,9 +82,7 @@ bars 88
 60.4.0 key Spare down        # HAND held: Throw It to the Hall lands on 61.1, the busiest lane washes out ...
 60.4.0 lane 4 tap
 60.4.0 key Spare up
-63.1.0 key Shift down        # Ground 3 next (SHIFT + ▷: the Ground after, design L9)
-63.1.0 key Right tap
-63.1.0 key Shift up
+63.1.0 key Right tap              # Ground 3 next (the arrow alone: the Ground)
 63.1.0 key Fill down        # FILL held two bars: Peak, the plateau ...
 64.2.0 shot plateau
 64.4.0 key Spare down        # ... and dries up on the drop

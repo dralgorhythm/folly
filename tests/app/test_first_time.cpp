@@ -294,7 +294,7 @@ void loadsStartAtTheTop() {
         r.sv.saveSlot(0, *r.pj);
         makeDemo(*r.pj);
         wait(r, 10);
-        for (int i = 0; i < ground; ++i) shifted(r, Key::Right);
+        for (int i = 0; i < ground; ++i) press(r, Key::Right);
         ok(r.tp.pat == ground, "on Ground " + std::to_string(ground + 1));
         press(r, Key::File);
         for (int i = 0; i < 40 && r.ui->slot() != row; ++i) r.ui->turn(4, r.ui->slot() < row ? 1 : -1);
@@ -328,16 +328,17 @@ void noSinglePressLosesASong() {
                         press(r, Key::Ok);
                         tapNotes(r);
                         press(r, Key::Lane);
+                        if (playing) press(r, Key::Play);   // (from HOME: on another song's row PLAY loads that one)
                         const ViewRow& row = viewOf((Place)v);
                         if ((Place)v != Place::Home) press(r, row.key);
                         if (f >= r.ui->faces()) break;
                         for (int i = 0; i < f; ++i) press(r, Key::Right);
                         if ((Place)v == Place::Memory) for (int i = 0; i < 40 && r.ui->slot() < 0; ++i) r.ui->turn(4, 1);   // (on the slot that holds the other song)
-                        if (playing) press(r, Key::Play);
                         const std::vector<uint8_t> card = r.sv.card[0];
                         if (sh) shifted(r, (Key)k); else press(r, (Key)k);
                         ++presses;
                         // (a load is one press, and one UNDO is the way back)
+                        if (name(r) != "PORCH LIGHT" && r.tp.playing) press(r, Key::Stop);   // (PLAY on a tape: UNDO of a whole song asks first while it plays)
                         if (name(r) != "PORCH LIGHT") press(r, Key::SongK);
                         const bool kept = name(r) == "PORCH LIGHT" && r.sv.card[0] == card;
                         ok(kept, std::string(row.name) + " face " + std::to_string(f + 1) + ": key " + std::to_string(k) + (sh ? " with SHIFT" : "") + " loses a song");

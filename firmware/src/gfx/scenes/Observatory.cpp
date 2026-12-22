@@ -8,7 +8,7 @@
 //   TUNE      the planet: low is big
 //   ATTACK, DECAY, SUSTAIN, RELEASE   the constellation in the tall window, read from the left, each star's companion going round with its time
 //   CHORD     the planets on the desk, a note each, the higher the higher
-// A hit starts the moon from the top; the planets are lit as loud as the note is, the candle as long as the index lasts.
+// A hit starts the moon from the top, where it waits when no note sounds; the planets are lit as loud as the note is, the candle as long as the index lasts.
 #include "engines/Fm.h"
 #include "gfx/scenes/Envelope.h"
 #include "gfx/scenes/Scene.h"
@@ -56,7 +56,7 @@ void planet(Canvas& cv, int x, int y, float r, uint32_t lane, float loud) {
 
 void observatory(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const int16_t* v = in.v;
-    const bool on = in.playing && in.ageMs < 60000u;
+    const bool on = in.sounding && in.ageMs < 60000u;
     const float age = on ? (float)in.ageMs : 0.0f;
     const Envelope env{v[f::ATTACK], v[f::DECAY], v[f::SUSTAIN], v[f::RELEASE]};
     const float idx = on ? expf(-kDb60 * age / (float)v[f::IDX_DECAY]) : 0.0f;   // how much of the index is left

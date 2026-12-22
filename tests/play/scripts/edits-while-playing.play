@@ -25,10 +25,8 @@ bars 12
 6.3.0 key Play tap
 7.1.0 key Sub tap           # STEP again: home
 7.1.0 turn 6 -2             # LENGTH, on HOME
-7.1.0 key Shift down        # P3 queued (SHIFT + right twice on HOME: design L9 gave SHIFT + lane key to silent select)
+7.1.0 key Right tap              # P3 queued (SHIFT + right twice on HOME: design L9 gave SHIFT + lane key to silent select)
 7.1.0 key Right tap
-7.1.0 key Right tap
-7.1.0 key Shift up
 9.1.0 key Shift down        # the copied pattern pasted on P3 while it plays
 9.1.0 key Paste tap
 9.1.0 key Shift up

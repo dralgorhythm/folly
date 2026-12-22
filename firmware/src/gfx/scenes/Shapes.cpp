@@ -19,5 +19,18 @@ void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c) {
     cv.columns(cx - half, lo, hi, pick, 2 * half, c, c);
 }
 
+Passing::Passing(int first, uint32_t ageMs, float loud) {
+    constexpr int kSweepMs = 600, kLongest = 72;   // half its length; as fast as the light on PRISM's OSC page
+    const int half = nearest(loud * (float)kLongest), at = first + (int)(ageMs % kSweepMs) * (kWidth + kLongest - first) / kSweepMs;
+    from = at - half < first ? first : at - half;
+    to = at + half > kWidth ? kWidth : at + half;
+}
+void Passing::draw(Canvas& cv, const int16_t* ys, int floor, uint32_t c) const {
+    int a = from, b = to;
+    while (b > a && ys[b - 1] >= floor) --b;
+    while (a < b && ys[a] >= floor) ++a;
+    if (b - a >= kPx) cv.curve(a, ys + a, b - a, 7, c);
+}
+
 }  // namespace scenes
 }  // namespace gfx

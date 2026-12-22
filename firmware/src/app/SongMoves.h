@@ -9,8 +9,6 @@
 #include <stdint.h>
 #include <string.h>
 
-#include <algorithm>
-
 #include "app/Cards.h"   // kKnobMischief
 #include "app/FxParams.h"
 #include "app/Model.h"
@@ -122,7 +120,7 @@ DBOY_COLD inline KnobRange knobRange(const SongKnob& k, ParamsOf paramsOf) {
 }
 
 // ---- the list (Project::moves), in moveKey order. Edits: the main loop, audio held.
-inline int moveFirst(const MoveList& l, uint64_t key) {   // the first at or after `key`
+__attribute__((noinline)) inline int moveFirst(const MoveList& l, uint64_t key) {   // the first at or after `key`
     int lo = 0, hi = l.n;
     while (lo < hi) {
         const int mid = (lo + hi) / 2;
@@ -147,6 +145,23 @@ inline bool moveSet(MoveList& l, const SongMove& m) {
     l.v[at] = m;
     ++l.n;
     return true;
+}
+// By key, and of two on one step the lower value first (which comes later in a damaged file must not decide).
+DBOY_COLD inline void movesSort(SongMove* v, int n) {
+    int gap = 1;
+    while (gap < n) gap = gap * 3 + 1;
+    for (; gap; gap /= 3)
+        for (int i = gap; i < n; ++i) {
+            const SongMove m = v[i];
+            const uint64_t key = moveKey(m);
+            int j = i;
+            for (; j >= gap; j -= gap) {
+                const uint64_t k = moveKey(v[j - gap]);
+                if (k < key || (k == key && v[j - gap].value <= m.value)) break;
+                v[j] = v[j - gap];
+            }
+            v[j] = m;
+        }
 }
 constexpr uint64_t slotKey(int slot) { return (uint64_t)slot << 56; }
 inline int movesFrom(const MoveList& l, int slot) { return moveFirst(l, slotKey(slot)); }   // where slot `slot`'s begin
@@ -174,10 +189,8 @@ DBOY_COLD inline void sanitizeMoves(Project& pj, ParamsOf paramsOf) {
         if (k && moveKey(l.v[k - 1]) >= moveKey(m)) sorted = false;
         l.v[k++] = m;
     }
-    if (!sorted) {   // (a damaged file only.) A heap sort keeps no order between equals: the place in the file would decide, so the value does
-        const auto less = [](const SongMove& a, const SongMove& b) { return moveKey(a) != moveKey(b) ? moveKey(a) < moveKey(b) : a.value < b.value; };
-        std::make_heap(l.v, l.v + k, less);
-        std::sort_heap(l.v, l.v + k, less);
+    if (!sorted) {   // (a damaged file only)
+        movesSort(l.v, k);
         int n = 0;
         for (int i = 0; i < k; ++i) {
             if (n && moveKey(l.v[n - 1]) == moveKey(l.v[i])) --n;
@@ -190,7 +203,7 @@ DBOY_COLD inline void sanitizeMoves(Project& pj, ParamsOf paramsOf) {
 }
 
 // ---- what a knob is at a step
-// From `step` to the next one it goes from `from` to `to` in a line. `moved`: the slot has set it by now (else it is what it was when the slot began).
+// `from` on `step`, `to` on the next one: it goes from one to the other in a line, or jumps on the next. `moved`: the slot has set it by now (else it is what it was when the slot began).
 struct KnobNow { int16_t from = 0, to = 0; bool moved = false; };
 inline KnobNow knobNow(const MoveList& l, int slot, const SongKnob& k, uint32_t step, bool jumps) {
     KnobNow r;
@@ -200,9 +213,10 @@ inline KnobNow knobNow(const MoveList& l, int slot, const SongKnob& k, uint32_t 
     if (a.slot != slot || !(knobOf(a) == k)) return r;
     r.moved = true;
     r.from = r.to = a.value;
-    if (jumps || next >= l.n) return r;
+    if (next >= l.n) return r;
     const SongMove& b = l.v[next];
     if (b.slot != slot || !(knobOf(b) == k)) return r;
+    if (jumps) { if (b.step == step + 1) r.to = b.value; return r; }
     const int32_t len = b.step - a.step, d = b.value - a.value;
     const auto at = [&](uint32_t s) { return (int16_t)(a.value + d * (int32_t)(s - a.step) / len); };
     r.from = at(step);
@@ -222,7 +236,11 @@ inline bool knobBefore(const MoveList& l, int slot, const SongKnob& k, int16_t& 
 // into the song together, thinned to what the ear needs. From the first turn in a slot to its end the knob is the hand's: what the song had there goes.
 class MoveTake {
    public:
-    int count() const { return n_; }
+    int count() const { return n_ + lost_; }
+    uint32_t lastIn(int slot) const { return n_ && s_[n_ - 1].slot == slot ? s_[n_ - 1].step : 0; }   // the step of the last turn, if it was in `slot`
+    template <class Fn>
+    void each(int slot, Fn&& fn) const { for (int i = 0; i < n_; ++i) if (s_[i].slot == slot) fn(knobOf(s_[i])); }   // its knobs, some more than once
+    int runs() const { return runs_; }   // the knobs write() found turned, one for each slot they were turned in
     void clear() { n_ = lost_ = 0; }
     // The knob reached `value`, `step` steps into slot `slot`. (Full: this one is not kept; write() counts it.)
     void turned(int slot, uint32_t step, const SongKnob& k, int value) {
@@ -235,12 +253,14 @@ class MoveTake {
     // Into `l`, a copy of the song's list (the caller puts it back with the audio held: one copy, however long the take), and the take is empty again.
     // Returns how many had no room.
     DBOY_COLD int write(const Project& pj, MoveList& l, ParamsOf paramsOf) {
-        std::sort(s_, s_ + n_, [](const SongMove& a, const SongMove& b) { return moveKey(a) < moveKey(b); });
+        movesSort(s_, n_);
         int lost = lost_;
+        runs_ = 0;
         for (int i = 0; i < n_;) {
             int end = i + 1;
             while (end < n_ && s_[end].slot == s_[i].slot && knobOf(s_[end]) == knobOf(s_[i])) ++end;
             if (s_[i].slot < pj.rowLen) lost += run(l, i, end, knobRange(knobOf(s_[i]), paramsOf));
+            ++runs_;
             i = end;
         }
         clear();
@@ -288,7 +308,7 @@ class MoveTake {
     }
 
     SongMove s_[cap::kSongMoves];
-    int n_ = 0, lost_ = 0;
+    int n_ = 0, lost_ = 0, runs_ = 0;
 };
 
 }  // namespace app
