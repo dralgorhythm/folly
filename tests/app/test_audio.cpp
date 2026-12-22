@@ -814,6 +814,50 @@ static void testMidi(SampleLib* lib) {
         r.run(3000);
         ok(r.inst->activeVoices(1) == 0, "ch 12's note-off ends it on the part it started on");
     }
+    {   // the chord keyboard (app/ChordKeys.h): channel 16 while no lane is on it, and every channel with HARMONY held, plays no lane
+        InstRig r(lib);
+        midi::SpscQueue<64> ctl;
+        uint32_t down[4];
+        midi::Event e;
+        r.inst->setMidi(&in, recordOut);
+        r.inst->setControlOut(&ctl);
+        r.pj->sounds[0].params[engines::prism::SUSTAIN] = 1000;
+        r.pj->sounds[0].params[engines::prism::RELEASE] = 5;
+        send(On, 16, 60, 100);
+        r.run(50);
+        r.inst->chordKeys(down);
+        ok(ctl.pop(e) && e.type == midi::Type::NoteOn && e.data1 == 60 && down[1] == 1u << 28 && r.inst->activeVoices(0) == 0, "ch 16: a chord key, and no lane plays");
+        send(Off, 16, 60, 0);
+        r.run(1);
+        r.inst->chordKeys(down);
+        ok(!down[1] && !ctl.pop(e), "let go");
+        send(On, 1, 64, 100);
+        r.run(20);
+        ok(r.inst->activeVoices(0) == 1 && !ctl.pop(e), "ch 1 still plays lane 1");
+        r.inst->setChordKeys(true);
+        send(On, 1, 67, 100);
+        r.run(20);
+        r.inst->chordKeys(down);
+        ok(r.inst->activeVoices(0) == 1 && ctl.pop(e) && e.data1 == 67 && down[2] == 1u << 3, "HARMONY held: ch 1's keys are chords too");
+        send(Off, 1, 64, 0);
+        r.run(3000);
+        ok(r.inst->activeVoices(0) == 0, "a lane's note struck before the hold still gets its note-off");
+        r.inst->setChordKeys(false);
+        send(Off, 1, 67, 0);
+        r.run(1);
+        r.inst->chordKeys(down);
+        ok(!(down[0] | down[1] | down[2] | down[3]), "a chord key let go after HARMONY is let go");
+        r.pj->sounds[1].midiCh = 16;
+        r.pj->sounds[1].params[engines::prism::SUSTAIN] = 1000;
+        send(On, 16, 60, 100);
+        r.run(50);
+        ok(r.inst->activeVoices(1) == 1 && !ctl.pop(e), "a lane on ch 16 has it");
+        for (int k = 0; k < 70; ++k) { send(On, 1, k, 0); r.run(1); }   // (note-offs for notes never on)
+        r.inst->setRendering(true);
+        send(On, 16, 60, 100);
+        r.run(1);
+        ok(!ctl.pop(e), "a render hears no keyboard");
+    }
     {   // out: each lane's notes go out on its channel, every note-on gets its note-off
         InstRig r(lib);
         gSent.clear();

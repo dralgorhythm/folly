@@ -454,6 +454,11 @@ The second face of {{key:INFO}} is the setup. The top row is the song's; press {
 
 A lane alone on its channel is played by the whole keyboard. Lanes that share a channel, like drums on 10, each answer to one note.
 
+### A keyboard for the chords
+Notes on channel 16 play no lane. They set the chord that the lanes on `KEY` and `CHORD` follow. One finger is the chord built on that note, and a whole chord is read as the nearest one in the key.
+
+While the song plays, the chord starts on the next bar line and stays for as long as you hold it. When it is stopped, each chord is written into the Ground's row of chords. If your keyboard can't change its channel, hold {{key:INFO}} while you play. {{ref:harmony}} has the rest.
+
 ### From a pedal or a controller
 These work on every channel.
 

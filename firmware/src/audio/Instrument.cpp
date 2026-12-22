@@ -601,15 +601,28 @@ void Instrument::runClock() {
     if (pulseLeft_ > 0) pulseLeft_ -= (int)blockFrames_;
 }
 
+// A keyboard's note that sets the chord and not a lane's: true, the lanes don't get it. A note-off goes on to them as well: a key struck before
+// HARMONY went down is still a lane's to let go.
+DBOY_COLD bool Instrument::chordNote(const midi::Event& e) {
+    volatile uint32_t& w = chordDown_[(e.data1 >> 5) & 3];   // count-ok: 128 notes in words
+    const uint32_t bit = 1u << (e.data1 & 31);
+    if (e.type != midi::Type::NoteOn || !e.data2) { w = w & ~bit; return false; }
+    constexpr int kCh = midi::ControlMap::kChordChannel;
+    if (!ctlOut_ || !(chordAll_ || (e.channel + 1 == kCh && lanesOnChannel(*pj_, kCh) == 0))) return false;
+    if (ctlOut_->push(e)) w = w | bit;
+    return true;
+}
+
 void Instrument::takeMidi() {
     if (!midiIn_) return;
     midi::Event e;
     while (midiIn_->pop(e)) {
-        if (rendering_) continue;
+        if (rendering_) { for (volatile uint32_t& w : chordDown_) w = 0; continue; }   // (a note-off dropped here would hold its chord for good)
         if (midi::ControlMap::is(e)) {   // a switcher's or controller's message (midi/ControlMap.h): the main loop acts on it
             if (ctlOut_) ctlOut_->push(e);
             continue;
         }
+        if (e.type <= midi::Type::NoteOn && chordNote(e)) continue;
         const int ch = e.channel + 1;
         // the synth parts the message is for: those of the lanes on its channel, or the part on screen
         auto forParts = [&](auto fn) {

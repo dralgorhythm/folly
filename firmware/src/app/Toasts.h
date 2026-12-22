@@ -23,6 +23,7 @@
     X(WorldB, "WORLD B")                                    \
     X(InKey, "IN KEY")                                      \
     X(Borrowed, "BORROWED")                                 \
+    X(NoChordInKey, "NO CHORD IN KEY")                      \
     X(ReadOnlyMidi, "MIDI IS PER LANE")                     \
     X(ReadOnly, "@ IS READ ONLY")                           \
     /* the transport, patterns and lanes */                 \

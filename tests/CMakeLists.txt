@@ -210,6 +210,11 @@ target_include_directories(phrase_card PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fi
 target_link_libraries(phrase_card PRIVATE fw_dsp_config)
 target_compile_definitions(phrase_card PRIVATE DBOY_ALL_PHRASES=1 DBOY_PHRASE_TABLE="${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/app/PhraseTable.inc")
 target_compile_definitions(project_file_v10_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_PHRASE_CARD="${CMAKE_CURRENT_SOURCE_DIR}/../content/phrases/card")
+# A keyboard on MIDI IN sets the chord (M15, app/ChordKeys.h).
+add_executable(chord_keys_test app/test_chord_keys.cpp)
+target_include_directories(chord_keys_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(chord_keys_test PRIVATE -Wall -Wextra)
+add_test(NAME chord_keys COMMAND chord_keys_test)
 # Phrases from Standard MIDI Files (F05 #311, app/MidiPhrase.*) and their fuzzer (tests/fuzz/fuzz_midi.cpp, under ASan and UBSan).
 add_executable(midi_phrase_test app/test_midi_phrase.cpp ../firmware/src/app/MidiPhrase.cpp ${_v10_file_srcs})
 target_include_directories(midi_phrase_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
