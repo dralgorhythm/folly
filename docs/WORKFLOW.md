@@ -23,7 +23,7 @@ Planned work is in GitHub Issues, and nowhere else. A milestone is an outcome a 
 
 ## When several changes are in flight
 
-The integrator holds the order in the issue labelled `queue`; read it before you merge. An issue names the hot files it touches.
+The integrator holds the order in the issue labelled `queue`; read it before you merge. When `main` is red, the repair and its owner stand at its top: look there before you start one. An issue names the hot files it touches.
 
 - **Hot files:** `app/Sequencer.*`, `app/Transport.h`, `app/Ui.*`, `app/modes/Views.*`, each picture in `tests/app/golden/` (a file, not the folder),
   `tests/play/scripts` and `golden`, `web/www/web-state.js`. Several PRs may be open on one: most don't touch the same lines. The queue's head
