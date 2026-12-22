@@ -36,10 +36,9 @@ void formatDisplay(Text& out, const core::ParamDef& d, int v) {
         case Display::Permille: out.num((v + 5) / 10).ch('%'); break;
         case Display::Bipolar: out.sgn(v / 10).ch('%'); break;
         case Display::Pitch: {   // tenths of a MIDI semitone: the note and its frequency
-            static const char* const kNotes[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
             const int semi = (v + 5) / 10;
             const double hz = 440.0 * exp2f((v / 10.0f - 69.0f) / 12.0f);
-            out.add(kNotes[((semi % 12) + 12) % 12]).num(semi / 12 - 1).ch(' ');
+            out.add(kNoteNames[mod(semi, 12)]).num(semi / 12 - 1).ch(' ');
             if (hz < 1000.0) out.num((long)(hz + 0.5)); else out.fixed(hz / 1000.0, 1).ch('k');
             out.add("Hz");
             break;

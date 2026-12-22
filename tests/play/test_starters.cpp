@@ -126,8 +126,6 @@ void keepDrums(app::Project& pj) {
 // kMoreHits at least, so a turn of the knob is heard, and at BREAK the kick has gone or thinned, so there is something to come back to.
 constexpr float kMoreHits = 1.08f;
 constexpr float kBreakKick = 0.55f;   // of the hits it has at GROUND, at most
-// Their threads are writing these (the demo set's trials, the dance pack). This list only gets shorter.
-constexpr uint16_t kOwesEnergy[] = {64, 65, 66, 67};
 
 void energyLevels(app::Project& pj, const app::StarterDef& s, const char* name) {
     using namespace app;
@@ -144,7 +142,6 @@ void energyLevels(app::Project& pj, const app::StarterDef& s, const char* name) 
     }
     g.rest = s.rest;
     printf("%-16s ENERGY, hits: %4d %4d %4d %4d, kick %2d %2d %2d %2d; at rest (%d) %08x\n", name, all[0], all[1], all[2], all[3], kick[0], kick[1], kick[2], kick[3], s.rest, (unsigned)mark);
-    if (std::find(std::begin(kOwesEnergy), std::end(kOwesEnergy), s.card) != std::end(kOwesEnergy)) return;
     for (int e = 1; e < cap::kRanks; ++e)
         CHECK((float)all[e] >= (float)all[e - 1] * kMoreHits, "%s: ENERGY at level %d plays %d hits, one under it %d: write `when` in its brief (tools/starters.py)", name, e, all[e], all[e - 1]);
     if (s.rest != EN_BREAK) CHECK((float)kick[EN_BREAK] <= (float)kick[EN_GROUND] * kBreakKick, "%s: the kick stays at BREAK, %d hits of %d", name, kick[EN_BREAK], kick[EN_GROUND]);
