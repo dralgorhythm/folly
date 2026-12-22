@@ -1025,11 +1025,13 @@ struct CardPresets : PresetStorage {
         return true;
     }
     bool readIndex(size_t offset, uint8_t* buf, size_t len) override {
-        if (!card.mounted() || f_open(&gFile, kIndexPath, FA_READ) != FR_OK) return false;
+        if (!card.mounted()) return false;
+        if (offset == 0) {   // one open for all of it, as for a write
+            if (f_open(&gFile, kIndexPath, FA_READ) != FR_OK) return false;
+            indexOpen_ = true;
+        }
         UINT got = 0;
-        const bool ok = f_lseek(&gFile, offset) == FR_OK && f_read(&gFile, buf, (UINT)len, &got) == FR_OK && got == len;
-        f_close(&gFile);
-        return ok;
+        return indexOpen_ && f_tell(&gFile) == offset && f_read(&gFile, buf, (UINT)len, &got) == FR_OK && got == len;
     }
     static void pathOf(char* path, const char* name) {
         strcpy(path, kPresetDir);

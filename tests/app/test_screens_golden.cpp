@@ -3,12 +3,13 @@
 // change a pixel (the extractions out of app::Ui) keeps this green with NO change in tests/app/golden/.
 //
 //   ctest --test-dir tests/build -R screens_golden              the gate
-//   DBOY_UPDATE_GOLDEN=1 tests/build/screens_golden_test        rewrite the references (and golden/hashes.txt): for a change that MEANS to change what
+//   DBOY_UPDATE_GOLDEN=1 tests/build/screens_golden_test        rewrite the references (.pgm and .hash): for a change that MEANS to change what
 //                                                               the screen shows. Look at the changed .pgm files in the review, and say why.
 //   tests/build/render_screens <dir> [state ...]                the same states as colour PPM files, to look at
 //
 // A reference is two things: golden/<state>.pgm, the picture in grey (P5, full size: it opens in any viewer, and a difference is located in it),
-// and a line of golden/hashes.txt, the FNV-1a of the exact RGB565 frame (so a change of colour alone, with the same grey, fails too).
+// and golden/<state>.hash, the FNV-1a of the exact RGB565 frame (so a change of colour alone, with the same grey, fails too). A file each, not one
+// list: two PRs that change different screens never conflict.
 // On a failure the picture drawn is written as golden_actual/<state>.pgm (in the working directory) beside the reference's name, with how many
 // pixels differ and where.
 // The states are the host's: the library of content/presets, HostServices' clock and dice. Floating point is the host's with fused multiply-add
@@ -18,6 +19,7 @@
 #include <stdlib.h>
 #include <sys/stat.h>
 
+#include <filesystem>
 #include <functional>
 #include <set>
 #include <map>
@@ -82,14 +84,16 @@ static std::map<std::string, int> readCuts(const std::string& path) {
     return m;
 }
 
-static std::map<std::string, uint64_t> readHashes(const std::string& path) {
+static std::map<std::string, uint64_t> readHashes(const std::string& dir) {
     std::map<std::string, uint64_t> m;
-    FILE* f = fopen(path.c_str(), "r");
-    if (!f) return m;
-    char name[128];
-    unsigned long long h;
-    while (fscanf(f, "%127s %llx", name, &h) == 2) m[name] = h;
-    fclose(f);
+    for (const auto& e : std::filesystem::directory_iterator(dir)) {
+        if (e.path().extension() != ".hash") continue;
+        FILE* f = fopen(e.path().c_str(), "r");
+        unsigned long long h = 0;
+        ok(f && fscanf(f, "%llx", &h) == 1, e.path().filename().string() + " holds a hash");
+        if (f) fclose(f);
+        m[e.path().stem().string()] = h;
+    }
     return m;
 }
 
@@ -179,7 +183,7 @@ int main() {
     for (const char* s : {"world_fireflies", "world_sandpile", "world_ringing", "world_loom", "world_constellation", "world_tombola", "world_traffic", "world_empty"}) viewIsPureDraw(s);
     everyKnobIsDrawn();
 
-    const std::map<std::string, uint64_t> want = readHashes(dir + "/hashes.txt");
+    const std::map<std::string, uint64_t> want = readHashes(dir);
     std::map<std::string, uint64_t> have;
     std::map<std::string, int> cutsHave;
     const std::map<std::string, int> cutsMax = readCuts(dir + "/../text_cuts.txt");
@@ -225,12 +229,13 @@ int main() {
     }
 
     if (update) {
-        FILE* f = fopen((dir + "/hashes.txt").c_str(), "w");
-        ok(f != nullptr, "hashes.txt written");
-        if (f) {
-            for (const auto& [name, h] : have) fprintf(f, "%s %016llx\n", name.c_str(), (unsigned long long)h);
-            fclose(f);
+        for (const auto& [name, h] : have) {
+            FILE* f = fopen((dir + "/" + name + ".hash").c_str(), "w");
+            ok(f != nullptr, name + ".hash written");
+            if (f) { fprintf(f, "%016llx\n", (unsigned long long)h); fclose(f); }
         }
+        for (const auto& [name, h] : want)   // a state that is gone takes its reference along
+            if (!have.count(name)) for (const char* ext : {".hash", ".pgm"}) std::filesystem::remove(dir + "/" + name + ext);
         printf("references of %zu screens written to %s\n", have.size(), dir.c_str());
         FILE* cf = fopen((dir + "/../text_cuts.txt").c_str(), "w");
         ok(cf != nullptr, "text_cuts.txt written");
@@ -245,8 +250,8 @@ int main() {
         }
     } else {
         // no reference without a state (a renamed or removed state would leave its picture behind)
-        for (const auto& [name, h] : want) ok(have.count(name), name + " is in golden/hashes.txt but is no state of ScreenStates.h: delete it (or DBOY_UPDATE_GOLDEN=1 rewrites the list)");
-        for (const auto& [name, h] : have) ok(want.count(name), name + " has no line in golden/hashes.txt: DBOY_UPDATE_GOLDEN=1");
+        for (const auto& [name, h] : want) ok(have.count(name), "golden/" + name + ".hash is no state of ScreenStates.h: DBOY_UPDATE_GOLDEN=1 removes it");
+        for (const auto& [name, h] : have) ok(want.count(name), name + ".hash is not in tests/app/golden: DBOY_UPDATE_GOLDEN=1");
     }
     printf("largest display list: %zu B (%s) of the %zu B frame arena\n", mostUsed, mostName.c_str(), gfx::kFrameArenaBytes);
     printf("%zu screens, %d of %d checks failed\n", have.size(), fails, checks);

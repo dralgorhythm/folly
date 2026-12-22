@@ -5,6 +5,7 @@
 
 #include "Global.h"
 #include "audio/AudioRenderer.h"
+#include "audio/LateBlocks.h"
 #include "audio/Recorder.h"
 #include "perf/CycleCounter.h"
 
@@ -27,7 +28,8 @@ class AudioEngine {
     float loadLast() const { return (float)stats.last / (float)budgetCycles(); }
     float loadPeak() const { return (float)stats.max / (float)budgetCycles(); }
 
-    perf::BlockStats stats;
+    perf::BlockStats stats;      // how long the renders take
+    audio::LateBlocks late;      // ... and whether they were in time, which a hold on the interrupt spoils without a slow render
     volatile uint32_t i2sOverruns = 0;
     volatile uint32_t i2sUnderruns = 0;
 

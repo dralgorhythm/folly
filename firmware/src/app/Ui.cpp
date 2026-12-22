@@ -237,6 +237,7 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.songPlaying = songOn();
     f.tp.pat = tp_.pat;
     f.tp.nextPat = tp_.nextPat;
+    f.tp.bpm = (uint16_t)tempoHeard(pj_, tp_, pj_.grounds[tp_.pat].bpm);
     f.tp.fill = tp_.fill;
     f.tp.songIdx = tp_.songIdx;
     f.tp.playRow = d ? (uint8_t)(d->n - 1) : tp_.playRow;
