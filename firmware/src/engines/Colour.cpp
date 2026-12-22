@@ -16,9 +16,9 @@ const ParamDef kParamDefs[kParams] = {
     {"ENV", -1000, 1000, 0, Display::Bipolar, kLv, nullptr},    {"DRIVE", 0, 1000, 0, Display::Permille, kLv, nullptr},
     {"LEVEL", -600, 60, 0, Display::TenthDb, kLv, nullptr},     {"PAN", -1000, 1000, 0, Display::Bipolar, kLv, nullptr},
     {"REVERB", 0, 1000, 0, Display::Permille, kLv, nullptr},    {"DELAY", 0, 1000, 0, Display::Permille, kLv, nullptr},
-    {"ENV DECAY", 10, 2000, 200, Display::Ms, 0, nullptr},    {"BITS", 0, 1000, 0, Display::Permille, 0, nullptr},
+    {"ENV DECAY", 10, 2000, 200, Display::Ms, 0, nullptr},    {"BITS", 0, 1000, 0, Display::Crush, 0, nullptr},
     {"RATE", 0, 1000, 0, Display::Permille, 0, nullptr},       {"DRIFT", 0, 1000, 0, Display::Permille, 0, nullptr},
-    {"DUCK", 0, 1000, 0, Display::Permille, 0, nullptr},
+    {"DUCK", 0, 1000, 0, Display::Permille, 0, nullptr},       {"LOUD", 0, 60, 0, Display::Plain, 0, nullptr},
 };
 const PageDef kPage = {"COLOUR", Group::Colour, {FILTER, RESO, ENV, DRIVE, LEVEL, PAN, DELAY, REVERB}};
 const PageDef kDeepPage = {"COLOUR+", Group::Colour, {ENV_DECAY, BITS, RATE, DRIFT, DUCK, kNoParam, kNoParam, kNoParam}};
@@ -33,10 +33,20 @@ constexpr float kBitsTop = 10.0f, kBitsSpan = 8.0f;   // BITS just on, and what 
 // The median loudness DRIVE added over the 82 lanes of the twelve Starters (5 s of each, K-weighted), as the gain that takes it off again.
 constexpr struct { int16_t at; float cut; } kDriveCuts[] = {{0, 1.0f}, {30, 0.912f}, {60, 0.776f}, {100, 0.603f}, {150, 0.432f}, {200, 0.320f},
                                                             {250, 0.245f}, {350, 0.209f}, {500, 0.178f}, {700, 0.155f}, {1000, 0.140f}};
+constexpr float kClipGain = 1.5f;   // what drive() gives the clipped signal
+constexpr float driveGain(int drive) { return 1.0f + 9.0f * ((float)drive * 0.001f); }
+constexpr float driveMix(int drive) { return drive >= 250 ? 1.0f : (float)drive * 0.001f * 4.0f; }   // fades the clipper in over the first quarter of the knob: no jump off zero
 }  // namespace
 
-float driveCut(int drive) {
+__attribute__((optimize("Os"))) float driveCut(int drive, int loud) {   // (a turn or a lock, never a sample)
     if (drive <= 0) return 1.0f;
+    if (loud > 0) {
+        // The clipped signal's level is a soft knee in its own: 1.5 g under it, a ceiling over it. kKnee is fitted to 552 sounds (every preset,
+        // Starter lane and demo lane, 10 places of the knob each; docs/manifest/2026-12-22-drive-by-loudness.md).
+        constexpr float kKnee = 0.8f, kLog2TenOver10 = 0.33219281f;
+        const float g = driveGain(drive), mix = driveMix(drive), x2 = g * g * lean::fastExp2(-kLog2TenOver10 * (float)loud) * (1.0f / (kKnee * kKnee));
+        return 1.0f / (1.0f - mix + mix * kClipGain * g / sqrtf(1.0f + x2));
+    }
     for (size_t i = 1; i < sizeof kDriveCuts / sizeof kDriveCuts[0]; ++i) {
         const auto &a = kDriveCuts[i - 1], &b = kDriveCuts[i];
         if (drive < b.at) return a.cut + (b.cut - a.cut) * (float)(drive - a.at) / (float)(b.at - a.at);
@@ -52,14 +62,14 @@ int16_t bitsFromOld(int16_t bits) {
 // The patch in groups, each from its own values: compile() runs them all, lay() only those whose values moved (a step's lock).
 namespace {
 constexpr uint32_t bit(Param q) { return 1u << q; }
-constexpr uint32_t kFilterGroup = bit(FILTER) | bit(ENV), kGainGroup = bit(LEVEL) | bit(PAN) | bit(DRIVE);   // (DRIVE: its cut, taken after BITS so the crusher hears the driven level)
+constexpr uint32_t kFilterGroup = bit(FILTER) | bit(ENV), kGainGroup = bit(LEVEL) | bit(PAN) | bit(DRIVE) | bit(LOUD);   // (DRIVE: its cut, taken after BITS so the crusher hears the driven level)
 bool filterRuns(const int16_t* v) { return v[FILTER] < -kDeadZone || v[FILTER] > kDeadZone; }
 uint8_t partsOf(const int16_t* v) {   // the parts these values run (Part bits): all that a lane's cost depends on
     const bool filterOn = filterRuns(v);
     return (uint8_t)((filterOn ? kFilter : 0) | (filterOn && v[ENV] != 0 ? kFilterEnv : 0) | (v[DRIVE] > 0 ? kDrive : 0) | (v[BITS] > 0 ? kBits : 0) |
                      (v[RATE] > 0 ? kRate : 0));
 }
-void groups(const int16_t* v, float sr, uint32_t moved, Patch& p) {
+__attribute__((optimize("Os"))) void groups(const int16_t* v, float sr, uint32_t moved, Patch& p) {
     const int f = v[FILTER];
     if (moved & kFilterGroup) {
         p.mode = f < 0 ? 0 : 2;
@@ -68,10 +78,9 @@ void groups(const int16_t* v, float sr, uint32_t moved, Patch& p) {
     }
     if (moved & bit(RESO)) p.q = 0.7071f * powf(2.0f, 4.0f * (float)v[RESO] * 0.001f);
     if (moved & bit(ENV_DECAY)) p.envK = expf(-6.9f * (float)kCtl / ((float)v[ENV_DECAY] * 0.001f * sr));   // per control block, -60 dB over ENV DECAY
-    const float d = (float)v[DRIVE] * 0.001f;
     if (moved & bit(DRIVE)) {
-        p.driveG = 1.0f + 9.0f * d;
-        p.driveMix = d * 4.0f > 1.0f ? 1.0f : d * 4.0f;   // fades the clipper in over the first quarter of the knob: no jump off zero
+        p.driveG = driveGain(v[DRIVE]);
+        p.driveMix = driveMix(v[DRIVE]);
     }
     if (moved & bit(BITS)) {
         const float bits = kBitsTop - kBitsSpan * (float)v[BITS] * 0.001f;
@@ -82,7 +91,7 @@ void groups(const int16_t* v, float sr, uint32_t moved, Patch& p) {
     p.parts = partsOf(v);
     if (moved & kGainGroup) {
         const float level = v[LEVEL] <= -600 ? 0.0f : v[LEVEL] == 0 ? 1.0f : powf(10.0f, (float)v[LEVEL] * 0.005f);   // (0 dB is exactly 1, and no libm)
-        const float g = level * driveCut(v[DRIVE]);
+        const float g = level * driveCut(v[DRIVE], v[LOUD]);
         const float pan = (float)v[PAN] * 0.001f;
         p.gainL = g * (pan > 0.0f ? 1.0f - pan : 1.0f);
         p.gainR = g * (pan < 0.0f ? 1.0f + pan : 1.0f);
@@ -171,7 +180,7 @@ void level(State& s, float* inL, float* inR, int n) {
 
 namespace {
 inline float drive(float x, const Patch& p) {
-    return x + p.driveMix * (1.5f * lean::softClip(p.driveG * x) - x);   // 1.5 softClip(g x): full scale stays full scale, quiet parts come up
+    return x + p.driveMix * (kClipGain * lean::softClip(p.driveG * x) - x);   // 1.5 softClip(g x): full scale stays full scale, quiet parts come up
 }
 inline float crush(float x, const Patch& p) { return (float)lean::floorInt(x * p.bitScale + 0.5f) * p.bitInv; }
 

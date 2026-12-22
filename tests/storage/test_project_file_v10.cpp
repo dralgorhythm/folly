@@ -1015,6 +1015,14 @@ static void testDeck() {
        "a move this build cannot make is dropped, the rest close up");
     ok(!b.minted[1].id && !b.minted[2].id && b.hand[3] == id && !b.hand[4] && !b.hand[5] && b.hand[6] == 999,
        "an id is one card; a card left with no move is gone, and the hand lets go of it (a deck id this build lacks stays)");
+    // a dropped card in front of a good one: the good one moves up, as the file (which keeps no gaps) loads it back
+    memcpy(&b, &a, sizeof a);
+    b.minted[1] = b.minted[0]; b.minted[1].id = (uint16_t)(kMintBase + 2);
+    b.minted[0].slot = 0xff;
+    sanitize(b, registryParams);
+    ok(b.minted[0].id == kMintBase + 2 && b.minted[0].nFx == 6 && !b.minted[1].id && !b.hand[3], "a dropped card leaves no gap, and its neighbour moves up");
+    f = save(b);
+    ok(load(f, c) && !memcmp(&b, &c, sizeof b), "so what is left round-trips");
     // more than six held: the six that travelled furthest across their range, in TEMP's order
     log = app::TempLog{};
     log.held = 1;
@@ -1120,6 +1128,7 @@ static void testEveryByteIsSaved() {
 // project's and need nothing here. Never save the file again from a later build: it is what that day's build wrote.
 static void makeEveryField(Project& pj) {
     makeTypical(pj);
+    for (Sound& so : pj.sounds) so.colour[engines::colour::LOUD] = 0;   // (its sounds are from the day before LOUD, and none is made up for them)
     pj.key = 5; pj.scale = 3; pj.master = 91; pj.tempRelease = 1; pj.tempLand = 2; pj.kit = 7; pj.clock = 1;
     Sound& s = pj.sounds[0];
     s.voices = 3; s.priority = 2; s.mute = 1; s.midiCh = 11; s.midiNote = 47; s.trim = -225; s.role = (uint8_t)app::Role::Lead;

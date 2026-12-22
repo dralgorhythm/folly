@@ -1079,7 +1079,7 @@ void Ui::chordKey(int key) {
     }
     const int degree = key < kDegrees ? key : lastChord_;
     lastChord_ = (uint8_t)degree;
-    playChord(degree, false, false);
+    playChord(degree, false, false, true);
 }
 
 static const char* chordName(int degree) {
@@ -1087,7 +1087,7 @@ static const char* chordName(int degree) {
     return kNumerals[clampi(degree, 0, lim::kChordDegree.hi)];
 }
 // A chord of the key, from a lane key or a MIDI keyboard (app/ChordKeys.h). Playing, it lands: with REC, in the slot it replaces too.
-void Ui::playChord(int degree, bool borrow, bool again) {
+void Ui::playChord(int degree, bool borrow, bool again, bool stays) {
     Str<40> lab, name;
     name.add(chordName(degree));
     if (borrow) name.add(" BORROWED");
@@ -1103,7 +1103,7 @@ void Ui::playChord(int degree, bool borrow, bool again) {
     if (recHeld_) recUsed_ = true;
     const core::LandGrid grid = ps.shift && !again ? core::LandGrid::Step : core::LandGrid::Bar;
     const uint8_t a = (uint8_t)(degree | (borrow ? core::kChordTapBorrow : 0));
-    if (!post(core::Landing{core::LandKind::Chord, grid, a, 0, (uint16_t)(slot ? 1 : 0)})) { say(Toast::TooManyWaiting); return; }
+    if (!post(core::Landing{core::LandKind::Chord, grid, a, 0, (uint16_t)((slot ? core::kChordWrite : 0) | (stays ? core::kChordStays : 0))})) { say(Toast::TooManyWaiting); return; }
     if (again) return;
     const bool now = grid == core::LandGrid::Step;
     chordWait_ = barWait(now ? 0 : (uint16_t)(degree + 1));

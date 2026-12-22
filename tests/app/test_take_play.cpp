@@ -62,7 +62,7 @@ void takerig::testUndoWhileRecording() {
         ok(r.ui->take().count() == 5 && muted(r, 4), in + "REDO brings all three back, in order: " + std::to_string(r.ui->take().count()));
         for (int i = 0; i < 2; ++i) r.key(Key::SongK);
         r.to(70); r.stop();
-        const std::string want = over ? "0:0 " + M + "/1/0; 0:16 " + M + "/1/1; 0:51 " + C + "/3/0; " : "0:0 " + M + "/1/0; 0:16 " + M + "/1/1; 0:51 " + C + "/3/0; ";
+        const std::string want = over ? "0:0 " + M + "/1/0; 0:16 " + M + "/1/1; 0:51 " + C + "/3/2; " : "0:0 " + M + "/1/0; 0:16 " + M + "/1/1; 0:51 " + C + "/3/2; ";
         ok(slots(*r.pj) == (over ? "G1x4 " : "G1x2 ") && lines(*r.pj) == want, in + "STOP keeps what is left: " + slots(*r.pj) + lines(*r.pj));
         r.key(Key::SongK);
         ok(has(r.toast(), "SONG TAKE") && !r.pj->nRowEvents && r.pj->rowLen == (over ? 1 : 0), in + "and after STOP one UNDO takes back all of it: " + r.toast());

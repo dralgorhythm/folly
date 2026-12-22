@@ -19,7 +19,7 @@ enum class LandKind : uint8_t {
     CardLand,      // card `v` lands on its table slot (app/Cards.h); `a` = the selected lane it was played with (role Selected), and NewDrums' roll over it (app/Cards.h kRollShift)
     CardLift,      // the card on table slot `a` (CardSlot) lifts; the one it covered comes back. `v` = the card meant: under another by then, it goes
                    // from there and the one on top stays; gone, nothing lifts. 0 (an older song's, Round's): whichever is on top
-    Chord,         // a tapped chord (H04b, HARMONY held + a lane key): `a` = degree 0..6, | kChordTapBorrow; `v` bit 0 = REC: write it into the slot
+    Chord,         // a tapped chord (H04b, HARMONY held + a lane key): `a` = degree 0..6, | kChordTapBorrow; `v` = kChordWrite, kChordStays
     KitSwap,       // the staged kit lands (app/KitSwap.h): every lane's sound and the effects, or with `a` = lane + 1 that lane's sound alone; `v` = the swap's count (Transport::kit.posted)
     PhraseNow,     // lane `a` takes its phrase (LaneHead::phrase) at this step line, not the next bar line (SHIFT + PHRASE or KIND on SOURCE)
     MuteSet,       // lane `a` is muted (`v` 1) or sounds (`v` 0): the song row's mute (app/Row.h). A state, not a flip, so a row plays the same
@@ -27,6 +27,8 @@ enum class LandKind : uint8_t {
 };
 constexpr int kLandKinds = (int)LandKind::MuteSet + 1;   // the kinds this build knows; a stored kind at or past it is a later build's
 constexpr uint8_t kChordTapBorrow = 8;   // Chord's `a`: the chord borrows from the parallel scale
+constexpr uint16_t kChordWrite = 1;      // Chord's `v`: with REC, it is written into the slot it replaces
+constexpr uint16_t kChordStays = 2;      // Chord's `v`: it sounds until the progression moves on, not for its bar alone (a held MIDI chord lands on every bar, and older songs' taps were a bar long)
 // Where a change lands: the first step at or after the next one whose place in the Ground is on this grid. A Ground is whole bars,
 // so its place gives the bar and the beat lines however long it is.
 // Append-only (tests/core/check_ids.py): the song row stores it.

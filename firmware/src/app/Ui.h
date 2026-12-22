@@ -450,7 +450,7 @@ class Ui : public Panel, public ViewSource {
     void throwsOver();   // all of them let go: the run is over, or another song is in memory
     void throwKey(int lane);
     void chordKey(int key);   // INFO held + a lane key (H04b)
-    void playChord(int degree, bool borrow, bool again);   // it lands, or (stopped) is written; `again`: a held chord for one more bar, said once
+    void playChord(int degree, bool borrow, bool again, bool stays = false);   // it lands, or (stopped) is written; `again`: a held chord for one more bar, said once; `stays`: until the progression moves on
     ChordKeys chordKeys_;
     Temp::Edit tempTurn(const Bind* bd, int d, const TempEdit* to = nullptr, uint16_t group = 0);   // a turn of `bd` by `d`, `to` set to `d`, or neither: MORPH at `d`. `group`: MIX lanes whose knob turns along. TEMP held keeps what it moved
     // CC learn (app/Learned.h): HARMONY held, the knob turned last waits for a controller to move, until the next key
