@@ -105,7 +105,9 @@ int main() {
         sanitize(pj, engines::paramsOf);
         CHECK(memcmp(&pj, &before, sizeof pj) == 0, "%s: a dealt project is valid (sanitize changes nothing)", name);
         const Ground& g = pj.grounds[0];
-        CHECK(g.bpm == s.bpm && g.swing == s.swing && g.bars == s.bars && g.rest == s.rest, "%s: the Ground carries its tempo, swing, length, rest", name);
+        CHECK(pj.bpm == s.bpm && pj.swing == s.swing, "%s: a new song takes its tempo and swing", name);
+        for (const Ground& other : pj.grounds) CHECK(bpmOf(pj, other) == s.bpm && swingOf(pj, other) == s.swing, "%s: every Ground plays at the song's tempo and swing", name);
+        CHECK(g.bars == s.bars && g.rest == s.rest, "%s: the Ground carries its length and rest", name);
         CHECK(pj.key == s.key && pj.scale == s.scale, "%s: a song started from it is in its key and scale (H06)", name);
         CHECK(g.prog.length == s.nChords && g.prog.rate == s.rate && memcmp(g.prog.slots, s.prog, sizeof(ChordSlot) * s.nChords) == 0,
               "%s: the Ground carries its progression", name);
@@ -139,7 +141,10 @@ int main() {
         dealStarter(other, s.card, 3, false);
         CHECK(memcmp(other.sounds, before.sounds, sizeof other.sounds) == 0 && memcmp(&other.grounds[0], &before.grounds[0], sizeof(Ground)) == 0 &&
               other.key == before.key && other.scale == before.scale && !memcmp(other.hand, before.hand, sizeof other.hand), "%s without its kit touches no sound, no other Ground, not the key, not the hand", name);
-        CHECK(memcmp(&other.grounds[3], &pj.grounds[0], sizeof(Ground)) == 0, "%s makes the same Ground wherever it is dealt", name);
+        CHECK(other.bpm == before.bpm && other.swing == before.swing && other.grounds[3].bpm == s.bpm && other.grounds[3].swing == s.swing, "%s: dealt into a song, the Ground has the tempo and swing and the song keeps its own", name);
+        other.grounds[3].bpm = kFollowBpm;
+        other.grounds[3].swing = kFollowSwing;
+        CHECK(memcmp(&other.grounds[3], &pj.grounds[0], sizeof(Ground)) == 0, "but for those, %s makes the same Ground wherever it is dealt", name);
 
         // a lane that names a phrase plays it from the project's table (M14); with no room there it holds the same steps as its own
         static Project full;
