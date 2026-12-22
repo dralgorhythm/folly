@@ -747,6 +747,62 @@ static void testThrowsEnd() {
     ok(!r.sv.thrown[0] && !r.ui->thrown(0), "so does another song");
 }
 
+// A newcomer's first ten minutes (W24): a key tapped to see what it does, and the ways on from what stops them
+static void testFirstTenMinutes() {
+    {
+        Rig r;
+        const auto mapUp = [&] { UiFrameState f; for (int i = 0; i < 8; ++i) { r.sv.now += 60; r.ui->tick(); } r.ui->frame(f); return f.shiftMap != 0; };
+        r.key(Key::Shift);
+        ok(mapUp(), "SHIFT tapped alone: the key map stays up");
+        r.sv.now += 3000;
+        ok(!mapUp(), "and goes by itself");
+        r.key(Key::Shift);
+        r.key(Key::Shift);
+        ok(!mapUp(), "SHIFT again: it goes at once");
+        r.key(Key::Shift);
+        r.tap(3);
+        ok(!mapUp() && r.ui->sel() == 3, "a lane key closes it and does what it always does");
+        r.ui->keyDown(Key::Shift);
+        r.ui->turn(1, 1);
+        r.ui->keyUp(Key::Shift);
+        ok(!mapUp(), "SHIFT with a knob was no question");
+        r.pj->hand[0] = cardId("D01");
+        r.key(Key::Spare);
+        ok(r.ui->handHeld(), "HAND tapped: its cards stay up");
+        r.tap(0);
+        ok(r.tp.cards.idAt(CardSlot::When) == cardId("D01"), "and a lane key plays the card it shows");
+        r.sv.now += 3100;
+        r.ui->tick();
+        ok(!r.ui->handHeld(), "then the hand goes");
+        r.key(Key::Spare);
+        r.key(Key::Lane);
+        r.tap(1);
+        ok(r.ui->sel() == 1, "another key closes it: a lane key is a lane again");
+        r.key(Key::Spare);
+        r.key(Key::Spare);
+        ok(!r.ui->handHeld(), "HAND again closes it");
+    }
+    {
+        Rig r;
+        r.key(Key::Rec);
+        ok(r.ui->recWaits(), "REC, stopped, waits for PLAY");
+        r.key(Key::Stop);
+        ok(!r.ui->recWaits() && has(r.toast(), "REC OFF"), "STOP calls it off: " + r.toast());
+        r.key(Key::Play);
+        ok(!r.ui->stepRecording(), "so the next PLAY records nothing");
+    }
+    {   // DECK's TABLE: OK is about the card whose key was pressed last
+        Rig r;
+        r.pj->hand[0] = cardId("D01");
+        r.pj->hand[1] = cardId("M13");
+        r.key(Key::Glob);
+        ok(r.ui->onTable(), "DECK opens on its table");
+        r.tap(1);
+        r.key(Key::Ok);
+        ok(!r.tp.cards.any(), "a card's key, then OK: that card lifts, and no other lands");
+    }
+}
+
 static void testHand() {
     Rig r;
     const uint16_t d01 = cardId("D01"), m13 = cardId("M13");
@@ -1395,12 +1451,19 @@ static void testShortWays() {
         for (int i = 0; i < 40 && r.ui->slot() != 0; ++i) r.ui->turn(4, r.ui->slot() < 0 ? 1 : -1);
         r.key(Key::Play);
         ok(r.tp.playing && r.ui->loadedSlot() == 0, "PLAY on a tape that is not in loads it and plays");
+        r.key(Key::File);
+        for (int i = 0; i < 60 && r.ui->slot() != kNewRow; ++i) r.ui->turn(4, -1);
+        r.key(Key::Play);
+        ok(r.tp.playing && r.ui->loadedSlot() != 0, "and so it does while another plays: " + r.toast());
+        r.key(Key::File);
+        r.key(Key::Play);
+        ok(!r.tp.playing, "on the tape that is in, PLAY stops");
         r.key(Key::Stop); r.key(Key::File);
         r.pj->bpm = 77; r.key(Key::Play);
         ok(r.tp.playing && r.pj->bpm == 77, "on the one that is in it plays what is there, changes and all");
         r.ui->turn(4, 1);
         r.key(Key::Play);
-        ok(!r.tp.playing && r.pj->bpm == 77, "while it plays PLAY stops, whatever the row");
+        ok(!r.tp.playing && r.pj->bpm == 77, "on the row of an empty slot, while it plays, PLAY stops");
         r.key(Key::Play);
         ok(r.tp.playing && r.pj->bpm == 77, "an empty slot holds nothing to load");
     }
@@ -1628,6 +1691,7 @@ static void testUndoFillNav() {
     r.sv.now += 200; r.ui->tick(); ok(r.sv.previews.size() == 1 && r.sv.previews[0].preset == r.ui->browseItem(1), "the preset plays after the knob settles");
     ok(!r.sv.previewsOver, "the lane keeps playing it while the shelf is open");
     r.key(Key::Down); r.sv.now += 50; r.key(viewOf(Place::File).key); r.ui->tick(); r.sv.now += 500; r.ui->tick();
+    ok(has(r.toast(), "NOT KEPT"), "a tried sound left behind says so: " + r.toast());
     ok(r.sv.previewsOver == 1 && r.sv.previews.size() == 1, "left: the lane has its own sound back, and the row under the last turn is not heard on the next page");
     r.key(viewOf(Place::File).key); r.key(Key::Down); r.sv.now += 200; r.ui->tick(); r.ui->turn(2, 1); r.ui->tick();
     ok(r.sv.previewsOver == 2, "another lane on the shelf: the first has its own sound back");
@@ -1925,7 +1989,7 @@ static void testLearn() {
         ok(!memcmp(&p0, r.pj, sizeof(Project)), "learning it turns nothing");
         cc(r, 74, 0, 2);
         const KnobRef k = r.ui->controllers().at(0).knob;
-        KnobSpot s;
+        LearnedSpot s;
         ok(knobSpot(*r.pj, 0, k, s) && *(int16_t*)s.at == s.lo, "0 is the knob's bottom");
         cc(r, 74, 127, 2);
         ok(*(int16_t*)s.at == s.hi, "127 its top");
@@ -1970,7 +2034,7 @@ static void testLearn() {
         Rig r;
         r.fxDesk();
         for (int i = 0; i < 8 && !r.ui->controllers().count(); ++i) { learn(r, i); if (has(r.toast(), "NOW MOVE")) cc(r, 70, 0); }
-        KnobSpot s;
+        LearnedSpot s;
         ok(r.ui->controllers().count() == 1 && knobSpot(*r.pj, 0, r.ui->controllers().at(0).knob, s), "a desk knob learns");
         const int home = *(int16_t*)s.at;
         r.ui->keyDown(Key::StepK);
@@ -2053,7 +2117,7 @@ static void testLearn() {
                     cc(r, 30, 1); cc(r, 30, 127); cc(r, 30, 0);
                     const Project p1 = *r.pj;
                     int moved = 0;
-                    KnobSpot s;
+                    LearnedSpot s;
                     knobSpot(*r.pj, r.tp.pat, r.ui->controllers().at(0).knob, s);
                     const size_t at = (size_t)((uint8_t*)s.at - (uint8_t*)r.pj);
                     for (size_t b = 0; b < sizeof(Project); ++b) if (((const uint8_t*)&p0)[b] != ((const uint8_t*)&p1)[b] && (b < at || b >= at + (size_t)s.wide)) ++moved;
@@ -2075,8 +2139,15 @@ static void testLearn() {
         LearnedList back;
         back.parse(t);
         ok(back.count() == cap::kLearned && back.at(cap::kLearned - 1).knob == full.at(cap::kLearned - 1).knob, "all of it fits the file");
-        const KnobSpot bi{nullptr, 2, -1000, 1000}, uni{nullptr, 2, 0, 1000};
+        const LearnedSpot bi{{nullptr, 2, -1000, 1000}}, uni{{nullptr, 2, 0, 1000}};
         ok(ccValue(bi, 0) == -1000 && ccValue(bi, 64) == 0 && ccValue(bi, 127) == 1000 && ccValue(uni, 0) == 0 && ccValue(uni, 127) == 1000, "64 is a two-sided knob's middle");
+        static Project pj;
+        makeNewProject(pj);
+        WorldSetup& w = pj.grounds[0].worlds[0];
+        w.type = core::unit::Tombola;
+        LearnedSpot spin;
+        const auto at = [&](int v) { w.knobs[0] = (uint8_t)ccValue(spin, v); return (int)worlds::stopOf(*spin.world, w.knobs, 0).shows; };
+        ok(knobSpot(pj, 0, KnobRef{KnobRef::World, 0, 0, 0}, spin) && at(0) == -7 && at(64) == 0 && at(73) == 1 && at(82) == 2 && at(127) == 7, "a World's knob goes from setting to setting");
     }
 }
 
@@ -6640,6 +6711,7 @@ static void testTrackerEveryKey() {
         r.key(Key::Paste); ok(has(r.toast(), "PASTED TO LANE 2"), "PASTE too: " + r.toast());
         r.key(Key::SongK); ok(has(r.toast(), "UNDONE"), "and undoes");
         r.key(Key::Add); ok(has(r.toast(), "LANE 2 PLAYED NOTHING"), "ADD is PRINT (L14): nothing has played, nothing changes: " + r.toast());
+        r.lane(1).mute = 1; r.key(Key::Add); ok(has(r.toast(), "LANE 2 IS MUTED"), "a muted lane says that: " + r.toast()); r.lane(1).mute = 0;
 
         r.key(Key::PartK); ok(r.ui->mode() == Mode::Browse, "FILE");
         r.key(Key::PartK); ok(r.ui->tracker(), "and back");
@@ -7029,8 +7101,8 @@ static void testWorldPage() {
     ok(r.label(4) == "CYCLE" && r.label(5) == "MISCHIEF" && r.label(6) == "QUANTIZE" && r.label(7) == "CHANNEL", "the bottom row is CYCLE, MISCHIEF, QUANTIZE, CHANNEL (L5)");
     ok(r.val(7) == "FLY 2", "CHANNEL is the lane's, named by the world: " + r.val(7));
     Ground& g = r.pj->grounds[r.tp.pat];
-    const uint8_t rate0 = g.worlds[0].knobs[0];
-    r.turn(0, 3); ok(g.worlds[0].knobs[0] == rate0 + 3, "T1 turns the world's first knob in the Ground's setup");
+    const std::string rate0 = r.val(0);
+    r.turn(0, 1); ok(rate0 == "1/4" && r.val(0) == "1/4T", "T1 turns the world's first knob in the Ground's setup, a detent a setting, by its name: " + r.val(0));
     r.turn(4, 2); ok(g.worlds[0].cycle == 2 && r.val(4) == "2 BARS", "B1 sets CYCLE in bars: " + r.val(4));
     r.turn(4, -9); ok(g.worlds[0].cycle == 0 && r.val(4) == "OFF", "down to OFF");
     r.turn(6, 200); ok(g.worlds[0].quantize == 100, "QUANTIZE stops at 100");
@@ -7799,6 +7871,7 @@ int main() {
     testKeepKit();
     testUndoWaits();
     testThrowsEnd();
+    testFirstTenMinutes();
     testHand();
     testStepRecord();
     testLaneKeyHands();

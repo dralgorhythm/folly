@@ -46,7 +46,7 @@ void EngineLanes::bind(int lane, core::UnitId engine, const int16_t* values, con
 
 void EngineLanes::bindSilent(int lane, core::UnitId engine, const int16_t* values, const int16_t* colourValues, uint32_t gen) {
     Lane& L = lanes_[lane];   // the id is kept so a later bind of the same id changes nothing; COLOUR still compiles (a tail may ring)
-    if (L.id != engine || L.d) { stopAll(lane); L.id = engine; L.d = nullptr; }
+    if (L.id != engine || L.d) { stopAll(lane); L.id = engine; L.d = nullptr; L.compiled = false; }
     L.values = values;
     L.colourValues = colourValues;
     if (L.gen != gen || !L.compiled) { L.gen = gen; compile(L); }

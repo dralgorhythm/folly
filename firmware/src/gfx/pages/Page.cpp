@@ -156,7 +156,9 @@ void caption(Canvas& cv, const char* s) {   // top right: the top left is the PA
 }
 
 void footer(Canvas& cv, const char* s) {
-    cv.text(F::kDisplay600_16, 24, kMainTop + textTopFromBaseline(F::kDisplay600_16, kFootBase), s, kDim);
+    const int y = kMainTop + textTopFromBaseline(F::kDisplay600_16, kFootBase);
+    cv.fill(16, y - 3, Canvas::measure(F::kDisplay600_16, s) + 16, 25, 0x0c0e18, 170, 6);   // it may lie on a scene
+    cv.text(F::kDisplay600_16, 24, y, s, kCapInk);
 }
 
 }  // namespace gfx::page

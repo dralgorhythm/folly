@@ -60,6 +60,7 @@ class KnobHand {
         What w = Fine;
         uint8_t* p = reinterpret_cast<uint8_t*>(&pj_);
         const auto one = [&](size_t off, int wide, int was) {
+            if (w == NotKept) return;   // (what follows from it, such as AUTO's CURVE, stays with it)
             if (tp_.cards.moved != carded_ && tp_.cards.added(pj_, p + off)) return;   // (a card came in the middle of it: whose change it is, nobody can say)
             SongKnob k;
             if (!knobAt(pj_, ground_, off, k)) { if (rec) w = NotKept; return; }
@@ -68,7 +69,7 @@ class KnobHand {
             if (!temp && !knobs_.turned(k, (uint32_t)off, was, rec)) { w = Full; return; }
             if (rec) keep(k, valueAt(p + off, wide) - tp_.cards.added(pj_, p + off));
         };
-        const size_t rest = offsetof(Project, grounds) + (size_t)ground_ * sizeof(Ground) + offsetof(Ground, rest);
+        const size_t rest = parts::groundAt(ground_) + offsetof(Ground, rest);
         if (tp_.pat == ground_ && kits_ == kits() && (tp_.songPlaying || tp_.draft.on)) {
             if (p[rest] != rest_) one(rest, 1, rest_);
             else if (Temp::guardHash(pj_, ground_, samplers_) == guard_) {   // (a setup turn, such as a MODEL, stays, and what follows from it too)

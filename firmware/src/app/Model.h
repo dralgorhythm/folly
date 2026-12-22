@@ -372,7 +372,9 @@ struct Sound {
     uint8_t mute;
     uint8_t midiCh;    // lim::kMidiCh, 0 off
     uint8_t midiNote;  // lim::kMidiNote: its note on a shared channel
-    uint8_t role;      // app::Role it plays (design 16.2): set by a factory kit or a preset load; NONE for a sound made by hand or an older file
+    uint8_t role : 7;  // app::Role it plays (design 16.2): set by a factory kit or a preset load; NONE for a sound made by hand or an older file
+    uint8_t stacks : 1;   // 1: a chord step plays all its notes even when the sound is a chord (app/ChordSound.h): a song from before that rule. 0 on
+                       // every new sound. (In the role's byte: the resolver compares a sound word by word every block)
     int16_t trim;      // its loudness match in 0.1 dB (lim::kTrim), under COLOUR LEVEL: a preset or a kit brings it, so LEVEL stays the player's mix
     int16_t params[cap::kSoundParams];   // the engine's own, by its ParamDef index; past its count: 0
     int16_t colour[cap::kColourParams];  // COLOUR's, by its ParamDef index; past its count: 0

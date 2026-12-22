@@ -61,7 +61,7 @@ The ten keys under the screen are the **lanes**, one sound each. The keys on the
 - The eight knobs belong to the screen. The four above it are the four names along its top, the four below are the names along its bottom. A dim name does nothing right now; turn it and the screen says why.
 
 ### SHIFT
-{{key:SHIFT}} is the other half of a key. Hold it by itself and the screen draws the whole panel, with every key's name and its second job. With SHIFT held, a knob moves in bigger steps.
+{{key:SHIFT}} is the other half of a key. Tap it, or hold it by itself, and the screen draws the whole panel, with every key's name and its second job. Lost? Tap {{key:SHIFT}}. With SHIFT held, a knob moves in bigger steps.
 
 {{shot:shift_map|Hold SHIFT and the screen shows what every key does.}}
 
@@ -135,7 +135,7 @@ The knobs turn the step in the white frame. On an empty step, the first turn put
 
 A step drawn faint is left out right now, by its {{knob:STEP/ENERGY}} or by {{knob:STEP/PLAYS}}.
 ### Play it in
-While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all, and stays when the bar comes round. Press {{key:REC}} again to stop recording; {{key:STOP}} ends it too. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want. If you find you want more, press {{key:PLAY}} while you hold it, and the recording stays on when you let go. It writes on lanes that play their own steps. On a lane that plays a world, a phrase or another lane, a step you write is not heard, and the screen says so: press {{key:PRINT}} while it plays, and what it plays becomes steps you can change. When the whole song plays, {{key:REC}} does something else: {{ref:song}} tells you what.
+While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all, and stays when the bar comes round. Press {{key:REC}} again to stop recording; {{key:STOP}} ends it too. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want. If you find you want more, press {{key:PLAY}} while you hold it, and the recording stays on when you let go. It writes on lanes that play their own steps. On a lane that plays a world, a phrase or another lane, a step you write is not heard, and the screen says so. Press {{key:PRINT}} while it plays, and what it plays becomes steps you can change. Or press {{key:SOURCE}} and turn {{knob:SOURCE/SOURCE}} to `STEPS`, and the lane plays only what you write. When the whole song plays, {{key:REC}} does something else: {{ref:song}} tells you what.
 
 With no song yet, {{key:REC}} and then {{key:PLAY}} on the empty song page makes one while you play. Every Ground you go to becomes the next slot, as many times over as you let it go round, with your changes in it. Hold {{key:DECK}} and press a lane key to choose the Ground that comes next.
 
@@ -222,6 +222,8 @@ The rest of the time the four knobs above the screen belong to the world. The fo
 
 {{knobs:WORLD|While you choose}}
 {{screen:WORLD PLAY|While it plays, here Fireflies|Fireflies}}
+
+Each click of a world's own knob is the next setting you can hear, by its name where it has one: `1/8`, `PLAIN BOB`, `4 BARS`. A dimmed knob has only one setting for now. In Loom that happens to {{knob:Loom/REPEAT}} on a plain weave.
 
 With {{knob:WORLD/MISCHIEF}} at 0 a world always does the same thing, so it is safe to build on. A little of it, and no two bars are quite alike.
 
@@ -460,7 +462,7 @@ Hold {{key:TEMP}} and turn anything. When you let go, every knob goes home, on t
 ### HAND: cards
 {{shot:hand_table|Two cards on the table.}}
 
-Hold {{key:HAND}} and you see a few cards, one to a lane key. Press that key and the card is played on the next bar. Press it again and it lifts, and everything is as it was. Hold {{key:SHIFT}} as well, and it lands or lifts on the next step. A card can halve a lane, close every filter, or take away the beat you lean on.
+Hold {{key:HAND}}, or tap it, and you see a few cards, one to a lane key. Press that key and the card is played on the next bar. Press it again and it lifts, and everything is as it was. Hold {{key:SHIFT}} as well, and it lands or lifts on the next step. A card can halve a lane, close every filter, or take away the beat you lean on.
 
 {{ref:cards}} lists them all.
 
@@ -499,6 +501,7 @@ To take a card of yours to another song, pick it on the table and press {{key:CO
 
 - {{key:SHIFT}} with {{knob:PROJECTS/ROW}} goes from one end of the shelf to the other in four stops: `DEMO`, the new songs, yours, and `EXPORT`.
 - {{key:OK}} loads the tape. {{key:UNDO}} brings back the song you were on, with every change you had made. While a song has unsaved changes, a small red dot sits beside the page name on every page, and its tape here says NOT SAVED.
+- While a song plays, the next one comes in without a stop. The old song plays to the end of its bar, and the new one starts on that bar line. {{key:UNDO}} changes back the same way, on the bar, and {{key:SHIFT}} with {{key:UNDO}} brings the new one again.
 - {{key:SHIFT}} with {{key:OK}} saves. If another song is there, it asks first.
 - {{key:CLEAR}}, twice, deletes one of your songs from the card.
 
@@ -525,6 +528,8 @@ Put your parts in order, press {{key:PLAY}} on this page, and then {{key:REC}}. 
 {{key:REC}} again or {{key:STOP}} ends the take. Made a wrong move? {{key:UNDO}} while you record takes back only the last one, and the recording goes on. After {{key:STOP}}, one {{key:UNDO}} takes the whole take out. {{key:SHIFT}} with {{key:CLEAR}} on this page empties the picked part of its changes and keeps the part.
 
 Your sounds stay as you made them. What the song moves goes home at {{key:STOP}}, the cards you played into it too. Until then a knob it moved has a mark on its bar where home is. Turn that knob while the song plays, and it is yours until the next part. A held {{key:TEMP}} is kept as you play it, there and back. The tempo, the master level, the key and the choice of a sound are not kept.
+
+On a sampler lane every knob is kept but the sample, `AUTO` and `SEARCH` on the loop page, and `SENS` and `GRID` on the slice page. While you sweep `START` or `END` this way, `AUTO` rests and the loop runs from where the knobs stand, so turn up `XFADE` if you hear it click.
 
 ### Round: let Folly deal the song
 Turn {{knob:DECK/ROUND}} to a number, and press {{key:SHIFT}} with {{key:PRINT}}. While you turn the knob, the page shows that song faintly, before you deal it. Folly shuffles your Grounds and your cards into a whole song: it grows, breaks, comes back and ends. It takes the place of the song that was there, and {{key:UNDO}} brings that one back. If something plays, the Round starts on the next bar, and after {{key:UNDO}} what played before comes back on the next bar too. While you record, stop first.

@@ -13,6 +13,7 @@
 #include "app/Cards.h"
 #include "app/Fmt.h"
 #include "app/Temp.h"
+#include "app/ProjectParts.h"
 
 namespace app {
 
@@ -45,10 +46,10 @@ inline void laneTarget(const Project& pj, const Ground& g, const CardCtx& c, int
 // TEMP's edit `e` as a card's move by `d`. False: no card can make it (or it is another Ground's).
 inline bool fxOf(const Project& pj, const TempEdit& e, int d, const CardCtx& c, MintFx& f) {
     const Ground& g = pj.grounds[c.ground];
-    const size_t gAt = offsetof(Project, grounds) + (size_t)c.ground * sizeof(Ground);
+    const size_t gAt = parts::groundAt(c.ground);
     f = MintFx{0, (uint8_t)CardTarget::None, 0, 0, (int16_t)d, 0};
     if (within(e.off, offsetof(Project, sounds), sizeof(Project::sounds))) {
-        const size_t in = (e.off - offsetof(Project, sounds)) % sizeof(Sound), lane = (e.off - offsetof(Project, sounds)) / sizeof(Sound);
+        const size_t in = (e.off - parts::kSounds) % sizeof(Sound), lane = parts::laneOf(e.off);
         if (e.wide != 2 || !within((uint32_t)in, offsetof(Sound, colour), sizeof(int16_t) * engines::colour::kParams) || (in - offsetof(Sound, colour)) % 2) return false;
         f.what = (uint8_t)CardDo::Offset;
         f.index = (uint8_t)((in - offsetof(Sound, colour)) / 2);
