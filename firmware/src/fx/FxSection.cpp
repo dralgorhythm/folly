@@ -6,6 +6,8 @@
 
 namespace fx {
 
+static_assert(FxPunch::MODELS == app::kPunchModels, "PUNCH's MODEL list names every model");
+
 static const float kSilent = 1e-6f;   // what counts as nothing coming in: -120 dBFS
 
 using namespace app;

@@ -10,6 +10,7 @@
 #include "engines/Metal.h"
 #include "gfx/scenes/Scene.h"
 #include "gfx/scenes/Shapes.h"
+#include "gfx/WaveScratch.h"
 
 namespace gfx {
 namespace scenes {
@@ -126,7 +127,7 @@ void snowPorch(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     {
         const int n = nearest(apart * (float)(h.n - 1)) + 1;
         const float sag = (float)v[mt::RING] * 0.108f;
-        int16_t ys[kWidth];
+        int16_t* const ys = gColumns.a;
         for (int i = 0; i < n; ++i) {
             const float u = 2.0f * (float)(i / kPx * kPx) / (float)n - 1.0f;
             ys[i] = (int16_t)(kBeam + 24 + nearest(sag * (1.0f - u * u)));

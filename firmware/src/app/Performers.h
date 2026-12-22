@@ -88,28 +88,31 @@ class Performers final : public TempOverlay {
 
     // A card lands and lifts on its step line, like any change; a ramp steps and a spent LIFE lifts at each step line, before that line's
     // landings, so a card's steps count from the line after it landed and a lift plays from the line it falls on. `hits`: each lane's in the last bar.
-    // `song`: the row's card, nobody's gesture (UNDO takes what it moves with the last one, as a spent LIFE).
-    DBOY_COLD void cardLand(core::Tick t, const core::Landing& l, const uint16_t* hits, bool song) {
+    // `song`: the row's card, nobody's gesture (UNDO takes what it moves with the last one, as a spent LIFE). False: nothing changed.
+    DBOY_COLD bool cardLand(core::Tick t, const core::Landing& l, const uint16_t* hits, bool song) {
         CardTable& c = tp_.cards;
         if (l.kind == core::LandKind::CardLand) {
             CardDef own;
             const CardDef* d = cardOf(pj_, l.v, own);
-            if (!d) return;
+            if (!d) return false;
             if (c.land(pj_, l.v, ctx(song ? l.a | kSongsCard : l.a, hits))) {
                 if (!song) tp_.landed = tp_.landed + 1;
                 probe(core::ProbeKind::CardLand, t, (int)d->slot, l.v >> 8, l.v & 0xff);
-            } else if (!song) {   // nothing for it to change here: the table is as it was, and the panel says so (the card stays in the hand)
-                tp_.cardRefused = l.v;
-                tp_.cardRefusals = tp_.cardRefusals + 1;
+                return true;
             }
-            return;
+            // nothing for it to change here: the table is as it was, and the panel says so (the card stays in the hand)
+            if (song) return false;
+            tp_.cardRefused = l.v;
+            tp_.cardRefusals = tp_.cardRefusals + 1;
+            return false;
         }
-        if (l.a >= kTableSlots) return;
-        if (song && !c.isSongs((CardSlot)l.a)) { c.songForget((CardSlot)l.a); return; }   // (a card a hand put down is not the song's to lift)
+        if (l.a >= kTableSlots) return false;
+        if (song && !c.isSongs((CardSlot)l.a)) { c.songForget((CardSlot)l.a); return false; }   // (a card a hand put down is not the song's to lift)
         const uint16_t id = c.idAt((CardSlot)l.a);
-        if (!c.lift(pj_, (CardSlot)l.a, ctx(c.slot((CardSlot)l.a).coveredSel, hits))) return;
+        if (!c.lift(pj_, (CardSlot)l.a, ctx(c.slot((CardSlot)l.a).coveredSel, hits))) return false;
         if (!song) tp_.landed = tp_.landed + 1;
         probe(core::ProbeKind::CardLift, t, l.a, id >> 8, id & 0xff);
+        return true;
     }
     // The song stops: its cards and its mutes go home.
     DBOY_COLD void songGoes(core::Tick t, const uint16_t* hits) {

@@ -11,6 +11,7 @@
 #include "engines/String.h"
 #include "gfx/scenes/Scene.h"
 #include "gfx/scenes/Shapes.h"
+#include "gfx/WaveScratch.h"
 
 namespace gfx {
 namespace scenes {
@@ -69,7 +70,7 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     cv.fill(right - 21, kLineY - 39, 42, 3, kWoodLit);
     cv.fill(right - 15, kWall - 9, 30, 9, kWood);
     if (freeLen > kPx) {
-        int16_t ys[kWidth];
+        int16_t* const ys = gColumns.a;
         for (int i = 0; i < freeLen; ++i) ys[i] = (int16_t)(kLineY + nearest(lineAt((float)(free0 + i / kPx * kPx + kPx / 2))));
         cv.curve(free0, ys, freeLen, kPx, on && e > 0.05f ? hot : kWire);
     }

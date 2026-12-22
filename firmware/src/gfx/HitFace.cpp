@@ -24,7 +24,7 @@ constexpr int kSeg = 16;            // the most render() takes
 constexpr int kRowCols = kWaveCols / 2;   // a drawn hit is a bar two art pixels wide, so its low and high ends fill one Wave
 constexpr int kMs = 60, kSlowMs = 250, kHead = 6;   // near enough to see the pitch fall, cycle by cycle; the head runs over it in slow motion
 
-struct Bars { float lo[kRowCols] = {}, hi[kRowCols] = {}; };
+struct Bars { float lo[kRowCols], hi[kRowCols]; };   // (starts at zero)
 void widen(Bars& b, int at, int n, float y) {   // sample `at` of the n on show
     const int c = (int)((int64_t)at * kRowCols / n);
     if (y < b.lo[c]) b.lo[c] = y;
@@ -49,7 +49,8 @@ void play(const engines::EngineDesc& d, const int16_t* v, const app::SampleLib* 
     int16_t e[cap::kSoundParams];
     memcpy(e, v, sizeof(int16_t) * d.nParams);
     e[mute] = 0;
-    alignas(8) uint8_t patch[cap::kPatchBytes], voice[cap::kVoiceBytes] = {};
+    uint8_t *const patch = gPictureVoice.patch, *const voice = gPictureVoice.voice;
+    memset(voice, 0, sizeof gPictureVoice.voice);
     const engines::HitCtx ctx{kRate, nullptr, lib, nullptr};
     d.compile(e, ctx, patch);
     core::NoteEvent ev{};
@@ -69,8 +70,8 @@ void play(const engines::EngineDesc& d, const int16_t* v, const app::SampleLib* 
 
 // A hit about its centre line, a bar every two art pixels, the bars under the head lit.
 void bars(Canvas& cv, const Wave& w, int mid, int amp, int head, uint32_t c) {
-    int16_t lo[kWidth], hi[kWidth];
-    uint8_t pick[kWidth];
+    int16_t *const lo = gColumns.a, *const hi = gColumns.b;
+    uint8_t* const pick = gColumns.pick;
     constexpr int kBar = 2 * kPx;
     for (int i = 0; i < kRowCols; ++i) {
         const int top = mid - art::snap(w.y[kRowCols + i] * amp / 127), bot = mid - art::snap(w.y[i] * amp / 127);
@@ -93,7 +94,9 @@ bool drawHitFace(Canvas& cv, const engines::PageDef& page, const HitFaceIn& in) 
     const uint32_t key = waveKey(0x100u, in.v, d->nParams, (uint32_t)in.engine);
     if (gWaves.key != key) {
         gWaves.key = key;
-        Bars a, b;
+        static Bars a, b;   // (2.5 KB: not on the stack, with an engine about to play)
+        memset(&a, 0, sizeof a);
+        memset(&b, 0, sizeof b);
         play(*d, in.v, in.samples, dr::B_LEVEL, a);
         play(*d, in.v, in.samples, dr::A_LEVEL, b);
         const float peak = fmaxf(peakOf(a), peakOf(b));

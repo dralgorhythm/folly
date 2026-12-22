@@ -12,6 +12,7 @@
 #include "engines/Modal.h"
 #include "gfx/scenes/Scene.h"
 #include "gfx/scenes/Shapes.h"
+#include "gfx/WaveScratch.h"
 
 namespace gfx {
 namespace scenes {
@@ -139,7 +140,7 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     // the ribbon: level once the bend is over
     {
         const int n = 24 + nearest(16.0f * root4((float)v[md::BEND_TIME])) + v[md::BEND_TIME] / 60;
-        int16_t ys[kWidth];
+        int16_t* const ys = gColumns.a;
         auto at = [&](int i) { return kRibbonY - nearest((float)v[md::BEND] * 0.15f * expf(-4.0f * (float)i / (float)n)) + (i / 9 & 1); };
         for (int i = 0; i < n; ++i) ys[i] = (int16_t)at(i / kPx * kPx);
         cv.curve(kPostX, ys, n, 9, mix(lane, kLit, 220));

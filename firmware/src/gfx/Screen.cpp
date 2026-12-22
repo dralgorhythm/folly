@@ -238,7 +238,7 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
             const char* name = v ? v->name : nameOn(k, here);
             const bool built = v ? v->built : true;
             cv.text(F::kDisplay600_16, x + kCellW / 2, y + 19, name ? name : "", built ? kCapInk : kDim, Align::Center, kLs02, kCellW - 8);
-            if (const Gesture* g = shiftRow(k, here)) cv.text(F::kDisplay600_16, x + kCellW / 2, y + 36, g->brief, kAmber, Align::Center, kLs02, kCellW - 8);
+            if (const Brief* g = shiftRow(k, here)) cv.text(F::kDisplay600_16, x + kCellW / 2, y + 36, g->brief, kAmber, Align::Center, kLs02, kCellW - 8);
         }
 }
 

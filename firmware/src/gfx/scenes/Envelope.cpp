@@ -1,4 +1,5 @@
 #include "gfx/scenes/Envelope.h"
+#include "gfx/WaveScratch.h"
 
 namespace gfx {
 namespace scenes {
@@ -21,7 +22,7 @@ EnvelopeLine::EnvelopeLine(const Envelope& e, int x0, int top, int foot, float s
 }
 
 void EnvelopeLine::draw(Canvas& cv, int thick, uint32_t c, int fill) const {
-    int16_t ys[kWidth];
+    int16_t* const ys = gColumns.a;
     int n = 0;
     for (int s = 0; s < 4; ++s)   // count-ok: the lines between the five
         for (; n < kWidth && x[0] + n < x[s + 1]; ++n) ys[n] = (int16_t)(y[s] + (y[s + 1] - y[s]) * (x[0] + n - x[s]) / (x[s + 1] - x[s]));

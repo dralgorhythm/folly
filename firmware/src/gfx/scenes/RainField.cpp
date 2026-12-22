@@ -11,6 +11,7 @@
 // While a note sounds the drops fall, and a light runs along the hills.
 #include "engines/Grain.h"
 #include "gfx/SampleWave.h"
+#include "gfx/WaveScratch.h"
 #include "gfx/scenes/Envelope.h"
 #include "gfx/scenes/Scene.h"
 #include "gfx/scenes/Shapes.h"
@@ -77,8 +78,8 @@ void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const int x = kLeft + nearest(place * (float)(kFieldW - 1)), reach = v[g::SPRAY] * kFieldW / 2000 + kBar;
     // the wheat
     if (const int8_t* wave = sampleWave(in.samples, v[g::SAMPLE])) {
-        int16_t lo[kFieldW], hi[kFieldW];
-        uint8_t pick[kFieldW];
+        int16_t *const lo = gColumns.a, *const hi = gColumns.b;
+        uint8_t* const pick = gColumns.pick;
         for (int i = 0; i < kFieldW; ++i) {
             const int c = i / kBar, stalk = i % kBar, h = 9 + wave[c] * (kTall - 9) / 127 - (stalk < kPx ? 0 : 6 + (int)(scatter((uint32_t)c) % 9u));
             lo[i] = (int16_t)(kSoil - (h > kPx ? h : kPx));

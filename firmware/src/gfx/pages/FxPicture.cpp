@@ -1,6 +1,7 @@
 #include "gfx/pages/FxPicture.h"
 
 #include "fx/FxRepeat.h"
+#include "gfx/WaveScratch.h"
 
 namespace gfx::page {
 
@@ -110,7 +111,7 @@ static void drawChorus(Canvas& cv, const int16_t* v, Box b, uint32_t acc) {
     constexpr float kTurn = 6.2831853f, kShownSec = 2.0f, kLatestMs = 45.0f;
     const int dry = b.y + 16, room = b.h - 32, pw = b.w - 2 * kPad;
     const float depth = real(1) / 100.0f, late = real(2), fb = real(3) / 100.0f, apart = kTurn / 2.0f * real(4) / 100.0f, back = real(7) / 100.0f;
-    int16_t ys[kWidth + 1];
+    int16_t* const ys = gColumns.a;
     const uint32_t tones[2] = {acc, kInk};   // count-ok: left, right
     for (int again = fb > 0.02f ? 1 : 0; again >= 0; --again)   // FEEDBACK: the copies once more, fainter and later
         for (int side = 1; side >= 0; --side) {   // count-ok: left, right
@@ -133,7 +134,7 @@ static void drawComp(Canvas& cv, const int16_t* v, Box b, uint32_t acc) {
     const int sz = b.h - 24, sx = b.x + kPad, sy = b.y + 12;
     auto yOf = [&](float db) { return sy + jr((kCeil - (db < kFloor ? kFloor : db > kCeil ? kCeil : db)) / (kCeil - kFloor) * (float)sz); };
     auto cut = [&](float in) { return in > thr ? (in - thr) * (1.0f - 1.0f / ratio) : 0.0f; };
-    int16_t ys[kWidth + 1];
+    int16_t* const ys = gColumns.a;
     cv.fill(sx, sy, sz, sz, kStepOff, 255, 4);
     for (int i = 0; i < sz; ++i) ys[i] = (int16_t)yOf(kFloor - kFloor * (float)i / (float)sz);
     cv.curve(sx, ys, sz, 1, kDim);
@@ -145,7 +146,7 @@ static void drawComp(Canvas& cv, const int16_t* v, Box b, uint32_t acc) {
     cv.fill(sx + jr((thr - kFloor) / -kFloor * (float)sz), sy, 1, sz, kWarn, 160);
     const int hx = sx + sz + 24, hw = b.x + b.w - kPad - hx;
     if (hw < sz / 2) return;   // (a small box: the curve alone)
-    int16_t in[kWidth + 1];
+    int16_t* const in = gColumns.b;
     float g = 0.0f;
     const float step = kShownMs / (float)hw;
     for (int i = 0; i < hw; ++i) {
@@ -166,7 +167,7 @@ static void drawAmp(Canvas& cv, const int16_t* v, Box b, uint32_t c) {
     constexpr float kSpan = 26.0f;   // dB either side of the middle
     const int pw = b.w - 2 * kPad, mid = b.y + b.h / 2, x0 = b.x + kPad;
     const float cab = kCabHz[clampi(v[6], 0, 3)], pres = real(5) * 0.03f;
-    int16_t ys[kWidth + 1];
+    int16_t* const ys = gColumns.a;
     cv.fill(x0, mid, pw, 1, kTabLine);
     for (int i = 0; i < pw; ++i) {
         const float hz = 40.0f * powf(400.0f, (float)i / (float)(pw - 1)), l = hz / 140.0f, h = hz / 2800.0f, m = log2f(hz / 800.0f);
@@ -180,13 +181,24 @@ static void drawAmp(Canvas& cv, const int16_t* v, Box b, uint32_t c) {
     cv.curve(x0, ys, pw, 4, on ? c : kDim, b.y + b.h - 6, on ? c : kDim, 0x26);
 }
 
-// PUNCH: the filter it closes on the whole mix, or the slice it repeats, cut finer as the knob turns. With the room, WIDTH under it: how far the mix
+// PUNCH: the filter it closes on the whole mix, the slice it repeats, cut finer as the knob turns, or the tape's pitch over two beats: falling to
+// nothing sooner as the knob turns left, swaying further as it turns right. With the room, WIDTH under it: how far the mix
 // reaches to each side, the ticks at as it was.
 static void drawPunch(Canvas& cv, const int16_t* v, Box b, uint32_t acc) {
     const bool wide = b.w >= kWidth / 3;
     const int amount = punchAmount(v[kPunchAmount]), pw = b.w - 2 * kPad, x0 = b.x + kPad, foot = b.y + b.h - (wide ? 70 : 10), top = b.y + 12;
     const uint32_t c = amount ? acc : kDim;
-    if (v[kPunchModel] == 1) {   // count-ok: REPEAT (fx::FxPunch::Model)
+    if (v[kPunchModel] == 2) {   // count-ok: TAPE (fx::FxPunch::Model)
+        const int stop = amount < 0 ? fx::FxRepeat::stopOf(amount) : 0;
+        const int level = stop ? top + 4 : (top + foot) / 2, still = stop ? pw >> (stop - 1) : pw;   // where the tape stands: a half note is the width
+        const float sway = amount > 0 ? (float)((foot - top) / 2 - 4) * (float)amount * 0.001f : 0.0f;
+        int16_t ys[kWidth + 1];
+        for (int i = 0; i < pw; ++i) {
+            const float t = 6.2831853f * (float)i / (float)pw;
+            ys[i] = (int16_t)(stop ? (i < still ? level + (foot - level) * i / still : foot) : level - jr(sway * (0.65f * sinf(2.0f * t) + 0.35f * sinf(1.236f * t))));
+        }
+        cv.curve(x0, ys, pw, wide ? 4 : 3, c, foot, c, 0x30);
+    } else if (v[kPunchModel] == 1) {   // count-ok: REPEAT (fx::FxPunch::Model)
         const int stop = fx::FxRepeat::stopOf(amount);   // count-ok: a quarter to a thirty-second, by where the knob sits
         const int parts = stop ? (1 << (stop - 1)) * (amount < 0 ? 3 : 2) : 1;          // count-ok: triplets on the left
         for (int k = 0; k < parts; ++k) {
@@ -197,7 +209,7 @@ static void drawPunch(Canvas& cv, const int16_t* v, Box b, uint32_t acc) {
         constexpr float kSpan = 40.0f;   // dB shown under the line
         const FilterShape s(amount, jr(fxReal(fxDef(FX_PUNCH, kPunchReso), v[kPunchReso]) * 10.0));
         const int flat = top + (foot - top) / 3;
-        int16_t ys[kWidth + 1];
+        int16_t* const ys = gColumns.a;
         for (int i = 0; i < pw; ++i) {
             const int y = flat - jr(s.db(hzAt((float)i / (float)pw)) * (float)(foot - flat) / kSpan);
             ys[i] = (int16_t)(y < top ? top : y > foot ? foot : y);

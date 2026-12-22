@@ -9,11 +9,14 @@
 //   MODEL, CUTOFF, RESO, HPF   the curve, a mast standing at CUTOFF with a lamp as wide as RESO, a cactus at HPF
 //   ENV AMT   the kite: how far a hit throws CUTOFF up; its lamp goes there and falls back
 //   DRIVE     the harmonics it adds, standing on the ridge, and the campfire
+#include <string.h>
+
 #include "app/Params.h"
 #include "app/SampleLib.h"
 #include "gfx/SampleWave.h"
 #include "gfx/scenes/Scene.h"
 #include "gfx/scenes/Shapes.h"
+#include "gfx/WaveScratch.h"
 
 namespace gfx {
 namespace scenes {
@@ -78,19 +81,18 @@ void saltFlat(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const float s = (float)v[START] / 127.0f, e0 = (float)v[END] / 127.0f, e = e0 > s + 0.004f ? e0 : s + 0.004f;   // as the sampler holds them apart
     const int xs = kLeft + nearest(s * (float)kRowW), xe = kLeft + nearest(e * (float)kRowW);
     if (const int8_t* wave = sampleWave(in.samples, v[SAMPLE])) {
-        int16_t lo[kRowW], base[kRowW], hi[kRowW];
-        uint8_t pick[kRowW];
+        int16_t *const top = gColumns.a, *const foot = gColumns.b;
+        uint8_t* const pick = gColumns.pick;
         const float tall = (float)v[GAIN] * 1.1f;
-        for (int i = 0; i < kRowW; ++i) {
-            const int h = kPx + nearest((float)wave[i / kBar] * tall / 127.0f);
-            lo[i] = (int16_t)(kShore - h);
-            base[i] = (int16_t)kShore;
-            hi[i] = (int16_t)(kShore + 6 + h * 5 / 8);
-            pick[i] = kLeft + i < xs || kLeft + i >= xe;
+        for (int mirror = 0; mirror < 2; ++mirror) {   // count-ok: the rocks over the shore, then what the water shows of them
+            for (int i = 0; i < kRowW; ++i) {
+                const int h = kPx + nearest((float)wave[i / kBar] * tall / 127.0f);
+                top[i] = (int16_t)(mirror ? kShore + 6 : kShore - h);
+                foot[i] = (int16_t)(mirror ? kShore + 6 + h * 5 / 8 : kShore);
+                pick[i] = kLeft + i < xs || kLeft + i >= xe;
+            }
+            cv.columns(kLeft, top, foot, pick, kRowW, mirror ? mix(lane, kWater, 60) : mix(lane, kRock, 120), mirror ? kWater : kRock);
         }
-        cv.columns(kLeft, lo, base, pick, kRowW, mix(lane, kRock, 120), kRock);
-        for (int i = 0; i < kRowW; ++i) base[i] = (int16_t)(kShore + 6);
-        cv.columns(kLeft, base, hi, pick, kRowW, mix(lane, kWater, 60), kWater);
         for (int y = kShore + 18; y < kShore + 96; y += 12) cv.fill(kLeft, y, kRowW, kPx, kWater);   // ripples
     }
     // the signals, and what END does
@@ -125,22 +127,30 @@ void saltFlatFilter(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     auto xOf = [](float hz) { return nearest(log2f(clampf(hz, 20.0f, 20000.0f) / 20.0f) / kOctaves * (float)kWidth); };
     const float k = 1.0f / (0.5f + (float)v[RESO] * 14.0f / 127.0f), hp = v[HPF] > 0 ? (float)cutHz(v[HPF]) / 8.0f : 0.0f;
     // the curve as a ridge, and its mirror
-    int16_t ys[kWidth], shore[kWidth], down[kWidth];
-    static const uint8_t pick[kWidth] = {};
+    int16_t *const ys = gColumns.a, *const down = gColumns.b;
     for (int x = 0; x < kWidth; ++x) {
         const float hz = 20.0f * exp2f(kOctaves * (float)x / (float)kWidth), r = hz / base, a = 1.0f - r * r, d = a * a + k * k * r * r;
         float m = (v[MODEL] == 0 ? 1.0f : v[MODEL] == 1 ? k * k * r * r : r * r * r * r) / d;   // power
         if (hp > 0.0f) m *= hz * hz / (hz * hz + hp * hp);
         const int h = nearest(clampf(108.0f + 30.0f * log10f(m > 1e-6f ? m : 1e-6f), 3.0f, 186.0f));   // 3 px a dB
         ys[x] = (int16_t)(kShore - h);
-        shore[x] = (int16_t)(kShore + 6);
         down[x] = (int16_t)(kShore + 6 + h * 5 / 8);
     }
     cv.curve(0, ys, kWidth, 4, lane, kShore, mix(lane, kRock, 45), 255);
-    cv.columns(0, shore, down, pick, kWidth, mix(lane, kWater, 30), kWater);
+    // what stands on the ridge, before its columns are used again for the water
+    const int x0 = xOf(base), x1 = xOf(top);
+    const float thrown = in.playing && in.ageMs < 120u ? 1.0f - (float)in.ageMs / 120.0f : 0.0f, wide = 5.0f + (float)v[RESO] * 0.13f;
+    const int lampX = v[ENV] > 0 ? x0 + nearest((float)(x1 - x0) * thrown) : x0, seen = lampX < 0 ? 0 : lampX >= kWidth ? kWidth - 1 : lampX;
+    const int lampY = ys[seen] - 3;
+    constexpr int kAdded = 14;
+    int16_t ridge[kAdded];
+    for (int n = 0; n < kAdded; ++n) ridge[n] = ys[90 + n * 60];
+    for (int x = 0; x < kWidth; ++x) ys[x] = (int16_t)(kShore + 6);
+    memset(gColumns.pick, 0, sizeof gColumns.pick);
+    cv.columns(0, ys, down, gColumns.pick, kWidth, mix(lane, kWater, 30), kWater);
     for (int y = kShore + 18; y < kShore + 120; y += 12) cv.fill(0, y, kWidth, kPx, kWater);
     // the mast at CUTOFF, its lamp as wide as RESO, and the kite a hit throws the lamp to
-    const int x0 = xOf(base), x1 = xOf(top), mastY = kShore - 30, kiteX = x1 > 924 ? 924 : x1, kiteY = 252 - v[ENV] * 5 / 4;
+    const int mastY = kShore - 30, kiteX = x1 > 924 ? 924 : x1, kiteY = 252 - v[ENV] * 5 / 4;
     cv.fill(x0 - 1, mastY, kPx, kShore - mastY, kPale);
     cv.fill(x0 - 6, mastY, 13, kPx, kPale);
     if (v[ENV] > 0) {
@@ -152,9 +162,7 @@ void saltFlatFilter(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         static constexpr uint8_t kKite[9] = {1, 4, 7, 10, 8, 6, 4, 2, 1};   // half its width, row by row
         for (int i = 0; i < 9; ++i) cv.fill(kiteX - kKite[i], kiteY - 24 + i * kPx, 2 * kKite[i] + 1, kPx, i == 3 ? kPale : kRed);   // count-ok: its rows
     }
-    const float thrown = in.playing && in.ageMs < 120u ? 1.0f - (float)in.ageMs / 120.0f : 0.0f, wide = 5.0f + (float)v[RESO] * 0.13f;
-    const int lampX = v[ENV] > 0 ? x0 + nearest((float)(x1 - x0) * thrown) : x0, seen = lampX < 0 ? 0 : lampX >= kWidth ? kWidth - 1 : lampX;
-    round(cv, lampX, ys[seen] - 3, wide, wide, in.playing && in.ageMs < 120u ? kLit : kSun);
+    round(cv, lampX, lampY, wide, wide, in.playing && in.ageMs < 120u ? kLit : kSun);
     // the cactus at HPF
     if (v[HPF] > 0) {
         const int x = xOf(hp) < 18 ? 18 : xOf(hp), tall = 15 + v[HPF] / 2, arm = 9 + (v[HPF] + 1) / 2;
@@ -165,10 +173,9 @@ void saltFlatFilter(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         cv.fill(x + 6, kShore - arm + 3, 9, kPx, kGreen);
     }
     // the harmonics DRIVE adds, standing on the ridge as on PRISM's
-    constexpr int kAdded = 14;
     for (int n = 0; n < kAdded; ++n) {
         const int h = (v[DRIVE] + n) / kAdded * 2, x = 90 + n * 60;
-        if (h > 0) cv.fill(x, ys[x] - h, kPx, h, kLit);
+        if (h > 0) cv.fill(x, ridge[n] - h, kPx, h, kLit);
     }
     // the campfire, on the salt
     constexpr int kTongues = 7, kFireX = 240, kFireY = 408;
