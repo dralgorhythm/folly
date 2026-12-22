@@ -415,6 +415,8 @@ Bring it back to the middle and the song is there, still in time. With {{key:TEM
 {{knobs:FX/SLOTS MIX}}
 {{knobs:FX/SLOTS COMP}}
 
+An effect can rest in one part of the song. Pick its row and press {{key:SHIFT}} with {{key:OK}}: it is off while this Ground plays, and its last echoes ring out. The same keys bring it back. This works for the sends, `DUCK` and `MIX`.
+
 `INSERT` is an amp for one lane. Up to {{word:amps}} lanes can have one at a time. `DUCK` pushes a lane down each time the kick plays, so the kick has room: tap a lane's key to pick it, then turn `DUCK`.
 
 A Ground can play without an effect the others use. While it is on show, pick the row of a send, `DUCK` or `MIX` and press {{key:SHIFT}} + {{key:OK}}: that send's effect, the ducking or `PUNCH` is off in this Ground alone. The echoes already in the air ring out. Press again to bring it back.

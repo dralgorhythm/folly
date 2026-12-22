@@ -91,7 +91,7 @@ class Controls:
     @staticmethod
     def label(k):
         k = k.strip().strip("*").replace(" (SHIFT: more)", "")
-        return "" if k == "—" else re.sub(r" \d+$", "", k)   # (MIX's "LEVEL 1" is lane 1's LEVEL)
+        return "" if k == "—" else re.sub(r" G?\d+$", "", k)   # (MIX's "LEVEL 1" is lane 1's LEVEL, the song page's "BARS G1" Ground 1's BARS)
 
     def faces(self, page, lane=None):
         return [r for r in self.rows if r[0] == page and (lane is None or r[2] == lane)]
