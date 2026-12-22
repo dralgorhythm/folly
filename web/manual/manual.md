@@ -132,6 +132,9 @@ A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all t
 ### Play it in
 While the song plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all, and stays when the bar comes round. Press {{key:REC}} again to stop recording; {{key:STOP}} ends it too. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want. It writes on lanes that play their own steps: one that plays a world or a phrase says so instead.
 
+### Record the song
+Press {{key:REC}} while the song plays, the one you put together on {{key:DECK}}, and it is your performance that is kept: mutes, {{key:FILL}}, cards and chords go into the song where they land. Move to any page while you do it. The lane keys still sound, but what you tap is not written, because a Ground can come back many times in a song. Press {{key:REC}} again or {{key:STOP}} to finish. {{key:UNDO}} takes the whole take out, and {{key:SHIFT}} with {{key:CLEAR}} on the song empties one slot of its changes.
+
 ### One step at a time
 **Hold** a step and turn a knob, and only that step changes. This works for {{knob:STEP/VELOCITY}} and {{knob:STEP/PROB}}, and for the sound too:
 
