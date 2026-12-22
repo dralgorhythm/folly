@@ -1102,15 +1102,17 @@ DBOY_COLD void Sequencer::rowStep(core::Tick t, uint32_t place) {
     }
     if (rowAside_ || tp_.rowNext != RowNext::None || row_.slot >= pj_.rowLen) { performers_.knobs().rests(); return; }
     const uint8_t knobsMoved = tp_.knobs.moved;
+    const bool moves = tp_.song.settled == tp_.song.landed;   // (a song that came on this bar line: its knob moves follow from the main loop, app/SongSwap.h)
     const TempOverlay::ManyLooks looks(performers_);
-    if (rowEnters_ || row_.slot != knobSlot_) {
+    if (rowEnters_ || row_.slot != knobSlot_ || (moves && movesLate_)) {
         const bool fresh = rowEnters_;
         if (fresh) rowEnter(t);
-        performers_.knobs().enter(row_.slot, fresh, performers_);
+        if (moves) performers_.knobs().enter(row_.slot, fresh || movesLate_, performers_);
+        movesLate_ = !moves;
         knobSlot_ = row_.slot;
     }
     if (place % cap::kStepsPerBar == 0 && rowKit(t, pj_.row[row_.slot].kit)) performers_.knobs().replay(row_.slot, performers_);   // (each bar: one that was not ready in time lands on the next)
-    if (tp_.knobs.n) performers_.knobs().line(row_.slot, rowPlace(pj_, row_, place), performers_);
+    if (moves && tp_.knobs.n) performers_.knobs().line(row_.slot, rowPlace(pj_, row_, place), performers_);
     if (tp_.knobs.moved != knobsMoved) soundsLanded_ = true;
     rowDue(pj_, row_, place, [&](const core::Landing& l) { if (!tookIt(l)) landOne(t, l, true); });
     took_ = 0;
@@ -1153,7 +1155,8 @@ DBOY_COLD void Sequencer::songLand(core::Tick t) {
     tp_.cards.unbase(pj_);
     const int to = s.ground < kGrounds ? s.ground : 0;
     s.left = tp_.pat;
-    songswap::first(pj_, *s.other, to);
+    const bool row = s.row;
+    songswap::first(pj_, *s.other, to, row);
     pj_.idle = 0;   // (which sounds nothing plays was the other song's answer: none is skipped until the main loop has looked again)
     tp_.cards.rebase(pj_);
     performers_.drop();   // (what glided was the other song's)
@@ -1167,6 +1170,10 @@ DBOY_COLD void Sequencer::songLand(core::Tick t) {
     ramp_.reset();
     harm_.begins(t);
     tp_.landed = tp_.landed + 1;
+    if (row) {   // (a finished song plays as one: its row from the first slot, whose Ground this is. The step that follows enters it)
+        tp_.songPlaying = 1;
+        rowStart(0);
+    }
     probe(ProbeKind::Landing, t, (int)core::kLandKinds, 0, s.posted);
     s.landed = s.posted;
 }

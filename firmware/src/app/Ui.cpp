@@ -1355,10 +1355,10 @@ void Ui::addKey() {
 
 void Ui::copyKey() {
     if (ps.shift) {   // SHIFT + C: the whole pattern
-        clip_.putPattern(clean().grounds[tp_.pat]);   // (a card on the table or a held TEMP stays here)
+        clip_.putPattern(clean(), tp_.pat);   // (a card on the table or a held TEMP stays here)
         say(Toast::PatternCopied, tp_.pat + 1);
     } else {
-        clip_.putLane(clean().grounds[tp_.pat], ps.sel, sound().engine);
+        clip_.putLane(clean(), tp_.pat, ps.sel);
         say(Toast::LaneCopied, ps.sel + 1);
     }
 }
@@ -1369,23 +1369,37 @@ void Ui::pasteKey() {
         if (!clip_.hasPattern()) { say(Toast::NoPatternCopied); return; }
         const int i = tp_.pat;
         lab.add("PASTE ON GROUND ").num(i + 1);
-        undo_.name(lab.c_str());
+        undo_.name(lab.c_str(), true);   // (the song's phrases, and sounds for lanes that had none)
+        Pasted got;
+        uint16_t under[kTableSlots * cap::kCardMoves];
         {
             const AudioHold hold(engine_);   // the sequencer reads the steps and their locks: it sees all of the Ground, or none
-            pj_.grounds[i] = clip_.pattern();
+            tp_.cards.unbase(pj_);
+            got = pasteGround(pj_, i, clip_.pattern(), under, tp_.cards.phrasesUnder(under, (int)(sizeof(under) / sizeof(under[0]))));
+            for (int l = 0; l < kLanes; ++l) if (got.took >> l & 1) laneSoundGoes(tp_, l);
+            tp_.cards.rebase(pj_);
         }
-        say(Toast::PastedToPattern, i + 1);
+        if (!got.phrases) say(Toast::PhraseTableFull);
+        else if (got.other) say(Toast::PastedSoundsDiffer);
+        else say(Toast::PastedToPattern, i + 1);
         return;
     }
     if (!clip_.hasLane()) { say(Toast::NothingCopied); return; }
     lab.add("PASTE ON LANE ").num(ps.sel + 1);
-    undo_.name(lab.c_str());
-    bool all;
+    undo_.name(lab.c_str(), true);
+    bool all, found = true;
+    uint16_t under[kTableSlots * cap::kCardMoves];
     {
         const AudioHold hold(engine_);   // (as above: the lane whole; its sound stays the lane's)
         all = pasteLane(pattern(), ps.sel, clip_.lane(), sound().engine);
+        if (const Phrase& ph = clip_.lane().phrase; ph.id) {
+            const uint16_t id = bringPhrase(pj_, ph, under, tp_.cards.phrasesUnder(under, (int)(sizeof(under) / sizeof(under[0]))));
+            if (id) lane().phrase = id;
+            else found = false;
+        }
     }
-    if (all) say(Toast::PastedToLane, ps.sel + 1);
+    if (!found) say(Toast::PhraseTableFull);
+    else if (all) say(Toast::PastedToLane, ps.sel + 1);
     else say(Toast::PastedLocksLost);
 }
 
@@ -1571,7 +1585,7 @@ void Ui::songTick() {
     if (s.settled != s.landed) {   // it landed: the rest of it, a piece a hold, before anything can queue a Ground or play the row
         for (int i = 0; i < songswap::kRestPieces; ++i) {
             const AudioHold hold(engine_);
-            songswap::rest(pj_, *s.other, i, s.ground < kGrounds ? s.ground : 0);
+            songswap::rest(pj_, *s.other, i, s.ground < kGrounds ? s.ground : 0, s.row);
         }
         s.settled = s.landed;
         if (n.back) songBack(n);
@@ -1606,7 +1620,9 @@ void Ui::songTick() {
     undo_.lands(lab.c_str(), true);
     {
         const AudioHold hold(engine_);
-        s.ground = 0;
+        const Project& next = *s.other;   // (a song with a row plays it, from its first slot's Ground; any other loops its first Ground)
+        s.row = next.rowLen > 0 && next.row[0].ground < kGrounds;
+        s.ground = s.row ? next.row[0].ground : 0;
         s.posted = (uint8_t)(s.posted + 1);
         tp_.rowNext = RowNext::Loop;
         tp_.rowNextAt = (uint8_t)kGrounds;   // (no Ground of this project: the first of the other one, which the landing brings)
@@ -2045,6 +2061,7 @@ void Ui::undoNow(bool again) {
         {
             const AudioHold hold(engine_);
             tp_.song.ground = tp_.song.left;
+            tp_.song.row = 0;   // (back on the Ground it left, looping: where in its row it was is not kept)
             tp_.song.posted = (uint8_t)(tp_.song.posted + 1);
             tp_.rowNext = RowNext::Loop;
             tp_.rowNextAt = (uint8_t)kGrounds;
@@ -2580,7 +2597,8 @@ void Ui::tick() {
     songTick();   // (first: the journal must not look at a song half in)
     kitSettles();
     if (rowMode_.lapsed()) dirty();
-    songKitStage(pj_, tp_);
+    if (nextSong_.posted && tp_.song.row && tp_.song.waits()) songKitStage(*tp_.song.other, tp_, 0);   // (the kit of the first slot of the song that comes, ahead of its line)
+    else songKitStage(pj_, tp_);
     if (songKitSeen_ != tp_.songKit.moved) { songKitSeen_ = tp_.songKit.moved; engine_.wavesChanged(); ensurePage(); dirty(); }   // the song changed the kit
     settle();
     writeRecorded();
