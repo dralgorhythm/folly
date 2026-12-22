@@ -15,7 +15,7 @@
 //
 // At Mischief 0 the hits are a function of (knobs, pick) only: the cloth repeats every period(d) picks exactly, and
 // CYCLE loops exactly. Mischief is thread errors, drawn by tick: a lifted warp breaks for the pick (silent), or a
-// sunk warp is caught up by mistake (a soft ghost at the thinnest rank).
+// sunk warp is caught up by mistake (a soft ghost).
 #include "worlds/Loom.h"
 
 #include "core/Cold.h"
@@ -46,11 +46,15 @@ constexpr int kRepeatSteps = kRepeatMax - kRepeatMin + 2;   // REPEAT detents: t
 
 // A float's dynamics: the crossing is struck by the comb, the rest of the float rides under it.
 constexpr uint8_t kVel[cap::kRanks] = {112, 90, 74, 62};
-constexpr uint8_t kGhostVel = 44;   // a warp caught up by mistake
+constexpr uint8_t kGhostVel = 56;   // a warp caught up by mistake: under every crossing, and heard unless Energy is down at BREAK
+constexpr uint8_t kGhostRank = 1;
 
-// MISCHIEF: each warp on each pick has mischief * kMischiefScale / 65536 chance (9.3% at the top) of a thread
-// error: about one warp a pick at the top across the eight, never the whole cloth.
-constexpr uint32_t kMischiefScale = 48;
+// MISCHIEF: each warp on each pick has this chance (of 65536) of a thread error: 8% half way up, 11% at the top, about one warp a pick across the
+// eight, never the whole cloth. On a beat a thread is only ever caught up, never broken, so the beat stays.
+// Shy (WorldIn): an even 0 to 9.3%, a softer ghost at the thinnest rank, and the beat can break.
+constexpr uint32_t kShyScale = 48;
+constexpr uint8_t kShyGhostVel = 44;
+uint32_t errorQ16(const WorldIn& in) { return in.shyMischief ? in.mischief * kShyScale : in.mischief * (254u - in.mischief) * 7 / 16; }
 
 constexpr int kValueRun = 7;
 constexpr int kTensionFull = cap::kStepsPerBeat;   // a float as long as a beat reads full TENSION        // a float this long (in picks after its crossing) reads value 127
@@ -83,10 +87,12 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
         uint8_t up = liftedAt(s.d, s.pick);
         s.slipped = 0;
         if (in.mischief) {
+            const uint32_t chance = errorQ16(in);
             for (int w = 0; w < kWarps; ++w) {
                 const uint32_t r = core::rnd(in.seed, (uint8_t)w, in.tick, kPurposeMischief);
-                if ((r & 0xFFFF) < in.mischief * kMischiefScale) s.slipped |= (uint8_t)(1u << w);
+                if ((r & 0xFFFF) < chance) s.slipped |= (uint8_t)(1u << w);
             }
+            if (!in.shyMischief && in.tick % kTicksPerBeat == 0) s.slipped &= (uint8_t)~up;
             if (s.slipped) {
                 up ^= s.slipped;
                 out.mischiefFired = 1;
@@ -109,10 +115,10 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
         s.sounded |= bit;
         if (out.n >= out.cap) continue;
         const bool ghost = s.slipped & bit;
-        const int rk = ghost ? cap::kRanks - 1 : rankAt(s.d, s.pick, w);
+        const int rk = ghost ? (in.shyMischief ? cap::kRanks - 1 : (int)kGhostRank) : rankAt(s.d, s.pick, w);
         const uint8_t rank = (uint8_t)(rk < cap::kRanks ? rk : cap::kRanks - 1);
         const int run = s.run[w] < kValueRun ? s.run[w] : kValueRun;
-        out.hits[out.n++] = WorldHit{(uint8_t)w, ghost ? kGhostVel : kVel[rank], (uint8_t)(run * 127 / kValueRun), rank};
+        out.hits[out.n++] = WorldHit{(uint8_t)w, ghost ? (in.shyMischief ? kShyGhostVel : kGhostVel) : kVel[rank], (uint8_t)(run * 127 / kValueRun), rank};
     }
 
     // Readings. Tension: the longest float now over, full at a beat (a twill's FLOAT, a herringbone's turn, a skipped thread's

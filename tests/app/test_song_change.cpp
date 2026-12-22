@@ -12,6 +12,8 @@
 #include "midi/ControlMap.h"
 #include "app/Model.h"
 #include "app/Row.h"
+#include "app/Kit.h"
+#include "app/Starters.h"
 #include "app/SampleLib.h"
 #include "app/Sequencer.h"
 #include "app/SongMoves.h"
@@ -303,7 +305,50 @@ static void testStopMeanwhile() {
     ok(r.all(0, 8, kNew), "PLAY plays it");
 }
 
+// The firmware's own songs, chosen on PROJECTS stopped and playing: the same song, on the card's kit where a Starter names one.
+static void testFirmwareRows() {
+    const auto withCardKits = [](Rig& r) {   // a kit of each name a Starter asks for, told from every factory kit
+        r.sv.withKits();
+        for (int i = 0; i < kStarterCount; ++i) {
+            if (!kStarters[i].cardKit || r.sv.kitBank.find(kStarters[i].cardKit) >= 0) continue;
+            Kit* k = r.sv.kitBank.next();
+            if (!k) break;
+            kitOf(*r.made, kStarters[i].cardKit, *k);
+            for (int l = 0; l < cap::kLanes; ++l) k->sounds[l].colour[engines::colour::PAN] = (int16_t)(100 + i);
+            r.sv.kitBank.add();
+        }
+    };
+    const auto choose = [](Rig& r, int row) {
+        r.ui->keyDown(Key::File); r.ui->keyUp(Key::File);
+        for (int n = 0; n < 64 && r.ui->slot() != row; ++n) r.ui->turn(4, row < r.ui->slot() ? -1 : 1);
+        for (int n = 0; n < 2 && (!n || r.ui->asking()); ++n) { r.sv.now += 160; r.ui->keyDown(Key::Ok); r.ui->keyUp(Key::Ok); }
+    };
+    int onCard = 0;
+    for (int row = kDemoRow; row < 0; ++row) {
+        const std::string name = factoryProjectName(row - kDemoRow);
+        Rig still, playing;
+        withCardKits(still);
+        withCardKits(playing);
+        choose(still, row);
+        playing.play(); playing.to(5);
+        choose(playing, row);
+        ok(playing.tp.playing && !strcmp(playing.pj->name, "OLD ONE"), name + " waits for the bar");
+        playing.to(16); playing.block(); playing.block();
+        const Project &a = *still.pj, &b = *playing.pj;
+        ok(playing.tp.playing && playing.ui->loadedSlot() == row && still.ui->loadedSlot() == row, name + " is in, stopped and playing");
+        ok(!strcmp(a.name, b.name) && a.kit == b.kit && a.key == b.key && a.bpm == b.bpm && !memcmp((const void*)a.sounds, (const void*)b.sounds, sizeof a.sounds) &&
+           !memcmp((const void*)&a.fx, (const void*)&b.fx, sizeof a.fx) && !memcmp((const void*)a.grounds, (const void*)b.grounds, sizeof a.grounds),
+           name + " chosen while music plays is the song it is stopped");
+        const int s = row - kNewRow;
+        if (s < 0 || !kStarters[s].cardKit) continue;
+        ++onCard;
+        ok(b.sounds[0].colour[engines::colour::PAN] >= 100 && b.kit == 0, name + " plays the card's " + kStarters[s].cardKit);
+    }
+    ok(onCard > 0, "(some Starters play a card kit: " + std::to_string(onCard) + ")");
+}
+
 int main() {
+    testFirmwareRows();
     testNoRow();
     testMoves();
     testAlone();

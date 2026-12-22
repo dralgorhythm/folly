@@ -33,7 +33,7 @@ drumboy.wasm and drumboy_hr.wasm are Folly built for the browser. They hold the 
 
 The wavetable banks in data/banks are by Ulf Sandfrost, with changes since, under the GNU General Public License version 3 or later: COPYING.txt
 
-Jersey 10 is the font, under the SIL Open Font License 1.1: fonts/OFL-Jersey10.txt
+The fonts are Mansalva, by Carolina Short, and Rosario, by Héctor Gatti and the Omnibus-Type team, both under the SIL Open Font License 1.1: fonts/OFL-Mansalva.txt and fonts/OFL-Rosario.txt
 
 What is on the card and whose it is
 

@@ -11,7 +11,7 @@ import io, os, re, struct, sys, zipfile, zlib
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 IMAGE = re.compile(r"Drumboy_Pro_Fw_Folly_[^/]*\.bin")
 NOTICES = ("Randomwaves", "Ulf Sandfrost", "tonal", "STMicroelectronics", "Apache License", "FatFs", "Chakra Petch", "IBM Plex Mono", "newlib", "HYG database", "ESC-10", "Speech Commands", "Versilian")
-WEB_NOTICES = ("Ulf Sandfrost", "tonal", "Emscripten", "musl", "Jersey 10", "HYG database")
+WEB_NOTICES = ("Ulf Sandfrost", "tonal", "Emscripten", "musl", "Mansalva", "Rosario", "HYG database")
 CREDIT = re.compile(rb"(based on|modified version of|built on) nemesis|drumboy-nemesis|window\.Nemesis|N7nemesis3dsp", re.I)   # the last three: the source's address, a name in the code, a C++ type
 CREDIT_FILES = ("LICENSES.txt", "credits.html", "manual.html")   # whole texts about whose work it is
 bad = []
@@ -69,8 +69,10 @@ def main():
     for need in ("FOLLY/PHRASES/", "FOLLY/PRESETS/", "FOLLY/KITS/", "FOLLY/BD/"):
         check(any(n.startswith(need) for n in names), f"install: no {need}")
 
-    for need in ("index.html", "credits.html", "manual.html", "drumboy.wasm", "drumboy_hr.wasm", "fonts/OFL-Jersey10.txt", "downloads/folly-manual.pdf"):
+    for need in ("index.html", "credits.html", "manual.html", "drumboy.wasm", "drumboy_hr.wasm", "fonts/OFL-Mansalva.txt", "fonts/OFL-Rosario.txt", "downloads/folly-manual.pdf"):
         check(need in site.namelist(), f"site: no {need}")
+    for src in re.findall(r'(?:data-src|data-a|poster)="([^"]*)"', text(site, "index.html")):
+        check(src in site.namelist(), f"site: index.html plays {src}, which is not there")
     offered = re.search(r'href="(downloads/[^"]*install\.zip)"', text(site, "install.html"))
     check(offered and offered.group(1) in site.namelist(), "site: install.html offers a package that is not there")
     if offered and offered.group(1) in site.namelist():

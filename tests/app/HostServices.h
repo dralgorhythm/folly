@@ -64,6 +64,7 @@ class HostServices : public app::Services {
     float laneNow[app::kSounds] = {};   // MIX's meters
     float laneLevel(int lane) override { return laneNow[lane]; }
     float listenOut(int, int point) override { return point >= 0 && point < cap::kListenPoints ? listenNow[point] : 0.0f; }
+    uint32_t laneMs(int) override { return now; }
     bool worldView(int slot, worlds::SlotView& out) override {
         if (!seq || slot < 0 || slot >= cap::kWorldSlots) return false;
         seq->worldView(slot, out);
