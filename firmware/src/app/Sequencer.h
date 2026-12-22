@@ -418,6 +418,7 @@ class Sequencer {
     bool rowGoes_ = false;     // the song has gone and a Ground loops: what it moved goes home at the next step line
     bool movesLate_ = false;   // the row runs and its knob moves are not in yet (a song that came on the bar): entered when they are
     void rowTurns();           // Transport::rowNext, at a bar's end
+    void rowGoTo();                              // ... and on to Transport::startAt, somewhere inside it
     void rowStart(int slot);                      // PLAY: the slot to start from (Transport::startRow), its Ground
     void draftNext();   // Transport::draft, at a wrap
     void rowStep(core::Tick t, uint32_t place);   // the row's changes due on this step line
@@ -430,7 +431,7 @@ class Sequencer {
     void take(core::Tick t, const core::Landing& l);   // the same for one the hand made with REC on over the song: and where it landed (Transport::taken)
     uint16_t took_ = 0;   // a bit per landSubject (app/Take.h) the take set on this line: the row leaves those to the hand
     bool tookIt(const core::Landing& l) const;
-    void rowEnter(core::Tick t);   // the row is entered at its cursor: what the slots before it left down is down
+    void rowEnter(core::Tick t, uint32_t place);   // the row is entered at its cursor: what the slots before it left down is down
     bool rowKit(core::Tick t, uint8_t kit);       // the slot's kit lands, or the player's own comes back (0). False: it is on already, or not staged
     void rowHome(core::Tick t);    // the song is over: all it moved goes home
     void songLand(core::Tick t);   // another song takes this one's place on this bar line (app/SongSwap.h)

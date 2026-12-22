@@ -334,6 +334,7 @@ class Ui : public Panel, public ViewSource {
     void openSaveMode() override;
     void start();
     void stop();
+    void waitsOutside();
     void loadSlot() override;   // asks first if the song in memory has edits no save holds
     void loadNow();
     // The same while the music plays (app/SongSwap.h): the song waits beside the one playing and takes its place on a bar line.
