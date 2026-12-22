@@ -121,7 +121,7 @@ Home is where you play. Each row is a lane, with its hits from left to right.
 ### Grounds
 A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all ten lanes, their worlds and their chords. On HOME, press {{key:FACE BACK}} or {{key:FACE ON}} to move between them. While the music plays, the next one waits its turn. From any page, hold {{key:DECK}} and tap lane key 1 to 10 to go straight to that Ground. Do it while the music plays: when it is stopped, the same keys write a song, as {{ref:song}} tells.
 
-To build the next part from this one, hold {{key:SHIFT}} and press {{key:FACE ON}} on HOME: a copy goes into the next empty Ground, and Folly goes there with you. {{key:SHIFT}} with {{key:COPY}} copies a whole Ground too, and with {{key:PASTE}} puts it down anywhere, in another song as well. Hold {{key:CLEAR}} for a second to empty one; the sounds stay.
+To build the next part from this one, hold {{key:SHIFT}} and press {{key:FACE ON}} on HOME: a copy goes into the next empty Ground, and Folly goes there with you. {{key:SHIFT}} with {{key:COPY}} copies a whole Ground too, and with {{key:PASTE}} puts it down anywhere, in another song as well. There it plays on that song's sounds, and brings its own for lanes that have none. Hold {{key:CLEAR}} for a second to empty one; the sounds stay.
 
 ## step | Steps
 
