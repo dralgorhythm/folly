@@ -293,7 +293,7 @@ struct Ground {
     StepCore steps[cap::kGroundSteps];   // lane i's steps at i * cap::kMaxSteps
     StepLock locks[cap::kGroundLocks];   // the first nLocks, sorted by (pos, key)
     uint8_t fxOff;     // a bit per effect that is off while this Ground plays (app/FxParams.h FxOff); it sits in the alignment
-    uint8_t fitted;    // the length it last fitted itself to (groundFit), 0: none. While `bars` is still that, it follows its lanes and chords (Ui::fitGround)
+    uint8_t fitted;    // the length it last fitted itself to (groundFit), 0: none. While `bars` is still that, it follows its lanes and chords (barsToFit)
     // A bit per step that may hold locks (lane i, step j: bit j of locked[i]). Clear: the step holds none, so the sequencer skips the pool's
     // search (P11, K4: the search is cold SDRAM on every playing step). Derived, never saved: the lock functions below keep it (a bit may be
     // set with no lock left, never clear with one), sanitize() rebuilds it exactly. Not in StepCore::flags: a dozen writers assign that byte whole.
@@ -605,6 +605,10 @@ void refreshIdle(Project& pj, uint32_t busy = 0);
 bool lanePlaysOn(const Project&, const Ground&, int lane);   // on one Ground
 // The bars it takes to hear all of it once: its longest lane that plays by its own length, or its chords. 1..cap::kGroundBars.
 int groundFit(const Project& pj, const Ground& g);
+// The length Ground `ground` should have now: its own once BARS was turned, else what is in it. In the song it only grows: getting shorter would drop
+// the changes past its new end. fitBars gives it that length (audio held, unless `pj` is a copy).
+int barsToFit(const Project& pj, int ground);
+void fitBars(Project& pj, int ground, int bars);
 // Nothing in the Ground plays, whatever its lanes are set to.
 bool groundEmpty(const Project& pj, const Ground& g);
 bool lanePlays(const Project& pj, int lane);

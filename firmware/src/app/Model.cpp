@@ -732,6 +732,21 @@ DBOY_COLD int groundFit(const Project& pj, const Ground& g) {
     return bars < cap::kGroundBars ? bars : cap::kGroundBars;
 }
 
+DBOY_COLD int barsToFit(const Project& pj, int ground) {
+    const Ground& g = pj.grounds[ground];
+    const int now = g.fitted == g.bars ? groundFit(pj, g) : g.bars;
+    if (now < g.bars) for (int s = 0; s < pj.rowLen; ++s) if (pj.row[s].ground == ground) return g.bars;
+    return now;
+}
+
+DBOY_COLD void fitBars(Project& pj, int ground, int bars) {
+    Ground& g = pj.grounds[ground];
+    const int was = g.bars;
+    if (bars == was) return;
+    g.bars = g.fitted = (uint8_t)bars;
+    rowGroundBars(pj, ground, was);
+}
+
 bool groundEmpty(const Project& pj, const Ground& g) {
     for (int l = 0; l < kLanes; ++l) if (lanePlaysOn(pj, g, l)) return false;
     return true;

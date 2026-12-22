@@ -2574,18 +2574,15 @@ void Ui::kitSettles() {
     settleKitSwap(pj_, tp_, engine_);
 }
 
-// The Ground on show is as long as what is in it, until BARS says otherwise (Ground::fitted): a four-bar tune is heard whole, here and in the song.
-// In the song it only grows: getting shorter would drop the changes past its new end. Not under a card, TEMP or a take, which hold lengths and count bars.
+// The Ground on show is as long as what is in it, until BARS says otherwise (Ground::fitted): a four-bar tune is heard whole, here and in the song
+// (Model.h, barsToFit). Not under a card, TEMP or a take, which hold lengths and count bars.
 DBOY_COLD void Ui::fitGround() {
-    Ground& g = pattern();
-    if (g.fitted != g.bars || tp_.draft.on || tp_.cards.any() || tp_.temp.held || recLatched_ || show_.on || exportSess_.running() || undo_.away()) return;
-    const int was = g.bars, now = groundFit(pj_, g);
-    if (now == was) return;
-    if (now < was) for (int s = 0; s < pj_.rowLen; ++s) if (pj_.row[s].ground == tp_.pat) return;
+    if (tp_.draft.on || tp_.cards.any() || tp_.temp.held || recLatched_ || show_.on || exportSess_.running() || undo_.away()) return;
+    const int bars = barsToFit(pj_, tp_.pat);
+    if (bars == pattern().bars) return;
     {
         const AudioHold hold(engine_);
-        g.bars = g.fitted = (uint8_t)now;
-        rowGroundBars(pj_, tp_.pat, was);
+        fitBars(pj_, tp_.pat, bars);
     }
     undo_.follows();   // (what made it longer takes it back)
     dirty();

@@ -632,12 +632,17 @@ static void testGroundFits() {
     ok(g.bars == 2, "whatever is in it");
     r.turn(5, 8); g.prog.length = 6; tick();
     ok(g.bars == 12, "and turned to what it needs, it follows again: " + std::to_string(g.bars));
-    r.turn(5, -10); tick();
+    r.tp.temp.held = 1; g.prog.length = 7; tick();
+    ok(g.bars == 12, "TEMP held: the lengths stay");
     {
-        std::unique_ptr<Project> back(new Project);
-        *back = *r.pj;
-        ok(back->grounds[r.tp.pat].fitted == 0, "(its own again)");
+        std::unique_ptr<Project> saved(new Project);
+        copyClean(*r.pj, r.tp, r.sv, *saved);
+        ok(saved->grounds[r.tp.pat].bars == 14, "but a save has the length it gets: " + std::to_string(saved->grounds[r.tp.pat].bars));
     }
+    r.tp.temp.held = 0; tick();
+    ok(g.bars == 14, "once TEMP is up");
+    r.turn(5, -10); tick();
+    ok(g.fitted == 0, "(its own again)");
 }
 
 static void testGroundPace() {
