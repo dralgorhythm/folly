@@ -30,3 +30,4 @@ __pycache__/
 /web/www/credits.html
 /web/www/downloads/
 .arm-debs/
+golden_actual/

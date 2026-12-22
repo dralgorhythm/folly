@@ -27,7 +27,7 @@ def api(*args):
 HOLD_LABEL = "right-of-way"
 # Generated lists with a line per screen or per row: they don't make two PRs wait for each other. The same line changed twice is a conflict,
 # which GitHub reports, and so are two lines side by side.
-PER_ROW = {"tests/app/golden/hashes.txt", "tests/app/golden/controls_blank.txt", "docs/CONTROLS.md", "docs/LEDGER.md"}
+PER_ROW = {"tests/app/golden/controls_blank.txt", "docs/CONTROLS.md", "docs/LEDGER.md"}
 
 
 def files(n):
