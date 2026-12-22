@@ -5,6 +5,7 @@
 
 #include "app/Fmt.h"
 #include "core/Capacity.h"
+#include "core/Id.h"
 
 // The effects' knobs: DELAY, REVERB and CHORUS are shared effects with a send level per part; AMP is an insert per
 // part; COMP is on the master bus. Every parameter is a number 0..127 (a list: its index) that this file turns into real units, the same
@@ -101,6 +102,9 @@ const int16_t* fxValues(const FxSettings& fx, int view, int part);
 
 // The comp's ratio list entry as a number (the last, "INF", is 100).
 double compRatio(int index);
+// An effect's value from a file saved before 2026-12-22, as it was heard: COMP's RATIO had three settings under its nine names (2:1, 4:1 and
+// 10:1), its ATTACK stopped at 30 ms and its RELEASE at 100, and ROOM's EARLY could not be heard. `fx`: the file's own, for its MODEL.
+int16_t fxFromOld(const FxSettings& fx, core::UnitId unit, int i, int16_t v);
 
 }  // namespace app
 

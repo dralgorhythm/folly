@@ -1,0 +1,23 @@
+# What the start page plays when DRUM is tapped.
+title DRUM
+starter BARE BONES
+wait .5
+press LANE 7
+press SOUNDS
+turn ENGINE to DRUM
+turn ROLE to KICK
+turn SCROLL by 2
+wait .5
+press OK
+wait .4
+press HOME
+wait 2
+roll
+press LANE 7
+wait 0.3
+press LANE 7
+wait 0.3
+press LANE 7
+wait 0.3
+wait 1.2
+cut

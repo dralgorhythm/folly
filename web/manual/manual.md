@@ -129,7 +129,7 @@ To build the next part from this one, hold {{key:SHIFT}} and press {{key:FACE ON
 
 {{shot:step1|One lane, eight steps at a time.}}
 
-{{key:STEP}} shows the lane's steps. Tap a lane key to turn a step on or off. 9 and 10 go back and on a page. A lane can be up to {{n:steps}} steps long, and every lane can have its own length: {{knob:HOME/LENGTH}} is on {{key:HOME}}.
+{{key:STEP}} shows the lane's steps. Tap a lane key to turn a step on or off. 9 and 10 go back and on a page. A lane can be up to {{n:steps}} steps long, and every lane can have its own length: {{knob:HOME/LENGTH}} is on {{key:HOME}}. The Ground is as long as its longest lane, so a tune of four bars is heard whole.
 
 The knobs turn the step in the white frame. On an empty step, the first turn puts a note there. To move the frame and change nothing, hold {{key:SHIFT}} and press {{key:FACE BACK}} or {{key:FACE ON}}.
 
@@ -506,7 +506,9 @@ To take a card of yours to another song, pick it on the table and press {{key:CO
 - {{key:SHIFT}} with {{knob:PROJECTS/ROW}} goes from one end of the shelf to the other in four stops: `DEMO`, the new songs with `EMPTY SONG` first, yours, and `EXPORT`.
 - {{key:OK}} loads the tape. {{key:UNDO}} brings back the song you were on, with every change you had made. While a song has unsaved changes, a small red dot sits beside the page name on every page, and its tape here says NOT SAVED.
 - While a song plays, the next one comes in without a stop. The old song plays to the end of its bar, and the new one starts on that bar line. A song with a song row plays its row from the first part, so one finished song follows another; a song without one loops its first Ground. {{key:UNDO}} changes back the same way, on the bar, and {{key:SHIFT}} with {{key:UNDO}} brings the new one again.
-- {{key:SHIFT}} with {{key:OK}} saves. If another song is there, it asks first.
+- {{key:SHIFT}} with {{key:OK}} saves. If another song is there, it asks first. On the song's own tape it saves over the version from before, which can't come back.
+- To keep both versions, turn {{knob:PROJECTS/ROW}} to an empty tape and save there. The new one gets the next number in its name.
+- {{key:COPY}} holds the saved song on the row, and {{key:PASTE}} makes a second one of it, in an empty tape. What you changed since its last save is not in the copy.
 - {{key:CLEAR}}, twice, deletes one of your songs from the card.
 
 The first save after you switch on takes some seconds, because Folly checks the whole card before it writes. The music plays on.

@@ -117,7 +117,7 @@ add_executable(render_screens app/render_screens.cpp ${FW_APP_SRCS} ${FW_GFX_SRC
 target_include_directories(render_screens PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(render_screens)
 target_compile_options(render_screens PRIVATE -Wall -Wextra -Wno-unused-parameter)
-# the same with the phrases a release holds: the pictures of the manual and the start page (web/tools/make_manual_page.py --shots, make_splash.py)
+# the same with the phrases a release holds: the pictures of the manual (web/tools/make_manual_page.py --shots, make_splash.py)
 add_executable(render_shots $<TARGET_PROPERTY:render_screens,SOURCES>)
 target_include_directories(render_shots PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(render_shots)

@@ -14,7 +14,7 @@ void MomentClock::tick(uint32_t now, const Now& n) {
     const uint32_t gone = now - ms_;
     ms_ = now;
     const bool fill = n.playing && n.fill, peak = n.playing && !n.fill && n.energy == kPeak;
-    const float shade = n.playing && n.energy == kBreak ? 1.0f : 0.0f, frost = n.frozen ? 1.0f : 0.0f;
+    const float shade = n.energy == kBreak ? 1.0f : 0.0f, frost = n.frozen ? 1.0f : 0.0f;
     if (!begun_ || gone > 1000) {   // the first look, or a long time since the last: as it is, and nothing has just happened
         begun_ = true;
         heat_ = n.energy; climb_ = 0.0f; shade_ = shade; frost_ = frost; peak_ = peak ? 1.0f : 0.0f;

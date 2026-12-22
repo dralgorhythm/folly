@@ -49,7 +49,7 @@ inline constexpr int kDelayModelCount = (int)(sizeof(kDelayModels) / sizeof(kDel
 inline constexpr ModelDef kReverbModels[] = {
     {"HALL", "DIFFUSE", 0.6f},     // 0: the 8-line network (CHARACTER: its diffusers, 0.4..0.9; untouched until turned, so the default is today's)
     {"PLATE", "DIFFUSION", 0.7f},  // 1: Dattorro's plate on one full-rate ring (CHARACTER: the input allpasses)
-    {"ROOM", "EARLY", 0.5f, nullptr, 0, 0, 0.77f},       // 2: the same figure at a third of the size, plus early reflections (CHARACTER: their level)
+    {"ROOM", "EARLY", 0.25f, nullptr, 0, 0, 0.77f},       // 2: the same figure at a third of the size, plus early reflections (CHARACTER: their level)
     {"SPRING", "TENSION", 0.5f, nullptr, 0, 1u << kModKnob, 0.43f},   // 3: two springs, each a delay loop through a chain of dispersing allpasses (CHARACTER: how tight the chirp is)
     {"CLOUD", "SHIMMER", 0.5f},    // 4: the plate a little larger, an octave-up shifter in its loop (CHARACTER: how much of the loop climbs)
 };

@@ -538,6 +538,7 @@ void Instrument::midiNoteOn(int ch, int note, int vel) {
         if (sh < 0) return;
         lanes_->hit(part, (float)vel / 127.0f);
         m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)part, false, sh, 0};
+        if (!sm) keepKey(m, vel, pitch);   // (a slice is a lock on a step, not its note: not written)
         return;
     }
     if (part == previewPart_ && preview_[0].state == 0) endPreview();
@@ -552,6 +553,16 @@ void Instrument::midiNoteOn(int ch, int note, int vel) {
     e.live = 1;
     if (!queue(e)) { notes_[part][k].used = false; return; }
     m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)part, true, k, notes_[part][k].gen};
+    keepKey(m, vel, pitch);
+}
+
+// REC is on: the key is written on its lane's steps as a lane key is, and its length when it is let go
+DBOY_COLD void Instrument::keepKey(MidiHeld& m, int vel, int pitch) {
+    if (!tp_->recKeys || !seq_) return;
+    const bool trigger = lanesOnChannel(*pj_, m.ch) > 1;
+    seq_->midiKeyDown(m.part, vel, trigger ? app::kLiveBase : pitch);
+    m.kept = !trigger;
+    m.pitch = (int8_t)pitch;
 }
 
 void Instrument::midiNoteOff(int ch, int note) {
@@ -565,6 +576,7 @@ void Instrument::midiNoteOff(int ch, int note) {
 void Instrument::releaseHeld(MidiHeld& m) {
     m.used = false;
     m.sustained = false;
+    if (m.kept && seq_) seq_->midiKeyUp(m.part, m.pitch);
     if (!m.engine) { sampler_[m.part].release(m.handle, 0); return; }
     Ev e;
     e.on = 0;

@@ -107,6 +107,19 @@ void play(const int16_t* v, Layer what, const audio::WaveBanks* banks, float gai
     }
 }
 
+// Where the LFO has what it moves now, -1..1 of its whole reach, for `dest`; 0 while nothing sounds.
+float lfoNow(const PrismFaceIn& in, int dest) {
+    static_assert((int)px::kSine == (int)scenes::Lfo::Sine && (int)px::kTri == (int)scenes::Lfo::Tri && (int)px::kSaw == (int)scenes::Lfo::Saw && (int)px::kHold == (int)scenes::Lfo::Hold && (int)px::kSquare == (int)scenes::Lfo::Square);
+    const int16_t* v = in.v;
+    if (v[px::LFO_DEST] != dest || v[px::LFO_DEPTH] <= 0) return 0.0f;
+    return u01(v[px::LFO_DEPTH]) * scenes::swung(in.moves, (scenes::Lfo)v[px::LFO_SHAPE], 0.01f * (float)v[px::LFO_RATE], v[px::LFO_FREE] ? &in.clockMs : nullptr);
+}
+// The filter's envelope, 1..0, as each note throws it: ENV and ENV>TIMBRE go by it.
+float filterEnv(const PrismFaceIn& in) {
+    const float d = (float)in.v[px::FDECAY];
+    return in.playing ? scenes::ringing(in.moves, 200.0f, sqrtf(d * d + 250.0f * 250.0f) / scenes::kDb60) : 0.0f;
+}
+
 uint32_t keyOf(const PrismFaceIn& in, uint32_t page) { return waveKey(page, in.v, px::kParams, in.banks ? in.banks->gen() + 1 : 0); }
 
 // How hard the last note still sounds, 0..1: its attack, then its decay toward SUSTAIN (60 dB over DECAY), and out when it is over.
@@ -227,16 +240,41 @@ void gallop(Canvas& cv, const PrismFaceIn& in, int x, int gone, bool left, uint3
     constexpr int kReach = 38;   // px a drawing carries it: a stride is twice its length
     cv.figure(x, kIce + 6 - kRun.h * kPx, kRun.w, kRun.h, *in.cast, kRun.x + kGait * (gone / kReach % kGaits), kRun.y, in.acc, lit, left ? Canvas::kMirror : 0);
 }
-void lightsFace(Canvas& cv, const PrismFaceIn& in) {
-    const int16_t* v = in.v;
+// The two cycles of `w` drawn `ratio` times as close, from the middle out: a pitch that bends.
+void squeeze(Wave& w, float ratio) {
+    const Wave was = w;
+    for (int i = 0; i < kCols; ++i) {
+        const int from = iround((float)(i - kCols / 2) * ratio) + kCols / 2;
+        w.y[i] = was.y[(from + kCols) % kCols];
+    }
+}
+void lightsFace(Canvas& cv, const PrismFaceIn& at0) {
+    // the sound as it is this moment: the LFO and the envelope on the macros they reach, in steps too small to see
+    int16_t v[px::kParams];
+    memcpy(v, at0.v, sizeof v);
+    auto push = [&](int param, float by) { v[param] = (int16_t)iround(clampf((float)(v[param] + iround(by * 125.0f) * 8), 0.0f, 1000.0f)); };
+    push(px::TIMBRE, 0.5f * lfoNow(at0, px::kToTimbre) + u01(v[px::ENV_TIMB]) * filterEnv(at0));
+    push(px::MORPH, 0.5f * lfoNow(at0, px::kToMorph));
+    const int bend = iround(24.0f * lfoNow(at0, px::kToPitch));   // in twelfths of a semitone
+    const float swell = 1.0f + 0.5f * lfoNow(at0, px::kToLevel);
+    const bool stirred = v[px::LFO_DEPTH] > 0 && v[px::LFO_DEST] != px::kToCutoff;
+    const int least = 48 - iround(12.0f * at0.moves.heard * (float)stirred), most = 78 - iround(24.0f * at0.moves.heard * (float)stirred);   // while the LFO moves the whole curtain its rays draw in, or a picture would take longer than its 33 ms
+    PrismFaceIn in = at0;
+    in.v = v;
     const scenes::Turn turn{in.turnMs, in.turnWay};
     const float o2 = fabsf(u01(v[px::O2_LEVEL])), sub = u01(v[px::SUB]);
-    const uint32_t key = keyOf(in, 1);
+    const uint32_t key = keyOf(in, 1u + ((uint32_t)(bend + 32) << 8));
     if (gWaves.key != key) {
         gWaves.key = key;
         play(v, kFull, in.banks, 1.0f, gWaves.a);
         if (o2 > 0.0f) play(v, kTwoAlone, in.banks, o2, gWaves.b);
         if (sub > 0.0f) play(v, kSubAlone, in.banks, sub, gWaves.c);
+        if (bend) {
+            const float ratio = powf(2.0f, (float)bend / 144.0f);
+            squeeze(gWaves.a, ratio);
+            if (o2 > 0.0f) squeeze(gWaves.b, ratio);
+            if (sub > 0.0f) squeeze(gWaves.c, ratio);
+        }
     }
     // the run: from one side to the other and back while the lane sounds, on from where the last note left it
     constexpr int kWay = kWidth - kRun.w * kPx;
@@ -246,22 +284,22 @@ void lightsFace(Canvas& cv, const PrismFaceIn& in) {
     const int at = foxX / kPx + kRun.w / 2;
     if (sub > 0.0f) {
         const Band glow[] = {{0.35f, mix(kSubC, kNight, 150), mix(kSubC, kNight, 130)}, {1.0f, mix(kSubC, kNight, 70), mix(kSubC, kNight, 55)}};
-        curtain(cv, gWaves.c, glow, 2, 30 + iround(130.0f * sub), 0, turn);
+        curtain(cv, gWaves.c, glow, 2, 30 + iround(130.0f * sub), 0, turn, -1000, 0.0f, kSkyMid, swell * (float)kSkyAmp);
     }
     if (o2 > 0.0f) {
         const Band second[] = {{0.4f, mix(kTwo, kNight, 170), mix(kTwo, kNight, 130)}, {1.0f, mix(kTwo, kNight, 80), mix(kTwo, kNight, 50)}};
-        curtain(cv, gWaves.b, second, 2, 20 + iround(50.0f * o2), 60, turn);
+        curtain(cv, gWaves.b, second, 2, 20 + iround(50.0f * o2), 60, turn, -1000, 0.0f, kSkyMid, swell * (float)kSkyAmp);
     }
     Band lights[3];   // count-ok: the lane's colour, green, violet
     lightsOf(in.acc, lights);
-    curtain(cv, gWaves.a, lights, 3, 48, 78, turn, at, loud);
+    curtain(cv, gWaves.a, lights, 3, iround((float)least * swell), most, turn, at, loud, kSkyMid, swell * (float)kSkyAmp);
     int16_t* const ys = gColumns.a;
-    for (int i = 0; i < kWidth; ++i) ys[i] = (int16_t)hemOf(gWaves.a, i / kPx, 1.0f);
+    for (int i = 0; i < kWidth; ++i) ys[i] = (int16_t)hemOf(gWaves.a, i / kPx, swell);
     cv.curve(0, ys, kWidth, 5, mix(in.acc, kHot, 120));
     // on the ice: what of them it gives back
     constexpr int kPools = 40;
     for (int i = 0; i < kPools; ++i) {
-        const int col = i * kCols / kPools + 4, lift = kSkyMid - hemOf(gWaves.a, col, 1.0f), long_ = 9 + (lift + kSkyAmp) / 27 * 3;
+        const int col = i * kCols / kPools + 4, lift = kSkyMid - hemOf(gWaves.a, col, swell), long_ = 9 + (lift + kSkyAmp) / 27 * 3;
         const bool lit = loud > 0.0f && col > at - 20 && col < at + 20;
         for (int k = 0; k < 3; ++k) cv.fill(col * kPx - 12 + k * 3, kIce + 9 + k * 12 + (int)(scatter(i) & 3) * 3, long_ + (2 - k) * 3, kPx, mix(lit ? kHot : in.acc, kIceDark, lit ? 200 : 150 - 40 * k));   // count-ok: three ripples
     }
@@ -275,7 +313,7 @@ void lightsFace(Canvas& cv, const PrismFaceIn& in) {
             const int tail = left ? foxX / kPx + kRun.w - 3 : foxX / kPx + 2, back = left ? 2 : -2, y = kIce - 36;
             for (int k = 0; k < 7 && loud > 0.0f; ++k) {   // count-ok: the sparks its tail throws up to the hem
                 const int col = tail + k * back, up = y - k * k * 4 - 6;
-                if (col > 0 && col < kCols && up > hemOf(gWaves.a, col, 1.0f)) cv.fill(col * kPx, up, kPx + (k < 3) * 3, kPx + (k < 3) * 3, k & 1 ? lit : kHot);
+                if (col > 0 && col < kCols && up > hemOf(gWaves.a, col, swell)) cv.fill(col * kPx, up, kPx + (k < 3) * 3, kPx + (k < 3) * 3, k & 1 ? lit : kHot);
             }
             gallop(cv, in, foxX, gone, left, lit);
         } else {   // it sits down where it is
@@ -322,7 +360,7 @@ void osc2Face(Canvas& cv, const PrismFaceIn& in) {
         curtain(cv, gWaves.b, lights, 3, 30 + iround(40.0f * o2), 78, turn, -1000, 0.0f, kMid, swell * (float)kAmp);
     }
     trace(cv, gWaves.a, swell, kOne, 3);
-    if (o2 > 0.0f) struck(cv, gWaves.b, PrismFaceIn{v, in.banks, in.playing, in.sounding, in.ageMs, in.turning, kTwo, in.turnMs, in.turnWay, in.moves, in.chase, in.chaseWay, in.cast}, tall);
+    if (o2 > 0.0f) struck(cv, gWaves.b, PrismFaceIn{v, in.cutoff, in.clockMs, in.banks, in.playing, in.sounding, in.ageMs, in.turning, kTwo, in.turnMs, in.turnWay, in.moves, in.chase, in.chaseWay, in.cast}, tall);
     else trace(cv, gWaves.b, tall, mix(kTwo, 0x14110e, 90), 3);
     legend(cv, x, o2 > 0.0f ? "OSC 2" : "OSC 2 (LEVEL 0)", kTwo);
     legend(cv, x, "OSC 1", kOne);
@@ -475,8 +513,9 @@ void secondMarks(Canvas& cv, const int16_t* v, float oct2, bool playing) {
 void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
     const int16_t* v = in.v;
     // the filter's envelope opens it with each note, by ENV's seven octaves at the top
-    const float env = in.playing ? scenes::ringing(in.moves, 200.0f, sqrtf((float)v[px::FDECAY] * (float)v[px::FDECAY] + 250.0f * 250.0f) / scenes::kDb60) : 0.0f;
-    const float base = 9.965784f * u01(v[px::CUTOFF]), oct1 = base + 7.0f * u01(v[px::FENV]) * env;
+    const float env = filterEnv(in);
+    const float base = 9.965784f * u01(in.cutoff);   // as it is set: the lantern and the marks stay there
+    const float oct1 = 9.965784f * u01(v[px::CUTOFF]) + 7.0f * u01(v[px::FENV]) * env + 3.0f * lfoNow(in, px::kToCutoff);   // ... and the lights go where it sounds
     auto stepped = [](float oct) { return cutHz((float)iround(oct * 24.0f) / 24.0f); };   // half semitones: a slow fall doesn't redraw every frame
     const float fc1 = stepped(oct1);
     const bool on2 = v[px::F2_TYPE] > 0;
@@ -650,17 +689,7 @@ void modFace(Canvas& cv, const PrismFaceIn& in) {
     constexpr float kSecs = 2.0f;
     constexpr int x0 = 24, w = 672;
     const float from = v[px::LFO_FREE] ? 0.35f : 0.0f;
-    auto wave = [&](float c) {
-        c += from;
-        const float p = c - floorf(c);
-        switch (v[px::LFO_SHAPE]) {
-            case px::kTri: { const float q = p < 0.75f ? p : p - 1.0f; return 1.0f - 4.0f * fabsf(q - 0.25f); }
-            case px::kSquare: return p < 0.5f ? 1.0f : -1.0f;
-            case px::kSaw: return 2.0f * p - 1.0f;
-            case px::kHold: { uint32_t n = (uint32_t)(int)floorf(c) * 2654435761u; n ^= n >> 15; return (float)(n & 1023u) / 511.5f - 1.0f; }
-            default: return sinf(6.2831853f * p);
-        }
-    };
+    auto wave = [&](float c) { return scenes::lfoWave((scenes::Lfo)v[px::LFO_SHAPE], c + from); };
     const float show = depth > 0.0f ? 0.12f + 0.88f * depth : 0.5f;
     auto yAt = [&](int x) { return kMid - art::snap(iround(wave((float)(x / kPx * kPx) / (float)w * kSecs * hz) * show * (float)kAmp)); };
     if (depth > 0.0f) lightsOn(cv, in.acc, scenes::Turn{in.turnMs, in.turnWay}, x0, w, kMid + kAmp, 0.3f, yAt);

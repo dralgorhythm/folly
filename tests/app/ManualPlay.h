@@ -659,6 +659,10 @@ void readEnergy() {
     r.wait(1200); r.is(r.tp.energy > EN_GROUND, "it climbs"); r.letGo("FILL"); r.bars(2); r.is(r.tp.energy == EN_GROUND, "and comes home");
     r.at("Energy drains instead");
     r.hold("SHIFT"); r.hold("FILL"); r.bars(1); r.is(r.tp.energy < EN_GROUND, "it drains"); r.letGo("FILL"); r.letGo("SHIFT"); r.bars(2);
+    r.at("HOME and the worlds show it as a stage would");
+    const auto light = [&] { UiFrameState f; r.ui->frame(f); return f.moments; };
+    r.press("HOME"); r.hold("FILL"); r.wait(1000); r.is(light().climb > 0.0f, "light climbs"); r.letGo("FILL"); r.bars(2); r.is(light().climb == 0.0f, "and is gone");
+    r.turnTo("ENERGY", "BREAK", -1); r.bars(2); r.is(light().shade == 1.0f, "BREAK is dark"); r.turnTo("ENERGY", "GROUND"); r.bars(2); r.is(light().shade == 0.0f, "and light again");
 }
 
 void readHarmony() {
@@ -985,6 +989,18 @@ void readProjects() {
     const std::vector<uint8_t> before = r.sv.card[0];
     r.with("SHIFT", "OK"); r.is(r.ui->slot() == 0 && r.sv.card[0] == before, "over another song it asks first");
     r.wait(6000);
+    r.at("To keep both versions");
+    {
+        r.press("HOME"); r.press("PROJECTS");
+        const auto name = [&](int slot) { SlotInfo si; return r.sv.slotInfo(slot, si) ? std::string(si.name) : std::string(); };
+        const auto rowTo = [&](int to) { r.turn("ROW", to - r.ui->slot()); };
+        rowTo(0); r.press("OK"); r.press("PROJECTS");
+        const std::string first = name(0);
+        rowTo(1); r.with("SHIFT", "OK"); r.is(name(1) == first + " 2" && r.sv.card[0] == before, "both are kept, the new one numbered");
+        r.at("holds the saved song on the row");
+        rowTo(0); r.press("COPY"); rowTo(2); r.press("PASTE"); r.is(name(2) == first + " 3" && r.sv.card[0] == before, "a second one of it");
+        rowTo(0);
+    }
     r.at("deletes one of your songs");
     r.press("CLEAR"); r.is(!r.sv.card[0].empty(), "once asks"); r.press("CLEAR"); r.is(r.sv.card[0].empty(), "twice deletes");
 }
