@@ -77,6 +77,45 @@ void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
     dealWindows(g, lane, d.len, d.when);
 }
 
+// The Ground that `s` makes, or its next part `part`, on the sounds that are there. `kit`: it starts a song.
+void layGround(Project& pj, const StarterDef& s, const StarterPart* part, int ground, bool kit) {
+    Ground& g = pj.grounds[ground];
+    makeGround(g);
+    g.bars = s.bars;
+    if (!kit) { g.bpm = s.bpm; g.swing = s.swing; }   // a new song's Grounds all follow the project's (makeGround); one dealt into a song keeps its own
+    g.rest = part ? part->rest : s.rest;
+    const StarterChords& c = part ? part->chords : s.chords;
+    for (int i = 0; i < c.n; ++i) g.prog.slots[i] = c.prog[i];
+    g.prog.length = c.n;
+    g.prog.rate = c.rate;
+    g.prog.stack = c.stack;
+    g.prog.spread = c.spread;
+    g.prog.wander = c.wander;
+    for (int w = 0; w < cap::kWorldSlots; ++w) {
+        const StarterWorld& d = s.worlds[w];
+        WorldSetup& ws = g.worlds[w];
+        ws.type = d.type;
+        memcpy(ws.knobs, d.knobs, sizeof ws.knobs);
+        ws.mischief = d.mischief;
+        ws.quantize = d.quantize;
+        ws.cycle = d.cycle;
+        ws.hear = d.hear;
+        ws.seed = d.seed;
+    }
+    for (int l = 0; l < s.nLanes; ++l) {
+        const StarterLane* plays = &kStarterLanes[s.lane0 + l];
+        for (int i = 0; part && i < part->nChanges; ++i) if (kStarterChanges[part->change0 + i].lane == l) plays = &kStarterChanges[part->change0 + i].plays;
+        dealLane(pj, g, l, *plays);
+    }
+    if (kit && s.cardKit) {   // written as heard: a sound made to be played from other keys (its TUNE whole octaves away) is, on whichever kit it landed
+        for (int l = 0; l < s.nLanes; ++l) {
+            LaneHead& h = g.lanes[l];
+            if ((Follow)h.pitch != Follow::Free) h.root = (uint8_t)(h.root - tunedBy(pj.sounds[l].engine, pj.sounds[l].params, engines::paramsOf));
+        }
+    }
+    g.fitted = groundFit(pj, g) == g.bars ? g.bars : 0;   // (it follows from here, but for a Starter that cuts its lanes on purpose)
+}
+
 }  // namespace
 
 void dealWindows(Ground& g, int lane, int len, const char* when) {
@@ -124,36 +163,8 @@ bool dealStarter(Project& pj, uint16_t card, int ground, bool kit, const KitBank
         static_assert(sizeof pj.hand == sizeof s->hand, "a Starter's hand fills the project's");
         memcpy(pj.hand, s->hand, sizeof pj.hand);
     }
-    Ground& g = pj.grounds[ground];
-    makeGround(g);
-    g.bars = s->bars;
-    if (!kit) { g.bpm = s->bpm; g.swing = s->swing; }   // a new song's Grounds all follow the project's (makeGround); one dealt into a song keeps its own
-    g.rest = s->rest;
-    for (int i = 0; i < s->nChords; ++i) g.prog.slots[i] = s->prog[i];
-    g.prog.length = s->nChords;
-    g.prog.rate = s->rate;
-    g.prog.stack = s->stack;
-    g.prog.spread = s->spread;
-    g.prog.wander = s->wander;
-    for (int w = 0; w < cap::kWorldSlots; ++w) {
-        const StarterWorld& d = s->worlds[w];
-        WorldSetup& ws = g.worlds[w];
-        ws.type = d.type;
-        memcpy(ws.knobs, d.knobs, sizeof ws.knobs);
-        ws.mischief = d.mischief;
-        ws.quantize = d.quantize;
-        ws.cycle = d.cycle;
-        ws.hear = d.hear;
-        ws.seed = d.seed;
-    }
-    for (int l = 0; l < s->nLanes; ++l) dealLane(pj, g, l, kStarterLanes[s->lane0 + l]);
-    if (kit && s->cardKit) {   // written as heard: a sound made to be played from other keys (its TUNE whole octaves away) is, on whichever kit it landed
-        for (int l = 0; l < s->nLanes; ++l) {
-            LaneHead& h = g.lanes[l];
-            if ((Follow)h.pitch != Follow::Free) h.root = (uint8_t)(h.root - tunedBy(pj.sounds[l].engine, pj.sounds[l].params, engines::paramsOf));
-        }
-    }
-    g.fitted = groundFit(pj, g) == g.bars ? g.bars : 0;   // (it follows from here, but for a Starter that cuts its lanes on purpose)
+    layGround(pj, *s, nullptr, ground, kit);
+    for (int i = 0; kit && i < s->nParts && ground + 1 + i < cap::kGrounds; ++i) layGround(pj, *s, &kStarterParts[s->part0 + i], ground + 1 + i, kit);
     refreshIdle(pj);
     return true;
 }

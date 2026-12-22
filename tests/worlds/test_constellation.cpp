@@ -270,33 +270,29 @@ static void testDeputyAdditions() {
         }
         printf("  %s readings move: TENSION %d%%, PHASE %d%%, SPREAD %d%%\n", name(p), (hi[0] - lo[0]) * 100 / 65535, (hi[1] - lo[1]) * 100 / 65535,
                (hi[2] - lo[2]) * 100 / 65535);
-        // A shooting star: at most one a bar, never the loudest of its bar unless the bar's other hits are all rank 3.
-        const Run m = run(preset(p), kSeeds[0], bounds::kBars, 127);
+        // A shooting star: at most one a bar, through all eight channels in order, quieter than any star.
+        const Run m = run(preset(p), kSeeds[0], bounds::kBars + 1, 127);   // (a bar more: the last star falls to its end)
         std::multiset<std::string> plain;
-        for (const groove::Hit& x : r.hits) plain.insert(key(x, 1u << 30));
-        std::map<int, int> meteors, meteorVel, loudOther;
-        std::map<int, bool> allRank3;
+        for (const groove::Hit& x : run(preset(p), kSeeds[0], bounds::kBars + 1).hits) plain.insert(key(x, 1u << 30));
+        std::vector<groove::Hit> fall;
+        int quietest = 127;
         for (const groove::Hit& x : m.hits) {
-            const int bar = (int)(x.tick / kTicksPerBar);
             auto it = plain.find(key(x, 1u << 30));
-            if (it != plain.end()) {
-                plain.erase(it);
-                loudOther[bar] = std::max(loudOther[bar], (int)x.vel);
-                if (!allRank3.count(bar)) allRank3[bar] = true;
-                allRank3[bar] = allRank3[bar] && x.rank == cap::kRanks - 1;
-            } else {
-                ++meteors[bar];
-                meteorVel[bar] = std::max(meteorVel[bar], (int)x.vel);
-            }
+            if (it == plain.end()) { fall.push_back(x); continue; }
+            plain.erase(it);
+            quietest = std::min(quietest, (int)x.vel);
         }
-        int thrown = 0;
-        for (auto& b : meteors) {
-            thrown += b.second;
-            CHECK(b.second <= bounds::kMeteorHitsPerBarMax, "%s bar %d: %d shooting-star hits", name(p), b.first, b.second);
-            CHECK(meteorVel[b.first] < loudOther[b.first] || (allRank3.count(b.first) && allRank3[b.first]), "%s bar %d: the shooting star is the loudest",
-                  name(p), b.first);
+        std::map<int, int> thrown;
+        for (size_t i = 0; i < fall.size(); ++i) {
+            const groove::Hit& x = fall[i];
+            const int ch = (int)(i % cap::kWorldChannels);
+            thrown[(int)(x.tick / kTicksPerBar)] += ch == 0;
+            CHECK(x.channel == ch && x.rank == bounds::kMeteorRank && x.vel < quietest, "%s: a star's hit %d is on channel %d, rank %d, velocity %d of %d",
+                  name(p), ch, x.channel, x.rank, x.vel, quietest);
+            CHECK(!ch || x.tick >= fall[i - 1].tick + kMinHitGap, "%s: a star's hits %d ticks apart", name(p), (int)(x.tick - fall[i - 1].tick));
         }
-        CHECK(thrown > 0, "%s: Mischief 127 threw no shooting star in %d bars", name(p), bounds::kBars);
+        for (auto& b : thrown) CHECK(b.second <= bounds::kMeteorsPerBarMax, "%s bar %d: %d shooting stars", name(p), b.first, b.second);
+        CHECK(fall.size() >= cap::kWorldChannels, "%s: Mischief 127 threw no shooting star in %d bars", name(p), bounds::kBars);
     }
     static const char* kNames[] = {"TENSION", "PHASE", "SPREAD"};
     for (int i = 0; i < cap::kReadings; ++i) CHECK(moved[i] >= bounds::kReadingMovePctMin, "%s moves only %d%% in every preset", kNames[i], moved[i]);

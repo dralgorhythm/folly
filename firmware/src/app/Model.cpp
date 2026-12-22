@@ -7,6 +7,7 @@
 
 #include "app/SampleLib.h"
 #include "app/SongMoves.h"
+#include "core/Cold.h"
 #include "core/ParamDef.h"
 #include "engines/ColourParams.h"   // COLOUR's parameter indices (the enum only: the model links no engine code)
 
@@ -719,7 +720,7 @@ bool lanePlays(const Project& pj, int lane) {
     return false;
 }
 
-int groundFit(const Project& pj, const Ground& g) {
+DBOY_COLD int groundFit(const Project& pj, const Ground& g) {
     int bars = 1;
     for (int l = 0; l < cap::kLanes; ++l) {
         const LaneHead& h = g.lanes[l];

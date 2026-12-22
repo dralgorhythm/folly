@@ -44,7 +44,7 @@ constexpr Range kWorldKnob{0, 127}, kQuantize{0, 100}, kDepth{-1000, 1000};
 // raised Energy (REACH); STRAY and WANDER are chances in %; a progression's chord is a degree, I..VII
 constexpr Range kBase{-21, 21}, kRange{0, 14}, kReach{0, 14}, kStray{0, 100}, kWander{0, 100}, kChordDegree{0, 6};
 constexpr Range kChordRate{1, cap::kGroundBars};     // bars per chord
-constexpr Range kStack{0, 2}, kSpread{0, 2};         // every chord lane's chord: STACK triad, seventh, ninth; SPREAD close, open, wide (app::Stack)
+constexpr Range kStack{0, 3}, kSpread{0, 2};         // every chord lane's chord: STACK triad, seventh, ninth, ninth with its flat ninths; SPREAD close, open, wide (app::Stack)
 constexpr int voicesMax(bool sampler) { return sampler ? 8 : 5; }   // a part's VOICES, from 1
 }
 
@@ -271,7 +271,7 @@ struct Progression {
     uint8_t world;     // ADV_WORLD: the slot, 0..cap::kWorldSlots-1
     uint8_t channel;   // ADV_WORLD: its channel, 0..cap::kWorldChannels-1 (a change still lands on the beat or bar)
     uint8_t turnaround;   // 0 or 1: a held FILL's last bar plays V and resolves on I
-    uint8_t stack;     // lim::kStack: how a CHORD lane's chord stacks thirds, 0 triad, 1 seventh, 2 ninth (H03; appended)
+    uint8_t stack;     // lim::kStack: how a CHORD lane's chord stacks thirds, Theory.h Stack (H03; appended)
     uint8_t spread;    // lim::kSpread: how it is voiced, 0 close, 1 open (every other note up an octave), 2 wide (open, the bass an octave down)
 };
 

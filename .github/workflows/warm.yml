@@ -1,4 +1,4 @@
-# Warm the compile caches the moment main moves. A PR's T1 and T2 restore the newest ccache-host-/ccache-arm- entry, which only main
+# Warm the compile caches the moment main moves. A PR's T1, T2 and T3 restore the newest ccache-host-/ccache-arm-/ccache-web- entry, which only main
 # may write. ci.yml's main run queues behind the batch (up to ~15 min), so a PR that starts after a merge used to miss on every file
 # the merged PRs touched: 11 of 16 PR runs on 2026-12-21 restored a cache older than their main, costing 2-6 minutes each.
 # Build only, no tests (ci.yml judges main); one runs, the newest push waits, like ci.yml's main runs.
@@ -6,7 +6,7 @@ name: warm caches
 on:
   push:
     branches: [main]
-    paths: ["firmware/**", "tests/**", "tools/**.cpp", tools/ci_apt.sh, .github/workflows/warm.yml]   # nothing else is compiled into these caches
+    paths: ["firmware/**", "tests/**", "tools/**.cpp", "web/**.cpp", "web/**.h", web/CMakeLists.txt, tools/ci_apt.sh, .github/workflows/warm.yml]   # nothing else is compiled into these caches
 concurrency:
   group: warm-main
   cancel-in-progress: false
@@ -72,3 +72,32 @@ jobs:
       - run: tools/staged_build.sh || true   # its objects too; ci.yml judges it
       - uses: actions/cache/save@v4
         with: { path: .ccache, key: "ccache-arm-${{ github.sha }}" }
+  web:
+    runs-on: ubuntu-latest  # T3's image
+    timeout-minutes: 20
+    env:
+      CCACHE_MAXSIZE: 150M
+      EM_COMPILER_WRAPPER: ccache
+      CMAKE_C_COMPILER_LAUNCHER: ""   # emcc calls ccache itself
+      CMAKE_CXX_COMPILER_LAUNCHER: ""
+      CMAKE_CXX_LINKER_LAUNCHER: "true"   # nothing here needs linking
+    steps:
+      - uses: actions/checkout@v4
+      - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
+        run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with: { path: .ci-debs, key: "debs-web-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
+      - run: tools/ci_apt.sh web keep
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 7.0.5   # ci.yml's
+          actions-cache-folder: emsdk-cache
+      - uses: actions/cache/restore@v4
+        with: { path: .ccache, key: "ccache-web-${{ github.sha }}", restore-keys: ccache-web- }
+      - run: |   # the three builds of ci.yml's web job, in its folders
+          emcmake cmake -S tests -B build-kernels && cmake --build build-kernels -j"$(nproc)"
+          emcmake cmake -S web -B build-web && cmake --build build-web -j"$(nproc)"
+          emcmake cmake -S tests/play -B build-play && cmake --build build-play --target play_run -j"$(nproc)"
+          ccache -s
+      - uses: actions/cache/save@v4
+        with: { path: .ccache, key: "ccache-web-${{ github.sha }}" }

@@ -2575,7 +2575,7 @@ void Ui::kitSettles() {
 
 // The Ground on show is as long as what is in it, until BARS says otherwise (Ground::fitted): a four-bar tune is heard whole, here and in the song.
 // In the song it only grows: getting shorter would drop the changes past its new end. Not under a card, TEMP or a take, which hold lengths and count bars.
-void Ui::fitGround() {
+DBOY_COLD void Ui::fitGround() {
     Ground& g = pattern();
     if (g.fitted != g.bars || tp_.draft.on || tp_.cards.any() || tp_.temp.held || recLatched_ || show_.on || exportSess_.running() || undo_.away()) return;
     const int was = g.bars, now = groundFit(pj_, g);

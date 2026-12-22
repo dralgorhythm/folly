@@ -106,7 +106,7 @@ DBOY_COLD inline bool knobAt(const Project& pj, int ground, size_t off, SongKnob
 }
 
 // ---- what a knob's values are: its range, and whether it is a choice (it jumps). Main loop: a search of the tables.
-struct KnobRange { int16_t lo = 0, hi = 0; bool jumps = false, known = false; };
+struct KnobRange { int16_t lo = 0, hi = 0; bool jumps = false, known = false, offEnd = false; };   // offEnd: lo is OFF, and lies past the other end of its turn (app/KnobTravel.h travelRank)
 inline int samplerMax(int page, int param) { return page == PG_MOD && param == 2 ? 2 : pageDef(page).p[param].max; }   // a sampler's (LFO DEST: a sample has no phase distortion to move)
 // A sampler's values are its pages' (app/Params.h), not a table of the engine registry.
 DBOY_COLD inline KnobRange samplerRange(int index) {
@@ -124,7 +124,7 @@ DBOY_COLD inline KnobRange knobRange(const SongKnob& k, ParamsOf paramsOf) {
             const core::ParamDef* d = paramsOf ? paramsOf(k.kind == MoveKind::Colour ? core::unit::Colour : k.unit, &n) : nullptr;
             if (!d || k.index >= n) return KnobRange{};
             const core::Display s = d[k.index].show;
-            return KnobRange{d[k.index].lo, d[k.index].hi, s == core::Display::List || s == core::Display::Bank || s == core::Display::Sample || (d[k.index].flags & core::kOffAtTop), true};   // (a line from OFF would pass through the dark)
+            return KnobRange{d[k.index].lo, d[k.index].hi, s == core::Display::List || s == core::Display::Bank || s == core::Display::Sample, true, (d[k.index].flags & (core::kOffAtTop | core::kDown)) != 0};
         }
         case MoveKind::Listen: return KnobRange{(int16_t)lim::kDepth.lo, (int16_t)lim::kDepth.hi, false, true};
         case MoveKind::Fx: {
@@ -346,10 +346,14 @@ class MoveTake {
     // One knob's turns in one slot. A line is drawn as far as it passes every turn within half a stop of a 128-stop knob; its ends are what is kept.
     DBOY_COLD int run(MoveList& l, int from, int to, const KnobRange& r) {
         if (r.known) for (int i = from; i < to; ++i) s_[i].value = (int16_t)clampTo((int)s_[i].value, (int)r.lo, (int)r.hi);   // (what the hand set less what a card added can lie outside the knob)
-        const SongMove first = s_[from];
+        SongMove first = s_[from];
         const SongKnob k = knobOf(first);
         const KnobNow own = first.step ? knobNow(l, first.slot, k, first.step - 1u, r.jumps) : KnobNow{};   // the song's, on the step before
         movesCut(l, moveFirst(l, moveKey(first)), moveFirst(l, moveKey(first.slot, k, 0xffff)));
+        // To or from OFF it jumps: a line would run from the other end of the knob. The rest of the sweep glides.
+        const auto offs = [&](int was, SongMove& m) { if (r.offEnd && (was <= r.lo) != (m.value <= r.lo)) m.jump = 1; };
+        if (own.moved) offs(own.from, first);
+        for (int i = from + 1; i < to; ++i) offs(s_[i - 1].value, s_[i]);
         int lost = 0;
         const auto keep = [&](const SongMove& m) { lost += !moveSet(l, m); };
         if (own.moved && !r.jumps) keep(moveOf(first.slot, first.step - 1u, k, own.from));   // and up to it as it was

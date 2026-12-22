@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CI's package install: tools/ci_apt.sh arm|host [keep]   (all that T2 or T1 needs; keep: fill .ci-debs too)
+# CI's package install: tools/ci_apt.sh arm|host|web [keep]   (all that T2, T1 or T3 needs; keep: fill .ci-debs too)
 # A stalled mirror held main's ARM job for its whole 30 minutes on 2026-12-22, with every merge behind it. So the network part gets
 # three tries of at most three minutes each, and only then does the install run, from what was downloaded.
 # An hour later a slow mirror turned main red all the same, and at 07:12 it held a cache-warming job for 7 minutes. So the packages come from .ci-debs
@@ -9,11 +9,12 @@ set -eu
 ARM="cmake make ccache gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib qemu-system-arm"
 UNICORN=unicorn==2.1.4   # tools/boot_check.py; tools/arm_check.py names the same
 HOST="cmake g++ make python3 ccache"
+WEB=ccache   # emsdk brings the rest
 KEEP=$PWD/.ci-debs
 arm=0
 keep=0
 [ "${2:-}" = keep ] && keep=1
-case "$1" in arm) arm=1; set -- $ARM ;; host) set -- $HOST ;; *) echo "arm or host, not $1"; exit 2 ;; esac
+case "$1" in arm) arm=1; set -- $ARM ;; host) set -- $HOST ;; web) set -- $WEB ;; *) echo "arm, host or web, not $1"; exit 2 ;; esac
 wheel() { [ $arm = 0 ] || python3 -m pip install -q --break-system-packages --no-deps "$@" "$UNICORN"; }
 if [ -f "$KEEP/complete" ] && ls "$KEEP"/*.deb >/dev/null 2>&1; then
     # no sources and no lists: apt would otherwise fetch the same version from the mirror
