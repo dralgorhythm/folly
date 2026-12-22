@@ -2232,6 +2232,43 @@ static void testNoteKeys() {
     const int longer = held(6, step * 6), tap = held(7, step / 3);
     ok(longer == 6 * kGatePerStep, "and it is as long as its key was held, REC let go before it or not: " + std::to_string(longer));
     ok(tap == 20, "a tap has the lane's own length: " + std::to_string(tap));
+    const auto fill = [&](int n, uint8_t gate) { for (int i = 0; i < h.len; ++i) { StepCore& st = stepAt(g, li, i); st.flags |= kStepOn; st.note = (int8_t)n; st.gate = gate; } };
+    fill(2, gateOf(6 * kGatePerStep));
+    ok(held(7, step / 3) == 20, "over a longer note, too");
+    std::unique_ptr<Project> before(new Project);
+    const auto same = [&] { return memcmp(before->grounds, r.pj->grounds, sizeof before->grounds) == 0; };
+    for (const bool home : {false, true}) {   // UNDO with the key still down: its release writes nothing onto the note that is back
+        fill(6, 20);
+        *before = *r.pj;
+        if (home) r.home();
+        const int k = home ? li : 6;
+        r.key(Key::Rec);
+        r.ui->layerDown(k);
+        r.run(step * 3);
+        r.ui->tick();
+        const bool wrote = !same();
+        r.key(Key::SongK);
+        r.run(step * 3);
+        r.ui->layerUp(k);
+        r.run(2);
+        r.ui->tick();
+        ok(wrote && same(), std::string(home ? "HOME" : "STEP") + ": UNDO while the key is held keeps, after it is up");
+        r.key(Key::Rec);
+    }
+    r.key(viewOf(Place::Step).key);
+    fill(2, 20);
+    r.ui->keyDown(Key::Rec);
+    r.ui->layerDown(6);
+    r.run(step * 3);
+    r.ui->keyUp(Key::Rec);
+    r.key(Key::Stop);
+    r.run(step * 5);
+    r.ui->layerUp(6);
+    r.run(2);
+    r.ui->tick();
+    int stopped = -1;
+    for (int i = 0; i < h.len; ++i) if (stepAt(g, li, i).note == 6) stopped = gateLen(stepAt(g, li, i).gate);
+    ok(abs(stopped - 3 * kGatePerStep) <= 2, "STOP ends the length of a key still held: " + std::to_string(stopped));
 }
 
 // A song has a name of its own (release review B12): copies are numbered, and the song in memory is renamed on its row

@@ -36,6 +36,7 @@ struct RecHit {
     int8_t notch = kLiveBase;   // the note key's notch: the step's note (kLiveBase: the step keeps its note)
     uint8_t gate = 0;           // not 0: the key is up, and this is how long the note at `place` was held (StepCore::gate); nothing else is said
     uint8_t ground = 0;         // with `gate`: the Ground it was written in
+    uint8_t key = LiveHit::kNoKey;   // the lane key that is held for it, or that has just gone up
 };
 // What became of a change the hand made with REC on while the song plays (core::kLandRec): `e` as the song row stores it, where it landed, and
 // what was there before it. One for every such change, in the order they landed; e.slot is kNotInSong when it is not one the song keeps (the song

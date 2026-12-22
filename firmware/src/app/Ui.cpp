@@ -1428,6 +1428,7 @@ void Ui::leaveSong() {
 }
 
 void Ui::loaded() {
+    keysRec_ = 0;
     syncLoaded();
     browser_.forget();
     engine_.stopAllSound();
@@ -1745,6 +1746,7 @@ uint32_t Ui::idleGrounds() const {
 }
 
 void Ui::undoNow(bool again) {
+    keysRec_ = 0;
     kitSettles();   // (the locks a kit took go back with it)
     undo_.ready();
     const Undo::Tag* top = again ? undo_.next() : undo_.top();
@@ -2064,35 +2066,43 @@ void Ui::writeRecorded() {
     // a note key on STEP says which note too)
     RecHit h;
     bool any = false, other = false;
-    if (tp_.recorded.waiting()) {   // (one take, however many taps, is one gesture)
+    const auto take = [&] {   // before the first write (one take, however many taps, is one gesture)
+        if (any) return;
         undo_.begin(clock_.nowMs(), Undo::kRunTake, Undo::kNoEnd);
         undo_.name("REC TAKE");
-    }
+        any = true;
+    };
     while (tp_.recorded.pop(h)) {
         if (h.lane >= kLanes) continue;
+        const uint16_t key = h.key < kLanes ? (uint16_t)(1u << h.key) : (uint16_t)0;
         if (h.gate) {   // the key is up: the note it wrote is as long as it was held
+            if (!(keysRec_ & key)) continue;
+            keysRec_ &= (uint16_t)~key;
             Ground& g = pj_.grounds[h.ground];
             const int len = g.lanes[h.lane].len;
             if (!len || !writesOwn(g.lanes[h.lane])) continue;
             StepCore& st = stepAt(g, h.lane, h.place % len);
             if (!stepOn(st) || (h.notch != kLiveBase && st.note != h.notch)) continue;
+            take();
             st.gate = gateLen(h.gate) > len * kGatePerStep ? gateOf(len * kGatePerStep) : h.gate;
-            any = true;
             continue;
         }
+        keysRec_ &= (uint16_t)~key;
         LaneHead& ln = pattern().lanes[h.lane];
         if (ln.len == 0) { other = true; continue; }
         if (!writesOwn(ln)) {
             if (h.notch == kLiveBase) { other = true; continue; }   // (a tap on HOME picks lanes too: it doesn't take one off its world)
+            take();
             ownSteps(h.lane);
         }
+        take();
+        keysRec_ |= key;
         StepCore& st = step(h.lane, h.place % ln.len);
-        if (!stepOn(st)) st.gate = ln.gate;   // (not the length of a note taken off there before)
+        if (!stepOn(st) || h.notch != kLiveBase) st.gate = ln.gate;   // (a new note: not the length of the one there before)
         st.flags |= kStepOn;
         st.vel = h.vel;
         st.micro = (int8_t)clampi(h.micro, lim::kMicro.lo, lim::kMicro.hi);
         if (h.notch != kLiveBase) st.note = (int8_t)clampi(h.notch, lim::kNote.lo, lim::kNote.hi);   // a note key's note (H04c)
-        any = true;
     }
     if (other) say(Toast::RecWritesSteps);
     if (any) dirty();

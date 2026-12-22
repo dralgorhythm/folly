@@ -237,6 +237,34 @@ void keyTests() {
     }
 }
 
+// STOP: a short gate completes, a long one is let go within four steps
+void stopTests() {
+    Run r([](app::Project& pj) {
+        blank(pj);
+        for (int li : {2, 3}) {
+            app::StepCore& st = app::stepAt(pj.grounds[0], li, 0);
+            st.flags |= app::kStepOn;
+            st.gate = app::gateOf((li == 2 ? 64 : 3) * app::kGatePerStep);
+        }
+    });
+    const double step = kRate * 60.0 / r.pj->bpm / 4;
+    r.tp.playing = true;
+    r.tp.playGen = r.tp.playGen + 1;
+    for (int b = 0; b < (int)(12 * step / 32); ++b) {
+        if (b * 32 >= 2 * step) r.tp.playing = false;
+        r.sink.now = (uint64_t)b * 32;
+        r.seq->process(32, (uint32_t)(b * 32000ull / kRate));
+    }
+    CHECK(r.sink.hits.size() == 2 && r.sink.open.empty(), "both notes end after STOP (%zu, %zu left on)", r.sink.hits.size(), r.sink.open.size());
+    double longest = 0, shortest = 99;
+    for (size_t i = 0; i < r.sink.hits.size(); ++i) {
+        const double held = (double)(r.sink.ends[(int32_t)i] - r.sink.starts[i]) / step;
+        longest = std::max(longest, held);
+        shortest = std::min(shortest, held);
+    }
+    CHECK(fabs(longest - 6) < 0.1 && fabs(shortest - 3) < 0.2, "64 steps end 4 after STOP at 2, and 3 steps in full: %.2f, %.2f", longest, shortest);
+}
+
 void followTests() {
     Run r([](app::Project& pj) {
         blank(pj);
@@ -454,6 +482,7 @@ int main() {
     conditionTests();
     gateTests();
     keyTests();
+    stopTests();
     followTests();
     queueTests();
     tempoTests();

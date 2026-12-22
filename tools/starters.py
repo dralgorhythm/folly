@@ -392,6 +392,8 @@ def check(deck, kits, fw):
             hits = ln.get("hits", "")
             if not isinstance(hits, str) or set(hits) - HITS:
                 errs.append("%s: hits uses only %s" % (lt, "".join(sorted(HITS)))); hits = ""
+            elif re.search(r"(^|\.)_", hits):
+                errs.append("%s: _ holds the hit before it, and there is none" % lt)
             for k, r in (("root", ROOT), ("level", LEVEL), ("gate", GATE), ("micro", MICRO), ("prob", PROB), ("base", BASE), ("range", RANGE)):
                 if k in ln:
                     in_range(lt, k, ln[k], r, errs)
@@ -562,6 +564,7 @@ def self_test(deck, kits, fw):
         "more lanes than sounds": lambda d, k: kit_by_id(k, 9).__setitem__("sounds", kit_by_id(k, 9)["sounds"][:2]),
         "a sound field on a lane": lambda d, k: lane(d, "S01", 0).__setitem__("sound", "Drum/KICK"),
         "bad hit": lambda d, k: lane(d, "S01", 0).__setitem__("hits", "x..q"),
+        "a hold after a rest": lambda d, k: lane(d, "S01", 0).__setitem__("hits", "x._."),
         "long lane": lambda d, k: lane(d, "S01", 0).__setitem__("len", 65),
         "note out of range": lambda d, k: lane(d, "S01", 0).__setitem__("notes", [40]),
         "empty steps lane": lambda d, k: lane(d, "S09", 0).__setitem__("hits", "...."),
