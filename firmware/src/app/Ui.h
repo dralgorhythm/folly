@@ -80,6 +80,7 @@ class Ui : public Panel, public ViewSource {
     bool worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const override;
     const WorldSetup& worldSetup(int slot) const override;
     int worldLane(int slot, int channel) const override;
+    uint8_t worldEnergy() const override { return tp_.playing ? tp_.energy : pattern().rest; }
     bool worldChoosing(int& gives) const override;
     void frame(UiFrameState& f) const;   // the snapshot a frame is drawn from (after settle(); app/UiFrameState.h)
     // Where its value sits between its limits, 0..1, or below 0 if it has none. For a panel whose knobs have stops (the web version). `stop`: how far apart its values are on that
@@ -110,6 +111,7 @@ class Ui : public Panel, public ViewSource {
     int mixSub() const { return mixerMode_.sub(); }
     void settle() override;   // the UI's state made valid for the model as it is now (also before drawing)
     int rowCursor() const { return rowMode_.cursor(); }   // ROW: the slot picked
+    int rowRound() const { return rowMode_.round(); }     // the Round the song is, 0 none
     static constexpr int kDeckTable = 0, kDeckSong = 1;   // DECK's faces (modes/Views.cpp kDeck)
     bool onTable() const { return ps.mode == Mode::Song && deckFace_ == kDeckTable; }   // DECK's TABLE face is on screen: the lane keys are the hand's cards
     bool onSong() const { return ps.mode == Mode::Song && deckFace_ == kDeckSong; }

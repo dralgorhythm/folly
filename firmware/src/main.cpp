@@ -316,7 +316,7 @@ int main() {
     }
     board::sessionPrepare();
     gCardOk = cardOk;
-    gPhrases.init(new app::Phrase[cap::kPhraseBank], cap::kPhraseBank);
+    gPhrases.init(new app::Phrase[cap::kPhraseBank], cap::kPhraseBank, new app::PhraseChords[cap::kPhraseBank]);
     board::fillPhrases(*project);
     gAlts.init(new app::KitAltRow[cap::kKitAltRows], cap::kKitAltRows);
     if (cardOk) board::card.loadKitAlts(gAlts);
@@ -409,6 +409,9 @@ int main() {
 #endif
 #if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
         recoveryService(now);
+#endif
+#if DBOY_CODEC_SETTLE
+        dac.tick(now);
 #endif
         if (board::card.poll()) cardStartedAgain();
         if (app::presetLibraryOpen() && !board::card.mounted()) app::presetsForget();   // pulled: nothing to offer any more

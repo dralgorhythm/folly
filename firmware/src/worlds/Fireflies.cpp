@@ -81,6 +81,7 @@ void reset(void* p, uint32_t seed, const uint8_t* knobs) {
     State& s = *static_cast<State*>(p);
     s = State{};
     s.n = (uint8_t)count(knobs[kCount]);
+    for (int i = 0; i < s.n; ++i) s.here[i] = kArrive;
     // Spread: one firefly per stratum of -1..1 with seeded jitter, dealt to channels in seeded order,
     // so every seed has the same width of rates but a different firefly runs fast.
     uint8_t order[cap::kWorldChannels];
@@ -108,7 +109,17 @@ void tick(void* p, const WorldIn& in, WorldOut& out) {
     const int n = count(k[kCount]);
     if (n > s.n)   // a firefly that joins starts where the swarm is not, a half turn from the first
         for (int i = s.n; i < n; ++i) s.phase[i] = s.phase[0] + 0x80000000u;
+    if (n != s.n) s.moving = 1;
     s.n = (uint8_t)n;
+    if (s.moving) {   // the face's: fly in, or out
+        s.moving = 0;
+        for (int i = 0; i < cap::kWorldChannels; ++i) {
+            const uint8_t to = i < n ? kArrive : 0;
+            if (s.here[i] == to) continue;
+            s.here[i] = (uint8_t)(s.here[i] < to ? s.here[i] + 1 : s.here[i] - 1);
+            s.moving = 1;
+        }
+    }
 
     const uint32_t period = periodTicks(k[kRate]);
     const uint64_t w0 = kTurn / period;
