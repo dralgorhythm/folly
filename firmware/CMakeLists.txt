@@ -202,6 +202,15 @@ foreach(_opt DBOY_I2C_RECOVERY DBOY_I2S_RECOVERY DBOY_RECOVERY_DRILL DBOY_CRASH_
     endif()
 endforeach()
 
+# The external memory (#71): its burst length as ST sets it up, and a test of all 16 MB at every start under each read timing. See board/SdramTest.h.
+option(DBOY_SDRAM_BL1 "SDRAM burst length 1 instead of 2 (staged: not yet verified on the board)" OFF)
+option(DBOY_SDRAM_TEST "TEST BUILDS ONLY: test the whole SDRAM at start-up, six read settings, ~20 s" OFF)
+foreach(_opt DBOY_SDRAM_BL1 DBOY_SDRAM_TEST)
+    if(${_opt})
+        target_compile_definitions(dboy_cathode.elf PRIVATE ${_opt}=1)
+    endif()
+endforeach()
+
 # The song is kept while it plays, not only at a STOP: written in 4 KB pieces between passes of the main loop (release review A10). Off until the
 # board says how long a card holds the panel for one piece (docs/BOARD_TESTING.md).
 option(DBOY_KEEP_PLAYING "Keep the song every 20 s while it plays (staged: not yet verified on the board)" OFF)
