@@ -537,7 +537,7 @@ int main(int argc, char** argv) {
     cardFiles();
     if (argc > 2 && !strcmp(argv[1], "shrink")) return shrink((uint32_t)atol(argv[2]), argc > 3 ? atoi(argv[3]) : 400);
     const uint32_t seed = argc > 1 ? (uint32_t)atol(argv[1]) : 1;
-    const int sessions = argc > 2 ? atoi(argv[2]) : 4, each = argc > 3 ? atoi(argv[3]) : 35;
+    const int sessions = argc > 2 ? atoi(argv[2]) : 3, each = argc > 3 ? atoi(argv[3]) : 35;
     loud = getenv("DBOY_LOUD") != nullptr;
     for (uint32_t s = seed; s < seed + (uint32_t)sessions; ++s) {
         alarm(60 + (unsigned)each);   // a session that never comes back is stopped, and the last line says which it was

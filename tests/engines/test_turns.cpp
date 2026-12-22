@@ -20,9 +20,9 @@ using namespace enginehost;
 
 namespace {
 
-// Against the louder of the two patches played alone, what a change on the way may add: one knob, or all of them at once (a resonance that
-// was loud in one patch rings on through the other's level for a moment).
-constexpr float kFloor = 2.5f, kKnob = 3.0f, kPatch = 9.0f;
+// One knob: how much louder than the louder of the two patches played alone. All of them at once: a level no patch comes near (a slow attack cut
+// short is at full level while neither patch alone is yet, and a loud resonance rings on through the other's level for a moment).
+constexpr float kFloor = 1.5f, kLouder = 3.0f, kRunaway = 16.0f;
 const EngineDesc* const kDescs[] = {&drum::kDesc, &metal::kDesc, &fm::kDesc, &modal::kDesc, &string::kDesc, &prism::kDesc, &grain::kDesc};
 uint32_t gSeed = 1;
 int draw(int lo, int hi) { gSeed = gSeed * 1664525u + 1013904223u; return lo + (int)((gSeed >> 8) % (uint32_t)(hi - lo + 1)); }
@@ -35,7 +35,7 @@ float peakAlone(const EngineDesc& d, const std::vector<int16_t>& v) {
 }
 
 // A note held on `a`, then the patch is `b`, `a` and `b` again, each from the middle of a control block on.
-bool under(const EngineDesc& d, const std::vector<int16_t>& a, const std::vector<int16_t>& b, float louder) {
+bool under(const EngineDesc& d, const std::vector<int16_t>& a, const std::vector<int16_t>& b, float most) {
     Lane L(d, a.data());
     NoteEvent ev{};
     ev.step = core::kNoStep; ev.note = 60; ev.vel = 127; ev.ratchet = 1; ev.gate = 96;
@@ -48,7 +48,6 @@ bool under(const EngineDesc& d, const std::vector<int16_t>& a, const std::vector
         L.render(x.data() + at, 424);
         at += 424;
     }
-    const float most = kFloor + louder * std::fmax(peakAlone(d, a), peakAlone(d, b));
     for (float v : x) if (!(std::fabs(v) <= most)) { std::printf("  %s: %g, over %g\n", d.name, (double)v, (double)most); return false; }
     return true;
 }
@@ -65,7 +64,7 @@ int main() {
                 std::vector<int16_t> from = base, to = base;
                 if (way >= 2) from[(size_t)p] = ends[way & 1];
                 to[(size_t)p] = ends[!(way & 1)];
-                const bool fine = under(*d, from, to, kKnob);
+                const bool fine = under(*d, from, to, kFloor + kLouder * std::fmax(peakAlone(*d, from), peakAlone(*d, to)));
                 CHECK(fine);
                 if (!fine) std::printf("  %s: %s from %d to %d under a note\n", d->name, d->params[p].name, from[(size_t)p], to[(size_t)p]);
             }
@@ -73,7 +72,7 @@ int main() {
         for (int n = 0; n < 400; ++n) {
             std::vector<int16_t> v[2] = {base, base};
             for (auto& w : v) for (int p = 0; p < d->nParams; ++p) if (draw(0, 2)) w[(size_t)p] = (int16_t)draw(d->params[p].lo, d->params[p].hi);
-            bad += !under(*d, v[0], v[1], kPatch);
+            bad += !under(*d, v[0], v[1], kRunaway);
         }
         CHECK(bad == 0);
         if (bad) std::printf("  %s: %d of 400 patches at random\n", d->name, bad);   // count-ok: the loop above
