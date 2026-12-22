@@ -113,7 +113,7 @@ The integrator (thread "Sequence the instrument redesign roadmap") holds the ord
 names the hot files it touches.
 
 - **Hot files:** `app/Sequencer.*`, `app/Transport.h`, `app/Ui.*`, `app/modes/Views.*`,
-  `tests/app/golden/`, `tests/play/scripts` + `golden`, `web/www/web-state.js`.
+  each picture in `tests/app/golden/` (a file, not the folder), `tests/play/scripts` + `golden`, `web/www/web-state.js`.
   **One open PR per hot file**; a stream that needs a held file starts on its other files or waits.
   The queue's head carries the `right-of-way` label and `tools/merge_pr.py` holds the others.
   Lists with a line per screen (`PER_ROW` there, `hashes.txt` first) hold nobody.

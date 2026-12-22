@@ -541,6 +541,7 @@ CLOUD: A wash with an octave shimmering above it.
 AgainReplaces: There is another song in that slot. Press the same keys again to replace it.
 NoEmptySlot: All your slots are full. Turn {{knob:PROJECTS/ROW}} to one you can lose, and save there.
 NothingToPlay: The song is empty. Open {{key:PROJECTS}} and load one, or put in some steps.
+NothingToSave: This page has nothing to keep. Songs are saved on {{key:PROJECTS}}.
 NoPatternCopied: Copy a Ground first: {{key:SHIFT}} with {{key:COPY}}.
 NothingCopied: Copy a lane first: {{key:COPY}}.
 StepLocksFull: One step holds {{n:locks per step}} locks. {{key:CLEAR}} empties it.
