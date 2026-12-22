@@ -21,13 +21,26 @@ LEVELS = os.path.join(REPO, "content", "data", "levels.json")
 BANKS = os.path.join(REPO, "content", "data", "banks", "BANKS.NPK")
 PARAMS = os.path.join(REPO, "firmware", "src", "app", "Params.cpp")
 NOT_CARD = ("content/engines", "content/prism-migrated", "content/candidates")
+TOUCH = os.path.join(REPO, "content", "data", "touch.json")   # preset id -> PRISM's VEL>CUT (W38), set by hand: a struck, plucked or driven sound darkens when it is played softly; pads, organs, chips and the ondes stay even. PRISM's own presets have it in prism_presets.py
+PRISM, VEL_CUT = 25, 15   # core/Id.h, engines/Prism.h
 PM_LEVEL, LEVEL, TOL, TRIM = 16, 4, 1.0, (-600, 60)   # app/PresetFile.h, engines/Colour.h, dB, COLOUR LEVEL's range
 ROW = re.compile(r"ROW\((\w+), (\w+), (\d+), (\w+)(?:, (-?\d+))?((?:, \d+)*)\)")   # (the rest: its place, tools/sound_places.py)
 
 
+def touched(b):
+    """A version 2 preset file's bytes with its VEL>CUT from touch.json, or as they are when it has none there."""
+    val = json.load(open(TOUCH)).get(str(struct.unpack_from("<H", b, 6)[0]))
+    if val is None or b[4] != 2 or struct.unpack_from("<H", b, 8)[0] != PRISM:
+        return b
+    b = bytearray(b)
+    struct.pack_into("<h", b, 108 + 2 * VEL_CUT, val)
+    struct.pack_into("<I", b, len(b) - 4, zlib.crc32(bytes(b[:-4])))
+    return bytes(b)
+
+
 def leveled(b, levels=None):
-    """A version 2 preset file's bytes with its place, and its trim from levels.json; without the trim when it has none there."""
-    b = sound_places.placed(b)
+    """A version 2 preset file's bytes with its touch and its place, and its trim from levels.json; without the trim when it has none there."""
+    b = sound_places.placed(touched(b))
     levels = json.load(open(LEVELS)) if levels is None else levels
     trim = levels.get(str(struct.unpack_from("<H", b, 6)[0]))
     if b[4] != 2 or trim is None:
@@ -70,7 +83,7 @@ def trims():
         role[key] = r
         sounds.append({"tag": key, "unit": unit, "role": prs.ROLES.index(r.upper()), "voices": voices, "values": values, "colour": c})
     for f in card_files():
-        p = prs.decode_v2(open(f, "rb").read())
+        p = prs.decode_v2(touched(open(f, "rb").read()))
         c = list(p["colour"]) or list(flat)
         c[LEVEL] = 0
         add(str(p["id"]), prs.ROLES[p["role"]].lower(), p["engine"], p["voices"], (list(p["v"]) + [0] * 99)[:params[p["engine"]]], c)
