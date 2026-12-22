@@ -92,13 +92,15 @@ int punchAmount(int stored) {   // the two stored centre stops (63, 64: -8 and +
 }
 int fxValueCount(int view) { return view == FX_COMP ? kCompValues : view == FX_DELAY || view == FX_REVERB ? kFxValues : fxCount(view); }
 
+static double farReal(const FxParamDef& d, int v) {   // the last stops of a knob that reaches for `far`
+    const float from = (float)fxReal(d, kFarFrom);
+    return from * powf(d.far / from, (float)(v - kFarFrom) / (float)(126 - kFarFrom));   // (the top stop is past `far`: it holds)
+}
+
 double fxReal(const FxParamDef& d, int v) {
     if (d.list) return v;
     v = v < 0 ? 0 : v > 127 ? 127 : v;
-    if (d.far > 0.0f && v > kFarFrom) {
-        const float from = (float)fxReal(d, kFarFrom);
-        return from * powf(d.far / from, (float)(v - kFarFrom) / (float)(126 - kFarFrom));   // (the top stop is past `far`: it holds)
-    }
+    if (d.far > 0.0f && v > kFarFrom) return farReal(d, v);
     const double t = v / 127.0;
     return d.exp ? d.a * powf((float)(d.b / d.a), (float)t) : d.a + (d.b - d.a) * t;
 }
