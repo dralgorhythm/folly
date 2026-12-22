@@ -67,7 +67,7 @@ constexpr int kWarm = 64, kRuns = 256;     // blocks before counting (lines fill
 float inL[kBlock], inR[kBlock], outL[kBlock], outR[kBlock];
 
 fx::FxReverb reverb;
-int reverbTurn = 0;
+int reverbTurn = 0, ampTurn = 0;
 fx::FxDelay delay;
 fx::FxChorus chorus;
 fx::FxComp comp;
@@ -755,6 +755,44 @@ void retuneBlock() {
     retuneTook = (from - HoldClock::ticks()) & 0xFFFFFF;
     retuneLoad = (float)retuneTook / kBlockTicks;
 }
+// stress.mix: K9's "full mix" from PLAY, an amp, the chorus, the reverb and COMP on over the scene, with the board's two clocks: the load of the block
+// before, and the cycle counter by which a block's note starts leave room for the effects they wake. Asleep before PLAY, all of it wakes in one block.
+audio::Instrument* mixed = nullptr;
+app::Transport mixTp;
+float mixLoad = 0.0f;
+uint32_t mixTook = 0;
+uint32_t boardCycles() {
+    static uint64_t ticks = 0;
+    static uint32_t was = 0;
+    const uint32_t now = 0xFFFFFF - HoldClock::ticks();
+    ticks += (now - was) & 0xFFFFFF;
+    was = now;
+    return (uint32_t)(ticks * 39 / 32);   // (0.625 instructions a tick, 1.95 cycles each)
+}
+void mixBlock() {
+    const uint32_t from = HoldClock::ticks();
+    mixed->beginBlock();
+    mixed->render(outL, outR, kBlock);
+    mixTook = (from - HoldClock::ticks()) & 0xFFFFFF;
+    mixLoad = (float)mixTook / (193300.0f * 1.6f);
+}
+void mixPrepare() {
+    stressScene();
+    app::makeStressProject(cardPj);   // (the card rows below make it again)
+    mixed = new audio::Instrument;
+    mixed->init(44100.0, cardPj, mixTp, stressLib);
+    cardPj.fx.comp[0] = 1;
+    cardPj.fx.slots[0] = app::SLOT_CHORUS;
+    for (int p = 0; p < app::kFxParts; ++p) app::setSend(cardPj, p, 0, 40);
+    cardPj.fx.amp[0][0] = 2;   // CRUNCH
+    cardPj.fx.amp[0][1] = 50;
+    mixTp.playing = 0;
+    mixed->setCycleCounter(boardCycles);
+    mixed->setLoadSource([] { return mixLoad; });
+    for (int b = 0; b < 1400; ++b) mixBlock();   // (a second: everything rests)
+    mixTp.playGen = mixTp.playGen + 1;
+    mixTp.playing = 1;
+}
 // engine.compile: the dearest compile() of any engine over random sounds, which runs in the audio interrupt for every lane that changes in a
 // block; engine.compile.dear: of those marked kDearCompile, which take turns, a lane a block. An engine over the first either gets cheaper or
 // takes the mark.
@@ -959,6 +997,10 @@ const Kernel kKernels[] = {
     /* the amp's first block after a reset or a model change: every row pushed at once (FIREFORK B16), then a block */
     {"fx.amp.first", [] { amp.prepare(kRate); fx::AmpSettings a; a.model = 2; a.drive = 0.5f; amp.set(a); },
      [] { amp.reset(); amp.process(outL, outR, kBlock); }},
+    /* every knob of it moved at once, as a sound that brings its amp does (K9): the refresh, then the glide of the cab and the tones; worst block */
+    {"fx.amp.turn", [] { amp.prepare(kRate); fx::AmpSettings a; a.model = 2; a.drive = 0.5f; amp.set(a); amp.process(outL, outR, kBlock); ampTurn = 0; },
+     [] { if (ampTurn++ % 32 == 0) { const float k = ampTurn % 64 < 32 ? 0.8f : 0.3f; fx::AmpSettings a; a.model = 2; a.drive = k; a.bassDb = a.midDb = a.trebleDb = 6 * k; a.presence = k; amp.set(a); }
+          amp.process(outL, outR, kBlock); }, kRuns, true},
     /* the same amp stepped to LITE by the governor (perf audit W17): the one-stage chain */
     {"fx.amp.lite", [] { amp.prepare(kRate); fx::AmpSettings a; a.model = 2; a.drive = 0.5f; a.lite = true; amp.set(a); },
      [] { amp.process(outL, outR, kBlock); }},
@@ -997,6 +1039,7 @@ const Kernel kKernels[] = {
     {"seq.worlds.worst", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns, true},
     {"stress.step", [] { if (!stress) stress = stressInstrument(stressTp); }, stressBlock, kStressRuns, true},
     {"stress.first", [] { first = stressInstrument(firstTp); }, [] { first->beginBlock(); first->render(outL, outR, kBlock); }, 1, true, 0},
+    {"stress.mix", mixPrepare, mixBlock, 1400, true, 0, &mixTook},
     {"stress.step.late", [] { if (!late) late = stressInstrument(lateTp); }, stressLateBlock, kStressRuns, true},
     {"stress.voices", voicesPrepare, voicesBlock, kStressRuns, true, 450},   // (warm: three steps, the climb)
     {"stress.kit", kitPrepare, kitBlock, kStressRuns, true, 0},
