@@ -262,6 +262,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     } block(*this);
 #endif
     const uint64_t end = clock_ + (uint64_t)frames;
+    soundsLanded_ = false;
     if (tp_.live.waiting()) { lastMs_ = nowMs; playLive(frames); }   // (before the steps: a tap and a step on one sample keep that order)
     tp_.due.take(tp_.landings);   // (a change posted in this block can land on a step in it)
     if (tp_.due.waiting()) tempEarly(end);
@@ -951,6 +952,7 @@ DBOY_COLD void Sequencer::knobsGlide(int frames) {
 }
 DBOY_COLD void Sequencer::rowStep(core::Tick t, uint32_t place) {
     if (rowAside_ || row_.slot >= pj_.rowLen) return;
+    const uint8_t knobsMoved = tp_.knobs.moved;
     if (rowEnters_ || row_.slot != knobSlot_) {
         const bool fresh = rowEnters_;
         if (fresh) rowEnter(t);
@@ -959,6 +961,7 @@ DBOY_COLD void Sequencer::rowStep(core::Tick t, uint32_t place) {
     }
     if (place % cap::kStepsPerBar == 0 && rowKit(t, pj_.row[row_.slot].kit)) performers_.knobs().replay(row_.slot, performers_);   // (each bar: one that was not ready in time lands on the next)
     if (tp_.knobs.n) performers_.knobs().line(row_.slot, rowPlace(pj_, row_, place), performers_);
+    if (tp_.knobs.moved != knobsMoved) soundsLanded_ = true;
     rowDue(pj_, row_, place, [&](const core::Landing& l) { if (!tookIt(l)) landOne(t, l, true); });
     took_ = 0;
 }
@@ -970,6 +973,7 @@ DBOY_COLD bool Sequencer::rowKit(core::Tick t, uint8_t kit) {
     if (kit) songKitLand(pj_, tp_, kit);
     else songKitHome(pj_, tp_);
     performers_.drop();   // (what glided was the other kit's)
+    soundsLanded_ = true;
     probe(ProbeKind::Landing, t, (int)core::LandKind::KitSwap, 0, kit);
     return true;
 }
@@ -1025,6 +1029,7 @@ DBOY_COLD void Sequencer::kitLand(core::Tick t, const core::Landing& l) {
         k.engineLanes = landKit(pj_, tp_, *k.staged);
         performers_.knobs().kitLanded();
         performers_.drop();   // (what glided was the old kit's)
+        soundsLanded_ = true;
         tp_.landed = tp_.landed + 1;
         probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
     } else k.engineLanes = 0;
