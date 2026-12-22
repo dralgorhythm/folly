@@ -2593,6 +2593,25 @@ static void testMidiMap() {
     ok(noteOut(*pj, 8, 5, true) == 38 && noteOut(*pj, 8, 70, false) == 38, "a lane on a shared channel sends its trigger note");
     ok(noteOut(*pj, 0, 67, false) == 67, "a synth lane alone sends its pitch");
     ok(noteOut(*pj, 0, 7, true) == 67 && noteOut(*pj, 0, 100, true) == 127, "a sampler lane alone sends base + offset, clamped");
+    // out: a tune on the drums' channel leaves it, on a free one near its own number; the drums stay, and a channel somebody chose stays
+    {
+        std::unique_ptr<Project> q(new Project(*pj));
+        const auto put = [&](int l, Role role, core::UnitId engine) { q->sounds[l].role = (uint8_t)role; q->sounds[l].engine = engine; };
+        const auto outs = [&] { return std::to_string(channelOut(*q, 7)) + " " + std::to_string(channelOut(*q, 8)) + " " + std::to_string(channelOut(*q, 9)); };
+        put(7, Role::Kick, core::unit::Drum); put(8, Role::Lead, core::unit::Prism); put(9, Role::Tom, core::unit::Sampler);
+        ok(outs() == "10 9 10" && noteOut(*q, 8, 70, false) == 70, "a lead on lane 9 sends its notes on 9: " + outs());
+        ok(noteOut(*q, 7, 70, false) == 36 && noteOut(*q, 9, 5, true) == 42, "a synth kick and a sampled tom still send their trigger notes");
+        put(8, Role::None, core::unit::Prism);
+        ok(channelOut(*q, 8) == 9, "a synth with no role is a tune");
+        put(7, Role::Bass, core::unit::Sampler); put(9, Role::Pad, core::unit::Fm);
+        ok(outs() == "8 9 11" && noteOut(*q, 7, -5, true) == 55, "three tunes, three channels: " + outs());
+        q->sounds[2].midiCh = 8;
+        ok(outs() == "9 11 12", "a channel another lane is on is not free: " + outs());
+        q->sounds[8].midiCh = 3; q->sounds[3].midiCh = 3;
+        ok(channelOut(*q, 8) == 3 && noteOut(*q, 8, 70, false) == 38 && channelOut(*q, 3) == 3, "a shared channel somebody chose is left as it is");
+        q->sounds[8].midiCh = 0;
+        ok(channelOut(*q, 8) == 0, "and so is OFF");
+    }
     // a lane moved off the shared channel leaves the other two sharing; the last one alone plays every note
     pj->sounds[9].midiCh = 0;
     pj->sounds[8].midiCh = 11;
@@ -2620,6 +2639,9 @@ static void testMidiMap() {
     for (int i = 0; i < 8; ++i) r2.key(Key::Down);
     ok(r2.ui->midiLane() == 8 && r2.label(1) == "TRIG NOTE" && r2.val(1) == "38 D2" && r2.val(2) == "3 LANES", "lane 9: " + r2.val(1) + " " + r2.val(2));
     ok(r2.cell(2).ro, "SHARING is read-only");
+    r2.pj->sounds[8].role = (uint8_t)Role::Lead;
+    ok(r2.val(2) == "OUT CH 9", "a lead there: the channel its notes go out on: " + r2.val(2));
+    r2.pj->sounds[8].role = (uint8_t)Role::Snare;
     r2.turn(1, 2);
     ok(r2.pj->sounds[8].midiNote == 40, "T2 sets the trigger note");
     r2.turn(0, -10);
@@ -4820,7 +4842,7 @@ static void testMidiExport() {
         std::set<int> kick, lead, lanes;
         for (const Sound& so : q->sounds) lanes.insert(so.midiCh - 1);
         for (const MidiNote& n : f4.notes) (n.ch == 9 ? kick : lead).insert(n.note), ok(n.ch == 9 || !lanes.count(n.ch), "a tune's channel is no other lane's: " + std::to_string(n.ch + 1));
-        ok(q->sounds[8].midiCh == 10 && kick == std::set<int>{36} && lead == std::set<int>{60, 64, 68}, "a lead on the drums' channel keeps its notes in the file: " + std::to_string(lead.size()));
+        ok(q->sounds[8].midiCh == 10 && channelOut(*q, 8) == 9 && std::any_of(f4.notes.begin(), f4.notes.end(), [](const MidiNote& n) { return n.ch == 8; }) && kick == std::set<int>{36} && lead == std::set<int>{60, 64, 68}, "a lead on the drums' channel keeps its notes in the file: " + std::to_string(lead.size()));
 
         delete q;
     }

@@ -158,7 +158,8 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             const StepView sv = stepView(pat, li, i, tp.fill, smp);
             const bool b4 = i % 4 == 0, eu = sv.eu, on = sv.on, ov = sv.ov;
             const uint32_t idle = sel ? (b4 ? mix(lc, kStepB4, 71) : mix(lc, kStepOff, 51)) : (b4 ? kStepB4 : kStepOff);
-            const uint32_t hc = mute ? 0x4a4036 : lc;
+            const bool out = on && (belowWindow(sv.c, f.energy) || aboveWindow(sv.c, f.energy));   // ENERGY leaves it out now: dim, until the level that plays it
+            const uint32_t hc = mute ? 0x4a4036 : out ? mix(lc, idle, 90) : lc;
             if (on && !heard) {   // a step of its own on a lane that plays something else: hollow, it will not sound
                 if (x + w <= words) cv.stroke(x, y + 4, w, sh - 8, 2, mix(hc, rowBg, 130), false, ga, 2);
                 continue;
@@ -168,7 +169,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             if (on && !itself) cv.fill(x, y, w, sh, idle, ga, 2);   // (a quiet or filtered hit leaves its cell showing)
             if (on && ov) {
                 look.draw(cv, hx, y + sh, w, high, hc, mix(hc, idle, 90), ga);   // a step tapped on over the rhythm: filled, with a white underline (the playhead is an outline)
-                cv.fill(hx, y + sh - 3, w, 3, kWhite, ga);
+                if (!out) cv.fill(hx, y + sh - 3, w, 3, kWhite, ga);
             } else if (on) {
                 look.draw(cv, hx, y + sh, w, high, hc, mix(hc, idle, 90), ga);
             } else if (ov && eu) {
