@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "core/capacity/Screen.h"
 #include "core/Capacity.h"
 #include "core/Id.h"
 

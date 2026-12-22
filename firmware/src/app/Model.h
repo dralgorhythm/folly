@@ -555,7 +555,7 @@ constexpr bool isOwnPhrase(uint16_t id) { return id >= kOwnPhraseId0 && id < kOw
 uint16_t nextOwnPhrase(const Project& pj);           // the id for a new one: a free one, else the first that no lane plays (it is replaced); 0: all are played
 bool phraseInUse(const Project& pj, uint16_t id);    // a lane of some Ground plays it (SRC_PHRASE with that id)
 // The slot that holds `ph` now: its own (same id: overwritten), a free one, or one no lane plays. -1: every slot is played (nothing changes).
-int keepPhrase(Project& pj, const Phrase& ph);
+int keepPhrase(Project& pj, const Phrase& ph, const uint16_t* spare = nullptr, int nSpare = 0);   // `spare`: ids that keep their places though no lane plays them now
 void sanitize(Phrase& ph);                            // len, kind, name and steps valid; past len, fresh steps (id 0: all zero)
 
 // ---- samples, slices and loop fits (as today's model had them: they go with the sample, and a sampler sound's value 0 is its sample)

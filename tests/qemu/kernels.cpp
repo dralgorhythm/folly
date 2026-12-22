@@ -10,6 +10,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "core/capacity/Hand.h"
+#include "core/capacity/Voices.h"
 #include "../app/HostServices.h"
 #include "app/KitSwap.h"
 #include "app/Learned.h"

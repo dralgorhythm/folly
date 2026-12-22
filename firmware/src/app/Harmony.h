@@ -3,7 +3,6 @@
 
 #include <stdint.h>
 
-#include "core/Cold.h"
 
 #include "app/Energy.h"
 #include "app/Model.h"

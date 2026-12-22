@@ -1,3 +1,5 @@
+#include "core/capacity/Kits.h"
+#include "core/capacity/Phrases.h"
 #include "main.h"
 
 #include <stdio.h>

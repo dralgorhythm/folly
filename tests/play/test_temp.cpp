@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "core/capacity/Hand.h"
 #include "PlayRun.h"
 #include "app/Temp.h"
 #include "engines/ColourParams.h"

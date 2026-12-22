@@ -1,3 +1,4 @@
+#include "core/capacity/Voices.h"
 #include "audio/Sampler.h"
 
 #include "lean/LeanDsp.h"

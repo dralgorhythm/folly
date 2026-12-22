@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "core/capacity/Voices.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
 #include "audio/Sounds.h"
