@@ -5,6 +5,7 @@
 // Every index from the copy is clamped.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
+#include "gfx/Pets.h"
 #include "worlds/Constellation.h"
 
 namespace worlds {
@@ -138,6 +139,12 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
         const int y = l.y0 + ch * l.h / cap::kWorldChannels + fallen / 2, x = clampi(lx - 120, l.x0, l.x0 + l.w - 240) + fallen;
         const int fade = 255 - s.meteorAge * 2;
         for (int k = 0; k < kTrail; ++k) c.fill(x + 18 * k, y + 9 * k, 12, 3, k == kTrail - 1 ? kCream : kLineC, fade * (k + 1) / kTrail);
+    }
+    if (in.pets) {   // Milo and Tiny on the farmhouse roof, watching the line go over
+        constexpr int kRidgeY = 282, kMiloX = 135, kTinyX = 174, kNight = 215;
+        const int look = lx < kMiloX ? 0 : lx > kTinyX + 42 ? 2 : 1;   // its frame: left, ahead, right
+        in.pets->draw(c, gfx::pets::kMiloBack, look + 3 * in.pets->wags(0, 2), kMiloX, kRidgeY, 0, kNight);
+        in.pets->draw(c, gfx::pets::kTinyBack, 2 - look + 3 * in.pets->wags(1, 2), kTinyX, kRidgeY, gfx::Canvas::kMirror, kNight);
     }
     if (in.cycle >= 0xC000) {   // the farmhouse windows (the backdrop's warm panes) go dark late in the cycle
         c.fill(117, 357, 27, 24, 0x2a2c44, 200);
