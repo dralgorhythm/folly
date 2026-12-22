@@ -181,4 +181,20 @@ inline Minted mintCard(Project& pj, const TempLog& log, const CardCtx& c, uint16
     return Minted::Made;
 }
 
+// A copy of `from` (a minted card of this project or of another, app/Clipboard.h) as a card of `pj`'s own: its moves and its life, a free
+// place, the next number here, and that number at the end of its name, so no two of a project's cards are called the same.
+inline Minted mintCopy(Project& pj, const MintedCard& from, uint16_t& id) {
+    if (!from.id || !from.nFx) return Minted::Nothing;
+    MintedCard* at = nullptr;
+    for (MintedCard& x : pj.minted) if (!x.id && !at) at = &x;
+    if (!at || pj.mints >= 0xffff - kMintBase) return Minted::Full;
+    MintedCard m = from;
+    pj.mints = (uint16_t)(pj.mints + 1);
+    m.id = id = (uint16_t)(kMintBase + pj.mints);
+    const int n = (int)strnlen(m.name, sizeof(m.name) - 1), number = pj.mints % 100;
+    if (n >= 2) { m.name[n - 2] = (char)('0' + number / 10); m.name[n - 1] = (char)('0' + number % 10); }   // (mintCard ends every name in its number)
+    *at = m;
+    return Minted::Made;
+}
+
 }  // namespace app
