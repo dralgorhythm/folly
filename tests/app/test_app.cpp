@@ -1326,7 +1326,10 @@ static void testUndoFillNav() {
     // the NOTE knob shows the destination
     r.step(); L0.root = 48; L0.st[0].note = 0; r.tap(0); r.tap(0);
     r.turn(4, 7); ok(L0.st[0].note == 7 && r.val(4) == "+7 G3", "NOTE +7 on C3 shows +7 G3: " + r.val(4));
-    r.pj->scale = 1; r.turn(4, -1); ok(r.val(4) == "+6 F3", "with C major, +6 lands on F3: " + r.val(4));
+    r.pj->scale = 1; L0.st[0].note = 6; ok(r.val(4) == "+6 F3", "with C major, +6 plays F3: " + r.val(4));
+    r.turn(4, -1); ok(r.val(4) == "+4 E3", "a click down is the next note of the key you hear: " + r.val(4));
+    r.turn(4, 2); ok(r.val(4) == "+7 G3", "... two up, G3: " + r.val(4));
+    r.turn(4, 60); ok(r.val(4) == "+24 C5", "... and it stops at the top of its range: " + r.val(4));
     r.pj->scale = 0;
     // hold + turn
     L0.st[2].vel = 100; const uint8_t ov0 = L0.st[2].ov;
