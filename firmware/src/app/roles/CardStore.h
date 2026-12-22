@@ -28,6 +28,9 @@ struct WorkPlace {
     bool edited = false;    // work no slot has
 };
 
+// How keeping a kit went. Taken: a kit that came with the release or from a computer has the name. Full: the bank holds no more.
+enum class KitKept : uint8_t { Kept, Taken, Full, Failed };
+
 // The SD card: the project slots.
 class CardStore {
    public:
@@ -48,6 +51,10 @@ class CardStore {
     virtual void takePeek(Project& pj) = 0;              // that project becomes `pj`: what plays stops, its samples are loaded
     virtual bool deleteSlot(int slot) = 0;               // false: the project is still there
     virtual const KitBank* kits() const { return nullptr; }
+    // A kit of the player's own (W12): to the card under its name and into the bank, over their own kit of that name. Stopped or playing: the
+    // main loop's, and no landing reads the card (a kit lands from RAM). `at`: where in the bank it is now.
+    virtual KitKept keepKit(const Kit& k, int& at) { return KitKept::Failed; }
+    virtual bool dropKit(int at) { return false; }       // the bank's kit `at`, off the card and out of the bank. false: it is still there
     virtual const HotSet* hotSet() const { return nullptr; }   // the project's kit's alternates, built (app/HotSet.h); none: BROWSE's ALTERNATES list is empty
     virtual const PhraseBank* phrases() const { return nullptr; }   // the phrases to scroll (app/PhraseBank.h): factory, then the card's, read at each load; none: the factory's only   // the card's kits, read when the device started (app/Kit.h); none: the factory's only
     // The controllers that learned a knob (app/Learned.h), as text. Written while stopped only. False: there is none, or it was not written.

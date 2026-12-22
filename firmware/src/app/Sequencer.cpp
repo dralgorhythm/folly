@@ -956,7 +956,12 @@ DBOY_COLD bool Sequencer::landOne(core::Tick t, const core::Landing& l, bool son
             rowFill_ = song && l.a != FH_NONE;   // (a press or a release by hand takes FILL from the song)
             return landed();
         case K::TempRelease: tempLand(t, l); return true;   // (it glides and hands worlds back)
-        case K::CardLand: case K::CardLift: return performers_.cardLand(t, l, lastBarHits_, song);   // (roles need the hit counts)
+        case K::CardLand: case K::CardLift: {
+            const bool landed = performers_.cardLand(t, l, lastBarHits_, song);   // (roles need the hit counts)
+            for (uint32_t m = tp_.cards.drumsLanded; m; m &= m - 1) latchPhrase(__builtin_ctz(m));   // (now, also when it lands inside the bar)
+            tp_.cards.drumsLanded = 0;
+            return landed;
+        }
         case K::Chord: harm_.tap(t, l); return true;   // (it replaces the chord it dealt)
         case K::KitSwap: kitLand(t, l); return true;   // (it reads which Grounds can play)
         case K::PhraseNow:

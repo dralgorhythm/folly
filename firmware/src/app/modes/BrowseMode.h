@@ -17,11 +17,16 @@ namespace app {
 // ALTERNATES (the knob's stop between ALL and KITS; role scroll, design 16.5): the project's kit's alternates for the role the lane's sound plays,
 // held ready in RAM (app/HotSet.h). OK puts one on the lane on the bar (SHIFT + OK: now) through the kit-swap landing: the lane keeps its
 // MIDI, mute and PAN; the other lanes and the effects are untouched.
+// Kits of the player's own (W12): with a card's bank, KITS ends in a KEEP AS KIT row. Its name starts as the song's and the second and third
+// knobs type another (CURSOR, CHARACTER, as a song's on PROJECTS); OK writes the song's sounds and effects to the card under it and into the
+// list (CardStore::keepKit), over the player's own kit of that name after a second press. The small ring twice deletes a kit the player kept,
+// and UNDO straight after puts it back; on any other row it says why not, and the lane is left alone.
 class BrowseMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
     enum Tag : int16_t { Bank = B::Mode, Category, BrowseLane, Instrument, Scroll, Scroll3, BrowseOk, BrowsePreview, Bright, Length };
 
+    static constexpr uint32_t kAskMs = 4000;   // how long a second press still means the first one's question (as SAVE PRESET's REPLACE)
     explicit BrowseMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;
@@ -40,6 +45,9 @@ class BrowseMode final : public ModeController {
     int altOn() const { return altOn_; }  // the row last put on the lane (-1: none since BROWSE showed them)
     const char* kitName(int row) const;   // a KITS row's name (nullptr: none)
     bool kitOnCard(int row) const;        // the row is one of the card's kits (else the factory's)
+    const char* kitSub(int row) const;    // what kind of row it is, for its second line
+    bool keepRow(int row) const;          // the KITS list's last row, with a card's bank: KEEP AS KIT (W12)
+    bool kitOwn(int row) const;           // a kit the player kept: theirs to replace and to delete
     int kitOn() const { return kitOn_; }  // the row last swapped in (-1: none since BROWSE showed KITS)
     void kitCalledOff();                  // UNDO took that swap back before it landed: the tag is where it was
     bool kitWaiting() const;              // that swap has not landed yet
@@ -69,6 +77,10 @@ class BrowseMode final : public ModeController {
     void preview();
     void load();
     void loadKit(bool now);
+    void keepKit();                       // the three bars on the KEEP row: the song's sounds and effects to the card, under the name on the row
+    void clearKit();                      // the small ring on the KITS list: twice deletes a kit the player kept
+    bool kitBack();                       // UNDO straight after that: the kit is on the card again. false: there is nothing of the kind to undo
+    void keepNamed();                     // the KEEP row's name starts as the song's
     void loadAlt(bool now);
     void setBank(int to);                 // the ENGINE/BANK knob's stop: -2 KITS, -1 ALTERNATES, then ALL and each engine (or role)
     int factoryKits() const;
@@ -95,6 +107,14 @@ class BrowseMode final : public ModeController {
     int kitOn_ = -1, kitWas_ = -1;
     bool alts_ = false;                   // ALTERNATES: the stop between ALL and KITS
     int altOn_ = -1, altWas_ = -1;
+    char keepName_[sizeof(Kit::name)] = "";   // the KEEP row's name, as typed (CURSOR and CHARACTER, as a song's on PROJECTS)
+    uint8_t keepCur_ = 0;
+    int ask_ = -1;                        // the row a second press replaces (KEEP) or deletes (a kept kit), until askUntil_
+    uint32_t askUntil_ = 0;
+    bool hasGone_ = false;                // a kit deleted and nothing undoable done since (goneAt_, goneIn_): UNDO puts gone_ back
+    int goneAt_ = 0;
+    uint32_t goneIn_ = 0;
+    Kit gone_{};
     Kit kit_{};                           // the kit being posted (built from flash or copied from the bank; the swap copies it again)
 };
 

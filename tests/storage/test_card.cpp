@@ -10,6 +10,9 @@
 #include <string>
 #include <vector>
 
+#include "core/capacity/Kits.h"
+#include "core/capacity/Phrases.h"
+#include "core/capacity/Screen.h"
 #include "../app/SaveTo.h"
 #include "../app/FinishedSong.h"
 #include "../app/HeapSeal.h"
@@ -1414,6 +1417,36 @@ static void testKits() {
     baseCard();
     CHECK(boot());
     CHECK(board::card.loadKits(bank, *scratch, *lib, &skipped) == 0 && skipped == 0);
+    // kept from the panel (W12): no folder yet, and the kit is on the card under its name, the player's own at the next start
+    {
+        Kit k;
+        kitOf(*scratch, "My Kit 2", k);
+        k.sounds[2].colour[engines::colour::PAN] = 150;
+        CHECK(board::card.saveKit(k, *lib));
+        k.sounds[2].colour[engines::colour::PAN] = -150;
+        CHECK(board::card.saveKit(k, *lib));   // over itself
+        static FATFS fs2;
+        FILINFO fi;
+        CHECK(f_stat("CATHODE/KITS/My Kit 2.KIT", &fi) == FR_OK && f_stat("CATHODE/KITS/KEEP.NEW", &fi) == FR_NO_FILE);
+        f_mount(nullptr, SDPath, 0);
+        CHECK(f_mount(&fs2, SDPath, 1) == FR_OK);
+        putFile("CATHODE/KITS/COPIED.KIT", zed);   // (the test's own write: dated as the board dates, but its name is not its kit's)
+        f_mount(nullptr, SDPath, 0);
+        CHECK(boot());
+        CHECK(board::card.loadKits(bank, *scratch, *lib, &skipped) == 2 && skipped == 0);
+        const int mine = bank.find("My Kit 2"), theirs = bank.find("ZED");
+        CHECK(mine >= 0 && theirs >= 0 && bank.own(mine) && !bank.own(theirs));
+        CHECK(bank.at(mine).sounds[2].colour[engines::colour::PAN] == -150);
+        Kit taken = bank.at(theirs);
+        CHECK(bank.put(taken) < 0);            // a kit they did not keep is never replaced
+        taken.name[0] = 'Q';
+        CHECK(bank.put(taken) == 2 && bank.own(2) && bank.count() == 3);
+        bank.remove(mine);
+        CHECK(bank.count() == 2 && bank.find("My Kit 2") < 0 && bank.own(bank.find("QED")) && !bank.own(bank.find("ZED")));
+        CHECK(board::card.deleteKit("My Kit 2"));
+        CHECK(f_stat("CATHODE/KITS/My Kit 2.KIT", &fi) == FR_NO_FILE && f_stat("CATHODE/KITS/COPIED.KIT", &fi) == FR_OK);
+        CHECK(board::card.deleteKit("My Kit 2"));   // gone already: gone
+    }
     printf("  card: kits read at boot in name order (%zu bytes each), damaged, foreign and extra files skipped, nothing written\n", zed.size());
 }
 

@@ -11,7 +11,7 @@ namespace app {
 
 using core::ProbeKind;
 
-DBOY_COLD void Harmony::start(core::Tick at, uint32_t seed) {
+void Harmony::start(core::Tick at, uint32_t seed) {
     seed_ = seed;
     advanceAt_ = kNoAdvance;
     advanceSpent_ = 0;
@@ -43,7 +43,7 @@ void Harmony::barStep(core::Tick tick, int ps) {
 // TURNAROUND (design 14.5, T32), a Ground's switch: the last bar of a held FILL plays the V from the next beat, and the bar line it drops on
 // plays the I; the bar after, the progression is where it would have been. A FILL let go before the line gives the chord back on the next
 // beat, as Energy falls back. A Ground that lands on the line starts its own progression instead.
-DBOY_COLD void Harmony::turnStep(int ps) {
+void Harmony::turnStep(int ps) {
     const bool hold = tp_.fillLanded == FH_FILL, line = ps % cap::kStepsPerBar == 0;
     if (line && turn_ != TurnOff) turn_ = hold ? TurnHeld : TurnOff;
     else if (turn_ == TurnOff || turn_ == TurnRise) turn_ = hold ? TurnRise : TurnOff;
@@ -70,7 +70,7 @@ DBOY_COLD void Harmony::turnStep(int ps) {
 }
 
 // The chord dealt for the bar line the V leads to: the I
-DBOY_COLD void Harmony::resolve() {
+void Harmony::resolve() {
     queued_.degree = lim::kChordDegree.lo;
     queued_.flags = kChordTurn;
     queued_.pscale = 0xff;
@@ -79,7 +79,7 @@ DBOY_COLD void Harmony::resolve() {
 
 // Deal into `c` the chord for the bar line at `at` on Ground `gi`, following `from` (the chord before it on the same Ground), or starting the
 // progression `startBar` bars in (PLAY part way through a Ground).
-DBOY_COLD void Harmony::deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from, int startBar) {
+void Harmony::deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from, int startBar) {
     const Progression& p = pj_.grounds[gi].prog;
     const int len = clampi(p.length, 1, cap::kChordSlots), rate = p.rate > 0 ? p.rate : 1;
     const int bar = from ? from->bar + 1 : startBar;
@@ -110,7 +110,7 @@ DBOY_COLD void Harmony::deal(HeardChord& c, int gi, core::Tick at, const HeardCh
     c.serial = nextSerial();
 }
 
-DBOY_COLD void Harmony::dealTones(HeardChord& c) {
+void Harmony::dealTones(HeardChord& c) {
     c.pscale = pj_.scale;
     c.scale = (uint8_t)((c.flags & kChordBorrow) ? parallelScale(pj_.scale) : pj_.scale);
     c.root = chordRoot(0, c.scale, c.degree);
@@ -121,7 +121,7 @@ DBOY_COLD void Harmony::dealTones(HeardChord& c) {
 // A tapped chord (H04b, design 14.5): it replaces the chord dealt for this line (on a bar line the one queued a step ahead, which sounds from here),
 // or with SHIFT the one sounding. The progression moves on at its next change as it would have. With REC (v bit 0) it is written into the slot
 // it replaced, so the Ground's progression keeps it.
-DBOY_COLD void Harmony::tap(core::Tick t, const core::Landing& l) {
+void Harmony::tap(core::Tick t, const core::Landing& l) {
     if (tp_.pstep % cap::kStepsPerBar == 0 && t != chord_.at) dealLine(t, playing());   // (a song queues no Ground: at its slot's end the chord dealt is the old Ground's)
     HeardChord& c = queued_.at == t && queued_.at > chord_.at ? queued_ : chord_;
     const uint8_t degree = (uint8_t)(l.a & 7) < lim::kChordDegree.hi + 1 ? (uint8_t)(l.a & 7) : 0;
@@ -140,19 +140,19 @@ DBOY_COLD void Harmony::tap(core::Tick t, const core::Landing& l) {
     probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
 }
 
-DBOY_COLD bool Harmony::dealLine(core::Tick at, int gi) {
+bool Harmony::dealLine(core::Tick at, int gi) {
     if (queued_.at == at && queued_.ground == gi) return false;   // (a world hit run ahead dealt it already)
     deal(queued_, gi, at, chord_.ground == gi ? &chord_ : nullptr, 0);
     return true;
 }
 
-DBOY_COLD void Harmony::dealQueued(core::Tick at, int gi) {
+void Harmony::dealQueued(core::Tick at, int gi) {
     if (!dealLine(at, gi)) return;
     if (five_ && chord_.ground == gi) resolve();
     publish();
 }
 
-DBOY_COLD void Harmony::publish() {
+void Harmony::publish() {
     tp_.chordSlot = chord_.slot;
     tp_.chordDegree = chord_.degree;
     tp_.chordFlags = chord_.flags;

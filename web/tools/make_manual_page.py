@@ -547,6 +547,10 @@ def main(args):
         draw_shots(m)
     _, _, stale = m.stale()
     later = [f"no words for {w}" for w in dict.fromkeys(m.words.missing)] + [f"the picture of {s} is not the screen as it is now (--shots)" for s in stale]
+    # (a stale picture can wait; a missing one breaks the page, and only main's browser test would see it)
+    missing = [s for s in dict.fromkeys(m.shot_used) if not os.path.exists(f"{WWW}/{SHOTS}/{s}.png")]
+    if missing:
+        raise Wrong(f"no picture of {', '.join(missing)}: ninja -C tests/build render_shots, then web/tools/make_manual_page.py --shots")
     fails = 0
     if "--check" not in args:
         for name, text in pages.items():

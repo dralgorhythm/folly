@@ -3,6 +3,7 @@
 #include "app/FxParams.h"
 #include "app/Model.h"
 #include "app/Theory.h"
+#include "engines/Grain.h"
 #include "engines/Prism.h"
 #include "board/SessionViews.h"
 #include "engines/Registry.h"
@@ -184,6 +185,29 @@ void makeChordsScene(app::Project& pj) {
             c.gate = 100;
             app::setLock(g, app::stepPos(l, k), app::lockKeyOfStep(app::LS_CHORD), (int16_t)four);
         }
+    }
+    app::refreshIdle(pj);
+}
+
+void makeGrainScene(app::Project& pj, bool up) {
+    namespace gr = engines::grain;
+    app::makeNewProject(pj);
+    pj.bpm = app::lim::kBpm.hi;
+    for (app::Sound& s : pj.sounds) s.mute = 1;
+    app::Sound& s = pj.sounds[0];
+    app::makeSound(s, core::unit::Grain, engines::paramsOf);
+    memcpy(s.params, gr::findPreset("FROST")->v, sizeof(gr::Preset::v));
+    s.params[gr::DENSITY] = gr::kDesc.params[gr::DENSITY].hi;
+    s.params[gr::SHIMMER] = 0;
+    s.params[gr::TUNE] = up ? 120 : 0;   // count-ok: tenths of a semitone
+    s.voices = 1;
+    s.mute = 0;
+    app::Ground& g = pj.grounds[0];
+    g.lanes[0].len = cap::kStepsPerBar;
+    for (int k = 0; k < cap::kStepsPerBar; ++k) {
+        app::StepCore& c = app::stepAt(g, 0, k);
+        c.flags = app::kStepOn;
+        c.gate = 100;
     }
     app::refreshIdle(pj);
 }

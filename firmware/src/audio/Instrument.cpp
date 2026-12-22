@@ -1,3 +1,4 @@
+#include "core/capacity/Voices.h"
 #include "audio/Instrument.h"
 
 #include "audio/WaveBanks.h"

@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <vector>
 
+#include "core/capacity/Voices.h"
 #include "audio/ChordCap.h"
 #include "audio/EngineLanes.h"
 #include "core/Id.h"

@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "core/capacity/Hand.h"
 #include "app/Binding.h"
 #include "app/Cell.h"
 #include "app/Panel.h"
@@ -202,7 +203,7 @@ class Ui : public Panel, public ViewSource {
     }
     bool browseKits() const { return browseMode_.kits(); }                             // BROWSE lists KITS
     const char* browseKitName(int row) const { return browseMode_.kitName(row); }
-    bool browseKitOnCard(int row) const { return browseMode_.kitOnCard(row); }
+    const char* browseKitSub(int row) const { return browseMode_.kitSub(row); }       // its second line: whose kit it is, or KEEP AS KIT
     int browseKitOn() const { return browseMode_.kitOn(); }                             // the KITS row last swapped in (-1: none)
     bool browseKitWaiting() const { return browseMode_.kitWaiting(); }                 // ... and it has not landed yet
     bool browseAlts() const { return browseMode_.alts(); }                             // BROWSE lists the lane's ALTERNATES (role scroll)
@@ -403,6 +404,8 @@ class Ui : public Panel, public ViewSource {
     uint8_t lastChord_ = 0;                      // the last tapped chord's degree: lane key 8 plays it again
     void playHand(int slot) override { handKey(slot); }
     void keepNextPhrase(int ln);
+    void keepNewDrums(uint8_t sel);
+    uint8_t drumRoll_ = 0;   // NewDrums: another beat each time the card is played (app/Cards.h kRolls)
     void handKey(int slot);   // HAND + a lane key: that card lands on the table, or lifts if it is there (design L15: on the bar, SHIFT now)
     // The lanes thrown into each send slot, a bit a lane: while the key is down, latched, and tapped once in this hold of FX.
     struct Throws { uint32_t held[cap::kSendSlots] = {}, latch[cap::kSendSlots] = {}, tapped[cap::kSendSlots] = {}; };
