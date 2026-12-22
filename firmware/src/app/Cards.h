@@ -682,7 +682,7 @@ class CardTable {
             case CardDo::Pedal: m.old = home(pr.length); pr.length = 1; return m.old > 1;
             default:   // TurnChords: `did`, the slots it turned, and `old`, by how many: turned back the same way, whatever LENGTH is by then
                 m.did = pr.length;
-                m.old = (int16_t)(pr.length > 1 ? f.by % pr.length : 0);
+                m.old = (int16_t)(pr.length > 1 ? (f.by % pr.length + pr.length) % pr.length : 0);
                 turn(pr, m.did, m.old);
                 return m.old != 0;
         }
