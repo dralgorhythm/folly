@@ -20,6 +20,7 @@
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 #include "app/MidiMap.h"
+#include "app/Mint.h"
 #include "app/Model.h"
 #include "app/Roles.h"
 #include "engines/ColourParams.h"
@@ -6988,6 +6989,18 @@ static void testMint() {
     const std::string name = r.pj->minted[0].name;
     ok(isMinted(id) && r.pj->hand[1] == id && has(r.toast(), ("MINTED " + name).c_str()) && r.val(0) == name, "TEMP held + the three bars mints it into the picked slot: " + r.toast());
     ok(r.pj->minted[0].nFx == 1 && r.pj->minted[0].fx[0].by == held - filter && r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == held, "the card holds how far FILTER was from home; TEMP still holds it");
+    {
+        Str<96> says;
+        mintSays(r.pj->minted[0], says);
+        ok(std::string(says.c_str()) == (held > filter ? "FILTER UP" : "FILTER DOWN"), std::string("its page says what it changes (LS): ") + says.c_str());
+        MintedCard two = r.pj->minted[0];
+        two.nFx = 3;
+        two.fx[1] = two.fx[0];
+        two.fx[2] = MintFx{(uint8_t)CardDo::Rest, (uint8_t)CardTarget::None, 0, 0, -1, 0};
+        Str<96> more;
+        mintSays(two, more);
+        ok(std::string(more.c_str()) == std::string(says.c_str()) + ", ENERGY DOWN", std::string("a knob kept twice is said once: ") + more.c_str());
+    }
     r.ui->keyUp(Key::StepK);
     r.ui->settle();
     ok(r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == filter && r.pj->hand[1] == id, "TEMP let go: FILTER is home, the card stays");

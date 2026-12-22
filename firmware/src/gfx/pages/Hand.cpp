@@ -1,5 +1,7 @@
 #include "gfx/pages/Page.h"
 
+#include "app/Mint.h"
+
 namespace gfx::page {
 
 // ---- cards, drawn as cards (Jordan 2026-12-21: "why aren't they cards?"): cream stock with an inked border, a band in the slot's colour
@@ -120,7 +122,10 @@ void drawTable(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     cv.text(F::kDisplay600_16, kX, 100, no.c_str(), kDim, Align::Left, kLs04);
     if (!d) { cv.text(F::kMono400_16, kX, 126, "EMPTY", kDim); return; }
     const int y = wrapText(cv, F::kDisplay600_16, kX, 126, kW, 18, 3, d->name, kInk, Align::Left);
-    if (d->line) wrapText(cv, F::kMono400_16, kX, 126 + y * 18 + 8, kW, 18, 6, d->line, kDim, Align::Left);
+    Str<96> says;   // count-ok: six lines of the margin
+    if (const MintedCard* m = mintedById(ui.project(), d->id)) mintSays(*m, says);   // (one of the player's own: what it changes, not only its name)
+    const char* line = says.size() ? says.c_str() : d->line;
+    if (line) wrapText(cv, F::kMono400_16, kX, 126 + y * 18 + 8, kW, 18, 6, line, kDim, Align::Left);
 }
 
 // DECK: TABLE, then the song.
