@@ -819,7 +819,11 @@ DBOY_COLD void Sequencer::take(core::Tick t, const core::Landing& l) {
     const bool landed = landOne(t, l);
     if (kept.kind == core::LandKind::MuteSet) kept.v = pj_.sounds[l.a].mute;
     h.round = tp_.songRound;
-    if (landed && running_ && rowOn_ && !rowAside_ && row_.slot < pj_.rowLen && rowStores(kept.kind)) {
+    if (landed && running_ && tp_.draft.on && rowStores(kept.kind)) {
+        const int s = tp_.draft.n - 1;
+        const RowSlot& r = tp_.draft.slots[s];
+        h.e = RowEvent{(uint8_t)s, 0, (uint16_t)((uint32_t)(r.times - 1) * pj_.grounds[r.ground].bars * cap::kStepsPerBar + tp_.pstep), rowStored(kept)};
+    } else if (landed && running_ && rowOn_ && !rowAside_ && row_.slot < pj_.rowLen && rowStores(kept.kind)) {
         h.e = RowEvent{row_.slot, 0, (uint16_t)rowPlace(pj_, row_, tp_.pstep), rowStored(kept)};
         if (const int s = landSubject(pj_, kept); s >= 0) took_ |= (uint16_t)(1u << s);
     } else h.e.slot = TakeHit::kNotInSong;
@@ -1119,7 +1123,17 @@ DBOY_COLD bool Sequencer::patternEnd() {
         tp_.nextPat = -1;
         tp_.patChanges = tp_.patChanges + 1;
     }
+    if (tp_.draft.on) draftNext();
     return true;
+}
+// The song being played into an empty row: the Ground that starts now is its last slot once more, or a new one.
+DBOY_COLD void Sequencer::draftNext() {
+    SongDraft& d = tp_.draft;
+    RowSlot& last = d.slots[d.n - 1];
+    if (last.ground == tp_.pat && last.times < lim::kRowTimes.hi) { ++last.times; return; }
+    if (d.n == cap::kRowSlots) { d.full = 1; d.on = 0; return; }
+    d.slots[d.n] = RowSlot{tp_.pat, 1, 0, 0};
+    d.n = (uint8_t)(d.n + 1);   // (the slot before its count: the panel draws them)
 }
 
 // ---- worlds (W00, app/WorldSlots.h): the slots tick as their ticks fall due; each placed hit goes to every lane whose SOURCE is that slot and

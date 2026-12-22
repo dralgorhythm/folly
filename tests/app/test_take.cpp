@@ -100,6 +100,7 @@ static void testTake() {
         const std::string want = "0:0 " + M + "/2/0; 0:7 " + F + "/1/0; 0:11 " + F + "/0/0; 0:16 " + M + "/2/1; 1:0 " + L + "/4/" + card + "; 1:3 " + C + "/3/0; ";
         ok(lines(*r.pj) == want && !r.ui->take().count(), "STOP: the take is in the song, each change where it landed: " + lines(*r.pj));
         ok(has(r.toast(), "5 CHANGES KEPT"), "and says how many: " + r.toast());
+        ok(r.tp.cards.idAt(CardSlot::What) == cardId("D07"), "the hand's card stays on the table: it is the hand's (played back, it is the song's and goes home at STOP)");
         ok(!memcmp(&r.pj->grounds[0].prog, &was->grounds[0].prog, sizeof(Progression)) && !memcmp(&r.pj->grounds[1].prog, &was->grounds[1].prog, sizeof(Progression)) &&
            laneEd(*r.pj, 0, 4).st[10].ov == 0, "the chord is the song's: no progression is written, and no step");
         // played back from the song as saved
@@ -164,6 +165,60 @@ static void testTake() {
         to(r, 38);
         r.key(Key::Stop); r.run(1); r.ui->tick();
         ok(!r.pj->nRowEvents, "a mute made in a Ground the hand queued stays out of the song: " + lines(*r.pj));
+    }
+    {   // no song yet: REC + PLAY makes one, a slot for each Ground played, with what landed in it
+        const auto empty = [&](Rig& r) { setUp(r, false); rowSlotRemove(*r.pj, 0); rowSlotRemove(*r.pj, 0); };
+        const auto slots = [](const Project& pj) { std::string v; for (int s = 0; s < pj.rowLen; ++s) v += "G" + std::to_string(pj.row[s].ground + 1) + "x" + std::to_string(pj.row[s].times) + " "; return v; };
+        const auto mute = [](Rig& r, int l) { r.ui->keyDown(Key::Shift); r.ui->keyDown(Key::Mute); r.tap(l); r.ui->keyUp(Key::Mute); r.ui->keyUp(Key::Shift); };
+        {
+            Rig r; empty(r);
+            rec(r);
+            ok(r.tp.playing && !r.tp.songPlaying && r.ui->taking() && !r.ui->stepRecording(), "REC + PLAY on an empty song page: a song is being made, and no step is written");
+            to(r, 36);
+            mute(r, 2);   // the second time round Ground 1, now: step 37
+            r.ui->keyDown(Key::Glob); r.tap(1); r.ui->keyUp(Key::Glob);   // the double ring and a lane key: Ground 2 next
+            to(r, 70);    // Ground 2, step 6
+            mute(r, 2);
+            r.tp.nextPat = 0;
+            to(r, 82);    // Ground 1 again, two steps in
+            ok(!r.pj->rowLen && r.ui->draft() && r.ui->draft()->n == 3, "nothing is in the project while it is played");
+            to(r, 95);
+            r.key(Key::Stop); r.run(1); r.ui->tick();
+            const std::string want = "0:0 " + M + "/2/0; 0:37 " + M + "/2/1; 1:7 " + M + "/2/0; ";
+            ok(slots(*r.pj) == "G1x2 G2x1 G1x1 " && lines(*r.pj) == want, "STOP: a slot for each Ground, and the changes where they landed: " + slots(*r.pj) + lines(*r.pj));
+            ok(has(r.toast(), "SONG MADE: 3 SLOTS"), "and says so: " + r.toast());
+            const auto now = [&] { return slots(*r.pj) + lines(*r.pj); };
+            const std::string all = now();
+            r.key(Key::SongK);
+            ok(!r.pj->rowLen && !r.pj->nRowEvents, "one UNDO takes the song out");
+            r.shiftKey(Key::SongK);
+            ok(now() == all, "and REDO puts it back");
+            r.key(Key::Play);
+            to(r, 38); ok(r.tp.songPlaying && laneMuted(*r.pj, r.tp, 2), "it plays back as a song");
+            to(r, 72); ok(r.tp.pat == 1 && !laneMuted(*r.pj, r.tp, 2), "its Grounds and its mutes");
+        }
+        {   // a STOP just after the wrap; REC off lets the Ground play on; a loaded project gets nothing of it
+            Rig r; empty(r);
+            rec(r);
+            to(r, 34);
+            r.key(Key::Stop); r.run(1); r.ui->tick();
+            ok(slots(*r.pj) == "G1x1 ", "a STOP a little late is a STOP on the line: " + slots(*r.pj));
+            r.key(Key::SongK);
+            rec(r);
+            to(r, 20);
+            r.key(Key::Rec); r.ui->tick();
+            ok(slots(*r.pj) == "G1x1 " && r.tp.playing && !r.ui->draft() && !r.ui->stepRecording(), "REC off: the song is made and the Ground plays on: " + slots(*r.pj));
+        }
+        {   // more Grounds than a song has slots
+            Rig r; empty(r);
+            r.pj->grounds[0].bars = 1;
+            rec(r);
+            int step = 4;
+            for (int k = 0; k < cap::kRowSlots; ++k, step += 16) { to(r, step); r.tp.nextPat = k % 2 ? 0 : 1; }
+            to(r, step);
+            ok(r.pj->rowLen == cap::kRowSlots && r.pj->row[cap::kRowSlots - 1].times == 1 && !r.ui->draft() && has(r.toast(), "SONG IS FULL"), "a full song ends the take and says so: " + slots(*r.pj) + r.toast());
+            r.key(Key::Stop);
+        }
     }
     {   // a full song says what it lost
         Rig r; setUp(r, false);

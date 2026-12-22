@@ -234,14 +234,15 @@ void Ui::gestures(UiFrameState& f) const {
 
 void Ui::frame(UiFrameState& f) const {
     f.tp.playing = tp_.playing;
-    f.tp.songPlaying = tp_.songPlaying;
+    const SongDraft* d = draft();
+    f.tp.songPlaying = songOn();
     f.tp.pat = tp_.pat;
     f.tp.nextPat = tp_.nextPat;
     f.tp.bpm = (uint16_t)tempoHeard(pj_, tp_, pj_.grounds[tp_.pat].bpm);
     f.tp.fill = tp_.fill;
     f.tp.songIdx = tp_.songIdx;
-    f.tp.playRow = tp_.playRow;
-    f.tp.repLeft = tp_.repLeft;
+    f.tp.playRow = d ? (uint8_t)(d->n - 1) : tp_.playRow;
+    f.tp.repLeft = d ? 1 : tp_.repLeft;
     f.tp.shownStep = tp_.shownStep;
     cells(f.cells);
     for (int i = 0; i < kSounds; ++i) f.voices[i] = activeVoices(i);
@@ -262,7 +263,7 @@ void Ui::frame(UiFrameState& f) const {
     f.hitAgeMs = clock_.nowMs() - tp_.hitAtMs[ps.sel];
     f.banks = status_.waveBanks();
     const bool duck = ps.mode == Mode::Fx && fxMode_.face() == FxMode::SLOTS && fxMode_.row() == FxMode::ROW_DUCK;   // it draws what its source just played
-    const bool song = onSong() && tp_.songPlaying;   // the song page: the sheet being played shows it too
+    const bool song = onSong() && songOn();   // the song page: the sheet being played shows it too
     if (ps.mode != Mode::Play && ps.mode != Mode::Source && !duck && !song) return;
     const bool home = ps.mode == Mode::Play || song;   // SOURCE draws the selected lane, and the one it follows with every hit it has
     const HitRing* ring = status_.hitRing();
@@ -640,6 +641,13 @@ void Ui::start() {
     tp_.startRow = (int8_t)(song ? rowMode_.cursor() : -1);
     tp_.songPlaying = song ? 1 : 0;
     if (song) say(Toast::SongFromSlot, rowMode_.cursor() + 1);
+    if (onSong() && !pj_.rowLen && recOn() && !tp_.clockExt) {   // no song yet and REC on: what is played is the song, a slot for each Ground (SongDraft)
+        take_.clear();
+        tp_.draft.slots[0] = RowSlot{tp_.pat, 1, 0, 0};
+        tp_.draft.n = 1;
+        tp_.draft.full = 0;
+        tp_.draft.on = 1;
+    }
     tp_.gstep = -1;
     tp_.shownStep = -1;
     tp_.playGen = tp_.playGen + 1;
@@ -648,7 +656,7 @@ void Ui::start() {
 }
 
 void Ui::stop() {
-    if (tp_.playing) recLatched_ = false;   // (a take ends with the run)
+    if (tp_.playing) { recLatched_ = false; draftStep_ = tp_.pstep; }   // (a take ends with the run)
     recSaid_ = false;
     tp_.playing = 0;
     tp_.gstep = -1;
@@ -681,7 +689,7 @@ void Ui::keyDown(Key k) {
     if (k == Key::Lane) { laneDown_ = true; laneDownAt_ = clock_.nowMs(); }
     if (k != Key::Shift) shiftUse();
     if (k == Key::SongK || (ps.mode == Mode::Song && deckFace_ == kDeckSong && (k == Key::Ok || k == Key::Clear))) {   // what the take has goes in first: UNDO takes it, and a slot takes its own along
-        const bool gesture = take_.count() != 0;
+        const bool gesture = take_.count() != 0 || tp_.draft.n;
         writeTake();
         if (gesture && k != Key::SongK) press();   // (what the key does next is another)
     }
@@ -1016,7 +1024,7 @@ bool Ui::debugLoadPreset(int part, int id) {
 void Ui::postFill(uint8_t hold) {
     if (hold != FH_NONE && !fillRepost_) fillTaken_ = taking();
     fillHold_ = hold;
-    fillRepost_ = !post(core::Landing{core::LandKind::Fill, core::LandGrid::Step, hold, 0, 0}, fillTaken_ && tp_.songPlaying);
+    fillRepost_ = !post(core::Landing{core::LandKind::Fill, core::LandGrid::Step, hold, 0, 0}, fillTaken_ && songOn());
 }
 
 // MUTE lands on the bar line, SHIFT + MUTE at the next step (design: "everything lands on the bar line; SHIFT means now"). The audio
@@ -1309,6 +1317,11 @@ void Ui::leaveSong() {
     morph_.clear();
     settleKitSwap(pj_, tp_, engine_);
     tempEnds(pj_, tp_, engine_);
+    TakeHit h;
+    while (tp_.taken.pop(h)) if (h.e.slot != TakeHit::kNotInSong) take_.add(h);
+    if (tp_.playing) draftStep_ = tp_.pstep;
+    if (take_.count() || tp_.draft.n) putTake();   // (it stays with the song it was played into)
+    takeKept_ = takeLost_ = takeSlots_ = 0;
     undo_.leaves(tp_.pat);
     performersHome(pj_, tp_, engine_);
 }
@@ -1720,7 +1733,8 @@ bool Ui::post(core::Landing l, bool rec) {
 }
 
 void Ui::takeTick() {
-    const bool over = !tp_.playing || !tp_.songPlaying;
+    const bool over = !tp_.playing || !songOn();
+    if (tp_.playing) draftStep_ = tp_.pstep;
     TakeHit h;
     while (tp_.taken.pop(h)) {
         if (takeWaits_) --takeWaits_;
@@ -1743,29 +1757,40 @@ void Ui::takeTick() {
     // Before the song comes round, so that what lands on its first steps is there when they play: in the last half bar of its last pass
     const bool turns = pj_.rowLoop && !over && tp_.playRow + 1 == pj_.rowLen && tp_.repLeft <= 1 && tp_.pstep + cap::kStepsPerBar / 2 >= pattern().bars * cap::kStepsPerBar;
     const bool done = over || (!recOn() && !takeWaits_);
-    if (take_.count() && (done || turns || take_.round() != tp_.songRound)) writeTake();
+    if (tp_.draft.n ? done : take_.count() && (done || turns || take_.round() != tp_.songRound)) writeTake();
     if (!done) return;
     if (takeLost_) say(Toast::SongFullLost, takeLost_);
+    else if (takeSlots_) say(tp_.draft.full ? Toast::RowFull : Toast::SongMade, takeSlots_);
     else if (takeKept_) say(Toast::ChangesKept, takeKept_);
     takeKept_ = takeLost_ = 0;
+    takeSlots_ = tp_.draft.full = 0;
     takeSaid_ = false;
 }
 
 void Ui::writeTake() {
-    if (!take_.count()) return;
+    if (!take_.count() && !tp_.draft.n) return;
     undo_.begin(clock_.nowMs());
     undo_.name("SONG TAKE");
     const int n = take_.count();
-    int lost;
-    {
-        const AudioHold hold(engine_);   // (the sequencer reads the row at its step lines)
-        lost = take_.write(pj_);
-    }
+    const int lost = putTake();
     undo_.finish();   // (its own gesture, before a change that lands next)
     takeKept_ = (uint16_t)(takeKept_ + n - lost);
     takeLost_ = (uint16_t)(takeLost_ + lost);
     touched();
     dirty();
+}
+
+int Ui::putTake() {
+    const AudioHold hold(engine_);   // (the sequencer reads the row at its step lines)
+    if (tp_.draft.n) {
+        if (!pj_.rowLen) take_.slots(pj_, tp_.draft, draftStep_);
+        takeSlots_ = pj_.rowLen;
+        exportSess_.setSong(kRowSong);   // (as for a first slot put in by hand)
+        tp_.draft.on = tp_.draft.n = 0;
+        recLatched_ = false;   // (the Ground plays on; the song is made)
+        recUsed_ = true;
+    }
+    return take_.write(pj_);
 }
 
 void Ui::writeRecorded() {
