@@ -2749,7 +2749,8 @@ static void testLiveControls(SampleLib* lib) {
     ok(tp.gstep == 1, "the sixth is the next");
     for (int i = 0; i < 48; ++i) { real(midi::Type::Clock); blocks(29); }
     ok(tp.gstep == 9, "a step for every six: " + std::to_string((int)tp.gstep));
-    ok(pj.bpm >= 117 && pj.bpm <= 121, "the tempo follows the clock: " + std::to_string((int)pj.bpm));
+    ok(tp.extBpm >= 117 && tp.extBpm <= 121, "the tempo heard follows the clock: " + std::to_string((int)tp.extBpm));
+    ok(pj.bpm == 90, "and the song keeps its own: " + std::to_string((int)pj.bpm));
     for (const uint8_t b : sent) if (b >= 0xF0) ok(b == 0xFA || b == 0xF8, "following, it passes on what comes in");
     { int f8 = 0; for (const uint8_t b : sent) f8 += b == 0xF8; ok(f8 == 55, "each tick once, and none of its own: " + std::to_string(f8)); }
     real(midi::Type::Stop); blocks(2);
@@ -2771,12 +2772,12 @@ static void testLiveControls(SampleLib* lib) {
     real(midi::Type::Stop); blocks(4);
     // a gap says nothing about the tempo
     {
-        const int was = pj.bpm;
+        const int was = tp.extBpm;
         real(midi::Type::Start); blocks(2);
         for (int i = 0; i < 20; ++i) { real(midi::Type::Clock); blocks(29); }
         blocks(30000);   // the master stops sending for a while
         for (int i = 0; i < 30; ++i) { real(midi::Type::Clock); blocks(29); }
-        ok(abs((int)pj.bpm - was) <= 2, "a gap in the ticks leaves the tempo: " + std::to_string((int)pj.bpm));
+        ok(abs((int)tp.extBpm - was) <= 2, "a gap in the ticks leaves the tempo: " + std::to_string((int)tp.extBpm));
         real(midi::Type::Stop); blocks(2);
         tp.nextPat = 2;
         real(midi::Type::Start); blocks(2);
@@ -2789,6 +2790,7 @@ static void testLiveControls(SampleLib* lib) {
     sent.clear();
     real(midi::Type::Start); real(midi::Type::Clock); blocks(4);
     ok(!tp.playing && tp.clockExt == 0, "CLOCK INT: nothing from outside moves it");
+    ok(tp.extBpm == 0, "and the clock that was followed is forgotten");
     {   // a big change of tempo cannot leave the clock and the steps apart
         std::vector<uint8_t> keep = sent;
         sent.clear();
@@ -2853,9 +2855,9 @@ static void testLiveControls(SampleLib* lib) {
     blocks(2);
     ok(tp.clockExt == 0, "a render keeps its own time");
     {
-        const int was = pj.bpm;
+        const int was = tp.extBpm;
         real(midi::Type::Start); real(midi::Type::Clock); blocks(4);
-        ok(!tp.playing && (int)pj.bpm == was, "and hears no clock");
+        ok(!tp.playing && (int)tp.extBpm == was, "and hears no clock");
     }
     inst.setRendering(false);
     inst.setClockInput(false);
