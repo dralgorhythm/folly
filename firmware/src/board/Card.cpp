@@ -119,7 +119,7 @@ bool Card::mount() {
 }
 
 bool Card::start() {
-    mounted_ = readOnly_ = checked_ = looked_ = false;
+    mounted_ = readOnly_ = checked_ = looked_ = checking_ = false;
     gFault = storage::CardFault::None;
     if (!cardPresent()) return false;
     // the stock settings (MX_SDMMC2_SD_Init without its Error_Handler: no card or a bad card must not stop the instrument)
@@ -199,50 +199,56 @@ void ioWav(uint32_t t0, uint32_t frames, bool whole) {   // one pass of a read
     gIo.wavFrames += frames;
     gIo.wavMs += HAL_GetTick() - t0;
 }
-storage::CardReport gReport;   // of the last whole read (Card::checkCard)
+storage::CardCheck gCheck;      // the whole-card check
+CardSectors gCheckDisk;
 uint8_t* gCheckMap = nullptr;   // the check's memory, taken at start-up: a card may come later, and there would be no room for it then
 uint32_t* gCheckFolders = nullptr;
-storage::CardFault readWholeCardTimed(storage::CardReport& report);
-storage::CardFault readWholeCard(storage::CardReport& report) {
-    const uint32_t t0 = ioNow();
-    const storage::CardFault f = readWholeCardTimed(report);
-    if (kIoTiming) {
-        const uint32_t ms = HAL_GetTick() - t0;
-        ++gIo.checks;
-        gIo.checkMsLast = ms;
-        if (ms > gIo.checkMsMax) gIo.checkMsMax = ms;
-    }
-    return f;
-}
-storage::CardFault readWholeCardTimed(storage::CardReport& report) {
+uint32_t gCheckMs = 0;          // spent in it so far
+void checkBegins() {
     DWORD sectors = 0;
-    if (!gCheckMap || !gCheckFolders || disk_ioctl(0, GET_SECTOR_COUNT, &sectors) != RES_OK) return storage::CardFault::ReadFailed;
-    CardSectors disk;
-    return storage::checkCard(disk, sectors, (uint32_t)SDFatFS.volbase, gBuf, gCheckMap, kClusterMapBytes, gCheckFolders, report);
+    if (!gCheckMap || !gCheckFolders || disk_ioctl(0, GET_SECTOR_COUNT, &sectors) != RES_OK) sectors = 0;   // (0: no volume fits it, a fault)
+    gCheckMs = 0;
+    gCheck.begin(gCheckDisk, sectors, (uint32_t)SDFatFS.volbase, gBuf, gCheckMap, kClusterMapBytes, gCheckFolders);
+}
+bool checkGoesOn(uint32_t reads) {
+    const uint32_t t0 = ioNow();
+    const bool more = gCheck.step(reads);
+    gCheckMs += ioNow() - t0;
+    if (kIoTiming && !more) {
+        ++gIo.checks;
+        gIo.checkMsLast = gCheckMs;
+        if (gCheckMs > gIo.checkMsMax) gIo.checkMsMax = gCheckMs;
+    }
+    return more;
 }
 }  // namespace
 
 const Card::IoStats& Card::io() { return gIo; }
 
 const char* Card::checkAgain() {
-    storage::CardReport report;
-    const storage::CardFault f = readWholeCard(report);
-    if (f != storage::CardFault::None) return storage::cardFaultName(f);
-    return report.tailCount ? "OLD DATA AFTER A FOLDER" : nullptr;
+    checkBegins();
+    checkGoesOn(kAllOfIt);
+    checking_ = looked_ = false;   // (one that was on its way starts over, and the report was this one's)
+    if (gCheck.fault() != storage::CardFault::None) return storage::cardFaultName(gCheck.fault());
+    return gCheck.report().tailCount ? "OLD DATA AFTER A FOLDER" : nullptr;
 }
 
-void Card::checkCard() {
-    if (looked_ || checked_ || !mounted()) return;
-    gFault = readWholeCard(gReport);
+bool Card::checkSome(uint32_t reads) {
+    if (looked_ || checked_ || !mounted()) return false;
+    if (!checking_) checkBegins();
+    checking_ = checkGoesOn(reads);
+    if (checking_) return true;
+    gFault = gCheck.fault();
     looked_ = true;
+    return false;
 }
 
 bool Card::beginWrite() {
     for (const uint32_t from = HAL_GetTick(); !pinSaysCard() && HAL_GetTick() - from <= kPinSettleMs;) {}   // a knock is waited out, a pull is noticed
     if (!mounted() || (readOnly_ && !startAfterFault())) return false;
     if (checked_) return true;
-    checkCard();
-    const storage::CardReport& report = gReport;
+    checkSome(kAllOfIt);
+    const storage::CardReport& report = gCheck.report();
     if (gFault != storage::CardFault::None) {
         SD_BlockWrites();
         mounted();

@@ -14,7 +14,7 @@ uint32_t Lcd::ticks() {
 }
 uint32_t Lcd::ticksToUs(uint32_t t) { return t / 1000u; }
 
-void Lcd::init() { gLcdBus.writes.clear(); gLcdBus.on = true; first_ = true; frame_ = nullptr; }
+void Lcd::init(const Meanwhile*, int) { gLcdBus.writes.clear(); gLcdBus.on = true; first_ = true; frame_ = nullptr; }
 void Lcd::backlight(bool on) { gLcdBus.on = on; }
 void Lcd::power(bool on) { gLcdBus.on = on; }
 
