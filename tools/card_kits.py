@@ -18,7 +18,8 @@ order, then the extra lanes), about, fx (as a factory kit's: tools/starters.py),
     level            the sound's loudness match, 0.1 dB (Sound::trim), set by `trim`
 Rules: loudness (tools/phrase_level.py's measure) within 3 dB of the role's target (content/engines/presets.json "targets"; a break has its own, "break_target" here); peaks
 at most 0 dBFS; a kit's samples at most 1.5 MB, each at most 1.5 s but for a note's ring and the break; the voices fit the pool; no more kits than the device
-holds (core/capacity/Kits.h kKitBank, less two left for the player's own). All is read through tests/build/card_kit (tests/app/card_kit.cpp).
+holds (core/capacity/Kits.h kKitBank, less two left for the player's own); a Starter that names a card kit is as loud on it as on its factory
+kit, within 2 dB. All is read through tests/build/card_kit (tests/app/card_kit.cpp).
 """
 import copy, json, os, re, sys, tempfile, wave
 
