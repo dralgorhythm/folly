@@ -129,6 +129,7 @@ class Ui : public Panel, public ViewSource {
     bool rowLoaded(int slot) const { return undo_.beside.slot == slot && (slot != kNewSlot || starter_ == undo_.beside.starter); }
     bool asking() const { return ask_ != Ask::None; }   // a press that would lose work waits for its second
     bool edited() { return saveMarked_ && projectMark(clean()) != undo_.beside.mark; }   // since it was loaded, dealt or saved (it reads the whole project: on a press, not a frame)
+    bool unsaved() const { return unsaved_; }   // edited(), as the screen shows it: looked at when the hands rest
     bool exporting() const { return exportSess_.running(); }
     const char* exportNote() const { return exportSess_.noteText(); }   // how the last one ended, on EXPORT until the next
     const char* exportPlace() const { return exportSess_.place(); }
@@ -263,19 +264,24 @@ class Ui : public Panel, public ViewSource {
     uint32_t askAt_ = 0;
     bool confirmed(Ask what, int on, Toast question, const char* name = nullptr);
     void letAskGo();
-    void markSaved() { undo_.beside.mark = projectMark(clean()); saveMarked_ = true; }
+    void markSaved() { undo_.beside.mark = projectMark(clean()); saveMarked_ = true; unsaved_ = unsavedDue_ = false; }
     bool saveMarked_ = false;
-    // Work is kept for the next start once playing has stopped and the hands have rested (design L17): never while playing, never a held TEMP.
-    static constexpr uint32_t kKeepMs = 800;
-    void touched() { keepDue_ = true; keepAt_ = clock_.nowMs(); }
+    // Work is kept for the next start once playing has stopped and the hands have rested (design L17): never a held TEMP.
+    // While playing, every kKeepPlayingMs at most, if the card can (CardStore::keepsPlaying).
+    static constexpr uint32_t kKeepMs = 800, kKeepPlayingMs = 20000;
+    void touched() { keepDue_ = unsavedDue_ = true; keepAt_ = touchedAt_ = clock_.nowMs(); }
+    void lookUnsaved(uint32_t now);      // edited(), once the hands have rested: playing or not
+    bool unsaved_ = false, unsavedDue_ = false;
     void keepWork(uint32_t now);
     bool keepDue_ = false, keepFailed_ = false, keptEdited_ = false;
     uint32_t keepAt_ = 0, keptMark_ = 0;   // the last input; projectMark as last kept
     int keptSlot_ = kNoSlot;
+    void keepPlaying(uint32_t now);
+    uint32_t touchedAt_ = 0, playKeepAt_ = 0, playMark_ = 0;   // the last input itself; the last look while playing, and the song on the card or on its way there
     int deleteAsked_ = -1;              // a delete asks for CLEAR twice, within a few seconds
     uint32_t deleteAskedAt_ = 0;
     bool deleteUnread_ = false;         // it cannot be read, so it would go for good: that has been said
-    uint32_t seenPatChanges_ = 0, seenSongEnds_ = 0;
+    uint32_t seenPatChanges_ = 0, seenSongEnds_ = 0, seenCardRefusals_ = 0;
     int lastShown_ = -1;
     uint32_t lastLive_ = 0, lastIdle_ = 0, busyUntil_[kSounds] = {};
     int lastDegrade_ = 0;

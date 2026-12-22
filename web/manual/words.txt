@@ -544,6 +544,8 @@ UndoIsS: On this key {{key:SHIFT}} does nothing any more. The right S is UNDO.
 NotUndone: UNDO could not take that back. Nothing has changed.
 SlotEmpty: No song there. Turn {{knob:PROJECTS/ROW}} left to NEW to start one.
 WorkUnreadable: The song you were on could not be read, so the demo is playing. Your saved songs are still on {{key:PROJECTS}}.
+CrashSongBack: Folly ran into a fault and restarted by itself. This is your song as it was last kept. Save it.
+CrashDemo: Folly restarted twice in a row, and the song may be the reason. A copy is on the card as CATHODE/CRASH.DBP, and your saved songs are still on {{key:PROJECTS}}.
 WorkNotKept: Save the song yourself, then check the card in a computer.
 SlotUnreadable: The file is damaged. Look for the song in your backup of the card.
 SlotNotDeleted: The card refused. Check it in a computer.

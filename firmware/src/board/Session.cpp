@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "board/Card.h"
+#include "board/CrashGuard.h"
 #include "main.h"
 
 namespace board {
@@ -203,11 +204,9 @@ bool sessionAwaitingPower() { return gAwaitPower; }
 const SessionRun* sessionBegin(int& index, int& count, bool& done) {
     char t[48];
     done = false;
-    // why this boot happened: power-on and brown-out set their flags; a reset (NVIC_SystemReset) sets only SFTRSTF. Cleared, so the next boot
-    // sees only its own cause. The backup registers are the second witness (lost at power-off), in case the bootloader cleared the flags.
+    // why this boot happened: power-on and brown-out set their flags; a reset (NVIC_SystemReset) sets only SFTRSTF. The backup registers are the second witness (lost at power-off), in case the bootloader cleared the flags.
     backupOpen();
-    gPoweredOn = (RCC->RSR & (RCC_RSR_PORRSTF | RCC_RSR_BORRSTF)) != 0 || !backupValid();
-    RCC->RSR |= RCC_RSR_RMVF;
+    gPoweredOn = (resetFlags() & (RCC_RSR_PORRSTF | RCC_RSR_BORRSTF)) != 0 || !backupValid();
     if (!readRunFile(t, sizeof(t))) {   // no session: forget anything a earlier one left
         backupOpen();
         RTC->BKP0R = 0;

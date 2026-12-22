@@ -109,6 +109,7 @@ void twoOnTheRest() {
 }
 
 void everyCard() {
+    int refused = 0;
     for (const CardDef* d : tableCards()) {
         const std::string n = d->name;
         Rig r;
@@ -123,7 +124,13 @@ void everyCard() {
         save(r);
         const auto song = inSlot(r, 0);
         r.ui->undoing().start();   // (the song was written here, not played)
+        const auto before = copyOf(*r.pj);
         hand(r, 0);
+        if (!r.tp.cards.any()) {   // nothing for it to change in this song (B9): it says so, stays in the hand and moves nothing
+            ok(!memcmp(before.get(), r.pj, sizeof(Project)) && !r.ui->edited() && r.pj->hand[0] == d->id, n + ": refused here, nothing moved and it is still in the hand");
+            ++refused;
+            continue;
+        }
         for (uint32_t s = 1; s < (d->life ? d->life * 16u : 60u); ++s) r.tp.cards.step(*r.pj, s, CardCtx{0, 0, nullptr});   // ramps under way
         const bool down = r.tp.cards.any();
         ok(down && !r.ui->edited(), n + ": a card on the table is not an edit");
@@ -153,6 +160,7 @@ void everyCard() {
         ok(r.tp.cards.any() && differs(*playing, *r.pj).empty(), n + ": UNDO of the load brings the song back with the card on it," + differs(*playing, *r.pj));
         ok(differs(r.ui->clean(), *song).empty(), n + ": and under the card it is the song's own," + differs(r.ui->clean(), *song));
     }
+    printf("  %d card(s) had nothing to change in the demo\n", refused);
 }
 
 // What waits for a bar line when another song loads does not land in it.
@@ -305,6 +313,31 @@ void everyCardUnderTemp() {
     printf("%d values held\n", met);
 }
 
+// A card is refused for want of room only when the song's own value has none: TEMP may hold the knob at the end the card pushes to, or away from it.
+void roomIsMeasuredAtHome() {
+    for (int full = 0; full < 2; ++full) {   // full: the song's own value is at the end, and TEMP holds it in the middle
+        Rig r;
+        makeFactoryRow(0, *r.pj);
+        const CardDef* d = cardById(cardId("D07"));
+        const CardFx& f = d->fx(0);
+        const core::ParamDef& p = engines::colour::kParamDefs[f.index];
+        const int end = f.by > 0 ? p.hi : p.lo;
+        for (Sound& so : r.pj->sounds) so.colour[f.index] = (int16_t)(full ? end : 0);
+        const auto song = copyOf(*r.pj);
+        TempOverlay over(*r.pj, r.tp.temp, r.tp.pat);
+        Temp& t = r.ui->temp();
+        t.press();
+        for (Sound& so : r.pj->sounds) t.edit(*r.pj, 0, [&] { so.colour[f.index] = (int16_t)(full ? 0 : end); });
+        const bool took = r.tp.cards.land(*r.pj, d->id, CardCtx{0, 0, nullptr, &over});
+        ok(took == !full, std::string(d->name) + (full ? ": refused, the song has no room for it" : ": lands, the song has room for it"));
+        Project out;
+        copyClean(*r.pj, r.tp, r.sv, out);
+        ok(differs(out, *song).empty(), "the song is as it was," + differs(out, *song));
+        r.tp.temp.held = 0;
+        t.home(*r.pj);
+    }
+}
+
 Kit kitOfRow(int row) {
     Kit k{};
     ok(factoryKitInto(kFactoryKits[row].id, k), "a factory kit");
@@ -414,6 +447,7 @@ int main() {
     nothingWaitsForTheNextSong();
     savedMidGlide();
     cardDuringATurn();
+    roomIsMeasuredAtHome();
     everyCardUnderTemp();
     randomSets();
     printf("%d checks, %d failed\n", checks, fails);

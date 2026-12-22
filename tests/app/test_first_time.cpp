@@ -171,6 +171,7 @@ void powerOff() {
         b.ui->startedOn(r.sv.workAt);
         wait(b, 10);
         ok(projectMark(*b.pj) == was && name(b) == name(r), std::string(after) + ": the song comes back whole");
+        ok(b.ui->unsaved() == edited, std::string(after) + ": and the mark with it");
         ok(b.ui->loadedSlot() == r.ui->loadedSlot() && b.ui->edited() == edited, std::string(after) + ": on its row, edited or not as it was");
         const int keeps = b.sv.keeps;
         press(b, Key::Lane);
@@ -183,7 +184,10 @@ void powerOff() {
     press(r, Key::File);
     press(r, Key::Ok);
     back("a new song");
+    ok(!r.ui->unsaved(), "a new song has nothing to lose");
     tapNotes(r);
+    wait(r, 1000);
+    ok(r.ui->unsaved(), "five steps: the mark is on");
     back("five steps");
     press(r, Key::Flt2);
     knob(r);
@@ -194,12 +198,52 @@ void powerOff() {
     knob(r);
     for (int i = 0; i < 20; ++i) wait(r, 500);
     ok(r.sv.keeps == keeps, "nothing is written while it plays");
+    // where the card can do it, the song is kept while it plays: once the hands rest, then again only for a change, and not more often than every 20 s
+    r.sv.canKeepPlaying = true;
+    const auto playFor = [&](int s) { for (int i = 0; i < 2 * s; ++i) wait(r, 500); };
+    playFor(25);
+    ok(r.sv.playKeeps == 1, "a change made while playing is kept: " + std::to_string(r.sv.playKeeps));
+    back("playing, a knob, and no stop");
+    playFor(60);
+    ok(r.sv.playKeeps == 1, "nothing new, nothing written: " + std::to_string(r.sv.playKeeps));
+    for (int i = 0; i < 40; ++i) { knob(r); playFor(1); }
+    ok(r.sv.playKeeps >= 2 && r.sv.playKeeps <= 4, "forty seconds at a knob: a keep every twenty: " + std::to_string(r.sv.playKeeps));
+    ok(r.sv.keeps == keeps, "the stop's own keep waits for the stop");
+    {   // an edit kept while playing, taken back before the stop: the stop writes the song as it is
+        Rig p;
+        wait(p, 10);
+        p.sv.canKeepPlaying = true;
+        press(p, Key::Play);
+        const int bpm = p.pj->bpm;
+        p.ui->turn(7, 1);
+        p.pj->bpm = (int16_t)(bpm + 9);
+        for (int i = 0; i < 50; ++i) wait(p, 500);
+        ok(p.sv.playKeeps == 1, "kept while playing");
+        p.pj->bpm = (int16_t)bpm;
+        press(p, Key::Stop);
+        wait(p, 2000);
+        MemSource src(p.sv.work);
+        std::unique_ptr<Project> was(new Project);
+        int missing = 0;
+        ok(readProject(src, p.sv.scratch, *was, p.sv.lib, &missing) && was->bpm == p.pj->bpm, "and what was taken back is not what the next start finds");
+    }
     press(r, Key::Stop);
     back("playing, a knob, then stop");
     press(r, Key::File);
     shifted(r, Key::Ok);
     ok(!r.ui->edited() && r.ui->loadedSlot() == 0, "saved: " + toast(r));
+    ok(!r.ui->unsaved(), "a save takes the mark off");
     back("a save");
+    press(r, Key::Lane);
+    press(r, Key::Play);
+    knob(r);
+    wait(r, 1000);
+    ok(r.ui->unsaved() && r.ui->unsaved() == r.ui->edited(), "an edit while playing puts it on, without a STOP");
+    press(r, Key::Stop);
+    press(r, Key::File);
+    shifted(r, Key::Ok);
+    wait(r, 1000);
+    ok(!r.ui->unsaved() && !r.ui->edited(), "and the next save takes it off: " + toast(r));
     const std::vector<uint8_t> slot = r.sv.card[0];
     tapNotes(r);
     back("an edit of a saved song");
