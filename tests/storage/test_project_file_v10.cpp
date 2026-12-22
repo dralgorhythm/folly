@@ -100,9 +100,9 @@ static void testOldNinths() {
         ok(load(f, b) && !b.grounds[0].flatNinths && !memcmp(&a, &b, sizeof a), "a song written now has today's ninth");
         const size_t gr = (size_t)findSection(f, kTagGround), rec = gr + 12 + 1;   // (the section's head, the Ground's number, then its first record)
         const int len = f[rec] | f[rec + 1] << 8, size = f[gr + 8] | f[gr + 9] << 8;
-        f.erase(f.begin() + (long)rec + 2 + len - 1);
-        f[rec] = (uint8_t)(len - 1);
-        f[gr + 8] = (uint8_t)(size - 1); f[gr + 9] = (uint8_t)((size - 1) >> 8);
+        f.erase(f.begin() + (long)rec + 2 + len - 2, f.begin() + (long)rec + 2 + len);   // (flatNinths, and what came after it: fitted)
+        f[rec] = (uint8_t)(len - 2);
+        f[gr + 8] = (uint8_t)(size - 2); f[gr + 9] = (uint8_t)((size - 2) >> 8);
         restamp(f);
         ok(load(f, b) && b.grounds[0].flatNinths == (chord == min9), "an older one keeps its own, where it has one");
         ok(load(save(b), a) && a.grounds[0].flatNinths == (chord == min9), "through another save");
@@ -212,6 +212,12 @@ static void testUnknowns() {
     ok(load(k, b) && b.master == 100 && b.bpm == a.bpm, "a shorter META (an older writer) gives the missing field its default");
 }
 
+// The Worlds of a song older than W79 keep the MISCHIEF they had.
+static void keepMischief(Project& want) {
+    for (Ground& g : want.grounds)
+        for (WorldSetup& w : g.worlds) w.shyMischief = w.type != core::kNoUnit;
+}
+
 // STRING and METAL lanes of a file from before those engines held their loudness across the keys take it in their trim (testOldKeys): `want` with it.
 static void takeKeyTrims(Project& want, const Project& got) {   // (and an older file's chords stack as they did: app/ChordSound.h)
     for (Sound& so : want.sounds) so.stacks = 1;
@@ -257,6 +263,9 @@ static void testOldColour() {
     ok(bits >= 0 && app::setLock(a.grounds[0], app::stepPos(2, 0), (uint8_t)bits, 1000) && app::setLock(a.grounds[0], app::stepPos(2, 1), (uint8_t)bits, 600), "BITS locks on lane 3");
     std::vector<uint8_t> f = save(a);
     ok(load(f, b) && !memcmp(&a, &b, sizeof a), "a file written now is not converted");
+    a.grounds[0].worlds[0].shyMischief = 1;
+    ok(load(save(a), b) && b.grounds[0].worlds[0].shyMischief == 1, "an older song's World keeps the MISCHIEF it had through another save");
+    a.grounds[0].worlds[0].shyMischief = 0;
     soundsMade(f, 0);
     ok(load(f, b), "the older file loads");
     a.sounds[2].trim = (int16_t)(-100 + col::driveTrim(250));
@@ -869,6 +878,12 @@ static void testFactoryPhrases() {
     ok(onCard > 0 && onCard < n && same, "the card files load, each phrase byte for byte the table's");
 }
 
+// A song from before BARS followed what is in its Ground keeps the BARS it has: each Ground the file holds is the player's own.
+static void olderBars(Project& pj) {
+    static const Ground fresh = [] { Ground g; makeGround(g); return g; }();
+    for (Ground& g : pj.grounds) if (memcmp(&g, &fresh, sizeof g)) g.fitted = 0;
+}
+
 // An NMPJ written before the harmony fields existed (makeTypical, saved on main at cf978aa, before H02): it loads into today's typical project
 // byte for byte, every Ground a drone on I and every lane playing FREE. Real old bytes, so every later append is held to the same proof.
 static void testOldFile() {
@@ -880,7 +895,9 @@ static void testOldFile() {
     }
     ok(!f.empty() && load(f, b), "the pre-H02 file loads");
     makeTypical(a);
+    olderBars(a);
     takeKeyTrims(a, b);
+    keepMischief(a);
     ok(!memcmp(&a, &b, sizeof(a)), "... as today's typical project, byte for byte (its COMP was off, so it has today's ATTACK, RELEASE and MAKEUP)");
     a.fx.comp[0] = 1; a.fx.comp[3] = 85; a.fx.comp[4] = 75; a.fx.comp[5] = 32;
     ok(load(save(a), c) && !memcmp(&a, &c, sizeof(a)), "a song saved with COMP on keeps its own");
@@ -1190,7 +1207,9 @@ static void testFieldOrder() {
         fclose(in);
     }
     makeEveryField(a);
+    olderBars(a);
     for (Sound& so : a.sounds) so.stacks = 1;   // (the song is older than the rule of app/ChordSound.h, so its chords stay as they were)
+    keepMischief(a);
     ok(!f.empty() && load(f, b), "every_field.nmpj loads");
     size_t at = 0;
     while (at < sizeof a && ((const uint8_t*)&a)[at] == ((const uint8_t*)&b)[at]) ++at;

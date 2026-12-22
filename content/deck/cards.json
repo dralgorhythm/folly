@@ -33,7 +33,7 @@
     {"id": 2, "key": "S02", "suit": "starter", "name": "Fault Line", "pack": "arcade",
      "line": "The floor remembers every kick.",
      "plain": "Aftershock on A rolls after each kick. 128 BPM, straight.",
-     "brief": {"bpm": 128, "swing": "none", "world_a": "Aftershock", "world_b": null, "energy": "high", "poles": "Glitch + Haunt", "kit": 2, "key": "G", "scale": "MINOR", "progression": {"chords": ["i", "VI", "III", "VII"], "rate": 1}, "bars": 2, "a": {"preset": "Dropped ball", "mischief": 90, "hear": 1},
+     "brief": {"bpm": 128, "swing": "none", "world_a": "Aftershock", "world_b": null, "energy": "high", "poles": "Glitch + Haunt", "kit": 2, "key": "G", "scale": "MINOR", "progression": {"chords": ["i", "VI", "III", "VII"], "rate": 1}, "bars": 2, "a": {"preset": "Dropped ball", "mischief": 45, "hear": 1},
                "hand": ["D03", "D13", "M13", "D09", "M18"],
                "lanes": [
                  {"phrase": "FOUR FLOOR", "when": "....-...-...-...", "level": 2},
@@ -75,7 +75,7 @@
     {"id": 5, "key": "S05", "suit": "starter", "name": "Warp and Weft", "pack": "attic",
      "line": "Over, under, over, under.",
      "plain": "Loom on A weaves hats and perc over a steady kick. 110 BPM.",
-     "brief": {"bpm": 110, "swing": "none", "world_a": "Loom", "world_b": null, "energy": "mid", "poles": "Dust + Haunt", "kit": 5, "key": "F", "scale": "MAJOR", "progression": {"chords": ["I", "iv*", "V"], "rate": 1, "wander": 15}, "bars": 3, "a": {"preset": "Herringbone", "mischief": 32},
+     "brief": {"bpm": 110, "swing": "none", "world_a": "Loom", "world_b": null, "energy": "mid", "poles": "Dust + Haunt", "kit": 5, "key": "F", "scale": "MAJOR", "progression": {"chords": ["I", "iv*", "V"], "rate": 1, "wander": 15}, "bars": 3, "a": {"preset": "Herringbone", "mischief": 15},
                "hand": ["M05", "M09", "M10", "M17", "M08"],
                "lanes": [
                  {"hits": "X...x...o.o.", "when": "....!...-.+.", "level": 11, "len": 12, "gate": 20},
@@ -152,7 +152,7 @@
     {"id": 11, "key": "S11", "suit": "starter", "name": "Two Weathers", "pack": "weather",
      "line": "A storm on the left, still air on the right.",
      "plain": "Aftershock on A, Fireflies on B, split across the kit. 124 BPM.",
-     "brief": {"bpm": 124, "swing": "none", "world_a": "Aftershock", "world_b": "Fireflies", "energy": "high", "poles": "Glitch + Haunt", "kit": 11, "key": "A#", "scale": "MINOR", "progression": {"chords": ["i", "III", "iv", "VI"], "rate": 1, "stack": 1, "spread": 2, "wander": 20}, "bars": 2, "a": {"preset": "Seismic", "mischief": 90, "hear": 2}, "b": {"preset": "Locked"},
+     "brief": {"bpm": 124, "swing": "none", "world_a": "Aftershock", "world_b": "Fireflies", "energy": "high", "poles": "Glitch + Haunt", "kit": 11, "key": "A#", "scale": "MINOR", "progression": {"chords": ["i", "III", "iv", "VI"], "rate": 1, "stack": 1, "spread": 2, "wander": 20}, "bars": 2, "a": {"preset": "Seismic", "mischief": 45, "hear": 2}, "b": {"preset": "Locked"},
                "hand": ["D04", "M14", "M16", "D09", "M04"],
                "lanes": [
                  {"hits": "X..x..x.x.X..x..X..x..x.x.X..xyz", "when": "...+..-.!.-..+.....+..-.!.-..+--", "level": -15},
@@ -166,7 +166,7 @@
     {"id": 12, "key": "S12", "suit": "starter", "name": "Hall of Echoes", "pack": "weather",
      "line": "Every clap comes back a little smaller.",
      "plain": "Aftershock on A echoes the clap and rim. 96 BPM, swung.",
-     "brief": {"bpm": 96, "swing": "medium", "world_a": "Aftershock", "world_b": null, "energy": "mid", "poles": "Dust + Haunt", "kit": 12, "key": "C#", "scale": "MINOR", "progression": {"chords": ["i", "VII", "VI", "V*"], "rate": 1, "wander": 15}, "bars": 2, "a": {"preset": "Echo corridor", "mischief": 90, "hear": 2},
+     "brief": {"bpm": 96, "swing": "medium", "world_a": "Aftershock", "world_b": null, "energy": "mid", "poles": "Dust + Haunt", "kit": 12, "key": "C#", "scale": "MINOR", "progression": {"chords": ["i", "VII", "VI", "V*"], "rate": 1, "wander": 15}, "bars": 2, "a": {"preset": "Echo corridor", "mischief": 45, "hear": 2},
                "hand": ["M05", "M10", "D10", "M17", "M03"],
                "lanes": [
                  {"hits": "X..x......x.x.", "when": "...-......-.-.", "len": 14},
@@ -426,7 +426,7 @@
     {"id": 58, "key": "S15", "suit": "starter", "name": "Kitchen Table", "pack": "attic",
      "line": "Everyone hits whatever is nearest.",
      "plain": "Loom on A weaves hand drums round a thumb piano. 102 BPM, swung.",
-     "brief": {"bpm": 102, "swing": "medium", "world_a": "Loom", "a": {"preset": "Homespun", "mischief": 20}, "world_b": null, "energy": "mid", "poles": "Dust + Haunt", "kit": 12, "card_kit": "SIX HANDS", "key": "G", "scale": "DORIAN", "progression": {"chords": ["i", "IV"], "rate": 2}, "bars": 2,
+     "brief": {"bpm": 102, "swing": "medium", "world_a": "Loom", "a": {"preset": "Homespun", "mischief": 9}, "world_b": null, "energy": "mid", "poles": "Dust + Haunt", "kit": 12, "card_kit": "SIX HANDS", "key": "G", "scale": "DORIAN", "progression": {"chords": ["i", "IV"], "rate": 2}, "bars": 2,
                "hand": ["M22", "M29", "M09", "M20", "D13"],
                "lanes": [
                  {"phrase": "LAZY KICK", "level": -6, "bare": -13},
@@ -458,7 +458,7 @@
     {"id": 60, "key": "S17", "suit": "starter", "name": "Flash Flood", "pack": "weather",
      "line": "It was only drizzling an hour ago.",
      "plain": "Aftershock on A and Sandpile on B over a fast break. 168 BPM.",
-     "brief": {"bpm": 168, "swing": "none", "world_a": "Aftershock", "a": {"preset": "Shuffle", "mischief": 40, "hear": 2}, "world_b": "Sandpile", "b": {"preset": "Landslide"}, "energy": "high", "poles": "Glitch + Haunt", "kit": 8, "card_kit": "TAPE CHASE", "key": "E", "scale": "MINOR", "progression": {"chords": ["VI", "III"], "rate": 4}, "bars": 2,
+     "brief": {"bpm": 168, "swing": "none", "world_a": "Aftershock", "a": {"preset": "Shuffle", "mischief": 20, "hear": 2}, "world_b": "Sandpile", "b": {"preset": "Landslide"}, "energy": "high", "poles": "Glitch + Haunt", "kit": 8, "card_kit": "TAPE CHASE", "key": "E", "scale": "MINOR", "progression": {"chords": ["VI", "III"], "rate": 4}, "bars": 2,
                "hand": ["M29", "D04", "D06", "M18", "M14"],
                "lanes": [
                  {"hits": "X.....x...x...x.X.....x...x.....", "when": "......!...-...!.......-...-.....", "level": 11},
@@ -538,7 +538,7 @@
     {"id": 65, "key": "S22", "suit": "starter", "name": "Fire Exit", "pack": "rink",
      "line": "Prop it open. Let the noise out.",
      "plain": "Cowbell, growling bass, Loom on A for tambourine. 128 BPM.",
-     "brief": {"bpm": 128, "swing": "none", "world_a": "Loom", "a": {"preset": "Tabby", "mischief": 50}, "world_b": null, "energy": "mid", "poles": "Dust + Glitch", "kit": 10, "card_kit": "FIRE DOOR", "key": "E", "scale": "DORIAN", "progression": {"chords": ["i", "i", "III", "IV"], "rate": 2}, "bars": 4,
+     "brief": {"bpm": 128, "swing": "none", "world_a": "Loom", "a": {"preset": "Tabby", "mischief": 24}, "world_b": null, "energy": "mid", "poles": "Dust + Glitch", "kit": 10, "card_kit": "FIRE DOOR", "key": "E", "scale": "DORIAN", "progression": {"chords": ["i", "i", "III", "IV"], "rate": 2}, "bars": 4,
                "hand": ["M16", "M18", "D06", "M29", "D13"],
                "lanes": [
                  {"phrase": "FOUR FLOOR", "when": "-", "level": -55, "bare": -28},

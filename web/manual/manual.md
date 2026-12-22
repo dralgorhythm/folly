@@ -129,7 +129,7 @@ To build the next part from this one, hold {{key:SHIFT}} and press {{key:FACE ON
 
 {{shot:step1|One lane, eight steps at a time.}}
 
-{{key:STEP}} shows the lane's steps. Tap a lane key to turn a step on or off. 9 and 10 go back and on a page. A lane can be up to {{n:steps}} steps long, and every lane can have its own length: {{knob:HOME/LENGTH}} is on {{key:HOME}}.
+{{key:STEP}} shows the lane's steps. Tap a lane key to turn a step on or off. 9 and 10 go back and on a page. A lane can be up to {{n:steps}} steps long, and every lane can have its own length: {{knob:HOME/LENGTH}} is on {{key:HOME}}. The Ground is as long as its longest lane, so a tune of four bars is heard whole.
 
 The knobs turn the step in the white frame. On an empty step, the first turn puts a note there. To move the frame and change nothing, hold {{key:SHIFT}} and press {{key:FACE BACK}} or {{key:FACE ON}}.
 

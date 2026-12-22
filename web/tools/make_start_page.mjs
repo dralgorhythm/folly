@@ -1,0 +1,132 @@
+// Makes the site's start page, web/www/index.html, from web/guide: page.html (the page), words.mjs (what it says), draw.mjs (its drawings). The page is not in
+// git: web/serve.py and tools/make_site_zip.sh make it. Node 22+, no packages.
+//
+//   node web/tools/make_start_page.mjs              write the page
+//   node web/tools/make_start_page.mjs --check      write nothing; fail on a World, engine, effect, card, key or knob the firmware no longer has (tools/check_all.sh)
+//   node web/tools/make_start_page.mjs --release    write it, and fail on what may wait until a release: words, a drawing or a film still missing
+//
+// What there is comes from the firmware: web/manual/facts.json, content/deck/cards.json and web/film. Something new is on the page by itself, with its line from
+// web/manual/words.txt. The films and sounds are the ones in web/www/film (web/tools/film.py makes them); without them the page shows the screens as pictures.
+import fs from "node:fs";
+import path from "node:path";
+import D from "../guide/draw.mjs";
+import * as words from "../guide/words.mjs";
+
+const ROOT = path.join(import.meta.dirname, "..", ".."), WWW = path.join(ROOT, "web/www");
+const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
+const there = (f) => fs.existsSync(path.join(WWW, f));
+const [checking, release] = ["--check", "--release"].map((a) => process.argv.includes(a));
+const facts = JSON.parse(read("web/manual/facts.json")), cards = JSON.parse(read("content/deck/cards.json")).cards;
+const wrong = [], later = [];
+const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+// the line web/manual/words.txt has for a name, until the page has its own
+const manual = {};
+{
+  let section = "";
+  for (const line of read("web/manual/words.txt").split("\n")) {
+    if (line.startsWith("[")) section = line.replace(/[[\]]/g, "").trim();
+    else if (line.includes(": ") && !line.startsWith("#")) manual[`${section}/${line.slice(0, line.indexOf(": "))}`] = line.slice(line.indexOf(": ") + 2).replace(/\{\{\w+:([^{}]*\/)?([^{}]*)\}\}|`/g, "$2");
+  }
+}
+// a list of the firmware's beside the words for it: what is gone is wrong, what is new can wait
+function known(what, names, mine) {
+  for (const n of Object.keys(mine)) if (!names.includes(n)) wrong.push(`web/guide/words.mjs has words for the ${what} ${n}, and the firmware has none`);
+  for (const n of names) if (!mine[n]) later.push(`the ${what} ${n} has no words of its own in web/guide/words.mjs`);
+}
+const drawn = (id, what, empty) => {
+  if (D[id]) return D[id]();
+  later.push(`${what} has no drawing ${id} in web/guide/draw.mjs`);
+  return empty ? D[empty]() : "";
+};
+
+// ---- keys, as the panel prints them (web/www/panel.js)
+const js = read("web/www/panel.js"), glyphs = Object.fromEntries([...js.matchAll(/^ {2}(\w+): '(<.*>)',$/gm)].map((m) => [m[1], m[2]]));
+glyphs.grid = `<g fill="currentColor" stroke="none">${[26, 50, 74].flatMap((y) => [26, 50, 74].map((x) => `<circle cx="${x}" cy="${y}" r="5"/>`)).join("")}</g>`;
+const face = (name) => {
+  const k = facts.keys.find((q) => q.name === name);
+  if (!k || (k.panel.length > 1 && !glyphs[k.panel])) { wrong.push(`no key is called ${name}`); return ""; }
+  return k.panel.length > 1 ? `<g class="gl">${glyphs[k.panel]}</g>` : `<text x="50" y="70" text-anchor="middle" font-size="58">${k.panel}</text>`;
+};
+const chip = (name) => /^LANE \d+$/.test(name) ? `<span class="chip"><b>${name.slice(5)}</b></span>`
+  : `<span class="chip" role="img" aria-label="${esc(facts.keys.find((k) => k.name === name)?.words ?? name)}"><svg viewBox="0 0 100 100">${face(name)}</svg></span>`;
+const caps = D.caps();
+const keys = (mine, isLeft) => {
+  const names = facts.keys.filter((k) => k.left === isLeft).map((k) => k.name);
+  known("key", names, mine);
+  return Object.entries(mine).map(([n, [name, says, colour]], i) => `<div class="cap" style="--c:${colour}"><svg viewBox="0 0 56 56" aria-hidden="true"><rect class="w" x="5" y="5" width="47" height="47" rx="9"/>${caps[i % caps.length]}<g transform="translate(9 9) scale(.38)">${face(n)}</g></svg><b>${name}</b><span>${says}</span></div>`).join("");
+};
+
+// ---- films
+const arrow = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.4.6 9 5.2 1.7 9.6z"/></svg>';
+const film = (name, label, says, still) => {
+  if (there(`film/${name}.mp4`)) return `<button class="pic" aria-pressed="false" aria-label="${esc(label)}"><video preload="none" playsinline poster="film/${name}.jpg" data-src="film/${name}.mp4"></video><span class="btn">${arrow}${says}</span></button>`;
+  later.push(`no web/www/film/${name}.mp4: python3 web/tools/film.py ${name}`);
+  return still && there(still) ? `<div class="pic"><img src="${still}" alt="" width="960" height="540" loading="lazy"></div>` : "";
+};
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+// ---- the Worlds, with the Starter that plays each
+const starters = cards.filter((c) => c.suit === "starter");
+const plays = facts.worlds.filter((w) => w.channels.length);
+known("World", plays.map((w) => w.name), words.worlds);
+const starterOf = (name) => read(`web/film/world-${slug(name)}.film`).match(/^starter (.+)$/m)?.[1];
+const world = (w) => {
+  const id = slug(w.name), [paper, ink, idea, text, good] = words.worlds[w.name] ?? ["#dfeae3", "#1d2a3a", "", manual[`worlds/${w.name}`] ?? "", ""];
+  const sketch = drawn(id, `the World ${w.name}`), told = fs.existsSync(path.join(ROOT, `web/film/world-${id}.film`));
+  if (sketch) for (const k of sketch.matchAll(/<tspan class="k">([^<]+)</g)) if (!w.knobs.includes(k[1])) wrong.push(`the drawing of ${w.name} names a knob ${k[1]}; its knobs are ${w.knobs.join(", ")}`);
+  if (sketch) for (const k of w.knobs) if (k && !sketch.includes(`>${k}<`)) wrong.push(`the drawing of ${w.name} does not name its knob ${k}`);
+  const song = told && starters.find((s) => s.name.toUpperCase() === starterOf(w.name))?.name;
+  return `<article class="leaf" id="${id}" style="--g:${paper};--t:${ink}"><div class="in"><div class="draw"><h3>${w.name}</h3>${idea ? `<p class="idea">${idea}</p>` : ""}${sketch}</div><div class="tell"><p>${esc(text)}</p>${film(`world-${id}`, `Play ${w.name}`, "Hear it", `manual/screens/world_${id}.png`)}${good ? `<p class="note">Good for ${good}.${song ? ` It plays in the song ${song}.` : ""}</p>` : ""}</div></div></article>`;
+};
+
+// ---- engines, echoes, rooms
+const engines = [...facts.engines, "SAMPLER"], models = (e) => facts.models[e].map((m) => m[0]);
+known("engine", engines, words.engines); known("echo", models("DELAY"), words.echoes); known("room", models("REVERB"), words.rooms);
+const next = (says) => `<div class="tile next">${D["e-next"]()}<b>next</b><span>${says}</span></div>`;
+const engine = (n) => {
+  const inside = `${drawn(`e-${slug(n)}`, `the engine ${n}`, "e-next")}<b>${n}</b><span>${esc(words.engines[n] ?? manual[`engines/${n}`] ?? "")}</span>`, sound = `film/sound-${slug(n)}.mp3`;
+  if (there(sound)) return `<button class="tile" data-a="${sound}" aria-label="Hear ${n}">${inside}</button>`;
+  later.push(`no web/www/${sound}: python3 web/tools/film.py sound-${slug(n)}`);
+  return `<div class="tile">${inside}</div>`;
+};
+const effects = (p, list, mine, section) => list.map((n) => `<div class="tile">${drawn(`${p}-${slug(n)}`, `the effect ${n}`, "e-next")}<b>${n}</b><span>${esc(mine[n] ?? manual[`${section}/${n}`] ?? "")}</span></div>`).join("");
+
+// ---- cards, Starters, lessons
+for (const n of Object.keys(words.cards)) if (!cards.some((c) => c.name === n)) wrong.push(`no card is called ${n}`);
+const hand = () => Object.entries(words.cards).map(([n, [id, says]]) => `<div class="card">${D[`c-${id}`]()}<b>${n}</b><span>${says}</span></div>`).join("");
+const packs = Map.groupBy(starters, (s) => s.pack);
+const pack = ([id, songs]) => `<div class="pack"><h4>${id[0].toUpperCase() + id.slice(1)}</h4>${songs.map((s) => `<p><span>${esc(s.name)}</span><i>${s.brief.bpm}</i></p>`).join("")}</div>`;
+const films = fs.readdirSync(path.join(ROOT, "web/film")).filter((f) => f.endsWith(".film")).map((f) => f.slice(0, -5)).filter((f) => !/^(world|sound)-/.test(f));
+known("lesson", films, words.lessons);
+const steps = (t) => esc(t).replace(/\{(.+?)\}/g, (_, k) => chip(k));
+const lesson = (n) => {
+  const script = read(`web/film/${n}.film`), [title, says] = words.lessons[n] ?? [script.match(/^title (.+)$/m)[1], ""];
+  const shot = there(`film/${n}.json`) && there(`film/${n}.mp4`) ? JSON.parse(fs.readFileSync(path.join(WWW, `film/${n}.json`), "utf8")) : null;
+  const list = shot ? shot.steps : [...script.matchAll(/^say (.+)$/gm)].map((m) => [0, m[1]]), pic = film(n, `Watch: ${title}`, shot ? clock(shot.seconds) : "");
+  return `<article class="les${shot ? "" : " open"}">${pic}<div><h3>${title}</h3><p>${says}</p></div><ol>${list.map(([t, s]) => `<li data-t="${t}">${steps(s)}</li>`).join("")}</ol></article>`;
+};
+
+const count = { worlds: plays.length, engines: engines.length, effects: models("DELAY").length + models("REVERB").length, starters: starters.length, cards: cards.length - starters.length };
+const make = {
+  d: (a) => D[a](), chip,
+  n: (a) => count[a] ?? facts.numbers[a] ?? wrong.push(`page.html asks for a number ${a}`),
+  names: () => plays.map((w) => `<a href="#${slug(w.name)}">${w.name}</a>`).join(""),
+  worlds: () => plays.map(world).join("\n"),
+  engines: () => engines.map(engine).join("") + next("a new way to make a sound"),
+  echoes: () => effects("f", models("DELAY"), words.echoes, "DELAY"),
+  rooms: () => effects("r", models("REVERB"), words.rooms, "REVERB") + next("somewhere else"),
+  cards: hand,
+  packs: () => [...packs].map(pack).join(""),
+  left: () => keys(words.left, true), right: () => keys(words.right, false),
+  lessons: () => [...new Set([...Object.keys(words.lessons), ...films])].filter((n) => films.includes(n)).map(lesson).join("\n"),
+};
+const page = read("web/guide/page.html").replace(/\{\{(\w+)(?::([^}]+))?\}\}/g, (all, k, a) => (make[k] ? make[k](a) : (wrong.push(`page.html: nothing makes ${all}`), "")));
+
+if (!checking && !wrong.length) fs.writeFileSync(path.join(WWW, "index.html"), page);
+for (const w of new Set(wrong)) console.log(`FAILED: start page: ${w}`);
+const missing = [...new Set(later)].filter((w) => !checking || !w.startsWith("no web/www/"));   // (a checkout has no films, and needs none)
+for (const w of missing) console.log(`${release ? "FAILED" : "before a release"}: start page: ${w}`);
+if (!wrong.length) console.log(`start page: ${Object.entries(count).map(([k, n]) => `${n} ${k}`).join(", ")}, ${films.length} lessons${missing.length ? "" : ", ok"}`);
+process.exit(wrong.length || (release && missing.length) ? 1 : 0);

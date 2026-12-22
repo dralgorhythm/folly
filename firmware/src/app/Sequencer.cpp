@@ -238,6 +238,50 @@ DBOY_COLD void Sequencer::keyUp(const LiveHit& h, uint64_t at) {
     keyLength(k, end);
 }
 
+// REC is on: where a key played at `at` fell, for the main loop to write
+DBOY_COLD __attribute__((noinline)) void Sequencer::keepHit(int li, int vel, int notch, uint64_t at, uint8_t key) {
+    if (!running_ || tp_.gstep < 0) return;
+    // in ticks from the last step played, on that step's own length (swing and tempo as they are now)
+    const uint32_t g = (uint32_t)tp_.gstep;
+    const double s0 = ticks_.sampleOfStep(g), s1 = ticks_.sampleOfStep(g + 1);
+    const double into = s1 > s0 ? ((double)at - s0) / (s1 - s0) : 0.0;
+    const int64_t t = (int64_t)g * cap::kTicksPerStep + (int64_t)(into * cap::kTicksPerStep + (into >= 0 ? 0.5 : -0.5)) - head(li).lean;   // (less the lane's LEAN, which it will be played with)
+    const int64_t slot = (t + cap::kTicksPerStep / 2) / cap::kTicksPerStep;   // the nearest step
+    const int64_t ps = (int64_t)tp_.pstep - 1 + (slot - (int64_t)g);           // (pstep is one past the step played)
+    if (ps < 0) return;
+    if (key < cap::kLanes * 2) { keyHeld_[key].place = (uint16_t)ps; keyHeld_[key].rec = true; }
+    tp_.recorded.push(RecHit{(uint8_t)li, (uint8_t)vel, (int8_t)(t - slot * cap::kTicksPerStep), (uint16_t)ps, (int8_t)notch, 0, tp_.pat, key});
+}
+
+DBOY_COLD void Sequencer::midiKeyDown(int li, int vel, int pitch) {
+    KeyHeld& k = keyHeld_[cap::kLanes + li];
+    if (k.on) keyLength(k, clock_);   // (a step holds one note: the new key ends the one before)
+    k.on = false;
+    if (pitch == kLiveBase) { keepHit(li, vel, kLiveBase, clock_, LiveHit::kNoKey); return; }
+    const Follow f = Harmony::followOf(head(li), pj_.sounds[li].role);
+    int notch = pitch - rootOf(li);
+    if (f != Follow::Free) {   // the scale degree or chord tone that sounds nearest to it now
+        const int want = pitch + (laneSampler(li) ? smpTonic(li) : 0);
+        int best = 128;   // count-ok: further than any MIDI note
+        for (int n = lim::kNote.lo; n <= lim::kNote.hi; ++n) {
+            const int off = abs(harm_.note(laneRoot(li), f, head(li).base + n, harm_.sounding()) - want);
+            if (off < best) { best = off; notch = n; }
+        }
+    }
+    while (notch > lim::kNote.hi) notch -= 12;   // (past a step's reach: the same note an octave nearer)
+    while (notch < lim::kNote.lo) notch += 12;
+    k = {clock_, 0, (uint8_t)li, tp_.pat, (int8_t)notch, true, false};
+    midiPitch_[li] = (int8_t)pitch;
+    keepHit(li, vel, notch, clock_, (uint8_t)(cap::kLanes + li));
+}
+
+DBOY_COLD void Sequencer::midiKeyUp(int li, int pitch) {
+    KeyHeld& k = keyHeld_[cap::kLanes + li];
+    if (!k.on || midiPitch_[li] != pitch) return;
+    k.on = false;
+    keyLength(k, clock_);
+}
+
 DBOY_COLD __attribute__((noinline)) void Sequencer::playLive(int frames) {   // (out of line: the empty-ring look in process() is all a block without taps pays)
     LiveHit h;
     while (tp_.live.pop(h)) {
@@ -280,17 +324,7 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::playLive(int frames) {   // 
         tp_.hitAtMs[li] = lastMs_;
         probe(ProbeKind::Hit, e.note.tick, li, (uint8_t)core::Origin::Live, h.vel);
         push(e);
-        if (h.rec && running_ && tp_.gstep >= 0) {
-            // where it fell: in ticks from the last step played, on that step's own length (swing and tempo as they are now)
-            const uint32_t g = (uint32_t)tp_.gstep;
-            const double s0 = ticks_.sampleOfStep(g), s1 = ticks_.sampleOfStep(g + 1);
-            const double into = s1 > s0 ? ((double)e.at - s0) / (s1 - s0) : 0.0;
-            const int64_t t = (int64_t)g * cap::kTicksPerStep + (int64_t)(into * cap::kTicksPerStep + (into >= 0 ? 0.5 : -0.5)) - head(li).lean;   // (less the lane's LEAN, which it will be played with)
-            const int64_t slot = (t + cap::kTicksPerStep / 2) / cap::kTicksPerStep;   // the nearest step
-            const int64_t ps = (int64_t)tp_.pstep - 1 + (slot - (int64_t)g);           // (pstep is one past the step played)
-            if (ps >= 0 && holds) { keyHeld_[h.key].place = (uint16_t)ps; keyHeld_[h.key].rec = true; }
-            if (ps >= 0) tp_.recorded.push(RecHit{(uint8_t)li, h.vel, (int8_t)(t - slot * cap::kTicksPerStep), (uint16_t)ps, h.notch, 0, tp_.pat, h.key});
-        }
+        if (h.rec) keepHit(li, h.vel, h.notch, e.at, h.key);
     }
 }
 
@@ -348,6 +382,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         tp_.rowNext = RowNext::None;
         runSeed_ = seed_;   // (a reseed during a run waits for the next PLAY)
         rowStart(tp_.startRow);   // (before the tempo is read: the row's first Ground is the one that plays)
+        if (tp_.startAt >= 0) rowGoTo();
         readTempo(false);
         ramp_.reset();
         energy_ = ground().rest;   // (a run starts at rest: the first step reports no change)
@@ -361,7 +396,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         harm_.start(core::tickOf((uint32_t)(tp_.gstep + 1), 0), runSeed_);
         early_ = 0;
         heardEarly_ = heardNow_ = 0;
-        groundPass_ = 0;
+        groundPass_ = rowOn_ ? row_.pass : 0;
         if (ring_) ring_->restart();
         held_ = 0;
         memset(replayFrom_, 0, sizeof(replayFrom_));
@@ -1069,6 +1104,20 @@ DBOY_COLD void Sequencer::rowStart(int slot) {
     }
     tp_.nextPat = -1;   // (a Ground queued while stopped was for the loop, not for the song)
 }
+// A clock outside starts the run somewhere inside the song: the slot, the time round and the step of its Ground (rowEnter: as if it had played up to there).
+DBOY_COLD void Sequencer::rowGoTo() {
+    uint32_t place = 0;
+    const bool there = rowOn_ && rowLocate(pj_, (uint32_t)tp_.startAt, row_, place);
+    tp_.startAt = -1;
+    if (!there) return;
+    tp_.pstep = (uint16_t)place;
+    tp_.playRow = row_.slot;
+    tp_.repLeft = (uint8_t)(pj_.row[row_.slot].times - row_.pass);
+    if (tp_.pat != pj_.row[row_.slot].ground) {
+        tp_.pat = pj_.row[row_.slot].ground;
+        tp_.patChanges = tp_.patChanges + 1;
+    }
+}
 // The song is another one now, or none: it starts here, on the bar line the next step is on, wherever the Ground that played was in its bars.
 DBOY_COLD void Sequencer::rowTurns() {
     const bool song = tp_.rowNext == RowNext::Song && pj_.rowLen;
@@ -1116,7 +1165,7 @@ DBOY_COLD void Sequencer::rowStep(core::Tick t, uint32_t place) {
     const TempOverlay::ManyLooks looks(performers_);
     if (rowEnters_ || row_.slot != knobSlot_ || (moves && movesLate_)) {
         const bool fresh = rowEnters_;
-        if (fresh) rowEnter(t);
+        if (fresh) rowEnter(t, rowPlace(pj_, row_, place));
         if (moves) performers_.knobs().enter(row_.slot, fresh || movesLate_, performers_);
         movesLate_ = !moves;
         knobSlot_ = row_.slot;
@@ -1187,15 +1236,15 @@ DBOY_COLD void Sequencer::songLand(core::Tick t) {
     probe(ProbeKind::Landing, t, (int)core::kLandKinds, 0, s.posted);
     s.landed = s.posted;
 }
-// Entered at the cursor's slot, the song is as if it had played up to there: the last mute of each lane, the cards still down (the one a card
+// Entered `place` steps into the cursor's slot, the song is as if it had played up to there: the last mute of each lane, the cards still down (the one a card
 // covers too) and a FILL still held. A card with a LIFE is not brought back: when it would have lifted is anyone's guess after a jump.
-DBOY_COLD void Sequencer::rowEnter(core::Tick t) {
+DBOY_COLD void Sequencer::rowEnter(core::Tick t, uint32_t place) {
     rowEnters_ = false;
     rowLeave(t);
     int mute[kLanes], top[kTableSlots], under[kTableSlots], fill = -1;
     for (int& i : mute) i = -1;
     for (int s = 0; s < kTableSlots; ++s) top[s] = under[s] = -1;
-    const int n = rowFirst(pj_, row_.slot);
+    const int n = rowFirst(pj_, row_.slot, place);
     for (int i = 0; i < n; ++i) {
         const core::Landing& l = pj_.rowEvents[i].what;
         if (pj_.rowEvents[i].step >= rowSlotSteps(pj_, pj_.rowEvents[i].slot)) continue;   // (past its slot's end: it never plays)

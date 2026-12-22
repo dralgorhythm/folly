@@ -26,7 +26,7 @@ static std::vector<Event> parse(Parser& p, std::initializer_list<int> bytes) {
     std::vector<Event> out;
     for (int b : bytes) {
         Event e;
-        if (p.feed(static_cast<uint8_t>(b), e) && e.type < Type::Clock) out.push_back(e);   // (real time has its own test)
+        if (p.feed(static_cast<uint8_t>(b), e) && (e.type < Type::Clock || e.type == Type::SongPosition)) out.push_back(e);   // (real time has its own test)
     }
     return out;
 }
@@ -94,8 +94,10 @@ static void testSysexAndCommon() {
     CHECK(ev.empty());
     ev = parse(p, {0x90, 60, 100, 0xF0, 1, 2, 0xF7, 62, 90});   // sysex cancels running status
     CHECK(ev.size() == 1 && ev[0].data1 == 60);
-    ev = parse(p, {0x90, 60, 100, 0xF2, 5, 6, 62, 90});          // song position (system common) cancels it too
-    CHECK(ev.size() == 1);
+    ev = parse(p, {0x90, 60, 100, 0xF2, 5, 6, 62, 90});          // song position is read, and cancels it too
+    CHECK(ev.size() == 2 && ev[1].type == Type::SongPosition && ev[1].data1 == 5 && ev[1].data2 == 6);
+    ev = parse(p, {0xF2, 5, 0xF8, 6, 7, 8, 0xF3, 1, 0xF1, 2});   // a clock inside it; no running status of its own; the other commons say nothing
+    CHECK(ev.size() == 1 && ev[0].type == Type::SongPosition && ev[0].data1 == 5 && ev[0].data2 == 6);
     ev = parse(p, {0x90, 60, 100, 0xF0, 0x90, 64, 100, 0xF7});   // a status byte inside sysex ends it (and is a new status)
     CHECK(ev.size() == 2 && ev[1].data1 == 64);
 }

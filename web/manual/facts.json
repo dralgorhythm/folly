@@ -190,7 +190,7 @@
   "DELAY/MODEL": ["DIGITAL", "PINGPONG", "TAPE", "LORES", "REVERSE", "PITCH"],
   "REVERB/MODEL": ["HALL", "PLATE", "ROOM", "SPRING", "CLOUD"],
   "COMP/ACTIVE": ["OFF", "ON"],
-  "COMP/RATIO": ["1.5:1", "2:1", "3:1", "4:1", "6:1", "8:1", "12:1", "20:1", "INF"],
+  "COMP/RATIO": ["1.5:1", "2:1", "3:1", "4:1", "6:1", "8:1", "10:1", "20:1", "INF"],
   "COMP/SOURCE": ["LANE 1", "LANE 2", "LANE 3", "LANE 4", "LANE 5", "LANE 6", "LANE 7", "LANE 8", "LANE 9", "LANE 10"],
   "AMP SIM/MODEL": ["OFF", "CLEAN", "CRUNCH", "LEAD", "BASS"],
   "AMP SIM/CAB": ["OFF", "1X12", "2X12", "4X12"],
