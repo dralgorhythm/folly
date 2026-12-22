@@ -332,7 +332,7 @@
   "steps": 64,
   "grounds": 16,
   "ground bars": 16,
-  "voices": 16,
+  "voices": 24,
   "sampler voices": 16,
   "locks per step": 8,
   "chord slots": 8,
