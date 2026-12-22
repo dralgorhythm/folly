@@ -25,10 +25,24 @@ still go to the lanes by their channels, as before (PROJECT > MIDI).
 - **A MIDI throw is a latch.** The FX page shows it; FX + the lane key lets it go too.
 - CC 69 follows the HX Stomp's snapshot convention, so its switchers' snapshot buttons pick Grounds as they are.
 
+## Recording a keyboard
+
+With REC on while the Ground plays, the notes of a keyboard are written on its lane's steps: where they fell, as hard and as
+long as you played them. Its lane is the one on its MIDI CH; on a channel no lane has, it is the lane on screen. A step holds one note, so of keys
+struck together the last one stays. On a lane that follows the key or the chord, the nearest scale step or chord tone is kept. Drum pads that share a
+channel write a hit on the lane of their note. UNDO takes the whole take back. Slices are not written.
+
 ## Following another machine's clock
 
 SETUP's CLOCK on `MIDI` (the MIDI IN socket) or `SYNC` (pulses): the steps, the delay and the tempo on screen follow what
 comes in. The song keeps its own tempo: TEMPO still turns that one, and it is what you hear with CLOCK back on `INT`.
+A song that comes in on the bar while another plays keeps the CLOCK you are playing with, whatever it was saved with.
+If the other machine stops or its cable comes out, turn CLOCK to `INT`: Folly goes on alone from the step it was on.
+
+On `MIDI`, START plays the song from the slot picked if DECK's SONG page is open, and loops the Ground on show from any other page. STOP and CONTINUE go
+on where the song was. A machine or a DAW that says where it is (Song Position Pointer) takes the song there: the slot, the time round and the step,
+with the mutes, cards and FILL it would have there. Past the end of a song that stops, Folly is silent. On `SYNC`, PLAY on the SONG page plays the song.
+
 If the other machine stops or its cable comes out, turn CLOCK to `INT`: Folly goes on alone from the step it was on.
 
 ## What MIDI OUT sends

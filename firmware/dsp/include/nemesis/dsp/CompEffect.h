@@ -375,6 +375,13 @@ namespace nemesis::dsp
             peakReleaseMs_ = releaseMs;
             refresh();
         }
+        // FIREFORK W73: RATIO, ATTACK and RELEASE as they are asked for, not held to the type's own stops and span (Bus: 2, 4 and 10 to 1,
+        // 0.1 to 30 ms, 100 to 1200 ms), which left most of a knob's turn silent.
+        void setAsAsked (bool on) noexcept
+        {
+            asAsked_ = on;
+            refresh();
+        }
         // FIREFORK B15: the gain computer every `samples` samples (1: every sample, the original). See the .cpp.
         void setControlStep (int samples) noexcept
         {
@@ -706,6 +713,7 @@ namespace nemesis::dsp
         EnvelopeFollower detector_;
         // FIREFORK B15: the stepped gain computer's state
         float peakReleaseMs_ = 0.0f;
+        bool asAsked_ = false;
         int controlStep_ = 1, stepPos_ = 0;
         float gainNow_ = 1.0f, gainStep_ = 0.0f;
         bool gainPrimed_ = false;

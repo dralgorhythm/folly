@@ -8,17 +8,23 @@ passed: 10 of 37 merges on 2026-12-21 landed a tree identical to their last gree
 uploads an artifact named like its marker (pass-<tier>-<inputs hash>-<image>); artifacts are readable repo-wide. Same name =
 same inputs on the same runner image, so the tier is proven. T2 is not offered: main's ARM job keeps main's last link, which a
 skip would leave behind. Needs GH_TOKEN with actions:read. Any API error answers false (the tier runs).
+A fork's pull request runs its own copy of the workflow and may upload any name, so only artifacts of this repository's own branches count.
 """
 import json, os, subprocess, sys
 
 REPO = os.environ.get("GITHUB_REPOSITORY", "dralgorhythm/drumboy-nemesis")
 
 
+def own(artifact):
+    run = artifact.get("workflow_run") or {}
+    return run.get("head_repository_id") is not None and run["head_repository_id"] == run.get("repository_id")
+
+
 def proven(name):
     try:
         out = subprocess.run(["gh", "api", f"repos/{REPO}/actions/artifacts?name={name}&per_page=5"],
                              check=True, capture_output=True, text=True, timeout=30).stdout
-        return any(not a.get("expired") for a in json.loads(out).get("artifacts", []))
+        return any(not a.get("expired") and own(a) for a in json.loads(out).get("artifacts", []))
     except Exception as e:   # (no answer is never a pass)
         print(f"ci_proven: {name}: {e}", file=sys.stderr)
         return False

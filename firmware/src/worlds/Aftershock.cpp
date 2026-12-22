@@ -40,10 +40,13 @@ static_assert(kMaxWidthQ8 * 112 / 64 >> 8 < 65536, "a flight must fit Pulse::gap
 constexpr uint32_t kMaxRollTicks = kMaxRollBars * kTicksPerBar;
 static_assert(kMaxRollTicks < 65536, "a roll's age must fit Pulse::age");
 
-// MISCHIEF: each echo has mischief * 129 / 65536 chance (25% at the top) of a flare: its velocity jumps
-// toward the shock's (never past it) by a Gutenberg-Richter step (each size half as likely as the one
-// below it) and its next flight is nudged -3..+3 ticks. A stray loud aftershock and a drag in the roll.
-constexpr uint32_t kMischiefScale = 129;
+// MISCHIEF: each echo has mischief * 258 / 65536 chance (one in four half way, one in two at the top) of a flare: its velocity jumps
+// at least a third of the way to the shock's (never past it) by a Gutenberg-Richter step (each size half as likely as the one
+// below it) and its next flight is nudged up to an eighth of itself. A stray loud aftershock and a drag in the roll.
+// Shy (WorldIn): half the chance, from an eighth of the way, 3 ticks at most.
+constexpr uint32_t kMischiefScale = 258, kShyScale = 129;
+constexpr uint32_t kFlareSizes = 8, kFlareLeast = 3;   // a size's share: (size + 1 + least) of (sizes + least)
+constexpr int kDragShare = 8, kDragLeast = 3;
 
 constexpr int kDriftRest = 64, kDriftDead = 2;   // DRIFT: a little dead band, so the corridor is easy to hold still
 
@@ -102,10 +105,12 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
         int nudge = 0;
         if (in.mischief) {
             const uint32_t r = core::rnd(in.seed, (uint8_t)i, in.tick, kPurposeMischief);
-            if ((r & 0xFFFF) < in.mischief * kMischiefScale) {
+            if ((r & 0xFFFF) < in.mischief * (in.shyMischief ? kShyScale : kMischiefScale)) {
                 const uint32_t size = (uint32_t)__builtin_ctz((r >> 16) | 0x80u);   // 0..7, each half as likely
-                if (v < p.shock) heardVel += (p.shock - v) * (size + 1) / 8;
-                nudge = (int)((r >> 24) % 7) - 3;
+                const uint32_t least = in.shyMischief ? 0 : kFlareLeast;
+                if (v < p.shock) heardVel += (p.shock - v) * (size + 1 + least) / (kFlareSizes + least);
+                const int far = p.gap / kDragShare, drag = in.shyMischief || far < kDragLeast ? kDragLeast : far;
+                nudge = (int)((r >> 24) % (uint32_t)(2 * drag + 1)) - drag;
                 out.mischiefFired = 1;
                 s.flared = 0;
             }

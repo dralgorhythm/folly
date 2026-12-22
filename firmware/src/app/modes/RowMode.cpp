@@ -160,6 +160,7 @@ bool RowMode::apply(const Bind& bd, int d) {
                 if (pj.moves.n) p_.undoing().wide();   // (the song's knob moves are numbered again)
                 const AudioHold hold(p_.engine());
                 g.bars = (uint8_t)now;
+                g.fitted = groundFit(pj, g) == now ? g.bars : 0;   // the player's own from here, until it is what the Ground needs again
                 if (const int lost = rowGroundBars(pj, ground(), was)) p_.say(Toast::ChangesFellOff, lost);
             }
         }

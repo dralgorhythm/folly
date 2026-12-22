@@ -725,7 +725,7 @@ template <class Rnd>
 void songOf(Project& pj, const std::vector<const CardDef*>& cards, Rnd&& rnd) {
     while (pj.rowLen) rowSlotRemove(pj, 0);
     pj.moves = MoveList{};
-    for (int g = 0; g < 2; ++g) { pj.grounds[g].bars = 1; rowSlotInsert(pj, g, g); }
+    for (int g = 0; g < 2; ++g) { pj.grounds[g].bars = 1; pj.grounds[g].fitted = 0; rowSlotInsert(pj, g, g); }
     for (int i = 0; i < 12; ++i) {   // each knob goes somewhere in one move or two
         const int l = rnd(kLanes), w = rnd(cap::kWorldSlots);
         const core::UnitId world = pj.grounds[0].worlds[w].type;
