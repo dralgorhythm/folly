@@ -1314,9 +1314,10 @@ int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::S
             o.scale = scale;
             o.id = id;
             o.name = stem;
-            made = whole ? app::midiPhrases(buf, len, o, got) : 0;
+            app::PhraseChords chords{};
+            made = whole ? app::midiPhrases(buf, len, o, got, &chords) : 0;
             if (!made) { ++skip; continue; }
-            for (int k = 0; k < made; ++k) added += bank.add(got[k]) ? 1 : (++skip, 0);
+            for (int k = 0; k < made; ++k) added += bank.add(got[k], &chords) ? 1 : (++skip, 0);
         } else {
             FileSource src(gFile);
             const bool ok = app::readProject(src, scratch, scratch, &lib);

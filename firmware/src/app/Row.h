@@ -135,6 +135,38 @@ inline void sanitizeRow(Project& pj) {
     pj.nRowEvents = (uint16_t)k;
 }
 
+// Project `from`'s song, whole, in `to` (the audio held when `to` is the one that plays)
+inline void rowCopy(Project& to, const Project& from) {
+    memcpy(to.row, from.row, sizeof to.row);
+    memcpy(to.rowEvents, from.rowEvents, sizeof to.rowEvents);
+    to.nRowEvents = from.nRowEvents;
+    to.rowLen = from.rowLen;
+    to.rowLoop = from.rowLoop;
+}
+// The song as one number (FNV-1a): whether it is still the one that was dealt. LOOP aside, which changes no slot.
+inline uint32_t rowMark(const Project& pj) {
+    uint32_t h = 2166136261u;
+    const auto in = [&h](const void* p, size_t n) { for (size_t i = 0; i < n; ++i) h = (h ^ ((const uint8_t*)p)[i]) * 16777619u; };
+    in(pj.row, sizeof(RowSlot) * pj.rowLen);
+    in(pj.rowEvents, sizeof(RowEvent) * pj.nRowEvents);
+    return h;
+}
+
+// The next card the song lands after step `place` of slot `slot` (steps from the slot's first), before the song's last slot ends: its change, and
+// how many bar lines away it is (0: in this bar). null: no more cards.
+inline const RowEvent* rowNextCard(const Project& pj, int slot, uint32_t place, int& bars) {
+    uint32_t from = 0;   // the slot of the change, in steps from `slot`
+    int s = slot;
+    for (int i = rowFirst(pj, slot); i < pj.nRowEvents; ++i) {
+        const RowEvent& e = pj.rowEvents[i];
+        for (; s < e.slot && s < pj.rowLen; ++s) from += rowSlotSteps(pj, s);
+        if (e.what.kind != core::LandKind::CardLand || from + e.step <= place || e.step >= rowSlotSteps(pj, e.slot)) continue;
+        bars = (int)((from + e.step) / cap::kStepsPerBar - place / cap::kStepsPerBar);
+        return &e;
+    }
+    return nullptr;
+}
+
 // The export's `song` that names the row, not a Ground (audio/SongExport, app/MidiExport): the row once through, whether it loops or not.
 constexpr int kRowSong = -1;
 // How long the row lasts once through, in samples at `rate`: each slot at its Ground's own tempo (bpmOf).

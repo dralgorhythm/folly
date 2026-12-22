@@ -11,8 +11,8 @@ namespace app {
 
 constexpr Range kRoundNumber{1, 99};   // count-ok: the knob's numbers, no storage is sized by them
 
-// Round `number` becomes the project's song. False, and nothing changes: no lane that sounds plays on any Ground. Main loop only, stopped (it
-// tries each card on the project and takes it home again), with the audio held as for any edit of the row.
+// Round `number` becomes the project's song. False, and nothing changes: no lane that sounds plays on any Ground. Main loop only, on a copy the
+// interrupt does not read (app::Panel deals on the card's draft, then copies the row): it tries each card on `pj` and takes it home again.
 bool dealRound(Project& pj, int number);
 
 }  // namespace app
