@@ -45,6 +45,7 @@ The device's messages say what happened; this page says how. Every page key open
 | three bars | press | DECK SONG | a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1) |
 | three bars | SHIFT + | DECK SONG | deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing) |
 | three bars | press | FX | the desk: open the SLOTS row of the knob turned last; SLOTS: back to the desk |
+| three bars | SHIFT + | FX | SLOTS, a send's row, DUCK's or MIX's (PUNCH): that effect off while this Ground plays, or on again |
 | three bars | press | WORLD | choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane |
 | ▷ | press | anywhere | the page's face after (a page of one face: the lane after) |
 | ▷ | press | HOME | the Ground after |
@@ -92,6 +93,7 @@ The device's messages say what happened; this page says how. Every page key open
 | L | press | anywhere | HOME |
 | I | press | anywhere | opens INFO (HARMONY, SETUP); again: HOME |
 | I | hold | anywhere | HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot, or into the song while it plays), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the slot at the cursor |
+| I | hold | anywhere | MIDI: + a turned knob, then move a controller: it turns that knob from now on (the small ring instead: its controller is forgotten) |
 | S (right) | press | anywhere | undo: every press and every turn, the last first |
 | S (right) | SHIFT + | anywhere | redo what undo took back |
 | nine dots | hold | anywhere | the other half of a key (SHIFT + it) |

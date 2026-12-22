@@ -39,6 +39,7 @@ constexpr int kColourParams   = 16;    // the shared COLOUR stage's parameters h
 constexpr int kEventQueue     = 256;   // note events in flight
 constexpr int kLandings       = 16;    // changes waiting for their step line (core/Landing.h); a power of two
 constexpr int kTempEdits      = 32;    // values one TEMP hold can move (app/Temp.h): a knob is one, a 16-bit knob counts once
+constexpr int kLearned        = 32;    // controllers that have learned a knob (app/Learned.h): the instrument's, across songs
 constexpr int kCardFx         = 3;     // effects on one card (app/Cards.h): the factory deck's most is 2
 constexpr int kCardMoves      = 24;    // values one card on the table has moved (a lane or a world slot each): two effects on all ten lanes, and room
 constexpr int kPhraseSteps    = 64;    // the longest phrase (design section 15): a lane's worth of steps, kMaxSteps

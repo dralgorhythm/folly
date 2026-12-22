@@ -136,6 +136,8 @@ class BoardServices : public app::Services {
         instrument.previewPreset(part, preset);
     }
     void busy(app::Toast msg) override { showBusy(msg); }
+    bool readControllers(char* text, size_t cap) override { return board::card.readIfPresent("CATHODE/MIDI.TXT", text, cap); }
+    bool writeControllers(const char* text, size_t n) override { return !gRun && board::card.writeText("CATHODE/MIDI.TXT", text, n); }
 #if DBOY_DIM
     const app::Brightness* brightness() override { return &dimmer.now(); }
     void setBrightness(const app::Brightness& b) override { dimmer.set(b); }
