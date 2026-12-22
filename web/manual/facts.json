@@ -241,7 +241,11 @@
   {"suit": "Move", "slot": "WHERE", "bars": 0, "name": "Let Them In", "line": "All the small sounds walk in at once.", "plain": "Raises LEVEL and DELAY on the motion lanes (hats, perc)."},
   {"suit": "Move", "slot": "WHERE", "bars": 2, "name": "Drummers Only", "line": "Everyone with a tune, take two bars off.", "plain": "Mutes the harmony and air lanes for two bars."},
   {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "Trade Places", "line": "The bass tries the tune. The tune digs in.", "plain": "Swaps the phrases of the lowest and highest phrase lanes."},
-  {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "Turn the Page", "line": "Same player, next song in the book.", "plain": "Plays the next phrase of its kind on the selected lane."}
+  {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "Turn the Page", "line": "Same player, next song in the book.", "plain": "Plays the next phrase of its kind on the selected lane."},
+  {"suit": "Move", "slot": "WHAT", "bars": 4, "name": "Up the Stairs", "line": "Everyone climbs. Four bars, then back down.", "plain": "Raises the KEY a whole step for four bars."},
+  {"suit": "Move", "slot": "WHAT", "bars": 0, "name": "Other Weather", "line": "Same tune, stranger sky.", "plain": "Sets the scale to LYDIAN."},
+  {"suit": "Move", "slot": "WHAT", "bars": 0, "name": "Late to the Story", "line": "Come in at chapter two.", "plain": "Starts the chords one slot later. The first comes last."},
+  {"suit": "Move", "slot": "WHAT", "bars": 0, "name": "Stay Here", "line": "One chord. Look out of the window.", "plain": "Holds the first chord of the progression."}
 ],
 "errors": {
   "AgainReplaces": " +  AGAIN REPLACES @",

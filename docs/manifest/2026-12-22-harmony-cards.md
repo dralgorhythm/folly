@@ -1,0 +1,1 @@
+| 2026-12-22 | Four cards that change the harmony (M11) | Golden `deck-round` (+ `hashes.txt`): the Round on show is dealt from a deck with four more cards | Design 14.5: cards for the key, the scale and the progression | Integrator, 2026-12-22 05:26Z, row M11 |
