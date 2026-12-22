@@ -13,6 +13,7 @@
 
 #include "engines/Drum.h"
 #include "gfx/ArtPixel.h"
+#include "gfx/WaveScratch.h"
 #include "gfx/scenes/Scene.h"
 
 namespace gfx {
@@ -59,8 +60,8 @@ float heightAt(float x, float rx, bool pointed) {   // half a ring's height, x p
 void ring(Canvas& cv, int cx, int cy, float out, bool pointed, int thick, uint32_t c) {
     const int rx = (int)(out + 0.5f);
     if (rx < 2 * kPx || rx > kRx) return;
-    constexpr int kMostCols = 2 * kRx;
-    int16_t up[kMostCols] = {}, down[kMostCols] = {};
+    static_assert(2 * kRx <= kWidth);
+    int16_t *const up = gColumns.a, *const down = gColumns.b;
     int h = 0;
     for (int i = 0; i < rx; ++i) {
         h = (int)(heightAt((float)(i / kPx * kPx + kPx / 2), out, pointed) + 0.5f);

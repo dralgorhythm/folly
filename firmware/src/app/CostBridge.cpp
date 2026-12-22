@@ -132,7 +132,7 @@ void buildLadder(const Project& pj, const cost::PartDesc* sounds, Ladder& out) {
         if (snd::idleSound(pj, i)) { parts[i].voices = 1; parts[i].sampler = true; parts[i].amp = 0; }   // nothing to give up on it
     }
     parts[kSounds] = fxDesc(pj);   // the shared effects: the ladder's last "part"
-    out.count = cost::buildLadder(parts, kSounds + 1, out.steps, cost::kMaxSteps);
+    out.count = cost::buildLadderIn(parts, kSounds + 1, out.steps, cost::kMaxSteps);
 }
 
 cost::PartDesc degradedPart(const Project& pj, int part, const Ladder& l, int level) {

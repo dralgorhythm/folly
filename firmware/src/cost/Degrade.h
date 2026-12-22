@@ -104,11 +104,10 @@ inline uint32_t signature(const PartDesc& p, uint32_t h) {
     return h;
 }
 
-// Build the whole ladder for the current set of parts. Returns the number of steps (<= cap).
-inline int buildLadder(const PartDesc* parts, int n, Step* out, int cap) {
+// Build the whole ladder for the current set of parts, at most kMaxRows. Returns the number of steps (<= cap). `work` is the caller's own copy of the parts and
+// ends as they are on the last rung: the audio interrupt runs this, and a second copy was 1.6 KB of its stack.
+inline int buildLadderIn(PartDesc* work, int n, Step* out, int cap) {
     if (n > kMaxRows) n = kMaxRows;
-    PartDesc work[kMaxRows];
-    for (int i = 0; i < n; ++i) work[i] = parts[i];
     uint8_t order[kMaxRows];                      // parts by priority, lowest first; equal priority: later part first
     for (int i = 0; i < n; ++i) order[i] = static_cast<uint8_t>(i);
     for (int i = 1; i < n; ++i)
@@ -143,6 +142,13 @@ inline int buildLadder(const PartDesc* parts, int n, Step* out, int cap) {
         }
     }
     return count;
+}
+
+inline int buildLadder(const PartDesc* parts, int n, Step* out, int cap) {
+    if (n > kMaxRows) n = kMaxRows;
+    PartDesc work[kMaxRows];
+    for (int i = 0; i < n; ++i) work[i] = parts[i];
+    return buildLadderIn(work, n, out, cap);
 }
 
 // The part as it runs at ladder level `level` (the first `level` steps applied).
