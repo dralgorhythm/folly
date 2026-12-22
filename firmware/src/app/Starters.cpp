@@ -87,14 +87,15 @@ bool dealStarter(Project& pj, uint16_t card, int ground, bool kit) {
         pj.kit = k->id;
         pj.key = s->key;
         pj.scale = s->scale;
+        pj.bpm = s->bpm;
+        pj.swing = s->swing;
         static_assert(sizeof pj.hand == sizeof s->hand, "a Starter's hand fills the project's");
         memcpy(pj.hand, s->hand, sizeof pj.hand);
     }
     Ground& g = pj.grounds[ground];
     makeGround(g);
     g.bars = s->bars;
-    g.bpm = s->bpm;
-    g.swing = s->swing;
+    if (!kit) { g.bpm = s->bpm; g.swing = s->swing; }   // a new song's Grounds all follow the project's (makeGround); one dealt into a song keeps its own
     g.rest = s->rest;
     for (int i = 0; i < s->nChords; ++i) g.prog.slots[i] = s->prog[i];
     g.prog.length = s->nChords;

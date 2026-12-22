@@ -10,6 +10,7 @@
 //   BEND      where the ribbon on the post starts from, above or below, and BEND TIME how long it takes to come level
 // A hit brings the mallet down, throws the leaves and lights the reeds, each until its own mode is over; a light runs along the ribbon.
 #include "engines/Modal.h"
+#include "gfx/WaveScratch.h"
 #include "gfx/scenes/Scene.h"
 #include "gfx/scenes/Shapes.h"
 
@@ -139,7 +140,7 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     // the ribbon: level once the bend is over
     {
         const int n = 24 + nearest(16.0f * root4((float)v[md::BEND_TIME])) + v[md::BEND_TIME] / 60;
-        int16_t ys[kWidth];
+        int16_t* const ys = gColumns.a;
         auto at = [&](int i) { return kRibbonY - nearest((float)v[md::BEND] * 0.15f * expf(-4.0f * (float)i / (float)n)) + (i / 9 & 1); };
         for (int i = 0; i < n; ++i) ys[i] = (int16_t)at(i / kPx * kPx);
         cv.curve(kPostX, ys, n, 9, mix(lane, kLit, 220));
