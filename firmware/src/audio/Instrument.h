@@ -129,6 +129,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         (void)lane; (void)point;
         return 0.0f;
     }
+    uint32_t laneMs(int lane) const { return lane >= 0 && lane < cap::kLanes && lanes_ ? (uint32_t)((double)lanes_->clock(lane) * 1000.0 / sr_) : 0; }   // its own clock: where an LFO that runs free is
     // Lane `lane`'s level in the mix, 0..1 of full scale, falling 20 dB in 0.3 s. The meters run only while someone asks (MIX is open), and stop
     // kMeterRest after the last look: they cost a pass over every sounding lane's buffer.
     float laneLevel(int lane) { meterAsked_ = true; return lane >= 0 && lane < app::kSounds ? laneLevel_[lane] : 0.0f; }

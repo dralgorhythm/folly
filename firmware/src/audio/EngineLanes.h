@@ -95,6 +95,7 @@ class EngineLanes {
 
     // Adds n samples (1..kSeg) of the lane, after COLOUR, into l and r. A lane with no voice and a quiet COLOUR costs a test and returns.
     void render(int lane, float* l, float* r, int n);
+    uint32_t clock(int lane) const { return lanes_[lane].clock; }
     void advance(int lane, int n) { lanes_[lane].clock += (uint32_t)n; }   // a lane not rendered (nothing sounds) still moves its clock
 
     // A step's COLOUR locks came or went (audio/Resolver.h colour()): the lane's COLOUR follows `colourValues` from now, and only what the

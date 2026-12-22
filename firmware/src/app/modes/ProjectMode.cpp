@@ -198,6 +198,10 @@ bool ProjectMode::key(Key k) {
             p_.loadSlot();
             return p_.undoing().beside.slot != p_.slot_;   // (it would not load, and says why: nothing plays)
         }
+        case Key::Copy: case Key::Paste:   // the song on the row (SHIFT: the Ground, as anywhere)
+            if (info() || p_.ps.shift) return false;
+            if (k == Key::Copy) p_.copySlot(); else p_.pasteSlot();
+            return true;
         case Key::Clear:
             if (p_.ps.shift) return false;   // (SHIFT + CLEAR says where UNDO is: the same everywhere)
             if (info() || exportRow()) p_.say(Toast::NothingToClear); else p_.deleteSlot();

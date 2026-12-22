@@ -76,7 +76,7 @@
        {"role": "bass", "sound": "String/BASS", "set": {"HARDNESS": 300, "DAMP": 760, "TUNE": 600}, "colour": {"LEVEL": -158, "LOUD": 9}}]},
     {"id": 7, "name": "RAFFLE", "group": "POP", "poles": "Dust + Glitch", "about": "a fairground music box that goes hyperpop: a punchy kick, crushed claps and ratchet hats, a cowbell, a conga, a music box, chipmunk voice chops, a bubbly bass",
      "alts": {"bass": [144, 163, 784, 141], "hat": [744, 752, 745, 746], "kick": [720, 730, 723, 725], "lead": [151, 174, 154, 153], "perc": [160, 183, 763, 162], "snare": [731, 743, 734, 735]},
-     "fx": {"DELAY": {"MODEL": "PITCH", "CHARACTER": "+12", "MODE": "1/16.", "FEEDBACK": 35}, "REVERB": {"MODEL": "ROOM", "CHARACTER": 65, "DECAY": 0.9, "DAMP": 9000}},
+     "fx": {"DELAY": {"MODEL": "PITCH", "CHARACTER": "+12", "MODE": "1/16.", "FEEDBACK": 35}, "REVERB": {"MODEL": "ROOM", "CHARACTER": 29, "DECAY": 0.9, "DAMP": 9000}},
      "sounds": [
        {"role": "kick", "sound": "Drum/KICK", "set": {"DECAY A": 300, "LEVEL B": 380}, "colour": {"LEVEL": -105, "DRIVE": 300, "FILTER": -450, "LOUD": 8}},
        {"role": "snare", "sound": "Drum/CLAP", "colour": {"LEVEL": -120, "LOUD": 17}},

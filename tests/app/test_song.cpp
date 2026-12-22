@@ -11,6 +11,7 @@
 
 #include "HostServices.h"
 #include "LaneEd.h"
+#include "SaveTo.h"
 #include "app/Model.h"
 #include "app/KitSwap.h"
 #include "app/MidiExport.h"
@@ -456,6 +457,73 @@ static void testSongKit() {
         r.pj->row[1].kit = 250;
         r.play(1); r.to(20);
         ok(!r.tp.songKit.on, "a kit this build has not: the sounds go on");
+    }
+    {   // a slot on a kit of the card's, or one the player kept: the song holds its name
+        KitRig r; *was = *r.pj;
+        r.sv.withKits();
+        Kit attic;
+        kitOf(*r.pj, "ATTIC", attic);
+        for (int l = 0; l < 3; ++l) attic.sounds[l].engine = core::unit::Drum;
+        attic.sounds[0].colour[col::LEVEL] = -12;
+        *r.sv.kitBank.next() = attic; r.sv.kitBank.add();
+        const auto attics = [&] { return r.pj->sounds[0].engine == core::unit::Drum && r.pj->sounds[0].colour[col::LEVEL] == -12; };
+        ok(rowKitSet(*r.pj, 1, "ATTIC") && rowKitSet(*r.pj, 2, "ATTIC") && r.pj->row[1].kit == kSlotKitNamed && r.pj->row[2].kit == kSlotKitNamed, "two slots on one kit of the card's hold one name");
+        ok(rowKitSet(*r.pj, 3, "GONE") && r.pj->row[3].kit == kSlotKitNamed + 1, "another kit, another name");
+        {   // the file
+            MemSink sink;
+            const std::unique_ptr<Project> back(new Project), scratch(new Project);
+            ok(writeProject(*r.pj, sink), "(saved)");
+            MemSource src(sink.bytes);
+            ok(readProject(src, *scratch, *back) && !memcmp(back->row, r.pj->row, sizeof back->row) && !memcmp(back->rowKits, r.pj->rowKits, sizeof back->rowKits),
+               "save and load keep each slot's kit and its name");
+            MemSink plain;
+            *scratch = *r.pj;
+            for (RowSlot& sl : scratch->row) sl.kit = 0;
+            sanitize(*scratch);
+                        ok(writeProject(*scratch, plain) && plain.bytes.size() + sizeof r.pj->rowKits < sink.bytes.size() && !scratch->rowKits[0][0], "a song that names none has no names in its file, nor in memory");
+        }
+        r.play(0); r.to(16);
+        ok(r.tp.songKit.on == kSlotKitNamed && attics() && r.pj->sounds[2].midiNote == 47, "the card's kit sounds from the slot's first step, the lane's MIDI note kept");
+        r.to(48);
+        ok(!r.tp.songKit.on && same(*r.pj, *was) && (r.tp.songKit.missing & 2), "a kit the card has not: the slot plays the player's own sounds");
+        r.stop();
+        ok(same(*r.pj, *was), "(STOP: home)");
+        Kit gone = attic;
+        strcpy(gone.name, "GONE");
+        gone.sounds[0].colour[col::LEVEL] = -7;
+        *r.sv.kitBank.next() = gone; r.sv.kitBank.add();
+        r.play(3); r.to(4);
+        ok(r.tp.songKit.on == kSlotKitNamed + 1 && r.pj->sounds[0].colour[col::LEVEL] == -7 && !(r.tp.songKit.missing & 2), "on a card that has it, it plays");
+        r.stop();
+        // another song, whose first name is another kit: the place in the list is the same, the kit is not
+        strcpy(r.pj->rowKits[0], "GONE");
+        r.play(1); r.to(4);
+        ok(r.pj->sounds[0].colour[col::LEVEL] == -7, "a kit staged for another song's name is not this song's");
+        r.stop();
+        strcpy(r.pj->rowKits[0], "ATTIC");
+        // the names a song holds: one a slot leaves is free for the next
+        for (int i = 0; i < cap::kRowKits - 2; ++i) rowSlotInsert(*r.pj, r.pj->rowLen, 0);
+        bool all = true;
+        for (int i = 2; i < cap::kRowKits; ++i) all = all && rowKitSet(*r.pj, 2 + i, ("K" + std::to_string(i)).c_str());
+        ok(all && !rowKitSet(*r.pj, 0, "ONE MORE") && r.pj->row[0].kit == 0, "a song names as many as the list holds, and no more");
+        ok(rowKitSet(*r.pj, 3, "ONE MORE") && r.pj->row[3].kit == kSlotKitNamed + 1 && !strcmp(r.pj->rowKits[1], "ONE MORE"), "a slot that changes its kit gives its place in the list");
+        ok(!rowKitSet(*r.pj, 0, "TWO MORE", (uint8_t)(kSlotKitNamed + 1)) || r.pj->row[0].kit != kSlotKitNamed + 1, "never the place of the kit that sounds");
+    }
+    {   // on the board the kit's samples are read first: it lands on the first bar line that finds them in memory
+        KitRig r; *was = *r.pj;
+        r.sv.withKits();
+        Kit attic;
+        kitOf(*r.pj, "ATTIC", attic);
+        attic.sounds[0].colour[col::LEVEL] = -12;
+        *r.sv.kitBank.next() = attic; r.sv.kitBank.add();
+        rowKitSet(*r.pj, 1, "ATTIC");
+        r.pj->row[1].times = 3; r.pj->row[2].kit = 0; r.pj->row[3].kit = 0;
+        r.tp.songKit.feeds = true;
+        r.play(0); r.to(20);
+        ok(!r.tp.songKit.on && same(*r.pj, *was) && r.tp.songKit.asks != r.tp.songKit.fed, "a kit whose samples are still being read waits, and what sounds is whole");
+        r.tp.songKit.fed = r.tp.songKit.asks;
+        r.to(32);
+        ok(r.tp.songKit.on == kSlotKitNamed && r.pj->sounds[0].colour[col::LEVEL] == -12, "read, it lands on the next bar line");
     }
     {   // a card by hand over the change of kit, down before it and down after it
         KitRig r;

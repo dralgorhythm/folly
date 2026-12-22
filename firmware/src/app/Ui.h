@@ -6,6 +6,7 @@
 #include "core/capacity/Hand.h"
 #include "app/Binding.h"
 #include "app/Cell.h"
+#include "app/Ease.h"
 #include "app/Panel.h"
 #include "app/ProjectMark.h"
 #include "app/KnobHand.h"
@@ -111,6 +112,11 @@ class Ui : public Panel, public ViewSource {
     int worldLane(int slot, int channel) const override;
     uint8_t worldEnergy() const override { return tp_.playing ? tp_.energy : pattern().rest; }
     bool worldChoosing(int& gives) const override;
+    // What a scene of the selected lane is drawn from: its engine's first `n` values as they sound now, LISTEN on them, on their way there (app/Ease.h)
+    void heardNow(int16_t* v, int n) const;
+    uint32_t laneMs() const { return status_.laneMs(ps.sel); }
+    void easedPage(int16_t* v, int page) const;   // ... a sampler's page's
+    void easedFx(int16_t* v, int n, int view) const;   // ... and an effect's
     gfx::page::StonesSeen& stonesSeen() const { return stones_; }
     gfx::Moves moves() const override { return moves_.at(clock_.nowMs()); }
     bool worldTurning() const override { return turnEnc_ >= 0 && turnEnc_ < cap::kWorldKnobs; }
@@ -283,6 +289,8 @@ class Ui : public Panel, public ViewSource {
     // picture is made, so it lies where it is at that very moment.
     struct Chase { float at = 0.0f, speed = 0.0f; uint32_t ms = 0; int32_t page = -1; bool on = false; };
     void chase(UiFrameState& f) const;
+    mutable Ease ease_;   // heardNow, easedFx
+    bool handOn() const;   // a knob was turned a moment ago: what it moved is there at once
     mutable Chase chase_;
     gfx::MoveClock moves_;   // UiFrameState::moves
     uint32_t turnAt_ = 0;
@@ -344,6 +352,8 @@ class Ui : public Panel, public ViewSource {
     void nameLoad(int slot, const char* name);                  // a song load, as UNDO calls it
     void saysLoaded(bool fellBack, int missing, int reset);     // what it says once it is in
     void songTick();     // every pass: posts the song that waits once its samples are in, finishes the one that has landed
+    void songKits();
+    const char* slotKitMissing();
     void songLanded();   // what follows from the project being another song, with the music going on
     struct NextSong {
         bool on = false, posted = false;
@@ -362,8 +372,11 @@ class Ui : public Panel, public ViewSource {
     bool songBacks(const Undo::Tag& t, bool again) const;
     void songBack(const NextSong& n);   // it has landed: the journal steps back or forth to where the project already is
     void saveSlot() override;
-    void copyName(Str<16>& out) const;
+    void copyName(const char* of, Str<16>& out) const;
+    int tape_ = -1;   // the slot C held (-1: none)
     void deleteSlot() override;
+    void copySlot() override;    // C on a saved song: the one on the card, whatever is in memory
+    void pasteSlot() override;   // P: a second one beside it, in this slot if it is empty, else in the first that is
     void exportSong() override;
     void okKey();   // three bars, where the page has no use of its own for it
     void setDeckFace(int f);
