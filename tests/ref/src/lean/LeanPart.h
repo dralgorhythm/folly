@@ -9,15 +9,15 @@
 #include "core/Capacity.h"
 #include "lean/LeanDsp.h"
 
-// A synth part's voices in the lean engine (docs/LEAN_VOICE.md). It takes the same audio::Patch as audio::CathodePart (the panel's nine pages), so the
+// A synth part's voices in the lean engine (tests/ref/LEAN_VOICE.md). It takes the same audio::Patch as audio::CathodePart (the panel's nine pages), so the
 // panel, the presets and the project files stay as they are; only what turns the knobs into sound changes. Voices are rendered one after the other
 // over a whole block (everything a voice needs stays in the cache), the modulation is worked out once per kCtl samples and ramped across them.
 namespace lean {
 
-constexpr int kMaxVoices = 5;   // a part has 1..5 voices: the panel and the preset format stop there (docs/LEAN_VOICE.md)
+constexpr int kMaxVoices = 5;   // a part has 1..5 voices: the panel and the preset format stop there (tests/ref/LEAN_VOICE.md)
 constexpr int kMaxUnison = 4;
 
-// What one voice plays, in physical units (built from a Patch by makeParams). Names follow the panel; the laws are docs/LEAN_VOICE.md's.
+// What one voice plays, in physical units (built from a Patch by makeParams). Names follow the panel; the laws are tests/ref/LEAN_VOICE.md's.
 enum Model : uint8_t { M_LP, M_BP, M_HP, M_NOTCH, M_LADDER, M_ACID, M_SOVIET, M_CLASSIC };
 
 struct Params {

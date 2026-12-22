@@ -65,6 +65,7 @@
   {"key": 7, "how": "press", "where": "HARMONY", "does": "BORROW the slot's chord from the parallel scale, or put it back in key", "built": true},
   {"key": 7, "how": "SHIFT +", "where": "HARMONY", "does": "TURNAROUND on or off: the last bar of a held FILL plays the V, and the bar line it drops on the I", "built": true},
   {"key": 7, "how": "press", "where": "SOURCE", "does": "a phrase from a MIDI file with chords: they become the Ground's chords (any other: as anywhere)", "built": true},
+  {"key": 7, "how": "twice", "where": "anywhere", "does": "INFO's SETUP: the demo plays by itself; the first touch gives the song back as it was, and does nothing else", "built": true},
   {"key": 7, "how": "press", "where": "a list", "does": "pick the row", "built": true},
   {"key": 7, "how": "SHIFT +", "where": "PROJECTS", "does": "save the song on the row (NEW or a factory song: into the first empty slot)", "built": true},
   {"key": 7, "how": "SHIFT +", "where": "SOUNDS", "does": "save the lane's sound as a preset; on a kit or an alternate, swap now instead of on the bar", "built": true},
@@ -86,7 +87,7 @@
   {"key": 10, "how": "hold", "where": "HOME", "does": "empty the Ground (the sounds stay)", "built": true},
   {"key": 10, "how": "press", "where": "DECK TABLE", "does": "the picked card leaves the hand (down on the table, it lifts first)", "built": true},
   {"key": 10, "how": "twice", "where": "DECK TABLE", "does": "a card you minted is thrown away for good", "built": true},
-  {"key": 10, "how": "press", "where": "DECK SONG", "does": "take the picked slot out of the song", "built": true},
+  {"key": 10, "how": "press", "where": "DECK SONG", "does": "take the picked slot out of the song (CHANGES: the change picked with CHANGE, and the slot stays)", "built": true},
   {"key": 10, "how": "SHIFT +", "where": "DECK SONG", "does": "take the picked slot's changes out, and keep the slot", "built": true},
   {"key": 10, "how": "twice", "where": "PROJECTS", "does": "delete the song on the row from the card", "built": true},
   {"key": 11, "how": "press", "where": "anywhere", "does": "paste onto the lane", "built": true},
@@ -260,6 +261,7 @@
   {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "Broken Telephone", "line": "Pass it along. It arrives wrong.", "plain": "Repeats the busiest and highest lanes' 2 bars, out of order."}
 ],
 "errors": {
+  "ShowAgain": " AGAIN PLAYS THE DEMO",
   "AgainReplaces": " +  AGAIN REPLACES @",
   "NoEmptySlot": "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE",
   "NothingToPlay": "NOTHING TO PLAY YET: TOP F HAS SONGS",

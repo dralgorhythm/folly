@@ -1,17 +1,9 @@
 # Loops
 
-A sample whose PLAY is LOOP plays from START to END and round again. On a sampler lane SUB opens the LOOP page, which says how the end joins the start. The page is dim until PLAY is LOOP. A lane in SYNC plays slices, not a loop, so the page is dim there too.
+A sample whose PLAY is LOOP plays from START to END and round again. The LOOP page (EXCITE, right arrow) says how the end joins the start. The page is dim until PLAY is LOOP. A lane in SYNC plays slices, not a loop, so the page is dim there too.
 
-| Knob | What it does |
-|---|---|
-| T1 AUTO | OFF plays the knobs' points. EQ AMP and EQ POWER look for better ones (below). |
-| T2 XFADE | How long the end melts into the start. Lockable on a step. |
-| T3 UNIT | MS, up to 2 s, or % of the loop, up to 50%. A fade is never more than half the loop. |
-| T4 CURVE | LINEAR, EQ POWER, LOG or MATCH (below). |
-| B1 S FINE, B2 E FINE | Move the points by small steps inside one of START's and END's. Not used while AUTO is on. |
-| B3 SEARCH | How far from START and END AUTO may look. |
-
-The picture shows the loop, with the fade shaded at both ends, and the footer gives the time of one lap.
+AUTO looks for better points than the knobs' (below), XFADE melts the end into the start, UNIT makes it milliseconds (up to 2 s) or a share of the loop (up to 50%), and CURVE is the shape. A fade is never more than half the loop. S FINE and E FINE move
+the points by small steps inside one of START's and END's. The words for players are the manual's.
 
 ## The fade and the lap
 

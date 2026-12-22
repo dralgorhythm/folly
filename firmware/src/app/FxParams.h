@@ -6,7 +6,7 @@
 #include "app/Fmt.h"
 #include "core/Capacity.h"
 
-// The effects' knobs (docs/FX_ANALYSIS.md): DELAY, REVERB and CHORUS are shared effects with a send level per part; AMP is an insert per
+// The effects' knobs: DELAY, REVERB and CHORUS are shared effects with a send level per part; AMP is an insert per
 // part; COMP is on the master bus. Every parameter is a number 0..127 (a list: its index) that this file turns into real units, the same
 // way for the screen, the sound and the tests.
 namespace app {

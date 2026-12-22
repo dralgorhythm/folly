@@ -87,6 +87,13 @@ class Ui : public Panel, public ViewSource {
     void chordKeys(const NoteSet& down);   // the keyboard that sets the chord (app/ChordKeys.h): the notes held, each pass before midiControl; UiMidi.cpp
     void tick();                         // timers: the long press, transport events from the sequencer
 
+    // ---- the show: the demo plays by itself, round and round, for a shop window and a long run (app/UiShow.cpp). The first key, lane key or knob
+    // ends it and does nothing else: the player's song, page and UNDO are as they were.
+    bool startShow();                    // False: it can't now (something plays, or is held), and the panel says why
+    void playShow() override { if (confirmed(Ask::Show, 0, Toast::ShowAgain)) startShow(); }
+    bool showing() const { return show_.on; }
+    uint32_t showLoops() const { return show_.starts ? show_.starts - 1 : 0; }   // times the demo has gone round, this show
+
     // ---- what the screen and the LEDs read
     void cells(Cell out[8]) const;
     // What the C4 views copy (app/roles/ViewSource.h)
@@ -125,9 +132,12 @@ class Ui : public Panel, public ViewSource {
     void settle() override;   // the UI's state made valid for the model as it is now (also before drawing)
     int rowCursor() const { return rowMode_.cursor(); }   // ROW: the slot picked
     int rowRound() const { return rowMode_.round(); }     // the Round the song is, 0 none
-    static constexpr int kDeckTable = 0, kDeckSong = 1;   // DECK's faces (modes/Views.cpp kDeck)
+    static constexpr int kDeckTable = 0, kDeckSong = 1, kDeckChanges = 2;   // DECK's faces (modes/Views.cpp kDeck)
     bool onTable() const { return ps.mode == Mode::Song && deckFace_ == kDeckTable; }   // DECK's TABLE face is on screen: the lane keys are the hand's cards
-    bool onSong() const { return ps.mode == Mode::Song && deckFace_ == kDeckSong; }
+    bool onSong() const { return ps.mode == Mode::Song && deckFace_ != kDeckTable; }   // SONG or CHANGES: the same page (modes/RowMode.h)
+    bool onChanges() const { return ps.mode == Mode::Song && deckFace_ == kDeckChanges; }
+    int rowPlaySlot() const { return rowMode_.playSlot(); }   // where PLAY would start the song
+    int rowChange() const { return rowMode_.change(); }   // and the change picked in it, an index of Project::rowEvents, or -1
     int handCursor() const { return tableMode_.cursor(); }   // TABLE: the hand slot picked
     int harmonySlot() const { return harmonyMode_.slot(); }   // HARMONY: the progression's slot cursor
     int fxLaneDuck() const { return fxMode_.laneDuck(); }   // the lane's DUCK as FX's DUCK row shows it
@@ -281,6 +291,7 @@ class Ui : public Panel, public ViewSource {
     void deleteSlot() override;
     void exportSong() override;
     void okKey();   // three bars, where the page has no use of its own for it
+    void setDeckFace(int f);
     void rowKey(int key);   // DECK held + a lane key: that Ground into the song
     void leaveSong();
     void loaded();
@@ -390,7 +401,7 @@ class Ui : public Panel, public ViewSource {
     uint32_t lastClear_ = 0;
     bool hasClearPress_ = false;
     // A press that would lose work asks, and again within kAskMs does it; any other key or knob lets the question go (SHIFT may be let go and held again).
-    enum class Ask : uint8_t { None, Save, Song };
+    enum class Ask : uint8_t { None, Save, Song, Show };
     Ask ask_ = Ask::None;
     int askOn_ = 0;                     // what it is about (a slot, the undos there are)
     uint32_t askAt_ = 0;
@@ -423,6 +434,23 @@ class Ui : public Panel, public ViewSource {
     uint32_t glowSteps() const;
     uint32_t lastGlow_ = 0;
 
+    // The show: what the panel had, and what the player had on the table. Their song itself waits in the card store's draft.
+    static constexpr int kShowLanes = (int)Key::Count, kShowKnobs = kShowLanes + kLanes, kNoInput = -1;   // what an input is called: a key, a lane key, a knob
+    struct Show {
+        bool on = false, rec = false;
+        uint8_t pat = 0, round = 0;
+        int16_t endedBy = kNoInput;   // its release, or the rest of its turn, is the show's too
+        uint32_t endedAt = 0, starts = 0, landed = 0;
+        int page = -1;                // which of its pages is on
+        PanelState ps;
+        Throws throws;
+        CardTable cards;
+    };
+    Show show_;
+    bool showTook(int input, bool down);
+    void endShow();
+    void showTick();
+
     PlayMode playMode_;         // the controllers (modes/): each owns its own view-state
     ProjectMode projectMode_;   //   the view, the MIDI lane
     StepMode stepMode_;         //   the view, and the tracker (its cursor row, popover, IN SCALE)
@@ -436,7 +464,7 @@ class Ui : public Panel, public ViewSource {
     ListenMode listenMode_;     //   the selected lane's four listen columns
     RowMode rowMode_;           //   DECK's ROW face: the song row's slot cursor
     TableMode tableMode_;       //   DECK's TABLE face: the hand slot picked
-    uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong (the double ring always opens TABLE: design 13.2)
+    uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong, kDeckChanges (the double ring always opens TABLE: design 13.2)
     HarmonyMode harmonyMode_;   //   INFO's face, the progression's slot cursor
     SourceMode sourceMode_;     //   (none: the lane's head is the state)
     uint32_t songKitSeen_ = 0;  // SongKitLog::moved, as last looked at
