@@ -65,7 +65,7 @@ add_executable(storage_test storage/test_storage.cpp storage/test_card.cpp stora
     ${FW}/app/MidiMap.cpp ${FW}/app/MidiPhrase.cpp ${FW}/app/FactoryPhrases.cpp ${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c
     ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c ${FF}/src/ffunicode.c)
 target_include_directories(storage_test PRIVATE storage storage/hal ${FW} ${FF}/App ${FF}/Target ${FF}/src)
-target_compile_definitions(storage_test PRIVATE ENABLE_DCACHE=1 SD_DMA_REACHES=sd_model_reaches DBOY_COST_LEAN=1 DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops")
+target_compile_definitions(storage_test PRIVATE ENABLE_DCACHE=1 DBOY_KEEP_PLAYING=1 SD_DMA_REACHES=sd_model_reaches DBOY_COST_LEAN=1 DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops")
 set_source_files_properties(${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c
     ${FF}/src/ffunicode.c PROPERTIES COMPILE_OPTIONS -w)
 add_test(NAME storage COMMAND storage_test)
@@ -534,6 +534,12 @@ add_executable(recovery_test board/test_recovery.cpp)
 target_include_directories(recovery_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(recovery_test PRIVATE -Wall -Wextra)
 add_test(NAME recovery COMMAND recovery_test)
+
+# A crash's record over a restart, and what the next start makes of it (release review A9)
+add_executable(crash_log_test board/test_crash_log.cpp)
+target_include_directories(crash_log_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(crash_log_test PRIVATE -Wall -Wextra)
+add_test(NAME crash_log COMMAND crash_log_test)
 
 # The headless play-through: hit-list goldens, the interrupt-race harness, play_run (tests/play/CMakeLists.txt; the WASM side is web/test/play.mjs)
 add_subdirectory(play)

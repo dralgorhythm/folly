@@ -126,12 +126,16 @@ class TempOverlay : public Overlay {
             addTo(at, wide, did, lo, hi);   // (what plays is TEMP's: nobody needs to know how much of the step it had room for)
         } else {
             did = addTo(at, wide, d, lo, hi);
-            home = wide == 2 ? *(int16_t*)at : *(uint8_t*)at;
+            home = valueAt(at, wide);
         }
         int knob = 0;
         const int s = log_.worlds ? worldKnobAt(off, ground(), knob) : -1;
         if (s >= 0) log_.worldHome[s][knob] = (uint8_t)home;
         return did;
+    }
+    DBOY_COLD int home(const void* at, int wide) const override {
+        const TempEdit* e = tempAway(log_) ? find((uint32_t)((const uint8_t*)at - (const uint8_t*)&pj_)) : nullptr;
+        return e ? e->home : valueAt(at, wide);
     }
     // The held knobs go with their worlds. If either world has a home copy, both need one: the slots start over with each other's.
     DBOY_COLD void swapWorlds(Ground& g) override {
@@ -152,7 +156,7 @@ class TempOverlay : public Overlay {
     }
 
    protected:
-    TempEdit* find(uint32_t off) {
+    TempEdit* find(uint32_t off) const {
         for (int i = 0; i < log_.n; ++i) if (log_.e[i].off == off) return &log_.e[i];
         return nullptr;
     }

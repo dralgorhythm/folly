@@ -1,0 +1,110 @@
+#include "gfx/pages/Page.h"
+
+namespace gfx::page {
+
+// ---- cards, drawn as cards (Jordan 2026-12-21: "why aren't they cards?"): cream stock with an inked border, a band in the slot's colour
+// (WHEN / WHAT / WHERE; a Starter is gold), the suit's pip in the band's corner (a Dare a burst, a Move an arrow, a Starter a sun), the
+// name in ink, and LIFE (bars before it lifts itself) as pips along the foot. The table's cards are big and also carry the card's line.
+static uint32_t slotColour(CardSlot s) {
+    switch (s) {
+        case CardSlot::When: return 0x5f86bf;
+        case CardSlot::What: return 0xd9773f;
+        case CardSlot::Where: return 0x8db45a;
+        default: return 0xddb24a;   // a Starter
+    }
+}
+
+// The suit's pip, in art pixels (3 px), centred on (x, y): a Dare an exclamation, a Move an arrow to the right, a Starter a sun.
+static void suitPip(Canvas& cv, int x, int y, CardSuit s, uint32_t c) {
+    constexpr int P = 3;
+    if (s == CardSuit::Dare) {
+        cv.fill(x - P, y - 4 * P, 2 * P, 5 * P, c);
+        cv.fill(x - P, y + 2 * P, 2 * P, 2 * P, c);
+    } else if (s == CardSuit::Move) {
+        cv.fill(x - 4 * P, y - P / 2 - P / 2, 6 * P, 2 * P, c);
+        for (int k = 0; k < 4; ++k) cv.fill(x + P - k * P, y - k * P - P, P, (2 * k + 2) * P - P + P, c);   // count-ok: the arrow head's four steps
+    } else {
+        cv.fill(x - 2 * P, y - 2 * P, 4 * P, 4 * P, c, 255, 3);
+        cv.fill(x - P / 2, y - 4 * P, P, P, c); cv.fill(x - P / 2, y + 3 * P, P, P, c);
+        cv.fill(x - 4 * P, y - P / 2, P, P, c); cv.fill(x + 3 * P, y - P / 2, P, P, c);
+    }
+}
+
+// The card's sigil: a 7 x 5 pattern mirrored left to right, from its id (each card its own picture), in pixels of `px`, centred on x.
+static void sigil(Canvas& cv, int x, int y, int px, uint16_t id, uint32_t c, uint32_t frame) {
+    uint32_t h = 2166136261u ^ id;
+    for (int k = 0; k < 4; ++k) h = (h ^ (h >> 13)) * 16777619u;   // count-ok: hash mixing rounds
+    const int w = 7 * px, x0 = x - w / 2;
+    cv.fill(x0 - px, y - px, w + 2 * px, 5 * px + 2 * px, frame, 255, 2);
+    int bit = 0;
+    for (int r = 0; r < 5; ++r)   // count-ok: the sigil's five rows
+        for (int col = 0; col < 4; ++col, ++bit)   // count-ok: half of the seven columns, mirrored
+            if ((h >> bit) & 1 || (col == 3 && r == 2)) {   // the middle always has a heart
+                cv.fill(x0 + col * px, y + r * px, px, px, c);
+                if (col < 3) cv.fill(x0 + (6 - col) * px, y + r * px, px, px, c);
+            }
+}
+
+// One card at (x, y), w x h. `big`: the table's size, with the card's line. `lit`: on the table (from the hand: raised and ringed).
+static void drawCard(Canvas& cv, int x, int y, int w, int h, const CardDef& d, bool big, bool lit, uint32_t acc) {
+    const uint32_t band = slotColour(d.slot);
+    const int bandH = big ? 30 : 22;
+    cv.fill(x + 3, y + 4, w, h, 0x000000, 90, 4);                       // its shadow on the table
+    cv.fill(x, y, w, h, kCardInk, 255, 4);                              // the inked edge
+    cv.fill(x + 3, y + 3, w - 6, h - 6, kCardStock, 255, 2);            // the stock
+    cv.fill(x + 3, y + h - 9, w - 6, 6, kCardShade);                    // a worn foot
+    cv.fill(x + 6, y + 6, w - 12, bandH, band, 255, 1);                 // the slot's band
+    suitPip(cv, x + 6 + 14, y + 6 + bandH / 2, d.suit, kCardStock);
+    const char* slot = d.slot == CardSlot::When ? "WHEN" : d.slot == CardSlot::What ? "WHAT" : d.slot == CardSlot::Where ? "WHERE" : "START";
+    if (big) cv.text(F::kDisplay600_16, x + w - 12, y + 6 + (bandH - 18) / 2, slot, kCardStock, Align::Right, kLs06);
+    if (big) sigil(cv, x + w / 2, y + 6 + bandH + 12, 5, d.id, band, kCardShade);
+    const int ty = y + 6 + bandH + (big ? 50 : 6);
+    const int nl = wrapText(cv, big ? F::kDisplay700_22 : F::kDisplay600_16, x + 8, ty, w - 16, big ? 24 : 18, big ? 2 : 3, d.name, kCardInk, Align::Center);
+    if (big && d.line) {
+        cv.fill(x + w / 2 - 20, ty + nl * 24 + 6, 40, 2, kCardLine);                         // a rule under the name
+        wrapText(cv, F::kMono400_16, x + 12, ty + nl * 24 + 16, w - 24, 18, 2, d.line, kCardLine, Align::Center);
+    }
+    const int lives = d.life > 8 ? 8 : d.life;                                                // LIFE as pips on the foot (none: it stays)
+    for (int k = 0; k < lives; ++k) cv.fill(x + w / 2 - lives * 5 + k * 10 + 2, y + h - 17, 6, 6, kCardInk, 255, 1);
+    if (lit) cv.stroke(x - 4, y - 4, w + 8, h + 8, 3, acc, false, 255, 7);
+}
+
+// An empty place: a dashed outline (and its slot's name, on the table).
+static void cardPlace(Canvas& cv, int x, int y, int w, int h, const char* name, uint32_t c) {
+    cv.stroke(x, y, w, h, 2, c, true, 150, 4);
+    if (name) cv.text(F::kDisplay600_16, x + w / 2, y + h / 2 - 9, name, c, Align::Center, kLs06);
+}
+
+// HAND held (design L15, section 11 rule 5: a hold is a peek): the table's three cards big on top, the hand fanned below, one card per lane
+// key (its number under it); a card on the table is raised and ringed in the hand (its key lifts it).
+void drawHand(Canvas& cv, const Ui& ui, uint32_t acc) {
+    const Project& pj = ui.project();
+    const CardTable& table = ui.transport().cards;
+    constexpr int kTop = 92, kBigW = 216, kBigH = 196, kBigGap = 24;
+    constexpr int kHandTop = 304, kCardW = 84, kCardH = 116, kPitch = 92;
+    static constexpr const char* kSlotName[] = {"WHEN", "WHAT", "WHERE"};
+    static_assert(sizeof(kSlotName) / sizeof(kSlotName[0]) == kTableSlots, "a name per table slot");
+    cv.fill(0, kTop - 6, kWidth, kPillY - kTop, kScreenBg, 235);
+    const int sx0 = (kWidth - kTableSlots * kBigW - (kTableSlots - 1) * kBigGap) / 2;
+    for (int s = 0; s < kTableSlots; ++s) {
+        const CardDef* d = cardById(table.idAt((CardSlot)s));
+        const int x = sx0 + s * (kBigW + kBigGap);
+        if (d) drawCard(cv, x, kTop, kBigW, kBigH, *d, true, false, acc);
+        else cardPlace(cv, x, kTop, kBigW, kBigH, kSlotName[s], kDim);
+    }
+    const int hx0 = (kWidth - (cap::kHandSlots - 1) * kPitch - kCardW) / 2;
+    for (int i = 0; i < cap::kHandSlots; ++i) {
+        const uint16_t id = pj.hand[i];
+        const CardDef* d = cardById(id);
+        const int centre2 = 2 * i - (cap::kHandSlots - 1);                    // the fan: cards drop toward the ends
+        const int x = hx0 + i * kPitch, y = kHandTop + centre2 * centre2 / 8;
+        const bool down = d && d->slot != CardSlot::None && table.idAt(d->slot) == id;
+        if (d) drawCard(cv, x, down ? y - 12 : y, kCardW, kCardH, *d, false, down, acc);
+        else cardPlace(cv, x, y, kCardW, kCardH, nullptr, kOffText);
+        Str<4> no;
+        no.num(i + 1);
+        cv.text(F::kMono600_18, x + kCardW / 2, kPillY - 22, no.c_str(), d ? kCapInk : kDim, Align::Center);
+    }
+}
+
+}  // namespace gfx::page

@@ -232,6 +232,8 @@
   "NotUndone": "NOT UNDONE",
   "SlotEmpty": "SLOT # IS EMPTY: TURN ROW LEFT FOR NEW",
   "WorkUnreadable": "LAST SONG UNREADABLE: THIS IS THE DEMO",
+  "CrashSongBack": "RESTARTED AFTER A CRASH: LAST SONG IS BACK",
+  "CrashDemo": "CRASHED TWICE: SONG SET ASIDE, THIS IS THE DEMO",
   "WorkNotKept": "WORK NOT KEPT: CARD WRITE FAILED",
   "SlotUnreadable": "SLOT # UNREADABLE",
   "SlotNotDeleted": "SLOT # NOT DELETED",

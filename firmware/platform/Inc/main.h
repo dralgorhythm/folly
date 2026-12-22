@@ -187,6 +187,13 @@ void Error_Handler(void);
 #define LCD_D9_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
+/* FIREFORK (dboy): board/CrashGuard.h. crashAlive: long work that goes on (a card transfer, a start-up step) is not a hang */
+#if DBOY_CRASH_GUARD
+void crashAlive(void);
+void crashHalt(uint32_t caller);
+#else
+#define crashAlive() ((void)0)
+#endif
 
 /* USER CODE END Private defines */
 
