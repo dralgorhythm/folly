@@ -177,7 +177,7 @@ option(DBOY_I2C_RECOVERY "Free a stuck keypad/codec or LED bus and set its chips
 option(DBOY_I2S_RECOVERY "Restart the audio transfer after a DMA or I2S error" ON)
 option(DBOY_RECOVERY_DRILL "TEST BUILDS ONLY: a board session can cause a bus or audio fault every 10 s" OFF)
 # A crash or a hang restarts the board into the kept song and writes its cause to the card. The drill crashes it once in each way, in a session's drill run. See board/CrashGuard.h.
-option(DBOY_CRASH_GUARD "Watchdog, and restart after a crash (staged: not yet verified on the board)" OFF)
+option(DBOY_CRASH_GUARD "Watchdog, and restart after a crash" ON)
 option(DBOY_CRASH_DRILL "TEST BUILDS ONLY: a board session can crash the board in each way, one after the other" OFF)
 foreach(_opt DBOY_I2C_RECOVERY DBOY_I2S_RECOVERY DBOY_RECOVERY_DRILL DBOY_CRASH_GUARD DBOY_CRASH_DRILL)
     if(${_opt})
