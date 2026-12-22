@@ -1,6 +1,8 @@
 #ifndef __APP_MODES_ROWMODE_H
 #define __APP_MODES_ROWMODE_H
 
+#include <memory>
+
 #include "app/modes/ModeController.h"
 
 namespace app {
@@ -27,6 +29,13 @@ class RowMode final : public ModeController {
     bool key(Key k) override;
     int round() const;              // the Round the song is, as it was dealt; 0: it is none, or has been edited since
 
+    // What STARTER or ROUND would deal, from a turn of it until it is dealt, another knob or key takes over, or kShowMs: the project as it would
+    // be, for the page to draw faint. Null: none. `ground`: the Ground a Starter would make, -1 for a Round.
+    int roundPick() const { return round_; }
+    static constexpr uint32_t kShowMs = 5000;
+    const Project* wouldBe(int* ground = nullptr) const;
+    bool lapsed();   // (every pass) true once, when it goes by itself
+
     int cursor() const;             // the slot picked, inside the row (0 for an empty row)
     void writeGround(int ground);   // the slot under the cursor plays `ground` (an empty row, or the cursor past its end: a new slot), and the cursor moves on
 
@@ -35,7 +44,12 @@ class RowMode final : public ModeController {
     int ground() const;   // the Ground the bottom knobs act on: the picked slot's, or the one on show when the song has no slot
     void deal();   // SHIFT + OK: the Starter under the knob makes the picked slot's Ground (an empty row: the Ground on show)
     void dealRound();   // SHIFT + PRINT
+    enum class Shows : uint8_t { Nothing, Starter, Round };
+    void show(Shows what);
     Panel& p_;
+    const std::unique_ptr<Project> would_{new Project};   // (on the SDRAM heap, at start-up)
+    Shows shows_ = Shows::Nothing;
+    uint32_t showAt_ = 0;
     uint8_t cursor_ = 0;
     uint8_t starter_ = 0;   // the Starter under the STARTER knob (app/Starters.h kStarters)
     uint8_t round_ = 1;     // the Round under the ROUND knob

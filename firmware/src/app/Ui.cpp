@@ -1789,6 +1789,7 @@ void Ui::tick() {
     if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; homeCount_ = 0; say(Toast::KitTookTweak); }
     if (tp_.kit.settled != tp_.kit.landed) undo_.follows();
     settleKitSwap(pj_, tp_, engine_);   // a kit that landed: its engine locks in the Grounds that were not playing (app/KitSwap.h)
+    if (rowMode_.lapsed()) dirty();
     songKitStage(pj_, tp_);
     if (songKitSeen_ != tp_.songKit.moved) { songKitSeen_ = tp_.songKit.moved; engine_.wavesChanged(); ensurePage(); dirty(); }   // the song changed the kit
     settle();

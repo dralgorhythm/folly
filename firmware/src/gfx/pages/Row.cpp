@@ -56,18 +56,24 @@ void drawSheet(Canvas& cv, const Project& pj, int ground, int x, int bar, int ph
 }  // namespace
 
 void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    const Project& pj = ui.project();
-    const int n = pj.rowLen, cur = ui.rowCursor();
-    const bool live = f.tp.playing && f.tp.songPlaying;
+    int dealt = -1;   // the Ground a Starter would make
+    const Project* const would = ui.rowWouldBe(&dealt);   // STARTER or ROUND is being turned: the song as it would be, what is new in it faint
+    const Project& pj = would ? *would : ui.project();
+    const bool round = would && dealt < 0;
+    const int n = pj.rowLen, cur = round ? 0 : ui.rowCursor();
+    const bool live = f.tp.playing && f.tp.songPlaying && !round;
+    constexpr uint8_t kFaint = 130;   // count-ok: an alpha
     constexpr int kX = 32, kW = 896;
     Text t;
-    if (const int r = ui.rowRound()) t.add("ROUND ").num(r);
+    if (round) t.add("ROUND ").num(ui.rowRoundPick());
+    else if (const int r = ui.rowRound()) t.add("ROUND ").num(r);
     else t.add("SONG");
     cv.text(F::kDisplay600_16, kX, 102, t.c_str(), kDim, Align::Left, kLs04);
     t.clear();
     if (!n) {   // the first sheet waits off the roll: the Ground on show, and the key that puts it on
-        cv.text(F::kMono400_16, 224, 101, "NO SONG YET", kInk);
+        cv.text(F::kMono400_16, 224, 101, would ? "NOT DEALT YET" : "NO SONG YET", kInk);
         drawSheet(cv, pj, f.tp.pat, kX, 0, -1, nullptr, false);
+        if (would) cv.fill(kX, kSheetY, kSheetW, kSheetH, kScreenBg, kFaint);
         t.add("GROUND ").num(f.tp.pat + 1);
         cv.text(F::kDisplay600_16, kX + 14, kSheetY + 20, t.c_str(), kCardInk, Align::Left, kLs06);
         cv.stroke(kX + kSheetW + 12, kSheetY, kW - kSheetW - 12, kSheetH, 2, kOffText, true, 255, 4);
@@ -79,7 +85,8 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     uint32_t total = 0;
     for (int s = 0; s < n; ++s) total += app::rowSlotSteps(pj, s);
     t.num(n).add(n == 1 ? " SLOT" : " SLOTS").add(GLYPH_DOT).num((int)(total / cap::kStepsPerBar)).add(" BARS").add(GLYPH_DOT).add(pj.rowLoop ? "LOOPS" : "PLAYS ONCE");
-    if (live) t.add(ui.taking() ? GLYPH_DOT "RECORDING" : GLYPH_DOT "PLAYING");
+    if (would) t.add(GLYPH_DOT "NOT DEALT YET");
+    else if (live) t.add(ui.taking() ? GLYPH_DOT "RECORDING" : GLYPH_DOT "PLAYING");
     else t.add(GLYPH_DOT "PLAY STARTS AT SLOT ").num(cur + 1);
     cv.text(F::kMono400_16, 224, 101, t.c_str(), kInk);
     if (live && f.tp.playRow < n) {   // the card on its way, and how far off it is
@@ -138,6 +145,10 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         for (; ev < pj.nRowEvents && pj.rowEvents[ev].slot <= s; ++ev) mark(pj.rowEvents[ev], kAmber, kWarn);
         for (int i = 0; i < ui.take().count(); ++i) mark(ui.take().at(i), kWarn, kWarn);   // the take's, as they land
         at += steps;
+        if (round || sl.ground == dealt) {
+            cv.fill(x0, kY, w, kH, kScreenBg, kFaint, 3);
+            if (seen) cv.fill(x, kSheetY, kSheetW - 1, kSheetH, kScreenBg, kFaint);
+        }
         if (!seen) continue;
         if (s == cur) cv.stroke(x + 1, kSheetY - 2, kSheetW - 3, kSheetH + 4, 4, acc, false, 255, 4);
         t.clear();

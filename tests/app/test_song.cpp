@@ -7,6 +7,7 @@
 
 #include "HostServices.h"
 #include "LaneEd.h"
+#include "app/Model.h"
 #include "app/KitSwap.h"
 #include "app/MidiExport.h"
 #include "app/Row.h"
@@ -385,8 +386,38 @@ static void testSongKit() {
     }
 }
 
+// STARTER and ROUND show what they would deal (RowMode::wouldBe): the very song or Ground the deal then makes, and the project untouched until it does.
+static void testWouldBe() {
+    Rig r;
+    makeDemo(*r.pj);
+    r.ui->tick();
+    const std::unique_ptr<Project> was(new Project(*r.pj)), would(new Project);
+    int ground = 5;
+    r.key(Key::Glob); r.key(Key::Right);
+    ok(!r.ui->rowWouldBe(&ground), "nothing is shown until a knob is turned");
+    r.ui->turn(7, 6);
+    ok(r.ui->rowWouldBe(&ground) && ground == -1 && !r.pj->rowLen && !memcmp((const void*)r.pj.get(), (const void*)was.get(), sizeof(Project)), "ROUND shows a song and changes none");
+    *would = *r.ui->rowWouldBe(&ground);
+    r.ui->keyDown(Key::Shift); r.key(Key::Add); r.ui->keyUp(Key::Shift);
+    ok(r.pj->rowLen && rowMark(*r.pj) == rowMark(*would) && !r.ui->rowWouldBe(&ground), "dealt, it is that song, and the picture goes");
+    r.ui->turn(3, 2);
+    ok(r.ui->rowWouldBe(&ground) && ground == r.pj->row[0].ground, "STARTER shows the picked slot's Ground");
+    *would = *r.ui->rowWouldBe(&ground);
+    r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
+    ok(!memcmp((const void*)&r.pj->grounds[ground], (const void*)&would->grounds[ground], sizeof(Ground)), "dealt, it is that Ground");
+    r.ui->turn(7, 1);
+    r.ui->turn(0, 1);
+    ok(!r.ui->rowWouldBe(&ground), "another knob ends it");
+    r.ui->turn(7, 1);
+    r.sv.now += 4000; r.ui->tick();
+    ok(r.ui->rowWouldBe(&ground), "it stays a few seconds");
+    r.sv.now += 2000; r.ui->tick();
+    ok(!r.ui->rowWouldBe(&ground), "and goes by itself");
+}
+
 int main() {
     testSongLeaves();
+    testWouldBe();
     testSongKit();
     testBarsUnderThePlayhead();
     testNextCard();
