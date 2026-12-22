@@ -50,12 +50,12 @@ static void showNote(const BindCtx& x, int v, Cell& c) {
     c.label.add(smp && !follows ? "PITCH" : "NOTE");
     if (stepDegree(x.pj, x.ln, v, c.value)) {   // a KEY or CHORD lane (H04c): the degree or chord tone, and on a synth KEY lane what plays
         const int m = smp ? -1 : stepPitch(x.pj, x.ln, v);   // (a sampler's pitch is its sample's root, tuned to the key: no note to name)
-        if (m >= 0) noteName(c.dest, m);
+        if (m >= 0) noteName(c.dest, m, Spelling(x.pj));
         return;
     }
     c.value.sgn(v);
     if (smp) c.value.add(" st");
-    else noteName(c.dest, clampi(scaleNote(x.ln.root + v, x.pj.key, x.pj.scale), 0, 127));   // what plays: a high root and +24 run out of notes (as StepMode::TrNote)
+    else noteName(c.dest, clampi(scaleNote(x.ln.root + v, x.pj.key, x.pj.scale), 0, 127), Spelling(x.pj));   // what plays: a high root and +24 run out of notes (as StepMode::TrNote)
 }
 static void showGate(const BindCtx&, int v, Cell& c) { c.value.fixed(gateLen(v) / (double)kGatePerStep, gateLen(v) < kGateWhole ? 2 : 0); }
 static void showArpMode(const BindCtx&, int v, Cell& c) { c.value.add(kArpModes[v]); }
@@ -63,7 +63,7 @@ static void showArpRate(const BindCtx&, int v, Cell& c) { c.value.ch('x').num(kA
 static void showChord(const BindCtx&, int v, Cell& c) { c.value.add(kChords[v].name); }
 static void showVoicing(const BindCtx&, int v, Cell& c) { c.value.add(v ? "OPEN" : "CLOSE"); }
 static void showStrum(const BindCtx&, int v, Cell& c) { c.value.num(v).add(" ms"); }
-static void showKey(const BindCtx&, int v, Cell& c) { c.value.add(kNoteNames[v]); }
+static void showKey(const BindCtx& x, int v, Cell& c) { c.value.add(Spelling(v, x.pj.scale)(v)); }
 static void showScale(const BindCtx&, int v, Cell& c) { c.value.add(kScales[v].name); }
 static void showMidiCh(const BindCtx&, int v, Cell& c) { if (v) c.value.add("CH ").num(v); else c.value.add("OFF"); }
 static void showMidiNote(const BindCtx& x, int v, Cell& c) {
@@ -74,7 +74,7 @@ static void showMidiNote(const BindCtx& x, int v, Cell& c) {
     // (a synth lane alone keeps its note for when it shares the channel)
     c.label.add(smp && !shared ? "BASE NOTE" : "TRIG NOTE");
     c.value.num(v).ch(' ');
-    noteName(c.value, v);
+    noteName(c.value, v, Spelling(x.pj));
 }
 static void showPan(const BindCtx&, int v, Cell& c) {   // COLOUR PAN, -1000..1000: L, the middle, R in percent
     if (v == 0) c.value.add("CENTRE");

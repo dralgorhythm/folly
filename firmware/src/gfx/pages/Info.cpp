@@ -43,7 +43,7 @@ static void drawMidi(Canvas& cv, const Ui& ui, uint32_t acc) {
             for (int k = 0; k < kLanes && same < 0; ++k) if (k != i && pj.sounds[k].midiCh == m.midiCh && pj.sounds[k].midiNote == m.midiNote) same = k;
         const uint32_t c = same >= 0 ? kWarn : kPartHex[i];
         Text note;   // the cable leaves from after its note's label
-        if (lanesOnChannel(pj, m.midiCh) > 1 || samplerOf(pj, i)) { note.num(m.midiNote).ch(' '); noteName(note, m.midiNote); }
+        if (lanesOnChannel(pj, m.midiCh) > 1 || samplerOf(pj, i)) { note.num(m.midiNote).ch(' '); noteName(note, m.midiNote, Spelling(pj)); }
         else note.add("all");
         const int ya = rowY(i), yb = sockY[m.midiCh], xa = plugX + 34 + Canvas::measure(i == selLane ? F::kMono600_18 : F::kMono400_16, note.c_str()), xb = sockX - 14;
         const int sag = 10 + (ya > yb ? ya - yb : yb - ya) / 6;
@@ -69,14 +69,14 @@ static void drawMidi(Canvas& cv, const Ui& ui, uint32_t acc) {
         cv.fill(60, y + 3, 30, rowH - 7, kPartHex[i], 255, 3);
         Text what;
         if (smp) what.add(lib.count ? lib.items[clampi(sampleOf(pj, i), 0, lib.count - 1)].name : "?");
-        else { what.add("synth, root "); noteName(what, ui.pattern().lanes[i].root); }
+        else { what.add("synth, root "); noteName(what, ui.pattern().lanes[i].root, Spelling(pj)); }
         cv.text(F::kMono400_16, 120, ty, what.c_str(), fg, Align::Left, 0, 220);
         // the plug
         cv.fill(plugX - 6, cy - 6, 18, 12, kCardInk, 255, 3);
         cv.fill(plugX - 4, cy - 4, 14, 8, m.midiCh ? kPartHex[i] : kOffText, 255, 2);
         if (!m.midiCh) { cv.text(F::kMono400_16, plugX + 24, ty, "OFF", kDim); continue; }
         Text note;
-        if (lanesOnChannel(pj, m.midiCh) > 1 || smp) { note.num(m.midiNote).ch(' '); noteName(note, m.midiNote); }
+        if (lanesOnChannel(pj, m.midiCh) > 1 || smp) { note.num(m.midiNote).ch(' '); noteName(note, m.midiNote, Spelling(pj)); }
         else note.add("all");
         cv.text(sel ? F::kMono600_18 : F::kMono400_16, plugX + 24, ty, note.c_str(), sel ? kInk : kCellText);
     }
@@ -105,7 +105,7 @@ static void chordLabels(const Project& pj, int scale, int degree, int stack, Str
     int iv[kMaxChordNotes];
     const int n = diatonicChord(scale, degree, kTriad + stack, iv), type = chordType(iv, n);
     romanName(roman, degree, type);
-    chordName(name, chordRoot(pj.key, scale, degree), iv, n);
+    chordName(name, chordRoot(pj.key, scale, degree), iv, n, Spelling(pj));
 }
 
 // The keyboard HARMONY draws its chords on: four octaves from a C, counted in semitones from the second one.
@@ -151,7 +151,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
     const bool live = tp.playing;
     const int len = clampi(pg.length, 1, cap::kChordSlots), cur = ui.harmonySlot();
     Text t;
-    t.add(kNoteNames[pj.key]).ch(' ').add(kScales[pj.scale].name);
+    t.add(Spelling(pj)(pj.key)).ch(' ').add(kScales[pj.scale].name);
     t.add(GLYPH_DOT).num(len).add(len == 1 ? " CHORD" : " CHORDS");
     if (pg.advance == ADV_WORLD) {
         const worlds::WorldDesc* d = pg.world < cap::kWorldSlots ? worlds::find(ui.pattern().worlds[pg.world].type) : nullptr;
@@ -233,7 +233,7 @@ void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState&, uint32_t acc) {
     cv.text(F::kDisplay600_16, 32, 102, "PROJECT", sel ? acc : kDim, Align::Left, kLs04);
     cv.text(F::kMono400_16, 224, 101, "CLOCK" GLYPH_DOT "TEMP RELEASE AND LAND", kInk);
     Text t;
-    t.add("KEY ").add(kNoteNames[pj.key]).ch(' ').add(kScales[pj.scale].name).add(GLYPH_DOT "SET ON HARMONY, ").add(app::keymap::capOf(Key::Left));
+    t.add("KEY ").add(Spelling(pj)(pj.key)).ch(' ').add(kScales[pj.scale].name).add(GLYPH_DOT "SET ON HARMONY, ").add(app::keymap::capOf(Key::Left));
     cv.text(F::kMono400_16, 224, 131, t.c_str(), kDim);
     // whose work this is and its licence (GPL-3.0 section 5d); the whole list is the site's credits page
     cv.text(F::kMono400_16, 932, 101, "FOLLY, BUILT ON NEMESIS BY ULF SANDFROST", kDim, Align::Right);
