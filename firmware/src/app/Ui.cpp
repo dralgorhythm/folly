@@ -137,7 +137,13 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
             break;
         }
         case B::Length: c.label.add("LENGTH"); c.value.num(ln.len); c.bar = ln.len / (float)kLenMax; break;
-        case B::Hits: c.label.add("HITS"); c.value.num(ln.euK); c.bar = ln.len ? (float)ln.euK / ln.len : 0; break;
+        case B::Hits:
+            c.label.add("HITS");
+            c.value.num(ln.euK);
+            c.bar = ln.len ? (float)ln.euK / ln.len : 0;
+            c.dis = ln.source != SRC_STEPS && ln.source != SRC_EUCLID;   // (a turn would take the lane off its world, phrase or leader)
+            if (c.dis) c.why = Toast::SourceMakesHits;
+            break;
         default: break;
     }
     finishCell(i, c);
@@ -764,11 +770,6 @@ void Ui::pressKey(Key k) {
         case Key::Lane: setMode(Mode::Play); break;   // HOME (design 11.3)
         case Key::SongK: undo(ps.shift); break;        // UNDO; SHIFT: REDO
         case Key::Left: case Key::Right:   // the faces of the page; on a page of one face, the lanes
-            if (ps.shift && ps.mode == Mode::Play) {   // SHIFT + ◁ ▷ on HOME: the Ground before or after (until DECK holds them: design L9)
-                const int from = tp_.nextPat >= 0 ? tp_.nextPat : tp_.pat;
-                selectPattern(clampi(from + (k == Key::Right ? 1 : -1), 0, kGrounds - 1));
-                break;
-            }
             if (!stepFace(k == Key::Right ? 1 : -1)) selectLane((ps.sel + (k == Key::Right ? 1 : kLanes - 1)) % kLanes);
             break;
         // on a screen with a list (SONG rows, BROWSE, FX views, PROJECT card slots) the mode takes up/down; elsewhere they pick a lane
