@@ -162,6 +162,7 @@ bool collect(Project& pj, int song, uint64_t len, Collector& c) {
         seq->process(kBlock, 0);
         at += kBlock;
     }
+    seq->process(kBlock, 0);   // (stopped: a song leaves the project as it found it, on this transport's table)
     c.endAll(at);
     return !c.full;
 }
