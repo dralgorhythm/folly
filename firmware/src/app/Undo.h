@@ -11,6 +11,7 @@
 #include "app/Fmt.h"
 #include "app/KitSwap.h"
 #include "app/Model.h"
+#include "app/ProjectParts.h"
 #include "app/Transport.h"
 #include "app/UndoJournal.h"
 #include "app/roles/EngineControl.h"
@@ -357,9 +358,9 @@ private:
     void range(int i, size_t& from, size_t& to) const {
         using P = Project;
         switch (i) {
-            case 0: from = 0; to = offsetof(P, idle); return;
-            case 1: from = offsetof(P, sounds); to = offsetof(P, grounds); return;
-            case 2: from = offsetof(P, grounds) + (size_t)ground_ * sizeof(Ground); to = from + sizeof(Ground); return;
+            case 0: from = 0; to = parts::kOwnFrom; return;
+            case 1: from = parts::kSounds; to = parts::kSoundsTo; return;
+            case 2: from = parts::groundAt(ground_); to = from + sizeof(Ground); return;
             case 3: from = offsetof(P, row); to = sizeof(P); return;   // (the song row, the kit id, the clock)
             case kHot: from = offsetof(P, grounds); to = offsetof(P, loops); return;   // (the slices are last in it)
             case kHot + 1: from = offsetof(P, phrases); to = offsetof(P, row); return;
@@ -369,7 +370,7 @@ private:
         if (i >= kFar) {   // the Grounds the cards are on, or were at the last look, when that is not the one on show
             uint32_t far = far_;
             for (int k = i - kFar; k > 0; --k) far &= far - 1;
-            from = far ? offsetof(P, grounds) + (size_t)__builtin_ctz(far) * sizeof(Ground) : 0;
+            from = far ? parts::groundAt(__builtin_ctz(far)) : 0;
             to = far ? from + sizeof(Ground) : 0;
             return;
         }
@@ -444,17 +445,14 @@ private:
         }
         own_ = own;
     }
-    static bool ofKit(size_t from, size_t to) {
-        const auto in = [&](size_t a, size_t n) { return from >= a && to <= a + n; };
-        return in(offsetof(Project, sounds), sizeof(Project::sounds)) || in(offsetof(Project, fx), sizeof(Project::fx)) || in(offsetof(Project, kit), sizeof(Project::kit));
-    }
+    static bool ofKit(size_t from, size_t to) { return parts::ofKit(from, to); }
     void absorbKit(bool home = false) {   // (`home`: the knobs the song holds are home already)
         const auto absorbs = [&](size_t from, size_t to) { if (home) j_.absorb(from, to); else owned(from, to, Look::Absorb); };
         // (not what a kit leaves with the lane: its mute, its MIDI channel and note)
         constexpr size_t kMute = offsetof(Sound, mute), kAfter = offsetof(Sound, midiNote) + sizeof(Sound::midiNote);
         static_assert(kMute < offsetof(Sound, midiCh) && offsetof(Sound, midiCh) < kAfter && kAfter - kMute == 3, "the lane's own three, side by side");   // count-ok: three bytes
         for (int i = 0; i < cap::kLanes; ++i) {
-            const size_t at = offsetof(Project, sounds) + (size_t)i * sizeof(Sound);
+            const size_t at = parts::soundAt(i);
             absorbs(at, at + kMute);
             absorbs(at + kAfter, at + sizeof(Sound));
         }
