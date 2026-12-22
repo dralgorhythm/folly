@@ -596,6 +596,12 @@ target_include_directories(recovery_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../
 target_compile_options(recovery_test PRIVATE -Wall -Wextra)
 add_test(NAME recovery COMMAND recovery_test)
 
+# The late-block counter (firmware/src/audio/LateBlocks.h) against a DMA that goes round whatever the CPU does, held for every length up to six blocks
+add_executable(late_blocks_test board/test_late_blocks.cpp)
+target_include_directories(late_blocks_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(late_blocks_test PRIVATE -Wall -Wextra)
+add_test(NAME late_blocks COMMAND late_blocks_test)
+
 # The SDRAM test's march (firmware/src/memory/MemoryTest.h) finds every broken bit and address line
 add_executable(memory_march_test board/test_memory_test.cpp)
 target_include_directories(memory_march_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)

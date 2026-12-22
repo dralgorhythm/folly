@@ -484,7 +484,7 @@ int main() {
         wasPlaying = transport.playing;
         if (board::leds.update(*ui, instrument.peak(0), instrument.peak(1))) instrument.clearPeaks();   // the peaks since the last update
         if (now - lastBlink >= 500) { lastBlink = now; LED2_TOGGLE; }   // heartbeat: the main loop is alive
-        if (audioEngine.stats.overruns) LED0_ON;                          // a block went over its budget
+        if (audioEngine.stats.overruns || audioEngine.late.count) LED0_ON;   // a block went over its budget, or started too late
         if (audioEngine.i2sOverruns || audioEngine.i2sUnderruns) LED1_ON;
 #if DBOY_DEBUG_HOOK
         board::publishDebugStatus(now);
