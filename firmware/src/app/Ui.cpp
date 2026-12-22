@@ -1350,6 +1350,10 @@ void Ui::leaveSong() {
     if (tp_.playing) draftStep_ = tp_.pstep;
     if (take_.count() || tp_.draft.n) putTake();   // (it stays with the song it was played into)
     takeKept_ = takeLost_ = takeSlots_ = 0;
+    {
+        const AudioHold hold(engine_);
+        songKitHome(pj_, tp_);   // (UNDO brings back the player's own sounds, not a slot's kit)
+    }
     undo_.leaves(tp_.pat);
     performersHome(pj_, tp_, engine_);
 }
