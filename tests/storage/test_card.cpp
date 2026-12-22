@@ -1380,77 +1380,6 @@ static void testKits() {
     printf("  card: kits read at boot in name order (%zu bytes each), damaged, foreign and extra files skipped, nothing written\n", zed.size());
 }
 
-// Phrases (F05 #311): /PHRASES and one folder down, .MID by the folder's role (none: a drum split or a lead) and .PHR (a project file's
-// phrases), sorted by path, ids from kCardPhraseId0 in that order; a damaged file and other files skipped; nothing written.
-static void testPhrases() {
-    static app::Phrase mem[cap::kPhraseBank];
-    app::PhraseBank bank;
-    bank.init(mem, cap::kPhraseBank);
-    constexpr int kDiv = 96, kStep = kDiv / 4;
-    const std::vector<uint8_t> lead = smf::file(kDiv, {{{0, kStep, 69, 100, 0}, {(uint32_t)kStep * 4, kStep, 72, 90, 0}}});
-    std::vector<smf::Note> beat;
-    for (uint32_t s = 0; s < 16; s += 4) beat.push_back({s * kStep, kStep, 36, 110, 9});
-    beat.push_back({(uint32_t)kStep * 2, kStep, 42, 60, 9});
-    const std::vector<uint8_t> drums = smf::file(kDiv, {beat});
-    struct : ByteSink {
-        std::vector<uint8_t> b;
-        bool write(const void* d, size_t n) override { b.insert(b.end(), (const uint8_t*)d, (const uint8_t*)d + n); return true; }
-    } sink;
-    makeNewProject(*scratch);
-    app::Phrase kept;
-    memset(&kept, 0, sizeof kept);
-    kept.id = 7;
-    kept.kind = (uint8_t)app::Role::Arp;
-    kept.len = 8;
-    memcpy(kept.name, "KEPT", 5);
-    for (int i = 0; i < kept.len; ++i) { app::freshStep(kept.steps[i], 20); kept.steps[i].flags = app::kStepOn; kept.steps[i].note = (int8_t)i; }
-    CHECK(app::keepPhrase(*scratch, kept) == 0);
-    CHECK(writeProject(*scratch, sink));
-    baseCard();
-    static FATFS fs;
-    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
-    CHECK(f_mkdir("PHRASES") == FR_OK && f_mkdir("PHRASES/BASS") == FR_OK && f_mkdir("PHRASES/DRUMS") == FR_OK);
-    putFile("PHRASES/B.MID", lead);
-    putFile("PHRASES/BAD.MID", std::vector<uint8_t>(lead.begin(), lead.begin() + 10));
-    putFile("PHRASES/BASS/LOW.mid", lead);
-    putFile("PHRASES/DRUMS/BEAT.MID", drums);
-    putFile("PHRASES/KEEP.PHR", sink.b);
-    putFile("PHRASES/NOTES.TXT", lead);
-    f_mount(nullptr, SDPath, 0);
-    std::vector<uint8_t> before(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
-    CHECK(boot());
-    sd::resetCounts();
-    int skipped = -1;
-    CHECK(board::card.loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 5);
-    CHECK(skipped == 1);
-    CHECK(bank.at(0).id == 1000 && bank.at(0).kind == (uint8_t)app::Role::Lead && !strcmp(bank.at(0).name, "B") && bank.at(0).steps[4].note == 2);
-    CHECK(bank.at(1).id == 1001 && bank.at(1).kind == (uint8_t)app::Role::Bass && !strcmp(bank.at(1).name, "LOW"));
-    CHECK(bank.at(2).id == 1002 && bank.at(2).kind == (uint8_t)app::Role::Kick && bank.at(3).kind == (uint8_t)app::Role::Hat);
-    CHECK(bank.at(4).id == 7 && bank.at(4).kind == (uint8_t)app::Role::Arp && !strcmp(bank.at(4).name, "KEPT") && bank.at(4).steps[7].note == 7);
-    CHECK(sd::stats.sectorsWritten == 0);
-    CHECK(memcmp(before.data(), sd::image(), before.size()) == 0);
-    // it runs at every project load, and the board's SDRAM heap gives nothing back: once the first read has its memory, no load takes more
-    gFirmwareBytes = 0;
-    for (int load = 0; load < 100; ++load) {
-        bank.clear();
-        CHECK(board::card.loadPhrases(bank, *scratch, *lib, load % 12, 2, &skipped) == 5);
-    }
-    CHECK(gFirmwareBytes == 0);
-    gFirmwareBytes = -1;
-    // a .PHR phrase whose id the bank holds already gets a card id
-    bank.clear();
-    app::Phrase seven = kept;
-    seven.kind = (uint8_t)app::Role::Kick;
-    CHECK(bank.add(seven));
-    CHECK(board::card.loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 5 && bank.at(5).id == 1004 && bank.at(5).kind == (uint8_t)app::Role::Arp);
-    // no folder: nothing added
-    baseCard();
-    CHECK(boot());
-    bank.clear();
-    CHECK(board::card.loadPhrases(bank, *scratch, *lib, 0, 0, &skipped) == 0 && skipped == 0);
-    printf("  card: phrases read at boot by path (.MID by folder role or drum split, .PHR), damaged and other files skipped, nothing written\n");
-}
-
 // A full sample cache (A13): the sample just picked goes where unused ones lay, and what the project uses stays where it is, untouched
 static void testFullCache() {
     baseCard();
@@ -1529,6 +1458,171 @@ static void testFullCache() {
     CHECK(lib->items[first].data == kept0 && lib->items[first + 2].data == kept0 + kFrames && lib->items[first + 2].data[kFrames - 1] == 1000);
     CHECK(board::card.ensureLoaded(*lib, c) == board::Card::Load::Ok && lib->items[c].data[0] == 3000);
     printf("  full sample cache: a picked sample takes an unused one's place, the project's stay; packed only when no gap is long enough\n");
+}
+
+// Phrases (F05 #311): /PHRASES and one folder down, .MID by the folder's role (none: a drum split or a lead) and .PHR (a project file's
+// phrases), sorted by path, ids from kCardPhraseId0 in that order; a damaged file and other files skipped; nothing written.
+static void testPhrases() {
+    static app::Phrase mem[cap::kPhraseBank];
+    app::PhraseBank bank;
+    bank.init(mem, cap::kPhraseBank);
+    constexpr int kDiv = 96, kStep = kDiv / 4;
+    const std::vector<uint8_t> lead = smf::file(kDiv, {{{0, kStep, 69, 100, 0}, {(uint32_t)kStep * 4, kStep, 72, 90, 0}}});
+    std::vector<smf::Note> beat;
+    for (uint32_t s = 0; s < 16; s += 4) beat.push_back({s * kStep, kStep, 36, 110, 9});
+    beat.push_back({(uint32_t)kStep * 2, kStep, 42, 60, 9});
+    const std::vector<uint8_t> drums = smf::file(kDiv, {beat});
+    struct : ByteSink {
+        std::vector<uint8_t> b;
+        bool write(const void* d, size_t n) override { b.insert(b.end(), (const uint8_t*)d, (const uint8_t*)d + n); return true; }
+    } sink;
+    makeNewProject(*scratch);
+    app::Phrase kept;
+    memset(&kept, 0, sizeof kept);
+    kept.id = 7;
+    kept.kind = (uint8_t)app::Role::Arp;
+    kept.len = 8;
+    memcpy(kept.name, "KEPT", 5);
+    for (int i = 0; i < kept.len; ++i) { app::freshStep(kept.steps[i], 20); kept.steps[i].flags = app::kStepOn; kept.steps[i].note = (int8_t)i; }
+    CHECK(app::keepPhrase(*scratch, kept) == 0);
+    CHECK(writeProject(*scratch, sink));
+    baseCard();
+    static FATFS fs;
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    CHECK(f_mkdir("PHRASES") == FR_OK && f_mkdir("PHRASES/BASS") == FR_OK && f_mkdir("PHRASES/DRUMS") == FR_OK);
+    putFile("PHRASES/B.MID", lead);
+    putFile("PHRASES/BAD.MID", std::vector<uint8_t>(lead.begin(), lead.begin() + 10));
+    putFile("PHRASES/BASS/LOW.mid", lead);
+    putFile("PHRASES/DRUMS/BEAT.MID", drums);
+    putFile("PHRASES/KEEP.PHR", sink.b);
+    putFile("PHRASES/NOTES.TXT", lead);
+    f_mount(nullptr, SDPath, 0);
+    std::vector<uint8_t> before(sd::image(), sd::image() + (size_t)sd::sectors() * 512);
+    CHECK(boot());
+    sd::resetCounts();
+    int skipped = -1;
+    CHECK(board::card.loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 5);
+    CHECK(skipped == 1);
+    CHECK(bank.at(0).id == 1000 && bank.at(0).kind == (uint8_t)app::Role::Lead && !strcmp(bank.at(0).name, "B") && bank.at(0).steps[4].note == 2);
+    CHECK(bank.at(1).id == 1001 && bank.at(1).kind == (uint8_t)app::Role::Bass && !strcmp(bank.at(1).name, "LOW"));
+    CHECK(bank.at(2).id == 1002 && bank.at(2).kind == (uint8_t)app::Role::Kick && bank.at(3).kind == (uint8_t)app::Role::Hat);
+    CHECK(bank.at(4).id == 7 && bank.at(4).kind == (uint8_t)app::Role::Arp && !strcmp(bank.at(4).name, "KEPT") && bank.at(4).steps[7].note == 7);
+    CHECK(sd::stats.sectorsWritten == 0);
+    CHECK(memcmp(before.data(), sd::image(), before.size()) == 0);
+    // it runs at every project load, and the board's SDRAM heap gives nothing back: once the first read has its memory, no load takes more
+    gFirmwareBytes = 0;
+    for (int load = 0; load < 100; ++load) {
+        bank.clear();
+        CHECK(board::card.loadPhrases(bank, *scratch, *lib, load % 12, 2, &skipped) == 5);
+    }
+    CHECK(gFirmwareBytes == 0);
+    gFirmwareBytes = -1;
+    // a .PHR phrase whose id the bank holds already gets a card id
+    bank.clear();
+    app::Phrase seven = kept;
+    seven.kind = (uint8_t)app::Role::Kick;
+    CHECK(bank.add(seven));
+    CHECK(board::card.loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 5 && bank.at(5).id == 1004 && bank.at(5).kind == (uint8_t)app::Role::Arp);
+    // no folder: nothing added
+    baseCard();
+    CHECK(boot());
+    bank.clear();
+    CHECK(board::card.loadPhrases(bank, *scratch, *lib, 0, 0, &skipped) == 0 && skipped == 0);
+    printf("  card: phrases read at boot by path (.MID by folder role or drum split, .PHR), damaged and other files skipped, nothing written\n");
+}
+
+// The song kept while it plays, a piece a pass (release review A10). The power cut after each sector of it: the next start has it or the keep before
+// it, whole. The other work of the card goes on between the pieces, and whoever needs the kept work's files gets them.
+static void testKeepWhilePlaying() {
+    using Keep = board::Card::Keep;
+    const auto resumed = [](WorkPlace& at) {
+        int missing = 0;
+        return board::card.loadWork(*pj, *scratch, *lib, at, missing) == board::Card::Work::Loaded ? pj->bpm - 60 : -1;
+    };
+    long worst = 0;
+    const auto finish = [&](auto between) {
+        Keep k;
+        do {
+            const long was = sd::stats.sectorsRead + sd::stats.sectorsWritten;
+            k = board::card.keepSome();
+            const long took = sd::stats.sectorsRead + sd::stats.sectorsWritten - was;
+            if (took > worst) worst = took;
+            if (k == Keep::More) between();
+        } while (k == Keep::More);
+        return k;
+    };
+    const auto keep = [&](int m, auto between) {
+        project(m);
+        return board::card.beginKeep(*pj, {(int16_t)m, 3, true}, *lib) ? finish(between) : Keep::Failed;
+    };
+    WorkPlace p;
+    baseCard();
+    CHECK(boot());
+    board::card.checkCard();   // as the start does
+    CHECK(board::card.keepSome() == Keep::Idle);
+    CHECK(keep(1, [] {}) == Keep::Done && resumed(p) == 1 && p.slot == 1);
+    CHECK(keep(2, [] {}) == Keep::Done && resumed(p) == 2 && p.slot == 2 && p.edited);
+    project(9);
+    CHECK(board::card.saveSlot(4, *pj, *lib));
+    CHECK(worst < 40);   // a piece and what FatFs reads around it
+    const long largest = worst;
+    const sd::Image base = sd::copy();
+
+    long older = 0, newer = 0, lost = 0, wrong = 0, unclean = 0, slotLost = 0;
+    const long runs = sweep(base, [&] { board::card.checkCard(); keep(3, [] {}); }, [&](long, int) {
+        if (problems(false)) ++unclean;
+        if (!boot()) { ++lost; return; }
+        WorkPlace q;
+        const int m = resumed(q);
+        if (m == 3) ++newer; else if (m == 2) ++older; else ++lost;
+        if (m > 0 && q.slot != m) ++wrong;
+        if (loaded(4) != 9) ++slotLost;
+    });
+    printf("  power cuts, a keep while playing: %ld cuts, %ld it, %ld the one before, %ld lost, %ld wrong place, %ld slots touched, %ld unclean; largest piece %ld sectors\n", runs, newer, older, lost, wrong, slotLost, unclean, largest);
+    CHECK(older > 0 && newer > 0 && lost == 0 && wrong == 0 && slotLost == 0 && unclean == 0);
+
+    // saves and looks at slots in between; the song edited meanwhile: what is kept is what was handed over
+    sd::restore(base);
+    CHECK(boot());
+    board::card.checkCard();
+    int n = 0;
+    CHECK(keep(5, [&] {
+        SlotInfo info;
+        project(8);
+        if (++n % 8 == 0) CHECK(board::card.saveSlot(6, *pj, *lib));
+        else CHECK(board::card.slotInfo(4, info));
+    }) == Keep::Done && n > 16 && resumed(p) == 5 && loaded(6) == 8);
+
+    // let go at every point, by a STOP's own keep and by a load of the work: never a half file, never the older song for the newer
+    for (int at = 0; at <= n; ++at) {
+        project(6);
+        CHECK(board::card.beginKeep(*pj, {6, 3, true}, *lib));
+        for (int i = 0; i < at; ++i) board::card.keepSome();
+        if (at & 1) {
+            project(7);
+            CHECK(board::card.keepWork(*pj, {7, 3, true}, *lib) && resumed(p) == 7);
+        } else {
+            const int m = resumed(p);
+            CHECK(m == 5 || m == 6 || m == 7);
+        }
+        CHECK(board::card.keepSome() == Keep::Idle);
+    }
+
+    // a refused write, and the card pulled: it ends there, what was kept stays, and the next one works
+    for (int fault = 0; fault < 2; ++fault) {
+        CHECK(keep(1, [] {}) == Keep::Done);
+        project(2);
+        CHECK(board::card.beginKeep(*pj, {2, 3, true}, *lib));
+        for (int i = 0; i < n / 2; ++i) CHECK(board::card.keepSome() == Keep::More);
+        if (fault) { pin(false); loopFor(200); } else sd::faults.writeRejected = 1;
+        CHECK(finish([] {}) == Keep::Failed);
+        sd::faults = sd::Faults{};
+        pin(true);
+        loopFor(200);
+        project(3);
+        CHECK(board::card.keepWork(*pj, {3, 3, true}, *lib) && resumed(p) == 3);
+    }
+    CHECK(problems(false) == 0);
 }
 
 // Two crashes in a row: the kept song is copied where the next keep does not reach it (release review A9), whatever the power does meanwhile
@@ -1725,6 +1819,7 @@ void testCard() {
     testFullCache();
     testPowerCuts();
     testWorkCuts();
+    testKeepWhilePlaying();
     testDeleteCuts();
     testDeleteDamaged();
     testExport();

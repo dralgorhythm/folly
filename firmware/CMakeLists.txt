@@ -193,6 +193,13 @@ foreach(_opt DBOY_I2C_RECOVERY DBOY_I2S_RECOVERY DBOY_RECOVERY_DRILL DBOY_CRASH_
     endif()
 endforeach()
 
+# The song is kept while it plays, not only at a STOP: written in 4 KB pieces between passes of the main loop (release review A10). Off until the
+# board says how long a card holds the panel for one piece (docs/BOARD_TESTING.md).
+option(DBOY_KEEP_PLAYING "Keep the song every 20 s while it plays (staged: not yet verified on the board)" OFF)
+if(DBOY_KEEP_PLAYING)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KEEP_PLAYING=1)
+endif()
+
 # Core at 520 MHz, the in-spec ceiling without the CPUFREQ_BOOST option bit (#66). Units read cpufreq_boost=0, so 550 MHz runs ~6% over
 # spec with TCM ECC on. Default since the K0 board session (docs/BOARD_TESTING.md log, 2026-12-19). See board.cpp and docs/HARDWARE_AUDIT.md.
 option(DBOY_CPU_520 "Run the core at 520 MHz instead of 550 (OFF = 550 MHz, out of spec without CPUFREQ_BOOST)" ON)

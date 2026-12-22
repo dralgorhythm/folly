@@ -1054,7 +1054,7 @@ void Ui::startedOn(const WorkPlace& at) {
     loadedSlot_ = at.slot >= 0 && !cardSlots_.has(at.slot) ? kNoSlot : at.slot;
     loadedStarter_ = starter_ = clampi(at.starter, 0, starterCount() - 1);
     markSaved();
-    keptMark_ = saveMark_;
+    keptMark_ = playMark_ = saveMark_;
     keptSlot_ = loadedSlot_;
     keptEdited_ = at.edited;
     unsaved_ = at.edited;
@@ -1067,6 +1067,18 @@ const Project& Ui::clean() {
     return card_.draft();
 }
 
+void Ui::keepPlaying(uint32_t now) {
+    if (!card_.keepsPlaying() || now - touchedAt_ < kKeepMs || now - playKeepAt_ < kKeepPlayingMs) return;
+    playKeepAt_ = now;
+    const Project& song = clean();
+    const uint32_t mark = projectMark(song);
+    if (mark == playMark_) return;
+    if (card_.keepPlaying(song, {(int16_t)loadedSlot_, (int16_t)loadedStarter_, mark != saveMark_})) {
+        playMark_ = mark;
+        keptMark_ = ~mark;   // the files are changing under what the last stop kept: the next stop writes, whatever became of this
+    }
+}
+
 void Ui::lookUnsaved(uint32_t now) {
     if (!unsavedDue_ || now - touchedAt_ < kKeepMs) return;
     unsavedDue_ = false;
@@ -1076,7 +1088,9 @@ void Ui::lookUnsaved(uint32_t now) {
 }
 
 void Ui::keepWork(uint32_t now) {
-    if (tp_.playing || temp_.held() || tempPending(tp_.temp) || kitPending(tp_.kit) || recSess_.status().state != REC_IDLE) {
+    const bool open = temp_.held() || tempPending(tp_.temp) || kitPending(tp_.kit) || recSess_.status().state != REC_IDLE;
+    if (tp_.playing || open) {
+        if (!open) keepPlaying(now);
         keepDue_ = true;
         keepAt_ = now;
         return;
@@ -1088,7 +1102,7 @@ void Ui::keepWork(uint32_t now) {
     const bool is = mark != saveMark_;
     if (mark == keptMark_ && loadedSlot_ == keptSlot_ && is == keptEdited_) return;
     if (card_.keepWork(song, {(int16_t)loadedSlot_, (int16_t)loadedStarter_, is})) {
-        keptMark_ = mark;
+        keptMark_ = playMark_ = mark;
         keptSlot_ = loadedSlot_;
         keptEdited_ = is;
         keepFailed_ = false;
