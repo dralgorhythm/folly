@@ -382,8 +382,8 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         gen_ = tp_.playGen;
         tp_.rowNext = RowNext::None;
         runSeed_ = seed_;   // (a reseed during a run waits for the next PLAY)
-        rowKit(0, 0);   // (the last run's may still ring)
         rowStart(tp_.startRow);   // (before the tempo is read: the row's first Ground is the one that plays)
+        if (!rowOn_) rowKit(0, 0);   // (the last song's may still ring; another song's first slot says its own)
         if (tp_.startAt >= 0) rowGoTo();
         readTempo(false);
         ramp_.reset();
