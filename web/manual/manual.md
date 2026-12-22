@@ -497,6 +497,7 @@ Press {{key:DECK}}, then {{key:FACE ON}}. This page puts your Grounds in order, 
 - {{key:LANE UP}} and {{key:LANE DOWN}} pick a part. {{key:CLEAR}} takes it out.
 - With the music stopped, hold {{key:DECK}} on any page and tap lane keys 1 to 10 to write those Grounds one after another. Then press {{key:PLAY}}.
 - {{knob:DECK/KIT}} gives the picked part another factory kit. It changes on the bar, and your own sounds come back at a part that says `YOURS` and when the song stops. So do knobs you turn on the song's kit: they are not kept.
+- A Ground can have a tempo of its own. Turn {{knob:DECK/TEMPO}} from `SONG` to `OWN`, then set the tempo while that Ground plays. Turn it on to `OVER 4 BARS`, and the tempo slides there from the Ground before instead of jumping.
 
 ### Record a performance
 Put your parts in order, press {{key:PLAY}} on this page, and then {{key:REC}}. Now perform. Mutes, {{key:FILL}}, cards, chords and knob turns are written into the song where they land, whichever page you are on. The lane keys still sound, but what you tap is not kept, because a Ground can come back many times in a song.
@@ -561,7 +562,14 @@ These work on every channel, with nothing to teach.
 
 ## card | The card
 
-The card must be FAT32. Folly writes in these places and nowhere else:
+The card must be FAT32, with a Master Boot Record. A card of 32 GB or less is sold that way. One of 64 GB or more is not, and it has to be formatted first, which erases it:
+
+- On a Mac, open Disk Utility, choose Show All Devices in the View menu, and pick the card itself, not the name below it. Erase it with the format MS-DOS (FAT) and the scheme Master Boot Record.
+- On Windows, right-click the card, choose Format, and pick FAT32. If FAT32 is not in the list, as with a bigger card, use a smaller one.
+
+A card Folly cannot use does no harm. Folly starts, plays the demo and says what is wrong. You can take the card out and put it back while the music plays.
+
+Folly writes in these places and nowhere else:
 
 - `CATHODE`: your songs, your sounds and the packs that came with Folly.
 - `Sample/REC`: your takes.

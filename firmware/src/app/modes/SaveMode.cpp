@@ -197,7 +197,7 @@ void SaveMode::commit() {
             p_.dirty();
             return;
         }
-        case PresetSave::NoCard: p_.say(Toast::NoPresetFolder); break;
+        case PresetSave::NoCard: p_.say(p_.cardOr(Toast::NoPresetFolder)); break;
         case PresetSave::Full: p_.say(Toast::PresetListFull); break;
         case PresetSave::WriteFailed: p_.say(p_.cardFailure()); break;
 

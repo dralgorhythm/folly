@@ -58,7 +58,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | PLAY worlds | 42 | swatches and embers as PLAY playhead, mean 12; the demo with every lane on: a mark a hit on the lanes the worlds play (B7) |
 | STEP playhead | 24 | the BAR capsule's beat (U05) |
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
-| FILTER turn | 70 | PRISM's FILTER page while CUTOFF turns and the lane plays: the curve and its colour move (until 2026-12-22 this row measured HOME: the page it opened is gone) |
+| FILTER turn | 71 | PRISM's FILTER page while CUTOFF turns and the lane plays: the curve and its colour move (until 2026-12-22 this row measured HOME: the page it opened is gone) |
 | MIX pump | 47 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
 | COLOUR hits | 27 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
 | FX echoes | 25 | an echo lights as it sounds, and the lighthouse on the hit (gfx/pages/FxScene) |
@@ -68,14 +68,14 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | PRISM voice | 1 | the strings on the keyboard ring while the note is loud |
 | PRISM filter | 56 | the curve and the harmonics under it move while the envelope falls; the note runs up the curve as a light and lights the harmonics it passes |
 | PRISM amp | 8 | a bead on the envelope |
-| PRISM filter 2 | 73 | two curves move while the envelope falls (L19 aim ~60: over) |
+| PRISM filter 2 | 74 | two curves move while the envelope falls (L19 aim ~60: over) |
 | PRISM mod | 7 | a bead on the LFO's wave |
 | PRISM grit | 67 | as PRISM osc 2 |
 | DRUM excite | 40 | the rain garden (gfx/scenes): a drop lands in each basin and its ring runs out, lighting the rings it passes; the garden is a backdrop (0 tiles) |
 | DRUM body | 40 | as DRUM excite |
 | MODAL body | 22 | the autumn pond (gfx/scenes): the mallet springs back, the leaves fly, six reeds dim each over its own decay |
 | FM excite | 20 | the observatory (gfx/scenes): the moon and its tail go round, the planets and the candle dim; the path stays |
-| METAL body | 48 | the porch in the snow (gfx/scenes): six weights swing for half a second, two lanterns dim over their DECAY, the snow is blown about |
+| METAL body | 54 | the porch in the snow (gfx/scenes): six weights swing for half a second, two lanterns dim over their DECAY, the snow is blown about |
 | GRAIN cloud | 15 | the field (gfx/scenes): the drops fall while a note sounds, a light runs along the hills; with SCAN up the cloud drifts too (81 at full SPRAY and SCAN) |
 | STRING body | 34 | the washing line (gfx/scenes) swings while DECAY rings, with what hangs and sits on it, and the bird flies |
 | WORLD fireflies | 33 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (8 sizes) and a flash dies down in 4 steps in its lane's colour; the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
@@ -120,7 +120,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.chorus | 3829 | FxChorus (W2: LFO, glides and tone at control rate, 16 samples, local gcc 13 scaled) |
 | fx.comp | 4870 | FxComp, -18 dB, 4:1 |
 | fx.amp | 24987 | FxAmp, crunch, drive 0.5 |
-| fx.amp.first | 34750 | FxAmp's first block after a reset or model change (B16: one refresh, was ~89k local) |
+| fx.amp.first | 35227 | FxAmp's first block after a reset or model change (B16: one refresh, was ~89k local) |
 | fx.amp.lite | 5658 | FxAmp, crunch, drive 0.5, stepped to LITE by the governor (W17: fx/AmpLite.h) |
 | pool.tailrung | 31995 | The governor's tail rung (W13 B, audio/VoicePool.h endQuiet) at a full pool of 24 KICK voices under -40 dB, worst block: ranking the pool (about 1,350) and two voices ended through the steal fade (each fade renders the voice's next 64 frames now). The same block without the rung renders those 24 kicks, about 93,000 (24 x engine.drum.kick): the two it ends stop costing after their fade |
 | engine.drum.snare | 5152 | Drum, SNARE (tone + band noise), one voice re-struck every 64 blocks, two 16-sample segments per block |
@@ -152,7 +152,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.grain | 15575 | Grain engine, eight grains an octave up (Hermite, spans copied from SDRAM), one lane re-struck every 8 blocks |
 | engine.grain.shed | 12231 | As above after both shed rungs (straight-line reads; the overlap was already falling) |
 | engine.modal | 6883 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
-| seq.block | 289 | Sequencer alone (null sink), the stress scene (`app::makeStressProject`) playing: the mean over 1,024 blocks. #456: +1 test a block (a lane PRINT rewrote, `Transport::reread`) |
+| seq.block | 296 | Sequencer alone (null sink), the stress scene (`app::makeStressProject`) playing: the mean over 1,024 blocks. #456: +1 test a block (a lane PRINT rewrote, `Transport::reread`) |
 | seq.step | 15856 | Sequencer's worst block in the same run: a step boundary where ten lanes read their step, place and queue their notes (K2's 11.3 u block; about 36,600 on v10 before the 32-bit tick maths, the slot heap and one lock search per step). Skipping the search on unlocked steps (`Ground::locked`, #415) is invisible here by construction: this scene locks every even step and QEMU models no SDRAM misses. The board's seq_worst `stepRead` sub-row measures it. X03b B1 (#425): +705 for each start reserving its locks by handle (NoteSink::reserveAhead, a virtual call per start; the null sink keeps none). #456: the early read shared with the re-read (`readEarly`), +1.3% |
 | seq.step.fill | 22353 | The same scene with FILL held from PLAY (P03, app/Energy.h): the worst block is the bar's last step at Peak, where all ten lanes accent and roll (three hits each, thirty notes queued). CI's count scaled by the last change's local ratio (X03c #444: a queued start without its Lock[], CI 25,663) |
 | stress.step | 163545 | The whole instrument on the same scene: its worst block in 600, the step where ten notes start (sampler hits, locked patches, voices, effects), with the main loop's `prebuild` before every block (P11 #235): the best case |

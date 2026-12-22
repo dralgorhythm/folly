@@ -6,6 +6,7 @@
 // Here: the list and its edits, a take's own list (MoveTake), and what a knob is at a step. Playing them is the sequencer's. Nothing allocates.
 #pragma once
 #include <stddef.h>
+#include <algorithm>
 #include <stdint.h>
 #include <string.h>
 
@@ -116,6 +117,23 @@ DBOY_COLD inline KnobRange knobRange(const SongKnob& k, ParamsOf paramsOf) {
         case MoveKind::World: return KnobRange{(int16_t)lim::kWorldKnob.lo, (int16_t)lim::kWorldKnob.hi, false, true};
         case MoveKind::Energy: return KnobRange{EN_BREAK, EN_PEAK, true, true};
         default: return KnobRange{};
+    }
+}
+
+DBOY_COLD inline const char* knobName(const SongKnob& k, ParamsOf paramsOf) {
+    switch (k.kind) {
+        case MoveKind::Sound: case MoveKind::Colour: {
+            int n = 0;
+            const core::ParamDef* d = paramsOf ? paramsOf(k.kind == MoveKind::Colour ? core::unit::Colour : k.unit, &n) : nullptr;
+            return d && k.index < n ? d[k.index].name : "KNOB";
+        }
+        case MoveKind::Listen: return "DEPTH";
+        case MoveKind::Fx: {
+            const int row = fxLockRow(ParamId{k.unit, k.index});
+            return row < 0 ? "KNOB" : fxDef(kFxLocks.view[row], kFxLocks.index[row]).name;
+        }
+        case MoveKind::Energy: return "ENERGY";
+        default: return "WORLD KNOB";
     }
 }
 
@@ -241,13 +259,44 @@ class MoveTake {
     template <class Fn>
     void each(int slot, Fn&& fn) const { for (int i = 0; i < n_; ++i) if (s_[i].slot == slot) fn(knobOf(s_[i])); }   // its knobs, some more than once
     int runs() const { return runs_; }   // the knobs write() found turned, one for each slot they were turned in
-    void clear() { n_ = lost_ = 0; }
-    // The knob reached `value`, `step` steps into slot `slot`. (Full: this one is not kept; write() counts it.)
-    void turned(int slot, uint32_t step, const SongKnob& k, int value) {
+    void clear() { n_ = lost_ = gone_ = 0; }
+    void forget() { gone_ = 0; }   // what UNDO took from it does not come back
+    // UNDO while the take is being made: the turns of the last gesture leave it, and `again` brings them back, until a knob is turned.
+    int gone() const { return gone_; }
+    uint32_t lastWhen() const { return when_[n_ - 1]; }   // (some())
+    uint32_t nextWhen() const { return when_[n_]; }       // (gone())
+    bool some() const { return n_ != 0; }
+    DBOY_COLD void back() {
+        const uint32_t w = lastWhen();
+        int k = n_;
+        for (int i = n_ - 1; i >= 0; --i)   // (a knob turned further on the same step stays where it was in the list)
+            if (when_[i] == w) { --k; std::rotate(s_ + i, s_ + i + 1, s_ + k + 1); std::rotate(when_ + i, when_ + i + 1, when_ + k + 1); }
+        moved_ = n_ - k;
+        n_ = k;
+        gone_ += moved_;
+        at_ = n_;
+    }
+    DBOY_COLD void again() {
+        const uint32_t w = nextWhen();
+        at_ = n_;
+        while (gone_ && when_[n_] == w) { ++n_; --gone_; }
+        moved_ = n_ - at_;
+    }
+    template <class Fn>   // the turns `back` or `again` has just moved
+    void eachMoved(Fn&& fn) const { for (int i = at_; i < at_ + moved_; ++i) fn(s_[i]); }
+    // Where the take has knob `k` last. False: nowhere.
+    bool now(const SongKnob& k, SongMove& m) const {
+        for (int i = n_ - 1; i >= 0; --i) if (knobOf(s_[i]) == k) { m = s_[i]; return true; }
+        return false;
+    }
+    // The knob reached `value`, `step` steps into slot `slot`, in gesture `when` (Undo::opened). (Full: this one is not kept; write() counts it.)
+    void turned(int slot, uint32_t step, const SongKnob& k, int value, uint32_t when = 0) {
         const SongMove m = moveOf(slot, step, k, value);
+        gone_ = 0;
         for (int i = n_ - 1; i >= 0 && s_[i].slot == slot && s_[i].step == step; --i)
-            if (knobOf(s_[i]) == k) { s_[i].value = (int16_t)value; return; }
+            if (knobOf(s_[i]) == k) { s_[i].value = (int16_t)value; when_[i] = when; return; }
         if (n_ == cap::kSongMoves) { ++lost_; return; }
+        when_[n_] = when;
         s_[n_++] = m;
     }
     // Into `l`, a copy of the song's list (the caller puts it back with the audio held: one copy, however long the take), and the take is empty again.
@@ -308,7 +357,10 @@ class MoveTake {
     }
 
     SongMove s_[cap::kSongMoves];
+    uint32_t when_[cap::kSongMoves];   // each one's gesture
     int n_ = 0, lost_ = 0, runs_ = 0;
+    int gone_ = 0;              // after the last of them, what UNDO took, the latest first
+    int at_ = 0, moved_ = 0;    // what went or came last
 };
 
 }  // namespace app

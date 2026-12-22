@@ -1,6 +1,8 @@
 #include <nemesis/dsp/Real.h>
 #include <nemesis/dsp/CompEffect.h>
 
+#include "core/Cold.h"
+
 #include <cmath>
 #include <limits>
 
@@ -556,7 +558,7 @@ namespace nemesis::dsp
     // Control rate
     //--------------------------------------------------------------------------
 
-    void CompEffect::refresh() noexcept
+    DBOY_COLD void CompEffect::refresh() noexcept
     {
         const Voicing& v = voicingFor (type_);
 

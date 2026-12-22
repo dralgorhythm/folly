@@ -1,3 +1,4 @@
+#include "app/StepNote.h"
 #include "gfx/pages/Page.h"
 #include "worlds/Registry.h"
 
@@ -33,8 +34,9 @@ struct Block {
 };
 
 // The row of a lane that plays by itself: a thin track in its colour with what it just played on it, a mark a hit, as tall as it was loud. The
-// playhead writes over the pass before, which stays dim ahead of it. Nothing played yet: the track says what will play it.
-static void drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, const LaneTrack& tr, int top, uint32_t c, uint32_t bg, int alpha, bool muted) {
+// playhead writes over the pass before, which stays dim ahead of it. Nothing played yet: the track says what will play it. Returns where the words
+// start (the track's end when there are none).
+static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, const LaneTrack& tr, int top, uint32_t c, uint32_t bg, int alpha, bool muted) {
     const LaneHead& ln = g.lanes[li];
     const Block look(pj.sounds[li]);
     const int mid = top + 18;
@@ -48,8 +50,8 @@ static void drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, co
         const uint32_t hc = v & LaneTrack::kBefore ? mix(c, bg, 110) : c;
         look.draw(cv, x, mid + h / 2, 8, h, hc, mix(hc, bg, 90), alpha);
     }
-    for (int i = ln.len / 2; i < ln.len; ++i) any = any || stepOn(stepAt(g, li, i));   // (steps of its own where the words would go)
-    if (any) return;
+    if (playsOwnSteps(ln)) for (int i = ln.len / 2; i < ln.len; ++i) any = any || stepOn(stepAt(g, li, i));   // (steps of its own where the words would go)
+    if (any) return kTrackX + kTrackW;
     Text t;
     if (ln.source == SRC_WORLD) {
         const worlds::WorldDesc* w = ln.world < cap::kWorldSlots ? worlds::find(g.worlds[ln.world].type) : nullptr;
@@ -66,6 +68,7 @@ static void drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, co
     const int x = kTrackX + kTrackW - 28 - w;
     cv.fill(x - 8, mid - 2, w + 16, 4, bg);   // the track opens for the words
     cv.text(F::kDisplay600_16, x, mid - 11, t.c_str(), muted ? kDim : c, Align::Left, kLs04, 0, muted ? 255 : alpha);
+    return x - 8;
 }
 
 // Energy, as a bed of embers over the rows: low and dark at BREAK, high and hot at PEAK, so FILL's climb and its drop are seen as they are
@@ -113,7 +116,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             cv.text(F::kMono600_18, 32, ty, no.c_str(), kWhite, Align::Right);
             cv.text(F::kDisplay600_16, 32 - w - 4, ty - 1, GLYPH_NEXT, lc, Align::Right);
         } else {
-            cv.text(F::kMono400_16, 32, ty, no.c_str(), kDim, Align::Right, 0, 0, kOpacity70);
+            cv.text(F::kMono400_16, 32, ty, no.c_str(), kDim, Align::Right, 0, 0, kOpacity75);
         }
         // the lane's colour, a lamp: at rest a shade down, and lit when the lane sounds, whatever played it (a step, a key, a world, a phrase)
         const int glow = mute ? 0 : f.glow[li];
@@ -140,15 +143,15 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             nt.add(soundName(snd.engine, snd.preset, snd.role));
             if (snd.engine != core::kNoUnit && !*presetName(snd.preset) && snd.role == (uint8_t)Role::None) { nt.ch(' '); noteName(nt, ln.root); }
         }
-        cv.text(F::kMono400_16, 106, ty, nt.c_str(), sel ? kWhite : kRoVal, Align::Left, 0, 120, sel ? 255 : kOpacity70);
+        cv.text(F::kMono400_16, 106, ty, nt.c_str(), sel ? kWhite : kRoVal, Align::Left, 0, 120, sel ? 255 : kOpacity75);
         // the steps
         const int n = ln.len;
         const float cw = (714.0f - 3.0f * (n - 1)) / n;
         const int ph = tp.playing && tp.shownStep >= 0 ? tp.shownStep % n : -1;
         const int ga = sel ? 255 : kOpacity62;   // unselected lanes: the whole step row at .62
-        const bool smp = samplerOf(pj, li), itself = playsByItself(ln);
+        const bool smp = samplerOf(pj, li), itself = playsByItself(ln), heard = playsOwnSteps(ln);
         const Block look(pj.sounds[li]);
-        if (itself) drawTrack(cv, pat, pj, li, f.track[li], top, mute ? 0x4a4036 : lc, rowBg, ga, ui.muted(li));
+        const int words = !itself ? kTrackX + kTrackW : drawTrack(cv, pat, pj, li, f.track[li], top, mute ? 0x4a4036 : lc, rowBg, ga, ui.muted(li));
         for (int i = 0; i < n; ++i) {
             const int x = jr(232 + i * (cw + 3.0f)), x2 = jr(232 + i * (cw + 3.0f) + cw), w = x2 - x;
             const int y = top + 8, sh = 20;
@@ -156,6 +159,10 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             const bool b4 = i % 4 == 0, eu = sv.eu, on = sv.on, ov = sv.ov;
             const uint32_t idle = sel ? (b4 ? mix(lc, kStepB4, 71) : mix(lc, kStepOff, 51)) : (b4 ? kStepB4 : kStepOff);
             const uint32_t hc = mute ? 0x4a4036 : lc;
+            if (on && !heard) {   // a step of its own on a lane that plays something else: hollow, it will not sound
+                if (x + w <= words) cv.stroke(x, y + 4, w, sh - 8, 2, mix(hc, rowBg, 130), false, ga, 2);
+                continue;
+            }
             if (on && !itself) cv.fill(x, y, w, sh, idle, ga, 2);   // (a quiet or filtered hit leaves its cell showing)
             if (on && ov) {
                 look.draw(cv, x, y + sh, w, look.high, hc, mix(hc, idle, 90), ga);   // a step tapped on over the rhythm: filled, with a white underline (the playhead is an outline)

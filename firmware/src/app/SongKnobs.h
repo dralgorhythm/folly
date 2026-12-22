@@ -168,6 +168,24 @@ class SongKnobs {
         h->hand = 1;
         return true;
     }
+    // UNDO took a turn of the hand's, or REDO brought one: the knob is at `value` in the hand again, or (no value) it is the song's, as slot `slot` has it by now
+    // (-1: no song has it), or home.
+    DBOY_COLD void returned(const SongKnob& k, int ground, const int16_t* value, int slot, Overlay& over) {
+        const KnobSpot p = knobSpot(pj_, k, ground);
+        if (!p.at) return;
+        HeldKnob* h = find((uint32_t)((uint8_t*)p.at - (uint8_t*)&pj_));
+        if (h && !value && !h->moves) {
+            goHome(*h, over);
+            drop((int)(h - log_.k));
+            if (slot >= 0) replay(slot, over);
+        } else if (value) {
+            h = hold(k, ground, over);
+            if (!h) return;
+            h->hand = 1;
+            h->moves = 0;
+            set(*h, *value, over);
+        }
+    }
     // What the held knobs are set to and what they go home to, round an UNDO: `aside` puts the project as it is without the song's hand on it, `back`
     // takes what is there then for home (UNDO may have changed it) and sets the knobs again.
     DBOY_COLD void aside() {

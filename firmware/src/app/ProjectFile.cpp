@@ -18,13 +18,13 @@ namespace app {
 #endif
 
 namespace {
-constexpr uint32_t kByteValues = 256, kByteBits = 8;
-struct CrcTable {   // CRC-32, a byte a step (a bit a step cost 46 instructions a byte)
-    uint32_t of[kByteValues];
+constexpr uint32_t kNibbleBits = 4, kNibbles = 1u << kNibbleBits;
+struct CrcTable {   // CRC-32, half a byte a step (a bit a step cost 46 instructions a byte; a byte a step takes 1 KB of flash)
+    uint32_t of[kNibbles];
     constexpr CrcTable() : of{} {
-        for (uint32_t i = 0; i < kByteValues; ++i) {
+        for (uint32_t i = 0; i < kNibbles; ++i) {
             uint32_t c = i;
-            for (uint32_t k = 0; k < kByteBits; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+            for (uint32_t k = 0; k < kNibbleBits; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
             of[i] = c;
         }
     }
@@ -35,7 +35,11 @@ constexpr CrcTable kCrc;
 uint32_t crc32(const void* data, size_t len, uint32_t crc) {
     const uint8_t* p = static_cast<const uint8_t*>(data);
     crc = ~crc;
-    while (len--) crc = (crc >> 8) ^ kCrc.of[(crc ^ *p++) & 0xFFu];
+    while (len--) {
+        crc ^= *p++;
+        crc = (crc >> kNibbleBits) ^ kCrc.of[crc & (kNibbles - 1)];
+        crc = (crc >> kNibbleBits) ^ kCrc.of[crc & (kNibbles - 1)];
+    }
     return ~crc;
 }
 
@@ -972,7 +976,9 @@ void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
     for (int i = 0; i < cap::kGrounds; ++i) {
         if (!memcmp(&pj.grounds[i], &blank(), sizeof(Ground))) continue;
         section(o, kTagGround, sections, [&](Out& s) { putGround(s, pj.grounds[i], i, pj); });
-        ++*grounds;
+        bool plays = false;
+        for (int l = 0; l < cap::kLanes; ++l) plays = plays || lanePlaysOn(pj, pj.grounds[i], l);
+        *grounds += plays;   // (a Starter sets all its Grounds up; the slot list counts the ones with something in them)
     }
     section(o, kTagSlices, sections, [&](Out& s) { putSlices(s, pj); });
     section(o, kTagLoops, sections, [&](Out& s) { putLoops(s, pj); });
