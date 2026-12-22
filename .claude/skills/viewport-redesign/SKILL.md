@@ -91,7 +91,7 @@ behind clean seams:
   key press exempt. Seeded from today's measured values (PLAY playhead 81, STEP cursor 107,
   tracker 60, FILTER turn 56) and ratcheted down only.
 - **Until the display path is split (#124)**, `present()` rasterises and hashes the whole frame
-  on every call: about 12 ms on the board whatever changed (estimate, `board-budgets`), plus
+  on every call: about 12 ms on the board whatever changed (estimate), plus
   ~50 µs per tile sent. That floor, not the tile count, sets the frame rate today.
 - **The LCD pixel stream is a golden**: a host build of `Lcd` against a fake bus records
   `(window, pixels)`; a display-path change that alters it is a behaviour change.

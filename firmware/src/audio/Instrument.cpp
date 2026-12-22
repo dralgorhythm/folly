@@ -942,6 +942,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     if (p >= kSounds) return -1;
     if (p == duckSource_) fx_.duckHit(offset);   // DUCK: the source's starts, not its audio (a start that then finds no voice still pumps, and so does one a stem leaves out)
     if (onlyLane_ >= 0 && ns.lane != onlyLane_) return -1;
+    fx_.noteHit(offset);
     // the lane's MIDI channel hears it too: the sent note's slot rides in the handle, so the end goes out where the start did
     const int sent = rendering_ ? 0 : sendOn(ns);
     const int32_t sentBits = (int32_t)sent << kSentShift;

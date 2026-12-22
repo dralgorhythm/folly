@@ -542,7 +542,7 @@ target_compile_options(web_state PRIVATE -Wall -Wextra -Wno-unused-parameter)
 #   audio_golden_fw  the production flags (contraction on, as the board): a 60 dB sanity gate that prints every scene that moved
 #                    (tests/audio/golden/fw).
 # Only these targets get -ffp-contract=off: the screen goldens and the fastmath limits assume FMA contraction. DBOY_UPDATE_GOLDEN=1 rewrites
-# the goldens (and needs a line in docs/CHANGE_MANIFEST.md).
+# the goldens (and needs a file in docs/manifest/).
 set(AUDIO_GOLDEN_SRCS audio/test_audio_golden.cpp ${_engine_srcs} ${FW_MODEL_SRCS} ${FW_ENGINES}
     ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp
     ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp

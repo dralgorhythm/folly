@@ -906,6 +906,7 @@ void Ui::keyUp(Key k) {
     }
     if (k == Key::Mute && muteDown_) {
         muteDown_ = false;
+        onlyKey_ = -1;
         dirty();
         // (a tap across the bar line lands on the next step: the player pressed in time)
         const bool crossed = tp_.playing && muteStep_ >= 0 && tp_.gstep / cap::kStepsPerBar != muteStep_ / cap::kStepsPerBar;
@@ -1244,6 +1245,38 @@ void Ui::muteLane(int l, bool now) {
 
 }
 
+// M held and a lane key held: that lane alone, on the bar line as its mute was going to be. The press has flipped the lane's own mute already, so
+// that goes back. The same again while it plays alone: the lanes this muted come back.
+void Ui::onlyLane(int l, bool now) {
+    uint16_t will = 0;   // the lanes that are muted once what waits has landed
+    {
+        const AudioHold hold(engine_);
+        for (int i = 0; i < kLanes; ++i) will |= (uint16_t)((laneMuted(pj_, tp_, i) != mutePending(tp_, i)) << i);
+    }
+    const uint16_t others = (uint16_t)(((1u << kLanes) - 1) & ~(1u << l));
+    const bool back = onlyMuted_ && (will & others) == others && !(onlyMuted_ >> l & 1);
+    const uint16_t want = back ? (uint16_t)(others & ~onlyMuted_) : others;
+    onlyMuted_ = back ? 0 : (uint16_t)(others & ~will);
+    Str<40> lab;
+    lab.add("LANE ").num(l + 1).add(back ? " NOT ALONE" : " ALONE");
+    undo_.name(lab.c_str());
+    undo_.lands(lab.c_str());
+    for (int i = 0; i < kLanes; ++i) {
+        if (!((will ^ want) >> i & 1)) continue;
+        if (!tp_.playing) { handFlipsMute(pj_, tp_, i); continue; }
+        const uint8_t n = (uint8_t)(tp_.muteFlips[i] + 1);
+        tp_.muteFlips[i] = n;
+        if (post(core::Landing{core::LandKind::MuteFlip, now ? core::LandGrid::Step : core::LandGrid::Bar, (uint8_t)i, 0, n})) continue;
+        tp_.muteFlips[i] = (uint8_t)(n - 1);
+        say(Toast::TooManyWaiting);
+        return;
+    }
+    const bool bar = tp_.playing && !now;
+    if (back) say(bar ? Toast::OthersAtBar : Toast::OthersBack);
+    else say(bar ? Toast::AloneAtBar : Toast::Alone, l + 1);
+    dirty();
+}
+
 // ● is PRINT ("keep", design L14): the selected lane's last pass, as the hit ring kept it, becomes its steps. One undo.
 void Ui::addKey() {
     if (temp_.byHand()) {   // TEMP + PRINT keeps the tweak only (design section 6): what TEMP moved stays when it is let go
@@ -1500,10 +1533,11 @@ void Ui::songTick() {
     if (s.settled != s.landed) {   // it landed: the rest of it, a piece a hold, before anything can queue a Ground or play the row
         for (int i = 0; i < songswap::kRestPieces; ++i) {
             const AudioHold hold(engine_);
-            songswap::rest(pj_, *s.other, i);
+            songswap::rest(pj_, *s.other, i, s.ground < kGrounds ? s.ground : 0);
         }
         s.settled = s.landed;
-        songLanded();
+        if (n.back) songBack(n);
+        else songLanded();
         return;
     }
     if (!n.on) return;
@@ -1515,6 +1549,13 @@ void Ui::songTick() {
         }
         n.on = false;
         card_.songWaits(nullptr);
+        if (n.back) {   // (the journal has it: as UNDO does stopped)
+            const bool again = n.back == kSongRedo;
+            undo_.songTurns(false);
+            n = NextSong();
+            undoNow(again);
+            return;
+        }
         slot_ = n.slot;
         loadNow();
         return;
@@ -1527,6 +1568,7 @@ void Ui::songTick() {
     undo_.lands(lab.c_str(), true);
     {
         const AudioHold hold(engine_);
+        s.ground = 0;
         s.posted = (uint8_t)(s.posted + 1);
         tp_.rowNext = RowNext::Loop;
         tp_.rowNextAt = (uint8_t)kGrounds;   // (no Ground of this project: the first of the other one, which the landing brings)
@@ -1536,12 +1578,16 @@ void Ui::songTick() {
 void Ui::songLanded() {
     const NextSong n = nextSong_;
     nextSong_ = NextSong();
+    undo_.beside.ground = tp_.song.left;   // (the Ground the old song was left on goes back with it)
+    undo_.settled();
     undo_.follows();   // (the landing is a gesture, and the rest of the song is in it)
     Str<40> lab;
     if (n.slot < 0) lab.add("LOAD OF ").add(pj_.name);
     else lab.add("LOAD OF SLOT ").num(n.slot + 1);
     undo_.name(lab.c_str(), true, Undo::Kind::Song);
     undo_.beside.slot = n.slot;
+    songGesture_ = undo_.opened();
+    songOtherOld_ = true;
     morph_.clear();
     takeKept_ = takeLost_ = takeSlots_ = 0;
     keysRec_ = 0;
@@ -1562,6 +1608,36 @@ void Ui::songLanded() {
     else if (n.reset) say(Toast::OldSoundsConverted, n.reset);
     else say(Toast::Loaded, pj_.name);
     if (n.reset && (n.fellBack || n.missing)) toasts_.then({Toast::OldSoundsConverted, n.reset});
+    dirty();
+}
+
+// UNDO or REDO of a change of song while the music plays, when the second project still holds the other song: no question and no stop.
+bool Ui::songBacks(const Undo::Tag& t, bool again) const {
+    return loadsPlaying() && t.kind == Undo::Kind::Song && songGesture_ && t.opened == songGesture_ && songOtherOld_ == !again && !nextSong_.on &&
+           !tp_.song.waits() && tp_.song.settled == tp_.song.landed && !tp_.songKit.on;
+}
+void Ui::songBack(const NextSong& n) {
+    const bool again = n.back == kSongRedo;
+    nextSong_ = NextSong();
+    undo_.swapped();
+    const Undo::Tag* top = again ? undo_.next() : undo_.top();
+    const Undo::Tag t = top ? *top : Undo::Tag();
+    if (again) undo_.redo();
+    else undo_.undo();
+    songOtherOld_ = again;
+    morph_.clear();
+    keysRec_ = 0;
+    browser_.forget();
+    throwsOver();
+    exportSess_.setSong(pj_.rowLen ? kRowSong : 0);
+    ps.closeLock();
+    engine_.wavesChanged();
+    ensurePage();
+    fixPage();
+    if (undo_.beside.slot >= 0 && !cardSlots_.has((int)undo_.beside.slot)) undo_.beside.slot = kNoSlot;
+    undo_.settled();
+    card_.songLanded();
+    say(again ? Toast::Redone : Toast::Undone, t.name.c_str());
     dirty();
 }
 
@@ -1927,9 +2003,35 @@ void Ui::undoNow(bool again) {
     if (!top) { say(again ? Toast::NothingToRedo : Toast::NothingToUndo); return; }
     const Undo::Tag t = *top;
     const bool song = t.kind == Undo::Kind::Song;
+    if (song && songBacks(t, again)) {   // the other song is still beside this one: they change places on the bar line, playing
+        NextSong n;
+        n.on = n.posted = true;
+        n.back = again ? kSongRedo : kSongUndo;
+        nextSong_ = n;
+        undo_.songTurns(true);
+        {
+            const AudioHold hold(engine_);
+            tp_.song.ground = tp_.song.left;
+            tp_.song.posted = (uint8_t)(tp_.song.posted + 1);
+            tp_.rowNext = RowNext::Loop;
+            tp_.rowNextAt = (uint8_t)kGrounds;
+        }
+        say(Toast::SongNext, tp_.song.other->name);
+        dirty();
+        return;
+    }
     if (song && tp_.playing) {   // (as a load does, but nobody asked for a load: the music stops on the second press)
         if (!confirmed(Ask::Song, undo_.undos() * 2 + again, again ? Toast::RedoAgainStops : Toast::UndoAgainStops, t.name.c_str())) return;
         stop();
+    }
+    if (!song && !again && tp_.playing) {   // one press too many, and something set minutes ago jumps in front of everybody
+        const uint32_t now = clock_.nowMs();
+        oldGoesOn_ = oldGoesOn_ && now - oldAt_ < kOldGoesOnMs;
+        if (!oldGoesOn_ && now - t.at >= kOldMs) {
+            if (!confirmed(Ask::Song, undo_.undos() * 2, Toast::UndoOlder, t.name.c_str())) return;
+            oldGoesOn_ = true;
+        }
+        oldAt_ = now;
     }
     if (song && tp_.songKit.on) {
         {
@@ -1965,7 +2067,7 @@ void Ui::undoNow(bool again) {
         {
             const PedalHome home(pj_, tp_.temp, groundNow());
             hand_.knobs().aside();   // (what goes back is the project's own, not what the song has set it to)
-            if (again) undo_.redo(later);
+            if (again) { undo_.redo(later); undo_.redone(clock_.nowMs()); }
             else undo_.undo(later);
             if (song) { landingsGone(tp_); tp_.knobs.n = 0; }
             else hand_.knobs().back();
@@ -2010,7 +2112,7 @@ void Ui::songTurns(const Undo::Tag& t, bool again) {
     if (to == RowNext::Loop && !tp_.songPlaying) { tp_.rowNext = RowNext::None; return; }   // (it had not begun)
     tp_.rowNextAt = to == RowNext::Loop ? t.wasAt : again || t.was == RowNext::None ? 0 : t.wasAt;
     tp_.jumpTo = -1;
-    if (!pj_.rowLen) tp_.rowNextAt = tp_.pat;
+    if (!pj_.rowLen && to != RowNext::Loop) tp_.rowNextAt = tp_.pat;   // (a Ground that looped is the one to go back to, not the Round's)
     tp_.rowNext = pj_.rowLen ? to : RowNext::Loop;
 }
 
@@ -2324,7 +2426,13 @@ void Ui::layerDown(int i) {
     else press();
     toasts_.pressed();
     if (ps.mode == Mode::Save) return;
-    if (muteDown_ && i < kLanes) { muteUsed_ = true; muteLane(i, muteNow_ || ps.shift); return; }   // M held: that lane's mute; the selected lane stays
+    if (muteDown_ && i < kLanes) {   // M held: that lane's mute; the selected lane stays. The lane key held too: that lane alone
+        muteUsed_ = true;
+        onlyKey_ = i;
+        onlyAt_ = clock_.nowMs();
+        muteLane(i, muteNow_ || ps.shift);
+        return;
+    }
     if (handDown_ && i < cap::kHandSlots) { handKey(i); return; }   // HAND held: the hand's cards
     if (fxDown_ && i < kLanes) { throwKey(i); return; }   // FX held: THROW
     if (infoDown_ && i < kLanes) { chordKey(i); return; }   // INFO held: chords
@@ -2343,6 +2451,7 @@ void Ui::layerDown(int i) {
 }
 
 void Ui::layerUp(int i) {
+    if (onlyKey_ == i) onlyKey_ = -1;
     if (keysPlay_ >> i & 1) {   // (first: whatever else the key's release does, its note ends)
         keysPlay_ &= (uint16_t)~(1u << i);
         LiveHit h{(uint8_t)ps.sel, 0, 0, 0, 0};
@@ -2467,6 +2576,11 @@ void Ui::tick() {
     if (ps.held.on && !ps.held.note && !ps.held.edited && !ps.held.lng && now - ps.held.at >= kHoldMs) {
         ps.held.markLong();
         say(Toast::StepHeld, ps.held.idx + 1);
+    }
+    if (onlyKey_ >= 0 && now - onlyAt_ >= kOnlyMs) {
+        const int l = onlyKey_;
+        onlyKey_ = -1;
+        onlyLane(l, muteNow_ || ps.shift);
     }
     if (laneDown_ && now - laneDownAt_ >= kHomeHoldMs) {   // L held: home (the press itself went back one level)
         laneDown_ = false;

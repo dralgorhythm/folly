@@ -2,6 +2,7 @@
 // round it, and UNDO goes back to what played.
 #include "TakeRig.h"
 #include "app/Performers.h"
+#include "app/Round.h"
 #include "app/Starters.h"
 
 using namespace takerig;
@@ -96,6 +97,7 @@ void takerig::testRoundLive() {
         r.to(back + 96);
         ok(sameSong(*r.pj, *seven) && r.tp.songPlaying && r.tp.pstep == 1, in + "UNDO: Round 7 again");
         r.key(Key::SongK);
+        ok(sameSong(*r.pj, *was), in + "a Round brought back by REDO is as young as the REDO: no question");
         r.to(back + 112);
         ok(sameSong(*r.pj, *was) && r.tp.playing && (int)r.tp.songPlaying == song && r.tp.pat == 0, in + "and once more: what played before both");
         r.stop();
@@ -111,6 +113,25 @@ void takerig::testRoundLive() {
         r.key(Key::SongK);
         r.to(100);
         ok(!r.pj->rowLen && r.tp.playing && !r.tp.songPlaying && r.tp.pat == g, "a Round dealt stopped, undone while it plays: the music does not stop");
+    }
+    {   // over a Ground that loops, a Round that opens on another one: undone, the Ground that looped is back, not the Round's
+        Rig r;
+        fresh(r, 1, false);
+        for (int g = 1; g < 3; ++g) dealStarter(*r.pj, kStarters[g].card, g, false);   // count-ok: two more Grounds for the Round
+        int number = kRoundNumber.lo;
+        for (const std::unique_ptr<Project> w(new Project); number < kRoundNumber.hi; ++number) {
+            *w = *r.pj;
+            if (dealRound(*w, number) && w->row[0].ground) break;
+        }
+        r.home();
+        r.key(Key::Play);
+        r.to(20);
+        deal(r, number);
+        r.to(40);
+        ok(r.tp.songPlaying && r.tp.pat, "Round " + std::to_string(number) + " opens on Ground " + std::to_string(r.tp.pat + 1));
+        r.key(Key::SongK);
+        r.to(50);
+        ok(r.tp.playing && !r.tp.songPlaying && !r.tp.pat, "undone, Ground 1 loops again and not the Round's: Ground " + std::to_string(r.tp.pat + 1));
     }
     {   // what REC has of this run is for the song that plays
         Rig r;
@@ -136,6 +157,9 @@ void takerig::testRoundLive() {
         ok(r.tp.songPlaying && r.tp.playRow == 0 && r.ui->rowRound() == 3, "over the demo: " + r.toast());
         r.to(6000);
         ok(at > 0 && r.tp.playing && r.tp.playRow > 0, "it plays on");
+        r.key(Key::SongK);
+        ok(!sameSong(*r.pj, *was), "UNDO of a Round dealt a minute ago asks first: " + r.toast());
+        r.to(6004);
         r.key(Key::SongK);
         r.to(6020);
         ok(r.tp.playing && r.tp.songPlaying && r.tp.playRow == at && sameSong(*r.pj, *was), "UNDO: the demo from the slot it was on, " + std::to_string(at) + ": " + std::to_string(r.tp.playRow));
