@@ -430,6 +430,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     const int16_t *readLo_ = nullptr, *readHi_ = nullptr;   // stopReading's: written before its request, read when that is taken
     volatile uint32_t stopsAsked_ = 0, stopsTaken_ = 0;
     // the block clock: written by the audio interrupt at each block's start under `seq` (odd while it writes), read by blockAt
+    // DRIFT on a sampler lane (W18): each hit's own level, pitch, tone and start, by the lane's DRIFT knob (GRIT), from the dice an engine
+    // lane's hit draws (EngineLanes::drift). At DRIFT 0 the hit is untouched and no draw is made.
+    void driftHit(int part, SampleHit& h, core::Tick t);
+    uint32_t smpLive_ = 0;   // live sampler hits so far: a key or MIDI note has no tick, so this stands in for one
     struct BlockStamp { volatile uint32_t seq = 0, n = 0, cycle = 0, period = 0, frames = 0; };
     BlockStamp bc_;
     void stampBlock();

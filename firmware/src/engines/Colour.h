@@ -65,6 +65,7 @@ struct Drift {
 };
 // The offsets for draws rLevel, rPitch, rTone (core::rnd with purpose::DriftLevel/Pitch/Tone; the host draws them). DRIFT 0: none.
 Drift drift(const Patch& p, uint32_t rLevel, uint32_t rPitch, uint32_t rTone);
+Drift drift(float amount, uint32_t rLevel, uint32_t rPitch, uint32_t rTone);   // the same for an amount 0..1 that is not a patch's (a sampler lane's own DRIFT knob)
 
 void compile(const int16_t* v, float sampleRate, Patch& p);
 // The same patch after some values moved (bit i of `moved`: Param i): only what those values make is worked out again, so a step's lock on

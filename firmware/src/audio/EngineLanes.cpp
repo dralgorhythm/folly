@@ -358,6 +358,13 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
     return (int32_t)((uint32_t)pick << 24 | (s.order & 0xFFFFFFu));
 }
 
+void EngineLanes::drift(int lane, core::Tick t, float amount, colour::Drift& d, uint32_t& rStart) const {
+    namespace pur = core::purpose;
+    const uint8_t ln = (uint8_t)lane;
+    d = colour::drift(amount, core::rnd(seed_, ln, t, pur::DriftLevel), core::rnd(seed_, ln, t, pur::DriftPitch), core::rnd(seed_, ln, t, pur::DriftTone));
+    rStart = core::rnd(seed_, ln, t, pur::DriftStart);
+}
+
 void EngineLanes::release(int lane, int32_t handle) {
     if (handle < 0) return;
     Lane& L = lanes_[lane];
