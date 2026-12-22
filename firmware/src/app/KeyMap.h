@@ -142,7 +142,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Paste, How::Shift, Where::Any, "paste the whole Ground", true, "PASTE ALL"},
     {Key::Paste, How::Tap, Where::Table, "the held card becomes one of this song's own, in the hand", true},
     {Key::Mute, How::Tap, Where::Any, "mute or unmute the lane (playing: on the bar)", true},
-    {Key::Mute, How::Hold, Where::Any, "+ lane keys: mute or unmute those lanes (playing: on the bar; SHIFT: on the next step); the selected lane stays", true},
+    {Key::Mute, How::Hold, Where::Any, "+ lane keys: mute or unmute those lanes (playing: on the bar; SHIFT: on the next step); the selected lane stays. Hold the lane key too: that lane alone, and again: the others back", true},
     {Key::Mute, How::Shift, Where::Any, "mute or unmute on the next step", true, "MUTE NOW"},
     {Key::Fill, How::Hold, Where::Any, "a fill while held; lane keys accent", true},
     {Key::Fill, How::Shift, Where::Any, "drain Energy to the bar line while held", true, "DRAIN"},

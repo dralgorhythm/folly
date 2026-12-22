@@ -54,6 +54,7 @@ public:
     struct Tag {
         Kind kind = Kind::Edit;
         uint8_t slot = 0;
+        uint32_t at = 0;                 // when it was last added to, ms
         uint32_t opened = 0;             // which gesture it is, counted since the start
         uint32_t from = 0, landed = 0;   // the changes that landed in it: after number `from` and up to `landed` (Transport::landed)
         uint32_t kit = 0;   // whose sounds and effects it was made on (SongKitLog::epoch): 0 the player's own
@@ -87,6 +88,8 @@ public:
         const bool goesOn = run && run == run_ && (window == kNoEnd || now - lastAt_ < window);
         lastAt_ = now;
         restDue_ = true;
+        tag_.at = now;   // (a gesture that goes on is as young as its last input)
+        if (goesOn && own_ && j_.open()) j_.undoTag().at = now;
         if (away()) return;   // (all of a TEMP hold is one gesture)
         if (!goesOn) {
             follow();
@@ -292,6 +295,7 @@ private:
         tag_ = Tag{};
         tag_.kit = tp_.songKit.epoch();
         tag_.opened = ++opens_;
+        tag_.at = lastAt_;
         tag_.from = tag_.landed = seenLanded_;
         with_.clear();
         run_ = run;
