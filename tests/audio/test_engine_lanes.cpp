@@ -287,6 +287,37 @@ int main() {
         CHECK(h.start(0, hit(0), lk.engine) != audio::EngineLanes::kNoVoice);   // (the patches came back with the voices)
     }
 
+    {   // a kit gives every lane another engine, or none, in one block: no ringing lane steps, dark or not,
+        // though the kit's fader is on at once, and each is silent soon after
+        audio::VoicePool pool;
+        pool.init(cap::kVoices);
+        audio::EngineLanes h;
+        h.init(kSr, &pool, nullptr, nullptr);
+        const Values next(core::unit::Fm);
+        Values dark(poly);
+        dark.colour[colour::FILTER] = -300;
+        for (int l = 0; l < cap::kLanes; ++l) h.bind(l, &fake::kDesc, poly.engine, l % 2 ? dark.colour : poly.colour, 1, 1);
+        for (int l = 0; l < cap::kLanes; ++l) h.start(l, hit(l));
+        std::vector<float> out[cap::kLanes];
+        for (int l = 0; l < cap::kLanes; ++l) h.setGain(l, 1.0f, 0.25f);
+        for (int l = 0; l < cap::kLanes; ++l) run(h, l, 560, &out[l]);   // (near a crest: a cut there is a step as high as the note)
+        for (int l = 0; l < cap::kLanes; ++l) h.leave(l, out[l].back() * 0.25f, out[l].back() * 0.25f);
+        for (int l = 0; l < cap::kLanes; ++l) h.bind(l, l % 3 ? core::unit::Fm : core::kNoUnit, next.engine, next.colour, 1, 2);
+        CHECK(pool.inUse() == 0);
+        for (int l = 0; l < cap::kLanes; ++l) {
+            const size_t at = out[l].size();
+            const float fader = l % 2 ? 1.0f : 0.1f;
+            h.setGain(l, 1.0f, fader);
+            run(h, l, 256, &out[l]);
+            for (size_t i = 0; i < out[l].size(); ++i) out[l][i] *= i < at ? 0.25f : fader;   // (as heard)
+            float own = 0.0f, after = 0.0f;
+            for (size_t i = 1; i < out[l].size(); ++i) { float& worst = i < at ? own : after; worst = std::max(worst, std::fabs(out[l][i] - out[l][i - 1])); }
+            CHECK(std::fabs(out[l][at - 1]) > 5.0f * own);   // it was cut high
+            CHECK(after <= own);
+            CHECK(!h.busy(l) && out[l].back() == 0.0f);
+        }
+    }
+
     {   // a release reaches its own note only; an engine change lets go of everything; an unknown id plays silent
         audio::VoicePool pool;
         pool.init(cap::kVoices);

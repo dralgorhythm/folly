@@ -637,6 +637,52 @@ static void testKitLevelDownbeat(SampleLib* lib, core::UnitId engine) {
     ok(level(5) > 1e-3 && std::fabs(level(4) / level(5) - 1) < 0.05, "a louder kit's downbeat starts at the kit's level (" + std::string(engine == core::unit::Sampler ? "a sample" : "PRISM") + "): " + std::to_string(level(3)) + " | " + std::to_string(level(4)) + ", then " + std::to_string(level(5)));
 }
 
+// ... and a note it finds held on a lane whose engine the kit changes ends without a step, with the effects in use or none. Returns how high
+// the wave stood where the kit came, against its own peak (near 0, a cut makes no step anyway).
+static double testKitCutsNoStep(SampleLib* lib, uint8_t fxOff, int root) {
+    InstRig r(lib);
+    Project& pj = *r.pj;
+    makeNewProject(pj);
+    makeSound(pj.sounds[0], core::unit::Prism, engines::paramsOf);
+    for (int l = 0; l < kLanes; ++l) pj.sounds[l].mute = l != 0;
+    for (Ground& g : pj.grounds) { g.bars = 1; g.fxOff = fxOff; g.lanes[0].root = (uint8_t)root; }
+    StepCore& c = stepAt(pj.grounds[0], 0, 0);
+    c.flags |= kStepOn;
+    c.vel = 110;
+    c.gate = gateOf(32 * kGatePerStep);
+    const std::unique_ptr<Kit> staged(new Kit), own(new Kit);
+    staged->fx = pj.fx;
+    staged->kit = 1;
+    for (int l = 0; l < kLanes; ++l) staged->sounds[l] = pj.sounds[l];
+    makeSound(staged->sounds[0], core::unit::Fm, engines::paramsOf);
+    staged->sounds[0].colour[engines::colour::LEVEL] = -200;   // tenths of a dB: its fader is on at once
+    pj.rowLen = 0;
+    pj.nRowEvents = 0;
+    pj.moves.n = 0;
+    rowSlotInsert(pj, 0, 0);
+    rowSlotInsert(pj, 1, 1);
+    pj.row[1].kit = 2;
+    r.tp.kit.staged = staged.get();
+    r.tp.songKit.home = own.get();
+    r.tp.songKit.ready = 2;
+    r.tp.startRow = 0;
+    r.tp.songPlaying = 1;
+    r.tp.playing = 1;
+    r.tp.playGen = 1;
+    const size_t bar = (size_t)(4 * 60.0 / pj.bpm * 44100.0);
+    r.run((int)(bar * 5 / 4 / 32));
+    const auto bend = [&](size_t from, size_t to) {   // the sharpest corner: a note cut dead has one as high as itself
+        double most = 0;
+        for (size_t i = from; i < to; ++i) most = std::max(most, std::fabs((double)r.L[i] - 2.0 * r.L[i - 1] + r.L[i - 2]));
+        return most;
+    };
+    const auto peak = [&](size_t from, size_t to) { double most = 0; for (size_t i = from; i < to; ++i) most = std::max(most, std::fabs((double)r.L[i])); return most; };
+    const size_t near = 441;
+    ok(pj.sounds[0].engine == core::unit::Fm && peak(bar - near, bar) > 0.05 && peak(bar + near, bar + 2 * near) < 0.02 * peak(bar - near, bar), "(a held note, and the kit ends it)");
+    ok(bend(bar - near, bar + near) <= 1.5 * bend(bar / 2, bar - near), std::string("a kit ends a held note without a step, effects ") + (fxOff ? "off" : "on") + ": " + std::to_string(bend(bar - near, bar + near)) + ", its own " + std::to_string(bend(bar / 2, bar - near)));
+    return peak(bar - 2, bar) / peak(bar - near, bar);   // (the old sound goes within a block of the line)
+}
+
 // Effects off for one Ground (M23): Ground 1 with all of them off sounds as a project that uses none, Ground 2 plays them.
 static void testFxOff(SampleLib* lib) {
     const auto render = [&](uint8_t off, bool dry, int ground) {
@@ -3343,6 +3389,11 @@ int main() {
     testSlotDownbeat(&lib);
     testKitLevelDownbeat(&lib, core::unit::Prism);
     testKitLevelDownbeat(&lib, core::unit::Sampler);
+    for (const uint8_t fxOff : {0, 0xFF}) {
+        double high = 0;
+        for (const int root : {45, 48, 52}) high = std::max(high, testKitCutsNoStep(&lib, fxOff, root));
+        ok(high > 0.5, "(one of the notes was cut high: " + std::to_string(high) + ")");
+    }
     testLaneMeters(&lib);
     testReviewFindings(&lib);
     testMidi(&lib);
