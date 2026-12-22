@@ -124,6 +124,9 @@ const char* soundName(core::UnitId engine, int preset, int role);   // what a la
 // app::v10::setEngine). COLOUR's PAN stays (the mix's, not the sound's), and its LEVEL
 // (the player's fader). A preset's own LEVEL is its loudness match, for `trim` (Sound::trim; 0 when it has none). false (nothing
 // changed): the preset is not ready, or is for another engine.
+// Whether a sound plays preset `id` as it is on the shelf: its engine values and COLOUR, but for the mix's (LEVEL, PAN, DELAY, REVERB). False for a card preset
+// that has not been read (presetReady).
+bool soundIsPreset(core::UnitId engine, const int16_t params[cap::kSoundParams], const int16_t colour[cap::kColourParams], int id);
 bool applyPresetSound(core::UnitId engine, int16_t params[cap::kSoundParams], int16_t colour[cap::kColourParams], int id, int16_t* trim = nullptr);
 void migratePages(int16_t pages[kSynthPages][kParamsPerPage]);   // a file's pages in today's layout (a retired knob's value moves to the knob that took it over)
 // A preset's effects: how much of its part goes to the delay, reverb and chorus (the sends), its amp, and the character of the shared effects it

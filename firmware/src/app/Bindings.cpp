@@ -139,8 +139,8 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::LaneLevel, "LEVEL", REF(I16, x.pj.sounds[x.lane].colour[engines::colour::LEVEL]), -600, 60, BF_FINE, 660.0f, -600, 5, nullptr, showLevel},
     // STEP: the lane's rotation and the cursor's step
     {BD::Rotate, "ROTATE", REF(U8, x.ln.euR), 0, kMaxSteps - 1, BF_WRAP | BF_PLACE, 0.0f, 0, 1, hiRotate},
-    {BD::Note, nullptr, REF(I8, x.st.note), lim::kNote.lo, lim::kNote.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showNote},
-    {BD::Pitch, "PITCH", REF(I8, x.st.note), lim::kNote.lo, lim::kNote.hi, BF_PLACE | BF_SGN},
+    {BD::Note, nullptr, REF(I8, x.st.note), lim::kNote.lo, lim::kNote.hi, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, showNote},
+    {BD::Pitch, "PITCH", REF(I8, x.st.note), lim::kNote.lo, lim::kNote.hi, BF_PLACE | BF_SGN | BF_STEP_EDIT},
     {BD::Velocity, "VELOCITY", REF(U8, x.st.vel), lim::kVel.lo, lim::kVel.hi, BF_FINE | BF_STEP_EDIT, 127.0f},
     {BD::Gate, "GATE", REF(U8, x.st.gate), lim::kGate.lo, lim::kGate.hi, BF_FINE | BF_STEP_EDIT, 127.0f, 0, 1, nullptr, showGate},
     {BD::Prob, "PROB", REF(U8, x.st.prob), lim::kProb.lo, lim::kProb.hi, BF_FINE | BF_STEP_EDIT | BF_PCT, 100.0f},

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <algorithm>
 #include <initializer_list>
 #include <string>
 
@@ -15,6 +16,7 @@
 #include "app/Row.h"
 #include "app/Take.h"
 #include "fx/FxModels.h"
+#include "../app/FinishedSong.h"
 #include "../core/Check.h"
 #include "V10File.h"
 
@@ -180,6 +182,26 @@ static void testUnknowns() {
     k[meta + 8] = (uint8_t)(k[meta + 8] - 1);
     restamp(k);
     ok(load(k, b) && b.master == 100 && b.bpm == a.bpm, "a shorter META (an older writer) gives the missing field its default");
+}
+
+// A file from before DRIVE was level-matched and BITS began at 10 bits: its sounds and its BITS locks are converted, so a saved song plays as it did.
+static void testOldColour() {
+    namespace col = engines::colour;
+    makeTypical(a);
+    a.sounds[2].colour[col::DRIVE] = 250; a.sounds[2].colour[col::BITS] = 700; a.sounds[2].trim = -100;
+    const int bits = lockKeyOf({core::unit::Colour, col::BITS}, a.sounds[2].engine);
+    ok(bits >= 0 && app::setLock(a.grounds[0], app::stepPos(2, 0), (uint8_t)bits, 1000) && app::setLock(a.grounds[0], app::stepPos(2, 1), (uint8_t)bits, 600), "BITS locks on lane 3");
+    std::vector<uint8_t> f = save(a);
+    ok(load(f, b) && !memcmp(&a, &b, sizeof a), "a file written now is not converted");
+    size_t at = (size_t)findSection(f, kTagKit) + 12;
+    const int n = f[at++];
+    for (int i = 0; i < n; ++i) { at += 2 + (size_t)(f[at] | f[at + 1] << 8); f[at - 1] = 0; }   // the last byte of a sound says it is today's
+    restamp(f);
+    ok(load(f, b), "the older file loads");
+    a.sounds[2].trim = (int16_t)(-100 + col::driveTrim(250));
+    a.sounds[2].colour[col::BITS] = 475;
+    app::setLock(a.grounds[0], app::stepPos(2, 1), (uint8_t)bits, 300);
+    ok(!memcmp(&a, &b, sizeof a), "... with DRIVE's cut in the trim, and BITS and its locks at the same depth");
 }
 
 // X10: DELAY and REVERB store MODEL and CHARACTER after their eight knobs. A file from before (8 columns) loads them as the defaults, and a
@@ -837,7 +859,23 @@ static void testDeck() {
     ok(load(f, b) && !memcmp(&a, &b, sizeof a), "a full deck round-trips");
 }
 
+// The writer that encodes once (save() compares it with the other for every project here): a song as a player leaves it, and room it does not have
+static void testEncodedOnce() {
+    ok(app::crc32("123456789", 9) == 0xCBF43926u, "the CRC is CRC-32");   // (CRC-32's own check value)
+    app::finishedSong(a);
+    const std::vector<uint8_t> f = save(a);
+    printf("  finished song: %zu bytes\n", f.size());
+    std::vector<uint8_t> m(f.size());
+    for (size_t room : {(size_t)0, (size_t)1, (size_t)kFileHeaderBytes, (size_t)kFileHeaderBytes + 1, f.size() / 2, f.size() - 1}) {
+        constexpr uint8_t kPast = 0xA5;
+        std::fill(m.begin(), m.end(), kPast);
+        ok(encodeProject(a, m.data(), (uint32_t)room, registryParams) == 0, "no room: no file");
+        ok(std::all_of(m.begin() + (long)room, m.end(), [](uint8_t x) { return x == kPast; }), "nothing written past the room");
+    }
+}
+
 int main() {
+    testEncodedOnce();
     testPhrases();
     testRow();
     testDeck();
@@ -849,6 +887,7 @@ int main() {
     testLocksAreParamIds();
     testUnknowns();
     testFxLocks();
+    testOldColour();
     testFxModels();
     testDamage();
     testRegistryFits();

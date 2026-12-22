@@ -50,7 +50,8 @@ struct State {
     uint8_t  planIn;         // busiest pass: waves in the group so far
     // For the face only: nothing below decides a hit.
     uint8_t  fell[kSide];    // the cells the last wave (or group) toppled, a bit each (cell x of row r is bit x)
-    uint8_t  swept[kSide];   // every cell this avalanche has toppled
+    uint8_t  wakeLo[kSide];  // this avalanche's path, two bits a cell: 3 where the last wave toppled, 2 the wave before, 1 earlier, 0 untouched
+    uint8_t  wakeHi[kSide];
     uint8_t  sub;            // the tick of the step the state is as of
     uint8_t  dropAge;        // ticks since the last grain landed (saturates)
     uint8_t  rolled;         // that grain rolled off the dam
@@ -58,6 +59,7 @@ struct State {
     uint8_t  aimIn;          // steps until it does, 1..kAimSteps
     uint8_t  aimAge;         // steps the hopper has known (saturates)
     uint8_t  flung;          // ticks since Mischief last threw a grain (saturates): the lizard leaps
+    uint8_t  began;          // the channel this avalanche's first hit sounded on: its path keeps that lane's colour however big it grows
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Sandpile state over the world cap");
 

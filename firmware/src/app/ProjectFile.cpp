@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "app/CostBridge.h"
+#include "engines/ColourParams.h"
 #include "engines/Registry.h"
 
 namespace app {
@@ -14,13 +15,25 @@ namespace app {
 #error "the project file is little-endian (host and Cortex-M7 both are)"
 #endif
 
+namespace {
+constexpr uint32_t kByteValues = 256, kByteBits = 8;
+struct CrcTable {   // CRC-32, a byte a step (a bit a step cost 46 instructions a byte)
+    uint32_t of[kByteValues];
+    constexpr CrcTable() : of{} {
+        for (uint32_t i = 0; i < kByteValues; ++i) {
+            uint32_t c = i;
+            for (uint32_t k = 0; k < kByteBits; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+            of[i] = c;
+        }
+    }
+};
+constexpr CrcTable kCrc;
+}  // namespace
+
 uint32_t crc32(const void* data, size_t len, uint32_t crc) {
     const uint8_t* p = static_cast<const uint8_t*>(data);
     crc = ~crc;
-    while (len--) {
-        crc ^= *p++;
-        for (int k = 0; k < 8; ++k) crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
-    }
+    while (len--) crc = (crc >> 8) ^ kCrc.of[(crc ^ *p++) & 0xFFu];
     return ~crc;
 }
 
@@ -63,6 +76,7 @@ bool readProject(ByteSource& in, Project& scratch, Project& out, const SampleLib
     if (ok) sanitizeTodaysPages(out);
     return ok;
 }
+uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, const SampleLib* lib) { return v10::encodeProject(pj, out, room, engines::paramsOf, lib); }
 bool writeKit(const Kit& k, ByteSink& out, const SampleLib* lib) { return v10::writeKit(k, out, engines::paramsOf, lib); }
 bool readKit(ByteSource& in, Project& scratch, Kit& out, const SampleLib* lib, int* missing) {
     if (!readProject(in, scratch, scratch, lib, missing)) return false;
@@ -91,20 +105,42 @@ constexpr int kSkipChunk = 64;
 
 // ---- writing: every encoder runs into an Out. One with no sink only counts, so a record is measured first and its length goes ahead of it,
 // and the body's CRC is known before the header is written: no buffer, at the price of encoding a few times (pure CPU, ~40 KB).
+// One with `mem` writes there instead, once: a length is filled in when what it measures has been written.
 struct Out {
     ByteSink* sink = nullptr;
+    uint8_t* mem = nullptr;
+    uint32_t room = 0;
     bool crcOn = false, ok = true;
     uint32_t n = 0, crc = 0;
     void raw(const void* p, size_t len) {
+        if (mem) {
+            ok = ok && len <= room - n;
+            if (!ok) return;
+            memcpy(mem + n, p, len);
+            n += (uint32_t)len;
+            return;
+        }
         if (crcOn) crc = crc32(p, len, crc);
         n += (uint32_t)len;
         if (sink && ok) ok = sink->write(p, len);
     }
-    void u8(int v) { const uint8_t b = (uint8_t)v; raw(&b, 1); }
+    void u8(int v) {
+        const uint8_t b = (uint8_t)v;
+        if (mem && ok && n < room) mem[n++] = b;   // (nearly everything comes through here)
+        else raw(&b, 1);
+    }
     void u16(int v) { u8(v & 0xFF); u8((v >> 8) & 0xFF); }
     void u32(uint32_t v) { u16((int)(v & 0xFFFF)); u16((int)(v >> 16)); }
+    void fill(uint32_t at, uint32_t v, int bytes) { if (ok) for (int i = 0; i < bytes; ++i) mem[at + (uint32_t)i] = (uint8_t)(v >> (8 * i)); }
 };
 template <class F> void record(Out& o, F&& f) {   // u16 length, then the payload
+    if (o.mem) {
+        const uint32_t at = o.n;
+        o.u16(0);
+        f(o);
+        o.fill(at, o.n - at - 2u, 2);
+        return;
+    }
     Out m;
     f(m);
     o.u16((int)m.n);
@@ -112,12 +148,14 @@ template <class F> void record(Out& o, F&& f) {   // u16 length, then the payloa
 }
 template <class F> void section(Out& o, uint32_t t, int* count, F&& f) {
     Out m;
-    f(m);
+    if (!o.mem) f(m);
     o.u32(t);
     o.u16(kSectionVersion);
     o.u16(0);   // flags: none yet
     o.u32(m.n);
+    const uint32_t from = o.n;
     f(o);
+    if (o.mem) o.fill(from - (uint32_t)sizeof(uint32_t), o.n - from, sizeof(uint32_t));
     ++*count;
 }
 
@@ -171,6 +209,7 @@ const Ground& blank() {
     return *gBlank;
 }
 bool gUsed[kMaxSamples];
+bool gOldColour;   // the file being read is from before DRIVE and BITS changed: its BITS locks are converted (KIT is read first)
 int16_t gMap[kMaxSamples];
 
 // How many of a unit's values to write: its table's count when the build knows it (a later firmware gives appended ones their defaults), else
@@ -268,8 +307,9 @@ void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
     }
     o.u8(s.role);   // (appended: an older file's sounds play NONE)
     o.u16(s.trim);  // (appended: an older file's sounds have their loudness match inside LEVEL)
+    o.u8(1);        // (appended: DRIVE and BITS are today's; an older file's are converted, engines/ColourParams.h)
 }
-void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
+bool getSound(Cur& c, Sound& s, ParamsOf paramsOf) {   // true: a file from before DRIVE was level-matched
     const uint8_t ch = s.midiCh, note = s.midiNote;   // makeProject's channel map stays unless the file says otherwise
     makeSound(s, (UnitId)c.u16(core::kNoUnit), paramsOf);
     s.preset = c.i16(s.preset);
@@ -296,6 +336,12 @@ void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
     const int role = c.u8(0);
     s.trim = c.i16(0);
     s.role = isSoundRole((uint8_t)role) ? (uint8_t)role : 0;   // (a newer file's role this build lacks reads as NONE)
+    const bool old = !c.u8(0);
+    if (old) {
+        s.trim = (int16_t)(s.trim + engines::colour::driveTrim(s.colour[engines::colour::DRIVE]));   // (sanitize clamps it)
+        s.colour[engines::colour::BITS] = engines::colour::bitsFromOld(s.colour[engines::colour::BITS]);
+    }
+    return old;
 }
 
 // ---- FX: blocks keyed by the effect's unit id, each a rows x columns table (X04/X10 re-key them into slots, as new blocks)
@@ -502,8 +548,9 @@ void getGround(Cur& c, Project& pj) {
         Cur r = c.sub((uint32_t)lockBytes);
         const int lane = r.u8(-1), step = r.u8(-1), kind = r.u8(-1), index = r.u8(-1);
         const UnitId unit = (UnitId)r.u16(core::kNoUnit);
-        const int16_t value = r.i16(0);
+        int16_t value = r.i16(0);
         r.skip();
+        if (gOldColour && kind == LK_PARAM && unit == core::unit::Colour && index == engines::colour::BITS) value = engines::colour::bitsFromOld(value);
         if (lane < 0 || lane >= cap::kLanes || step < 0 || step >= cap::kMaxSteps || index < 0) continue;
         int key = -1;
         if (kind == LK_PARAM) key = lockKeyOf({unit, (uint8_t)index}, pj.sounds[lane].engine);
@@ -865,6 +912,20 @@ void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
 
 }  // namespace
 
+static void putHeader(Out& o, const char* nameIn, int bpm, uint32_t bodyBytes, uint32_t bodyCrc, int sections, int grounds) {
+    o.raw("NMPJ", 4);
+    o.u16(kFormatVersion);
+    o.u16(sections);
+    o.u32((uint32_t)kFileHeaderBytes + bodyBytes);
+    o.u32(bodyCrc);
+    char name[sizeof(Project::name)] = {};
+    memcpy(name, nameIn, (size_t)textLen(nameIn, (int)sizeof(name) - 1));
+    o.raw(name, sizeof(name));
+    o.u16(bpm);
+    o.u8(grounds);
+    o.u8(0);
+}
+
 // The header and then the body `body(out, &sections, &grounds)` writes: measured (and its CRC taken) first, then written.
 template <class Body> bool writeFile(ByteSink& sink, const char* nameIn, int bpm, Body&& body) {
     int sections = 0, grounds = 0;
@@ -873,23 +934,28 @@ template <class Body> bool writeFile(ByteSink& sink, const char* nameIn, int bpm
     body(m, &sections, &grounds);
     Out o;
     o.sink = &sink;
-    o.raw("NMPJ", 4);
-    o.u16(kFormatVersion);
-    o.u16(sections);
-    o.u32((uint32_t)kFileHeaderBytes + m.n);
-    o.u32(m.crc);
-    char name[sizeof(Project::name)] = {};
-    memcpy(name, nameIn, (size_t)textLen(nameIn, (int)sizeof(name) - 1));
-    o.raw(name, sizeof(name));
-    o.u16(bpm);
-    o.u8(grounds);
-    o.u8(0);
+    putHeader(o, nameIn, bpm, m.n, m.crc, sections, grounds);
     body(o, &sections, &grounds);
     return o.ok && o.n == (uint32_t)kFileHeaderBytes + m.n;
 }
 
 bool writeProject(const Project& pj, ByteSink& sink, ParamsOf paramsOf, const SampleLib* lib) {
     return writeFile(sink, pj.name, pj.bpm, [&](Out& o, int* sections, int* grounds) { putBody(o, pj, paramsOf, lib, sections, grounds); });
+}
+
+uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, ParamsOf paramsOf, const SampleLib* lib) {
+    if (room < (uint32_t)kFileHeaderBytes) return 0;
+    int sections = 0, grounds = 0;
+    Out body;
+    body.mem = out + kFileHeaderBytes;
+    body.room = room - (uint32_t)kFileHeaderBytes;
+    putBody(body, pj, paramsOf, lib, &sections, &grounds);
+    if (!body.ok) return 0;
+    Out head;
+    head.mem = out;
+    head.room = (uint32_t)kFileHeaderBytes;
+    putHeader(head, pj.name, pj.bpm, body.n, crc32(body.mem, body.n), sections, grounds);
+    return (uint32_t)kFileHeaderBytes + body.n;
 }
 
 bool writeKit(const Kit& k, ByteSink& sink, ParamsOf paramsOf, const SampleLib* lib) {
@@ -936,6 +1002,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     if (!readHeader(src, h)) return false;
     makeProject(scratch, paramsOf);   // what no section says stays new
     for (int16_t& m : gMap) m = -1;
+    gOldColour = false;
     bool samples = false;
     In in{&src, true, 0};
     Cur body{&in, h.size - (uint32_t)kFileHeaderBytes};
@@ -951,7 +1018,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
                 const int n = s.u8(0);
                 for (int k = 0; k < n && in.ok; ++k) {
                     Cur r = s.sub16();
-                    if (k < cap::kLanes) getSound(r, scratch.sounds[k], paramsOf);
+                    if (k < cap::kLanes) gOldColour |= getSound(r, scratch.sounds[k], paramsOf);
                     r.skip();
                 }
             } else if (t == kTagFx) getFx(s, scratch.fx);

@@ -1,7 +1,7 @@
 // The twelve Starters start about equally loud (release review D11): the first eight bars of each, rendered through the whole instrument on the
 // board's PRISM lanes, sit within 3 dB of each other in K-weighted loudness (ITU-R BS.1770, without its gate: a Starter has no silence to gate).
 // A quiet one reads as broken when PROJECTS steps through them. `level` in the Starter's brief (content/deck/cards.json) is what to turn. Each
-// one with a world is also in stereo; Bare Bones is a plain centre kit on purpose.
+// one with a world is also in stereo; Bare Bones is a plain centre kit on purpose. With the governor at its last step before voices, each keeps its level.
 //   ctest --test-dir tests/build -R starter_level
 #include <math.h>
 #include <stdio.h>
@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "PresetHost.h"
+#include "app/CostBridge.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
 #include "app/Sequencer.h"
@@ -24,7 +25,7 @@ int audibleFailures();   // test_audible.cpp
 namespace {
 constexpr double kRate = 48000.0;   // BS.1770 gives its filters at this rate
 constexpr int kBlock = 32, kBars = 8;
-constexpr double kSpread = 3.0, kWidth = -35.0;   // dB: the loudest Starter over the quietest at most, and the side under the middle at least
+constexpr double kSpread = 3.0, kWidth = -35.0, kShed = 3.0;   // dB: the loudest Starter over the quietest at most, and the side under the middle at least; the most the governor may move one before voices go
 
 struct Biquad {
     double b0, b1, b2, a1, a2, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
@@ -42,7 +43,21 @@ struct KWeight {   // BS.1770's two stages: the head's shelf, then the high-pass
 
 struct Level { double loud, width; };
 
-Level measure(const StarterDef& s, const SampleLib& lib, bool comp = false) {
+// A block's load as the board would report it: over the governor's line until it has taken gRungs steps, then in the band where it holds still.
+int gRungs = 0;
+const audio::Instrument* gInst = nullptr;
+float fakeLoad() { return gInst->degradeLevel() < gRungs ? 0.90f : 0.80f; }
+
+// The first gRungs steps before any voice goes: what a busy song gives up first.
+int rungsBeforeVoices(const Project& pj) {
+    static Ladder lad;
+    buildLadder(pj, lad);
+    int n = 0;
+    while (n < lad.count && lad.steps[n].action != cost::Action::StealVoice) ++n;
+    return n;
+}
+
+Level measure(const StarterDef& s, const SampleLib& lib, bool comp = false, bool busy = false) {
     static Project pj;
     makeNewProject(pj);
     dealStarter(pj, s.card, 0, true);
@@ -53,6 +68,11 @@ Level measure(const StarterDef& s, const SampleLib& lib, bool comp = false) {
     inst.init(kRate, pj, tp, lib);
     tp.playing = 1;
     tp.playGen = 1;
+    if (busy) {
+        gRungs = rungsBeforeVoices(pj);
+        gInst = &inst;
+        inst.setLoadSource(fakeLoad);
+    }
     const int blocks = (int)(kBars * 4 * 60.0 / s.bpm * kRate / kBlock);
     KWeight kl, kr;
     double sum = 0, mid = 1e-12, side = 1e-12;
@@ -67,6 +87,7 @@ Level measure(const StarterDef& s, const SampleLib& lib, bool comp = false) {
             side += (l[i] - r[i]) * (l[i] - r[i]);
         }
     }
+    if (busy && inst.degradeLevel() != gRungs) printf("starter_level: %s settled at step %d of %d\n", s.name, inst.degradeLevel(), gRungs);
     return {-0.691 + 10 * log10(sum / ((double)blocks * kBlock) + 1e-12), 10 * log10(side / mid)};
 }
 }  // namespace
@@ -84,7 +105,12 @@ int main() {
         hi = std::max(hi, v.loud);
         const bool wide = v.width > kWidth || s.worlds[0].type == core::kNoUnit;
         pass &= wide;
-        printf("%-16s %6.1f LUFS, side %6.1f dB under the middle%s\n", s.name, v.loud, -v.width, wide ? "" : "  FAIL: close to mono");
+        // a busy board gives up detail before it gives up notes, and none of that detail may be the song's level (audio review 1)
+        const double shed = measure(s, lib, false, true).loud - v.loud;
+        const bool steady = fabs(shed) <= kShed;
+        pass &= steady;
+        printf("%-16s %6.1f LUFS, side %6.1f dB under the middle, %+.1f dB with %d governor steps taken%s%s\n", s.name, v.loud, -v.width, shed, gRungs,
+               wide ? "" : "  FAIL: close to mono", steady ? "" : "  FAIL: the governor moves its level");
     }
     printf("starter_level: %.1f dB between the quietest and the loudest (at most %.1f)\n", hi - lo, kSpread);
     pass &= hi - lo <= kSpread;

@@ -255,7 +255,7 @@ bool makeDemo(Project& pj) {
         pj.sounds[l].colour[engines::colour::DELAY] = kDelay[l];
     }
     for (const int l : {(int)D_KICK, (int)D_CLAP, (int)D_HAT}) pj.sounds[l].colour[engines::colour::DRIFT] = kDrift;
-    pj.sounds[D_PERC].colour[engines::colour::BITS] = 550;   // about 8 bits: grit you hear, not silence at the trickle's level   // digital grit in the organic groove (the glitch pole, as a thread)
+    pj.sounds[D_PERC].colour[engines::colour::BITS] = 213;   // about 8 bits: grit you hear, not silence at the trickle's level   // digital grit in the organic groove (the glitch pole, as a thread)
     pj.fx.comp[kFxDuckDepth] = 0;   // no pump until Ground 3's kicks lock it up
     // The set's listens: BELL's FM INDEX follows Fireflies' SPREAD (D03), so the bell is bright while the swarm is scattered and turns pure as
     // it locks; STAB's PRISM CUTOFF follows Sandpile's TENSION (D04, feel test 10), so the stab opens as the pile loads toward an avalanche.
