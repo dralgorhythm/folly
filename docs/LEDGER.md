@@ -149,7 +149,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | resolver.note | 3171 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |
 | engine.fm | 3400 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
 | engine.fm.chord | 9969 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
-| engine.grain | 15575 | Grain engine, eight grains an octave up (Hermite, spans copied from SDRAM), one lane re-struck every 8 blocks |
+| engine.grain | 22387 | Grain engine, eight grains an octave up (Hermite, spans copied from SDRAM), one lane re-struck every 8 blocks |
 | engine.grain.shed | 12231 | As above after both shed rungs (straight-line reads; the overlap was already falling) |
 | engine.modal | 6883 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
 | seq.block | 296 | Sequencer alone (null sink), the stress scene (`app::makeStressProject`) playing: the mean over 1,024 blocks. #456: +1 test a block (a lane PRINT rewrote, `Transport::reread`) |

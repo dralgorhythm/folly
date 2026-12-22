@@ -98,13 +98,13 @@ engine.GRAIN REVERSE.hi 25a76e4420534909
 engine.GRAIN SAMPLE.hi 79e5bf27424ab433
 engine.GRAIN SCAN.hi c46dee7dd8b9654f
 engine.GRAIN SCAN.lo 134c6b5af920597e
-engine.GRAIN SHIMMER.hi 7bf3307ab8da00e0
+engine.GRAIN SHIMMER.hi 8050a6a1fbae7750
 engine.GRAIN SIZE.hi f26e588b32c0092d
 engine.GRAIN SIZE.lo e81e7af3cc53cae8
 engine.GRAIN SPRAY.hi 5f84cd8be91e90e2
 engine.GRAIN SPRAY.lo ec9f0e076b386f74
 engine.GRAIN SUSTAIN.hi c32410ea3691c077
-engine.GRAIN TUNE.hi 4add1322f16d6b4b
+engine.GRAIN TUNE.hi b9ce4f3392742bb3
 engine.GRAIN TUNE.lo ebe328cbb4024235
 engine.GRAIN WIDTH.hi 1be386c32ffa507c
 engine.GRAIN WIDTH.lo 4f46acd16ccaba76
