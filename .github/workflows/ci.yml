@@ -191,7 +191,7 @@ jobs:
           ccache -s
       - name: Keep what this build used
         if: always() && github.event_name == 'pull_request'
-        run: ccache --evict-older-than 45m   # (the job's own limit is 30; a hit makes an entry new)
+        run: ccache --evict-older-than 2700s   # (the job's own limit is 30; a hit makes an entry new)
       - name: Slice report (T1)
         if: always() && matrix.part == 'tests'   # the programs it asks are in that half
         run: python3 tools/slice_report.py host
@@ -370,7 +370,7 @@ jobs:
           node web/test/play.mjs build-play/play_run.js
       - name: Keep what this build used
         if: always()
-        run: ccache -s && ccache --evict-older-than 45m
+        run: ccache -s && ccache --evict-older-than 2700s
       - uses: actions/cache/save@v4
         if: always() && github.event_name == 'pull_request'
         with: { path: .ccache, key: "ccache-pr-web-${{ github.event.pull_request.number }}-${{ github.sha }}" }

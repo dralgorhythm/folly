@@ -21,7 +21,7 @@ def tests_of(build):
     out = {}
     for d in (build, os.path.join(build, "play")):
         for line in open(os.path.join(d, "CTestTestfile.cmake")):
-            m = re.match(r"add_test\(\[=\[(.+?)\]=\] (.*)\)$", line)
+            m = re.match(r'add_test\((?:\[=*\[|")(.+?)(?:\]=*\]|") (.*)\)$', line)   # [=[name]=], and "name" since CMake 4.5
             if m:
                 out[m[1]] = {os.path.basename(p) for p in re.findall(r'"([^"]+)"', m[2])}
     return out
