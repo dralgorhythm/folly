@@ -100,7 +100,7 @@ int main() {
         for (const PartSeen& p : playParts(r, board::PartTour::Moves)) {
             if (p.name.find("SIZE") != std::string::npos) said(p, "SEND B");
             if (p.name == "PUNCH TAPE") said(p, "TEMP");
-            if (p.name == "CARDS") for (const char* c : {"Underwater AT THE BAR", "Say That Again AT THE BAR", "Broken Telephone AT THE BAR"}) said(p, c);
+            if (p.name == "CARDS") for (int k = 0; k < board::kDearCards; ++k) said(p, (std::string(deckCard(board::kDearCard[k])->name) + " AT THE BAR").c_str());
             if (p.name == "PRESETS SCROLLED") check(p.place == Place::File, "the presets' page");
             if (p.name == "KITS") { said(p, "BELL TOWER ON"); check(p.kitOn, "a kit is on"); }
             if (p.name == "SONGS LOADED AND UNDONE") { said(p, "HOURGLASS LOADED"); said(p, "UNDONE: LOAD OF HOURGLASS"); }

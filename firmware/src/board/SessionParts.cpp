@@ -68,14 +68,12 @@ void tapePunch(Panel& p, int n) {   // TEMP held, PUNCH far one way, let go; the
     if (at == kTurned) p.ui.keyUp(app::Key::StepK);
 }
 void table(Panel& p) {   // the cards that cost the most on their bar: every filter closed, every lane replayed
-    constexpr uint16_t kCards[] = {19, 53, 54};   // Underwater, Say That Again, Broken Telephone
-    int k = 0;
-    for (uint16_t id : kCards) p.pj.hand[k++] = id;
+    for (int k = 0; k < kDearCards; ++k) p.pj.hand[k] = kDearCard[k];
     page(p, app::Key::Glob);
     if (p.ui.onSong()) tap(p.ui, app::Key::Left);
     play(p);
 }
-void land(Panel& p, int n) { laneTap(p.ui, n % 3); }   // count-ok: the three above, each down and then up again
+void land(Panel& p, int n) { laneTap(p.ui, n % kDearCards); }   // each down, and up again the next time round
 
 // ---- ... and on the demo
 void sounds(Panel& p) {

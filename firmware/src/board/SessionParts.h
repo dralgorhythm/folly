@@ -29,6 +29,10 @@ class PartTour {
     int steps_ = 0;
 };
 
+// The cards of Moves' CARDS, by id: the one that closes every filter, and the two that replay every lane
+inline constexpr uint16_t kDearCard[] = {19, 53, 54};
+inline constexpr int kDearCards = sizeof(kDearCard) / sizeof(kDearCard[0]);
+
 // The chords' scene: six PRISM lanes, a four-note chord on every beat, four voices each and RELEASE near its top; the first lane on, the rest muted.
 void makeChordsScene(app::Project& pj);
 
