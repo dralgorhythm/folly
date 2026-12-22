@@ -161,6 +161,7 @@ class BoardServices : public app::Services {
         gKeep.lastMs = HAL_GetTick() - t0;
         if (gKeep.lastMs > gKeep.maxMs) gKeep.maxMs = gKeep.lastMs;
         if (ok) ++gKeep.kept;
+        if (ok) app::presetsWriteIndex();   // (once after the library changed: a start may not write, and somebody who never saves would wait for it at every one)
         gKeep.inPass = true;
         return ok;
     }
