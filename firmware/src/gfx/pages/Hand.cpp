@@ -52,7 +52,7 @@ static void drawCard(Canvas& cv, int x, int y, int w, int h, const CardDef& d, b
     if (big) cv.text(F::kDisplay600_16, x + w - 12, y + 6 + (bandH - 18) / 2, slot, kCardInk, Align::Right, kLs06);
     if (big) sigil(cv, x + w / 2, y + 6 + bandH + 8, 5, d.id, band, kCardShade);
     const int ty = y + 6 + bandH + (big ? 40 : 6);
-    const int nl = wrapText(cv, big ? F::kDisplay700_22 : F::kDisplay600_16, x + 8, ty, w - 16, big ? 24 : 18, big ? 2 : 3, d.name, kCardInk, Align::Center);
+    const int nl = wrapText(cv, big ? F::kDisplay700_22 : F::kDisplay600_16, x + (big ? 8 : 4), ty, w - (big ? 16 : 8), big ? 24 : 18, big ? 2 : 3, d.name, kCardInk, Align::Center);
     const char* does = d.plain ? d.plain : d.line;
     if (big && does) wrapText(cv, F::kMono400_16, x + 10, ty + nl * 24 + 4, w - 20, 17, nl > 1 ? 3 : 4, does, kCardLine, Align::Center);
     const int lives = d.life > 8 ? 8 : d.life;                                                // LIFE as pips on the foot (none: it stays)

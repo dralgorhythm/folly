@@ -751,7 +751,7 @@ static void testFactoryPhrases() {
     ok(roll && app::ratchet(roll->steps[8]) == 4 && app::ratchet(roll->steps[0]) == 1, "a digit is a ratchet of that many");
     const app::Phrase* late = byName("LATE SNARE");
     ok(late && late->steps[4].micro == 6 && late->steps[4].vel == 124 && late->steps[7].vel == 56, "micro per hit; X and o velocities");
-    const app::Phrase* box = byName("MUSIC BOX");
+    const app::Phrase* box = byName("WINDUP BOX");
     ok(box && box->kind == (uint8_t)app::Role::Lead && box->steps[0].note == 7 && box->steps[0].gate == 12, "a lead carries its degrees and gate");
 
     static app::Phrase store[cap::kPhraseBank];

@@ -6,7 +6,7 @@ here for the translator's originals in tests/ref/content, which the builders (ge
   prs.py show FILE...            print presets
   prs.py export FILE             a preset as JSON on stdout (edit it, then `new`)
   prs.py new SPEC.json [-d DIR] [--id N]  make a preset file from a JSON description (the id: the next free one from 1000, or N; an \"id\" in the JSON is ignored)
-  prs.py check DIR [--renamed]   validate a folder of presets (duplicate ids and names, damaged files); --renamed also fails on a file that still has a name from content/data/renames.json
+  prs.py check DIR [--renamed]   validate a folder of presets (duplicate ids and names, damaged files); --renamed also fails on a file that still has a name from content/data/renames.json, and on near doubles
 
 The JSON is what `export` prints: "version" 2, "name", "engine" (core/Id.h), "role" (app/Roles.h), "voices", "v" (the engine's values by ParamDef
 index), "colour", "sends" and, where "mask" says so, "amp", "delay", "reverb", "chorus". The firmware brings a value outside a knob's range into it."""
@@ -349,10 +349,16 @@ def cmd_show(files):
             print(f"{p['id']:5d}  {CATS[p['cat']]:8s} voices {p['voices']}  banks {p['banks']}  {p['name']}   sends {p['sends']} fx mask {p['mask']:04b}")
 
 
+def near_doubles(roles):
+    """[(name, name)]: two presets of one role, where the words of one name are all in the other ("Hypno Pulse", "Hypno Pulse Seq")."""
+    return [(a, b) for names in roles.values() for a in names for b in names if a != b and set(a.lower().split()) <= set(b.lower().split())]
+
+
 def cmd_check(d, renamed=False):
     bad = 0
     ids = {}
     names = {}
+    roles = {}
     old = renames() if renamed else {}
     for f in sorted(os.listdir(d)):
         if not f.upper().endswith(".PRS"):
@@ -372,11 +378,15 @@ def cmd_check(d, renamed=False):
             if p["name"].lower() in names:
                 raise PresetError(f"the name {p['name']!r} is already used by {names[p['name'].lower()]}")
             names[p["name"].lower()] = f
+            roles.setdefault(p.get("role"), []).append(p["name"])
             if p["name"] in old:
                 raise PresetError(f"still has the name {p['name']!r}, renamed to {old[p['name']]!r} in content/data/renames.json")
         except PresetError as e:
             print(f"{f}: {e}")
             bad += 1
+    for a, b in near_doubles(roles) if renamed else []:
+        print(f"{a!r} and {b!r} are both in one role's list, and one name holds the other: a player can't tell which is which")
+        bad += 1
     print(f"{len(ids)} presets ok, {bad} not")
     return 1 if bad else 0
 

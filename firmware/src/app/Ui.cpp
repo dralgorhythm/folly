@@ -234,6 +234,7 @@ void Ui::gestures(UiFrameState& f) const {
     const bool held = fillHold_ != FH_NONE || energy != rest;   // from the press: it climbs (or drains) from rest to the bar line
     for (int i = 0; i < 8; ++i) {   // count-ok: the eight knobs
         f.home[i] = homeBar(b[i]);
+        if (tp_.playing) f.live[i] = controller().live(b[i]);
         if (f.home[i] < 0.0f && f.cells[i].bar >= 0.0f) f.home[i] = under[i];
         if (b[i].id != B::Table || b[i].bd != BD::Energy || i == f.active || !held) continue;   // (the ENERGY knob itself moves the rest level: turned, it shows that)
         f.cells[i].value.clear();
@@ -255,6 +256,10 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.playRow = d ? (uint8_t)(d->n - 1) : tp_.playRow;
     f.tp.repLeft = d ? 1 : tp_.repLeft;
     f.tp.shownStep = tp_.shownStep;
+    if (tp_.playing && f.tp.bpm) {
+        const uint32_t stepMs = 60000u / f.tp.bpm / cap::kStepsPerBeat, gone = clock_.nowMs() - shownAt_;
+        if (gone < 2 * stepMs) f.tp.stepPart = (uint8_t)(gone < stepMs ? gone * 256 / stepMs : 255);   // (a clock from outside that stands still: on its step)
+    }
     cells(f.cells);
     for (int i = 0; i < kSounds; ++i) f.voices[i] = activeVoices(i);
     if (ps.mode == Mode::Mixer && tp_.playing) {   // fx/Duck.h's fall since its source last struck
@@ -2201,12 +2206,13 @@ void Ui::layerUp(int i) {
 
 // The pages whose picture moves between steps while it plays, so they are drawn at the display's own pace and not once a 16th (8 frames a second at
 // 120 BPM). A page joins when its frame while playing fits that pace (docs/LEDGER.md, Screens).
-// WORLD, MIX, FX and COLOUR do all the time, and SOURCE while a world plays the lane; EXCITE's, BODY's and the engine's own COLOUR pages while the lane's last hit plays out in them, however long it is held.
+// WORLD, MIX, FX and COLOUR do all the time, SOURCE while a world plays the lane and the song pages while the song plays; EXCITE's, BODY's and the engine's own COLOUR pages while the lane's last hit plays out in them, however long it is held.
 bool Ui::movesBetweenSteps() const {
     constexpr uint32_t kPlaysOutMs = 4000;   // about the longest DECAY
     const Mode m = mode();
     const Place p = place();
     if (m == Mode::World || m == Mode::Listen || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page() == kFaceColour)) return true;
+    if (onSong() && songOn()) return true;                      // the light crossing the sheet
     if (m == Mode::Source) return lane().source == SRC_WORLD;   // the world's small face
     if (m != Mode::Sound || (p != Place::Excite && p != Place::Body && p != Place::Colour)) return false;
     return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0;
@@ -2319,7 +2325,7 @@ void Ui::tick() {
     if (late_ >= 0 && now - pictureAt_ >= kPictureMs) { late_ = -1; pictureAt_ = now; dirty(); }
     if (turnEnc_ >= 0 && now - turnAt_ >= kTurnLitMs) { turnEnc_ = -1; dirty(); }
     const int shown = tp_.playing ? tp_.shownStep : -1;
-    if (shown != lastShown_) { lastShown_ = shown; dirty(); }
+    if (shown != lastShown_) { lastShown_ = shown; shownAt_ = now; dirty(); }
     if (ps.mode == Mode::Play)
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
     const bool byHand = playsByHand();

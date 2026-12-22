@@ -12,7 +12,7 @@ namespace gfx::page {
 // ROW (design 13.1): the song as a paper roll, punched like a player piano's. Along the top the whole song as a strip, each slot as wide as
 // it is long. Under it the roll: a sheet per slot, punched with one bar of its Ground, a row of holes per lane in the lane's colour. A lane that
 // plays by itself (a world, a phrase, a lane it follows) is a thread until the song reaches it; then its holes are what it has just played. The
-// roll keeps the picked slot in sight. Playing, a bar crosses the sheet a step at a time and the sheet turns to the bar being played.
+// roll keeps the picked slot in sight. Playing, a column of light glides over the sheet and the sheet turns to the bar being played.
 namespace {
 
 constexpr int kSheetW = 288, kSheetY = 160, kSheetH = 278, kEdge = 14;   // the sheet and its feed-hole edges
@@ -29,8 +29,8 @@ uint16_t withChange(uint16_t m, const app::RowEvent& e) {
     return (uint16_t)(e.what.v ? m | 1u << e.what.a : m & ~(1u << e.what.a));
 }
 
-// One sheet: `bar` of the Ground is punched on it. `ph`: the step of that bar sounding now, -1 none; `track`: what the lanes just played, or null.
-void drawSheet(Canvas& cv, const Project& pj, int ground, int x, int bar, int ph, const LaneTrack* track, bool lit, const Mutes& mutes) {
+// One sheet: `bar` of the Ground is punched on it. `ph`: the step of that bar sounding now, -1 none, and `part` of it gone, of 256; `track`: what the lanes just played, or null.
+void drawSheet(Canvas& cv, const Project& pj, int ground, int x, int bar, int ph, int part, const LaneTrack* track, bool lit, const Mutes& mutes) {
     const Ground& g = pj.grounds[ground];
     const uint32_t paper = lit ? kCardStock : kCardShade;
     cv.fill(x, kSheetY, kSheetW, kSheetH, paper);
@@ -40,7 +40,8 @@ void drawSheet(Canvas& cv, const Project& pj, int ground, int x, int bar, int ph
         cv.fill(x + kGridX + c * kColW + 14, kSheetY + kSheetH - 10, 6, 6, kFeed, 255, 3);
     }
     for (int c = 4; c < kSteps; c += 4) cv.fill(x + kGridX + c * kColW - 1, kGridY, 1, cap::kLanes * kRowH, kCardLine, 60);   // the beats
-    if (ph >= 0) cv.fill(x + kGridX + ph * kColW, kGridY - 2, kColW - 1, cap::kLanes * kRowH + 2, kCardInk, 60, 3);
+    if (const int gone = ph * kColW + part * kColW / 256; ph >= 0)   // over a hole as it sounds, on its way to the next; off the sheet's edge at the bar's end
+        cv.fill(x + kGridX + gone, kGridY - 2, gone < (kSteps - 1) * kColW ? kColW - 1 : kSteps * kColW - gone, cap::kLanes * kRowH + 2, kCardInk, 60, 3);
     for (int li = 0; li < cap::kLanes; ++li) {
         if (!lanePlaysOn(pj, g, li)) continue;
         const LaneHead& h = g.lanes[li];
@@ -97,7 +98,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         cv.text(F::kMono400_16, 224, 101, would ? "NOT DEALT YET" : "NO SONG YET", kInk);
         Mutes all;
         for (uint16_t& m : all.at) m = now;
-        drawSheet(cv, pj, f.tp.pat, kX, 0, -1, nullptr, false, all);
+        drawSheet(cv, pj, f.tp.pat, kX, 0, -1, 0, nullptr, false, all);
         if (would) cv.fill(kX, kSheetY, kSheetW, kSheetH, kScreenBg, kFaint);
         t.add("GROUND ").num(f.tp.pat + 1);
         cv.text(F::kDisplay600_16, kX + 14, kSheetY + 20, t.c_str(), kCardInk, Align::Left, kLs06);
@@ -192,7 +193,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             mutes.at[c] = own;
         }
         upTo(steps - 1);   // and on to the slot's end, for the next one
-        if (seen) drawSheet(cv, pj, sl.ground, x, bar, on ? step % kSteps : -1, on ? f.track : nullptr, on || (!live && s == cur), mutes);
+        if (seen) drawSheet(cv, pj, sl.ground, x, bar, on ? step % kSteps : -1, f.tp.stepPart, on ? f.track : nullptr, on || (!live && s == cur), mutes);
         const auto mark = [&](const app::RowEvent& e, uint32_t tick, uint32_t flag) {
             const uint32_t es = e.step;
             if (e.slot != s || es >= steps) return;

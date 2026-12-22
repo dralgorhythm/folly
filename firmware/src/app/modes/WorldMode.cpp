@@ -67,7 +67,7 @@ int WorldMode::gives() const {
     return worlds::find(g.worlds[slot()].type) && !played(g, slot()) ? p_.ps.sel : -1;
 }
 
-// C2's coupling order: a slot never hears a lane that it or a higher slot plays (sanitize drops one that does), nor the lane about to be given to it
+// C2's coupling order: a slot never hears a lane that it or a higher slot plays (a lane turned to it later is still picked, and heard again once it plays by itself), nor the lane about to be given to it
 int WorldMode::hearable(int from, int dir) const {
     const Ground& g = p_.pattern();
     const int to = gives();
