@@ -7,6 +7,7 @@
 #include "audio/AudioEngine.h"
 #include "board/Card.h"
 #include "board/Device.h"
+#include "board/Dimmer.h"
 #include "board/SampleFeed.h"
 #include "main.h"
 
@@ -72,6 +73,9 @@ class BoardServices : public app::Services {
         recorder.setListening(on);
     }
     bool recStart(const app::RecSettings& s) override {
+#if DBOY_CODEC_SETTLE
+        dac.finishLineIn();
+#endif
         size_t frames = 0;
         int16_t* at = board::card.lendPool(frames);
         if (frames < AUDIO_SAMPLE_RATE / 2) { board::card.endLend(); return false; }
@@ -132,6 +136,10 @@ class BoardServices : public app::Services {
         instrument.previewPreset(part, preset);
     }
     void busy(app::Toast msg) override { showBusy(msg); }
+#if DBOY_DIM
+    const app::Brightness* brightness() override { return &dimmer.now(); }
+    void setBrightness(const app::Brightness& b) override { dimmer.set(b); }
+#endif
     const app::KitBank* kits() const override { return &gKits; }
     const app::HotSet* hotSet() const override { return &gHot; }
     const app::PhraseBank* phrases() const override { return &gPhrases; }

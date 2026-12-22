@@ -35,7 +35,7 @@ project files. SDRAM is not a link-time region; its 256 KB floor is checked on t
 <!-- tools/mem_ratchet.py reads this table: region, floor (free bytes, or -), growth per PR (bytes). -->
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
-| FLASH | 102400 | 8192 | 100 KB is never spent (plan §7); a kernel is about 3 KB. (One-offs so far: the Folly splash, PR 429, 32768; F03 #309, PR 508, 16384 for the phrases, the card reader and the SOURCE page; W1, PR 557, 20480 for the sequencer, harmony and world slots at -O2, back to 8192 in W2's ledger edit, PR 564. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off.) |
+| FLASH | 65536 | 8192 | 64 KB is never spent (100 KB until 2026-12-22, when everything planned for after the release moved in front of it); a kernel is about 3 KB. (One-offs so far: the Folly splash, PR 429, 32768; F03 #309, PR 508, 16384 for the phrases, the card reader and the SOURCE page; W1, PR 557, 20480 for the sequencer, harmony and world slots at -O2, back to 8192 in W2's ledger edit, PR 564. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off.) |
 | RAM_D1 | 24576 | 1024 | 24 KB floor; met by S03's pools (synth, sampler) and amp slots (about 69 KB free after them), so it now holds |
 | DTCMRAM | 8192 | 1024 | 8 KB floor. (The one PR that moved the 16 KB stack here after K1 had 17408; back to 1024 since S12's ledger edit) |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
@@ -54,11 +54,15 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 <!-- tests/app/test_screen_budget.cpp reads this table: view, budget (the worst frame's bus cost, in tiles). -->
 | View | Budget (tiles) | Today |
 |---|---:|---|
-| PLAY playhead | 41 | one tick per lane on its own track (U01b, HOME C), the lane pill's lit lane marks and the BAR capsule's beat (U05) |
-| PLAY worlds | 21 | the demo with every lane on: a mark a hit on the lanes the worlds play (B7) |
-| STEP playhead | 34 | the BAR capsule's beat (U05) |
+| PLAY playhead | 70 | every lane's swatch lights and fades as it sounds, the embers flare a step at a time; mean 22; one tick per lane on its own track (U01b, HOME C), the lane pill's lit lane marks and the BAR capsule's beat (U05) |
+| PLAY worlds | 42 | swatches and embers as PLAY playhead, mean 12; the demo with every lane on: a mark a hit on the lanes the worlds play (B7) |
+| STEP playhead | 24 | the BAR capsule's beat (U05) |
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
-| FILTER turn | 45 | the filter graph redraws on every detent; the turned knob's capsule lights (U05) |
+| FILTER turn | 88 | PRISM's FILTER page while CUTOFF turns and the lane plays: the curve and its colour move (until 2026-12-22 this row measured HOME: the page it opened is gone) |
+| MIX pump | 60 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
+| COLOUR hits | 28 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
+| FX echoes | 16 | an echo lights as it sounds |
+| FX tail | 22 | the lit part of the reverb's tail moves away from the hit |
 | PRISM osc | 81 | the wave swells with each note in four steps: a redraw is its trace, about 80 (L19 aim ~60: over); still between steps |
 | PRISM osc 2 | 82 | as PRISM osc |
 | PRISM voice | 1 | the strings on the keyboard ring while the note is loud |
@@ -76,7 +80,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | WORLD fireflies | 33 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (8 sizes) and a flash dies down in 4 steps in its lane's colour; the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 39 | the hopper slides to the marked heap and its grain falls; a wave throws a grain to each neighbour and lights the ground it crossed |
 | SOURCE world | 33 | the world's small face on the lane that plays it, and the lane's last pass |
-| SONG roll | 45 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
+| SONG roll | 44 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | LISTEN meters | 29 | four needles swinging the whole of their reach, and what each listens to moving under it |
 | HARMONY keys | 96 | nothing moves inside a bar; at a bar line with a new chord the pad, two panels and the keys do, once (mean 1) |
 | WORLD ringing | 25 | S03 Bell Tower: a row slides the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the lead itself is static |
@@ -105,6 +109,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.punch | 2058 | PUNCH (X10b) on the mix: COLOUR's filter in stereo, a low pass half way down (about 0.4 u; 0 at the centre) |
 | fx.punch.rec | 833 | PUNCH holding REPEAT at the centre: it records the mix into its int16 ring (about 0.17 u; W4: fx::store16 rounds to nearest, local gcc 13 count 835, scaled to CI) |
 | fx.punch.repeat | 1166 | REPEAT looping a sixteenth: one int16 head plus the seam crossfade (about 0.25 u; local 1155) |
+| fx.limit | 640 | The master limiter (M17, fx/FxLimit.h) on a mix under its knee: MAIN's gain and the meters, as every block pays (the loop it replaced did the same work inside render()) |
+| fx.limit.work | 1867 | The same turning a loud mix down: the envelope and its gain on every sample (about 0.15 u more) |
 | fx.delay | 3520 | FxDelay, 375 ms, feedback 0.45 (W2: the return and dip glides on fx::Ramp; W4: the line as int16, half the SDRAM lines a read and a write pull, about 18 instructions a sample dearer; local gcc 13 scaled) |
 | fx.chorus | 3829 | FxChorus (W2: LFO, glides and tone at control rate, 16 samples, local gcc 13 scaled) |
 | fx.comp | 5002 | FxComp, -18 dB, 4:1 |
@@ -120,7 +126,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.fireflies | 4710 | Fireflies, Flams preset, 8 flies: one tick (a tick falls in at most one block) |
 | world.transport | 114 | Transport (world zero, plain steps), ENERGY 64: one tick |
 | world.aftershock | 352 | Aftershock, Seismic preset, a shock every beat (all rolls live): one tick |
-| world.sandpile | 292 | Sandpile, Scree preset (7 x 7, scattered, a release every 2 bars): one tick, the mean (includes the release plan counted ahead, kPlanWaves waves a tick, W04b) |
+| world.sandpile | 295 | Sandpile, Scree preset (7 x 7, scattered, a release every 2 bars): one tick, the mean (includes the release plan counted ahead, kPlanWaves waves a tick, W04b) |
 | world.sandpile.release | 1435 | Sandpile's release, worst tick: the 120-cell avalanche from its grain (one step before the window) to the downbeat: the plan counted ahead kPlanWaves waves a tick, then its nine hits (was 10,725 in one tick before W04b) |
 | world.loom | 416 | Loom, satin 8 three up, Mischief 64 (a thread-error draw a warp a pick): one tick, the mean |
 | world.loom.pick | 1311 | that run's worst tick: a pick's 16th (eight ranks of the draft, eight error draws, the float counters, the first warps the shuttle crosses) |

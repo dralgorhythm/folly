@@ -44,11 +44,14 @@ struct UiFrameState {
     int voices[kSounds] = {};    // the voices each part has sounding (the MIXER meters)
     float level[kSounds] = {};   // what each lane adds to the mix, 0..1 of full scale (the MIX page; 0 elsewhere)
     int degradeLevel = 0;       // ladder steps the CPU governor has applied (0 while it is off)
+    float duck = 0.0f;          // how far DUCK's envelope is down now, 0..1, its DEPTH in it (the MIX page; 0 elsewhere)
     int active = -1;            // the knob being turned (its capsule lights: design 5), -1 none
     bool shiftMap = false;      // SHIFT held alone: the panel map over the page (C2)
     uint32_t hitAgeMs = 0;      // since the selected lane last played a note
     const audio::WaveBanks* banks = nullptr;   // PRISM's card banks (the sound pages' waves), null: none
     LaneTrack track[cap::kLanes];   // what the lanes that play by themselves just played (HOME; empty elsewhere)
+    uint8_t glow[cap::kLanes] = {};   // HOME: how lit each lane's swatch is, 0..255: full on a hard hit, then down in kGlowSteps
+    uint8_t energy = 1;         // the Energy level sounding (EnergyLevel); stopped, the one the Ground rests at
     bool hand = false;          // HAND held: the hand over the page (gfx drawHand)
 };
 
