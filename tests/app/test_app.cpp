@@ -1449,12 +1449,19 @@ static void testShortWays() {
         for (int i = 0; i < 40 && r.ui->slot() != 0; ++i) r.ui->turn(4, r.ui->slot() < 0 ? 1 : -1);
         r.key(Key::Play);
         ok(r.tp.playing && r.ui->loadedSlot() == 0, "PLAY on a tape that is not in loads it and plays");
+        r.key(Key::File);
+        for (int i = 0; i < 60 && r.ui->slot() != kNewRow; ++i) r.ui->turn(4, -1);
+        r.key(Key::Play);
+        ok(r.tp.playing && r.ui->loadedSlot() != 0, "and so it does while another plays: " + r.toast());
+        r.key(Key::File);
+        r.key(Key::Play);
+        ok(!r.tp.playing, "on the tape that is in, PLAY stops");
         r.key(Key::Stop); r.key(Key::File);
         r.pj->bpm = 77; r.key(Key::Play);
         ok(r.tp.playing && r.pj->bpm == 77, "on the one that is in it plays what is there, changes and all");
         r.ui->turn(4, 1);
         r.key(Key::Play);
-        ok(!r.tp.playing && r.pj->bpm == 77, "while it plays PLAY stops, whatever the row");
+        ok(!r.tp.playing && r.pj->bpm == 77, "on the row of an empty slot, while it plays, PLAY stops");
         r.key(Key::Play);
         ok(r.tp.playing && r.pj->bpm == 77, "an empty slot holds nothing to load");
     }
@@ -1682,6 +1689,7 @@ static void testUndoFillNav() {
     r.sv.now += 200; r.ui->tick(); ok(r.sv.previews.size() == 1 && r.sv.previews[0].preset == r.ui->browseItem(1), "the preset plays after the knob settles");
     ok(!r.sv.previewsOver, "the lane keeps playing it while the shelf is open");
     r.key(Key::Down); r.sv.now += 50; r.key(viewOf(Place::File).key); r.ui->tick(); r.sv.now += 500; r.ui->tick();
+    ok(has(r.toast(), "NOT KEPT"), "a tried sound left behind says so: " + r.toast());
     ok(r.sv.previewsOver == 1 && r.sv.previews.size() == 1, "left: the lane has its own sound back, and the row under the last turn is not heard on the next page");
     r.key(viewOf(Place::File).key); r.key(Key::Down); r.sv.now += 200; r.ui->tick(); r.ui->turn(2, 1); r.ui->tick();
     ok(r.sv.previewsOver == 2, "another lane on the shelf: the first has its own sound back");
@@ -6618,6 +6626,7 @@ static void testTrackerEveryKey() {
         r.key(Key::Paste); ok(has(r.toast(), "PASTED TO LANE 2"), "PASTE too: " + r.toast());
         r.key(Key::SongK); ok(has(r.toast(), "UNDONE"), "and undoes");
         r.key(Key::Add); ok(has(r.toast(), "LANE 2 PLAYED NOTHING"), "ADD is PRINT (L14): nothing has played, nothing changes: " + r.toast());
+        r.lane(1).mute = 1; r.key(Key::Add); ok(has(r.toast(), "LANE 2 IS MUTED"), "a muted lane says that: " + r.toast()); r.lane(1).mute = 0;
 
         r.key(Key::PartK); ok(r.ui->mode() == Mode::Browse, "FILE");
         r.key(Key::PartK); ok(r.ui->tracker(), "and back");
