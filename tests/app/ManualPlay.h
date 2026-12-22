@@ -660,6 +660,10 @@ void readEnergy() {
     r.wait(1200); r.is(r.tp.energy > EN_GROUND, "it climbs"); r.letGo("FILL"); r.bars(2); r.is(r.tp.energy == EN_GROUND, "and comes home");
     r.at("Energy drains instead");
     r.hold("SHIFT"); r.hold("FILL"); r.bars(1); r.is(r.tp.energy < EN_GROUND, "it drains"); r.letGo("FILL"); r.letGo("SHIFT"); r.bars(2);
+    r.at("HOME and the worlds show it as a stage would");
+    const auto light = [&] { UiFrameState f; r.ui->frame(f); return f.moments; };
+    r.press("HOME"); r.hold("FILL"); r.wait(1000); r.is(light().climb > 0.0f, "light climbs"); r.letGo("FILL"); r.bars(2); r.is(light().climb == 0.0f, "and is gone");
+    r.turnTo("ENERGY", "BREAK", -1); r.bars(2); r.is(light().shade == 1.0f, "BREAK is dark"); r.turnTo("ENERGY", "GROUND"); r.bars(2); r.is(light().shade == 0.0f, "and light again");
 }
 
 void readHarmony() {

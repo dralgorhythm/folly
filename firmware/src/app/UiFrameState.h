@@ -7,6 +7,7 @@
 #include "app/Cell.h"
 #include "app/LaneTrack.h"
 #include "app/Model.h"   // kSounds
+#include "gfx/Moments.h"
 #include "gfx/Moves.h"
 
 // The read-only snapshot a frame is drawn from: what the audio interrupt moves (the transport, the voices, the degrade level), copied once so every part
@@ -59,6 +60,7 @@ struct UiFrameState {
     int late = -1, lateValue = 0;   // a list knob turned fast: the page's picture still shows this knob at this value (Ui::pictureLater), -1 none
     uint8_t shiftMap = 0;       // SHIFT held alone: how much of the panel map lies over the page (C2), in kShiftMapParts
     gfx::Moves moves;           // the clocks a scene goes by, for the selected lane
+    gfx::Moments moments;       // the big moments of a set: what is in the air over HOME and the Worlds
     float chase = 0.0f;         // what runs after the page's first knob, on that knob's bar: it gets there at a runner's pace, not click by click
     int chaseWay = 0;           // ... and which way it is running: 1 up, -1 down, 0: it is there
     uint32_t nowMs = 0;         // when this frame is: what eases from picture to picture goes by it

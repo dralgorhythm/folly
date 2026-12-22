@@ -321,6 +321,9 @@ void Ui::frame(UiFrameState& f) const {
     f.hitAgeMs = f.nowMs - tp_.hitAtMs[ps.sel];
     f.sounding = sounding();
     f.moves = moves_.at(clock_.nowMs());
+    f.moments = moments_.at(f.nowMs, tp_.playing && f.tp.shownStep >= 0 ? ((float)(f.tp.shownStep % cap::kStepsPerBeat) + (float)f.tp.stepPart / 256.0f) / (float)cap::kStepsPerBeat : 1.0f);
+    if (tp_.playing && f.tp.shownStep >= 0 && (tp_.rowNext == RowNext::Song || nextSong_.posted))
+        f.moments.fuse = 1.0f - ((float)(f.tp.shownStep % cap::kStepsPerBar) + (float)f.tp.stepPart / 256.0f) / (float)cap::kStepsPerBar;
     chase(f);
     f.plays = tp_.playing || playsByHand();
     f.banks = status_.waveBanks();
@@ -2700,6 +2703,29 @@ void Ui::kitSettles() {
     settleKitSwap(pj_, tp_, engine_);
 }
 
+// What a set's big moments are made of (gfx/Moments.h), and a picture for them on the pages that show them.
+void Ui::momentsTick(uint32_t now) {
+    const bool waits = tp_.playing && tp_.rowNext == RowNext::Song;
+    if (dealWaits_ && !waits && tp_.playing && tp_.songPlaying) ++deals_;
+    dealWaits_ = waits;
+    gfx::MomentClock::Now n;
+    n.playing = tp_.playing != 0;
+    n.energy = tp_.playing ? tp_.energy : pattern().rest;
+    const int at = tp_.shownStep >= 0 ? tp_.shownStep % cap::kStepsPerBar : 0;
+    n.line = tp_.shownStep >= 0 && at == 0;
+    n.fill = tp_.fillLanded == FH_FILL;
+    if (const int bpm = tempoHeard(pj_, tp_, pj_.grounds[tp_.pat].bpm)) {
+        const uint32_t whole = (uint32_t)(cap::kStepsPerBar - at) * (60000u / (uint32_t)bpm / cap::kStepsPerBeat), in = now - shownAt_;
+        n.toLineMs = whole > in ? whole - in : 0;
+    }
+    n.frozen = fxFrozen(pj_.fx);
+    n.songs = tp_.song.landed;
+    n.deals = deals_;
+    moments_.tick(now, n);
+    const bool fuse = waits || (tp_.playing && nextSong_.posted);
+    if (fuse || (mode() == Mode::Play && moments_.moves(now))) dirty();
+}
+
 // The Ground on show is as long as what is in it, until BARS says otherwise (Ground::fitted): a four-bar tune is heard whole, here and in the song
 // (Model.h, barsToFit). Not under a card, TEMP or a take, which hold lengths and count bars, nor while a REDO is there: it would end it.
 DBOY_COLD void Ui::fitGround() {
@@ -2741,6 +2767,7 @@ void Ui::tick() {
     if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
     moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
+    momentsTick(now);
     if (!exportSess_.running()) tp_.solo = show_.on ? 0 : soloHeard();
     if (!exportSess_.running() && !show_.on) { lookUnsaved(now); keepWork(now); }
     switch (exportSess_.pump()) {
