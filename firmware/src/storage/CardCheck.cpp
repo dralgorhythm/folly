@@ -25,7 +25,6 @@ const char* cardFaultName(CardFault f) {
         case CardFault::FreeInChain: return "FILE TABLE DAMAGED";
         case CardFault::CrossLink: return "FILES OVERLAP";
         case CardFault::ChainTooShort: return "FILE CUT SHORT";
-        case CardFault::TooManyClusters: return "CARD TOO BIG";
         case CardFault::TooManyFolders: return "TOO MANY FOLDERS";
     }
     return "?";
@@ -34,7 +33,7 @@ const char* cardFaultName(CardFault f) {
 void CardCheck::begin(SectorReader& disk, uint32_t cardSectors, uint32_t volume, uint8_t* buffer, uint8_t* map, size_t mapBytes, uint32_t* folders) {
     report_ = CardReport{};
     fault_ = CardFault::None;
-    head_ = tail_ = sector_ = byte_ = 0;
+    head_ = tail_ = sector_ = byte_ = mapBase_ = 0;
     disk_ = &disk;
     cardSectors_ = cardSectors;
     part_ = volume;
@@ -80,8 +79,11 @@ bool CardCheck::entry(uint32_t cluster, uint32_t& value) {
 CardFault CardCheck::chain(uint32_t first, uint32_t& length) {
     length = 0;
     for (uint32_t c = first;;) {
-        if (map_[c >> 3] >> (c & 7) & 1) return fault(CardFault::CrossLink, c);
-        map_[c >> 3] = (uint8_t)(map_[c >> 3] | 1 << (c & 7));
+        if (length >= clusters_) return fault(CardFault::CrossLink, c);   // (longer than the volume: a ring, outside this walk's mapful)
+        if (const uint32_t bit = c - mapBase_; bit < mapBytes_ * 8u) {      // (the others are another walk's)
+            if (map_[bit >> 3] >> (bit & 7) & 1) return fault(CardFault::CrossLink, c);
+            map_[bit >> 3] = (uint8_t)(map_[bit >> 3] | 1 << (bit & 7));
+        }
         ++length;
         uint32_t next;
         if (!entry(c, next)) return fault(CardFault::ReadFailed, c);
@@ -119,16 +121,24 @@ CardFault CardCheck::volume() {
     report_.clusters = clusters_;
     if (clusters_ <= 65525) return CardFault::NoVolume;
     if ((uint64_t)fatSize * (kSector / 4) < clusters_) return CardFault::NoVolume;
-    if (clusters_ / 8 + 1 > mapBytes_) return CardFault::TooManyClusters;
     if (root < 2 || root >= clusters_) return CardFault::NoVolume;
     if (!read(fat_, buffer, 1)) return CardFault::ReadFailed;
     const uint32_t flags = rd32(buffer + 4);
     report_.dirty = !((flags >> 27) & 1);
     if (!((flags >> 26) & 1)) return CardFault::HardError;
-    memset(map_, 0, clusters_ / 8 + 1);
-    folders_[tail_++ % kCardCheckFolders] = root;
+    root_ = highest_ = root;
     at_ = At::Table;
     return CardFault::None;
+}
+
+void CardCheck::walk() {
+    memset(map_, 0, mapBytes_);
+    report_.files = report_.folders = 0;
+    report_.tailCount = 0;
+    head_ = 0;
+    tail_ = 1;
+    folders_[0] = root_;
+    at_ = At::Folder;
 }
 
 // Every entry of the FAT, the only pass that sees all of it, a bufferful at a time. The second copy is not read: it may be behind the first, and nobody plays from it.
@@ -139,16 +149,24 @@ CardFault CardCheck::table() {
         const uint32_t c = s * (kSector / 4) + i;
         if (c < 2 || c >= clusters_) continue;
         const uint32_t v = rd32(buffer_ + i * 4) & 0x0FFFFFFFu;
+        if (v != 0) highest_ = c;
+        else if (!report_.freeClusters++) report_.firstFree = c;
         if (v != 0 && v != kBad && v < kEnd && (v < 2 || v >= clusters_)) return fault(CardFault::BadFatEntry, c);
     }
     sector_ += n;
-    if (sector_ >= fatSize_) at_ = At::Folder;
+    if (sector_ >= fatSize_) walk();
     return CardFault::None;
 }
 
 // Every folder from the root, every file in them. The folders wait in a ring.
 CardFault CardCheck::folder() {
-    if (head_ == tail_) { at_ = At::Done; return CardFault::None; }
+    if (head_ == tail_) {   // all of them: again for the clusters past the map, if any is in use
+        mapBase_ += (uint32_t)mapBytes_ * 8u;
+        if (mapBase_ <= highest_) walk();
+        else at_ = At::Done;
+        return CardFault::None;
+    }
+    if (report_.folders == kCardCheckFoldersAll) return CardFault::TooManyFolders;
     cluster_ = folders_[head_++ % kCardCheckFolders];
     sector_ = byte_ = 0;
     ++report_.folders;

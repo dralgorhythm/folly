@@ -11,6 +11,7 @@
 #include <functional>
 #include <initializer_list>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -90,6 +91,11 @@ struct QuietSink : app::NoteSink {
     void noteOff(int, int32_t, int) override {}
 };
 
+// makeDemo, built once: a sweep deals it thousands of times
+inline void dealDemo(Project& pj) {
+    static const std::unique_ptr<const Project> demo([] { Project* p = new Project; makeDemo(*p); return p; }());
+    pj = *demo;
+}
 struct Rig;
 inline void phraseLane(Rig& r, uint16_t id);
 struct Rig {
@@ -99,7 +105,8 @@ struct Rig {
     HostServices sv;
     Ui* ui;
     Rig() {
-        makeDefaultProject(*pj);
+        static const std::unique_ptr<const Project> fresh([] { Project* p = new Project; makeDefaultProject(*p); return p; }());   // (built once, as the samples below)
+        *pj = *fresh;
         static std::vector<int16_t> store(kFactoryFrames);   // (the same frames for every Rig, and read only: built once)
         static const SampleLib* factory = [] { SampleLib* l = new SampleLib; buildFactorySamples(*l, store.data(), store.size()); return l; }();
         *lib = *factory;
@@ -294,6 +301,16 @@ inline const ScreenStateList& screenStates() {
              for (int i = 0; i < 3; ++i) r.shiftKey(Key::Right);
              r.tp.playing = 1; r.tp.energy = EN_LIFT; r.tp.shownStep = 2; r.ui->tick();
          }},
+        {"step_unheard", [](Rig& r) {   // steps tapped on a lane that follows another: outlines, with what it plays in words
+             r.lane(0).source = SRC_FOLLOW; r.lane(0).follow = 1;
+             for (int i : {0, 3, 6, 10}) r.st(0, i).flags |= kStepOn;
+             r.stepNext();
+         }},
+        {"play_unheard", [](Rig& r) {   // HOME: lane 1 follows lane 2 and lane 3 waits for a world, and both have steps of their own
+             r.lane(0).source = SRC_FOLLOW; r.lane(0).follow = 1;
+             r.lane(2).source = SRC_WORLD; r.lane(2).combine = COMB_WORLD;
+             for (int l : {0, 2}) for (int i : {0, 3, 6, 10}) r.st(l, i).flags |= kStepOn;
+         }},
         {"step_drum", [](Rig& r) {   // STEPS on a sampler lane: its hits at their pitches
              r.ui->layerDown(7); r.ui->layerUp(7); r.stepNext();
              r.st(7, 2).flags = kStepOn; r.st(7, 2).note = 5; r.st(7, 2).vel = 50; r.st(7, 4).note = -7;
@@ -478,6 +495,19 @@ inline const ScreenStateList& screenStates() {
             r.sv.now += 5000; r.ui->tick();
             r.key(Key::Down);
             r.tp.playing = 1; r.tp.songPlaying = 1; r.tp.playRow = 1; r.tp.pat = r.pj->row[1].ground; r.tp.repLeft = r.pj->row[1].times; r.tp.shownStep = 6;
+            r.ui->tick();
+        }},
+        {"deck-round-would", [](Rig& r) {   // ROUND turned: the song it would deal, faint, in place of the one there
+            app::makeDemo(*r.pj);
+            r.key(Key::Glob); r.key(Key::Right);
+            r.ui->turn(7, 4);
+            r.ui->tick();
+        }},
+        {"deck-starter-would", [](Rig& r) {   // STARTER turned: the picked slot's Ground as it would be, faint, among the others
+            const uint8_t g[] = {0, 1, 0, 2};
+            for (int i = 0; i < 4; ++i) app::rowSlotInsert(*r.pj, i, g[i]);
+            r.key(Key::Glob); r.key(Key::Right); r.key(Key::Down);
+            r.ui->turn(3, 2);
             r.ui->tick();
         }},
         {"harmony", [](Rig& r) {   // INFO's face one (H04a): A minor, four chords, the third borrowed; the second sounding, the third dealt next

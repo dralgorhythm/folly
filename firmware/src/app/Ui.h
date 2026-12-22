@@ -135,6 +135,8 @@ class Ui : public Panel, public ViewSource {
     int mixSub() const { return mixerMode_.sub(); }
     void settle() override;   // the UI's state made valid for the model as it is now (also before drawing)
     int rowCursor() const { return rowMode_.cursor(); }   // ROW: the slot picked
+    const Project* rowWouldBe(int* ground) const { return rowMode_.wouldBe(ground); }   // what STARTER or ROUND would deal, null none
+    int rowRoundPick() const { return rowMode_.roundPick(); }   // the number under ROUND
     int rowRound() const { return rowMode_.round(); }     // the Round the song is, 0 none
     static constexpr int kDeckTable = 0, kDeckSong = 1, kDeckChanges = 2;   // DECK's faces (modes/Views.cpp kDeck)
     bool onTable() const { return ps.mode == Mode::Song && deckFace_ == kDeckTable; }   // DECK's TABLE face is on screen: the lane keys are the hand's cards
@@ -170,6 +172,7 @@ class Ui : public Panel, public ViewSource {
     int lockIdx() const { return ps.lockIdx; }
     // At start-up, before the first tick: the project in memory came from `at` (the work kept at the last stop, or the demo).
     void startedOn(const WorkPlace& at);
+    void cardNews(Toast why);   // no card, one that was pulled, one that cannot be read or written: at the start, or when it happens
     int slot() const { return slot_; }
     int nameCursor() const { return projectMode_.names() ? projectMode_.nameCursor() : -1; }   // PROJECTS: the place in the loaded song's name (-1: another row)
     int loadedSlot() const { return (int)undo_.beside.slot; }
@@ -415,6 +418,7 @@ class Ui : public Panel, public ViewSource {
     void morphTo(int cc);
     void stepWritten(const StepCore& st);   // a hand put a step on or off: says so when the lane plays something else and it will not be heard
     void noteKey(int key);
+    void noteDone();               // the key that wrote a note is up: the cursor moves on, past it
     void throwSet(int lane, int slot, bool on);
     uint32_t laneDownAt_ = 0;
     uint8_t fillHold_ = FH_NONE;   // what the FILL key holds, as posted (app/Energy.h)
@@ -443,6 +447,7 @@ class Ui : public Panel, public ViewSource {
     bool unsaved_ = false, unsavedDue_ = false;
     void keepWork(uint32_t now);
     bool keepDue_ = false, keepFailed_ = false, keptEdited_ = false;
+    Toast cardSaid_ = Toast::None;   // the last cardNews()
     uint32_t keepAt_ = 0, keptMark_ = 0;   // the last input; projectMark as last kept
     int keptSlot_ = kNoSlot;
     void keepPlaying(uint32_t now);

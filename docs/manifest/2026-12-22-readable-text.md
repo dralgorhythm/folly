@@ -1,0 +1,3 @@
+| Date | Area | What moved | Why | Judged by |
+|---|---|---|---|---|
+| 2026-12-22 | Theme (O6) | Nearly every screen reference. Dim text, text that is off, a knob with nothing to do, a tracker lane's repeats and a silent lane on MIX are lighter; a card's band is printed in ink; a red value ends in "!" and an amber one starts with "▸" | Of 8,615 texts on the reference screens 1,709 stood under 3 to 1 against what is behind them, most of them tracker dots and knobs that are off; 338 do now. Red and amber were told by colour alone | `screens_golden_test`: each theme colour's least contrast; the pictures. The reading distance on the panel is the board's to judge |
