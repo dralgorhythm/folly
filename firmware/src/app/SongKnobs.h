@@ -17,6 +17,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "core/capacity/Hand.h"
 #include "app/Cards.h"
 #include "app/Model.h"
 #include "app/SongMoves.h"

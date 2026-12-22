@@ -52,10 +52,11 @@ file(GLOB FATFS_SRCS CONFIGURE_DEPENDS ${PLAT}/FatFs/src/*.c ${PLAT}/FatFs/App/*
 # it does not fit without. The engine, the audio functions and the ITCM list keep -O2 (T5, 2026-10-28).
 # The worlds are at -Os too, faces and kernels: a kernel ticks 96 times a beat, one a block at most, so it is no part of the dearest block
 # (72 scenes of tests/qemu/scenes.cpp, 2026-12-22: 6.9 KB back, the dearest block +0.0% in the middle scene, +1.0% in the worst).
-# DBOY_ISR_APP: the files of app/ that the audio interrupt runs (the sequencer and what it drives). They keep -O2 like the engines; the glob
+# DBOY_ISR_APP: the files of app/ where the audio interrupt spends its time. They keep -O2 like the engines; the glob
 # below had them at -Os from when app/ was only the UI (QEMU 2026-12-21: seq.step 18,011 -> 15,473 at -O2). What is cold inside them is marked
-# DBOY_COLD (core/Cold.h). A new app/ file the interrupt runs goes on this list.
-set(DBOY_ISR_APP Sequencer.cpp Harmony.cpp WorldSlots.cpp)
+# DBOY_COLD (core/Cold.h). Harmony.cpp and WorldSlots.cpp run there too, but once a step or a note:
+# at -Os they cost a block at most 0.12% (QEMU 2026-12-22), for 2 KB.
+set(DBOY_ISR_APP Sequencer.cpp)
 file(GLOB _cold CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/app/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/app/modes/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/pages/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/scenes/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/views/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/midi/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/codec/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/board.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/worlds/*.cpp
@@ -68,7 +69,7 @@ set_property(SOURCE ${_cold} ${HAL_SRCS} ${PLAT_SRCS} ${FATFS_SRCS} APPEND PROPE
 # What the interrupt calls (the app/ files named here), moves pixels (gfx/'s own files, the scenes, the worlds, the LCD) or feeds the sampler does not.
 set(DBOY_TIGHT -fno-schedule-insns2 -fno-tree-loop-im -fno-move-loop-invariants)
 set(_tight ${_cold} ${HAL_SRCS} ${PLAT_SRCS} ${FATFS_SRCS})
-list(FILTER _tight EXCLUDE REGEX "src/app/(CostBridge|FxParams|Looper|Model|Params|SampleLib)\\.cpp|src/gfx/[A-Za-z]+\\.cpp|src/gfx/scenes/|src/worlds/|Lcd|SampleFeed")
+list(FILTER _tight EXCLUDE REGEX "src/app/(CostBridge|FxParams|Harmony|WorldSlots|Looper|Model|Params|SampleLib)\\.cpp|src/gfx/[A-Za-z]+\\.cpp|src/gfx/scenes/|src/worlds/|Lcd|SampleFeed")
 set_property(SOURCE ${_tight} APPEND PROPERTY COMPILE_OPTIONS ${DBOY_TIGHT})
 
 # itcm_functions.ld (tools/gen_itcm.py) is INCLUDEd by the linker script: relink when it changes.

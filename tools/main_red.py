@@ -15,7 +15,7 @@ the range that changed one of those tiers' inputs (tools/ci_changes.py, the same
   runner died      (shutdown signal, cancelled step) start CI on main again instead of blaming a PR; twice in a row is an issue
                    (exit code 143 is any SIGTERM, so a step killed by its own time limit also gets that one free run)
 """
-import json, os, re, subprocess, sys
+import json, os, re, subprocess, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_changes  # noqa: E402
@@ -25,8 +25,14 @@ INFRA = re.compile(r"runner has received a shutdown signal|The operation was can
 
 
 def gh(*args, raw=False):
-    out = subprocess.run(["gh", "api", *args], check=True, capture_output=True, text=True).stdout
-    return out if raw else json.loads(out or "{}")
+    """A read is tried three times (one failed read on 2026-12-22 left a red main without its issue); a write once, or it could post twice."""
+    for wait in ((5, 20, 0) if "POST" not in args else (0,)):
+        r = subprocess.run(["gh", "api", *args], capture_output=True, text=True)
+        if r.returncode == 0:
+            return r.stdout if raw else json.loads(r.stdout or "{}")
+        print(f"gh api {args[-1] if len(args) == 1 else args[2]}: {r.stderr.strip()}", file=sys.stderr)
+        time.sleep(wait)
+    raise subprocess.CalledProcessError(r.returncode, r.args, r.stdout, r.stderr)
 
 
 def git(*args):

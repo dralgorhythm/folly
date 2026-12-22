@@ -10,6 +10,9 @@
 #include <string>
 #include <vector>
 
+#include "core/capacity/Kits.h"
+#include "core/capacity/Phrases.h"
+#include "core/capacity/Screen.h"
 #include "../app/SaveTo.h"
 #include "../app/FinishedSong.h"
 #include "../app/HeapSeal.h"

@@ -1,3 +1,4 @@
+#include "core/capacity/Voices.h"
 #include "app/CostBridge.h"
 #include "audio/Sounds.h"
 #include "engines/ColourParams.h"
