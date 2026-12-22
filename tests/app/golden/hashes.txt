@@ -6,9 +6,10 @@ browse-none 6b25e9942f32f6d5
 colour 6fed80a2bd6f0f26
 colour_deep 8715bbb35d8338e2
 colour_hit 10f6c8b51d66ebd6
-deck-round 0e16ea4fb430f389
+deck-round 417c50b2ba1c3ee7
 deck-row f3985729741f4849
 deck-row-empty 7c885979173ffcf4
+deck-row-take d1b7bd9a7f069219
 deck-table c180ece37a12abdb
 deck-table-mint a32dcda9cb68e7bf
 drum2 4436da778ecae88f

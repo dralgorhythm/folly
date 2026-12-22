@@ -26,6 +26,7 @@ struct __attribute__((packed)) StarterLane {
     const char* hits;     // X accent, x hit, o ghost, 2 3 4 a ratchet, y every second pass, z every fourth, . rest; repeated over `len` ("" on a lane the world plays alone)
     uint16_t note0;       // its notes in kStarterNotes: one per hit, repeated
     uint8_t nNotes;
+    uint16_t phrase;      // the factory phrase it plays (app/FactoryPhrases.h id, SOURCE = PHRASE), 0 none
 };
 
 struct StarterWorld {

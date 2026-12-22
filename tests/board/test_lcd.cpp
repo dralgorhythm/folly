@@ -157,7 +157,7 @@ static void scenes(Pair& p, uint32_t budgetUs, const char* tag) {
 // Random display lists: a few dozen commands of every kind, each frame a small edit of the last (a command moved, recoloured, dropped, a clip
 // changed), as the screens do, and now and then a new list.
 struct RandomList {
-    struct C { int kind, x, y, w, h, a, b, col; std::string s; };
+    struct C { int kind, x, y, w, h, a, b, col; std::string s; int bump = 0; };   // bump: where a curve is dented, eight columns wide
     std::vector<C> cs;
     std::mt19937 rng{1234};
     int rnd(int n) { return (int)(rng() % (unsigned)n); }
@@ -170,15 +170,17 @@ struct RandomList {
     void edit() {
         if (cs.empty() || rnd(20) == 0) { fresh(); return; }
         C& c = cs[rnd((int)cs.size())];
-        switch (rnd(6)) {
+        switch (rnd(7)) {
             case 0: c.x += rnd(9) - 4; break;
             case 1: c.y += rnd(9) - 4; break;
             case 2: c.col ^= 1 << rnd(24); break;
             case 3: cs.erase(cs.begin() + rnd((int)cs.size())); break;
             case 4: cs.insert(cs.begin() + rnd((int)cs.size() + 1), make()); break;
-            default: c.a = rnd(6); break;
+            case 5: c.a = rnd(6); break;
+            default: c.bump = rnd(300); break;
         }
     }
+    static int dent(const C& c, int i) { return i >= c.bump && i < c.bump + 8 ? 17 : 0; }
     void draw(gfx::Canvas& cv) {
         cv.begin(rnd(30) == 0 ? 0x102030 : 0x0B0D10);
         static const gfx::Font* kFonts[] = {&gfx::fonts::kDisplay600_16, &gfx::fonts::kDisplay700_22, &gfx::fonts::kMono400_16};
@@ -190,14 +192,14 @@ struct RandomList {
                 case 2: cv.text(*kFonts[c.a % 3], c.x, c.y, c.s.c_str(), c.col, (gfx::Align)(c.b % 3), (c.b % 5) * 8 - 8, c.b & 8 ? c.w : 0); break;
                 case 3: {
                     std::vector<int16_t> ys((size_t)c.w);
-                    for (int i = 0; i < c.w; ++i) ys[(size_t)i] = (int16_t)(c.y + (int)(c.h * sin((i + c.b) * 0.05)));
+                    for (int i = 0; i < c.w; ++i) ys[(size_t)i] = (int16_t)(c.y + (int)(c.h * sin((i + c.b) * 0.05)) + dent(c, i));
                     cv.curve(c.x, ys.data(), c.w, 1 + c.a, c.col, c.b & 1 ? c.y + c.h : -1, c.col ^ 0x404040, 120);
                     break;
                 }
                 case 4: {
                     std::vector<int16_t> lo((size_t)c.w), hi((size_t)c.w);
                     std::vector<uint8_t> pick((size_t)c.w);
-                    for (int i = 0; i < c.w; ++i) { lo[(size_t)i] = (int16_t)(c.y + (i * 7 + c.b) % 30); hi[(size_t)i] = (int16_t)(lo[(size_t)i] + (i * 13) % 40); pick[(size_t)i] = (uint8_t)(i % 3 == 0); }
+                    for (int i = 0; i < c.w; ++i) { lo[(size_t)i] = (int16_t)(c.y + (i * 7 + c.b) % 30 + dent(c, i)); hi[(size_t)i] = (int16_t)(lo[(size_t)i] + (i * 13) % 40); pick[(size_t)i] = (uint8_t)(i % 3 == 0); }
                     cv.columns(c.x, lo.data(), hi.data(), pick.data(), c.w, c.col, c.col ^ 0xFFFFFF);
                     break;
                 }
