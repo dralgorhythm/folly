@@ -1,8 +1,9 @@
 // DRUM's scene: a rain garden. Each layer is a stone basin with a drop hanging over it, and a hit is the drop landing.
+// On each a frog sits on its lily pad, and leaps when it does.
 //   SRC     what the water does: round rings (sine), pointed ones (triangle), or thrown drops, large to fine (the three noises)
 //   TUNE    how far apart the rings are: low is wide
 //   BEND    where the drop hangs: high above the water falls in pitch, a bubble under it rises. The rings near the middle are closer (or wider)
-//   TIME    where the leaf floats: there the bend is over
+//   TIME    where the frog's pad floats: there the bend is over
 //   SHAPE   rings that thin as they go (exponential), stay even to the last (linear), or three small landings first (multi-peak)
 //   ATTACK  how far out the rings begin
 //   DECAY   how far they travel
@@ -15,13 +16,13 @@
 #include "gfx/ArtPixel.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/Scene.h"
+#include "gfx/scenes/Shapes.h"
 
 namespace gfx {
 namespace scenes {
 namespace {
 
 namespace dr = engines::drum;
-using art::kPx;
 using art::snap;
 
 // Where tools/art/rain_garden.py paints the basins and their spouts, in page pixels.
@@ -29,12 +30,14 @@ constexpr int kPoolX[] = {255, 705}, kPoolY = 336, kRx = 180, kSquash = 42;   //
 constexpr int kSpoutY = 129;                      // the spout's lip: the highest a drop hangs
 constexpr int kDeep = 54;                         // how far down the deepest bubble is
 constexpr int kNear = 24;                         // how far over the water a drop with no bend hangs
-constexpr uint32_t kWater = 0x1a3640, kLit = 0xf4fbf2, kDropDark = 0x0f2229, kLeaf = 0xc86038, kLeafDark = 0x8a3a24;
+constexpr uint32_t kWater = 0x1a3640, kLit = 0xf4fbf2;
+constexpr Figure kDrop = {4, 2, 21, 32}, kBubble = {30, 14, 21, 21}, kCrown = {58, 4, 32, 32}, kFallen = {98, 6, 34, 30}, kPad = {4, 59, 36, 15}, kFrog = {45, 48, 27, 20}, kLeap = {79, 46, 28, 26};
 constexpr int kMostRings = 14;
 constexpr float kWide = 45.0f, kTight = 15.0f, kClosest = 9.0f;   // px between rings: at the bottom of TUNE, at its top, and with a BEND over that
 constexpr int kSweepLo = 280, kSweepHi = 2400;    // ms a hit takes to cross the basin: DECAY's own time between these
 constexpr int kGlowMs = 260;                      // how long a ring stays lit once the front has passed
 constexpr int kGone = 160, kGather = 200;         // ms the landing throws water up, then ms the next drop takes to gather
+constexpr int kHop = 300;                         // ms the frog's leap takes
 constexpr int kFall = 60;                         // ms the drop's fall stays in the air
 constexpr int kSkips = dr::kClapBursts, kSkipMs = 50;   // multi-peak's landings, slowed down enough to see
 constexpr int kFlecks = 11, kEdgeDots = 28;       // thrown drops a ring; the dots that mark how far the rings go
@@ -84,59 +87,37 @@ void flecks(Canvas& cv, int cx, int cy, float out, int which, int n, bool rough,
     }
 }
 
-// The maple leaf that floats where the bend is over.
-void leaf(Canvas& cv, int x, int y) {
-    cv.fill(x - 3 * kPx, y, 6 * kPx, kPx, kLeaf);
-    cv.fill(x - 2 * kPx, y - kPx, 3 * kPx, kPx, kLeaf);
-    cv.fill(x - kPx, y - 2 * kPx, kPx, kPx, kLeaf);
-    cv.fill(x - kPx, y + kPx, 3 * kPx, kPx, kLeafDark);
-    cv.fill(x + 3 * kPx, y + kPx, 2 * kPx, kPx, kLeafDark);
+// The lily pad with its middle at (x, y), and the frog on it: `up` px over it, 0 sitting.
+void frog(Canvas& cv, const Backdrop& cast, int x, int y, int up, int flip) {
+    constexpr int kSize = 176;
+    auto put = [&](const Figure& f, int foot) { cv.figure(x - (f.w * kSize >> 8) * kPx / 2, foot - (f.h * kSize >> 8) * kPx, f.w, f.h, cast, f.x, f.y, 0, 0, flip, 255, 0, 0, kSize); };
+    put(kPad, y + 15);
+    put(up > 0 ? kLeap : kFrog, y + 3 - up);
 }
 
-// A drop hanging, `r` px round, drawn out to a point above, with the sky in it; under the water, a bubble.
-void drop(Canvas& cv, int cx, int y, float r, uint32_t c, bool under) {
-    constexpr int kHalf = 36;
-    int16_t top[2 * kHalf] = {}, bot[2 * kHalf] = {}, rimTop[2 * kHalf] = {}, rimBot[2 * kHalf] = {};
-    const uint8_t pick[2 * kHalf] = {};
-    auto side = [&](int16_t* lo, int16_t* hi, float rr, bool point) {
-        for (int i = 0; i < kHalf; ++i) {
-            const float x = (float)(i / kPx * kPx + kPx / 2);
-            const float round = x < rr ? sqrtf(rr * rr - x * x) : 0.0f, tail = point ? 1.9f * rr * (1.0f - x / (0.7f * rr)) : 0.0f;
-            const int up = (int)(round > tail ? round : tail), down = (int)round;
-            lo[kHalf + i] = lo[kHalf - 1 - i] = (int16_t)(y - up);
-            hi[kHalf + i] = hi[kHalf - 1 - i] = (int16_t)(y + down);
-        }
-    };
-    side(rimTop, rimBot, r + (float)kPx, !under);
-    side(top, bot, r, !under);
-    const uint32_t rim = under ? c : kDropDark, body = under ? kWater : c;
-    cv.columns(cx - kHalf, rimTop, rimBot, pick, 2 * kHalf, rim, rim);
-    cv.columns(cx - kHalf, top, bot, pick, 2 * kHalf, body, body);
-    const int glint = r > 9.0f ? 2 * kPx : kPx;
-    cv.fill(cx - snap((int)(r * 0.5f)), y - snap((int)(r * 0.4f)), glint, glint, kLit);
-}
-
-void pool(Canvas& cv, int cx, const Layer& l, const HitFaceIn& in, uint32_t lane) {
+void pool(Canvas& cv, const Backdrop& cast, int cx, const Layer& l, const HitFaceIn& in, uint32_t lane) {
     if (l.level <= 0) return;   // still water
     const bool noise = l.src >= dr::kNoiseLp, pointed = l.src == dr::kTri;
     // how far the rings go, and the times the picture runs on
     const float reach = outAt((float)l.decay), begin = outAt((float)l.attack * 0.1f);
     const int own = l.attack / 10 + l.decay, sweep = own < kSweepLo ? kSweepLo : own > kSweepHi ? kSweepHi : own;
-    const int grain = l.src == dr::kNoiseLp ? 4 * kPx : l.src == dr::kNoiseBp ? 3 * kPx : 2 * kPx;
+    const int grain = l.src == dr::kNoiseLp ? 6 * kPx : l.src == dr::kNoiseBp ? 4 * kPx : 3 * kPx;
     const int skip = l.shape == dr::kMulti ? kSkips * kSkipMs : 0;
     const int age = in.playing && in.ageMs < 60000u ? (int)in.ageMs : -1;
     const int since = age - skip;   // since the landing that throws the rings
     const float at = age < 0 || since < 0 ? -1.0f : since >= sweep ? 2.0f : 1.0f - (1.0f - (float)since / (float)sweep) * (1.0f - (float)since / (float)sweep);   // fast, then slowing
     const float front = at < 0.0f ? -1.0f : at * reach;
-    const uint32_t hot = mix(lane, kLit, 225), faint = mix(lane, kWater, 50 + l.level * 100 / 1000);
+    const uint32_t hot = mix(lane, kLit, 225), faint = mix(lane, kWater, 70 + l.level * 130 / 1000);
+    const Turn turn{in.turnMs, in.turnWay};
     flecks(cv, cx, kPoolY, reach, 0, kEdgeDots, false, kPx, faint);   // how far it goes
-    if (l.attack > 0) flecks(cv, cx, kPoolY, begin, 0, kEdgeDots / 2, false, kPx, hot, sqrtf((float)l.attack) * 0.15f);   // (they turn as they go out: a tenth of a millisecond is less than a pixel)
+    if (l.attack > 0) flecks(cv, cx, kPoolY, begin, 0, kEdgeDots / 2, false, 2 * kPx, hot, sqrtf((float)l.attack) * 0.15f);   // (they turn as they go out: a tenth of a millisecond is less than a pixel)
     // the rings
     float r = 0.0f;
     for (int k = 0; k < kMostRings; ++k) {
         const float pitch = (float)l.tune + (float)l.bend * expf(-msAt(r) / (float)l.time);
-        const float gap = kWide - (kWide - kTight) * pitch / 1350.0f;
-        r += gap < kClosest ? kClosest : gap;
+        const float free = kWide - (kWide - kTight) * pitch / 1350.0f, gap = free < kClosest ? kClosest : free;
+        r += gap * (1.0f + 0.16f * turn.spring());   // a knob's turn sets the water swaying
+        const int thick = gap > 30.0f ? 4 * kPx : gap > 20.0f ? 3 * kPx : 2 * kPx;
         if (k == 0 && r > reach) r = reach;   // the shortest hit still makes one ring
         if (r > reach) break;
         if (r < begin) continue;
@@ -149,11 +130,11 @@ void pool(Canvas& cv, int cx, const Layer& l, const HitFaceIn& in, uint32_t lane
         }
         const uint32_t c = glow ? mix(hot, faint, (int)((float)(glow * 85) * (0.4f + 0.6f * thin))) : mix(faint, kWater, (int)(255.0f * (0.35f + 0.65f * thin)));
         if (noise) flecks(cv, cx, kPoolY, r, k, kFlecks, true, grain, c);
-        else ring(cv, cx, kPoolY, r, pointed, glow == 3 && l.level > 400 ? 2 * kPx : kPx, c);
+        else ring(cv, cx, kPoolY, r, pointed, glow == 3 ? thick : thick - kPx, c);
     }
     if (front > 9.0f && front < reach && front >= begin) {
         if (noise) flecks(cv, cx, kPoolY, front, kMostRings, 2 * kFlecks, true, grain, hot);
-        else ring(cv, cx, kPoolY, front, pointed, l.level > 400 ? 2 * kPx : kPx, hot);
+        else ring(cv, cx, kPoolY, front, pointed, l.level > 400 ? 3 * kPx : 2 * kPx, hot);
     }
     // multi-peak: three small landings on the way to the middle
     for (int k = 0; k < kSkips && skip; ++k) {
@@ -161,27 +142,33 @@ void pool(Canvas& cv, int cx, const Layer& l, const HitFaceIn& in, uint32_t lane
         const int sx = cx - snap((kSkips - k) * 42);
         ring(cv, sx, kPoolY, 12.0f + (now ? (float)(age - k * kSkipMs) / 24.0f : 0.0f), false, kPx, now ? hot : mix(lane, kWater, 120));
     }
-    // the leaf, then the drop: gone while its landing throws water up, then gathering again
-    const float drift = outAt((float)l.time), turn = 3.0f * (float)l.time / 2000.0f;   // half round the water as it goes out: the long times are close together, and need the room
-    leaf(cv, cx + (int)(drift * cosf(turn) + 0.5f), kPoolY + (int)(drift * (float)kSquash * 0.01f * sinf(turn) + 0.5f));
-    float size = 6.0f + 16.0f * (float)l.level * 0.001f;
+    // the frog, then the drop: gone while its landing throws water up, then gathering again
+    const float drift = outAt((float)l.time), way = 3.0f * (float)l.time / 2000.0f;   // half round the water as it goes out: the long times are close together, and need the room
+    const int hop = since >= 0 && since < kHop ? since * (kHop - since) * 66 / (kHop * kHop / 4) : nearest(16.0f * fabsf(turn.spring()));
+    frog(cv, cast, cx + nearest(drift * cosf(way)), kPoolY + nearest(drift * (float)kSquash * 0.01f * sinf(way)), hop, cx > kPoolX[0] ? Canvas::kMirror : 0);
+    float size = (0.32f + 0.9f * (float)l.level * 0.001f) * (1.0f + 0.15f * turn.spring());   // of the painted drop
     const bool under = l.bend < 0;
-    const int hangs = under ? kPoolY + 8 - l.bend * kDeep / 480 : kPoolY - kNear - (int)size - l.bend * (kPoolY - kNear - kSpoutY - 60) / 480;
-    if (since >= 0 && since < kFall) cv.fill(cx - kPx / 2, under ? kPoolY : hangs, kPx, under ? hangs - kPoolY : kPoolY - hangs, hot);
+    const uint32_t c = mix(lane, kWater, 150 + l.level * 105 / 1000), lit = mix(lane, kLit, 90);
+    const int hangs = under ? kPoolY + 8 - l.bend * kDeep / 480 : kPoolY - kNear - nearest(27.0f * size) - l.bend * (kPoolY - kNear - kSpoutY - 60) / 480;   // its middle
+    if (since >= 0 && since < kFall) cv.fill(cx - kPx, under ? kPoolY : hangs, 2 * kPx, under ? hangs - kPoolY : kPoolY - hangs, hot);
     if (since >= 0 && since < kGone) {
-        const int up = since * (kGone - since) * 45 / (kGone * kGone / 4);   // up and back
-        for (int s = -2; s <= 2; ++s) cv.fill(cx + s * (9 + since / 6), kPoolY - up * (4 - (s < 0 ? -s : s)) / 4 - kPx, 2 * kPx, 2 * kPx, s ? hot : kLit);   // count-ok: five drops thrown up
+        const Figure& f = since < kGone / 2 ? kCrown : kFallen;
+        const int s = nearest(256.0f * (0.45f + 0.7f * size) * (since < kGone / 2 ? 0.8f : 1.05f));
+        cv.figure(cx - (f.w * s >> 8) * kPx / 2, kPoolY + 9 - (f.h * s >> 8) * kPx, f.w, f.h, cast, f.x, f.y, hot, kLit, 0, 255, 0, 0, s);
         return;
     }
-    if (since >= 0 && since < kGone + kGather) size = 6.0f + (size - 6.0f) * (float)(since - kGone) / (float)kGather;
-    drop(cv, cx, hangs, under ? size * 0.6f : size, mix(mix(lane, kLit, 215), kWater, 175 + l.level * 80 / 1000), under);
+    if (since >= 0 && since < kGone + kGather) size = 0.2f + (size - 0.2f) * (float)(since - kGone) / (float)kGather;
+    const int s = nearest(256.0f * size);
+    if (under) cv.figure(cx - (kBubble.w * s >> 8) * kPx / 2, hangs - (kBubble.h * s >> 8) * kPx / 2, kBubble.w, kBubble.h, cast, kBubble.x, kBubble.y, c, lit, 0, 255, 0, 0, s);
+    else cv.figure(cx - (kDrop.w * s >> 8) * kPx / 2, hangs - (22 * s >> 8) * kPx, kDrop.w, kDrop.h, cast, kDrop.x, kDrop.y, c, lit, 0, 255, 0, 0, s);
 }
 
 }  // namespace
 
 void rainGarden(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
-    pool(cv, kPoolX[0], layerOf(in.v, 0), in, lane);
-    pool(cv, kPoolX[1], layerOf(in.v, dr::kLayerStride), in, lane);
+    if (!in.cast) return;
+    pool(cv, *in.cast, kPoolX[0], layerOf(in.v, 0), in, lane);
+    pool(cv, *in.cast, kPoolX[1], layerOf(in.v, dr::kLayerStride), in, lane);
 }
 
 }  // namespace scenes

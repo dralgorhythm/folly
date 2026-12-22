@@ -5,7 +5,6 @@ constellation 8435be51
 ringing 029153ce
 tombola 303b6c31
 traffic a8e7b821
-drum 922e48bb
 metal 03c7b447
 grain 5ffb141f
 prism 968aecb8
@@ -24,3 +23,5 @@ fxreverb c218bd0c
 fxreverb_cast 21b08c1c
 string 4130d131
 string_cast eefea12c
+drum 922e48bb
+drum_cast 2679ff33
