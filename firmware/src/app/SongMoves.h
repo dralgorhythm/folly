@@ -98,7 +98,7 @@ DBOY_COLD inline bool knobAt(const Project& pj, int ground, size_t off, SongKnob
 }
 
 // ---- what a knob's values are: its range, and whether it is a choice (it jumps). Main loop: a search of the tables.
-struct KnobRange { int16_t lo = 0, hi = 0; bool jumps = false, known = false, offAtTop = false; };   // offAtTop: 0 is OFF, past the top (core::kOffAtTop)
+struct KnobRange { int16_t lo = 0, hi = 0; bool jumps = false, known = false, offEnd = false; };   // offEnd: lo is OFF, and lies past the other end of its turn (core::kOffAtTop)
 DBOY_COLD inline KnobRange knobRange(const SongKnob& k, ParamsOf paramsOf) {
     switch (k.kind) {
         case MoveKind::Sound: case MoveKind::Colour: {
@@ -331,8 +331,8 @@ class MoveTake {
         const SongKnob k = knobOf(first);
         const KnobNow own = first.step ? knobNow(l, first.slot, k, first.step - 1u, r.jumps) : KnobNow{};   // the song's, on the step before
         movesCut(l, moveFirst(l, moveKey(first)), moveFirst(l, moveKey(first.slot, k, 0xffff)));
-        // To or from OFF it jumps: a line would pass through the dark. The rest of the sweep glides.
-        const auto offs = [&](int was, SongMove& m) { if (r.offAtTop && (was == 0) != (m.value == 0)) m.jump = 1; };
+        // To or from OFF it jumps: a line would run from the other end of the knob. The rest of the sweep glides.
+        const auto offs = [&](int was, SongMove& m) { if (r.offEnd && (was <= r.lo) != (m.value <= r.lo)) m.jump = 1; };
         if (own.moved) offs(own.from, first);
         for (int i = from + 1; i < to; ++i) offs(s_[i - 1].value, s_[i]);
         int lost = 0;
