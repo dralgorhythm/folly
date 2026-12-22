@@ -276,7 +276,7 @@ add_test(NAME screens_golden COMMAND screens_golden_test)
 add_executable(first_time_test app/test_first_time.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(first_time_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(first_time_test)
-target_compile_definitions(first_time_test PRIVATE DBOY_ALL_PHRASES=1)
+target_compile_definitions(first_time_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_MANUAL="${CMAKE_CURRENT_SOURCE_DIR}/../web/manual/manual.md")
 target_compile_options(first_time_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME first_time COMMAND first_time_test)
 
@@ -662,9 +662,11 @@ add_executable(fx_pitch fx/fx_pitch.cpp ../firmware/src/fx/FxDelay.cpp)   # PITC
 target_include_directories(fx_pitch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(fx_pitch PRIVATE -fsingle-precision-constant)
 add_test(NAME fx_pitch COMMAND fx_pitch)
-add_executable(fx_models fx/fx_models.cpp)   # the model registries against tests/core/ids
+add_executable(fx_models fx/fx_models.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the model registries against tests/core/ids, and the models' levels
 target_include_directories(fx_models PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src "${FORK_DSP}/include")
-target_compile_definitions(fx_models PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids")
+target_compile_definitions(fx_models PRIVATE FX_HALF_RATE=1 DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids")
+target_compile_options(fx_models PRIVATE -fsingle-precision-constant)
+target_link_libraries(fx_models PRIVATE fw_dsp_float)
 add_test(NAME fx_models COMMAND fx_models)
 add_executable(comp_step fx/comp_step.cpp)   # FIREFORK B15: the compressor's stepped gain computer against K = 1, every path
 target_compile_options(comp_step PRIVATE -fsingle-precision-constant)

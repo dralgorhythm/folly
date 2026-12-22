@@ -52,7 +52,7 @@ struct Voice {
     exciter::State a, b;  // the strike, and the same strike P samples late (subtracted: the pick-position comb)
     Tap tap[kMaxTaps], old[kMaxTaps];   // the loop's reads, and the ones it crossfades from after a hit at a new pitch
     float gp, gn;         // this hit's pulse and burst gains, velocity included
-    float vel, pitchMul;
+    float vel, hard, pitchMul;
     float k0, k1;         // the loss filter's outer and centre weights times the loop gain
     float r1, r2;         // the loss filter's history
     uint32_t w, hist;     // the next sample's index; samples written in this voice's life (held at kLine)
@@ -60,6 +60,7 @@ struct Voice {
     float blockPeak;      // the loudest sample of this control block so far
     dsp::Level lv;        // level() (W13 B)
     uint8_t nt, ont, lane, active, fresh, exciting, slow;
+    uint8_t points;       // the reads this hit's taps were made for: a rung taken while it rings must not read Hermite weights as linear ones (over 1: the loop grows)
 };
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "String patch over the cap");
 static_assert(sizeof(Voice) <= (size_t)cap::kVoiceBytes, "String voice over the cap");
@@ -228,7 +229,8 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     Voice& v = *static_cast<Voice*>(voice);
     (void)patch;
     if (!v.active) memset(&v, 0, sizeof v);   // a re-strike keeps the string ringing: the pluck adds to it as it is
-    v.vel = (float)ev.vel * (1.0f / 127.0f);
+    v.vel = dsp::velGain(ev.vel);
+    v.hard = dsp::hardOf(ev.vel);
     v.pitchMul = ev.note >= 0 || ev.detune ? lean::fastExp2(((float)(ev.note >= 0 ? ev.note - 60 : 0) + (float)ev.detune * 0.01f) * (1.0f / 12.0f)) : 1.0f;   // detune: cents (design L22)
     v.lane = ev.lane;
     v.lv = dsp::Level{};   // a new pluck reads at least its velocity again until its level has been measured
@@ -252,12 +254,15 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
     const float decayS = P.decayS * lean::fastExp2(2.0f * mod.listen[0]);   // DECAY: x4 to /4
     const float pos = lean::fclamp(P.pos + mod.listen[1], 0.0f, 1.0f);      // POSITION: +-the whole range
     const float L = periodOf(P.baseHz * v.pitchMul * lean::fastExp2(mod.listen[3]) * P.invSr);   // TUNE: +-1 octave
-    exciter::strike(v.a, P.ex, v.vel, mod.listen[2], v.lane, P.sr);          // HARDNESS: +-the whole range
+    exciter::strike(v.a, P.ex, v.hard, mod.listen[2], v.lane, P.sr);          // HARDNESS: +-the whole range
     v.b = v.a;
     v.pickWait = pickOf(pos, L);
     // NOISE's burst rides on the pulse: both give way as the burst comes up (the balance kept), so full NOISE peaks no hotter than a pluck (#502)
     const float yield = 1.0f - kNoiseYield * P.ex.noise * (1.0f / exciter::kNoiseGain);   // (the knob squared, 0..1)
-    v.gp = v.vel * kLevel * yield / pulsePeak(v.a.height, v.a.w, L, v.pickWait, P.tube);
+    // A harder pluck is a narrower pulse, and at one peak a narrower pulse carries less: weighed by its width against a normal hit's, it is
+    // brighter at the loudness its velocity asks for (at one peak, half of every accent was lost)
+    const float even = sqrtf(exciter::strikeWidth(P.ex, dsp::hardOf(100.0f), mod.listen[2], P.sr) * v.a.invW);
+    v.gp = v.vel * even * kLevel * yield / pulsePeak(v.a.height, v.a.w, L, v.pickWait, P.tube);
     // the burst: NOISE 1000 is kNoiseLevel RMS after its low-pass (white noise in [-1, 1) has a variance of 1/3), less what a burst longer
     // than a period builds up in the loop
     const float lpA = v.a.lpA > 1e-6f ? v.a.lpA : 1e-6f;
@@ -275,6 +280,7 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
     }
     memcpy(v.tap, t, sizeof t);
     v.nt = (uint8_t)nt;
+    v.points = P.points;
     const Loop lp = loopFor(P, L, decayS);
     v.k0 = lp.g * lp.loss;
     v.k1 = lp.g * (1.0f - 2.0f * lp.loss);
@@ -387,8 +393,8 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             float pk = 0.0f;
             if (v.slow) loopSlow(v, P.line, in, y, m, pk);
             else {
-                if (v.nt > 1) { if (P.points == 4) loop<2, 4>(v, P.line, in, y, m, pk); else loop<2, 2>(v, P.line, in, y, m, pk); }
-                else { if (P.points == 4) loop<1, 4>(v, P.line, in, y, m, pk); else loop<1, 2>(v, P.line, in, y, m, pk); }
+                if (v.nt > 1) { if (v.points == 4) loop<2, 4>(v, P.line, in, y, m, pk); else loop<2, 2>(v, P.line, in, y, m, pk); }
+                else { if (v.points == 4) loop<1, 4>(v, P.line, in, y, m, pk); else loop<1, 2>(v, P.line, in, y, m, pk); }
                 v.hist = v.hist + (uint32_t)m < (uint32_t)kLine ? v.hist + (uint32_t)m : (uint32_t)kLine;
             }
             if (pk > v.blockPeak) v.blockPeak = pk;

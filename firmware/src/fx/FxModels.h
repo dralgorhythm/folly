@@ -14,6 +14,8 @@ struct ModelDef {
     const char* const* stops = nullptr;   // CHARACTER as a list of stops (PITCH's INTERVAL): their labels, low to high; null: a 0..100% knob
     int8_t nStops = 0;
     uint8_t ignores = 0;             // a bit per shared knob (0..7 of the effect's eight) this model does not use: the face dims it
+    float level = 1.0f;              // its return's gain, so a new model changes the space and not the mix: the median over the Starters' 82
+                                     // lanes against DIGITAL or PLATE (held by tests/fx/fx_models.cpp)
 };
 
 namespace detail {
@@ -29,10 +31,10 @@ inline constexpr int kModKnob = 5;   // count-ok: the reverb's MOD, knob 5 of it
 // tests/core/ids/delay_models.ids holds it (tests/fx/fx_models.cpp, check_ids.py); the Model enum in FxDelay is tied to the rows below.
 inline constexpr ModelDef kDelayModels[] = {
     {"DIGITAL", "SMEAR", 0.0f},    // 0: clean repeats; SMEAR diffuses each pass through a short allpass
-    {"PINGPONG", "CROSS", 1.0f},   // 1: CROSS 0 is two straight lines, 1 bounces every repeat to the other side
+    {"PINGPONG", "CROSS", 1.0f, nullptr, 0, 0, 1.41f},   // 1: CROSS 0 is two straight lines, 1 bounces every repeat to the other side
     {"TAPE", "AGE", 0.4f},         // 2: wow and flutter, saturation and darkening, all growing with AGE
     {"LORES", "CRUSH", 0.5f},      // 3: sample rate and bit depth fall with CRUSH, and every repeat goes through them again
-    {"REVERSE", "SWELL", 0.5f},    // 4: each TIME-long slice played backwards by two crossfaded heads; SWELL 0 cuts, 1 swells (long fades)
+    {"REVERSE", "SWELL", 0.5f, nullptr, 0, 0, 1.32f},    // 4: each TIME-long slice played backwards by two crossfaded heads; SWELL 0 cuts, 1 swells (long fades)
     {"PITCH", "INTERVAL", 1.0f, kPitchStopNames, kPitchStopCount},   // 5: a pitch shifter in the loop, so every repeat climbs (or falls) by INTERVAL: -12 -7 -5 0 +5 +7 +12 semitones
 };
 inline constexpr int kDelayModelCount = (int)(sizeof(kDelayModels) / sizeof(kDelayModels[0]));
@@ -43,8 +45,8 @@ inline constexpr int kDelayModelCount = (int)(sizeof(kDelayModels) / sizeof(kDel
 inline constexpr ModelDef kReverbModels[] = {
     {"HALL", "DIFFUSE", 0.6f},     // 0: the 8-line network (CHARACTER: its diffusers, 0.4..0.9; untouched until turned, so the default is today's)
     {"PLATE", "DIFFUSION", 0.7f},  // 1: Dattorro's plate on one full-rate ring (CHARACTER: the input allpasses)
-    {"ROOM", "EARLY", 0.5f},       // 2: the same figure at a third of the size, plus early reflections (CHARACTER: their level)
-    {"SPRING", "TENSION", 0.5f, nullptr, 0, 1u << kModKnob},   // 3: two springs, each a delay loop through a chain of dispersing allpasses (CHARACTER: how tight the chirp is)
+    {"ROOM", "EARLY", 0.5f, nullptr, 0, 0, 0.77f},       // 2: the same figure at a third of the size, plus early reflections (CHARACTER: their level)
+    {"SPRING", "TENSION", 0.5f, nullptr, 0, 1u << kModKnob, 0.43f},   // 3: two springs, each a delay loop through a chain of dispersing allpasses (CHARACTER: how tight the chirp is)
     {"CLOUD", "SHIMMER", 0.5f},    // 4: the plate a little larger, an octave-up shifter in its loop (CHARACTER: how much of the loop climbs)
 };
 inline constexpr int kReverbModelCount = (int)(sizeof(kReverbModels) / sizeof(kReverbModels[0]));

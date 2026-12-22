@@ -59,8 +59,10 @@ class Ui : public Panel, public ViewSource {
     void keyDown(Key k);
     void keyUp(Key k);
     bool recWaits() const { return recLatched_ && !tp_.playing; }   // REC was tapped while stopped: it records from PLAY on
-    bool stepRecording() const { return recOn() && tp_.playing && !tp_.songPlaying; }   // the lane keys write steps (L9)
-    bool taking() const { return recOn() && tp_.playing && tp_.songPlaying; }   // the song plays: what lands goes into it, and no step is written (design 13.1)
+    bool stepRecording() const { return recOn() && tp_.playing && !songOn(); }   // the lane keys write steps (L9)
+    bool taking() const { return recOn() && tp_.playing && songOn(); }   // the song plays: what lands goes into it, and no step is written (design 13.1)
+    bool songOn() const { return tp_.songPlaying || tp_.draft.on; }   // the song plays, or is being made by playing it (SongDraft)
+    const SongDraft* draft() const { return tp_.draft.on ? &tp_.draft : nullptr; }
     const Take& take() const { return take_; }   // what the take has that the song has not yet
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
     bool deckHeld() const { return deckDown_; }      // DECK held: the lane keys type Grounds into the song (design 13.1)
@@ -219,6 +221,9 @@ class Ui : public Panel, public ViewSource {
     bool post(core::Landing l, bool rec);
     void takeTick();
     void writeTake();
+    int putTake();                 // the take into the project, no gesture; how many changes had no room
+    uint16_t draftStep_ = 0;       // Transport::pstep as the run last had it: where a STOP cut the song being made
+    uint8_t takeSlots_ = 0;        // slots a song made by playing it got, until the panel has said so
     Take take_;
     uint8_t takeWaits_ = 0;        // marked landings the sequencer has not answered
     uint8_t takeRound_ = 0;        // the song's round (Transport::songRound) the take's changes are of

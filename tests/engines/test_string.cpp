@@ -121,7 +121,7 @@ static void testPreset(const Bound& b, bool update) {
     const std::vector<float> x = enginehost::hitOnce(st::kDesc, v, ms(4000));
     const double tail = tailOf(v);
     int at = 0;
-    const double peak = dbfs(peakOf(x, &at)), cent = centroid(x, ms(200)), dec = decay60(x);
+    const double peak = lineDb(peakOf(x, &at)), cent = centroid(x, ms(200)), dec = decay60(x);
     const double f0 = fundamentalHz(x, ms(500)), tuned = hzOf(v[st::TUNE]);
     std::printf("  %-6s peak %6.2f dBFS at %5.2f ms  centroid %6.0f Hz  fundamental %6.1f Hz (tuned %6.1f)  decay %5.0f ms (descriptor %5.0f)\n",
                 b.name, peak, at * 1000.0 / kSr, cent, f0, tuned, dec * 1000, tail * 1000);
@@ -227,7 +227,7 @@ static void testRestrike() {
         const std::vector<float> roll = enginehost::play(L, hits, step * 17);
         CHECK(allClean(roll));
         CHECK_IN(peakOf(roll) / peakOf(one), 0.9, 2.0, "roll peak over a single hit's");
-        CHECK_IN(dbfs(peakOf(roll)), -120, -0.3, "roll peak dBFS (no clipping in a roll)");
+        CHECK_IN(lineDb(peakOf(roll)), -120, -0.3, "roll peak dBFS (no clipping in a roll)");
         CHECK(std::memcmp(roll.data(), one.data(), (size_t)step * sizeof(float)) == 0);   // up to the second hit, the single hit
         // a melody on one lane: every hit a new pitch, onto the ringing string
         const int8_t notes[] = {60, 67, 55, 72, 48, 64, 59, 84};
@@ -236,7 +236,7 @@ static void testRestrike() {
         enginehost::Lane M(st::kDesc, v);
         const std::vector<float> y = enginehost::play(M, mel, step * 9);
         CHECK(allClean(y));
-        CHECK_IN(dbfs(peakOf(y)), -120, -0.3, "melody peak dBFS");
+        CHECK_IN(lineDb(peakOf(y)), -120, -0.3, "melody peak dBFS");
         double clean = 0;
         for (int k = 0; k < 8; ++k) clean = std::fmax(clean, maxJump(hitWith(v, ms(300), {}, notes[k]), 1, ms(300)));
         double worst = 0;
@@ -263,6 +263,23 @@ static void testShedAndLanes() {
         const std::vector<float> y = enginehost::play(L, {{0, 127, 60}}, ms(300));
         CHECK(allClean(y) && peakOf(y) < 1.0);
     }
+    // a rung taken while a note rings (the governor does not wait for a rest) leaves that note as it was: no loop reads weights made for the other read
+    for (int p = 0; p < st::kPresetCount; ++p)
+        for (int note = 48; note < 72; ++note) {
+            int16_t v[st::kParams];
+            std::memcpy(v, st::kPresets[p].v, sizeof v);
+            v[st::DECAY] = 8000;
+            enginehost::Lane whole(st::kDesc, v), shed(st::kDesc, v);
+            std::vector<float> a(ms(600), 0.0f), b(a);
+            for (enginehost::Lane* L : {&whole, &shed}) {
+                float* y = L == &whole ? a.data() : b.data();
+                L->strike(127, (int8_t)note);
+                L->render(y, ms(50));
+                if (L == &shed) st::kDesc.shed(L->patch, 3);
+                L->render(y + ms(50), ms(550));
+            }
+            CHECK(a == b);
+        }
     const int16_t* v = st::findPreset("PIPE")->v;
     enginehost::Lane a(st::kDesc, v, 0), b(st::kDesc, v, 1);
     const std::vector<float> x = enginehost::play(a, {{0, 127, 60}}, ms(60)), y = enginehost::play(b, {{0, 127, 60}}, ms(60));

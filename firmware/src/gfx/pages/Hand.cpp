@@ -5,15 +5,6 @@ namespace gfx::page {
 // ---- cards, drawn as cards (Jordan 2026-12-21: "why aren't they cards?"): cream stock with an inked border, a band in the slot's colour
 // (WHEN / WHAT / WHERE; a Starter is gold), the suit's pip in the band's corner (a Dare a burst, a Move an arrow, a Starter a sun), the
 // name in ink, and LIFE (bars before it lifts itself) as pips along the foot. The table's cards are big and also carry the card's line.
-static uint32_t slotColour(CardSlot s) {
-    switch (s) {
-        case CardSlot::When: return 0x5f86bf;
-        case CardSlot::What: return 0xd9773f;
-        case CardSlot::Where: return 0x8db45a;
-        default: return 0xddb24a;   // a Starter
-    }
-}
-
 // The suit's pip, in art pixels (3 px), centred on (x, y): a Dare an exclamation, a Move an arrow to the right, a Starter a sun.
 static void suitPip(Canvas& cv, int x, int y, CardSuit s, uint32_t c) {
     constexpr int P = 3;

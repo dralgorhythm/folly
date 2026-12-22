@@ -13,6 +13,12 @@ constexpr float kLn1e3 = -6.907755f;   // ln(1e-3): -60 dB
 // a step of 1/1000 of the voice's level, under the mix's own noise of tails and effects; no end fade.
 constexpr float kTailEnd = 1e-3f;
 
+// How loud a hit is: the square of its velocity, the same for every engine and the sampler, so a groove keeps its accents when a lane changes engine.
+// A normal hit (100) sits where a straight line put it, so no preset's loudness moved; an accent (124) is 3.7 dB over it and a ghost note (56)
+// 10 dB under, twice the straight line's gaps, which could hardly be heard (audit 2026-12-22). What a hit does to the tone reads hardOf.
+constexpr float velGain(float vel) { return vel * vel * (1.0f / (127.0f * 100.0f)); }
+constexpr float hardOf(float vel) { return vel * (1.0f / 127.0f); }
+
 // What a voice's level() reads (C3, W13 B): the loudest sample it rendered over the last one to two buckets of kBucket samples (23-46 ms,
 // longer than the lowest note's period, about 22 Hz, so a low pluck's pulse never reads as silence between its passes). The engine passes each segment's peak (a max per sample in
 // the loop that writes the output); level() is a load. Before the first bucket has filled, a voice reads at least its velocity: a new note

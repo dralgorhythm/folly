@@ -188,7 +188,7 @@ struct Voice {
     float ceilI, ceilO; int32_t holdI, holdO;   // the resonant ceiling's peak followers (input, output) and their holds
     float env, decayK, relK, fenv, lfoHold;
     int32_t attackN;
-    float vel, pitch;                  // pitch: MIDI semitones of this note (TUNE, the note, its detune)
+    float vel, hard, pitch;            // vel: the hit's gain; hard: its velocity, 0..1, for the tone. pitch: MIDI semitones of this note (TUNE, the note, its detune)
     float off, offStep; int32_t offN;  // the re-strike declick: the old voice's last value, faded to 0
     float last;
     uint32_t seed;
@@ -308,7 +308,8 @@ PRISM_COLD void start(void* voice, const void* patch, const NoteEvent& ev, const
         if (region < kChipWidths) v.ph[0] = 0u - (uint32_t)(kChipWidth[region] * 2147483648.0f);
     }
     v.pitch = P.tune + (ev.note >= 0 ? (float)(ev.note - 60) : 0.0f) + (float)ev.detune * 0.01f;   // detune: cents (design L22)
-    v.vel = (float)ev.vel * (1.0f / 127.0f);
+    v.vel = dsp::velGain(ev.vel);
+    v.hard = dsp::hardOf(ev.vel);
     v.decayK = P.decayK; v.relK = P.relK;
     v.subPh = P.subInv ? 0x80000000u : 0u;
     v.fenv = 1.0f;
@@ -647,7 +648,7 @@ void builtIn(Block& b, int f0, int f1) {
 // card: WAVETABLE's card bank is live this render (Patch::bank).
 PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, bool card2) {
     const float lfo = P.lfoDepth > 0.0f ? P.lfoDepth * lfoValue(v, P) : 0.0f;   // no depth: no LFO to run
-    const float timbre = fclamp(P.timbre + mod.listen[0] + P.velTimb * (v.vel - 1.0f) + (P.dest == kToTimbre ? 0.5f * lfo : 0.0f) + P.envTimb * v.fenv, 0.0f, 1.0f);
+    const float timbre = fclamp(P.timbre + mod.listen[0] + P.velTimb * (v.hard - 1.0f) + (P.dest == kToTimbre ? 0.5f * lfo : 0.0f) + P.envTimb * v.fenv, 0.0f, 1.0f);
     const float morph = fclamp(P.morph + mod.listen[1] + (P.dest == kToMorph ? 0.5f * lfo : 0.0f), 0.0f, 1.0f);
     v.ampDev = P.dest == kToLevel ? fmaxf(-1.0f, 0.5f * lfo) : 0.0f;   // as CATHODE's: 1 + depth/2 at the LFO's top
     const float shape = P.shape;
@@ -908,7 +909,7 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, 
     }
     v.subPh += b.subInc * (uint32_t)kCtl;
     // the filter
-    const float oct = P.cutoff + P.fenv * v.fenv + P.keytrk * (v.pitch - 60.0f) * (1.0f / 12.0f) + 3.0f * P.velCut * (v.vel - 1.0f)
+    const float oct = P.cutoff + P.fenv * v.fenv + P.keytrk * (v.pitch - 60.0f) * (1.0f / 12.0f) + 3.0f * P.velCut * (v.hard - 1.0f)
                       + (P.dest == kToCutoff ? 3.0f * lfo : 0.0f) + 5.0f * mod.listen[2];
     const float fc = fclamp(ex2(fclamp(oct, 4.0f, 15.0f)) * P.invSr, 0.0005f, 0.45f);
     if (P.f2Type) {   // FILTER 2: filter 1's modulated cutoff times its own ratio, envelope and key track (CATHODE's cutoff2 x cutMod / cutoff x own2)

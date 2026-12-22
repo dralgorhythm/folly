@@ -97,7 +97,7 @@ static void testPreset(const Bound& b, bool update) {
     const double tail = tailOf(v);
 
     int at = 0;
-    const double peak = dbfs(peakOf(x, &at)), cent = centroid(x, ms(200)), dec = decay60(x);
+    const double peak = lineDb(peakOf(x, &at)), cent = centroid(x, ms(200)), dec = decay60(x);
     std::printf("  %-5s peak %6.2f dBFS at %5.2f ms  centroid %6.0f Hz (by magnitude %6.0f)  decay %5.0f ms (descriptor %5.0f)", b.name, peak, at * 1000.0 / kSr, cent, centroid(x, ms(200), true), dec * 1000, tail * 1000);
     CHECK_IN(peak, b.peakLo, b.peakHi, "peak dBFS");
     CHECK_IN(cent, b.centLo, b.centHi, "centroid Hz");
@@ -239,15 +239,15 @@ static void testColour() {
         run({{colour::FILTER, -300}, {colour::DRIVE, 500}, {colour::RATE, 300}, {colour::BITS, 0}}, b, br);
         CHECK(std::memcmp(a.data(), b.data(), a.size() * sizeof(float)) == 0);
     }
-    // shed() takes bits, then rate, then drive, then filter quality; the filter itself and every note stay
+    // shed() takes bits, then rate, then filter quality; the filter itself, DRIVE and every note stay
     {
         std::vector<float> ol, orr;
         colour::Patch p = run({{colour::FILTER, -300}, {colour::ENV, 600}, {colour::DRIVE, 500}, {colour::BITS, 500}, {colour::RATE, 500}}, ol, orr);
-        const uint8_t order[] = {colour::kBits, colour::kRate, colour::kDrive, colour::kFilterEnv};
+        const uint8_t order[] = {colour::kBits, colour::kRate, colour::kFilterEnv};
         uint16_t mask = 0;
         float prev = colour::cost(p);
         CHECK_IN(prev, 0.4, 0.8, "COLOUR all parts units");
-        for (int r = 0; r < 4; ++r) {
+        for (int r = 0; r < colour::kShedRungs; ++r) {
             const uint8_t before = p.parts;
             mask |= (uint16_t)(1u << r);
             colour::shed(p, mask);
@@ -255,7 +255,7 @@ static void testColour() {
             CHECK(colour::cost(p) < prev);
             prev = colour::cost(p);
         }
-        CHECK(p.parts == colour::kFilter);
+        CHECK(p.parts == (colour::kFilter | colour::kDrive));
         CHECK(p.gainL > 0.0f && p.gainR > 0.0f);
     }
     // a dead filter's tail decays to zero, not to denormals
