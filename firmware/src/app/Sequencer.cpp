@@ -486,7 +486,7 @@ void Sequencer::step(uint32_t nowMs) {
     const Ground& gr = ground();   // model: the playing Ground, read once a step (its lanes' lengths, the offsets)
     gr_ = &gr;   // (playStep reads it too)
     const bool fill = energy_ >= EN_LIFT;   // a Euclid rhythm's added hits (rank 2)
-    lifted_ = energy_ == EN_PEAK && gr.rest < EN_PEAK;   // FILL has lifted the band: each lane's Energy response (L13)
+    peak_ = energy_ < EN_PEAK ? kBelowPeak : gr.rest < EN_PEAK ? kFillPeak : kRestPeak;   // the lanes' Energy response (L13)
     uint32_t follow = 0;
     int lean = 0, accent = 0;
     for (int li = 0; li < kLanes; ++li) {
@@ -732,7 +732,7 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     const int pat = tp_.pat;
     const uint8_t part = laneSound(li);
     const bool sliced = mode != SLICE_OFF;
-    // Energy (app/Energy.h): the step's window and FILL conditions, then the lane's response when FILL has lifted the band (L13). A step read a
+    // Energy (app/Energy.h): the step's window and FILL conditions, then the lane's response at Peak: its accent, and its roll when FILL has lifted the band there (L13). A step read a
     // step early (a negative offset) is judged at this line's Energy.
     const int energy = energy_;
     if (!playsAtAnyEnergy(sc)) {   // (most steps: one test)
@@ -759,10 +759,10 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     }
     int ratchets = ratchet(again && i != kNoStep ? stepAt(*gr_, li, i) : sc);
     if ((tp_.cards.carded >> li & 1) && tp_.cards.repeat[li] > ratchets) ratchets = tp_.cards.repeat[li];   // a card chops the lane (Chop It Up)
-    if (lifted_ && !again) {   // (a hit played again was heard with its accent)
+    if (peak_ && !again) {   // Peak, by FILL or by the knob, plays harder (a hit played again was heard with its accent)
         const uint8_t resp = gr_->lanes[li].energy;
         if (resp & ER_ACCENT) st.vel = st.vel * 5 / 4 < 127 ? st.vel * 5 / 4 : 127;   // accent: a quarter again (medium, Jordan's pick), to the top
-        if ((resp & ER_RATCHET) && ratchets < kFillRatchets && (kPhrase ? (place + 1) % cap::kStepsPerBar == 0 : lastHitOfBar(li, place, true))) ratchets = kFillRatchets;   // (a phrase: its bar's last step)
+        if (peak_ == kFillPeak && (resp & ER_RATCHET) && ratchets < kFillRatchets && (kPhrase ? (place + 1) % cap::kStepsPerBar == 0 : lastHitOfBar(li, place, true))) ratchets = kFillRatchets;   // (a phrase: its bar's last step)
     }
     if (st.prob < 100 && !chance(li, core::purpose::Probability, 0, st.prob, 100)) {
         probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Probability);
@@ -1216,6 +1216,7 @@ DBOY_COLD void Sequencer::songLand(core::Tick t) {
     const int to = s.ground < kGrounds ? s.ground : 0;
     s.left = tp_.pat;
     const bool row = s.row;
+    s.matches(pj_.loud, s.other->loud);
     songswap::first(pj_, *s.other, to, row);
     pj_.idle = 0;   // (which sounds nothing plays was the other song's answer: none is skipped until the main loop has looked again)
     tp_.cards.rebase(pj_);

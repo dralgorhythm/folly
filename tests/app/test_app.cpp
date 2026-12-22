@@ -16,6 +16,7 @@
 #include "CardLib.h"
 #include "PresetHost.h"
 #include "HostServices.h"
+#include "ToRow.h"
 #include "app/Starters.h"
 #include "app/CostBridge.h"
 #include "engines/ColourParams.h"
@@ -195,7 +196,7 @@ struct Rig {
     void fx() { if (ui->mode() != Mode::Fx) key(Key::ModK); }
     void mix() { if (ui->mode() != Mode::Mixer) key(Key::Mixer); }
     // MEMORY on a row (it opens on the song in memory). okLoad, undoes: the press and, where it asks because work would go, its second
-    void memory(int slot = 0) { if (ui->mode() != Mode::ProjectM) key(Key::File); turn(4, slot - ui->slot()); }
+    void memory(int slot = 0) { if (ui->mode() != Mode::ProjectM) key(Key::File); toRow(*ui, slot); }
     void again(Key k, bool shift) { if (!ui->asking()) return; sv.now += 160; if (shift) shiftKey(k); else key(k); }
     void okLoad() { const int s = ui->slot(); memory(s); key(Key::Ok); again(Key::Ok, false); memory(s); }
     void undoes() { key(Key::SongK); again(Key::SongK, false); }
@@ -2529,7 +2530,7 @@ static void testProjectFile() {
     r.turn(0, 9); r.turn(1, 2); ok(r.pj->key == 9 && std::string(kScales[r.pj->scale].name) == "MINOR", "A minor");
     r.turn(0, -9); r.turn(1, -2);
     r.memory(); ok(r.ui->mode() == Mode::ProjectM && r.label(4) == "ROW", "MEMORY: ROW picks the row");
-    r.turn(4, 2); ok(r.ui->slot() == 2 && r.val(4) == "3 EMPTY", "B1 picks card slot 3: " + r.val(4));
+    toRow(*r.ui, 2); ok(r.ui->slot() == 2 && r.val(4) == "3 EMPTY", "+ and - pick card slot 3: " + r.val(4));
     r.key(Key::Ok); ok(has(r.toast(), "SLOT 3 IS EMPTY"), "loading an empty slot says so");
     r.shiftKey(Key::Ok); ok(!r.sv.card[2].empty() && has(r.toast(), "SAVED TO SLOT 3"), "SHIFT + OK saves the whole project to slot 3");
     ok(r.ui->loadedSlot() == 2 && r.val(4) == "3", "the slot is no longer empty");
@@ -5446,7 +5447,7 @@ static void testFactoryProjects() {
     r.pj->bpm = 140;
     r.saves(); ok(r.ui->slot() == 0 && has(r.toast(), "SAVED TO SLOT 1"), "a save on its row goes to the first empty slot: " + r.toast());
     { SlotInfo si; ok(r.sv.slotInfo(0, si) && std::string(si.name) == "PORCH LIGHT" && si.bpm == 140 && r.ui->loadedSlot() == 0, "a changed copy goes to a slot under its own name"); }
-    r.turn(4, kCardSlots - 1); ok(r.ui->slot() == kCardSlots - 1 && r.val(4) == "30 EMPTY", "thirty slots: " + r.val(4));
+    toRow(*r.ui, kCardSlots - 1); ok(r.ui->slot() == kCardSlots - 1 && r.val(4) == "30 EMPTY", "thirty slots: " + r.val(4));
     r.sv.slotReads = 0;
     r.saves(); ok(!r.sv.card[kCardSlots - 1].empty() && r.sv.slotReads <= 2, "a save reads its own slot again, not all thirty: " + std::to_string(r.sv.slotReads));
     r.sv.slotReads = 0;
@@ -5458,8 +5459,7 @@ static void testFactoryProjects() {
 // CLEAR on a PROJECT slot asks, and again deletes; one undo writes it back
 static void testDeleteSlot() {
     Rig r;
-    r.memory();
-    r.turn(4, 2);
+    r.memory(2);
     r.key(Key::Clear); ok(has(r.toast(), "SLOT 3 IS EMPTY") && r.ui->deleteAsked() == -1, "an empty slot has nothing to delete: " + r.toast());
     const int bpm = r.pj->bpm;
     r.saves();
@@ -8157,7 +8157,7 @@ static void testNameWaits() {
 static void testTapeCopy() {
     Rig r;
     const auto name = [&](int slot) { SlotInfo si; return r.sv.slotInfo(slot, si) ? std::string(si.name) : std::string(); };
-    const auto row = [&](int to) { r.turn(4, to - r.ui->slot()); };
+    const auto row = [&](int to) { toRow(*r.ui, to); };
     r.key(Key::File);
     row(kNewRow); r.key(Key::Ok);
     r.key(Key::File); row(0); r.shiftKey(Key::Ok);
@@ -8183,10 +8183,29 @@ static void testTapeCopy() {
     delete read;
 }
 
+// EXPORT is one click past the first empty slot after the last song (W74)
+static void testExportNear() {
+    Rig r;
+    r.key(Key::File); toRow(*r.ui, 0);
+    r.turn(4, 1); ok(r.ui->projSub() == 2, "no song on the card: ROW goes from the first slot to EXPORT, " + r.val(4));
+    r.turn(4, -1); ok(r.ui->slot() == 0, "and back: " + r.val(4));
+    for (int s : {0, 1, 4}) r.sv.saveSlot(s, *r.pj);
+    r.ui->refreshCard(); r.ui->tick();
+    r.turn(4, 2); ok(r.ui->slot() == 2 && r.val(4) == "3 EMPTY", "an empty slot among the songs is a stop: " + r.val(4));
+    r.turn(4, 3); ok(r.ui->slot() == 5 && r.val(4) == "6 EMPTY", "so is the first one after the last song: " + r.val(4));
+    r.turn(4, 1); ok(r.ui->projSub() == 2 && r.val(4) == "EXPORT", "the next click is EXPORT: " + r.val(4));
+    r.turn(4, 1); ok(r.ui->projSub() == 2, "the end");
+    r.turn(4, -1); ok(r.ui->slot() == 5, "back over the empty ones: " + r.val(4));
+    r.key(Key::Down); ok(r.ui->slot() == 6, "+ and - go through them: " + r.val(4));
+    r.turn(4, -1); ok(r.ui->slot() == 5, "and the knob goes back from there one by one: " + r.val(4));
+    r.sv.saveSlot(kCardSlots - 1, *r.pj); r.ui->refreshCard(); r.ui->tick();
+    r.turn(4, 1); ok(r.ui->slot() == 6, "with a song in the last slot no row is passed: " + r.val(4));
+}
+
 // A load tells of the song it leaves when no save holds what changed in it (a name alone is a change)
 static void testLeavesUnsaved() {
     Rig r;
-    const auto row = [&](int to) { r.key(Key::File); r.turn(4, to - r.ui->slot()); };
+    const auto row = [&](int to) { r.key(Key::File); toRow(*r.ui, to); };
     const auto second = [&] { r.sv.now += 2500; r.ui->tick(); return r.toast(); };
     row(kNewRow); r.key(Key::Ok); row(0); r.shiftKey(Key::Ok);
     r.key(Key::File); row(kNewRow + 4); r.key(Key::Ok);
@@ -8210,6 +8229,7 @@ int main() {
     testTapeCopy();
     testNameWaits();
     testLeavesUnsaved();
+    testExportNear();
     testGritTurnsOneWay();
     testCardHomes();
     testListenMarks();
