@@ -207,6 +207,7 @@
     X(BaseIsForKeyChord, "PITCH FREE: NO BASE")             \
     X(NothingOnKnob, "NOTHING ON THIS KNOB")                \
     X(NothingToTurn, "NOTHING TO TURN")                     \
+    X(NothingToPick, "NOTHING TO PICK HERE")                \
     X(NoSamplesOnCard, "NO SAMPLES ON CARD")                \
     X(NeedsArpMode, "NEEDS AN ARP MODE")                    \
     X(NeedsChord, "NEEDS A CHORD")                          \
@@ -239,6 +240,7 @@
     X(AgainReplaces, GLYPH_SHIFT " + " GLYPH_OK " AGAIN REPLACES @") \
     X(NoEmptySlot, "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE") \
     X(NothingToPlay, "NOTHING TO PLAY YET: TOP F HAS SONGS") \
+    X(NothingToSave, "NOTHING TO SAVE HERE: TOP F SAVES SONGS") \
     X(NoPatternCopied, "NO PATTERN COPIED: " GLYPH_SHIFT " + C COPIES IT") \
     X(NothingCopied, "NOTHING COPIED: C COPIES THE LANE") \
     X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING " CLEARS THEM") \

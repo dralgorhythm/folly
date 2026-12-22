@@ -19,6 +19,8 @@
 #include "app/ProjectFile.h"
 #include "board/Card.h"
 #include "board/CardSoak.h"
+#include "board/CrashGuard.h"
+#include "board/Session.h"
 #include "engines/ColourParams.h"
 #include "fatfs.h"
 #include "main.h"
@@ -1810,6 +1812,66 @@ static void testSealedHeap() {
     printf("  card: a session with a late card, a fault, saves, loads and an export takes no memory\n");
 }
 
+// A board session's log (PR 701: K7's card soak ended, the ordinary diagnostics rewrote NEMDIAG.TXT, and nine runs were gone). The real board/Session.cpp
+// plays K7's table, a restart after each run, with a diagnostics write in every run as a soak's end makes one.
+struct Restart {};
+extern "C" {
+RccStub gRcc;
+PwrStub gPwr;
+RtcStub gRtc;
+uint32_t SystemCoreClock = 520000000u;
+volatile uint32_t gPreemptBesideAudio = 0;
+void NVIC_SystemReset(void) { throw Restart{}; }
+}
+namespace board {
+uint32_t resetFlags() { return 0; }
+bool crashDrilling() { return false; }
+}
+static void putText(const char* path, const char* text) {
+    static FIL f;
+    UINT n;
+    CHECK(f_open(&f, path, FA_CREATE_ALWAYS | FA_WRITE) == FR_OK && f_write(&f, text, (UINT)strlen(text), &n) == FR_OK && f_close(&f) == FR_OK);
+}
+static std::string diagText() {
+    static char t[4096];
+    return board::card.readIfPresent("NEMDIAG.TXT", t, sizeof t) ? t : "(no file)";
+}
+static void testSessionLog() {
+    constexpr int kHung = 4;   // this run never finishes: the power goes, and the next start skips it
+    baseCard();
+    CHECK(boot());
+    putText("NEMRUN.TXT", "K7");
+    std::string want;
+    int index = 0, count = 0, starts = 0;
+    bool done = false;
+    while (starts < 20) {   // (more starts than runs: a session that never ends is a failure below)
+        CHECK(boot());
+        const board::SessionRun* run = board::sessionBegin(index, count, done);
+        ++starts;
+        if (index == kHung + 1) want += "\r\n=== K7 run 5/10 did not finish (hang or power cut): skipped\r\n";
+        CHECK(board::sessionActive());
+        const std::string mid = "status " + std::to_string(starts) + "\r\n", block = "block " + std::to_string(index) + "\r\n";
+        CHECK(board::writeDiag(mid.data(), mid.size()));
+        want += mid;
+        if (!run) break;
+        if (index == kHung) continue;
+        want += block;
+        bool restarted = false;
+        try { board::sessionFinish(index, block.data(), block.size()); } catch (const Restart&) { restarted = true; }
+        CHECK(restarted);
+    }
+    CHECK(done && count == 10 && starts == count + 1);   // the start after the last run too: it says K7 DONE, and keeps the log
+    CHECK(diagText() == want);
+    // without a session the ordinary diagnostics replace the file, and never make one
+    CHECK(f_unlink("NEMRUN.TXT") == FR_OK);
+    CHECK(boot());
+    CHECK(!board::sessionBegin(index, count, done) && !done && !board::sessionActive());
+    CHECK(board::writeDiag("now\r\n", 5) && diagText() == "now\r\n");
+    CHECK(f_unlink("NEMDIAG.TXT") == FR_OK);
+    CHECK(!board::writeDiag("now\r\n", 5) && diagText() == "(no file)");
+    printf("  session log: %d starts, every run's block kept\n", starts);
+}
+
 void testCard() {
     lib = new SampleLib;
     pj = new Project;
@@ -1817,6 +1879,7 @@ void testCard() {
     presetMem = new PresetInfo[kPresetCap];
     testBootWritesNothing();
     testSaves();
+    testSessionLog();
     testDamagedCard();
     testWriteErrors();
     testCardComesBack();
