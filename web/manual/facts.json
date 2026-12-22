@@ -172,7 +172,7 @@
   "METAL/SET": ["808", "COWBELL", "PLATE"],
   "METAL/WAVE": ["SQUARE", "TRIANGLE"],
   "FM/RATIO": ["0.5", "1", "1.41", "1.5", "2", "2.5", "3", "3.5", "4", "5", "6", "7", "8", "9", "11", "14"],
-  "FM/CHORD": ["OFF", "OCT", "FIFTH", "SUS4", "MAJOR", "MINOR", "MAJ7", "MIN7", "DOM7", "STACK", "DIM", "MIN7B5", "SUS2", "AUG"],
+  "FM/CHORD": ["OFF", "OCT", "FIFTH", "SUS4", "MAJOR", "MINOR", "MAJ7", "MIN7", "DOM7", "STACK"],
   "MODAL/MATERIAL": ["MEMBRANE", "TABLA", "BAR", "MARIMBA", "BELL"],
   "PRISM/MODEL": ["VA", "PWM", "SUPERSAW", "WAVETABLE", "FOLD", "CHIP", "ADDITIVE", "FORMANT", "PD"],
   "PRISM/FTYPE": ["LP", "BP", "HP", "LADDER", "ACID", "CLASSIC"],

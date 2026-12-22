@@ -62,7 +62,7 @@ engine.DRUM TUNE B.hi 2a599741f96e6c4a
 engine.DRUM TUNE B.lo a17a0a99f10bdb08
 engine.DRUM default 317d612a9bb97d26
 engine.FM ATTACK.hi da947256b9c80701
-engine.FM CHORD.hi 141acebf44b08502
+engine.FM CHORD.hi 236fc249f47a0f22
 engine.FM DECAY.hi bd5205f6f634dc4e
 engine.FM DECAY.lo e020ffdd362eaef9
 engine.FM FEEDBACK.hi e3694f7e3acbd43e

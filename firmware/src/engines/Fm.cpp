@@ -38,9 +38,9 @@ constexpr ChordDef kChordDefs[] = {
     {4, {0, 4, 7, 11}}, {4, {0, 3, 7, 10}}, {4, {0, 4, 7, 10}}, {4, {0, 7, 12, 19}},
     {3, {0, 3, 6}}, {4, {0, 3, 6, 10}}, {3, {0, 2, 7}}, {3, {0, 4, 8}},
 };
-constexpr const char* kChordNames[] = {"OFF", "OCT", "FIFTH", "SUS4", "MAJOR", "MINOR", "MAJ7", "MIN7", "DOM7", "STACK", "DIM", "MIN7B5", "SUS2", "AUG"};
+constexpr const char* kChordNames[] = {"OFF", "OCT", "FIFTH", "SUS4", "MAJOR", "MINOR", "MAJ7", "MIN7", "DOM7", "STACK"};
 constexpr int kChordCount = sizeof kChordDefs / sizeof kChordDefs[0];
-static_assert(kChordCount == fm::kChordTypes && sizeof kChordNames / sizeof kChordNames[0] == kChordCount, "a row and a name per Chord");
+static_assert(kChordCount == fm::kChordTypes && sizeof kChordNames / sizeof kChordNames[0] == kStack + 1, "a row per Chord, a name per one the knob has");
 
 enum Stage : uint8_t { kIdleStage, kAttack, kDecay, kRelease };   // 0: the all-zero voice is idle
 
@@ -327,7 +327,7 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"FEEDBACK", 0, 1000, 0, Display::Permille, kLv | kLowCoarse, nullptr},           {"VEL IDX", 0, 1000, 500, Display::Permille, 0, nullptr},
     {"TUNE", 0, 1350, 600, Display::Pitch, kLv, nullptr},                {"ATTACK", 0, 4000, 0, Display::Ms, 0, nullptr},
     {"DECAY", 5, 8000, 800, Display::Ms, kLv, nullptr},                  {"SUSTAIN", 0, 1000, 0, Display::Permille, kLowFine, nullptr},
-    {"RELEASE", 5, 8000, 300, Display::Ms, 0, nullptr},                  {"CHORD", 0, fm::kChordTypes - 1, kOff, Display::List, kLv, kChordNames},
+    {"RELEASE", 5, 8000, 300, Display::Ms, 0, nullptr},                  {"CHORD", 0, kStack, kOff, Display::List, kLv, kChordNames},
 };
 constexpr PageDef kPages[] = {
     {"EXCITE", Group::Excite, {RATIO, FINE, INDEX, IDX_DECAY, FEEDBACK, VEL_IDX, kNoParam, kNoParam}},
