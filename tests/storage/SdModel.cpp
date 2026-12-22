@@ -74,7 +74,8 @@ void landWrite() {
         if (faults.cutAfterSectors >= 0 && landed >= faults.cutAfterSectors) {
             if (faults.torn) {
                 uint8_t* to = toWrite(xfer.sector + i);
-                const size_t keep = (faults.seed * 2654435761u >> 16) % kSector & ~(size_t)3;   // from the seed alone: how many reads came before must not move the tear. Between words: a file-table entry half old, half new is no fault a card has
+                const size_t byte = (faults.seed * 2654435761u >> 16) % kSector;   // from the seed alone: how many reads came before must not move the tear
+                const size_t keep = faults.tornInWord ? byte : byte & ~(size_t)3;
                 for (uintptr_t l = base, o = 0; o < keep; ++l, ++o) to[o] = lineAt(l & ~(uintptr_t)(kLine - 1)).ram[l & (kLine - 1)];
             }
             cut();

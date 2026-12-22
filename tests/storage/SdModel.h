@@ -17,9 +17,10 @@ struct Faults {
     int evictPercent = 25;         // of the dirty lines, how many fall out of the cache during a transfer
     int programmingPolls = 3;      // status polls for which the card is still programming after a write
     bool directAll = false;        // every aligned buffer goes direct (the firmware decides by address; the host cannot)
-    // cut the power after this many sectors have landed (<0: never); the next sector lands torn at a random byte if `torn`
+    // cut the power after this many sectors have landed (<0: never); the next sector lands torn at a random word if `torn`, at a random byte with `tornInWord`
     long cutAfterSectors = -1;
     bool torn = false;
+    bool tornInWord = false;   // (half a file-table entry: no card is known to do it, and the card check then refuses writes)
     int lostOnCut = 0;             // sectors the card had acknowledged but not committed when the power went: they revert
     long transferFails = -1;       // the n-th transfer from now fails with a CRC error, once
     long transferHangs = -1;       // the n-th transfer from now never completes unless aborted; it lands late if it is not

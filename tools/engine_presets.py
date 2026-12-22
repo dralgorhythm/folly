@@ -246,17 +246,16 @@ def measure(items, ms, wav_dir=None):
     return res
 
 
-SONG_LEVELS = {}   # a sound's level in this run: the presets are asked for by E4, by the kits' lints and by the self-test, and measured once
+SONG_LEVELS = {}   # what song_levels has measured in this run: E4, the kits' lints and the self-test ask for the same presets
 
 
 def song_levels(recs):
     """{tag: LUFS} of records, each on its role's phrase through the whole instrument (tools/phrase_level.py): what E4, the kits' level and `trim` go by."""
     sounds = {t: dict(unit=r["engine"], role=r["role"], voices=r["voices"], values=r["v"], colour=r["colour"],
                       files=[(r["sample"], sample_path(r["sample"]))] if r["sample"] else []) for t, r in recs.items()}
-    keys = {t: json.dumps(s, sort_keys=True) for t, s in sounds.items()}
-    new = {k: dict(sounds[t], tag=k) for t, k in keys.items() if k not in SONG_LEVELS}
-    SONG_LEVELS.update(phrase_level.measure(list(new.values()), takes=5) if new else {})
-    return {t: SONG_LEVELS[k] for t, k in keys.items()}
+    new = {repr(s): dict(s, tag=repr(s)) for s in sounds.values() if repr(s) not in SONG_LEVELS}
+    SONG_LEVELS.update(phrase_level.level(list(new.values())) if new else {})
+    return {t: SONG_LEVELS[repr(s)] for t, s in sounds.items()}
 
 
 def sweep_colour(s, r, data, colour, loud):

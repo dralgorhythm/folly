@@ -78,7 +78,8 @@ int alive(const Case& c) {
     Rig r;
     r.engine(c.engine, c.key, 0);
     for (const auto& [i, v] : c.set) r.sound(3).params[i] = (int16_t)v;
-    auto moves = [&] { const auto was = scene(r); r.sv.now += kLater; return scene(r) != was; };
+    std::vector<uint16_t> was, now;
+    auto moves = [&] { scene(r, was); r.sv.now += kLater; scene(r, now); return now != was; };
     r.struckLane(3, 0);
     r.sv.active[3] = 1;
     const bool sounding = moves() && moves();
