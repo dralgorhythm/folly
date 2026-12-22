@@ -100,7 +100,7 @@ constexpr int kModelCount = 8;
 extern const char* const kPresetCats[];
 constexpr int kPresetCatCount = 12;   // ALL BASS LEAD PAD PLUCK STAB (the factory's) POLY KEYS FX SEQ TEXTURE BELL
 
-// The presets as one numbered list, for every engine (C06 #334): the library on the card (/CATHODE/PRESETS, app/PresetFile.h: ids 10..899 and from 1000, any engine), and the engines' own presets (built in, ids 900..999: Drum's KICK,
+// The presets as one numbered list, for every engine (C06 #334): the library on the card (/FOLLY/PRESETS, app/PresetFile.h: ids 10..899, and the player's in /CATHODE/PRESETS from 1000, any engine), and the engines' own presets (built in, ids 900..999: Drum's KICK,
 // Metal's CLOSED HAT ...). A preset's NUMBER is its id: a project stores it (Sound::preset), and a number never changes meaning. The numbers are
 // not contiguous, so walk the list with presetCount() / presetIdAt(k). The names, engines, roles, voices and banks cost nothing to ask for; a
 // card preset's sound is read from its file by presetLoad() (main loop; it may take a few milliseconds), after which applyPresetSound /
@@ -175,9 +175,9 @@ PresetOpen presetsOpen(PresetStorage& st);
 void presetsWriteIndex();                      // after a save or a keep, when the card may be written: the index a start could not write
 void presetsForget();                          // the library off the list (no card)
 
-// Saves a sound as a preset: `rec` is the sound (everything but the id). overwriteId < 0: a new preset, the next id from 1000; >= 10: the library
+// Saves a sound as a preset: `rec` is the sound (everything but the id). overwriteId < 0: a new preset, the next id from 1000; >= 1000: the player's
 // preset with that id is replaced (its file is rewritten under the same file name). The preset goes on the list at once and the index is
-// updated. Main loop only. The built-in presets (ids 0-2, 900-999) cannot be replaced.
+// updated. Main loop only. The library's (below 1000) cannot be replaced: Missing.
 struct PresetRecord;
 enum class PresetSave : uint8_t { Ok, NoCard, Full, BadPreset, Missing, Exists, WriteFailed };
 PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut);

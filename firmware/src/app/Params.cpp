@@ -553,7 +553,7 @@ PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut) {
     int id;
     char oldFile[kPresetFileMax + 1] = {0};
     if (overwriteId >= 0) {
-        const int k = overwriteId < kPresetIdMin ? -1 : listFind(overwriteId);
+        const int k = overwriteId < kPresetFirstUser ? -1 : listFind(overwriteId);   // (the library is the release's: an update replaces it)
         if (k < 0) return PresetSave::Missing;
         id = overwriteId;
         strcpy(oldFile, gList[k].file);

@@ -562,9 +562,11 @@ These work on every channel, with nothing to teach.
 
 The card must be FAT32. Folly writes in these places and nowhere else:
 
-- `CATHODE`: your songs, your sounds and the packs that came with Folly.
+- `CATHODE`: your songs, your sounds and your settings.
 - `Sample/REC`: your takes.
 - `Export`: what you export.
+
+Everything that came with Folly is in `FOLLY`, and an update replaces that folder. Keep nothing of your own in it.
 
 Your own samples go in folders inside `Sample`, and your own phrases, as short MIDI files, in `PHRASES`. Folly reads them when it starts and each time you load a song, in that song's key.
 

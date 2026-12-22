@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The factory engine presets as data (issue C08 #336; design 16.1, 16.8 E1 E4 E6, 16.11): content/engines/presets.json is the one home,
-content/engines/*.PRS what it bakes to (version 2 card files, app/PresetFile.h: they go to /CATHODE/PRESETS with the rest, no flash).
+content/engines/*.PRS what it bakes to (version 2 card files, app/PresetFile.h: they go to /FOLLY/PRESETS with the rest, no flash).
 
     tools/engine_presets.py check          exit 1 on a finding: the data, the baked files, and the lints below
     tools/engine_presets.py gen            rewrite content/engines/*.PRS from the data, and content/kits/ALTS.TXT from the kits' alternates
@@ -590,7 +590,7 @@ def cmd_gen():
 
 
 def alts_text():
-    """content/kits/ALTS.TXT, the card's /CATHODE/KITS/ALTS.TXT (app/HotSet.h KitAlts::parse): a line a kit and role, "<kit> <role> <ids>"."""
+    """content/kits/ALTS.TXT, the card's /FOLLY/KITS/ALTS.TXT (app/HotSet.h KitAlts::parse): a line a kit and role, "<kit> <role> <ids>"."""
     out = ["# Each factory kit's alternates per role (design 16.7a), for role scroll: kit id, role (app/Roles.h), preset ids.",
            "# Made by tools/engine_presets.py gen from content/kits/factory.json \"alts\"; never edited by hand."]
     for k in json.load(open(KITS))["kits"]:

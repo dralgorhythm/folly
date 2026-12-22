@@ -2,7 +2,7 @@
 """The factory phrases as data (issue F04 #310; design section 15 and the palette, 16.11): content/phrases/factory.json holds them, this
 tool checks them and bakes them. Flash is tight, so only the few marked `builtin` are compiled in (firmware/src/app/PhraseTable.inc, which
 app/FactoryPhrases.cpp unpacks at start-up: a card-less instrument still scrolls one of each KIND); the rest ship on the card as project
-files of phrases, content/phrases/card/FACTORYn.PHR, which make_sd_content.py puts in /PHRASES/FACTORY and board::Card::loadPhrases reads
+files of phrases, content/phrases/card/FACTORYn.PHR, which make_sd_content.py puts in /FOLLY/PHRASES and board::Card::loadPhrases reads
 (their ids kept). PhraseTableAll.inc holds every phrase for the host: tests/app/phrase_card.cpp writes the .PHR files from it.
 
     tools/phrases.py check        exit 1 on a finding (and when PhraseTable*.inc or the .PHR files are stale; needs tests/build/phrase_card)

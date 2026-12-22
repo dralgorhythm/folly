@@ -41,7 +41,7 @@ frame that changes while it is read is torn, and it does not show the panel's ow
    TIM7 samples both lines of every encoder (`board/Knob.h`). A knob that misbehaves: turn it ten times one way, STOP, and read its `knob_` line in
    `NEMDIAG.TXT`. `raw_a` far from `raw_b`: one line does not switch. `right` near `left`: the lines overlap or chatter.
 5. **Start-up picture.** `splashStep` (`main.cpp`) lights a stone of the arch for each step of the start-up (`gfx/Splash.cpp`), so the last lit stone
-   names the step that hung. The scenery comes from the card (`CATHODE/BD/SPLASH.NBD`); without a card there is only the mark.
+   names the step that hung. The scenery comes from the card (`FOLLY/BD/SPLASH.NBD`); without a card there is only the mark.
 6. **SD card.** `Card::mount` (detect pin PC13 low = card in). The driver copy (`platform/FatFs/Target/sd_diskio.c`) differs from stock: unaligned
    buffers go through its aligned scratch block (the DMA ignores address bits 1:0), the timeout is 1 s, and each transfer cleans or invalidates the D-cache.
    Without that every directory and table write loses its data. Why: `docs/STORAGE.md`.
