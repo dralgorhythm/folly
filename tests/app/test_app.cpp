@@ -477,12 +477,13 @@ static void testRowFace() {
         LaneHead& h = r.pj->grounds[9].lanes[2];
         const LaneHead was = h;
         h.source = SRC_WORLD; h.world = 0; r.pj->grounds[9].worlds[0].type = core::unit::Fireflies;
-        r.sv.ring = &r.ring;
-        r.ring.restart();
-        r.ring.mark(8, 8);
+        HitRing ring;
+        r.sv.ring = &ring;
+        ring.restart();
+        ring.mark(8, 8);
         r.ui->tick();
         const std::vector<uint16_t> thread = frameOf(r);
-        r.ring.keep(2, 4 * cap::kTicksPerStep, 9, 0, 100, 16, kNoStep);
+        ring.keep(2, 4 * cap::kTicksPerStep, 9, 0, 100, 16, kNoStep);
         r.ui->tick();
         const std::vector<uint16_t> hole = frameOf(r);
         int px = 0;
