@@ -880,7 +880,7 @@ void Instrument::driftHit(int part, SampleHit& h, core::Tick t) {
     h.peak = h.peak * tone > 18000.0f ? 18000.0f : h.peak * tone;
     if (h.peak < h.cutoff) h.peak = h.cutoff;
     // the start: later only, by a share of the region at most, and never on a loop (its points were fitted) or a hit that plays backwards
-    if (h.mode == 2 || h.reverse) return;
+    if (h.mode == 2 || h.reverse || h.cutLane) return;   // a slice meets the one before it: its start stays
     const double room = (h.end - h.start) * 0.125;
     double by = (double)(amount * kDriftStartSecs * ((float)(rStart >> 8) * (1.0f / 16777216.0f))) * sr_ * h.step;
     if (by > room) by = room;
