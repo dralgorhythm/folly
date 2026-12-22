@@ -3,7 +3,6 @@
 
 #include <string.h>
 
-#include "app/FxParams.h"
 #include "app/Kit.h"
 #include "engines/ColourParams.h"
 
@@ -62,7 +61,7 @@ bool dealStarter(Project& pj, uint16_t card, int ground, bool kit) {
             if (l < s->nLanes) pj.sounds[l].colour[engines::colour::LEVEL] = s->level;   // (the lane's mix, so another sound on it keeps the balance)
             pj.sounds[l].mute = l < s->nLanes ? kStarterLanes[s->lane0 + l].mute : 0;
         }
-        defaultFx(pj.fx);
+        factoryKitFx(*k, pj.fx);
         pj.kit = k->id;
         pj.key = s->key;
         pj.scale = s->scale;

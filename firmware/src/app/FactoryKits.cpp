@@ -3,7 +3,6 @@
 
 #include <string.h>
 
-#include "app/FxParams.h"
 #include "app/Params.h"
 #include "app/PresetFile.h"
 #include "engines/Drum.h"
@@ -76,13 +75,21 @@ bool factoryKitSound(const FactoryKitDef& k, int lane, Sound& s) {
     return found;
 }
 
+void factoryKitFx(const FactoryKitDef& k, FxSettings& out) {
+    defaultFx(out);
+    for (int i = 0; i < k.nFx; ++i) {
+        const KitFx& f = kKitFx[k.fx0 + i];
+        fxValues(out, f.view, 0)[f.index] = f.value;
+    }
+}
+
 bool factoryKitInto(int id, Kit& out) {
     const FactoryKitDef* k = factoryKit(id);
     if (!k) return false;
     memset(&out, 0, sizeof out);
     strncpy(out.name, k->name, sizeof(out.name) - 1);
     for (int l = 0; l < cap::kLanes; ++l) factoryKitSound(*k, l, out.sounds[l]);
-    defaultFx(out.fx);
+    factoryKitFx(*k, out.fx);
     out.kit = k->id;
     return true;
 }
