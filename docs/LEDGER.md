@@ -58,30 +58,30 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | PLAY worlds | 42 | swatches and embers as PLAY playhead, mean 12; the demo with every lane on: a mark a hit on the lanes the worlds play (B7) |
 | STEP playhead | 24 | the BAR capsule's beat (U05) |
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
-| FILTER turn | 100 | PRISM's FILTER page while CUTOFF turns and the lane plays: the curve and its colour move (until 2026-12-22 this row measured HOME: the page it opened is gone) |
+| FILTER turn | 66 | PRISM's FILTER page while CUTOFF turns and the lane plays: the curve and its colour move (until 2026-12-22 this row measured HOME: the page it opened is gone) |
 | MIX pump | 60 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
-| COLOUR hits | 28 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
+| COLOUR hits | 27 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
 | FX echoes | 25 | an echo lights as it sounds, and the lighthouse on the hit (gfx/pages/FxScene) |
 | FX tail | 34 | the lit part of the reverb's tail moves away from the hit |
 | PRISM osc | 9 | the northern lights (gfx/PrismFace): the wave stays, a light runs along its hem as loud as the note |
-| PRISM osc 2 | 82 | the wave swells with each note in four steps: a redraw is its trace, about 80 (L19 aim ~60: over); still between steps |
+| PRISM osc 2 | 66 | the wave swells with each note in four steps: a redraw is its trace, about 65; still between steps |
 | PRISM voice | 1 | the strings on the keyboard ring while the note is loud |
-| PRISM filter | 80 | the curve and the harmonics under it move while the envelope falls (L19 aim ~60: over) |
-| PRISM amp | 9 | a bead on the envelope |
-| PRISM filter 2 | 127 | two curves move while the envelope falls (L19 aim ~60: over) |
+| PRISM filter | 50 | the curve and the harmonics under it move while the envelope falls |
+| PRISM amp | 8 | a bead on the envelope |
+| PRISM filter 2 | 72 | two curves move while the envelope falls (L19 aim ~60: over) |
 | PRISM mod | 7 | a bead on the LFO's wave |
-| PRISM grit | 85 | as PRISM osc 2 |
-| DRUM excite | 43 | the rain garden (gfx/scenes): a drop lands in each basin and its ring runs out, lighting the rings it passes; the garden is a backdrop (0 tiles) |
-| DRUM body | 43 | as DRUM excite |
-| MODAL body | 23 | the autumn pond (gfx/scenes): the mallet springs back, the leaves fly, six reeds dim each over its own decay |
-| FM excite | 21 | the observatory (gfx/scenes): the moon and its tail go round, the planets and the candle dim; the path stays |
-| METAL body | 50 | the porch in the snow (gfx/scenes): six weights swing for half a second, two lanterns dim over their DECAY, the snow is blown about |
+| PRISM grit | 67 | as PRISM osc 2 |
+| DRUM excite | 40 | the rain garden (gfx/scenes): a drop lands in each basin and its ring runs out, lighting the rings it passes; the garden is a backdrop (0 tiles) |
+| DRUM body | 40 | as DRUM excite |
+| MODAL body | 22 | the autumn pond (gfx/scenes): the mallet springs back, the leaves fly, six reeds dim each over its own decay |
+| FM excite | 20 | the observatory (gfx/scenes): the moon and its tail go round, the planets and the candle dim; the path stays |
+| METAL body | 48 | the porch in the snow (gfx/scenes): six weights swing for half a second, two lanterns dim over their DECAY, the snow is blown about |
 | GRAIN cloud | 15 | the field (gfx/scenes): the drops fall while a note sounds, a light runs along the hills; with SCAN up the cloud drifts too (81 at full SPRAY and SCAN) |
-| STRING body | 43 | the washing line (gfx/scenes) swings while DECAY rings, with what hangs and sits on it, and the bird flies |
+| STRING body | 34 | the washing line (gfx/scenes) swings while DECAY rings, with what hangs and sits on it, and the bird flies |
 | WORLD fireflies | 33 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (8 sizes) and a flash dies down in 4 steps in its lane's colour; the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
-| WORLD sandpile | 39 | the hopper slides to the marked heap and its grain falls; a wave throws a grain to each neighbour and lights the ground it crossed |
-| SAMPLER sample | 26 | a train crosses in front of the sample's rocks, its smoke behind it (gfx/scenes/SaltFlat) |
-| SAMPLER filter | 6 | the lamp is thrown to the kite and falls back; the curve stays |
+| WORLD sandpile | 38 | the hopper slides to the marked heap and its grain falls; a wave throws a grain to each neighbour and lights the ground it crossed |
+| SAMPLER sample | 24 | a train crosses in front of the sample's rocks, its smoke behind it (gfx/scenes/SaltFlat) |
+| SAMPLER filter | 5 | the lamp is thrown to the kite and falls back; the curve stays |
 | SOURCE world | 33 | the world's small face on the lane that plays it, and the lane's last pass |
 | SONG roll | 44 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | LISTEN meters | 29 | four needles swinging the whole of their reach, and what each listens to moving under it |
@@ -90,7 +90,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | WORLD loom | 151 | S05 Warp and Weft: the shuttle flies across in half a step laying the weft, over a warp that never changes (mean 25); the worst is the bar's wind-on, which rolls the cloth down over one step (L19 aim ~60: over) |
 | WORLD aftershock | 55 | S02 Echo Hall: the corridor fills the page; walls, rules and the listener are static, four ripples move every frame (mean 25), the listener and the wall light as a roll lands and turns |
 | WORLD constellation | 21 | S06 Night Map: the line glides across a fixed sky and lights the stars it crosses, a thread from it to each |
-| WORLD tombola | 44 | S07 Raffle: the beads (MISCHIEF 40: the crane knocks one sideways), the gravity arrow (a click at a time), the struck wall's sparks (#590); the hexagon is fixed |
+| WORLD tombola | 41 | S07 Raffle: the beads (MISCHIEF 40: the crane knocks one sideways), the gravity arrow (a click at a time), the struck wall's sparks (#590); the hexagon is fixed |
 | WORLD traffic | 77 | S08 Rush Hour: fourteen cars glide, so every frame redraws each where it was and is (mean 41); a car, its line and its flag light as it sounds (L19 aim ~60: over; was 102 with cars that hopped a step at a time) |
 
 ## Kernels
