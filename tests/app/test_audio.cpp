@@ -3062,6 +3062,23 @@ static void testLiveControls(SampleLib* lib) {
     }
     changes("MOD ENV AMT+", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_MOD, 5) = 127; }, dry, drum, 7);
     changes("sampler GRIT DRIFT", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_GRIT, 3) = 127; }, dry, drum, 7);
+    {   // DRIFT on a sampler lane is each hit's own (W18): at 0 two hits of one step are the same sound, turned up they are not, and a run replays
+        const auto window = [](const std::vector<float>& a, size_t from) { return std::vector<float>(a.begin() + (long)from, a.begin() + (long)from + 6000); };
+        const auto loudest = [](const std::vector<float>& a) { size_t at = 0; for (size_t i = 0; i < a.size(); ++i) if (fabsf(a[i]) > fabsf(a[at])) at = i; return at; };
+        const size_t second = 44100;   // step 8 at 120 bpm
+        const std::vector<float> still = oneNote(drum, lib, 7, 2);
+        const double same = difference(window(still, 0), window(still, second));   // (not 0: the first hit's tail and the sends are still under the second)
+        printf("  sampler DRIFT: two hits differ by %.6f at 0\n", same);
+        const auto drifting = [&](Project& p) { drum(p); laneEd(p, 0, 7).smpParam(PG_GRIT, 3) = 127; };
+        const std::vector<float> moved = oneNote(drifting, lib, 7, 2), again = oneNote(drifting, lib, 7, 2);
+        const std::vector<float> a = window(moved, 0), b = window(moved, second);
+        printf("  sampler DRIFT: and by %.6f at full\n", difference(a, b));
+        ok(difference(a, b) > 0.001 && difference(a, b) > 8 * same, "at DRIFT 0 two hits of a step are one sound; with DRIFT up each is its own");
+        ok(difference(moved, again) == 0.0, "and the same run plays the same hits again");
+        const double ra = rmsOf(a), rb = rmsOf(b), was = rmsOf(window(still, 0));
+        ok(ra > was * 0.7 && ra < was * 1.4 && rb > was * 0.7 && rb < was * 1.4, "a drifted hit stays within 3 dB of the plain one");
+        ok(loudest(a) < 200 || loudest(a) + 80 > loudest(window(still, 0)), "its start moves by 1.5 ms at most: the attack is still there");
+    }
     changes("sampler GRIT WOW", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_GRIT, 5) = 127; }, dry, drum, 7);
     changes("sampler GRIT CLIP", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_GRIT, 6) = 127; }, dry, drum, 7);
     changes("sampler GRIT COMPAND", [](Project& p) { auto l = laneEd(p, 0, 7); l.smpParam(PG_GRIT, 0) = 6; l.smpParam(PG_GRIT, 1) = 127; }, oneNote([&](Project& p) { drum(p); laneEd(p, 0, 7).smpParam(PG_GRIT, 0) = 6; }, lib, 7), drum, 7);
