@@ -20,6 +20,7 @@
 #include "app/Temp.h"
 #include "core/Capacity.h"
 #include "core/Cold.h"
+#include "worlds/Registry.h"
 #include "engines/Registry.h"
 
 namespace app {
@@ -37,26 +38,15 @@ namespace learned {
 
 // A sample, a wave: a choice from a list on the card, not a knob to sweep
 inline bool picks(const core::ParamDef& d) { return d.show == core::Display::Sample || d.show == core::Display::Bank; }
-// A sampler's values are its pages' (app/Params.h), not a table of the engine registry. False: no knob, or the sample itself.
-inline bool samplerRange(int index, KnobRange& r, bool& down) {
-    if (index >= kLanePages * kParamsPerPage) return false;
-    const int page = kLanePageIds[index / kParamsPerPage], i = index % kParamsPerPage;
-    if (pageDef(page).p[i].unit == Unit::Sample) return false;
-    r.lo = (int16_t)pageDef(page).p[i].min;
-    r.hi = (int16_t)samplerMax(page, i);
-    r.known = r.lo < r.hi;
-    down = countsDown(pageDef(page).p[i]);
-    return r.known;
-}
 
 }  // namespace learned
 
 // The value `r` names in `pj`, Ground `g` playing. False: there is no such value now. Where a knob sits and what it runs over is what a song's knob
 // moves use (app/SongMoves.h); a controller has the master level as well, and any world in its slot.
-DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, KnobSpot& s) {
+struct LearnedSpot : KnobSpot { const worlds::WorldDesc* world = nullptr; int knob = 0; bool down = false; };   // and the World it is a knob of, if one; `down`: a right turn takes it down (countsDown)
+DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, LearnedSpot& s) {
     SongKnob k{r.unit, MoveKind::Sound, r.index, r.at};
     KnobRange range;
-    bool down = false;
     const core::ParamDef* d = nullptr;
     switch (r.kind) {
         case KnobRef::Master: s = {&pj.master, 1, lim::kLevel.lo, lim::kLevel.hi}; return true;
@@ -68,7 +58,7 @@ DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, KnobSpot& s
         case KnobRef::Listen: k.kind = MoveKind::Listen; break;
         case KnobRef::Value:
             if (unitIsFx(r.unit)) { k.kind = MoveKind::Fx; break; }   // (what a step can lock is what a controller can have)
-            if (r.unit == core::unit::Sampler) { if (!learned::samplerRange(r.index, range, down)) return false; break; }
+            if (r.unit == core::unit::Sampler) { if (!r.index) return false; range = samplerRange(r.index); break; }   // (0: the sample)
             if (r.unit == core::unit::Colour) k.kind = MoveKind::Colour;
             {
                 int n = 0;
@@ -79,9 +69,11 @@ DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, KnobSpot& s
             break;
         default: return false;
     }
-    s = knobSpot(pj, k, g);
+    s = LearnedSpot{knobSpot(pj, k, g)};
     if (!range.known) range = knobRange(k, engines::paramsOf);
-    s.lo = range.lo, s.hi = range.hi, s.def = d, s.down = down;
+    s.lo = range.lo, s.hi = range.hi, s.def = d;
+    s.down = r.kind == KnobRef::Value && r.unit == core::unit::Sampler && countsDown(pageDef(kLanePageIds[r.index / kParamsPerPage]).p[r.index % kParamsPerPage]);
+    if (r.kind == KnobRef::World && r.index < cap::kWorldKnobs) s.world = worlds::find(k.unit), s.knob = r.index;
     return s.at && range.known;
 }
 
@@ -96,15 +88,19 @@ DBOY_COLD inline KnobRef knobAt(Project& pj, int g, uint32_t off) {
         case MoveKind::World: r = {KnobRef::World, k.at, k.index, 0}; break;
         default: break;
     }
-    KnobSpot s;
+    LearnedSpot s;
     return knobSpot(pj, g, r, s) ? r : KnobRef{};
 }
 
 // A controller's 0..127 as the knob's value: end to end as the hand turns it (app/KnobTravel.h), and a knob with its rest in the middle rests at 64, the notch of a centred controller.
 constexpr int kCcTop = 127, kCcMid = 64;   // count-ok: MIDI's
-inline int ccValue(const KnobSpot& s, int cc) {
+inline int ccValue(const LearnedSpot& s, int cc) {
     if (s.lo == -s.hi) return cc <= kCcMid ? s.lo * (kCcMid - cc) / kCcMid : s.hi * (cc - kCcMid) / (kCcTop - kCcMid);
     if (s.down) cc = kCcTop - cc;
+    if (s.world) {   // from setting to setting, as the hand (World.h KnobStop)
+        const uint8_t* knobs = (const uint8_t*)s.at - s.knob;
+        return worlds::valueAtStop(*s.world, knobs, s.knob, (worlds::lastStop(*s.world, knobs, s.knob) * cc + kCcTop / 2) / kCcTop);
+    }
     if (s.def && !travelsEvenly(*s.def)) return travelAt(*s.def, s.hi, (float)cc / (float)kCcTop);
     return s.lo + ((s.hi - s.lo) * cc + kCcTop / 2) / kCcTop;
 }
@@ -143,7 +139,7 @@ class MorphHold {
     // Every knob `cc` of the way from home, home being TEMP's log's for a value it holds already.
     DBOY_COLD void sweep(Project& pj, int g, TempLog& log, EngineControl& engine, int cc) const {
         for (int i = 0; i < n_; ++i) {
-            KnobSpot s;
+            LearnedSpot s;
             if (dropped_ >> i & 1 || !knobSpot(pj, g, e_[i].knob, s)) continue;
             TempEdit t{(uint32_t)((uint8_t*)s.at - (uint8_t*)&pj), 0, (uint8_t)s.wide, 0};
             const AudioHold hold(engine);   // (a card may move home, and its value with it)

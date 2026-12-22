@@ -410,19 +410,6 @@ constexpr PageDef kPages[] = {
 
 }  // namespace
 
-const EngineDesc kDesc = {
-    core::unit::Modal, "MODAL",
-    kParamDefs, kParams,
-    kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
-    sizeof(Patch), sizeof(Voice), 0,
-    kOneObject | kMono | kDecaysHeld | kDearCompile,
-    {{"DECAY", kPerHit | kPerBar, {DECAY, kNoParam}, ListenLaw::Octaves, 2},
-     {"POSITION", kPerHit | kPerBar, {POSITION, kNoParam}, ListenLaw::Add, 1000},
-     {"HARDNESS", kPerHit | kPerBar, {HARDNESS, kNoParam}, ListenLaw::Add, 1000},
-     {"TUNE", kPerHit | kPerBar, {TUNE, kNoParam}, ListenLaw::Add, 120}},
-    init, compile, start, release, render, cost, shed, tail, level,
-};
-
 // The presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "Modal engine (N04)"). TOM is the demo's lane 6.
 //               HARD NOISE BURST VELH | MATERIAL  TUNE STRETCH DECAY DAMP  POS  BEND  TIME
 const Preset kPresets[] = {
@@ -433,6 +420,19 @@ const Preset kPresets[] = {
     {"BELL",    {  800,   60,    8,  200,  kBell,      560,  500,  1800, 250,  400,    0,   60}},
 };
 const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
+
+const EngineDesc kDesc = {
+    core::unit::Modal, "MODAL",
+    kParamDefs, kParams,
+    kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
+    sizeof(Patch), sizeof(Voice), 0,
+    kOneObject | kMono | kDecaysHeld | kDearCompile,
+    {{"DECAY", kPerHit | kPerBar, {DECAY, kNoParam}, ListenLaw::Octaves, 2},
+     {"POSITION", kPerHit | kPerBar, {POSITION, kNoParam}, ListenLaw::Add, 1000},
+     {"HARDNESS", kPerHit | kPerBar, {HARDNESS, kNoParam}, ListenLaw::Add, 1000},
+     {"TUNE", kPerHit | kPerBar, {TUNE, kNoParam}, ListenLaw::Add, 120}},
+    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets),
+};
 
 const Preset* findPreset(const char* name) {
     for (int i = 0; i < kPresetCount; ++i)

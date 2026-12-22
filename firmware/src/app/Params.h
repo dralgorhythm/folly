@@ -76,7 +76,6 @@ struct PageDef {
 };
 
 const PageDef& pageDef(int page);
-inline int samplerMax(int page, int param) { return page == PG_MOD && param == 2 ? 2 : pageDef(page).p[param].max; }   // a sampler's (LFO DEST: a sample has no phase distortion to move)
 const char* pageKey(int page);     // "OSC1", "SMP", ... (the mockup's page names, used in toasts and the lock badge)
 
 // The parameter-id registry and the lock keys (lockKey, fxLockKey ...): app/ParamIds.h, which needs the page enums and ParamDef above.

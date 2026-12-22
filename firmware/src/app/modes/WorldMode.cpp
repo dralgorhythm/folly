@@ -11,6 +11,7 @@ namespace app {
 namespace {
 // GRID's stops, coarse to fine (QGrid's own order is the file's)
 constexpr uint8_t kGridStops[] = {QG_4, QG_8, QG_8T, QG_16, QG_16T, QG_32};
+constexpr int kFewStops = 16;   // a World knob with fewer settings than this goes one a detent, however fast the turn
 constexpr const char* kGridNames[] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
 constexpr int kGridCount = (int)(sizeof(kGridStops) / sizeof(kGridStops[0]));
 static_assert(kGridCount == kQGrids && sizeof(kGridNames) / sizeof(kGridNames[0]) == kQGrids, "a stop and a name per grid");
@@ -124,8 +125,12 @@ bool WorldMode::describe(const Bind& bd, int, Cell& c) const {
             const char* name = d && bd.arg < worlds::kKnobs ? d->knob[bd.arg].name : nullptr;
             c.label.add(name ? name : "-");
             if (!name) { c.dis = true; c.why = Toast::NoWorldInSlot; return true; }
-            c.value.num(w.knobs[bd.arg]);
-            c.bar = w.knobs[bd.arg] / 127.0f;
+            const worlds::KnobStop at = worlds::stopOf(*d, w.knobs, bd.arg);
+            const int last = worlds::lastStop(*d, w.knobs, bd.arg);
+            if (at.word) c.value.add(at.word);
+            else c.value.num(at.shows);
+            c.bar = last ? at.at / (float)last : 0.0f;
+            if (!last) { c.dis = true; c.why = Toast::OnlyOneSetting; }
             return true;
         }
         case Cycle:
@@ -183,7 +188,13 @@ bool WorldMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     const WorldSetup& w = p_.pattern().worlds[slot()];
     lo = 0;
     switch (bd.id) {
-        case WorldKnob: value = bd.arg < cap::kWorldKnobs ? w.knobs[bd.arg] : 0; hi = lim::kWorldKnob.hi; return true;
+        case WorldKnob: {
+            const worlds::WorldDesc* d = worlds::find(w.type);
+            const bool is = d && bd.arg < cap::kWorldKnobs;
+            value = is ? worlds::stopOf(*d, w.knobs, bd.arg).at : 0;
+            hi = is ? worlds::lastStop(*d, w.knobs, bd.arg) : 0;
+            return true;
+        }
         case Cycle: value = w.cycle; hi = cap::kGroundBars; return true;
         case Mischief: value = w.mischief; hi = lim::kWorldKnob.hi; return true;
         case Quantize: value = w.quantize; hi = lim::kQuantize.hi; return true;
@@ -209,10 +220,14 @@ bool WorldMode::apply(const Bind& bd, int d) {
     WorldSetup& w = p_.pattern().worlds[slot()];
     const auto turn = [d](uint8_t& v, int lo, int hi) { v = (uint8_t)clampi(v + d, lo, hi); };
     switch (bd.id) {
-        case WorldKnob:
-            if (!worlds::find(w.type) || bd.arg >= cap::kWorldKnobs) return true;
-            turn(w.knobs[bd.arg], lim::kWorldKnob.lo, lim::kWorldKnob.hi);
+        case WorldKnob: {   // from one setting to the next (World.h KnobStop): one a detent where they are few
+            const worlds::WorldDesc* desc = worlds::find(w.type);
+            if (!desc || bd.arg >= cap::kWorldKnobs) return true;
+            const int at = worlds::stopOf(*desc, w.knobs, bd.arg).at, last = worlds::lastStop(*desc, w.knobs, bd.arg);
+            const int to = clampi(at + (last < kFewStops ? (d > 0 ? 1 : -1) : d), 0, last);
+            if (to != at) w.knobs[bd.arg] = worlds::valueAtStop(*desc, w.knobs, bd.arg, to);
             return true;
+        }
         case Cycle: turn(w.cycle, 0, cap::kGroundBars); return true;   // (the sequencer takes a new loop on the next bar line)
         case Mischief: turn(w.mischief, lim::kWorldKnob.lo, lim::kWorldKnob.hi); return true;
         case Quantize: turn(w.quantize, lim::kQuantize.lo, lim::kQuantize.hi); return true;

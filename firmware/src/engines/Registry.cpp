@@ -1,5 +1,7 @@
 #include "engines/Registry.h"
 
+#include <string.h>
+
 #include "core/Registry.h"
 #include "engines/Colour.h"
 #include "engines/Drum.h"
@@ -23,6 +25,12 @@ const EngineDesc* find(UnitId id) {
 }
 int count() { return kRowCount; }
 const EngineDesc* at(int i) { return i >= 0 && i < kRowCount ? kRows[i] : nullptr; }
+
+const int16_t* presetValues(const EngineDesc& d, const char* name) {
+    for (int i = 0; i < d.presets.count; ++i)
+        if (strcmp(d.presets.name(i), name) == 0) return d.presets.values(i);
+    return nullptr;
+}
 
 const ParamDef* paramsOf(UnitId id, int* count) {
     if (id == core::unit::Colour) { *count = colour::kParams; return colour::kParamDefs; }

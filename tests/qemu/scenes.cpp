@@ -67,17 +67,12 @@ template <int N> void factory() { app::makeFactoryProject(N, pj); }
 void exact() { app::makeExactScene(pj); }
 
 // ---- engines: every preset, then random sounds, six at a time, new ones every step
-struct Presets { const engines::EngineDesc* engine; const char* first; size_t stride; int n; };
-#define PRESETS(ns) {&engines::ns::kDesc, (const char*)engines::ns::kPresets[0].v, sizeof engines::ns::kPresets[0], engines::ns::kPresetCount}
-const Presets kPresets[] = {PRESETS(drum), PRESETS(metal), PRESETS(fm), PRESETS(modal), PRESETS(string), PRESETS(prism), PRESETS(grain)};
-constexpr int kPresetRows = sizeof kPresets / sizeof kPresets[0];
-
-void playPresets(int row, int block) {
-    if (block % kStep) return;
-    const Presets& p = kPresets[row];
+void playPresets(int engine, int block) {
+    const engines::EngineDesc& d = *engines::at(engine);
+    if (block % kStep || !d.presets.count) return;
     for (int i = 0; i < kSynths; ++i) {
-        pj.sounds[i].engine = p.engine->id;
-        memcpy(pj.sounds[i].params, p.first + (size_t)((block / kStep * kSynths + i) % p.n) * p.stride, p.engine->nParams * sizeof(int16_t));
+        pj.sounds[i].engine = d.id;
+        memcpy(pj.sounds[i].params, d.presets.values((block / kStep * kSynths + i) % d.presets.count), d.nParams * sizeof(int16_t));
     }
 }
 void defaultSounds(int engine) {
@@ -397,7 +392,7 @@ const Scene kScenes[] = {
     {"factory 1", factory<1>, nullptr, nullptr, kLong},
     {"factory 2", factory<2>, nullptr, nullptr, kLong},
     {"exact", exact, nullptr, nullptr, kLong},
-    {"engine presets", stress, nullptr, playPresets, kShort, kPresetRows},
+    {"engine presets", stress, nullptr, playPresets, kShort, engines::count()},
     {"engine at random", stress, defaultSounds, randomSounds, kShort, engines::count()},
     {"samplers at random", stress, nullptr, randomSamplers, kShort},
     {"COLOUR at random", stress, nullptr, randomColour, kShort},
