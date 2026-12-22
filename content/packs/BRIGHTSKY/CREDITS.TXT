@@ -1,4 +1,4 @@
-BRIGHT SKY - a Nemesis data pack for the Constellation world
+BRIGHT SKY - a Folly data pack for the Constellation world
 ===========================================================
 
 PACK.NPK holds 1,694 stars (every star to magnitude 5.0, plus the fainter
@@ -10,7 +10,7 @@ Licence: this pack is shared under Creative Commons Attribution-ShareAlike
 4.0 International (CC BY-SA 4.0), https://creativecommons.org/licenses/by-sa/4.0/
 It is a separate file read by the firmware, not part of the firmware.
 
-Changes: converted to the Nemesis binary pack format (tools/bake_pack.py).
+Changes: converted to the Folly binary pack format (tools/bake_pack.py).
 Stars were cut to magnitude 5.0 plus figure stars; positions rounded to about
 20 arcseconds, magnitudes to 0.05, colour index to 0.02. Of Stellarium's 318
 Chinese asterisms only the 28 mansions are kept; of its 28 Indian figures the
