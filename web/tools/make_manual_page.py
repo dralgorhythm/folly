@@ -424,9 +424,7 @@ class Manual:
 {css}</head>
 <body class="site">
 <a class="skip" href="#{skip}">Skip to the text</a>
-<canvas id="sky" aria-hidden="true"></canvas>
 <header id="bar" class="menubar"></header>
-<div class="copper"></div>
 {body}
 <script src="site.js"></script>
 </body>
@@ -452,35 +450,33 @@ class Manual:
         no, toc, body = 0, [], []
         for p, (part, chapters) in enumerate(parts):
             toc.append(f"<h4>{esc(part)}</h4><ol class=\"toc\">")
-            body.append(f'<section class="part" style="page:p{p}"><div class="bars"></div><h2 class="chrome">{esc(part)}</h2></section>')
+            body.append(f'<section class="part" style="page:p{p}"><h2>{esc(part)}</h2></section>')
             for ident, title, text in chapters:
                 no += 1
                 self.file = "web/manual/manual.md"
                 toc.append(f'<li><a href="#{ident}"><span class="n">{no}</span><b>{esc(title)}</b><i></i><span class="pn" data-page-of="{ident}"></span></a></li>')
-                body.append(f'<section class="ch" id="{ident}" style="page:p{p}"><div class="ch-head"><span class="ch-no">{no}</span><h2{" class=long" if len(title) > 24 else ""}>{esc(title)}</h2></div>'
-                            f'<div class="bars"></div>\n{self.blocks(text)}\n</section>')
+                body.append(f'<section class="ch" id="{ident}" style="page:p{p}"><div class="ch-head"><span class="ch-no">{no}</span><h2{" class=long" if len(title) > 24 else ""}>{esc(title)}</h2></div>\n'
+                            f'{self.blocks(text)}\n</section>')
             toc.append("</ol>")
         for page in [k["name"] for k in self.facts["keys"] if k["page"] and k["built"]]:
             if page not in self.page_named and page != "REC":
                 self.words.missing.append(f"a chapter with {{{{knobs:{page}}}}}")
         version = self.meta["version"]
         note = f'<div class="warn"><b class="h">Draft</b><p>{self.inline(self.meta["draft"])}</p></div>\n' if "draft" in self.meta else ""
-        margin = 'font:400 14pt "Jersey 10",monospace'   # (Chrome has no running strings: each part is a named page with its name in the margin)
+        margin = "font:400 12pt Mansalva,cursive"   # (Chrome has no running strings: each part is a named page with its name in the margin)
         css = "<style>\n" + f'@page{{@bottom-left{{content:"{esc(version)}"}}}}\n' + "".join(
-            f'@page p{i}{{@top-right{{content:"{esc(part)}";{margin};color:#b6cce4;vertical-align:bottom;padding-bottom:2.5mm}}}}\n' for i, (part, _) in enumerate(parts)) + "</style>\n"
+            f'@page p{i}{{@top-right{{content:"{esc(part)}";{margin};color:#4a5a6a;vertical-align:bottom;padding-bottom:2.5mm}}}}\n' for i, (part, _) in enumerate(parts)) + "</style>\n"
         main = f"""{self.symbols()}
 <main class="wrap doc">
 <section class="cover" aria-label="Cover">
-  <div><p class="ver">{esc(version)}</p></div>
-  <div>
-    <h1 class="chrome">Manual</h1>
-    <p class="sub">Free firmware for the Drumboy Pro</p>
-  </div>
+  <p class="name">Folly</p>
+  <h1>Manual</h1>
+  <p class="sub">{esc(version)}, for the Drumboy Pro</p>
+  <img src="img/folly.png" width="960" height="540" alt="The screen as Folly starts: its name in stone letters by a moonlit pond, under an arch of eight lit stones">
 </section>
 {note}<section class="pdf-get"><p class="btns"><a class="btn go" id="pdf" href="downloads/folly-manual.pdf" download>Download the PDF</a></p></section>
 <section id="contents" class="front">
-<div class="ch-head"><span class="ch-no">0</span><h2>Contents</h2></div>
-<div class="bars"></div>
+<div class="ch-head"><h2>Contents</h2></div>
 {"".join(toc)}
 </section>
 {chr(10).join(body)}
@@ -489,7 +485,7 @@ class Manual:
 
     def credits(self):
         _, lines = self.source("credits.md")
-        main = f'<main class="wrap doc" id="credits">\n<div class="ch-head"><h1>Credits</h1></div>\n<div class="bars"></div>\n{self.blocks(lines)}\n</main>'
+        main = f'<main class="wrap doc" id="credits">\n<div class="ch-head"><h1>Credits</h1></div>\n{self.blocks(lines)}\n</main>'
         return self.shell("Folly credits", "Whose work Folly is built on, and under what licences.", "", main, "credits")
 
     # ---- the pictures

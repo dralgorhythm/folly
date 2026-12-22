@@ -1,0 +1,20 @@
+# What the start page plays when FM is tapped.
+title FM
+starter BARE BONES
+wait .5
+press LANE 7
+press SOUNDS
+turn ENGINE to FM
+turn ROLE to CHORD
+turn SCROLL by 2
+wait .5
+press OK
+wait .4
+press HOME
+wait 3
+roll
+hold LANE 7
+wait 2.6
+let LANE 7
+wait 1.2
+cut

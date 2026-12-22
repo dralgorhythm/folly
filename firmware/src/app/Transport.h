@@ -37,7 +37,7 @@ struct RecHit {
     int8_t notch = kLiveBase;   // the note key's notch: the step's note (kLiveBase: the step keeps its note)
     uint8_t gate = 0;           // not 0: the key is up, and this is how long the note at `place` was held (StepCore::gate); nothing else is said
     uint8_t ground = 0;         // with `gate`: the Ground it was written in
-    uint8_t key = LiveHit::kNoKey;   // the lane key that is held for it, or that has just gone up
+    uint8_t key = LiveHit::kNoKey;   // the lane key that is held for it, or that has just gone up; from kLanes on, the MIDI key held on lane `key` - kLanes
 };
 // What became of a change the hand made with REC on while the song plays (core::kLandRec): `e` as the song row stores it, where it landed, and
 // what was there before it. One for every such change, in the order they landed; e.slot is kNotInSong when it is not one the song keeps (the song
@@ -139,6 +139,7 @@ struct Transport {
     // how the player listens, not part of the song: no save, UNDO or export has it.
     volatile uint16_t solo = 0;
     TapRing<LiveHit> live;     // lane keys played on HOME (L9): main loop to sequencer
+    volatile uint8_t recKeys = 0;   // REC is on and the music plays: a MIDI keyboard's notes are written as the lane keys' are
     TapRing<RecHit> recorded;  // the ones REC was on for, placed in the Ground: sequencer to main loop
     TapRing<TakeHit> taken;    // the changes REC was on for while the song played, placed in it: sequencer to main loop (app/Take.h)
     SongDraft draft;
@@ -162,6 +163,9 @@ struct Transport {
     // song; the song's end forgets them all (songMutesHome).
     volatile uint16_t songMutes = 0, songMuted = 0;
     static_assert(cap::kLanes <= 16, "a bit per lane");
+    // (last: a step reads none of it, and what it reads stays near)
+    volatile int32_t startAt = -1;     // the song is entered here instead, in steps from its first slot (a clock outside that says where it is, or goes on). The run that starts takes it
+    volatile uint8_t ranSong = 0;      // the last run was the song's, so a CONTINUE from outside is too
 };
 
 // Whether lane `lane`, muted or not, is heard: a solo decides for every lane while there is one.
