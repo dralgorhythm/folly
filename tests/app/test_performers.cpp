@@ -513,6 +513,17 @@ void mintedPlaysWhatTempPlayed() {
     r.tp.playing = 1;
     for (int b = 0; b < 400 && r.tp.cards.idAt(slot) != id; ++b) run(r, 1);
     ok(r.tp.songPlaying && r.tp.cards.idAt(slot) == id, "and the song lands it");
+    r.tp.playing = 0; r.tp.songPlaying = 0;
+    run(r, 8);
+    ok(!r.tp.cards.idAt(slot), "STOP: the song's card goes home, a minted one too");
+    ok(rowSlotInsert(pj, 1, 0), "a second slot");
+    r.tp.pat = 0; r.tp.pstep = 0; r.tp.gstep = -1; r.tp.startRow = 1; r.tp.songPlaying = 1;
+    r.tp.playGen = r.tp.playGen + 1;
+    r.tp.playing = 1;
+    for (int b = 0; b < 40 && r.tp.cards.idAt(slot) != id; ++b) run(r, 1);
+    ok(r.tp.cards.idAt(slot) == id, "started at the second slot, the minted card the first left down is down");
+    r.tp.playing = 0; r.tp.songPlaying = 0;
+    run(r, 8);
 }
 
 }  // namespace
