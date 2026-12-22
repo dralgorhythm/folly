@@ -67,6 +67,8 @@ struct StubPanel : Panel {
     void loadSlot() override {}
     void saveSlot() override {}
     void deleteSlot() override {}
+    void copySlot() override {}
+    void pasteSlot() override {}
     void exportSong() override {}
     void playHand(int) override {}
     void playShow() override {}
