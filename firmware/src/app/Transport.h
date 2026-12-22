@@ -41,6 +41,15 @@ struct TakeHit {
     uint8_t wasSel;   // CardLand, CardLift: the lane the card before was played with
     uint16_t was;     // MuteSet: the lane's mute; CardLand, CardLift: the card on that place of the table (kNoCard: none); the others: 0
 };
+// The song the hand makes by playing (design 13.1): PLAY with REC on over an empty song page. The Grounds loop and change as they do without a song,
+// and each one played is a slot, as many times over as it went round; the last is the one playing, this time round counted. It is not in the
+// project until the take ends (app/Take.h). The main loop starts it before PLAY and ends it with the audio held; between, the interrupt writes it.
+struct SongDraft {
+    volatile uint8_t on = 0;
+    volatile uint8_t n = 0;       // slots so far; with `on` gone, a draft that waits to be written
+    volatile uint8_t full = 0;    // it ended because the song has no more slots
+    RowSlot slots[cap::kRowSlots] = {};
+};
 // One producer, one consumer (the main loop and the audio interrupt, either way round). A full ring refuses: the tap is counted as
 // dropped, never half-posted.
 template <class T>
@@ -81,6 +90,7 @@ struct Transport {
     volatile uint8_t fill = 0;         // FILL held (not SHIFT + FILL): what the screen previews. The sequencer acts on fillLanded
     volatile uint8_t songIdx = 0;
     volatile uint8_t clockExt = 0;     // the steps come from outside: GLOBAL's CLOCK is MIDI or SYNC
+    volatile uint16_t extBpm = 0;      // the tempo of that clock as it is heard (tempoHeard), never the song's own; 0: none heard yet. The interrupt's
     volatile uint16_t extSteps = 0;    // steps the clock has given and the sequencer has not played
     volatile int8_t startRow = -1;     // the SONG screen is open: a START from outside plays the song from this row (the UI keeps it up to date)
     volatile uint8_t playRow = 0, repLeft = 0;
@@ -101,6 +111,8 @@ struct Transport {
     // Landings (core/Landing.h): the main loop posts, the sequencer lands each on its step line. A lane's mute flips are counted on both sides,
     // each side writing only its own counter: flips posted (the UI) and flips landed (the sequencer, from the landing's count).
     core::LandingRing landings;
+    core::Landings due;       // taken from the queue, not landed yet (app/Landings.h)
+    uint8_t sinceNext = 0;    // the main loop's: how many changes were posted after the Ground in nextPat was queued (UNDO calls off the newest first)
     volatile uint8_t drops = 0;   // counted by the main loop when a song goes (app/Performers.h): the changes that waited for a bar line go with it
     volatile uint8_t muteFlips[kLanes] = {};
     volatile uint8_t muteLanded[kLanes] = {};
@@ -110,6 +122,7 @@ struct Transport {
     TapRing<LiveHit> live;     // lane keys played on HOME (L9): main loop to sequencer
     TapRing<RecHit> recorded;  // the ones REC was on for, placed in the Ground: sequencer to main loop
     TapRing<TakeHit> taken;    // the changes REC was on for while the song played, placed in it: sequencer to main loop (app/Take.h)
+    SongDraft draft;
     volatile uint8_t songRound = 0;   // counted each time the song goes back to a slot it has passed, or starts
     volatile uint8_t fillLanded = 0;   // the FILL key as the sequencer has it (app/Energy.h FillHold), from LandKind::Fill. The sequencer's
     volatile uint8_t energy = 1;       // and the Energy level playing now (EnergyLevel), written by the sequencer at each step line
@@ -118,32 +131,41 @@ struct Transport {
     volatile uint16_t cardRefused = 0;   // the last card that landed and had nothing to change (CardTable::land): the panel says so
     volatile uint32_t cardRefusals = 0;  // how many have been: the panel speaks when it moves
     KitSwapLog kit;    // a kit swap on the bar (app/KitSwap.h): the main loop stages and posts, the sequencer lands
+    SongKitLog songKit;   // the kit the song plays on (app/KitSwap.h, songKitLand)
     // Counted when a change the player made lands and writes the project (a mute, a card, a kit): UNDO (app/Undo.h) looks for what it changed.
     volatile uint32_t landed = 0;
-    // Counted a lane when the song row sets its mute: nobody's gesture, so UNDO takes it as it is and never brings it back.
-    volatile uint8_t rowMuted[cap::kLanes] = {};
-    // The song leaves the mutes as it found them: a bit per lane whose mute is the song row's now, and what each was before (songMutesHome).
-    // A flip by hand takes the lane back from the song.
-    volatile uint16_t songMutes = 0, songMuteWas = 0;
+    // The song row's mutes: a bit per lane the song decides now (songMutes) and what it says (songMuted). Never written to Sound::mute, which
+    // is the player's alone, so a song cannot be saved with a lane silenced that nobody muted. A flip by hand takes the lane back from the
+    // song; the song's end forgets them all (songMutesHome).
+    volatile uint16_t songMutes = 0, songMuted = 0;
     static_assert(cap::kLanes <= 16, "a bit per lane");
 };
 
 // Whether lane `lane`, muted or not, is heard: a solo decides for every lane while there is one.
 inline bool laneHeard(uint32_t solo, int lane, bool muted) { return solo ? (solo >> lane & 1) != 0 : !muted; }
 
-// What lane `lane`'s mute is without the song row's.
-inline uint8_t ownMute(const Project& pj, const Transport& tp, int lane) {
-    return tp.songMutes >> lane & 1 ? (uint8_t)(tp.songMuteWas >> lane & 1) : pj.sounds[lane].mute;
+// THE one place that says whether a lane is muted. Three may say so and only the first is stored in the song: the player's hand
+// (Sound::mute), the song row while it plays (Transport::songMutes: it decides for the lanes it has set), and a card on the table
+// (CardTable::mutes), which silences a lane until the hand or the song next says otherwise.
+inline bool laneMuteSet(const Project& pj, const Transport& tp, int lane) {   // the hand's or the song's: what a flip by hand flips
+    return tp.songMutes >> lane & 1 ? (tp.songMuted >> lane & 1) != 0 : pj.sounds[lane].mute != 0;
 }
-// The lanes the song row muted or unmuted go back. The interrupt's when a song stops; the main loop's, audio held, when the project goes.
-DBOY_COLD inline void songMutesHome(Project& pj, Transport& tp) {
-    for (int l = 0; l < cap::kLanes; ++l) {
-        if (!(tp.songMutes >> l & 1)) continue;
-        pj.sounds[l].mute = ownMute(pj, tp, l);
-        tp.rowMuted[l] = (uint8_t)(tp.rowMuted[l] + 1);
-    }
-    tp.songMutes = 0;
+inline bool laneMuted(const Project& pj, const Transport& tp, int lane) {
+    if (!(tp.cards.muted | tp.songMutes)) return pj.sounds[lane].mute != 0;   // (nearly always: nobody but the hand has a say)
+    return tp.cards.mutes(lane) || laneMuteSet(pj, tp, lane);
 }
+// The hand flips lane `lane`'s mute: what is heard turns over, and that is the player's now (the interrupt's while playing; the main loop's,
+// stopped).
+inline void handFlipsMute(Project& pj, Transport& tp, int lane) {
+    pj.sounds[lane].mute = laneMuted(pj, tp, lane) ? 0 : 1;
+    tp.songMutes = (uint16_t)(tp.songMutes & ~(1u << lane));
+    tp.cards.lastWord(lane);
+}
+// The song is over: its mutes are forgotten. The interrupt's when a song stops; the main loop's, audio held, when the project goes.
+inline void songMutesHome(Transport& tp) { tp.songMutes = 0; }
+
+// The tempo heard: an outside clock's while one is followed, else the Ground's own or the project's (`own`: Ground::bpm).
+inline int tempoHeard(const Project& pj, const Transport& tp, uint16_t own) { return tp.clockExt && tp.extBpm ? tp.extBpm : bpmOf(pj, own); }
 
 // A mute flip (or an odd number of them) on lane `lane` is posted and has not landed: the lane will change at its step line.
 inline bool mutePending(const Transport& tp, int lane) { return ((uint8_t)(tp.muteFlips[lane] - tp.muteLanded[lane]) & 1) != 0; }

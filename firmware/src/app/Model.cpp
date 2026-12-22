@@ -5,6 +5,7 @@
 #include "app/Row.h"
 
 #include "app/SampleLib.h"
+#include "app/SongMoves.h"
 #include "core/ParamDef.h"
 #include "engines/ColourParams.h"   // COLOUR's parameter indices (the enum only: the model links no engine code)
 
@@ -202,6 +203,45 @@ int openLaneLocks(Ground& g, int lane, int* n) {
     return a;
 }
 
+int laneHits(const Ground& g, int lane) {
+    const LaneHead& h = g.lanes[lane];
+    if (h.source != SRC_STEPS) return h.euK;
+    int n = 0;
+    for (int i = 0; i < h.len; ++i) n += stepOn(stepAt(g, lane, i));
+    return n;
+}
+
+void spreadHits(Ground& g, int lane, int k) {
+    LaneHead& h = g.lanes[lane];
+    if (h.source == SRC_STEPS) {
+        int first = -1;
+        for (int i = 0; i < cap::kMaxSteps; ++i) {
+            StepCore& s = stepAt(g, lane, i);
+            if (stepOn(s) && first < 0 && i < h.len) first = i;
+            const StepCore was = s;
+            freshStep(s, was.gate);
+            s.note = was.note;
+            s.vel = was.vel;
+        }
+        if (first >= 0) h.euR = (uint8_t)first;
+    }
+    h.euK = (uint8_t)clampi(k, 0, h.len);
+    if (h.euK) h.source = SRC_EUCLID;
+}
+
+void turnSteps(Ground& g, int lane, int dir) {
+    const int len = g.lanes[lane].len;
+    if (len < 2) return;
+    StepCore* s = &stepAt(g, lane, 0);
+    std::rotate(s, dir > 0 ? s + len - 1 : s + 1, s + len);
+    const int wraps = stepPos(lane, dir > 0 ? len - 1 : 0);   // the step that goes round: its locks go to the lane's other end
+    StepLock *a = &g.locks[lowerBound(g, stepPos(lane, 0), 0)], *b = &g.locks[lowerBound(g, stepPos(lane, len), 0)];
+    StepLock* cut = &g.locks[lowerBound(g, dir > 0 ? wraps : wraps + 1, 0)];
+    for (StepLock* l = a; l < b; ++l) l->pos = (uint16_t)(l->pos == wraps ? stepPos(lane, dir > 0 ? 0 : len - 1) : l->pos + dir);
+    std::rotate(a, cut, b);
+    markLocks(g, lane);
+}
+
 void makeGround(Ground& g) {
     memset(&g, 0, sizeof(g));
     g.bars = 1;
@@ -267,6 +307,7 @@ void sanitize(Ground& g) {
     if (g.bpm != kFollowBpm) clampTo(g.bpm, lim::kBpm.lo, lim::kBpm.hi);
     clampTo(g.rampBars, 0, cap::kGroundBars);
     clampTo(g.rest, EN_BREAK, EN_PEAK);
+    g.fxOff &= kFxOffAll;
     for (int i = 0; i < cap::kLanes; ++i) {
         LaneHead& h = g.lanes[i];
         if (h.source >= kSources) h.source = SRC_STEPS;
@@ -376,13 +417,19 @@ bool phraseInUse(const Project& pj, uint16_t id) {
     return false;
 }
 
+uint16_t nextOwnPhrase(const Project& pj) {
+    for (uint16_t id = kOwnPhraseId0; isOwnPhrase(id); ++id) if (findPhrase(pj, id) < 0) return id;
+    for (uint16_t id = kOwnPhraseId0; isOwnPhrase(id); ++id) if (!phraseInUse(pj, id)) return id;
+    return 0;
+}
+
 int keepPhrase(Project& pj, const Phrase& ph) {
     if (!ph.id) return -1;
     int at = findPhrase(pj, ph.id);
     for (int i = 0; i < cap::kProjectPhrases && at < 0; ++i)
         if (!pj.phrases[i].id) at = i;
     for (int i = 0; i < cap::kProjectPhrases && at < 0; ++i)
-        if (!phraseInUse(pj, pj.phrases[i].id)) at = i;
+        if (!isOwnPhrase(pj.phrases[i].id) && !phraseInUse(pj, pj.phrases[i].id)) at = i;
     if (at < 0) return -1;
     pj.phrases[at] = ph;
     sanitize(pj.phrases[at]);
@@ -412,6 +459,7 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
     clampTo(pj.tempLand, 0, kTempLands - 1);
     clampTo(pj.clock, lim::kClock.lo, lim::kClock.hi);
     sanitizeRow(pj);
+    sanitizeMoves(pj, paramsOf);
     sanitizeMinted(pj);
     int nColour = 0;
     const core::ParamDef* colour = paramsOf ? paramsOf(core::unit::Colour, &nColour) : nullptr;

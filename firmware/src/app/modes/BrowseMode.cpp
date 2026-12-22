@@ -76,6 +76,10 @@ const char* BrowseMode::kitName(int row) const {
     return b && row - factoryKits() < b->count() ? b->at(row - factoryKits()).name : nullptr;
 }
 bool BrowseMode::kitOnCard(int row) const { return row >= factoryKits(); }
+void BrowseMode::kitCalledOff() {
+    if (alts_) altOn_ = altWas_;
+    else kitOn_ = kitWas_;
+}
 bool BrowseMode::kitWaiting() const { return (kitOn_ >= 0 || altOn_ >= 0) && kitPending(p_.transport().kit); }
 
 // OK: the kit on the bar (now: at the next step), one undo. Refused, saying why: a swap still waiting, a full landing queue.
@@ -84,6 +88,7 @@ void BrowseMode::loadKit(bool now) {
     const char* name = kitName(row);
     if (!name) return;
     Transport& tp = p_.transport();
+    if (tp.songKit.on) { p_.say(Toast::SongHasKit); return; }   // (the lane's own sounds are at home until the song stops)
     if (kitPending(tp.kit)) { p_.say(Toast::KitLanding); return; }
     if (row < factoryKits()) {
         if (!factoryKitInto(kFactoryKits[row].id, kit_)) return;
@@ -98,6 +103,7 @@ void BrowseMode::loadKit(bool now) {
         p_.say(r == KitPost::Full ? Toast::TooManyWaiting : Toast::KitLanding);
         return;
     }
+    kitWas_ = kitOn_;
     kitOn_ = row;
     for (int i = 0; i < kSounds; ++i) p_.undoing().beside.loaded[i] = pj.sounds[i].preset;   // (the preset tags follow once it lands; a factory kit's are its own)
     p_.engine().wavesChanged();   // the banks its sounds play, loaded before the bar
@@ -121,6 +127,7 @@ void BrowseMode::loadAlt(bool now) {
     const HotSound* h = alt(idx_);
     if (!h) return;
     Transport& tp = p_.transport();
+    if (tp.songKit.on) { p_.say(Toast::SongHasKit); return; }   // (the lane's own sounds are at home until the song stops)
     if (kitPending(tp.kit)) { p_.say(Toast::KitLanding); return; }
     Project& pj = p_.project();
     const int pi = p_.curSound();
@@ -139,6 +146,7 @@ void BrowseMode::loadAlt(bool now) {
         p_.say(r == KitPost::Full ? Toast::TooManyWaiting : Toast::KitLanding);
         return;
     }
+    altWas_ = altOn_;
     altOn_ = idx_;
     p_.undoing().beside.loaded[pi] = (int16_t)h->id;
     p_.engine().wavesChanged();
@@ -183,7 +191,8 @@ void BrowseMode::fix() {
 }
 
 // FILE opens where the sample knobs are: the folder of the lane's sample (or the one its folder knob went to), on that sample. A synth lane's list
-// opens on every engine's sounds for the job the lane does (its ROLE), on the one it has when that is among them.
+// opens on every engine's sounds for the job the lane does (its ROLE), on the one it plays when that is among them and the lane
+// has not changed it since, else on the first.
 void BrowseMode::open() {
     smp_ = p_.isSamplerPart(p_.curSound());
     cat_ = 0;
@@ -198,7 +207,9 @@ void BrowseMode::open() {
         const uint8_t lane = p_.project().sounds[pi].role, does = isSoundRole(lane) || on < 0 ? lane : (uint8_t)presetRole(on);
         for (int c = 1; c < catCount(); ++c)
             if ((uint8_t)soundRoleAt(c - 1) == does && any(c)) cat_ = role_ = c;
-        for (int i = 0, n = on < 0 ? 0 : count(); i < n; ++i)
+        const Sound& so = p_.project().sounds[pi];
+        const bool plays = on >= 0 && presetLoad(on) && soundIsPreset(so.engine, so.params, so.colour, on);   // (a card preset is read to compare)
+        for (int i = 0, n = plays ? count() : 0; i < n; ++i)
             if (item(i) == on) { idx_ = i; break; }
         return;
     }
@@ -258,6 +269,7 @@ void BrowseMode::preview() {
 void BrowseMode::load() {
     const int it = item(idx_);
     if (it < 0) { p_.say(p_.isSamplerPart(p_.curSound()) && !p_.samples().count ? Toast::NoSamplesOnCard : Toast::NoPresetsHere); return; }
+    if (p_.transport().songKit.on) { p_.say(Toast::SongHasKit); return; }
     Project& pj = p_.project();
     if (p_.isSamplerPart(p_.curSound())) {
         const int li = p_.curLaneIndex();

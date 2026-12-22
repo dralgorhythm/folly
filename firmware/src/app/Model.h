@@ -29,7 +29,7 @@ constexpr int kTrackerRows = 16;   // a page of the tracker
 struct Range { int16_t lo, hi; };
 namespace lim {
 constexpr Range kBpm{40, 240}, kSwing{0, 50}, kKey{0, 11}, kLevel{0, 127}, kPrio{0, 3};
-constexpr Range kTrim{-600, 120};   // a sound's loudness match, 0.1 dB
+constexpr Range kTrim{-600, 240};   // a sound's loudness match, 0.1 dB
 constexpr Range kRoot{12, 108};                      // a lane's root, a MIDI note
 constexpr Range kNote{-24, 24};                      // a step's note against the root (a sampler lane: semitones); a slice's pitch too
 constexpr Range kVel{1, 127}, kGate{1, 127}, kProb{0, 100}, kInv{0, 3}, kStrum{0, 120};
@@ -280,6 +280,7 @@ struct Ground {
     Progression prog;  // a new Ground's is one slot on I: a drone
     StepCore steps[cap::kGroundSteps];   // lane i's steps at i * cap::kMaxSteps
     StepLock locks[cap::kGroundLocks];   // the first nLocks, sorted by (pos, key)
+    uint8_t fxOff;     // a bit per effect that is off while this Ground plays (app/FxParams.h FxOff); it sits in the alignment
     // A bit per step that may hold locks (lane i, step j: bit j of locked[i]). Clear: the step holds none, so the sequencer skips the pool's
     // search (P11, K4: the search is cold SDRAM on every playing step). Derived, never saved: the lock functions below keep it (a bit may be
     // set with no lock left, never clear with one), sanitize() rebuilds it exactly. Not in StepCore::flags: a dozen writers assign that byte whole.
@@ -300,6 +301,14 @@ inline bool stepPlays(const Ground& g, int lane, int i, bool fill) {
     const int k = fill ? (h.euK * 2 < h.len ? h.euK * 2 : h.len) : h.euK;
     return euclidHit(h.len, k, h.euR, i % h.len) != on;
 }
+
+// The hits HITS counts: a STEPS lane's written ones, else the Euclid rhythm's.
+int laneHits(const Ground& g, int lane);
+// Lane `lane` as a Euclid rhythm of `k` hits. Written steps make way for it (kept, they would flip its hits), and it starts where the first of them was;
+// every step plays when it is hit, and keeps its note, velocity and gate. The caller holds the audio.
+void spreadHits(Ground& g, int lane, int k);
+// The lane's steps one place on (dir 1) or back (-1), round its length, each with its locks. The caller holds the audio.
+void turnSteps(Ground& g, int lane, int dir);
 
 // Key <-> what it names, given the lane's engine. lockParam: false for a step extra (lockStep gives it, else -1). lockKeyOf: -1 when the
 // unit is neither `engine` nor COLOUR, or the index is past what a sound holds.
@@ -371,7 +380,7 @@ struct RowSlot {
     uint8_t ground;    // 0..cap::kGrounds-1
     uint8_t times;     // lim::kRowTimes: how many times it plays before the next slot
     uint8_t flags;     // none yet
-    uint8_t pad;       // count-ok: padding byte, not a count
+    uint8_t kit;       // the kit it plays on: 0 the project's own sounds, else a factory kit's id + 1 (rowKit; app/KitSwap.h, the song's kit)
 };
 struct RowEvent {
     uint8_t slot;      // the slot it is in
@@ -381,6 +390,35 @@ struct RowEvent {
 };
 static_assert(sizeof(RowSlot) == 4 && sizeof(RowEvent) == 10, "the song row's records: 4 B a slot, 10 B a change");
 
+// A knob move in the song (app/SongMoves.h): the value a knob reached, `step` steps into slot `slot`. The knob is named by what it belongs to.
+// Append-only: the file stores it by value.
+enum class MoveKind : uint8_t {
+    Sound,    // unit: the lane's engine; index: its ParamDef index; at: the lane
+    Colour,   // unit: core::unit::Colour; index: COLOUR's ParamDef index; at: the lane
+    Listen,   // index: the LISTEN column whose DEPTH it is; at: the lane
+    Fx,       // unit, index: the effect's ParamId; at: the lane of an amp, else 0
+    World,    // unit: the world; index: its knob, or kKnobMischief; at: the world slot
+    Energy,   // the Ground's resting ENERGY
+};
+constexpr int kMoveKinds = (int)MoveKind::Energy + 1;
+struct SongKnob {
+    UnitId unit;
+    MoveKind kind;
+    uint8_t index, at;
+};
+struct SongMove {
+    UnitId unit;
+    uint16_t step;     // steps from the slot's first step line, as a RowEvent's
+    int16_t value;
+    MoveKind kind;
+    uint8_t index, at;
+    uint8_t slot;
+};
+static_assert(sizeof(SongMove) == 10, "a knob move: 10 B");
+struct MoveList {   // in moveKey order (app/SongMoves.h)
+    SongMove v[cap::kSongMoves];
+    uint16_t n;
+};
 // A card the project minted (app/Mint.h; design 13.3): what TEMP held, kept as a card of its own. Its moves are app::CardFx by value
 // (app/Cards.h: CardDo and CardTarget are append-only), so the model does not need the deck.
 struct MintFx {
@@ -424,6 +462,7 @@ struct Project {
     SliceMap slices[kSliceMaps];         // these go with the sample, as today
     LoopFit loops[kLoopFits];
     Phrase phrases[cap::kProjectPhrases];   // the phrases its lanes play (F01), copied in when a lane takes one: the project plays without the card
+    MoveList moves;                         // the song's knob moves; before `row`: UNDO looks here only when told
     RowSlot row[cap::kRowSlots];            // the song row: slots 0..rowLen-1 play in order (0: no row, PLAY loops the Ground on show)
     RowEvent rowEvents[cap::kRowEvents];    // its changes, 0..nRowEvents-1, in (slot, step) order; equal ones in the order they were added
     uint16_t nRowEvents;
@@ -445,9 +484,9 @@ inline int swingOf(const Project& pj, const Ground& g) { return swingOf(pj, g.sw
 inline uint16_t& bpmHome(Project& pj, Ground& g) { return g.bpm == kFollowBpm ? pj.bpm : g.bpm; }
 inline uint8_t& swingHome(Project& pj, Ground& g) { return g.swing == kFollowSwing ? pj.swing : g.swing; }
 // Pinned so growth is deliberate (the same on ARM, host and WASM). Lives where today's Project does: main.cpp news two (live and scratch) on
-// the SDRAM heap, 2 x 155,744 B today. Grow either: change the number here and say so in the PR.
+// the SDRAM heap, 2 x 165,992 B today. Grow either: change the number here and say so in the PR.
 static_assert(sizeof(Ground) == 8616, "v10 Ground size moved: 5,120 B steps + 3,072 B locks + heads and worlds");   // F01: +48 B phrase, ROTATE, RATE in the lane heads (+5 B each, less 2 B of alignment)   // P11: +80 B the locked bits, +4 B alignment   // H02: +50 B harmony in the lane heads, +24 B the progression, +2 B alignment; H03: +1 B STACK/SPREAD, +3 B alignment
-static_assert(sizeof(Project) == 155744, "v10 Project size moved");   // minted cards: +528 B (8 cards x 66 B; the count sits in the alignment)   // DUCK SOURCE: +8 B (2 B and the 8-byte alignment)   // song row: +1,408 B (32 slots x 4 B, 128 changes x 10 B, 4 B of counts, into the kit id's alignment)   // role scroll: +8 B the kit id (1 B and the 8-byte alignment), at the end   // F01: +9,216 B (16 phrases x 528 B, 16 Grounds x 48 B)   // P05: +16 B the hand (ten card ids, 20 B, into X10b's alignment); P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE; X10b: +10 B PUNCH (3) and SLOTS (2), +6 B alignment
+static_assert(sizeof(Project) == 165992, "v10 Project size moved");   // knob moves: +10,248 B (1,024 x 10 B, the count and the 8-byte alignment)   // minted cards: +528 B (8 cards x 66 B; the count sits in the alignment)   // DUCK SOURCE: +8 B (2 B and the 8-byte alignment)   // song row: +1,408 B (32 slots x 4 B, 128 changes x 10 B, 4 B of counts, into the kit id's alignment)   // role scroll: +8 B the kit id (1 B and the 8-byte alignment), at the end   // F01: +9,216 B (16 phrases x 528 B, 16 Grounds x 48 B)   // P05: +16 B the hand (ten card ids, 20 B, into X10b's alignment); P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE; X10b: +10 B PUNCH (3) and SLOTS (2), +6 B alignment
 
 // What a unit's parameters are, for sanitize and the builders: the registry's table for `unit` (an engine, or core::unit::Colour) and its
 // count, or nullptr for an id this build lacks. Passed in so the model links no engine code (X02 hands it the registries).
@@ -476,6 +515,11 @@ constexpr uint8_t metricRank(int stepInBar) {
     return stepInBar % cap::kStepsPerBar == 0 ? 0 : stepInBar % (cap::kStepsPerBar / 4) == 0 ? 1 : stepInBar % 2 == 0 ? 2 : 3;
 }
 static_assert(metricRank(0) == 0 && metricRank(4) == 1 && metricRank(6) == 2 && metricRank(7) == 3 && metricRank(16) == 0, "bar, beat, eighth, sixteenth");
+// A phrase made from a lane's own steps (design 15). Its id is kOwnPhraseId0 + k (k < cap::kOwnPhrases) and its name MINE k + 1: it lives in this
+// project alone, so scrolling never pushes it out of the table.
+constexpr uint16_t kOwnPhraseId0 = 0xff00;
+constexpr bool isOwnPhrase(uint16_t id) { return id >= kOwnPhraseId0 && id < kOwnPhraseId0 + cap::kOwnPhrases; }
+uint16_t nextOwnPhrase(const Project& pj);           // the id for a new one: a free one, else the first that no lane plays (it is replaced); 0: all are played
 bool phraseInUse(const Project& pj, uint16_t id);    // a lane of some Ground plays it (SRC_PHRASE with that id)
 // The slot that holds `ph` now: its own (same id: overwritten), a free one, or one no lane plays. -1: every slot is played (nothing changes).
 int keepPhrase(Project& pj, const Phrase& ph);

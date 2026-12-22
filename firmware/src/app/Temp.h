@@ -91,14 +91,19 @@ DBOY_COLD inline void tempHome(Project& pj, const TempLog& t) {
     for (int i = 0; i < t.n; ++i) if (all || t.e[i].glide) tempPut(pj, t.e[i], t.e[i].home);
 }
 
-// A kit landed: the edits on the sounds and the effects held the old kit's values, and are void.
-DBOY_COLD inline void tempVoid(TempLog& t) {
+// A kit landed: the edits on the sounds and the effects held the old kit's values, and are void. `home`: they go home in it first (the old kit
+// is kept, app/KitSwap.h).
+DBOY_COLD inline void tempVoid(TempLog& t, Project* home = nullptr) {
     constexpr size_t kFrom = offsetof(Project, sounds), kFxAt = offsetof(Project, fx);
     if (!tempAway(t) && !t.gliding) return;
     bool any = false;
     for (int i = 0; i < t.n; ++i) {
         const uint32_t off = t.e[i].off;
-        if ((off >= kFrom && off < kFrom + sizeof(Project::sounds)) || (off >= kFxAt && off < kFxAt + sizeof(Project::fx))) { t.e[i].off = kTempVoid; any = true; }
+        if ((off >= kFrom && off < kFrom + sizeof(Project::sounds)) || (off >= kFxAt && off < kFxAt + sizeof(Project::fx))) {
+            if (home) tempPut(*home, t.e[i], t.e[i].home);
+            t.e[i].off = kTempVoid;
+            any = true;
+        }
     }
     if (any && t.held) t.voided = (uint8_t)(t.voided + 1);
 }
@@ -330,6 +335,24 @@ class Temp {
             k += len;
         }, [](size_t, size_t) {}, smp);
         return Taken;
+    }
+
+    // How many values in the scope the last turn moved (held or not), and the first of them: what one knob is (app/Learned.h). Its `home` is the
+    // value before the turn.
+    DBOY_COLD int moved(const Project& pj, int gi, TempEdit& first) const {
+        const uint8_t* p = reinterpret_cast<const uint8_t*>(&pj);
+        int n = 0;
+        size_t k = 0;
+        tempRanges(gi, [&](size_t off, size_t len, int wide, bool) {
+            for (size_t b = 0; b < len; b += (size_t)wide) {
+                if (memcmp(before_ + k + b, p + off + b, (size_t)wide) == 0 || n++) continue;
+                int16_t was = before_[k + b];
+                if (wide == 2) memcpy(&was, before_ + k + b, 2);
+                first = TempEdit{(uint32_t)(off + b), was, (uint8_t)wide, 0};
+            }
+            k += len;
+        }, [](size_t, size_t) {}, tempSamplers(pj));
+        return n;
     }
 
     // TEMP up. Returns the landing to post (playing), or false: nothing to land, or stopped (the caller writes home now with home()).

@@ -60,7 +60,7 @@ int main() {
     // ---- roles: busiest, quietest, lowest, highest, selected
     fresh();
     t.land(pj, id("D09"), ctx());
-    ok(pj.sounds[3].mute == 1 && pj.sounds[2].mute == 0, "Pull the Rug mutes the busiest lane (3)");
+    ok(t.mutes(3) && !t.mutes(2) && !pj.sounds[3].mute, "Pull the Rug mutes the busiest lane (3), and writes no mute in the project");
     t.lift(pj, CardSlot::Where, ctx());
     ok(same(), "Pull the Rug lifts exactly");
     t.land(pj, id("M12"), ctx());
@@ -163,7 +163,7 @@ int main() {
 
     // ---- LIFE: Chop It Up lifts itself on the bar line after 2 bars
     t.land(pj, id("M13"), ctx());
-    ok(t.repeat[3] == 4 && colour(3, engines::colour::BITS) == before.sounds[3].colour[engines::colour::BITS] + 500, "Chop It Up: the busiest lane chops in fours, BITS up");
+    ok(t.repeat[3] == 4 && colour(3, engines::colour::BITS) == before.sounds[3].colour[engines::colour::BITS] + 350, "Chop It Up: the busiest lane chops in fours, BITS up");
     uint32_t lifted = 0, at = 0;
     for (uint32_t s = 5; s < 5 + 4 * cap::kStepsPerBar && !lifted; ++s) { lifted = t.step(pj, s, ctx()); at = s; }   // landed at step 4 of the bar
     ok(lifted == 1u << (int)CardSlot::What && at == 3 * cap::kStepsPerBar, "...it lifts itself on the first bar line after its 2 bars");
@@ -202,8 +202,8 @@ int main() {
     ok(same(), "Pump lifts exactly");
     t.land(pj, id("M17"), ctx());
     bool rest = true;
-    for (int l = 0; l < 9; ++l) rest &= pj.sounds[l].mute == 1;
-    ok(rest && pj.sounds[9].mute == 0 && g.rest == EN_BREAK && colour(9, engines::colour::REVERB) == before.sounds[9].colour[engines::colour::REVERB] + 500,
+    for (int l = 0; l < 9; ++l) rest &= t.mutes(l) && !pj.sounds[l].mute;
+    ok(rest && !t.mutes(9) && g.rest == EN_BREAK && colour(9, engines::colour::REVERB) == before.sounds[9].colour[engines::colour::REVERB] + 500,
        "Music Box: only the highest lane plays, Energy down one, its REVERB up");
     for (uint32_t s = 1; s <= 2 * cap::kStepsPerBar; ++s) t.step(pj, s, ctx());
     ok(same() && !t.idAt(CardSlot::Where), "...for two bars, then it lifts itself exactly");

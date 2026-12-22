@@ -9,7 +9,7 @@ namespace gfx {
 
 using namespace page;
 
-// One table per Mode (order matches enum class Mode): the view's draw entry point, its accent, and its corner name.
+// One row per Mode, from app/PanelState.h's FOLLY_MODES: the view's draw entry point, its accent, and its corner name.
 struct ModeView {
     void (*draw)(Canvas&, const Ui&, const UiFrameState&, uint32_t);
     uint32_t accent;
@@ -20,22 +20,10 @@ struct ModeView {
 static void drawWorld(Canvas&, const Ui&, const UiFrameState&, uint32_t) {}   // the scene is the view's; the lane pill is the frame's
 
 static constexpr ModeView kModeViews[] = {
-    {drawPlay,     0x5cb8b0, "PLAY"},
-    {drawStepMode, 0xe8a640, "STEP"},
-    {drawSound,    0x5cb8b0, "SOUND"},   // accent overridden per sound page by accent() below
-    {drawMixer,    0x9cc87a, "MIX"},
-    {drawBrowse,   0xd08a50, "SOUNDS"},
-    {drawProject,  0xd8ccb8, "PROJECTS"},
-    {drawDeck,     0xa8c4c8, "DECK"},    // Mode::Song: DECK, the table and hand, then the song (design 13.1, 13.2)
-    {drawFx,       0xa894d0, "FX"},
-    {drawSave,     0xd08a50, "SAVE"},
-    {drawRecord,   0xd4604e, "REC"},
-    {drawInfo,     0xd8ccb8, "INFO"},
-    {drawWorld,    0xf0c060, "WORLD"},   // the scene itself is views::kWorld's (drawScreen); this row draws what sits on it
-    {drawListen,   0x96c8b4, "LISTEN"},
-    {drawSource,   0xe8c07a, "SOURCE"},
+#define X(mode, name, place, controller, draw, accent) {draw, accent, name},
+    FOLLY_MODES(X)
+#undef X
 };
-static_assert(sizeof(kModeViews) / sizeof(kModeViews[0]) == (int)Mode::Source + 1, "one row per Mode, in enum order");
 
 static uint32_t modeAccent(Mode m) { return kModeViews[(int)m].accent; }
 
@@ -101,19 +89,56 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
 
 static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, int& x0, int& x1);
 
+// What is in play beside what is selected, on every page: a gesture that has landed is heard, so it is seen, until it is over. Both capsules are there
+// only while they have something to say, outside the side capsules, so nothing else moves when they come.
+constexpr int kMoreW = 60;
+// The table's three places as small cards in the slots' colours; a card with a LIFE burns down a bar at a time. One that comes or lifts has the waiting mark.
+static void drawTableCap(Canvas& cv, const UiFrameState& f, int x) {
+    constexpr int kW = 13, kH = 24, kBand = 6, kPitch = 17;
+    bool any = false;
+    for (int s = 0; s < kTableSlots; ++s) any = any || f.cards[s] || f.wait.card[s];
+    if (!any) return;
+    capsule(cv, x, kSideY, kMoreW, kSideH, 0, 9);
+    for (int s = 0; s < kTableSlots; ++s) {
+        const int cx = x + (kMoreW - kTableSlots * kPitch + kPitch - kW) / 2 + s * kPitch, cy = kSideY + (kSideH - kH) / 2;
+        const uint32_t c = slotColour((CardSlot)s);
+        if (f.cards[s]) {
+            cv.fill(cx, cy, kW, kH, mix(kCardStock, kDark, 70), 255, 2);
+            const int left = f.cardLeft[s].life ? kH * f.cardLeft[s].bars / f.cardLeft[s].life : kH;
+            cv.fill(cx, cy + kH - left, kW, left, kCardStock, 255, 2);
+            cv.fill(cx, cy, kW, kBand, c, 255, 2);
+        } else {
+            cv.stroke(cx, cy, kW, kH, 1, mix(c, kDark, 110), false, 255, 2);
+        }
+        if (f.wait.card[s] || f.wait.lifts >> s & 1) waitMark(cv, f.wait, cx - 2, cy - 3, kW + 4, kH + 6, 4);
+    }
+}
+// Energy away from GROUND, as HOME's embers: FILL, SHIFT + FILL, or a Ground that rests higher or lower
+static void drawEmberCap(Canvas& cv, const UiFrameState& f, int x) {
+    if (f.energy == EN_GROUND || f.energy >= cap::kRanks) return;
+    static constexpr uint8_t kHigh[] = {5, 9, 7, 10, 6, 8};   // of ten, an uneven bed
+    static constexpr uint8_t kUp[cap::kRanks] = {6, 12, 18, 26};
+    capsule(cv, x, kSideY, kMoreW, kSideH, 0, 9);
+    int k = 0;
+    for (const uint8_t e : kHigh) {
+        const int h = kUp[f.energy] * e / 10;
+        cv.fill(x + 7 + k++ * 8, kSideY + kSideH - 6 - h, 6, h, kHeat[f.energy], 255, 2);
+    }
+}
+
 static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const TransportView& tp = f.tp;
     for (int i = 0; i < (int)(sizeof(f.cells) / sizeof(f.cells[0])); ++i) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i]);
     int x0 = 0, x1 = 0;
     drawPill(cv, ui, f, acc, x0, x1);
-    // left of the pill: the transport and the tempo the Ground on screen plays at (its own, or the project's: A2), and a red D-level badge
+    // left of the pill: the transport and the tempo heard (the Ground's own, the project's, or the clock's it follows), and a red D-level badge
     // on its corner while the CPU gives things up
-    const Project& pj = ui.project();
-    const Ground& g = pj.grounds[tp.pat];
     Str<16> bpm;
-    bpm.num(followsProject(g) ? pj.bpm : g.bpm).add(" BPM");
+    bpm.num(tp.bpm).add(" BPM");
     const int lx = x0 - kSideGap - kSideW;
     sideCap(cv, lx, tp.playing ? GLYPH_PLAY " PLAY" : GLYPH_STOP " STOP", tp.playing ? kGood : kCapMute, bpm.c_str(), kCapMute);
+    drawEmberCap(cv, f, lx - kSideGap - kMoreW);
+    drawTableCap(cv, f, x1 + 2 * kSideGap + kSideW);
     if (f.degradeLevel > 0) {
         Str<8> d;
         d.ch('D').num(f.degradeLevel);
@@ -158,6 +183,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     if (ui.stepRecording()) { name.add("REC"); nameC = kWarn; }   // the lane keys write steps (L9): the pill says so
     else if (ui.recWaits()) name.add("REC " GLYPH_DOT " PLAY STARTS IT");
     else if (ui.muteHeld()) name.add("MUTE " GLYPH_DOT " LANE KEYS");
+    else if (ui.fxHeld()) name.add(ui.shift() ? "THROW B " GLYPH_DOT " LANE KEYS" : "THROW A " GLYPH_DOT " LANE KEYS");
     else if (ui.handHeld()) name.add("HAND");                       // the lane keys are the hand's cards
     else if (ui.harmonyHeld()) name.add("CHORDS");                  // the lane keys are chords (H04b)
     else if (ui.deckHeld()) name.add("GROUNDS");                    // the lane keys type Grounds into the song (design 13.1)
@@ -204,6 +230,12 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         const int cx = lanes0 + kPitch / 2 + li * kPitch, cy = y0 + kPillH / 2;
         if (li == ui.sel()) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, mix(kPartHex[li], 0x100d0a, 41), 255, 4);
         laneMark(cv, cx, cy, pat.lanes[li].source, kPartHex[li], f.voices[li] > 0, !ui.laneHeard(li));
+        for (int s = 0; s < cap::kSendSlots; ++s) {   // thrown: its echoes trail off, over the mark into slot A, under it into slot B
+            if (!(f.thrown[s] >> li & 1)) continue;
+            constexpr int kSize[] = {5, 4, 3, 2};
+            int tx = cx - 11;
+            for (const int d : kSize) { cv.fill(tx, (s ? y0 + kPillH - 6 : y0 + 5) - d / 2, d, d, kCapInk); tx += d + 3; }
+        }
         if (f.wait.mutes >> li & 1) waitMark(cv, f.wait, cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, 4);
     }
 }
@@ -244,12 +276,14 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
 
 // The still picture under an engine's scene (gfx/scenes), or null: another page, or none on the card.
 static const Backdrop* sceneBackdrop(const Ui& ui) {
-    if (ui.mode() != Mode::Sound || ui.page() < kFaceEngine) return nullptr;
+    if (ui.mode() != Mode::Sound) return nullptr;
     const core::UnitId engine = ui.project().sounds[ui.part()].engine;
+    if (engine == core::unit::Sampler && samplerScene(ui.page())) return views::backdropOf(engine);
+    if (ui.page() < kFaceEngine) return nullptr;
     int n = 0;
     const engines::PageDef* pages = enginePages(engine, &n);
     const int at = enginePageOf(ui.page());
-    return at < n && sceneOf(engine, pages[at]) ? views::backdropOf(engine) : nullptr;
+    return at < n && hasScene(engine, pages[at]) ? views::backdropOf(engine) : nullptr;
 }
 
 void drawScreen(Canvas& cv, const Ui& ui) {

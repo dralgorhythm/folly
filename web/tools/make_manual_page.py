@@ -19,7 +19,7 @@ has stops the build with the line to change. So after a change to the controls:
 
 Tokens: {{key:NAME}} {{knob:PAGE/LABEL}} (PAGE: a page, a page and face "BODY FILTER", an engine, a world, or a facts.json screen)
 {{n:lanes}} {{word:lanes}} (the number, as a word) {{list:PRISM/MODEL}} {{toast:NoCard}} {{ref:chapter}} {{shot:state|caption}}
-Tables: {{panel}} {{keys}} {{knobs:PAGE}} {{knobs:PAGE/FACE|title}} {{screen:NAME|title}} {{engine:PRISM}} {{worlds}} {{engines}} {{colourplus}} {{listens}} {{models:DELAY}} {{cards:Starter}} {{messages}}
+Tables: {{panel}} {{keys}} {{knobs:PAGE}} {{knobs:PAGE/FACE|title}} {{screen:NAME|title|words section}} {{engine:PRISM}} {{worlds}} {{engines}} {{colourplus}} {{listens}} {{models:DELAY}} {{cards:Starter}} {{messages}}
 {{install:HEADING}} {{notices}} {{mdtable:docs/MIDI.md}} {{include:credits.md}}"""
 import html, json, os, re, subprocess, sys, tempfile
 
@@ -91,7 +91,7 @@ class Controls:
     @staticmethod
     def label(k):
         k = k.strip().strip("*").replace(" (SHIFT: more)", "")
-        return "" if k == "—" else re.sub(r" \d+$", "", k)   # (MIX's "LEVEL 1" is lane 1's LEVEL)
+        return "" if k == "—" else re.sub(r" G?\d+$", "", k)   # (MIX's "LEVEL 1" is lane 1's LEVEL, the song page's "BARS G1" Ground 1's BARS)
 
     def faces(self, page, lane=None):
         return [r for r in self.rows if r[0] == page and (lane is None or r[2] == lane)]
@@ -208,11 +208,12 @@ class Manual:
 
     def screen(self, arg):
         name, _, title = arg.partition("|")
+        title, _, also = title.partition("|")   # (a words section to look in after the screen's own)
         if name not in self.facts["screens"]:
             raise Wrong(f"no screen {name} in facts.json")
         self.page_named.add(name.split()[0])
         knobs = [re.sub(r" \d+$", "", k) for k in self.facts["screens"][name]]
-        return self.grid(title or name, knobs, name, name.split()[0])
+        return self.grid(title or name, knobs, name, name.split()[0], *filter(None, [also]))
 
     def engine(self, name):
         """One engine's own pages: everything but the COLOUR faces every lane shares."""
@@ -493,7 +494,7 @@ class Manual:
 
     # ---- the pictures
     def stale(self):
-        now = dict(line.split() for line in read("tests/app/golden/hashes.txt").splitlines() if line)
+        now = {f[:-5]: read(f"tests/app/golden/{f}").strip() for f in os.listdir(f"{ROOT}/tests/app/golden") if f.endswith(".hash")}
         states = sorted(set(self.shot_used))
         gone = [s for s in states if s not in now]
         if gone:

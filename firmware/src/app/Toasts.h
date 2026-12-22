@@ -58,15 +58,24 @@
     X(TooManyWaiting, "TOO MANY CHANGES WAITING")           \
     X(ThrownA, "LANE # INTO A")                             \
     X(ThrownB, "LANE # INTO B")                             \
+    X(MoveController, "NOW MOVE A CONTROLLER")              \
+    X(ControllerHas, "CC # TURNS @")                        \
+    X(ControllerForgot, "CC # FORGOTTEN")                   \
+    X(ControllersFull, "CONTROLLER LIST FULL")              \
+    X(NotLearnable, "NO CONTROLLER FOR @")                  \
     X(ThrowLatched, "LANE # THROW LATCHED")                 \
     X(ThrowOff, "LANE # THROW OFF")                         \
     X(SendOn, "SEND @ ON")                                  \
     X(SendOff, "SEND @ OFF")                                \
+    X(OnHere, "@ ON IN G#")                                 \
+    X(OffHere, "@ OFF IN G#")                               \
     X(InsertOn, "LANE # INSERT ON")                         \
     X(InsertOff, "LANE # INSERT OFF")                       \
     /* TEMP, REC, PRINT */                                  \
     X(Temp, "TEMP")                                         \
     X(TempFull, "TEMP IS FULL")                             \
+    X(Morphing, "MORPH")                                    \
+    X(NothingToMorph, "TURN KNOBS WITH TEMP")               \
     X(TweakKept, "TWEAK KEPT")                              \
     X(NothingToKeep, "NOTHING TO KEEP")                     \
     X(RecOn, "REC ON")                                      \
@@ -75,7 +84,9 @@
     X(TapsNotKept, "TAPS ARE NOT KEPT")                     \
     X(KitNotKept, "KIT IS NOT KEPT")                        \
     X(ChangesKept, "# CHANGES KEPT")                        \
+    X(SongMade, "SONG MADE: # SLOTS")                       \
     X(SongFullLost, "SONG FULL: # LOST")                    \
+    X(RecWritesThese, "REC WRITES THESE")                    \
     X(RecWritesSteps, "REC WRITES STEP LANES")              \
     X(RecDeviceOnly, "REC: DEVICE ONLY")                    \
     X(Recorder, "RECORDER")                                 \
@@ -84,6 +95,9 @@
     X(PrintedLocksLost, "PRINTED, # LOCKS LOST")            \
     X(PhrasePrinted, "PHRASE PRINTED")                      \
     /* phrases (the SOURCE page) */                         \
+    X(NameKept, "@ KEPT")                                   \
+    X(NameReplaced, "@ REPLACED")                           \
+    X(KeptLocksLost, "KEPT, # LOCKS LOST")                  \
     X(PhraseTableFull, "PHRASE TABLE FULL")                 \
     /* cards and harmony */                                 \
     X(StartersMakeGrounds, "STARTERS MAKE GROUNDS")         \
@@ -129,6 +143,7 @@
     X(PatternEmpty, "GROUND # IS EMPTY")                     \
     X(PatternEmptied, "GROUND # EMPTIED")                    \
     X(Undone, "UNDONE: @")                                  \
+    X(CalledOff, "CALLED OFF: @")                           \
     X(Redone, "REDONE: @")                                  \
     X(UndoneOne, "ONE STEP UNDONE")                         \
     X(RedoneOne, "ONE STEP REDONE")                         \
@@ -166,6 +181,7 @@
     X(ReplaceAgain, GLYPH_OK " AGAIN REPLACES @")                  \
     X(PresetSaved, "@ SAVED")                               \
     X(KitLanding, "KIT STILL LANDING")                      \
+    X(SongHasKit, "THE SONG'S KIT: STOP")     \
     X(ToLane, "@ > LANE #")                                 \
     X(VoicesCut, "VOICES CUT TO #")                         \
     X(LaneNowSampler, "LANE # NOW SAMPLER")                 \
@@ -228,6 +244,8 @@
     X(NoSamplesOnCard, "NO SAMPLES ON CARD")                \
     X(NeedsArpMode, "NEEDS AN ARP MODE")                    \
     X(NeedsChord, "NEEDS A CHORD")                          \
+    X(ArpSplitsStep, "ARP SPLITS THE STEP")                 \
+    X(HitsFirst, "TURN HITS FIRST")                         \
     X(ArpPlaysChord, "ARP PLAYS THE CHORD")                 \
     X(NeedsMidiChannel, "NEEDS A MIDI CHANNEL")             \
     X(LineInOnly, "LINE IN ONLY")                           \
@@ -262,6 +280,8 @@
     X(NothingCopied, "NOTHING COPIED: C COPIES THE LANE") \
     X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING " CLEARS THEM") \
     X(PatternLocksFull, "NO ROOM FOR MORE LOCKS") \
+    X(UndoAgainStops, "RIGHT S AGAIN STOPS AND UNDOES @") \
+    X(RedoAgainStops, "RIGHT S AGAIN STOPS AND REDOES @") \
     X(NothingToUndo, "NOTHING TO UNDO") \
     X(TempHoldsNothing, "TEMP HOLDS NOTHING") \
     X(NothingToRedo, "NOTHING TO REDO") \

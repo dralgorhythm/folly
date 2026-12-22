@@ -43,6 +43,11 @@ KINDS = {
     "length":         (("target", "steps"), "when", ("sets", "shortens", "lengthens")),
     "swing":          (("by",), "when", ("raises", "lowers", "adds", "drops")),
     "next_phrase":    (("target",), "when", ("plays",)),
+    "key":            (("semitones",), "what", ("raises", "lowers")),
+    "scale":          (("scale",), "what", ("sets",)),
+    "turn_chords":    (("slots",), "what", ("starts",)),
+    "pedal":          ((), "what", ("holds",)),
+    "turnaround":     ((), "when", ("turns",)),
     "swap_phrases":   ((), "when", ("swaps",)),
     "duck":           (("by",), None, ("raises", "lowers", "pumps", "deepens")),
     "replay":         (("target", "bars", "mischief"), "when", ("repeats",)),
@@ -187,6 +192,16 @@ def check(deck, params, knobs):
                 errs.append("%s: plain line does not name SWING" % tag)
             if kind == "swap_phrases" and not says(c["plain"], "phrases"):
                 errs.append("%s: plain line does not name the phrases" % tag)
+            if kind == "key" and (not isinstance(e.get("semitones"), int) or not 1 <= abs(e["semitones"]) <= 11 or not says(c["plain"], "KEY")):
+                errs.append("%s: key moves 1 to 11 semitones either way, and the plain line names KEY" % tag)
+            if kind == "scale" and (e.get("scale") not in scales()[1:] or not says(c["plain"], e["scale"])):
+                errs.append("%s: scale is one of %s, and the plain line names it" % (tag, ", ".join(scales()[1:])))
+            if kind == "turn_chords" and e.get("slots") not in range(1, 8):
+                errs.append("%s: turn_chords starts 1 to 7 slots later" % tag)
+            if kind in ("turn_chords", "pedal") and not (says(c["plain"], "chord") or says(c["plain"], "chords")):
+                errs.append("%s: plain line does not name the chords" % tag)
+            if kind == "turnaround" and not says(c["plain"], "TURNAROUND"):
+                errs.append("%s: plain line does not name TURNAROUND" % tag)
             if kind == "duck" and not says(c["plain"], "DUCK"):
                 errs.append("%s: plain line does not name DUCK" % tag)
             if kind == "repeat" and e.get("hits") not in (2, 3, 4):
@@ -208,6 +223,12 @@ def check(deck, params, knobs):
     return errs
 
 
+def scales():
+    """The scales' names in kScales order, from app/Theory.h."""
+    text = open(os.path.join(REPO, "firmware", "src", "app", "Theory.h")).read()
+    return re.findall(r'\{"([A-Z ]+)",\s*\d+,', text[text.index("Scale kScales[]"):text.index("};", text.index("Scale kScales[]"))])
+
+
 def colour_index():
     """COLOUR's ParamDef index by name, from engines/ColourParams.h's enum (append-only)."""
     text = open(os.path.join(REPO, "firmware", "src", "engines", "ColourParams.h")).read()
@@ -225,7 +246,7 @@ TARGETS = {"selected": "Selected", "busiest": "Busiest", "quietest": "Quietest",
            "harmony": "Harmony", "air": "Air", None: "None"}
 DO = {"offset": "Offset", "mute": "Mute", "world_knob": "WorldKnob", "reseed": "Reseed", "cycle": "Cycle", "rate": "Rate",
       "mask": "Mask", "swap_worlds": "Swap", "resting_energy": "Rest", "repeat": "Repeat", "pitch": "Pitch", "length": "Length", "duck": "Duck", "swing": "Swing", "swap_phrases": "SwapPhrases",
-      "next_phrase": "NextPhrase", "replay": "Replay"}
+      "next_phrase": "NextPhrase", "key": "Key", "scale": "Scale", "turn_chords": "TurnChords", "pedal": "Pedal", "turnaround": "Turnaround", "replay": "Replay"}
 
 
 def table(deck, knobs):
@@ -256,8 +277,12 @@ def table(deck, knobs):
                 by = 1 if e["times"] == 2 else -1
             elif kind == "repeat":
                 by = e["hits"]
-            elif kind == "pitch":
+            elif kind in ("pitch", "key"):
                 by = e["semitones"]
+            elif kind == "turn_chords":
+                by = e["slots"]
+            elif kind == "scale":
+                arg = "%d /* %s */" % (scales().index(e["scale"]), e["scale"])
             elif kind == "length":
                 by = e["steps"]
             elif kind == "replay":

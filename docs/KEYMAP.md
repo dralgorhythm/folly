@@ -12,7 +12,7 @@ The device's messages say what happened; this page says how. Every page key open
 | triangle | press | anywhere | play, or stop |
 | triangle | REC held + | anywhere | keep recording on until REC again (and play) |
 | large ring | press | anywhere | record what the lane keys play into the steps, until REC or STOP (stopped: from PLAY on) |
-| large ring | press | DECK SONG | the song plays (on any page): what lands goes into it where it lands, mutes, FILL, cards and chords, until REC or STOP; the lane keys sound and are not written |
+| large ring | press | DECK SONG | the song plays (on any page): what lands goes into it where it lands, mutes, FILL, cards and chords, until REC or STOP; the lane keys sound and are not written. An empty song is made as you play, a slot for each Ground you go to |
 | large ring | SHIFT + | anywhere | open the audio recorder |
 | large ring | hold | anywhere | record for as long as it is held |
 | + | press | anywhere | the lane before |
@@ -32,6 +32,7 @@ The device's messages say what happened; this page says how. Every page key open
 | ◁ | SHIFT + | HARMONY | the slot cursor back one slot |
 | three bars | press | anywhere | HOME, SOURCE, MIX, LISTEN: open the sound of the lane picked |
 | three bars | SHIFT + | EXCITE, BODY, COLOUR | save the lane's sound as a preset |
+| three bars | SHIFT + | SOURCE | keep the lane's own steps as a phrase of this song (MINE 1 to 8), for any lane's PHRASE knob |
 | three bars | press | STEP | the step under the cursor on or off |
 | three bars | press | HARMONY | BORROW the slot's chord from the parallel scale, or put it back in key |
 | three bars | SHIFT + | HARMONY | TURNAROUND on or off: the last bar of a held FILL plays the V, and the bar line it drops on the I |
@@ -45,6 +46,7 @@ The device's messages say what happened; this page says how. Every page key open
 | three bars | press | DECK SONG | a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1) |
 | three bars | SHIFT + | DECK SONG | deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing) |
 | three bars | press | FX | the desk: open the SLOTS row of the knob turned last; SLOTS: back to the desk |
+| three bars | SHIFT + | FX | SLOTS, a send's row, DUCK's or MIX's (PUNCH): that effect off while this Ground plays, or on again |
 | three bars | press | WORLD | choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane |
 | ▷ | press | anywhere | the page's face after (a page of one face: the lane after) |
 | ▷ | press | HOME | the Ground after |
@@ -52,7 +54,7 @@ The device's messages say what happened; this page says how. Every page key open
 | ▷ | SHIFT + | HARMONY | the slot cursor on one slot |
 | C | press | anywhere | copy the lane's rhythm and steps (never its sound) |
 | C | SHIFT + | anywhere | copy the whole Ground |
-| small ring | press | anywhere | clear the lane's edits (a step lock open: its locks) |
+| small ring | press | anywhere | clear the lane's edits: written steps all go, a rhythm or a world plays on (a step lock open: its locks) |
 | small ring | twice | anywhere | empty the lane |
 | small ring | hold | HOME | empty the Ground (the sounds stay) |
 | small ring | press | DECK TABLE | the picked card leaves the hand (down on the table, it lifts first) |
@@ -92,7 +94,8 @@ The device's messages say what happened; this page says how. Every page key open
 | L | press | anywhere | HOME |
 | I | press | anywhere | opens INFO (HARMONY, SETUP); again: HOME |
 | I | hold | anywhere | HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot, or into the song while it plays), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the slot at the cursor |
-| S (right) | press | anywhere | undo: every press and every turn, the last first |
+| I | hold | anywhere | MIDI: + a turned knob, then move a controller: it turns that knob from now on (the small ring instead: its controller is forgotten); + TEMP instead of a knob: it is MORPH, a pedal into what the last TEMP hold turned |
+| S (right) | press | anywhere | undo: what still waits for the bar, then every press and every turn, the last first |
 | S (right) | SHIFT + | anywhere | redo what undo took back |
 | nine dots | hold | anywhere | the other half of a key (SHIFT + it) |
 | lane keys 1-10 | press | HOME | play the lane's sound and select the lane |

@@ -1,6 +1,6 @@
 #pragma once
 // A kit (design 16.3, issue C07 #335): the ten lane sounds and the effect settings, with no rhythm. Loading one swaps every sound and keeps the
-// Grounds. A kit file is the project file's KIT and FX sections on their own (app/ProjectFile.h v10::writeKit): no new format, so any
+// Grounds. A kit file is the project file's KIT and FX sections on their own (app/ProjectFile.h v10::encodeKit): no new format, so any
 // project file also reads as a kit. The kit bank is the kits the device holds in RAM, read from the card when it starts, so nothing on a
 // landing path reads the card (16.5).
 #include <string.h>
@@ -41,6 +41,15 @@ struct KitSwapLog {
     volatile uint8_t settled = 0;       // landings whose other Grounds the main loop has cleared (main loop)
     volatile uint16_t engineLanes = 0;  // written before `landed`
     Kit* staged = nullptr;              // the kit waiting to land (main.cpp gives it a slot on the SDRAM heap)
+};
+// The song's kit (a song slot may name one, RowSlot::kit): on while the song plays on other sounds than the player's (app/KitSwap.h).
+struct SongKitLog {
+    Kit* home = nullptr;             // the player's own sounds and effects while the song's are on, without what cards and TEMP add (a slot on the SDRAM heap)
+    volatile uint8_t ready = 0;      // KitSwapLog::staged holds this slot kit (RowSlot::kit) for the song, 0 nothing (main loop)
+    volatile uint8_t on = 0;         // the slot kit sounding, 0 the player's own (sequencer)
+    volatile uint16_t lanes = 0;     // the lanes it changes the engine of: their engine locks are the player's engine's, and rest (sequencer)
+    volatile uint32_t moved = 0;     // counted at each change of it (sequencer)
+    uint32_t epoch() const { return on ? moved : 0; }   // whose values the sounds and the effects are: 0 the player's
 };
 inline bool kitPending(const KitSwapLog& k) { return k.posted != k.landed; }
 

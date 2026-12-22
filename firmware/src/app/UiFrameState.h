@@ -21,6 +21,7 @@ struct TransportView {
     uint8_t playing = 0, songPlaying = 0, pat = 0, fill = 0, songIdx = 0, playRow = 0, repLeft = 0;
     int8_t nextPat = -1;
     int16_t shownStep = -1;
+    uint16_t bpm = 0;   // the tempo heard (app/Transport.h tempoHeard)
 };
 
 // What the player asked for that has not happened yet: it waits for the bar line (core/Landing.h) or, a Ground, for the end of the one playing.
@@ -52,6 +53,9 @@ struct UiFrameState {
     LaneTrack track[cap::kLanes];   // what the lanes that play by themselves just played (HOME; empty elsewhere)
     uint8_t glow[cap::kLanes] = {};   // HOME: how lit each lane's swatch is, 0..255: full on a hard hit, then down in kGlowSteps
     uint8_t energy = 1;         // the Energy level sounding (EnergyLevel); stopped, the one the Ground rests at
+    uint16_t cards[kTableSlots] = {};      // the card on each slot of the table, 0: none
+    CardLife cardLeft[kTableSlots] = {};   // the bars it has left
+    uint16_t thrown[cap::kSendSlots] = {}; // THROW: the lanes thrown into each send slot, a bit a lane
     bool hand = false;          // HAND held: the hand over the page (gfx drawHand)
 };
 

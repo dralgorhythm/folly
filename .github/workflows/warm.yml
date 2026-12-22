@@ -18,17 +18,34 @@ env:
   CMAKE_C_COMPILER_LAUNCHER: ccache
   CMAKE_CXX_COMPILER_LAUNCHER: ccache
 jobs:
+  # In four slices, each with its own cache (tools/ccache_slice.sh): a changed core header is half the build, 7 minutes on one runner, and with merges
+  # close together the next warm waited behind it. On 2026-12-22 half of the PR runs restored a cache too old for their main, 3.5 minutes each on average.
   host:
     runs-on: ubuntu-26.04   # T1's image: ccache keys on the compiler
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { slice: [0, 1, 2, 3] }
+    env:
+      SLICE: ${{ matrix.slice }}
+      SLICES: 4   # ci.yml's T1 restores each of them
+      CCACHE_MAXSIZE: 50M   # a build is 14 MB of it: the last few versions of main
+      CMAKE_C_COMPILER_LAUNCHER: ${{ github.workspace }}/tools/ccache_slice.sh
+      CMAKE_CXX_COMPILER_LAUNCHER: ${{ github.workspace }}/tools/ccache_slice.sh
+      CMAKE_C_LINKER_LAUNCHER: "true"     # a slice has nothing to link
+      CMAKE_CXX_LINKER_LAUNCHER: "true"
     steps:
       - uses: actions/checkout@v4
-      - run: tools/ci_apt.sh cmake g++ make ccache
+      - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
+        run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with: { path: .ci-debs, key: "debs-host-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
+      - run: tools/ci_apt.sh host keep
       - uses: actions/cache/restore@v4
-        with: { path: .ccache, key: "ccache-host-${{ github.sha }}", restore-keys: ccache-host- }
+        with: { path: .ccache, key: "ccache-host-${{ matrix.slice }}-${{ github.sha }}", restore-keys: "ccache-host-${{ matrix.slice }}-" }
       - run: cmake -S tests -B tests/build >/dev/null && cmake --build tests/build -j"$(nproc)" >/dev/null && ccache -s
       - uses: actions/cache/save@v4
-        with: { path: .ccache, key: "ccache-host-${{ github.sha }}" }
+        with: { path: .ccache, key: "ccache-host-${{ matrix.slice }}-${{ github.sha }}" }
   arm:
     runs-on: ubuntu-latest  # T2's image
     timeout-minutes: 20
@@ -39,7 +56,7 @@ jobs:
       - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
         run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
-        with: { path: .arm-debs, key: "arm-debs-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
+        with: { path: .ci-debs, key: "debs-arm-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
       - run: tools/ci_apt.sh arm keep
       - uses: actions/cache/restore@v4
         with: { path: .ccache, key: "ccache-arm-${{ github.sha }}", restore-keys: ccache-arm- }
@@ -52,5 +69,6 @@ jobs:
             base-link.log
             base-link.map
           key: arm-link-map-${{ env.tree }}
+      - run: tools/staged_build.sh || true   # its objects too; ci.yml judges it
       - uses: actions/cache/save@v4
         with: { path: .ccache, key: "ccache-arm-${{ github.sha }}" }

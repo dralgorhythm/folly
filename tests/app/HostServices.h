@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "SaveTo.h"
 #include "app/PhraseBank.h"
 #include "app/HotSet.h"
 #include "app/ProjectFile.h"
@@ -97,6 +98,14 @@ class HostServices : public app::Services {
     // the card's phrases (none: the factory's); chordPhrase() is a bank of one, a chord part from a MIDI file (app/MidiPhrase.h)
     const app::PhraseBank* bank = nullptr;
     const app::PhraseBank* phrases() const override { return bank; }
+    std::string controllers;   // CATHODE/MIDI.TXT
+    int controllerWrites = 0;
+    bool readControllers(char* text, size_t cap) override {
+        if (controllers.empty() || controllers.size() >= cap) return false;
+        memcpy(text, controllers.c_str(), controllers.size() + 1);
+        return true;
+    }
+    bool writeControllers(const char* text, size_t n) override { controllers.assign(text, n); ++controllerWrites; return true; }
     static const app::PhraseBank& chordPhrase() {
         static app::PhraseBank b;
         static app::Phrase store;

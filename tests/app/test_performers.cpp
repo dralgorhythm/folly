@@ -129,7 +129,7 @@ void sectionCards() {
                 const RoleGroup g = roleDesc(pj->sounds[l].role).group;
                 const bool in = floor ? g == RoleGroup::Floor : g == RoleGroup::Harmony || g == RoleGroup::Air;
                 any = any || (in && !song->sounds[l].mute);
-                ok(pj->sounds[l].mute == (in ? 1 : song->sounds[l].mute), std::string(s.name) + ": " + key + " mutes its section and no other lane");
+                ok(t.mutes(l) == (took && in) && pj->sounds[l].mute == song->sounds[l].mute, std::string(s.name) + ": " + key + " mutes its section and no other lane, and writes no mute");
             }
             ok(took == any, std::string(s.name) + ": " + key + " lands when its section plays");
             if (took) t.lift(*pj, CardSlot::Where, c);
@@ -185,6 +185,40 @@ void pageTurns() {
     r.ui->layerDown(kKick); r.ui->layerUp(kKick);
     hand(r, 0);
     ok(!r.tp.cards.any(), "a lane of steps has no page to turn: refused");
+}
+
+// The harmony's cards (design 14.5) on Night Map, C MINOR i VI iv V*: what each moves, and the way home when LENGTH was turned meanwhile.
+void harmonyCards() {
+    const auto pj = std::unique_ptr<Project>(new Project);
+    makeFactoryProject(0, *pj);
+    dealStarter(*pj, cardId("S06"), 0, true);
+    const auto song = copyOf(*pj);
+    Progression& pr = pj->grounds[0].prog;
+    const Progression was = pr;
+    const CardCtx c{0, 0, nullptr};
+    CardTable t;
+    const auto home = [&](const char* what) { t.lift(*pj, CardSlot::What, c); ok(differs(*pj, *song).empty(), std::string(what) + " lifts home" + differs(*pj, *song)); };
+    ok(t.land(*pj, cardId("M23"), c) && pj->key == 2, "Up the Stairs: C becomes D");
+    home("the key");
+    pj->key = 11;
+    ok(t.land(*pj, cardId("M23"), c) && pj->key == 1, "B goes round to C#");
+    t.lift(*pj, CardSlot::What, c);
+    pj->key = song->key;
+    ok(t.land(*pj, cardId("M24"), c) && !strcmp(kScales[pj->scale].name, "LYDIAN"), "Other Weather: LYDIAN");
+    home("the scale");
+    ok(t.land(*pj, cardId("M26"), c) && pr.length == 1 && pr.slots[0].degree == was.slots[0].degree, "Stay Here: the first chord alone");
+    home("the pedal");
+    ok(t.land(*pj, cardId("M25"), c) && pr.slots[0].degree == was.slots[1].degree && pr.slots[was.length - 1].degree == was.slots[0].degree,
+       "Late to the Story: the second chord first, the first one last");
+    ok(t.land(*pj, cardId("M27"), c) && pr.turnaround == 1, "The Way Home: TURNAROUND on, beside the turned chords");
+    t.lift(*pj, CardSlot::When, c);
+    ok(pr.turnaround == 0, "and off again");
+    pr.length = 2;
+    t.lift(*pj, CardSlot::What, c);
+    ok(!memcmp(pr.slots, was.slots, sizeof pr.slots) && pr.length == 2, "a LENGTH turned under it stays, and every chord is back in its slot");
+    pr = was;
+    pr.length = 1;
+    ok(!t.land(*pj, cardId("M25"), c) && !t.land(*pj, cardId("M26"), c) && !t.any(), "one chord: nothing to turn or to hold, both refused");
 }
 
 void everyCard() {
@@ -610,6 +644,7 @@ int main() {
     sectionCards();
     phrasesTrade();
     pageTurns();
+    harmonyCards();
     twoOnTheRest();
     everyCard();
     nothingWaitsForTheNextSong();

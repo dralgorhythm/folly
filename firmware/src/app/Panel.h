@@ -89,6 +89,7 @@ class Panel {
     // The selected lane's sound: the one context every sound page, BROWSE, SAVE and the effects' per-sound rows act on (design L11: no PART key).
     // A lane owns its sound (v10): sound i is lane i's.
     int curSound() const { return ps.sel; }
+    bool songsEngine() const { return tp_.songKit.lanes >> ps.sel & 1; }   // the lane plays another engine than the player's: the song's kit is on (app/KitSwap.h)
     Sound& sound() { return pj_.sounds[curSound()]; }
     const Sound& sound() const { return pj_.sounds[curSound()]; }
     bool isSamplerPart(int s) const { return pj_.sounds[s].engine == core::unit::Sampler; }
@@ -96,7 +97,7 @@ class Panel {
     int curLaneIndex() const;          // the lane whose sampler pages are edited (the selected one: it owns the sound)
     bool pageExists(int page) const;
     int trackerRows() const;           // the longest lane on show
-    bool laneHasContent(int ln) const; // a rhythm or a tapped step, on the Ground on show
+    bool laneHasContent(int ln) const; // something plays it (lanePlaysOn), or it has a tapped step: on the Ground on show
     void switchEngine(int ln, bool sampler);   // lane ln's sound to PRISM or the sampler, at its start (its engine locks go)
     // Lane ln (the Ground on show) plays phrase `ph` from its next bar line: kept in the project's table (keepPhrase), LENGTH the phrase's (up to
     // LENGTH's top), ROTATE inside it. False: the table is full of phrases lanes play (nothing changes). Holds the audio: the sequencer reads both.

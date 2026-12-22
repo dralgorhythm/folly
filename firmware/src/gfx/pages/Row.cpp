@@ -1,5 +1,6 @@
 #include "app/Cards.h"
 #include "app/KeyMap.h"
+#include "app/KitSwap.h"
 #include "app/LaneTrack.h"
 #include "app/Row.h"
 #include "gfx/ArtPixel.h"
@@ -56,7 +57,10 @@ void drawSheet(Canvas& cv, const Project& pj, int ground, int x, int bar, int ph
 
 void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
-    const int n = pj.rowLen, cur = ui.rowCursor();
+    const app::SongDraft* made = f.tp.playing ? ui.draft() : nullptr;   // a song being made by playing it: its slots are not in the project yet
+    const app::RowSlot* row = made ? made->slots : pj.row;
+    const int n = made ? f.tp.playRow + 1 : pj.rowLen, cur = made ? n - 1 : ui.rowCursor();
+    const auto slotSteps = [&](int s) { return (uint32_t)pj.grounds[row[s].ground].bars * cap::kStepsPerBar * row[s].times; };
     const bool live = f.tp.playing && f.tp.songPlaying;
     constexpr int kX = 32, kW = 896;
     Text t;
@@ -76,12 +80,13 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         return;
     }
     uint32_t total = 0;
-    for (int s = 0; s < n; ++s) total += app::rowSlotSteps(pj, s);
-    t.num(n).add(n == 1 ? " SLOT" : " SLOTS").add(GLYPH_DOT).num((int)(total / cap::kStepsPerBar)).add(" BARS").add(GLYPH_DOT).add(pj.rowLoop ? "LOOPS" : "PLAYS ONCE");
+    for (int s = 0; s < n; ++s) total += slotSteps(s);
+    t.num(n).add(n == 1 ? " SLOT" : " SLOTS").add(GLYPH_DOT).num((int)(total / cap::kStepsPerBar)).add(" BARS");
+    if (!made) t.add(GLYPH_DOT).add(pj.rowLoop ? "LOOPS" : "PLAYS ONCE");
     if (live) t.add(ui.taking() ? GLYPH_DOT "RECORDING" : GLYPH_DOT "PLAYING");
     else t.add(GLYPH_DOT "PLAY STARTS AT SLOT ").num(cur + 1);
     cv.text(F::kMono400_16, 224, 101, t.c_str(), kInk);
-    if (live && f.tp.playRow < n) {   // the card on its way, and how far off it is
+    if (live && !made && f.tp.playRow < n) {   // the card on its way, and how far off it is
         const int s = f.tp.playRow;
         const uint32_t gl = app::rowSlotSteps(pj, s) / pj.row[s].times, in = f.tp.shownStep >= 0 ? (uint32_t)f.tp.shownStep % gl : 0;
         int bars = 0;
@@ -105,9 +110,9 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     uint32_t at = 0;
     int ev = 0;
     for (int s = 0; s < n; ++s) {
-        const app::RowSlot& sl = pj.row[s];
+        const app::RowSlot& sl = row[s];
         const Ground& g = pj.grounds[sl.ground];
-        const uint32_t steps = app::rowSlotSteps(pj, s), gl = steps / sl.times;
+        const uint32_t steps = slotSteps(s), gl = steps / sl.times;
         const int x0 = kX + (int)((uint64_t)at * kW / total), x1 = kX + (int)((uint64_t)(at + steps) * kW / total);
         const int w = x1 - x0 - 2 > 6 ? x1 - x0 - 2 : 6;   // count-ok: pixels
         const bool on = live && f.tp.playRow == s;
@@ -146,8 +151,11 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         if (g.bars > 1) t.add("BAR ").num(bar + 1).ch('/').num(g.bars).add("  ");
         t.ch('x').num(sl.times);
         cv.text(F::kMono400_16, x + kSheetW - 14, kSheetY + 18, t.c_str(), kCardInk, Align::Right);
+        const char* kit = app::slotKitName(sl.kit);
+        const int pitch = kit && sl.times > 8 ? 8 : 16;   // count-ok: pixels, and the times that fit beside a kit's name
         for (int k = 0; k < sl.times; ++k)   // its times over, the ones played inked in
-            cv.fill(x + 14 + k * 16, kSheetY + kSheetH - 25, 10, 6, on && k <= pass ? kCardInk : kThread, 255, 3);
+            cv.fill(x + 14 + k * pitch, kSheetY + kSheetH - 25, pitch - 6 < 4 ? 4 : pitch - 6, 6, on && k <= pass ? kCardInk : kThread, 255, 3);   // count-ok: pixels
+        if (kit) cv.text(F::kMono400_16, x + kSheetW - 14, kSheetY + kSheetH - 33, kit, kCardInk, Align::Right);
     }
 }
 

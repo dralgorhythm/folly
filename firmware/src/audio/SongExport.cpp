@@ -3,6 +3,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "app/KitSwap.h"
 #include "app/MidiExport.h"
 
 namespace audio {
@@ -53,16 +54,24 @@ double songLength(const Project& pj, int song) {
 
 }  // namespace
 
+// The model says which lanes play on a Ground (app::lanePlaysOn); a loop in SYNC plays by itself, on any. The row's mutes count from where they
+// land: a lane muted in the project gets its file if the song opens it over a Ground it plays on.
 bool SongExport::lanePlays(const Project& pj, int song, int lane) {
-    if (song == app::kRowSong) {   // the row: a lane that plays in any of its Grounds
-        for (int s = 0; s < pj.rowLen; ++s) if (lanePlays(pj, pj.row[s].ground, lane)) return true;
-        return false;
-    }
     const Sound& so = pj.sounds[lane];
-    if (so.mute || so.engine == core::kNoUnit) return false;
-    if (so.engine == core::unit::Sampler && so.params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] == SLICE_SYNC) return true;
-    const Ground& g = pj.grounds[song];
-    for (int i = 0; i < g.lanes[lane].len; ++i) if (stepPlays(g, lane, i, false)) return true;
+    const bool loop = so.engine == core::unit::Sampler && so.params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] == SLICE_SYNC;
+    const auto on = [&](int ground) { return loop || app::lanePlaysOn(pj, pj.grounds[ground], lane); };
+    if (song != app::kRowSong) return !so.mute && on(song);
+    bool muted = so.mute != 0;
+    for (int s = 0, e = 0; s < pj.rowLen; ++s) {
+        bool open = !muted;
+        for (; e < pj.nRowEvents && pj.rowEvents[e].slot == s; ++e) {
+            const core::Landing& l = pj.rowEvents[e].what;
+            if (l.kind != core::LandKind::MuteSet || l.a != lane) continue;
+            muted = l.v != 0;
+            open = open || !muted;
+        }
+        if (open && on(pj.row[s].ground)) return true;
+    }
     return false;
 }
 
@@ -120,6 +129,7 @@ void SongExport::startSong() {
     if (song_ == app::kRowSong) {   // the sequencer follows the row from its first slot (Sequencer::rowStart sets the Ground)
         tp_.songPlaying = 1;
         tp_.startRow = 0;
+        app::songKitStage(pj_, tp_, 0);
         tp_.nextPat = -1;
     } else {
         tp_.songPlaying = 0;
@@ -223,6 +233,7 @@ bool SongExport::step(ExportStatus& s, int blocks) {
 
     for (int b = 0; b < blocks; ++b) {
         float l[kBlock], r[kBlock];
+        app::songKitStage(pj_, tp_);
         inst_.beginBlock();
         inst_.render(l, r, kBlock);
         if (drain_) {

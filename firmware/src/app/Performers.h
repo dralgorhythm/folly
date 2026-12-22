@@ -1,6 +1,6 @@
 // The song without its performers. A card on the table and a held TEMP write what they do into the song itself, so what is in memory can be the
 // song plus what is being played on it. What is kept is the song alone:
-//   copyClean        a save, the work file and the edit mark take a copy, and on the copy TEMP's values, the cards and the song row's mutes go home. What plays
+//   copyClean        a save, the work file and the edit mark take a copy, and on the copy TEMP's values, the cards and the song row's mutes and kit go home. What plays
 //                    does not move, and the cards stay down.
 //   performersHome   a load, a new song and the undo of a load: here TEMP and the cards go home in memory, the table is cleared and no change
 //                    waits for a bar line any more, so nothing of the old song reaches the next one.
@@ -32,6 +32,7 @@ DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineCo
     const AudioHold hold(engine);   // (some 4 KB: a ramp or a landing may have come since the big copy began, so what performers move is read again, with their logs)
     moved |= grounds();
     memcpy((void*)&out, &pj, offsetof(Project, fx) + sizeof(Project::fx));
+    out.kit = pj.kit;
     for (; moved; moved &= moved - 1) {
         const int g = __builtin_ctz(moved);
         memcpy(out.grounds[g].lanes, pj.grounds[g].lanes, sizeof(Ground::lanes));
@@ -39,10 +40,10 @@ DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineCo
         out.grounds[g].rest = pj.grounds[g].rest;
         out.grounds[g].swing = pj.grounds[g].swing;
     }
-    for (int l = 0; l < kLanes; ++l) out.sounds[l].mute = ownMute(pj, tp, l);
     tempHome(out, tp.temp);
     CardTable t = tp.cards;
     t.home(out);
+    if (tp.songKit.on) putKitPart(out, *tp.songKit.home);
 }
 
 inline void tempOver(TempLog& t) {   // nothing held, nothing to take home
@@ -76,7 +77,8 @@ DBOY_COLD inline void performersHome(Project& pj, Transport& tp, EngineControl& 
     const AudioHold hold(engine);
     tempHome(pj, tp.temp);
     tp.cards.home(pj);
-    songMutesHome(pj, tp);
+    songKitHome(pj, tp);
+    songMutesHome(tp);
     landingsGone(tp);
 }
 
@@ -117,7 +119,7 @@ class Performers final : public TempOverlay {
     // The song stops: its cards and its mutes go home.
     DBOY_COLD void songGoes(core::Tick t, const uint16_t* hits) {
         tp_.cards.songGoes(pj_, ctx(0, hits), [&](int s, uint16_t id) { probe(core::ProbeKind::CardLift, t, s, id >> 8, id & 0xff); });
-        songMutesHome(pj_, tp_);
+        songMutesHome(tp_);
     }
     __attribute__((noinline)) void cardsMove(core::Tick t, uint32_t place, const uint16_t* hits) {
         CardTable& c = tp_.cards;
@@ -184,7 +186,7 @@ class Performers final : public TempOverlay {
     void drop() { nGlide_ = 0; tp_.temp.gliding = 0; }   // (they were another song's, or another kit's)
 
    private:
-    CardCtx ctx(int sel, const uint16_t* hits) { return CardCtx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), (uint8_t)sel, hits, this}; }
+    CardCtx ctx(int sel, const uint16_t* hits) { return CardCtx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), (uint8_t)sel, hits, this, tp_.songMutes, tp_.songMuted}; }
     void probe(core::ProbeKind kind, core::Tick t, int a, int b, int c) const {
         if (probe_) probe_(probeCtx_, core::ProbeEvent{t, kind, (uint8_t)a, (uint8_t)b, (uint8_t)c});
     }

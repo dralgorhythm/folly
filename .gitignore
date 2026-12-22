@@ -29,4 +29,7 @@ __pycache__/
 /web/www/manual.html
 /web/www/credits.html
 /web/www/downloads/
-.arm-debs/
+.ci-debs/
+
+# what screens_golden_test writes beside where it is run, when a picture differs
+golden_actual/

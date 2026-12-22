@@ -34,7 +34,7 @@ struct Block {
 
 // The row of a lane that plays by itself: a thin track in its colour with what it just played on it, a mark a hit, as tall as it was loud. The
 // playhead writes over the pass before, which stays dim ahead of it. Nothing played yet: the track says what will play it.
-static void drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, const LaneTrack& tr, int top, uint32_t c, uint32_t bg, int alpha) {
+static void drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, const LaneTrack& tr, int top, uint32_t c, uint32_t bg, int alpha, bool muted) {
     const LaneHead& ln = g.lanes[li];
     const Block look(pj.sounds[li]);
     const int mid = top + 18;
@@ -65,7 +65,7 @@ static void drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, co
     const int w = Canvas::measure(F::kDisplay600_16, t.c_str(), kLs04);
     const int x = kTrackX + kTrackW - 28 - w;
     cv.fill(x - 8, mid - 2, w + 16, 4, bg);   // the track opens for the words
-    cv.text(F::kDisplay600_16, x, mid - 11, t.c_str(), pj.sounds[li].mute ? kDim : c, Align::Left, kLs04, 0, alpha);
+    cv.text(F::kDisplay600_16, x, mid - 11, t.c_str(), muted ? kDim : c, Align::Left, kLs04, 0, alpha);
 }
 
 // Energy, as a bed of embers over the rows: low and dark at BREAK, high and hot at PEAK, so FILL's climb and its drop are seen as they are
@@ -73,7 +73,6 @@ static void drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, co
 static void drawEmbers(Canvas& cv, const UiFrameState& f) {
     constexpr int kEmbers = cap::kStepsPerBar * 4, kW = 8, kFloor = 84;   // count-ok: four embers a step
     static constexpr uint8_t kHigh[cap::kRanks] = {4, 9, 15, 23};
-    static constexpr uint32_t kHeat[cap::kRanks] = {0x5a4232, 0x964a28, 0xd4703a, 0xffdc9a};
     const int e = f.energy < cap::kRanks ? f.energy : cap::kRanks - 1;
     const int at = f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep % cap::kStepsPerBar : -1;
     for (int k = 0; k < kEmbers; ++k) {
@@ -123,7 +122,11 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const bool flips = f.wait.mutes >> li & 1;
         if (flips) waitMark(cv, f.wait, 84, top + 5, 20, 25, 4);
         if (ui.soloed(li)) cv.text(F::kMono600_18, 95, ty, "S", kGood, Align::Center);
-        else if (mute || flips) cv.text(F::kMono600_18, 95, ty, "M", flips ? kAmber : kWarn, Align::Center);
+        else if (mute || flips) {
+            const bool card = !flips && ui.transport().cards.mutes(li) && !laneMuteSet(pj, ui.transport(), li);   // the M on a card: a card did it, and lifting it brings the lane back
+            if (card) cv.fill(83, top + 6, 20, 23, kCardStock, 255, 4);
+            cv.text(F::kMono600_18, 95, ty, "M", flips ? kAmber : card ? kCardInk : kWarn, Align::Center);
+        }
         else if (ln.arp.mode) cv.text(F::kMono600_18, 95, ty, "A", acc, Align::Center);
         Text nt;
         if (samplerOf(pj, li)) sampleName(nt, ui, li);
@@ -140,7 +143,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int ga = sel ? 255 : kOpacity62;   // unselected lanes: the whole step row at .62
         const bool smp = samplerOf(pj, li), itself = playsByItself(ln);
         const Block look(pj.sounds[li]);
-        if (itself) drawTrack(cv, pat, pj, li, f.track[li], top, mute ? 0x4a4036 : lc, rowBg, ga);
+        if (itself) drawTrack(cv, pat, pj, li, f.track[li], top, mute ? 0x4a4036 : lc, rowBg, ga, ui.muted(li));
         for (int i = 0; i < n; ++i) {
             const int x = jr(232 + i * (cw + 3.0f)), x2 = jr(232 + i * (cw + 3.0f) + cw), w = x2 - x;
             const int y = top + 8, sh = 20;

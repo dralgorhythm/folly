@@ -7,6 +7,7 @@
 
 #include "HostServices.h"
 #include "LaneEd.h"
+#include "app/KitSwap.h"
 #include "app/MidiExport.h"
 #include "app/Row.h"
 #include "app/SampleLib.h"
@@ -76,7 +77,8 @@ static void testSongLeaves() {
     {
         Rig r; setUp(r); *was = *r.pj;
         play(r, 0); to(r, 6);
-        ok(r.pj->sounds[3].mute && !r.pj->sounds[4].mute && r.tp.cards.idAt(CardSlot::What) == water && !same(r, *was), "(the song has moved two mutes and landed a card)");
+        ok(laneMuted(*r.pj, r.tp, 3) && !laneMuted(*r.pj, r.tp, 4) && r.tp.cards.idAt(CardSlot::What) == water && !same(r, *was), "(the song has moved two mutes and landed a card)");
+        ok(!r.pj->sounds[3].mute && r.pj->sounds[4].mute, "and the mutes in the project are still the player's: the song writes none");
         copyClean(*r.pj, r.tp, r.sv, *copy);
         ok(!memcmp((const void*)copy->sounds, (const void*)was->sounds, sizeof was->sounds), "a save while the song plays has the player's mutes and sounds, not the song's");
         to(r, 18);
@@ -89,6 +91,39 @@ static void testSongLeaves() {
         Rig r; setUp(r); *was = *r.pj;
         play(r, 0); to(r, 1000); r.run(2);
         ok(r.tp.songEnds == 1 && same(r, *was) && !r.tp.cards.any() && r.tp.fillLanded == FH_NONE, "a song that ends by itself leaves the same");
+    }
+    {   // R4: a muting card over the song's mutes, either way round. Only the hand writes a lane's mute, so neither can be saved or left behind.
+        const uint16_t box = cardId("M17");   // Music Box: every lane but the highest goes silent
+        const uint8_t slot = (uint8_t)cardById(box)->slot;
+        const auto mutes = [](const Project& a, const Project& b) { for (int l = 0; l < cap::kLanes; ++l) if (a.sounds[l].mute != b.sounds[l].mute) return false; return true; };
+        for (int first = 0; first < 2; ++first) {   // count-ok: the song mutes first, then the card; and the card first
+            Rig r; setUp(r); *was = *r.pj;
+            if (first) { r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, box}); r.run(2); }
+            play(r, 0); to(r, 20);
+            if (!first) { r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, box}); to(r, 22); }
+            ok(r.tp.cards.idAt((CardSlot)slot) == box && r.tp.cards.muted && laneMuted(*r.pj, r.tp, 3), first ? "(the card, then the song's mute)" : "(the song's mute, then the card)");
+            ok(mutes(*r.pj, *was), "while both act, the project's mutes are the player's");
+            copyClean(*r.pj, r.tp, r.sv, *copy);
+            ok(!memcmp((const void*)copy->sounds, (const void*)was->sounds, sizeof was->sounds), "a save now has no lane silenced that the player did not mute");
+            stop(r);
+            r.tp.landings.push({LandKind::CardLift, core::LandGrid::Step, slot, 0, 0}); r.run(2);
+            ok(!r.tp.cards.any() && same(r, *was), "after STOP and the lift, every lane is as the player left it");
+            for (int l = 0; l < cap::kLanes; ++l) ok(laneMuted(*r.pj, r.tp, l) == (was->sounds[l].mute != 0), "and is heard so");
+        }
+    }
+    {   // the last word: a mute the hand flips on a lane a card silences opens it, and the card's lift leaves the hand's word
+        Rig r; setUp(r);
+        const uint16_t box = cardId("M17");
+        const uint8_t slot = (uint8_t)cardById(box)->slot;
+        r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, box}); r.run(2);
+        int l = 0;
+        while (l < cap::kLanes && !r.tp.cards.mutes(l)) ++l;
+        ok(l < cap::kLanes && !r.pj->sounds[l].mute, "(the card silences a lane the player has open)");
+        r.tp.muteFlips[l] = r.tp.muteFlips[l] + 1;
+        r.tp.landings.push({LandKind::MuteFlip, core::LandGrid::Step, (uint8_t)l, 0, r.tp.muteFlips[l]}); r.run(2);
+        ok(!laneMuted(*r.pj, r.tp, l) && !r.pj->sounds[l].mute, "the hand's flip opens it: what is heard turns over");
+        r.tp.landings.push({LandKind::CardLift, core::LandGrid::Step, slot, 0, 0}); r.run(2);
+        ok(!laneMuted(*r.pj, r.tp, l), "and it stays open when the card lifts");
     }
     {   // the hand, meanwhile
         Rig r; setUp(r);
@@ -143,18 +178,18 @@ static void testSongLeaves() {
     {   // in at slot 3: slot 1's mutes and card, and slot 2's FILL
         Rig r; setUp(r); *was = *r.pj;
         play(r, 2); to(r, 1);
-        ok(r.pj->sounds[3].mute && !r.pj->sounds[4].mute && r.tp.cards.idAt(CardSlot::What) == water && r.tp.fillLanded == FH_FILL,
+        ok(laneMuted(*r.pj, r.tp, 3) && !laneMuted(*r.pj, r.tp, 4) && r.tp.cards.idAt(CardSlot::What) == water && r.tp.fillLanded == FH_FILL,
            "started at a later slot, what the slots before it left down is down");
         stop(r);
         ok(same(r, *was) && !r.tp.cards.any(), "and goes home from there too");
     }
     {   // round again: slot 1 starts clean, not on slot 3's leavings
         Rig r; setUp(r); r.pj->rowLoop = 1; play(r, 0); to(r, 47);
-        ok(r.pj->sounds[3].mute, "(silent at the end of the song)");
+        ok(laneMuted(*r.pj, r.tp, 3), "(silent at the end of the song)");
         to(r, 49);
-        ok(!r.pj->sounds[3].mute && r.pj->sounds[4].mute && !r.tp.cards.any() && r.tp.fillLanded == FH_NONE, "round again, the song starts as the first time");
+        ok(!laneMuted(*r.pj, r.tp, 3) && laneMuted(*r.pj, r.tp, 4) && !r.tp.cards.any() && r.tp.fillLanded == FH_NONE, "round again, the song starts as the first time");
         to(r, 51);
-        ok(r.pj->sounds[3].mute, "and its changes land again");
+        ok(laneMuted(*r.pj, r.tp, 3), "and its changes land again");
     }
     {   // a Ground cut in by hand is not the song's to fill
         Rig r; setUp(r); play(r, 0); to(r, 18);
@@ -175,6 +210,29 @@ static void testSongLeaves() {
     }
 }
 
+// A Ground made shorter under the playhead (BARS on the song face) wraps on a bar line, never inside a bar; made longer, it plays on.
+static void testBarsUnderThePlayhead() {
+    Rig r;
+    makeNewProject(*r.pj);
+    r.pj->grounds[0].bars = 4;
+    r.tp.pstep = 0; r.tp.gstep = -1; r.tp.playGen = r.tp.playGen + 1; r.tp.playing = 1;
+    const auto to = [&](int step) { for (int b = 0; b < 400000 && r.tp.gstep < step; ++b) r.run(1); };
+    to(37);   // bar 3, step 6
+    ok(r.tp.pstep > 32 && r.tp.pstep < 48, "(inside bar 3)");
+    r.pj->grounds[0].bars = 1;
+    bool inside = true;
+    int last = r.tp.pstep;
+    for (int b = 0; b < 400000 && r.tp.gstep < 46; ++b) { r.run(1); inside = inside && r.tp.pstep >= last; last = r.tp.pstep; }
+    ok(inside && r.tp.pstep >= 38, "made one bar long while bar 3 plays: bar 3 plays to its end");
+    to(49);
+    ok(r.tp.pstep >= 1 && r.tp.pstep <= 3, "and the Ground wraps on that bar line");
+    to(66);
+    ok(r.tp.pstep >= 1 && r.tp.pstep <= 4, "then every bar");
+    r.pj->grounds[0].bars = 2;
+    to(82);
+    ok(r.tp.pstep >= 17 && r.tp.pstep <= 20, "made longer, it plays on into the new bar");
+}
+
 // The card on its way, which the song page names (app::rowNextCard).
 static void testNextCard() {
     const std::unique_ptr<Project> pj(new Project);
@@ -191,8 +249,199 @@ static void testNextCard() {
     ok(!rowNextCard(*pj, 1, 16, bars), "and after the last there is none");
 }
 
+// A slot that names a kit (app/KitSwap.h, the song's kit): it lands on the slot's bar line, the player's own sounds, effects and locks come back
+// whole, and neither a save nor UNDO ever takes the one for the other.
+static void testSongKit() {
+    namespace col = engines::colour;
+    using core::LandKind;
+    struct KitRig : Rig {
+        std::unique_ptr<Kit> staged{new Kit}, home{new Kit};
+        KitRig() {
+            tp.kit.staged = staged.get();
+            tp.songKit.home = home.get();
+            makeNewProject(*pj);
+            for (int l = 0; l < 3; ++l) { pj->sounds[l].engine = core::unit::Prism; laneEd(*pj, 0, l).st[0].ov = 1; }
+            pj->sounds[0].colour[col::LEVEL] = -30;
+            pj->sounds[2].midiNote = 47;
+            for (int g = 0; g < 4; ++g) { pj->grounds[g].bars = 1; rowSlotInsert(*pj, g, g); }
+            pj->row[1].kit = 2;   // PORCH LIGHT
+            pj->row[2].kit = 2;
+            pj->row[3].kit = 4;   // BELL TOWER
+            setLock(pj->grounds[1], stepPos(0, 0), 1, 5);   // an engine lock on a lane whose engine the kit changes
+            go(4);   // (the first pass takes the project as the device started with it)
+            ui->undoing().start();
+        }
+        void go(int blocks) { for (int b = 0; b < blocks; ++b) { ui->tick(); seq->process(32, sv.now); } }
+        void to(int step) { for (int b = 0; b < 400000 && tp.playing && tp.gstep < step; ++b) go(1); go(4); }
+        void play(int from) {
+            songKitStage(*pj, tp, from);
+            tp.pstep = 0; tp.gstep = -1; tp.startRow = (int8_t)from; tp.songPlaying = 1;
+            tp.playGen = tp.playGen + 1;
+            tp.playing = 1;
+        }
+        void stop() { key(Key::Stop); go(4); }
+        void turn(int lane, int v) {   // a gesture: the lane's LEVEL
+            sv.now += 5000;
+            ui->undoing().begin(sv.now);
+            pj->sounds[lane].colour[col::LEVEL] = (int16_t)v;
+            ui->undoing().name("LEVEL");
+            go(200);
+        }
+        int level(int lane) const { return pj->sounds[lane].colour[col::LEVEL]; }
+        void undo() { sv.now += 5000; key(Key::SongK); go(200); }
+        bool plays(uint8_t kit) const {
+            Kit k;
+            if (!factoryKitInto(kit - 1, k) || pj->kit != k.kit || memcmp(&pj->fx, &k.fx, sizeof k.fx)) return false;
+            for (int l = 0; l < cap::kLanes; ++l)
+                if (pj->sounds[l].engine != k.sounds[l].engine || memcmp(pj->sounds[l].params, k.sounds[l].params, sizeof k.sounds[l].params)) return false;
+            return true;
+        }
+    };
+    const auto same = [](const Project& a, const Project& b) {
+        return !memcmp((const void*)a.sounds, (const void*)b.sounds, sizeof a.sounds) && !memcmp(&a.fx, &b.fx, sizeof a.fx) && a.kit == b.kit &&
+               !memcmp((const void*)a.grounds, (const void*)b.grounds, sizeof a.grounds);
+    };
+    const std::unique_ptr<Project> was(new Project), copy(new Project);
+    {
+        KitRig r; *was = *r.pj;
+        r.play(0); r.to(14);
+        ok(!r.tp.songKit.on && same(*r.pj, *was), "a slot with no kit plays the player's own sounds");
+        r.to(16);
+        ok(r.tp.songKit.on == 2 && r.plays(2), "a slot's kit sounds from its first step");
+        ok(r.pj->sounds[2].midiNote == 47 && (r.tp.songKit.lanes & 1), "the lane keeps its MIDI note, and its engine is another");
+        ok(!memcmp((const void*)r.pj->grounds, (const void*)was->grounds, sizeof was->grounds), "no lock in any Ground is touched");
+        const uint32_t moved = r.tp.songKit.moved;
+        r.to(33);
+        ok(r.tp.songKit.moved == moved, "the next slot on the same kit changes nothing");
+        r.pj->sounds[1].colour[col::PAN] = 100;   // a knob turned on the song's kit
+        copyClean(*r.pj, r.tp, r.sv, *copy);
+        ok(same(*copy, *was), "a save while the song's kit is on has the player's own sounds");
+        r.to(48);
+        ok(r.plays(4), "one kit goes straight to the next");
+        r.stop();
+        ok(same(*r.pj, *was) && !r.tp.songKit.on && !r.tp.songKit.lanes, "STOP: the player's own sounds, effects and locks are back");
+        r.play(2); r.to(0);
+        ok(r.plays(2), "started at a later slot, its kit is on from the first step");
+        r.to(1000); r.go(4);
+        ok(r.tp.songEnds == 1 && same(*r.pj, *was), "the song's end brings them back too");
+    }
+    {   // round again, and straight on: 2, own, 2
+        KitRig r; *was = *r.pj;
+        r.pj->rowLoop = 1; r.pj->row[2].kit = 0; r.pj->row[3].kit = 2;
+        r.play(0); r.to(16);
+        ok(r.plays(2), "(on)");
+        r.to(32);
+        ok(!r.tp.songKit.on && same(*r.pj, *was), "a slot that names none has the player's own again");
+        r.to(48);
+        ok(r.plays(2), "and the same kit can come back after it");
+        r.to(64);
+        ok(!r.tp.songKit.on, "round again, the first slot has the player's own");
+    }
+    {   // not ready: what sounds stays whole, and the kit comes on the next bar
+        KitRig r; *was = *r.pj;
+        r.pj->row[1].times = 3;
+        r.play(0);
+        r.tp.songKit.ready = 0;
+        for (int b = 0; b < 400000 && r.tp.gstep < 20; ++b) r.seq->process(32, r.sv.now);   // (the main loop is busy)
+        ok(!r.tp.songKit.on && same(*r.pj, *was), "a kit that is not staged in time is not half there");
+        r.to(32);
+        ok(r.plays(2), "it lands on the next bar line");
+        r.stop();
+        r.pj->row[1].kit = 250;
+        r.play(1); r.to(20);
+        ok(!r.tp.songKit.on, "a kit this build has not: the sounds go on");
+    }
+    {   // a card by hand over the change of kit, down before it and down after it
+        KitRig r;
+        const uint16_t water = cardId("D07");
+        r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, water});
+        r.go(4); *was = *r.pj;
+        r.play(0); r.to(17); r.stop();
+        ok(same(*r.pj, *was) && r.tp.cards.idAt(CardSlot::What) == water, "a card down through it all is over the same sounds after");
+        r.play(0); r.to(17);
+        r.tp.landings.push({LandKind::CardLift, core::LandGrid::Step, (uint8_t)CardSlot::What, 0, 0});
+        r.to(19); r.stop();
+        KitRig clean;
+        ok(same(*r.pj, *clean.pj), "lifted while the song's kit is on, it is off the player's sounds as well");
+    }
+    {   // the same with TEMP: what it moved on the player's sounds is home before they are put away
+        KitRig r; *was = *r.pj;
+        r.play(0); r.to(2);
+        r.ui->keyDown(Key::StepK);
+        r.ui->temp().edit(*r.pj, 0, [&] { r.pj->sounds[0].colour[col::LEVEL] = -90; });
+        r.to(17);
+        ok(r.plays(2), "(TEMP held)");
+        r.ui->keyUp(Key::StepK);
+        r.to(20); r.stop();
+        ok(same(*r.pj, *was), "TEMP held over the change leaves nothing on the player's sounds");
+    }
+    {   // UNDO
+        KitRig r; *was = *r.pj;
+        r.turn(0, -50);
+        r.play(0); r.to(17);
+        const int kits = r.level(0);
+        r.turn(0, kits - 20);
+        r.undo();
+        ok(r.level(0) == kits, "a turn on the song's kit is undone on it");
+        r.undo();
+        ok(r.level(0) == kits && r.plays(2) && r.home->sounds[0].colour[col::LEVEL] == -30, "a turn made before is undone on the player's own sounds, unheard");
+        r.sv.now += 5000;
+        r.ui->keyDown(Key::Shift); r.key(Key::SongK); r.ui->keyUp(Key::Shift); r.go(200);
+        ok(r.level(0) == kits && r.home->sounds[0].colour[col::LEVEL] == -50, "and done again there");
+        r.turn(0, kits - 40);
+        r.stop();
+        ok(r.level(0) == -50, "(STOP)");
+        r.undo();
+        ok(r.level(0) == -30 && same(*r.pj, *was), "after STOP, UNDO passes over what was turned on the song's kit");
+    }
+    {   // one gesture that wrote the playing Ground, an idle one and a sound, undone while the song's kit is on
+        KitRig r;
+        r.sv.now += 5000;
+        r.ui->undoing().begin(r.sv.now);
+        r.ui->undoing().wide();
+        r.pj->sounds[0].colour[col::LEVEL] = -50;
+        for (int g : {1, 9}) r.pj->grounds[g].bpm = 90;
+        r.go(200);
+        r.play(1); r.to(2);
+        r.undo();
+        ok(!r.pj->grounds[1].bpm && !r.pj->grounds[9].bpm && r.home->sounds[0].colour[col::LEVEL] == -30 && r.plays(2), "UNDO brings back all of it");
+        r.sv.now += 5000;
+        r.ui->keyDown(Key::Shift); r.key(Key::SongK); r.ui->keyUp(Key::Shift); r.go(200);
+        ok(r.pj->grounds[1].bpm == 90 && r.pj->grounds[9].bpm == 90 && r.home->sounds[0].colour[col::LEVEL] == -50 && r.plays(2), "and does all of it again");
+        r.undo();
+        ok(!r.pj->grounds[1].bpm && !r.pj->grounds[9].bpm && r.home->sounds[0].colour[col::LEVEL] == -30 && r.plays(2), "and back once more");
+        r.stop();
+        ok(r.level(0) == -30, "(the player's own at STOP)");
+    }
+    {   // UNDO of a card put down while the song's kit was on
+        KitRig r; *was = *r.pj;
+        r.play(0); r.to(17);
+        r.sv.now += 5000;
+        r.ui->undoing().lands("Underwater");
+        r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, cardId("D07")});
+        r.to(20); r.stop(); r.go(200);
+        ok(r.tp.cards.any() && !same(*r.pj, *was), "(the card stays down after STOP, over the player's own)");
+        r.undo();
+        ok(!r.tp.cards.any() && same(*r.pj, *was), "UNDO takes the card and all it added");
+    }
+    {   // the same bar line has the song's kit and a card by hand
+        KitRig r; *was = *r.pj;
+        r.play(0); r.to(10);
+        r.ui->undoing().lands("Underwater");
+        r.tp.landings.push({LandKind::CardLand, core::LandGrid::Bar, 0, 0, cardId("D07")});
+        r.to(20);
+        ok(r.tp.cards.any() && r.tp.songKit.on, "(both landed)");
+        r.undo();
+        ok(!r.tp.cards.any() && r.plays(2), "UNDO takes the card, and the kit is as it is");
+        r.stop();
+        ok(same(*r.pj, *was), "and the player's sounds have nothing of it");
+    }
+}
+
 int main() {
     testSongLeaves();
+    testSongKit();
+    testBarsUnderThePlayhead();
     testNextCard();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

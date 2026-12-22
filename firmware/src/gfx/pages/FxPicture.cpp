@@ -6,7 +6,6 @@
 namespace gfx::page {
 
 constexpr int kPad = 20;
-constexpr uint32_t kBox = 0x18140f;
 
 FilterShape::FilterShape(int filter, int reso) {   // engines/Colour.cpp compile(): left closes a low pass from 20 kHz, right opens a high pass from 20 Hz
     constexpr int kOff = 10;   // count-ok: the stage's own dead zone
@@ -34,8 +33,7 @@ void bristles(Canvas& cv, int x0, const int16_t* ys, int n, float drive, int top
     }
 }
 
-// The lane on screen sent a hit into this slot `age` ago: what comes back `at` ms after it is sounding now
-static bool sounding(const UiFrameState& f, float at, float lasts) {
+bool sounding(const UiFrameState& f, float at, float lasts) {
     const float age = (float)f.hitAgeMs;
     return f.tp.playing && age >= at && age < at + lasts;
 }
@@ -53,7 +51,7 @@ static void drawDelay(Canvas& cv, const Ui& ui, const UiFrameState& f, const int
     const int x0 = b.x + kPad + kThick, pw = b.w - 2 * kPad - 2 * kThick, mid = b.y + b.h / 2, tall = b.h / 2 - 12;
     for (int k = 0; k < cap::kStepsPerBar / cap::kStepsPerBeat; ++k) cv.fill(x0 + jr(pw * k * beat / window), b.y + 8, 1, b.h - 16, kLine);
     cv.fill(b.x + kPad, mid, b.w - 2 * kPad, 1, kTabLine);
-    cv.fill(x0 - kThick / 2, mid - tall, kThick, 2 * tall, kInk, 255, 3);
+    cv.fill(x0 - kThick / 2, mid - tall, kThick, 2 * tall, back > 0.0f ? kInk : kTabLine, 255, 3);   // (RETURN at 0: dim, nothing comes back)
     float lvl = back;
     for (int k = 1; k <= kMostEchoes; ++k, lvl *= fb) {
         const int h = jr(tall * lvl);
@@ -103,7 +101,7 @@ static void drawReverb(Canvas& cv, const UiFrameState& f, const int16_t* v, Box 
             if (h > 1) cv.fill(x0 + i * kPitch, side ? at + gap + 1 : at - gap - h, w, h, lit ? kWhite : c, 255, 2);
         }
     }
-    cv.fill(x0 - 8, mid - tall, 5, 2 * tall, kInk, 255, 2);   // the hit
+    cv.fill(x0 - 8, mid - tall, 5, 2 * tall, back > 0.0f ? kInk : kTabLine, 255, 2);   // the hit
 }
 
 // CHORUS: the straight line is the dry sound; under it, later by DELAY, the two copies wander at RATE by DEPTH, WIDTH apart in their turning.

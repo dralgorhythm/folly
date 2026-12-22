@@ -55,7 +55,7 @@ inline const gfx::BackdropShelf& testBackdrops() {
     const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../board/backdrops/";
     std::ifstream list(dir + "frames.txt");
     for (std::string name, hash; list >> name >> hash;) {
-        core::UnitId id = core::kNoUnit;
+        core::UnitId id = name == "sampler" ? core::unit::Sampler : core::kNoUnit;   // its pages are not in the engine registry
         for (int i = 0; i < worlds::count(); ++i) if (lowered(worlds::at(i)->name) == name) id = worlds::at(i)->id;
         for (int i = 0; i < engines::count(); ++i) if (lowered(engines::at(i)->name) == name) id = engines::at(i)->id;
         if (id == core::kNoUnit || shelf.count == cap::kBackdrops) { printf("backdrop %s: no unit of that name, or the shelf is full\n", name.c_str()); exit(1); }
@@ -279,6 +279,15 @@ inline const ScreenStateList& screenStates() {
              r.shiftKey(Key::Right); r.shiftKey(Key::Right);
              r.tp.playing = 1; r.tp.shownStep = 4; r.ui->tick();
          }},
+        {"step_when", [](Rig& r) {   // STEPS at Lift: early, late, ratchets, an ENERGY window, FILL only, one pass of four, a left-out one with a chance
+             r.stepNext(); r.lane(0).source = SRC_STEPS;
+             for (int i = 0; i < 8; ++i) { StepCore& c = r.st(0, i); c.flags = kStepOn; c.note = (int8_t)(3 + 5 * (i % 3)); c.gate = 20; }
+             r.st(0, 0).micro = -9; r.st(0, 1).micro = 9; r.st(0, 2).energy = packEnergy(EN_BREAK, EN_PEAK, 4);
+             r.st(0, 3).energy = packEnergy(EN_LIFT, EN_PEAK, 3); r.st(0, 4).energy = packEnergy(EN_BREAK, EN_GROUND, 1);
+             r.st(0, 5).cond = COND_FILL; r.st(0, 6).cond = condAofB(1, 4); r.st(0, 7).cond = COND_NOT_FILL; r.st(0, 7).prob = 60;
+             for (int i = 0; i < 3; ++i) r.shiftKey(Key::Right);
+             r.tp.playing = 1; r.tp.energy = EN_LIFT; r.tp.shownStep = 2; r.ui->tick();
+         }},
         {"step_drum", [](Rig& r) {   // STEPS on a sampler lane: its hits at their pitches
              r.ui->layerDown(7); r.ui->layerUp(7); r.stepNext();
              r.st(7, 2).flags = kStepOn; r.st(7, 2).note = 5; r.st(7, 2).vel = 50; r.st(7, 4).note = -7;
@@ -353,6 +362,9 @@ inline const ScreenStateList& screenStates() {
         {"rec_waits", [](Rig& r) { r.key(Key::Rec); r.sv.now += 5000; r.ui->tick(); }},   // REC tapped while stopped: the pill says what it waits for
         {"rec", [](Rig& r) { r.sv.recOn = true; r.shiftKey(Key::Rec); r.key(Key::Rec); static std::vector<int16_t> take(66150); for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)(22000.0 * exp(-(double)(i % 22050) / 4000.0) * sin(i * 0.05)); r.sv.recNow.state = app::REC_TAKING; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 66150; r.sv.recNow.peak = 0.5f; r.sv.now += 100; r.ui->tick(); }},
         {"mix_hold", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); for (int l : {0, 2, 6}) r.ui->layerDown(l); for (int i = 0; i < 10; ++i) r.ui->turn(0, -2); }},   // three lane keys held, LEVEL turned: three faders move
+        {"mix_master", [](Rig& r) {   // the whole mix: MAIN down, COMP half on, PUNCH swung right, WIDTH narrow
+             makeDemo(*r.pj); r.key(Key::Mixer);
+             r.pj->fx.comp[0] = 1; r.pj->fx.comp[6] = 90; r.pj->fx.punch[kPunchAmount] = 900; r.pj->fx.punch[kPunchWidth] = 40; }},
         {"mix_demo", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); }},   // no lane a world plays reads "silent" (B7)
         {"browse", [](Rig& r) { r.key(Key::PartK); r.key(Key::Down); r.key(Key::Down); }},
         {"project", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::File); }},   // MEMORY
@@ -376,6 +388,11 @@ inline const ScreenStateList& screenStates() {
          }},
         {"fx-setup", [](Rig& r) { r.fxRow(FxMode::ROW_SETUP); r.ui->turn(1, 2); }},
         {"fx-mix", [](Rig& r) { r.fxRow(FxMode::ROW_MIX); r.ui->turn(1, 30); r.ui->turn(0, 25); }},
+        {"fx-off-row", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_A); r.shiftKey(Key::Ok); }},
+        {"fx-off", [](Rig& r) {   // the reverb and PUNCH off while this Ground plays: the desk draws both dim and says so
+            r.pj->grounds[0].fxOff = 1u << OFF_REVERB | 1u << OFF_PUNCH;
+            r.key(Key::ModK);
+        }},
         {"fx-duck", [](Rig& r) {   // a pad under the kick: its DUCK most of the way, DEPTH full
             r.fxRow(FxMode::ROW_DUCK);
             r.ui->layerDown(6); r.ui->layerUp(6);
@@ -403,6 +420,8 @@ inline const ScreenStateList& screenStates() {
             app::rowEventAdd(*r.pj, 1, 16, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 3, 0, 1});
             app::rowEventAdd(*r.pj, 3, 0, core::Landing{core::LandKind::Fill, core::LandGrid::Step, 1, 0, 0});
             r.pj->rowLoop = 1;
+            r.pj->row[1].kit = 2;   // PORCH LIGHT
+            r.pj->row[2].kit = 12;   // TWO WEATHERS
             r.key(Key::Glob); r.key(Key::Right); r.key(Key::Down); r.key(Key::Down);
             r.tp.playing = 1; r.tp.songPlaying = 1; r.tp.pat = 1; r.tp.playRow = 1; r.tp.repLeft = 1; r.tp.shownStep = 20;
             r.ui->tick();
@@ -416,6 +435,16 @@ inline const ScreenStateList& screenStates() {
             r.key(Key::Rec);
             const int at[] = {4, 10, 12};
             for (int k : at) r.tp.taken.push(app::TakeHit{app::RowEvent{1, 0, (uint16_t)k, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 2, 0, 1}}, 0, 0, 0});
+            r.ui->tick();
+        }},
+        {"deck-row-made", [](Rig& r) {   // no song yet, REC + PLAY: the slots played so far, the last one going round for the second time
+            r.pj->grounds[1].bars = 2;
+            r.key(Key::Glob); r.key(Key::Right); r.key(Key::Rec); r.key(Key::Play);
+            r.tp.draft.slots[0].times = 2;
+            r.tp.draft.slots[1] = app::RowSlot{1, 2, 0, 0};
+            r.tp.draft.n = 2;
+            r.tp.pat = 1; r.tp.shownStep = 21; r.tp.pstep = 22;
+            r.tp.taken.push(app::TakeHit{app::RowEvent{1, 0, 50, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 2, 0, 1}}, 0, 0, 0});
             r.ui->tick();
         }},
         {"deck-round", [](Rig& r) {   // a dealt Round (app/Round.h) playing its second slot: its number, the next card and how far off it is
@@ -517,6 +546,10 @@ inline const ScreenStateList& screenStates() {
         {"project-unsaved", [](Rig& r) {   // edited since it was saved: the dot in the pill (every page), the tag on its tape here
              r.sv.saveSlot(1, *r.pj); r.ui->startedOn({1, false}); r.key(Key::File); r.pj->bpm = 99; r.sv.now += 1000; r.ui->tick(); }},
         {"project-export", [](Rig& r) { r.key(Key::File); while (r.ui->slot() != kCardSlots) r.ui->turn(4, 1); }},   // MEMORY's last row
+        {"project-export-midi", [](Rig& r) { r.key(Key::File); while (r.ui->slot() != kCardSlots) r.ui->turn(4, 1); r.ui->turn(6, 1); r.ui->turn(6, 1); }},   // a punched sheet
+        {"project-export-run", [](Rig& r) {   // the stems, 65% written
+             r.key(Key::File); while (r.ui->slot() != kCardSlots) r.ui->turn(4, 1);
+             r.ui->turn(6, 1); r.sv.exportPercent = 65; r.key(Key::Ok); r.ui->tick(); }},
         // U02 #157: the descriptor faces. COLOUR opens on the shared page (here a low pass with some resonance, a level trim and a reverb send);
         // an engine lane's EXCITE and BODY are its C3 row's pages
         {"colour", [](Rig& r) {
@@ -618,6 +651,7 @@ inline const ScreenStateList& screenStates() {
         }},
         {"source_follow", [](Rig& r) { makeDemo(*r.pj); r.lane(1).source = SRC_FOLLOW; r.lane(1).follow = 0; r.ui->layerDown(1); r.ui->layerUp(1); r.play(6 * 375); r.key(Key::Osc2); }},
         {"source_euclid", [](Rig& r) { r.key(Key::Osc2); }},
+        {"source_euclid_play", [](Rig& r) { r.lane(0).euK = 5; r.play(20 * 8); r.key(Key::Osc2); }},   // five hits: a star of threads, the one under way lit
         {"source_phrase", [](Rig& r) { phraseLane(r, 18); r.play(20 * 8); r.key(Key::Osc2); }},
         {"source_chords", [](Rig& r) { r.sv.bank = &HostServices::chordPhrase(); r.pj->key = 9; r.pj->scale = kScaleMinor; r.ui->takePhrase(0, r.sv.bank->at(0)); r.lane(0).source = SRC_PHRASE; r.key(Key::Osc2); }},
         {"source_rhythm", [](Rig& r) { phraseLane(r, 49); r.key(Key::Osc2); }},
@@ -653,6 +687,18 @@ inline const ScreenStateList& screenStates() {
          }},
         // What was asked for and waits for the bar line, playing: the one amber mark on HOME, MIX, the hand and the capsule beside the lanes
         {"wait_mutes", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.muteKeys({1, 3, 6}); }},
+        {"card_mutes", [](Rig& r) {   // lane 2 muted by hand, then a card that leaves one lane sounding
+             makeDemo(*r.pj);
+             r.pj->sounds[1].mute = 1;
+             for (const CardDef& d : kDeck)
+                 for (int i = 0; i < d.nFx; ++i) if (d.fx(i).what == CardDo::Mute && d.fx(i).target == CardTarget::AllButHighest) r.pj->hand[0] = d.id;
+             r.play(8);
+             r.ui->keyDown(Key::Spare); r.ui->keyDown(Key::Shift);
+             r.ui->layerDown(0); r.ui->layerUp(0);
+             r.ui->keyUp(Key::Shift); r.ui->keyUp(Key::Spare);
+             r.play(375);
+         }},
+        {"fx-return-0", [](Rig& r) { r.pj->fx.delay[kFxParams - 1] = 0; r.fxRow(FxMode::ROW_SETUP); }},   // DELAY's RETURN at 0, nothing ducks, MIX at rest
         {"wait_mix", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); r.play(3 * 375 + 60); r.muteKeys({1, 3, 9}); }},
         {"wait_cards", [](Rig& r) {   // one card down, one coming, then the first lifting
              handDeal(r);
@@ -663,6 +709,23 @@ inline const ScreenStateList& screenStates() {
              r.ui->layerDown(1); r.ui->layerUp(1);
          }},
         // a hold and what it changes: FILL's Energy on its knob; TEMP's FILTER turned, with a mark where it goes home to
+        // after they land, on a page that is none of theirs: two cards, one of them part burnt down, lane 2 thrown into A and lane 5 into B, FILL held
+        {"strip_live", [](Rig& r) {
+             makeDemo(*r.pj); handDeal(r);
+             r.ui->keyDown(Key::Spare);
+             for (int l : {1, 2}) { r.ui->layerDown(l); r.ui->layerUp(l); }
+             r.ui->keyUp(Key::Spare);
+             r.ui->keyDown(Key::ModK);
+             for (int k = 0; k < 2; ++k) { r.ui->layerDown(1); r.ui->layerUp(1); }   // twice: it stays
+             r.ui->keyDown(Key::Shift);
+             for (int k = 0; k < 2; ++k) { r.ui->layerDown(4); r.ui->layerUp(4); }
+             r.ui->keyUp(Key::Shift);
+             r.ui->keyUp(Key::ModK);
+             r.play(200);
+             r.stepNext();
+             r.ui->keyDown(Key::Fill);
+             r.play(1100);
+         }},
         {"fill_held", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.ui->keyDown(Key::Fill); r.play(330); }},
         {"temp_held", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.ui->keyDown(Key::StepK); r.sv.now += 400; r.ui->tick(); for (int i = 0; i < 12; ++i) r.ui->turn(7, -3); }},
         // power-on, until the first frame (gfx::drawSplash, drawn by renderScreen): no stone lit yet; all lit, a waning gibbous; a new moon
@@ -677,9 +740,15 @@ inline const ScreenStateList& screenStates() {
             int n = 0;
             const engines::PageDef* pages = enginePages(id, &n);
             for (int p = 0; p < n; ++p)
-                if (pages[p].group == engines::Group::Body && gfx::sceneOf(id, pages[p]))
+                if (pages[p].group == engines::Group::Body && gfx::hasScene(id, pages[p]))
                     all.push_back({lowered(engines::at(i)->name) + "_body_play", [id](Rig& r) { r.engine(id, Key::Flt2, 0); r.struckLane(3, 80); }});
         }
+        // the sampler's two, a snare 80 ms in
+        all.push_back({"sampler_sample_play", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SMP); r.struckLane(8, 80); }});
+        all.push_back({"sampler_filter_play", [](Rig& r) {
+                           r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SFLT);
+                           r.page(8, lanePageIndex(PG_SFLT))[1] = 70; r.page(8, lanePageIndex(PG_SFLT))[4] = 60;
+                           r.struckLane(8, 60); }});
         return all;
     }();
     return states;

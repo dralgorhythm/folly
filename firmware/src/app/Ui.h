@@ -30,6 +30,7 @@
 #include "app/modes/ListenMode.h"
 #include "app/modes/SourceMode.h"
 #include "app/modes/WorldMode.h"
+#include "app/Learned.h"
 #include "midi/ControlMap.h"
 
 // The panel's behaviour: modes, the eight knob bindings, the keys, p-locks, undo, toasts. A port of the mockup's S object, bindings(),
@@ -58,22 +59,31 @@ class Ui : public Panel, public ViewSource {
     void keyDown(Key k);
     void keyUp(Key k);
     bool recWaits() const { return recLatched_ && !tp_.playing; }   // REC was tapped while stopped: it records from PLAY on
-    bool stepRecording() const { return recOn() && tp_.playing && !tp_.songPlaying; }   // the lane keys write steps (L9)
-    bool taking() const { return recOn() && tp_.playing && tp_.songPlaying; }   // the song plays: what lands goes into it, and no step is written (design 13.1)
+    bool stepRecording() const { return recOn() && tp_.playing && !songOn(); }   // the lane keys write steps (L9)
+    bool taking() const { return recOn() && tp_.playing && songOn(); }   // the song plays: what lands goes into it, and no step is written (design 13.1)
+    bool songOn() const { return tp_.songPlaying || tp_.draft.on; }   // the song plays, or is being made by playing it (SongDraft)
+    const SongDraft* draft() const { return tp_.draft.on ? &tp_.draft : nullptr; }
     const Take& take() const { return take_; }   // what the take has that the song has not yet
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
     bool deckHeld() const { return deckDown_; }      // DECK held: the lane keys type Grounds into the song (design 13.1)
     bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
     bool soloing() const { return solo_ != 0; }
     bool soloed(int lane) const { return solo_ >> lane & 1; }
-    bool laneHeard(int lane) const { return app::laneHeard(tp_.solo, lane, pj_.sounds[lane].mute != 0); }   // not muted, or picked by a solo
+    bool muted(int lane) const { return laneMuted(pj_, tp_, lane); }   // by the hand, the song or a card (Transport.h)
+    bool laneHeard(int lane) const { return app::laneHeard(tp_.solo, lane, laneMuted(pj_, tp_, lane)); }   // not muted, or picked by a solo
+    bool fxHeld() const { return fxDown_; }   // FX held: the lane keys throw their lanes
     bool muteHeld() const { return muteDown_; }   // M held: the lane keys mute their lanes
     bool handHeld() const { return handDown_; }   // HAND held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);
     void layerDown(int i, uint32_t block, uint16_t frame);   // as stamped in the key interrupt (S07): a lane key that plays plays on that sample
     void layerUp(int i);
     void turn(int encoder, int detents);
-    void midiControl(const midi::Control& c);   // MIDI DIN control (#400, midi/ControlMap.h), from the main loop; the body is app/UiMidi.cpp
+    // MIDI DIN control (#400), from the main loop; the bodies are in app/UiMidi.cpp
+    void midiIn(const midi::Event& e);          // what the audio interrupt hands on: a controller that learned a knob, or the fixed map's
+    void midiControl(const midi::Control& c);   // the fixed map (midi/ControlMap.h)
+    void midiKnobs();                           // each pass, after midiIn: the learned knobs turn, and a changed list is written once stopped
+    void readControllers();                     // at start-up: the list on the card
+    const LearnedList& controllers() const { return learned_; }
     void chordKeys(const NoteSet& down);   // the keyboard that sets the chord (app/ChordKeys.h): the notes held, each pass before midiControl; UiMidi.cpp
     void tick();                         // timers: the long press, transport events from the sequencer
 
@@ -123,7 +133,7 @@ class Ui : public Panel, public ViewSource {
     int fxLaneDuck() const { return fxMode_.laneDuck(); }   // the lane's DUCK as FX's DUCK row shows it
     int fxRow() const { return fxMode_.row(); }       // FX SLOTS: the row on show (FxMode::Row)
     // THROW (design 12.2, T24): the lanes thrown into send slot `slot`, a bit per lane (held or latched)
-    uint32_t thrown(int slot) const { return slot >= 0 && slot < cap::kSendSlots ? throwHeld_[slot] | throwLatch_[slot] : 0; }
+    uint32_t thrown(int slot) const { return slot >= 0 && slot < cap::kSendSlots ? throws_.held[slot] | throws_.latch[slot] : 0; }
     // SAVE PRESET: the name being typed (20 characters, padded with spaces), the cursor in it, the category, whether it replaces the preset the part
     // was loaded from, and the id a new preset would get (-1: no room or no card)
     const char* saveName() const { return saveMode_.name(); }
@@ -164,6 +174,10 @@ class Ui : public Panel, public ViewSource {
     void browseReselect(int id) override { browseMode_.show(id); }
     int browseIdx() const { return browseMode_.idx(); }
     int browseLoaded(int part) const { return undo_.beside.loaded[part]; }
+    bool browseOn(int part, int id) const {   // the part plays preset `id` as the shelf has it (a kit may have started from it and changed it)
+        const Sound& s = pj_.sounds[part];
+        return browseLoaded(part) == id && soundIsPreset(s.engine, s.params, s.colour, id);
+    }
     bool browseKits() const { return browseMode_.kits(); }                             // BROWSE lists KITS
     const char* browseKitName(int row) const { return browseMode_.kitName(row); }
     bool browseKitOnCard(int row) const { return browseMode_.kitOnCard(row); }
@@ -180,6 +194,7 @@ class Ui : public Panel, public ViewSource {
     int flashLeftMs(int lane) const { return toasts_.flashLeftMs(lane, clock_.nowMs()); }
     uint32_t revision() const { return rev_; }   // changes whenever the screen may need redrawing
 
+    bool movesBetweenSteps() const;   // the page on show moves on its own while it plays (Ui.cpp)
     void refreshLoops();    // the lanes on an AUTO loop have its points (one search a call, when the knobs have stopped)
     void refreshSlices() override;   // the lanes that want slices have them, for the sample as it is; one cut a call
     bool cutSlices(int lane, int smp, bool asked);
@@ -205,11 +220,15 @@ class Ui : public Panel, public ViewSource {
     bool post(core::Landing l, bool rec);
     void takeTick();
     void writeTake();
+    int putTake();                 // the take into the project, no gesture; how many changes had no room
+    uint16_t draftStep_ = 0;       // Transport::pstep as the run last had it: where a STOP cut the song being made
+    uint8_t takeSlots_ = 0;        // slots a song made by playing it got, until the panel has said so
     Take take_;
     uint8_t takeWaits_ = 0;        // marked landings the sequencer has not answered
     uint8_t takeRound_ = 0;        // the song's round (Transport::songRound) the take's changes are of
     uint8_t takeKit_ = 0;          // KitSwapLog::landed, as last seen
     bool takeSaid_ = false;        // that taps stay out, once a take
+    bool recSaid_ = false;         // that a lane's note keys need REC to write while it plays, once a run
     uint16_t takeKept_ = 0, takeLost_ = 0;   // since REC went on: changes in the song, and those it had no room for
     uint32_t takeDropped_ = 0;     // Transport::taken's own count, as last seen
     bool recOn() const { return recHeld_ || recLatched_; }
@@ -271,6 +290,7 @@ class Ui : public Panel, public ViewSource {
 
     // ---- undo and redo (UNDO, SHIFT + UNDO): app/Undo.h has the bytes, the panel's own state is put straight here
     void undo(bool again);   // `again`: redo
+    uint32_t idleGrounds() const;
     void undoNow(bool again);
     enum : uint8_t { DueNone, DueUndo, DueRedo };
     uint8_t undoDue_ = DueNone;   // pressed while TEMP's values were on their way home: it waits for them
@@ -312,6 +332,8 @@ class Ui : public Panel, public ViewSource {
     const HomeBar* homeOf(const Bind& b) const;
     float homeBar(const Bind& b) const;   // where a knob that is away from home goes back to, as its bar shows it; < 0: it is home
     void gestures(UiFrameState& f) const;
+    void kitSettles();
+    bool callOff();   // UNDO while a change waits for its line: the newest goes. False: none waits
     void toldLane(const Undo::Tag& t, bool again, const uint32_t* before);   // UNDO's words, and the one lane it changed lit
     void laneMarks(uint32_t* out) const;
     int32_t muteStep_ = -1;                                        // the step playing when M went down
@@ -321,11 +343,28 @@ class Ui : public Panel, public ViewSource {
     void playHand(int slot) override { handKey(slot); }
     void keepNextPhrase(int ln);
     void handKey(int slot);   // HAND + a lane key: that card lands on the table, or lifts if it is there (design L15: on the bar, SHIFT now)
-    uint32_t throwHeld_[cap::kSendSlots] = {}, throwLatch_[cap::kSendSlots] = {}, throwTapped_[cap::kSendSlots] = {};
+    // The lanes thrown into each send slot, a bit a lane: while the key is down, latched, and tapped once in this hold of FX.
+    struct Throws { uint32_t held[cap::kSendSlots] = {}, latch[cap::kSendSlots] = {}, tapped[cap::kSendSlots] = {}; };
+    Throws throws_;
+    void throwsOver();   // all of them let go: the run is over, or another song is in memory
     void throwKey(int lane);
     void chordKey(int key);   // INFO held + a lane key (H04b)
     void playChord(int degree, bool borrow, bool again);   // it lands, or (stopped) is written; `again`: a held chord for one more bar, said once
     ChordKeys chordKeys_;
+    Temp::Edit tempTurn(const Bind* bd, int d, const TempEdit* to = nullptr, uint16_t group = 0);   // a turn of `bd` by `d`, `to` set to `d`, or neither: MORPH at `d`. `group`: MIX lanes whose knob turns along. TEMP held keeps what it moved
+    // CC learn (app/Learned.h): HARMONY held, the knob turned last waits for a controller to move, until the next key
+    LearnedList learned_;
+    KnobRef learnKnob_;
+    Str<16> learnName_;
+    void writeLearned();
+    bool learnedDue_ = false;   // the list changed: written once stopped
+    bool learnTurn(const Bind& bd, int d, const char* name);
+    bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller
+    void learnFrom(int cc, int channel);
+    MorphHold morph_;           // MORPH (app/Learned.h): what the last TEMP hold turned
+    bool morphing_ = false;     // the pedal holds TEMP, not the key
+    int8_t morphWant_ = -1;     // the pedal's last word, not acted on yet (-1: none)
+    void morphTo(int cc);
     void noteKey(int key);
     void throwSet(int lane, int slot, bool on);
     uint32_t laneDownAt_ = 0;
@@ -339,7 +378,7 @@ class Ui : public Panel, public ViewSource {
     uint32_t lastClear_ = 0;
     bool hasClearPress_ = false;
     // A press that would lose work asks, and again within kAskMs does it; any other key or knob lets the question go (SHIFT may be let go and held again).
-    enum class Ask : uint8_t { None, Save };
+    enum class Ask : uint8_t { None, Save, Song };
     Ask ask_ = Ask::None;
     int askOn_ = 0;                     // what it is about (a slot, the undos there are)
     uint32_t askAt_ = 0;
@@ -388,6 +427,7 @@ class Ui : public Panel, public ViewSource {
     uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong (the double ring always opens TABLE: design 13.2)
     HarmonyMode harmonyMode_;   //   INFO's face, the progression's slot cursor
     SourceMode sourceMode_;     //   (none: the lane's head is the state)
+    uint32_t songKitSeen_ = 0;  // SongKitLog::moved, as last looked at
     uint8_t voided_ = 0;        // TempLog::voided, as last said
     StepLock printed_[cap::kGroundLocks];   // addKey's: the lane's locks before PRINT writes over them (the Ui lives in SDRAM: neither the stack nor RAM_D1)
     Temp temp_;                 // TEMP's main-loop side (app/Temp.h): its log is the transport's
