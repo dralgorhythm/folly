@@ -898,6 +898,20 @@ static void testGrit() {
     const std::vector<float> wow = run(prism::WOW, 1000, 1000);
     std::vector<float> late(wow.begin() + ms(200), wow.end());
     CHECK_IN(std::fabs(cents(strongestHz(late, (int)late.size(), f0 * 0.8, f0 * 1.25), f0)), 0.0, 100.0, "WOW: cents off the note");
+
+    // A note struck with GRIT off, then DRIFT and WOW turned up under it: the wanders have a clock (they once had none, and never came back)
+    std::vector<int16_t> v = plain(prism::kVa);
+    v[prism::GRIT_MIX] = 1000;
+    enginehost::Lane L(prism::kDesc, v.data());
+    strikeEv(L, 127, 60, 0xFFFF);
+    std::vector<float> x((size_t)ms(100));
+    L.render(x.data(), (int)x.size());
+    v[prism::DRIFT] = v[prism::WOW] = 1000;
+    L.d.compile(v.data(), L.ctx, L.patch);
+    L.render(x.data(), (int)x.size());
+    bool finite = true;
+    for (float s : x) finite = finite && std::isfinite(s);
+    CHECK(finite);
 }
 
 int main() {

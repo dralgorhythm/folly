@@ -321,7 +321,7 @@ PRISM_COLD void start(void* voice, const void* patch, const NoteEvent& ev, const
     v.offN = restrike && P.declickN > 0 ? P.declickN : 0;
     v.offStep = v.offN ? v.off / (float)v.offN : 0.0f;
     v.last = last;
-    if (P.grit.on) grit::start(v.grit, 1u + ((uint32_t)ev.tick ^ ((uint32_t)ev.lane << 24)), P.sr);   // every hit wanders its own way (tick 0, lane 0: CATHODE's first note)
+    grit::start(v.grit, 1u + ((uint32_t)ev.tick ^ ((uint32_t)ev.lane << 24)), P.sr);   // every hit wanders its own way (tick 0, lane 0: CATHODE's first note); GRIT off too: a knob can turn it on under the note
     v.ctl = 0;
     v.active = 1;
     v.fresh = 1;
