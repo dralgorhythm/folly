@@ -2160,9 +2160,9 @@ static void testSongExport(SampleLib* lib) {
     hat.st[12].prob = 50;
     bass.st[2].ov = 1;
     pj.grounds[0].bars = 2;   // the export plays a Ground once through (songs went with the SONG key, L11)
-    const auto run = [&](int kind, MemFiles& f, int stopAfter = -1) {
+    const auto run = [&](int kind, MemFiles& f, int stopAfter = -1, int song = 0) {
         audio::SongExport e(pj, tp, inst, *lib, scratch, f);
-        if (!e.start(kind, 0)) return (int)-1;
+        if (!e.start(kind, song)) return (int)-1;
         ExportStatus st;
         int n = 0;
         while (e.step(st)) { if (++n == stopAfter) e.cancel(); if (n > 100000) { ok(false, "an export that does not end"); break; } }
@@ -2188,7 +2188,22 @@ static void testSongExport(SampleLib* lib) {
         }
         pj.grounds[0].bpm = kFollowBpm;
     }
-    ok(!tp.playing && !tp.songPlaying, "the transport is as it was");
+    {   // the song row exports as the song (app::kRowSong): Ground 1 (two bars at 120, 4 s) twice, once through though the row loops
+        MemFiles none, song;
+        ok(run(EXPORT_WAV, none, -1, app::kRowSong) == -1 && none.kept.empty(), "no row: nothing to export as the song");
+        app::rowSlotInsert(pj, 0, 0);
+        pj.row[0].times = 2;
+        pj.rowLoop = 1;
+        ok(run(EXPORT_WAV, song, -1, app::kRowSong) == EXPORT_DONE && song.kept.size() == 1, "a row exports");
+        if (song.kept.size() == 1) {
+            const double twice = (song.kept[0].bytes.size() - 44) / 4 / 44100.0;
+            ok(song.kept[0].path == "Export/NEW PROJECT/Song.wav", "named for the song: " + song.kept[0].path);
+            ok(twice >= 8.0 && twice < 12.0 && twice > seconds + 3.0, "Ground 1 twice is 8 s and a tail: " + std::to_string(twice) + " against " + std::to_string(seconds));
+        }
+        app::rowSlotRemove(pj, 0);
+        pj.rowLoop = 0;
+    }
+    ok(!tp.playing && !tp.songPlaying && tp.startRow == -1, "the transport is as it was");
 
     // everything else as it was, with the screen somewhere else than the song
     {
