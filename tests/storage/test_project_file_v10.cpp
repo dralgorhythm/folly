@@ -846,6 +846,12 @@ static void testFactoryPhrases() {
     ok(onCard > 0 && onCard < n && same, "the card files load, each phrase byte for byte the table's");
 }
 
+// A song from before BARS followed what is in its Ground keeps the BARS it has: each Ground the file holds is the player's own.
+static void olderBars(Project& pj) {
+    static const Ground fresh = [] { Ground g; makeGround(g); return g; }();
+    for (Ground& g : pj.grounds) if (memcmp(&g, &fresh, sizeof g)) g.fitted = 0;
+}
+
 // An NMPJ written before the harmony fields existed (makeTypical, saved on main at cf978aa, before H02): it loads into today's typical project
 // byte for byte, every Ground a drone on I and every lane playing FREE. Real old bytes, so every later append is held to the same proof.
 static void testOldFile() {
@@ -857,6 +863,7 @@ static void testOldFile() {
     }
     ok(!f.empty() && load(f, b), "the pre-H02 file loads");
     makeTypical(a);
+    olderBars(a);
     takeKeyTrims(a, b);
     ok(!memcmp(&a, &b, sizeof(a)), "... as today's typical project, byte for byte (its COMP was off, so it has today's ATTACK, RELEASE and MAKEUP)");
     a.fx.comp[0] = 1; a.fx.comp[3] = 85; a.fx.comp[4] = 75; a.fx.comp[5] = 32;
@@ -1157,6 +1164,7 @@ static void testFieldOrder() {
         fclose(in);
     }
     makeEveryField(a);
+    olderBars(a);
     for (Sound& so : a.sounds) so.stacks = 1;   // (the song is older than the rule of app/ChordSound.h, so its chords stay as they were)
     ok(!f.empty() && load(f, b), "every_field.nmpj loads");
     size_t at = 0;

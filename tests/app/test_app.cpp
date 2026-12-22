@@ -592,6 +592,53 @@ static void testBarsMoveChanges() {
     ok(steps() == "0:3 0:99 0:117 1:40 m70 m90 " && pj.grounds[0].bars == 2, "UNDO takes the turn back, changes and knob moves with the bars: " + steps());
 }
 
+// W69: a Ground is as long as what is in it until BARS says otherwise
+static void testGroundFits() {
+    Rig r;
+    makeNewProject(*r.pj);
+    r.home();
+    Ground& g = r.ground();
+    const auto tick = [&] { for (int i = 0; i < 40; ++i) { r.sv.now += 20; r.ui->tick(); } };
+    const auto len = [&](int d) { for (int k = 0; k < 8; ++k) if (r.label(k) == "LENGTH") r.turn(k, d); tick(); };
+    tick();
+    ok(g.bars == 1, "an empty Ground is a bar");
+    len(48);
+    ok(r.lane(0).len == 64 && g.bars == 1, "a long lane with nothing on it changes nothing");
+    stepAt(g, 0, 50).flags |= kStepOn;
+    tick();
+    ok(g.bars == 4, "a hit in its fourth bar: four bars, " + std::to_string(g.bars));
+    r.play(0); r.bars(3.5f);
+    ok(r.tp.pstep > 48, "and the Ground plays all four: step " + std::to_string(r.tp.pstep));
+    r.key(Key::Stop);
+    const int undos = r.ui->undoing().undos();
+    len(-32);
+    ok(g.bars == 2 && r.ui->undoing().undos() == undos + 1, "shorter again with its lane, in the same gesture: " + std::to_string(g.bars));
+    r.undoes(); tick();
+    ok(g.bars == 4 && r.lane(0).len == 64, "UNDO brings both back");
+    g.prog.length = 3; g.prog.rate = 2; tick();
+    ok(g.bars == 6, "three chords of two bars: six");
+    // in the song it grows and never shrinks by itself
+    r.key(Key::Glob); r.key(Key::Right); r.key(Key::Ok);
+    ok(r.pj->rowLen == 1, "(a slot)");
+    g.prog.length = 1; tick();
+    ok(g.bars == 6, "in the song it does not get shorter by itself");
+    g.prog.length = 4; tick();
+    ok(g.bars == 8, "but longer");
+    // the player's own
+    r.turn(5, -6); tick();
+    ok(g.bars == 2 && r.val(5) == "2", "BARS turned: it stays there");
+    g.prog.length = 5; tick();
+    ok(g.bars == 2, "whatever is in it");
+    r.turn(5, 8); g.prog.length = 6; tick();
+    ok(g.bars == 12, "and turned to what it needs, it follows again: " + std::to_string(g.bars));
+    r.turn(5, -10); tick();
+    {
+        std::unique_ptr<Project> back(new Project);
+        *back = *r.pj;
+        ok(back->grounds[r.tp.pat].fitted == 0, "(its own again)");
+    }
+}
+
 static void testGroundPace() {
     Rig r;
     makeNewProject(*r.pj);
@@ -7947,6 +7994,7 @@ int main() {
     testRowPlays();
     testRowFace();
     testTableFace();
+    testGroundFits();
     testGroundPace();
     testTempNewSound();
     testBarsMoveChanges();

@@ -530,6 +530,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         r.u8(g.rest);   // (appended: a file without it rests at a new Ground's level)
         r.u8(p.stack); r.u8(p.spread);   // H03, appended after the slot list (an older file's chord lanes play close triads)
         r.u8(g.fxOff);   // M23, appended (an older file's Grounds have every effect on)
+        r.u8(g.fitted);   // W69, appended (an older file's Grounds keep the BARS they have)
     });
     o.u8(cap::kLanes);
     for (const LaneHead& h : g.lanes)
@@ -596,6 +597,7 @@ void getGround(Cur& c, Project& pj) {
         g.rest = (uint8_t)r.u8(g.rest);
         p.stack = (uint8_t)r.u8(p.stack); p.spread = (uint8_t)r.u8(p.spread);
         g.fxOff = (uint8_t)r.u8(g.fxOff);
+        g.fitted = (uint8_t)r.u8(0);
         r.skip();
     }
     const int lanes = c.u8(0);

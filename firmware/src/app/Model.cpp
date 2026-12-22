@@ -264,7 +264,7 @@ void turnSteps(Ground& g, int lane, int dir) {
 
 void makeGround(Ground& g) {
     memset(&g, 0, sizeof(g));
-    g.bars = 1;
+    g.bars = g.fitted = 1;
     g.swing = kFollowSwing;
     g.bpm = kFollowBpm;
     g.seed = kDefaultSeed;
@@ -346,6 +346,7 @@ void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf) {
 // ---- sanitize
 void sanitize(Ground& g) {
     clampTo(g.bars, 1, cap::kGroundBars);
+    clampTo(g.fitted, 0, cap::kGroundBars);
     if (g.swing != kFollowSwing) clampTo(g.swing, lim::kSwing.lo, lim::kSwing.hi);
     if (g.bpm != kFollowBpm) clampTo(g.bpm, lim::kBpm.lo, lim::kBpm.hi);
     clampTo(g.rampBars, lim::kRampBars.lo, lim::kRampBars.hi);
@@ -715,6 +716,18 @@ bool lanePlaysOn(const Project& pj, const Ground& g, int lane) {
 bool lanePlays(const Project& pj, int lane) {
     for (const Ground& g : pj.grounds) if (lanePlaysOn(pj, g, lane)) return true;
     return false;
+}
+
+int groundFit(const Project& pj, const Ground& g) {
+    int bars = 1;
+    for (int l = 0; l < cap::kLanes; ++l) {
+        const LaneHead& h = g.lanes[l];
+        if (h.source == SRC_WORLD || h.source == SRC_FOLLOW) continue;   // (a world has its own time, and an echo its lane's)
+        if (h.len > bars * cap::kStepsPerBar && lanePlaysOn(pj, g, l)) bars = (h.len + cap::kStepsPerBar - 1) / cap::kStepsPerBar;
+    }
+    const Progression& p = g.prog;
+    if (p.advance != ADV_WORLD && p.length > 1 && p.length * p.rate > bars) bars = p.length * p.rate;
+    return bars < cap::kGroundBars ? bars : cap::kGroundBars;
 }
 
 bool groundEmpty(const Project& pj, const Ground& g) {
