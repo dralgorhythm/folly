@@ -1,5 +1,5 @@
 # Synth pop, batch 1: fifty patches (ids 350-399; only ever append, a patch's position is its id). tools/genre_presets.py builds them (--set synthpop).
-# Engine facts (docs/PATCH_MAP.md): the filter envelope decays with the amp decay and has no sustain; FINE is the detune; UNISON sits on the SUB page and costs voices;
+# Engine facts (tests/ref/PATCH_MAP.md): the filter envelope decays with the amp decay and has no sustain; FINE is the detune; UNISON sits on the SUB page and costs voices;
 # no glide (so no portamento leads), no phaser; the LFO has no delay (vibrato starts at full depth); the LFO PD destination moves one table position for both
 # oscillators, so a patch using it puts the same bank on both; OSC 2's pitch is always written out. The DX-style keys and bells are the FM wavetable banks (135,
 # 136, 78, 74), the E-piano with a quiet sine an octave up. Only banks with a converted file (genre_presets.py banks).

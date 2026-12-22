@@ -125,7 +125,7 @@ void drawTable(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
 
 // DECK: TABLE, then the song.
 void drawDeck(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    if (ui.face() == Ui::kDeckSong) drawRow(cv, ui, f, acc);
+    if (ui.onSong()) drawRow(cv, ui, f, acc);
     else drawTable(cv, ui, f, acc);
 }
 

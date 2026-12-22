@@ -14,4 +14,8 @@ nginx, in the server block:
     add_header Cross-Origin-Opener-Policy same-origin always;
     add_header Cross-Origin-Embedder-Policy require-corp always;
 (.wasm must be served as application/wasm: nginx's own mime.types has done that since version 1.15.)
+Compress .wasm, .js, .css and .bin files too if the host can: Online Folly is then 0.7 MB to load, not 2.1 MB (on a slow phone line, 8 seconds in place of 16).
+The .htaccess file does it on Apache (mod_deflate must be on). nginx:
+    gzip on;
+    gzip_types application/wasm application/javascript text/css application/octet-stream;
 Plain GitHub Pages cannot set headers, so Online Folly will not run there as it is.

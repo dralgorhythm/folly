@@ -80,7 +80,7 @@ bool dealStarter(Project& pj, uint16_t card, int ground, bool kit) {
         for (int l = 0; l < cap::kLanes; ++l) {
             factoryKitSound(*k, l, snd);
             applyKitSound(pj, l, snd);
-            if (l < s->nLanes) pj.sounds[l].colour[engines::colour::LEVEL] = s->level;   // (the lane's mix, so another sound on it keeps the balance)
+            if (l < s->nLanes) pj.sounds[l].colour[engines::colour::LEVEL] = kStarterLanes[s->lane0 + l].level;   // (the mix: every sound's trim is its role's, so another one on the lane keeps it)
             pj.sounds[l].mute = l < s->nLanes ? kStarterLanes[s->lane0 + l].mute : 0;
         }
         factoryKitFx(*k, pj.fx);

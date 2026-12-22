@@ -7,7 +7,7 @@
 #include "fx/FxUtil.h"
 
 // The amp simulator, one per part: upstream's GampEffect (preamp, tone stack, power amp, speaker) as a MONO insert with no oversampling
-// (docs/FX_ANALYSIS.md: stereo at the native factor would cost 3-9 voices; 2x cost twice this on the board, docs/LEAN_VOICE.md). The two channels are summed in, the result
+// (stereo at the native factor would cost 3-9 voices; 2x cost twice this on the board, for 3-8 dB less aliasing on notes up to 1 kHz). The two channels are summed in, the result
 // goes out on both. A model change or an on/off is a short fade through the dry signal: the class steps 7x on a model switch.
 // Under load the governor steps it to LITE first (AmpLite.h: the same model in a short chain), through the same fade.
 // It rests when nothing has come in for kRestMs: an amp costs as much as a voice or two whether or not it hears anything.

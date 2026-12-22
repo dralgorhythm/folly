@@ -12,7 +12,7 @@
 //
 //   * a FIELD binding: one number in the project, a lane or a step, turned between two limits and shown as a label and a value. These are rows of a table
 //     (kBindDescs in app/Bindings.cpp, next to Params.cpp: the same table-driven way, taken to the panel). A new knob of this kind is one BD id and one
-//     row; the label, the limits, the clamp-edit, the cell, the knob's place and the cursor are all the row's. (docs/SOLID_AUDIT.md 2.4)
+//     row; the label, the limits, the clamp-edit, the cell, the knob's place and the cursor are all the row's.
 //   * a BESPOKE binding (a tag): a knob with something of its own to do (a sample folder, a pattern change, a preset's name...). The mode controller that
 //     has it answers for it in its describe() and apply(); its tag is that mode's own (see B below).
 namespace app {

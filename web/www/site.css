@@ -113,14 +113,16 @@ body.tool .strip .dot{width:12px;height:12px;border-radius:0;background:var(--st
 body.tool main{flex:1;min-height:0;display:flex;background:var(--k)}
 body.tool #plate{-webkit-font-smoothing:auto;font-smooth:auto}
 body.tool #panelKeysHelp,body.tool #panelHint{font:var(--t1)/28px var(--face);color:var(--ice)}
-body.tool #panelKeysHelp{line-height:32px}
+body.tool #panelKeysHelp{line-height:32px} #panelKeysHelp,#panelHint{flex:none}
+@media (hover:none){ #panelKeysHelp{display:none} }
 body.tool #toast{background:var(--navy);border:0;border-radius:0;box-shadow:0 -4px 0 var(--ice),0 4px 0 var(--ice),-4px 0 0 var(--ice),4px 0 0 var(--ice);font:var(--t1)/28px var(--face)}
 body.tool button:not(.btn):not(.key):not(.tri){font:var(--t1)/28px var(--face);text-transform:uppercase;color:var(--k);background:var(--ice);border:0;border-radius:0;padding:2px 12px;box-shadow:0 -4px 0 var(--white),0 4px 0 var(--steel),-4px 0 0 var(--white),4px 0 0 var(--steel);margin:4px}
 body.tool button:not(.btn):not(.key):not(.tri):hover{background:var(--white)}
 body.tool button.primary{background:var(--orange);color:var(--k)}
 .wide-note{display:none;background:var(--violet);padding:8px 16px}
+@media (max-width:860px) and (orientation:portrait){ .online .wide-note{display:block} }
 /* the panel fits the height it has, or the ten keys under it are off the screen on a short laptop or a phone on its side */
-@media (min-width:1001px),(max-height:500px){
+@media (min-width:1001px),(orientation:landscape){
   body.tool #panelWrap{container-type:size}
   body.tool #plate{flex:none;width:min(100%,1180px,calc((100cqh - 56px) * 1.76))}
 }
@@ -129,14 +131,13 @@ body.tool button.primary{background:var(--orange);color:var(--k)}
   .two,.stage-body,.tour.flip .stage-body{grid-template-columns:minmax(0,1fr)}
   .knobs{grid-template-columns:repeat(2,minmax(0,1fr))}
   .tour.flip .shot{order:0}
-  .menubar{position:static;gap:0;padding:0}
-  .menubar .logo{flex:1 0 100%;text-align:center}
-  .menubar nav{flex:1 0 100%;gap:0}
-  .menubar nav a{flex:1 0 50%;text-align:center;padding:0 4px}
+  .menubar{position:static;gap:0;padding:0;justify-content:center}
+  .menubar .logo{padding:0 16px}
+  .menubar nav{flex:1 0 auto;max-width:100%;gap:0}
+  .menubar nav a{flex:1 0 auto;text-align:center;padding:0 8px}
   .menubar .aside{display:none}
   .map{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 0}
   .map a::before{display:none}
-  .wide-note{display:block}
   .wrap{padding:0 8px}
   .title-screen{height:calc(100svh - 150px);min-height:480px}
   .title-ui{bottom:4%}
@@ -153,15 +154,27 @@ body.tool button.primary{background:var(--orange);color:var(--k)}
 /* a phone on its side: every line of height goes to the panel */
 @media (max-height:500px){
   .menubar{position:static;flex-wrap:nowrap}
-  .menubar .logo,.menubar .aside{display:none}
+  .menubar .logo,.menubar .beta,.menubar .aside{display:none}
   .menubar nav{flex:1 1 auto}
-  .menubar nav a{flex:1 1 25%;text-align:center;line-height:26px;padding:0 4px}
-  .wide-note{display:none}
+  .menubar nav a{flex:1 1 auto;text-align:center;line-height:26px;padding:0 4px}
+  /* Online Folly: the pages and the sound go in a column beside the panel */
+  body.site.online{display:grid;grid-template:auto auto 1fr / 152px minmax(0,1fr)}
+  body.online .pane{padding:0 4px}
+  .online .menubar nav{flex-direction:column}
+  .online .menubar nav a{flex:none}
+  .online .copper,.online #panelHint,.online #panelKeysHelp{display:none}
+  .online .strip{align-content:start;gap:4px 8px;padding:4px 8px}
+  body.online .strip .vol input[type=range]{width:72px}
+  body.online #meter{display:none}
+  .online .wide-note{grid-area:3/1}
+  .online main{grid-area:1/2/4/3}
+  body.online #panelWrap{padding:4px 0;justify-content:center;overflow:hidden}
+  body.online #plate{width:min(100%,calc((100cqh - 8px) * 1.76))}
   body.tool #tab-panel{flex-direction:row}
   body.tool #panelWrap,body.learning.tool #panelWrap{flex:1 1 0;overflow:auto}
 }
 /* something only a keyboard or a screen reader needs to see */
 .unseen{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
-.menubar .beta{font:var(--t1)/1 var(--face);color:var(--k);background:var(--orange);padding:2px 6px;margin:0 12px 0 -8px;align-self:center;white-space:nowrap}
+.menubar .beta{font:var(--t1)/1 var(--face);color:var(--k);background:var(--orange);padding:2px 6px;margin:0 12px 0 -8px;flex:none;align-self:center;white-space:nowrap}
 .steps{margin:0;padding-left:28px}
 .steps li{margin:0 0 8px}

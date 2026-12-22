@@ -2,6 +2,9 @@
 // It knows nothing of the page: what the worker says goes to the handlers it was given (one per event name), and what it must do is a message to send().
 export const CAP = 16384;   // frames in the ring shared with the worklet
 
+// What the engine needs of the browser and the server: shared memory (the server's two headers), WebAssembly and an audio worklet
+export const canRun = () => !!window.crossOriginIsolated && typeof WebAssembly === "object" && typeof AudioWorkletNode === "function";
+
 export function createEngine({ handlers, fxHalf = true }) {
   let worker = null, ring = null, ready = false, frameBusy = false;
   const state = { fxHalf };
@@ -11,13 +14,14 @@ export function createEngine({ handlers, fxHalf = true }) {
     if (m.ev === "frame") frameBusy = false;
     handlers[m.ev]?.(m);
   }
-  // false when nothing can run here: no shared memory, so the caller should say why rather than leave a dead panel
+  // false when nothing can run here (see canRun), so the caller should say why rather than leave a dead panel
   function start() {
-    if (!crossOriginIsolated) return false;
+    if (!canRun()) return false;
     if (!ring) ring = new SharedArrayBuffer(16 + CAP * 8);
     frameBusy = false;   // a worker that was replaced never answers the frame it was asked for
     worker = new Worker("engine-worker.js" + (state.fxHalf ? "?hr=1" : ""));
     worker.onmessage = (e) => onMessage(e.data);
+    worker.onerror = (e) => { e.preventDefault(); onMessage({ ev: "error", msg: e.message || "the engine's script did not load" }); };   // (its script is missing, or this browser cannot read it)
     worker.postMessage({ cmd: "init", sab: ring, cap: CAP });
     return true;
   }
