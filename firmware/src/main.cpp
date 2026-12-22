@@ -220,7 +220,6 @@ int main() {
     PeriphCommonClock_Config();
 
     gCrash = board::crashBegin();   // how the last run ended; from here the watchdog is on, if this build has it
-    board::sessionEarly();   // ... and NVIC layout, before the peripherals take their priorities
     System_Initialize();
     Sdram_Initialize();
     memory::mpuConfigure(ENABLE_DCACHE);   // SDRAM as Normal memory (and cacheable + D-cache on if ENABLE_DCACHE), see Mpu.h. Needs SDRAM initialised.

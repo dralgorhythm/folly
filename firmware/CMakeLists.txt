@@ -182,12 +182,6 @@ if(DBOY_STACK_DTCM)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_STACK_DTCM=1)
 endif()
 
-# Staged for the board (docs/BOARD_TESTING.md): the audio render's IRQs alone on NVIC preempt level 0 (#69). See main.h.
-option(DBOY_NVIC_AUDIO_ALONE "Move SDMMC2/FMC/TIM14/I2C4/BDMA off the audio's preempt level (staged: not yet verified on the board)" OFF)
-if(DBOY_NVIC_AUDIO_ALONE)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_NVIC_AUDIO_ALONE=1)
-endif()
-
 # Staged for the board: the outputs open once the codec's reference is up (0.4 s after its set-up, no thump), and the line input settles
 # between passes of the main loop, not in a 150 to 450 ms stop of the panel (#73). See codec/Settle.h.
 option(DBOY_CODEC_SETTLE "Wait for the codec without stopping the main loop (staged: not yet verified on the board)" OFF)
