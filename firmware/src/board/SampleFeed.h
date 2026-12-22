@@ -1,9 +1,8 @@
 #pragma once
 #include <stdint.h>
 
+#include "app/Model.h"
 #include "app/Toast.h"
-
-namespace app { struct Project; }
 
 // What the song needs from the card while it plays, a few ms a main-loop pass: its samples, PRISM's wave banks, and the sample someone asked to hear.
 namespace board {
