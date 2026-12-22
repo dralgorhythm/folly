@@ -426,6 +426,7 @@ class Ui : public Panel, public ViewSource {
     void writeLearned();
     bool learnedDue_ = false;   // the list changed: written once stopped
     bool learnTurn(const Bind& bd, int d, const char* name);
+    bool learnAsk(const char* name);
     bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller
     void learnFrom(int cc, int channel);
     MorphHold morph_;           // MORPH (app/Learned.h): what the last TEMP hold turned

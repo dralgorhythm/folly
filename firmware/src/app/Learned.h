@@ -34,11 +34,17 @@ struct KnobRef {
 
 namespace learned {
 
-inline bool picks(core::UnitId unit, int index, const core::ParamDef& d) {   // a sample, a wave: a choice from a list on the card, not a knob to sweep
-    if (d.show == core::Display::Sample || d.show == core::Display::Bank) return true;
-    if (unit != core::unit::Sampler || index >= kLanePages * kParamsPerPage) return false;
-    const Unit u = pageDef(kLanePageIds[index / kParamsPerPage]).p[index % kParamsPerPage].unit;
-    return u == Unit::Sample || u == Unit::Wave;
+// A sample, a wave: a choice from a list on the card, not a knob to sweep
+inline bool picks(const core::ParamDef& d) { return d.show == core::Display::Sample || d.show == core::Display::Bank; }
+// A sampler's values are its pages' (app/Params.h), not a table of the engine registry. False: no knob, or the sample itself.
+inline bool samplerRange(int index, KnobRange& r) {
+    if (index >= kLanePages * kParamsPerPage) return false;
+    const int page = kLanePageIds[index / kParamsPerPage], i = index % kParamsPerPage;
+    if (pageDef(page).p[i].unit == Unit::Sample) return false;
+    r.lo = (int16_t)pageDef(page).p[i].min;
+    r.hi = (int16_t)samplerMax(page, i);
+    r.known = r.lo < r.hi;
+    return r.known;
 }
 
 }  // namespace learned
@@ -47,6 +53,7 @@ inline bool picks(core::UnitId unit, int index, const core::ParamDef& d) {   // 
 // moves use (app/SongMoves.h); a controller has the master level as well, and any world in its slot.
 DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, KnobSpot& s) {
     SongKnob k{r.unit, MoveKind::Sound, r.index, r.at};
+    KnobRange range;
     switch (r.kind) {
         case KnobRef::Master: s = {&pj.master, 1, lim::kLevel.lo, lim::kLevel.hi}; return true;
         case KnobRef::World:
@@ -57,17 +64,18 @@ DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, KnobSpot& s
         case KnobRef::Listen: k.kind = MoveKind::Listen; break;
         case KnobRef::Value:
             if (unitIsFx(r.unit)) { k.kind = MoveKind::Fx; break; }   // (what a step can lock is what a controller can have)
+            if (r.unit == core::unit::Sampler) { if (!learned::samplerRange(r.index, range)) return false; break; }
             if (r.unit == core::unit::Colour) k.kind = MoveKind::Colour;
             {
                 int n = 0;
                 const core::ParamDef* d = engines::paramsOf(r.unit, &n);
-                if (!d || r.index >= n || learned::picks(r.unit, r.index, d[r.index])) return false;
+                if (!d || r.index >= n || learned::picks(d[r.index])) return false;
             }
             break;
         default: return false;
     }
     s = knobSpot(pj, k, g);
-    const KnobRange range = knobRange(k, engines::paramsOf);
+    if (!range.known) range = knobRange(k, engines::paramsOf);
     s.lo = range.lo, s.hi = range.hi;
     return s.at && range.known;
 }
