@@ -14,13 +14,13 @@ the range that changed one of those tiers' inputs (tools/ci_changes.py, the same
                    red run starts a new confirm. It converges because merge_pr.py refuses merges while main is red.
   runner died      (shutdown signal, cancelled step) start CI on main again instead of blaming a PR; twice in a row is an issue
 """
-import json, os, re, subprocess, sys, time
+import json, os, re, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_changes  # noqa: E402
 
 REPO = os.environ.get("GITHUB_REPOSITORY", "dralgorhythm/drumboy-nemesis")
-INFRA = re.compile(r"runner has received a shutdown signal|The operation was canceled|lost communication with the server")
+INFRA = re.compile(r"runner has received a shutdown signal|The operation was canceled|lost communication with the server|exit code 143\b")
 
 
 def gh(*args, raw=False):
@@ -32,15 +32,14 @@ def git(*args):
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout.strip()
 
 
-def job_log(job_id):
-    """A job's log, or "" if GitHub has not archived it yet (it can lag the job's end by a minute): the tier still comes from the job's name."""
-    for wait in (0, 20, 40, 60):
-        time.sleep(wait)
-        try:
-            return gh(f"repos/{REPO}/actions/jobs/{job_id}/logs", raw=True)
-        except subprocess.CalledProcessError:
-            pass
-    return ""
+def job_notes(job_id):
+    """A job's annotations (needs checks:read): a killed runner says so there ("exit code 143"). Not its log: this workflow's token never got one
+    while the run was going (17 of 17 tries, two minutes each)."""
+    try:
+        return "\n".join(a["message"] for a in gh(f"repos/{REPO}/check-runs/{job_id}/annotations?per_page=50"))
+    except subprocess.CalledProcessError as e:   # (then it is judged as an ordinary failure)
+        print(f"no annotations for job {job_id}: {e.stderr.strip()}")
+        return ""
 
 
 def failed_tiers(jobs):
@@ -48,8 +47,7 @@ def failed_tiers(jobs):
     for j in jobs:
         if j["conclusion"] != "failure" or j["name"].startswith("revert on red"):
             continue
-        log = job_log(j["id"])
-        infra = infra and bool(INFRA.search(log))
+        infra = infra and bool(INFRA.search(job_notes(j["id"])))
         failed_steps = [s["name"] for s in j.get("steps", []) if s["conclusion"] == "failure"]
         if j["name"].startswith("check_all") or j["name"].startswith("changes"):
             tiers.add("host")
@@ -124,7 +122,8 @@ def main(argv):
     tiers, infra = failed_tiers(gh(f"repos/{REPO}/actions/runs/{argv[0]}/jobs?per_page=100")["jobs"])
     if infra:
         if confirm:
-            return issue(f"Main's CI died on runner trouble twice in a row at {head[:7]}: {url}")
+            return issue(f"Main's CI runner died twice in a row at {head[:7]}: {url}\n\nSo far a test out of memory was the likely cause each time: look at "
+                         "what the newest tests hold (tools/run_tests.py stops one at 2 GB and names it). Owner: the integrator thread.")
         print("the runner died: starting CI on main again"); return dispatch("infra")
     if not confirm:
         if git("rev-parse", "origin/main") != head:
