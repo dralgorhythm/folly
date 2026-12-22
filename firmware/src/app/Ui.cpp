@@ -118,7 +118,7 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
         case B::None: c.dis = true; c.why = Toast::NothingOnKnob; break;
         case B::Root:
             if (smp) browser_.cell(pickFor(PickLane), c);
-            else { c.label.add(arg ? "LANE SMP" : "ROOT"); noteName(c.value, ln.root); }
+            else { c.label.add(arg ? "LANE SMP" : "ROOT"); noteName(c.value, ln.root, pj_); }
             break;
         case B::Folder: {
             c.label.add("FOLDER");
@@ -1075,7 +1075,7 @@ void Ui::chordKey(int key) {
     infoUsed_ = true;
     if (key > kAgain) {
         pj_.key = (uint8_t)mod(pj_.key + (key == kFifthDown ? -kFifth : kFifth), 12);
-        say(Toast::Key, kNoteNames[pj_.key]);
+        say(Toast::Key, spelt(pj_.key, pj_));
         return;
     }
     const int degree = key < kDegrees ? key : lastChord_;
@@ -1355,10 +1355,10 @@ void Ui::addKey() {
 
 void Ui::copyKey() {
     if (ps.shift) {   // SHIFT + C: the whole pattern
-        clip_.putPattern(clean().grounds[tp_.pat]);   // (a card on the table or a held TEMP stays here)
+        clip_.putPattern(clean(), tp_.pat);   // (a card on the table or a held TEMP stays here)
         say(Toast::PatternCopied, tp_.pat + 1);
     } else {
-        clip_.putLane(clean().grounds[tp_.pat], ps.sel, sound().engine);
+        clip_.putLane(clean(), tp_.pat, ps.sel);
         say(Toast::LaneCopied, ps.sel + 1);
     }
 }
@@ -1369,23 +1369,37 @@ void Ui::pasteKey() {
         if (!clip_.hasPattern()) { say(Toast::NoPatternCopied); return; }
         const int i = tp_.pat;
         lab.add("PASTE ON GROUND ").num(i + 1);
-        undo_.name(lab.c_str());
+        undo_.name(lab.c_str(), true);   // (the song's phrases, and sounds for lanes that had none)
+        Pasted got;
+        uint16_t under[kTableSlots * cap::kCardMoves];
         {
             const AudioHold hold(engine_);   // the sequencer reads the steps and their locks: it sees all of the Ground, or none
-            pj_.grounds[i] = clip_.pattern();
+            tp_.cards.unbase(pj_);
+            got = pasteGround(pj_, i, clip_.pattern(), under, tp_.cards.phrasesUnder(under, (int)(sizeof(under) / sizeof(under[0]))));
+            for (int l = 0; l < kLanes; ++l) if (got.took >> l & 1) laneSoundGoes(tp_, l);
+            tp_.cards.rebase(pj_);
         }
-        say(Toast::PastedToPattern, i + 1);
+        if (!got.phrases) say(Toast::PhraseTableFull);
+        else if (got.other) say(Toast::PastedSoundsDiffer);
+        else say(Toast::PastedToPattern, i + 1);
         return;
     }
     if (!clip_.hasLane()) { say(Toast::NothingCopied); return; }
     lab.add("PASTE ON LANE ").num(ps.sel + 1);
-    undo_.name(lab.c_str());
-    bool all;
+    undo_.name(lab.c_str(), true);
+    bool all, found = true;
+    uint16_t under[kTableSlots * cap::kCardMoves];
     {
         const AudioHold hold(engine_);   // (as above: the lane whole; its sound stays the lane's)
         all = pasteLane(pattern(), ps.sel, clip_.lane(), sound().engine);
+        if (const Phrase& ph = clip_.lane().phrase; ph.id) {
+            const uint16_t id = bringPhrase(pj_, ph, under, tp_.cards.phrasesUnder(under, (int)(sizeof(under) / sizeof(under[0]))));
+            if (id) lane().phrase = id;
+            else found = false;
+        }
     }
-    if (all) say(Toast::PastedToLane, ps.sel + 1);
+    if (!found) say(Toast::PhraseTableFull);
+    else if (all) say(Toast::PastedToLane, ps.sel + 1);
     else say(Toast::PastedLocksLost);
 }
 
@@ -1729,6 +1743,8 @@ void Ui::cardNews(Toast why) {
 void Ui::startedOn(const WorkPlace& at) {
     if (at.slot >= 0) cardSlots_.refresh(at.slot);
     undo_.beside.slot = at.slot >= 0 && !cardSlots_.has(at.slot) ? kNoSlot : at.slot;
+    if (at.slot < 0 && at.slot >= kDemoRow)   // one of the firmware's own: an update may have moved its row, and its name stays
+        for (int row = kDemoRow; row < 0; ++row) if (!strcmp(factoryProjectName(row - kDemoRow), pj_.name)) undo_.beside.slot = row;
     markSaved();
     keptMark_ = playMark_ = undo_.beside.mark;
     keptSlot_ = undo_.beside.slot;

@@ -241,13 +241,13 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     const int total = -kDemoRow + kCardSlots;
     constexpr int kShelfX = 40, kShelfW = kWidth - 2 * kShelfX, kSpineY = 372, kSpineH = 52, kDemoGap = 46, kGroupGap = 24, kPackGap = 8;   // (kDemoGap: DEMO's name fits over its one spine)
     const int pitch = (kShelfW - kDemoGap - kGroupGap - kStarterPackCount * kPackGap) / total, sw = pitch - 4;
-    const auto packAt = [](int i) { return i < kNewRow ? -1 : i < kEmptyRow ? packOf(i - kNewRow).pack : (int)kStarterPackCount; };   // (a row that is no Starter: before them, or after)
+    const auto packAt = [](int i) { return i < kNewRow ? -1 : i < 0 ? packOf(i - kNewRow).pack : (int)kStarterPackCount; };   // (a row that is no Starter: before them, or after)
     const int selPack = packAt(sel);
     cv.fill(kShelfX - 8, kSpineY + kSpineH, kShelfW + 16, 4, 0x3a2a1e);   // the shelf's board
     for (int j = 0; j < total; ++j) {
         const int i = j + kDemoRow;
         const int pack = packAt(i);
-        const int x = kShelfX + j * pitch + (i >= kNewRow ? kDemoGap : 0) + (i >= 0 ? kGroupGap : 0) + (pack > 0 ? pack * kPackGap : 0);
+        const int x = kShelfX + j * pitch + (i >= kEmptyRow ? kDemoGap : 0) + (i >= 0 ? kGroupGap : 0) + (pack < kStarterPackCount ? pack + 1 : pack) * kPackGap;
         const bool starter = pack >= 0 && pack < kStarterPackCount, lit = i == sel || (starter && pack == selPack);   // the pack the row is in stands out from the others
         const bool on = i == sel;
         const int y = on ? kSpineY - 10 : kSpineY;
@@ -269,9 +269,9 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
         if (on) cv.stroke(x - 3, y - 3, sw + 6, kSpineH + 6, 2, kInk, false, 255, 4);
         if (ui.loadedSlot() == i) cv.fill(x + sw / 2 - 3, kSpineY + kSpineH + 8, 6, 6, kGood, 255, 3);
         // the shelf's three parts, each named over its first spine; the one the row is in is lit
-        const char* part = i == kDemoRow ? "DEMO" : i == kNewRow ? "NEW SONG" : i == 0 ? "YOURS" : nullptr;
+        const char* part = i == kDemoRow ? "DEMO" : i == kEmptyRow ? "NEW SONG" : i == 0 ? "YOURS" : nullptr;
         const bool here = i == kDemoRow ? sel == kDemoRow : i < 0 ? sel < 0 && sel != kDemoRow : sel >= 0;
-        if (i == kNewRow && selPack >= 0 && selPack < kStarterPackCount) {   // ... with the name of the pack the row is in
+        if (i == kEmptyRow && selPack >= 0 && selPack < kStarterPackCount) {   // ... with the name of the pack the row is in
             Text t;
             t.add(part).add(GLYPH_DOT).add(kStarterPacks[selPack].name);
             cv.text(F::kDisplay600_16, x, kSpineY - 41, t.c_str(), kInk, Align::Left, kLs04);

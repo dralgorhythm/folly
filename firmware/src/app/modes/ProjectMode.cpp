@@ -17,7 +17,7 @@ bool ProjectMode::info() const { return p_.ps.mode == Mode::Info; }
 bool ProjectMode::exportRow() const { return !info() && p_.slot_ >= kCardSlots; }
 int ProjectMode::sub() const { return info() ? 1 : exportRow() ? 2 : 0; }
 
-int ProjectMode::starter() const { return p_.slot_ >= kNewRow && p_.slot_ < kEmptyRow ? p_.slot_ - kNewRow : -1; }
+int ProjectMode::starter() const { return p_.slot_ >= kNewRow && p_.slot_ < 0 ? p_.slot_ - kNewRow : -1; }
 
 void ProjectMode::bindings(Bind b[8]) const {
     if (info()) {
@@ -123,15 +123,15 @@ bool ProjectMode::apply(const Bind& bd, int d) {
             return true;
         }
         case CardSlot:
-            if (p_.ps.shift) {   // from part to part of the shelf: DEMO, the new songs, yours, EXPORT
-                static constexpr int kShelfStops[] = {kDemoRow, kNewRow, 0, kCardSlots};
+            if (p_.ps.shift) {   // from part to part of the shelf: DEMO, the new songs (the empty one leads them), yours, EXPORT
+                static constexpr int kShelfStops[] = {kDemoRow, kEmptyRow, 0, kCardSlots};
                 int to = p_.slot_;
                 for (int at : kShelfStops) if (sg > 0 ? at > p_.slot_ && to == p_.slot_ : at < p_.slot_) to = at;
                 p_.slot_ = to;
                 return true;
             }
             p_.slot_ = clampi(p_.slot_ + sg, kDemoRow, kCardSlots); return true;   // (kCardSlots: the EXPORT row)
-        case PackAt: {   // the next pack's first Starter; from DEMO the first pack's, from below them the last one's
+        case PackAt: {   // the next pack's first Starter; from above them the first pack's, from below them the last one's
             const int at = starter() >= 0 ? packOf(starter()).pack : p_.slot_ < kNewRow ? -1 : kStarterPackCount;
             const int to = at + sg;
             if (to >= 0 && to < kStarterPackCount) p_.slot_ = kNewRow + packFirst(to);
