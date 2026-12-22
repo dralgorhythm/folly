@@ -337,6 +337,19 @@ static void testResolver() {
         res.fxLock(0, 3, &d, 1, 23);
         ok(res.fx().amp[3][1] == 99 && res.fx().amp[0][1] == pj->fx.amp[0][1], "an amp row is the lock's own sound's");
         res.fxReleaseAll();
+        // a Ground's switched off effects (M23) lie over everything: a send slot's by the effect it holds, and no step's lock brings one back
+        res.restFx(1u << OFF_REVERB | 1u << OFF_DUCK | 1u << OFF_PUNCH);
+        res.fxLock(6, 5, &hi, 1, 24);
+        pj->fx.punch[kPunchAmount] = 127;
+        ok(res.fx().comp[kFxDuckDepth] == 0 && punchAmount(res.fx().punch[kPunchAmount]) == 0, "DUCK and PUNCH off: no dip under a locked DEPTH, PUNCH at its centre");
+        ok(res.fx().send[2][1] == 0 && res.fx().send[2][0] == sendOf(*pj, 2, 0), "the reverb off: nothing sent into it, the delay as it was");
+        pj->fx.slots[0] = SLOT_REVERB; pj->fx.slots[1] = SLOT_DELAY;
+        ok(res.fx().send[2][0] == 0 && res.fx().send[2][1] == sendOf(*pj, 2, 1), "... in whichever slot it sits");
+        pj->fx.slots[0] = SLOT_DELAY; pj->fx.slots[1] = SLOT_REVERB;
+        pj->fx.punch[kPunchAmount] = (int16_t)fxDefault(FX_PUNCH, kPunchAmount);
+        res.fxReleaseAll();
+        res.restFx(0);
+        ok(plain(), "on again: the project's effects");
     }
     // a setup parameter (an effect's MODEL) is never laid on: fxLockable refuses it, and no legacy lock key can reach it
     const ParamId delayModel{unit::FxDelay, kFxModel}, reverbModel{unit::FxReverb, kFxModel};
@@ -424,6 +437,28 @@ struct InstRig {
         }
     }
 };
+
+// Effects off for one Ground (M23): Ground 1 with all of them off sounds as a project that uses none, Ground 2 plays them.
+static void testFxOff(SampleLib* lib) {
+    const auto render = [&](uint8_t off, bool dry, int ground) {
+        std::unique_ptr<InstRig> r(new InstRig(lib));
+        makeFactoryProject(0, *r->pj);
+        r->pj->grounds[1] = r->pj->grounds[0];
+        r->pj->grounds[0].fxOff = off;
+        r->pj->fx.punch[kPunchAmount] = dry ? (int16_t)fxDefault(FX_PUNCH, kPunchAmount) : 30;
+        if (dry) r->pj->fx.comp[kFxDuckDepth] = 0;
+        for (int l = 0; l < kSounds; ++l) for (int s = 0; s < kSendsUsed; ++s) setSend(*r->pj, l, s, dry ? 0 : 90);
+        r->tp.pat = (uint8_t)ground;
+        r->tp.playing = 1;
+        r->tp.playGen = r->tp.playGen + 1;
+        r->run(2000);
+        return r->L;
+    };
+    const std::vector<float> wet = render(0, false, 0), dry = render(0, true, 0), off = render(kFxOffAll, false, 0), other = render(kFxOffAll, false, 1);
+    ok(wet != dry, "(the effects are heard)");
+    ok(off == dry, "all off in the Ground that plays: the mix without them, sample for sample");
+    ok(other == wet, "off in Ground 1 only: Ground 2 plays them");
+}
 
 // The block clock (S12): an input stamped with the cycle counter finds the block it fell in and the sample inside it
 static uint32_t gCycles = 0;
@@ -3018,6 +3053,7 @@ int main() {
     testResolver();
     testInstrument(&lib);
     testBlockClock(&lib);
+    testFxOff(&lib);
     testLaneMeters(&lib);
     testReviewFindings(&lib);
     testMidi(&lib);
