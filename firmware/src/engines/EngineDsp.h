@@ -36,6 +36,8 @@ struct Level {
         const float v = cur > prev ? cur : prev;
         return !full && v < vel ? vel : v;
     }
+    // The same for a voice with an attack stage: until it is over, the voice reads at least its velocity (a slow pad is on its way up, not quiet).
+    float rising(bool attack, float vel) const { const float v = value(vel); return attack && v < vel ? vel : v; }
 };
 
 inline uint32_t xorshift(uint32_t& s) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
