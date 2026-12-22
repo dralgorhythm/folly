@@ -469,7 +469,15 @@ int main() {
         ok(named == 32, "and every preset of each: " + std::to_string(named));   // count-ok: eight worlds of four
         int value = 0, lo = 0, hi = 0;
         ok(wm.place(bindAt(wm, 0), value, lo, hi) && value == hi && hi == offered, "its place runs from NONE to the last world");
-        w.knobs[0] ^= 1;
+        Bind own = bindAt(wm, 0);
+        own.id = WorldMode::WorldKnob;
+        own.arg = 0;
+        const int by = worlds::stopOf(*d, w.knobs, 0).at ? -1 : 1;
+        wm.apply(own, by);
+        wm.apply(own, -by);
+        wm.describe(bindAt(wm, 1), 1, c = Cell());
+        ok(std::string(c.value.c_str()) != "YOUR OWN", "a knob turned away and back is the preset still: " + std::string(c.value.c_str()));
+        wm.apply(own, by);
         wm.describe(bindAt(wm, 1), 1, c = Cell());
         ok(std::string(c.value.c_str()) == "YOUR OWN", "a knob moved off the preset says so");
         const uint32_t seed = w.seed;

@@ -101,7 +101,7 @@ target_include_directories(show_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firm
 with_engines(show_test)
 target_compile_options(show_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME show COMMAND show_test)
-add_executable(take_test app/test_take.cpp app/test_take_play.cpp app/test_round_live.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
+add_executable(take_test app/test_take.cpp app/test_take_play.cpp app/test_round_live.cpp app/test_take_sampler.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
 target_include_directories(take_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(take_test)
 target_compile_options(take_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
@@ -351,6 +351,13 @@ target_compile_definitions(views_test PRIVATE DBOY_SCREENS_DOC="${CMAKE_CURRENT_
 target_compile_options(views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME views COMMAND views_test)
 
+# Every engine and World in the registries has all its parts, or a reasoned exception; a failure names the unit and the part.
+add_executable(units_test app/test_units.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(units_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(units_test)
+target_compile_options(units_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME units COMMAND units_test)
+
 # Every knob a player can reach (control clarity audit 2026-12-21): docs/CONTROLS.md is generated from the cells the screen draws and diffed here;
 # a knob with no label, or greyed without saying why, may only be one listed in app/golden/controls_blank.txt, which may only shrink.
 add_executable(controls_test app/test_controls.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
@@ -464,6 +471,13 @@ target_include_directories(grain_samples_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR
 target_link_libraries(grain_samples_test PRIVATE fw_dsp)
 target_compile_options(grain_samples_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME grain_samples COMMAND grain_samples_test)
+# A chord step on a sound that is a chord already plays its root (app/ChordSound.h)
+add_executable(chord_sound_test app/test_chord_sound.cpp $<FILTER:$<TARGET_PROPERTY:demo_listen_test,SOURCES>,EXCLUDE,test_demo_listen>)
+target_include_directories(chord_sound_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_definitions(chord_sound_test PRIVATE DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures")
+target_link_libraries(chord_sound_test PRIVATE fw_dsp)
+target_compile_options(chord_sound_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME chord_sound COMMAND chord_sound_test)
 add_executable(fastmath_check lean/fastmath_check.cpp)
 target_include_directories(fastmath_check PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(fastmath_check PRIVATE fw_dsp)
