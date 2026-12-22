@@ -151,6 +151,7 @@ target_compile_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
     # sqrt/etc. inline to one VFP instruction instead of a libm call that sets errno (nothing here reads errno)
     -fno-math-errno
     -Wall -Wno-unused-parameter
+    $<$<COMPILE_LANGUAGE:CXX>:-Werror=class-memaccess>   # memset of a type with defaults drops them, as PRISM's froze the board: T(), or new (&x) T()
     $<$<CONFIG:Release>:${DBOY_OPT_LEVEL}> $<$<CONFIG:Debug>:-Og -g3>)
 # Partial redundancy elimination copies code to save a load on one path. Only the files that earn it keep it: the engines (without it STRING's
 # string build is 11% dearer), the step (1.5%) and PUNCH's tape (9%). Elsewhere it was flash for at most 0.6% of a block (72 scenes, 2026-12-22).

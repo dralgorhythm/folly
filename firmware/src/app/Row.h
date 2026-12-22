@@ -7,6 +7,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#include <algorithm>
+
 #include "app/Model.h"
 #include "app/SongMoves.h"
 #include "core/Landing.h"
@@ -131,7 +133,7 @@ inline int rowGroundBars(Project& pj, int g, int was) {
         if (place(e.slot, e.step)) pj.rowEvents[k++] = e;
     }
     int lost = pj.nRowEvents - k;
-    memset((void*)&pj.rowEvents[k], 0, sizeof(RowEvent) * (size_t)(pj.nRowEvents - k));
+    std::fill(pj.rowEvents + k, pj.rowEvents + pj.nRowEvents, RowEvent());
     pj.nRowEvents = (uint16_t)k;
     MoveList& l = pj.moves;
     k = 0;
@@ -140,7 +142,7 @@ inline int rowGroundBars(Project& pj, int g, int was) {
         if (place(m.slot, m.step)) l.v[k++] = m;
     }
     lost += l.n - k;
-    memset((void*)&l.v[k], 0, sizeof(SongMove) * (size_t)(l.n - k));
+    std::fill(l.v + k, l.v + l.n, SongMove());
     l.n = (uint16_t)k;
     return lost;
 }

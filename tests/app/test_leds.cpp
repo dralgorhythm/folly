@@ -9,6 +9,7 @@
 #include "ScreenStates.h"
 #include "app/Energy.h"
 #include "app/LedRules.h"
+#include "app/Deck.h"
 
 using namespace app::leds;
 

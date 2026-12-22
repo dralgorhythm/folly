@@ -23,6 +23,7 @@
 #include "engines/Registry.h"
 #include "fx/FxModels.h"
 #include "worlds/Registry.h"
+#include "app/Deck.h"
 
 using namespace app;
 using namespace app::keymap;

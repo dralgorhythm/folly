@@ -14,6 +14,7 @@
 #include "app/RowEdit.h"
 #include "app/modes/Views.h"
 #include "midi/ControlMap.h"
+#include "app/Deck.h"
 
 namespace {
 

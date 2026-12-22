@@ -6,6 +6,7 @@
 #include "app/roles/EngineControl.h"
 #include "app/Panel.h"
 #include "app/Row.h"
+#include "app/Deck.h"
 
 namespace app {
 

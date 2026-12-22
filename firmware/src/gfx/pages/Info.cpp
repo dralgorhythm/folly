@@ -13,17 +13,26 @@ namespace gfx::page {
 static void drawMidi(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Project& pj = ui.project();
     const SampleLib& lib = ui.samples();
-    const int y0 = 197, rowH = 25, plugX = 352, sockX = 690;
-    cv.text(F::kDisplay600_16, 28, 172, "LANE", kDim, Align::Left, kLs04);
-    cv.text(F::kDisplay600_16, 120, 172, "PLAYS", kDim, Align::Left, kLs04);
-    cv.text(F::kDisplay600_16, 384, 172, "NOTE", kDim, Align::Left, kLs04);
-    cv.text(F::kDisplay600_16, sockX - 8, 172, "MIDI IN", kDim, Align::Left, kLs04);
+    const int y0 = 184, rowH = 25, plugX = 352, sockX = 690;
+    cv.text(F::kDisplay600_16, 28, 159, "LANE", kDim, Align::Left, kLs04);
+    cv.text(F::kDisplay600_16, 120, 159, "PLAYS", kDim, Align::Left, kLs04);
+    cv.text(F::kDisplay600_16, 384, 159, "NOTE", kDim, Align::Left, kLs04);
+    cv.text(F::kDisplay600_16, sockX - 8, 159, "MIDI IN", kDim, Align::Left, kLs04);
     auto rowY = [&](int i) { return y0 + i * rowH + rowH / 2; };
-    auto sockY = [&](int ch) {   // the mean of its lanes' rows
+    // each channel's socket at the mean of its lanes' rows, pushed apart where two would share a line of text, and back up off the last row
+    constexpr int kChannels = lim::kMidiCh.hi;
+    int sockY[kChannels + 1] = {}, order[kChannels], used = 0;
+    for (int ch = 1; ch <= kChannels; ++ch) {
         int s = 0, n = 0;
         for (int k = 0; k < kLanes; ++k) if (pj.sounds[k].midiCh == ch) { s += rowY(k); ++n; }
-        return n ? s / n : 0;
-    };
+        if (!n) continue;
+        sockY[ch] = s / n;
+        int at = used++;
+        for (; at > 0 && sockY[order[at - 1]] > sockY[ch]; --at) order[at] = order[at - 1];
+        order[at] = ch;
+    }
+    for (int k = 1; k < used; ++k) if (sockY[order[k]] < sockY[order[k - 1]] + rowH) sockY[order[k]] = sockY[order[k - 1]] + rowH;
+    for (int k = used - 1, most = rowY(kLanes - 1); k >= 0; --k, most -= rowH) if (sockY[order[k]] > most) sockY[order[k]] = most;
     const int selLane = ui.infoRow() > 0 ? ui.midiLane() : -1;
     // the cables, under everything: a sag of dots from the plug to the socket
     for (int i = 0; i < kLanes; ++i) {
@@ -36,7 +45,7 @@ static void drawMidi(Canvas& cv, const Ui& ui, uint32_t acc) {
         Text note;   // the cable leaves from after its note's label
         if (lanesOnChannel(pj, m.midiCh) > 1 || samplerOf(pj, i)) { note.num(m.midiNote).ch(' '); noteName(note, m.midiNote); }
         else note.add("all");
-        const int ya = rowY(i), yb = sockY(m.midiCh), xa = plugX + 34 + Canvas::measure(i == selLane ? F::kMono600_18 : F::kMono400_16, note.c_str()), xb = sockX - 14;
+        const int ya = rowY(i), yb = sockY[m.midiCh], xa = plugX + 34 + Canvas::measure(i == selLane ? F::kMono600_18 : F::kMono400_16, note.c_str()), xb = sockX - 14;
         const int sag = 10 + (ya > yb ? ya - yb : yb - ya) / 6;
         constexpr int kDots = 28;
         for (int t = 1; t < kDots; ++t) {   // a quadratic: the control point below the middle
@@ -53,7 +62,7 @@ static void drawMidi(Canvas& cv, const Ui& ui, uint32_t acc) {
         const bool sel = i == selLane, smp = samplerOf(pj, i);
         if (sel) cv.fill(0, y, plugX - 8, rowH - 1, acc, 255, 3);
         const uint32_t fg = sel ? kDark : kInk;
-        const int ty = y + (rowH - 1 - 20) / 2;
+        const int ty = y + (rowH - 1 - 22) / 2;
         Str<4> no;
         no.num(i + 1);
         cv.text(F::kMono600_18, 46, ty, no.c_str(), fg, Align::Right);
@@ -75,7 +84,7 @@ static void drawMidi(Canvas& cv, const Ui& ui, uint32_t acc) {
     for (int ch = 1; ch <= lim::kMidiCh.hi; ++ch) {
         const int n = lanesOnChannel(pj, ch);
         if (!n) continue;
-        const int y = sockY(ch);
+        const int y = sockY[ch];
         bool smp = false, mine = false;
         for (int k = 0; k < kLanes; ++k) if (pj.sounds[k].midiCh == ch) { smp |= samplerOf(pj, k); mine |= k == selLane; }
         art::disc(cv, sockX, y, 12, kCardInk);
@@ -169,8 +178,8 @@ static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
         cv.text(F::kDisplay600_16, x + tw / 2, ty + 5, roman.c_str(), lit ? kDark : kInk, Align::Center);
         cv.text(F::kMono400_16, x + tw / 2, ty + 26, name.c_str(), lit ? kDark : kDim, Align::Center);
     }
-    // the progression: a panel per slot, 5 px for two semitones
-    constexpr int ry = 188, rh = 128, kNoteH = 5, kFoot = ry + rh - 6;
+    // the progression: a panel per slot, 2 px a semitone, under the names
+    constexpr int ry = 188, rh = 128, kNoteH = 4, kFoot = ry + rh - 6;
     constexpr int kTurnW = 52;   // TURNAROUND: a V and an I after the last panel, each lit as it plays
     const int pw = (kW - (pg.turnaround ? 2 * (kTurnW + tg) : 0) + tg) / len - tg;
     if (pg.turnaround)
@@ -198,10 +207,13 @@ static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
         const int x = kX + i * (pw + tg);
         cv.fill(x, ry, pw, rh, on ? mix(kSounding, 0x1b1713, 60) : 0x1b1713, 255, 6);
         for (int k = 0; k < n; ++k)
-            cv.fill(x + 8, kFoot - (notes[k] - kKeysLo) * 5 / 2 - kNoteH, pw - 16, kNoteH, on && !borrow ? kSounding : borrow ? kAmber : i == cur ? kCardStock : kCardLine, 255, 2);
+            cv.fill(x + 8, kFoot - (notes[k] - kKeysLo) * 2 - kNoteH, pw - 16, kNoteH, on && !borrow ? kSounding : borrow ? kAmber : i == cur ? kCardStock : kCardLine, 255, 2);
         if (i == cur) cv.stroke(x, ry, pw, rh, 2, on ? kInk : acc, false, 255, 6);
-        cv.text(F::kDisplay600_16, x + 10, ry + 5, roman.c_str(), kInk);
-        if (pw > 150) cv.text(F::kMono400_16, x + pw - 10, ry + 6, borrow ? "BORROW" : name.c_str(), borrow ? kAmber : kDim, Align::Right);
+        // its numeral, and its name where both fit (a narrow panel: the scale's row above has the names)
+        const char* const also = borrow ? "BORROW" : name.c_str();
+        const int romanW = Canvas::measure(F::kDisplay600_16, roman.c_str());
+        cv.text(F::kDisplay600_16, romanW + 20 <= pw ? x + 10 : x + (pw - romanW) / 2, ry + 5, roman.c_str(), kInk);
+        if (10 + romanW + 12 + Canvas::measure(F::kMono400_16, also) + 10 <= pw) cv.text(F::kMono400_16, x + pw - 10, ry + 4, also, borrow ? kAmber : kDim, Align::Right);
         if (live ? on : i == cur) {
             for (int k = 0; k < n; ++k) keys[k] = notes[k];
             nKeys = n;
@@ -217,7 +229,7 @@ void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState&, uint32_t acc) {
     if (ui.face() == 0) { drawHarmony(cv, ui, acc); return; }
     const Project& pj = ui.project();
     const bool sel = ui.infoRow() == 0;
-    if (sel) cv.fill(0, 93, 5, 66, acc);
+    if (sel) cv.fill(0, 93, 5, 58, acc);
     cv.text(F::kDisplay600_16, 32, 102, "PROJECT", sel ? acc : kDim, Align::Left, kLs04);
     cv.text(F::kMono400_16, 224, 101, "CLOCK" GLYPH_DOT "TEMP RELEASE AND LAND", kInk);
     Text t;
