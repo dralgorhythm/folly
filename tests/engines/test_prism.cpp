@@ -88,9 +88,9 @@ static void strikeEv(enginehost::Lane& L, uint8_t vel, int8_t note, uint16_t gat
     L.d.start(L.voice, L.patch, ev, L.ctx);
 }
 static std::vector<int16_t> preset(const char* name) {
-    const prism::Preset* p = prism::findPreset(name);
+    const int16_t* p = presetValues(prism::kDesc, name);
     CHECK(p != nullptr);
-    return p ? std::vector<int16_t>(p->v, p->v + prism::kParams) : std::vector<int16_t>(prism::kParams, 0);
+    return p ? std::vector<int16_t>(p, p + prism::kParams) : std::vector<int16_t>(prism::kParams, 0);
 }
 // A plain voice for measuring the oscillator alone: no sub, no noise, the low-pass wide open with no envelope, a held one-shot second.
 static std::vector<int16_t> plain(int model) {
@@ -514,7 +514,7 @@ static void testCostAndShed() {
         CHECK_IN(prism::kDesc.cost(L.patch), 0.5, 1.9, "preset cost() units");
     }
     {
-        enginehost::Lane k(prism::kDesc, prism::findPreset("HYPER")->v);
+        enginehost::Lane k(prism::kDesc, presetValues(prism::kDesc, "HYPER"));
         const float before = prism::kDesc.cost(k.patch);
         prism::kDesc.shed(k.patch, 1);
         CHECK(prism::kDesc.cost(k.patch) < 0.8f * before);
@@ -523,7 +523,7 @@ static void testCostAndShed() {
         CHECK_IN(lineDb(peakOf(x)), -15, -1, "HYPER after shed rung 0, peak");
     }
     {
-        enginehost::Lane k(prism::kDesc, prism::findPreset("SAW BASS")->v);
+        enginehost::Lane k(prism::kDesc, presetValues(prism::kDesc, "SAW BASS"));
         const float before = prism::kDesc.cost(k.patch);
         prism::kDesc.shed(k.patch, 2);
         CHECK(prism::kDesc.cost(k.patch) < before);

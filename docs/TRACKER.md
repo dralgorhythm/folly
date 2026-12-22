@@ -37,6 +37,8 @@ Any knob on an empty step puts the last note on it first, so there is one rule, 
 
 On a synth lane the chord's notes come from `stepPitches()`, written to match the sequencer step for step and tested against it, so with a scale they are the notes after the scale.
 
+Where the lane's sound is a chord by itself (FM with CHORD on, a sample marked WHOLE in its folder's TAGS.TXT), or has one voice, a chord step plays its root alone, and the header says ROOT ONLY and why (`app/ChordSound.h`). The MIDI channel still sends the whole chord, an arpeggio still walks it, and a song saved before this rule keeps every note.
+
 On a sampler lane the sample knob works as in the sample browser (docs/SAMPLE_BROWSER.md): SHIFT turns the folder and nothing is picked until the knob turns again, with the name in amber until then. A step with no sample of its own shows the lane's, unless the folder knob is elsewhere: then it shows, in amber, what the next turn takes. A chord on a sampler lane does play, so a step that has one says so, but it can't be set here.
 
 ## Limits

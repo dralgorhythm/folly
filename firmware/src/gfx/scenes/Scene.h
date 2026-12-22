@@ -25,6 +25,7 @@ void aquarium(Canvas& cv, const HitFaceIn& in, uint32_t lane);  // FM
 void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane);    // GRAIN
 void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane);     // the sampler's SAMPLE; `in.v` is the page's knobs
 void beachWave(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // its FILTER
+void fernSits(Canvas& cv, const Backdrop& beachCast, int x, int y, uint32_t turnMs, bool right);   // Fern off the beach's sheet, her paws at (x, y): she looks up when a knob turns
 }
 
 }  // namespace gfx

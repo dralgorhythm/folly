@@ -179,13 +179,23 @@ bool applySlice(SampleHit& h, const sounds::Pages* smp, const SliceMap& m, int s
     return true;
 }
 
-void applyLoopFit(SampleHit& h, const Project& pj, int sample) {
-    if (!h.autoLoop || h.mode != 2) return;
+bool applyLoopFit(SampleHit& h, const Project& pj, int sample) {
+    if (!h.autoLoop || h.mode != 2) return false;
     const LoopFit* f = findLoopFit(pj, sample, h.wantS, h.wantE, h.autoLoop, h.search, h.fadeKey);
-    if (!f || f->frames != h.length || f->end <= f->start || f->end >= h.length) return;
+    if (!f || f->frames != h.length || f->end <= f->start || f->end >= h.length) return false;
     h.start = f->start;
     h.end = f->end;
     h.loopCorr = f->corr / 100.0f;
+    settleLoop(h);
+    return true;
+}
+
+void joinLoop(SampleHit& h, double sr) {
+    constexpr double kJoinSecs = 0.005;
+    const double join = kJoinSecs * sr * h.step;   // (as it is heard, whatever its pitch)
+    if (h.mode != 2 || h.loopFade >= join) return;
+    h.loopPct = 0.0;
+    h.loopFade = join;
     settleLoop(h);
 }
 
@@ -366,6 +376,7 @@ int32_t Sampler::start(const SampleHit& h, int maxVoices, int offset) {
     v.holdInc = h.srHz > 0 ? h.srHz / sr : 1.0f;
     const double tail0 = 0.012 * sr_ * h.step, region = h.end - h.start;   // the one-shot's 12 ms tail, at most half its region
     v.tail = tail0 < region * 0.5 ? tail0 : region * 0.5;
+    v.cutShort = h.mode != 2 && !h.cutLane && (h.reverse ? h.start > 0.0 : h.end < (double)h.length - 1.0);
     return (int32_t)(((v.gen & 0xFFFFFu) << 3) | (uint32_t)slot);
 }
 
@@ -594,6 +605,7 @@ void Sampler::renderVoice(Voice& v, float* left, float* right, int frames) {
     // MOD WHL and AFTERT: with both at 0 (and the cutoff back where they left it) modulate changes nothing, so the hit plays the still loop
     const bool wheel = wheel_ * v.h.wheelAmt + pressure_ * v.h.pressAmt != 0.0f || v.cutMul != 1.0f;
     wheelOn_ = wheel;
+    if (v.cutShort && (v.stage == 1 || (v.h.mode == 1 && v.stage > 0 && v.stage < 4)) && (v.h.reverse ? v.pos - v.h.start : v.h.end - v.pos) <= v.tail) v.stage = 5;   // (to the block: the voice loop asks for a one-shot alone)
     const int loop = v.kind & kFine ? 3 : v.kind & kGrit ? 2 : v.kind & kLoop;   // (its place in kRender; not inside the call: gcc's sanitizer misreads that)
     (this->*kRender[loop])(v, left, right, frames);
 }

@@ -37,7 +37,8 @@ class FxMode final : public ModeController {
     int face() const { return face_; }
     void setFace(int f);
     int row() const { return row_; }
-    int laneDuck() const;   // LaneDuck's value now, 0..1000: the step's lock, else the lane's own
+    int laneDuck() const;
+    bool anyDuck() const;   // LaneDuck's value now, 0..1000: the step's lock, else the lane's own
     static const char* rowName(int row);
     // The knobs of a SLOTS row, packed as above (-1: an empty knob, e.g. MODEL while the slot holds the chorus). Returns how many.
     static int rowKnobs(const Project& pj, int row, int out[kKnobs]);
