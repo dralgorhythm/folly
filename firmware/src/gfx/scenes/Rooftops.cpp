@@ -9,6 +9,7 @@
 //   VEL HARD  the second bird is the same pluck played softly: the further off, the softer
 // The dots are the way it will fly, so every knob shows without a note.
 #include "engines/String.h"
+#include "gfx/WaveScratch.h"
 #include "gfx/scenes/Scene.h"
 #include "gfx/scenes/Shapes.h"
 #include "gfx/WaveScratch.h"
