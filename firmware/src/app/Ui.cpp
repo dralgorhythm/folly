@@ -790,6 +790,7 @@ void Ui::start() {
     tp_.startRow = (int8_t)(song ? rowMode_.playFrom() : -1);
     tp_.startAt = -1;
     tp_.songPlaying = tp_.ranSong = song ? 1 : 0;
+    if (song) songKits();
     if (song) songKitStage(pj_, tp_, rowMode_.cursor());
     if (song && !tp_.clockExt) say(Toast::SongFromSlot, rowMode_.cursor() + 1);
     if (onSong() && !pj_.rowLen && recOn() && !tp_.clockExt) {   // no song yet and REC on: what is played is the song, a slot for each Ground (SongDraft)
@@ -1576,6 +1577,7 @@ void Ui::saysLoaded(bool fellBack, int missing, int reset) {
     else if (reset) say(Toast::OldSoundsConverted, reset);
     else say(Toast::Loaded, pj_.name);
     if (reset && (fellBack || missing)) toasts_.then({Toast::OldSoundsConverted, reset});
+    if (const char* kit = slotKitMissing()) toasts_.then({Toast::SlotKitMissing, 0, 0, kit});
 }
 
 // ---- a song chosen while another plays (app/SongSwap.h). Not while a take is being recorded or a song is made by playing it (those stop
@@ -2653,6 +2655,21 @@ bool Ui::playsByHand() const {
 }
 
 // A kit that landed: its engine locks in the Grounds that were not playing (app/KitSwap.h).
+// The kits a slot of the song may name: asked of the card when a song first names one (the board reads the rest of its kits then).
+void Ui::songKits() {
+    if (tp_.songKit.bank) return;
+    if (rowNamesKit(pj_) || (tp_.song.other && tp_.song.waits() && rowNamesKit(*tp_.song.other))) tp_.songKit.bank = card_.kits();
+}
+// The first kit the song's slots name that the card has none of, null: none.
+const char* Ui::slotKitMissing() {
+    if (!rowNamesKit(pj_)) return nullptr;
+    const KitBank* bank = card_.kits();
+    for (int s = 0; s < pj_.rowLen; ++s)
+        if (const char* name = rowKitName(pj_, pj_.row[s].kit))
+            if (!bank || bank->find(name) < 0) return name;
+    return nullptr;
+}
+
 void Ui::kitSettles() {
     if (tp_.kit.settled != tp_.kit.landed) undo_.follows();
     settleKitSwap(pj_, tp_, engine_);
@@ -2682,9 +2699,9 @@ void Ui::momentsTick(uint32_t now) {
 }
 
 // The Ground on show is as long as what is in it, until BARS says otherwise (Ground::fitted): a four-bar tune is heard whole, here and in the song
-// (Model.h, barsToFit). Not under a card, TEMP or a take, which hold lengths and count bars.
+// (Model.h, barsToFit). Not under a card, TEMP or a take, which hold lengths and count bars, nor while a REDO is there: it would end it.
 DBOY_COLD void Ui::fitGround() {
-    if (tp_.draft.on || tp_.cards.any() || tp_.temp.held || recLatched_ || show_.on || exportSess_.running() || undo_.away()) return;
+    if (tp_.draft.on || tp_.cards.any() || tp_.temp.held || recLatched_ || show_.on || exportSess_.running() || undo_.away() || undo_.redos()) return;
     const int bars = barsToFit(pj_, tp_.pat);
     if (bars == pattern().bars) return;
     {
@@ -2700,6 +2717,7 @@ void Ui::tick() {
     songTick();   // (first: the journal must not look at a song half in)
     kitSettles();
     if (rowMode_.lapsed()) dirty();
+    songKits();
     if (nextSong_.posted && tp_.song.row && tp_.song.waits()) songKitStage(*tp_.song.other, tp_, 0);   // (the kit of the first slot of the song that comes, ahead of its line)
     else if (tp_.clockExt && !tp_.playing) waitsOutside();
     else songKitStage(pj_, tp_);
@@ -2877,10 +2895,12 @@ void Ui::refreshLoops() {
             fresh.frames = it.length;
             fresh.start = s;
             fresh.end = e;
+            undo_.follows();
             {
                 const AudioHold hold(engine_);
                 *to = fresh;
             }
+            undo_.workedOut(*to);
             if (l == curLaneIndex()) {
                 say(found ? Toast::LoopFound : Toast::NoBetterLoop);
             }
@@ -2922,6 +2942,7 @@ bool Ui::cutSlices(int l, int smp, bool asked) {
         *to = fresh;
     }
     if (clean) markSaved();
+    if (!asked) undo_.workedOut(*to);
     soundMode_.resetSel();
     if (l != curLaneIndex()) return true;
     say(Toast::Slices, n, kSliceBeats[clampi(slc[SLC_BEATS], 0, kSliceBeatChoices - 1)]);
