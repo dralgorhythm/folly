@@ -62,6 +62,8 @@
     X(ThrowOff, "LANE # THROW OFF")                         \
     X(SendOn, "SEND @ ON")                                  \
     X(SendOff, "SEND @ OFF")                                \
+    X(OnHere, "@ ON IN G#")                                 \
+    X(OffHere, "@ OFF IN G#")                               \
     X(InsertOn, "LANE # INSERT ON")                         \
     X(InsertOff, "LANE # INSERT OFF")                       \
     /* TEMP, REC, PRINT */                                  \

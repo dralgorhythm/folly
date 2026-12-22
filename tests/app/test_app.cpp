@@ -551,6 +551,33 @@ static void testRowFace() {
 // DECK's TABLE face (design 13.2): the double ring always opens it; + and - pick a hand slot, the CARD knob fills it from the deck (a card
 // once in a hand, no Starters), a lane key or OK plays the card with no hold, CLEAR takes it out of the hand (lifting it first), the right
 // arrow shows the song, and UNDO takes a hand edit back.
+// M5, M6: the song face's bottom row turns the picked slot's Ground: BARS, and TEMPO SONG or OWN (tempo and swing together).
+static void testGroundPace() {
+    Rig r;
+    makeNewProject(*r.pj);
+    r.pj->bpm = 120; r.pj->swing = 55;
+    r.tp.pat = 2;
+    r.key(Key::Glob); r.key(Key::Right);
+    ok(r.label(5) == "BARS G3" && r.label(6) == "TEMPO G3" && r.val(6) == "SONG", "an empty song: the bottom row is the Ground on show's: " + r.labels(4) + " " + r.val(6));
+    const int bars = r.pj->grounds[2].bars;
+    r.turn(5, 3);
+    ok(r.pj->grounds[2].bars == bars + 3 && r.val(5) == std::to_string(bars + 3), "BARS sets how long the Ground is: " + r.val(5));
+    r.turn(5, -40);
+    ok(r.pj->grounds[2].bars == 1, "down to one bar");
+    r.turn(5, 40);
+    ok(r.pj->grounds[2].bars == cap::kGroundBars, "up to the longest");
+    r.turn(6, 1);
+    ok(r.pj->grounds[2].bpm == 120 && r.pj->grounds[2].swing == 55 && r.val(6) == "OWN", "TEMPO OWN: the Ground keeps what is heard now, so nothing jumps");
+    r.key(Key::Ok);   // a slot: Ground 3
+    r.tp.pat = 0;
+    ok(r.label(6) == "TEMPO G3", "with a slot picked, the row is that slot's Ground's");
+    r.pj->grounds[2].bpm = 90;
+    r.turn(6, 1);
+    ok(r.pj->grounds[2].bpm == 90, "OWN again changes nothing");
+    r.turn(6, -1);
+    ok(r.pj->grounds[2].bpm == kFollowBpm && r.pj->grounds[2].swing == kFollowSwing && r.val(6) == "SONG" && r.pj->bpm == 120, "SONG: it follows the project again");
+}
+
 static void testTableFace() {
     Rig r;
     const uint16_t d01 = cardId("D01"), m13 = cardId("M13");
@@ -2163,6 +2190,22 @@ static void testFx() {
         ok(r.pj->fx.delay[1] == fxDefault(FX_DELAY, 1) + 30, "TIME turns by detents");
         r.key(Key::Down);
         ok(r.ui->fxRow() == FxMode::ROW_SEND_B && r.labels(0) == "SIZE,DECAY,DAMP,PRE-DLY", "DOWN: SEND B, the reverb");
+        // SHIFT + the three bars on a row: its effect off for the Ground on show, and on again; UNDO takes it back
+        {
+            const uint8_t& off = r.pj->grounds[r.tp.pat].fxOff;
+            r.shiftKey(Key::Ok);
+            ok(off == 1u << OFF_REVERB && r.ui->face() == FxMode::SLOTS && has(r.toast(), "REVERB OFF IN G1"), "SHIFT + three bars: the reverb off here (" + std::string(r.toast()) + ")");
+            r.shiftKey(Key::Ok);
+            ok(off == 0 && has(r.toast(), "REVERB ON IN G1"), "again: on");
+            r.fxRow(FxMode::ROW_DUCK); r.shiftKey(Key::Ok);
+            r.fxRow(FxMode::ROW_MIX); r.shiftKey(Key::Ok);
+            ok(off == (1u << OFF_DUCK | 1u << OFF_PUNCH), "DUCK's row and MIX's (PUNCH)");
+            r.key(Key::SongK);
+            ok(off == 1u << OFF_DUCK, "UNDO takes the last one back");
+            r.key(Key::SongK);
+            ok(off == 0, "... and the one before");
+            r.fxRow(FxMode::ROW_SEND_B);
+        }
         // the setup row: what each slot holds; asking slot A for slot B's effect swaps them
         r.fxRow(FxMode::ROW_SETUP);
         ok(r.labels(0) == "SLOT A,A MODEL,A CHARACTER,SLOT B" && r.label(6) == "PUNCH MODEL", "SLOTS row: " + r.labels(0) + " / " + r.label(6));
@@ -6528,6 +6571,7 @@ int main() {
     testRowPlays();
     testRowFace();
     testTableFace();
+    testGroundPace();
     testMint();
     testHand();
     testStepRecord();

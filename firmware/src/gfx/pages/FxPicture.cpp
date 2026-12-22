@@ -6,7 +6,6 @@
 namespace gfx::page {
 
 constexpr int kPad = 20;
-constexpr uint32_t kBox = 0x18140f;
 
 FilterShape::FilterShape(int filter, int reso) {   // engines/Colour.cpp compile(): left closes a low pass from 20 kHz, right opens a high pass from 20 Hz
     constexpr int kOff = 10;   // count-ok: the stage's own dead zone

@@ -60,6 +60,10 @@ int FxMode::rowKnobs(const Project& pj, int row, int out[kKnobs]) {
     }
 }
 
+int FxMode::rowOff(const Project& pj, int row) {
+    return row == ROW_SEND_A ? slotView(pj, 0) : row == ROW_SEND_B ? slotView(pj, 1) : row == ROW_DUCK ? (int)OFF_DUCK : row == ROW_MIX ? (int)OFF_PUNCH : -1;
+}
+
 int FxMode::deskKnobs(const Project& pj, int out[kKnobs]) {
     const int a = slotView(pj, 0), b = slotView(pj, 1);
     for (int i = 0; i < kDeskPicks; ++i) out[i] = pack(a, kPicks[a][i]);
@@ -222,6 +226,12 @@ bool FxMode::key(Key k) {
             p_.dirty();
             return true;
         case Key::Ok:   // the desk opens the row of the knob turned last (B4); SLOTS goes back to the desk
+            if (p_.ps.shift) {
+                const int fx = face_ == SLOTS ? rowOff(p_.project(), row_) : -1;
+                if (fx >= 0) switchOff(fx);
+                else p_.say(Toast::NothingToSave);
+                return true;
+            }
             if (face_ == DESK) { row_ = lastRow_; face_ = SLOTS; p_.say(Toast::Name, rowName(row_)); }
             else { face_ = DESK; p_.say(Toast::Desk); }
             p_.dirty();
@@ -233,6 +243,18 @@ bool FxMode::key(Key k) {
             return true;
         default: return false;
     }
+}
+
+void FxMode::switchOff(int fx) {
+    Ground& g = p_.pattern();
+    const uint8_t bit = (uint8_t)(1u << fx);
+    const char* const name = fx < SLOT_EFFECTS ? fxViewName(fx) : fx == OFF_DUCK ? "DUCK" : "PUNCH";
+    Str<24> lab;
+    lab.add(name).add(g.fxOff & bit ? " ON" : " OFF");
+    p_.undoing().name(lab.c_str());
+    g.fxOff ^= bit;   // (one byte: the audio reads it whole)
+    p_.say(g.fxOff & bit ? Toast::OffHere : Toast::OnHere, name, (int)(&g - p_.project().grounds) + 1);
+    p_.dirty();
 }
 
 // CLEAR on SLOTS puts the row's effect (the lane's amp, for INSERT) back to its defaults (undoable). The setup row is never reset at once.

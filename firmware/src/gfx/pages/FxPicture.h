@@ -8,6 +8,7 @@
 namespace gfx::page {
 
 struct Box { int x, y, w, h; };
+constexpr uint32_t kBox = 0x18140f;   // what a picture is drawn on
 
 // COLOUR's filter (engines/Colour.h; PUNCH runs the same one): `filter` and `reso` as its knobs store them
 struct FilterShape {
