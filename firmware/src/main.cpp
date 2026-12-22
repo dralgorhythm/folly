@@ -453,7 +453,10 @@ int main() {
         dac.tick(now);
 #endif
         if (board::card.poll()) cardStartedAgain();
-        if (const app::Toast n = board::card.news(); n != app::Toast::None) ui->cardNews(n);
+        if (const app::Toast n = board::card.news(); n != app::Toast::None) {
+            if (n == app::Toast::WorkSetAside) ui->refreshCard();   // (a slot has a song it did not have)
+            ui->cardNews(n);
+        }
         if (app::presetLibraryOpen() && !board::card.mounted()) app::presetsForget();   // pulled: nothing to offer any more
         {   // a keyboard that sets the chord (app/ChordKeys.h): HARMONY held, its notes are chords on every channel
             app::NoteSet down;

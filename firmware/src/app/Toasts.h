@@ -307,6 +307,7 @@
     X(CrashSongBack, "RESTARTED AFTER A CRASH: LAST SONG IS BACK") \
     X(CrashDemo, "CRASHED TWICE: SONG SET ASIDE, THIS IS THE DEMO") \
     X(WorkNotKept, "WORK NOT KEPT: CARD WRITE FAILED") \
+    X(WorkSetAside, "UNSAVED SONG FROM BEFORE: NOW IN PROJECTS") \
     X(SlotUnreadable, "SLOT # UNREADABLE") \
     X(SlotNotDeleted, "SLOT # NOT DELETED") \
     X(PickASlotFirst, "TURN ROW TO A SAVED SONG FIRST") \

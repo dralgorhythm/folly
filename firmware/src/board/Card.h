@@ -176,6 +176,12 @@ class Card {
     uint32_t triedAt_ = 0, restarts_ = 0;
     bool fellBack_ = false;
     static constexpr int kWorkSlot = app::kCardSlots;   // the kept work, after the slots
+    struct {
+        uint32_t generation = 0, crc = 0;   // 0: none (the first keep's is 1)
+        bool is(uint32_t g, uint32_t c) const { return g == generation && c == crc; }
+    } workSeen_;   // the kept work this device loaded or wrote last
+    bool keepEarlierWork(int which);
+    bool setAside_ = false;   // ... has put a song in a slot: for news()
     bool writeSlot(int slot, const app::Project& pj, const app::SampleLib& lib, const app::WorkPlace* at);
     bool readSlot(int slot, app::Project& pj, app::Project& scratch, const app::SampleLib& lib, int& missing, app::WorkPlace* at);
     bool looked_ = false, checking_ = false;   // the check has run, and nothing was written since; it has begun
