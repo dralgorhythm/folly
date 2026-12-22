@@ -200,8 +200,10 @@ static void testTake() {
         {   // a MORPH pedal left half way stops none of it, and its moves are not the song's (audit 1222, late features 2)
             Rig r; empty(r);
             const auto pedal = [&](int v) { r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)midi::ControlMap::kMorphCC, (uint8_t)v}); r.ui->midiKnobs(); };
-            r.ui->keyDown(Key::StepK); for (int e = 0; e < 8; ++e) r.ui->turn(e, 6); r.ui->keyUp(Key::StepK);
+            r.key(Key::Lane);
+            r.ui->keyDown(Key::StepK); for (int e = 3; e < 8; ++e) r.ui->turn(e, 6); r.ui->keyUp(Key::StepK);
             r.run(1); r.ui->tick();
+            r.key(Key::Glob); r.key(Key::Right);
             const Sound sound = r.pj->sounds[r.ui->sel()];
             rec(r);
             pedal(64);
