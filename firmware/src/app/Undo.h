@@ -179,11 +179,12 @@ public:
     }
 
     // ---- the card's half
-    // The song was saved to a slot. No gesture: the name it got and what the panel keeps of the save stay whatever is undone, and a song deleted
+    // The song was saved to a slot. No gesture: the name it got, how loud it plays and what the panel keeps of the save stay whatever is undone, and a song deleted
     // from that slot before can no longer come back over it.
     void saved(int slot) {
         spend(slot);
         j_.absorb(offsetof(Project, name), offsetof(Project, name) + sizeof(Project::name));
+        j_.absorb(offsetof(Project, loud), offsetof(Project, loud) + sizeof(Project::loud));
         settled();
     }
     void deleted(const char* what, int slot, const Project* copy) {   // `copy` null: it could not be read, and there is no way back

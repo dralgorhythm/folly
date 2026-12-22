@@ -19,9 +19,9 @@ DBOY_NEXT(name, bpm); DBOY_NEXT(tempLand, hand); DBOY_NEXT(hand, idle); DBOY_NEX
 DBOY_NEXT(sounds, fx); DBOY_NEXT(fx, grounds); DBOY_NEXT(grounds, slices); DBOY_NEXT(slices, loops); DBOY_NEXT(loops, phrases);
 DBOY_NEXT(phrases, moves); DBOY_NEXT(moves, row); DBOY_NEXT(row, rowEvents); DBOY_NEXT(rowEvents, nRowEvents);
 DBOY_NEXT(nRowEvents, rowLen); DBOY_NEXT(rowLen, rowLoop); DBOY_NEXT(rowLoop, kit); DBOY_NEXT(kit, clock); DBOY_NEXT(clock, mints);
-DBOY_NEXT(mints, minted);
+DBOY_NEXT(mints, minted); DBOY_NEXT(minted, loud);
 #undef DBOY_NEXT
-static_assert(offsetof(Project, name) == 0 && offsetof(Project, minted) + sizeof(Project::minted) + alignof(Project) > sizeof(Project), "and nothing before or after them but padding");
+static_assert(offsetof(Project, name) == 0 && offsetof(Project, loud) + sizeof(Project::loud) + alignof(Project) > sizeof(Project), "and nothing before or after them but padding");
 
 // What the device works out by itself (idle, ampHeld): before it the song's head, after it the sounds.
 constexpr size_t kOwnFrom = offsetof(Project, idle), kOwnTo = offsetof(Project, sounds);

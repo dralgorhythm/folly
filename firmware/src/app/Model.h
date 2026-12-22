@@ -497,6 +497,7 @@ struct Project {
     uint8_t clock;     // CLOCK, what the sequencer follows: 0 INT, 1 MIDI, 2 SYNC (lim::kClock). In the kit id's alignment: no growth
     uint16_t mints;    // cards minted in this project so far: the next one's number (a number is never used twice, so a stored hand or row means one card)
     MintedCard minted[cap::kMintedCards];   // its own cards (app/Mint.h); id 0: free
+    uint8_t loud;      // how loud it plays, measured (audio/Loudness.h), in quarter dB below full scale; 0: never measured. Written when it is saved
 };
 // The tempo and swing a Ground plays at: its own, or the project's when it follows (kFollowBpm, kFollowSwing: each on its own). THE one place
 // that says so: the sequencer, the TEMPO and SWING knobs, the exports, the delay's synced time and the MIDI clock out all read these.

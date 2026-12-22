@@ -73,6 +73,7 @@ DBOY_COLD void Instrument::init(double sampleRate, Project& pj, Transport& tp, c
     audition_.init(sampleRate, &samplerPool_);
     fx_.init((float)sampleRate);
     limit_.prepare((float)sampleRate);
+    loud_.prepare((float)sampleRate);
     delete seq_;
     seq_ = new Sequencer(pj, tp, *this);
     seq_->setSampleRate(sampleRate);
@@ -1380,7 +1381,14 @@ void Instrument::render(float* left, float* right, int frames) {
             for (float& was : samplerGain_[p]) was = useFx ? (g > 0.0f ? was / g : 0.0f) : was * g;
         }
     useFx_ = useFx;
-    const float main = pj_->master / 127.0f * kMasterScale;
+    if (const uint8_t song = (uint8_t)(tp_->song.landed + tp_->song.fresh); matched_ != tp_->song.match || loudSong_ != song) {   // another song: heard afresh
+        loudSong_ = song;
+        matched_ = tp_->song.match;
+        matchGain_ = powf(10.0f, matched_ / 80.0f);   // count-ok: quarter dB
+        loud_.forget();
+    }
+    const float match = rendering_ ? 1.0f : matchGain_;   // (a song is exported as it is)
+    const float main = pj_->master / 127.0f * kMasterScale * match;
     if (main != main_ || memcmp(partGain_, partGoal_, sizeof partGain_) != 0) glideLevels(frames, main);
     if (!seq_->soundsLanded()) struck_ = 0;   // (a step line that changed the sounds: the next block binds their levels, for these hits)
     sounding_ = 0;
@@ -1485,6 +1493,7 @@ void Instrument::render(float* left, float* right, int frames) {
     // the master, its limiter, the meters
     float pl = peak_[0], pr = peak_[1];
     limit_.process(left, right, frames, main_, pl, pr);
+    if (tp_->playing && !rendering_ && loud_.take(left, right, frames, match)) tp_->song.loud = loud_.value();
     peak_[0] = pl;
     peak_[1] = pr;
     samplersIn_ = samplerPool_.inUse();
