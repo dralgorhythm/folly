@@ -84,6 +84,9 @@ class Canvas {
         auto hi = [](uint32_t x, uint32_t y) { return x > y ? x : y; };
         return lo(a & 255, b & 255) | hi(a >> 8 & 255, b >> 8 & 255) << 8 | lo(a >> 16 & 255, b >> 16 & 255) << 16 | hi(a >> 24, b >> 24) << 24;
     }
+    // What goes over a frame and can be drawn again by itself, over the frame as it is: keepUnder() before it is drawn, backToUnder() to draw another.
+    void keepUnder() { under_ = len_; }
+    void backToUnder() { if (under_ < len_) len_ = specks_ = under_; }
     bool overflowed() const { return overflow_; }
     int cuts() const { return cuts_; }   // texts cut with an ellipsis since begin(): the screen tests hold a ceiling on them (a label that doesn't fit)
     size_t used() const { return len_; }
@@ -113,7 +116,7 @@ class Canvas {
     static bool textInk(const Cmd& c, int& x0, int& x1);   // the columns a text command's glyphs cover
 
     uint8_t* arena_;
-    size_t cap_, len_ = 0;
+    size_t cap_, len_ = 0, under_ = 0;
     bool overflow_ = false;
     uint16_t cuts_ = 0;
     uint16_t bg_ = 0;

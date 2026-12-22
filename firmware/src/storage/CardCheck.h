@@ -50,7 +50,6 @@ struct FolderTail {          // sectors of one cluster to clear, from a byte of 
 struct CardReport {
     uint32_t clusters = 0, files = 0, folders = 0, lost = 0;
     bool dirty = false;       // the FAT's clean-shutdown flag is off: a computer lost the card while it was mounted
-    bool fatsDiffer = false;
     uint32_t where = 0;       // the cluster or sector the fault was found at
     uint32_t fsInfoSector = 0;   // 0: the volume has none
     FolderTail tails[kCardCheckTails];

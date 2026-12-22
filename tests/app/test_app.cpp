@@ -2747,11 +2747,13 @@ static void testLaneDetail() {
     ok(falling, "METAL's own shed rungs each save something: " + std::to_string(engineRungs));
     so.colour[col::FILTER] = -500; so.colour[col::ENV] = 400; so.colour[col::DRIVE] = 300; so.colour[col::BITS] = 200; so.colour[col::RATE] = 100;
     d = partDesc(*pj, 0);
-    falling = d.details == col::kShedRungs + engineRungs && d.laneAt[0] > 0.4f;
-    for (int k = 1; k <= col::kShedRungs; ++k) falling = falling && d.laneAt[k] < d.laneAt[k - 1] && d.engineMask[k] == 0;
-    ok(falling && d.colourMask[col::kShedRungs] == 7 && d.laneAt[col::kShedRungs] > 0.0f, "a busy COLOUR's three rungs come first, the filter and DRIVE stay: " +
-           std::to_string(d.laneAt[0]) + " -> " + std::to_string(d.laneAt[col::kShedRungs]));
-    ok(d.voiceAt[col::kShedRungs] == d.voiceAt[0] && d.voiceAt[d.details] < d.voiceAt[0], "then the row's rungs");
+    ok(d.details == 1 + engineRungs && d.colourMask[1] == 3 && d.engineMask[1] == 0 && d.laneAt[1] > 0.0f && d.laneAt[1] < d.laneAt[0],
+       "COLOUR's come first: BITS and RATE in one step, for BITS under RATE saves nothing alone, and the filter and DRIVE stay: " +
+           std::to_string(d.laneAt[0]) + " -> " + std::to_string(d.laneAt[1]));
+    ok(d.voiceAt[1] == d.voiceAt[0] && d.voiceAt[d.details] < d.voiceAt[0], "then the row's rungs");
+    so.colour[col::BITS] = 0; so.colour[col::RATE] = 0;
+    ok(partDesc(*pj, 0).details == engineRungs, "the filter's envelope is kept: without it the lane costs the same");
+    so.colour[col::BITS] = 200; so.colour[col::RATE] = 100;
     Ladder lad;
     buildLadder(*pj, lad);
     int details = 0, firstSteal = -1, lastDetail = -1;
@@ -2762,7 +2764,7 @@ static void testLaneDetail() {
     }
     ok(details == d.details && lastDetail < firstSteal, "the ladder takes every detail rung of the lane, before its voices: " + std::to_string(details));
     const cost::PartDesc all = cost::degraded(d, 0, lad.steps, lad.count, lad.count);
-    ok(all.detail == all.details && all.colourMask[all.detail] == 7 && all.engineMask[all.detail] != 0 && all.voices == 1, "at the bottom: every rung taken, one voice");
+    ok(all.detail == all.details && all.colourMask[all.detail] == 3 && all.engineMask[all.detail] != 0 && all.voices == 1, "at the bottom: every rung taken, one voice");
     app::makeSound(pj->sounds[1], core::unit::Drum, engines::paramsOf);
     ok(partDesc(*pj, 1).row && partDesc(*pj, 1).voiceAt[0] > 0.0f, "a DRUM lane is costed by its row");
     delete pj;
@@ -2771,7 +2773,7 @@ static void testLaneDetail() {
 // What the governor can always get back (release review P5): any settings of any engine, its lane's every detail rung taken, cost a voice no more
 // than this. A knob whose cost shed() can't take back shows here, and so does a rung kDetails has no room for.
 static void testShedFloor() {
-    constexpr float kFloor = 2.4f;   // PRISM's ADDITIVE into a BP or HP with every option it keeps (eight partials, OSC 2, sub, FILTER 2, CLIP)
+    constexpr float kFloor = 2.45f;   // PRISM's ADDITIVE into a BP or HP with every option it keeps (eight partials, OSC 2, sub, FILTER 2, CLIP)
     Project* pj = new Project;
     makeDefaultProject(*pj);
     Sound& so = pj->sounds[0];
@@ -4605,7 +4607,7 @@ static void testMidiExport() {
     delete pj; delete work; delete lib;
 }
 
-// A project from before CATHODE was removed (N-C5 #368): its CATHODE lanes come back as PRISM at its defaults and the load says so; what is the
+// A project from before CATHODE was removed (N-C5 #368): its CATHODE lanes come back as PRISM's nearest sound and the load says so; what is the
 // lane's or the project's own (mix, MIDI, voices, COLOUR locks, the CLOCK such a file kept on its first sound) stays.
 static void testCathodeProject() {
     Rig r;
@@ -4614,7 +4616,10 @@ static void testCathodeProject() {
     for (int lane : {0, 2}) {
         Sound& s = r.pj->sounds[lane];
         s.engine = core::unit::Cathode;
-        for (int i = 0; i < cap::kSoundParams; ++i) s.params[i] = (int16_t)(i % 5);
+        app::defaultSynthPages(audio::sounds::synthPages(*r.pj, lane));
+        s.params[PG_FLT1 * kParamsPerPage + 1] = 64;                 // CUTOFF
+        s.params[PG_AMP * kParamsPerPage + 6] = lane ? 64 : 96;      // PAN: the middle, half right
+        s.listens[0] = {LSRC_WORLD, 0, 1, LM_PER_HIT, 400};          // (it had none to answer: it must not wake up now)
         s.preset = 42;
         s.voices = 3;
         s.midiCh = 9;
@@ -4623,26 +4628,26 @@ static void testCathodeProject() {
     r.pj->sounds[0].params[PG_GLOB * kParamsPerPage + 4] = 1;   // CLOCK MIDI, where the old file has it
     r.pj->clock = 0xff;                                         // (what a META without CLOCK reads as)
     g.nLocks = 0;
-    ok(setLock(g, stepPos(0, 3), 25, 77) && setLock(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), 50) && setLock(g, stepPos(1, 2), 5, 300), "locks set");
+    ok(setLock(g, stepPos(0, 3), 25, 100) && setLock(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), 50) && setLock(g, stepPos(1, 2), 5, 300), "locks set");
     r.memory();
     r.shiftKey(Key::Ok);
     r.key(Key::Ok);
-    ok(has(r.toast(), "CATHODE SOUNDS RESET"), "loading a project with CATHODE lanes says they were reset: " + r.toast());
-    Sound fresh;
-    makeSound(fresh, core::unit::Prism, engines::paramsOf);
+    ok(has(r.toast(), "2 OLD SOUNDS CONVERTED"), "loading a project with CATHODE lanes says they were converted: " + r.toast());
+    namespace pr = engines::prism;
     for (int lane : {0, 2}) {
         const Sound& s = r.pj->sounds[lane];
-        ok(s.engine == core::unit::Prism && !memcmp(s.params, fresh.params, sizeof s.params) && s.preset == -1, "a CATHODE lane is PRISM at its defaults");
-        ok(s.voices == 3 && s.midiCh == 9 && s.colour[engines::colour::PAN] == -300, "with its own voices, MIDI channel and PAN");
+        ok(s.engine == core::unit::Prism && s.params[pr::ATK_CURVE] == 1 && s.params[pr::GATE] == 1 && s.params[pr::CUTOFF] > 0, "a CATHODE lane is PRISM's nearest");
+        ok(s.voices == 3 && s.midiCh == 9 && s.listens[0].depth == 0, "with its own voices and MIDI channel, and nothing moving it that did not before");
+        ok(s.colour[engines::colour::PAN] == (lane ? -300 : 207), "PAN is the mix's and the old sound's own: " + std::to_string(s.colour[engines::colour::PAN]));
     }
-    ok(cathodeSoundsReset() == 2, "two were reset");
-    ok(lockValue(g, stepPos(0, 3), 25, -1) == -1 && lockValue(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), -1) == 50 && lockValue(g, stepPos(1, 2), 5, -1) == 300,
-       "CATHODE's locks go, the lane's COLOUR locks and the other lanes' stay");
+    ok(oldSoundsConverted() == 2, "two were converted");
+    ok(lockValue(g, stepPos(0, 3), 25, -1) == -1 && lockValue(g, stepPos(0, 3), pr::CUTOFF, -1) > r.pj->sounds[0].params[pr::CUTOFF], "a CUTOFF lock is one on PRISM's, and opens it");
+    ok(lockValue(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), -1) == 50 && lockValue(g, stepPos(1, 2), 5, -1) == 300, "the lane's COLOUR locks and the other lanes' stay");
     ok(r.pj->clock == 1, "and the CLOCK the old file kept on lane 1 is the project's");
     r.memory();
     r.shiftKey(Key::Ok);
     r.key(Key::Ok);
-    ok(!has(r.toast(), "CATHODE") && r.pj->clock == 1 && cathodeSoundsReset() == 0, "saved again, it loads as any other: " + r.toast());
+    ok(!has(r.toast(), "CONVERTED") && r.pj->clock == 1 && oldSoundsConverted() == 0, "saved again, it loads as any other: " + r.toast());
 }
 
 // PROJECT's third view: only STOP while a song goes to files

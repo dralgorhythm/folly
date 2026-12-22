@@ -57,6 +57,7 @@ class Ui : public Panel, public ViewSource {
     bool debugLoadPreset(int part, int id);
     // For the debug hook: set a synth part's VOICES directly (the MIXER knob's setting), 1..8.
     void debugSetVoices(int part, int n);
+    bool pageKey(Key k) { return controller().key(k); }   // the page on screen has its own answer to the key, given now (app/KeyMap.h has a row for each)
     void keyDown(Key k);
     void keyUp(Key k);
     bool recWaits() const { return recLatched_ && !tp_.playing; }   // REC was tapped while stopped: it records from PLAY on
@@ -269,6 +270,7 @@ class Ui : public Panel, public ViewSource {
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
     // (ROOT, FOLDER, LENGTH, HITS) are the one switch left in Ui.cpp; the knobs that only turn a number are rows of a table (app/Binding.h, Bindings.cpp).
     ModeController& controller();
+    bool biggerAction() const;   // nine dots + three bars does something on this page: the key map has a row for it
     const ModeController& controller() const;
     void finishCell(int i, Cell& c) const;
     void bindings(Bind out[8]) const;
