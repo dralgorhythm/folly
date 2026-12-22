@@ -1,0 +1,39 @@
+Dust Kick.wav	KICK	-	-12.0	-	0.771	-8.0
+Soft Dust Kick.wav	KICK	-	-17.8	-	0.757	-2.0
+Crate Kick.wav	KICK	-	-14.0	-	0.774	-6.0
+Loft Kick.wav	KICK	-	-15.6	-	0.745	-2.0
+Slow Kick.wav	KICK	-	-10.2	-	0.781	-9.0
+Cardboard Kick.wav	KICK	-	-20.2	-	0.478	1.5
+Parade Kick.wav	KICK	-	-15.5	-	0.714	-2.5
+Buzz Kick.wav	KICK	-	-19.1	-	0.503	-1.0
+Worn Tape Kick.wav	KICK	-	-12.1	-	0.799	-8.0
+Dust Snare.wav	SNARE	-	-15.6	-	0.530	-6.5
+Paper Snare.wav	SNARE	-	-20.3	-	0.512	-2.0
+Cracked Snare.wav	SNARE	-	-14.6	-	0.546	-8.0
+Loft Snare.wav	SNARE	-	-16.7	-	0.600	-6.5
+Ring Snare.wav	SNARE	-	-18.9	-	0.577	-2.5
+Fat Snare.wav	SNARE	-	-15.0	-	0.564	-6.5
+Hall Snare.wav	SNARE	-	-21.6	-	0.607	-2.0
+Chipmunk Snare.wav	SNARE	-	-16.5	-	0.521	-6.5
+Muffled Snare.wav	SNARE	-	-17.8	-	0.565	-3.5
+Ghost Snare.wav	SNARE	-	-18.9	-	0.532	-4.0
+Dust Side Stick.wav	SNARE	-	-22.2	-	0.546	-2.0
+Old Side Stick.wav	SNARE	-	-21.8	-	0.576	-2.5
+Brush Tap.wav	SNARE	-	-19.3	-	0.540	-4.5
+Brush Slap.wav	SNARE	-	-23.6	-	0.508	1.5
+Brush Sweep.wav	SNARE	-	-16.4	-	0.411	-7.5
+Dust Hat.wav	HAT	-	-18.9	-	0.412	-3.0
+Soft Dust Hat.wav	HAT	-	-19.4	-	0.407	-2.0
+Dust Hat Half.wav	HAT	-	-16.2	-	0.432	-5.5
+Dust Hat Open.wav	HAT	-	-17.9	-	0.427	-2.5
+Foot Hat.wav	HAT	-	-22.0	-	0.388	-0.5
+Worn Hat.wav	HAT	-	-18.3	-	0.370	-2.5
+Brush Hat.wav	HAT	-	-16.9	-	0.422	-5.0
+Broken Splash.wav	HAT	-	-20.6	-	0.419	-2.0
+Dust Ride.wav	RIDE	-	-34.4	-	1.249	8.5
+Dust Ride Bell.wav	RIDE	-	-28.9	-	1.046	3.5
+Broken Crash.wav	RIDE	-	-26.8	-	1.338	-0.5
+Mallet Ride.wav	RIDE	-	-15.7	-	1.428	-6.5
+Dust Tom High.wav	TOM	95	-20.6	-	0.708	0.0
+Dust Tom Mid.wav	TOM	95	-20.9	-	0.728	1.0
+Dust Tom Low.wav	TOM	95	-17.5	-	0.744	-3.0

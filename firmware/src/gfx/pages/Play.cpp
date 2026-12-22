@@ -37,7 +37,7 @@ struct Block {
 // The row of a lane that plays by itself: a thin track in its colour with what it just played on it, a mark a hit, as tall as it was loud. The
 // playhead writes over the pass before, which stays dim ahead of it. Nothing played yet: the track says what will play it. Returns where the words
 // start (the track's end when there are none).
-static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, const LaneTrack& tr, int top, uint32_t c, uint32_t bg, int alpha, bool muted) {
+static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, const LaneTrack& tr, int top, uint32_t c, uint32_t bg, int alpha, bool muted, Lift lift) {
     const LaneHead& ln = g.lanes[li];
     const Block look(pj.sounds[li]);
     const int mid = top + 18;
@@ -48,7 +48,7 @@ static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, con
         const uint8_t v = tr.at[k];
         if (!v) continue;
         any = true;
-        const int h = 3 + (v & 0x7f) * (look.high - 3) / 127, at = kTrackX + k * kTrackW / LaneTrack::kPlaces + lean, x = at < kTrackX ? kTrackX : at;   // count-ok: a hit is never nothing
+        const int h = 3 + lift.of(k * ln.len / LaneTrack::kPlaces, v & 0x7f) * (look.high - 3) / 127, at = kTrackX + k * kTrackW / LaneTrack::kPlaces + lean, x = at < kTrackX ? kTrackX : at;   // count-ok: a hit is never nothing
         const uint32_t hc = v & LaneTrack::kBefore ? mix(c, bg, 110) : c;
         look.draw(cv, x, mid + h / 2, 8, h, hc, mix(hc, bg, 90), alpha);
     }
@@ -149,7 +149,8 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const bool smp = samplerOf(pj, li), itself = playsByItself(ln), heard = playsOwnSteps(ln);
         const Block look(pj.sounds[li]);
         const int lean = leanPx(pj, ln, li, (int)(cw + 3.0f));   // (its hits stand off their cells, which stay)
-        const int words = !itself ? kTrackX + kTrackW : drawTrack(cv, pat, pj, li, f.track[li], top, mute ? 0x4a4036 : lc, rowBg, ga, ui.muted(li));
+        const Lift lift = liftOf(f.tp, ln);   // LILT: a hit is as tall as it sounds
+        const int words = !itself ? kTrackX + kTrackW : drawTrack(cv, pat, pj, li, f.track[li], top, mute ? 0x4a4036 : lc, rowBg, ga, ui.muted(li), lift);
         for (int k = 0; k < n; ++k) {
             const int i = lean > 0 ? n - 1 - k : k;   // (a late hit lies over the cell after it)
             const int x = jr(232 + i * (cw + 3.0f)), x2 = jr(232 + i * (cw + 3.0f) + cw), w = x2 - x;
@@ -163,12 +164,13 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
                 continue;
             }
             const int hx = i || lean > 0 ? x + lean : x;   // (the first, early: on the edge)
+            const int own = sv.c.vel ? sv.c.vel : 1, high = lift.amount ? clampi(look.high * lift.of(i, own) / own, 3, Block::kBlockH) : look.high;
             if (on && !itself) cv.fill(x, y, w, sh, idle, ga, 2);   // (a quiet or filtered hit leaves its cell showing)
             if (on && ov) {
-                look.draw(cv, hx, y + sh, w, look.high, hc, mix(hc, idle, 90), ga);   // a step tapped on over the rhythm: filled, with a white underline (the playhead is an outline)
+                look.draw(cv, hx, y + sh, w, high, hc, mix(hc, idle, 90), ga);   // a step tapped on over the rhythm: filled, with a white underline (the playhead is an outline)
                 cv.fill(hx, y + sh - 3, w, 3, kWhite, ga);
             } else if (on) {
-                look.draw(cv, hx, y + sh, w, look.high, hc, mix(hc, idle, 90), ga);
+                look.draw(cv, hx, y + sh, w, high, hc, mix(hc, idle, 90), ga);
             } else if (ov && eu) {
                 // a Euclid hit tapped off: crossed
                 cv.fill(x, y, w, sh, 0x18140f, ga, 2);

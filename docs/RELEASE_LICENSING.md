@@ -31,6 +31,9 @@ says the work was modified, or when (b3); and the Nemesis name is on the splash,
 | ATTIC sample pack (VCSL, Versilian Community Sample Library) | CC0 1.0 | nothing owed; `CREDITS.TXT` names the upstream commit and each file's source anyway (`tools/sample_pack.py` refuses NC, ND, private or stock files) |
 | SHED sample pack: breaks, foley, voices (`tools/sample_make.py`) | made here from VCSL (CC0 1.0), ESC-10 (CC BY 3.0; only its clips that are CC0 on Freesound) and Speech Commands v0.02 (CC BY 4.0) | credit and a note of the changes: `CREDITS.TXT` in the pack, `THIRD_PARTY_NOTICES.md` and the credits page. The rest of ESC-50 is CC BY-NC and is not used |
 | PORCH sample pack: instruments that play notes (VCSL) | CC0 1.0 | nothing owed; `CREDITS.TXT` names the upstream commit and each file's source |
+| VAULT and BARN sample packs: machine drums; dusty drums and breaks (`tools/sample_make.py`) | made here from recordings that are all CC0 1.0 | nothing owed; `CREDITS.TXT` names every collection, commit and file |
+| LOFT and HAZE sample packs: basses, chords, gongs, hand drums; pads and beds | CC0 1.0, and jRhodes3d by Jeffrey Learman (CC BY 4.0) | credit with the link its author asks for, and a note of the changes: each pack's `CREDITS.TXT`, `THIRD_PARTY_NOTICES.md` and the credits page |
+| Free samples looked at and left out | Dirt-Samples, drum_sklad, free-drum-samples (origin unclear, or kits copied from commercial machines); AVL drum kits (CC BY-SA) | do not use: a free download is not a licence to pass it on |
 | Stock samples on the user's card, stock firmware binaries | Randomwaves, not ours | never redistribute (the installer leaves `/Sample` alone; keep `board/stock/*.bin` out of release packages) |
 
 The site has no third-party JavaScript (checked `web/www` for vendored libraries: none).

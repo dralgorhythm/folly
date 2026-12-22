@@ -12,6 +12,8 @@ Nemesis beta 2 was imported into this project on 15 December 2026 and has been c
 - The **Versilian Community Sample Library** gave its recordings away. The ATTIC and PORCH samples come from there, and so does every drum in the SHED breaks.
 - The clocks, fire, rain and sea in SHED come from **ESC-10**, gathered by **Karol J. Piczak** from people who recorded them for Freesound.
 - The voices in SHED were spoken by the volunteers of **Speech Commands**, collected by **Pete Warden** at Google. Folly makes them sing.
+- The electric piano in LOFT and HAZE is **Jeffrey Learman**'s jRhodes3d. The basses, brushes and dusty drums in LOFT, HAZE and BARN are mostly **Karoryfer Samples**', and the strings and brass are **Versilian Studios**'.
+- The machine drums in VAULT come from **Michael Fischer**, who recorded his drum machine one knob at a time, and from **Fugue State Audio**, **FreePats** and the **supercontinent** ensemble. The gongs are the **Cybernetic Orchestra**'s. All of them gave their sounds away.
 
 ### Licence
 Folly is free software: you can redistribute it and change it under the terms of the GNU General Public License, version 3 or any later version, published by the Free Software Foundation. It comes with no warranty of any kind. The source code is at [github.com/dralgorhythm/drumboy-nemesis](https://github.com/dralgorhythm/drumboy-nemesis).

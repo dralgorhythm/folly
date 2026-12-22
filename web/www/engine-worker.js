@@ -97,16 +97,24 @@ async function fetchModule(url) {
   return WebAssembly.compileStreaming(new Response(counted, { headers: { "content-type": "application/wasm" } }));
 }
 
-function loadLibrary(buf) {
-  let o = 0;
-  while (o < buf.length) {
-    const nl = buf[o++];
-    const name = new TextDecoder().decode(buf.subarray(o, o + nl)); o += nl;
+// each file of a pack (web/tools/make_data.py): u8 name length, name, u16 size, bytes
+function* filesOf(buf) {
+  for (let o = 0; o < buf.length;) {
+    const nl = buf[o++], name = new TextDecoder().decode(buf.subarray(o, o + nl)); o += nl;
     const size = buf[o] | (buf[o + 1] << 8); o += 2;
-    const np = cstr(name), dp = M._malloc(size);
-    M.HEAPU8.set(buf.subarray(o, o + size), dp); o += size;
-    M._wb_preset_add(np, dp, size);
-    M._free(np); M._free(dp);
+    yield [name, buf.subarray(o, o + size)]; o += size;
+  }
+}
+
+function loadKits(buf) {
+  for (const [name, bytes] of filesOf(buf)) if (!withBytes(bytes, name === "ALTS.TXT" ? M._wb_kit_alts : M._wb_kit_add)) throw new Error(name + " does not read");
+}
+
+function loadLibrary(buf) {
+  for (const [name, bytes] of filesOf(buf)) {
+    const np = cstr(name);
+    withBytes(bytes, (ptr, n) => M._wb_preset_add(np, ptr, n));
+    M._free(np);
   }
   M._wb_presets_ready();
   const list = [];
@@ -160,6 +168,8 @@ onmessage = async (e) => {
         library.catch(() => {});                      // (loadLibrary says what went wrong)
         const samples = fetchBytes("data/samples/index.bin");
         samples.catch(() => {});
+        const kits = fetchBytes("data/kits.bin");
+        kits.catch(() => {});
         const code = await fetchModule(MODULE + ".wasm");
         M = await createDrumboy({ instantiateWasm(imports, done) { WebAssembly.instantiate(code, imports).then((i) => done(i, code)); return {}; } });
         M._wb_init();
@@ -171,6 +181,7 @@ onmessage = async (e) => {
         loadBankIndex().catch(noBank);   // (not waited for: the page opens without it)
         await loadSampleIndex(samples).catch((e) => noSample(e + " (the built-in samples play)"));   // (waited for: a preset finds its sample by name)
         const list = loadLibrary(await library);
+        await kits.then(loadKits).catch((e) => postMessage({ ev: "error", msg: "kits: " + e }));
         postMessage({ ev: "ready", list });
         pump();
         break;
