@@ -141,6 +141,7 @@ inline void swapWorlds(Ground& g) { const WorldSetup a = g.worlds[0]; g.worlds[0
 
 // What a card is resolved against when it lands. `hits`: each lane's hits in the last bar (null: none counted).
 constexpr uint8_t kSongsCard = 0x80;   // CardCtx::sel and the table's: the song row landed it, not a hand (songGoes lifts it)
+static_assert(cap::kLanes <= kSongsCard, "a lane fits under the song's bit");
 struct CardCtx {
     uint8_t ground;
     uint8_t sel;   // the selected lane (| kSongsCard)
