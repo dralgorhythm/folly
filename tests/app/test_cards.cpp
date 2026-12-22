@@ -269,6 +269,20 @@ int main() {
        colour(3, engines::colour::BITS) == before.sounds[3].colour[engines::colour::BITS], "Chop It Up: chop and BITS both on the busiest lane that has steps (6)");
     t.lift(pj, CardSlot::What, ctx());
     ok(same(), "...and it lifts exactly");
+    // a role is one lane for the whole card, also when the card's first move changes which lane holds it
+    fresh();
+    {
+        MintedCard& m = pj.minted[0];
+        m = MintedCard{};
+        m.id = kMintBase + 1;
+        m.slot = (uint8_t)CardSlot::What;
+        m.nFx = 2;
+        m.fx[0] = MintFx{(uint8_t)CardDo::Pitch, (uint8_t)CardTarget::Lowest, 0, 0, 12, 0};
+        m.fx[1] = MintFx{(uint8_t)CardDo::Offset, (uint8_t)CardTarget::Lowest, engines::colour::DRIVE, 0, 300, 0};
+        CardTable own;
+        ok(own.land(pj, m.id, ctx()) && pj.grounds[0].lanes[0].root == 48 && colour(0, engines::colour::DRIVE) == before.sounds[0].colour[engines::colour::DRIVE] + 300 &&
+           colour(1, engines::colour::DRIVE) == before.sounds[1].colour[engines::colour::DRIVE], "a minted card lifts the lowest lane an octave and drives that lane, not the one that is lowest now");
+    }
     hits[6] = 2;
     // a role is a lane that sounded in the last bar, when any did
     fresh();

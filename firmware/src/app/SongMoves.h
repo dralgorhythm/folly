@@ -13,6 +13,7 @@
 #include "app/Cards.h"   // kKnobMischief
 #include "app/FxParams.h"
 #include "app/Model.h"
+#include "app/ProjectParts.h"
 #include "app/Params.h"
 #include "core/Capacity.h"
 #include "core/Cold.h"
@@ -55,7 +56,7 @@ inline KnobSpot knobSpot(Project& pj, const SongKnob& k, int ground) {
 // master level and the key; the sample a lane plays).
 DBOY_COLD inline bool knobAt(const Project& pj, int ground, size_t off, SongKnob& k) {
     constexpr size_t kSounds = offsetof(Project, sounds), kFxAt = offsetof(Project, fx), kAmp = offsetof(FxSettings, amp);
-    const size_t g = offsetof(Project, grounds) + (size_t)ground * sizeof(Ground), w = g + offsetof(Ground, worlds);
+    const size_t g = parts::groundAt(ground), w = parts::worldsAt(ground);
     const auto in = [&](size_t from, size_t len) { return off >= from && off < from + len; };
     if (in(kSounds, sizeof(Project::sounds))) {
         const int l = (int)((off - kSounds) / sizeof(Sound));

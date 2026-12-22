@@ -2,7 +2,7 @@
 // waits in a second Project (the card's scratch); on the bar line the two change places, so what plays goes on and UNDO is the same change
 // again. Stopped, a song loads as it always did (CardStore::takePeek).
 //
-// Two halves, and every byte of a Project is in exactly one of them or is runtime (the asserts below):
+// Two halves, and every byte of a Project is in exactly one of them or is the device's own (app/ProjectParts.h holds the order):
 //   - first(): what a step can read in the new song's first bar. The audio interrupt's, on the bar line: tempo, swing, key, scale and master,
 //     the ten sounds, the effects, the Ground it starts on, and the slice maps, loop fits and phrases either song uses.
 //   - rest(): the other Grounds, the song row, the knob moves, the hand, the minted cards, the name. The main loop's, straight after, a piece
@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "app/Model.h"
+#include "app/ProjectParts.h"
 #include "core/Cold.h"
 
 namespace app {
@@ -49,16 +50,7 @@ inline void exchange(void* a, void* b, size_t n) {
 template <typename T>
 inline void exchange(T& a, T& b) { exchange(&a, &b, sizeof(T)); }
 
-// The fields in the order they lie, so one added later is put in a half here before this compiles.
-#define DBOY_NEXT(a, b) static_assert(offsetof(Project, b) >= offsetof(Project, a) + sizeof(Project::a), #a " then " #b)
-DBOY_NEXT(name, bpm); DBOY_NEXT(tempLand, hand); DBOY_NEXT(hand, idle); DBOY_NEXT(idle, ampHeld); DBOY_NEXT(ampHeld, sounds);
-DBOY_NEXT(sounds, fx); DBOY_NEXT(fx, grounds); DBOY_NEXT(grounds, slices); DBOY_NEXT(slices, loops); DBOY_NEXT(loops, phrases);
-DBOY_NEXT(phrases, moves); DBOY_NEXT(moves, row); DBOY_NEXT(row, rowEvents); DBOY_NEXT(rowEvents, nRowEvents);
-DBOY_NEXT(nRowEvents, rowLen); DBOY_NEXT(rowLen, rowLoop); DBOY_NEXT(rowLoop, kit); DBOY_NEXT(kit, clock); DBOY_NEXT(clock, mints);
-DBOY_NEXT(mints, minted);
-#undef DBOY_NEXT
-static_assert(offsetof(Project, name) == 0 && offsetof(Project, minted) + sizeof(Project::minted) + alignof(Project) > sizeof(Project), "and nothing before or after them but padding");
-
+// (The fields' order, and what to decide for a new one: app/ProjectParts.h.)
 constexpr size_t kHeadFrom = offsetof(Project, bpm), kHeadTo = offsetof(Project, hand);   // bpm, swing, key, scale, master, TEMP's two
 constexpr size_t kTailFrom = offsetof(Project, nRowEvents), kTailTo = offsetof(Project, kit);   // the row's counts
 

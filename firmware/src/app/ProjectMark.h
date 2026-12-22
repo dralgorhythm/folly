@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "app/Model.h"
+#include "app/ProjectParts.h"
 
 // A 32-bit fingerprint of what the player made in a project: equal marks, nothing changed between them. The panel asks it "has this song been
 // edited since it was loaded or saved" (Ui::edited). Left out: what the device works out by itself (idle, ampHeld, the loop fits), and a phrase of the
@@ -28,8 +29,8 @@ inline uint32_t markBytes(uint32_t h, const void* from, size_t n) {
 inline uint32_t projectMark(const v10::Project& pj) {
     using P = v10::Project;
     const uint8_t* b = (const uint8_t*)&pj;
-    uint32_t h = markBytes(0x811c9dc5u, b, offsetof(P, idle));
-    h = markBytes(h, b + offsetof(P, sounds), offsetof(P, loops) - offsetof(P, sounds));
+    uint32_t h = markBytes(0x811c9dc5u, b, parts::kOwnFrom);
+    h = markBytes(h, b + parts::kOwnTo, offsetof(P, loops) - parts::kOwnTo);
     for (const v10::Phrase& p : pj.phrases)
         if (isOwnPhrase(p.id) || (p.id && phraseInUse(pj, p.id))) h = markBytes(h, &p, sizeof(p));
     constexpr size_t kAfter = offsetof(P, phrases) + sizeof(P::phrases);
