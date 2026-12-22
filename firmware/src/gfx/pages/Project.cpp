@@ -1,3 +1,4 @@
+#include "app/Row.h"
 #include "app/Starters.h"
 #include "gfx/ArtPixel.h"
 #include "gfx/pages/Page.h"
@@ -7,12 +8,21 @@ namespace gfx::page {
 // EXPORT, the last tape on the shelf: a pattern to files
 static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
     const Project& pj = ui.project();
-    const Ground& g = pj.grounds[ui.exportSongIndex()];
+    const int song = ui.exportSongIndex();
     Text t;
-    t.add("PATTERN P").num(ui.exportSongIndex() + 1);
-    cv.text(F::kDisplay700_22, 32, 150, t.c_str(), acc);
-    t.clear();
-    t.num(g.bars).add(g.bars == 1 ? " bar" GLYPH_DOT : " bars" GLYPH_DOT).num(followsProject(g) ? pj.bpm : g.bpm).add(" BPM");
+    if (song == app::kRowSong) {   // the song: the row once through
+        uint32_t steps = 0;
+        for (int s = 0; s < pj.rowLen; ++s) steps += app::rowSlotSteps(pj, s);
+        const int bars = (int)(steps / cap::kStepsPerBar);
+        cv.text(F::kDisplay700_22, 32, 150, "THE SONG", acc);
+        t.num(pj.rowLen).add(pj.rowLen == 1 ? " slot" GLYPH_DOT : " slots" GLYPH_DOT).num(bars).add(bars == 1 ? " bar" : " bars");
+    } else {
+        const Ground& g = pj.grounds[song];
+        t.add("GROUND ").num(song + 1);
+        cv.text(F::kDisplay700_22, 32, 150, t.c_str(), acc);
+        t.clear();
+        t.num(g.bars).add(g.bars == 1 ? " bar" GLYPH_DOT : " bars" GLYPH_DOT).num(app::bpmOf(pj, g)).add(" BPM");
+    }
     cv.text(F::kMono400_16, 224, 153, t.c_str(), kInk);
     static const char* const kAbout[kExportKinds] = {"The pattern once through, stereo, 16-bit, 44.1 kHz, effects and all.", "A WAV for each lane that plays. They keep their effects, and line up from the start.",
                                                      "A MIDI file: a track for each lane, with the notes as they play."};

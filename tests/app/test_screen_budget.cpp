@@ -39,6 +39,7 @@ struct View {
 const std::vector<View>& budgetViews() {
     static const std::vector<View> v = {
         {"PLAY playhead", [](Rig&) {}, nullptr},
+        {"PLAY worlds", [](Rig& r) { makeDemo(*r.pj); for (int i = 0; i < kSounds; ++i) r.pj->sounds[i].mute = 0; }, nullptr},   // the demo with every lane on
         {"STEP playhead", [](Rig& r) { r.stepNext(); }, nullptr},
         {"tracker playhead", [](Rig& r) { for (int i = 0; i < 3; ++i) r.stepNext(); }, nullptr},
         {"FILTER turn", [](Rig& r) { r.soundPage(PG_FLT1); }, [](Rig& r, int f) { r.ui->turn(0, (f / 8) % 2 ? -1 : 1); }},
@@ -51,6 +52,13 @@ const std::vector<View>& budgetViews() {
         {"PRISM filter 2", [](Rig& r) { r.prism(Key::Flt2, 2, {{px::CUTOFF, 400}, {px::RESO, 600}, {px::FENV, 500}, {px::F2_TYPE, 2}, {px::F2_RESO, 600}}); }, nullptr},
         {"PRISM mod", [](Rig& r) { r.prism(Key::Grit, 1, {{px::LFO_DEPTH, 600}}); }, nullptr},
         {"PRISM grit", [](Rig& r) { r.prism(Key::Grit, 2, {{px::BITS, 4}, {px::RATE, 60}, {px::DECAY, 400}, {px::SUSTAIN, 0}}); }, nullptr},
+        // the struck engines' pages: a head runs along the hit; STRING's string swings
+        {"DRUM excite", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt1, 0); }, nullptr},
+        {"DRUM body", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt2, 0); }, nullptr},
+        {"MODAL body", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt2, 0); }, nullptr},
+        {"FM excite", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); }, nullptr},
+        {"GRAIN cloud", [](Rig& r) { r.engine(core::unit::Grain, Key::Flt1, 0); }, nullptr},
+        {"STRING body", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); }, nullptr},
         // WORLD (U04): the demo set's Ground 1, from a lane that taps Fireflies (slot A) and one that taps Sandpile (B); the scene over its backdrop
         {"WORLD fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Osc1); }, nullptr},
         {"WORLD sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.key(Key::Osc1); }, nullptr},
@@ -97,6 +105,8 @@ Result measure(const View& v) {
     app::Sequencer seq(*r.pj, r.tp, sink);
     seq.setSampleRate(kRate);
     r.sv.seq = &seq;   // the WORLD page draws the slots this sequencer runs
+    seq.setHitRing(&r.ring);
+    r.sv.ring = &r.ring;   // HOME draws what its lanes just played
     v.open(r);
     r.key(Key::Play);
     const int frames = (int)(kBars * 16 * 60.0 / r.pj->bpm / 4.0 * kFps);   // (a world view: the demo's tempo, read after open)

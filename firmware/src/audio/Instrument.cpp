@@ -185,7 +185,7 @@ void Instrument::takeRequests() {
                 if (!row) break;   // an engine this build lacks
                 lanes_->endAll(EngineLanes::kPreview);      // the last one's tail fades: the lane may be another engine's now
                 memcpy(previewColour_, res_.eff(p).colour, sizeof previewColour_);   // (the lane's PAN and LEVEL stay, as loading keeps them)
-                if (!applyPresetSound(presetEngine(r.a), previewValues_, previewColour_, r.a)) break;
+                if (!applyPresetSound(presetEngine(r.a), previewValues_, previewColour_, r.a, &previewTrim_)) break;
                 lanes_->bind(EngineLanes::kPreview, row, previewValues_, previewColour_, 3, ++previewGen_);
                 previewFx_ = res_.fx();                     // the preset's effects too: what loading it will sound like (its sends in the section's rows)
                 applyPresetFx(previewFx_, p, r.a);
@@ -254,6 +254,8 @@ void Instrument::ctlPressure(int p, float v) {
 }
 
 
+float Instrument::laneGain(int p, const int16_t* colour) const { return snd::levelOf(colour[engines::colour::LEVEL], pj_->sounds[p].trim); }
+
 void Instrument::syncParts() {
     // the degrade ladder is rebuilt when what it is made of changes; the governor keeps its level (held to the new ladder), so a
     // knob turned under load does not hand the CPU back all at once
@@ -264,9 +266,11 @@ void Instrument::syncParts() {
     const uint32_t moved = res_.recompose();   // the parts whose values moved since the last block (eff is now this block's)
     for (int i = 0; i < kSounds; ++i) {
         const uint8_t amp = (uint8_t)snd::ampModel(*pj_, i);
-        changed[i] = amp != seenAmp_[i] || ((heldMoved >> i) & 1) || ((moved >> i) & 1);
+        const int16_t trim = pj_->sounds[i].trim;
+        changed[i] = amp != seenAmp_[i] || trim != seenTrim_[i] || ((heldMoved >> i) & 1) || ((moved >> i) & 1);
         if (!changed[i]) continue;
         seenAmp_[i] = amp;
+        seenTrim_[i] = trim;
         desc_[i] = partDesc(*pj_, i);
         anyChanged = true;
     }
@@ -292,7 +296,7 @@ void Instrument::syncParts() {
         mix(snd::idle(*pj_));
         if (h != ladderSig_) {
             ladderSig_ = h;
-            buildLadder(*pj_, ladder_);
+            buildLadder(*pj_, desc_, ladder_);   // (desc_ is every sound as it is now: working them out again was half of a kit landing's cost)
             if (level_ > ladder_.count) level_ = ladder_.count;
             ladderMoved = true;
         }
@@ -340,7 +344,7 @@ void Instrument::syncParts() {
             if (redo) trimNotes(i, cap_[i]);   // fewer voices (the knob, the governor's voice rung): held notes go now, not at the next start
             lanes_->shed(i, shedEngine_[i], shedColour_[i]);   // the governor's detail rungs (CostBridge laneDetails: COLOUR's, then the row's own)
         }
-        partGain_[i] = (colourLaid_[i] >> engines::colour::LEVEL) & 1 ? snd::levelOf(res_.colour(i)[engines::colour::LEVEL]) : snd::level01(*pj_, i);   // the sound's level (COLOUR LEVEL; a step's lock on it holds)
+        partGain_[i] = laneGain(i, (colourLaid_[i] >> engines::colour::LEVEL) & 1 ? res_.colour(i) : pj_->sounds[i].colour);   // the sound's level (COLOUR LEVEL; a step's lock on it holds)
         fx_.setDuckAmount(i, i == duckSource_ ? 0.0f : (float)res_.colour(i)[engines::colour::DUCK] * 0.001f);   // (what plays, overlays on; the source never ducks itself)
     }
     banksSeen_ = banksGen;
@@ -980,7 +984,7 @@ void Instrument::renderLanes(int from, int to) {
 // The preview's lane into the part's buffer, at the level the preset will have there (out of render, which runs from ITCM: it is rare)
 __attribute__((noinline)) void Instrument::renderPreview(int from, int to) {
     const int p = previewOut_;
-    const float own = snd::levelOf(previewColour_[engines::colour::LEVEL]);
+    const float own = snd::levelOf(previewColour_[engines::colour::LEVEL], previewTrim_);
     const float g = useFx_ ? (partGain_[p] > 0.0f ? own / partGain_[p] : 0.0f) : own;   // (the section's fader multiplies by the part's level)
     lanes_->setGain(EngineLanes::kPreview, g * kLaneHeadroom, useFx_ ? partGain_[p] : 1.0f);
     sounding_ |= 1u << p;
@@ -1001,7 +1005,7 @@ void Instrument::recolour() {
         const uint32_t moved = laid | colourLaid_[p];   // what a lock holds now, and what one held until now (those go home)
         colourLaid_[p] = laid;
         lanes_->recolour(p, c, moved);
-        if ((moved >> engines::colour::LEVEL) & 1) partGain_[p] = (laid >> engines::colour::LEVEL) & 1 ? snd::levelOf(c[engines::colour::LEVEL]) : snd::level01(*pj_, p);
+        if ((moved >> engines::colour::LEVEL) & 1) partGain_[p] = laneGain(p, (laid >> engines::colour::LEVEL) & 1 ? c : pj_->sounds[p].colour);
         if ((moved >> engines::colour::DUCK) & 1) fx_.setDuckAmount(p, p == duckSource_ ? 0.0f : (float)c[engines::colour::DUCK] * 0.001f);
     }
 }
