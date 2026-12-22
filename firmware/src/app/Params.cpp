@@ -154,8 +154,8 @@ const EnginePreset kEnginePresets[] = {
     ROW(fm, Fm, 0, Lead, -245, 178, 197, 15), ROW(fm, Fm, 1, Bass, -35, 52, 95, 14), ROW(fm, Fm, 2, Lead, -185, 155, 127, 14), ROW(fm, Fm, 3, Chord, -235, 104, 157, 9), // BELL BASS PLUCK CHORD
     ROW(modal, Modal, 0, Tom, -5, 65, 82, 21), ROW(modal, Modal, 1, Perc, -145, 93, 110, 19), ROW(modal, Modal, 2, Perc, -150, 140, 80, 18), ROW(modal, Modal, 3, Lead, -205, 110, 174, 14), // TOM CONGA WOOD MARIMBA
     ROW(modal, Modal, 4, Lead, -145, 145, 187, 19), // BELL
-    ROW(string, String, 0, Lead, -130, 140, 191, 19), ROW(string, String, 1, Bass, -85, 109, 187, 11), ROW(string, String, 2, Lead, -125, 119, 137, 18), ROW(string, String, 3, Lead, -95, 115, 112, 18), // PLUCK BASS PIPE MUTE
-    ROW(grain, Grain, 0, Pad, -260, 196, 155, 21), ROW(grain, Grain, 1, Pad, -295, 102, 141, 14), ROW(grain, Grain, 2, Perc, -155, 86, 114, 20), ROW(grain, Grain, 3, Perc, -190, 181, 159, 20), // FROST HAZE STUTTER GRAVEL
+    ROW(string, String, 0, Lead, -130, 140, 190, 19), ROW(string, String, 1, Bass, -85, 109, 186, 11), ROW(string, String, 2, Lead, -125, 120, 136, 18), ROW(string, String, 3, Lead, -95, 115, 112, 18), // PLUCK BASS PIPE MUTE
+    ROW(grain, Grain, 0, Pad, -260, 195, 156, 21), ROW(grain, Grain, 1, Pad, -295, 102, 141, 14), ROW(grain, Grain, 2, Perc, -155, 86, 114, 20), ROW(grain, Grain, 3, Perc, -190, 181, 159, 20), // FROST HAZE STUTTER GRAVEL
 };
 #undef ROW
 constexpr int kEngineRows = (int)(sizeof kEnginePresets / sizeof kEnginePresets[0]);

@@ -90,7 +90,13 @@ def main(argv):
         sys.exit("sound_places: FAILED: no content/data/banks/BANKS.NPK (tools/check_all.sh bakes it)")
     card, rows, off = measured()
     src = open(PARAMS).read()
-    if argv == ["gen"]:
+    have = json.load(open(PLACES))
+    far = lambda a, b: len(a) != len(b) or max(abs(x - y) for x, y in zip(a[:2], b)) > TOL or abs(a[2] - b[2]) > LOUD_TOL
+    if argv == ["gen"]:   # (what is where it was stays as written, so a change moves its own sounds' files and no others)
+        card = {k: v if k not in have or far(have[k], v) else have[k] for k, v in card.items()}
+        for ns, _, i, _, _, *at in ROW.findall(src):
+            if i.isdigit() and at[0] and not far(tuple(map(int, at)), rows[(ns, i)]):
+                rows[(ns, i)] = tuple(map(int, at))
         open(PLACES, "w").write("{\n" + ",\n".join('  "%s": [%d, %d, %d]' % (k, *card[k]) for k in sorted(card, key=int)) + "\n}\n")
         for f in card_files():
             b = open(f, "rb").read()
@@ -99,8 +105,6 @@ def main(argv):
         print("sound_places: %d card presets and %d built-in rows placed" % (len(card), len(rows)))
         return 0
     errs = []
-    have = json.load(open(PLACES))
-    far = lambda a, b: len(a) != len(b) or max(abs(x - y) for x, y in zip(a[:2], b)) > TOL or abs(a[2] - b[2]) > LOUD_TOL
     errs += ["%s: DRIVE moves its loudness by %.1f dB" % (k, v) for k, v in off.items() if v > DRIVE_TOL]
     for k, v in card.items():
         if k not in have or far(have[k], v):
