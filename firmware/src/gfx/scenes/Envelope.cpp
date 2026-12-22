@@ -1,5 +1,4 @@
 #include "gfx/scenes/Envelope.h"
-#include "gfx/WaveScratch.h"
 
 #include "gfx/WaveScratch.h"
 

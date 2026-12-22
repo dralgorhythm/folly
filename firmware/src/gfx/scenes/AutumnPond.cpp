@@ -13,7 +13,6 @@
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/Scene.h"
 #include "gfx/scenes/Shapes.h"
-#include "gfx/WaveScratch.h"
 
 namespace gfx {
 namespace scenes {
