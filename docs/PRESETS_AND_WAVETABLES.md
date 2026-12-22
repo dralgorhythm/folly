@@ -11,6 +11,9 @@ What is in the firmware, how it got there, and what is left for the board. (List
 - Effects: each library preset also carries its original upstream effects chain, mapped to the Drumboy's FX section (`content/data/fxmap.json`, rules and calibration in `content/out/FX_MAPPING.md`; `tools/gen_presets.py` writes it into each file). Loading a preset sets its part's DELAY / REVERB / CHORUS sends and its amp completely (a preset without effects leaves the part dry); the shared effects (delay time, reverb decay, chorus rate...) take the preset's settings only if no OTHER part sends to them, so another part's reverb is not changed under it. The part's voices are trimmed if the preset plus its amp and shared effects would not fit the 5-voice budget (a toast says so). Undo restores the effects exactly. The BROWSE preview plays through the preset's effects. Of the first round's 131: 65 send to the delay, 47 to the reverb, 39 to the chorus, 15 get an amp; 21 had no effects. Not mapped: compressor, EQ, phaser, schain, vintage, and a delay feeding a reverb in series (parallel sends cannot do that).
 - Not converted (the panel has no place for them): per-oscillator envelopes, PD types other than Saw, ALGO and Bitmask oscillators, velocity to cutoff (folded into the base cutoff), further LFO routes, glide, the punch transient. See `content/out/fit_report.md`.
 
+## Kits
+Twelve factory kits are in the firmware (`content/kits/factory.json`, one per Starter, engine sounds only). Six more are files on the card (`content/kits/card.json`, written by `tools/card_kits.py` to `CATHODE/KITS`): they also play the sample packs, each follows one Starter's lanes, and lane 10 is a break that follows the tempo. The device holds the first 16 kit files by name.
+
 ## Three groups of library presets (ids)
 | Ids | Folder | Made by | What |
 |---|---|---|---|

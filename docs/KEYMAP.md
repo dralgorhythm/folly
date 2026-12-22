@@ -98,4 +98,5 @@ The device's messages say what happened; this page says how. Every page key open
 | lane keys 1-10 | hold | STEP | a FREE lane: turn a knob to change that step alone; let go without turning and the step's lock opens (tap the step again to close it) |
 | lane keys 1-10 | SHIFT + | STEP | select the lane |
 | lane keys 1-10 | press | anywhere | select the lane, in silence |
+| lane keys 1-10 | hold | MIX | several at once: the top knobs turn those lanes together, each from where it is |
 | lane keys 1-10 | SHIFT + | MIX | solo: hear that lane alone, with any others picked so; again: no more. It stays on other pages until it is let go |
