@@ -752,10 +752,14 @@ void Instrument::beginBlock() {
         // quietest first and through the steal fade, only as many as the overshoot needs; what it gave back is off the load the ladder judges
         const float line = governor_.config().enter;
         if (load > line) load -= voicePool_.endQuiet(kTailRung, (load - line) / kUnitLoad) * kUnitLoad;
-        // a panic takes as many rungs as bring this block back under the peak a descent must fit (the governor bounds them)
-        int rungs = 0;
+        // a panic takes as many rungs as bring this block back under the peak a descent must fit, and no more voices than land before the next
+        int rungs = 0, voices = 0;
         if (load >= governor_.config().panic)
-            for (float over = load - governor_.config().peakExit; over > 0.0f && level_ + rungs < ladder_.count; ++rungs) over -= ladder_.steps[level_ + rungs].saved() * kUnitLoad;
+            for (float over = load - governor_.config().peakExit; over > 0.0f && level_ + rungs < ladder_.count; ++rungs) {
+                const cost::Step& s = ladder_.steps[level_ + rungs];
+                if (s.action == cost::Action::StealVoice && ++voices > governor_.config().panicHoldBlocks) break;
+                over -= s.saved() * kUnitLoad;
+            }
         level_ = governor_.update(load, ladder_.count, giveBack, rungs);
         if (level_ > 0) lanes_->trimOne();   // a cap taken from a lane counts at once, not when its tails have rung out (syncParts gives the caps after this: the next block's)
     }

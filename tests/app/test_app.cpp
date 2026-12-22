@@ -2185,6 +2185,36 @@ static void testLaneDetail() {
     delete pj;
 }
 
+// What the governor can always get back (release review P5): any settings of any engine, its lane's every detail rung taken, cost a voice no more
+// than this. A knob whose cost shed() can't take back shows here, and so does a rung kDetails has no room for.
+static void testShedFloor() {
+    constexpr float kFloor = 2.3f;   // PRISM's ADDITIVE into a BP or HP with every option it keeps (eight partials, OSC 2, sub, FILTER 2, CLIP)
+    Project* pj = new Project;
+    makeDefaultProject(*pj);
+    Sound& so = pj->sounds[0];
+    uint32_t seed = 1;
+    auto draw = [&](int lo, int hi) { seed = seed * 1664525u + 1013904223u; return lo + (int)((seed >> 8) % (uint32_t)(hi - lo + 1)); };
+    for (int e = 0; e < engines::count(); ++e) {
+        const engines::EngineDesc* d = engines::at(e);
+        if (!d->cost) continue;
+        float worst = 0.0f, whole = 0.0f;
+        for (int n = 0; n < 2000; ++n) {
+            app::makeSound(so, d->id, engines::paramsOf);
+            for (int p = 0; p < d->nParams; ++p) {   // half the knobs at an end
+                const core::ParamDef& k = d->params[p];
+                const int at = draw(0, 3);
+                so.params[p] = (int16_t)(at == 0 ? k.lo : at == 1 ? k.hi : draw(k.lo, k.hi));
+            }
+            for (int c = 0; c < engines::colour::kParams; ++c) so.colour[c] = (int16_t)draw(engines::colour::kParamDefs[c].lo, engines::colour::kParamDefs[c].hi);
+            const cost::PartDesc pd = partDesc(*pj, 0);
+            worst = fmaxf(worst, pd.voiceAt[pd.details]);
+            whole = fmaxf(whole, pd.voiceAt[0]);
+        }
+        ok(worst <= kFloor, std::string(d->name) + ": at most " + std::to_string(worst) + " u a voice with every rung taken (" + std::to_string(whole) + " whole)");
+    }
+    delete pj;
+}
+
 // The effects in the cost model: the meter, the degrade ladder, and the order they are given up in.
 static void testFxCost() {
     Project* pj = new Project;
@@ -6110,6 +6140,7 @@ int main() {
     testFx();
     testFxCost();
     testLaneDetail();
+    testShedFloor();
     testPresetFx();
     testSavePreset();
     testParts();
