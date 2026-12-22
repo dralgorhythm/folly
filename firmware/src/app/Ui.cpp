@@ -674,7 +674,7 @@ void Ui::start() {
         take_.clear();
         tp_.draft.slots[0] = RowSlot{tp_.pat, 1, 0, 0};
         tp_.draft.n = 1;
-        tp_.draft.full = 0;
+        tp_.draft.at = tp_.draft.full = 0;
         tp_.draft.on = 1;
     }
     tp_.gstep = -1;
@@ -685,7 +685,7 @@ void Ui::start() {
 }
 
 void Ui::stop() {
-    if (tp_.playing) { recLatched_ = false; draftStep_ = tp_.pstep; }   // (a take ends with the run)
+    if (tp_.playing) recLatched_ = false;   // (a take ends with the run)
     recSaid_ = false;
     tp_.playing = 0;
     tp_.gstep = -1;
@@ -1335,8 +1335,7 @@ void Ui::leaveSong() {
     tempEnds(pj_, tp_, engine_);
     TakeHit h;
     while (tp_.taken.pop(h)) if (h.e.slot != TakeHit::kNotInSong) take_.add(h);
-    if (tp_.playing) draftStep_ = tp_.pstep;
-    if (takeHas() || tp_.draft.n) putTake();   // (it stays with the song it was played into)
+    writeTake();   // (it stays with the song it was played into)
     takeKept_ = takeLost_ = takeSlots_ = 0;
     {
         const AudioHold hold(engine_);   // (what UNDO brings back is the project's own knobs, with the cards as they sit on those)
@@ -1701,7 +1700,6 @@ bool Ui::post(core::Landing l, bool rec) {
 void Ui::takeTick() {
     const bool over = !tp_.playing || !songOn();
     hand_.tempWatch();
-    if (tp_.playing) draftStep_ = tp_.pstep;
     TakeHit h;
     while (tp_.taken.pop(h)) {
         if (takeWaits_) --takeWaits_;
@@ -1766,7 +1764,7 @@ int Ui::putTake() {
 
 int Ui::putRow() {
     if (tp_.draft.n) {
-        if (!pj_.rowLen) take_.slots(pj_, tp_.draft, draftStep_, hand_.moves.lastIn(tp_.draft.n - 1));
+        if (!pj_.rowLen) take_.slots(pj_, tp_.draft, hand_.moves.lastIn(tp_.draft.n - 1));
         takeSlots_ = pj_.rowLen;
         exportSess_.setSong(kRowSong);   // (as for a first slot put in by hand)
         tp_.draft.on = tp_.draft.n = 0;

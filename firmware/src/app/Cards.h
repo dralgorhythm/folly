@@ -518,7 +518,7 @@ class CardTable {
     }
     // The resting Energy is the one value cards on two slots move (tests/app/test_performers.cpp), so a clamp may have held one of them back: all of them
     // come off as one sum, and the others go on again from there.
-    void restOff(Project& pj, CardOnTable& t, Overlay* over) {
+    DBOY_COLD void restOff(Project& pj, CardOnTable& t, Overlay* over) {
         Ground& g = pj.grounds[t.ground];
         int all = 0;
         for (CardOnTable& u : t_) {

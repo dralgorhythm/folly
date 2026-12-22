@@ -101,7 +101,7 @@ class SongKnobs {
     // A step line, `step` steps into slot `slot`: where each knob goes over it. What a step reads (an engine's own knob, a world's, ENERGY) is set
     // for it now, if it is not there yet; the rest follows in the next blocks (glide), a few at a time, as every lane set in one block is a lane
     // worked out again in it.
-    void line(int slot, uint32_t step, Overlay& over) {
+    DBOY_COLD void line(int slot, uint32_t step, Overlay& over) {
         busy_ = false;
         if (log_.turning) return;
         for (int i = 0; i < log_.n; ++i) {
@@ -214,7 +214,7 @@ class SongKnobs {
     int groundOf(const HeldKnob& h) const {
         return ofGround(h.knob.kind) ? (int)((h.off - offsetof(Project, grounds)) / sizeof(Ground)) : 0;
     }
-    HeldKnob* add(const SongKnob& k, uint32_t off, uint8_t wide, int home) {   // null: no table says what its values are
+    DBOY_COLD HeldKnob* add(const SongKnob& k, uint32_t off, uint8_t wide, int home) {   // null: no table says what its values are
         HeldKnob& h = log_.k[log_.n];
         const KnobRange r = knobRange(k, engines::paramsOf);
         if (!r.known) return nullptr;
@@ -222,7 +222,7 @@ class SongKnobs {
         log_.n = (uint8_t)(log_.n + 1);
         return &h;
     }
-    HeldKnob* hold(const SongKnob& k, int ground, Overlay& over) {   // null: nothing here has this knob now, or there is no room
+    DBOY_COLD HeldKnob* hold(const SongKnob& k, int ground, Overlay& over) {   // null: nothing here has this knob now, or there is no room
         const KnobSpot p = knobSpot(pj_, k, ground);
         if (!p.at) return nullptr;
         const uint32_t off = (uint32_t)((uint8_t*)p.at - (uint8_t*)&pj_);
@@ -243,7 +243,7 @@ class SongKnobs {
     static bool readAtStep(const HeldKnob& h) { return h.knob.kind == MoveKind::Sound || ofGround(h.knob.kind); }
     // The value, as the song has it. Gone: someone else has written it.
     enum class Set : uint8_t { There, Moved, Gone };
-    Set set(HeldKnob& h, int v, Overlay& over) {
+    __attribute__((noinline)) Set set(HeldKnob& h, int v, Overlay& over) {
         void* at = heldAt(pj_, h);
         const int home = over.home(at, h.wide);
         if (home != h.last) return Set::Gone;

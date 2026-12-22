@@ -609,6 +609,30 @@ void randomSets() {
     ok(turnedSongs > 20 && turnedOwn > 20, "turns of the song's knobs and of others: " + std::to_string(turnedSongs) + ", " + std::to_string(turnedOwn));
 }
 
+// Another project loaded over a song that is being made by playing it: the song stays with the project it was played in, as one gesture behind the load.
+void loadOverASongInTheMaking() {
+    Rig r;
+    deal(r, 0);
+    projects(r, 1);
+    save(r);
+    while (r.pj->rowLen) rowSlotRemove(*r.pj, 0);
+    r.ui->undoing().start();
+    run(r, 1);
+    key(r, Key::Glob);
+    if (r.ui->mode() != Mode::Song || r.ui->face() == 0) key(r, Key::Right);
+    r.ui->keyDown(Key::Rec); key(r, Key::Play); r.ui->keyUp(Key::Rec);
+    run(r, 200);
+    ok(r.tp.draft.on && !r.pj->rowLen, "a song is being made");
+    projects(r, 1);
+    load(r);
+    run(r, 2);
+    undo(r);
+    ok(r.pj->rowLen == 1, "UNDO of the load: the song it was is there");
+    run(r, 200);
+    undo(r);
+    ok(!r.pj->rowLen, "and one more takes the take out");
+}
+
 // A minted card is the gesture again (design 13.3): landed on the song at home it plays what TEMP was playing when it was minted, on every
 // value a card can move; lifted, the song is as it was. A card the row or the hand names lands through the same door as a deck card.
 void mintedPlaysWhatTempPlayed() {
@@ -710,6 +734,7 @@ int main() {
     cardDuringATurn();
     roomIsMeasuredAtHome();
     everyCardUnderTemp();
+    loadOverASongInTheMaking();
     randomSets();
     mintedPlaysWhatTempPlayed();
     printf("%d checks, %d failed\n", checks, fails);

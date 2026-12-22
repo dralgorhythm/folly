@@ -69,10 +69,11 @@ public:
     void dropRedos() { while (n_ > done_) dropNewest(); }
     const Tag& undoTagAt(int i) const { return rec(i).tag; }   // 0: the oldest
     Tag& undoTagAt(int i) { return rec(i).tag; }
-    bool same(size_t from, size_t to) const {
+    // `as` (same, take): what [from, to), all of one part, is to be taken for: a value that someone holds away from where it belongs. Null: what it is.
+    bool same(size_t from, size_t to, const uint8_t* as = nullptr) const {
         while (from < to) {
             size_t n = to - from;
-            const uint8_t* b = bytes(from, n);
+            const uint8_t* b = as ? as : bytes(from, n);
             if (memcmp(b, shadow_ + from, n) != 0) return false;
             from += n;
         }
@@ -88,19 +89,16 @@ public:
         }
     }
     // The bytes [from, to) that are not as the shadow has them join the open gesture (`tag` names it if this opens one). True: some were.
-    bool take(size_t from, size_t to, const Tag& tag) {
+    bool take(size_t from, size_t to, const Tag& tag, const uint8_t* as = nullptr) {
         bool any = false;
         while (from < to) {
             size_t n = to - from;
-            const uint8_t* b = bytes(from, n);   // (n: no further than its part)
+            const uint8_t* b = as ? as : bytes(from, n);   // (n: no further than its part)
             any = takeIn(b - from, from, from + n, tag) || any;
             from += n;
         }
         return any;
     }
-    // The same for a value that someone holds away from where it belongs: `b` is what the bytes [from, to), all of one part, are to be taken for.
-    bool sameAs(const uint8_t* b, size_t from, size_t to) const { return !memcmp(b, shadow_ + from, to - from); }
-    bool takeAs(const uint8_t* b, size_t from, size_t to, const Tag& tag) { return takeIn(b - from, from, to, tag); }
     void close() { open_ = lost_ = false; }
 
     // The last gesture's bytes go back (redo: come again). The caller has taken everything first, so the parts and the shadow are the same.

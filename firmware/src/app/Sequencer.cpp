@@ -425,6 +425,7 @@ void Sequencer::step(uint32_t nowMs) {
     }
     tp_.pstep = (uint16_t)(ps + 1);
     if (wraps(tp_.pstep) && !patternEnd()) ending_ = true;   // a song that stops: let the last step sound, then stop
+    if (tp_.draft.on) tp_.draft.at = tp_.pstep;
     readTempo();   // (the Ground the next step plays in: a new one's tempo holds from its first step)
 }
 

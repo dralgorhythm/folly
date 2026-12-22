@@ -230,7 +230,6 @@ class Ui : public Panel, public ViewSource {
     int putRow();                  // its slots and changes (audio held)
     mutable int16_t wasHeld_[cap::kSongKnobs] = {};   // (songHomes)
     int putTake();                 // the take into the project, no gesture; how many changes had no room
-    uint16_t draftStep_ = 0;       // Transport::pstep as the run last had it: where a STOP cut the song being made
     uint8_t takeSlots_ = 0;        // slots a song made by playing it got, until the panel has said so
     Take take_;
     uint8_t takeWaits_ = 0;        // marked landings the sequencer has not answered

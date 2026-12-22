@@ -346,14 +346,13 @@ private:
     }
     void compare(size_t from, size_t to, bool rest, const uint8_t* as) {   // `as`: what the bytes are to be taken for (null: what they are)
         if (!own_ && !j_.open()) {   // it follows from the last gesture: it goes back with that one
-            if (as ? j_.sameAs(as, from, to) : j_.same(from, to)) return;
+            if (j_.same(from, to, as)) return;
             if (!j_.reopen()) { if (!as) j_.absorb(from, to); return; }
-            if (as) j_.takeAs(as, from, to, tag_);
-            else j_.take(from, to, tag_);
+            j_.take(from, to, tag_, as);
             j_.close();
             return;
         }
-        if ((as ? j_.takeAs(as, from, to, tag_) : j_.take(from, to, tag_)) && rest && lateLook_) ++late_;
+        if (j_.take(from, to, tag_, as) && rest && lateLook_) ++late_;
     }
 
     void spend(int slot) {   // the deletes from `slot` (-1: every one) can no longer be taken back

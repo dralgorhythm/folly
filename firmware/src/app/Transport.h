@@ -49,6 +49,7 @@ struct SongDraft {
     volatile uint8_t on = 0;
     volatile uint8_t n = 0;       // slots so far; with `on` gone, a draft that waits to be written
     volatile uint8_t full = 0;    // it ended because the song has no more slots
+    volatile uint16_t at = 0;     // steps into this time round of the last slot (the interrupt's: it goes with the slot's times)
     RowSlot slots[cap::kRowSlots] = {};
 };
 // One producer, one consumer (the main loop and the audio interrupt, either way round). A full ring refuses: the tap is counted as

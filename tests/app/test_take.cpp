@@ -452,8 +452,62 @@ static void testEmptySong() {
     r.shiftKey(Key::Clear); ok(has(r.toast(), "SONG IS EMPTY"), "SHIFT + the small ring too: " + r.toast());
 }
 
+// What the take leaves behind: one gesture each, and the song made is as long as it was played.
+static void testGestures() {
+    const auto page = [](Rig& r) { r.key(Key::Glob); if (r.ui->mode() != Mode::Song || r.ui->face() == 0) r.key(Key::Right); };
+    const auto to = [](Rig& r, int step) { while (r.tp.playing && r.tp.gstep < step) { r.run(1); r.sv.now += 1; r.ui->tick(); } };
+    const auto make = [&](Rig& r) {   // REC + PLAY on the empty song page
+        page(r);
+        r.ui->keyDown(Key::Rec); r.key(Key::Play); r.ui->keyUp(Key::Rec);
+        r.run(1);
+    };
+    const auto moves = [](const Project& a, const Project& b) { return a.moves.n == b.moves.n && !memcmp((const void*)a.moves.v, (const void*)b.moves.v, sizeof(SongMove) * a.moves.n); };
+    {   // a Round dealt over a song with knob moves: UNDO brings them back with it
+        Rig r;
+        makeFactoryProject(0, *r.pj);
+        while (r.pj->rowLen) rowSlotRemove(*r.pj, 0);
+        rowSlotInsert(*r.pj, 0, 0); rowSlotInsert(*r.pj, 1, 1);
+        for (int i = 0; i < 6; ++i) moveSet(r.pj->moves, moveOf(i % 2, (uint32_t)i, SongKnob{core::unit::Colour, MoveKind::Colour, engines::colour::FILTER, (uint8_t)i}, -100 * i));
+        r.ui->undoing().start();
+        const std::unique_ptr<Project> was(new Project(*r.pj));
+        page(r);
+        r.shiftKey(Key::Add);
+        ok(has(r.toast(), "ROUND") && !moves(*r.pj, *was), "a Round takes the song's place, and its knob moves: " + r.toast());
+        r.key(Key::SongK);
+        ok(moves(*r.pj, *was) && r.pj->rowLen == 2, "UNDO brings the song back with its knob moves");
+        r.shiftKey(Key::SongK);
+        ok(!moves(*r.pj, *was), "and REDO the Round");
+    }
+    {   // STOP straight after the Ground came round, before the main loop has looked: that time round does not count
+        Rig r;
+        makeFactoryProject(0, *r.pj);
+        while (r.pj->rowLen) rowSlotRemove(*r.pj, 0);
+        r.pj->grounds[0].bars = 1;
+        make(r);
+        to(r, 14);
+        while (r.tp.draft.slots[0].times < 2) r.run(1);
+        r.key(Key::Stop); r.run(2); r.ui->tick();
+        ok(r.pj->rowLen == 1 && r.pj->row[0].times == 1, "a STOP on the line is once, not twice: " + std::to_string(r.pj->row[0].times));
+    }
+    {   // its Grounds keep their length while it is made
+        Rig r;
+        makeFactoryProject(0, *r.pj);
+        while (r.pj->rowLen) rowSlotRemove(*r.pj, 0);
+        make(r);
+        to(r, 4);
+        const int bars = r.pj->grounds[r.tp.pat].bars;
+        Cell c[8]; r.ui->settle(); r.ui->cells(c);
+        int at = -1;
+        for (int i = 0; i < 8; ++i) if (has(c[i].label.c_str(), "BARS")) at = i;
+        ok(at >= 0, "BARS is on the page");
+        r.ui->turn(at, 1);
+        ok(r.pj->grounds[r.tp.pat].bars == bars && has(r.toast(), "STOP FIRST"), "BARS waits for STOP: " + r.toast());
+    }
+}
+
 int main() {
     testTake();
+    testGestures();
     testKnobs();
     testEmptySong();
     testOwnCard();
