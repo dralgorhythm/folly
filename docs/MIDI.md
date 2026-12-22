@@ -37,7 +37,6 @@ channel write a hit on the lane of their note. UNDO takes the whole take back. S
 SETUP's CLOCK on `MIDI` (the MIDI IN socket) or `SYNC` (pulses): the steps, the delay and the tempo on screen follow what
 comes in. The song keeps its own tempo: TEMPO still turns that one, and it is what you hear with CLOCK back on `INT`.
 A song that comes in on the bar while another plays keeps the CLOCK you are playing with, whatever it was saved with.
-If the other machine stops or its cable comes out, turn CLOCK to `INT`: Folly goes on alone from the step it was on.
 
 On `MIDI`, START plays the song from the slot picked if DECK's SONG page is open, and loops the Ground on show from any other page. STOP and CONTINUE go
 on where the song was. A machine or a DAW that says where it is (Song Position Pointer) takes the song there: the slot, the time round and the step,
@@ -48,7 +47,8 @@ If the other machine stops or its cable comes out, turn CLOCK to `INT`: Folly go
 ## What MIDI OUT sends
 
 On `INT`, START, STOP and a clock (24 ticks a beat) that stays with the steps through every change of tempo, Ground and song, so a drum machine
-that follows it stays on the beat. Swing is not in the clock. Following a MIDI clock, what comes in is passed on.
+that follows it stays on the beat. Swing is not in the clock. Following a MIDI clock, what comes in is passed on. On `SYNC`,
+the pulses go out as a clock, twelve ticks each. PLAY and STOP on Folly go on to the machine after it as well: it starts with Folly's first step.
 
 A lane sends the notes it plays on its MIDI CH. Lanes that share a channel each send one trigger note, so drums on channel 10 play a drum machine.
 
