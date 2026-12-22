@@ -189,6 +189,14 @@ class CardTable {
         return m ? __builtin_ctz(m) : -1;
     }
 
+    // Whether a card is why `lane` is muted: it lies on the table with that lane's mute, and the lane was not muted before it landed.
+    bool mutes(int lane) const {
+        for (const CardOnTable& t : t_) {
+            if (!t.id) continue;
+            for (int i = 0; i < t.n && i < cap::kCardMoves; ++i) if (t.moves[i].what == CardDo::Mute && t.moves[i].at == lane && !t.moves[i].old) return true;
+        }
+        return false;
+    }
     const CardOnTable& slot(CardSlot s) const { return t_[(int)s]; }
     uint16_t idAt(CardSlot s) const { return t_[(int)s].id; }
 
