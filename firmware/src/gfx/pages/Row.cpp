@@ -1,3 +1,4 @@
+#include "app/Cards.h"
 #include "app/KeyMap.h"
 #include "app/LaneTrack.h"
 #include "app/Row.h"
@@ -61,8 +62,11 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const auto slotSteps = [&](int s) { return (uint32_t)pj.grounds[row[s].ground].bars * cap::kStepsPerBar * row[s].times; };
     const bool live = f.tp.playing && f.tp.songPlaying;
     constexpr int kX = 32, kW = 896;
-    cv.text(F::kDisplay600_16, kX, 102, "SONG", kDim, Align::Left, kLs04);
     Text t;
+    if (const int r = ui.rowRound()) t.add("ROUND ").num(r);
+    else t.add("SONG");
+    cv.text(F::kDisplay600_16, kX, 102, t.c_str(), kDim, Align::Left, kLs04);
+    t.clear();
     if (!n) {   // the first sheet waits off the roll: the Ground on show, and the key that puts it on
         cv.text(F::kMono400_16, 224, 101, "NO SONG YET", kInk);
         drawSheet(cv, pj, f.tp.pat, kX, 0, -1, nullptr, false);
@@ -81,6 +85,21 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (live) t.add(ui.taking() ? GLYPH_DOT "RECORDING" : GLYPH_DOT "PLAYING");
     else t.add(GLYPH_DOT "PLAY STARTS AT SLOT ").num(cur + 1);
     cv.text(F::kMono400_16, 224, 101, t.c_str(), kInk);
+    if (live && !made && f.tp.playRow < n) {   // the card on its way, and how far off it is
+        const int s = f.tp.playRow;
+        const uint32_t gl = app::rowSlotSteps(pj, s) / pj.row[s].times, in = f.tp.shownStep >= 0 ? (uint32_t)f.tp.shownStep % gl : 0;
+        int bars = 0;
+        if (const app::RowEvent* e = app::rowNextCard(pj, s, (uint32_t)(pj.row[s].times - f.tp.repLeft) * gl + in, bars)) {
+            app::CardDef own;
+            if (const app::CardDef* c = app::cardOf(pj, e->what.v, own)) {
+                t.clear();
+                t.add(c->name);
+                if (!bars) t.add(" THIS BAR");
+                else t.add(" IN ").num(bars).add(bars == 1 ? " BAR" : " BARS");
+                cv.text(F::kMono400_16, kX + kW, 101, t.c_str(), kAmber, Align::Right);
+            }
+        }
+    }
     // the strip: 896 px for the whole song, a slot at least 6 px wide; the changes placed in a slot are ticks along its foot
     constexpr int kY = 128, kH = 24;
     // the roll: as many sheets as fit, moved along so the picked one is in the middle

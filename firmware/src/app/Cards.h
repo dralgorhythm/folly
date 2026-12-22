@@ -232,14 +232,20 @@ class CardTable {
         derive();
         return true;
     }
+    // The song's card under a hand's is forgotten: it does not come back when the hand's lifts.
+    DBOY_COLD void songForget(CardSlot s) {
+        CardOnTable& t = t_[(int)s];
+        if (t.covered && (t.coveredSel & kSongsCard)) { t.covered = kNoCard; t.coveredSel = 0; }
+    }
+    bool isSongs(CardSlot s) const { return t_[(int)s].id && (t_[(int)s].sel & kSongsCard); }
     // The song stops: the cards it landed lift, and a hand's card under one comes back. One of its cards under a hand's is forgotten.
     // `fn(slot, id)` for each that lifts.
     template <class Fn>
     DBOY_COLD void songGoes(Project& pj, const CardCtx& c, Fn&& fn) {
         for (int s = 0; s < kTableSlots; ++s) {
             CardOnTable& t = t_[s];
-            if (t.covered && (t.coveredSel & kSongsCard)) { t.covered = kNoCard; t.coveredSel = 0; }
-            if (!t.id || !(t.sel & kSongsCard)) continue;
+            songForget((CardSlot)s);
+            if (!isSongs((CardSlot)s)) continue;
             const uint16_t id = t.id;
             lift(pj, (CardSlot)s, c);
             fn(s, id);

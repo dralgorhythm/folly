@@ -48,6 +48,7 @@ __attribute__((always_inline)) inline int run(Slot& s, Tick t, TimedHit* out, in
             continue;
         }
         ++s.stepHits[h.channel];
+        s.rank[h.channel] = h.rank;
         out[added++] = TimedHit{t, h.channel, h.vel, h.value, h.rank};
     }
     return added;
@@ -68,6 +69,7 @@ void view(const Slot& s, Tick now, SlotView& out) {
     out.cycleStart = s.cycleStart;
     out.cycleBars = s.cycleBars;
     out.armed = s.armed;
+    memcpy(out.rank, s.rank, sizeof(out.rank));
 }
 
 void settle(SlotView& v) {

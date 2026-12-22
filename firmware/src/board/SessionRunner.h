@@ -15,7 +15,6 @@ void sessionLoaded(const CrashRecord& crash, Card::Work work);   // that song: a
 void sessionPrepare();  // its memory, and its save or load through the card
 void sessionMeasure();  // before the audio starts: nothing interrupts it
 
-bool sessionActive();   // a run, or the message that all of them are done
 void sessionService(uint32_t now, uint32_t presentMaxUs);   // main loop, once a pass
 
 }  // namespace board

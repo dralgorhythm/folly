@@ -118,6 +118,7 @@ class Performers final : public TempOverlay {
             return false;
         }
         if (l.a >= kTableSlots) return false;
+        if (song && !c.isSongs((CardSlot)l.a)) { c.songForget((CardSlot)l.a); return false; }   // (a card a hand put down is not the song's to lift)
         const uint16_t id = c.idAt((CardSlot)l.a);
         if (!c.lift(pj_, (CardSlot)l.a, ctx(c.slot((CardSlot)l.a).coveredSel, hits))) return false;
         if (!song) tp_.landed = tp_.landed + 1;

@@ -255,6 +255,17 @@ inline uint32_t tempSamplers(const Project& pj) {
     return m;
 }
 
+// The sounds whose engine values a release takes home (a bit each): what their notes play changes on the landing.
+inline uint32_t tempSoundsMoved(const Project& pj, const TempLog& log) {
+    uint32_t m = 0;
+    for (int i = 0; i < log.n; ++i) {
+        const TempEdit& e = log.e[i];
+        const uint32_t from = e.off - (uint32_t)offsetof(Project, sounds), s = from / (uint32_t)sizeof(Sound);   // (an offset before the sounds, or a void one, wraps past them)
+        if (s < (uint32_t)cap::kLanes && from % sizeof(Sound) - offsetof(Sound, params) < sizeof(Sound::params) && tempGet(pj, e) != e.home) m |= 1u << s;
+    }
+    return m;
+}
+
 // The most bytes the scope covers (no sampler: every sound's values; the main loop's copy before a turn).
 constexpr size_t tempScopeBytes() {
     size_t n = 0;

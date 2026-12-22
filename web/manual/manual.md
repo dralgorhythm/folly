@@ -1,6 +1,6 @@
 version: Beta 2
 short: B2
-draft: This is the new manual, written while the last features land. The deck page and the Round are still being built, so what it says about them is short.
+draft: This is the new manual, written while the last features land.
 ---
 # Getting started
 
@@ -119,7 +119,7 @@ Home is where you play. Each row is a lane, with its hits from left to right.
 ### Grounds
 A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all ten lanes, their worlds and their chords. On HOME, press {{key:FACE BACK}} or {{key:FACE ON}} to move between them. While the music plays, the next one waits its turn.
 
-{{key:SHIFT}} with {{key:COPY}} copies a whole Ground, and with {{key:PASTE}} puts it down. Hold {{key:CLEAR}} for a second to empty one; the sounds stay. Some messages call a Ground a pattern. It is the same thing.
+{{key:SHIFT}} with {{key:COPY}} copies a whole Ground, and with {{key:PASTE}} puts it down. Hold {{key:CLEAR}} for a second to empty one; the sounds stay.
 
 ## step | Steps
 
@@ -419,7 +419,7 @@ Hold {{key:TEMP}} and turn anything. When you let go, every knob goes home, on t
 
 Hold {{key:HAND}} and you see a few cards, one to a lane key. Press that key and the card is played on the next bar. Press it again and it lifts, and everything is as it was. A card can halve a lane, close every filter, or take away the beat you lean on.
 
-The demo comes with a hand of cards. The page that will let you deal your own, {{key:DECK}}, is not built yet. {{ref:cards}} lists them all.
+The demo comes with a hand of cards. {{key:DECK}} opens the hand, so you can fill it yourself: {{key:LANE UP}} and {{key:LANE DOWN}} pick a place in it, and {{knob:DECK/CARD}} chooses the card that sits there. {{ref:cards}} lists them all.
 
 ### Going back
 {{key:UNDO}} takes back the last thing you did: a turn of a knob, a step, a mute, a card, a kit, a whole song you loaded. Press it again for the one before, up to {{word:undos}} back. {{key:SHIFT}} with {{key:UNDO}} brings them back one by one, so go back, listen, and come forward again. A turn is one thing however far you turn. {{key:UNDO}} never touches a song you have saved.
@@ -439,6 +439,23 @@ The demo comes with a hand of cards. The page that will let you deal your own, {
 - {{key:CLEAR}}, twice, deletes one of your songs from the card.
 
 The first save after you switch on takes some seconds, because Folly checks the whole card before it writes. The music plays on.
+
+## song | Grounds in a row
+
+{{shot:deck-round|A song of eleven parts, playing the second.}}
+
+Press {{key:DECK}}, then {{key:FACE ON}}. This page puts your Grounds in order, and {{key:PLAY}} here plays them from the part you picked.
+
+{{knobs:DECK/SONG}}
+
+- {{key:OK}} adds a copy of the picked part after it. On an empty song it starts with the Ground you were on.
+- {{key:LANE UP}} and {{key:LANE DOWN}} pick a part. {{key:CLEAR}} takes it out.
+- With the music stopped, hold {{key:DECK}} and tap lane keys 1 to 10 to write those Grounds one after another.
+
+### Round: let Folly deal the song
+Turn {{knob:DECK/ROUND}} to a number, stop the music, and press {{key:SHIFT}} with {{key:PRINT}}. Folly shuffles your Grounds and your cards into a whole song: it grows, breaks, comes back and ends. It takes the place of the song that was there, and {{key:UNDO}} brings that one back.
+
+The same number always deals the same Round, as long as your Grounds stay as they are. It is an ordinary song, so change any part you like. While it plays, the page names the next card and how many bars away it is. When it stops, your mutes and cards are as you left them.
 
 ## export | Taking it with you
 
@@ -479,7 +496,9 @@ The card must be FAT32. Folly writes in these places and nowhere else:
 - `Sample/REC`: your takes.
 - `Export`: what you export.
 
-Your own samples go in folders inside `Sample`, and your own phrases, as short MIDI files, in `PHRASES`.
+Your own samples go in folders inside `Sample`, and your own phrases, as short MIDI files, in `PHRASES`. Folly reads them when it starts and each time you load a song, in that song's key.
+
+A MIDI file of chords brings its chords too. Pick it on {{key:SOURCE}}, and the screen lists them. Press {{key:OK}} and they become this Ground's chords.
 
 {{install:THE FIRST SAVE}}
 

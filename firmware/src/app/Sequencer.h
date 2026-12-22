@@ -55,6 +55,7 @@ class NoteSink {
     // pitch or was given the same voice. noteOff for a note that is already gone (stolen, choked) does nothing.
     virtual int32_t noteOn(const NoteStart& n, int offset) = 0;
     virtual void noteOff(int part, int32_t handle, int offset) = 0;
+    virtual void keepSounding(uint32_t sounds) {}   // these sounds' values are about to jump: their notes keep what they had through their tails (design L12)
     virtual void sliceCut(int part, int lane) {}   // a lane playing a loop by itself has stopped: what it was playing ends now
     // A step's effects locks (a send, the amp's knobs; Params.h PG_FXSEND / PG_FXAMP) take hold at the step and let go at its end. `lane` keeps one
     // set per lane; `token` names this set, so the end of an earlier step cannot let go of the next one. fxReleaseAll: the sequencer stopped.

@@ -1,6 +1,7 @@
 #include "app/modes/RowMode.h"
 
 #include "app/Panel.h"
+#include "app/Round.h"
 #include "app/Row.h"
 #include "app/Starters.h"
 
@@ -16,6 +17,7 @@ void RowMode::bindings(Bind b[8]) const {   // count-ok: ModeController's eight 
     setBind(b, 1, SlotTimes);
     setBind(b, 2, RowLoop);
     setBind(b, 3, StarterPick);
+    setBind(b, 7, RoundPick);
 }
 
 bool RowMode::describe(const Bind& bd, int, Cell& c) const {
@@ -34,6 +36,7 @@ bool RowMode::describe(const Bind& bd, int, Cell& c) const {
             else c.value.ch('x').num(s.times);
             return true;
         case RowLoop: c.label.add("LOOP"); c.value.add(pj.rowLoop ? "ON" : "OFF"); return true;
+        case RoundPick: c.label.add("ROUND"); c.value.num(round_); return true;
         case StarterPick: c.label.add("STARTER"); c.value.add(kStarters[starter_].name); return true;
         default: return false;
     }
@@ -44,6 +47,10 @@ bool RowMode::apply(const Bind& bd, int d) {
     RowSlot& s = pj.row[cursor()];
     if (bd.id == StarterPick) {   // (the panel's own: nothing in the project moves until it is dealt)
         starter_ = (uint8_t)clampi(starter_ + signOf(d), 0, kStarterCount - 1);
+        return true;
+    }
+    if (bd.id == RoundPick) {
+        round_ = (uint8_t)clampi(round_ + d, kRoundNumber.lo, kRoundNumber.hi);
         return true;
     }
     if (!pj.rowLen && bd.id != RowLoop) return bd.id == SlotGround || bd.id == SlotTimes;   // (greyed: Ui has said why)
@@ -64,6 +71,7 @@ bool RowMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case SlotGround: value = s.ground; lo = 0; hi = kGrounds - 1; return true;
         case SlotTimes: value = s.times; lo = lim::kRowTimes.lo; hi = lim::kRowTimes.hi; return true;
         case RowLoop: value = pj.rowLoop; lo = 0; hi = 1; return true;
+        case RoundPick: value = round_; lo = kRoundNumber.lo; hi = kRoundNumber.hi; return true;
         case StarterPick: value = starter_; lo = 0; hi = kStarterCount - 1; return true;
         default: return false;
     }
@@ -113,12 +121,38 @@ void RowMode::deal() {
     p_.say(Toast::GroundFrom, s.name, g + 1);
 }
 
+int RowMode::round() const {
+    const Project& pj = p_.project();
+    return dealt_ && pj.rowLen && rowMark(pj) == mark_ ? dealt_ : 0;
+}
+
+// Dealt on a clean copy (no card on the table, no TEMP), so what is sounding never hears the cards it tries; then the song alone comes over.
+void RowMode::dealRound() {
+    if (p_.transport().playing) { p_.say(Toast::StopToType); return; }
+    Project& pj = p_.project();
+    Project& work = p_.card().draft();
+    copyClean(pj, p_.transport(), p_.engine(), work);
+    if (!app::dealRound(work, round_)) { p_.say(Toast::NothingPlaysHere); return; }
+    Str<24> what;
+    what.add("ROUND ").num(round_);
+    p_.undoing().name(what.c_str(), true);
+    {
+        const AudioHold hold(p_.engine());
+        rowCopy(pj, work);
+    }
+    dealt_ = round_;
+    mark_ = rowMark(pj);
+    cursor_ = 0;
+    p_.dirty();
+    p_.say(Toast::RoundDealt, round_);
+}
+
 bool RowMode::key(Key k) {
     Project& pj = p_.project();
     const int n = pj.rowLen, at = cursor();
     switch (k) {
         case Key::Up: case Key::Down:   // + and −: the slot (the list pattern, design 11.2)
-            if (!n) return true;
+            if (!n) { p_.say(Toast::SongEmpty); return true; }
             cursor_ = (uint8_t)clampi(at + (k == Key::Down ? 1 : -1), 0, n - 1);
             p_.dirty();
             return true;
@@ -128,8 +162,12 @@ bool RowMode::key(Key k) {
             cursor_ = (uint8_t)(n ? at + 1 : 0);
             p_.say(Toast::SlotAdded, cursor_ + 1);
             return true;
+        case Key::Add:   // SHIFT: deal the Round. (Alone it is PRINT, as anywhere)
+            if (!p_.ps.shift) return false;
+            dealRound();
+            return true;
         case Key::Clear:
-            if (!n) return true;
+            if (!n) { p_.say(Toast::SongEmpty); return true; }
             if (p_.ps.shift) {   // its changes only
                 Str<24> what;
                 what.add("SLOT ").num(at + 1).add(" CLEARED");

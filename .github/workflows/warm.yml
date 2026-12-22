@@ -6,7 +6,7 @@ name: warm caches
 on:
   push:
     branches: [main]
-    paths: ["firmware/**", "tests/**", "tools/**.cpp", .github/workflows/warm.yml]   # nothing else is compiled into these caches
+    paths: ["firmware/**", "tests/**", "tools/**.cpp", tools/ci_apt.sh, .github/workflows/warm.yml]   # nothing else is compiled into these caches
 concurrency:
   group: warm-main
   cancel-in-progress: false
@@ -36,7 +36,11 @@ jobs:
       ARM_GNU_ROOT: /usr
     steps:
       - uses: actions/checkout@v4
-      - run: tools/ci_apt.sh cmake make ccache gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+      - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
+        run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with: { path: .arm-debs, key: "arm-debs-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
+      - run: tools/ci_apt.sh arm keep
       - uses: actions/cache/restore@v4
         with: { path: .ccache, key: "ccache-arm-${{ github.sha }}", restore-keys: ccache-arm- }
       - run: cmake -S firmware -B firmware/build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null && cmake --build firmware/build -j"$(nproc)" > base-link.log 2>&1 && ccache -s

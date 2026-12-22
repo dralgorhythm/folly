@@ -14,6 +14,7 @@
 #include "audio/Sampler.h"
 #include "audio/Sounds.h"
 #include "cost/Governor.h"
+#include "fx/FxLimit.h"
 #include "fx/FxSection.h"
 #include "audio/VoicePool.h"
 #include "audio/ChordCap.h"
@@ -81,6 +82,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void releaseAhead(uint8_t handle) override;
     int aheadHeld() const;   // handles in use (tests: every reserve met its release)
     void noteOff(int part, int32_t handle, int offset) override;
+    void keepSounding(uint32_t sounds) override { for (; sounds; sounds &= sounds - 1) lanes_->keepPatch(__builtin_ctz(sounds)); }   // (a sampler's hit has its values from its start)
     void sliceCut(int part, int lane) override { sampler_[part].cut(lane + 1); }
     // a step's effects locks (sends, the amp's knobs): the project's settings with them laid over for the step's length
     void fxSet(int lane, int part, const app::Lock* locks, int n, uint32_t token, int offset) override;
@@ -411,9 +413,13 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int meterLeft_ = 0;   // samples the lane meters still run
     static constexpr float kMeterRest = 0.5f, kMeterFall = 0.13f;   // seconds; the time a level takes to fall to 1/e (20 dB in 0.3 s)
     void meterLanes(int frames);
-    float partGain_[app::kSounds] = {};
+    float partGain_[app::kSounds] = {}, partGoal_[app::kSounds] = {};   // each lane's LEVEL as it plays, and where its knob is (glideLevels)
+    static constexpr float kLevelMs = 10.0f;
+    float main_ = 0.0f;   // MAIN's gain as it plays
+    void glideLevels(int frames, float main);
     float samplerFader(int p) const { return partGain_[p] * (sounds::synthPages(*pj_, p)[app::PG_GLOB][0] / 127.0f); }   // LEVEL, and GLOB.MASTER of older projects
     float samplerGain_[app::kSounds][2] = {};   // count-ok: left, right. The gains a plain sampler lane was last mixed at
+    fx::FxLimit limit_;             // the last thing on the mix, after MAIN (last here too: render()'s offsets stay)
 };
 
 }  // namespace audio

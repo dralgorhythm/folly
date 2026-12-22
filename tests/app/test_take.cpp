@@ -441,9 +441,21 @@ static void testOwnCard() {
     ok(landSubject(*pj, l) == kSubjectCards + (int)CardSlot::Where, "its own card has the place it was made for");
 }
 
+// The song page with no slot in the song: each key that needs one says so.
+static void testEmptySong() {
+    Rig r;
+    makeNewProject(*r.pj);
+    sanitize(*r.pj);
+    r.key(Key::Glob); r.key(Key::Right);
+    for (Key k : {Key::Up, Key::Down, Key::Clear}) { r.sv.now += 5000; r.ui->tick(); r.key(k); ok(has(r.toast(), "SONG IS EMPTY"), "an empty song says so: " + r.toast()); }
+    r.sv.now += 5000; r.ui->tick();
+    r.shiftKey(Key::Clear); ok(has(r.toast(), "SONG IS EMPTY"), "SHIFT + the small ring too: " + r.toast());
+}
+
 int main() {
     testTake();
     testKnobs();
+    testEmptySong();
     testOwnCard();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

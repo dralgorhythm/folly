@@ -35,5 +35,12 @@ channel 16, it has the channel back.) A keyboard stuck on another channel does t
   into the Ground's progression.
 - **Stopped**, a chord is written at HARMONY's slot cursor when you lift a finger, and the cursor moves on.
 
+## Chords in a MIDI file
+
+A chord part in `/PHRASES` (most of its hits are three notes or more, or it sits in a `CHORD` folder) keeps its chords
+beside its rhythm: one a bar, up to eight bars, a loop inside them once. On SOURCE, with that phrase on the lane, the
+screen lists them and **three bars** puts them in the Ground's progression (UNDO brings the old ones back). They are read
+in the song's key, when Folly starts and at each load. Change KEY later and the chords move with it.
+
 Not yet: THROW into slot B, learning a CC by holding a knob, and a MORPH CC that sweeps the effects toward the next
 Ground (`research/effects-multifx-borrow.md`, B6 and B7).

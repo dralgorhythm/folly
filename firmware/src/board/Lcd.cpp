@@ -6,6 +6,7 @@
 #ifndef DBOY_LCD_FAKE_BUS
 #include "main.h"
 #include "board/Nt35510Init.h"
+#include "board/Dimmer.h"
 #include "perf/CycleCounter.h"
 #define LCD_DTCM __attribute__((section(".dtcm_bss")))
 extern uint32_t SystemCoreClock;
@@ -44,6 +45,10 @@ void Lcd::command(uint16_t c) { rsCmd(); LCD_DATA_PORT->ODR = c; strobe(); }
 void Lcd::data(uint16_t d) { rsData(); LCD_DATA_PORT->ODR = d; strobe(); }
 
 void Lcd::backlight(bool on) {
+#if DBOY_DIM
+    dimmer.backlight(on);
+    return;
+#endif
     if (on) LCD_BL_GPIO_Port->BSRR = LCD_BL_Pin;
     else LCD_BL_GPIO_Port->BSRR = (uint32_t)LCD_BL_Pin << 16U;
 }

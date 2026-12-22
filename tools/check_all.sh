@@ -52,6 +52,10 @@ runf "engine_presets:.*(ok|FAILED|E[0-9]|not)|FAILED" python3 tools/engine_prese
 runf "reported|FAILED" python3 tools/engine_presets.py --self-test
 runf "card_levels:" python3 tools/card_levels.py check   # every other preset on its role's level too (B14)
 
+step "the card's kits (content/kits/card: the data, each sound's level, and the .KIT files it writes)"
+runf "card_kits:|FAILED" python3 tools/card_kits.py check
+runf "reported|FAILED" python3 tools/card_kits.py --self-test
+
 step "data packs (content/packs/*: PACK.NPK is what src bakes to and reads back; damaged packs refused)"
 runf "." python3 tools/bake_pack.py check
 runf "reported|FAILED" python3 tools/bake_pack.py --self-test
@@ -62,7 +66,7 @@ tmp=$(mktemp -d); runf "world scenes|no unit|no PRISM" python3 tools/make_sd_con
 step "generated tables (PRISM wavetables: firmware/src/engines/PrismTables.inc is what tools/gen_prism_tables.py makes)"
 runf "FAILED|differs" python3 tools/gen_prism_tables.py --check
 
-step "the manual (web/www/manual.html and credits.html are what web/manual and the firmware's own tables make; every key, knob and page it names exists)"
+step "the manual (web/manual and the firmware's own tables make both pages; every key, knob and page they name exists)"
 runf "FAILED|manual:" python3 web/tools/make_manual_page.py --check
 runf "reported|FAILED" python3 web/tools/make_manual_page.py --self-test
 

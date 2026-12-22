@@ -42,7 +42,7 @@ const std::vector<View>& budgetViews() {
         {"PLAY worlds", [](Rig& r) { makeDemo(*r.pj); for (int i = 0; i < kSounds; ++i) r.pj->sounds[i].mute = 0; }, nullptr},   // the demo with every lane on
         {"STEP playhead", [](Rig& r) { r.stepNext(); }, nullptr},
         {"tracker playhead", [](Rig& r) { for (int i = 0; i < 3; ++i) r.stepNext(); }, nullptr},
-        {"FILTER turn", [](Rig& r) { r.soundPage(PG_FLT1); }, [](Rig& r, int f) { r.ui->turn(0, (f / 8) % 2 ? -1 : 1); }},
+        {"FILTER turn", [](Rig& r) { r.prism(Key::Flt2, 0, {{px::CUTOFF, 400}, {px::RESO, 600}}); }, [](Rig& r, int f) { r.ui->turn(0, (f / 8) % 2 ? -1 : 1); }},
         // PRISM's pages on a lane that plays: the wave swells with each note, the filter opens and falls back, a bead rides the envelope and the LFO
         {"PRISM osc", [](Rig& r) { r.prism(Key::Flt1, 0, {{px::O2_LEVEL, 500}, {px::SUB, 400}, {px::DECAY, 400}, {px::SUSTAIN, 0}}); }, nullptr},
         {"PRISM osc 2", [](Rig& r) { r.prism(Key::Flt1, 1, {{px::O2_LEVEL, 500}, {px::SUB, 400}, {px::DECAY, 400}, {px::SUSTAIN, 0}}); }, nullptr},
@@ -57,13 +57,14 @@ const std::vector<View>& budgetViews() {
         {"DRUM body", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt2, 0); }, nullptr},
         {"MODAL body", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt2, 0); }, nullptr},
         {"FM excite", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); }, nullptr},
+        {"METAL body", [](Rig& r) { r.engine(core::unit::Metal, Key::Flt2, 0); }, nullptr},
         {"GRAIN cloud", [](Rig& r) { r.engine(core::unit::Grain, Key::Flt1, 0); }, nullptr},
         {"STRING body", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); }, nullptr},
         // the song page: the demo's Grounds as a roll, its worlds' holes punched as they play
         {"SONG roll", [](Rig& r) {
             makeDemo(*r.pj);
             for (int i = 0; i < 4; ++i) app::rowSlotInsert(*r.pj, i, i);
-            r.key(Key::Glob);
+            r.key(Key::Glob); r.key(Key::Right);   // (the double ring opens on TABLE)
         }, nullptr},
         // LISTEN: four needles swinging the whole of their reach, each on a source of its own kind (here the numbers are the test's, not the engine's)
         {"LISTEN meters", [](Rig& r) {
@@ -74,6 +75,16 @@ const std::vector<View>& budgetViews() {
         }, [](Rig& r, int f) {
             for (int i = 0; i < 4; ++i) r.sv.listenNow[i] = (float)((f + i * 7) % 60) / 59.0f * (float)r.pj->sounds[0].listens[i].depth / 1000.0f;
         }},
+        {"MIX pump", [](Rig& r) { for (int i = 1; i < kSounds; ++i) r.sound(i).colour[engines::colour::DUCK] = 600; r.key(Key::Mixer); }, nullptr},   // nine faders pushed down by the kick
+        // COLOUR and FX's two sends on a lane that plays: a bead rides the envelope back, the echoes and the tail light as they sound
+        {"COLOUR hits", [](Rig& r) {
+            namespace col = engines::colour;
+            int16_t* c = r.sound(0).colour;
+            c[col::FILTER] = -550; c[col::RESO] = 450; c[col::ENV] = 500; c[col::DRIVE] = 600; c[col::DELAY] = 400; c[col::REVERB] = 700;
+            r.key(Key::Grit);
+        }, nullptr},
+        {"FX echoes", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_A); r.ui->turn(2, 60); }, nullptr},
+        {"FX tail", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_B); }, nullptr},
         // HARMONY: eight ninth chords a bar each, so a bar line moves the panel, the pad and the keys at once
         {"HARMONY keys", [](Rig& r) {
             Progression& pg = r.pj->grounds[0].prog;

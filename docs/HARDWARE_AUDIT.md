@@ -135,7 +135,7 @@ The external "Deep Hardware Architecture and Performance Audit Blueprint" (prove
 | Line fill ~110-122 cycles, ~145-160 MB/s; 16 voices @4× = 11.29 MB/s, 4.7%; worst stall 14% | Agrees | Same derivation; both unverified | Measure (Playbook step 5) |
 | MDMA double-buffered per-voice prefetch, 32 KB pool | Agrees in principle | — | Start with CPU staging copy to DTCM; MDMA only if the copy profiles hot |
 | **Misses 95 MHz SDCLK characterisation** | Missed | [ST Community 681455](https://community.st.com/t5/stm32-mcus-products/stm32h723-sdram-clock/td-p/681455) | Characterise 120 MHz margin; BL=1 |
-| 540×960 via FH26W 51-pin; PG14 drives MP3302 | Agrees | PCB nets | PG14 is GPIO enable, not PWM |
+| 540×960 via FH26W 51-pin; PG14 drives MP3302 | Agrees | PCB nets | PG14 is a plain GPIO enable today. It can dim: the MP3302 takes a 200 Hz to 1 kHz square wave on EN, and PG14 is TIM23_CH3 (AF13). Staged as `DBOY_DIM` (`board/Dimmer.h`) |
 | ~36 cycles/px, full frame 34.2 ms @66 ns; HAL 93 ms | Agrees | 33.8 ms derived here | Bus-bound; logic-analyser confirm |
 | DMA offload unviable: PD4 no TIM AF; BDMA SRAM4 only; preemption harmless | Mostly agrees | H743 AF table (H723 unverified) | Three-stream DMA is *possible* but slower; not worth it |
 | ITCM blitter, 2 px/word with NOP pads | Disagrees | Loop is store-path-bound; unrolling ≈ 0% | Elide repeated ODR stores instead |
@@ -197,7 +197,7 @@ Each step names the repo mechanism, the measurement, and the pass/fail threshold
 
 ## Audit backlog
 
-Status (2026-12-18). The items are filed as issues #65-#77. **Landed:** 1 (#79), 2 (#78, report only; the board read `cpufreq_boost=0`, so 520 MHz is staged as `DBOY_CPU_520`), 6 (#80), 14 (#80, aligned-only invalidate), 15 in part (#82, repeat-pixel elision), 17 in part (#96, `usToCycles` precomputed), 22, 3 (`DBOY_SD_CLKDIV=5`/`DBOY_SD_FLOW`, #98; default since K7, 2026-12-22). **Staged behind a CMake option, default OFF, awaiting the board A/B in `docs/BOARD_TESTING.md`:** 4 (`DBOY_NVIC_AUDIO_ALONE`, #95), 5 (`DBOY_STACK_DTCM`, #94), 10 in part (`DBOY_CODEC_MCLK_FIRST` + readback, #97), 11 in part (`DBOY_I2C_RECOVERY`: bounded, self-freeing transfers, still polled; the interrupt-driven queue and INT-level polling stay open), 13 (`DBOY_I2S_RECOVERY`). For the last two, `DBOY_RECOVERY_DRILL` builds cause the faults without a probe. Everything else is open.
+Status (2026-12-18). The items are filed as issues #65-#77. **Landed:** 1 (#79), 2 (#78, report only; the board read `cpufreq_boost=0`, so 520 MHz is staged as `DBOY_CPU_520`), 6 (#80), 14 (#80, aligned-only invalidate), 15 in part (#82, repeat-pixel elision), 17 in part (#96, `usToCycles` precomputed), 22, 3 (`DBOY_SD_CLKDIV=5`/`DBOY_SD_FLOW`, #98; default since K7, 2026-12-22). **Staged behind a CMake option, default OFF, awaiting the board A/B in `docs/BOARD_TESTING.md`:** 4 (`DBOY_NVIC_AUDIO_ALONE`, #95), 5 (`DBOY_STACK_DTCM`, #94), 10 in part (the readback, #97, was 0x0000 on every board run, so the stock order stays: MCLK first was dropped) and 12 (`DBOY_CODEC_SETTLE`: outputs open after the reference, line input without the stop), 11 in part (`DBOY_I2C_RECOVERY`: bounded, self-freeing transfers, still polled; the interrupt-driven queue is dropped, as nothing is left for it to fix) and `DBOY_KEY_LEVEL` (a pad is read while its line is low), 13 (`DBOY_I2S_RECOVERY`). For the last two, `DBOY_RECOVERY_DRILL` builds cause the faults without a probe. Everything else is open.
 
 | # | Item | Expected gain | Risk | How to measure | Board? |
 |---|---|---|---|---|---|

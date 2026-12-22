@@ -113,7 +113,7 @@ The integrator (thread "Sequence the instrument redesign roadmap") holds the ord
 names the hot files it touches.
 
 - **Hot files:** `app/Sequencer.*`, `app/Transport.h`, `app/Ui.*`, `app/modes/Views.*`,
-  `tests/app/golden/`, `tests/play/scripts` + `golden`, `web/www/web-state.js`.
+  each picture in `tests/app/golden/` (a file, not the folder), `tests/play/scripts` + `golden`, `web/www/web-state.js`.
   **One open PR per hot file**; a stream that needs a held file starts on its other files or waits.
   The queue's head carries the `right-of-way` label and `tools/merge_pr.py` holds the others.
   Lists with a line per screen (`PER_ROW` there, `hashes.txt` first) hold nobody.
@@ -123,8 +123,8 @@ names the hot files it touches.
 - **Several PRs per thread are fine** on `claude/<thread>-<topic>` branches; the hot-file rule is per file.
 - **Never rebase; merge main in.** Generated files are regenerated after the merge, never
   hand-merged (screen and hit goldens with `DBOY_UPDATE_GOLDEN=1`, `web-state.js` via
-  `tools/gen_web_state`, the manual with `DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test`
-  then `web/tools/make_manual_page.py`). A ledger row in conflict takes main's value plus your own delta.
+  `tools/gen_web_state`, the manual's facts with `DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test`;
+  its pages are not in git). A ledger row in conflict takes main's value plus your own delta.
 - **A one-off ledger raise** needs a note to the integrator before the PR goes up; the
   integrator restores the budget after it lands.
 

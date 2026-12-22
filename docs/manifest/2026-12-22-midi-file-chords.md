@@ -1,0 +1,1 @@
+| 2026-12-22 | SOURCE lists the chords of a card's MIDI file, and three bars puts them in the Ground's progression (M15, part two) | One new screen state, `source_chords`. No other golden moved | A chord part in a MIDI file lost its chords: only its rhythm was read | Jordan, 2026-12-22 04:19Z ("everything built out"); release review M15 |
