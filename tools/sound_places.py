@@ -91,12 +91,15 @@ def main(argv):
     card, rows, off = measured()
     src = open(PARAMS).read()
     have = json.load(open(PLACES))
-    far = lambda a, b: len(a) != len(b) or max(abs(x - y) for x, y in zip(a[:2], b)) > TOL or abs(a[2] - b[2]) > LOUD_TOL
+    moved = lambda a, b: max(abs(x - y) for x, y in zip(a[:2], b)) > TOL
+    louder = lambda a, b: len(a) != len(b) or abs(a[2] - b[2]) > LOUD_TOL
+    far = lambda a, b: moved(a, b) or louder(a, b)
     if argv == ["gen"]:   # (what is where it was stays as written, so a change moves its own sounds' files and no others)
-        card = {k: v if k not in have or far(have[k], v) else have[k] for k, v in card.items()}
+        keep = lambda a, b: (*(b if moved(a, b) else a)[:2], (b if louder(a, b) else a)[2])
+        card = {k: keep(have[k], v) if k in have else v for k, v in card.items()}
         for ns, _, i, _, _, *at in ROW.findall(src):
-            if i.isdigit() and at[0] and not far(tuple(map(int, at)), rows[(ns, i)]):
-                rows[(ns, i)] = tuple(map(int, at))
+            if i.isdigit() and at[0]:
+                rows[(ns, i)] = keep(tuple(map(int, at)), rows[(ns, i)])
         open(PLACES, "w").write("{\n" + ",\n".join('  "%s": [%d, %d, %d]' % (k, *card[k]) for k in sorted(card, key=int)) + "\n}\n")
         for f in card_files():
             b = open(f, "rb").read()

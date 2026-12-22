@@ -1,0 +1,77 @@
+VAULT: factory sample pack for the Folly firmware (tools/sample_pack.py)
+
+Made for Folly from recordings in these collections (tools/sample_make.py; the recipes are in the repository, src/samples.json):
+  tr: Fischer drum machine samples (https://github.com/tidalcycles/sounds-tr808-fischer), by Michael Fischer (Technopolis), commit 85fbecf1bec32553395625ea659e2a56dfd7c0e1, licence CC0-1.0
+  fugue: Stargate sample pack: Fugue State Audio (https://github.com/stargatedaw/stargate-sample-pack), by Fugue State Audio, commit dbfd6ec52d4ed53b60bdbea5fc6adf295127c027, licence CC0-1.0
+  fps: FreePats synthesizer percussion (https://github.com/freepats/synthesizer-percussion), by Roberto (FreePats), commit 39bbabce8e0e10aa259d5d94fca329f668733185, licence CC0-1.0
+  sc: supercontinent sample bank (https://github.com/dktr0/supercontinent), by Eldad Tsabary, Chiho Oka, Abhinay Khoparzi and the supercontinent ensemble, commit 9c9d2c5392164d323a28c1d2730b04174f5e6f97, licence CC0-1.0
+  fpw: FreePats world percussion (https://github.com/freepats/world-percussion), by Xavimart, Gonzalo and Roberto (FreePats), commit e54eb2912a0d6d4444ab205d52f778e27da0fc96, licence CC0-1.0
+Changes: cut, played as patterns, pitched, stretched, filtered, coloured and normalised (mono, 48 kHz).
+
+file <- the recordings it is made from
+VAULT DRUMS/Round Kick.wav <- tr: bd8/BD0025.WAV
+VAULT DRUMS/Short Kick.wav <- tr: bd8/BD5025.WAV; tr: rs8/RS.WAV
+VAULT DRUMS/Long Boom.wav <- tr: bd8/BD0075.WAV
+VAULT DRUMS/Floor Boom.wav <- tr: bd8/BD5010.WAV
+VAULT DRUMS/Driven Boom.wav <- tr: bd8/BD5050.WAV
+VAULT DRUMS/Click Boom.wav <- tr: bd8/BD7550.WAV; tr: cl8/CL.WAV
+VAULT DRUMS/Warehouse Kick.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/kicks/distkit-kick.wav
+VAULT DRUMS/Tape Techno Kick.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/kicks/x0xproc1-kick.wav; tr: bd8/BD0025.WAV
+VAULT DRUMS/Rumble Kick.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/kicks/x0xproc2-kick.wav
+VAULT DRUMS/Garage Thump.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/hihats/x0xproc2-hatclsd.wav; tr: bd8/BD5025.WAV
+VAULT DRUMS/Electro Kick.wav <- fps: samples/Kick04.flac; tr: bd8/BD2550.WAV
+VAULT DRUMS/Trap Boom.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/kicks/synthkit-kick.wav; tr: bd8/BD7525.WAV
+VAULT DRUMS/Twelve Bit Kick.wav <- tr: bd8/BD5025.WAV
+VAULT DRUMS/Broken Speaker Kick.wav <- sc: chTaxi/oka_3.wav; tr: bd8/BD0025.WAV
+VAULT DRUMS/Volt Kick.wav <- sc: ch2018/01.wav
+VAULT DRUMS/Thin Snap.wav <- tr: sd8/SD0075.WAV
+VAULT DRUMS/Bright Snap.wav <- tr: sd8/SD7510.WAV
+VAULT DRUMS/Dark Snap.wav <- tr: sd8/SD0050.WAV
+VAULT DRUMS/Techno Snare.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/snares/x0xproc2-snare.wav
+VAULT DRUMS/Wide Snare.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/snares/x0xproc1-snare.wav; tr: sd8/SD5075.WAV
+VAULT DRUMS/Burst Snare.wav <- fps: samples/Snare14.flac
+VAULT DRUMS/Electro Snare.wav <- fps: samples/Snare09.flac; tr: sd8/SD5010.WAV
+VAULT DRUMS/Trap Crack.wav <- tr: cp8/CP.WAV; tr: sd8/SD7510.WAV
+VAULT DRUMS/Twelve Bit Snare.wav <- tr: sd8/SD2510.WAV
+VAULT DRUMS/Dry Clap.wav <- tr: cp8/CP.WAV
+VAULT DRUMS/Room Clap.wav <- tr: cp8/CP.WAV
+VAULT DRUMS/Wide Clap.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/claps/sdbkit-clap.wav
+VAULT DRUMS/Garage Clap.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/claps/distkit-clap.wav; tr: sd8/SD5050.WAV
+VAULT DRUMS/Stacked Clap.wav <- fpw: samples/HandClap/01_02.flac; fpw: samples/HandClap/02_02.flac; fugue: stargate-sample-pack/fugue-state-audio/drums/claps/x0xproc2-clap.wav
+VAULT DRUMS/Machine Rim.wav <- tr: rs8/RS.WAV
+VAULT DRUMS/Dub Rim.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/percussion/x0xproc1-rimshot.wav; tr: rs8/RS.WAV
+VAULT DRUMS/Trash Snare.wav <- sc: akTrashR/02-TrashRide.wav
+VAULT DRUMS/Tin Hat.wav <- tr: ch8/CH.WAV
+VAULT DRUMS/Tin Hat Half.wav <- tr: oh8/OH25.WAV
+VAULT DRUMS/Tin Hat Open.wav <- tr: oh8/OH75.WAV
+VAULT DRUMS/Pressure Hat.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/hihats/sdbkit-hatclsd.wav
+VAULT DRUMS/Pressure Hat Open.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/hihats/sdbkit-hatopen.wav
+VAULT DRUMS/Wire Hat.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/hihats/x0xproc2-hatclsd.wav
+VAULT DRUMS/Wire Hat Open.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/hihats/x0xproc2-hatopen.wav
+VAULT DRUMS/Dirty Hat.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/hihats/x0xproc1-hatclsd.wav
+VAULT DRUMS/Bit Hat.wav <- tr: ch8/CH.WAV; tr: ma8/MA.WAV
+VAULT DRUMS/Garage Hat Open.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/hihats/distkit-hatopen.wav
+VAULT DRUMS/Needle Shaker.wav <- fps: samples/Shaker04.flac; tr: ma8/MA.WAV
+VAULT DRUMS/Long Shaker.wav <- fps: samples/ShakerLong01.flac
+VAULT DRUMS/Machine Crash.wav <- tr: cy8/CY7510.WAV
+VAULT DRUMS/Machine Cymbal.wav <- tr: cy8/CY2525.WAV
+VAULT DRUMS/Wire Ride.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/cymbals/x0xproc1-ride.wav
+VAULT DRUMS/Ping Ride.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/cymbals/synthkit-ride.wav
+VAULT DRUMS/Grit Crash.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/cymbals/distkit-crash.wav
+VAULT DRUMS/Machine Bell.wav <- tr: cb8/CB.WAV
+VAULT DRUMS/Low Machine Bell.wav <- tr: cb8/CB.WAV
+VAULT DRUMS/Machine Clave.wav <- tr: cl8/CL.WAV
+VAULT DRUMS/Machine Conga High.wav <- tr: hc8/HC25.WAV
+VAULT DRUMS/Machine Conga Low.wav <- tr: lc8/LC25.WAV
+VAULT DRUMS/Zap.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/percussion/distkit-zap.wav
+VAULT DRUMS/Eight Bit Blip.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/percussion/synthkit-8bit.wav
+VAULT DRUMS/FM Tick.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/percussion/sdbkit-fmperc.wav
+VAULT DRUMS/Glitch Pick.wav <- sc: akGlitchpick/Odd2.wav
+VAULT DRUMS/Glitch Spill.wav <- sc: akGlitchpick/Odd5.wav
+VAULT DRUMS/Modular Drop.wav <- sc: chKm02/korg_r1_20200427_0012.wav
+VAULT DRUMS/Modular Squelch.wav <- sc: chKm05/korg_Selection_2020-04-26_2354.wav
+VAULT DRUMS/Machine Tom High.wav <- tr: ht8/HT25.WAV
+VAULT DRUMS/Machine Tom Mid.wav <- tr: mt8/MT25.WAV
+VAULT DRUMS/Machine Tom Low.wav <- tr: lt8/LT25.WAV
+VAULT DRUMS/Zip Tom.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/toms/x0xproc2-midtom.wav
+VAULT DRUMS/Crunch Tom.wav <- fugue: stargate-sample-pack/fugue-state-audio/drums/toms/distkit-lotom.wav

@@ -6,6 +6,7 @@
 #include "app/MidiMap.h"
 #include "app/Panel.h"
 #include "app/Cards.h"
+#include "app/Starters.h"
 #include "app/Toasts.h"
 #include "app/modes/SaveMode.h"
 #include "audio/Sounds.h"
@@ -15,6 +16,8 @@ namespace app {
 bool ProjectMode::info() const { return p_.ps.mode == Mode::Info; }
 bool ProjectMode::exportRow() const { return !info() && p_.slot_ >= kCardSlots; }
 int ProjectMode::sub() const { return info() ? 1 : exportRow() ? 2 : 0; }
+
+int ProjectMode::starter() const { return p_.slot_ >= kNewRow && p_.slot_ < kEmptyRow ? p_.slot_ - kNewRow : -1; }
 
 void ProjectMode::bindings(Bind b[8]) const {
     if (info()) {
@@ -31,6 +34,7 @@ void ProjectMode::bindings(Bind b[8]) const {
     if (!exportRow()) { setBind(b, 0, NameAt); setBind(b, 1, NameChar); }
     setBind(b, 4, CardSlot);
     if (exportRow()) { setBind(b, 5, ExportSong); setBind(b, 6, ExportKindB); }
+    else setBind(b, 5, PackAt);
 }
 
 // What EXPORT makes: the session's choice, or Ground 1 when it is the song and the row has gone.
@@ -72,6 +76,10 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
             if (!p_.cardSlots().info(p_.slot_, si)) c.value.add(" EMPTY");
             return true;
         }
+        case PackAt:
+            c.label.add("PACK");
+            if (starter() >= 0) c.value.add(kStarterPacks[packOf(starter()).pack].name); else c.value.ch('-');
+            return true;
         case ClockSrc:   // the project's clock (named and ranged by the GLOBAL page's row)
             c.label.add(pageDef(PG_GLOB).p[kGlobClock].name);
             formatParam(c.value, PG_GLOB, kGlobClock, pj.clock, nullptr);
@@ -122,6 +130,12 @@ bool ProjectMode::apply(const Bind& bd, int d) {
                 return true;
             }
             p_.slot_ = clampi(p_.slot_ + sg, kDemoRow, kCardSlots); return true;   // (kCardSlots: the EXPORT row)
+        case PackAt: {   // the next pack's first Starter; from DEMO the first pack's, from below them the last one's
+            const int at = starter() >= 0 ? packOf(starter()).pack : p_.slot_ < kNewRow ? -1 : kStarterPackCount;
+            const int to = at + sg;
+            if (to >= 0 && to < kStarterPackCount) p_.slot_ = kNewRow + packFirst(to);
+            return true;
+        }
         case ExportSong: p_.exportSession().setSong(clampi(exportSong() + sg, p_.project().rowLen ? kRowSong : 0, kGrounds - 1)); return true;
         case ExportKindB: p_.exportSession().setKind(clampi(p_.exportSession().kind() + sg, 0, kExportKinds - 1)); return true;
         case ClockSrc: {
@@ -146,6 +160,7 @@ bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
         case NameAt: if (!names()) return false; value = cur_; lo = 0; hi = kNameLen - 1; return true;
         case ExportSong: value = exportSong(); lo = p_.project().rowLen ? kRowSong : 0; hi = kGrounds - 1; return true;
+        case PackAt: if (starter() < 0) return false; value = packOf(starter()).pack; lo = 0; hi = kStarterPackCount - 1; return true;
         case ExportKindB: value = p_.exportSession().kind(); lo = 0; hi = kExportKinds - 1; return true;
         case CardSlot: value = p_.slot_; lo = kDemoRow; hi = kCardSlots; return true;
         case ScreenLight: case KeyLights: {

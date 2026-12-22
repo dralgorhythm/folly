@@ -1,0 +1,26 @@
+Djembe Bass.wav	KICK	-	-23.1	-	0.758	2.0
+Djembe Tone.wav	PERC	-	-22.0	-	0.553	0.0
+Djembe Slap.wav	PERC	-	-26.7	-	0.551	3.5
+Darbuka Edge.wav	PERC	-	-23.6	-	0.460	-0.5
+Flamenco Cajon Low.wav	KICK	-	-16.5	-	0.303	0.5
+Flamenco Cajon Slap.wav	SNARE	-	-17.3	-	0.227	-2.5
+Flamenco Cajon Tap.wav	PERC	-	-21.4	-	0.296	3.0
+Castanets.wav	PERC	-	-27.8	-	0.209	9.5
+Castanets Two.wav	PERC	-	-26.2	-	0.198	9.0
+Egg Shaker.wav	HAT	-	-24.5	-	0.400	1.5
+Egg Shaker Slow.wav	HAT	-	-16.9	-	0.163	-2.5
+Two Hands.wav	SNARE	-	-23.1	-	0.285	0.5
+Old Field Drum.wav	KICK	-	-18.3	-	1.344	-2.0
+Small Field Drum.wav	TOM	95	-22.3	-	0.757	3.5
+Jingle Drum.wav	TOM	-	-23.4	-	0.721	3.0
+Wide Frame Drum.wav	TOM	95	-17.9	-	0.754	-1.0
+Bones Up.wav	PERC	-	-27.7	-	0.516	5.0
+Bones Down.wav	PERC	-	-26.0	-	0.519	3.5
+Teeth Drop.wav	PERC	-	-23.4	-	0.519	0.0
+Antlers.wav	PERC	-	-24.0	-	0.522	0.5
+Chain Drop.wav	PERC	-	-19.0	-	0.515	-6.0
+Smith Anvil.wav	PERC	-	-29.0	-	0.472	5.5
+Pitchfork.wav	PERC	-	-26.9	-	0.482	2.5
+Iron Last.wav	PERC	-	-22.3	-	0.507	-2.0
+Kettle Tap.wav	PERC	-	-22.2	-	0.557	-2.0
+Kettle Tap High.wav	PERC	-	-19.2	-	0.583	-4.5

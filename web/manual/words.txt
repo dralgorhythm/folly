@@ -29,7 +29,6 @@ SOURCE: Where the lane's hits come from.
 HITS: How many hits, spread as evenly as they go. On steps you wrote it starts from how many there are, and spreads them anew.
 ROTATE: Turns the rhythm, or the steps you wrote, round by a step at a time.
 LENGTH: How many steps before the lane repeats.
-PITCH: What the lane's notes follow: FREE, KEY, CHORD, or AUTO, which picks by the kind of sound.
 COMBINE: How the world and the lane's own steps mix.
 CHANNEL: Which of the world's voices this lane listens to.
 LANE: The lane to follow.
@@ -38,6 +37,7 @@ PHRASE: The phrase. It lands on the bar; with SHIFT, at the next step.
 RATE: The phrase at NORMAL, HALF or DOUBLE speed.
 FILL: What the lane does while FILL is held: OFF, hits harder (ACCENT), rolls into the bar (ROLL), or BOTH.
 LEAN: How far the whole lane plays early or late, up to half a step each way. The steps keep their own NUDGE.
+LILT: Which of a lane's hits are lifted and how far: every third step to the right, the beats to the left, off in the middle.
 STRAY: How often a note lands one step away from where the key or chord would put it.
 RANGE: How far the world's hits spread either side of BASE. At 0 they all play it.
 REACH: How much wider RANGE gets while Energy is up.
@@ -176,6 +176,7 @@ LENGTH: The next shorter sound to the left, the next longer one to the right.
 CURSOR: Which letter of the song's name to change. It works on the song you are in.
 CHARACTER: Changes that letter. Save the song to keep its new name.
 ROW: Moves along the shelf: DEMO, the new songs, your songs, then EXPORT. With SHIFT it jumps from one of these to the next.
+PACK: Goes from one Starter Pack to the next, on its first song.
 EXPORTS: What to export: the song, once there is one, or one Ground.
 EXPORT: What to make: a WAV, stems, or a MIDI file.
 

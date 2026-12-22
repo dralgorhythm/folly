@@ -4276,14 +4276,14 @@ static void testSampleBrowser() {
     {   // more folders than the old table held: each stays its own
         SampleLib* lib = new SampleLib;
         std::vector<int> c;
-        for (int i = 0; i < 40; ++i) { char n[12]; snprintf(n, sizeof n, "F%d", i); c.push_back(lib->addCategory(n)); }
+        for (int i = 0; i < 56; ++i) { char n[12]; snprintf(n, sizeof n, "F%d", i); c.push_back(lib->addCategory(n)); }
         std::sort(c.begin(), c.end());
-        ok(std::unique(c.begin(), c.end()) == c.end(), "forty folders are forty categories");
+        ok(std::unique(c.begin(), c.end()) == c.end(), "fifty-six folders are fifty-six categories");
         delete lib;
     }
     {   // more folders than there are places: the takes keep theirs
         SampleLib* lib = new SampleLib;
-        for (int i = 0; i < 60; ++i) { char n[12]; snprintf(n, sizeof n, "F%d", i); lib->addCategory(n); }
+        for (int i = 0; i < kMaxSampleCats + 12; ++i) { char n[12]; snprintf(n, sizeof n, "F%d", i); lib->addCategory(n); }
         const int rec = lib->addCategory("REC");
         ok(rec == kMaxSampleCats - 1 && !strcmp(lib->cats[rec], "REC"), "REC has a place with every other one taken");
         ok(lib->addCategory("REC") == rec && lib->addCategory("LATE") == rec - 1, "and a folder after it lands in the last folder, not in REC");
@@ -5092,6 +5092,16 @@ static void testFactoryProjects() {
     }
     r.turn(4, -1); ok(r.ui->slot() == kEmptyRow - 1 && r.val(4) == "NEW " + std::to_string(cap::kStarters) && r.label(4) == "ROW", "and then to the new songs: " + r.val(4));
     r.turn(4, 1 - cap::kStarters); ok(r.ui->slot() == kNewRow && r.val(4) == "NEW 1", "the first of them");
+    // PACK (the knob beside ROW): each pack's first Starter, from wherever the row is; the two ends hold
+    ok(r.label(5) == "PACK" && r.val(5) == kStarterPacks[0].name, "in the first pack: " + r.val(5));
+    int held = 0;
+    for (const StarterPack& p : kStarterPacks) held += p.count;
+    ok(held == kStarterCount, "every Starter is in a pack");
+    for (int p = 1; p < kStarterPackCount; ++p) { r.turn(5, 1); ok(r.ui->slot() == kNewRow + packFirst(p) && r.val(5) == kStarterPacks[p].name, "PACK: " + r.val(5)); }
+    { const int last = r.ui->slot(); r.turn(5, 1); ok(r.ui->slot() == last, "the last pack is the end"); }
+    r.turn(4, kEmptyRow - r.ui->slot()); ok(r.val(5) == "-", "the empty song is in none"); r.turn(5, 1); ok(r.ui->slot() == kEmptyRow, "and nothing is past it");
+    r.turn(5, -1); ok(r.val(5) == kStarterPacks[kStarterPackCount - 1].name, "back from there: the last pack");
+    r.turn(4, kDemoRow - r.ui->slot()); r.turn(5, 1); ok(r.ui->slot() == kNewRow, "from DEMO: the first");
     r.turn(4, -5); ok(r.ui->slot() == kDemoRow && r.val(4) == "DEMO", "and DEMO tops the list: " + r.val(4));
     r.key(Key::Up); ok(r.ui->slot() == kDemoRow, "so does the up key");
     r.pj->bpm = 77;
@@ -6937,7 +6947,7 @@ static void testSourceKnobs() {
     r.key(Key::Osc2);
     LaneHead& h = r.pj->grounds[r.tp.pat].lanes[r.ui->sel()];
     h.source = SRC_WORLD; h.pitch = (uint8_t)Follow::Chord;
-    ok(r.labels(0) == "SOURCE,COMBINE,CHANNEL,RANGE" && r.labels(4) == "STRAY,REACH,PITCH,LEAN", "a world lane: " + r.labels(0) + " / " + r.labels(4));
+    ok(r.labels(0) == "SOURCE,COMBINE,CHANNEL,RANGE" && r.labels(4) == "STRAY,REACH,LILT,LEAN", "a world lane: " + r.labels(0) + " / " + r.labels(4));
     r.turn(3, 4); r.turn(4, 10); r.turn(5, 3);
     ok(h.range == 4 && h.stray == 10 && h.reach == 3 && r.val(4) == "10%" && r.val(5) == "+3", "RANGE, STRAY and REACH turn the lane's");
     r.turn(3, 99); ok(h.range == lim::kRange.hi, "RANGE stops at its limit");
