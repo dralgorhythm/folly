@@ -217,6 +217,8 @@ void Ui::gestures(UiFrameState& f) const {
     Bind b[8];   // count-ok: the eight knobs
     bindings(b);
     const uint8_t rest = pattern().rest, energy = tp_.playing ? tp_.energy : tp_.fill ? (uint8_t)EN_PEAK : rest;   // (stopped, FILL held shows its steps)
+    float under[8];   // count-ok: the same
+    cardHomes(b, under);
     f.energy = energy;   // HOME's embers, the same level as the knob
     f.group = mixGroup();
     int more = -1;
@@ -225,6 +227,7 @@ void Ui::gestures(UiFrameState& f) const {
     const bool held = fillHold_ != FH_NONE || energy != rest;   // from the press: it climbs (or drains) from rest to the bar line
     for (int i = 0; i < 8; ++i) {   // count-ok: the eight knobs
         f.home[i] = homeBar(b[i]);
+        if (f.home[i] < 0.0f && f.cells[i].bar >= 0.0f) f.home[i] = under[i];
         if (b[i].id != B::Table || b[i].bd != BD::Energy || i == f.active || !held) continue;   // (the ENERGY knob itself moves the rest level: turned, it shows that)
         f.cells[i].value.clear();
         f.cells[i].value.add(energyName(energy));
@@ -311,6 +314,19 @@ uint16_t Ui::mixGroup() const {
     return ps.mode == Mode::Mixer && mixHeld_ && all != 1u << ps.sel ? all : 0;
 }
 
+// Where each knob goes when the cards that hold its value lift; -1: none does. (An open lock shows the step's value, which no card moves.)
+void Ui::cardHomes(const Bind* b, float* out) const {
+    for (int i = 0; i < 8; ++i) out[i] = -1.0f;   // count-ok: the eight knobs
+    if (ps.lockOn || !tp_.cards.any()) return;
+    float now[8];   // count-ok: the same
+    for (int i = 0; i < 8; ++i) now[i] = placeOf(b[i], nullptr);   // count-ok: the same
+    {
+        const AudioHold hold(engine_);
+        tp_.cards.beneath(pj_, [&] { for (int i = 0; i < 8; ++i) out[i] = placeOf(b[i], nullptr); });   // count-ok: the same
+    }
+    for (int i = 0; i < 8; ++i) if (now[i] < 0.0f || fabsf(out[i] - now[i]) < 1e-4f) out[i] = -1.0f;   // count-ok: the same
+}
+
 float Ui::homeBar(const Bind& b) const {
     const HomeBar* h = tempAway(tp_.temp) ? homeOf(b) : nullptr;
     return h ? h->bar : -1.0f;
@@ -320,11 +336,11 @@ bool Ui::shiftMap() const { return ps.shift && !shiftUsed_ && clock_.nowMs() - s
 
 // The knob's bar without building the whole cell, the same value describe() would put on c.bar: B::Table from its row, this mode's bespoke knobs from
 // their controller, and the knobs Ui's own switch owns (ROOT, FOLDER, LENGTH, HITS) here. < 0: no bar (knobPlace then uses the place() path).
-float Ui::knobBar(const Bind& bd) {
+float Ui::knobBar(const Bind& bd) const {
     if (bd.id == B::Table) return bindBar(bindDesc(bd.bd), bindCtx(bd));
     const float b = controller().bar(bd);
     if (b >= 0.0f) return b;
-    LaneHead& ln = lane();
+    const LaneHead& ln = lane();
     switch (bd.id) {
         case B::Folder: {
             if (!lib_.count) return -1.0f;
@@ -340,18 +356,22 @@ float Ui::knobBar(const Bind& bd) {
 }
 
 float Ui::knobPlace(int enc, float* stop) {
-    float gap = 0.0f;
     if (stop) *stop = 0.0f;
     if (enc < 0 || enc >= 8) return -1.0f;
     Bind b[8];
     bindings(b);
-    LaneHead& ln = lane();
-    const int arg = b[enc].arg;
+    return placeOf(b[enc], stop);
+}
+
+float Ui::placeOf(const Bind& b, float* stop) const {
+    float gap = 0.0f;
+    const LaneHead& ln = lane();
+    const int arg = b.arg;
     const ModeController& mc = controller();
-    const float bar = knobBar(b[enc]);
+    const float bar = knobBar(b);
     if (bar >= 0.0f) {
-        if (b[enc].id == B::Table) bindGap(bindDesc(b[enc].bd), bindCtx(b[enc]), gap);
-        else if (!mc.gap(b[enc], gap)) switch (b[enc].id) {
+        if (b.id == B::Table) bindGap(bindDesc(b.bd), bindCtx(b), gap);
+        else if (!mc.gap(b, gap)) switch (b.id) {
             case B::Hits: gap = ln.len ? 1.0f / (float)ln.len : 0.0f; break;
             case B::Length: gap = 1.0f / (float)kLenMax; break;
             // the sample knobs: their place is in the folder, so the next stop is the folder's next sample (a step's knob has LANE at its left stop)
@@ -364,17 +384,17 @@ float Ui::knobPlace(int enc, float* stop) {
     }
     const auto at = [&](int v, int lo, int hi) { if (stop && hi > lo) *stop = 1.0f / (float)(hi - lo); return hi > lo ? (float)(v - lo) / (float)(hi - lo) : 0.0f; };
     int v = 0, lo = 0, hi = 0;
-    if (b[enc].id == B::Table) {
-        if (!bindPlace(bindDesc(b[enc].bd), bindCtx(b[enc]), v, lo, hi)) return -1.0f;
+    if (b.id == B::Table) {
+        if (!bindPlace(bindDesc(b.bd), bindCtx(b), v, lo, hi)) return -1.0f;
         return at(v, lo, hi);
     }
-    if (mc.place(b[enc], v, lo, hi)) {
+    if (mc.place(b, v, lo, hi)) {
         const float p = at(v, lo, hi);
         float g = 0.0f;
-        if (stop && mc.gap(b[enc], g)) *stop = g;   // (what the limits do not say: an octave is twelve of the 48)
+        if (stop && mc.gap(b, g)) *stop = g;   // (what the limits do not say: an octave is twelve of the 48)
         return p;
     }
-    switch (b[enc].id) {   // the limits are apply()'s
+    switch (b.id) {   // the limits are apply()'s
         case B::Root: return isSamplerPart(ps.sel) ? -1.0f : at(ln.root, lim::kRoot.lo, lim::kRoot.hi);   // (a sample knob's place is its cell's bar: below 0 here means no samples)
         default: return -1.0f;
     }
@@ -879,9 +899,8 @@ void Ui::rowKey(int key) {
     if (tp_.playing) { say(Toast::StopToType); return; }
     if (ps.mode != Mode::Song) setMode(Mode::Song);
     deckFace_ = kDeckSong;
-    const int at = rowMode_.cursor() < pj_.rowLen && pj_.rowLen ? rowMode_.cursor() : pj_.rowLen;
-    rowMode_.writeGround(key);
-    if (at < pj_.rowLen) say(Toast::SlotIsGround, at + 1, key + 1);
+    const int at = rowMode_.writeGround(key);
+    if (at >= 0) say(Toast::SlotIsGround, at + 1, key + 1);
 }
 
 // HARMONY held (H04b, design 14.5): lane keys 1-7 are the scale's chords I-VII, 8 the last one again, 9 and 10 the key a fifth down and up.
@@ -1687,7 +1706,9 @@ void Ui::pressLayer(int i) {
         const int idx = ps.stepPage * 8 + i;
         if (idx >= ln.len) return;
         ps.cursor = idx;
-        step(ps.sel, idx).flags ^= kStepOn;
+        StepCore& st = step(ps.sel, idx);
+        st.flags ^= kStepOn;
+        stepWritten(st);
         dirty();
     } else {
         if (ps.mode == Mode::Mixer) mixHeld_ |= (uint16_t)(1u << i);
@@ -1700,6 +1721,12 @@ void Ui::pressLayer(int i) {
 // and with REC it is written where it fell (writeRecorded).
 bool Ui::noteLane() const {   // (a sampler lane too: KEY or CHORD plays its sample over the lane's tonic, C11b)
     return Harmony::followOf(lane(), sound().role) != Follow::Free;   // (AUTO: by the sound's role)
+}
+
+void Ui::stepWritten(const StepCore& st) {
+    if (!(st.flags & kStepOn) || playsOwnSteps(lane())) return;
+    const uint8_t src = lane().source;
+    say(Toast::StepUnheard, src == SRC_PHRASE ? "A PHRASE" : src == SRC_FOLLOW ? "A LANE" : "A WORLD");
 }
 
 void Ui::noteKey(int i) {
@@ -1718,6 +1745,7 @@ void Ui::noteKey(int i) {
     StepCore& st = step(ps.sel, ps.cursor % len);
     st.note = (int8_t)i;
     st.flags |= kStepOn;
+    stepWritten(st);
     ps.cursor = (ps.cursor + 1) % len;
     ps.stepPage = ps.cursor / 8;
     dirty();
@@ -1899,7 +1927,9 @@ void Ui::layerUp(int i) {
     Str<40> lab;
     lab.add("STEP ").num(h.idx + 1).add(" ON LANE ").num(ps.sel + 1);
     undo_.name(lab.c_str());
-    step(ps.sel, h.idx).flags ^= kStepOn;
+    StepCore& st = step(ps.sel, h.idx);
+    st.flags ^= kStepOn;
+    stepWritten(st);
     dirty();
 }
 

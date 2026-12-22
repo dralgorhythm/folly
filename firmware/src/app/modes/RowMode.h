@@ -37,7 +37,7 @@ class RowMode final : public ModeController {
     bool lapsed();   // (every pass) true once, when it goes by itself
 
     int cursor() const;             // the slot picked, inside the row (0 for an empty row)
-    void writeGround(int ground);   // the slot under the cursor plays `ground` (an empty row, or the cursor past its end: a new slot), and the cursor moves on
+    int writeGround(int ground);    // the slot under the cursor plays `ground` (an empty row, or the cursor past its end: a new slot), and the cursor moves on; the slot written, -1: the song is full
 
    private:
     bool insert(int at, const RowSlot& as);
