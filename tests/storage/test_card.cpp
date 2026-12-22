@@ -2042,21 +2042,36 @@ static void testShippedFolder() {
         return b;
     };
     const std::vector<uint8_t> wav = tone(0x33), ff = backdropFile("fireflies"), sand = backdropFile("sandpile");
-    const auto put = [&](const std::string& at, const std::vector<uint8_t>& b) {
+    const auto fromComputer = [&](const char* at) {   // a computer dates its files; every file the board writes has FatFs's one date
+        static FIL f;
+        CHECK(f_open(&f, at, FA_READ) == FR_OK);
+        const size_t entry = (size_t)(f.dir_ptr - fs.win);
+        for (uint8_t* sec : {sd::image() + (size_t)f.dir_sect * 512, fs.winsect == f.dir_sect ? (uint8_t*)fs.win : nullptr})
+            if (sec) { sec[entry + 22] = 0x40; sec[entry + 23] = 0x51; }   // the time of day it was written: 10:10
+        CHECK(f_close(&f) == FR_OK);
+        FILINFO fi;
+        CHECK(f_stat(at, &fi) == FR_OK && fi.ftime == 0x5140);
+    };
+    const auto put = [&](const std::string& at, const std::vector<uint8_t>& b, bool board = false) {
         for (size_t k = at.find('/'); k != std::string::npos; k = at.find('/', k + 1)) {
             const FRESULT r = f_mkdir(at.substr(0, k).c_str());
             CHECK(r == FR_OK || r == FR_EXIST);
         }
         putFile(at.c_str(), b);
+        if (!board) fromComputer(at.c_str());
     };
     // the older release's files (baseCard's presets 100-139 among them) and the player's own, in the same folders
     baseCard();
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    for (int i = 0; i < 40; ++i) fromComputer(("CATHODE/PRESETS/" + prs(100 + i, ("Preset " + std::to_string(i)).c_str()).first).c_str());   // count-ok: baseCard's presets
+    const auto over = prs(105, "Preset 5"), kick = prs(1500, "Copied Kick");
+    put("CATHODE/PRESETS/" + over.first, prs(105, "Mine Over 5").second, true);   // an older build let the player save over a library sound
+    put("CATHODE/PRESETS/808 Kick.PRS", kick.second);                             // one they copied on, whose name starts with a number
     put("CATHODE/KITS/BELFRY.KIT", kitBytes("OLD BELFRY", 1));
     put("CATHODE/KITS/MINE.KIT", kitBytes("MINE", 2));
     put("CATHODE/BD/bd00011.nbd", sand);
-    put("PHRASES/FACTORY/FACTORY1.PHR", phr(300, "OLD"));
-    put("PHRASES/FACTORY/FACTORY4.PHR", phr(301, "GONE"));
+    put("PHRASES/Factory/FACTORY1.PHR", phr(300, "OLD"));
+    put("PHRASES/Factory/FACTORY4.PHR", phr(301, "GONE"));
     put("PHRASES/MINE.PHR", phr(302, "MINE"));
     put("Sample/Kick/Shared.wav", wav);
     put("Sample/Kick/Mine.wav", wav);
@@ -2064,7 +2079,7 @@ static void testShippedFolder() {
     put("CATHODE/PRESETS/" + own.first, own.second);
     f_mount(nullptr, SDPath, 0);
     CHECK(boot());
-    CHECK(presetCount() == kCardPresets + 1);   // without a /FOLLY the card is as it was
+    CHECK(presetCount() == kCardPresets + 2);   // without a /FOLLY the card is as it was
     project(3);
     CHECK(board::card.saveSlot(4, *pj, *lib));
 
@@ -2073,6 +2088,7 @@ static void testShippedFolder() {
     std::vector<uint8_t> newer = prs(100, "Preset 0 B").second;
     put("FOLLY/PRESETS/" + same.first, newer);   // the same file name as the old one's, another sound
     put("FOLLY/PRESETS/" + added.first, added.second);
+    put("FOLLY/PRESETS/" + over.first, over.second);
     put("FOLLY/KITS/BELFRY.KIT", kitBytes("BELFRY", 3));
     put("FOLLY/BD/bd00011.nbd", ff);
     put("FOLLY/PHRASES/FACTORY1.PHR", phr(300, "NEW"));
@@ -2087,8 +2103,12 @@ static void testShippedFolder() {
     disk.is_initialized[0] = 0;
     CHECK(boot());
     CHECK(loaded(4) == 3);
-    const int builtins = presetCount() - 3;
-    CHECK(builtins == kCardPresets - 40 && presetExists(100) && !strcmp(presetName(100), "Preset 0 B") && presetExists(150) && !presetExists(101) && !strcmp(presetName(1000), "My Bass"));   // count-ok: baseCard's presets
+    // 100, 105 and 150 are in /FOLLY; the older release's others are still there, under numbers nothing else has
+    const int listed = presetCount();
+    CHECK(listed == kCardPresets + 3);
+    CHECK(!strcmp(presetName(100), "Preset 0 B") && !strcmp(presetName(150), "Added") && !strcmp(presetName(101), "Preset 1"));
+    CHECK(!strcmp(presetName(1000), "My Bass") && !strcmp(presetName(1500), "Copied Kick"));
+    CHECK(!strcmp(presetName(105), "Mine Over 5") && presetLoad(105) && presetLoad(1500));   // (its file is read from where it was listed)
     CHECK(presetLoad(100) && presetLoad(1000));
     static Kit kits[cap::kKitBank];
     KitBank bank;
@@ -2103,6 +2123,9 @@ static void testShippedFolder() {
     pb.init(phrases, cap::kPhraseBank, chords);
     CHECK(board::card.loadPhrases(pb, *scratch, *lib, 0, 0, &skipped) == 2 && skipped == 0 && !strcmp(pb.at(0).name, "NEW") && !strcmp(pb.at(1).name, "MINE"));
     new (lib) SampleLib;
+    lib->count = kMaxSamples - 4;   // room for these four and no more: a file in both folders takes one place
+    CHECK(board::card.indexSamples(*lib) == 4);
+    new (lib) SampleLib;
     CHECK(board::card.indexSamples(*lib) == 4);
     CHECK(lib->find("Kick/Shared.wav") >= 0 && lib->find("Kick/Mine.wav") >= 0 && lib->find("Kick/A long sample name.wav") >= 0 && lib->find("ATTIC/Ours.wav") >= 0);
     const int shared = lib->find("Kick/Shared.wav"), mine = lib->find("Kick/Mine.wav");
@@ -2116,12 +2139,13 @@ static void testShippedFolder() {
     PresetRecord r = preset("Another", 5);
     int id = -1;
     CHECK(presetSave(r, 100, id) == PresetSave::Missing);
-    CHECK(presetSave(r, -1, id) == PresetSave::Ok && id == 1001);
+    CHECK(presetSave(r, 105, id) == PresetSave::Missing);
+    CHECK(presetSave(r, -1, id) == PresetSave::Ok && id == 1501);
     CHECK(presetSave(r, 1000, id) == PresetSave::Ok);
     FILINFO fi;
-    CHECK(f_stat("CATHODE/PRESETS/1001 Another.PRS", &fi) == FR_OK && f_stat("FOLLY/PRESETS/1001 Another.PRS", &fi) == FR_NO_FILE);
+    CHECK(f_stat("CATHODE/PRESETS/1501 Another.PRS", &fi) == FR_OK && f_stat("FOLLY/PRESETS/1501 Another.PRS", &fi) == FR_NO_FILE);
     CHECK(boot());   // ... and the index knows both folders
-    CHECK(presetCount() == builtins + 4 && !strcmp(presetName(100), "Preset 0 B") && !strcmp(presetName(1000), "Another"));
+    CHECK(presetCount() == listed + 1 && !strcmp(presetName(100), "Preset 0 B") && !strcmp(presetName(1000), "Another"));
     CHECK(problems(true) == 0);
     printf("  an update: ours from /FOLLY once each, the player's songs, sounds, kits, phrases and samples all there\n");
 }
