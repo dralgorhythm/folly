@@ -11,6 +11,7 @@
 #include <functional>
 #include <initializer_list>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -90,6 +91,11 @@ struct QuietSink : app::NoteSink {
     void noteOff(int, int32_t, int) override {}
 };
 
+// makeDemo, built once: a sweep deals it thousands of times
+inline void dealDemo(Project& pj) {
+    static const std::unique_ptr<const Project> demo([] { Project* p = new Project; makeDemo(*p); return p; }());
+    pj = *demo;
+}
 struct Rig;
 inline void phraseLane(Rig& r, uint16_t id);
 struct Rig {
@@ -99,7 +105,8 @@ struct Rig {
     HostServices sv;
     Ui* ui;
     Rig() {
-        makeDefaultProject(*pj);
+        static const std::unique_ptr<const Project> fresh([] { Project* p = new Project; makeDefaultProject(*p); return p; }());   // (built once, as the samples below)
+        *pj = *fresh;
         static std::vector<int16_t> store(kFactoryFrames);   // (the same frames for every Rig, and read only: built once)
         static const SampleLib* factory = [] { SampleLib* l = new SampleLib; buildFactorySamples(*l, store.data(), store.size()); return l; }();
         *lib = *factory;
@@ -251,6 +258,15 @@ using ScreenSetup = std::function<void(Rig&)>;
 using ScreenStateList = std::vector<std::pair<std::string, ScreenSetup>>;
 
 // the states of the mockup reference shots, then the ones the golden gate adds (every mode and sub-view)
+// the demo's kick (DRUM) with PITCH on the bar and DECAY on velocity (one turned down), the points getting something now
+inline void listenKick(Rig& r) {
+    makeDemo(*r.pj);
+    Sound& s = r.pj->sounds[0];
+    s.listens[0] = Listen{LSRC_ZERO, 0, 0, LM_SMOOTH, 600};
+    s.listens[1] = Listen{LSRC_VEL, 0, 0, LM_PER_HIT, -400};
+    s.listens[3] = Listen{LSRC_WORLD, 0, 1, LM_PER_BAR, 250};
+    r.sv.listenNow[0] = 0.42f; r.sv.listenNow[1] = -0.31f; r.sv.listenNow[3] = 0.12f;
+}
 inline const ScreenStateList& screenStates() {
     static const ScreenStateList states = [] {
         ScreenStateList all = {
@@ -293,6 +309,16 @@ inline const ScreenStateList& screenStates() {
              r.st(0, 5).cond = COND_FILL; r.st(0, 6).cond = condAofB(1, 4); r.st(0, 7).cond = COND_NOT_FILL; r.st(0, 7).prob = 60;
              for (int i = 0; i < 3; ++i) r.shiftKey(Key::Right);
              r.tp.playing = 1; r.tp.energy = EN_LIFT; r.tp.shownStep = 2; r.ui->tick();
+         }},
+        {"step_unheard", [](Rig& r) {   // steps tapped on a lane that follows another: outlines, with what it plays in words
+             r.lane(0).source = SRC_FOLLOW; r.lane(0).follow = 1;
+             for (int i : {0, 3, 6, 10}) r.st(0, i).flags |= kStepOn;
+             r.stepNext();
+         }},
+        {"play_unheard", [](Rig& r) {   // HOME: lane 1 follows lane 2 and lane 3 waits for a world, and both have steps of their own
+             r.lane(0).source = SRC_FOLLOW; r.lane(0).follow = 1;
+             r.lane(2).source = SRC_WORLD; r.lane(2).combine = COMB_WORLD;
+             for (int l : {0, 2}) for (int i : {0, 3, 6, 10}) r.st(l, i).flags |= kStepOn;
          }},
         {"step_drum", [](Rig& r) {   // STEPS on a sampler lane: its hits at their pitches
              r.ui->layerDown(7); r.ui->layerUp(7); r.stepNext();
@@ -372,6 +398,11 @@ inline const ScreenStateList& screenStates() {
              makeDemo(*r.pj); r.key(Key::Mixer);
              r.pj->fx.comp[0] = 1; r.pj->fx.comp[6] = 90; r.pj->fx.punch[kPunchAmount] = 900; r.pj->fx.punch[kPunchWidth] = 40; }},
         {"mix_demo", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); }},   // no lane a world plays reads "silent" (B7)
+        {"mix_names", [](Rig& r) {   // the longest words a sound's name has: each stays in its own lane's column
+             makeDemo(*r.pj);
+             const int16_t ids[] = {133, 137, 114, 26, 33, 113, 62, 105, 667, 630};
+             for (int l = 0; l < kLanes; ++l) r.pj->sounds[l].preset = ids[l];
+             r.key(Key::Mixer); }},
         {"browse", [](Rig& r) { r.key(Key::PartK); r.key(Key::Down); r.key(Key::Down); }},
         {"project", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::File); }},   // MEMORY
         {"osc-bank", [](Rig& r) { waveSet().present[4] = true; r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 4); r.page(r.ui->part(), PG_OSC1)[1] = 70; }},
@@ -525,17 +556,6 @@ inline const ScreenStateList& screenStates() {
              r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
              for (int i = 0; i < 6; ++i) r.key(Key::Right);
          }},
-        {"save-replace", [](Rig& r) {
-             r.key(Key::PartK);
-             int row = 0;
-             for (int i = 0; i < r.ui->browseCount(); ++i) if (r.ui->browseItem(i) == 12) row = i;
-             while (r.ui->browseIdx() < row) r.key(Key::Down);
-             r.key(Key::Ok);
-             r.key(Key::Flt1);
-             r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
-             r.ui->turn(3, 1);
-             r.key(Key::Ok);
-         }},
         {"fx-lock", [](Rig& r) {
              r.stepNext();
              r.ui->layerDown(2); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(2);
@@ -656,19 +676,13 @@ inline const ScreenStateList& screenStates() {
         {"world_choose", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); r.key(Key::Ok); }},
         {"world_choose_new", [](Rig& r) { r.key(Key::Osc1); for (int i = 0; i < 7; ++i) r.ui->turn(0, 1); r.ui->turn(1, 1); }},
         {"world_choose_hears", [](Rig& r) { r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Osc1); r.ui->turn(0, 1); r.ui->turn(0, 1); }},
-        // LISTEN (U05): the demo's kick (DRUM) with PITCH on the bar and DECAY on velocity (one turned down), the points getting something now;
-        // and a sound with no listen points
-        {"listen_drum", [](Rig& r) {
-             makeDemo(*r.pj);
-             Sound& s = r.pj->sounds[0];
-             s.listens[0] = Listen{LSRC_ZERO, 0, 0, LM_SMOOTH, 600};
-             s.listens[1] = Listen{LSRC_VEL, 0, 0, LM_PER_HIT, -400};
-             s.listens[3] = Listen{LSRC_WORLD, 0, 1, LM_PER_BAR, 250};
-             r.sv.listenNow[0] = 0.42f; r.sv.listenNow[1] = -0.31f; r.sv.listenNow[3] = 0.12f;
-             r.key(Key::Amp);
-         }},
+        // LISTEN (U05): listenKick, and a sound with no listen points
+        {"listen_drum", [](Rig& r) { listenKick(r); r.key(Key::Amp); }},
+        // the same kick on its own pages, playing: TUNE A and B up the octave, BEND and the DECAYs where they sound now
+        {"listen_knobs", [](Rig& r) { listenKick(r); r.key(viewOf(Place::Excite).key); r.play(2 * 375); }},
+        {"listen_knobs_body", [](Rig& r) { listenKick(r); r.key(viewOf(Place::Body).key); r.play(2 * 375); }},
         {"listen_none", [](Rig& r) { r.key(Key::Amp); }},
-        // SOURCE (F03): the default lane (EUCLID); a lane on MUSIC BOX (a lead: notes) playing, its neighbours in the scroll above and below; one on TRAP ROLL (a hat: hits as tall as loud)
+        // SOURCE (F03): the default lane (EUCLID); a lane on WINDUP BOX (a lead: notes) playing, its neighbours in the scroll above and below; one on TRAP ROLL (a hat: hits as tall as loud)
         {"source_world", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2); }},
         {"source_ladder", [](Rig& r) {   // a CHORD lane a world plays, RANGE 4, REACH 3, STRAY 30: its hits at their notes
             makeDemo(*r.pj);
@@ -798,6 +812,28 @@ inline const ScreenStateList& screenStates() {
                            r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SFLT);
                            r.page(8, lanePageIndex(PG_SFLT))[1] = 70; r.page(8, lanePageIndex(PG_SFLT))[4] = 60;
                            r.struckLane(8, 60); }});
+        // the last one, because it leaves a preset on the list: a sound saved, then saved over (asked twice)
+        all.push_back({"save-replace", [](Rig& r) {
+             if (presetExists(kPresetFirstUser)) {   // (from this state, drawn before)
+                 char file[kPresetFileMax + 1];
+                 presetFileNameFor(kPresetFirstUser, presetName(kPresetFirstUser), file);
+                 shippedPresets().removeFile(file);
+                 presetsOpen(shippedPresets());
+             }
+             r.key(Key::PartK);
+             int row = 0;
+             for (int i = 0; i < r.ui->browseCount(); ++i) if (r.ui->browseItem(i) == 12) row = i;
+             while (r.ui->browseIdx() < row) r.key(Key::Down);
+             r.key(Key::Ok);
+             const auto save = [&r] { r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); };
+             r.key(Key::Flt1);
+             save();
+             r.sv.now += 400;   // (sooner, it is the press that opened the page)
+             r.key(Key::Ok);
+             save();
+             r.ui->turn(3, 1);
+             r.key(Key::Ok);
+         }});
         return all;
     }();
     return states;

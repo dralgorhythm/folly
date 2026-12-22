@@ -139,7 +139,7 @@ void sectionCards() {
     }
 }
 
-// Trade Places: the lowest and the highest phrase lane trade PHRASE, LENGTH and ROTATE; the lift puts each back, also when a card refused on
+// Switch Chairs: the lowest and the highest phrase lane trade PHRASE, LENGTH and ROTATE; the lift puts each back, also when a card refused on
 // top of it took it off for a moment, and when a lane has left its phrase since.
 void phrasesTrade() {
     const auto pj = std::unique_ptr<Project>(new Project);
@@ -205,7 +205,7 @@ void harmonyCards() {
     ok(t.land(*pj, cardId("M23"), c) && pj->key == 1, "B goes round to C#");
     t.lift(*pj, CardSlot::What, c);
     pj->key = song->key;
-    ok(t.land(*pj, cardId("M24"), c) && !strcmp(kScales[pj->scale].name, "LYDIAN"), "Other Weather: LYDIAN");
+    ok(t.land(*pj, cardId("M24"), c) && !strcmp(kScales[pj->scale].name, "LYDIAN"), "Strange Daylight: LYDIAN");
     home("the scale");
     ok(t.land(*pj, cardId("M26"), c) && pr.length == 1 && pr.slots[0].degree == was.slots[0].degree, "Stay Here: the first chord alone");
     home("the pedal");
@@ -309,7 +309,8 @@ void savedMidGlide() {
     run(r, 20);
     TempLog& t = r.tp.temp;
     t.e[0] = TempEdit{(uint32_t)((const uint8_t*)&column.depth - (const uint8_t*)r.pj), home, 2, 1};
-    t.n = 1;
+    t.e[1] = TempEdit{kTempVoid, 0, 2, 1};   // (one a new sound made void meanwhile: nothing to glide)
+    t.n = 2;   // count-ok: the two above
     column.depth = (int16_t)(home + 500);
     t.posted = (uint8_t)(t.posted + 1);
     r.tp.landings.push(core::Landing{core::LandKind::TempRelease, core::LandGrid::Step, 1, 0, t.posted});

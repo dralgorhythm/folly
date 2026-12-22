@@ -260,23 +260,38 @@ static void testSaves() {
     CHECK(problems(true) == 0);
 }
 
-// One sweep: an operation run with the power cut after each of its sectors in turn. judge() looks at what the next start finds.
+// One sweep: an operation run with the power cut after each of its sectors in turn. judge() looks at what the next start finds. Inside a long run of
+// neighbouring sectors (a file's body) one place is like the next, so there it is cut only now and then; at every edge, where a body, the file
+// table and a folder follow each other, at each sector.
 template <class Op, class Judge>
-static long sweep(const sd::Image& base, Op op, Judge judge) {
+static long sweep(const sd::Image& base, Op op, Judge judge, bool tornInWord = false) {
     sd::restore(base);
     sd::faults = sd::Faults{};
     CHECK(boot());
     sd::resetCounts();
     op();
     const long sectors = sd::stats.sectorsWritten;
+    CHECK((long)sd::order().size() >= sectors);
+    const std::vector<uint32_t> order(sd::order().end() - sectors, sd::order().end());
+    const uint8_t* card = sd::view();
+    const uint32_t part = FatAudit::r32(card + 446 + 8);
+    const uint8_t* b = card + (size_t)part * 512;
+    const uint32_t files = part + FatAudit::r16(b + 14) + 2u * FatAudit::r32(b + 36);   // where the file table ends: a run in it is no body
+    const auto inBody = [&](long cut) {
+        if (cut < 3 || cut + 3 > sectors) return false;
+        for (long i = cut - 2; i < cut + 3; ++i) if (order[(size_t)i - 1] < files || order[(size_t)i] != order[(size_t)i - 1] + 1) return false;
+        return true;
+    };
     long runs = 0;
-    for (long cut = 0; cut <= sectors; cut += (cut < 60 || cut > sectors - 60) ? 1 : 37) {
+    for (long cut = 0; cut <= sectors; ++cut) {
+        if ((inBody(cut) || (cut >= 60 && cut <= sectors - 60)) && cut % 37) continue;
         for (int kind = 0; kind < 3; ++kind) {
             sd::restore(base);
             sd::Faults f;
             f.seed = (uint32_t)(cut * 3 + kind + 1);
             f.cutAfterSectors = cut;
-            f.torn = kind == 1;
+            f.torn = kind == 1 || tornInWord;
+            f.tornInWord = tornInWord;
             f.lostOnCut = kind == 2 ? 1 : 0;
             sd::faults = f;
             if (boot()) op();
@@ -557,6 +572,17 @@ static void testPowerCuts() {
     CHECK(unclean == 0);
     CHECK(refused == 0);
     CHECK(older > 0 && newer > 0);
+
+    // ---- the same, torn inside a word: half a file-table entry may cost a refusal (docs/STORAGE.md), never a save
+    long gone = 0, refusals = 0;
+    runs = sweep(base, [] { project(3); board::card.saveSlot(0, *pj, *lib); }, [&](long, int) {
+        const int m = boot() ? loaded(0) : -1;
+        if (m != 3 && m != 2) ++gone;
+        project(4);
+        if (!board::card.saveSlot(0, *pj, *lib)) ++refusals;
+    }, true);
+    printf("  power cuts, project, torn inside a word: %ld cuts, %ld lost, %ld refused afterwards\n", runs, gone, refusals);
+    CHECK(runs > 0 && gone == 0);
 
     // ---- the first save into a slot: nothing to lose but the card
     baseCard();
@@ -1980,6 +2006,126 @@ static void testReadsOnePass() {
     printf("  a card of %d presets: the list %ld sectors from the files, %ld from the index a keep leaves; a kit's alternates %ld at most in a pass of %ld\n", files, without, with, worst, most);
 }
 
+// An update (docs/INSTALL.txt): the player's card, with what an older release laid out among their files, gets a /FOLLY. Everything of the release's
+// comes from /FOLLY, once, what is the player's is all still there, and nothing is ever written into /FOLLY.
+static void testShippedFolder() {
+    static FATFS fs;
+    const auto prs = [](int id, const char* name) {
+        uint8_t body[kPresetSize];
+        PresetRecord r = preset(name, id);
+        r.id = (uint16_t)id;
+        encodePresetFile(r, body);
+        char file[kPresetFileMax + 1];
+        presetFileNameFor(id, name, file);
+        return std::make_pair(std::string(file), std::vector<uint8_t>(body, body + sizeof body));
+    };
+    const auto phr = [](int id, const char* name) {
+        struct : ByteSink {
+            std::vector<uint8_t> b;
+            bool write(const void* d, size_t n) override { b.insert(b.end(), (const uint8_t*)d, (const uint8_t*)d + n); return true; }
+        } sink;
+        makeNewProject(*scratch);
+        app::Phrase ph;
+        memset(&ph, 0, sizeof ph);
+        ph.id = (uint16_t)id;
+        ph.kind = (uint8_t)app::Role::Lead;
+        ph.len = 8;
+        strcpy(ph.name, name);
+        for (int i = 0; i < ph.len; ++i) { app::freshStep(ph.steps[i], 20); ph.steps[i].flags = app::kStepOn; }
+        CHECK(app::keepPhrase(*scratch, ph) == 0 && writeProject(*scratch, sink));
+        return sink.b;
+    };
+    const auto tone = [](uint8_t v) {   // a mono 16-bit WAV, every byte of its audio `v`
+        constexpr uint8_t kHead[] = {'R','I','F','F', 0,0,0,0, 'W','A','V','E','f','m','t',' ', 16,0,0,0, 1,0, 1,0, 0x44,0xAC,0,0, 0x88,0x58,1,0, 2,0, 16,0, 'd','a','t','a', 0xD0,7,0,0};
+        std::vector<uint8_t> b(sizeof kHead + 2000, v);   // (0x7D0: the 2,000 bytes)
+        memcpy(b.data(), kHead, sizeof kHead);
+        return b;
+    };
+    const std::vector<uint8_t> wav = tone(0x33), ff = backdropFile("fireflies"), sand = backdropFile("sandpile");
+    const auto put = [&](const std::string& at, const std::vector<uint8_t>& b) {
+        for (size_t k = at.find('/'); k != std::string::npos; k = at.find('/', k + 1)) {
+            const FRESULT r = f_mkdir(at.substr(0, k).c_str());
+            CHECK(r == FR_OK || r == FR_EXIST);
+        }
+        putFile(at.c_str(), b);
+    };
+    // the older release's files (baseCard's presets 100-139 among them) and the player's own, in the same folders
+    baseCard();
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    put("CATHODE/KITS/BELFRY.KIT", kitBytes("OLD BELFRY", 1));
+    put("CATHODE/KITS/MINE.KIT", kitBytes("MINE", 2));
+    put("CATHODE/BD/bd00011.nbd", sand);
+    put("PHRASES/FACTORY/FACTORY1.PHR", phr(300, "OLD"));
+    put("PHRASES/FACTORY/FACTORY4.PHR", phr(301, "GONE"));
+    put("PHRASES/MINE.PHR", phr(302, "MINE"));
+    put("Sample/Kick/Shared.wav", wav);
+    put("Sample/Kick/Mine.wav", wav);
+    const auto own = prs(1000, "My Bass");
+    put("CATHODE/PRESETS/" + own.first, own.second);
+    f_mount(nullptr, SDPath, 0);
+    CHECK(boot());
+    CHECK(presetCount() == kCardPresets + 1);   // without a /FOLLY the card is as it was
+    project(3);
+    CHECK(board::card.saveSlot(4, *pj, *lib));
+
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    const auto same = prs(100, "Preset 0"), added = prs(150, "Added");
+    std::vector<uint8_t> newer = prs(100, "Preset 0 B").second;
+    put("FOLLY/PRESETS/" + same.first, newer);   // the same file name as the old one's, another sound
+    put("FOLLY/PRESETS/" + added.first, added.second);
+    put("FOLLY/KITS/BELFRY.KIT", kitBytes("BELFRY", 3));
+    put("FOLLY/BD/bd00011.nbd", ff);
+    put("FOLLY/PHRASES/FACTORY1.PHR", phr(300, "NEW"));
+    put("FOLLY/SAMPLES/Kick/Shared.wav", tone(0x44));
+    put("FOLLY/SAMPLES/ATTIC/Ours.wav", wav);
+    std::vector<uint8_t> pack(20000, 7);
+    put("FOLLY/PACKS/PRISM/BANKS.NPK", pack);
+    for (const char* mac : {"FOLLY/PRESETS/._0150 Added.PRS", "FOLLY/KITS/._BELFRY.KIT", "FOLLY/BD/._bd00011.nbd", "FOLLY/PHRASES/._FACTORY1.PHR", "FOLLY/SAMPLES/ATTIC/._Ours.wav", "FOLLY/SAMPLES/._ATTIC"})
+        put(mac, wav);   // what Finder leaves beside every file it copies
+    f_mount(nullptr, SDPath, 0);
+    sd::powerCycle();
+    disk.is_initialized[0] = 0;
+    CHECK(boot());
+    CHECK(loaded(4) == 3);
+    const int builtins = presetCount() - 3;
+    CHECK(builtins == kCardPresets - 40 && presetExists(100) && !strcmp(presetName(100), "Preset 0 B") && presetExists(150) && !presetExists(101) && !strcmp(presetName(1000), "My Bass"));   // count-ok: baseCard's presets
+    CHECK(presetLoad(100) && presetLoad(1000));
+    static Kit kits[cap::kKitBank];
+    KitBank bank;
+    bank.init(kits, cap::kKitBank);
+    int skipped = -1;
+    CHECK(board::card.loadKits(bank, *scratch, *lib, &skipped) == 2 && skipped == 0 && bank.find("BELFRY") >= 0 && bank.find("MINE") >= 0 && bank.find("OLD BELFRY") < 0);
+    gfx::BackdropShelf shelf;
+    CHECK(board::card.loadBackdrops(shelf) == 1 && shelf.bytes() == ff.size());
+    static app::Phrase phrases[cap::kPhraseBank];
+    static app::PhraseChords chords[cap::kPhraseBank];
+    app::PhraseBank pb;
+    pb.init(phrases, cap::kPhraseBank, chords);
+    CHECK(board::card.loadPhrases(pb, *scratch, *lib, 0, 0, &skipped) == 2 && skipped == 0 && !strcmp(pb.at(0).name, "NEW") && !strcmp(pb.at(1).name, "MINE"));
+    new (lib) SampleLib;
+    CHECK(board::card.indexSamples(*lib) == 4);
+    CHECK(lib->find("Kick/Shared.wav") >= 0 && lib->find("Kick/Mine.wav") >= 0 && lib->find("Kick/A long sample name.wav") >= 0 && lib->find("ATTIC/Ours.wav") >= 0);
+    const int shared = lib->find("Kick/Shared.wav"), mine = lib->find("Kick/Mine.wav");
+    board::card.openPool();
+    CHECK(board::card.ensureLoaded(*lib, shared) == board::Card::Load::Ok && lib->items[shared].data[0] == 0x4444);
+    CHECK(board::card.ensureLoaded(*lib, mine) == board::Card::Load::Ok && lib->items[mine].data[0] == 0x3333);
+    storage::NpkSource* src = board::card.openBanks();
+    CHECK(src && src->size() == pack.size());
+
+    // the player's saves go beside theirs: a new sound, one of theirs saved over, and never one of the release's
+    PresetRecord r = preset("Another", 5);
+    int id = -1;
+    CHECK(presetSave(r, 100, id) == PresetSave::Missing);
+    CHECK(presetSave(r, -1, id) == PresetSave::Ok && id == 1001);
+    CHECK(presetSave(r, 1000, id) == PresetSave::Ok);
+    FILINFO fi;
+    CHECK(f_stat("CATHODE/PRESETS/1001 Another.PRS", &fi) == FR_OK && f_stat("FOLLY/PRESETS/1001 Another.PRS", &fi) == FR_NO_FILE);
+    CHECK(boot());   // ... and the index knows both folders
+    CHECK(presetCount() == builtins + 4 && !strcmp(presetName(100), "Preset 0 B") && !strcmp(presetName(1000), "Another"));
+    CHECK(problems(true) == 0);
+    printf("  an update: ours from /FOLLY once each, the player's songs, sounds, kits, phrases and samples all there\n");
+}
+
 // ---- the card as strangers bring it (O16, docs/STORAGE.md): whatever is in the slot the board starts, says what is wrong, and writes over nothing it didn't make
 
 static uint8_t* sector(uint32_t lba) { return sd::image() + (size_t)lba * 512; }
@@ -2336,6 +2482,7 @@ void testCard() {
     testExport();
     testBackdrops();
     testKits();
+    testShippedFolder();
     testReadsOnePass();
     testPhrases();
     testStrangeCards();

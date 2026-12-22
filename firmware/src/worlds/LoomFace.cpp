@@ -273,6 +273,8 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     }
     cloth(c, rows, n, down, back && !landed ? mid : kLx0, back || landed ? kLx1 : mid, in.readings[0] >= 65535 / 4 * 3);   // ring it from three picks over (TENSION reads a beat-long float as full)
     pencilDraft(c, d, s.pick + (s.begun ? 1u : 0u), fell);
+    const int from = u - A::kSmearTicks, wasWay = from <= 0 ? 0 : (right - left) * (from < (int)kFlight ? from : (int)kFlight) / (int)kFlight;
+    A::smear(c, back ? x + kShuttleW - 6 : x + 6, fell + 1, back ? -1 : 1, way - wasWay, 15, kWoodDk);
     shuttle(c, x, fell - 9);
     const int per = period(d);
     const int total = per < kTallyMax ? per : kTallyMax;

@@ -1,0 +1,1 @@
+| 2026-12-22 | every screen golden | A thin outline lost both of its right-hand corners: drawing a row jumped over the box's inside to its right edge, past the corner. The jump now stops at the corner (`Canvas::raster`, Stroke); `screens_golden_test` checks that an outline is the same on both sides | bug fix | play faces thread |

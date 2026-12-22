@@ -3,8 +3,11 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <math.h>
+
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "HostServices.h"
 #include "LaneEd.h"
@@ -65,7 +68,7 @@ static void testSongLeaves() {
     const auto to = [](Rig& r, int step) { for (int b = 0; b < 400000 && r.tp.playing && r.tp.gstep < step; ++b) r.run(1); };
     const auto stop = [](Rig& r) { r.key(Key::Stop); r.run(2); };
     const uint16_t water = cardId("D07"), far = cardId("D10"), hall = cardId("M02");   // What; Where; Where
-    // Slot 1: lane 4 goes silent, lane 5 (muted by the player) sounds, Underwater lands. Slot 2: FILL down on its first step. Slot 3: nothing.
+    // Slot 1: lane 4 goes silent, lane 5 (muted by the player) sounds, Deep Water lands. Slot 2: FILL down on its first step. Slot 3: nothing.
     const auto setUp = [&](Rig& r) {
         makeNewProject(*r.pj);
         for (int l = 0; l < 3; ++l) { r.pj->sounds[l].engine = core::unit::Drum; laneEd(*r.pj, 0, l).st[0].ov = 1; }
@@ -555,7 +558,7 @@ static void testSongKit() {
         KitRig r; *was = *r.pj;
         r.play(0); r.to(17);
         r.sv.now += 5000;
-        r.ui->undoing().lands("Underwater");
+        r.ui->undoing().lands("Deep Water");
         r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, cardId("D07")});
         r.to(20); r.stop(); r.go(200);
         ok(r.tp.cards.any() && !same(*r.pj, *was), "(the card stays down after STOP, over the player's own)");
@@ -565,7 +568,7 @@ static void testSongKit() {
     {   // the same bar line has the song's kit and a card by hand
         KitRig r; *was = *r.pj;
         r.play(0); r.to(10);
-        r.ui->undoing().lands("Underwater");
+        r.ui->undoing().lands("Deep Water");
         r.tp.landings.push({LandKind::CardLand, core::LandGrid::Bar, 0, 0, cardId("D07")});
         r.to(20);
         ok(r.tp.cards.any() && r.tp.songKit.on, "(both landed)");
@@ -574,6 +577,82 @@ static void testSongKit() {
         r.stop();
         ok(same(*r.pj, *was), "and the player's sounds have nothing of it");
     }
+}
+
+// A Ground's own tempo reached over its first bars (app/Model.h TempoSlide): by hand, in the song, in a MIDI file and in the length an export is made to.
+static void testTempoSlide() {
+    Rig r;
+    Project& pj = *r.pj;
+    pj.bpm = 120;
+    pj.grounds[0].bars = 1; pj.grounds[1].bars = 2; pj.grounds[2].bars = 1;
+    pj.grounds[1].bpm = 140; pj.grounds[2].bpm = 90;
+    for (int g = 0; g < 3; ++g) rowSlotInsert(pj, g, g);
+    sanitize(pj);
+    // the song's tempo, a step at a time, as the export has it
+    const auto written = [&] { std::vector<int> v; rowTempos(pj, pj.rowLen, [&](int bpm, uint32_t n) { v.insert(v.end(), n, bpm); }); return v; };
+    ok(written()[16] == 140 && written()[48] == 90, "no slide: each Ground's own at once");
+    const double jump = rowSamples(pj, 44100.0);
+    pj.grounds[1].rampBars = 1;
+    pj.grounds[2].rampBars = 2;   // longer than its slot: the song ends on the way
+    const std::vector<int> w = written();
+    ok(w.size() == 64 && w[15] == 120 && w[16] == 120 && w[24] == 130 && w[32] == 140 && w[47] == 140, "up over a bar, and there");
+    ok(w[48] == 140 && w[56] == 127 && w[63] < 120 && w[63] > 90, "down over two, half of the way in one");
+    const double long_ = rowSamples(pj, 44100.0);
+    ok(long_ != jump, "an export is as long as the song with its slides");
+
+    std::vector<int> heard;
+    const auto listen = [&](int blocks) {
+        heard.clear();
+        int n = 0, step = -1;
+        while (r.tp.playing && n < blocks) {
+            const int bpm = r.seq->bpm();
+            r.run(1); ++n;
+            if (r.tp.gstep != step && r.tp.playing) { step = r.tp.gstep; heard.push_back(step ? bpm : r.seq->bpm()); }
+        }
+        return n;
+    };
+    const auto play = [&](int from, int song) {
+        r.tp.startRow = (int8_t)from; r.tp.songPlaying = (uint8_t)song; r.tp.gstep = -1; r.tp.pstep = 0; r.tp.playing = 1; r.tp.playGen = r.tp.playGen + 1;
+    };
+    const auto stop = [&] { r.tp.playing = 0; r.run(1); };
+    play(0, 1);
+    const int blocks = listen(100000);
+    ok(fabs(blocks * 32.0 - long_) <= 64.0, "played, it lasts as long as it says");
+    ok(heard == w, "every step at the tempo of its place");
+    r.run(1);
+    ok(!r.tp.slideBpm, "and nothing of the slide is left");
+    play(1, 1); listen(3000);
+    ok(heard.size() > 8 && std::vector<int>(w.begin() + 16, w.begin() + 24) == std::vector<int>(heard.begin(), heard.begin() + 8), "started at a slot, it slides as if the song had played up to there");
+    stop();
+    pj.rowLoop = 1; pj.grounds[0].bpm = 100; pj.grounds[0].rampBars = 1;
+    play(2, 1); listen(9000);
+    ok(heard.size() > 32 && heard[15] == w[63] && heard[16] == w[63] && heard[24] == (w[63] + 100) / 2 && heard[32] != 90, "round again, the first Ground slides from what was heard last");
+    stop();
+    pj.rowLoop = 0; pj.grounds[0].bpm = kFollowBpm;
+
+    pj.row[1].ground = 0; pj.row[1].times = 1;   // the same Ground twice, then another
+    pj.grounds[0].bpm = 100; pj.grounds[0].rampBars = 8;
+    ok(written()[0] == 100 && written()[20] == 100, "the first Ground has nothing to slide from, and once more it stays");
+    pj.row[1].ground = 1;
+
+    // by hand, with no song: a queued Ground slides in from the one that plays
+    r.tp.pat = 0; pj.grounds[0].bpm = kFollowBpm; pj.grounds[0].rampBars = 0;
+    play(0, 0); r.tp.nextPat = 1; listen(6000);
+    ok(heard.size() > 32 && std::vector<int>(heard.begin(), heard.begin() + 33) == std::vector<int>(w.begin(), w.begin() + 33), "a Ground queued by hand slides in the same");
+    stop();
+    r.tp.pat = 1; play(0, 0); r.run(8);
+    ok(r.seq->bpm() == 140, "PLAY on it: its own at once");
+    stop();
+
+    struct Sink : ByteSink {
+        std::vector<uint8_t> b;
+        bool write(const void* p, size_t n) override { b.insert(b.end(), (const uint8_t*)p, (const uint8_t*)p + n); return true; }
+    } o;
+    ok(writeSongMidi(pj, kRowSong, r.lib.get(), o), "a MIDI file of it");
+    int tempi = 0, runs = 0, was = 0;
+    for (size_t i = 0; i + 5 < o.b.size(); ++i) tempi += o.b[i] == 0xFF && o.b[i + 1] == 0x51 && o.b[i + 2] == 3;
+    for (int bpm : w) { runs += bpm != was; was = bpm; }
+    ok(tempi == runs && runs > 14, "with a tempo wherever it moves");
 }
 
 // STARTER and ROUND show what they would deal (RowMode::wouldBe): the very song or Ground the deal then makes, and the project untouched until it does.
@@ -629,6 +708,7 @@ static void testChordOnSlotStart() {
 }
 
 int main() {
+    testTempoSlide();
     testChordOnSlotStart();
     testOneChange();
     testTyping();

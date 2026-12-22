@@ -372,6 +372,8 @@ With {{key:SHIFT}}, {{knob:LISTEN/FROM}} sets how it moves: `SMOOTH` all the tim
 
 {{listens}}
 
+While it plays, a knob that something moves shows it on its own page: the bar ends where you set it, and a light mark runs to where it sounds now.
+
 Try a bass whose brightness follows the bar, or a hat that gets shorter when the pond gets busy.
 
 # The mix
@@ -497,6 +499,7 @@ Press {{key:DECK}}, then {{key:FACE ON}}. This page puts your Grounds in order, 
 - {{key:LANE UP}} and {{key:LANE DOWN}} pick a part. {{key:CLEAR}} takes it out.
 - With the music stopped, hold {{key:DECK}} on any page and tap lane keys 1 to 10 to write those Grounds one after another. Then press {{key:PLAY}}.
 - {{knob:DECK/KIT}} gives the picked part another factory kit. It changes on the bar, and your own sounds come back at a part that says `YOURS` and when the song stops. So do knobs you turn on the song's kit: they are not kept.
+- A Ground can have a tempo of its own. Turn {{knob:DECK/TEMPO}} from `SONG` to `OWN`, then set the tempo while that Ground plays. Turn it on to `OVER 4 BARS`, and the tempo slides there from the Ground before instead of jumping.
 
 ### Record a performance
 Put your parts in order, press {{key:PLAY}} on this page, and then {{key:REC}}. Now perform. Mutes, {{key:FILL}}, cards, chords and knob turns are written into the song where they land, whichever page you are on. The lane keys still sound, but what you tap is not kept, because a Ground can come back many times in a song.
@@ -570,9 +573,11 @@ A card Folly cannot use does no harm. Folly starts, plays the demo and says what
 
 Folly writes in these places and nowhere else:
 
-- `CATHODE`: your songs, your sounds and the packs that came with Folly.
+- `CATHODE`: your songs, your sounds and your settings.
 - `Sample/REC`: your takes.
 - `Export`: what you export.
+
+Everything that came with Folly is in `FOLLY`, and an update replaces that folder. Keep nothing of your own in it.
 
 Your own samples go in folders inside `Sample`, and your own phrases, as short MIDI files, in `PHRASES`. Folly reads them when it starts and each time you load a song, in that song's key.
 

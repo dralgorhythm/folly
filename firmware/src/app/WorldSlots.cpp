@@ -34,7 +34,7 @@ DBOY_COLD void WorldSlots::startSlot(Run& r, int s, int gi, core::Tick at) {
 }
 
 // Each slot's lead from its QUANTIZE; then a slot another slot hears (through a lane it plays) runs at least as far ahead as its listener (C2 host
-// rule), so what the listener hears is already proposed. A higher slot never feeds a lower one (sanitize keeps `hear` to lower slots' lanes).
+// rule), so what the listener hears is already proposed. A higher slot never feeds a lower one (hear() below: such hits are never kept).
 DBOY_COLD void WorldSlots::setLeads(int gi) {
     const Ground& g = pj_.grounds[gi];
     for (int s = 0; s < cap::kWorldSlots; ++s) slots_[s].lead = worlds::lead(g.worlds[s].quantize, (core::Tick)qGridTicks(g.worlds[s].grid));

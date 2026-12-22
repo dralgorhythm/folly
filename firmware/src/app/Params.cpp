@@ -84,7 +84,12 @@ const char* pageKey(int page) { return kPageKeys[page]; }
 #include "app/ParamCurves.inc"
 double cutHz(int v) { return (unsigned)v < 128u ? kCutHz[v] : 30.0 * powf(16000.0f / 30.0f, v / 127.0f); }   // out of range only: float keeps double libm out of the link (W19)
 double envMs(int v) { return (unsigned)v < 128u ? kEnvMs[v] : 2.0 + powf(v / 127.0f, 2.2f) * 2500.0; }
-double semitones(int k) { return k >= -72 && k <= 72 ? kSemitones[k + 72] : exp2f(k / 12.0f); }
+double semitones(int k) {   // a table of one octave, shifted by whole octaves (exact)
+    constexpr int kMax = 72, kOctave = 12, kOctavesDown = kMax / kOctave;
+    if (k < -kMax || k > kMax) return exp2f(k / 12.0f);
+    const int up = k + kMax;
+    return kSemitones[up % kOctave] * (double)(1u << (up / kOctave)) * (1.0 / (1u << kOctavesDown));
+}
 
 void fmtHz(Text& out, double h) {
     if (h >= 1000) out.fixed(h / 1000, h >= 10000 ? 0 : 1).ch('k');
@@ -553,7 +558,7 @@ PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut) {
     int id;
     char oldFile[kPresetFileMax + 1] = {0};
     if (overwriteId >= 0) {
-        const int k = overwriteId < kPresetIdMin ? -1 : listFind(overwriteId);
+        const int k = overwriteId < kPresetFirstUser ? -1 : listFind(overwriteId);   // (the library is the release's: an update replaces it)
         if (k < 0) return PresetSave::Missing;
         id = overwriteId;
         strcpy(oldFile, gList[k].file);

@@ -159,7 +159,7 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     body(cv, material, k);
     const float reach = (float)k.r * (material == md::kBell ? 0.72f : 0.86f), strike = reach * (float)v[md::POSITION] * 0.001f;
     const int sx = kMiddle + nearest(strike), sy = surface(material, k, strike);
-    const float ring = on ? expf(-kDb60 * age / decay) : 0.0f;
+    const float ring = on ? seenFall(age, decay) : 0.0f;
     if (ring > 0.02f) round(cv, sx, sy, 6.0f + 24.0f * ring, 3.0f + 3.0f * ring, hot);
     // the mallets: the second one waits, the first has just struck and goes back up
     const float up = on && age < kLeapMs ? sinf(0.5f * kPi * age / kLeapMs) : 1.0f, r = 21.0f - 12.0f * hard;
@@ -185,7 +185,7 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const float stretch = (float)v[md::STRETCH] * 0.002f, last = b.octave[b.n - 1];
     for (int i = b.n - 1; i >= 0; --i) {
         const float oct = b.octave[i] * stretch, ms = decay * exp2f(-2.0f * (float)v[md::DAMP] * 0.001f * oct);
-        const float left = on ? expf(-kDb60 * age / ms) : 0.0f;
+        const float left = on ? seenFall(age, ms) : 0.0f;
         const int x = kReedX + nearest(0.5f * (float)kReedSpread * b.octave[i] / last * stretch), foot = kWater + 9 - 3 * (i & 1);
         const int tall = 42 + nearest(30.0f * root4(ms)), lean = nearest(9.0f * sinf(ms * 0.004f) + 0.03f * (float)v[md::DAMP] * b.octave[i] / last + 0.18f * (float)i), top = foot - tall;
         cv.fill(x, top + tall / 2, kPx, tall / 2, kReed);

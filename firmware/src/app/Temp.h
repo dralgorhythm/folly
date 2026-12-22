@@ -105,13 +105,15 @@ DBOY_COLD inline void tempHome(Project& pj, const TempLog& t) {
 
 // A kit landed: the edits on the sounds and the effects held the old kit's values, and are void. `home`: they go home in it first (the old kit
 // is kept, app/KitSwap.h).
-DBOY_COLD inline void tempVoid(TempLog& t, Project* home = nullptr) {
-    constexpr size_t kFrom = offsetof(Project, sounds), kFxAt = offsetof(Project, fx);
+DBOY_COLD inline void tempVoid(TempLog& t, Project* home = nullptr, int lane = -1) {
+    constexpr size_t kFrom = offsetof(Project, sounds), kFxAt = offsetof(Project, fx), kAmpAt = kFxAt + offsetof(FxSettings, amp);
     if (!tempAway(t) && !t.gliding) return;
+    const size_t s = lane < 0 ? kFrom : kFrom + (size_t)lane * sizeof(Sound), f = lane < 0 ? kFxAt : kAmpAt + (size_t)lane * sizeof(FxSettings::amp[0]);
+    const size_t sLen = lane < 0 ? sizeof(Project::sounds) : sizeof(Sound), fLen = lane < 0 ? sizeof(Project::fx) : sizeof(FxSettings::amp[0]);
     bool any = false;
     for (int i = 0; i < t.n; ++i) {
         const uint32_t off = t.e[i].off;
-        if ((off >= kFrom && off < kFrom + sizeof(Project::sounds)) || (off >= kFxAt && off < kFxAt + sizeof(Project::fx))) {
+        if ((off >= s && off < s + sLen) || (off >= f && off < f + fLen)) {
             if (home && tempMine(*home, t, t.e[i])) tempPut(*home, t.e[i], t.e[i].home);
             t.e[i].off = kTempVoid;
             any = true;
@@ -119,6 +121,8 @@ DBOY_COLD inline void tempVoid(TempLog& t, Project* home = nullptr) {
     }
     if (any && t.held) t.voided = (uint8_t)(t.voided + 1);
 }
+// The same for one lane, whose sound the hand has just replaced: a preset, another instrument. The caller holds the audio.
+inline void tempVoidLane(TempLog& t, int lane) { tempVoid(t, nullptr, lane); }
 
 // The slot world's knobs (then MISCHIEF) of Ground g that byte `off` of the project is one of; `knob` which. -1: none.
 inline int worldKnobAt(uint32_t off, int g, int& knob) {

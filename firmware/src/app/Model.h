@@ -13,7 +13,7 @@
 #include "core/Id.h"
 #include "core/Landing.h"
 #include "core/ParamId.h"
-#include "cost/LeanCostTable.h"
+#include "cost/CostTable.h"
 
 // Everything that makes a project: the mockup's S.patterns, S.parts and S.songs as plain data. Every field holds a valid value at all
 // times (the sequencer reads it from the audio interrupt while the UI edits it), and nothing in here points anywhere, so a project is
@@ -34,7 +34,7 @@ constexpr Range kRoot{12, 108};                      // a lane's root, a MIDI no
 constexpr Range kNote{-24, 24};                      // a step's note against the root (a sampler lane: semitones); a slice's pitch too
 constexpr Range kVel{1, 127}, kGate{1, 188}, kProb{0, 100}, kInv{0, 3}, kStrum{0, 120};
 constexpr Range kArpOct{1, 4}, kArpGate{5, 100};
-constexpr Range kSongRep{1, 16}, kRowTimes{1, 16}, kMidiCh{0, 16}, kMidiNote{0, 127};
+constexpr Range kSongRep{1, 16}, kRowTimes{1, 16}, kRampBars{0, 8}, kMidiCh{0, 16}, kMidiNote{0, 127};
 constexpr Range kClock{0, 2};                       // INT, MIDI, SYNC
 constexpr Range kMicro{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2 - 1};   // a step's timing offset, ticks
 constexpr Range kWorldKnob{0, 127}, kQuantize{0, 100}, kDepth{-1000, 1000};
@@ -111,7 +111,7 @@ static_assert(kSounds == kLanes, "a lane owns its sound");
 inline constexpr const char* kPartName[kSounds] = {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"};
 inline constexpr uint32_t kPartHex[kSounds] = {0xd9773f, 0x5cb8b0, 0xd0607e, 0xddb24a, 0x8db45a, 0x9a87c8, 0x5f86bf, 0x6fc2a2, 0xc9564a, 0xdda3b4};
 using SoundId = uint8_t;
-constexpr int kVoiceBudget = DBOY_COST_LEAN ? cost::lean_table::kVoiceBudget : 5;   // in plain voices of the engine the cost model describes
+constexpr int kVoiceBudget = cost::kVoiceBudget;   // in plain voices (cost/CostTable.h)
 constexpr int kMaxSteps = cap::kMaxSteps;   // a lane's steps
 constexpr int kGrounds = cap::kGrounds;
 
@@ -212,7 +212,7 @@ struct LaneHead {
     uint8_t combine;   // Combine (world sources only)
     uint8_t energy;    // EnergyResponse (FILL on a step lane, L13: ER_BOTH)
     uint8_t len;       // 1..cap::kMaxSteps
-    uint8_t euK, euR;  // SRC_EUCLID: hits 0..len, rotation 0..len-1
+    uint8_t euK, euR;  // SRC_EUCLID: hits 0..len, rotation 0..len-1 (a lane on a phrase keeps the ones it had, whatever the phrase's length: fitHits)
     uint8_t root;      // lim::kRoot
     uint8_t gate;      // the gate new steps get
     uint8_t pad;
@@ -244,7 +244,7 @@ struct WorldSetup {
     uint8_t mischief;  // lim::kWorldKnob
     uint8_t quantize;  // lim::kQuantize, toward `grid`
     uint8_t cycle;     // CYCLE in bars, 0 off .. cap::kGroundBars
-    uint8_t hear;      // the lane on its input bus (C2), or kHearNone. Never a lane that plays this slot or a higher one (coupling order)
+    uint8_t hear;      // the lane on its input bus (C2), or kHearNone. Of a lane this slot or a higher one plays it hears only the lane's own steps (coupling order)
     uint8_t grid;      // QGrid
     uint8_t pad[3];   // count-ok: padding bytes, not a count
     uint32_t seed;
@@ -278,8 +278,8 @@ constexpr uint8_t kFollowSwing = 0xff;
 struct Ground {
     uint8_t bars;      // its length, 1..cap::kGroundBars: the wrap is a bar line; lanes cycle inside it
     uint8_t swing;     // kFollowSwing or lim::kSwing
-    uint16_t bpm;      // kFollowBpm or lim::kBpm; lands on the bar line as a jump
-    uint8_t rampBars;  // a later ramp to its tempo, in bars; 0 (a jump) until the ramp lands
+    uint16_t bpm;      // kFollowBpm or lim::kBpm; lands on the bar line, as a jump or over rampBars
+    uint8_t rampBars;  // lim::kRampBars: how long the tempo takes from the Ground before to its own (TempoSlide); 0: a jump
     uint8_t rest;      // EnergyLevel it rests at (L21, its ENERGY knob): FILL lifts from here, SHIFT + FILL drains from here
     uint16_t nLocks;   // locks in use, 0..cap::kGroundLocks
     uint32_t seed;     // the run seed every PLAY starts from (L25); the reseed action writes it
@@ -312,6 +312,7 @@ inline bool stepPlays(const Ground& g, int lane, int i, bool fill) {
 
 // The hits HITS counts: a STEPS lane's written ones, else the Euclid rhythm's.
 int laneHits(const Ground& g, int lane);
+void fitHits(LaneHead& h);   // its HITS and ROTATE inside its length (a phrase lane's: inside a lane)
 // Lane `lane` plays its own steps from now on, whatever made its hits before. A rhythm's hits are written into them; a world's, a phrase's and a leader's are not.
 void laneToSteps(Ground& g, int lane);
 // Lane `lane` as a Euclid rhythm of `k` hits. Written steps make way for it (kept, they would flip its hits), and it starts where the first of them was;
@@ -489,6 +490,21 @@ struct Project {
 inline int bpmOf(const Project& pj, uint16_t own) { return own == kFollowBpm ? pj.bpm : own; }
 inline int swingOf(const Project& pj, uint8_t own) { return own == kFollowSwing ? pj.swing : own; }
 inline int bpmOf(const Project& pj, const Ground& g) { return bpmOf(pj, g.bpm); }
+// The tempo between two Grounds: from the one heard when a Ground landed to its own over its first `rampBars`, a share every second step (SWING moves
+// the step between, and the pair stays as long as its tempo says), in whole BPM, so everything that asks the tempo gets the same one.
+struct TempoSlide {
+    int from = 0;      // the tempo it left; 0: none, and it is there already
+    uint32_t at = 0;   // steps since the Ground landed
+    void land(int heard) { from = heard; at = 0; }
+    static uint32_t steps(const Ground& g) { return g.bpm == kFollowBpm ? 0 : (uint32_t)g.rampBars * cap::kStepsPerBar; }
+    bool on(const Ground& g) const { return from && at < steps(g); }
+    int bpm(const Project& pj, const Ground& g) const {
+        const int to = bpmOf(pj, g);
+        if (!on(g)) return to;
+        const int len = (int)steps(g), far = to > from ? to - from : from - to, gone = (far * (int)(at & ~1u) + len / 2) / len;
+        return to > from ? from + gone : from - gone;
+    }
+};
 inline int swingOf(const Project& pj, const Ground& g) { return swingOf(pj, g.swing); }
 // Where TEMPO and SWING write: what is heard. A Ground with its own is turned itself; one that follows turns the project's.
 inline uint16_t& bpmHome(Project& pj, Ground& g) { return g.bpm == kFollowBpm ? pj.bpm : g.bpm; }

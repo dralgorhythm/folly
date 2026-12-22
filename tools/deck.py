@@ -76,9 +76,20 @@ def says(plain, word):
     return re.search(r"(?<![A-Za-z])" + re.escape(word) + r"(?![A-Za-z])", plain, re.I) is not None
 
 
+def phrase_names():
+    with open(os.path.join(REPO, "content", "phrases", "factory.json"), encoding="utf-8") as fh:
+        return set(re.findall(r'"name": "([^"]+)"', fh.read()))
+
+
 def check(deck, params, knobs):
     errs = []
     cards = deck.get("cards", [])
+    names = [(c.get("name") or "").upper() for c in cards]
+    for n in sorted(set(names)):
+        if names.count(n) > 1:
+            errs.append("two cards are called %s" % n)
+    for n in sorted(set(names) & phrase_names()):
+        errs.append("%s is a card and a factory phrase: a player reads both on one evening, and they are not the same thing" % n)
     suits = deck.get("suits", {})
     if set(suits) != set(PREFIX):
         errs.append("suits must be exactly %s" % sorted(PREFIX))
@@ -315,6 +326,8 @@ def self_test(deck, params, knobs):
     plants = {
         "renumbered id": lambda d: by_key(d, "S02").__setitem__("id", 9),
         "long name": lambda d: by_key(d, "D01").__setitem__("name", "x" * 30),
+        "name used twice": lambda d: by_key(d, "M02").__setitem__("name", by_key(d, "M03")["name"]),
+        "a phrase's name": lambda d: by_key(d, "M02").__setitem__("name", "One Drop"),
         "unknown param": lambda d: by_key(d, "M02")["effects"][0].__setitem__("param", "COLOUR.SPARKLE"),
         "wrong world knob": lambda d: by_key(d, "M01")["effects"][0].__setitem__("knob", "ABSORB"),
         "plain misses target": lambda d: by_key(d, "D02").__setitem__("plain", "Halves the rate of a lane."),

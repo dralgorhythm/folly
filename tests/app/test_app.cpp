@@ -391,7 +391,7 @@ static void testRowPlays() {
     {   // a card in the row goes through the same door as a hand's (Sequencer::landOne)
         Rig r; setUp(r);
         r.pj->sounds[0].engine = core::unit::Drum; laneEd(*r.pj, 0, 0).st[0].ov = 1;
-        rowEventAdd(*r.pj, 0, 8, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, cardId("D07")});   // Underwater
+        rowEventAdd(*r.pj, 0, 8, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, cardId("D07")});   // Deep Water
         play(r);
         run(r, 8);
         ok(!r.tp.cards.any(), "a card placed on step 9 of the slot is not down before it");
@@ -608,7 +608,11 @@ static void testGroundPace() {
     ok(r.label(6) == "TEMPO G3", "with a slot picked, the row is that slot's Ground's");
     r.pj->grounds[2].bpm = 90;
     r.turn(6, 1);
-    ok(r.pj->grounds[2].bpm == 90, "OWN again changes nothing");
+    ok(r.pj->grounds[2].bpm == 90 && r.pj->grounds[2].rampBars == 1 && r.val(6) == "OVER 1 BAR", "on: its own, reached over a bar: " + r.val(6));
+    r.turn(6, 1); r.turn(6, 1);
+    ok(r.pj->grounds[2].rampBars == 3 && r.val(6) == "OVER 3 BARS", "three: " + r.val(6));
+    for (int i = 0; i < 3; ++i) r.turn(6, -1);
+    ok(r.pj->grounds[2].bpm == 90 && !r.pj->grounds[2].rampBars && r.val(6) == "OWN", "back to a jump");
     r.turn(6, -1);
     ok(r.pj->grounds[2].bpm == kFollowBpm && r.pj->grounds[2].swing == kFollowSwing && r.val(6) == "SONG" && r.pj->bpm == 120, "SONG: it follows the project again");
     // L9: OWN while a card holds the project's swing for this Ground
@@ -839,12 +843,12 @@ static void testTheory() {
     Text t;
     fmtHz(t, cutHz(100)); ok(t == "4.2k Hz", "cutoff 100 = " + std::string(t.c_str()));
     // P11 #235: the curves are tables (tools/gen_param_curves.py) of the formulas' doubles, unfused: a build that contracts envMs's
-    // multiply-add into an FMA (this one, -mfma) differs from them by at most an ulp. volatile: libm's pow at run time, never the compiler's folding
+    // multiply-add into an FMA (this one, -mfma) differs from them by at most an ulp, and so does semitones(), one octave of doubles shifted. volatile: libm's pow at run time, never the compiler's folding
     bool curves = true;
     auto near = [](double a, double b) { return fabs(a - b) <= 1e-15 * fabs(b); };
     for (volatile int v = 0; v < 128; ++v)
         curves = curves && cutHz(v) == 30.0 * pow(16000.0 / 30.0, v / 127.0) && near(envMs(v), 2.0 + pow(v / 127.0, 2.2) * 2500.0);
-    for (volatile int k = -72; k <= 72; ++k) curves = curves && semitones(k) == pow(2.0, k / 12.0);
+    for (volatile int k = -72; k <= 72; ++k) curves = curves && near(semitones(k), pow(2.0, k / 12.0));
     ok(curves, "cutHz, envMs and semitones tables hold their formulas' values");
     Text p1, p2, p3; formatParam(p1, PG_AMP, 6, 64, nullptr); formatParam(p2, PG_AMP, 6, 0, nullptr); formatParam(p3, PG_AMP, 6, 127, nullptr);
     ok(p1 == "C" && p2 == "L100" && p3 == "R100", "pan L/C/R");
@@ -944,6 +948,21 @@ static void testSampler() {
     // copy/paste: the rhythm and steps, never the sound (a lane owns its sound)
     r.tap(7); const int st8 = r.lane(8).smpParam(PG_SMP, 1); r.lane(7).smpParam(PG_SMP, 1) = 33; r.lane(7).st[5].ov = 1; r.key(Key::Copy); r.tap(8); r.key(Key::Paste);
     ok(r.lane(8).smpParam(PG_SMP, 1) == st8 && r.lane(8).st[5].ov && isSampler(*r.pj, 8), "paste copies the steps and keeps the lane's own sound");
+    {   // a lane that follows lane 9, pasted onto lane 9: a lane never follows itself (a load would have made it follow another)
+        LaneHead *heads = r.pj->grounds[r.tp.pat].lanes, was = heads[7], was8 = heads[8];
+        heads[7].source = SRC_FOLLOW; heads[7].follow = 8;
+        r.tap(7); r.key(Key::Copy); r.tap(8); r.key(Key::Paste);
+        ok(heads[8].source == SRC_FOLLOW && heads[8].follow != 8, "a lane pasted onto the one it follows does not follow itself");
+        heads[7] = was; heads[8] = was8;
+    }
+    {   // a rhythm of 32 with 20 hits, a phrase of 16 taken and left: HITS fits the length it now has
+        LaneHead &h = r.pj->grounds[r.tp.pat].lanes[7], was = h;
+        h.source = SRC_PHRASE; h.len = 16; h.euK = 20; h.euR = 19;
+        fitHits(h); ok(h.euK == 20 && h.euR == 19, "a lane on a phrase keeps the HITS and ROTATE it had");
+        h.source = SRC_EUCLID;
+        fitHits(h); ok(h.euK == 16 && h.euR == 3, "... and back on EUCLID they fit its length");
+        h = was;
+    }
     // drum lane: sample per step
     r.home(); r.tap(7); r.step(); for (int i = 0; i < 64 && r.ui->cursor() != 2; ++i) r.shiftKey(Key::Right);
     ok(r.ui->cursor() == 2, "SHIFT + an arrow moves STEP's cursor");
@@ -1717,13 +1736,9 @@ static void testSoundsList() {
 
 static void testCost() {
     Rig r;
-    // (every synth lane is an engine row since CATHODE went (N-C5 #368): its cost is the row's compile + cost, the same on both tables)
+    // (every synth lane is an engine row since CATHODE went (N-C5 #368): its cost is the row's compile + cost)
     const float t0 = voiceTotal(*r.pj);
-#if DBOY_COST_LEAN
     ok(t0 <= kVoiceBudget && t0 > 3, "default total fits the budget: " + std::to_string(t0));
-#else
-    ok(t0 > 3, "default total: " + std::to_string(t0));
-#endif
     partEd(*r.pj, 7).voices = 8; ok(voiceTotal(*r.pj) > t0 + 1.0f, "8 voices on a sampler lane cost more"); partEd(*r.pj, 7).voices = 2;
     {   // all the lanes at the top go over, and the meter says so
         Rig o;
@@ -1733,6 +1748,17 @@ static void testCost() {
     }
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL 1" && r.label(1) == "PAN 1" && r.label(4) == "MAIN" && r.label(6) == "PUNCH", "MIX (design 5): LEVEL PAN SEND A SEND B / MAIN COMP PUNCH WIDTH: " + r.labels(0) + "," + r.labels(4));
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Play, "MIX again goes home");
+    {   // the panel's ladder follows a sound's own knobs, as the instrument's does: the step a message names is the step taken
+        Rig o;
+        Ladder fresh;
+        const int before = o.ui->ladder().count;
+        memset(o.pj->sounds[0].params, 0, sizeof o.pj->sounds[0].params);
+        buildLadder(*o.pj, fresh);
+        const Ladder& l = o.ui->ladder();
+        bool same = l.count == fresh.count;
+        for (int i = 0; same && i < l.count; ++i) same = !memcmp(&l.steps[i], &fresh.steps[i], sizeof l.steps[i]);
+        ok(same && before > 0, "the panel's ladder is the one its project gives, after a sound's own knobs moved");
+    }
     // the ladder
     const Ladder& lad = r.ui->ladder();
     ok(lad.count > 0, "the ladder is built: " + std::to_string(lad.count));
@@ -2865,7 +2891,7 @@ static void testLaneDetail() {
     app::makeSound(so, core::unit::Metal, engines::paramsOf);
     so.voices = 3;
     cost::PartDesc d = partDesc(*pj, 0);
-    ok(d.row && d.voiceAt[0] > 0.0f && fabsf(cost::partCost(d, kFwCost) - (3 * d.voiceAt[0] + d.laneAt[0])) < 1e-5f,
+    ok(d.voiceAt[0] > 0.0f && fabsf(cost::partCost(d) - (3 * d.voiceAt[0] + d.laneAt[0])) < 1e-5f,
        "a METAL lane is costed by its row: " + std::to_string(d.voiceAt[0]) + " u a voice");
     ok(d.laneAt[0] == 0.0f && d.colourMask[d.details] == 0, "a neutral COLOUR costs nothing and has no rung");
     const int engineRungs = d.details;
@@ -2893,7 +2919,7 @@ static void testLaneDetail() {
     const cost::PartDesc all = cost::degraded(d, 0, lad.steps, lad.count, lad.count);
     ok(all.detail == all.details && all.colourMask[all.detail] == 3 && all.engineMask[all.detail] != 0 && all.voices == 1, "at the bottom: every rung taken, one voice");
     app::makeSound(pj->sounds[1], core::unit::Drum, engines::paramsOf);
-    ok(partDesc(*pj, 1).row && partDesc(*pj, 1).voiceAt[0] > 0.0f, "a DRUM lane is costed by its row");
+    ok(partDesc(*pj, 1).voiceAt[0] > 0.0f, "a DRUM lane is costed by its row");
     delete pj;
 }
 
@@ -2951,7 +2977,7 @@ static void testFxCost() {
     ok(fabsf(voiceTotal(*pj) - base - fxCostOf(*pj)) < 1e-5f, "the voice total includes them");
     pj->fx.amp[2][0] = 2;                   // a crunch amp on part C
     pj->ampHeld = 1u << 2;                  // holding a slot (the Instrument copies FxSection's binding in)
-    ok(fabsf(partCost(*pj, 2) - cost::partCost(partDesc(*pj, 2), kFwCost)) < 1e-6f && partDesc(*pj, 2).amp == 2, "a part's cost includes its amp");
+    ok(fabsf(partCost(*pj, 2) - cost::partCost(partDesc(*pj, 2))) < 1e-6f && partDesc(*pj, 2).amp == 2, "a part's cost includes its amp");
     {   // an amp waiting for a slot plays dry, so it costs nothing
         Project q = *pj;
         q.ampHeld = 0;
@@ -3080,7 +3106,7 @@ static void testParts() {
             q.pages[PG_FLT1][3] = 100; q.pages[PG_FLT2][0] = 2; p->fx.amp[i][0] = 3;
         }
         refreshIdleParts(*p);
-        setSend(*p, 0, 1, 80); setSend(*p, 0, 0, 80); setSend(*p, 0, 2, 80); p->fx.comp[0] = 1;
+        setSend(*p, 0, 1, 80); setSend(*p, 0, 0, 80); p->fx.comp[0] = 1;
         Ladder l;
         buildLadder(*p, l);
         ok(l.count < cost::kMaxSteps, "the ladder of ten sounds at their dearest fits: " + std::to_string(l.count));
@@ -5346,17 +5372,17 @@ static void testPresetFx() {
         while (q.ui->browseIdx() < row2) q.key(Key::Down);
         const int part2 = q.ui->part();
         q.pj->fx.comp[0] = 1;                     // before the load: on, and not the preset's business
-        setSend(*q.pj, (part2 + 1) % 3, 2, 33);   // another part's send
+        setSend(*q.pj, (part2 + 1) % 3, 0, 33);   // another part's send
         const FxSettings pre = q.pj->fx;
         const int preSend[2] = {sendOf(*q.pj, part2, 0), sendOf(*q.pj, part2, 1)};
         q.key(Key::Ok);
         const FxSettings post = q.pj->fx;
-        ok(post.comp[0] == 1 && post.send[(part2 + 1) % 3][2] == 33, "a load leaves the compressor and the other parts' sends alone");
+        ok(post.comp[0] == 1 && sendOf(*q.pj, (part2 + 1) % 3, 0) == 33, "a load leaves the compressor and the other parts' sends alone");
         q.key(Key::SongK);
         ok(sendOf(*q.pj, part2, 0) == preSend[0] && sendOf(*q.pj, part2, 1) == preSend[1] && q.pj->fx.amp[part2][0] == pre.amp[part2][0],
            "undo gives back the part's sends and amp");
         ok(memcmp(&q.pj->fx, &pre, sizeof(pre)) == 0, "and every shared effect");
-        ok(q.pj->fx.comp[0] == 1 && sendOf(*q.pj, (part2 + 1) % 3, 2) == 33, "and the compressor and the other part's send");
+        ok(q.pj->fx.comp[0] == 1 && sendOf(*q.pj, (part2 + 1) % 3, 0) == 33, "and the compressor and the other part's send");
     }
     // a preset whose file cannot be read: a toast, and nothing changes
     {
@@ -7179,6 +7205,33 @@ static void testPhrasePrint() {
     ok(on > 0 && chords == on, "a printed chord phrase: every hit holds a chord (" + std::to_string(chords) + " of " + std::to_string(on) + ")");
 }
 
+// TEMP held over another instrument, or a preset: what it would bring home was the old sound's, so the new one stays as it was loaded.
+static void testTempNewSound() {
+    for (const bool preset : {false, true}) {
+        Rig r;
+        r.tap(0);
+        Sound& so = r.pj->sounds[0];
+        const Sound other = r.pj->sounds[1];
+        r.ui->keyDown(Key::StepK);
+        for (int i = 0; i < 9; ++i) r.turn(7, -3);
+        ok(tempAway(r.tp.temp), "(TEMP has moved the sound)");
+        const uint8_t voided = r.tp.temp.voided;
+        if (preset) {
+            r.key(Key::PartK);
+            r.turn(0, 1);
+            r.key(Key::Ok);
+        } else {
+            static_cast<Panel&>(*r.ui).switchEngine(0, true);
+        }
+        ok(r.tp.temp.voided != voided, "the new sound lets TEMP's tweak go");
+        const Sound loaded = so;
+        r.ui->keyUp(Key::StepK);
+        r.ui->settle();
+        ok(!r.ui->tempHeld() && !memcmp(&so, &loaded, sizeof so), preset ? "TEMP let go: the preset is as it was loaded" : "TEMP let go: the new instrument is as it started");
+        ok(!memcmp(&r.pj->sounds[1], &other, sizeof other), "and no other lane has anything of it");
+    }
+}
+
 // Minting on TABLE (design 13.3; #171): with TEMP held, the three bars keeps what TEMP holds as a card of the project's own, in the picked hand
 // slot. Let go, the knob is home and the card plays the gesture again. The small ring twice throws a minted card away; UNDO brings it back.
 static void testMint() {
@@ -7300,8 +7353,49 @@ static void testCardHomes() {
     ok(marks > 20, "cards hold knobs on many pages, " + std::to_string(marks) + " marks");
 }
 
+// LISTEN's marks: on every engine, each knob a live point moves carries one while it plays, off the knob's own place, and nothing else does.
+static void testListenMarks() {
+    for (int e = 0; e < engines::count(); ++e) {
+        const engines::EngineDesc& d = *engines::at(e);
+        for (int p = 0; p < cap::kListenPoints; ++p) {
+            const engines::ListenPoint& pt = d.listen[p];
+            if (!pt.name) continue;
+            const std::string at = std::string(d.name) + " " + pt.name;
+            Rig r;
+            Sound& so = r.pj->sounds[0];
+            makeSound(so, d.id, engines::paramsOf);
+            for (const uint8_t k : pt.knob) if (k != engines::kNoParam) so.params[k] = (int16_t)((d.params[k].lo + 3 * d.params[k].hi) / 4);
+            so.listens[p] = Listen{LSRC_ZERO, 0, 0, LM_PER_HIT, -600};
+            r.sv.listenNow[p] = -0.3f;
+            int want = 0, marks = 0;
+            for (const uint8_t k : pt.knob) want += k != engines::kNoParam;
+            for (const Place page : {Place::Excite, Place::Body, Place::Colour}) {
+                r.home();
+                r.key(viewOf(page).key);
+                for (int face = 0, n = r.ui->faces(); face < n; ++face) {
+                    if (face) r.key(Key::Right);
+                    UiFrameState f, still;
+                    r.tp.playing = false;
+                    r.ui->frame(still);
+                    r.tp.playing = true;
+                    r.ui->frame(f);
+                    r.tp.playing = false;
+                    for (int i = 0; i < 8; ++i) {
+                        ok(still.live[i] < 0.0f, at + ": stopped, no mark");
+                        if (f.live[i] < 0.0f) continue;
+                        ++marks;
+                        ok(fabsf(f.live[i] - f.cells[i].bar) > 1e-3f || pt.law == engines::ListenLaw::Balance, at + ", " + f.cells[i].label.c_str() + ": the mark stands off the knob's own place");
+                    }
+                }
+            }
+            ok(marks == want, at + ": " + std::to_string(marks) + " knobs marked of " + std::to_string(want));
+        }
+    }
+}
+
 int main() {
     testCardHomes();
+    testListenMarks();
     shippedPresets();   // the library, as the card would give it
     testPhrasePrint();
     testBrowseEngines();
@@ -7319,6 +7413,7 @@ int main() {
     testRowFace();
     testTableFace();
     testGroundPace();
+    testTempNewSound();
     testBarsMoveChanges();
     testMint();
     testUndoWaits();

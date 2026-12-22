@@ -162,6 +162,7 @@ struct Block {
     uint8_t mixWave;                   // SUPERSAW's STACK on a wave other than the plain saw
     uint8_t ftype;                     // the filter these coefficients are for (FTYPE, or kLp for a ladder shed)
     uint8_t hiCut;                     // HI CUT: the stages running
+    uint8_t model;                     // the model all this is for: MODEL turned under a sounding note sets the block up again
     float outG, clipG;                 // the patch's, taken with the filter they are level with (shed)
 };
 
@@ -341,6 +342,7 @@ void envBlock(Voice& v, const Patch& P, float* e, int m) {
     while (j < m) {
         switch (v.stage) {
             case kAttack: {
+                if (v.attackN > P.attackN) v.attackN = 1 + (int32_t)((1.0f - v.env) * (float)P.attackN);   // (ATTACK turned down under the note: what is left of it, at the new rate)
                 const int k = m - j < v.attackN ? m - j : v.attackN;
                 float x = v.env;
                 if (P.atkK > 0.0f) for (int i = 0; i < k; ++i) { x += (1.3f - x) * P.atkK; x = x > 1.0f ? 1.0f : x; e[j++] = x; }   // RC
@@ -658,6 +660,7 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, 
     Block& b = v.b;
     b.card = 0;
     b.sync = 0;
+    b.model = P.model;
     switch (P.model) {
         case kVa: {
             vaWave(b.wave[0], shape);
@@ -1196,7 +1199,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
     for (int vi = 0; vi < nv; ++vi) {
         Voice& v = *static_cast<Voice*>(voices[vi]);
         if (!v.active) continue;
-        if ((v.b.card && !card) || (v.b.o2Card && !card2)) v.ctl = 0;
+        if ((v.b.card && !card) || (v.b.o2Card && !card2) || v.b.model != P.model) v.ctl = 0;
         if (v.fresh) {   // the per-hit listen, latched at the note's first block: DECAY scales the times by 2^(-3 listen)
             if (P.lfoFree) v.lfoPh = (uint32_t)(uint64_t)((double)mod.t * (double)(P.lfoInc * (1.0f / (float)kCtl)) * 4294967296.0);   // LFO FREE: the lane's clock
             const float d = mod.listen[3];
@@ -1439,7 +1442,10 @@ const EngineDesc kDesc = {
     kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
     sizeof(Patch), sizeof(Voice), 0,
     kChords | kMono,
-    {{"TIMBRE", kSmooth | kPerHit | kPerBar}, {"MORPH", kSmooth | kPerHit | kPerBar}, {"CUTOFF", kSmooth | kPerHit | kPerBar}, {"DECAY", kPerHit | kPerBar}},
+    {{"TIMBRE", kSmooth | kPerHit | kPerBar, {TIMBRE, kNoParam}, ListenLaw::Add, 1000},
+     {"MORPH", kSmooth | kPerHit | kPerBar, {MORPH, kNoParam}, ListenLaw::Add, 1000},
+     {"CUTOFF", kSmooth | kPerHit | kPerBar, {CUTOFF, kNoParam}, ListenLaw::Add, 502},
+     {"DECAY", kPerHit | kPerBar, {DECAY, kNoParam}, ListenLaw::Octaves, 3}},
     init, compile, start, release, render, cost, shed, tail, level,
 };
 

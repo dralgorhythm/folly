@@ -34,20 +34,9 @@ constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClea
 // small helpers
 
 const Ladder& Ui::ladder() const {
-    // the mockup rebuilds its ladder when the cost-relevant settings change (a JSON signature of the part descriptions)
-    uint32_t h = 2166136261u;
-    auto mix = [&](uint32_t v) { h = (h ^ v) * 16777619u; };
-    for (int i = 0; i < kSounds; ++i) {
-        const cost::PartDesc d = partDesc(pj_, i);
-        mix(d.voices); mix(d.priority); mix(d.sampler);
-        for (int s = 0; s < 2; ++s) { mix((uint32_t)d.voice.slot[s].audible); mix(d.voice.slot[s].unison); mix((uint32_t)d.voice.slot[s].kind); }
-        mix((uint32_t)d.voice.f1); mix((uint32_t)d.voice.f2); mix(d.voice.f2On); mix((uint32_t)d.voice.route);
-        mix(d.voice.drive > 0); mix(d.voice.ring > 0); mix(d.voice.sync > 0); mix(d.voice.width > 0); mix(d.voice.companding > 0);
-        mix(d.voice.pd1); mix(d.voice.pd2); mix(d.voice.sub); mix(d.voice.noise); mix(d.voice.hpf); mix(d.voice.clip);
-        mix(d.amp);
-    }
-    mix(fxDesc(pj_).fx);   // the shared effects in use: the same signature as the Instrument's, so the MIXER shows the ladder the governor walks
-    mix(pj_.idle);
+    uint32_t h = cost::kSignatureSeed;
+    for (int i = 0; i < kSounds; ++i) h = cost::signature(partDesc(pj_, i), h);
+    h = cost::signature(pj_.idle, cost::signature(fxDesc(pj_).fx, h));
     if (h != ladderSig_ || ladder_.count == 0) {
         ladderSig_ = h;
         buildLadder(pj_, ladder_);
@@ -234,6 +223,7 @@ void Ui::gestures(UiFrameState& f) const {
     const bool held = fillHold_ != FH_NONE || energy != rest;   // from the press: it climbs (or drains) from rest to the bar line
     for (int i = 0; i < 8; ++i) {   // count-ok: the eight knobs
         f.home[i] = homeBar(b[i]);
+        if (tp_.playing) f.live[i] = controller().live(b[i]);
         if (f.home[i] < 0.0f && f.cells[i].bar >= 0.0f) f.home[i] = under[i];
         if (b[i].id != B::Table || b[i].bd != BD::Energy || i == f.active || !held) continue;   // (the ENERGY knob itself moves the rest level: turned, it shows that)
         f.cells[i].value.clear();
@@ -255,6 +245,10 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.playRow = d ? (uint8_t)(d->n - 1) : tp_.playRow;
     f.tp.repLeft = d ? 1 : tp_.repLeft;
     f.tp.shownStep = tp_.shownStep;
+    if (tp_.playing && f.tp.bpm) {
+        const uint32_t stepMs = 60000u / f.tp.bpm / cap::kStepsPerBeat, gone = clock_.nowMs() - shownAt_;
+        if (gone < 2 * stepMs) f.tp.stepPart = (uint8_t)(gone < stepMs ? gone * 256 / stepMs : 255);   // (a clock from outside that stands still: on its step)
+    }
     cells(f.cells);
     for (int i = 0; i < kSounds; ++i) f.voices[i] = activeVoices(i);
     if (ps.mode == Mode::Mixer && tp_.playing) {   // fx/Duck.h's fall since its source last struck
@@ -551,7 +545,7 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
             if (l != ps.sel && group >> l & 1) { other.arg = (decltype(other.arg))l; apply(other, d); }
     };
     const bool song = songOn();
-    if (song) hand_.before();
+    if (song) hand_.before(undo_.opened());
     const Temp::Edit took = temp_.edit(pj_, groundNow(), change, !bd && !to);
     if (song) {
         if (taking() && recHeld_) recUsed_ = true;   // (held for this: letting go does not latch it)
@@ -1699,6 +1693,19 @@ void Ui::songSays(const TakeHit& h, bool again) {
 // such a change and the journal's last gesture is what goes back; of two that come again, the earlier.
 bool Ui::takeAlone(const Undo::Tag* top, bool again) {
     const TakeHit* h = again ? take_.next() : take_.last();
+    const MoveTake& turns = hand_.moves;
+    if (again ? turns.gone() && (!h || turns.nextWhen() <= take_.nextWhen()) && (!top || turns.nextWhen() <= top->opened)
+              : turns.some() && (!h || turns.lastWhen() > take_.lastWhen()) && (!top || turns.lastWhen() >= top->opened)) {
+        SongKnob k;
+        {
+            const AudioHold hold(engine_);
+            TempOverlay at(pj_, tp_.temp, tp_.pat);
+            k = hand_.turnBack(again, at);
+        }
+        say(again ? Toast::Redone : Toast::Undone, knobName(k, engines::paramsOf));
+        dirty();
+        return true;
+    }
     if (!h) return false;
     if (top && h->landed > top->from && h->landed <= top->landed) return false;   // (it goes with its gesture: takeTurn)
     if (top && (again ? top->opened < take_.nextWhen() : top->opened > take_.lastWhen())) return false;
@@ -1997,7 +2004,7 @@ void Ui::writeTake() {
 }
 
 void Ui::keepTake() {
-    if (!takeHas() && !tp_.draft.n) { take_.forget(); return; }
+    if (!takeHas() && !tp_.draft.n) { take_.forget(); hand_.moves.forget(); return; }
     undo_.begin(clock_.nowMs());
     undo_.name("SONG TAKE", true);
     const int n = take_.count();
@@ -2152,12 +2159,14 @@ void Ui::layerUp(int i) {
 
 // The pages whose picture moves between steps while it plays, so they are drawn at the display's own pace and not once a 16th (8 frames a second at
 // 120 BPM). A page joins when its frame while playing fits that pace (docs/LEDGER.md, Screens).
-// WORLD, MIX, FX and COLOUR do all the time; EXCITE's, BODY's and the engine's own COLOUR pages while the lane's last hit plays out in them, however long it is held.
+// WORLD, MIX, FX and COLOUR do all the time, SOURCE while a world plays the lane and the song pages while the song plays; EXCITE's, BODY's and the engine's own COLOUR pages while the lane's last hit plays out in them, however long it is held.
 bool Ui::movesBetweenSteps() const {
     constexpr uint32_t kPlaysOutMs = 4000;   // about the longest DECAY
     const Mode m = mode();
     const Place p = place();
     if (m == Mode::World || m == Mode::Listen || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page() == kFaceColour)) return true;
+    if (onSong() && songOn()) return true;                      // the light crossing the sheet
+    if (m == Mode::Source) return lane().source == SRC_WORLD;   // the world's small face
     if (m != Mode::Sound || (p != Place::Excite && p != Place::Body && p != Place::Colour)) return false;
     return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0;
 }
@@ -2269,7 +2278,7 @@ void Ui::tick() {
     if (late_ >= 0 && now - pictureAt_ >= kPictureMs) { late_ = -1; pictureAt_ = now; dirty(); }
     if (turnEnc_ >= 0 && now - turnAt_ >= kTurnLitMs) { turnEnc_ = -1; dirty(); }
     const int shown = tp_.playing ? tp_.shownStep : -1;
-    if (shown != lastShown_) { lastShown_ = shown; dirty(); }
+    if (shown != lastShown_) { lastShown_ = shown; shownAt_ = now; dirty(); }
     if (ps.mode == Mode::Play)
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
     const bool byHand = playsByHand();

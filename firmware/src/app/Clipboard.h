@@ -48,7 +48,9 @@ private:
 // Lay a held lane over `lane` of `g`: its head and steps, its old locks gone, the clip's locks in their place (an engine lock only when `engine` is the
 // one it was copied from). False: the pool ran out part way (the steps and head are in; some locks are not).
 inline bool pasteLane(Ground& g, int lane, const LaneClip& c, UnitId engine) {
+    const uint8_t follow = g.lanes[lane].follow;
     g.lanes[lane] = c.head;
+    if (c.head.follow == lane) g.lanes[lane].follow = follow;   // (pasted onto the lane it follows: never itself)
     memcpy(&g.steps[stepPos(lane, 0)], c.steps, sizeof(c.steps));
     clearLaneLocks(g, lane);
     bool all = true;

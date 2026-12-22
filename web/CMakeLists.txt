@@ -15,7 +15,7 @@ set(FORK_DSP ${FW}/dsp)
 # What is left of the CATHODE DSP fork (firmware/CMakeLists.txt DSP_FX_SRCS): the AMP, COMP and REVERB effects' cores and what they use.
 add_library(fw_dsp STATIC ${FORK_DSP}/src/GampEffect.cpp ${FORK_DSP}/src/CompEffect.cpp ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/EnvelopeFollower.cpp
     ${FORK_DSP}/src/Oversampler.cpp ${FORK_DSP}/src/Svf.cpp)
-target_include_directories(fw_dsp PUBLIC "${FORK_DSP}/include")
+target_include_directories(fw_dsp PUBLIC "${FORK_DSP}/include" PRIVATE ${FW}/src)   # src: core/Cold.h
 target_compile_definitions(fw_dsp PUBLIC NEMESIS_FORK_EXACT=1 NEMESIS_FORK_APPROX=1 NEMESIS_FORK_MAX_VOICES=8 DSP_IS_FORK=1)
 
 include(${FW}/src/sources.cmake)   # FW_APP_SRCS and FW_GFX_SRCS: the same lists as the host tests
@@ -47,7 +47,6 @@ file(CONFIGURE OUTPUT ${WEB_BD_INC} CONTENT "${_bd}" @ONLY)
 add_executable(drumboy ${CMAKE_CURRENT_SOURCE_DIR}/src/web_api.cpp ${FW_APP_SRCS} ${FW_AUDIO} ${FW_GFX_SRCS} ${FW_KERNELS})
 target_include_directories(drumboy PRIVATE ${FW}/src ${ROOT}/tests/app ${CMAKE_CURRENT_BINARY_DIR}/gen)
 target_link_libraries(drumboy PRIVATE fw_dsp)
-target_compile_definitions(drumboy PRIVATE DBOY_COST_LEAN=1)
 target_compile_options(drumboy PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_options(drumboy PRIVATE -sMODULARIZE=1 -sEXPORT_NAME=createDrumboy -sENVIRONMENT=worker,node -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=96MB -sSTACK_SIZE=2MB
     -sFILESYSTEM=0 -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPF32,UTF8ToString -sEXPORTED_FUNCTIONS=_malloc,_free)
@@ -57,7 +56,7 @@ set_target_properties(drumboy PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURREN
 add_executable(drumboy_hr ${CMAKE_CURRENT_SOURCE_DIR}/src/web_api.cpp ${FW_APP_SRCS} ${FW_AUDIO} ${FW_GFX_SRCS} ${FW_KERNELS})
 target_include_directories(drumboy_hr PRIVATE ${FW}/src ${ROOT}/tests/app ${CMAKE_CURRENT_BINARY_DIR}/gen)
 target_link_libraries(drumboy_hr PRIVATE fw_dsp)
-target_compile_definitions(drumboy_hr PRIVATE DBOY_COST_LEAN=1 FX_HALF_RATE=1)
+target_compile_definitions(drumboy_hr PRIVATE FX_HALF_RATE=1)
 target_compile_options(drumboy_hr PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_options(drumboy_hr PRIVATE -sMODULARIZE=1 -sEXPORT_NAME=createDrumboy -sENVIRONMENT=worker,node -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=96MB -sSTACK_SIZE=2MB
     -sFILESYSTEM=0 -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPF32,UTF8ToString -sEXPORTED_FUNCTIONS=_malloc,_free)
@@ -68,7 +67,7 @@ set(PRESETS ${ROOT}/content)
 add_executable(render_song_wasm ${ROOT}/tests/app/render_song.cpp ${FW_APP_SRCS} ${FW_AUDIO} ${FW_KERNELS} ${FW}/src/gfx/Canvas.cpp ${FW}/src/gfx/fonts/Fonts.cpp ${FW}/src/gfx/FontBits.cpp)   # (the world faces the sequencer links draw on the Canvas)
 target_include_directories(render_song_wasm PRIVATE ${FW}/src)
 target_link_libraries(render_song_wasm PRIVATE fw_dsp)
-target_compile_definitions(render_song_wasm PRIVATE DBOY_COST_LEAN=1
+target_compile_definitions(render_song_wasm PRIVATE
     DBOY_PRESET_DIR="${PRESETS}/presets"
     DBOY_PRESET_MORE="${PRESETS}/presets2:${PRESETS}/synthwave:${PRESETS}/techno:${PRESETS}/synthpop:${PRESETS}/trance:${PRESETS}/ebm:${PRESETS}/royksopp:${PRESETS}/delerium:${PRESETS}/voice")
 target_compile_options(render_song_wasm PRIVATE -Wall -Wextra -Wno-unused-parameter)

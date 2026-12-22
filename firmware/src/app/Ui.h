@@ -457,6 +457,7 @@ class Ui : public Panel, public ViewSource {
     bool deleteUnread_ = false;         // it cannot be read, so it would go for good: that has been said
     uint32_t seenPatChanges_ = 0, seenSongEnds_ = 0, seenCardRefusals_ = 0;
     int lastShown_ = -1;
+    uint32_t shownAt_ = 0;   // when the step sounding now was first seen
     uint32_t lastLive_ = 0, lastIdle_ = 0, busyUntil_[kSounds] = {};
     int lastDegrade_ = 0;
     // HOME's lanes light when they play: a step of kGlowMs each, brightest first (0: out). Two bits a lane, packed, to see a change
