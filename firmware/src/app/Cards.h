@@ -140,9 +140,10 @@ class Overlay {
 inline void swapWorlds(Ground& g) { const WorldSetup a = g.worlds[0]; g.worlds[0] = g.worlds[1]; g.worlds[1] = a; }
 
 // What a card is resolved against when it lands. `hits`: each lane's hits in the last bar (null: none counted).
+constexpr uint8_t kSongsCard = 0x80;   // CardCtx::sel and the table's: the song row landed it, not a hand (songGoes lifts it)
 struct CardCtx {
     uint8_t ground;
-    uint8_t sel;
+    uint8_t sel;   // the selected lane (| kSongsCard)
     const uint16_t* hits;
     Overlay* over = nullptr;   // null: nothing lies over the song
 };
@@ -196,6 +197,19 @@ class CardTable {
         }
         derive();
         return true;
+    }
+    // The song stops: the cards it landed lift, and a hand's card under one comes back. One of its cards under a hand's is forgotten.
+    // `fn(slot, id)` for each that lifts.
+    template <class Fn>
+    DBOY_COLD void songGoes(Project& pj, const CardCtx& c, Fn&& fn) {
+        for (int s = 0; s < kTableSlots; ++s) {
+            CardOnTable& t = t_[s];
+            if (t.covered && (t.coveredSel & kSongsCard)) { t.covered = kNoCard; t.coveredSel = 0; }
+            if (!t.id || !(t.sel & kSongsCard)) continue;
+            const uint16_t id = t.id;
+            lift(pj, (CardSlot)s, c);
+            fn(s, id);
+        }
     }
     // At each step line, after it is read: ramps take one more step, and a card whose LIFE is spent lifts itself if this is a bar line.
     // Returns a bit per slot that lifted (the caller probes it).
@@ -320,7 +334,7 @@ class CardTable {
         for (int l = 0; l < cap::kLanes; ++l) {
             const LaneHead& h = g.lanes[l];
             switch (tg) {
-                case CardTarget::Selected: if (l == c.sel) m |= 1u << l; break;
+                case CardTarget::Selected: if (l == (c.sel & ~kSongsCard)) m |= 1u << l; break;
                 case CardTarget::All: m |= 1u << l; break;
                 case CardTarget::WorldA: case CardTarget::WorldB:
                     if (h.source == SRC_WORLD && h.world == (tg == CardTarget::WorldA ? 0 : 1)) m |= 1u << l;

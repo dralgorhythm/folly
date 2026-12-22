@@ -1,6 +1,6 @@
 // The song without its performers. A card on the table and a held TEMP write what they do into the song itself, so what is in memory can be the
 // song plus what is being played on it. What is kept is the song alone:
-//   copyClean        a save, the work file and the edit mark take a copy, and on the copy TEMP's values and the cards go home. What plays
+//   copyClean        a save, the work file and the edit mark take a copy, and on the copy TEMP's values, the cards and the song row's mutes go home. What plays
 //                    does not move, and the cards stay down.
 //   performersHome   a load, a new song and the undo of a load: here TEMP and the cards go home in memory, the table is cleared and no change
 //                    waits for a bar line any more, so nothing of the old song reaches the next one.
@@ -39,6 +39,7 @@ DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineCo
         out.grounds[g].rest = pj.grounds[g].rest;
         out.grounds[g].swing = pj.grounds[g].swing;
     }
+    for (int l = 0; l < kLanes; ++l) out.sounds[l].mute = ownMute(pj, tp, l);
     tempHome(out, tp.temp);
     CardTable t = tp.cards;
     t.home(out);
@@ -75,6 +76,7 @@ DBOY_COLD inline void performersHome(Project& pj, Transport& tp, EngineControl& 
     const AudioHold hold(engine);
     tempHome(pj, tp.temp);
     tp.cards.home(pj);
+    songMutesHome(pj, tp);
     landingsGone(tp);
 }
 
@@ -86,19 +88,19 @@ class Performers final : public TempOverlay {
 
     // A card lands and lifts on its step line, like any change; a ramp steps and a spent LIFE lifts at each step line, before that line's
     // landings, so a card's steps count from the line after it landed and a lift plays from the line it falls on. `hits`: each lane's in the last bar.
-    // `hand`: the player played it, so it is a gesture of its own; one the song lands follows from what came before, as a spent LIFE does (app/Undo.h).
-    // False: nothing changed.
-    DBOY_COLD bool cardLand(core::Tick t, const core::Landing& l, const uint16_t* hits, bool hand) {
+    // `song`: the row's card, nobody's gesture (UNDO takes what it moves with the last one, as a spent LIFE). False: nothing changed.
+    DBOY_COLD bool cardLand(core::Tick t, const core::Landing& l, const uint16_t* hits, bool song) {
         CardTable& c = tp_.cards;
         if (l.kind == core::LandKind::CardLand) {
             const CardDef* d = cardById(l.v);
             if (!d) return false;
-            if (c.land(pj_, l.v, ctx(l.a, hits))) {
-                if (hand) tp_.landed = tp_.landed + 1;
+            if (c.land(pj_, l.v, ctx(song ? l.a | kSongsCard : l.a, hits))) {
+                if (!song) tp_.landed = tp_.landed + 1;
                 probe(core::ProbeKind::CardLand, t, (int)d->slot, l.v >> 8, l.v & 0xff);
                 return true;
             }
             // nothing for it to change here: the table is as it was, and the panel says so (the card stays in the hand)
+            if (song) return false;
             tp_.cardRefused = l.v;
             tp_.cardRefusals = tp_.cardRefusals + 1;
             return false;
@@ -106,9 +108,14 @@ class Performers final : public TempOverlay {
         if (l.a >= kTableSlots) return false;
         const uint16_t id = c.idAt((CardSlot)l.a);
         if (!c.lift(pj_, (CardSlot)l.a, ctx(c.slot((CardSlot)l.a).coveredSel, hits))) return false;
-        if (hand) tp_.landed = tp_.landed + 1;
+        if (!song) tp_.landed = tp_.landed + 1;
         probe(core::ProbeKind::CardLift, t, l.a, id >> 8, id & 0xff);
         return true;
+    }
+    // The song stops: its cards and its mutes go home.
+    DBOY_COLD void songGoes(core::Tick t, const uint16_t* hits) {
+        tp_.cards.songGoes(pj_, ctx(0, hits), [&](int s, uint16_t id) { probe(core::ProbeKind::CardLift, t, s, id >> 8, id & 0xff); });
+        songMutesHome(pj_, tp_);
     }
     __attribute__((noinline)) void cardsMove(core::Tick t, uint32_t place, const uint16_t* hits) {
         CardTable& c = tp_.cards;
@@ -175,7 +182,7 @@ class Performers final : public TempOverlay {
     void drop() { nGlide_ = 0; tp_.temp.gliding = 0; }   // (they were another song's, or another kit's)
 
    private:
-    CardCtx ctx(uint8_t sel, const uint16_t* hits) { return CardCtx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), sel, hits, this}; }
+    CardCtx ctx(int sel, const uint16_t* hits) { return CardCtx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), (uint8_t)sel, hits, this}; }
     void probe(core::ProbeKind kind, core::Tick t, int a, int b, int c) const {
         if (probe_) probe_(probeCtx_, core::ProbeEvent{t, kind, (uint8_t)a, (uint8_t)b, (uint8_t)c});
     }

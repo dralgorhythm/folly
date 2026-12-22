@@ -363,14 +363,19 @@ class Sequencer {
     // between (rowAside_: the row waits, and none of its changes land), then the row goes on from where it was.
     RowCursor row_;
     bool rowOn_ = false, rowAside_ = false;
+    bool rowEnters_ = false;   // PLAY, a jump, or round again: rowEnter at the next step line
+    bool rowFill_ = false;     // FILL is down and the row holds it
     void rowStart();                              // PLAY: the slot to start from (Transport::startRow), its Ground
     void rowStep(core::Tick t, uint32_t place);   // the row's changes due on this step line
     int rowAfter() const;                         // the Ground after this pass: itself, another, or kRowEnds
     static constexpr int kRowEnds = -1;
     bool wrapsSame() const { return tp_.nextPat < 0 && (!rowOn_ || rowAfter() == tp_.pat); }   // the Ground playing plays on past its wrap
-    bool landOne(core::Tick t, const core::Landing& l, bool hand);   // one change lands (the hand's from the queue, the row's from its slot). False: nothing came of it
+    bool landOne(core::Tick t, const core::Landing& l, bool song = false);   // one change lands (the hand's from the queue; `song`: the row's from its slot). False: nothing came of it
     void take(core::Tick t, const core::Landing& l);   // the same for one the hand made with REC on over the song: and where it landed (Transport::taken)
-    uint16_t took_ = 0;                                // a bit per landSubject (app/Take.h) the take set on this line: the row leaves those to the hand
+    uint16_t took_ = 0;   // a bit per landSubject (app/Take.h) the take set on this line: the row leaves those to the hand
+    bool tookIt(const core::Landing& l) const;
+    void rowEnter(core::Tick t);   // the row is entered at its cursor: what the slots before it left down is down
+    void rowLeave(core::Tick t);   // what the row moved (mutes, cards, FILL) goes home
     uint32_t gen_ = 0;            // Transport::playGen when this run started
     uint32_t fxToken_ = 0;
     LockShelf<kLanes * 2> fxShelf_;   // the effects lock sets queued (Ev::fx 1 names one by NoteStart::ahead): a step's and the next's per lane
