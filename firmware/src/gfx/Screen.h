@@ -9,6 +9,7 @@ namespace gfx {
 
 // Reads the UI, never changes it: the caller settle()s it first (the pattern may have switched since the last input).
 void drawScreen(Canvas& cv, const app::Ui& ui);
+void drawToast(Canvas& cv, const app::Ui& ui);   // the toast alone, over the last drawScreen()
 
 
 }  // namespace gfx

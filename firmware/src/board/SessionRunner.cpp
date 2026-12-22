@@ -272,8 +272,8 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     sessionKey(app::Key::Stop);
     constexpr int kText = (int)sizeof(SessionState::report);
     char* t = gS->report;
-    int n = snprintf(t, kText, "\r\n=== %s run %d/%d \"%s\" mhz=%u nvic_alone=%u scene=%s governor=%u load=%u secs=%u pass_us=%u fx=%u\r\n",
-                     board::sessionId(), gRunIndex + 1, gRunCount, gRun->name, (unsigned)gRun->mhz, (unsigned)gRun->nvicAlone,
+    int n = snprintf(t, kText, "\r\n=== %s run %d/%d \"%s\" mhz=%u scene=%s governor=%u load=%u secs=%u pass_us=%u fx=%u\r\n",
+                     board::sessionId(), gRunIndex + 1, gRunCount, gRun->name, (unsigned)gRun->mhz,
                      sceneName(gRun->scene), (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
                      (unsigned)gRun->passUs, (unsigned)gRun->fx);
     n += formatDiag(t + n, kText - n, now, presentMaxUs);

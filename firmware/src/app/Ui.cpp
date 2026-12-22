@@ -1,4 +1,5 @@
 #include "app/Ui.h"
+#include "app/KeyMap.h"
 #include "app/PhraseBank.h"
 #include "app/ProjectFile.h"
 
@@ -990,7 +991,10 @@ void Ui::tempUp() {
 }
 
 // Three bars acts on what is highlighted, nine dots + three bars does the page's bigger action (save, deal, now, TURNAROUND, off here). A page with neither says so.
-static bool hasBiggerAction(Mode m) { return m == Mode::ProjectM || m == Mode::Browse || m == Mode::Sound || m == Mode::Song || m == Mode::Save || m == Mode::Record || m == Mode::Fx || m == Mode::Source; }
+bool Ui::biggerAction() const {
+    if (ps.mode == Mode::Save || ps.mode == Mode::Record) return true;   // (no page of the key map: they answer three bars either way)
+    return keymap::shiftRow(Key::Ok, keymap::whereAt(place(), face())) != nullptr;
+}
 
 void Ui::okKey() {
     const bool lanes = ps.mode == Mode::Play || ps.mode == Mode::Mixer || ps.mode == Mode::Source || ps.mode == Mode::Listen;
@@ -999,9 +1003,8 @@ void Ui::okKey() {
 }
 
 void Ui::pressKey(Key k) {
-    const bool harmony = ps.mode == Mode::Info && harmonyMode_.face() != HarmonyMode::LIST;   // (its bigger action: TURNAROUND)
-    if (k == Key::Ok && ps.shift && !harmony && !hasBiggerAction(ps.mode)) { say(Toast::NothingToSave); return; }
-    if (controller().key(k)) return;   // the mode's own keys; the rest do the same in every mode
+    if (k == Key::Ok && ps.shift && !biggerAction()) { say(Toast::NothingToSave); return; }
+    if (pageKey(k)) return;   // the mode's own keys; the rest do the same in every mode
     switch (k) {
         case Key::Play: {
             if (recHeld_) {   // REC + PLAY: recording stays on until REC again (both hands free for the lane keys)
