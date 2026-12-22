@@ -2130,7 +2130,7 @@ static void testFx() {
     ok(pj->fx.send[1][1] == 0, "no send column lives in a project (the two sends are the sound's COLOUR, the chorus is a slot's)");
     pj->fx.slots[0] = pj->fx.slots[1] = SLOT_CHORUS; pj->fx.punch[kPunchModel] = 9;
     sanitizeFx(pj->fx);
-    ok(pj->fx.slots[0] == SLOT_CHORUS && pj->fx.slots[1] != SLOT_CHORUS && pj->fx.punch[kPunchModel] == 1, "two slots never hold the same effect; PUNCH's MODEL is clamped");
+    ok(pj->fx.slots[0] == SLOT_CHORUS && pj->fx.slots[1] != SLOT_CHORUS && pj->fx.punch[kPunchModel] == kPunchModels - 1, "two slots never hold the same effect; PUNCH's MODEL is clamped");
     delete pj;
 
     // the FX screen (design 12.2): the DESK to play, the SLOTS list to set up, on ◁ ▷; no tabs

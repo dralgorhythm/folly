@@ -96,7 +96,7 @@ A CHARACTER: That model's own knob.
 SLOT B: Which effect is in slot B.
 B MODEL: Which kind of it.
 B CHARACTER: That model's own knob.
-PUNCH MODEL: FILTER sweeps the mix; REPEAT loops what just played.
+PUNCH MODEL: FILTER sweeps the mix; REPEAT loops what just played; TAPE stops or wobbles it.
 
 [FX SLOTS SEND A]
 MODE: FREE, or a length that follows the tempo.

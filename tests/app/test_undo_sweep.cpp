@@ -255,10 +255,55 @@ void songRow() {
     ok(pj.master == master && pj.sounds[lane].mute == mute, "UNDO brings MAIN back and leaves the lane as the song has it");
 }
 
+// A card the song lands follows from what came before it (as a spent LIFE does). UNDO of a knob it also moved takes both back, so nothing the card
+// added is left in the value; REDO brings both again
+void songCard() {
+    Rig r;
+    prepare(r, 0, false);
+    Project& pj = *r.pj;
+    r.tp.cards = CardTable{};
+    pj.grounds[0].bars = 1;
+    pj.rowLen = pj.nRowEvents = 0;
+    rowSlotInsert(pj, 0, 0);
+    pj.row[0].times = 16;
+    const uint16_t id = cardId("D07");   // Underwater: COLOUR's filter
+    const CardDef* d = cardById(id);
+    rowEventAdd(pj, 0, 32, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, id});
+    const std::unique_ptr<Project> home(new Project(pj));
+    int lane = -1;
+    { CardTable t; t.land(*home, id, CardCtx{0, 0, nullptr}); for (int l = 0; l < kSounds && lane < 0; ++l) if (home->sounds[l].colour[d->fx(0).index] != pj.sounds[l].colour[d->fx(0).index]) lane = l; }
+    ok(lane >= 0 && d->fx(0).what == CardDo::Offset, "(the card moves a COLOUR knob of lane " + std::to_string(lane + 1) + ")");
+    int16_t& value = pj.sounds[lane < 0 ? 0 : lane].colour[d->fx(0).index];
+    r.ui->undoing().start();
+    r.sv.now += 2000;
+    rest(r);
+    r.play(0);
+    r.tp.startRow = 0;
+    r.tp.songPlaying = 1;
+    const int was = value;
+    blocks(r, 200);
+    r.ui->undoing().begin(r.sv.now);   // a turn of that very knob
+    r.ui->undoing().name("KNOB");
+    value = (int16_t)(was - 3);
+    rest(r);
+    for (int k = 0; k < 300 && !r.tp.cards.any(); ++k) blocks(r, 40);
+    rest(r);
+    const int both = value;
+    ok(r.tp.cards.idAt(d->slot) == id && both != was - 3, "(the song has landed its card on the value the hand turned: " + std::to_string(was) + ", " + std::to_string(was - 3) + ", " + std::to_string(both) + ")");
+    ok(r.ui->undoing().undos() == 1, "a card the song lands is no gesture: " + std::to_string(r.ui->undoing().undos()));
+    r.key(Key::Stop);
+    rest(r);
+    undo(r);
+    ok(value == was && !r.tp.cards.any(), "UNDO of the turn: the knob at its old value, the card off, nothing of the card's left in it: " + std::to_string(value));
+    redo(r);
+    ok(value == both && r.tp.cards.idAt(d->slot) == id, "REDO: both back: " + std::to_string(value));
+}
+
 }  // namespace
 
 int main() {
     songRow();
+    songCard();
     everyByte();
     everyInput();
     for (uint32_t s = 1; s <= 40; ++s) session(s, s & 1);

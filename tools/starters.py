@@ -35,6 +35,9 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
                        z on every fourth (the turnaround that keeps a loop from standing still), . rest; repeated over `len` steps (default the Ground's)
         notes          one per hit, repeated: scale degrees on a KEY lane, chord tones on a CHORD lane, semitones on a FREE one
         root gate micro prob mute base range  as the lane head and steps name them (app/Model.h lim::)
+        phrase         a factory phrase by name (content/phrases/factory.json), in place of hits, notes and len: the lane's SOURCE is
+                       PHRASE, so CHANNEL scrolls to the next of its kind. It carries its own gate, micro and chances, plays CHORD
+                       tones (bass, chord, arp) or KEY degrees (lead) by its kind, and is compiled in (tools/phrases.py gen again)
         chord          a chord name (app/Theory.h kChords) on every hit: a CHORD lane then plays the Ground's chord voiced, a KEY lane
                        the diatonic chord of that size on its note
         world, channel, combine   "A" or "B", the world's channel by name (or 1-based number), world|both|agree|silence. A world
@@ -46,6 +49,7 @@ import copy, json, math, os, re, sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DECK = os.path.join(REPO, "content", "deck", "cards.json")
 KITS = os.path.join(REPO, "content", "kits", "factory.json")
+PHRASES = os.path.join(REPO, "content", "phrases", "factory.json")
 TABLE = os.path.join(REPO, "firmware", "src", "app", "StarterTable.inc")
 KIT_TABLE = os.path.join(REPO, "firmware", "src", "app", "KitTable.inc")
 SRC = os.path.join(REPO, "firmware", "src")
@@ -58,6 +62,8 @@ REST = {"low": "EN_BREAK", "mid": "EN_GROUND", "high": "EN_LIFT"}
 POLES = ("Dust", "Haunt", "Glitch")
 COMBINE = {"world": "COMB_WORLD", "both": "COMB_BOTH", "agree": "COMB_AGREE", "silence": "COMB_STEPS_SILENCE"}
 FOLLOW = {"free": 0, "key": 1, "chord": 2}   # app::Follow (Theory.h)
+PHRASE_FOLLOW = {"bass": "chord", "chord": "chord", "arp": "chord", "lead": "key"}   # what a phrase's notes are (design 15); a drum kind has none
+WITH_PHRASE = ("phrase", "root", "mute", "base", "range")   # all a phrase lane says: the rest is the phrase's
 HITS = set("Xxo.234yz")
 LANES, MAX_STEPS, STEPS_PER_BAR, VOICES, KNOBS, CHANNELS = 10, 64, 16, 16, 4, 8   # core/Capacity.h
 NOTE, ROOT, GATE, MICRO, PROB, BASE, RANGE, KNOB = (-24, 24), (12, 108), (1, 127), (-12, 11), (0, 100), (-21, 21), (0, 14), (0, 127)
@@ -128,6 +134,7 @@ def firmware():
         if m.group(3) != "None":
             fw["roles"][m.group(2).lower()] = (m.group(1), m.group(4).lower())
     fw["fx"], fw["fx_models"] = fx_params()
+    fw["phrases"] = {p["name"]: p for p in json.load(open(PHRASES))["phrases"]}
     return fw
 
 
@@ -370,6 +377,15 @@ def check(deck, kits, fw):
             for key in SOUND_KEYS:
                 if key in ln:
                     errs.append("%s: %r belongs to the kit's sound, not the lane" % (lt, key))
+            if "phrase" in ln:
+                if ln["phrase"] not in fw["phrases"]:
+                    errs.append("%s: no factory phrase is called %r" % (lt, ln["phrase"]))
+                for key in set(ln) - set(WITH_PHRASE):
+                    errs.append("%s: %r beside a phrase (a phrase lane has %s)" % (lt, key, ", ".join(WITH_PHRASE)))
+                for k, r in (("root", ROOT), ("base", BASE), ("range", RANGE)):
+                    if k in ln:
+                        in_range(lt, k, ln[k], r, errs)
+                continue
             if ln.get("pitch") is not None and ln["pitch"] not in FOLLOW:
                 errs.append("%s: pitch is one of %s" % (lt, ", ".join(FOLLOW)))
             n = ln.get("len", bars * STEPS_PER_BAR)
@@ -447,7 +463,8 @@ def table(deck, kits, fw):
             note0 = len(notes)
             notes += ln.get("notes", [])
             role, autof = fw["roles"][snd["role"]]
-            pitch = FOLLOW[ln.get("pitch", autof)]
+            phrase = fw["phrases"].get(ln.get("phrase"))
+            pitch = FOLLOW[ln.get("pitch", PHRASE_FOLLOW.get(phrase["kind"], autof) if phrase else autof)]
             w = ln.get("world")
             name = b.get("world_" + w.lower()) if w else None
             built = fw["worlds"].get(name) if name else None
@@ -459,12 +476,12 @@ def table(deck, kits, fw):
             hits = ln.get("hits", "")
             if on_world and comb == "COMB_WORLD":
                 hits = ""   # the world plays it alone: no steps
-            lanes.append("{Role::%s, %d, %s, %d, %d, %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, %d, %d},   // %s" % (
+            lanes.append("{Role::%s, %d, %s, %d, %d, %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, %d, %d, %d},   // %s" % (
                 role, 1 if ln.get("mute") else 0, src, slot, ch, comb,
                 ln.get("len", bars * STEPS_PER_BAR), ln.get("root", 60), ln.get("gate", 16), pitch, ln.get("base", 0), ln.get("range", 0),
                 ln.get("micro", 0), ln.get("prob", 100), fw["chords"].index(ln["chord"]) if "chord" in ln else 0,
-                cstr(hits), note0, len(ln.get("notes", [])),
-                snd["sound"] + (" on %s" % name + (" (not built: its steps)" if not on_world else "") if w else "")))
+                cstr(hits), note0, len(ln.get("notes", [])), phrase["id"] if phrase else 0,
+                snd["sound"] + (" plays %s" % phrase["name"] if phrase else "") + (" on %s" % name + (" (not built: its steps)" if not on_world else "") if w else "")))
         pr = b["progression"]
         slots = ["{%d, %s}" % (d, "kSlotBorrow" if bor else "0") for d, bor in map(degree, pr["chords"])]
         defs.append("    {%d, %s, %d, %d, %d, %d, %s, %d, %d, %d, {%s}, %d, %d, {%s}, %d, %d, %d, %d, %d, {%s}},   // %s %s, %s; %s %s %s; hand %s" % (
@@ -564,6 +581,8 @@ def self_test(deck, kits, fw):
         "a Starter in the hand": lambda d, k: brief(d, "S01").__setitem__("hand", ["M01", "D04", "S02"]),
         "a card twice": lambda d, k: brief(d, "S01").__setitem__("hand", ["M01", "D04", "M01"]),
         "no hand": lambda d, k: brief(d, "S01").pop("hand"),
+        "unknown phrase": lambda d, k: brief(d, "S09")["lanes"].__setitem__(0, {"phrase": "NOPE"}),
+        "hits beside a phrase": lambda d, k: lane(d, "S09", 0).__setitem__("phrase", "FOUR FLOOR"),
         "unknown chord": lambda d, k: lane(d, "S01", 0).__setitem__("chord", "MAJ13"),
     }
     bad = 0
