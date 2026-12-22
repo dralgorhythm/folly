@@ -32,6 +32,7 @@ The device's messages say what happened; this page says how. Every page key open
 | ◁ | SHIFT + | HARMONY | the slot cursor back one slot |
 | three bars | press | anywhere | HOME, SOURCE, MIX, LISTEN: open the sound of the lane picked |
 | three bars | SHIFT + | EXCITE, BODY, COLOUR | save the lane's sound as a preset |
+| three bars | SHIFT + | SOURCE | keep the lane's own steps as a phrase of this song (MINE 1 to 8), for any lane's PHRASE knob |
 | three bars | press | STEP | the step under the cursor on or off |
 | three bars | press | HARMONY | BORROW the slot's chord from the parallel scale, or put it back in key |
 | three bars | SHIFT + | HARMONY | TURNAROUND on or off: the last bar of a held FILL plays the V, and the bar line it drops on the I |
@@ -53,7 +54,7 @@ The device's messages say what happened; this page says how. Every page key open
 | ▷ | SHIFT + | HARMONY | the slot cursor on one slot |
 | C | press | anywhere | copy the lane's rhythm and steps (never its sound) |
 | C | SHIFT + | anywhere | copy the whole Ground |
-| small ring | press | anywhere | clear the lane's edits (a step lock open: its locks) |
+| small ring | press | anywhere | clear the lane's edits: written steps all go, a rhythm or a world plays on (a step lock open: its locks) |
 | small ring | twice | anywhere | empty the lane |
 | small ring | hold | HOME | empty the Ground (the sounds stay) |
 | small ring | press | DECK TABLE | the picked card leaves the hand (down on the table, it lifts first) |

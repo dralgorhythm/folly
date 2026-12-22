@@ -49,7 +49,7 @@ extern const board::SessionRun* gRun;     // the board session's run (board/Sess
 extern uint32_t gReadyMs;                 // HAL_GetTick when the main loop started
 extern volatile uint32_t gIsrFpscr;       // the FP mode the audio render ran in
 // Keeping the work at a stop (BoardServices::keepWork), for NEMDIAG.TXT: how long a write took, and the longest main-loop pass with one in it
-struct KeepStats { uint32_t checkMs = 0, kept = 0, lastMs = 0, maxMs = 0, maxPassMs = 0, playing = 0, playingFailed = 0, pieceMaxMs = 0; bool inPass = false; };
+struct KeepStats { uint32_t checkMs = 0, kept = 0, lastMs = 0, maxMs = 0, maxPassMs = 0, playing = 0, playingFailed = 0, playPassMaxMs = 0; bool inPass = false, inPlayPass = false; };
 extern KeepStats gKeep;
 
 void showBusy(app::Toast msg);

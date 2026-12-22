@@ -188,6 +188,7 @@ void Error_Handler(void);
 
 /* USER CODE BEGIN Private defines */
 /* FIREFORK (dboy): board/CrashGuard.h. crashAlive: long work that goes on (a card transfer, a start-up step) is not a hang */
+void crashSilence(void);   /* a stopped board must not repeat its last block: interrupts off, the audio transfer plays zeros */
 #if DBOY_CRASH_GUARD
 void crashAlive(void);
 void crashHalt(uint32_t caller);

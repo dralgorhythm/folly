@@ -14,9 +14,9 @@ bars 12
 4.3.0 lane 3 tap            # steps 3, 5, 8 on lane 2
 4.3.0 lane 5 tap
 4.3.0 lane 8 tap
-5.1.0 turn 0 3
-5.1.0 turn 1 -2
-5.2.0 turn 2 4
+5.1.0 turn 0 3              # NUDGE, RATCHET, ENERGY on step 8
+5.1.0 turn 1 2
+5.2.0 turn 2 -1
 5.3.0 shot step-edits
 6.1.0 key Shift down        # the whole pattern copied
 6.1.0 key Copy tap
@@ -24,6 +24,7 @@ bars 12
 6.2.0 key Stop tap          # STOP, and PLAY again a beat later: a new run (gstep from 0, the queue emptied)
 6.3.0 key Play tap
 7.1.0 key Sub tap           # STEP again: home
+7.1.0 turn 6 -2             # LENGTH, on HOME
 7.1.0 key Shift down        # P3 queued (SHIFT + right twice on HOME: design L9 gave SHIFT + lane key to silent select)
 7.1.0 key Right tap
 7.1.0 key Right tap
@@ -31,8 +32,8 @@ bars 12
 9.1.0 key Shift down        # the copied pattern pasted on P3 while it plays
 9.1.0 key Paste tap
 9.1.0 key Shift up
-10.1.0 key Sub tap          # HITS, on STEP
-10.1.0 turn 2 5
-10.1.0 key Sub tap
+10.1.0 key Osc2 tap         # HITS, on SOURCE
+10.1.0 turn 1 5
+10.1.0 key Osc2 tap
 11.1.0 key Mute tap
 11.2.0 shot end
