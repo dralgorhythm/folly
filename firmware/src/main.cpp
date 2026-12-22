@@ -1098,7 +1098,8 @@ int main() {
         const size_t n = board::crashLine(gCrash, line, sizeof(line));
         board::card.append("/CATHODE/CRASH.TXT", line, n);
     }
-    if (gRun) { gS = new SessionState; sessionCard(); }
+    if (gRun || gRunDone) gS = new SessionState;   // (done too: the end message keeps its time here)
+    if (gRun) sessionCard();
     gCardOk = cardOk;
     gPhrases.init(new app::Phrase[cap::kPhraseBank], cap::kPhraseBank);
     fillPhrases(*project);
@@ -1188,7 +1189,7 @@ int main() {
 #if DBOY_DEBUG_HOOK
         board::soakStep(*project, *scratchProject, *samples);
         memcpy(board::debugMail.soak, &board::soakStatus, sizeof(board::soakStatus));
-        if (wasSoaking && !board::soakStatus.running) writeDiagFile(now, presentMaxUs);   // the card test ended: its result in NEMDIAG.TXT
+        if (wasSoaking && !board::soakStatus.running && !gRun) writeDiagFile(now, presentMaxUs);   // the card test ended: its result in NEMDIAG.TXT (a session appends its own: this would write over its runs)
         wasSoaking = board::soakStatus.running != 0;
 #endif
 #if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
