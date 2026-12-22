@@ -241,8 +241,20 @@ static void testTake() {
     }
 }
 
+// A card of the project's own (app/Cards.h cardOf) has its place on the table, as the deck's have: the take keeps the hand's.
+static void testOwnCard() {
+    const std::unique_ptr<Project> pj(new Project);
+    makeNewProject(*pj);
+    const core::Landing l{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, kMintBase + 1};
+    ok(landSubject(*pj, l) == -1, "a card the project does not have has no place");
+    pj->minted[0].id = kMintBase + 1;
+    pj->minted[0].slot = (uint8_t)CardSlot::Where;
+    ok(landSubject(*pj, l) == kSubjectCards + (int)CardSlot::Where, "its own card has the place it was made for");
+}
+
 int main() {
     testTake();
+    testOwnCard();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

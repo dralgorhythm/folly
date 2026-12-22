@@ -36,6 +36,10 @@ the history in `docs/archive/` (pre-redesign plans), and (for the budget) the
   store when a pixel repeats** has landed (#82; −33% on flat fills expected, panel tWC still
   unverified on the board). Next (#75): fewer/merged windows, then dirty bounds from the
   display list instead of hashing all 810 tiles (~1.9 ms).
+- **A page is drawn when `Ui::revision()` moves**, at most every 33 ms. While playing that is once a step (8-10 frames a second)
+  unless the page's mode is in `movesBetweenSteps` (`app/Ui.cpp`): a page that moves between steps joins that list, or its
+  motion is rough on the board however well it is drawn. Watch it at the board's pace with `tests/build/film` (tests/app/film.cpp);
+  the budget test draws 30 frames a second whatever the board would do.
 - Mid-pixel preemption by audio is harmless; **no ISR may touch GPIOB or PD2-PD5**.
 - Measure every UI change with `Lcd::lastPresentUs` and `tilesSent` (DebugHook mailbox
   `presentUs`), and on the board with playbook step 10.

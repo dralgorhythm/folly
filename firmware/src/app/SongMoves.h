@@ -52,7 +52,7 @@ inline KnobSpot knobSpot(Project& pj, const SongKnob& k, int ground) {
     }
 }
 // The knob whose value is byte `off` of the project, Ground `ground` playing. False: not one a song keeps (what TEMP takes, app/Temp.h, but the
-// master level and the key; the sample a lane plays; REVERB SIZE, which cuts its tail at every move, as for a lock).
+// master level and the key; the sample a lane plays).
 DBOY_COLD inline bool knobAt(const Project& pj, int ground, size_t off, SongKnob& k) {
     constexpr size_t kSounds = offsetof(Project, sounds), kFxAt = offsetof(Project, fx), kAmp = offsetof(FxSettings, amp);
     const size_t g = offsetof(Project, grounds) + (size_t)ground * sizeof(Ground), w = g + offsetof(Ground, worlds);

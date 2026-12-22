@@ -11,11 +11,11 @@
 // (Ui::midiControl, app/UiMidi.cpp).
 namespace midi {
 
-enum class Ctl : uint8_t { None, LoadSlot, Ground, SlotOn, Punch, Throw, InsertOn };
+enum class Ctl : uint8_t { None, LoadSlot, Ground, SlotOn, Punch, Throw, InsertOn, ChordKey };
 
 struct Control {
     Ctl what = Ctl::None;
-    uint8_t index = 0;   // the card slot, Ground, send slot or lane
+    uint8_t index = 0;   // the card slot, Ground, send slot, lane or (ChordKey) MIDI note
     uint8_t value = 0;   // PUNCH: 0..127; the switches: 0 off, 1 on
 };
 
@@ -26,15 +26,17 @@ struct ControlMap {
     static constexpr uint8_t kPunchCC = 87;
     static constexpr uint8_t kThrowCC = 20;       // + lane
     static constexpr uint8_t kInsertCC = 102;     // + lane
+    static constexpr uint8_t kChordChannel = 16;  // notes on it (1..16) are the band's chord while no lane is on it (app/ChordKeys.h)
     static_assert(kSlotCC + cap::kSendSlots <= kPunchCC, "the slot switches run into PUNCH");
     static_assert(kThrowCC + cap::kLanes <= 32 && kInsertCC + cap::kLanes <= 120, "a lane CC left MIDI's undefined range");
 
-    // Whether `e` is a control message, and which. Out-of-range values (a PC past the card slots, a CC69 past the Grounds) are not.
+    // Whether `e` is a control message, and which (a note only reaches this queue as a chord key: Instrument::chordNote). Out-of-range values (a PC past the card slots, a CC69 past the Grounds) are not.
     static bool map(const Event& e, Control& out) {
         if (e.type == Type::ProgramChange) {
             if (e.data1 >= kSlots) return false;
             return set(out, Ctl::LoadSlot, e.data1, 0);
         }
+        if (e.type == Type::NoteOn) return set(out, Ctl::ChordKey, e.data1, e.data2);
         if (e.type != Type::ControlChange) return false;
         const uint8_t cc = e.data1, v = e.data2;
         const uint8_t on = v >= 64 ? 1 : 0;

@@ -29,6 +29,8 @@ The device's messages say what happened; this page says how. Every page key open
 | ◁ | press | HOME | the Ground before |
 | ◁ | SHIFT + | STEP | the cursor back one step |
 | ◁ | SHIFT + | HARMONY | the slot cursor back one slot |
+| three bars | press | anywhere | HOME, SOURCE, MIX, LISTEN: open the sound of the lane picked |
+| three bars | SHIFT + | EXCITE, BODY, COLOUR | save the lane's sound as a preset |
 | three bars | press | STEP | the step under the cursor on or off |
 | three bars | press | HARMONY | BORROW the slot's chord from the parallel scale, or put it back in key |
 | three bars | press | a list | pick the row |
@@ -81,7 +83,7 @@ The device's messages say what happened; this page says how. Every page key open
 | ring with a dot (middle) | press | anywhere | opens FX (DESK, SLOTS); again: HOME |
 | ring with a dot (middle) | hold | anywhere | THROW: + a lane key, the lane full into send A while held (SHIFT: B); the lane key again in the hold latches it, once more lets it go |
 | double ring | press | anywhere | opens DECK (TABLE, SONG); again: HOME |
-| double ring | hold | anywhere | the song: + lane keys 1-10 write Grounds 1-10 into the picked slot and move on (stopped), or, while REC makes a song, go to that Ground next |
+| double ring | hold | anywhere | Grounds: + lane keys 1-10 go to Ground 1-10 after the one playing; stopped, write that Ground into the picked slot and move on |
 | L | press | anywhere | HOME |
 | I | press | anywhere | opens INFO (HARMONY, SETUP); again: HOME |
 | I | hold | anywhere | HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot, or into the song while it plays), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the slot at the cursor |

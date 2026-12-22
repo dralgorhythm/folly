@@ -73,10 +73,16 @@ uint32_t liveMask(int n) { return n >= kSide ? 0xFFFFFFFFu : (1u << (4 * n)) - 1
 int sum8(uint32_t flags) { return (int)((flags * kLo) >> 28); }   // flags on nibble bit 0s, counted (at most 8)
 uint32_t unstableFlags(uint32_t v) { return ((v | v >> 1) >> 2) & kLo; }   // nibbles of four or more (bit 2 or 3)
 
+uint8_t rowBits(uint32_t flags) {   // a row's nibble flags as a byte, cell x on bit x
+    flags = (flags | flags >> 3) & 0x03030303u;
+    flags = (flags | flags >> 6) & 0x000F000Fu;
+    return (uint8_t)(flags | flags >> 12);
+}
+
 // Topple every unstable live cell of the pile `row` once, together. Counting (kWhere false) skips the lost grains and
-// columns, which only a sounded hit needs.
+// columns, which only a sounded hit needs; `fell`: the cells it toppled are added to it, for the face.
 template <bool kWhere = true>
-Wave wave(uint32_t* row, int n) {
+Wave wave(uint32_t* row, int n, uint8_t* fell = nullptr) {
     const uint32_t live = liveMask(n);
     uint32_t u[kSide];
     uint32_t any = 0;
@@ -91,6 +97,7 @@ Wave wave(uint32_t* row, int n) {
         row[r] = row[r] - (m << 2) + in;
         w.cells += sum8(m);
         if (kWhere) {
+            fell[r] |= rowBits(m);
             w.lost += (int)(m & 1) + (int)(m >> (4 * (n - 1)) & 1);   // over the left and right edges
             w.cols += sum8(m & 0x10101010u) + 2 * sum8(m & 0x11001100u) + 4 * sum8(m & 0x11110000u);
         }
@@ -187,17 +194,24 @@ void emit(WorldOut& out, uint8_t ch, int vel, uint8_t value, int rank) {
     out.hits[out.n++] = WorldHit{ch, (uint8_t)(vel > 127 ? 127 : vel < 1 ? 1 : vel), value, (uint8_t)(rank < cap::kRanks ? rank : cap::kRanks - 1)};
 }
 
+// The cells just toppled join the avalanche's (a new one starts clean).
+void sweep(State& s, bool fresh) {
+    for (int r = 0; r < kSide; ++r) s.swept[r] = (uint8_t)((fresh ? 0 : s.swept[r]) | s.fell[r]);
+}
+
 // One release hit: `group` waves of the real pile.
 void fire(State& s, WorldOut& out) {
     Wave sum{0, 0, 0};
+    memset(s.fell, 0, sizeof s.fell);
     for (int g = 0; g < s.group; ++g) {
-        const Wave w = wave(s.row, s.n);
+        const Wave w = wave(s.row, s.n, s.fell);
         sum.cells += w.cells;
         sum.lost += w.lost;
         sum.cols += w.cols;
     }
     if (!sum.cells) { s.hitsLeft = 0; return; }
     if (!s.hitNo) s.load = 0;   // the dam opens: what it held lets go
+    sweep(s, !s.hitNo);
     s.toppled = (uint16_t)(s.toppled + sum.cells > 65535 ? 65535 : s.toppled + sum.cells);
     s.grains = (uint16_t)(s.grains - sum.lost);
     s.dust = 0;
@@ -212,41 +226,81 @@ void fire(State& s, WorldOut& out) {
     if (s.hitNo < 255) ++s.hitNo;
 }
 
-void pour(State& s, const WorldIn& in, WorldOut& out, bool dammed) {
-    const uint8_t* k = in.knobs;
-    const uint32_t q = pourQ8(k[kPour]);
-    s.acc = (uint16_t)(s.acc + q > kMaxOwedQ8 ? kMaxOwedQ8 : s.acc + q);
-    const uint32_t r = core::rnd(in.seed, 0, s.steps++, kPurposePour);
-    // A grain falls when one is owed, on a coin toss unless two are: the trickle keeps its rate, not a grid.
-    if (s.acc < 256 || (s.acc < 512 && (r & 1))) return;
-    s.acc -= 256;
-    if (s.load < 255) ++s.load;
-    const int n = s.n, rad = siteRadius(k[kSite], n), centre = n / 2;
+// Does a grain fall on the pour's step `step` with `acc` owed (this step's POUR added)? One is owed, on a coin toss unless two are: the trickle keeps
+// its rate, not a grid. `r` is that step's draw.
+bool falls(const WorldIn& in, uint32_t step, uint32_t acc, uint32_t& r) {
+    r = core::rnd(in.seed, 0, step, kPurposePour);
+    return acc >= 256 && (acc >= 512 || !(r & 1));
+}
+uint32_t owed(uint32_t q, uint32_t acc) {   // grains owed after a step's POUR, Q8
+    return acc + q > kMaxOwedQ8 ? kMaxOwedQ8 : acc + q;
+}
+
+// Where the grain of draw `r` lands, on the step at `tick`: near the centre by SITE, or anywhere when Mischief throws it (`thrown`).
+uint8_t siteOf(const State& s, const WorldIn& in, uint32_t r, Tick tick, bool& thrown) {
+    const int n = s.n, rad = siteRadius(in.knobs[kSite], n), centre = n / 2;
     const uint32_t site = core::nth(r, 1);
     int row = centre + (int)(site % (uint32_t)(2 * rad + 1)) - rad;
     int col = centre + (int)((site >> 16) % (uint32_t)(2 * rad + 1)) - rad;
+    thrown = false;
     if (in.mischief) {
-        const uint32_t m = core::rnd(in.seed, 0, in.tick, kPurposeMischief);
+        const uint32_t m = core::rnd(in.seed, 0, tick, kPurposeMischief);
         if ((m & 0xFFFF) < in.mischief * kMischiefScale) {
             const int at = (int)core::below(core::nth(m, 1), (uint32_t)(n * n));
-            if (at / n != row || at % n != col) out.mischiefFired = 1;
+            thrown = at / n != row || at % n != col;
             row = at / n;
             col = at % n;
         }
     }
     row = row < 0 ? 0 : row >= n ? n - 1 : row;
     col = col < 0 ? 0 : col >= n ? n - 1 : col;
+    return (uint8_t)(row * kSide + col);
+}
+
+void pour(State& s, const WorldIn& in, WorldOut& out, bool dammed) {
+    s.acc = (uint16_t)owed(pourQ8(in.knobs[kPour]), s.acc);
+    uint32_t r;
+    if (!falls(in, s.steps++, s.acc, r)) return;
+    s.acc -= 256;
+    if (s.load < 255) ++s.load;
+    const int n = s.n;
+    bool thrown;
+    const uint8_t at = siteOf(s, in, r, in.tick, thrown);
+    if (thrown) out.mischiefFired = 1;
+    const int row = at / kSide, col = at % kSide;
     int v = cellAt(s, row, col);
-    if (v < kCellMax && !(dammed && unstable(s.row, n))) {
+    s.rolled = !(v < kCellMax && !(dammed && unstable(s.row, n)));
+    if (!s.rolled) {
         s.row[row] += 1u << (4 * col);
         ++v;
         ++s.grains;
         s.primed = (uint8_t)(s.primed + (v == kTopple - 1) - (v == kTopple));
         if (dammed && v == kTopple) startPlan(s);   // the pile is dammed and frozen from here: count its release ahead
     }
-    s.lastDrop = (uint8_t)(row * kSide + col);
+    s.lastDrop = at;
+    s.dropAge = 0;
     const int h = v < kGrainTallest ? v : kGrainTallest;
     emit(out, kGrain, kGrainBase + kGrainStep * h, (uint8_t)(n > 1 ? col * 127 / (n - 1) : 64), 0);
+}
+
+// The hopper looks ahead: the pour's draws are its steps', so the next grain's site is known before it falls. The face moves the hopper there and
+// lets the grain go in time to land on its sound. Changes no hit. Called on a step's second tick.
+void aim(State& s, const WorldIn& in, Tick window, Tick phrase) {
+    const uint32_t q = pourQ8(in.knobs[kPour]);
+    uint32_t acc = s.acc;
+    const Tick step0 = in.tick - 1;
+    uint8_t at = kNoAim, wait = 0;
+    for (int i = 1; i <= kAimSteps && at == kNoAim; ++i) {
+        const Tick tick = step0 + (Tick)i * cap::kTicksPerStep;
+        if (tick % phrase >= window) break;   // the pour rests while the dam lets go
+        acc = owed(q, acc);
+        uint32_t r;
+        bool thrown;
+        if (falls(in, s.steps + (uint32_t)i - 1, acc, r)) { at = siteOf(s, in, r, tick, thrown); wait = (uint8_t)i; }
+    }
+    s.aimAge = at != s.aim || s.dropAge <= 1 ? 0 : s.aimAge < 255 ? (uint8_t)(s.aimAge + 1) : s.aimAge;
+    s.aim = at;
+    s.aimIn = wait;
 }
 
 void reset(void* p, uint32_t seed, const uint8_t* knobs) {
@@ -258,7 +312,8 @@ void reset(void* p, uint32_t seed, const uint8_t* knobs) {
         setCell(s, i / kSide, i % kSide, h < 2 ? 0 : h < 4 ? 1 : h < 9 ? 2 : 3);
     }
     s.n = (uint8_t)side(knobs[kSize]);
-    s.dust = 255;
+    s.dust = s.dropAge = 255;
+    s.aim = kNoAim;
     count(s);
 }
 
@@ -273,6 +328,8 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
         count(s);
     }
     if (s.dust < 255) ++s.dust;
+    if (s.dropAge < 255) ++s.dropAge;
+    s.sub = (uint8_t)(in.tick % cap::kTicksPerStep);
 
     const int hold = holdBars(k[kHold]);
     const Tick phrase = (Tick)(hold ? hold : 1) * kTicksPerBar;
@@ -310,8 +367,11 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
         s.hitsLeft = 0;
         s.planStage = kPlanNone;
         if (in.tick % kLiveWave == 0) {
-            Wave w = wave(s.row, s.n);
+            uint8_t fell[kSide] = {};
+            Wave w = wave(s.row, s.n, fell);
             if (w.cells) {
+                memcpy(s.fell, fell, sizeof s.fell);
+                sweep(s, !s.toppled);
                 if (!s.toppled) s.hitNo = 0;
                 s.toppled = (uint16_t)(s.toppled + w.cells);
                 s.grains = (uint16_t)(s.grains - w.lost);
@@ -327,6 +387,7 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
         }
     }
     if (pouring && in.tick % cap::kTicksPerStep == 0) pour(s, in, out, hold != 0);
+    if (in.tick % cap::kTicksPerStep == 1) aim(s, in, hold ? phrase - kTicksPerBeat : phrase, phrase);   // the tick after, so no tick does both
 
     // Readings. Tension: half the load (grains fallen since the dam last opened, full at a phrase's worth of
     // pour), half the grains on the pile rescaled around the critical mean. Phase: where the phrase is (a bar
