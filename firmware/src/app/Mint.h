@@ -48,7 +48,7 @@ inline bool fxOf(const Project& pj, const TempEdit& e, int d, const CardCtx& c, 
     const Ground& g = pj.grounds[c.ground];
     const size_t gAt = parts::groundAt(c.ground);
     f = MintFx{0, (uint8_t)CardTarget::None, 0, 0, (int16_t)d, 0};
-    if (within(e.off, offsetof(Project, sounds), sizeof(Project::sounds))) {
+    if (within(e.off, parts::kSounds, sizeof(Project::sounds))) {
         const size_t in = (e.off - parts::kSounds) % sizeof(Sound), lane = parts::laneOf(e.off);
         if (e.wide != 2 || !within((uint32_t)in, offsetof(Sound, colour), sizeof(int16_t) * engines::colour::kParams) || (in - offsetof(Sound, colour)) % 2) return false;
         f.what = (uint8_t)CardDo::Offset;
@@ -56,7 +56,7 @@ inline bool fxOf(const Project& pj, const TempEdit& e, int d, const CardCtx& c, 
         laneTarget(pj, g, c, (int)lane, f);
         return true;
     }
-    if (e.off == offsetof(Project, fx) + offsetof(FxSettings, comp) + sizeof(int16_t) * kFxDuckDepth && e.wide == 2) { f.what = (uint8_t)CardDo::Duck; return true; }
+    if (e.off == parts::kFx + offsetof(FxSettings, comp) + sizeof(int16_t) * kFxDuckDepth && e.wide == 2) { f.what = (uint8_t)CardDo::Duck; return true; }
     if (e.wide != 1) return false;
     if (e.off == offsetof(Project, swing)) { f.what = (uint8_t)CardDo::Swing; return g.swing == kFollowSwing; }   // (heard only while the Ground follows)
     if (e.off == gAt + offsetof(Ground, swing)) { f.what = (uint8_t)CardDo::Swing; return e.home != kFollowSwing && g.swing != kFollowSwing; }

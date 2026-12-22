@@ -110,7 +110,7 @@ DBOY_COLD inline void tempHome(Project& pj, const TempLog& t) {
 // is kept, app/KitSwap.h).
 // `lane`: that lane's sound alone.
 DBOY_COLD inline void tempVoid(TempLog& t, Project* home = nullptr, int lane = -1) {
-    constexpr size_t kFrom = offsetof(Project, sounds), kFxAt = offsetof(Project, fx);
+    constexpr size_t kFrom = parts::kSounds, kFxAt = parts::kFx;
     if (!tempAway(t) && !t.gliding) return;
     bool any = false;
     for (int i = 0; i < t.n; ++i) {
@@ -226,7 +226,7 @@ class TempOverlay : public Overlay {
 // range, tuning), which are guarded; an engine's values there are its own parameters 64 to 71, in scope as the rest (release review A18).
 template <class Scope, class Guard>
 constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t samplers = 0) {
-    constexpr size_t kSounds = offsetof(Project, sounds);
+    constexpr size_t kSounds = parts::kSounds;
     constexpr size_t kGlob = (size_t)PG_GLOB * kParamsPerPage;   // a sound's GLOBAL page: part-wide settings, never a tweak
     static_assert(kGlob + kParamsPerPage <= (size_t)cap::kSoundParams, "GLOBAL is inside a sound's values");
     scope(offsetof(Project, master), 1, 1, false);
@@ -254,7 +254,7 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t sampler
         guard(s + offsetof(Sound, midiCh), 2);
     }
     {   // the shared effects: every value but the setup ones
-        const size_t f = offsetof(Project, fx);
+        const size_t f = parts::kFx;
         const size_t dm = f + offsetof(FxSettings, delay) + kFxModel * 2, rm = f + offsetof(FxSettings, reverb) + kFxModel * 2;
         scope(f, dm - f, 2, false);
         guard(dm, 2);
@@ -312,7 +312,7 @@ inline uint32_t tempSoundsMoved(const Project& pj, const TempLog& log) {
     uint32_t m = 0;
     for (int i = 0; i < log.n; ++i) {
         const TempEdit& e = log.e[i];
-        const uint32_t from = e.off - (uint32_t)offsetof(Project, sounds), s = from / (uint32_t)sizeof(Sound);   // (an offset before the sounds, or a void one, wraps past them)
+        const uint32_t from = e.off - (uint32_t)parts::kSounds, s = from / (uint32_t)sizeof(Sound);   // (an offset before the sounds, or a void one, wraps past them)
         if (s < (uint32_t)cap::kLanes && from % sizeof(Sound) - offsetof(Sound, params) < sizeof(Sound::params) && tempGet(pj, e) != e.home) m |= 1u << s;
     }
     return m;
