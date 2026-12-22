@@ -48,8 +48,16 @@ void BrowseMode::emptyLine(Text& why, Text& todo) const {
     if (alts_) { why.add("NO ALTERNATES FOR THIS LANE"); todo.add("TURN THE FIRST KNOB RIGHT"); return; }
     if (!p_.isSamplerPart(p_.curSound())) { why.add("NO SOUNDS HERE"); return; }
     if (!p_.samples().count) { why.add("NO SAMPLES ON CARD"); todo.add("PUT WAV FILES ON IT"); return; }
-    why.add("NO ").add(srole_ > 0 ? roleDesc((uint8_t)soundRoleAt(srole_ - 1)).name : "SAMPLES").add(" IN ").add(catName(cat_));
+    const char* what = srole_ > 0 ? roleDesc((uint8_t)soundRoleAt(srole_ - 1)).name : "SAMPLES";
+    if (!roleOnCard()) { why.add("NO ").add(what).add(" SAMPLES"); todo.add(GLYPH_SHIFT " + TYPE MAKES IT A SYNTH LANE"); return; }   // (a lead: every one is a synth's)
+    why.add("NO ").add(what).add(" IN ").add(catName(cat_));
     todo.add("TURN ROLE OR CATEGORY TO ALL");
+}
+
+bool BrowseMode::roleOnCard() const {
+    if (srole_ <= 0) return true;
+    for (int i = 0; i < p_.samples().count; ++i) if (p_.samples().items[i].role == (uint8_t)soundRoleAt(srole_ - 1)) return true;
+    return false;
 }
 
 bool BrowseMode::sampleListed(int i) const {
@@ -268,7 +276,7 @@ void BrowseMode::preview() {
 // OK: the preset on the part, or the sample on the lane; then back to where the player came from
 void BrowseMode::load() {
     const int it = item(idx_);
-    if (it < 0) { p_.say(p_.isSamplerPart(p_.curSound()) && !p_.samples().count ? Toast::NoSamplesOnCard : Toast::NoPresetsHere); return; }
+    if (it < 0) { p_.say(!p_.isSamplerPart(p_.curSound()) ? Toast::NoPresetsHere : !p_.samples().count ? Toast::NoSamplesOnCard : roleOnCard() ? Toast::NoPresetsHere : Toast::ShiftForSynth); return; }
     if (p_.transport().songKit.on) { p_.say(Toast::SongHasKit); return; }
     Project& pj = p_.project();
     if (p_.isSamplerPart(p_.curSound())) {

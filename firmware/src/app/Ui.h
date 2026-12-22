@@ -217,15 +217,23 @@ class Ui : public Panel, public ViewSource {
     void writeRecorded();   // the taps REC was on for, as the sequencer placed them (Transport::recorded)
     void openRecorder();
     // A take (app/Take.h): with REC on while the song plays, a landing goes out marked, the sequencer says where it landed, and the song gets them
-    // together, one gesture: when REC goes off (once the ones on their way have landed), at STOP, and before the song comes round again.
+    // together, one gesture: when REC goes off (once the ones on their way have landed), at STOP, at a save, and before the song comes round again.
+    // Only writeTake empties a take (and leaveSong, which leaves it in the song that goes).
     bool post(core::Landing l) { return post(l, taking()); }   // false: the queue is full
     bool post(core::Landing l, bool rec);
     void takeTick();
-    void writeTake();
+    void takeHits();               // what the sequencer has said so far goes into the take
+    void writeTake();              // those too, then all of it into the song: a gesture
+    void keepTake();               // (its second half)
+    bool takeAlone(const Undo::Tag* top, bool again);   // UNDO, REDO while recording: the take's last change, if no gesture has it
+    void takeTurn(const Undo::Tag& t, bool again);      // the take's changes in a gesture that went back or came again
+    void songSays(const TakeHit& h, bool again);        // a lane's mute was the song's before the hand's, and is again
+    void landName(Str<40>& out, const core::Landing& l) const;
     int putTake();                 // the take into the project, no gesture; how many changes had no room
     uint16_t draftStep_ = 0;       // Transport::pstep as the run last had it: where a STOP cut the song being made
     uint8_t takeSlots_ = 0;        // slots a song made by playing it got, until the panel has said so
     Take take_;
+    uint32_t takeFrom_ = 0;        // Undo::opened() as the song being made began: nothing older is undone under it
     uint8_t takeWaits_ = 0;        // marked landings the sequencer has not answered
     uint8_t takeRound_ = 0;        // the song's round (Transport::songRound) the take's changes are of
     uint8_t takeKit_ = 0;          // KitSwapLog::landed, as last seen
@@ -366,7 +374,8 @@ class Ui : public Panel, public ViewSource {
     bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller
     void learnFrom(int cc, int channel);
     MorphHold morph_;           // MORPH (app/Learned.h): what the last TEMP hold turned
-    bool morphing_ = false;     // the pedal holds TEMP, not the key
+    int morphAt_ = 0;           // where the pedal is, while it holds TEMP
+    int groundNow() const { return tp_.pat < kGrounds ? tp_.pat : 0; }
     int8_t morphWant_ = -1;     // the pedal's last word, not acted on yet (-1: none)
     void morphTo(int cc);
     void stepWritten(const StepCore& st);   // a hand put a step on or off: says so when the lane plays something else and it will not be heard

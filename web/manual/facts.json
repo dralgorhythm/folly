@@ -300,6 +300,7 @@
   "NameTaken": "NAME ALREADY TAKEN",
   "CannotSaveThat": "CANNOT SAVE THAT",
   "PresetUnreadable": "PRESET UNREADABLE",
+  "ShiftForSynth": " + TYPE: SYNTH LANE",
   "ShiftChangesInstrument": " + TURN CHANGES TYPE",
   "LetGoOfTemp": "LET GO OF TEMP FIRST: LEFT S",
   "KitTookTweak": "THE NEW SOUNDS LET YOUR TWEAK GO",

@@ -1,0 +1,1 @@
+| 2026-12-22 | sampler lead | New state browse-no-lead: SOUNDS on a sampler lane with a ROLE no sample has names SHIFT + TYPE | it said to turn CATEGORY to ALL, which finds no lead either | integrator (R25) |

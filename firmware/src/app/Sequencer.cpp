@@ -881,14 +881,17 @@ DBOY_COLD void Sequencer::take(core::Tick t, const core::Landing& l) {
     core::Landing kept = l;
     if (l.kind == core::LandKind::MuteFlip && l.a < kLanes) {
         kept.kind = core::LandKind::MuteSet;
-        h.was = app::laneMuted(pj_, tp_, l.a);
+        h.was = laneMuteSet(pj_, tp_, l.a);   // (a card may silence the lane besides: that is the card's change)
+        h.wasSel = tp_.songMutes >> l.a & 1;
     }
     const int card = landSubject(pj_, l) - kSubjectCards;
     if (card >= 0 && card < kTableSlots) {
         h.was = tp_.cards.idAt((CardSlot)card);
         h.wasSel = tp_.cards.slot((CardSlot)card).sel & ~kSongsCard;
     }
+    const uint32_t before = tp_.landed;
     const bool landed = landOne(t, l);
+    if (tp_.landed != before) h.landed = tp_.landed;
     if (kept.kind == core::LandKind::MuteSet) kept.v = pj_.sounds[l.a].mute;
     h.round = tp_.songRound;
     if (landed && running_ && tp_.draft.on && rowStores(kept.kind)) {
@@ -960,7 +963,11 @@ DBOY_COLD void Sequencer::rowEnter(core::Tick t) {
         if (pj_.rowEvents[i].step >= rowSlotSteps(pj_, pj_.rowEvents[i].slot)) continue;   // (past its slot's end: it never plays)
         if (l.kind == core::LandKind::MuteSet && l.a < kLanes) mute[l.a] = i;
         else if (l.kind == core::LandKind::Fill) fill = i;
-        else if (l.kind == core::LandKind::CardLift && l.a < kTableSlots) { top[l.a] = under[l.a]; under[l.a] = -1; }
+        else if (l.kind == core::LandKind::CardLift && l.a < kTableSlots) {
+            const auto is = [&](int e) { return e >= 0 && pj_.rowEvents[e].what.v == l.v; };
+            if (l.v && !is(top[l.a])) { if (is(under[l.a])) under[l.a] = -1; }   // (the card it names: Performers::cardLand)
+            else { top[l.a] = under[l.a]; under[l.a] = -1; }
+        }
         else if (l.kind == core::LandKind::CardLand) {
             CardDef own;
             const CardDef* d = cardOf(pj_, l.v, own);
