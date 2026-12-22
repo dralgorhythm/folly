@@ -21,6 +21,7 @@ namespace app {
 
 constexpr uint32_t kTurnLitMs = 600;   // a knob's capsule stays lit this long after its last detent
 constexpr uint32_t kShiftMapMs = 350;  // SHIFT held this long alone draws the panel map (a quick SHIFT + gesture never flashes it)
+constexpr int kMixLaneKnobs = 4;   // MIX: the top row is the lane's, the bottom the whole mix
 constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kBusyHoldMs = 10000;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -208,6 +209,10 @@ void Ui::gestures(UiFrameState& f) const {
     Bind b[8];   // count-ok: the eight knobs
     bindings(b);
     const uint8_t rest = pattern().rest, energy = tp_.playing ? tp_.energy : tp_.fill ? (uint8_t)EN_PEAK : rest;   // (stopped, FILL held shows its steps)
+    f.group = mixGroup();
+    int more = -1;
+    for (int l = 0; l < kLanes; ++l) more += f.group >> l & 1;
+    for (int i = 0; f.group && i < kMixLaneKnobs; ++i) f.cells[i].label.add(" +").num(more);   // LEVEL 1 +2: lane 1 and two others
     const bool held = fillHold_ != FH_NONE || energy != rest;   // from the press: it climbs (or drains) from rest to the bar line
     for (int i = 0; i < 8; ++i) {   // count-ok: the eight knobs
         f.home[i] = homeBar(b[i]);
@@ -260,6 +265,11 @@ const Ui::HomeBar* Ui::homeOf(const Bind& b) const {
         if (h.knob.id == b.id && h.knob.arg == b.arg && h.knob.bd == b.bd && h.mode == ps.mode && h.face == face() && h.sel == ps.sel) return &h;
     }
     return nullptr;
+}
+
+uint16_t Ui::mixGroup() const {
+    const uint16_t all = (uint16_t)(mixHeld_ | 1u << ps.sel);
+    return ps.mode == Mode::Mixer && mixHeld_ && all != 1u << ps.sel ? all : 0;
 }
 
 float Ui::homeBar(const Bind& b) const {
@@ -411,7 +421,7 @@ void Ui::turn(int enc, int detents) {
     }
     if (tracker()) stepMode_.touch(b[enc]);
     // held TEMP keeps what the turn moved, to put it back on release (a setup move, tempo or a MODEL, is not TEMP's: it stays)
-    const Temp::Edit took = tempTurn(&b[enc], detents * coarse);
+    const Temp::Edit took = tempTurn(&b[enc], detents * coarse, nullptr, enc < kMixLaneKnobs ? mixGroup() : 0);
     if (took == Temp::Taken && c.bar >= 0.0f && homeCount_ < cap::kTempEdits && !homeOf(b[enc]))
         homes_[homeCount_++] = {b[enc], ps.mode, (int8_t)face(), (int8_t)ps.sel, c.bar < 1.0f ? c.bar : 1.0f};
     dirty();
@@ -420,8 +430,14 @@ void Ui::turn(int enc, int detents) {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // navigation
 
-Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to) {
-    const auto change = [&] { if (bd) apply(*bd, d); else tempPut(pj_, *to, d); };   // (one lambda: Temp::edit is built once, 1.8 KB of flash)
+Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t group) {
+    const auto change = [&] {   // (one lambda: Temp::edit is built once, 1.8 KB of flash)
+        if (!bd) { tempPut(pj_, *to, d); return; }
+        apply(*bd, d);
+        Bind other = *bd;
+        for (int l = 0; l < kLanes; ++l)
+            if (l != ps.sel && group >> l & 1) { other.arg = (decltype(other.arg))l; apply(other, d); }
+    };
     const Temp::Edit took = temp_.edit(pj_, tp_.pat < kGrounds ? tp_.pat : 0, change);
     if (took == Temp::Full) say(Toast::TempFull);
     return took;
@@ -430,6 +446,7 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to) {
 void Ui::setMode(Mode m, int page) {
     if (ps.mode == Mode::Record && m != Mode::Record) recordMode_.leave();
     ps.enterMode(m, page);
+    mixHeld_ = 0;
     dirty();
 }
 
@@ -1498,7 +1515,10 @@ void Ui::pressLayer(int i) {
         ps.cursor = idx;
         step(ps.sel, idx).flags ^= kStepOn;
         dirty();
-    } else selectLane(i);
+    } else {
+        if (ps.mode == Mode::Mixer) mixHeld_ |= (uint16_t)(1u << i);
+        selectLane(i);
+    }
 }
 
 // STEP on a KEY or CHORD lane (H04c, design 14.5): the lane keys are ten notes, BASE and up (KEY: scale degrees, CHORD: chord tones); a FREE
@@ -1594,6 +1614,7 @@ void Ui::layerDown(int i) {
 }
 
 void Ui::layerUp(int i) {
+    if (mixHeld_ >> i & 1) { mixHeld_ &= (uint16_t)~(1u << i); press(); dirty(); }   // (what turns next is another gesture)
     for (int s = 0; s < cap::kSendSlots; ++s) {   // a held throw ends with its key (a latched one stays)
         const uint32_t bit = 1u << i;
         if (!(throwHeld_[s] & bit)) continue;
