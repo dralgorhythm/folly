@@ -3,7 +3,8 @@
 //
 // A knob the song has moved, or the hand while it records, is held here (KnobLog): where its value is, the project's own to go home to, and what it
 // was last set to. The value is set at the song's own level, under the cards and under TEMP (Overlay), as a card's is: a card's offset stays on it
-// and a held TEMP stays over it. A glide is worked out for every block, from one step line to the next.
+// and a held TEMP stays over it. A glide is worked out for every block, from one step line to the next; an
+// engine's own knobs move on the step lines alone (a voice keeps the patch it started with, so what is between them nobody would hear).
 //
 // The hand wins: a knob turned while the song plays is the hand's until the next slot. Anything else that writes a held value (a preset, a kit, UNDO's
 // own way back) makes it the project's again, and the song lets go of it.
@@ -102,7 +103,7 @@ class SongKnobs {
             if (h.hand) continue;
             const KnobNow now = knobNow(pj_.moves, slot, h.knob, step, h.jumps);
             h.from = now.from;
-            h.to = now.to;
+            h.to = h.knob.kind == MoveKind::Sound ? now.from : now.to;
             if (!now.moved) { h.from = h.to = 0; continue; }
             gliding_ = gliding_ || now.from != now.to;
             if (!set(h, now.from, over)) { drop(i--); continue; }
