@@ -949,7 +949,29 @@ void Ui::keepNextPhrase(int ln) {
     if (at < 0 || bank.at(at).id == own->id) return;
     undo_.wide();   // (the project's phrase table)
     const AudioHold hold(engine_);
-    keepPhrase(pj_, bank.at(at));
+    uint16_t under[kTableSlots * cap::kCardMoves];
+    keepPhrase(pj_, bank.at(at), under, tp_.cards.phrasesUnder(under, (int)(sizeof(under) / sizeof(under[0]))));
+}
+
+// The same for NewDrums: of the bank's phrases for each drum lane, the one this roll scores highest, so it is the one the card finds there.
+void Ui::keepNewDrums(uint8_t sel) {
+    uint16_t spare[kTableSlots * cap::kCardMoves + kLanes];
+    int n = tp_.cards.phrasesUnder(spare, kTableSlots * cap::kCardMoves);
+    const PhraseBank& bank = phrases();
+    undo_.wide();   // (the project's phrase table)
+    for (int l = 0; l < kLanes; ++l) {
+        if (!CardTable::drumLane(pj_, pattern(), sel, l)) continue;
+        const LaneHead& h = pattern().lanes[l];
+        int best = -1;
+        for (int i = 0; i < bank.count(); ++i) {
+            const Phrase& p = bank.at(i);
+            if (!CardTable::drumsMayPlay(pj_, l, p) || (h.source == SRC_PHRASE && h.phrase == p.id)) continue;
+            if (best < 0 || CardTable::drumsScore(sel, l, p.id) > CardTable::drumsScore(sel, l, bank.at(best).id)) best = i;
+        }
+        if (best < 0) continue;
+        const AudioHold hold(engine_);
+        if (keepPhrase(pj_, bank.at(best), spare, n) >= 0) spare[n++] = bank.at(best).id;
+    }
 }
 
 void Ui::handKey(int slot) {
@@ -961,15 +983,21 @@ void Ui::handKey(int slot) {
     const bool lift = tp_.cards.idAt(d->slot) == id;
     undo_.name(d->name);
     undo_.lands(d->name);
-    if (!lift)
-        for (int i = 0; i < d->nFx; ++i) if (d->fx(i).what == CardDo::NextPhrase) keepNextPhrase(ps.sel);
+    uint8_t sel = (uint8_t)ps.sel;   // (with NewDrums' roll over it)
+    for (int i = 0; !lift && i < d->nFx; ++i) {
+        if (d->fx(i).what == CardDo::NextPhrase) keepNextPhrase(ps.sel);
+        if (d->fx(i).what != CardDo::NewDrums) continue;
+        drumRoll_ = (uint8_t)((drumRoll_ + 1) % kRolls);
+        sel = (uint8_t)(sel | drumRoll_ << kRollShift);
+        keepNewDrums(sel);
+    }
     if (!tp_.playing) {
         const uint16_t none[kLanes] = {};
         bool done;
         {
             const AudioHold hold(engine_);   // (the interrupt sees the card down, or not yet)
             TempOverlay over(pj_, tp_.temp, tp_.pat);
-            const CardCtx ctx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), (uint8_t)ps.sel, none, &over};
+            const CardCtx ctx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), sel, none, &over};
             done = lift ? tp_.cards.lift(pj_, d->slot, CardCtx{ctx.ground, tp_.cards.slot(d->slot).coveredSel, none, &over})
                         : tp_.cards.land(pj_, id, ctx);
         }
@@ -979,7 +1007,7 @@ void Ui::handKey(int slot) {
     }
     const core::LandGrid grid = ps.shift ? core::LandGrid::Step : core::LandGrid::Bar;
     const core::Landing l = lift ? core::Landing{core::LandKind::CardLift, grid, (uint8_t)d->slot, 0, id}
-                                 : core::Landing{core::LandKind::CardLand, grid, (uint8_t)ps.sel, 0, id};
+                                 : core::Landing{core::LandKind::CardLand, grid, sel, 0, id};
     if (!post(l)) { say(Toast::TooManyWaiting); return; }
     cardWait_[(int)d->slot] = barWait(grid == core::LandGrid::Bar ? id : 0, lift);
     dirty();
