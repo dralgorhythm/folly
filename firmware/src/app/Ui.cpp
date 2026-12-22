@@ -912,7 +912,7 @@ void Ui::keyUp(Key k) {
     }
 }
 
-// THROW (design 12.2, T24; latch: research/effects-multifx-borrow.md B5). The lane's send on the slot goes full while held (fx::FxSection::setThrow).
+// THROW (design 12.2, T24; it can latch). The lane's send on the slot goes full while held (fx::FxSection::setThrow).
 void Ui::throwKey(int lane) {
     const int s = ps.shift ? 1 : 0;
     const uint32_t bit = 1u << lane;

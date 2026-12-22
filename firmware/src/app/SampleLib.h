@@ -47,7 +47,7 @@ struct SampleLib {
     int catNext(int i, int dir) const;   // the next sample of i's category that way, or -1 at its end
     int catStep(int c, int dir, bool all) const;   // the nearest category that way that has samples, or c at the end. `all`: ALL is one of them
     int catsInUse(int c, int& place) const;        // how many categories have samples, and c's place among them, from 0
-    // Tags (research/instrument-design.md 16.5, C11). A folder's TAGS.TXT (tools/sample_prep.py, tools/sample_pack.py) has a line a
+    // Tags (design 16.5, C11). A folder's TAGS.TXT (tools/sample_prep.py, tools/sample_pack.py) has a line a
     // file: name, role, root (MIDI or -), three columns read elsewhere, and level (dB), tab-separated, # comments. Tags samples first..end-1 (one
     // folder's) by file name, capitals not counted; returns how many. `text` need not end on a whole line: the rest is left over.
     // A sample no line names keeps the role its folder's name gives (roleOfFolder).

@@ -1,5 +1,5 @@
 // Aftershock groove bounds, committed before the kernel. Aftershock is not in the demo set, so the demo
-// deputy set none in research/kernel-bounds.md; these are S09's, drawn from audit 03 §3.4 and §3.9, and
+// deputy set none in docs/KERNEL_BOUNDS.md; these are S09's, drawn from audit 03 §3.4 and §3.9, and
 // sent to the demo deputy with the PR. A preset that sounds right but breaks one goes back to the deputy,
 // never a wider number here.
 //

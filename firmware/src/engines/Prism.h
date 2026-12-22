@@ -1,7 +1,7 @@
 #ifndef __ENGINES_PRISM_H
 #define __ENGINES_PRISM_H
 
-// PRISM, the macro oscillator (research/classic-engine-plan.md in the project files; issue #364): one oscillator core with a MODEL knob and
+// PRISM, the macro oscillator (issue #364): one oscillator core with a MODEL knob and
 // three macros per model, SHAPE, TIMBRE and MORPH, each musical over its whole travel; a sub an octave down and noise; then a per-voice
 // filter with its own decaying envelope and an ADSR amplitude envelope. Written natively from public techniques (polyBLEP steps applied as
 // events with one sample of look-ahead, Simper's TPT state-variable filter, Zavalishin's zero-delay ladder, integrated-wavetable

@@ -11,7 +11,7 @@
 namespace board {
 namespace {
 
-// K0 (docs/BOARD_TESTING.md, /mnt/project-files/board/k0-run-sheet.md). Append-only in spirit: a later session is a new table.
+// K0 (docs/BOARD_TESTING.md). Append-only in spirit: a later session is a new table.
 const SessionRun kK0[] = {
     {"baseline 550", 550, SessionScene::Boot, 1, LoadNone, 90},
     {"baseline 520", 520, SessionScene::Boot, 1, LoadNone, 90},
@@ -20,7 +20,7 @@ const SessionRun kK0[] = {
     {"stress+io 520", 520, SessionScene::Stress, 0, LoadBrowse, 60},
     {"screen tour 520", 520, SessionScene::Stress, 0, LoadTour, 64},
 };
-// K1 (/mnt/project-files/board/k1-run-sheet.md): where the stress peak and the effects' cycles go, the display split over passes, and key taps (S07) with each
+// K1: where the stress peak and the effects' cycles go, the display split over passes, and key taps (S07) with each
 const SessionRun kK1[] = {
     // first, while the person who powered it on is still there: the screen asks for the taps (DEMO V0 playing)
     {"taps pass 0", 520, SessionScene::Boot, 1, LoadTaps, 40, 0},
@@ -33,7 +33,7 @@ const SessionRun kK1[] = {
     {"tour pass 0", 520, SessionScene::Stress, 0, LoadTour, 64, 0},
     {"tour pass 4000", 520, SessionScene::Stress, 0, LoadTour, 64, 4000},
 };
-// K2 (/mnt/project-files/board/k2-run-sheet.md, issue #183): the v10 project saved, the board switched off and on by hand, the save loaded
+// K2 (issue #183): the v10 project saved, the board switched off and on by hand, the save loaded
 // and played; a full mix with the governor on; the reverb's cost split into maths and cache misses (P09 #242); where note starts go
 const SessionRun kK2[] = {
     {"save + full mix gov", 520, SessionScene::Stress, 1, LoadSave, 60, 4000, FxFull},
@@ -43,7 +43,7 @@ const SessionRun kK2[] = {
     {"reverb short lines", 520, SessionScene::Stress, 0, LoadNone, 60, 4000, FxReverbShort},
     {"tour pass 4000", 520, SessionScene::Stress, 0, LoadTour, 72, 4000},
 };
-// K3 (/mnt/project-files/board/k3-run-sheet.md, issue #184): does the full mix hold the 85% line with the governor after the sequencer fix
+// K3 (issue #184): does the full mix hold the 85% line with the governor after the sequencer fix
 // (#295); FILL's last step with every lane rolling; the demo set with the governor; the stress split for the sequencer's worst block (QEMU seq.step against board cycles)
 const SessionRun kK3[] = {
     {"full mix gov", 520, SessionScene::Stress, 1, LoadNone, 60, 4000, FxFull},
@@ -105,7 +105,7 @@ const SessionRun kK7[] = {
     {"old project", 520, SessionScene::Demo, 1, LoadOldProject, 30, 4000},
     {"card soak", 520, SessionScene::Demo, 1, LoadSoak, 900, 4000},
 };
-// K8 (/mnt/project-files/board/k8-run-sheet.md): what is staged and off by default, on in one build (crash guard, both recoveries, the song kept while it
+// K8: what is staged and off by default, on in one build (crash guard, both recoveries, the song kept while it
 // plays) and proven by drills that only these runs start. The person first: they play, then pull the power. Then by itself, and last the two hours
 const SessionRun kK8[] = {
     {"play by hand", 520, SessionScene::Kept, 1, LoadByHand, 3600, 4000},

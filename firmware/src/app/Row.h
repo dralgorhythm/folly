@@ -1,5 +1,5 @@
 // The song row (Project::row, Project::rowEvents): Grounds in the order a song plays them, and the changes that land along the way
-// (research/timed-events-decision.md). Here: what an edit does to it, what keeps it valid, and the cursor a player walks it with. A change
+// (design 13.1). Here: what an edit does to it, what keeps it valid, and the cursor a player walks it with. A change
 // is a core::Landing, the one a hand posts, so a song, a take and (later) a Round are one kind of data and one player.
 // The cursor is plain arithmetic on the project: the sequencer owns one and asks it, at a step line, what is due, and at a Ground's wrap,
 // what plays next. It keeps a place and no index, so a change that comes or goes while the song plays (a take, UNDO) never puts it out. Nothing here allocates or loops past cap::kRowEvents.

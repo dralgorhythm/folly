@@ -215,7 +215,7 @@ void bootProject(Project& pj, bool hits) {
     refreshIdle(pj);
 }
 
-// ---- DEMO V0: A minor at 116, the performable demo set as far as the model before the cutover could play it (research/demo-plan.md section 3). Four
+// ---- DEMO V0: A minor at 116, the performable demo set as far as the model before the cutover could play it (tests/demo/test_demo_v0.cpp). Four
 // two-bar Grounds: an opening, a build, a peak and a break with no kick, played OPEN 4, BUILD 4, PEAK 4, BREAK 2, PEAK 2 passes, so a scripted
 // play-through (tests/demo/demo_v0.script) has an arc to judge. The hats and percussion are Euclid lanes, so FILL has something to lift. D02's set
 // replaces it; until then it is the play-through's acceptance input. It is not on the PROJECT screen's factory list: the play-through and the
