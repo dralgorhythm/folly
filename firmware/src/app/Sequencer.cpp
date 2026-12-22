@@ -1142,7 +1142,8 @@ DBOY_COLD void Sequencer::songLand(core::Tick t) {
     tp_.cards.unbase(pj_);
     const int to = s.ground < kGrounds ? s.ground : 0;
     s.left = tp_.pat;
-    songswap::first(pj_, *s.other, to);
+    const bool row = s.row;
+    songswap::first(pj_, *s.other, to, row);
     pj_.idle = 0;   // (which sounds nothing plays was the other song's answer: none is skipped until the main loop has looked again)
     tp_.cards.rebase(pj_);
     performers_.drop();   // (what glided was the other song's)
@@ -1156,6 +1157,10 @@ DBOY_COLD void Sequencer::songLand(core::Tick t) {
     ramp_.reset();
     harm_.begins(t);
     tp_.landed = tp_.landed + 1;
+    if (row) {   // (a finished song plays as one: its row from the first slot, whose Ground this is. The step that follows enters it)
+        tp_.songPlaying = 1;
+        rowStart(0);
+    }
     probe(ProbeKind::Landing, t, (int)core::kLandKinds, 0, s.posted);
     s.landed = s.posted;
 }

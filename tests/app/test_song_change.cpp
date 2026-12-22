@@ -108,6 +108,19 @@ static void testHalves() {
     *a0 = *a; *b0 = *b;
     const size_t first = songswap::first(*a, *b);
     for (int i = 0; i < songswap::kRestPieces; ++i) songswap::rest(*a, *b, i);
+    {   // with the row in the interrupt's half: still every byte once, whatever the two lists hold
+        std::unique_ptr<Project> c(new Project), d(new Project);
+        *c = *a0; *d = *b0;
+        c->moves.n = 700; d->moves.n = 3; c->nRowEvents = 5; d->nRowEvents = 128;
+        for (int i = 0; i < cap::kSongMoves; ++i) c->moves.v[i].step = (uint16_t)i, d->moves.v[i].step = (uint16_t)(i + 7);
+        for (int i = 0; i < cap::kRowEvents; ++i) c->rowEvents[i].step = (uint16_t)i, d->rowEvents[i].step = (uint16_t)(i + 9);
+        const std::unique_ptr<Project> c0(new Project(*c)), d0(new Project(*d));
+        const size_t with = songswap::first(*c, *d, 2, true);
+        for (int i = 0; i < songswap::kRestPieces; ++i) songswap::rest(*c, *d, i, 2, true);
+        c->idle = d0->idle; c->ampHeld = d0->ampHeld; d->idle = c0->idle; d->ampHeld = c0->ampHeld;
+        ok(!memcmp((const void*)c.get(), (const void*)d0.get(), sizeof(Project)) && !memcmp((const void*)d.get(), (const void*)c0.get(), sizeof(Project)), "and whole with the row in the interrupt's half");
+        printf("   with a row, 128 changes and 700 knob moves: %zu bytes\n", with);
+    }
     a->idle = b0->idle; a->ampHeld = b0->ampHeld; b->idle = a0->idle; b->ampHeld = a0->ampHeld;
     ok(!memcmp((const void*)a.get(), (const void*)b0.get(), sizeof(Project)) && !memcmp((const void*)b.get(), (const void*)a0.get(), sizeof(Project)), "the two halves exchange two songs whole");
     ok(first < 16 * 1024, "the interrupt's half of two ordinary songs is under 16 KB: " + std::to_string(first));
@@ -130,7 +143,7 @@ static void testOnTheBar() {
         ok(r.all(16, 40, kNew), "and every step from the bar line is the new song's: none missed, none of the old one");
         ok(r.isNew(), "the project is the new song, the Grounds, row and moves the main loop brings too");
         ok(r.seq->bpm() == 90, "at its own tempo");
-        ok(r.tp.playing && r.tp.pat == 0 && !r.tp.songPlaying && r.tp.nextPat < 0, "it plays on, on its first Ground, looping");
+        ok(r.tp.playing && r.tp.songPlaying && r.tp.playRow == 0 && r.tp.pat == 2 && r.tp.nextPat < 0, "it plays on as a song: its row from the first slot, on that slot's Ground");
         ok(r.tp.gstep - 16 == r.tp.pstep - 1 || r.tp.gstep - 16 == r.tp.pstep - 1 + 32, "from its first step");
         ok(!strcmp(r.other->name, "OLD ONE") && r.sv.songsLanded == 1 && !r.sv.songWaiting, "the old song waits whole where the new one did");
         ok(!r.ui->edited(), "a song just loaded has nothing unsaved");
@@ -159,7 +172,7 @@ static void testOnTheBar() {
         r.to(80); r.block(); r.block();
         ok(has(r.toast(), "REDONE: LOAD OF SLOT 4"), "REDO the same way: " + r.toast());
         r.to(100);
-        ok(r.tp.playing && r.all(70, 80, kOld) && r.all(80, 100, kNew) && r.isNew() && r.tp.pat == 0 && r.ui->loadedSlot() == 3, "the new song again from the next bar line, every step");
+        ok(r.tp.playing && r.all(70, 80, kOld) && r.all(80, 100, kNew) && r.isNew() && r.ui->loadedSlot() == 3, "the new song again from the next bar line, every step");
         undo(false);
         r.to(112); r.block(); r.block();
         r.ui->keyDown(Key::Stop); r.ui->keyUp(Key::Stop);
@@ -170,6 +183,17 @@ static void testOnTheBar() {
         undo(false);
         ok(isOld(), "as its UNDO has");
     }
+}
+
+// A song with no row loops its first Ground, as before.
+static void testNoRow() {
+    Rig r;
+    while (r.made->rowLen) rowSlotRemove(*r.made, 0);
+    ok(r.sv.saveSlot(3, *r.made), "(a song with no row is on the card)");
+    r.play(0); r.to(5);
+    r.load(3);
+    r.to(40);
+    ok(r.all(16, 40, kNew) && r.tp.playing && !r.tp.songPlaying && r.tp.pat == 0, "a song with no row comes in on its first Ground and loops it");
 }
 
 static void testSamplesLate() {
@@ -225,6 +249,7 @@ static void testStopMeanwhile() {
 }
 
 int main() {
+    testNoRow();
     testHalves();
     testOnTheBar();
     testSamplesLate();
