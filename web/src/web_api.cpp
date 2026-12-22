@@ -16,8 +16,11 @@
 #include "core/capacity/Screen.h"
 #include "HostServices.h"
 #include "app/LedRules.h"
+#include "app/HotSet.h"
+#include "app/Kit.h"
 #include "app/Model.h"
 #include "app/Params.h"
+#include "app/ProjectFile.h"
 #include "app/Roles.h"
 #include "app/SampleLib.h"
 #include "app/MidiExport.h"
@@ -376,6 +379,8 @@ struct Web {
     int16_t previewBanks[audio::kBanksPerSound] = {};   // the banks of the preset being browsed (as firmware/src/board/SampleFeed.cpp)
     int previewBankCount = 0;
     WebSamples pack;
+    KitAlts alts;           // each factory kit's alternates, and those the lanes can scroll to now, built (as firmware/src/main.cpp)
+    HotSet hot;
     int16_t lastHad[cap::kLanes] = {};   // (keepLanesSounding)
     // What is to be heard once its sample is here: a preset on a lane, or the sample itself. As on the board, the first note waits for the audio
     struct { int sample = -1, part = 0, preset = -1; } heardNext;
@@ -384,7 +389,14 @@ struct Web {
 
     Kit home;               // the player's own while the song plays on another
 
-    Web() { tp.kit.staged = &staged; tp.songKit.home = &home; }
+    Web() {
+        tp.kit.staged = &staged;
+        tp.songKit.home = &home;
+        sv.withKits();
+        alts.init(new KitAltRow[cap::kKitAltRows], cap::kKitAltRows);
+        hot.init(new HotSound[cap::kHotSet], cap::kHotSet);
+        sv.hot = &hot;
+    }
 
     uint32_t nowMs() const { return (uint32_t)(samples * 1000ull / (uint64_t)kSr) + 1000u; }
 
@@ -534,6 +546,20 @@ EMSCRIPTEN_KEEPALIVE int wb_samples_index(const uint8_t* data, int n) { return n
 EMSCRIPTEN_KEEPALIVE int wb_missing_samples(int* out, int most) { return W->missingSamples(out, most); }
 EMSCRIPTEN_KEEPALIVE int wb_sample_file(int i) { return i - W->pack.first; }   // its place in the index: the file's number
 EMSCRIPTEN_KEEPALIVE int wb_sample_add(int i, const uint8_t* data, int n) { return n >= 0 && W->pack.add(i, data, (size_t)n) ? 1 : 0; }
+
+// The card's kits: each .KIT file in the order of their names, once the samples' list is in (a kit names its samples), and ALTS.TXT. 1: taken
+EMSCRIPTEN_KEEPALIVE int wb_kit_add(const uint8_t* data, int n) {
+    struct : ByteSource {
+        const uint8_t* at; size_t left;
+        bool read(void* d, size_t k) override { if (k > left) return false; memcpy(d, at, k); at += k; left -= k; return true; }
+    } file;
+    file.at = data;
+    file.left = n > 0 ? (size_t)n : 0;
+    static Project scratch;
+    Kit* kit = W->sv.kitBank.next();
+    return kit && readKit(file, scratch, *kit, W->lib) && W->sv.kitBank.add() ? 1 : 0;
+}
+EMSCRIPTEN_KEEPALIVE int wb_kit_alts(const uint8_t* text, int n) { return n > 0 && W->alts.parse((const char*)text, (size_t)n) > 0 ? 1 : 0; }
 
 // ---- the library
 EMSCRIPTEN_KEEPALIVE int wb_preset_count() { return presetCount(); }
@@ -761,6 +787,7 @@ EMSCRIPTEN_KEEPALIVE void wb_render(float* left, float* right, int frames) {
     if (w.previewUntil && (int32_t)(w.nowMs() - w.previewUntil) >= 0) { w.previewUntil = 0; w.sv.previewOver(); }
     w.loadBanks();
     w.hearWaiting();
+    w.hot.step(*w.pj, w.alts);
     keepLanesSounding(*w.pj, *w.lib, w.lastHad);
     if (w.ui->exporting()) {   // the instrument is taken: silence, and the clock goes on
         memset(left, 0, sizeof(float) * (size_t)frames);
