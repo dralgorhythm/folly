@@ -6062,7 +6062,6 @@ static void testTrackerTiles() {
     ok(off <= 4, "the playhead on the other page is a mark under the grid: " + std::to_string(off));
 }
 
-// SOURCE's note and FILL knobs (roadmap audit M2, M7): RANGE, STRAY, REACH on a world lane, STRAY and FILL on one with steps, greyed with a reason on FREE
 // M1: the settings of a step no knob reached. NUDGE, RATCHET, ENERGY and PLAYS turn the step under the cursor; an empty step gets its note first
 static void testStepKnobs() {
     Rig r;
@@ -6139,6 +6138,7 @@ static void testOwnPhrase() {
     r.shiftKey(Key::Ok); ok(has(r.toast(), "IS EMPTY"), "nothing to keep: " + r.toast());
 }
 
+// SOURCE's note and FILL knobs (roadmap audit M2, M7): RANGE, STRAY, REACH on a world lane, STRAY and FILL on one with steps, greyed with a reason on FREE
 static void testSourceKnobs() {
     Rig r;
     r.key(Key::Osc2);
