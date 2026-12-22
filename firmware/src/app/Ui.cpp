@@ -21,7 +21,7 @@ namespace app {
 
 constexpr uint32_t kTurnLitMs = 600;   // a knob's capsule stays lit this long after its last detent
 constexpr uint32_t kShiftMapMs = 350;  // SHIFT held this long alone draws the panel map (a quick SHIFT + gesture never flashes it)
-constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 400, kBusyHoldMs = 10000;
+constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kBusyHoldMs = 10000;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // small helpers
@@ -770,9 +770,11 @@ void Ui::handKey(int slot) {
 }
 
 // DECK held, stopped (design 13.1): a lane key types its Ground into the song at the ROW cursor, and the cursor moves on, the same typing
-// move as chords and notes. Playing, the lane keys stay what they were: the song is not rewritten under the sequencer by a slip.
+// move as chords and notes. Playing a Ground, it goes to that Ground after the one playing, from any page. Playing the song, it does nothing: the
+// song is not rewritten under the sequencer by a slip.
 void Ui::rowKey(int key) {
     deckUsed_ = true;
+    if (tp_.playing && !tp_.songPlaying) { selectPattern(key); return; }
     if (tp_.playing) { say(Toast::StopToType); return; }
     if (ps.mode != Mode::Song) setMode(Mode::Song);
     deckFace_ = kDeckSong;
@@ -841,7 +843,17 @@ void Ui::tempUp() {
     dirty();
 }
 
+// Three bars acts on what is highlighted, nine dots + three bars does the page's bigger action (save, deal, now). A page with neither says so.
+static bool hasBiggerAction(Mode m) { return m == Mode::ProjectM || m == Mode::Browse || m == Mode::Sound || m == Mode::Song || m == Mode::Save || m == Mode::Record; }
+
+void Ui::okKey() {
+    const bool lanes = ps.mode == Mode::Play || ps.mode == Mode::Mixer || ps.mode == Mode::Source || ps.mode == Mode::Listen;
+    if (lanes) openPlace(viewOf(Place::Excite));   // the lane picked: its sound
+    else say(Toast::NothingToPick);
+}
+
 void Ui::pressKey(Key k) {
+    if (k == Key::Ok && ps.shift && !hasBiggerAction(ps.mode)) { say(Toast::NothingToSave); return; }
     if (controller().key(k)) return;   // the mode's own keys; the rest do the same in every mode
     switch (k) {
         case Key::Play: {
@@ -868,6 +880,7 @@ void Ui::pressKey(Key k) {
         // on a screen with a list (SONG rows, BROWSE, FX views, PROJECT card slots) the mode takes up/down; elsewhere they pick a lane
         case Key::Up: selectLane((ps.sel + 9) % kLanes); break;
         case Key::Down: selectLane((ps.sel + 1) % kLanes); break;
+        case Key::Ok: okKey(); break;
         case Key::Add: addKey(); break;
         case Key::Copy: copyKey(); break;
         case Key::Paste: pasteKey(); break;

@@ -87,8 +87,9 @@ project-unsaved d44a6c4e9914dd65
 rec b42ecf82039458b7
 rec_waits bf9acebc318292af
 save-new 4480c59b13d375c7
-save-replace 0d78c03881b19fab
+save-replace 857f4488e4c2c0ab
 shift_map 985b5ed55576194f
+shift_map_sound cf77602b2b7e59ca
 shift_map_step 48026127eab5181e
 shift_turn c006d7cc95d97346
 slice 84ea2430877eefde
