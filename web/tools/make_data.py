@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """make_data.py - the data the page loads, written to web/www/data:
      prs.bin    the preset library: for each file  u8 name length, name, u16 size, bytes  (little endian)
+     kits.bin   the card's kits (content/kits/card) and ALTS.TXT, packed the same way
      banks/     PRISM's card banks (the card's BANKS.NPK, tools/bake_banks.cpp), cut so the page fetches only what a sound plays: index.bin is the pack's
                 header, section table and every section's 48-byte head; NNN.bin is bank NNN's section
      samples/   the card's sample packs (content/packs/*/Sample): index.bin lists every folder's files and holds its TAGS.TXT, NNN.bin is file NNN's audio
@@ -25,6 +26,15 @@ for f in FOLDERS:
             blob += struct.pack("<B", len(nb)) + nb + struct.pack("<H", len(b)) + b; n += 1
 open(os.path.join(OUT, "prs.bin"), "wb").write(blob)
 print("prs.bin:", n, "files,", len(blob), "bytes")
+
+kits = os.path.join(ROOT, "content", "kits")
+names = ["ALTS.TXT"] + sorted((f for f in os.listdir(os.path.join(kits, "card")) if f.upper().endswith(".KIT")), key=str.encode)
+blob = bytearray()
+for name in names:
+    b = open(os.path.join(kits, name if name == "ALTS.TXT" else os.path.join("card", name)), "rb").read()
+    blob += struct.pack("<B", len(name.encode())) + name.encode() + struct.pack("<H", len(b)) + b
+open(os.path.join(OUT, "kits.bin"), "wb").write(blob)
+print("kits.bin:", len(names) - 1, "kits,", len(blob), "bytes")
 
 def bank_pack():
     """The pack's bytes: check_all.sh's bake when it is there and newer than what it is made from, else a fresh one (a few seconds)."""
