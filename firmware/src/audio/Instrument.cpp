@@ -488,7 +488,8 @@ void Instrument::releaseHeld(MidiHeld& m) {
 
 // ---- the clock: what the sequencer follows and what goes out. GLOBAL's CLOCK is a project's, kept the same on every part.
 // A MIDI clock has 24 ticks to a quarter note, so a step is 6. The SYNC socket gives 2 pulses to a quarter note, as the stock firmware does by default, so a pulse is 2 steps:
-// the second falls half a pulse later. Neither swings: the clock sets the time. The tempo on screen follows what comes in, for the gates and the delay.
+// the second falls half a pulse later. Neither swings: the clock sets the time. The tempo heard follows what comes in (Transport::extBpm), for
+// the gates, the delay and the screen; the song keeps its own.
 // Inside, Nemesis makes the clock it sends. Following, it passes on what it follows: its own count would drift from the master.
 static constexpr uint32_t kPulseFrames = 220;   // 5 ms
 
@@ -502,7 +503,8 @@ void Instrument::addExtStep() {
 
 void Instrument::setFollowed(int bpm) {
     bpm = bpm < 40 ? 40 : bpm > 240 ? 240 : bpm;   // (past the ends of the tempo knob the steps still follow; gates and delays go by the end)
-    if (bpm > pj_->bpm + 1 || bpm < pj_->bpm - 1 || bpm == 40 || bpm == 240) pj_->bpm = (uint16_t)bpm;   // (a flicker of one is not a change of tempo)
+    const int was = tp_->extBpm;
+    if (bpm > was + 1 || bpm < was - 1 || bpm == 40 || bpm == 240) tp_->extBpm = (uint16_t)bpm;   // (a flicker of one is not a change of tempo)
 }
 
 void Instrument::clockTick() {
@@ -544,6 +546,7 @@ void Instrument::runClock() {
         pulsePeriod_ = 0;
         halfIn_ = 0;
         halfOwed_ = false;
+        tp_->extBpm = 0;   // (the last clock's tempo is not this one's)
     }
     tp_->clockExt = source != 0;
     sinceTick_ += (int)blockFrames_;
