@@ -43,10 +43,25 @@ static void drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, co
     cv.text(F::kDisplay600_16, x, mid - 11, t.c_str(), pj.sounds[li].mute ? kDim : c, Align::Left, kLs04, 0, alpha);
 }
 
+// Energy, as a bed of embers over the rows: low and dark at BREAK, high and hot at PEAK, so FILL's climb and its drop are seen as they are
+// heard. The embers over the beat's place in the bar flare as it passes.
+static void drawEmbers(Canvas& cv, const UiFrameState& f) {
+    constexpr int kEmbers = cap::kStepsPerBar * 4, kW = 8, kFloor = 84;   // count-ok: four embers a step
+    static constexpr uint8_t kHigh[cap::kRanks] = {4, 9, 15, 23};
+    static constexpr uint32_t kHeat[cap::kRanks] = {0x5a4232, 0x964a28, 0xd4703a, 0xffdc9a};
+    const int e = f.energy < cap::kRanks ? f.energy : cap::kRanks - 1;
+    const int at = f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep % cap::kStepsPerBar : -1;
+    for (int k = 0; k < kEmbers; ++k) {
+        const int h = 2 + kHigh[e] * (5 + (k * 7 + k / 3 * 5) % 6) / 10;   // an uneven bed, the same every time
+        cv.fill(kTrackX + k * (kTrackW + 3) / kEmbers, kFloor - h, kW, h, kHeat[e], k / 4 == at ? 255 : 130, 2);
+    }
+}
+
 void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Ground& pat = ui.pattern();
     const Project& pj = ui.project();
     const TransportView& tp = f.tp;
+    drawEmbers(cv, f);
     for (int li = 0; li < kLanes; ++li) {
         const LaneHead& ln = pat.lanes[li];
         const bool mute = !ui.laneHeard(li);   // (or a solo leaves it out)
@@ -76,7 +91,10 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         } else {
             cv.text(F::kMono400_16, 32, ty, no.c_str(), kDim, Align::Right, 0, 0, kOpacity70);
         }
-        cv.fill(40, top + 6, 36, 23, lc, 255, 3);   // the lane's colour (a lane owns its sound: no part letter)
+        // the lane's colour, a lamp: at rest a shade down, and lit when the lane sounds, whatever played it (a step, a key, a world, a phrase)
+        const int glow = mute ? 0 : f.glow[li];
+        cv.fill(40, top + 6, 36, 23, glow ? mix(kWhite, lc, glow * 3 / 4) : mix(lc, kScreenBg, 175), 255, 3);
+        if (glow) cv.stroke(37, top + 3, 42, 29, 2, mix(lc, rowBg, glow), false, 255, 5);
         const bool flips = f.wait.mutes >> li & 1;
         if (flips) waitMark(cv, f.wait, 84, top + 5, 20, 25, 4);
         if (ui.soloed(li)) cv.text(F::kMono600_18, 95, ty, "S", kGood, Align::Center);

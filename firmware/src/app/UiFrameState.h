@@ -48,6 +48,8 @@ struct UiFrameState {
     uint32_t hitAgeMs = 0;      // since the selected lane last played a note
     const audio::WaveBanks* banks = nullptr;   // PRISM's card banks (the sound pages' waves), null: none
     LaneTrack track[cap::kLanes];   // what the lanes that play by themselves just played (HOME; empty elsewhere)
+    uint8_t glow[cap::kLanes] = {};   // HOME: how lit each lane's swatch is, 0..255: full on a hard hit, then down in kGlowSteps
+    uint8_t energy = 1;         // the Energy level sounding (EnergyLevel); stopped, the one the Ground rests at
     bool hand = false;          // HAND held: the hand over the page (gfx drawHand)
 };
 

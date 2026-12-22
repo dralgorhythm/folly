@@ -269,7 +269,8 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     } else {
         cv.begin(kScreenBg);
     }
-    cv.pushClip(0, kMainTop, kWidth, kMainH);
+    const int top = ui.mode() == Mode::Play ? kCapTopY + kCapH + 2 : kMainTop;   // HOME's embers burn between the knobs and the rows
+    cv.pushClip(0, top, kWidth, kMainTop + kMainH - top);
     kModeViews[(int)ui.mode()].draw(cv, ui, f, acc);
     cv.popClip();
     if (f.hand) drawHand(cv, ui, f, acc);

@@ -206,6 +206,7 @@ void Ui::gestures(UiFrameState& f) const {
     Bind b[8];   // count-ok: the eight knobs
     bindings(b);
     const uint8_t rest = pattern().rest, energy = tp_.playing ? tp_.energy : tp_.fill ? (uint8_t)EN_PEAK : rest;   // (stopped, FILL held shows its steps)
+    f.energy = energy;   // HOME's embers, the same level as the knob
     const bool held = fillHold_ != FH_NONE || energy != rest;   // from the press: it climbs (or drains) from rest to the bar line
     for (int i = 0; i < 8; ++i) {   // count-ok: the eight knobs
         f.home[i] = homeBar(b[i]);
@@ -244,12 +245,35 @@ void Ui::frame(UiFrameState& f) const {
     if (ps.mode != Mode::Play && ps.mode != Mode::Source && !duck && !song) return;
     const bool home = ps.mode == Mode::Play || song;   // SOURCE draws the selected lane, and the one it follows with every hit it has
     const HitRing* ring = status_.hitRing();
+    if (ps.mode == Mode::Play)
+        for (int li = 0; li < kLanes; ++li) {
+            const int step = glowStep(li);
+            if (!step) continue;
+            constexpr int kPress = 100;   // a lane key pressed before anything played: the ring has no hit to ask
+            int vel = kPress;
+            if (ring) {
+                const AudioHold hold(engine_);
+                if (const int n = ring->count(li)) vel = ring->at(li, n - 1).vel;
+            }
+            f.glow[li] = (uint8_t)((85 + vel * 170 / 127) * step / kGlowSteps);   // a soft hit still shows
+        }
     for (int li = 0; ring && li < kLanes; ++li) {
         const LaneHead& l = pattern().lanes[li];
         if (home ? !playsByItself(l) : li != ps.sel && li != (duck ? pj_.fx.comp[kFxDuckSource] : lane().follow)) continue;
         const AudioHold hold(engine_);   // the ring is the audio interrupt's; a lane at a time, so no hold is long
         trackOf(*ring, li, l, (int)(&pattern() - pj_.grounds), !home, f.track[li]);
     }
+}
+
+int Ui::glowStep(int lane) const {
+    const uint32_t at = tp_.hitAtMs[lane], age = clock_.nowMs() - at;
+    return at && age < (uint32_t)(kGlowSteps * kGlowMs) ? kGlowSteps - (int)age / kGlowMs : 0;
+}
+
+uint32_t Ui::glowSteps() const {
+    uint32_t all = 0;
+    for (int li = 0; li < kLanes; ++li) all |= (uint32_t)glowStep(li) << (2 * li);
+    return all;
 }
 
 const Ui::HomeBar* Ui::homeOf(const Bind& b) const {
@@ -1680,6 +1704,8 @@ void Ui::tick() {
     if (shiftMap() != shiftMapShown_) { shiftMapShown_ = !shiftMapShown_; dirty(); }
     const int shown = tp_.playing ? tp_.shownStep : -1;
     if (shown != lastShown_) { lastShown_ = shown; dirty(); }
+    if (ps.mode == Mode::Play)
+        if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
     if ((ps.mode == Mode::Mixer || (ps.mode == Mode::Listen && tp_.playing)) && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }   // (LISTEN: its tracks move)
     if (ps.mode == Mode::Record) {
         Toast m;
