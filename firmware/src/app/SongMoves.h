@@ -30,7 +30,7 @@ constexpr uint64_t moveKey(const SongMove& m) { return moveKey(m.slot, knobOf(m)
 constexpr bool moveKnown(MoveKind k) { return (int)k < kMoveKinds; }
 
 // ---- where a knob's value is
-struct KnobSpot { void* at = nullptr; uint8_t wide = 2; };   // null: nothing here has this knob now
+struct KnobSpot { void* at = nullptr; int wide = 2, lo = 0, hi = 0; };   // null: nothing here has this knob now. Its range: app/Learned.h fills it in
 // `ground`: the one playing (a world's knobs and ENERGY are a Ground's).
 inline KnobSpot knobSpot(Project& pj, const SongKnob& k, int ground) {
     const bool lane = k.at < cap::kLanes;

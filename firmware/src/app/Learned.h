@@ -14,6 +14,7 @@
 #include "app/FxParams.h"
 #include "app/Model.h"
 #include "app/ParamIds.h"
+#include "app/SongMoves.h"
 #include "core/Capacity.h"
 #include "core/Cold.h"
 #include "engines/Registry.h"
@@ -29,12 +30,6 @@ struct KnobRef {
     bool operator==(const KnobRef& o) const { return kind == o.kind && at == o.at && index == o.index && unit == o.unit; }
 };
 
-// Where a knob's value is now, and its range.
-struct KnobSpot {
-    void* at = nullptr;
-    int wide = 0, lo = 0, hi = 0;
-};
-
 namespace learned {
 
 inline bool picks(core::UnitId unit, int index, const core::ParamDef& d) {   // a sample, a wave: a choice from a list on the card, not a knob to sweep
@@ -46,67 +41,48 @@ inline bool picks(core::UnitId unit, int index, const core::ParamDef& d) {   // 
 
 }  // namespace learned
 
-// The value `r` names in `pj`, Ground `g` playing. False: there is no such value now.
+// The value `r` names in `pj`, Ground `g` playing. False: there is no such value now. Where a knob sits and what it runs over is what a song's knob
+// moves use (app/SongMoves.h); a controller has the master level as well, and any world in its slot.
 DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, KnobSpot& s) {
+    SongKnob k{r.unit, MoveKind::Sound, r.index, r.at};
     switch (r.kind) {
         case KnobRef::Master: s = {&pj.master, 1, lim::kLevel.lo, lim::kLevel.hi}; return true;
-        case KnobRef::World: {
-            if (r.at >= cap::kWorldSlots || r.index > cap::kWorldKnobs) return false;
-            WorldSetup& w = pj.grounds[g].worlds[r.at];
-            if (w.type == core::kNoUnit) return false;
-            s = {r.index == cap::kWorldKnobs ? &w.mischief : &w.knobs[r.index], 1, lim::kWorldKnob.lo, lim::kWorldKnob.hi};
-            return true;
-        }
-        case KnobRef::Listen:
-            if (r.at >= cap::kLanes || r.index >= cap::kListenPoints) return false;
-            s = {&pj.sounds[r.at].listens[r.index].depth, 2, lim::kDepth.lo, lim::kDepth.hi};
-            return true;
-        case KnobRef::Value: {
-            if (r.at >= cap::kLanes) return false;
-            if (unitIsFx(r.unit)) {
-                const int row = fxLockRow({r.unit, r.index});   // (what a step can lock is what a controller can have)
-                if (row < 0) return false;
-                const int view = kFxLocks.view[row], i = kFxLocks.index[row];
-                s = {fxValues(pj.fx, view, r.at) + i, 2, 0, fxMax(fxDef(view, i))};
-                return true;
+        case KnobRef::World:
+            if (r.at >= cap::kWorldSlots) return false;
+            k.kind = MoveKind::World;
+            k.unit = pj.grounds[g].worlds[r.at].type;
+            break;
+        case KnobRef::Listen: k.kind = MoveKind::Listen; break;
+        case KnobRef::Value:
+            if (unitIsFx(r.unit)) { k.kind = MoveKind::Fx; break; }   // (what a step can lock is what a controller can have)
+            if (r.unit == core::unit::Colour) k.kind = MoveKind::Colour;
+            {
+                int n = 0;
+                const core::ParamDef* d = engines::paramsOf(r.unit, &n);
+                if (!d || r.index >= n || learned::picks(r.unit, r.index, d[r.index])) return false;
             }
-            Sound& so = pj.sounds[r.at];
-            const bool colour = r.unit == core::unit::Colour;
-            if (!colour && r.unit != so.engine) return false;
-            int n = 0;
-            const core::ParamDef* d = engines::paramsOf(r.unit, &n);
-            if (!d || r.index >= n || learned::picks(r.unit, r.index, d[r.index])) return false;
-            s = {(colour ? so.colour : so.params) + r.index, 2, d[r.index].lo, d[r.index].hi};
-            return true;
-        }
+            break;
         default: return false;
     }
+    s = knobSpot(pj, k, g);
+    const KnobRange range = knobRange(k, engines::paramsOf);
+    s.lo = range.lo, s.hi = range.hi;
+    return s.at && range.known;
 }
 
 // The knob whose value sits at byte `off` of the project; kind None: not one a controller can have.
 DBOY_COLD inline KnobRef knobAt(Project& pj, int g, uint32_t off) {
-    const auto in = [&](size_t from, size_t size) { return off >= from && off < from + size; };
     KnobRef r;
+    SongKnob k;
     if (off == offsetof(Project, master)) r.kind = KnobRef::Master;
-    else if (in(offsetof(Project, sounds), sizeof(Project::sounds))) {
-        const size_t at = off - offsetof(Project, sounds), b = at % sizeof(Sound);
-        r.at = (uint8_t)(at / sizeof(Sound));
-        const auto part = [&](size_t from, size_t size) { return b >= from && b < from + size; };
-        if (part(offsetof(Sound, params), sizeof(Sound::params))) r = {KnobRef::Value, r.at, (uint8_t)((b - offsetof(Sound, params)) / 2), pj.sounds[r.at].engine};
-        else if (part(offsetof(Sound, colour), sizeof(Sound::colour))) r = {KnobRef::Value, r.at, (uint8_t)((b - offsetof(Sound, colour)) / 2), core::unit::Colour};
-        else if (part(offsetof(Sound, listens), sizeof(Sound::listens))) r = {KnobRef::Listen, r.at, (uint8_t)((b - offsetof(Sound, listens)) / sizeof(Listen)), 0};
-    } else if (in(offsetof(Project, fx), sizeof(Project::fx))) {
-        const uint8_t* const want = reinterpret_cast<const uint8_t*>(&pj) + off;
-        for (int row = 0; row < kFxLockRows; ++row)
-            for (int p = 0; p < (kFxLocks.view[row] == FX_AMP ? kFxParts : 1); ++p)
-                if (reinterpret_cast<const uint8_t*>(fxValues(pj.fx, kFxLocks.view[row], p) + kFxLocks.index[row]) == want) r = {KnobRef::Value, (uint8_t)p, kFxLocks.id[row].index, kFxLocks.id[row].unit};
-    } else {
-        const size_t w0 = offsetof(Project, grounds) + (size_t)g * sizeof(Ground) + offsetof(Ground, worlds);
-        if (in(w0, sizeof(Ground::worlds)) && (off - w0) % sizeof(WorldSetup) >= offsetof(WorldSetup, knobs))
-            r = {KnobRef::World, (uint8_t)((off - w0) / sizeof(WorldSetup)), (uint8_t)((off - w0) % sizeof(WorldSetup) - offsetof(WorldSetup, knobs)), 0};
+    else if (knobAt(pj, g, off, k)) switch (k.kind) {
+        case MoveKind::Sound: case MoveKind::Colour: case MoveKind::Fx: r = {KnobRef::Value, k.at, k.index, k.unit}; break;
+        case MoveKind::Listen: r = {KnobRef::Listen, k.at, k.index, 0}; break;
+        case MoveKind::World: r = {KnobRef::World, k.at, k.index, 0}; break;
+        default: break;
     }
     KnobSpot s;
-    return knobSpot(pj, g, r, s) && s.at == reinterpret_cast<uint8_t*>(&pj) + off ? r : KnobRef{};
+    return knobSpot(pj, g, r, s) ? r : KnobRef{};
 }
 
 // A controller's 0..127 as the knob's value: end to end, and a knob with its rest in the middle rests at 64, the notch of a centred controller.
