@@ -881,7 +881,7 @@ void Ui::handKey(int slot) {
         return;
     }
     const core::LandGrid grid = ps.shift ? core::LandGrid::Step : core::LandGrid::Bar;
-    const core::Landing l = lift ? core::Landing{core::LandKind::CardLift, grid, (uint8_t)d->slot, 0, 0}
+    const core::Landing l = lift ? core::Landing{core::LandKind::CardLift, grid, (uint8_t)d->slot, 0, id}
                                  : core::Landing{core::LandKind::CardLand, grid, (uint8_t)ps.sel, 0, id};
     if (!post(l)) { say(Toast::TooManyWaiting); return; }
     cardWait_[(int)d->slot] = barWait(grid == core::LandGrid::Bar ? id : 0, lift);
@@ -1120,7 +1120,8 @@ void Ui::addKey() {
     const int gi = tp_.pat < kGrounds ? tp_.pat : 0, li = ps.sel;
     Ground& g = pj_.grounds[gi];
     PrintPlan plan;
-    const Phrase* ph = g.lanes[li].source == SRC_PHRASE ? phraseAt(pj_, g.lanes[li].phrase) : nullptr;
+    const bool again = tp_.cards.replays >> li & 1;   // (a phrase lane a card repeats prints the repeat)
+    const Phrase* ph = !again && g.lanes[li].source == SRC_PHRASE ? phraseAt(pj_, g.lanes[li].phrase) : nullptr;
     bool part = false;
     if (ph) planPhrasePrint(*ph, g.lanes[li], plan);   // a phrase lane keeps its phrase, every hit of it (design 15)
     else {
@@ -1562,7 +1563,7 @@ bool Ui::callOff() {
                 CardDef own;
                 const CardDef* c = d.kind == core::LandKind::CardLand ? cardOf(pj_, d.v, own) : nullptr;
                 if (c && c->slot != CardSlot::None) cardWait_[(int)c->slot] = barWait(d.v);
-                if (d.kind == core::LandKind::CardLift && d.a < kTableSlots) cardWait_[d.a] = barWait(tp_.cards.idAt((CardSlot)d.a), true);
+                if (d.kind == core::LandKind::CardLift && d.a < kTableSlots) cardWait_[d.a] = barWait(d.v ? d.v : tp_.cards.idAt((CardSlot)d.a), true);
                 if (d.kind == core::LandKind::Chord) chordWait_ = barWait((uint16_t)((d.a & ~core::kChordTapBorrow) + 1));
             });
         }

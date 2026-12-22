@@ -28,7 +28,7 @@ void bristles(Canvas& cv, int x0, const int16_t* ys, int n, float drive, int top
 bool sounding(const UiFrameState& f, float at, float lasts);
 
 void drawEffect(Canvas& cv, const Ui& ui, const UiFrameState& f, int view, Box b, uint32_t acc);
-// The same for what a send slot can hold, as a place (FxScene.cpp): the slot's own row
+// drawEffect's for what a send slot can hold: a place (FxScene.cpp), at any size
 void drawFxScene(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, Box b, uint32_t acc);
 
 }  // namespace gfx::page

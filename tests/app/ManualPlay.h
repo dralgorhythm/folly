@@ -417,7 +417,10 @@ void readStep() {
     r.press("HOME");
     r.at("1. Pick a lane that is empty");
     r.lane(10); r.press("CLEAR"); r.press("CLEAR");
-    r.press("SOUNDS"); r.turnTo("ROLE", "LEAD"); r.turn("SCROLL", 1); r.press("OK");
+    makeSound(r.sound(9), core::unit::Sampler, engines::paramsOf);
+    r.press("SOUNDS"); r.turnTo("ROLE", "LEAD"); r.press("OK"); r.is(has(toast(r), "TYPE: SYNTH LANE"), "on a sampler lane the shelf says what to turn");
+    r.hold("SHIFT"); r.turn("TYPE", -1); r.letGo("SHIFT"); r.is(r.says("TYPE") == "SYNTH", "a synth lane");
+    r.turnTo("ROLE", "LEAD"); r.turn("SCROLL", 1); r.press("OK");
     r.is(r.snd().role == (uint8_t)Role::Lead, "a lead sound");
     r.at("2. Press {{key:STEP}}. The lane keys are its notes");
     r.press("STEP"); r.is(r.ui->noteLane(), "a lead follows the key by itself");
