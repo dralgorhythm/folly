@@ -37,7 +37,7 @@ decision-relevant subset:
 
 ## Cost units, the ledger and what CI measures (the redesign)
 
-- **Cost unit (u)** = one plain lean voice = 249 cycles/sample at 550 MHz (`cost/LeanCostTable.h`).
+- **Cost unit (u)** = one plain voice = 249 cycles/sample at 550 MHz (`cost/CostTable.h`).
   The governor's 85% line is ~31 u at 520 MHz, in **three lines**: voices × `EngineDesc::cost()`
   + busy lanes × `colour::cost()` (~0.36 u, 0 when neutral) + awake effects (5 u target), so an
   average voice must cost about 1.4 u or less. Measured lines: `board/board-budgets.md` (project

@@ -5,7 +5,7 @@ in three (the picture is drawn on a 3 px grid, so nothing is lost) and, for a fe
 stone in lighting order, the rectangles that change when it lights. web/www/demo.js picks a phase at random and plays the stones in, as the board
 does at power-up. img/folly.png is the finished picture at the panel's size, for the page's ending and for browsers without script, and
 manual/cover.png puts it on the manual's A4 cover, the night above it and the grass below carrying on to the edges.
-    cmake --build tests/build --target render_screens_lean
+    cmake --build tests/build --target render_shots
     python3 -m venv /tmp/v && /tmp/v/bin/pip install pillow numpy && /tmp/v/bin/python web/tools/make_splash.py"""
 import json, os, subprocess, tempfile
 import numpy as np
@@ -21,7 +21,7 @@ GAP = 1
 
 
 def render(tmp, states):
-    subprocess.run([f"{ROOT}/tests/build/render_screens_lean", tmp, *states], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([f"{ROOT}/tests/build/render_shots", tmp, *states], check=True, stdout=subprocess.DEVNULL)
     return {s: np.asarray(Image.open(f"{tmp}/{s}.ppm").convert("RGB"))[ART // 2::ART, ART // 2::ART] for s in states}
 
 

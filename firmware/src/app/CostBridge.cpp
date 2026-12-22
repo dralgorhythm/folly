@@ -7,8 +7,7 @@ namespace app {
 namespace snd = audio::sounds;
 static_assert(kSounds + 1 <= cost::kMaxRows, "the degrade ladder has a row per sound and one for the shared effects");
 
-const char* const kActionNames[] = {"release oldest voice", "unison width off", "unison off", "filter drive off", "cross-mod off",
-                                    "fold off", "converter off", "heavy filter to light", "filter 2 off", "amp to lite", "amp off",
+const char* const kActionNames[] = {"release oldest voice", "amp to lite", "amp off",
                                     "delay off", "reverb off", "chorus off", "compressor off", "less detail"};
 
 // One half of a lane's detail rungs (cost::Action::Detail), cumulative: what is left to pay after each, and the shed mask it means. A rung that
@@ -65,12 +64,6 @@ static uint8_t ampOf(const Project& pj, int part) { return (snd::ampHeld(pj) >> 
 cost::PartDesc partDesc(const Project& pj, int part, uint8_t priorityOverride) {
     cost::PartDesc d;
     const bool smp = snd::sampler(pj, part);
-    if (smp) {
-        // NO_DESC: one audible slot, nothing else (the sampler's cost is its voice count), and the lane's COLOUR
-        d.voice = cost::VoiceDesc();
-    } else {
-        d.row = true;   // an engine row (an id this build lacks plays silent: no cost)
-    }
     setDetails(d, colourRungs(pj.sounds[part]), engineRungs(pj.sounds[part], smp ? nullptr : engines::find(snd::kind(pj, part))));
     d.voices = (uint8_t)snd::voices(pj, part);
     d.priority = priorityOverride != 0xFF ? priorityOverride : (uint8_t)snd::priority(pj, part);
@@ -112,14 +105,14 @@ cost::PartDesc fxDesc(const Project& pj) {
     return d;
 }
 
-float partCost(const Project& pj, int part) { return cost::partCost(partDesc(pj, part), kFwCost); }
+float partCost(const Project& pj, int part) { return cost::partCost(partDesc(pj, part)); }
 
 int fitVoicesToBudget(Project& pj, int part) {
     while (snd::voices(pj, part) > 1 && partCost(pj, part) + fxCostOf(pj) > (float)kVoiceBudget) snd::setVoices(pj, part, snd::voices(pj, part) - 1);
     return snd::voices(pj, part);
 }
 
-float fxCostOf(const Project& pj) { return cost::partCost(fxDesc(pj), kFwCost); }
+float fxCostOf(const Project& pj) { return cost::partCost(fxDesc(pj)); }
 
 float voiceTotal(const Project& pj) {
     float t = fxCostOf(pj);
@@ -140,7 +133,7 @@ void buildLadder(const Project& pj, const cost::PartDesc* sounds, Ladder& out) {
         if (snd::idleSound(pj, i)) { parts[i].voices = 1; parts[i].sampler = true; parts[i].amp = 0; }   // nothing to give up on it
     }
     parts[kSounds] = fxDesc(pj);   // the shared effects: the ladder's last "part"
-    out.count = cost::buildLadderIn(parts, kSounds + 1, kFwCost, out.steps, cost::kMaxSteps);
+    out.count = cost::buildLadderIn(parts, kSounds + 1, out.steps, cost::kMaxSteps);
 }
 
 cost::PartDesc degradedPart(const Project& pj, int part, const Ladder& l, int level) {
@@ -149,7 +142,7 @@ cost::PartDesc degradedPart(const Project& pj, int part, const Ladder& l, int le
 
 float effTotal(const Project& pj, const Ladder& l, int level) {
     float t = 0;
-    for (int i = 0; i <= kSounds; ++i) if (i == kSounds || !snd::idleSound(pj, i)) t += cost::partCost(degradedPart(pj, i, l, level), kFwCost);
+    for (int i = 0; i <= kSounds; ++i) if (i == kSounds || !snd::idleSound(pj, i)) t += cost::partCost(degradedPart(pj, i, l, level));
     return t;
 }
 

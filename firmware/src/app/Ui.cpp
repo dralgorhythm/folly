@@ -34,20 +34,9 @@ constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClea
 // small helpers
 
 const Ladder& Ui::ladder() const {
-    // the mockup rebuilds its ladder when the cost-relevant settings change (a JSON signature of the part descriptions)
-    uint32_t h = 2166136261u;
-    auto mix = [&](uint32_t v) { h = (h ^ v) * 16777619u; };
-    for (int i = 0; i < kSounds; ++i) {
-        const cost::PartDesc d = partDesc(pj_, i);
-        mix(d.voices); mix(d.priority); mix(d.sampler);
-        for (int s = 0; s < 2; ++s) { mix((uint32_t)d.voice.slot[s].audible); mix(d.voice.slot[s].unison); mix((uint32_t)d.voice.slot[s].kind); }
-        mix((uint32_t)d.voice.f1); mix((uint32_t)d.voice.f2); mix(d.voice.f2On); mix((uint32_t)d.voice.route);
-        mix(d.voice.drive > 0); mix(d.voice.ring > 0); mix(d.voice.sync > 0); mix(d.voice.width > 0); mix(d.voice.companding > 0);
-        mix(d.voice.pd1); mix(d.voice.pd2); mix(d.voice.sub); mix(d.voice.noise); mix(d.voice.hpf); mix(d.voice.clip);
-        mix(d.amp);
-    }
-    mix(fxDesc(pj_).fx);   // the shared effects in use: the same signature as the Instrument's, so the MIXER shows the ladder the governor walks
-    mix(pj_.idle);
+    uint32_t h = cost::kSignatureSeed;
+    for (int i = 0; i < kSounds; ++i) h = cost::signature(partDesc(pj_, i), h);
+    h = cost::signature(pj_.idle, cost::signature(fxDesc(pj_).fx, h));
     if (h != ladderSig_ || ladder_.count == 0) {
         ladderSig_ = h;
         buildLadder(pj_, ladder_);
