@@ -52,6 +52,11 @@ inline int travelAt(const core::ParamDef& d, int hi, float at) {
     else if (byRatio(d)) { const float r = travelRatio(d); at = (powf(r, at) - 1.0f) / (r - 1.0f); }
     return d.lo + (int)(at * (float)(hi - d.lo) + 0.5f);
 }
+// An amount as a picture shows it: as far along its range as the knob is along its turn, so every click moves it. A time or a frequency as it is:
+// the scenes place those by ratio themselves.
+inline int travelSeen(const core::ParamDef& d, int v) {
+    return d.flags & (core::kLowFine | core::kHighFine | core::kLowCoarse) ? d.lo + (int)(travelOf(d, d.hi, v) * (float)(d.hi - d.lo) + 0.5f) : v;
+}
 // A turn of a knob that does not travel evenly: at least one value a detent, however short the time.
 inline int travelStep(const core::ParamDef& d, int hi, int v, int detents) {
     if (d.flags & core::kOffAtTop) return v > 0 && v <= kDarkest && detents < 0 ? v : travelAt(d, hi, travelOf(d, hi, v) + (float)detents / (float)kKnobTurn);

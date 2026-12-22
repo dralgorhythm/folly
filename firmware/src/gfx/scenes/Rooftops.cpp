@@ -136,7 +136,7 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     if (v[st::NOISE] > 0) {
         const float reach = 48.0f + 150.0f * root4((float)v[st::BURST] * 0.002f), wind = (float)v[st::BURST] * 0.004f;
         for (int k = 0; k < kFeathers; ++k) {
-            const int size = (v[st::NOISE] / 8 + k) / kFeathers;   // each click grows one of them
+            const int size = (v[st::NOISE] / 7 + k) / kFeathers;   // each click grows one of them
             if (size == 0) continue;
             const float way = (float)(ms % 6000u) / 6000.0f + (float)(k * 5 % kFeathers) / (float)kFeathers, down = way - floorf(way);
             const int fx = nearest(pickAt + (float)(k * 37 % 140 - 70) + 21.0f * sinf(wind + 12.0f * down + (float)k)), fy = kLineY + 2 * kPx + nearest(reach * down);
