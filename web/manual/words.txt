@@ -83,7 +83,7 @@ DUCK: How far this sound dips when the kick plays. The FX page's DUCK row picks 
 MODE: The echo's time: FREE, or a length that follows the tempo.
 FEEDBACK: How many times the echo comes back.
 TONE: How bright the echoes are.
-CHARACTER: The delay model's own knob.
+SMEAR: How far DIGITAL's echoes blur. Each other delay model has a knob of its own here.
 DECAY: How long the reverb lasts. Its top stop is FREEZE.
 DAMP: How soon the reverb loses its treble.
 PRE-DLY: A gap before the reverb starts.
@@ -92,10 +92,10 @@ PUNCH: One big gesture on the whole mix. The middle is off.
 [FX SLOTS SETUP]
 SLOT A: Which effect is in slot A.
 A MODEL: Which kind of it.
-A CHARACTER: That model's own knob.
+A SMEAR: The model's own knob, under its own name: PINGPONG's is CROSS, TAPE's is AGE.
 SLOT B: Which effect is in slot B.
 B MODEL: Which kind of it.
-B CHARACTER: That model's own knob.
+B DIFFUSION: The model's own knob, under its own name: ROOM's is EARLY, CLOUD's is SHIMMER.
 PUNCH MODEL: FILTER sweeps the mix; REPEAT loops what just played; TAPE stops or wobbles it.
 
 [FX SLOTS SEND A]
@@ -175,7 +175,7 @@ LENGTH: The next shorter sound to the left, the next longer one to the right.
 [PROJECTS]
 CURSOR: Which letter of the song's name to change. It works on the song you are in.
 CHARACTER: Changes that letter. Save the song to keep its new name.
-ROW: Moves along the shelf: DEMO, the new songs, your songs, then EXPORT. With SHIFT it jumps from one of these to the next.
+ROW: Moves along the shelf: DEMO, the empty song, the Starters, your songs, then EXPORT. With SHIFT it jumps from one of these to the next.
 PACK: Goes from one Starter Pack to the next, on its first song.
 EXPORTS: What to export: the song, once there is one, or one Ground.
 EXPORT: What to make: a WAV, stems, or a MIDI file.

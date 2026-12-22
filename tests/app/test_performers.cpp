@@ -75,7 +75,7 @@ std::vector<const CardDef*> tableCards() {
     return v;
 }
 void deal(Rig& r, int factory) {
-    makeFactoryProject(factory, *r.pj);
+    makeFactoryProject(factory ? kNewRow - kDemoRow + factory - 1 : 0, *r.pj);
     projects(r, 0);
     save(r);
 }
@@ -422,7 +422,7 @@ void everyCard() {
     for (const CardDef* d : tableCards()) {
         const std::string n = d->name;
         Rig r;
-        makeFactoryProject(1, *r.pj);
+        makeFactoryProject(kNewRow - kDemoRow, *r.pj);
         projects(r, 1);
         save(r);
         const auto other = copyOf(*r.pj);
@@ -755,7 +755,7 @@ void randomSets() {
                                               "a song with a kit in it, cards and TEMP", "a song with a kit in it, cards, TEMP and kits"};
         const std::string who = std::string(kKinds[kind]) + ", seed " + std::to_string(n);
         Rig r;
-        makeFactoryProject(1, *r.pj);
+        makeFactoryProject(kNewRow - kDemoRow, *r.pj);
         projects(r, 1);
         save(r);
         deal(r, 0);

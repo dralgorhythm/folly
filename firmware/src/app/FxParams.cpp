@@ -14,9 +14,9 @@ static const char* const kCab[] = {"OFF", "1X12", "2X12", "4X12"};
 static const char* const kPunchModelNames[] = {"FILTER", "REPEAT", "TAPE"};
 static const char* const kSlotEffectNames[] = {"DELAY", "REVERB", "CHORUS"};
 
-#define LIN(n, u, a, b, d) {n, FxUnit::u, false, a, b, d, nullptr, 0}
-#define EXP(n, u, a, b, d, ...) {n, FxUnit::u, true, a, b, d, nullptr, 0, ##__VA_ARGS__}   // (a sixth argument: the top stop's word)
-#define LST(n, l, d) {n, FxUnit::List, false, 0, 0, d, l, (int8_t)(sizeof(l) / sizeof(l[0]))}
+#define LIN(n, u, a, b, d) {n, FxUnit::u, false, 0, a, b, d, nullptr}
+#define EXP(n, u, a, b, d, ...) {n, FxUnit::u, true, 0, a, b, d, nullptr, ##__VA_ARGS__}   // (a sixth argument: the top stop's word)
+#define LST(n, l, d) {n, FxUnit::List, false, (int8_t)(sizeof(l) / sizeof(l[0])), 0, 0, d, l}
 
 static const FxParamDef kDelay[kFxParams] = {
     LST("MODE", kDelayMode, 3), EXP("TIME", Ms, 20, 1000, 300), LIN("FEEDBACK", Pct, 0, 95, 40), EXP("TONE", Hz, 500, 12000, 5000),
@@ -54,10 +54,10 @@ static constexpr auto kDelayNames = namesOf(fx::kDelayModels);
 static constexpr auto kReverbNames = namesOf(fx::kReverbModels);
 static constexpr int kReverbDefault = fx::kReverbDefaultModel;   // PLATE
 static const FxParamDef kDelayModel[2] = {   // count-ok: MODEL, CHARACTER
-    {"MODEL", FxUnit::List, false, 0, 0, 0, kDelayNames.v, (int8_t)fx::kDelayModelCount},
+    {"MODEL", FxUnit::List, false, (int8_t)fx::kDelayModelCount, 0, 0, 0, kDelayNames.v},
     LIN("CHARACTER", Pct, 0, 100, 100.0 * fx::kDelayModels[0].characterDef)};
 static const FxParamDef kReverbModel[2] = {   // count-ok: MODEL, CHARACTER
-    {"MODEL", FxUnit::List, false, 0, 0, kReverbDefault, kReverbNames.v, (int8_t)fx::kReverbModelCount},
+    {"MODEL", FxUnit::List, false, (int8_t)fx::kReverbModelCount, 0, 0, kReverbDefault, kReverbNames.v},
     LIN("CHARACTER", Pct, 0, 100, 100.0 * fx::kReverbModels[kReverbDefault].characterDef)};
 static const FxParamDef kPunch[kPunchValues] = {LST("MODEL", kPunchModelNames, 0), LIN("PUNCH", Pct, -100, 100, 0), LIN("RESO", Pct, 0, 100, 20), LIN("WIDTH", Pct, 0, 200, 100)};
 static const FxParamDef kSlots[kSlotValues] = {LST("SLOT A", kSlotEffectNames, 0), LST("SLOT B", kSlotEffectNames, 1)};
@@ -96,13 +96,13 @@ double fxReal(const FxParamDef& d, int v) {
     if (d.list) return v;
     v = v < 0 ? 0 : v > 127 ? 127 : v;
     const double t = v / 127.0;
-    return d.exp ? d.a * powf((float)(d.b / d.a), (float)t) : d.a + (d.b - d.a) * t;
+    return d.exp ? (double)d.a * powf(d.b / d.a, (float)t) : d.a + (double)(d.b - d.a) * t;
 }
 
 int fxDefault(int view, int i) {
     const FxParamDef& d = fxDef(view, i);
     if (d.list) return (int)d.defReal;
-    const double t = d.exp ? logf((float)(d.defReal / d.a)) / logf((float)(d.b / d.a)) : (d.defReal - d.a) / (d.b - d.a);
+    const double t = d.exp ? logf(d.defReal / d.a) / logf(d.b / d.a) : (d.defReal - d.a) / (d.b - d.a);
     const int v = (int)floor(t * 127.0 + 0.5);
     return v < 0 ? 0 : v > 127 ? 127 : v;
 }
@@ -249,14 +249,42 @@ const char* fxLabel(const FxSettings& fx, int view, int i) {
     return fxDef(view, i).name;
 }
 
-void formatFxValue(Text& out, const FxSettings& fx, int view, int i, int part) {
-    const int v = fxValues(fx, view, part)[i];
+// The last value the running model still hears: SPRING's springs carry nothing over 4 kHz (fx/FxSpring.cpp kDampMaxHz), half-way up DAMP.
+static int topOf(const FxSettings& fx, int view, int i) {
+    constexpr int kDamp = 2, kSpring = 3, kSpringTop = 64;   // count-ok: the reverb's DAMP knob, the model's row and DAMP's value for 4 kHz
+    return view == FX_REVERB && i == kDamp && fx.reverb[kFxModel] == kSpring ? kSpringTop : fxMax(fxDef(view, i));
+}
+
+int fxStops(const FxSettings& fx, int view, int i) {
+    const fx::ModelDef* m = i == kFxCharacter ? modelOf(fx, view) : nullptr;
+    return m ? m->nStops : fxDef(view, i).list ? fxDef(view, i).nList : 0;
+}
+
+void formatFxValue(Text& out, const FxSettings& fx, int view, int i, int v) {
     const fx::ModelDef* m = modelOf(fx, view);
     if (m && i == kFxCharacter && m->nStops > 1) { out.add(m->stops[stopOf(*m, v)]); return; }
-    formatFx(out, fxDef(view, i), v);
+    const int top = topOf(fx, view, i);
+    formatFx(out, fxDef(view, i), v < top ? v : top);
+}
+
+int fxTurned(const FxSettings& fx, int view, int i, int v, int detents) {
+    const int top = topOf(fx, view, i), stops = fxStops(fx, view, i), way = detents > 0 ? 1 : detents < 0 ? -1 : 0;
+    if (!stops) v = (v < top ? v : top) + detents;
+    else if (top < 127) v += way;   // (a list: its rows)
+    else {
+        const int at = stopOf(*modelOf(fx, view), v) + way, last = stops - 1;
+        v = ((at < 0 ? 0 : at > last ? last : at) * 127 + last / 2) / last;
+    }
+    return v < 0 ? 0 : v > top ? top : v;
+}
+
+float fxPlace(const FxSettings& fx, int view, int i, int v) {
+    const int top = topOf(fx, view, i);
+    return top > 0 ? (float)(v < top ? v : top) / (float)top : 0.0f;
 }
 
 bool fxIgnored(const FxSettings& fx, int view, int i) {
+    if (view == FX_PUNCH) return i == kPunchReso && fx.punch[kPunchModel] != 0;   // (RESO is FILTER's)
     const fx::ModelDef* m = modelOf(fx, view);
     return m && i >= 0 && i < kFxParams && (m->ignores >> i & 1u);
 }
