@@ -93,10 +93,12 @@ class Card {
     // false: no card, no file, or a damaged one, and the start-up shows the plain mark.
     bool loadSplash(gfx::Backdrop& bd);
 
-    // ---- kits: /FOLLY/KITS/*.KIT and the player's in /CATHODE/KITS (app/Kit.h, C07 #335). At start-up, never during play: the first cap::kKitBank files by name are read
-    // into the bank (a project file renamed .KIT reads as a kit too); a damaged one, or one past the bank, is counted in `skipped`. Returns
-    // how many are in the bank. `scratch`: a whole project, which every read goes through.
-    int loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleLib& lib, int* skipped = nullptr);
+    // ---- kits: /FOLLY/KITS/*.KIT and the player's in /CATHODE/KITS (app/Kit.h, C07 #335): the first cap::kKitBank files by name go into the bank, in that
+    // order (a project file renamed .KIT reads as a kit too). beginKits, at start-up, lists them; readKit reads the next one, about 10 ms of the main loop.
+    // True: there are more. While the card is out it reads nothing and says true. `scratch`: a whole project, which every read goes through.
+    void beginKits(app::KitBank& bank);
+    bool readKit(app::KitBank& bank, app::Project& scratch, const app::SampleLib& lib);
+    int kitsSkipped() const;   // damaged ones so far, and those past the bank
     // A kit the player keeps from the panel (W12): /CATHODE/KITS/<its name>.KIT, written beside the old one and read back before it takes the
     // name, so a write that fails leaves the kit that was there. false: not written (writeProblem(), lastSaveError()).
     bool saveKit(const app::Kit& kit, const app::SampleLib& lib);

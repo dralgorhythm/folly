@@ -106,7 +106,7 @@ int main(int argc, char** argv) {
             {"CYMBAL",     "x...............", 0, 350, 6, true},
         };
         for (const Part& pt : parts) {
-            enginehost::Lane L(pt.metal ? metal::kDesc : drum::kDesc, pt.metal ? metal::findPreset(pt.preset)->v : drum::findPreset(pt.preset)->v, pt.lane);
+            enginehost::Lane L(pt.metal ? metal::kDesc : drum::kDesc, pt.metal ? presetValues(metal::kDesc, pt.preset) : presetValues(drum::kDesc, pt.preset), pt.lane);
             int16_t cv[colour::kParams];
             colourDefaults(cv);
             cv[colour::FILTER] = pt.filter; cv[colour::PAN] = pt.pan;

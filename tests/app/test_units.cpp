@@ -63,6 +63,12 @@ void engine(const engines::EngineDesc& d) {
     need(scene(d, engines::Group::Body), Part::BodyScene, "no scene behind the first face of BODY: a row in gfx/scenes/Scenes.cpp");
     need(browsed(d.id), Part::Browse, "BROWSE does not list it: rows of kEnginePresets in app/Params.cpp");
     ++checks;
+    if (d.presets.count && d.presets.rowBytes < sizeof(const char*) + d.nParams * sizeof(int16_t)) {   // (values() is read nParams long)
+        ++fails;
+        printf("FAIL %s: a preset row is shorter than its %d parameters: size kPresets by kParams\n", d.name, d.nParams);
+        return;
+    }
+    ++checks;
     for (int i = 0; i < d.presets.count; ++i)
         for (int k = 0; k < d.nParams; ++k) {
             const int v = d.presets.values(i)[k];

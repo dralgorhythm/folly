@@ -26,7 +26,7 @@ The search runs when the knobs have stopped, for each lane on an AUTO loop, what
 
 **EQ POWER** looks for two steady places where the sound is equally loud over the length of the fade, then lines them up as well as the wave allows. Use it where you want a real fade.
 
-Turning AUTO sets CURVE to MATCH; turn CURVE afterwards to choose another. A step that locks START or END plays the knobs' points, with no search. So does a START, END or fade that the song, a take or the MORPH pedal is moving: a search takes too long to follow a sweep, and it would make the song play another loop the second time round. Give such a loop a fade. AUTO, SEARCH and the slices' SENS and GRID are not kept in a take, because what they find goes with the sample.
+Turning AUTO sets CURVE to MATCH; turn CURVE afterwards to choose another. A step that locks START or END plays the knobs' points, with no search. So does a START, END or fade that the song, a take or the MORPH pedal is moving: a search takes too long to follow a sweep, and it would make the song play another loop the second time round. Its join is a short one of its own (below). AUTO, SEARCH and the slices' SENS and GRID are not kept in a take, because what they find goes with the sample.
 
 No setting makes a decaying note steady: a loop in a piano's decay still steps in level at each lap.
 
@@ -39,6 +39,12 @@ Measured on seven kinds of synthesized sound (pad, string, piano, bass, breath, 
 - MATCH holds the level best of the four curves: the middle of the worst dip or swell is 1.5 dB, against 2.2 to 2.7 dB for the others.
 
 So: a sound with a pitch wants EQ AMP and no fade, and a sound without one wants a fade of 50 ms or more.
+
+## A loop in motion
+
+With XFADE off a loop jumps from its end to its start. At rest that is the player's own choice, and it stays as it is. While START, END, a FINE or XFADE is moving, and for a second after, a hit's join is at least 5 ms long; so it is for as long as the song, a take, TEMP or the pedal holds one of them away from the player's own value (`Instrument::loopHit`). A hit keeps its points until it ends, so a sweep is heard from hit to hit.
+
+A sample that END cuts short in GATE, or a one-shot still in its ATTACK there, ends in the same 12 ms as any one-shot.
 
 ## Slices
 

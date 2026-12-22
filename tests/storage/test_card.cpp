@@ -70,6 +70,13 @@ static bool boot() {
     return ok;
 }
 
+static int readKits(KitBank& bank, const SampleLib& from, int* skipped = nullptr) {   // the whole bank, as the main loop fills it: how many
+    board::card.beginKits(bank);
+    while (board::card.readKit(bank, *scratch, from)) {}
+    if (skipped) *skipped = board::card.kitsSkipped();
+    return bank.count();
+}
+
 static void project(int mark) { makeDefaultProject(*pj); pj->bpm = (uint16_t)(60 + mark); }
 static PresetRecord preset(const char* name, int value) {
     PresetRecord r;
@@ -1394,7 +1401,7 @@ static void testKits() {
     CHECK(boot());
     sd::resetCounts();
     int skipped = -1;
-    CHECK(board::card.loadKits(bank, *scratch, *lib, &skipped) == 2);
+    CHECK(readKits(bank, *lib, &skipped) == 2);
     CHECK(skipped == 1);
     CHECK(!strcmp(bank.at(0).name, "ZED") && !strcmp(bank.at(1).name, "AMBER"));   // by file name: ZED.KIT sorts before amber.kit
     CHECK(bank.at(0).sounds[2].colour[engines::colour::PAN] == -200 && bank.at(1).sounds[2].colour[engines::colour::PAN] == 300 && bank.find("AMBER") == 1);
@@ -1412,7 +1419,7 @@ static void testKits() {
     f_mount(nullptr, SDPath, 0);
     CHECK(boot());
     sd::resetCounts();
-    CHECK(board::card.loadKits(bank, *scratch, *lib, &skipped) == cap::kKitBank);
+    CHECK(readKits(bank, *lib, &skipped) == cap::kKitBank);
     CHECK(skipped == 3);
     CHECK(!strcmp(bank.at(cap::kKitBank - 1).name, "ZED"));
     printf("  card: a full kit bank (%d) is %ld sectors read at start-up\n", cap::kKitBank, (long)sd::stats.sectorsRead);
@@ -1430,7 +1437,7 @@ static void testKits() {
     // no folder: an empty bank
     baseCard();
     CHECK(boot());
-    CHECK(board::card.loadKits(bank, *scratch, *lib, &skipped) == 0 && skipped == 0);
+    CHECK(readKits(bank, *lib, &skipped) == 0 && skipped == 0);
     // kept from the panel (W12): no folder yet, and the kit is on the card under its name, the player's own at the next start
     {
         Kit k;
@@ -1447,7 +1454,7 @@ static void testKits() {
         putFile("CATHODE/KITS/COPIED.KIT", zed);   // (the test's own write: dated as the board dates, but its name is not its kit's)
         f_mount(nullptr, SDPath, 0);
         CHECK(boot());
-        CHECK(board::card.loadKits(bank, *scratch, *lib, &skipped) == 2 && skipped == 0);
+        CHECK(readKits(bank, *lib, &skipped) == 2 && skipped == 0);
         const int mine = bank.find("My Kit 2"), theirs = bank.find("ZED");
         CHECK(mine >= 0 && theirs >= 0 && bank.own(mine) && !bank.own(theirs));
         CHECK(bank.at(mine).sounds[2].colour[engines::colour::PAN] == -150);
@@ -2245,7 +2252,7 @@ static void testShippedFolder() {
     KitBank bank;
     bank.init(kits, cap::kKitBank);
     int skipped = -1;
-    CHECK(board::card.loadKits(bank, *scratch, *lib, &skipped) == 2 && skipped == 0 && bank.find("BELFRY") >= 0 && bank.find("MINE") >= 0 && bank.find("OLD BELFRY") < 0);
+    CHECK(readKits(bank, *lib, &skipped) == 2 && skipped == 0 && bank.find("BELFRY") >= 0 && bank.find("MINE") >= 0 && bank.find("OLD BELFRY") < 0);
     gfx::BackdropShelf shelf;
     CHECK(board::card.loadBackdrops(shelf) == 1 && shelf.bytes() == ff.size());
     static app::Phrase phrases[cap::kPhraseBank];
@@ -2517,7 +2524,7 @@ static void testOtherPeoplesFiles() {
     KitBank kits;
     kits.init(mem, cap::kKitBank);
     int skipped = -1;
-    CHECK(board::card.loadKits(kits, *scratch, *lib, &skipped) == cap::kKitBank && skipped == 0);
+    CHECK(readKits(kits, *lib, &skipped) == cap::kKitBank && skipped == 0);
     static Phrase phrases[cap::kPhraseBank];
     static PhraseChords chords[cap::kPhraseBank];
     PhraseBank bank;
@@ -2606,6 +2613,109 @@ static void testCheckInPieces() {
     printf("  card: checked in %d pieces of %ld sectors at most; the first save then reads %ld\n", pieces, most, after);
 }
 
+// A start on the fullest card there can be: what main.cpp asks of the card up to the first sound, step by step, and what it leaves for after it. The
+// time is the card's: K9's start (377 samples of ours and the stock card's 2,500, 6 kits) fits 0.06 ms a sector and 0.5 ms wherever a read does not go on
+// from the last one. The CPU's share is not in it.
+static void testFullStart() {
+    namespace files = std::filesystem;
+    sd::openSparse(62333952);   // 32 GB in clusters of 32 KB, as a computer makes them
+    sd::format(64);
+    sd::faults = sd::Faults{};
+    CHECK(boot());
+    static FATFS fs;
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    const files::path content = files::path(DBOY_ENGINE_PRESETS).parent_path();
+    const auto put = [&](const std::string& at, const std::vector<uint8_t>& b) {
+        for (size_t k = at.find('/'); k != std::string::npos; k = at.find('/', k + 1)) f_mkdir(at.substr(0, k).c_str());
+        putFile(at.c_str(), b);
+    };
+    const auto bytes = [](const files::path& f) { std::ifstream in(f, std::ios::binary); return std::vector<uint8_t>(std::istreambuf_iterator<char>(in), {}); };
+    const auto putAll = [&](const files::path& from, const char* ext, const std::string& to) {
+        int n = 0;
+        for (const auto& e : files::directory_iterator(from)) if (e.path().extension() == ext) { put(to + e.path().filename().string(), bytes(e.path())); ++n; }
+        return n;
+    };
+    for (const char* d : {"presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice", "prism", "engines"}) putAll(content / d, ".PRS", "FOLLY/PRESETS/");
+    putAll(content / "phrases/card", ".PHR", "FOLLY/PHRASES/");
+    put("FOLLY/KITS/ALTS.TXT", bytes(DBOY_KIT_ALTS));
+    const std::vector<uint8_t> kit = kitBytes("MINE", 1);
+    for (int kits = putAll(content / "kits/card", ".KIT", "FOLLY/KITS/"); kits < cap::kKitBank; ++kits) put("CATHODE/KITS/MY KIT " + std::to_string(kits) + ".KIT", kit);
+    int samples = 0;
+    for (const auto& e : files::recursive_directory_iterator(content / "packs")) {
+        const bool wav = e.path().extension() == ".wav";
+        if (wav || e.path().filename() == "TAGS.TXT") put("FOLLY/SAMPLES/" + e.path().parent_path().filename().string() + "/" + e.path().filename().string(), wav ? std::vector<uint8_t>{1} : bytes(e.path()));
+        samples += wav;
+    }
+    constexpr int kFolder = 80;
+    for (int i = 0; samples < kMaxSamples; ++samples, ++i) {
+        char at[64];
+        snprintf(at, sizeof at, "Sample/Folder %02d/Sample name %03d.wav", i / kFolder, i % kFolder);
+        put(at, {1});
+    }
+    f_mount(nullptr, SDPath, 0);
+    CHECK(boot());
+    makeDemo(*pj);
+    CHECK(board::card.keepWork(*pj, WorkPlace{kDemoRow, false}, *lib));
+    presetsWriteIndex();
+
+    sd::powerCycle();
+    disk.is_initialized[0] = 0;
+    memset(&SDFatFS, 0, sizeof SDFatFS);
+    new (&board::card) board::Card();
+    const auto ms = [] {   // since it was last asked
+        const double t = 0.06 * (double)sd::stats.sectorsRead + 0.5 * (double)sd::stats.jumps;
+        sd::resetCounts();
+        return t;
+    };
+    static Kit mem[cap::kKitBank];
+    static KitBank bank;
+    bank.init(mem, cap::kKitBank);
+    static SampleLib all;
+    ms();
+    CHECK(board::card.mount());
+    CHECK(board::card.indexSamples(all) == kMaxSamples);
+    const double list = ms();
+    board::card.beginKits(bank);
+    const double kitList = ms();
+    presetsInit(presetMem, kPresetCap);
+    CHECK(!presetsOpen(board::card.presets()).rebuilt);
+    WorkPlace at{};
+    int missing = 0;
+    CHECK(board::card.loadWork(*pj, *scratch, all, at, missing) == board::Card::Work::Loaded);
+    static Phrase phraseMem[cap::kPhraseBank];
+    static PhraseChords chordMem[cap::kPhraseBank];
+    static PhraseBank phrases;
+    phrases.init(phraseMem, cap::kPhraseBank, chordMem);
+    board::card.loadPhrases(phrases, *scratch, all, 0, 0);
+    const double rest = ms();
+    CHECK(bank.count() == 0);
+    int passes = 1;
+    double most = 0, kits = 0;
+    for (bool more = true; more; ++passes) {
+        more = board::card.readKit(bank, *scratch, all);
+        const double t = ms();
+        most = std::max(most, t);
+        kits += t;
+        CHECK(bank.count() == passes);
+    }
+    CHECK(bank.count() == cap::kKitBank && board::card.kitsSkipped() == 0);
+    printf("  a start on a full card (%d samples, %d kits, %d presets): %.0f ms of the card before the first sound (samples %.0f, the kits' names %.0f, the rest %.0f); after it the kits, %.0f ms, %.1f at most in a pass\n",
+           all.count, bank.count(), presetCount(), list + kitList + rest, list, kitList, rest, kits, most);
+    CHECK(list < 320 && kitList < 20 && rest < 80);   // (270, 9 and 40 when written; the samples were 400 with every folder read twice)
+    CHECK(most < 10);
+
+    // the card goes while they come in, and is back: the rest is read then
+    board::card.beginKits(bank);
+    CHECK(board::card.readKit(bank, *scratch, all) && bank.count() == 1);
+    pin(false);
+    loopFor(200);
+    CHECK(board::card.readKit(bank, *scratch, all) && board::card.readKit(bank, *scratch, all) && bank.count() == 1);
+    pin(true);
+    CHECK(loopFor(200) == 1);
+    while (board::card.readKit(bank, *scratch, all)) {}
+    CHECK(bank.count() == cap::kKitBank && board::card.kitsSkipped() == 0);
+}
+
 void testCard() {
     lib = new SampleLib;
     pj = new Project;
@@ -2641,6 +2751,7 @@ void testCard() {
     testShippedFolder();
     testReadsOnePass();
     testFullSampleList();
+    testFullStart();
     testPhrases();
     testStrangeCards();
     testCardSizes();

@@ -71,7 +71,6 @@ extern const EngineDesc kDesc;
 struct Preset { const char* name; int16_t v[kParams]; };
 extern const Preset kPresets[];
 extern const int kPresetCount;
-const Preset* findPreset(const char* name);
 
 // What knob p waits for before it does anything in the patch v (kParams values), ("SUB": the page says NEEDS SUB), or null when it works now: the knob is drawn dim and the page
 // says why. nameNow: the knob's name on its page, in this patch (SUPERSAW's STACK gives the macros other jobs).

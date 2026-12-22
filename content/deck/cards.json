@@ -111,7 +111,7 @@
                  {"hits": "....x.......4...", "world": "A", "channel": 1, "combine": "agree", "level": 5},
                  {"hits": "x.x.x.x.x.3.x.x.x.x.x.x.4.x.x2x.", "len": 32, "world": "A", "channel": 2, "combine": "both", "level": -40},
                  {"hits": "x.......x.......x.......x.....x.", "len": 32, "root": 60, "gate": 48, "chord": "MIN", "level": 10},
-                 {"phrase": "808 SLIDE", "root": 40, "level": -50},
+                 {"phrase": "808 SLIDE", "root": 40, "level": -20},
                  {"phrase": "MINOR HOOK", "root": 72, "level": -5}]}},
     {"id": 9, "key": "S09", "suit": "starter", "name": "Bare Bones", "pack": "workbench",
      "line": "Just the frame. You build the house.",
