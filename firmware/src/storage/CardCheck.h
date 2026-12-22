@@ -10,7 +10,7 @@
 // The firmware then refuses to write to a card that fails, keeps reading from it, and never repairs anything. That is a job for a computer.
 //
 // What is refused is what makes allocation dangerous or shows a card is not what it says. What is harmless passes, and has to, or one power cut would end saving
-// on a card for good: clusters allocated to nothing (lost), a chain longer than its file, the second FAT behind the first.
+// on a card for good: clusters allocated to nothing (lost), a chain longer than its file, the second FAT behind the first (it is not even read).
 //
 // One thing is handed back instead: old data after the end mark of a folder. Every reader stops at that mark, but a new file overwrites it, and what lay behind
 // it comes to life as entries. Nothing a reader can see is there, so the caller clears it (the report's tails) before the first write.
@@ -59,9 +59,45 @@ struct CardReport {
 constexpr size_t kCardCheckBuffer = 4096;      // whole sectors, 32-byte aligned for the SD driver
 constexpr uint32_t kCardCheckFolders = 4096;   // folders the walk can hold at once
 
-// `volume` is where FatFs mounted: what is checked has to be what gets written. `buffer` is kCardCheckBuffer bytes. `map` is one bit per cluster, `folders`
-// kCardCheckFolders entries; both come from the caller, who has SDRAM.
-CardFault checkCard(SectorReader& disk, uint32_t cardSectors, uint32_t volume, uint8_t* buffer, uint8_t* map, size_t mapBytes, uint32_t* folders, CardReport& report);
+// The check, a piece at a time, so the main loop can run it while someone plays. Nothing may be written to the card between begin() and the end of it.
+// `volume` is where FatFs mounted: what is checked has to be what gets written. `buffer` is kCardCheckBuffer bytes, free for others between two steps. `map` is one
+// bit per cluster, `folders` kCardCheckFolders entries; both are the check's until it is done, and come from the caller, who has SDRAM.
+class CardCheck {
+   public:
+    void begin(SectorReader& disk, uint32_t cardSectors, uint32_t volume, uint8_t* buffer, uint8_t* map, size_t mapBytes, uint32_t* folders);
+    bool step(uint32_t reads);   // goes on for about `reads` reads of the card (of kCardCheckBuffer at most). True: there is more
+    CardFault fault() const { return fault_; }   // once step() was false
+    const CardReport& report() const { return report_; }
+
+   private:
+    static constexpr uint32_t kSector = 512, kNoWindow = 0xFFFFFFFFu;
+    enum class At : uint8_t { Done, Volume, Table, Folder, Entries, Tail };
+    CardFault volume();
+    CardFault table();
+    CardFault folder();
+    CardFault entries(uint32_t reads);
+    CardFault tail();
+    CardFault nextCluster();
+    CardFault chain(uint32_t first, uint32_t& length);
+    bool entry(uint32_t cluster, uint32_t& value);
+    bool read(uint32_t lba, uint8_t* to, uint32_t count);
+    CardFault fault(CardFault f, uint32_t where) { report_.where = where; return f; }
+
+    // Every start value is zero: one that isn't puts the whole object, sectorBuf_ too, into flash.
+    alignas(32) uint8_t sectorBuf_[kSector] = {};   // (a folder's sector: the buffer has the FAT meanwhile)
+    SectorReader* disk_ = nullptr;
+    uint8_t *buffer_ = nullptr, *map_ = nullptr;
+    uint32_t* folders_ = nullptr;
+    size_t mapBytes_ = 0;
+    uint32_t cardSectors_ = 0, part_ = 0;
+    uint32_t fat_ = 0, fatSize_ = 0, data_ = 0, clusters_ = 0, perCluster_ = 0;   // the volume's shape
+    uint32_t window_ = 0, reads_ = 0;   // window_: set by every step()
+    uint32_t head_ = 0, tail_ = 0;                     // the folders that wait
+    uint32_t cluster_ = 0, sector_ = 0, byte_ = 0;     // where it is in a folder; sector_ also in the FAT
+    CardReport report_;
+    At at_ = At::Done;
+    CardFault fault_ = CardFault::None;
+};
 
 }  // namespace storage
 

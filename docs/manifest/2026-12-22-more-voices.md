@@ -1,0 +1,1 @@
+| 2026-12-22 | O15 | The shared pool holds 24 synth voices, not 16 (`"voices"` in the manual's facts), and `pool.tailrung` ranks 24, so its row rises | The pool was 1.5 KB a voice for a largest engine of 1,016 B: 24 slots of 1 KB take the same fast memory, and four lanes of long chords no longer cut each other's tails | Jordan (more voices), row O15 |

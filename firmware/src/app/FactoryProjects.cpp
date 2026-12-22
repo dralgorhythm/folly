@@ -337,8 +337,8 @@ void makeStressProject(Project& pj) {
     refreshIdle(pj);
 }
 
-// The board's voice-count stress (K6): the stress scene asking for more voices than the pool holds (cap::kVoices). The six synth lanes take 4 voices
-// each and hold every note (gate 127), and lanes 1-3 play a minor triad on every step, so the pool fills and steals each 16th.
+// The board's voice-count stress (K6): the stress scene asking for every voice of the pool (cap::kVoices). The six synth lanes take 4 voices
+// each and hold every note (gate 127), and lanes 1-3 play a minor triad on every step, so notes take over sounding voices each 16th.
 constexpr int kVoiceStressVoices = 4, kVoiceStressChordLanes = 3, kHoldGate = 127;
 void makeVoiceStressProject(Project& pj) {
     makeStressProject(pj);
