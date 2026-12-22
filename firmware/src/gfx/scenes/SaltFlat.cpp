@@ -9,6 +9,8 @@
 //   MODEL, CUTOFF, RESO, HPF   the curve, a mast standing at CUTOFF with a lamp as wide as RESO, a cactus at HPF
 //   ENV AMT   the kite: how far a hit throws CUTOFF up; its lamp goes there and falls back
 //   DRIVE     the harmonics it adds, standing on the ridge, and the campfire
+#include <string.h>
+
 #include "app/Params.h"
 #include "app/SampleLib.h"
 #include "gfx/SampleWave.h"
