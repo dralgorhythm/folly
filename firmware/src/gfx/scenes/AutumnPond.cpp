@@ -1,14 +1,16 @@
-// MODAL's scene: the struck body on a jetty in autumn, two mallets over it, and beside it in the water a reed for each way it rings.
+// MODAL's scene: a lake in autumn, and on the flat rock in its middle the struck body. Struck, it rings the water: a ring for each way it sounds.
 //   MATERIAL  what stands there: a drum, a tabla, a wooden bar on trestles, a marimba bar over its pipes, a bell
-//   TUNE      its size: the lower, the wider
-//   POSITION  where the mallets come down: the middle, to the edge
+//   TUNE      its size: the lower, the larger
+//   STRETCH   how far apart the rings stand: a mode each, the lowest nearest
+//   DECAY     how far over the lake they reach
+//   DAMP      the fallen leaves that close in from the banks, and how thin the higher modes' rings are under them
+//   POSITION  where the mallet comes down, the middle to the edge; the modes it misses there fade
 //   HARDNESS  the mallet's head: big and woolly, to small and hard
 //   VEL HARD  the second mallet is the same stroke played softly: the further off, the softer
 //   NOISE     the leaves the stroke throws up, and BURST how far they go
-//   STRETCH   how far apart the reeds stand: a mode each, the lowest at the left
-//   DECAY     how high the reeds are, and DAMP how much shorter the higher modes' are, and how far they nod
-//   BEND      where the ribbon on the post starts from, above or below, and BEND TIME how long it takes to come level
-// A hit brings the mallet down, throws the leaves and lights the reeds, each until its own mode is over; a light runs along the ribbon.
+//   BEND      the koi's leap, over the water or under it, and BEND TIME how far it carries
+// A hit brings the mallet down, throws the leaves, sends the koi over and lights the rings from the rock outwards, each until its own mode is over.
+// A knob's turn makes the body jump. The place is painted by tools/art/autumn_pond.py, its figures too.
 #include "engines/Modal.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/Scene.h"
@@ -20,12 +22,10 @@ namespace {
 
 namespace md = engines::modal;
 
-// Where tools/art/autumn_pond.py paints the deck, the water the reeds stand in and the post, in page pixels.
-constexpr int kDeck = 399, kWater = 432, kPostX = 102, kRibbonY = 222;
-constexpr int kMiddle = 423, kWidest = 192, kNarrowest = 60, kReedX = 702, kReedSpread = 210;
-constexpr uint32_t kLit = 0xfff4dc, kDark = 0x1c1a20, kWood = 0x6a4a34, kWoodLit = 0xb08a60, kSkin = 0xe8dcc0, kWool = 0xf0e4d0, kReed = 0x9aa878, kHill = 0x46645f, kLeaf = 0xe08a44;
-constexpr int kReeds = 6, kLeaves = 8;
-constexpr float kLeapMs = 260.0f, kThrowMs = 600.0f;
+constexpr int kMiddle = 480, kRock = 345, kRingY = 352, kShore = 192, kFishX = 690, kFishY = 402;
+constexpr uint32_t kLit = 0xfff4dc, kWater = 0x20585c, kPale = 0x90b4a0;
+constexpr int kReeds = 6, kThrown = 14, kFallen = 40;
+constexpr float kLeapMs = 260.0f, kThrowMs = 600.0f, kRingMs = 45.0f;
 
 // The first six modes of each material, in octaves over the lowest (the engine's ratios), and the last of them: STRETCH spreads all by one reach.
 struct Body { float octave[kReeds]; int n; };
@@ -37,164 +37,101 @@ constexpr Body kBodies[] = {
     {{0.0f, 1.0f, 1.263f, 1.585f, 2.0f, 2.331f}, 6},
 };
 static_assert(sizeof kBodies / sizeof kBodies[0] == md::kBell + 1, "a body per Material");
+constexpr Figure kFigures[] = {{3, 4, 62, 47}, {71, 6, 46, 46}, {122, 19, 64, 33}, {190, 19, 64, 33}, {259, 0, 54, 51}};
+constexpr int16_t kSkinRow[] = {6, 6, 2, 2, 7};   // the stored row the mallet lands on
+constexpr Figure kHead = {3, 66, 18, 17}, kStick = {30, 67, 28, 28}, kKoi = {70, 66, 24, 9}, kLeaf[2] = {{100, 66, 7, 4}, {110, 66, 7, 4}};
 
-// What the body is drawn with: its half width, the y of its top, and its colours.
-struct Look { int r, top; uint32_t c, lit, shade; };
+uint32_t scatter(int i) { return (uint32_t)(i + 1) * 2654435761u >> 16; }
 
-// A solid standing on the deck between two profiles: `side(u)` gives its half width at u, 0 its top and 1 its foot.
-template <class Side>
-void turned(Canvas& cv, const Look& k, int foot, Side side) {
-    constexpr int kStep = 6;
-    for (int y = k.top; y < foot; y += kStep) {
-        const int h = foot - y < kStep ? foot - y : kStep, w = nearest((float)k.r * side((float)(y - k.top) / (float)(foot - k.top)));
-        cv.fill(kMiddle - w, y, 2 * w, h, k.c);
-        cv.fill(kMiddle - w + w / 6, y, w / 5, h, k.lit);
-        cv.fill(kMiddle + w - w / 3, y, w / 3, h, k.shade);
+// A ring on the water, seen from a little above: glints, long where it runs across and short at its two ends.
+void ring(Canvas& cv, int cx, float rx, int nth, int thick, uint32_t c, int alpha) {
+    const int glints = 18 + nearest(rx * 0.045f);
+    for (int i = 0; i < glints; ++i) {
+        const float a = 2.0f * kPi * ((float)i + 0.38f * (float)nth) / (float)glints, s = sinf(a);   // (no two rings' in line)
+        const int y = kRingY + nearest(0.31f * rx * s), n = 6 + nearest(fabsf(s) * rx * 4.4f / (float)glints);
+        if (y > kShore) cv.fill(cx + nearest(rx * cosf(a)) - n / 2, y, n, thick, c, alpha);
     }
 }
 
-void head(Canvas& cv, const Look& k, uint32_t skin) {   // a drum's skin, seen from a little above
-    const float rx = (float)k.r, ry = rx * 0.15f;
-    round(cv, kMiddle, k.top, rx, ry, k.shade);
-    round(cv, kMiddle, k.top - kPx, rx - 6.0f, ry - 3.0f, skin);
-}
-
-int topOf(int material, int r) {
-    switch (material) {
-    case md::kMembrane: return kDeck - 50 - r / 2;
-    case md::kTabla: return kDeck - 60 - r / 2;
-    case md::kBell: return kDeck - 30 - r * 3 / 4;
-    default: return kDeck - 96;
-    }
-}
-
-// The y of the body's upper side at `x` from its middle, where a mallet lands.
-int surface(int material, const Look& k, float x) {
-    if (material != md::kBell) return k.top;
-    const float u = fabsf(x) / (float)k.r;   // down the bell's shoulder
-    return k.top + nearest((float)(kDeck - k.top) * u * u * 0.8f);
-}
-
-void body(Canvas& cv, int material, const Look& k) {
-    const int r = k.r;
-    switch (material) {
-    case md::kMembrane:
-        turned(cv, k, kDeck, [](float u) { return 0.9f + 0.32f * u * (1.0f - u) ; });
-        cv.fill(kMiddle - r, k.top + 12, 2 * r, 6, kWood);
-        cv.fill(kMiddle - r + 4, kDeck - 12, 2 * r - 8, 6, kWood);
-        for (int i = -3; i <= 3; ++i) cv.fill(kMiddle + i * r * 2 / 7 - 1, k.top + 18, kPx, kDeck - 30 - k.top, k.lit);   // count-ok: its cords
-        head(cv, k, kSkin);
-        break;
-    case md::kTabla:
-        turned(cv, k, kDeck - 9, [](float u) { return sqrtf(1.0f - 0.8f * u * u); });
-        cv.fill(kMiddle - r / 2 - 9, kDeck - 12, r + 18, 12, kWood);   // the ring it sits in
-        cv.fill(kMiddle - r / 2 - 9, kDeck - 12, r + 18, kPx, kWoodLit);
-        head(cv, k, kSkin);
-        round(cv, kMiddle, k.top - kPx, (float)r * 0.42f, (float)r * 0.06f, kDark);
-        break;
-    case md::kBell:
-        turned(cv, k, kDeck, [](float u) { return u < 0.8f ? 0.34f + 0.46f * sqrtf(u * 1.25f) : 0.8f + (u - 0.8f); });
-        cv.fill(kMiddle - r, kDeck - 9, 2 * r, 9, k.shade);
-        cv.fill(kMiddle - r * 3 / 4, kDeck - 24, r * 3 / 2, kPx, k.shade);
-        round(cv, kMiddle, k.top, (float)r * 0.34f, 9.0f, k.c);
-        break;
-    default: {
-        const bool pipes = material == md::kMarimba;
-        for (int s = -1; s <= 1; s += 2) {   // count-ok: a trestle at each end
-            const int x = kMiddle + s * r * 5 / 9;
-            for (int i = 0; i < 4; ++i) for (int l = -1; l <= 1; l += 2) cv.fill(x + l * (4 + i * 5) - 3, k.top + 24 + i * 18, 6, 18, kWood);   // count-ok: two legs in four steps
-            cv.fill(x - 9, k.top + 21, 18, 6, kWoodLit);
-        }
-        if (pipes) for (int i = -2; i <= 2; ++i) {   // count-ok: five pipes, the longest in the middle
-            const int x = kMiddle + i * r / 6, w = r / 9 + 3, h = 66 - 9 * (i < 0 ? -i : i);
-            cv.fill(x - w / 2, k.top + 27, w, h, 0xa8b0a0);
-            cv.fill(x - w / 2, k.top + 27, kPx, h, kLit);
-            cv.fill(x + w / 2 - kPx, k.top + 27, kPx, h, 0x5a645c);
-        }
-        cv.fill(kMiddle - r, k.top, 2 * r, 24, k.c);
-        cv.fill(kMiddle - r, k.top, 2 * r, kPx, k.lit);
-        cv.fill(kMiddle - r, k.top + 18, 2 * r, 6, k.shade);
-        if (pipes) cv.fill(kMiddle - r / 2, k.top + 15, r, 9, k.shade);   // the arch cut under it
-        else for (int i = 0; i < 3; ++i) cv.fill(kMiddle - r + 12 + i * r * 5 / 9, k.top + 9, r / 3, kPx, k.shade);   // count-ok: its grain
-    }
-    }
-}
-
-// A mallet with its head's middle at (x, y).
-void mallet(Canvas& cv, int x, int y, float hard, uint32_t stick, float dim) {
-    const float r = 21.0f - 12.0f * hard;
-    for (int k = 0; k < 8; ++k) cv.fill(x + 9 * k, y - 9 * k - 6, 12, 6, stick);   // count-ok: the stick in eight steps
-    const uint32_t c = mix(mix(kWool, kDark, 255 - nearest(200.0f * hard)), kHill, 255 - nearest(255.0f * dim));
-    round(cv, x, y, r, r * 0.92f, c);
-    round(cv, x - nearest(r * 0.3f), y - nearest(r * 0.35f), r * 0.4f, r * 0.3f, mix(kLit, c, 110));
+// A mallet whose head has its middle at (x, y).
+void mallet(Canvas& cv, const Backdrop& cast, int x, int y, float hard, int alpha) {
+    const int size = nearest(400.0f - 270.0f * hard), r = kHead.w * kPx * size / 512;
+    cv.figure(x, y - kStick.h * kPx, kStick.w, kStick.h, cast, kStick.x, kStick.y, 0, 0, 0, alpha);
+    cv.figure(x - r, y - r, kHead.w, kHead.h, cast, kHead.x, kHead.y, 0, 0, 0, alpha, 0, 0, size);
 }
 
 }  // namespace
 
 void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
+    if (!in.cast) return;
+    const Backdrop& cast = *in.cast;
     const int16_t* v = in.v;
     const int material = v[md::MATERIAL] <= md::kBell ? v[md::MATERIAL] : 0;
     const bool on = in.playing && in.ageMs < 60000u;
-    const float age = on ? (float)in.ageMs : 0.0f, decay = (float)v[md::DECAY], hard = (float)v[md::HARDNESS] * 0.001f;
-    const uint32_t hot = mix(lane, kLit, 200);
-    // the ribbon: level once the bend is over
+    const float age = on ? (float)in.ageMs : 0.0f, decay = (float)v[md::DECAY], hard = (float)v[md::HARDNESS] * 0.001f, damp = (float)v[md::DAMP] * 0.001f, pos = (float)v[md::POSITION] * 0.001f;
+    const Turn turn{in.turnMs, in.turnWay};
+    const uint32_t up = mix(lane, kLit, 130);
+    // the rings, the lowest mode's at the rock
+    const Body& b = kBodies[material];
+    const float stretch = (float)v[md::STRETCH] * 0.001f, last = b.octave[b.n - 1], reach = 0.25f + 0.085f * root4(decay);
+    for (int i = b.n - 1; i >= 0; --i) {
+        const float ms = decay * exp2f(-4.0f * damp * b.octave[i] * stretch), after = age - kRingMs * (float)i;
+        const float strong = root4(ms / decay) * (0.3f + 0.7f * fabsf(cosf(0.5f * kPi * pos * (float)i)));
+        const float left = on && after >= 0.0f ? floorf(5.0f * seenFall(after, ms) + 0.7f) * 0.2f : 0.0f;   // in fifths: a ring is sent again only at a step
+        ring(cv, kMiddle, 162.0f + 9.0f * (float)i + 290.0f * reach * b.octave[i] / last * stretch, i, i == 0 || left > 0.5f ? 2 * kPx : kPx, left > 0.0f ? mix(kLit, up, nearest(255.0f * left)) : up,
+             nearest(35.0f + 90.0f * strong + 130.0f * left));
+    }
+    // the leaves on the water, from the banks in
+    for (int i = 0; i < kFallen; ++i) {
+        const int here = (v[md::DAMP] * 5 / 8 + (i * 9 + 16) % kFallen * 8 + 4) / kFallen - 7;   // each click grows a few
+        if (here <= 0) continue;
+        const uint32_t r = scatter(i);
+        const float a = 2.0f * kPi * (float)(r & 1023) / 1024.0f, far = 1.0f - 0.35f * damp * (float)(r >> 10 & 15) / 15.0f;
+        const int x = kMiddle + nearest(460.0f * far * cosf(a)), y = kRingY + 6 + nearest((sinf(a) < 0.0f ? 146.0f : 76.0f) * far * sinf(a));   // (the page's keys lie over the near water)
+        const Figure& l = kLeaf[i & 1];
+        if (y > kShore + 6) cv.figure(x, y, l.w, l.h, cast, l.x, l.y, lane, up, i & 2 ? Canvas::kMirror : 0, 230, 0, 0, 70 + here * 34);
+    }
+    // the koi: its way through the air (or under the water), and itself, at the top of it until a hit sends it over
     {
-        const int n = 24 + nearest(16.0f * root4((float)v[md::BEND_TIME])) + v[md::BEND_TIME] / 60;
-        int16_t* const ys = gColumns.a;
-        auto at = [&](int i) { return kRibbonY - nearest((float)v[md::BEND] * 0.15f * expf(-4.0f * (float)i / (float)n)) + (i / 9 & 1); };
-        for (int i = 0; i < n; ++i) ys[i] = (int16_t)at(i / kPx * kPx);
-        cv.curve(kPostX, ys, n, 9, mix(lane, kLit, 220));
-        const float curl = 4.0f * turns((float)v[md::BEND_TIME]);   // its tail, wound further round by a longer one
-        cv.fill(kPostX + n + nearest(8.0f * cosf(curl)) - 3, at(n) + nearest(8.0f * sinf(curl)) - 3, 9, 6, lane);
-        if (on && age < (float)v[md::BEND_TIME]) {
-            const int i = nearest((float)(n - 9) * age / (float)v[md::BEND_TIME]);
-            cv.fill(kPostX + i, at(i) - 9, 9, 18, kLit);
-        }
+        const float time = (float)v[md::BEND_TIME], high = (v[md::BEND] < 0 ? 0.16f : 0.62f) * (float)v[md::BEND];   // (under it there is less room)
+        const int wide = 45 + nearest(25.0f * root4(time) + time * 0.06f + (high < 0.0f ? -2.0f * high : 0.0f));
+        auto yAt = [&](float u) { return kFishY - nearest(high * 4.0f * u * (1.0f - u)); };
+        constexpr int kDots = 12;
+        for (int i = 0; i <= kDots; ++i) cv.fill(kFishX + wide * i / kDots, yAt((float)i / (float)kDots) + 12, 2 * kPx, 2 * kPx, i & 1 ? kPale : kLit, high < 0.0f ? 110 : 200);
+        if (v[md::BEND] && !on) for (int s = -1; s <= 1; ++s) cv.fill(kFishX + wide / 2 + s * 18, yAt(0.5f) - 30 + 6 * s * s, 6, 9, kLit);   // count-ok: the drops off its back
+        const float t = time > 300.0f ? time : 300.0f, u = on ? (age < t ? age / t : 1.0f) : 0.5f;
+        const int x = kFishX + nearest(u * (float)wide), y = yAt(u);
+        const bool under = high < 0.0f || (on && age >= t);
+        cv.figure(x - 46, y - (under ? 0 : 12), kKoi.w, kKoi.h, cast, kKoi.x, kKoi.y, lane, up, 0, under ? 120 : 255, 0, 0, 330);
+        if (on && age >= t && age < t + 200.0f) for (int s = -2; s <= 2; ++s) cv.fill(x + s * 15, kFishY - 24 + 6 * s * s, 6, 9, kLit);   // count-ok: its splash
+        cv.fill(kFishX - 12, kFishY + 18, 24, kPx, kPale, 170);
+        cv.fill(kFishX + wide - 15, kFishY + 18, 30, kPx, kPale, 170);
     }
     // the body, and where it is struck
-    Look k;
-    k.r = kWidest - v[md::TUNE] * (kWidest - kNarrowest) / 1350;
-    k.top = topOf(material, k.r);
-    k.c = mix(lane, kWood, 190), k.lit = mix(lane, kLit, 150), k.shade = mix(lane, kDark, 120);
-    body(cv, material, k);
-    const float reach = (float)k.r * (material == md::kBell ? 0.72f : 0.86f), strike = reach * (float)v[md::POSITION] * 0.001f;
-    const int sx = kMiddle + nearest(strike), sy = surface(material, k, strike);
-    const float ring = on ? seenFall(age, decay) : 0.0f;
-    if (ring > 0.02f) round(cv, sx, sy, 6.0f + 24.0f * ring, 3.0f + 3.0f * ring, hot);
-    // the mallets: the second one waits, the first has just struck and goes back up
-    const float up = on && age < kLeapMs ? sinf(0.5f * kPi * age / kLeapMs) : 1.0f, r = 21.0f - 12.0f * hard;
-    const float soft = hard * (1.0f - 0.8f * (float)v[md::VEL_HARD] * 0.001f);
-    const int apart = 48 + v[md::VEL_HARD] * 126 / 1000;
-    mallet(cv, sx - apart, surface(material, k, strike - (float)apart) - 54, soft, kWood, 0.45f);
-    mallet(cv, sx, sy - nearest(r) - nearest(up * 36.0f), hard, kWoodLit, 0.0f);
+    const Figure& f = kFigures[material];
+    const int size = 268 - v[md::TUNE] * 140 / 1350 + nearest(26.0f * turn.spring() - (on ? 14.0f * struckFor(age * 2.0f) : 0.0f));
+    const int wide = (f.w * size >> 8) * kPx, tall = (f.h * size >> 8) * kPx, top = kRock - tall;
+    cv.fill(kMiddle - wide / 2, kRock - kPx, wide, 2 * kPx, 0x2c2028, 120);
+    cv.figure(kMiddle - wide / 2, top, f.w, f.h, cast, f.x, f.y, lane, up, 0, 255, 0, 0, size);
+    const int sx = kMiddle + nearest(0.44f * pos * (float)wide), sy = top + (kSkinRow[material] * size >> 8) * kPx + (material == md::kBell ? nearest(pos * pos * 0.55f * (float)tall) : 0);
+    if (const float r = on ? struckFor(age) : 0.0f; r > 0.0f) round(cv, sx, sy, 15.0f + 45.0f * r, 4.0f + 7.0f * r, kLit);
     // the leaves over the stroke
     if (v[md::NOISE] > 0) {
         const float t = on && age < kThrowMs ? 1.0f - (1.0f - age / kThrowMs) * (1.0f - age / kThrowMs) : 1.0f;
-        const float far = 42.0f + 78.0f * root4((float)v[md::BURST] * 0.002f), turn = (float)v[md::BURST] * 0.003f;
-        for (int i = 0; i < kLeaves; ++i) {
-            const int size = (v[md::NOISE] / 8 + i) / kLeaves;   // each click grows one of them
-            if (size == 0) continue;
-            const float a = kPi * ((float)i + 0.5f) / (float)kLeaves + 0.25f * sinf(turn + (float)i), d = far * t * (0.7f + 0.3f * (float)(i % 3) * 0.5f);
-            const int x = sx + nearest(d * cosf(a)), y = sy - 6 - nearest(d * sinf(a) * 0.9f);
-            cv.fill(x - size / 2, y, size + 2, kPx, i & 1 ? kLeaf : hot);
-            cv.fill(x - size / 2 + 2, y - size / 3, size > 3 ? size - 2 : 1, size / 3 + 1, i & 1 ? kLeaf : hot);
+        const float far = 60.0f + 105.0f * root4((float)v[md::BURST] * 0.002f), spin = (float)v[md::BURST] * 0.003f;
+        for (int i = 0; i < kThrown; ++i) {
+            const int grown = (v[md::NOISE] / 8 + i) / kThrown;   // each click grows one of them
+            if (grown == 0) continue;
+            const float a = kPi * ((float)i + 0.5f) / (float)kThrown + 0.25f * sinf(spin + (float)i), d = far * t * (0.65f + 0.35f * (float)(i % 3) * 0.5f);
+            const Figure& l = kLeaf[i & 1];
+            cv.figure(sx - 9 + nearest(1.5f * d * cosf(a)), sy - 12 - nearest(d * sinf(a)), l.w, l.h, cast, l.x, l.y, lane, up, i & 2 ? Canvas::kMirror : 0, 255, 0, 0, 52 * (grown + 1));
         }
     }
-    // the reeds, the lowest mode's last so that it stands in front
-    const Body& b = kBodies[material];
-    const float stretch = (float)v[md::STRETCH] * 0.002f, last = b.octave[b.n - 1];
-    for (int i = b.n - 1; i >= 0; --i) {
-        const float oct = b.octave[i] * stretch, ms = decay * exp2f(-2.0f * (float)v[md::DAMP] * 0.001f * oct);
-        const float left = on ? seenFall(age, ms) : 0.0f;
-        const int x = kReedX + nearest(0.5f * (float)kReedSpread * b.octave[i] / last * stretch), foot = kWater + 9 - 3 * (i & 1);
-        const int tall = 42 + nearest(30.0f * root4(ms)), lean = nearest(9.0f * sinf(ms * 0.004f) + 0.03f * (float)v[md::DAMP] * b.octave[i] / last + 0.18f * (float)i), top = foot - tall;
-        cv.fill(x, top + tall / 2, kPx, tall / 2, kReed);
-        cv.fill(x + lean / 2, top, kPx, tall / 2, kReed);
-        const uint32_t c = mix(kLit, mix(lane, kWood, 110), nearest(235.0f * (left > 0.4f ? 1.0f : 2.5f * left)));   // ringing, it is lighter than any tree
-        cv.fill(x + lean / 2 - 5, top - 24, 13, 36, c);
-        cv.fill(x + lean / 2 - 2, top - 30, 7, 48, c);
-        cv.fill(x + lean, top - 42, kPx, 12, kReed);
-    }
+    // the mallets: the second one waits, the first has just struck and goes back up
+    const float back = on && age < kLeapMs ? sinf(0.5f * kPi * age / kLeapMs) : 1.0f;
+    const float soft = hard * (1.0f - 0.8f * (float)v[md::VEL_HARD] * 0.001f);
+    mallet(cv, cast, sx + 48 + v[md::VEL_HARD] * 150 / 1000 + v[md::POSITION] * 100 / 1000, sy - 72, soft, 120);
+    mallet(cv, cast, sx, sy - nearest(36.0f - 21.0f * hard) - nearest(back * 48.0f), hard, 255);
 }
 
 }  // namespace scenes

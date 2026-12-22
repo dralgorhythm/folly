@@ -7,6 +7,8 @@
 #include <string.h>
 
 #include <string>
+#include <set>
+#include <vector>
 
 #include "app/Panel.h"
 #include "app/ListenFrom.h"
@@ -82,7 +84,68 @@ static Bind bindAt(ModeController& mc, int i) {
     return b[i];
 }
 
+// BRIGHT and LENGTH (app/NearField.h): on lists of many sizes, with ties, every sound can be reached from every other, turning back goes over the
+// same sounds, and a sound with no place is left by the first click
+static void testNearField() {
+    uint32_t seed = 1;
+    const auto rnd = [&seed](int n) { seed = seed * 1664525u + 1013904223u; return (int)((seed >> 8) % (uint32_t)n); };
+    int worst = 0;
+    std::string lost;
+    bool reached = true, back = true, inOrder = true;
+    for (const int n : {1, 2, 3, 14, 31}) {
+        for (const int spread : {5, 255}) {   // (5: many sounds share a number)
+            std::vector<int> b(n), l(n);
+            for (int i = 0; i < n; ++i) { b[i] = 1 + rnd(spread); l[i] = 1 + rnd(spread); }
+            NearField f;
+            f.build(n, [&](int r) { return b[r]; }, [&](int r) { return l[r]; });
+            for (int i = 0; i < n; ++i)
+                for (int j = 0; j < i; ++j) inOrder = inOrder && (b[i] == b[j] ? f.at(i).x > f.at(j).x : (b[i] > b[j]) == (f.at(i).x > f.at(j).x));
+            // all that two knobs can reach from a sound's own place, a click at a time
+            for (int from = 0; from < n; from += 1 + n / 2) {
+                std::vector<int> clicks(n, -1);
+                struct At { NearField f; int row, n; };
+                std::vector<At> todo{{f, from, 0}};
+                clicks[from] = 0;
+                std::set<std::string> seen;
+                for (size_t k = 0; k < todo.size(); ++k)
+                    for (const NearField::Axis a : {NearField::Bright, NearField::Length})
+                        for (const int d : {-1, 1}) {
+                            At to = todo[k];
+                            to.row = to.f.step(to.row, a, d);
+                            if (!seen.insert(std::string((const char*)&to.f, sizeof to.f)).second) continue;   // (the point it holds, too)
+                            ++to.n;
+                            if (clicks[to.row] < 0) { clicks[to.row] = to.n; worst = worst > to.n ? worst : to.n; }
+                            todo.push_back(to);
+                        }
+                for (int r = 0; r < n; ++r) if (clicks[r] < 0) { reached = false; lost += " " + std::to_string(r) + " of " + std::to_string(n) + "/" + std::to_string(spread); }
+            }
+            for (int go = 0; go < 50; ++go) {
+                const NearField::Axis a = rnd(2) ? NearField::Bright : NearField::Length;
+                std::vector<int> way{rnd(n)};
+                const int d = rnd(2) ? 1 : -1;
+                f.build(n, [&](int r) { return b[r]; }, [&](int r) { return l[r]; });
+                for (int k = 0; k < n; ++k) {
+                    const int to = f.step(way.back(), a, d);
+                    if (to == way.back()) break;
+                    way.push_back(to);
+                }
+                for (size_t k = way.size(); k-- > 1;) back = back && f.step(way[k], a, -d) == way[k - 1];
+            }
+        }
+    }
+    ok(inOrder, "a sound's place is its rank, ties in the list's order");
+    ok(reached, "every sound can be reached from every other (at most " + std::to_string(worst) + " clicks)" + lost);
+    ok(back, "turning back goes over the same sounds");
+    NearField f;
+    const int none[] = {0, 9, 200};
+    f.build(3, [&](int r) { return none[r]; }, [&](int r) { return none[r]; });
+    ok(f.count() == 2 && f.find(0) < 0 && f.step(0, NearField::Bright, 1) != 0, "a sound with no place is outside the field, and one click goes in");
+    f.build(0, [](int) { return 0; }, [](int) { return 0; });
+    ok(f.step(4, NearField::Length, 1) == 4, "an empty field moves nothing");
+}
+
 int main() {
+    testNearField();
     SampleLib lib;
     Project pj;
     makeDefaultProject(pj);
@@ -155,7 +218,7 @@ int main() {
     panel.ps.shift = false;
 
     // BROWSE: its knobs, and FILE goes back through the panel
-    ok(bindAt(browse, 0).id == BrowseMode::Bank && bindAt(browse, 6).id == BrowseMode::BrowseOk, "BROWSE T1 is BANK, B3 is OK");
+    ok(bindAt(browse, 0).id == BrowseMode::Bank && bindAt(browse, 6).id == BrowseMode::Bright && bindAt(browse, 7).id == BrowseMode::Length, "BROWSE T1 is BANK, B3 and B4 BRIGHT and LENGTH");
     ok(browse.key(Key::PartK) && panel.backs == backsBefore + 1, "BROWSE FILE goes back through Panel::goBack");
 
     // SAVE: the arrows move the name cursor within the name; L is not its own (the panel goes back)

@@ -633,6 +633,13 @@ void readSounds() {
     r.press("HOME"); r.wait(50); r.is(r.sv.previewsOver == over + 1, "leave, and the lane has its own sound back");
     r.press("SOUNDS"); r.turnTo("ROLE", "ALL", -1); r.turn("SCROLL", 3); r.wait(1000);
     r.press("OK"); r.is(memcmp(&own, &r.snd(), sizeof own), "until OK"); r.press("UNDO"); r.press("HOME");
+    r.at("look for a sound by ear");
+    r.press("SOUNDS"); r.turnTo("ROLE", "ALL", -1);
+    const auto place = [&r](int (*of)(int)) { return of(r.ui->browseItem(r.ui->browseIdx())); };
+    r.turn("BRIGHT", -200); const int dark = place(presetBright); r.turn("BRIGHT", 3); r.is(place(presetBright) >= dark, "a brighter one");
+    r.turn("LENGTH", -200); const int brief = place(presetLength); r.turn("LENGTH", 1); const int one = r.ui->browseIdx();
+    r.is(place(presetLength) >= brief, "a longer one"); r.turn("LENGTH", 1); r.turn("LENGTH", -1); r.is(r.ui->browseIdx() == one, "back over the same sounds");
+    r.press("HOME");
     r.at("loads the sound and takes you back");
     r.press("HOME"); r.press("SOUNDS"); r.turn("SCROLL", 1);
     r.press("OK"); r.is(memcmp(&own, &r.snd(), sizeof own) && r.home(), "loaded, and back where you were");

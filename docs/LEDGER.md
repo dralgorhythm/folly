@@ -58,22 +58,22 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | PLAY worlds | 41 | swatches and embers as PLAY playhead, mean 12; the demo with every lane on: a mark a hit on the lanes the worlds play (B7) |
 | STEP playhead | 24 | the BAR capsule's beat (U05) |
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
-| FILTER turn | 71 | PRISM's FILTER page while CUTOFF turns and the lane plays: the curve and its colour move (until 2026-12-22 this row measured HOME: the page it opened is gone) |
+| FILTER turn | 262 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (over a 33 ms frame at 0.15 ms a tile, while turning only) |
 | MIX pump | 49 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
 | COLOUR hits | 27 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
-| FX echoes | 25 | an echo lights as it sounds, and the lighthouse on the hit (gfx/pages/FxScene) |
+| FX echoes | 186 | DELAY's lake fills the page: an echo lights as it sounds, the stone skips to it, and the lighthouse sweeps on the hit (gfx/pages/FxScene) |
 | FX tail | 34 | the lit part of the reverb's tail moves away from the hit |
-| PRISM osc | 9 | the northern lights (gfx/PrismFace): the wave stays, a light runs along its hem as loud as the note |
+| PRISM osc | 71 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |
 | PRISM osc 2 | 70 | the wave swells with each note in four steps: a redraw is its trace, about 65; still between steps |
 | PRISM voice | 1 | the strings on the keyboard ring while the note is loud |
-| PRISM filter | 56 | the curve and the harmonics under it move while the envelope falls; the note runs up the curve as a light and lights the harmonics it passes |
+| PRISM filter | 212 | the northern lights stand on the curve and move with it while the envelope falls; ENV's flag blows out on the hit |
 | PRISM amp | 9 | a bead on the envelope |
-| PRISM filter 2 | 74 | two curves move while the envelope falls (L19 aim ~60: over) |
+| PRISM filter 2 | 80 | two curves move while the envelope falls (L19 aim ~60: over) |
 | PRISM mod | 7 | a bead on the LFO's wave |
 | PRISM grit | 67 | as PRISM osc 2 |
 | DRUM excite | 40 | the rain garden (gfx/scenes): a drop lands in each basin and its ring runs out, lighting the rings it passes; the garden is a backdrop (0 tiles) |
 | DRUM body | 40 | as DRUM excite |
-| MODAL body | 22 | the autumn pond (gfx/scenes): the mallet springs back, the leaves fly, six reeds dim each over its own decay |
+| MODAL body | 139 | the autumn pond (gfx/scenes): the mallet springs back, the leaves fly, the koi leaps, six rings light and dim each over its own decay |
 | FM excite | 19 | the observatory (gfx/scenes): the moon and its tail go round, the planets and the candle dim; the path stays |
 | METAL body | 54 | the porch in the snow (gfx/scenes): six weights swing for half a second, two lanterns dim over their DECAY, the snow is blown about |
 | GRAIN cloud | 14 | the field (gfx/scenes): the drops fall while a note sounds, a light runs along the hills; with SCAN up the cloud drifts too (81 at full SPRAY and SCAN) |
@@ -149,10 +149,10 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | resolver.note | 3221 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |
 | engine.fm | 3400 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
 | engine.fm.chord | 9969 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
-| engine.grain | 15575 | Grain engine, eight grains an octave up (Hermite, spans copied from SDRAM), one lane re-struck every 8 blocks |
+| engine.grain | 22387 | Grain engine, eight grains an octave up (Hermite, spans copied from SDRAM), one lane re-struck every 8 blocks |
 | engine.grain.shed | 12231 | As above after both shed rungs (straight-line reads; the overlap was already falling) |
 | engine.modal | 6883 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
-| seq.block | 296 | Sequencer alone (null sink), the stress scene (`app::makeStressProject`) playing: the mean over 1,024 blocks. #456: +1 test a block (a lane PRINT rewrote, `Transport::reread`) |
+| seq.block | 299 | Sequencer alone (null sink), the stress scene (`app::makeStressProject`) playing: the mean over 1,024 blocks. #456: +1 test a block (a lane PRINT rewrote, `Transport::reread`) |
 | seq.step | 15856 | Sequencer's worst block in the same run: a step boundary where ten lanes read their step, place and queue their notes (K2's 11.3 u block; about 36,600 on v10 before the 32-bit tick maths, the slot heap and one lock search per step). Skipping the search on unlocked steps (`Ground::locked`, #415) is invisible here by construction: this scene locks every even step and QEMU models no SDRAM misses. The board's seq_worst `stepRead` sub-row measures it. X03b B1 (#425): +705 for each start reserving its locks by handle (NoteSink::reserveAhead, a virtual call per start; the null sink keeps none). #456: the early read shared with the re-read (`readEarly`), +1.3% |
 | seq.step.fill | 22353 | The same scene with FILL held from PLAY (P03, app/Energy.h): the worst block is the bar's last step at Peak, where all ten lanes accent and roll (three hits each, thirty notes queued). CI's count scaled by the last change's local ratio (X03c #444: a queued start without its Lock[], CI 25,663) |
 | stress.step | 165290 | The whole instrument on the same scene: its worst block in 600, the step where ten notes start (sampler hits, locked patches, voices, effects), with the main loop's `prebuild` before every block (P11 #235): the best case |
@@ -162,7 +162,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.kit | 174461 | The stress scene when a kit lands on its busiest step line, six lanes changing engine: the governor's ladder and every moved sound's patch on top of the step's notes. 211,525 before the ladder stopped working every sound out twice and copying a part for each action it tries (release review A14) |
 | stress.songkit | 174020 | The stress scene when the song itself changes the kit on a slot's downbeat (six lanes changing engine, a card on every lane's COLOUR): the player's own sounds put away, then the landing of stress.kit |
 | stress.card | 159068 | The stress scene when a card that closes every lane's filter lands on a downbeat: every lane costed again, the governor's ladder and ten COLOUR patches in one block. About 232,000 (gcc 13.2) when costing a lane compiled its COLOUR five times and its engine's patch once |
-| stress.replay | 163810 | The same song when a card makes every lane repeat its last bar (M18): the landing and the first steps read back from the hit ring. No dearer than the busiest step |
+| stress.replay | 165569 | The same song when a card makes every lane repeat its last bar (M18): the landing and the first steps read back from the hit ring. No dearer than the busiest step |
 | stress.knobs | 199251 | The stress scene as a song that glides 16 knobs (app/SongKnobs.h) all the way: every lane's filter and six engine knobs. Worst block, a step line. The moves add about 3,000 to the same scene at rest on those settings, because two knobs move in a block and none in the two blocks before a line. With every knob set in every block it was 245,830, over the block |
 | stress.pedal | 256163 | The same song once round, with a MORPH pedal sweeping 32 engine knobs on six lanes and no governor: what the block costs when nothing is given up. 305,372 when the pedal made all six patches in one block, step lines too. With the governor on, the worst block of the same scene with chords is 109% of a 520 MHz block at 1.95 cycles an instruction (128% before) |
 | hold.longest | 14973 | The longest the panel holds the audio interrupt off while a song plays, in the biggest song there is (16 Grounds, 512 locks each): a kit that changes every engine lands, its old locks are cleared, UNDO takes it back. 761,298, nearly four blocks, when UNDO swapped the whole song in one hold, a byte at a time. 29,498 while the journal copied its own half under the hold too |
@@ -180,11 +180,11 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.prism.pwm | 7003 | PRISM, PWM: PWM PAD (three-pulse ensemble, the SVF low-pass), as above |
 | engine.prism.supersaw | 9087 | PRISM, SUPERSAW: HYPER (seven saws), as above |
 | engine.prism.supersaw.stack | 9561 | PRISM, SUPERSAW with STACK 4 on the square (CATHODE's unison, VA's mixed-wave loop, 0.31 u a member), as above |
-| engine.prism.wavetable | 4474 | PRISM, WAVETABLE: GLASS (integrated table, two frames read and differenced), as above |
+| engine.prism.wavetable | 4520 | PRISM, WAVETABLE: GLASS (integrated table, two frames read and differenced), as above |
 | engine.prism.wavetable.card | 4727 | PRISM, WAVETABLE on a card bank: GLASS with BANK 0, its 64 frames of 256 in the SDRAM store (audio/WaveBanks.h; an integrated saw), as above |
 | engine.prism.wavetable.card2 | 6347 | PRISM, WAVETABLE with O2 BANK: the card row plus OSC 2 on the same bank (O2 LEVEL 790, frame 0.8, a fifth up): CATHODE's bank + bank |
 | engine.prism.fold | 5284 | PRISM, FOLD: FOLD PLUCK (sine-to-triangle source through a sine folder, gain capped by pitch), as above |
-| engine.prism.chip | 4493 | PRISM, CHIP: CHIP ARP (25% pulse, a four-step arpeggio at about 24 steps a second), as above |
+| engine.prism.chip | 4539 | PRISM, CHIP: CHIP ARP (25% pulse, a four-step arpeggio at about 24 steps a second), as above |
 | engine.prism.additive | 7872 | PRISM, ADDITIVE: DRAWBAR (eight sine partials by the Chebyshev recurrence, 0.06 u a partial), as above |
 | engine.prism.formant | 6525 | PRISM, FORMANT: CHOIR (three windowed formant sines restarted each pitch period, breath), as above |
 | engine.prism.pd | 8114 | PRISM, PD: PD KEYS (CATHODE's phase distortion, lean pdTick: two steps and a 19-tap half-band a sample), as above |
@@ -240,7 +240,7 @@ Voice units (1 u = one plain lean voice, 249 cycles/sample at 550 MHz on the boa
 | FM engine (N03, #152) | 0.62 u a note (BELL, BASS, PLUCK: one pair); 1.85 u for a four-note chord in one voice, about 1.25 u after shed rung 0 (one shared modulator); host callgrind 0.65 / 1.96 / 1.32 u | QEMU estimate (`engine.fm` 3,294 and `engine.fm.chord` 9,870 per block against `lean.voice1` 5,328, local arm-none-eabi-gcc 13.2), no board ratio yet | Kernels rows above; `cost()` fitted to them; `bench/engine_cost.cpp` |
 | Modal engine (N04, #153) | 0.27 to 1.13 u per voice on the host (wood 0.27, marimba 0.37, conga 0.73, bell 0.98, tom 1.13); about 1.33 u by M7 instructions in the worst case (`engine.modal` re-strikes every 8 blocks, so the bend and the noise burst never stop; 6,773 per block against `lean.voice1` 5,086), a QEMU estimate until K3; `cost()` 0.48 to 1.15 as an upper bound | host and QEMU estimates, no board ratio yet | callgrind Ir of `render` per voice-sample re-struck every 16th at 140 BPM, against `lean_bench -1` (145 Ir = 1 u), `bench/engine_cost.cpp`; Kernels row above |
 | String engine (N05, #154) | MUTE 0.44, PIPE 0.73 u a voice; the delay line is 8 KB of the lane's SDRAM arena | M7 instructions, QEMU | the same |
-| Grain engine (N06, #155) | 0.46 to 2.03 u per voice on the presets by `cost()` (GRAVEL 0.46, STUTTER 0.83, FROST 1.52, HAZE 2.03), 2.9 u at the densest cloud, 2.3 u shed (15,575 and 12,231 per block, CI's gcc 14) | QEMU estimate, no board ratio yet: the span copies read SDRAM, so expect the board to be dearer | Kernels rows above; `cost()` fitted to them |
+| Grain engine (N06, #155) | 0.49 to 2.56 u per voice on the presets by `cost()` (GRAVEL 0.49, STUTTER 0.86, FROST 1.69, HAZE 2.56), 4.0 u at the densest cloud with every grain an octave up and low-passed, 2.3 u shed (22,387 and 12,231 per block, CI's gcc 14) | QEMU estimate, no board ratio yet: the span copies read SDRAM, so expect the board to be dearer | Kernels rows above; `cost()` fitted to them |
 | PRISM engine (N-C1 #364, N-C2 #365) | 0.81 to 1.66 u per voice by M7 instructions (GLASS 0.81, CHIP ARP 0.81, FOLD PLUCK 0.96, CHOIR 1.19, PWM PAD 1.25, DRAWBAR 1.43, SAW BASS 1.45, HYPER 1.66; ADDITIVE is about 0.95 u plus 0.06 u a partial, so 24 partials reach about 2.4 u; shed rungs in `shed()`, engines/Prism.cpp: the dearest card preset 2.69 to 1.45 u); `cost()` fitted to the rows, an upper bound within 0.07 u | QEMU estimate (Kernels rows above against `lean.voice1` 5,359, local gcc 13.2), no board ratio yet | Kernels rows above; `bench/engine_cost.cpp` |
 
 ## Effects section (P09, #212)

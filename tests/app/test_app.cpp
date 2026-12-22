@@ -7242,6 +7242,21 @@ static void testBrowseEngines() {
        "BROWSE opens on every engine: " + r.val(0) + " " + std::to_string(r.ui->browseCount()));
     while (r.ui->browseCat() > 0) r.turn(1, -1);
     ok(r.val(1) == "ALL" && r.ui->browseCount() == presetCount(), "ENGINE ALL, ROLE ALL: every preset");
+    {   // BRIGHT and LENGTH walk the list by ear, whatever its order: each click another sound, brighter to the end, and the lane tries it
+        ok(r.label(6) == "BRIGHT" && r.label(7) == "LENGTH", "the last two knobs: " + r.label(6) + ", " + r.label(7));
+        r.turn(6, -200);
+        const int dark = r.ui->browseItem(r.ui->browseIdx());
+        int steps = 0;
+        for (int was = -1; was != r.ui->browseIdx() && steps < 200; ++steps) { was = r.ui->browseIdx(); r.turn(6, 1); }
+        const int bright = r.ui->browseItem(r.ui->browseIdx());
+        ok(steps > 3 && presetBright(bright) > presetBright(dark), std::to_string(steps - 1) + " clicks from " + presetName(dark) + " to " + presetName(bright));
+        const size_t heard = r.sv.previews.size();
+        r.turn(7, r.ui->browseIdx() ? -1 : 1);
+        r.sv.now += 1000; r.ui->tick();
+        ok(r.sv.previews.size() == heard + 1 && r.sv.previews.back().preset == r.ui->browseItem(r.ui->browseIdx()), "stop, and the lane plays it");
+        ok(memcmp(&before, &so, sizeof so) == 0, "nothing is changed before OK");
+        r.turn(0, -1); ok(r.label(6) != "BRIGHT", "ALTERNATES has no such knobs"); r.turn(0, 1);
+    }
     while (r.val(0) != "DRUM") r.turn(0, 1);
     ok(r.ui->browseCount() == 4, "ENGINE DRUM: its four");
     r.turn(1, 1);
@@ -7401,6 +7416,59 @@ static void testMint() {
     r.ui->settle();
 }
 
+// A card of your own reaches another song (W12): COPY on TABLE holds the minted card under the cursor, the held card outlives a load, and
+// PASTE makes it one of the song's own, with that song's next number. UNDO takes the paste back.
+static void testMintCopy() {
+    Rig r;
+    for (int i = 0; i < cap::kHandSlots; ++i) r.pj->hand[i] = 0;
+    r.home();
+    r.key(Key::Glob);
+    r.key(Key::Paste);
+    ok(has(r.toast(), "NO CARD COPIED") && !r.pj->mints, "PASTE with no card held says so: " + r.toast());
+    r.pj->hand[0] = cardId("D01");
+    r.key(Key::Copy);
+    ok(has(r.toast(), "A FACTORY CARD") && !r.ui->clipboard().hasCard(), "a factory card is in every song already, and COPY says so: " + r.toast());
+    r.pj->hand[0] = 0;
+    r.home();
+    r.ui->keyDown(Key::StepK);
+    for (int i = 0; i < 9; ++i) r.turn(7, -3);
+    r.key(Key::Glob);
+    r.key(Key::Ok);
+    r.ui->keyUp(Key::StepK);
+    r.ui->settle();
+    const MintedCard made = r.pj->minted[0];
+    const std::string name = made.name;
+    ok(made.id && r.pj->hand[0] == made.id, "a card is minted into the first slot");
+    r.key(Key::Copy);
+    ok(has(r.toast(), (name + " COPIED").c_str()) && r.ui->clipboard().hasCard(), "COPY holds it: " + r.toast());
+    r.key(Key::Down);
+    r.key(Key::Paste);
+    const MintedCard& twin = r.pj->minted[1];
+    ok(twin.id == made.id + 1 && r.pj->hand[1] == twin.id && twin.nFx == made.nFx && !memcmp(twin.fx, made.fx, sizeof(made.fx)) && twin.slot == made.slot,
+       "PASTE in the same song makes a second card with the same moves, in the picked slot");
+    ok(std::string(twin.name) != name && std::string(twin.name).substr(0, name.size() - 2) == name.substr(0, name.size() - 2) && has(r.toast(), "MINTED"), "under the next number: " + std::string(twin.name) + ", " + r.toast());
+    r.undoes();
+    ok(!r.pj->minted[1].id && !r.pj->hand[1] && r.pj->minted[0].id == made.id, "UNDO takes the paste back and leaves the first");
+    // another song: the held card is still there after the load
+    r.memory();
+    r.turn(4, -40); r.key(Key::Down);
+    ok(r.ui->slot() == kNewRow, "the first new song");
+    r.okLoad();
+    ok(!r.pj->minted[0].id && !r.pj->mints, "a new song has no cards of its own: " + r.toast());
+    r.key(Key::Glob);
+    ok(r.ui->onTable(), "TABLE");
+    int empty = -1;
+    for (int i = cap::kHandSlots - 1; i >= 0; --i) if (!r.pj->hand[i]) empty = i;
+    r.key(Key::Paste);
+    ok(r.pj->minted[0].id == kMintBase + 1 && r.pj->minted[0].nFx == made.nFx && !memcmp(r.pj->minted[0].fx, made.fx, sizeof(made.fx)) && has(r.toast(), "MINTED"),
+       "PASTE there makes it that song's first card: " + r.toast());
+    bool held = false;
+    for (uint16_t h : r.pj->hand) held = held || h == r.pj->minted[0].id;
+    ok(held == (empty >= 0), "and it is in the hand when the hand has room");
+    for (int k = 0; k < cap::kMintedCards; ++k) r.key(Key::Paste);
+    ok(r.pj->mints == cap::kMintedCards && has(r.toast(), "8 MINTED"), "the ninth is refused: " + r.toast());
+}
+
 // A knob whose value a card holds shows where it goes back to: on every page, for every card, each mark is the bar the knob has once the card
 // has lifted, and a knob the lift moves has a mark (home mark, gesture feedback).
 static void testCardHomes() {
@@ -7506,6 +7574,7 @@ int main() {
     testTempNewSound();
     testBarsMoveChanges();
     testMint();
+    testMintCopy();
     testUndoWaits();
     testThrowsEnd();
     testHand();

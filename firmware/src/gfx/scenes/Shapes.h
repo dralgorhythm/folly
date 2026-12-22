@@ -7,6 +7,8 @@
 
 // What the scenes share. Their marks are an art pixel (3 px) thick like the backdrops, but placed to the screen pixel, so a slow one glides and a
 // knob's every click moves it.
+#include "gfx/Cast.h"
+
 namespace gfx {
 namespace scenes {
 
@@ -26,6 +28,14 @@ inline float seenFall(float ageMs, float decayMs) {
 }
 // What a hit lights, 1..0 in even steps over a quarter of a second.
 inline float struckFor(float ageMs) { return ageMs < 250.0f ? 1.0f - ageMs * 0.004f : 0.0f; }
+
+// A knob's turn as the scenes feel it: what it moves leaps past where it is going and swings back.
+struct Turn {
+    uint32_t ms;
+    int way;
+    bool live() const { return ms < 500; }
+    float spring() const { return live() ? (float)way * expf(-0.009f * (float)ms) * cosf(0.024f * (float)ms) : 0.0f; }   // -1..1, over in half a second
+};
 
 // A filled round, `rx` by `ry` (at most 216), in columns an art pixel wide. It works them out in gColumns (gfx/WaveScratch.h), as every wide curve
 // here does: the stack has no room for them (tools/stack_check.py). So fill one, draw it, and only then start the next.
