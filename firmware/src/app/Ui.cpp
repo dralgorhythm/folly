@@ -21,7 +21,8 @@ namespace app {
 
 constexpr uint32_t kTurnLitMs = 600;   // a knob's capsule stays lit this long after its last detent
 constexpr uint32_t kShiftMapMs = 350;  // SHIFT held this long alone draws the panel map (a quick SHIFT + gesture never flashes it)
-constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 400, kBusyHoldMs = 10000;
+constexpr int kMixLaneKnobs = 4;   // MIX: the top row is the lane's, the bottom the whole mix
+constexpr uint32_t kHomeHoldMs = 600, kHoldMs = 350, kDoubleClearMs = 650, kClearHoldMs = 1000, kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kBusyHoldMs = 10000;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // small helpers
@@ -208,6 +209,10 @@ void Ui::gestures(UiFrameState& f) const {
     Bind b[8];   // count-ok: the eight knobs
     bindings(b);
     const uint8_t rest = pattern().rest, energy = tp_.playing ? tp_.energy : tp_.fill ? (uint8_t)EN_PEAK : rest;   // (stopped, FILL held shows its steps)
+    f.group = mixGroup();
+    int more = -1;
+    for (int l = 0; l < kLanes; ++l) more += f.group >> l & 1;
+    for (int i = 0; f.group && i < kMixLaneKnobs; ++i) f.cells[i].label.add(" +").num(more);   // LEVEL 1 +2: lane 1 and two others
     const bool held = fillHold_ != FH_NONE || energy != rest;   // from the press: it climbs (or drains) from rest to the bar line
     for (int i = 0; i < 8; ++i) {   // count-ok: the eight knobs
         f.home[i] = homeBar(b[i]);
@@ -260,6 +265,11 @@ const Ui::HomeBar* Ui::homeOf(const Bind& b) const {
         if (h.knob.id == b.id && h.knob.arg == b.arg && h.knob.bd == b.bd && h.mode == ps.mode && h.face == face() && h.sel == ps.sel) return &h;
     }
     return nullptr;
+}
+
+uint16_t Ui::mixGroup() const {
+    const uint16_t all = (uint16_t)(mixHeld_ | 1u << ps.sel);
+    return ps.mode == Mode::Mixer && mixHeld_ && all != 1u << ps.sel ? all : 0;
 }
 
 float Ui::homeBar(const Bind& b) const {
@@ -410,7 +420,14 @@ void Ui::turn(int enc, int detents) {
     }
     if (tracker()) stepMode_.touch(b[enc]);
     // held TEMP keeps what the turn moved, to put it back on release (a setup move, tempo or a MODEL, is not TEMP's: it stays)
-    const Temp::Edit took = temp_.edit(pj_, tp_.pat < kGrounds ? tp_.pat : 0, [&] { apply(b[enc], detents * coarse); });
+    const Temp::Edit took = temp_.edit(pj_, tp_.pat < kGrounds ? tp_.pat : 0, [&] {
+        apply(b[enc], detents * coarse);
+        const uint16_t group = mixGroup();
+        if (!group || enc >= kMixLaneKnobs) return;
+        Bind other = b[enc];
+        for (int l = 0; l < kLanes; ++l)
+            if (l != ps.sel && group >> l & 1) { other.arg = (decltype(other.arg))l; apply(other, detents * coarse); }
+    });
     if (took == Temp::Full) say(Toast::TempFull);
     if (took == Temp::Taken && c.bar >= 0.0f && homeCount_ < cap::kTempEdits && !homeOf(b[enc]))
         homes_[homeCount_++] = {b[enc], ps.mode, (int8_t)face(), (int8_t)ps.sel, c.bar < 1.0f ? c.bar : 1.0f};
@@ -423,6 +440,7 @@ void Ui::turn(int enc, int detents) {
 void Ui::setMode(Mode m, int page) {
     if (ps.mode == Mode::Record && m != Mode::Record) recordMode_.leave();
     ps.enterMode(m, page);
+    mixHeld_ = 0;
     dirty();
 }
 
@@ -769,9 +787,11 @@ void Ui::handKey(int slot) {
 }
 
 // DECK held, stopped (design 13.1): a lane key types its Ground into the song at the ROW cursor, and the cursor moves on, the same typing
-// move as chords and notes. Playing, the lane keys stay what they were: the song is not rewritten under the sequencer by a slip.
+// move as chords and notes. Playing a Ground, it goes to that Ground after the one playing, from any page. Playing the song, it does nothing: the
+// song is not rewritten under the sequencer by a slip.
 void Ui::rowKey(int key) {
     deckUsed_ = true;
+    if (tp_.playing && !tp_.songPlaying) { selectPattern(key); return; }
     if (tp_.playing) { say(Toast::StopToType); return; }
     if (ps.mode != Mode::Song) setMode(Mode::Song);
     deckFace_ = kDeckSong;
@@ -840,7 +860,17 @@ void Ui::tempUp() {
     dirty();
 }
 
+// Three bars acts on what is highlighted, nine dots + three bars does the page's bigger action (save, deal, now). A page with neither says so.
+static bool hasBiggerAction(Mode m) { return m == Mode::ProjectM || m == Mode::Browse || m == Mode::Sound || m == Mode::Song || m == Mode::Save || m == Mode::Record; }
+
+void Ui::okKey() {
+    const bool lanes = ps.mode == Mode::Play || ps.mode == Mode::Mixer || ps.mode == Mode::Source || ps.mode == Mode::Listen;
+    if (lanes) openPlace(viewOf(Place::Excite));   // the lane picked: its sound
+    else say(Toast::NothingToPick);
+}
+
 void Ui::pressKey(Key k) {
+    if (k == Key::Ok && ps.shift && !hasBiggerAction(ps.mode)) { say(Toast::NothingToSave); return; }
     if (controller().key(k)) return;   // the mode's own keys; the rest do the same in every mode
     switch (k) {
         case Key::Play: {
@@ -867,6 +897,7 @@ void Ui::pressKey(Key k) {
         // on a screen with a list (SONG rows, BROWSE, FX views, PROJECT card slots) the mode takes up/down; elsewhere they pick a lane
         case Key::Up: selectLane((ps.sel + 9) % kLanes); break;
         case Key::Down: selectLane((ps.sel + 1) % kLanes); break;
+        case Key::Ok: okKey(); break;
         case Key::Add: addKey(); break;
         case Key::Copy: copyKey(); break;
         case Key::Paste: pasteKey(); break;
@@ -1477,7 +1508,10 @@ void Ui::pressLayer(int i) {
         ps.cursor = idx;
         step(ps.sel, idx).flags ^= kStepOn;
         dirty();
-    } else selectLane(i);
+    } else {
+        if (ps.mode == Mode::Mixer) mixHeld_ |= (uint16_t)(1u << i);
+        selectLane(i);
+    }
 }
 
 // STEP on a KEY or CHORD lane (H04c, design 14.5): the lane keys are ten notes, BASE and up (KEY: scale degrees, CHORD: chord tones); a FREE
@@ -1573,6 +1607,7 @@ void Ui::layerDown(int i) {
 }
 
 void Ui::layerUp(int i) {
+    if (mixHeld_ >> i & 1) { mixHeld_ &= (uint16_t)~(1u << i); press(); dirty(); }   // (what turns next is another gesture)
     for (int s = 0; s < cap::kSendSlots; ++s) {   // a held throw ends with its key (a latched one stays)
         const uint32_t bit = 1u << i;
         if (!(throwHeld_[s] & bit)) continue;

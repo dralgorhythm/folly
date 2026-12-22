@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <algorithm>
 #include <memory>
 #include <vector>
 
@@ -16,8 +17,10 @@
 #include "app/ParamIds.h"
 #include "app/SampleLib.h"
 #include "app/Sequencer.h"
+#include "app/Temp.h"
 #include "audio/Instrument.h"
 #include "engines/ColourParams.h"
+#include "engines/Prism.h"
 #include "engines/Registry.h"
 
 using namespace app;
@@ -190,6 +193,98 @@ void testFader() {
                 printf("  FAIL %s %s 12 dB down%s: %.1f dB\n", unit == core::unit::Sampler ? "a sampler's" : "a synth's", trim ? "trim" : "LEVEL", amp ? " through its amp" : "", db);
             }
 }
+
+// MIX's level meters read after DUCK, so the pump shows there: a held note's meter has to fall on the kick and come back before the next.
+void testMeterPumps() {
+    static Project pj;
+    static SampleLib lib;
+    constexpr int kBeat = (int)kRate / 2 / kBlock, kPeriod = 64;   // blocks: a beat at 120 bpm; two of the note's cycles or more
+    double swing[2] = {};
+    for (const bool duck : {false, true}) {
+        scene(pj);
+        pj.sounds[kTone].colour[col::DUCK] = duck ? 1000 : 0;
+        pj.sounds[kTone].params[engines::prism::SUSTAIN] = 1000;
+        for (int i = 1; i < 16; ++i) stepAt(pj.grounds[0], kTone, i) = stepAt(pj.grounds[0], kTone, 0), stepAt(pj.grounds[0], kTone, i).flags |= kStepOn;   // a note on every step: no gap to fall into
+        const auto inst = std::make_unique<audio::Instrument>();
+        Transport tp;
+        inst->init(kRate, pj, tp, lib);
+        tp.playing = 1;
+        tp.playGen = 1;
+        float l[kBlock], r[kBlock], low = 1e9f, high = 0.0f;
+        for (int b = 0; b < 3 * kBeat; ++b) {
+            inst->beginBlock();
+            inst->render(l, r, kBlock);
+            const float at = inst->laneLevel(kTone);
+            if (b < kBeat + kPeriod) continue;   // the first beat: the notes and the meter start
+            low = std::min(low, at);
+            high = std::max(high, at);
+        }
+        swing[duck] = 20 * log10((high + 1e-9) / (low + 1e-9));
+    }
+    printf("meter: a ducked lane swings %.1f dB a beat, %.1f dB without DUCK\n", swing[1], swing[0]);
+    ++checks;
+    if (swing[1] > swing[0] + 4.0) return;   // (the meter falls 20 dB in 0.3 s and the pump lets go sooner, so it shows about 6 dB of a full one)
+    ++failures;
+    printf("  FAIL MIX's meter does not show DUCK's pump\n");
+}
+
+// A TEMP release and the notes already sounding (design L12): they keep what they had through their tails, and the next hit plays home. Three runs of
+// one song, a long note then another: TEMP held throughout, let go in the middle of the first note, and never pressed.
+void testTempTail() {
+    static Project pj;
+    static SampleLib lib;
+    constexpr int kSecond = 8, kPress = 60, kUp = 300, kEnd = 2400;   // the second note's step; blocks
+    enum { Held, LetGo, Never, Runs };
+    std::vector<float> out[Runs];
+    int second = 0;
+    for (int run = 0; run < Runs; ++run) {
+        scene(pj);
+        pj.sounds[kKick].mute = 1;
+        Sound& so = pj.sounds[kTone];
+        so.params[engines::prism::SUSTAIN] = 1000;
+        so.params[engines::prism::CUTOFF] = 250;
+        for (int i = 1; i < 16; ++i) stepAt(pj.grounds[0], kTone, i).flags = i == kSecond ? kStepOn : 0;
+        stepAt(pj.grounds[0], kTone, 0).gate = 2 * (kSecond - 1);
+        stepAt(pj.grounds[0], kTone, kSecond).gate = 8;
+        const auto inst = std::make_unique<audio::Instrument>();
+        Transport tp;
+        inst->init(kRate, pj, tp, lib);
+        tp.playing = 1;
+        tp.playGen = 1;
+        const int16_t home = so.params[engines::prism::CUTOFF];
+        float l[kBlock], r[kBlock];
+        for (int b = 0; b < kEnd; ++b) {
+            if (run != Never && b == kPress) {   // what Temp::press and Temp::edit leave (tests/play/test_temp.cpp has the keys)
+                so.params[engines::prism::CUTOFF] = 900;
+                tp.temp.held = 1;
+                tp.temp.e[0] = TempEdit{(uint32_t)((uint8_t*)&so.params[engines::prism::CUTOFF] - (uint8_t*)&pj), home, 2, 0};
+                tp.temp.n = 1;
+            }
+            if (run == LetGo && b == kUp) {
+                tp.temp.held = 0;
+                tp.temp.posted = tp.temp.posted + 1;
+                tp.landings.push(core::Landing{core::LandKind::TempRelease, tempGrid(pj.tempLand), 0, 0, tp.temp.posted});
+            }
+            inst->beginBlock();
+            inst->render(l, r, kBlock);
+            if (!second && tp.gstep == kSecond) second = b * kBlock;
+            out[run].insert(out[run].end(), l, l + kBlock);
+        }
+        if (run == LetGo && so.params[engines::prism::CUTOFF] != home) { ++failures; printf("  FAIL TEMP's release did not land\n"); }
+    }
+    const auto apart = [&](int a, int b, int from, int to) {   // dB under the first
+        double d = 0, s = 0;
+        for (int i = from; i < to; ++i) { d += (out[a][i] - out[b][i]) * (out[a][i] - out[b][i]); s += out[a][i] * out[a][i]; }
+        return 10 * log10((d + 1e-20) / (s + 1e-20));
+    };
+    const int up = kUp * kBlock, end = kEnd * kBlock, on = second - 2 * kBlock;
+    const double kept = apart(Held, LetGo, up, on), teeth = apart(Held, Never, up, on), next = apart(Never, LetGo, second + (end - second) / 2, end);
+    printf("TEMP let go under a note: the note moves by %.0f dB (going home would be %.0f), the next plays home to %.0f dB\n", kept, teeth, next);
+    ++checks;
+    if (kept < -100 && teeth > -20 && next < -40) return;
+    ++failures;
+    printf("  FAIL a TEMP release moves a note already sounding, or the next is not home\n");
+}
 }  // namespace
 
 int audibleFailures() {
@@ -199,8 +294,10 @@ int audibleFailures() {
     testColour(core::unit::Prism, "COLOUR");
     testColour(core::unit::Sampler, "a sampler's COLOUR");
     testFader();
+    testTempTail();
     testFx();
     testKickLocksItsPump();
+    testMeterPumps();
     printf("audible: %d of %d settings change the sound\n", checks - failures, checks);
     return failures;
 }

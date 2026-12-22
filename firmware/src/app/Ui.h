@@ -234,6 +234,7 @@ class Ui : public Panel, public ViewSource {
     void copyName(Str<16>& out) const;
     void deleteSlot() override;
     void exportSong() override;
+    void okKey();   // three bars, where the page has no use of its own for it
     void rowKey(int key);   // DECK held + a lane key: that Ground into the song
     void leaveSong();
     void loaded();
@@ -287,6 +288,8 @@ class Ui : public Panel, public ViewSource {
     };
     HomeBar homes_[cap::kTempEdits];
     int homeCount_ = 0;
+    uint16_t mixHeld_ = 0;   // MIX: the lane keys down now, a bit a lane
+    uint16_t mixGroup() const;   // MIX: the lanes a lane's knob turns together, 0: only the one selected
     const HomeBar* homeOf(const Bind& b) const;
     float homeBar(const Bind& b) const;   // where a knob that is away from home goes back to, as its bar shows it; < 0: it is home
     void gestures(UiFrameState& f) const;

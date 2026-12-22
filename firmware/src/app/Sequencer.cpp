@@ -841,7 +841,8 @@ DBOY_COLD void Sequencer::rowEnter(core::Tick t) {
         else if (l.kind == core::LandKind::Fill) fill = i;
         else if (l.kind == core::LandKind::CardLift && l.a < kTableSlots) { top[l.a] = under[l.a]; under[l.a] = -1; }
         else if (l.kind == core::LandKind::CardLand) {
-            const CardDef* d = cardById(l.v);
+            CardDef own;
+            const CardDef* d = cardOf(pj_, l.v, own);
             if (!d || d->slot == CardSlot::None || d->life) continue;
             under[(int)d->slot] = top[(int)d->slot];
             top[(int)d->slot] = i;
@@ -892,6 +893,7 @@ void Sequencer::ratedStep(int li, int len, int mode, core::TickPos at, uint32_t 
 // block's start instead (at most a block, 0.7 ms, early), so the values are home in the recompose that block's notes play from.
 
 DBOY_COLD void Sequencer::tempLand(core::Tick t, const core::Landing& l) {
+    if (l.v != tp_.temp.cancelled) sink_.keepSounding(tempSoundsMoved(pj_, tp_.temp));
     if (performers_.tempLand(t, l, clock_, running_ ? stepSamples() * cap::kStepsPerBeat : 0)) worlds_.landShadows(t);   // (a shadowed slot hands back from here)
     performers_.tempLanded(l);
 }

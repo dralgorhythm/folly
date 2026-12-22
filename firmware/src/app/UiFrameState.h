@@ -36,6 +36,7 @@ struct WaitingView {
 
 struct UiFrameState {
     TransportView tp;
+    uint16_t group = 0;         // MIX: the lanes whose keys are held, that turn together (a bit a lane); 0: none
     WaitingView wait;
     float home[8] = {-1, -1, -1, -1, -1, -1, -1, -1};   // count-ok: the eight knobs. TEMP: where the bar of a knob it moved goes home to, < 0: not moved
     Cell cells[8];              // the knob strips, as Ui::cells() describes them

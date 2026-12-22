@@ -1,5 +1,6 @@
 #include "app/modes/SoundMode.h"
 
+#include "app/KnobTravel.h"
 #include "app/Looper.h"
 #include "app/Slicer.h"
 #include "app/Panel.h"
@@ -116,7 +117,7 @@ bool SoundMode::describeDesc(int arg, Cell& c) const {
         c.label.add(engines::prism::nameNow(eff, k.key));
     }
     formatDisplay(c.value, *k.def, v);
-    c.bar = descHi(*k.def) > k.def->lo ? (float)(v - k.def->lo) / (float)(descHi(*k.def) - k.def->lo) : 0.0f;
+    c.bar = travelOf(*k.def, descHi(*k.def), v);
     c.lock = p_.lockHas(k.key);
     return true;
 }
@@ -125,16 +126,20 @@ int SoundMode::descHi(const core::ParamDef& d) const {
     return d.show == core::Display::Sample && p_.samples().count - 1 < d.hi ? p_.samples().count - 1 : d.hi;
 }
 
+int SoundMode::descTurn(const core::ParamDef& d, int v, int detents) const {
+    if (byRatio(d)) return travelStep(d, descHi(d), v, detents);
+    return stepClamp(v, detents, d.lo, descHi(d), descMul(d) > 1 ? BF_FINE : 0, descMul(d));
+}
+
 bool SoundMode::applyDesc(int arg, int d) {
     DescKnob k;
     if (!descKnob(p_.ps.page, arg, k) || descHi(*k.def) <= k.def->lo) return true;
-    const uint16_t flags = descMul(*k.def) > 1 ? BF_FINE : 0;
     const int pos = p_.lockPos();
     if (pos < 0) {
-        *k.value = (int16_t)stepClamp(*k.value, d, k.def->lo, descHi(*k.def), flags, descMul(*k.def));
+        *k.value = (int16_t)descTurn(*k.def, *k.value, d);
         return true;
     }
-    const int nv = stepClamp(descShown(k), d, k.def->lo, descHi(*k.def), flags, descMul(*k.def));
+    const int nv = descTurn(*k.def, descShown(k), d);
     bool ok;
     {
         const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
@@ -331,7 +336,9 @@ bool SoundMode::gap(const Bind& bd, float& g) const {
     const int page = p_.ps.page, arg = bd.arg;
     if (isDescFace(page)) {
         DescKnob k;
-        g = descKnob(page, arg, k) && descHi(*k.def) > k.def->lo ? (float)descMul(*k.def) / (float)(descHi(*k.def) - k.def->lo) : 0.0f;
+        if (!descKnob(page, arg, k) || descHi(*k.def) <= k.def->lo) { g = 0.0f; return true; }
+        const int v = descShown(k), hi = descHi(*k.def), next = descTurn(*k.def, v, v < hi ? 1 : -1);   // (at the top: the stop below it)
+        g = fabsf(travelOf(*k.def, hi, next) - travelOf(*k.def, hi, v));
         return true;
     }
     if (pageDef(page).p[arg].unit == Unit::Sample) {
@@ -358,7 +365,7 @@ float SoundMode::bar(const Bind& bd) const {
             if (isDescFace(page)) {
                 DescKnob k;
                 if (!descKnob(page, arg, k)) return -1.0f;
-                return descHi(*k.def) > k.def->lo ? (float)(descShown(k) - k.def->lo) / (float)(descHi(*k.def) - k.def->lo) : 0.0f;
+                return travelOf(*k.def, descHi(*k.def), descShown(k));
             }
             const ParamDef& p = pageDef(page).p[arg];
             if (p.unit == Unit::Sample) return p_.browser().bar(p_.pickFor(Panel::PickPage));   // the folder knob's place
