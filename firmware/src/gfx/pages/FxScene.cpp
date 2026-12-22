@@ -9,6 +9,7 @@
 //   CHORUS   under the sea. The surface is the dry sound; the two copies are two shoals, as deep as they are late. TONE is how far the daylight
 //            reaches, HPF how high the sand lies
 #include "fx/FxModels.h"
+#include "gfx/WaveScratch.h"
 #include "gfx/pages/FxPicture.h"
 #include "gfx/scenes/Shapes.h"
 
@@ -212,7 +213,7 @@ void reverbTown(Canvas& cv, const UiFrameState& f, const int16_t* v, Box b, uint
             }
         }
         if (model == SPRING) {   // one wire, wound closer by TENSION
-            int16_t ys[kWidth];
+            int16_t* const ys = gColumns.a;
             int len = 0;
             const float turn = 0.14f + 0.36f * own;
             for (; len < (n - first) * kPitch && level(first + len / kPitch) > 0.0f; ++len) {
