@@ -319,7 +319,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         running_ = false;
         ending_ = false;
         land(0, 0, true);   // what waited for this run's bar line lands now, before the new run
-        if (rowOn_ || tp_.knobs.n) { rowLeave(0); rowKit(0, 0); rowOn_ = false; }
+        if (rowOn_ || tp_.knobs.n) rowHome(0);
     }
     if (!tp_.playing) {
         readTempo(false);
@@ -332,7 +332,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
             if (ring_) ring_->restart();
         }
         land(0, 0, true);   // stopped: nothing waits for a bar line that will not come
-        if (rowOn_ || tp_.knobs.n) { rowLeave(0); rowKit(0, 0); rowOn_ = false; }   // (after what the hand had posted: a mute flipped by hand stays as the hand left it)
+        if (rowOn_ || tp_.knobs.n) rowHome(0);   // (after what the hand had posted: a mute flipped by hand stays as the hand left it)
         if (performers_.gliding()) performers_.glidesEnd();
         tp_.energy = ground().rest;
         deliver(end, nowMs);
@@ -1065,9 +1065,7 @@ DBOY_COLD void Sequencer::knobsGlide(int frames) {
 }
 DBOY_COLD void Sequencer::rowStep(core::Tick t, uint32_t place) {
     if (rowGoes_) {
-        rowGoes_ = rowOn_ = false;
-        rowLeave(t);
-        rowKit(t, 0);
+        rowHome(t);
         return;
     }
     if (rowAside_ || tp_.rowNext != RowNext::None || row_.slot >= pj_.rowLen) { performers_.knobs().rests(); return; }
@@ -1100,6 +1098,12 @@ DBOY_COLD bool Sequencer::rowKit(core::Tick t, uint8_t kit) {
 DBOY_COLD void Sequencer::rowLeave(core::Tick t) {
     performers_.songGoes(t, lastBarHits_);
     if (rowFill_) landOne(t, core::Landing{core::LandKind::Fill, core::LandGrid::Step, FH_NONE, 0, 0}, true);
+}
+// The song is over: all it moved goes home on this line, its cards, mutes, FILL, knobs and kit, and a Ground plays.
+DBOY_COLD void Sequencer::rowHome(core::Tick t) {
+    rowGoes_ = rowOn_ = false;
+    rowLeave(t);
+    rowKit(t, 0);
 }
 // Entered at the cursor's slot, the song is as if it had played up to there: the last mute of each lane, the cards still down (the one a card
 // covers too) and a FILL still held. A card with a LIFE is not brought back: when it would have lifted is anyone's guess after a jump.

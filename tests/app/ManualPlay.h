@@ -975,10 +975,16 @@ void readSong() {
     r.press("REC"); r.hold("TEMP"); r.turn("LEVEL", -9); r.is(level() != mine, "TEMP over it"); r.letGo("TEMP"); r.bars(1); r.is(level() == mine, "there and back");
     r.press("STOP"); r.is(level() == own, "and at STOP all is home");
     r.press("DECK"); if (!r.ui->onSong()) r.press("FACE ON");
-    r.at("to a number, stop the music");
+    r.at("Turn {{knob:DECK/ROUND}} to a number");
     r.turn("ROUND", 3);
     const std::string before = row();
     r.with("SHIFT", "PRINT"); r.is(r.pj->rowLen > 3 && r.ui->rowRound(), "a whole song dealt: " + row()); r.press("UNDO"); r.is(row() == before, "UNDO brings the other back");
+    r.at("the Round starts on the next bar");
+    r.press("HOME"); r.press("PLAY"); r.bars(1); r.press("DECK"); if (!r.ui->onSong()) r.press("FACE ON");
+    r.with("SHIFT", "PRINT"); r.bars(2); r.is(r.tp.songPlaying && r.ui->rowRound(), "the Round plays");
+    r.press("UNDO"); r.bars(2); r.is(r.tp.playing && !r.tp.songPlaying && row() == before, "and the Ground is back, without a stop");
+    r.at("While you record, stop first");
+    r.press("REC"); r.with("SHIFT", "PRINT"); r.is(row() == before, "not into a recording"); r.press("STOP");
 }
 
 void readExport() {
