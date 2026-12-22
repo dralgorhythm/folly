@@ -25,6 +25,11 @@ StepView stepView(const Ground& g, int lane, int i, bool fill, bool smp) {
 }
 bool samplerOf(const Project& pj, int lane) { return pj.sounds[lane].engine == core::unit::Sampler; }
 int sampleOf(const Project& pj, int lane) { return pj.sounds[lane].params[Panel::kSampleKey]; }
+void sampleName(Text& t, const Ui& ui, int lane) {
+    const SampleLib& lib = ui.samples();
+    t.add(lib.count ? lib.items[clampi(sampleOf(ui.project(), lane), 0, lib.count - 1)].name : "?");
+    upper(t);
+}
 int slcMode(const Project& pj, int lane) { return pj.sounds[lane].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE]; }
 
 // the notes a step plays: its chord on the lane's root, in the project's scale (a sampler: semitones), as the sequencer works them out
