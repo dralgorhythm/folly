@@ -48,6 +48,7 @@ class Card {
 
     // ---- samples
     // Index every WAV on the card into `lib` (after the built-in ones it already holds). Returns how many were found.
+    // At every start, card or none: it is also what tells the built-in samples from the card's.
     int indexSamples(app::SampleLib& lib);
     int samplesIgnored() const { return samplesIgnored_; }   // files the last indexSamples had no place for
     // Sample `i`'s audio into the cache, all of it now (a long one is seconds): for a load, a render, never while someone plays.
@@ -79,6 +80,10 @@ class Card {
     void endLend() { lent_ = false; }
     // A recording that ends here, in the lent memory, becomes a sample: saved to /Sample/REC when there is a card, on the list either way. The sample's number, or -1.
     int keepRecording(app::SampleLib& lib, uint32_t frames, uint32_t rate);
+    // The takes that did not reach the card then (none in, or full), written now: each has its file and its name from here on. How many still wait.
+    // hasLateTakes: there is one. `anew`: and the card was started again since the last try (a full card would be filled at every STOP).
+    bool hasLateTakes(const app::SampleLib& lib, bool anew = false) const;
+    int keepLateTakes(app::SampleLib& lib);
     int lastSaveError() const { return saveError_; }   // why the last take did not reach the card (0: it did)
 
     // PRISM's card banks, /FOLLY/PACKS/PRISM/BANKS.NPK, held open in a file object of its own for audio::WaveBanks (main loop only).
@@ -165,6 +170,7 @@ class Card {
    private:
     void allocate();
     bool writeWav(const char* path, const int16_t* data, uint32_t frames, uint32_t rate);
+    bool writeTake(app::SampleItem& it);   // its audio to the next free /Sample/REC name, which becomes its own. false: lastSaveError()
     // Begins reading sample `i` to `out`. `cut`: one longer than `capacity` reads its first `capacity` frames (a preview) instead of failing Full
     Load beginRead(const app::SampleLib& lib, int i, int16_t* out, size_t capacity, bool cut);
     Load readMore();                    // the read on its way, for kReadMs
@@ -206,6 +212,7 @@ class Card {
     audio::MemoryPool pool_;
     bool lent_ = false;
     int saveError_ = 0;
+    uint32_t lateTriedAt_ = 0;   // restarts_ when a take last failed to reach the card
     // the audition buffer: the last sample browsed, overwritten by the next
     int16_t* audition_ = nullptr;
     size_t auditionFrames_ = 0;

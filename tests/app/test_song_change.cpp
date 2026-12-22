@@ -347,6 +347,31 @@ static void testReadFails() {
     ok(r.isNew() && r.all(80, 90, kNew), "a second try, once the card reads, lands as any");
 }
 
+// The card is pulled while a song waits for the bar line: before its samples are in, what plays goes on; after, the change comes as it would have
+static void testPulled() {
+    Rig r;
+    r.sv.songSamplesIn = false;
+    r.play(); r.to(5);
+    r.load(3);
+    r.to(9);
+    r.sv.pulled = true;
+    r.sv.cardFault = Toast::NoCard;
+    r.to(70);
+    ok(r.tp.playing && r.all(0, 70, kOld) && !strcmp(r.pj->name, "OLD ONE"), "pulled before its samples are in: the old song plays on, every step");
+    ok(has(r.toast(), "THIS SONG PLAYS ON"), "and the screen says so: " + r.toast());
+    ok(!r.tp.song.waits() && !r.sv.songWaiting && r.tp.rowNext == RowNext::None, "nothing waits");
+    r.load(3);
+    ok(has(r.toast(), "NO CARD IN THE SLOT") && !r.sv.songWaiting, "a load with no card says that, not that the song is damaged: " + r.toast());
+    r.sv.pulled = false;
+    r.sv.cardFault = Toast::None;
+    r.sv.songSamplesIn = true;
+    r.load(3);
+    r.to(75);
+    r.sv.pulled = true;
+    r.to(90);
+    ok(r.all(70, 80, kOld) && r.all(80, 90, kNew) && r.isNew(), "pulled with its samples in: it lands on the bar line, every step sounding");
+}
+
 static void testStopMeanwhile() {
     Rig r;
     r.sv.songSamplesIn = false;
@@ -474,6 +499,7 @@ int main() {
     testClockStays();
     testSamplesLate();
     testReadFails();
+    testPulled();
     testStopMeanwhile();
     printf("song change: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
