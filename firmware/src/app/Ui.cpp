@@ -265,7 +265,7 @@ void Ui::chase(UiFrameState& f) const {
 void Ui::frame(UiFrameState& f) const {
     f.tp.playing = tp_.playing;
     const SongDraft* d = draft();
-    f.tp.songPlaying = songOn();
+    f.tp.songPlaying = songOn() && tp_.rowNext == RowNext::None;   // (the song on show is not the one playing until the bar)
     f.tp.pat = tp_.pat;
     f.tp.nextPat = tp_.nextPat;
     f.tp.bpm = (uint16_t)tempoHeard(pj_, tp_, pj_.grounds[tp_.pat].bpm);
@@ -780,6 +780,7 @@ void Ui::stop() {
     tp_.nextPat = -1;
     tp_.songPlaying = 0;
     tp_.jumpTo = -1;
+    tp_.rowNext = RowNext::None;
     throwsOver();
     if (ran) writeTake();
     dirty();
@@ -1816,7 +1817,7 @@ void Ui::undoNow(bool again) {
     if (tp_.playing && songOn()) {   // recording: the take is not in the song yet, and goes on
         takeHits();
         if (takeAlone(top, again)) return;
-        if (top && (tp_.draft.on ? top->opened <= takeFrom_ : takeHas() && top->kind == Undo::Kind::Song)) { say(Toast::StopToType); return; }
+        if (top && (tp_.draft.on ? top->opened <= takeFrom_ : takeHas() && (top->kind == Undo::Kind::Song || top->song))) { say(Toast::StopToType); return; }
     }
     if (!top) { say(again ? Toast::NothingToRedo : Toast::NothingToUndo); return; }
     const Undo::Tag t = *top;
@@ -1863,6 +1864,7 @@ void Ui::undoNow(bool again) {
             else undo_.undo(later);
             if (song) { landingsGone(tp_); tp_.knobs.n = 0; }
             else hand_.knobs().back();
+            if (t.song && tp_.playing) songTurns(t, again);
         }
         tp_.reread = (1u << kLanes) - 1;   // (the step before read each lane's next step as it was, #456)
     }
@@ -1894,6 +1896,19 @@ void Ui::undoNow(bool again) {
     dirty();
 }
 
+// The whole song went back or came again under a run, and the music goes on: what played before the change does from the next bar line, or the song
+// that came again. Nothing did (it was made stopped): the song that is back plays from its start, if a song plays. Audio held.
+void Ui::songTurns(const Undo::Tag& t, bool again) {
+    const bool on = tp_.songPlaying || tp_.rowNext == RowNext::Song;
+    if (!on && (!again || t.was == RowNext::None)) return;   // (a Ground loops, and does not read the song)
+    const RowNext to = again || t.was == RowNext::None ? RowNext::Song : t.was;
+    if (to == RowNext::Loop && !tp_.songPlaying) { tp_.rowNext = RowNext::None; return; }   // (it had not begun)
+    tp_.rowNextAt = to == RowNext::Loop ? t.wasAt : again || t.was == RowNext::None ? 0 : t.wasAt;
+    tp_.jumpTo = -1;
+    if (!pj_.rowLen) tp_.rowNextAt = tp_.pat;
+    tp_.rowNext = pj_.rowLen ? to : RowNext::Loop;
+}
+
 // What each lane is, in a number: its sound, and its head on the Ground on show.
 void Ui::laneMarks(uint32_t* out) const {
     static_assert(kSounds == kLanes, "a lane owns its sound");
@@ -1909,7 +1924,7 @@ void Ui::toldLane(const Undo::Tag& t, bool again, const uint32_t* before) {
     int lane = -1, changed = 0;
     for (int i = 0; i < kLanes; ++i) if (now[i] != before[i]) { lane = i; ++changed; }
     Str<40> what;
-    if (changed == 1) {
+    if (changed == 1 && !t.song) {
         toasts_.flash(lane, clock_.nowMs());
         if (!strstr(t.name.c_str(), "LANE")) what.add("LANE ").num(lane + 1).ch(' ');   // (a name may say it already: MUTE OF LANE 3)
     }

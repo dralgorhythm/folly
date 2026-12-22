@@ -50,6 +50,7 @@
     X(NameRemoved, "@ REMOVED")                             \
     X(GroundFrom, "G# FROM @")                              \
     X(RoundDealt, "ROUND # DEALT")                          \
+    X(RoundNext, "ROUND # AT BAR")                           \
     X(Fill, "FILL TO THE BAR")                              \
     X(Drain, "DRAIN TO THE BAR")                            \
     X(LaneMuted, "LANE # MUTED")                            \

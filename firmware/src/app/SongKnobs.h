@@ -126,6 +126,11 @@ class SongKnobs {
         }
     }
     bool gliding() const { return busy_; }
+    // No line of the song's comes for a while: each stays where its last one left it.
+    void rests() {
+        for (int i = 0; busy_ && i < log_.n; ++i) log_.k[i].from = log_.k[i].to;
+        busy_ = false;
+    }
     // A block with no step line in it, `part` (0..1) of the way through the step; `last`: the next line is near, and what it reads is set for it.
     void glide(float part, bool last, Overlay& over) {
         if (log_.turning) return;

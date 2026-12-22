@@ -283,26 +283,38 @@ int RowMode::round() const {
     return dealt_ && pj.rowLen && rowMark(pj) == mark_ ? dealt_ : 0;
 }
 
-// Dealt on a clean copy (no card on the table, no TEMP), so what is sounding never hears the cards it tries; then the song alone comes over.
+// Dealt on a clean copy (no card on the table, no TEMP), so what is sounding never hears the cards it tries; then the song alone comes over. While
+// anything plays, it starts on the next bar line (Sequencer::rowTurns); UNDO then goes back to what played, on the next one (Ui::songTurns).
 void RowMode::dealRound() {
-    if (p_.transport().playing) { p_.say(Toast::StopToType); return; }
+    Transport& tp = p_.transport();
+    const bool plays = tp.playing;
+    if (p_.recKeeps()) { p_.say(Toast::StopToType); return; }
     Project& pj = p_.project();
     Project& work = p_.card().draft();
     copyClean(pj, p_.transport(), p_.engine(), work);
     if (!app::dealRound(work, round_)) { p_.say(Toast::NothingPlaysHere); return; }
     Str<24> what;
     what.add("ROUND ").num(round_);
+    const bool song = tp.songPlaying && tp.rowNext == RowNext::None;
+    if (!plays) p_.undoing().songFrom(RowNext::None, 0);
+    else if (tp.rowNext != RowNext::None) p_.undoing().songFrom(tp.rowNext, tp.rowNextAt);   // (one on another, inside a bar)
+    else p_.undoing().songFrom(song ? RowNext::Song : RowNext::Loop, song ? tp.playRow : tp.pat);
     p_.undoing().name(what.c_str(), true);
     {
         const AudioHold hold(p_.engine());
         rowCopy(pj, work);
+        if (plays && tp.playing) {
+            tp.jumpTo = tp.nextPat = -1;
+            tp.rowNextAt = 0;
+            tp.rowNext = RowNext::Song;
+        }
     }
     dealt_ = round_;
     mark_ = rowMark(pj);
     cursor_ = 0;
     typed_ = -1;
     p_.dirty();
-    p_.say(Toast::RoundDealt, round_);
+    p_.say(plays ? Toast::RoundNext : Toast::RoundDealt, round_);
 }
 
 bool RowMode::key(Key k) {

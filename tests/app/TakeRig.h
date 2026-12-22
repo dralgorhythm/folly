@@ -103,5 +103,6 @@ void testUndoWhileRecording();
 void testNothingLost();
 void testPedal();
 void testPerformances();
+void testRoundLive();
 
 }  // namespace takerig
