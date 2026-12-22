@@ -804,6 +804,13 @@ target_compile_options(mover_wave_test PRIVATE -Wall -Wextra -Wno-unused-paramet
 target_link_libraries(mover_wave_test PRIVATE fw_dsp)
 add_test(NAME mover_wave COMMAND mover_wave_test)
 
+# The movers played, four a lane (firmware/src/audio/Movers.h, W100): what they add up to, when a hit counts, and that no click of a knob is one in the sound.
+add_executable(movers_test audio/test_movers.cpp)
+target_include_directories(movers_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(movers_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(movers_test PRIVATE fw_dsp)
+add_test(NAME movers COMMAND movers_test)
+
 # The filming tool for the site's lessons and demos (web/film/film.cpp): the browser's instrument (web/src/web_api.cpp) built for this computer. The test
 # plays every script in web/film and films nothing, so a change that breaks a lesson fails here and not on the site.
 include(${CMAKE_CURRENT_SOURCE_DIR}/../web/backdrops.cmake)
