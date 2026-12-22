@@ -10,10 +10,11 @@ namespace app {
 // CLEAR takes it out. Stopped, DECK held and a lane key types that Ground into the slot and moves on (Ui::rowKey). PLAY pressed here
 // plays the row from the slot under the cursor (Ui::start). The fourth knob picks a Starter and SHIFT + OK deals it onto the slot's Ground
 // (app/Starters.h dealStarter without the kit: the Ground only; the sounds, the hand, the key and the scale stay).
+// The last knob picks a Round and SHIFT + PRINT deals it: the whole song, shuffled (app/Round.h). Stopped only; UNDO brings the old song back.
 // gfx/pages/Row.cpp draws it as a paper roll, a punched sheet a slot.
 class RowMode final : public ModeController {
    public:
-    enum Tag : int16_t { SlotGround = B::Mode, SlotTimes, RowLoop, StarterPick };
+    enum Tag : int16_t { SlotGround = B::Mode, SlotTimes, RowLoop, StarterPick, RoundPick };
 
     explicit RowMode(Panel& p) : p_(p) {}
 
@@ -22,6 +23,7 @@ class RowMode final : public ModeController {
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
     bool key(Key k) override;
+    int round() const;              // the Round the song is, as it was dealt; 0: it is none, or has been edited since
 
     int cursor() const;             // the slot picked, inside the row (0 for an empty row)
     void writeGround(int ground);   // the slot under the cursor plays `ground` (an empty row, or the cursor past its end: a new slot), and the cursor moves on
@@ -29,9 +31,13 @@ class RowMode final : public ModeController {
    private:
     bool insert(int at, int ground, int times);
     void deal();   // SHIFT + OK: the Starter under the knob makes the picked slot's Ground (an empty row: the Ground on show)
+    void dealRound();   // SHIFT + PRINT
     Panel& p_;
     uint8_t cursor_ = 0;
     uint8_t starter_ = 0;   // the Starter under the STARTER knob (app/Starters.h kStarters)
+    uint8_t round_ = 1;     // the Round under the ROUND knob
+    uint8_t dealt_ = 0;     // the last one dealt, and the song it made (app::rowMark)
+    uint32_t mark_ = 0;
 };
 
 }  // namespace app
