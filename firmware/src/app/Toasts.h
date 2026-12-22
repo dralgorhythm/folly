@@ -224,7 +224,6 @@
     X(NothingToMerge, "NOTHING BEFORE TO MERGE")            \
     X(NotOnThisPage, "NOT ON THIS PAGE")                    \
     X(NotUsedByBanks, "NOT USED BY BANKS")                  \
-    X(SizeNotLockable, "SIZE CAN'T BE LOCKED")              \
     X(SetupNotLockable, "SETUP KNOB: NOT LOCKABLE")         \
     X(AmpIsOff, "THE AMP IS OFF")                           \
     X(TimeFollowsTempo, "TIME FOLLOWS TEMPO")

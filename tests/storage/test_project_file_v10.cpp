@@ -116,8 +116,8 @@ static void testFxLocks() {
     const int drive = lockKeyOf(core::ParamId{core::unit::FxAmp, 1}, a.sounds[1].engine);
     ok(depth >= kLockFx && thresh >= kLockFx && drive >= kLockFx, "DUCK DEPTH, COMP THRESH and AMP DRIVE have effect lock keys on any lane");
     ok(lockKeyOf(core::ParamId{core::unit::FxDelay, (uint8_t)app::kFxModel}, a.sounds[1].engine) < 0 &&
-       lockKeyOf(core::ParamId{core::unit::FxReverb, 0}, a.sounds[1].engine) < 0 && lockKeyOf(core::ParamId{core::unit::FxSend, 0}, a.sounds[1].engine) < 0,
-       "MODEL (setup), REVERB SIZE and the retired FxSend DELAY have none");
+       lockKeyOf(core::ParamId{core::unit::FxReverb, 0}, a.sounds[1].engine) >= kLockFx && lockKeyOf(core::ParamId{core::unit::FxSend, 0}, a.sounds[1].engine) < 0,
+       "MODEL (setup) and the retired FxSend DELAY have none; REVERB SIZE has one");
     setLock(g, stepPos(1, 2), (uint8_t)depth, 40);
     setLock(g, stepPos(1, 2), (uint8_t)thresh, 77);
     setLock(g, stepPos(1, 2), (uint8_t)drive, 91);
