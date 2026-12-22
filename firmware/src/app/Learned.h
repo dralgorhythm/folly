@@ -37,16 +37,6 @@ namespace learned {
 
 // A sample, a wave: a choice from a list on the card, not a knob to sweep
 inline bool picks(const core::ParamDef& d) { return d.show == core::Display::Sample || d.show == core::Display::Bank; }
-// A sampler's values are its pages' (app/Params.h), not a table of the engine registry. False: no knob, or the sample itself.
-inline bool samplerRange(int index, KnobRange& r) {
-    if (index >= kLanePages * kParamsPerPage) return false;
-    const int page = kLanePageIds[index / kParamsPerPage], i = index % kParamsPerPage;
-    if (pageDef(page).p[i].unit == Unit::Sample) return false;
-    r.lo = (int16_t)pageDef(page).p[i].min;
-    r.hi = (int16_t)samplerMax(page, i);
-    r.known = r.lo < r.hi;
-    return r.known;
-}
 
 }  // namespace learned
 
@@ -66,7 +56,7 @@ DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, KnobSpot& s
         case KnobRef::Listen: k.kind = MoveKind::Listen; break;
         case KnobRef::Value:
             if (unitIsFx(r.unit)) { k.kind = MoveKind::Fx; break; }   // (what a step can lock is what a controller can have)
-            if (r.unit == core::unit::Sampler) { if (!learned::samplerRange(r.index, range)) return false; break; }
+            if (r.unit == core::unit::Sampler) { if (!r.index) return false; range = samplerRange(r.index); break; }   // (0: the sample)
             if (r.unit == core::unit::Colour) k.kind = MoveKind::Colour;
             {
                 int n = 0;
