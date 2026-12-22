@@ -60,6 +60,7 @@ struct Voice {
     float blockPeak;      // the loudest sample of this control block so far
     dsp::Level lv;        // level() (W13 B)
     uint8_t nt, ont, lane, active, fresh, exciting, slow;
+    uint8_t points;       // the reads this hit's taps were made for: a rung taken while it rings must not read Hermite weights as linear ones (over 1: the loop grows)
 };
 static_assert(sizeof(Patch) <= (size_t)cap::kPatchBytes, "String patch over the cap");
 static_assert(sizeof(Voice) <= (size_t)cap::kVoiceBytes, "String voice over the cap");
@@ -279,6 +280,7 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
     }
     memcpy(v.tap, t, sizeof t);
     v.nt = (uint8_t)nt;
+    v.points = P.points;
     const Loop lp = loopFor(P, L, decayS);
     v.k0 = lp.g * lp.loss;
     v.k1 = lp.g * (1.0f - 2.0f * lp.loss);
@@ -391,8 +393,8 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             float pk = 0.0f;
             if (v.slow) loopSlow(v, P.line, in, y, m, pk);
             else {
-                if (v.nt > 1) { if (P.points == 4) loop<2, 4>(v, P.line, in, y, m, pk); else loop<2, 2>(v, P.line, in, y, m, pk); }
-                else { if (P.points == 4) loop<1, 4>(v, P.line, in, y, m, pk); else loop<1, 2>(v, P.line, in, y, m, pk); }
+                if (v.nt > 1) { if (v.points == 4) loop<2, 4>(v, P.line, in, y, m, pk); else loop<2, 2>(v, P.line, in, y, m, pk); }
+                else { if (v.points == 4) loop<1, 4>(v, P.line, in, y, m, pk); else loop<1, 2>(v, P.line, in, y, m, pk); }
                 v.hist = v.hist + (uint32_t)m < (uint32_t)kLine ? v.hist + (uint32_t)m : (uint32_t)kLine;
             }
             if (pk > v.blockPeak) v.blockPeak = pk;
