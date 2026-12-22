@@ -59,6 +59,8 @@ Change structure **without changing behaviour**, provably:
   audio hold is a nesting-safe scope, never a bare lock/unlock pair.
 - **One home per fact** — value limits in `app::lim` (`app/Model.h`); the web state layout in
   `WebState.def`, generated into `web-state.js`.
+- **One row per page, one switch per landing** — `FOLLY_MODES` (`app/PanelState.h`) and
+  `Sequencer::landOne`.
 - **Behaviour tests over stubs** — mode controllers are asserted over `StubPanel`, all modes.
 
 ## Re-keying without changing behaviour (the redesign's phase A)

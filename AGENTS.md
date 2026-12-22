@@ -104,7 +104,7 @@ follows, on top of the non-negotiables:
   that makes a feel test worse is wrong, whatever it saves.
 - **Contracts are headers** (the header is the contract): C1 tick + note event `core/Tick.h`,
   `core/NoteEvent.h`; C2 world `worlds/World.h`; C3 engine `engines/Engine.h`, `core/ParamDef.h`;
-  C4 view `views/View.h`; C5 effect models `fx/FxModels.h` (all under `firmware/src/`). A contract
+  C4 view `views/View.h` (draft, frozen by the second view); C5 effect models `fx/FxModels.h` (all under `firmware/src/`). A contract
   change goes through the architecture reviewer named in the issue.
 
 ## Sequencing changes: no rebases, few conflicts

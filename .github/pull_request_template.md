@@ -6,7 +6,7 @@
 
 
 ## Alignment
-- **Contract touched:** <!-- none / C1 Tick+NoteEvent / C2 World.h / C3 Engine.h, ParamDef.h / C4 views/View.h / C5 FxModels.h: name the architecture review -->
+- **Contract touched:** <!-- none / C1 Tick+NoteEvent / C2 World.h / C3 Engine.h, ParamDef.h / C4 views/View.h (draft) / C5 FxModels.h: name the architecture review -->
 - **Hot files:** <!-- none / Sequencer, Transport.h, Ui, Views, goldens, play scripts, web-state.js: whose turn (right-of-way) -->
 - **Cost delta:** <!-- `tools/arm_check.py --seed`: memory per region, Kernels rows moved, units (1 u = 249 cycles/sample) -->
 - **What happens the 100th time, and right after one failure?** <!-- the test that shows it, or why it can't matter -->
