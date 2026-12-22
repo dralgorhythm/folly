@@ -1,0 +1,24 @@
+Choir Oh.wav	PAD	60	-14.8	-	1.630
+Choir Ah.wav	PAD	60	-14.2	-	1.647
+Low Hum.wav	PAD	48	-15.1	-	1.544
+Far Voice.wav	LEAD	60	-14.7	-	1.530
+Ghost Eh.wav	LEAD	72	-14.8	-	1.482
+Slow No.wav	LEAD	60	-14.0	-	1.578
+Slow Down.wav	LEAD	60	-11.6	-	1.488
+Backward Oh.wav	PAD	60	-12.7	-	1.599
+Chip Go.wav	LEAD	72	-6.9	-	0.277
+Chip No.wav	LEAD	72	-8.6	-	0.257
+Chip Up.wav	LEAD	72	-7.4	-	0.176
+Chip Yes.wav	LEAD	72	-11.4	-	0.333
+Chip Ah.wav	LEAD	72	-9.1	-	0.496
+Stutter Go.wav	LEAD	72	-8.2	-	0.544
+Stutter No.wav	LEAD	60	-11.6	-	0.708
+Octave Pair Oh.wav	LEAD	60	-7.5	-	0.594
+Hyper Stack.wav	CHORD	60	-7.8	-	0.695
+Flat Robot On.wav	LEAD	60	-9.9	-	0.392
+Radio Yes.wav	-	-	-12.7	-	0.550
+Radio Off.wav	-	-	-13.9	-	0.420
+Radio Left.wav	-	-	-12.3	-	0.450
+Radio Right.wav	-	-	-9.3	-	0.660
+Radio Stop.wav	-	-	-12.0	-	0.600
+Radio Up.wav	-	-	-9.3	-	0.300

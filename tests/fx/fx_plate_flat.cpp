@@ -1,6 +1,6 @@
 // FxPlate's flat path (no stream wraps the ring in the block: the block a stage at a time, #361) against the masked per-sample loop: bit
 // for bit the same output, for PLATE, ROOM and CLOUD with modulation and early reflections, at the largest lines the test reaches and the
-// smallest, over block sizes that make many blocks straddle the ring's end.
+// smallest and through turns of SIZE, over block sizes that make many blocks straddle the ring's end.
 #include <cstdio>
 #include <cstring>
 
@@ -33,6 +33,11 @@ int main() {
         long n = 0;
         for (int k = 0; n < (long)(6.0f * kSr); ++k) {   // past the 64K ring twice
             const int len = sizes[k % 5];   // count-ok: the sizes above
+            if (k % 400 == 399)   // count-ok: and SIZE turned to the other end and back: the fades are the same in both loops (#297)
+                for (fx::FxPlate* p : {&a, &b}) {
+                    p->set(k / 400 % 2 ? size : 0.8f - size, 3.0f, 6000.0f, 40.0f, 1.0f, 120.0f, 0.7f);   // count-ok
+                    p->glideSize();
+                }
             float in[kMax], al[kMax], ar[kMax], bl[kMax], br[kMax];
             for (int i = 0; i < len; ++i) {
                 seed = seed * 1664525u + 1013904223u;

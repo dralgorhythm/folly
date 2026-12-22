@@ -2241,7 +2241,14 @@ static void testSongExport(SampleLib* lib) {
         app::rowSlotInsert(pj, 0, 0);
         pj.row[0].times = 2;
         pj.rowLoop = 1;
+        pj.sounds[9].mute = 0;   // a mute and a card the song leaves down: the file has them, the project does not
+        app::rowEventAdd(pj, 0, 32, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 9, 0, 1});
+        app::rowEventAdd(pj, 0, 32, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, app::cardId("D07")});
+        const app::Sound was = pj.sounds[7];
         ok(run(EXPORT_WAV, song, -1, app::kRowSong) == EXPORT_DONE && song.kept.size() == 1, "a row exports");
+        float ql[32], qr[32];   // count-ok: one audio block
+        inst.render(ql, qr, 32);   // (the instrument plays on, stopped)
+        ok(!pj.sounds[9].mute && !tp.cards.any() && !memcmp(&pj.sounds[7], &was, sizeof was), "and leaves the mutes, the sounds and the table as they were");
         if (song.kept.size() == 1) {
             const double twice = (song.kept[0].bytes.size() - 44) / 4 / 44100.0;
             ok(song.kept[0].path == "Export/NEW PROJECT/Song.wav", "named for the song: " + song.kept[0].path);
