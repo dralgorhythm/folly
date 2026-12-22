@@ -1031,7 +1031,7 @@ void readSong() {
     while (r.ui->rowCursor() < 1) r.press("LANE DOWN");
     const Ground had = r.pj->grounds[1]; r.turn("STARTER", 1); r.with("SHIFT", "OK"); r.is(memcmp(&had, &r.pj->grounds[1], sizeof had), "another beginning on it");
     r.press("UNDO"); r.is(!memcmp(&had, &r.pj->grounds[1], sizeof had), "(and UNDO)");
-    r.at("gives the picked part another factory kit");
+    r.at("gives the picked part another kit");
     while (r.ui->rowCursor() > 1) r.press("LANE UP");
     while (r.ui->rowCursor() < 1) r.press("LANE DOWN");
     r.is(r.says("KIT") == "YOURS", "until then it plays on yours");
@@ -1044,7 +1044,27 @@ void readSong() {
     r.press("STOP");
     while (r.ui->rowCursor() > 1) r.press("LANE UP");
     r.press("PLAY"); r.wait(300); r.press("STOP"); r.wait(300); r.is(!memcmp(&yours, &r.sound(0), sizeof yours), "and when the song stops");
+    {   // (the same line: the song remembers a card's kit by its name)
+        r.sv.withKits();
+        app::Kit kept;
+        app::kitOf(*r.pj, "ATTIC", kept);
+        kept.sounds[0].colour[engines::colour::LEVEL] = -12;
+        *r.sv.kitBank.next() = kept; r.sv.kitBank.add(true);
+        r.turnTo("KIT", kept.name, 1);
+        r.is(r.pj->row[1].kit >= app::kSlotKitNamed && !strcmp(r.pj->rowKits[0], kept.name), "a kit you kept, by its name");
+        r.sv.kitBank.remove(0);
+        r.is(r.says("KIT") == std::string("?") + kept.name, "on a card without it the knob shows the name with a ?");
+        r.press("PLAY"); r.wait(300);
+        r.is(r.tp.songPlaying && !r.tp.songKit.on && !memcmp(&yours, &r.sound(0), sizeof yours), "and the part plays your own sounds");
+        r.press("STOP"); r.wait(300);
+        *r.sv.kitBank.next() = kept; r.sv.kitBank.add(true);
+        r.turnTo("KIT", kept.name, 1);
+        r.press("PLAY"); r.wait(300);
+        r.is(r.tp.songKit.on >= app::kSlotKitNamed && r.sound(0).colour[engines::colour::LEVEL] == -12, "with it on the card, it plays on it");
+        r.press("STOP"); r.wait(300);
+    }
     r.turnTo("KIT", "YOURS", -1);
+    r.sv.hasKits = false;
     r.at("A Ground can have a tempo of its own.");
     while (r.ui->rowCursor() > 1) r.press("LANE UP");
     const int songs = r.pj->bpm;

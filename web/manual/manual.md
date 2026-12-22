@@ -523,7 +523,7 @@ Press {{key:DECK}}, then {{key:FACE ON}}. This page puts your Grounds in order, 
 - {{key:LANE UP}} and {{key:LANE DOWN}} pick a part. {{key:CLEAR}} takes it out.
 - With the music stopped, hold {{key:DECK}} on any page and tap lane keys 1 to 10 to write those Grounds one after another. Then press {{key:PLAY}}.
 - {{knob:DECK/STARTER}} and {{key:SHIFT}} with {{key:OK}} put a Starter on the Ground this part plays. It never touches the Ground that is playing.
-- {{knob:DECK/KIT}} gives the picked part another factory kit. It changes on the bar, and your own sounds come back at a part that says `YOURS` and when the song stops. So do knobs you turn on the song's kit: they are not kept.
+- {{knob:DECK/KIT}} gives the picked part another kit: a factory kit, a kit on the card or one you kept. It changes on the bar, and your own sounds come back at a part that says `YOURS` and when the song stops. So do knobs you turn on the song's kit: they are not kept. The song remembers a card's kit by its name. On a card without that kit the part plays your own sounds, the knob shows the name with a `?`, and the song says `NO KIT` and the name when it loads.
 - A Ground can have a tempo of its own. Turn {{knob:DECK/TEMPO}} from `SONG` to `OWN`, then set the tempo while that Ground plays. Turn it on to `OVER 4 BARS`, and the tempo slides there from the Ground before instead of jumping.
 
 ### Record a performance

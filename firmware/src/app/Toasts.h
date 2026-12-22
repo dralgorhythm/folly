@@ -208,6 +208,8 @@
     X(ReplaceAgain, GLYPH_OK " AGAIN REPLACES @")                  \
     X(PresetSaved, "@ SAVED")                               \
     X(KitLanding, "KIT STILL LANDING")                      \
+    X(SlotKitMissing, "NO KIT @")                          \
+    X(SongKitsFull, "# CARD KITS: FULL")                    \
     X(SongHasKit, "THE SONG'S KIT: STOP")     \
     X(ToLane, "@ > LANE #")                                 \
     X(NameNotKept, "@ NOT KEPT")                            \

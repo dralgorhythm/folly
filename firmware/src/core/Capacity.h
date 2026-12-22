@@ -45,6 +45,7 @@ constexpr int kProjectPhrases = 16;    // phrases a project holds (app/Model.h P
 constexpr int kOwnPhrases     = 8;     // of those, the most made from the player's own steps (they stay while no lane plays them, so half the table is left to scroll with)
 constexpr int kStarters       = 24;    // the deck's Starters (app/Starters.h): a row each on PROJECTS, after DEMO
 constexpr int kRowSlots       = 32;    // slots in the song row (app/Model.h Project::row): a Ground and how many times (4 B each)
+constexpr int kRowKits        = 8;     // kits of the card's and the player's own one song row names (Project::rowKits, 16 B each; a bit each in SongKitLog::missing)
 constexpr int kRowEvents      = 128;   // changes the song row holds, placed in its slots (Project::rowEvents; 10 B each)
 constexpr int kSongMoves      = 1024;  // knob moves the song holds (app/SongMoves.h Project::moves; 10 B each): a sweep is two or three
 constexpr int kHandSlots      = 10;    // cards in the hand: one per lane key (design L15)
