@@ -42,6 +42,7 @@ frame that changes while it is read is torn, and it does not show the panel's ow
    `NEMDIAG.TXT`. `raw_a` far from `raw_b`: one line does not switch. `right` near `left`: the lines overlap or chatter.
 5. **Start-up picture.** `splashStep` (`main.cpp`) lights a stone of the arch for each step of the start-up (`gfx/Splash.cpp`), so the last lit stone
    names the step that hung. The scenery comes from the card (`FOLLY/BD/SPLASH.NBD`); without a card there is only the mark.
+   `main` gives `Lcd::init` a piece of the start-up for each of the panel's waits, 690 ms in all: a new step that needs no screen goes in that list.
 6. **SD card.** `Card::mount` (detect pin PC13 low = card in). The driver copy (`platform/FatFs/Target/sd_diskio.c`) differs from stock: unaligned
    buffers go through its aligned scratch block (the DMA ignores address bits 1:0), the timeout is 1 s, and each transfer cleans or invalidates the D-cache.
    Without that every directory and table write loses its data. Why: `docs/STORAGE.md`.

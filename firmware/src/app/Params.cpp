@@ -145,8 +145,8 @@ const EnginePreset kEnginePresets[] = {
     ROW(metal, Metal, 0, Hat, -200), ROW(metal, Metal, 1, Hat, -280), ROW(metal, Metal, 2, Ride, -340), ROW(metal, Metal, 3, Perc, -255), // CLOSED HAT OPEN HAT CYMBAL COWBELL
     ROW(metal, Metal, 4, Perc, -240), // BELL
     ROW(fm, Fm, 0, Lead, -245), ROW(fm, Fm, 1, Bass, -35), ROW(fm, Fm, 2, Lead, -185), ROW(fm, Fm, 3, Chord, -235), // BELL BASS PLUCK CHORD
-    ROW(modal, Modal, 0, Tom, -5), ROW(modal, Modal, 1, Perc, -195), ROW(modal, Modal, 2, Perc, -200), ROW(modal, Modal, 3, Lead, -150), // TOM CONGA WOOD MARIMBA
-    ROW(modal, Modal, 4, Lead, -140), // BELL
+    ROW(modal, Modal, 0, Tom, -5), ROW(modal, Modal, 1, Perc, -195), ROW(modal, Modal, 2, Perc, -200), ROW(modal, Modal, 3, Lead, -205), // TOM CONGA WOOD MARIMBA
+    ROW(modal, Modal, 4, Lead, -145), // BELL
     ROW(string, String, 0, Lead, -165), ROW(string, String, 1, Bass, -50), ROW(string, String, 2, Lead, -160), ROW(string, String, 3, Lead, -125), // PLUCK BASS PIPE MUTE
     ROW(grain, Grain, 0, Pad, -280), ROW(grain, Grain, 1, Pad, -295), ROW(grain, Grain, 2, Perc, -205), ROW(grain, Grain, 3, Perc, -245), // FROST HAZE STUTTER GRAVEL
 };

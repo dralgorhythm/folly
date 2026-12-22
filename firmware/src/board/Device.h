@@ -47,9 +47,13 @@ extern bool gCardOk;
 extern bool rendering;                    // an export has the instrument
 extern const board::SessionRun* gRun;     // the board session's run (board/SessionRunner.h); nullptr: the board is the player's
 extern uint32_t gReadyMs;                 // HAL_GetTick when the main loop started
+// When each step of the start-up was done (HAL_GetTick), for NEMDIAG.TXT: where the time from power-on to the first sound goes
+struct BootSteps { static constexpr int kMax = 12; struct Step { const char* name; uint32_t ms; } at[kMax]; int count = 0; };
+extern BootSteps gBoot;
+void bootAt(const char* step);
 extern volatile uint32_t gIsrFpscr;       // the FP mode the audio render ran in
 // Keeping the work at a stop (BoardServices::keepWork), for NEMDIAG.TXT: how long a write took, and the longest main-loop pass with one in it
-struct KeepStats { uint32_t checkMs = 0, kept = 0, lastMs = 0, maxMs = 0, maxPassMs = 0, playing = 0, playingFailed = 0, playPassMaxMs = 0; bool inPass = false, inPlayPass = false; };
+struct KeepStats { uint32_t checkUs = 0, checkedAtMs = 0, kept = 0, lastMs = 0, maxMs = 0, maxPassMs = 0, playing = 0, playingFailed = 0, playPassMaxMs = 0; bool inPass = false, inPlayPass = false; };
 extern KeepStats gKeep;
 
 void showBusy(app::Toast msg);
