@@ -26,7 +26,6 @@ extern RccStub gRcc;
 extern PwrStub gPwr;
 extern RtcStub gRtc;
 extern uint32_t SystemCoreClock;
-extern volatile uint32_t gPreemptBesideAudio;
 void NVIC_SystemReset(void);
 #ifdef __cplusplus
 }

@@ -8,9 +8,7 @@ seed 1
 bars 32
 1.1.0 key Play tap          # P1 (open) plays: the first kick sounds on this step
 1.2.0 shot opening
-8.1.0 key Shift down              # P2 (build) next, at the end of this pass
-8.1.0 key Right tap          # (SHIFT + the arrow: the Ground, design L9; was the T4 PATTERN knob)
-8.1.0 key Shift up
+8.1.0 key Right tap              # P2 (build) next, at the end of this pass
 9.1.0 key Shift down        # (SHIFT: select without playing it, design L9)
 9.1.0 lane 4 tap            # the stab lane, as it comes in with the build
 9.1.0 key Shift up
@@ -19,9 +17,7 @@ bars 32
 12.1.0 turn 5 -12           # ... and put it back: the hits never change
 15.1.0 key Fill down        # FILL for one bar: the hats and rim double from Lift, every lane accents and rolls on the Peak beat
 15.2.0 shot fill
-16.1.0 key Shift down             # P3 (peak) next
-16.1.0 key Right tap          # (SHIFT + the arrow: the Ground, design L9; was the T4 PATTERN knob)
-16.1.0 key Shift up
+16.1.0 key Right tap              # P3 (peak) next
 16.1.10 key Fill up         # let go on the drop: 16.1 drops
 17.2.0 shot peak
 21.1.0 key Shift down        # (SHIFT: select without playing it, design L9)
@@ -29,11 +25,7 @@ bars 32
 21.1.0 key Shift up
 21.1.0 key Mute tap
 23.1.0 key Mute tap         # and come back
-24.1.0 key Shift down             # P4 (the break) next
-24.1.0 key Right tap          # (SHIFT + the arrow: the Ground, design L9; was the T4 PATTERN knob)
-24.1.0 key Shift up
+24.1.0 key Right tap              # P4 (the break) next
 25.2.0 shot break
-28.1.0 key Shift down            # the peak again
-28.1.0 key Left tap          # (SHIFT + the arrow: the Ground, design L9; was the T4 PATTERN knob)
-28.1.0 key Shift up
+28.1.0 key Left tap              # the peak again
 31.1.0 shot end

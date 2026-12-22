@@ -4,7 +4,7 @@
 # ensemble of singers is) and the vowel is made by the two filters: FILTER 1 and FILTER 2 are both band-pass, in PARALLEL, with KEYTRK 0 and no envelope, one on the first
 # formant and one on the second. Formant frequencies are the usual adult values (Peterson & Barney): ah 730/1090, oo 300/870, ee 270/2290, oh 570/840 (the vowel of 'aw'), ay 400/2000 (close to 'ay', not a table value).
 # The balance knob (MIX F1/F2) stays at 0 (both filters at unity). Measured on the dry render in a bass register with FILTER 2's cutoff working (it did not before
-# 2026-10-27, see docs/PATCH_MAP.md): F2 comes out about 6-9 dB under F1 for oo, ee and ay and about 2 dB for ah. MOD WHL stays at the panel's 64, so on the device the
+# 2026-10-27, see tests/ref/PATCH_MAP.md): F2 comes out about 6-9 dB under F1 for oo, ee and ay and about 2 dB for ah. MOD WHL stays at the panel's 64, so on the device the
 # wheel moves both formants together (F2 follows F1's modulation); the offline render has the wheel at rest. A little noise before the filters gives the breath, GRIT DRIFT the slight instability, a chorus and a large reverb the room.
 # Engine facts: only two formants fit (two filters); the LFO is free-running and LFO -> cutoff moves both filters together by the same ratio, so the "drift" pad slides the
 # whole vowel up and down (it passes through neighbouring vowels), it does not morph F1 and F2 separately. Levels start at the top and calibrate_levels.py lowers them.

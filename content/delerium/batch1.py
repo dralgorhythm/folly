@@ -3,7 +3,7 @@
 # church (here the choir banks, with a slow attack, a little noise for the air and a very large, dark reverb), long cathedral reverbs, breathy vocal pads, slow-filtered
 # analogue-style pads, ethnic percussion and world instruments, and the trance-pop side ("Silence" in its remix: a gated pluck arp and a pumping pad at about 135 BPM;
 # "Euphoria (Firefly)": downtempo at about 100 BPM). Recreations from those notes, not studio settings.
-# Engine facts (docs/PATCH_MAP.md): the filter envelope decays with the amp decay and has no sustain; FINE is the detune; UNISON sits on the SUB page and acts on OSC 1; no
+# Engine facts (tests/ref/PATCH_MAP.md): the filter envelope decays with the amp decay and has no sustain; FINE is the detune; UNISON sits on the SUB page and acts on OSC 1; no
 # glide, no pitch envelope; the LFO is free-running, its slowest rate is 0.2 Hz, LFO -> pitch stays under a semitone (vibrato, not sirens) and the LFO PD destination moves
 # one table position for both oscillators; chord and pad patches keep voices at 3 with WIDTH 0 so the CPU budget does not trim them (the chorus makes them wide). Percussion
 # is a filter ping on a sine or noise for a sequencer lane (the engine has no pitch envelope: a drum is a ring, not a thump). OSC 2's pitch is always written out.

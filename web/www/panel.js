@@ -93,7 +93,8 @@ function buildPlate(h) {
   lab("DRUMBOY", 966, 270, "big"); lab("PRO EDITION", 965, 677);
   const hint = document.createElement("div");
   hint.id = "panelHint";
-  hint.textContent = "Hover a key to see what it is. Drag a knob up or down: 160 pixels is its whole range. Wheel, or arrows on a clicked knob: one step.";
+  hint.textContent = matchMedia("(hover:none)").matches ? "Press a key to see what it is. Drag a knob up or down to set it."
+    : "Hover a key to see what it is. Drag a knob up or down: 160 pixels is its whole range. Wheel, or arrows on a clicked knob: one step.";
 
   // LINE ▽ △ turn the master volume (the same as the slider in the header); SYNC and MIDI have nothing to do on the web
   const tri = (x, y, up, fn, title) => {
@@ -111,6 +112,11 @@ function buildPlate(h) {
   const canvas = document.createElement("canvas");
   canvas.id = "screen"; canvas.width = 960; canvas.height = 540;
   bez.appendChild(canvas);
+  const note = document.createElement("div");   // what the page has to say while the firmware has nothing on the screen
+  note.id = "screenNote";
+  note.setAttribute("role", "status");
+  bez.appendChild(note);
+  window.plateNote = (t) => { note.textContent = t; };
 
   // one pointer cannot hold SHIFT and press a key: a click on SHIFT stays down until the next key has been pressed and let go, or until SHIFT is clicked again
   let latched = null;
@@ -126,7 +132,7 @@ function buildPlate(h) {
   window.plateKeys = byName;
   for (const [k, x, y, face, name] of KEYS) {
     const b = el("key", face, x, y, 92, 92, "button");
-    byName[name] = { el: b, send: (d) => h.send({ cmd: "key", k, down: d }) };
+    byName[name] = { el: b, k, send: (d) => h.send({ cmd: "key", k, down: d }) };
     b.title = name; b.setAttribute("aria-label", name);
     b.addEventListener("pointerenter", () => (hint.textContent = TIPS[name] || name));
     if (name === "SHIFT") {
@@ -269,7 +275,9 @@ function plateKeyboard(byName, h) {
       if (!e.repeat) trackerPiano(letter, byName, h);
       return;
     }
-    const n = name(e), k = n && byName[n];
+    // Tab has reached a key of the plate: Enter and Space press that one (a click never focuses a key, so the mouse leaves them as they are)
+    const focused = (e.key === " " || e.key === "Enter") && Object.keys(byName).find((n) => byName[n].el === document.activeElement && byName[n].send);
+    const n = focused || name(e), k = n && byName[n];
     if (!k || held.has(e.code)) { if (k) e.preventDefault(); return; }
     e.preventDefault(); h.startAudio();
     if (document.activeElement?.classList.contains("enc")) document.activeElement.blur();   // (as a click on a key does)

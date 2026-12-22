@@ -44,7 +44,7 @@ constexpr int16_t kStabCutoff = 300, kStabListen = 1000;   // STAB's resting cut
 // The mix, peak-balanced from solo renders of Grounds 1 and 3 on the lean voice, the board's (2026-12-21; the 2026-12-20 numbers came from the
 // plain host render_song, which plays every engine row as a sine and left HAT, RIDE and TOM about 7 dB too quiet): COLOUR LEVEL in 0.1 dB per
 // lane. KICK peaks near -6 dBFS; HAT, RIDE and TOM sit 12 to 14 dB under it, BASS 5 dB, BELL and STAB about 10 dB.
-constexpr int16_t kLevel[kDemoLanes] = {-60, -83, -73, -111, 60, 10, 60, -117, -120, -85};
+constexpr int16_t kLevel[kDemoLanes] = {-60, -83, -61, -111, 60, 10, 60, -117, -120, -85};
 constexpr int16_t kDrift = 250;     // KICK, CLAP and HAT while the set is loose (COLOUR DRIFT, per mille); Ground 3 locks it off but on CLAP
 constexpr int16_t kDuck[kDemoLanes] = {0, 0, 0, 0, 0, 0, 700, 750, 0, 450};   // COLOUR DUCK under the kick; Ground 3's kicks raise the depth
 // The room (2026-12-21, C2): the kick, the bass and the stab hold the middle; the two worlds' lanes sit either side of it, and the tune, the
@@ -200,13 +200,16 @@ void demoGround(Ground& g, int which) {
 bool makeDemo(Project& pj) {
     bool found = true;   // every preset named below
     makeDemoV0(pj);   // the Cathode and sampler sounds and the effects; everything else is rebuilt here
-    const Sound v0[cap::kLanes] = {pj.sounds[0], pj.sounds[1], pj.sounds[2], pj.sounds[3], pj.sounds[4], pj.sounds[5], pj.sounds[6],
-                                   pj.sounds[7], pj.sounds[8], pj.sounds[9]};
-    const FxSettings fx = pj.fx;
     struct From { int lane, v0; };   // the sounds that come from DEMO V0, and the lane each was on there
-    static const From kFrom[] = {{D_PERC, 1}, {D_BASS, 0}, {D_STAB, 3}, {D_TUNE, 4}};   // (STAB keeps V0's sends; its voice is PRISM's below)
-    for (const From& f : kFrom) {
-        pj.sounds[f.lane] = v0[f.v0];
+    static constexpr From kFrom[] = {{D_PERC, 1}, {D_BASS, 0}, {D_STAB, 3}, {D_TUNE, 4}};   // (STAB keeps V0's sends; its voice is PRISM's below)
+    constexpr int kKept = (int)(sizeof(kFrom) / sizeof(kFrom[0]));
+    const Sound kept[kKept] = {pj.sounds[kFrom[0].v0], pj.sounds[kFrom[1].v0], pj.sounds[kFrom[2].v0], pj.sounds[kFrom[3].v0]};   // (not all ten: 2 KB of the stack)
+    uint8_t midiCh[cap::kLanes], midiNote[cap::kLanes];
+    for (int l = 0; l < cap::kLanes; ++l) { midiCh[l] = pj.sounds[l].midiCh; midiNote[l] = pj.sounds[l].midiNote; }
+    const FxSettings fx = pj.fx;
+    for (int i = 0; i < kKept; ++i) {
+        const From& f = kFrom[i];
+        pj.sounds[f.lane] = kept[i];
         memcpy(pj.fx.amp[f.lane], fx.amp[f.v0], sizeof fx.amp[0]);
         memcpy(pj.fx.send[f.lane], fx.send[f.v0], sizeof fx.send[0]);
     }
@@ -237,8 +240,8 @@ bool makeDemo(Project& pj) {
         s.role = (uint8_t)Role::Lead;
     }
     for (const int l : {(int)D_KICK, (int)D_CLAP, (int)D_HAT, (int)D_RIDE, (int)D_TOM, (int)D_BELL, (int)D_TUNE}) {
-        pj.sounds[l].midiCh = v0[l].midiCh;
-        pj.sounds[l].midiNote = v0[l].midiNote;
+        pj.sounds[l].midiCh = midiCh[l];
+        pj.sounds[l].midiNote = midiNote[l];
         memcpy(pj.fx.amp[l], fresh.amp[l], sizeof fx.amp[0]);
         memcpy(pj.fx.send[l], fresh.send[l], sizeof fx.send[0]);
     }

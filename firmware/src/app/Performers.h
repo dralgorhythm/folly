@@ -19,7 +19,7 @@
 
 namespace app {
 
-inline bool performing(const Transport& tp) { return tp.cards.any() || tempAway(tp.temp) || tp.temp.gliding; }
+inline bool performing(const Transport& tp) { return tp.cards.any() || tp.knobs.n || tempAway(tp.temp) || tp.temp.gliding; }
 
 // What a performer may move in a Ground: the one list. A card or TEMP that writes another field of a Ground adds it here (test_performers.cpp
 // lands every card in the middle of a copy and says so). Everything before the Grounds in a Project is read again whole.
@@ -35,6 +35,7 @@ DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineCo
     const auto grounds = [&tp] {   // the ones a performer can be on
         uint32_t m = tp.pat < kGrounds ? 1u << tp.pat : 0;
         for (int s = 0; s < kTableSlots; ++s) if (tp.cards.idAt((CardSlot)s)) m |= 1u << tp.cards.slot((CardSlot)s).ground;
+        for (int i = 0; i < tp.knobs.n; ++i) if (ofGround(tp.knobs.k[i].knob.kind)) m |= 1u << ((tp.knobs.k[i].off - offsetof(Project, grounds)) / sizeof(Ground));
         return m;
     };
     uint32_t moved = grounds();
@@ -49,7 +50,7 @@ DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineCo
     }
     tempHome(out, tp.temp);
     CardTable t = tp.cards;
-    t.home(out);
+    knobsHome(out, tp.knobs, t);
     if (tp.songKit.on) putKitPart(out, *tp.songKit.home);
 }
 
@@ -83,7 +84,8 @@ DBOY_COLD inline void performersHome(Project& pj, Transport& tp, EngineControl& 
     settleKitSwap(pj, tp, engine);
     const AudioHold hold(engine);
     tempHome(pj, tp.temp);
-    tp.cards.home(pj);
+    knobsHome(pj, tp.knobs, tp.cards);
+    tp.knobs.n = 0;
     songKitHome(pj, tp);
     songMutesHome(tp);
     landingsGone(tp);
@@ -92,7 +94,16 @@ DBOY_COLD inline void performersHome(Project& pj, Transport& tp, EngineControl& 
 // ---- the audio interrupt's side: what the sequencer lands and steps
 class Performers final : public TempOverlay {
    public:
-    Performers(Project& pj, Transport& tp) : TempOverlay(pj, tp.temp, tp.pat), tp_(tp) {}
+    Performers(Project& pj, Transport& tp) : TempOverlay(pj, tp.temp, tp.pat), tp_(tp), knobs_(pj, tp.knobs, tp.cards) {}
+    int add(void* at, int wide, int d, int lo, int hi) override {
+        const int did = TempOverlay::add(at, wide, d, lo, hi);
+        if (tp_.knobs.n) knobs_.carded(at, did);
+        return did;
+    }
+    void swapWorlds(Ground& g) override {
+        TempOverlay::swapWorlds(g);
+        knobs_.worldsSwapped(g);
+    }
     void setProbe(core::ProbeSink sink, void* ctx) { probe_ = sink; probeCtx_ = ctx; }
 
     // A card lands and lifts on its step line, like any change; a ramp steps and a spent LIFE lifts at each step line, before that line's
@@ -125,10 +136,13 @@ class Performers final : public TempOverlay {
         probe(core::ProbeKind::CardLift, t, l.a, id >> 8, id & 0xff);
         return true;
     }
-    // The song stops: its cards and its mutes go home.
+    // The knobs the song holds (app/SongKnobs.h)
+    SongKnobs& knobs() { return knobs_; }
+    // The song stops: its cards, its mutes and its knobs go home.
     DBOY_COLD void songGoes(core::Tick t, const uint16_t* hits) {
         tp_.cards.songGoes(pj_, ctx(0, hits), [&](int s, uint16_t id) { probe(core::ProbeKind::CardLift, t, s, id >> 8, id & 0xff); });
         songMutesHome(tp_);
+        knobs_.leave(*this);
     }
     __attribute__((noinline)) void cardsMove(core::Tick t, uint32_t place, const uint16_t* hits) {
         CardTable& c = tp_.cards;
@@ -201,6 +215,7 @@ class Performers final : public TempOverlay {
     }
 
     Transport& tp_;
+    SongKnobs knobs_;
     core::ProbeSink probe_ = nullptr;
     void* probeCtx_ = nullptr;
     // GLIDE: the listen points on their way home, over a beat from the landing

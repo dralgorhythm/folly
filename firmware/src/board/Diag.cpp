@@ -22,9 +22,6 @@ using namespace device;
 #ifndef DBOY_STACK_DTCM
 #define DBOY_STACK_DTCM 0
 #endif
-#ifndef DBOY_NVIC_AUDIO_ALONE
-#define DBOY_NVIC_AUDIO_ALONE 0
-#endif
 #ifndef DBOY_CPU_520
 #define DBOY_CPU_520 0
 #endif
@@ -81,7 +78,7 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
         "kits=%d kits_skipped=%d\r\n"
         "boot_ms=%lu boot_card_check_ms=%lu keeps=%lu keep_ms_last=%lu keep_ms_max=%lu keep_pass_ms_max=%lu play_delay_us_max=%lu card_restarts=%lu play_keeps=%lu play_keeps_failed=%lu play_keep_pass_ms_max=%lu\r\n"
         "soak running=%lu rounds=%lu/%lu megabytes=%lu card_checks=%lu error=%lu error_round=%lu error_detail=%lu\r\n"
-        "staged stack_dtcm=%d nvic_audio_alone=%d sd_clkdiv=%d sd_flow=%d cpu_520=%d fx_half_rate=%d lcd_pass_us=%lu\r\n",
+        "staged stack_dtcm=%d sd_clkdiv=%d sd_flow=%d cpu_520=%d fx_half_rate=%d lcd_pass_us=%lu\r\n",
         kBuildId, (unsigned long)now, (unsigned long)SystemCoreClock,
         (unsigned long)opt, (unsigned long)((opt >> 2) & 1u), (unsigned long)(opt & 3u),
         (unsigned long)fpd, (unsigned long)((fpd >> 24) & 1u), (unsigned long)((fpd >> 25) & 1u),
@@ -103,7 +100,7 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
         (unsigned long)board::soakStatus.running, (unsigned long)board::soakStatus.rounds, (unsigned long)board::soakStatus.target,
         (unsigned long)board::soakStatus.megabytes, (unsigned long)board::soakStatus.cardChecks, (unsigned long)board::soakStatus.error,
         (unsigned long)board::soakStatus.errorRound, (unsigned long)board::soakStatus.errorDetail,
-        DBOY_STACK_DTCM, DBOY_NVIC_AUDIO_ALONE, DBOY_SD_CLKDIV, DBOY_SD_FLOW, DBOY_CPU_520, FX_HALF_RATE,
+        DBOY_STACK_DTCM, DBOY_SD_CLKDIV, DBOY_SD_FLOW, DBOY_CPU_520, FX_HALF_RATE,
         (unsigned long)gLcdPassUs);
     if (n > 0 && n < (int)cap) n += knobReport(t + n, cap - n);
 #if DBOY_LCD_ID
@@ -138,6 +135,41 @@ void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
     static char t[1376 + kKnobText + kExtra + kIdText];
     const int n = formatDiag(t, sizeof(t), now, presentMaxUs);
     if (n > 0) writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);   // (snprintf says what it wanted, not what fitted)
+}
+
+// The show's laps: what the soak is judged by (docs/BOARD_TESTING.md, the two-hour run). Counts are since power-on, load_* is the lap's own.
+void showDiag(uint32_t now) {
+    static struct { bool on; uint32_t loops, at, max, blocks, lost; uint64_t sum; } s;
+    const bool on = ui->showing();
+    if (!on && !s.on) return;
+    const uint32_t loops = ui->showLoops();
+    if (on && s.on && loops == s.loops) return;
+    perf::BlockStats& a = audioEngine.stats;
+    char t[352];
+    int n = 0;
+    if (on && !s.on) {
+        s.max = 0;
+        diagKeeps();   // (the block after a STOP goes after the laps, not over them)
+        n = snprintf(t, sizeof(t), "show start commit=%s uptime_s=%lu\r\n", kBuildId, (unsigned long)(now / 1000u));
+    } else if (on) {
+        const uint32_t budget = audioEngine.budgetCycles(), blocks = a.count - s.blocks;
+        const uint32_t most = (uint32_t)((uint64_t)a.max * 1000u / budget), avg = blocks ? (uint32_t)((a.sum - s.sum) * 1000u / blocks / budget) : 0;
+        n = snprintf(t, sizeof(t),
+                     "show lap=%lu uptime_s=%lu lap_ms=%lu overruns=%lu late_blocks=%lu load_max=%lu.%lu%% load_avg=%lu.%lu%% degrade=%d i2s=%lu/%lu late_allocs=%lu stack_free_min=%lu "
+                     "card_restarts=%lu lines_lost=%lu\r\n",
+                     (unsigned long)loops, (unsigned long)(now / 1000u), (unsigned long)(now - s.at), (unsigned long)a.overruns, (unsigned long)audioEngine.late.count,
+                     (unsigned long)(most / 10u), (unsigned long)(most % 10u), (unsigned long)(avg / 10u), (unsigned long)(avg % 10u), instrument.degradeLevel(),
+                     (unsigned long)audioEngine.i2sOverruns, (unsigned long)audioEngine.i2sUnderruns, (unsigned long)memory::sdramHeapLate().count, (unsigned long)stackFreeBytes(),
+                     (unsigned long)board::card.restarts(), (unsigned long)s.lost);
+    }
+    if (a.max > s.max) s.max = a.max;
+    a.max = on ? 0 : s.max;   // (since power-on again, once it is over)
+    s.on = on;
+    s.loops = loops;
+    s.at = now;
+    s.blocks = a.count;
+    s.sum = a.sum;
+    if (n > 0 && !writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1)) ++s.lost;
 }
 
 #if DBOY_DEBUG_HOOK

@@ -5,7 +5,7 @@
 
 #include "app/Fmt.h"
 
-// The wavetables the OSC pages can pick (docs/PRESETS_AND_WAVETABLES.md). An oscillator's WAVE knob holds 0..3 (SIN, TRI, SAW, SQR: computed at
+// The wavetables the OSC pages can pick. An oscillator's WAVE knob holds 0..3 (SIN, TRI, SAW, SQR: computed at
 // boot) or 4 + a catalogue number 0..199 (a factory bank of the original CATHODE: a file on the SD card). The number is stable: a project that
 // names bank 77 means bank 77 on any card. A bank whose file is not on the card shows its name with a "?" and plays the basic wave it is nearest to.
 namespace app {

@@ -40,8 +40,7 @@ H723. So its limits are a working reference for ours, not an analogy.
   shape for our FX-slot swap (fade, then clear over several blocks).
 - **Typed parameter descriptors.** Each param carries min/max/default and a display type
   (percent, dB, Hz, cents, enum, dry/wet, pan, MIDI note…). The device formats the value
-  itself. This matches our descriptor tables (`PageDef`, the param tables generated into
-  `web/www/preset-schema.js`). Borrow the display-type enum when plugins arrive.
+  itself. This matches our descriptor tables (`core/ParamDef.h`). Borrow the display-type enum when plugins arrive.
 - **Cheap math done one way.** `osc_api.h` keeps a 129-entry **half-wave** sine table
   and mirrors it, and keeps band-limited saw tables for 7 note ranges, crossfaded by
   `osc_bl2_sawf`. `utils/float_math.h` adapts Paul Mineiro's FastFloat (`fasterpow2f`,
@@ -159,7 +158,7 @@ How a small box runs many effects and stays playable (borrow note: `research/eff
 ### Design language: Elektron, Torso, Teenage Engineering, Korg, Love Hultén
 
 These shape the **UI**, not the DSP. The principles are in the
-`viewport-redesign` skill and `docs/UI_CONCEPT.md`.
+`viewport-redesign` skill.
 
 - **Elektron:** parameter locks and trig conditions (sequencer-first sound design).
   Our P-lock inversion and ghost silhouettes come from here.

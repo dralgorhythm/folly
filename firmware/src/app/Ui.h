@@ -7,6 +7,7 @@
 #include "app/Cell.h"
 #include "app/Panel.h"
 #include "app/ProjectMark.h"
+#include "app/KnobHand.h"
 #include "app/Take.h"
 #include "app/Temp.h"
 #include "app/UiFrameState.h"
@@ -56,6 +57,7 @@ class Ui : public Panel, public ViewSource {
     bool debugLoadPreset(int part, int id);
     // For the debug hook: set a synth part's VOICES directly (the MIXER knob's setting), 1..8.
     void debugSetVoices(int part, int n);
+    bool pageKey(Key k) { return controller().key(k); }   // the page on screen has its own answer to the key, given now (app/KeyMap.h has a row for each)
     void keyDown(Key k);
     void keyUp(Key k);
     bool recWaits() const { return recLatched_ && !tp_.playing; }   // REC was tapped while stopped: it records from PLAY on
@@ -63,6 +65,7 @@ class Ui : public Panel, public ViewSource {
     bool taking() const { return recOn() && tp_.playing && songOn(); }   // the song plays: what lands goes into it, and no step is written (design 13.1)
     bool songOn() const { return tp_.songPlaying || tp_.draft.on; }   // the song plays, or is being made by playing it (SongDraft)
     const SongDraft* draft() const { return tp_.draft.on ? &tp_.draft : nullptr; }
+    const MoveTake& takeMoves() const { return hand_.moves; }   // and of knob turns
     const Take& take() const { return take_; }   // what the take has that the song has not yet
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
     bool deckHeld() const { return deckDown_; }      // DECK held: the lane keys type Grounds into the song (design 13.1)
@@ -86,6 +89,13 @@ class Ui : public Panel, public ViewSource {
     const LearnedList& controllers() const { return learned_; }
     void chordKeys(const NoteSet& down);   // the keyboard that sets the chord (app/ChordKeys.h): the notes held, each pass before midiControl; UiMidi.cpp
     void tick();                         // timers: the long press, transport events from the sequencer
+
+    // ---- the show: the demo plays by itself, round and round, for a shop window and a long run (app/UiShow.cpp). The first key, lane key or knob
+    // ends it and does nothing else: the player's song, page and UNDO are as they were.
+    bool startShow();                    // False: it can't now (something plays, or is held), and the panel says why
+    void playShow() override { if (confirmed(Ask::Show, 0, Toast::ShowAgain)) startShow(); }
+    bool showing() const { return show_.on; }
+    uint32_t showLoops() const { return show_.starts ? show_.starts - 1 : 0; }   // times the demo has gone round, this show
 
     // ---- what the screen and the LEDs read
     void cells(Cell out[8]) const;
@@ -223,6 +233,13 @@ class Ui : public Panel, public ViewSource {
     bool post(core::Landing l) { return post(l, taking()); }   // false: the queue is full
     bool post(core::Landing l, bool rec);
     void takeTick();
+    KnobHand hand_{pj_, tp_};      // the knobs turned while the song plays, and the take's moves of them
+    MoveList movesNext_;           // the song's list with the take in it, before it goes in
+    uint8_t seenKnobs_ = 0;        // KnobLog::moved, as last drawn
+    uint8_t seenFull_ = 0;
+    bool takeHas() const { return take_.count() || hand_.moves.count(); }
+    int putRow();                  // its slots and changes (audio held)
+    mutable int16_t wasHeld_[cap::kSongKnobs] = {};   // (songHomes)
     void takeHits();               // what the sequencer has said so far goes into the take
     void writeTake();              // those too, then all of it into the song: a gesture
     void keepTake();               // (its second half)
@@ -231,7 +248,6 @@ class Ui : public Panel, public ViewSource {
     void songSays(const TakeHit& h, bool again);        // a lane's mute was the song's before the hand's, and is again
     void landName(Str<40>& out, const core::Landing& l) const;
     int putTake();                 // the take into the project, no gesture; how many changes had no room
-    uint16_t draftStep_ = 0;       // Transport::pstep as the run last had it: where a STOP cut the song being made
     uint8_t takeSlots_ = 0;        // slots a song made by playing it got, until the panel has said so
     Take take_;
     uint32_t takeFrom_ = 0;        // Undo::opened() as the song being made began: nothing older is undone under it
@@ -254,6 +270,8 @@ class Ui : public Panel, public ViewSource {
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
     // (ROOT, FOLDER, LENGTH, HITS) are the one switch left in Ui.cpp; the knobs that only turn a number are rows of a table (app/Binding.h, Bindings.cpp).
     ModeController& controller();
+    void ownSteps(int l);        // lane l plays its own steps from now on, and says so
+    bool biggerAction() const;   // nine dots + three bars does something on this page: the key map has a row for it
     const ModeController& controller() const;
     void finishCell(int i, Cell& c) const;
     void bindings(Bind out[8]) const;
@@ -342,6 +360,7 @@ class Ui : public Panel, public ViewSource {
     uint16_t mixHeld_ = 0;   // MIX: the lane keys down now, a bit a lane
     uint16_t mixGroup() const;   // MIX: the lanes a lane's knob turns together, 0: only the one selected
     const HomeBar* homeOf(const Bind& b) const;
+    void songHomes(const Bind b[8], float home[8]) const;   // the same for the knobs the song holds   // count-ok: the eight knobs
     float placeOf(const Bind& b, float* stop) const;   // where a knob stands, 0..1, and how far off its next stop is; < 0: it has no place
     void cardHomes(const Bind* b, float* out) const;
     float homeBar(const Bind& b) const;   // where a knob that is away from home goes back to, as its bar shows it; < 0: it is home
@@ -394,7 +413,7 @@ class Ui : public Panel, public ViewSource {
     uint32_t lastClear_ = 0;
     bool hasClearPress_ = false;
     // A press that would lose work asks, and again within kAskMs does it; any other key or knob lets the question go (SHIFT may be let go and held again).
-    enum class Ask : uint8_t { None, Save, Song };
+    enum class Ask : uint8_t { None, Save, Song, Show };
     Ask ask_ = Ask::None;
     int askOn_ = 0;                     // what it is about (a slot, the undos there are)
     uint32_t askAt_ = 0;
@@ -426,6 +445,23 @@ class Ui : public Panel, public ViewSource {
     int glowStep(int lane) const;
     uint32_t glowSteps() const;
     uint32_t lastGlow_ = 0;
+
+    // The show: what the panel had, and what the player had on the table. Their song itself waits in the card store's draft.
+    static constexpr int kShowLanes = (int)Key::Count, kShowKnobs = kShowLanes + kLanes, kNoInput = -1;   // what an input is called: a key, a lane key, a knob
+    struct Show {
+        bool on = false, rec = false;
+        uint8_t pat = 0, round = 0;
+        int16_t endedBy = kNoInput;   // its release, or the rest of its turn, is the show's too
+        uint32_t endedAt = 0, starts = 0, landed = 0;
+        int page = -1;                // which of its pages is on
+        PanelState ps;
+        Throws throws;
+        CardTable cards;
+    };
+    Show show_;
+    bool showTook(int input, bool down);
+    void endShow();
+    void showTick();
 
     PlayMode playMode_;         // the controllers (modes/): each owns its own view-state
     ProjectMode projectMode_;   //   the view, the MIDI lane

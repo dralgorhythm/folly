@@ -107,9 +107,10 @@ float costOf(const int16_t* v, uint16_t mask) {
     return cost(p);
 }
 
-float cost(const Patch& p) {
-    return (p.parts & kFilter ? 0.30f : 0.0f) + (p.parts & kFilterEnv ? 0.05f : 0.0f) + (p.parts & kDrive ? 0.15f : 0.0f) +
-           (p.parts & kBits ? 0.10f : 0.0f) + (p.parts & kRate ? 0.10f : 0.0f);
+float cost(const Patch& p) {   // the M7's instructions (tests/qemu/costs.cpp); under RATE the bits are worked out once a held sample
+    const bool rate = p.parts & kRate;
+    return (p.parts & kFilter ? 0.16f : 0.0f) + (p.parts & kFilterEnv ? 0.02f : 0.0f) + (p.parts & kDrive ? 0.12f : 0.0f) +
+           (rate ? 0.06f : 0.0f) + (p.parts & kBits ? (rate ? 0.01f : 0.12f) : 0.0f);
 }
 
 void shed(Patch& p, uint16_t mask) {

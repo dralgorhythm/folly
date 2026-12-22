@@ -1,7 +1,7 @@
 #ifndef __LEAN_LEAN_DSP_H
 #define __LEAN_LEAN_DSP_H
 
-// Primitives of the lean voice (docs/LEAN_VOICE.md): float only, no oversampling, written from public techniques (Simper's TPT state-variable
+// Primitives of the lean voice: float only, no oversampling, written from public techniques (Simper's TPT state-variable
 // filter, Zavalishin's zero-delay ladder, phase-accumulator table reads, one-pole envelopes). Everything in a block loop is plain arithmetic: any
 // transcendental function is made once per control block, never per sample, and through the short polynomials below (fitted for this file: a libm
 // call is 100-250 cycles on the Cortex-M7, and a voice made about ten of them per block).

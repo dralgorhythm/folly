@@ -168,11 +168,18 @@ bool ProjectMode::key(Key k) {
             return true;
         }
         case Key::Ok:
-            if (info()) { p_.say(Toast::NothingToPick); return true; }
+            if (info()) { p_.playShow(); return true; }
             if (exportRow()) { p_.exportSong(); return true; }
             if (p_.ps.shift) p_.saveSlot(); else p_.loadSlot();
             p_.dirty();
             return true;
+        case Key::Play: {   // stopped, on a tape that is not in: it goes in, and plays
+            SlotInfo si;
+            const bool tape = !info() && !exportRow() && p_.slot_ != p_.undoing().beside.slot && (p_.slot_ < 0 || p_.slotInfo(p_.slot_, si));
+            if (p_.transport().playing || !tape) return false;
+            p_.loadSlot();
+            return p_.undoing().beside.slot != p_.slot_;   // (it would not load, and says why: nothing plays)
+        }
         case Key::Clear:
             if (p_.ps.shift) return false;   // (SHIFT + CLEAR says where UNDO is: the same everywhere)
             if (info() || exportRow()) p_.say(Toast::NothingToClear); else p_.deleteSlot();
