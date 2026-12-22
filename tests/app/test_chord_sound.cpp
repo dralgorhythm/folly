@@ -226,6 +226,21 @@ void testWhich(Rig& r) {
     r.lib.items[3].path = nullptr;
 }
 
+// A MIN9 step on a KEY lane: on the V of a minor key the scale's ninth rubs the root, so the eleventh is played (Theory.h easeNinth).
+void testNinth(Rig& r) {
+    const Step ninth{typeOf("MIN9"), 0, 0, 0};
+    const auto both = [&](int degree) {
+        r.lane(fm::kOff, 8, Follow::Key, 0, kScaleMinor);
+        const std::vector<float> now = r.play(ninth, degree);
+        r.pj->grounds[0].flatNinths = 1;
+        return std::pair{now, r.play(ninth, degree)};
+    };
+    const auto [five, wasFive] = both(4);
+    const auto [one, wasOne] = both(0);
+    ok(sounds(five) && five != wasFive, "the V of a minor key plays another note than its flat ninth");
+    ok(sounds(one) && one == wasOne, "the I, whose ninth is clean, plays as it did");
+}
+
 void testFile(Rig& r) {
     r.lane(fm::kMin7, 4, Follow::Free, 0, 0);
     std::unique_ptr<Project> back(new Project), scratch(new Project);
@@ -275,6 +290,7 @@ int main() {
     testTaken(r);
     testKept(r);
     testWhich(r);
+    testNinth(r);
     testFile(r);
     testWidest();
     printf("chord sound: %d checks, %d failed\n", checks, fails);

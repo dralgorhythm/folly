@@ -141,11 +141,11 @@ static void models() {
     }
     setFxModel(fx, FX_DELAY, pitch);
     Text a, b, c;
-    formatFxValue(a, fx, FX_DELAY, kFxCharacter);
+    formatFxValue(a, fx, FX_DELAY, kFxCharacter, fx.delay[kFxCharacter]);
     fx.delay[kFxCharacter] = 0;
-    formatFxValue(b, fx, FX_DELAY, kFxCharacter);
+    formatFxValue(b, fx, FX_DELAY, kFxCharacter, fx.delay[kFxCharacter]);
     fx.delay[kFxCharacter] = 64;
-    formatFxValue(c, fx, FX_DELAY, kFxCharacter);
+    formatFxValue(c, fx, FX_DELAY, kFxCharacter, fx.delay[kFxCharacter]);
     ok(a == "+12" && b == "-12" && c == "0", std::string("PITCH's INTERVAL shows its stops: ") + a.c_str() + " " + b.c_str() + " " + c.c_str());
     ok(fxCharacter01(FX_DELAY, pitch, 64) == 0.5f, "a stop reaches the engine as its place among the stops");
     setFxModel(fx, FX_REVERB, spring);

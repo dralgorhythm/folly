@@ -34,6 +34,7 @@
 #include "app/modes/WorldMode.h"
 #include "app/Learned.h"
 #include "midi/ControlMap.h"
+#include "gfx/pages/Stones.h"
 
 // The panel's behaviour: modes, the eight knob bindings, the keys, p-locks, undo, toasts. A port of the mockup's S object, bindings(),
 // pressKey(), layerDown()/layerUp() and their helpers; the toasts say the same words. It edits the Project in place and talks to the
@@ -110,6 +111,7 @@ class Ui : public Panel, public ViewSource {
     int worldLane(int slot, int channel) const override;
     uint8_t worldEnergy() const override { return tp_.playing ? tp_.energy : pattern().rest; }
     bool worldChoosing(int& gives) const override;
+    gfx::page::StonesSeen& stonesSeen() const { return stones_; }
     gfx::Moves moves() const override { return moves_.at(clock_.nowMs()); }
     bool worldTurning() const override { return turnEnc_ >= 0 && turnEnc_ < cap::kWorldKnobs; }
     void frame(UiFrameState& f) const;   // the snapshot a frame is drawn from (after settle(); app/UiFrameState.h)
@@ -564,6 +566,7 @@ class Ui : public Panel, public ViewSource {
     StepLock printed_[cap::kGroundLocks];   // addKey's: the lane's locks before PRINT writes over them (the Ui lives in SDRAM: neither the stack nor RAM_D1)
     Temp temp_;                 // TEMP's main-loop side (app/Temp.h): its log is the transport's
 
+    mutable gfx::page::StonesSeen stones_;   // SOURCE's, on their way to where a knob has sent them: moved on as a picture is made
     mutable Ladder ladder_;   // a cache: ladder() rebuilds it when the signature moves
     mutable uint32_t ladderSig_ = 0;
 };
