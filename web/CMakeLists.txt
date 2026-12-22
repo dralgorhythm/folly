@@ -57,6 +57,10 @@ add_executable(drumboy_hr ${CMAKE_CURRENT_SOURCE_DIR}/src/web_api.cpp ${FW_APP_S
 target_include_directories(drumboy_hr PRIVATE ${FW}/src ${ROOT}/tests/app ${CMAKE_CURRENT_BINARY_DIR}/gen)
 target_link_libraries(drumboy_hr PRIVATE fw_dsp)
 target_compile_definitions(drumboy_hr PRIVATE FX_HALF_RATE=1)
+# The browser has no card, so every factory phrase is in the module, as the backdrops are (the board reads the ones that are not built in off its card).
+foreach(t drumboy drumboy_hr)
+    target_compile_definitions(${t} PRIVATE DBOY_ALL_PHRASES=1)
+endforeach()
 target_compile_options(drumboy_hr PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_options(drumboy_hr PRIVATE -sMODULARIZE=1 -sEXPORT_NAME=createDrumboy -sENVIRONMENT=worker,node -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=96MB -sSTACK_SIZE=2MB
     -sFILESYSTEM=0 -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPF32,UTF8ToString -sEXPORTED_FUNCTIONS=_malloc,_free)

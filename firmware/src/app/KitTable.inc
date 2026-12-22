@@ -96,11 +96,21 @@ inline constexpr KitSet kKitSets[] = {
     {5, 1000}, {6, 1020}, {10, 250}, {13, 55}, {14, 600}, {kSetColour + 4, -205},   // LAST CAROUSEL Metal/CLOSED HAT
     {5, 100}, {6, 900}, {11, 1080}, {12, 700}, {13, 18}, {10, 0}, {kSetColour + 4, 35}, {kSetColour + 5, -400}, {kSetColour + 11, 250},   // LAST CAROUSEL Metal/CLOSED HAT
     {0, 900}, {5, 900}, {7, 500}, {kSetColour + 4, -160}, {kSetColour + 5, 400},   // LAST CAROUSEL Modal/BELL
-    {0, 400}, {4, 360}, {5, 1600}, {6, 700}, {kSetColour + 4, -50}, {kSetColour + 0, -150}, {kSetColour + 11, 200},   // LAST CAROUSEL String/BASS
+    {0, 400}, {4, 600}, {5, 1600}, {6, 700}, {kSetColour + 4, -110}, {kSetColour + 0, -150}, {kSetColour + 11, 200},   // LAST CAROUSEL String/BASS
     {0, 1}, {11, 0}, {2, 180}, {3, 3000}, {4, 150}, {5, 500}, {6, 600}, {7, 500}, {8, 3000}, {9, 800}, {10, 1500}, {kSetColour + 4, -395}, {kSetColour + 0, -200}, {kSetColour + 6, 550}, {kSetColour + 11, 400},   // LAST CAROUSEL FM/CHORD
     {0, 850}, {4, 840}, {5, 1400}, {6, 300}, {7, 250}, {kSetColour + 4, -170}, {kSetColour + 6, 350}, {kSetColour + 7, 450}, {kSetColour + 11, 350}, {kSetColour + 0, -140},   // LAST CAROUSEL String/PLUCK
     {0, 1}, {11, 0}, {2, 70}, {3, 5000}, {4, 80}, {5, 700}, {6, 600}, {7, 70}, {8, 5000}, {9, 850}, {10, 500}, {kSetColour + 4, -225}, {kSetColour + 6, 500}, {kSetColour + 7, 250}, {kSetColour + 11, 300},   // LAST CAROUSEL FM/CHORD
     {0, 700}, {7, 2600}, {8, 200}, {5, 480}, {kSetColour + 4, -155}, {kSetColour + 6, 600}, {kSetColour + 7, 200},   // LAST CAROUSEL Modal/BELL
+    {1, 330}, {2, 420}, {3, 22}, {6, 380}, {8, 3}, {9, 1100}, {14, 12}, {15, 450}, {kSetColour + 4, -120},   // VENDING MACHINE Drum/KICK
+    {1, 1000}, {9, 1060}, {kSetColour + 3, 250}, {kSetColour + 4, -130}, {kSetColour + 9, 300},   // VENDING MACHINE Drum/CLAP
+    {1, 640}, {2, 620}, {4, 350}, {5, 60}, {6, 1180}, {10, 100}, {11, 1280}, {12, 500}, {13, 30}, {kSetColour + 3, 250}, {kSetColour + 4, -55},   // VENDING MACHINE Metal/CLOSED HAT
+    {0, 9}, {2, 420}, {3, 90}, {5, 500}, {6, 600}, {8, 220}, {10, 60}, {kSetColour + 3, 350}, {kSetColour + 4, -140}, {kSetColour + 5, -256}, {kSetColour + 6, 200}, {kSetColour + 7, 301}, {kSetColour + 9, 296}, {kSetColour + 10, 352}, {kSetColour + 12, 200},   // VENDING MACHINE FM/BASS
+    {1, 333}, {2, 300}, {4, 500}, {8, 420}, {9, 450}, {11, 550}, {12, 260}, {14, 700}, {6, 600}, {17, 600}, {18, 700}, {34, 200}, {kSetColour + 3, 400}, {kSetColour + 4, -135}, {kSetColour + 12, 600},   // VENDING MACHINE Prism/SAW BASS
+    {0, 4}, {1, 0}, {2, 180}, {3, 0}, {6, 600}, {8, 700}, {13, 0}, {14, 600}, {16, 0}, {17, 1400}, {19, 300}, {kSetColour + 4, -165}, {kSetColour + 6, 79}, {kSetColour + 12, 400},   // VENDING MACHINE Prism/CHIP ARP
+    {0, 0}, {1, 333}, {2, 447}, {8, 553}, {9, 598}, {11, 340}, {12, 378}, {13, 403}, {15, 0}, {16, 25}, {17, 448}, {18, 598}, {19, 199}, {20, 398}, {22, 2}, {29, 1}, {30, 1}, {37, 1}, {kSetColour + 4, -220}, {kSetColour + 6, 299}, {kSetColour + 12, 700},   // VENDING MACHINE Prism/PD KEYS
+    {1, 500}, {2, 700}, {3, 400}, {8, 720}, {11, 300}, {12, 300}, {14, 250}, {17, 500}, {18, 700}, {19, 220}, {kSetColour + 3, 152}, {kSetColour + 4, -210}, {kSetColour + 6, 236}, {kSetColour + 7, 245}, {kSetColour + 12, 200},   // VENDING MACHINE Prism/HYPER
+    {0, 6}, {2, 500}, {3, 250}, {6, 720}, {8, 900}, {kSetColour + 4, -205}, {kSetColour + 5, 208}, {kSetColour + 9, 125}, {kSetColour + 10, 400}, {kSetColour + 12, 500},   // VENDING MACHINE FM/BELL
+    {6, 60}, {14, 70}, {kSetColour + 4, -170}, {kSetColour + 9, 400}, {kSetColour + 6, 150},   // VENDING MACHINE Drum/SNARE
 };
 inline constexpr KitSoundDef kKitSounds[] = {
     {core::unit::Drum, "KICK", Role::Kick, 1, 0, 6},   // PORCH LIGHT
@@ -203,6 +213,16 @@ inline constexpr KitSoundDef kKitSounds[] = {
     {core::unit::String, "PLUCK", Role::Lead, 3, 620, 10},   // LAST CAROUSEL
     {core::unit::Fm, "CHORD", Role::Lead, 1, 630, 15},   // LAST CAROUSEL
     {core::unit::Modal, "BELL", Role::Lead, 2, 645, 7},   // LAST CAROUSEL
+    {core::unit::Drum, "KICK", Role::Kick, 1, 652, 9},   // VENDING MACHINE
+    {core::unit::Drum, "CLAP", Role::Snare, 1, 661, 5},   // VENDING MACHINE
+    {core::unit::Metal, "CLOSED HAT", Role::Hat, 1, 666, 11},   // VENDING MACHINE
+    {core::unit::Fm, "BASS", Role::Chord, 4, 677, 15},   // VENDING MACHINE
+    {core::unit::Prism, "SAW BASS", Role::Bass, 1, 692, 15},   // VENDING MACHINE
+    {core::unit::Prism, "CHIP ARP", Role::Bass, 1, 707, 14},   // VENDING MACHINE
+    {core::unit::Prism, "PD KEYS", Role::Chord, 3, 721, 21},   // VENDING MACHINE
+    {core::unit::Prism, "HYPER", Role::Lead, 2, 742, 15},   // VENDING MACHINE
+    {core::unit::Fm, "BELL", Role::Lead, 1, 757, 10},   // VENDING MACHINE
+    {core::unit::Drum, "SNARE", Role::Perc, 1, 767, 5},   // VENDING MACHINE
 };
 inline constexpr KitFx kKitFx[] = {
     {FX_DELAY, 8, 2}, {FX_DELAY, 9, 70}, {FX_DELAY, 0, 2}, {FX_DELAY, 2, 47}, {FX_DELAY, 3, 64}, {FX_REVERB, 8, 3}, {FX_REVERB, 9, 57}, {FX_REVERB, 1, 68}, {FX_REVERB, 2, 57},   // PORCH LIGHT
@@ -217,6 +237,7 @@ inline constexpr KitFx kKitFx[] = {
     {FX_DELAY, 8, 1}, {FX_DELAY, 0, 4}, {FX_DELAY, 2, 53}, {FX_DELAY, 9, 127}, {FX_REVERB, 8, 4}, {FX_REVERB, 9, 57}, {FX_REVERB, 1, 93},   // TWO WEATHERS
     {FX_DELAY, 8, 2}, {FX_DELAY, 0, 1}, {FX_DELAY, 2, 40}, {FX_DELAY, 3, 64}, {FX_DELAY, 9, 51}, {FX_REVERB, 0, 114}, {FX_REVERB, 1, 91}, {FX_REVERB, 3, 38}, {FX_REVERB, 2, 69},   // HALL OF ECHOES
     {FX_DELAY, 8, 2}, {FX_DELAY, 9, 70}, {FX_DELAY, 0, 2}, {FX_DELAY, 2, 47}, {FX_DELAY, 3, 64}, {FX_REVERB, 8, 3}, {FX_REVERB, 9, 57}, {FX_REVERB, 1, 68}, {FX_REVERB, 2, 57},   // LAST CAROUSEL
+    {FX_DELAY, 8, 1}, {FX_DELAY, 0, 2}, {FX_DELAY, 2, 47}, {FX_DELAY, 9, 127}, {FX_REVERB, 1, 60}, {FX_REVERB, 6, 94}, {FX_COMP, 0, 1}, {FX_COMP, 6, 76},   // VENDING MACHINE
 };
 inline constexpr FactoryKitDef kFactoryKits[] = {
     {1, "PORCH LIGHT", 0, 0, 9, 9},   // Dust + Haunt
@@ -232,4 +253,5 @@ inline constexpr FactoryKitDef kFactoryKits[] = {
     {11, "TWO WEATHERS", 74, 77, 8, 7},   // Glitch + Haunt
     {12, "HALL OF ECHOES", 82, 84, 8, 9},   // Dust + Haunt
     {13, "LAST CAROUSEL", 90, 93, 10, 9},   // Dust + Haunt
+    {14, "VENDING MACHINE", 100, 102, 10, 8},   // Glitch + Haunt
 };
