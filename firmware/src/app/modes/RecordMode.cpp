@@ -1,6 +1,7 @@
 #include "app/modes/RecordMode.h"
 
 #include "app/Panel.h"
+#include "app/Toasts.h"
 
 namespace app {
 

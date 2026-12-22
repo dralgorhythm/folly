@@ -8,6 +8,7 @@
 #define HEAP_SEAL_COUNTS   // every press below also runs on a sealed heap: the board has no memory to give after start-up
 #include "ScreenStates.h"
 #include "app/Slicer.h"
+#include "app/Toasts.h"
 
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {

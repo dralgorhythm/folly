@@ -30,6 +30,7 @@
 #include "engines/Fm.h"
 #include "engines/Prism.h"
 #include "engines/Registry.h"
+#include "app/Toasts.h"
 
 using namespace app;
 using namespace laneed;

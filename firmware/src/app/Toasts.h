@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "app/Fmt.h"
+#include "app/Toast.h"
 
 // Every toast the panel says, in one table (design 11.2 rule 6 and 11.5, issue #418): a toast states what happened in at most four words
 // and 24 characters, and never teaches (how-to lives on the key map, design section 17); FOLLY_ERRORS below may. The static_asserts below are the length test, so
@@ -391,13 +392,7 @@ FOLLY_TOASTS(FOLLY_TOAST_CHECK)
 FOLLY_ERRORS(FOLLY_ERROR_CHECK)
 #undef FOLLY_ERROR_CHECK
 
-// One toast: the entry and what fills its `#`s and `@`.
-struct ToastMsg {
-    Toast id = Toast::None;
-    int a = 0, b = 0;
-    const char* name = nullptr;
-    explicit operator bool() const { return id != Toast::None; }
-};
+static_assert(Toast::None == kNoToast, "kNoToast (app/Toast.h) is Toast::None");
 
 // `m` as the panel shows it: its numbers written in, its name cut at kToastNameMax.
 template <int N>

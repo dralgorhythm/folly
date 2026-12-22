@@ -7,6 +7,7 @@
 #include <string>
 
 #include "app/ExportSession.h"
+#include "app/Toasts.h"
 
 using namespace app;
 using Pump = ExportSession::Pump;

@@ -8,6 +8,7 @@
 #include "app/Print.h"
 #include "app/Roles.h"
 #include "app/Theory.h"
+#include "app/Toasts.h"
 #include "app/modes/WorldMode.h"
 
 namespace app {

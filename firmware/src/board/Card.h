@@ -12,7 +12,7 @@
 #include "app/SampleLib.h"
 #include "app/Params.h"
 #include "app/Services.h"
-#include "app/Toasts.h"
+#include "app/Toast.h"
 #include "audio/MemoryPool.h"
 #include "storage/Npk.h"
 #include "gfx/Backdrop.h"
@@ -171,7 +171,7 @@ class Card {
     bool restarted_ = false;  // for poll() to report
     bool noVolume_ = false;   // the card answers, and holds no file system this firmware reads
     bool locked_ = false;     // the card says it must not be written
-    app::Toast told_ = app::Toast::None;   // news() has said it
+    app::Toast told_ = app::kNoToast;   // news() has said it
     int returnTries_ = 0;
     uint32_t triedAt_ = 0, restarts_ = 0;
     bool fellBack_ = false;

@@ -10,6 +10,7 @@
 
 #include "app/Roles.h"
 #include "app/SampleBrowser.h"
+#include "app/Toasts.h"
 
 using namespace app;
 using Pick = SampleBrowser::Pick;

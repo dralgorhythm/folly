@@ -93,7 +93,7 @@ class Ui : public Panel, public ViewSource {
     // ---- the show: the demo plays by itself, round and round, for a shop window and a long run (app/UiShow.cpp). The first key, lane key or knob
     // ends it and does nothing else: the player's song, page and UNDO are as they were.
     bool startShow();                    // False: it can't now (something plays, or is held), and the panel says why
-    void playShow() override { if (confirmed(Ask::Show, 0, Toast::ShowAgain)) startShow(); }
+    void playShow() override;
     bool showing() const { return show_.on; }
     uint32_t showLoops() const { return show_.starts ? show_.starts - 1 : 0; }   // times the demo has gone round, this show
 
@@ -450,7 +450,7 @@ class Ui : public Panel, public ViewSource {
     bool unsaved_ = false, unsavedDue_ = false;
     void keepWork(uint32_t now);
     bool keepDue_ = false, keepFailed_ = false, keptEdited_ = false;
-    Toast cardSaid_ = Toast::None;   // the last cardNews()
+    Toast cardSaid_ = kNoToast;   // the last cardNews()
     uint32_t keepAt_ = 0, keptMark_ = 0;   // the last input; projectMark as last kept
     int keptSlot_ = kNoSlot;
     void keepPlaying(uint32_t now);

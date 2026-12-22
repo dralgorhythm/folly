@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-#include "app/Toasts.h"
+#include "app/Toast.h"
 
 #include "app/Kit.h"
 #include "app/Model.h"
@@ -40,7 +40,7 @@ class CardStore {
     // Nobody hears how it ended: the next STOP keeps the work whatever became of it.
     virtual bool keepsPlaying() { return false; }
     virtual bool keepPlaying(const Project& pj, const WorkPlace& at) { return false; }
-    virtual Toast cardProblem() { return Toast::None; }   // why the card is not being written to, for the screen (None: it is)
+    virtual Toast cardProblem() { return kNoToast; }   // why the card is not being written to, for the screen (None: it is)
     virtual bool loadFellBack() { return false; }        // the last load's newest save was damaged: this is the one before it
     virtual void loadFactory(int i, Project& pj) { makeFactoryProject(i, pj); }
     virtual const Project* peekSlot(int slot, int& missing) = 0;   // reads a slot, touching nothing that plays. nullptr: it cannot be read. missing: samples the project uses that this card does not have. Stays until the next read
