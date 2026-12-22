@@ -312,6 +312,7 @@ void Instrument::syncParts() {
     // Most blocks nothing below would change: no sound's values, amp or held slot moved (anyChanged covers recompose's moved bits, and a
     // sound's engine, voices, LEVEL and DUCK are among its watched words), the ladder and its level stand, no bank came or went. Then
     // every sound's pass would rebind the same values and write the same gains, so it is skipped (W11). syncAll_ forces one whole pass.
+    if (pj_->fx.comp[app::kFxDuckSource] != duckSource_) { duckSource_ = pj_->fx.comp[app::kFxDuckSource]; syncAll_ = true; }   // the old source pumps too now, the new one never does
     if (!syncAll_ && !anyChanged && !ladderMoved && banksGen == banksSeen_) return;
     syncAll_ = false;
     for (int i = 0; i < kSounds; ++i) {

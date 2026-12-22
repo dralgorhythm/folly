@@ -57,7 +57,7 @@ enum class CardDo : uint8_t {
 enum class CardTarget : uint8_t { Selected, Busiest, Quietest, Lowest, Highest, WorldA, WorldB, All, World, None, AllButHighest };
 constexpr uint8_t kKnobMischief = cap::kWorldKnobs, kKnobQuantize = cap::kWorldKnobs + 1;
 constexpr int kTableSlots = (int)CardSlot::None;
-constexpr int kDuckSourceLane = 0;   // DUCK's source (audio::Instrument duckSource_: lane 1, the kick, until X10b's DUCK row): a card never ducks it under itself
+inline int duckSource(const Project& pj) { return pj.fx.comp[kFxDuckSource]; }   // the lane that pumps the others: a card never ducks it under itself
 constexpr uint16_t kNoCard = 0;
 
 struct CardFx {
@@ -428,7 +428,7 @@ class CardTable {
             }
             const bool world = worldKind(f.what);
             uint32_t at = world ? slots(g, f) : lanes(pj, g, f.target, c, d);
-            if (f.what == CardDo::Offset && f.index == engines::colour::DUCK) at &= ~(1u << kDuckSourceLane);
+            if (f.what == CardDo::Offset && f.index == engines::colour::DUCK) at &= ~(1u << duckSource(pj));
             for (uint32_t b = at; b; b &= b - 1) {
                 const int x = __builtin_ctz(b);
                 CardMove m{f.what, (uint8_t)x, f.index, (uint8_t)i, 0, 0};

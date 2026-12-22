@@ -1969,7 +1969,7 @@ static void testFx() {
         r.key(Key::Down);
         ok(r.ui->mode() == Mode::Fx && r.ui->sel() == 1 && r.ui->face() == FxMode::DESK, "DOWN on the desk is the next lane");
         r.key(Key::Ok);
-        ok(r.ui->face() == FxMode::SLOTS && r.ui->fxRow() == FxMode::ROW_MIX && r.labels(0) == "PUNCH,RESO,DUCK DEPTH,DUCK REL", "OK opens the row of the knob turned last: MIX, " + r.labels(0));
+        ok(r.ui->face() == FxMode::SLOTS && r.ui->fxRow() == FxMode::ROW_MIX && r.labels(0) == "PUNCH,RESO,WIDTH,", "OK opens the row of the knob turned last: MIX, " + r.labels(0));
         r.key(Key::Ok);
         ok(r.ui->face() == FxMode::DESK, "OK on SLOTS goes back to the desk");
         r.key(Key::Right);
@@ -1990,6 +1990,8 @@ static void testFx() {
         ok(r.labels(0) == "SLOT A,A MODEL,A CHARACTER,SLOT B" && r.label(6) == "PUNCH MODEL", "SLOTS row: " + r.labels(0) + " / " + r.label(6));
         r.turn(0, 1);
         ok(r.pj->fx.slots[0] == SLOT_REVERB && r.pj->fx.slots[1] == SLOT_DELAY, "slot A to REVERB: slot B takes the delay");
+        ok(fxViewName(SLOT_DELAY)[0] != fxViewName(SLOT_REVERB)[0] && fxViewName(SLOT_CHORUS)[0] != fxViewName(SLOT_REVERB)[0] && fxViewName(SLOT_CHORUS)[0] != fxViewName(SLOT_DELAY)[0],
+           "no two effects share a first letter: MIX names a lane's sends by it");
         r.turn(3, 2);   // (B passes REVERB, which A holds: they swap back, then B goes on to the chorus)
         ok(r.pj->fx.slots[0] == SLOT_DELAY && r.pj->fx.slots[1] == SLOT_CHORUS && r.label(4) == "" && r.label(5) == "", "slot B to CHORUS: no MODEL or CHARACTER (one model)");
         r.fxDesk();
@@ -2010,6 +2012,22 @@ static void testFx() {
         ok(r.ui->mode() == Mode::Play, "the FX key again goes home: nothing cycles");
         r.fx();
         ok(r.ui->fxRow() == FxMode::ROW_COMP && r.ui->face() == FxMode::SLOTS && r.ui->mode() == Mode::Fx, "and FX opens where it was");
+        {   // DUCK (B16): any lane sets the pump off, any engine's lane listens; CLEAR takes the three shared values, not the compressor's
+            r.fxRow(FxMode::ROW_DUCK);
+            ok(r.labels(0) == "SOURCE,DUCK 4,DUCK DEPTH,DUCK REL", "DUCK's row: " + r.labels(0));
+            r.turn(0, 2); r.turn(1, 35); r.turn(2, -20);
+            ok(r.val(0) == "LANE 3" && r.pj->sounds[3].colour[engines::colour::DUCK] == 350, "SOURCE steps by lanes, the lane's DUCK by percent: " + r.val(0) + ", " + r.val(1));
+            static_cast<Panel&>(*r.ui).selectLane(2);
+            ok(r.cell(1).idle, "the source does not duck itself: its DUCK is dim");
+            static_cast<Panel&>(*r.ui).selectLane(3);
+            const int comp = r.pj->fx.comp[1] = 50;   // count-ok: any THRESH that is not the default
+            r.key(Key::Clear);
+            ok(r.val(0) == "LANE 1" && r.val(2) == "100%" && r.pj->fx.comp[1] == comp && r.pj->sounds[3].colour[engines::colour::DUCK] == 350, "CLEAR resets the pump alone");
+            r.key(Key::SongK);
+            ok(r.val(0) == "LANE 3" && r.val(2) != "100%", "and it comes back");
+            r.pj->fx.comp[1] = (int16_t)fxDefault(FX_COMP, 1);
+            r.fxRow(FxMode::ROW_COMP);
+        }
         // CLEAR: the row back to defaults, undone by UNDO
         r.turn(1, 20);
         const int t1 = r.pj->fx.comp[1];
@@ -2019,7 +2037,7 @@ static void testFx() {
         ok(r.pj->fx.comp[1] == t1, "UNDO brings it back");
         // each edit is its own undo, the last first
         r.key(Key::Clear);
-        r.key(Key::Up); r.key(Key::Up);   // to INSERT
+        r.fxRow(FxMode::ROW_INSERT);
         r.turn(1, 9);
         const int driveBefore = r.pj->fx.amp[r.ui->part()][1];
         r.key(Key::SongK);

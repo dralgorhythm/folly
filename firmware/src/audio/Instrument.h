@@ -324,7 +324,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // test, an export) goes in 32-frame pieces, so every target runs the blocks the board runs (was 128: 7.5 KB of AXI the board never used).
     static constexpr int kFxFrames = 32;
     fx::FxSection fx_;
-    int duckSource_ = 0;            // DUCK's source sound (X10b's DUCK row makes it a setting; lane 1, the kick, until then)
+    int duckSource_ = 0;            // DUCK's source sound: the project's SOURCE, as of the last syncParts()
     float partL_[app::kSounds][kFxFrames], partR_[app::kSounds][kFxFrames];
     float* outL_[app::kSounds] = {};
     float* outR_[app::kSounds] = {};

@@ -207,12 +207,13 @@ void Ui::frame(UiFrameState& f) const {
     f.hand = handDown_;
     f.hitAgeMs = clock_.nowMs() - tp_.hitAtMs[ps.sel];
     f.banks = status_.waveBanks();
-    if (ps.mode != Mode::Play && ps.mode != Mode::Source) return;
+    const bool duck = ps.mode == Mode::Fx && fxMode_.face() == FxMode::SLOTS && fxMode_.row() == FxMode::ROW_DUCK;   // it draws what its source just played
+    if (ps.mode != Mode::Play && ps.mode != Mode::Source && !duck) return;
     const bool home = ps.mode == Mode::Play;   // SOURCE draws the selected lane, and the one it follows with every hit it has
     const HitRing* ring = status_.hitRing();
     for (int li = 0; ring && li < kLanes; ++li) {
         const LaneHead& l = pattern().lanes[li];
-        if (home ? !playsByItself(l) : li != ps.sel && li != lane().follow) continue;
+        if (home ? !playsByItself(l) : li != ps.sel && li != (duck ? pj_.fx.comp[kFxDuckSource] : lane().follow)) continue;
         const AudioHold hold(engine_);   // the ring is the audio interrupt's; a lane at a time, so no hold is long
         trackOf(*ring, li, l, (int)(&pattern() - pj_.grounds), !home, f.track[li]);
     }
