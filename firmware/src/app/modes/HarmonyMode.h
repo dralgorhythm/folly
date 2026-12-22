@@ -7,7 +7,7 @@ namespace app {
 
 // HARMONY (H04a, design 14.5, T34): face one of the INFO key, the INFO list (ProjectMode) is face two. The knobs are field rows: KEY SCALE STACK
 // SPREAD, then the Ground's progression RATE LENGTH WANDER ADVANCE. The keys edit the progression's slots: SHIFT + ◁ ▷ move the slot cursor (◁ ▷
-// alone are the faces, T17), + and − step its degree, OK toggles its BORROW. Screen.cpp draws the scale's seven chords and the slots.
+// alone are the faces, T17), + and − step its degree, OK toggles its BORROW. gfx/pages/Info.cpp draws the scale's seven chords and the slots.
 class HarmonyMode final : public ModeController {
    public:
     enum Face : uint8_t { HARMONY, LIST };
