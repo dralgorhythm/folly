@@ -19,6 +19,7 @@
 #include "app/SongMoves.h"
 #include "app/SongSwap.h"
 #include "app/Ui.h"
+#include "audio/Loudness.h"
 
 using namespace app;
 using namespace laneed;
@@ -253,6 +254,62 @@ static void testAlone() {
     ok(at == 16 && tp.songPlaying && tp.playing && a->rowLen == 2, "with no panel the song lands on the bar and plays its row: step " + std::to_string(at) + ", song " + std::to_string(tp.songPlaying));
 }
 
+// The song that comes in plays as loud as the one that leaves, UNDO brings the old level back, and a song loaded while stopped is as it was saved.
+static void testAsLoud() {
+    Rig r;
+    makeSong(*r.made, kNew);
+    r.made->loud = 0;
+    ok(r.sv.saveSlot(4, *r.made), "(a song never measured is on the card)");
+    r.made->loud = 120;
+    ok(r.sv.saveSlot(5, *r.made), "(and a quiet one)");
+    r.made->loud = 80;   // -20 dB, measured when it was saved
+    ok(r.sv.saveSlot(3, *r.made), "(the new song is on the card)");
+    r.pj->loud = 100;
+    r.play(); r.to(5);
+    r.load(3); r.to(20);
+    ok(!strcmp(r.pj->name, "NEW ONE") && r.pj->loud == 80 && r.tp.song.match == 80 - 100, "a song 5 dB louder comes in 5 dB down: " + std::to_string(r.tp.song.match));
+    ok(!r.ui->edited(), "and is as it was saved");
+    r.tp.song.loud = 70;   // (heard meanwhile: it is louder than its file says)
+    r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+    r.to(40);
+    ok(!strcmp(r.pj->name, "OLD ONE") && r.tp.song.match == 0 && r.tp.song.loud == 0, "UNDO brings the old one back at its own level: " + std::to_string(r.tp.song.match));
+    r.tp.song.loud = 60;
+    r.load(4); r.to(60);
+    ok(!strcmp(r.pj->name, "NEW ONE") && r.tp.song.match == 0, "a song nobody has measured comes in as it was saved: " + std::to_string(r.tp.song.match));
+    r.tp.song.loud = 60;
+    r.load(5); r.to(80);
+    ok(r.tp.song.match == SongSwapLog::kMostUp, "9 dB up at most: " + std::to_string(r.tp.song.match));
+    r.tp.song.loud = 90;
+    r.ui->keyDown(Key::File); r.ui->keyUp(Key::File);
+    r.ui->keyDown(Key::Shift); r.ui->keyDown(Key::Ok); r.ui->keyUp(Key::Ok); r.ui->keyUp(Key::Shift);
+    ok(r.pj->loud == 90 && !r.ui->edited(), "a save keeps how loud it plays, and is no edit");
+    r.ui->keyDown(Key::Stop); r.ui->keyUp(Key::Stop);
+    r.load(3);
+    ok(r.tp.song.match == 0 && r.tp.song.loud == 0 && r.pj->loud == 80, "loaded while stopped it plays as it was saved");
+}
+static void testLoudness() {
+    audio::Loudness m;
+    m.prepare(44100.0f);
+    float l[32], x[32];
+    int t = 0;
+    const auto play = [&](float amp, double seconds, float gain) {
+        for (int b = 0; b < (int)(seconds * 44100 / 32); ++b) {
+            for (int i = 0; i < 32; ++i, ++t) l[i] = x[i] = amp * gain * sinf(t * 2 * 3.14159265f * 1000 / 44100);
+            m.take(l, x, 32, gain);
+        }
+    };
+    play(0.1f, 4, 1.0f);
+    ok(m.value() == 0, "four seconds are not enough to say");
+    play(0.1f, 4, 1.0f);
+    ok(abs(m.value() - 80) <= 1, "a tone of 0.1 on both sides is -20 dB: " + std::to_string(m.value()));
+    play(0.01f, 20, 1.0f);
+    ok(abs(m.value() - 80) <= 1, "a break doesn't count: " + std::to_string(m.value()));
+    play(0.1f, 20, 2.0f);
+    ok(abs(m.value() - 80) <= 1, "nor what the match put on it: " + std::to_string(m.value()));
+    m.forget();
+    ok(m.value() == 0, "another song is heard afresh");
+}
+
 static void testSamplesLate() {
     {
         Rig r;
@@ -342,6 +399,31 @@ static void testReadFails() {
     r.load(3);
     r.to(90);
     ok(r.isNew() && r.all(80, 90, kNew), "a second try, once the card reads, lands as any");
+}
+
+// The card is pulled while a song waits for the bar line: before its samples are in, what plays goes on; after, the change comes as it would have
+static void testPulled() {
+    Rig r;
+    r.sv.songSamplesIn = false;
+    r.play(); r.to(5);
+    r.load(3);
+    r.to(9);
+    r.sv.pulled = true;
+    r.sv.cardFault = Toast::NoCard;
+    r.to(70);
+    ok(r.tp.playing && r.all(0, 70, kOld) && !strcmp(r.pj->name, "OLD ONE"), "pulled before its samples are in: the old song plays on, every step");
+    ok(has(r.toast(), "THIS SONG PLAYS ON"), "and the screen says so: " + r.toast());
+    ok(!r.tp.song.waits() && !r.sv.songWaiting && r.tp.rowNext == RowNext::None, "nothing waits");
+    r.load(3);
+    ok(has(r.toast(), "NO CARD IN THE SLOT") && !r.sv.songWaiting, "a load with no card says that, not that the song is damaged: " + r.toast());
+    r.sv.pulled = false;
+    r.sv.cardFault = Toast::None;
+    r.sv.songSamplesIn = true;
+    r.load(3);
+    r.to(75);
+    r.sv.pulled = true;
+    r.to(90);
+    ok(r.all(70, 80, kOld) && r.all(80, 90, kNew) && r.isNew(), "pulled with its samples in: it lands on the bar line, every step sounding");
 }
 
 static void testStopMeanwhile() {
@@ -466,10 +548,13 @@ int main() {
     testAlone();
     testHalves();
     testOnTheBar();
+    testAsLoud();
+    testLoudness();
     testClockStays();
     testSamplesLate();
     testLastSlot();
     testReadFails();
+    testPulled();
     testStopMeanwhile();
     printf("song change: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

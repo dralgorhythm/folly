@@ -9,10 +9,10 @@ notices and every sample pack's credits in place; and the name Nemesis only wher
 import io, os, re, struct, sys, zipfile, zlib
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-IMAGE = re.compile(r"Drumboy_Pro_Fw_Folly_[^/]*\.bin")
+IMAGE = re.compile(r"Drumboy_Pro_Fw_[^/]*\.bin")   # any the stock bootloader would install, so that a stray one is counted
 NOTICES = ("Randomwaves", "Ulf Sandfrost", "tonal", "STMicroelectronics", "Apache License", "FatFs", "Chakra Petch", "IBM Plex Mono", "newlib", "HYG database", "ESC-10", "Speech Commands", "Versilian")
 WEB_NOTICES = ("Ulf Sandfrost", "tonal", "Emscripten", "musl", "Mansalva", "Rosario", "HYG database")
-CREDIT = re.compile(rb"(based on|modified version of|built on) nemesis|drumboy-nemesis|window\.Nemesis|N7nemesis3dsp", re.I)   # the last three: the source's address, a name in the code, a C++ type
+CREDIT = re.compile(rb"(based on|modified version of|built on|came with) nemesis|drumboy-nemesis|window\.Nemesis|N7nemesis3dsp", re.I)   # the last three: the source's address, a name in the code, a C++ type
 CREDIT_FILES = ("LICENSES.txt", "credits.html", "manual.html")   # whole texts about whose work it is
 bad = []
 

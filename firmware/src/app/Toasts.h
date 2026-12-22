@@ -186,6 +186,7 @@
     X(OldSoundsConverted, "# OLD SOUNDS CONVERTED")         \
     X(SavedToSlot, "SAVED TO SLOT #")                       \
     X(OverwroteSlot, "OVERWROTE SLOT #")                    \
+    X(SongNotSaved, "@ NOT SAVED")                          \
     X(SongCopied, "@ COPIED")                               \
     X(SampleMemoryFull, "SAMPLE MEMORY FULL")               \
     X(PresetsIgnored, "PRESETS IGNORED: #")                 \
@@ -345,6 +346,7 @@
     X(CardErrorNum, "CARD ERROR #") \
     X(CardWriteFailed, "CARD WRITE FAILED: NOT SAVED") \
     X(NoCard, "NO CARD IN THE SLOT") \
+    X(SongStays, "NO CARD: THIS SONG PLAYS ON") \
     X(CardFormat, "FORMAT THE CARD ON A COMPUTER: FAT32, MBR") \
     X(CardNoAnswer, "CARD DOES NOT ANSWER: TAKE IT OUT, PUT IT BACK") \
     X(CardLocked, "THE CARD IS LOCKED: NOTHING CAN BE SAVED") \
