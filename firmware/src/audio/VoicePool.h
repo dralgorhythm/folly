@@ -63,6 +63,7 @@ class VoicePool {
    public:
     static constexpr int kBytes = cap::kVoiceBytes;
 
+    ~VoicePool() { if (!fast_) for (int i = 0; i < n_; ++i) delete reinterpret_cast<Slot*>(v_[i]); }   // (the host's: the board never ends one)
     // voices <= cap::kVoices; boot only (the storage is never given back).
     void init(int voices) {
         n_ = voices < 1 ? 1 : (voices > cap::kVoices ? cap::kVoices : voices);

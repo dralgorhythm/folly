@@ -162,6 +162,7 @@ struct Block {
     uint8_t mixWave;                   // SUPERSAW's STACK on a wave other than the plain saw
     uint8_t ftype;                     // the filter these coefficients are for (FTYPE, or kLp for a ladder shed)
     uint8_t hiCut;                     // HI CUT: the stages running
+    uint8_t model;                     // the model all this is for: MODEL turned under a sounding note sets the block up again
     float outG, clipG;                 // the patch's, taken with the filter they are level with (shed)
 };
 
@@ -658,6 +659,7 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, 
     Block& b = v.b;
     b.card = 0;
     b.sync = 0;
+    b.model = P.model;
     switch (P.model) {
         case kVa: {
             vaWave(b.wave[0], shape);
@@ -1196,7 +1198,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
     for (int vi = 0; vi < nv; ++vi) {
         Voice& v = *static_cast<Voice*>(voices[vi]);
         if (!v.active) continue;
-        if ((v.b.card && !card) || (v.b.o2Card && !card2)) v.ctl = 0;
+        if ((v.b.card && !card) || (v.b.o2Card && !card2) || v.b.model != P.model) v.ctl = 0;
         if (v.fresh) {   // the per-hit listen, latched at the note's first block: DECAY scales the times by 2^(-3 listen)
             if (P.lfoFree) v.lfoPh = (uint32_t)(uint64_t)((double)mod.t * (double)(P.lfoInc * (1.0f / (float)kCtl)) * 4294967296.0);   // LFO FREE: the lane's clock
             const float d = mod.listen[3];

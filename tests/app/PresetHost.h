@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "HeapSeal.h"
 #include "app/Params.h"
 #include "app/PresetFile.h"
 
@@ -22,6 +23,7 @@ struct DirPresets : app::PresetStorage {
     bool failFiles = false;   // readFile fails (a card that cannot be read)
     explicit DirPresets(const std::string& d, const std::string& index) : dir(d), indexPath(index) {}
     bool list(void (*fn)(void*, const char*, uint32_t, uint32_t), void* ctx) override {
+        const HeapOpen files;
         ++listCalls;
         DIR* d = opendir(dir.c_str());
         if (!d) return false;
@@ -37,6 +39,7 @@ struct DirPresets : app::PresetStorage {
         return true;
     }
     bool readFile(const char* name, uint8_t* buf, size_t cap, size_t& n) override {
+        const HeapOpen files;
         ++fileReads;
         n = 0;
         if (failFiles) return false;
@@ -48,12 +51,14 @@ struct DirPresets : app::PresetStorage {
         return !more;
     }
     bool indexSize(size_t& n) override {
+        const HeapOpen files;
         struct stat st;
         if (stat(indexPath.c_str(), &st) != 0) return false;
         n = (size_t)st.st_size;
         return true;
     }
     bool readIndex(size_t off, uint8_t* buf, size_t len) override {
+        const HeapOpen files;
         FILE* f = fopen(indexPath.c_str(), "rb");
         if (!f) return false;
         const bool ok = fseek(f, (long)off, SEEK_SET) == 0 && fread(buf, 1, len, f) == len;
@@ -61,13 +66,15 @@ struct DirPresets : app::PresetStorage {
         return ok;
     }
     bool fileExists(const char* name) override {
+        const HeapOpen files;
         struct stat st;
         return stat((dir + "/" + name).c_str(), &st) == 0;
     }
-    bool removeFile(const char* name) override { return ::remove((dir + "/" + name).c_str()) == 0; }
+    bool removeFile(const char* name) override { const HeapOpen files; return ::remove((dir + "/" + name).c_str()) == 0; }
     bool failWrites = false;   // writeFile fails (a card that cannot be written)
     int fileWrites = 0;
     bool writeFile(const char* name, const uint8_t* buf, size_t n) override {
+        const HeapOpen files;
         if (failWrites) return false;
         ++fileWrites;
         const std::string tmp = dir + "/SAVING.TMP";
@@ -78,6 +85,7 @@ struct DirPresets : app::PresetStorage {
         return ok && rename(tmp.c_str(), (dir + "/" + name).c_str()) == 0;
     }
     bool writeIndex(size_t off, const uint8_t* buf, size_t len) override {
+        const HeapOpen files;
         if (off == 0) ++indexWrites;
         FILE* f = fopen(indexPath.c_str(), off == 0 ? "wb" : "r+b");
         if (!f) return false;

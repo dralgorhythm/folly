@@ -1,0 +1,540 @@
+// The whole instrument played at random, for as long as you like: the panel, the sequencer, the sound engine, the effects, the screen, MIDI, the
+// recorder, EXPORT and a card that is pulled, fills up and hands back damaged files. Built with the address and undefined-behaviour checks. After
+// every action the song must be valid (sanitize changes nothing in it), the sound finite and no louder than full scale, the audio let go of, and no
+// memory taken (the board's heap is sealed after start-up). After STOP everything falls silent, every MIDI note sent is ended, and the song comes back from the card as it was.
+//
+//   ctest --test-dir tests/build -R long_play     a few short sessions
+//   tools/long_play.sh [minutes] [first seed]     long ones on every core; prints the seed of each that fails, and its shortest list of actions
+//   long_play_test <seed> [sessions] [actions]    those sessions
+//   long_play_test shrink <seed> [actions]        that one, cut down to the actions it takes to fail
+#include <fcntl.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include <chrono>
+#include <deque>
+#include <map>
+#include <memory>
+#include <random>
+#include <string>
+#include <vector>
+
+#define HEAP_SEAL_COUNTS
+#include "HeapSeal.h"
+#include "ScreenStates.h"
+#include "audio/Instrument.h"
+#include "audio/Recorder.h"
+#include "audio/SongExport.h"
+#include "midi/ControlMap.h"
+#include "midi/MidiTypes.h"
+
+namespace {
+
+constexpr int kBlock = 32;   // the board's audio block (Global.h I2S_BLOCK_SIZE)
+constexpr double kRate = 44100.0;
+constexpr float kFull = 1.0001f;   // full scale: the limiter's ceiling, and rounding
+
+int fails = 0;
+long acts = 0, blocks = 0, frames = 0;
+std::map<std::string, long> reached;   // what the hands got to, so a feature nobody reaches any more is seen (printed with DBOY_REACHED=1)
+bool loud = false;   // name every action as it is played
+
+// The song's parts, the kits and the alternates the card holds: read once, only read from then on
+struct CardFiles {
+    KitBank kits;
+    KitAlts alts;
+    CardFiles() {
+        shippedPresets();
+        kits.init(new Kit[cap::kKitBank], cap::kKitBank);
+        alts.init(new KitAltRow[cap::kKitAltRows], cap::kKitAltRows);
+        const std::string dir = std::string(DBOY_PLAY_DIR) + "/../../content/kits/";
+        const std::unique_ptr<Project> scratch(new Project);
+        const auto bytes = [](const std::string& path) {
+            std::ifstream f(path, std::ios::binary);
+            return std::vector<uint8_t>(std::istreambuf_iterator<char>(f), {});
+        };
+        if (DIR* d = opendir((dir + "card").c_str())) {
+            while (dirent* e = readdir(d)) {
+                if (!strstr(e->d_name, ".KIT") || !kits.next()) continue;
+                const std::vector<uint8_t> b = bytes(dir + "card/" + e->d_name);
+                MemSource src(b);
+                if (readKit(src, *scratch, *kits.next())) kits.add();
+            }
+            closedir(d);
+        }
+        const std::vector<uint8_t> t = bytes(dir + "ALTS.TXT");
+        alts.parse((const char*)t.data(), (int)t.size());
+        if (!kits.count()) { printf("FAIL no kits in %s\n", dir.c_str()); exit(1); }
+    }
+};
+const CardFiles& cardFiles() { static const CardFiles* c = new CardFiles; return *c; }
+
+struct NoFiles : audio::ExportFiles {   // EXPORT's files: counted, and thrown away
+    bool fails = false;
+    size_t written = 0;
+    bool open(const char*, const char*) override { return !fails; }
+    bool write(const void*, size_t n) override { written += n; return !fails; }
+    bool rewrite(uint32_t, const void*, size_t) override { return !fails; }
+    bool close(bool) override { return !fails; }
+};
+
+// The MIDI socket: the notes sent and not ended yet
+int outNotes[16][128];
+bool midiOut(const uint8_t* b, int n) {
+    for (; n >= 3; b += 3, n -= 3) {   // (a clock is one byte)
+        const int ch = b[0] & 15, what = b[0] >> 4;
+        if (what == 9 && b[2]) ++outNotes[ch][b[1] & 127];
+        if (what == 8 || (what == 9 && !b[2])) outNotes[ch][b[1] & 127] = 0;
+    }
+    return true;
+}
+
+struct PlayServices : HostServices {   // the board's services: HostServices' card, and a real engine, recorder and EXPORT
+    audio::Instrument* inst = nullptr;
+    audio::Recorder recorder;
+    std::vector<int16_t> takeRoom = std::vector<int16_t>(3 * 44100);
+    std::unique_ptr<audio::SongExport> exporter;
+    bool rendering = false;
+    NoFiles files;
+
+    const KitBank* kits() const override { return &cardFiles().kits; }
+    const HitRing* hitRing() override { return inst->hitRing(); }
+    float laneLevel(int l) override { return inst->laneLevel(l); }
+    float listenOut(int l, int p) override { return inst->listenOut(l, p); }
+    bool worldView(int s, worlds::SlotView& o) override { return inst->worldView(s, o); }
+    void auditionSample(int s) override { inst->auditionSample(s); }
+    void auditionSlice(int s, int k) override { inst->auditionSlice(s, k); }
+    void previewPreset(int part, int p) override { const HeapOpen files; if (presetLoad(p)) inst->previewPreset(part, p); }   // (the host reads files with the C library)
+    int activeVoices(int p) override { return inst->activeVoices(p); }
+    float cpuLoad() override { return inst->cpuLoad(); }
+    int degradeLevel() override { return inst->degradeLevel(); }
+    void setAutoDegrade(bool on) override { inst->setAutoDegrade(on); }
+    void throwSend(int l, int s, bool on) override { inst->throwSend(l, s, on); }
+    void slotOn(int s, bool on) override { inst->slotOn(s, on); }
+    void insertOn(int l, bool on) override { inst->insertOn(l, on); }
+    void stopAllSound() override { inst->stopAllSound(); }
+
+    bool recAvailable() override { return true; }
+    void recListen(const RecSettings& s, bool on) override {
+        recorder.setSource(s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output);
+        recorder.setMonitor(on ? s.monitor / 127.0f : 0.0f);
+        recorder.setListening(on);
+    }
+    bool recStart(const RecSettings& s) override {
+        audio::Recorder::Config c;
+        c.source = s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output;
+        c.channel = s.channel;
+        c.autoCapture = s.autoCapture != 0;
+        c.threshold = powf(10.0f, s.thresholdDb / 20.0f);
+        c.stopSeconds = kRecStops[s.stop < kRecStopChoices ? s.stop : 0];
+        c.rate = (uint32_t)kRate;
+        recorder.start(takeRoom.data(), (uint32_t)takeRoom.size(), c);
+        return true;
+    }
+    void recStop() override { recorder.stop(); }
+    void recStatus(RecStatus& o) override {
+        o.state = (uint8_t)recorder.state();
+        o.clipped = recorder.clipped();
+        o.peak = recorder.peak();
+        o.frames = recorder.frames();
+        o.capacity = recorder.capacity();
+        o.rate = (uint32_t)kRate;
+        o.data = recorder.data();
+    }
+    int recKeep() override {
+        if (recorder.state() != audio::Recorder::Done) return -1;
+        recorder.clear();
+        return saveFails || pulled ? -1 : recNext;
+    }
+    void recDiscard() override { recorder.stop(); recorder.clear(); }
+
+    bool exportStart(int kind, int song) override {
+        const HeapOpen own;
+        files.fails = saveFails || pulled;
+        exporter->setMissing(0);
+        if (!exporter->start(kind, song)) return false;
+        rendering = kind != EXPORT_MIDI;
+        return true;
+    }
+    bool exportStep(ExportStatus& s) override {
+        const HeapOpen own;
+        files.fails = saveFails || pulled;
+        if (exporter->step(s)) return true;
+        rendering = false;
+        return false;
+    }
+    void exportCancel() override { exporter->cancel(); }
+    Toast exportWhy() override { return exporter->why(); }
+};
+
+float cpu = 0.0f;   // the load the engine is told
+constexpr Key kOpens[] = {Key::Osc1, Key::Osc2, Key::Sub, Key::Flt1, Key::Flt2, Key::Grit, Key::ModK, Key::Mixer, Key::Info, Key::Lane, Key::PartK};   // keys that open pages
+constexpr int kOpenKeys = sizeof kOpens / sizeof kOpens[0];
+
+struct Act { uint16_t what, a, b, c, wait; };
+std::vector<Act> actsOf(uint32_t seed, int n) {
+    std::mt19937 rng(seed);
+    std::vector<Act> v;
+    for (int i = 0; i < n; ++i) v.push_back({(uint16_t)rng(), (uint16_t)rng(), (uint16_t)rng(), (uint16_t)rng(), (uint16_t)rng()});
+    return v;
+}
+
+struct Player {
+    std::unique_ptr<Project> pj{new Project}, copy{new Project}, exportRoom{new Project};
+    std::unique_ptr<Transport> tp{new Transport};
+    std::unique_ptr<SampleLib> lib{new SampleLib};
+    std::deque<std::string> paths;
+    std::unique_ptr<Kit> staged{new Kit}, home{new Kit};
+    std::unique_ptr<HotSound[]> hotRoom{new HotSound[cap::kHotSet]};
+    HotSet hotSet;
+    PlayServices sv;
+    midi::SpscQueue<64> in, control;   // count-ok: Instrument's queues
+    std::unique_ptr<audio::Instrument> inst{new audio::Instrument};
+    std::unique_ptr<Ui> ui;
+    std::vector<uint8_t> arena = std::vector<uint8_t>(gfx::kFrameArenaBytes);
+    uint64_t samples = 0;
+    std::mt19937 noise{1};
+    std::string at;   // the action being played
+    bool bad = false;
+
+    explicit Player(uint32_t seed) {
+        static std::vector<int16_t> store(kFactoryFrames);
+        static const SampleLib* factory = [] { SampleLib* l = new SampleLib; buildFactorySamples(*l, store.data(), store.size()); return l; }();
+        *lib = *factory;
+        if (seed & 1) fillCard(*lib, paths);   // a card full of samples, none of them read yet
+        setSampleLib(lib.get());
+        projectFileInit();
+        slicerInit();
+        tp->kit.staged = staged.get();
+        tp->songKit.home = home.get();
+        makeFactoryProject(seed % 3 ? 0 : (int)(seed / 3 % kFactoryProjects), *pj);
+        hotSet.init(hotRoom.get(), cap::kHotSet);
+        hotSet.fill(*pj, cardFiles().alts);
+        sv.hot = &hotSet;
+        sv.lib = lib.get();
+        sv.seed = seed * 2654435761u + 1;
+        sv.canKeepPlaying = seed & 2;
+        sv.inst = inst.get();
+        for (int s = 0; s < 3; ++s) { makeFactoryProject((int)((seed + (uint32_t)s) % kFactoryProjects), *copy); sv.saveSlot(s, *copy); }
+        memset(outNotes, 0, sizeof outNotes);
+        inst->init(kRate, *pj, *tp, *lib);
+        inst->setMidi(&in, midiOut);
+        inst->setControlOut(&control);
+        inst->setClockInput(true);
+        cpu = 0.0f;
+        inst->setLoadSource([] { return cpu; });
+        sv.exporter.reset(new audio::SongExport(*pj, *tp, *inst, *lib, *exportRoom, sv.files));
+        ui.reset(new Ui(*pj, *tp, *lib, sv));
+        views::setBackdrops(&testBackdrops());
+        ui->phrases();   // (the factory's bank is made at the first look, on the host)
+        ui->startedOn({(int16_t)kDemoRow, false});
+        { gfx::Canvas cv(arena.data(), arena.size()); gfx::drawScreen(cv, *ui); }   // (and the pictures' tables)
+        pass(8);
+    }
+    ~Player() { setSampleLib(nullptr); }
+
+    void fail(const std::string& why) {
+        if (!bad) printf("FAIL %s: %s\n", at.c_str(), why.c_str());
+        bad = true;
+    }
+
+    // One pass of the board's main loop (main.cpp), with `n` audio blocks after it
+    void pass(int n) {
+        const HeapSealed sealed;
+        const long late = gLateAllocs;
+        sv.now = 1000 + (uint32_t)(samples * 1000 / (uint64_t)kRate);
+        NoteSet down;
+        inst->setChordKeys(ui->harmonyHeld());
+        inst->chordKeys(down.w);
+        ui->chordKeys(down);
+        for (midi::Event e; control.pop(e);) ui->midiIn(e);
+        ui->midiKnobs();
+        ui->tick();
+        { const HeapOpen files; hotSet.step(*pj, cardFiles().alts); }
+        inst->setLivePart(ui->part());
+        inst->prebuild();
+        if (inst->fxFault()) { fail("an effect went non-finite"); inst->clearFx(); }
+        float l[kBlock], r[kBlock];
+        uint32_t rx[2 * kBlock];
+        for (int b = 0; b < n; ++b, samples += kBlock) {
+            if (sv.rendering) continue;   // (EXPORT has the instrument: the board plays silence)
+            inst->beginBlock();
+            inst->render(l, r, kBlock);
+            ++blocks;
+            for (uint32_t& w : rx) w = (samples / 20000 & 1) ? (uint32_t)noise() >> 2 : 0;   // the line input: noise that comes and goes
+            for (int i = 0; i < kBlock; ++i)
+                if (!(fabsf(l[i]) <= kFull && fabsf(r[i]) <= kFull)) { char t[80]; snprintf(t, sizeof t, "the sound is at %g, %g", (double)l[i], (double)r[i]); fail(t); break; }
+            sv.recorder.block(rx, l, r, kBlock);
+        }
+        if (gLateAllocs != late) { fail("memory taken while playing, " + std::to_string(gLateAllocs - late) + " times"); gLateAllocs = late; }
+    }
+    void run(int ms) { for (int left = (int)(ms * kRate / 1000 / kBlock); left > 0; left -= 12) pass(left < 12 ? left : 12); }
+
+    void draw() {
+        const HeapSealed sealed;
+        const long late = gLateAllocs;
+        ui->settle();
+        gfx::Canvas cv(arena.data(), arena.size());
+        gfx::drawScreen(cv, *ui);
+        ++frames;
+        if (cv.overflowed()) fail("the display list overflowed");
+        if (gLateAllocs != late) { fail("memory taken to draw"); gLateAllocs = late; }
+    }
+    void check() {
+        static Project now;
+        now = *pj;
+        if (tp->songKit.on) putKitPart(now, *tp->songKit.home);   // (the song's kit is on: the player's own sounds are what a save writes, and what the locks are for)
+        *copy = now;
+        { const HeapOpen own; sanitize(*copy); }
+        for (size_t g = 0; g < sizeof pj->grounds / sizeof pj->grounds[0]; ++g)   // (Ground::locked may keep a bit for a lock that is gone, never lack one)
+            for (int i = 0; i < cap::kLanes; ++i) copy->grounds[g].locked[i] |= now.grounds[g].locked[i];
+        if (memcmp((const void*)copy.get(), (const void*)&now, sizeof(Project))) {
+            const uint8_t *a = (const uint8_t*)copy.get(), *b = (const uint8_t*)&now;
+            size_t i = 0;
+            while (a[i] == b[i]) ++i;
+            fail("the song is not valid at byte " + std::to_string(i) + ": " + where(i) + ", " + std::to_string(b[i]) + " should be " + std::to_string(a[i]));
+        }
+        ++reached[std::string("page ") + (ui->mode() == Mode::Save ? "SAVE" : viewOf(ui->place()).name) + " " + std::to_string(ui->face() + 1)];
+        for (const Sound& so : pj->sounds) ++reached["engine " + std::to_string(so.engine)];
+        for (const Ground& g : pj->grounds) for (const WorldSetup& w : g.worlds) ++reached["world " + std::to_string(w.type)];
+        const std::pair<const char*, int> seen[] = {{"a take's knob moves", pj->moves.n}, {"a take's changes", pj->nRowEvents}, {"a song", pj->rowLen}, {"a minted card", pj->mints}, {"cards on the table", tp->cards.any()},
+            {"the song plays", tp->songPlaying}, {"a song made by playing", tp->draft.on}, {"TEMP", ui->tempHeld()}, {"THROW", ui->thrown(0) | ui->thrown(1)}, {"a learned knob", ui->controllers().count()},
+            {"EXPORT", ui->exporting()}, {"RECORDER", sv.recorder.state() != audio::Recorder::Idle}, {"a clock from outside", tp->playing && tp->clockExt}, {"solo", tp->solo}, {"a Round", ui->rowRound()}, {"fewer voices for the CPU", sv.degradeLevel()}};
+        for (const auto& [name, n] : seen) reached[name] += n != 0;
+        for (int i = 0; i < pj->rowLen; ++i) reached["a song slot on a kit"] += pj->row[i].kit != 0;
+        if (sv.held) fail("the audio is held " + std::to_string(sv.held) + " times");
+    }
+    static std::string where(size_t i) {
+        const auto in = [&](size_t from, size_t each, size_t n, const char* what) { return i >= from && i < from + each * n ? what + std::string(" ") + std::to_string((i - from) / each) + " byte " + std::to_string((i - from) % each) : std::string(); };
+        std::string s = in(offsetof(Project, grounds), sizeof(Ground), sizeof(Project::grounds) / sizeof(Ground), "Ground");
+        if (s.empty()) s = in(offsetof(Project, sounds), sizeof(Sound), sizeof(Project::sounds) / sizeof(Sound), "sound");
+        if (s.empty()) s = in(offsetof(Project, fx), 1, offsetof(Project, loops) - offsetof(Project, fx), "from fx");
+        return s.empty() ? "elsewhere" : s;
+    }
+
+    // ---- the hands
+    std::map<int, bool> down;
+    template <class F>
+    void sealed(F&& f) {
+        const HeapSealed s;
+        const long late = gLateAllocs;
+        f();
+        if (gLateAllocs != late) { fail("memory taken by a press, " + std::to_string(gLateAllocs - late) + " times"); gLateAllocs = late; }
+    }
+    void press(Key k) { sealed([&] { ui->keyDown(k); }); }
+    void lift(Key k) { sealed([&] { ui->keyUp(k); }); }
+    void tap(Key k) { press(k); pass(4); lift(k); }
+    void turn(int e, int d) { sealed([&] { ui->turn(e, d); }); }
+    void lane(int i, int ms) { sealed([&] { ui->layerDown(i, inst->blocks() + 1, (uint16_t)(i % kBlock)); }); run(ms); sealed([&] { ui->layerUp(i); }); }
+    void send(midi::Type t, int ch, int a, int b) { in.push({t, (uint8_t)ch, (uint8_t)a, (uint8_t)b}); }
+
+    void play(const Act& x, int i) {
+        const int a = x.a, b = x.b, c = x.c, kind = x.what % 130;
+        const Key any = (Key)(b % (int)Key::Count);
+        char t[96];
+        snprintf(t, sizeof t, "action %d (%d %d %d %d %d)", i, kind, a, b, c, x.wait);
+        at = t;
+        if (loud) { printf("%s on %s %d%s\n", t, ui->mode() == Mode::Save ? "SAVE" : viewOf(ui->place()).name, ui->face() + 1, tp->playing ? ", playing" : ""); fflush(stdout); }
+        ++acts;
+        if (kind < 22) for (int n = a % 5; n >= 0; --n) { turn(b % 8, (c >> n) % 9 - 4); pass(3); }
+        else if (kind < 30) { if (a & 1) press(Key::Shift); for (int n = 0; n < 3; ++n) turn((b >> n) % 8, (c >> n) % 7 - 3); if (a & 1) lift(Key::Shift); }
+        else if (kind < 40) { const bool sh = a % 4 == 0; if (sh) press(Key::Shift); lane(b % kLanes, c % 3 ? 20 : c % 700); if (sh) lift(Key::Shift); }
+        else if (kind < 52) {   // a page, and its faces
+            const ViewRow& v = viewOf((Place)(a % (int)Place::Count));
+            if ((Place)(a % (int)Place::Count) != Place::Home) tap(v.key); else tap(Key::Lane);
+            for (int n = b % 3; n > 0; --n) tap(Key::Right);
+            for (int n = c % 4; n > 0; --n) turn((c >> n) % 8, (c >> (2 * n)) % 9 - 4);
+        }
+        else if (kind < 64) { const bool sh = a % 4 == 0; if (sh) press(Key::Shift); press(any); run(c % 8 ? 15 : c % 1200); if (any != Key::Shift || !sh) lift(any); if (sh) lift(Key::Shift); }
+        else if (kind < 78) {   // a key held, and something done with it
+            static constexpr Key kHeld[] = {Key::Rec, Key::Mute, Key::Fill, Key::StepK, Key::StepK, Key::Spare, Key::Spare, Key::ModK, Key::Glob, Key::Info, Key::Shift, Key::Clear, Key::PartK, Key::File};
+            const Key h = kHeld[a % (int)(sizeof kHeld / sizeof kHeld[0])];
+            const bool sh = b % 5 == 0;
+            if (sh) press(Key::Shift);
+            press(h);
+            run(c % 60);
+            for (int n = b % 4; n >= 0; --n) {
+                const int d = (c >> n) + 37 * n;
+                if ((b >> (3 + n)) & 1) lane(d % kLanes, 15);
+                else if ((b >> (7 + n)) & 1) turn(d % 8, d / 8 % 9 - 4);
+                else if (d % 7 == 0) send(midi::Type::ControlChange, d % 16, d % 120, d / 7 % 128);
+                else if ((Key)(d % (int)Key::Count) != h && (Key)(d % (int)Key::Count) != Key::Shift) tap((Key)(d % (int)Key::Count));
+                run(d % 40);
+            }
+            lift(h);
+            if (sh) lift(Key::Shift);
+        }
+        else if (kind < 84) {   // MIDI in
+            for (int n = a % 6; n >= 0; --n) {
+                const int d = b * 7 + n * c;
+                const midi::Type ty = (midi::Type)(d / 3 % 12);
+                send(ty, (d >> 5) % 16, (d >> 9) % 128, (d >> 3) % 128);
+                if (ty == midi::Type::NoteOn && d % 5) { run(d % 50); send(midi::Type::NoteOff, (d >> 5) % 16, (d >> 9) % 128, 0); }
+                pass(4);
+            }
+        }
+        else if (kind < 86) for (int n = 0; n < 24 + a % 100; ++n) { send(midi::Type::Clock, 0, 0, 0); pass(4 + b % 12); }
+        else if (kind < 90) {   // the card
+            const HeapOpen own;
+            switch (a % 7) {
+                case 0: sv.pulled = !sv.pulled; break;
+                case 1: sv.saveFails = !sv.saveFails; break;
+                case 2: sv.deleteFails = !sv.deleteFails; break;
+                case 3: sv.readFails = !sv.readFails; break;
+                case 4: sv.fellBack = !sv.fellBack; sv.peekMissing = b % 4; break;
+                case 5: if (auto& f = sv.card[b % 4]; !f.empty()) f[(size_t)c * 131 % f.size()] ^= (uint8_t)(1 << b % 8); break;   // a bit gone bad
+                case 6: sv.pulled = sv.saveFails = sv.deleteFails = sv.readFails = sv.fellBack = false; sv.peekMissing = 0; break;
+            }
+        }
+        else if (kind < 92) { if (!tp->playing) tap(Key::Play); run(a % 2500); }
+        else if (kind < 94) { if (a & 1) tap(Key::Glob); tap(Key::Rec); if (!tp->playing) tap(Key::Play); run(b % 1500); }   // a take
+        else if (kind < 97) {   // back, and on again
+            for (int n = a % 8; n >= 0; --n) { tap(Key::SongK); if (ui->asking()) { run(400); tap(Key::SongK); } }
+            for (int n = b % 5; n > 0; --n) { press(Key::Shift); tap(Key::SongK); lift(Key::Shift); }
+        }
+        else if (kind < 99) {   // PROJECTS: a row, loaded or saved
+            tap(Key::File);
+            turn(4, a % 11 - 5);
+            const bool sh = b % 3 == 0;
+            if (sh) press(Key::Shift);
+            tap(Key::Ok);
+            if (sh) lift(Key::Shift);
+            if (ui->asking()) { run(300); tap(Key::Ok); }
+        }
+        else if (kind < 100) run(2500);
+        else if (kind < 106) {   // TEMP: knobs turned in one hold, sent home, kept as a card of its own or left to MORPH's pedal
+            press(Key::StepK);
+            for (int n = a % 4; n >= 0; --n) { turn((b >> n) % 8, (c >> n) % 21 - 10); run(20); if (n == 1 && c % 3 == 0) tap(kOpens[b % kOpenKeys]); }
+            if (a % 5 < 3) { tap(Key::Glob); tap(Key::Ok); }
+            lift(Key::StepK);
+            if (a % 5 > 2) for (int n = b % 8; n >= 0; --n) { send(midi::Type::ControlChange, 0, midi::ControlMap::kMorphCC, n ? (c >> n) % 128 : 0); run(c % 200); }
+            else { press(Key::Spare); for (int n = 0; n < cap::kHandSlots; ++n) if (pj->hand[n] >= kMintBase) lane(n, 15); lift(Key::Spare); run(b % 2000); }
+        }
+        else if (kind < 110) {   // the song: typed in or dealt as a Round, played, and played into
+            if (tp->playing) tap(Key::Stop);
+            tap(Key::Glob);
+            if (!ui->onSong()) tap(Key::Right);
+            if (a % 3 == 0) { for (int n = 0; n < 8; ++n) turn(n, (b >> n) % 5 - 2); press(Key::Shift); tap(Key::Add); lift(Key::Shift); }
+            else { press(Key::Glob); for (int n = a % 6; n >= 0; --n) lane((b >> (2 * n)) % kLanes, 15); lift(Key::Glob); for (int n = 0; n < 8; ++n) turn(n, (c >> n) % 5 - 2); }
+            if (a & 8) tap(Key::Rec);
+            tap(Key::Play);
+            run(c % 3000);
+        }
+        else if (kind < 116 && tp->songPlaying) {   // hands on a song that plays
+            if (!ui->taking() && a % 3) tap(Key::Rec);
+            tap(kOpens[b % kOpenKeys]);
+            for (int n = a % 12; n >= 0; --n) { turn((c >> n) % 8, (b >> n) % 5 - 2); run(30 + c % 90); }
+            press(Key::Mute); lane(b % kLanes, 15); lift(Key::Mute);
+            run(c % 4000);
+        }
+        else if (kind < 120) {   // EXPORT, heard out or stopped
+            tap(Key::File);
+            for (int n = 0; n < 60 && ui->slot() != kCardSlots; ++n) turn(4, 1);
+            turn(5, a % 5 - 2);
+            turn(6, b % 5 - 2);
+            tap(Key::Ok);
+            for (int n = c % 60; n > 0 && ui->exporting(); --n) pass(1);
+        }
+        else if (kind < 126) {   // SOUNDS: another instrument, and one of its presets
+            tap(Key::PartK);
+            press(Key::Shift); turn(3, a % 2 ? 1 : -1); lift(Key::Shift);
+            for (int n = 0; n < 4; ++n) { turn((b >> n) % 5, (c >> n) % 9 - 4); run(20); }
+            if (a % 4) tap(Key::Ok);
+        }
+        else cpu = a % 3 ? 0.0f : (float)(b % 130) * 0.01f;   // the CPU as busy as this: the governor takes voices and detail away, and gives them back
+        if (ui->shift()) lift(Key::Shift);
+        run(x.wait % 4 ? x.wait % 60 : x.wait % 600);
+        if (ui->exporting() && x.wait % 3 == 0) { tap(Key::Stop); run(20); }
+        if (x.wait % 3 == 0) draw();
+        check();
+    }
+
+    void finish() {
+        at = "the end";
+        for (int i = 0; i < 400 && ui->exporting(); ++i) { press(Key::Stop); pass(1); lift(Key::Stop); }
+        if (ui->exporting()) fail("EXPORT does not end");
+        for (int i = 0; i < 128; ++i) { for (int ch = 0; ch < 16; ++ch) { if (!(i % 4) && ch == 0) pass(2); send(midi::Type::NoteOff, ch, i, 0); if (ch % 8 == 7) pass(1); } }
+        for (int ch = 0; ch < 16; ++ch) { send(midi::Type::ControlChange, ch, 64, 0); pass(1); }
+        if (tp->playing) tap(Key::Stop);
+        tap(Key::Stop);
+        if (tp->playing) fail("STOP does not stop it");
+        const auto sounding = [&] {
+            for (int l = 0; l < kSounds; ++l) if (inst->activeVoices(l)) return "lane " + std::to_string(l + 1) + " (engine " + std::to_string(pj->sounds[l].engine) + ") still sounds";
+            for (int ch = 0; ch < 16; ++ch) for (int n = 0; n < 128; ++n) if (outNotes[ch][n]) return "MIDI note " + std::to_string(n) + ", sent on channel " + std::to_string(ch + 1) + ", has no end";
+            return std::string();
+        };
+        for (int i = 0; i < 200 && (i < 1 || !sounding().empty()); ++i) run(500);   // (a STRING at its longest rings for forty seconds)
+        if (!sounding().empty()) fail(sounding() + " 100 s after STOP");
+        if (inst->aheadHeld()) fail("a prebuilt patch is still held");
+        draw();
+        check();
+        MemSink once, twice;
+        writeProject(*pj, once, lib.get());
+        MemSource src(once.bytes);
+        int missing = 0;
+        if (!readProject(src, *exportRoom, *copy, lib.get(), &missing)) { fail("the song does not come back from the card"); return; }
+        writeProject(*copy, twice, lib.get());
+        if (once.bytes != twice.bytes) fail("the song comes back from the card as another");
+    }
+};
+
+bool session(uint32_t seed, const std::vector<Act>& v) {
+    Player p(seed);
+    for (size_t i = 0; i < v.size() && !p.bad; ++i) p.play(v[i], (int)i);
+    if (!p.bad) p.finish();
+    return !p.bad;
+}
+
+// The same in a process of its own, quiet: whether it fails, by a check here or a sanitizer's
+bool failsAlone(uint32_t seed, const std::vector<Act>& v) {
+    fflush(stdout);
+    const pid_t child = fork();
+    if (child == 0) {
+        const int null = open("/dev/null", O_WRONLY);
+        dup2(null, 1);
+        dup2(null, 2);
+        alarm(120);
+        _exit(session(seed, v) ? 0 : 1);
+    }
+    int status = 0;
+    waitpid(child, &status, 0);
+    return !WIFEXITED(status) || WEXITSTATUS(status) != 0;
+}
+int shrink(uint32_t seed, int n) {
+    std::vector<Act> v = actsOf(seed, n);
+    if (!failsAlone(seed, v)) { printf("seed %u: %d actions, none fails\n", seed, n); return 0; }
+    for (size_t cut = v.size() / 2; cut; cut /= 2)
+        for (size_t from = v.size(); from > 0;) {
+            from = from > cut ? from - cut : 0;
+            std::vector<Act> less = v;
+            less.erase(less.begin() + (long)from, less.begin() + (long)std::min(from + cut, less.size()));
+            if (failsAlone(seed, less)) v = less;
+        }
+    printf("seed %u: %zu actions of %d are enough:\n", seed, v.size(), n);
+    fflush(stdout);
+    loud = true;
+    session(seed, v);
+    return 1;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    cardFiles();
+    if (argc > 2 && !strcmp(argv[1], "shrink")) return shrink((uint32_t)atol(argv[2]), argc > 3 ? atoi(argv[3]) : 400);
+    const uint32_t seed = argc > 1 ? (uint32_t)atol(argv[1]) : 1;
+    const int sessions = argc > 2 ? atoi(argv[2]) : 4, each = argc > 3 ? atoi(argv[3]) : 35;
+    loud = getenv("DBOY_LOUD") != nullptr;
+    for (uint32_t s = seed; s < seed + (uint32_t)sessions; ++s) {
+        alarm(60 + (unsigned)each);   // a session that never comes back is stopped, and the last line says which it was
+        if (sessions == 1 || getenv("DBOY_SEEDS")) { printf("seed %u\n", s); fflush(stdout); }
+        if (!session(s, actsOf(s, each))) { ++fails; printf("  seed %u, %d actions: long_play_test shrink %u %d\n", s, each, s, each); }
+    }
+    if (getenv("DBOY_REACHED")) for (const auto& [name, n] : reached) printf("%8ld  %s\n", n, name.c_str());
+    printf("%d sessions, %ld actions, %.0f s of sound, %ld frames drawn: %d failed\n", sessions, acts, (double)blocks * kBlock / kRate, frames, fails);
+    return fails ? 1 : 0;
+}

@@ -71,10 +71,9 @@ static bool valid(const Project& pj) {
             const LaneHead& h = g.lanes[i];
             REQ(h.source < kSources && h.world < cap::kWorldSlots && h.follow < cap::kLanes && h.follow != i);
             REQ(h.channel < cap::kWorldChannels && h.combine < kCombines && h.energy < kEnergyResponses);
-            REQ(inRange(h.len, 1, cap::kMaxSteps) && h.euK <= h.len && h.euR < h.len);
+            REQ(inRange(h.len, 1, cap::kMaxSteps) && h.euK <= (h.source == SRC_PHRASE ? cap::kMaxSteps : h.len) && h.euR < (h.source == SRC_PHRASE ? cap::kMaxSteps : h.len));
             REQ(inRange(h.root, lim::kRoot.lo, lim::kRoot.hi) && inRange(h.gate, lim::kGate.lo, lim::kGate.hi));
             REQ(h.arp.mode < app::kArpModeCount && h.arp.rate < app::kArpRateCount);
-            if (h.source == SRC_FOLLOW) { const LaneHead& t = g.lanes[h.follow]; REQ(!(t.source == SRC_FOLLOW && t.follow == i)); }
         }
         for (const WorldSetup& w : g.worlds) {
             for (uint8_t k : w.knobs) REQ(k <= lim::kWorldKnob.hi);
@@ -82,7 +81,7 @@ static bool valid(const Project& pj) {
         }
         for (int s = 0; s < cap::kWorldSlots; ++s) {
             const uint8_t h = g.worlds[s].hear;
-            REQ(h == kHearNone || (h < cap::kLanes && !(g.lanes[h].source == SRC_WORLD && g.lanes[h].world >= s)));
+            REQ(h == kHearNone || h < cap::kLanes);
         }
         for (const StepCore& s : g.steps) {
             REQ((s.flags & ~kStepOn) == 0 && inRange(s.note, lim::kNote.lo, lim::kNote.hi) && inRange(s.vel, lim::kVel.lo, lim::kVel.hi));
@@ -153,7 +152,7 @@ static void testEdges() {
     g.lanes[2].source = SRC_FOLLOW; g.lanes[2].follow = 4;
     g.lanes[4].source = SRC_FOLLOW; g.lanes[4].follow = 4;   // itself: becomes lane 0, so 2 -> 4 -> 0 is fine
     g.lanes[5].source = SRC_FOLLOW; g.lanes[5].follow = 6;
-    g.lanes[6].source = SRC_FOLLOW; g.lanes[6].follow = 5;   // a pair: one of them goes back to steps
+    g.lanes[6].source = SRC_FOLLOW; g.lanes[6].follow = 5;   // a pair: silent, and left as it plays
     StepCore& s = stepAt(g, 1, 0);
     s.energy = packEnergy(3, 1, 1);
     s.cond = condAofB(7, 3);
@@ -168,18 +167,18 @@ static void testEdges() {
     h.locks[h.nLocks++] = {(uint16_t)stepPos(0, 0), (uint8_t)(kLockStep + LS_SPREAD), 7, 5};
     g.lanes[7].source = SRC_WORLD; g.lanes[7].world = 1;
     g.lanes[8].source = SRC_WORLD; g.lanes[8].world = 0;
-    g.worlds[0].hear = 7;   // lane 7 plays slot 1: slot 0 may not hear it
+    g.worlds[0].hear = 7;   // lane 7 plays slot 1: slot 0 hears none of its hits, and stays set to it (as it was while the song was made)
     g.worlds[1].hear = 8;   // lane 8 plays slot 0: slot 1 may
     g.worlds[1].grid = 200;
     sanitize(a, fakeParams);
     ok(valid(a), "edge cases are valid after sanitize");
-    ok(g.worlds[0].hear == kHearNone && g.worlds[1].hear == 8, "coupling order: a slot hears only lanes of lower slots or none");
+    ok(g.worlds[0].hear == 7 && g.worlds[1].hear == 8, "HEARS is as it was set, whatever plays the lane");
     ok(g.worlds[1].grid == QG_16 && qGridTicks(QG_16T) * 3 == cap::kTicksPerStep * 2, "QUANTIZE's grid");
     ok(findLocks(h, pos, nullptr) == cap::kLocksPerStep && h.nLocks == cap::kLocksPerStep + 1, "a step keeps kLocksPerStep locks");
     ok(h.locks[0].pos == stepPos(0, 0) && h.locks[0].value == 1 && lockValue(h, pos, cap::kLocksPerStep + 3, -1) == cap::kLocksPerStep + 3, "sorted; the first of a key wins");
     ok(lockValue(h, pos, 0, -1) == -1, "over the step's limit, the later locks in the file go");
     ok(g.lanes[4].follow == 0 && g.lanes[2].source == SRC_FOLLOW, "following itself becomes following another lane");
-    ok((g.lanes[5].source == SRC_STEPS) != (g.lanes[6].source == SRC_STEPS), "of two lanes following each other, one returns to steps");
+    ok(g.lanes[5].source == SRC_FOLLOW && g.lanes[6].source == SRC_FOLLOW, "two lanes following each other come back as they were: silent, as the sequencer plays them");
     ok(energyLo(s) == 3 && energyHi(s) == 3, "an energy window upside down closes on its low bound");
     ok(condA(s.cond) == 3 && condB(s.cond) == 3, "A of B: A at most B");
     ok(s.micro == lim::kMicro.hi, "the timing offset stays within half a step");

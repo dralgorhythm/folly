@@ -28,6 +28,7 @@ constexpr float kTailPeak = 0.65f;          // tails ring past their lane's VOIC
 Instrument::~Instrument() {
     delete seq_;
     delete lanes_;
+    delete ring_;
 }
 
 void Instrument::init(double sampleRate, Project& pj, Transport& tp, const SampleLib& lib) {

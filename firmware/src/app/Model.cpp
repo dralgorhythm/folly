@@ -203,6 +203,12 @@ int openLaneLocks(Ground& g, int lane, int* n) {
     return a;
 }
 
+void fitHits(LaneHead& h) {
+    const int top = h.source == SRC_PHRASE ? (int)cap::kMaxSteps : (int)h.len;
+    h.euK = (uint8_t)clampi(h.euK, 0, top);
+    h.euR = (uint8_t)(h.source == SRC_PHRASE ? clampi(h.euR, 0, top - 1) : h.euR % h.len);
+}
+
 int laneHits(const Ground& g, int lane) {
     const LaneHead& h = g.lanes[lane];
     if (h.source != SRC_STEPS) return h.euK;
@@ -227,6 +233,7 @@ void spreadHits(Ground& g, int lane, int k) {
     }
     h.euK = (uint8_t)clampi(k, 0, h.len);
     if (h.euK) h.source = SRC_EUCLID;
+    fitHits(h);
 }
 
 void turnSteps(Ground& g, int lane, int dir) {
@@ -318,8 +325,7 @@ void sanitize(Ground& g) {
         if (h.combine >= kCombines) h.combine = COMB_WORLD;
         if (h.energy >= kEnergyResponses) h.energy = ER_BOTH;
         clampTo(h.len, 1, cap::kMaxSteps);
-        clampTo(h.euK, 0, h.len);
-        h.euR = (uint8_t)(h.euR % h.len);
+        fitHits(h);
         clampTo(h.root, lim::kRoot.lo, lim::kRoot.hi);
         clampTo(h.gate, lim::kGate.lo, lim::kGate.hi);
         h.pad = 0;
@@ -349,10 +355,6 @@ void sanitize(Ground& g) {
     clampTo(p.turnaround, 0, 1);
     clampTo(p.stack, lim::kStack.lo, lim::kStack.hi);
     clampTo(p.spread, lim::kSpread.lo, lim::kSpread.hi);
-    for (int i = 0; i < cap::kLanes; ++i) {   // two lanes following each other hear nothing (longer rings are the sequencer's to break)
-        LaneHead& h = g.lanes[i];
-        if (h.source == SRC_FOLLOW && g.lanes[h.follow].source == SRC_FOLLOW && g.lanes[h.follow].follow == i) h.source = SRC_STEPS;
-    }
     for (WorldSetup& w : g.worlds) {   // the type stays as it is: an id this build lacks is a silent placeholder, saved back untouched
         for (uint8_t& k : w.knobs) clampTo(k, lim::kWorldKnob.lo, lim::kWorldKnob.hi);
         clampTo(w.mischief, lim::kWorldKnob.lo, lim::kWorldKnob.hi);
@@ -361,11 +363,7 @@ void sanitize(Ground& g) {
         if (w.grid >= kQGrids) w.grid = QG_16;
         memset(w.pad, 0, sizeof(w.pad));
     }
-    for (int s = 0; s < cap::kWorldSlots; ++s) {   // C2's coupling order: never hear a lane this slot or a higher one plays
-        WorldSetup& w = g.worlds[s];
-        if (w.hear == kHearNone) continue;
-        if (w.hear >= cap::kLanes || (g.lanes[w.hear].source == SRC_WORLD && g.lanes[w.hear].world >= s)) w.hear = kHearNone;
-    }
+    for (WorldSetup& w : g.worlds) if (w.hear >= cap::kLanes) w.hear = kHearNone;   // (a lane the slot plays itself stays: it hears that lane's own steps, as while it was made)
     for (StepCore& s : g.steps) sanitizeStep(s);
     // The lock pool: inside the pool, known keys, sorted by (pos, key), one per key, at most kLocksPerStep a step; the rest zero.
     clampTo(g.nLocks, 0, cap::kGroundLocks);
@@ -635,17 +633,19 @@ int16_t sendToColour(int send) { return (int16_t)((send * 1000 + 63) / 127); }  
 
 int sendOf(const Project& pj, int sound, int e) {
     if (sound < 0 || sound >= kFxParts || e < 0 || e >= kSendsUsed) return 0;
-    if (e == 2) return pj.fx.send[sound][2];   // FxSend's old chorus column: retired (X10b: the chorus is a slot's, fed by send A or B); kept for the file
+    if (e == 2) {   // the chorus has no send of its own (X10b): it gets what goes into the slot that holds it, if one does
+        for (int s = 0; s < cap::kSendSlots; ++s) if (pj.fx.slots[s] == SLOT_CHORUS) return sendOf(pj, sound, s);
+        return 0;
+    }
     return sendFromColour(pj.sounds[sound].colour[e == 0 ? engines::colour::DELAY : engines::colour::REVERB]);
 }
 
 const char* sendName(const Project& pj, int slot) { return fxViewName(clampi(pj.fx.slots[slot & 1], 0, SLOT_EFFECTS - 1)); }
 
 void setSend(Project& pj, int sound, int e, int v) {
-    if (sound < 0 || sound >= kFxParts || e < 0 || e >= kSendsUsed) return;
+    if (sound < 0 || sound >= kFxParts || e < 0 || e >= cap::kSendSlots) return;   // (an old preset's chorus send: there is none to set)
     v = v < 0 ? 0 : v > 127 ? 127 : v;
-    if (e == 2) pj.fx.send[sound][2] = (int16_t)v;
-    else pj.sounds[sound].colour[e == 0 ? engines::colour::DELAY : engines::colour::REVERB] = sendToColour(v);
+    pj.sounds[sound].colour[e == 0 ? engines::colour::DELAY : engines::colour::REVERB] = sendToColour(v);
 }
 
 bool applyPresetFx(Project& pj, int sound, int id) {

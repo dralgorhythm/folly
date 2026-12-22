@@ -204,7 +204,7 @@ struct LaneHead {
     uint8_t combine;   // Combine (world sources only)
     uint8_t energy;    // EnergyResponse (FILL on a step lane, L13: ER_BOTH)
     uint8_t len;       // 1..cap::kMaxSteps
-    uint8_t euK, euR;  // SRC_EUCLID: hits 0..len, rotation 0..len-1
+    uint8_t euK, euR;  // SRC_EUCLID: hits 0..len, rotation 0..len-1 (a lane on a phrase keeps the ones it had, whatever the phrase's length: fitHits)
     uint8_t root;      // lim::kRoot
     uint8_t gate;      // the gate new steps get
     uint8_t pad;
@@ -236,7 +236,7 @@ struct WorldSetup {
     uint8_t mischief;  // lim::kWorldKnob
     uint8_t quantize;  // lim::kQuantize, toward `grid`
     uint8_t cycle;     // CYCLE in bars, 0 off .. cap::kGroundBars
-    uint8_t hear;      // the lane on its input bus (C2), or kHearNone. Never a lane that plays this slot or a higher one (coupling order)
+    uint8_t hear;      // the lane on its input bus (C2), or kHearNone. Of a lane this slot or a higher one plays it hears only the lane's own steps (coupling order)
     uint8_t grid;      // QGrid
     uint8_t pad[3];   // count-ok: padding bytes, not a count
     uint32_t seed;
@@ -304,6 +304,7 @@ inline bool stepPlays(const Ground& g, int lane, int i, bool fill) {
 
 // The hits HITS counts: a STEPS lane's written ones, else the Euclid rhythm's.
 int laneHits(const Ground& g, int lane);
+void fitHits(LaneHead& h);   // its HITS and ROTATE inside its length (a phrase lane's: inside a lane)
 // Lane `lane` as a Euclid rhythm of `k` hits. Written steps make way for it (kept, they would flip its hits), and it starts where the first of them was;
 // every step plays when it is hit, and keeps its note, velocity and gate. The caller holds the audio.
 void spreadHits(Ground& g, int lane, int k);
