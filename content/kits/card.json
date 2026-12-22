@@ -318,7 +318,7 @@
      "sounds": [
        {"role": "kick", "preset": 728, "colour": {"DRIVE": 350}, "level": -61},
        {"role": "snare", "sample": "VAULT DRUMS/Stacked Clap.wav", "colour": {"REVERB": 120, "DRIVE": 200}, "level": 17},
-       {"role": "hat", "sample": "VAULT DRUMS/Tin Hat Open.wav", "colour": {"DUCK": 250}, "level": -174},
+       {"role": "hat", "sample": "VAULT DRUMS/Tin Hat Open.wav", "colour": {"DUCK": 250}, "level": -149},
        {"role": "chord", "sound": "FM/BASS", "voices": 4, "set": {"RATIO": 9, "INDEX": 480, "IDX DECAY": 60, "VEL IDX": 700, "FEEDBACK": 150, "TUNE": 600, "DECAY": 170, "RELEASE": 40}, "colour": {"FILTER": -420, "RESO": 420, "ENV": 480, "ENV DECAY": 110, "DRIVE": 250, "DUCK": 300, "DELAY": 60}, "level": -153},
        {"role": "bass", "preset": 465, "colour": {"DRIVE": 350, "DUCK": 450}, "level": -30},
        {"role": "bass", "preset": 145, "colour": {"DUCK": 700}, "level": -32},
@@ -331,7 +331,7 @@
      "sounds": [
        {"role": "kick", "sample": "BARN DRUMS/Parade Kick.wav", "colour": {"DRIVE": 450}, "level": 43},
        {"role": "snare", "sample": "BARN DRUMS/Fat Snare.wav", "colour": {"DRIVE": 350, "REVERB": 180}, "level": 4},
-       {"role": "hat", "sample": "BARN DRUMS/Dust Hat Open.wav", "colour": {"DRIVE": 250}, "level": -188},
+       {"role": "hat", "sample": "BARN DRUMS/Dust Hat Open.wav", "colour": {"DRIVE": 250}, "level": -163},
        {"role": "perc", "sample": "ATTIC PERC/Cowbell.wav", "colour": {"DRIVE": 200, "REVERB": 80}, "level": -94},
        {"role": "lead", "sound": "STRING/PLUCK", "set": {"HARDNESS": 800, "DECAY": 500, "DAMP": 500, "POSITION": 200, "TUNE": 600}, "colour": {"DRIVE": 800, "FILTER": -250, "REVERB": 150, "DELAY": 60}, "level": -95},
        {"role": "chord", "sound": "PRISM/DRAWBAR", "set": {"ATTACK": 2, "DECAY": 220, "SUSTAIN": 300, "RELEASE": 60, "LFO DEPTH": 80}, "voices": 3, "colour": {"DRIVE": 650, "REVERB": 150, "DUCK": 250}, "level": -155},
@@ -344,7 +344,7 @@
      "sounds": [
        {"role": "kick", "preset": 421, "colour": {"DRIVE": 250}, "level": -47},
        {"role": "snare", "sample": "VAULT DRUMS/Garage Clap.wav", "colour": {"REVERB": 160}, "level": 27},
-       {"role": "hat", "sample": "VAULT DRUMS/Wire Hat.wav", "level": -174},
+       {"role": "hat", "sample": "VAULT DRUMS/Wire Hat.wav", "level": -149},
        {"role": "perc", "sample": "VAULT DRUMS/Machine Conga High.wav", "colour": {"REVERB": 120}, "level": -86},
        {"role": "perc", "sample": "VAULT DRUMS/Garage Hat Open.wav", "colour": {"DUCK": 200}, "level": -96},
        {"role": "bass", "sample": "LOFT TONES/Fingered Bass.wav", "colour": {"DRIVE": 300, "DUCK": 450}, "level": -71},
@@ -357,7 +357,7 @@
      "sounds": [
        {"role": "kick", "preset": 721, "colour": {"DRIVE": 500}, "level": -51},
        {"role": "snare", "preset": 732, "colour": {"DRIVE": 450, "REVERB": 120}, "level": -118},
-       {"role": "hat", "sample": "VAULT DRUMS/Dirty Hat.wav", "level": -177},
+       {"role": "hat", "sample": "VAULT DRUMS/Dirty Hat.wav", "level": -152},
        {"role": "tom", "sample": "VAULT DRUMS/Crunch Tom.wav", "colour": {"DRIVE": 300}, "level": 22},
        {"role": "perc", "sample": "SHED VOX/Stutter Go.wav", "colour": {"DRIVE": 400, "DELAY": 250}, "level": -185},
        {"role": "bass", "preset": 465, "colour": {"DRIVE": 900, "BITS": 150, "DUCK": 500}, "level": -24},
