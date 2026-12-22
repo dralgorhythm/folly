@@ -291,7 +291,7 @@ void readFirstBeat() {
     r.turn("ROW", 1); r.is(r.ui->slot() == kNewRow + 1, "and ROW goes on to the next");
     r.turn("ROW", -1);
     r.turn("PACK", 1); r.is(r.ui->slot() == kNewRow + packFirst(1), "PACK goes to the next pack's first");
-    r.turn("PACK", -1); r.is(r.ui->slot() == kNewRow && kStarterPackCount == 5, "and back: five of them");
+    r.turn("PACK", -1); r.is(r.ui->slot() == kNewRow && kStarterPackCount == 6, "and back: six of them");
     r.at("2. Each is a Starter");
     for (int i = 0; i < kDeckCards && name(r) != "BARE BONES"; ++i) {   // (the one it calls the plainest)
         if (i) { r.press("STOP"); r.press("PROJECTS"); r.turn("ROW", 1); }

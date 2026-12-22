@@ -252,8 +252,13 @@ int Panel::shownValue(int page, int param) const {
 
 int Panel::paramMax(int page, int param) const {
     const ParamDef& p = pageDef(page).p[param];
-    if (page == PG_MOD && param == 2 && isSamplerPart(curSound())) return 2;   // (LFO DEST: a sample has no phase distortion to move)
-    return p.unit == Unit::Sample ? (lib_.count > 0 ? lib_.count - 1 : 0) : p.max;
+    if (p.unit == Unit::Sample) return lib_.count > 0 ? lib_.count - 1 : 0;
+    return isSamplerPart(curSound()) ? samplerMax(page, param) : p.max;
+}
+
+void Panel::sampleKnobTurned(int lane, int page, int param) {
+    if (page == PG_SMP || page == PG_LOOP) loopKnobAt_ = clock_.nowMs();
+    if (page == PG_SLC && (param == SLC_SENS || param == SLC_GRID)) { sliceCutFor_ = laneSample(lane); sliceCutAt_ = clock_.nowMs(); }
 }
 int Panel::paramMin(int page, int param) const { return pageDef(page).p[param].min; }
 

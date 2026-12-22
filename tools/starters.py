@@ -207,7 +207,7 @@ def fx_sets(fx, fw):
     return out, errs
 
 
-PACKS = ("attic", "belfry", "arcade", "weather", "workbench")   # as PROJECTS shows them
+PACKS = ("attic", "belfry", "arcade", "weather", "workbench", "rink")   # as PROJECTS shows them
 
 
 def starters(deck):
