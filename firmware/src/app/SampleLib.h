@@ -46,9 +46,6 @@ struct SampleLib {
     int catNext(int i, int dir) const;   // the next sample of i's category that way, or -1 at its end
     int catStep(int c, int dir, bool all) const;   // the nearest category that way that has samples, or c at the end. `all`: ALL is one of them
     int catsInUse(int c, int& place) const;        // how many categories have samples, and c's place among them, from 0
-    // Makes room in a sample cache (one block, filled from `base`, `used` frames so far): the samples kept (keep[i]) move down to close
-    // the gaps, the others are dropped (data = nullptr). Returns the frames now used. Nothing may be playing from the cache meanwhile.
-    size_t compactCache(int16_t* base, size_t used, const bool* keep);
     // Tags (research/instrument-design.md 16.5, C11). A folder's TAGS.TXT (tools/sample_prep.py, tools/sample_pack.py) has a line a
     // file: name, role, root (MIDI or -), then columns read elsewhere, tab-separated, # comments. Tags samples first..end-1 (one
     // folder's) by file name, capitals not counted; returns how many. `text` need not end on a whole line: the rest is left over.

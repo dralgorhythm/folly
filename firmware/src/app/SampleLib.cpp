@@ -31,26 +31,6 @@ void SampleLib::keyOf(int i, char* out, int size) const {
     out[size - 1] = 0;
 }
 
-size_t SampleLib::compactCache(int16_t* base, size_t used, const bool* keep) {
-    // the cached samples in the order they sit in the block
-    static int16_t order[kMaxSamples];
-    int n = 0;
-    for (int i = 0; i < count; ++i)
-        if (items[i].data >= base && items[i].data < base + used) order[n++] = (int16_t)i;
-    for (int a = 1; a < n; ++a)
-        for (int b = a; b > 0 && items[order[b - 1]].data > items[order[b]].data; --b) { const int16_t t = order[b]; order[b] = order[b - 1]; order[b - 1] = t; }
-    size_t at = 0;
-    for (int k = 0; k < n; ++k) {
-        SampleItem& it = items[order[k]];
-        if (!keep[order[k]]) { it.data = nullptr; continue; }
-        int16_t* to = base + at;
-        if (to != it.data) memmove(to, it.data, it.length * sizeof(int16_t));
-        it.data = to;
-        at += it.length;
-    }
-    return at;
-}
-
 int SampleLib::find(const char* key) const {
     if (!key || !*key) return -1;
     if (key[0] == '@') {   // a built-in sample, by name
