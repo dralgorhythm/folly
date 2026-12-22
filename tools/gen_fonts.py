@@ -228,7 +228,7 @@ def main():
     c.append("};")
     h += ["", "// Every face's nibbles, one face after the other, as gfx/FontBits.cpp unpacks them.",
           f"constexpr int kFaceCount = {len(SPECS)};", "extern const Font* const kFaces[kFaceCount];",
-          f"extern const uint8_t kPacked[{len(packed)}];",
+          f"constexpr size_t kPackedSize = {len(packed)};", "extern const uint8_t kPacked[kPackedSize];",
           f"constexpr size_t kBitsSize = {len(every)};", f"constexpr uint32_t kBitsCrc = 0x{zlib.crc32(every):08X};   // for the test: CRC-32 of them",
           "", "}  // namespace gfx::fonts", ""]
     c += ["}  // namespace gfx::fonts", ""]

@@ -1,5 +1,7 @@
 #include "gfx/FontBits.h"
 
+#include <memory>
+
 #include "gfx/fonts/Fonts.h"
 
 namespace gfx {
@@ -9,6 +11,7 @@ const uint8_t* fontBits = nullptr;
 namespace {
 
 constexpr int kShades = 4 * 4 * 4 * 4;   // the four neighbours of a pixel, each as one of four shades
+constexpr uint32_t kSpent = 1u << 24;    // a range below this has a byte to give up
 constexpr int kNodes = 16;               // the bits of a pixel already read, behind a leading 1
 
 // tools/gen_fonts.py's Packer, the other way round: change both or neither.
@@ -33,7 +36,7 @@ struct Unpacker {
             range = zero;
             p = (uint16_t)(p + ((4096 - p) >> 4));
         }
-        while (range < 1u << 24) {
+        while (range < kSpent) {
             range <<= 8;
             code = code << 8 | *in++;
         }
@@ -62,7 +65,8 @@ struct Unpacker {
 void unpackFonts() {
     if (fontBits) return;
     uint8_t* const bits = new uint8_t[fonts::kBitsSize]();
-    Unpacker u(new uint16_t[kShades][kNodes]);   // 8 KB, never given back: the board's heap takes nothing back
+    const std::unique_ptr<uint16_t[][kNodes]> chance(new uint16_t[kShades][kNodes]);   // 8 KB (the board's heap takes nothing back)
+    Unpacker u(chance.get());
     for (const Font* f : fonts::kFaces)
         for (int i = 0; i < f->count; ++i) u.glyph(bits + f->at + f->glyphs[i].off, f->glyphs[i].w, f->glyphs[i].h);
     fontBits = bits;

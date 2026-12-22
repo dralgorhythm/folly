@@ -15,7 +15,8 @@ extern const Font kMono600_18;   // IBMPlexMono-SemiBold.ttf 18 px
 // Every face's nibbles, one face after the other, as gfx/FontBits.cpp unpacks them.
 constexpr int kFaceCount = 4;
 extern const Font* const kFaces[kFaceCount];
-extern const uint8_t kPacked[13120];
+constexpr size_t kPackedSize = 13120;
+extern const uint8_t kPacked[kPackedSize];
 constexpr size_t kBitsSize = 31730;
 constexpr uint32_t kBitsCrc = 0x4B510A6B;   // for the test: CRC-32 of them
 
