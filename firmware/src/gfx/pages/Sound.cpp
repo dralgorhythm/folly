@@ -16,13 +16,13 @@ namespace gfx::page {
 
 // The sample with its loop's START and END, or (`sl`) with the slices it is cut into, the selected one lit when they are being edited.
 // (SAMPLE and FILTER are a scene: gfx/scenes/Beach.cpp.)
-static void drawSample(Canvas& cv, const Ui& ui, uint32_t acc, const int16_t* pg, const SliceMap* sl = nullptr) {
+static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, const int16_t* pg, const SliceMap* sl = nullptr) {
     const SampleLib& lib = ui.samples();
     if (!lib.count) return;
     const SampleItem& smp = lib.items[clampi(pg[0], 0, lib.count - 1)];
     if (!smp.data || !smp.length) { footer(cv, (Text().add(smp.name).add("   (not loaded)")).c_str()); return; }
     const int W = kWidth, H = kMainH, x0 = 30, w = W - 60, mid = H / 2 + 8;
-    const double amp = 125;
+    const double amp = 112.0f * (1.0f + 0.12f * scenes::ringing(f.moves, 60.0f, 260.0f) + 0.03f * f.moves.heard * scenes::swaying(f.moves.runMs, 1300));   // a hit swells it
     double s0 = pg[1] / 127.0, s1 = (pg[2] / 127.0 > s0 + 0.004 ? pg[2] / 127.0 : s0 + 0.004);
     const int selSlice = sl ? clampi(ui.sliceSel(), 0, sl->count - 1) : 0;
     if (sl) {   // the whole sample, or the one slice
@@ -53,11 +53,11 @@ static void drawSample(Canvas& cv, const Ui& ui, uint32_t acc, const int16_t* pg
             if (v < lo) lo = v;
             if (v > hi) hi = v;
         }
-        const double f = (double)x / w;
+        const double at = (double)x / w;
         const int hh = (int)((hi - lo) * amp);
         lo16[x] = (int16_t)(T + jr(mid - hi * amp));
         hi16[x] = (int16_t)(lo16[x] + (hh > 1 ? hh : 1));
-        pick[x] = f >= s0 && f <= s1 ? 0 : 1;   // dim outside the playing region
+        pick[x] = at >= s0 && at <= s1 ? 0 : 1;   // dim outside the playing region
     }
     cv.columns(x0, lo16, hi16, pick, w, acc, 0x6a6058);
     if (sl && sl->frames) {
@@ -84,6 +84,10 @@ static void drawSample(Canvas& cv, const Ui& ui, uint32_t acc, const int16_t* pg
         const int fw = jr(loopX / smp.length * w);
         cv.fill(jr(x0 + s1 * w) - fw, T + kMarkY, fw, kMarkH, 0x7fb8c8, 0x38);
         cv.fill(jr(x0 + s0 * w), T + kMarkY, fw, kMarkH, 0x7fb8c8, 0x38);
+    }
+    if (const double gone = f.hitAgeMs * 0.001 * (double)(smp.rate ? smp.rate : 44100) / (double)n; f.moves.heard > 0.0f && s1 > s0) {   // the light that goes over it, at the sample's own pitch
+        const double way = haveLoop ? gone - (s1 - s0) * floor(gone / (s1 - s0)) : gone;
+        if (way < s1 - s0) cv.fill(jr(x0 + (rev ? s1 - way : s0 + way) * w) - 4, T + mid - 130, 8, 260, kWhite, jr(150.0f * f.moves.heard), 4);
     }
     // START is named at the top of its line and END at the foot of its own, so they stay apart however close the lines are
     constexpr int kNameH = 24;
@@ -227,14 +231,14 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (page == PG_LOOP) {
         int16_t sp[cap::kPageKnobs];
         for (int i = 0; i < cap::kPageKnobs; ++i) sp[i] = (int16_t)ui.shownValue(PG_SMP, i);
-        drawSample(cv, ui, acc, sp);
+        drawSample(cv, ui, f, acc, sp);
     } else if (page == PG_SLC) {
         int16_t sp[cap::kPageKnobs];
         for (int i = 0; i < cap::kPageKnobs; ++i) sp[i] = (int16_t)ui.shownValue(PG_SMP, i);
         const SliceMap* sl = ui.shownSlices();
         if (sl && sl->sample != sp[0]) sl = nullptr;   // a step lock shows another sample, not this one's cuts
-        if (sl) drawSample(cv, ui, acc, sp, sl);
-        else if (pg[SLC_MODE] == SLICE_OFF) footer(cv, "SLICING IS OFF: TURN MODE TO STEP OR SYNC");
+        if (sl) drawSample(cv, ui, f, acc, sp, sl);
+        else if (pg[SLC_MODE] == SLICE_OFF) { drawSample(cv, ui, f, 0x6a6058, sp); caption(cv, "SLICING IS OFF: TURN MODE TO STEP OR SYNC"); }
         else footer(cv, "CUTTING THE SAMPLE");
     } else if (page == PG_SAMP) {
         if (ui.lockPos() < 0) ui.easedPage(pg, page);
