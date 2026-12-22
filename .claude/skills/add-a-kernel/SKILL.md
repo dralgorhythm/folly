@@ -55,7 +55,8 @@ the header wins and this skill gets fixed.
 - Names are load-bearing: an engine's render is `engines::<name>::(anonymous)::render` and its row
   `engines::<name>::kDesc` (in `engines/Registry.cpp`). `tools/itcm_cover.py` finds the hot code behind the
   row's indirect call by those names, and fails a linked row whose render it can't find.
-- An engine's presets get a row in `tests/qemu/scenes.cpp` (`kPresets`): `tools/gen_itcm.py` picks the ITCM list from those scenes.
+- End the row with `presetRows(kPresets)`, the engine's own presets: the kits, the tests and the ITCM scenes find them there. `tests/app/test_units.cpp` names what a new
+  engine or World still lacks.
 - An engine gets a `sweep` line in `tests/qemu/costs.cpp`: CI holds its `cost()` and what each shed rung claims to the M7's instruction counts.
 - Re-strike declicks (1-2 ms); no NaN or denormals.
 

@@ -26,7 +26,7 @@ The search runs when the knobs have stopped, for each lane on an AUTO loop, what
 
 **EQ POWER** looks for two steady places where the sound is equally loud over the length of the fade, then lines them up as well as the wave allows. Use it where you want a real fade.
 
-Turning AUTO sets CURVE to MATCH; turn CURVE afterwards to choose another. A step that locks START or END plays the knobs' points, with no search.
+Turning AUTO sets CURVE to MATCH; turn CURVE afterwards to choose another. A step that locks START or END plays the knobs' points, with no search. So does a START, END or fade that the song, a take or the MORPH pedal is moving: a search takes too long to follow a sweep, and it would make the song play another loop the second time round. Give such a loop a fade. AUTO, SEARCH and the slices' SENS and GRID are not kept in a take, because what they find goes with the sample.
 
 No setting makes a decaying note steady: a loop in a piano's decay still steps in level at each lap.
 
