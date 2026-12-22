@@ -151,7 +151,7 @@ A step holds up to {{word:locks per step}} locks.
 On a lane that follows the key or the chords, the lane keys are ten notes instead of steps, and the top of {{key:STEP}} says `KEYS: NOTES`. When stopped, each one is written where the cursor is, and the cursor moves on. {{ref:harmony}} explains what it means to follow.
 
 ### Record a melody
-1. Pick a lane that is empty or that you can spare. Press {{key:SOUNDS}}, turn {{knob:SOUNDS/ROLE}} to `LEAD`, find a sound with {{knob:SOUNDS/SCROLL}} and press {{key:OK}}. A lead follows the key by itself, so no note is wrong.
+1. Pick a lane that is empty or that you can spare. Press {{key:SOUNDS}}, turn {{knob:SOUNDS/ROLE}} to `LEAD`, find a sound with {{knob:SOUNDS/SCROLL}} and press {{key:OK}}. A lead follows the key by itself, so no note is wrong. If the shelf is empty, the lane plays samples: hold {{key:SHIFT}} and turn {{knob:SOUNDS/TYPE}} to `SYNTH` first.
 2. Press {{key:STEP}}. The lane keys are its notes now, low to high.
 3. Press {{key:PLAY}}, then {{key:REC}}, and play. Each note stays where it fell. On {{key:HOME}} a lane key plays only the lane's own note, so stay on this page.
 4. Press {{key:REC}} again when you like it. {{key:UNDO}} takes the notes back.
@@ -500,7 +500,7 @@ Press {{key:DECK}}, then {{key:FACE ON}}. This page puts your Grounds in order, 
 ### Record a performance
 Put your parts in order, press {{key:PLAY}} on this page, and then {{key:REC}}. Now perform. Mutes, {{key:FILL}}, cards and chords are written into the song where they land, whichever page you are on. The lane keys still sound, but what you tap is not kept, because a Ground can come back many times in a song.
 
-{{key:REC}} again or {{key:STOP}} ends the take. Do it wrong, and one {{key:UNDO}} takes the whole take out. {{key:SHIFT}} with {{key:CLEAR}} on this page empties the picked part of its changes and keeps the part.
+{{key:REC}} again or {{key:STOP}} ends the take. Made a wrong move? {{key:UNDO}} while you record takes back only the last one, and the recording goes on. After {{key:STOP}}, one {{key:UNDO}} takes the whole take out. {{key:SHIFT}} with {{key:CLEAR}} on this page empties the picked part of its changes and keeps the part.
 
 ### Round: let Folly deal the song
 Turn {{knob:DECK/ROUND}} to a number, stop the music, and press {{key:SHIFT}} with {{key:PRINT}}. Folly shuffles your Grounds and your cards into a whole song: it grows, breaks, comes back and ends. It takes the place of the song that was there, and {{key:UNDO}} brings that one back.

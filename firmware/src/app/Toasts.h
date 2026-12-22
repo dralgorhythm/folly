@@ -108,6 +108,7 @@
     X(Minted, "MINTED @")                                   \
     X(DeckFull, "# MINTED")                                 \
     X(CardGone, "@ GONE")                                   \
+    X(SongPlaysCard, "THE SONG PLAYS IT")                   \
     X(NameDoesNothing, "@ DOES NOTHING HERE")               \
     X(NameNow, "@ NOW")                                     \
     X(NameAtBar, "@ AT THE BAR")                            \
@@ -313,6 +314,7 @@
     X(NameTaken, "NAME ALREADY TAKEN") \
     X(CannotSaveThat, "CANNOT SAVE THAT") \
     X(PresetUnreadable, "PRESET UNREADABLE") \
+    X(ShiftForSynth, GLYPH_SHIFT " + TYPE: SYNTH LANE") \
     X(ShiftChangesInstrument, GLYPH_SHIFT " + TURN CHANGES TYPE") \
     X(LetGoOfTemp, "LET GO OF TEMP FIRST: LEFT S") \
     X(KitTookTweak, "THE NEW SOUNDS LET YOUR TWEAK GO") \

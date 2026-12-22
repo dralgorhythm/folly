@@ -65,6 +65,7 @@ class BrowseMode final : public ModeController {
     UnitId engineFilter() const;          // kNoUnit: ALL
     bool listed(int id) const;            // preset `id` passes ENGINE and ROLE
     bool any(int cat) const;              // ENGINE has a preset of that ROLE
+    bool roleOnCard() const;   // a sampler lane: some sample is of ROLE (ALL: yes)
     bool sampleListed(int i) const;       // sample `i` passes the folder and ROLE
     int sampleRow(int i) const;           // sample `i`'s row in the list on show (0: not in it)
 
