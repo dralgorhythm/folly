@@ -145,7 +145,7 @@ static void longRun(uint32_t now) {
                   (unsigned long)(r.pads + r.leds + r.codec), (unsigned long)(r.audio + r.audioFailed));
 #endif
     n += snprintf(t + n, sizeof(t) - n, "\r\n");
-    board::card.append("NEMDIAG.TXT", t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
+    writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
 }
 
 void sessionService(uint32_t now, uint32_t presentMaxUs) {
@@ -409,7 +409,7 @@ void sessionLoaded(const CrashRecord& crash, Card::Work work) {
                      (unsigned long)projectCrc(*project));
     for (const app::Sound& s : project->sounds) n += snprintf(t + n, sizeof(t) - n, "%d ", (int)s.colour[engines::colour::LEVEL]);
     n += snprintf(t + n, sizeof(t) - n, "\r\n");
-    board::card.append("NEMDIAG.TXT", t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
+    writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
 }
 
 void sessionPrepare() {
@@ -420,7 +420,5 @@ void sessionPrepare() {
 void sessionMeasure() {
     if (gRun) gBench = board::runSessionBench();
 }
-
-bool sessionActive() { return gRun || gRunDone; }
 
 }  // namespace board
