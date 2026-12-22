@@ -469,7 +469,7 @@ constexpr int kFxNow = 1;   // the byte after FX's blocks: they do. A file with 
 bool fxMoved(const FxSettings& fx, core::UnitId unit, int index, int16_t v) { return fxFromOld(fx, unit, index, v) != v; }
 bool fxMoved(const FxSettings& fx) {
     for (int i = 0; i < kCompValues; ++i) if (fxMoved(fx, core::unit::FxComp, i, fx.comp[i])) return true;
-    return fxMoved(fx, core::unit::FxReverb, kFxCharacter, fx.reverb[kFxCharacter]);
+    return fxMoved(fx, core::unit::FxReverb, kFxCharacter, fx.reverb[kFxCharacter]) || fxMoved(fx, core::unit::FxPunch, kPunchAmount, fx.punch[kPunchAmount]);
 }
 bool fxMoved(const Project& pj) {   // ... or a step's lock, or a move of the song
     for (const Ground& g : pj.grounds)
@@ -516,6 +516,7 @@ void getFx(Cur& c, FxSettings& fx) {
     if (!gOldFx) return;
     for (int k = 0; k < kCompValues; ++k) fx.comp[k] = fxFromOld(fx, core::unit::FxComp, k, fx.comp[k]);
     fx.reverb[kFxCharacter] = fxFromOld(fx, core::unit::FxReverb, kFxCharacter, fx.reverb[kFxCharacter]);
+    fx.punch[kPunchAmount] = fxFromOld(fx, core::unit::FxPunch, kPunchAmount, fx.punch[kPunchAmount]);
 }
 
 // ---- GRND: one section per Ground that differs from a new one

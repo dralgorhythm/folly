@@ -175,6 +175,13 @@ void oldEffects() {
     for (int v = 0; v < 128; ++v) ok(fabsf(early(v) - 0.5f * (float)v / 127.0f) < 0.02f, name, "ROOM's first reflections are as loud as they were");
     room.reverb[kFxModel] = fx::FxReverb::HALL;
     ok(fxFromOld(room, core::unit::FxReverb, kFxCharacter, 64) == 64, name, "and no other model's knob moves");
+    for (int v = 0; v < 128; ++v) {
+        const int now = fxFromOld(room, core::unit::FxPunch, kPunchAmount, (int16_t)v), was = punchAmount(v), is = fx::punchFilter(punchAmount(now));
+        ok(abs(was) > 750 ? now == (v < 64 ? 0 : 127) : abs(was - is) <= 12, name, "PUNCH's FILTER opens where it did, as far as the knob reaches");
+        room.punch[kPunchModel] = 1;
+        ok(fxFromOld(room, core::unit::FxPunch, kPunchAmount, (int16_t)v) == v, name, "and REPEAT's knob is as it was");
+        room.punch[kPunchModel] = 0;
+    }
 
     auto pj = std::make_unique<Project>(), back = std::make_unique<Project>(), scratch = std::make_unique<Project>();
     const auto load = [&](std::vector<uint8_t>& file) {
@@ -194,6 +201,9 @@ void oldEffects() {
     setLock(pj->grounds[0], pos, (uint8_t)key, 20);
     pj->rowLen = 1;
     pj->moves.v[pj->moves.n++] = SongMove{core::unit::FxComp, 0, 0, 4, MoveKind::Fx, kRatio, 0, 0};
+    auto punched = std::make_unique<Project>();   // (a song with nothing but PUNCH turned)
+    makeNewProject(*punched);
+    punched->fx.punch[kPunchAmount] = 104;
     std::vector<uint8_t> f(v10::kMaxFileBytes);
     f.resize(encodeProject(*pj, f.data(), (uint32_t)f.size()));
     ok(!f.empty() && load(f), name, "a song of today opens");
@@ -202,6 +212,10 @@ void oldEffects() {
     ok(cutLastByte(f, "FX  ") && load(f), name, "as the build before wrote it, it opens");
     ok(back->fx.comp[kRatio] == 3 && back->fx.comp[kAttack] == 105 && back->fx.comp[kRelease] == 64 && back->fx.reverb[kFxCharacter] == 32 && lockValue(back->grounds[0], pos, key, -1) == 64 && back->moves.n == 1 && back->moves.v[0].value == 3,
        name, "4:1, 30 ms, 100 ms and EARLY at 25%, on the song, its step and its move");
+    f.assign(v10::kMaxFileBytes, 0);
+    f.resize(encodeProject(*punched, f.data(), (uint32_t)f.size()));
+    ok(load(f) && back->fx.punch[kPunchAmount] == 104, name, "PUNCH as it was turned today");
+    ok(cutLastByte(f, "FX  ") && load(f) && back->fx.punch[kPunchAmount] == 118, name, "and further out from the build before");
 }
 
 // Steps with one to four of the old synth's knobs locked, sounds and locks at random: whatever such a step needs of PRISM and a step holds eight locks, it keeps its
