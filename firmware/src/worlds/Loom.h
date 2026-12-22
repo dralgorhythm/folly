@@ -38,6 +38,7 @@ struct State {
     uint8_t  run[kWarps];        // picks each warp has been up in a row: its float so far (saturates)
     uint8_t  cloth[kRowsShown];  // the woven rows of this bar of picks (bit w = warp w was up), as sounded
     uint8_t  sinceSlip;          // ticks since the last thread error (saturates), for the face's yarn ball
+    uint8_t  sub;                // the tick of the step the state is as of, for the face's shuttle
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Loom state over the world cap");
 
