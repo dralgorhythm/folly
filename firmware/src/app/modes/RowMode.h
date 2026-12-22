@@ -42,6 +42,7 @@ class RowMode final : public ModeController {
     int change() const;             // the change picked in it, an index of Project::rowEvents; -1 none
     int playSlot() const;           // the slot PLAY starts the song on
     int playFrom();                 // PLAY: that slot, and the cursor goes there
+    void songLoaded() { cursor_ = 0; typed_ = -1; pick_ = 0; }   // another song: from its first slot
     void showChanges(bool on);      // the face: CHANGES, or SONG
     int writeGround(int ground);    // which slot it wrote, -1 none (the song is full): the slot under the cursor plays `ground` (an empty row, or the cursor past its end: a new slot), and the cursor moves on
 

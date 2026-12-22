@@ -1411,8 +1411,22 @@ static void testKits() {
     }
     f_mount(nullptr, SDPath, 0);
     CHECK(boot());
+    sd::resetCounts();
     CHECK(board::card.loadKits(bank, *scratch, *lib, &skipped) == cap::kKitBank);
     CHECK(skipped == 3);
+    CHECK(!strcmp(bank.at(cap::kKitBank - 1).name, "ZED"));
+    printf("  card: a full kit bank (%d) is %ld sectors read at start-up\n", cap::kKitBank, (long)sd::stats.sectorsRead);
+    CHECK(sd::stats.sectorsRead < 20L * cap::kKitBank);   // (about 0.3 s at the card's 1.9 MB/s: a bigger bank must not make the start wait)
+    // whose each kit is stays right to the end of the bank, whichever one goes
+    bank.clear();
+    while (Kit* k = bank.next()) {
+        snprintf(k->name, sizeof k->name, "K%d", bank.count());
+        bank.add(bank.count() % 3 == 0);
+    }
+    CHECK(bank.count() == cap::kKitBank && !bank.add(true));
+    bank.remove(1);
+    bank.remove(bank.count() - 1);
+    for (int i = 0; i < bank.count(); ++i) CHECK(bank.own(i) == (atoi(bank.at(i).name + 1) % 3 == 0));
     // no folder: an empty bank
     baseCard();
     CHECK(boot());
@@ -1991,6 +2005,40 @@ static void testSessionLog() {
     CHECK(f_unlink("NEMDIAG.TXT") == FR_OK);
     CHECK(!board::writeDiag("now\r\n", 5) && diagText() == "(no file)");
     printf("  session log: %d starts, every run's block kept\n", starts);
+}
+
+// A card with three samples more than the list holds: every place is filled, the list is sorted and each sample is found by its name, and the three
+// are counted for the player (main.cpp says so at start-up).
+static void testFullSampleList() {
+    baseCard();
+    CHECK(boot());
+    SampleLib* lib = new SampleLib;
+    const int had = board::card.indexSamples(*lib);   // (baseCard's own)
+    static FATFS fs;
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    constexpr int kFiles = kMaxSamples + 3, kFolder = 100;
+    for (int i = 0; i < kFiles; ++i) {
+        char p[48];
+        const int d = i / kFolder;
+        snprintf(p, sizeof p, "Sample/F%02d", d);
+        if (i % kFolder == 0) CHECK(f_mkdir(p) == FR_OK);
+        snprintf(p, sizeof p, "Sample/F%02d/Hit %02d.wav", d, i % kFolder);
+        putFile(p, {'R', 'I', 'F', 'F'});
+    }
+    f_mount(nullptr, SDPath, 0);
+    CHECK(boot());
+    new (lib) SampleLib;
+    sd::resetCounts();
+    CHECK(board::card.indexSamples(*lib) == kMaxSamples && lib->count == kMaxSamples);
+    CHECK(board::card.samplesIgnored() == had + kFiles - kMaxSamples);
+    int lost = 0, unsorted = 0;
+    for (int i = 0; i < lib->count; ++i) {
+        lost += lib->find(lib->items[i].path) != i;
+        unsorted += i > 0 && strcmp(lib->items[i - 1].path, lib->items[i].path) >= 0;
+    }
+    CHECK(lost == 0 && unsorted == 0);
+    printf("  a full list: %d samples, %d told as ignored, %ld sectors read\n", lib->count, board::card.samplesIgnored(), (long)sd::stats.sectorsRead);
+    delete lib;
 }
 
 // What the main loop reads in one pass, on a card with as many presets as one is sold with: the engines' own files, which the kits' alternates name, and
@@ -2592,6 +2640,7 @@ void testCard() {
     testKits();
     testShippedFolder();
     testReadsOnePass();
+    testFullSampleList();
     testPhrases();
     testStrangeCards();
     testCardSizes();

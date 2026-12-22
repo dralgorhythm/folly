@@ -1,6 +1,6 @@
 # The sample browser
 
-A card holds about 2,900 samples in about 40 folders (it takes 3,072 samples, and about 18 folders of your own beside ours and the stock ones). A sample is reached in two moves: a folder, then a sample in it.
+A card holds about 2,900 samples in about 40 folders (it takes 4,096 samples, and about 18 folders of your own beside ours and the stock ones). A sample is reached in two moves: a folder, then a sample in it.
 
 To put your own samples on a card (any WAV, trimmed, 48 kHz mono, named to fit, tagged by role, a drum machine kept as one folder): `tools/sample_prep.py` (its docstring is the how-to).
 

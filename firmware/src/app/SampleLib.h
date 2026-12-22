@@ -10,7 +10,7 @@
 // plays nothing.
 namespace app {
 
-constexpr int kMaxSamples = 3072;     // the stock card has 2500
+constexpr int kMaxSamples = 4096;     // the stock card has 2500, our packs 384, the built-in ones 12: about 1200 are the player's (one costs 48 B of SDRAM here)
 constexpr int kMaxSampleCats = 64;    // the stock card's 19 folders, our packs' 19, the built-in six, ALL and REC make 46; the rest is the player's own (past the end a folder lands in the last category but one; the last place is REC's)
 constexpr int kSampleNameLen = 24;
 
@@ -26,8 +26,8 @@ struct SampleItem {
     uint8_t bad;                 // the file could not be read: not tried again until the card is started again
     uint8_t role;                // app::Role, from the folder's TAGS.TXT or else the folder's name (0: none)
     uint8_t root;                // the MIDI note a pitched sample sounds at, from TAGS.TXT (0: none)
-    uint8_t chord;               // it was recorded as a whole chord, from TAGS.TXT (app/ChordSound.h)
-    uint8_t partial;             // data holds only the start of the sample (a preview of a long one: board/Card loadForAudition)
+    uint8_t chord : 1;           // it was recorded as a whole chord, from TAGS.TXT (app/ChordSound.h)
+    uint8_t partial : 1;         // (one byte with `chord`: the list holds thousands of these) data holds only the start of the sample (a preview of a long one: board/Card loadForAudition)
 };
 
 struct SampleLib {
@@ -49,8 +49,8 @@ struct SampleLib {
     int catStep(int c, int dir, bool all) const;   // the nearest category that way that has samples, or c at the end. `all`: ALL is one of them
     int catsInUse(int c, int& place) const;        // how many categories have samples, and c's place among them, from 0
     // Tags (research/instrument-design.md 16.5, C11). A folder's TAGS.TXT (tools/sample_prep.py, tools/sample_pack.py) has a line a
-    // file: name, role, root (MIDI or -), three columns read elsewhere, level (dB), and WHOLE when it is a whole chord, tab-separated, # comments. Tags samples first..end-1 (one
-    // folder's) by file name, capitals not counted; returns how many. `text` need not end on a whole line: the rest is left over.
+    // file: name, role, root (MIDI or -), three columns read elsewhere, level (dB), and WHOLE when it is a whole chord, tab-separated, # comments.
+    // Tags samples first..end-1 (one folder's) by file name, capitals not counted; returns how many. `text` need not end on a whole line: the rest is left over.
     // A sample no line names keeps the role its folder's name gives (roleOfFolder).
     int applyTags(int first, int end, const char* text, size_t n, size_t* used = nullptr);
     static uint8_t roleOfFolder(const char* folder);   // the folder name's last word as a role ("ATTIC KICK", "Hats": KICK, HAT), or 0

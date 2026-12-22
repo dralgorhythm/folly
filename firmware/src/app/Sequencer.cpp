@@ -312,6 +312,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     if (tp_.live.waiting()) playLive(frames);   // (before the steps: a tap and a step on one sample keep that order)
     tp_.due.take(tp_.landings);   // (a change posted in this block can land on a step in it)
     if (tp_.due.waiting()) tempEarly(end);
+    if (tp_.knobs.n && rowOn_ && (performers_.knobs().leaping() || tp_.pstep == 0)) knobsLeap(end);
     if (performers_.gliding()) performers_.glide(clock_);
     if (performers_.knobs().gliding() && running_) knobsGlide(frames);
     if (running_ && tp_.playGen != gen_) {   // STOP and PLAY again between two blocks: the old run ends here
@@ -1162,6 +1163,13 @@ DBOY_COLD void Sequencer::tempEarly(uint64_t end) {
     const core::Tick t = core::tickOf(next, 0);
     tp_.due.landIf((uint32_t)tp_.pstep, false, [](const core::Landing& l) { return l.kind == core::LandKind::TempRelease; },
                      [&](const core::Landing& l) { tempLand(t, l); });
+}
+
+// The same for a song's knobs that jump on the next line (app/SongKnobs.h leap): a TEMP let go in a take.
+DBOY_COLD void Sequencer::knobsLeap(uint64_t end) {
+    if (!running_ || !tp_.playing || tp_.playGen != gen_ || tp_.clockExt || ending_ || rowAside_ || row_.slot >= pj_.rowLen) return;
+    if (ticks_.sampleOfStep((uint32_t)(tp_.gstep + 1)) >= (double)end) return;
+    performers_.knobs().leap(row_.slot, rowPlace(pj_, row_, tp_.pstep), performers_, [&](uint32_t sounds) { sink_.keepSounding(sounds); });
 }
 
 DBOY_COLD int Sequencer::locksAhead(int li, Lock* out) const {

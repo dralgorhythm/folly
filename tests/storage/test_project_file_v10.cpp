@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <memory>
+
 #include <algorithm>
 #include <initializer_list>
 #include <string>
@@ -743,6 +745,17 @@ static void testMoves() {
     std::vector<uint8_t> f = save(a);
     ok(findSection(f, kTagMoves) >= 0 && f.size() - plain == 12 + 3 + (size_t)all * 10, "AUTO: 12 B of frame, 10 B a move");
     ok(load(f, b) && !memcmp(&a, &b, sizeof a) && save(b) == f, "the moves round-trip byte for byte");
+    // a move that jumps (TEMP let go in a take): the knob rests before it, and each move has a byte more in the file
+    {
+        const std::unique_ptr<Project> j(new Project(a)), back(new Project(a));
+        take.turned(1, 2, pan, 900);
+        take.turned(1, 9, pan, 500, 0, true);
+        take.write(*j, j->moves, registryParams);
+        const auto on = [&](uint32_t step) { return knobNow(j->moves, 1, pan, step, false); };
+        ok(on(8).from == 900 && on(8).to == 500 && on(8).leaps && on(9).from == 500 && on(9).leapt && !on(7).leaps && on(7).to == 900, "a jump: at rest to the line, and there on it");
+        const std::vector<uint8_t> g = save(*j);
+        ok(load(g, *back) && !memcmp(j.get(), back.get(), sizeof(Project)) && g.size() - f.size() == (size_t)(j->moves.n * 11 - all * 10), "and it round-trips, 11 B a move");
+    }
     // damage: out of order, twice on a step, in no slot, past the range; what this build lacks is kept
     a.moves.v[a.moves.n++] = moveOf(0, 2, SongKnob{4000, (MoveKind)77, 9, 9}, 12345);
     a.moves.v[a.moves.n++] = moveOf(0, 1, pan, 30000);
