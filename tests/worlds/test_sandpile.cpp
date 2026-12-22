@@ -320,37 +320,65 @@ static void testRegistry() {
 }
 
 static void testFace() {
-    alignas(8) static uint8_t arena[16384];
+    alignas(8) static uint8_t arena[49152];
     static uint16_t strip[gfx::kWidth * 16];
     gfx::Canvas c(arena, sizeof arena);
     Slot s;
     start(s, &sandpile::kDesc, 3, preset(sandpile::kFill));
     TimedHit h[64];
     for (Tick t = 0; t < kPhrase - 20; ++t) worlds::tick(s, t, h, 64);
-    const WorldRect area{300, 100, 360, 340};
-    int lit = 0;
-    size_t worst = 0;
+    const WorldRect area{300, 100, 360, 340}, page{0, 0, gfx::kWidth, gfx::kHeight};
+    size_t worstDraw = 0, worstFace = 0;
     for (int garble = 0; garble < 2; ++garble) {
         uint8_t copy[cap::kWorldBytes];
         memcpy(copy, s.state, sizeof copy);
         if (garble) {
+            memset(copy, 0xFF, sizeof copy);
             auto* st = reinterpret_cast<sandpile::State*>(copy);
             st->n = 200;
-            st->lastDrop = 255;
-            st->dust = 0;
-            st->row[0] = 0xFFFFFFFFu;
+            st->dust = st->dropAge = 0;
+            st->aim = 254;
         }
-        c.begin(0);
-        sandpile::kDesc.draw(copy, c, area, 0xE0A040);
-        CHECK(!c.overflowed(), "face overflowed the arena");
-        worst = std::max(worst, c.used());
-        for (int y0 = area.y; y0 < area.y + area.h; y0 += 16) {
-            c.raster(strip, y0, 16);
-            for (int i = 0; i < gfx::kWidth * 16; ++i) lit += strip[i] != 0;
+        for (int which = 0; which < 2; ++which) {
+            c.begin(0);
+            FaceIn in{copy, s.knobs, {}, 0, kNoChannel, 0, 0xE0A040, {0xc8602e}};
+            if (which) sandpile::kDesc.face(in, c, page);
+            else sandpile::kDesc.draw(copy, c, area, 0xE0A040);
+            CHECK(!c.overflowed(), "%s overflowed the arena", which ? "scene" : "face");
+            (which ? worstFace : worstDraw) = std::max(which ? worstFace : worstDraw, c.used());
+            int lit = 0;
+            for (int y0 = 0; y0 < gfx::kHeight; y0 += 16) {
+                c.raster(strip, y0, 16);
+                for (int i = 0; i < gfx::kWidth * 16; ++i) lit += strip[i] != 0;
+            }
+            CHECK(lit > 0, "the %s drew nothing", which ? "scene" : "face");
         }
     }
-    CHECK(lit > 0, "the face drew nothing");
-    printf("  face: %zu B of commands per frame\n", worst);
+    printf("  face: %zu B of commands per frame, scene %zu B\n", worstDraw, worstFace);
+}
+
+// The hopper tells the truth: the cell it marks, and the step it says, are where and when the next grain lands (Mischief's throws included).
+static void testAim() {
+    for (int p = 0; p < sandpile::kPresets; ++p)
+        for (uint8_t mischief : {(uint8_t)0, (uint8_t)96}) {
+            Slot s;
+            start(s, &sandpile::kDesc, 11, preset(p));
+            s.mischief = mischief;
+            const auto& st = *reinterpret_cast<const sandpile::State*>(s.state);
+            TimedHit h[64];
+            uint8_t aim = sandpile::kNoAim, in = 0;
+            int landed = 0;
+            for (Tick t = 0; t < 4 * kPhrase; ++t) {
+                worlds::tick(s, t, h, 64);
+                if (t % cap::kTicksPerStep == 0 && t) {
+                    const bool fell = st.dropAge == 0;
+                    CHECK(fell == (in == 1), "preset %d tick %d: the hopper said a grain in %d steps, and one %s", p, (int)t, in, fell ? "fell" : "did not fall");
+                    if (fell) { CHECK(st.lastDrop == aim, "preset %d tick %d: marked cell %d, fell on %d", p, (int)t, aim, st.lastDrop); ++landed; }
+                }
+                if (t % cap::kTicksPerStep == 1) { aim = st.aim; in = st.aimIn; }
+            }
+            CHECK(landed > 8, "preset %d: only %d grains", p, landed);
+        }
 }
 
 static uint64_t hashOf(const Hits& hs) {   // FNV-1a over every hit of a run
@@ -427,6 +455,7 @@ int main() {
     testDrip();
     testRegistry();
     testFace();
+    testAim();
     testGoldens(golden.c_str());
     costPerTick();
     printf(g_fail ? "sandpile: %d FAILED\n" : "sandpile: all passed\n", g_fail);

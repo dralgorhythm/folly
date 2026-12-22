@@ -73,6 +73,7 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
     s.d = decode(in.knobs);
     if (s.sinceSlip < 255) ++s.sinceSlip;
     const Tick at = in.tick % cap::kTicksPerStep;
+    s.sub = (uint8_t)at;
 
     // A new pick on each 16th: the draft says which warps lift, the run counters follow, thread errors land.
     if (at == 0) {
