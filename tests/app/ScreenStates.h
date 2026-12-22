@@ -622,6 +622,7 @@ inline const ScreenStateList& screenStates() {
         }},
         {"source_follow", [](Rig& r) { makeDemo(*r.pj); r.lane(1).source = SRC_FOLLOW; r.lane(1).follow = 0; r.ui->layerDown(1); r.ui->layerUp(1); r.play(6 * 375); r.key(Key::Osc2); }},
         {"source_euclid", [](Rig& r) { r.key(Key::Osc2); }},
+        {"source_euclid_play", [](Rig& r) { r.lane(0).euK = 5; r.play(20 * 8); r.key(Key::Osc2); }},   // five hits: a star of threads, the one under way lit
         {"source_phrase", [](Rig& r) { phraseLane(r, 18); r.play(20 * 8); r.key(Key::Osc2); }},
         {"source_chords", [](Rig& r) { r.sv.bank = &HostServices::chordPhrase(); r.pj->key = 9; r.pj->scale = kScaleMinor; r.ui->takePhrase(0, r.sv.bank->at(0)); r.lane(0).source = SRC_PHRASE; r.key(Key::Osc2); }},
         {"source_rhythm", [](Rig& r) { phraseLane(r, 49); r.key(Key::Osc2); }},
