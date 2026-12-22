@@ -48,6 +48,7 @@ The device's messages say what happened; this page says how. Every page key open
 | three bars | press | a list | pick the row |
 | three bars | press | INFO SETUP | nothing |
 | three bars | SHIFT + | PROJECTS | save the song on the row (NEW or a factory song: into the first empty slot) |
+| three bars | press | SOUNDS | on KITS' last row, KEEP AS KIT: the song's sounds and effects go to the card as a kit, under the name the second and third knobs type |
 | three bars | SHIFT + | SOUNDS | save the lane's sound as a preset; on a kit or an alternate, swap now instead of on the bar |
 | three bars | press | DECK TABLE | the picked hand slot's card lands on the bar, or lifts when it is down |
 | three bars | SHIFT + | DECK TABLE | the picked hand slot's card lands or lifts now |
@@ -74,6 +75,8 @@ The device's messages say what happened; this page says how. Every page key open
 | small ring | hold | HOME | empty the Ground (the sounds stay) |
 | small ring | press | DECK TABLE | the picked card leaves the hand (down on the table, it lifts first) |
 | small ring | twice | DECK TABLE | a card you minted is thrown away for good |
+| small ring | press | SOUNDS | on KITS: asks before a kit you kept is deleted, and says why any other row stays (the lane is left alone) |
+| small ring | twice | SOUNDS | on KITS: the kit you kept is deleted from the card; UNDO straight after puts it back |
 | small ring | press | FX DESK | nothing: it works on SLOTS |
 | small ring | press | INFO SETUP | nothing |
 | small ring | press | FX SLOTS | the row's effect back to its defaults |

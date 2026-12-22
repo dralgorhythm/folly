@@ -196,6 +196,9 @@ Every lane has a source, and {{key:SOURCE}} is where you choose it.
 {{screen:SOURCE PHRASE|With a phrase}}
 {{screen:SOURCE FOLLOW|Following a lane}}
 
+### The whole lane, early or late
+{{knob:SOURCE/LEAN}} pulls the whole lane early or late, whatever plays it, up to half a step each way. A snare a little late drags; a hat a little early pushes. The picture shows the hits standing off their lines, and the steps keep their own {{knob:STEP/NUDGE}}.
+
 ### The notes behind it
 {{key:FACE ON}} opens `NOTES`, the same for every source: what the lane's notes follow, how far a world spreads them, how often they stray, and what the lane does under {{key:FILL}}.
 
@@ -246,7 +249,7 @@ It works on worlds and on your own steps, so one key makes a break or a build ou
 - **Hold** {{key:INFO}} on any page and the lane keys play chords: 1 to 7 are the chords of the key, 8 is the last one again, 9 and 10 move the key. They land on the bar, or at once with {{key:SHIFT}}.
 
 ### What a lane follows
-On {{key:SOURCE}}, {{knob:SOURCE/PITCH}} says how a lane listens. `FREE` ignores the key, as a kick should. `KEY` stays in the scale. `CHORD` moves with the chords. `AUTO` picks one by the kind of sound: a bass follows the chords, a snare does not.
+On {{key:SOURCE}}, {{knob:SOURCE/PITCH}} says how a lane listens. `FREE` ignores the key, as a kick should. `KEY` stays in the scale. `CHORD` moves with the chords. `AUTO` picks one by the kind of sound: a bass follows the chords, a snare does not. On its second page, `NOTES`, `BASE` sets where in the key or chord the lane sits.
 
 The scales are {{list:SCALE}}.
 
@@ -261,6 +264,10 @@ The scales are {{list:SCALE}}.
 It opens on sounds for the job the lane does: basses on a bass lane, kicks on a kick lane, from every engine. Turn {{knob:SOUNDS/ROLE}} to `ALL` for the whole shelf. Scroll and stop, and your lane plays that sound: in the song while it runs, or three notes when it doesn't. Nothing is changed until you press {{key:OK}}. Leave the page and the lane has its own sound back.
 
 On a synth lane, look for a sound by ear: turn {{knob:SOUNDS/BRIGHT}} for the next darker or brighter one, {{knob:SOUNDS/LENGTH}} for the next shorter or longer one. Turn back and you pass the same sounds again.
+
+{{shot:browse-trial|Every sound at its place: dark to bright, short to long. The numbers are your lanes.}}
+
+The field shows every sound at its place, dark ones on the left and long ones at the top. The big one is the sound you see and hear. An amber ring means it is only on trial. A dotted line leads back over the last five you heard, so you can find the good one again.
 
 {{knobs:SOUNDS}}
 

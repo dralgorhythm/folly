@@ -516,6 +516,14 @@ void readSource() {
     r.with("SHIFT", "OK"); r.is(has(toast(r), "MINE 1"), "kept");
     r.lane(2); r.turnTo("SOURCE", "PHRASE");
     r.turnTo("KIND", "KICK", -1); r.turnTo("PHRASE", "MINE 1"); r.is(has(r.says("PHRASE"), "MINE 1"), "and another lane can play it: " + r.says("PHRASE"));
+    r.at("pulls the whole lane early or late");
+    for (const char* s : {"STEPS", "EUCLID", "WORLD A", "FOLLOW", "PHRASE"}) { r.turnTo("SOURCE", s, s[0] == 'S' ? -1 : 1); r.is(r.knob("LEAN"), std::string("whatever plays it: ") + s); }
+    r.turn("LEAN", 60); r.is(r.says("LEAN") == "+50%", "half a step late: " + r.says("LEAN"));
+    r.turn("LEAN", -60); r.is(r.says("LEAN") == "-50%", "half a step early: " + r.says("LEAN"));
+    r.turnTo("LEAN", "ON GRID");
+    r.turnTo("SOURCE", "STEPS", -1); r.turn("LEAN", 5);
+    r.press("STEP"); r.is(r.says("NUDGE") == "ON GRID", "a step keeps its own: " + r.says("NUDGE")); r.turn("NUDGE", 1); r.turn("NUDGE", -1); r.press("SOURCE");
+    r.turnTo("LEAN", "ON GRID", -1);
     r.at("opens `NOTES`");
     for (const char* s : {"STEPS", "PHRASE"}) {
         r.turnTo("SOURCE", s, s[0] == 'S' ? -1 : 1);
@@ -639,7 +647,10 @@ void readSounds() {
     r.turn("BRIGHT", -200); const int dark = place(presetBright); r.turn("BRIGHT", 3); r.is(place(presetBright) >= dark, "a brighter one");
     r.turn("LENGTH", -200); const int brief = place(presetLength); r.turn("LENGTH", 1); const int one = r.ui->browseIdx();
     r.is(place(presetLength) >= brief, "a longer one"); r.turn("LENGTH", 1); r.turn("LENGTH", -1); r.is(r.ui->browseIdx() == one, "back over the same sounds");
-    r.press("HOME");
+    const BrowseMode& shelf = r.ui->browse();
+    for (int k = 0; k < BrowseMode::kHeard + 2; ++k) { r.turn("SCROLL", k ? 1 : -200); r.wait(400); }
+    r.is(r.ui->trying() == r.ui->part() && shelf.heard(0) == shelf.item(shelf.idx()) && shelf.heard(BrowseMode::kHeard - 1) >= 0 && shelf.heard(BrowseMode::kHeard) < 0, "on trial, with the last five behind it");
+    r.press("HOME"); r.wait(50); r.is(r.ui->trying() < 0, "gone home");
     r.at("loads the sound and takes you back");
     r.press("HOME"); r.press("SOUNDS"); r.turn("SCROLL", 1);
     r.press("OK"); r.is(memcmp(&own, &r.snd(), sizeof own) && r.home(), "loaded, and back where you were");

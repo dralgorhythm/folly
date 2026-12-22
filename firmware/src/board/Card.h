@@ -94,6 +94,10 @@ class Card {
     // into the bank (a project file renamed .KIT reads as a kit too); a damaged one, or one past the bank, is counted in `skipped`. Returns
     // how many are in the bank. `scratch`: a whole project, which every read goes through.
     int loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleLib& lib, int* skipped = nullptr);
+    // A kit the player keeps from the panel (W12): /CATHODE/KITS/<its name>.KIT, written beside the old one and read back before it takes the
+    // name, so a write that fails leaves the kit that was there. false: not written (writeProblem(), lastSaveError()).
+    bool saveKit(const app::Kit& kit, const app::SampleLib& lib);
+    bool deleteKit(const char* name);   // that file. false: it is still there
     // /FOLLY/KITS/ALTS.TXT: each factory kit's role alternates (app/HotSet.h KitAlts), at start-up. Lines it cannot read are counted in
     // `skipped`. Returns the rows read (0: no file).
     int loadKitAlts(app::KitAlts& alts, int* skipped = nullptr);
@@ -141,6 +145,7 @@ class Card {
     bool readIfPresent(const char* path, char* text, size_t cap);   // the file's start, NUL-terminated; false: no such file
     // The kept work's newest file, copied to CRASH.DBP, where no keep reaches it. Never a rename (docs/STORAGE.md).
     bool copyWorkAside();
+    bool moveFile(const char* from, const char* to);                 // a board session's: `to` is replaced. false: there is no `from`, or it could not
     bool append(const char* path, const char* text, size_t n);       // at the end, made if missing (a board session's results)
     // A one-shot request file (docs/BOARD_TESTING.md): if `path` exists, reads up to cap-1 bytes of it into `text` (zero-terminated), removes it and
     // returns true. Removed so that the request runs once, not at every boot.

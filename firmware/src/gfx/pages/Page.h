@@ -4,6 +4,7 @@
 #include <math.h>
 
 #include "app/Fmt.h"
+#include "app/Lean.h"
 #include "app/Params.h"
 #include "app/Ui.h"
 #include "gfx/Canvas.h"
@@ -68,6 +69,8 @@ StepView stepView(const Ground& g, int lane, int i, bool fill, bool smp);
 bool samplerOf(const Project& pj, int lane);
 int sampleOf(const Project& pj, int lane);
 int slcMode(const Project& pj, int lane);
+// LEAN in a picture whose steps are `pitch` px apart: how far right of their lines a lane's hits stand (left: below 0)
+inline int leanPx(const Project& pj, const LaneHead& ln, int lane, int pitch) { return leanOf(pj, ln, lane) * pitch / cap::kTicksPerStep; }
 int stepPitches(const Project& pj, const LaneHead& l, bool smp, const StepView& st, int* out);
 
 template <int N>
