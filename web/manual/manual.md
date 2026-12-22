@@ -561,7 +561,14 @@ These work on every channel, with nothing to teach.
 
 ## card | The card
 
-The card must be FAT32. Folly writes in these places and nowhere else:
+The card must be FAT32, with a Master Boot Record. A card of 32 GB or less is sold that way. One of 64 GB or more is not, and it has to be formatted first, which erases it:
+
+- On a Mac, open Disk Utility, choose Show All Devices in the View menu, and pick the card itself, not the name below it. Erase it with the format MS-DOS (FAT) and the scheme Master Boot Record.
+- On Windows, right-click the card, choose Format, and pick FAT32. If FAT32 is not in the list, as with a bigger card, use a smaller one.
+
+A card Folly cannot use does no harm. Folly starts, plays the demo and says what is wrong. You can take the card out and put it back while the music plays.
+
+Folly writes in these places and nowhere else:
 
 - `CATHODE`: your songs, your sounds and the packs that came with Folly.
 - `Sample/REC`: your takes.

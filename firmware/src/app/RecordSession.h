@@ -62,9 +62,9 @@ public:
     // Why a kept take is not on the card (None: it was saved).
     ToastMsg saveNote() {
         const int err = recorder_.recSaveError();
-        if (err > 0) return ToastMsg{Toast::CardErrorNum, err};
         if (err == 0) return ToastMsg{};
         const Toast why = card_.cardProblem();
+        if (err > 0 && why == Toast::None) return ToastMsg{Toast::CardErrorNum, err};
         return ToastMsg{why != Toast::None ? why : Toast::NoCard};
     }
 

@@ -26,6 +26,7 @@ struct Faults {
     long writeRejected = -1;       // the n-th write from now is refused: no data lands and R1 says so at the next status poll
     long stopFails = -1;           // the n-th write from now fails at its stop command, after the data has gone
     long statusStuck = -1;         // the card never leaves programming, from the n-th write from now
+    bool noAnswer = false;         // the card does not start: half way in, or dead
     // a build that forgot its cache maintenance: the regression the model has to catch
     bool noClean = false, noInvalidateBefore = false, noInvalidateAfter = false;
 };
@@ -41,6 +42,7 @@ struct Stats {
 extern Stats stats;
 
 void open(uint32_t sectors);       // an empty card, everything reset
+void openSparse(uint32_t sectors); // the same at the size of a real card: only what is written takes memory. copy(), restore() and same() are not for it
 uint8_t* image();                  // to write to: the next restore() copies everything back. To read, view()
 const uint8_t* view();
 uint32_t sectors();
