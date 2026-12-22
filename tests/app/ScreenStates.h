@@ -696,6 +696,11 @@ inline const ScreenStateList& screenStates() {
          }},
         // What was asked for and waits for the bar line, playing: the one amber mark on HOME, MIX, the hand and the capsule beside the lanes
         {"wait_mutes", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.muteKeys({1, 3, 6}); }},
+        {"card_home", [](Rig& r) {   // Far Away on the table: LEVEL and REVERB are not where the song has them, and each shows where that is
+             makeDemo(*r.pj);
+             r.tp.cards.land(*r.pj, cardId("D10"), CardCtx{0, 0, nullptr});
+             r.key(viewOf(Place::Mix).key);
+         }},
         {"card_mutes", [](Rig& r) {   // lane 2 muted by hand, then a card that leaves one lane sounding
              makeDemo(*r.pj);
              r.pj->sounds[1].mute = 1;

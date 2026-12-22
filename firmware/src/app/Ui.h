@@ -252,7 +252,7 @@ class Ui : public Panel, public ViewSource {
     BindCtx bindCtx(const Bind& b) const;   // what a field binding (Binding.h) reaches
     mutable StepEx ex_;                     // the cursor step's extras as bindCtx loaded them (apply writes them back)
     void describe(const Bind& b, int i, Cell& c) const;
-    float knobBar(const Bind& b);   // the knob's bar 0..1 for knobPlace, without building the whole cell (hit on every web knob-drag). < 0: none
+    float knobBar(const Bind& b) const;   // the knob's bar 0..1 for knobPlace, without building the whole cell (hit on every web knob-drag). < 0: none
     void apply(const Bind& b, int d);
 
     // ---- actions (the mockup's functions of the same names)
@@ -334,6 +334,8 @@ class Ui : public Panel, public ViewSource {
     uint16_t mixHeld_ = 0;   // MIX: the lane keys down now, a bit a lane
     uint16_t mixGroup() const;   // MIX: the lanes a lane's knob turns together, 0: only the one selected
     const HomeBar* homeOf(const Bind& b) const;
+    float placeOf(const Bind& b, float* stop) const;   // where a knob stands, 0..1, and how far off its next stop is; < 0: it has no place
+    void cardHomes(const Bind* b, float* out) const;
     float homeBar(const Bind& b) const;   // where a knob that is away from home goes back to, as its bar shows it; < 0: it is home
     void gestures(UiFrameState& f) const;
     void kitSettles();
@@ -369,6 +371,7 @@ class Ui : public Panel, public ViewSource {
     bool morphing_ = false;     // the pedal holds TEMP, not the key
     int8_t morphWant_ = -1;     // the pedal's last word, not acted on yet (-1: none)
     void morphTo(int cc);
+    void stepWritten(const StepCore& st);   // a hand put a step on or off: says so when the lane plays something else and it will not be heard
     void noteKey(int key);
     void throwSet(int lane, int slot, bool on);
     uint32_t laneDownAt_ = 0;

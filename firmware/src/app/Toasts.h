@@ -240,6 +240,7 @@
     X(FreeLaneNoRange, "PITCH FREE: NO RANGE")              \
     X(WorldLanesOnly, "FOR WORLD LANES")                    \
     X(OwnStepsOnly, "FOR A LANE'S STEPS")                   \
+    X(StepUnheard, "UNHEARD: PLAYS @")                       \
     X(FreeLaneNoStray, "PITCH FREE: NO STRAY")              \
     X(NothingOnKnob, "NOTHING ON THIS KNOB")                \
     X(NothingToTurn, "NOTHING TO TURN")                     \
