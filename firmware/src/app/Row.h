@@ -2,7 +2,7 @@
 // (research/timed-events-decision.md). Here: what an edit does to it, what keeps it valid, and the cursor a player walks it with. A change
 // is a core::Landing, the one a hand posts, so a song, a take and (later) a Round are one kind of data and one player.
 // The cursor is plain arithmetic on the project: the sequencer owns one and asks it, at a step line, what is due, and at a Ground's wrap,
-// what plays next. Nothing here allocates or loops past cap::kRowEvents.
+// what plays next. It keeps a place and no index, so a change that comes or goes while the song plays (a take, UNDO) never puts it out. Nothing here allocates or loops past cap::kRowEvents.
 #pragma once
 #include <stdint.h>
 #include <string.h>
@@ -26,11 +26,16 @@ inline uint32_t rowSlotSteps(const Project& pj, int s) {
     const RowSlot& r = pj.row[s];
     return (uint32_t)pj.grounds[r.ground].bars * cap::kStepsPerBar * r.times;
 }
-// The first change at or after slot `s` (nRowEvents: none).
-inline int rowFirst(const Project& pj, int s) {
-    int i = 0;
-    while (i < pj.nRowEvents && pj.rowEvents[i].slot < s) ++i;
-    return i;
+// The first change at or after step `step` of slot `s` (nRowEvents: none).
+inline int rowFirst(const Project& pj, int s, uint32_t step = 0) {
+    int lo = 0, hi = pj.nRowEvents;
+    while (lo < hi) {
+        const int mid = (lo + hi) / 2;
+        const RowEvent& e = pj.rowEvents[mid];
+        if (e.slot < s || (e.slot == s && e.step < step)) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo;
 }
 
 // ---- edits (main loop; under the same hold as any project edit the audio interrupt reads)
@@ -68,12 +73,23 @@ inline core::Landing rowStored(core::Landing l) {
     if (l.kind == core::LandKind::MuteSet) l.v = l.v ? 1 : 0;
     return l;
 }
-// `what` lands `step` steps into slot `slot`, after any change already on that step. False: the row has no room for it, there is no such
+// Whether `b`, landing after `a` on the same step, leaves nothing of it: a lane's mute, or the FILL key, set again.
+inline bool rowReplaces(const core::Landing& a, const core::Landing& b) {
+    return a.kind == b.kind && (b.kind == core::LandKind::Fill || (b.kind == core::LandKind::MuteSet && a.a == b.a));
+}
+// `what` lands `step` steps into slot `slot`, after any change already on that step (in place of one it replaces). False: the row has no room for it, there is no such
 // slot or step, or it is a kind a row cannot hold.
 inline bool rowEventAdd(Project& pj, int slot, uint32_t step, const core::Landing& what) {
-    if (pj.nRowEvents >= cap::kRowEvents || slot < 0 || slot >= pj.rowLen || step >= rowSlotSteps(pj, slot) || !rowStores(what.kind)) return false;
-    int at = rowFirst(pj, slot);
-    while (at < pj.nRowEvents && pj.rowEvents[at].slot == slot && pj.rowEvents[at].step <= step) ++at;
+    if (slot < 0 || slot >= pj.rowLen || step >= rowSlotSteps(pj, slot) || !rowStores(what.kind)) return false;
+    const int end = rowFirst(pj, slot, step + 1);
+    int at = end;
+    for (int i = rowFirst(pj, slot, step); i < end; ++i)
+        if (rowReplaces(pj.rowEvents[i].what, what)) {   // (the ones after it move down: what comes now is the last on its step)
+            memmove(&pj.rowEvents[i], &pj.rowEvents[i + 1], sizeof(RowEvent) * (size_t)(end - i - 1));
+            pj.rowEvents[end - 1] = RowEvent{(uint8_t)slot, 0, (uint16_t)step, rowStored(what)};
+            return true;
+        }
+    if (pj.nRowEvents >= cap::kRowEvents) return false;
     memmove(&pj.rowEvents[at + 1], &pj.rowEvents[at], sizeof(RowEvent) * (size_t)(pj.nRowEvents - at));
     pj.rowEvents[at] = RowEvent{(uint8_t)slot, 0, (uint16_t)step, rowStored(what)};
     ++pj.nRowEvents;
@@ -132,23 +148,23 @@ inline double rowSamples(const Project& pj, double rate) {
 struct RowCursor {
     uint8_t slot = 0;
     uint8_t pass = 0;     // which time through the slot's Ground, 0..times-1
-    uint16_t next = 0;    // the first change of this slot not played yet
 };
 // Start at slot `s`.
-inline void rowSeek(const Project& pj, RowCursor& c, int s) {
+inline void rowSeek(RowCursor& c, int s) {
     c.slot = (uint8_t)s;
     c.pass = 0;
-    c.next = (uint16_t)rowFirst(pj, s);
+}
+// Where the cursor is `pstep` steps into the playing Ground, in steps of its slot: where a change that lands now is placed.
+inline uint32_t rowPlace(const Project& pj, const RowCursor& c, uint32_t pstep) {
+    return (uint32_t)c.pass * pj.grounds[pj.row[c.slot].ground].bars * cap::kStepsPerBar + pstep;
 }
 // A step line `pstep` steps into the playing Ground: `fn(landing)` for each change due on it, in order. A change whose step has gone by
 // (the player started mid-slot, or an edit landed while it played) is passed over, never played late.
 template <class Fn>
-inline void rowDue(const Project& pj, RowCursor& c, uint32_t pstep, Fn&& fn) {
-    const uint32_t at = (uint32_t)c.pass * pj.grounds[pj.row[c.slot].ground].bars * cap::kStepsPerBar + pstep;
-    while (c.next < pj.nRowEvents && pj.rowEvents[c.next].slot == c.slot && pj.rowEvents[c.next].step <= at) {
-        const RowEvent& e = pj.rowEvents[c.next++];
-        if (e.step == at && rowStores(e.what.kind)) fn(e.what);
-    }
+inline void rowDue(const Project& pj, const RowCursor& c, uint32_t pstep, Fn&& fn) {
+    const uint32_t at = rowPlace(pj, c, pstep);
+    for (int i = rowFirst(pj, c.slot, at); i < pj.nRowEvents && pj.rowEvents[i].slot == c.slot && pj.rowEvents[i].step == at; ++i)
+        if (rowStores(pj.rowEvents[i].what.kind)) fn(pj.rowEvents[i].what);
 }
 // The playing Ground wraps. The Ground to play next, or -1: the row has ended (a row that stops, at its last slot's last time).
 inline int rowWrap(const Project& pj, RowCursor& c) {
@@ -162,7 +178,7 @@ inline int rowWrap(const Project& pj, RowCursor& c) {
         if (!pj.rowLoop) return -1;
         s = 0;
     }
-    rowSeek(pj, c, s);
+    rowSeek(c, s);
     return pj.row[s].ground;
 }
 
