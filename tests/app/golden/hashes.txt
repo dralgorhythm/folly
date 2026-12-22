@@ -6,12 +6,11 @@ browse-none 6b25e9942f32f6d5
 colour 6fed80a2bd6f0f26
 colour_deep 8715bbb35d8338e2
 colour_hit 10f6c8b51d66ebd6
-deck-round 5e6c20d21420a16d
-deck-row 4413e1b01ce6b148
-deck-row-empty aac286d526abe0c9
-deck-row-knobs de70342c6aa2bcd3
-deck-row-made 6728cdd17a7f6e94
-deck-row-take 02ed1aa7b7ee9c98
+deck-round 417c50b2ba1c3ee7
+deck-row f3985729741f4849
+deck-row-empty 7c885979173ffcf4
+deck-row-made 979dd256dbfbe749
+deck-row-take d1b7bd9a7f069219
 deck-table c180ece37a12abdb
 deck-table-mint a32dcda9cb68e7bf
 drum2 4436da778ecae88f

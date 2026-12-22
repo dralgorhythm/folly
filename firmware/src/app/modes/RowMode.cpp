@@ -17,6 +17,8 @@ void RowMode::bindings(Bind b[8]) const {   // count-ok: ModeController's eight 
     setBind(b, 1, SlotTimes);
     setBind(b, 2, RowLoop);
     setBind(b, 3, StarterPick);
+    setBind(b, 5, GroundBars);   // (4 is RAMP's: design 13.1)
+    setBind(b, 6, GroundPace);
     setBind(b, 7, RoundPick);
 }
 
@@ -38,8 +40,21 @@ bool RowMode::describe(const Bind& bd, int, Cell& c) const {
         case RowLoop: c.label.add("LOOP"); c.value.add(pj.rowLoop ? "ON" : "OFF"); return true;
         case RoundPick: c.label.add("ROUND"); c.value.num(round_); return true;
         case StarterPick: c.label.add("STARTER"); c.value.add(kStarters[starter_].name); return true;
+        case GroundBars: c.label.add("BARS G").num(ground() + 1); c.value.num(pj.grounds[ground()].bars); return true;
+        case GroundPace: {
+            const Ground& g = pj.grounds[ground()];
+            c.label.add("TEMPO G").num(ground() + 1);
+            c.value.add(g.bpm != kFollowBpm || g.swing != kFollowSwing ? "OWN" : "SONG");
+            return true;
+        }
         default: return false;
     }
+}
+
+int RowMode::ground() const {
+    const Project& pj = p_.project();
+    const int g = pj.rowLen ? pj.row[cursor()].ground : p_.transport().pat;
+    return g < kGrounds ? g : 0;
 }
 
 bool RowMode::apply(const Bind& bd, int d) {
@@ -47,6 +62,16 @@ bool RowMode::apply(const Bind& bd, int d) {
     RowSlot& s = pj.row[cursor()];
     if (bd.id == StarterPick) {   // (the panel's own: nothing in the project moves until it is dealt)
         starter_ = (uint8_t)clampi(starter_ + signOf(d), 0, kStarterCount - 1);
+        return true;
+    }
+    if (bd.id == GroundBars || bd.id == GroundPace) {   // (one field each, read by the sequencer at its step lines)
+        Ground& g = pj.grounds[ground()];
+        if (bd.id == GroundBars) g.bars = (uint8_t)clampi(g.bars + d, 1, cap::kGroundBars);
+        else if (d > 0) {   // OWN: what is heard now becomes the Ground's, so nothing jumps
+            if (g.bpm == kFollowBpm) g.bpm = pj.bpm;
+            if (g.swing == kFollowSwing) g.swing = pj.swing;
+        } else { g.bpm = kFollowBpm; g.swing = kFollowSwing; }
+        p_.dirty();
         return true;
     }
     if (bd.id == RoundPick) {
@@ -73,6 +98,8 @@ bool RowMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case RowLoop: value = pj.rowLoop; lo = 0; hi = 1; return true;
         case RoundPick: value = round_; lo = kRoundNumber.lo; hi = kRoundNumber.hi; return true;
         case StarterPick: value = starter_; lo = 0; hi = kStarterCount - 1; return true;
+        case GroundBars: value = pj.grounds[ground()].bars; lo = 1; hi = cap::kGroundBars; return true;
+        case GroundPace: value = pj.grounds[ground()].bpm != kFollowBpm || pj.grounds[ground()].swing != kFollowSwing; lo = 0; hi = 1; return true;
         default: return false;
     }
 }
