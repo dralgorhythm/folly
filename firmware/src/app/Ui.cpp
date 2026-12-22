@@ -906,6 +906,7 @@ void Ui::keyUp(Key k) {
     }
     if (k == Key::Mute && muteDown_) {
         muteDown_ = false;
+        onlyKey_ = -1;
         dirty();
         // (a tap across the bar line lands on the next step: the player pressed in time)
         const bool crossed = tp_.playing && muteStep_ >= 0 && tp_.gstep / cap::kStepsPerBar != muteStep_ / cap::kStepsPerBar;
@@ -1242,6 +1243,38 @@ void Ui::muteLane(int l, bool now) {
     else if (grid == core::LandGrid::Step) say(will ? Toast::LaneMuted : Toast::LaneOn, l + 1);
     else say(will ? Toast::LaneMutesAtBar : Toast::LaneBackAtBar, l + 1);
 
+}
+
+// M held and a lane key held: that lane alone, on the bar line as its mute was going to be. The press has flipped the lane's own mute already, so
+// that goes back. The same again while it plays alone: the lanes this muted come back.
+void Ui::onlyLane(int l, bool now) {
+    uint16_t will = 0;   // the lanes that are muted once what waits has landed
+    {
+        const AudioHold hold(engine_);
+        for (int i = 0; i < kLanes; ++i) will |= (uint16_t)((laneMuted(pj_, tp_, i) != mutePending(tp_, i)) << i);
+    }
+    const uint16_t others = (uint16_t)(((1u << kLanes) - 1) & ~(1u << l));
+    const bool back = onlyMuted_ && (will & others) == others && !(onlyMuted_ >> l & 1);
+    const uint16_t want = back ? (uint16_t)(others & ~onlyMuted_) : others;
+    onlyMuted_ = back ? 0 : (uint16_t)(others & ~will);
+    Str<40> lab;
+    lab.add("LANE ").num(l + 1).add(back ? " NOT ALONE" : " ALONE");
+    undo_.name(lab.c_str());
+    undo_.lands(lab.c_str());
+    for (int i = 0; i < kLanes; ++i) {
+        if (!((will ^ want) >> i & 1)) continue;
+        if (!tp_.playing) { handFlipsMute(pj_, tp_, i); continue; }
+        const uint8_t n = (uint8_t)(tp_.muteFlips[i] + 1);
+        tp_.muteFlips[i] = n;
+        if (post(core::Landing{core::LandKind::MuteFlip, now ? core::LandGrid::Step : core::LandGrid::Bar, (uint8_t)i, 0, n})) continue;
+        tp_.muteFlips[i] = (uint8_t)(n - 1);
+        say(Toast::TooManyWaiting);
+        return;
+    }
+    const bool bar = tp_.playing && !now;
+    if (back) say(bar ? Toast::OthersAtBar : Toast::OthersBack);
+    else say(bar ? Toast::AloneAtBar : Toast::Alone, l + 1);
+    dirty();
 }
 
 // ● is PRINT ("keep", design L14): the selected lane's last pass, as the hit ring kept it, becomes its steps. One undo.
@@ -1931,6 +1964,15 @@ void Ui::undoNow(bool again) {
         if (!confirmed(Ask::Song, undo_.undos() * 2 + again, again ? Toast::RedoAgainStops : Toast::UndoAgainStops, t.name.c_str())) return;
         stop();
     }
+    if (!song && !again && tp_.playing) {   // one press too many, and something set minutes ago jumps in front of everybody
+        const uint32_t now = clock_.nowMs();
+        oldGoesOn_ = oldGoesOn_ && now - oldAt_ < kOldGoesOnMs;
+        if (!oldGoesOn_ && now - t.at >= kOldMs) {
+            if (!confirmed(Ask::Song, undo_.undos() * 2, Toast::UndoOlder, t.name.c_str())) return;
+            oldGoesOn_ = true;
+        }
+        oldAt_ = now;
+    }
     if (song && tp_.songKit.on) {
         {
             const AudioHold hold(engine_);
@@ -1965,7 +2007,7 @@ void Ui::undoNow(bool again) {
         {
             const PedalHome home(pj_, tp_.temp, groundNow());
             hand_.knobs().aside();   // (what goes back is the project's own, not what the song has set it to)
-            if (again) undo_.redo(later);
+            if (again) { undo_.redo(later); undo_.redone(clock_.nowMs()); }
             else undo_.undo(later);
             if (song) { landingsGone(tp_); tp_.knobs.n = 0; }
             else hand_.knobs().back();
@@ -2324,7 +2366,13 @@ void Ui::layerDown(int i) {
     else press();
     toasts_.pressed();
     if (ps.mode == Mode::Save) return;
-    if (muteDown_ && i < kLanes) { muteUsed_ = true; muteLane(i, muteNow_ || ps.shift); return; }   // M held: that lane's mute; the selected lane stays
+    if (muteDown_ && i < kLanes) {   // M held: that lane's mute; the selected lane stays. The lane key held too: that lane alone
+        muteUsed_ = true;
+        onlyKey_ = i;
+        onlyAt_ = clock_.nowMs();
+        muteLane(i, muteNow_ || ps.shift);
+        return;
+    }
     if (handDown_ && i < cap::kHandSlots) { handKey(i); return; }   // HAND held: the hand's cards
     if (fxDown_ && i < kLanes) { throwKey(i); return; }   // FX held: THROW
     if (infoDown_ && i < kLanes) { chordKey(i); return; }   // INFO held: chords
@@ -2343,6 +2391,7 @@ void Ui::layerDown(int i) {
 }
 
 void Ui::layerUp(int i) {
+    if (onlyKey_ == i) onlyKey_ = -1;
     if (keysPlay_ >> i & 1) {   // (first: whatever else the key's release does, its note ends)
         keysPlay_ &= (uint16_t)~(1u << i);
         LiveHit h{(uint8_t)ps.sel, 0, 0, 0, 0};
@@ -2467,6 +2516,11 @@ void Ui::tick() {
     if (ps.held.on && !ps.held.note && !ps.held.edited && !ps.held.lng && now - ps.held.at >= kHoldMs) {
         ps.held.markLong();
         say(Toast::StepHeld, ps.held.idx + 1);
+    }
+    if (onlyKey_ >= 0 && now - onlyAt_ >= kOnlyMs) {
+        const int l = onlyKey_;
+        onlyKey_ = -1;
+        onlyLane(l, muteNow_ || ps.shift);
     }
     if (laneDown_ && now - laneDownAt_ >= kHomeHoldMs) {   // L held: home (the press itself went back one level)
         laneDown_ = false;

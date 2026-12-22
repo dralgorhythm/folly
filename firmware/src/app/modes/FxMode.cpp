@@ -189,6 +189,12 @@ bool FxMode::apply(const Bind& bd, int d) {
     }
     int16_t& slot = fxValues(pj.fx, view, partOf(view))[idx];
     slot = (int16_t)clampi(slot + step, 0, hi);
+    if (const int key = lockKey(bd.arg); key >= 0) {   // (the kick's steps may hold DUCK DEPTH: the knob turns and nothing is heard)
+        const Ground& g = p_.pattern();
+        int n = 0;
+        for (int i = 0; i < g.nLocks; ++i) n += g.locks[i].key == key && (view != FX_AMP || g.locks[i].pos / cap::kMaxSteps == p_.curSound());
+        if (n) p_.say(Toast::StepsKeep, fd.name, n);
+    }
     return true;
 }
 

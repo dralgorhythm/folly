@@ -54,6 +54,7 @@ public:
     struct Tag {
         Kind kind = Kind::Edit;
         uint8_t slot = 0;
+        uint32_t at = 0;                 // when it was last added to, ms
         uint32_t opened = 0;             // which gesture it is, counted since the start
         uint32_t from = 0, landed = 0;   // the changes that landed in it: after number `from` and up to `landed` (Transport::landed)
         RowNext was = RowNext::None;   // the whole song was changed: what played before (None with `song`: nothing did)
@@ -90,6 +91,8 @@ public:
         const bool goesOn = run && run == run_ && (window == kNoEnd || now - lastAt_ < window);
         lastAt_ = now;
         restDue_ = true;
+        tag_.at = now;   // (a gesture that goes on is as young as its last input)
+        if (goesOn && own_ && j_.open()) j_.undoTag().at = now;
         if (away()) return;   // (all of a TEMP hold is one gesture)
         if (!goesOn) {
             follow();
@@ -217,6 +220,7 @@ public:
     // hold is then as long as one Ground and not as the song. What a hold need not wait for, the journal's own half, is `rest`'s too.
     void undo() { undo(0); rest([](auto&& back) { back(); }); }
     void redo() { redo(0); rest([](auto&& back) { back(); }); }
+    void redone(uint32_t now) { if (j_.undos()) j_.undoTag().at = now; }   // (as young as the REDO that brought it back)
     void undo(uint32_t later) {
         const Ids was(tp_.cards);
         while (j_.undos() && j_.undoTag().kind == Kind::Spent) whole(false);
@@ -297,6 +301,7 @@ private:
         tag_ = Tag{};
         tag_.kit = tp_.songKit.epoch();
         tag_.opened = ++opens_;
+        tag_.at = lastAt_;
         tag_.from = tag_.landed = seenLanded_;
         with_.clear();
         run_ = run;

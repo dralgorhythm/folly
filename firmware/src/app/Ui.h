@@ -379,6 +379,11 @@ class Ui : public Panel, public ViewSource {
     // slot A (SHIFT: B) until let go; pressed again in the same hold it latches, and a press on a latched lane lets it go.
     bool fxDown_ = false, fxThrew_ = false;
     bool handDown_ = false;
+    static constexpr uint32_t kOnlyMs = 600;   // M held and a lane key held this long: that lane alone
+    void onlyLane(int l, bool now);
+    int onlyKey_ = -1;             // the lane key held under M, until it has counted
+    uint32_t onlyAt_ = 0;
+    uint16_t onlyMuted_ = 0;       // the lanes onlyLane muted: the same again brings them back
     bool muteDown_ = false, muteUsed_ = false, muteNow_ = false;   // M held / a lane key muted its lane while held / it was pressed with SHIFT
     // A card or a chord posted for the bar line, for the screen: it waits while the step it lands on is ahead, in the run it was asked in.
     struct BarWait {
@@ -470,6 +475,9 @@ class Ui : public Panel, public ViewSource {
     uint32_t askAt_ = 0;
     bool confirmed(Ask what, int on, Toast question, const char* name = nullptr);
     void letAskGo();
+    static constexpr uint32_t kOldMs = 30000, kOldGoesOnMs = 10000;   // while playing: a change this old is asked about before UNDO takes it back; then not again for so long
+    uint32_t oldAt_ = 0;
+    bool oldGoesOn_ = false;
     void markSaved() { undo_.beside.mark = projectMark(clean()); saveMarked_ = true; unsaved_ = unsavedDue_ = false; }
     bool saveMarked_ = false;
     // Work is kept for the next start once playing has stopped and the hands have rested (design L17): never a held TEMP.
