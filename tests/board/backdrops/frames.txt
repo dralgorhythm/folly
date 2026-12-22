@@ -8,7 +8,6 @@ traffic a8e7b821
 drum 922e48bb
 string 4130d131
 metal 03c7b447
-fm b5232037
 grain 5ffb141f
 prism 968aecb8
 sampler 59e0db7e
@@ -22,3 +21,5 @@ fxchorus 49775595
 fxchorus_cast 84fd8162
 fxreverb 1e665173
 fxreverb_cast 705188d3
+fm 63db12a0
+fm_cast 2a4afeb5
