@@ -328,6 +328,7 @@ jobs:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 150M
       EM_COMPILER_WRAPPER: ccache   # emcc hands clang to it; the three builds share most of their files, so it helps even when it starts empty
+      CCACHE_COMPILERCHECK: string:emsdk-7.0.5   # the version below: each run unpacks the SDK anew, so by its files' times it is never the same compiler
     steps:
       - uses: actions/checkout@v4
       - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
