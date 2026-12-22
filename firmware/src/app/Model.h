@@ -381,6 +381,36 @@ struct RowEvent {
 };
 static_assert(sizeof(RowSlot) == 4 && sizeof(RowEvent) == 10, "the song row's records: 4 B a slot, 10 B a change");
 
+// A knob move in the song (app/SongMoves.h): the value a knob reached, `step` steps into slot `slot`. The knob is named by what it belongs to.
+// Append-only: the file stores it by value.
+enum class MoveKind : uint8_t {
+    Sound,    // unit: the lane's engine; index: its ParamDef index; at: the lane
+    Colour,   // unit: core::unit::Colour; index: COLOUR's ParamDef index; at: the lane
+    Listen,   // index: the LISTEN column whose DEPTH it is; at: the lane
+    Fx,       // unit, index: the effect's ParamId; at: the lane of an amp, else 0
+    World,    // unit: the world; index: its knob, or kKnobMischief; at: the world slot
+    Energy,   // the Ground's resting ENERGY
+};
+constexpr int kMoveKinds = (int)MoveKind::Energy + 1;
+struct SongKnob {
+    UnitId unit;
+    MoveKind kind;
+    uint8_t index, at;
+};
+struct SongMove {
+    UnitId unit;
+    uint16_t step;     // steps from the slot's first step line, as a RowEvent's
+    int16_t value;
+    MoveKind kind;
+    uint8_t index, at;
+    uint8_t slot;
+};
+static_assert(sizeof(SongMove) == 10, "a knob move: 10 B");
+struct MoveList {   // in moveKey order (app/SongMoves.h)
+    SongMove v[cap::kSongMoves];
+    uint16_t n;
+};
+
 struct Project {
     char name[16];
     uint16_t bpm;      // lim::kBpm
@@ -403,6 +433,7 @@ struct Project {
     SliceMap slices[kSliceMaps];         // these go with the sample, as today
     LoopFit loops[kLoopFits];
     Phrase phrases[cap::kProjectPhrases];   // the phrases its lanes play (F01), copied in when a lane takes one: the project plays without the card
+    MoveList moves;                         // the song's knob moves; before `row`: UNDO looks here only when told
     RowSlot row[cap::kRowSlots];            // the song row: slots 0..rowLen-1 play in order (0: no row, PLAY loops the Ground on show)
     RowEvent rowEvents[cap::kRowEvents];    // its changes, 0..nRowEvents-1, in (slot, step) order; equal ones in the order they were added
     uint16_t nRowEvents;
@@ -422,9 +453,9 @@ inline int swingOf(const Project& pj, const Ground& g) { return swingOf(pj, g.sw
 inline uint16_t& bpmHome(Project& pj, Ground& g) { return g.bpm == kFollowBpm ? pj.bpm : g.bpm; }
 inline uint8_t& swingHome(Project& pj, Ground& g) { return g.swing == kFollowSwing ? pj.swing : g.swing; }
 // Pinned so growth is deliberate (the same on ARM, host and WASM). Lives where today's Project does: main.cpp news two (live and scratch) on
-// the SDRAM heap, 2 x 155,216 B today. Grow either: change the number here and say so in the PR.
+// the SDRAM heap, 2 x 165,456 B today. Grow either: change the number here and say so in the PR.
 static_assert(sizeof(Ground) == 8616, "v10 Ground size moved: 5,120 B steps + 3,072 B locks + heads and worlds");   // F01: +48 B phrase, ROTATE, RATE in the lane heads (+5 B each, less 2 B of alignment)   // P11: +80 B the locked bits, +4 B alignment   // H02: +50 B harmony in the lane heads, +24 B the progression, +2 B alignment; H03: +1 B STACK/SPREAD, +3 B alignment
-static_assert(sizeof(Project) == 155216, "v10 Project size moved");   // DUCK SOURCE: +8 B (2 B and the 8-byte alignment)   // song row: +1,408 B (32 slots x 4 B, 128 changes x 10 B, 4 B of counts, into the kit id's alignment)   // role scroll: +8 B the kit id (1 B and the 8-byte alignment), at the end   // F01: +9,216 B (16 phrases x 528 B, 16 Grounds x 48 B)   // P05: +16 B the hand (ten card ids, 20 B, into X10b's alignment); P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE; X10b: +10 B PUNCH (3) and SLOTS (2), +6 B alignment
+static_assert(sizeof(Project) == 165456, "v10 Project size moved");   // knob moves: +10,240 B (1,024 x 10 B; the count sits in the kit id's alignment)   // DUCK SOURCE: +8 B (2 B and the 8-byte alignment)   // song row: +1,408 B (32 slots x 4 B, 128 changes x 10 B, 4 B of counts, into the kit id's alignment)   // role scroll: +8 B the kit id (1 B and the 8-byte alignment), at the end   // F01: +9,216 B (16 phrases x 528 B, 16 Grounds x 48 B)   // P05: +16 B the hand (ten card ids, 20 B, into X10b's alignment); P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE; X10b: +10 B PUNCH (3) and SLOTS (2), +6 B alignment
 
 // What a unit's parameters are, for sanitize and the builders: the registry's table for `unit` (an engine, or core::unit::Colour) and its
 // count, or nullptr for an id this build lacks. Passed in so the model links no engine code (X02 hands it the registries).

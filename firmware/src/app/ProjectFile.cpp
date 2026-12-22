@@ -607,6 +607,29 @@ void getRow(Cur& c, Project& pj) {
         q.skip();
     }
 }
+// AUTO: the song's knob moves (count, record size, records), written after ROW, whose slots they are in.
+constexpr int kMoveBytes = 10;
+void putMoves(Out& o, const Project& pj) {
+    o.u16(pj.moves.n);
+    o.u8(kMoveBytes);
+    for (int i = 0; i < pj.moves.n; ++i) {
+        const SongMove& m = pj.moves.v[i];
+        o.u8(m.slot); o.u16(m.step); o.u8((int)m.kind); o.u16(m.unit); o.u8(m.index); o.u8(m.at); o.u16(m.value);
+    }
+}
+void getMoves(Cur& c, Project& pj) {
+    const int n = c.u16(0), bytes = c.u8(0);
+    pj.moves.n = 0;
+    for (int i = 0; i < n && c.in->ok; ++i) {
+        Cur q = c.sub((uint32_t)bytes);
+        if (pj.moves.n < cap::kSongMoves) {
+            SongMove& m = pj.moves.v[pj.moves.n++];
+            m.slot = (uint8_t)q.u8(0); m.step = (uint16_t)q.u16(0); m.kind = (MoveKind)q.u8(0); m.unit = (UnitId)q.u16(0);
+            m.index = (uint8_t)q.u8(0); m.at = (uint8_t)q.u8(0); m.value = (int16_t)q.u16(0);
+        }
+        q.skip();
+    }
+}
 void putSlices(Out& o, const Project& pj) {
     int n = 0;
     for (const SliceMap& m : pj.slices) n += m.sample >= 0;
@@ -810,6 +833,7 @@ void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
     for (const Phrase& ph : pj.phrases) phrases = phrases || ph.id;
     if (phrases) section(o, kTagPhrases, sections, [&](Out& s) { putPhrases(s, pj); });
     if (pj.rowLen) section(o, kTagRow, sections, [&](Out& s) { putRow(s, pj); });   // (a project with no row writes none: its file is as before)
+    if (pj.rowLen && pj.moves.n) section(o, kTagMoves, sections, [&](Out& s) { putMoves(s, pj); });
 }
 
 }  // namespace
@@ -910,6 +934,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
             else if (t == kTagSamples) { getSamples(s, lib, missing); samples = true; }
             else if (t == kTagPhrases) getPhrases(s, scratch);
             else if (t == kTagRow) getRow(s, scratch);
+            else if (t == kTagMoves) getMoves(s, scratch);
         }
         s.skip();   // the rest of a known section, or all of one this build does not know
     }

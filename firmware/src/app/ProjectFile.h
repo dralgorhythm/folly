@@ -45,7 +45,7 @@ int cathodeSoundsReset();
 // summary), then sections, each `tag[4] u16 version u16 flags u32 length` and its payload. Every number is little-endian and written field
 // by field, never as a memory image, so a struct's layout or a capacity can change without a new format.
 // - A reader skips a section it does not know, or one whose version is newer than it knows (a section's version moves only when its payload
-//   changes meaning; appending fields does not move it). New sections (CARD, DECK, WSTA) need no new format version; ROW, the song row, came that way.
+//   changes meaning; appending fields does not move it). New sections (CARD, DECK, WSTA) need no new format version; ROW, the song row, and AUTO, its knob moves, came that way.
 // - Counts are stored: tables carry their count and their record size, records their length. A reader takes the fields it knows and gives
 //   the rest the model's defaults (missing) or skips them (newer). Values past a capacity are dropped, then sanitize clamps everything.
 // - Ids, never positions: a sound names its engine by UnitId and its values by ParamDef index; a lock is stored as a ParamId {unit, index}
@@ -62,7 +62,8 @@ constexpr uint32_t kMaxFileBytes = 1u << 20;   // a reader refuses a header that
 constexpr uint32_t tag(const char (&t)[5]) { return (uint32_t)(uint8_t)t[0] | (uint32_t)(uint8_t)t[1] << 8 | (uint32_t)(uint8_t)t[2] << 16 | (uint32_t)(uint8_t)t[3] << 24; }
 constexpr uint32_t kTagMeta = tag("META"), kTagKit = tag("KIT "), kTagFx = tag("FX  "), kTagGround = tag("GRND"), kTagSlices = tag("SLIC"),
                    kTagLoops = tag("LOOP"), kTagSamples = tag("SMPL"), kTagPhrases = tag("PHRS"),   // PHRS: written only when the project holds a phrase
-                   kTagRow = tag("ROW ");        // the song row (app/Row.h): written only when it has a slot
+                   kTagRow = tag("ROW "),        // the song row (app/Row.h): written only when it has a slot
+                   kTagMoves = tag("AUTO");      // its knob moves (app/SongMoves.h): written only when it has one
 
 struct FileHeader {            // 36 bytes in the file
     char magic[4];             // "NMPJ"
