@@ -455,6 +455,35 @@ static void testRowFace() {
         r.key(Key::SongK);
         ok(!memcmp(&r.pj->grounds[g], &was->grounds[g], sizeof(Ground)) && has(r.toast(), "UNDONE"), "UNDO brings the Ground back: " + r.toast());
     }
+    {   // the last knob picks a Round; SHIFT + PRINT deals it: the song alone, the same for the same number, and UNDO takes it back
+        const std::unique_ptr<Project> was(new Project(*r.pj)), first(new Project);
+        for (int l = 0; l < 4; ++l) { r.pj->sounds[l].engine = core::unit::Drum; laneEd(*r.pj, 0, l).st[l * 2].ov = 1; }
+        *was = *r.pj;
+        r.ui->undoing().start();
+        const auto song = [](const Project& a, const Project& b) { return a.rowLen == b.rowLen && a.nRowEvents == b.nRowEvents && !memcmp(a.row, b.row, sizeof a.row) && !memcmp(a.rowEvents, b.rowEvents, sizeof a.rowEvents); };
+        ok(r.label(7) == "ROUND" && r.val(7) == "1", "the last knob is ROUND: " + r.val(7));
+        r.turn(7, 6);
+        ok(r.val(7) == "7" && song(*r.pj, *was) && !r.ui->rowRound(), "turning it only picks: " + r.val(7));
+        r.shiftKey(Key::Add);
+        ok(r.pj->rowLen >= 7 && r.pj->nRowEvents && has(r.toast(), "ROUND 7 DEALT") && r.ui->rowRound() == 7 && r.ui->rowCursor() == 0, "SHIFT + PRINT deals it: " + r.toast());
+        *first = *r.pj;
+        rowCopy(*first, *was);
+        ok(!memcmp((const void*)first.get(), (const void*)was.get(), sizeof(Project)), "only the song has changed");
+        *first = *r.pj;
+        r.turn(0, r.pj->row[0].ground ? -1 : 1);
+        ok(!r.ui->rowRound(), "edited, it is the player's song and no Round any more");
+        r.key(Key::SongK);
+        ok(r.ui->rowRound() == 7, "and the edit undone, it is Round 7 again");
+        r.key(Key::SongK);
+        ok(song(*r.pj, *was) && has(r.toast(), "UNDONE: ROUND 7"), "UNDO brings the old song back: " + r.toast());
+        r.shiftKey(Key::Add);
+        ok(song(*r.pj, *first), "the same number deals the same song");
+        r.key(Key::SongK);
+        r.tp.playing = 1;
+        r.shiftKey(Key::Add);
+        ok(song(*r.pj, *was) && has(r.toast(), "STOP FIRST"), "not while anything plays: " + r.toast());
+        r.tp.playing = 0;
+    }
     // PLAY here plays the song from the cursor; elsewhere the Ground on show
     for (int g = 0; g < kGrounds; ++g) { r.pj->sounds[0].engine = core::unit::Drum; laneEd(*r.pj, g, 0).st[0].ov = 1; }   // (something to play)
     r.key(Key::Down);
@@ -1569,6 +1598,26 @@ static void testChordKeyboard() {
     lift();
     r.ui->keyUp(Key::Rec);
     ok(pg.slots[1].degree == 3 && pg.slots[2].degree == 3 && pg.slots[3].degree == 0, "REC held: a chord held for two bars is written in both slots");
+}
+
+// SOURCE, three bars (app/PhraseChords.h): the chords of a card's MIDI file become the Ground's progression; scrolling alone never does that.
+static void testPhraseChords() {
+    Rig r;
+    r.sv.bank = &HostServices::chordPhrase();
+    Progression& pg = r.pj->grounds[r.tp.pat].prog;
+    pg.wander = 20; pg.stack = 1; pg.advance = ADV_WORLD;
+    const Progression was = pg;
+    r.key(Key::Osc2);
+    r.key(Key::Ok);
+    ok(!memcmp(&pg, &was, sizeof pg), "a lane with no phrase: three bars leaves the chords");
+    if (r.ui->mode() != Mode::Source) r.key(Key::Osc2);
+    r.turn(0, 5);
+    ok(phraseAt(*r.pj, r.ui->lane().phrase) && !memcmp(&pg, &was, sizeof pg), "the phrase is on the lane, the Ground keeps its chords");
+    r.key(Key::Ok);
+    ok(pg.length == 4 && pg.rate == 2 && pg.slots[1].degree == 3 && pg.slots[1].flags == kSlotBorrow && pg.slots[3].degree == 6 && pg.advance == ADV_BAR, "three bars: the file's four chords, two bars each");
+    ok(pg.wander == 20 && pg.stack == 1 && has(r.toast(), "CHORDS FROM NIGHT BUS"), "WANDER and STACK stay the player's: " + r.toast());
+    r.key(Key::SongK);
+    ok(!memcmp(&pg, &was, sizeof pg), "UNDO brings the old chords back");
 }
 
 // STEP on a KEY or CHORD lane (H04c): the lane keys are its notes. Stopped they write at the cursor and move it on; with REC they write where
@@ -6384,6 +6433,7 @@ int main() {
     testCost();
     testHarmony();
     testHarmonyHold();
+    testPhraseChords();
     testChordKeyboard();
     testNoteKeys();
     testSongNames();
