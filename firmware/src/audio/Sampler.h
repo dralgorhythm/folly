@@ -92,6 +92,7 @@ class Sampler {
         uint32_t age = 0;
         int startIn = 0, releaseIn = -1;   // samples until the hit starts / the gate ends (-1: not scheduled)
         double pos = 0;
+        float half[5] = {};                // a hit pitched up is read twice a sample: the last reads, oldest first (count-ok: the half-band is seven long)
         int stage = 0;                     // 0 waiting, 1 attack, 2 decay/sustain, 3 release, 4 fast fade (stolen / choked)
         float env = 0, fadeStep = 0;
         float sweepT = 0;                  // seconds since the start, for the cutoff sweep
