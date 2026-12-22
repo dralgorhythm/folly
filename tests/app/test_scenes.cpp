@@ -25,6 +25,8 @@ const Case kCases[] = {
     {"DRUM body", core::unit::Drum, Key::Flt2, {{dr::B_LEVEL, 600}, {dr::B_DECAY, 200}}},
     {"STRING excite", core::unit::String, Key::Flt1, {}},
     {"STRING body", core::unit::String, Key::Flt2, {}},
+    {"METAL excite", core::unit::Metal, Key::Flt1, {}},
+    {"METAL body", core::unit::Metal, Key::Flt2, {}},
 };
 
 std::vector<uint16_t> scene(Rig& r) {

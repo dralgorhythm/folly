@@ -38,7 +38,8 @@ inline const gfx::BackdropShelf& testBackdrops() {
     static const struct { const char* file; core::UnitId id; } kFiles[] = {
         {"fireflies.nbd", core::unit::Fireflies}, {"sandpile.nbd", core::unit::Sandpile}, {"ringing.nbd", core::unit::Ringing},
         {"loom.nbd", core::unit::Loom}, {"constellation.nbd", core::unit::Constellation}, {"tombola.nbd", core::unit::Tombola},
-        {"traffic.nbd", core::unit::Traffic}, {"drum.nbd", core::unit::Drum}, {"string.nbd", core::unit::String}};
+        {"traffic.nbd", core::unit::Traffic}, {"drum.nbd", core::unit::Drum}, {"string.nbd", core::unit::String},
+        {"metal.nbd", core::unit::Metal}};
     constexpr int kN = sizeof kFiles / sizeof kFiles[0];
     static_assert(kN <= cap::kBackdrops, "the test shelf holds every world's backdrop");
     static std::vector<uint8_t> bytes[kN];
@@ -471,6 +472,7 @@ inline const ScreenStateList& screenStates() {
         {"grain_body", [](Rig& r) { r.engine(core::unit::Grain, Key::Flt2, 0); }},
         {"drum_body_play", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt2, 0); r.struckLane(3, 80); }},
         {"string_body_play", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); r.struckLane(3, 80); }},
+        {"metal_body_play", [](Rig& r) { r.engine(core::unit::Metal, Key::Flt2, 0); r.struckLane(3, 40); }},
         // WORLD (U04): the demo set's Ground 1, Fireflies in slot A and Sandpile in B, played a few bars; the lane that taps each world selected
         {"world_fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); }},
         {"world_sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.play(6 * 375); r.key(Key::Osc1); }},

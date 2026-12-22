@@ -8,18 +8,15 @@
 //   NOISE     the feathers it sheds, and BURST how far they fall
 //   VEL HARD  the second bird is the same pluck played softly: the further off, the softer
 // The dots are the way it will fly, so every knob shows without a note.
-#include <math.h>
-
 #include "engines/String.h"
-#include "gfx/ArtPixel.h"
 #include "gfx/scenes/Scene.h"
+#include "gfx/scenes/Shapes.h"
 
 namespace gfx {
 namespace scenes {
 namespace {
 
 namespace st = engines::string;
-using art::kPx;
 
 // Where tools/art/rooftops.py paints the left post and the parapet, in page pixels.
 constexpr int kPost = 108, kLineY = 234, kWall = 393, kShortest = 300, kLongest = 740;
@@ -28,24 +25,6 @@ constexpr uint32_t kWood = 0x5a4030, kWoodLit = 0xa07a50, kSky = 0x4a2c58;
 constexpr int kSwing = 30, kPipeR = 12;         // px the line swings at the pluck; half the pipe's width
 constexpr int kFlyLo = 300, kFlyHi = 3000;      // ms a flight takes: DECAY's own time between these
 constexpr int kFeathers = 8, kPathDots = 9;
-constexpr float kPi = 3.14159265f;
-
-int nearest(float v) { return (int)floorf(v + 0.5f); }
-float root4(float v) { return sqrtf(sqrtf(v)); }   // a long time next to a short one, both to be seen
-
-// A filled round, `rx` by `ry`, its edge to the screen pixel and its columns an art pixel wide.
-void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c) {
-    constexpr int kHalf = 36;
-    int16_t lo[2 * kHalf] = {}, hi[2 * kHalf] = {};
-    const uint8_t pick[2 * kHalf] = {};
-    for (int i = 0; i < kHalf; ++i) {
-        const float x = (float)(i / kPx * kPx + kPx / 2) / rx;
-        const int h = x < 1.0f ? nearest(ry * sqrtf(1.0f - x * x)) : 0;
-        lo[kHalf + i] = lo[kHalf - 1 - i] = (int16_t)(cy - h);
-        hi[kHalf + i] = hi[kHalf - 1 - i] = (int16_t)(cy + h);
-    }
-    cv.columns(cx - kHalf, lo, hi, pick, 2 * kHalf, c, c);
-}
 
 // A bird with its feet at (x, y), its body `r` round; `wings`: 0 folded, 1 up, -1 down.
 void bird(Canvas& cv, int x, int y, float r, int wings, uint32_t c, uint32_t shade) {
@@ -70,7 +49,7 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const uint32_t hot = mix(lane, kLit, 190), shade = mix(lane, kDark, 150);
     const bool on = in.playing && in.ageMs < 60000u;
     const float age = on ? (float)in.ageMs : 0.0f;
-    const float e = on ? expf(-6.9078f * age / decay) : 0.0f;   // how much of the ring is left
+    const float e = on ? expf(-kDb60 * age / decay) : 0.0f;   // how much of the ring is left
     // the line: a slow swing standing for the fast one, quicker for a high string
     const float wob = e * (float)kSwing * cosf(2.0f * kPi * age * 0.001f * (3.0f + 3.0f * (float)(v[st::TUNE] - 240) / 840.0f));
     const int pipe = v[st::TUBE] * len / 1000, free0 = kPost + pipe, freeLen = right - free0;

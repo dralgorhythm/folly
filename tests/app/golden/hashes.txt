@@ -38,8 +38,9 @@ mark 1895b16c00d577b8
 mark_new_moon 0d3d3d641799c481
 mark_nocard c315fc120d89f491
 mark_ready 62babbd3ed98c968
-metal_body 9a3604e6d7c11bdd
-metal_excite 6110442c2a58002a
+metal_body e9138a14605e4142
+metal_body_play 309f3944b69f9274
+metal_excite a4ce35e4d9720d75
 mix1 1f0eeb563bfc02df
 mix_demo ca7d4c34d0fd2314
 mix_solo 855da98aed861afe

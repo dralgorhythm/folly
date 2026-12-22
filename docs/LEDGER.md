@@ -71,6 +71,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | DRUM body | 43 | as DRUM excite |
 | MODAL body | 19 | a lit head runs along the hit; every struck engine's page without a scene works alike (gfx/HitFace.cpp) |
 | FM excite | 31 | as MODAL body |
+| METAL body | 46 | the porch in the snow (gfx/scenes): six weights swing for half a second, two lanterns dim over their DECAY, the snow is blown about |
 | GRAIN cloud | 7 | the grains are dealt again as they end; the sample under them stays |
 | STRING body | 48 | the washing line (gfx/scenes) swings while DECAY rings, with what hangs and sits on it, and the bird flies |
 | WORLD fireflies | 21 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
