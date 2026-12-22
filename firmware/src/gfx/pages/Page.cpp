@@ -198,18 +198,18 @@ static void drawFrost(Canvas& cv, float frost) {
 
 // A light or a shade as wide as the page is sent as whole rows of the screen's tiles, so each stays as it is while the edge goes on: a picture sends the few rows
 // that changed, not all of them.
-void drawMoments(Canvas& cv, const UiFrameState& f, int shade) {
+void drawMoments(Canvas& cv, const UiFrameState& f, bool scene) {
     constexpr int kRow = 20, kRows = kHeight / kRow, kBands = 5;   // board/Lcd.h's tiles
     const Moments& m = f.moments;
     if (m.shade > 0.0f) {   // the top row first, each in kSteps of its own depth
         constexpr float kSteps = 5.0f, kAfter = 1.2f;   // how long the last row waits, in a row's own time
         for (int r = 0; r < kRows; ++r) {
             const float in = m.shade * (1.0f + kAfter) - kAfter * (float)r / kRows, deep = in <= 0.0f ? 0.0f : in >= 1.0f ? 1.0f : (float)(int)(in * kSteps) / kSteps;
-            const int a = jr(deep * (float)shade * (1.0f - (float)r / (kRows + 3)));
+            const int a = jr(deep * (scene ? 115.0f : 55.0f) * (1.0f - (float)r / (kRows + 3)));
             if (a > 0) cv.fill(0, r * kRow, kWidth, kRow, kDark, a);
         }
     }
-    drawFrost(cv, m.frost);
+    drawFrost(cv, scene ? m.frost : m.frost / 6.0f);   // (HOME: in the margins only)
     constexpr int kEach = 18, kTail = kEach * kBands;
     int foot = kHeight, head = kHeight;
     if (m.drop < Moments::kSweepMs) {

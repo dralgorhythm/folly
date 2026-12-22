@@ -382,8 +382,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     cv.pushClip(0, top, kWidth, kMainTop + kMainH - top);
     kModeViews[(int)ui.mode()].draw(cv, ui, f, acc);
     cv.popClip();
-    if (ui.mode() == Mode::World) drawMoments(cv, f, 115);
-    else if (ui.mode() == Mode::Play) drawMoments(cv, f, 55);
+    if (ui.mode() == Mode::World || ui.mode() == Mode::Play) drawMoments(cv, f, ui.mode() == Mode::World);
     if (f.hand) drawHand(cv, ui, f, acc);
     else if (f.shiftMap) drawShiftMap(cv, ui, acc, f.shiftMap);
     drawFrame(cv, ui, f, acc);

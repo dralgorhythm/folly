@@ -55,7 +55,7 @@ const Backdrop* fxBackdrop(const Ui& ui);   // FX SLOTS on a send slot: the plac
 int capX(int i);   // the left edge of knob capsule i (0-3 above, 4-7 below)
 void capsule(Canvas& cv, int x, int y, int w, int h, uint32_t lit = 0, int r = kCapR);   // `lit`: a colour, 0 none
 
-void drawMoments(Canvas& cv, const UiFrameState& f, int shade);   // gfx/Moments.h, over HOME's rows or a World's scene; `shade`: how dark BREAK is at the top, 0..255
+void drawMoments(Canvas& cv, const UiFrameState& f, bool scene);   // gfx/Moments.h, over a World's scene, or HOME's rows: there the names and numbers stay readable
 
 // The one mark of a thing asked for that has not happened yet (a mute, a card, a chord, a Ground): an amber outline round it, pulsing on the beat
 // until it lands. Amber means nothing else on a page.
