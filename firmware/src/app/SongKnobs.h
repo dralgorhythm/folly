@@ -20,6 +20,7 @@
 #include "core/capacity/Hand.h"
 #include "app/Cards.h"
 #include "app/Model.h"
+#include "app/ProjectParts.h"
 #include "app/SongMoves.h"
 #include "core/Capacity.h"
 #include "core/Cold.h"
@@ -266,7 +267,7 @@ class SongKnobs {
         return false;
     }
     int groundOf(const HeldKnob& h) const {
-        return ofGround(h.knob.kind) ? (int)((h.off - offsetof(Project, grounds)) / sizeof(Ground)) : 0;
+        return ofGround(h.knob.kind) ? (int)parts::groundOf(h.off) : 0;
     }
     DBOY_COLD HeldKnob* add(const SongKnob& k, uint32_t off, uint8_t wide, int home) {   // null: no table says what its values are
         HeldKnob& h = log_.k[log_.n];

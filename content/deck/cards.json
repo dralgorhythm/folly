@@ -8,9 +8,9 @@
      "brief": {"bpm": 100, "swing": "medium", "world_a": "Fireflies", "world_b": "Aftershock", "energy": "mid", "poles": "Dust + Haunt", "kit": 1, "key": "D", "scale": "DORIAN", "progression": {"chords": ["i", "IV"], "rate": 2, "stack": 1}, "bars": 2, "a": {"preset": "Scattered"}, "b": {"preset": "Echo corridor", "hear": 2},
                "hand": ["M01", "D04", "M09", "M17", "D12"],
                "lanes": [
-                 {"hits": "X.....x...x..+!.X.....x...x..z+!", "level": 5},
+                 {"hits": "X.....x..ox..xx.X.....x..ox..zxx", "when": "......-..!-..+!.......-..!-..-+!", "level": 5},
                  {"phrase": "LATE SNARE", "level": -36},
-                 {"hits": "x!o+x!o+x!o+x!o+", "world": "A", "channel": "FLY 1", "combine": "both", "level": 10},
+                 {"hits": "xoooxoooxoooxooo", "when": ".!.+.!.+.!.+.!.+", "world": "A", "channel": "FLY 1", "combine": "both", "level": 10},
                  {"phrase": "SHAKER 7", "level": 20},
                  {"world": "B", "channel": "FIRST", "level": 9},
                  {"hits": "x.....x...x.x...", "root": 40, "gate": 24, "notes": [0, 0, 2, 0], "level": 25},
@@ -19,14 +19,14 @@
                  {"world": "A", "channel": "FLY 3", "root": 81, "range": 4, "level": -23}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["III", "IV", "i", "IV"], "rate": 1, "stack": 1}, "lanes": {
-                   "1": {"hits": "X..x..x...x..!x.X..x..x..!x..x!!"},
-                   "3": {"hits": "x!xox!xox!xox!xx", "world": "A", "channel": "FLY 1", "combine": "both"},
+                   "1": {"hits": "X..x..x...x..xx.X..x..x..xx..xxx", "when": "...-..-...-..!-....-..-..!-..-!!"},
+                   "3": {"hits": "xoxoxoxoxoxoxoxx", "when": ".!...!...!...!..", "world": "A", "channel": "FLY 1", "combine": "both"},
                    "6": {"hits": "x..x..x.x.x.x.x.", "root": 40, "gate": 20, "notes": [0, 0, 3, 0, 2, 3, 2]},
                    "7": {"hits": "x..x..x...x..x..", "root": 60, "gate": 32, "chord": "MIN7"},
                    "8": {"hits": "x..x..x.x.......x..x..x.....x...x..x..x.x.......x.....x.....x.x.", "len": 64, "root": 69, "gate": 64, "notes": [4, 3, 4, 6, 5, 4, 3, 0, 4, 3, 4, 7, 5, 3, 2, 1]}}},
                  {"energy": "low", "progression": {"chords": ["IV", "i"], "rate": 2, "stack": 1}, "lanes": {
                    "1": null,
-                   "2": {"hits": "+...+...+.+.++!!"},
+                   "2": {"hits": "x...x...x.x.xxxx", "when": "+...+...+.+.++!!"},
                    "3": null,
                    "6": {"hits": "x_______________", "root": 40, "notes": [0]},
                    "7": {"hits": "x_______________", "root": 60, "chord": "MIN7"}}}]}},
@@ -362,10 +362,10 @@
      "brief": {"bpm": 84, "swing": "heavy", "world_a": null, "world_b": null, "energy": "mid", "poles": "Dust + Haunt", "kit": 13, "key": "D", "scale": "MINOR", "progression": {"chords": ["i", "VI", "iv", "v"], "rate": 1}, "bars": 4,
                "hand": ["M17", "D07", "M02", "M25", "D10"],
                "lanes": [
-                 {"hits": "x......x..x.+...x..x......x..x+!", "len": 32, "level": 10},
-                 {"hits": "....x..+..!.x.!o", "len": 16, "lean": 6},
+                 {"hits": "x......x..x.xx..x..x......x..xxx", "when": ".......-..-.+!.....-......-..-+!", "len": 32, "level": 10},
+                 {"hits": "....x..x.oo.x.xo", "when": ".......+.+!...!.", "len": 16, "lean": 6},
                  {"phrase": "SHAKER 7", "level": 30},
-                 {"hits": "x.!x.x.+x.x!.", "len": 13, "level": -90},
+                 {"hits": "xoxx.xoxx.xx.", "when": ".+!...!+...!.", "len": 13, "level": -90},
                  {"hits": "......x....x..", "len": 14},
                  {"hits": "x_____.x__x__.x_x_____..x____.x_", "len": 32, "root": 40, "notes": [0, 0, 4, 0, 2, 0, 1], "level": 0},
                  {"phrase": "SUS RHYTHM", "level": 60},
@@ -374,13 +374,13 @@
                  {"hits": "................x_______________........y_______________........", "len": 64, "root": 84, "notes": [4, 2], "level": -10}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["VI", "VII", "i", "v"], "rate": 1}, "lanes": {
-                   "1": {"hits": "x.....x...x..!x.x.....x..x..x!!!", "len": 32},
+                   "1": {"hits": "x.....x...x..xx.x.....x..x..xxxx", "when": "......-...-..!-.......-..-..-!!!", "len": 32},
                    "6": {"hits": "x___x_x_x___x_x_", "root": 40, "notes": [0, 2, 3, 0, 3, 2]},
                    "8": {"hits": "x_x_x_x_x_x_x_x_", "root": 69, "pitch": "chord", "notes": [0, 2, 3, 4, 5, 4, 3, 2]},
                    "10": {"hits": "x_____x_x___x___x_____x_x___x___x_____x_x_______x___x___x_______", "len": 64, "root": 84, "notes": [2, 4, 2, 0, 3, 4, 3, 1, 4, 7, 4, 6, 4, 1]}}},
                  {"energy": "low", "progression": {"chords": ["VI", "iv", "i", "v"], "rate": 1}, "lanes": {
                    "1": null,
-                   "2": {"hits": "+...+...+.+.++!!"},
+                   "2": {"hits": "x...x...x.x.xxxx", "when": "+...+...+.+.++!!"},
                    "3": null,
                    "4": null,
                    "5": null,
@@ -398,8 +398,8 @@
      "brief": {"bpm": 160, "swing": "none", "world_a": null, "world_b": null, "energy": "mid", "poles": "Glitch + Haunt", "kit": 14, "key": "F", "scale": "MINOR", "progression": {"chords": ["VI", "VII", "i", "v"], "rate": 1}, "bars": 4,
                "hand": ["M13", "M14", "M30", "M24", "D08"],
                "lanes": [
-                 {"phrase": "PUMP KICK", "level": -111},
-                 {"hits": "....x..+..!.x.+!", "level": -31},
+                 {"phrase": "PUMP KICK", "when": "....-.......-.-.", "level": -111},
+                 {"hits": "....x..x.oxox.xx", "when": ".......+.+!+..+!", "level": -31},
                  {"phrase": "TRAP ROLL", "level": -11},
                  {"hits": "..x...x...x.x.x...x...x...x.x.x...x...x...x.x.x...x...x.x.x.xxxx", "len": 64, "pitch": "key", "root": 60, "notes": [4, 4, 4, 7, 4, 4, 6, 6, 8, 6, 4, 4, 7, 4, 7, 6, 6, 4, 4, 6, 6, 6, 6], "gate": 10, "level": -31},
                  {"hits": "x.xxx.xx.xxx.xxx", "root": 40, "notes": [0], "gate": 24, "level": -111},
@@ -407,16 +407,16 @@
                  {"phrase": "FILTER STAB", "level": -41},
                  {"hits": "x__x__x_x__x__x_x__x__x_x__x__x_x__x__x_x__x__x_x_x_x_x_x_x_x_x_", "len": 64, "root": 72, "notes": [9, 8, 7, 4, 7, 8, 9, 8, 7, 6, 7, 8, 9, 8, 7, 4, 7, 9, 8, 8, 7, 6, 4, 6, 7, 8], "level": -11},
                  {"phrase": "HYPER ARP", "root": 72, "level": -51},
-                 {"hits": "..!...+.......4...!...+....x..4.", "len": 32, "level": -41}],
+                 {"hits": "o.xoo.xoo.xoo.4xo.xoo.xoo.xxo.4o", "when": "+.!+!.+!+.!+!..!+.!+!.+!+.!.!..!", "len": 32, "level": -41}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["VI", "VII", "i", "III"], "rate": 1}, "lanes": {
-                   "1": {"hits": "x...x...x...x...x...x...x...x!!!", "len": 32},
-                   "2": {"hits": "....x..!..!.x.!x....x..!..!.x!!x", "len": 32},
+                   "1": {"hits": "x...x...x...x...x...x...x...xxxx", "when": "....-.......-.......-.......-!!!", "len": 32},
+                   "2": {"hits": "....x..x..x.x.xx....x..x..x.xxxx", "when": ".......!..!...!........!..!..!!.", "len": 32},
                    "8": {"hits": "x_____x_____x___x_____x_____x___x_____x_____x___x__x__x___x_x_x_", "len": 64, "root": 72, "notes": [9, 12, 11, 10, 8, 13, 11, 9, 7, 11, 10, 9, 6, 7, 8]},
-                   "10": {"hits": "..x..x..x..x..4!..x..x..x..x.x.4", "len": 32}}},
+                   "10": {"hits": "..x..x..x..x..4x..x..x..x..x.x.4", "when": "...............!................", "len": 32}}},
                  {"energy": "low", "lanes": {
                    "1": null,
-                   "2": {"hits": "+...+...+.+.++!!"},
+                   "2": {"hits": "x...x...x.x.xxxx", "when": "+...+...+.+.++!!"},
                    "3": null,
                    "4": null,
                    "5": null,
