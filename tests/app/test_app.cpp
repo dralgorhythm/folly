@@ -403,6 +403,8 @@ static void testBasics() {
     r.tap(4); ok(r.ui->sel() == 4 && r.ui->part() == 4, "layer key 5 selects lane 5 and its sound");
     r.key(Key::Mute); ok(r.ln().mute, "mute"); r.key(Key::Mute);
     r.key(Key::Glob); ok(r.ui->part() == 4 && r.ui->sel() == 4 && r.ui->mode() == Mode::Play, "DECK is not built yet: the selected lane stays, so does the screen");
+    r.key(Key::Right); r.key(Key::Right); r.key(Key::Left); ok(r.tp.pat == 1 && r.ui->sel() == 4, "HOME: the arrows change the Ground, the lane stays"); r.key(Key::Left);
+    r.key(Key::Left); ok(r.tp.pat == 0, "and stop at the first");
     // STEP
     r.tap(0); r.step(); ok(r.ui->mode() == Mode::Step, "STEP mode");
     auto L = r.ln();

@@ -24,7 +24,7 @@ The device's messages say what happened; this page says how. Every page key open
 | − | press | HARMONY | the slot's chord a degree down |
 | − | press | FX | SLOTS: the row below (the desk: the lane after) |
 | ◁ | press | anywhere | the page's face before (a page of one face: the lane before) |
-| ◁ | SHIFT + | HOME | the Ground before |
+| ◁ | press | HOME | the Ground before |
 | ◁ | SHIFT + | STEP | the cursor back one step |
 | ◁ | SHIFT + | HARMONY | the slot cursor back one slot |
 | three bars | press | STEP | the step under the cursor on or off |
@@ -34,7 +34,7 @@ The device's messages say what happened; this page says how. Every page key open
 | three bars | SHIFT + | SOUNDS | save the lane's sound as a preset; on a kit or an alternate, swap now instead of on the bar |
 | three bars | press | FX | the desk: open the SLOTS row of the knob turned last; SLOTS: back to the desk |
 | ▷ | press | anywhere | the page's face after (a page of one face: the lane after) |
-| ▷ | SHIFT + | HOME | the Ground after |
+| ▷ | press | HOME | the Ground after |
 | ▷ | SHIFT + | STEP | the cursor on one step |
 | ▷ | SHIFT + | HARMONY | the slot cursor on one slot |
 | C | press | anywhere | copy the lane's rhythm and steps (never its sound) |

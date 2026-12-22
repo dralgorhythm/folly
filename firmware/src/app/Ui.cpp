@@ -728,11 +728,6 @@ void Ui::pressKey(Key k) {
         case Key::Lane: setMode(Mode::Play); break;   // HOME (design 11.3)
         case Key::SongK: undo(ps.shift); break;        // UNDO; SHIFT: REDO
         case Key::Left: case Key::Right:   // the faces of the page; on a page of one face, the lanes
-            if (ps.shift && ps.mode == Mode::Play) {   // SHIFT + ◁ ▷ on HOME: the Ground before or after (until DECK holds them: design L9)
-                const int from = tp_.nextPat >= 0 ? tp_.nextPat : tp_.pat;
-                selectPattern(clampi(from + (k == Key::Right ? 1 : -1), 0, kGrounds - 1));
-                break;
-            }
             if (!stepFace(k == Key::Right ? 1 : -1)) selectLane((ps.sel + (k == Key::Right ? 1 : kLanes - 1)) % kLanes);
             break;
         // on a screen with a list (SONG rows, BROWSE, FX views, PROJECT card slots) the mode takes up/down; elsewhere they pick a lane
