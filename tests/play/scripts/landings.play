@@ -1,6 +1,6 @@
 # Landings (P01 #166, core/Landing.h): MUTE lands on the bar line, SHIFT + MUTE on the next step, and the audio interrupt applies both, so the
 # muted lane's last hit and its first one back are exact in the hit list, and each landing's tick is pinned in the `lands` lines.
-project 0
+project boot
 seed 1
 bars 9
 1.1.0 key Play tap

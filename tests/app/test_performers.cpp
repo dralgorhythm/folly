@@ -68,7 +68,7 @@ std::vector<const CardDef*> tableCards() {
     return v;
 }
 void deal(Rig& r, int factory) {
-    makeFactoryRow(factory, *r.pj);
+    makeFactoryProject(factory, *r.pj);
     projects(r, 0);
     save(r);
 }
@@ -92,7 +92,7 @@ void slotsAreApart() {
 void twoOnTheRest() {
     for (int rest = EN_BREAK; rest <= EN_PEAK; ++rest) for (int how = 0; how < 3; ++how) {
         Project pj;
-        makeFactoryRow(0, pj);
+        makeFactoryProject(0, pj);
         pj.grounds[0].rest = (uint8_t)rest;
         const auto song = copyOf(pj);
         const CardCtx c{0, 0, nullptr};
@@ -113,7 +113,7 @@ void everyCard() {
     for (const CardDef* d : tableCards()) {
         const std::string n = d->name;
         Rig r;
-        makeFactoryRow(1, *r.pj);
+        makeFactoryProject(1, *r.pj);
         projects(r, 1);
         save(r);
         const auto other = copyOf(*r.pj);
@@ -214,7 +214,7 @@ void cardDuringATurn() {
     static const char* const keys[] = {"D07", "D06", "M04"};
     for (int held = 0; held < 2; ++held) for (const char* k : keys) for (int lift = 0; lift < 2; ++lift) for (int late = 0; late < 2; ++late) {
         Rig r;
-        makeFactoryRow(0, *r.pj);
+        makeFactoryProject(0, *r.pj);
         Ground& g = r.pj->grounds[0];
         if (g.worlds[1].type == core::kNoUnit) { g.worlds[1] = g.worlds[0]; g.worlds[1].seed ^= 77; }
         for (int i = 0; i <= cap::kWorldKnobs; ++i) { knobOf(g.worlds[0], i) = 30; knobOf(g.worlds[1], i) = 60; }   // (MISCHIEF too, Gremlins')
@@ -260,7 +260,7 @@ void everyCardUnderTemp() {
     for (const CardDef* d : tableCards()) for (int order = 0; order < 4; ++order) for (int high = 0; high < 2; ++high) {
         static const char* const kOrders[] = {"hold, land, let go, lift", "hold, land, lift, let go", "land, hold, lift, let go", "land, hold, let go, lift"};
         Rig r;
-        makeFactoryRow(0, *r.pj);
+        makeFactoryProject(0, *r.pj);
         Project& pj = *r.pj;
         Ground& g = pj.grounds[0];
         g.worlds[0].type = d->nFx && d->fx(0).target == CardTarget::World ? (uint8_t)d->fx(0).arg : g.worlds[0].type;
@@ -315,7 +315,7 @@ void everyCardUnderTemp() {
 void roomIsMeasuredAtHome() {
     for (int full = 0; full < 2; ++full) {   // full: the song's own value is at the end, and TEMP holds it in the middle
         Rig r;
-        makeFactoryRow(0, *r.pj);
+        makeFactoryProject(0, *r.pj);
         const CardDef* d = cardById(cardId("D07"));
         const CardFx& f = d->fx(0);
         const core::ParamDef& p = engines::colour::kParamDefs[f.index];
@@ -352,7 +352,7 @@ void randomSets() {
         static const char* const kKinds[] = {"cards", "TEMP", "cards and TEMP", "cards, TEMP and kits"};
         const std::string who = std::string(kKinds[kind]) + ", seed " + std::to_string(n);
         Rig r;
-        makeFactoryRow(1, *r.pj);
+        makeFactoryProject(1, *r.pj);
         projects(r, 1);
         save(r);
         deal(r, 0);
