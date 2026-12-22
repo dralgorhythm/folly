@@ -5,12 +5,15 @@ card's rules, with a provenance line per file. tools/bake_pack.py check runs the
     sample_pack.py build PACKDIR     fetch each upstream file (pinned commit, sha256 checked; cached in ~/.cache/folly-packs), cut it,
                                      and rewrite PACKDIR/Sample/, PACKDIR/CREDITS.TXT. The one step that needs the network.
     sample_pack.py check [PACKDIR]   no network: what is on disk is what samples.json lists and keeps the rules; exit 1 on a finding
+    sample_pack.py levels [check]    each file's level, measured (tools/phrase_level.py, so tests/build/card_kit) and written to its TAGS.TXT;
+                                     check: exit 1 when one is over a dB off
     sample_pack.py --self-test       planted faults are each reported
 
 Folder convention (C01's, plus samples): content/packs/NAME/ holds src/samples.json, CREDITS.TXT and Sample/<FOLDER>/*.wav; the card gets
 /Sample/<FOLDER>/ (the sampler's folders: tools/make_sd_content.py copies them) and /CATHODE/PACKS/NAME/CREDITS.TXT. FOLDER is the pack's
 prefix and a role, at most 11 characters (the board's category name: "ATTIC SNARE"). Each folder has a TAGS.TXT, one line a file,
 tab-separated: file name, role, root note (MIDI, or -), loudness (RMS dBFS), tempo (-), seconds: the columns of tools/sample_prep.py's,
+then level: the dB every hit of the file takes (app/SampleLib.h SampleItem::level) so that the files of a role play equally loud (LEVELS). It is
 per folder so packs and your own samples never write the same file (the device reads them in C11 #339).
 
 src/samples.json: "upstream" {name, repo, commit, licence, author, url}: where every file comes from; "prefix"; "caps" {ROLE: seconds}
@@ -26,7 +29,7 @@ is; "role" is what the device tags it with, "-" for none. "make" is tools/sample
 CC0-1.0, CC-BY-3.0 or CC-BY-4.0 (NC, ND, private or stock refused: E10); every file listed, every listed file there, 48 kHz
 mono 16-bit; a Floor or Motion one-shot, and foley, at most 1.5 s (E8), a loop at most LOOP_LIMIT; the pack at most MAX_MB; names at most 23 printable characters, unique per
 folder; CREDITS.TXT and each TAGS.TXT exactly what the data makes."""
-import hashlib, json, math, os, struct, sys, tarfile, tempfile, urllib.parse, urllib.request
+import hashlib, json, math, os, re, struct, sys, tarfile, tempfile, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -43,6 +46,11 @@ LOOP_LIMIT = 8.0        # s: a loop is the cache's budget (design 16.5)
 MAX_MB = 6.0            # T45: the first factory pack, under 6 MB on the card
 FOLDER_LEN = 11         # the board's category name (app/SampleLib.h)
 FADE_S = 0.02
+# LUFS of a role's phrase (tools/phrase_level.py) at COLOUR LEVEL and trim 0: about what the packs' files of that role had by themselves, so the
+# offsets go both ways. A sampler lane's start trim (app/Panel.cpp samplerStartTrim) is the way from here to content/engines/presets.json's targets.
+LEVELS = {"KICK": -31.0, "SNARE": -36.0, "HAT": -33.0, "RIDE": -33.0, "PERC": -34.0, "TOM": -34.0, "BASS": -25.0, "CHORD": -25.0, "LEAD": -25.0,
+          "PAD": -25.0, "BREAK": -29.0, "VOX": -25.0}
+LEVEL_MAX, LEVEL_TOL = 24.0, 1.0   # dB: the device's range (app/SampleLib.cpp), and how far `levels check` lets a file be off
 
 
 def folder_of(data, s):
@@ -119,7 +127,7 @@ def tags_line(name, role, pcm, note=None, bpm="-"):
     x = sp.np.frombuffer(pcm, "<i2").astype(sp.np.float64) / 32768.0
     root = note or (sp.root_note(x) if role == "TOM" else None)
     rms = sp.db(float(sp.np.sqrt(sp.np.mean(x * x))))
-    return "%s.wav\t%s\t%s\t%.1f\t%s\t%.3f" % (name, role, root if root is not None else "-", rms, bpm, len(x) / RATE)
+    return "%s.wav\t%s\t%s\t%.1f\t%s\t%.3f\t0.0" % (name, role, root if root is not None else "-", rms, bpm, len(x) / RATE)
 
 
 def credits(data):
@@ -210,9 +218,9 @@ def read_wav16(path):
 
 def tags_ok(line, s, pcm):
     """Whether a TAGS.TXT line is this sample's: name, role, tempo, a voice's root, and seconds as the file is (loudness and a tom's root are
-    build's, unchecked)."""
+    build's, unchecked; its level is `levels check`'s)."""
     f = line.split("\t")
-    return len(f) == 6 and f[0] == s["name"] + ".wav" and f[1] == s["role"] and f[2] == (root_of(s) or f[2]) and f[4] == bpm_of(s) and f[5] == "%.3f" % (len(pcm) / 2 / RATE)
+    return len(f) == 7 and re.fullmatch(r"-?\d+\.[05]", f[6]) and abs(float(f[6])) <= LEVEL_MAX and f[0] == s["name"] + ".wav" and f[1] == s["role"] and f[2] == (root_of(s) or f[2]) and f[4] == bpm_of(s) and f[5] == "%.3f" % (len(pcm) / 2 / RATE)
 
 
 def check_pack(d, log=print):
@@ -318,7 +326,40 @@ def build(d):
         shutil.rmtree(sdir)
     os.replace(tmp, sdir)
     open(os.path.join(d, "CREDITS.TXT"), "w").write(credits(data))
-    return 1 if check_pack(d) else 0
+    return 1 if check_pack(d) or levels([d]) else 0
+
+
+def levels(packs, check=False):
+    """Each file's level: how far its role's phrase sits from LEVELS, to half a dB. Written to TAGS.TXT, or compared with it; returns how many are off."""
+    import engine_presets as ep, phrase_level
+    engs_colour = [p["def"] for p in ep.engines()[1]]
+    sampler = int(re.search(r"\bSampler = (\d+)", open(os.path.join(REPO, "firmware/src/core/Id.h")).read()).group(1))
+    sounds, want = [], {}
+    for d in packs:
+        data = json.load(open(os.path.join(d, "src", "samples.json")))
+        for s in data["samples"]:
+            f = "%s/%s.wav" % (folder_of(data, s), s["name"])
+            want[f] = LEVELS[s["role"] if s["role"] != "-" else s["folder"]]
+            sounds.append({"tag": f, "unit": sampler, "role": 0 if s["role"] == "-" else ep.prs.ROLES.index(s["role"]), "colour": engs_colour,
+                           "files": [(f, os.path.join(d, "Sample", f))], "set": {"SLICE\tMODE": "SYNC"} if s.get("folder") == "BREAK" else {}})
+    now = phrase_level.measure(sounds)
+    off = 0
+    for d in packs:
+        for folder in sorted(os.listdir(os.path.join(d, "Sample"))):
+            p = os.path.join(d, "Sample", folder, "TAGS.TXT")
+            lines = [l.split("\t") for l in open(p).read().splitlines()]
+            for l in lines:
+                f = "%s/%s" % (folder, l[0])
+                level = max(-LEVEL_MAX, min(LEVEL_MAX, round((want[f] - now[f]) * 2) / 2))
+                if len(l) != 7 or abs(float(l[6]) - level) > LEVEL_TOL:
+                    off += 1
+                    print("%s: level %s dB, measured %.1f" % (f, l[6] if len(l) == 7 else "none", level))
+                if not check:
+                    l[6:] = ["%.1f" % (level + 0.0)]
+            if not check:
+                open(p, "w").write("".join("\t".join(l) + "\n" for l in lines))
+    print("sample_pack levels: %d files, %d %s" % (len(sounds), off, "FAILED: over %.0f dB off (tools/sample_pack.py levels)" % LEVEL_TOL if check and off else "moved" if off else "off"))
+    return off if check else 0
 
 
 def sample_packs():
@@ -367,7 +408,7 @@ def self_test():
         os.makedirs(os.path.join(d, "Sample", "T KICK"))
         pcm = struct.pack("<%dh" % (RATE // 2), *[int(16000 * math.sin(i * 0.05)) for i in range(RATE // 2)])
         open(os.path.join(d, "Sample", "T KICK", "One.wav"), "wb").write(wav_bytes(pcm))
-        open(os.path.join(d, "Sample", "T KICK", "TAGS.TXT"), "w").write("One.wav\tKICK\t-\t-9.0\t-\t0.500\n")
+        open(os.path.join(d, "Sample", "T KICK", "TAGS.TXT"), "w").write("One.wav\tKICK\t-\t-9.0\t-\t0.500\t-3.5\n")
         open(os.path.join(d, "CREDITS.TXT"), "w").write(credits(good))
         quiet = lambda *a: None
         if check_pack(d, quiet):
@@ -392,6 +433,8 @@ def main(argv):
         for d in argv[1:] or sample_packs():
             bad += bool(check_pack(d))
         return 1 if bad else 0
+    if argv in (["levels"], ["levels", "check"]):
+        return 1 if levels(sample_packs(), len(argv) == 2) else 0
     if argv[:1] == ["--self-test"]:
         return self_test()
     print(__doc__)

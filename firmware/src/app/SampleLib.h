@@ -17,6 +17,7 @@ constexpr int kSampleNameLen = 24;
 struct SampleItem {
     char name[kSampleNameLen];
     uint8_t cat;                 // index into SampleLib::cats (never 0: 0 is ALL)
+    int8_t level;                // its loudness match, 0.5 dB, from TAGS.TXT: every hit takes it, so files of a folder play equally loud (0: as recorded)
     uint16_t standIn;            // while the card is still being read for this one: the sample a hit plays instead (its number + 1; 0: none)
     uint32_t length;             // frames
     uint32_t rate;               // Hz
@@ -47,7 +48,7 @@ struct SampleLib {
     int catStep(int c, int dir, bool all) const;   // the nearest category that way that has samples, or c at the end. `all`: ALL is one of them
     int catsInUse(int c, int& place) const;        // how many categories have samples, and c's place among them, from 0
     // Tags (research/instrument-design.md 16.5, C11). A folder's TAGS.TXT (tools/sample_prep.py, tools/sample_pack.py) has a line a
-    // file: name, role, root (MIDI or -), then columns read elsewhere, tab-separated, # comments. Tags samples first..end-1 (one
+    // file: name, role, root (MIDI or -), three columns read elsewhere, and level (dB), tab-separated, # comments. Tags samples first..end-1 (one
     // folder's) by file name, capitals not counted; returns how many. `text` need not end on a whole line: the rest is left over.
     // A sample no line names keeps the role its folder's name gives (roleOfFolder).
     int applyTags(int first, int end, const char* text, size_t n, size_t* used = nullptr);

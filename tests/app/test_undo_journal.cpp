@@ -31,6 +31,18 @@ static void against(size_t size, size_t room, size_t most, int takes, uint32_t s
     std::vector<int> tags;
     size_t at = 0;
     long undone = 0, redone = 0, forgotten = 0;
+    const int cells = 7;   // an undo in parts: a stretch of cells in the middle, some at a time (count-ok: fewer than 32)
+    const size_t cell = size / 10;
+    j.cells(size / 5, cell, cells);
+    const auto turn = [&](bool back) {
+        if (r(2)) return back ? j.undo() : j.redo();
+        if (!j.turn(back)) return false;
+        const uint32_t some = (uint32_t)r(1u << cells);
+        const auto part = [&](uint32_t which, bool others) { for (j.aim(which, others); j.pick();) j.place(); };
+        part(~some, true);
+        for (int c = 0; c < cells; ++c) if (some >> c & 1) part(1u << c, false);
+        return true;
+    };
     bool good = true, named = true;
     for (int step = 0; step < 3000 && good; ++step) {
         const size_t what = r(10);
@@ -54,14 +66,14 @@ static void against(size_t size, size_t room, size_t most, int takes, uint32_t s
         } else if (what < 8) {
             const bool could = j.undos() > 0;
             if (could) named = named && j.undoTag().id == tags[at - 1];
-            const bool did = j.undo();
+            const bool did = turn(true);
             good = good && did == could;
             if (did) { --at; ++undone; }
             else forgotten += at > 0;
         } else {
             const bool could = at + 1 < past.size();
             if (j.redos()) named = named && j.redoTag().id == tags[at];
-            const bool did = j.redo();
+            const bool did = turn(false);
             good = good && did == could;
             if (did) { ++at; ++redone; }
         }

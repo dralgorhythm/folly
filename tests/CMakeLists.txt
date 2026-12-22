@@ -65,7 +65,8 @@ add_executable(storage_test storage/test_storage.cpp storage/test_card.cpp stora
     ${FW}/app/MidiMap.cpp ${FW}/app/MidiPhrase.cpp ${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c
     ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c ${FF}/src/ffunicode.c)
 target_include_directories(storage_test PRIVATE storage storage/hal ${FW} ${FF}/App ${FF}/Target ${FF}/src)
-target_compile_definitions(storage_test PRIVATE ENABLE_DCACHE=1 DBOY_BOARD_SESSION=1 DBOY_KEEP_PLAYING=1 SD_DMA_REACHES=sd_model_reaches DBOY_COST_LEAN=1 DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops")
+target_compile_definitions(storage_test PRIVATE ENABLE_DCACHE=1 DBOY_BOARD_SESSION=1 DBOY_KEEP_PLAYING=1 SD_DMA_REACHES=sd_model_reaches DBOY_COST_LEAN=1 DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops"
+    DBOY_ENGINE_PRESETS="${CMAKE_CURRENT_SOURCE_DIR}/../content/engines" DBOY_KIT_ALTS="${CMAKE_CURRENT_SOURCE_DIR}/../content/kits/ALTS.TXT")
 set_source_files_properties(${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c
     ${FF}/src/ffunicode.c PROPERTIES COMPILE_OPTIONS -w)
 add_test(NAME storage COMMAND storage_test)
@@ -422,7 +423,7 @@ target_link_libraries(starter_level_test PRIVATE fw_dsp)
 target_compile_options(starter_level_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME starter_level COMMAND starter_level_test)
 # The card kits' bench (M27): tools/card_kits.py writes, levels and plays content/kits/card.json through it. Not a test.
-add_executable(card_kit app/card_kit.cpp $<FILTER:$<TARGET_PROPERTY:demo_listen_test,SOURCES>,EXCLUDE,test_demo_listen>)
+add_executable(card_kit app/card_kit.cpp ../firmware/src/audio/WaveBanks.cpp $<FILTER:$<TARGET_PROPERTY:demo_listen_test,SOURCES>,EXCLUDE,test_demo_listen>)
 target_include_directories(card_kit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_compile_definitions(card_kit PRIVATE DBOY_COST_LEAN=1)
 target_link_libraries(card_kit PRIVATE fw_dsp)
@@ -595,6 +596,12 @@ add_executable(recovery_test board/test_recovery.cpp)
 target_include_directories(recovery_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(recovery_test PRIVATE -Wall -Wextra)
 add_test(NAME recovery COMMAND recovery_test)
+
+# The late-block counter (firmware/src/audio/LateBlocks.h) against a DMA that goes round whatever the CPU does, held for every length up to six blocks
+add_executable(late_blocks_test board/test_late_blocks.cpp)
+target_include_directories(late_blocks_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(late_blocks_test PRIVATE -Wall -Wextra)
+add_test(NAME late_blocks COMMAND late_blocks_test)
 
 # The SDRAM test's march (firmware/src/memory/MemoryTest.h) finds every broken bit and address line
 add_executable(memory_march_test board/test_memory_test.cpp)

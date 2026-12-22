@@ -40,7 +40,6 @@ DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineCo
         out.grounds[g].rest = pj.grounds[g].rest;
         out.grounds[g].swing = pj.grounds[g].swing;
     }
-    for (int l = 0; l < kLanes; ++l) out.sounds[l].mute = ownMute(pj, tp, l);
     tempHome(out, tp.temp);
     CardTable t = tp.cards;
     knobsHome(out, tp.knobs, t);
@@ -78,7 +77,7 @@ DBOY_COLD inline void performersHome(Project& pj, Transport& tp, EngineControl& 
     tempHome(pj, tp.temp);
     knobsHome(pj, tp.knobs, tp.cards);
     tp.knobs.n = 0;
-    songMutesHome(pj, tp);
+    songMutesHome(tp);
     landingsGone(tp);
 }
 
@@ -130,7 +129,7 @@ class Performers final : public TempOverlay {
     // The song stops: its cards, its mutes and its knobs go home.
     DBOY_COLD void songGoes(core::Tick t, const uint16_t* hits) {
         tp_.cards.songGoes(pj_, ctx(0, hits), [&](int s, uint16_t id) { probe(core::ProbeKind::CardLift, t, s, id >> 8, id & 0xff); });
-        songMutesHome(pj_, tp_);
+        songMutesHome(tp_);
         knobs_.leave(*this);
     }
     __attribute__((noinline)) void cardsMove(core::Tick t, uint32_t place, const uint16_t* hits) {
@@ -198,7 +197,7 @@ class Performers final : public TempOverlay {
     void drop() { nGlide_ = 0; tp_.temp.gliding = 0; }   // (they were another song's, or another kit's)
 
    private:
-    CardCtx ctx(int sel, const uint16_t* hits) { return CardCtx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), (uint8_t)sel, hits, this}; }
+    CardCtx ctx(int sel, const uint16_t* hits) { return CardCtx{(uint8_t)(tp_.pat < kGrounds ? tp_.pat : 0), (uint8_t)sel, hits, this, tp_.songMutes, tp_.songMuted}; }
     void probe(core::ProbeKind kind, core::Tick t, int a, int b, int c) const {
         if (probe_) probe_(probeCtx_, core::ProbeEvent{t, kind, (uint8_t)a, (uint8_t)b, (uint8_t)c});
     }

@@ -71,7 +71,8 @@ class Ui : public Panel, public ViewSource {
     bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
     bool soloing() const { return solo_ != 0; }
     bool soloed(int lane) const { return solo_ >> lane & 1; }
-    bool laneHeard(int lane) const { return app::laneHeard(tp_.solo, lane, pj_.sounds[lane].mute != 0); }   // not muted, or picked by a solo
+    bool muted(int lane) const { return laneMuted(pj_, tp_, lane); }   // by the hand, the song or a card (Transport.h)
+    bool laneHeard(int lane) const { return app::laneHeard(tp_.solo, lane, laneMuted(pj_, tp_, lane)); }   // not muted, or picked by a solo
     bool muteHeld() const { return muteDown_; }   // M held: the lane keys mute their lanes
     bool handHeld() const { return handDown_; }   // HAND held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);
@@ -292,6 +293,7 @@ class Ui : public Panel, public ViewSource {
 
     // ---- undo and redo (UNDO, SHIFT + UNDO): app/Undo.h has the bytes, the panel's own state is put straight here
     void undo(bool again);   // `again`: redo
+    uint32_t idleGrounds() const;
     void undoNow(bool again);
     enum : uint8_t { DueNone, DueUndo, DueRedo };
     uint8_t undoDue_ = DueNone;   // pressed while TEMP's values were on their way home: it waits for them
@@ -348,7 +350,7 @@ class Ui : public Panel, public ViewSource {
     void chordKey(int key);   // INFO held + a lane key (H04b)
     void playChord(int degree, bool borrow, bool again);   // it lands, or (stopped) is written; `again`: a held chord for one more bar, said once
     ChordKeys chordKeys_;
-    Temp::Edit tempTurn(const Bind* bd, int d, const TempEdit* to = nullptr, uint16_t group = 0);   // a turn of `bd` by `d`, or `to` set to `d`. `group`: MIX lanes whose knob turns along. TEMP held keeps what it moved
+    Temp::Edit tempTurn(const Bind* bd, int d, const TempEdit* to = nullptr, uint16_t group = 0);   // a turn of `bd` by `d`, `to` set to `d`, or neither: MORPH at `d`. `group`: MIX lanes whose knob turns along. TEMP held keeps what it moved
     // CC learn (app/Learned.h): HARMONY held, the knob turned last waits for a controller to move, until the next key
     LearnedList learned_;
     KnobRef learnKnob_;
@@ -358,6 +360,10 @@ class Ui : public Panel, public ViewSource {
     bool learnTurn(const Bind& bd, int d, const char* name);
     bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller
     void learnFrom(int cc, int channel);
+    MorphHold morph_;           // MORPH (app/Learned.h): what the last TEMP hold turned
+    bool morphing_ = false;     // the pedal holds TEMP, not the key
+    int8_t morphWant_ = -1;     // the pedal's last word, not acted on yet (-1: none)
+    void morphTo(int cc);
     void noteKey(int key);
     void throwSet(int lane, int slot, bool on);
     uint32_t laneDownAt_ = 0;

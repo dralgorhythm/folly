@@ -129,7 +129,7 @@ void sectionCards() {
                 const RoleGroup g = roleDesc(pj->sounds[l].role).group;
                 const bool in = floor ? g == RoleGroup::Floor : g == RoleGroup::Harmony || g == RoleGroup::Air;
                 any = any || (in && !song->sounds[l].mute);
-                ok(pj->sounds[l].mute == (in ? 1 : song->sounds[l].mute), std::string(s.name) + ": " + key + " mutes its section and no other lane");
+                ok(t.mutes(l) == (took && in) && pj->sounds[l].mute == song->sounds[l].mute, std::string(s.name) + ": " + key + " mutes its section and no other lane, and writes no mute");
             }
             ok(took == any, std::string(s.name) + ": " + key + " lands when its section plays");
             if (took) t.lift(*pj, CardSlot::Where, c);
@@ -447,22 +447,14 @@ void songOf(Project& pj, const std::vector<const CardDef*>& cards, Rnd&& rnd) {
         rowEventAdd(pj, slot, (uint32_t)rnd(cap::kStepsPerBar), l);
     }
 }
-bool mutes(const CardDef& d) {
-    for (int f = 0; f < d.nFx; ++f) if (d.fx(f).what == CardDo::Mute) return true;
-    return false;
-}
-
 // Random sets: cards, TEMP, both, both with kits, and the same over a song that moves knobs, mutes and lands cards itself, with saves and loads all along. At the end every card is lifted by hand and TEMP let go.
 void randomSets() {
-    const auto all = tableCards();
-    std::vector<const CardDef*> still;
-    for (const CardDef* d : all) if (!mutes(*d)) still.push_back(d);
+    const auto cards = tableCards();
     int turnedSongs = 0, turnedOwn = 0;
     for (int kind = 0; kind < 6; ++kind) for (uint32_t n = 0; n < 40; ++n) {
         uint32_t x = n * 7919u + (uint32_t)kind * 104729u + 1;
         auto rnd = [&](int m) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; return (int)(x % (uint32_t)m); };
         const bool temps = kind != 0, hands = kind != 1, kits = kind == 3 || kind == 5, rows = kind >= 4;
-        const auto& cards = rows ? still : all;
         static const char* const kKinds[] = {"cards", "TEMP", "cards and TEMP", "cards, TEMP and kits", "a song, cards and TEMP", "a song, cards, TEMP and kits"};
         const std::string who = std::string(kKinds[kind]) + ", seed " + std::to_string(n);
         Rig r;

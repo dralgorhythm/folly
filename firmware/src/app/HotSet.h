@@ -5,11 +5,12 @@
 //            /CATHODE/KITS/ALTS.TXT), read once at start-up.
 //   HotSet   the project's kit's alternates for the roles its lanes play, each a whole Sound built from its preset. Filled in the main loop when
 //            the project's kit or its lanes' roles change (a project load, a kit swap, a preset load), which reads the card: never while a
-//            landing waits on it. A scroll copies one into a lane through the kit-swap landing.
+//            landing waits on it, and one preset a pass, because a kit lands while the song plays and thirty files are 50 to 100 ms. A scroll copies one into a lane through the kit-swap landing.
 #include <stddef.h>
 #include <stdint.h>
 
 #include "app/Model.h"
+#include "app/Roles.h"
 #include "core/Capacity.h"
 
 namespace app {
@@ -44,12 +45,14 @@ struct HotSound {
 // The project's kit's alternates, built. The preset library (app/Params.h) gives each sound: fill() loads its file (main loop only).
 class HotSet {
    public:
-    void init(HotSound* slots, int capacity) { slots_ = slots; cap_ = capacity; n_ = 0; kit_ = 0; roles_ = 0; filled_ = false; }
+    void init(HotSound* slots, int capacity) { slots_ = slots; cap_ = capacity; n_ = 0; kit_ = 0; roles_ = 0; filled_ = missed_ = false; role_ = kRoleCount; }
     static uint32_t rolesOf(const Project& pj);   // a bit per role the project's lanes play (a silent lane's is not counted)
     bool stale(const Project& pj) const { return !filled_ || pj.kit != kit_ || rolesOf(pj) != roles_; }
     // Builds the kit's alternates for each role the project's lanes play, in the table's order (a preset that cannot be read or is for an
-    // engine this build lacks is left out). Reads the card. Returns the sounds held.
-    int fill(const Project& pj, const KitAlts& alts);
+    // engine this build lacks is left out): one of them a call, so at most one file of the card. Starts over when the set is stale. False: all held.
+    bool step(const Project& pj, const KitAlts& alts);
+    int fill(const Project& pj, const KitAlts& alts) { filled_ = false; while (step(pj, alts)) {} return n_; }   // all at once, at start-up: the sounds held
+    void cardBack() { if (missed_) filled_ = false; }   // a card pulled while a kit landed left sounds out: they are read now
     int count(int role) const {                      // the sounds held for `role`
         int c = 0;
         for (int i = 0; i < n_; ++i) c += slots_[i].role == role;
@@ -68,7 +71,9 @@ class HotSet {
     int cap_ = 0, n_ = 0;
     uint8_t kit_ = 0;
     uint32_t roles_ = 0;
-    bool filled_ = false;
+    bool filled_ = false;        // the set was begun for kit_ and roles_
+    bool missed_ = false;        // ... and a sound of it could not be read
+    int role_ = kRoleCount, alt_ = 0;   // the next one to build: the alt_-th of role_; kRoleCount: none left
 };
 
 }  // namespace app

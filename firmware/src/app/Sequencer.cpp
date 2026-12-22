@@ -800,7 +800,6 @@ DBOY_COLD bool Sequencer::landOne(core::Tick t, const core::Landing& l, bool son
     else if (applyLanding(pj_, tp_, l)) {
         if (l.kind == core::LandKind::MuteFlip) tp_.landed = tp_.landed + 1;
         else if (l.kind == core::LandKind::Fill) rowFill_ = song && l.a != FH_NONE;   // (a press or a release by hand takes FILL from the song)
-        else if (l.kind == core::LandKind::MuteSet) tp_.rowMuted[l.a] = (uint8_t)(tp_.rowMuted[l.a] + 1);
         probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
     } else return false;
     return true;
@@ -811,7 +810,7 @@ DBOY_COLD void Sequencer::take(core::Tick t, const core::Landing& l) {
     core::Landing kept = l;
     if (l.kind == core::LandKind::MuteFlip && l.a < kLanes) {
         kept.kind = core::LandKind::MuteSet;
-        h.was = pj_.sounds[l.a].mute;
+        h.was = app::laneMuted(pj_, tp_, l.a);
     }
     const int card = landSubject(pj_, l) - kSubjectCards;
     if (card >= 0 && card < kTableSlots) {

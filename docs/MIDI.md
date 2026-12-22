@@ -14,6 +14,7 @@ still go to the lanes by their channels, as before (PROJECT > MIDI).
 | CC 87 | PUNCH (the FX desk's last knob) | 64 is the centre (off). FILTER: below closes a low-pass, above opens a high-pass. REPEAT: above loops what just played, below the same as triplets. TAPE: below stops the tape, above makes it wobble |
 | CC 20–29 | THROW lane 1–10 into send slot A | thrown while 64–127; 0–63 lets it go |
 | CC 52–61 | THROW lane 1–10 into send slot B | the same |
+| CC 89 | MORPH: a pedal between the song at home and what the last TEMP hold turned | 0 home, 127 all the way |
 | CC 102–111 | lane 1–10's INSERT (its amp) on or off | 0–63 off, 64–127 on |
 
 - **Off is not empty.** A send slot switched off stops hearing the lanes, and its echoes and reverb tail ring out. An
@@ -23,6 +24,11 @@ still go to the lanes by their channels, as before (PROJECT > MIDI).
   flips them back, and every switch is on when the instrument starts. The screen says each change as it happens.
 - **A MIDI throw is a latch.** The FX page shows it; FX + the lane key lets it go too.
 - CC 69 follows the HX Stomp's snapshot convention, so its switchers' snapshot buttons pick Grounds as they are.
+
+## Following another machine's clock
+
+SETUP's CLOCK on `MIDI` (the MIDI IN socket) or `SYNC` (pulses): the steps, the delay and the tempo on screen follow what
+comes in. The song keeps its own tempo: TEMPO still turns that one, and it is what you hear with CLOCK back on `INT`.
 
 ## A keyboard that sets the chord
 
@@ -60,4 +66,13 @@ itself stays where it was while you teach it.
 - One controller a knob, one knob a controller, 32 in all. They belong to the instrument, not the song, and are kept on the
   card in `CATHODE/MIDI.TXT` (written once you stop). Delete the file to start over.
 
-Not yet: a MORPH CC (`research/effects-multifx-borrow.md`, B6 and B7).
+## MORPH: a pedal into your last TEMP hold
+
+Hold **TEMP** (left S), turn as many knobs as you like, and let go: everything goes home. Now the pedal has that hold. At the
+bottom the song is at home, at the top every knob is where you had turned it, and between them they all move together.
+
+- It is TEMP, held by the pedal: a save keeps the song at home, UNDO waits for the pedal to come up, and back at the bottom
+  the hold is let go. Press TEMP while the pedal is down and your hand has it.
+- The next TEMP hold that turns something replaces it. Loading a song empties it.
+- It works on whatever is still there: a turned knob of an engine the lane no longer plays stays where it is.
+- For another controller than CC 89, hold HARMONY, press TEMP, move the controller. The small ring instead forgets it.
