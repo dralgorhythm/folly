@@ -1183,7 +1183,7 @@ void Instrument::render(float* left, float* right, int frames) {
     useFx_ = useFx;
     const float main = pj_->master / 127.0f * kMasterScale;
     if (main != main_ || memcmp(partGain_, partGoal_, sizeof partGain_) != 0) glideLevels(frames, main);
-    struck_ = 0;
+    if (!seq_->soundsLanded()) struck_ = 0;   // (a step line that changed the sounds: the next block binds their levels, for these hits)
     sounding_ = 0;
     for (int p = 0; p < kSounds; ++p) {
         if (useFx) {
