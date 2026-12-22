@@ -31,6 +31,12 @@ class Lcd {
     void sleep(bool off);
 
     // what the last whole frame did, for the CPU meter and tuning (lastPresentUs: the time its passes took, added up)
+    // What the controller says it is, read over the bus at start-up (DBOY_LCD_ID builds; #75). Two reads a register: on some controllers the first is a
+    // dummy. The pixel format is the check that reading works at all: init() set it to 0x55.
+    static constexpr int kReads = 2;
+    struct Id { uint16_t id1[kReads], id2[kReads], id3[kReads], format[kReads]; };
+    Id id = {};
+
     uint32_t tilesSent = 0;       // windows sent: one a changed tile, cut to the part of it that changed (W16)
     uint32_t pixelsSent = 0;      // their pixels: the bus cost (a whole tile is 640)
     uint32_t lastPresentUs = 0;
@@ -47,6 +53,7 @@ class Lcd {
    private:
     void command(uint16_t c);
     void data(uint16_t d);
+    void read(uint16_t c, uint16_t (&out)[kReads]);    // a register, twice (DBOY_LCD_ID)
     void power(bool on);                          // DISPON / DISPOFF and the backlight
     void window(int x0, int y0, int x1, int y1);
     void sendTile(const uint16_t* strip, int x0, int x1, int r0, int r1);   // the strip's columns [x0, x1), rows [r0, r1): the open window
