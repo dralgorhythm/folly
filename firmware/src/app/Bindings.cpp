@@ -86,6 +86,7 @@ static void showSend(const BindCtx& x, int slot, int v, Cell& c) {   // a sound'
 }
 static void showSendA(const BindCtx& x, int v, Cell& c) { showSend(x, 0, v, c); }
 static void showSendB(const BindCtx& x, int v, Cell& c) { showSend(x, 1, v, c); }
+static void showFilter(const BindCtx&, int v, Cell& c) { c.value.sgn(v / 10).ch('%'); }   // COLOUR FILTER, -1000..1000, as its own page says it
 static void showLevel(const BindCtx&, int v, Cell& c) {   // COLOUR LEVEL, 0.1 dB; its floor is off
     if (v <= -600) c.value.add("OFF");
     else c.value.fixed(v / 10.0, 1).add(" dB");
@@ -177,6 +178,8 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::ProgLength, "LENGTH", REF(U8, x.g.prog.length), 1, cap::kChordSlots, BF_PLACE, 0.0f, 0, 1, nullptr, showLength},
     {BD::ProgWander, "WANDER", REF(U8, x.g.prog.wander), lim::kWander.lo, lim::kWander.hi, BF_FINE | BF_PCT, 100.0f},
     {BD::ProgAdvance, "ADVANCE", REF(U8, x.g.prog.advance), 0, kAdvances - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showAdvance},
+    // HOME: the selected lane's COLOUR filter, LEVEL's neighbour: left closes a low pass, right a high pass, the middle is open
+    {BD::LaneFilter, "FILTER", REF(I16, x.pj.sounds[x.lane].colour[engines::colour::FILTER]), -1000, 1000, BF_FINE, 2000.0f, -1000, 20, nullptr, showFilter},
 };
 
 constexpr bool tableInOrder() {
