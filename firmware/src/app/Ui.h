@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "core/capacity/Hand.h"
 #include "app/Binding.h"
 #include "app/Cell.h"
 #include "app/Panel.h"

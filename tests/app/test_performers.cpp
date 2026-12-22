@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/capacity/Hand.h"
 #include "ScreenStates.h"
 #include "app/Starters.h"
 #include "app/FactoryKits.h"

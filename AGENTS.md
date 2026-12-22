@@ -78,7 +78,7 @@ or small **worlds**, sound from a registry of **engines**. Work runs as an issue
 #110 to #117); each issue names its files, skill, reviewer and done check. Rules every stream
 follows, on top of the non-negotiables:
 
-- **No fixed counts.** Every capacity is one constant in `core/Capacity.h`. A literal count
+- **No fixed counts.** Every capacity is one constant in `core/Capacity.h`, or in `core/capacity/` when few files size themselves by it. A literal count
   in a contract, loop bound, array size or file section fails CI (`// count-ok: <reason>`
   waives one line and is listed in the slice report). A named `constexpr` inside a unit's
   own file (a DSP table size) is fine.

@@ -1,3 +1,4 @@
+#include "core/capacity/Voices.h"
 #include "board/SessionRunner.h"
 
 #include <stdio.h>

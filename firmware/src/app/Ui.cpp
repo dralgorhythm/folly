@@ -1,3 +1,4 @@
+#include "core/capacity/Hand.h"
 #include "app/Ui.h"
 #include "app/KeyMap.h"
 #include "app/PhraseBank.h"

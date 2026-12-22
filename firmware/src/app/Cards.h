@@ -26,6 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/capacity/Hand.h"
 #include "app/Energy.h"
 #include "app/HitRing.h"
 #include "app/Model.h"

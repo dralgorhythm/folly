@@ -1,5 +1,6 @@
 // The card table's landing code (app/Cards.h): what a card does when it lands, ramps, lifts and comes back. Out of line, so a change to how a
 // card works compiles this file and not every file that holds a Transport.
+#include "core/capacity/Hand.h"
 #include "app/Cards.h"
 
 namespace app {

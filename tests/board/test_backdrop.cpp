@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 
+#include "core/capacity/Screen.h"
 #include "FakeLcdBus.h"
 #include "board/Lcd.h"
 #include "gfx/Backdrop.h"

@@ -7,6 +7,7 @@
 #include <memory>
 #include <type_traits>
 
+#include "core/capacity/Undo.h"
 #include "app/Fmt.h"
 #include "app/KitSwap.h"
 #include "app/Model.h"

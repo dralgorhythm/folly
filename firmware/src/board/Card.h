@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "core/capacity/Kits.h"
+#include "core/capacity/Screen.h"
 #include "app/HotSet.h"
 #include "app/Kit.h"
 #include "app/PhraseBank.h"

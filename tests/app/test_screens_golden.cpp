@@ -27,6 +27,7 @@
 #include <set>
 #include <map>
 
+#include "core/capacity/Screen.h"
 #include "ScreenStates.h"
 #include "gfx/pages/Page.h"
 #include "views/WorldView.h"

@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "core/capacity/Hand.h"
 #include "app/Fmt.h"
 #include "app/FxParams.h"
 #include "app/Model.h"

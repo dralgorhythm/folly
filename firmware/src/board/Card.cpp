@@ -1,3 +1,6 @@
+#include "core/capacity/Kits.h"
+#include "core/capacity/Phrases.h"
+#include "core/capacity/Screen.h"
 #include "board/Card.h"
 
 #include "app/FactoryPhrases.h"
