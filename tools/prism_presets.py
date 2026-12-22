@@ -102,7 +102,7 @@ def knobs():
     lists = {n: re.findall(r'"([^"]+)"', body) for n, body in re.findall(r"const char\* const (k\w+)\[\w*\] = \{([^}]*)\}", text)}
     table = text[text.index("constexpr ParamDef kParamDefs"):]
     return [(n, "0" if d.startswith("k") else d, {w: i for i, w in enumerate(lists.get(words, []))})
-            for n, d, words in re.findall(r'\{"([^"]+)", [^,]+, [^,]+, ([^,]+), Display::\w+, \w+, (\w+)\}', table[:table.index("\n};")])]
+            for n, d, words in re.findall(r'\{"([^"]+)", [^,]+, [^,]+, ([^,]+), Display::\w+, [\w:]+, (\w+)\}', table[:table.index("\n};")])]
 
 
 def values(name, sets):
