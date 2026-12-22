@@ -530,6 +530,10 @@ void makeGround(Ground& g);                                          // one bar,
 void makeSound(Sound& s, UnitId engine, ParamsOf paramsOf);          // the engine's defaults and COLOUR's (paramsOf may be null: all 0)
 void makeProject(Project& pj, ParamsOf paramsOf);
 // Give lane `lane` another engine: its parameters go to the engine's defaults and its engine-range locks are cleared in every Ground.
+constexpr int kPlainTune = 600, kTuneOctave = 120;   // tenths of a semitone: the Pitch TUNE that plays a note as it is written, and an octave
+int tunedBy(UnitId engine, const int16_t* params, ParamsOf paramsOf);   // how far a sound's own TUNE moves its notes, in whole octaves of semitones (a bass made to be played from the middle keys: -24)
+int homeRoot(int role, UnitId engine, const int16_t* params, ParamsOf paramsOf);   // the lane ROOT that puts this sound where its role plays, whatever its TUNE
+int rootWith(const LaneHead& h, const Sound& was, const Sound& is, ParamsOf paramsOf);   // the lane's ROOT once it plays `is`: of another role, where that role plays (not where a hand has said FREE); in another octave of TUNE, as heard before
 void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf);                    // silent sounds, empty Grounds: the stub every cutover stream starts on
 // Clamp everything to a valid value: a loaded file, a fuzzer's bytes. Idempotent; a valid project comes out byte-identical. With paramsOf,
 // each known unit's values are clamped to its table and zeroed past its count; an unknown id's values are kept as they are.
