@@ -125,6 +125,15 @@ target_compile_definitions(dboy_cathode.elf PRIVATE
     DBOY_DEBUG_HOOK=${DEBUG_HOOK_VALUE}
     I2S_BLOCK_SIZE=${DBOY_AUDIO_BLOCK})
 
+# main.cpp and the files its loop calls: those that include board/Device.h, and with it the engine headers.
+set(DBOY_DEVICE_SRCS ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp)
+file(GLOB _board_srcs CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/board/*.cpp)
+foreach(_f ${_board_srcs})
+    file(STRINGS ${_f} _device REGEX "^#include \"board/Device.h\"")
+    if(_device)
+        list(APPEND DBOY_DEVICE_SRCS ${_f})
+    endif()
+endforeach()
 if(DBOY_FLOAT_DSP)
     target_compile_definitions(dboy_cathode.elf PRIVATE NEMESIS_DSP_FLOAT=1)
     if(DBOY_FAST_MATH)
@@ -133,11 +142,11 @@ if(DBOY_FLOAT_DSP)
     # Unsuffixed literals in the DSP are float, so `x * 0.5` is not silently promoted to a double multiply.
     # CathodeRenderer.cpp is included because the engine's inline processSample() is compiled there.
     # Only files already converted to Real (they include Real.h); the FX sources are still double.
-    # main.cpp is included too: it pulls the engine headers in through CathodeRenderer.h, and their inline code needs
+    # main.cpp and its files are included too: they pull the engine headers in, and their inline code needs
     # the same literal typing as the .cpp files or it fails to compile (float vs double std::clamp).
     # The same for every file of ours that includes the engine (src/audio: the renderer, the instrument, the patch map).
     file(GLOB _audio_srcs ${CMAKE_CURRENT_SOURCE_DIR}/src/audio/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/fx/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/lean/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/engines/*.cpp)
-    set(FLOAT_CONST_SRCS ${_audio_srcs} ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp)
+    set(FLOAT_CONST_SRCS ${_audio_srcs} ${DBOY_DEVICE_SRCS})
     foreach(_f ${DSP_FX_SRCS})
         file(READ ${_f} _txt)
         string(FIND "${_txt}" "nemesis/dsp/Real.h" _pos)
@@ -147,11 +156,11 @@ if(DBOY_FLOAT_DSP)
     endforeach()
     set_source_files_properties(${FLOAT_CONST_SRCS} PROPERTIES COMPILE_OPTIONS "-fsingle-precision-constant")
 endif()
-# main.cpp is cold too (start-up, the main loop, BoardServices; the I2S callbacks only call AudioEngine::onBlock), but the line above
+# They are cold too (start-up, the main loop, what it calls; the I2S callbacks only call AudioEngine::onBlock), but the line above
 # replaces its options, so -Os goes back on here. ~5 KB. SongExport.cpp too: it drives an export in main-loop slices (the instrument it
 # runs keeps -O2).
 if(DBOY_COLD_OS)
-    set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/audio/SongExport.cpp APPEND PROPERTY COMPILE_OPTIONS -Os)
+    set_property(SOURCE ${DBOY_DEVICE_SRCS} ${CMAKE_CURRENT_SOURCE_DIR}/src/audio/SongExport.cpp APPEND PROPERTY COMPILE_OPTIONS -Os)
 endif()
 
 target_compile_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
@@ -180,13 +189,13 @@ if(DBOY_CODEC_MCLK_FIRST)
 endif()
 
 # Staged for the board (docs/BOARD_TESTING.md): the board gets itself back from a stuck I2C bus (#74) or a stopped I2S transfer (#73) instead of
-# staying frozen or silent until the next power-on. The drill causes those faults on a timer: test builds only. See board/Recovery.h.
+# staying frozen or silent until the next power-on. The drill causes those faults on a timer, in a session's drill run (board/Session.h LoadRecoveryDrill): test builds only. See board/Recovery.h.
 option(DBOY_I2C_RECOVERY "Free a stuck keypad/codec or LED bus and set its chips up again (staged: not yet verified on the board)" OFF)
 option(DBOY_I2S_RECOVERY "Restart the audio transfer after a DMA or I2S error (staged: not yet verified on the board)" OFF)
-option(DBOY_RECOVERY_DRILL "TEST BUILDS ONLY: cause a bus or audio fault every 10 s" OFF)
-# A crash or a hang restarts the board into the kept song and writes its cause to the card. The drill crashes it once in each way. See board/CrashGuard.h.
+option(DBOY_RECOVERY_DRILL "TEST BUILDS ONLY: a board session can cause a bus or audio fault every 10 s" OFF)
+# A crash or a hang restarts the board into the kept song and writes its cause to the card. The drill crashes it once in each way, in a session's drill run. See board/CrashGuard.h.
 option(DBOY_CRASH_GUARD "Watchdog, and restart after a crash (staged: not yet verified on the board)" OFF)
-option(DBOY_CRASH_DRILL "TEST BUILDS ONLY: crash in each way, one after the other" OFF)
+option(DBOY_CRASH_DRILL "TEST BUILDS ONLY: a board session can crash the board in each way, one after the other" OFF)
 foreach(_opt DBOY_I2C_RECOVERY DBOY_I2S_RECOVERY DBOY_RECOVERY_DRILL DBOY_CRASH_GUARD DBOY_CRASH_DRILL)
     if(${_opt})
         target_compile_definitions(dboy_cathode.elf PRIVATE ${_opt}=1)

@@ -70,11 +70,11 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int top = jr(kMainTop + kRowH * li), bot = jr(kMainTop + kRowH * (li + 1)) - 1;
         const int h = bot - top;
         uint32_t rowBg = kScreenBg;
+        if (sel) rowBg = mix(lc, 0x100d0a, 41);
+        const int left = ui.flashLeftMs(li);
+        if (left > 0) rowBg = mix(mix(lc, 0x14110e, 179), rowBg, left * 255 / 900);   // the lane UNDO just changed flashes
+        if (sel || left > 0) cv.fill(0, top, kWidth, h, rowBg);
         if (sel) {
-            rowBg = mix(lc, 0x100d0a, 41);
-            const int left = ui.flashLeftMs(li);
-            if (left > 0) rowBg = mix(mix(lc, 0x14110e, 179), rowBg, left * 255 / 900);   // the row that just changed part flashes
-            cv.fill(0, top, kWidth, h, rowBg);
             cv.fill(0, top, 5, h, lc);
             cv.fill(5, top, kWidth - 5, 1, lc, 179);
             cv.fill(5, bot - 1, kWidth - 5, 1, lc, 179);
@@ -95,8 +95,10 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int glow = mute ? 0 : f.glow[li];
         cv.fill(40, top + 6, 36, 23, glow ? mix(kWhite, lc, glow * 3 / 4) : mix(lc, kScreenBg, 175), 255, 3);
         if (glow) cv.stroke(37, top + 3, 42, 29, 2, mix(lc, rowBg, glow), false, 255, 5);
+        const bool flips = f.wait.mutes >> li & 1;
+        if (flips) waitMark(cv, f.wait, 84, top + 5, 20, 25, 4);
         if (ui.soloed(li)) cv.text(F::kMono600_18, 95, ty, "S", kGood, Align::Center);
-        else if (mute) cv.text(F::kMono600_18, 95, ty, "M", kWarn, Align::Center);
+        else if (mute || flips) cv.text(F::kMono600_18, 95, ty, "M", flips ? kAmber : kWarn, Align::Center);
         else if (ln.arp.mode) cv.text(F::kMono600_18, 95, ty, "A", acc, Align::Center);
         Text nt;
         if (samplerOf(pj, li)) sampleName(nt, ui, li);

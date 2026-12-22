@@ -6,7 +6,8 @@ summary page (no PR comment). Each CI tier prints its own section, so the report
     tools/slice_report.py host [BUILD]          T1: screen budgets per view, demo score (BUILD defaults to tests/build)
     tools/slice_report.py memory BASE_LOG PR_LOG [FIRMWARE_BUILD]   T2: memory per region (mem_ratchet.py), memory per
                                                 owner folder (mem_owners.py; against BASE_LOG's .map twin when there is one)
-                                                and instructions per block per kernel under QEMU (qemu_kernels.py), and the hot code placed in ITCM (itcm_cover.py)
+                                                and instructions per block per kernel under QEMU (qemu_kernels.py), the hot code placed in ITCM (itcm_cover.py)
+                                                and the start-up in an emulated core (boot_check.py)
 
 A no-op PR shows an empty delta: no lint finding, no golden or manifest line, every budget equal to its row. The gates
 live in their own tools and tests (count_lint.py, check_manifest.py, mem_ratchet.py, qemu_kernels.py, screen_budget_test);
@@ -96,7 +97,9 @@ def memory(base_log, pr_log, build="firmware/build"):
     out.append(("Instructions per block (QEMU M7): OVER\n" if rk else "Instructions per block (QEMU M7, docs/LEDGER.md Kernels):\n") + block(k))
     ri, i = tool("itcm_cover.py", glob.glob(os.path.join(build, "*.elf"))[0], "--check")
     out.append(("ITCM hot code: LEFT ITCM\n" if ri else "ITCM hot code (docs/LEDGER.md rule 4):\n") + block(i))
-    return "\n\n".join(out), rc or rk or ri
+    rb, b = tool("boot_check.py", glob.glob(os.path.join(build, "*.elf"))[0])
+    out.append(("Start-up: THE BOARD WOULD HANG\n" if rb else "Start-up (tools/boot_check.py):\n") + block(b))
+    return "\n\n".join(out), rc or rk or ri or rb
 
 
 def main(argv):
