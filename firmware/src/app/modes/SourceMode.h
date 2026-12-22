@@ -10,7 +10,7 @@ namespace app {
 // FOLLOW, PHRASE); knobs 1-4 are that source's own: a phrase's KIND, PHRASE (the scroll), ROTATE and RATE; Euclid's HITS and ROTATE; a
 // world's COMBINE, WORLD (its slot's type) and SEED; FOLLOW's lane. SHIFT + PHRASE or KIND lands the phrase now (the next step line). The bottom row ends LENGTH, PITCH, BASE for every source. Scrolling copies the bank's phrase (factory,
 // then the card's) into the project (keepPhrase), and the lane takes it on the next bar line (the sequencer, F02). The screen draws the phrase as a pixel
-// roll with the phrases either side (gfx/Screen.cpp drawSource). One face.
+// roll with the phrases either side (gfx/pages/Source.cpp). One face.
 class SourceMode final : public ModeController {
    public:
     enum Tag : int16_t { Src = B::Mode, Kind, Pick, Rotate, Rate, EuRotate, Combine, Target, Pitch, Base, Type, Seed };

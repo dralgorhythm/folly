@@ -111,6 +111,11 @@ class Card {
     // power cut during one leaves the one before it. loadWork: Damaged when there is a file and neither holds up. It uses `pj` and `scratch` both.
     enum class Work : uint8_t { None, Loaded, Damaged };
     bool keepWork(const app::Project& pj, const app::WorkPlace& at, const app::SampleLib& lib);
+    // The same while someone plays: the song is copied into memory at once, and written, a piece a pass, by keepSome until it says something else
+    // than More. True: it is on its way. Nothing slow is started for it: a card that needs a look or a restart first is left for the next stop.
+    enum class Keep : uint8_t { Idle, More, Done, Failed };
+    bool beginKeep(const app::Project& pj, const app::WorkPlace& at, const app::SampleLib& lib);
+    Keep keepSome();
     Work loadWork(app::Project& pj, app::Project& scratch, const app::SampleLib& lib, app::WorkPlace& at, int& missing);
     // Reads the whole card once, as the first write needs (seconds on a big card), and writes nothing: at start-up, so that no write stalls later.
     void checkCard();
@@ -124,6 +129,8 @@ class Card {
     // Main loop only; the first write after boot runs the card check (seconds on a big card).
     bool rewriteIfPresent(const char* path, const char* text, size_t n);
     bool readIfPresent(const char* path, char* text, size_t cap);   // the file's start, NUL-terminated; false: no such file
+    // The kept work's newest file, copied to CRASH.DBP, where no keep reaches it. Never a rename (docs/STORAGE.md).
+    bool copyWorkAside();
     bool append(const char* path, const char* text, size_t n);       // at the end, made if missing (a board session's results)
     // A one-shot request file (docs/BOARD_TESTING.md): if `path` exists, reads up to cap-1 bytes of it into `text` (zero-terminated), removes it and
     // returns true. Removed so that the request runs once, not at every boot.
@@ -146,6 +153,7 @@ class Card {
     void finishPresetReplace();
     bool start();             // the card, the volume, and nothing known about either
     bool startAfterFault();
+    void dropKeep();          // whoever needs the kept work's files takes them: what was half written goes
     static void allocateOnce();   // what the card check and the phrases need later
     bool mounted_ = false, readOnly_ = false, checked_ = false;
     bool starting_ = false;   // start() is finishing a preset replace: a fault in it is not a reason to start again

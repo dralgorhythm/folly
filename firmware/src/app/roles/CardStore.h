@@ -36,6 +36,10 @@ class CardStore {
     virtual bool saveSlot(int slot, const Project& pj) = 0;
     // The work in memory, kept for the next start in a file of its own (design L17): never a slot. Called while stopped only. False: it was not kept.
     virtual bool keepWork(const Project& pj, const WorkPlace& at) { return false; }
+    // The same while playing, where the card can do it without holding up the panel: true, and the song as it is now is on its way to the card.
+    // Nobody hears how it ended: the next STOP keeps the work whatever became of it.
+    virtual bool keepsPlaying() { return false; }
+    virtual bool keepPlaying(const Project& pj, const WorkPlace& at) { return false; }
     virtual Toast cardProblem() { return Toast::None; }   // why the card is not being written to, for the screen (None: it is)
     virtual bool loadFellBack() { return false; }        // the last load's newest save was damaged: this is the one before it
     virtual void loadFactory(int i, Project& pj) { makeFactoryProject(i, pj); }

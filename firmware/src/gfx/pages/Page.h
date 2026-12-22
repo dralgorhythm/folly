@@ -1,0 +1,96 @@
+#ifndef __GFX_PAGES_PAGE_H
+#define __GFX_PAGES_PAGE_H
+
+#include <math.h>
+
+#include "app/Fmt.h"
+#include "app/Params.h"
+#include "app/Ui.h"
+#include "gfx/Canvas.h"
+#include "gfx/fonts/Fonts.h"
+
+// What the pages share: their colours, the frame's capsules, a lane's steps, and a few ways to set text. A page is one file beside this one
+// with one draw function, declared at the end of this file and given its row in Screen.cpp's kModeViews.
+namespace gfx::page {
+
+using namespace app;
+namespace F = fonts;
+
+// ---- the mockup's colours (CSS :root and the rules that use them)
+constexpr uint32_t kScreenBg = 0x14110e, kInk = 0xf0e8d8, kDim = 0x8a7e6e, kLine = 0x2e2721, kLock = 0xd9cf5a, kWarn = 0xe06650;
+constexpr uint32_t kGood = 0x9cc87a, kAmber = 0xe8a640, kDark = 0x0f0b08, kRoVal = 0xb0a593, kMeterBg = 0x1e1915, kStepOff = 0x1c1814;
+constexpr uint32_t kStepB4 = 0x231d18, kCellText = 0xddd3c2, kOffText = 0x4f463c, kTabLine = 0x3a3129, kListLine = 0x1a1612, kWhite = 0xfff6e6;
+// letter-spacing in 1/16 px: .02em, .04em, .06em, .1em of 16 px; -.02em of 25 px
+constexpr int kLs02 = 5, kLs04 = 10, kLs06 = 15, kLs10 = 26, kLsVal = -8;
+constexpr int kOpacity28 = 71, kOpacity60 = 153, kOpacity62 = 158, kOpacity70 = 179, kOpacity75 = 191, kOpacity85 = 217;
+// card stock and ink: HAND's cards and BROWSE's sleeves
+constexpr uint32_t kCardStock = 0xe9dcbf, kCardInk = 0x2a2018, kCardShade = 0xcdbd9c, kCardLine = 0x6b5a46;
+constexpr int kMainTop = 87, kMainH = 366;
+
+// the frame (design 5, the visual package's chrome(), U05 #393): translucent capsules floating over a full-bleed scene. Eight knob
+// capsules, each centred over its encoder (control-clarity audit finding 2: the encoders sit at 27 mm pitch, x ~130/363/597/830 px), and
+// one row above the bottom capsules: the transport on the left, the pill in the middle (the page, its key, its faces, the ten lanes) and the
+// Ground and bar on the right. Nothing else is drawn in a knob capsule's shape, so a row of capsules is a row of knobs.
+
+constexpr int kCapW = 156, kCapH = 50, kCapTopY = 6, kCapBotY = 484, kCapR = 12;
+constexpr int kPillY = 448, kPillH = 28;
+constexpr int kKnobCx[] = {130, 363, 597, 830};   // the encoders' centres on the glass (audits/control-clarity fig1)
+constexpr int kSideW = 84, kSideH = 38, kSideY = kPillY + kPillH / 2 - kSideH / 2, kSideGap = 8;
+constexpr uint32_t kCapFill = 0x14100c, kCapEdge = 0xf2ead8, kCapInk = 0xf2ead8, kCapMute = 0xb4a994;
+constexpr int kCapAlpha = 200, kCapShadow = 70, kCapEdgeAlpha = 40, kCapLitAlpha = 46;
+int capX(int i);   // the left edge of knob capsule i (0-3 above, 4-7 below)
+void capsule(Canvas& cv, int x, int y, int w, int h, uint32_t lit = 0, int r = kCapR);   // `lit`: a colour, 0 none
+
+struct StepView {
+    StepCore c;
+    bool on, eu, ov;    // it plays (rhythm and tap together), the rhythm has a hit here, the tap flag is set
+    int nLocks;         // its parameter locks (the chord's extras are not counted: they show as the chord)
+    int chord, inv, spread, strum;
+    int smpOwn;         // a sampler step's own sample (-1: the lane's)
+    int slice;          // a sampler step's own slice (0: AUTO)
+};
+StepView stepView(const Ground& g, int lane, int i, bool fill, bool smp);
+bool samplerOf(const Project& pj, int lane);
+int sampleOf(const Project& pj, int lane);
+int slcMode(const Project& pj, int lane);
+int stepPitches(const Project& pj, const LaneHead& l, bool smp, const StepView& st, int* out);
+
+template <int N>
+void upper(Str<N>& s) {
+    for (int i = 0; i < s.n; ++i) if (s.s[i] >= 'a' && s.s[i] <= 'z') s.s[i] = (char)(s.s[i] - 32);
+}
+inline int jr(double v) { return (int)floor(v + 0.5); }
+// A run of text that wraps at spaces inside `width` (CSS normal wrapping), as segments with their own font and colour.
+struct Run {
+    const Font* f;
+    const char* s;
+    uint32_t c;
+    int ls;
+};
+int drawRuns(Canvas& cv, int x, int y, int width, int lineH, const Run* runs, int n);   // returns the y under it
+int wrapText(Canvas& cv, const Font& f, int x, int y, int w, int lineH, int maxLines, const char* s, uint32_t c, Align a);
+void drawTabs(Canvas& cv, int right, int y, const char* const* names, int n, int on, uint32_t acc);
+int tabsWidth(const char* const* names, int n);
+int textTopFromBaseline(const Font& f, int baseline);
+void caption(Canvas& cv, const char* s);
+void footer(Canvas& cv, const char* s);
+
+// the pages, a file each
+void drawPlay(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void drawStepMode(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void drawTracker(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void drawSound(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void drawMixer(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void drawBrowse(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void drawInfo(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void drawProject(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void drawFx(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void drawRecord(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void drawSave(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void drawListen(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void drawSource(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void drawHand(Canvas&, const Ui&, uint32_t);
+
+}  // namespace gfx::page
+
+#endif
