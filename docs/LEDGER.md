@@ -63,10 +63,10 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | COLOUR hits | 27 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
 | FX echoes | 16 | an echo lights as it sounds |
 | FX tail | 22 | the lit part of the reverb's tail moves away from the hit |
-| PRISM osc | 59 | the wave swells with each note in four steps: a redraw is its trace, about 80 (L19 aim ~60: over); still between steps |
+| PRISM osc | 59 | the wave swells with each note in four steps: a redraw is its trace, about 60; still between steps |
 | PRISM osc 2 | 66 | as PRISM osc |
 | PRISM voice | 1 | the strings on the keyboard ring while the note is loud |
-| PRISM filter | 54 | the curve and the harmonics under it move while the envelope falls (L19 aim ~60: over) |
+| PRISM filter | 54 | the curve and the harmonics under it move while the envelope falls |
 | PRISM amp | 8 | a bead on the envelope |
 | PRISM filter 2 | 72 | two curves move while the envelope falls (L19 aim ~60: over) |
 | PRISM mod | 7 | a bead on the LFO's wave |
