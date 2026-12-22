@@ -114,7 +114,7 @@ static void drawKeys(Canvas& cv, const Project& pj, const int* notes, int n, uin
     static constexpr int8_t kWhite7[12] = {0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6}, kBlackAt[12] = {0, 1, 0, 2, 0, 0, 4, 0, 5, 0, 6, 0};   // count-ok: an octave's keys
     auto pressed = [&](int k) { for (int i = 0; i < n; ++i) if (notes[i] == k + kKeysLo) return true; return false; };
     auto inKey = [&](int k) { return scaleHas(pj.scale, mod(k - pj.key, 12)); };
-    for (int black = 0; black < 2; ++black)   // the black keys lie over the white ones
+    for (int black = 0; black < 2; ++black)   // count-ok: the black keys lie over the white ones
         for (int k = 0; k < kKeys; ++k) {
             const int o = k / 12, pc = k % 12;
             if ((kWhite7[pc] < 0) != (black == 1)) continue;
@@ -207,6 +207,9 @@ void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState&, uint32_t acc) {
     Text t;
     t.add("KEY ").add(kNoteNames[pj.key]).ch(' ').add(kScales[pj.scale].name).add(GLYPH_DOT "SET ON HARMONY, ").add(app::keymap::capOf(Key::Left));
     cv.text(F::kMono400_16, 224, 131, t.c_str(), kDim);
+    // whose work this is and its licence (GPL-3.0 section 5d); the whole list is the site's credits page
+    cv.text(F::kMono400_16, 932, 101, "FOLLY, BUILT ON NEMESIS BY ULF SANDFROST", kDim, Align::Right);
+    cv.text(F::kMono400_16, 932, 131, "GPL 3 OR LATER, NO WARRANTY", kDim, Align::Right);
     drawMidi(cv, ui, acc);
 }
 

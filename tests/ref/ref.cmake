@@ -16,7 +16,7 @@ file(GLOB REF_ENGINES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/
 add_executable(prism_translate ../tools/prism_translate.cpp ../firmware/src/app/DemoSet.cpp ${REF}/src/lean/LeanPart.cpp ${REF}/src/lean/LeanEngine.cpp
     ${REF}/src/audio/PatchMap.cpp ${REF}/src/audio/WaveStore.cpp ${REF}/src/engines/Cathode.cpp ../firmware/src/audio/HostRows.cpp ../firmware/src/audio/WaveBanks.cpp
     ${REF}/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp ${REF}/src/app/CostBridge.cpp
-    ../firmware/src/app/Model.cpp ${REF}/src/app/FactoryProjects.cpp ${REF_ENGINES})
+    ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryKits.cpp ${REF}/src/app/FactoryProjects.cpp ${REF_ENGINES})
 target_include_directories(prism_translate PRIVATE ${REF}/src ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)   # the reference's app files (as they were at the removal) before the firmware's
 target_link_libraries(prism_translate PRIVATE cathode_ref_dsp)
 target_compile_definitions(prism_translate PRIVATE DBOY_COST_LEAN=1 DBOY_WTP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../content/data/wtp" DBOY_BANKS_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../content/data/banks/BANKS.NPK")

@@ -86,7 +86,7 @@ inline const NamedProject kProjects[] = {
     {"boot", app::makeDefaultProject}, // the default kit and its seed rhythms
     {"new", app::makeNewProject},      // what the Drumboy boots with when it has no save
     {"demo-v0", app::makeDemoV0},      // the demo play-through's project (tests/demo, D00)
-    {"demo", app::makeDemo},           // the demo set (D02): its play-through grows with D03 and D04
+    {"demo", [](app::Project& pj) { app::makeDemo(pj); }},   // the demo set (D02): its play-through grows with D03 and D04
     {"hats", makeHats},                // two hats and a bass: WorldProjects.h
     {"worlds-fireflies", makeWorldsFireflies},   // lanes on worlds (W00): WorldProjects.h
     {"worlds-sandpile", makeWorldsSandpile},
