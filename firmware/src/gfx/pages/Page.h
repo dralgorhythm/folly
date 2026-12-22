@@ -59,6 +59,7 @@ template <int N>
 void upper(Str<N>& s) {
     for (int i = 0; i < s.n; ++i) if (s.s[i] >= 'a' && s.s[i] <= 'z') s.s[i] = (char)(s.s[i] - 32);
 }
+void sampleName(Text& t, const Ui& ui, int lane);   // adds a sampler lane's sample in capitals, as every other lane's sound reads
 inline int jr(double v) { return (int)floor(v + 0.5); }
 // A run of text that wraps at spaces inside `width` (CSS normal wrapping), as segments with their own font and colour.
 struct Run {

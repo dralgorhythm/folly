@@ -154,9 +154,42 @@ static void handRules() {
     ok(!strcmp(laneQuestion(ledView(*r.ui, off)), "WHICH LANE"), "let go, the keys are lanes again");
 }
 
+// left M held: the keys answer "which lanes sound", a flip that waits for the bar line blinking; SHIFT on MIX: which lanes are solo
+static void muteRules() {
+    Rig r;
+    const uint32_t on = at(true, false), off = at(false, false);
+    const auto tap = [&](int l) { r.ui->layerDown(l); r.ui->layerUp(l); };
+    r.pj->sounds[2].mute = 1;
+    r.ui->keyDown(Key::Mute);
+    LedView v = ledView(*r.ui, off);
+    ok(!strcmp(laneQuestion(v), "WHICH LANES SOUND") && laneKeys(v) == 0x3FBu, "M held lights the lanes that are not muted: " + bin(laneKeys(v), 10));
+    tap(4);   // (stopped: at once)
+    ok(laneKeys(ledView(*r.ui, off)) == 0x3EBu && laneKeys(ledView(*r.ui, on)) == 0x3EBu, "stopped, a lane muted goes dark at once");
+    r.ui->keyUp(Key::Mute);
+    r.play(40);
+    r.ui->keyDown(Key::Mute);
+    tap(1); tap(2);
+    ok(laneKeys(ledView(*r.ui, on)) == 0x3EFu && laneKeys(ledView(*r.ui, off)) == 0x3E9u, "playing, both lanes that wait for the bar blink, the one going and the one coming back: "
+       + bin(laneKeys(ledView(*r.ui, off)), 10));
+    tap(1);
+    ok(laneKeys(ledView(*r.ui, off)) == 0x3EBu, "pressed again, lane 2 waits for nothing");
+    r.play(1000);   // (past the bar line)
+    ok(laneKeys(ledView(*r.ui, on)) == 0x3EFu && laneKeys(ledView(*r.ui, off)) == 0x3EFu, "landed, lane 3 sounds and nothing blinks: " + bin(laneKeys(ledView(*r.ui, off)), 10));
+    r.ui->keyUp(Key::Mute);
+    ok(!strcmp(laneQuestion(ledView(*r.ui, off)), "WHICH LANE"), "let go, the keys are lanes again");
+    r.key(Key::Mixer);
+    r.ui->keyDown(Key::Shift);
+    v = ledView(*r.ui, off);
+    ok(!strcmp(laneQuestion(v), "WHICH LANES ARE SOLO") && laneKeys(v) == 0, "SHIFT on MIX, no solo: dark");
+    tap(0); tap(5);
+    ok(laneKeys(ledView(*r.ui, off)) == 0x21u, "two lanes solo: " + bin(laneKeys(ledView(*r.ui, off)), 10));
+    r.ui->keyUp(Key::Shift);
+}
+
 int main() {
     laneRules();
     handRules();
+    muteRules();
     clockRules();
     peakRules();
     printf("leds: %d checks, %d failed\n", checks, fails);
