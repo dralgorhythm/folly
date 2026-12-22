@@ -17,7 +17,7 @@ namespace F = fonts;
 namespace dr = engines::drum;
 using art::kPx;
 
-constexpr uint32_t kDim = 0x9a8d7c, kRule = 0x241e19, kHot = 0xfff6e6, kTwo = 0x5cb8b0;
+constexpr uint32_t kDim = 0xc8bca8, kRule = 0x241e19, kHot = 0xfff6e6, kTwo = 0x5cb8b0;
 constexpr int kTop = 87, kH = 366, kFoot = kTop + kH - 30;
 constexpr float kRate = 48000.0f;
 constexpr int kSeg = 16;            // the most render() takes
@@ -109,8 +109,13 @@ bool drawHitFace(Canvas& cv, const engines::PageDef& page, const HitFaceIn& in) 
     bars(cv, gWaves.a, kMidA, kAmp, head, in.acc);
     cv.fill(0, kMidB, kWidth, 1, kRule);
     bars(cv, gWaves.b, kMidB, kAmp, head, kTwo);
-    cv.text(F::kDisplay600_16, kWidth - 24, kMidA + kAmp - 12, "LAYER A", in.acc, Align::Right);
-    cv.text(F::kDisplay600_16, kWidth - 24, kMidB + kAmp - 12, "LAYER B", kTwo, Align::Right);
+    auto named = [&](int mid, const char* name, uint32_t c) {   // on a plate: the garden's stones are under it
+        const int w = Canvas::measure(F::kDisplay600_16, name);
+        cv.fill(kWidth - 24 - w - 9, mid + kAmp - 17, w + 18, 27, 0x0c0e18, 170, 6);
+        cv.text(F::kDisplay600_16, kWidth - 24, mid + kAmp - 12, name, c, Align::Right);
+    };
+    named(kMidA, "LAYER A", in.acc);
+    named(kMidB, "LAYER B", kTwo);
     app::Text t;
     t.num(kMs).add(" ms");
     cv.text(F::kDisplay600_16, kWidth - 24, kFoot, t.c_str(), kDim, Align::Right);

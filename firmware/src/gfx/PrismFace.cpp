@@ -31,8 +31,8 @@ namespace F = fonts;
 namespace px = engines::prism;
 using art::kPx;
 
-constexpr uint32_t kInk = 0xf0e8d8, kDim = 0x9a8d7c, kRule = 0x241e19, kOff = 0x4f463c, kHot = 0xfff6e6;
-constexpr uint32_t kTwo = 0x5cb8b0, kSubC = 0x9a87c8;   // OSC 2 and the sub, wherever a PRISM page shows them
+constexpr uint32_t kInk = 0xf0e8d8, kDim = 0xc8bca8, kOff = 0x4f463c, kHot = 0xfff6e6;
+constexpr uint32_t kTwo = 0x5cb8b0, kSubC = 0x9a87c8, kOne = 0x8496ac;   // OSC 2, the sub and what they are held against (osc 1, the sound before GRIT), wherever a PRISM page shows them
 constexpr int kTop = 87, kH = 366, kBase = kTop + kH - 48;   // the picture's floor, over the footer line
 constexpr int kFootY = kTop + kH - 35;                       // that line, clear of the side capsules
 constexpr int kMid = kTop + 176, kAmp = 114;                // a wave's centre line and full swing
@@ -125,12 +125,18 @@ void trace(Canvas& cv, const Wave& w, float amp, uint32_t c, int thickness) {
     cv.curve(0, ys, kWidth, thickness, c);
 }
 
-// The wave swells with each note while the lane plays (in steps, so a held level redraws nothing) and stands at full size when it stops.
-constexpr int kSwell = 4;
-int swellOf(const PrismFaceIn& in) { return in.playing ? iround(level(in) * (float)kSwell) : kSwell; }
+// The wave swells with each note while the lane plays (in steps, so a held level redraws nothing; it comes up over a tenth of a second and a new
+// hit adds to the last, so it never jumps) and stands at full size when it stops.
+constexpr float kLeast = 0.7f;
+float swellOf(const PrismFaceIn& in) {
+    if (!in.playing) return 1.0f;
+    const float d = (float)in.v[px::DECAY], s = u01(in.v[px::SUSTAIN]);
+    const float x = in.moves.heard * (s + (1.0f - s) * scenes::ringing(in.moves, 100.0f, sqrtf(d * d + 250.0f * 250.0f) / scenes::kDb60));
+    return kLeast + (1.0f - kLeast) * floorf(12.0f * x + 0.5f) / 12.0f;
+}
 void struck(Canvas& cv, const Wave& w, const PrismFaceIn& in, float amp = 1.0f) {
     const int lit = in.playing ? iround(4.0f * scenes::struckFor((float)in.ageMs)) : 0;   // the hit's light, in fourths: long enough to see
-    trace(cv, w, amp * (0.4f + 0.6f * (float)swellOf(in) / (float)kSwell), lit ? mix(in.acc, kHot, 255 * lit / 4) : in.acc, 4);
+    trace(cv, w, amp * swellOf(in), lit ? mix(in.acc, kHot, 255 * lit / 4) : in.acc, 4);
 }
 
 void legend(Canvas& cv, int& x, const char* name, uint32_t c) {
@@ -176,11 +182,11 @@ void burn(int16_t* tall, const scenes::Turn& turn, int at, float loud) {
         tall[i] = (int16_t)iround((float)tall[i] * (k > 0.1f ? k : 0.1f));
     }
 }
-void curtain(Canvas& cv, const Wave& w, const Band* bands, int n, int least, int most, const scenes::Turn& turn, int at = -1000, float loud = 0.0f) {
+void curtain(Canvas& cv, const Wave& w, const Band* bands, int n, int least, int most, const scenes::Turn& turn, int at = -1000, float loud = 0.0f, int mid = kSkyMid, float amp = (float)kSkyAmp) {
     int16_t *const hem = gColumns.a, *const tall = gColumns.a + kCols;
     for (int i = 0; i < kCols; ++i) {
         const int a = i > 1 ? i - 2 : 0, b = i < kCols - 2 ? i + 2 : kCols - 1, steep = w.y[b] > w.y[a] ? w.y[b] - w.y[a] : w.y[a] - w.y[b];
-        hem[i] = (int16_t)hemOf(w, i, 1.0f);
+        hem[i] = (int16_t)(mid - iround((float)w.y[i] * amp / 127.0f));
         tall[i] = (int16_t)(least + (steep * 3 < most ? steep * 3 : most));
     }
     constexpr int kEases = 5;   // px a column: a tall ray's neighbours come down from it by this
@@ -193,6 +199,24 @@ void lightsOf(uint32_t c, Band* b) {
     b[0] = {0.3f, mix(c, kHot, 225), mix(c, kNight, 215)};
     b[1] = {0.62f, mix(kMidGreen, kNight, 165), mix(kMidGreen, kNight, 110)};
     b[2] = {1.0f, mix(kHighViolet, kNight, 130), mix(kHighViolet, kNight, 80)};
+}
+void nightLightsOf(uint32_t c, Band* b) {   // on the pages behind the first, where the curve itself is the brightest thing
+    lightsOf(c, b);
+    b[0] = {0.3f, mix(c, kNight, 190), mix(c, kNight, 145)};
+}
+// The lights on such a page: they stand on its curve, `yOf` a screen column in [x0, x0 + w), a `share` of its height over `foot`.
+template <class YOf> void lightsOn(Canvas& cv, uint32_t c, const scenes::Turn& turn, int x0, int w, int foot, float share, YOf yOf) {
+    int16_t *const hem = gColumns.a, *const tall = gColumns.a + kCols;
+    for (int i = 0; i < kCols; ++i) {
+        const int x = i * kPx - x0;
+        const bool in = x >= 0 && x < w;
+        hem[i] = (int16_t)(in ? yOf(x) : foot);
+        tall[i] = (int16_t)(in ? 12 + iround((float)(foot - hem[i]) * share) : 0);
+    }
+    burn(tall, turn, -1000, 0.0f);
+    Band b[3];   // count-ok: the page's colour, green, violet
+    nightLightsOf(c, b);
+    rays(cv, hem, tall, b, 3);
 }
 constexpr Figure kRun = {8, 8, 40, 18}, kSit = {8, 32, 23, 16}, kLookUp = {36, 32, 23, 16};
 constexpr int kGaits = 6, kGait = 44;   // a stride's drawings, and how far apart they lie on the sheet
@@ -283,14 +307,23 @@ void osc2Face(Canvas& cv, const PrismFaceIn& in) {
             for (int i = 0; i < kCols; ++i) gWaves.a.y[i] = (int8_t)iround((float)gWaves.a.y[i] * (1.0f + u01(v[px::RING]) * ((float)gWaves.b.y[i] / 127.0f - 1.0f)));
     }
     const float tall = 1.0f + (float)v[px::OSC_LEVEL] / 600.0f;   // -60 dB: off
-    cv.fill(0, kMid, kWidth, 1, kRule);
+    const float swell = tall * swellOf(in);
+    const scenes::Turn turn{in.turnMs, in.turnWay};
     int x = 24;
-    if (sub > 0.0f) trace(cv, gWaves.c, 1.0f, mix(kSubC, 0x14110e, 130), 3);
-    trace(cv, gWaves.a, tall * (0.4f + 0.6f * (float)swellOf(in) / (float)kSwell), kOff, 3);
+    if (sub > 0.0f) {
+        const Band glow[] = {{0.35f, mix(kSubC, kNight, 105), mix(kSubC, kNight, 90)}, {1.0f, mix(kSubC, kNight, 50), mix(kSubC, kNight, 38)}};
+        curtain(cv, gWaves.c, glow, 2, 18 + iround(42.0f * sub), 0, turn, -1000, 0.0f, kMid, (float)kAmp);
+        trace(cv, gWaves.c, 1.0f, kSubC, 3);
+    }
+    if (o2 > 0.0f) {
+        const Band lights[] = {{0.3f, mix(kTwo, kNight, 215), mix(kTwo, kNight, 170)}, {0.62f, mix(kTwo, kNight, 120), mix(kTwo, kNight, 85)}, {1.0f, mix(kHighViolet, kNight, 120), mix(kHighViolet, kNight, 75)}};
+        curtain(cv, gWaves.b, lights, 3, 30 + iround(40.0f * o2), 78, turn, -1000, 0.0f, kMid, swell * (float)kAmp);
+    }
+    trace(cv, gWaves.a, swell, kOne, 3);
     if (o2 > 0.0f) struck(cv, gWaves.b, PrismFaceIn{v, in.banks, in.playing, in.sounding, in.ageMs, in.turning, kTwo, in.turnMs, in.turnWay, in.moves, in.chase, in.chaseWay, in.cast}, tall);
     else trace(cv, gWaves.b, tall, mix(kTwo, 0x14110e, 90), 3);
     legend(cv, x, o2 > 0.0f ? "OSC 2" : "OSC 2 (LEVEL 0)", kTwo);
-    legend(cv, x, "OSC 1", kOff);
+    legend(cv, x, "OSC 1", kOne);
     if (sub > 0.0f) legend(cv, x, "SUB", kSubC);
 }
 
@@ -306,9 +339,14 @@ int keyX(float note) {   // where a pitch stands: a key's middle, and between ke
     const float f = n - floorf(n);
     return kKeysX + 7 * o * kKeyW + iround(((float)kHalf[k] + f * (float)(kHalf[k + 1] - kHalf[k])) * (float)kKeyW * 0.5f);
 }
-void string(Canvas& cv, float note, int h, uint32_t c, bool ringing, int i, int bead, bool onHead = false) {
+void string(Canvas& cv, float note, int h, uint32_t c, bool ringing, int i, int bead, float spring, bool onHead = false) {
     const int x = keyX(note), y = kBase - 57 - h;
     if (x < 6 || x > kWidth - 6) return;
+    for (int k = 0; k < 5; ++k) {   // count-ok: the light it throws up into the sky, five rays, the tallest in the middle; a turn stirs them
+        const int off = k - 2, away = off < 0 ? -off : off, up = iround((float)(72 - 18 * away + (int)(scatter(iround(note) + k) >> 4)) * (1.0f + 0.5f * spring * (k & 1 ? 1.0f : -1.0f)) * (ringing ? 1.25f : 1.0f)) / kPx * kPx;
+        cv.fill(x - 1 + off * kPx, y - up, kPx, up * 5 / 8, mix(kHighViolet, kNight, 95));
+        cv.fill(x - 1 + off * kPx, y - up * 3 / 8, kPx, up * 3 / 8 + 2 * kPx, mix(c, kNight, k & 1 ? 120 : 150));
+    }
     cv.fill(x - 1, y, kPx, h, c);
     art::disc(cv, x + 1, onHead ? y + h - bead : y, bead, c);
     if (ringing) {   // the string's belly: a pixel either side, over the middle
@@ -319,7 +357,8 @@ void string(Canvas& cv, float note, int h, uint32_t c, bool ringing, int i, int 
 void voiceFace(Canvas& cv, const PrismFaceIn& in) {
     const int16_t* v = in.v;
     const float note = (float)v[px::TUNE] * 0.1f + (float)v[px::FINE] * 0.01f;
-    const bool ringing = in.playing && swellOf(in) > kSwell / 2;
+    const bool ringing = in.playing && swellOf(in) > 0.5f * (1.0f + kLeast);
+    const float spring = scenes::Turn{in.turnMs, in.turnWay}.spring();
     const int lit = iround(note) - kKeysLo, bead = 6 + v[px::GAIN] / 12;
     for (int black = 0; black < 2; ++black)   // count-ok: two colours of key, the black over the white
         for (int k = 0; k <= 12 * kKeysOct; ++k) {
@@ -327,18 +366,18 @@ void voiceFace(Canvas& cv, const PrismFaceIn& in) {
             const int w = black ? 12 : kKeyW - 1;
             cv.fill(keyX((float)(kKeysLo + k)) - w / 2, kBase - 51, w, black ? 30 : 51, k == lit ? in.acc : black ? 0x241e19 : 0xcdbd9c);
         }
-    if (v[px::SUB] > 0) string(cv, note - 12.0f * (float)(1 + v[px::SUB_OCT]) + (float)v[px::SUB_TUNE] * 0.1f, 90, kSubC, ringing, 1, bead, v[px::SUB_INV] > 0);
-    if (v[px::O2_LEVEL]) string(cv, note + (float)v[px::O2_TUNE] * 0.1f + (float)v[px::O2_FINE] * 0.01f, 150, kTwo, ringing, 0, bead);
+    if (v[px::SUB] > 0) string(cv, note - 12.0f * (float)(1 + v[px::SUB_OCT]) + (float)v[px::SUB_TUNE] * 0.1f, 90, kSubC, ringing, 1, bead, spring, v[px::SUB_INV] > 0);
+    if (v[px::O2_LEVEL]) string(cv, note + (float)v[px::O2_TUNE] * 0.1f + (float)v[px::O2_FINE] * 0.01f, 150, kTwo, ringing, 0, bead, spring);
     const bool saws = v[px::MODEL] == px::kSupersaw, stack = (saws || v[px::MODEL] == px::kWavetable) && v[px::STACK] >= 2;
     if (stack) {   // the members, their detune drawn 12 times wide; SUPERSAW's macros set what WAVETABLE has knobs for
         const int n = v[px::STACK], det = v[saws ? px::SHAPE : px::STACK_DET], side = v[saws ? px::MORPH : px::STACK_MIX];
         for (int i = 0; i < n; ++i) {
             const float off = u01(det) * ((float)i / (float)(n - 1) - 0.5f);
             const bool centre = (n & 1) ? i == n / 2 : (i == n / 2 - 1 || i == n / 2);
-            string(cv, note + 12.0f * off, centre ? 210 : 60 + iround(150.0f * u01(side)), in.acc, ringing, i, bead);
+            string(cv, note + 12.0f * off, centre ? 210 : 60 + iround(150.0f * u01(side)), in.acc, ringing, i, bead, spring);
         }
     } else {
-        string(cv, note, 210, in.acc, ringing, 0, bead);
+        string(cv, note, 210, in.acc, ringing, 0, bead, spring);
     }
     app::Text t;
     int x = 24;
@@ -514,7 +553,14 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
         }
         bayFace(cv, v, base);
     }
-    else if (on2) secondMarks(cv, v, base + (float)v[px::F2_CUT] / 120.0f, in.playing);
+    else {
+        for (int i = 0; i < kCols; ++i) tall[i] = (int16_t)(12 + (kBase - ys[i]) * 2 / 5);
+        burn(tall, turn, -1000, 0.0f);
+        Band lights[3];   // count-ok: the page's colour, green, violet
+        nightLightsOf(in.acc, lights);
+        rays(cv, ys, tall, lights, 3);
+        if (on2) secondMarks(cv, v, base + (float)v[px::F2_CUT] / 120.0f, in.playing);
+    }
     if (on2 || second) cv.curve(0, across(y1), kWidth, 2, second && on2 ? kTwo : kOff);
     cv.curve(0, across(ys), kWidth, 5, mix(in.acc, kHot, 120));
     light.draw(cv, gColumns.b, kBase, kHot);
@@ -568,14 +614,16 @@ void ampFace(Canvas& cv, const PrismFaceIn& in) {
     };
     auto yOf = [&](float e) { return floorY - art::snap(iround(powf(clampf(e, 0.0f, 1.0f), 0.6f) * (float)(floorY - ceilY))); };
     constexpr int x0 = 24, w = kWidth - 2 * x0;
+    auto yAt = [&](int x) { return yOf(at((float)(x / kPx * kPx) * total / (float)w)); };
+    lightsOn(cv, in.acc, scenes::Turn{in.turnMs, in.turnWay}, x0, w, floorY, 0.35f, yAt);
     int16_t* const ys = gColumns.a;
-    for (int x = 0; x < w; ++x) ys[x] = (int16_t)yOf(at((float)(x / kPx * kPx) * total / (float)w));
+    for (int x = 0; x < w; ++x) ys[x] = (int16_t)yAt(x);
     cv.curve(x0, ys, w, 4, in.acc, floorY, in.acc, 0x26);
     if (!ring) {
         const int hx = x0 + iround(hold / total * (float)w);
         art::dots(cv, hx, ceilY, hx, floorY, 12, kDim);
-        const bool left = hx + 9 + Canvas::measure(F::kDisplay600_16, "KEY UP") > kWidth - x0;   // over the line, on the side with room
-        cv.text(F::kDisplay600_16, left ? hx - 4 : hx + 4, ceilY - 25, "KEY UP", kDim, left ? Align::Right : Align::Left);
+        const bool left = hx + 9 + Canvas::measure(F::kDisplay600_16, "KEY UP") > kWidth - x0;   // over the line (beside it where the page's name is), on the side with room
+        cv.text(F::kDisplay600_16, left ? hx - 4 : hx + 4, hx < 190 ? ceilY + 3 : ceilY - 25, "KEY UP", kInk, left ? Align::Right : Align::Left);
     }
     if (in.playing && (float)in.ageMs < total) {
         const int bx = (int)((float)in.ageMs / total * (float)w) / 6 * 6;
@@ -611,16 +659,17 @@ void modFace(Canvas& cv, const PrismFaceIn& in) {
             default: return sinf(6.2831853f * p);
         }
     };
-    int16_t* const ys = gColumns.a;
     const float show = depth > 0.0f ? 0.12f + 0.88f * depth : 0.5f;
-    for (int x = 0; x < w; ++x) ys[x] = (int16_t)(kMid - art::snap(iround(wave((float)(x / kPx * kPx) / (float)w * kSecs * hz) * show * (float)kAmp)));
-    cv.fill(x0, kMid, w, 1, kRule);
+    auto yAt = [&](int x) { return kMid - art::snap(iround(wave((float)(x / kPx * kPx) / (float)w * kSecs * hz) * show * (float)kAmp)); };
+    if (depth > 0.0f) lightsOn(cv, in.acc, scenes::Turn{in.turnMs, in.turnWay}, x0, w, kMid + kAmp, 0.3f, yAt);
+    int16_t* const ys = gColumns.a;
+    for (int x = 0; x < w; ++x) ys[x] = (int16_t)yAt(x);
     cv.curve(x0, ys, w, 4, depth > 0.0f ? in.acc : kOff);
     if (in.sounding && depth > 0.0f) {
         const int bx = (int)((float)(in.ageMs % 2000u) * 0.001f / kSecs * (float)w) / 6 * 6;
         art::disc(cv, x0 + bx, ys[bx], 9, kHot);
     }
-    constexpr int kRailX = x0 + 84, kRailW = x0 + w - kRailX, kRailY = kBase - 9;
+    constexpr int kRailX = x0 + 84, kRailW = x0 + w - kRailX, kRailY = kBase - 21;   // clear of the ice
     const float timb = u01(v[px::TIMBRE]);
     auto railX = [&](float t) { return kRailX + iround(clampf(t, 0.0f, 1.0f) * (float)kRailW); };
     auto bar = [&](float to, int y, uint32_t c) {
@@ -656,12 +705,14 @@ void gritFace(Canvas& cv, const PrismFaceIn& in) {
         play(in.v, kClean, in.banks, 1.0f, gWaves.b);
         play(in.v, kFull, in.banks, 1.0f, gWaves.a);
     }
-    cv.fill(0, kMid, kWidth, 1, kRule);
-    trace(cv, gWaves.b, 1.0f, kOff, 3);
+    Band lights[3];   // count-ok: the page's colour, green, violet
+    nightLightsOf(in.acc, lights);
+    curtain(cv, gWaves.a, lights, 3, 30, 78, scenes::Turn{in.turnMs, in.turnWay}, -1000, 0.0f, kMid, swellOf(in) * (float)kAmp);
+    trace(cv, gWaves.b, 1.0f, kOne, 3);
     struck(cv, gWaves.a, in);
     int x = 24;
     legend(cv, x, "AFTER THE GRIT", in.acc);
-    legend(cv, x, "BEFORE", kOff);
+    legend(cv, x, "BEFORE", kOne);
 }
 
 }  // namespace

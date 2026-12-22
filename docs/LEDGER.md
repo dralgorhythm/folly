@@ -62,15 +62,15 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | MIX pump | 49 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
 | COLOUR hits | 27 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
 | FX echoes | 203 | DELAY's lake fills the page: an echo lights as it sounds, the stone skips to it, and the lighthouse sweeps on the hit (gfx/pages/FxScene) |
-| FX tail | 176 | REVERB's fjord fills the page: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene) |
+| FX tail | 166 | REVERB's fjord fills the page: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene) |
 | PRISM osc | 81 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |
-| PRISM osc 2 | 70 | the wave swells with each note in four steps: a redraw is its trace, about 65; still between steps |
-| PRISM voice | 1 | the strings on the keyboard ring while the note is loud |
+| PRISM osc 2 | 190 | the wave and the lights standing on it swell with each note, in twelfths |
+| PRISM voice | 19 | the strings on the keyboard ring while the note is loud, their lights with them |
 | PRISM filter | 177 | the northern lights stand on the curve and move with it while the envelope falls; ENV's flag blows out on the hit |
-| PRISM amp | 9 | a bead on the envelope |
-| PRISM filter 2 | 82 | two curves move while the envelope falls (L19 aim ~60: over) |
-| PRISM mod | 7 | a bead on the LFO's wave |
-| PRISM grit | 67 | as PRISM osc 2 |
+| PRISM amp | 10 | a bead on the envelope |
+| PRISM filter 2 | 199 | two curves move while the envelope falls and the lights with them (L19 aim ~60: over; under 33 ms a picture by estimate) |
+| PRISM mod | 8 | a bead on the LFO's wave |
+| PRISM grit | 190 | as PRISM osc 2 |
 | DRUM excite | 114 | the rain garden (gfx/scenes): a drop falls from a leaf into each pond and a bright ring runs out, one for every hit still on its way; the frogs leap, call and blink |
 | DRUM body | 114 | as DRUM excite |
 | MODAL body | 145 | the autumn pond (gfx/scenes): the mallet falls, six rings light one after another and dim each over its own decay, the koi leaps and swims back |
