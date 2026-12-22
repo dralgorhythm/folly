@@ -32,7 +32,7 @@ CLEAR = 0.05   # of the knob's range: less than that is a trim, not a setting an
 WITH_MODELS = {"DELAY", "REVERB", "AMP SIM", "PUNCH"}   # the effects that come in models: one read without any is a fault of the reader here
 NOT_A_CHOICE = {"colour LEVEL", "colour PAN", "engine GRAIN SAMPLE"}   # the loudness trim, the lane's place, and a sample's number
 # a knob -> the knob that has to be off its default for it to be heard, by the start of its name
-NEEDS = {"PRISM": {"LFO DEPTH": None, "LFO ": "LFO DEPTH", "F2 TYPE": None, "F2 ": "F2 TYPE", "STACK ": "STACK", "O2 LEVEL": None, "O2 ": "O2 LEVEL"},
+NEEDS = {"PRISM": {"LFO DEPTH": None, "LFO ": "LFO DEPTH", "F2 TYPE": None, "F2 ": "F2 TYPE", "STACK ": "STACK", "O2 LEVEL": None, "O2 ": "O2 LEVEL", "RING": "O2 LEVEL"},
          "COLOUR": {"ENV DECAY": "ENV"}}
 
 
