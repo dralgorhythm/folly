@@ -8088,8 +8088,39 @@ static void testSecondEvening() {
     }
 }
 
+// A newcomer's second evening (W74): COPY and PASTE on PROJECTS are the song's on the row, and never a lane's
+static void testTapeCopy() {
+    Rig r;
+    const auto name = [&](int slot) { SlotInfo si; return r.sv.slotInfo(slot, si) ? std::string(si.name) : std::string(); };
+    const auto row = [&](int to) { r.turn(4, to - r.ui->slot()); };
+    r.key(Key::File);
+    row(kNewRow); r.key(Key::Ok);
+    r.key(Key::File); row(0); r.shiftKey(Key::Ok);
+    ok(name(0) == "PORCH LIGHT", "a song in slot 1: " + name(0));
+    r.key(Key::Paste); ok(has(r.toast(), "NO SONG COPIED"), "nothing held: " + r.toast());
+    r.pj->bpm = 140;   // changed since the save
+    const Ground before = r.pj->grounds[0];
+    r.key(Key::Copy); ok(has(r.toast(), "PORCH LIGHT COPIED"), "COPY holds the song on the row: " + r.toast());
+    row(3); r.key(Key::Paste);
+    ok(has(r.toast(), "SAVED TO SLOT 4") && name(3) == "PORCH LIGHT 2" && r.ui->slot() == 3, "PASTE makes a second one there: " + r.toast() + " " + name(3));
+    Project* const read = new Project;
+    int missing = 0;
+    ok(r.sv.loadSlot(3, *read, missing) && read->bpm == 100, "it is the one on the card, without what changed since");
+    ok(!memcmp(&before, &r.pj->grounds[0], sizeof(Ground)) && r.pj->bpm == 140 && r.ui->rowLoaded(0), "the song in memory is as it was, and still slot 1's");
+    row(0); r.key(Key::Paste);
+    ok(name(0) == "PORCH LIGHT" && name(1) == "PORCH LIGHT 3" && r.ui->slot() == 1, "onto a song: beside it, in the first empty slot: " + name(1));
+    row(5); r.key(Key::Copy); ok(has(r.toast(), "SLOT 6 IS EMPTY"), "an empty row: " + r.toast());
+    row(kNewRow); r.key(Key::Copy); ok(has(r.toast(), "TURN ROW TO A SAVED SONG"), "a Starter is no saved song: " + r.toast());
+    r.sv.saveFails = true; row(6); r.key(Key::Paste); ok(name(6).empty() && !has(r.toast(), "SAVED TO"), "a write that fails says so: " + r.toast()); r.sv.saveFails = false;
+    r.shiftKey(Key::Copy); ok(has(r.toast(), "GROUND 1 COPIED"), "with SHIFT it is the Ground, as anywhere: " + r.toast());
+    for (int i = 0; i < kCardSlots; ++i) r.key(Key::Paste);
+    ok(has(r.toast(), "NO EMPTY SLOT"), "a full card: " + r.toast());
+    delete read;
+}
+
 int main() {
     testSecondEvening();
+    testTapeCopy();
     testGritTurnsOneWay();
     testCardHomes();
     testListenMarks();
