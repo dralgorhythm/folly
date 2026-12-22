@@ -156,7 +156,7 @@ void Instrument::takeRequests() {
                 h.decayTau = 1.0f;
                 h.sustain = 1.0f;
                 h.releaseTau = 0.01f;
-                h.level = kAuditionLevel;
+                h.level = kAuditionLevel * fileGain(it);
                 h.cutoff = h.peak = 18000.0f;
                 if (r.type == ReqAuditionSlice) {
                     const SliceMap* sm = findSlices(*pj_, r.a);
