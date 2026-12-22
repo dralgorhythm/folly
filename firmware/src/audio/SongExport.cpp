@@ -206,6 +206,7 @@ void SongExport::finish(uint8_t result) {
     if (open_) { files_.close(false); open_ = false; }
     if (kind_ != EXPORT_MIDI) {
         endPass();
+        app::songKitHome(pj_, tp_);   // (it would have rung out)
         tp_.pat = savedPat_;
         tp_.songIdx = savedSong_;
         tp_.playRow = savedRow_;

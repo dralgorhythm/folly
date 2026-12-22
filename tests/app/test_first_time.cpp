@@ -49,6 +49,15 @@ void undoAndSave() {
     wait(r, 10);
     press(r, Key::File);
     ok(r.ui->mode() == Mode::ProjectM && r.ui->slot() == kNewRow, "the project page opens on the first new song when nothing is loaded");
+    {
+        Rig q;   // (the demo, as at power-on, and songs from another day on the card)
+        std::unique_ptr<Project> p(new Project);
+        makeNewProject(*p);
+        ok(q.sv.saveSlot(2, *p) && q.sv.saveSlot(5, *p), "(two songs are on the card)");
+        wait(q, 10);
+        press(q, Key::File);
+        ok(q.ui->mode() == Mode::ProjectM && q.ui->slot() == 2, "with songs of your own on the card it opens on the first of them: " + std::to_string(q.ui->slot()));
+    }
     while (r.ui->slot() < 0) r.ui->turn(4, 1);
     press(r, Key::Ok);
     wait(r, 20000);
@@ -357,6 +366,7 @@ void noSinglePressLosesASong() {
                         r.sv.saveSlot(0, *r.pj);
                         wait(r, 10);
                         press(r, Key::File);
+                        while (r.ui->slot() > kNewRow) r.ui->turn(4, -1);   // (it opens on the saved song)
                         press(r, Key::Ok);
                         tapNotes(r);
                         press(r, Key::Lane);
