@@ -2700,7 +2700,8 @@ static void testStemsCoverTheSong() {
         for (const bool row : {false, true}) {
             makeFactoryProject(i, pj);
             if (row && !pj.rowLen) continue;
-            const uint32_t left = lanesHeard(pj, row) & ~stems(row ? app::kRowSong : 0);
+            uint32_t left = lanesHeard(pj, row) & ~stems(row ? app::kRowSong : 0);
+            for (int l = 0; l < kLanes; ++l) if (pj.sounds[l].engine == core::kNoUnit) left &= ~(1u << l);   // (hits on a lane with no sound: a Starter's whose kit is on the card)
             ok(!left, std::string(factoryProjectName(i)) + (row ? " as a song" : ", Ground 1") + ": every lane that sounds has a stem (left out, a bit a lane: " + std::to_string(left) + ")");
         }
     // the row's mutes: a lane the project mutes, opened over a Ground it plays on, and one the song closes before it could play

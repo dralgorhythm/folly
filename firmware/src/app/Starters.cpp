@@ -6,6 +6,7 @@
 #include "app/FactoryPhrases.h"
 #include "app/Kit.h"
 #include "engines/ColourParams.h"
+#include "engines/Registry.h"
 
 namespace app {
 namespace {
@@ -77,21 +78,28 @@ const StarterDef* starterByCard(uint16_t card) {
     return nullptr;
 }
 
-bool dealStarter(Project& pj, uint16_t card, int ground, bool kit) {
+bool dealStarter(Project& pj, uint16_t card, int ground, bool kit, const KitBank* kits) {
     const StarterDef* s = starterByCard(card);
     if (!s || ground < 0 || ground >= cap::kGrounds) return false;
     if (kit) {
-        const FactoryKitDef* k = factoryKit(s->kit);
-        if (!k) return false;
-        Sound snd;
+        const int onCard = s->cardKit && kits ? kits->find(s->cardKit) : -1;
+        if (onCard >= 0) {
+            applyKit(pj, kits->at(onCard));
+        } else {
+            const FactoryKitDef* k = factoryKit(s->kit);
+            if (!k) return false;
+            Sound snd;
+            for (int l = 0; l < cap::kLanes; ++l) {
+                factoryKitSound(*k, l, snd);
+                applyKitSound(pj, l, snd);
+            }
+            factoryKitFx(*k, pj.fx);
+            pj.kit = k->id;
+        }
         for (int l = 0; l < cap::kLanes; ++l) {
-            factoryKitSound(*k, l, snd);
-            applyKitSound(pj, l, snd);
-            if (l < s->nLanes) pj.sounds[l].colour[engines::colour::LEVEL] = kStarterLanes[s->lane0 + l].level;   // (the mix: every sound's trim is its role's, so another one on the lane keeps it)
+            if (l < s->nLanes) pj.sounds[l].colour[engines::colour::LEVEL] = onCard >= 0 ? kStarterLanes[s->lane0 + l].level : kStarterLanes[s->lane0 + l].bare;   // (the mix: every sound's trim is its role's, so another one on the lane keeps it)
             pj.sounds[l].mute = l < s->nLanes ? kStarterLanes[s->lane0 + l].mute : 0;
         }
-        factoryKitFx(*k, pj.fx);
-        pj.kit = k->id;
         pj.key = s->key;
         pj.scale = s->scale;
         pj.bpm = s->bpm;
@@ -122,6 +130,12 @@ bool dealStarter(Project& pj, uint16_t card, int ground, bool kit) {
         ws.seed = d.seed;
     }
     for (int l = 0; l < s->nLanes; ++l) dealLane(pj, g, l, kStarterLanes[s->lane0 + l]);
+    if (kit && s->cardKit) {   // written as heard: a sound made to be played from other keys (its TUNE whole octaves away) is, on whichever kit it landed
+        for (int l = 0; l < s->nLanes; ++l) {
+            LaneHead& h = g.lanes[l];
+            if ((Follow)h.pitch != Follow::Free) h.root = (uint8_t)(h.root - tunedBy(pj.sounds[l].engine, pj.sounds[l].params, engines::paramsOf));
+        }
+    }
     refreshIdle(pj);
     return true;
 }

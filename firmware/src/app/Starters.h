@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "app/FactoryKits.h"
+#include "app/Kit.h"
 #include "app/Model.h"
 #include "app/Roles.h"
 #include "core/Capacity.h"
@@ -17,6 +18,7 @@ struct __attribute__((packed)) StarterLane {
     Role role;            // the kit's sound's role: the lane's Energy response (PITCH is resolved from it by tools/starters.py into `pitch`)
     uint8_t mute;
     int16_t level;        // COLOUR LEVEL when it starts a song, 0.1 dB: the Starter's mix (the sound's trim is only its role's loudness)
+    int16_t bare;         // ... on its factory kit, when it names a card kit the card does not have (StarterDef::cardKit)
     uint8_t source, world, channel, combine;   // Source; a world source's slot, channel and Combine
     uint8_t len, root, gate, pitch;            // steps, MIDI root, gate in 32nds of a step, app::Follow
     int8_t base;
@@ -41,6 +43,7 @@ struct StarterDef {
     uint16_t card;        // its id in the deck (app/Cards.h)
     const char* name;     // its name as PROJECTS and the song made from it show it
     uint8_t kit;          // its factory kit (app/FactoryKits.h)
+    const char* cardKit;  // the card's kit it plays instead when the device read one of that name (app/Kit.h KitBank), or null: the same roles on the factory kit's lanes
     uint16_t bpm;
     uint8_t swing, rest, bars;
     uint16_t lane0;       // its lanes in kStarterLanes (lane 1 first); the lanes after them stay empty
@@ -59,8 +62,8 @@ constexpr int kStarterCount = (int)(sizeof(kStarters) / sizeof(kStarters[0]));
 const StarterDef* starterByCard(uint16_t card);   // nullptr: not a Starter
 // Starter `card` makes Ground `ground` (progression, worlds, lane heads and steps). With `kit` it starts a song: its
 // factory kit on the lanes (sounds and effects, by applyKit's rules; the Starter's mutes), its hand of cards, and the project's key, scale, tempo and
-// swing, which every Ground follows. Without, the Ground has the Starter's tempo and swing as its own and the rest of the song stays. False, and nothing changes, when `card` is not a Starter. Main loop only: the caller
+// swing, which every Ground follows. `kits` holds the card's, for a Starter that names one. Without `kit`, the Ground has the Starter's tempo and swing as its own and the rest of the song stays. False, and nothing changes, when `card` is not a Starter. Main loop only: the caller
 // holds the audio (AudioHold) when the project is playing, as for any load.
-bool dealStarter(Project& pj, uint16_t card, int ground, bool kit);
+bool dealStarter(Project& pj, uint16_t card, int ground, bool kit, const KitBank* kits = nullptr);
 
 }  // namespace app
