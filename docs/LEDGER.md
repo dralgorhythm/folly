@@ -27,8 +27,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
 
 ITCM hot bytes placed: 6704 B
 
-The numbers are bytes. Today's free space and the design's spending plan: `research/sequencing-plan.md` §7 in the
-project files. SDRAM is not a link-time region; its 256 KB floor is checked on the host later (S01c and on).
+The numbers are bytes. SDRAM is not a link-time region; its 256 KB floor is checked on the host later (S01c and on).
 
 ## Regions
 
@@ -40,7 +39,7 @@ project files. SDRAM is not a link-time region; its 256 KB floor is checked on t
 | DTCMRAM | 8192 | 1024 | 8 KB floor. (The one PR that moved the 16 KB stack here after K1 had 17408; back to 1024 since S12's ledger edit) |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
 
-SDRAM spends (not gated; the heap never frees and is sealed after start-up, `memory/SdramHeap.h`, so each is taken once at boot): PRISM's card banks (audio::WaveBanks, #368): 24 slots × 32 KB (64 frames × 257 int16 = 32,896 B a slot), 789,504 B, plus its directory and names, 794,872 B in all (sizeof); taken only when the card has `/FOLLY/PACKS/PRISM/BANKS.NPK`, before the samples' share is sized. Audio reads a slot only through a live Ref (even generation, id set after the bank is fully written).
+SDRAM spends (not gated; the heap never frees and is sealed after start-up, `memory/SdramHeap.h`, so each is taken once at boot): PRISM's card banks (audio::WaveBanks, #368): 24 slots × 32 KB (64 frames × 257 int16 = 32,896 B a slot), 789,504 B, plus its directory and names, 794,872 B in all (sizeof); taken only when the card has `/FOLLY/PACKS/PRISM/BANKS.NPK`, before the samples' share is sized. Audio reads a slot only through a live Ref (even generation, id set after the bank is fully written). The song that waits for its bar line, then the one that left (`Transport::song.other`, `app/SongSwap.h`, W35): one `Project`, 165,992 B (sizeof), taken in main() with the staged kit.
 
 ## Screens
 
@@ -71,11 +70,11 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | PRISM filter 2 | 82 | two curves move while the envelope falls (L19 aim ~60: over) |
 | PRISM mod | 7 | a bead on the LFO's wave |
 | PRISM grit | 67 | as PRISM osc 2 |
-| DRUM excite | 114 | the rain garden (gfx/scenes): a drop falls from a leaf into each pond and a bright ring runs out, one for every hit still on its way; the frogs leap, call and blink |
-| DRUM body | 114 | as DRUM excite |
+| DRUM excite | 113 | the rain garden (gfx/scenes): a drop falls from a leaf into each pond and a bright ring runs out, one for every hit still on its way; the frogs leap, call and blink |
+| DRUM body | 113 | as DRUM excite |
 | MODAL body | 145 | the autumn pond (gfx/scenes): the mallet falls, six rings light one after another and dim each over its own decay, the koi leaps and swims back |
 | FM excite | 57 | the tank (gfx/scenes/Aquarium): two jellyfish and the chord's small ones open and close, a hit lifts them and shakes their hems, fish go round the reef, two cats watch |
-| METAL body | 164 | the porch in the snow (gfx/scenes): the hit swings the chimes in turn, two lanterns light the air round them over their DECAY, two banks of mist drift, the hare crosses now and then |
+| METAL body | 145 | the porch in the snow (gfx/scenes): the hit swings the chimes in turn, two lanterns light the air round them over their DECAY, two banks of mist drift, the hare crosses now and then |
 | GRAIN cloud | 64 | the field (gfx/scenes): rain falls into the wheat, a gust bows one clump after another, crows glide over; with SCAN up the clouds drift too |
 | STRING body | 78 | the washing line (gfx/scenes) swings with all that hangs on it while DECAY rings, and the bird flies to the aerial and back |
 | WORLD fireflies | 33 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (8 sizes) and a flash dies down in 4 steps in its lane's colour; the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
@@ -123,6 +122,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.comp | 4870 | FxComp, -18 dB, 4:1 |
 | fx.amp | 24987 | FxAmp, crunch, drive 0.5 |
 | fx.amp.first | 35227 | FxAmp's first block after a reset or model change (B16: one refresh, was ~89k local) |
+| fx.amp.turn | 43161 | The same amp with every knob moved at once (W28), as a sound that brings its amp does: the refresh, then the 10 ms glide of the cab and the tones re-resolved every eighth sample; worst block. By a setter a knob and every sample it was the 23% of a block that made K9's 114% |
 | fx.amp.lite | 5658 | FxAmp, crunch, drive 0.5, stepped to LITE by the governor (W17: fx/AmpLite.h) |
 | pool.tailrung | 31995 | The governor's tail rung (W13 B, audio/VoicePool.h endQuiet) at a full pool of 24 KICK voices under -40 dB, worst block: ranking the pool (about 1,350) and two voices ended through the steal fade (each fade renders the voice's next 64 frames now). The same block without the rung renders those 24 kicks, about 93,000 (24 x engine.drum.kick): the two it ends stop costing after their fade |
 | engine.drum.snare | 5152 | Drum, SNARE (tone + band noise), one voice re-struck every 64 blocks, two 16-sample segments per block |
@@ -159,8 +159,9 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | seq.step.fill | 22353 | The same scene with FILL held from PLAY (P03, app/Energy.h): the worst block is the bar's last step at Peak, where all ten lanes accent and roll (three hits each, thirty notes queued). CI's count scaled by the last change's local ratio (X03c #444: a queued start without its Lock[], CI 25,663) |
 | stress.step | 165290 | The whole instrument on the same scene: its worst block in 600, the step where ten notes start (sampler hits, locked patches, voices, effects), with the main loop's `prebuild` before every block (P11 #235): the best case |
 | stress.first | 169940 | The first block a fresh instrument renders on the same scene, PLAY down, no warm-up blocks: the step's ten starts with nothing built by an earlier block. What an engine builds on its first note lands only here (K3: CATHODE's PD tables, built in the interrupt, made this 294,000 and a 36 u block on the board; now built at boot) |
+| stress.mix | 155303 | The full mix from PLAY with an amp, the chorus, the reverb and COMP on, the load of the block before and the cycle counter fed as on the board (W29): worst of two seconds, the block where every effect wakes included. **A block is late from about 180,000** (93%, K9) |
 | stress.step.late | 166695 | The same with no prebuild: every locked patch built in the interrupt. **The bound the governor must assume**: a main-loop pass under a redraw (52-80 ms) can outlast a 16th (86 ms at 174 BPM). (P11 measured on top of #295 before PLATE: no prebuild and no curve tables 188,752, with both 175,811, local gcc 13) |
-| stress.voices | 138983 | K6's voice stress (24 held voices, the whole pool (16 when this row was made), three lanes of chords) with the ladder at its bottom, worst block. Before the governor's voice cap reached the lanes it was 251,341: 91 overruns on the board with every rung taken |
+| stress.voices | 143570 | K6's voice stress (24 held voices, the whole pool (16 when this row was made), three lanes of chords) with the ladder at its bottom, worst block. Before the governor's voice cap reached the lanes it was 251,341: 91 overruns on the board with every rung taken |
 | stress.kit | 174461 | The stress scene when a kit lands on its busiest step line, six lanes changing engine: the governor's ladder and every moved sound's patch on top of the step's notes. 211,525 before the ladder stopped working every sound out twice and copying a part for each action it tries (release review A14) |
 | stress.songkit | 174020 | The stress scene when the song itself changes the kit on a slot's downbeat (six lanes changing engine, a card on every lane's COLOUR): the player's own sounds put away, then the landing of stress.kit |
 | stress.card | 159068 | The stress scene when a card that closes every lane's filter lands on a downbeat: every lane costed again, the governor's ladder and ten COLOUR patches in one block. About 232,000 (gcc 13.2) when costing a lane compiled its COLOUR five times and its engine's patch once |

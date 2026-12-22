@@ -1,5 +1,5 @@
 // Traffic groove bounds (W08). No demo-deputy table existed for Traffic, so these are the stream's own, taken from audit 03
-// §3.3 (the model, its sim, its musical verdict) and the face's feedback map (research/aesthetics/feedback-map.md), and
+// §3.3 (the model, its sim, its musical verdict) and what the face shows, and
 // written before the presets were tuned. A preset that sounds right but breaks one goes back to the demo deputy, never a
 // wider number here.
 //
@@ -40,7 +40,7 @@ constexpr int kMinSameChannelGap = 6;
 // Longest silence of the whole world in Ring Road (no noise): one beat.
 constexpr int kRingSilenceTicks = 96;
 
-// Demo deputy's additions (research/kernel-bounds.md, reviewed 2026-12-21):
+// Demo deputy's additions (docs/KERNEL_BOUNDS.md, reviewed 2026-12-21):
 // every world: Energy subset exact (ticks and channels), and each named reading moves >= kReadingMovePct of full scale over
 // 8 bars in at least one preset; Traffic: (1) free flow at Mischief 0 has TENSION exactly 0; (2) Rush Hour's SPREAD at
 // kJamMischief moves >= kReadingMovePct within every 8 bars; (3) velocity carries speed: mean velocity at LIMIT 5 is at least

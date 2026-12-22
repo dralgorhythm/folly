@@ -140,7 +140,7 @@ int SoundMode::descHi(const core::ParamDef& d) const {
 }
 
 int SoundMode::descTurn(const core::ParamDef& d, int v, int detents) const {
-    if (byRatio(d)) return travelStep(d, descHi(d), v, detents);
+    if (!travelsEvenly(d)) return travelStep(d, descHi(d), v, detents);
     return stepClamp(v, detents, d.lo, descHi(d), descMul(d) > 1 ? BF_FINE : 0, descMul(d));
 }
 

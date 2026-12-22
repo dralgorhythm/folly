@@ -392,21 +392,29 @@ class Sequencer {
     bool rowOn_ = false, rowAside_ = false;
     bool rowEnters_ = false;   // PLAY, a jump, or round again: rowEnter at the next step line
     bool soundsLanded_ = false;
+    void knobsLeap(uint64_t end);
     void knobsGlide(int frames);
     uint8_t knobSlot_ = 0;     // the slot whose knob moves are held
     bool rowFill_ = false;     // FILL is down and the row holds it
-    void rowStart();                              // PLAY: the slot to start from (Transport::startRow), its Ground
+    bool rowGoes_ = false;     // the song has gone and a Ground loops: what it moved goes home at the next step line
+    void rowTurns();           // Transport::rowNext, at a bar's end
+    void rowStart(int slot);                      // PLAY: the slot to start from (Transport::startRow), its Ground
     void draftNext();   // Transport::draft, at a wrap
     void rowStep(core::Tick t, uint32_t place);   // the row's changes due on this step line
     int rowAfter() const;                         // the Ground after this pass: itself, another, or kRowEnds
     static constexpr int kRowEnds = -1;
     bool wrapsSame() const { return tp_.nextPat < 0 && (!rowOn_ || rowAfter() == tp_.pat); }   // the Ground playing plays on past its wrap
+    bool turnsAt(int ps) const { return tp_.rowNext != RowNext::None && ps % cap::kStepsPerBar == 0; }   // another song starts there
+    int placeAfter(int ps) const { return turnsAt(ps + 1) ? -1 : !wraps(ps + 1) ? ps + 1 : wrapsSame() ? 0 : -1; }   // the step after `ps`; -1: another Ground's or song's
     bool landOne(core::Tick t, const core::Landing& l, bool song = false);   // one change lands (the hand's from the queue; `song`: the row's from its slot). False: nothing came of it
     void take(core::Tick t, const core::Landing& l);   // the same for one the hand made with REC on over the song: and where it landed (Transport::taken)
     uint16_t took_ = 0;   // a bit per landSubject (app/Take.h) the take set on this line: the row leaves those to the hand
     bool tookIt(const core::Landing& l) const;
     void rowEnter(core::Tick t);   // the row is entered at its cursor: what the slots before it left down is down
     bool rowKit(core::Tick t, uint8_t kit);       // the slot's kit lands, or the player's own comes back (0). False: it is on already, or not staged
+    void rowHome(core::Tick t);    // the song is over: all it moved goes home
+    void songLand(core::Tick t);   // another song takes this one's place on this bar line (app/SongSwap.h)
+    bool songDue_ = false;         // ... at the next step line: rowTurns saw it waiting at the bar's end
     void rowLeave(core::Tick t);   // what the row moved (mutes, cards, FILL) goes home
     uint32_t gen_ = 0;            // Transport::playGen when this run started
     uint32_t fxToken_ = 0;

@@ -32,7 +32,7 @@ constexpr int kTiltChangesPctMin = 50;
 // TENSION (the stars ahead): read at a sector's start, it correlates with the hits of the next sector at least this well (%).
 constexpr int kTensionCorrPctMin = 50;
 
-// Added by the demo deputy's review (research/kernel-bounds.md, 2026-12-21):
+// Added by the demo deputy's review (docs/KERNEL_BOUNDS.md, 2026-12-21):
 // every world: Energy subset (hits at rank <= r are a subset of those at rank <= r + 1, exact), and each named reading moves at
 // least this share of full scale over one cycle or 8 bars (the shorter) in at least one preset.
 constexpr int kReadingMovePctMin = 15;

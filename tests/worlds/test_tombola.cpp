@@ -201,7 +201,7 @@ static void testKnobMaps() {
     for (int e = 0; e < tombola::kEdges; ++e) CHECK(tombola::edgeValue(e) == e * 127 / 5, "edge value %d", e);
 }
 
-// Every world (research/kernel-bounds.md): each named reading moves at least kReadingMovePct of full scale over 8 bars in at
+// Every world (docs/KERNEL_BOUNDS.md): each named reading moves at least kReadingMovePct of full scale over 8 bars in at
 // least one preset, or a LISTEN on it is dead.
 static void testReadingsMove() {
     for (int r = 0; r < cap::kReadings; ++r) {

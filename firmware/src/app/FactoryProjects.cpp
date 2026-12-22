@@ -215,7 +215,7 @@ void bootProject(Project& pj, bool hits) {
     refreshIdle(pj);
 }
 
-// ---- DEMO V0: A minor at 116, the performable demo set as far as the model before the cutover could play it (research/demo-plan.md section 3). Four
+// ---- DEMO V0: A minor at 116, the performable demo set as far as the model before the cutover could play it (tests/demo/test_demo_v0.cpp). Four
 // two-bar Grounds: an opening, a build, a peak and a break with no kick, played OPEN 4, BUILD 4, PEAK 4, BREAK 2, PEAK 2 passes, so a scripted
 // play-through (tests/demo/demo_v0.script) has an arc to judge. The hats and percussion are Euclid lanes, so FILL has something to lift. D02's set
 // replaces it; until then it is the play-through's acceptance input. It is not on the PROJECT screen's factory list: the play-through and the
@@ -357,10 +357,10 @@ void makeVoiceStressProject(Project& pj) {
 static_assert(kStarterCount == cap::kStarters, "a row on PROJECTS for every Starter");
 const char* factoryProjectName(int i) { return i == 0 ? "DEMO" : i - kFactoryProjects == kEmptyRow ? "NEW SONG" : kStarters[i - 1].name; }
 
-void makeFactoryProject(int i, Project& pj) {
+void makeFactoryProject(int i, Project& pj, const KitBank* kits) {
     if (i == 0) { makeDemo(pj); return; }
     makeNewProject(pj);
-    if (i - kFactoryProjects != kEmptyRow) dealStarter(pj, kStarters[i - 1].card, 0, true);
+    if (i - kFactoryProjects != kEmptyRow) dealStarter(pj, kStarters[i - 1].card, 0, true, kits);
     memset(pj.name, 0, sizeof pj.name);
     strcpy(pj.name, factoryProjectName(i));   // the song is called after its Starter until it is renamed (a saved copy keeps it)
 }

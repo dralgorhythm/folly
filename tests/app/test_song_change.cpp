@@ -1,0 +1,209 @@
+// A song chosen while another plays (app/SongSwap.h, W35): the panel, a sequencer and a card that a test controls. The old song plays to the end
+// of its bar, the new one starts on that bar line, and no step line passes without its hits. A binary of its own.
+#include <stdio.h>
+#include <string.h>
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "HostServices.h"
+#include "LaneEd.h"
+#include "midi/ControlMap.h"
+#include "app/Model.h"
+#include "app/Row.h"
+#include "app/SampleLib.h"
+#include "app/Sequencer.h"
+#include "app/SongSwap.h"
+#include "app/Ui.h"
+
+using namespace app;
+using namespace laneed;
+
+static int checks = 0, fails = 0;
+static void ok(bool c, const std::string& m) {
+    ++checks;
+    if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
+}
+static bool has(const std::string& s, const char* part) { return s.find(part) != std::string::npos; }
+
+// Which lanes started a note on which step line.
+struct Heard : NoteSink {
+    const Transport* tp = nullptr;
+    std::vector<uint16_t> lanes = std::vector<uint16_t>(4096, 0);
+    int32_t noteOn(const NoteStart& n, int) override {
+        if (tp->gstep >= 0 && tp->gstep < (int)lanes.size()) lanes[(size_t)tp->gstep] |= (uint16_t)(1u << n.lane);
+        return 0;
+    }
+    void noteOff(int, int32_t, int) override {}
+};
+
+static constexpr int kOld = 0, kNew = 1;   // the lane each song plays on every step: which song a step line belongs to
+
+// Song `which`: its lane hits every step of every Ground, and the rest of it is its own too (a name, a Ground further on, a row).
+static void makeSong(Project& pj, int which) {
+    makeNewProject(pj);
+    snprintf(pj.name, sizeof pj.name, which == kOld ? "OLD ONE" : "NEW ONE");
+    for (int g = 0; g < 4; ++g) {
+        pj.grounds[g].bars = 2;
+        auto a = laneEd(pj, g, which);
+        for (auto s : a.st) s.ov = 1;
+    }
+    pj.sounds[which].engine = core::unit::Drum;
+    pj.sounds[5].params[3] = (int16_t)(which == kOld ? 40 : 90);
+    pj.key = which == kOld ? 0 : 7;
+    pj.bpm = (uint16_t)(which == kOld ? 120 : 90);
+    laneEd(pj, 9, 3).st[4].ov = 1;
+    pj.grounds[9].bars = (uint8_t)(which == kOld ? 1 : 3);
+    rowSlotInsert(pj, 0, which == kOld ? 1 : 2);
+}
+
+struct Rig {
+    std::unique_ptr<Project> pj{new Project}, other{new Project}, made{new Project};
+    Transport tp;
+    std::unique_ptr<SampleLib> lib{new SampleLib};
+    HostServices sv;
+    Heard sink;
+    std::unique_ptr<Ui> ui;
+    std::unique_ptr<Sequencer> seq;
+    Rig() {
+        makeSong(*made, kNew);
+        ok(sv.saveSlot(3, *made), "(the new song is on the card)");
+        int missing = 0;
+        ok(sv.loadSlot(3, *made, missing), "(and reads back)");   // (as a load gives it: what a file does not keep is not compared)
+        makeSong(*pj, kOld);
+        tp.song.other = other.get();   // (as main() does at start-up)
+        sink.tp = &tp;
+        ui.reset(new Ui(*pj, tp, *lib, sv));
+        seq.reset(new Sequencer(*pj, tp, sink));
+        ui->undoing().start();
+    }
+    std::string toast() { const char* t = ui->toast(); return t ? t : ""; }
+    void block() { seq->process(32, sv.now); sv.now += 1; ui->tick(); }
+    void play(int ground = 0) {
+        tp.pat = (uint8_t)ground; tp.pstep = 0; tp.gstep = -1;
+        tp.playGen = tp.playGen + 1;
+        tp.playing = 1;
+    }
+    void to(int step) { for (int b = 0; b < 2000000 && tp.playing && tp.gstep < step; ++b) block(); }
+    void load(int slot) { midi::Control c; c.what = midi::Ctl::LoadSlot; c.index = (uint8_t)slot; c.value = 0; ui->midiControl(c); }
+    // Every step line in [from, to) played `which` song's lane and not the other's.
+    bool all(int from, int to, int which) const {
+        for (int g = from; g < to; ++g) if ((sink.lanes[(size_t)g] & 3u) != (1u << which)) { printf("   step %d heard lanes %x\n", g, sink.lanes[(size_t)g]); return false; }
+        return true;
+    }
+    // The project is the new song, all of it: what the interrupt took and what the main loop brought after.
+    bool isNew() const {
+        const Project &a = *pj, &b = *made;
+        return !strcmp(a.name, b.name) && a.key == b.key && a.bpm == b.bpm && !memcmp((const void*)a.sounds, (const void*)b.sounds, sizeof a.sounds) &&
+               !memcmp((const void*)&a.fx, (const void*)&b.fx, sizeof a.fx) && !memcmp((const void*)a.grounds, (const void*)b.grounds, sizeof a.grounds) &&
+               !memcmp((const void*)a.row, (const void*)b.row, sizeof a.row) && a.rowLen == b.rowLen && !memcmp((const void*)&a.moves, (const void*)&b.moves, sizeof a.moves);
+    }
+};
+
+// The two halves together move every byte of a song but what the device works out by itself.
+static void testHalves() {
+    std::unique_ptr<Project> a(new Project), b(new Project), a0(new Project), b0(new Project);
+    makeSong(*a, kOld); makeSong(*b, kNew);
+    *a0 = *a; *b0 = *b;
+    const size_t first = songswap::first(*a, *b);
+    for (int i = 0; i < songswap::kRestPieces; ++i) songswap::rest(*a, *b, i);
+    a->idle = b0->idle; a->ampHeld = b0->ampHeld; b->idle = a0->idle; b->ampHeld = a0->ampHeld;
+    ok(!memcmp((const void*)a.get(), (const void*)b0.get(), sizeof(Project)) && !memcmp((const void*)b.get(), (const void*)a0.get(), sizeof(Project)), "the two halves exchange two songs whole");
+    ok(first < 16 * 1024, "the interrupt's half of two ordinary songs is under 16 KB: " + std::to_string(first));
+    printf("   the interrupt's half: %zu bytes of %zu\n", first, sizeof(Project));
+}
+
+static void testOnTheBar() {
+    for (int ground = 0; ground < 3; ground += 2) {   // count-ok: the first Ground playing, and another
+        Rig r;
+        r.play(ground); r.to(5);
+        r.load(3);
+        ok(has(r.toast(), "NEW ONE AT BAR"), "the press says the song waits for the bar: " + r.toast());
+        ok(r.tp.playing && !strcmp(r.pj->name, "OLD ONE") && r.sv.songWaiting == r.other.get(), "what plays plays on, and the card is told which song waits");
+        r.to(15); r.block();
+        ok(!strcmp(r.pj->name, "OLD ONE") && r.pj->key == 0 && r.seq->bpm() == 120, "to the end of the bar it is the old song, at its tempo");
+        r.to(16); r.block(); r.block();
+        ok(r.ui->loadedSlot() == 3 && has(r.toast(), "NEW ONE LOADED"), "the panel says it is in: " + r.toast());
+        r.to(40);
+        ok(r.all(0, 16, kOld), "every step of the old song's bar sounded");
+        ok(r.all(16, 40, kNew), "and every step from the bar line is the new song's: none missed, none of the old one");
+        ok(r.isNew(), "the project is the new song, the Grounds, row and moves the main loop brings too");
+        ok(r.seq->bpm() == 90, "at its own tempo");
+        ok(r.tp.playing && r.tp.pat == 0 && !r.tp.songPlaying && r.tp.nextPat < 0, "it plays on, on its first Ground, looping");
+        ok(r.tp.gstep - 16 == r.tp.pstep - 1 || r.tp.gstep - 16 == r.tp.pstep - 1 + 32, "from its first step");
+        ok(!strcmp(r.other->name, "OLD ONE") && r.sv.songsLanded == 1 && !r.sv.songWaiting, "the old song waits whole where the new one did");
+        ok(!r.ui->edited(), "a song just loaded has nothing unsaved");
+        // UNDO: asked first, as it stops (until it lands on the bar too), then the old song is back as it was
+        r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+        for (int b = 0; b < 300; ++b) r.block();   // (a second press at once is a bounce)
+        r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+        for (int b = 0; b < 8; ++b) r.block();
+        std::unique_ptr<Project> old(new Project);
+        makeSong(*old, kOld);
+        ok(!strcmp(r.pj->name, "OLD ONE") && r.pj->key == 0 && !memcmp((const void*)r.pj->grounds, (const void*)old->grounds, sizeof old->grounds) && r.pj->rowLen == old->rowLen,
+           "UNDO brings the old song back whole: " + r.toast());
+    }
+}
+
+static void testSamplesLate() {
+    {
+        Rig r;
+        r.sv.songSamplesIn = false;
+        r.play(); r.to(5);
+        r.load(3);
+        r.to(20);
+        ok(r.all(0, 20, kOld) && !strcmp(r.pj->name, "OLD ONE"), "its samples not in at the first bar line: the old song plays on");
+        r.sv.songSamplesIn = true;
+        r.to(50);
+        ok(r.all(20, 32, kOld) && r.all(32, 50, kNew) && r.isNew(), "they come in: it lands on the next bar line, every step sounding");
+    }
+    {
+        Rig r;
+        r.sv.songSamplesIn = false;
+        r.play(); r.to(5);
+        r.load(3);
+        r.to(50);
+        ok(r.all(0, 32, kOld) && r.all(32, 50, kNew) && r.isNew(), "they never come in: it lands on the second bar line with what it has, every step sounding");
+    }
+}
+
+static void testReadFails() {
+    Rig r;
+    r.sv.readFails = true;
+    r.play(); r.to(5);
+    r.load(3);
+    ok(has(r.toast(), "UNREADABLE") || has(r.toast(), "READ"), "a slot that cannot be read says so: " + r.toast());
+    r.to(70);
+    ok(r.tp.playing && r.all(0, 70, kOld) && !strcmp(r.pj->name, "OLD ONE"), "and the old song plays on, every step");
+    ok(!r.tp.song.waits() && !r.sv.songWaiting && r.tp.rowNext == RowNext::None, "nothing waits");
+    r.sv.readFails = false;
+    r.load(3);
+    r.to(90);
+    ok(r.isNew() && r.all(80, 90, kNew), "a second try, once the card reads, lands as any");
+}
+
+static void testStopMeanwhile() {
+    Rig r;
+    r.sv.songSamplesIn = false;
+    r.play(); r.to(5);
+    r.load(3);
+    r.to(9);
+    r.ui->keyDown(Key::Stop); r.ui->keyUp(Key::Stop);
+    for (int b = 0; b < 8; ++b) r.block();
+    ok(!r.tp.playing && r.isNew() && r.ui->loadedSlot() == 3, "STOP while it waits: the song loads as it does stopped: " + r.toast());
+    ok(!r.tp.song.waits() && r.tp.rowNext == RowNext::None, "and nothing waits for a bar line");
+    r.sink.lanes.assign(r.sink.lanes.size(), 0);
+    r.play(); r.to(8);
+    ok(r.all(0, 8, kNew), "PLAY plays it");
+}
+
+int main() {
+    testHalves();
+    testOnTheBar();
+    testSamplesLate();
+    testReadFails();
+    testStopMeanwhile();
+    printf("song change: %d checks, %d failed\n", checks, fails);
+    return fails ? 1 : 0;
+}

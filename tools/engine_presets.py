@@ -342,7 +342,7 @@ def kit_lints(data, engs, colour):
     """(findings by lint, E5 passing pairs, E5 pairs): the kits against E3 E4 E5, each sound at its Starter lane's root."""
     kits = json.load(open(KITS))["kits"]
     roots = {c["brief"]["kit"]: [l.get("root", DEFAULT_ROOT) for l in c["brief"]["lanes"]]
-             for c in json.load(open(DECK))["cards"] if c.get("brief") and c["brief"].get("kit")}
+             for c in json.load(open(DECK))["cards"] if c.get("brief") and c["brief"].get("kit") and not c["brief"].get("card_kit")}   # (a kit follows its own Starter, not one that borrows it for a card kit)
     targets = data["targets"]
     lines, want = [], {}
     def add(tag, spec, note):

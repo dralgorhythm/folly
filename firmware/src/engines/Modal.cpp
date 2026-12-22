@@ -395,7 +395,7 @@ using core::Display;
 constexpr uint8_t kLv = core::kLive;   // a performance knob (core::kLive)
 constexpr const char* kMaterialNames[] = {"MEMBRANE", "TABLA", "BAR", "MARIMBA", "BELL"};
 constexpr ParamDef kParamDefs[kParams] = {
-    {"HARDNESS", 0, 1000, 500, Display::Permille, kLv, nullptr},   {"NOISE", 0, 1000, 150, Display::Permille, kLv, nullptr},
+    {"HARDNESS", 0, 1000, 500, Display::Permille, kLv, nullptr},   {"NOISE", 0, 1000, 150, Display::Permille, kLv | kLowCoarse, nullptr},
     {"BURST", 1, 500, 10, Display::Ms, kLv, nullptr},              {"VEL HARD", 0, 1000, 300, Display::Permille, 0, nullptr},
     {"MATERIAL", 0, kBell, kMembrane, Display::List, 0, kMaterialNames},
     {"TUNE", 0, 1350, 450, Display::Pitch, kLv, nullptr},
@@ -423,7 +423,7 @@ const EngineDesc kDesc = {
     init, compile, start, release, render, cost, shed, tail, level,
 };
 
-// The presets the kernel bounds pin (research/kernel-bounds.md, "Modal engine (N04)"). TOM is the demo's lane 6.
+// The presets the kernel bounds pin (docs/KERNEL_BOUNDS.md, "Modal engine (N04)"). TOM is the demo's lane 6.
 //               HARD NOISE BURST VELH | MATERIAL  TUNE STRETCH DECAY DAMP  POS  BEND  TIME
 const Preset kPresets[] = {
     {"TOM",     {  450,  150,   10,  300,  kMembrane,  450,  500,   450, 600,  250,   20,  150}},

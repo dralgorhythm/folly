@@ -1,0 +1,2 @@
+# Gestures the panel has (firmware/src/app/KeyMap.h, kGestures) that no chapter of the manual tells yet, one a line as tests/app/ManualPlay.h prints
+# them: KEY | how | where. A new gesture belongs in web/manual/manual.md, with its play in ManualPlay.h, not here. This list only gets shorter.

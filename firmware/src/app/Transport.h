@@ -9,6 +9,7 @@
 #include "app/Cards.h"
 #include "app/Kit.h"
 #include "app/SongKnobs.h"
+#include "app/SongSwap.h"
 #include "app/Temp.h"
 #include "core/Cold.h"
 #include "core/Landing.h"
@@ -93,6 +94,10 @@ class TapRing {
 
 enum ChordFlag : uint8_t { kChordBorrow = 1, kChordWandered = 2 };   // Transport::chordFlags
 
+// The song was changed under a run (a Round dealt, or its UNDO): what the next bar line starts. Until then what plays plays on, but for the changes
+// of the song that went.
+enum class RowNext : uint8_t { None, Song, Loop };
+
 struct Transport {
     volatile uint8_t playing = 0;
     volatile uint8_t songPlaying = 0;
@@ -107,6 +112,8 @@ struct Transport {
     volatile int8_t startRow = -1;     // the SONG screen is open: a START from outside plays the song from this row (the UI keeps it up to date)
     volatile uint8_t playRow = 0, repLeft = 0;
     volatile int8_t jumpTo = -1;       // a song row picked with OK while the song plays
+    volatile RowNext rowNext = RowNext::None;   // the main loop asks, with the audio held as it writes the row; the sequencer clears it
+    volatile uint8_t rowNextAt = 0;    // ... from which slot, or on which Ground
     volatile uint16_t pstep = 0;       // step within the pattern
     volatile int32_t gstep = -1;       // steps since PLAY (swing alternates on it)
     volatile int16_t shownStep = -1;   // the step sounding now (the playhead)
@@ -146,6 +153,7 @@ struct Transport {
     volatile uint32_t cardRefusals = 0;  // how many have been: the panel speaks when it moves
     KitSwapLog kit;    // a kit swap on the bar (app/KitSwap.h): the main loop stages and posts, the sequencer lands
     SongKitLog songKit;   // the kit the song plays on (app/KitSwap.h, songKitLand)
+    SongSwapLog song;     // another song on the bar line (app/SongSwap.h): the main loop posts, the sequencer lands the first half, the main loop the rest
     // Counted when a change the player made lands and writes the project (a mute, a card, a kit): UNDO (app/Undo.h) looks for what it changed.
     volatile uint32_t landed = 0;
     volatile uint32_t landedAtMs = 0;   // when one last landed on its line while playing, a chord or a Ground queued by hand too (the right bar flashes)

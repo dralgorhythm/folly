@@ -205,11 +205,18 @@ class BoardServices : public app::Services {
     __attribute__((noinline)) void loadFactory(int i, app::Project& pj) override {
         showBusy(app::Toast::Loading);
         beforeLoad();
-        app::makeFactoryProject(i, pj);
+        app::makeFactoryProject(i, pj, &gKits);
         afterLoad(pj);
     }
     const app::Project* peekSlot(int slot, int& missing) override {
         return board::card.loadSlot(slot, *scratchProject, *scratchProject, *samples, missing) ? scratchProject : nullptr;   // (the scratch is where a read ends up anyway)
+    }
+    void songWaits(const app::Project* pj) override { board::songWaits(pj); }
+    bool songReady() override { return board::songReady(); }
+    void songLanded() override {   // (no voice stops and no echo is cleared: the old song's tails ring over the bar line)
+        board::songWaits(nullptr);
+        feedNewSong();
+        fillPhrases(*project);   // (the bank's notes are degrees of this song's key; the card is read here, in the main loop, and what plays plays on)
     }
     bool deleteSlot(int slot) override { return board::card.deleteSlot(slot); }
     bool exportStart(int kind, int song) override {

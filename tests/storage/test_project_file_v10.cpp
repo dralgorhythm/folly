@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <memory>
+
 #include <algorithm>
 #include <initializer_list>
 #include <string>
@@ -742,6 +744,17 @@ static void testMoves() {
     std::vector<uint8_t> f = save(a);
     ok(findSection(f, kTagMoves) >= 0 && f.size() - plain == 12 + 3 + (size_t)all * 10, "AUTO: 12 B of frame, 10 B a move");
     ok(load(f, b) && !memcmp(&a, &b, sizeof a) && save(b) == f, "the moves round-trip byte for byte");
+    // a move that jumps (TEMP let go in a take): the knob rests before it, and each move has a byte more in the file
+    {
+        const std::unique_ptr<Project> j(new Project(a)), back(new Project(a));
+        take.turned(1, 2, pan, 900);
+        take.turned(1, 9, pan, 500, 0, true);
+        take.write(*j, j->moves, registryParams);
+        const auto on = [&](uint32_t step) { return knobNow(j->moves, 1, pan, step, false); };
+        ok(on(8).from == 900 && on(8).to == 500 && on(8).leaps && on(9).from == 500 && on(9).leapt && !on(7).leaps && on(7).to == 900, "a jump: at rest to the line, and there on it");
+        const std::vector<uint8_t> g = save(*j);
+        ok(load(g, *back) && !memcmp(j.get(), back.get(), sizeof(Project)) && g.size() - f.size() == (size_t)(j->moves.n * 11 - all * 10), "and it round-trips, 11 B a move");
+    }
     // damage: out of order, twice on a step, in no slot, past the range; what this build lacks is kept
     a.moves.v[a.moves.n++] = moveOf(0, 2, SongKnob{4000, (MoveKind)77, 9, 9}, 12345);
     a.moves.v[a.moves.n++] = moveOf(0, 1, pan, 30000);
@@ -1027,7 +1040,61 @@ static void testNoRoom() {
     }
 }
 
+// Every byte a hand can set comes back from the card. The first element of each array stands for the rest; each byte is changed to a value
+// sanitize lets stand, saved and loaded. A field added to a struct and left out of the file fails here by its place: everything else compiles and
+// passes without it, and the player's setting is gone at the next power-on.
+struct Span { const char* what; size_t at, bytes; };
+static bool neverStored(size_t at) {   // what lives only while the box is on, and padding
+    const size_t world = offsetof(Project, grounds) + offsetof(Ground, worlds);
+    return (at >= offsetof(Project, idle) && at < offsetof(Project, ampHeld) + sizeof(a.ampHeld)) || (at >= world + offsetof(WorldSetup, pad) && at < world + offsetof(WorldSetup, seed));
+}
+static void testEveryByteIsSaved() {
+#define IN_PROJECT(m) offsetof(Project, m)
+#define IN_GROUND(m) (offsetof(Project, grounds) + offsetof(Ground, m))
+    static const Span kSpans[] = {
+        {"Project", 0, IN_PROJECT(sounds)}, {"Sound", IN_PROJECT(sounds), sizeof(Sound)}, {"FxSettings", IN_PROJECT(fx), sizeof(a.fx)},
+        {"LaneHead", IN_GROUND(lanes), sizeof(LaneHead)}, {"WorldSetup", IN_GROUND(worlds), sizeof(WorldSetup)}, {"Progression", IN_GROUND(prog), sizeof(Progression)},
+        {"StepCore", IN_GROUND(steps), sizeof(StepCore)}, {"Ground, bars to seed", IN_GROUND(bars), IN_GROUND(seed) + sizeof(uint32_t) - IN_GROUND(bars)},
+        {"Ground.fxOff", IN_GROUND(fxOff), 1}, {"RowSlot", IN_PROJECT(row), sizeof(RowSlot)}, {"RowEvent", IN_PROJECT(rowEvents), sizeof(RowEvent)},
+        {"Project, nRowEvents to mints", IN_PROJECT(nRowEvents), IN_PROJECT(minted) - IN_PROJECT(nRowEvents)},
+    };
+#undef IN_PROJECT
+#undef IN_GROUND
+    app::finishedSong(a);
+    memset(a.name, 'A', sizeof(a.name) - 1);   // (a letter past the name's end is not part of it)
+    a.rowLen = 2;
+    a.row[0].times = a.row[1].times = 2;
+    a.rowEvents[0] = RowEvent{};
+    a.rowEvents[0].what.kind = core::LandKind::MuteSet;
+    a.nRowEvents = 1;
+    sanitize(a, registryParams);
+    static Project was;
+    was = a;
+    for (const Span& s : kSpans) {
+        int kept = 0;
+        for (size_t i = 0; i < s.bytes; ++i) {
+            const size_t at = s.at + i;
+            if (neverStored(at)) continue;
+            for (int by : {1, 2, 0xFF}) {
+                memcpy((void*)&a, (const void*)&was, sizeof a);
+                uint8_t& byte = ((uint8_t*)&a)[at];
+                const uint8_t set = byte = (uint8_t)(byte + by);
+                sanitize(a, registryParams);
+                if (byte != set) continue;   // not a value this byte may hold
+                const bool back = load(save(a), b) && ((const uint8_t*)&b)[at] == set;
+                kept += back;
+                if (!back) printf("  %s, byte %zu: set to %d, loads as %d. Write its field at the end of its record in ProjectFile.cpp and read it last\n", s.what, i, set, ((const uint8_t*)&b)[at]);
+                ok(back, "a setting is lost when the project is saved");
+                break;
+            }
+        }
+        printf("  %s: %d of %zu bytes set, saved and loaded\n", s.what, kept, s.bytes);
+        ok(kept > 0, "something in every struct could be set");
+    }
+}
+
 int main() {
+    testEveryByteIsSaved();
     testNoRoom();
     testPhrases();
     testRow();

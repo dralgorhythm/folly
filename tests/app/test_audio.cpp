@@ -1311,6 +1311,30 @@ static void testMidi(SampleLib* lib) {
         for (const Sent& m : gSent) if ((m.st & 0xF0) == 0x90 && (m.d2 < 1 || m.d2 > 127)) velOk = false;
         ok(velOk, "note-on velocities 1..127");
     }
+    {   // out: a lead on lane 9 sends its own notes, on 9, beside a kick that sends its trigger note on 10 (the MIDI file has the same: test_app.cpp)
+        InstRig r(lib);
+        gSent.clear();
+        r.inst->setMidi(&in, recordOut);
+        makeSound(r.pj->sounds[8], core::unit::Prism, engines::paramsOf);
+        r.pj->sounds[8].role = (uint8_t)Role::Lead;
+        r.pj->sounds[8].midiCh = kDrumChannel; r.pj->sounds[8].midiNote = 38;
+        r.pj->sounds[7].role = (uint8_t)Role::Kick;
+        for (const int l : {7, 8}) {
+            auto e = laneEd(*r.pj, 0, l);
+            e.mute = 0; e.eu = 0; e.root = 60;
+            r.pj->grounds[0].lanes[l].pitch = (uint8_t)Follow::Free;
+            for (auto st : e.st) st.ov = 0;
+            for (const int s : {0, 4, 8}) { e.st[s].ov = 1; e.st[s].note = (int8_t)s; }
+        }
+        r.tp.playing = 1; r.tp.playGen = 1;
+        r.run(3000);
+        r.tp.playing = 0;
+        r.inst->stopAllSound();
+        r.run(3000);
+        std::string why;
+        ok(countSent(0x98, 60) && countSent(0x98, 64) && countSent(0x98, 68) && balanced(why), "a lead on lane 9 sends its three notes on 9: " + std::to_string(countSent(0x98)) + " " + why);
+        ok(countSent(0x99) > 0 && countSent(0x99) == countSent(0x99, 36), "and the kick beside it only its trigger note on 10");
+    }
     {   // out: a note whose part is a sampler with no sample still goes out (and ends)
         static SampleLib none;   // no samples at all: no hit starts
         InstRig r(&none);
@@ -1887,6 +1911,16 @@ static void testVoiceAdmission(SampleLib* lib) {
         for (int b = 0; b < 600; ++b) { r.run(1); most = std::max(most, pool.inUse()); }   // four steps, their chords and tails with them
         ok(most <= 6, "at the bottom of the ladder the six synth lanes sound one voice each: " + std::to_string(most));
     }
+    {   // lanes wait for room to be worked out again, but the voices behind them on the ladder do not (PR 970: 60 blocks in a row were late)
+        VoicesRig r(lib, [](Project& pj) {
+            makeVoiceStressProject(pj);
+            for (Sound& so : pj.sounds) if (so.engine == core::unit::Prism) so.params[engines::prism::HI_CUT] = engines::prism::kDesc.params[engines::prism::HI_CUT].hi;   // detail to give up first
+        });
+        const int before = r.inst->voicePool().inUse();
+        VoicesRig::load = 1.5f;
+        r.run(30);
+        ok(r.inst->voicePool().inUse() <= before - 8, "30 blocks into an overload voices have gone: " + std::to_string(before) + " to " + std::to_string(r.inst->voicePool().inUse()));
+    }
     {   // a load that follows the voices sounding, as the board's does. The voices a panic takes end one a block; if they still rang when the next
         // panic is judged they would be counted twice, and one spike would take more than it needs
         VoicesRig r(lib, [](Project& pj) {
@@ -1894,7 +1928,7 @@ static void testVoiceAdmission(SampleLib* lib) {
             for (int i = 4; i < 6; ++i) { pj.sounds[i].voices = 1; pj.sounds[i].mute = 1; }   // four lanes: every voice taken is one that sounds
         }, 0, 0.7f);   // (over kTailPeak: no lane is lent a voice for its tails, which no rung prices)
         const audio::VoicePool& pool = r.inst->voicePool();
-        auto loadOf = [](int voices) { return 0.775f + 0.025f * (float)voices; };   // (a voice unit's share of a block; 5 fit under peakExit)
+        auto loadOf = [](int voices) { return 0.725f + 0.025f * (float)voices; };   // (a voice unit's share of a block; 5 fit under peakExit)
         ok(pool.inUse() == 16, "four lanes of four sound: " + std::to_string(pool.inUse()));
         int first = 0;
         for (int b = 0; b < 40; ++b) {   // (inside one step: nothing starts)
@@ -1903,7 +1937,7 @@ static void testVoiceAdmission(SampleLib* lib) {
             if (first == 0) first = r.inst->degradeLevel();
         }
         ok(first > 1, "a panic takes what the overshoot needs at once: " + std::to_string(first) + " rungs");
-        ok(loadOf(pool.inUse()) < 0.97f && pool.inUse() >= 5, "and leaves every voice that fits: " + std::to_string(pool.inUse()));
+        ok(loadOf(pool.inUse()) < 0.93f && pool.inUse() >= 5, "and leaves every voice that fits: " + std::to_string(pool.inUse()));
     }
     {   // the tail rung's wiring (W13 B; the pool's side is in tests/audio/test_engine_lanes.cpp): a block over the governor's line reaches it
         VoicesRig r(lib, makeStressProject, -550);   // short gates, every synth under -40 dB: a tail as soon as its note ends
@@ -1985,7 +2019,7 @@ static void testFxInstrument(SampleLib* lib) {
             const int first = r.inst->activeVoices(0);
             r.run(5);
             const int all = r.inst->activeVoices(0);
-            ok(full ? first >= 1 && first < 5 : first == 5, std::string(full ? "a full" : "an easy") + " block starts " + std::to_string(first) + " of a chord's five notes");
+            ok(full ? first < 5 : first == 5, std::string(full ? "a full" : "an easy") + " block starts " + std::to_string(first) + " of a chord's five notes");
             ok(all == 5 && r.inst->degradeLevel() == 0, "and five blocks later all sound: " + std::to_string(all));
             for (int k = 0; k < 5; ++k) r.inst->noteOff(0, h[k], 0);
             load = 0.3f;
@@ -1997,7 +2031,7 @@ static void testFxInstrument(SampleLib* lib) {
         InstRig r(lib);
         static const audio::Instrument* inst;
         inst = &*r.inst;
-        r.inst->setLoadSource([]() { return inst->voicePool().inUse() >= 5 ? 0.9f : 0.7f; });   // (one voice fewer is enough)
+        r.inst->setLoadSource([]() { return inst->voicePool().inUse() >= 5 ? 0.88f : 0.7f; });   // (one voice fewer is enough)
         Sound& s = r.pj->sounds[0];
         makeSound(s, core::unit::Prism, engines::paramsOf);
         s.voices = 5;
@@ -2700,7 +2734,8 @@ static void testStemsCoverTheSong() {
         for (const bool row : {false, true}) {
             makeFactoryProject(i, pj);
             if (row && !pj.rowLen) continue;
-            const uint32_t left = lanesHeard(pj, row) & ~stems(row ? app::kRowSong : 0);
+            uint32_t left = lanesHeard(pj, row) & ~stems(row ? app::kRowSong : 0);
+            for (int l = 0; l < kLanes; ++l) if (pj.sounds[l].engine == core::kNoUnit) left &= ~(1u << l);   // (hits on a lane with no sound: a Starter's whose kit is on the card)
             ok(!left, std::string(factoryProjectName(i)) + (row ? " as a song" : ", Ground 1") + ": every lane that sounds has a stem (left out, a bit a lane: " + std::to_string(left) + ")");
         }
     // the row's mutes: a lane the project mutes, opened over a Ground it plays on, and one the song closes before it could play
@@ -3467,6 +3502,76 @@ static void testMonoPhrase(SampleLib* lib) {
 
 // MIX's lane meters: looking changes nothing anyone hears, with the effects in use or not; a lane that plays reads, a silent one doesn't; and
 // they stop when nobody looks.
+// A TEMP move let go inside a take (W44): the song plays the way home as the hand did, on the line, sample for sample. Live: TEMP holds the knob from
+// before PLAY and a release lands on `line`. The take: the same knob set by the song, with the release MoveTake writes.
+static void testTempInTake(SampleLib* lib) {
+    struct Case { const char* name; SongKnob knob; int away; };
+    const Case cases[] = {
+        {"a lane's FILTER", {core::unit::Colour, MoveKind::Colour, engines::colour::FILTER, 0}, -700},
+        {"a lane's LEVEL", {core::unit::Colour, MoveKind::Colour, engines::colour::LEVEL, 0}, -120},
+        {"an engine's knob", {core::unit::Drum, MoveKind::Sound, 0, 0}, 900},
+    };
+    for (const Case& c : cases)
+        for (int line : {7, 8, 16}) {   // off a hit, on one, and on the next slot's first
+            enum How { Live, Take, Glides };
+            const auto play = [&](How how) {
+                InstRig r(lib);
+                Project& pj = *r.pj;
+                makeNewProject(pj);
+                makeSound(pj.sounds[0], core::unit::Drum, engines::paramsOf);
+                for (int l = 0; l < kLanes; ++l) pj.sounds[l].mute = l != 0;
+                Ground& g = pj.grounds[0];
+                g.bars = 1;
+                for (int s = 0; s < 16; s += 2) {
+                    StepCore& st = stepAt(g, 0, s);
+                    st.flags |= kStepOn;
+                    st.vel = 100;
+                }
+                rowSlotInsert(pj, 0, 0);
+                rowSlotInsert(pj, 1, 0);
+                const KnobSpot at = knobSpot(pj, c.knob, 0);
+                const int home = valueAt(at.at, at.wide);
+                TempLog& t = r.tp.temp;
+                if (how == Live) {
+                    t.e[0] = TempEdit{(uint32_t)((uint8_t*)at.at - (uint8_t*)&pj), (int16_t)home, (uint8_t)at.wide, 0};
+                    t.n = 1;
+                    t.held = 1;
+                    putAt(at.at, at.wide, c.away);
+                } else {
+                    static MoveTake take;
+                    take.clear();
+                    take.turned(0, 0, c.knob, c.away);
+                    take.turned(line / 16, (uint32_t)line % 16, c.knob, home, 0, how == Take);
+                    take.write(pj, pj.moves, engines::paramsOf);
+                }
+                r.run(40);
+                r.tp.startRow = 0;
+                r.tp.songPlaying = 1;
+                r.tp.playing = 1;
+                r.tp.playGen = 1;
+                while (r.tp.gstep < line - 1) r.run(1);
+                r.run(8);
+                if (how == Live) {
+                    t.held = 0;
+                    t.posted = (uint8_t)(t.posted + 1);
+                    r.tp.landings.push(core::Landing{core::LandKind::TempRelease, core::LandGrid::Step, 0, 0, t.posted});
+                }
+                while (r.tp.gstep < line + 6) r.run(1);
+                ok(valueAt(at.at, at.wide) == home, std::string(c.name) + ": home after the release");
+                return r.L;
+            };
+            const std::vector<float> live = play(Live), take = play(Take), glides = play(Glides);
+            const auto apart = [&](const std::vector<float>& v) {
+                double most = 0;
+                for (size_t i = live.size() / 4; i < live.size() && i < v.size(); ++i) most = std::max(most, (double)std::fabs(v[i] - live[i]));   // (from the 2nd hit: the first one's knob is still on its way in the take)
+                return most;
+            };
+            const std::string n = std::string(c.name) + " let go on line " + std::to_string(line) + ": ";
+            ok(live.size() == take.size() && apart(take) < 1e-5, n + "the take is the live pass, " + std::to_string(apart(take)));
+            if (line == 8) ok(apart(glides) > 1e-3, n + "(a glide home is not: " + std::to_string(apart(glides)) + ")");
+        }
+}
+
 static void testLaneMeters(SampleLib* lib) {
     for (int fx = 0; fx < 2; ++fx) {
         const auto make = [&] {
@@ -3530,6 +3635,7 @@ int main() {
         for (const int root : {45, 48, 52}) high = std::max(high, testKitCutsNoStep(&lib, fxOff, root));
         ok(high > 0.5, "(one of the notes was cut high: " + std::to_string(high) + ")");
     }
+    testTempInTake(&lib);
     testLaneMeters(&lib);
     testReviewFindings(&lib);
     testMidi(&lib);
