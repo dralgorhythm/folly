@@ -45,10 +45,10 @@ struct FxParamDef {
     const char* name;
     FxUnit unit;
     bool exp;                 // real = a * (b / a)^(v/127)  (else linear a + (b - a) * v/127)
-    double a, b;              // the real value at 0 and at 127
-    double defReal;           // the default, in real units (a list: its index)
-    const char* const* list;  // a list: its names; the value is the index
     int8_t nList;
+    float a, b;               // the real value at 0 and at 127
+    float defReal;            // the default, in real units (a list: its index)
+    const char* const* list;  // a list: its names; the value is the index
     const char* top = nullptr;   // shown instead of the value at the top stop (127): REVERB DECAY's FREEZE
 };
 

@@ -6,7 +6,7 @@
 namespace app {
 
 // MEMORY and INFO, two pages and two keys (U01, design 11.3), each one list: + and - pick the row and the knobs belong to it.
-// MEMORY (Mode::ProjectM): DEMO, a new song from each Starter (pack by pack: PACK goes from one to the next), the card's slots, then EXPORT; OK loads (EXPORT: starts it) and
+// MEMORY (Mode::ProjectM): DEMO, an empty song, a new one from each Starter (pack by pack: PACK goes from one to the next), the card's slots, then EXPORT; OK loads (EXPORT: starts it) and
 // goes HOME, SHIFT + OK saves (from one of the firmware's own rows: to the first empty slot), CLEAR deletes.
 // It opens on the song in memory; with none, on the first new song. A press that would lose work asks first (Ui::confirmed).
 // INFO's SETUP face (Mode::Info; HARMONY, face one, has the key and scale): PROJECT (clock, TEMP, and the instrument's own brightness where it can be dimmed), then a MIDI row per lane; OK, twice, has the demo play by itself (Ui::startShow). The slot on the card (Panel::slot_) is shared with the load, save

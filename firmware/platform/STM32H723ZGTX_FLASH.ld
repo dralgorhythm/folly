@@ -104,6 +104,11 @@ SECTIONS
     */src/app/Bindings.cpp.*(.rodata.*kBindDescs*)
     */src/app/modes/*(.rodata .rodata.*)
     */src/gfx/SplashArt.cpp.*(.rodata .rodata.*)
+    */src/gfx/fonts/Fonts.cpp.*(.rodata.*_glyphs*)
+    */src/engines/*(.rodata.*8kPresetsE)
+    */src/board/Lcd.cpp.*(.rodata.*kNt35510Init*)
+    *(.rodata.*3app10kParamRowsE .rodata.*6keymap5kCapsE .rodata.*6keymap7kBriefsE)
+    */src/app/Params.cpp.*(.rodata.*kPages*)
     *(.rodata.str* .rodata.*.str*)
     . = ALIGN(4);
     _epacked = .;
