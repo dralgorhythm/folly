@@ -236,6 +236,7 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.songPlaying = tp_.songPlaying;
     f.tp.pat = tp_.pat;
     f.tp.nextPat = tp_.nextPat;
+    f.tp.bpm = (uint16_t)tempoHeard(pj_, tp_, pj_.grounds[tp_.pat].bpm);
     f.tp.fill = tp_.fill;
     f.tp.songIdx = tp_.songIdx;
     f.tp.playRow = tp_.playRow;
@@ -439,6 +440,7 @@ void Ui::turn(int enc, int detents) {
         return;
     }
     if (ps.mode == Mode::Save) saveMode_.touch();
+    if (infoDown_ && !temp_.held()) { learnTurn(b[enc], detents, c.label.c_str()); return; }
     if (popover()) undo_.begin(clock_.nowMs(), Undo::kRunPop, Undo::kNoEnd);
     else undo_.begin(clock_.nowMs(), Undo::kRunKnob | (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14
                                          | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18 | (uint32_t)(face() & 3) << 25);   // (a knob still turning is one gesture)
@@ -456,15 +458,7 @@ void Ui::turn(int enc, int detents) {
     }
     if (tracker()) stepMode_.touch(b[enc]);
     // held TEMP keeps what the turn moved, to put it back on release (a setup move, tempo or a MODEL, is not TEMP's: it stays)
-    const Temp::Edit took = temp_.edit(pj_, tp_.pat < kGrounds ? tp_.pat : 0, [&] {
-        apply(b[enc], detents * coarse);
-        const uint16_t group = mixGroup();
-        if (!group || enc >= kMixLaneKnobs) return;
-        Bind other = b[enc];
-        for (int l = 0; l < kLanes; ++l)
-            if (l != ps.sel && group >> l & 1) { other.arg = (decltype(other.arg))l; apply(other, detents * coarse); }
-    });
-    if (took == Temp::Full) say(Toast::TempFull);
+    const Temp::Edit took = tempTurn(&b[enc], detents * coarse, nullptr, enc < kMixLaneKnobs ? mixGroup() : 0);
     if (took == Temp::Taken && c.bar >= 0.0f && homeCount_ < cap::kTempEdits && !homeOf(b[enc]))
         homes_[homeCount_++] = {b[enc], ps.mode, (int8_t)face(), (int8_t)ps.sel, c.bar < 1.0f ? c.bar : 1.0f};
     dirty();
@@ -472,6 +466,19 @@ void Ui::turn(int enc, int detents) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // navigation
+
+Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t group) {
+    const auto change = [&] {   // (one lambda: Temp::edit is built once, 1.8 KB of flash)
+        if (!bd) { tempPut(pj_, *to, d); return; }
+        apply(*bd, d);
+        Bind other = *bd;
+        for (int l = 0; l < kLanes; ++l)
+            if (l != ps.sel && group >> l & 1) { other.arg = (decltype(other.arg))l; apply(other, d); }
+    };
+    const Temp::Edit took = temp_.edit(pj_, tp_.pat < kGrounds ? tp_.pat : 0, change);
+    if (took == Temp::Full) say(Toast::TempFull);
+    return took;
+}
 
 void Ui::setMode(Mode m, int page) {
     if (ps.mode == Mode::Record && m != Mode::Record) recordMode_.leave();
@@ -663,6 +670,7 @@ void Ui::keyDown(Key k) {
     }
     touched();
     settle();
+    if (learnKey(k)) return;
     stepMode_.noTap();
     clearDown_ = false;
     if (k != Key::Clear) deleteAsked_ = -1;
@@ -1783,7 +1791,15 @@ void Ui::layerUp(int i) {
 
 // The pages whose picture moves between steps while it plays, so they are drawn at the display's own pace and not once a 16th (8 frames a second at
 // 120 BPM). A page joins when its frame while playing fits that pace (docs/LEDGER.md, Screens).
-static bool movesBetweenSteps(Mode m, int page) { return m == Mode::World || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page == kFaceColour); }
+// WORLD, MIX, FX and COLOUR do all the time; the first page of EXCITE and of BODY, an engine's scene (gfx/scenes), while the lane's last hit plays out in it.
+bool Ui::movesBetweenSteps() const {
+    constexpr uint32_t kPlaysOutMs = 4000;   // about the longest DECAY
+    const Mode m = mode();
+    const Place p = place();
+    if (m == Mode::World || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page() == kFaceColour)) return true;
+    if (m != Mode::Sound || face() != 0) return false;
+    return (p == Place::Excite || p == Place::Body) && clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs;
+}
 
 void Ui::tick() {
     if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; homeCount_ = 0; say(Toast::KitTookTweak); }
@@ -1868,7 +1884,7 @@ void Ui::tick() {
     if (shown != lastShown_) { lastShown_ = shown; dirty(); }
     if (ps.mode == Mode::Play)
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
-    if (tp_.playing && movesBetweenSteps(ps.mode, page())) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
+    if (tp_.playing && movesBetweenSteps()) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
     if ((ps.mode == Mode::Mixer || (ps.mode == Mode::Listen && tp_.playing)) && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }   // (LISTEN: its tracks move)
     if (ps.mode == Mode::Record) {
         Toast m;

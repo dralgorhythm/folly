@@ -3,17 +3,23 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <new>
 #include <string>
 #include <vector>
 
+#include "../app/FinishedSong.h"
 #include "../app/HeapSeal.h"
 #include "FatAudit.h"
 #include "SdModel.h"
 #include "Smf.h"
+#include "app/PanelState.h"
 #include "app/Params.h"
 #include "app/PresetFile.h"
 #include "app/Roles.h"
+#include "app/HotSet.h"
 #include "app/Kit.h"
 #include "app/MidiPhrase.h"
 #include "app/ProjectFile.h"
@@ -1528,6 +1534,11 @@ static void testPhrases() {
     seven.kind = (uint8_t)app::Role::Kick;
     CHECK(bank.add(seven));
     CHECK(board::card.loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 5 && bank.at(5).id == 1004 && bank.at(5).kind == (uint8_t)app::Role::Arp);
+    // the controllers that learned a knob: a small text, made, rewritten shorter, read back (app/Learned.h)
+    char text[32];
+    CHECK(!board::card.readIfPresent("CATHODE/MIDI.TXT", text, sizeof text));
+    CHECK(board::card.writeText("CATHODE/MIDI.TXT", "74 1 V 0 5 12\n75 1 M 0 0 0\n", 27) && board::card.readIfPresent("CATHODE/MIDI.TXT", text, sizeof text) && strlen(text) == 27);
+    CHECK(board::card.writeText("CATHODE/MIDI.TXT", "", 0) && board::card.readIfPresent("CATHODE/MIDI.TXT", text, sizeof text) && !text[0]);
     // a chord part keeps its chords beside its phrase (M15); a phrase with none says so
     baseCard();
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK && f_mkdir("PHRASES") == FR_OK);
@@ -1872,6 +1883,102 @@ static void testSessionLog() {
     printf("  session log: %d starts, every run's block kept\n", starts);
 }
 
+// What the main loop reads in one pass, on a card with as many presets as one is sold with: the engines' own files, which the kits' alternates name, and
+// others up to 385. In sectors, because time is the card's own (the board read some 12 sectors a millisecond).
+static void testReadsOnePass() {
+    constexpr int kShipped = 385;
+    constexpr long kOnePass = 100;   // sectors: one search of a folder of that size, on this card of one-sector clusters. A sold card (64) needs half: some 4 ms
+    baseCard();
+    static FATFS fs;
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    CHECK(f_mkdir("CATHODE/KITS") == FR_OK);
+    const auto file = [](const std::filesystem::path& p) { std::ifstream in(p, std::ios::binary); return std::vector<uint8_t>((std::istreambuf_iterator<char>(in)), {}); };
+    putFile("CATHODE/KITS/ALTS.TXT", file(DBOY_KIT_ALTS));
+    std::vector<std::filesystem::path> own;
+    for (const auto& e : std::filesystem::directory_iterator(DBOY_ENGINE_PRESETS)) if (e.path().extension() == ".PRS") own.push_back(e.path());
+    std::sort(own.begin(), own.end());
+    int files = 40;   // (baseCard's; count-ok: its loop)
+    for (const auto& p : own) { putFile(("CATHODE/PRESETS/" + p.filename().string()).c_str(), file(p)); ++files; }
+    for (int i = 0; files < kShipped; ++i, ++files) {
+        uint8_t body[kPresetSize];
+        char name[32], p[64];
+        snprintf(name, sizeof name, "Another sound %d", i);
+        PresetRecord r = preset(name, i);
+        r.id = (uint16_t)(2000 + i);
+        encodePresetFile(r, body);
+        snprintf(p, sizeof p, "CATHODE/PRESETS/%04d %s.PRS", 2000 + i, name);
+        putFile(p, std::vector<uint8_t>(body, body + sizeof body));
+    }
+    f_mount(nullptr, SDPath, 0);
+
+    // the library: a start reads every file, a keep at STOP leaves the index, and the next start reads that
+    const auto reads = [] { return (long)sd::stats.sectorsRead; };
+    sd::resetCounts();
+    CHECK(boot());
+    const long without = reads();
+    CHECK(presetCount() >= kShipped);
+    CHECK(sd::stats.sectorsWritten == 0);
+    finishedSong(*pj);
+    board::card.checkCard();
+    CHECK(board::card.keepWork(*pj, WorkPlace{kNoSlot, true}, *lib));
+    presetsWriteIndex();   // (what the board does after a keep: board/BoardServices.cpp keepWork)
+    CHECK(boot());
+    sd::resetCounts();
+    presetsForget();
+    presetsOpen(board::card.presets());
+    const long with = reads();
+    CHECK(with < without / 8);
+
+    // a kit lands while the song plays: a file a pass, and the same sounds in the end
+    static KitAltRow rows[cap::kKitAltRows];
+    static HotSound heldMem[cap::kHotSet], wholeMem[cap::kHotSet];
+    KitAlts alts;
+    alts.init(rows, cap::kKitAltRows);
+    CHECK(board::card.loadKitAlts(alts) > 0);
+    long worst = 0, most = 0;
+    int passes = 0;
+    HotSet held;
+    held.init(heldMem, cap::kHotSet);
+    static Kit kit;
+    for (const FactoryKitDef& k : kFactoryKits) {
+        CHECK(factoryKitInto(k.id, kit));
+        applyKit(*pj, kit);
+        CHECK(held.stale(*pj) || k.id == kFactoryKits[0].id);
+        const long from = reads();
+        for (bool more = true; more; ++passes) {
+            const long at = reads();
+            more = held.step(*pj, alts);
+            worst = std::max(worst, reads() - at);
+        }
+        most = std::max(most, reads() - from);
+        CHECK(held.size() > 0);
+        HotSet whole;
+        whole.init(wholeMem, cap::kHotSet);
+        CHECK(whole.fill(*pj, alts) == held.size());
+        for (int i = 0; i < held.size() && i < whole.size(); ++i) CHECK(heldMem[i].id == wholeMem[i].id && heldMem[i].role == wholeMem[i].role);
+        CHECK(!held.step(*pj, alts) && held.size() == whole.size());   // nothing more to do, and it stays
+    }
+    CHECK(worst <= kOnePass);
+    CHECK(most > 5 * worst);   // (that much used to be one pass)
+
+    // the card out as a kit lands, and back
+    presetsForget();
+    CHECK(factoryKitInto(kFactoryKits[1].id, kit));
+    applyKit(*pj, kit);
+    while (held.step(*pj, alts)) {}
+    CHECK(held.size() == 0);
+    presetsOpen(board::card.presets());
+    held.cardBack();
+    while (held.step(*pj, alts)) {}
+    HotSet whole;
+    whole.init(wholeMem, cap::kHotSet);
+    CHECK(held.size() == whole.fill(*pj, alts) && held.size() > 0);
+    // ... and one that has it all is not read again for a card pulled and put back
+    held.cardBack();
+    CHECK(!held.stale(*pj));
+    printf("  a card of %d presets: the list %ld sectors from the files, %ld from the index a keep leaves; a kit's alternates %ld at most in a pass of %ld\n", files, without, with, worst, most);
+}
+
 void testCard() {
     lib = new SampleLib;
     pj = new Project;
@@ -1902,5 +2009,6 @@ void testCard() {
     testExport();
     testBackdrops();
     testKits();
+    testReadsOnePass();
     testPhrases();
 }
