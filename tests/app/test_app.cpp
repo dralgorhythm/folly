@@ -5058,6 +5058,16 @@ static void testFactoryProjects() {
     }
     r.turn(4, -1); ok(r.ui->slot() == kEmptyRow - 1 && r.val(4) == "NEW " + std::to_string(cap::kStarters) && r.label(4) == "ROW", "and then to the new songs: " + r.val(4));
     r.turn(4, 1 - cap::kStarters); ok(r.ui->slot() == kNewRow && r.val(4) == "NEW 1", "the first of them");
+    // PACK (the knob beside ROW): each pack's first Starter, from wherever the row is; the two ends hold
+    ok(r.label(5) == "PACK" && r.val(5) == kStarterPacks[0].name, "in the first pack: " + r.val(5));
+    int held = 0;
+    for (const StarterPack& p : kStarterPacks) held += p.count;
+    ok(held == kStarterCount, "every Starter is in a pack");
+    for (int p = 1; p < kStarterPackCount; ++p) { r.turn(5, 1); ok(r.ui->slot() == kNewRow + packFirst(p) && r.val(5) == kStarterPacks[p].name, "PACK: " + r.val(5)); }
+    { const int last = r.ui->slot(); r.turn(5, 1); ok(r.ui->slot() == last, "the last pack is the end"); }
+    r.turn(4, kEmptyRow - r.ui->slot()); ok(r.val(5) == "-", "the empty song is in none"); r.turn(5, 1); ok(r.ui->slot() == kEmptyRow, "and nothing is past it");
+    r.turn(5, -1); ok(r.val(5) == kStarterPacks[kStarterPackCount - 1].name, "back from there: the last pack");
+    r.turn(4, kDemoRow - r.ui->slot()); r.turn(5, 1); ok(r.ui->slot() == kNewRow, "from DEMO: the first");
     r.turn(4, -5); ok(r.ui->slot() == kDemoRow && r.val(4) == "DEMO", "and DEMO tops the list: " + r.val(4));
     r.key(Key::Up); ok(r.ui->slot() == kDemoRow, "so does the up key");
     r.pj->bpm = 77;
