@@ -246,8 +246,8 @@ option(DBOY_STACK_USAGE "Write -fstack-usage reports (.su) for every object" OFF
 if(DBOY_STACK_USAGE)
     target_compile_options(dboy_cathode.elf PRIVATE -fstack-usage)
 endif()
-# ST's HAL and CubeMX output are not held to our warning bar.
-set_source_files_properties(${HAL_SRCS} ${PLAT_SRCS} PROPERTIES COMPILE_OPTIONS "-w")
+# ST's HAL and CubeMX output are not held to our warning bar. (APPEND: setting the property would drop DBOY_COLD_OS's -Os.)
+set_property(SOURCE ${HAL_SRCS} ${PLAT_SRCS} APPEND PROPERTY COMPILE_OPTIONS -w)
 
 # itcm_functions.ld (tools/gen_itcm.py) is INCLUDEd by the linker script: relink when either changes.
 set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${PLAT}/itcm_functions.ld")
