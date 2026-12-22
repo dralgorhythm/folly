@@ -15,6 +15,7 @@
 #include <stdint.h>
 
 #include "app/Kit.h"
+#include "app/Landings.h"
 #include "app/Temp.h"
 #include "app/Transport.h"
 #include "app/roles/EngineControl.h"
@@ -77,7 +78,7 @@ inline KitPost postKitSwap(Project& pj, Transport& tp, EngineControl& engine, co
     *ks.staged = k;   // (no swap waits: the interrupt does not read it)
     const uint8_t n = (uint8_t)(ks.posted + 1);
     ks.posted = n;    // (counted first: a landing is never seen before its count)
-    if (!tp.landings.push(core::Landing{core::LandKind::KitSwap, grid, 0, 0, n})) {
+    if (!postLanding(tp, core::Landing{core::LandKind::KitSwap, grid, 0, 0, n})) {
         ks.posted = (uint8_t)(n - 1);
         return KitPost::Full;
     }

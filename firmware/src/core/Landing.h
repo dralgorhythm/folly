@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include "core/Capacity.h"
+#include "core/Cold.h"
 
 namespace core {
 
@@ -77,6 +78,58 @@ class LandingRing {
     }
     Landing buf_[N] = {};
     volatile uint32_t head_ = 0, tail_ = 0;
+};
+
+// What has been posted and has not landed yet, in the order it was posted. The sequencer's; the main loop touches it only with the audio held.
+class Landings {
+   public:
+    // Start of a block. What does not fit waits in the ring for a later block.
+    void take(LandingRing& ring) {
+        Landing l;
+        while (n_ < cap::kLandings && ring.pop(l)) due_[n_++] = l;
+    }
+    // A step line `place` steps into the Ground: `fn(landing)` for each change due on it, in the order they were posted. `all`: every change
+    // now (the sequencer has stopped: nothing waits for a bar that will not come).
+    template <class Fn>
+    DBOY_COLD void land(uint32_t place, bool all, Fn&& fn) {
+        int k = 0;
+        for (int i = 0; i < n_; ++i) {
+            if (all || onGrid(place, due_[i].grid)) fn(due_[i]);
+            else due_[k++] = due_[i];
+        }
+        n_ = k;
+    }
+    // The same for the changes `want(landing)` picks; the others wait as they were.
+    template <class Want, class Fn>
+    DBOY_COLD void landIf(uint32_t place, bool all, Want&& want, Fn&& fn) {
+        int k = 0;
+        for (int i = 0; i < n_; ++i) {
+            if (want(due_[i]) && (all || onGrid(place, due_[i].grid))) fn(due_[i]);
+            else due_[k++] = due_[i];
+        }
+        n_ = k;
+    }
+    // The newest change `want(landing)` picks is taken out (the main loop, audio held: nothing lands meanwhile).
+    template <class Want>
+    DBOY_COLD bool takeNewest(Want&& want, Landing& out) {
+        int i = n_ - 1;
+        while (i >= 0 && !want(due_[i])) --i;
+        if (i < 0) return false;
+        out = due_[i];
+        for (--n_; i < n_; ++i) due_[i] = due_[i + 1];
+        return true;
+    }
+    template <class Fn>
+    void each(Fn&& fn) const { for (int i = 0; i < n_; ++i) fn(due_[i]); }
+    bool has(LandKind kind) const {
+        for (int i = 0; i < n_; ++i) if (due_[i].kind == kind) return true;
+        return false;
+    }
+    int waiting() const { return n_; }
+
+   private:
+    Landing due_[cap::kLandings];
+    int n_ = 0;
 };
 
 }  // namespace core

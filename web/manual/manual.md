@@ -85,8 +85,8 @@ You cannot break it. To start again, open {{key:PROJECTS}} and load `DEMO` once 
 ## first | Make a first beat
 
 1. Open {{key:PROJECTS}}. Turn {{knob:PROJECTS/ROW}} to one of the new songs, `NEW 1` and on.
-2. Each is a Starter: a small beginning, with a kit, an idea and a few cards. Pick one and press {{key:OK}}. Bare Bones is the plainest: a kick, a snare and a hat.
-3. Press {{key:PLAY}}. Folly takes you home.
+2. Each is a Starter: a small beginning, with a kit, an idea and a few cards. Pick one and press {{key:OK}}. Folly takes you home with it. Bare Bones is the plainest: a kick, a snare and a hat.
+3. Press {{key:PLAY}}.
 4. Tap a lane key to pick a drum, then press {{key:STEP}}. The lane keys are now steps 1 to 8. Tap them on and off. 9 and 10 turn the page.
 5. Press {{key:HOME}}, pick another lane, press {{key:SOURCE}} and turn {{knob:SOURCE/HITS}}. The lane gets that many hits, spread evenly.
 6. Want another sound? Press {{key:SOUNDS}}, turn {{knob:SOUNDS/SCROLL}}, listen, and press {{key:OK}}.
@@ -133,7 +133,6 @@ The knobs turn the step in the white frame. On an empty step, the first turn put
 {{knobs:STEP/STEPS}}
 
 A step drawn faint is left out right now, by its {{knob:STEP/ENERGY}} or by {{knob:STEP/PLAYS}}.
-
 ### Play it in
 While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all, and stays when the bar comes round. Press {{key:REC}} again to stop recording; {{key:STOP}} ends it too. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want. It writes on lanes that play their own steps: one that plays a world or a phrase says so instead. When the whole song plays, {{key:REC}} does something else: {{ref:song}} tells you what.
 
@@ -458,7 +457,7 @@ A card can carry the knobs of {{key:COLOUR}} and of a world, and the root, the E
 A song holds up to {{word:own cards}} of them, and they are saved with it. When the hand is full, a new card waits on {{knob:DECK/CARD}}, after all the others. To throw one away, press {{key:CLEAR}} twice on it.
 
 ### Going back
-{{key:UNDO}} takes back the last thing you did: a turn of a knob, a step, a mute, a card, a kit, a whole song you loaded. Press it again for the one before, up to {{word:undos}} back. {{key:SHIFT}} with {{key:UNDO}} brings them back one by one, so go back, listen, and come forward again. A turn is one thing however far you turn. {{key:UNDO}} never touches a song you have saved.
+{{key:UNDO}} takes back the last thing you did: a turn of a knob, a step, a mute, a card, a kit, a whole song you loaded. Press it again for the one before, up to {{word:undos}} back. {{key:SHIFT}} with {{key:UNDO}} brings them back one by one, so go back, listen, and come forward again. A turn is one thing however far you turn. While something still waits for the bar line, {{key:UNDO}} calls that off first. If the next thing to go back is a whole song and the music is playing, it asks, and a second press stops and goes back. {{key:UNDO}} never touches a song you have saved.
 
 # Songs and the world outside
 
