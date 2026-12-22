@@ -220,6 +220,17 @@ if(DBOY_DIM)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_DIM=1)
 endif()
 
+# The pages and scenes packed in flash and run from SDRAM: about 60 KB of flash back. See memory/PackedCode.h.
+option(DBOY_PACKED_CODE "Pack the drawing code in flash and run it from SDRAM (staged: not yet verified on the board)" OFF)
+if(DBOY_PACKED_CODE)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_CODE=1)
+    set(PACK_CODE COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/pack_code.py dboy_cathode.elf)
+    configure_file(${PLAT}/packed_code.ld ${CMAKE_BINARY_DIR}/packed_code_choice.ld COPYONLY)
+else()
+    file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/packed_code_choice.ld CONTENT "")
+endif()
+
 # Core at 520 MHz, the in-spec ceiling without the CPUFREQ_BOOST option bit (#66). Units read cpufreq_boost=0, so 550 MHz runs ~6% over
 # spec with TCM ECC on. Default since the K0 board session (docs/BOARD_TESTING.md log, 2026-12-19). See board.cpp and docs/HARDWARE_AUDIT.md.
 option(DBOY_CPU_520 "Run the core at 520 MHz instead of 550 (OFF = 550 MHz, out of spec without CPUFREQ_BOOST)" ON)
@@ -236,11 +247,12 @@ target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SD_CLKDIV=${DBOY_SD_CLK
 set_property(SOURCE ${HAL_SRCS} ${PLAT_SRCS} APPEND PROPERTY COMPILE_OPTIONS -w)
 
 # itcm_functions.ld (tools/gen_itcm.py) is INCLUDEd by the linker script: relink when either changes.
-set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${PLAT}/itcm_functions.ld")
+set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${PLAT}/itcm_functions.ld;${CMAKE_BINARY_DIR}/packed_code_choice.ld")
 target_link_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
-    -T${PLAT}/STM32H723ZGTX_FLASH.ld -L${PLAT} -specs=nano.specs -specs=nosys.specs
+    -T${PLAT}/STM32H723ZGTX_FLASH.ld -L${PLAT} -L${CMAKE_BINARY_DIR} -specs=nano.specs -specs=nosys.specs
     -Wl,--gc-sections -Wl,-Map=${CMAKE_BINARY_DIR}/dboy_cathode.map -Wl,--print-memory-usage)
 
 add_custom_command(TARGET dboy_cathode.elf POST_BUILD
-    COMMAND ${CMAKE_OBJCOPY} -O binary dboy_cathode.elf dboy_cathode.bin
+    COMMAND ${CMAKE_OBJCOPY} -O binary -R .packed dboy_cathode.elf dboy_cathode.bin
+    ${PACK_CODE}
     COMMENT "Raw application image (flash at 0x08020000)")
