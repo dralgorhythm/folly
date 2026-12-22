@@ -74,7 +74,7 @@ inline void rowSlotRemove(Project& pj, int at) {
 inline core::Landing rowStored(core::Landing l) {
     l.grid = core::LandGrid::Step;
     l.flags = 0;
-    if (l.kind == core::LandKind::Chord) l.v = 0;
+    if (l.kind == core::LandKind::Chord) l.v &= core::kChordStays;
     if (l.kind == core::LandKind::MuteSet) l.v = l.v ? 1 : 0;
     return l;
 }
