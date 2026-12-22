@@ -90,7 +90,7 @@ static void testRoundTrip() {
 // A Ground saved before Ground::flatNinths plays its MIN9 steps as it did; one with none takes the smoother ninth from its first.
 static void testOldNinths() {
     int min9 = 0;
-    while (kChords[min9].count != kNinth) ++min9;
+    while (app::kChords[min9].count != app::kNinth) ++min9;
     for (int chord : {min9, 1}) {
         makeProject(a, registryParams);
         a.grounds[0].steps[stepPos(3, 5)].flags = kStepOn;
