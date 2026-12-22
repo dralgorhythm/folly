@@ -101,8 +101,11 @@ public:
     void lands(const char* what, bool wide = false) {
         landing_.clear();
         landing_.add(what);
+        postedAt_ = j_.undos();
         landingWide_ = landingWide_ || wide;
     }
+    // After ready(): the last gesture is what the press that posted the newest change did besides (a kit's tags, a phrase kept for a card).
+    bool besidePost() const { return j_.undos() == postedAt_ + 1; }
     // The main loop is about to change something that follows from what is there already (a cut made again, the locks a kit left): no gesture.
     void follows() {
         if (away()) { restDue_ = true; return; }
@@ -189,8 +192,10 @@ public:
     int redos() const { return j_.redos(); }
     size_t used() const { return j_.used(); }
     // `later`: Grounds nothing reads now (a bit each). They are left out, for `rest` to bring back straight after, each under a hold of its own: a
-    // hold is then as long as one Ground and not as the song.
-    void undo(uint32_t later = 0) {
+    // hold is then as long as one Ground and not as the song. What a hold need not wait for, the journal's own half, is `rest`'s too.
+    void undo() { undo(0); rest([](auto&& back) { back(); }); }
+    void redo() { redo(0); rest([](auto&& back) { back(); }); }
+    void undo(uint32_t later) {
         const Ids was(tp_.cards);
         while (j_.undos() && j_.undoTag().kind == Kind::Spent) j_.undo();
         const bool card = j_.undos() && j_.undoTag().kind == Kind::Delete;
@@ -198,17 +203,21 @@ public:
         else turn(true, later);
         settle(was);
     }
-    void redo(uint32_t later = 0) {
+    void redo(uint32_t later) {
         const Ids was(tp_.cards);
         turn(false, later);
         settle(was);
     }
     template <class Held>
     void rest(Held&& held) {   // held(fn): runs fn with the audio held
+        keep(~later_, true);
         for (; later_; later_ &= later_ - 1) {
-            j_.aim(later_ & (0u - later_), false);
+            const uint32_t one = later_ & (0u - later_);
+            j_.aim(one, false);
             while (j_.pick()) held([this] { j_.place(); });
+            keep(one, false);
         }
+        turned_ = false;
     }
 
     // What the panel put straight after an undo is not a gesture.
@@ -226,12 +235,19 @@ private:
     static constexpr uint32_t kRestMs = 600;
     static constexpr size_t kSlice = 4096, kAll = ~(size_t)0, kDone = ~(size_t)0;
 
+    void keep(uint32_t which, bool others) {
+        if (!turned_) return;
+        j_.aim(which, others);
+        while (j_.pick()) j_.keep();
+    }
     void turn(bool back, uint32_t later) {
         later_ = 0;
+        turned_ = false;
         if (!j_.turn(back)) return;
         j_.aim(~later, true);
         while (j_.pick()) j_.place();
         later_ = later;
+        turned_ = true;
     }
     struct Ids {
         uint16_t id[kTableSlots];
@@ -260,6 +276,7 @@ private:
     void land() {
         finish();
         const uint32_t n = tp_.landed - seenLanded_;
+        if (!n) return;   // (a look was under way: it saw the landing, which is the gesture looked at)
         seenLanded_ = seenLanded_ + n;
         open(0);
         if (n == 1) tag_.name = landing_;   // (count-ok: one)
@@ -301,7 +318,10 @@ private:
     }
     // The next `budget` bytes of the look under way (at_: how far it is, through the ranges).
     void look(size_t budget) {
-        if (at_ == 0) seenAt_ = stamp();
+        if (at_ == 0) {   // (what came since the gesture opened is looked at with it, so it is not another)
+            seen();
+            seenAt_ = stamp();
+        }
         lookOn(budget);
         if (stamp() != seenAt_) {   // the interrupt wrote in the middle of it: from the start again, all one gesture
             seen();
@@ -370,9 +390,11 @@ private:
     bool landingWide_ = false;
     bool own_ = false;                 // what is found is the open gesture's (false: it follows from the last one)
     bool wide_ = false, restDue_ = false, lateLook_ = false;
+    int postedAt_ = -1;   // the gestures there were when a change was last posted
     uint32_t run_ = 0, lastAt_ = 0, seenLanded_ = 0, seenAt_ = 0;
     uint8_t seenMoved_ = 0;
     int ground_ = 0, late_ = 0;
+    bool turned_ = false;              // a gesture went back and the journal is not level with it yet: `rest` does that
     uint32_t later_ = 0;               // the Grounds `rest` has still to bring back
     size_t at_ = kDone;
     const std::unique_ptr<Project> gone_;

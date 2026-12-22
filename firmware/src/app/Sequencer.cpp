@@ -255,8 +255,8 @@ void Sequencer::process(int frames, uint32_t nowMs) {
 #endif
     const uint64_t end = clock_ + (uint64_t)frames;
     if (tp_.live.waiting()) { lastMs_ = nowMs; playLive(frames); }   // (before the steps: a tap and a step on one sample keep that order)
-    landings_.take(tp_.landings);   // (a change posted in this block can land on a step in it)
-    if (landings_.waiting()) tempEarly(end);
+    tp_.due.take(tp_.landings);   // (a change posted in this block can land on a step in it)
+    if (tp_.due.waiting()) tempEarly(end);
     if (performers_.gliding()) performers_.glide(clock_);
     if (performers_.knobs().gliding() && running_) knobsGlide(frames);
     if (running_ && tp_.playGen != gen_) {   // STOP and PLAY again between two blocks: the old run ends here
@@ -270,7 +270,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         readTempo();
         tp_.extSteps = 0;   // (a clock's steps are for this run)
         if (running_) { dropStarts(); running_ = false; ending_ = false; tp_.shownStep = -1; }
-        if (drops_ != tp_.drops) { drops_ = tp_.drops; landings_ = Landings(); performers_.drop(); }   // (they were another song's)
+        if (drops_ != tp_.drops) { drops_ = tp_.drops; tp_.due = core::Landings(); performers_.drop(); }   // (they were another song's)
         land(0, 0, true);   // stopped: nothing waits for a bar line that will not come
         if (rowOn_ || tp_.knobs.n) { rowLeave(0); rowOn_ = false; }   // (after what the hand had posted: a mute flipped by hand stays as the hand left it)
         if (performers_.gliding()) performers_.glidesEnd();
@@ -786,7 +786,7 @@ void Sequencer::phraseHits(int li, const Phrase& ph, int i, uint32_t place, core
 }
 
 DBOY_COLD void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
-    landings_.land(place, all, [&](const core::Landing& l) {
+    tp_.due.land(place, all, [&](const core::Landing& l) {
         if (l.flags & core::kLandRec) take(t, l);
         else landOne(t, l);
     });
@@ -955,11 +955,11 @@ DBOY_COLD void Sequencer::tempLand(core::Tick t, const core::Landing& l) {
 }
 
 DBOY_COLD void Sequencer::tempEarly(uint64_t end) {
-    if (!running_ || !tp_.playing || tp_.playGen != gen_ || tp_.clockExt || ending_ || !landings_.has(core::LandKind::TempRelease)) return;
+    if (!running_ || !tp_.playing || tp_.playGen != gen_ || tp_.clockExt || ending_ || !tp_.due.has(core::LandKind::TempRelease)) return;
     const uint32_t next = (uint32_t)(tp_.gstep + 1);
     if (ticks_.sampleOfStep(next) >= (double)end) return;
     const core::Tick t = core::tickOf(next, 0);
-    landings_.landIf((uint32_t)tp_.pstep, false, [](const core::Landing& l) { return l.kind == core::LandKind::TempRelease; },
+    tp_.due.landIf((uint32_t)tp_.pstep, false, [](const core::Landing& l) { return l.kind == core::LandKind::TempRelease; },
                      [&](const core::Landing& l) { tempLand(t, l); });
 }
 

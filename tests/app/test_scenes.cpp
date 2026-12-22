@@ -102,10 +102,77 @@ int walkSampler(int page, int knob) {
                  d.unit == Unit::Sample ? r.ui->samples().count - 1 : d.max, d.unit == Unit::Sample);   // SAMPLE stays in its folder
 }
 
+// ---- the pages behind the first: low, a third of the way and high in a knob's travel are three different pictures (two, for a knob of two values).
+// Words under the picture don't count: they start at kWords.
+constexpr int kWords = 420;
+struct Set { int param, value; };
+struct Page {
+    const char* name;
+    core::UnitId engine;
+    Key key;
+    int face;
+    std::initializer_list<Set> set;   // what gives every knob of the page something to do
+};
+const Page kBehind[] = {
+    {"DRUM more", core::unit::Drum, Key::Flt1, 1, {{dr::A_BEND, 200}, {dr::B_SRC, dr::kSine}, {dr::B_TUNE, 500}, {dr::B_BEND, 200}, {dr::B_LEVEL, 600}, {dr::B_DECAY, 200}}},
+    {"PRISM osc 2", core::unit::Prism, Key::Flt1, 1, {{px::O2_LEVEL, 700}, {px::SUB, 500}}},
+    {"PRISM voice", core::unit::Prism, Key::Flt1, 2, {{px::MODEL, px::kWavetable}, {px::STACK, 3}, {px::STACK_DET, 300}, {px::STACK_MIX, 500}, {px::SUB, 500}}},
+    {"PRISM amp", core::unit::Prism, Key::Flt2, 1, {{px::ATTACK, 300}}},
+    {"PRISM filter 2", core::unit::Prism, Key::Flt2, 2, {{px::F2_TYPE, 1}, {px::F2_ROUTE, 1}, {px::CUTOFF, 500}}},
+    {"PRISM mod", core::unit::Prism, Key::Grit, 1, {{px::LFO_DEPTH, 500}, {px::TIMBRE, 500}}},
+    {"PRISM grit", core::unit::Prism, Key::Grit, 2, {{px::BITS, 5}}},
+};
+struct Alone { core::UnitId engine; int param; std::initializer_list<Set> set; int from = -1; };   // a knob whose cause would hide another's, or whose 0 is only "off"
+const Alone kAlone[] = {
+    {core::unit::Prism, px::GATE, {{px::SUSTAIN, 0}}},
+    {core::unit::Prism, px::STACK, {}, 1},
+    {core::unit::Prism, px::BITS, {}, 1},
+    {core::unit::Prism, px::RATE, {}, 1},
+    {core::unit::Drum, dr::A_RES, {{dr::A_SRC, dr::kNoiseBp}}},
+    {core::unit::Drum, dr::B_RES, {{dr::B_SRC, dr::kNoiseBp}}},
+    {core::unit::Drum, dr::A_SPACE, {{dr::A_SHAPE, dr::kMulti}}},
+    {core::unit::Drum, dr::B_SPACE, {{dr::B_SHAPE, dr::kMulti}}},
+};
+
+int behind(const Page& p, int knob) {
+    int n = 0, np = 0;
+    const core::ParamDef* defs = engines::paramsOf(p.engine, &n);
+    const engines::PageDef* pages = enginePages(p.engine, &np);
+    std::vector<uint16_t> seen[3];
+    int kinds = 0, want = 3;
+    const char* param = "";
+    for (int i = 0; i < 3; ++i) {
+        Rig r;
+        r.engine(p.engine, p.key, p.face);
+        const uint8_t at = pages[enginePageOf(r.ui->page())].knob[knob];
+        if (at == engines::kNoParam || (p.engine == core::unit::Prism && at == px::O2_BANK)) return 0;   // (a bank's wave is on the card)
+        int lo = defs[at].lo;
+        const int hi = defs[at].hi;
+        param = defs[at].name;
+        if (hi - lo < 2) want = 2;
+        Sound& s = r.sound(3);
+        for (const Set& c : p.set) s.params[c.param] = (int16_t)c.value;
+        for (const Alone& a : kAlone) if (a.engine == p.engine && a.param == at) {
+            for (const Set& c : a.set) s.params[c.param] = (int16_t)c.value;
+            if (a.from >= 0) lo = a.from;
+        }
+        s.params[at] = (int16_t)(i == 0 ? lo : i == 1 ? lo + (hi - lo + 2) / 3 : hi);
+        seen[i] = scene(r);
+        seen[i].resize((size_t)(kWords - kFrom) * gfx::kWidth);
+        bool fresh = true;
+        for (int j = 0; j < i; ++j) fresh = fresh && seen[i] != seen[j];
+        kinds += fresh;
+    }
+    printf("%s %-14s %-10s %d pictures of %d\n", kinds >= want ? "    " : "FAIL", p.name, param, kinds, want);
+    return kinds >= want ? 0 : 1;
+}
+
 }  // namespace
 
 int main() {
     int fails = 0;
+    for (const Page& p : kBehind)
+        for (int k = 0; k < cap::kPageKnobs; ++k) fails += behind(p, k);
     for (const Case& c : kCases)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += walk(c, k);
     for (const int page : {(int)PG_SMP, (int)PG_SFLT})

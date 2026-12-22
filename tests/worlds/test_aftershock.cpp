@@ -336,7 +336,7 @@ static void testFace() {
         memcpy(copy, s.state, sizeof copy);
         if (garble) {
             auto* st = reinterpret_cast<aftershock::State*>(copy);
-            st->position = 255;
+            memset(st->knobs, 255, sizeof st->knobs);
             st->p[0].wait = 60000;
             st->p[1].vel = 255;
         }
@@ -365,6 +365,35 @@ static void testFace() {
         CHECK(!c.overflowed(), "scene overflowed the arena");
         for (int y0 = 0; y0 < gfx::kHeight; y0 += 16) c.raster(strip, y0, 16);
         printf("  scene: %zu B of commands\n", c.used());
+    }
+}
+
+// The path the page dots ahead of a ball is the one it takes: begun and bounced by hand, a roll lands on the ticks it is heard on, and ends with it.
+static void testPathAhead() {
+    for (int p = 0; p < aftershock::kPresets; ++p) {
+        Slot s;
+        start(s, &aftershock::kDesc, 3, preset(p));
+        const auto& st = *reinterpret_cast<const aftershock::State*>(s.state);
+        const WorldHit shock[] = {{0, 110, 64, 0}};
+        TimedHit h[64];
+        aftershock::Pulse b;
+        aftershock::begin(b, preset(p), 110);
+        Tick lands = b.wait;
+        bool going = true;
+        int heard = 0;
+        for (Tick t = 0; t < aftershock::kMaxRollBars * kTicksPerBar; ++t) {
+            const int n = worlds::tick(s, t, h, 64, t ? nullptr : shock, t ? 0 : 1);
+            const uint32_t v = aftershock::echoVel(b, preset(p));
+            const bool due = going && t == lands && v >= aftershock::kFloor;
+            CHECK((n > 0) == due, "preset %d tick %d: %s", p, (int)t, n ? "heard, and the path lands elsewhere" : "the path lands, and nothing is heard");
+            if (!due) continue;
+            ++heard;
+            CHECK(h[0].vel == v, "preset %d tick %d: vel %d, the path says %d", p, (int)t, h[0].vel, (int)v);
+            b.age = (uint16_t)t;
+            going = aftershock::bounce(b, preset(p), v, 0);
+            lands += b.wait;
+        }
+        CHECK(heard > 3 && st.flared == 255, "preset %d: %d echoes, and no paw without Mischief", p, heard);
     }
 }
 
@@ -441,6 +470,7 @@ int main() {
     testLookahead();
     testRegistry();
     testFace();
+    testPathAhead();
     testGoldens(golden.c_str());
     costPerTick();
     printf(g_fail ? "aftershock: %d FAILED\n" : "aftershock: all passed\n", g_fail);

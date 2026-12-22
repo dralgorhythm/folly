@@ -113,6 +113,8 @@ struct Transport {
     // Landings (core/Landing.h): the main loop posts, the sequencer lands each on its step line. A lane's mute flips are counted on both sides,
     // each side writing only its own counter: flips posted (the UI) and flips landed (the sequencer, from the landing's count).
     core::LandingRing landings;
+    core::Landings due;       // taken from the queue, not landed yet (app/Landings.h)
+    uint8_t sinceNext = 0;    // the main loop's: how many changes were posted after the Ground in nextPat was queued (UNDO calls off the newest first)
     volatile uint8_t drops = 0;   // counted by the main loop when a song goes (app/Performers.h): the changes that waited for a bar line go with it
     volatile uint8_t muteFlips[kLanes] = {};
     volatile uint8_t muteLanded[kLanes] = {};
