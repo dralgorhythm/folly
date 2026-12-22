@@ -235,10 +235,12 @@ With {{knob:WORLD/MISCHIEF}} at 0 a world always does the same thing, so it is s
 
 ## energy | Energy and FILL
 
-Every hit in Folly has a rank, from the ones that hold the beat up to the ones that only decorate it. **Energy** decides how many ranks you hear. {{knob:HOME/ENERGY}} sets where the Ground rests: `BREAK`, `GROUND`, `LIFT` or `PEAK`.
+Every hit in Folly has a rank, from the ones that hold the beat up to the ones that only decorate it. **Energy** decides how many ranks you hear. {{knob:HOME/ENERGY}} sets where the Ground rests: `BREAK`, `GROUND`, `LIFT` or `PEAK`. At `PEAK` your steps and phrases also play harder.
 
 - Hold {{key:FILL}} and Energy climbs to the bar line. Let go, and it comes home. Tap a lane key while you hold it to accent that lane.
 - Hold {{key:SHIFT}} with {{key:FILL}} and Energy drains instead, down to the bones.
+
+HOME and the worlds show it as a stage would. Light climbs while you hold {{key:FILL}}, and sweeps up through the page when the beat comes back. The lights go down in `BREAK`. When a new song or a Round waits for its bar, a line along the top of the screen burns down to it.
 
 It works on worlds and on your own steps, so one key makes a break or a build out of whatever is playing. A phrase plays as it was written, and only `BREAK` thins it, down to the beats.
 
@@ -544,7 +546,7 @@ The same number always deals the same Round, as long as your Grounds stay as the
 
 {{shot:project-export|The last tape on the shelf.}}
 
-At the end of the shelf is `EXPORT`: hold {{key:SHIFT}} and turn {{knob:PROJECTS/ROW}} to the right.
+At the end of the shelf is `EXPORT`: turn {{knob:PROJECTS/ROW}} to the right, one click past the first empty tape after your last song.
 
 {{screen:PROJECTS EXPORT|On EXPORT}}
 

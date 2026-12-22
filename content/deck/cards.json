@@ -43,7 +43,7 @@
                  {"world": "A", "channel": "SECOND", "level": -12},
                  {"hits": "x.x.x.x.", "when": "..+.-.+.", "root": 40, "gate": 12, "notes": [0, 0, 2, 0], "level": -43},
                  {"hits": "...x..x....x..x....x..x....x.yx.", "root": 60, "gate": 6, "chord": "MIN", "level": -28},
-                 {"hits": "x...............x.......z.......", "len": 32, "root": 72, "gate": 127, "notes": [4, 2, 7], "level": 2}],
+                 {"hits": "x...x.......x...x...x...z...x...", "when": "....!.......!.......!.......!...", "len": 32, "root": 72, "gate": 127, "notes": [4, 7, 5, 2, 4, 7, 5], "level": 2}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["VI", "VII", "i", "III"], "rate": 1}, "lanes": {
                    "6": {"hits": "x.x.x.xxx.x.x.xx", "root": 40, "gate": 12, "notes": [0, 0, 2, 0, 3, 0, 2]},
@@ -581,7 +581,7 @@
                  {"hits": "x.x.x.x.x.x.x.x.", "world": "A", "channel": "FIRST", "combine": "both", "level": 60, "bare": -48},
                  {"hits": "x.....x...............x.........", "root": 60, "gate": 40, "notes": [0], "level": 40, "bare": 60},
                  {"hits": "x_____....x_____x___....x_______", "root": 40, "notes": [0, 0, 2, 1], "level": -87, "bare": 60},
-                 {"hits": "x.......x.....x.........x.....x.", "root": 60, "notes": [6, 4, 2, 4, 7], "world": "B", "channel": "GRAIN", "combine": "both", "range": 4, "level": -6, "bare": -7},
+                 {"hits": "x...x...x..x..x...x..x..x...x.x.", "when": "....!......!......!..!......!...", "root": 60, "notes": [6, 7, 4, 5, 2, 6, 4, 4, 9, 7], "world": "B", "channel": "GRAIN", "combine": "both", "range": 4, "level": -6, "bare": -7},
                  {"hits": "x.x.", "when": "!.+.", "level": 54},
                  {"hits": "......x........x....x.....x..", "len": 29, "world": "B", "channel": "SLIP", "combine": "both", "level": 39},
                  {"hits": "x_______________________________", "len": 32, "root": 60, "chord": "MAJ7", "level": 23},
@@ -599,7 +599,7 @@
                  {"world": "B", "channel": 1, "level": 51, "bare": -90},
                  {"hits": ".xxx.xxx.xxx.xxx", "root": 40, "gate": 10, "notes": [0], "level": -102, "bare": 15},
                  {"hits": "...x......x........x......x..y..", "root": 60, "gate": 12, "notes": [0], "level": -7, "bare": 60},
-                 {"hits": "x.......................x.......x.................x.....z.......", "len": 64, "root": 72, "gate": 64, "notes": [4, 0, 6, 3, 4], "level": 60, "bare": 58},
+                 {"hits": "x.......x.......x.......x.......x.......x.....x...x.....z.......", "when": "........!.......!.......................!.....!.................", "len": 64, "root": 72, "gate": 64, "notes": [4, 6, 7, 0, 6, 4, 5, 3, 4], "level": 60, "bare": 58},
                  {"hits": "x.x.", "when": "..+.", "level": 60},
                  {"hits": "X...............................", "gate": 127, "mute": true, "level": -90}]}},
     {"id": 62, "key": "S19", "suit": "starter", "name": "Platform Two", "pack": "workbench",

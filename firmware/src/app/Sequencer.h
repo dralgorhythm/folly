@@ -111,6 +111,7 @@ class Sequencer {
     }
     // The last block's step line changed the sounds (a kit, a knob of the song's): its notes are for what is bound after it.
     bool soundsLanded() const { return soundsLanded_; }
+    void rings(bool on) { rings_ = on; }   // the last block, stopped, had a voice or an echo in it
     int landingsWaiting() const { return tp_.due.waiting(); }   // taken from Transport::landings, not landed yet
     // The Energy level (app/Energy.h) this step plays at: what a world hit's rank and a step's window are cut against. Set at each step line.
     int energyLevel() const { return energy_; }
@@ -413,7 +414,7 @@ class Sequencer {
     // line its changes land after the hand's, and at the Ground's wrap it names the next Ground. A Ground queued by hand plays once in
     // between (rowAside_: the row waits, and none of its changes land), then the row goes on from where it was.
     RowCursor row_;
-    bool rowOn_ = false, rowAside_ = false;
+    bool rowOn_ = false, rowAside_ = false, rings_ = false;
     bool rowEnters_ = false;   // PLAY, a jump, or round again: rowEnter at the next step line
     bool soundsLanded_ = false;
     void knobsLeap(uint64_t end);
@@ -439,6 +440,7 @@ class Sequencer {
     void rowEnter(core::Tick t, uint32_t place);   // the row is entered at its cursor: what the slots before it left down is down
     bool rowKit(core::Tick t, uint8_t kit);       // the slot's kit lands, or the player's own comes back (0). False: it is on already, or not staged
     void rowHome(core::Tick t);    // the song is over: all it moved goes home
+    void rowStops();               // the same with nothing playing on: its kit stays while it rings
     void songLand(core::Tick t);   // another song takes this one's place on this bar line (app/SongSwap.h)
     bool songDue_ = false;         // ... at the next step line: rowTurns saw it waiting at the bar's end
     void rowLeave(core::Tick t);   // what the row moved (mutes, cards, FILL) goes home
@@ -455,7 +457,8 @@ class Sequencer {
     uint8_t drops_ = 0;   // Transport::drops, as last seen
     EnergyRamp ramp_;
     uint8_t energy_ = EN_GROUND;
-    bool lifted_ = false;         // this step: Energy at Peak above the Ground's rest (the lanes' Energy response)
+    enum Peak : uint8_t { kBelowPeak, kRestPeak, kFillPeak };
+    Peak peak_ = kBelowPeak;      // this step: Energy at Peak, where the Ground rests or lifted there by FILL (the lanes' Energy response)
     const Ground* gr_ = nullptr;  // this step's Ground (step() reads the volatile pattern once)
     uint32_t heardLanes_ = 0;     // the lanes a slot hears, set at each step line (step())
     uint32_t heardEarly_ = 0, heardNow_ = 0;   // heard lanes whose next step was heard a step ahead (hearAhead); this line's

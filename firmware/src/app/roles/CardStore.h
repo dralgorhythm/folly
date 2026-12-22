@@ -54,6 +54,7 @@ class CardStore {
     // songLanded: the project is the other song now; what plays goes on, and the samples it lacks come as any sample chosen while playing does.
     virtual void songWaits(const Project* pj) {}
     virtual bool songReady() { return true; }
+    virtual bool songLost() { return false; }   // the card went before they were read: the change is called off
     virtual void songLanded() {}
     virtual bool deleteSlot(int slot) = 0;               // false: the project is still there
     virtual const KitBank* kits() const { return nullptr; }

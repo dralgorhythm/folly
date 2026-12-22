@@ -20,7 +20,7 @@ differ from a row, fix the row. `tools/doc_refs.py` fails on a citation that has
 | L10 | The panel map: what each key opens. `app/KeyMap.h` is the truth, `docs/KEYMAP.md` prints it |
 | L11 | What the redesign cut: parts and the PART key, patterns 1 to 16, the GLOBAL page, the mixer's four views |
 | L12 | TEMP takes knob turns on sound, world, mix and effects; never tempo, model or source changes, never key presses. Letting go sends everything home on one landing: PUNCH (a hard cut, the default) or GLIDE |
-| L13 | FILL on a plain step lane follows the lane's Energy response: an accent and a ratchet on its last hit of the bar, except a kick, which only accents |
+| L13 | FILL on a plain step lane follows the lane's Energy response: an accent and a ratchet on its last hit of the bar, except a kick, which only accents. A Ground that rests at Peak keeps the accent, on every step and phrase hit, without the roll |
 | L14 | PRINT turns what a lane just played into its steps: the window is the Ground's length, the steps are replaced, and it is one UNDO |
 | L15 | The table has one When, one What and one Where place. A new card covers the one there; lifting it brings that back, one level deep. A Starter is not a table card: it makes the Ground. Cards land and lift on the bar line, SHIFT means now |
 | L16 | What a card can do is a fixed set of effects (`CardDo` in `app/Cards.h`), each aimed by role ("busiest lane"), never by lane number. An offset may ramp in over bars; lifting is always a plain jump |
