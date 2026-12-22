@@ -16,8 +16,6 @@ fxchorus 49775595
 fxchorus_cast 84fd8162
 fm 63db12a0
 fm_cast 2a4afeb5
-fxreverb c218bd0c
-fxreverb_cast 21b08c1c
 string 4130d131
 string_cast eefea12c
 drum 922e48bb
@@ -28,3 +26,5 @@ grain 5ffb141f
 grain_cast ba4d8192
 sampler 59e0db7e
 sampler_cast e7643de3
+fxreverb c218bd0c
+fxreverb_cast 447c2919
