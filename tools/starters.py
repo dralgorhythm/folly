@@ -33,7 +33,11 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
         pitch          free|key|chord: what PITCH follows, when not what the kit's sound's role says
         hits           X accent, x hit, o ghost, 2 3 4 a ratchet of that many, y a hit on every second pass of the lane,
                        z on every fourth (the turnaround that keeps a loop from standing still), . rest, _ the hit before it lasts a step more; repeated over `len` steps (default the Ground's)
-        notes          one per hit, repeated: scale degrees on a KEY lane, chord tones on a CHORD lane, semitones on a FREE one
+        when           from which ENERGY up to which each hit plays, a character a step, read beside `hits` and repeated like it: . every
+                       level, - from GROUND up (gone at BREAK), + from LIFT up, ! PEAK only, b BREAK only, g BREAK and GROUND only (gone
+                       once the song lifts). One character alone is the whole lane's. Beside a phrase, the lane holds the phrase's steps as
+                       its own (its SOURCE is STEPS). A world's own hits need none: they come and go by their rank
+        notes          one per hit, whatever level it plays at, repeated: scale degrees on a KEY lane, chord tones on a CHORD lane, semitones on a FREE one
         level          its LEVEL when the Starter starts a song, 0.1 dB: the mix. The kit's sound is on its role's loudness (tools/engine_presets.py
                        kits trim), so another sound on the lane keeps the mix. tests/app/test_starter_level.cpp holds them within 3 dB
                        With a card_kit, a KEY or CHORD lane's root is the note as heard: a sound's TUNE in whole octaves is taken off it on either kit
@@ -69,8 +73,9 @@ POLES = ("Dust", "Haunt", "Glitch")
 COMBINE = {"world": "COMB_WORLD", "both": "COMB_BOTH", "agree": "COMB_AGREE", "silence": "COMB_STEPS_SILENCE"}
 FOLLOW = {"free": 0, "key": 1, "chord": 2}   # app::Follow (Theory.h)
 PHRASE_FOLLOW = {"bass": "chord", "chord": "chord", "arp": "chord", "lead": "key"}   # what a phrase's notes are (design 15); a drum kind has none
-WITH_PHRASE = ("phrase", "root", "mute", "level", "bare", "base", "range", "lean", "accent")   # all a phrase lane says: the rest is the phrase's
+WITH_PHRASE = ("phrase", "when", "root", "mute", "level", "bare", "base", "range", "lean", "accent")   # all a phrase lane says: the rest is the phrase's
 HITS = set("Xxo.234yz_")
+WHEN = set(".-+!bg")   # app/Starters.cpp kWindows
 LANES, MAX_STEPS, STEPS_PER_BAR, VOICES, KNOBS, CHANNELS = 10, 64, 16, 16, 4, 8   # core/Capacity.h
 NOTE, ROOT, GATE, LEAN, ACCENT, PROB, BASE, RANGE, KNOB = (-24, 24), (12, 108), (1, 127), (-12, 12), (-100, 100), (0, 100), (-21, 21), (0, 14), (0, 127)
 SET_COLOUR = 0x80   # app/Starters.h kSetColour
@@ -219,6 +224,17 @@ def starters(deck):
 def playable(deck):
     """{deck key: id} of the cards a hand can hold: every one but the Starters."""
     return {c.get("key"): c.get("id") for c in deck.get("cards", []) if c.get("suit") != "starter"}
+
+
+def check_when(tag, when, hits, steps, errs):
+    """A mark on a step no hit starts on is a mark in the wrong place."""
+    if not isinstance(when, str) or not when or set(when) - WHEN:
+        errs.append("%s: when is a character a step, of %s" % (tag, " ".join(sorted(WHEN)))); return
+    if len(when) == 1 or not hits:
+        return
+    off = [i + 1 for i in range(steps) if when[i % len(when)] != "." and hits[i % len(hits)] in "._"]
+    if off:
+        errs.append("%s: when marks step %s, where no hit starts" % (tag, ", ".join(map(str, off))))
 
 
 def check_values(tag, what, values, defs, errs):
@@ -417,6 +433,9 @@ def check(deck, kits, fw):
                 for k, r in (("root", ROOT), ("level", LEVEL), ("bare", LEVEL), ("base", BASE), ("range", RANGE)):
                     if k in ln:
                         in_range(lt, k, ln[k], r, errs)
+                if "when" in ln and ln["phrase"] in fw["phrases"]:
+                    own = fw["phrases"][ln["phrase"]]["hits"]
+                    check_when(lt, ln["when"], own, len(own), errs)
                 continue
             if ln.get("pitch") is not None and ln["pitch"] not in FOLLOW:
                 errs.append("%s: pitch is one of %s" % (lt, ", ".join(FOLLOW)))
@@ -430,6 +449,11 @@ def check(deck, kits, fw):
             for k, r in (("root", ROOT), ("level", LEVEL), ("bare", LEVEL), ("gate", GATE), ("lean", LEAN), ("accent", ACCENT), ("prob", PROB), ("base", BASE), ("range", RANGE)):
                 if k in ln:
                     in_range(lt, k, ln[k], r, errs)
+            if "when" in ln:
+                if ln.get("world") and ln.get("combine", "world") == "world":
+                    errs.append("%s: when beside a world that plays the lane alone: its hits come and go by their rank" % lt)
+                else:
+                    check_when(lt, ln["when"], hits, n if isinstance(n, int) else 0, errs)
             for x in ln.get("notes", []):
                 in_range(lt, "a note", x, NOTE, errs)
             if "chord" in ln and ln["chord"] not in fw["chords"][1:]:
@@ -511,11 +535,11 @@ def table(deck, kits, fw):
             hits = ln.get("hits", "")
             if on_world and comb == "COMB_WORLD":
                 hits = ""   # the world plays it alone: no steps
-            lanes.append("{Role::%s, %d, %d, %d, %s, %d, %d, %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, %d, %d, %d},   // %s" % (
+            lanes.append("{Role::%s, %d, %d, %d, %s, %d, %d, %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, %s, %d, %d, %d},   // %s" % (
                 role, 1 if ln.get("mute") else 0, ln.get("level", 0), ln.get("bare", ln.get("level", 0)), src, slot, ch, comb,
                 ln.get("len", bars * STEPS_PER_BAR), ln.get("root", 60), ln.get("gate", 16), pitch, ln.get("base", 0), ln.get("range", 0),
                 ln.get("lean", 0), ln.get("accent", 0), ln.get("prob", 100), fw["chords"].index(ln["chord"]) if "chord" in ln else 0,
-                cstr(hits), note0, len(ln.get("notes", [])), phrase["id"] if phrase else 0,
+                cstr(hits), cstr(ln.get("when", "")), note0, len(ln.get("notes", [])), phrase["id"] if phrase else 0,
                 snd["sound"] + (" plays %s" % phrase["name"] if phrase else "") + (" on %s" % name + (" (not built: its steps)" if not on_world else "") if w else "")))
         pr = b["progression"]
         slots = ["{%d, %s}" % (d, "kSlotBorrow" if bor else "0") for d, bor in map(degree, pr["chords"])]
@@ -601,6 +625,10 @@ def self_test(deck, kits, fw):
         "a sound field on a lane": lambda d, k: lane(d, "S01", 0).__setitem__("sound", "Drum/KICK"),
         "bad hit": lambda d, k: lane(d, "S01", 0).__setitem__("hits", "x..q"),
         "a hold after a rest": lambda d, k: lane(d, "S01", 0).__setitem__("hits", "x._."),
+        "an unknown window": lambda d, k: lane(d, "S09", 0).__setitem__("when", "?"),
+        "a window on a rest": lambda d, k: lane(d, "S09", 0).__setitem__("when", ".-.."),
+        "a window on a rest of a phrase": lambda d, k: brief(d, "S09")["lanes"].__setitem__(0, {"phrase": "FOUR FLOOR", "when": ".-.."}),
+        "a window on a world's own lane": lambda d, k: next(l for l in brief(d, "S01")["lanes"] if l.get("world") and "combine" not in l).__setitem__("when", "-"),
         "long lane": lambda d, k: lane(d, "S01", 0).__setitem__("len", 65),
         "note out of range": lambda d, k: lane(d, "S01", 0).__setitem__("notes", [40]),
         "empty steps lane": lambda d, k: lane(d, "S09", 0).__setitem__("hits", "...."),
