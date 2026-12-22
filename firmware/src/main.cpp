@@ -618,6 +618,19 @@ static uint32_t stackFreeBytes() {   // 0 = the stack reached (or passed) its re
 static gfx::BackdropShelf* gBackdrops = nullptr;
 static uint32_t gBackdropMs = 0;   // what reading them added to the boot
 
+// What each encoder's contacts did since power-on (board/Knob.h Stats), a line a knob, for NEMDIAG.TXT and a session's report
+constexpr size_t kKnobText = 8 * 88;
+static int knobReport(char* t, size_t cap) {
+    int n = 0;
+    for (int i = 0; i < 8 && n >= 0 && n < (int)cap; ++i) {
+        const board::Knob::Stats& s = board::input.knobStats(i);
+        const int knob = board::Input::kKnobOfEncoder[i];
+        n += snprintf(t + n, cap - n, "knob_%s_%d raw_a=%lu raw_b=%lu right=%lu left=%lu unsure=%lu\r\n", knob < 4 ? "top" : "bottom", knob % 4 + 1, (unsigned long)s.rawA,
+                      (unsigned long)s.rawB, (unsigned long)s.right, (unsigned long)s.left, (unsigned long)s.unsure);
+    }
+    return n < 0 ? 0 : n < (int)cap ? n : (int)cap - 1;
+}
+
 // Board testing without a debug probe (docs/BOARD_TESTING.md): if the card holds a file NEMDIAG.TXT at its root, every STOP rewrites it
 // with what the debug mailbox would show (silicon state, audio load, screen times). Without that file nothing is written.
 static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
@@ -626,7 +639,7 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
     const uint32_t last = (uint32_t)((uint64_t)audioEngine.stats.last * 1000u / budget);
     const uint32_t mx = (uint32_t)((uint64_t)audioEngine.stats.max * 1000u / budget);
     const uint32_t avg = audioEngine.stats.count ? (uint32_t)(audioEngine.stats.sum * 1000u / audioEngine.stats.count / budget) : 0;
-    const int n = snprintf(t, cap,
+    int n = snprintf(t, cap,
         "Folly diagnostics (docs/BOARD_TESTING.md). Rewritten after every STOP while this file is on the card; delete it to stop.\r\n"
         "uptime_ms=%lu\r\ncore_hz=%lu\r\n"
         "optsr2=0x%08lx cpufreq_boost=%lu tcm_axi_shared=%lu\r\n"
@@ -663,6 +676,7 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
         (unsigned long)board::soakStatus.errorRound, (unsigned long)board::soakStatus.errorDetail,
         DBOY_STACK_DTCM, DBOY_NVIC_AUDIO_ALONE, DBOY_CODEC_MCLK_FIRST, DBOY_SD_CLKDIV, DBOY_SD_FLOW, DBOY_CPU_520, FX_HALF_RATE,
         (unsigned long)gLcdPassUs);
+    if (n > 0 && n < (int)cap) n += knobReport(t + n, cap - n);
 #if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
     if (n > 0 && n < (int)cap) return n + board::recoveryReport(t + n, cap - n);
 #endif
@@ -671,9 +685,9 @@ static int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) 
 
 static void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
 #if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
-    static char t[1280 + 384];   // (recoveryReport's lines)
+    static char t[1280 + kKnobText + 384];   // (recoveryReport's lines)
 #else
-    static char t[1280];
+    static char t[1280 + kKnobText];
 #endif
     const int n = formatDiag(t, sizeof(t), now, presentMaxUs);
     if (n > 0) board::card.rewriteIfPresent("NEMDIAG.TXT", t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);   // (snprintf says what it wanted, not what fitted)
@@ -951,6 +965,7 @@ static void sessionService(uint32_t now, uint32_t presentMaxUs) {
     const board::Input::Stats& is = board::input.stats();
     n += snprintf(t + n, kText - n, "input keys=%lu turns=%lu dropped=%lu max_wait_us=%lu\r\n", (unsigned long)(is.keys - gS->in0.keys),
                   (unsigned long)(is.turns - gS->in0.turns), (unsigned long)(is.dropped - gS->in0.dropped), (unsigned long)cyclesToUs(is.maxWaitCycles, 1));
+    if (n > 0 && n < (int)kText) n += knobReport(t + n, kText - n);
     if (n > (int)kText - 1) n = (int)kText - 1;
     board::sessionFinish(gRunIndex, t, (size_t)n);   // restarts the board
 }
@@ -1304,20 +1319,12 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef* huart) {
     if (huart == &huart1) midi::onReceiveError();
 }
 
-/* Keys and encoders: the keypads' interrupt lines and the encoders' A pins (gpio.c enables the EXTI lines). */
+/* The keypads' interrupt lines (gpio.c enables the EXTI lines). */
 void HAL_GPIO_EXTI_Callback(uint16_t pin) {
     switch (pin) {
         case MX_X_INT_Pin: board::input.onKeypadInterrupt(0); break;   // layer keys
         case MX_A_INT_Pin: board::input.onKeypadInterrupt(1); break;   // left keypad
         case MX_B_INT_Pin: board::input.onKeypadInterrupt(2); break;   // right keypad
-        case ENCO_0A_Pin: board::input.onEncoderInterrupt(0); break;
-        case ENCO_1A_Pin: board::input.onEncoderInterrupt(1); break;
-        case ENCO_2A_Pin: board::input.onEncoderInterrupt(2); break;
-        case ENCO_3A_Pin: board::input.onEncoderInterrupt(3); break;
-        case ENCO_4A_Pin: board::input.onEncoderInterrupt(4); break;
-        case ENCO_5A_Pin: board::input.onEncoderInterrupt(5); break;
-        case ENCO_6A_Pin: board::input.onEncoderInterrupt(6); break;
-        case ENCO_7A_Pin: board::input.onEncoderInterrupt(7); break;
         default: break;
     }
 }

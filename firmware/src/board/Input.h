@@ -5,6 +5,7 @@
 
 #include <atomic>
 
+#include "board/Knob.h"
 #include "board/Recovery.h"
 #include "core/Capacity.h"
 #include "core/InputEvent.h"
@@ -12,8 +13,8 @@
 namespace app { class Ui; }
 
 // The panel's controls: 42 keys on three MCP23017 port expanders (I2C3; each pulls an interrupt line when a key changes) and eight
-// quadrature encoders on interrupt pins. Key bits and expander set-up are the stock firmware's (Controller.cpp keyboard_*), the encoder
-// decoding is its direction-confirming reader (encoder_read). Everything below the interrupt flags runs in the main loop.
+// quadrature encoders, sampled by a timer (TIM7) and decoded in its interrupt (board/Knob.h). Key bits and expander set-up are the stock
+// firmware's (Controller.cpp keyboard_*). Everything below the interrupts runs in the main loop.
 namespace board {
 
 // Lock-free ring for exactly one producer and one consumer (an interrupt and the main loop, or two threads in the host test).
@@ -83,6 +84,7 @@ class Input {
     // build), not only the 1 ms settle, and covers keypads only: Turn events are stamped at the poll, not at the encoder edge.
     struct Stats { uint32_t keys = 0, turns = 0, dropped = 0, maxWaitCycles = 0, maxPlayCycles = 0; };   // maxPlayCycles: from a PLAY press to the transport starting
     const Stats& stats() const { return stats_; }
+    const Knob::Stats& knobStats(int enc) const { return knobs_[enc].stats(); }   // by encoder number, since power-on
 
     // Screen saver (board/Lcd.h sleep): the time of the last real key or knob action, and a "dark" mode in which the first action only asks to wake the
     // screen and is not delivered to the UI (a key pressed to wake the board must not also do what it is labelled with).
@@ -94,14 +96,13 @@ class Input {
     bool shiftHeld() const { return (state_[Right] & 0x8000u) == 0; }   // SHIFT, the right pad's last key: held at power-on, the demo and not the last song (main.cpp)
     bool stopHeld() const { return (state_[Left] & 1u) == 0; }
 
-    // from HAL_GPIO_EXTI_Callback
-    void onKeypadInterrupt(int pad);
-    void onEncoderInterrupt(int enc);
+    void onKeypadInterrupt(int pad);   // from HAL_GPIO_EXTI_Callback
+    void sampleKnobs();                // from TIM7_IRQHandler, Knob::kHz times a millisecond
 
-    // Tuning that needs the board in hand (docs/BRINGUP.md): quadrature events per detent, which encoder is which knob, direction.
-    static constexpr int kEventsPerDetent = 2;
-    static const uint8_t kKnobOfEncoder[8];   // encoder number -> knob (0..3 T1..T4, 4..7 B1..B4)
-    static const int8_t kDirection[8];        // +1 or -1
+    // Tuning that needs the board in hand (docs/BRINGUP.md): which encoder is which knob, direction.
+    static constexpr int kKnobs = 8;
+    static const uint8_t kKnobOfEncoder[kKnobs];   // encoder number -> knob (0..3 T1..T4, 4..7 B1..B4)
+    static const int8_t kDirection[kKnobs];   // +1 or -1
 
    private:
     bool setupPad(int pad);
@@ -126,13 +127,9 @@ class Input {
     bool revivePad(int pad, uint32_t ms);
     uint32_t lostAt_[kPads] = {};       // when a pad that is not ok_ last failed
 #endif
-    // encoders: decoded in the interrupt (a slow main loop must not lose edges); the main loop collects whole detents
-    volatile int16_t detents_[8] = {};
-    uint8_t abPrev_[8] = {};
-    uint32_t lastCycles_[8] = {};
-    int8_t lastDir_[8] = {};
-    uint8_t reversals_[8] = {};
-    int8_t count_[8] = {};
+    // encoders: decoded in the interrupt (a slow main loop must not lose steps); the main loop collects whole detents
+    volatile int16_t detents_[kKnobs] = {};
+    Knob knobs_[kKnobs];
 };
 
 extern Input input;
