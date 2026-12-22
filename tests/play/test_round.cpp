@@ -45,6 +45,19 @@ std::vector<Named> projects() {
     }
     v.push_back({"demo", {}});
     app::makeDemo(v.back().pj);
+    v.push_back({"demo with a card of its own", {}});   // (Project::minted: in the hand, so among the first dealt)
+    Project& pj = v.back().pj;
+    app::makeDemo(pj);
+    const app::CardFx f = app::cardById(app::cardId("D07"))->fx(0);
+    app::MintedCard& m = pj.minted[0];
+    m = {};
+    m.id = app::kMintBase;
+    m.slot = (uint8_t)app::CardSlot::What;
+    m.nFx = 1;
+    snprintf(m.name, sizeof m.name, "MINE 01");
+    m.fx[0].what = (uint8_t)f.what; m.fx[0].target = (uint8_t)f.target; m.fx[0].index = (uint8_t)f.index; m.fx[0].ramp = f.ramp; m.fx[0].by = f.by; m.fx[0].arg = f.arg;
+    pj.mints = 1;
+    pj.hand[0] = m.id;
     return v;
 }
 
@@ -63,7 +76,8 @@ void checkRow(const Named& n, const Project& pj, int number) {
         if (e.what.kind == LandKind::Fill) { CHECK((e.what.a == app::FH_NONE) == (fill != 0), "%s %d: FILL twice", who, number); fill = e.what.a; }
         if (e.what.kind == LandKind::CardLift) { CHECK(down[e.what.a], "%s %d: a lift with no card", who, number); down[e.what.a] = 0; }
         if (e.what.kind == LandKind::CardLand) {
-            const app::CardDef* c = app::cardById(e.what.v);
+            app::CardDef own;
+            const app::CardDef* c = app::cardOf(pj, e.what.v, own);
             CHECK(c && e.what.a < cap::kLanes, "%s %d: card %d", who, number, e.what.v);
             if (!c) continue;
             CHECK(!down[(int)c->slot], "%s %d: %s covers a card", who, number, c->name);
@@ -83,7 +97,7 @@ struct Sink : app::NoteSink {   // hits, a chord's notes one, and none on a lane
     int32_t noteOn(const app::NoteStart& s, int) override { hits += pj.sounds[s.lane].engine != core::kNoUnit && last[s.lane] != (int64_t)s.tick; last[s.lane] = s.tick; return n++; }
     void noteOff(int, int32_t, int) override {}
 };
-struct Played { std::vector<int> bars, slot; uint32_t refused = 0; double seconds = 0; };
+struct Played { std::vector<int> bars, slot; int landed = 0; double seconds = 0; };
 Played play(Project& pj) {
     app::Transport tp;
     Sink sink(pj);
@@ -95,6 +109,7 @@ Played play(Project& pj) {
     tp.playGen = 1;
     Played r;
     int32_t bar = -1;
+    uint16_t down[app::kTableSlots] = {};
     uint64_t f = 0;
     for (; tp.playing && f < (uint64_t)kRate * 600; f += 32) {
         const int was = sink.hits;
@@ -102,8 +117,13 @@ Played play(Project& pj) {
         seq.process(32, (uint32_t)(f * 1000 / kRate));
         if (tp.gstep >= 0 && tp.gstep / cap::kStepsPerBar != bar) { bar = tp.gstep / cap::kStepsPerBar; r.bars.push_back(0); r.slot.push_back(f ? slot : 0); }
         if (!r.bars.empty()) r.bars.back() += sink.hits - was;
+        for (int c = 0; c < app::kTableSlots; ++c) {
+            const uint16_t id = tp.cards.idAt((app::CardSlot)c);
+            r.landed += id && id != down[c];
+            down[c] = id;
+        }
     }
-    r.refused = tp.cardRefusals;
+    seq.process(32, (uint32_t)(f * 1000 / kRate));   // (it leaves the project as it was in its first block stopped)
     r.seconds = (double)f / kRate;
     CHECK(tp.songEnds == 1, "the Round ends");
     return r;
@@ -119,7 +139,8 @@ void list(const Project& pj, const Played& p) {
         std::string cards, mutes;
         for (; e < pj.nRowEvents && pj.rowEvents[e].slot == s; ++e) {
             const app::RowEvent& ev = pj.rowEvents[e];
-            if (ev.what.kind == LandKind::CardLand) cards += std::string("  ") + app::cardById(ev.what.v)->name + " at bar " + std::to_string(ev.step / cap::kStepsPerBar + 1);
+            app::CardDef own;
+            if (ev.what.kind == LandKind::CardLand) cards += std::string("  ") + app::cardOf(pj, ev.what.v, own)->name + " at bar " + std::to_string(ev.step / cap::kStepsPerBar + 1);
             if (ev.what.kind == LandKind::Fill && ev.what.a) cards += "  FILL";
             if (ev.what.kind == LandKind::MuteSet) mutes += (ev.what.v ? " -" : " +") + std::to_string(ev.what.a + 1) + (ev.step ? "'" : "");
         }
@@ -133,7 +154,7 @@ int main(int argc, char** argv) {
     const int show = argc > 2 && !strcmp(argv[1], "--list") ? atoi(argv[2]) : 0;
     std::vector<Named> all = projects();
     static Project pj, again, before;
-    int most = 0, dead = 0, bars = 0, arcs = 0, songs = 0;
+    int most = 0, dead = 0, bars = 0, arcs = 0, songs = 0, minted = 0;
     for (Named& n : all) {
         int differs = 0;
         for (int number = 1; number <= kNumbers; ++number) {
@@ -146,13 +167,16 @@ int main(int argc, char** argv) {
             memcpy(before.rowEvents, n.pj.rowEvents, sizeof before.rowEvents);
             before.nRowEvents = n.pj.nRowEvents; before.rowLen = n.pj.rowLen; before.rowLoop = n.pj.rowLoop;
             CHECK(!memcmp((const void*)&before, (const void*)&n.pj, sizeof before), "%s %d: the deal moved more than the song", n.name.c_str(), number);
+            for (int i = 0; i < pj.nRowEvents; ++i) minted += pj.rowEvents[i].what.kind == LandKind::CardLand && app::isMinted(pj.rowEvents[i].what.v);
             if (number > 1) differs += memcmp(again.rowEvents, pj.rowEvents, sizeof pj.rowEvents) != 0;
             again = pj;
             CHECK(app::dealRound(again, number) && !memcmp((const void*)&again, (const void*)&pj, sizeof pj), "%s %d: the same number, another song", n.name.c_str(), number);
             if (number > kPlayed && number != show) continue;
             const Played p = play(pj);
+            CHECK(!memcmp((const void*)&again, (const void*)&pj, sizeof pj), "%s %d: played, it left something changed", n.name.c_str(), number);
             ++songs;
-            CHECK(!p.refused, "%s %d: %u cards did nothing", n.name.c_str(), number, p.refused);
+            const int cards = (int)std::count_if(pj.rowEvents, pj.rowEvents + pj.nRowEvents, [](const app::RowEvent& e) { return e.what.kind == LandKind::CardLand; });
+            CHECK(p.landed == cards, "%s %d: %d of %d cards landed", n.name.c_str(), number, p.landed, cards);
             CHECK(p.seconds > 120 && p.seconds < 270, "%s %d: %.0f s", n.name.c_str(), number, p.seconds);
             // the arc, by slot: the last five are break, build, peak, peak, end
             std::vector<double> mean(pj.rowLen, 0);
@@ -176,6 +200,7 @@ int main(int argc, char** argv) {
         CHECK(differs == kNumbers - 1, "%s: %d numbers give the song before them", n.name.c_str(), kNumbers - 1 - differs);
     }
     printf("%d Rounds played: %d of %d bars empty, %d with an arc, at most %d changes in a row\n", songs, dead, bars, arcs, most);
+    CHECK(minted > 0, "a Round never deals the project's own card");
     CHECK(arcs * 20 >= songs * 19, "%d of %d Rounds climb break, build, peak", arcs, songs);   // (a card may bite the build or the break: not all)
     // nothing to play: no Round, and the song stays
     app::makeProject(pj, nullptr);
