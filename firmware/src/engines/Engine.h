@@ -19,6 +19,10 @@ namespace engines {
 
 using core::NoteEvent;
 using core::UnitId;
+using core::kHighFine;
+using core::kLowCoarse;
+using core::kLowFine;
+using core::kOffAtTop;
 using core::ParamDef;   // core/ParamDef.h: name, range, default, how it reads, kLive, list names
 
 // One page of knobs: the sound key it sits behind, and the parameter index under each knob (kNoParam for an empty knob). A key's faces are its
