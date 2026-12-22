@@ -24,6 +24,7 @@
 #include "core/Random.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
+#include "audio/MoverWave.h"
 #include "audio/Resolver.h"
 #include "audio/Sampler.h"
 #include "audio/WaveBanks.h"
@@ -1021,6 +1022,42 @@ void landPrepare(bool most) {
         for (auto& x : p->phrases) x.id = most ? 1 : 0;
     }
 }
+// mover.waves: four waves on each of ten lanes (W100), all seven of them, WITH SONG on the even movers and runs from a note on the odd ones.
+constexpr int kMovers = 40;
+audio::WaveSet moverSet[kMovers];
+audio::WaveRun moverRun[kMovers];
+float moverOut[kMovers];
+uint32_t moverBlock = 0;
+void moversPrepare() {
+    for (int i = 0; i < kMovers; ++i) {
+        audio::WaveSet& s = moverSet[i];
+        s = audio::WaveSet();
+        s.wave = (audio::Wave)(i % audio::kWaves);
+        s.start = i & 1 ? audio::WaveStart::EachNote : audio::WaveStart::WithSong;
+        s.cycleTicks = i % 4 < 2 ? 12u << (i % 6) : 0u;   // beats, or 5.5 Hz
+        s.hz = 5.5f;
+        s.skew = 0.3f;
+        s.fadeSec = 0.5f;
+        moverRun[i].begin(s, 0);
+    }
+    moverBlock = 0;
+}
+void moversRun() {
+    const uint32_t sample = moverBlock++ * kBlock;
+    const float ticks = (float)sample * (192.0f / kRate);   // 120 BPM
+    const core::Tick t = (core::Tick)ticks;
+    for (int i = 0; i < kMovers; ++i) {
+        const audio::WaveSet& s = moverSet[i];
+        float w;
+        if (i & 1) {
+            moverRun[i].advance(s, kBlock / kRate, 192.0f);
+            w = audio::waveAt(s, moverRun[i].place(), (uint32_t)i) * moverRun[i].up;
+        } else {
+            w = audio::waveAt(s, audio::songPlace(s, t, ticks - (float)t, sample, 1.0f / kRate), (uint32_t)i);
+        }
+        moverOut[i] += (w - moverOut[i]) * 0.3f;
+    }
+}
 struct Kernel {
     const char* name;
     void (*prepare)();
@@ -1147,6 +1184,7 @@ const Kernel kKernels[] = {
     {"engine.prism.additive", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "DRAWBAR")); }, [] { lane.block(); }},
     {"engine.prism.formant", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "CHOIR")); }, [] { lane.block(); }},
     {"engine.prism.pd", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "PD KEYS")); }, [] { lane.block(); }},
+    {"mover.waves", moversPrepare, moversRun},
     {"song.land", [] { landPrepare(false); }, [] { app::songswap::first(landA, landB, 0, false); }, 8, true, 0},
     {"song.land.most", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true); }, 8, true, 0},
     {"stress.song", songPrepare, songBlock, kSongKitRuns, true, kSongKitFrom},   // (last: an instrument more than the rows above leave room for)
