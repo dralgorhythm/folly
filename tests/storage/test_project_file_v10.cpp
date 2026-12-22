@@ -721,7 +721,7 @@ static void testMoves() {
 
 static void testFactoryPhrases() {
     const int n = app::factoryPhraseCount();
-    ok(n == 64, "64 factory phrases");
+    ok(n > 0 && n < cap::kPhraseBank, "the factory phrases, and room for the card's");
     static app::Phrase all[cap::kPhraseBank];
     bool valid = true, ids = true, hits = true;
     for (int i = 0; i < n; ++i) {

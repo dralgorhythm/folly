@@ -14,7 +14,7 @@ A phrase: id (stable, append-only, 1..999: card and kept phrases take 1000 up), 
 kind (a phrase KIND, app/Roles.h: kick snare hat perc bass chord lead arp), pole (Dust, Haunt or Glitch: design 16.11), for (the Starter
 that deals it, its card key, as the 16.11 table lists), builtin (true: compiled in, as is any a Starter's lane names; one of each KIND, at most BUILTIN_MAX), and its steps:
     hits    one character a step, its length the phrase's (1..64): X accent, x hit, o ghost, 2 3 4 a ratchet of that many, . rest, and _ to
-            hold the note before it one step more (at most three: a gate tops at 127 32nds)
+            hold the note before it one step more (app/Model.h gateOf: past four steps, whole steps)
     notes   one per hit, repeated: scale degrees on a lead (it follows the key), chord tones on a bass, chord or arp (they follow the chord).
             Drum kinds carry none. A chord phrase's hits play the whole chord (F02 voices a CHORD-kind phrase as the lane's chord)
     micro   one per hit, repeated: ticks late (+) or early (-), lim::kMicro; prob the same in %; gate the hit's gate in 32nds of a step
@@ -35,7 +35,7 @@ PITCHED = {"bass", "chord", "lead", "arp"}
 POLES = ("Dust", "Haunt", "Glitch")
 HITS, HOLD = set("Xxo234."), "_"
 MAX_STEPS, NAME, ID_HI = 64, 11, 999          # core/Capacity.h kPhraseSteps, app/Model.h kPhraseName - 1, the factory's ids
-NOTE, MICRO, PROB, GATE, MAX_HOLD = (-24, 24), (-12, 11), (0, 100), (1, 127), 3   # app/Model.h lim::
+NOTE, MICRO, PROB, GATE, MAX_HOLD = (-24, 24), (-12, 11), (0, 100), (1, 127), 63   # app/Model.h lim::
 POLE_SHARE = (0.28, 0.39)                     # design 16.11: about a third each
 
 

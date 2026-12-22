@@ -352,12 +352,12 @@
                  {"hits": "x......x..x.....x..x......x..x..", "len": 32, "level": 10},
                  {"hits": "....x.......x..o", "len": 16, "micro": 6},
                  {"phrase": "SHAKER 7", "level": 30},
-                 {"hits": "x..x.x..x.x..", "len": 13, "level": 25},
+                 {"hits": "x..x.x..x.x..", "len": 13, "level": -90},
                  {"hits": "......x....x..", "len": 14},
                  {"hits": "x_____.x__x__.x_x_____..x____.x_", "len": 32, "root": 40, "notes": [0, 0, 4, 0, 2, 0, 1], "level": -55},
                  {"phrase": "SUS RHYTHM", "level": 60},
                  {"hits": "x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_", "len": 32, "root": 69, "notes": [0, 2, 4, 2, 6, 4, 2, 4, 0, 2, 4, 7, 6, 4, 2, 1]},
-                 {"hits": "x_____x_x___x______.x_x_x___x___x_____x_x__________.x_x_x_____..", "len": 64, "root": 81, "range": 4, "notes": [4, 2, 1, 0, 4, 5, 4, 3, 2, 0, 4, 2, 3, 1], "level": 40},
+                 {"phrase": "ROUNDABOUT", "root": 81, "range": 4, "level": 40},
                  {"hits": "................x_______________........y_______________........", "len": 64, "root": 84, "notes": [4, 2], "level": -10}]}}
   ]
 }
