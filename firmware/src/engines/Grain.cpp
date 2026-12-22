@@ -4,7 +4,8 @@
 //
 // The sample sits in SDRAM and up to eight places in it are read at once, so the interpolation never touches it: for every run of up to 16
 // samples each grain's span is copied, in order, to a float buffer on the stack (internal RAM; docs/HARDWARE_AUDIT.md contract rule 8). The
-// copy also turns a reversed grain round and puts silence past the sample's ends, so the loop after it has no cases.
+// copy also turns a reversed grain round and puts silence past the sample's ends, so the loop after it has no cases. A grain pitched up is
+// low-passed there too, or what no longer fits under the top of the band would fold back as false tones (SHIMMER on a cymbal).
 #include "engines/Grain.h"
 
 #include <math.h>
@@ -29,11 +30,16 @@ constexpr float kFracUnit = 1.0f / (float)(1u << kFracBits);
 constexpr int kMaxStep = 4;             // source frames per output sample at most (two octaves up); a higher note drops by octaves, still in tune
 constexpr int kTaps = 4;                // the interpolator's points: one behind, two ahead
 constexpr int kSpan = kCtl * kMaxStep + kTaps + 1;   // the longest run's frames
+constexpr float kBent = 1.2f;            // frames a sample from which a grain is low-passed: under it (DETUNE, a 48 kHz sample) what folds is little and over 16 kHz
+constexpr float kBentTo = 2.4f;          // and up to which (an octave, of a 48 kHz sample, detuned): past it a half-band hardly helps and costs twice as much
+constexpr int kReach = 3;                            // the low-pass's reach to each side, frames
 constexpr float kMinSizeMs = 5.0f, kMaxSizeMs = 1000.0f;
 constexpr float kMinOverlap = 0.25f;    // DENSITY 0: a grain, then three times its length of nothing
 constexpr float kShedOverlap = 3.0f;    // rung 1: the densest cloud under load
 constexpr float kLoose = 4.0f;          // SPRAY loosens the grains' timing too: even at 0, all of it from 250 on (even spacing buzzes at its own rate)
 constexpr float kPan = 0.7f;            // WIDTH 1000: a grain up to this far to a side (linear, so the two sides always add to the centre's)
+
+inline bool bent(float step) { return step > kBent && step <= kBentTo; }
 
 enum Stage : uint8_t { kIdleStage, kAttack, kDecay, kRelease };
 
@@ -42,7 +48,7 @@ struct Patch {
     float position, spray, scan, sizeN, density, jitter;   // sizeN: samples; density: log2 of the overlap
     float reverse, shimmer, tune, detune, width;           // tune, detune: octaves
     float attackN, decayK, releaseK, sus;                  // the K: per control block
-    float usualStep;                    // frames a sample at note 60, for cost()
+    float usualStep, bentStep;          // frames a sample at note 60, for cost(): the mean of all grains, and what the low-passed ones bring to it
     float gain;                         // GAIN and the full scale of 16 bits
     float maxOverlap, minN, maxN, invSr, tail;
     uint8_t linear;                     // shed: 2-point reads
@@ -119,8 +125,9 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.releaseK = perBlock(v[RELEASE], sr);
     P.sus = unit(v[SUSTAIN]);
     P.invSr = 1.0f / sr;
-    const float step = lean::fastExp2(P.tune) * (1.0f + P.shimmer);
+    const float plain = lean::fastExp2(P.tune), step = plain * (1.0f + P.shimmer);
     P.usualStep = step < (float)kMaxStep ? step : (float)kMaxStep;
+    P.bentStep = (bent(plain) ? plain * (1.0f - P.shimmer) : 0.0f) + (bent(2.0f * plain) ? 2.0f * plain * P.shimmer : 0.0f);
     P.gain = kLevel * lean::fastExp2((float)v[GAIN] * (0.1f / 6.0206f));
     P.tail = (float)(v[ATTACK] + v[DECAY]) * 0.001f;
 }
@@ -273,8 +280,8 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
 }
 
 // The frames a run reads, in the order it reads them, out of SDRAM. Past either end of the sample: silence.
-inline void stage(const Grain& g, float* s, int n) {
-    int32_t at = g.pos - g.dir;         // one point behind
+inline void stage(const Grain& g, float* s, int n, int before) {
+    int32_t at = g.pos - g.dir * before;
     if (at >= 0 && at < g.len && at + g.dir * (n - 1) >= 0 && at + g.dir * (n - 1) < g.len) {
         const int16_t* d = g.data + at;
         if (g.dir > 0) for (int k = 0; k < n; ++k) s[k] = (float)d[k];
@@ -284,12 +291,39 @@ inline void stage(const Grain& g, float* s, int n) {
     for (int k = 0; k < n; ++k, at += g.dir) s[k] = at >= 0 && at < g.len ? (float)g.data[at] : 0.0f;
 }
 
+// A half-band low-pass (its other taps are 0) over n frames, in place: s[k] becomes the frame that stood kReach on. `amount` 0 leaves the sound
+// alone, 1 is all of it. Four at a time, each frame read once: this is most of what a pitched-up grain costs over a plain one.
+inline void halfBand(float* s, int n, float amount) {
+    const float mid = 1.0f - 0.5f * amount, side = (9.0f / 32.0f) * amount, edge = (-1.0f / 32.0f) * amount;
+    const auto at = [&](float a, float c, float d, float e, float g) { return mid * d + side * (c + e) + edge * (a + g); };
+    float a = s[0], b = s[1], c = s[2], d = s[3], e = s[4], f = s[5];
+    int k = 0;
+    for (; k + 4 <= n; k += 4) {
+        const float g = s[k + 6], h = s[k + 7], i = s[k + 8], j = s[k + 9];
+        s[k] = at(a, c, d, e, g);
+        s[k + 1] = at(b, d, e, f, h);
+        s[k + 2] = at(c, e, f, g, i);
+        s[k + 3] = at(d, f, g, h, j);
+        a = e; b = f; c = g; d = h; e = i; f = j;
+    }
+    for (; k < n; ++k) {
+        const float g = s[k + 6];
+        s[k] = at(a, c, d, e, g);
+        a = b; b = c; c = d; d = e; e = f; f = g;
+    }
+}
+
 template <bool kLinear>
 void play(Grain& g, float* bl, float* br, int m) {
-    float s[kSpan];
+    float s[kSpan + 2 * kReach];
     const uint32_t step = g.step;
     uint32_t ph = g.ph;
-    stage(g, s, (int)((ph + (uint32_t)(m - 1) * step) >> kFracBits) + kTaps);
+    const int n = (int)((ph + (uint32_t)(m - 1) * step) >> kFracBits) + kTaps;
+    const float up = (float)step * kFracUnit;
+    if (!kLinear && bent(up)) {
+        stage(g, s, n + 2 * kReach, 1 + kReach);
+        halfBand(s, n, fminf(2.0f * (up - 1.0f), 1.0f));   // all of it from 1.5 frames a sample
+    } else stage(g, s, n, 1);   // (the interpolator's one point behind)
     const float dg = g.dg, pl = g.pl, pr = g.pr;
     float a = g.g;
     for (int j = 0; j < m; ++j) {
@@ -359,15 +393,15 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 float level(const void* voice) { const Voice& v = *static_cast<const Voice*>(voice); return v.active ? v.lv.rising(v.stage == kAttack, v.vel) : 0.0f; }
 
 // Voice units (1 u = one plain lean voice, 5,330 M7 instructions a block), fitted to the QEMU rows engine.grain and engine.grain.shed: a grain
-// is its reads and its two sides, and copying the frames it crosses out of SDRAM. DENSITY says how many sound. The line fills are not in it:
+// is its reads and its two sides, copying the frames it crosses out of SDRAM, and low-passing them when it is pitched up. DENSITY says how many sound. The line fills are not in it:
 // QEMU counts instructions, and there is no board ratio yet.
 float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const float want = lean::fastExp2(P.density), n = want < P.maxOverlap ? want : P.maxOverlap;
-    return 0.1f + n * ((P.linear ? 0.2f : 0.27f) + 0.045f * P.usualStep);
+    return 0.13f + n * ((P.linear ? 0.2f : 0.27f + 0.06f * P.bentStep) + 0.045f * P.usualStep);
 }
 
-// Rung 0: 2-point reads instead of 4. Rung 1: at most kShedOverlap grains at once. Every note still sounds.
+// Rung 0: 2-point reads instead of 4, and no low-pass. Rung 1: at most kShedOverlap grains at once. Every note still sounds.
 void shed(void* patch, uint16_t mask) {
     Patch& P = *static_cast<Patch*>(patch);
     if (mask & 1u) P.linear = 1;

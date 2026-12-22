@@ -292,6 +292,7 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc, int parts) {
 
 // The still picture under an engine's scene (gfx/scenes), or null: another page, or none on the card.
 static const Backdrop* sceneBackdrop(const Ui& ui) {
+    if (ui.mode() == Mode::Fx) return page::fxBackdrop(ui);
     if (ui.mode() != Mode::Sound) return nullptr;
     const core::UnitId engine = ui.project().sounds[ui.part()].engine;
     if (engine == core::unit::Sampler && samplerScene(ui.page())) return views::backdropOf(engine);
@@ -327,6 +328,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     UiFrameState f;   // what the interrupt moves, copied once: every part of this frame agrees
     ui.frame(f);
     const uint32_t acc = accent(ui);
+    const Backdrop* const scene = sceneBackdrop(ui);
     if (ui.mode() == Mode::World) {   // a C4 view (views/View.h): its copy, then its backdrop and scene full-bleed
         alignas(8) uint8_t st[cap::kViewStateBytes];
         const views::ViewDesc& v = views::kWorld;
@@ -335,12 +337,12 @@ void drawScreen(Canvas& cv, const Ui& ui) {
         if (bd) cv.begin(*bd);
         else cv.begin(kScreenBg);
         v.draw(cv, st, views::Rect{0, 0, kWidth, kHeight});   // edge to edge: the frame's capsules float over it
-    } else if (const Backdrop* bd = sceneBackdrop(ui)) {
-        cv.begin(*bd);
+    } else if (scene) {
+        cv.begin(*scene);
     } else {
         cv.begin(kScreenBg);
     }
-    const int top = ui.mode() == Mode::Play ? kCapTopY + kCapH + 2 : kMainTop;   // HOME's embers burn between the knobs and the rows
+    const int top = ui.mode() == Mode::Play ? kCapTopY + kCapH + 2 : scene ? 0 : kMainTop;   // HOME's embers burn between the knobs and the rows; a scene goes edge to edge, as a world's
     cv.pushClip(0, top, kWidth, kMainTop + kMainH - top);
     kModeViews[(int)ui.mode()].draw(cv, ui, f, acc);
     cv.popClip();

@@ -22,6 +22,9 @@ struct HitFaceIn {
     uint32_t ageMs;        // since the lane last played a note; read only while playing
     uint32_t acc;
     const app::SampleLib* samples;   // what GRAIN reads
+    uint32_t turnMs = 100000;        // since a knob last turned
+    int turnWay = 0;                 // ... and which way
+    const Backdrop* cast = nullptr;  // the scene's figures (gfx/Cast.h), or null
 };
 // False: this engine's page has no picture here.
 bool drawHitFace(Canvas& cv, const engines::PageDef& page, const HitFaceIn& in);

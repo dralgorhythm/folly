@@ -1,5 +1,7 @@
 #include "app/modes/BrowseMode.h"
 
+#include <cstring>
+
 #include "app/FactoryKits.h"
 #include "app/Fmt.h"
 #include "app/KitSwap.h"
@@ -279,6 +281,21 @@ int BrowseMode::item(int row) const {
     return -1;
 }
 
+bool BrowseMode::sounds() const { return !kits_ && !alts_ && !p_.isSamplerPart(p_.curSound()); }
+
+const NearField& BrowseMode::field() const {
+    const int now[3] = {sounds() ? eng_ : -1, sounds() ? cat_ : -1, presetCount()};   // count-ok: fieldOf_
+    if (!memcmp(now, fieldOf_, sizeof now)) return field_;
+    memcpy(fieldOf_, now, sizeof now);
+    int id = -1, k = 0, row = -1;   // (build asks for the rows in order: one walk over the presets, not one a row)
+    const auto bright = [&](int r) {
+        for (; row < r; ++k) if (listed(presetIdAt(k))) { id = presetIdAt(k); ++row; }
+        return presetBright(id);
+    };
+    field_.build(sounds() ? count() : 0, bright, [&](int) { return presetLength(id); });
+    return field_;
+}
+
 void BrowseMode::fix() {
     const bool smp = p_.isSamplerPart(p_.curSound());
     if (smp != smp_ && !kits_ && !alts_) open();   // presets and samples have other categories (KITS and ALTERNATES are every lane's)
@@ -299,6 +316,7 @@ void BrowseMode::open() {
     srole_ = 0;
     kits_ = false;
     alts_ = false;
+    fieldOf_[2] = -1;   // (count-ok: the presets may be another card's)
     if (!smp_) {
         const int pi = p_.curSound(), on = p_.undoing().beside.loaded[pi];
         const uint8_t lane = p_.project().sounds[pi].role, does = isSoundRole(lane) || on < 0 ? lane : (uint8_t)presetRole(on);
@@ -413,7 +431,8 @@ void BrowseMode::setBank(int to) {
 }
 
 void BrowseMode::bindings(Bind b[8]) const {
-    setBind(b, 0, Bank); setBind(b, 1, Category); setBind(b, 2, BrowseLane); setBind(b, 3, Instrument); setBind(b, 4, Scroll); setBind(b, 5, Scroll3); setBind(b, 6, BrowseOk); setBind(b, 7, BrowsePreview);
+    setBind(b, 0, Bank); setBind(b, 1, Category); setBind(b, 2, BrowseLane); setBind(b, 3, Instrument); setBind(b, 4, Scroll); setBind(b, 5, Scroll3);
+    setBind(b, 6, sounds() ? Bright : BrowseOk); setBind(b, 7, sounds() ? Length : BrowsePreview);
 }
 
 bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
@@ -459,6 +478,14 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
         case Scroll3: c.label.add("SCROLL x3"); c.value.num(count() ? idx_ + 1 : 0).ch('/').num(count()); return true;
         case BrowseOk: c.label.add(GLYPH_OK); c.value.add("LOADS IT"); c.ro = true; return true;   // the keys that act here, as PROJECT's SD CARD line says its own
         case BrowsePreview: c.label.add("SCROLLING"); c.value.add("PLAYS IT"); c.ro = true; return true;
+        case Bright: case Length: {   // where the sound on show stands among the list's
+            c.label.add(bd.id == Bright ? "BRIGHT" : "LENGTH");
+            const NearField& f = field();
+            const int k = f.find(idx_);
+            if (k < 0) { c.value.add("-"); return true; }
+            c.value.num(f.placeIn(bd.id == Bright ? f.at(k).x : f.at(k).y) + 1).ch('/').num(f.count());
+            return true;
+        }
         default: return false;
     }
 }
@@ -511,6 +538,12 @@ bool BrowseMode::apply(const Bind& bd, int d) {
         }
         case Scroll: idx_ = clampi(idx_ + sg, 0, count() > 0 ? count() - 1 : 0); preview(); return true;
         case Scroll3: idx_ = clampi(idx_ + 3 * sg, 0, count() > 0 ? count() - 1 : 0); preview(); return true;
+        case Bright: case Length: {   // the next sound that way
+            field();
+            const int to = field_.step(idx_, bd.id == Bright ? NearField::Bright : NearField::Length, sg);
+            if (to != idx_) { idx_ = to; preview(); }
+            return true;
+        }
         default: return false;
     }
 }
@@ -522,6 +555,11 @@ bool BrowseMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case Category: if (kits_ || alts_) return false; value = cat_; lo = 0; hi = catCount() - 1; return true;
         case BrowseLane: if (kits_) return false; value = p_.ps.sel; lo = 0; hi = kLanes - 1; return true;
         case Scroll: case Scroll3: value = idx_; lo = 0; hi = count() > 0 ? count() - 1 : 0; return true;
+        case Bright: case Length: {
+            const int k = field().find(idx_);
+            if (k < 0) return false;
+            value = bd.id == Bright ? field_.at(k).x : field_.at(k).y; lo = 0; hi = NearField::kSpan; return true;
+        }
         default: return false;
     }
 }

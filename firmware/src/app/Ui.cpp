@@ -25,6 +25,8 @@ namespace app {
 
 
 constexpr uint32_t kPictureMs = 140;  // a list knob's picture changes no faster than this
+constexpr uint32_t kRunOnMs = 250;     // a runner in a scene goes on this long after a note: the gap to the next one is no stop
+constexpr uint32_t kSpringMs = 500;    // ... and a scene swings from it this long (gfx/scenes/Shapes.h Turn)
 constexpr uint32_t kTurnLitMs = 600;   // a knob's capsule stays lit this long after its last detent
 constexpr uint32_t kMapPartMs = 34;    // between two parts of the panel map: a frame
 constexpr uint32_t kShiftMapMs = 350;  // SHIFT held this long alone draws the panel map (a quick SHIFT + gesture never flashes it)
@@ -239,6 +241,27 @@ void Ui::gestures(UiFrameState& f) const {
     songHomes(b, f.home);
 }
 
+void Ui::chase(UiFrameState& f) const {
+    constexpr float kFastest = 1.1f, kSlowest = 0.12f, kPull = 7.0f, kGather = 0.09f;   // bars a second, and the seconds it takes to get to its pace
+    const float to = ps.mode == Mode::Sound ? f.cells[0].bar : -1.0f;
+    const int32_t page = to < 0.0f ? -1 : (int32_t)ps.page << 8 | ps.sel;
+    const uint32_t now = clock_.nowMs();
+    Chase& c = chase_;
+    if (page != c.page) c = {to < 0.0f ? 0.0f : to, 0.0f, now, page, false};
+    const float d = to - c.at, far = fabsf(d);
+    if (page >= 0 && far > 0.002f) {
+        const uint32_t gone = c.on ? now - c.ms : 0;
+        const float dt = (float)(gone < 100 ? gone : 100) * 0.001f, pull = far * kPull, pace = pull < kSlowest ? kSlowest : pull > kFastest ? kFastest : pull, want = d < 0.0f ? -pace : pace;
+        c.speed += (want - c.speed) * (dt < kGather ? dt / kGather : 1.0f);
+        const float step = c.speed * dt;
+        c.at = fabsf(step) >= far && step * d > 0.0f ? to : c.at + step;
+        c.on = c.at != to;
+    } else { c.at = to < 0.0f ? 0.0f : to; c.on = false; c.speed = 0.0f; }
+    c.ms = now;
+    f.chase = c.at;
+    f.chaseWay = !c.on ? 0 : d < 0.0f ? -1 : 1;
+}
+
 void Ui::frame(UiFrameState& f) const {
     f.tp.playing = tp_.playing;
     const SongDraft* d = draft();
@@ -267,6 +290,7 @@ void Ui::frame(UiFrameState& f) const {
     if (ps.mode == Mode::Listen)
         for (int i = 0; i < cap::kListenPoints; ++i) f.listen[i] = status_.listenOut(curSound(), i);
     f.degradeLevel = degradeLevel();
+    if (turnEnc_ >= 0) { f.turnMs = clock_.nowMs() - turnAt_; f.turnWay = turnWay_; }
     f.active = turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kTurnLitMs ? turnEnc_ : -1;
     gestures(f);
     f.shiftMap = mapParts_;
@@ -275,6 +299,9 @@ void Ui::frame(UiFrameState& f) const {
     f.hand = handDown_;
     f.hitAgeMs = clock_.nowMs() - tp_.hitAtMs[ps.sel];
     f.sounding = sounding();
+    f.running = soundedAt_ && clock_.nowMs() - soundedAt_ < kRunOnMs;
+    f.runMs = runMs_;
+    chase(f);
     f.plays = tp_.playing || playsByHand();
     f.banks = status_.waveBanks();
     const bool duck = ps.mode == Mode::Fx && fxMode_.face() == FxMode::SLOTS && fxMode_.row() == FxMode::ROW_DUCK;   // it draws what its source just played
@@ -474,6 +501,7 @@ void Ui::turn(int enc, int detents) {
     touched();
     shiftUse();
     turnEnc_ = (int8_t)enc;   // its capsule lights while it turns (design 5)
+    turnWay_ = detents < 0 ? -1 : 1;
     turnAt_ = clock_.nowMs();
     settle();
     stepMode_.noTap();
@@ -2251,6 +2279,9 @@ void Ui::tick() {
     }
     if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
+    if (sounding()) soundedAt_ = now;
+    if (soundedAt_ && now - soundedAt_ < kRunOnMs) runMs_ += now - runSeen_ < kRunOnMs ? now - runSeen_ : 0;
+    runSeen_ = now;
     if (!exportSess_.running()) tp_.solo = show_.on ? 0 : soloHeard();
     if (!exportSess_.running() && !show_.on) { lookUnsaved(now); keepWork(now); }
     switch (exportSess_.pump()) {
@@ -2326,6 +2357,8 @@ void Ui::tick() {
     }
     if (late_ >= 0 && now - pictureAt_ >= kPictureMs) { late_ = -1; pictureAt_ = now; dirty(); }
     if (turnEnc_ >= 0 && now - turnAt_ >= kTurnLitMs) { turnEnc_ = -1; dirty(); }
+    if (turnEnc_ >= 0 && (ps.mode == Mode::Sound || ps.mode == Mode::Fx) && now - turnAt_ < kSpringMs) dirty();   // what a turn sets swinging in a scene
+    if (chase_.on) dirty();   // a runner still on its way
     const int shown = tp_.playing ? tp_.shownStep : -1;
     if (shown != lastShown_) { lastShown_ = shown; shownAt_ = now; dirty(); }
     if (ps.mode == Mode::Play)
