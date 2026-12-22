@@ -10,7 +10,7 @@
 // plays nothing.
 namespace app {
 
-constexpr int kMaxSamples = 3072;     // the stock card has 2500
+constexpr int kMaxSamples = 4096;     // the stock card has 2500, our packs 384, the built-in ones 12: about 1200 are the player's (one costs 48 B of SDRAM here)
 constexpr int kMaxSampleCats = 64;    // the stock card's 19 folders, our packs' 19, the built-in six, ALL and REC make 46; the rest is the player's own (past the end a folder lands in the last category but one; the last place is REC's)
 constexpr int kSampleNameLen = 24;
 

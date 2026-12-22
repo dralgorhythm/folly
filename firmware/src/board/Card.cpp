@@ -793,9 +793,12 @@ Card::Load Card::auditionSome(SampleLib& lib, int i) {
     return Load::Ok;
 }
 
+// Which samples a song plays, marked afresh by each of the three that ask. One table for them all: each is done with it before another runs (main loop only).
+static bool gPlayed[kMaxSamples];
+
 // What stays in the cache: the project's samples, and the ones its lanes play until the sample just picked is whole.
 static const bool* inUse(const SampleLib& lib, const Project& pj) {
-    static bool used[kMaxSamples];
+    bool* const used = gPlayed;
     samplesUsed(pj, used, lib.count);
     for (int i = 0; i < lib.count; ++i) {
         const int other = lib.items[i].standIn;
@@ -837,7 +840,7 @@ void Card::packCache(SampleLib& lib) {
 }
 
 void Card::loadProjectSamples(SampleLib& lib, const Project& pj) {
-    static bool used[kMaxSamples];
+    bool* const used = gPlayed;
     samplesUsed(pj, used, lib.count);
     allocate();
     resetCache(lib);
@@ -1005,7 +1008,7 @@ app::Toast Card::exportProblem() const {
 }
 
 int Card::ensureProjectSamples(SampleLib& lib, const Project& pj) {
-    static bool used[kMaxSamples];
+    bool* const used = gPlayed;
     samplesUsed(pj, used, lib.count);
     allocate();
     int missing = 0;
