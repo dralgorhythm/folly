@@ -11,6 +11,7 @@
 #include "board/Device.h"
 #include "board/Input.h"
 #include "board/Recovery.h"
+#include "board/SdramTest.h"
 #include "main.h"
 #include "memory/SdramHeap.h"
 
@@ -109,6 +110,9 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
                       p.id1[0], p.id1[1], p.id2[0], p.id2[1], p.id3[0], p.id3[1], p.format[0], p.format[1]);
     }
 #endif
+#if DBOY_SDRAM_TEST
+    if (n > 0 && n < (int)cap) n += board::sdramReport(t + n, cap - n);
+#endif
 #if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
     if (n > 0 && n < (int)cap) return n + board::recoveryReport(t + n, cap - n);
 #endif
@@ -116,11 +120,14 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
 }
 
 void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
-#if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
-    static char t[1280 + kKnobText + 384];   // (recoveryReport's lines)
+#if DBOY_SDRAM_TEST
+    constexpr size_t kExtra = 384 + 1024;   // (sdramReport's lines, and recoveryReport's)
+#elif DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
+    constexpr size_t kExtra = 384;   // (recoveryReport's lines)
 #else
-    static char t[1280 + kKnobText];
+    constexpr size_t kExtra = 0;
 #endif
+    static char t[1280 + kKnobText + kExtra];
     const int n = formatDiag(t, sizeof(t), now, presentMaxUs);
     if (n > 0) writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);   // (snprintf says what it wanted, not what fitted)
 }

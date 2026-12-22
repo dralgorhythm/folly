@@ -182,13 +182,24 @@ static void drawAmp(Canvas& cv, const int16_t* v, Box b, uint32_t c) {
     cv.curve(x0, ys, pw, 4, on ? c : kDim, b.y + b.h - 6, on ? c : kDim, 0x26);
 }
 
-// PUNCH: the filter it closes on the whole mix, or the slice it repeats, cut finer as the knob turns. With the room, WIDTH under it: how far the mix
+// PUNCH: the filter it closes on the whole mix, the slice it repeats, cut finer as the knob turns, or the tape's pitch over two beats: falling to
+// nothing sooner as the knob turns left, swaying further as it turns right. With the room, WIDTH under it: how far the mix
 // reaches to each side, the ticks at as it was.
 static void drawPunch(Canvas& cv, const int16_t* v, Box b, uint32_t acc) {
     const bool wide = b.w >= kWidth / 3;
     const int amount = punchAmount(v[kPunchAmount]), pw = b.w - 2 * kPad, x0 = b.x + kPad, foot = b.y + b.h - (wide ? 70 : 10), top = b.y + 12;
     const uint32_t c = amount ? acc : kDim;
-    if (v[kPunchModel] == 1) {   // count-ok: REPEAT (fx::FxPunch::Model)
+    if (v[kPunchModel] == 2) {   // count-ok: TAPE (fx::FxPunch::Model)
+        const int stop = amount < 0 ? fx::FxRepeat::stopOf(amount) : 0;
+        const int level = stop ? top + 4 : (top + foot) / 2, still = stop ? pw >> (stop - 1) : pw;   // where the tape stands: a half note is the width
+        const float sway = amount > 0 ? (float)((foot - top) / 2 - 4) * (float)amount * 0.001f : 0.0f;
+        int16_t ys[kWidth + 1];
+        for (int i = 0; i < pw; ++i) {
+            const float t = 6.2831853f * (float)i / (float)pw;
+            ys[i] = (int16_t)(stop ? (i < still ? level + (foot - level) * i / still : foot) : level - jr(sway * (0.65f * sinf(2.0f * t) + 0.35f * sinf(1.236f * t))));
+        }
+        cv.curve(x0, ys, pw, wide ? 4 : 3, c, foot, c, 0x30);
+    } else if (v[kPunchModel] == 1) {   // count-ok: REPEAT (fx::FxPunch::Model)
         const int stop = fx::FxRepeat::stopOf(amount);   // count-ok: a quarter to a thirty-second, by where the knob sits
         const int parts = stop ? (1 << (stop - 1)) * (amount < 0 ? 3 : 2) : 1;          // count-ok: triplets on the left
         for (int k = 0; k < parts; ++k) {

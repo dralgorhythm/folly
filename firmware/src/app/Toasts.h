@@ -36,6 +36,7 @@
     X(EndOfSong, "END OF SONG")                             \
     X(RowFull, "SONG IS FULL")                            \
     X(SlotAdded, "SLOT # ADDED")                            \
+    X(SlotCleared, "SLOT # CLEARED")                        \
     X(SlotRemoved, "SLOT # REMOVED")                        \
     X(SongFromSlot, "SONG FROM SLOT #")                     \
     X(SlotIsGround, "SLOT # GROUND #")                      \
@@ -71,6 +72,10 @@
     X(RecOn, "REC ON")                                      \
     X(RecOff, "REC OFF")                                    \
     X(RecWaits, "REC WAITS FOR PLAY")                       \
+    X(TapsNotKept, "TAPS ARE NOT KEPT")                     \
+    X(KitNotKept, "KIT IS NOT KEPT")                        \
+    X(ChangesKept, "# CHANGES KEPT")                        \
+    X(SongFullLost, "SONG FULL: # LOST")                    \
     X(RecWritesSteps, "REC WRITES STEP LANES")              \
     X(RecDeviceOnly, "REC: DEVICE ONLY")                    \
     X(Recorder, "RECORDER")                                 \
