@@ -180,6 +180,8 @@ EXPORT: What to make: a WAV, stems, or a MIDI file.
 [DECK SONG]
 GROUND: Which Ground the picked part plays.
 TIMES: How many times it plays before the song moves on.
+BARS: How many bars that Ground is long. Making it shorter erases nothing.
+TEMPO: SONG, or OWN to give that Ground a tempo and a swing of its own. {{key:HOME}}'s TEMPO and SWING then turn only that Ground.
 LOOP: At the end, start again or stop.
 STARTER: The Starter that {{key:SHIFT}} with {{key:OK}} deals onto this part's Ground.
 ROUND: The number of the Round that {{key:SHIFT}} with {{key:PRINT}} deals.
@@ -593,3 +595,4 @@ ExportFailed: The files were not finished. Check that the card has room.
 CardFull: Make room on the card in a computer.
 ClearWorksOnSlots: On the desk there is nothing to reset. {{key:FACE ON}} shows the slots.
 NoCardOnKey: That lane key holds no card.
+TempHoldsNothing: To make a card, hold {{key:TEMP}}, turn a knob a card can carry, and press again before you let go. The engines' own knobs and the effects cannot go on a card.
