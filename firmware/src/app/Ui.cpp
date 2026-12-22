@@ -301,7 +301,8 @@ void Ui::frame(UiFrameState& f) const {
     f.late = pictureIsLate() ? late_ : -1;
     f.lateValue = lateValue_;
     f.hand = handDown_;
-    f.hitAgeMs = clock_.nowMs() - tp_.hitAtMs[ps.sel];
+    f.nowMs = clock_.nowMs();
+    f.hitAgeMs = f.nowMs - tp_.hitAtMs[ps.sel];
     f.sounding = sounding();
     f.moves = moves_.at(clock_.nowMs());
     chase(f);
@@ -2567,7 +2568,7 @@ bool Ui::movesBetweenSteps() const {
     if (m == Mode::World || m == Mode::Listen || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page() == kFaceColour)) return true;
     if (onSong() && songOn()) return true;                      // the light crossing the sheet
     if (m == Mode::Browse) return browseMode_.sounds() && (clock_.nowMs() - tp_.hitAtMs[sel()] < kPulseMs || clock_.nowMs() - browseMode_.heardAt() < kPulseMs);   // the ring round the sound on trial
-    if (m == Mode::Source) return true;   // the world that plays the lane, or the light going round its own stones
+    if (m == Mode::Source) return true;   // the world that plays the lane, or the light going from stone to stone
     if (m != Mode::Sound || (p != Place::Excite && p != Place::Body && p != Place::Colour)) return false;
     return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0;
 }
@@ -2699,7 +2700,7 @@ void Ui::tick() {
     }
     if (late_ >= 0 && now - pictureAt_ >= kPictureMs) { late_ = -1; pictureAt_ = now; dirty(); }
     if (turnEnc_ >= 0 && now - turnAt_ >= kTurnLitMs) { turnEnc_ = -1; dirty(); }
-    if (turnEnc_ >= 0 && (ps.mode == Mode::Sound || ps.mode == Mode::Fx) && now - turnAt_ < kSpringMs) dirty();   // what a turn sets swinging in a scene
+    if (turnEnc_ >= 0 && (ps.mode == Mode::Sound || ps.mode == Mode::Fx || ps.mode == Mode::Source) && now - turnAt_ < kSpringMs) dirty();   // what a turn sets swinging in a scene
     if (chase_.on) dirty();   // a runner still on its way
     const int shown = tp_.playing ? tp_.shownStep : -1;
     if (shown != lastShown_) { lastShown_ = shown; shownAt_ = now; dirty(); }
