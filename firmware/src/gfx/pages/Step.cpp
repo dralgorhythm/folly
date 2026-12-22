@@ -30,7 +30,7 @@ static void drawLaneStrip(Canvas& cv, const Ui& ui, const TransportView& tp, int
     const float sw = (912.0f - 2.0f * (ln.len - 1)) / ln.len;
     for (int i = 0; i < ln.len; ++i) {
         const int x = jr(24 + i * (sw + 2)), w = jr(24 + i * (sw + 2) + sw) - x;
-        const bool on = stepPlays(ui.pattern(), ui.sel(), i, tp.fill), pg = i >= s0 && i < s0 + 8;
+        const bool on = playsOwnSteps(ln) && stepPlays(ui.pattern(), ui.sel(), i, tp.fill), pg = i >= s0 && i < s0 + 8;
         cv.fill(x, y, w, 14, i == ph ? kWhite : on ? lc : 0x1d1814, on && i != ph ? 204 : 255, 1);
         if (pg) cv.fill(x, y - 3, w, 3, acc);
     }
@@ -49,7 +49,7 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, int ene
     const Project& pj = ui.project();
     const SampleLib& lib = ui.samples();
     const int li = ui.sel(), s0 = ui.stepPage() * 8;
-    const bool smp = samplerOf(pj, li);
+    const bool smp = samplerOf(pj, li), heard = playsOwnSteps(ln);   // (a lane that plays something else: its steps are outlines)
     // a step's notes, in semitones over the lane's root; returns how many
     auto notesOf = [&](const StepView& st, int* out) {
         if (st.chord && !smp) {
@@ -105,17 +105,19 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, int ene
         if (i >= ln.len) { cv.text(F::kMono400_16, x + kColW / 2, kChipY + 3, GLYPH_MIDDOT, kOffText, Align::Center); continue; }
         const StepView st = stepView(g, li, i, tp.fill, smp);
         // the step's key: its number, lit when it plays, and its locks
-        cv.fill(x, kChipY, kColW, kChipH, st.on ? lc : kStepOff, 255, 4);
+        const bool lit = st.on && heard;
+        cv.fill(x, kChipY, kColW, kChipH, lit ? lc : kStepOff, 255, 4);
+        if (st.on && !heard) cv.stroke(x, kChipY, kColW, kChipH, 2, mix(lc, kScreenBg, 110), true, 255, 4);
         if (st.ov) cv.stroke(x, kChipY, kColW, kChipH, 3, kWhite, false, 119, 4);
-        if (st.on || i == ui.cursor()) cv.fill(x + 4, kChipY + kChipH - 6, (kColW - 8) * st.c.vel / 127, 3, st.on ? kDark : kDim, 170);   // how loud, to the click
+        if (st.on || i == ui.cursor()) cv.fill(x + 4, kChipY + kChipH - 6, (kColW - 8) * st.c.vel / 127, 3, lit ? kDark : kDim, 170);   // how loud, to the click
         if (i == ph) cv.fill(x, kChipY + kChipH - 4, kColW, 4, kWhite, 255, 2);
         Text t;
         t.num(i + 1);
-        cv.text(st.on ? F::kMono600_18 : F::kMono400_16, x + 10, kChipY + 3, t.c_str(), st.on ? kDark : kDim);
+        cv.text(lit ? F::kMono600_18 : F::kMono400_16, x + 10, kChipY + 3, t.c_str(), lit ? kDark : kDim);
         if ((st.on || i == ui.cursor()) && (energyLo(st.c) != EN_BREAK || energyHi(st.c) != EN_PEAK))
             for (int e = EN_BREAK; e <= EN_PEAK; ++e) {
                 const int h = 5 + 3 * e;
-                cv.fill(x + 36 + 4 * e, kChipY + 19 - h, 3, h, st.on ? kDark : kDim, belowWindow(st.c, e) || aboveWindow(st.c, e) ? 60 : 255);
+                cv.fill(x + 36 + 4 * e, kChipY + 19 - h, 3, h, lit ? kDark : kDim, belowWindow(st.c, e) || aboveWindow(st.c, e) ? 60 : 255);
             }
         if (st.nLocks) {
             t.clear();
@@ -147,7 +149,7 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, int ene
                 for (int k = 0; k < n; ++k) cv.stroke(x + r * each, noteY(notes[k]) - h / 2, w, h, 2, mix(lc, kScreenBg, 60 + st.c.prob), true, 255, 3);
             continue;
         }
-        const bool out = belowWindow(st.c, energy) || aboveWindow(st.c, energy) || !condPlays(st.c.cond, energy), always = st.c.prob >= 100 && st.c.cond == COND_ALWAYS;
+        const bool out = !heard || belowWindow(st.c, energy) || aboveWindow(st.c, energy) || !condPlays(st.c.cond, energy), always = st.c.prob >= 100 && st.c.cond == COND_ALWAYS;
         const int sure = out ? 26 : st.c.prob < 100 ? 40 + st.c.prob * 3 / 2 : always ? 255 : 190;
         for (int r = 0; r < hits; ++r) {
             const int hx = x + r * each;
@@ -217,7 +219,12 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     part.add(smp ? "SAMPLER" : "SYNTH");
     x += cv.text(F::kDisplay600_16, x, 105, part.c_str(), kDim, Align::Left, kLs04) + 14;
     Text t;
-    if (smp) { if (ui.stepSub() == 1) t.add("EDITING STEP ").num(ui.cursor() + 1); }
+    if (!playsOwnSteps(ln)) {
+        if (ln.source == SRC_FOLLOW) t.add("PLAYS LANE ").num(ln.follow + 1);
+        else t.add(ln.source == SRC_PHRASE ? "PLAYS A PHRASE" : "PLAYS A WORLD");
+        t.add(", NOT THESE STEPS");
+    }
+    else if (smp) { if (ui.stepSub() == 1) t.add("EDITING STEP ").num(ui.cursor() + 1); }
     else if (ln.arp.mode) t.add("ARP ").add(kArpModes[ln.arp.mode]).add(" x").num(kArpRates[ln.arp.rate]).add(" OCT").num(ln.arp.oct);
     else t.add("ARP OFF");
     x += cv.text(F::kDisplay600_16, x, 105, t.c_str(), kDim, Align::Left, kLs04) + 14;

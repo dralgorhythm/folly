@@ -74,9 +74,23 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         t.add("GROUND ").num(f.tp.pat + 1);
         cv.text(F::kDisplay600_16, kX + 14, kSheetY + 20, t.c_str(), kCardInk, Align::Left, kLs06);
         cv.stroke(kX + kSheetW + 12, kSheetY, kW - kSheetW - 12, kSheetH, 2, kOffText, true, 255, 4);
-        t.clear();
-        t.add(app::keymap::capOf(Key::Ok)).add(" adds the Ground on show");
-        cv.text(F::kMono400_16, kX + kSheetW + 12 + (kW - kSheetW - 12) / 2, kSheetY + kSheetH / 2 - 10, t.c_str(), kInk, Align::Center);
+        // the ways to start one, the keys drawn as keys
+        struct Way { const char* keys[2]; const char* does; };
+        const Way ways[] = {{{app::keymap::capOf(Key::Ok), nullptr}, "adds the Ground on show"},
+                            {{app::keymap::capOf(Key::Glob), "1-10"}, "hold, and type Grounds on the lane keys"},
+                            {{app::keymap::capOf(Key::Rec), app::keymap::capOf(Key::Play)}, "makes it as you play"}};
+        constexpr int kWays = sizeof(ways) / sizeof(ways[0]), kKeyW = 52, kKeyH = 40, kPitch = 62;
+        const int x0 = kX + kSheetW + 44, tx = x0 + 2 * kKeyW + 26;
+        for (int w = 0; w < kWays; ++w) {
+            const int y = kSheetY + (kSheetH - kWays * kPitch) / 2 + w * kPitch;
+            for (int k = 0; k < 2; ++k) {   // count-ok: a key, or two together
+                if (!ways[w].keys[k]) continue;
+                const int kx = x0 + (ways[w].keys[1] ? k : 1) * (kKeyW + 6);
+                capsule(cv, kx, y, kKeyW, kKeyH, 0, 8);
+                cv.text(F::kMono600_18, kx + kKeyW / 2, y + 9, ways[w].keys[k], kInk, Align::Center);
+            }
+            cv.text(F::kMono400_16, tx, y + 10, ways[w].does, kInk);
+        }
         return;
     }
     uint32_t total = 0;

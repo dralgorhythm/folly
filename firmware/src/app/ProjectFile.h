@@ -75,7 +75,7 @@ struct FileHeader {            // 36 bytes in the file
     uint32_t crc;              // CRC-32 of the size - 36 bytes after the header
     char name[16];             // the slot list's summary (PROJECT), readable without the body
     uint16_t bpm;
-    uint8_t grounds;           // Grounds that differ from a new one
+    uint8_t grounds;           // Grounds something plays on
     uint8_t songs;             // 0 until SONG lands
 };
 constexpr int kFileHeaderBytes = 36;

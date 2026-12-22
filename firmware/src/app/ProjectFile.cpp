@@ -904,7 +904,9 @@ void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
     for (int i = 0; i < cap::kGrounds; ++i) {
         if (!memcmp(&pj.grounds[i], &blank(), sizeof(Ground))) continue;
         section(o, kTagGround, sections, [&](Out& s) { putGround(s, pj.grounds[i], i, pj); });
-        ++*grounds;
+        bool plays = false;
+        for (int l = 0; l < cap::kLanes; ++l) plays = plays || lanePlaysOn(pj, pj.grounds[i], l);
+        *grounds += plays;   // (a Starter sets all its Grounds up; the slot list counts the ones with something in them)
     }
     section(o, kTagSlices, sections, [&](Out& s) { putSlices(s, pj); });
     section(o, kTagLoops, sections, [&](Out& s) { putLoops(s, pj); });
