@@ -20,6 +20,8 @@
 
 using namespace app;
 
+int audibleFailures();   // test_audible.cpp
+
 namespace {
 constexpr double kRate = 48000.0;
 constexpr int kBlock = 32, kBars = 16, kStab = 7, kSandpile = 1, kTension = 0;   // DemoSet.cpp: lane 8, world slot B, reading 0
@@ -121,5 +123,5 @@ int main() {
     printf("\ncorrelation with TENSION %.2f (>= 0.70), the most loaded quarter %.2fx (>= 1.10), %zu bars\n", corr, top, n);
     const bool pass = n >= (size_t)kBars / 2 && corr >= 0.7 && top >= 1.10;
     printf("feel 10 %s\n", pass ? "pass" : "fail");
-    return pass ? 0 : 1;
+    return audibleFailures() == 0 && pass ? 0 : 1;
 }

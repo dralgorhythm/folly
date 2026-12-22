@@ -6,6 +6,7 @@
      "line": "Something blinks out in the yard.",
      "plain": "Fireflies on A, Aftershock on B. 100 BPM, swung.",
      "brief": {"bpm": 100, "swing": "medium", "world_a": "Fireflies", "world_b": "Aftershock", "energy": "mid", "poles": "Dust + Haunt", "kit": 1, "key": "D", "scale": "DORIAN", "progression": {"chords": ["i", "IV"], "rate": 2, "stack": 1}, "bars": 2, "a": {"preset": "Scattered"}, "b": {"preset": "Echo corridor", "hear": 2},
+               "hand": ["M01", "D04", "M09", "M17", "D12"],
                "lanes": [
                  {"hits": "X.....x...x....."},
                  {"hits": "....x.......x..o", "micro": 5},
@@ -20,6 +21,7 @@
      "line": "The floor remembers every kick.",
      "plain": "Aftershock on A rolls after each kick. 128 BPM, straight.",
      "brief": {"bpm": 128, "swing": "none", "world_a": "Aftershock", "world_b": null, "energy": "high", "poles": "Glitch + Haunt", "kit": 2, "key": "G", "scale": "MINOR", "progression": {"chords": ["i", "VI", "III", "VII"], "rate": 1}, "bars": 2, "a": {"preset": "Dropped ball", "hear": 1},
+               "hand": ["D03", "D13", "M13", "D09"],
                "lanes": [
                  {"hits": "X...X...X...X..."},
                  {"hits": "....x.......x..."},
@@ -33,6 +35,7 @@
      "line": "Eight ropes, one tune, no hurry.",
      "plain": "Ringing on A plays bells and toms. 92 BPM, straight.",
      "brief": {"bpm": 92, "swing": "none", "world_a": "Ringing", "world_b": null, "a": {"preset": "Evensong", "mischief": 16}, "energy": "mid", "poles": "Haunt + Dust", "kit": 3, "key": "E", "scale": "PHRYGIAN", "progression": {"chords": ["i", "II"], "rate": 4, "spread": 1}, "bars": 2,
+               "hand": ["M04", "D05", "M07", "D10"],
                "lanes": [
                  {"hits": "x...............x.....x.........", "len": 32},
                  {"hits": "....x.......x..."},
@@ -45,6 +48,7 @@
      "line": "Grains pile up. Then they don't.",
      "plain": "Sandpile on A for perc, Fireflies on B for hats. 116 BPM.",
      "brief": {"bpm": 116, "swing": "light", "world_a": "Sandpile", "world_b": "Fireflies", "energy": "mid", "poles": "Dust + Glitch", "kit": 4, "key": "B", "scale": "MINOR", "progression": {"chords": ["i", "VII", "VI", "VII"], "rate": 1, "wander": 15}, "bars": 2, "a": {"preset": "Scree"}, "b": {"preset": "Flams"},
+               "hand": ["D04", "M05", "M15", "M17"],
                "lanes": [
                  {"hits": "X..x......x....."},
                  {"hits": "....x.......x...", "micro": 3},
@@ -59,6 +63,7 @@
      "line": "Over, under, over, under.",
      "plain": "Loom on A weaves hats and perc over a steady kick. 110 BPM.",
      "brief": {"bpm": 110, "swing": "none", "world_a": "Loom", "world_b": null, "energy": "mid", "poles": "Dust + Haunt", "kit": 5, "key": "F", "scale": "MAJOR", "progression": {"chords": ["I", "iv*", "V"], "rate": 1}, "bars": 3, "a": {"preset": "Herringbone"},
+               "hand": ["M05", "M09", "M10", "M17", "M08"],
                "lanes": [
                  {"hits": "x...x...x...x..."},
                  {"hits": "....o...o...", "len": 12},
@@ -72,6 +77,7 @@
      "line": "Join the dots. Keep the time.",
      "plain": "Constellation on A plays bells and stabs. 84 BPM, swung.",
      "brief": {"bpm": 84, "swing": "heavy", "world_a": "Constellation", "world_b": null, "energy": "low", "poles": "Haunt + Dust", "kit": 6, "key": "C", "scale": "MINOR", "progression": {"chords": ["i", "VI", "iv", "V*"], "rate": 1, "stack": 1, "spread": 1}, "bars": 2, "a": {"preset": "Zodiac"},
+               "hand": ["D02", "D01", "D07", "M02"],
                "lanes": [
                  {"hits": "x.........x....."},
                  {"hits": "....o..o....x..o", "micro": 4},
@@ -85,6 +91,7 @@
      "line": "Round and round it goes.",
      "plain": "Tombola on A tumbles perc; steps hold the kick. 120 BPM.",
      "brief": {"bpm": 120, "swing": "light", "world_a": "Tombola", "a": {"preset": "Cartwheel", "cycle": 2, "mischief": 12}, "world_b": null, "energy": "mid", "poles": "Dust + Glitch", "kit": 7, "key": "A", "scale": "MAJOR", "progression": {"chords": ["I", "vi", "ii", "V"], "rate": 1, "wander": 15}, "bars": 2,
+               "hand": ["D05", "M04", "M15", "D13"],
                "lanes": [
                  {"hits": "X...x...X...x..."},
                  {"hits": "....x.......x..x"},
@@ -98,6 +105,7 @@
      "line": "Everyone's late. Nobody stops.",
      "plain": "Traffic on A drives hats and claps. 132 BPM, straight.",
      "brief": {"bpm": 132, "swing": "none", "world_a": "Traffic", "a": {"preset": "Rush Hour", "mischief": 40}, "world_b": null, "energy": "high", "poles": "Glitch + Haunt", "kit": 8, "key": "D#", "scale": "MINOR", "progression": {"chords": ["VI", "iv", "i", "v"], "rate": 1}, "bars": 2,
+               "hand": ["D06", "D13", "M15", "D10"],
                "lanes": [
                  {"hits": "X.....x...X....."},
                  {"hits": "....x.......4...", "world": "A", "channel": 1, "combine": "agree"},
@@ -109,6 +117,7 @@
      "line": "Just the frame. You build the house.",
      "plain": "Steps only: kick, snare, hat. No worlds. 120 BPM.",
      "brief": {"bpm": 120, "swing": "none", "world_a": null, "world_b": null, "energy": "mid", "poles": "none", "kit": 9, "key": "C", "scale": "MAJOR", "progression": {"chords": ["I"], "rate": 1}, "bars": 1,
+               "hand": ["D13", "D01", "D08", "D10", "D11"],
                "lanes": [
                  {"hits": "x...x...x...x..."},
                  {"hits": "....x.......x..."},
@@ -117,6 +126,7 @@
      "line": "Low flame, long night.",
      "plain": "Fireflies on A, Sandpile on B, resting Energy low. 90 BPM.",
      "brief": {"bpm": 90, "swing": "light", "world_a": "Fireflies", "world_b": "Sandpile", "energy": "low", "poles": "Dust + Haunt", "kit": 10, "key": "F#", "scale": "MINOR", "progression": {"chords": ["i", "VII"], "rate": 2, "stack": 1}, "bars": 2, "a": {"preset": "Scattered"}, "b": {"preset": "Drip"},
+               "hand": ["M01", "D06", "D07", "M12"],
                "lanes": [
                  {"hits": "........X......."},
                  {"hits": "........x......."},
@@ -130,6 +140,7 @@
      "line": "A storm on the left, still air on the right.",
      "plain": "Aftershock on A, Fireflies on B, split across the kit. 124 BPM.",
      "brief": {"bpm": 124, "swing": "none", "world_a": "Aftershock", "world_b": "Fireflies", "energy": "high", "poles": "Glitch + Haunt", "kit": 11, "key": "A#", "scale": "MINOR", "progression": {"chords": ["i", "III", "iv", "VI"], "rate": 1, "stack": 1, "spread": 2}, "bars": 2, "a": {"preset": "Seismic", "hear": 2}, "b": {"preset": "Locked"},
+               "hand": ["D04", "M14", "M16", "D09"],
                "lanes": [
                  {"hits": "X..x..x...X..x.."},
                  {"hits": "....x.....x.4..."},
@@ -143,6 +154,7 @@
      "line": "Every clap comes back a little smaller.",
      "plain": "Aftershock on A echoes the clap and rim. 96 BPM, swung.",
      "brief": {"bpm": 96, "swing": "medium", "world_a": "Aftershock", "world_b": null, "energy": "mid", "poles": "Dust + Haunt", "kit": 12, "key": "C#", "scale": "MINOR", "progression": {"chords": ["i", "VII", "VI", "V*"], "rate": 1}, "bars": 2, "a": {"preset": "Echo corridor", "hear": 2},
+               "hand": ["M05", "M10", "D10", "M17"],
                "lanes": [
                  {"hits": "X..x......x.x.", "len": 14},
                  {"hits": "....x......x....", "micro": 4},

@@ -33,7 +33,7 @@ void Duck::aim(float t) {
 bool Duck::render(float* env, int base, int n) {
     bool any = false;
     for (int k = 0; k < nHits_ && !any; ++k) any = hits_[k] >= base && hits_[k] < base + n;
-    if (!any && env_.held() && env_.cur == 0.0f) return false;   // at rest
+    if (!any && atRest()) return false;   // at rest
     // straight pieces of up to kCtl samples, cut where a start lands or the hold lets go (the one-pole is exact at each piece's end)
     int i = 0;
     while (i < n) {

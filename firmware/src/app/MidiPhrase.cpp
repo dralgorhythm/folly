@@ -167,7 +167,10 @@ void name(Phrase& ph, const char* base, int tag) {
     if (tag) { ph.name[i++] = ' '; ph.name[i++] = (char)tag; }
 }
 
+Grid* gGrid = nullptr;   // ~1.8 KB, taken once: the board's SDRAM heap gives nothing back, and its RAM_D1 has no room for a static one
 }  // namespace
+
+void midiPhrasesInit() { if (!gGrid) gGrid = new Grid; }
 
 int midiPhrases(const uint8_t* data, size_t n, const MidiPhraseOpts& o, Phrase* out) {
     // the KIND asked for as a phrase KIND: RIDE reads as HAT, TOM as PERC, PAD (which has none) as CHORD
@@ -178,9 +181,8 @@ int midiPhrases(const uint8_t* data, size_t n, const MidiPhraseOpts& o, Phrase* 
     const int tracks = (int)r.be(2);
     const uint32_t division = r.be(2);
     if (!r.ok || (division & 0x8000) || division < (uint32_t)kStepsPerQuarter) return 0;   // SMPTE time, or too coarse for 16ths
-    static Grid* kept = nullptr;   // ~1.8 KB, taken once: the board's SDRAM heap gives nothing back, and its RAM_D1 has no room for a static one
-    if (!kept) kept = new Grid;
-    Grid& g = *kept;
+    midiPhrasesInit();
+    Grid& g = *gGrid;
     int made = 0;
     for (int t = 0; t < tracks && r.ok && r.p + 8 <= r.end; ++t) {
         const uint32_t tag = r.be(4), len = r.be(4);

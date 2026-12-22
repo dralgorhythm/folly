@@ -79,7 +79,7 @@ behind clean seams:
 - **An `IRenderer`/`Canvas` abstraction** with a small, **allocation-free** vector
   primitive set (anti-aliased polylines, arcs, filled polygons, dashed ghost paths,
   inverted pills). One interface; two backends: the STM32 tile-blitter and the browser
-  canvas. `gfx/Canvas.*` and `gfx/Screen.cpp` are the starting points.
+  canvas. `gfx/Canvas.*` and `gfx/pages/Page.h` are the starting points; a page is one file in `gfx/pages/`.
 - **Rendering strategy:** keep the existing DTCM strip + dirty-tile pipeline. Design visuals so
   that a frame touches **few tiles**: localized motion, large flat fills (repeat-pixel elision),
   no full-canvas animation. A per-frame tile budget (e.g. ≤ 60 tiles ≈ 2.5 ms bus during play)

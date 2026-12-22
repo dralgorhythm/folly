@@ -58,6 +58,8 @@ decision-relevant subset:
   a LEDGER line, 512 B under fails: a renamed function leaves the voice in flash with every count
   unchanged), plus the
   share of profile samples running from flash on the board.
+- **After start-up nothing allocates; the heap is sealed** (`memory/SdramHeap.h`). Take what is needed once, before `sdramHeapSeal()` in `main()`;
+  ctest `first_time` fails on a `new` during a press, and NEMDIAG counts them (`late_allocs`).
 - Board truth (measured vs estimated numbers): `board/board-budgets.md` in the project files;
   quote E numbers as estimates.
 

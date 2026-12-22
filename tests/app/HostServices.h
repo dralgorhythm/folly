@@ -9,6 +9,7 @@
 #include "app/ProjectFile.h"
 #include "app/Sequencer.h"
 #include "app/Services.h"
+#include "HeapSeal.h"
 
 struct MemSink : app::ByteSink {
     std::vector<uint8_t> bytes;
@@ -65,10 +66,10 @@ class HostServices : public app::Services {
         seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
         return seed;
     }
-    void auditionSample(int s) override { auditions.push_back(s); }
+    void auditionSample(int s) override { const HeapOpen own; auditions.push_back(s); }
     app::Toast auditionWhy = app::Toast::None;   // what the card would say about the sample auditioned
     app::Toast auditionProblem() override { return auditionWhy; }
-    void auditionSlice(int s, int k) override { sliceAuditions.push_back(k); }
+    void auditionSlice(int s, int k) override { const HeapOpen own; sliceAuditions.push_back(k); }
     // a recorder that does what the test says
     bool recOn = false, recListening = false, recRoom = true;
     app::RecSettings recLast;
@@ -88,7 +89,7 @@ class HostServices : public app::Services {
     void recStatus(app::RecStatus& o) override { o = recNow; }
     int recKeep() override { if (recNow.state != app::REC_DONE) return -1; recNow.state = app::REC_IDLE; ++recKeeps; return recNext; }
     void recDiscard() override { recNow.state = app::REC_IDLE; ++recDrops; }
-    void previewPreset(int part, int preset) override { previews.push_back({part, preset}); }
+    void previewPreset(int part, int preset) override { const HeapOpen own; previews.push_back({part, preset}); }
     bool slotInfo(int slot, app::SlotInfo& out) override {
         ++slotReads;
         if (pulled || card[slot].empty()) return false;
@@ -100,6 +101,7 @@ class HostServices : public app::Services {
     }
     bool saveSlot(int slot, const app::Project& pj) override {
         if (saveFails || pulled) return false;
+        const HeapOpen own;
         MemSink sink;
         if (!app::writeProject(pj, sink, lib)) return false;
         card[slot] = sink.bytes;
@@ -113,11 +115,22 @@ class HostServices : public app::Services {
     app::Toast cardProblem() override { return cardFault; }
     bool keepWork(const app::Project& pj, const app::WorkPlace& at) override {
         if (saveFails || pulled) return false;
+        const HeapOpen own;
         MemSink sink;
         if (!app::writeProject(pj, sink, lib)) return false;
         work = sink.bytes;
         workAt = at;
         ++keeps;
+        return true;
+    }
+    bool canKeepPlaying = false;   // the board's DBOY_KEEP_PLAYING
+    int playKeeps = 0;
+    bool keepsPlaying() override { return canKeepPlaying; }
+    bool keepPlaying(const app::Project& pj, const app::WorkPlace& at) override {
+        const int was = keeps;
+        if (!keepWork(pj, at)) return false;
+        keeps = was;
+        ++playKeeps;
         return true;
     }
     bool loadSlot(int slot, app::Project& pj, int& missing) {   // (what a test reads a slot back with)
@@ -131,6 +144,7 @@ class HostServices : public app::Services {
         return ok ? &scratch : nullptr;
     }
     void takePeek(app::Project& pj) override { pj = scratch; }
+    app::Project& draft() override { return scratch; }
     bool loadFellBack() override { return fellBack; }
     bool exportStart(int kind, int song) override {
         ++exportCalls;

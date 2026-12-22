@@ -379,7 +379,7 @@ void init(void*, const HitCtx&) {}      // no arena: the sample is the library's
 using core::Display;
 constexpr uint8_t kLv = core::kLive;    // a performance knob
 constexpr ParamDef kParamDefs[kParams] = {
-    {"SAMPLE", 0, app::kMaxSamples - 1, 0, Display::Plain, 0, nullptr},   {"POSITION", 0, 1000, 100, Display::Permille, kLv, nullptr},
+    {"SAMPLE", 0, app::kMaxSamples - 1, 0, Display::Sample, 0, nullptr},   {"POSITION", 0, 1000, 100, Display::Permille, kLv, nullptr},
     {"SPRAY", 0, 1000, 100, Display::Permille, kLv, nullptr},             {"SCAN", -2000, 2000, 0, Display::Bipolar, kLv, nullptr},
     {"SIZE", (int16_t)kMinSizeMs, (int16_t)kMaxSizeMs, 120, Display::Ms, kLv, nullptr},   {"DENSITY", 0, 1000, 700, Display::Permille, kLv, nullptr},
     {"REVERSE", 0, 1000, 0, Display::Permille, kLv, nullptr},             {"GAIN", 0, 240, 0, Display::TenthDb, kLv, nullptr},

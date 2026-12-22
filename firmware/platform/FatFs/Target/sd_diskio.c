@@ -27,6 +27,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include "ff_gen_drv.h"
 #include "sd_diskio.h"
+#include "main.h"
 
 #include <string.h>
 
@@ -121,8 +122,8 @@ const Diskio_drvTypeDef  SD_Driver =
      what the DMA delivered, and a stale block reaches the card or the caller. (One such line in FAT sector 0 is how a card lost a folder.)
    - A failed transfer is stopped, so nothing can complete late, and it counts as failed whatever the HAL said about it. Reported as an error, never as a
      short success: a write the card turned down shows only in the R1 status after it.
-   - After a fault the file system's picture of the card can no longer be trusted, so nothing is written until the card is initialised again. Reading
-     goes on: what is on the card stays reachable. */
+   - After a fault the file system's picture of the card can no longer be trusted, so nothing is written until the card is initialised again (board/Card.cpp
+     does that when the next write is asked for). Reading goes on: what is on the card stays reachable. */
 #if (ENABLE_SD_DMA_CACHE_MAINTENANCE == 1)
 #define SD_CACHE_CLEAN(p, n)       SCB_CleanDCache_by_Addr((uint32_t*)(p), (n))
 #define SD_CACHE_FORGET(p, n)      SCB_InvalidateDCache_by_Addr((uint32_t*)(p), (n))
@@ -202,6 +203,7 @@ static DRESULT SD_WaitDone(volatile UINT *done)
 
 static DRESULT SD_ReadBlocks(BYTE *buff, DWORD sector, UINT count)
 {
+  crashAlive();
   for (int attempt = 0; attempt < SD_READ_ATTEMPTS; attempt++)
   {
     if (SD_CheckStatusWithTimeout(WritesBlocked ? SD_TIMEOUT_AFTER_FAULT : SD_TIMEOUT) == 0)
@@ -224,6 +226,7 @@ static DRESULT SD_ReadBlocks(BYTE *buff, DWORD sector, UINT count)
 #if _USE_WRITE == 1
 static DRESULT SD_WriteBlocks(const BYTE *buff, DWORD sector, UINT count)
 {
+  crashAlive();
   if (SD_CheckStatusWithTimeout(SD_TIMEOUT) == 0)
   {
     SD_CACHE_CLEAN(buff, count * BLOCKSIZE);
@@ -261,6 +264,7 @@ DSTATUS SD_initialize(BYTE lun)
 
 #if !defined(DISABLE_SD_INIT)
 
+  Stat = STA_NOINIT;   /* FIREFORK (dboy): a card that does not start again must not be left with the status it had before */
   if(BSP_SD_Init() == MSD_OK)
   {
     WritesBlocked = 0;

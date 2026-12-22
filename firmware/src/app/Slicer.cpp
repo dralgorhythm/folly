@@ -8,7 +8,7 @@ namespace app {
 static constexpr int kHopsMax = 8192;     // a hop is 5 ms, longer for a sample past 40 s
 static constexpr int kCandidates = 128;
 static constexpr int kLookBack = 6;       // hops: 30 ms
-static float* gOnset = nullptr;           // made at first use (the SDRAM heap on the board)
+static float* gOnset = nullptr;           // slicerInit (the SDRAM heap on the board)
 
 static void clearSlice(Slice& s, uint32_t start) {
     s.start = start;
@@ -34,6 +34,8 @@ static uint32_t zeroBefore(const int16_t* d, uint32_t at, uint32_t reach) {
     return at;
 }
 
+void slicerInit() { if (!gOnset) gOnset = new float[kHopsMax]; }
+
 int detectSlices(const int16_t* d, uint32_t n, uint32_t rate, int sens, int grid, SliceMap& out) {
     const int16_t keepSample = out.sample;
     memset(&out, 0, sizeof(out));
@@ -53,7 +55,7 @@ int detectSlices(const int16_t* d, uint32_t n, uint32_t rate, int sens, int grid
         }
         return out.count;
     }
-    if (!gOnset) gOnset = new float[kHopsMax];
+    slicerInit();
     uint32_t hop = rate / 200;
     if (hop < 16) hop = 16;
     if (n / hop >= kHopsMax) hop = n / (kHopsMax - 1) + 1;

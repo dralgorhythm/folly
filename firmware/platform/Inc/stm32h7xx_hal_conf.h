@@ -70,6 +70,9 @@
 /* #define HAL_RTC_MODULE_ENABLED   */
 /* #define HAL_SAI_MODULE_ENABLED   */
 #define HAL_SD_MODULE_ENABLED
+/* FIREFORK (dboy): how long the SD driver's polling loops wait for the card, in ms. The HAL's own value is 2^32 - 1, 49 days: a card whose contact went while
+   it was being started would hold the main loop for good, and since the card is started again after a fault that is no longer only a matter of power-on. */
+#define SDMMC_SWDATATIMEOUT 1000U
 /* #define HAL_MMC_MODULE_ENABLED   */
 /* #define HAL_SPDIFRX_MODULE_ENABLED   */
 /* #define HAL_SPI_MODULE_ENABLED   */

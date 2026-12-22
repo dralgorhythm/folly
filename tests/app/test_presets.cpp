@@ -680,9 +680,10 @@ static void testEngines() {
         {"TOM", core::unit::Modal, Role::Tom}, {"CONGA", core::unit::Modal, Role::Perc}, {"WOOD", core::unit::Modal, Role::Perc}, {"MARIMBA", core::unit::Modal, Role::Lead},
         {"BELL", core::unit::Modal, Role::Lead},
         {"PLUCK", core::unit::String, Role::Lead}, {"BASS", core::unit::String, Role::Bass}, {"PIPE", core::unit::String, Role::Lead}, {"MUTE", core::unit::String, Role::Lead},
+        {"FROST", core::unit::Grain, Role::Pad}, {"HAZE", core::unit::Grain, Role::Pad}, {"STUTTER", core::unit::Grain, Role::Perc}, {"GRAVEL", core::unit::Grain, Role::Perc},
     };
     const int n = (int)(sizeof rows / sizeof rows[0]);
-    ok(gBuiltins == n, "the built-in presets: the 22 engine presets: " + std::to_string(gBuiltins));
+    ok(gBuiltins == n, "the built-in presets: the engines' own: " + std::to_string(gBuiltins));
     bool same = true;
     std::string first;
     for (int i = 0; i < n; ++i) {
@@ -695,8 +696,8 @@ static void testEngines() {
     ok(same, "each engine preset keeps its id, name, engine and role (append only: a project stores the id) " + first);
     ok(!presetExists(kPresetBuiltinFirst + n) && presetIdAt(0) == kPresetBuiltinFirst && presetIdAt(gBuiltins - 1) == kPresetBuiltinFirst + n - 1,
        "with no card, the list is the engines' own");
-    ok(presetEngineCount() == 6 && presetEngineAt(0) == core::unit::Prism && presetEngineAt(1) == core::unit::Drum && presetEngineAt(2) == core::unit::Metal &&
-           presetEngineAt(3) == core::unit::Fm && presetEngineAt(4) == core::unit::Modal && presetEngineAt(5) == core::unit::String && presetEngineAt(6) == core::kNoUnit,
+    ok(presetEngineCount() == 7 && presetEngineAt(0) == core::unit::Prism && presetEngineAt(1) == core::unit::Drum && presetEngineAt(2) == core::unit::Metal &&
+           presetEngineAt(3) == core::unit::Fm && presetEngineAt(4) == core::unit::Modal && presetEngineAt(5) == core::unit::String && presetEngineAt(6) == core::unit::Grain && presetEngineAt(7) == core::kNoUnit,
        "the engines the list has presets for, PRISM first (its presets are the card's)");
     ok(strcmp(engineName(core::unit::Drum), "DRUM") == 0 && strcmp(engineName(core::unit::Prism), "PRISM") == 0 && strcmp(engineName(999), "?") == 0, "engine names");
     // on a sound

@@ -1,0 +1,203 @@
+// "This setting is audible" (release review X4): a value that is stored, shown and saved can still never reach the sound (DUCK did nothing in a
+// dry song, and a DEPTH lock landed after the kick it was on). So every COLOUR and effect value is turned from its base, alone, and the render
+// has to change: once as the project's value, once as a lock on the lane's first step. The rows come from the parameter tables, so a new
+// parameter is tested without a line here, unless it needs something else turned up before it can be heard: that is one line in prepare().
+// Part of demo_listen_test (it has the board's whole sound path).
+//   ctest --test-dir tests/build -R demo_listen
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <memory>
+#include <vector>
+
+#include "app/FxParams.h"
+#include "app/Model.h"
+#include "app/ParamIds.h"
+#include "app/SampleLib.h"
+#include "app/Sequencer.h"
+#include "audio/Instrument.h"
+#include "engines/ColourParams.h"
+#include "engines/Registry.h"
+
+using namespace app;
+using namespace app::v10;
+namespace col = engines::colour;
+
+namespace {
+constexpr double kRate = 48000.0, kFloorDb = -70.0;   // a change quieter than this under the mix counts as none
+constexpr int kBlock = 32, kKick = 0, kTone = 1, kGate = 120, kBlocks = 1200;   // 0.8 s: two kicks and a delay's first repeats
+int failures = 0, checks = 0;
+
+// A dry two-lane song: a kick, and a held note under each kick (the lane the values are turned on: a synth's, or a sampler's).
+void scene(Project& pj, UnitId engine = core::unit::Prism) {
+    makeProject(pj, engines::paramsOf);
+    makeSound(pj.sounds[kKick], core::unit::Drum, engines::paramsOf);
+    makeSound(pj.sounds[kTone], engine, engines::paramsOf);
+    if (engine == core::unit::Sampler) {   // a sampler's values as a new one has them (its pages, and GLOBAL's)
+        int16_t synth[kSynthPages][kParamsPerPage], *v = pj.sounds[kTone].params;
+        defaultSynthPages(synth);
+        defaultLanePages(reinterpret_cast<int16_t(*)[kParamsPerPage]>(v));
+        memcpy(v + PG_GLOB * kParamsPerPage, synth[PG_GLOB], sizeof(synth[PG_GLOB]));
+    }
+    pj.bpm = 120;
+    Ground& g = pj.grounds[0];
+    for (const int l : {kKick, kTone}) {
+        pj.sounds[l].colour[col::LEVEL] = -120;
+        for (int i = 0; i < 16; i += 4) {
+            stepAt(g, l, i).flags |= kStepOn;
+            stepAt(g, l, i).gate = kGate;
+        }
+    }
+}
+
+std::vector<float> render(const Project& from) {
+    static Project pj;
+    static SampleLib lib;
+    static std::vector<int16_t> store;
+    const auto owned = std::make_unique<audio::Instrument>();   // a new one each time: init() keeps what it had seen
+    audio::Instrument& inst = *owned;
+    if (store.empty()) { store.resize(kFactoryFrames); buildFactorySamples(lib, store.data(), store.size()); }
+    pj = from;
+    Transport tp;
+    inst.init(kRate, pj, tp, lib);
+    tp.playing = 1;
+    tp.playGen = 1;
+    std::vector<float> out;
+    float l[kBlock], r[kBlock];
+    for (int b = 0; b < kBlocks; ++b) {
+        inst.beginBlock();
+        inst.render(l, r, kBlock);
+        out.insert(out.end(), l, l + kBlock);
+        out.insert(out.end(), r, r + kBlock);
+    }
+    return out;
+}
+
+double changeDb(const Project& a, const Project& b) {
+    const std::vector<float> x = render(a), y = render(b);
+    double d = 0, s = 0;
+    for (size_t i = 0; i < x.size(); ++i) { d += (x[i] - y[i]) * (x[i] - y[i]); s += x[i] * x[i]; }
+    return s > 0 ? 10 * log10((d + 1e-20) / s) : -999;
+}
+void expect(const char* what, const char* name, const Project& a, const Project& b) {
+    const double db = changeDb(a, b);
+    ++checks;
+    if (db > kFloorDb) return;
+    ++failures;
+    printf("  FAIL %s %s: the mix changes by %.0f dB (nothing to hear)\n", what, name, db);
+}
+
+int16_t farEnd(int v, int lo, int hi) { return (int16_t)(v - lo > hi - v ? lo : hi); }
+
+// ---- COLOUR
+void prepareColour(Project& pj, int i) {
+    int16_t* c = pj.sounds[kTone].colour;
+    if (i == col::RESO || i == col::ENV) c[col::FILTER] = -500;
+    if (i == col::ENV_DECAY) { c[col::FILTER] = -600; c[col::ENV] = 800; }
+}
+void testColour(UnitId engine, const char* what) {
+    static Project base, turned;
+    char locked[48];
+    snprintf(locked, sizeof(locked), "a step's lock on %s", what);
+    for (int i = 0; i < col::kParams; ++i) {
+        const core::ParamDef& d = col::kParamDefs[i];
+        if (engine == core::unit::Sampler && i == col::DRIFT) continue;   // DRIFT moves an engine's notes; a sampler lane has no DRIFT knob (docs/CONTROLS.md)
+        scene(base, engine);
+        prepareColour(base, i);
+        const int16_t to = farEnd(base.sounds[kTone].colour[i], d.lo, d.hi);
+        turned = base;
+        turned.sounds[kTone].colour[i] = to;
+        expect(what, d.name, base, turned);
+        turned = base;
+        if (setLock(turned.grounds[0], stepPos(kTone, 0), (uint8_t)(kLockColour + i), to)) expect(locked, d.name, base, turned);
+        else { ++failures; printf("  FAIL COLOUR %s does not lock\n", d.name); }
+    }
+}
+
+// ---- the effects
+void prepareFx(Project& pj, int view, int i) {
+    FxSettings& fx = pj.fx;
+    int16_t* c = pj.sounds[kTone].colour;
+    if (view == FX_DELAY || view == FX_SLOTS) c[col::DELAY] = 800;
+    if (view == FX_REVERB || view == FX_SLOTS) c[col::REVERB] = 800;
+    if (view == FX_DELAY && i != 0) { fx.delay[0] = 0; fx.delay[1] = 24; }     // MODE FREE, for TIME, and repeats inside the locked step
+    if (view == FX_REVERB && i == 5) { fx.reverb[1] = 110; fx.reverb[3] = 0; }  // MOD is in the tail: a long one, at once
+    if (view == FX_CHORUS) { fx.slots[0] = SLOT_CHORUS; fx.slots[1] = SLOT_REVERB; c[col::DELAY] = 800; }
+    if (view == FX_COMP && i < kFxParams) { fx.comp[0] = i != 0; fx.comp[1] = 32; }
+    if (view == FX_COMP && i >= kFxParams) c[col::DUCK] = 1000;                // DUCK's two, with nothing else running
+    if (view == FX_AMP) fx.amp[kTone][0] = i != 0;
+    if (view == FX_PUNCH && i == kPunchReso) fx.punch[kPunchAmount] = 24;
+    if (view == FX_PUNCH && i == kPunchModel) fx.punch[kPunchAmount] = 110;
+    if (view == FX_PUNCH && i == kPunchWidth) c[col::REVERB] = 800;            // a stereo mix to widen
+    if (view == FX_DELAY || view == FX_REVERB)   // the first model that uses the knob
+        for (int m = 0; i != kFxModel && fxIgnored(fx, view, i) && m <= fxMax(fxDef(view, kFxModel)); ++m) setFxModel(fx, view, m);
+}
+void testFx() {
+    static Project base, turned;
+    for (const int view : {FX_DELAY, FX_REVERB, FX_CHORUS, FX_COMP, FX_AMP, FX_PUNCH, FX_SLOTS})
+        for (int i = 0; i < fxValueCount(view); ++i) {
+            const FxParamDef& d = fxDef(view, i);
+            char name[40];
+            snprintf(name, sizeof(name), "%s %s", fxViewName(view), d.name);
+            scene(base);
+            prepareFx(base, view, i);
+            const int16_t to = farEnd(fxValues(base.fx, view, kTone)[i], 0, fxMax(d));
+            turned = base;
+            fxValues(turned.fx, view, kTone)[i] = to;
+            expect("effect", name, base, turned);
+            for (int row = 0; row < kFxLockRows; ++row) {
+                if (kFxLocks.view[row] != view || kFxLocks.index[row] != i) continue;
+                turned = base;
+                setLock(turned.grounds[0], stepPos(kTone, 0), (uint8_t)(kLockFx + row), to);
+                expect("a step's lock on", name, base, turned);
+            }
+        }
+}
+
+// The demo's Ground 4: the project's DUCK DEPTH at 0, and each kick's own lock turns it up for that kick
+void testKickLocksItsPump() {
+    static Project base, turned;
+    scene(base);
+    base.sounds[kTone].colour[col::DUCK] = 700;
+    base.fx.comp[kFxDuckDepth] = 0;
+    turned = base;
+    const int row = fxLockRow(core::ParamId{core::unit::FxComp, (uint8_t)kFxDuckDepth});
+    for (int i = 0; i < 16; i += 4) setLock(turned.grounds[0], stepPos(kKick, i), (uint8_t)(kLockFx + row), 100);
+    expect("DUCK DEPTH", "locked on the kick's own steps", base, turned);
+}
+
+// LEVEL is a fader on a sampler lane too: the same sound, lower by what it says, also through a driven amp
+void testSamplerFader() {
+    static Project base, turned;
+    for (const int amp : {0, 2}) {
+        scene(base, core::unit::Sampler);
+        base.sounds[kKick].mute = 1;
+        base.fx.amp[kTone][0] = (int16_t)amp;
+        base.sounds[kTone].colour[col::LEVEL] = -200;   // (under the limiter)
+        turned = base;
+        turned.sounds[kTone].colour[col::LEVEL] = -320;
+        const std::vector<float> x = render(base), y = render(turned);
+        double a = 0, b = 0;
+        for (size_t i = 0; i < x.size(); ++i) { a += x[i] * x[i]; b += y[i] * y[i]; }
+        const double db = 10 * log10((b + 1e-20) / (a + 1e-20));
+        ++checks;
+        if (fabs(db + 12) < 0.1) continue;
+        ++failures;
+        printf("  FAIL a sampler's LEVEL 12 dB down%s: %.1f dB\n", amp ? " through its amp" : "", db);
+    }
+}
+}  // namespace
+
+int audibleFailures() {
+    static Project a;
+    scene(a);
+    if (changeDb(a, a) > -150) { printf("  FAIL the same song renders differently twice\n"); return 1; }
+    testColour(core::unit::Prism, "COLOUR");
+    testColour(core::unit::Sampler, "a sampler's COLOUR");
+    testSamplerFader();
+    testFx();
+    testKickLocksItsPump();
+    printf("audible: %d of %d settings change the sound\n", checks - failures, checks);
+    return failures;
+}

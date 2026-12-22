@@ -1,9 +1,9 @@
-# Nemesis: copyright and licences
+# Folly: copyright and licences
 
-Nemesis is firmware and a website for the Randomwaves Drumboy Pro.
+Folly is firmware and a website for the Randomwaves Drumboy Pro. It is a modified version of Nemesis.
 Copyright (C) 2026 Ulf Sandfrost
 
-This repository is a modified version of Nemesis beta 2, imported on 2026-12-15 (commit `0920a03`) and changed since then; the git history records every change, its author and its date. The changes are under the same licence. What a renamed release has to ship and say is in `docs/RELEASE_LICENSING.md`.
+Nemesis beta 2 was imported on 2026-12-15 (commit `0920a03`) and has been changed since then; the git history records every change, its author and its date. The changes are under the same licence. What a renamed release has to ship and say is in `docs/RELEASE_LICENSING.md`.
 
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. The full text is in `LICENSE`.
 
@@ -27,7 +27,7 @@ Everything in this repository is under that licence, except the parts listed bel
 
 ## Names
 
-Drumboy and Randomwaves belong to their owners. Nemesis is an independent project, not made or supported by Randomwaves. This licence gives no right to use those names, or the name Nemesis, for your own products. The same holds for Mutable Instruments and Plaits, and for CATHODE, the engine's upstream name.
+Drumboy and Randomwaves belong to their owners. Folly is an independent project, not made or supported by Randomwaves. This licence gives no right to use those names, or the names Folly and Nemesis, for your own products. The same holds for Mutable Instruments and Plaits, and for CATHODE, the engine's upstream name.
 
 ## Data, content and the engine's origin
 
@@ -35,11 +35,12 @@ Drumboy and Randomwaves belong to their owners. Nemesis is an independent projec
 |---|---|---|---|---|
 | `content/packs/BRIGHTSKY` (a separate file on the card, not part of the firmware) | star and sky-culture data: HYG database v4.1, Stellarium sky cultures | David Nash (astronexus); Stellarium's team and the contributors named in `CREDITS.TXT` | CC BY-SA 4.0 | `content/packs/BRIGHTSKY/CREDITS.TXT` |
 | `firmware/src/worlds/ConstellationSky.inc` (compiled in) | the Constellation world's stars: every star to magnitude 3.3 from HYG v4.1, positions, magnitudes and colours only (the sky cultures' cycles are plain numbers; no Stellarium data) | David Nash (astronexus) | CC BY-SA 4.0 (one-way compatible with GPL-3.0) | `firmware/src/worlds/CONSTELLATION_CREDITS.txt` |
-| `firmware/dsp` (the amp, compressor, reverb and delay cores), and `tests/ref` (except `dsp/thirdparty`: the host-only CATHODE reference, its code, tools and original presets) | the CATHODE synth engine, as forked in Nemesis from its upstream (not in this repository) | Ulf Sandfrost | GPL-3.0-or-later, as the rest of Nemesis | `LICENSE` |
+| `firmware/dsp` (the amp, compressor, reverb and delay cores), and `tests/ref` (except `dsp/thirdparty`: the host-only CATHODE reference, its code, tools and original presets) | the CATHODE synth engine, as forked in Nemesis from its upstream (not in this repository) | Ulf Sandfrost | GPL-3.0-or-later, as the rest of Folly | `LICENSE` |
 | `content/data/wavetables`, the `.PRS` presets under `content/` | wavetables made by the CATHODE kernels, presets converted from CATHODE's | Ulf Sandfrost, and changes since the import | GPL-3.0-or-later | `LICENSE` |
 | `content/data/banks/BANKS.NPK` (the card's `/CATHODE/PACKS/PRISM/BANKS.NPK`; the website's `data/banks`, the same banks one file each) | PRISM's card wavetable banks, baked by `tools/bake_banks.cpp` from `content/data/wavetables` | Ulf Sandfrost, and changes since the import | GPL-3.0-or-later | `LICENSE`; the pack's `CREDITS.TXT` |
+| the ATTIC sample pack on the card (made by `tools/sample_pack.py`) | recordings from the Versilian Community Sample Library | Sam Gossner and contributors | CC0 1.0 | the pack's `CREDITS.TXT` |
 | `content/art/Nemesis.png`, `web/www/img` | Nemesis's boot picture and logos | Ulf Sandfrost | GPL-3.0-or-later | `LICENSE` |
 
 ## Not in this repository
 
-The stock firmware binaries and the samples on the Drumboy's SD card are not part of Nemesis and are not covered by this licence.
+The stock firmware binaries and the samples on the Drumboy's SD card are not part of Folly and are not covered by this licence.

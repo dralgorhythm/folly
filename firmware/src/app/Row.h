@@ -1,0 +1,160 @@
+// The song row (Project::row, Project::rowEvents): Grounds in the order a song plays them, and the changes that land along the way
+// (research/timed-events-decision.md). Here: what an edit does to it, what keeps it valid, and the cursor a player walks it with. A change
+// is a core::Landing, the one a hand posts, so a song, a take and (later) a Round are one kind of data and one player.
+// The cursor is plain arithmetic on the project: the sequencer owns one and asks it, at a step line, what is due, and at a Ground's wrap,
+// what plays next. Nothing here allocates or loops past cap::kRowEvents.
+#pragma once
+#include <stdint.h>
+#include <string.h>
+
+#include "app/Model.h"
+#include "core/Landing.h"
+
+namespace app {
+
+// Kinds a row holds. The others point at something only RAM has (KitSwap: the staged kit; TempRelease: TEMP's log) or depend on what the
+// hand did before (MuteFlip: the row stores MuteSet, the state the flip made).
+constexpr bool rowStores(core::LandKind k) {
+    return k == core::LandKind::MuteSet || k == core::LandKind::Fill || k == core::LandKind::CardLand || k == core::LandKind::CardLift ||
+           k == core::LandKind::Chord || k == core::LandKind::PhraseNow;
+}
+// A kind a later build added: kept as it is, and it plays nothing here (the house rule for ids, as the hand's cards).
+constexpr bool rowKindUnknown(core::LandKind k) { return (int)k >= core::kLandKinds; }
+
+// How long slot `s` lasts, in steps: its Ground's length, times over.
+inline uint32_t rowSlotSteps(const Project& pj, int s) {
+    const RowSlot& r = pj.row[s];
+    return (uint32_t)pj.grounds[r.ground].bars * cap::kStepsPerBar * r.times;
+}
+// The first change at or after slot `s` (nRowEvents: none).
+inline int rowFirst(const Project& pj, int s) {
+    int i = 0;
+    while (i < pj.nRowEvents && pj.rowEvents[i].slot < s) ++i;
+    return i;
+}
+
+// ---- edits (main loop; under the same hold as any project edit the audio interrupt reads)
+// A slot playing `ground` once goes in at `at` (0..rowLen); the slots from there on, and their changes, move up one. False: the row is full.
+inline bool rowSlotInsert(Project& pj, int at, int ground) {
+    if (pj.rowLen >= cap::kRowSlots || at < 0 || at > pj.rowLen || ground < 0 || ground >= cap::kGrounds) return false;
+    memmove(&pj.row[at + 1], &pj.row[at], sizeof(RowSlot) * (size_t)(pj.rowLen - at));
+    pj.row[at] = RowSlot{(uint8_t)ground, 1, 0, 0};
+    ++pj.rowLen;
+    for (int i = 0; i < pj.nRowEvents; ++i)
+        if (pj.rowEvents[i].slot >= at) ++pj.rowEvents[i].slot;
+    return true;
+}
+// Slot `at` goes, with its changes; the later slots move down one.
+inline void rowSlotRemove(Project& pj, int at) {
+    if (at < 0 || at >= pj.rowLen) return;
+    int k = 0;
+    for (int i = 0; i < pj.nRowEvents; ++i) {
+        RowEvent e = pj.rowEvents[i];
+        if (e.slot == at) continue;
+        if (e.slot > at) --e.slot;
+        pj.rowEvents[k++] = e;
+    }
+    memset(&pj.rowEvents[k], 0, sizeof(RowEvent) * (size_t)(pj.nRowEvents - k));
+    pj.nRowEvents = (uint16_t)k;
+    memmove(&pj.row[at], &pj.row[at + 1], sizeof(RowSlot) * (size_t)(pj.rowLen - at - 1));
+    --pj.rowLen;
+    memset(&pj.row[pj.rowLen], 0, sizeof(RowSlot));
+}
+// A change as the row stores it: no grid (the step says when), no REC on a chord (a row plays a chord, it does not write one).
+inline core::Landing rowStored(core::Landing l) {
+    l.grid = core::LandGrid::Step;
+    l.pad = 0;
+    if (l.kind == core::LandKind::Chord) l.v = 0;
+    if (l.kind == core::LandKind::MuteSet) l.v = l.v ? 1 : 0;
+    return l;
+}
+// `what` lands `step` steps into slot `slot`, after any change already on that step. False: the row has no room for it, there is no such
+// slot or step, or it is a kind a row cannot hold.
+inline bool rowEventAdd(Project& pj, int slot, uint32_t step, const core::Landing& what) {
+    if (pj.nRowEvents >= cap::kRowEvents || slot < 0 || slot >= pj.rowLen || step >= rowSlotSteps(pj, slot) || !rowStores(what.kind)) return false;
+    int at = rowFirst(pj, slot);
+    while (at < pj.nRowEvents && pj.rowEvents[at].slot == slot && pj.rowEvents[at].step <= step) ++at;
+    memmove(&pj.rowEvents[at + 1], &pj.rowEvents[at], sizeof(RowEvent) * (size_t)(pj.nRowEvents - at));
+    pj.rowEvents[at] = RowEvent{(uint8_t)slot, 0, (uint16_t)step, rowStored(what)};
+    ++pj.nRowEvents;
+    return true;
+}
+inline void rowEventRemove(Project& pj, int i) {
+    if (i < 0 || i >= pj.nRowEvents) return;
+    memmove(&pj.rowEvents[i], &pj.rowEvents[i + 1], sizeof(RowEvent) * (size_t)(pj.nRowEvents - i - 1));
+    --pj.nRowEvents;
+    memset(&pj.rowEvents[pj.nRowEvents], 0, sizeof(RowEvent));
+}
+
+// Clamp the row to a valid one (Model.cpp's sanitize calls it): idempotent, and a valid row comes out byte-identical. A change in no
+// slot, or of a kind this build knows and a row cannot hold, goes. One past its slot's end stays (a Ground made shorter and then longer
+// again gets it back) and plays nothing meanwhile. Order is restored without moving equal changes past each other.
+inline void sanitizeRow(Project& pj) {
+    if (pj.rowLen > cap::kRowSlots) pj.rowLen = cap::kRowSlots;
+    if (pj.nRowEvents > cap::kRowEvents) pj.nRowEvents = cap::kRowEvents;
+    pj.rowLoop = pj.rowLoop ? 1 : 0;
+    for (int s = 0; s < cap::kRowSlots; ++s) {
+        RowSlot& r = pj.row[s];
+        if (s >= pj.rowLen) { memset(&r, 0, sizeof(r)); continue; }
+        if (r.ground >= cap::kGrounds) r.ground = 0;
+        if (r.times < lim::kRowTimes.lo) r.times = (uint8_t)lim::kRowTimes.lo;
+        if (r.times > lim::kRowTimes.hi) r.times = (uint8_t)lim::kRowTimes.hi;
+        r.flags = r.pad = 0;
+    }
+    int k = 0;
+    for (int i = 0; i < pj.nRowEvents; ++i) {
+        RowEvent e = pj.rowEvents[i];
+        if (e.slot >= pj.rowLen || !(rowStores(e.what.kind) || rowKindUnknown(e.what.kind))) continue;
+        e.pad = 0;
+        if (!rowKindUnknown(e.what.kind)) e.what = rowStored(e.what);
+        int at = k;   // insertion sort: at most cap::kRowEvents, and a row in order moves nothing
+        while (at > 0 && (pj.rowEvents[at - 1].slot > e.slot || (pj.rowEvents[at - 1].slot == e.slot && pj.rowEvents[at - 1].step > e.step))) {
+            pj.rowEvents[at] = pj.rowEvents[at - 1];
+            --at;
+        }
+        pj.rowEvents[at] = e;
+        ++k;
+    }
+    memset(&pj.rowEvents[k], 0, sizeof(RowEvent) * (size_t)(cap::kRowEvents - k));
+    pj.nRowEvents = (uint16_t)k;
+}
+
+// ---- the player's cursor (audio interrupt)
+struct RowCursor {
+    uint8_t slot = 0;
+    uint8_t pass = 0;     // which time through the slot's Ground, 0..times-1
+    uint16_t next = 0;    // the first change of this slot not played yet
+};
+// Start at slot `s`.
+inline void rowSeek(const Project& pj, RowCursor& c, int s) {
+    c.slot = (uint8_t)s;
+    c.pass = 0;
+    c.next = (uint16_t)rowFirst(pj, s);
+}
+// A step line `pstep` steps into the playing Ground: `fn(landing)` for each change due on it, in order. A change whose step has gone by
+// (the player started mid-slot, or an edit landed while it played) is passed over, never played late.
+template <class Fn>
+inline void rowDue(const Project& pj, RowCursor& c, uint32_t pstep, Fn&& fn) {
+    const uint32_t at = (uint32_t)c.pass * pj.grounds[pj.row[c.slot].ground].bars * cap::kStepsPerBar + pstep;
+    while (c.next < pj.nRowEvents && pj.rowEvents[c.next].slot == c.slot && pj.rowEvents[c.next].step <= at) {
+        const RowEvent& e = pj.rowEvents[c.next++];
+        if (e.step == at && rowStores(e.what.kind)) fn(e.what);
+    }
+}
+// The playing Ground wraps. The Ground to play next, or -1: the row has ended (a row that stops, at its last slot's last time).
+inline int rowWrap(const Project& pj, RowCursor& c) {
+    if (c.slot >= pj.rowLen) return -1;
+    if (c.pass + 1 < pj.row[c.slot].times) {
+        ++c.pass;
+        return pj.row[c.slot].ground;
+    }
+    int s = c.slot + 1;
+    if (s >= pj.rowLen) {
+        if (!pj.rowLoop) return -1;
+        s = 0;
+    }
+    rowSeek(pj, c, s);
+    return pj.row[s].ground;
+}
+
+}  // namespace app

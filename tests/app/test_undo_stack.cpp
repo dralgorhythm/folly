@@ -46,6 +46,7 @@ struct Env : EngineControl, CardStore {
     void loadFactory(int, Project&) override {}
     const Project* peekSlot(int, int&) override { return nullptr; }
     void takePeek(Project&) override {}
+    Project& draft() override { static Project p; return p; }
     bool deleteSlot(int) override { return true; }
     void holdAudio(bool hold) override {
         if (hold) { ++holds; ++depth; } else --depth;
