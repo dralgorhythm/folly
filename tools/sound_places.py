@@ -8,8 +8,7 @@
 
 The measure is tests/app/Place.h's, on the phrase a sound's role plays through the whole instrument (tools/phrase_level.py): 1 to 255 on one scale
 for all roles, 36 steps an octave and 40 a doubling of length. 0, 0 is a sound with no place: one a player saved before there were any. Generators
-that write .PRS files pass them through placed(). To try another measure, change Place.h and compare it on the pairs of sounds in
-/mnt/project-files/audits/near-sounds/pairs.txt: near ones should come out closer than far ones."""
+that write .PRS files pass them through placed(). To try another measure, change Place.h and compare it on pairs of sounds you know: near ones should come out closer than far ones."""
 import glob, json, os, re, struct, sys, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))

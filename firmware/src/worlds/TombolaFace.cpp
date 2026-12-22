@@ -1,6 +1,6 @@
 // Tombola face. Two drawings from one geometry: the small face (a hexagon outline, the beads, the gravity arrow, in any
-// area) and the WORLD page's scene, the visual package's origami table (research/aesthetics/final/nemesis-visual-package/
-// worlds/tombola: indigo linen, a terracotta board, a folded-paper hexagon, glazed clay beads, the crane on the rim).
+// area) and the WORLD page's scene, an origami table
+// (indigo linen, a terracotta board, a folded-paper hexagon, glazed clay beads, the crane on the rim).
 // Design L19: the hexagon is fixed (it draws the same commands every frame, so it costs no tiles); what moves is the
 // gravity arrow (it swings to each click), the beads, the struck wall and the crane's hop. A bead that strikes is ringed
 // in the colour of the lane that plays it, and so is the wall it struck. The package turned

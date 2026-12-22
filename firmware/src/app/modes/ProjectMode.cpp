@@ -96,6 +96,7 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
             const int ch = pj.sounds[midiLane()].midiCh, n = ch ? lanesOnChannel(pj, ch) : 0;
             c.label.add("SHARING");
             if (!ch) c.value.add(GLYPH_ENDASH);
+            else if (leavesDrums(pj, midiLane())) c.value.add("OUT CH ").num(channelOut(pj, midiLane()));   // (a tune: its notes don't go out as a drum's)
             else if (n == 1) c.value.add("ALONE");
             else c.value.num(n).add(" LANES");
             c.ro = true;

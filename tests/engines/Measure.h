@@ -1,5 +1,5 @@
 // What the engine tests measure, shared by every tests/engines/test_<engine>.cpp: the checks, the sound measures the kernel bounds are written
-// in (research/kernel-bounds.md), and the 16-bit WAV goldens. Header-only: each test is its own executable.
+// in (docs/KERNEL_BOUNDS.md), and the 16-bit WAV goldens. Header-only: each test is its own executable.
 #pragma once
 #include <cmath>
 #include <complex>

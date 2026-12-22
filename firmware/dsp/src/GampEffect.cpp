@@ -800,14 +800,20 @@ namespace nemesis::dsp
             any = g->advance() || any;
         if (cornerLeft_ > 0)
         {
-            --cornerLeft_;
-            applyCorners (cornersInForce()); // `cornerTo_` itself on the last step: an exact landing
+            // FIREFORK: worked out every kResolveEvery samples of the glide (a tan and an exp a section, or a cubic's roots: at
+            // every sample they cost twice the amp itself); 0 is on the grid, so the last step lands on `cornerTo_` itself
+            if (--cornerLeft_ % kResolveEvery == 0)
+                applyCorners (cornersInForce());
             any = true;
         }
-        bool pots = false;
+        bool pots = false, due = false;
         for (Glide* g : { &gNetBass_, &gNetMid_, &gNetTreble_ })
-            pots = g->advance() || pots;
-        if (pots)
+            if (g->advance())
+            {
+                pots = true;
+                due = due || g->left % kResolveEvery == 0;
+            }
+        if (due)
             resolveNetwork (gNetBass_.cur, gNetMid_.cur, gNetTreble_.cur); // the targets themselves on the last step
         gliding_ = any || pots;
     }

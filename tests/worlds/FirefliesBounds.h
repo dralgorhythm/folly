@@ -1,4 +1,4 @@
-// Fireflies groove bounds, set by the demo deputy (research/kernel-bounds.md, "Fireflies (S08)") from
+// Fireflies groove bounds, set by the demo deputy (docs/KERNEL_BOUNDS.md, "Fireflies (S08)") from
 // audit 03's simulations, committed before the kernel. A golden may only be pinned inside them; a
 // preset that sounds right but breaks one goes back to the demo deputy, never a wider number here.
 //

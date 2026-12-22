@@ -38,6 +38,7 @@ struct HeldKnob {
     uint8_t jumps;
     uint8_t hand;     // the hand's, until the next slot
     uint8_t moves;    // the song has set it by now, and it is not the hand's
+    uint8_t leaps;    // it goes from `from` to `to` on the next line, not before (KnobNow)
 };
 struct KnobLog {   // Transport::knobs
     volatile uint8_t n = 0;
@@ -107,14 +108,17 @@ class SongKnobs {
     // for it now, if it is not there yet; the rest follows in the next blocks (glide), a few at a time, as every lane set in one block is a lane
     // worked out again in it.
     DBOY_COLD void line(int slot, uint32_t step, Overlay& over) {
-        busy_ = false;
+        busy_ = leaps_ = false;
         if (log_.turning) return;
         for (int i = 0; i < log_.n; ++i) {
             HeldKnob& h = log_.k[i];
             const KnobNow now = knobNow(pj_.moves, slot, h.knob, step, h.jumps);
             if (now.moved) { h.from = now.from; h.to = now.to; h.moves = !h.hand; }
             else h.from = h.to;
+            h.leaps = now.leaps;
             busy_ = busy_ || h.moves;
+            leaps_ = leaps_ || h.leaps;
+            if (now.leapt && h.moves && set(h, h.from, over) == Set::Gone) drop(i--);   // (there by now, but for a slot's first line, or an outside clock's)
         }
         int room = kOnLine;
         for (int i = 0; i < log_.n && room; ++i) {
@@ -126,13 +130,43 @@ class SongKnobs {
         }
     }
     bool gliding() const { return busy_; }
+    // No line of the song's comes for a while: each stays where its last one left it.
+    void rests() {
+        for (int i = 0; busy_ && i < log_.n; ++i) {
+            HeldKnob& h = log_.k[i];
+            if (h.leaps) h.to = h.from;   // (its jump was for a line that does not come)
+            else h.from = h.to;
+            h.leaps = 0;
+        }
+        busy_ = leaps_ = false;
+    }
+    // The next line is in this block, and it is step `step` of slot `slot`: what jumps on it (TEMP let go in a take) does now, all of it, as a TEMP
+    // let go by hand does, so the notes on the line are worked out from it. `keep(sounds)` comes first: a bit per lane whose engine's knobs jump.
+    bool leaping() const { return leaps_; }
+    template <class Fn>
+    DBOY_COLD void leap(int slot, uint32_t step, Overlay& over, Fn&& keep) {
+        leaps_ = false;
+        if (log_.turning) return;
+        uint32_t sounds = 0;
+        for (int i = 0; i < log_.n; ++i) {
+            HeldKnob& h = log_.k[i];
+            if (step == 0) {   // (the slot before could not know; a Ground's knobs change with the Ground, on the line)
+                const KnobNow now = knobNow(pj_.moves, slot, h.knob, 0, h.jumps);
+                h.leaps = now.leapt && !ofGround(h.knob.kind);
+                if (h.leaps) { h.from = h.to; h.to = now.from; h.moves = !h.hand; }
+            }
+            if (h.leaps && h.moves && h.knob.kind == MoveKind::Sound) sounds |= 1u << h.knob.at;
+        }
+        if (sounds) keep(sounds);
+        for (int i = 0; i < log_.n; ++i) if (log_.k[i].leaps && log_.k[i].moves) set(log_.k[i], log_.k[i].to, over);
+    }
     // A block with no step line in it, `part` (0..1) of the way through the step; `last`: the next line is near, and what it reads is set for it.
     void glide(float part, bool last, Overlay& over) {
         if (log_.turning) return;
         for (int looks = log_.n, room = kInBlock; looks > 0 && room; --looks) {
             if (next_ >= log_.n) next_ = 0;
             HeldKnob& h = log_.k[next_];
-            const int v = h.jumps || readAtStep(h) ? (last ? h.to : h.from) : h.from + (int)((float)(h.to - h.from) * part);
+            const int v = h.leaps ? h.from : h.jumps || readAtStep(h) ? (last ? h.to : h.from) : h.from + (int)((float)(h.to - h.from) * part);
             const Set did = h.moves ? set(h, v, over) : Set::There;
             if (did == Set::Gone) { drop(next_); continue; }
             room -= did == Set::Moved;
@@ -238,7 +272,7 @@ class SongKnobs {
         HeldKnob& h = log_.k[log_.n];
         const KnobRange r = knobRange(k, engines::paramsOf);
         if (!r.known) return nullptr;
-        h = HeldKnob{k, off, (int16_t)home, (int16_t)valueAt(reinterpret_cast<uint8_t*>(&pj_) + off, wide), r.lo, r.hi, 0, 0, wide, r.jumps, 0, 0};
+        h = HeldKnob{k, off, (int16_t)home, (int16_t)valueAt(reinterpret_cast<uint8_t*>(&pj_) + off, wide), r.lo, r.hi, 0, 0, wide, r.jumps, 0, 0, 0};
         log_.n = (uint8_t)(log_.n + 1);
         return &h;
     }
@@ -304,6 +338,7 @@ class SongKnobs {
     KnobLog& log_;
     CardTable& cards_;
     bool busy_ = false;   // a held knob is the song's on this step
+    bool leaps_ = false;  // and one of them jumps on the next line
     int next_ = 0;        // the held knob whose turn it is
 };
 

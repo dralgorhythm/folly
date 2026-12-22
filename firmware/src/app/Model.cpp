@@ -17,8 +17,8 @@ namespace app {
 void defaultMidi(LaneMidi midi[kLanes]) {
     static const uint8_t kDrumNotes[3] = {36, 38, 42};   // the General MIDI drum map
     for (int i = 0; i < kLanes; ++i) {
-        midi[i].ch = (uint8_t)(i < 7 ? i + 1 : 10);
-        midi[i].note = i < 7 ? 60 : kDrumNotes[i - 7];
+        midi[i].ch = (uint8_t)(i < kDrumLane ? i + 1 : kDrumChannel);
+        midi[i].note = i < kDrumLane ? 60 : kDrumNotes[i - kDrumLane];
     }
 }
 

@@ -2007,6 +2007,40 @@ static void testSessionLog() {
     printf("  session log: %d starts, every run's block kept\n", starts);
 }
 
+// A card with three samples more than the list holds: every place is filled, the list is sorted and each sample is found by its name, and the three
+// are counted for the player (main.cpp says so at start-up).
+static void testFullSampleList() {
+    baseCard();
+    CHECK(boot());
+    SampleLib* lib = new SampleLib;
+    const int had = board::card.indexSamples(*lib);   // (baseCard's own)
+    static FATFS fs;
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    constexpr int kFiles = kMaxSamples + 3, kFolder = 100;
+    for (int i = 0; i < kFiles; ++i) {
+        char p[48];
+        const int d = i / kFolder;
+        snprintf(p, sizeof p, "Sample/F%02d", d);
+        if (i % kFolder == 0) CHECK(f_mkdir(p) == FR_OK);
+        snprintf(p, sizeof p, "Sample/F%02d/Hit %02d.wav", d, i % kFolder);
+        putFile(p, {'R', 'I', 'F', 'F'});
+    }
+    f_mount(nullptr, SDPath, 0);
+    CHECK(boot());
+    new (lib) SampleLib;
+    sd::resetCounts();
+    CHECK(board::card.indexSamples(*lib) == kMaxSamples && lib->count == kMaxSamples);
+    CHECK(board::card.samplesIgnored() == had + kFiles - kMaxSamples);
+    int lost = 0, unsorted = 0;
+    for (int i = 0; i < lib->count; ++i) {
+        lost += lib->find(lib->items[i].path) != i;
+        unsorted += i > 0 && strcmp(lib->items[i - 1].path, lib->items[i].path) >= 0;
+    }
+    CHECK(lost == 0 && unsorted == 0);
+    printf("  a full list: %d samples, %d told as ignored, %ld sectors read\n", lib->count, board::card.samplesIgnored(), (long)sd::stats.sectorsRead);
+    delete lib;
+}
+
 // What the main loop reads in one pass, on a card with as many presets as one is sold with: the engines' own files, which the kits' alternates name, and
 // others up to 440. In sectors, because time is the card's own (the board read some 12 sectors a millisecond).
 static void testReadsOnePass() {
@@ -2606,6 +2640,7 @@ void testCard() {
     testKits();
     testShippedFolder();
     testReadsOnePass();
+    testFullSampleList();
     testPhrases();
     testStrangeCards();
     testCardSizes();

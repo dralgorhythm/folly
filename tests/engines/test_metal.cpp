@@ -1,5 +1,5 @@
 // Host tests for the Metal engine (firmware/src/engines/Metal.cpp). The sound bounds are the demo deputy's, committed before the goldens
-// (research/kernel-bounds.md, "Metal engine (S11)"); the render goldens may only be pinned inside them.
+// (docs/KERNEL_BOUNDS.md, "Metal engine (S11)"); the render goldens may only be pinned inside them.
 //   tests/build/engines/metal_test                          check
 //   DBOY_UPDATE_GOLDEN=1 tests/build/engines/metal_test     rewrite tests/engines/golden/metal_*.wav (a change that MEANS to change the sound:
 //                                                           add a line to the change manifest)
@@ -41,7 +41,7 @@ struct Bound {
     double decayLo, decayHi; // ms to -60 dB
     double above5k;          // least share of the energy above 5 kHz (0: none)
 };
-// research/kernel-bounds.md, "Metal engine (S11)", as written.
+// docs/KERNEL_BOUNDS.md, "Metal engine (S11)", as written.
 static const Bound kBounds[] = {
     {"CLOSED HAT", -12, -1, 6000, 12000,  30,  120, 0.70},
     {"OPEN HAT",   -12, -1, 6000, 12000, 300,  900, 0.60},

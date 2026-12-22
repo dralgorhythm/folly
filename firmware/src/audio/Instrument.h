@@ -343,6 +343,17 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int nev_ = 0;                    // (between blocks: the starts that wait for the next one)
     float startRoom_ = 1e9f;         // what this block's note starts may cost, in voice units; no limit without a load to read
     float startsCost_ = 0.0f;        // what the last block's starts took of it, and will not again
+    float waitUnits_ = 0.0f;         // what the notes that wait will add to every block once they sound
+    float stepUnits_ = 0.0f;         // the dearest step line of late: spentUnits
+    uint32_t blockFrom_ = 0;         // the cycle this block began at
+    int samplersIn_ = 0;             // the sampler's voices at the last block's end
+    float spentUnits(int queued, float changed, float* stays);
+    float stays(int part, float voice) const;
+    int rungsFor(float load) const;
+    int nextLevel(int goal, float load);
+    int waitBlocks_ = 0;             // blocks in a row that have ended with a note waiting
+    int laneWait_ = 0;               // blocks the governor's next detail rung has waited for room
+    int seenGoal_ = -1;              // the level the effects were last thinned to
     static constexpr int kBinding = 2;   // blocks a note waits when its step line changed the sounds
     int binding_ = 0;
 

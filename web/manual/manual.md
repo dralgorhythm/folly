@@ -522,7 +522,7 @@ Put your parts in order, press {{key:PLAY}} on this page, and then {{key:REC}}. 
 Your sounds stay as you made them. What the song moves goes home at {{key:STOP}}, the cards you played into it too. Until then a knob it moved has a mark on its bar where home is. Turn that knob while the song plays, and it is yours until the next part. A held {{key:TEMP}} is kept as you play it, there and back. The tempo, the master level, the key and the choice of a sound are not kept.
 
 ### Round: let Folly deal the song
-Turn {{knob:DECK/ROUND}} to a number, stop the music, and press {{key:SHIFT}} with {{key:PRINT}}. While you turn the knob, the page shows that song faintly, before you deal it. Folly shuffles your Grounds and your cards into a whole song: it grows, breaks, comes back and ends. It takes the place of the song that was there, and {{key:UNDO}} brings that one back.
+Turn {{knob:DECK/ROUND}} to a number, and press {{key:SHIFT}} with {{key:PRINT}}. While you turn the knob, the page shows that song faintly, before you deal it. Folly shuffles your Grounds and your cards into a whole song: it grows, breaks, comes back and ends. It takes the place of the song that was there, and {{key:UNDO}} brings that one back. If something plays, the Round starts on the next bar, and after {{key:UNDO}} what played before comes back on the next bar too. While you record, stop first.
 
 The same number always deals the same Round, as long as your Grounds stay as they are. It is an ordinary song, so change any part you like. While it plays, the page names the next card and how many bars away it is. When it stops, your mutes and cards are as you left them.
 
@@ -554,6 +554,8 @@ The second face of {{key:INFO}} is the setup. The top row is the song's; press {
 {{screen:INFO LANE|On a lane}}
 
 A lane alone on its channel is played by the whole keyboard. Lanes that share a channel, like drums on 10, each answer to one note.
+
+A lane sends its notes out the same way. Lanes 8 to 10 start on 10 with the drums: put a bass or a lead on one of them and its notes go out on a free channel, which `SHARING` shows.
 
 ### A keyboard for the chords
 Notes on channel 16 play no lane. They set the chord that the lanes on `KEY` and `CHORD` follow. One finger is the chord built on that note, and a whole chord is read as the nearest one in the key.
