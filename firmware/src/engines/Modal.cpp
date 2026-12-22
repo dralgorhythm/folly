@@ -395,7 +395,7 @@ using core::Display;
 constexpr uint8_t kLv = core::kLive;   // a performance knob (core::kLive)
 constexpr const char* kMaterialNames[] = {"MEMBRANE", "TABLA", "BAR", "MARIMBA", "BELL"};
 constexpr ParamDef kParamDefs[kParams] = {
-    {"HARDNESS", 0, 1000, 500, Display::Permille, kLv, nullptr},   {"NOISE", 0, 1000, 150, Display::Permille, kLv, nullptr},
+    {"HARDNESS", 0, 1000, 500, Display::Permille, kLv, nullptr},   {"NOISE", 0, 1000, 150, Display::Permille, kLv | kLowCoarse, nullptr},
     {"BURST", 1, 500, 10, Display::Ms, kLv, nullptr},              {"VEL HARD", 0, 1000, 300, Display::Permille, 0, nullptr},
     {"MATERIAL", 0, kBell, kMembrane, Display::List, 0, kMaterialNames},
     {"TUNE", 0, 1350, 450, Display::Pitch, kLv, nullptr},

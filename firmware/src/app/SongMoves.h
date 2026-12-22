@@ -29,7 +29,7 @@ constexpr uint64_t moveKey(const SongMove& m) { return moveKey(m.slot, knobOf(m)
 constexpr bool moveKnown(MoveKind k) { return (int)k < kMoveKinds; }
 
 // ---- where a knob's value is
-struct KnobSpot { void* at = nullptr; int wide = 2, lo = 0, hi = 0; };   // null: nothing here has this knob now. Its range: app/Learned.h fills it in
+struct KnobSpot { void* at = nullptr; int wide = 2, lo = 0, hi = 0; const core::ParamDef* def = nullptr; };   // null: nothing here has this knob now. Its range: app/Learned.h fills it in
 // `ground`: the one playing (a world's knobs and ENERGY are a Ground's).
 inline KnobSpot knobSpot(Project& pj, const SongKnob& k, int ground) {
     const bool lane = k.at < cap::kLanes;
@@ -105,7 +105,7 @@ DBOY_COLD inline KnobRange knobRange(const SongKnob& k, ParamsOf paramsOf) {
             const core::ParamDef* d = paramsOf ? paramsOf(k.kind == MoveKind::Colour ? core::unit::Colour : k.unit, &n) : nullptr;
             if (!d || k.index >= n) return KnobRange{};
             const core::Display s = d[k.index].show;
-            return KnobRange{d[k.index].lo, d[k.index].hi, s == core::Display::List || s == core::Display::Bank || s == core::Display::Sample, true};
+            return KnobRange{d[k.index].lo, d[k.index].hi, s == core::Display::List || s == core::Display::Bank || s == core::Display::Sample || (d[k.index].flags & core::kOffAtTop), true};   // (a line from OFF would pass through the dark)
         }
         case MoveKind::Listen: return KnobRange{(int16_t)lim::kDepth.lo, (int16_t)lim::kDepth.hi, false, true};
         case MoveKind::Fx: {

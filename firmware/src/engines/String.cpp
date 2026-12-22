@@ -436,11 +436,11 @@ void init(void* arena, const HitCtx&) {
 using core::Display;
 constexpr uint8_t kLv = core::kLive;   // a performance knob (core::kLive)
 constexpr ParamDef kParamDefs[kParams] = {
-    {"HARDNESS", 0, 1000, 600, Display::Permille, kLv, nullptr},   {"NOISE", 0, 1000, 100, Display::Permille, kLv, nullptr},
+    {"HARDNESS", 0, 1000, 600, Display::Permille, kLv, nullptr},   {"NOISE", 0, 1000, 100, Display::Permille, kLv | kLowCoarse, nullptr},
     {"BURST", 1, 500, 8, Display::Ms, kLv, nullptr},               {"VEL HARD", 0, 1000, 300, Display::Permille, 0, nullptr},
     {"TUNE", 240, 1080, 570, Display::Pitch, kLv, nullptr},        {"DECAY", 20, 10000, 1500, Display::Ms, kLv, nullptr},
-    {"DAMP", 0, 1000, 500, Display::Permille, kLv, nullptr},       {"POSITION", 0, 1000, 500, Display::Permille, kLv, nullptr},
-    {"TUBE", 0, 1000, 0, Display::Permille, kLv, nullptr},
+    {"DAMP", 0, 1000, 500, Display::Permille, kLv | kLowFine, nullptr},       {"POSITION", 0, 1000, 500, Display::Permille, kLv, nullptr},
+    {"TUBE", 0, 1000, 0, Display::Permille, kLv | kLowFine, nullptr},
 };
 constexpr PageDef kPages[] = {
     {"EXCITE", Group::Excite, {HARDNESS, NOISE, BURST, VEL_HARD, kNoParam, kNoParam, kNoParam, kNoParam}},
