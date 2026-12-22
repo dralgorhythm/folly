@@ -230,6 +230,9 @@ class Sequencer {
     }
     int groundLen() const { return groundLen(tp_.pat < kGrounds ? tp_.pat : 0); }   // steps before the playing Ground wraps
     int groundLen(int gi) const { return pj_.grounds[gi].bars * cap::kStepsPerBar; }
+    // Step `ps` of the pass is past the Ground's end: its wrap. Always a bar line: a Ground made shorter under the playhead (BARS on the song
+    // face) plays on to the end of the bar it is in.
+    bool wraps(int ps) const { return ps >= groundLen() && ps % cap::kStepsPerBar == 0; }
     int rootOf(int li) const { return laneSampler(li) ? 0 : laneRoot(li); }   // what a step's note is counted from (a sampler: semitones)
     // A KEY or CHORD sampler lane (C11b) plays the harmony's notes as semitones over the lane's tonic; the instrument tunes a sample tagged with
     // a root to the key (SampleLib::keyShift), so degree 0 sounds the key. An untagged sample plays the same intervals from its own pitch.
