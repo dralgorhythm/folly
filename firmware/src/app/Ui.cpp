@@ -1386,6 +1386,13 @@ void Ui::loaded() {
     if (ps.mode == Mode::ProjectM) setMode(Mode::Play);   // the song is what comes next: HOME, where PLAY is the next press
 }
 
+// What is wrong with the card, said when it is found out and not again at every stop
+void Ui::cardNews(Toast why) {
+    cardSaid_ = why;
+    keepFailed_ = false;
+    if (why != Toast::None) say(why);
+}
+
 void Ui::startedOn(const WorkPlace& at) {
     if (at.slot >= 0) cardSlots_.refresh(at.slot);
     undo_.beside.slot = at.slot >= 0 && !cardSlots_.has(at.slot) ? kNoSlot : at.slot;
@@ -1437,9 +1444,9 @@ void Ui::keepWork(uint32_t now) {
         keptSlot_ = undo_.beside.slot;
         keptEdited_ = is;
         keepFailed_ = false;
-    } else if (card_.cardProblem() != Toast::None && !keepFailed_) {   // (no card at all: the start said so)
+    } else if (const Toast why = card_.cardProblem(); why != Toast::None && why != cardSaid_ && !keepFailed_) {
         keepFailed_ = true;
-        say(Toast::WorkNotKept);
+        say(why == Toast::CardFull ? why : Toast::WorkNotKept);
     }
 }
 
@@ -1466,13 +1473,14 @@ void Ui::copyName(Str<16>& out) const {
 }
 
 void Ui::saveSlot() {
-    if (slot_ < 0) {   // on one of the firmware's own: a song goes to the first empty slot
+    const bool pick = slot_ < 0;
+    if (pick) {   // on one of the firmware's own: a song goes to the first empty slot
         int to = 0;
         while (to < kCardSlots && cardSlots_.has(to)) ++to;
         if (to == kCardSlots) { say(Toast::NoEmptySlot); return; }
         slot_ = to;
     }
-    const int i = slot_;
+    int i = slot_;
     SlotInfo there;
     const bool other = i != undo_.beside.slot && cardSlots_.info(i, there);   // another song is in that slot
     if (other && !confirmed(Ask::Save, i, Toast::AgainReplaces, there.name)) return;
@@ -1486,9 +1494,11 @@ void Ui::saveSlot() {
     else name.add("PROJECT ").num(i + 1);
     memset(pj_.name, 0, sizeof(pj_.name));
     memcpy(pj_.name, name.c_str(), name.size() < (int)sizeof(pj_.name) - 1 ? (size_t)name.size() : sizeof(pj_.name) - 1);
-    if (!card_.saveSlot(i, clean())) {
-        say(cardFailure());
-        return;
+    while (!card_.saveSlot(i, clean())) {
+        const Toast why = cardFailure();
+        do ++i; while (i < kCardSlots && cardSlots_.has(i));
+        if (!pick || why != Toast::SlotNotOurs || i >= kCardSlots) { say(why); return; }
+        slot_ = i;   // (nobody chose the slot that had something else in it)
     }
     undo_.beside.slot = i;
     cardSlots_.refresh(i);

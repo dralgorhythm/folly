@@ -271,6 +271,35 @@ void powerOff() {
     press(r, Key::Lane);
     wait(r, 2000);
     ok(toast(r).empty(), "once");
+
+    // what the start or a pull already said is not said again at every stop; a card that fills up is
+    Rig n;
+    wait(n, 10);
+    n.sv.saveFails = true;
+    n.sv.cardFault = Toast::NoCard;
+    n.ui->cardNews(Toast::NoCard);
+    ok(has(toast(n), "NO CARD IN THE SLOT"), "no card, at the start: " + toast(n));
+    press(n, Key::Flt2);
+    knob(n);
+    wait(n, 2000);
+    ok(toast(n).empty(), "and not again when the work cannot be kept: " + toast(n));
+    n.ui->cardNews(Toast::None);   // (one is put in)
+    n.sv.cardFault = Toast::CardFull;
+    knob(n);
+    wait(n, 2000);
+    ok(has(toast(n), "CARD FULL"), "a full card says it is full: " + toast(n));
+
+    // a new song looks for an empty slot: one with somebody else's file in it is passed over, and one the player chose is not
+    Rig o;
+    wait(o, 10);
+    o.sv.notOurs = 0;
+    press(o, Key::File);
+    while (o.ui->slot() >= 0) o.ui->turn(4, -1);
+    shifted(o, Key::Ok);
+    ok(o.sv.card[0].empty() && !o.sv.card[1].empty() && o.ui->slot() == 1, "saved to the next one: " + toast(o));
+    while (o.ui->slot() > 0) o.ui->turn(4, -1);
+    shifted(o, Key::Ok);
+    ok(o.sv.card[0].empty() && has(toast(o), "SOMETHING ELSE"), "the slot the player is on: " + toast(o));
 }
 
 // PROJECTS, FACTORY, DEMO is the set the instrument starts with, so there is a way back to it

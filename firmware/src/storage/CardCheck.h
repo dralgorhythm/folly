@@ -28,7 +28,6 @@ enum class CardFault : uint8_t {
     FreeInChain,     // a file runs through a cluster marked free: the next write would land on it
     CrossLink,       // two files share a cluster
     ChainTooShort,   // a file's chain ends before its size says
-    TooManyClusters, // the map of the clusters does not fit (cards of 64 GB and up come as exFAT, which is not read at all)
     TooManyFolders,
 };
 
@@ -54,13 +53,16 @@ struct CardReport {
     uint32_t fsInfoSector = 0;   // 0: the volume has none
     FolderTail tails[kCardCheckTails];
     int tailCount = 0;
+    uint32_t freeClusters = 0, firstFree = 0;   // for FatFs, which would look for the first free one a sector at a time (firstFree 0: the volume is full)
 };
 
 constexpr size_t kCardCheckBuffer = 4096;      // whole sectors, 32-byte aligned for the SD driver
 constexpr uint32_t kCardCheckFolders = 4096;   // folders the walk can hold at once
+constexpr uint32_t kCardCheckFoldersAll = 65536;   // folders on the whole card: more is a ring of them, or nobody's sample card
 
-// `volume` is where FatFs mounted: what is checked has to be what gets written. `buffer` is kCardCheckBuffer bytes. `map` is one bit per cluster, `folders`
-// kCardCheckFolders entries; both come from the caller, who has SDRAM.
+// `volume` is where FatFs mounted: what is checked has to be what gets written. `buffer` is kCardCheckBuffer bytes. `map` is one bit per cluster, and a card
+// with more clusters than it has room for is walked once per mapful: 512 GB takes no more memory than 32. `folders` is kCardCheckFolders entries. Both come from
+// the caller, who has SDRAM.
 CardFault checkCard(SectorReader& disk, uint32_t cardSectors, uint32_t volume, uint8_t* buffer, uint8_t* map, size_t mapBytes, uint32_t* folders, CardReport& report);
 
 }  // namespace storage

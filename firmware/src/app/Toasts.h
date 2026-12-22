@@ -309,6 +309,10 @@
     X(CardErrorNum, "CARD ERROR #") \
     X(CardWriteFailed, "CARD WRITE FAILED: NOT SAVED") \
     X(NoCard, "NO CARD IN THE SLOT") \
+    X(CardFormat, "FORMAT THE CARD ON A COMPUTER: FAT32, MBR") \
+    X(CardNoAnswer, "CARD DOES NOT ANSWER: TAKE IT OUT, PUT IT BACK") \
+    X(CardLocked, "THE CARD IS LOCKED: NOTHING CAN BE SAVED") \
+    X(SlotNotOurs, "SLOT HOLDS SOMETHING ELSE: ROW PICKS ANOTHER") \
     X(PresetNotSaved, "PRESET NOT SAVED") \
     X(NoPresetsHere, "NO PRESETS HERE") \
     X(NotTheLoadedSong, "NOT THE LOADED SONG") \
@@ -326,7 +330,7 @@
     X(KitTookTweak, "THE NEW SOUNDS LET YOUR TWEAK GO") \
     X(NotExported, "NOT EXPORTED") \
     X(ExportFailed, "EXPORT FAILED") \
-    X(CardFull, "THE CARD IS FULL") \
+    X(CardFull, "CARD FULL: TOP F, THEN " GLYPH_RING " DELETES A SONG") \
     X(ClearWorksOnSlots, GLYPH_RING " WORKS ON SLOTS: " GLYPH_RIGHT " GOES THERE") \
     X(NoCardOnKey, "KEY # IS EMPTY")
 

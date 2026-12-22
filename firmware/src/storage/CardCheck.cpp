@@ -30,10 +30,11 @@ struct Fat {
     }
 };
 
-struct Map {
+struct Map {   // of the clusters from `base` on; one outside it is another pass's
     uint8_t* bits;
-    bool test(uint32_t c) const { return (bits[c >> 3] >> (c & 7)) & 1; }
-    void set(uint32_t c) { bits[c >> 3] = (uint8_t)(bits[c >> 3] | 1 << (c & 7)); }
+    uint32_t base, size;
+    bool test(uint32_t c) const { c -= base; return c < size && ((bits[c >> 3] >> (c & 7)) & 1); }
+    void set(uint32_t c) { c -= base; if (c < size) bits[c >> 3] = (uint8_t)(bits[c >> 3] | 1 << (c & 7)); }
 };
 
 struct Walk {
@@ -47,7 +48,7 @@ struct Walk {
     CardFault chain(uint32_t first, uint32_t& length) {
         length = 0;
         for (uint32_t c = first;;) {
-            if (used.test(c)) return fault(CardFault::CrossLink, c);
+            if (used.test(c) || length >= clusters) return fault(CardFault::CrossLink, c);   // (longer than the volume: a ring outside this pass's map)
             used.set(c);
             ++length;
             uint32_t next;
@@ -59,80 +60,21 @@ struct Walk {
         }
     }
 };
-}  // namespace
 
-const char* cardFaultName(CardFault f) {
-    switch (f) {
-        case CardFault::None: return "OK";
-        case CardFault::ReadFailed: return "READ ERROR";
-        case CardFault::NoVolume: return "CARD MUST BE FAT32";
-        case CardFault::VolumeTooBig: return "WRONG SIZE";
-        case CardFault::BootCopyDiffers: return "BOOT SECTOR DAMAGED";
-        case CardFault::HardError: return "DISK ERROR FLAGGED";
-        case CardFault::BadFatEntry: return "FILE TABLE DAMAGED";
-        case CardFault::BadFolder: return "FOLDER DAMAGED";
-        case CardFault::FreeInChain: return "FILE TABLE DAMAGED";
-        case CardFault::CrossLink: return "FILES OVERLAP";
-        case CardFault::ChainTooShort: return "FILE CUT SHORT";
-        case CardFault::TooManyClusters: return "CARD TOO BIG";
-        case CardFault::TooManyFolders: return "TOO MANY FOLDERS";
-    }
-    return "?";
-}
-
-CardFault checkCard(SectorReader& disk, uint32_t cardSectors, uint32_t part, uint8_t* buffer, uint8_t* map, size_t mapBytes, uint32_t* folders, CardReport& report) {
-    report = CardReport{};
-    // ---- the volume
-    if (part >= cardSectors) return CardFault::VolumeTooBig;
-    if (!disk.read(part, buffer, 1)) return CardFault::ReadFailed;
-    const uint32_t bps = rd16(buffer + 11), spc = buffer[13], reserved = rd16(buffer + 14), nfats = buffer[16], total = rd32(buffer + 32), fatSize = rd32(buffer + 36);
-    const uint32_t root = rd32(buffer + 44), backup = rd16(buffer + 50), fsInfo = rd16(buffer + 48);
-    if (rd16(buffer + 510) != 0xAA55 || bps != kSector || spc == 0 || (spc & (spc - 1)) || reserved == 0 || nfats < 1 || nfats > 2 || fatSize == 0 || total == 0 ||
-        rd16(buffer + 22) != 0 || rd16(buffer + 19) != 0)
-        return CardFault::NoVolume;
-    if ((uint64_t)part + total > cardSectors) return CardFault::VolumeTooBig;
-    if ((uint64_t)reserved + (uint64_t)nfats * fatSize >= total) return CardFault::NoVolume;
-    if (backup != 0 && backup < reserved) {
-        // the shape of the volume only: an operating system sets a dirty flag in the first copy alone, and a backup never written is no fault
-        if (!disk.read(part + backup, buffer, 1)) return CardFault::ReadFailed;
-        if (rd16(buffer + 510) == 0xAA55 && (rd16(buffer + 11) != bps || buffer[13] != spc || rd16(buffer + 14) != reserved || buffer[16] != nfats ||
-                                             rd32(buffer + 32) != total || rd32(buffer + 36) != fatSize || rd32(buffer + 44) != root))
-            return CardFault::BootCopyDiffers;
-    }
-    if (fsInfo != 0 && fsInfo < reserved) report.fsInfoSector = part + fsInfo;
-    const uint32_t fat1 = part + reserved, data = fat1 + nfats * fatSize;
-    const uint32_t clusters = (total - reserved - nfats * fatSize) / spc + 2;
-    report.clusters = clusters;
-    if (clusters <= 65525) return CardFault::NoVolume;
-    if ((uint64_t)fatSize * (kSector / 4) < clusters) return CardFault::NoVolume;
-    if (clusters / 8 + 1 > mapBytes) return CardFault::TooManyClusters;
-    if (root < 2 || root >= clusters) return CardFault::NoVolume;
-
-    // ---- every entry of the FAT, the only pass that sees all of it. The second copy is not read: it may be behind the first, and nobody plays from it.
-    if (!disk.read(fat1, buffer, 1)) return CardFault::ReadFailed;
-    const uint32_t flags = rd32(buffer + 4);
-    report.dirty = !((flags >> 27) & 1);
-    if (!((flags >> 26) & 1)) return CardFault::HardError;
-    for (uint32_t s = 0; s < fatSize; s += kBufferSectors) {
-        const uint32_t n = fatSize - s < kBufferSectors ? fatSize - s : kBufferSectors;
-        if (!disk.read(fat1 + s, buffer, n)) { report.where = fat1 + s; return CardFault::ReadFailed; }
-        for (uint32_t i = 0; i < n * (kSector / 4); ++i) {
-            const uint32_t c = s * (kSector / 4) + i;
-            if (c < 2 || c >= clusters) continue;
-            const uint32_t v = rd32(buffer + i * 4) & 0x0FFFFFFFu;
-            if (v != 0 && v != kBad && v < kEnd && (v < 2 || v >= clusters)) { report.where = c; return CardFault::BadFatEntry; }
-        }
-    }
-
-    // ---- every folder from the root, every file in them. The folders wait in a ring.
-    memset(map, 0, clusters / 8 + 1);
-    Walk w{Fat{disk, buffer, fat1, fatSize}, Map{map}, clusters, report};
+// Every folder from the root, every file in them, with the clusters of one mapful marked. The folders wait in a ring.
+CardFault walkFolders(Walk& w, uint32_t root, uint32_t data, uint32_t spc, uint32_t* folders) {
+    SectorReader& disk = w.fat.disk;
+    uint8_t* const buffer = w.fat.buf;
+    CardReport& report = w.report;
+    const uint32_t clusters = w.clusters;
     static uint8_t sector[kSector];
+    report.files = report.folders = 0;
+    report.tailCount = 0;
     uint32_t head = 0, tail = 0;
     folders[tail++ % kCardCheckFolders] = root;
     while (head != tail) {
         const uint32_t first = folders[head++ % kCardCheckFolders];
-        ++report.folders;
+        if (++report.folders > kCardCheckFoldersAll) return CardFault::TooManyFolders;
         uint32_t length = 0;
         CardFault f = w.chain(first, length);
         if (f != CardFault::None) return f;
@@ -192,6 +134,82 @@ CardFault checkCard(SectorReader& disk, uint32_t cardSectors, uint32_t part, uin
             c = next;
             s = skip = 0;
         }
+    }
+    return CardFault::None;
+}
+}  // namespace
+
+const char* cardFaultName(CardFault f) {
+    switch (f) {
+        case CardFault::None: return "OK";
+        case CardFault::ReadFailed: return "READ ERROR";
+        case CardFault::NoVolume: return "CARD MUST BE FAT32";
+        case CardFault::VolumeTooBig: return "WRONG SIZE";
+        case CardFault::BootCopyDiffers: return "BOOT SECTOR DAMAGED";
+        case CardFault::HardError: return "DISK ERROR FLAGGED";
+        case CardFault::BadFatEntry: return "FILE TABLE DAMAGED";
+        case CardFault::BadFolder: return "FOLDER DAMAGED";
+        case CardFault::FreeInChain: return "FILE TABLE DAMAGED";
+        case CardFault::CrossLink: return "FILES OVERLAP";
+        case CardFault::ChainTooShort: return "FILE CUT SHORT";
+        case CardFault::TooManyFolders: return "TOO MANY FOLDERS";
+    }
+    return "?";
+}
+
+CardFault checkCard(SectorReader& disk, uint32_t cardSectors, uint32_t part, uint8_t* buffer, uint8_t* map, size_t mapBytes, uint32_t* folders, CardReport& report) {
+    report = CardReport{};
+    // ---- the volume
+    if (part >= cardSectors) return CardFault::VolumeTooBig;
+    if (!disk.read(part, buffer, 1)) return CardFault::ReadFailed;
+    const uint32_t bps = rd16(buffer + 11), spc = buffer[13], reserved = rd16(buffer + 14), nfats = buffer[16], total = rd32(buffer + 32), fatSize = rd32(buffer + 36);
+    const uint32_t root = rd32(buffer + 44), backup = rd16(buffer + 50), fsInfo = rd16(buffer + 48);
+    if (rd16(buffer + 510) != 0xAA55 || bps != kSector || spc == 0 || (spc & (spc - 1)) || reserved == 0 || nfats < 1 || nfats > 2 || fatSize == 0 || total == 0 ||
+        rd16(buffer + 22) != 0 || rd16(buffer + 19) != 0)
+        return CardFault::NoVolume;
+    if ((uint64_t)part + total > cardSectors) return CardFault::VolumeTooBig;
+    if ((uint64_t)reserved + (uint64_t)nfats * fatSize >= total) return CardFault::NoVolume;
+    if (backup != 0 && backup < reserved) {
+        // the shape of the volume only: an operating system sets a dirty flag in the first copy alone, and a backup never written is no fault
+        if (!disk.read(part + backup, buffer, 1)) return CardFault::ReadFailed;
+        if (rd16(buffer + 510) == 0xAA55 && (rd16(buffer + 11) != bps || buffer[13] != spc || rd16(buffer + 14) != reserved || buffer[16] != nfats ||
+                                             rd32(buffer + 32) != total || rd32(buffer + 36) != fatSize || rd32(buffer + 44) != root))
+            return CardFault::BootCopyDiffers;
+    }
+    if (fsInfo != 0 && fsInfo < reserved) report.fsInfoSector = part + fsInfo;
+    const uint32_t fat1 = part + reserved, data = fat1 + nfats * fatSize;
+    const uint32_t clusters = (total - reserved - nfats * fatSize) / spc + 2;
+    report.clusters = clusters;
+    if (clusters <= 65525) return CardFault::NoVolume;
+    if ((uint64_t)fatSize * (kSector / 4) < clusters) return CardFault::NoVolume;
+    if (root < 2 || root >= clusters) return CardFault::NoVolume;
+
+    // ---- every entry of the FAT, the only pass that sees all of it. The second copy is not read: it may be behind the first, and nobody plays from it.
+    if (!disk.read(fat1, buffer, 1)) return CardFault::ReadFailed;
+    const uint32_t flags = rd32(buffer + 4);
+    report.dirty = !((flags >> 27) & 1);
+    if (!((flags >> 26) & 1)) return CardFault::HardError;
+    uint32_t highest = root;   // the last cluster in use: past it there is nothing to walk for
+    for (uint32_t s = 0; s < fatSize; s += kBufferSectors) {
+        const uint32_t n = fatSize - s < kBufferSectors ? fatSize - s : kBufferSectors;
+        if (!disk.read(fat1 + s, buffer, n)) { report.where = fat1 + s; return CardFault::ReadFailed; }
+        for (uint32_t i = 0; i < n * (kSector / 4); ++i) {
+            const uint32_t c = s * (kSector / 4) + i;
+            if (c < 2 || c >= clusters) continue;
+            const uint32_t v = rd32(buffer + i * 4) & 0x0FFFFFFFu;
+            if (v == 0) { if (!report.freeClusters++) report.firstFree = c; }
+            else highest = c;
+            if (v != 0 && v != kBad && v < kEnd && (v < 2 || v >= clusters)) { report.where = c; return CardFault::BadFatEntry; }
+        }
+    }
+
+    // ---- and the folders, as often as the map needs to cover them all
+    const uint32_t mapful = (uint32_t)mapBytes * 8u;
+    for (uint32_t base = 0; base <= highest; base += mapful) {
+        memset(map, 0, mapBytes);
+        Walk w{Fat{disk, buffer, fat1, fatSize}, Map{map, base, mapful}, clusters, report};
+        const CardFault f = walkFolders(w, root, data, spc, folders);
+        if (f != CardFault::None) return f;
     }
     return CardFault::None;
 }
