@@ -60,6 +60,7 @@ class KnobHand {
         What w = Fine;
         uint8_t* p = reinterpret_cast<uint8_t*>(&pj_);
         const auto one = [&](size_t off, int wide, int was) {
+            if (w == NotKept) return;   // (what follows from it, such as AUTO's CURVE, stays with it)
             if (tp_.cards.moved != carded_ && tp_.cards.added(pj_, p + off)) return;   // (a card came in the middle of it: whose change it is, nobody can say)
             SongKnob k;
             if (!knobAt(pj_, ground_, off, k)) { if (rec) w = NotKept; return; }

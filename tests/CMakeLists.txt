@@ -101,7 +101,7 @@ target_include_directories(show_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firm
 with_engines(show_test)
 target_compile_options(show_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME show COMMAND show_test)
-add_executable(take_test app/test_take.cpp app/test_take_play.cpp app/test_round_live.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
+add_executable(take_test app/test_take.cpp app/test_take_play.cpp app/test_round_live.cpp app/test_take_sampler.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
 target_include_directories(take_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(take_test)
 target_compile_options(take_test PRIVATE -Wall -Wextra -Wno-unused-parameter)

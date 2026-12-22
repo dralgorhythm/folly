@@ -526,6 +526,8 @@ Put your parts in order, press {{key:PLAY}} on this page, and then {{key:REC}}. 
 
 Your sounds stay as you made them. What the song moves goes home at {{key:STOP}}, the cards you played into it too. Until then a knob it moved has a mark on its bar where home is. Turn that knob while the song plays, and it is yours until the next part. A held {{key:TEMP}} is kept as you play it, there and back. The tempo, the master level, the key and the choice of a sound are not kept.
 
+On a sampler lane every knob is kept but the sample, `AUTO` and `SEARCH` on the loop page, and `SENS` and `GRID` on the slice page. While you sweep `START` or `END` this way, `AUTO` rests and the loop runs from where the knobs stand, so turn up `XFADE` if you hear it click.
+
 ### Round: let Folly deal the song
 Turn {{knob:DECK/ROUND}} to a number, and press {{key:SHIFT}} with {{key:PRINT}}. While you turn the knob, the page shows that song faintly, before you deal it. Folly shuffles your Grounds and your cards into a whole song: it grows, breaks, comes back and ends. It takes the place of the song that was there, and {{key:UNDO}} brings that one back. If something plays, the Round starts on the next bar, and after {{key:UNDO}} what played before comes back on the next bar too. While you record, stop first.
 
