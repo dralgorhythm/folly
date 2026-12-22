@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Makes the manual (web/www/manual.html) and the credits page (web/www/credits.html) from web/manual:
+"""Makes the manual (web/www/manual.html) and the credits page (web/www/credits.html) from web/manual. Neither page is in git: web/serve.py and
+tools/make_site_zip.sh make them, so two PRs that change the controls never conflict here.
 
     manual.md, credits.md   the chapters, in a small Markdown with {{tokens}} for anything the firmware decides
     words.txt               what each knob, world, engine and message means, one line each
@@ -7,14 +8,14 @@
 and from docs/CONTROLS.md (every knob on every page), docs/INSTALL.txt, THIRD_PARTY_NOTICES.md and web/www/panel.js (the front panel).
 
     python3 web/tools/make_manual_page.py             write both pages
-    python3 web/tools/make_manual_page.py --check     fail if they are not what the sources make (tools/check_all.sh)
-    python3 web/tools/make_manual_page.py --release   the same, and fail on what may wait until a release: words, pictures, chapters, the draft mark
+    python3 web/tools/make_manual_page.py --check     write nothing; fail on a name the firmware no longer has (tools/check_all.sh)
+    python3 web/tools/make_manual_page.py --release   write both, and fail on what may wait until a release: words, pictures, chapters, the draft mark
     python3 web/tools/make_manual_page.py --shots     draw the pictures the chapters use (needs tests/build/render_screens_lean and Pillow)
     python3 web/tools/make_manual_page.py --self-test
 
 A key, knob, page or message is never typed into a chapter: {{key:PROJECTS}} prints the cap as KeyMap.h has it, and a name the firmware no longer
 has stops the build with the line to change. So after a change to the controls:
-    DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test && python3 web/tools/make_manual_page.py
+    DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test && python3 web/tools/make_manual_page.py --check
 
 Tokens: {{key:NAME}} {{knob:PAGE/LABEL}} (PAGE: a page, a page and face "BODY FILTER", an engine, a world, or a facts.json screen)
 {{n:lanes}} {{word:lanes}} (the number, as a word) {{list:PRISM/MODEL}} {{toast:NoCard}} {{ref:chapter}} {{shot:state|caption}}
@@ -25,7 +26,6 @@ import html, json, os, re, subprocess, sys, tempfile
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 SRC, WWW = f"{ROOT}/web/manual", f"{ROOT}/web/www"
 SHOTS = "manual/screens"   # under web/www, one PNG per render_screens state
-REMAKE = "DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test && python3 web/tools/make_manual_page.py"
 NUMBERS = "no one two three four five six seven eight nine ten eleven twelve".split()
 NAMELESS = ("LANE UP", "LANE DOWN", "FACE BACK", "FACE ON")   # + - and the arrows do what the page says, so only the cap is shown
 POSITION = {"LEFT": "left", "TOP": "top", "MIDDLE": "middle", "RIGHT": "right"}
@@ -547,12 +547,7 @@ def main(args):
     _, _, stale = m.stale()
     later = [f"no words for {w}" for w in dict.fromkeys(m.words.missing)] + [f"the picture of {s} is not the screen as it is now (--shots)" for s in stale]
     fails = 0
-    if "--check" in args or "--release" in args:
-        for name, text in pages.items():
-            if not os.path.exists(f"{WWW}/{name}") or read(f"web/www/{name}") != text:
-                print(f"FAILED: web/www/{name} is not what web/manual and the firmware's tables make: {REMAKE}")
-                fails = 1
-    else:
+    if "--check" not in args:
         for name, text in pages.items():
             with open(f"{WWW}/{name}", "w", encoding="utf-8") as f:
                 f.write(text)
