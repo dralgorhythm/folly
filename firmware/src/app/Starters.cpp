@@ -11,16 +11,20 @@
 namespace app {
 namespace {
 
+// A `when` mark (StarterLane): the levels its hit plays at. '.' is every one.
+struct Window { char mark; uint8_t lo, hi; };
+constexpr Window kWindows[] = {{'-', EN_GROUND, EN_PEAK}, {'+', EN_LIFT, EN_PEAK}, {'!', EN_PEAK, EN_PEAK}, {'b', EN_BREAK, EN_BREAK}, {'g', EN_BREAK, EN_GROUND}};
+
 constexpr uint8_t kPhraseChord = 1;   // MAJ: what a chord phrase's hits play (Sequencer phraseHits), the triad of the chord that sounds
 
-// Lane `lane` plays factory phrase `id`, kept in the project's table. A table whose every phrase is played somewhere has no room: the lane then
-// holds the same steps as its own, so a Starter always sounds as written.
-void dealPhrase(Project& pj, Ground& g, int lane, uint16_t id) {
+// Lane `lane` plays factory phrase `id`, kept in the project's table. With windows of its own (`when`), or when every phrase of the table is
+// played somewhere and there is no room, the lane holds the same steps as its own, so a Starter always sounds as written.
+void dealPhrase(Project& pj, Ground& g, int lane, uint16_t id, const char* when) {
     Phrase ph;
     if (!factoryPhraseById(id, ph)) return;
     LaneHead& h = g.lanes[lane];
     h.len = ph.len;
-    if (keepPhrase(pj, ph) >= 0) {
+    if (!*when && keepPhrase(pj, ph) >= 0) {
         h.source = SRC_PHRASE;
         h.phrase = id;
         return;
@@ -29,6 +33,7 @@ void dealPhrase(Project& pj, Ground& g, int lane, uint16_t id) {
         stepAt(g, lane, i) = ph.steps[i];
         if (ph.kind == (uint8_t)Role::Chord && stepOn(ph.steps[i])) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), kPhraseChord);
     }
+    dealWindows(g, lane, ph.len, when);
 }
 
 void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
@@ -46,7 +51,7 @@ void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
     h.lean = d.lean;
     h.accent = d.accent;
     h.energy = defaultResponse(d.role);
-    if (d.phrase) { dealPhrase(pj, g, lane, d.phrase); return; }
+    if (d.phrase) { dealPhrase(pj, g, lane, d.phrase, d.when); return; }
     const int n = (int)strlen(d.hits);
     StepCore* held = nullptr;   // the hit a '_' holds, for `steps` so far
     for (int i = 0, hit = 0, steps = 1; n && i < d.len; ++i) {
@@ -69,9 +74,20 @@ void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
         if (d.nNotes) st.note = kStarterNotes[d.note0 + hit++ % d.nNotes];
         if (d.chord) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), d.chord);
     }
+    dealWindows(g, lane, d.len, d.when);
 }
 
 }  // namespace
+
+void dealWindows(Ground& g, int lane, int len, const char* when) {
+    const int n = (int)strlen(when);
+    for (int i = 0; n && i < len; ++i) {
+        StepCore& st = stepAt(g, lane, i);
+        if (!stepOn(st)) continue;
+        for (const Window& w : kWindows)
+            if (w.mark == when[i % n]) st.energy = packEnergy(w.lo, w.hi, ratchet(st));
+    }
+}
 
 const StarterDef* starterByCard(uint16_t card) {
     for (const StarterDef& s : kStarters)

@@ -25,6 +25,7 @@ class TableMode final : public ModeController {
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
     bool key(Key k) override;
 
+    void pick(int slot) { cursor_ = (uint8_t)slot; }   // (its lane key was pressed: OK and CLEAR are about that card now)
     int cursor() const { return cursor_; }   // the hand slot picked, 0..cap::kHandSlots-1
 
    private:

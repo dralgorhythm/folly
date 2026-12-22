@@ -312,6 +312,8 @@
   "StepLocksFull": "STEP LOCKS FULL: ○ CLEARS THEM",
   "PatternLocksFull": "NO ROOM FOR MORE LOCKS",
   "PrintWantsAPass": "PRINT KEEPS A WHOLE PASS: PLAY GROUND # ONCE",
+  "LaneIsMuted": "LANE # IS MUTED: LEFT M UNMUTES IT",
+  "NotOnSteps": "LANE # PLAYS @: , SOURCE TO STEPS",
   "UndoAgainStops": "RIGHT S AGAIN STOPS AND UNDOES @",
   "UndoOlder": "OLDER: RIGHT S AGAIN UNDOES @",
   "RedoAgainStops": "RIGHT S AGAIN STOPS AND REDOES @",

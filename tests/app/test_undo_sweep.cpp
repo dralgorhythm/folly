@@ -27,6 +27,7 @@ struct State {
         memset(pj.loops, 0, sizeof(pj.loops));
         for (int s = 0; s < kTableSlots; ++s) memset((uint8_t*)&cards + cards.stepsAt((CardSlot)s), 0, sizeof(uint32_t));
         cards.moved = cards.swapped = 0;
+        cards.drumsLanded = cards.replayLanded = 0;   // (word to the sequencer, which takes it at once: nothing runs here to take it)
     }
     bool operator==(const State& o) const { return !memcmp(&pj, &o.pj, sizeof(pj)) && !memcmp(&cards, &o.cards, sizeof(cards)); }
     std::string differs(const State& o) const {

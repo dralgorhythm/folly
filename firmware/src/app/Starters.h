@@ -28,6 +28,7 @@ struct __attribute__((packed)) StarterLane {
     uint8_t prob;
     uint8_t chord;        // a kChords index locked on every hit (LS_CHORD), 0 none
     const char* hits;     // X accent, x hit, o ghost, 2 3 4 a ratchet, y every second pass, z every fourth, _ holds the hit before it a step more, . rest; repeated over `len` ("" on a lane the world plays alone)
+    const char* when;     // beside `hits` or the phrase's, step by step: the ENERGY levels a hit plays at (tools/starters.py `when`); "" every level
     uint16_t note0;       // its notes in kStarterNotes: one per hit, repeated
     uint8_t nNotes;
     uint16_t phrase;      // the factory phrase it plays (app/FactoryPhrases.h id, SOURCE = PHRASE), 0 none
@@ -80,6 +81,8 @@ constexpr int packFirst(int pack) {
     return first;
 }
 
+// Gives the hits of the lane's first `len` steps the ENERGY levels `when` says (StarterLane::when), repeated; "" changes nothing.
+void dealWindows(Ground& g, int lane, int len, const char* when);
 const StarterDef* starterByCard(uint16_t card);   // nullptr: not a Starter
 // Starter `card` makes Ground `ground` (progression, worlds, lane heads and steps). With `kit` it starts a song: its
 // factory kit on the lanes (sounds and effects, by applyKit's rules; the Starter's mutes), its hand of cards, and the project's key, scale, tempo and

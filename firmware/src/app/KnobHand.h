@@ -68,7 +68,7 @@ class KnobHand {
             if (!temp && !knobs_.turned(k, (uint32_t)off, was, rec)) { w = Full; return; }
             if (rec) keep(k, valueAt(p + off, wide) - tp_.cards.added(pj_, p + off));
         };
-        const size_t rest = offsetof(Project, grounds) + (size_t)ground_ * sizeof(Ground) + offsetof(Ground, rest);
+        const size_t rest = parts::groundAt(ground_) + offsetof(Ground, rest);
         if (tp_.pat == ground_ && kits_ == kits() && (tp_.songPlaying || tp_.draft.on)) {
             if (p[rest] != rest_) one(rest, 1, rest_);
             else if (Temp::guardHash(pj_, ground_, samplers_) == guard_) {   // (a setup turn, such as a MODEL, stays, and what follows from it too)
