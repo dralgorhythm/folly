@@ -109,7 +109,7 @@ void snowPorch(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const int16_t* bands[] = {v + mt::LO_FREQ, v + mt::HI_FREQ};
     float glow[2], ring = 0.0f;   // count-ok: LO and HI
     for (int k = 0; k < 2; ++k) {   // count-ok: LO and HI
-        glow[k] = on ? expf(-kDb60 * age / (float)bands[k][mt::LO_DECAY - mt::LO_FREQ]) : 0.0f;
+        glow[k] = on ? seenFall(age, (float)bands[k][mt::LO_DECAY - mt::LO_FREQ]) : 0.0f;
         const float loud = glow[k] * (float)bands[k][mt::LO_LEVEL - mt::LO_FREQ] * 0.001f;
         if (loud > ring) ring = loud;
     }

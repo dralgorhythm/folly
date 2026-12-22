@@ -92,7 +92,7 @@ void planPhrasePrint(const Phrase& ph, const LaneHead& h, PrintPlan& out) {
             if (stepOn(a) && stepOn(b) && ratchet(a) == 1) s.energy = packEnergy(energyLo(a), energyHi(a), 2);
             s.micro = (int8_t)(s.micro / 2);
         } else if (h.rate == PR_HALF) {
-            s.gate = (uint8_t)clampi(s.gate * 2, lim::kGate.lo, lim::kGate.hi);
+            s.gate = gateOf(gateLen(s.gate) * 2);
             s.micro = (int8_t)clampi(s.micro * 2, lim::kMicro.lo, lim::kMicro.hi);
         }
         if (!stepOn(s)) continue;

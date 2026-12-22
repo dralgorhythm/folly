@@ -131,9 +131,9 @@ void drawTracker(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
             const bool rep = row >= ln.len, smp = samplerOf(pj, li);
             const StepView st = stepView(pat, li, i, tp.fill, smp);
             const bool on = st.on;
-            const int a = rep ? 100 : !ui.laneHeard(li) ? kOpacity60 : 255;
+            const int a = rep ? kOpacityOff : !ui.laneHeard(li) ? kOpacity60 : 255;
             if (!on) {
-                cv.text(F::kMono400_16, x + 6, y + ty, "---  --", kOffText, Align::Left, 0, 0, rep ? 150 : 255);
+                cv.text(F::kMono400_16, x + 6, y + ty, "---  --", kOffText, Align::Left, 0, 0, rep ? kOpacityOff : 255);
                 continue;
             }
             Str<8> note;

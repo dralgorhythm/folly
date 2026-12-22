@@ -93,14 +93,20 @@ DBOY_COLD void Sequencer::removeAt(int i) {
 
 // A full queue (C1 rule 4): an end that cannot wait is delivered now (an early release, never a hanging note); a start makes room by dropping the
 // queued start with the highest rank number above its own (Energy's order: the least essential goes), else it is dropped itself. A dropped
-// start is never silent: the trace says why.
+// start is never silent: the trace says why. A queue mostly of ends (notes bars long, far more than there are voices) lets go of the one held longest.
 DBOY_COLD __attribute__((noinline, cold)) bool Sequencer::makeRoom(const Ev& in) {
     if (in.fx != 0) { forget(in); return false; }
     if (!in.start) { sink_.noteOff(in.note.part, in.handle, 0); return false; }
-    int worst = -1;
+    int worst = -1, oldest = -1, ends = 0;
     for (int i = 0, n = q_.count(); i < n; ++i) {
         const Ev& q = q_.at(i);
+        if (q.fx == 0 && !q.start) { ++ends; if (oldest < 0 || q.base < q_.at(oldest).base) oldest = i; }
         if (q.fx == 0 && q.start && q.note.rank > in.note.rank && (worst < 0 || q.note.rank > q_.at(worst).note.rank)) worst = i;
+    }
+    if (ends > kQueue / 2) {
+        sink_.noteOff(q_.at(oldest).note.part, q_.at(oldest).handle, 0);
+        removeAt(oldest);
+        return true;
     }
     const Ev& gone = worst < 0 ? in : q_.at(worst);
     probe(ProbeKind::Silenced, gone.note.tick, gone.note.lane, gone.ghost ? kWorldOrigin : kStepOrigin, (int)Why::QueueFull);
@@ -707,7 +713,7 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
             if (followed) echoNote(e, li, seq[n]);   // (its pitch before the scale; a KEY or CHORD lane's as it plays)
         }
     } else {
-        uint32_t gate = (uint32_t)(span * st.gate / 32);
+        uint32_t gate = (uint32_t)(span * gateLen(st.gate) / kGatePerStep);
         if (f != Follow::Free) {
             if (head(li).stray)   // STRAY, note k of the step on its k-th dice (a ratchet repeats the step's notes as they fell)
                 for (int k = 0; k < nn; ++k) notes[k] = harm_.strayed(li, head(li).stray, f, notes[k], tick, (uint32_t)k);
@@ -1299,7 +1305,7 @@ void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::T
         e.rule = Near;
         e.start = true;
         e.handle = -1;
-        e.gate = (uint32_t)(kPosPerStep * lh.gate / 32);
+        e.gate = (uint32_t)(kPosPerStep * gateLen(lh.gate) / kGatePerStep);
         e.ghost = (uint8_t)(i + 1);
         e.note.part = laneSound(li);
         e.note.pattern = (uint8_t)gi;

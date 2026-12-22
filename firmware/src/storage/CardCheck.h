@@ -28,7 +28,6 @@ enum class CardFault : uint8_t {
     FreeInChain,     // a file runs through a cluster marked free: the next write would land on it
     CrossLink,       // two files share a cluster
     ChainTooShort,   // a file's chain ends before its size says
-    TooManyClusters, // the map of the clusters does not fit (cards of 64 GB and up come as exFAT, which is not read at all)
     TooManyFolders,
 };
 
@@ -54,14 +53,17 @@ struct CardReport {
     uint32_t fsInfoSector = 0;   // 0: the volume has none
     FolderTail tails[kCardCheckTails];
     int tailCount = 0;
+    uint32_t freeClusters = 0, firstFree = 0;   // for FatFs, which would look for the first free one a sector at a time (firstFree 0: the volume is full)
 };
 
 constexpr size_t kCardCheckBuffer = 4096;      // whole sectors, 32-byte aligned for the SD driver
 constexpr uint32_t kCardCheckFolders = 4096;   // folders the walk can hold at once
+constexpr uint32_t kCardCheckFoldersAll = 65536;   // folders on the whole card: more is a ring of them, or nobody's sample card
 
 // The check, a piece at a time, so the main loop can run it while someone plays. Nothing may be written to the card between begin() and the end of it.
 // `volume` is where FatFs mounted: what is checked has to be what gets written. `buffer` is kCardCheckBuffer bytes, free for others between two steps. `map` is one
-// bit per cluster, `folders` kCardCheckFolders entries; both are the check's until it is done, and come from the caller, who has SDRAM.
+// bit per cluster, and a card that uses more clusters than it has room for is walked once per mapful: 512 GB takes no more memory than 32. `folders` is
+// kCardCheckFolders entries; both are the check's until it is done, and come from the caller, who has SDRAM.
 class CardCheck {
    public:
     void begin(SectorReader& disk, uint32_t cardSectors, uint32_t volume, uint8_t* buffer, uint8_t* map, size_t mapBytes, uint32_t* folders);
@@ -78,6 +80,7 @@ class CardCheck {
     CardFault entries(uint32_t reads);
     CardFault tail();
     CardFault nextCluster();
+    void walk();   // from the root, with the map empty
     CardFault chain(uint32_t first, uint32_t& length);
     bool entry(uint32_t cluster, uint32_t& value);
     bool read(uint32_t lba, uint8_t* to, uint32_t count);
@@ -91,6 +94,8 @@ class CardCheck {
     size_t mapBytes_ = 0;
     uint32_t cardSectors_ = 0, part_ = 0;
     uint32_t fat_ = 0, fatSize_ = 0, data_ = 0, clusters_ = 0, perCluster_ = 0;   // the volume's shape
+    uint32_t root_ = 0, highest_ = 0;   // highest_: the last cluster in use, past which there is nothing to walk for
+    uint32_t mapBase_ = 0;              // the first cluster of this walk's mapful
     uint32_t window_ = 0, reads_ = 0;   // window_: set by every step()
     uint32_t head_ = 0, tail_ = 0;                     // the folders that wait
     uint32_t cluster_ = 0, sector_ = 0, byte_ = 0;     // where it is in a folder; sector_ also in the FAT

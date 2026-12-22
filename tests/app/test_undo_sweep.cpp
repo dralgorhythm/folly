@@ -61,7 +61,8 @@ bool song = false;   // prepare: the project has a song, and its first slot is n
 void prepare(Rig& r, int lane, bool playing) {
     static Kit staged;   // (a kit chosen while playing waits for its bar: app/KitSwap.h)
     r.tp.kit.staged = &staged;
-    makeDemo(*r.pj);
+    dealDemo(*r.pj);
+    r.sv.readsWork = false;
     handDeal(r);
     if (song) {
         r.pj->rowLen = r.pj->nRowEvents = 0;
@@ -147,12 +148,17 @@ void once(int lane, bool playing, int place, int face, bool shift, const std::st
     ok(*again == *after || playing, name + ": REDO leaves " + again->differs(*after));
 }
 
+// Whether a page is about the lane picked: what it does on a sampler's or a phrase's lane may be something else. The rest are walked with a synth's.
+bool ofLane(Place p) {
+    return p != Place::World && p != Place::Fx && p != Place::Deck && p != Place::Memory && p != Place::Info && p != Place::Listen;
+}
 void everyInput() {
     for (int lane = 0; lane < kLaneKinds; ++lane)
         for (int playing = 0; playing < 2; ++playing)
             for (int v = 0; v < (int)Place::Count; ++v)
                 for (int f = 0; f < kFacesPerKey; ++f) {
                     { Rig r; prepare(r, lane, false); if (!viewOf((Place)v).built || !open(r, v, f)) continue; }
+                    if (lane != Synth && !ofLane((Place)v)) continue;
                     song = (Place)v == Place::Deck && f > 0;   // (an empty one has nothing to turn)
                     for (int sh = 0; sh < 2; ++sh) {
                         for (int e = 0; e < 8; ++e)

@@ -15,6 +15,7 @@
 #include "../app/HeapSeal.h"
 #include "FatAudit.h"
 #include "SdModel.h"
+#include "sdmmc.h"
 #include "Smf.h"
 #include "app/PanelState.h"
 #include "app/Params.h"
@@ -259,23 +260,38 @@ static void testSaves() {
     CHECK(problems(true) == 0);
 }
 
-// One sweep: an operation run with the power cut after each of its sectors in turn. judge() looks at what the next start finds.
+// One sweep: an operation run with the power cut after each of its sectors in turn. judge() looks at what the next start finds. Inside a long run of
+// neighbouring sectors (a file's body) one place is like the next, so there it is cut only now and then; at every edge, where a body, the file
+// table and a folder follow each other, at each sector.
 template <class Op, class Judge>
-static long sweep(const sd::Image& base, Op op, Judge judge) {
+static long sweep(const sd::Image& base, Op op, Judge judge, bool tornInWord = false) {
     sd::restore(base);
     sd::faults = sd::Faults{};
     CHECK(boot());
     sd::resetCounts();
     op();
     const long sectors = sd::stats.sectorsWritten;
+    CHECK((long)sd::order().size() >= sectors);
+    const std::vector<uint32_t> order(sd::order().end() - sectors, sd::order().end());
+    const uint8_t* card = sd::view();
+    const uint32_t part = FatAudit::r32(card + 446 + 8);
+    const uint8_t* b = card + (size_t)part * 512;
+    const uint32_t files = part + FatAudit::r16(b + 14) + 2u * FatAudit::r32(b + 36);   // where the file table ends: a run in it is no body
+    const auto inBody = [&](long cut) {
+        if (cut < 3 || cut + 3 > sectors) return false;
+        for (long i = cut - 2; i < cut + 3; ++i) if (order[(size_t)i - 1] < files || order[(size_t)i] != order[(size_t)i - 1] + 1) return false;
+        return true;
+    };
     long runs = 0;
-    for (long cut = 0; cut <= sectors; cut += (cut < 60 || cut > sectors - 60) ? 1 : 37) {
+    for (long cut = 0; cut <= sectors; ++cut) {
+        if ((inBody(cut) || (cut >= 60 && cut <= sectors - 60)) && cut % 37) continue;
         for (int kind = 0; kind < 3; ++kind) {
             sd::restore(base);
             sd::Faults f;
             f.seed = (uint32_t)(cut * 3 + kind + 1);
             f.cutAfterSectors = cut;
-            f.torn = kind == 1;
+            f.torn = kind == 1 || tornInWord;
+            f.tornInWord = tornInWord;
             f.lostOnCut = kind == 2 ? 1 : 0;
             sd::faults = f;
             if (boot()) op();
@@ -556,6 +572,17 @@ static void testPowerCuts() {
     CHECK(unclean == 0);
     CHECK(refused == 0);
     CHECK(older > 0 && newer > 0);
+
+    // ---- the same, torn inside a word: half a file-table entry may cost a refusal (docs/STORAGE.md), never a save
+    long gone = 0, refusals = 0;
+    runs = sweep(base, [] { project(3); board::card.saveSlot(0, *pj, *lib); }, [&](long, int) {
+        const int m = boot() ? loaded(0) : -1;
+        if (m != 3 && m != 2) ++gone;
+        project(4);
+        if (!board::card.saveSlot(0, *pj, *lib)) ++refusals;
+    }, true);
+    printf("  power cuts, project, torn inside a word: %ld cuts, %ld lost, %ld refused afterwards\n", runs, gone, refusals);
+    CHECK(runs > 0 && gone == 0);
 
     // ---- the first save into a slot: nothing to lose but the card
     baseCard();
@@ -1979,6 +2006,272 @@ static void testReadsOnePass() {
     printf("  a card of %d presets: the list %ld sectors from the files, %ld from the index a keep leaves; a kit's alternates %ld at most in a pass of %ld\n", files, without, with, worst, most);
 }
 
+// ---- the card as strangers bring it (O16, docs/STORAGE.md): whatever is in the slot the board starts, says what is wrong, and writes over nothing it didn't make
+
+static uint8_t* sector(uint32_t lba) { return sd::image() + (size_t)lba * 512; }
+static void le(uint8_t* p, uint32_t v, int n) { for (int i = 0; i < n; ++i) p[i] = (uint8_t)(v >> (8 * i)); }
+static void partition(uint8_t type, uint32_t start, uint32_t size) {
+    uint8_t* e = sector(0) + 446;
+    e[4] = type;
+    le(e + 8, start, 4);
+    le(e + 12, size, 4);
+    le(sector(0) + 510, 0xAA55, 2);
+}
+static uint32_t sum() { return crc32(sd::view(), (size_t)sd::sectors() * 512); }
+// Not one byte of the card changes, whatever is asked of it, and each time the reason is `why`
+static void refuses(const char* what, bool mounts, Toast why) {
+    const uint32_t before = sum();
+    CHECK(boot() == mounts);
+    CHECK(board::card.news() == Toast::None);   // what is wrong by now, the start says
+    const bool said = board::card.problem() == why;
+    if (mounts) while (board::card.checkSome()) {}   // (the main loop, while someone plays)
+    CHECK(board::card.problem() == why);
+    CHECK(board::card.news() == (said ? Toast::None : why) && board::card.news() == Toast::None);
+    project(1);
+    CHECK(!board::card.saveSlot(0, *pj, *lib));
+    CHECK(board::card.problem() == why);
+    CHECK(!board::card.keepWork(*pj, WorkPlace{}, *lib));
+    CHECK(!board::card.exportOpen("Export/X", "x.wav"));
+    CHECK(sum() == before);
+    if (!mounts) CHECK(board::card.news() == Toast::None);   // the start said it
+    printf("  card: %s: \"%s\", nothing written\n", what, kToastText[(int)why]);
+}
+
+static void testStrangeCards() {
+    constexpr uint32_t kSmall = 90000, kStart = 2048;
+    pin(false);
+    baseCard();
+    refuses("none in the slot", false, Toast::NoCard);
+    pin(true);
+    CHECK(loopFor(200) == 1 && board::card.news() == Toast::None && board::card.problem() == Toast::None);
+    CHECK(board::card.saveSlot(0, *pj, *lib));
+    // taken out while the song plays: said once. Put back: the next time is news again
+    for (int twice = 0; twice < 2; ++twice) {
+        pin(false);
+        loopFor(200);
+        CHECK(board::card.news() == Toast::NoCard && board::card.news() == Toast::None);
+        pin(true);
+        CHECK(loopFor(200) == 1 && board::card.news() == Toast::None);
+    }
+
+    sd::open(kSmall);
+    refuses("blank", false, Toast::CardFormat);
+
+    sd::open(kSmall);   // how 64 GB and more are sold
+    partition(0x07, kStart, kSmall - kStart);
+    memcpy(sector(kStart), "\xEB\x76\x90" "EXFAT   ", 11);
+    le(sector(kStart) + 510, 0xAA55, 2);
+    refuses("exFAT", false, Toast::CardFormat);
+
+    sd::open(kSmall);
+    partition(0x07, kStart, kSmall - kStart);
+    memcpy(sector(kStart), "\xEB\x52\x90" "NTFS    ", 11);
+    le(sector(kStart) + 510, 0xAA55, 2);
+    refuses("NTFS", false, Toast::CardFormat);
+
+    sd::open(kSmall);
+    sd::format(1);   // a good FAT32 volume behind a GUID partition table, which a Mac offers first
+    partition(0xEE, 1, kSmall - 1);
+    memcpy(sector(1), "EFI PART", 8);
+    refuses("FAT32 with a GUID partition table", false, Toast::CardFormat);
+
+    // FAT16, as a card of 2 GB comes: it mounts and plays, and is not written to
+    sd::open(kSmall);
+    partition(0x06, kStart, kSmall - kStart);
+    uint8_t* b = sector(kStart);
+    memcpy(b, "\xEB\x3C\x90" "MSDOS5.0", 11);
+    le(b + 11, 512, 2);
+    b[13] = 4;
+    le(b + 14, 1, 2);
+    b[16] = 2;
+    le(b + 17, 512, 2);
+    b[21] = 0xF8;
+    le(b + 22, 100, 2);
+    le(b + 32, kSmall - kStart, 4);
+    memcpy(b + 54, "FAT16   ", 8);
+    le(b + 510, 0xAA55, 2);
+    for (uint32_t f = 0; f < 2; ++f) le(sector(kStart + 1 + f * 100), 0xFFFFFFF8u, 4);
+    refuses("FAT16", true, Toast::CardFormat);
+
+    // half way in: tried again for a few seconds, then said, and taken out and put back it works
+    baseCard();
+    pin(false);
+    CHECK(!boot() && board::card.news() == Toast::None);
+    sd::faults.noAnswer = true;
+    pin(true);
+    loopFor(500);
+    CHECK(board::card.news() == Toast::None);   // (it may still start)
+    loopFor(6000);
+    CHECK(board::card.news() == Toast::CardNoAnswer && board::card.news() == Toast::None);
+    sd::faults.noAnswer = false;
+    pin(false);
+    loopFor(200);
+    pin(true);
+    CHECK(loopFor(200) == 1);
+    CHECK(board::card.saveSlot(0, *pj, *lib) && problems(true) == 0);
+}
+
+// The FAT of the card in the slot, both copies
+static void setFat(uint32_t c, uint32_t v) {
+    const uint32_t part = FatAudit::r32(sector(0) + 446 + 8);
+    const uint8_t* b = sector(part);
+    const uint32_t fat1 = part + FatAudit::r16(b + 14), size = FatAudit::r32(b + 36);
+    for (uint32_t f = 0; f < 2; ++f) le(sector(fat1 + f * size) + (size_t)c * 4, v, 4);
+}
+static uint32_t clustersOf() {
+    const uint8_t* b = sector(FatAudit::r32(sector(0) + 446 + 8));
+    return (FatAudit::r32(b + 32) - FatAudit::r16(b + 14) - 2 * FatAudit::r32(b + 36)) / b[13] + 2;
+}
+
+// Every size a shop sells, formatted FAT32 the way a computer does it: empty, and with only the end of it free
+static void testCardSizes() {
+    const struct { uint32_t gb, sectorsPerCluster; } kCards[] = {{4, 8}, {8, 8}, {16, 16}, {32, 32}, {64, 64}, {128, 64}, {256, 128}, {512, 128}};
+    for (const auto& k : kCards) {
+        for (const bool nearlyFull : {false, true}) {
+            sd::openSparse(k.gb * (1000000000u / 512u));
+            sd::format(k.sectorsPerCluster);
+            const uint32_t n = clustersOf(), room = 400;
+            if (nearlyFull) for (uint32_t c = 3; c < n - room; ++c) setFat(c, 0x0FFFFFFFu);
+            CHECK(boot());
+            board::card.checkSome(board::Card::kAllOfIt);
+            CHECK(board::card.problem() == Toast::None);
+            sd::resetCounts();
+            project(7);
+            CHECK(board::card.saveSlot(0, *pj, *lib));
+            const long looked = sd::stats.sectorsRead;
+            CHECK(looked < 2000);   // the check knows where the free ones are: nothing looks through the FAT for them
+            project(8);
+            CHECK(board::card.saveSlot(0, *pj, *lib) && board::card.keepWork(*pj, WorkPlace{}, *lib));
+            CHECK(boot() && loaded(0) == 8);
+            CHECK(board::card.checkAgain() == nullptr);
+            CHECK(problems(true) == 0);
+            if (!nearlyFull) continue;
+            // two files on one cluster, at the far end: the last pass of the check has to see it
+            FatAudit a(sd::view());
+            uint32_t mine = 0, other = 0;
+            for (const auto& o : a.owner) {
+                if (o.second == "/CATHODE/PROJ1.DBP") mine = o.first;   // (its last: the file itself stays whole)
+                if (o.second == "/CATHODE/PROJ1.BAK") other = o.first;
+            }
+            CHECK(mine > n - room - 1 && other > n - room - 1);
+            setFat(mine, other);
+            CHECK(boot() && !board::card.saveSlot(1, *pj, *lib) && board::card.problem() == Toast::CardError);
+            CHECK(!strcmp(board::card.writeProblem(), "FILES OVERLAP"));
+            printf("  card: %u GB FAT32, %u clusters: saves, also with only the end free (%ld sectors read by a first save), and damage there is seen\n", k.gb, n, looked);
+        }
+    }
+    sd::open(0);
+}
+
+static void testFullCard() {
+    baseCard();
+    CHECK(boot());
+    project(1);
+    CHECK(board::card.saveSlot(0, *pj, *lib));
+    const uint32_t n = clustersOf();
+    for (const uint32_t left : {0u, 3u}) {   // (no room at all, and room that runs out in the middle)
+        std::vector<uint32_t> filled;
+        const uint32_t part = FatAudit::r32(sector(0) + 446 + 8);
+        const uint8_t* fat = sector(part + FatAudit::r16(sector(part) + 14));
+        uint32_t keep = left;
+        for (uint32_t c = 2; c < n; ++c) if (FatAudit::r32(fat + (size_t)c * 4) == 0) { if (keep) --keep; else filled.push_back(c); }
+        for (const uint32_t c : filled) setFat(c, 0x0FFFFFFFu);
+        CHECK(boot());
+        CHECK(board::card.problem() == Toast::None);
+        project(2);
+        CHECK(!board::card.saveSlot(1, *pj, *lib) && board::card.problem() == Toast::CardFull);
+        CHECK(!board::card.keepWork(*pj, WorkPlace{}, *lib) && board::card.problem() == Toast::CardFull);
+        CHECK(loaded(0) == 1 && problems(true) == 0);
+        SlotInfo info;
+        CHECK(!board::card.slotInfo(1, info));
+        // a song deleted makes room: no restart, no computer
+        project(1);
+        CHECK(board::card.deleteSlot(0));
+        CHECK(board::card.saveSlot(1, *pj, *lib) && loaded(1) == 1 && board::card.problem() == Toast::None);
+        CHECK(problems(true) == 0);
+        for (const uint32_t c : filled) setFat(c, 0);
+        CHECK(boot() && board::card.deleteSlot(1) && board::card.saveSlot(0, *pj, *lib));
+    }
+    printf("  card: a full one says so, keeps every song, and saves again once a song is deleted\n");
+}
+
+static void testOtherPeoplesFiles() {
+    const std::vector<uint8_t> theirs(3000, 0x5A);
+    static FATFS fs;
+    // songs of another firmware under the names ours have, for a slot, the kept work, or both of a slot's files
+    baseCard();
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    for (const char* p : {"CATHODE/PROJ1.DBP", "CATHODE/PROJ2.BAK", "CATHODE/WORK.DBP", "CATHODE/PROJ3.DBP", "CATHODE/PROJ3.BAK"}) putFile(p, theirs);
+    f_mount(nullptr, SDPath, 0);
+    CHECK(boot());
+    project(3);
+    for (int s = 0; s < 3; ++s) CHECK(!board::card.saveSlot(s, *pj, *lib) && board::card.problem() == Toast::SlotNotOurs);
+    CHECK(!board::card.keepWork(*pj, WorkPlace{}, *lib) && board::card.problem() == Toast::SlotNotOurs);
+    CHECK(board::card.saveSlot(3, *pj, *lib) && loaded(3) == 3 && board::card.problem() == Toast::None);
+    {
+        FatAudit a(sd::view());
+        for (const char* p : {"/CATHODE/PROJ1.DBP", "/CATHODE/PROJ2.BAK", "/CATHODE/WORK.DBP", "/CATHODE/PROJ3.DBP", "/CATHODE/PROJ3.BAK"}) CHECK(a.files[p] == theirs);
+        CHECK(a.problems.empty() && !a.files.count("/CATHODE/PROJ1.BAK"));
+    }
+    // a file where our folder goes
+    sd::open(90000);
+    sd::format(1);
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    putFile("CATHODE", theirs);
+    f_mount(nullptr, SDPath, 0);
+    CHECK(boot() && !board::card.saveSlot(0, *pj, *lib) && board::card.problem() == Toast::FolderNameTaken);
+    CHECK(FatAudit(sd::view()).files["/CATHODE"] == theirs);
+
+    // what a Mac leaves: a "._" file beside every file, and folders of its own. None is a kit, a phrase or a sample, and none takes the place of one
+    baseCard();
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    for (const char* d : {".Spotlight-V100", ".fseventsd", ".Trashes", "System Volume Information", "CATHODE/KITS", "PHRASES", "PHRASES/.hidden", "Sample/.hidden"}) CHECK(f_mkdir(d) == FR_OK);
+    const std::vector<uint8_t> kit = kitBytes("ZED", -200);
+    for (int i = 0; i < cap::kKitBank; ++i) {
+        char p[40];
+        snprintf(p, sizeof p, "CATHODE/KITS/._K%02d.KIT", i);
+        putFile(p, theirs);
+        p[13] = '_';   // (the kit itself, its name after the other's)
+        putFile(p, kit);
+    }
+    for (const char* p : {".DS_Store", "CATHODE/.DS_Store", "PHRASES/._A.MID", "PHRASES/.hidden/B.MID", "Sample/._Kick", "Sample/.hidden/C.WAV", "Sample/Kick/._A long sample name.wav", "Sample/Kick/.DS_Store",
+                          "CATHODE/PRESETS/._0100 Preset 0.PRS"}) putFile(p, theirs);
+    f_mount(nullptr, SDPath, 0);
+    CHECK(boot());
+    static Kit mem[cap::kKitBank];
+    KitBank kits;
+    kits.init(mem, cap::kKitBank);
+    int skipped = -1;
+    CHECK(board::card.loadKits(kits, *scratch, *lib, &skipped) == cap::kKitBank && skipped == 0);
+    static Phrase phrases[cap::kPhraseBank];
+    static PhraseChords chords[cap::kPhraseBank];
+    PhraseBank bank;
+    bank.init(phrases, cap::kPhraseBank, chords);
+    skipped = -1;
+    CHECK(board::card.loadPhrases(bank, *scratch, *lib, 0, 0, &skipped) == 0 && skipped == 0);
+    static SampleLib found;
+    CHECK(board::card.indexSamples(found) == 1);
+    CHECK(presetCount() == kCardPresets);
+    CHECK(board::card.saveSlot(0, *pj, *lib) && problems(true) == 0);
+    printf("  card: other people's files stay as they are, and a Mac's hidden ones are nobody's kit\n");
+}
+
+static void testLockedAndSlow() {
+    baseCard();
+    hsd2.CSD[3] = 1u << 12;
+    refuses("locked by the card itself", true, Toast::CardLocked);
+    hsd2.CSD[3] = 0;
+    // the longest a card may take for one write is half a second (SD specification, SDXC): that is slow, not a fault
+    baseCard();
+    CHECK(boot());
+    sd::faults.programmingPolls = 500;
+    project(4);
+    CHECK(board::card.saveSlot(0, *pj, *lib) && loaded(0) == 4 && board::card.problem() == Toast::None && board::card.restarts() == 0);
+    sd::faults = sd::Faults{};
+    CHECK(problems(true) == 0);
+    printf("  card: half a second busy after every write is only slow\n");
+}
+
 // The whole-card check as the main loop runs it: two reads a pass while the panel reads the same card, and whatever wants to write meanwhile ends it first.
 static void testCheckInPieces() {
     SlotInfo info;
@@ -2071,4 +2364,9 @@ void testCard() {
     testKits();
     testReadsOnePass();
     testPhrases();
+    testStrangeCards();
+    testCardSizes();
+    testFullCard();
+    testOtherPeoplesFiles();
+    testLockedAndSlow();
 }

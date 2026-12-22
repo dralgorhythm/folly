@@ -6,7 +6,7 @@ namespace gfx::page {
 
 // ---- cards, drawn as cards (Jordan 2026-12-21: "why aren't they cards?"): cream stock with an inked border, a band in the slot's colour
 // (WHEN / WHAT / WHERE; a Starter is gold), the suit's pip in the band's corner (a Dare a burst, a Move an arrow, a Starter a sun), the
-// name in ink, and LIFE (bars before it lifts itself) as pips along the foot. The table's cards are big and also carry the card's line.
+// name in ink, and LIFE (bars before it lifts itself) as pips along the foot. The table's cards are big and also say what the card does.
 // The suit's pip, in art pixels (3 px), centred on (x, y): a Dare an exclamation, a Move an arrow to the right, a Starter a sun.
 static void suitPip(Canvas& cv, int x, int y, CardSuit s, uint32_t c) {
     constexpr int P = 3;
@@ -38,7 +38,7 @@ static void sigil(Canvas& cv, int x, int y, int px, uint16_t id, uint32_t c, uin
             }
 }
 
-// One card at (x, y), w x h. `big`: the table's size, with the card's line. `lit`: on the table (from the hand: raised and ringed).
+// One card at (x, y), w x h. `big`: the table's size, with what the card does. `lit`: on the table (from the hand: raised and ringed).
 static void drawCard(Canvas& cv, int x, int y, int w, int h, const CardDef& d, bool big, bool lit, uint32_t acc) {
     const uint32_t band = slotColour(d.slot);
     const int bandH = big ? 30 : 22;
@@ -47,19 +47,37 @@ static void drawCard(Canvas& cv, int x, int y, int w, int h, const CardDef& d, b
     cv.fill(x + 3, y + 3, w - 6, h - 6, kCardStock, 255, 2);            // the stock
     cv.fill(x + 3, y + h - 9, w - 6, 6, kCardShade);                    // a worn foot
     cv.fill(x + 6, y + 6, w - 12, bandH, band, 255, 1);                 // the slot's band
-    suitPip(cv, x + 6 + 14, y + 6 + bandH / 2, d.suit, kCardStock);
+    suitPip(cv, x + 6 + 14, y + 6 + bandH / 2, d.suit, kCardInk);
     const char* slot = d.slot == CardSlot::When ? "WHEN" : d.slot == CardSlot::What ? "WHAT" : d.slot == CardSlot::Where ? "WHERE" : "START";
-    if (big) cv.text(F::kDisplay600_16, x + w - 12, y + 6 + (bandH - 18) / 2, slot, kCardStock, Align::Right, kLs06);
-    if (big) sigil(cv, x + w / 2, y + 6 + bandH + 12, 5, d.id, band, kCardShade);
-    const int ty = y + 6 + bandH + (big ? 50 : 6);
+    if (big) cv.text(F::kDisplay600_16, x + w - 12, y + 6 + (bandH - 18) / 2, slot, kCardInk, Align::Right, kLs06);
+    if (big) sigil(cv, x + w / 2, y + 6 + bandH + 8, 5, d.id, band, kCardShade);
+    const int ty = y + 6 + bandH + (big ? 40 : 6);
     const int nl = wrapText(cv, big ? F::kDisplay700_22 : F::kDisplay600_16, x + (big ? 8 : 4), ty, w - (big ? 16 : 8), big ? 24 : 18, big ? 2 : 3, d.name, kCardInk, Align::Center);
-    if (big && d.line) {
-        cv.fill(x + w / 2 - 20, ty + nl * 24 + 6, 40, 2, kCardLine);                         // a rule under the name
-        wrapText(cv, F::kMono400_16, x + 12, ty + nl * 24 + 16, w - 24, 18, 2, d.line, kCardLine, Align::Center);
-    }
+    const char* does = d.plain ? d.plain : d.line;
+    if (big && does) wrapText(cv, F::kMono400_16, x + 10, ty + nl * 24 + 4, w - 20, 17, nl > 1 ? 3 : 4, does, kCardLine, Align::Center);
     const int lives = d.life > 8 ? 8 : d.life;                                                // LIFE as pips on the foot (none: it stays)
     for (int k = 0; k < lives; ++k) cv.fill(x + w / 2 - lives * 5 + k * 10 + 2, y + h - 17, 6, 6, kCardInk, 255, 1);
     if (lit) cv.stroke(x - 4, y - 4, w + 8, h + 8, 3, acc, false, 255, 7);
+}
+
+// What the hand's cards for an empty place would do, each under its lane key's number, as many as there is room for.
+static bool offers(Canvas& cv, const Project& pj, CardSlot slot, int x, int y, int w, int h) {
+    constexpr int kLineH = 18, kGap = 8, kNoW = 30, kMostLines = 4;
+    int at = y + 32;
+    bool any = false;
+    for (int i = 0; i < cap::kHandSlots && at + 2 * kLineH <= y + h; ++i) {
+        CardDef own;
+        const CardDef* d = cardOf(pj, pj.hand[i], own);
+        const char* does = !d || d->slot != slot ? nullptr : d->plain ? d->plain : d->line;
+        if (!does) continue;
+        Str<4> no;
+        no.num(i + 1);
+        cv.text(F::kMono600_18, x + 8, at - 1, no.c_str(), slotColour(slot));
+        const int room = (y + h - at) / kLineH;
+        at += wrapText(cv, F::kMono400_16, x + kNoW, at, w - kNoW - 6, kLineH, room < kMostLines ? room : kMostLines, does, kInk, Align::Left) * kLineH + kGap;
+        any = true;
+    }
+    return any;
 }
 
 // An empty place: a dashed outline (and its slot's name, on the table).
@@ -76,7 +94,7 @@ static void hand(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, 
     const Project& pj = ui.project();
     const CardTable& table = ui.transport().cards;
     constexpr int kTop = 92, kBigW = 216, kBigH = 196, kBigGap = 24;
-    constexpr int kHandTop = 304, kCardW = 84, kCardH = 116, kPitch = 92;
+    constexpr int kHandTop = 304, kCardW = 84, kCardH = 110, kPitch = 92;
     static constexpr const char* kSlotName[] = {"WHEN", "WHAT", "WHERE"};
     static_assert(sizeof(kSlotName) / sizeof(kSlotName[0]) == kTableSlots, "a name per table slot");
     cv.fill(0, kTop - 6, kWidth, kPillY - kTop, kScreenBg, 235);
@@ -87,7 +105,11 @@ static void hand(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, 
         const CardDef* d = cardOf(pj, comes ? comes : table.idAt((CardSlot)s), own);
         const int x = sx0 + s * (kBigW + kBigGap);
         if (d) drawCard(cv, x, kTop, kBigW, kBigH, *d, true, false, acc);
-        else cardPlace(cv, x, kTop, kBigW, kBigH, kSlotName[s], kDim);
+        else {
+            const bool any = offers(cv, pj, (CardSlot)s, x, kTop, kBigW, kBigH);
+            cardPlace(cv, x, kTop, kBigW, kBigH, any ? nullptr : kSlotName[s], kDim);
+            if (any) cv.text(F::kDisplay600_16, x + kBigW / 2, kTop + 7, kSlotName[s], kDim, Align::Center, kLs06);
+        }
         if (comes) cv.fill(x, kTop, kBigW + 3, kBigH + 4, kScreenBg, 150, 4);
         if (comes || f.wait.lifts >> s & 1) waitMark(cv, f.wait, x - 5, kTop - 5, kBigW + 10, kBigH + 10, 7);
     }
@@ -104,7 +126,7 @@ static void hand(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, 
         if (i == cursor) cv.stroke(x - 5, (down ? y - 12 : y) - 5, kCardW + 10, kCardH + 10, 2, kInk, true, 255, 6);   // the slot picked: a dashed frame round it
         Str<4> no;
         no.num(i + 1);
-        cv.text(F::kMono600_18, x + kCardW / 2, kPillY - 22, no.c_str(), d ? kCapInk : kDim, Align::Center);
+        cv.text(F::kMono600_18, x + kCardW / 2, kPillY - 28, no.c_str(), d ? kCapInk : kDim, Align::Center);
     }
 }
 

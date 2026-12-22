@@ -17,12 +17,12 @@ using namespace app;
 namespace F = fonts;
 
 // ---- the mockup's colours (CSS :root and the rules that use them)
-constexpr uint32_t kScreenBg = 0x14110e, kInk = 0xf0e8d8, kDim = 0x8a7e6e, kLine = 0x2e2721, kLock = 0xd9cf5a, kWarn = 0xe06650;
+constexpr uint32_t kScreenBg = 0x14110e, kInk = 0xf0e8d8, kDim = 0x9a8d7c, kLine = 0x2e2721, kLock = 0xd9cf5a, kWarn = 0xe06650;
 constexpr uint32_t kGood = 0x9cc87a, kAmber = 0xe8a640, kDark = 0x0f0b08, kRoVal = 0xb0a593, kMeterBg = 0x1e1915, kStepOff = 0x1c1814;
-constexpr uint32_t kStepB4 = 0x231d18, kCellText = 0xddd3c2, kOffText = 0x4f463c, kTabLine = 0x3a3129, kListLine = 0x1a1612, kWhite = 0xfff6e6;
+constexpr uint32_t kStepB4 = 0x231d18, kCellText = 0xddd3c2, kOffText = 0x756959, kTabLine = 0x3a3129, kListLine = 0x1a1612, kWhite = 0xfff6e6;
 // letter-spacing in 1/16 px: .02em, .04em, .06em, .1em of 16 px; -.02em of 25 px
 constexpr int kLs02 = 5, kLs04 = 10, kLs06 = 15, kLs10 = 26, kLsVal = -8;
-constexpr int kOpacity28 = 71, kOpacity60 = 153, kOpacity62 = 158, kOpacity70 = 179, kOpacity75 = 191, kOpacity85 = 217;
+constexpr int kOpacityOff = 140, kOpacity60 = 153, kOpacity62 = 158, kOpacity75 = 191, kOpacity85 = 217;
 // card stock and ink: HAND's cards and BROWSE's sleeves
 constexpr uint32_t kCardStock = 0xe9dcbf, kCardInk = 0x2a2018, kCardShade = 0xcdbd9c, kCardLine = 0x6b5a46;
 inline uint32_t slotColour(CardSlot s) {   // the band of a card: when, what or where it changes; a Starter gold

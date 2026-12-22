@@ -38,8 +38,8 @@ static uint32_t accent(const Ui& ui) {
 // a side capsule beside the pill: two small lines, a name and a value under it, centred
 static void sideCap(Canvas& cv, int x, const char* top, uint32_t topC, const char* val, uint32_t valC) {
     capsule(cv, x, kSideY, kSideW, kSideH, 0, kSideH / 2);
-    cv.text(F::kDisplay600_16, x + kSideW / 2, kSideY + 2, top, topC, Align::Center, kLs02, kSideW - 12);
-    cv.text(F::kMono400_16, x + kSideW / 2, kSideY + 19, val, valC, Align::Center, 0, kSideW - 12);   // regular 16: "118 BPM" fits the side capsule, semibold 18 does not
+    cv.text(F::kDisplay600_16, x + kSideW / 2, kSideY + 1, top, topC, Align::Center, kLs02, kSideW - 12);
+    cv.text(F::kMono400_16, x + kSideW / 2, kSideY + 16, val, valC, Align::Center, 0, kSideW - 12);   // regular 16: "118 BPM" fits the side capsule, semibold 18 does not
 }
 
 static bool plainTag(const Cell& c) {   // T1..B4: the knob's own name, which the capsule's place already says
@@ -51,7 +51,7 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
     const uint32_t col = c.col ? c.col : acc;
     capsule(cv, x, y, kCapW, kCapH, active && !c.ro && !c.dis ? col : 0);
     if (c.ro) cv.hatch(x + 6, y + 4, kCapW - 12, kCapH - 8, kWhite, 12);   // #ffffff07 is below one RGB565 step; 12 is the faintest that shows
-    const int a = c.dis || c.idle ? kOpacity28 : 255;
+    const int a = c.dis || c.idle ? kOpacityOff : 255;
     if (c.bar >= 0) {   // the value gauge along the capsule's top
         const float b = c.bar > 1 ? 1 : c.bar;
         constexpr int kGw = kCapW - 28;
@@ -78,10 +78,13 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
         cv.text(F::kDisplay600_16, x + 10, y + 7, lab.c_str(), labC, Align::Left, kLs04, lw > 0 ? lw : 1, a);
     }
     const uint32_t vc = c.warn ? kWarn : c.lock ? kLock : c.pend ? kAmber : c.ro ? kRoVal : kCapInk;
+    Text val = c.value;
+    if (c.warn) val.add(" !");   // too much, or as far as it goes; and `pend`, asked for and not taken yet: a sign as well as the colour
+    else if (c.pend) val.clear(), val.add(GLYPH_NEXT " ").add(c.value.c_str());
     if (c.dest.empty()) {
-        cv.text(F::kMono600_18, x + kCapW / 2, y + 24, c.value.c_str(), vc, Align::Center, kLsVal, kCapW - 12, a);
+        cv.text(F::kMono600_18, x + kCapW / 2, y + 24, val.c_str(), vc, Align::Center, kLsVal, kCapW - 12, a);
     } else {   // a step offset and the note it lands on, centred together
-        Text sp = c.value;
+        Text sp = val;
         sp.ch(' ');
         const int vw = Canvas::measure(F::kMono600_18, sp.c_str(), kLsVal), dw = Canvas::measure(F::kMono600_18, c.dest.c_str(), kLsVal);
         int x0 = x + (kCapW - vw - dw) / 2;
