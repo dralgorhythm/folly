@@ -25,9 +25,6 @@ class FxPunch {
     int model() const { return model_; }
     void setBpm(int bpm) { bpm_ = bpm; }
 
-    // FILTER's COLOUR value at `amount`: the knob's ends stop where a mix is still heard, the low pass at about 110 Hz (the kick and the bass) and the
-    // high pass at about 3.6 kHz (the hats). COLOUR's own ends, 20 Hz and 20 kHz, are silence.
-    static int filterOf(int amount) { return amount * 3 / 4; }
     // amount -1000..1000 (0, or within COLOUR's dead zone, is off); reso 0..1000 (Q 0.7..11)
     void set(int amount, int reso);
     void hit(int offset) { if (model_ == REPEAT) repeat_.hit(offset); }   // a note starts there in the coming process(): a slice begins on one

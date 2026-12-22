@@ -1,6 +1,7 @@
 #include "gfx/pages/FxPicture.h"
 
-#include "fx/FxPunch.h"
+#include "fx/FxModels.h"
+#include "fx/FxRepeat.h"
 #include "gfx/WaveScratch.h"
 
 namespace gfx::page {
@@ -116,7 +117,7 @@ static void drawPunch(Canvas& cv, const int16_t* v, Box b, uint32_t acc) {
         }
     } else {
         constexpr float kSpan = 40.0f;   // dB shown under the line
-        const FilterShape s(fx::FxPunch::filterOf(amount), jr(fxReal(fxDef(FX_PUNCH, kPunchReso), v[kPunchReso]) * 10.0));
+        const FilterShape s(fx::punchFilter(amount), jr(fxReal(fxDef(FX_PUNCH, kPunchReso), v[kPunchReso]) * 10.0));
         const int flat = top + (foot - top) / 3;
         int16_t* const ys = gColumns.a;
         for (int i = 0; i < pw; ++i) {

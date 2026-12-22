@@ -1,5 +1,7 @@
 #include "fx/FxPunch.h"
 
+#include "fx/FxModels.h"
+
 #include <math.h>
 #include <string.h>
 
@@ -46,7 +48,7 @@ void FxPunch::reset() {
 
 void FxPunch::compile() {
     int16_t v[colour::kParams] = {};
-    v[colour::FILTER] = (int16_t)filterOf(compiled_);
+    v[colour::FILTER] = (int16_t)punchFilter(compiled_);
     v[colour::RESO] = (int16_t)reso_;
     v[colour::ENV_DECAY] = 200;   // (no envelope: ENV is 0; a decay keeps the coefficient finite)
     colour::compile(v, sr_, p_);  // LEVEL 0 dB and PAN centre: unity, only the filter runs
