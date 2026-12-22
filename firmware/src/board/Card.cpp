@@ -413,6 +413,7 @@ int Card::indexSamples(SampleLib& lib) {
     if (!mounted()) return 0;
     if (!paths_) { paths_ = new char[kPathPool]; pathsCap_ = kPathPool; }
     pathsUsed_ = 0;
+    samplesIgnored_ = 0;
     firstCardSample_ = lib.count;
     static DIR top, sub;
     static FILINFO fi;
@@ -442,9 +443,9 @@ int Card::indexSamples(SampleLib& lib) {
             if (f_opendir(&sub, dirPath) != FR_OK) continue;
             const int first = lib.count;
             while (f_readdir(&sub, &fi) == FR_OK && fi.fname[0]) {
-                if (!isWav(fi) || lib.count >= kMaxSamples) continue;
+                if (!isWav(fi)) continue;
                 const size_t need = strlen(folder) + 1 + strlen(fi.fname) + 1;
-                if (pathsUsed_ + need > pathsCap_) break;
+                if (pathsUsed_ + need > pathsCap_) { ++samplesIgnored_; continue; }
                 char* path = paths_ + pathsUsed_;
                 strcpy(path, folder);
                 strcat(path, "/");
@@ -452,6 +453,7 @@ int Card::indexSamples(SampleLib& lib) {
                 int k = ours;
                 while (k < oursEnd && strcmp(lib.items[k].path, path)) ++k;
                 if (k < oursEnd) continue;
+                if (lib.count >= kMaxSamples) { ++samplesIgnored_; continue; }
                 pathsUsed_ += need;
                 SampleItem& it = lib.items[lib.count++];
                 memset(&it, 0, sizeof(it));
