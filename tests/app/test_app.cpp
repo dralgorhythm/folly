@@ -6718,6 +6718,8 @@ static void testWorldPage() {
     r.key(Key::Flt2); ok(r.ui->mode() == Mode::Sound && r.ui->face() == 0, "BODY's first page is a scene");
     r.tp.hitAtMs[r.ui->sel()] = r.sv.now; ok(asks(), "drawn at the display's pace while the lane's hit plays out");
     r.sv.now += 5000; ok(!asks(), "and not once the hit is over");
+    r.sv.active[r.ui->sel()] = 1; ok(asks(), "but a note that is held goes on");
+    r.sv.active[r.ui->sel()] = 0;
     r.key(Key::Osc1);
     r.key(Key::Right); ok(r.ui->face() == 1 && r.label(0) == "POUR" && r.val(7) == "-", "the arrows show slot B (Sandpile); this lane does not play it, so CHANNEL is off");
     r.turn(7, 1); ok(g.lanes[3].channel == 2, "and turning it changes nothing");

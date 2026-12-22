@@ -264,6 +264,8 @@ void Ui::frame(UiFrameState& f) const {
     f.shiftMap = shiftMap();
     f.hand = handDown_;
     f.hitAgeMs = clock_.nowMs() - tp_.hitAtMs[ps.sel];
+    constexpr uint32_t kStruckMs = 120;   // a hit is stamped as it is queued: until then its voice may not have started
+    f.sounding = tp_.playing && (f.hitAgeMs < kStruckMs || f.voices[ps.sel] > 0);
     f.banks = status_.waveBanks();
     const bool duck = ps.mode == Mode::Fx && fxMode_.face() == FxMode::SLOTS && fxMode_.row() == FxMode::ROW_DUCK;   // it draws what its source just played
     const bool song = onSong() && songOn();   // the song page: the sheet being played shows it too
@@ -2027,14 +2029,14 @@ void Ui::layerUp(int i) {
 
 // The pages whose picture moves between steps while it plays, so they are drawn at the display's own pace and not once a 16th (8 frames a second at
 // 120 BPM). A page joins when its frame while playing fits that pace (docs/LEDGER.md, Screens).
-// WORLD, MIX, FX and COLOUR do all the time; the first page of EXCITE and of BODY, an engine's scene (gfx/scenes), while the lane's last hit plays out in it.
+// WORLD, MIX, FX and COLOUR do all the time; EXCITE's, BODY's and the engine's own COLOUR pages while the lane's last hit plays out in them, however long it is held.
 bool Ui::movesBetweenSteps() const {
     constexpr uint32_t kPlaysOutMs = 4000;   // about the longest DECAY
     const Mode m = mode();
     const Place p = place();
     if (m == Mode::World || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page() == kFaceColour)) return true;
-    if (m != Mode::Sound || face() != 0) return false;
-    return (p == Place::Excite || p == Place::Body) && clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs;
+    if (m != Mode::Sound || (p != Place::Excite && p != Place::Body && p != Place::Colour)) return false;
+    return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0;
 }
 
 // A kit that landed: its engine locks in the Grounds that were not playing (app/KitSwap.h).
