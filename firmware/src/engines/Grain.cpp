@@ -422,7 +422,7 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"TUNE", -240, 240, 0, Display::Semis, kLv, nullptr},                 {"DETUNE", 0, 1000, 100, Display::Permille, kLv, nullptr},
     {"SHIMMER", 0, 1000, 0, Display::Permille, kLv, nullptr},             {"WIDTH", 0, 1000, 500, Display::Permille, kLv, nullptr},
     {"ATTACK", 0, 8000, 0, Display::Ms, kLv, nullptr},                    {"DECAY", 5, 16000, 1500, Display::Ms, kLv, nullptr},
-    {"SUSTAIN", 0, 1000, 0, Display::Permille, kLv, nullptr},             {"RELEASE", 5, 16000, 400, Display::Ms, 0, nullptr},
+    {"SUSTAIN", 0, 1000, 0, Display::Permille, kLv | kLowFine, nullptr},             {"RELEASE", 5, 16000, 400, Display::Ms, 0, nullptr},
 };
 constexpr PageDef kPages[] = {
     {"CLOUD", Group::Excite, {SAMPLE, POSITION, SPRAY, SCAN, SIZE, DENSITY, REVERSE, GAIN}},

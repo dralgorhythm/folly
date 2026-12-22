@@ -86,7 +86,7 @@ You cannot break it. To start again, open {{key:PROJECTS}} and load `DEMO` once 
 
 ## first | Make a first beat
 
-1. Open {{key:PROJECTS}}. Turn {{knob:PROJECTS/ROW}} to one of the new songs, `NEW 1` and on. They stand in five packs, and {{knob:PROJECTS/PACK}} goes from one pack to the next.
+1. Open {{key:PROJECTS}}. Turn {{knob:PROJECTS/ROW}} to one of the new songs, `NEW 1` and on. They stand in six packs, and {{knob:PROJECTS/PACK}} goes from one pack to the next.
 2. Each is a Starter: a small beginning, with a kit, an idea and a few cards. Pick one and press {{key:PLAY}}: it loads, takes you home and plays. {{key:OK}} loads it and waits. Bare Bones is the plainest: a kick, a snare and a hat. To start from nothing, pick `EMPTY SONG`, after the last of them: ten sounds and no notes.
 3. Tap a lane key to pick a drum, then press {{key:STEP}}. The lane keys are now steps 1 to 8. Tap them on and off. 9 and 10 turn the page.
 4. Press {{key:HOME}}, pick another lane, press {{key:SOURCE}} and turn {{knob:SOURCE/HITS}}. The lane gets that many hits, spread evenly.

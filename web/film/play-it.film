@@ -1,0 +1,37 @@
+# The manual's first lesson ("Play it"), as somebody new would do it.
+title Play it
+press PROJECTS
+turn ROW to DEMO
+press OK
+press HOME
+wait 1
+roll
+say Press {PLAY}. The demo starts small: a kick, a hat and a bass.
+press PLAY
+bars 3
+say The ten keys under the screen are lanes. Tap {LANE 2} and {LANE 9} to play along.
+press LANE 2
+wait 0.3
+press LANE 2
+wait 0.5
+press LANE 9
+wait 0.8
+press LANE 9
+bars 2
+say Hold {FILL}, the F on the left, for a bar. The band lifts. Let go, and it lands on the one.
+hold FILL
+bars 1
+let FILL
+bars 2
+say Press {FACE ON}, beside the three bars. The next part waits for the bar line, then comes in.
+press FACE ON
+bars 5
+say Tap {LANE 3}, then press {WORLD}. These fireflies are playing that lane.
+press LANE 3
+press WORLD
+on WORLD
+bars 2
+say Turn the third knob on top. The fireflies start to blink together, and the hat follows them.
+turn COUPLING by 45
+bars 4
+cut

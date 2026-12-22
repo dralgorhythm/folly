@@ -54,6 +54,7 @@ public:
     struct Tag {
         Kind kind = Kind::Edit;
         uint8_t slot = 0;
+        uint32_t at = 0;                 // when it was last added to, ms
         uint32_t opened = 0;             // which gesture it is, counted since the start
         uint32_t from = 0, landed = 0;   // the changes that landed in it: after number `from` and up to `landed` (Transport::landed)
         RowNext was = RowNext::None;   // the whole song was changed: what played before (None with `song`: nothing did)
@@ -90,6 +91,8 @@ public:
         const bool goesOn = run && run == run_ && (window == kNoEnd || now - lastAt_ < window);
         lastAt_ = now;
         restDue_ = true;
+        tag_.at = now;   // (a gesture that goes on is as young as its last input)
+        if (goesOn && own_ && j_.open()) j_.undoTag().at = now;
         if (away()) return;   // (all of a TEMP hold is one gesture)
         if (!goesOn) {
             follow();
@@ -158,7 +161,21 @@ public:
     const Project& before() const { return *reinterpret_cast<const Project*>(shadow_); }
 
     // The TEMP key is held, or what it moved is not home yet.
-    bool away() const { return tempByHand(tp_.temp) || tempPending(tp_.temp) || tp_.temp.gliding; }
+    bool away() const { return songTurns_ || tempByHand(tp_.temp) || tempPending(tp_.temp) || tp_.temp.gliding; }
+
+    // A change of song is going back or coming again on a bar line (app/SongSwap.h): the two songs change places there by themselves, so until
+    // they have nothing is compared (after ready()). Then swapped(): the project already is what the next undo or redo writes, and the landing
+    // that made it so is no gesture. The caller calls undo() or redo() next, with no hold: nothing a step reads changes under it.
+    void songTurns(bool on) { songTurns_ = on; }
+    void swapped() {
+        songTurns_ = false;
+        seen();
+        landing_.clear();
+        landingWide_ = false;
+        at_ = kDone;
+        own_ = false;
+        j_.close();
+    }
 
     // ---- the card's half
     // The song was saved to a slot. No gesture: the name it got and what the panel keeps of the save stay whatever is undone, and a song deleted
@@ -217,6 +234,7 @@ public:
     // hold is then as long as one Ground and not as the song. What a hold need not wait for, the journal's own half, is `rest`'s too.
     void undo() { undo(0); rest([](auto&& back) { back(); }); }
     void redo() { redo(0); rest([](auto&& back) { back(); }); }
+    void redone(uint32_t now) { if (j_.undos()) j_.undoTag().at = now; }   // (as young as the REDO that brought it back)
     void undo(uint32_t later) {
         const Ids was(tp_.cards);
         while (j_.undos() && j_.undoTag().kind == Kind::Spent) whole(false);
@@ -297,6 +315,7 @@ private:
         tag_ = Tag{};
         tag_.kit = tp_.songKit.epoch();
         tag_.opened = ++opens_;
+        tag_.at = lastAt_;
         tag_.from = tag_.landed = seenLanded_;
         with_.clear();
         run_ = run;
@@ -561,6 +580,7 @@ private:
     bool levelled_ = false;            // (that much of it is done)
     bool turned_ = false;              // a gesture went back and the journal is not level with it yet: `rest` does that
     uint32_t later_ = 0;               // the Grounds `rest` has still to bring back
+    bool songTurns_ = false;           // songTurns()
     size_t at_ = kDone;
     const std::unique_ptr<Project> gone_;
     const std::unique_ptr<Kit> aside_;   // what sounds, while a gesture made on other sounds is undone

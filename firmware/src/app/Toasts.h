@@ -51,6 +51,7 @@
     X(GroundFrom, "G# FROM @")                              \
     X(RoundDealt, "ROUND # DEALT")                          \
     X(RoundNext, "ROUND # AT BAR")                           \
+    X(SongNext, "@ AT BAR")                                 \
     X(Fill, "FILL TO THE BAR")                              \
     X(Drain, "DRAIN TO THE BAR")                            \
     X(LaneMuted, "LANE # MUTED")                            \
@@ -147,6 +148,11 @@
     X(SlotIsNow, "SLOT # IS @")                             \
     X(StepEmpty, "STEP # IS EMPTY")                         \
     X(StepRemoved, "STEP # REMOVED")                        \
+    X(Alone, "LANE # ALONE")                                \
+    X(AloneAtBar, "BAR: LANE # ALONE")                      \
+    X(OthersBack, "OTHER LANES BACK")                       \
+    X(OthersAtBar, "BAR: OTHERS BACK")                      \
+    X(StepsKeep, "# STEPS HOLD @")                          \
     X(StepHeld, "STEP # HELD")                              \
     X(LockStep, "LOCK STEP #")                              \
     X(LockOff, "LOCK OFF")                                  \
@@ -309,6 +315,7 @@
     X(PatternLocksFull, "NO ROOM FOR MORE LOCKS") \
     X(PrintWantsAPass, "PRINT KEEPS A WHOLE PASS: PLAY GROUND # ONCE") \
     X(UndoAgainStops, "RIGHT S AGAIN STOPS AND UNDOES @") \
+    X(UndoOlder, "OLDER: RIGHT S AGAIN UNDOES @") \
     X(RedoAgainStops, "RIGHT S AGAIN STOPS AND REDOES @") \
     X(NothingToUndo, "NOTHING TO UNDO") \
     X(TempHoldsNothing, "TEMP HOLDS NOTHING") \

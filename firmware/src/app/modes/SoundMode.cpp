@@ -140,7 +140,7 @@ int SoundMode::descHi(const core::ParamDef& d) const {
 }
 
 int SoundMode::descTurn(const core::ParamDef& d, int v, int detents) const {
-    if (byRatio(d)) return travelStep(d, descHi(d), v, detents);
+    if (!travelsEvenly(d)) return travelStep(d, descHi(d), v, detents);
     return stepClamp(v, detents, d.lo, descHi(d), descMul(d) > 1 ? BF_FINE : 0, descMul(d));
 }
 
@@ -320,10 +320,9 @@ bool SoundMode::apply(const Bind& bd, int d) {
                 int16_t& v = p_.pageValue(page, arg);
                 const int before = v;
                 v = (int16_t)stepClamp(v, d, lo, hi, flags, 1);
-                if (page == PG_SMP || page == PG_LOOP) p_.loopKnobAt_ = p_.clock().nowMs();
+                p_.sampleKnobTurned(p_.curLaneIndex(), page, arg);
                 if (page == PG_LOOP && arg == LP_AUTO && v != before && v != AUTO_OFF)   // a search measures how alike the ends are: the fade made to use that
                     p_.pageValue(PG_LOOP, LP_CURVE) = CURVE_MATCH;
-                if (page == PG_SLC && (arg == SLC_SENS || arg == SLC_GRID)) { p_.sliceCutFor_ = p_.laneSample(p_.curLaneIndex()); p_.sliceCutAt_ = p_.clock().nowMs(); }
                 if (page == PG_SLC && arg == SLC_MODE) {
                     const int si = p_.laneSample(p_.curLaneIndex());
                     if (si >= 0 && si < p_.samples().count && v != SLICE_OFF && before == SLICE_OFF) p_.pageValue(PG_SLC, SLC_BEATS) = (int16_t)guessBeats(p_.samples().items[si].length, p_.samples().items[si].rate, pj.bpm);   // turned on: how long is this loop?
