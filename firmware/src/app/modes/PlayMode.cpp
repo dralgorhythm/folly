@@ -7,7 +7,7 @@ namespace app {
 // design 5, HOME: the band on top (TEMPO SWING ENERGY MAIN), the selected lane below
 void PlayMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings' signature, the panel's eight knobs
     setBind(b, 0, BD::Tempo); setBind(b, 1, BD::Swing); setBind(b, 2, BD::Energy); setBind(b, 3, BD::Master);
-    setBind(b, 4, B::Root); setBind(b, 5, BD::LaneLevel); setBind(b, 6, B::Length); setBind(b, 7, B::Hits);
+    setBind(b, 4, B::Root); setBind(b, 5, BD::LaneLevel); setBind(b, 6, B::Length); setBind(b, 7, BD::LaneFilter);
 }
 
 // every HOME knob is a table row or one of Ui's shared knobs: nothing of its own to describe, turn or place

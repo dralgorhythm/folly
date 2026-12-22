@@ -88,7 +88,7 @@ You cannot break it. To start again, open {{key:PROJECTS}} and load `F1` once mo
 2. Turn {{knob:PROJECTS/STARTER}}. Each Starter is a small beginning, with a kit and an idea. Pick one and press {{key:OK}}. Bare Bones is the plainest: a kick, a snare and a hat.
 3. Press {{key:PLAY}}. Folly takes you home.
 4. Tap a lane key to pick a drum, then press {{key:STEP}}. The lane keys are now steps 1 to 8. Tap them on and off. 9 and 10 turn the page.
-5. Press {{key:HOME}}, pick another lane, and turn {{knob:HOME/HITS}}. The lane gets that many hits, spread evenly.
+5. Press {{key:HOME}}, pick another lane, press {{key:STEP}} again and turn {{knob:STEP/HITS}}. The lane gets that many hits, spread evenly.
 6. Want another sound? Press {{key:SOUNDS}}, turn {{knob:SOUNDS/SCROLL}}, listen, and press {{key:OK}}.
 7. Now give a lane to a world. Press {{key:SOURCE}} and turn {{knob:SOURCE/SOURCE}} to `WORLD A`. Pick one with {{knob:SOURCE WORLD A/WORLD}}.
 8. Did the world play something good? Press {{key:PRINT}}. What the lane just played is now its steps, and yours to edit.

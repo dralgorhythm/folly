@@ -136,7 +136,13 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
             break;
         }
         case B::Length: c.label.add("LENGTH"); c.value.num(ln.len); c.bar = ln.len / (float)kLenMax; break;
-        case B::Hits: c.label.add("HITS"); c.value.num(ln.euK); c.bar = ln.len ? (float)ln.euK / ln.len : 0; break;
+        case B::Hits:
+            c.label.add("HITS");
+            c.value.num(ln.euK);
+            c.bar = ln.len ? (float)ln.euK / ln.len : 0;
+            c.dis = ln.source != SRC_STEPS && ln.source != SRC_EUCLID;   // (a turn would take the lane off its world, phrase or leader)
+            if (c.dis) c.why = Toast::SourceMakesHits;
+            break;
         default: break;
     }
     finishCell(i, c);

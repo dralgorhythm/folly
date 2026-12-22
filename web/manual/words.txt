@@ -11,7 +11,7 @@ ROOT: The note the lane plays.
 KICK: On a sampler lane this is its sample, named for the folder it is in. SHIFT and turn picks another folder.
 LEVEL: The lane's own volume.
 LENGTH: How many steps before the lane repeats.
-HITS: Turn it to deal the lane an even spread of hits.
+FILTER: Left closes the lane down to its low end, right thins it to its top. The middle leaves it alone.
 
 [WORLD]
 CYCLE: Makes the world repeat after this many bars. OFF lets it run on.
