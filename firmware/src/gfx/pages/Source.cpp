@@ -112,8 +112,9 @@ static void drawPass(Canvas& cv, const LaneTrack& tr, int y, int h, uint32_t c) 
 }
 
 // The same pass on a KEY or CHORD lane a world plays, each hit at its note: BASE the line through the middle, RANGE the band the hits spread over,
-// REACH the paler band they climb into while Energy is up (lit then), STRAY a twin beside each. The scale steps out as the bands grow.
-static void drawLadder(Canvas& cv, const LaneTrack& tr, const LaneHead& ln, int y, int h, uint32_t c, int twin, bool raised) {
+// REACH the paler band they climb into while Energy is up (lit then), STRAY a twin beside each. The newest hit flashes and the ones
+// before it fade back through the pass (`playing`: the lane's step sounding, -1 stopped). The scale steps out as the bands grow.
+static void drawLadder(Canvas& cv, const LaneTrack& tr, const LaneHead& ln, int y, int h, uint32_t c, int twin, bool raised, int playing) {
     constexpr int kX = 48, kW = kWidth - 2 * kX, kBars = LaneTrack::kPlaces / cap::kStepsPerBar;
     constexpr int kSpans[] = {4, 7, 14, lim::kRange.hi + lim::kReach.hi};   // count-ok: notches the picture reaches either side of BASE
     const int wide = ln.range + ln.reach, mid = y + h / 2;
@@ -125,12 +126,19 @@ static void drawLadder(Canvas& cv, const LaneTrack& tr, const LaneHead& ln, int 
     cv.fill(kX, mid - at(ln.range) - 4, kW, 2 * at(ln.range) + 8, mix(c, kStepOff, 60), 255, 3);
     for (int b = 1; b < kBars; ++b) cv.fill(kX + b * kW / kBars, y, 1, h, kLine);
     cv.fill(kX, mid, kW, 1, mix(c, kStepOff, 150));
+    constexpr int kFlash = LaneTrack::kPlaces / cap::kStepsPerBar;   // places a hit stays lit: a step of a bar-long lane
+    const int head = playing < 0 ? -1 : (playing + 1) * LaneTrack::kPlaces / (ln.len ? ln.len : 1) - 1;
+    int newest = -1;
+    for (int k = 0; k < LaneTrack::kPlaces; ++k) if (tr.at[k] && !(tr.at[k] & LaneTrack::kBefore)) newest = k;
     for (int k = 0; k < LaneTrack::kPlaces; ++k) {
         const uint8_t v = tr.at[k];
         if (!v) continue;
+        const bool flash = k == newest && head >= 0 && head - k < kFlash;
+        const int age = head < 0 ? 0 : mod(head - k, LaneTrack::kPlaces);
         const int notch = clampi(tr.note[k], -span, span), x = kX + 2 + k * kW / LaneTrack::kPlaces, ny = mid - at(notch) - 3;
         if (twin) cv.fill(x + 3, ny + (notch >= span ? 6 : -6), 8, 5, c, twin, 2);
-        cv.fill(x, ny, 12, 7, v & LaneTrack::kBefore ? mix(c, kStepOff, 110) : kInk, 255, 2);
+        if (flash) cv.fill(x - 3, ny - 3, 18, 13, kInk, 255, 3);
+        else cv.fill(x, ny, 12, 7, mix(c, kStepOff, 255 - age * 165 / LaneTrack::kPlaces), 255, 2);
     }
 }
 
@@ -161,7 +169,8 @@ static void drawWorldLane(Canvas& cv, const Ui& ui, const UiFrameState& f, uint3
     const LaneHead& ln = ui.pattern().lanes[ui.sel()];
     const Sound& sound = ui.project().sounds[ui.sel()];
     if (Harmony::followOf(ln, sound.role) == Follow::Free) drawPass(cv, f.track[ui.sel()], kY + kH + 16, 92, lane);
-    else drawLadder(cv, f.track[ui.sel()], ln, kY + kH + 16, 92, lane, strayAlpha(ln, sound), ui.transport().energy > ui.pattern().rest);
+    else drawLadder(cv, f.track[ui.sel()], ln, kY + kH + 16, 92, lane, strayAlpha(ln, sound), ui.transport().energy > ui.pattern().rest,
+                    f.tp.playing && f.tp.shownStep >= 0 && ln.len ? f.tp.shownStep % ln.len : -1);
 }
 
 // SOURCE on a lane that follows another: that lane's last pass, and this one's under it
