@@ -6062,6 +6062,110 @@ static void testTrackerTiles() {
     ok(off <= 4, "the playhead on the other page is a mark under the grid: " + std::to_string(off));
 }
 
+// SOURCE's note and FILL knobs (roadmap audit M2, M7): RANGE, STRAY, REACH on a world lane, STRAY and FILL on one with steps, greyed with a reason on FREE
+// M1: the settings of a step no knob reached. NUDGE, RATCHET, ENERGY and PLAYS turn the step under the cursor; an empty step gets its note first
+static void testStepKnobs() {
+    Rig r;
+    LaneHead& h = r.pj->grounds[r.tp.pat].lanes[0];
+    h.source = SRC_STEPS;
+    r.step();
+    StepCore& s = stepAt(r.pj->grounds[r.tp.pat], 0, 0);
+    s.flags = 0;
+    ok(r.cell(0).idle && r.cell(5).idle, "an empty step's knobs rest");
+    r.turn(0, -6); ok(stepOn(s) && s.micro == -6 && r.val(0) == "-25% EARLY", "NUDGE puts the note there and pulls it a quarter step early: " + r.val(0));
+    r.key(Key::SongK); ok(!stepOn(s) && s.micro == 0, "one UNDO takes note and nudge back");
+    r.turn(5, 1); ok(stepOn(s), "so does VELOCITY");
+    r.turn(0, 99); ok(s.micro == lim::kMicro.hi && r.val(0) == "+46% LATE", "NUDGE stops short of the next line: " + r.val(0));
+    r.turn(0, -11); ok(r.val(0) == "ON GRID", "and in the middle it is on the grid: " + r.val(0));
+    r.turn(1, 2); ok(ratchet(s) == 3 && r.val(1) == "3 HITS" && energyLo(s) == EN_BREAK && energyHi(s) == EN_PEAK, "RATCHET, and the ENERGY window beside it stays: " + r.val(1));
+    ok(r.val(2) == "ALL" && r.val(3) == "ALWAYS", "a new step plays at every Energy, always");
+    const char* const up[] = {"GROUND UP", "LIFT UP", "PEAK", "PEAK"};
+    for (const char* w : up) { r.turn(2, 1); ok(r.val(2) == w, std::string("ENERGY up: ") + w + ", " + r.val(2)); }
+    const char* const down[] = {"LIFT UP", "GROUND UP", "ALL", "TO LIFT", "LIFT", "GROUND-LIFT", "GROUND", "TO GROUND", "BREAK", "BREAK"};
+    for (const char* w : down) { r.turn(2, -1); ok(r.val(2) == w, std::string("ENERGY down: ") + w + ", " + r.val(2)); }
+    ok(ratchet(s) == 3 && energyLo(s) == EN_BREAK && energyHi(s) == EN_BREAK, "and the hits beside it stay");
+    const char* const plays[] = {"FILL", "NOT FILL", "FIRST", "1 OF 2", "2 OF 2", "1 OF 3", "2 OF 3", "3 OF 3", "1 OF 4"};
+    for (const char* w : plays) { r.turn(3, 1); ok(r.val(3) == w, std::string("PLAYS: ") + w + ", " + r.val(3)); }
+    ok(s.cond == condAofB(1, 4), "1 OF 4 is A of B");
+    for (int i = 0; i < 60; ++i) r.turn(3, 1);
+    ok(s.cond == condAofB(8, 8) && r.val(3) == "8 OF 8", "and stops at 8 OF 8: " + r.val(3));
+    for (int i = 0; i < 60; ++i) r.turn(3, -1);
+    ok(s.cond == COND_ALWAYS, "every stop on the way back");
+    h.arp.mode = 1;
+    r.turn(1, 1); ok(ratchet(s) == 3 && r.cell(1).dis && has(r.toast(), "ARP SPLITS"), "an arpeggio splits the step itself: " + r.toast());
+    h.arp.mode = 0;
+    r.key(Key::Osc2);
+    ok(r.labels(0) == "SOURCE,HITS,ROTATE,FILL" && r.cell(2).dis, "HITS and ROTATE are SOURCE's: " + r.labels(0));
+    r.turn(1, 1); ok(h.source == SRC_EUCLID && !r.cell(2).dis, "HITS makes a rhythm, and ROTATE turns it round");
+}
+
+// M13: a lane's own steps kept as a phrase of the project: every lane can scroll to it, and it plays the hits the steps played
+static void testOwnPhrase() {
+    Rig r;
+    r.key(Key::Osc2);
+    Ground& g = r.pj->grounds[r.tp.pat];
+    LaneHead &a = g.lanes[0], &b = g.lanes[1];
+    a.source = SRC_EUCLID; a.len = 12; a.euK = 5; a.euR = 0;
+    stepAt(g, 0, 1).flags ^= kStepOn; stepAt(g, 0, 1).micro = 4; stepAt(g, 0, 1).energy = packEnergy(EN_BREAK, EN_PEAK, 3);
+    r.shiftKey(Key::Ok);
+    const Phrase* ph = phraseAt(*r.pj, kOwnPhraseId0);
+    ok(ph && ph->len == 12 && has(r.toast(), "MINE 1 KEPT") && a.source == SRC_EUCLID, "kept, and the lane plays on: " + r.toast());
+    int wrong = 0;
+    for (int i = 0; ph && i < 12; ++i) wrong += stepOn(ph->steps[i]) != stepPlays(g, 0, i, false);
+    ok(ph && !wrong && ph->steps[1].micro == 4 && ratchet(ph->steps[1]) == 3, "its hits are the rhythm's and the taps', nudge and ratchet with them: " + std::to_string(wrong));
+    r.key(Key::SongK); ok(!phraseAt(*r.pj, kOwnPhraseId0), "one UNDO takes it out");
+    r.shiftKey(Key::Ok);
+    while (r.val(0) != "PHRASE") r.turn(0, 1);
+    ok(a.phrase == kOwnPhraseId0 && r.val(2) == "MINE 1", "SOURCE turned to PHRASE: the lane plays its own: " + r.val(2));
+    r.shiftKey(Key::Ok); ok(has(r.toast(), "LANE'S STEPS"), "a phrase lane has no steps of its own to keep: " + r.toast());
+    r.ui->layerDown(1); r.ui->layerUp(1);
+    r.pj->sounds[1].role = r.pj->sounds[0].role;
+    b.source = SRC_PHRASE; b.phrase = 0;
+    const uint8_t kind = phraseAt(*r.pj, kOwnPhraseId0)->kind;
+    ok(r.ui->takePhrase(1, r.ui->phrases().at(r.ui->phrases().next(-1, 1, kind))), "another lane on the bank's first of that kind");
+    r.turn(2, -1); ok(b.phrase == kOwnPhraseId0 && b.len == 12, "one click back round the end, and it plays MINE 1 too");
+    // the table: eight of them, and scrolling can't push one out
+    a.source = SRC_STEPS; b.source = SRC_STEPS;
+    r.ui->layerDown(0); r.ui->layerUp(0);
+    for (int i = 1; i < cap::kOwnPhrases; ++i) r.shiftKey(Key::Ok);
+    ok(has(r.toast(), "MINE 8 KEPT"), "eight: " + r.toast());
+    for (int i = 0; i < r.ui->phrases().count(); ++i) r.ui->takePhrase(1, r.ui->phrases().at(i));
+    int own = 0;
+    for (int k = 0; k < cap::kOwnPhrases; ++k) own += findPhrase(*r.pj, (uint16_t)(kOwnPhraseId0 + k)) >= 0;
+    ok(own == cap::kOwnPhrases, "the whole bank scrolled past, all eight still there");
+    b.source = SRC_PHRASE; b.phrase = kOwnPhraseId0;
+    r.shiftKey(Key::Ok); ok(has(r.toast(), "MINE 2 REPLACED"), "a ninth takes the first no lane plays, and says so: " + r.toast());
+    g.lanes[0].euK = 0; for (int i = 0; i < a.len; ++i) stepAt(g, 0, i).flags = 0;
+    r.shiftKey(Key::Ok); ok(has(r.toast(), "IS EMPTY"), "nothing to keep: " + r.toast());
+}
+
+static void testSourceKnobs() {
+    Rig r;
+    r.key(Key::Osc2);
+    LaneHead& h = r.pj->grounds[r.tp.pat].lanes[r.ui->sel()];
+    h.source = SRC_WORLD; h.pitch = (uint8_t)Follow::Chord;
+    ok(r.labels(0) == "SOURCE,COMBINE,CHANNEL,RANGE" && r.labels(4) == "STRAY,REACH,PITCH,BASE", "a world lane: " + r.labels(0) + " / " + r.labels(4));
+    r.turn(3, 4); r.turn(4, 10); r.turn(5, 3);
+    ok(h.range == 4 && h.stray == 10 && h.reach == 3 && r.val(4) == "10%" && r.val(5) == "+3", "RANGE, STRAY and REACH turn the lane's");
+    r.turn(3, 99); ok(h.range == lim::kRange.hi, "RANGE stops at its limit");
+    h.pitch = (uint8_t)Follow::Free;
+    r.turn(4, 5); ok(h.stray == 10 && r.cell(3).dis && r.cell(4).dis && r.cell(5).dis && has(r.toast(), "PITCH FREE"), "FREE: they do nothing and say why: " + r.toast());
+    h.source = SRC_EUCLID; h.energy = ER_BOTH;
+    ok(r.label(3) == "FILL" && r.val(3) == "BOTH" && r.label(4) == "STRAY" && r.label(5) == "LENGTH", "Euclid: FILL and STRAY in the free places");
+    r.turn(3, -1); ok(h.energy == ER_RATCHET && r.val(3) == "ROLL", "FILL: ROLL");
+    h.source = SRC_PHRASE;
+    ok(r.label(5) == "LENGTH", "a phrase lane keeps LENGTH on face one");
+    r.key(Key::Right);
+    ok(r.ui->face() == 1 && r.labels(0) == "PITCH,BASE,RANGE,STRAY" && r.labels(4).substr(0, 11) == "REACH,FILL,", "NOTES: " + r.labels(0) + " / " + r.labels(4));
+    h.pitch = (uint8_t)Follow::Key; h.range = 2;
+    r.turn(5, -1); ok(h.energy == ER_ACCENT, "FILL turns on a phrase lane");
+    r.turn(2, 3); ok(h.range == 2 && r.cell(2).dis && has(r.toast(), "WORLD LANES"), "RANGE is a world's, and says so: " + r.toast());
+    h.source = SRC_WORLD; h.combine = COMB_WORLD;
+    r.turn(2, 3); ok(h.range == 5, "and turns on a world lane");
+    ok(r.cell(5).dis, "where FILL has no steps to answer with");
+    r.key(Key::Osc2); r.key(Key::Osc2); ok(r.ui->face() == 0, "the key opens face one again");
+}
+
 // PART moves to another part's lane: a lock open on the old lane closes, as any lane change closes it (#56). Before, the lock stayed on lane 1
 // (part A) while the SOUND pages showed part B, and a turn wrote part B's page into a lane 1 step.
 // UiFrameState (#59 step 4): one copy of what the interrupt moves, and the cells, as the live accessors give them
@@ -6424,115 +6528,8 @@ static void testPhrasePrint() {
     ok(on > 0 && chords == on, "a printed chord phrase: every hit holds a chord (" + std::to_string(chords) + " of " + std::to_string(on) + ")");
 }
 
-// SOURCE's note and FILL knobs (roadmap audit M2, M7): RANGE, STRAY, REACH on a world lane, STRAY and FILL on one with steps, greyed with a reason on FREE
-// M1: the settings of a step no knob reached. NUDGE, RATCHET, ENERGY and PLAYS turn the step under the cursor; an empty step gets its note first
-static void testStepKnobs() {
-    Rig r;
-    LaneHead& h = r.pj->grounds[r.tp.pat].lanes[0];
-    h.source = SRC_STEPS;
-    r.step();
-    StepCore& s = stepAt(r.pj->grounds[r.tp.pat], 0, 0);
-    s.flags = 0;
-    ok(r.cell(0).idle && r.cell(5).idle, "an empty step's knobs rest");
-    r.turn(0, -6); ok(stepOn(s) && s.micro == -6 && r.val(0) == "-25% EARLY", "NUDGE puts the note there and pulls it a quarter step early: " + r.val(0));
-    r.key(Key::SongK); ok(!stepOn(s) && s.micro == 0, "one UNDO takes note and nudge back");
-    r.turn(5, 1); ok(stepOn(s), "so does VELOCITY");
-    r.turn(0, 99); ok(s.micro == lim::kMicro.hi && r.val(0) == "+46% LATE", "NUDGE stops short of the next line: " + r.val(0));
-    r.turn(0, -11); ok(r.val(0) == "ON GRID", "and in the middle it is on the grid: " + r.val(0));
-    r.turn(1, 2); ok(ratchet(s) == 3 && r.val(1) == "3 HITS" && energyLo(s) == EN_BREAK && energyHi(s) == EN_PEAK, "RATCHET, and the ENERGY window beside it stays: " + r.val(1));
-    ok(r.val(2) == "ALL" && r.val(3) == "ALWAYS", "a new step plays at every Energy, always");
-    const char* const up[] = {"GROUND UP", "LIFT UP", "PEAK", "PEAK"};
-    for (const char* w : up) { r.turn(2, 1); ok(r.val(2) == w, std::string("ENERGY up: ") + w + ", " + r.val(2)); }
-    const char* const down[] = {"LIFT UP", "GROUND UP", "ALL", "TO LIFT", "LIFT", "GROUND-LIFT", "GROUND", "TO GROUND", "BREAK", "BREAK"};
-    for (const char* w : down) { r.turn(2, -1); ok(r.val(2) == w, std::string("ENERGY down: ") + w + ", " + r.val(2)); }
-    ok(ratchet(s) == 3 && energyLo(s) == EN_BREAK && energyHi(s) == EN_BREAK, "and the hits beside it stay");
-    const char* const plays[] = {"FILL", "NOT FILL", "FIRST", "1 OF 2", "2 OF 2", "1 OF 3", "2 OF 3", "3 OF 3", "1 OF 4"};
-    for (const char* w : plays) { r.turn(3, 1); ok(r.val(3) == w, std::string("PLAYS: ") + w + ", " + r.val(3)); }
-    ok(s.cond == condAofB(1, 4), "1 OF 4 is A of B");
-    for (int i = 0; i < 60; ++i) r.turn(3, 1);
-    ok(s.cond == condAofB(8, 8) && r.val(3) == "8 OF 8", "and stops at 8 OF 8: " + r.val(3));
-    for (int i = 0; i < 60; ++i) r.turn(3, -1);
-    ok(s.cond == COND_ALWAYS, "every stop on the way back");
-    h.arp.mode = 1;
-    r.turn(1, 1); ok(ratchet(s) == 3 && r.cell(1).dis && has(r.toast(), "ARP SPLITS"), "an arpeggio splits the step itself: " + r.toast());
-    h.arp.mode = 0;
-    r.key(Key::Osc2);
-    ok(r.labels(0) == "SOURCE,HITS,ROTATE,FILL" && r.cell(2).dis, "HITS and ROTATE are SOURCE's: " + r.labels(0));
-    r.turn(1, 1); ok(h.source == SRC_EUCLID && !r.cell(2).dis, "HITS makes a rhythm, and ROTATE turns it round");
-}
-
-// M13: a lane's own steps kept as a phrase of the project: every lane can scroll to it, and it plays the hits the steps played
-static void testOwnPhrase() {
-    Rig r;
-    r.key(Key::Osc2);
-    Ground& g = r.pj->grounds[r.tp.pat];
-    LaneHead &a = g.lanes[0], &b = g.lanes[1];
-    a.source = SRC_EUCLID; a.len = 12; a.euK = 5; a.euR = 0;
-    stepAt(g, 0, 1).flags ^= kStepOn; stepAt(g, 0, 1).micro = 4; stepAt(g, 0, 1).energy = packEnergy(EN_BREAK, EN_PEAK, 3);
-    r.shiftKey(Key::Ok);
-    const Phrase* ph = phraseAt(*r.pj, kOwnPhraseId0);
-    ok(ph && ph->len == 12 && has(r.toast(), "MINE 1 KEPT") && a.source == SRC_EUCLID, "kept, and the lane plays on: " + r.toast());
-    int wrong = 0;
-    for (int i = 0; ph && i < 12; ++i) wrong += stepOn(ph->steps[i]) != stepPlays(g, 0, i, false);
-    ok(ph && !wrong && ph->steps[1].micro == 4 && ratchet(ph->steps[1]) == 3, "its hits are the rhythm's and the taps', nudge and ratchet with them: " + std::to_string(wrong));
-    r.key(Key::SongK); ok(!phraseAt(*r.pj, kOwnPhraseId0), "one UNDO takes it out");
-    r.shiftKey(Key::Ok);
-    while (r.val(0) != "PHRASE") r.turn(0, 1);
-    ok(a.phrase == kOwnPhraseId0 && r.val(2) == "MINE 1", "SOURCE turned to PHRASE: the lane plays its own: " + r.val(2));
-    r.shiftKey(Key::Ok); ok(has(r.toast(), "LANE'S STEPS"), "a phrase lane has no steps of its own to keep: " + r.toast());
-    r.ui->layerDown(1); r.ui->layerUp(1);
-    r.pj->sounds[1].role = r.pj->sounds[0].role;
-    b.source = SRC_PHRASE; b.phrase = 0;
-    const uint8_t kind = phraseAt(*r.pj, kOwnPhraseId0)->kind;
-    ok(r.ui->takePhrase(1, r.ui->phrases().at(r.ui->phrases().next(-1, 1, kind))), "another lane on the bank's first of that kind");
-    r.turn(2, -1); ok(b.phrase == kOwnPhraseId0 && b.len == 12, "one click back round the end, and it plays MINE 1 too");
-    // the table: eight of them, and scrolling can't push one out
-    a.source = SRC_STEPS; b.source = SRC_STEPS;
-    r.ui->layerDown(0); r.ui->layerUp(0);
-    for (int i = 1; i < cap::kOwnPhrases; ++i) r.shiftKey(Key::Ok);
-    ok(has(r.toast(), "MINE 8 KEPT"), "eight: " + r.toast());
-    for (int i = 0; i < r.ui->phrases().count(); ++i) r.ui->takePhrase(1, r.ui->phrases().at(i));
-    int own = 0;
-    for (int k = 0; k < cap::kOwnPhrases; ++k) own += findPhrase(*r.pj, (uint16_t)(kOwnPhraseId0 + k)) >= 0;
-    ok(own == cap::kOwnPhrases, "the whole bank scrolled past, all eight still there");
-    b.source = SRC_PHRASE; b.phrase = kOwnPhraseId0;
-    r.shiftKey(Key::Ok); ok(has(r.toast(), "MINE 2 REPLACED"), "a ninth takes the first no lane plays, and says so: " + r.toast());
-    g.lanes[0].euK = 0; for (int i = 0; i < a.len; ++i) stepAt(g, 0, i).flags = 0;
-    r.shiftKey(Key::Ok); ok(has(r.toast(), "IS EMPTY"), "nothing to keep: " + r.toast());
-}
-
-static void testSourceKnobs() {
-    Rig r;
-    r.key(Key::Osc2);
-    LaneHead& h = r.pj->grounds[r.tp.pat].lanes[r.ui->sel()];
-    h.source = SRC_WORLD; h.pitch = (uint8_t)Follow::Chord;
-    ok(r.labels(0) == "SOURCE,COMBINE,CHANNEL,RANGE" && r.labels(4) == "STRAY,REACH,PITCH,BASE", "a world lane: " + r.labels(0) + " / " + r.labels(4));
-    r.turn(3, 4); r.turn(4, 10); r.turn(5, 3);
-    ok(h.range == 4 && h.stray == 10 && h.reach == 3 && r.val(4) == "10%" && r.val(5) == "+3", "RANGE, STRAY and REACH turn the lane's");
-    r.turn(3, 99); ok(h.range == lim::kRange.hi, "RANGE stops at its limit");
-    h.pitch = (uint8_t)Follow::Free;
-    r.turn(4, 5); ok(h.stray == 10 && r.cell(3).dis && r.cell(4).dis && r.cell(5).dis && has(r.toast(), "PITCH FREE"), "FREE: they do nothing and say why: " + r.toast());
-    h.source = SRC_EUCLID; h.energy = ER_BOTH;
-    ok(r.label(3) == "FILL" && r.val(3) == "BOTH" && r.label(4) == "STRAY" && r.label(5) == "LENGTH", "Euclid: FILL and STRAY in the free places");
-    r.turn(3, -1); ok(h.energy == ER_RATCHET && r.val(3) == "ROLL", "FILL: ROLL");
-    h.source = SRC_PHRASE;
-    ok(r.label(5) == "LENGTH", "a phrase lane keeps LENGTH on face one");
-    r.key(Key::Right);
-    ok(r.ui->face() == 1 && r.labels(0) == "PITCH,BASE,RANGE,STRAY" && r.labels(4).substr(0, 11) == "REACH,FILL,", "NOTES: " + r.labels(0) + " / " + r.labels(4));
-    h.pitch = (uint8_t)Follow::Key; h.range = 2;
-    r.turn(5, -1); ok(h.energy == ER_ACCENT, "FILL turns on a phrase lane");
-    r.turn(2, 3); ok(h.range == 2 && r.cell(2).dis && has(r.toast(), "WORLD LANES"), "RANGE is a world's, and says so: " + r.toast());
-    h.source = SRC_WORLD; h.combine = COMB_WORLD;
-    r.turn(2, 3); ok(h.range == 5, "and turns on a world lane");
-    ok(r.cell(5).dis, "where FILL has no steps to answer with");
-    r.key(Key::Osc2); r.key(Key::Osc2); ok(r.ui->face() == 0, "the key opens face one again");
-}
-
 int main() {
-    shippedPresets();
-    testStepKnobs();
-    testOwnPhrase();
-    testSourceKnobs();   // the library, as the card would give it
+    shippedPresets();   // the library, as the card would give it
     testPhrasePrint();
     testBrowseEngines();
     testKickHoldsTheFloor();
@@ -6581,6 +6578,9 @@ int main() {
     testFrameShowsGestures();
     testThreeBarsAndGrounds();
     testMixHold();
+    testStepKnobs();
+    testOwnPhrase();
+    testSourceKnobs();
     testWorldPage();
     testPickedWorldPlays();
     testPasteHoldsAudio();
