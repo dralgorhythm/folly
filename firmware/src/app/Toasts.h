@@ -185,6 +185,7 @@
     X(OldSoundsConverted, "# OLD SOUNDS CONVERTED")         \
     X(SavedToSlot, "SAVED TO SLOT #")                       \
     X(OverwroteSlot, "OVERWROTE SLOT #")                    \
+    X(SongNotSaved, "@ NOT SAVED")                          \
     X(SongCopied, "@ COPIED")                               \
     X(SampleMemoryFull, "SAMPLE MEMORY FULL")               \
     X(PresetsIgnored, "PRESETS IGNORED: #")                 \
