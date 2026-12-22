@@ -65,11 +65,13 @@ runf "phrases:|FAILED" python3 tools/phrases.py check $nobuild
 built runf "reported|FAILED" python3 tools/phrases.py --self-test
 
 # The measuring checks run when something that could change a sound's level did, so the rest of the work does not wait for them; always on main.
+# card_kit and preset_lab, which do the measuring, are built from all of the firmware but the panel, the views and the board, so all of it counts.
 sounds_changed() {
-    local base; base=$(git merge-base origin/main HEAD 2>/dev/null) || return 0
+    local base; base=$(git merge-base origin/main HEAD 2>/dev/null) ||
+        { git rev-parse -q --verify HEAD^2 >/dev/null && base=$(git rev-parse -q --verify HEAD^1); } || return 0   # CI's checkout of a PR: main with the PR merged in
     [ "$base" = "$(git rev-parse HEAD)" ] && git diff --quiet HEAD && return 0
-    git diff --name-only "$base" | grep -vE '^firmware/src/app/(Ui[A-Za-z]*\.|modes/|KeyMap|LedRules|Toasts|Undo|MidiExport)' |   # (the panel: it plays nothing)
-        grep -qE '^(firmware/src/(audio|core|dsp|engines|app)/|content/|tools/(card_|engine_|phrase_|sample_|sound_|prs|check_all)|tests/(app/(card_kit|Loudness|Place)|engines/preset_lab))'
+    git diff --name-only "$base" | grep -vE '^firmware/src/(app/(Ui[A-Za-z]*\.|modes/|KeyMap|LedRules|Toasts|Undo|MidiExport)|views/|board/|codec/)' |
+        grep -qE '^(firmware/(src|dsp)/|content/|tools/(card_|engine_|phrase_|sample_|sound_|prs|check_all)|tests/(CMakeLists|app/(card_kit|Loudness|Place|PresetHost|test_audible)|engines/(preset_lab|EngineHost|Measure)))'
 }
 
 step "factory engine presets (content/engines: the data against the engines, the files it bakes, the E1 E4 E6 render lints)"
@@ -85,7 +87,7 @@ runf "feature_sets:" python3 tools/feature_sets.py check $nobuild
 built runf "FAILED|MISSED" python3 tools/feature_sets.py --self-test
 
 step "the card's kits (content/kits/card: the data, each sound's level, and the .KIT files it writes)"
-built runf "card_kits:|FAILED" python3 tools/card_kits.py check
+if [ $text = 1 ] || ! sounds_changed; then echo "left out: it measures, and no sound changed"; else runf "card_kits:|FAILED" python3 tools/card_kits.py check; fi
 built runf "reported|FAILED" python3 tools/card_kits.py --self-test
 
 step "data packs (content/packs/*: PACK.NPK is what src bakes to and reads back; damaged packs refused)"
