@@ -1519,6 +1519,10 @@ void Ui::layerUp(int i) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 
+// The pages whose picture moves between steps while it plays, so they are drawn at the display's own pace and not once a 16th (8 frames a second at
+// 120 BPM). A page joins when its frame while playing fits that pace (docs/LEDGER.md, Screens).
+static bool movesBetweenSteps(Mode m) { return m == Mode::World; }
+
 void Ui::tick() {
     if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; say(Toast::KitTookTweak); }
     if (tp_.kit.settled != tp_.kit.landed) undo_.follows();
@@ -1594,6 +1598,7 @@ void Ui::tick() {
     if (shiftMap() != shiftMapShown_) { shiftMapShown_ = !shiftMapShown_; dirty(); }
     const int shown = tp_.playing ? tp_.shownStep : -1;
     if (shown != lastShown_) { lastShown_ = shown; dirty(); }
+    if (tp_.playing && movesBetweenSteps(ps.mode)) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
     if ((ps.mode == Mode::Mixer || (ps.mode == Mode::Listen && tp_.playing)) && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }   // (LISTEN: its tracks move)
     if (ps.mode == Mode::Record) {
         Toast m;
