@@ -171,6 +171,7 @@ const WorldDesc kDesc = {
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
     reset, tick, draw, nullptr,
+    kPreset, kPresets, Ear::Needs,
 };
 
 const WorldPreset kPreset[kPresets] = {

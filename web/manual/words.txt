@@ -18,6 +18,10 @@ CYCLE: Makes the world repeat after this many bars. OFF lets it run on.
 MISCHIEF: The only randomness. At 0 the world does the same thing every time.
 QUANTIZE: Pulls the world's hits onto the grid.
 CHANNEL: Which of the world's voices this lane listens to.
+WORLD: Which world is in this slot.
+PRESET: One of the world's four starting points.
+SEED: Another roll of the same dice.
+HEARS: The lane the world listens to.
 
 [SOURCE]
 SOURCE: Where the lane's hits come from.
@@ -27,8 +31,7 @@ LENGTH: How many steps before the lane repeats.
 PITCH: What the lane's notes follow: FREE, KEY, CHORD, or AUTO, which picks by the kind of sound.
 BASE: Where in the key or chord the lane sits. Only when PITCH follows one.
 COMBINE: How the world and the lane's own steps mix.
-WORLD: Which world is in this slot.
-SEED: Another roll of the same dice.
+CHANNEL: Which of the world's voices this lane listens to.
 LANE: The lane to follow.
 KIND: Which kind of phrase to look through.
 PHRASE: The phrase. It lands on the bar; with SHIFT, at the next step.
