@@ -313,11 +313,12 @@ class CardTable {
     // Whether a lane-kind move can be heard on a lane like this. The sequencer applies a rate only where it reads the lane's own steps, and
     // a mask or a chop where a step or a phrase plays; a world's hits pass all three by (Sequencer::step, phraseLane).
     static bool fits(CardDo w, const LaneHead& h);
+    static constexpr bool fitsAnyLane(CardDo w) { return w != CardDo::NextPhrase && w != CardDo::Rate && w != CardDo::Repeat && w != CardDo::Mask && w != CardDo::Replay; }
     // Whether a continuous move has anywhere to go: its value is not already at the end `by` pushes it to.
     static bool room(Project& pj, Ground& g, const CardMove& m, int by, const Overlay* over);
 
-    // Whether every move card `d` makes on role `tg` works on a lane like this: the role is one lane for the whole card.
-    static bool fitsCard(const CardDef& d, CardTarget tg, const LaneHead& h);
+    // The lanes that play and that every move card `d` makes on role `tg` works on, a bit each: the role is one lane for the whole card.
+    DBOY_COLD static uint32_t mayTake(const Project& pj, const Ground& g, CardTarget tg, const CardCtx& c, const CardDef& d);
     // The lanes a lane-kind effect targets, as a bit each. A role (busiest, quietest, lowest, highest) is picked among the lanes that play
     // and that every move the card makes on that role works on, so a rate card never spends itself on a lane a world plays; and among
     // those, the ones that sounded in the last bar when any did, so "the quietest lane" is one that can be heard.
