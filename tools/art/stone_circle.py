@@ -12,7 +12,9 @@ def paint():
     for y0, c in ((26, SKY1), (42, SKY2), (56, SKY3)):
         for k, lv in enumerate((1, 2, 3)): p.dither((p.yy >= y0 + 2 * k) & (p.yy < y0 + 2 * k + 2), c, lv)
         p.m(p.yy >= y0 + 6, c)
-    for _ in range(46): p.rect(x := int(R.integers(2, W - 2)), y := int(R.integers(2, 48)), x + 1, y + 1, STAR)
+    for _ in range(46):
+        x, y = int(R.integers(2, W - 2)), int(R.integers(2, 48))
+        if not (x < 100 and 32 < y): p.rect(x, y, x + 1, y + 1, STAR)   # none where the page has its words
     m = p.ell(106.5, 38.5, 9, 9); p.m(m, MOON); p.m(m & p.ell(111.5, 36.5, 8.4, 8.4), SKY2)   # a thin moon, low on the left
     # far woods, then the hill the folly stands on
     p.m(p.ridge(63 + wobble(W, 2.2, 3, 9)) & (p.yy < HORIZON + 4), FAR)

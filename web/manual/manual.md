@@ -87,7 +87,7 @@ You cannot break it. To start again, open {{key:PROJECTS}} and load `DEMO` once 
 ## first | Make a first beat
 
 1. Open {{key:PROJECTS}}. Turn {{knob:PROJECTS/ROW}} to one of the new songs, `NEW 1` and on. They stand in six packs, and {{knob:PROJECTS/PACK}} goes from one pack to the next.
-2. Each is a Starter: a small beginning, with a kit, an idea and a few cards. Pick one and press {{key:PLAY}}: it loads, takes you home and plays. {{key:OK}} loads it and waits. Bare Bones is the plainest: a kick, a snare and a hat. To start from nothing, pick `EMPTY SONG`, after the last of them: ten sounds and no notes.
+2. Each is a Starter: a small beginning, with a kit, an idea and a few cards. Pick one and press {{key:PLAY}}: it loads, takes you home and plays. {{key:OK}} loads it and waits. Bare Bones is the plainest: a kick, a snare and a hat. To start from nothing, pick `EMPTY SONG`, one step before the first of them: ten sounds and no notes.
 3. Tap a lane key to pick a drum, then press {{key:STEP}}. The lane keys are now steps 1 to 8. Tap them on and off. 9 and 10 turn the page.
 4. Press {{key:HOME}}, pick another lane, press {{key:SOURCE}} and turn {{knob:SOURCE/HITS}}. The lane gets that many hits, spread evenly.
 5. Want another sound? Press {{key:SOUNDS}}, turn {{knob:SOUNDS/SCROLL}}, listen, and press {{key:OK}}.
@@ -123,7 +123,7 @@ A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all t
 
 Some Starters bring their next parts with them: Ground 2 lifts the song and Ground 3 breaks it down, on the same sounds and in the same key. Go to the break, hold {{key:FILL}} for its last bar, and go back to the lift.
 
-To build the next part from this one, hold {{key:SHIFT}} and press {{key:FACE ON}} on HOME: a copy goes into the next empty Ground, and Folly goes there with you. {{key:SHIFT}} with {{key:COPY}} copies a whole Ground too, and with {{key:PASTE}} puts it down anywhere, in another song as well. Hold {{key:CLEAR}} for a second to empty one; the sounds stay.
+To build the next part from this one, hold {{key:SHIFT}} and press {{key:FACE ON}} on HOME: a copy goes into the next empty Ground, and Folly goes there with you. {{key:SHIFT}} with {{key:COPY}} copies a whole Ground too, and with {{key:PASTE}} puts it down anywhere, in another song as well. There it plays on that song's sounds, and brings its own for lanes that have none. Hold {{key:CLEAR}} for a second to empty one; the sounds stay.
 
 ## step | Steps
 
@@ -497,13 +497,13 @@ To take a card of yours to another song, pick it on the table and press {{key:CO
 
 {{shot:project|The shelf. The demo and the new songs are at the left, your own songs are at the right.}}
 
-{{key:PROJECTS}} is a shelf of tapes: `DEMO`, a new song from each of the {{word:starters}} Starters, one empty song, and room for {{n:song slots}} of yours.
+{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, and room for {{n:song slots}} of yours.
 
 {{knobs:PROJECTS}}
 
-- {{key:SHIFT}} with {{knob:PROJECTS/ROW}} goes from one end of the shelf to the other in four stops: `DEMO`, the new songs, yours, and `EXPORT`.
+- {{key:SHIFT}} with {{knob:PROJECTS/ROW}} goes from one end of the shelf to the other in four stops: `DEMO`, the new songs with `EMPTY SONG` first, yours, and `EXPORT`.
 - {{key:OK}} loads the tape. {{key:UNDO}} brings back the song you were on, with every change you had made. While a song has unsaved changes, a small red dot sits beside the page name on every page, and its tape here says NOT SAVED.
-- While a song plays, the next one comes in without a stop. The old song plays to the end of its bar, and the new one starts on that bar line. {{key:UNDO}} changes back the same way, on the bar, and {{key:SHIFT}} with {{key:UNDO}} brings the new one again.
+- While a song plays, the next one comes in without a stop. The old song plays to the end of its bar, and the new one starts on that bar line. A song with a song row plays its row from the first part, so one finished song follows another; a song without one loops its first Ground. {{key:UNDO}} changes back the same way, on the bar, and {{key:SHIFT}} with {{key:UNDO}} brings the new one again.
 - {{key:SHIFT}} with {{key:OK}} saves. If another song is there, it asks first.
 - {{key:CLEAR}}, twice, deletes one of your songs from the card.
 

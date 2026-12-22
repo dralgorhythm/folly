@@ -138,6 +138,7 @@
     X(NoEmptyGround, "NO GROUND IS EMPTY")                   \
     X(LaneCopied, "LANE # COPIED")                          \
     X(PastedToPattern, "PASTED TO GROUND #")                 \
+    X(PastedSoundsDiffer, "PASTED, SOUNDS DIFFER")           \
     X(PastedToLane, "PASTED TO LANE #")                     \
     X(PastedLocksLost, "PASTED, SOME LOCKS LOST")           \
     X(LockCleared, "LOCK CLEARED")                          \

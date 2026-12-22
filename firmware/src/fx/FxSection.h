@@ -29,7 +29,7 @@ class FxSection {
     enum Eff { DELAY, REVERB, CHORUS, EFFECTS };
 
     void init(float sampleRate);   // allocates the delay lines and the reverb network: boot only
-    void apply(const app::FxSettings& fx, int bpm);   // control rate: only what changed is pushed on
+    void apply(const app::FxSettings& fx, int bpm, uint32_t made = 0);   // control rate: only what changed is pushed on. `made`: which composition `fx` is (Resolver::made; 0: not known), so the same one is not compared again
     // What the CPU governor has taken from the effects (bit n = cost::Action n; cost/Degrade.h): the shared ones in `fxMask`, each part's amp in
     // `ampMask[p]`. The settings stay as they are; the effect is bypassed (faded out and not run) until the ladder gives it back.
     void setDegrade(uint16_t fxMask, const uint16_t ampMask[kSounds]);
@@ -137,6 +137,7 @@ class FxSection {
     float peak_[EFFECTS] = {};
     bool inited_ = false;
     app::FxSettings applied_;
+    uint32_t made_ = 0;   // the composition it was (apply)
     int bpm_ = 0;
     bool haveApplied_ = false;
     uint16_t degFx_ = 0, degAmp_[kSounds] = {};

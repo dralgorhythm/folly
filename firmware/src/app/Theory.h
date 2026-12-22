@@ -18,16 +18,29 @@ inline int mod(int a, int b) { const int m = a % b; return m < 0 ? m + b : m; }
 inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 inline int signOf(int v) { return v > 0 ? 1 : v < 0 ? -1 : 0; }
 
+// A note's name as the key spells it: B flat minor reads Bb, Db, Eb, not A#, C#, D#. For the screen only: a file, a MIDI message and a
+// Starter's key are numbers or kNoteNames. A minor key's raised seventh is a sharp in a flat key too (C# in D minor).
+__attribute__((noinline)) inline const char* spelt(int m, int key, int scale) {
+    static constexpr uint8_t kMajor[] = {0, 0, 3, 10, 8, 7, 5, 1, 3, 3, 0, 3, 3};   // from the key up to the major key of its signature, per kScales (OFF's chords are MAJOR's)
+    static constexpr char kFlats[] = "Db\0Eb\0Gb\0Ab\0Bb";
+    const int pc = mod(m, 12), major = mod(key + kMajor[scale], 12);
+    // F, Bb, Eb, Ab and Db have flats. Six of either: F# and B stay sharp, Eb minor flat.
+    const bool flats = major == 6 ? key != 6 && key != 11 : (1 << major & (1 << 5 | 1 << 10 | 1 << 3 | 1 << 8 | 1 << 1)) != 0;
+    return flats && kNoteNames[pc][1] && pc != mod(key + 11, 12) ? kFlats + (pc - 1) / 2 * 3 : kNoteNames[pc];
+}
+// `in`: whatever has the key and the scale, the project.
+template <class P> inline const char* spelt(int m, const P& in) { return spelt(m, in.key, in.scale); }
+
 // "C4" = MIDI 60.
-template <int N>
-inline void noteName(Str<N>& out, int m) {
-    out.add(kNoteNames[mod(m, 12)]).num(floorDiv(m, 12) - 1);
+template <int N, class P>
+inline void noteName(Str<N>& out, int m, const P& in) {
+    out.add(spelt(m, in)).num(floorDiv(m, 12) - 1);
 }
 
 // The same note as the tracker prints it, three characters: "C-4", "C#4". (Below octave 0, which only a low root reaches: "C_1", "C#_1".)
-template <int N>
-inline void trackerNoteName(Str<N>& out, int m) {
-    const char* n = kNoteNames[mod(m, 12)];
+template <int N, class P>
+inline void trackerNoteName(Str<N>& out, int m, const P& in) {
+    const char* n = spelt(m, in);
     const int o = floorDiv(m, 12) - 1;
     out.add(n);
     if (o < 0) out.ch('_');
@@ -306,27 +319,27 @@ inline int chordType(const int* iv, int n) {
     return -1;
 }
 
-// "Dm7": the root's name and tonal's symbol (a major triad is just "D"); "D?" when the type has no name. Sharps, as kNoteNames.
-template <int N>
-inline void chordName(Str<N>& out, int root, int type) {
-    out.add(kNoteNames[mod(root, 12)]).add(type >= 0 && type < kChordTypeCount ? kChordTypes[type].symbol : "?");
+// "Dm7": the root's name and tonal's symbol (a major triad is just "D"); "D?" when the type has no name.
+template <int N, class P>
+inline void chordName(Str<N>& out, int root, int type, const P& in) {
+    out.add(spelt(root, in)).add(type >= 0 && type < kChordTypeCount ? kChordTypes[type].symbol : "?");
 }
 
 // The same from the chord's notes, so that one with no name of its own has the name it has over another bass: the five-note scales' chords are
 // inversions, "F#m/A". "A?" is left for the few with no name at all.
-template <int N>
-inline void chordName(Str<N>& out, int root, const int* iv, int n) {
+template <int N, class P>
+inline void chordName(Str<N>& out, int root, const int* iv, int n, const P& in) {
     int type = chordType(iv, n);
     for (int k = 1; k < n && type < 0; ++k) {
         int over[kMaxChordNotes];
         for (int i = 0; i < n; ++i) over[i] = iv[i] - iv[k];
         const int t = chordType(over, n);
         if (t < 0) continue;
-        chordName(out, root + iv[k], t);
-        out.ch('/').add(kNoteNames[mod(root, 12)]);
+        chordName(out, root + iv[k], t, in);
+        out.ch('/').add(spelt(root, in));
         return;
     }
-    chordName(out, root, type);
+    chordName(out, root, type, in);
 }
 
 // "IIm7": the degree as an upper-case numeral and tonal's symbol, as tonal's Progression writes a major key's chords. Counted

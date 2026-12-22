@@ -21,7 +21,8 @@ enum Param : uint8_t {
 // Units: TUNE in tenths of a MIDI semitone (690 = A4 440 Hz), the carrier of the chord's root. RATIO picks the modulator : carrier ratio from
 // kRatios (Fm.cpp); FINE detunes the modulator in tenths of a semitone. INDEX, FEEDBACK, VEL IDX, SUSTAIN 0..1000. IDX DECAY: ms for the
 // index to fall 60 dB. ATTACK: ms, linear. DECAY: ms from the attack's top to -60 dB (or to SUSTAIN). RELEASE: ms to -60 dB after release().
-enum Chord : uint8_t { kOff, kOct, kFifth, kSus4, kMajor, kMinor, kMaj7, kMin7, kDom7, kStack };
+enum Chord : uint8_t { kOff, kOct, kFifth, kSus4, kMajor, kMinor, kMaj7, kMin7, kDom7, kStack,
+                       kDim, kHalfDim, kSus2, kAug, kChordTypes };   // from kDim on: only a step's own chord asks for them (chordWithin), CHORD's knob stops at STACK
 constexpr int kMaxNotes = 4;          // pairs in one voice (the largest chord)
 constexpr float kDeclickMs = 1.5f;    // a re-strike fades the old voice's last value out over this (kernel bounds: 1 to 2 ms)
 
@@ -33,6 +34,9 @@ extern const int kPresetCount;
 // The chord's intervals in semitones (n of them, the root first), for the tests.
 const int8_t* chordNotes(int chord, int* n);
 constexpr bool wholeChord(int chord) { return chord > kFifth; }   // a chord of three notes or more: with OCT or FIFTH a voice is still one note
+// The chord a voice plays for a step's own chord, given as its pitch classes over the root (bit k: k semitones up): the fullest one of three notes or
+// more that has no note outside them, so it is never out of the step's key; a ninth plays as its seventh chord (kMaxNotes). kOff: there is none.
+int chordWithin(uint32_t classes);
 float ratioOf(int ratio);
 
 }  // namespace fm

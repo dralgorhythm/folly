@@ -94,6 +94,17 @@ class Sequencer {
     int pending() const { return q_.count(); }
     // A step line falls in the block of `frames` that comes next: the dearest one there is, so what can wait does (audio interrupt).
     bool lineAhead(int frames) const { return running_ && tp_.gstep >= 0 && ticks_.sampleOfStep((uint32_t)(tp_.gstep + 1)) < (double)clock_ + frames; }
+    // The clock sent out (audio/Instrument.cpp runClock): this run has begun, and where tick `n` of it falls, six to a step, unswung. Asked no
+    // further ahead than the next step's line, which no change of tempo moves.
+    // CLOCK is INT again while it plays: the run goes on from where the clock outside left it, `ticks` of its ticks before the next step. The time it
+    // may have stood still is gone, and no step is made up.
+    void clockInside(int ticks);
+    bool begun() const { return running_ && tp_.playGen == gen_; }
+    double clockTickAt(uint32_t n) const {
+        const uint32_t s = n / 6;
+        const double at = ticks_.sampleUnswung(s);
+        return n % 6 ? at + (ticks_.sampleUnswung(s + 1) - at) * (n % 6) / 6.0 : at;
+    }
     // The last block's step line changed the sounds (a kit, a knob of the song's): its notes are for what is bound after it.
     bool soundsLanded() const { return soundsLanded_; }
     int landingsWaiting() const { return tp_.due.waiting(); }   // taken from Transport::landings, not landed yet
@@ -250,7 +261,7 @@ class Sequencer {
     // a root to the key (SampleLib::keyShift), so degree 0 sounds the key. An untagged sample plays the same intervals from its own pitch.
     int smpTonic(int li) const { return laneTonic(laneRoot(li), pj_.key); }
     void toTonic(int li, int* notes, int n) const;   // (out of line: the step block pays one flag test)
-    int8_t toRoot(int li, Follow f, bool smp, int stepNote, core::Tick t, const int* notes, int n);
+    int chordStep(NoteStart& first, int li, Follow f, int stepNote, core::Tick t, const int* notes, int n, Lock* sl, int ns);
     // Which pass of lane li step line `place` of the playing Ground is in, counted since the Ground landed (or PLAY): what COND_FIRST and A of B
     // read. A lane shorter than its Ground passes several times in each of the Ground's; `place` may be groundLen() (the next pass's first line).
     uint32_t lanePass(int li, uint32_t place) const {
@@ -405,6 +416,7 @@ class Sequencer {
     uint8_t knobSlot_ = 0;     // the slot whose knob moves are held
     bool rowFill_ = false;     // FILL is down and the row holds it
     bool rowGoes_ = false;     // the song has gone and a Ground loops: what it moved goes home at the next step line
+    bool movesLate_ = false;   // the row runs and its knob moves are not in yet (a song that came on the bar): entered when they are
     void rowTurns();           // Transport::rowNext, at a bar's end
     void rowStart(int slot);                      // PLAY: the slot to start from (Transport::startRow), its Ground
     void draftNext();   // Transport::draft, at a wrap

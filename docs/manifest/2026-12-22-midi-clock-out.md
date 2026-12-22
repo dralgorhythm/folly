@@ -1,0 +1,1 @@
+| 2026-12-22 | The MIDI clock sent out is placed by the sequencer's steps | LEDGER `stress.retune` 183431 to 192135 | Not this change's cost: the row feeds its own load to the governor, so its worst block hangs on a hair. Main (946e163d7) with that load read 0.1% higher and nothing else changed counts 191955. stress.step moved by 31 | Playing with other gear (W83) |

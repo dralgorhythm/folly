@@ -319,6 +319,18 @@ void Instrument::ctlPressure(int p, float v) {
 
 float Instrument::laneGain(int p, const int16_t* colour) const { return snd::levelOf(colour[engines::colour::LEVEL], sound(p).trim); }
 
+// One walk of the ladder for all the parts: asked part by part, with every lane's rungs taken, it was a twentieth of a block.
+void Instrument::takenAt(int level, Taken& out) {
+    for (ActionMask& a : out.actions) a = 0;
+    for (int i = 0; i < kSounds; ++i) out.sound[i] = desc_[i];
+    for (int s = 0; s < level && s < ladder_.count; ++s) {
+        const cost::Step& st = ladder_.steps[s];
+        out.actions[st.part] |= cost::bit(st.action);
+        if (st.part < kSounds) cost::apply(desc_[st.part], st.action);
+    }
+    for (int i = 0; i < kSounds; ++i) { const cost::PartState whole = out.sound[i]; out.sound[i] = desc_[i]; static_cast<cost::PartState&>(desc_[i]) = whole; }
+}
+
 void Instrument::syncParts() {
     // the degrade ladder is rebuilt when what it is made of changes; the governor keeps its level (held to the new ladder), so a
     // knob turned under load does not hand the CPU back all at once
@@ -362,13 +374,14 @@ void Instrument::syncParts() {
     // what the ladder has taken from the effects (the shared ones are its last part; the amps belong to their parts). They go at once, ahead of
     // the lanes' detail on the way to the governor's level (nextLevel), and so do voices: both save from the block they are gone
     const int goal = governor_.level() > level_ ? governor_.level() : level_;
-    if (ladderMoved || goal != seenGoal_) {
+    const bool goalMoved = ladderMoved || goal != seenGoal_;
+    Taken wanted, taken;   // at the governor's level, and at the one the lanes' detail has reached
+    if (goalMoved || anyChanged) takenAt(goal, wanted);
+    if (goalMoved) {
         seenGoal_ = goal;
         for (int i = 0; i < kSounds && !ladderMoved; ++i)   // (only a lane that has fewer: a pass over all of them costs a twentieth of a block)
-            if (cost::degraded(desc_[i], i, ladder_.steps, ladder_.count, goal).voices != cap_[i]) changed[i] = anyChanged = true;
-        ActionMask am[kSounds];
-        for (int i = 0; i < kSounds; ++i) am[i] = actionsAt(ladder_.steps, ladder_.count, goal, i);
-        fx_.setDegrade(actionsAt(ladder_.steps, ladder_.count, goal, kSounds), am);
+            if (wanted.sound[i].voices != cap_[i]) changed[i] = anyChanged = true;
+        fx_.setDegrade(wanted.actions[kSounds], wanted.actions);
     }
     const uint32_t banksGen = banks_ ? banks_->gen() : 0u;
     const bool banksMoved = banksGen != banksSeen_;              // a card bank landed or went: a PRISM lane takes its Ref again
@@ -377,8 +390,10 @@ void Instrument::syncParts() {
     // every sound's pass would rebind the same values and write the same gains, so it is skipped (W11). syncAll_ forces one whole pass.
     if (pj_->fx.comp[app::kFxDuckSource] != duckSource_) { duckSource_ = pj_->fx.comp[app::kFxDuckSource]; syncAll_ = true; }   // the old source pumps too now, the new one never does
     if (!syncAll_ && !anyChanged && !ladderMoved && banksGen == banksSeen_) return;
-    const bool all = syncAll_ || ladderMoved || banksMoved;
+    const bool all = syncAll_ || ladderMoved || banksMoved, first = syncAll_;
     syncAll_ = false;
+    if (goal != level_ && (anyChanged || ladderMoved)) takenAt(level_, taken);
+    const Taken& now = goal == level_ ? wanted : taken;
     for (int i = 0; i < kSounds; ++i) {
         if (!all && !changed[i]) continue;   // (a song turns two knobs a block: the other eight lanes are as they were)
         const core::UnitId kind = sound(i).engine;
@@ -391,11 +406,10 @@ void Instrument::syncParts() {
         }
         const bool redo = changed[i] || ladderMoved;
         if (redo) {
-            actions_[i] = actionsAt(ladder_.steps, ladder_.count, level_, i);
-            const cost::PartDesc dg = cost::degraded(desc_[i], i, ladder_.steps, ladder_.count, level_);
-            cap_[i] = goal == level_ ? dg.voices : cost::degraded(desc_[i], i, ladder_.steps, ladder_.count, goal).voices;
-            shedColour_[i] = dg.colourMask[dg.detail];   // the lane's detail rungs the governor has taken (COLOUR's, then an engine row's)
-            shedEngine_[i] = dg.engineMask[dg.detail];
+            actions_[i] = now.actions[i];
+            cap_[i] = wanted.sound[i].voices;
+            shedColour_[i] = desc_[i].colourMask[now.sound[i].detail];   // the lane's detail rungs the governor has taken (COLOUR's, then an engine row's)
+            shedEngine_[i] = desc_[i].engineMask[now.sound[i].detail];
         }
         if (kind == core::unit::Sampler) {   // its voices are the SamplerPool's; the lane's COLOUR is the host's (renderSamplers)
             if (res_.dirty(i) & Resolver::kColourWords) ++laneGen_[i];
@@ -413,7 +427,7 @@ void Instrument::syncParts() {
             lanes_->shed(i, shedEngine_[i], shedColour_[i]);   // the governor's detail rungs (CostBridge laneDetails: COLOUR's, then the row's own)
         }
         const bool locked = (colourLaid_[i] >> engines::colour::LEVEL) & 1;
-        partGoal_[i] = laneGain(i, locked ? res_.colour(i) : sound(i).colour);   // the sound's level (COLOUR LEVEL; a step's lock on it holds)
+        if (changed[i] || locked || first) partGoal_[i] = laneGain(i, locked ? res_.colour(i) : sound(i).colour);   // the sound's level (COLOUR LEVEL; a step's lock on it holds)
         if (locked) partGain_[i] = partGoal_[i];   // (its hit starts on it)
         fx_.setDuckAmount(i, i == duckSource_ ? 0.0f : (float)res_.colour(i)[engines::colour::DUCK] * 0.001f);   // (what plays, overlays on; the source never ducks itself)
     }
@@ -612,6 +626,8 @@ void Instrument::clockReset() {
 void Instrument::runClock() {
     const int16_t asked = snd::clockSource(*pj_);
     const int source = rendering_ || !clockIn_ ? 0 : asked == 1 || asked == 2 ? asked : 0;   // (a page with nothing to follow plays by itself)
+    const bool inside = source == 0 && lastSource_ != 0, owed = tp_->extSteps != 0;   // (owed: a step that has come and is not played yet)
+    const uint32_t had = tick_;
     if (source != lastSource_) {
         lastSource_ = source;
         clockReset();
@@ -622,6 +638,13 @@ void Instrument::runClock() {
         tp_->extBpm = 0;   // (the last clock's tempo is not this one's)
     }
     tp_->clockExt = source != 0;
+    if (inside && seq_ && tp_->playing) {   // it goes on by itself, and so does the clock it sends, from the tick after the last one passed on
+        const int in = owed ? 6 : (int)((had + 5) % 6) + 1;   // how many of the step's six came
+        seq_->clockInside(6 - in);
+        outRun_ = tp_->playGen;
+        outTicks_ = tp_->gstep < 0 && !owed ? 0 : (uint32_t)tp_->gstep * 6 + in + owed;
+        outAt_ = -1.0;
+    }
     sinceTick_ += (int)blockFrames_;
     if (source == 2 && syncIn_) {
         sincePulse_ += (int)blockFrames_;
@@ -655,30 +678,27 @@ void Instrument::runClock() {
     }
     const bool playing = tp_->playing != 0;
     if (source == 0) {   // what goes out: clock, start and stop at the MIDI socket, and pulses at the SYNC socket
-        if (playing != wasPlaying_) {
+        const bool again = playing && wasPlaying_ && outRun_ != tp_->playGen;   // (STOP and PLAY between two blocks)
+        if (again) sendByte(0xFC);
+        if (again || playing != wasPlaying_) {
             sendByte(playing ? 0xFA : 0xFC);
             outTicks_ = 0;
-            outIn_ = 0.0;
-            lastStep_ = -1;
+            outRun_ = tp_->playGen;
         }
         if (playing) {
-            // the steps are the truth: on each even step (swing leaves those alone) the count comes back to them, so a big change of tempo cannot leave the two apart
-            const int32_t g = tp_->gstep;
-            if (g >= 0 && g != lastStep_ && g % 2 == 0) {
-                const int64_t want = (int64_t)g * 6 + 1, have = outTicks_;
-                if (want > have + 1 || want < have - 1) {
-                    if (want > have) for (int64_t i = have; i < want && i < have + 12; ++i) sendByte(0xF8);
-                    outTicks_ = (uint32_t)want;
-                    outIn_ = sr_ * 60.0 / bpm() / 24.0;
-                }
+            // each tick where the sequencer places it, so no change of tempo leaves the two apart. The first goes with START: the sequencer
+            // begins the run in this block
+            // (one a block at most, and the next one's place worked out a block later: a step line has enough to do)
+            bool due = outTicks_ == 0;
+            if (!due && seq_->begun()) {
+                if (outAt_ < 0.0) outAt_ = seq_->clockTickAt(outTicks_);
+                due = outAt_ < (double)seq_->sampleClock() + blockFrames_;
             }
-            lastStep_ = g;
-            outIn_ -= (int)blockFrames_;
-            while (outIn_ <= 0.0) {
+            if (due) {
                 sendByte(0xF8);
                 if (outTicks_ % 12 == 0) pulseLeft_ = kPulseFrames;
                 ++outTicks_;
-                outIn_ += sr_ * 60.0 / bpm() / 24.0;
+                outAt_ = -1.0;
             }
         }
     }
@@ -1340,7 +1360,8 @@ void Instrument::render(float* left, float* right, int frames) {
     if (slotOffWant_ != slotOffOn_ || insertOffWant_ != insertOffOn_) laySwitches();   // MIDI's switches (#400)
     if (!fxHoldReq_) {
         res_.restFx(pj_->grounds[tp_->pat < app::kGrounds ? tp_->pat : 0].fxOff);
-        fx_.apply(res_.fx(), bpm());   // the project's effects, with the steps' effects locks laid on (audio/Resolver.h)
+        const app::FxSettings& fx = res_.fx();
+        fx_.apply(fx, bpm(), res_.made());   // the project's effects, with the steps' effects locks laid on (audio/Resolver.h)
         useFx = fx_.active();
     }
     if (meterAsked_) { meterAsked_ = false; meterLeft_ = (int)(kMeterRest * sr_); }
