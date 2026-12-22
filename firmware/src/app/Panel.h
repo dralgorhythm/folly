@@ -35,7 +35,7 @@ class Panel {
    public:
     Panel(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : pj_(pj), tp_(tp), lib_(lib),
-          clock_(sv), random_(sv), preview_(sv), recorder_(sv), card_(sv), status_(sv), engine_(sv),
+          clock_(sv), random_(sv), preview_(sv), recorder_(sv), card_(sv), status_(sv), engine_(sv), lights_(sv),
           browser_(lib, sv, sv), cardSlots_(sv), recSess_(sv, sv), exportSess_(sv), undo_(pj, tp) {}
     virtual ~Panel() {}
 
@@ -56,6 +56,7 @@ class Panel {
     CardStore& card_;
     EngineStatus& status_;
     EngineControl& engine_;
+    Lights& lights_;
 
     // ---- the collaborators the panel owns (big: the board allocates the Ui that holds this in SDRAM)
     Clipboard clip_;
@@ -168,6 +169,7 @@ class Panel {
     CardStore& card() { return card_; }
     EngineStatus& status() { return status_; }
     EngineControl& engine() { return engine_; }
+    Lights& lights() { return lights_; }
     Clipboard& clipboard() { return clip_; }
     SampleBrowser& browser() { return browser_; }
     CardSlots& cardSlots() { return cardSlots_; }

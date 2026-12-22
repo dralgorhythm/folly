@@ -49,6 +49,7 @@ class SoundMode final : public ModeController {
     bool describeDesc(int arg, Cell& c) const;
     bool applyDesc(int arg, int d);
     int descShown(const DescKnob& k) const;   // an open step lock's value if it has one for this knob, else the sound's
+    int descTurn(const core::ParamDef& d, int v, int detents) const;   // where a turn takes it (app/KnobTravel.h)
     int descHi(const core::ParamDef& d) const;   // the knob's top: a SAMPLE knob's is the last sample there is
     static int descMul(const core::ParamDef& d) { return d.show == core::Display::List || d.show == core::Display::Sample || d.hi - d.lo <= 24 ? 1 : (d.hi - d.lo + 64) / 128 > 1 ? (d.hi - d.lo + 64) / 128 : 1; }
     Panel& p_;

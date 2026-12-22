@@ -30,7 +30,7 @@ DEBS = {
     "libs/libstdc++-arm-none-eabi/libstdc++-arm-none-eabi-dev_14.2.rel1-1+29_all.deb": "c28934e5400744a294c1650a35127f9aec248cccf904164d2ec2643e5487c4a1",
     "libs/libstdc++-arm-none-eabi/libstdc++-arm-none-eabi-newlib_14.2.rel1-1+29_all.deb": "07cd65917323151f7e72ba6e7a9e019ffd7103084d1962108807832943a571a6",
 }
-UNICORN = "unicorn==2.1.4"   # ci.yml installs the same
+UNICORN = "unicorn==2.1.4"   # tools/ci_apt.sh installs the same
 OTHER_CPU = re.compile(r"/thumb/(?!v7e-m\+dp(/hard(/|$)|/?$))|/arm/v\d")   # library copies for cores that aren't the board's
 
 
