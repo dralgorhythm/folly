@@ -29,6 +29,7 @@ still go to the lanes by their channels, as before (PROJECT > MIDI).
 
 SETUP's CLOCK on `MIDI` (the MIDI IN socket) or `SYNC` (pulses): the steps, the delay and the tempo on screen follow what
 comes in. The song keeps its own tempo: TEMPO still turns that one, and it is what you hear with CLOCK back on `INT`.
+A song that comes in on the bar while another plays keeps the CLOCK you are playing with, whatever it was saved with.
 If the other machine stops or its cable comes out, turn CLOCK to `INT`: Folly goes on alone from the step it was on.
 
 On `MIDI`, START plays the song from the slot picked if DECK's SONG page is open, and loops the Ground on show from any other page. STOP and CONTINUE go

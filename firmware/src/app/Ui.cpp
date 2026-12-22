@@ -1586,6 +1586,7 @@ void Ui::loadPlaying(int i) {
         n.fellBack = card_.loadFellBack();
         n.reset = (int16_t)oldSoundsConverted();
     }
+    next.clock = pj_.clock;   // (what the band follows is the stage's: a song kept with CLOCK on MIDI would wait here for a clock nobody sends)
     nextSong_ = n;
     card_.songWaits(&next);
     say(Toast::SongNext, next.name);
