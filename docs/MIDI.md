@@ -11,7 +11,7 @@ still go to the lanes by their channels, as before (PROJECT > MIDI).
 | CC 69 | picks Ground *value* + 1. Playing, it waits for the end of the Ground that plays | 0–15; higher is ignored |
 | CC 85 | send slot A on or off | 0–63 off, 64–127 on |
 | CC 86 | send slot B on or off | 0–63 off, 64–127 on |
-| CC 87 | PUNCH (the FX desk's last knob) | 64 is the centre (off). FILTER: below closes a low-pass, above opens a high-pass. REPEAT: above loops what just played |
+| CC 87 | PUNCH (the FX desk's last knob) | 64 is the centre (off). FILTER: below closes a low-pass, above opens a high-pass. REPEAT: above loops what just played, below the same as triplets. TAPE: below stops the tape, above makes it wobble |
 | CC 20–29 | THROW lane 1–10 into send slot A | thrown while 64–127; 0–63 lets it go |
 | CC 52–61 | THROW lane 1–10 into send slot B | the same |
 | CC 89 | MORPH: a pedal between the song at home and what the last TEMP hold turned | 0 home, 127 all the way |

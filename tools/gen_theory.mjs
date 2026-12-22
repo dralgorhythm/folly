@@ -108,7 +108,7 @@ struct ChordType {
     const char* symbol;
 };
 // Sorted by pcs.
-static const ChordType kChordTypes[] = {
+inline constexpr ChordType kChordTypes[] = {
 ${rows.map((r) => `    {0x${r.pcs.toString(16).padStart(3, "0")}, ${q(r.symbol)}},`).join("\n")}
 };
 constexpr int kChordTypeCount = sizeof(kChordTypes) / sizeof(kChordTypes[0]);
