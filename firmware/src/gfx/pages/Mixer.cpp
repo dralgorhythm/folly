@@ -53,7 +53,7 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const bool smp = samplerOf(pj, i), heard = ui.laneHeard(i);
         const bool idle = !lanePlays(pj, i);
         const int level = p.colour[engines::colour::LEVEL];   // COLOUR LEVEL, 0.1 dB (-60 dB is off)
-        const uint32_t pc = heard ? kPartHex[i] : mix(kPartHex[i], kScreenBg, 100);
+        const uint32_t pc = heard ? kPartHex[i] : mix(kPartHex[i], kScreenBg, kOpacity75);
         const int x0 = i * kColW, x = x0 + kPadX;
         if (i) cv.fill(x0, kMainTop, 1, kMainH, kLine);
         if (i == ui.part() || f.group >> i & 1) cv.fill(x0 + 1, kMainTop, kColW - 1, i == ui.part() ? 5 : 2, pc);   // (thin: held with it, and turned with it)

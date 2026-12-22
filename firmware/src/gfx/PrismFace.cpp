@@ -30,7 +30,7 @@ namespace F = fonts;
 namespace px = engines::prism;
 using art::kPx;
 
-constexpr uint32_t kInk = 0xf0e8d8, kDim = 0x8a7e6e, kRule = 0x241e19, kOff = 0x4f463c, kHot = 0xfff6e6;
+constexpr uint32_t kInk = 0xf0e8d8, kDim = 0x9a8d7c, kRule = 0x241e19, kOff = 0x4f463c, kHot = 0xfff6e6;
 constexpr uint32_t kTwo = 0x5cb8b0, kSubC = 0x9a87c8;   // OSC 2 and the sub, wherever a PRISM page shows them
 constexpr int kTop = 87, kH = 366, kBase = kTop + kH - 48;   // the picture's floor, over the footer line
 constexpr int kMid = kTop + 176, kAmp = 114;                // a wave's centre line and full swing

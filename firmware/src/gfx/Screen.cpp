@@ -51,7 +51,7 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
     const uint32_t col = c.col ? c.col : acc;
     capsule(cv, x, y, kCapW, kCapH, active && !c.ro && !c.dis ? col : 0);
     if (c.ro) cv.hatch(x + 6, y + 4, kCapW - 12, kCapH - 8, kWhite, 12);   // #ffffff07 is below one RGB565 step; 12 is the faintest that shows
-    const int a = c.dis || c.idle ? kOpacity28 : 255;
+    const int a = c.dis || c.idle ? kOpacityOff : 255;
     if (c.bar >= 0) {   // the value gauge along the capsule's top
         const float b = c.bar > 1 ? 1 : c.bar;
         constexpr int kGw = kCapW - 28;
@@ -73,10 +73,13 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
         cv.text(F::kDisplay600_16, x + 10, y + 7, lab.c_str(), labC, Align::Left, kLs04, lw > 0 ? lw : 1, a);
     }
     const uint32_t vc = c.warn ? kWarn : c.lock ? kLock : c.pend ? kAmber : c.ro ? kRoVal : kCapInk;
+    Text val = c.value;
+    if (c.warn) val.add(" !");   // too much, or as far as it goes; and `pend`, asked for and not taken yet: a sign as well as the colour
+    else if (c.pend) val.clear(), val.add(GLYPH_NEXT " ").add(c.value.c_str());
     if (c.dest.empty()) {
-        cv.text(F::kMono600_18, x + kCapW / 2, y + 24, c.value.c_str(), vc, Align::Center, kLsVal, kCapW - 12, a);
+        cv.text(F::kMono600_18, x + kCapW / 2, y + 24, val.c_str(), vc, Align::Center, kLsVal, kCapW - 12, a);
     } else {   // a step offset and the note it lands on, centred together
-        Text sp = c.value;
+        Text sp = val;
         sp.ch(' ');
         const int vw = Canvas::measure(F::kMono600_18, sp.c_str(), kLsVal), dw = Canvas::measure(F::kMono600_18, c.dest.c_str(), kLsVal);
         int x0 = x + (kCapW - vw - dw) / 2;

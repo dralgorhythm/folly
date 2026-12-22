@@ -69,7 +69,7 @@ void frame(const app::ViewSource& ui, void* st) {
 
 const gfx::Backdrop* backdrop(const void* st) { return static_cast<const State*>(st)->bd; }
 
-constexpr uint32_t kAccent = 0xf0c060, kDim = 0x8a7e6e, kPaper = 0x14100c, kInk = 0xf2ead8;
+constexpr uint32_t kAccent = 0xf0c060, kDim = 0x9a8d7c, kPaper = 0x14100c, kInk = 0xf2ead8;
 constexpr int kTopY = 62, kLine = 24, kPadX = 16;   // under the top knobs
 
 int upperWidth(Str<32>& t, const char* s) {
