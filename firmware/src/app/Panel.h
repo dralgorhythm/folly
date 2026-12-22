@@ -96,7 +96,7 @@ class Panel {
     bool pageExists(int page) const;
     int trackerRows() const;           // the longest lane on show
     bool laneHasContent(int ln) const; // a rhythm or a tapped step, on the Ground on show
-    void switchEngine(int ln, bool sampler);   // lane ln's sound to CATHODE or the sampler, at its defaults (its engine locks go)
+    void switchEngine(int ln, bool sampler);   // lane ln's sound to PRISM or the sampler, at its start (its engine locks go)
     // Lane ln (the Ground on show) plays phrase `ph` from its next bar line: kept in the project's table (keepPhrase), LENGTH the phrase's (up to
     // LENGTH's top), ROTATE inside it. False: the table is full of phrases lanes play (nothing changes). Holds the audio: the sequencer reads both.
     bool takePhrase(int ln, const Phrase& ph);

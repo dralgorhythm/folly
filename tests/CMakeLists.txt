@@ -355,6 +355,13 @@ target_compile_definitions(screen_budget_test PRIVATE DBOY_LCD_FAKE_BUS=1 DBOY_L
 target_compile_options(screen_budget_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME screen_budget COMMAND screen_budget_test)
 
+# A page filmed as the board shows it while it plays, for looking at motion (film.cpp says how); no test runs it.
+add_executable(film $<FILTER:$<TARGET_PROPERTY:screen_budget_test,SOURCES>,EXCLUDE,test_screen_budget> app/film.cpp)
+target_include_directories(film PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(film)
+target_compile_definitions(film PRIVATE DBOY_LCD_FAKE_BUS=1)
+target_compile_options(film PRIVATE -Wall -Wextra -Wno-unused-parameter)
+
 # The engines' scenes (gfx/scenes): every click of every knob on a scene's page changes the scene.
 add_executable(scenes_test app/test_scenes.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)

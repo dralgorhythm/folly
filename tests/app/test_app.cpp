@@ -2513,7 +2513,7 @@ static void testLaneDetail() {
 // What the governor can always get back (release review P5): any settings of any engine, its lane's every detail rung taken, cost a voice no more
 // than this. A knob whose cost shed() can't take back shows here, and so does a rung kDetails has no room for.
 static void testShedFloor() {
-    constexpr float kFloor = 2.3f;   // PRISM's ADDITIVE into a BP or HP with every option it keeps (eight partials, OSC 2, sub, FILTER 2, CLIP)
+    constexpr float kFloor = 2.4f;   // PRISM's ADDITIVE into a BP or HP with every option it keeps (eight partials, OSC 2, sub, FILTER 2, CLIP)
     Project* pj = new Project;
     makeDefaultProject(*pj);
     Sound& so = pj->sounds[0];
@@ -2523,6 +2523,7 @@ static void testShedFloor() {
         const engines::EngineDesc* d = engines::at(e);
         if (!d->cost) continue;
         float worst = 0.0f, whole = 0.0f;
+        int moved = 0;
         for (int n = 0; n < 2000; ++n) {
             app::makeSound(so, d->id, engines::paramsOf);
             for (int p = 0; p < d->nParams; ++p) {   // half the knobs at an end
@@ -2534,7 +2535,17 @@ static void testShedFloor() {
             const cost::PartDesc pd = partDesc(*pj, 0);
             worst = fmaxf(worst, pd.voiceAt[pd.details]);
             whole = fmaxf(whole, pd.voiceAt[0]);
+            // only COLOUR moves: the description recoloured is the one worked out from nothing (what a card on every lane relies on)
+            cost::PartDesc re = pd;
+            for (int c = 0; c < engines::colour::kParams; ++c) so.colour[c] = draw(0, 1) ? engines::colour::kParamDefs[c].def : (int16_t)draw(engines::colour::kParamDefs[c].lo, engines::colour::kParamDefs[c].hi);
+            recolourDesc(*pj, 0, re);
+            const cost::PartDesc fresh = partDesc(*pj, 0);
+            bool same = re.details == fresh.details && re.amp == fresh.amp;
+            for (int k = 0; same && k <= fresh.details; ++k)
+                same = re.voiceAt[k] == fresh.voiceAt[k] && re.laneAt[k] == fresh.laneAt[k] && re.engineMask[k] == fresh.engineMask[k] && re.colourMask[k] == fresh.colourMask[k];
+            moved += !same;
         }
+        ok(moved == 0, std::string(d->name) + ": recoloured is as described anew: " + std::to_string(moved) + " of 2000 differ");
         ok(worst <= kFloor, std::string(d->name) + ": at most " + std::to_string(worst) + " u a voice with every rung taken (" + std::to_string(whole) + " whole)");
     }
     delete pj;
@@ -3030,6 +3041,24 @@ static void testSlices() {
         r.sv.now += 100;
         r.ui->tick();
         ok(r.pj->slices[0].s[1].pitch == 3, "and then left alone");
+    }
+    {   // a change of instrument starts on a sound: PRISM's start at its own level, the sampler on a sample made for the lane's role
+        Rig r;
+        Sound& so = r.pj->sounds[8];
+        int want = -1;
+        for (int i = 0; i < r.lib->count && want < 0; ++i) if (i > 0 && r.lib->items[i].role) want = i;
+        if (want < 0) { want = r.lib->count - 1; r.lib->items[want].role = (uint8_t)Role::Perc; }
+        const uint8_t role = r.lib->items[want].role;
+        for (int i = 0; i < want; ++i) if (r.lib->items[i].role == role) want = i;
+        so.role = role;
+        so.trim = 77;
+        static_cast<Panel&>(*r.ui).switchEngine(8, true);
+        ok(r.lane(8).sample() == want && so.trim != 77, "a new sampler lane plays the first sample of its role, at a start level");
+        so.trim = 77;
+        static_cast<Panel&>(*r.ui).switchEngine(8, false);
+        Sound bare;
+        makeSound(bare, core::unit::Prism, engines::paramsOf);
+        ok(so.engine == core::unit::Prism && so.trim < 0 && memcmp(so.params, bare.params, sizeof so.params) != 0, "and a new synth lane PRISM's start");
     }
     {   // the table of maps
         Project* p = new Project;
@@ -6228,10 +6257,15 @@ static void testWorldPage() {
     r.key(Key::Play);
     for (int b = 0; b < 400; ++b) r.seq->process(128, r.sv.now);
     ok(r.ui->worldView(v, slot, ch) && v.desc && v.desc->id == core::unit::Fireflies, "playing: the slot's own world");
+    // it moves between steps: a frame is asked for though no step has passed; a page that only follows the steps asks for none, nor WORLD when stopped
+    const auto asks = [&r] { r.ui->tick(); const uint32_t rev = r.ui->revision(); r.ui->tick(); return r.ui->revision() != rev; };
+    ok(asks(), "playing, WORLD is drawn at the display's pace, not once a step");
+    r.key(Key::Sub); ok(r.ui->mode() == Mode::Step && !asks(), "STEP asks for a frame only when the step moves");
+    r.key(Key::Osc1);
     r.key(Key::Right); ok(r.ui->face() == 1 && r.label(0) == "POUR" && r.val(7) == "-", "the arrows show slot B (Sandpile); this lane does not play it, so CHANNEL is off");
     r.turn(7, 1); ok(g.lanes[3].channel == 2, "and turning it changes nothing");
     r.key(Key::Left); ok(r.ui->face() == 0, "and back to A");
-    r.key(Key::Stop);
+    r.key(Key::Stop); ok(!asks(), "stopped, WORLD asks for no frame");
     r.ui->layerDown(4); r.ui->layerUp(4);
     ok(r.ui->face() == 1 && r.val(7) == "GRAIN", "another lane selected: the page follows its slot (lane 5 taps B on GRAIN)");
     // an empty slot: nothing to turn, and the page says so

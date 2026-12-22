@@ -1,12 +1,14 @@
 // Loom faces. `draw` (any rect): the drawdown of this bar of picks, one column a warp, woven rows filled and the
 // coming ones faint, the pick being thrown outlined. `face` (the WORLD page): the visual package's cottage loom
 // (research/aesthetics/final/nemesis-visual-package/worlds/loom/render.py) over its backdrop. The cloth grows up
-// from the breast beam one weft row a pick and winds on at each bar of picks; each warp band's run of raised picks
-// is one float, full colour with a bright cap at the fell and muted once settled; the heddles of the lifted bands
-// stand up; the shuttle flies across the shed, hopping to each band as it sounds, and that band's threads ring; a pencil draft shows the next four picks above the fell
-// (WEAVE, SHIFT and FLOAT redraw it before they land); a chalk tally on the post counts the picks of the repeat
-// (PHASE, REPEAT); the longest float is ringed in pencil (TENSION); a thread error rolls a yarn ball off the
-// basket (Mischief). A pick changes one row, the heddles and the draft: the cheap drawing L19 asks for.
+// from the breast beam one weft row a pick, and the full cloth winds down behind the beam at each bar of picks; each
+// warp band's run of raised picks is one float, full colour with a bright cap at the fell and muted once settled; the
+// heddles of the lifted bands stand up. The shuttle flies across the shed laying the weft behind it, and reaches each
+// lifted band on the tick it sounds: there the band's float rises and its threads light in the colour of the lane that
+// plays it. A pencil draft shows the next four picks above the fell (WEAVE, SHIFT and FLOAT redraw it before they
+// land); a chalk tally on the post counts the picks of the repeat (PHASE, REPEAT); the longest float is ringed in
+// pencil (TENSION); a thread error rolls a yarn ball off the basket (Mischief). The warp hangs to the beam behind the
+// cloth and never changes, so a pick redraws a row, the heddles, the draft and the shuttle: the cheap drawing L19 asks for.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
 #include "worlds/Loom.h"
@@ -103,33 +105,24 @@ void spools(gfx::Canvas& c) {   // eight spools on the shelf, one a band, wound 
     }
 }
 
-// unwoven warp above the fell: three threads a band, shaded away from the window; the band the shuttle has just
-// sounded (`plucked`, -1: none) rings where the shuttle crossed it, its threads lit just above the fell
-void warpThreads(gfx::Canvas& c, int fell, int plucked) {
-    if (fell <= kWarpTop) return;
-    constexpr int kRing = 54;   // the lit length, px
+// the warp: three threads a band, shaded away from the window, hung to the beam (the cloth covers what is woven)
+void warpThreads(gfx::Canvas& c) {
     for (int w = 0; w < kWarps; ++w)
         for (int t = 0; t < kThreads; ++t) {
             const int x = kLx0 + w * kBand + kBand / 2 - 12 + t * 9;
-            c.fill(x, kWarpTop, 3, fell - kWarpTop, shade(kWarpC[w], 184));
-            c.fill(x + 3, kWarpTop, 3, fell - kWarpTop, kWarpC[w]);
-            if (w != plucked) continue;
-            const int y = fell - kRing > kWarpTop ? fell - kRing : kWarpTop;
-            c.fill(x, y, 6, fell - y, shade(kWarpC[w], 420));
-            c.fill(x + 3, y, 3, fell - y, kCream, 140);
+            c.fill(x, kWarpTop, 3, kBeamY - kWarpTop, shade(kWarpC[w], 184));
+            c.fill(x + 3, kWarpTop, 3, kBeamY - kWarpTop, kWarpC[w]);
         }
 }
 
-// The shuttle's flight: it starts this pick where the last one ended and hops to each band as that band sounds, so the
-// picture moves with the notes. Returns the band it is at (-1: still at the start, nothing sounded yet).
-int flight(const State& s) {
-    if (!s.begun || !s.sounded) return -1;
-    const bool back = s.pick & 1;   // odd picks fly right to left (crossAt)
-    for (int i = 0; i < kWarps; ++i) {
-        const int w = back ? i : kWarps - 1 - i;   // the band furthest along the throw
-        if (s.sounded >> w & 1) return w;
-    }
-    return -1;
+// A band the shuttle has just sounded: its threads ring above the fell in the colour of the lane that plays it, and the light runs down them.
+constexpr int kRingTicks = 16;
+void ring(gfx::Canvas& c, int w, int fell, uint32_t lane, int since) {
+    const int lit = A::snap(72 * (kRingTicks - since) / kRingTicks);   // px above the fell
+    const int x = kLx0 + w * kBand + 9, y = fell - lit > kWarpTop ? fell - lit : kWarpTop;
+    if (fell <= y) return;
+    c.fill(x, y, kBand - 18, fell - y, lane, 255, 3);
+    for (int t = 0; t < kThreads; ++t) c.fill(x + 9 + t * 9, y, 6, fell - y, mix(lane, 0xffffff, 170));
 }
 
 void heddles(gfx::Canvas& c, uint8_t lifted) {   // a heddle frame a band; a lifted band's stands 9 px higher
@@ -144,12 +137,15 @@ void heddles(gfx::Canvas& c, uint8_t lifted) {   // a heddle frame a band; a lif
 }
 
 // The cloth: a cream weft row a pick, then each band's runs of raised picks as one float (shadow, dark rim, body,
-// lit stripe on the window side, the thread line). Rings the longest float when `ring`.
-void cloth(gfx::Canvas& c, const uint8_t* rows, int n, bool ring) {
+// lit stripe on the window side, the thread line). Rings the longest float when `ringed`. The whole is wound `down` px
+// behind the beam; the newest row's weft is laid only from x0 to x1, where the shuttle has been.
+void cloth(gfx::Canvas& c, const uint8_t* rows, int n, int down, int weft0, int weft1, bool ringed) {
+    const auto above = [](int y) { return y < kBeamY ? y : kBeamY; };
     for (int k = 0; k < n; ++k) {
-        const int y = kBeamY - (k + 1) * kRowH;
-        c.fill(kLx0, y, kLx1 - kLx0, kRowH, kCream);
-        c.fill(kLx0, y + kRowH - 3, kLx1 - kLx0, 3, kCreamSh);
+        const int y = kBeamY + down - (k + 1) * kRowH, x0 = k == n - 1 ? weft0 : kLx0, x1 = k == n - 1 ? weft1 : kLx1;
+        if (y >= kBeamY || x1 <= x0) continue;
+        c.fill(x0, y, x1 - x0, above(y + kRowH) - y, kCream);
+        if (y + kRowH <= kBeamY) c.fill(x0, y + kRowH - 3, x1 - x0, 3, kCreamSh);
     }
     int best = 0, bx = 0, by = 0, bh = 0;
     const int wd = kBand - 18;
@@ -158,7 +154,8 @@ void cloth(gfx::Canvas& c, const uint8_t* rows, int n, bool ring) {
             if (!(rows[k] >> w & 1)) { ++k; continue; }
             int j = k;
             while (j < n && rows[j] >> w & 1) ++j;
-            const int x = kLx0 + w * kBand + 9, y1 = kBeamY - k * kRowH, y0 = kBeamY - j * kRowH, h = y1 - y0;
+            const int x = kLx0 + w * kBand + 9, y1 = above(kBeamY + down - k * kRowH), y0 = kBeamY + down - j * kRowH, h = y1 - y0;
+            if (h <= 0) { k = j; continue; }
             const bool fresh = j == n;
             const uint32_t col = fresh ? kWarpC[w] : mix(kWarpC[w], kSettle, 102);
             c.fill(x - 3, y0 + 3, wd, h, 0x5a4630, 70);
@@ -172,7 +169,7 @@ void cloth(gfx::Canvas& c, const uint8_t* rows, int n, bool ring) {
             if (j - k > best) { best = j - k; bx = x; by = y0; bh = h; }
             k = j;
         }
-    if (ring && best >= 2) c.stroke(bx - 6, by - 6, wd + 12, bh + 12, 3, kPencil, false, 255, 3);
+    if (ringed && best >= 2) c.stroke(bx - 6, by - 6, wd + 12, bh + 12, 3, kPencil, false, 255, 3);
 }
 
 void pencilDraft(gfx::Canvas& c, const Draft& d, uint32_t from, int fell) {   // the next picks, pencil hatching fading upward
@@ -193,8 +190,6 @@ void shuttle(gfx::Canvas& c, int x, int y) {   // a 96 x 21 px pixel sprite: dar
         "...kkkkkkkkkkkkkkkkkkkkkkkkk...", ".kkLLLLLLLLLLLLLLLLLLLLLLLLLLkk.", "kWWWWWWWkkkkkkkkkkkkkkkWWWWWWWk", "kWWWWWWWkCCCCCCCCCCCCCkWWWWWWWk",
         "kWWWWWWWkrrrrrrrrrrrrrkWWWWWWWk", ".kkWWWWWkkkkkkkkkkkkkkkWWWWWkk.", "...kkkkkkkkkkkkkkkkkkkkkkkkk..."};
     static const Ink kInk[] = {{'k', kWoodDk}, {'L', 0xd4a468}, {'W', kWoodLit}, {'C', kCream}, {'r', kWarpC[0]}};
-    x = A::snap(x);
-    y = A::snap(y);
     c.fill(x - 6, y + 6, 96, 15, kDeep, 100);
     sprite(c, x, y, kRows, sizeof kRows / sizeof kRows[0], kInk, sizeof kInk / sizeof kInk[0]);
 }
@@ -247,19 +242,38 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     const State& s = *static_cast<const State*>(in.st);
     (void)a;   // the scene is laid out on the full screen, as its backdrop is
     const Draft d = safe(s.d);
-    const int rows = s.begun ? (int)(s.pick % kRowsShown) + 1 : 0;
-    const int fell = kBeamY - rows * kRowH;
-    const int at = flight(s);
-    spools(c);
-    warpThreads(c, fell, at);
-    heddles(c, s.lifted);
-    cloth(c, s.cloth, rows, in.readings[0] >= 65535 / 4 * 3);   // ring it from three picks over (TENSION reads a beat-long float as full)
-    pencilDraft(c, d, s.pick + (s.begun ? 1u : 0u), fell);
+    const int row = (int)(s.pick % kRowsShown), u = s.sub < cap::kTicksPerStep ? s.sub : cap::kTicksPerStep - 1;
+    const int flown = !s.begun ? 0 : u < kFlight ? u : kFlight;   // of kFlight: the shuttle's way across the shed
+
+    // the cloth as woven; on the first pick of a bar the last bar's cloth winds down behind the beam, that pick on top of it
+    uint8_t rows[kRowsShown];
+    int n = s.begun ? row + 1 : 0, down = 0;
+    if (s.begun && !row && s.pick) {
+        n = kRowsShown;
+        for (int k = 0; k < n; ++k) rows[k] = s.cloth[(k + 1) % kRowsShown];
+        const int go = (u + 1) * 256 / cap::kTicksPerStep, soft = go * go * (768 - 2 * go) >> 16;   // eased both ends
+        down = (kRowsShown - 1) * kRowH * soft / 256;
+    } else {
+        for (int k = 0; k < n; ++k) rows[k] = s.cloth[k];
+    }
+    const int fell = kBeamY + down - n * kRowH;
+    const bool back = s.pick & 1;   // odd picks fly right to left (crossAt)
     constexpr int kShuttleW = 96;
-    const int left = kLx0 + 6, right = kLx1 - kShuttleW - 6;
-    const int start = !s.begun ? right : s.pick & 1 ? right : left;   // where the last pick's throw ended
-    const int x = at < 0 ? start : at * kBand + kLx0 + kBand / 2 - kShuttleW / 2;
-    shuttle(c, x < left ? left : x > right ? right : x, fell - 9);
+    const int left = kLx0 + 6, right = kLx1 - kShuttleW - 6, way = (right - left) * flown / kFlight;
+    const int x = !s.begun ? left : back ? right - way : left + way, mid = x + kShuttleW / 2;
+    const bool landed = flown >= kFlight;
+    if (n) rows[n - 1] &= s.sounded;   // a float rises as the shuttle sounds it
+
+    spools(c);
+    warpThreads(c);
+    heddles(c, s.lifted);
+    for (int w = 0; w < kWarps; ++w) {
+        const int since = u - (int)crossAt(s.pick, w);
+        if (in.lane[w] && (s.sounded >> w & 1) && since >= 0 && since < kRingTicks) ring(c, w, fell, in.lane[w], since);
+    }
+    cloth(c, rows, n, down, back && !landed ? mid : kLx0, back || landed ? kLx1 : mid, in.readings[0] >= 65535 / 4 * 3);   // ring it from three picks over (TENSION reads a beat-long float as full)
+    pencilDraft(c, d, s.pick + (s.begun ? 1u : 0u), fell);
+    shuttle(c, x, fell - 9);
     const int per = period(d);
     const int total = per < kTallyMax ? per : kTallyMax;
     tally(c, s.begun ? (int)(s.pick % (uint32_t)per) % total + 1 : 0, total);
