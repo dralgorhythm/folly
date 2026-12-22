@@ -9,14 +9,24 @@
     PHRASES/FACTORY/*.PHR           the factory phrases not compiled in (content/phrases/card, made by phrases.py card)
     Sample/<FOLDER>/*.wav           the factory sample packs' one-shots and their TAGS.TXT (content/packs/NAME/Sample, made by sample_pack.py)
     CATHODE/BD/SPLASH.NBD           the start-up picture's scenery (content/art/splash.nbd, made by tools/art/splash.py); without it the board shows the plain mark
-The samples (/Sample) and the projects (/CATHODE/PROJn.DBP) are the card's own. Usage: make_sd_content.py <out dir>"""
-import json, os, shutil, sys
+    CATHODE/BD/bdNNNNN.nbd          each world's scenery, NNNNN its unit id in core/Id.h (tests/board/backdrops, baked by bake_backdrop.py; the browser's and the tests' copy too)
+A missing piece is an error, never a smaller card. The samples (/Sample) and the projects (/CATHODE/PROJn.DBP) are the card's own. Usage: make_sd_content.py <out dir>"""
+import json, os, re, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 out = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else sys.exit(__doc__)
 os.makedirs(f"{out}/CATHODE/PRESETS", exist_ok=True)
 os.makedirs(f"{out}/CATHODE/BD", exist_ok=True)
 shutil.copy(f"{ROOT}/content/art/splash.nbd", f"{out}/CATHODE/BD/SPLASH.NBD")
+with open(f"{ROOT}/firmware/src/core/Id.h", encoding="utf-8") as fh:
+    units = {name.lower(): int(n) for name, n in re.findall(r"constexpr UnitId (\w+)\s*=\s*(\d+);", fh.read())}
+nscenes = 0
+for f in sorted(os.listdir(f"{ROOT}/tests/board/backdrops")):
+    if f.endswith(".nbd"):
+        if f[:-4] not in units:
+            sys.exit(f"tests/board/backdrops/{f}: no unit of that name in core/Id.h")
+        shutil.copy(f"{ROOT}/tests/board/backdrops/{f}", f"{out}/CATHODE/BD/bd{units[f[:-4]]:05d}.nbd")
+        nscenes += 1
 nprs = 0
 for folder in ("presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice", "prism", "engines"):
     d = f"{ROOT}/content/{folder}"
@@ -42,15 +52,14 @@ if not os.path.exists(banks) and os.path.exists(baker):
     import subprocess
     os.makedirs(os.path.dirname(banks), exist_ok=True)
     subprocess.run([baker, f"{ROOT}/content/data/wavetables", banks], check=True, stdout=subprocess.DEVNULL)
-if os.path.exists(banks):
-    os.makedirs(f"{out}/CATHODE/PACKS/PRISM", exist_ok=True)
-    shutil.copy(banks, f"{out}/CATHODE/PACKS/PRISM/BANKS.NPK")
-    with open(f"{out}/CATHODE/PACKS/PRISM/CREDITS.TXT", "w") as fh:
-        fh.write("PRISM's card wavetable banks: baked by tools/bake_banks.cpp from the CATHODE wavetables (content/data/wavetables),\n"
-                 "by Ulf Sandfrost, and changes since the import. GPL-3.0-or-later (see LICENSE).\n")
-    npacks += 1
-else:
-    print("no PRISM card banks (build the host tests: tests/build/bake_banks makes content/data/banks/BANKS.NPK)")
+if not os.path.exists(banks):
+    sys.exit("no PRISM card banks: build the host tests first (tests/build/bake_banks makes content/data/banks/BANKS.NPK)")
+os.makedirs(f"{out}/CATHODE/PACKS/PRISM", exist_ok=True)
+shutil.copy(banks, f"{out}/CATHODE/PACKS/PRISM/BANKS.NPK")
+with open(f"{out}/CATHODE/PACKS/PRISM/CREDITS.TXT", "w") as fh:
+    fh.write("PRISM's card wavetable banks: baked by tools/bake_banks.cpp from the CATHODE wavetables (content/data/wavetables),\n"
+             "by Ulf Sandfrost, and changes since the import. GPL-3.0-or-later (see LICENSE).\n")
+npacks += 1
 for p in sorted(os.listdir(f"{ROOT}/content/packs")):
     if os.path.isdir(f"{ROOT}/content/packs/{p}/Sample"):   # a sample pack (tools/sample_pack.py): its folders into /Sample, its credits beside the rest
         for folder in sorted(os.listdir(f"{ROOT}/content/packs/{p}/Sample")):
@@ -65,4 +74,4 @@ for p in sorted(os.listdir(f"{ROOT}/content/packs")):
             shutil.copy(f"{ROOT}/content/packs/{p}/{f}", f"{out}/CATHODE/PACKS/{p}/{f}")
         npacks += 1
 print(f"{out}: the firmware image, {nprs} presets in CATHODE/PRESETS"
-      f", {npacks} packs in CATHODE/PACKS and {nsamples} factory samples in Sample")
+      f", {nscenes} world scenes in CATHODE/BD, {npacks} packs in CATHODE/PACKS and {nsamples} factory samples in Sample")

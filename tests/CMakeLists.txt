@@ -355,6 +355,13 @@ target_compile_definitions(screen_budget_test PRIVATE DBOY_LCD_FAKE_BUS=1 DBOY_L
 target_compile_options(screen_budget_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME screen_budget COMMAND screen_budget_test)
 
+# The engines' scenes (gfx/scenes): every click of every knob on a scene's page changes the scene.
+add_executable(scenes_test app/test_scenes.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(scenes_test)
+target_compile_options(scenes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME scenes COMMAND scenes_test)
+
 # The whole instrument on the host: the CATHODE fork with the firmware's optimizations and 8-voice pool, in double (clang cannot build the
 # float variant), the sampler, the sequencer. render_song plays a project into a WAV file.
 # What is left of the CATHODE fork: the AMP, COMP and REVERB effects' cores (firmware/CMakeLists.txt DSP_FX_SRCS)
@@ -556,6 +563,14 @@ add_executable(recovery_test board/test_recovery.cpp)
 target_include_directories(recovery_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(recovery_test PRIVATE -Wall -Wextra)
 add_test(NAME recovery COMMAND recovery_test)
+
+# A board session: which run a start goes on with, and the view tour (firmware/src/board/SessionViews.h) walked on the host panel
+add_executable(session_views_test board/test_session_views.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/board/SessionViews.cpp
+               $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(session_views_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(session_views_test)
+target_compile_options(session_views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME session_views COMMAND session_views_test)
 
 # A crash's record over a restart, and what the next start makes of it (release review A9)
 add_executable(crash_log_test board/test_crash_log.cpp)
