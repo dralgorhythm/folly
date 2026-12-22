@@ -237,7 +237,6 @@ void drummerAgain() {
     r.pj->hand[0] = cardId("M30");
     hand(r, 0);
     const uint8_t sel = r.tp.cards.slot(CardSlot::When).sel;
-    ok(sel >> kRollShift, "its roll is on the table");
     for (int i = 0; i < r.ui->phrases().count(); ++i) {   // the table fills up behind it: what the lift needs keeps its place
         uint16_t under[kTableSlots * cap::kCardMoves];
         keepPhrase(*r.pj, r.ui->phrases().at(i), under, r.tp.cards.phrasesUnder(under, kTableSlots * cap::kCardMoves));

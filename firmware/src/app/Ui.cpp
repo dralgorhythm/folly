@@ -988,7 +988,7 @@ void Ui::handKey(int slot) {
     for (int i = 0; !lift && i < d->nFx; ++i) {
         if (d->fx(i).what == CardDo::NextPhrase) keepNextPhrase(ps.sel);
         if (d->fx(i).what != CardDo::NewDrums) continue;
-        drumRoll_ = (uint8_t)((drumRoll_ + 1) % kRolls);
+        drumRoll_ = (uint8_t)((drumRoll_ + 1 + clock_.nowMs() % (kRolls - 1)) % kRolls);   // (never the last one again, and not the same one after each power-on)
         sel = (uint8_t)(sel | drumRoll_ << kRollShift);
         keepNewDrums(sel);
     }
