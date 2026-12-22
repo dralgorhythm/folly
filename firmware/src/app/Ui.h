@@ -85,6 +85,7 @@ class Ui : public Panel, public ViewSource {
     bool worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const override;
     const WorldSetup& worldSetup(int slot) const override;
     int worldLane(int slot, int channel) const override;
+    uint8_t worldEnergy() const override { return tp_.playing ? tp_.energy : pattern().rest; }
     bool worldChoosing(int& gives) const override;
     void frame(UiFrameState& f) const;   // the snapshot a frame is drawn from (after settle(); app/UiFrameState.h)
     // Where its value sits between its limits, 0..1, or below 0 if it has none. For a panel whose knobs have stops (the web version). `stop`: how far apart its values are on that
@@ -115,6 +116,7 @@ class Ui : public Panel, public ViewSource {
     int mixSub() const { return mixerMode_.sub(); }
     void settle() override;   // the UI's state made valid for the model as it is now (also before drawing)
     int rowCursor() const { return rowMode_.cursor(); }   // ROW: the slot picked
+    int rowRound() const { return rowMode_.round(); }     // the Round the song is, 0 none
     static constexpr int kDeckTable = 0, kDeckSong = 1;   // DECK's faces (modes/Views.cpp kDeck)
     bool onTable() const { return ps.mode == Mode::Song && deckFace_ == kDeckTable; }   // DECK's TABLE face is on screen: the lane keys are the hand's cards
     bool onSong() const { return ps.mode == Mode::Song && deckFace_ == kDeckSong; }
@@ -310,6 +312,8 @@ class Ui : public Panel, public ViewSource {
     };
     HomeBar homes_[cap::kTempEdits];
     int homeCount_ = 0;
+    uint16_t mixHeld_ = 0;   // MIX: the lane keys down now, a bit a lane
+    uint16_t mixGroup() const;   // MIX: the lanes a lane's knob turns together, 0: only the one selected
     const HomeBar* homeOf(const Bind& b) const;
     float homeBar(const Bind& b) const;   // where a knob that is away from home goes back to, as its bar shows it; < 0: it is home
     void gestures(UiFrameState& f) const;
@@ -366,6 +370,11 @@ class Ui : public Panel, public ViewSource {
     int lastShown_ = -1;
     uint32_t lastLive_ = 0, lastIdle_ = 0, busyUntil_[kSounds] = {};
     int lastDegrade_ = 0;
+    // HOME's lanes light when they play: a step of kGlowMs each, brightest first (0: out). Two bits a lane, packed, to see a change
+    static constexpr int kGlowSteps = 3, kGlowMs = 70;
+    int glowStep(int lane) const;
+    uint32_t glowSteps() const;
+    uint32_t lastGlow_ = 0;
 
     PlayMode playMode_;         // the controllers (modes/): each owns its own view-state
     ProjectMode projectMode_;   //   the view, the MIDI lane

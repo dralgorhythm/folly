@@ -5,8 +5,6 @@
 namespace fx {
 
 namespace {
-constexpr int kDead = 10;    // the knob's rest at the centre, as COLOUR's FILTER (engines/Colour.cpp)
-constexpr int kFull = 1000;  // the knob's end
 constexpr int kBpmLo = 40, kBpmHi = 240;   // lim::kBpm (app/Model.h; fx does not include app)
 }  // namespace
 
@@ -27,13 +25,6 @@ void FxRepeat::reset() {
 }
 
 bool FxRepeat::tripletOf(int amount) { return amount < -kDead; }
-
-int FxRepeat::stopOf(int amount) {
-    if (amount < 0) amount = -amount;
-    if (amount <= kDead) return OFF;
-    const int s = QUARTER + (amount - kDead - 1) * (STOPS - QUARTER) / (kFull - kDead);
-    return s >= STOPS ? STOPS - 1 : s;
-}
 
 void FxRepeat::set(int amount, int bpm) {
     want_ = stopOf(amount);

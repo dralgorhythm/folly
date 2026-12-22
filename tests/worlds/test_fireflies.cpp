@@ -342,6 +342,34 @@ static uint64_t hashOf(const Hits& hs) {
     return x;
 }
 
+// For the page: COUNT flies fireflies in and out, each in kArrive ticks, and the slot's copy says what rank each channel last sounded at (Energy's ghosts).
+static void testArrivals() {
+    Slot s;
+    uint8_t k[kKnobs];
+    memcpy(k, fireflies::kDesc.preset[0].knobs, kKnobs);
+    k[fireflies::kCount] = 0;
+    start(s, &fireflies::kDesc, 5, k);
+    const auto& st = *reinterpret_cast<const fireflies::State*>(s.state);
+    CHECK(st.here[0] == fireflies::kArrive && !st.here[7], "at PLAY the ones COUNT lets in are home");
+    TimedHit h[64];
+    Tick t = 0;
+    int rank[cap::kWorldChannels];
+    for (int& r : rank) r = -1;
+    const auto run = [&](int ticks) { for (int i = 0; i < ticks; ++i, ++t) { const int n = worlds::tick(s, t, h, 64); for (int j = 0; j < n; ++j) rank[h[j].channel] = h[j].rank; } };
+    s.knobs[fireflies::kCount] = 127;
+    run(fireflies::kArrive / 2);
+    CHECK(st.here[7] == fireflies::kArrive / 2, "half way in: %d", st.here[7]);
+    run(fireflies::kArrive);
+    CHECK(st.here[7] == fireflies::kArrive && !st.moving, "home: %d", st.here[7]);
+    run(2 * kTicksPerBar);
+    SlotView v;
+    view(s, t, v);
+    for (int ch = 0; ch < cap::kWorldChannels; ++ch) CHECK(rank[ch] >= 0 && v.rank[ch] == rank[ch], "channel %d last hit at rank %d, the copy says %d", ch, rank[ch], v.rank[ch]);
+    s.knobs[fireflies::kCount] = 0;
+    run(fireflies::kArrive + 1);
+    CHECK(!st.here[7] && st.here[0] == fireflies::kArrive && !st.moving, "and gone: %d", st.here[7]);
+}
+
 static void testGoldens(const char* path) {
     std::string now;
     for (int p = 0; p < fireflies::kPresets; ++p)
@@ -402,6 +430,7 @@ int main() {
     testHostHelpers();
     testHitCap();
     testFace();
+    testArrivals();
     testGoldens(golden.c_str());
     costPerTick();
     printf(g_fail ? "worlds: %d FAILED\n" : "worlds: all passed\n", g_fail);

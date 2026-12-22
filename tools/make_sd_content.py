@@ -6,6 +6,7 @@
     CATHODE/PACKS/PRISM/BANKS.NPK   PRISM's card wavetable banks + CREDITS.TXT (content/data/banks, made by bake_banks; made here when missing)
     CATHODE/PACKS/NAME/             the data packs, PACK.NPK + CREDITS.TXT each (content/packs, made by bake_pack.py); a sample pack's CREDITS.TXT
     CATHODE/KITS/ALTS.TXT           the factory kits' role alternates, for role scroll (content/kits/ALTS.TXT, made by engine_presets.py gen)
+    CATHODE/KITS/*.KIT              the kits that play the sample packs (content/kits/card, made by card_kits.py)
     PHRASES/FACTORY/*.PHR           the factory phrases not compiled in (content/phrases/card, made by phrases.py card)
     Sample/<FOLDER>/*.wav           the factory sample packs' one-shots and their TAGS.TXT (content/packs/NAME/Sample, made by sample_pack.py)
     CATHODE/BD/SPLASH.NBD           the start-up picture's scenery (content/art/splash.nbd, made by tools/art/splash.py); without it the board shows the plain mark
@@ -41,6 +42,9 @@ else:
     print("no firmware image yet (build the firmware, then tools/make_sd_firmware.py)")
 os.makedirs(f"{out}/CATHODE/KITS", exist_ok=True)
 shutil.copy(f"{ROOT}/content/kits/ALTS.TXT", f"{out}/CATHODE/KITS/ALTS.TXT")   # the factory kits' role alternates (engine_presets.py gen)
+kits = [f for f in sorted(os.listdir(f"{ROOT}/content/kits/card")) if f.endswith(".KIT")]
+for f in kits:
+    shutil.copy(f"{ROOT}/content/kits/card/{f}", f"{out}/CATHODE/KITS/{f}")
 os.makedirs(f"{out}/PHRASES/FACTORY", exist_ok=True)
 for f in sorted(os.listdir(f"{ROOT}/content/phrases/card")):
     if f.upper().endswith(".PHR"):
@@ -73,5 +77,5 @@ for p in sorted(os.listdir(f"{ROOT}/content/packs")):
         for f in ("PACK.NPK", "CREDITS.TXT"):
             shutil.copy(f"{ROOT}/content/packs/{p}/{f}", f"{out}/CATHODE/PACKS/{p}/{f}")
         npacks += 1
-print(f"{out}: the firmware image, {nprs} presets in CATHODE/PRESETS"
+print(f"{out}: the firmware image, {nprs} presets in CATHODE/PRESETS, {len(kits)} kits in CATHODE/KITS"
       f", {nscenes} world scenes in CATHODE/BD, {npacks} packs in CATHODE/PACKS and {nsamples} factory samples in Sample")
