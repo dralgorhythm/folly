@@ -1,0 +1,1 @@
+| 2026-12-22 | CURSOR and CHARACTER on PROJECTS say LOAD FIRST or SAVE FIRST | 1 screen reference (`project-asks`): the two knobs read LOAD FIRST where they had a dash | Only the loaded song, once saved, can be renamed, and a dash gave no reason until the knob was turned | issue #1112 |

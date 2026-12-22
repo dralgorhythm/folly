@@ -363,6 +363,7 @@ static void testSongKit() {
     using core::LandKind;
     struct KitRig : Rig {
         std::unique_ptr<Kit> staged{new Kit}, home{new Kit};
+        bool ring = false;   // what the instrument would say: a note or an echo is still in the air
         KitRig() {
             tp.kit.staged = staged.get();
             tp.songKit.home = home.get();
@@ -378,7 +379,7 @@ static void testSongKit() {
             go(4);   // (the first pass takes the project as the device started with it)
             ui->undoing().start();
         }
-        void go(int blocks) { for (int b = 0; b < blocks; ++b) { ui->tick(); seq->process(32, sv.now); } }
+        void go(int blocks) { for (int b = 0; b < blocks; ++b) { ui->tick(); seq->process(32, sv.now); seq->rings(ring); } }
         void to(int step) { for (int b = 0; b < 400000 && tp.playing && tp.gstep < step; ++b) go(1); go(4); }
         void play(int from) {
             songKitStage(*pj, tp, from);
@@ -429,6 +430,27 @@ static void testSongKit() {
         ok(same(*r.pj, *was) && !r.tp.songKit.on && !r.tp.songKit.lanes, "STOP: the player's own sounds, effects and locks are back");
         r.play(2); r.to(0);
         ok(r.plays(2), "started at a later slot, its kit is on from the first step");
+        r.ring = true;
+        r.stop(); r.go(400);
+        ok(r.plays(2), "STOP: its last notes ring out on it");
+        r.ring = false; r.go(2);
+        ok(same(*r.pj, *was) && !r.tp.songKit.on, "and the player's own are back when they have");
+        r.play(2); r.to(0);
+        r.ring = true;
+        r.stop();
+        r.play(0); r.go(1);
+        ok(same(*r.pj, *was), "PLAY from a slot without one, the notes before it still ringing: the player's own");
+        r.stop(); r.play(2); r.to(0); r.stop();
+        r.key(Key::Mixer); r.ui->turn(0, 1);
+        ok(!r.tp.songKit.on && !same(*r.pj, *was), "a knob turned while they ring is turned on the player's own");
+        r.undo();
+        ok(same(*r.pj, *was), "and UNDO takes it back");
+        r.play(2); r.to(0); r.stop();
+        r.tp.live.push(LiveHit{0, 100});
+        r.go(1);
+        ok(!r.tp.songKit.on, "and so is a note from a keyboard played on them");
+        r.ring = false;
+        r.stop(); r.play(2); r.to(0);
         r.to(1000); r.go(4);
         ok(r.tp.songEnds == 1 && same(*r.pj, *was), "the song's end brings them back too");
     }
