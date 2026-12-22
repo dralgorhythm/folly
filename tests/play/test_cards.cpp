@@ -28,6 +28,8 @@ struct Result {
     std::vector<core::ProbeEvent> cards;
     std::vector<std::pair<int, int>> knob;   // (step since PLAY, world A's COUPLING) at each block
     app::Project end;
+    uint32_t refusals = 0;   // cards that landed with nothing to change (Transport::cardRefusals)
+    uint16_t refused = 0;
 };
 
 uint16_t idOf(const char* key) {
@@ -66,6 +68,8 @@ Result run(uint16_t id, bool lift) {
     out.hits = r.rec.hits;
     out.cards = r.rec.cards;
     out.end = *r.pj;
+    out.refusals = r.tp.cardRefusals;
+    out.refused = r.tp.cardRefused;
     return out;
 }
 
@@ -114,7 +118,7 @@ int main() {
     lands("D09", Lane, true, u);     // Pull the Rug: mutes the busiest lane
     lands("D01", Lane, true, u);     // Nothing on the One: masks beat one on all lanes
     lands("D02", Lane, true, u);     // Nap Time: halves the busiest lane
-    lands("D03", Lane, false, u);    // Espresso: doubles the quietest lane (the demo's is a world lane: worlds keep their own time)
+    lands("D03", Lane, true, u);     // Espresso: doubles the quietest lane whose steps play (B9: the demo's quietest is a world's, where a rate does nothing)
     lands("M13", Lane, true, u);     // Chop It Up: repeat + BITS, LIFE 2 (lifts itself)
     lands("M04", Values, true, u);   // Fresh Dice: reseeds world A (it restarts on the bar line)
     lands("D04", Values, true, u);   // Trade Skies: swaps the worlds
@@ -126,6 +130,15 @@ int main() {
     lands("M16", Lane, false, u);    // Pump: DUCK under the kick (gain only)
     lands("M17", Lane, true, u);     // Music Box: only the highest lane, Energy down, LIFE 2
     lands("D13", Lane, true, u);     // Wrong Foot: the selected lane 7 steps long
+
+    // B9: a card with nothing to change where it lands is refused on its line. The demo's worlds are already at QUANTIZE 0, so Loosen Up
+    // has nowhere to go: no card probe, one refusal for the panel to speak, and every hit and value is the untouched run's.
+    {
+        const uint16_t id = idOf("M06");
+        const Result a = run(id, false);
+        CHECK(a.cards.empty() && a.refusals == 1 && a.refused == id, "Loosen Up on the demo: refused once (%zu probes, %u refusals)", a.cards.size(), a.refusals);
+        CHECK(same(a.hits, u.hits) && sameValues(a.end, u.end), "and nothing it would have touched moved");
+    }
 
     // Fireflies Wake: COUPLING +60 over 8 bars reaches its full offset exactly 8 bars after its landing (and not a step before)
     {
