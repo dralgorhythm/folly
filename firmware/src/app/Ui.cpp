@@ -313,13 +313,12 @@ const Ui::HomeBar* Ui::homeOf(const Bind& b) const {
 void Ui::songHomes(const Bind b[8], float home[8]) const {   // count-ok: the eight knobs
     if (!tp_.knobs.n) return;
     float now[8];   // count-ok: the eight knobs
-    Ui& ui = const_cast<Ui&>(*this);   // (knobBar only reads; the values are put back before the audio goes on)
-    const AudioHold hold(engine_);
-    for (int i = 0; i < 8; ++i) now[i] = ui.knobBar(b[i]);   // count-ok: the eight knobs
+    const AudioHold hold(engine_);   // (the values are put back before the audio goes on)
+    for (int i = 0; i < 8; ++i) now[i] = knobBar(b[i]);   // count-ok: the eight knobs
     const KnobLog& log = tp_.knobs;
-    for (int i = 0; i < log.n; ++i) { void* at = heldAt(pj_, log.k[i]); ui.wasHeld_[i] = (int16_t)valueAt(at, log.k[i].wide); putAt(at, log.k[i].wide, log.k[i].home); }
-    for (int i = 0; i < 8; ++i) if (const float h = ui.knobBar(b[i]); h >= 0.0f && h != now[i] && home[i] < 0.0f) home[i] = h < 1.0f ? h : 1.0f;   // count-ok: the eight knobs
-    for (int i = 0; i < log.n; ++i) putAt(heldAt(pj_, log.k[i]), log.k[i].wide, ui.wasHeld_[i]);
+    for (int i = 0; i < log.n; ++i) { void* at = heldAt(pj_, log.k[i]); wasHeld_[i] = (int16_t)valueAt(at, log.k[i].wide); putAt(at, log.k[i].wide, log.k[i].home); }
+    for (int i = 0; i < 8; ++i) if (const float h = knobBar(b[i]); h >= 0.0f && h != now[i] && home[i] < 0.0f) home[i] = h < 1.0f ? h : 1.0f;   // count-ok: the eight knobs
+    for (int i = 0; i < log.n; ++i) putAt(heldAt(pj_, log.k[i]), log.k[i].wide, wasHeld_[i]);
 }
 uint16_t Ui::mixGroup() const {
     const uint16_t all = (uint16_t)(mixHeld_ | 1u << ps.sel);
@@ -335,11 +334,11 @@ bool Ui::shiftMap() const { return ps.shift && !shiftUsed_ && clock_.nowMs() - s
 
 // The knob's bar without building the whole cell, the same value describe() would put on c.bar: B::Table from its row, this mode's bespoke knobs from
 // their controller, and the knobs Ui's own switch owns (ROOT, FOLDER, LENGTH, HITS) here. < 0: no bar (knobPlace then uses the place() path).
-float Ui::knobBar(const Bind& bd) {
+float Ui::knobBar(const Bind& bd) const {
     if (bd.id == B::Table) return bindBar(bindDesc(bd.bd), bindCtx(bd));
     const float b = controller().bar(bd);
     if (b >= 0.0f) return b;
-    LaneHead& ln = lane();
+    const LaneHead& ln = lane();
     switch (bd.id) {
         case B::Folder: {
             if (!lib_.count) return -1.0f;

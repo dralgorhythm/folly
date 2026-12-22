@@ -228,7 +228,7 @@ class Ui : public Panel, public ViewSource {
     uint8_t seenFull_ = 0;
     bool takeHas() const { return take_.count() || hand_.moves.count(); }
     int putRow();                  // its slots and changes (audio held)
-    int16_t wasHeld_[cap::kSongKnobs] = {};   // (songHomes)
+    mutable int16_t wasHeld_[cap::kSongKnobs] = {};   // (songHomes)
     int putTake();                 // the take into the project, no gesture; how many changes had no room
     uint16_t draftStep_ = 0;       // Transport::pstep as the run last had it: where a STOP cut the song being made
     uint8_t takeSlots_ = 0;        // slots a song made by playing it got, until the panel has said so
@@ -258,7 +258,7 @@ class Ui : public Panel, public ViewSource {
     BindCtx bindCtx(const Bind& b) const;   // what a field binding (Binding.h) reaches
     mutable StepEx ex_;                     // the cursor step's extras as bindCtx loaded them (apply writes them back)
     void describe(const Bind& b, int i, Cell& c) const;
-    float knobBar(const Bind& b);   // the knob's bar 0..1 for knobPlace, without building the whole cell (hit on every web knob-drag). < 0: none
+    float knobBar(const Bind& b) const;   // the knob's bar 0..1 for knobPlace, without building the whole cell (hit on every web knob-drag). < 0: none
     void apply(const Bind& b, int d);
 
     // ---- actions (the mockup's functions of the same names)
