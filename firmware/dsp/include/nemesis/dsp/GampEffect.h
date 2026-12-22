@@ -12,8 +12,6 @@
 #include <atomic>
 #include <complex>
 #include <cstdint>
-#include <optional>
-#include <string_view>
 #include <vector>
 
 namespace nemesis::dsp
@@ -456,9 +454,6 @@ namespace nemesis::dsp
         // `FltrEffect` names, and republishing on a param edit would mean rebuilding the graph
         // for a knob turn.
         [[nodiscard]] int latencySamples() const noexcept override;
-
-        void setAppliedUnit (std::string_view field, Real value) noexcept override;
-        [[nodiscard]] std::optional<Real> appliedUnit (std::string_view field) const noexcept override;
 
         // Control-rate setters, in REAL UNITS (the T-CORE-06 rule: the plain 0–127 value and
         // its §22.8 curve stay on the core side of the façade — except for the ENUM row, whose

@@ -2,6 +2,8 @@
 #include <nemesis/dsp/FastMath.h>
 #include <nemesis/dsp/GampEffect.h>
 
+#include "core/Cold.h"
+
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -838,7 +840,7 @@ namespace nemesis::dsp
         }
     }
 
-    void GampEffect::refresh() noexcept
+    DBOY_COLD void GampEffect::refresh() noexcept
     {
         const Voicing& v = voicingFor (model_);
 
@@ -1219,56 +1221,5 @@ namespace nemesis::dsp
     {
         mixPercent_ = static_cast<Real> (percent);
         refresh();
-    }
-
-    void GampEffect::setAppliedUnit (const std::string_view field, const Real value) noexcept
-    {
-        const auto f = static_cast<float> (value);
-        if (field == "model")
-            setModel (static_cast<int> (value)); // ENUM: the plain ordinal (T-CORE-06)
-        else if (field == "gain")
-            setGainDb (f);
-        else if (field == "level")
-            setLevelDb (f);
-        else if (field == "mix")
-            setMixPercent (f);
-        else if (field == "bass")
-            setBassPercent (f);
-        else if (field == "mid")
-            setMidPercent (f);
-        else if (field == "treble")
-            setTreblePercent (f);
-        else if (field == "presence")
-            setPresencePercent (f);
-        else if (field == "cab")
-            setCab (static_cast<int> (value)); // ENUM: the plain ordinal (T-CORE-06)
-        else if (field == "mic")
-            setMic (static_cast<int> (value)); // ENUM: likewise
-        // Anything else — which is now only `on`, the CHAIN's bypass — is IGNORED.
-    }
-
-    std::optional<Real> GampEffect::appliedUnit (const std::string_view field) const noexcept
-    {
-        if (field == "model")
-            return static_cast<Real> (model_);
-        if (field == "gain")
-            return gainDb_;
-        if (field == "level")
-            return levelDb_;
-        if (field == "mix")
-            return mixPercent_;
-        if (field == "bass")
-            return bassPercent_;
-        if (field == "mid")
-            return midPercent_;
-        if (field == "treble")
-            return treblePercent_;
-        if (field == "presence")
-            return presencePercent_;
-        if (field == "cab")
-            return static_cast<Real> (cab_);
-        if (field == "mic")
-            return static_cast<Real> (mic_);
-        return std::nullopt;
     }
 }

@@ -53,10 +53,26 @@ static void reduces() {
     check(worst < 1e-9, "reduce is off by " + std::to_string(worst));
 }
 
+static void widens() {
+    uint64_t v = 0x9E3779B97F4A7C15u;
+    bool same = true;
+    for (int shift = 0; shift < 64; ++shift)   // count-ok: the bits of the integer
+        for (int i = 0; i < 1000; ++i) {
+            v = v * 6364136223846793005u + 1442695040888963407u;
+            const uint64_t u = v >> shift;
+            const int64_t s = (int64_t)v >> shift;
+            same = same && board::small::wide((uint32_t)(u >> 32), (uint32_t)u) == (double)u && board::small::wide((int32_t)(s >> 32), (uint32_t)s) == (double)s;
+        }
+    for (uint64_t u : {uint64_t{0}, uint64_t{1}, ~uint64_t{0}, uint64_t{1} << 63, (uint64_t{1} << 53) + 1, (uint64_t{1} << 54) + 2, (uint64_t{1} << 54) + 6})   // the ends, and ties
+        same = same && board::small::wide((uint32_t)(u >> 32), (uint32_t)u) == (double)u && board::small::wide((int32_t)(u >> 32), (uint32_t)u) == (double)(int64_t)u;
+    check(same, "a 64-bit integer as a double differs from the compiler's");
+}
+
 int main() {
     finds();
     sorts();
     reduces();
+    widens();
     printf(bad ? "small_libc: %d FAILED\n" : "small_libc: ok\n", bad);
     return bad != 0;
 }
