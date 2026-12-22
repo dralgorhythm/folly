@@ -160,8 +160,9 @@ void Ui::cells(Cell out[8]) const {   // (as the model is now: the caller settle
 }
 
 bool Ui::worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const {
-    slot = worldMode_.slot();
-    channel = worldMode_.laneTaps() ? lane().channel : worlds::kNoChannel;
+    const LaneHead& l = lane();
+    slot = ps.mode == Mode::World ? worldMode_.slot() : l.world & 1;   // (SOURCE draws the lane's own)
+    channel = l.source == SRC_WORLD && l.world == slot ? l.channel : worlds::kNoChannel;
     bool ok;
     {
         const AudioHold hold(engine_);   // the slot is the audio interrupt's: 128 bytes, copied whole and nothing more
@@ -172,6 +173,11 @@ bool Ui::worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const {
 }
 
 const WorldSetup& Ui::worldSetup(int slot) const { return pattern().worlds[slot < 0 ? 0 : slot < cap::kWorldSlots ? slot : cap::kWorldSlots - 1]; }
+
+bool Ui::worldChoosing(int& gives) const {
+    gives = worldMode_.gives();
+    return worldMode_.choosing();
+}
 
 void Ui::frame(UiFrameState& f) const {
     f.tp.playing = tp_.playing;
@@ -193,13 +199,14 @@ void Ui::frame(UiFrameState& f) const {
     f.hand = handDown_;
     f.hitAgeMs = clock_.nowMs() - tp_.hitAtMs[ps.sel];
     f.banks = status_.waveBanks();
-    if (ps.mode != Mode::Play) return;
+    if (ps.mode != Mode::Play && ps.mode != Mode::Source) return;
+    const bool home = ps.mode == Mode::Play;   // SOURCE draws the selected lane, and the one it follows with every hit it has
     const HitRing* ring = status_.hitRing();
     for (int li = 0; ring && li < kLanes; ++li) {
         const LaneHead& l = pattern().lanes[li];
-        if (!playsByItself(l)) continue;
+        if (home ? !playsByItself(l) : li != ps.sel && li != lane().follow) continue;
         const AudioHold hold(engine_);   // the ring is the audio interrupt's; a lane at a time, so no hold is long
-        trackOf(*ring, li, l, (int)(&pattern() - pj_.grounds), f.track[li]);
+        trackOf(*ring, li, l, (int)(&pattern() - pj_.grounds), !home, f.track[li]);
     }
 }
 
@@ -707,7 +714,7 @@ void Ui::pressKey(Key k) {
             if (tp_.playing) { stop(); break; }
             start();
             bool any = false;
-            for (int l = 0; l < kLanes; ++l) any = any || laneHasContent(l);
+            for (int l = 0; l < kLanes; ++l) any = any || lanePlaysOn(pj_, pattern(), l);
             if (!any) say(Toast::NothingToPlay);
             break;
         }

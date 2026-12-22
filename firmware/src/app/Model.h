@@ -486,6 +486,7 @@ int lockFromRuntime(uint8_t key, bool sampler);   // ... and back: today's key a
 void refreshIdle(Project& pj, uint32_t busy = 0);
 // Something in the song plays this lane: steps, a Euclid rhythm, a world, another lane or a phrase. (refreshIdle asks less: what the voice budget
 // must hold room for before it sounds.)
+bool lanePlaysOn(const Project&, const Ground&, int lane);   // on one Ground
 bool lanePlays(const Project& pj, int lane);
 
 }  // namespace v10

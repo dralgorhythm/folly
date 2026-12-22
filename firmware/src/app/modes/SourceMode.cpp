@@ -5,7 +5,7 @@
 #include "app/PhraseBank.h"
 #include "app/Roles.h"
 #include "app/Theory.h"
-#include "worlds/Registry.h"
+#include "app/modes/WorldMode.h"
 
 namespace app {
 
@@ -26,18 +26,6 @@ uint8_t nextKind(const PhraseBank& bank, uint8_t k, int dir) {
     return (uint8_t)Role::None;
 }
 
-// WORLD's places: 0 is NONE, then the worlds a slot may hold, in registry order. World zero (Transport) is not one: it is always on, proposes
-// no hits and never goes in a slot (worlds/Transport.h).
-const worlds::WorldDesc* worldAtPlace(int place) {
-    for (int i = 0; i < worlds::count(); ++i)
-        if (worlds::at(i)->id != core::unit::Transport && --place == 0) return worlds::at(i);
-    return nullptr;
-}
-int worldPlaces() { return worlds::count() - 1; }   // the last place
-int worldPlace(core::UnitId id) {
-    for (int p = 1; p <= worldPlaces(); ++p) if (worldAtPlace(p)->id == id) return p;
-    return 0;
-}
 }  // namespace
 
 int SourceMode::sourcePlace(const LaneHead& h) {
@@ -82,7 +70,7 @@ void SourceMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bind
     switch (h.source) {
         case SRC_PHRASE: setBind(b, 1, Kind); setBind(b, 2, Pick); setBind(b, 3, Rotate); setBind(b, 4, Rate); break;
         case SRC_EUCLID: setBind(b, 1, B::Hits); setBind(b, 2, EuRotate); break;
-        case SRC_WORLD: setBind(b, 1, Combine); setBind(b, 2, Type); setBind(b, 3, Seed); break;
+        case SRC_WORLD: setBind(b, 1, Combine); setBind(b, 2, Channel); break;
         case SRC_FOLLOW: setBind(b, 1, Target); break;
         default: break;
     }
@@ -144,18 +132,7 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
             c.value.add(kCombineNames[h.combine < kCombines ? h.combine : 0]);
             c.bar = h.combine / (float)(kCombines - 1);
             return true;
-        case Type: {
-            const worlds::WorldDesc* d = worlds::find(p_.pattern().worlds[h.world & 1].type);
-            c.label.add("WORLD");
-            c.value.add(d ? d->name : "NONE");
-            c.bar = worldPlace(p_.pattern().worlds[h.world & 1].type) / (float)worldPlaces();
-            return true;
-        }
-        case Seed:
-            c.label.add("SEED");
-            c.value.num((int)(p_.pattern().worlds[h.world & 1].seed & 0xFFFF));
-            c.bar = (p_.pattern().worlds[h.world & 1].seed & 0xFFFF) / 65535.0f;
-            return true;
+        case Channel: describeChannel(p_.pattern(), h, c); return true;
         case Target:
             c.label.add("LANE");
             c.value.num(h.follow + 1);
@@ -185,7 +162,7 @@ bool SourceMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case Rate: value = h.rate; hi = kPhraseRates - 1; return true;
         case Combine: value = h.combine; hi = kCombines - 1; return true;
         case Target: value = h.follow; hi = kLanes - 1; return true;
-        case Type: value = worldPlace(p_.pattern().worlds[h.world & 1].type); hi = worldPlaces(); return true;
+        case Channel: return placeChannel(p_.pattern(), h, value, hi);
         case Pitch: value = h.pitch; hi = kFollows - 1; return true;
         case Base: value = h.base; lo = lim::kBase.lo; hi = lim::kBase.hi; return true;
         default: return false;
@@ -235,14 +212,7 @@ bool SourceMode::apply(const Bind& bd, int d) {
         case Rate: h.rate = (uint8_t)clampi(h.rate + sg, 0, kPhraseRates - 1); return true;
         case EuRotate: if (h.len) h.euR = (uint8_t)((h.euR + sg + h.len) % h.len); return true;
         case Combine: h.combine = (uint8_t)clampi(h.combine + sg, 0, kCombines - 1); return true;
-        case Type: {   // NONE, then the worlds (worldAtPlace); a new world starts from its own knob defaults (the sequencer restarts it on the bar line)
-            WorldSetup& w = p_.pattern().worlds[h.world & 1];
-            const worlds::WorldDesc* d = worldAtPlace(clampi(worldPlace(w.type) + sg, 0, worldPlaces()));
-            w.type = d ? d->id : core::kNoUnit;
-            if (d) for (int k = 0; k < cap::kWorldKnobs && k < worlds::kKnobs; ++k) w.knobs[k] = d->knob[k].def;
-            return true;
-        }
-        case Seed: p_.pattern().worlds[h.world & 1].seed += (uint32_t)d; return true;   // (a new seed restarts the world on the bar line)
+        case Channel: turnChannel(p_.pattern(), h, sg); return true;
         case Target: {
             int t = h.follow;
             do t = (t + sg + kLanes) % kLanes; while (t == p_.ps.sel);

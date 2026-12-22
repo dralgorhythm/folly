@@ -96,6 +96,12 @@ struct FaceIn {
 };
 constexpr uint8_t kNoChannel = 0xFF;
 
+// A preset is a name and the four knob values; the host owns CYCLE/MISCHIEF/QUANTIZE.
+struct WorldPreset { const char* name; uint8_t knobs[kKnobs]; };
+
+// What a world does with its input bus: nothing, something more, or nothing at all without one.
+enum class Ear : uint8_t { Deaf, Listens, Needs };
+
 struct WorldDesc {
     UnitId      id;                                     // append-only, never reused
     const char* name;
@@ -113,9 +119,11 @@ struct WorldDesc {
     //         backdrop it sits on: `area` is the full page today and the scene ignores it. Null: the page draws `draw` instead.
     void (*draw )(const void* st, gfx::Canvas&, WorldRect area, uint32_t accent);
     void (*face )(const FaceIn&, gfx::Canvas&, WorldRect area);
+    // What the WORLD page offers when it is chosen (B10, additive to C2)
+    const WorldPreset* preset = nullptr;                // its knobs' defaults are one of them
+    uint8_t     presets = 0;
+    Ear         ear = Ear::Deaf;
+    uint8_t     first = 0;                              // the channel a lane new to it plays: one that is never quiet for long
 };
-
-// A preset is a name and the four knob values; the host owns CYCLE/MISCHIEF/QUANTIZE.
-struct WorldPreset { const char* name; uint8_t knobs[kKnobs]; };
 
 }   // namespace worlds
