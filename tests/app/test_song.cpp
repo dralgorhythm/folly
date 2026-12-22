@@ -117,6 +117,29 @@ static void testSongLeaves() {
         r.run(2);
         ok(!r.tp.cards.any(), "and the song's under it does not come back when it lifts");
     }
+    {   // the song lifts its own card and lets go of its own FILL, never a hand's
+        Rig r; setUp(r);
+        at(r, 0, 10, LandKind::CardLift, (int)CardSlot::What, 0);
+        at(r, 1, 8, LandKind::Fill, FH_NONE, 0);
+        play(r, 0); to(r, 6);
+        r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, cardId("M09")});   // over the song's
+        to(r, 12);
+        ok(r.tp.cards.idAt(CardSlot::What) == cardId("M09"), "the song's lift leaves the hand's card down");
+        r.tp.landings.push({LandKind::CardLift, core::LandGrid::Step, (uint8_t)CardSlot::What, 0, 0});
+        r.tp.landings.push({LandKind::Fill, core::LandGrid::Step, FH_DRAIN, 0, 0});
+        to(r, 14);
+        ok(!r.tp.cards.any(), "and the song's own, under it, was lifted");
+        to(r, 26);
+        ok(r.tp.fillLanded == FH_DRAIN, "a FILL held by hand goes on through the song's press and release");
+        stop(r);
+        ok(r.tp.fillLanded == FH_DRAIN, "and through STOP");
+    }
+    {   // the song's lift of its own
+        Rig r; setUp(r);
+        at(r, 0, 10, LandKind::CardLift, (int)CardSlot::What, 0);
+        play(r, 0); to(r, 12);
+        ok(!r.tp.cards.any(), "the song lifts its own card");
+    }
     {   // in at slot 3: slot 1's mutes and card, and slot 2's FILL
         Rig r; setUp(r); *was = *r.pj;
         play(r, 2); to(r, 1);
@@ -175,9 +198,26 @@ static void testBarsUnderThePlayhead() {
     ok(r.tp.pstep >= 17 && r.tp.pstep <= 20, "made longer, it plays on into the new bar");
 }
 
+// The card on its way, which the song page names (app::rowNextCard).
+static void testNextCard() {
+    const std::unique_ptr<Project> pj(new Project);
+    makeNewProject(*pj);
+    for (int g = 0; g < 2; ++g) { pj->grounds[g].bars = 1; rowSlotInsert(*pj, g, g); pj->row[g].times = 2; }
+    const core::Landing card{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, cardId("D07")};
+    rowEventAdd(*pj, 0, 16, core::Landing{core::LandKind::Fill, core::LandGrid::Step, FH_FILL, 0, 0});
+    rowEventAdd(*pj, 0, 20, card);
+    rowEventAdd(*pj, 1, 16, card);
+    int bars = -1;
+    ok(rowNextCard(*pj, 0, 0, bars) == &pj->rowEvents[1] && bars == 1, "a card in the next bar is one bar off");
+    ok(rowNextCard(*pj, 0, 16, bars) == &pj->rowEvents[1] && bars == 0, "and then in this one");
+    ok(rowNextCard(*pj, 0, 20, bars) == &pj->rowEvents[2] && bars == 2, "landed, the one after it counts: in the next slot, two bars off");
+    ok(!rowNextCard(*pj, 1, 16, bars), "and after the last there is none");
+}
+
 int main() {
     testSongLeaves();
     testBarsUnderThePlayhead();
+    testNextCard();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

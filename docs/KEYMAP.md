@@ -20,6 +20,7 @@ The device's messages say what happened; this page says how. Every page key open
 | + | press | FX | SLOTS: the row above (the desk: the lane before) |
 | dot | press | anywhere | PRINT: what the lane played becomes its steps |
 | dot | press | anywhere | TEMP held: keep the turns made in this hold |
+| dot | SHIFT + | DECK SONG | deal the Round under the ROUND knob: a shuffled song of this project's Grounds and cards, in place of the song (stopped) |
 | − | press | anywhere | the lane after |
 | − | press | a list | the row below |
 | − | press | HARMONY | the slot's chord a degree down |
@@ -38,6 +39,7 @@ The device's messages say what happened; this page says how. Every page key open
 | three bars | SHIFT + | SOUNDS | save the lane's sound as a preset; on a kit or an alternate, swap now instead of on the bar |
 | three bars | press | DECK TABLE | the picked hand slot's card lands on the bar, or lifts when it is down |
 | three bars | SHIFT + | DECK TABLE | the picked hand slot's card lands or lifts now |
+| three bars | TEMP held + | DECK TABLE | mints a card of your own: what TEMP holds, kept to play again from the hand |
 | three bars | press | DECK SONG | a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1) |
 | three bars | SHIFT + | DECK SONG | deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing) |
 | three bars | press | FX | the desk: open the SLOTS row of the knob turned last; SLOTS: back to the desk |
@@ -52,6 +54,7 @@ The device's messages say what happened; this page says how. Every page key open
 | small ring | twice | anywhere | empty the lane |
 | small ring | hold | HOME | empty the Ground (the sounds stay) |
 | small ring | press | DECK TABLE | the picked card leaves the hand (down on the table, it lifts first) |
+| small ring | twice | DECK TABLE | a card you minted is thrown away for good |
 | small ring | press | DECK SONG | take the picked slot out of the song |
 | small ring | twice | PROJECTS | delete the song on the row from the card |
 | P | press | anywhere | paste onto the lane |

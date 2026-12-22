@@ -396,6 +396,16 @@ inline const ScreenStateList& screenStates() {
             r.tp.playing = 1; r.tp.songPlaying = 1; r.tp.pat = 1; r.tp.playRow = 1; r.tp.repLeft = 1; r.tp.shownStep = 20;
             r.ui->tick();
         }},
+        {"deck-round", [](Rig& r) {   // a dealt Round (app/Round.h) playing its second slot: its number, the next card and how far off it is
+            app::makeDemo(*r.pj);
+            r.key(Key::Glob); r.key(Key::Right);
+            r.ui->turn(7, 4);
+            r.ui->keyDown(Key::Shift); r.key(Key::Add); r.ui->keyUp(Key::Shift);
+            r.sv.now += 5000; r.ui->tick();
+            r.key(Key::Down);
+            r.tp.playing = 1; r.tp.songPlaying = 1; r.tp.playRow = 1; r.tp.pat = r.pj->row[1].ground; r.tp.repLeft = r.pj->row[1].times; r.tp.shownStep = 6;
+            r.ui->tick();
+        }},
         {"harmony", [](Rig& r) {   // INFO's face one (H04a): A minor, four chords, the third borrowed; the second sounding, the third dealt next
             r.pj->key = 9; r.pj->scale = 2;
             app::Progression& pg = r.pj->grounds[r.tp.pat].prog;
@@ -573,6 +583,15 @@ inline const ScreenStateList& screenStates() {
              r.key(Key::Glob);
              r.ui->layerDown(1); r.ui->layerUp(1);
              r.key(Key::Down); r.key(Key::Down);
+         }},
+        {"deck-table-mint", [](Rig& r) {   // a card just minted (design 13.3): TEMP held on FILTER, the third slot emptied, the three bars pressed
+             handDeal(r);
+             r.pj->hand[2] = 0;
+             r.ui->keyDown(Key::StepK);   // (the rig starts on HOME: its last knob is FILTER)
+             for (int i = 0; i < 9; ++i) r.ui->turn(7, -3);
+             r.key(Key::Glob);
+             r.key(Key::Down); r.key(Key::Down);
+             r.key(Key::Ok);
          }},
         {"hand_table", [](Rig& r) {
              handDeal(r);

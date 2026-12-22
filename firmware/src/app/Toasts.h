@@ -40,6 +40,7 @@
     X(StopToType, "STOP FIRST")                            \
     X(NoSlotYet, "ADD A SLOT FIRST")                        \
     X(GroundFrom, "G# FROM @")                              \
+    X(RoundDealt, "ROUND # DEALT")                          \
     X(Fill, "FILL TO THE BAR")                              \
     X(Drain, "DRAIN TO THE BAR")                            \
     X(LaneMuted, "LANE # MUTED")                            \
@@ -83,6 +84,9 @@
     X(NameLifted, "@ LIFTED")                               \
     X(LiftCardFirst, "LIFT @ FIRST")                        \
     X(CardOutOfHand, "@ LEFT THE HAND")                     \
+    X(Minted, "MINTED @")                                   \
+    X(DeckFull, "# MINTED")                                 \
+    X(CardGone, "@ GONE")                                   \
     X(NameDoesNothing, "@ DOES NOTHING HERE")               \
     X(NameNow, "@ NOW")                                     \
     X(NameAtBar, "@ AT THE BAR")                            \
@@ -248,6 +252,7 @@
     X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING " CLEARS THEM") \
     X(PatternLocksFull, "NO ROOM FOR MORE LOCKS") \
     X(NothingToUndo, "NOTHING TO UNDO") \
+    X(TempHoldsNothing, "TEMP HOLDS NOTHING") \
     X(NothingToRedo, "NOTHING TO REDO") \
     X(UndoIsS, "RIGHT S UNDOES: " GLYPH_RING " ONLY ERASES") \
     X(NotUndone, "NOT UNDONE") \

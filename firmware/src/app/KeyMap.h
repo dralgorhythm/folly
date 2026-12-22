@@ -49,7 +49,7 @@ constexpr bool leftBlock(Key k) { return k <= Key::StepK || k == Key::Spare; }  
 
 constexpr Key kLaneKeys = Key::Count;   // a row for the ten lane keys (they are layer keys, not a Key)
 
-enum class How : uint8_t { Tap, Shift, Hold, Twice, WithRec };   // a press; SHIFT + it; held; pressed twice; with REC held
+enum class How : uint8_t { Tap, Shift, Hold, Twice, WithRec, WithTemp };   // a press; SHIFT + it; held; pressed twice; with REC held; with TEMP held
 enum class Where : uint8_t { Any, Home, Step, Lists, Fx, Harmony, Projects, Sounds, Sounding, Shaping, Mix, World, Deck, Table, Source };   // on every page; on HOME; on STEP; on a page with a list; on FX; on INFO's HARMONY; on PROJECTS; on SOUNDS; on the pages that shape a sound or hear it; on EXCITE, BODY and COLOUR; on MIX; on WORLD; on DECK (the song); on DECK's TABLE face; on SOURCE
 
 struct Gesture {
@@ -95,18 +95,21 @@ inline constexpr Gesture kGestures[] = {
     {Key::Ok, How::Shift, Where::Sounds, "save the lane's sound as a preset; on a kit or an alternate, swap now instead of on the bar", true, "SAVE"},
     {Key::Ok, How::Tap, Where::Table, "the picked hand slot's card lands on the bar, or lifts when it is down", true},
     {Key::Ok, How::Shift, Where::Table, "the picked hand slot's card lands or lifts now", true, "NOW"},
+    {Key::Ok, How::WithTemp, Where::Table, "mints a card of your own: what TEMP holds, kept to play again from the hand", true, "MINT"},
     {Key::Ok, How::Tap, Where::Deck, "a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1)", true},
     {Key::Ok, How::Shift, Where::Deck, "deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing)", true, "DEAL"},
     {Key::Ok, How::Tap, Where::Fx, "the desk: open the SLOTS row of the knob turned last; SLOTS: back to the desk", true},
     {Key::Ok, How::Tap, Where::World, "choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane", true},
     {Key::Add, How::Tap, Where::Any, "PRINT: what the lane played becomes its steps", true},
     {Key::Add, How::Tap, Where::Any, "TEMP held: keep the turns made in this hold", true},
+    {Key::Add, How::Shift, Where::Deck, "deal the Round under the ROUND knob: a shuffled song of this project's Grounds and cards, in place of the song (stopped)", true, "DEAL ROUND"},
     {Key::Copy, How::Tap, Where::Any, "copy the lane's rhythm and steps (never its sound)", true},
     {Key::Copy, How::Shift, Where::Any, "copy the whole Ground", true, "COPY ALL"},
     {Key::Clear, How::Tap, Where::Any, "clear the lane's edits (a step lock open: its locks)", true},
     {Key::Clear, How::Twice, Where::Any, "empty the lane", true},
     {Key::Clear, How::Hold, Where::Home, "empty the Ground (the sounds stay)", true},
     {Key::Clear, How::Tap, Where::Table, "the picked card leaves the hand (down on the table, it lifts first)", true},
+    {Key::Clear, How::Twice, Where::Table, "a card you minted is thrown away for good", true},
     {Key::Clear, How::Tap, Where::Deck, "take the picked slot out of the song", true},
     {Key::Clear, How::Twice, Where::Projects, "delete the song on the row from the card", true},
     {Key::Paste, How::Tap, Where::Any, "paste onto the lane", true},
@@ -188,7 +191,7 @@ inline Where whereAt(Place p, int face) {
 constexpr const char* howOf(How h) {
     switch (h) {
         case How::Tap: return "press"; case How::Shift: return "SHIFT +"; case How::Hold: return "hold";
-        case How::Twice: return "twice"; case How::WithRec: return "REC held +";
+        case How::Twice: return "twice"; case How::WithRec: return "REC held +"; case How::WithTemp: return "TEMP held +";
     }
     return "?";
 }
