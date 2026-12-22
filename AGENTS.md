@@ -169,12 +169,7 @@ names the hot files it touches.
 
 ## Skills (`.claude/skills/*`)
 
-- **verify-and-ship** — the build/test/PR feedback loop end to end.
-- **solid-refactor** — the repo's signature decomposition method, test-pinned.
-- **embedded-perf** — memory topology, render/audio budgets, the cost model (routes to
-  `docs/HARDWARE_AUDIT.md` for silicon facts).
-- **viewport-redesign** — the screen: what a frame may cost, and how a page is built and checked.
-- **add-a-kernel** — adding a world or an engine as a registry row and one file, with its tests.
+`verify-and-ship`, `solid-refactor`, `embedded-perf`, `viewport-redesign`, `add-a-kernel`. Each file's front matter says when to load it.
 
 ## Doc index (canonical homes)
 
