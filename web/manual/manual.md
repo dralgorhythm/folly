@@ -66,7 +66,7 @@ The ten keys under the screen are the **lanes**, one sound each. The keys on the
 {{shot:shift_map|Hold SHIFT and the screen shows what every key does.}}
 
 ### The lights
-Each lane key glows in its lane's colour. The lights always say what a lane key would do right now: hold {{key:FX}} and they show the lanes you have thrown, hold {{key:DECK}} and they show the Grounds with something on them. Slow blinking is where you are. Fast blinking is what comes on the next bar line.
+Each lane key has a light. The lights always say what a lane key would do right now: hold {{key:FX}} and they show the lanes you have thrown, hold {{key:DECK}} and they show the Grounds with something on them. Slow blinking is where you are. Fast blinking is what comes on the next bar line.
 
 The bar on the left of the panel is the volume. The bar on the right counts the bar, and shows how much Energy there is. Its top light blinks while something you asked for waits for the bar line, and the whole bar flashes when it lands. With {{key:REC}} on, the bar turns inside out: it starts full and empties.
 
@@ -129,13 +129,13 @@ To build the next part from this one, hold {{key:SHIFT}} and press {{key:FACE ON
 
 {{key:STEP}} shows the lane's steps. Tap a lane key to turn a step on or off. 9 and 10 go back and on a page. A lane can be up to {{n:steps}} steps long, and every lane can have its own length: {{knob:HOME/LENGTH}} is on {{key:HOME}}.
 
-The knobs turn the step in the white frame. On an empty step, the first turn puts a note there.
+The knobs turn the step in the white frame. On an empty step, the first turn puts a note there. To move the frame and change nothing, hold {{key:SHIFT}} and press {{key:FACE BACK}} or {{key:FACE ON}}.
 
 {{knobs:STEP/STEPS}}
 
 A step drawn faint is left out right now, by its {{knob:STEP/ENERGY}} or by {{knob:STEP/PLAYS}}.
 ### Play it in
-While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all, and stays when the bar comes round. Press {{key:REC}} again to stop recording; {{key:STOP}} ends it too. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want. It writes on lanes that play their own steps. On a lane that plays a world, a phrase or another lane, a step you write is not heard, and the screen says so: press {{key:PRINT}} while it plays, and what it plays becomes steps you can change. When the whole song plays, {{key:REC}} does something else: {{ref:song}} tells you what.
+While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all, and stays when the bar comes round. Press {{key:REC}} again to stop recording; {{key:STOP}} ends it too. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want. If you find you want more, press {{key:PLAY}} while you hold it, and the recording stays on when you let go. It writes on lanes that play their own steps. On a lane that plays a world, a phrase or another lane, a step you write is not heard, and the screen says so: press {{key:PRINT}} while it plays, and what it plays becomes steps you can change. When the whole song plays, {{key:REC}} does something else: {{ref:song}} tells you what.
 
 With no song yet, {{key:REC}} and then {{key:PLAY}} on the empty song page makes one while you play. Every Ground you go to becomes the next slot, as many times over as you let it go round, with your changes in it. Hold {{key:DECK}} and press a lane key to choose the Ground that comes next.
 
@@ -172,7 +172,7 @@ On a sampler lane this face is `SAMPLES` instead: {{knob:STEP/STEP SAMPLE}} give
 
 The tracker is another face of {{key:STEP}}: all ten lanes side by side, time running down.
 
-- {{key:LANE UP}} and {{key:LANE DOWN}} move through time, and the lane keys pick the lane.
+- {{key:LANE UP}} and {{key:LANE DOWN}} move through time, and the lane keys pick the lane. With {{key:SHIFT}} they move a page at a time, and {{key:FACE BACK}} and {{key:FACE ON}} go to the lane beside this one.
 - {{key:OK}} opens a step, and makes one where there is none.
 - Hold {{key:OK}} and the arrows move the note itself: {{key:FACE BACK}} and {{key:FACE ON}} by one note, {{key:LANE UP}} and {{key:LANE DOWN}} by an octave.
 - {{key:CLEAR}} takes the step out.
@@ -273,7 +273,7 @@ The field shows every sound at its place, dark ones on the left and long ones at
 
 {{knobs:SOUNDS}}
 
-{{key:OK}} loads the sound and takes you back to where you were. {{key:UNDO}} brings the old one back.
+{{key:OK}} loads the sound and takes you back to where you were. {{key:UNDO}} brings the old one back. {{key:FACE BACK}} and {{key:FACE ON}} go from one kind of sound to the next.
 
 ### Kits and alternates
 Turn the first knob to the left, past `ALL`.
@@ -282,6 +282,8 @@ Turn the first knob to the left, past `ALL`.
 - `ALTERNATES` offers other sounds for the same job, picked to suit the kit.
 
 With {{key:SHIFT}}, {{key:OK}} swaps at the next step instead of on the bar.
+
+Your own ten sounds can be a kit too. Go to the last row of `KITS`, `KEEP AS KIT`. The second and third knobs type its name, and {{key:OK}} writes it to the card, with the effects. To delete a kit you kept, go to it and press {{key:CLEAR}} twice. {{key:UNDO}} straight after brings it back.
 
 ### Save a sound of your own
 On {{key:SOUNDS}} or any sound page, hold {{key:SHIFT}} and press {{key:OK}}. Give it a name, and press {{key:OK}}.
@@ -458,7 +460,7 @@ Hold {{key:TEMP}} and turn anything. When you let go, every knob goes home, on t
 ### HAND: cards
 {{shot:hand_table|Two cards on the table.}}
 
-Hold {{key:HAND}} and you see a few cards, one to a lane key. Press that key and the card is played on the next bar. Press it again and it lifts, and everything is as it was. A card can halve a lane, close every filter, or take away the beat you lean on.
+Hold {{key:HAND}} and you see a few cards, one to a lane key. Press that key and the card is played on the next bar. Press it again and it lifts, and everything is as it was. Hold {{key:SHIFT}} as well, and it lands or lifts on the next step. A card can halve a lane, close every filter, or take away the beat you lean on.
 
 {{ref:cards}} lists them all.
 
@@ -466,7 +468,7 @@ Hold {{key:HAND}} and you see a few cards, one to a lane key. Press that key and
 The demo comes with a hand of cards. {{key:DECK}} opens the table, where you choose your own {{word:hand}}:
 
 - {{key:LANE UP}} and {{key:LANE DOWN}} pick a place in the hand, and {{knob:DECK/CARD}} chooses the card that sits there.
-- The lane keys play the cards here with nothing held. {{key:OK}} plays the one you picked. With {{key:SHIFT}} a card lands at once.
+- The lane keys play the cards here with nothing held. {{key:OK}} plays the one you picked. With {{key:SHIFT}}, either way, a card lands at once.
 - {{key:CLEAR}} takes the picked card out of the hand.
 
 ### Make a card
@@ -479,6 +481,8 @@ A move you like can become a card of your own.
 A card can carry the knobs of {{key:COLOUR}} and of a world, and the root, the Energy, the swing and the depth of the duck. It keeps the {{word:card moves}} biggest moves and leaves the rest out. The engines' own knobs and the effects cannot go on a card. Where it can, a card remembers the job and not the lane: made on the lowest lane, it moves the lowest lane of any Ground.
 
 A song holds up to {{word:own cards}} of them, and they are saved with it. When the hand is full, a new card waits on {{knob:DECK/CARD}}, after all the others. To throw one away, press {{key:CLEAR}} twice on it.
+
+To take a card of yours to another song, pick it on the table and press {{key:COPY}}. Load the other song, go to its table and press {{key:PASTE}}.
 
 ### Going back
 {{key:UNDO}} takes back the last thing you did: a turn of a knob, a step, a mute, a card, a kit, a whole song you loaded. Press it again for the one before, up to {{word:undos}} back. {{key:SHIFT}} with {{key:UNDO}} brings them back one by one, so go back, listen, and come forward again. A turn is one thing however far you turn. While something still waits for the bar line, {{key:UNDO}} calls that off first. If the next thing to go back is a whole song and the music is playing, it asks, and a second press stops and goes back. {{key:UNDO}} never touches a song you have saved.
@@ -511,6 +515,7 @@ Press {{key:DECK}}, then {{key:FACE ON}}. This page puts your Grounds in order, 
 - {{key:OK}} adds a copy of the picked part after it. On an empty song it starts with the Ground you were on.
 - {{key:LANE UP}} and {{key:LANE DOWN}} pick a part. {{key:CLEAR}} takes it out.
 - With the music stopped, hold {{key:DECK}} on any page and tap lane keys 1 to 10 to write those Grounds one after another. Then press {{key:PLAY}}.
+- {{knob:DECK/STARTER}} and {{key:SHIFT}} with {{key:OK}} put a Starter on the Ground this part plays. It never touches the Ground that is playing.
 - {{knob:DECK/KIT}} gives the picked part another factory kit. It changes on the bar, and your own sounds come back at a part that says `YOURS` and when the song stops. So do knobs you turn on the song's kit: they are not kept.
 - A Ground can have a tempo of its own. Turn {{knob:DECK/TEMPO}} from `SONG` to `OWN`, then set the tempo while that Ground plays. Turn it on to `OVER 4 BARS`, and the tempo slides there from the Ground before instead of jumping.
 

@@ -8,8 +8,8 @@ tools/make_site_zip.sh make them, so two PRs that change the controls never conf
 and from docs/CONTROLS.md (every knob on every page), docs/INSTALL.txt, THIRD_PARTY_NOTICES.md and web/www/panel.js (the front panel).
 
     python3 web/tools/make_manual_page.py             write both pages
-    python3 web/tools/make_manual_page.py --check     write nothing; fail on a name the firmware no longer has (tools/check_all.sh)
-    python3 web/tools/make_manual_page.py --release   write both, and fail on what may wait until a release: words, pictures, chapters, the draft mark
+    python3 web/tools/make_manual_page.py --check     write nothing; fail on a name the firmware no longer has, or a new one with no words (tools/check_all.sh)
+    python3 web/tools/make_manual_page.py --release   write both, and fail on what may wait until a release: pictures, the draft mark
     python3 web/tools/make_manual_page.py --shots     draw the pictures the chapters use (needs tests/build/render_shots and Pillow)
     python3 web/tools/make_manual_page.py --self-test
 
@@ -546,7 +546,9 @@ def main(args):
     if "--shots" in args:
         draw_shots(m)
     _, _, stale = m.stale()
-    later = [f"no words for {w}" for w in dict.fromkeys(m.words.missing)] + [f"the picture of {s} is not the screen as it is now (--shots)" for s in stale]
+    if m.words.missing:   # (whoever adds a knob or a message knows best what it is for, and knows it now)
+        raise Wrong("web/manual/words.txt has no line for: " + "; ".join(dict.fromkeys(m.words.missing)))
+    later = [f"the picture of {s} is not the screen as it is now (--shots)" for s in stale]
     # (a stale picture can wait; a missing one breaks the page, and only main's browser test would see it)
     missing = [s for s in dict.fromkeys(m.shot_used) if not os.path.exists(f"{WWW}/{SHOTS}/{s}.png")]
     if missing:

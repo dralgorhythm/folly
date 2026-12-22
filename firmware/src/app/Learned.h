@@ -13,6 +13,7 @@
 #include "core/capacity/Hand.h"
 #include "app/Fmt.h"
 #include "app/FxParams.h"
+#include "app/KnobTravel.h"
 #include "app/Model.h"
 #include "app/ParamIds.h"
 #include "app/SongMoves.h"
@@ -54,6 +55,7 @@ inline bool samplerRange(int index, KnobRange& r) {
 DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, KnobSpot& s) {
     SongKnob k{r.unit, MoveKind::Sound, r.index, r.at};
     KnobRange range;
+    const core::ParamDef* d = nullptr;
     switch (r.kind) {
         case KnobRef::Master: s = {&pj.master, 1, lim::kLevel.lo, lim::kLevel.hi}; return true;
         case KnobRef::World:
@@ -68,15 +70,16 @@ DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, KnobSpot& s
             if (r.unit == core::unit::Colour) k.kind = MoveKind::Colour;
             {
                 int n = 0;
-                const core::ParamDef* d = engines::paramsOf(r.unit, &n);
+                d = engines::paramsOf(r.unit, &n);
                 if (!d || r.index >= n || learned::picks(d[r.index])) return false;
+                d += r.index;
             }
             break;
         default: return false;
     }
     s = knobSpot(pj, k, g);
     if (!range.known) range = knobRange(k, engines::paramsOf);
-    s.lo = range.lo, s.hi = range.hi;
+    s.lo = range.lo, s.hi = range.hi, s.def = d;
     return s.at && range.known;
 }
 
@@ -95,10 +98,11 @@ DBOY_COLD inline KnobRef knobAt(Project& pj, int g, uint32_t off) {
     return knobSpot(pj, g, r, s) ? r : KnobRef{};
 }
 
-// A controller's 0..127 as the knob's value: end to end, and a knob with its rest in the middle rests at 64, the notch of a centred controller.
+// A controller's 0..127 as the knob's value: end to end as the hand turns it (app/KnobTravel.h), and a knob with its rest in the middle rests at 64, the notch of a centred controller.
 constexpr int kCcTop = 127, kCcMid = 64;   // count-ok: MIDI's
 inline int ccValue(const KnobSpot& s, int cc) {
     if (s.lo == -s.hi) return cc <= kCcMid ? s.lo * (kCcMid - cc) / kCcMid : s.hi * (cc - kCcMid) / (kCcTop - kCcMid);
+    if (s.def && !travelsEvenly(*s.def)) return travelAt(*s.def, s.hi, (float)cc / (float)kCcTop);
     return s.lo + ((s.hi - s.lo) * cc + kCcTop / 2) / kCcTop;
 }
 
@@ -144,8 +148,9 @@ class MorphHold {
             for (int k = 0; k < log.n; ++k) if (log.e[k].off == t.off) e = &log.e[k];
             const int home = e ? e->home : tempGet(pj, t);
             const int away = e_[i].value < s.lo ? s.lo : e_[i].value > s.hi ? s.hi : e_[i].value;
+            const auto open = [&](int v) { return s.def ? travelRank(*s.def, s.hi, v) : v; };   // (from OFF a low-pass closes from its top)
             log.spread = 1;
-            tempPut(pj, t, home + (away - home) * cc / kCcTop);
+            tempPut(pj, t, cc == 0 ? home : cc == kCcTop ? away : open(home) + (open(away) - open(home)) * cc / kCcTop);
             if (e) e->put = (int16_t)tempGet(pj, t);
         }
     }

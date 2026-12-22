@@ -68,7 +68,7 @@ itself stays where it was while you teach it.
 - **Which controllers:** any CC but 1, 64 and 120 up. One of the CCs in the table above can learn too, and then does only that.
 - **What it remembers:** the lane and the knob, not the page. A knob of an engine the lane no longer plays waits until that
   engine is back. A world's knob is that knob of whatever world is in the slot, on the Ground that plays.
-- **0 to 127 is the whole knob.** A knob with its rest in the middle rests at 64. It jumps to where the controller is.
+- **0 to 127 is the whole knob**, travelled as your hand turns it: a level or a time moves in small steps where small steps are heard. A knob with its rest in the middle rests at 64. It jumps to where the controller is.
 - **TEMP held**, a controller's moves go home on release like any knob's. UNDO takes a sweep back as one.
 - **To forget:** hold HARMONY, turn the knob, press the small ring.
 - One controller a knob, one knob a controller, 32 in all. They belong to the instrument, not the song, and are kept on the
