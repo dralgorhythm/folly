@@ -158,7 +158,21 @@ public:
     const Project& before() const { return *reinterpret_cast<const Project*>(shadow_); }
 
     // The TEMP key is held, or what it moved is not home yet.
-    bool away() const { return tempByHand(tp_.temp) || tempPending(tp_.temp) || tp_.temp.gliding; }
+    bool away() const { return songTurns_ || tempByHand(tp_.temp) || tempPending(tp_.temp) || tp_.temp.gliding; }
+
+    // A change of song is going back or coming again on a bar line (app/SongSwap.h): the two songs change places there by themselves, so until
+    // they have nothing is compared (after ready()). Then swapped(): the project already is what the next undo or redo writes, and the landing
+    // that made it so is no gesture. The caller calls undo() or redo() next, with no hold: nothing a step reads changes under it.
+    void songTurns(bool on) { songTurns_ = on; }
+    void swapped() {
+        songTurns_ = false;
+        seen();
+        landing_.clear();
+        landingWide_ = false;
+        at_ = kDone;
+        own_ = false;
+        j_.close();
+    }
 
     // ---- the card's half
     // The song was saved to a slot. No gesture: the name it got and what the panel keeps of the save stay whatever is undone, and a song deleted
@@ -561,6 +575,7 @@ private:
     bool levelled_ = false;            // (that much of it is done)
     bool turned_ = false;              // a gesture went back and the journal is not level with it yet: `rest` does that
     uint32_t later_ = 0;               // the Grounds `rest` has still to bring back
+    bool songTurns_ = false;           // songTurns()
     size_t at_ = kDone;
     const std::unique_ptr<Project> gone_;
     const std::unique_ptr<Kit> aside_;   // what sounds, while a gesture made on other sounds is undone

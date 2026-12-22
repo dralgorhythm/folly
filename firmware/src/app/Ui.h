@@ -341,7 +341,15 @@ class Ui : public Panel, public ViewSource {
         int32_t bar = 0;         // the bar it was chosen in: past the next bar line it waits for no sample
         bool fellBack = false;
         int16_t reset = 0;
+        uint8_t back = 0;        // 0: a load. kSongUndo, kSongRedo: the song UNDO or REDO brings back from where it waits
     } nextSong_;
+    static constexpr uint8_t kSongUndo = 1, kSongRedo = 2;
+    // The change of song the second project remembers: the gesture it was (Undo::Tag::opened), and whether the song it holds is the one from
+    // before it (UNDO lands it back on the bar) or the one after (REDO does).
+    uint32_t songGesture_ = 0;
+    bool songOtherOld_ = false;
+    bool songBacks(const Undo::Tag& t, bool again) const;
+    void songBack(const NextSong& n);   // it has landed: the journal steps back or forth to where the project already is
     void saveSlot() override;
     void copyName(Str<16>& out) const;
     void deleteSlot() override;
