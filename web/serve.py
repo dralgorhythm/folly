@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Serves the Nemesis website (web/www) on http://localhost:8765 with the headers a shared audio ring buffer needs (cross-origin isolation).   python3 web/serve.py [port]"""
-import http.server, json, os, sys, tempfile, threading, time
+import http.server, json, os, subprocess, sys, tempfile, threading, time
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "www")
 # The listening verdicts (approve / reject + comment per preset) are kept in web/feedback/verdicts.json, which Claude reads (python3 web/tools/verdicts.py).
 FB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "feedback", "verdicts.json")
@@ -62,5 +62,7 @@ class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+    # the manual and the credits are made, not kept in git; if a chapter names something that is gone, say so and serve the rest
+    subprocess.run([sys.executable, os.path.join(os.path.dirname(ROOT), "tools", "make_manual_page.py")])
     print("Nemesis website: http://localhost:%d" % port)
     http.server.ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
