@@ -7965,7 +7965,30 @@ static void testListenMarks() {
     }
 }
 
+// A load tells of the song it leaves when no save holds what changed in it (a name alone is a change)
+static void testLeavesUnsaved() {
+    Rig r;
+    const auto row = [&](int to) { r.key(Key::File); r.turn(4, to - r.ui->slot()); };
+    const auto second = [&] { r.sv.now += 2500; r.ui->tick(); return r.toast(); };
+    row(kNewRow); r.key(Key::Ok); row(0); r.shiftKey(Key::Ok);
+    r.key(Key::File); row(kNewRow + 4); r.key(Key::Ok);
+    ok(has(r.toast(), "LOADED") && !has(second(), "NOT SAVED"), "a saved song is left without a word");
+    row(0); r.key(Key::Ok); second();
+    r.key(Key::File); r.turn(1, 1);
+    ok(std::string(r.pj->name) != "PORCH LIGHT", "renamed");
+    const std::string name = r.pj->name;
+    r.turn(4, kNewRow + 4 - r.ui->slot()); r.key(Key::Ok);
+    ok(has(r.toast(), "BELL TOWER LOADED"), "what comes in is told first: " + r.toast());
+    const std::string then = second();
+    ok(then == name + " NOT SAVED", "then what was left behind: " + then);
+    r.key(Key::SongK); second();
+    ok(r.pj->name == name, "UNDO brings it back, with its name");
+    r.key(Key::File); r.key(Key::Ok);
+    ok(!has(second(), "NOT SAVED") && !strcmp(r.pj->name, "PORCH LIGHT"), "loading the same song again is going back to the save, on purpose");
+}
+
 int main() {
+    testLeavesUnsaved();
     testGritTurnsOneWay();
     testCardHomes();
     testListenMarks();
