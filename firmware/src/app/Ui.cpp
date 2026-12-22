@@ -197,7 +197,7 @@ void Ui::gestures(UiFrameState& f) const {
         if (waits(chordWait_)) f.wait.chord = (int8_t)(chordWait_.what - 1);
         f.wait.beat = f.tp.shownStep % cap::kStepsPerBeat < cap::kStepsPerBeat / 2;
     }
-    Bind b[8];
+    Bind b[8];   // count-ok: the eight knobs
     bindings(b);
     const uint8_t rest = pattern().rest, energy = tp_.playing ? tp_.energy : tp_.fill ? (uint8_t)EN_PEAK : rest;   // (stopped, FILL held shows its steps)
     const bool held = fillHold_ != FH_NONE || energy != rest;   // from the press: it climbs (or drains) from rest to the bar line
