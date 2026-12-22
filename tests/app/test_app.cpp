@@ -5989,6 +5989,10 @@ static void testWorldPage() {
     r.key(Key::Play);
     for (int b = 0; b < 400; ++b) r.seq->process(128, r.sv.now);
     ok(r.ui->worldView(v, slot, ch) && v.desc && v.desc->id == core::unit::Fireflies, "playing: the slot's own world");
+    r.tp.energy = EN_PEAK;
+    const uint8_t loud = r.ui->worldEnergy();
+    r.tp.energy = EN_BREAK;
+    ok(loud == EN_PEAK && r.ui->worldEnergy() == EN_BREAK, "the page knows the Energy playing: what it holds back is drawn as a ghost");
     // it moves between steps: a frame is asked for though no step has passed; a page that only follows the steps asks for none, nor WORLD when stopped
     const auto asks = [&r] { r.ui->tick(); const uint32_t rev = r.ui->revision(); r.ui->tick(); return r.ui->revision() != rev; };
     ok(asks(), "playing, WORLD is drawn at the display's pace, not once a step");
