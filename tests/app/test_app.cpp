@@ -25,6 +25,7 @@
 #include "engines/Drum.h"
 #include "engines/Prism.h"
 #include "app/ProjectFile.h"
+#include "app/KnobTravel.h"
 #include "app/Looper.h"
 #include "app/SampleCache.h"
 #include "app/SampleLib.h"
@@ -717,6 +718,37 @@ static void testBasics() {
     ok(r.ui->mode() == Mode::Sound, "still on the sound page");
     r.home(); ok(r.ui->mode() == Mode::Play && !r.ui->lockOpen(), "going to PLAY clears a lock");
     ok(L.st[3].lockValue(pr::CUTOFF, -1) > base0, "the lock on step 4 survived");
+}
+
+static void testKnobTravel() {   // a time or a frequency moves by ratio (app/KnobTravel.h): every engine's and COLOUR's, from end to end and back
+    std::string bad;
+    const auto walk = [&](const char* who, const core::ParamDef* defs, int n) {
+        for (int i = 0; i < n; ++i) {
+            const core::ParamDef& d = defs[i];
+            if (!byRatio(d)) continue;
+            int v = d.lo, turns = 0;
+            for (float at = -1.0f; v < d.hi && turns <= 2 * kKnobTurn; ++turns) {
+                const float now = travelOf(d, d.hi, v);
+                if (now <= at) break;   // (a detent that moves nothing, or back)
+                at = now;
+                v = travelStep(d, d.hi, v, 1);
+            }
+            const bool up = v == d.hi && travelOf(d, d.hi, d.lo) == 0.0f && fabsf(travelOf(d, d.hi, d.hi) - 1.0f) < 1e-5f;
+            const int top = v;
+            v = travelStep(d, d.hi, v, -2 * kKnobTurn);
+            if (!up || v != d.lo || turns > 2 * kKnobTurn) bad += std::string(" ") + who + "." + d.name + " (" + std::to_string(turns) + " turns to " + std::to_string(top) + ")";
+        }
+    };
+    walk("COLOUR", engines::colour::kParamDefs, engines::colour::kParams);
+    for (int u = 0; u < 256; ++u) {
+        int n = 0;
+        const core::ParamDef* defs = engines::paramsOf((core::UnitId)u, &n);
+        const engines::EngineDesc* e = engines::find((core::UnitId)u);
+        if (defs && e) walk(e->name, defs, n);
+    }
+    ok(bad.empty(), "a time knob reaches both ends, and every detent moves it:" + bad);
+    const core::ParamDef decay = {"DECAY", 5, 8000, 300, core::Display::Ms, 0, nullptr};
+    ok(travelStep(decay, decay.hi, 300, 1) - 300 < 30 && travelStep(decay, decay.hi, 4000, 1) - 4000 > 100, "one detent is a little at 300 ms and a lot at 4 s");
 }
 
 static void testSampler() {
@@ -6151,6 +6183,7 @@ int main() {
     testTheory();
     testStressProject();
     testBasics();
+    testKnobTravel();
     testSampler();
     testChordsArpSequencer();
     testCounterDiceAndTicks();
