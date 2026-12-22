@@ -311,14 +311,15 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 // time the longer one sounds (a kick's click is short).
 DBOY_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    float len[2], most = 1.0f;
-    for (int i = 0; i < 2; ++i) {
+    constexpr int kBoth = sizeof P.L / sizeof P.L[0];
+    float len[kBoth], most = 1.0f;
+    for (int i = 0; i < kBoth; ++i) {
         const LayerPatch& p = P.L[i];
         len[i] = !p.on ? 0.0f : fminf((float)(p.attackN + p.decayN + (p.shape == kMulti ? kClapBursts * p.spaceN : 0)), 0.09f * P.sr);
         most = fmaxf(most, len[i]);
     }
     float u = 0.21f;   // the voice, the mix, the DC blocker
-    for (int i = 0; i < 2; ++i) u += (isNoise(P.L[i].src) ? 0.33f : P.L[i].src == kTri ? 0.28f : 0.44f) * len[i] / most;
+    for (int i = 0; i < kBoth; ++i) u += (isNoise(P.L[i].src) ? 0.33f : P.L[i].src == kTri ? 0.28f : 0.44f) * len[i] / most;
     return u;
 }
 
