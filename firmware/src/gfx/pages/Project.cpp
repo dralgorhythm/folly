@@ -58,7 +58,7 @@ void drawExportCols(Canvas& cv, const ExportCols& c, int kind, int done) {
     if (!stems) cv.fill(kExX, kExY, kExW, kExH, midi ? kCardStock : kBand, 255, 4);
     if (midi)
         for (int x = kExX + 10; x < kExX + kExW - 10; x += 28)
-            for (int side = 0; side < 2; ++side) cv.fill(x, side ? kExY + kExH - 11 : kExY + 5, 6, 6, kScreenBg, 255, 3);
+            for (const int y : {kExY + 5, kExY + kExH - 11}) cv.fill(x, y, 6, 6, kScreenBg, 255, 3);
     if (!lanes) return;
     auto colX = [&](int i) { return kExX + 8 + i * (kExW - 16) / c.n; };
     if (!stems && !midi) {   // the mix: every lane that hits, one inside the other round the middle
