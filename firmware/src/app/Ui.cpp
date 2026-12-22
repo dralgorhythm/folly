@@ -52,7 +52,7 @@ const Ladder& Ui::ladder() const {
 // switched under it (a queued switch), a lane may have got shorter. Called before every input and every frame, so no handler and no drawing ever
 // reads past what exists.
 void Ui::settle() {
-    if (!saveMarked_) startedOn({(int16_t)undo_.beside.slot, 0, false});   // (the project the device started with)
+    if (!saveMarked_) startedOn({(int16_t)undo_.beside.slot, false});   // (the project the device started with)
     browseMode_.fix();
     ensurePage();
     fixPage();
@@ -464,7 +464,7 @@ void Ui::openPlace(const ViewRow& v) {
             break;
         case Place::Fx: setMode(Mode::Fx); fxMode_.entered(); break;
         case Place::File: browseMode_.open(); setMode(Mode::Browse); break;
-        case Place::Memory: slot_ = undo_.beside.slot == kNoSlot ? kNewSlot : undo_.beside.slot; setMode(Mode::ProjectM); break;   // on the song in memory; none: NEW
+        case Place::Memory: slot_ = undo_.beside.slot == kNoSlot ? kNewRow : undo_.beside.slot; setMode(Mode::ProjectM); break;   // on the song in memory; none: the first new song
         case Place::World: worldMode_.entered(); setMode(Mode::World); break;
         case Place::Info: harmonyMode_.setFace(HarmonyMode::HARMONY); setMode(Mode::Info); break;   // face one first (design 11.2)
         default: setMode(v.mode); break;
@@ -1007,23 +1007,6 @@ void Ui::loadNow() {
     }
     if (tp_.playing) stop();
     int missing = 0;
-    if (i == kNewSlot) {                      // a new song, dealt from the Starter STARTER shows
-        const CardDef& c = starterCard(starter_);
-        leaveSong();
-        Str<40> lab;
-        lab.add("NEW SONG FROM ").add(c.name);
-        undo_.name(lab.c_str(), true, Undo::Kind::Song);
-        card_.loadStarter(c.id, pj_);
-        Str<sizeof(pj_.name)> name;   // the song is called after its Starter until it is renamed (a saved copy keeps it)
-        name.upper(c.name);
-        memset(pj_.name, 0, sizeof(pj_.name));
-        memcpy(pj_.name, name.c_str(), (size_t)name.size());
-        undo_.beside.slot = kNewSlot;
-        undo_.beside.starter = starter_;
-        loaded();
-        say(Toast::Dealt, pj_.name);
-        return;
-    }
     if (i < 0) {                              // (the firmware's own: nothing can go wrong with it)
         leaveSong();
         Str<40> lab;
@@ -1092,17 +1075,39 @@ void Ui::loaded() {
 void Ui::startedOn(const WorkPlace& at) {
     if (at.slot >= 0) cardSlots_.refresh(at.slot);
     undo_.beside.slot = at.slot >= 0 && !cardSlots_.has(at.slot) ? kNoSlot : at.slot;
-    undo_.beside.starter = starter_ = clampi(at.starter, 0, starterCount() - 1);
     markSaved();
-    keptMark_ = undo_.beside.mark;
+    keptMark_ = playMark_ = undo_.beside.mark;
     keptSlot_ = undo_.beside.slot;
     keptEdited_ = at.edited;
+    unsaved_ = at.edited;
     if (at.edited) undo_.beside.mark = ~undo_.beside.mark;   // (what the slot holds is not this)
     undo_.start();
 }
 
+void Ui::keepPlaying(uint32_t now) {
+    if (!card_.keepsPlaying() || now - touchedAt_ < kKeepMs || now - playKeepAt_ < kKeepPlayingMs) return;
+    playKeepAt_ = now;
+    const Project& song = clean();
+    const uint32_t mark = projectMark(song);
+    if (mark == playMark_) return;
+    if (card_.keepPlaying(song, {(int16_t)undo_.beside.slot, mark != undo_.beside.mark})) {
+        playMark_ = mark;
+        keptMark_ = ~mark;   // the files are changing under what the last stop kept: the next stop writes, whatever became of this
+    }
+}
+
+void Ui::lookUnsaved(uint32_t now) {
+    if (!unsavedDue_ || now - touchedAt_ < kKeepMs) return;
+    unsavedDue_ = false;
+    if (edited() == unsaved_) return;
+    unsaved_ = !unsaved_;
+    dirty();
+}
+
 void Ui::keepWork(uint32_t now) {
-    if (tp_.playing || temp_.held() || tempPending(tp_.temp) || kitPending(tp_.kit) || recSess_.status().state != REC_IDLE) {
+    const bool open = temp_.held() || tempPending(tp_.temp) || kitPending(tp_.kit) || recSess_.status().state != REC_IDLE;
+    if (tp_.playing || open) {
+        if (!open) keepPlaying(now);
         keepDue_ = true;
         keepAt_ = now;
         return;
@@ -1113,8 +1118,8 @@ void Ui::keepWork(uint32_t now) {
     const uint32_t mark = projectMark(song);
     const bool is = mark != undo_.beside.mark;
     if (mark == keptMark_ && undo_.beside.slot == keptSlot_ && is == keptEdited_) return;
-    if (card_.keepWork(song, {(int16_t)undo_.beside.slot, (int16_t)undo_.beside.starter, is})) {
-        keptMark_ = mark;
+    if (card_.keepWork(song, {(int16_t)undo_.beside.slot, is})) {
+        keptMark_ = playMark_ = mark;
         keptSlot_ = undo_.beside.slot;
         keptEdited_ = is;
         keepFailed_ = false;
@@ -1125,7 +1130,7 @@ void Ui::keepWork(uint32_t now) {
 }
 
 void Ui::saveSlot() {
-    if (slot_ < 0) {   // on NEW or a factory song: a song goes to the first empty slot
+    if (slot_ < 0) {   // on one of the firmware's own: a song goes to the first empty slot
         int to = 0;
         while (to < kCardSlots && cardSlots_.has(to)) ++to;
         if (to == kCardSlots) { say(Toast::NoEmptySlot); return; }
@@ -1140,7 +1145,7 @@ void Ui::saveSlot() {
     Str<16> name;
     if (had && !(other && pj_.name[0])) name.add(prev.name);
     else if (other) name.add(pj_.name);   // (a song that replaces another keeps its own name)
-    else if (undo_.beside.slot < 0 && undo_.beside.slot != kNoSlot) name.add(pj_.name);   // a factory project keeps its name in its first slot
+    else if (undo_.beside.slot < 0 && undo_.beside.slot != kNoSlot) name.add(pj_.name);   // one of the firmware's own keeps its name in its first slot
     else name.add("PROJECT ").num(i + 1);
     memset(pj_.name, 0, sizeof(pj_.name));
     memcpy(pj_.name, name.c_str(), name.size() < (int)sizeof(pj_.name) - 1 ? (size_t)name.size() : sizeof(pj_.name) - 1);
@@ -1160,8 +1165,7 @@ void Ui::saveSlot() {
 void Ui::deleteSlot() {
     if (projectMode_.sub() != 0) { say(Toast::PickASlotFirst); return; }
     const int i = slot_;
-    if (i == kNewSlot) { say(Toast::PickASlotFirst); return; }
-    if (i < 0) { say(Toast::FactoryCantDelete); return; }
+    if (i < 0) { say(Toast::PickASlotFirst); return; }
     SlotInfo si;
     const uint32_t now = clock_.nowMs();
     if (!cardSlots_.info(i, si)) {
@@ -1248,7 +1252,6 @@ void Ui::undoNow(bool again) {
     if (song) {
         browser_.forget();
         engine_.stopAllSound();
-        starter_ = (int)undo_.beside.starter;
         tp_.pat = (int)undo_.beside.ground;
         tp_.nextPat = -1;
         ps.closeLock();
@@ -1441,7 +1444,7 @@ void Ui::tick() {
     if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
     tp_.startRow = -1;
-    if (!exportSess_.running()) keepWork(now);
+    if (!exportSess_.running()) { lookUnsaved(now); keepWork(now); }
     switch (exportSess_.pump()) {
         case ExportSession::Pump::Idle: break;
         case ExportSession::Pump::Running: return;
@@ -1475,6 +1478,10 @@ void Ui::tick() {
     if (tp_.songEnds != seenSongEnds_) {
         seenSongEnds_ = tp_.songEnds;
         say(Toast::EndOfSong);
+    }
+    if (tp_.cardRefusals != seenCardRefusals_) {   // a card reached its line and had nothing to change there
+        seenCardRefusals_ = tp_.cardRefusals;
+        if (const CardDef* d = cardById(tp_.cardRefused)) say(Toast::NameDoesNothing, d->name);
     }
     if (previewPending_ >= 0 && (int32_t)(now - previewAt_) >= 0) {
         // (the preview plays a preset of the lane's own engine: another engine's is heard when it is loaded)

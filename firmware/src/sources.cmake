@@ -10,4 +10,4 @@ set(FW_MODEL_SRCS ${_fw_src}/app/Model.cpp ${_fw_src}/app/FactoryProjects.cpp ${
 file(GLOB FW_APP_SRCS CONFIGURE_DEPENDS ${_fw_src}/app/*.cpp ${_fw_src}/app/modes/*.cpp)
 
 # What draws the screen.
-file(GLOB FW_GFX_SRCS CONFIGURE_DEPENDS ${_fw_src}/gfx/*.cpp ${_fw_src}/gfx/fonts/*.cpp ${_fw_src}/views/*.cpp)
+file(GLOB FW_GFX_SRCS CONFIGURE_DEPENDS ${_fw_src}/gfx/*.cpp ${_fw_src}/gfx/pages/*.cpp ${_fw_src}/gfx/fonts/*.cpp ${_fw_src}/views/*.cpp)

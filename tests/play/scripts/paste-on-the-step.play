@@ -2,7 +2,7 @@
 # every step) is copied and pasted on lane 9 (a hat on beats 2 and 4) at a 16th where the one plays and the other does not, so a lane
 # stored in part plays something neither lane does. The paste is made under an AudioHold (Ui::paste): this script fails without it.
 # Then a sound's cutoff is turned while it plays: stores into the resolver's base table (audio/Resolver.h), which the harness checks too.
-project 1
+project hats
 seed 5
 bars 4
 0.1.0 key Down tap          # lane 2 .. lane 10 selected

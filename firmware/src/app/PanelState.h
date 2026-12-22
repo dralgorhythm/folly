@@ -21,7 +21,7 @@ enum class Key : uint8_t {
     Spare, Count
 };
 
-constexpr int kNoSlot = -128;   // Panel::loadedSlot_: what is in memory was not loaded from anywhere
+constexpr int kNoSlot = -128;   // Beside::slot (app/Undo.h): what is in memory was not loaded from anywhere
 
 struct PanelState {
     Mode mode = Mode::Play;

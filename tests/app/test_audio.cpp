@@ -1,5 +1,6 @@
 // The sound side on the host: the sampler (a port of the mockup's playSample checks), the patch map and the instrument (p-locks reach
 // the voice, a note's end releases that note only, the degrade governor caps voices).
+#include <memory>
 #include <math.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -61,6 +62,19 @@ static void testHits(const SampleLib& lib) {
     const double dur = lib.items[0].length;
     ok(makeHit(ln.smp, nullptr, 0, 0, 100, lib, 44100.0, h), "a hit from the lane's pages");
     ok(near(h.start, 0, 1e-9) && near(h.end, dur - 1, 1) && h.mode == 0, "one-shot plays the whole sample");
+    {   // a sample just picked, still being read from the card: the one the lane had, until the new one is whole
+        std::unique_ptr<SampleLib> some(new SampleLib(lib));
+        SampleItem& picked = some->items[0];
+        const int16_t* data = picked.data;
+        picked.data = nullptr;
+        ok(!makeHit(ln.smp, nullptr, 0, 0, 100, *some, 44100.0, h), "a sample with no audio and none to stand in is silent");
+        picked.standIn = 2;
+        ok(makeHit(ln.smp, nullptr, 0, 0, 100, *some, 44100.0, h) && h.data == lib.items[1].data && h.length == lib.items[1].length, "the lane keeps the sample it had");
+        some->items[1].data = nullptr;
+        ok(!makeHit(ln.smp, nullptr, 0, 0, 100, *some, 44100.0, h), "which may be gone as well");
+        picked.data = data;
+        ok(makeHit(ln.smp, nullptr, 0, 0, 100, *some, 44100.0, h) && h.data == data, "and the new one plays once it is whole");
+    }
     ln.smpParam(PG_SMP, 1) = 64;
     makeHit(ln.smp, nullptr, 0, 0, 100, lib, 44100.0, h);
     ok(near(h.start, 64 / 127.0 * dur, 1e-6), "START offsets playback");
@@ -186,6 +200,25 @@ static void testSampler(const SampleLib& lib) {
     s.release(g, 2205);
     for (size_t off = 0; off < 44100; off += 32) s.render(&L[off], &R[off], 32);
     ok(rms(L, 1000, 2000) > 0.01 && rms(L, 8000, 9000) < 1e-3, "gated: the hit fades after its gate (50 ms)");
+    {   // sample memory about to be written over: only the hits that read there fade
+        SamplerPages two;
+        SampleHit x, y;
+        makeHit(two.smp, nullptr, 0, 0, 120, lib, 44100.0, x);
+        two.smpParam(PG_SMP, 0) = 1;
+        makeHit(two.smp, nullptr, 0, 0, 120, lib, 44100.0, y);
+        ok(x.data != y.data, "two hits on two samples");
+        audio::Sampler m;
+        m.init(44100.0);
+        m.start(x, 4, 0);
+        m.start(y, 4, 0);
+        m.render(&L[0], &R[0], 32);
+        m.stopReading(x.data + x.length, x.data + x.length);
+        for (int k = 1; k < 12; ++k) m.render(&L[k * 32], &R[k * 32], 32);
+        ok(m.active() == 2, "nothing reads in the range: both play on");
+        m.stopReading(x.data, x.data + 1);
+        for (int k = 12; k < 23; ++k) m.render(&L[k * 32], &R[k * 32], 32);   // 8 ms
+        ok(m.active() == 1, "the one that reads there is gone in 8 ms, the other plays on: " + std::to_string(m.active()));
+    }
     // choke group: a second hit in the group cuts the first
     ln.smpParam(PG_SMP, 3) = 0;
     ln.smpParam(PG_SAMP, 7) = 1;

@@ -92,10 +92,10 @@ void playProject(Project& pj, double seconds, Render& out) {
     delete inst;
 }
 
-Scene factory(int i, const char* name) {
-    return {std::string("factory-") + name, [i](Render& o) {
+Scene boot() {
+    return {"factory-demo", [](Render& o) {
                 static Project pj;
-                makeFactoryProject(i, pj);
+                makeDefaultProject(pj);
                 playProject(pj, 4.0, o);
             }};
 }
@@ -209,11 +209,7 @@ Scene presetLibrary() {
 
 std::vector<Scene> scenes() {
     std::vector<Scene> s;
-    for (int i = 0; i < kFactoryProjects; ++i) {
-        std::string n = factoryProjectName(i);
-        for (char& c : n) c = (char)tolower((unsigned char)c);
-        s.push_back(factory(i, n.c_str()));
-    }
+    s.push_back(boot());
     s.push_back(exactScene());
     s.push_back(sampler());
     s.push_back(effect("delay", [](Project& p) { for (int i : kPartA) setSend(p, i, 0, 90); for (int i : kDrums) setSend(p, i, 0, 70); }));

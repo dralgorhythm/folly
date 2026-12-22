@@ -84,7 +84,9 @@ bool makeHit(const sounds::Pages* smp, const Lock* locks, int nLocks, int semis,
     const int16_t* gr = pg[4];
     const int16_t* md = pg[3];
     if (lib.count <= 0) return false;
-    const SampleItem& it = lib.items[sm[0] < 0 ? 0 : sm[0] >= lib.count ? lib.count - 1 : sm[0]];
+    const SampleItem& picked = lib.items[sm[0] < 0 ? 0 : sm[0] >= lib.count ? lib.count - 1 : sm[0]];
+    const int other = picked.standIn;   // a sample just picked is read from the card in pieces: the lane keeps the one it had until then
+    const SampleItem& it = !picked.data && other > 0 && other <= lib.count ? lib.items[other - 1] : picked;
     if (it.length < 2 || !it.data) return false;
     h.smp = &it;
     if (key >= 0) semis += lib.keyShift((int)(&it - lib.items), key);
@@ -278,6 +280,10 @@ void Sampler::cut(int cutLane) {
 
 void Sampler::stopAll() {
     for (Voice* v : v_) if (v) fade(*v, 0.006f);
+}
+
+void Sampler::stopReading(const int16_t* lo, const int16_t* hi) {
+    for (Voice* v : v_) if (v && v->h.data < hi && v->h.data + v->h.length > lo) fade(*v, 0.006f);
 }
 
 int32_t Sampler::start(const SampleHit& h, int maxVoices, int offset) {
