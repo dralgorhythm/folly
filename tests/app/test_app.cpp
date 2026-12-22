@@ -2520,7 +2520,7 @@ static void testSongNames() {
     const std::string was = r.pj->name;
     ok(r.cell(0).dis && r.cell(1).dis, "another row's name cannot be typed");
     r.turn(1, 3);
-    ok(was == r.pj->name && has(r.toast(), "NOT THE LOADED SONG"), "and it says why: " + r.toast());
+    ok(was == r.pj->name && has(r.toast(), "LOAD OR SAVE IT FIRST"), "and it says why: " + r.toast());
 }
 
 static void testProjectFile() {

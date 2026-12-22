@@ -111,6 +111,7 @@ static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
         cv.text(F::kDisplay700_22, kExX, 99, t.c_str(), acc);
         t.clear();
         t.num(g.bars).add(g.bars == 1 ? " bar" GLYPH_DOT : " bars" GLYPH_DOT).num(app::bpmOf(pj, g)).add(" BPM");
+        if (!pj.rowLen) t.add(GLYPH_DOT "no song row yet");   // (why it is a Ground and not the song)
     }
     cv.text(F::kMono400_16, 224, 102, t.c_str(), kInk);
     static const char* const kAbout[kExportKinds] = {"one stereo WAV, effects and all", "a WAV per lane, with its effects", "a MIDI file, a track per lane"};
@@ -180,13 +181,19 @@ static void drawTape(Canvas& cv, int x, int y, int w, int h, uint32_t col, const
 void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (ui.projSub() == 2) { drawExport(cv, ui, acc); return; }
     cv.text(F::kDisplay600_16, 32, 102, "PROJECTS", kDim, Align::Left, kLs04);
-    const Run runs[] = {{&F::kMono400_16, "ROW picks a project" GLYPH_DOT, kInk, 0}, {&F::kMono600_18, GLYPH_OK, kInk, 0}, {&F::kMono400_16, " loads" GLYPH_DOT, kInk, 0},
+    Run runs[] = {{&F::kMono400_16, "ROW picks a project" GLYPH_DOT, kInk, 0}, {&F::kMono600_18, GLYPH_OK, kInk, 0}, {&F::kMono400_16, " loads" GLYPH_DOT, kInk, 0},
                          {&F::kMono600_18, GLYPH_SHIFT " + " GLYPH_OK, kInk, 0}, {&F::kMono400_16, " saves" GLYPH_DOT, kInk, 0},
                          {&F::kMono600_18, "C", kInk, 0}, {&F::kMono400_16, " copies" GLYPH_DOT, kInk, 0},
                          {&F::kMono600_18, GLYPH_RING, kInk, 0}, {&F::kMono400_16, " deletes", kInk, 0}};
+    int nRuns = int(sizeof(runs) / sizeof(runs[0]));
+    if (ui.slot() < 0) {   // the firmware's own can't be copied or deleted: the way to the player's songs instead
+        runs[5].s = GLYPH_SHIFT " + ROW";
+        runs[6].s = ui.slot() == kDemoRow ? " skips ahead" : " skips to yours";
+        nRuns = 7;
+    }
     const Run over[] = {{&F::kMono600_18, GLYPH_SHIFT " + " GLYPH_OK, kInk, 0}, {&F::kMono400_16, " saves over it" GLYPH_DOT "on an empty row it keeps both", kInk, 0}};
     if (ui.unsaved() && ui.slot() >= 0 && ui.rowLoaded(ui.slot())) drawRuns(cv, 224, 101, 704, 22, over, int(sizeof(over) / sizeof(over[0])));   // (a save here is the end of the one on the card)
-    else drawRuns(cv, 224, 101, 704, 22, runs, int(sizeof(runs) / sizeof(runs[0])));
+    else drawRuns(cv, 224, 101, 704, 22, runs, nRuns);
     // what a place is: its kind, its name, its line, its colour, and whether it holds anything
     struct Place { Str<16> kind; Str<24> name; Text line; uint32_t col, lineC = kCardLine; bool has = true; };
     auto placeOf = [&](int i, Place& p) {

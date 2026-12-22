@@ -177,7 +177,7 @@ CURSOR: Which letter of the song's name to change. It works on the song you are 
 CHARACTER: Changes that letter. Save the song to keep its new name.
 ROW: Moves along the shelf: DEMO, the empty song, the Starters, your songs, then EXPORT. With SHIFT it jumps from one of these to the next.
 PACK: Goes from one Starter Pack to the next, on its first song.
-EXPORTS: What to export: the song, once there is one, or one Ground.
+EXPORTS: What to export: the song, once its song row has a part, or one Ground.
 EXPORT: What to make: a WAV, stems, or a MIDI file.
 
 [DECK SONG]

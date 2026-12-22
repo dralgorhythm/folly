@@ -548,7 +548,7 @@ At the end of the shelf is `EXPORT`: hold {{key:SHIFT}} and turn {{knob:PROJECTS
 
 {{screen:PROJECTS EXPORT|On EXPORT}}
 
-A WAV is the whole mix, `STEMS` is one file for each lane, and a MIDI file holds the notes. {{key:OK}} starts, and {{key:STOP}} gives up. It is silent while it works. The files land on the card in `Export`, in a folder with the song's name.
+A WAV is the whole mix, `STEMS` is one file for each lane, and a MIDI file holds the notes. {{key:OK}} starts, and {{key:STOP}} gives up. It is silent while it works. A song with no song row yet comes out as one Ground, once through. The files land on the card in `Export`, in a folder with the song's name.
 
 ## show | Let it play by itself
 
