@@ -58,6 +58,8 @@ struct SongDraft {
     volatile uint8_t full = 0;    // it ended because the song has no more slots
     volatile uint16_t at = 0;     // steps into this time round of the last slot (the interrupt's: it goes with the slot's times)
     RowSlot slots[cap::kRowSlots] = {};
+    uint16_t cards[kTableSlots][2] = {};   // the table at PLAY: on each place the card, and the one it covers (count-ok)
+    uint8_t cardSel[kTableSlots][2] = {};  // ... and the lane each was played with (count-ok)
 };
 // One producer, one consumer (the main loop and the audio interrupt, either way round). A full ring refuses: the tap is counted as
 // dropped, never half-posted.

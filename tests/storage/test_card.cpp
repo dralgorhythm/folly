@@ -1411,8 +1411,22 @@ static void testKits() {
     }
     f_mount(nullptr, SDPath, 0);
     CHECK(boot());
+    sd::resetCounts();
     CHECK(board::card.loadKits(bank, *scratch, *lib, &skipped) == cap::kKitBank);
     CHECK(skipped == 3);
+    CHECK(!strcmp(bank.at(cap::kKitBank - 1).name, "ZED"));
+    printf("  card: a full kit bank (%d) is %ld sectors read at start-up\n", cap::kKitBank, (long)sd::stats.sectorsRead);
+    CHECK(sd::stats.sectorsRead < 20L * cap::kKitBank);   // (about 0.3 s at the card's 1.9 MB/s: a bigger bank must not make the start wait)
+    // whose each kit is stays right to the end of the bank, whichever one goes
+    bank.clear();
+    while (Kit* k = bank.next()) {
+        snprintf(k->name, sizeof k->name, "K%d", bank.count());
+        bank.add(bank.count() % 3 == 0);
+    }
+    CHECK(bank.count() == cap::kKitBank && !bank.add(true));
+    bank.remove(1);
+    bank.remove(bank.count() - 1);
+    for (int i = 0; i < bank.count(); ++i) CHECK(bank.own(i) == (atoi(bank.at(i).name + 1) % 3 == 0));
     // no folder: an empty bank
     baseCard();
     CHECK(boot());

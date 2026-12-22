@@ -60,7 +60,7 @@ static void testTake() {
         const std::string want = "0:0 " + M + "/2/0; 0:7 " + F + "/1/0; 0:11 " + F + "/0/0; 0:16 " + M + "/2/1; 1:0 " + L + "/4/" + card + "; 1:3 " + C + "/3/0; ";
         ok(lines(*r.pj) == want && !r.ui->take().count(), "STOP: the take is in the song, each change where it landed: " + lines(*r.pj));
         ok(has(r.toast(), "5 CHANGES KEPT"), "and says how many: " + r.toast());
-        ok(r.tp.cards.idAt(CardSlot::What) == cardId("D07"), "the hand's card stays on the table: it is the hand's (played back, it is the song's and goes home at STOP)");
+        ok(!r.tp.cards.any(), "the card is the song's now, and goes home with it: the next play starts with the table this one started with");
         ok(!memcmp(&r.pj->grounds[0].prog, &was->grounds[0].prog, sizeof(Progression)) && !memcmp(&r.pj->grounds[1].prog, &was->grounds[1].prog, sizeof(Progression)) &&
            laneEd(*r.pj, 0, 4).st[10].ov == 0, "the chord is the song's: no progression is written, and no step");
         // played back from the song as saved
@@ -437,6 +437,23 @@ static void testKnobs() {
     }
 }
 
+// Taken out by hand, a FILL and a card go with their own release and leave the next one's.
+static void testTakeOut() {
+    using K = core::LandKind;
+    std::unique_ptr<Project> pj(new Project);
+    makeNewProject(*pj);
+    rowSlotInsert(*pj, 0, 0);
+    const auto add = [&](int step, K k, int a, int v) { rowEventAdd(*pj, 0, (uint32_t)step, core::Landing{k, core::LandGrid::Step, (uint8_t)a, 0, (uint16_t)v}); };
+    const uint16_t c = cardId("D07"), other = cardId("M01");
+    add(0, K::Fill, 1, 0); add(1, K::CardLand, 4, c); add(2, K::MuteSet, 2, 1); add(3, K::Fill, 0, 0); add(5, K::CardLift, (int)deckCard(c)->slot, c); add(6, K::Fill, 1, 0); add(8, K::Fill, 0, 0);
+    ok(deckCard(other)->slot != deckCard(c)->slot, "(two places on the table)");
+    rowEventTakeOut(*pj, 0);
+    ok(pj->nRowEvents == 5 && pj->rowEvents[2].what.kind == K::CardLift && pj->rowEvents[3].what.a == 1, "a FILL goes with its own release: " + lines(*pj));
+    rowEventTakeOut(*pj, 0);
+    ok(pj->nRowEvents == 3 && pj->rowEvents[0].what.kind == K::MuteSet, "a card goes with its lift: " + lines(*pj));
+    rowEventTakeOut(*pj, 0);
+    ok(pj->nRowEvents == 2, "a mute goes alone: " + lines(*pj));
+}
 // A card of the project's own (app/Cards.h cardOf) has its place on the table, as the deck's have: the take keeps the hand's.
 static void testOwnCard() {
     const std::unique_ptr<Project> pj(new Project);
@@ -518,6 +535,7 @@ int main() {
     testKnobs();
     testEmptySong();
     testOwnCard();
+    testTakeOut();
     testUndoWhileRecording();
     testNothingLost();
     testPedal();

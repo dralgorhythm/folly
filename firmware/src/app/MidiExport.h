@@ -7,7 +7,7 @@
 
 // A Ground (`song` names it: songs went with the SONG key, L11) as a Standard MIDI File, type 1: a tempo track, then one track for each lane that plays. The notes come from the real sequencer, run on its own and quicker than
 // time, so what is in the file is what plays: Euclid rhythms, tapped steps, chords, strums, arpeggios, swing, the scale. A step with a PROB plays or not once, as it did
-// on that run, the same each time the file is made. Each lane's notes are what its MIDI out sends (MidiMap.h noteOut): a lane on a shared channel is its trigger note.
+// on that run, the same each time the file is made. Each lane's notes are what its MIDI out sends (MidiMap.h noteOut): a drum on a shared channel is its trigger note, and a tune there is its notes, on a channel of its own.
 // Nothing here touches what is playing.
 namespace app {
 
