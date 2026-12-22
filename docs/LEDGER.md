@@ -59,6 +59,9 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | STEP playhead | 24 | the BAR capsule's beat (U05) |
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
 | FILTER turn | 88 | PRISM's FILTER page while CUTOFF turns and the lane plays: the curve and its colour move (until 2026-12-22 this row measured HOME: the page it opened is gone) |
+| COLOUR hits | 28 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
+| FX echoes | 16 | an echo lights as it sounds |
+| FX tail | 22 | the lit part of the reverb's tail moves away from the hit |
 | PRISM osc | 81 | the wave swells with each note in four steps: a redraw is its trace, about 80 (L19 aim ~60: over); still between steps |
 | PRISM osc 2 | 82 | as PRISM osc |
 | PRISM voice | 1 | the strings on the keyboard ring while the note is loud |

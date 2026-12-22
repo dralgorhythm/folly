@@ -332,6 +332,10 @@ inline const ScreenStateList& screenStates() {
         {"osc-bank-missing", [](Rig& r) { r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 77); }},
         // FX (X10b): the names are the manual's (tools/make_manual.mjs); fx-sends is the desk now, the sends drawn there per lane
         {"fx-delay", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_A); }},
+        {"fx-delay-echo", [](Rig& r) {   // the second echo of the lane's hit is sounding
+             r.fxRow(FxMode::ROW_SEND_A); r.ui->turn(2, 40); r.ui->turn(4, 40); r.ui->turn(5, 60);
+             r.struckLane(r.ui->part(), 530);
+         }},
         {"fx-reverb", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_B); }},
         {"fx-chorus", [](Rig& r) { r.fxRow(FxMode::ROW_SETUP); r.ui->turn(0, 2); r.key(Key::Down); }},   // the chorus into slot A, then its row
         {"fx-comp", [](Rig& r) { r.fxRow(FxMode::ROW_COMP); r.ui->turn(0, 1); r.ui->turn(1, 8); }},
@@ -463,6 +467,19 @@ inline const ScreenStateList& screenStates() {
              c[col::FILTER] = -400; c[col::RESO] = 300; c[col::LEVEL] = -30; c[col::REVERB] = 250;
              r.key(Key::Grit);
          }},
+        {"colour_hit", [](Rig& r) {   // every knob up, a hit's envelope half way back
+             namespace col = engines::colour;
+             int16_t* c = r.sound(0).colour;
+             c[col::FILTER] = -550; c[col::RESO] = 450; c[col::ENV] = 500; c[col::DRIVE] = 600; c[col::PAN] = -500; c[col::DELAY] = 400; c[col::REVERB] = 700;
+             r.key(Key::Grit);
+             r.struckLane(0, 60);
+         }},
+        {"colour_deep", [](Rig& r) {
+             namespace col = engines::colour;
+             int16_t* c = r.sound(0).colour;
+             c[col::FILTER] = 300; c[col::BITS] = 500; c[col::RATE] = 500; c[col::DRIFT] = 1000;
+             r.key(Key::Grit); r.key(Key::Grit); r.key(Key::Grit);
+         }},
         {"drum_excite", [](Rig& r) { makeSound(r.sound(2), core::unit::Drum, engines::paramsOf); r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Flt1); }},
         {"fm_body", [](Rig& r) { makeSound(r.sound(3), core::unit::Fm, engines::paramsOf); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Flt2); }},
         // PRISM's pages, one set (gfx/PrismFace.cpp): each on a sound that uses it, stopped
@@ -564,7 +581,7 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
     fb.assign((size_t)gfx::kWidth * gfx::kHeight, 0);
     Rig r;
     setup(r);
-    if (name.rfind("picker", 0) != 0 && name != "tracker_toast" && name != "play_lit" && name.rfind("prism", 0) != 0 && name.rfind("_body_play") == std::string::npos) r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; HOME lit reads its hits' ages; the picker's are part of the picture, PRISM's and the struck engines' faces read a note's age)
+    if (name.rfind("picker", 0) != 0 && name != "tracker_toast" && name != "play_lit" && name != "colour_hit" && name != "fx-delay-echo" && name.rfind("prism", 0) != 0 && name.rfind("_body_play") == std::string::npos) r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; HOME lit reads its hits' ages; the picker's are part of the picture, PRISM's and the struck engines' faces read a note's age)
     if (name == "toast") r.ui->say(Toast::LaneMuted, 1);
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();
