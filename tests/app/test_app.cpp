@@ -33,6 +33,7 @@
 #include "app/Slicer.h"
 #include "app/WaveLib.h"
 #include "app/Theory.h"
+#include "app/Performers.h"
 #include "app/Ui.h"
 #include "app/PhraseBank.h"
 #include "gfx/Canvas.h"
@@ -6016,6 +6017,67 @@ static void testFrameSnapshot() {
     r.tp.playing = 0; r.tp.nextPat = -1; r.tp.fill = 0;
 }
 
+// What waits for the bar line, what a hold has moved and what UNDO took back are on the frame, so the screen can show them (audits: feedback gaps 2, 3)
+static void testFrameShowsGestures() {
+    const auto frame = [](Rig& r) { UiFrameState f; r.ui->settle(); r.ui->frame(f); return f; };
+    {
+        Rig r;
+        r.home();
+        ok(!frame(r).wait.any(-1), "stopped, nothing waits");
+        r.pj->hand[0] = cardId("D01");
+        r.key(Key::Play);
+        r.seq->process(4800, 0);
+        r.ui->keyDown(Key::Mute); r.ui->layerDown(2); r.ui->layerUp(2); r.ui->keyUp(Key::Mute);
+        ok(frame(r).wait.mutes == 1u << 2, "a mute asked for while playing waits, on its lane");
+        r.ui->keyDown(Key::Spare); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Spare);
+        const int slot = (int)cardById(cardId("D01"))->slot;
+        ok(frame(r).wait.card[slot] == cardId("D01"), "a card played waits, in its place on the table");
+        for (int i = 0; i < 400 && r.tp.gstep < cap::kStepsPerBar; ++i) r.seq->process(480, 0);
+        r.seq->process(480, 0);
+        const UiFrameState f = frame(r);
+        ok(!f.wait.any(-1) && r.pj->sounds[2].mute && r.tp.cards.idAt((CardSlot)slot) == cardId("D01"), "the bar line lands them, and nothing waits");
+        r.ui->keyDown(Key::Spare); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Spare);
+        ok(frame(r).wait.lifts == 1u << slot, "its key again: it waits to lift");
+        landingsGone(r.tp);
+        ok(!frame(r).wait.any(-1), "another song in memory drops it, and its mark");
+        r.ui->keyDown(Key::Spare); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Spare);
+        ok(frame(r).wait.any(-1), "asked for again");
+        r.key(Key::Stop);
+        ok(!frame(r).wait.any(-1), "STOP: nothing waits any more");
+    }
+    {
+        Rig r;
+        r.home();
+        const float home = r.cell(7).bar;
+        r.ui->keyDown(Key::StepK);
+        for (int i = 0; i < 9; ++i) r.turn(7, -3);
+        ok(fabsf(frame(r).home[7] - home) < 1e-6f && r.cell(7).bar < home, "TEMP held: the turned knob keeps a mark where it was");
+        ok(frame(r).home[5] < 0, "... and the others have none");
+        r.ui->keyUp(Key::StepK);
+        r.ui->settle();
+        ok(frame(r).home[7] < 0 && fabsf(r.cell(7).bar - home) < 1e-6f, "let go: it is home, and the mark is gone");
+        const UiFrameState still = frame(r);
+        ok(!still.cells[2].pend && std::string(still.cells[2].value.c_str()) == "GROUND", "ENERGY shows the rest level");
+        r.ui->keyDown(Key::Fill);
+        const UiFrameState f = frame(r);
+        ok(f.cells[2].pend && std::string(f.cells[2].value.c_str()) == "PEAK", "FILL held: ENERGY shows where it has lifted to");
+        r.ui->keyUp(Key::Fill);
+        ok(!frame(r).cells[2].pend, "... and rest again after");
+    }
+    {
+        Rig r;
+        r.home();
+        r.tap(0);
+        r.turn(7, -9);
+        r.sv.now += 3000;
+        r.ui->tick();
+        r.tap(4);
+        r.key(Key::SongK);
+        ok(r.ui->flashLeftMs(0) > 0 && r.ui->flashLeftMs(4) == 0, "UNDO lights the lane it changed, not the one selected");
+        ok(r.toast().find("LANE 1") != std::string::npos, "... and names it");
+    }
+}
+
 static void testPartClosesLock() {
     Rig r;
     r.home();
@@ -6188,6 +6250,7 @@ int main() {
     testSettle();
     testPartClosesLock();
     testFrameSnapshot();
+    testFrameShowsGestures();
     testWorldPage();
     testPickedWorldPlays();
     testPasteHoldsAudio();
