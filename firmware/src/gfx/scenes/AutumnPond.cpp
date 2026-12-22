@@ -189,7 +189,7 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         const int tall = 42 + nearest(30.0f * root4(ms)), lean = nearest(9.0f * sinf(ms * 0.004f) + 0.03f * (float)v[md::DAMP] * b.octave[i] / last + 0.18f * (float)i), top = foot - tall;
         cv.fill(x, top + tall / 2, kPx, tall / 2, kReed);
         cv.fill(x + lean / 2, top, kPx, tall / 2, kReed);
-        const uint32_t c = mix(hot, mix(lane, kWood, 110), nearest(255.0f * left));
+        const uint32_t c = mix(kLit, mix(lane, kWood, 110), nearest(235.0f * (left > 0.4f ? 1.0f : 2.5f * left)));   // ringing, it is lighter than any tree
         cv.fill(x + lean / 2 - 5, top - 24, 13, 36, c);
         cv.fill(x + lean / 2 - 2, top - 30, 7, 48, c);
         cv.fill(x + lean, top - 42, kPx, 12, kReed);

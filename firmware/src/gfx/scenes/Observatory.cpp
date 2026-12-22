@@ -23,7 +23,7 @@ namespace f = engines::fm;
 constexpr int kX = 290, kY = 260, kDesk = 411, kSkyX = 546, kSkyTop = 138, kSkyFoot = 258;
 constexpr float kOrbit = 90.0f, kPull = 50.0f, kRoundMs = 1500.0f, kTurn = 2.0f * kPi;
 constexpr int kMostDots = 460, kSoftDots = 64, kTail = 5;
-constexpr uint32_t kStar = 0xd8dcf0, kDim = 0x5a6a9c, kNight = 0x101830, kBrass = 0xb08a48, kBrassDark = 0x4a3420, kWax = 0xe8dcc0, kFlame = 0xffc860;
+constexpr uint32_t kStar = 0xd8dcf0, kDim = 0x5a6a9c, kSoft = 0xa4b0dc, kNight = 0x101830, kBrass = 0xb08a48, kBrassDark = 0x4a3420, kWax = 0xe8dcc0, kFlame = 0xffc860;
 
 struct Orbit { float ratio, pull, lean; };
 
@@ -70,7 +70,7 @@ void observatory(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     for (int i = 0; i < kSoftDots; ++i) {
         int x, y;
         at(o, kTurn * (float)i / (float)kSoftDots, soft, x, y);
-        cv.fill(x - 1, y - 1, kPx, kPx, kDim);
+        cv.fill(x - 1, y - 1, kPx, kPx, kSoft);
     }
     const bool closed = v[f::FINE] == 0 && ratio == floorf(ratio);
     const float turns = closed ? kTurn : 2.0f * kTurn;

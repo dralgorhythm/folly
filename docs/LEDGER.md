@@ -71,7 +71,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | DRUM body | 43 | as DRUM excite |
 | MODAL body | 23 | the autumn pond (gfx/scenes): the mallet springs back, the leaves fly, six reeds dim each over its own decay |
 | FM excite | 21 | the observatory (gfx/scenes): the moon and its tail go round, the planets and the candle dim; the path stays |
-| METAL body | 46 | the porch in the snow (gfx/scenes): six weights swing for half a second, two lanterns dim over their DECAY, the snow is blown about |
+| METAL body | 50 | the porch in the snow (gfx/scenes): six weights swing for half a second, two lanterns dim over their DECAY, the snow is blown about |
 | GRAIN cloud | 7 | the grains are dealt again as they end; the sample under them stays |
 | STRING body | 48 | the washing line (gfx/scenes) swings while DECAY rings, with what hangs and sits on it, and the bird flies |
 | WORLD fireflies | 21 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
