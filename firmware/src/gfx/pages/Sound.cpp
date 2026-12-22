@@ -220,14 +220,18 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
     }
     if (page >= kFaceEngine) {
         int nd = 0, np = 0;
-        engines::paramsOf(so.engine, &nd);
+        const core::ParamDef* defs = engines::paramsOf(so.engine, &nd);
         const engines::PageDef* pages = enginePages(so.engine, &np);
         int16_t v[cap::kSoundParams];
         shownParams(ui.pattern(), pos, so, v, nd);
         if (enginePageOf(page) < np) {
             showLate(f, pages[enginePageOf(page)], v, nd);
             const HitFaceIn in{so.engine, v, f.plays, f.sounding, f.hitAgeMs, acc, &ui.samples(), f.turnMs, f.turnWay, f.moves, views::backdropOf(so.engine + kCast)};
-            if (const SceneDraw scene = sceneOf(so.engine, pages[enginePageOf(page)])) { scene(cv, in, kPartHex[ui.part()]); return; }
+            if (const SceneDraw scene = sceneOf(so.engine, pages[enginePageOf(page)])) {
+                for (int i = 0; i < nd; ++i) v[i] = (int16_t)travelSeen(defs[i], v[i]);   // (a scene shows the turn; a wave face plays the values)
+                scene(cv, in, kPartHex[ui.part()]);
+                return;
+            }
             if (drawHitFace(cv, pages[enginePageOf(page)], in)) return;
         }
     }
