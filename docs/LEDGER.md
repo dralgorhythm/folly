@@ -74,7 +74,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | GRAIN cloud | 7 | the grains are dealt again as they end; the sample under them stays |
 | STRING body | 50 | the string swings while DECAY rings |
 | WORLD fireflies | 21 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (4 sizes), the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
-| WORLD sandpile | 45 | U04: a grain changes one dune; a toppling throws a dust puff; the hopper moves to the grain's site |
+| WORLD sandpile | 39 | the hopper slides to the marked heap and its grain falls; a wave throws a grain to each neighbour and lights the ground it crossed |
 | SOURCE world | 33 | the world's small face on the lane that plays it, and the lane's last pass |
 | SONG roll | 45 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | LISTEN meters | 29 | four needles swinging the whole of their reach, and what each listens to moving under it |
@@ -119,8 +119,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.fireflies | 4710 | Fireflies, Flams preset, 8 flies: one tick (a tick falls in at most one block) |
 | world.transport | 114 | Transport (world zero, plain steps), ENERGY 64: one tick |
 | world.aftershock | 352 | Aftershock, Seismic preset, a shock every beat (all rolls live): one tick |
-| world.sandpile | 273 | Sandpile, Scree preset (7 x 7, scattered, a release every 2 bars): one tick, the mean (includes the release plan counted ahead, kPlanWaves waves a tick, W04b) |
-| world.sandpile.release | 1385 | Sandpile's release, worst tick: the 120-cell avalanche from its grain (one step before the window) to the downbeat: the plan counted ahead kPlanWaves waves a tick, then its nine hits (was 10,725 in one tick before W04b) |
+| world.sandpile | 292 | Sandpile, Scree preset (7 x 7, scattered, a release every 2 bars): one tick, the mean (includes the release plan counted ahead, kPlanWaves waves a tick, W04b) |
+| world.sandpile.release | 1435 | Sandpile's release, worst tick: the 120-cell avalanche from its grain (one step before the window) to the downbeat: the plan counted ahead kPlanWaves waves a tick, then its nine hits (was 10,725 in one tick before W04b) |
 | world.loom | 416 | Loom, satin 8 three up, Mischief 64 (a thread-error draw a warp a pick): one tick, the mean |
 | world.loom.pick | 1311 | that run's worst tick: a pick's 16th (eight ranks of the draft, eight error draws, the float counters, the first warps the shuttle crosses) |
 | world.constellation | 204 | Constellation, Zodiac preset (a beat a sector): one tick, the mean (a step's stars are looked at on its first tick; local gcc 13 count 205) |

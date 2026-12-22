@@ -122,6 +122,6 @@ world_empty a5be57aa951e5523
 world_fireflies c59a45a612f2bbf8
 world_loom 1bb234ebd3061b5a
 world_ringing 2cf2aabc3c060e19
-world_sandpile 01be1c6f393e5b96
+world_sandpile e3fc79aa2e22a5de
 world_tombola da150406ba1595ab
 world_traffic fbc5510e59657ce6
