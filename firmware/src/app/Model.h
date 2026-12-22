@@ -250,7 +250,7 @@ struct WorldSetup {
     uint8_t cycle;     // CYCLE in bars, 0 off .. cap::kGroundBars
     uint8_t hear;      // the lane on its input bus (C2), or kHearNone. Of a lane this slot or a higher one plays it hears only the lane's own steps (coupling order)
     uint8_t grid;      // QGrid
-    uint8_t shyMischief;   // 1: saved before 2026-12-22, so it keeps the MISCHIEF it had (worlds::WorldIn); another World, or MISCHIEF turned to 0, clears it
+    uint8_t shyMischief;   // 1: saved before 2026-12-22, so it keeps the MISCHIEF it had (worlds::WorldIn); another World, or MISCHIEF turned up from 0, clears it
     uint8_t pad[2];   // count-ok: padding bytes, not a count
     uint32_t seed;
 };

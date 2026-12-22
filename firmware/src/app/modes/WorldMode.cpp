@@ -231,8 +231,8 @@ bool WorldMode::apply(const Bind& bd, int d) {
         }
         case Cycle: turn(w.cycle, 0, cap::kGroundBars); return true;   // (the sequencer takes a new loop on the next bar line)
         case Mischief:
-            turn(w.mischief, lim::kWorldKnob.lo, lim::kWorldKnob.hi);
-            if (!w.mischief) w.shyMischief = 0;   // (an older song's World: from 0 up it is today's)
+            if (!w.mischief) w.shyMischief = 0;
+            turn(w.mischief, lim::kWorldKnob.lo, lim::kWorldKnob.hi);   // (an older song's World: from 0 up it is today's)
             return true;
         case Quantize: turn(w.quantize, lim::kQuantize.lo, lim::kQuantize.hi); return true;
         case Grid: w.grid = kGridStops[clampi(gridStop(w.grid) + (d > 0 ? 1 : -1), 0, kGridCount - 1)]; return true;

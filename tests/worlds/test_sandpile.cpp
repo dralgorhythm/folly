@@ -295,7 +295,10 @@ static void testMischiefKeepsTheTime() {
             const Run a = run(preset(p), seed, bounds::kGoldenBars), b = run(preset(p), seed, bounds::kGoldenBars, 127);
             std::vector<Tick> ga, gb;
             for (const groove::Hit& h : a.hits) if (h.channel == sandpile::kGrain) ga.push_back(h.tick);
-            for (const groove::Hit& h : b.hits) if (h.channel == sandpile::kGrain) gb.push_back(h.tick);
+            for (const groove::Hit& h : b.hits) if (h.channel == sandpile::kGrain) {
+                gb.push_back(h.tick);
+                CHECK(h.vel <= bounds::kGrainVelMax, "%s seed %u: a grain at velocity %u", name(p), seed, h.vel);
+            }
             CHECK(ga == gb, "%s seed %u: Mischief moved a grain in time", name(p), seed);
             CHECK(b.mischiefTicks > 0, "%s seed %u: Mischief 127 never fired", name(p), seed);
         }

@@ -33,5 +33,6 @@ constexpr int kTensionRisePct = 30, kTensionDropPct = 40;
 // (rank = wave number, the trickle at rank 0); CYCLE with Mischief 0 loops exactly; Mischief moves the drop site
 // and how hard a thrown grain lands, never when.
 constexpr int kMinSameChannelGap = 6;
+constexpr int kGrainVelMax = 96;   // thrown from the top of a dam by MISCHIEF: still under a hard hit
 
 }   // namespace bounds

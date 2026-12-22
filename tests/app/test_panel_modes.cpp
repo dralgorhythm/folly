@@ -488,7 +488,8 @@ int main() {
         wm.apply(bindAt(wm, 5), -1);
         ok(w.mischief == 1 && w.shyMischief, "an older song's World keeps the MISCHIEF it had while the knob is up");
         wm.apply(bindAt(wm, 5), -1);
-        ok(!w.mischief && !w.shyMischief, "from 0 it is today's");
+        wm.apply(bindAt(wm, 5), 1);
+        ok(w.mischief == 1 && !w.shyMischief, "turned up from 0 it is today's");
         w.shyMischief = 1;
         while (w.type != core::unit::Aftershock) wm.apply(bindAt(wm, 0), -1);
         ok(!w.shyMischief, "and so is another World's");
