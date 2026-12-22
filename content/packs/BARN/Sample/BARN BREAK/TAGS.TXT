@@ -1,0 +1,9 @@
+Hayloft Slump 78.wav	-	-	-15.3	78	6.154	-0.5
+Brush Shuffle 88.wav	-	-	-20.5	88	5.455	5.5
+Ride Along 102.wav	-	-	-18.5	102	4.706	4.0
+Broken Gate 122.wav	-	-	-14.2	122	3.934	0.0
+Two Step Yard 132.wav	-	-	-15.4	132	3.636	2.0
+Half Barrel 140.wav	-	-	-16.1	140	3.429	2.5
+Loose Boards 160.wav	-	-	-11.4	160	3.000	-1.5
+Stampede 170.wav	-	-	-12.8	170	2.824	-0.5
+Splinter 174.wav	-	-	-11.5	174	2.759	-1.0

@@ -233,13 +233,14 @@ struct WebServices : HostServices {
     bool worldView(int slot, worlds::SlotView& out) override;
     float laneLevel(int lane) override;
     float listenOut(int lane, int point) override;
-    const HitRing* hitRing() override;
-    const audio::WaveBanks* waveBanks() override;
-    int activeVoices(int part) override;
-    void stopAllSound() override;
-    void quiet() override;
+    // What the panel asks of the instrument; HostServices only notes it for the tests, so a call that is missing here does nothing on the page
+    const HitRing* hitRing() override;   // what PRINT keeps
     void slotOn(int slot, bool on) override;
     void insertOn(int lane, bool on) override;
+    void stopAllSound() override;
+    const audio::WaveBanks* waveBanks() override;
+    int activeVoices(int part) override;
+    void quiet() override;
     void previewPreset(int part, int preset) override;
     void previewOver() override;
     void auditionSample(int sample) override;
@@ -448,6 +449,11 @@ void WebServices::previewPreset(int part, int preset) {
     else W->hearWaiting();
 }
 
+const HitRing* WebServices::hitRing() { return W->inst->hitRing(); }
+void WebServices::slotOn(int slot, bool on) { W->inst->slotOn(slot, on); }
+void WebServices::insertOn(int lane, bool on) { W->inst->insertOn(lane, on); }
+void WebServices::stopAllSound() { W->inst->stopAllSound(); }
+
 void WebServices::previewOver() {
     W->previewBankCount = 0;
     W->heardNext.sample = -1;
@@ -489,13 +495,9 @@ int WebServices::recKeep() {
 bool WebServices::worldView(int slot, worlds::SlotView& out) { return W->inst && W->inst->worldView(slot, out); }
 float WebServices::laneLevel(int lane) { return W->inst ? W->inst->laneLevel(lane) : 0.0f; }
 float WebServices::listenOut(int lane, int point) { return W->inst ? W->inst->listenOut(lane, point) : 0.0f; }
-const HitRing* WebServices::hitRing() { return W->inst ? W->inst->hitRing() : nullptr; }
 const audio::WaveBanks* WebServices::waveBanks() { return W->cardBanks; }
 int WebServices::activeVoices(int part) { return W->inst ? W->inst->activeVoices(part) : 0; }
-void WebServices::stopAllSound() { if (W->inst) W->inst->stopAllSound(); }
 void WebServices::quiet() { stopAllSound(); }
-void WebServices::slotOn(int slot, bool on) { if (W->inst) W->inst->slotOn(slot, on); }
-void WebServices::insertOn(int lane, bool on) { if (W->inst) W->inst->insertOn(lane, on); }
 void WebServices::auditionSample(int sample) {   // (as firmware/src/board/BoardServices.cpp does: a pack's sample is heard once it is here)
     W->heardNext = {sample, 0, -1};
     if (sample >= 0) W->hearWaiting();
