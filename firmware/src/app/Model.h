@@ -304,6 +304,8 @@ inline bool stepPlays(const Ground& g, int lane, int i, bool fill) {
 
 // The hits HITS counts: a STEPS lane's written ones, else the Euclid rhythm's.
 int laneHits(const Ground& g, int lane);
+// Lane `lane` plays its own steps from now on, whatever made its hits before. A rhythm's hits are written into them; a world's, a phrase's and a leader's are not.
+void laneToSteps(Ground& g, int lane);
 // Lane `lane` as a Euclid rhythm of `k` hits. Written steps make way for it (kept, they would flip its hits), and it starts where the first of them was;
 // every step plays when it is hit, and keeps its note, velocity and gate. The caller holds the audio.
 void spreadHits(Ground& g, int lane, int k);
@@ -556,6 +558,8 @@ void refreshIdle(Project& pj, uint32_t busy = 0);
 // Something in the song plays this lane: steps, a Euclid rhythm, a world, another lane or a phrase. (refreshIdle asks less: what the voice budget
 // must hold room for before it sounds.)
 bool lanePlaysOn(const Project&, const Ground&, int lane);   // on one Ground
+// Nothing in the Ground plays, whatever its lanes are set to.
+bool groundEmpty(const Project& pj, const Ground& g);
 bool lanePlays(const Project& pj, int lane);
 
 }  // namespace v10
