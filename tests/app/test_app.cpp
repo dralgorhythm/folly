@@ -1033,6 +1033,41 @@ static void testLaneKeyHands() {
     ok(r.lane(1).mute, "the mute lands on the next step");
 }
 
+// B15: on MIX nine dots + a lane key hears that lane alone; it is not part of the song
+static void testSolo() {
+    Rig r;
+    r.key(Key::Mixer);
+    r.lane(2).mute = 1;
+    const auto song = std::unique_ptr<Project>(new Project(*r.pj));
+    const auto solo = [&](int l) { r.ui->keyDown(Key::Shift); r.tap(l); r.ui->keyUp(Key::Shift); };
+    solo(2);
+    ok(r.ui->soloed(2) && r.ui->laneHeard(2) && !r.ui->laneHeard(0) && has(r.toast(), "LANE 3 SOLO"), "a lane is heard alone, though it is muted: " + std::string(r.toast()));
+    solo(5);
+    ok(r.ui->laneHeard(2) && r.ui->laneHeard(5) && !r.ui->laneHeard(0), "a second joins it");
+    r.home();
+    ok(r.ui->soloing() && !r.ui->laneHeard(0), "it stays on the other pages");
+    r.key(Key::Mixer);
+    solo(2);
+    ok(!r.ui->laneHeard(2) && r.ui->laneHeard(5), "again lets that one go");
+    solo(5);
+    ok(!r.ui->soloing() && r.ui->laneHeard(0) && !r.ui->laneHeard(2) && has(r.toast(), "SOLO OFF"), "and the last: each lane's own mute again");
+    ok(!memcmp(song.get(), r.pj, sizeof(Project)), "the song has not changed");
+    // a lane that follows another needs the hits it follows
+    LaneHead& f = r.pj->grounds[r.tp.pat].lanes[4];
+    f.source = SRC_FOLLOW;
+    f.follow = 0;
+    solo(4);
+    ok(r.ui->laneHeard(4) && r.ui->laneHeard(0) && !r.ui->laneHeard(1), "a FOLLOW lane is heard with what it follows");
+    solo(4);
+    // the sequencer plays what is heard: lanes 1 and 2 with steps, lane 2 alone
+    for (int l : {0, 1}) { LaneHead& h = r.pj->grounds[r.tp.pat].lanes[l]; h.source = SRC_STEPS; r.lane(l).mute = 0; for (int i = 0; i < h.len; ++i) stepAt(r.pj->grounds[r.tp.pat], l, i).flags |= kStepOn; }
+    solo(1);
+    r.key(Key::Play);
+    r.sv.now += 1000;
+    r.run(3000);
+    ok(r.tp.hitAtMs[1] != 0 && r.tp.hitAtMs[0] == 0, "only the lane picked plays");
+}
+
 static void testPatterns() {   // (the SONG screen is cut, L11)
     Rig r;
     ok(usedPatterns(*r.pj) == 4, "P1-P4 have content, P5-P16 start empty");
@@ -5919,6 +5954,7 @@ int main() {
     testHand();
     testStepRecord();
     testLaneKeyHands();
+    testSolo();
     testPatterns();
     testUndoFillNav();
     testEmptyPattern();

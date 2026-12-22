@@ -2878,6 +2878,48 @@ static void testMonoPhrase(SampleLib* lib) {
     }
 }
 
+// MIX's lane meters: looking changes nothing anyone hears, with the effects in use or not; a lane that plays reads, a silent one doesn't; and
+// they stop when nobody looks.
+static void testLaneMeters(SampleLib* lib) {
+    for (int fx = 0; fx < 2; ++fx) {
+        const auto make = [&] {
+            std::unique_ptr<InstRig> r(new InstRig(lib));
+            r->pj->sounds[0].mute = r->pj->sounds[7].mute = 0;   // a synth lane and a sampler lane
+            for (int l : {0, 7}) {
+                LaneHead& h = r->pj->grounds[0].lanes[l];
+                h.source = SRC_STEPS;
+                for (int i = 0; i < h.len; ++i) if (i % 4 == 0) stepAt(r->pj->grounds[0], l, i).flags |= kStepOn;
+            }
+            if (!fx) {   // nothing sent, no compressor, no DUCK: the lanes go straight to the output
+                r->pj->fx.comp[0] = 0;
+                r->pj->fx.comp[kFxDuckDepth] = 0;
+                for (Sound& so : r->pj->sounds) so.colour[engines::colour::DELAY] = so.colour[engines::colour::REVERB] = 0;
+            } else r->pj->sounds[0].colour[engines::colour::REVERB] = 500;
+            r->tp.playing = 1;
+            ++r->tp.playGen;
+            return r;
+        };
+        const auto a = make(), b = make();
+        float top0 = 0.0f, top7 = 0.0f, other = 0.0f, worst = 0.0f, loud = 0.0f;
+        for (int n = 0; n < 3000; ++n) {
+            if (n >= 400 && n < 1600 && n % 100 == 0) {   // MIX open, a look every 70 ms
+                top0 = fmaxf(top0, b->inst->laneLevel(0));
+                top7 = fmaxf(top7, b->inst->laneLevel(7));
+                other = fmaxf(other, b->inst->laneLevel(3));
+            }
+            a->run(1);
+            b->run(1);
+        }
+        for (size_t i = 0; i < a->L.size(); ++i) {
+            worst = fmaxf(worst, fmaxf(fabsf(a->L[i] - b->L[i]), fabsf(a->R[i] - b->R[i])));
+            loud = fmaxf(loud, fabsf(a->L[i]));
+        }
+        const std::string n = fx ? "effects on: " : "effects off: ";
+        ok(loud > 0.01f && worst < 1e-4f, n + "looking changes nothing (" + std::to_string(worst) + " of " + std::to_string(loud) + ")");
+        ok(top0 > 0.005f && top7 > 0.005f && other == 0.0f, n + "the lanes that play read, the silent one doesn't (" + std::to_string(top0) + ", " + std::to_string(top7) + ")");
+    }
+}
+
 int main() {
     shippedPresets();   // the library, as the card would give it
     static SampleLib lib;
@@ -2889,6 +2931,7 @@ int main() {
     testResolver();
     testInstrument(&lib);
     testBlockClock(&lib);
+    testLaneMeters(&lib);
     testReviewFindings(&lib);
     testMidi(&lib);
     testFxSection();

@@ -59,6 +59,9 @@ class Ui : public Panel, public ViewSource {
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
     bool deckHeld() const { return deckDown_; }      // DECK held: the lane keys type Grounds into the song (design 13.1)
     bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
+    bool soloing() const { return solo_ != 0; }
+    bool soloed(int lane) const { return solo_ >> lane & 1; }
+    bool laneHeard(int lane) const { return app::laneHeard(tp_.solo, lane, pj_.sounds[lane].mute != 0); }   // not muted, or picked by a solo
     bool muteHeld() const { return muteDown_; }   // M held: the lane keys mute their lanes
     bool handHeld() const { return handDown_; }   // HAND held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);
@@ -227,6 +230,9 @@ class Ui : public Panel, public ViewSource {
     void copyKey();
     void pasteKey();
     void addKey();
+    void soloLane(int lane);   // MIX, SHIFT + its key: heard alone, with the others picked so; again: not
+    uint16_t soloHeard() const;
+    uint16_t solo_ = 0;        // a bit per lane picked
     void muteLane(int lane, bool now);   // flip its mute: on the bar line, `now`: on the next step; stopped: at once
     void postFill(uint8_t hold);   // FillHold
     void tempUp();
