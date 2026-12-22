@@ -424,7 +424,21 @@ class Sequencer {
     uint16_t groundBpm_ = kFollowBpm;     // the playing Ground's own tempo and swing (bpm, swing), as readTempo last read them
     uint8_t groundSwing_ = kFollowSwing;
     int clockBpm_ = -1, clockSwing_ = -1;   // the tempo and swing the tick clock runs at (process: a new one takes hold at the next step)
-    void readTempo() { const Ground& g = ground(); groundBpm_ = g.bpm; groundSwing_ = g.swing; }
+    TempoSlide slide_;       // from the Ground before to this one
+    uint8_t slidePat_ = 0;   // the Ground slide_ is on
+    int heardBpm_ = 0;       // the last step's tempo, an outside clock aside
+    void readTempo(bool step) {   // `step`: for the next one of a run, else for its first
+        const Ground& g = ground();
+        groundBpm_ = g.bpm;
+        groundSwing_ = g.swing;
+        if (step && tp_.pat == slidePat_) ++slide_.at;
+        else if (step) slide_.land(heardBpm_);
+        else slide_ = rowOn_ && tp_.playing ? rowTempos(pj_, row_.slot, [](int, uint32_t) {}) : TempoSlide();   // (as if the song had played up to here)
+        slidePat_ = tp_.pat;
+        const bool on = slide_.on(g);
+        heardBpm_ = on ? slide_.bpm(pj_, g) : bpmOf(pj_, g);
+        tp_.slideBpm = on ? (uint16_t)heardBpm_ : 0;
+    }
     WorldSlots worlds_;   // the world slots, their shadows and the input bus (app/WorldSlots.h)
     Harmony harm_;   // the progression and what KEY and CHORD lanes play in it (app/Harmony.h)
     Performers performers_;   // the cards on the table and TEMP's way home (app/Performers.h)

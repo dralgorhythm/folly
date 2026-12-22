@@ -15,16 +15,20 @@
 // The states are the host's: the library of content/presets, HostServices' clock and dice. Floating point is the host's with fused multiply-add
 // (tests/CMakeLists.txt turns it on for x86-64, #61): the goldens hold on Apple clang and on CI's g++. A pixel that moves on another compiler is a bug to
 // find, not a reason to regenerate.
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
 
+#include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <functional>
 #include <set>
 #include <map>
 
 #include "ScreenStates.h"
+#include "gfx/pages/Page.h"
 #include "views/WorldView.h"
 
 static int checks = 0, fails = 0;
@@ -188,13 +192,64 @@ static void everyKnobIsDrawn() {
     }
 }
 
+// An outline is the same on its left and right and on its top and bottom, whichever columns are sent.
+static void outlinesAreWhole() {
+    static uint8_t arena[4096];
+    constexpr int kRows = 60;
+    static uint16_t whole[gfx::kWidth * kRows], part[gfx::kWidth * kRows];
+    struct Box { int w, h, width, radius; };
+    for (const Box& b : {Box{155, 49, 1, 14}, Box{84, 38, 1, 19}, Box{60, 40, 2, 0}, Box{61, 41, 3, 2}}) {
+        const int x = 100, y = 5;
+        const std::string name = "an outline " + std::to_string(b.w) + "x" + std::to_string(b.h) + ", corner " + std::to_string(b.radius);
+        gfx::Canvas cv(arena, sizeof(arena));
+        cv.begin(0);
+        cv.stroke(x, y, b.w, b.h, b.width, 0xffffff, false, 255, b.radius);
+        cv.raster(whole, 0, kRows);
+        const auto at = [&](int px, int py) { return whole[(y + py) * gfx::kWidth + x + px]; };
+        bool mirrored = true;
+        for (int py = 0; py < b.h; ++py)
+            for (int px = 0; px < b.w; ++px) mirrored = mirrored && at(px, py) == at(b.w - 1 - px, py) && at(px, py) == at(px, b.h - 1 - py);
+        ok(mirrored, name + ": both sides and both ends are the same");
+        bool same = true;
+        for (int from = x - 1; from < x + b.w; from += 7) {   // count-ok: any narrow range of columns
+            cv.raster(part, 0, kRows, from, from + 7);
+            for (int py = 0; py < kRows; ++py)
+                for (int px = from; px < from + 7; ++px) same = same && part[py * gfx::kWidth + px] == whole[py * gfx::kWidth + px];
+        }
+        ok(same, name + ": a few columns of it are drawn as they are in the whole");
+    }
+}
+
+// The theme read at arm's length: each text colour against the page behind it, as WCAG measures contrast. What a page dims on top of this is judged by eye.
+static double luminance(uint32_t c) {
+    const auto lin = [](uint32_t v) { const double x = (v & 255) / 255.0; return x <= 0.04045 ? x / 12.92 : std::pow((x + 0.055) / 1.055, 2.4); };
+    return 0.2126 * lin(c >> 16) + 0.7152 * lin(c >> 8) + 0.0722 * lin(c);
+}
+
+static void themeIsReadable() {
+    using namespace gfx::page;
+    const struct { const char* name; uint32_t ink, paper; double least; } pairs[] = {
+        {"kInk", kInk, kScreenBg, 7}, {"kRoVal", kRoVal, kScreenBg, 7}, {"kDim", kDim, kScreenBg, 4.5}, {"kWarn", kWarn, kScreenBg, 4.5},
+        {"kOffText", kOffText, kScreenBg, 3}, {"a knob that is off", gfx::mix(kCapInk, kCapFill, kOpacityOff), kCapFill, 4.5},
+        {"a card's name", kCardInk, kCardStock, 7}, {"a card's line", kCardLine, kCardStock, 4.5},
+        {"a WHEN band", kCardInk, slotColour(app::CardSlot::When), 3}, {"a WHAT band", kCardInk, slotColour(app::CardSlot::What), 3},
+        {"a WHERE band", kCardInk, slotColour(app::CardSlot::Where), 3},
+    };
+    for (const auto& p : pairs) {
+        const double a = luminance(p.ink), b = luminance(p.paper), c = (std::max(a, b) + 0.05) / (std::min(a, b) + 0.05);
+        ok(c >= p.least, std::string(p.name) + ": contrast " + std::to_string(c) + " to 1, at least " + std::to_string(p.least) + " is wanted");
+    }
+}
+
 int main() {
+    themeIsReadable();
     const std::string dir = DBOY_GOLDEN_DIR;
     const bool update = getenv("DBOY_UPDATE_GOLDEN") && *getenv("DBOY_UPDATE_GOLDEN") && *getenv("DBOY_UPDATE_GOLDEN") != '0';
     shippedPresets();   // the library, as the card would give it
 
     for (const char* s : {"world_fireflies", "world_sandpile", "world_ringing", "world_loom", "world_constellation", "world_tombola", "world_traffic", "world_empty"}) viewIsPureDraw(s);
     everyKnobIsDrawn();
+    outlinesAreWhole();
 
     const std::map<std::string, uint64_t> want = readHashes(dir);
     std::map<std::string, uint64_t> have;

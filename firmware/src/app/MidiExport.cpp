@@ -50,21 +50,24 @@ Event* gEvents = nullptr;
 void* gSequencer = nullptr;
 bool gTooMany = false;
 
-// The file's tempo map: a stretch for each run of the song at one tempo (one for a Ground alone; a row has one a slot whose Ground's tempo
-// differs from the slot before). Where it starts in samples and in the file's ticks, and how fast the ticks run in it.
+// The file's tempo map: a stretch for each run of the song at one tempo (one for a Ground alone; a row has one a slot whose tempo
+// differs from the slot before, and one every second step while a ramp moves it). Where it starts in samples and in the file's ticks, and how fast the ticks run in it.
 struct Stretch {
     uint64_t sample;
     uint32_t tick;
     int bpm;
 };
 struct TempoMap {
-    Stretch s[cap::kRowSlots];
+    static constexpr int kMost = cap::kRowSlots * (lim::kRampBars.hi * cap::kStepsPerBar / 2 + 1);
+    Stretch s[kMost];
     int n = 0;
     uint64_t samples = 0;   // the whole song
     uint32_t ticks = 0;
+    double exact = 0;       // `samples`, before it is rounded
     void add(int bpm, uint32_t steps) {   // `steps` more at `bpm`
         if (!n || s[n - 1].bpm != bpm) s[n++] = Stretch{samples, ticks, bpm};
-        samples += (uint64_t)(steps * (kRate * 60.0 / bpm / 4.0) + 0.5);
+        exact += steps * (kRate * 60.0 / bpm / 4.0);
+        samples = (uint64_t)(exact + 0.5);
         ticks += steps * kMidiPpq / 4;
     }
     uint32_t tickOf(uint64_t sample) const {
@@ -74,10 +77,15 @@ struct TempoMap {
     }
 };
 // `song`: a Ground, or the row once through (kRowSong).
-TempoMap tempoMap(const Project& pj, int song) {
-    TempoMap m;
+TempoMap* gMap = nullptr;   // (33 KB, taken once as the events are)
+const TempoMap& tempoMap(const Project& pj, int song) {
+    TempoMap& m = *gMap;
+    m.n = 0;
+    m.samples = 0;
+    m.ticks = 0;
+    m.exact = 0;
     if (song != kRowSong) m.add(bpmOf(pj, pj.grounds[song]), (uint32_t)pj.grounds[song].bars * cap::kStepsPerBar);
-    else for (int s = 0; s < pj.rowLen; ++s) m.add(bpmOf(pj, pj.grounds[pj.row[s].ground]), rowSlotSteps(pj, s));
+    else rowTempos(pj, pj.rowLen, [&](int bpm, uint32_t steps) { m.add(bpm, steps); });
     return m;
 }
 
@@ -193,6 +201,7 @@ int laneFirstRow(const Project&, int, int) { return 0; }   // one Ground: its on
 void midiExportInit() {
     if (gEvents) return;
     gEvents = new Event[kEvents];
+    gMap = new TempoMap;
     gSequencer = ::operator new(sizeof(Sequencer));
 }
 
@@ -200,7 +209,7 @@ bool writeSongMidi(Project& pj, int song, const SampleLib* lib, ByteSink& out) {
     if (song == kRowSong ? !pj.rowLen : (song < 0 || song >= kGrounds)) return false;
     midiExportInit();
     gTooMany = false;
-    const TempoMap map = tempoMap(pj, song);   // each Ground's own tempo, as the sequencer plays it
+    const TempoMap& map = tempoMap(pj, song);   // each Ground's own tempo, as the sequencer plays it
     Collector c(pj, map);
     if (!collect(pj, song, map.samples, c)) { gTooMany = true; return false; }
     const uint32_t end = map.ticks;   // the song's last tick, rests and all, so that a track ends where it does

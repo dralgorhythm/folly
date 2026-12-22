@@ -293,12 +293,29 @@ inline void chordName(Str<N>& out, int root, int type) {
     out.add(kNoteNames[mod(root, 12)]).add(type >= 0 && type < kChordTypeCount ? kChordTypes[type].symbol : "?");
 }
 
+// The same from the chord's notes, so that one with no name of its own has the name it has over another bass: the five-note scales' chords are
+// inversions, "F#m/A". "A?" is left for the few with no name at all.
+template <int N>
+inline void chordName(Str<N>& out, int root, const int* iv, int n) {
+    int type = chordType(iv, n);
+    for (int k = 1; k < n && type < 0; ++k) {
+        int over[kMaxChordNotes];
+        for (int i = 0; i < n; ++i) over[i] = iv[i] - iv[k];
+        const int t = chordType(over, n);
+        if (t < 0) continue;
+        chordName(out, root + iv[k], t);
+        out.ch('/').add(kNoteNames[mod(root, 12)]);
+        return;
+    }
+    chordName(out, root, type);
+}
+
 // "IIm7": the degree as an upper-case numeral and tonal's symbol, as tonal's Progression writes a major key's chords. Counted
 // on the scale's own degrees, so MINOR's third chord is "III", where tonal (counting from the major scale) writes "bIII".
 template <int N>
 inline void romanName(Str<N>& out, int degree, int type) {
     static const char* const kNumerals[] = {"I", "II", "III", "IV", "V", "VI", "VII"};
-    out.add(kNumerals[mod(degree, (int)(sizeof(kNumerals) / sizeof(kNumerals[0])))]).add(type >= 0 && type < kChordTypeCount ? kChordTypes[type].symbol : "?");
+    out.add(kNumerals[mod(degree, (int)(sizeof(kNumerals) / sizeof(kNumerals[0])))]).add(type >= 0 && type < kChordTypeCount ? kChordTypes[type].symbol : "");
 }
 
 // Voice leading: the chord `iv` on `root` voiced to move least from `prev` (np notes, rising), into `out` (rising); returns n.

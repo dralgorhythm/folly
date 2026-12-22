@@ -16,6 +16,9 @@ static int slotKitIndex(uint8_t kit) {
     return 0;
 }
 
+// The TEMPO knob's place: the song's tempo, the Ground's own from its first step, its own reached over 1 bar and up
+static int paceAt(const Ground& g) { return g.bpm == kFollowBpm && g.swing == kFollowSwing ? 0 : 1 + g.rampBars; }
+
 int RowMode::cursor() const {
     const int n = p_.project().rowLen;
     return n == 0 ? 0 : cursor_ < n ? cursor_ : n - 1;
@@ -84,7 +87,9 @@ bool RowMode::describe(const Bind& bd, int, Cell& c) const {
         case GroundPace: {
             const Ground& g = pj.grounds[ground()];
             c.label.add("TEMPO G").num(ground() + 1);
-            c.value.add(g.bpm != kFollowBpm || g.swing != kFollowSwing ? "OWN" : "SONG");
+            const int at = paceAt(g);
+            if (at > 1) c.value.add("OVER ").num(at - 1).add(at == 2 ? " BAR" : " BARS");
+            else c.value.add(at ? "OWN" : "SONG");
             return true;
         }
         default: return false;
@@ -156,13 +161,14 @@ bool RowMode::apply(const Bind& bd, int d) {
                 if (const int lost = rowGroundBars(pj, ground(), was)) p_.say(Toast::ChangesFellOff, lost);
             }
         }
-        else if (d > 0) {   // OWN: what is heard now becomes the Ground's, so nothing jumps
+        else if (const int at = clampi(paceAt(g) + d, 0, 1 + lim::kRampBars.hi)) {   // OWN: what is heard now becomes the Ground's, so nothing jumps
             if (g.bpm == kFollowBpm) g.bpm = pj.bpm;
             if (g.swing == kFollowSwing) {
                 const AudioHold hold(p_.engine());   // (a card may hold the project's swing: it holds the Ground's from here)
                 p_.transport().cards.swingOwn(pj, ground());
             }
-        } else { g.bpm = kFollowBpm; g.swing = kFollowSwing; }
+            g.rampBars = (uint8_t)(at - 1);
+        } else { g.bpm = kFollowBpm; g.swing = kFollowSwing; g.rampBars = 0; }
         p_.dirty();
         return true;
     }
@@ -204,7 +210,7 @@ bool RowMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case RoundPick: value = round_; lo = kRoundNumber.lo; hi = kRoundNumber.hi; return true;
         case StarterPick: value = starter_; lo = 0; hi = kStarterCount - 1; return true;
         case GroundBars: value = pj.grounds[ground()].bars; lo = 1; hi = cap::kGroundBars; return true;
-        case GroundPace: value = pj.grounds[ground()].bpm != kFollowBpm || pj.grounds[ground()].swing != kFollowSwing; lo = 0; hi = 1; return true;
+        case GroundPace: value = paceAt(pj.grounds[ground()]); lo = 0; hi = 1 + lim::kRampBars.hi; return true;
         default: return false;
     }
 }
