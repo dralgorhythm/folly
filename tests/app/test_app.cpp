@@ -551,6 +551,33 @@ static void testRowFace() {
 // DECK's TABLE face (design 13.2): the double ring always opens it; + and - pick a hand slot, the CARD knob fills it from the deck (a card
 // once in a hand, no Starters), a lane key or OK plays the card with no hold, CLEAR takes it out of the hand (lifting it first), the right
 // arrow shows the song, and UNDO takes a hand edit back.
+// M5, M6: the song face's bottom row turns the picked slot's Ground: BARS, and TEMPO SONG or OWN (tempo and swing together).
+static void testGroundPace() {
+    Rig r;
+    makeNewProject(*r.pj);
+    r.pj->bpm = 120; r.pj->swing = 55;
+    r.tp.pat = 2;
+    r.key(Key::Glob); r.key(Key::Right);
+    ok(r.label(5) == "BARS G3" && r.label(6) == "TEMPO G3" && r.val(6) == "SONG", "an empty song: the bottom row is the Ground on show's: " + r.labels(4) + " " + r.val(6));
+    const int bars = r.pj->grounds[2].bars;
+    r.turn(5, 3);
+    ok(r.pj->grounds[2].bars == bars + 3 && r.val(5) == std::to_string(bars + 3), "BARS sets how long the Ground is: " + r.val(5));
+    r.turn(5, -40);
+    ok(r.pj->grounds[2].bars == 1, "down to one bar");
+    r.turn(5, 40);
+    ok(r.pj->grounds[2].bars == cap::kGroundBars, "up to the longest");
+    r.turn(6, 1);
+    ok(r.pj->grounds[2].bpm == 120 && r.pj->grounds[2].swing == 55 && r.val(6) == "OWN", "TEMPO OWN: the Ground keeps what is heard now, so nothing jumps");
+    r.key(Key::Ok);   // a slot: Ground 3
+    r.tp.pat = 0;
+    ok(r.label(6) == "TEMPO G3", "with a slot picked, the row is that slot's Ground's");
+    r.pj->grounds[2].bpm = 90;
+    r.turn(6, 1);
+    ok(r.pj->grounds[2].bpm == 90, "OWN again changes nothing");
+    r.turn(6, -1);
+    ok(r.pj->grounds[2].bpm == kFollowBpm && r.pj->grounds[2].swing == kFollowSwing && r.val(6) == "SONG" && r.pj->bpm == 120, "SONG: it follows the project again");
+}
+
 static void testTableFace() {
     Rig r;
     const uint16_t d01 = cardId("D01"), m13 = cardId("M13");
@@ -1614,6 +1641,135 @@ static void testChordKeyboard() {
     ok(pg.slots[1].degree == 3 && pg.slots[2].degree == 3 && pg.slots[3].degree == 0, "REC held: a chord held for two bars is written in both slots");
 }
 
+// CC learn (app/Learned.h): HARMONY held, a knob turned, a controller moved. Every page's knobs either learn the one value they turn or say no.
+static void testLearn() {
+    using engines::colour::FILTER;
+    auto cc = [](Rig& r, int n, int v, int ch = 0) { r.ui->midiIn({midi::Type::ControlChange, (uint8_t)ch, (uint8_t)n, (uint8_t)v}); r.ui->midiKnobs(); };
+    auto learn = [](Rig& r, int enc, int d = 1) { r.ui->keyDown(Key::Info); r.ui->turn(enc, d); r.ui->keyUp(Key::Info); };
+    {
+        Rig r;
+        r.mix();
+        const int before = r.pj->sounds[0].colour[engines::colour::LEVEL];
+        const Mode was = r.ui->mode();
+        const Project p0 = *r.pj;
+        learn(r, 0);
+        ok(!memcmp(&p0, r.pj, sizeof(Project)) && has(r.toast(), "NOW MOVE A CONTROLLER") && r.ui->mode() == was, "the knob asks for a controller, and stays where it was: " + r.toast());
+        cc(r, 74, 127, 2);
+        ok(r.ui->controllers().count() == 1 && has(r.toast(), "CC 74 TURNS"), "learned: " + r.toast());
+        ok(!memcmp(&p0, r.pj, sizeof(Project)), "learning it turns nothing");
+        cc(r, 74, 0, 2);
+        const KnobRef k = r.ui->controllers().at(0).knob;
+        KnobSpot s;
+        ok(knobSpot(*r.pj, 0, k, s) && *(int16_t*)s.at == s.lo, "0 is the knob's bottom");
+        cc(r, 74, 127, 2);
+        ok(*(int16_t*)s.at == s.hi, "127 its top");
+        cc(r, 74, 0, 3);
+        ok(*(int16_t*)s.at == s.hi, "another channel's 74 is another controller");
+        ok(r.sv.controllerWrites == 1 && r.sv.controllers.compare(0, 7, "74 3 V ") == 0, "the list is on the card: " + r.sv.controllers);
+        r.key(Key::SongK);
+        ok(*(int16_t*)s.at != s.hi, "a sweep is one gesture to UNDO");
+        // the next start has it
+        Rig r2;
+        r2.sv.controllers = r.sv.controllers;
+        r2.ui->readControllers();
+        cc(r2, 74, 127, 2);
+        ok(r2.ui->controllers().count() == 1 && r2.ui->controllers().at(0).knob == k && knobSpot(*r2.pj, 0, k, s) && *(int16_t*)s.at == s.hi, "and is read back at the next start");
+        // playing: turned now, written at STOP
+        r.key(Key::Play);
+        learn(r, 0);
+        cc(r, 75, 10, 2);
+        ok(r.ui->controllers().count() == 1 && r.ui->controllers().at(0).cc == 75 && r.sv.controllerWrites == 1, "a knob has one controller; playing, the card waits");
+        r.key(Key::Stop);
+        r.ui->midiKnobs();
+        ok(r.sv.controllerWrites == 2, "STOP writes it");
+        // the small ring forgets
+        learn(r, 0);
+        r.key(Key::Clear);
+        r.ui->midiKnobs();
+        ok(r.ui->controllers().count() == 0 && has(r.toast(), "CC 75 FORGOTTEN") && r.sv.controllers.empty(), "the small ring forgets it: " + r.toast());
+        // any other key lets the question go; the fixed map is back
+        learn(r, 0);
+        r.key(Key::Lane);
+        cc(r, 87, 20);
+        ok(r.ui->controllers().count() == 0 && r.pj->fx.punch[kPunchAmount] == 20, "another key: nothing is learned");
+        r.mix();
+        learn(r, 0);
+        cc(r, 87, 20);
+        const int punch = r.pj->fx.punch[kPunchAmount];
+        cc(r, 87, 99);
+        ok(r.pj->fx.punch[kPunchAmount] == punch && r.ui->controllers().count() == 1, "a CC of the fixed map can learn too, and then has only that job");
+        (void)before;
+    }
+    {   // TEMP held: what the controller moves goes home with the rest
+        Rig r;
+        r.fxDesk();
+        for (int i = 0; i < 8 && !r.ui->controllers().count(); ++i) { learn(r, i); if (has(r.toast(), "NOW MOVE")) cc(r, 70, 0); }
+        KnobSpot s;
+        ok(r.ui->controllers().count() == 1 && knobSpot(*r.pj, 0, r.ui->controllers().at(0).knob, s), "a desk knob learns");
+        const int home = *(int16_t*)s.at;
+        r.ui->keyDown(Key::StepK);
+        cc(r, 70, home > s.hi / 2 ? 0 : 127);
+        const int away = *(int16_t*)s.at;
+        r.ui->keyUp(Key::StepK);
+        ok(away != home && *(int16_t*)s.at == home, "TEMP takes a controller's sweep home");
+    }
+    {   // an engine's knob waits for its engine; a world's is whatever world is there
+        Rig r;
+        r.pj->sounds[0].engine = core::unit::Metal;
+        app::makeSound(r.pj->sounds[0], core::unit::Metal, engines::paramsOf);
+        r.key(viewOf(Place::Excite).key);
+        for (int i = 0; i < 8 && !r.ui->controllers().count(); ++i) { learn(r, i); if (has(r.toast(), "NOW MOVE")) cc(r, 71, 0); }
+        ok(r.ui->controllers().count() == 1 && r.ui->controllers().at(0).knob.unit == core::unit::Metal, "an engine knob learns");
+        app::makeSound(r.pj->sounds[0], core::unit::Drum, engines::paramsOf);
+        const Project p0 = *r.pj;
+        cc(r, 71, 127); cc(r, 71, 3);
+        ok(!memcmp(&p0, r.pj, sizeof(Project)), "another engine on the lane: the controller waits");
+    }
+    {   // every place, every face, every knob: one value or a no, and a no is not silent
+        Rig r;
+        int learned = 0, not_ = 0, wrong = 0;
+        for (Key k : {Key::Lane, Key::Osc1, Key::Osc2, Key::Sub, Key::Flt1, Key::Flt2, Key::Grit, Key::Amp, Key::ModK, Key::Mixer})
+            for (int f = 0; f < kFacesPerKey; ++f)
+                for (int e = 0; e < 8; ++e) {
+                    r.key(Key::Lane);
+                    if (r.ui->mode() != Mode::Play) r.key(Key::Lane);
+                    if (k != Key::Lane) r.key(k);
+                    for (int i = 0; i < f && k != Key::Lane; ++i) r.key(Key::Right);
+                    r.sv.now += 5000;
+                    r.ui->tick();
+                    learn(r, e);
+                    if (!has(r.toast(), "NOW MOVE")) { ++not_; continue; }
+                    const Project p0 = *r.pj;
+                    cc(r, 30, 1); cc(r, 30, 127); cc(r, 30, 0);
+                    const Project p1 = *r.pj;
+                    int moved = 0;
+                    KnobSpot s;
+                    knobSpot(*r.pj, r.tp.pat, r.ui->controllers().at(0).knob, s);
+                    const size_t at = (size_t)((uint8_t*)s.at - (uint8_t*)r.pj);
+                    for (size_t b = 0; b < sizeof(Project); ++b) if (((const uint8_t*)&p0)[b] != ((const uint8_t*)&p1)[b] && (b < at || b >= at + (size_t)s.wide)) ++moved;
+                    wrong += moved != 0 || r.ui->controllers().count() != 1;
+                    ++learned;
+                }
+        printf("learn: %d knobs learn, %d say no\n", learned, not_);
+        ok(learned > 60 && !wrong, "each learned knob moves its own value and nothing else: " + std::to_string(learned) + ", wrong " + std::to_string(wrong));
+    }
+    {   // the file: junk is skipped, the longest list fits
+        LearnedList l;
+        l.parse("74 3 V 0 65535 12\nhello\n\n300 1 V 0 1 1\n7 0 V 0 1 1\n7 17 V 0 1 1\n8 1 X 0 1 1\n9 1 W 1 0 4\n10 1 V 1");
+        ok(l.count() == 2 && l.at(0).channel == 2 && l.at(0).knob.unit == 65535 && l.at(1).knob.kind == KnobRef::World, "good lines only: " + std::to_string(l.count()));
+        LearnedList full;
+        for (int i = 0; i < cap::kLearned; ++i) full.learn(100 + i % 19, 14 - i / 19, KnobRef{KnobRef::Value, 9, (uint8_t)(200 + i), 65000});
+        ok(full.count() == cap::kLearned && !full.learn(5, 0, KnobRef{KnobRef::Master, 0, 0, 0}), "full says no");
+        char t[LearnedList::kTextMax];
+        full.print(t, sizeof(t));
+        LearnedList back;
+        back.parse(t);
+        ok(back.count() == cap::kLearned && back.at(cap::kLearned - 1).knob == full.at(cap::kLearned - 1).knob, "all of it fits the file");
+        const KnobSpot bi{nullptr, 2, -1000, 1000}, uni{nullptr, 2, 0, 1000};
+        ok(ccValue(bi, 0) == -1000 && ccValue(bi, 64) == 0 && ccValue(bi, 127) == 1000 && ccValue(uni, 0) == 0 && ccValue(uni, 127) == 1000, "64 is a two-sided knob's middle");
+    }
+}
+
 // SOURCE, three bars (app/PhraseChords.h): the chords of a card's MIDI file become the Ground's progression; scrolling alone never does that.
 static void testPhraseChords() {
     Rig r;
@@ -2164,6 +2320,22 @@ static void testFx() {
         ok(r.pj->fx.delay[1] == fxDefault(FX_DELAY, 1) + 30, "TIME turns by detents");
         r.key(Key::Down);
         ok(r.ui->fxRow() == FxMode::ROW_SEND_B && r.labels(0) == "SIZE,DECAY,DAMP,PRE-DLY", "DOWN: SEND B, the reverb");
+        // SHIFT + the three bars on a row: its effect off for the Ground on show, and on again; UNDO takes it back
+        {
+            const uint8_t& off = r.pj->grounds[r.tp.pat].fxOff;
+            r.shiftKey(Key::Ok);
+            ok(off == 1u << OFF_REVERB && r.ui->face() == FxMode::SLOTS && has(r.toast(), "REVERB OFF IN G1"), "SHIFT + three bars: the reverb off here (" + std::string(r.toast()) + ")");
+            r.shiftKey(Key::Ok);
+            ok(off == 0 && has(r.toast(), "REVERB ON IN G1"), "again: on");
+            r.fxRow(FxMode::ROW_DUCK); r.shiftKey(Key::Ok);
+            r.fxRow(FxMode::ROW_MIX); r.shiftKey(Key::Ok);
+            ok(off == (1u << OFF_DUCK | 1u << OFF_PUNCH), "DUCK's row and MIX's (PUNCH)");
+            r.key(Key::SongK);
+            ok(off == 1u << OFF_DUCK, "UNDO takes the last one back");
+            r.key(Key::SongK);
+            ok(off == 0, "... and the one before");
+            r.fxRow(FxMode::ROW_SEND_B);
+        }
         // the setup row: what each slot holds; asking slot A for slot B's effect swaps them
         r.fxRow(FxMode::ROW_SETUP);
         ok(r.labels(0) == "SLOT A,A MODEL,A CHARACTER,SLOT B" && r.label(6) == "PUNCH MODEL", "SLOTS row: " + r.labels(0) + " / " + r.label(6));
@@ -2295,6 +2467,10 @@ static void testFx() {
         ok(r.sv.thrown[0] == (1u << 2) && r.ui->thrown(0) == (1u << 2), "a repeat changes nothing");
         ctl(midi::Ctl::Throw, 2, 0);
         ok(r.sv.thrown[0] == 0 && r.ui->thrown(0) == 0 && has(r.toast(), "THROW OFF"), "CC22 < 64 lets it go");
+        r.ui->midiIn({midi::Type::ControlChange, 0, 54, 127});
+        ok(r.sv.thrown[1] == (1u << 2) && r.ui->thrown(1) == (1u << 2) && !r.ui->thrown(0) && has(r.toast(), "LANE 3 INTO B"), "CC54: lane 3 into slot B: " + r.toast());
+        r.ui->midiIn({midi::Type::ControlChange, 0, 54, 0});
+        ok(!r.sv.thrown[1] && !r.ui->thrown(1), "and out");
         ctl(midi::Ctl::SlotOn, 1, 0);
         ok(r.sv.slotOff == 2u && has(r.toast(), "SEND B OFF"), "CC86 < 64: slot B off");
         ctl(midi::Ctl::SlotOn, 1, 1);
@@ -6094,8 +6270,85 @@ static void testStepKnobs() {
     r.turn(1, 1); ok(ratchet(s) == 3 && r.cell(1).dis && has(r.toast(), "ARP SPLITS"), "an arpeggio splits the step itself: " + r.toast());
     h.arp.mode = 0;
     r.key(Key::Osc2);
-    ok(r.labels(0) == "SOURCE,HITS,ROTATE,FILL" && r.cell(2).dis, "HITS and ROTATE are SOURCE's: " + r.labels(0));
+    ok(r.labels(0) == "SOURCE,HITS,ROTATE,FILL" && !r.cell(2).dis, "HITS and ROTATE are SOURCE's: " + r.labels(0));
     r.turn(1, 1); ok(h.source == SRC_EUCLID && !r.cell(2).dis, "HITS makes a rhythm, and ROTATE turns it round");
+}
+
+// R7 (fresh ergonomics 5, 7): HITS n plays n hits whatever the lane had, and ROTATE moves written steps with their locks
+static void testHitsOnWrittenSteps() {
+    const auto plays = [](Ground& g, int lane) { int n = 0; for (int i = 0; i < g.lanes[lane].len; ++i) n += stepPlays(g, lane, i, false); return n; };
+    for (int written : {1, 4, 8, 16}) {
+        Rig r;
+        r.key(Key::Osc2);
+        Ground& g = r.pj->grounds[r.tp.pat];
+        LaneHead& h = g.lanes[0];
+        h.source = SRC_STEPS; h.len = 16; h.euK = 4; h.euR = 5;
+        for (int i = 0; i < cap::kMaxSteps; ++i) freshStep(stepAt(g, 0, i), h.gate);
+        for (int i = 0; i < 16; i += 16 / written) { stepAt(g, 0, i).flags = kStepOn; stepAt(g, 0, i).cond = COND_FILL; stepAt(g, 0, i).note = 3; }
+        const Ground was = g;
+        ok(r.val(1) == std::to_string(written), "HITS counts the written steps: " + r.val(1));
+        const int dir = written == 16 ? -1 : 1;
+        r.turn(1, dir);
+        ok(plays(g, 0) == written + dir && r.val(1) == std::to_string(written + dir) && stepPlays(g, 0, 0, false), "one click from " + std::to_string(written) + " written: " + std::to_string(plays(g, 0)) + " play");
+        ok(stepAt(g, 0, 0).cond == COND_ALWAYS && stepAt(g, 0, 0).note == 3, "each of them every time, with the step's own note");
+        r.key(Key::SongK); ok(!memcmp(&was, &g, sizeof(g)), "one UNDO brings the written steps back");
+    }
+    Rig r;
+    r.key(Key::Osc2);
+    Ground& g = r.pj->grounds[r.tp.pat];
+    LaneHead& h = g.lanes[1];
+    r.ui->layerDown(1); r.ui->layerUp(1);
+    h.source = SRC_STEPS; h.len = 5; h.euR = 0;
+    clearLaneLocks(g, 1);
+    for (int i = 0; i < cap::kMaxSteps; ++i) freshStep(stepAt(g, 1, i), h.gate);
+    ok(r.cell(2).dis, "ROTATE rests on an empty lane");
+    stepAt(g, 1, 0).flags = stepAt(g, 1, 3).flags = stepAt(g, 1, 7).flags = kStepOn;
+    ok(setLock(g, stepPos(1, 0), kLockColour, 11) && setLock(g, stepPos(1, 3), kLockColour, 33) && setLock(g, stepPos(1, 3), kLockColour + 1, 34) && setLock(g, stepPos(1, 7), kLockColour, 77) &&
+           setLock(g, stepPos(0, 4), kLockColour, 1) && setLock(g, stepPos(2, 0), kLockColour, 2), "locks on the lane, past its length, and on its neighbours");
+    const Ground was = g;
+    r.turn(2, 1); r.turn(2, 1);
+    ok(stepOn(stepAt(g, 1, 2)) && stepOn(stepAt(g, 1, 0)) && plays(g, 1) == 2 && stepOn(stepAt(g, 1, 7)) && r.val(2) == "2", "ROTATE: the steps go two on, round the lane's length, and the one past it stays: " + r.val(2));
+    ok(lockValue(g, stepPos(1, 2), kLockColour, 0) == 11 && lockValue(g, stepPos(1, 0), kLockColour, 0) == 33 && lockValue(g, stepPos(1, 0), kLockColour + 1, 0) == 34 && lockValue(g, stepPos(1, 7), kLockColour, 0) == 77 &&
+           lockValue(g, stepPos(0, 4), kLockColour, 0) == 1 && lockValue(g, stepPos(2, 0), kLockColour, 0) == 2, "with their locks");
+    r.turn(2, -1); r.turn(2, -1);
+    ok(!memcmp(&was, &g, sizeof(g)), "and back again, byte for byte");
+    for (int i = 0; i < 5; ++i) r.turn(2, 1);
+    ok(!memcmp(&was, &g, sizeof(g)), "so does once round");
+}
+
+// R13 (fresh ergonomics 10 to 13): SOUNDS says ON for a sound the lane plays as the shelf has it, and three messages
+static void testSoundsOnAndWords() {
+    Rig r;
+    Sound& s = r.pj->sounds[0];
+    r.key(Key::PartK);
+    r.turn(4, 1); r.key(Key::Ok);
+    const int id = r.ui->browseLoaded(0);
+    ok(id >= 0 && r.ui->browseOn(0, id), "a preset just loaded is ON");
+    s.colour[engines::colour::LEVEL] -= 10; s.colour[engines::colour::REVERB] += 10;
+    ok(r.ui->browseOn(0, id), "the mix's knobs leave it ON");
+    s.params[1] += 1;
+    ok(!r.ui->browseOn(0, id), "a value of its own changed: not ON");
+    r.key(Key::PartK);
+    const int first = r.ui->browseItem(0);
+    ok(r.ui->browseIdx() == 0 && first >= 0, "and SOUNDS opens on the role's first");
+    s.params[1] -= 1;
+    r.home(); r.key(Key::PartK);
+    ok(r.ui->browseItem(r.ui->browseIdx()) == id, "put back, it opens on it");
+    r.home();
+
+    Ground& g = r.pj->grounds[r.tp.pat];
+    g.lanes[0].source = SRC_STEPS;
+    stepAt(g, 0, 0).flags = kStepOn;
+    r.key(Key::Clear); ok(has(r.toast(), "LANE 1 EMPTIED"), "the small ring on written steps empties the lane, and says so: " + r.toast());
+    g.lanes[0].pitch = (uint8_t)Follow::Key;
+    r.step();
+    r.tp.playing = 1;
+    r.ui->layerDown(2); r.ui->layerUp(2);
+    ok(has(r.toast(), "REC WRITES THESE") && !stepOn(stepAt(g, 0, 0)), "a note key while it plays writes nothing, and says what would: " + r.toast());
+    r.key(Key::Add);
+    r.ui->layerDown(2); r.ui->layerUp(2);
+    ok(!has(r.toast(), "REC WRITES THESE"), "once a run");
+    r.tp.playing = 0;
 }
 
 // M13: a lane's own steps kept as a phrase of the project: every lane can scroll to it, and it plays the hits the steps played
@@ -6211,6 +6464,9 @@ static void testWorldPage() {
     const auto asks = [&r] { r.ui->tick(); const uint32_t rev = r.ui->revision(); r.ui->tick(); return r.ui->revision() != rev; };
     ok(asks(), "playing, WORLD is drawn at the display's pace, not once a step");
     r.key(Key::Sub); ok(r.ui->mode() == Mode::Step && !asks(), "STEP asks for a frame only when the step moves");
+    r.key(Key::Flt2); ok(r.ui->mode() == Mode::Sound && r.ui->face() == 0, "BODY's first page is a scene");
+    r.tp.hitAtMs[r.ui->sel()] = r.sv.now; ok(asks(), "drawn at the display's pace while the lane's hit plays out");
+    r.sv.now += 5000; ok(!asks(), "and not once the hit is over");
     r.key(Key::Osc1);
     r.key(Key::Right); ok(r.ui->face() == 1 && r.label(0) == "POUR" && r.val(7) == "-", "the arrows show slot B (Sandpile); this lane does not play it, so CHANNEL is off");
     r.turn(7, 1); ok(g.lanes[3].channel == 2, "and turning it changes nothing");
@@ -6607,6 +6863,7 @@ int main() {
     testRowPlays();
     testRowFace();
     testTableFace();
+    testGroundPace();
     testMint();
     testHand();
     testStepRecord();
@@ -6620,6 +6877,7 @@ int main() {
     testHarmony();
     testHarmonyHold();
     testPhraseChords();
+    testLearn();
     testChordKeyboard();
     testNoteKeys();
     testSongNames();
@@ -6641,6 +6899,8 @@ int main() {
     testFrameShowsGestures();
     testThreeBarsAndGrounds();
     testMixHold();
+    testHitsOnWrittenSteps();
+    testSoundsOnAndWords();
     testStepKnobs();
     testOwnPhrase();
     testSourceKnobs();

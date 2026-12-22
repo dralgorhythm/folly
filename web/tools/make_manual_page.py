@@ -494,7 +494,7 @@ class Manual:
 
     # ---- the pictures
     def stale(self):
-        now = dict(line.split() for line in read("tests/app/golden/hashes.txt").splitlines() if line)
+        now = {f[:-5]: read(f"tests/app/golden/{f}").strip() for f in os.listdir(f"{ROOT}/tests/app/golden") if f.endswith(".hash")}
         states = sorted(set(self.shot_used))
         gone = [s for s in states if s not in now]
         if gone:

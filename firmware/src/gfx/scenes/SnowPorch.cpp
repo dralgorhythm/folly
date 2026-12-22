@@ -8,6 +8,7 @@
 //   LO, HI    the left and the right lantern. FREQ how high it hangs, RES how narrow its halo, DECAY the tassel under it, LEVEL its size
 // A hit swings the weights (the bells whole) and lights each lantern, which dims over its own DECAY.
 #include "engines/Metal.h"
+#include "gfx/WaveScratch.h"
 #include "gfx/scenes/Scene.h"
 #include "gfx/scenes/Shapes.h"
 
@@ -126,7 +127,7 @@ void snowPorch(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     {
         const int n = nearest(apart * (float)(h.n - 1)) + 1;
         const float sag = (float)v[mt::RING] * 0.108f;
-        int16_t ys[kWidth];
+        int16_t* const ys = gColumns.a;
         for (int i = 0; i < n; ++i) {
             const float u = 2.0f * (float)(i / kPx * kPx) / (float)n - 1.0f;
             ys[i] = (int16_t)(kBeam + 24 + nearest(sag * (1.0f - u * u)));
@@ -138,7 +139,7 @@ void snowPorch(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     if (v[mt::HPF] > 0) {
         constexpr int kX = 48, kW = 864;
         const float top = 24.0f + (float)(kFloor - 24 - kPitchHi) * (float)v[mt::HPF] / (float)kPitchMax;   // clear of the lane pill from the first click
-        int16_t ys[kW];
+        int16_t* const ys = gColumns.a;
         for (int i = 0; i < kW; ++i) {
             const float x = (float)(i / kPx * kPx);
             ys[i] = (int16_t)(kFloor - nearest(top * (0.94f + 0.06f * sinf(x * 0.017f) * sinf(x * 0.0071f + 1.0f))));

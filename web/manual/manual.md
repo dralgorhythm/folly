@@ -115,7 +115,7 @@ Home is where you play. Each row is a lane, with its hits from left to right.
 - {{key:MUTE}} silences the lane at the next bar. With {{key:SHIFT}} it happens on the next step. **Hold** {{key:MUTE}} and tap lane keys to silence those lanes together, and again to bring them back. They make no sound and the picked lane stays picked.
 - {{key:OK}} opens the sound of the lane you picked. It does the same on {{key:SOURCE}}, {{key:MIX}} and {{key:LISTEN}}.
 - {{key:COPY}} and {{key:PASTE}} copy a lane's rhythm to another lane. The sound stays where it is.
-- {{key:CLEAR}} clears your edits to the lane. Press it twice and the lane is empty.
+- {{key:CLEAR}} clears your edits to the lane: steps you wrote all go, and a rhythm or a world plays on. Press it twice and the lane is empty.
 
 ### Grounds
 A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all ten lanes, their worlds and their chords. On HOME, press {{key:FACE BACK}} or {{key:FACE ON}} to move between them. While the music plays, the next one waits its turn. From any page, hold {{key:DECK}} and tap lane key 1 to 10 to go straight to that Ground.
@@ -417,6 +417,8 @@ Bring it back to the middle and the song is there, still in time. With {{key:TEM
 
 `INSERT` is an amp for one lane. Up to {{word:amps}} lanes can have one at a time. `DUCK` pushes a lane down each time the kick plays, so the kick has room: tap a lane's key to pick it, then turn `DUCK`.
 
+A Ground can play without an effect the others use. While it is on show, pick the row of a send, `DUCK` or `MIX` and press {{key:SHIFT}} + {{key:OK}}: that send's effect, the ducking or `PUNCH` is off in this Ground alone. The echoes already in the air ring out. Press again to bring it back.
+
 ### The delays
 {{models:DELAY}}
 
@@ -522,8 +524,13 @@ Notes on channel 16 play no lane. They set the chord that the lanes on `KEY` and
 
 While the song plays, the chord starts on the next bar line and stays for as long as you hold it. When it is stopped, each chord is written into the Ground's row of chords. If your keyboard can't change its channel, hold {{key:INFO}} while you play. {{ref:harmony}} has the rest.
 
+### Teach a controller a knob
+Hold {{key:INFO}}, turn a knob on Folly, then move a knob or a pedal on your controller. That is all. The two now go together, in every song, until you say otherwise. Almost every knob that shapes the sound can be taught.
+
+To undo it, hold {{key:INFO}}, turn the knob again and press {{key:CLEAR}}.
+
 ### From a pedal or a controller
-These work on every channel.
+These work on every channel, with nothing to teach.
 
 {{mdtable:docs/MIDI.md}}
 

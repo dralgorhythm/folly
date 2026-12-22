@@ -58,10 +58,17 @@
     X(TooManyWaiting, "TOO MANY CHANGES WAITING")           \
     X(ThrownA, "LANE # INTO A")                             \
     X(ThrownB, "LANE # INTO B")                             \
+    X(MoveController, "NOW MOVE A CONTROLLER")              \
+    X(ControllerHas, "CC # TURNS @")                        \
+    X(ControllerForgot, "CC # FORGOTTEN")                   \
+    X(ControllersFull, "CONTROLLER LIST FULL")              \
+    X(NotLearnable, "NO CONTROLLER FOR @")                  \
     X(ThrowLatched, "LANE # THROW LATCHED")                 \
     X(ThrowOff, "LANE # THROW OFF")                         \
     X(SendOn, "SEND @ ON")                                  \
     X(SendOff, "SEND @ OFF")                                \
+    X(OnHere, "@ ON IN G#")                                 \
+    X(OffHere, "@ OFF IN G#")                               \
     X(InsertOn, "LANE # INSERT ON")                         \
     X(InsertOff, "LANE # INSERT OFF")                       \
     /* TEMP, REC, PRINT */                                  \
@@ -76,6 +83,7 @@
     X(KitNotKept, "KIT IS NOT KEPT")                        \
     X(ChangesKept, "# CHANGES KEPT")                        \
     X(SongFullLost, "SONG FULL: # LOST")                    \
+    X(RecWritesThese, "REC WRITES THESE")                    \
     X(RecWritesSteps, "REC WRITES STEP LANES")              \
     X(RecDeviceOnly, "REC: DEVICE ONLY")                    \
     X(Recorder, "RECORDER")                                 \

@@ -637,6 +637,16 @@ bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t 
     return true;
 }
 
+bool soundIsPreset(UnitId engine, const int16_t params[cap::kSoundParams], const int16_t colour[cap::kColourParams], int id) {
+    int16_t p[cap::kSoundParams], c[cap::kColourParams];
+    memcpy(p, params, sizeof(p));
+    memcpy(c, colour, sizeof(c));
+    if (!applyPresetSound(engine, p, c, id)) return false;
+    c[engines::colour::DELAY] = colour[engines::colour::DELAY];   // (LEVEL and PAN are kept as they are)
+    c[engines::colour::REVERB] = colour[engines::colour::REVERB];
+    return !memcmp(p, params, sizeof(p)) && !memcmp(c, colour, sizeof(c));
+}
+
 void defaultSynthPages(int16_t pg[kSynthPages][kParamsPerPage]) {
     for (int g = 0; g < kSynthPages; ++g)
         for (int i = 0; i < kParamsPerPage; ++i) pg[g][i] = kPages[g].p[i].def;

@@ -1,0 +1,1 @@
+| 2026-12-22 | one hash file per screen | `tests/app/golden/hashes.txt` (154 lines) becomes `<state>.hash` beside each `<state>.pgm`. No hash and no picture moved | Two PRs that changed neighbouring lines conflicted, and each conflict cost a CI run | integrator |
