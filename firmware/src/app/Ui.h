@@ -523,6 +523,8 @@ class Ui : public Panel, public ViewSource {
     // Work is kept for the next start once playing has stopped and the hands have rested (design L17): never a held TEMP.
     // While playing, every kKeepPlayingMs at most, if the card can (CardStore::keepsPlaying).
     static constexpr uint32_t kKeepMs = 800, kKeepPlayingMs = 20000;
+    void kitHome();   // the player's own sounds are back from under the song's kit
+    void ownSounds() { if (!tp_.playing) kitHome(); }   // (stopped, the kit may still ring out: gone before a hand changes a sound)
     void touched() { keepDue_ = unsavedDue_ = true; keepAt_ = touchedAt_ = clock_.nowMs(); }
     void lookUnsaved(uint32_t now);      // edited(), once the hands have rested: playing or not
     bool unsaved_ = false, unsavedDue_ = false;

@@ -1611,6 +1611,11 @@ void Instrument::render(float* left, float* right, int frames) {
     peak_[1] = pr;
     samplersIn_ = samplerPool_.inUse();
     for (int p = 0; p < kSounds; ++p) active_[p] = type_[p] == core::unit::Sampler ? sampler_[p].active() : lanes_->sounding(p);
+    if (!tp_->playing) {
+        bool rings = fx_.ringing();
+        for (int p = 0; p < kSounds; ++p) rings |= active_[p] > 0;
+        seq_->rings(rings);
+    }
     ++sec_.blocks;
     if (cyclesFn_) noteWorst(s0, f0);
     clock_ += (uint64_t)frames;
