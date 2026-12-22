@@ -7,6 +7,8 @@ static const float kDuckMs = 30.0f;      // the dip around a model change: out o
 static const float kSmearMs = 7.3f;      // DIGITAL's SMEAR allpass
 static const float kLoresMaxHold = 16.0f;   // LORES at full CRUSH: one new sample in 16 (2.76 kHz at 44.1 kHz)
 static const float kLoresBits = 16.0f, kLoresBitsDrop = 12.0f;   // LORES: 16 bits at CRUSH 0 down to 4 at full
+static const float kLoresFallMs = 60.0f;     // LORES: how fast the level its bits follow lets go
+static const float kLoresFewest = 0.5f, kLoresQuiet = 6e-5f;   // LORES: a step is at most half the echo's own level, down to the ring's last bit
 static const float kRevFadeMin = 0.05f;   // REVERSE at SWELL 0: each head fades over 5% of its slice (a cut, the reversed attack is clear)
 static const float kRevMinSlice = 16.0f;   // REVERSE: the shortest slice in samples (the floor of the heads' sizing; TIME never gets this low)
 static const int kPitchLine = 2048;          // PITCH's shifter lines (a power of two): its window and the read margin fit inside
@@ -91,7 +93,6 @@ void FxDelay::voiceCharacter() {
     // LORES: the hold grows with the square of CRUSH (the top of the knob is where it gets gritty), the bits fall in a straight line
     holdInc_ = m == LORES ? 1.0f / (1.0f + (kLoresMaxHold - 1.0f) * c * c) : 1.0f;
     quant_ = m == LORES ? exp2f(1.0f - (kLoresBits - kLoresBitsDrop * c)) : 0.0f;   // the step of a signed word of that many bits, +-1 full scale
-    invQuant_ = m == LORES ? 1.0f / quant_ : 0.0f;
     // PITCH: INTERVAL picks a stop; the heads' delay changes by (1 - ratio) per sample, a share of the window per sample
     const int stop = (int)(c * (float)(kPitchStops - 1) + 0.5f);
     psStep_ = m == PITCH ? (1.0f - exp2f(kPitchSteps[stop] / 12.0f)) / kPitchWindow : 0.0f;
@@ -185,7 +186,10 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
     float* const apl = apL_.data();
     float* const apr = apR_.data();
     const int apMask = apMask_, apLen = apLen_, fresh = fresh_;
-    const float holdInc = holdInc_, quant = quant_, invQuant = invQuant_;
+    const float holdInc = holdInc_, quant = fmaxf(quant_, kLoresFewest * kLoresQuiet);   // (0 while the dip takes LORES out for another model)
+    // LORES: CRUSH's step, but never so coarse that a quiet echo rounds to nothing (at the top of the knob one under -24 dB did)
+    float crushLvl = M == LORES ? fmaxf(crushLvl_ * (1.0f - (float)n / (kLoresFallMs * 0.001f * sr_)), kLoresQuiet) : 0.0f;
+    float step = fminf(quant, kLoresFewest * crushLvl), invStep = M == LORES ? 1.0f / step : 0.0f;
     float holdPh = holdPh_, holdL = holdL_, holdR = holdR_;
     // REVERSE: a head reads up to two of its slices back, and B's slice can be 1.25 of A's: the ring holds 2.5 slices. Lengths are whole samples
     const float revMax = (size - 8.0f) * 0.4f, invFade = 1.0f / fade_;
@@ -230,8 +234,13 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
             holdPh += holdInc;
             if (holdPh >= 1.0f) {
                 holdPh -= 1.0f;
-                holdL = rintf(yl * invQuant) * quant;
-                holdR = rintf(yr * invQuant) * quant;
+                const float a = fmaxf(fabsf(yl), fabsf(yr));
+                if (a > crushLvl) {
+                    crushLvl = a;
+                    if (step < quant) { step = fminf(quant, kLoresFewest * a); invStep = 1.0f / step; }
+                }
+                holdL = rintf(yl * invStep) * step;
+                holdR = rintf(yr * invStep) * step;
             }
             yl = holdL;
             yr = holdR;
@@ -306,7 +315,7 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
     dL_ = nl;
     dR_ = nr;
     lpL_ = lpL; lpR_ = lpR; hpL_ = hpL; hpR_ = hpR;
-    holdPh_ = holdPh; holdL_ = holdL; holdR_ = holdR;
+    holdPh_ = holdPh; holdL_ = holdL; holdR_ = holdR; crushLvl_ = crushLvl;
     revL_ = revL; revR_ = revR;
     psPh_ = psPh; psW_ = psW;
     if (fresh_ > 0 && (fresh_ += n) > mask) fresh_ = 0;
@@ -334,7 +343,7 @@ float FxDelay::process(const float* inL, const float* inR, float* outL, float* o
             ret_.snap(ret_.tgt);   // (silent here)
             fresh_ = 1;
             lpL_ = lpR_ = hpL_ = hpR_ = 0.0f;
-            holdPh_ = holdL_ = holdR_ = 0.0f;
+            holdPh_ = holdL_ = holdR_ = crushLvl_ = 0.0f;
             revL_ = revR_ = RevSide{};
             for (float& v : psL_) v = 0.0f;   // 16 KB with the right line: a reverb clear slice's worth, once per model change
             for (float& v : psR_) v = 0.0f;
@@ -383,7 +392,7 @@ void FxDelay::reset() {
     for (float& v : apR_) v = 0.0f;
     w_ = apW_ = 0;
     lpL_ = lpR_ = hpL_ = hpR_ = 0.0f;
-    holdPh_ = holdL_ = holdR_ = 0.0f;
+    holdPh_ = holdL_ = holdR_ = crushLvl_ = 0.0f;
     revL_ = revR_ = RevSide{};
     for (float& v : psL_) v = 0.0f;
     for (float& v : psR_) v = 0.0f;
