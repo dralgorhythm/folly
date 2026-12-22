@@ -1,4 +1,4 @@
-// The page has the card's samples as the board has them: listed from the start, each fetched when a sound first plays it. GRAIN's presets are tuned
+// The page has the card's samples and kits as the board has them: the samples listed from the start, each fetched when a sound first plays it. GRAIN's presets are tuned
 // to those samples, so with the built-in ones in their place a lead is out of tune.
 //   python3 web/tools/make_data.py; node web/test/samples.cjs
 const fs = require("fs"), path = require("path");
@@ -72,5 +72,28 @@ const TONAL = "Doum Organ", NOTE = 60, VEL = 100, BLOCK = 128, SECONDS = 1.5, WI
   let on = 0, all = 0;
   for (let cents = -2400; cents <= 2400; cents += 5) { const e = power(261.6256 * 2 ** (cents / 1200)); all += e; if (Math.abs(((cents + 3000) % 1200) - 600) <= WITHIN) on += e; }
   check(on / all > SHARE, `${TONAL} holds a C: ${Math.round(100 * on / all)}% of it within ${WITHIN} cents (${100 * SHARE}% wanted)`);
+
+  // the card's kits: in KITS after the ones built in, each landing with the samples it names
+  const kits = JSON.parse(fs.readFileSync(path.join(__dirname, "../../content/kits/card.json"))).kits.sort((a, b) => (a.name < b.name ? -1 : 1));
+  const packed = fs.readFileSync(path.join(data, "kits.bin"));
+  let taken = 0;
+  for (let o = 0; o < packed.length;) {
+    const nl = packed[o++], name = packed.toString("latin1", o, o + nl); o += nl;
+    const n = packed.readUInt16LE(o); o += 2;
+    taken += give(name === "ALTS.TXT" ? M._wb_kit_alts : M._wb_kit_add, packed.subarray(o, o + n)); o += n;
+  }
+  check(taken === kits.length + 1, `the ${kits.length} kits and the alternates are taken`);
+  const SOUNDS = 16, OK = 7, FIRST = 0, SCROLL = 4;   // app::Key, and the knobs
+  const press = (k) => { M._wb_key(k, 1); render(4); M._wb_key(k, 0); render(4); };
+  press(SOUNDS);
+  for (let i = 0; i < 2; ++i) M._wb_turn(FIRST, -1);   // past ALTERNATES: KITS
+  for (let i = 0; i < 64; ++i) M._wb_turn(SCROLL, 1);  // to KEEP AS KIT, the last row
+  M._wb_turn(SCROLL, -1);
+  press(OK);
+  render(700);
+  const last = kits[kits.length - 1], own = last.sounds.map((s) => s.sample || (presets.find((p) => p.id === s.preset) || {}).sample).filter(Boolean);
+  const wavs = own.map((s) => fs.readFileSync(folders.map((f) => path.join(f, s)).find((f) => fs.existsSync(f))));
+  const asked = missing();
+  check(asked.length > 0 && asked.every((i) => wavs.some((w) => w.includes(file(i)))), `${last.name} lands and asks for its own samples: ${asked.length} of ${new Set(own).size} were not here yet`);
   process.exit(bad ? 1 : 0);
 })();
