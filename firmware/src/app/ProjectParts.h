@@ -17,7 +17,7 @@ namespace app::parts {
 #define DBOY_NEXT(a, b) static_assert(offsetof(Project, b) >= offsetof(Project, a) + sizeof(Project::a), #a " then " #b)
 DBOY_NEXT(name, bpm); DBOY_NEXT(tempLand, hand); DBOY_NEXT(hand, idle); DBOY_NEXT(idle, ampHeld); DBOY_NEXT(ampHeld, sounds);
 DBOY_NEXT(sounds, fx); DBOY_NEXT(fx, grounds); DBOY_NEXT(grounds, slices); DBOY_NEXT(slices, loops); DBOY_NEXT(loops, phrases);
-DBOY_NEXT(phrases, moves); DBOY_NEXT(moves, row); DBOY_NEXT(row, rowEvents); DBOY_NEXT(rowEvents, nRowEvents);
+DBOY_NEXT(phrases, moves); DBOY_NEXT(moves, row); DBOY_NEXT(row, rowEvents); DBOY_NEXT(rowEvents, rowKits); DBOY_NEXT(rowKits, nRowEvents);
 DBOY_NEXT(nRowEvents, rowLen); DBOY_NEXT(rowLen, rowLoop); DBOY_NEXT(rowLoop, kit); DBOY_NEXT(kit, clock); DBOY_NEXT(clock, mints);
 DBOY_NEXT(mints, minted); DBOY_NEXT(minted, loud);
 #undef DBOY_NEXT

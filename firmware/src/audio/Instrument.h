@@ -306,12 +306,15 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int32_t halfIn_ = 0, pulseLeft_ = 0;
     double outAt_ = -1.0;   // where the next tick out falls, on the sequencer's clock; under 0: not worked out yet
     uint32_t outRun_ = 0;   // Transport::playGen of the run the clock out is in
+    uint32_t pulsesIn_ = 0, endsHeard_ = 0;   // SYNC pulses of that run; Transport::songEnds as last seen
+    bool outOn_ = false;    // what follows MIDI OUT has had a START or CONTINUE, and no STOP since
     bool syncHigh_ = false, wasPlaying_ = false, tickSeen_ = false, halfOwed_ = false, clockIn_ = false;
     int lastSource_ = 0;
     uint32_t blockFrames_ = 32;
     bool following() const { return clockIn_ && !rendering_ && sounds::clockSource(*pj_) == 1; }
     void setFollowed(int bpm);
     void clockReset();
+    void chainRun();
     double sr_ = 44100.0;
     float (*loadFn_)() = nullptr;
     uint32_t (*msFn_)() = nullptr;

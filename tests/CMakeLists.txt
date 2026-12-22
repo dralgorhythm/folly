@@ -732,6 +732,12 @@ target_compile_definitions(fx_freeze PRIVATE FX_HALF_RATE=1)
 target_compile_options(fx_freeze PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_freeze PRIVATE fw_dsp_float)
 add_test(NAME fx_freeze COMMAND fx_freeze)
+add_executable(fx_tails fx/fx_tails.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp)   # no metallic repeat, an even fall, two wide sides, in every model
+target_include_directories(fx_tails PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(fx_tails PRIVATE FX_HALF_RATE=1)
+target_compile_options(fx_tails PRIVATE -fsingle-precision-constant)
+target_link_libraries(fx_tails PRIVATE fw_dsp_float)
+add_test(NAME fx_tails COMMAND fx_tails)
 add_executable(fx_switch fx/fx_switch.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # model changes under sound: no click, no stale tail
 target_include_directories(fx_switch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(fx_switch PRIVATE FX_HALF_RATE=1)

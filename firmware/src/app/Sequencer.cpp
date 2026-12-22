@@ -1179,6 +1179,7 @@ DBOY_COLD void Sequencer::rowStep(core::Tick t, uint32_t place) {
 // The song plays on slot kit `kit` from here (app/KitSwap.h): nothing if it does already, or if it is not staged yet.
 DBOY_COLD bool Sequencer::rowKit(core::Tick t, uint8_t kit) {
     SongKitLog& k = tp_.songKit;
+    if (kit >= kSlotKitNamed && kit < kSlotKitNamed + cap::kRowKits && (k.missing >> (kit - kSlotKitNamed) & 1)) kit = 0;   // (the card has no kit of that name: the player's own sounds)
     if (kit == k.on || (kit && (kit != k.ready || kitPending(tp_.kit)))) return false;
     performers_.knobs().kitGoes(performers_);
     if (kit) songKitLand(pj_, tp_, kit);

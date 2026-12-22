@@ -591,7 +591,8 @@ void Instrument::releaseHeld(MidiHeld& m) {
 // A MIDI clock has 24 ticks to a quarter note, so a step is 6. The SYNC socket gives 2 pulses to a quarter note, as the stock firmware does by default, so a pulse is 2 steps:
 // the second falls half a pulse later. Neither swings: the clock sets the time. The tempo heard follows what comes in (Transport::extBpm), for
 // the gates, the delay and the screen; the song keeps its own.
-// Inside, Nemesis makes the clock it sends. Following, it passes on what it follows: its own count would drift from the master.
+// Inside, Nemesis makes the clock it sends. Following, it passes on what it follows: its own count would drift from the master. PLAY and STOP
+// on its own panel go on to the machine after it as well, and SYNC pulses go on as a clock, twelve ticks spread over each.
 static constexpr uint32_t kPulseFrames = 220;   // 5 ms
 
 void Instrument::sendByte(uint8_t b) {
@@ -608,7 +609,18 @@ void Instrument::setFollowed(int bpm) {
     if (bpm > was + 1 || bpm < was - 1 || bpm == 40 || bpm == 240) tp_->extBpm = (uint16_t)bpm;   // (a flicker of one is not a change of tempo)
 }
 
+// A run's first step, or one after STOP and PLAY here: the machine after this one starts with it.
+void Instrument::chainRun() {
+    if (outOn_ && outRun_ == tp_->playGen) return;
+    if (outOn_) sendByte(0xFC);
+    sendByte(0xFA);
+    outOn_ = true;
+    outRun_ = tp_->playGen;
+    outTicks_ = pulsesIn_ = 0;
+}
+
 void Instrument::clockTick() {
+    if (tp_->playing && tick_ % 6 == 0) chainRun();
     sendByte(0xF8);
     if (tick_ % 12 == 0) pulseLeft_ = kPulseFrames;
     // the tempo over a whole beat, leaving out a gap: a master that stopped and came back says nothing about its speed
@@ -643,6 +655,8 @@ void Instrument::runClock() {
     const bool inside = source == 0 && lastSource_ != 0, owed = tp_->extSteps != 0;   // (owed: a step that has come and is not played yet)
     const uint32_t had = tick_;
     if (source != lastSource_) {
+        if (lastSource_ == 1) outTicks_ = had;
+        pulsesIn_ = (outTicks_ + 11) / 12;   // (what is left of this pulse still goes out)
         lastSource_ = source;
         clockReset();
         sincePulse_ = 0x10000000u;   // (longer than any pulse: the first one is not a bounce, and gives no period)
@@ -655,6 +669,7 @@ void Instrument::runClock() {
     if (inside && seq_ && tp_->playing) {   // it goes on by itself, and so does the clock it sends, from the tick after the last one passed on
         const int in = owed ? 6 : (int)((had + 5) % 6) + 1;   // how many of the step's six came
         seq_->clockInside(6 - in);
+        if (!outOn_) wasPlaying_ = false;   // (it still waited: START goes with its first step)
         outRun_ = tp_->playGen;
         outTicks_ = tp_->gstep < 0 && !owed ? 0 : (uint32_t)tp_->gstep * 6 + in + owed;
         outAt_ = -1.0;
@@ -673,6 +688,7 @@ void Instrument::runClock() {
             if (halfOwed_ || halfIn_ > 0) addExtStep();   // (the half that had no time to fall: this run stays on the grid)
             halfOwed_ = false;
             addExtStep();
+            if (tp_->playing) { chainRun(); ++pulsesIn_; }
             if (!tp_->playing) halfIn_ = 0;
             else if (pulsePeriod_) halfIn_ = (int32_t)(pulsePeriod_ / 2);
             else { halfIn_ = 0; halfOwed_ = true; }
@@ -684,8 +700,8 @@ void Instrument::runClock() {
         }
     }
     if (rendering_) {
-        if (wasPlaying_) sendByte(0xFC);
-        wasPlaying_ = false;
+        if (outOn_) sendByte(0xFC);
+        wasPlaying_ = outOn_ = false;
         pulseLeft_ = 0;
         if (syncOut_) syncOut_(false, false);
         return;
@@ -715,7 +731,23 @@ void Instrument::runClock() {
                 outAt_ = -1.0;
             }
         }
+        outOn_ = playing;
+    } else {
+        // STOP here stops the machine after this one. A song that ends while a MIDI leader plays on doesn't: that one is the leader's
+        if (outOn_ && wasPlaying_ && !playing && (source == 2 || tp_->songEnds == endsHeard_)) {
+            sendByte(0xFC);
+            outOn_ = false;
+        }
+        if (source == 2 && playing && outOn_ && outTicks_ < pulsesIn_ * 12) {   // (before a second pulse has come: at the song's tempo)
+            const uint32_t period = pulsePeriod_ ? pulsePeriod_ : (uint32_t)(30.0f * (float)sr_ / (float)app::tempoHeard(*pj_, *tp_, pj_->grounds[tp_->pat].bpm));
+            const uint32_t before = (pulsesIn_ - 1) * 12;
+            if (outTicks_ <= before || sincePulse_ * 12 >= (outTicks_ - before) * period) {
+                sendByte(0xF8);
+                ++outTicks_;
+            }
+        }
     }
+    endsHeard_ = tp_->songEnds;
     wasPlaying_ = playing;
     if (syncOut_) syncOut_(pulseLeft_ > 0, playing);
     if (pulseLeft_ > 0) pulseLeft_ -= (int)blockFrames_;
@@ -842,6 +874,7 @@ DBOY_COLD void Instrument::takeMidi() {
             case midi::Type::Start:
                 if (!following()) break;
                 sendByte(0xFA);
+                outOn_ = true;
                 clockReset();
                 tp_->pstep = 0;
                 tp_->gstep = -1;
@@ -850,15 +883,19 @@ DBOY_COLD void Instrument::takeMidi() {
                 tp_->nextPat = -1;
                 tp_->playGen = tp_->playGen + 1;
                 tp_->playing = 1;
+                outRun_ = tp_->playGen;
                 break;
             case midi::Type::Continue:
                 if (!following()) break;
                 sendByte(0xFB);
                 goOn();
+                outOn_ = true;
+                outRun_ = tp_->playGen;
                 break;
             case midi::Type::Stop:
                 if (!following()) break;
                 sendByte(0xFC);
+                outOn_ = false;
                 leaderStops();
                 break;
             case midi::Type::SongPosition: {
@@ -866,6 +903,8 @@ DBOY_COLD void Instrument::takeMidi() {
                 const uint8_t on[3] = {0xF2, e.data1, e.data2};   // count-ok: a MIDI message
                 if (midiOut_) midiOut_(on, 3);
                 locate((uint32_t)e.data1 | (uint32_t)e.data2 << 7);
+                outRun_ = tp_->playGen;   // (the machine after this one goes on: no STOP and START,
+                if (!tp_->playing) wasPlaying_ = false;   // nor a STOP where the song here has ended)
                 break;
             }
             default: break;
