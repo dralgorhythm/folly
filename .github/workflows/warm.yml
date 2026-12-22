@@ -78,7 +78,7 @@ jobs:
     env:
       CCACHE_MAXSIZE: 150M
       EM_COMPILER_WRAPPER: ccache
-      CCACHE_COMPILERCHECK: string:emsdk-7.0.5   # as in ci.yml, or nothing hits
+      CCACHE_COMPILERCHECK: "%compiler% --version"   # as in ci.yml, or nothing hits
       CMAKE_C_COMPILER_LAUNCHER: ""   # emcc calls ccache itself
       CMAKE_CXX_COMPILER_LAUNCHER: ""
       CMAKE_CXX_LINKER_LAUNCHER: "true"   # nothing here needs linking
