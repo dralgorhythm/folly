@@ -314,11 +314,21 @@ void Ui::songHomes(const Bind b[8], float home[8]) const {   // count-ok: the ei
     if (!tp_.knobs.n) return;
     float now[8];   // count-ok: the eight knobs
     const AudioHold hold(engine_);   // (the values are put back before the audio goes on)
-    for (int i = 0; i < 8; ++i) now[i] = knobBar(b[i]);   // count-ok: the eight knobs
     const KnobLog& log = tp_.knobs;
-    for (int i = 0; i < log.n; ++i) { void* at = heldAt(pj_, log.k[i]); wasHeld_[i] = (int16_t)valueAt(at, log.k[i].wide); putAt(at, log.k[i].wide, log.k[i].home); }
-    for (int i = 0; i < 8; ++i) if (const float h = knobBar(b[i]); h >= 0.0f && h != now[i] && home[i] < 0.0f) home[i] = h < 1.0f ? h : 1.0f;   // count-ok: the eight knobs
-    for (int i = 0; i < log.n; ++i) putAt(heldAt(pj_, log.k[i]), log.k[i].wide, wasHeld_[i]);
+    for (int i = 0; i < log.n; ++i) wasHeld_[i] = log.k[i].home;
+    for (int atHome = 0; atHome < 2; ++atHome) {   // count-ok: as it is, then at home; after each the two change places
+        for (int i = 0; i < 8; ++i) {   // count-ok: the eight knobs
+            const float at = knobBar(b[i]);
+            if (!atHome) now[i] = at;
+            else if (at >= 0.0f && at != now[i] && home[i] < 0.0f) home[i] = at < 1.0f ? at : 1.0f;
+        }
+        for (int i = 0; i < log.n; ++i) {
+            void* at = heldAt(pj_, log.k[i]);
+            const int v = valueAt(at, log.k[i].wide);
+            putAt(at, log.k[i].wide, wasHeld_[i]);
+            wasHeld_[i] = (int16_t)v;
+        }
+    }
 }
 uint16_t Ui::mixGroup() const {
     const uint16_t all = (uint16_t)(mixHeld_ | 1u << ps.sel);
