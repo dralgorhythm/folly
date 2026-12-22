@@ -575,7 +575,11 @@ static void testGroundPace() {
     ok(r.label(6) == "TEMPO G3", "with a slot picked, the row is that slot's Ground's");
     r.pj->grounds[2].bpm = 90;
     r.turn(6, 1);
-    ok(r.pj->grounds[2].bpm == 90, "OWN again changes nothing");
+    ok(r.pj->grounds[2].bpm == 90 && r.pj->grounds[2].rampBars == 1 && r.val(6) == "OVER 1 BAR", "on: its own, reached over a bar: " + r.val(6));
+    r.turn(6, 1); r.turn(6, 1);
+    ok(r.pj->grounds[2].rampBars == 3 && r.val(6) == "OVER 3 BARS", "three: " + r.val(6));
+    for (int i = 0; i < 3; ++i) r.turn(6, -1);
+    ok(r.pj->grounds[2].bpm == 90 && !r.pj->grounds[2].rampBars && r.val(6) == "OWN", "back to a jump");
     r.turn(6, -1);
     ok(r.pj->grounds[2].bpm == kFollowBpm && r.pj->grounds[2].swing == kFollowSwing && r.val(6) == "SONG" && r.pj->bpm == 120, "SONG: it follows the project again");
 }

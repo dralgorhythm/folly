@@ -305,7 +305,7 @@ void sanitize(Ground& g) {
     clampTo(g.bars, 1, cap::kGroundBars);
     if (g.swing != kFollowSwing) clampTo(g.swing, lim::kSwing.lo, lim::kSwing.hi);
     if (g.bpm != kFollowBpm) clampTo(g.bpm, lim::kBpm.lo, lim::kBpm.hi);
-    clampTo(g.rampBars, 0, cap::kGroundBars);
+    clampTo(g.rampBars, lim::kRampBars.lo, lim::kRampBars.hi);
     clampTo(g.rest, EN_BREAK, EN_PEAK);
     g.fxOff &= kFxOffAll;
     for (int i = 0; i < cap::kLanes; ++i) {

@@ -881,6 +881,16 @@ void readSong() {
     while (r.ui->rowCursor() > 1) r.press("LANE UP");
     r.press("PLAY"); r.wait(300); r.press("STOP"); r.wait(300); r.is(!memcmp(&yours, &r.sound(0), sizeof yours), "and when the song stops");
     r.turnTo("KIT", "YOURS", -1);
+    r.at("A Ground can have a tempo of its own.");
+    while (r.ui->rowCursor() > 1) r.press("LANE UP");
+    const int songs = r.pj->bpm;
+    r.turnTo("TEMPO", "OWN", 1);
+    Ground& paced = r.pj->grounds[r.pj->row[1].ground];
+    r.is(paced.bpm == songs, "what is heard now");
+    paced.bpm = (uint16_t)(songs + 20);
+    r.turnTo("TEMPO", "OVER 4 BARS", 1);
+    r.press("PLAY"); r.wait(300); r.is(r.tp.slideBpm && r.tp.slideBpm < songs + 20, "it slides in from the Ground before"); r.press("STOP");
+    r.turnTo("TEMPO", "SONG", -1);
     r.at("Put your parts in order");
     while (r.ui->rowCursor() > 0) r.press("LANE UP");
     r.press("PLAY"); r.press("REC"); r.is(r.ui->taking(), "a take");

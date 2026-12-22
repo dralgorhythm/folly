@@ -1,0 +1,1 @@
+| 2026-12-22 | N5 tempo ramp | No golden moved. The song page's TEMPO knob goes on after OWN: OVER 1 BAR to OVER 8 BARS | A Ground can slide to its own tempo over its first bars instead of jumping, in the song, by hand and in an export | Jordan, 2026-12-22 ("I want everything built out - soon") |
