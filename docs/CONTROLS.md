@@ -81,4 +81,4 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | COLOUR+ | GRAIN | ENV DECAY · BITS · RATE · DRIFT | DUCK · — · — · — |
 | LISTEN | LISTEN | GRAIN | POSITION · SIZE · DENSITY · TUNE | FROM · FROM · FROM · FROM |
 
-Screens: 73. Knobs that do nothing: 71. Pages not built yet: DECK (1).
+Screens: 73. Knobs that do nothing: 72. Pages not built yet: DECK (1).

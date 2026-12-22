@@ -55,26 +55,25 @@ const char* BrowseMode::kitName(int row) const {
 bool BrowseMode::kitOnCard(int row) const { return row >= factoryKits(); }
 bool BrowseMode::kitWaiting() const { return (kitOn_ >= 0 || altOn_ >= 0) && kitPending(p_.transport().kit); }
 
-// OK: the kit on the bar (now: at the next step), one undo. Refused, saying why: a swap still waiting, TEMP held or landing (its home values
-// are the old kit's), a full landing queue, no memory for the undo.
+// OK: the kit on the bar (now: at the next step), one undo. Refused, saying why: a swap still waiting, a full landing
+// queue, no memory for the undo.
 void BrowseMode::loadKit(bool now) {
     const int row = idx_;
     const char* name = kitName(row);
     if (!name) return;
     Transport& tp = p_.transport();
     if (kitPending(tp.kit)) { p_.say(Toast::KitLanding); return; }
-    if (tp.temp.held || tempPending(tp.temp)) { p_.say(Toast::LetGoOfTemp); return; }
     if (row < factoryKits()) {
         if (!factoryKitInto(kFactoryKits[row].id, kit_)) return;
     } else kit_ = bank()->at(row - factoryKits());
     Project& pj = p_.project();
     Str<40> lab;
     lab.add("KIT ").add(name);
-    if (!p_.undoStack().kitSnap(lab.c_str(), pj)) { p_.say(Toast::NoMemoryForUndo); return; }
+    if (!p_.undoStack().kitSnap(lab.c_str(), p_.clean())) { p_.say(Toast::NoMemoryForUndo); return; }
     const KitPost r = postKitSwap(pj, tp, p_.engine(), kit_, now ? core::LandGrid::Step : core::LandGrid::Bar);
     if (r != KitPost::Posted && r != KitPost::Landed) {
         p_.undoStack().clear();
-        p_.say(r == KitPost::Full ? Toast::TooManyWaiting : r == KitPost::Temp ? Toast::LetGoOfTemp : Toast::KitLanding);
+        p_.say(r == KitPost::Full ? Toast::TooManyWaiting : Toast::KitLanding);
         return;
     }
     kitOn_ = row;
@@ -101,10 +100,9 @@ void BrowseMode::loadAlt(bool now) {
     if (!h) return;
     Transport& tp = p_.transport();
     if (kitPending(tp.kit)) { p_.say(Toast::KitLanding); return; }
-    if (tp.temp.held || tempPending(tp.temp)) { p_.say(Toast::LetGoOfTemp); return; }
     Project& pj = p_.project();
     const int pi = p_.curSound();
-    kitOf(pj, pj.name, kit_);
+    kitOf(p_.clean(), pj.name, kit_);   // (without what the cards add, or they would add it twice, and without what TEMP holds)
     Sound& s = kit_.sounds[pi];
     const int16_t pan = s.colour[engines::colour::PAN];
     s = h->sound;
@@ -112,11 +110,11 @@ void BrowseMode::loadAlt(bool now) {
     const char* name = presetName(h->id);
     Str<40> lab;
     lab.add("SOUND ON LANE ").num(pi + 1);
-    if (!p_.undoStack().kitSnap(lab.c_str(), pj)) { p_.say(Toast::NoMemoryForUndo); return; }
+    if (!p_.undoStack().kitSnap(lab.c_str(), p_.clean())) { p_.say(Toast::NoMemoryForUndo); return; }
     const KitPost r = postKitSwap(pj, tp, p_.engine(), kit_, now ? core::LandGrid::Step : core::LandGrid::Bar);
     if (r != KitPost::Posted && r != KitPost::Landed) {
         p_.undoStack().clear();
-        p_.say(r == KitPost::Full ? Toast::TooManyWaiting : r == KitPost::Temp ? Toast::LetGoOfTemp : Toast::KitLanding);
+        p_.say(r == KitPost::Full ? Toast::TooManyWaiting : Toast::KitLanding);
         return;
     }
     altOn_ = idx_;

@@ -794,6 +794,7 @@ DBOY_COLD void Sequencer::kitLand(core::Tick t, const core::Landing& l) {
     KitSwapLog& k = tp_.kit;
     if (k.staged && (uint8_t)l.v == k.posted) {
         k.engineLanes = landKit(pj_, tp_, *k.staged);
+        performers_.drop();   // (what glided was the old kit's)
         probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
     } else k.engineLanes = 0;
     k.landed = (uint8_t)l.v;   // (after engineLanes: settleKitSwap reads it once it sees this)

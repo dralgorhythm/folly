@@ -178,15 +178,24 @@ void refusals() {
     CHECK(memcmp(&r.pj->fx, &kit.fx, sizeof kit.fx) == 0, "stopped: the effects are the kit's");
     CHECK(!lanes || engineLocks(r.pj->grounds[kFarGround], changed) == 0, "stopped: every Ground's engine locks go");
     CHECK(r.tp.kit.posted == 0 && !app::kitPending(r.tp.kit), "stopped: nothing posted");
-    // TEMP held, or its release waiting: refused, nothing changes
+    // TEMP held: the kit lands, TEMP lets go of the sounds and the effects, and keeps what else it holds
     r.tp.playing = 1;
-    r.tp.temp.held = 1;
-    CHECK(app::postKitSwap(*r.pj, r.tp, r.sv, kit) == app::KitPost::Temp, "refused while TEMP is held");
-    r.tp.temp.held = 0;
-    r.tp.temp.posted = 1;
-    CHECK(app::postKitSwap(*r.pj, r.tp, r.sv, kit) == app::KitPost::Temp, "refused while TEMP's release waits");
-    r.tp.temp.posted = r.tp.temp.landed;
-    CHECK(!app::kitPending(r.tp.kit), "a refusal posts nothing");
+    app::TempLog& t = r.tp.temp;
+    const uint32_t level = (uint32_t)((const uint8_t*)&r.pj->sounds[1].colour[engines::colour::LEVEL] - (const uint8_t*)r.pj);
+    t.e[0] = app::TempEdit{level, -900, 2, 0};
+    t.e[1] = app::TempEdit{(uint32_t)offsetof(app::Project, key), 3, 1, 0};
+    t.n = 2;
+    t.held = 1;
+    CHECK(app::postKitSwap(*r.pj, r.tp, r.sv, kit) == app::KitPost::Posted, "a kit is taken while TEMP is held");
+    app::landKit(*r.pj, r.tp, *r.tp.kit.staged);
+    r.tp.kit.landed = r.tp.kit.posted;
+    app::tempHome(*r.pj, t);
+    CHECK(r.pj->sounds[1].colour[engines::colour::LEVEL] == kit.sounds[1].colour[engines::colour::LEVEL] && t.voided == 1, "the kit's level stays when TEMP goes home");
+    CHECK(r.pj->key == 3, "and the key goes home");
+    t.held = 0;
+    t.n = 0;
+    core::Landing spent;
+    while (r.tp.landings.pop(spent)) {}
     // a full queue: refused, the count taken back
     int pushed = 0;
     while (r.tp.landings.push(core::Landing{core::LandKind::Fill, core::LandGrid::Step, 0, 0, 0})) ++pushed;
@@ -218,7 +227,7 @@ void clearPass() {   // clearEngineLocks: one pass, only the named lanes' engine
 }
 
 // BROWSE KITS while playing (the screen's way in): ENGINE turned left to KITS, the second factory kit, OK. It waits for the bar; meanwhile
-// TEMP and UNDO are refused (both would cross it); it lands on the bar line; UNDO then brings every sound and the effects back.
+// UNDO is refused (it would cross it) and a TEMP hold goes on; it lands on the bar line, with the kit's own values; UNDO then brings every sound and the effects back.
 void browseKits() {
     std::string err;
     play::Script s;
@@ -252,14 +261,17 @@ void browseKits() {
             CHECK(rr.pj->sounds[0].engine == before[0].engine && memcmp(rr.pj->sounds, before, sizeof before) == 0, "nothing changes before the bar");
             CHECK(rr.ui->browseKitOn() == 1 && rr.ui->browseKitWaiting(), "its row says it waits for the bar");
             rr.ui->keyDown(app::Key::StepK);
-            CHECK(!tp.temp.held, "TEMP is refused while the kit waits");
-            rr.ui->keyUp(app::Key::StepK);
-            CHECK(!app::tempPending(tp.temp), "and nothing of it is posted");
+            CHECK(tp.temp.held, "TEMP may be held while the kit waits");
+            rr.ui->temp().edit(*rr.pj, 0, [&] { rr.pj->sounds[1].params[2] = (int16_t)(rr.pj->sounds[1].params[2] + 9); });
+            CHECK(tp.temp.n == 1, "and it takes a turn");
             key(rr, app::Key::SongK);
             CHECK(app::kitPending(tp.kit) && rr.ui->undoStack().kind() == app::UndoStack::Kind::KitSnap, "UNDO waits for the kit to land");
         }
         if (posted && !landed && !app::kitPending(tp.kit)) {
             landed = true;
+            rr.ui->tick();
+            CHECK(rr.ui->toast() && !strcmp(rr.ui->toast(), "THE NEW SOUNDS LET YOUR TWEAK GO"), "the panel says the tweak is gone: %s", rr.ui->toast() ? rr.ui->toast() : "");
+            rr.ui->keyUp(app::Key::StepK);
             bool same = memcmp(&rr.pj->fx, &want.fx, sizeof want.fx) == 0;
             for (int l = 0; l < cap::kLanes; ++l) same = same && rr.pj->sounds[l].engine == want.sounds[l].engine &&
                                                      memcmp(rr.pj->sounds[l].params, want.sounds[l].params, sizeof want.sounds[l].params) == 0;
