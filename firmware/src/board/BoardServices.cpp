@@ -163,6 +163,7 @@ class BoardServices : public app::Services {
         gKeep.lastMs = HAL_GetTick() - t0;
         if (gKeep.lastMs > gKeep.maxMs) gKeep.maxMs = gKeep.lastMs;
         if (ok) ++gKeep.kept;
+        if (ok) app::presetsWriteIndex();   // (once after the library changed: a start may not write, and somebody who never saves would wait for it at every one)
         gKeep.inPass = true;
         return ok;
     }
@@ -230,6 +231,7 @@ class BoardServices : public app::Services {
     void slotOn(int slot, bool on) override { instrument.slotOn(slot, on); }
     void insertOn(int lane, bool on) override { instrument.insertOn(lane, on); }
     void stopAllSound() override { instrument.stopAllSound(); }
+    void quiet() override { beforeLoad(); }
 
    private:
     // the sample cache is refilled for the new project: nothing may be playing from it. The audio interrupt takes the stop

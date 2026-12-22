@@ -131,7 +131,7 @@ class Sequencer {
     // The playing Ground's tempo and swing, or the project's where it follows them (kFollowBpm, kFollowSwing). The Ground's own are read at each
     // step line, at PLAY and while stopped (readTempo), so a Ground that lands with its own takes hold at its first step (process: the tick
     // clock's next step); an outside clock sets the time.
-    int bpm() const { return tp_.clockExt ? pj_.bpm : bpmOf(pj_, groundBpm_); }   // (a followed clock's tempo is the project's: Instrument::setFollowed)
+    int bpm() const { return tempoHeard(pj_, tp_, groundBpm_); }
     int swing() const { return tp_.clockExt ? 0 : swingOf(pj_, groundSwing_); }
 
    private:
@@ -181,7 +181,7 @@ class Sequencer {
     const LaneHead& head(int li) const { return ground().lanes[li]; }
     const StepCore& core(int li, int i) const { return stepAt(ground(), li, i); }
     int laneLen(int li) const { return head(li).len; }
-    bool laneMuted(int li) const { return !laneHeard(tp_.solo, li, pj_.sounds[li].mute != 0); }   // (or left out by a solo)
+    bool laneMuted(int li) const { return !laneHeard(tp_.solo, li, app::laneMuted(pj_, tp_, li)); }   // (or left out by a solo)
     uint8_t laneSound(int li) const { return (uint8_t)li; }   // what NoteStart::part and the sink's calls name
     bool laneSampler(int li) const { return pj_.sounds[li].engine == core::unit::Sampler; }
     __attribute__((always_inline)) int laneRoot(int li) const { return head(li).root; }   // (inline: -Os outlines it once it has enough callers, and the step block pays a call per lane)
