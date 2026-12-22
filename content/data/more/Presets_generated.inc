@@ -5,7 +5,7 @@
 //   pages   the 9 synth pages x 8 knobs in Part::pages order (OSC1 OSC2 SUB FLT1 FLT2 GRIT AMP MOD GLOB), already inside the knob ranges
 //           of today's Params.cpp (a table oscillator keeps WAVE at the nearest SIN/TRI/SAW/SQR, so the table is optional).
 //   table   per oscillator, the wavetable slot (index into the SD set, content/data/wavetables/set.txt) or -1; its position is tablePos (0..127,
-//           the PD SHAPE value). The firmware change that uses it: WAVE >= 4 selects a table, PD SHAPE becomes POS (FIRMWARE_INTEGRATION.md).
+//           the PD SHAPE value). The firmware change that uses it: WAVE >= 4 selects a table, PD SHAPE becomes POS.
 //   voices  the voice count to give the part (1: a mono source patch);  cost10: voice cost x 10 from the cost model;  score: fit 0..100.
 struct GenPreset {
     const char* name;

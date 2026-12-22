@@ -438,6 +438,7 @@ void Ui::apply(const Bind& bd, int d) {
 
 void Ui::turn(int enc, int detents) {
     if (enc < 0 || enc >= 8 || detents == 0 || exportSess_.running()) return;
+    if (showTook(kShowKnobs + enc, true)) return;
     touched();
     shiftUse();
     turnEnc_ = (int8_t)enc;   // its capsule lights while it turns (design 5)
@@ -697,6 +698,7 @@ void Ui::stop() {
 // keys
 
 void Ui::keyDown(Key k) {
+    if (showTook((int)k, true)) return;
     if (exportSess_.running()) {              // the whole instrument is busy: STOP, or wait
         if (k == Key::Stop) exportSess_.cancel();
         return;
@@ -782,6 +784,7 @@ void Ui::openRecorder() {
 }
 
 void Ui::keyUp(Key k) {
+    if (showTook((int)k, false)) return;
     undo_.more();
     if (k == Key::Rec && recHeld_) {
         recHeld_ = false;
@@ -1953,6 +1956,7 @@ void Ui::layerDown(int i, uint32_t block, uint16_t frame) {
 }
 
 void Ui::layerDown(int i) {
+    if (showTook(kShowLanes + i, true)) return;
     if (exportSess_.running()) return;
     touched();
     settle();
@@ -1983,6 +1987,7 @@ void Ui::layerDown(int i) {
 }
 
 void Ui::layerUp(int i) {
+    if (showTook(kShowLanes + i, false)) return;
     if (mixHeld_ >> i & 1) { mixHeld_ &= (uint16_t)~(1u << i); press(); dirty(); }   // (what turns next is another gesture)
     for (int s = 0; s < cap::kSendSlots; ++s) {   // a held throw ends with its key (a latched one stays)
         const uint32_t bit = 1u << i;
@@ -2052,7 +2057,8 @@ void Ui::tick() {
     settle();
     writeRecorded();
     takeTick();
-    undo_.tick(clock_.nowMs());
+    if (show_.on) showTick();
+    else undo_.tick(clock_.nowMs());
     if (undoDue_ != DueNone && !undo_.away()) {
         const bool again = undoDue_ == DueRedo;
         undoDue_ = DueNone;
@@ -2060,8 +2066,8 @@ void Ui::tick() {
     }
     if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
-    if (!exportSess_.running()) tp_.solo = soloHeard();
-    if (!exportSess_.running()) { lookUnsaved(now); keepWork(now); }
+    if (!exportSess_.running()) tp_.solo = show_.on ? 0 : soloHeard();
+    if (!exportSess_.running() && !show_.on) { lookUnsaved(now); keepWork(now); }
     switch (exportSess_.pump()) {
         case ExportSession::Pump::Idle: break;
         case ExportSession::Pump::Running: return;

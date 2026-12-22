@@ -32,7 +32,7 @@ endif()
 
 # The engine registry and its rows (and what they draw with): the factory builders hand the model engines::paramsOf (X04's flip); the UI targets link them too (X05)
 file(GLOB _engine_srcs CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/core/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/Canvas.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/fonts/Fonts.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/Canvas.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/fonts/Fonts.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/gfx/FontBits.cpp)
 # a UI target builds a factory project, so it links the registry and the DSP the engines draw on
 function(with_engines t)
     target_sources(${t} PRIVATE ${_engine_srcs})
@@ -60,7 +60,7 @@ set(FW_ENGINES_PROPS INCLUDE_DIRECTORIES "${FORK_DSP}/include")   # (the target'
 set_source_files_properties(${FW_ENGINES} PROPERTIES ${FW_ENGINES_PROPS})
 # ... and the world registry, which the sequencer runs (W00): every target that lists the engines gets it, faces and the Canvas they draw on included
 file(GLOB FW_WORLDS CONFIGURE_DEPENDS ${FW}/worlds/*.cpp)
-list(APPEND FW_ENGINES ${FW_WORLDS} ${FW}/gfx/Canvas.cpp ${FW}/gfx/fonts/Fonts.cpp)
+list(APPEND FW_ENGINES ${FW_WORLDS} ${FW}/gfx/Canvas.cpp ${FW}/gfx/fonts/Fonts.cpp ${FW}/gfx/FontBits.cpp)
 add_executable(storage_test storage/test_storage.cpp storage/test_card.cpp storage/SdModel.cpp ${FW}/storage/CardCheck.cpp ${FW}/board/Card.cpp ${FW}/board/CardSoak.cpp ${FW}/board/Session.cpp ${FW}/app/HotSet.cpp ${FW}/app/SampleCache.cpp ${FW}/gfx/Backdrop.cpp ${FW_MODEL_SRCS} ${FW_ENGINES} ${FW}/app/ProjectFile.cpp
     ${FW}/app/MidiMap.cpp ${FW}/app/MidiPhrase.cpp ${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c
     ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c ${FF}/src/ffunicode.c)
@@ -93,6 +93,12 @@ target_include_directories(song_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firm
 with_engines(song_test)
 target_compile_options(song_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME song COMMAND song_test)
+# the demo by itself, and the player's song back
+add_executable(show_test app/test_show.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
+target_include_directories(show_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(show_test)
+target_compile_options(show_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME show COMMAND show_test)
 add_executable(take_test app/test_take.cpp app/test_take_play.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
 target_include_directories(take_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(take_test)
@@ -254,7 +260,7 @@ add_test(NAME fuzz_project COMMAND fuzz_project)
 # The mode controllers (firmware/src/app/modes/) over the app::Panel boundary, with no app::Ui: a host unit test proving each is constructible from
 # PanelState + the Project/Transport/samples + the collaborators + the roles, and driving its bindings/cells and the typed lock transitions (issue #33).
 set(_panel_srcs ${FW_APP_SRCS})
-list(FILTER _panel_srcs EXCLUDE REGEX "/(Ui|UiMidi|LedRules)\\.cpp$")   # the point of this test: the pages work without the Ui
+list(FILTER _panel_srcs EXCLUDE REGEX "/(Ui|UiMidi|UiShow|LedRules)\\.cpp$")   # the point of this test: the pages work without the Ui
 add_executable(panel_modes_test app/test_panel_modes.cpp ${_panel_srcs} ${FW_ENGINES})
 target_include_directories(panel_modes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(panel_modes_test)
@@ -273,6 +279,12 @@ target_compile_options(screens_golden_test PRIVATE -Wall -Wextra -Wno-unused-par
 add_test(NAME screens_golden COMMAND screens_golden_test)
 
 # Someone's first song on the panel, and every key once on every page: no slip loses a song (tests/app/test_first_time.cpp)
+add_executable(fonts_test app/test_fonts.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(fonts_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(fonts_test)
+target_compile_definitions(fonts_test PRIVATE DBOY_ALL_PHRASES=1)
+add_test(NAME fonts COMMAND fonts_test)
+
 add_executable(first_time_test app/test_first_time.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(first_time_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(first_time_test)
@@ -314,7 +326,7 @@ add_test(NAME lcd COMMAND lcd_test)
 # World backdrops (gfx/Backdrop.h, V01): bit-identical to the visual package's PNGs, a moving mark over one sends only the tiles it changed,
 # damaged files refused; prints the SDRAM a full shelf takes (the slice report). The bake tool's refusals: bake_backdrop_rules, below.
 add_executable(backdrop_test board/test_backdrop.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp
-    ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/Canvas.cpp)
+    ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/FontBits.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
 target_include_directories(backdrop_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(backdrop_test PRIVATE DBOY_LCD_FAKE_BUS=1 DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops")
 target_compile_options(backdrop_test PRIVATE -Wall -Wextra -Wno-unused-parameter)

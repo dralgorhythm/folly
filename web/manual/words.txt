@@ -552,6 +552,7 @@ SPRING: The twang of an old amp.
 CLOUD: A wash with an octave shimmering above it.
 
 [messages]
+ShowAgain: Press {{key:OK}} again and the demo plays by itself until you touch something. Your song waits, as it is.
 AgainReplaces: There is another song in that slot. Press the same keys again to replace it.
 NoEmptySlot: All your slots are full. Turn {{knob:PROJECTS/ROW}} to one you can lose, and save there.
 NothingToPlay: The song is empty. Open {{key:PROJECTS}} and load one, or put in some steps.

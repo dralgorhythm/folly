@@ -12,7 +12,7 @@
 #include "cost/Degrade.h"
 
 // The panel's synth pages (app/Params.h: OSC 1, OSC 2, SUB, FILTER 1, FILTER 2, GRIT, AMP, MOD, GLOBAL) as CATHODE settings. The table of
-// what each knob drives is docs/PATCH_MAP.md. Every voice keeps the values it was last given, so a change (a knob, a p-locked note, a
+// what each knob drives is tests/ref/PATCH_MAP.md. Every voice keeps the values it was last given, so a change (a knob, a p-locked note, a
 // degrade step) reaches the engine as the few setters that differ, never a full re-patch.
 namespace audio {
 

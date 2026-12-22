@@ -67,16 +67,15 @@ constexpr bool oversampledCore(Filter f) {
            || f == Filter::ReedBp || f == Filter::ReedHp || f == Filter::ReedMorph;
 }
 // HEAVY = an extra of kHeavyThreshold voices or more at x4, the scale the one-heavy-filter rule was defined on, whatever factor the table
-// was measured at (tools/gen_cost_table.py classifies the same way). A property of the model, not of the run's oversampling.
+// was measured at. A property of the model, not of the run's oversampling.
 constexpr float extraAtX4(Filter f) {
     return table::kFilterExtra[static_cast<int>(f)] * (oversampledCore(f) ? 4.0f / static_cast<float>(table::kTableOversample) : 1.0f);
 }
 // The lean voice has no heavy models: no core is oversampled, and on the board the dearest (CLASSIC) adds about a third of a typical voice.
 constexpr bool isHeavy(Filter f) { return !DBOY_COST_LEAN && extraAtX4(f) >= table::kHeavyThreshold; }
 
-// A heavy model's nearest light model with the same response. A light model is its own fallback. Mirrors LIGHT_TWIN in
-// tools/gen_cost_table.py, which refuses to generate a table where a heavy model has no light twin; should one slip through anyway,
-// it falls back to the plain LowPass rather than to itself (a "fallback" to itself would leave two heavy filters running).
+// A heavy model's nearest light model with the same response. A light model is its own fallback. One without a light twin
+// falls back to the plain LowPass rather than to itself (a "fallback" to itself would leave two heavy filters running).
 constexpr Filter lightTwin(Filter f) {
     switch (f) {
         case Filter::ScreamLp: case Filter::Acid: case Filter::ClassicLp24: return Filter::Ladder24;
