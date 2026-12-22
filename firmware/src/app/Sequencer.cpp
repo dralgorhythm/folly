@@ -1,5 +1,6 @@
 #include "app/Sequencer.h"
 #include "app/Accent.h"
+#include "app/ChordSound.h"
 #include "app/Take.h"
 #include "app/KitSwap.h"
 #include "app/Print.h"
@@ -577,11 +578,20 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::toTonic(int li, int* notes, 
     for (int k = 0; k < n; ++k) notes[k] -= t;
 }
 
-// NoteStart::toRoot of a chord step's first note, before STRAY and the tonic (they move the root with it).
-DBOY_COLD __attribute__((noinline)) int8_t Sequencer::toRoot(int li, Follow f, bool smp, int stepNote, core::Tick t, const int* notes, int n) {
-    const int r = notes[harm_.rootAmong(head(li), f, smp, stepNote, t, notes, n)];
-    if (r == notes[0]) return NoteStart::kChordRoot;
-    return (int8_t)(!smp && f == Follow::Free ? scaled(r) - scaled(notes[0]) : r - notes[0]);
+// A chord step's first note gets NoteStart::toRoot (before STRAY and the tonic: they move the root with it), and a sound that is a chord takes the
+// step's own (app/ChordSound.h takesChord), as one more of the step's `ns` sound locks. Returns how many there are.
+DBOY_COLD __attribute__((noinline)) int Sequencer::chordStep(NoteStart& first, int li, Follow f, int stepNote, core::Tick t, const int* notes, int n, Lock* sl, int ns) {
+    const bool smp = laneSampler(li), scale = !smp && f == Follow::Free;
+    const auto heard = [&](int k) { return scale ? scaled(notes[k]) : notes[k]; };
+    const int root = heard(harm_.rootAmong(head(li), f, smp, stepNote, t, notes, n));
+    first.toRoot = root == heard(0) ? NoteStart::kChordRoot : (int8_t)(root - heard(0));
+    const Sound& s = pj_.sounds[li];
+    if (ns >= kLocksPerStep || !takesChord(s, sl, ns)) return ns;
+    uint32_t classes = 0;
+    for (int k = 0; k < n; ++k) classes |= 1u << (((heard(k) - root) % 12 + 12) % 12);
+    if (s.params[engines::fm::CHORD] == engines::fm::kStack && (classes >> 7 & 1)) return ns;   // (STACK is fifths and octaves: they fit a chord with a fifth)
+    sl[ns] = Lock{(uint8_t)engines::fm::CHORD, 0, (int16_t)engines::fm::chordWithin(classes)};
+    return ns + 1;
 }
 
 DBOY_COLD void Sequencer::echoNote(const Ev& src, int target, int raw, core::TickPos at) {
@@ -807,7 +817,7 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
         }
     } else {
         uint32_t gate = (uint32_t)(span * gateLen(st.gate) / kGatePerStep);
-        if (__builtin_expect(nn > 1, 0)) e.note.toRoot = toRoot(li, f, smp, st.note, core::tickAt(line), notes, nn);   // (the first note's; the rest are kChordOther)
+        if (__builtin_expect(nn > 1, 0)) ns = chordStep(e.note, li, f, st.note, core::tickAt(line), notes, nn, sl, ns);   // (the first note's mark; the rest are kChordOther)
         if (f != Follow::Free) {
             if (head(li).stray)   // STRAY, note k of the step on its k-th dice (a ratchet repeats the step's notes as they fell)
                 for (int k = 0; k < nn; ++k) notes[k] = harm_.strayed(li, head(li).stray, f, notes[k], tick, (uint32_t)k);
@@ -1092,6 +1102,7 @@ DBOY_COLD void Sequencer::rowStep(core::Tick t, uint32_t place) {
     }
     if (rowAside_ || tp_.rowNext != RowNext::None || row_.slot >= pj_.rowLen) { performers_.knobs().rests(); return; }
     const uint8_t knobsMoved = tp_.knobs.moved;
+    const TempOverlay::ManyLooks looks(performers_);
     if (rowEnters_ || row_.slot != knobSlot_) {
         const bool fresh = rowEnters_;
         if (fresh) rowEnter(t);
@@ -1253,6 +1264,7 @@ DBOY_COLD void Sequencer::tempEarly(uint64_t end) {
 DBOY_COLD void Sequencer::knobsLeap(uint64_t end) {
     if (!running_ || !tp_.playing || tp_.playGen != gen_ || tp_.clockExt || ending_ || rowAside_ || rowGoes_ || tp_.rowNext != RowNext::None || row_.slot >= pj_.rowLen) return;
     if (ticks_.sampleOfStep((uint32_t)(tp_.gstep + 1)) >= (double)end) return;
+    const TempOverlay::ManyLooks looks(performers_);
     performers_.knobs().leap(row_.slot, rowPlace(pj_, row_, tp_.pstep), performers_, [&](uint32_t sounds) { sink_.keepSounding(sounds); });
 }
 

@@ -12,9 +12,12 @@
 //   peakExit   a descent must also fit under this at the recent PEAK: the slow-decaying block maximum plus the load the step gives back
 //              (#408: the smoothed load can sit well under exit while onset blocks peak near panic; giving a 4 u amp back then overran
 //              on the next onset, climbed, and repeated about once a second)
+//   roomy      ... and well under it, so the next step cannot be what fills a block: descend after `roomyBlocks` instead. Without it one heavy
+//              bar thinned a song for as many seconds as it took rungs (40 s and more, at a third of the load)
 //   backoff    a panic within exitBlocks of a descent doubles the wait before the next descent (up to 2^maxBackoff), so a step whose
 //              cost the caller under-states can still only flap rarely; a descent that holds for exitBlocks clears it
-// A block is 32 samples = 0.73 ms at 44.1 kHz, so the defaults are: panic immediately, climb after ~47 ms, descend after ~1 s.
+// A block is 32 samples = 0.73 ms at 44.1 kHz, so the defaults are: panic immediately, climb after ~47 ms, descend after ~1 s (~1/8 s with
+// clear room).
 // All thresholds are guesses until the board is measured; they are plain constants for that reason.
 namespace cost {
 
@@ -29,6 +32,8 @@ struct GovernorConfig {
     int panicMost = 32;          // rungs one panic may climb
     float smoothing = 1.0f / 16.0f;
     float peakExit = 0.85f;
+    float roomy = 0.70f;
+    int roomyBlocks = 175;
     float peakDecay = 1.0f / 32768.0f;   // per block: a peak fades by 0.1 in ~2.4 s, so a bar's worst onset is still remembered
     int maxBackoff = 4;                  // up to 16 x exitBlocks (~16 s)
 };
@@ -60,8 +65,9 @@ class Governor {
         if (settle_ > 0) { --settle_; return level_; }
         if (ema_ >= c_.enter) { if (++high_ >= c_.enterBlocks) climb(maxLevel); } else high_ = 0;
         // low_ only counts while there is something to give back, so it cannot grow without bound at level 0
-        if (level_ > 0 && ema_ <= c_.exit && (peak_ > ahead ? peak_ : ahead) + giveBack <= c_.peakExit) {
-            if (++low_ >= (c_.exitBlocks << backoff_)) { --level_; low_ = 0; settle_ = c_.settleBlocks; panicHold_ = 0; sinceDescend_ = 0; }
+        const float top = (peak_ > ahead ? peak_ : ahead) + giveBack;
+        if (level_ > 0 && ema_ <= c_.exit && top <= c_.peakExit) {
+            if (++low_ >= ((top <= c_.roomy ? c_.roomyBlocks : c_.exitBlocks) << backoff_)) { --level_; low_ = 0; settle_ = c_.settleBlocks; panicHold_ = 0; sinceDescend_ = 0; }
         } else low_ = 0;
         return level_;
     }

@@ -42,9 +42,11 @@ void FxSection::setDegrade(uint16_t fxMask, const uint16_t ampMask[kSounds]) {
     for (int p = 0; p < kSounds; ++p) if (ampMask[p] != degAmp_[p]) { degAmp_[p] = ampMask[p]; degDirty_ = true; }
 }
 
-void FxSection::apply(const FxSettings& fx, int bpm) {
+void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
     if (!inited_) return;
-    if (haveApplied_ && !degDirty_ && bpm == bpm_ && memcmp(&applied_, &fx, sizeof(fx)) == 0) {
+    const bool known = made && made == made_;
+    made_ = made;
+    if (haveApplied_ && !degDirty_ && bpm == bpm_ && (known || memcmp(&applied_, &fx, sizeof(fx)) == 0)) {
         if (ampWaiting_) bindAmps();   // a part waits for an amp slot: one may have freed since (its amp faded out)
         return;
     }

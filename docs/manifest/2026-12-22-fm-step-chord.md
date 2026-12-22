@@ -1,0 +1,1 @@
+| 2026-12-22 | W60 an FM chord sound plays a chord step's own chord | Screen `step_root` (the step locks CHORD: the FM sound alone no longer says ROOT ONLY) | On the Starters' chord steps the sound's own major or seventh chord left a minor key: Sunday Keys 17 to 39% out of key, now 2 to 3% | release list W60 |
