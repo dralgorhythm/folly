@@ -579,8 +579,8 @@ static void testRow() {
     Project& pjx = a;
     app::Transport tp;
     pjx.sounds[3].mute = 0; tp.muteFlips[3] = 5; tp.muteLanded[3] = 4;   // (a hand's flip still waiting)
-    ok(app::applyLanding(pjx, tp, mute) && pjx.sounds[3].mute == 1 && app::mutePending(tp, 3), "MuteSet mutes and leaves a hand's waiting flip pending");
-    ok(app::applyLanding(pjx, tp, mute) && pjx.sounds[3].mute == 1, "again: still muted (a state, not a flip)");
+    ok(app::applyLanding(pjx, tp, mute) && app::laneMuted(pjx, tp, 3) && pjx.sounds[3].mute == 0 && app::mutePending(tp, 3), "MuteSet mutes, writes no mute in the project, and leaves a hand's waiting flip pending");
+    ok(app::applyLanding(pjx, tp, mute) && app::laneMuted(pjx, tp, 3), "again: still muted (a state, not a flip)");
     ok(!app::applyLanding(pjx, tp, Landing{LandKind::MuteSet, LandGrid::Step, 99, 0, 1}), "a lane that is not there: dropped");
 }
 
