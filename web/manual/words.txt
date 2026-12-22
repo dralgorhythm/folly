@@ -173,6 +173,13 @@ ROW: Moves along the shelf: DEMO, the new songs, your songs, then EXPORT.
 EXPORTS: What to export: the song, once there is one, or one Ground.
 EXPORT: What to make: a WAV, stems, or a MIDI file.
 
+[DECK SONG]
+GROUND: Which Ground the picked part plays.
+TIMES: How many times it plays before the song moves on.
+LOOP: At the end, start again or stop.
+STARTER: The Starter that {{key:SHIFT}} with {{key:OK}} deals onto this part's Ground.
+ROUND: The number of the Round that {{key:SHIFT}} with {{key:PRINT}} deals.
+
 [INFO]
 KEY: The song's home note.
 SCALE: The notes that belong to the song.
@@ -541,6 +548,7 @@ CLOUD: A wash with an octave shimmering above it.
 AgainReplaces: There is another song in that slot. Press the same keys again to replace it.
 NoEmptySlot: All your slots are full. Turn {{knob:PROJECTS/ROW}} to one you can lose, and save there.
 NothingToPlay: The song is empty. Open {{key:PROJECTS}} and load one, or put in some steps.
+NothingToSave: This page has nothing to keep. Songs are saved on {{key:PROJECTS}}.
 NoPatternCopied: Copy a Ground first: {{key:SHIFT}} with {{key:COPY}}.
 NothingCopied: Copy a lane first: {{key:COPY}}.
 StepLocksFull: One step holds {{n:locks per step}} locks. {{key:CLEAR}} empties it.

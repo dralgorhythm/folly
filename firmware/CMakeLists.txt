@@ -78,7 +78,7 @@ option(DBOY_COLD_OS "Optimise the cold directories for size" ON)
 # DBOY_COLD (core/Cold.h). A new app/ file the interrupt runs goes on this list.
 set(DBOY_ISR_APP Sequencer.cpp Harmony.cpp WorldSlots.cpp)
 if(DBOY_COLD_OS)
-    file(GLOB _cold CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/app/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/app/modes/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/pages/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/views/*.cpp
+    file(GLOB _cold CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/app/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/app/modes/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/pages/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/gfx/scenes/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/views/*.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/board/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/midi/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/codec/*.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/board.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/worlds/*Face.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/memory/*.cpp)
@@ -182,10 +182,11 @@ if(DBOY_NVIC_AUDIO_ALONE)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_NVIC_AUDIO_ALONE=1)
 endif()
 
-# Staged for the board (docs/BOARD_TESTING.md): start the codec's SYS_MCLK (I2S3) before any I2C write to it (#73). See codec/Dac.cpp.
-option(DBOY_CODEC_MCLK_FIRST "Start I2S3/MCLK before configuring the SGTL5000 (staged: not yet verified on the board)" OFF)
-if(DBOY_CODEC_MCLK_FIRST)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_CODEC_MCLK_FIRST=1)
+# Staged for the board: the outputs open once the codec's reference is up (0.4 s after its set-up, no thump), and the line input settles
+# between passes of the main loop, not in a 150 to 450 ms stop of the panel (#73). See codec/Settle.h.
+option(DBOY_CODEC_SETTLE "Wait for the codec without stopping the main loop (staged: not yet verified on the board)" OFF)
+if(DBOY_CODEC_SETTLE)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_CODEC_SETTLE=1)
 endif()
 
 # Staged for the board (docs/BOARD_TESTING.md): the board gets itself back from a stuck I2C bus (#74) or a stopped I2S transfer (#73) instead of
@@ -201,6 +202,12 @@ foreach(_opt DBOY_I2C_RECOVERY DBOY_I2S_RECOVERY DBOY_RECOVERY_DRILL DBOY_CRASH_
         target_compile_definitions(dboy_cathode.elf PRIVATE ${_opt}=1)
     endif()
 endforeach()
+
+# The keys are read when an expander's line says so, and no more on a 50 ms timer (#74). See board/Input.h PadLine.
+option(DBOY_KEY_LEVEL "Read a keypad while its interrupt line is low (staged: not yet verified on the board)" OFF)
+if(DBOY_KEY_LEVEL)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KEY_LEVEL=1)
+endif()
 
 # The song is kept while it plays, not only at a STOP: written in 4 KB pieces between passes of the main loop (release review A10). Off until the
 # board says how long a card holds the panel for one piece (docs/BOARD_TESTING.md).
@@ -239,8 +246,8 @@ option(DBOY_STACK_USAGE "Write -fstack-usage reports (.su) for every object" OFF
 if(DBOY_STACK_USAGE)
     target_compile_options(dboy_cathode.elf PRIVATE -fstack-usage)
 endif()
-# ST's HAL and CubeMX output are not held to our warning bar.
-set_source_files_properties(${HAL_SRCS} ${PLAT_SRCS} PROPERTIES COMPILE_OPTIONS "-w")
+# ST's HAL and CubeMX output are not held to our warning bar. (APPEND: setting the property would drop DBOY_COLD_OS's -Os.)
+set_property(SOURCE ${HAL_SRCS} ${PLAT_SRCS} APPEND PROPERTY COMPILE_OPTIONS -w)
 
 # itcm_functions.ld (tools/gen_itcm.py) is INCLUDEd by the linker script: relink when either changes.
 set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${PLAT}/itcm_functions.ld")
