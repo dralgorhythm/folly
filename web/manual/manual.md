@@ -497,7 +497,7 @@ To take a card of yours to another song, pick it on the table and press {{key:CO
 
 {{shot:project|The shelf. The demo and the new songs are at the left, your own songs are at the right.}}
 
-{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, and room for {{n:song slots}} of yours.
+{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, and room for {{n:song slots}} of yours. It opens on the song you loaded last, or else on your first saved one.
 
 {{knobs:PROJECTS}}
 
