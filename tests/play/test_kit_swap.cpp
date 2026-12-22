@@ -254,12 +254,12 @@ void browseKits() {
             key(rr, app::Key::PartK);
             for (int i = 0; i < 30; ++i) rr.ui->turn(0, -1);
             CHECK(rr.ui->browseKits(), "ENGINE turned left lists KITS");
-            key(rr, app::Key::Down);
+            for (int i = 0; i < app::kFactoryKitCount && rr.ui->browse().kitAt(rr.ui->browseIdx()) != 1; ++i) key(rr, app::Key::Down);   // (KITS stand by group)
             key(rr, app::Key::Ok);
             posted = app::kitPending(tp.kit);
             CHECK(posted, "OK while playing posts the swap");
             CHECK(rr.pj->sounds[0].engine == before[0].engine && memcmp(rr.pj->sounds, before, sizeof before) == 0, "nothing changes before the bar");
-            CHECK(rr.ui->browseKitOn() == 1 && rr.ui->browseKitWaiting(), "its row says it waits for the bar");
+            CHECK(rr.ui->browse().kitIsOn(rr.ui->browseIdx()) && rr.ui->browseKitWaiting(), "its row says it waits for the bar");
             rr.ui->keyDown(app::Key::StepK);
             CHECK(tp.temp.held, "TEMP may be held while the kit waits");
             rr.ui->temp().edit(*rr.pj, 0, [&] { rr.pj->sounds[1].params[2] = (int16_t)(rr.pj->sounds[1].params[2] + 9); });
