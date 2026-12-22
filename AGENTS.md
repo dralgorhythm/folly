@@ -114,13 +114,13 @@ names the hot files it touches.
 
 - **Hot files:** `app/Sequencer.*`, `app/Transport.h`, `app/Ui.*`, `app/modes/Views.*`,
   each picture in `tests/app/golden/` (a file, not the folder), `tests/play/scripts` + `golden`, `web/www/web-state.js`.
-  **One open PR per hot file**; a stream that needs a held file starts on its other files or waits.
-  The queue's head carries the `right-of-way` label and `tools/merge_pr.py` holds the others.
-  Lists with a line per screen or row (`PER_ROW` there) hold nobody.
+  Several PRs may be open on one hot file: most don't touch the same lines. The queue's head carries the
+  `right-of-way` label, and `tools/merge_pr.py` holds another PR only when a trial merge says it would put
+  the head in conflict. Say in the PR which hot files it edits.
 - **`docs/LEDGER.md` is not hot** (Jordan 2026-12-21). Re-seed your rows in the PR itself
   and merge on your own green. If main moved a row you re-seed, merge main in and take
   main's value plus your own delta.
-- **Several PRs per thread are fine** on `claude/<thread>-<topic>` branches; the hot-file rule is per file.
+- **Several PRs per thread are fine** on `claude/<thread>-<topic>` branches.
 - **Never rebase; merge main in.** Generated files are regenerated after the merge, never
   hand-merged (screen and hit goldens with `DBOY_UPDATE_GOLDEN=1`, `web-state.js` via
   `tools/gen_web_state`, the manual's facts with `DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test`;
