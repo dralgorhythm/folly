@@ -13,7 +13,8 @@
 // The song's kit: a slot of the song row may name a factory kit (RowSlot::kit). Every slot says its own, 0 being the player's sounds, so a song
 // entered anywhere sounds right. The main loop stages the next one ahead (songKitStage); the sequencer lands it on the slot's first bar line, or
 // the first one after it that finds it ready (what sounds stays whole until then). It is the song's, never the project's: the player's
-// own sounds and effects wait in SongKitLog::home, and come back at STOP, at the song's end and in a slot that names no kit. So does a knob
+// own sounds and effects wait in SongKitLog::home, and come back in a slot that names no kit and after STOP or the song's end, once its last
+// notes have died away or a hand is on the panel (Sequencer::rowStops). So does a knob
 // turned meanwhile: it was turned on the song's sounds. Nothing in the Grounds is touched: the locks of a lane whose engine is another
 // meanwhile are not read (SongKitLog::lanes). A save writes the player's own (Performers.h, copyClean), and UNDO reaches them (Undo.h).
 // No other kit or preset is loaded over it (BrowseMode says so).

@@ -530,9 +530,20 @@ void Ui::apply(const Bind& bd, int d) {
     }
 }
 
+void Ui::kitHome() {
+    if (!tp_.songKit.on) return;
+    {
+        const AudioHold hold(engine_);
+        hand_.knobs().kitLanded();
+        songKitHome(pj_, tp_);
+    }
+    undo_.ready();
+}
+
 void Ui::turn(int enc, int detents) {
     if (enc < 0 || enc >= 8 || detents == 0 || exportSess_.running()) return;
     if (showTook(kShowKnobs + enc, true)) return;
+    ownSounds();
     touched();
     shiftUse();
     endPeek();
@@ -844,6 +855,7 @@ void Ui::keyDown(Key k) {
         if (k == Key::Stop) exportSess_.cancel();
         return;
     }
+    ownSounds();
     touched();
     settle();
     const Key peeked = peek_;
@@ -2145,14 +2157,7 @@ void Ui::undoNow(bool again) {
         }
         oldAt_ = now;
     }
-    if (song && tp_.songKit.on) {
-        {
-            const AudioHold hold(engine_);
-            hand_.knobs().kitLanded();
-            songKitHome(pj_, tp_);
-        }
-        undo_.ready();
-    }
+    if (song) kitHome();
     if (song) {
         engine_.quiet();
         morph_.clear();   // (as a load does)
@@ -2532,6 +2537,7 @@ void Ui::layerDown(int i, uint32_t block, uint16_t frame) {
 void Ui::layerDown(int i) {
     if (showTook(kShowLanes + i, true)) return;
     if (exportSess_.running()) return;
+    ownSounds();
     touched();
     settle();
     shiftUse();

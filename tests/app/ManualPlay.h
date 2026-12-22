@@ -127,7 +127,7 @@ class Reader : public Rig {
     bool knob(const char* label) { return place(label) >= 0; }
 
     // ---- time
-    void rest(uint32_t ms) { if (tp.playing) play((int)(ms * 375 / 1000)); else { const HeapSealed s; if (seq) seq->process(128, sv.now); sv.now += ms; ui->tick(); } }   // (stopped, the audio goes on too)
+    void rest(uint32_t ms) { if (tp.playing) play((int)(ms * 375 / 1000)); else { const HeapSealed s; if (seq) { seq->process(128, sv.now); seq->rings(false); } sv.now += ms; ui->tick(); } }   // (stopped, the audio goes on too)
     void wait(uint32_t ms) { rest(ms); }
     void bars(int n) {   // to the start of the n-th bar from here
         const int to = (tp.gstep / cap::kStepsPerBar + n) * cap::kStepsPerBar;
