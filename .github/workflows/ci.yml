@@ -6,7 +6,7 @@ name: CI
 #   T1 host      any change that is not docs-only: host build + every host golden suite (check_all --quick), ccache. Exact audio goldens.
 #   T2 arm       an input of the ARM binary changed: the link, its size table, the memory ratchet, the kernels under QEMU, ccache.
 #   T3 wasm      an input of the WASM binaries changed: the WASM build and the web tests (emsdk cached).
-#   T4 browser   NOT on pull requests: the site in headless Chrome, on main after merges land.
+#   T4 browser   the site in headless Chrome, on main after merges land; on a pull request only when it edits web/test.
 # Pull requests run T0-T3 and merge on their own green without rebasing onto a moved main (tools/merge_pr.py). Main runs every tier
 # whose exact inputs have no pass marker on this runner image yet (pass-<tier>-<inputs hash>-<image> in the Actions cache), so one main
 # run covers every merge since the last, and runs queue rather than cancel. A red main reverts the PR that broke it when only one PR in
@@ -45,7 +45,7 @@ jobs:
       host: ${{ steps.map.outputs.host == 'true' && steps.host-pass.outputs.cache-hit != 'true' && steps.proven.outputs.host_proven != 'true' }}
       arm: ${{ steps.map.outputs.arm == 'true' && steps.arm-pass.outputs.cache-hit != 'true' }}
       wasm: ${{ steps.map.outputs.wasm == 'true' && steps.wasm-pass.outputs.cache-hit != 'true' && steps.proven.outputs.wasm_proven != 'true' }}
-      browser: ${{ github.event_name != 'pull_request' && steps.map.outputs.browser == 'true' && steps.browser-pass.outputs.cache-hit != 'true' }}
+      browser: ${{ (github.event_name != 'pull_request' || steps.map.outputs.site_tests == 'true') && steps.map.outputs.browser == 'true' && steps.browser-pass.outputs.cache-hit != 'true' }}
       host_key: ${{ steps.map.outputs.host_key }}
       arm_key: ${{ steps.map.outputs.arm_key }}
       wasm_key: ${{ steps.map.outputs.wasm_key }}
@@ -61,6 +61,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = pull_request ]; then
             python3 tools/ci_changes.py HEAD^1 >> "$GITHUB_OUTPUT"
+            git diff --quiet HEAD^1 HEAD -- web/test || echo "site_tests=true" >> "$GITHUB_OUTPUT"   # a PR runs the browser tests only when it edits them (#656 broke its own)
           else
             python3 tools/ci_changes.py --all >> "$GITHUB_OUTPUT"
           fi
@@ -360,6 +361,7 @@ jobs:
       contents: write        # push the revert
       pull-requests: write   # tell the reverted PR
       issues: write          # or open the "main is red" issue
+      checks: read           # the failed job's annotations: did the runner die?
       actions: write         # start CI on the revert (a push by this token starts no workflow)
     steps:
       - uses: actions/checkout@v4
