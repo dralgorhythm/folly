@@ -33,14 +33,14 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Perc, 0, 35, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "", 30, 0, 5},   // Modal/CONGA plays PERC 5
     {Role::Perc, 0, 5, SRC_WORLD, 0, 2, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "", 30, 0, 0},   // Metal/CLOSED HAT on Sandpile
     {Role::Lead, 0, -44, SRC_STEPS, 0, 0, COMB_WORLD, 12, 72, 16, 1, 0, 0, 0, 100, 0, "x.xx..x.x..x", 30, 6, 0},   // Modal/MARIMBA
-    {Role::Lead, 0, 60, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 1, 0, 0, 0, 100, 0, "x.......x.x.....x.......x.x..y.z", 36, 8, 0},   // String/PLUCK
+    {Role::Lead, 0, 37, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 1, 0, 0, 0, 100, 0, "x.......x.x.....x.......x.x..y.z", 36, 8, 0},   // String/PLUCK
     {Role::Bass, 0, 15, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 16, 2, 0, 0, 0, 100, 0, "x......x..x.....", 44, 3, 0},   // String/BASS
     {Role::Kick, 0, -9, SRC_STEPS, 0, 0, COMB_WORLD, 48, 60, 16, 0, 0, 0, 0, 100, 0, "", 47, 0, 6},   // Drum/KICK plays WALTZ KICK
     {Role::Snare, 0, -21, SRC_STEPS, 0, 0, COMB_WORLD, 12, 60, 16, 0, 0, 0, 0, 100, 0, "....x...x...", 47, 0, 0},   // Drum/SNARE
     {Role::Hat, 0, 16, SRC_WORLD, 0, 1, COMB_WORLD, 12, 60, 16, 0, 0, 0, 0, 100, 0, "", 47, 0, 0},   // Metal/CLOSED HAT on Loom
     {Role::Perc, 0, 16, SRC_WORLD, 0, 3, COMB_WORLD, 12, 60, 16, 0, 0, 0, 0, 100, 0, "", 47, 0, 0},   // Modal/WOOD on Loom
     {Role::Chord, 0, 46, SRC_STEPS, 0, 0, COMB_WORLD, 12, 60, 20, 2, 0, 0, 0, 100, 1, "....x...x...", 47, 0, 0},   // FM/CHORD
-    {Role::Bass, 0, 46, SRC_STEPS, 0, 0, COMB_WORLD, 12, 40, 16, 2, 0, 0, 0, 100, 0, "x...........", 47, 2, 0},   // String/BASS
+    {Role::Bass, 0, 21, SRC_STEPS, 0, 0, COMB_WORLD, 12, 40, 16, 2, 0, 0, 0, 100, 0, "x...........", 47, 2, 0},   // String/BASS
     {Role::Lead, 0, 26, SRC_STEPS, 0, 0, COMB_WORLD, 48, 84, 16, 2, 0, 0, 0, 100, 0, "", 49, 0, 19},   // Modal/BELL plays BOX ARP
     {Role::Lead, 0, -29, SRC_STEPS, 0, 0, COMB_WORLD, 48, 72, 16, 1, 0, 0, 0, 100, 0, "x..x..x.....x..x..x.....x..x..x.....x..x..x.y.z.", 49, 14, 0},   // Modal/MARIMBA
     {Role::Kick, 0, 21, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 100, 0, "x.........x.....", 63, 0, 0},   // Drum/KICK
@@ -99,7 +99,7 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Perc, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 14, 60, 16, 0, 0, 0, 0, 100, 0, "......x....x..", 97, 0, 0},   // Modal/BELL
     {Role::Bass, 0, -55, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 16, 2, 0, 0, 0, 100, 0, "x_____.x__x__.x_x_____..x____.x_", 97, 7, 0},   // String/BASS
     {Role::Pad, 0, 60, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 2, 0, 0, 0, 100, 0, "", 104, 0, 27},   // FM/CHORD plays SUS RHYTHM
-    {Role::Lead, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 69, 16, 1, 0, 0, 0, 100, 0, "x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_", 104, 16, 0},   // String/PLUCK
+    {Role::Lead, 0, -15, SRC_STEPS, 0, 0, COMB_WORLD, 32, 69, 16, 1, 0, 0, 0, 100, 0, "x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_", 104, 16, 0},   // String/PLUCK
     {Role::Lead, 0, 40, SRC_STEPS, 0, 0, COMB_WORLD, 64, 81, 16, 1, 0, 4, 0, 100, 0, "", 120, 0, 65},   // FM/CHORD plays ROUNDABOUT
     {Role::Lead, 0, -10, SRC_STEPS, 0, 0, COMB_WORLD, 64, 84, 16, 1, 0, 0, 0, 100, 0, "................x_______________........y_______________........", 120, 2, 0},   // Modal/BELL
 };

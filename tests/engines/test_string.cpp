@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdlib>
 
+#include "../app/Loudness.h"
 #include "../core/IdList.h"
 #include "EngineHost.h"
 #include "Measure.h"
@@ -307,6 +308,24 @@ static void testIdList() {
     CHECK(e.empty());
 }
 
+// A melody keeps its loudness: C4 to C5 plays as loud as C3 to C4 (it was 2.5 dB louder, and 5 from C3 to C5). Means of four notes: a tube blown by
+// noise lands a few dB either way on any one of them.
+static double heard(const int16_t* v, int from) {
+    double sum = 0;
+    for (int note = from; note < from + 12; note += 3) {
+        const std::vector<float> x = hitWith(v, ms(1000), {}, (int8_t)note);
+        sum += loudness(x, x, (int)enginehost::kSr) / 4;
+    }
+    return sum;
+}
+static void testKeysLevel() {
+    for (int p = 0; p < st::kPresetCount; ++p) {
+        const double up = heard(st::kPresets[p].v, 60) - heard(st::kPresets[p].v, 48);
+        std::printf("%-8s C4 to C5 is %+.1f dB from C3 to C4\n", st::kPresets[p].name, up);
+        CHECK(std::fabs(up) < 1.5);
+    }
+}
+
 int main() {
     const char* u = std::getenv("DBOY_UPDATE_GOLDEN");
     const bool update = u && *u && *u != '0';
@@ -316,6 +335,7 @@ int main() {
     std::printf("String presets (velocity 127, COLOUR neutral):\n");
     for (const Bound& b : kBounds) testPreset(b, update);
     testTuning();
+    testKeysLevel();
     testListens();
     testRestrike();
     testShedAndLanes();

@@ -186,6 +186,41 @@ static void testUnknowns() {
     ok(load(k, b) && b.master == 100 && b.bpm == a.bpm, "a shorter META (an older writer) gives the missing field its default");
 }
 
+// STRING and METAL lanes of a file from before those engines held their loudness across the keys take it in their trim (testOldKeys): `want` with it.
+static void takeKeyTrims(Project& want, const Project& got) {
+    for (int l = 0; l < cap::kLanes; ++l)
+        if (want.sounds[l].engine == core::unit::String || want.sounds[l].engine == core::unit::Metal) want.sounds[l].trim = got.sounds[l].trim;
+}
+
+// The last byte of each sound in the file says what it was made for: `made` instead.
+static void soundsMade(std::vector<uint8_t>& f, uint8_t made) {
+    size_t at = (size_t)findSection(f, kTagKit) + 12;
+    const int n = f[at++];
+    for (int i = 0; i < n; ++i) { at += 2 + (size_t)(f[at] | f[at + 1] << 8); f[at - 1] = made; }
+    restamp(f);
+}
+
+static void testOldKeys() {
+    makeProject(a, registryParams);
+    const struct { core::UnitId engine; uint8_t root; int trim; } kLane[] = {   // -100 before; a string an octave up now plays 2.5 dB quieter than it did
+        {core::unit::String, 72, -75}, {core::unit::String, 48, -125}, {core::unit::String, 60, -100}, {core::unit::Metal, 60, -100}, {core::unit::Prism, 72, -100}};
+    int l = 0;
+    for (const auto& k : kLane) {
+        app::makeSound(a.sounds[l], k.engine, registryParams);
+        a.sounds[l].trim = -100;
+        a.grounds[0].lanes[l].root = k.root;
+        app::stepAt(a.grounds[0], l, 0).flags |= app::kStepOn;
+        ++l;
+    }
+    sanitize(a, registryParams);
+    std::vector<uint8_t> f = save(a);
+    ok(load(f, b) && !memcmp(&a, &b, sizeof a), "a STRING lane written now keeps its trim");
+    soundsMade(f, 1);
+    ok(load(f, b), "a file from before the keys were levelled loads");
+    l = 0;
+    for (const auto& k : kLane) { ok(b.sounds[l].trim == k.trim, "... each lane as loud as it was, by the notes it plays"); ++l; }
+}
+
 // A file from before DRIVE was level-matched and BITS began at 10 bits: its sounds and its BITS locks are converted, so a saved song plays as it did.
 static void testOldColour() {
     namespace col = engines::colour;
@@ -195,14 +230,12 @@ static void testOldColour() {
     ok(bits >= 0 && app::setLock(a.grounds[0], app::stepPos(2, 0), (uint8_t)bits, 1000) && app::setLock(a.grounds[0], app::stepPos(2, 1), (uint8_t)bits, 600), "BITS locks on lane 3");
     std::vector<uint8_t> f = save(a);
     ok(load(f, b) && !memcmp(&a, &b, sizeof a), "a file written now is not converted");
-    size_t at = (size_t)findSection(f, kTagKit) + 12;
-    const int n = f[at++];
-    for (int i = 0; i < n; ++i) { at += 2 + (size_t)(f[at] | f[at + 1] << 8); f[at - 1] = 0; }   // the last byte of a sound says it is today's
-    restamp(f);
+    soundsMade(f, 0);
     ok(load(f, b), "the older file loads");
     a.sounds[2].trim = (int16_t)(-100 + col::driveTrim(250));
     a.sounds[2].colour[col::BITS] = 475;
     app::setLock(a.grounds[0], app::stepPos(2, 1), (uint8_t)bits, 300);
+    takeKeyTrims(a, b);
     ok(!memcmp(&a, &b, sizeof a), "... with DRIVE's cut in the trim, and BITS and its locks at the same depth");
 }
 
@@ -803,6 +836,7 @@ static void testOldFile() {
     }
     ok(!f.empty() && load(f, b), "the pre-H02 file loads");
     makeTypical(a);
+    takeKeyTrims(a, b);
     ok(!memcmp(&a, &b, sizeof(a)), "... as today's typical project, byte for byte (its COMP was off, so it has today's ATTACK, RELEASE and MAKEUP)");
     a.fx.comp[0] = 1; a.fx.comp[3] = 85; a.fx.comp[4] = 75; a.fx.comp[5] = 32;
     ok(load(save(a), c) && !memcmp(&a, &c, sizeof(a)), "a song saved with COMP on keeps its own");
@@ -1001,6 +1035,7 @@ int main() {
     testUnknowns();
     testFxLocks();
     testOldColour();
+    testOldKeys();
     testFxModels();
     testDamage();
     testRegistryFits();

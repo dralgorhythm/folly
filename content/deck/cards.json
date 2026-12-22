@@ -57,7 +57,7 @@
                  {"phrase": "PERC 5", "level": 35},
                  {"world": "A", "channel": "SLIDE", "level": 5},
                  {"hits": "x.xx..x.x..x", "len": 12, "root": 72, "notes": [0, 2, 4, 2, 7, 4], "level": -44},
-                 {"hits": "x.......x.x.....x.......x.x..y.z", "root": 60, "notes": [0, 4, 3, 0, 4, 3, 5, 7], "level": 60},
+                 {"hits": "x.......x.x.....x.......x.x..y.z", "root": 60, "notes": [0, 4, 3, 0, 4, 3, 5, 7], "level": 37},
                  {"hits": "x......x..x.....", "root": 40, "notes": [0, 0, 2], "level": 15}]}},
     {"id": 5, "key": "S05", "suit": "starter", "name": "Warp and Weft",
      "line": "Over, under, over, under.",
@@ -70,7 +70,7 @@
                  {"hits": "x..x.x..x.x.", "len": 12, "world": "A", "channel": 2, "level": 16},
                  {"hits": "..x...x..x..", "len": 12, "world": "A", "channel": 4, "level": 16},
                  {"hits": "....x...x...", "len": 12, "root": 60, "gate": 20, "chord": "MAJ", "level": 46},
-                 {"hits": "x...........", "len": 12, "root": 40, "notes": [0, 2], "level": 46},
+                 {"hits": "x...........", "len": 12, "root": 40, "notes": [0, 2], "level": 21},
                  {"phrase": "BOX ARP", "root": 84, "level": 26},
                  {"hits": "x..x..x.....x..x..x.....x..x..x.....x..x..x.y.z.", "len": 48, "root": 72, "notes": [4, 2, 0, 5, 4, 2, 4, 2, 0, 5, 4, 2, 4, 5], "level": -29}]}},
     {"id": 6, "key": "S06", "suit": "starter", "name": "Night Map",
@@ -356,7 +356,7 @@
                  {"hits": "......x....x..", "len": 14},
                  {"hits": "x_____.x__x__.x_x_____..x____.x_", "len": 32, "root": 40, "notes": [0, 0, 4, 0, 2, 0, 1], "level": -55},
                  {"phrase": "SUS RHYTHM", "level": 60},
-                 {"hits": "x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_", "len": 32, "root": 69, "notes": [0, 2, 4, 2, 6, 4, 2, 4, 0, 2, 4, 7, 6, 4, 2, 1]},
+                 {"hits": "x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_", "len": 32, "root": 69, "notes": [0, 2, 4, 2, 6, 4, 2, 4, 0, 2, 4, 7, 6, 4, 2, 1], "level": -15},
                  {"phrase": "ROUNDABOUT", "root": 81, "range": 4, "level": 40},
                  {"hits": "................x_______________........y_______________........", "len": 64, "root": 84, "notes": [4, 2], "level": -10}]}}
   ]

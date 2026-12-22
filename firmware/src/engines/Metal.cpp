@@ -7,6 +7,7 @@
 #include <new>
 #include <string.h>
 
+#include "core/Cold.h"
 #include "engines/EngineDsp.h"
 #include "lean/LeanDsp.h"
 
@@ -41,6 +42,7 @@ static_assert(kSetCount == kPlate + 1, "a ratio table per Set");
 constexpr int kBands = 2;                                   // LO and HI
 
 struct BandPatch {
+    float weight;        // its share of the loudness: LEVEL squared, times how long it lasts
     uint8_t on;
     float hz, q;
     float level;
@@ -52,6 +54,7 @@ struct Patch {
     float lr[kOsc];      // log2 of each ratio
     float spread;        // the ratios' exponent: 1 = the set's own
     float ring, noise;
+    float hpHz;
     lean::SvfCoef hp;
     BandPatch b[kBands];
     float sr, invSr;
@@ -96,7 +99,8 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     const float nz = (float)v[NOISE] * 0.001f;
     P.noise = nz * nz;   // the knob's low half stays a tint
     P.hpOn = v[HPF] > 0;
-    P.hp = lean::svfCoef(dsp::hzOfTune(v[HPF]), 0.7071f, P.sr);
+    P.hpHz = dsp::hzOfTune(v[HPF]);
+    P.hp = lean::svfCoef(P.hpHz, 0.7071f, P.sr);
     float peak = 0.0f;
     for (int k = 0; k < kBands; ++k) {
         const int a = k * kBandStride;
@@ -106,6 +110,7 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
         b.hz = dsp::hzOfTune(v[a + LO_FREQ]);
         b.q = 0.5f * powf(20.0f, (float)v[a + LO_RES] * 0.001f);   // 0.5 .. 10
         const float n = (float)v[a + LO_DECAY] * 0.001f * P.sr;
+        b.weight = b.level * b.level * lean::fastExp2(0.8f * lean::fastLog2(n > 1.0f ? n : 1.0f));   // (the ear: a hit twice as long is not quite twice as loud)
         b.decayK = expf(kLn1e3 / (n > 1.0f ? n : 1.0f));
         if (b.on && b.level > peak) peak = b.level;
     }
@@ -135,6 +140,50 @@ void setBands(Voice& v, const Patch& P, float toneOct) {
     v.toneNow = toneOct;
 }
 
+// How much of the cluster gets through the bands with its oscillators `mul` times their pitch: a power, near enough to set two notes of one sound
+// side by side (within 1 dB of the loudness measured over C3 to C5 on 36 of 37 presets). Each oscillator's first harmonics by themselves, the
+// rest as an even spectrum, NOISE under them.
+float throughBands(const Patch& P, float mul) {
+    constexpr int kHarmonics = 3;                       // 1, 3, 5
+    constexpr float kEarHz = 1500.0f, kEar = 2.5f;      // the ear hears what lies over the first by 1 + the second stronger (K-weighting)
+    const bool tri = P.wave == kTriangle;
+    const float dry = 1.0f - P.noise, tones = dry * dry * (tri ? 0.33f : 0.81f) / (float)(P.n * P.n), hpInv = 1.0f / P.hpHz;   // (HPF off: 8 Hz)
+    const float plain = (1.0f - P.ring) * (1.0f - P.ring), rung = P.ring * P.ring * (tri ? 0.22f : 0.5f);
+    float hz[kOsc];
+    for (int i = 0; i < P.n; ++i) hz[i] = fminf(P.baseHz * mul * lean::fastExp2(P.lr[i] * P.spread), 0.45f * P.sr);
+    float sum = 0.0f;
+    for (const BandPatch& b : P.b) {
+        if (!b.on) continue;
+        const float inv = 1.0f / b.hz, q2 = b.q * b.q;
+        const auto heard = [&](float f) {               // the band's, the high-pass's and the ear's gain at f, squared
+            f = fmaxf(f, 1.0f);
+            const float x = f * inv, x2 = x * x, d = x2 - 1.0f, e = f * f * (1.0f / (kEarHz * kEarHz));
+            const float h = f * hpInv, h4 = h * h * h * h;
+            return x2 * (1.0f + kEar * e) * h4 / ((x2 + q2 * d * d) * (1.0f + e) * (1.0f + h4));
+        };
+        const float width = 1.57f * b.hz / b.q, mid = heard(b.hz);   // the band as wide as an even spectrum sees it
+        float got = 0.0f;
+        for (int i = 0; i < P.n; ++i) {
+            for (int k = 0; k < kHarmonics; ++k) {
+                const float h = (float)(2 * k + 1), f = hz[i] * h, a = 1.0f / (h * h);
+                if (f < 0.5f * P.sr) got += plain * (tri ? a * a : a) * heard(f);
+            }
+            const float h = b.hz / hz[i];
+            if (h > (float)(2 * kHarmonics)) got += plain * (tri ? 1.0f / (h * h * h * h) : 1.0f / (h * h)) * width / (2.0f * hz[i]) * mid;
+        }
+        for (int i = 0; rung > 0.0f && i + 1 < P.n; i += 2) got += rung * (heard(fabsf(hz[i] - hz[i + 1])) + heard(hz[i] + hz[i + 1]));
+        sum += b.weight * (got * tones + P.noise * P.noise * 0.66f * width / (0.5f * P.sr) * mid);
+    }
+    return sum;
+}
+// The gain that keeps a note as loud as note 60: the bands stand still while the oscillators move under them, so a bowl was 22 dB louder two
+// octaves up. A drum at its own pitch asks nothing; another note costs about 1% of a block, once, here and not in compile().
+float keyGain(const Patch& P, float mul) {
+    constexpr float kMost = 4.0f;                       // 12 dB either way: a note the bands all but shut out stays the quieter one
+    if (mul == 1.0f) return 1.0f;
+    return lean::fclamp(sqrtf((throughBands(P, 1.0f) + 1e-12f) / (throughBands(P, mul) + 1e-12f)), 1.0f / kMost, kMost);
+}
+
 void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     Voice& v = *static_cast<Voice*>(voice);
     const Patch& P = *static_cast<const Patch*>(patch);
@@ -149,7 +198,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
         v.b[k].decayK = P.b[k].decayK;
     }
     v.rng = dsp::laneSeed(ev.lane, 0);
-    v.vel = dsp::velGain(ev.vel);
+    v.vel = dsp::velGain(ev.vel) * keyGain(P, v.pitchMul);
     v.off = restrike ? last : 0.0f;
     v.offN = restrike && P.declickN > 0 ? P.declickN : 0;
     v.offStep = v.offN ? v.off / (float)v.offN : 0.0f;
@@ -331,6 +380,12 @@ constexpr PageDef kPages[] = {
 };
 
 }  // namespace
+
+DBOY_COLD int keyTrim(const int16_t* params, float note) {
+    Patch P;
+    compile(params, HitCtx{44100.0f, nullptr, nullptr, nullptr}, &P);
+    return (int)lroundf(-200.0f * log10f(keyGain(P, lean::fastExp2((note - 60.0f) * (1.0f / 12.0f)))));
+}
 
 const EngineDesc kDesc = {
     core::unit::Metal, "METAL",
