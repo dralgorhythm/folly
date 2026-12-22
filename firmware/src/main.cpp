@@ -149,6 +149,7 @@ static void cardStartedAgain() {
     if (!app::presetLibraryOpen()) app::presetsOpen(board::card.presets());
     for (int i = firstCardSample; i < samples->count; ++i) samples->items[i].bad = 0;
     if (cardBanks) cardBanks->retry();
+    gHot.cardBack();
     ui->refreshCard();   // (it may be another card: PROJECTS shows what this one holds)
 }
 
@@ -328,6 +329,7 @@ int main() {
     gHot.fill(*project, gAlts);
     ui = new app::Ui(*project, transport, *samples, board::boardServices());
     ui->startedOn(workAt);
+    ui->readControllers();
     if (!board::crashSparesSong(gCrash)) ui->say(app::Toast::CrashDemo);
     else if (gCrash.kind != board::Crash::None && work == board::Card::Work::Loaded) ui->say(app::Toast::CrashSongBack);
     else if (work == board::Card::Work::Damaged) ui->say(app::Toast::WorkUnreadable);
@@ -426,14 +428,14 @@ int main() {
             ui->chordKeys(down);   // (before the queue: a chord let go is played before the next one's keys)
         }
         for (midi::Event e; midiControlQueue.pop(e);) {   // MIDI DIN control (#400): a switcher's PC, a controller's CCs
-            midi::Control c;
-            if (midi::ControlMap::map(e, c)) ui->midiControl(c);
+            ui->midiIn(e);
         }
+        ui->midiKnobs();
         ui->tick();
 #if DBOY_DIM
         board::dimmer.keep(now, transport.playing || rendering);
 #endif
-        if (gHot.stale(*project)) gHot.fill(*project, gAlts);   // a load, a kit swap or a preset changed what the lanes can scroll to (reads the card)
+        gHot.step(*project, gAlts);   // a load, a kit swap or a preset changed what the lanes can scroll to: one preset file of it a pass
         instrument.setLivePart(ui->part());   // a MIDI channel no lane uses plays the part on screen
         instrument.prebuild();   // the next step's locked patches, out of the audio interrupt (P11 #235)
         if (instrument.fxFault()) instrument.clearFx();   // an effect went non-finite: empty its lines
@@ -484,7 +486,7 @@ int main() {
         wasPlaying = transport.playing;
         if (board::leds.update(*ui, instrument.peak(0), instrument.peak(1))) instrument.clearPeaks();   // the peaks since the last update
         if (now - lastBlink >= 500) { lastBlink = now; LED2_TOGGLE; }   // heartbeat: the main loop is alive
-        if (audioEngine.stats.overruns) LED0_ON;                          // a block went over its budget
+        if (audioEngine.stats.overruns || audioEngine.late.count) LED0_ON;   // a block went over its budget, or started too late
         if (audioEngine.i2sOverruns || audioEngine.i2sUnderruns) LED1_ON;
 #if DBOY_DEBUG_HOOK
         board::publishDebugStatus(now);
