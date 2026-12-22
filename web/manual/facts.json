@@ -103,7 +103,7 @@
   {"key": 28, "how": "hold", "where": "anywhere", "does": "HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot, or into the song while it plays), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the slot at the cursor", "built": true},
   {"key": 28, "how": "hold", "where": "anywhere", "does": "MIDI: + a turned knob, then move a controller: it turns that knob from now on (the small ring instead: its controller is forgotten)", "built": true},
   {"key": 27, "how": "press", "where": "anywhere", "does": "HOME", "built": true},
-  {"key": 29, "how": "press", "where": "anywhere", "does": "undo: every press and every turn, the last first", "built": true},
+  {"key": 29, "how": "press", "where": "anywhere", "does": "undo: what still waits for the bar, then every press and every turn, the last first", "built": true},
   {"key": 29, "how": "SHIFT +", "where": "anywhere", "does": "redo what undo took back", "built": true},
   {"key": 30, "how": "hold", "where": "anywhere", "does": "the other half of a key (SHIFT + it)", "built": true},
   {"key": -1, "how": "press", "where": "HOME", "does": "play the lane's sound and select the lane", "built": true},

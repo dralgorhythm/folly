@@ -425,7 +425,7 @@ Hold {{key:HAND}} and you see a few cards, one to a lane key. Press that key and
 The demo comes with a hand of cards. {{key:DECK}} opens the hand, so you can fill it yourself: {{key:LANE UP}} and {{key:LANE DOWN}} pick a place in it, and {{knob:DECK/CARD}} chooses the card that sits there. {{ref:cards}} lists them all.
 
 ### Going back
-{{key:UNDO}} takes back the last thing you did: a turn of a knob, a step, a mute, a card, a kit, a whole song you loaded. Press it again for the one before, up to {{word:undos}} back. {{key:SHIFT}} with {{key:UNDO}} brings them back one by one, so go back, listen, and come forward again. A turn is one thing however far you turn. {{key:UNDO}} never touches a song you have saved.
+{{key:UNDO}} takes back the last thing you did: a turn of a knob, a step, a mute, a card, a kit, a whole song you loaded. Press it again for the one before, up to {{word:undos}} back. {{key:SHIFT}} with {{key:UNDO}} brings them back one by one, so go back, listen, and come forward again. A turn is one thing however far you turn. While something still waits for the bar line, {{key:UNDO}} calls that off first. If the next thing to go back is a whole song and the music is playing, it asks, and a second press stops and goes back. {{key:UNDO}} never touches a song you have saved.
 
 # Songs and the world outside
 
