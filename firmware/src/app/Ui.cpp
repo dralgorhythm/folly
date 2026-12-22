@@ -1029,7 +1029,7 @@ void Ui::muteLane(int l, bool now) {
     undo_.name(lab.c_str());
     undo_.lands(lab.c_str());
     if (!tp_.playing) {
-        so.mute = !so.mute;
+        handFlipsMute(pj_, tp_, l);
         say(so.mute ? Toast::LaneMuted : Toast::LaneOn, l + 1);
         return;
     }
@@ -1044,7 +1044,7 @@ void Ui::muteLane(int l, bool now) {
     bool muted, pending;
     {
         const AudioHold hold(engine_);   // the mute and the count of landed flips, from the same moment
-        muted = so.mute != 0;
+        muted = laneMuted(pj_, tp_, l);
         pending = mutePending(tp_, l);
     }
     const bool will = muted != pending;   // what the lane is once what waits has landed

@@ -337,7 +337,7 @@ static void testRowPlays() {
             if (r.tp.gstep != seen && r.tp.gstep >= 0) {
                 seen = r.tp.gstep;
                 if (seen == 0) before = Line{r.tp.pat, r.tp.playRow, r.tp.repLeft, 0};   // (PLAY: the row has just named its first slot)
-                v.push_back(Line{before.pat, before.row, before.left, r.pj->sounds[3].mute});
+                v.push_back(Line{before.pat, before.row, before.left, (uint8_t)laneMuted(*r.pj, r.tp, 3)});
                 before = Line{r.tp.pat, r.tp.playRow, r.tp.repLeft, 0};
                 if (at) at(seen);
             }

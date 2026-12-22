@@ -76,7 +76,8 @@ static void testSongLeaves() {
     {
         Rig r; setUp(r); *was = *r.pj;
         play(r, 0); to(r, 6);
-        ok(r.pj->sounds[3].mute && !r.pj->sounds[4].mute && r.tp.cards.idAt(CardSlot::What) == water && !same(r, *was), "(the song has moved two mutes and landed a card)");
+        ok(laneMuted(*r.pj, r.tp, 3) && !laneMuted(*r.pj, r.tp, 4) && r.tp.cards.idAt(CardSlot::What) == water && !same(r, *was), "(the song has moved two mutes and landed a card)");
+        ok(!r.pj->sounds[3].mute && r.pj->sounds[4].mute, "and the mutes in the project are still the player's: the song writes none");
         copyClean(*r.pj, r.tp, r.sv, *copy);
         ok(!memcmp((const void*)copy->sounds, (const void*)was->sounds, sizeof was->sounds), "a save while the song plays has the player's mutes and sounds, not the song's");
         to(r, 18);
@@ -89,6 +90,39 @@ static void testSongLeaves() {
         Rig r; setUp(r); *was = *r.pj;
         play(r, 0); to(r, 1000); r.run(2);
         ok(r.tp.songEnds == 1 && same(r, *was) && !r.tp.cards.any() && r.tp.fillLanded == FH_NONE, "a song that ends by itself leaves the same");
+    }
+    {   // R4: a muting card over the song's mutes, either way round. Only the hand writes a lane's mute, so neither can be saved or left behind.
+        const uint16_t box = cardId("M17");   // Music Box: every lane but the highest goes silent
+        const uint8_t slot = (uint8_t)cardById(box)->slot;
+        const auto mutes = [](const Project& a, const Project& b) { for (int l = 0; l < cap::kLanes; ++l) if (a.sounds[l].mute != b.sounds[l].mute) return false; return true; };
+        for (int first = 0; first < 2; ++first) {   // count-ok: the song mutes first, then the card; and the card first
+            Rig r; setUp(r); *was = *r.pj;
+            if (first) { r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, box}); r.run(2); }
+            play(r, 0); to(r, 20);
+            if (!first) { r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, box}); to(r, 22); }
+            ok(r.tp.cards.idAt((CardSlot)slot) == box && r.tp.cards.muted && laneMuted(*r.pj, r.tp, 3), first ? "(the card, then the song's mute)" : "(the song's mute, then the card)");
+            ok(mutes(*r.pj, *was), "while both act, the project's mutes are the player's");
+            copyClean(*r.pj, r.tp, r.sv, *copy);
+            ok(!memcmp((const void*)copy->sounds, (const void*)was->sounds, sizeof was->sounds), "a save now has no lane silenced that the player did not mute");
+            stop(r);
+            r.tp.landings.push({LandKind::CardLift, core::LandGrid::Step, slot, 0, 0}); r.run(2);
+            ok(!r.tp.cards.any() && same(r, *was), "after STOP and the lift, every lane is as the player left it");
+            for (int l = 0; l < cap::kLanes; ++l) ok(laneMuted(*r.pj, r.tp, l) == (was->sounds[l].mute != 0), "and is heard so");
+        }
+    }
+    {   // the last word: a mute the hand flips on a lane a card silences opens it, and the card's lift leaves the hand's word
+        Rig r; setUp(r);
+        const uint16_t box = cardId("M17");
+        const uint8_t slot = (uint8_t)cardById(box)->slot;
+        r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, box}); r.run(2);
+        int l = 0;
+        while (l < cap::kLanes && !r.tp.cards.mutes(l)) ++l;
+        ok(l < cap::kLanes && !r.pj->sounds[l].mute, "(the card silences a lane the player has open)");
+        r.tp.muteFlips[l] = r.tp.muteFlips[l] + 1;
+        r.tp.landings.push({LandKind::MuteFlip, core::LandGrid::Step, (uint8_t)l, 0, r.tp.muteFlips[l]}); r.run(2);
+        ok(!laneMuted(*r.pj, r.tp, l) && !r.pj->sounds[l].mute, "the hand's flip opens it: what is heard turns over");
+        r.tp.landings.push({LandKind::CardLift, core::LandGrid::Step, slot, 0, 0}); r.run(2);
+        ok(!laneMuted(*r.pj, r.tp, l), "and it stays open when the card lifts");
     }
     {   // the hand, meanwhile
         Rig r; setUp(r);
@@ -143,18 +177,18 @@ static void testSongLeaves() {
     {   // in at slot 3: slot 1's mutes and card, and slot 2's FILL
         Rig r; setUp(r); *was = *r.pj;
         play(r, 2); to(r, 1);
-        ok(r.pj->sounds[3].mute && !r.pj->sounds[4].mute && r.tp.cards.idAt(CardSlot::What) == water && r.tp.fillLanded == FH_FILL,
+        ok(laneMuted(*r.pj, r.tp, 3) && !laneMuted(*r.pj, r.tp, 4) && r.tp.cards.idAt(CardSlot::What) == water && r.tp.fillLanded == FH_FILL,
            "started at a later slot, what the slots before it left down is down");
         stop(r);
         ok(same(r, *was) && !r.tp.cards.any(), "and goes home from there too");
     }
     {   // round again: slot 1 starts clean, not on slot 3's leavings
         Rig r; setUp(r); r.pj->rowLoop = 1; play(r, 0); to(r, 47);
-        ok(r.pj->sounds[3].mute, "(silent at the end of the song)");
+        ok(laneMuted(*r.pj, r.tp, 3), "(silent at the end of the song)");
         to(r, 49);
-        ok(!r.pj->sounds[3].mute && r.pj->sounds[4].mute && !r.tp.cards.any() && r.tp.fillLanded == FH_NONE, "round again, the song starts as the first time");
+        ok(!laneMuted(*r.pj, r.tp, 3) && laneMuted(*r.pj, r.tp, 4) && !r.tp.cards.any() && r.tp.fillLanded == FH_NONE, "round again, the song starts as the first time");
         to(r, 51);
-        ok(r.pj->sounds[3].mute, "and its changes land again");
+        ok(laneMuted(*r.pj, r.tp, 3), "and its changes land again");
     }
     {   // a Ground cut in by hand is not the song's to fill
         Rig r; setUp(r); play(r, 0); to(r, 18);
