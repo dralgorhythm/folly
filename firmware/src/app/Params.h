@@ -155,9 +155,9 @@ struct PresetStorage {
     virtual bool list(void (*fn)(void* ctx, const char* name, uint32_t size, uint32_t stamp), void* ctx) = 0;
     virtual bool readFile(const char* name, uint8_t* buf, size_t cap, size_t& n) = 0;   // the whole file (false: not readable or larger than cap)
     virtual bool indexSize(size_t& n) = 0;                                   // false: no index file
-    virtual bool readIndex(size_t offset, uint8_t* buf, size_t len) = 0;     // false: shorter than that
+    virtual bool readIndex(size_t offset, uint8_t* buf, size_t len) = 0;     // false: shorter than that. The pieces come in order, from offset 0
     virtual bool writeIndex(size_t offset, const uint8_t* buf, size_t len) = 0;   // offset 0 starts a new file (the old one is dropped); the pieces come in order
-    virtual bool endIndex() { return true; }                                 // the last piece has been given, or a piece failed
+    virtual bool endIndex() { return true; }                                 // done with the index, read or written: the last piece, or one that failed
     virtual bool writeFile(const char* name, const uint8_t* buf, size_t n) = 0;   // a preset file, whole: replaces one of that name; a failure leaves the old one
     virtual bool fileExists(const char* name) = 0;
     virtual bool removeFile(const char* name) { return false; }
@@ -172,7 +172,7 @@ struct PresetOpen {
 // `mem`: room for `capacity` entries (the list lives there; 64 bytes each). Call once, then presetsOpen again to re-read (a card changed).
 void presetsInit(PresetInfo* mem, int capacity);
 PresetOpen presetsOpen(PresetStorage& st);
-void presetsWriteIndex();                      // after a save, when the card may be written: the index a start could not write
+void presetsWriteIndex();                      // after a save or a keep, when the card may be written: the index a start could not write
 void presetsForget();                          // the library off the list (no card)
 
 // Saves a sound as a preset: `rec` is the sound (everything but the id). overwriteId < 0: a new preset, the next id from 1000; >= 10: the library

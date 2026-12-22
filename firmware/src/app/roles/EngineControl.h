@@ -10,6 +10,7 @@ class EngineControl {
     virtual void setAutoDegrade(bool on) {}
     virtual void wavesChanged() {}                       // a part's oscillators may play other wavetable banks now: load them without waiting for the sweep
     virtual void stopAllSound() {}                       // STOP / project load: release every voice
+    virtual void quiet() { stopAllSound(); }             // the same, and back once it has faded: before another song comes in
     // A few microseconds in which the audio interrupt does not run: for an edit the sequencer must see whole (a song row removed and
     // the playing position moved with it). Nothing slow inside.
     // Pair every hold with its release through AudioHold below, never by hand. An implementation must allow nesting (a hold inside a hold).
