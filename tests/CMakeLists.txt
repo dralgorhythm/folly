@@ -416,6 +416,12 @@ target_include_directories(stones_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fi
 target_compile_options(stones_test PRIVATE -Wall -Wextra)
 add_test(NAME stones COMMAND stones_test)
 
+# A set's big moments (gfx/Moments.h): nothing jumps or blinks, and each comes once.
+add_executable(moments_test app/test_moments.cpp ../firmware/src/gfx/Moments.cpp)
+target_include_directories(moments_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(moments_test PRIVATE -Wall -Wextra)
+add_test(NAME moments COMMAND moments_test)
+
 # The engines' scenes (gfx/scenes): every click of every knob on a scene's page changes the scene.
 add_executable(scenes_test app/test_scenes.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)

@@ -293,6 +293,10 @@ class Ui : public Panel, public ViewSource {
     bool handOn() const;   // a knob was turned a moment ago: what it moved is there at once
     mutable Chase chase_;
     gfx::MoveClock moves_;   // UiFrameState::moves
+    gfx::MomentClock moments_;   // UiFrameState::moments
+    uint8_t deals_ = 0;          // Rounds that came in on their bar line
+    bool dealWaits_ = false;     // one waits for it
+    void momentsTick(uint32_t now);
     uint32_t turnAt_ = 0;
     // SHIFT held alone for kShiftMapMs draws the panel map (C2, control clarity); a key, knob or lane key while it is held was a SHIFT + gesture: no map
     uint32_t shiftAt_ = 0;

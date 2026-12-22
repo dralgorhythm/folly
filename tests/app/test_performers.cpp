@@ -11,6 +11,7 @@
 
 #include "core/capacity/Hand.h"
 #include "ScreenStates.h"
+#include "ToRow.h"
 #include "app/PhraseBank.h"
 #include "app/Starters.h"
 #include "app/FactoryKits.h"
@@ -36,7 +37,7 @@ void run(Rig& r, int blocks) {   // the sequencer, whether or not it plays
 void hand(Rig& r, int slot) { r.ui->keyDown(Key::Spare); r.ui->layerDown(slot); r.ui->layerUp(slot); r.ui->keyUp(Key::Spare); }
 void projects(Rig& r, int row) {
     if (r.ui->mode() != Mode::ProjectM) key(r, Key::File);
-    for (int i = 0; i < 80 && r.ui->slot() != row; ++i) r.ui->turn(4, r.ui->slot() < row ? 1 : -1);
+    toRow(*r.ui, row);
 }
 void save(Rig& r) {   // to the row shown; the second press answers "replaces"
     r.ui->keyDown(Key::Shift);
