@@ -37,6 +37,9 @@
 #include "fx/FxReverb.h"
 #include "fx/Duck.h"
 #include "fx/FxPunch.h"
+#include "gfx/Backdrop.h"
+#include "gfx/Canvas.h"
+#include "gfx/fonts/Fonts.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
 #include "engines/Prism.h"
@@ -871,6 +874,46 @@ void samplerNoteOn() {
     }
 }
 
+// screen.page: a page opening, all 27 strips drawn once (gfx::Canvas::raster, what Lcd::resume runs in the main loop): a backdrop of single-pixel noise, the
+// eight knob caps with their shadows and rims, forty lines of text, a filled curve, a comb of columns and a cut-out figure.
+uint16_t pageStrip[gfx::kWidth * 20];
+uint8_t pageArt[320 * 180 / 2];
+gfx::Backdrop pageGround;
+gfx::Canvas* page = nullptr;
+void pagePrepare() {
+    static uint8_t arena[32 * 1024];
+    static gfx::Canvas c(arena, sizeof arena);
+    uint32_t n = 1;
+    for (uint8_t& p : pageArt) { n = n * 1664525u + 1013904223u; p = (uint8_t)(n >> 24); }
+    pageArt[0] = 0x21; pageArt[1] = 0x43;   // the figure's key colours: 1 is see-through
+    pageGround.px = pageArt; pageGround.w = 320; pageGround.h = 180; pageGround.art = 3;
+    for (int i = 0; i < gfx::kBackdropColours; ++i) pageGround.pal[i] = (uint16_t)(i * 0x1082);
+    page = &c;
+    c.begin(pageGround);
+    static int16_t ys[gfx::kWidth], to[gfx::kWidth];
+    static uint8_t pick[gfx::kWidth];
+    for (int i = 0; i < gfx::kWidth; ++i) { ys[i] = (int16_t)(200 + (i * 7 % 64)); to[i] = (int16_t)(ys[i] + 40); pick[i] = (uint8_t)(i >> 5 & 1); }
+    c.curve(0, ys, gfx::kWidth, 3, 0xffffff, 420, 0x3060a0, 120);
+    c.columns(0, ys, to, pick, gfx::kWidth / 3, 0xd08040, 0x8040d0, 3);
+    c.figure(600, 250, 60, 40, pageGround, 0, 1, 0x4080c0, 0xc0e0ff, 0, 128);
+    for (int k = 0; k < 8; ++k) {
+        const int x = 52 + k % 4 * 233, y = k < 4 ? 6 : 484;
+        c.fill(x + 2, y + 3, 156, 50, 0x000000, 70, 12);
+        c.fill(x, y, 156, 50, 0x202830, 200, 12);
+        c.stroke(x, y, 156, 50, 1, 0xffffff, false, 40, 12);
+    }
+    for (int i = 0; i < 40; ++i) c.text(*gfx::fonts::kFaces[0], 20 + i % 4 * 230, 80 + i / 4 * 36, "CUTOFF 1200 HZ", 0xe0e8f0);
+}
+uint32_t pageTook = 0;   // a strip at a time: the whole page is longer than SysTick's 24 bits
+void pageBlock() {
+    pageTook = page->overflowed() ? 0xFFFFFF : 0;
+    for (int y = 0; y < gfx::kHeight; y += 20) {
+        const uint32_t from = HoldClock::ticks();
+        page->raster(pageStrip, y, 20);
+        pageTook += (from - HoldClock::ticks()) & 0xFFFFFF;
+    }
+}
+
 struct Kernel {
     const char* name;
     void (*prepare)();
@@ -964,6 +1007,7 @@ const Kernel kKernels[] = {
     {"stress.pedal", pedalPrepare, pedalBlock, kPedalRuns, true, 0},
     {"hold.longest", holdPrepare, holdRun, 1, true, 0, &holdLongest},
     {"stress.retune", retunePrepare, retuneBlock, kStressRuns, true, kWarm, &retuneTook},
+    {"screen.page", pagePrepare, pageBlock, 1, true, 0, &pageTook},
     {"engine.compile", [] {}, [] { compileRun(false); }, 1, true, 0, &compileWorst},
     {"engine.compile.dear", [] {}, [] { compileRun(true); }, 1, true, 0, &compileWorst},
     {"sampler.voice", [] { samplerPrepare(false); }, samplerRun},
