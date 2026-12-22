@@ -438,7 +438,31 @@ static void testSongKit() {
     }
 }
 
+// A chord on the first step of a song's slot sounds there, from the song or by hand. The song queues no Ground, so the chord dealt a step ahead is
+// the old Ground's: the tap went into that one and was dropped with it (late-features review, the bass note of dice 150538).
+static void testChordOnSlotStart() {
+    const auto to = [](Rig& r, int step) { for (int b = 0; b < 400000 && r.tp.playing && r.tp.gstep < step; ++b) r.run(1); };
+    for (const bool hand : {false, true}) {
+        Rig r;
+        makeNewProject(*r.pj);
+        for (int g = 0; g < 2; ++g) {
+            r.pj->grounds[g].bars = 1;
+            for (ChordSlot& s : r.pj->grounds[g].prog.slots) s.degree = (uint8_t)(g + 1);
+            rowSlotInsert(*r.pj, g, g);
+        }
+        const core::Landing iv{core::LandKind::Chord, hand ? core::LandGrid::Bar : core::LandGrid::Step, 3, 0, 0};
+        if (!hand) ok(rowEventAdd(*r.pj, 1, 0, iv), "(placed)");
+        r.tp.startRow = 0; r.tp.songPlaying = 1; r.tp.playGen = r.tp.playGen + 1; r.tp.playing = 1;
+        to(r, 14);
+        ok(r.tp.pat == 0 && r.tp.chordDegree == 1, "(slot 1 plays its Ground's chord)");
+        if (hand) r.tp.landings.push(iv);
+        to(r, 16);
+        ok(r.tp.pat == 1 && r.tp.chordDegree == 3, hand ? "a chord by hand on a slot's first step sounds from it" : "a song's chord on a slot's first step sounds from it");
+    }
+}
+
 int main() {
+    testChordOnSlotStart();
     testSongLeaves();
     testSongKit();
     testBarsUnderThePlayhead();
