@@ -172,6 +172,24 @@ static void testOnTheBar() {
     }
 }
 
+// CLOCK stays as the stage has it: a song kept with CLOCK on MIDI goes on playing where nobody sends a clock, one kept on INT keeps following.
+static void testClockStays() {
+    for (const uint8_t stage : {(uint8_t)0, (uint8_t)1}) {
+        Rig r;
+        makeSong(*r.made, kNew);
+        r.made->clock = stage ? 0 : 1;
+        ok(r.sv.saveSlot(3, *r.made), "(the new song is on the card)");
+        r.pj->clock = stage;
+        r.play(); r.to(5);
+        r.load(3);
+        r.to(40);
+        ok(!strcmp(r.pj->name, "NEW ONE") && r.pj->clock == stage && !r.ui->edited(), stage ? "a song kept on INT goes on following the clock that leads" : "a song kept on MIDI goes on by itself");
+        r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+        r.to(60);
+        ok(!strcmp(r.pj->name, "OLD ONE") && r.pj->clock == stage, "and so does the old one, after UNDO");
+    }
+}
+
 static void testSamplesLate() {
     {
         Rig r;
@@ -227,6 +245,7 @@ static void testStopMeanwhile() {
 int main() {
     testHalves();
     testOnTheBar();
+    testClockStays();
     testSamplesLate();
     testReadFails();
     testStopMeanwhile();
