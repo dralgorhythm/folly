@@ -33,11 +33,6 @@ void bristles(Canvas& cv, int x0, const int16_t* ys, int n, float drive, int top
     }
 }
 
-bool sounding(const UiFrameState& f, float at, float lasts) {
-    const float age = (float)f.hitAgeMs;
-    return f.tp.playing && age >= at && age < at + lasts;
-}
-
 // COMP: on the left what comes out for what goes in; on the right a hit as it came (dim) and as it leaves, ATTACK letting its front through and
 // RELEASE letting go after it.
 static void drawComp(Canvas& cv, const int16_t* v, Box b, uint32_t acc) {
@@ -140,7 +135,7 @@ static void drawPunch(Canvas& cv, const int16_t* v, Box b, uint32_t acc) {
 }
 
 void drawEffect(Canvas& cv, const Ui& ui, const UiFrameState& f, int view, Box b, uint32_t acc) {
-    if (view < SLOT_EFFECTS) { drawFxScene(cv, ui, f, view, b, acc); return; }   // (a send slot's effect is its view)
+    if (view < SLOT_EFFECTS) { drawFxScene(cv, ui, f, view, b); return; }   // (a send slot's effect is its view)
     const int part = ui.part();
     const int16_t* v = fxValues(ui.project().fx, view, part);
     cv.fill(b.x, b.y, b.w, b.h, kBox, 255, 6);

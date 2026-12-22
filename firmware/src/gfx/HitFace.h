@@ -5,6 +5,7 @@
 
 #include "core/Id.h"
 #include "engines/Engine.h"
+#include "gfx/Moves.h"
 #include "gfx/Canvas.h"
 
 namespace app { struct SampleLib; }
@@ -24,6 +25,7 @@ struct HitFaceIn {
     const app::SampleLib* samples;   // what GRAIN reads
     uint32_t turnMs = 100000;        // since a knob last turned
     int turnWay = 0;                 // ... and which way
+    Moves moves{};                   // what its scene goes by
     const Backdrop* cast = nullptr;  // the scene's figures (gfx/Cast.h), or null
 };
 // False: this engine's page has no picture here.

@@ -21,6 +21,7 @@ public:
         toastInto(toast_, m);
         toastUntil_ = now + kToastMs;
         stays_ = toastStaysUp(m.id);
+        ofPage_ = toastOfPage(m.id);
         next_.clear();
     }
     // A key pressed or a knob turned: an error has been read.
@@ -28,6 +29,8 @@ public:
     // A question ends with the time to answer it; `drop` takes the toast off.
     void hold(uint32_t until) { toastUntil_ = until; stays_ = false; }
     void drop() { toast_.clear(); stays_ = false; }
+    // Another page opens: the name of a face or a row on the page before goes with it.
+    void turned() { if (ofPage_) { drop(); ofPage_ = false; } }
     // `m` once the toast showing has run out (changed() puts it up): for a call with two things to tell. A later say() drops it.
     void then(const ToastMsg& m) { toastInto(next_, m); }
     // The toast showing, null when there is none (never said, or it has run out).
@@ -47,7 +50,7 @@ public:
     bool changed(uint32_t now) {
         if (!next_.empty() && !toast(now)) {
             toast_ = next_;
-            stays_ = false;
+            stays_ = ofPage_ = false;
             toastUntil_ = now + kToastMs;
             next_.clear();
             toastShown_ = true;
@@ -65,6 +68,7 @@ private:
     Str<96> toast_, next_;
     uint32_t toastUntil_ = 0;
     bool stays_ = false;   // an error: until pressed()
+    bool ofPage_ = false;  // a page's own word: until turned()
     int flashLane_ = -1;
     uint32_t flashUntil_ = 0;
     bool toastShown_ = false, flashShown_ = false;
