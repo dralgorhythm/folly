@@ -63,14 +63,14 @@ struct PresetRecord {
     int16_t v[cap::kSoundParams];          // the engine's values by ParamDef index, as a Sound holds them (CATHODE: WAVE is 4 + a bank); past its count: 0
     char sample[kPresetSampleMax + 1];     // an engine that plays a sample (playsSample): the lasting name of a card sample (SampleLib::keyOf), "" = v[0] is a built-in one's number
     int16_t sampleAt;                      // ... its number on this card (presetLoad finds it), -1 none: v[0] plays. Not in the file
-    int16_t colour[cap::kColourParams];    // COLOUR's, by its ParamDef index (loading keeps the lane's PAN, and its LEVEL unless mask has PM_LEVEL)
+    int16_t colour[cap::kColourParams];    // COLOUR's, by its ParamDef index (loading keeps the lane's PAN and LEVEL; with PM_LEVEL in mask this LEVEL is the sound's trim)
     uint8_t send[kPresetSends];            // DELAY, REVERB, CHORUS sends (loading sets COLOUR's DELAY and REVERB from these)
     uint8_t mask;                          // PM_*: which of the effect settings below the preset carries, and PM_LEVEL
     uint8_t amp[kFxParams], delay[kFxParams], reverb[kFxParams], chorus[kFxParams];
 };
 enum : uint8_t { PM_DELAY = 1, PM_REVERB = 2, PM_CHORUS = 4, PM_AMP = 8, PM_ALL = 15,
-                 PM_LEVEL = 16 };   // version 2 only: loading takes the preset's COLOUR LEVEL (a factory preset's trim to its role's loudness,
-                                    // design 16.8 E4) instead of keeping the lane's. SAVE never sets it; PAN is always the lane's
+                 PM_LEVEL = 16 };   // version 2 only: the preset's COLOUR LEVEL is its loudness match (a factory preset's trim to its role's
+                                    // target, design 16.8 E4): loading makes it the sound's trim. LEVEL and PAN are always the lane's
 
 enum class PresetParse : uint8_t { Ok, Size, Magic, Version, Crc, Field };
 

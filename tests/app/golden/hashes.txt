@@ -63,8 +63,8 @@ project-info faed2b74c2a59599
 project-midi e1fce028d8069de1
 project-unsaved 7091fe62b419478b
 rec b42ecf82039458b7
-save-new 72e83cbdcd2238bb
-save-replace 1c4ecc53de426c17
+save-new 06e9f0862d62adb6
+save-replace 0e5c359d89e743a2
 shift_map a0e030d6da05782f
 shift_map_step 6dc3fd48bdd3aa26
 shift_turn 2853c4133427c1df

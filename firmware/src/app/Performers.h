@@ -37,6 +37,7 @@ DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineCo
         memcpy(out.grounds[g].lanes, pj.grounds[g].lanes, sizeof(Ground::lanes));
         memcpy(out.grounds[g].worlds, pj.grounds[g].worlds, sizeof(Ground::worlds));
         out.grounds[g].rest = pj.grounds[g].rest;
+        out.grounds[g].swing = pj.grounds[g].swing;
     }
     tempHome(out, tp.temp);
     CardTable t = tp.cards;

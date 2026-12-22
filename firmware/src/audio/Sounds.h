@@ -35,7 +35,7 @@ inline void setVoices(Project& pj, SoundId s, int n) { pj.sounds[s].voices = (ui
 inline int priority(const Project& pj, SoundId s) { return pj.sounds[s].priority; }
 // The sound's own level, 0..1: COLOUR LEVEL (0.1 dB; 0 dB is exactly 1). The cutover's converter folds today's part and lane levels into it.
 inline float levelOf(int db10) { return db10 == 0 ? 1.0f : db10 <= -600 ? 0.0f : powf(10.0f, (float)db10 / 200.0f); }   // the floor is off, as in COLOUR
-inline float level01(const Project& pj, SoundId s) { return levelOf(pj.sounds[s].colour[engines::colour::LEVEL]); }
+inline float levelOf(int db10, int trim) { return db10 <= -600 ? 0.0f : levelOf(db10 + trim > -599 ? db10 + trim : -599); }   // over the sound's trim (Sound::trim), which never turns it off
 
 // A lane: the sound it plays (lane = sound), and (a sampler sound) the pages its hits are made from: the sound's.
 inline SoundId ofLane(const Project&, int, int lane) { return (SoundId)lane; }
