@@ -30,6 +30,7 @@
 #include "engines/Prism.h"
 #include "engines/Registry.h"
 #include "gfx/Canvas.h"
+#include "gfx/Cast.h"
 #include "gfx/Screen.h"
 #include "gfx/Splash.h"
 #include "gfx/scenes/Scene.h"
@@ -57,12 +58,18 @@ inline const gfx::BackdropShelf& testBackdrops() {
     loaded = true;
     const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../board/backdrops/";
     std::ifstream list(dir + "frames.txt");
-    for (std::string name, hash; list >> name >> hash;) {
+    for (std::string file_, hash; list >> file_ >> hash;) {
+        const bool cast = file_.size() > 5 && file_.substr(file_.size() - 5) == "_cast";   // a scene's figures (gfx/Cast.h)
+        const std::string name = cast ? file_.substr(0, file_.size() - 5) : file_;
         core::UnitId id = name == "sampler" ? core::unit::Sampler : core::kNoUnit;   // its pages are not in the engine registry
         for (int i = 0; i < worlds::count(); ++i) if (lowered(worlds::at(i)->name) == name) id = worlds::at(i)->id;
         for (int i = 0; i < engines::count(); ++i) if (lowered(engines::at(i)->name) == name) id = engines::at(i)->id;
+        if (name == "fxdelay") id = core::unit::FxDelay;
+        if (name == "fxreverb") id = core::unit::FxReverb;
+        if (name == "fxchorus") id = core::unit::FxChorus;
+        if (id != core::kNoUnit && cast) id = (core::UnitId)(id + gfx::kCast);
         if (id == core::kNoUnit || shelf.count == cap::kBackdrops) { printf("backdrop %s: no unit of that name, or the shelf is full\n", name.c_str()); exit(1); }
-        std::ifstream file(dir + name + ".nbd", std::ios::binary);
+        std::ifstream file(dir + file_ + ".nbd", std::ios::binary);
         std::vector<uint8_t>& b = bytes[shelf.count];
         b.assign(std::istreambuf_iterator<char>(file), {});
         if (gfx::Backdrop::parse(b.data(), b.size(), shelf.bd[shelf.count])) shelf.world[shelf.count++] = id;

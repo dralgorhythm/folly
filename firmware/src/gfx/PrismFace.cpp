@@ -7,6 +7,7 @@
 #include "audio/WaveBanks.h"
 #include "engines/Prism.h"
 #include "gfx/ArtPixel.h"
+#include "gfx/Cast.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/fonts/Fonts.h"
 #include "gfx/scenes/Shapes.h"
@@ -139,22 +140,71 @@ void legend(Canvas& cv, int& x, const char* name, uint32_t c) {
     x += cv.text(F::kDisplay600_16, x, kFootY, name, kDim) + 24;
 }
 
-// ---- OSC as a scene: the sound's wave is the hem of the northern lights over a frozen bay (tools/art/north_ice.py). OSC 2 is a second curtain
-// behind it, the sub the third, NOISE the snow. A hit sends a light along the hem, as long and as bright as the note is loud.
-constexpr int kSkyMid = 222, kSkyAmp = 84;
-constexpr uint32_t kNight = 0x101a30;
+// ---- OSC as a scene: the sound's wave is the hem of the northern lights over a frozen bay (tools/art/north_ice.py), and its rays stand tallest where
+// it is steep, so a bright sound burns high and a round one lies low and calm. OSC 2 is a second curtain behind it, the sub a wide low glow, NOISE the
+// snow. The lights are a fox's doing: it runs across the ice with each note and its tail throws them up; between notes it sits and looks at them. A
+// knob's turn runs through the whole curtain.
+constexpr int kSkyMid = 236, kSkyAmp = 78, kIce = 402;
+constexpr uint32_t kNight = 0x101a30, kIceDark = 0x16283a, kMidGreen = 0x38b48c, kHighViolet = 0x6a48b4;
 int hemOf(const Wave& w, int col, float amp) { return kSkyMid - iround((float)w.y[col] * amp * (float)kSkyAmp / 127.0f); }
-void curtain(Canvas& cv, const Wave& w, float amp, uint32_t c, int folds) {
-    int16_t* const ys = gColumns.a;
-    for (int k = folds; k >= 0; --k) {   // the folds above the hem, each fainter
-        const int up = k * 12;
-        for (int i = 0; i < kCols; ++i)
-            for (int j = 0; j < kPx; ++j) ys[i * kPx + j] = (int16_t)(hemOf(w, i, amp) - up);
-        cv.curve(0, ys, kWidth, k ? 9 : 4, k ? mix(c, kNight, 110 - 28 * k) : c);
+uint32_t scatter(int i) { return (uint32_t)(i * 7919 ^ i << 5) * 2654435761u >> 24; }   // 0..255, a column's own
+
+// A curtain of rays standing on a hem, one an art pixel wide: `hem` and `tall` a row and a height for each of kCols, in bands[n] from the foot up.
+struct Band { float to; uint32_t c, dark; };
+void rays(Canvas& cv, const int16_t* hem, const int16_t* tall, const Band* bands, int n) {
+    int16_t *const lo = gColumns.b, *const hi = gColumns.b + kCols;
+    uint8_t* const pick = gColumns.pick;
+    for (int i = 0; i < kCols; ++i) pick[i] = scatter(i / 2) & 1;
+    float from = 0.0f;
+    for (int b = 0; b < n; from = bands[b++].to) {
+        for (int i = 0; i < kCols; ++i) {
+            lo[i] = (int16_t)(hem[i] - art::snap(iround((float)tall[i] * bands[b].to)));
+            hi[i] = (int16_t)(hem[i] - art::snap(iround((float)tall[i] * from)));
+        }
+        cv.columns(0, lo, hi, pick, kCols, bands[b].c, bands[b].dark, kPx);
     }
+}
+// What makes rays of heights: each its own, a wave across them from a knob's turn, and those round column `at`, where a note's light is, leap as
+// far as it is `loud`.
+void burn(int16_t* tall, const scenes::Turn& turn, int at, float loud) {
+    const float gone = (float)turn.ms * 0.8f, crest = turn.way > 0 ? gone : (float)kCols - gone;   // the turn's wave, going the knob's way
+    for (int i = 0; i < kCols; ++i) {
+        float k = 0.72f + (float)scatter(i / 2) * 0.0022f;
+        const float d = (float)(i - at) / 22.0f;
+        if (loud > 0.0f && d > -1.0f && d < 1.0f) k += 0.9f * loud * (1.0f - d * d);
+        const float e = ((float)i - crest) / 34.0f;
+        if (turn.live() && e > -1.0f && e < 1.0f) k += 0.8f * (1.0f - e * e);
+        tall[i] = (int16_t)iround((float)tall[i] * (k > 0.1f ? k : 0.1f));
+    }
+}
+void curtain(Canvas& cv, const Wave& w, const Band* bands, int n, int least, int most, const scenes::Turn& turn, int at = -1000, float loud = 0.0f) {
+    int16_t *const hem = gColumns.a, *const tall = gColumns.a + kCols;
+    for (int i = 0; i < kCols; ++i) {
+        const int a = i > 1 ? i - 2 : 0, b = i < kCols - 2 ? i + 2 : kCols - 1, steep = w.y[b] > w.y[a] ? w.y[b] - w.y[a] : w.y[a] - w.y[b];
+        hem[i] = (int16_t)hemOf(w, i, 1.0f);
+        tall[i] = (int16_t)(least + (steep * 3 < most ? steep * 3 : most));
+    }
+    constexpr int kEases = 5;   // px a column: a tall ray's neighbours come down from it by this
+    for (int i = 1; i < kCols; ++i) if (tall[i] < tall[i - 1] - kEases) tall[i] = (int16_t)(tall[i - 1] - kEases);
+    for (int i = kCols - 2; i >= 0; --i) if (tall[i] < tall[i + 1] - kEases) tall[i] = (int16_t)(tall[i + 1] - kEases);
+    burn(tall, turn, at, loud);
+    rays(cv, hem, tall, bands, n);
+}
+void lightsOf(uint32_t c, Band* b) {
+    b[0] = {0.3f, mix(c, kHot, 225), mix(c, kNight, 215)};
+    b[1] = {0.62f, mix(kMidGreen, kNight, 165), mix(kMidGreen, kNight, 110)};
+    b[2] = {1.0f, mix(kHighViolet, kNight, 130), mix(kHighViolet, kNight, 80)};
+}
+constexpr Figure kRun = {8, 8, 40, 18}, kSit = {8, 32, 23, 16}, kLookUp = {36, 32, 23, 16};
+constexpr int kGaits = 6, kGait = 44;   // a stride's drawings, and how far apart they lie on the sheet
+// The fox in its gallop with its left side at x, `gone` px into its run: the legs go by the way made, so they never slide.
+void gallop(Canvas& cv, const PrismFaceIn& in, int x, int gone, bool left, uint32_t lit) {
+    constexpr int kReach = 38;   // px a drawing carries it: a stride is twice its length
+    cv.figure(x, kIce + 6 - kRun.h * kPx, kRun.w, kRun.h, *in.cast, kRun.x + kGait * (gone / kReach % kGaits), kRun.y, in.acc, lit, left ? Canvas::kMirror : 0);
 }
 void lightsFace(Canvas& cv, const PrismFaceIn& in) {
     const int16_t* v = in.v;
+    const scenes::Turn turn{in.turnMs, in.turnWay};
     const float o2 = fabsf(u01(v[px::O2_LEVEL])), sub = u01(v[px::SUB]);
     const uint32_t key = keyOf(in, 1);
     if (gWaves.key != key) {
@@ -163,25 +213,57 @@ void lightsFace(Canvas& cv, const PrismFaceIn& in) {
         if (o2 > 0.0f) play(v, kTwoAlone, in.banks, o2, gWaves.b);
         if (sub > 0.0f) play(v, kSubAlone, in.banks, sub, gWaves.c);
     }
-    if (sub > 0.0f) curtain(cv, gWaves.c, 1.0f, mix(kSubC, kNight, 130), 0);
-    if (o2 > 0.0f) curtain(cv, gWaves.b, 1.0f, mix(kTwo, kNight, 130), 0);
-    curtain(cv, gWaves.a, 1.0f, in.acc, 3);
-    if (in.playing) {   // the light on the hem: once across in half a second, then again while the note holds
-        const float loud = level(in);
-        constexpr uint32_t kSweepMs = 600;
-        const int half = iround(loud * 24.0f), at = (int)(in.ageMs % kSweepMs * (uint32_t)(kCols + 48) / kSweepMs) - 24;
-        const int from = at - half < 0 ? 0 : at - half, to = at + half > kCols ? kCols : at + half;
-        if (to > from && half > 0) {
-            int16_t* const ys = gColumns.a;
-            for (int i = from; i < to; ++i)
-                for (int j = 0; j < kPx; ++j) ys[(i - from) * kPx + j] = (int16_t)hemOf(gWaves.a, i, 1.0f);
-            cv.curve(from * kPx, ys, (to - from) * kPx, 7, mix(kHot, in.acc, 80 + iround(175.0f * loud)));
+    // the run: from one side to the other and back while the lane sounds, on from where the last note left it
+    constexpr int kWay = kWidth - kRun.w * kPx;
+    const int gone = (int)((in.runMs * 3 / 4) % (uint32_t)(2 * kWay * kGaits)), leg = gone % (2 * kWay), foxX = leg < kWay ? leg : 2 * kWay - leg;
+    const bool left = leg >= kWay;
+    const float loud = in.sounding ? 0.25f + 0.75f * level(in) : 0.0f;
+    const int at = foxX / kPx + kRun.w / 2;
+    if (sub > 0.0f) {
+        const Band glow[] = {{0.35f, mix(kSubC, kNight, 150), mix(kSubC, kNight, 130)}, {1.0f, mix(kSubC, kNight, 70), mix(kSubC, kNight, 55)}};
+        curtain(cv, gWaves.c, glow, 2, 30 + iround(130.0f * sub), 0, turn);
+    }
+    if (o2 > 0.0f) {
+        const Band second[] = {{0.4f, mix(kTwo, kNight, 170), mix(kTwo, kNight, 130)}, {1.0f, mix(kTwo, kNight, 80), mix(kTwo, kNight, 50)}};
+        curtain(cv, gWaves.b, second, 2, 20 + iround(50.0f * o2), 60, turn);
+    }
+    Band lights[3];   // count-ok: the lane's colour, green, violet
+    lightsOf(in.acc, lights);
+    curtain(cv, gWaves.a, lights, 3, 48, 78, turn, at, loud);
+    int16_t* const ys = gColumns.a;
+    for (int i = 0; i < kWidth; ++i) ys[i] = (int16_t)hemOf(gWaves.a, i / kPx, 1.0f);
+    cv.curve(0, ys, kWidth, 5, mix(in.acc, kHot, 120));
+    // on the ice: what of them it gives back
+    constexpr int kPools = 40;
+    for (int i = 0; i < kPools; ++i) {
+        const int col = i * kCols / kPools + 4, lift = kSkyMid - hemOf(gWaves.a, col, 1.0f), long_ = 9 + (lift + kSkyAmp) / 27 * 3;
+        const bool lit = loud > 0.0f && col > at - 20 && col < at + 20;
+        for (int k = 0; k < 3; ++k) cv.fill(col * kPx - 12 + k * 3, kIce + 9 + k * 12 + (int)(scatter(i) & 3) * 3, long_ + (2 - k) * 3, kPx, mix(lit ? kHot : in.acc, kIceDark, lit ? 200 : 150 - 40 * k));   // count-ok: three ripples
+    }
+    if (loud > 0.0f) {   // the light on the hem, over the fox
+        const int from = at - 16 < 0 ? 0 : at - 16, to = at + 16 > kCols ? kCols : at + 16;
+        if (to > from) cv.curve(from * kPx, ys + from * kPx, (to - from) * kPx, 9, kHot);
+    }
+    if (in.cast) {
+        const uint32_t lit = mix(in.acc, kHot, 130);
+        if (in.running) {
+            const int tail = left ? foxX / kPx + kRun.w - 3 : foxX / kPx + 2, back = left ? 2 : -2, y = kIce - 36;
+            for (int k = 0; k < 7 && loud > 0.0f; ++k) {   // count-ok: the sparks its tail throws up to the hem
+                const int col = tail + k * back, up = y - k * k * 4 - 6;
+                if (col > 0 && col < kCols && up > hemOf(gWaves.a, col, 1.0f)) cv.fill(col * kPx, up, kPx + (k < 3) * 3, kPx + (k < 3) * 3, k & 1 ? lit : kHot);
+            }
+            gallop(cv, in, foxX, gone, left, lit);
+        } else {   // it sits down where it is
+            const Figure& s = turn.live() ? kLookUp : kSit;
+            cv.figure(foxX + (kRun.w - s.w) / 2 * kPx, kIce + 6 - s.h * kPx - iround(9.0f * fabsf(turn.spring())), s.w, s.h, *in.cast, s.x, s.y, in.acc, lit, left ? Canvas::kMirror : 0);
         }
     }
-    constexpr int kFlakes = 12;
+    constexpr int kFlakes = 44;
     for (int i = 0; i < kFlakes; ++i) {
-        const int size = (v[px::NOISE] / 8 + i) / kFlakes;   // each click grows one of them
-        if (size > 0) cv.fill(40 + i * 76 - size / 2, 130 + i * 113 % 260 - size / 2, size + 1, size + 1, 0xe4ecf4);
+        const int size = (v[px::NOISE] * 3 / 8 + i) / kFlakes;   // each click grows three of them
+        if (size <= 0) continue;
+        const int fall = in.sounding ? (int)(in.ageMs / 16) * (2 + (i & 1)) : 0;
+        cv.fill(12 + (i * 367 + fall / 2) % 936, 70 + (i * 151 + fall) % 340, size, size, i & 1 ? 0xe4ecf4 : 0xa8bccc);
     }
     int x = 24;   // their names along the foot, as on OSC 2's page: on the curtains the waves ran through them
     if (o2 > 0.0f) legend(cv, x, "OSC 2", kTwo);
@@ -206,7 +288,7 @@ void osc2Face(Canvas& cv, const PrismFaceIn& in) {
     int x = 24;
     if (sub > 0.0f) trace(cv, gWaves.c, 1.0f, mix(kSubC, 0x14110e, 130), 3);
     trace(cv, gWaves.a, tall * (0.4f + 0.6f * (float)swellOf(in) / (float)kSwell), kOff, 3);
-    if (o2 > 0.0f) struck(cv, gWaves.b, PrismFaceIn{v, in.banks, in.playing, in.sounding, in.ageMs, in.turning, kTwo}, tall);
+    if (o2 > 0.0f) struck(cv, gWaves.b, PrismFaceIn{v, in.banks, in.playing, in.sounding, in.ageMs, in.turning, kTwo, in.turnMs, in.turnWay, in.runMs, in.running, in.chase, in.chaseWay, in.cast}, tall);
     else trace(cv, gWaves.b, tall, mix(kTwo, 0x14110e, 90), 3);
     legend(cv, x, o2 > 0.0f ? "OSC 2" : "OSC 2 (LEVEL 0)", kTwo);
     legend(cv, x, "OSC 1", kOff);
@@ -303,37 +385,33 @@ int dbY(C h) {
 int xOfHz(float hz) { return iround(logf(hz / 20.0f) / logf(1000.0f) * (float)kWidth); }
 void ridge(Canvas& cv, const int16_t* v, float oct, int gap, uint32_t c) {   // dots along the curve for a cutoff `oct`
     const float fc = cutHz(oct);
-    for (int x = gap / 2; x < kWidth; x += gap) cv.fill(x, dbY(one(v, 20.0f * powf(1000.0f, (float)x / (float)kWidth), fc)), kPx, kPx, c);
+    for (int x = gap / 2; x < kWidth; x += gap) cv.fill(x, dbY(one(v, 20.0f * powf(1000.0f, (float)x / (float)kWidth), fc)), 2 * kPx, 2 * kPx, c);
 }
-void bayFace(Canvas& cv, const int16_t* v, float base, bool playing) {
-    constexpr int kIce = 402;
+void bayFace(Canvas& cv, const int16_t* v, float base) {
     constexpr uint32_t kSteel = 0x8ab0c4, kLamp = 0xf0c070;
-    const float open = 7.0f * u01(v[px::FENV]);
-    if (v[px::FENV] && !playing) ridge(cv, v, base + open, 12, 0xc8d8e4);
-    if (v[px::VEL_CUT]) {   // half as hard: 3 octaves at the top, times a half
-        const float soft = base - 1.5f * u01(v[px::VEL_CUT]);
-        if (!playing) ridge(cv, v, soft, 18, kSteel);
-        const int x = xOfHz(cutHz(soft));
-        cv.fill(x - 3, kIce - 15, 6, 9, mix(kLamp, kNight, 130));
-        cv.fill(x - 1, kIce - 6, kPx, 6, kSteel);
+    if (v[px::VEL_CUT]) ridge(cv, v, base - 1.5f * u01(v[px::VEL_CUT]), 18, kSteel);   // where a hit half as hard has it: 3 octaves at the top, times a half
+    const int at = xOfHz(cutHz(base)), x = at < 24 ? 24 : at > kWidth - 24 ? kWidth - 24 : at;   // the lantern on its pole, at the cutoff
+    cv.fill(x - 1, kIce - 66, kPx, 66, kSteel);
+    cv.fill(x - 9, kIce - 63, 18, 21, kLamp);
+    cv.fill(x - 4, kIce - 58, 9, 12, kHot);
+}
+// ENV's flag, on a pole of its own at the side: it flies as far as ENV throws the filter, to the left when that is down; DECAY is how high it is
+// hoisted. A hit blows it out, and it sags again as the envelope falls (`wind`, 0..1).
+void flag(Canvas& cv, const PrismFaceIn& in, float wind) {
+    constexpr int kPole = 123, kDeep = 66, kFold = 6;
+    constexpr uint32_t kRed = 0xe06a3c, kRedDark = 0xa8442c, kPole1 = 0x9cb4c4;
+    const int env = in.v[px::FENV], top = kIce - 69 - iround(16.0f * scenes::root4((float)in.v[px::FDECAY]));
+    cv.fill(kPole - 3, top - 9, 6, kIce - top + 9, kPole1);
+    cv.fill(kPole - 6, top - 15, 12, 9, kHot);
+    cv.fill(kPole - 21, kIce - 3, 42, 6, 0x5c7080);
+    const int wide = iround(3.6f * sqrtf((float)(env < 0 ? -env : env)) * (0.8f + 0.2f * wind));
+    const float blown = (float)(in.runMs % 60000u) * 0.012f - scenes::turns((float)in.v[px::FDECAY]) * 9.0f;
+    for (int i = 0; i < wide; i += kFold) {
+        const int w = wide - i < kFold ? wide - i : kFold, y = top + art::snap(iround((1.0f - wind) * (float)i * 0.9f + 5.0f * wind * sinf((float)i * 0.07f - blown) * (float)i / 60.0f));
+        const int x = env < 0 ? kPole - 3 - i - w : kPole + 3 + i;
+        cv.fill(x, y, w, kDeep, i / 18 & 1 ? kRedDark : kRed);
+        cv.fill(x, y + 24, w, 18, kHot);
     }
-    for (int k = -2; k <= 2; ++k) {   // count-ok: five notes, C2 to C6
-        const int x = xOfHz(cutHz(base + u01(v[px::KEYTRK]) * (float)k));
-        cv.fill(x - 3, kIce + 6 + (k + 2) * 3, 7, kPx, k ? kLamp : kInk);
-    }
-    const float ms = (float)v[px::FDECAY];   // the lantern, on its pole at the cutoff
-    const int tall = 24 + iround(12.0f * scenes::root4(ms)), at = xOfHz(cutHz(base)), x = at < 24 ? 24 : at > kWidth - 24 ? kWidth - 24 : at;
-    const int sway = iround(9.0f * sinf(4.0f * scenes::turns(ms))), dip = iround(5.0f * cosf(4.0f * scenes::turns(ms)));
-    cv.fill(x - 1, kIce - tall, kPx, tall, kSteel);
-    cv.fill(sway < 0 ? x + sway : x, kIce - tall, (sway < 0 ? -sway : sway) + 1, kPx, kSteel);
-    cv.fill(x + sway - 6, kIce - tall + 9 + dip, 12, 15, kLamp);
-    cv.fill(x + sway - 3, kIce - tall + 12 + dip, 6, 9, kHot);
-    const float flag = 0.055f * (float)v[px::FENV];   // px: which way ENV throws it and how far, past 20 kHz too
-    for (int k = 0; k < 3; ++k) {   // count-ok: a pennant in three rows
-        const int len = iround(fabsf(flag) * (1.0f - 0.3f * (float)k));
-        cv.fill(flag < 0.0f ? x - len : x, kIce - tall - 12 + k * kPx, len, kPx, 0xd8683c);
-    }
-    cv.fill(x - 1, kIce - tall - 12, kPx, 12, kSteel);
 }
 void puffs(Canvas& cv, const int16_t* v) {   // DRIVE: the hut's chimney
     constexpr int kPuffs = 7;
@@ -364,7 +442,9 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
     const bool on2 = v[px::F2_TYPE] > 0;
     const float fc2 = stepped(oct1 + (float)v[px::F2_CUT] / 120.0f + 7.0f * u01(v[px::F2_ENV]) * env);
     const bool par = v[px::F2_ROUTE] > 0;
-    int16_t *const ys = gColumns.a, *const y1 = gColumns.b;
+    const scenes::Turn turn{in.turnMs, in.turnWay};
+    int16_t *const ys = gColumns.a, *const y1 = ys + kCols, *const tall = y1 + kCols;   // an art pixel each; laid out in gColumns.b to be drawn
+    auto across = [&](const int16_t* y) { for (int i = 0; i < kWidth; ++i) gColumns.b[i] = y[i / kPx]; return gColumns.b; };
     for (int i = 0; i < kCols; ++i) {
         const float f = 20.0f * powf(1000.0f, (float)i / (float)kCols);
         C a = one(v, f, fc1), h = a;
@@ -374,8 +454,8 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
             h = par ? C{a.re * g1 + b.re, a.im * g1 + b.im} : mul(a, b);
             if (second) a = b;   // the thin curve: the other filter alone
         }
-        const int16_t yh = (int16_t)dbY(h), ya = (int16_t)dbY(a);
-        for (int j = 0; j < kPx; ++j) { ys[i * kPx + j] = yh; y1[i * kPx + j] = ya; }
+        ys[i] = (int16_t)dbY(h);
+        y1[i] = (int16_t)dbY(a);
     }
     constexpr float kNote = 110.0f;   // A2: a note whose harmonics fill the picture
     const scenes::Passing light(xOfHz(kNote), in.ageMs, level(in));   // the note on its way through, from its fundamental up
@@ -397,22 +477,64 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
         constexpr int kNotch = 3 * kStep;   // a bar goes up and down by this much, so a small move of the curve redraws few of them
         for (int n = 1; n <= kHarmonics; ++n) {
             const int x = art::snap(iround(logf(kNote * (float)n / 20.0f) / logf(1000.0f) * (float)kWidth));
-            const int full = gWaves.b.y[n - 1] * kStep, thru = full - (ys[x] - (kTop + 130)) / kNotch * kNotch;
+            const int full = gWaves.b.y[n - 1] * kStep, thru = full - (ys[x / kPx] - (kTop + 130)) / kNotch * kNotch;
             if (full <= 0) continue;
             cv.fill(x, kBase - full, kStep, full, 0x24384c);
             const int lit = thru < kTall ? thru : kTall;
             if (lit > 0) cv.fill(x, kBase - lit, kStep, lit, light.lights(x) ? mix(in.acc, kHot, 170) : mix(in.acc, kNight, 150));
         }
     }
-    if (!second) bayFace(cv, v, base, in.playing);
+    if (!second) {
+        // the lights stand on the curve: what gets through burns, the louder the higher, and what is cut is night
+        for (int i = 0; i < kCols; ++i) {
+            const int over = kTop + 130 - ys[i];   // what RESO lifts over the rest burns highest
+            tall[i] = (int16_t)((kBase - ys[i]) * 2 / 5 + (over > 0 ? over * 2 : 0));
+        }
+        if (v[px::FENV] && !in.playing) {   // where a hit throws the curve: the same lights, faint, waiting there
+            const float fc = cutHz(base + 7.0f * u01(v[px::FENV]));
+            int16_t* const then = gColumns.b + 2 * kCols;   // (rays() lays out in the two before it)
+            for (int i = 0; i < kCols; ++i) then[i] = (int16_t)dbY(one(v, 20.0f * powf(1000.0f, (float)i / (float)kCols), fc));
+            for (int i = 0; i < kCols; ++i) tall[i] = (int16_t)((kBase - then[i]) * 2 / 5);
+            const Band ghost[] = {{0.5f, mix(kHighViolet, kNight, 95), mix(kHighViolet, kNight, 70)}, {1.0f, mix(kHighViolet, kNight, 55), mix(kHighViolet, kNight, 35)}};
+            rays(cv, then, tall, ghost, 2);
+            for (int i = 0; i < kCols; ++i) tall[i] = (int16_t)((kBase - ys[i]) * 2 / 5 + (ys[i] < kTop + 130 ? (kTop + 130 - ys[i]) * 2 : 0));
+        }
+        burn(tall, turn, light.lights(light.from) ? (light.from + light.to) / 2 / kPx : -1000, level(in));
+        Band lights[3];   // count-ok: the lane's colour, green, violet
+        lightsOf(in.acc, lights);
+        const float hot = u01(v[px::DRIVE]);   // DRIVE: the lane's own colour burns up through the others
+        lights[0].to += 0.4f * hot;
+        lights[1].to += 0.26f * hot;
+        for (int i = 0; i < kCols; ++i) tall[i] = (int16_t)((float)tall[i] * (1.0f + 0.5f * hot));
+        rays(cv, ys, tall, lights, 3);
+        if (v[px::KEYTRK]) for (int o = -2; o <= 2; o += 4) {   // count-ok: KEY TRACK, the same curve for the lowest key and the highest
+            int16_t* const far = gColumns.b;
+            const float fc = cutHz(base + u01(v[px::KEYTRK]) * (float)o);
+            for (int i = 0; i < kWidth; ++i) far[i] = (int16_t)dbY(one(v, 20.0f * powf(1000.0f, (float)(i / kPx) / (float)kCols), fc));
+            cv.curve(0, far, kWidth, 3, o < 0 ? 0x8a7a58 : 0xc8a868);
+        }
+        bayFace(cv, v, base);
+    }
     else if (on2) secondMarks(cv, v, base + (float)v[px::F2_CUT] / 120.0f, in.playing);
-    if (on2 || second) cv.curve(0, y1, kWidth, 2, second && on2 ? kTwo : kOff);
-    cv.curve(0, ys, kWidth, 4, in.acc);
-    light.draw(cv, ys, kBase, kHot);
+    if (on2 || second) cv.curve(0, across(y1), kWidth, 2, second && on2 ? kTwo : kOff);
+    cv.curve(0, across(ys), kWidth, 5, mix(in.acc, kHot, 120));
+    light.draw(cv, gColumns.b, kBase, kHot);
     constexpr int kAdded = 14;
     for (int n = 0; n < kAdded && !second; ++n) {
         const int h = (v[px::DRIVE] / 4 + n) / kAdded, x = 90 + n * 60;   // each click but a few raises one of them
-        if (h > 0) cv.fill(x, ys[x] - h, kPx, h, kHot);
+        if (h > 0) cv.fill(x, ys[x / kPx] - h, kPx, h, kHot);
+    }
+    if (!second) flag(cv, in, in.playing ? 0.55f + 0.45f * env : 1.0f);
+    if (!second && in.cast) {   // the fox sits by the lantern and looks up at what a note lights; when CUTOFF moves the lantern it runs after it
+        constexpr int kHalf = kRun.w * kPx / 2, kStride = 3000;
+        const int to = xOfHz(cutHz(9.965784f * in.chase)) - kHalf - 12, mid = to < kHalf ? kHalf : to;
+        const bool left = in.chaseWay < 0;
+        const uint32_t lit = mix(in.acc, kHot, 130);
+        if (in.chaseWay) gallop(cv, in, mid - kHalf, left ? kStride - mid : mid, left, lit);
+        else {
+            const Figure& f = in.running ? kLookUp : kSit;
+            cv.figure(mid - f.w * kPx / 2, kIce + 6 - f.h * kPx, f.w, f.h, *in.cast, f.x, f.y, in.acc, lit);
+        }
     }
     if (!second) puffs(cv, v);   // (last: they take the curve's columns)
     if (!second && !on2) return;   // the curve and CUTOFF's own capsule say the rest
