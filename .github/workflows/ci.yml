@@ -136,8 +136,7 @@ jobs:
       # toolchain down so a runner-image change fails loudly here, not mid-build.
       - name: Install toolchain
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake g++ make python3 ccache
+          tools/ci_apt.sh cmake g++ make python3 ccache
 
       - name: Check toolchain
         run: |
@@ -213,8 +212,7 @@ jobs:
           fetch-depth: 2   # HEAD^1: the base the memory ratchet compares with
       - name: Install the Arm toolchain
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake make ccache gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib qemu-system-arm
+          tools/ci_apt.sh cmake make ccache gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib qemu-system-arm
           arm-none-eabi-gcc --version | head -1
       - uses: actions/cache/restore@v4
         with:

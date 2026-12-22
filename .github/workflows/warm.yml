@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake g++ make ccache
+      - run: tools/ci_apt.sh cmake g++ make ccache
       - uses: actions/cache/restore@v4
         with: { path: .ccache, key: "ccache-host-${{ github.sha }}", restore-keys: ccache-host- }
       - run: cmake -S tests -B tests/build >/dev/null && cmake --build tests/build -j"$(nproc)" >/dev/null && ccache -s
@@ -36,7 +36,7 @@ jobs:
       ARM_GNU_ROOT: /usr
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake make ccache gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+      - run: tools/ci_apt.sh cmake make ccache gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
       - uses: actions/cache/restore@v4
         with: { path: .ccache, key: "ccache-arm-${{ github.sha }}", restore-keys: ccache-arm- }
       - run: cmake -S firmware -B firmware/build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null && cmake --build firmware/build -j"$(nproc)" >/dev/null && ccache -s
