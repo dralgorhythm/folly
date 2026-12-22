@@ -834,6 +834,9 @@ static void testMidi(SampleLib* lib) {
         send(On, 1, 64, 100);
         r.run(20);
         ok(r.inst->activeVoices(0) == 1 && !ctl.pop(e), "ch 1 still plays lane 1");
+        for (int cc : {1, 64, 74, 123}) in.push(midi::Event{midi::Type::ControlChange, 0, (uint8_t)cc, 0});
+        r.run(1);
+        ok(ctl.pop(e) && e.data1 == 74 && !ctl.pop(e), "a CC no lane answers goes to the main loop (a learned knob), the wheel and the pedal do not");
         r.inst->setChordKeys(true);
         send(On, 1, 67, 100);
         r.run(20);

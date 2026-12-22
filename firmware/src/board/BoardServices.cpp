@@ -132,6 +132,8 @@ class BoardServices : public app::Services {
         instrument.previewPreset(part, preset);
     }
     void busy(app::Toast msg) override { showBusy(msg); }
+    bool readControllers(char* text, size_t cap) override { return board::card.readIfPresent("CATHODE/MIDI.TXT", text, cap); }
+    bool writeControllers(const char* text, size_t n) override { return !gRun && board::card.writeText("CATHODE/MIDI.TXT", text, n); }
     const app::KitBank* kits() const override { return &gKits; }
     const app::HotSet* hotSet() const override { return &gHot; }
     const app::PhraseBank* phrases() const override { return &gPhrases; }

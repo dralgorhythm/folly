@@ -29,6 +29,7 @@
 #include "app/modes/ListenMode.h"
 #include "app/modes/SourceMode.h"
 #include "app/modes/WorldMode.h"
+#include "app/Learned.h"
 #include "midi/ControlMap.h"
 
 // The panel's behaviour: modes, the eight knob bindings, the keys, p-locks, undo, toasts. A port of the mockup's S object, bindings(),
@@ -70,7 +71,12 @@ class Ui : public Panel, public ViewSource {
     void layerDown(int i, uint32_t block, uint16_t frame);   // as stamped in the key interrupt (S07): a lane key that plays plays on that sample
     void layerUp(int i);
     void turn(int encoder, int detents);
-    void midiControl(const midi::Control& c);   // MIDI DIN control (#400, midi/ControlMap.h), from the main loop; the body is app/UiMidi.cpp
+    // MIDI DIN control (#400), from the main loop; the bodies are in app/UiMidi.cpp
+    void midiIn(const midi::Event& e);          // what the audio interrupt hands on: a controller that learned a knob, or the fixed map's
+    void midiControl(const midi::Control& c);   // the fixed map (midi/ControlMap.h)
+    void midiKnobs();                           // each pass, after midiIn: the learned knobs turn, and a changed list is written once stopped
+    void readControllers();                     // at start-up: the list on the card
+    const LearnedList& controllers() const { return learned_; }
     void chordKeys(const NoteSet& down);   // the keyboard that sets the chord (app/ChordKeys.h): the notes held, each pass before midiControl; UiMidi.cpp
     void tick();                         // timers: the long press, transport events from the sequencer
 
@@ -275,6 +281,14 @@ class Ui : public Panel, public ViewSource {
     void chordKey(int key);   // INFO held + a lane key (H04b)
     void playChord(int degree, bool borrow, bool again);   // it lands, or (stopped) is written; `again`: a held chord for one more bar, said once
     ChordKeys chordKeys_;
+    // CC learn (app/Learned.h): HARMONY held, the knob turned last waits for a controller to move, until the next key
+    LearnedList learned_;
+    KnobRef learnKnob_;
+    Str<16> learnName_;
+    bool learnedDue_ = false;   // the list changed: written once stopped
+    bool learnTurn(const Bind& bd, int d, const char* name);
+    bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller
+    void learnFrom(int cc, int channel);
     void noteKey(int key);
     void throwSet(int lane, int slot, bool on);
     uint32_t laneDownAt_ = 0;

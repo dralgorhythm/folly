@@ -319,6 +319,7 @@ int main() {
     gHot.fill(*project, gAlts);
     ui = new app::Ui(*project, transport, *samples, board::boardServices());
     ui->startedOn(workAt);
+    ui->readControllers();
     if (!board::crashSparesSong(gCrash)) ui->say(app::Toast::CrashDemo);
     else if (gCrash.kind != board::Crash::None && work == board::Card::Work::Loaded) ui->say(app::Toast::CrashSongBack);
     else if (work == board::Card::Work::Damaged) ui->say(app::Toast::WorkUnreadable);
@@ -414,9 +415,9 @@ int main() {
             ui->chordKeys(down);   // (before the queue: a chord let go is played before the next one's keys)
         }
         for (midi::Event e; midiControlQueue.pop(e);) {   // MIDI DIN control (#400): a switcher's PC, a controller's CCs
-            midi::Control c;
-            if (midi::ControlMap::map(e, c)) ui->midiControl(c);
+            ui->midiIn(e);
         }
+        ui->midiKnobs();
         ui->tick();
         if (gHot.stale(*project)) gHot.fill(*project, gAlts);   // a load, a kit swap or a preset changed what the lanes can scroll to (reads the card)
         instrument.setLivePart(ui->part());   // a MIDI channel no lane uses plays the part on screen

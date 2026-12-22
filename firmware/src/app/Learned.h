@@ -1,0 +1,204 @@
+// CC learn (roadmap M16): a controller of the player's own turns a knob of the panel's. HARMONY held, a knob turned, then the controller moved:
+// that controller has that knob until it is forgotten. What it can have is what TEMP can take (app/Temp.h, the scope: values that are played,
+// never setup), but for a sample or wave choice and the key.
+//
+// A knob is remembered by what it is, not by where it sits in the Project: a lane's value by its ParamId, a world's knob by its slot and place
+// (any world in that slot, on the Ground that plays). One whose lane now plays another engine does nothing until that engine is back.
+// The list is the instrument's, not a song's: a text file on the card, one controller a line (docs/MIDI.md).
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+#include "app/Fmt.h"
+#include "app/FxParams.h"
+#include "app/Model.h"
+#include "app/ParamIds.h"
+#include "core/Capacity.h"
+#include "core/Cold.h"
+#include "engines/Registry.h"
+
+namespace app {
+
+struct KnobRef {
+    enum Kind : char { None = 0, Value = 'V', Listen = 'L', World = 'W', Master = 'M' };   // (the file's letters)
+    char kind = None;
+    uint8_t at = 0;        // the lane (a shared effect's: 0), or the world slot
+    uint8_t index = 0;     // ParamId::index, the LISTEN column, or the world's knob (kWorldKnobs: MISCHIEF)
+    core::UnitId unit = 0;   // Value: ParamId::unit
+    bool operator==(const KnobRef& o) const { return kind == o.kind && at == o.at && index == o.index && unit == o.unit; }
+};
+
+// Where a knob's value is now, and its range.
+struct KnobSpot {
+    void* at = nullptr;
+    int wide = 0, lo = 0, hi = 0;
+};
+
+namespace learned {
+
+inline bool picks(core::UnitId unit, int index, const core::ParamDef& d) {   // a sample, a wave: a choice from a list on the card, not a knob to sweep
+    if (d.show == core::Display::Sample || d.show == core::Display::Bank) return true;
+    ParamDesc p;
+    return unit == core::unit::Sampler && paramDesc({unit, (uint8_t)index}, p) && p.sound && (p.sound->unit == Unit::Sample || p.sound->unit == Unit::Wave);
+}
+
+}  // namespace learned
+
+// The value `r` names in `pj`, Ground `g` playing. False: there is no such value now.
+DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, KnobSpot& s) {
+    switch (r.kind) {
+        case KnobRef::Master: s = {&pj.master, 1, lim::kLevel.lo, lim::kLevel.hi}; return true;
+        case KnobRef::World: {
+            if (r.at >= cap::kWorldSlots || r.index > cap::kWorldKnobs) return false;
+            WorldSetup& w = pj.grounds[g].worlds[r.at];
+            if (w.type == core::kNoUnit) return false;
+            s = {r.index == cap::kWorldKnobs ? &w.mischief : &w.knobs[r.index], 1, lim::kWorldKnob.lo, lim::kWorldKnob.hi};
+            return true;
+        }
+        case KnobRef::Listen:
+            if (r.at >= cap::kLanes || r.index >= cap::kListenPoints) return false;
+            s = {&pj.sounds[r.at].listens[r.index].depth, 2, lim::kDepth.lo, lim::kDepth.hi};
+            return true;
+        case KnobRef::Value: {
+            if (r.at >= cap::kLanes) return false;
+            if (unitIsFx(r.unit)) {
+                const ParamRow* row = findParam({r.unit, r.index});
+                if (!row || (row->flags & kRowSetup) || r.unit == unit::FxSend) return false;
+                s = {fxValues(pj.fx, row->page, r.at) + row->slot, 2, 0, fxMax(fxDef(row->page, row->slot))};
+                return true;
+            }
+            Sound& so = pj.sounds[r.at];
+            const bool colour = r.unit == core::unit::Colour;
+            if (!colour && r.unit != so.engine) return false;
+            int n = 0;
+            const core::ParamDef* d = engines::paramsOf(r.unit, &n);
+            if (!d || r.index >= n || learned::picks(r.unit, r.index, d[r.index])) return false;
+            s = {(colour ? so.colour : so.params) + r.index, 2, d[r.index].lo, d[r.index].hi};
+            return true;
+        }
+        default: return false;
+    }
+}
+
+// The knob whose value sits at byte `off` of the project; kind None: not one a controller can have.
+DBOY_COLD inline KnobRef knobAt(Project& pj, int g, uint32_t off) {
+    const auto in = [&](size_t from, size_t size) { return off >= from && off < from + size; };
+    KnobRef r;
+    if (off == offsetof(Project, master)) r.kind = KnobRef::Master;
+    else if (in(offsetof(Project, sounds), sizeof(Project::sounds))) {
+        const size_t at = off - offsetof(Project, sounds), b = at % sizeof(Sound);
+        r.at = (uint8_t)(at / sizeof(Sound));
+        const auto part = [&](size_t from, size_t size) { return b >= from && b < from + size; };
+        if (part(offsetof(Sound, params), sizeof(Sound::params))) r = {KnobRef::Value, r.at, (uint8_t)((b - offsetof(Sound, params)) / 2), pj.sounds[r.at].engine};
+        else if (part(offsetof(Sound, colour), sizeof(Sound::colour))) r = {KnobRef::Value, r.at, (uint8_t)((b - offsetof(Sound, colour)) / 2), core::unit::Colour};
+        else if (part(offsetof(Sound, listens), sizeof(Sound::listens))) r = {KnobRef::Listen, r.at, (uint8_t)((b - offsetof(Sound, listens)) / sizeof(Listen)), 0};
+    } else if (in(offsetof(Project, fx), sizeof(Project::fx))) {
+        const uint8_t* const want = reinterpret_cast<const uint8_t*>(&pj) + off;
+        for (const ParamRow& row : kParamRows) {
+            if (!unitIsFx(row.id.unit)) continue;
+            const int parts = row.page == FX_AMP ? kFxParts : 1;
+            for (int p = 0; p < parts; ++p)
+                if (reinterpret_cast<const uint8_t*>(fxValues(pj.fx, row.page, p) + row.slot) == want) r = {KnobRef::Value, (uint8_t)p, row.id.index, row.id.unit};
+        }
+    } else {
+        const size_t w0 = offsetof(Project, grounds) + (size_t)g * sizeof(Ground) + offsetof(Ground, worlds);
+        if (in(w0, sizeof(Ground::worlds)) && (off - w0) % sizeof(WorldSetup) >= offsetof(WorldSetup, knobs))
+            r = {KnobRef::World, (uint8_t)((off - w0) / sizeof(WorldSetup)), (uint8_t)((off - w0) % sizeof(WorldSetup) - offsetof(WorldSetup, knobs)), 0};
+    }
+    KnobSpot s;
+    return knobSpot(pj, g, r, s) && s.at == reinterpret_cast<uint8_t*>(&pj) + off ? r : KnobRef{};
+}
+
+// A controller's 0..127 as the knob's value: end to end, and a knob with its rest in the middle rests at 64, the notch of a centred controller.
+constexpr int kCcTop = 127, kCcMid = 64;   // count-ok: MIDI's
+inline int ccValue(const KnobSpot& s, int cc) {
+    if (s.lo == -s.hi) return cc <= kCcMid ? s.lo * (kCcMid - cc) / kCcMid : s.hi * (cc - kCcMid) / (kCcTop - kCcMid);
+    return s.lo + ((s.hi - s.lo) * cc + kCcTop / 2) / kCcTop;
+}
+
+// One controller and its knob. `want`: the last value it sent that the knob has not had yet (-1: none), so a sweep costs one turn a pass.
+struct Learned {
+    uint8_t cc = 0, channel = 0;   // channel 0..15
+    int8_t want = -1;
+    KnobRef knob;
+};
+
+class LearnedList {
+   public:
+    int count() const { return n_; }
+    const Learned& at(int i) const { return e_[i]; }
+    Learned& at(int i) { return e_[i]; }
+    int find(int cc, int channel) const {
+        for (int i = 0; i < n_; ++i) if (e_[i].cc == cc && e_[i].channel == channel) return i;
+        return -1;
+    }
+    int find(const KnobRef& r) const {
+        for (int i = 0; i < n_; ++i) if (e_[i].knob == r) return i;
+        return -1;
+    }
+    // A knob has one controller and a controller one knob: whichever either had before is forgotten. False: the list is full.
+    bool learn(int cc, int channel, const KnobRef& r) {
+        forget(find(cc, channel));
+        forget(find(r));
+        if (n_ >= cap::kLearned) return false;
+        Learned& l = e_[n_++];
+        l.cc = (uint8_t)cc;
+        l.channel = (uint8_t)channel;
+        l.want = -1;
+        l.knob = r;
+        return true;
+    }
+    void forget(int i) {
+        if (i < 0 || i >= n_) return;
+        e_[i] = e_[--n_];
+    }
+
+    // The file: CC, channel 1..16, the knob's letter, where, unit, index. A line that is not one is left out.
+    static constexpr int kLine = 24, kTextMax = cap::kLearned * kLine;   // count-ok: the longest line is "119 16 V 9 65535 255\n"
+    int print(char* out, int size) const {
+        Str<kLine> line;
+        int n = 0;
+        for (int i = 0; i < n_; ++i) {
+            const Learned& l = e_[i];
+            line.clear();
+            line.num(l.cc).ch(' ').num(l.channel + 1).ch(' ').ch(l.knob.kind).ch(' ').num(l.knob.at).ch(' ').num(l.knob.unit).ch(' ').num(l.knob.index).ch('\n');
+            const int len = (int)strlen(line.c_str());
+            if (n + len >= size) break;
+            memcpy(out + n, line.c_str(), (size_t)len);
+            n += len;
+        }
+        out[n] = 0;
+        return n;
+    }
+    void parse(const char* t) {
+        n_ = 0;
+        while (*t) {
+            KnobRef r;
+            const int cc = number(t, kCcTop), ch = number(t, 16);   // count-ok: MIDI's channels
+            while (*t == ' ') ++t;
+            if (*t && *t != '\n') r.kind = *t++;
+            const int at = number(t, 255), unit = number(t, 65535), index = number(t, 255);   // count-ok: a byte, an id, a byte
+            const bool kind = r.kind == KnobRef::Value || r.kind == KnobRef::Listen || r.kind == KnobRef::World || r.kind == KnobRef::Master;
+            r.at = (uint8_t)at;
+            r.unit = (core::UnitId)unit;
+            r.index = (uint8_t)index;
+            if (cc >= 0 && ch >= 1 && kind && at >= 0 && unit >= 0 && index >= 0) learn(cc, ch - 1, r);
+            while (*t && *t != '\n') ++t;
+            if (*t) ++t;
+        }
+    }
+
+   private:
+    static int number(const char*& t, int most) {   // -1: none here, or past `most`
+        while (*t == ' ') ++t;
+        if (*t < '0' || *t > '9') return -1;
+        int v = 0;
+        for (; *t >= '0' && *t <= '9'; ++t) if (v <= most) v = v * 10 + (*t - '0');
+        return v <= most ? v : -1;
+    }
+    Learned e_[cap::kLearned];
+    int n_ = 0;
+};
+
+}  // namespace app

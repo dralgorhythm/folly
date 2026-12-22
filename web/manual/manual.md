@@ -459,8 +459,13 @@ Notes on channel 16 play no lane. They set the chord that the lanes on `KEY` and
 
 While the song plays, the chord starts on the next bar line and stays for as long as you hold it. When it is stopped, each chord is written into the Ground's row of chords. If your keyboard can't change its channel, hold {{key:INFO}} while you play. {{ref:harmony}} has the rest.
 
+### Teach a controller a knob
+Hold {{key:INFO}}, turn a knob on Folly, then move a knob or a pedal on your controller. That is all. The two now go together, in every song, until you say otherwise. Almost every knob that shapes the sound can be taught.
+
+To undo it, hold {{key:INFO}}, turn the knob again and press {{key:CLEAR}}.
+
 ### From a pedal or a controller
-These work on every channel.
+These work on every channel, with nothing to teach.
 
 {{mdtable:docs/MIDI.md}}
 

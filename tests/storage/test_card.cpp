@@ -1526,6 +1526,11 @@ static void testPhrases() {
     seven.kind = (uint8_t)app::Role::Kick;
     CHECK(bank.add(seven));
     CHECK(board::card.loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 5 && bank.at(5).id == 1004 && bank.at(5).kind == (uint8_t)app::Role::Arp);
+    // the controllers that learned a knob: a small text, made, rewritten shorter, read back (app/Learned.h)
+    char text[32];
+    CHECK(!board::card.readIfPresent("CATHODE/MIDI.TXT", text, sizeof text));
+    CHECK(board::card.writeText("CATHODE/MIDI.TXT", "74 1 V 0 5 12\n75 1 M 0 0 0\n", 27) && board::card.readIfPresent("CATHODE/MIDI.TXT", text, sizeof text) && strlen(text) == 27);
+    CHECK(board::card.writeText("CATHODE/MIDI.TXT", "", 0) && board::card.readIfPresent("CATHODE/MIDI.TXT", text, sizeof text) && !text[0]);
     // a chord part keeps its chords beside its phrase (M15); a phrase with none says so
     baseCard();
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK && f_mkdir("PHRASES") == FR_OK);

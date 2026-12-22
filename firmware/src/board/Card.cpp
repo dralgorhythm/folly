@@ -1775,8 +1775,11 @@ bool Card::deleteSlot(int slot) {
 
 bool Card::rewriteIfPresent(const char* path, const char* text, size_t n) {
     FILINFO fi;
-    if (!mounted() || f_stat(path, &fi) != FR_OK) return false;
-    if (!beginWrite()) return false;
+    return mounted() && f_stat(path, &fi) == FR_OK && writeText(path, text, n);
+}
+
+bool Card::writeText(const char* path, const char* text, size_t n) {
+    if (!mounted() || !beginWrite()) return false;
     if (f_open(&gFile, path, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
     UINT put = 0;
     bool ok = f_write(&gFile, text, (UINT)n, &put) == FR_OK && put == n;
