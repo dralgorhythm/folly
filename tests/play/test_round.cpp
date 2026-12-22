@@ -148,12 +148,74 @@ void list(const Project& pj, const Played& p) {
     }
 }
 
+// The demo set as a song (makeDemoSong): the row alone moves, and three times round it is the same song each time: the lanes that sound, the table and
+// FILL as they were at its start, no bar empty, every lane heard at once somewhere, all four Grounds; stopped, the project is as it was.
+void demoSong() {
+    static Project pj, was;
+    app::makeDemo(pj);
+    was = pj;
+    app::makeDemoSong(pj);
+    CHECK(pj.rowLen == 4 && pj.rowLoop && pj.nRowEvents == 39, "%d slots, %d changes", pj.rowLen, pj.nRowEvents);
+    int bars = 0;
+    for (int s = 0; s < pj.rowLen; ++s) bars += (int)app::rowSlotSteps(pj, s) / cap::kStepsPerBar;
+    CHECK(bars == 88, "%d bars", bars);
+    app::rowCopy(was, pj);
+    CHECK(!memcmp((const void*)&was, (const void*)&pj, sizeof pj), "it moves more than the song");
+    app::sanitizeRow(was);
+    CHECK(!memcmp((const void*)&was, (const void*)&pj, sizeof pj), "sanitize moves the row");
+    app::Transport tp;
+    Sink sink(pj);
+    app::Sequencer seq(pj, tp, sink);
+    seq.setSampleRate(kRate);
+    tp.songPlaying = 1;
+    tp.playing = 1;
+    tp.playGen = 1;
+    constexpr int kLaps = 3, kBars = 88;
+    std::vector<int> hits, lanes, card, slot;
+    std::vector<std::string> state;
+    int32_t step = -1;
+    uint64_t f = 0;
+    for (; tp.playing && f < (uint64_t)kRate * 900; f += 32) {
+        const int before = sink.hits;
+        seq.process(32, (uint32_t)(f * 1000 / kRate));
+        if (tp.gstep >= 0 && tp.gstep != step) {
+            step = tp.gstep;
+            if (step % cap::kStepsPerBar == 0) {
+                if ((int)hits.size() == kLaps * kBars) break;
+                hits.push_back(0);
+                int on = 0;
+                for (int l = 0; l < cap::kLanes; ++l) on += !app::laneMuted(pj, tp, l);
+                lanes.push_back(on);
+                slot.push_back(tp.playRow);
+                std::string s = std::to_string(on) + " fill " + std::to_string(tp.fillLanded);
+                for (int c = 0; c < app::kTableSlots; ++c) s += " " + std::to_string(tp.cards.idAt((app::CardSlot)c));
+                state.push_back(s);
+            }
+        }
+        if (!hits.empty()) hits.back() += sink.hits - before;
+    }
+    CHECK((int)hits.size() == kLaps * kBars, "%d bars played", (int)hits.size());
+    for (int b = 0; b < (int)hits.size(); ++b) {
+        CHECK(hits[b] > 0, "bar %d of lap %d is empty", b % kBars + 1, b / kBars + 1);
+        CHECK(state[b] == state[b % kBars], "bar %d of lap %d: %s, and %s the first time", b % kBars + 1, b / kBars + 1, state[b].c_str(), state[b % kBars].c_str());
+    }
+    CHECK(*std::max_element(lanes.begin(), lanes.end()) == cap::kLanes, "never every lane at once");
+    CHECK(*std::max_element(slot.begin(), slot.end()) == 3, "not every Ground");
+    tp.playing = 0;
+    seq.process(32, (uint32_t)(f * 1000 / kRate));
+    CHECK(!memcmp((const void*)&was, (const void*)&pj, sizeof pj), "stopped, it left something changed");
+    printf("the demo as a song: %d bars, %d changes; hits a bar:", kBars, pj.nRowEvents);
+    for (int b = 0; b < kBars && b < (int)hits.size(); ++b) printf("%s%d", b % 8 ? " " : "  ", hits[b]);
+    printf("\n");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     const int show = argc > 2 && !strcmp(argv[1], "--list") ? atoi(argv[2]) : 0;
     std::vector<Named> all = projects();
     static Project pj, again, before;
+    demoSong();
     int most = 0, dead = 0, bars = 0, arcs = 0, songs = 0, minted = 0;
     for (Named& n : all) {
         int differs = 0;

@@ -1,0 +1,248 @@
+// Takes as they are really made (tests/app/test_take.cpp has each kind of change alone): UNDO in the middle of one, the pedal and a save in the
+// middle of one, and whole performances, played back note by note.
+#include <algorithm>
+
+#include "TakeRig.h"
+#include "app/Performers.h"
+#include "app/Starters.h"
+
+using namespace takerig;
+
+namespace {
+
+const std::string M = std::to_string((int)core::LandKind::MuteSet), F = std::to_string((int)core::LandKind::Fill), L = std::to_string((int)core::LandKind::CardLand),
+                  C = std::to_string((int)core::LandKind::Chord);
+
+void fresh(Rig& r, int starter = 1) {   // a Starter with no song, on the song page
+    makeFactoryProject(starter, *r.pj);
+    while (r.pj->rowLen) rowSlotRemove(*r.pj, 0);
+    r.pj->grounds[0].bars = 2;
+    r.ui->undoing().start();
+    r.songPage();
+}
+void withSong(Rig& r, int times) {   // the same with Ground 1 in the song
+    fresh(r);
+    rowSlotInsert(*r.pj, 0, 0);
+    r.pj->row[0].times = (uint8_t)times;
+    r.ui->undoing().start();
+}
+bool muted(const Rig& r, int lane) { return laneMuted(*r.pj, r.tp, lane); }
+
+}  // namespace
+
+// UNDO while recording: a change that waits is called off; else the last one goes, from what plays and from the take; the recording goes on.
+void takerig::testUndoWhileRecording() {
+    for (const bool over : {false, true}) {
+        const std::string in = over ? "over a song: " : "a song in the making: ";
+        Rig r;
+        if (over) withSong(r, 4); else fresh(r);
+        r.rec();
+        r.to(3); r.with(Key::Mute, 1);
+        r.to(20); r.with(Key::Mute, 2);
+        r.to(40); r.with(Key::Mute, 3);   // (for the bar at 48)
+        r.key(Key::SongK);
+        ok(has(r.toast(), "CALLED OFF: MUTE OF LANE 4") && r.ui->taking() && r.ui->take().count() == 2, in + "what waits is called off, and nothing else: " + r.toast());
+        r.key(Key::SongK);
+        ok(has(r.toast(), "UNDONE: MUTE OF LANE 3") && r.ui->taking() && !muted(r, 2) && muted(r, 1) && r.ui->take().count() == 1, in + "then the last change goes: " + r.toast());
+        r.shiftKey(Key::SongK);
+        ok(has(r.toast(), "REDONE: MUTE OF LANE 3") && muted(r, 2) && r.ui->take().count() == 2, in + "REDO brings it back: " + r.toast());
+        r.key(Key::SongK);
+        r.to(50); r.with(Key::Info, 3, true);   // a chord, now
+        r.to(54); r.ui->keyDown(Key::Fill); r.to(56); r.with(Key::Mute, 4, true); r.to(60); r.ui->keyUp(Key::Fill);
+        r.to(63);
+        ok(r.ui->take().count() == 5, in + "a chord, a mute and FILL around it: " + std::to_string(r.ui->take().count()));
+        r.key(Key::SongK);
+        ok(has(r.toast(), "UNDONE: FILL") && r.ui->take().count() == 3, in + "FILL goes, press and release: " + r.toast());
+        r.key(Key::SongK);
+        ok(has(r.toast(), "MUTE OF LANE 5") && !muted(r, 4), in + "the mute under it: " + r.toast());
+        r.key(Key::SongK);
+        ok(has(r.toast(), "UNDONE: CHORD") && r.ui->take().count() == 1, in + "and the chord: " + r.toast());
+        for (int i = 0; i < 3; ++i) r.shiftKey(Key::SongK);
+        ok(r.ui->take().count() == 5 && muted(r, 4), in + "REDO brings all three back, in order: " + std::to_string(r.ui->take().count()));
+        for (int i = 0; i < 2; ++i) r.key(Key::SongK);
+        r.to(70); r.stop();
+        const std::string want = over ? "0:0 " + M + "/1/0; 0:16 " + M + "/1/1; 0:51 " + C + "/3/0; " : "0:0 " + M + "/1/0; 0:16 " + M + "/1/1; 0:51 " + C + "/3/0; ";
+        ok(slots(*r.pj) == (over ? "G1x4 " : "G1x2 ") && lines(*r.pj) == want, in + "STOP keeps what is left: " + slots(*r.pj) + lines(*r.pj));
+        r.key(Key::SongK);
+        ok(has(r.toast(), "SONG TAKE") && !r.pj->nRowEvents && r.pj->rowLen == (over ? 1 : 0), in + "and after STOP one UNDO takes back all of it: " + r.toast());
+    }
+    {   // the last thing done was not one of the take's: that goes, and the take keeps its own
+        Rig r; withSong(r, 4);
+        r.rec(); r.to(3); r.with(Key::Mute, 1); r.to(20);
+        r.home(); r.ui->turn(0, 5);
+        r.key(Key::SongK);
+        ok(!has(r.toast(), "MUTE") && muted(r, 1) && r.ui->take().count() == 1, "a knob turned since goes first: " + r.toast());
+        r.key(Key::SongK);
+        ok(!muted(r, 1) && !r.ui->take().count() && r.ui->taking(), "then the mute: " + r.toast());
+    }
+    {   // a mute of the song's that the hand opened: UNDO gives it back to the song
+        Rig r; withSong(r, 4);
+        rowEventAdd(*r.pj, 0, 0, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 2, 0, 1});
+        r.ui->undoing().start();
+        r.rec(); r.to(4); r.with(Key::Mute, 2, true); r.to(8);
+        ok(!muted(r, 2) && r.ui->take().count() == 1, "the hand opens a lane the song has muted");
+        r.key(Key::SongK);
+        ok(muted(r, 2) && !r.ui->take().count(), "UNDO: the song's mute is back: " + r.toast());
+        r.shiftKey(Key::SongK);
+        ok(!muted(r, 2) && r.ui->take().count() == 1, "REDO: open again: " + r.toast());
+        r.stop();
+        ok(lines(*r.pj) == "0:0 " + M + "/2/1; 0:5 " + M + "/2/0; ", "and that is the take: " + lines(*r.pj));
+    }
+    {   // a card
+        Rig r; fresh(r);
+        r.pj->hand[0] = cardId("D07");
+        r.ui->undoing().start();
+        r.rec(); r.to(3); r.with(Key::Spare, 0, true); r.to(8);
+        ok(r.tp.cards.idAt(CardSlot::What) == cardId("D07") && r.ui->take().count() == 1, "a card in a take");
+        r.key(Key::SongK);
+        ok(r.tp.cards.idAt(CardSlot::What) == kNoCard && !r.ui->take().count() && r.ui->taking(), "UNDO lifts it, and the recording goes on: " + r.toast());
+    }
+    {   // what is older than the song being made stays: a slot put back under it would be another song
+        Rig r; withSong(r, 2);
+        r.shiftKey(Key::Clear); r.key(Key::Clear);
+        while (r.pj->rowLen) { r.sv.now += 2000; r.ui->tick(); r.key(Key::Clear); }
+        r.rec(); r.to(3); r.with(Key::Mute, 1); r.to(20);
+        r.key(Key::SongK); r.key(Key::SongK);
+        ok(has(r.toast(), "STOP FIRST") && !r.pj->rowLen && r.ui->draft() && r.tp.playing, "UNDO stops where the recording began: " + r.toast());
+        r.to(40); r.stop();
+        ok(r.pj->rowLen == 1, "and the song is made: " + slots(*r.pj));
+    }
+}
+
+// Nothing but the song itself empties a take: not a pedal left part way (it holds TEMP, and UNDO waits for it), not the next recording, not a save.
+void takerig::testNothingLost() {
+    const auto parked = [](Rig& r) {   // the pedal has a move of TEMP's to make
+        r.home();
+        r.ui->keyDown(Key::StepK);
+        for (int i = 0; i < 8; ++i) r.ui->turn(i, 6);
+        r.ui->keyUp(Key::StepK);
+        r.rest(300);
+        r.songPage();
+    };
+    const std::string take = "0:0 " + M + "/1/0; 0:16 " + M + "/1/1; ";
+    {
+        Rig r; fresh(r); parked(r);
+        r.rec(); r.to(3); r.with(Key::Mute, 1); r.to(20); r.pedal(60); r.to(40); r.stop();
+        ok(slots(*r.pj) == "G1x2 " && lines(*r.pj) == take, "the pedal half way, STOP: the song is made: " + slots(*r.pj) + lines(*r.pj));
+        r.rec(); r.to(8); r.pedal(0); r.to(12); r.stop();
+        ok(lines(*r.pj) == take, "REC + PLAY again keeps it: " + lines(*r.pj));
+    }
+    {   // the song ends by itself under the pedal: the next run finds the take still there
+        Rig r; withSong(r, 2); parked(r);
+        r.rec(); r.to(3); r.with(Key::Mute, 1); r.to(20); r.pedal(60); r.to(1000);
+        ok(!r.tp.playing, "the song has ended");
+        r.rec(); r.to(8); r.pedal(0); r.stop();
+        ok(lines(*r.pj) == take, "the take of the run before is in the song: " + lines(*r.pj));
+    }
+    for (const bool over : {false, true}) {
+        Rig r;
+        if (over) withSong(r, 4); else fresh(r);
+        r.rec(); r.to(3); r.with(Key::Mute, 1); r.to(40);
+        r.key(Key::File);
+        r.shiftKey(Key::Ok);
+        const bool saved = has(r.toast(), "SAVED");
+        ok(saved && lines(*r.pj) == take && r.pj->rowLen == 1, std::string(over ? "over a song" : "in the making") + ", a save: what is recorded is in it: " + r.toast() + " " + slots(*r.pj) + lines(*r.pj));
+        ok(r.tp.playing, "and it plays on");
+    }
+}
+
+// Whole performances: Grounds with lengths and tempos of their own, a card kept from TEMP, and the player's hands on everything a song keeps. Played
+// back from the file, the song sounds the notes that were heard; UNDO gives back the project from before, and REDO the song.
+namespace {
+
+enum : unsigned { kMutes = 1, kHand = 2, kChords = 4, kFill = 8, kGround = 16 };   // what the player does; `hand`: which of the hand's cards (a bit each, 1: the one kept from TEMP)
+struct Mix { const char* name; unsigned does, hand; };
+const Mix kMixes[] = {
+    {"mutes", kMutes, 0}, {"mutes, Grounds", kMutes | kGround, 0}, {"FILL", kFill, 0}, {"FILL, Grounds", kFill | kGround, 0},
+    {"chords", kChords, 0}, {"chords, Grounds", kChords | kGround, 0}, {"M23", kHand, 2}, {"M24", kHand, 4}, {"M25", kHand, 8}, {"M26", kHand, 16},
+    {"M27", kHand, 32}, {"M17", kHand, 64}, {"M17, D07", kHand, 192}, {"D07", kHand, 128}, {"a card of one's own", kHand, 1},
+    {"a card of one's own, Grounds", kHand | kGround, 1}, {"harmony, Grounds", kHand | kGround, 62}, {"harmony, chords", kHand | kChords, 62},
+    {"harmony", kHand, 62}, {"all cards", kHand, 255}, {"everything", kMutes | kHand | kChords | kFill | kGround, 255},
+};
+const char* const kCards[] = {"M23", "M24", "M25", "M26", "M27", "M17", "D07"};
+
+void perform(const Mix& mix, int starter, uint32_t dice, bool over) {
+    const std::string name = std::string(mix.name) + (over ? ", over a song: " : ", a song made: ");
+    const auto roll = [&](int n) { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return (int)(dice % (uint32_t)n); };
+    Rig r;
+    makeFactoryProject(starter, *r.pj);
+    while (r.pj->rowLen) rowSlotRemove(*r.pj, 0);
+    for (int g = 1; g < 3; ++g) dealStarter(*r.pj, kStarters[roll(kStarterCount)].card, g, false);
+    for (int g = 0; g < 3; ++g) {
+        Ground& at = r.pj->grounds[g];
+        at.bars = (uint8_t)clampi(at.bars + (roll(2) ? 1 : -1), 1, 4);
+        if (roll(2)) at.bpm = (uint16_t)(90 + roll(60));
+    }
+    r.ui->undoing().start();
+    // a card kept from TEMP
+    r.home(); r.ui->keyDown(Key::StepK);
+    r.key(Key::Mixer); r.ui->turn(0, -9); r.ui->turn(1, 7); r.key(Key::Glob); r.key(Key::Ok);
+    r.ui->keyUp(Key::StepK); r.rest(700);
+    ok(r.pj->minted[0].id != 0, name + "a card is kept from TEMP");
+    r.pj->hand[0] = r.pj->minted[0].id;
+    for (int i = 0; i < 7; ++i) r.pj->hand[i + 1] = cardId(kCards[i]);
+    if (over) for (int s = 0; s < 3; ++s) { rowSlotInsert(*r.pj, s, s); r.pj->row[s].times = (uint8_t)(s == 1 ? 1 : 2); }
+    r.ui->undoing().start();
+    r.songPage();
+    for (int i = 0; i < 3; ++i) r.key(Key::Up);
+    const std::unique_ptr<Project> home(new Project(*r.pj));
+    int total = 0;
+    for (int s = 0; s < r.pj->rowLen; ++s) total += (int)rowSlotSteps(*r.pj, s);
+
+    r.sink.hits.clear();
+    r.rec();
+    const int end = over ? total - 40 : 220 + roll(100);   // (what waits for a bar after the end is not the song's)
+    bool fill = false;
+    int last = 0;
+    for (int s = 2; s < end; s += 3 + roll(14)) {
+        r.to(s);
+        last = s;
+        const int what = roll(9), lane = roll(10);
+        const bool now = roll(3) == 0;
+        if (what < 3) { if (mix.does & kMutes) r.with(Key::Mute, lane, now); }
+        else if (what < 6) { if (mix.does & kHand && mix.hand >> (lane % 8) & 1) r.with(Key::Spare, lane % 8, now); }
+        else if (what == 6) { if (mix.does & kChords) r.with(Key::Info, lane % 7, now); }
+        else if (what == 7) { if (mix.does & kFill) { fill = !fill; if (fill) r.ui->keyDown(Key::Fill); else r.ui->keyUp(Key::Fill); } }
+        else if (mix.does & kGround && !over) r.with(Key::Glob, lane % 3);
+    }
+    if (fill) r.ui->keyUp(Key::Fill);   // (held into STOP it ends on its bar line: test_take.cpp)
+    r.to(last + 18);
+    r.stop(); r.rest(2000);
+    std::vector<Heard::Hit> heard = r.sink.hits;
+    const std::string song = slots(*r.pj) + lines(*r.pj);
+
+    // saved, loaded in another instrument, played
+    Rig q;
+    const std::unique_ptr<Project> clean(new Project), scratch(new Project);
+    copyClean(*r.pj, r.tp, r.sv, *clean);
+    MemSink file;
+    writeProject(*clean, file, r.lib.get());
+    MemSource src(file.bytes);
+    int missing = 0;
+    ok(readProject(src, *scratch, *q.pj, q.lib.get(), &missing) && slots(*q.pj) + lines(*q.pj) == song, name + "the file has the song");
+    q.ui->undoing().start();
+    q.songPage(); q.key(Key::Play); q.to(last + 1); q.stop();
+    std::vector<Heard::Hit> back = q.sink.hits, differ;
+    for (auto* v : {&heard, &back}) {
+        v->erase(std::remove_if(v->begin(), v->end(), [&](const Heard::Hit& h) { return h.tick >= (long)last * cap::kTicksPerStep; }), v->end());
+        std::sort(v->begin(), v->end());
+    }
+    std::set_symmetric_difference(heard.begin(), heard.end(), back.begin(), back.end(), std::back_inserter(differ));
+    ok(!heard.empty() && differ.empty(), name + "played back it is what was heard: " + std::to_string(differ.size()) + " notes differ" +
+       (differ.empty() ? "" : ", the first at step " + std::to_string(differ[0].tick / cap::kTicksPerStep) + " on lane " + std::to_string(differ[0].lane + 1)) + "; " + song);
+
+    for (int n = 0; r.ui->undoing().undos() && n < 400; ++n) { r.key(Key::SongK); r.rest(30); }
+    refreshIdle(*r.pj); refreshIdle(*home);
+    r.pj->ampHeld = home->ampHeld;
+    ok(slots(*r.pj) == slots(*home) && !r.pj->nRowEvents && !memcmp(r.pj->grounds, home->grounds, sizeof home->grounds) && !memcmp(r.pj->sounds, home->sounds, sizeof home->sounds) &&
+       r.pj->key == home->key && r.pj->scale == home->scale, name + "UNDO gives back the project from before");
+    for (int n = 0; r.ui->undoing().redos() && n < 400; ++n) { r.shiftKey(Key::SongK); r.rest(30); }
+    ok(slots(*r.pj) + lines(*r.pj) == song, name + "REDO gives back the song");
+}
+
+}  // namespace
+
+void takerig::testPerformances() {
+    int i = 0;
+    for (const Mix& m : kMixes) for (const bool over : {false, true}) { perform(m, 1 + i % kStarterCount, 77u + (uint32_t)i * 7919u, over); ++i; }
+}
