@@ -43,7 +43,7 @@
                  {"world": "A", "channel": "SECOND", "level": -12},
                  {"hits": "x.x.x.x.", "when": "..+.-.+.", "root": 40, "gate": 12, "notes": [0, 0, 2, 0], "level": -43},
                  {"hits": "...x..x....x..x....x..x....x.yx.", "root": 60, "gate": 6, "chord": "MIN", "level": -28},
-                 {"hits": "x...............x.......z.......", "len": 32, "root": 72, "gate": 127, "notes": [4, 2, 7], "level": 2}],
+                 {"hits": "x...x.......x...x...x...z...x...", "when": "....!.......!.......!.......!...", "len": 32, "root": 72, "gate": 127, "notes": [4, 7, 5, 2, 4, 7, 5], "level": 2}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["VI", "VII", "i", "III"], "rate": 1}, "lanes": {
                    "6": {"hits": "x.x.x.xxx.x.x.xx", "root": 40, "gate": 12, "notes": [0, 0, 2, 0, 3, 0, 2]},
@@ -581,7 +581,7 @@
                  {"hits": "x.x.x.x.x.x.x.x.", "world": "A", "channel": "FIRST", "combine": "both", "level": 60, "bare": -48},
                  {"hits": "x.....x...............x.........", "root": 60, "gate": 40, "notes": [0], "level": 40, "bare": 60},
                  {"hits": "x_____....x_____x___....x_______", "root": 40, "notes": [0, 0, 2, 1], "level": -87, "bare": 60},
-                 {"hits": "x.......x.....x.........x.....x.", "root": 60, "notes": [6, 4, 2, 4, 7], "world": "B", "channel": "GRAIN", "combine": "both", "range": 4, "level": -6, "bare": -7},
+                 {"hits": "x...x...x..x..x...x..x..x...x.x.", "when": "....!......!......!..!......!...", "root": 60, "notes": [6, 7, 4, 5, 2, 6, 4, 4, 9, 7], "world": "B", "channel": "GRAIN", "combine": "both", "range": 4, "level": -6, "bare": -7},
                  {"hits": "x.x.", "when": "!.+.", "level": 54},
                  {"hits": "......x........x....x.....x..", "len": 29, "world": "B", "channel": "SLIP", "combine": "both", "level": 39},
                  {"hits": "x_______________________________", "len": 32, "root": 60, "chord": "MAJ7", "level": 23},
@@ -599,7 +599,7 @@
                  {"world": "B", "channel": 1, "level": 51, "bare": -90},
                  {"hits": ".xxx.xxx.xxx.xxx", "root": 40, "gate": 10, "notes": [0], "level": -102, "bare": 15},
                  {"hits": "...x......x........x......x..y..", "root": 60, "gate": 12, "notes": [0], "level": -7, "bare": 60},
-                 {"hits": "x.......................x.......x.................x.....z.......", "len": 64, "root": 72, "gate": 64, "notes": [4, 0, 6, 3, 4], "level": 60, "bare": 58},
+                 {"hits": "x.......x.......x.......x.......x.......x.....x...x.....z.......", "when": "........!.......!.......................!.....!.................", "len": 64, "root": 72, "gate": 64, "notes": [4, 6, 7, 0, 6, 4, 5, 3, 4], "level": 60, "bare": 58},
                  {"hits": "x.x.", "when": "..+.", "level": 60},
                  {"hits": "X...............................", "gate": 127, "mute": true, "level": -90}]}},
     {"id": 62, "key": "S19", "suit": "starter", "name": "Platform Two", "pack": "workbench",
@@ -674,7 +674,16 @@
                  {"hits": "X__.x__.....x_x_X__.x___..x_____", "len": 32, "root": 78, "chord": "MIN7", "level": -84, "bare": -94},
                  {"hits": "x_.x_.x_x_x___..x_.x_.x_x_x___..x_.x_.x_x_..............x_.x_x__", "len": 64, "root": 66, "gate": 20, "when": "................+..+..+.+.+.....+..+..+.+.......................", "notes": [4, 4, 4, 2, 3, 3, 3, 3, 1, 2, 2, 2, 1, 0, 4, 3, 1], "level": -53, "bare": -55},
                  {"hits": "..x...x...x...x...x...x...x...x.", "len": 32, "root": 90, "world": "A", "channel": "FLY 1", "combine": "both", "range": 4, "when": "..+...+...+.......+...+...+.....", "notes": [0, 2, 4, 4, 3, 1, 2, 2], "level": -74, "bare": -48},
-                 {"hits": "X...............................", "len": 32, "when": "-", "gate": 127, "level": -124, "bare": 7}]}},
+                 {"hits": "X...............................", "len": 32, "when": "-", "gate": 127, "level": -124, "bare": 7}],
+               "parts": [
+                {"energy": "high", "progression": {"chords": ["i", "VII", "VI", "V*"], "rate": 1, "stack": 1}, "lanes": {
+                 "7": {"hits": "X_____x_________", "root": 78, "chord": "MIN7"},
+                 "8": {"hits": "x_x_x_..x_x_....x_.x_.x_x.......x_x_x_..x_x_....x_..............", "len": 64, "root": 66, "gate": 24, "notes": [4, 4, 2, 4, 7, 6, 6, 8, 6, 5, 5, 4, 5, 7, 4]}}},
+                {"energy": "low", "progression": {"chords": ["VI", "VII"], "rate": 2, "stack": 1}, "lanes": {
+                 "2": {"hits": "..x.x.x.x.x.x.xx", "len": 16, "when": "..!...!.!.!...!!"},
+                 "5": {"hits": "X.......x.......", "root": 42, "gate": 40, "notes": [0, 3]},
+                 "7": {"hits": "X_______________", "root": 78, "chord": "MIN7"},
+                 "8": {"hits": "x___x_x_x_____..................x___x_x_x_____..................", "len": 64, "root": 66, "gate": 60, "notes": [4, 5, 4, 2, 3, 4, 3, 1]}}}]}},
     {"id": 65, "key": "S22", "suit": "starter", "name": "Fire Exit", "pack": "rink",
      "line": "Prop it open. Let the noise out.",
      "plain": "Cowbell, growling bass, Loom on A for tambourine. 128 BPM.",
@@ -690,7 +699,18 @@
                  {"phrase": "BOUNCE BASS", "root": 40, "when": "-", "level": -27, "bare": -6},
                  {"hits": "x.x_..x.x_..x.x_........z.z_z___x.x_..x.x_..x.x_x.x_..x.x.x_____", "len": 64, "root": 76, "gate": 14, "when": "!.!...!.!...!.!.................!.!...!.!...!.!.................", "notes": [0, 2, 0, 2, 3, 2, 2, 3, 4, 4, 3, 4, 2, 3, 1, 4, 6, 4, 3, 2], "level": -46, "bare": 1},
                  {"hits": "x.xxx.xxx.xxx.xx", "len": 16, "when": "-.---.---.---.--", "accent": -45, "world": "A", "channel": "WARP 3", "combine": "both", "level": -42},
-                 {"hits": "X...............................", "len": 32, "when": "-", "gate": 127, "level": -147}]}},
+                 {"hits": "X...............................", "len": 32, "when": "-", "gate": 127, "level": -147}],
+               "parts": [
+                {"energy": "high", "progression": {"chords": ["III", "IV", "i", "i"], "rate": 1}, "lanes": {
+                 "5": {"hits": "................................................x..x..x.x.x.....", "len": 64, "root": 64, "gate": 12, "notes": [0, 2, 3, 4, 3]},
+                 "6": {"hits": "x..x..x.x..x..x.", "root": 64, "gate": 14, "chord": "MIN"},
+                 "8": {"hits": "x.x_..x.x___....x.x_..x.x___....x.x_..x.x_x.x___................", "len": 64, "root": 76, "gate": 24, "notes": [4, 6, 4, 2, 5, 7, 5, 3, 4, 7, 4, 2, 3, 2]}}},
+                {"energy": "low", "progression": {"chords": ["i", "IV"], "rate": 2}, "lanes": {
+                 "2": {"hits": "x...x...x.x.xxxx", "len": 16, "when": "!...!...!.!.!!!!"},
+                 "4": {"hits": "X...x...X...x..."},
+                 "5": {"hits": "x..x..x.x.x.....................", "len": 32, "root": 64, "gate": 12, "notes": [0, 2, 3, 4, 3]},
+                 "6": {"hits": "x_______________", "root": 64, "chord": "MIN"},
+                 "8": null}}]}},
     {"id": 66, "key": "S23", "suit": "starter", "name": "Couples Only", "pack": "rink",
      "line": "Slow enough to hold on. Not that slow.",
      "plain": "Late bass, worn keys, Constellation on A. 104 BPM, swung.",
@@ -706,7 +726,17 @@
                  {"hits": "x_____.x__x_____x_____.x_..y.x__x_____.x__x_____x_____.x_.z..x_y", "len": 64, "root": 60, "gate": 60, "chord": "MIN9", "lean": 2, "level": -27, "bare": 17},
                  {"hits": "..x.x_x_x_____....x_x_x_..x_x_x_x___......x_x_x_..x_x_x_x_____..", "len": 64, "root": 72, "gate": 30, "lean": 2, "when": "..+.+.+.+.........+.+.+...................+.+.+.................", "notes": [4, 4, 3, 2, 3, 4, 1, 2, 3, 4, 3, 2, 3, 6, 4, 3, 2, 1], "level": -44, "bare": -15},
                  {"hits": "......x...x...x.......x...x...x.", "len": 32, "root": 84, "world": "A", "channel": 2, "combine": "both", "range": 4, "when": "......+...+...........+...+.....", "notes": [0, 2, 4, 3, 1, 2], "level": -47, "bare": -21},
-                 {"hits": "X...............................", "len": 32, "when": "-", "gate": 127, "lean": 1, "level": -146}]}},
+                 {"hits": "X...............................", "len": 32, "when": "-", "gate": 127, "lean": 1, "level": -146}],
+               "parts": [
+                {"energy": "high", "progression": {"chords": ["iv", "VII", "III", "VI"], "rate": 1, "stack": 2}, "lanes": {
+                 "7": {"hits": "x_____x_________x_____x___x_____", "len": 32, "root": 60, "gate": 60, "chord": "MIN9", "lean": 2},
+                 "8": {"hits": "x___x_x_x_........x_x_x_x_......x___x_x_x_x_....................", "len": 64, "root": 72, "gate": 28, "lean": 2, "notes": [5, 5, 7, 5, 6, 6, 4, 3, 4, 4, 6, 4, 2]}}},
+                {"energy": "low", "progression": {"chords": ["VI", "V*"], "rate": 2, "stack": 2}, "lanes": {
+                 "2": {"hits": "..x.x.x.x.x.x.xx", "len": 16, "lean": 2, "when": "..!...!.!.!...!!"},
+                 "5": null,
+                 "6": {"hits": "x_______________", "root": 36, "notes": [0], "lean": 3},
+                 "7": {"hits": "x_______________x_____x_________", "len": 32, "root": 60, "chord": "MIN9", "lean": 2},
+                 "8": {"hits": "x___x_x_x_______................x___x_x_x_______................", "len": 64, "root": 72, "gate": 60, "lean": 2, "notes": [2, 3, 2, 0, 1, 2, 1, 1]}}}]}},
     {"id": 67, "key": "S24", "suit": "starter", "name": "Blown Fuse", "pack": "rink",
      "line": "It was loud. Then it was dark. Then loud.",
      "plain": "Distorted slap bass, fuzz organ, Traffic on A. 122 BPM.",
@@ -722,6 +752,16 @@
                  {"hits": "X__X__X_........X__X__X_..x.x.x.", "len": 32, "root": 62, "gate": 16, "chord": "MIN", "level": -90, "bare": -22},
                  {"hits": "x.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xx", "len": 64, "root": 74, "gate": 9, "pitch": "chord", "when": "+.+++.+++.+++.+++.+++.++........+.+++.+++.+++.++................", "notes": [0, 1, 2, 3, 2, 1, 4, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 1, 0, 1, 2, 3, 2, 1, 4, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 1, 0, 1, 2, 3, 2, 1, 4, 3, 2, 1, 2, 3], "level": -65, "bare": 56},
                  {"hits": "x_______x_______", "len": 16, "root": 62, "gate": 127, "chord": "MIN", "when": "........!.......", "level": -1},
-                 {"hits": "X...............................", "len": 32, "when": "-", "gate": 127, "level": -135}]}}
+                 {"hits": "X...............................", "len": 32, "when": "-", "gate": 127, "level": -135}],
+               "parts": [
+                {"energy": "high", "progression": {"chords": ["i", "VI", "III", "VII"], "rate": 1}, "lanes": {
+                 "7": {"hits": "X__X__X_X__X__X_", "root": 62, "gate": 16, "chord": "MIN"},
+                 "8": {"hits": "x_x_..x_x_x_....x_x_..x_x___....x_x_..x_x_x_....x_..............", "len": 64, "root": 74, "gate": 28, "notes": [4, 4, 3, 2, 4, 5, 5, 4, 2, 6, 6, 5, 4, 6, 3]}}},
+                {"energy": "low", "progression": {"chords": ["i", "VI"], "rate": 2}, "lanes": {
+                 "2": {"hits": "..x.x.x.x.x.x.xx", "len": 16, "when": "..!...!.!.!...!!"},
+                 "6": {"hits": "X..X..X.........", "root": 38, "gate": 14, "notes": [0, 3, 0]},
+                 "7": null,
+                 "8": {"hits": "x...x...x...x...", "root": 74, "gate": 9, "pitch": "chord", "notes": [0, 1, 2, 3]},
+                 "9": {"hits": "x_______________", "root": 62, "chord": "MIN"}}}]}}
   ]
 }

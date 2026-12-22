@@ -359,6 +359,7 @@ void putMeta(Out& o, const Project& pj) {
     for (uint16_t id : pj.hand) o.u16(id);   // (appended: an older file loads an empty hand)
     o.u8(pj.kit);   // (appended: an older file loads no kit, so no role alternates)
     o.u8(pj.clock);   // (appended: an older file kept it on its sounds, see oldClock)
+    o.u8(pj.loud);   // (appended: an older file was never measured)
 }
 constexpr uint8_t kNoClock = 0xff;   // META had no CLOCK: an older file
 void getMeta(Cur& c, Project& pj) {
@@ -382,6 +383,7 @@ void getMeta(Cur& c, Project& pj) {
     for (uint16_t& id : pj.hand) id = (uint16_t)c.u16(id);
     pj.kit = (uint8_t)c.u8(pj.kit);
     pj.clock = (uint8_t)c.u8(kNoClock);
+    pj.loud = (uint8_t)c.u8(0);
 }
 // An older file's CLOCK: on its first sound's GLOBAL page, which only CATHODE and the sampler have (another engine's file never held it: INT).
 uint8_t oldClock(const Project& pj) {

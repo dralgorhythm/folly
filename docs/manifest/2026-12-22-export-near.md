@@ -1,0 +1,1 @@
+| 2026-12-22 | EXPORT is one click past the first empty slot | The ROW knob on PROJECTS goes from the first empty slot after the last song straight to EXPORT, and back. The + and - keys still stop at every slot, and SHIFT with ROW is as it was. No golden moves | EXPORT was up to 30 clicks from the first song, past every empty slot | Integrator, row W74 |

@@ -20,6 +20,7 @@
 #include "CardLib.h"
 #include "PresetHost.h"
 #include "HostServices.h"
+#include "ToRow.h"
 #include "app/Row.h"
 #include "app/FactoryPhrases.h"
 #include "app/Model.h"
@@ -614,7 +615,7 @@ inline const ScreenStateList& screenStates() {
          }},
         {"browse-engine", [](Rig& r) { r.key(Key::PartK); r.ui->turn(1, -30); r.ui->turn(0, 3); r.key(Key::Down); }},
         {"browse-alts", [](Rig& r) { r.alternates("S01", 2, Role::Perc, {907, 908, 914, 915}); r.key(Key::Down); r.key(Key::Ok); }},
-        {"project-name", [](Rig& r) { snprintf(r.pj->name, sizeof r.pj->name, "PORCH LIGHT"); r.key(Key::File); while (r.ui->slot() != 2) r.ui->turn(4, r.ui->slot() < 2 ? 1 : -1); r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); r.ui->turn(0, 6); }},   // the loaded song's row: its name being typed
+        {"project-name", [](Rig& r) { snprintf(r.pj->name, sizeof r.pj->name, "PORCH LIGHT"); r.key(Key::File); toRow(*r.ui, 2); r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); r.ui->turn(0, 6); }},   // the loaded song's row: its name being typed
         {"browse-none", [](Rig& r) { r.key(Key::PartK); r.ui->turn(0, -1); }},   // a project with no kit has no ALTERNATES: the page says so
         {"browse-no-lead", [](Rig& r) {   // a sampler lane has no leads: the page says how to get a synth lane
              r.ui->layerDown(7); r.ui->layerUp(7); r.key(Key::PartK);
@@ -627,17 +628,17 @@ inline const ScreenStateList& screenStates() {
         {"step_empty", [](Rig& r) { r.stepNext(); r.lane(0).source = SRC_STEPS; r.shiftKey(Key::Right); }},
         {"slice", setupSlice},
         {"slice_edit", [](Rig& r) { setupSlice(r); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(1, 1); }},   // OK on the SLICE face: the slices one by one, the second one chosen and moved
-        {"project-factory", [](Rig& r) { r.key(Key::File); while (r.ui->slot() != -1) r.ui->turn(4, 1); }},   // MEMORY on a factory song: its tape out
+        {"project-factory", [](Rig& r) { r.key(Key::File); toRow(*r.ui, -1); }},   // MEMORY on a factory song: its tape out
         {"project-asks", [](Rig& r) {   // a save over another song asks: the question over the slot it is about
              r.sv.saveSlot(1, *r.pj); r.ui->refreshCard(); r.ui->tick(); r.pj->bpm = 99; r.key(Key::File);
-             while (r.ui->slot() != 1) r.ui->turn(4, 1);
+             toRow(*r.ui, 1);
              r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); }},
         {"project-unsaved", [](Rig& r) {   // edited since it was saved: the dot in the pill (every page), the tag on its tape here
              r.sv.saveSlot(1, *r.pj); r.ui->startedOn({1, false}); r.key(Key::File); r.pj->bpm = 99; r.sv.now += 1000; r.ui->tick(); }},
-        {"project-export", [](Rig& r) { r.key(Key::File); while (r.ui->slot() != kCardSlots) r.ui->turn(4, 1); }},   // MEMORY's last row
-        {"project-export-midi", [](Rig& r) { r.key(Key::File); while (r.ui->slot() != kCardSlots) r.ui->turn(4, 1); r.ui->turn(6, 1); r.ui->turn(6, 1); }},   // a punched sheet
+        {"project-export", [](Rig& r) { r.key(Key::File); toRow(*r.ui, kCardSlots); }},   // MEMORY's last row
+        {"project-export-midi", [](Rig& r) { r.key(Key::File); toRow(*r.ui, kCardSlots); r.ui->turn(6, 1); r.ui->turn(6, 1); }},   // a punched sheet
         {"project-export-run", [](Rig& r) {   // the stems, 65% written
-             r.key(Key::File); while (r.ui->slot() != kCardSlots) r.ui->turn(4, 1);
+             r.key(Key::File); toRow(*r.ui, kCardSlots);
              r.ui->turn(6, 1); r.sv.exportPercent = 65; r.key(Key::Ok); r.ui->tick(); }},
         // U02 #157: the descriptor faces. COLOUR opens on the shared page (here a low pass with some resonance, a level trim and a reverb send);
         // an engine lane's EXCITE and BODY are its C3 row's pages
