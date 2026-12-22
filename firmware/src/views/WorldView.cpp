@@ -156,5 +156,6 @@ void worldOnShow(const app::ViewSource& ui, worlds::SlotView& v, int& slot, uint
 }
 
 void setBackdrops(const gfx::BackdropShelf* shelf) { gShelf = shelf; }
+const gfx::Backdrop* backdropOf(core::UnitId unit) { return gShelf ? gShelf->find(unit) : nullptr; }
 
 }  // namespace views

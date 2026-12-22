@@ -257,20 +257,22 @@ void WebServices::makeLine(const SampleLib& samples) {
     linePos = (int)line.size();
 }
 
-// The world backdrops, baked into the module by web/CMakeLists.txt from the repo's .nbd files (the board reads the same bytes off its card)
-struct WebBackdrop { const char* world; const uint8_t* bytes; size_t n; };
+// The backdrops, baked into the module by web/CMakeLists.txt from the repo's .nbd files (the board reads the same bytes off its card)
+struct WebBackdrop { const char* unit; const uint8_t* bytes; size_t n; };
 #include "WebBackdrops.inc"
 
-// The shelf the WORLD page draws over: each file under the world whose name it carries (fireflies.nbd: "Fireflies")
+// The shelf the WORLD page and the engines' scenes draw over: each file under the world or the engine whose name it carries (fireflies.nbd: "Fireflies")
+static bool sameName(const char* a, const char* b) {
+    while (*a && *b && (*a | 0x20) == (*b | 0x20)) { ++a; ++b; }
+    return !*a && !*b;
+}
 static void loadBackdrops(gfx::BackdropShelf& shelf) {
-    for (const WebBackdrop& b : kWebBackdrops)
-        for (int i = 0; i < worlds::count() && shelf.count < cap::kBackdrops; ++i) {
-            const char* n = worlds::at(i)->name;
-            size_t k = 0;
-            while (n[k] && b.world[k] && (n[k] | 0x20) == (b.world[k] | 0x20)) ++k;
-            if (n[k] || b.world[k]) continue;
-            if (gfx::Backdrop::parse(b.bytes, b.n, shelf.bd[shelf.count])) shelf.world[shelf.count++] = worlds::at(i)->id;
-        }
+    for (const WebBackdrop& b : kWebBackdrops) {
+        core::UnitId id = core::kNoUnit;
+        for (int i = 0; i < worlds::count(); ++i) if (sameName(worlds::at(i)->name, b.unit)) id = worlds::at(i)->id;
+        for (int i = 0; i < engines::count(); ++i) if (sameName(engines::at(i)->name, b.unit)) id = engines::at(i)->id;
+        if (id != core::kNoUnit && shelf.count < cap::kBackdrops && gfx::Backdrop::parse(b.bytes, b.n, shelf.bd[shelf.count])) shelf.world[shelf.count++] = id;
+    }
 }
 
 struct Web {
