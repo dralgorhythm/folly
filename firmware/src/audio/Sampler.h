@@ -76,6 +76,7 @@ class Sampler {
     void setWheel(float v) { wheel_ = v; }
     void setPressure(float v) { pressure_ = v; }
     void stopAll();                              // a fast fade on everything
+    void stopReading(const int16_t* lo, const int16_t* hi);   // the same on the hits whose sample lies in [lo, hi)
     void cut(int cutLane);                       // a fast fade on one lane's slices
     int active() const;          // hits sounding
     bool busy() const;           // a hit sounds, or the fade-out of a voice the pool took to another sampler still plays

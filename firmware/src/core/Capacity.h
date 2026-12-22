@@ -49,6 +49,7 @@ constexpr int kKitBank        = 16;    // kits held in RAM (app/Kit.h, C07): rea
 constexpr int kKitAlts        = 4;     // a kit's alternates for one role (design 16.7a: 3 to 4; content/kits/factory.json "alts")
 constexpr int kKitAltRows     = 128;   // kit and role pairs the card's /CATHODE/KITS/ALTS.TXT may name (the twelve factory kits use 76; 1.3 KB SDRAM)
 constexpr int kHotSet         = 40;    // alternate sounds held ready for the project's kit (app/HotSet.h): ten roles x kKitAlts (216 B each, 8.6 KB SDRAM)
+constexpr int kStarters       = 12;    // the deck's Starters (app/Starters.h): a row each on PROJECTS, after DEMO
 constexpr int kRowSlots       = 32;    // slots in the song row (app/Model.h Project::row): a Ground and how many times (4 B each)
 constexpr int kRowEvents      = 128;   // changes the song row holds, placed in its slots (Project::rowEvents; 10 B each)
 constexpr int kHandSlots      = 10;    // cards in the hand: one per lane key (design L15)

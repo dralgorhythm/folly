@@ -161,7 +161,7 @@ std::string facts() {
         const struct { const char* name; int v; } kRows[] = {
             {"lanes", cap::kLanes}, {"steps", cap::kMaxSteps}, {"grounds", cap::kGrounds}, {"ground bars", cap::kGroundBars}, {"voices", cap::kVoices},
             {"sampler voices", cap::kSamplerVoices}, {"locks per step", cap::kLocksPerStep}, {"chord slots", cap::kChordSlots}, {"undos", cap::kUndoLevels},
-            {"amps", cap::kAmpSlots}, {"song slots", kCardSlots}, {"factory songs", kFactoryProjects}, {"hand", cap::kHandSlots},
+            {"amps", cap::kAmpSlots}, {"song slots", kCardSlots}, {"starters", cap::kStarters}, {"hand", cap::kHandSlots},
         };
         for (const auto& r : kRows) s.row() << q(r.name) << ": " << r.v;
     }

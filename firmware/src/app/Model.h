@@ -493,16 +493,15 @@ bool lanePlays(const Project& pj, int lane);
 // The cutover's type flip (X04): the project everything runs on is the v10 one. (The namespace goes when the last stream has moved, X09.)
 using namespace v10;   // v10 is the model
 
-// The factory's projects (DEMO first), the boot and NEW projects, the demo play-through's and the board's stress scene, written on the v10 model
-// (FactoryProjects.cpp, X06).
-constexpr int kFactoryProjects = 3;   // in the firmware, ahead of the card's slots on PROJECT
-constexpr int kNewSlot = -kFactoryProjects - 1;   // MEMORY's first row, above the factory's: a new song dealt from a Starter (design 13, L15)
-const char* factoryProjectName(int i);
+// The firmware's own rows on PROJECTS, above the card's slots: DEMO, then a new song from each Starter. And the other projects the firmware
+// builds: the boot and empty projects, the demo play-through's and the board's stress scene, written on the v10 model (FactoryProjects.cpp, X06).
+constexpr int kFactoryProjects = 1 + cap::kStarters;
+constexpr int kDemoRow = -kFactoryProjects, kNewRow = kDemoRow + 1;   // DEMO's row, and the first new song's
+const char* factoryProjectName(int i);          // 0 is DEMO, 1.. a Starter
 void makeFactoryProject(int i, Project& pj);
 void makeDefaultProject(Project& pj);
 void makeNewProject(Project& pj);
 void makeDemoV0(Project& pj);
-void makeFactoryRow(int i, Project& pj);   // PROJECTS' FACTORY row i: DEMO is the demo set, the rest makeFactoryProject
 void makeDemo(Project& pj);          // the demo set (D02): boot loads it when there is no project (L17)
 void makeStressProject(Project& pj);
 void makeVoiceStressProject(Project& pj);   // the stress scene asking for more voices than the pool has (board K6)
