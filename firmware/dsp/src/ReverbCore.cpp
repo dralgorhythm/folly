@@ -198,7 +198,8 @@ namespace nemesis::dsp
         // for uncorrelated lines. Both are pure scale factors; nothing in §0 fixes them.
         const Real m = static_cast<Real> (numLines_);
         inputGain_ = 1.0 / std::sqrt (m);
-        tapGain_ = std::sqrt (2.0 / m);
+        constexpr Real kTapLift = 1.12; // FIREFORK B17: what the shared mode added, so the level is as it was
+        tapGain_ = std::sqrt (2.0 / m) * kTapLift;
 
         dirty_ = true;
         reset();
