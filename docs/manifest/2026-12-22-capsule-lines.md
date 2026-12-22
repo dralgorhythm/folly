@@ -1,0 +1,1 @@
+| 2026-12-22 | R22 | Every screen reference with the lower strip: the two lines in the side capsules move up, the tempo and bar count by 3 px and PLAY and the Ground by 2 px | The tempo and bar count touched the capsules' lower edge on every page (design audit) | Integrator, row R22 of the release review |
