@@ -19,6 +19,7 @@
 // single hit on a random strip, quieter than any star and rank 3, so Energy takes it first (kernel-bounds: a surprise, not a downbeat).
 #include "worlds/Constellation.h"
 
+#include "core/Cold.h"
 #include "core/Id.h"
 #include "core/Random.h"
 
@@ -192,6 +193,19 @@ uint8_t rankOf(uint8_t mag, uint8_t limit) {
 void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   // ConstellationFace.cpp
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                // ConstellationFace.cpp too (the WORLD page)
 
+// What the hand steps through (World.h KnobStop).
+DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
+    static constexpr const char* kSkyName[kSkies] = {"ZODIAC", "LODGES", "NAKSHATRAS"};
+    static constexpr const char* kSpeedName[kSpeeds] = {"1/2", "1/4", "1/8", "1/16"};
+    const uint8_t v = knobs[knob];
+    switch (knob) {
+        case kSky: return {(uint8_t)skyOf(v), 0, kSkyName[skyOf(v)]};
+        case kSpeed: { const int i = v * kSpeeds / 128; return {(uint8_t)i, 0, kSpeedName[i]}; }
+        case kTilt: return {(uint8_t)(tiltCentre(v) - tiltCentre(0)), (int16_t)tiltCentre(v)};
+        default: return {(uint8_t)(limitMag(v) - kMag1), v};
+    }
+}
+
 const WorldDesc kDesc = {
     core::unit::Constellation, "Constellation",
     {{"SKY", 0}, {"SPEED", 48}, {"TILT", 64}, {"LIMIT", 70}},
@@ -200,7 +214,7 @@ const WorldDesc kDesc = {
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
     reset, tick, draw, face,
-    kPreset, kPresets, Ear::Deaf, 3,
+    kPreset, kPresets, Ear::Deaf, 3, stop,
 };
 
 // Named for the sky each turns (and the last for its hush): a beat a sector for the zodiac, an 8th for the moon's 28 and 27, the

@@ -102,6 +102,15 @@ constexpr uint8_t kNoChannel = 0xFF;
 // A preset is a name and the four knob values; the host owns CYCLE/MISCHIEF/QUANTIZE.
 struct WorldPreset { const char* name; uint8_t knobs[kKnobs]; };
 
+// Where a knob stands among the settings that differ (additive to C2). Many knobs have few: METHOD has four in 0..127, so its value alone leaves 31
+// clicks in a row that change nothing. The hand, a learned controller and the page go by `at`; what is stored, and what tick() reads, is the value.
+// Each setting is one unbroken run of values: the first run starts at value 0, the last ends at 127, and none comes twice.
+struct KnobStop {
+    uint8_t     at;               // the setting's place under the hand: 0 at value 0, the highest at value 127, none left out between
+    int16_t     shows;            // the number the page shows
+    const char* word = nullptr;   // or the name players use for it, a constant
+};
+
 // What a world does with its input bus: nothing, something more, or nothing at all without one.
 enum class Ear : uint8_t { Deaf, Listens, Needs };
 
@@ -127,6 +136,7 @@ struct WorldDesc {
     uint8_t     presets = 0;
     Ear         ear = Ear::Deaf;
     uint8_t     first = 0;                              // the channel a lane new to it plays: one that is never quiet for long
+    KnobStop  (*stop)(const uint8_t* knobs, int knob) = nullptr;   // pure, and never from the audio interrupt; `knobs` whole, as one can set how many another has. Null: every value is a stop
 };
 
 }   // namespace worlds
