@@ -206,6 +206,7 @@ class Sequencer {
 #endif
         for (int k = 0; k < n; ++k) {
             const StepLock& sl = g.locks[first + k];
+            if (sl.key < kLockColour && (tp_.songKit.lanes >> li & 1)) continue;   // (another engine's: the song's kit is on)
             if (sl.key == lockKeyOfStep(LS_CHORD)) r.chord = sl.value;
             else if (sl.key == lockKeyOfStep(LS_INV)) r.inv = sl.value;
             else if (sl.key == lockKeyOfStep(LS_SPREAD)) r.spread = sl.value;
@@ -380,6 +381,7 @@ class Sequencer {
     uint16_t took_ = 0;   // a bit per landSubject (app/Take.h) the take set on this line: the row leaves those to the hand
     bool tookIt(const core::Landing& l) const;
     void rowEnter(core::Tick t);   // the row is entered at its cursor: what the slots before it left down is down
+    void rowKit(core::Tick t, uint8_t kit);       // the slot's kit lands, or the player's own comes back (0)
     void rowLeave(core::Tick t);   // what the row moved (mutes, cards, FILL) goes home
     uint32_t gen_ = 0;            // Transport::playGen when this run started
     uint32_t fxToken_ = 0;

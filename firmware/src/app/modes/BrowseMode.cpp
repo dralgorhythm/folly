@@ -88,6 +88,7 @@ void BrowseMode::loadKit(bool now) {
     const char* name = kitName(row);
     if (!name) return;
     Transport& tp = p_.transport();
+    if (tp.songKit.on) { p_.say(Toast::SongHasKit); return; }   // (the lane's own sounds are at home until the song stops)
     if (kitPending(tp.kit)) { p_.say(Toast::KitLanding); return; }
     if (row < factoryKits()) {
         if (!factoryKitInto(kFactoryKits[row].id, kit_)) return;
@@ -126,6 +127,7 @@ void BrowseMode::loadAlt(bool now) {
     const HotSound* h = alt(idx_);
     if (!h) return;
     Transport& tp = p_.transport();
+    if (tp.songKit.on) { p_.say(Toast::SongHasKit); return; }   // (the lane's own sounds are at home until the song stops)
     if (kitPending(tp.kit)) { p_.say(Toast::KitLanding); return; }
     Project& pj = p_.project();
     const int pi = p_.curSound();
@@ -267,6 +269,7 @@ void BrowseMode::preview() {
 void BrowseMode::load() {
     const int it = item(idx_);
     if (it < 0) { p_.say(p_.isSamplerPart(p_.curSound()) && !p_.samples().count ? Toast::NoSamplesOnCard : Toast::NoPresetsHere); return; }
+    if (p_.transport().songKit.on) { p_.say(Toast::SongHasKit); return; }
     Project& pj = p_.project();
     if (p_.isSamplerPart(p_.curSound())) {
         const int li = p_.curLaneIndex();
