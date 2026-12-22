@@ -10,7 +10,7 @@
 namespace app {
 
 constexpr int kLiltStep = 5;            // a click of the knob, in %
-constexpr float kAccentFloor = 0.4f;   // (-8 dB: under it a hat's quiet hits drop out of a mix, by ear on the host)
+constexpr float kAccentFloor = 0.4f;   // (-8 dB: a first setting, not yet judged by ear on the board)
 
 // Whether a hit on step `step` (counted from PLAY, the nearest to where the hit falls) is one ACCENT lifts
 constexpr bool accentLifts(int accent, uint32_t step) { return step % (accent > 0 ? 3u : 4u) == 0; }
