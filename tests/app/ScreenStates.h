@@ -243,6 +243,13 @@ inline const ScreenStateList& screenStates() {
              r.stepNext(); r.st(0, 2).flags = kStepOn; r.lock(0, 0, lockKey(PG_FLT1, 1), 90); r.chord(0, 4, 1);
              r.shiftKey(Key::Right); r.shiftKey(Key::Right);
          }},
+        {"play_lit", [](Rig& r) {   // HOME while it sounds: lanes 1, 4 and 8 just hit, 9 a moment ago; Energy at PEAK, a third of the bar gone
+             r.tp.playing = 1; r.tp.shownStep = 5; r.tp.energy = EN_PEAK;
+             r.sv.now += 1000;
+             for (int li : {0, 3, 7}) r.tp.hitAtMs[li] = r.sv.now;
+             r.tp.hitAtMs[8] = r.sv.now - 100;
+             r.ui->tick();
+         }},
         {"step_melody", [](Rig& r) {   // STEPS with a tune on it: notes up and down, loud and soft, long and short, one by chance, one a chord
              r.stepNext(); r.lane(0).source = SRC_STEPS;
              const int note[] = {0, 7, 12, 10, 3, 5, 15, 12}, vel[] = {120, 70, 100, 40, 127, 60, 110, 90}, gate[] = {28, 16, 56, 10, 30, 20, 90, 12};
@@ -557,7 +564,7 @@ inline size_t renderScreen(const std::string& name, const ScreenSetup& setup, st
     fb.assign((size_t)gfx::kWidth * gfx::kHeight, 0);
     Rig r;
     setup(r);
-    if (name.rfind("picker", 0) != 0 && name != "tracker_toast" && name.rfind("prism", 0) != 0 && name.rfind("_body_play") == std::string::npos) r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; the picker's are part of the picture, PRISM's and the struck engines' faces read a note's age)
+    if (name.rfind("picker", 0) != 0 && name != "tracker_toast" && name != "play_lit" && name.rfind("prism", 0) != 0 && name.rfind("_body_play") == std::string::npos) r.sv.now += 1500;   // past the toasts the setup raised (the "toast" state raises its own last; HOME lit reads its hits' ages; the picker's are part of the picture, PRISM's and the struck engines' faces read a note's age)
     if (name == "toast") r.ui->say(Toast::LaneMuted, 1);
     gfx::Canvas cv(arena, sizeof(arena));
     r.ui->settle();

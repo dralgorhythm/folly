@@ -38,7 +38,7 @@ static void drawLaneStrip(Canvas& cv, const Ui& ui, const TransportView& tp, int
 
 // The steps as notes on a field, a column each: a block as high up as its note, as long as its gate (past its column when the note rings on) and
 // as thick and bright as it is loud. A chord is a block per note. A chance under 100% makes the block see-through in a dashed outline,
-// with the figure over it. A step that is off keeps a thin mark where its note would be, and a
+// with the figure over it. A step that is off keeps a thin mark where its note would be (the picked one, a dashed block), and a
 // keyboard on its side at the left holds the picked step's notes down. The knobs have the picked step's numbers.
 static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, uint32_t lc, uint32_t acc, int ph) {
     constexpr int kCols = 8, kColX = 110, kPitch = 104, kColW = 98;   // eight steps a page
@@ -106,6 +106,7 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, uint32_
         // the step's key: its number, lit when it plays, and its locks
         cv.fill(x, kChipY, kColW, kChipH, st.on ? lc : kStepOff, 255, 4);
         if (st.ov) cv.stroke(x, kChipY, kColW, kChipH, 3, kWhite, false, 119, 4);
+        if (st.on || i == ui.cursor()) cv.fill(x + 4, kChipY + kChipH - 6, (kColW - 8) * st.c.vel / 127, 3, st.on ? kDark : kDim, 170);   // how loud, to the click
         if (i == ph) cv.fill(x, kChipY + kChipH - 4, kColW, 4, kWhite, 255, 2);
         Text t;
         t.num(i + 1);
@@ -124,9 +125,13 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, uint32_
         const int x = kColX + c * kPitch;
         const StepView st = stepView(g, li, s0 + c, tp.fill, smp);
         const int n = notesOf(st, notes);
-        if (!st.on) { cv.fill(x + 6, noteY(notes[0]) - 1, 26, 3, kOffText, 255, 1); continue; }
+        if (!st.on && s0 + c != ui.cursor()) { cv.fill(x + 6, noteY(notes[0]) - 1, 26, 3, kOffText, 255, 1); continue; }
         const int w = clampi(st.c.gate * kPitch / 32, 10, kCols * kPitch) - 6, loud = 6 + st.c.vel * 18 / 127, h = n > 1 ? loud * 2 / 3 : loud;
         const uint32_t col = s0 + c == ph ? mix(kWhite, lc, 150) : mix(lc, kScreenBg, 90 + st.c.vel * 165 / 127);   // sounding: it lights up
+        if (!st.on) {   // the picked step, off: the block it would be, so its knobs are seen to turn
+            for (int k = 0; k < n; ++k) cv.stroke(x, noteY(notes[k]) - h / 2, w, h, 2, mix(lc, kScreenBg, 60 + st.c.prob), true, 255, 3);
+            continue;
+        }
         const int sure = st.c.prob >= 100 ? 255 : 40 + st.c.prob * 3 / 2;
         cv.fill(x, noteY(notes[0]), w, kBot - noteY(notes[0]), lc, sure / 5);   // its light, down to the floor
         for (int k = 0; k < n; ++k) {
