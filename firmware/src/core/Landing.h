@@ -20,7 +20,7 @@ enum class LandKind : uint8_t {
     CardLift,      // the card on table slot `a` (CardSlot) lifts; the one it covered comes back. `v` = the card meant: under another by then, it goes
                    // from there and the one on top stays; gone, nothing lifts. 0 (an older song's, Round's): whichever is on top
     Chord,         // a tapped chord (H04b, HARMONY held + a lane key): `a` = degree 0..6, | kChordTapBorrow; `v` bit 0 = REC: write it into the slot
-    KitSwap,       // the staged kit lands (app/KitSwap.h): every lane's sound and the effects; `v` = the swap's count (Transport::kit.posted)
+    KitSwap,       // the staged kit lands (app/KitSwap.h): every lane's sound and the effects, or with `a` = lane + 1 that lane's sound alone; `v` = the swap's count (Transport::kit.posted)
     PhraseNow,     // lane `a` takes its phrase (LaneHead::phrase) at this step line, not the next bar line (SHIFT + PHRASE or KIND on SOURCE)
     MuteSet,       // lane `a` is muted (`v` 1) or sounds (`v` 0): the song row's mute (app/Row.h). A state, not a flip, so a row plays the same
                    // whatever the hand did to that lane before it

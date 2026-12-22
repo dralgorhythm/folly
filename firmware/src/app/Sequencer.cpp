@@ -1066,8 +1066,9 @@ DBOY_COLD void Sequencer::kitLand(core::Tick t, const core::Landing& l) {
     KitSwapLog& k = tp_.kit;
     if (k.staged && (uint8_t)l.v == k.posted) {
         songKitHome(pj_, tp_);   // (a kit by hand is the project's; the song's comes back on the next bar)
-        k.engineLanes = landKit(pj_, tp_, *k.staged);
-        performers_.knobs().kitLanded();
+        const int lane = l.a && l.a <= kLanes ? l.a - 1 : -1;   // (an alternate: that lane alone)
+        k.engineLanes = landKit(pj_, tp_, *k.staged, lane);
+        if (lane < 0) performers_.knobs().kitLanded();
         performers_.drop();   // (what glided was the old kit's)
         soundsLanded_ = true;
         tp_.landed = tp_.landed + 1;
