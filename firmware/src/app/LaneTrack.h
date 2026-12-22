@@ -13,6 +13,7 @@ struct LaneTrack {
     static constexpr int kPlaces = 64;     // places along the lane: a quarter step at 16 steps
     static constexpr uint8_t kBefore = 0x80;   // played in the pass before this one: the playhead has not reached it again
     uint8_t at[kPlaces] = {};              // 0 nothing, else the loudest hit there, 1..127, and kBefore
+    int8_t note[kPlaces] = {};             // and its note as the ring has it (a KEY or CHORD lane: notches from BASE)
 };
 
 inline bool playsByItself(const LaneHead& l) { return l.source == SRC_WORLD || l.source == SRC_FOLLOW || l.source == SRC_PHRASE; }
@@ -31,9 +32,10 @@ inline void trackOf(const HitRing& ring, int lane, const LaneHead& l, int ground
         if (back < 0 || back == n || ringGround(h) != ground) continue;   // decided ahead, or of another Ground
         if (!steps && h.step != kNoStep && l.source != SRC_PHRASE) continue;        // a step of its own: its cell shows it
         const int step = back <= now ? now - back : now - back + n;
-        uint8_t& p = out.at[(uint32_t)(step * cap::kTicksPerStep + (int)(t % cap::kTicksPerStep)) * LaneTrack::kPlaces / (uint32_t)(n * cap::kTicksPerStep)];
+        const uint32_t x = (uint32_t)(step * cap::kTicksPerStep + (int)(t % cap::kTicksPerStep)) * LaneTrack::kPlaces / (uint32_t)(n * cap::kTicksPerStep);
+        uint8_t& p = out.at[x];
         const uint8_t vel = h.vel > 127 ? 127 : h.vel ? h.vel : 1;
-        if (vel > (p & 0x7f)) p = (uint8_t)(vel | (back <= now ? 0 : LaneTrack::kBefore));
+        if (vel > (p & 0x7f)) { p = (uint8_t)(vel | (back <= now ? 0 : LaneTrack::kBefore)); out.note[x] = h.note; }
     }
 }
 

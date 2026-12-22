@@ -1,12 +1,74 @@
 #include "app/modes/HarmonyMode.h"
 
 #include "app/Panel.h"
+#include "worlds/Registry.h"
 
 namespace app {
 
+namespace {
+// ADVANCE's stops: 0 the BAR, then every channel of the world in slot A, then of B's (an empty slot has none)
+int channelsOf(const Ground& g, int slot) {
+    const worlds::WorldDesc* d = worlds::find(g.worlds[slot].type);
+    return d ? d->channels : 0;
+}
+int advanceStops(const Ground& g) {
+    int n = 1;
+    for (int s = 0; s < cap::kWorldSlots; ++s) n += channelsOf(g, s);
+    return n;
+}
+int advanceStop(const Ground& g) {   // -1: a world or channel the Ground no longer has
+    if (g.prog.advance != ADV_WORLD) return 0;
+    int n = 1;
+    for (int s = 0; s < g.prog.world && s < cap::kWorldSlots; ++s) n += channelsOf(g, s);
+    return g.prog.world < cap::kWorldSlots && g.prog.channel < channelsOf(g, g.prog.world) ? n + g.prog.channel : -1;
+}
+}  // namespace
+
 void HarmonyMode::bindings(Bind b[8]) const {   // count-ok: ModeController's eight knobs
-    static constexpr BD kRows[] = {BD::Key, BD::Scale, BD::ProgStack, BD::ProgSpread, BD::ProgRate, BD::ProgLength, BD::ProgWander, BD::ProgAdvance};
+    static constexpr BD kRows[] = {BD::Key, BD::Scale, BD::ProgStack, BD::ProgSpread, BD::ProgRate, BD::ProgLength, BD::ProgWander};
     for (int i = 0; i < (int)(sizeof(kRows) / sizeof(kRows[0])); ++i) setBind(b, i, kRows[i]);
+    setBind(b, (int)(sizeof(kRows) / sizeof(kRows[0])), Advance);
+}
+
+bool HarmonyMode::describe(const Bind& bd, int, Cell& c) const {
+    if (bd.id != Advance) return false;
+    const Ground& g = p_.pattern();
+    const int at = advanceStop(g), n = advanceStops(g);
+    c.label.add("ADVANCE");
+    if (n == 1 && at == 0) { c.dis = true; c.why = Toast::NoWorldInSlot; }
+    if (at == 0) c.value.add("BAR");
+    else if (at < 0) c.value.add("NOTHING");   // (its world has gone: the chords stay where they are)
+    else {
+        const worlds::WorldDesc* d = worlds::find(g.worlds[g.prog.world].type);
+        const char* name = d->channelName[g.prog.channel];
+        c.value.add(g.prog.world ? "B " : "A ").add(name ? name : "?");
+    }
+    c.bar = n > 1 && at > 0 ? at / (float)(n - 1) : 0.0f;
+    return true;
+}
+
+bool HarmonyMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
+    if (bd.id != Advance) return false;
+    const int at = advanceStop(p_.pattern());
+    lo = 0;
+    value = at < 0 ? 0 : at;
+    hi = advanceStops(p_.pattern()) - 1;
+    return true;
+}
+
+bool HarmonyMode::apply(const Bind& bd, int d) {
+    if (bd.id != Advance) return false;
+    Ground& g = p_.pattern();
+    const int at = advanceStop(g), n = advanceStops(g);
+    int to = clampi((at < 0 ? 0 : at) + (d > 0 ? 1 : -1), 0, n - 1);
+    g.prog.advance = to ? ADV_WORLD : ADV_BAR;
+    if (!to) return true;
+    --to;
+    int s = 0;
+    while (to >= channelsOf(g, s)) to -= channelsOf(g, s++);
+    g.prog.world = (uint8_t)s;
+    g.prog.channel = (uint8_t)to;
+    return true;
 }
 
 int HarmonyMode::slot() const {
@@ -53,6 +115,12 @@ bool HarmonyMode::key(Key k) {
             return true;
         }
         case Key::Ok:
+            if (p_.ps.shift) {
+                p_.undoing().name("TURNAROUND");
+                pg.turnaround ^= 1;
+                p_.say(pg.turnaround ? Toast::TurnaroundOn : Toast::TurnaroundOff);
+                return true;
+            }
             pg.slots[slot()].flags ^= kSlotBorrow;
             p_.say(pg.slots[slot()].flags & kSlotBorrow ? Toast::Borrowed : Toast::InKey);
             return true;
