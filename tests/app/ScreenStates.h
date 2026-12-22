@@ -248,6 +248,11 @@ inline const ScreenStateList& screenStates() {
              r.stepNext(); r.st(0, 2).flags = kStepOn; r.lock(0, 0, lockKey(PG_FLT1, 1), 90); r.chord(0, 4, 1);
              r.shiftKey(Key::Right); r.shiftKey(Key::Right);
          }},
+        {"play_mixed", [](Rig& r) {   // HOME's blocks: LEVEL is their height, FILTER takes their top or their foot
+             namespace col = engines::colour;
+             const int16_t level[] = {0, -60, -120, -200, -300, 0, -60, -30, 0, -90}, filter[] = {0, 0, 0, 0, 0, -500, -800, 400, 700, -300};
+             for (int i = 0; i < kSounds; ++i) { r.sound(i).colour[col::LEVEL] = level[i]; r.sound(i).colour[col::FILTER] = filter[i]; }
+         }},
         {"play_lit", [](Rig& r) {   // HOME while it sounds: lanes 1, 4 and 8 just hit, 9 a moment ago; Energy at PEAK, a third of the bar gone
              r.tp.playing = 1; r.tp.shownStep = 5; r.tp.energy = EN_PEAK;
              r.sv.now += 1000;
