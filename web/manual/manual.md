@@ -504,7 +504,9 @@ To take a card of yours to another song, pick it on the table and press {{key:CO
 - {{key:SHIFT}} with {{knob:PROJECTS/ROW}} goes from one end of the shelf to the other in four stops: `DEMO`, the new songs, yours, and `EXPORT`.
 - {{key:OK}} loads the tape. {{key:UNDO}} brings back the song you were on, with every change you had made. While a song has unsaved changes, a small red dot sits beside the page name on every page, and its tape here says NOT SAVED.
 - While a song plays, the next one comes in without a stop. The old song plays to the end of its bar, and the new one starts on that bar line. {{key:UNDO}} changes back the same way, on the bar, and {{key:SHIFT}} with {{key:UNDO}} brings the new one again.
-- {{key:SHIFT}} with {{key:OK}} saves. If another song is there, it asks first.
+- {{key:SHIFT}} with {{key:OK}} saves. If another song is there, it asks first. On the song's own tape it saves over the version from before, which can't come back.
+- To keep both versions, turn {{knob:PROJECTS/ROW}} to an empty tape and save there. The new one gets the next number in its name.
+- {{key:COPY}} holds the saved song on the row, and {{key:PASTE}} makes a second one of it, in an empty tape. What you changed since its last save is not in the copy.
 - {{key:CLEAR}}, twice, deletes one of your songs from the card.
 
 The first save after you switch on takes some seconds, because Folly checks the whole card before it writes. The music plays on.
