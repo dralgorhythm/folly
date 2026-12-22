@@ -87,6 +87,28 @@ static void testRoundTrip() {
     printf("  full project: %zu bytes\n", f1.size());
 }
 
+// A Ground saved before Ground::flatNinths plays its MIN9 steps as it did; one with none takes the smoother ninth from its first.
+static void testOldNinths() {
+    int min9 = 0;
+    while (app::kChords[min9].count != app::kNinth) ++min9;
+    for (int chord : {min9, 1}) {
+        makeProject(a, registryParams);
+        a.grounds[0].steps[stepPos(3, 5)].flags = kStepOn;
+        setLock(a.grounds[0], stepPos(3, 5), lockKeyOfStep(LS_CHORD), (int16_t)chord);
+        sanitize(a, registryParams);
+        std::vector<uint8_t> f = save(a);
+        ok(load(f, b) && !b.grounds[0].flatNinths && !memcmp(&a, &b, sizeof a), "a song written now has today's ninth");
+        const size_t gr = (size_t)findSection(f, kTagGround), rec = gr + 12 + 1;   // (the section's head, the Ground's number, then its first record)
+        const int len = f[rec] | f[rec + 1] << 8, size = f[gr + 8] | f[gr + 9] << 8;
+        f.erase(f.begin() + (long)rec + 2 + len - 1);
+        f[rec] = (uint8_t)(len - 1);
+        f[gr + 8] = (uint8_t)(size - 1); f[gr + 9] = (uint8_t)((size - 1) >> 8);
+        restamp(f);
+        ok(load(f, b) && b.grounds[0].flatNinths == (chord == min9), "an older one keeps its own, where it has one");
+        ok(load(save(b), a) && a.grounds[0].flatNinths == (chord == min9), "through another save");
+    }
+}
+
 static void testLocksAreParamIds() {
     makeProject(a, registryParams);
     setEngine(a, 3, core::unit::Metal, registryParams);
@@ -1202,6 +1224,7 @@ int main() {
     testHarmony();
     testOldFile();
     testRoundTrip();
+    testOldNinths();
     testLocksAreParamIds();
     testUnknowns();
     testFxLocks();

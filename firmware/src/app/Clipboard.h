@@ -7,8 +7,9 @@
 
 // The panel's copy/paste storage, split out of Ui: one lane, one Ground and one minted card can be held at a time, each in its own slot (copying a lane leaves the
 // Ground held). They outlive a load, which is how any of them reaches another song. A lane is its head, its steps and its steps' locks; the sound stays with the lane it is pasted on (lane = sound, so only an engine
-// lock that names the same engine travels: Ui decides). It stores and hands back; which key was pressed, what is pasted over what, the undo snapshot
-// and the toasts stay with Ui. Big (a Ground): the board allocates the Ui, and with it this, in SDRAM. Header only. Main loop only.
+// lock that names the same engine travels: Ui decides). The phrases it plays come along, because another song's table lacks them, and so do a Ground's
+// sounds, for a lane that has none there. It stores and hands back; which key was pressed, what is pasted over what, the undo snapshot
+// and the toasts stay with Ui. Big (a Ground): the board allocates the Ui, and with it this, in SDRAM. Main loop only.
 namespace app {
 
 struct LaneClip {
@@ -17,27 +18,50 @@ struct LaneClip {
     StepLock locks[cap::kGroundLocks];   // pos is the step (0..kMaxSteps-1), not a pool position
     int nLocks = 0;
     UnitId engine = core::kNoUnit;       // the sound it was copied from played this: an engine lock means nothing to another engine
+    Phrase phrase{};                     // the one it plays (id 0: none)
+};
+
+struct GroundClip {
+    Ground ground;
+    Phrase phrases[cap::kLanes];   // what each lane plays from its song's table (id 0: nothing)
+    Sound sounds[cap::kLanes];
+};
+
+// What a paste could not bring, or a player should hear about.
+struct Pasted {
+    bool phrases = true;   // false: the table was full, and a lane is silent
+    uint16_t took = 0;     // the lanes that had no sound here and took the one they were copied with
+    bool other = false;    // a lane that plays has another sound here than there
 };
 
 class Clipboard {
 public:
     // ---- lane
     bool hasLane() const { return hasLane_; }
-    void putLane(const Ground& g, int lane, UnitId engine) {
+    void putLane(const Project& pj, int ground, int lane) {
+        const Ground& g = pj.grounds[ground];
         lane_.head = g.lanes[lane];
         memcpy(lane_.steps, &g.steps[stepPos(lane, 0)], sizeof(lane_.steps));
         lane_.nLocks = 0;
         for (int i = 0; i < g.nLocks; ++i)
             if (g.locks[i].pos / kMaxSteps == lane) { lane_.locks[lane_.nLocks] = g.locks[i]; lane_.locks[lane_.nLocks++].pos = (uint16_t)(g.locks[i].pos % kMaxSteps); }
-        lane_.engine = engine;
+        lane_.engine = pj.sounds[lane].engine;
+        phraseOf(pj, lane_.head, lane_.phrase);
         hasLane_ = true;
     }
     const LaneClip& lane() const { return lane_; }
 
     // ---- pattern (a Ground)
     bool hasPattern() const { return hasPattern_; }
-    void putPattern(const Ground& p) { pattern_ = p; hasPattern_ = true; }
-    const Ground& pattern() const { return pattern_; }
+    void putPattern(const Project& pj, int ground) {
+        pattern_.ground = pj.grounds[ground];
+        for (int l = 0; l < cap::kLanes; ++l) {
+            phraseOf(pj, pattern_.ground.lanes[l], pattern_.phrases[l]);
+            pattern_.sounds[l] = pj.sounds[l];
+        }
+        hasPattern_ = true;
+    }
+    const GroundClip& pattern() const { return pattern_; }
 
     // ---- a card of the player's own (app/Mint.h): whole, so it can be made again in another song
     bool hasCard() const { return card_.id != 0; }
@@ -45,9 +69,15 @@ public:
     const MintedCard& card() const { return card_; }
 
 private:
+    static void phraseOf(const Project& pj, const LaneHead& h, Phrase& out) {
+        const Phrase* ph = h.source == SRC_PHRASE ? phraseAt(pj, h.phrase) : nullptr;
+        if (ph) out = *ph;
+        else out.id = 0;
+    }
+
     MintedCard card_{};
     LaneClip lane_;
-    Ground pattern_;
+    GroundClip pattern_{};
     bool hasLane_ = false, hasPattern_ = false;
 };
 
@@ -66,6 +96,12 @@ inline bool pasteLane(Ground& g, int lane, const LaneClip& c, UnitId engine) {
     }
     return all;
 }
+
+// The held phrase `ph` in `pj`'s table: its id there, 0 when every place is played. One of the player's own (MINE 1) gets a free number when this song's
+// of that number is another. `spare`: ids that keep their places though no lane plays them.
+uint16_t bringPhrase(Project& pj, const Phrase& ph, const uint16_t* spare = nullptr, int nSpare = 0);
+// Lay the held Ground over Ground `to`, with its phrases, and its sounds on the lanes that have none here. The caller holds the audio.
+Pasted pasteGround(Project& pj, int to, const GroundClip& c, const uint16_t* spare = nullptr, int nSpare = 0);
 
 }  // namespace app
 

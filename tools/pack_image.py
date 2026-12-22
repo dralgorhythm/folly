@@ -4,8 +4,8 @@ some code) behind the firmware image, and checks it.
 
     tools/pack_image.py ELF            the build runs this: adds it, packed, to the end of the .bin beside ELF, and fails if that is more than the flash
     tools/pack_image.py ELF --check    fails when an interrupt can reach packed code or a packed table (it may cut in before the unpacking, and must not
-                                       wait for SDRAM), and when the firmware's own unpacking, run in an emulated core on the .bin, leaves anything
-                                       but what the linker made (needs `pip install unicorn`)
+                                       wait for SDRAM), or a static constructor can, and when the firmware's own unpacking, run in an emulated core on the .bin, leaves anything
+                                       but what the linker made (needs `pip install unicorn`). Warns when its part of the SDRAM is nearly full
 
 The packed form: a CRC-32, then LZMA (Python's own, no header). memory/Packed.cpp is the other end: change both or neither.
 """
@@ -14,8 +14,9 @@ import argparse, importlib.util, lzma, os, re, struct, subprocess, sys, tempfile
 import stack_check
 
 LC, LP, PB = 3, 1, 1
-INTERRUPTS = r"(IRQHandler|Fault_Handler|NMI_Handler|SysTick_Handler|HAL_\w+Callback|Error_Handler)$"
+EARLY = r"^_GLOBAL__sub_I_|(IRQHandler|Fault_Handler|NMI_Handler|SysTick_Handler|HAL_\w+Callback|Error_Handler)$"   # the interrupts, and the static constructors, which run before the unpacking
 STACK = 0x20020000   # the end of DTCM (_estack)
+NEARLY_FULL = 0.9    # of PACKED_BYTES: every new text goes there, and past its end nothing links
 STUCK = 60_000_000   # microseconds the emulated unpacking may take (3 s on a slow machine)
 
 
@@ -46,12 +47,12 @@ def pack(elf):
 
 
 def reached(elf):
-    """([an interrupt's way into the packed code], [(function an interrupt runs, the packed table it names)])"""
+    """([an interrupt's way into the packed code], [(function an interrupt runs, the packed table it names, itself or through a table in flash)])"""
     image = stack_check.Image(elf)
     image.link()
     at = symbols(elf)
     packed = lambda a: at["_spacked"] <= a < at["_epacked"]
-    way = {f: (n,) for f, n in image.name.items() if re.search(INTERRUPTS, n)}
+    way = {f: (n,) for f, n in image.name.items() if re.search(EARLY, n)}
     todo, code = list(way), []
     while todo:
         f = todo.pop()
@@ -63,7 +64,29 @@ def reached(elf):
                 else:
                     todo.append(t)
     table = {a: n for n, a in at.items() if packed(a) and n != "_spacked"}   # (a text has no name of its own: an interrupt may hold a pointer to one)
-    return code, [(image.name[f], table[a]) for f, a in named(elf) if f in way and a in table]
+    held = tables(elf)
+    found, seen = set(), set()
+    todo = [(f, a) for f, a in named(elf) if f in way]
+    while todo:
+        f, a = todo.pop()
+        if a in table:
+            found.add((image.name[f], table[a]))
+        elif (f, a) not in seen:
+            seen.add((f, a))
+            todo += [(f, b) for b in held.get(a, ())]
+    return code, sorted(found)
+
+
+def tables(elf):
+    """{a table in flash, by where it starts and, when no other starts there, where it ends (a loop may name only that): the addresses it holds}"""
+    image, base = open(os.path.splitext(elf)[0] + ".bin", "rb").read(), symbols(elf)["g_pfnVectors"]
+    held, ends = {}, {}
+    for line in subprocess.run(["arm-none-eabi-nm", "-S", elf], capture_output=True, text=True, check=True).stdout.splitlines():
+        if m := re.match(r"([0-9a-f]{8}) ([0-9a-f]{8}) [RrVu] ", line):
+            at, size = int(m[1], 16), int(m[2], 16)
+            if base <= at < base + len(image):
+                held[at] = ends[at + size] = {struct.unpack_from("<I", image, p - base)[0] for p in range(at + 3 & ~3, at + size - 3, 4)}
+    return ends | held
 
 
 def named(elf):
@@ -102,12 +125,17 @@ def unpacked(elf):
 
 
 def check(elf):
-    code, tables = reached(elf)
+    at = symbols(elf)
+    used, room = at["_epacked"] - at["_spacked"], at["PACKED_BYTES"]
+    print(f"packed: {used} B of the {room} B kept for it in SDRAM ({used / room:.0%})")
+    if used > NEARLY_FULL * room:
+        print("::warning::What is unpacked to SDRAM nearly fills its part: double PACKED_BYTES in firmware/CMakeLists.txt before it stops linking")
+    code, read = reached(elf)
     for way in code:
-        print("FAIL an interrupt reaches packed code: " + " -> ".join(n[:60] for n in way))
-    for f, t in tables:
-        print(f"FAIL an interrupt reads a packed table: {f[:90]} names {t}")
-    if code or tables:
+        print("FAIL an interrupt or a static constructor reaches packed code: " + " -> ".join(n[:60] for n in way))
+    for f, t in read:
+        print(f"FAIL an interrupt or a static constructor reads a packed table: {f[:90]} names {t}")
+    if code or read:
         print("Take it out of .packed (firmware/platform: STM32H723ZGTX_FLASH.ld, packed_code.ld).")
         return 1
     if not importlib.util.find_spec("unicorn"):

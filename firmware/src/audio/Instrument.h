@@ -33,13 +33,6 @@ namespace audio {
 
 // Bitmask of cost::Action that the degrade ladder has applied to a part (1 << action).
 using ActionMask = uint16_t;
-inline ActionMask actionsAt(const cost::Step* ladder, int steps, int level, int part) {
-    ActionMask m = 0;
-    for (int i = 0; i < level && i < steps; ++i)
-        if (ladder[i].part == part) m |= (ActionMask)(1u << (int)ladder[i].action);
-    return m;
-}
-
 class Instrument : public AudioRenderer, public app::NoteSink {
    public:
     // Allocates the engines and the tables (SDRAM on the board): before the audio starts.
@@ -261,6 +254,12 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int sendOn(const app::NoteStart& n);      // a sent-note slot + 1, or 0
     void sendOff(int slot);
     void sendAllOff();
+    // What the ladder has taken `level` rungs up: each sound as it runs there, and the actions of every part (the shared effects are the last).
+    struct Taken {
+        cost::PartState sound[app::kSounds];
+        ActionMask actions[app::kSounds + 1];
+    };
+    void takenAt(int level, Taken& out);
     void syncParts();
     int allocNote(int part, int midi, bool live);   // a slot, or -1
     bool queue(const Ev& e);
@@ -296,10 +295,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint16_t sustain_ = 0;            // the channels whose pedal is down, bit 0 is channel 1
     uint32_t tick_ = 0, outTicks_ = 0, sinceTick_ = 0, sincePulse_ = 0, pulsePeriod_ = 0, beatFrames_ = 0, beatTicks_ = 0;
     int32_t halfIn_ = 0, pulseLeft_ = 0;
-    double outIn_ = 0;
+    double outAt_ = -1.0;   // where the next tick out falls, on the sequencer's clock; under 0: not worked out yet
+    uint32_t outRun_ = 0;   // Transport::playGen of the run the clock out is in
     bool syncHigh_ = false, wasPlaying_ = false, tickSeen_ = false, halfOwed_ = false, clockIn_ = false;
     int lastSource_ = 0;
-    int32_t lastStep_ = -1;
     uint32_t blockFrames_ = 32;
     bool following() const { return clockIn_ && !rendering_ && sounds::clockSource(*pj_) == 1; }
     void setFollowed(int bpm);

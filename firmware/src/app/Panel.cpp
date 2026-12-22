@@ -253,7 +253,7 @@ int Panel::shownValue(int page, int param) const {
 int Panel::paramMax(int page, int param) const {
     const ParamDef& p = pageDef(page).p[param];
     if (p.unit == Unit::Sample) return lib_.count > 0 ? lib_.count - 1 : 0;
-    return isSamplerPart(curSound()) ? samplerMax(page, param) : p.max;
+    return isSamplerPart(curSound()) ? samplerMax(page, param, p.max) : p.max;
 }
 
 void Panel::sampleKnobTurned(int lane, int page, int param) {

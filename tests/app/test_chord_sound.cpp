@@ -1,5 +1,6 @@
 // A chord step on a sound that is a whole chord, or on a lane of one voice, plays the chord's root alone (app/ChordSound.h): sample for sample what
-// the lane plays with no chord on the step. A song from before the rule keeps every note.
+// the lane plays with no chord on the step. An FM voice plays the step's own chord on that root, not its sound's. A song from before the rule keeps
+// every note.
 //   ctest --test-dir tests/build -R chord_sound
 #include <stdio.h>
 #include <string.h>
@@ -46,7 +47,7 @@ struct MemSource : ByteSource {
     }
 };
 
-struct Step { int chord, inv, spread, strum; };
+struct Step { int chord, inv, spread, strum, own = -1; };   // own: a CHORD lock on the FM sound, or none
 constexpr Step kSingle{0, 0, 0, 0};
 int typeOf(const char* name) {
     for (int i = 0; i < kChordCount; ++i) if (!strcmp(kChords[i].name, name)) return i;
@@ -85,6 +86,7 @@ struct Rig {
         for (int i = 0; i < 16; i += 8) {
             const int v[] = {s.chord, s.inv, s.spread, s.strum};
             for (int k = 0; k < kLockSteps; ++k) if (v[k]) setLock(g, stepPos(0, i), lockKeyOfStep((LockStep)k), (int16_t)v[k]);
+            if (s.own >= 0) setLock(g, stepPos(0, i), fm::CHORD, (int16_t)s.own);
         }
         Transport tp;
         std::unique_ptr<audio::Instrument> inst(new audio::Instrument);
@@ -104,26 +106,30 @@ struct Rig {
 };
 bool sounds(const std::vector<float>& x) { for (float v : x) if (v > 0.01f) return true; return false; }
 
+// What the lane plays for `s`, as one FM voice on the root (or its octave: an inversion lifts the root with the notes under it): its CHORD, or -1.
+int oneVoice(Rig& r, const Step& s, int note, bool chordSound) {
+    const std::vector<float> got = r.play(s, note);
+    if (!sounds(got)) return -1;
+    uint8_t& root = r.pj->grounds[0].lanes[0].root;
+    const uint8_t was = root;
+    int found = -1;
+    for (int oct : {0, 12})
+        for (int c = 0; c < (chordSound ? (int)fm::kChordTypes : 1) && found < 0; ++c) {
+            root = (uint8_t)(was + oct);
+            if (r.play({0, 0, 0, 0, chordSound ? c : -1}, note) == got) found = c;
+        }
+    root = was;
+    return found;
+}
+
 void testRoot(Rig& r) {
     const struct { const char* name; Follow f; int note; } lanes[] = {{"FREE", Follow::Free, 0}, {"FREE on the second step of the scale", Follow::Free, 2}, {"KEY", Follow::Key, 1}};
-    const Step steps[] = {{typeOf("MIN7"), 0, 0, 0}, {typeOf("MIN"), 1, 0, 0}, {typeOf("MAJ7"), 2, 1, 0}, {typeOf("MIN"), 2, 0, 30}, {typeOf("OCT"), 0, 0, 0}};
+    const Step steps[] = {{typeOf("MIN7"), 0, 0, 0}, {typeOf("MIN"), 1, 0, 0}, {typeOf("MAJ7"), 2, 1, 0}, {typeOf("MIN"), 2, 0, 30}};
     for (const auto& l : lanes)
-        for (const auto& [chord, voices] : {std::pair<int, int>{fm::kMin7, 4}, {fm::kOff, 1}}) {
-            r.lane(chord, voices, l.f, 2, 2);
-            const std::vector<float> root = r.play(kSingle, l.note);
-            ok(sounds(root), "it sounds");
-            for (const Step& s : steps) {
-                const std::string what = std::string(l.name) + (chord ? ", a chord sound: " : ", one voice: ") + kChords[s.chord].name + " inversion " + std::to_string(s.inv) + (s.strum ? " strummed" : "");
-                // (an inversion lifts the root with the notes under it: then its octave)
-                const std::vector<float> got = r.play(s, l.note);
-                bool same = got == root;
-                if (!same && s.inv) {
-                    r.pj->grounds[0].lanes[0].root += 12;
-                    same = r.play(kSingle, l.note) == got;
-                    r.pj->grounds[0].lanes[0].root -= 12;
-                }
-                ok(same, what + " plays its root alone, at once");
-            }
+        for (const bool chord : {true, false}) {
+            r.lane(chord ? fm::kMaj7 : fm::kOff, chord ? 4 : 1, l.f, 2, 2);
+            for (const Step& s : steps)
+                ok(oneVoice(r, s, l.note, chord) >= 0, std::string(l.name) + (chord ? ", a chord sound: " : ", one voice: ") + kChords[s.chord].name + " inversion " + std::to_string(s.inv) + (s.strum ? " strummed" : "") + " is one voice on the root, at once");
         }
     // LEAN moves the lane's hits off the line by a copy of each (Sequencer::pushLeaning): the copy carries the mark
     r.lane(fm::kMin7, 4, Follow::Free, 0, 0);
@@ -131,17 +137,60 @@ void testRoot(Rig& r) {
     for (int lean : {-10, 10}) {
         r.pj->grounds[0].lanes[0].lean = (int8_t)lean;
         const std::vector<float> leant = r.play(kSingle);
-        ok(leant != straight && r.play({typeOf("MIN"), 0, 0, 30}) == leant, "a leaned chord plays its root alone, leaned");
+        ok(leant != straight && r.play({typeOf("MIN7"), 0, 0, 30}) == leant, "a leaned chord plays its root alone, leaned");
     }
     // a lane that follows the chord: its voicing is led, so the root's octave is the voicing's; one note sounds, of the root's pitch class
     r.lane(fm::kMinor, 4, Follow::Chord, 2, 2);
     const std::vector<float> one = r.play({typeOf("MIN"), 0, 0, 0});
     bool found = false;
-    for (int oct : {-12, 0, 12}) {
-        r.pj->grounds[0].lanes[0].root = (uint8_t)(60 + oct);
-        found = found || r.play(kSingle) == one;
-    }
+    for (int oct : {-12, 0, 12})
+        for (int c = fm::kSus4; c < fm::kChordTypes; ++c) {
+            r.pj->grounds[0].lanes[0].root = (uint8_t)(60 + oct);
+            found = found || r.play({0, 0, 0, 0, c}) == one;
+        }
     ok(sounds(one) && found, "a CHORD lane's led chord too");
+}
+
+// An FM chord sound takes the step's chord, so it stays in the song's key
+void testTaken(Rig& r) {
+    const struct { const char* step; int own; } types[] = {{"MAJ", fm::kMajor}, {"MIN", fm::kMinor}, {"SUS2", fm::kSus2}, {"SUS4", fm::kSus4}, {"DIM", fm::kDim}, {"AUG", fm::kAug}, {"MAJ7", fm::kMaj7},
+                                                           {"MIN7", fm::kMin7}, {"DOM7", fm::kDom7}, {"MIN9", fm::kMin7}};
+    ok(sizeof types / sizeof types[0] + 2 == (size_t)kChordCount - 1, "every chord a step can have");
+    r.lane(fm::kMaj7, 4, Follow::Free, 0, 0);
+    for (const auto& t : types) ok(oneVoice(r, {typeOf(t.step), 0, 0, 0}, 0, true) == t.own, std::string("a MAJ7 sound on a step's ") + t.step);
+    for (const char* two : {"5TH", "OCT"}) {
+        const Step s{typeOf(two), 0, 0, 0};
+        r.pj->sounds[0].params[fm::CHORD] = fm::kMaj7;
+        const std::vector<float> got = r.play(s);
+        r.pj->sounds[0].params[fm::CHORD] = fm::kOff;
+        ok(sounds(got) && got == r.play(s), std::string("a step's ") + two + " is two plain notes");
+    }
+    // on every degree of a minor key, whatever the sound's own chord, no note leaves the key
+    const auto inKey = [&](int pitch) { return scaleNote(pitch, 9, 2) == pitch; };
+    for (const Follow f : {Follow::Key, Follow::Free})
+        for (int d : {0, 1, 2, 3, 4, 5, 6, 7, 8, 10})
+            for (const char* step : {"MAJ", "MIN7"}) {
+                r.lane(fm::kDom7, 4, f, 9, 2);
+                r.pj->grounds[0].lanes[0].root = 57;
+                const int own = oneVoice(r, {typeOf(step), 0, 0, 0}, d, true);
+                const int root = f == Follow::Key ? degreeNote(57, 2, d) : scaleNote(57 + d, 9, 2);
+                int n = 0;
+                const int8_t* iv = fm::chordNotes(own < 0 ? 0 : own, &n);
+                bool in = own >= 0 && n > 2;
+                if (own < 0) {   // (the scale bent the step's chord into none FM has: each of its notes sounds, plain)
+                    const Step s{typeOf(step), 0, 0, 0};
+                    const std::vector<float> got = r.play(s, d);
+                    r.pj->sounds[0].params[fm::CHORD] = fm::kOff;
+                    in = f == Follow::Free && got == r.play(s, d);
+                }
+                for (int k = 0; k < n; ++k) in = in && inKey(root + iv[k]);
+                ok(in, std::string(step) + (f == Follow::Key ? " on KEY's notch " : " on FREE's semitone ") + std::to_string(d) + " stays in A minor: CHORD " + std::to_string(own));
+            }
+    r.lane(fm::kStack, 4, Follow::Free, 0, 0);
+    ok(oneVoice(r, {typeOf("MIN"), 0, 0, 0}, 0, true) == fm::kStack, "STACK is fifths and octaves: it stays under a minor chord");
+    ok(oneVoice(r, {typeOf("DIM"), 0, 0, 0}, 0, true) == fm::kDim, "but not under one with no fifth");
+    r.lane(fm::kMaj7, 4, Follow::Free, 0, 0);
+    ok(r.play({typeOf("MIN"), 0, 0, 0, fm::kSus4}) == r.play({0, 0, 0, 0, fm::kSus4}), "a step that locks CHORD keeps it");
 }
 
 void testKept(Rig& r) {
@@ -175,6 +224,21 @@ void testWhich(Rig& r) {
     r.lib.applyTags(3, 4, plain, sizeof plain - 1);
     ok(rootOnly(s, r.lib, &on, 0) == RootOnly::No, "and no other");
     r.lib.items[3].path = nullptr;
+}
+
+// A MIN9 step on a KEY lane: on the V of a minor key the scale's ninth rubs the root, so the eleventh is played (Theory.h easeNinth).
+void testNinth(Rig& r) {
+    const Step ninth{typeOf("MIN9"), 0, 0, 0};
+    const auto both = [&](int degree) {
+        r.lane(fm::kOff, 8, Follow::Key, 0, kScaleMinor);
+        const std::vector<float> now = r.play(ninth, degree);
+        r.pj->grounds[0].flatNinths = 1;
+        return std::pair{now, r.play(ninth, degree)};
+    };
+    const auto [five, wasFive] = both(4);
+    const auto [one, wasOne] = both(0);
+    ok(sounds(five) && five != wasFive, "the V of a minor key plays another note than its flat ninth");
+    ok(sounds(one) && one == wasOne, "the I, whose ninth is clean, plays as it did");
 }
 
 void testFile(Rig& r) {
@@ -223,8 +287,10 @@ void testWidest() {
 int main() {
     Rig r;
     testRoot(r);
+    testTaken(r);
     testKept(r);
     testWhich(r);
+    testNinth(r);
     testFile(r);
     testWidest();
     printf("chord sound: %d checks, %d failed\n", checks, fails);

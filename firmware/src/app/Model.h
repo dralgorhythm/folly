@@ -294,6 +294,7 @@ struct Ground {
     StepCore steps[cap::kGroundSteps];   // lane i's steps at i * cap::kMaxSteps
     StepLock locks[cap::kGroundLocks];   // the first nLocks, sorted by (pos, key)
     uint8_t fxOff;     // a bit per effect that is off while this Ground plays (app/FxParams.h FxOff); it sits in the alignment
+    uint8_t flatNinths;   // 1: saved before 2026-12-22 with a MIN9 step, so those keep the scale's own ninth on a KEY lane (Theory.h easeNinth); beside fxOff
     // A bit per step that may hold locks (lane i, step j: bit j of locked[i]). Clear: the step holds none, so the sequencer skips the pool's
     // search (P11, K4: the search is cold SDRAM on every playing step). Derived, never saved: the lock functions below keep it (a bit may be
     // set with no lock left, never clear with one), sanitize() rebuilds it exactly. Not in StepCore::flags: a dozen writers assign that byte whole.
@@ -612,12 +613,11 @@ bool lanePlays(const Project& pj, int lane);
 // The cutover's type flip (X04): the project everything runs on is the v10 one. (The namespace goes when the last stream has moved, X09.)
 using namespace v10;   // v10 is the model
 
-// The firmware's own rows on PROJECTS, above the card's slots: DEMO, a new song from each Starter, then an empty one. And the other projects the firmware
+// The firmware's own rows on PROJECTS, above the card's slots: DEMO, an empty song, then a new one from each Starter. And the other projects the firmware
 // builds: the boot and empty projects, the demo play-through's and the board's stress scene, written on the v10 model (FactoryProjects.cpp, X06).
 constexpr int kFactoryProjects = 1 + cap::kStarters + 1;
-constexpr int kDemoRow = -kFactoryProjects, kNewRow = kDemoRow + 1;   // DEMO's row, and the first new song's
-constexpr int kEmptyRow = -1;                   // the empty song's: next to the card's first slot
-const char* factoryProjectName(int i);          // 0 is DEMO, 1.. a Starter, the last the empty song
+constexpr int kDemoRow = -kFactoryProjects, kEmptyRow = kDemoRow + 1, kNewRow = kEmptyRow + 1;   // DEMO's row, the empty song's, and the first Starter's (however many follow, the empty one stays near)
+const char* factoryProjectName(int i);          // row kDemoRow + i's
 class KitBank;
 void makeFactoryProject(int i, Project& pj, const KitBank* kits = nullptr);   // kits: the card's, for a Starter that plays one
 void makeDefaultProject(Project& pj);

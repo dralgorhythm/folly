@@ -1,0 +1,1 @@
+| 2026-12-22 | Rarely read tables are packed | Kernels row `stress.retune` 183431 -> 192081 (it was 194400 until PR 1022); no other row moves by more than 0.15% | The scene's governor reads the scene's own load, so a few instructions either way give another run of blocks and another worst one. Its ceiling (205891) stands | W78: 11 KB of flash back |
