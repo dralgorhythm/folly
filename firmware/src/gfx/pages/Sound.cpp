@@ -162,7 +162,7 @@ static void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, cons
     shape(0.0f, 0.0f);
     bristles(cv, 0, ys, kCurveW, (float)v[col::DRIVE] * 0.001f, kHigh, c);
     cv.curve(0, ys, kCurveW, 4, c, kMainTop + kMainH, c, 0x26);
-    const bool hit = f.tp.playing != 0;
+    const bool hit = f.plays;
     if (s.on && reach != 0.0f) {
         const float env = hit ? expf(-kFell * (float)f.hitAgeMs / (float)(v[col::ENV_DECAY] > 0 ? v[col::ENV_DECAY] : 1)) : 1.0f;
         const float at = acrossOf(s.hz) + reach * env / kOctavesShown;
@@ -195,7 +195,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         shownParams(ui.pattern(), pos, so, v, engines::prism::kParams);
         if (enginePageOf(page) >= np) return;
         const engines::PageDef& pg = pages[enginePageOf(page)];
-        drawPrismFace(cv, pg, PrismFaceIn{v, f.banks, f.tp.playing != 0, f.sounding, f.hitAgeMs, f.active, hasScene(so.engine, pg) ? kPartHex[ui.part()] : acc});
+        drawPrismFace(cv, pg, PrismFaceIn{v, f.banks, f.plays, f.sounding, f.hitAgeMs, f.active, hasScene(so.engine, pg) ? kPartHex[ui.part()] : acc});
         return;
     }
     if (page >= kFaceEngine) {
@@ -205,7 +205,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         int16_t v[cap::kSoundParams];
         shownParams(ui.pattern(), pos, so, v, nd);
         if (enginePageOf(page) < np) {
-            const HitFaceIn in{so.engine, v, f.tp.playing != 0, f.sounding, f.hitAgeMs, acc, &ui.samples()};
+            const HitFaceIn in{so.engine, v, f.plays, f.sounding, f.hitAgeMs, acc, &ui.samples()};
             if (const SceneDraw scene = sceneOf(so.engine, pages[enginePageOf(page)])) { scene(cv, in, kPartHex[ui.part()]); return; }
             if (drawHitFace(cv, pages[enginePageOf(page)], in)) return;
         }
@@ -250,7 +250,7 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (const SceneDraw scene = samplerOf(ui.project(), ui.part()) ? samplerScene(page) : nullptr) {
         const SampleLib& lib = ui.samples();
         const SampleItem* smp = page == PG_SMP && pg[0] >= 0 && pg[0] < lib.count ? &lib.items[pg[0]] : nullptr;
-        scene(cv, HitFaceIn{core::unit::Sampler, pg, f.tp.playing != 0, f.sounding, f.hitAgeMs, acc, &lib}, kPartHex[ui.part()]);
+        scene(cv, HitFaceIn{core::unit::Sampler, pg, f.plays, f.sounding, f.hitAgeMs, acc, &lib}, kPartHex[ui.part()]);
         if (smp && (!smp->data || !smp->length)) footer(cv, (Text().add(smp->name).add("   (not loaded)")).c_str());
         drawSoundLabel(cv, ui, f, acc);
         return;

@@ -49,7 +49,8 @@ struct UiFrameState {
     int active = -1;            // the knob being turned (its capsule lights: design 5), -1 none
     bool shiftMap = false;      // SHIFT held alone: the panel map over the page (C2)
     uint32_t hitAgeMs = 0;      // since the selected lane last played a note
-    bool sounding = false;      // playing, and that lane has a voice sounding (or was struck a moment ago and is about to)
+    bool sounding = false;      // that lane has a voice sounding (or was struck a moment ago and is about to)
+    bool plays = false;         // its picture plays: the transport runs, or a hit by hand still plays out in it
     const audio::WaveBanks* banks = nullptr;   // PRISM's card banks (the sound pages' waves), null: none
     LaneTrack track[cap::kLanes];   // what the lanes that play by themselves just played (HOME; empty elsewhere)
     uint8_t glow[cap::kLanes] = {};   // HOME: how lit each lane's swatch is, 0..255: full on a hard hit, then down in kGlowSteps

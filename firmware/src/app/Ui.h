@@ -205,6 +205,8 @@ class Ui : public Panel, public ViewSource {
     uint32_t revision() const { return rev_; }   // changes whenever the screen may need redrawing
 
     bool movesBetweenSteps() const;   // the page on show moves on its own while it plays (Ui.cpp)
+    bool sounding() const;            // the selected lane has a voice sounding, or was struck a moment ago
+    bool playsByHand() const;         // stopped, and a hit by hand still plays out on the lane's sound page
     void refreshLoops();    // the lanes on an AUTO loop have its points (one search a call, when the knobs have stopped)
     void refreshSlices() override;   // the lanes that want slices have them, for the sample as it is; one cut a call
     bool cutSlices(int lane, int smp, bool asked);
@@ -433,6 +435,7 @@ class Ui : public Panel, public ViewSource {
     int glowStep(int lane) const;
     uint32_t glowSteps() const;
     uint32_t lastGlow_ = 0;
+    bool byHand_ = false;     // playsByHand(), a pass ago: once more when it ends, for the picture at rest
 
     // The show: what the panel had, and what the player had on the table. Their song itself waits in the card store's draft.
     static constexpr int kShowLanes = (int)Key::Count, kShowKnobs = kShowLanes + kLanes, kNoInput = -1;   // what an input is called: a key, a lane key, a knob
