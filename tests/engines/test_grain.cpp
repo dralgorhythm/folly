@@ -32,7 +32,7 @@ static const Bound kBounds[] = {
     {"STUTTER", -14, -1,  200,  1000,  200,  400},
     {"GRAVEL",  -24, -1, 1500, 10000,  450,  900},
 };
-constexpr double kMaxCost = 2.9;   // u a voice at the densest cloud (design section 2)
+constexpr double kMaxCost = 4.0;   // u a voice at the densest cloud, every grain an octave up (design section 2 had 2.9, before those were low-passed)
 
 static double cents(double a, double b) { return 1200.0 * std::log2(a / b); }
 // The strongest spectral peak's frequency over samples [a, a + n), between bins by a parabola.
@@ -64,7 +64,7 @@ struct TestLib {
     }
 };
 constexpr double kToneHz = 440.0, kChirpLo = 500.0, kChirpHi = 4500.0, kChirpS = 2.0;
-enum { kTone, kTone48, kChirp, kTiny, kUnloaded };
+enum { kTone, kTone48, kChirp, kTiny, kUnloaded, kHigh };
 static TestLib& testLib() {
     static TestLib t;
     if (t.lib->count) return t;
@@ -74,6 +74,7 @@ static TestLib& testLib() {
     t.add(40, (uint32_t)kSr, [](double) { return 1.0; });
     t.add(40, (uint32_t)kSr, [](double) { return 1.0; });
     t.lib->items[kUnloaded].data = nullptr;
+    t.add((int)(kSr * 2), (uint32_t)kSr, [](double s) { return std::sin(2 * M_PI * 18000.0 * s); });
     return t;
 }
 struct Values {   // the defaults, with a few set
@@ -163,6 +164,18 @@ static void testPitch() {
     t = p;
     t.v[SHIMMER] = 1000;
     CHECK_IN(std::fabs(cents(strongestHz(held(t, 60, 800), a, n), kToneHz * 2)), 0, 12, "SHIMMER 100%: the octave, cents off");
+}
+
+// What a grain pitched up holds above the top of the band is gone, not folded back as a false tone.
+static void testPitchedUp() {
+    const auto rms = [](const std::vector<float>& x) { double e = 0; for (size_t i = (size_t)ms(100); i < x.size(); ++i) e += (double)x[i] * x[i]; return std::sqrt(e); };
+    for (int shimmer : {0, 1000}) {   // by TUNE, or by SHIMMER
+        Values p = steady(kTone);
+        p.v[SHIMMER] = (int16_t)shimmer; p.v[TUNE] = shimmer ? 0 : 120;
+        const double kept = rms(held(p, 60, 400));
+        p.v[SAMPLE] = kHigh;
+        CHECK_IN(rms(held(p, 60, 400)) / kept, 0, 0.05, "18 kHz an octave up, folded to 8.1 kHz, against 440 Hz an octave up");
+    }
 }
 
 // The chirp says where the cloud reads: its pitch is the place.
@@ -338,7 +351,7 @@ static void testAnything() {
 static void testCostAndShed() {
     int16_t dense[grain::kParams];
     std::memcpy(dense, findPreset("FROST")->v, sizeof dense);
-    dense[DENSITY] = 1000; dense[TUNE] = 240; dense[SHIMMER] = 1000;   // the dearest: every grain reads as fast as it can
+    dense[DENSITY] = 1000; dense[TUNE] = 120; dense[SHIMMER] = 0;   // the dearest: every grain an octave up, low-passed
     enginehost::Lane L(kDesc, dense);
     const float full = kDesc.cost(L.patch);
     CHECK_IN(full, 1.0, kMaxCost, "cost() at the densest cloud");
@@ -358,6 +371,7 @@ int main() {
     std::printf("Grain presets (velocity 127, COLOUR neutral, built-in samples):\n");
     for (const Bound& b : kBounds) testPreset(b, update);
     testPitch();
+    testPitchedUp();
     testPlace();
     testDensity();
     testStereo();
