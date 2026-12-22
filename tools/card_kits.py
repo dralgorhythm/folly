@@ -209,7 +209,7 @@ def save(data):
 def drive_match(data, src, errs):
     """Every sound's COLOUR LOUD as measured: what DRIVE's level match goes by (tests/app/card_kit.cpp)."""
     for k in data["kits"]:
-        out, err = bench(lines_of(k, src) + ["loud"])
+        out, err = bench(lines_of(k, src) + ["loud %d" % src.starters[k["starter"]]["id"]])
         if err:
             errs.append("kit %s: %s" % (k["name"], err))
         for s, l in zip(k["sounds"], [l for l in out.splitlines() if l.startswith("loud ")]):

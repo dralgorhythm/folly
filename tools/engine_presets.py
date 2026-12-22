@@ -498,10 +498,13 @@ def kit_trim(data, engs, colour):
 
 
 def kit_loud(engs, colour):
-    """Each kit sound's COLOUR LOUD as measured (tools/phrase_level.py). Rewrites the kits file."""
+    """Each kit sound's COLOUR LOUD as measured, on what its Starter plays on it (tests/app/card_kit.cpp). Rewrites the kits file."""
     kits = json.load(open(KITS))
     recs = {(k["id"], i): record(dict(snd, id=0, name=""), engs, colour) for k in kits["kits"] for i, snd in enumerate(k["sounds"])}
-    m = phrase_level.loud([dict(bench_sound(r), tag=t) for t, r in recs.items()])
+    cards, m = {c["brief"]["kit"]: c["id"] for c in json.load(open(DECK))["cards"] if "brief" in c}, {}
+    for k in kits["kits"]:
+        mine = [dict(bench_sound(recs[k["id"], i]), tag=(k["id"], i)) for i in range(len(k["sounds"]))]
+        m.update(phrase_level.measure(mine, what="loud", starter=cards.get(k["id"], 0)))
     for k in kits["kits"]:
         for i, snd in enumerate(k["sounds"]):
             snd.setdefault("colour", {})["LOUD"] = m[k["id"], i][0]

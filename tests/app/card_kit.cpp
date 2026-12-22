@@ -13,8 +13,9 @@
 //     level                                          a line per lane: `level <lane> <loudness LUFS> <peak dBFS>`, the lane alone, dry, playing its
 //                                                    (`place` instead: `place <lane> <bright> <length>`, the bytes of Place.h, on the same phrase)
 //                                                    role's phrase (kPhrases): what the ear gets in a song, not what one hit's peak says
-//     loud                                           `loud <lane> <LOUD> <error dB>`: COLOUR's LOUD (engines/ColourParams.h), the one that keeps the
-//                                                    phrase's loudness nearest its own over the whole of DRIVE, and how far off that still is
+//     loud [<Starter card>]                          `loud <lane> <LOUD> <error dB>`: COLOUR's LOUD (engines/ColourParams.h), the one that keeps the
+//                                                    phrase's loudness nearest its own over the whole of DRIVE, and how far off that still is; with a
+//                                                    Starter, on what its lane plays there (its phrase where that is nothing)
 //     play <Starter card> <seconds> <break lane> <out.wav>   the Starter's Ground on this kit; the break lane, hit once a pass, joins half-way
 #include <math.h>
 #include <stdio.h>
@@ -194,7 +195,13 @@ const Phrase& phraseOf(const Sound& s) {
     return kPhrases[4];   // count-ok: PERC, for a sound with no role
 }
 
-// Lane `lane` alone, dry, playing its role's phrase; `drive`: at that much DRIVE instead of its own, with no LOUD, BITS or RATE.
+void atDrive(Sound& s, int drive) {   // that much DRIVE instead of its own, with no LOUD, BITS, RATE or sends
+    namespace col = engines::colour;
+    s.colour[col::DRIVE] = (int16_t)drive;
+    for (const int i : {(int)col::LOUD, (int)col::BITS, (int)col::RATE, (int)col::DELAY, (int)col::REVERB, (int)col::DUCK}) s.colour[i] = 0;
+}
+
+// Lane `lane` alone, dry, playing its role's phrase; `drive`, unless under 0: atDrive.
 bool phrase(const Kit& k, const SampleLib& lib, int lane, std::vector<float>& L, std::vector<float>& R, int drive = -1) {
     static Project pj;
     makeNewProject(pj);
@@ -228,22 +235,43 @@ bool phrase(const Kit& k, const SampleLib& lib, int lane, std::vector<float>& L,
         pj.sounds[i].mute = i != lane;
         pj.sounds[i].colour[engines::colour::DELAY] = pj.sounds[i].colour[engines::colour::REVERB] = 0;
     }
-    if (drive >= 0) {
-        int16_t* c = pj.sounds[lane].colour;
-        c[engines::colour::DRIVE] = (int16_t)drive;
-        c[engines::colour::LOUD] = c[engines::colour::BITS] = c[engines::colour::RATE] = 0;
-    }
+    if (drive >= 0) atDrive(pj.sounds[lane], drive);
     refreshIdle(pj);
     return render(pj, lib, (int)(15.0 * steps / kPhraseBpm * kRate), L, R, [](int) {});
 }
 
-bool driveLoud(const Kit& k, const SampleLib& lib) {
+// The same of lane `lane` of Starter `card` on this kit, as it is dealt.
+bool dealt(const Kit& k, const SampleLib& lib, int card, int lane, std::vector<float>& L, std::vector<float>& R, int drive) {
+    constexpr int kSeconds = 8;
+    static Project pj;
+    makeNewProject(pj);
+    if (!dealStarter(pj, (uint16_t)card, 0, true)) return false;
+    applyKit(pj, k);
+    defaultFx(pj.fx);
+    cut(pj, lib);
+    for (int i = 0; i < cap::kLanes; ++i) {   // (faded, not muted: a world may be listening to them)
+        pj.sounds[i].mute = 0;
+        if (i != lane) pj.sounds[i].colour[engines::colour::LEVEL] = engines::colour::kParamDefs[engines::colour::LEVEL].lo;
+    }
+    atDrive(pj.sounds[lane], drive);
+    return render(pj, lib, kSeconds * kRate, L, R, [](int) {});
+}
+
+bool driveLoud(const Kit& k, const SampleLib& lib, int card) {
     constexpr int kDrives[] = {150, 400, 1000};   // count-ok: places of the knob; what lies between follows
     for (int lane = 0; lane < cap::kLanes; ++lane) {
         if (k.sounds[lane].engine == core::kNoUnit) continue;
-        const auto level = [&](int drive, double& out) { std::vector<float> L, R; if (!phrase(k, lib, lane, L, R, drive)) return false; out = loudness(L, R, kRate); return true; };
+        bool there = card > 0;
+        const auto level = [&](int drive, double& out) {
+            std::vector<float> L, R;
+            if (!(there ? dealt(k, lib, card, lane, L, R, drive) : phrase(k, lib, lane, L, R, drive))) return false;
+            out = loudness(L, R, kRate);
+            return true;
+        };
+        constexpr double kNothing = -90;
         double rest = 0, adds[std::size(kDrives)];   // what the clipper itself adds, without the cut
         if (!level(0, rest)) return false;
+        if (there && rest < kNothing) { there = false; if (!level(0, rest)) return false; }
         for (size_t i = 0; i < std::size(kDrives); ++i) {
             if (!level(kDrives[i], adds[i])) return false;
             adds[i] -= rest + 20 * log10(engines::colour::driveCut(kDrives[i]));
@@ -391,7 +419,8 @@ int main() {
         } else if (op == "level" || op == "place") {
             ok = levels(kit, lib->lib, op == "place");
         } else if (op == "loud") {
-            ok = driveLoud(kit, lib->lib);
+            in >> b;
+            ok = driveLoud(kit, lib->lib, b);
         } else if (op == "play") {
             double seconds = 0;
             ok = (bool)(in >> a >> seconds >> b) && b >= 0 && b < cap::kLanes && play(kit, lib->lib, a, seconds, b, rest());

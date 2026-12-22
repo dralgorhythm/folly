@@ -54,8 +54,8 @@ def loud(sounds, takes=9):
     return {t: (statistics.median_low(x[0] for x in v), max(x[1] for x in v)) for t, v in seen.items()}
 
 
-def measure(sounds, shift=0, place=None, what="level"):
-    """{tag: LUFS} (or with "place": (bright, length); with "loud": (LOUD, dB off)) of sounds, each on one lane, `shift` lanes on from its place in the list (or from place[tag]): dicts of tag, unit, role (a number
+def measure(sounds, shift=0, place=None, what="level", starter=0):
+    """{tag: LUFS} (or with "place": (bright, length); with "loud": (LOUD, dB off), on what each lane plays in the Starter of card number `starter`) of sounds, each on one lane, `shift` lanes on from its place in the list (or from place[tag]): dicts of tag, unit, role (a number
     of app/Roles.h), voices, trim (0.1 dB), values, colour, and files (what it plays: [(lasting name, path)], the first one its sample) with
     set (its sampler pages' knobs: {"PAGE\\tKNOB": word})."""
     kits = []   # {lane: sound}
@@ -74,7 +74,7 @@ def measure(sounds, shift=0, place=None, what="level"):
             out.append("sound %d %d %d %d %d" % (lane, s["unit"], s["role"], s.get("voices", 1), s.get("trim", 0)))
             out += ["p %d %d" % (i, v) for i, v in enumerate(s.get("values") or [])] + ["c %d %d" % (i, v) for i, v in enumerate(s["colour"])]
             out += ["s %s\t%s" % x for x in s.get("set", {}).items()] + (["sample " + s["files"][0][0]] if s.get("files") else [])
-        return out + [what]
+        return out + ["%s %d" % (what, starter) if starter else what]
     jobs = max(1, min(os.cpu_count() or 1, len(kits)))
     head = ["banks " + BANKS] if os.path.exists(BANKS) else []
 
