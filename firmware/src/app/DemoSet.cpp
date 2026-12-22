@@ -220,14 +220,14 @@ void demoGround(Ground& g, int which) {
                 if (stepOn(st)) st.energy = packEnergy(EN_GROUND, energyHi(st), ratchet(st));
             }
     // ENERGY up: a few hits wait for LIFT, and a few more for PEAK (FILL is PEAK too). Ground 1's claps are played by hand, so none wait there.
-    static const char* const kWaiting[kDemoGrounds][3] = {   // a bar of KICK, CLAP and HAT: l from LIFT, p at PEAK, only where the lane has no hit
+    static constexpr int kWaits[] = {D_KICK, D_CLAP, D_HAT}, kWaitLanes = sizeof kWaits / sizeof kWaits[0];
+    static const char* const kWaiting[kDemoGrounds][kWaitLanes] = {   // a bar of KICK, CLAP and HAT: l from LIFT, p at PEAK, only where the lane has no hit
         {"..........l....p", nullptr, nullptr},
         {"..........l....p", ".......l.p......", "...l...p...l...p"},
         {nullptr, nullptr, "l...l...l...l..."},
         {".......p..l...l.", ".......l.p....l.", ".l.....p.l...p.."},
     };
-    static constexpr int kLanes[3] = {D_KICK, D_CLAP, D_HAT};
-    for (int k = 0; k < 3; ++k) if (kWaiting[which][k]) waiting(g, kLanes[k], kWaiting[which][k]);
+    for (int k = 0; k < kWaitLanes; ++k) if (kWaiting[which][k]) waiting(g, kWaits[k], kWaiting[which][k]);
 }
 }  // namespace
 
