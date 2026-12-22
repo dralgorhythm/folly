@@ -20,13 +20,16 @@ void Ui::midiIn(const midi::Event& e) {
     if (midi::ControlMap::map(e, c)) midiControl(c);
 }
 
+// (noinline: its text must not lie on the stack under a knob's turn, which can end in a drawn screen)
+__attribute__((noinline)) void Ui::writeLearned() {
+    learnedDue_ = false;
+    char text[LearnedList::kTextMax];
+    const int n = learned_.print(text, sizeof(text));
+    if (!card_.writeControllers(text, (size_t)n) && card_.cardProblem() != Toast::None) say(card_.cardProblem());
+}
+
 void Ui::midiKnobs() {
-    if (learnedDue_ && !tp_.playing && !exportSess_.running()) {
-        learnedDue_ = false;
-        char text[LearnedList::kTextMax];
-        const int n = learned_.print(text, sizeof(text));
-        if (!card_.writeControllers(text, (size_t)n) && card_.cardProblem() != Toast::None) say(card_.cardProblem());
-    }
+    if (learnedDue_ && !tp_.playing && !exportSess_.running()) writeLearned();
     if (morphWant_ >= 0) { const int cc = morphWant_; morphWant_ = -1; if (!exportSess_.running()) morphTo(cc); }
     const int g = tp_.pat < kGrounds ? tp_.pat : 0;
     for (int i = 0; i < learned_.count(); ++i) {
