@@ -16,6 +16,7 @@ namespace app {
 struct __attribute__((packed)) StarterLane {
     Role role;            // the kit's sound's role: the lane's Energy response (PITCH is resolved from it by tools/starters.py into `pitch`)
     uint8_t mute;
+    int16_t level;        // COLOUR LEVEL when it starts a song, 0.1 dB: the Starter's mix (the sound's trim is only its role's loudness)
     uint8_t source, world, channel, combine;   // Source; a world source's slot, channel and Combine
     uint8_t len, root, gate, pitch;            // steps, MIDI root, gate in 32nds of a step, app::Follow
     int8_t base;
@@ -40,7 +41,6 @@ struct StarterDef {
     uint16_t card;        // its id in the deck (app/Cards.h)
     const char* name;     // its name as PROJECTS and the song made from it show it
     uint8_t kit;          // its factory kit (app/FactoryKits.h)
-    int8_t level;         // every lane's COLOUR LEVEL, 0.1 dB: the twelve start about equally loud (tests/app/test_starter_level.cpp)
     uint16_t bpm;
     uint8_t swing, rest, bars;
     uint16_t lane0;       // its lanes in kStarterLanes (lane 1 first); the lanes after them stay empty

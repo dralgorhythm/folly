@@ -54,6 +54,17 @@ class EngineLanes {
     // What the tails that ring past their lane's VOICES may add to a block, in voice units (the instrument, each block: the room its governor
     // has under the recent peak). No limit until it is set.
     void setTailRoom(float units) { tailRoom_ = units; }
+    // What one more note adds, in voice units: to the block it starts in alone, and to every block while it sounds (when it takes a new voice).
+    struct StartCost { float once, stays; };
+    StartCost startCost(int lane) const {
+        const Lane& L = lanes_[lane];
+        if (!L.d) return {0.0f, 0.0f};
+        if (L.d->flags & engines::kOneObject) return {kStrikeUnits, 0.0f};
+        if (sounding(lane) >= L.cap) return {kStartUnits, 0.0f};   // taken in place
+        const float v = L.voiceCost(nullptr);
+        if (pool_->inUse() < pool_->size()) return {kStartUnits, v};
+        return {kStartUnits + kStealBlocks * v, 0.0f};
+    }
     int32_t start(int lane, const core::NoteEvent& ev, const int16_t* locked = nullptr, bool spare = false);
     // The main loop (P11 #235): the lane's spare patch, compiled from `values` a step ahead, so a locked note copies it in the interrupt
     // instead of compiling it there. Only the spare is written; the caller makes sure the interrupt is not using it meanwhile and that the
@@ -116,7 +127,8 @@ class EngineLanes {
    private:
     void bindSilent(int lane, core::UnitId engine, const int16_t* values, const int16_t* colourValues, uint32_t gen);
     struct alignas(16) PatchBuf { unsigned char b[cap::kPatchBytes]; };
-    // A patch that is not the lane's: a note's with locks (its own), or the one the lane's notes kept (keepPatch: shared). Free with its last voice.
+    // A patch that is not the lane's: a step's with locks (one for the whole chord), or the one the lane's notes kept (keepPatch). Free with its
+    // last voice.
     struct Locked { PatchBuf p; int8_t lane = -1; uint32_t gen = 0; };
     struct Slot { void* v = nullptr; int8_t patch = -1; bool held = false; uint32_t order = 0; };   // patch: -1 the base, else a Locked index
 
@@ -141,6 +153,8 @@ class EngineLanes {
         const int16_t* values = nullptr;          // the sound's, in the project (stable: a shed recompiles from them)
         const int16_t* colourValues = nullptr;
         uint16_t shedEngine = 0, shedColour = 0;
+        int8_t shared = -1;                       // the Locked copy of the lane's spare as it is now, for the chord's other notes; -1: none
+        uint16_t sharedShed = 0;                  // ... shed this far
         Slot slots[cap::kVoices];
         Kind voiceKind() const override { return kEngine; }
         bool voiceHeld(const void* voice) const override;
@@ -160,6 +174,8 @@ class EngineLanes {
     int firstToLose(const Lane& L, int& n) const;
     static constexpr float kTailWorth = 0.003f;   // -50 dB, after the lane's gain
     static constexpr int kSpareVoices = 4;
+    static constexpr float kStealBlocks = 4.0f;   // a steal renders the old voice's fade at once: two blocks of it, at up to twice cost()'s average
+    static constexpr float kStartUnits = 1.0f, kStrikeUnits = 0.4f;   // a PRISM note, and a struck engine's: its start and its first control block
     bool lendTail(const Lane& L, int pick, int sounding);
     void renderVoices(Lane& L, float* l, float* r, int n);
 
