@@ -366,6 +366,11 @@ void getFx(Cur& c, FxSettings& fx) {
                 if (in) to->v[r * to->cols + k] = v;
             }
     }
+    // A compressor that is off, with the ATTACK (10 ms) and RELEASE (150 ms) every project had until 2026-12-22: nobody chose them, so it takes
+    // today's when it is first turned on. One that is on keeps what its song was saved with.
+    constexpr int kActive = 0, kAttack = 3, kRelease = 4, kMakeup = 5;   // count-ok: COMP's knobs (app/FxParams.cpp kComp)
+    if (!fx.comp[kActive] && fx.comp[kAttack] == 85 && fx.comp[kRelease] == 75)
+        for (int k = kAttack; k <= kMakeup; ++k) fx.comp[k] = (int16_t)fxDefault(FX_COMP, k);
 }
 
 // ---- GRND: one section per Ground that differs from a new one
@@ -599,12 +604,12 @@ void getPhrases(Cur& c, Project& pj) {
 }
 // ROW: the song row. `loop`, then the slots (count, record size, records) and the changes (count, record size, records). A change's kind
 // and grid are core::LandKind and core::LandGrid by value (append-only); a kind this build lacks is kept (app/Row.h).
-constexpr int kRowSlotBytes = 3, kRowEventBytes = 8;
+constexpr int kRowSlotBytes = 4, kRowEventBytes = 8;
 void putRow(Out& o, const Project& pj) {
     o.u8(pj.rowLoop);
     o.u8(pj.rowLen);
     o.u8(kRowSlotBytes);
-    for (int i = 0; i < pj.rowLen; ++i) { o.u8(pj.row[i].ground); o.u8(pj.row[i].times); o.u8(pj.row[i].flags); }
+    for (int i = 0; i < pj.rowLen; ++i) { o.u8(pj.row[i].ground); o.u8(pj.row[i].times); o.u8(pj.row[i].flags); o.u8(pj.row[i].kit); }
     o.u16(pj.nRowEvents);
     o.u8(kRowEventBytes);
     for (int i = 0; i < pj.nRowEvents; ++i) {
@@ -620,7 +625,7 @@ void getRow(Cur& c, Project& pj) {
         Cur q = c.sub((uint32_t)slotBytes);
         if (i < cap::kRowSlots) {
             RowSlot& r = pj.row[pj.rowLen++];
-            r.ground = (uint8_t)q.u8(0); r.times = (uint8_t)q.u8(1); r.flags = (uint8_t)q.u8(0); r.pad = 0;
+            r.ground = (uint8_t)q.u8(0); r.times = (uint8_t)q.u8(1); r.flags = (uint8_t)q.u8(0); r.kit = (uint8_t)q.u8(0);
         }
         q.skip();
     }

@@ -41,7 +41,7 @@ struct KWeight {   // BS.1770's two stages: the head's shelf, then the high-pass
     double operator()(double x) { return low(shelf(x)); }
 };
 
-struct Level { double loud, width; };
+struct Level { double loud, width, body; };   // body: the middle of the 10 ms peaks under the loud hits, dB
 
 // A block's load as the board would report it: over the governor's line until it has taken gRungs steps, then in the band where it holds still.
 int gRungs = 0;
@@ -76,7 +76,8 @@ Level measure(const StarterDef& s, const SampleLib& lib, bool comp = false, bool
     const int blocks = (int)(kBars * 4 * 60.0 / s.bpm * kRate / kBlock);
     KWeight kl, kr;
     double sum = 0, mid = 1e-12, side = 1e-12;
-    float l[kBlock], r[kBlock];
+    float l[kBlock], r[kBlock], top = 0;
+    std::vector<float> peaks;   // of each 10 ms (15 blocks)
     for (int b = 0; b < blocks; ++b) {
         inst.beginBlock();
         inst.render(l, r, kBlock);
@@ -85,10 +86,13 @@ Level measure(const StarterDef& s, const SampleLib& lib, bool comp = false, bool
             sum += a * a + c * c;
             mid += (l[i] + r[i]) * (l[i] + r[i]);
             side += (l[i] - r[i]) * (l[i] - r[i]);
+            top = std::max({top, fabsf(l[i]), fabsf(r[i])});
         }
+        if (b % 15 == 14) { peaks.push_back(top); top = 0; }
     }
+    std::sort(peaks.begin(), peaks.end());
     if (busy && inst.degradeLevel() != gRungs) printf("starter_level: %s settled at step %d of %d\n", s.name, inst.degradeLevel(), gRungs);
-    return {-0.691 + 10 * log10(sum / ((double)blocks * kBlock) + 1e-12), 10 * log10(side / mid)};
+    return {-0.691 + 10 * log10(sum / ((double)blocks * kBlock) + 1e-12), 10 * log10(side / mid), 20 * log10(peaks[peaks.size() / 2] / peaks[peaks.size() * 98 / 100] + 1e-9)};
 }
 }  // namespace
 
@@ -115,8 +119,11 @@ int main() {
     printf("starter_level: %.1f dB between the quietest and the loudest (at most %.1f)\n", hi - lo, kSpread);
     pass &= hi - lo <= kSpread;
     // COMP's one knob is how a song gets loud (audio review 9): full up it adds this much at least
-    constexpr double kCompAdds = 3.0;
-    const double adds = measure(kStarters[0], lib, true).loud - measure(kStarters[0], lib).loud;
+    constexpr double kCompAdds = 3.0, kCompBody = 3.0;   // ... and it brings the music up between the hits, not only the volume (fresh audio review 6)
+    const Level dry = measure(kStarters[0], lib), wet = measure(kStarters[0], lib, true);
+    const double adds = wet.loud - dry.loud, body = wet.body - dry.body;
+    printf("starter_level: COMP full up brings the music %.1f dB closer to its hits (at least %.1f)\n", body, kCompBody);
+    if (body < kCompBody) { printf("starter_level: FAIL: COMP only turns the volume up\n"); return 1; }
     printf("starter_level: COMP full up adds %.1f dB (at least %.1f)\n", adds, kCompAdds);
     if (adds < kCompAdds) { printf("starter_level: FAIL: COMP's MAKEUP does not make up what it takes\n"); return 1; }
     if (!pass) printf("starter_level: FAIL: turn `level` in the brief (content/deck/cards.json), then tools/starters.py gen\n");
