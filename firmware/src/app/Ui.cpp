@@ -2673,9 +2673,9 @@ void Ui::kitSettles() {
 }
 
 // The Ground on show is as long as what is in it, until BARS says otherwise (Ground::fitted): a four-bar tune is heard whole, here and in the song
-// (Model.h, barsToFit). Not under a card, TEMP or a take, which hold lengths and count bars.
+// (Model.h, barsToFit). Not under a card, TEMP or a take, which hold lengths and count bars, nor while a REDO is there: it would end it.
 DBOY_COLD void Ui::fitGround() {
-    if (tp_.draft.on || tp_.cards.any() || tp_.temp.held || recLatched_ || show_.on || exportSess_.running() || undo_.away()) return;
+    if (tp_.draft.on || tp_.cards.any() || tp_.temp.held || recLatched_ || show_.on || exportSess_.running() || undo_.away() || undo_.redos()) return;
     const int bars = barsToFit(pj_, tp_.pat);
     if (bars == pattern().bars) return;
     {
@@ -2868,10 +2868,12 @@ void Ui::refreshLoops() {
             fresh.frames = it.length;
             fresh.start = s;
             fresh.end = e;
+            undo_.follows();
             {
                 const AudioHold hold(engine_);
                 *to = fresh;
             }
+            undo_.workedOut(*to);
             if (l == curLaneIndex()) {
                 say(found ? Toast::LoopFound : Toast::NoBetterLoop);
             }
@@ -2913,6 +2915,7 @@ bool Ui::cutSlices(int l, int smp, bool asked) {
         *to = fresh;
     }
     if (clean) markSaved();
+    if (!asked) undo_.workedOut(*to);
     soundMode_.resetSel();
     if (l != curLaneIndex()) return true;
     say(Toast::Slices, n, kSliceBeats[clampi(slc[SLC_BEATS], 0, kSliceBeatChoices - 1)]);
