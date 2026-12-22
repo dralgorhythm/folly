@@ -30,9 +30,38 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     }
     v.pickSolo = ui.mode() == Mode::Mixer && ui.shift();
     v.solo = (uint16_t)tp.solo;
+    v.fillHold = tp.fillLanded;
+    v.rec = ui.recOn();
+    v.bars = ui.pattern().bars > 0 ? ui.pattern().bars : 1;
+    v.bar = v.shownStep >= 0 ? v.shownStep / cap::kStepsPerBar : 0;
+    v.landedAtMs = tp.landedAtMs;
+    v.wait = ui.waiting();
+    v.nextPat = v.playing ? tp.nextPat : -1;
     v.hand = ui.handHeld();
+    v.tableFace = ui.onTable();
     v.cards = ui.project().hand;
     for (int s = 0; s < kTableSlots; ++s) v.table[s] = tp.cards.idAt((CardSlot)s);
+    v.fx = ui.fxHeld();
+    for (int s = 0; s < cap::kSendSlots; ++s) v.thrown |= (uint16_t)ui.thrown(s);
+    v.harmony = ui.harmonyHeld();
+    v.chord = tp.chordDegree;
+    v.deck = ui.deckHeld();
+    v.pat = tp.pat;
+    const Project& pj = ui.project();
+    for (int g = 0; v.deck && g < kGrounds && g < cap::kLanes; ++g)
+        for (int l = 0; l < cap::kLanes; ++l)
+            if (lanePlaysOn(pj, pj.grounds[g], l)) { v.filled |= (uint16_t)(1u << g); break; }
+    v.pickLane = v.stepGrid && !ui.lockOpen() && ui.shift();
+    v.notes = v.stepGrid && !ui.lockOpen() && ui.noteLane();
+    if (v.notes && v.len > 0) {
+        const int at = v.shownStep >= 0 ? v.shownStep % v.len : v.cursor % v.len;
+        const StepCore& st = stepAt(*v.ground, v.sel, at);
+        if (st.flags & kStepOn) v.note = st.note;
+    }
+    v.listen = ui.mode() == Mode::Listen;
+    for (int l = 0; v.listen && l < cap::kLanes; ++l)
+        for (const Listen& p : pj.sounds[l].listens)
+            if (p.source != LSRC_OFF && p.depth) v.listens |= (uint16_t)(1u << l);
     return v;
 }
 
@@ -67,6 +96,7 @@ static uint16_t laneLights(const LedView& v) {
     uint16_t bits = 0;
     for (int i = 0; i < cap::kLanes; ++i) {
         bool on = i == v.sel;
+        if (v.thrown >> i & 1) on = slow(v.ms);   // latched: it goes on until its key lets it go
         if (v.playing && v.hitAtMs && v.ms - v.hitAtMs[i] < kHitMs) on = !on;   // the lane played: a short flip
         if (on) bits |= (uint16_t)(1u << i);
     }
@@ -81,7 +111,9 @@ static uint16_t handKeys(const LedView& v) {
         if (!id) continue;
         bool down = false;
         for (uint16_t t : v.table) down = down || t == id;
-        if (!down || slow(v.ms)) bits |= (uint16_t)(1u << i);
+        bool coming = false;
+        for (uint16_t w : v.wait.card) coming = coming || w == id;
+        if (coming ? fast(v.ms) : !down || slow(v.ms)) bits |= (uint16_t)(1u << i);
     }
     return bits;
 }
@@ -94,9 +126,40 @@ static uint16_t muteKeys(const LedView& v) {
 }
 static uint16_t soloKeys(const LedView& v) { return v.solo; }
 
+// FX held: a press throws the lane, or lets a latched one go
+static uint16_t throwKeys(const LedView& v) { return v.thrown; }
+
+// INFO held: the chord the band is on, and the one coming
+static uint16_t chordKeys(const LedView& v) {
+    const uint16_t now = (uint16_t)(1u << v.chord);
+    if (v.wait.chord < 0) return now;
+    const uint16_t next = (uint16_t)(1u << v.wait.chord);
+    return (uint16_t)((now & ~next) | (fast(v.ms) ? next : 0));
+}
+
+// DECK held: the Grounds with something on them, the one playing and the one coming
+static uint16_t groundKeys(const LedView& v) {
+    uint16_t bits = v.filled;
+    const auto set = [&](int g, bool on) { bits = (uint16_t)(on ? bits | 1u << g : bits & ~(1u << g)); };
+    if (v.pat < cap::kLanes) set(v.pat, slow(v.ms));
+    if (v.nextPat >= 0 && v.nextPat < cap::kLanes) set(v.nextPat, fast(v.ms));
+    return bits;
+}
+
+static uint16_t noteKeys(const LedView& v) { return v.note >= 0 && v.note < cap::kLanes ? (uint16_t)(1u << v.note) : 0; }
+
+static uint16_t listenKeys(const LedView& v) { return slow(v.ms) ? (uint16_t)(v.listens ^ 1u << v.sel) : v.listens; }
+
 static bool asksMutes(const LedView& v) { return v.mute; }
 static bool asksSolo(const LedView& v) { return v.pickSolo; }
 static bool asksHand(const LedView& v) { return v.hand; }
+static bool asksThrow(const LedView& v) { return v.fx; }
+static bool asksChord(const LedView& v) { return v.harmony; }
+static bool asksGrounds(const LedView& v) { return v.deck; }
+static bool asksTable(const LedView& v) { return v.tableFace; }
+static bool asksPick(const LedView& v) { return v.pickLane; }
+static bool asksNotes(const LedView& v) { return v.notes; }
+static bool asksListen(const LedView& v) { return v.listen; }
 static bool asksSteps(const LedView& v) { return v.stepGrid; }
 static bool asksLock(const LedView& v) { return v.lockOnPage; }
 static bool asksLanes(const LedView&) { return true; }
@@ -110,9 +173,16 @@ struct LedRow {
 static const LedRow kLedRows[] = {
     {"WHICH LANES SOUND", asksMutes, muteKeys},   // (the order the lane keys themselves ask in: Ui::layerDown)
     {"WHICH CARDS", asksHand, handKeys},
+    {"WHICH LANES ARE THROWN", asksThrow, throwKeys},
+    {"WHICH CHORD", asksChord, chordKeys},
+    {"WHICH GROUNDS", asksGrounds, groundKeys},
+    {"WHICH CARDS", asksTable, handKeys},
+    {"WHICH LANE", asksPick, laneLights},
+    {"WHICH NOTE", asksNotes, noteKeys},
     {"WHICH LANES ARE SOLO", asksSolo, soloKeys},
     {"WHICH STEPS", asksSteps, gridKeys},
     {"WHICH STEP IS LOCKED", asksLock, lockKeys},
+    {"WHICH LANES LISTEN", asksListen, listenKeys},
     {"WHICH LANE", asksLanes, laneLights},
 };
 
@@ -138,6 +208,18 @@ uint16_t clockBar(int shownStep, uint8_t energy, uint32_t ms) {
         if (lit) bits |= (uint16_t)(1u << s);
     }
     return bits;
+}
+
+uint16_t rightBar(const LedView& v) {
+    constexpr uint16_t kAll = (1u << kBarSegs) - 1u, kTop = 1u << (kBarSegs - 1);
+    if (v.shownStep < 0) return v.rec && slow(v.ms) ? kAll : 0;
+    if (v.landedAtMs && v.ms - v.landedAtMs < kLandMs) return kAll;
+    const uint8_t energy = v.fillHold == FH_FILL ? (uint8_t)EN_PEAK : v.fillHold == FH_DRAIN ? (uint8_t)EN_BREAK : v.energy;
+    uint16_t bits = clockBar(v.shownStep, energy, v.ms);
+    if (v.rec) bits = (uint16_t)(~bits & kAll);
+    if (!v.wait.any(v.nextPat)) return bits;
+    const bool thisBar = v.wait.any(-1) || v.bar == v.bars - 1;   // (only a Ground waits longer than a bar)
+    return (uint16_t)((bits & ~kTop) | ((thisBar ? fast(v.ms) : slow(v.ms)) ? kTop : 0));
 }
 
 uint16_t peakBar(float peak) {

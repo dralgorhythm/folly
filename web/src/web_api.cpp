@@ -529,7 +529,7 @@ EMSCRIPTEN_KEEPALIVE void wb_frame(uint8_t* rgba) {
 // The left bar, the master peak, the page draws from the peaks it is sent. `ms` is unused: blinks and hits are on the firmware's clock.
 EMSCRIPTEN_KEEPALIVE uint32_t wb_layer_leds(uint32_t) {
     const leds::LedView v = leds::ledView(*W->ui, W->nowMs());
-    return leds::laneKeys(v) | (uint32_t)leds::clockBar(v.shownStep, v.energy, v.ms) << 16;
+    return leds::laneKeys(v) | (uint32_t)leds::rightBar(v) << 16;
 }
 
 // The firmware's own state for the page and web/test. The values and their order are WebState.def's (engine-worker.js and web/test
