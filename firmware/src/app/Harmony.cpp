@@ -196,13 +196,15 @@ int Harmony::rootAmong(const LaneHead& lh, Follow f, bool sampler, int stepNote,
 // window from the lane's tonic in BASE's octave so a loop never drifts, then SPREAD. Led once per chord and notch; later steps read it back.
 int Harmony::chordVoicing(int li, const HeardChord& c, int tonic, int notch, int* out) {
     const Progression& p = pj_.grounds[c.ground].prog;
-    const int n = kTriad + clampi(p.stack, lim::kStack.lo, lim::kStack.hi);
+    const int n = stackNotes(p.stack);
     const int oct = 12 * floorDiv(notch, n);
-    const uint16_t key = (uint16_t)((notch & 0xff) | n << 8 | (p.spread & 0xf) << 12);
+    const uint16_t key = (uint16_t)((notch & 0xff) | (p.stack & 0xf) << 8 | (p.spread & 0xf) << 12);
     if (voiceSerial_[li] != c.serial || voiceKey_[li] != key) {
-        int v[kMaxChordNotes];
+        int v[kMaxChordNotes], iv[kMaxChordNotes];
+        memcpy(iv, c.iv, sizeof(iv));
+        if (p.stack == STACK_NINTH) easeNinth(iv);
         const int lo = tonic + oct;
-        voiceN_[li] = (uint8_t)voiceLead(voice_[li], voiceN_[li], tonic + c.root + oct, c.iv, n, lo, lo + 19, v);   // (19: a ninth fits any inversion)
+        voiceN_[li] = (uint8_t)voiceLead(voice_[li], voiceN_[li], tonic + c.root + oct, iv, n, lo, lo + 19, v);   // (19: a ninth fits any inversion)
         memcpy(voice_[li], v, sizeof(v));
         voiceSerial_[li] = c.serial;
         voiceKey_[li] = key;
