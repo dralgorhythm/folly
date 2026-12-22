@@ -616,6 +616,9 @@ static void testGroundFits() {
     ok(g.bars == 2 && r.ui->undoing().undos() == undos + 1, "shorter again with its lane, in the same gesture: " + std::to_string(g.bars));
     r.undoes(); tick();
     ok(g.bars == 4 && g.lanes[0].len == 64, "UNDO brings both back");
+    g.prog.length = 6; tick();
+    ok(g.bars == 4 && r.ui->undoing().redos() == 1, "and what can be redone is not ended by it");
+    len(-1); len(1);
     g.prog.length = 3; g.prog.rate = 2; tick();
     ok(g.bars == 6, "three chords of two bars: six");
     // in the song it grows and never shrinks by itself
@@ -3737,6 +3740,30 @@ static void testSlices() {
         r.turn(1, -3);
         ok(!st.hasLock(lockKey(PG_SLC, SLC_SLICE)), "AUTO takes the lock away");
         r.home();
+    }
+    for (int loops = 0; loops < 2; ++loops) {   // what the device works out when a sample comes in ends no REDO
+        Rig r;
+        r.tap(7);
+        SampleItem& it = r.lib->items[r.lane(7).sample()];
+        const int16_t* const there = it.data;
+        const auto later = [&] { for (int i = 0; i < 20; ++i) { r.sv.now += 40; r.ui->tick(); } };
+        const auto made = [&] { return loops ? r.pj->loops[0].sample >= 0 : findSlices(*r.pj, r.lane(7).sample()) != nullptr; };
+        const std::string n = loops ? "loop points" : "a cut";
+        it.data = nullptr;
+        if (loops) { r.lane(7).smpParam(PG_SMP, 3) = 2; r.lane(7).smpParam(PG_LOOP, LP_AUTO) = AUTO_OFF + 1; }
+        else { r.soundKey(Key::Osc2); r.turn(0, 2); }
+        later();
+        r.home();
+        const int len = r.pj->grounds[r.tp.pat].lanes[7].len;
+        for (int k = 0; k < 8; ++k) if (r.label(k) == "LENGTH") r.turn(k, 3);
+        later();
+        r.key(Key::SongK); later();
+        ok(r.ui->undoing().redos() == 1 && !made() && r.pj->grounds[r.tp.pat].lanes[7].len == len, n + ": LENGTH undone, the sample not in yet");
+        it.data = there;
+        later();
+        ok(made() && r.ui->undoing().redos() == 1, n + " made once it is, and LENGTH can be redone: " + std::to_string(r.ui->undoing().redos()));
+        r.shiftKey(Key::SongK); later();
+        ok(made() && r.pj->grounds[r.tp.pat].lanes[7].len == len + 3 && !r.ui->undoing().redos(), n + ": REDO brings LENGTH back, and it stays");
     }
     {   // undo keeps what was there
         Rig r;
@@ -8142,9 +8169,32 @@ static void testTapeCopy() {
     delete read;
 }
 
+// A load tells of the song it leaves when no save holds what changed in it (a name alone is a change)
+static void testLeavesUnsaved() {
+    Rig r;
+    const auto row = [&](int to) { r.key(Key::File); r.turn(4, to - r.ui->slot()); };
+    const auto second = [&] { r.sv.now += 2500; r.ui->tick(); return r.toast(); };
+    row(kNewRow); r.key(Key::Ok); row(0); r.shiftKey(Key::Ok);
+    r.key(Key::File); row(kNewRow + 4); r.key(Key::Ok);
+    ok(has(r.toast(), "LOADED") && !has(second(), "NOT SAVED"), "a saved song is left without a word");
+    row(0); r.key(Key::Ok); second();
+    r.key(Key::File); r.turn(1, 1);
+    ok(std::string(r.pj->name) != "PORCH LIGHT", "renamed");
+    const std::string name = r.pj->name;
+    r.turn(4, kNewRow + 4 - r.ui->slot()); r.key(Key::Ok);
+    ok(has(r.toast(), "BELL TOWER LOADED"), "what comes in is told first: " + r.toast());
+    const std::string then = second();
+    ok(then == name + " NOT SAVED", "then what was left behind: " + then);
+    r.key(Key::SongK); second();
+    ok(r.pj->name == name, "UNDO brings it back, with its name");
+    r.key(Key::File); r.key(Key::Ok);
+    ok(!has(second(), "NOT SAVED") && !strcmp(r.pj->name, "PORCH LIGHT"), "loading the same song again is going back to the save, on purpose");
+}
+
 int main() {
     testSecondEvening();
     testTapeCopy();
+    testLeavesUnsaved();
     testGritTurnsOneWay();
     testCardHomes();
     testListenMarks();

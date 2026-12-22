@@ -160,11 +160,20 @@ static int16_t compFromOld(int i, int16_t v) {
     return v;
 }
 
+// PUNCH's FILTER went to silence at both ends; it stops where a mix is still heard (fx::punchFilter), so the same cutoff is a third further from
+// the centre, up to the end.
+static int16_t punchFromOld(int16_t v) {
+    constexpr int kEnd = 127;   // count-ok: the stored travel, whose centre is between 63 and 64
+    const int off = 2 * v - kEnd, now = (off * 4 / 3 + kEnd + (off > 0)) / 2;
+    return (int16_t)(now < 0 ? 0 : now > kEnd ? kEnd : now);
+}
+
 int16_t fxFromOld(const FxSettings& fx, core::UnitId unit, int i, int16_t v) {
     constexpr int kRoom = 2;   // count-ok: the reverb model's row
     if (unit == core::unit::FxComp) return compFromOld(i, v);
     // ROOM's EARLY was half of c; it is four times the square of it (fx/FxPlate.cpp)
     if (unit == core::unit::FxReverb && i == kFxCharacter && fx.reverb[kFxModel] == kRoom && v > 0) return (int16_t)lroundf(sqrtf((float)v * (127.0f / 8.0f)));
+    if (unit == core::unit::FxPunch && i == kPunchAmount && fx.punch[kPunchModel] == 0) return punchFromOld(v);
     return v;
 }
 
