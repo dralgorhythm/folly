@@ -260,23 +260,38 @@ static void testSaves() {
     CHECK(problems(true) == 0);
 }
 
-// One sweep: an operation run with the power cut after each of its sectors in turn. judge() looks at what the next start finds.
+// One sweep: an operation run with the power cut after each of its sectors in turn. judge() looks at what the next start finds. Inside a long run of
+// neighbouring sectors (a file's body) one place is like the next, so there it is cut only now and then; at every edge, where a body, the file
+// table and a folder follow each other, at each sector.
 template <class Op, class Judge>
-static long sweep(const sd::Image& base, Op op, Judge judge) {
+static long sweep(const sd::Image& base, Op op, Judge judge, bool tornInWord = false) {
     sd::restore(base);
     sd::faults = sd::Faults{};
     CHECK(boot());
     sd::resetCounts();
     op();
     const long sectors = sd::stats.sectorsWritten;
+    CHECK((long)sd::order().size() >= sectors);
+    const std::vector<uint32_t> order(sd::order().end() - sectors, sd::order().end());
+    const uint8_t* card = sd::view();
+    const uint32_t part = FatAudit::r32(card + 446 + 8);
+    const uint8_t* b = card + (size_t)part * 512;
+    const uint32_t files = part + FatAudit::r16(b + 14) + 2u * FatAudit::r32(b + 36);   // where the file table ends: a run in it is no body
+    const auto inBody = [&](long cut) {
+        if (cut < 3 || cut + 3 > sectors) return false;
+        for (long i = cut - 2; i < cut + 3; ++i) if (order[(size_t)i - 1] < files || order[(size_t)i] != order[(size_t)i - 1] + 1) return false;
+        return true;
+    };
     long runs = 0;
-    for (long cut = 0; cut <= sectors; cut += (cut < 60 || cut > sectors - 60) ? 1 : 37) {
+    for (long cut = 0; cut <= sectors; ++cut) {
+        if ((inBody(cut) || (cut >= 60 && cut <= sectors - 60)) && cut % 37) continue;
         for (int kind = 0; kind < 3; ++kind) {
             sd::restore(base);
             sd::Faults f;
             f.seed = (uint32_t)(cut * 3 + kind + 1);
             f.cutAfterSectors = cut;
-            f.torn = kind == 1;
+            f.torn = kind == 1 || tornInWord;
+            f.tornInWord = tornInWord;
             f.lostOnCut = kind == 2 ? 1 : 0;
             sd::faults = f;
             if (boot()) op();
@@ -557,6 +572,17 @@ static void testPowerCuts() {
     CHECK(unclean == 0);
     CHECK(refused == 0);
     CHECK(older > 0 && newer > 0);
+
+    // ---- the same, torn inside a word: half a file-table entry may cost a refusal (docs/STORAGE.md), never a save
+    long gone = 0, refusals = 0;
+    runs = sweep(base, [] { project(3); board::card.saveSlot(0, *pj, *lib); }, [&](long, int) {
+        const int m = boot() ? loaded(0) : -1;
+        if (m != 3 && m != 2) ++gone;
+        project(4);
+        if (!board::card.saveSlot(0, *pj, *lib)) ++refusals;
+    }, true);
+    printf("  power cuts, project, torn inside a word: %ld cuts, %ld lost, %ld refused afterwards\n", runs, gone, refusals);
+    CHECK(runs > 0 && gone == 0);
 
     // ---- the first save into a slot: nothing to lose but the card
     baseCard();

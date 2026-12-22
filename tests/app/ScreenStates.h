@@ -11,6 +11,7 @@
 #include <functional>
 #include <initializer_list>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -90,6 +91,11 @@ struct QuietSink : app::NoteSink {
     void noteOff(int, int32_t, int) override {}
 };
 
+// makeDemo, built once: a sweep deals it thousands of times
+inline void dealDemo(Project& pj) {
+    static const std::unique_ptr<const Project> demo([] { Project* p = new Project; makeDemo(*p); return p; }());
+    pj = *demo;
+}
 struct Rig;
 inline void phraseLane(Rig& r, uint16_t id);
 struct Rig {
@@ -99,7 +105,8 @@ struct Rig {
     HostServices sv;
     Ui* ui;
     Rig() {
-        makeDefaultProject(*pj);
+        static const std::unique_ptr<const Project> fresh([] { Project* p = new Project; makeDefaultProject(*p); return p; }());   // (built once, as the samples below)
+        *pj = *fresh;
         static std::vector<int16_t> store(kFactoryFrames);   // (the same frames for every Rig, and read only: built once)
         static const SampleLib* factory = [] { SampleLib* l = new SampleLib; buildFactorySamples(*l, store.data(), store.size()); return l; }();
         *lib = *factory;
