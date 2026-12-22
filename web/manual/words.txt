@@ -26,8 +26,8 @@ HEARS: The lane the world listens to.
 
 [SOURCE]
 SOURCE: Where the lane's hits come from.
-HITS: How many hits, spread as evenly as they go.
-ROTATE: Turns the rhythm round, a step at a time.
+HITS: How many hits, spread as evenly as they go. On steps you wrote it starts from how many there are, and spreads them anew.
+ROTATE: Turns the rhythm, or the steps you wrote, round by a step at a time.
 LENGTH: How many steps before the lane repeats.
 PITCH: What the lane's notes follow: FREE, KEY, CHORD, or AUTO, which picks by the kind of sound.
 BASE: Where in the key or chord the lane sits. Only when PITCH follows one.
@@ -43,11 +43,10 @@ RANGE: How far the world's hits spread either side of BASE. At 0 they all play i
 REACH: How much wider RANGE gets while Energy is up.
 
 [STEP]
-ROOT: The note the lane plays.
-KICK: The lane's sample, named for its folder.
-LENGTH: How many steps before the lane repeats.
-HITS: Turn it to deal the lane an even spread of hits.
-ROTATE: Turns the rhythm round, a step at a time.
+NUDGE: Plays the step early or late, up to half a step.
+RATCHET: Splits the step into this many even hits.
+ENERGY: The levels of the song's ENERGY this step plays at. GROUND UP leaves it out in a BREAK; PEAK keeps it for the top.
+PLAYS: When the step plays: ALWAYS, only in a FILL, never in one, only the FIRST time round, or one time in several (1 OF 4).
 NOTE: This step's note, counted from the root.
 PITCH: This step's pitch, in semitones.
 VELOCITY: How hard the step is hit.
@@ -69,7 +68,7 @@ STEP SAMPLE: Another sample for this step only.
 FILTER: Left of the middle closes a low-pass, right opens a high-pass. The middle is off.
 RESO: Rings at the filter's edge.
 ENV: How far each hit pushes the filter.
-DRIVE: Warm at first, then dirty.
+DRIVE: Warm at first, then dirty, about as loud as before.
 LEVEL: The lane's volume.
 PAN: Left or right.
 DELAY: How much goes to send A, a delay unless you change it.
@@ -181,6 +180,8 @@ EXPORT: What to make: a WAV, stems, or a MIDI file.
 [DECK SONG]
 GROUND: Which Ground the picked part plays.
 TIMES: How many times it plays before the song moves on.
+BARS: How many bars that Ground is long. Making it shorter erases nothing.
+TEMPO: SONG, or OWN to give that Ground a tempo and a swing of its own. {{key:HOME}}'s TEMPO and SWING then turn only that Ground.
 LOOP: At the end, start again or stop.
 STARTER: The Starter that {{key:SHIFT}} with {{key:OK}} deals onto this part's Ground.
 ROUND: The number of the Round that {{key:SHIFT}} with {{key:PRINT}} deals.
@@ -594,3 +595,4 @@ ExportFailed: The files were not finished. Check that the card has room.
 CardFull: Make room on the card in a computer.
 ClearWorksOnSlots: On the desk there is nothing to reset. {{key:FACE ON}} shows the slots.
 NoCardOnKey: That lane key holds no card.
+TempHoldsNothing: To make a card, hold {{key:TEMP}}, turn a knob a card can carry, and press again before you let go. The engines' own knobs and the effects cannot go on a card.

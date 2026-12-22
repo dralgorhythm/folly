@@ -73,7 +73,6 @@ static void drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, co
 static void drawEmbers(Canvas& cv, const UiFrameState& f) {
     constexpr int kEmbers = cap::kStepsPerBar * 4, kW = 8, kFloor = 84;   // count-ok: four embers a step
     static constexpr uint8_t kHigh[cap::kRanks] = {4, 9, 15, 23};
-    static constexpr uint32_t kHeat[cap::kRanks] = {0x5a4232, 0x964a28, 0xd4703a, 0xffdc9a};
     const int e = f.energy < cap::kRanks ? f.energy : cap::kRanks - 1;
     const int at = f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep % cap::kStepsPerBar : -1;
     for (int k = 0; k < kEmbers; ++k) {
@@ -123,7 +122,11 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const bool flips = f.wait.mutes >> li & 1;
         if (flips) waitMark(cv, f.wait, 84, top + 5, 20, 25, 4);
         if (ui.soloed(li)) cv.text(F::kMono600_18, 95, ty, "S", kGood, Align::Center);
-        else if (mute || flips) cv.text(F::kMono600_18, 95, ty, "M", flips ? kAmber : kWarn, Align::Center);
+        else if (mute || flips) {
+            const bool card = !flips && ui.transport().cards.mutes(li) && !laneMuteSet(pj, ui.transport(), li);   // the M on a card: a card did it, and lifting it brings the lane back
+            if (card) cv.fill(83, top + 6, 20, 23, kCardStock, 255, 4);
+            cv.text(F::kMono600_18, 95, ty, "M", flips ? kAmber : card ? kCardInk : kWarn, Align::Center);
+        }
         else if (ln.arp.mode) cv.text(F::kMono600_18, 95, ty, "A", acc, Align::Center);
         Text nt;
         if (samplerOf(pj, li)) sampleName(nt, ui, li);

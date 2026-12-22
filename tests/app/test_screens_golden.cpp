@@ -123,7 +123,7 @@ static void viewIsPureDraw(const std::string& name) {
     ok(memcmp(sigA, sigB, sizeof(sigA)) == 0, name + ": C4 rule 1, ... and the same tile signatures");
 }
 
-// Every knob of an effect, and of COLOUR, moves its picture: low, middle and high of its travel are three different drawings (the capsules are left
+// Every knob of an effect, and of COLOUR, moves its picture (an engine's own pages: test_scenes.cpp): low, middle and high of its travel are three different drawings (the capsules are left
 // out of the comparison). What is not drawn is named here, with why.
 static void everyKnobIsDrawn() {
     using namespace app;
@@ -144,7 +144,7 @@ static void everyKnobIsDrawn() {
     static const Fx kPictures[] = {
         {FX_DELAY, FxMode::ROW_SEND_A, 1u << 1},                // TIME: MODE is a note length here (FREE is tried on its own below)
         {FX_REVERB, FxMode::ROW_SEND_B, 0},
-        {FX_CHORUS, FxMode::ROW_SEND_A, 1u << 5 | 1u << 6},     // TONE and HPF: the lines are the copies' time, which has no tone
+        {FX_CHORUS, FxMode::ROW_SEND_A, 0},
         {FX_COMP, FxMode::ROW_COMP, 1u << 7},                   // SC HPF: what the detector hears, not what comes out
         {FX_AMP, FxMode::ROW_INSERT, 0},
         {FX_PUNCH, FxMode::ROW_MIX, 1u << kPunchModel},         // MODEL is on SETUP's row
@@ -163,12 +163,20 @@ static void everyKnobIsDrawn() {
             }, 0, fxMax(d));
         }
     differs("DELAY TIME, MODE at FREE", [](Rig& r, int v) { r.pj->fx.delay[0] = 0; r.pj->fx.delay[1] = (int16_t)v; r.fxRow(FxMode::ROW_SEND_A); }, 0, 127);
+    // MIX's lower four act on the whole mix: MAIN, COMP, PUNCH, WIDTH, turned from one end of their travel to the other
+    for (int e = 4; e < 8; ++e)
+        differs("MIX knob " + std::to_string(e + 1), [&](Rig& r, int v) {
+            r.key(Key::Mixer);
+            for (int k = 0; k < 40; ++k) r.ui->turn(e, -8);
+            for (int k = 0; k < v; ++k) r.ui->turn(e, 8);
+        }, 0, 36);
     namespace col = engines::colour;
     for (int i = 0; i < col::kParams; ++i) {
-        if (i == col::ENV_DECAY || i == col::DUCK) continue;   // ENV DECAY is the bead's pace, seen in time; DUCK's picture is FX's DUCK row
+        if (i == col::ENV_DECAY) continue;   // the bead's pace, seen in time
         differs(std::string("COLOUR ") + col::kParamDefs[i].name, [&](Rig& r, int v) {
             int16_t* c = r.sound(0).colour;
             c[col::FILTER] = -400;
+            r.pj->fx.comp[kFxDuckSource] = 3;   // (another lane: the source never ducks itself)
             c[i] = (int16_t)v;
             r.key(Key::Grit);
         }, col::kParamDefs[i].lo, col::kParamDefs[i].hi);

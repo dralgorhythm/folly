@@ -53,20 +53,11 @@ struct SessionState {
 };
 static SessionState* gS = nullptr;
 
-// K2 (#183): the v10 project through the card. CRC-32 of the NMPJ bytes writeProject makes, before saving and after loading.
+// K2 (#183): the v10 project through the card. CRC-32 of the NMPJ bytes encodeProject makes, before saving and after loading.
 struct NmpjCheck { int did = 0; bool ok = false, fellBack = false; int missing = 0, reset = 0; uint32_t bytes = 0, crc = 0, expect = 0; };   // did: 1 save, 2 load
 static NmpjCheck* gNmpj = nullptr;
 constexpr int kK2Slot = app::kCardSlots - 1;   // the last card slot (PROJ30): K2 writes here
-struct CrcSink : app::ByteSink {
-    uint32_t crc = 0, bytes = 0;
-    bool write(const void* d, size_t n) override { crc = app::crc32(d, n, crc); bytes += (uint32_t)n; return true; }
-};
-static uint32_t projectCrc(const app::Project& pj, uint32_t* bytes = nullptr) {
-    CrcSink c;
-    app::writeProject(pj, c, samples);
-    if (bytes) *bytes = c.bytes;
-    return c.crc;
-}
+static uint32_t projectCrc(const app::Project& pj, uint32_t* bytes = nullptr) { return board::card.songCrc(pj, *samples, bytes); }
 // the stress scene's effect variants (board/Session.h SessionFx)
 static void sessionFx(app::Project& pj, uint8_t fx) {
     const bool full = fx == board::FxFull || fx == board::FxFullLite;
@@ -135,10 +126,10 @@ static void longRun(uint32_t now) {
     if (now - gS->lastLine < kLineMs) return;
     gS->lastLine = now;
     char t[320];
-    int n = snprintf(t, sizeof(t), "long minute=%lu overruns=%lu late_blocks=%lu load_max=%lu%% i2s=%lu/%lu late_allocs=%lu play_keeps=%lu play_keeps_failed=%lu keep_piece_ms_max=%lu card_restarts=%lu",
+    int n = snprintf(t, sizeof(t), "long minute=%lu overruns=%lu late_blocks=%lu load_max=%lu%% i2s=%lu/%lu late_allocs=%lu play_keeps=%lu play_keeps_failed=%lu play_keep_pass_ms_max=%lu card_restarts=%lu",
                      (unsigned long)((now - gS->startAt) / 60000u), (unsigned long)audioEngine.stats.overruns, (unsigned long)audioEngine.late.count, (unsigned long)((uint64_t)audioEngine.stats.max * 100u / audioEngine.budgetCycles()),
                      (unsigned long)audioEngine.i2sOverruns, (unsigned long)audioEngine.i2sUnderruns, (unsigned long)memory::sdramHeapLate().count, (unsigned long)gKeep.playing,
-                     (unsigned long)gKeep.playingFailed, (unsigned long)gKeep.pieceMaxMs, (unsigned long)board::card.restarts());
+                     (unsigned long)gKeep.playingFailed, (unsigned long)gKeep.playPassMaxMs, (unsigned long)board::card.restarts());
 #if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY
     const RecoveryStats& r = recoveryStats;
     n += snprintf(t + n, sizeof(t) - n, " freed=%lu stuck=%lu chips=%lu audio=%lu", (unsigned long)(r.freed[0] + r.freed[1]), (unsigned long)(r.stuck[0] + r.stuck[1]),

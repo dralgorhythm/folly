@@ -263,6 +263,23 @@ static void testShedAndLanes() {
         const std::vector<float> y = enginehost::play(L, {{0, 127, 60}}, ms(300));
         CHECK(allClean(y) && peakOf(y) < 1.0);
     }
+    // a rung taken while a note rings (the governor does not wait for a rest) leaves that note as it was: no loop reads weights made for the other read
+    for (int p = 0; p < st::kPresetCount; ++p)
+        for (int note = 48; note < 72; ++note) {
+            int16_t v[st::kParams];
+            std::memcpy(v, st::kPresets[p].v, sizeof v);
+            v[st::DECAY] = 8000;
+            enginehost::Lane whole(st::kDesc, v), shed(st::kDesc, v);
+            std::vector<float> a(ms(600), 0.0f), b(a);
+            for (enginehost::Lane* L : {&whole, &shed}) {
+                float* y = L == &whole ? a.data() : b.data();
+                L->strike(127, (int8_t)note);
+                L->render(y, ms(50));
+                if (L == &shed) st::kDesc.shed(L->patch, 3);
+                L->render(y + ms(50), ms(550));
+            }
+            CHECK(a == b);
+        }
     const int16_t* v = st::findPreset("PIPE")->v;
     enginehost::Lane a(st::kDesc, v, 0), b(st::kDesc, v, 1);
     const std::vector<float> x = enginehost::play(a, {{0, 127, 60}}, ms(60)), y = enginehost::play(b, {{0, 127, 60}}, ms(60));

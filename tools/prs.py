@@ -227,6 +227,9 @@ def encode_v2(p):
     return bytes(b)
 
 
+PM_MATCHED = 32   # PresetFile.h: DRIVE (COLOUR 3) and BITS (9) are today's; a file without it that uses either is older and is converted as it loads
+
+
 def decode_v2(b):
     """A version 2 file (any engine): dict(id, name, engine, role, voices, v (its value count of int16), colour, sends, mask, amp, delay, reverb, chorus)."""
     if zlib.crc32(b[:BODY2 - 4]) & 0xFFFFFFFF != struct.unpack_from("<I", b, BODY2 - 4)[0]:
@@ -243,7 +246,7 @@ def decode_v2(b):
         raise PresetError(f"engine {p['engine']} has no presets")
     if p["role"] >= len(ROLES) or ROLES[p["role"]] == "ARP":
         raise PresetError(f"role {p['role']} is no sound's")
-    if not (1 <= p["voices"] <= VOICES_MAX) or nv > 72 or nc > 16 or p["mask"] & ~31:
+    if not (1 <= p["voices"] <= VOICES_MAX) or nv > 72 or nc > 16 or p["mask"] & ~63:
         raise PresetError("a field is out of range")
     if p["engine"] in SAMPLE_ENGINES:
         at = 108 + 2 * nv
@@ -262,7 +265,7 @@ def encode_v2(p):
     nb = p["name"].encode("ascii")
     b[16:16 + len(nb)] = nb
     b[40:43] = bytes(p["sends"])
-    b[43] = p.get("mask", 0)
+    b[43] = p.get("mask", 0) | (PM_MATCHED if any(p["colour"][i] for i in (3, 9) if i < len(p["colour"])) else 0)
     struct.pack_into(f"<{len(p['colour'])}h", b, 76, *p["colour"])
     struct.pack_into(f"<{len(p['v'])}h", b, 108, *p["v"])
     if p.get("sample"):

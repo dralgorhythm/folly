@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "../app/SaveTo.h"
 #include "../app/FinishedSong.h"
 #include "../app/HeapSeal.h"
 #include "FatAudit.h"

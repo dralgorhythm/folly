@@ -62,7 +62,8 @@ void FxDelay::set(float timeMs, float feedback, float toneHz, float spread, floa
     toneHz_ = toneHz;
     kHp_ = onePole(hpfHz, sr_);
     voiceCharacter();
-    ret_.set(returnLin);
+    return_ = returnLin;
+    level();
 }
 
 void FxDelay::setModel(int model) {
@@ -329,6 +330,8 @@ float FxDelay::process(const float* inL, const float* inR, float* outL, float* o
         const int total = (int)(kDuckMs * 0.001f * sr_);
         if (duck_ <= total / 2 && model_ != pending_) {
             model_ = pending_;
+            level();
+            ret_.snap(ret_.tgt);   // (silent here)
             fresh_ = 1;
             lpL_ = lpR_ = hpL_ = hpR_ = 0.0f;
             holdPh_ = holdL_ = holdR_ = 0.0f;
@@ -359,7 +362,6 @@ float FxDelay::process(const float* inL, const float* inR, float* outL, float* o
 }
 
 void FxDelay::wake() {
-    ret_.snap(ret_.tgt);   // (nothing was coming out: what changed while it slept is simply there)
     if (model_ != pending_) {   // picked while asleep: nothing is sounding, so no dip
         model_ = pending_;
         fresh_ = 1;
@@ -367,6 +369,8 @@ void FxDelay::wake() {
         duckG_.snap(1.0f);
         voiceCharacter();
     }
+    level();
+    ret_.snap(ret_.tgt);   // (nothing was coming out: what changed while it slept is simply there)
     // the set time may have changed while the lines slept (set() only stores it): the pointers go to it, not to where they were
     targets(dL_, dR_);
     fbCur_ = fb_;

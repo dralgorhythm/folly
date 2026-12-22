@@ -37,10 +37,10 @@ void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {
 // Everything the sand does is drawn as the sand doing it:
 //   the hopper slides to the next grain's cell, which is marked, and lets it go in time to land on its sound; the mound it joins lights;
 //   a cell that topples throws a grain to each neighbour, off the edge at the edge, and the neighbours grow as the grains arrive;
-//   the ground an avalanche has crossed stays lit in the colour of the lane that plays it, until it is over;
+//   the ground an avalanche crosses lights wave by wave, brightest at its front, in the colour of the lane it started on, and goes out in the same order;
 //   a dammed cell (HOLD) stands white-hot over the rest, where the release will start, and grains roll off the dam.
 //   Mischief is the lizard's: it sleeps beside the field and leaps as a grain is thrown wide.
-// HOLD's rope round the field sags as the dam loads and lies on the sand while it releases; the sun sinks over the cycle.
+// HOLD's rope round the field sags as the dam loads and lies on the sand while it releases; the sun crosses the sky over the cycle.
 namespace {
 namespace A = gfx::art;
 constexpr int kRows[kSide] = {268, 283, 303, 325, 349, 374, 400, 428};   // render.py ROWS and SPAN (Q4), field centre CX
@@ -50,13 +50,14 @@ constexpr int kTerrace[kSide] = {6, 6, 6, 6, 9, 9, 9, 9};                // what
 constexpr int kCx = 440;
 constexpr int kWidest = 72;          // the widest heap, screen columns
 constexpr int kFull = 4;             // the tallest heap: a dammed cell
-constexpr int kSunSteps = 16;
 constexpr int kRopeCols = 200;       // longest rope span between posts, screen columns
 constexpr int kLandTicks = 12;       // how long a landing lights its mound
 constexpr int kFlyTicks = 12;        // how long a toppled grain is in the air, when the next wave leaves it that long
-constexpr int kSweptTicks = 2 * cap::kTicksPerStep;   // how long the avalanche's ground stays lit after its last wave
+constexpr int kWakeTicks = 2 * cap::kTicksPerStep;    // how long the avalanche's path stays lit after its last wave; then it goes out,
+constexpr int kDrainTicks = cap::kTicksPerStep;       // an age each of these, the oldest ground first
+constexpr int kWakeAlpha[] = {46, 160, 205, 255};     // a cell's ground by its age on the path (0: not on it)
 constexpr int kHopperY = 120;        // the hopper's mouth: it hangs clear of the page's name
-constexpr uint32_t kEdge = 0x4a2630, kPad = 0x8a4a4c, kGrainC = 0xfff0b8, kNoLane = 0xf0d6a8;
+constexpr uint32_t kEdge = 0x4a2630, kPad = 0x8a4a4c, kGrainC = 0xfff0b8, kMuteC = 0xc4bcc0, kNoLane = 0x6a2c40;
 constexpr uint32_t kBody[kFull] = {0x9a5038, 0xcc6c3a, 0xe8a844, 0xf6e2b0};   // a mound of one, two, three grains; dammed
 constexpr uint32_t kTop[kFull] = {0xb8684a, 0xec9650, 0xffdc80, 0xffffff};
 
@@ -90,18 +91,20 @@ void ground(gfx::Canvas& c, int r, int col, uint32_t colour, int alpha) {
 }
 
 // A grain in the air: a clod of sand with a dark underside.
-void clod(gfx::Canvas& c, int x, int y, int size, int alpha = 255) {
+void clod(gfx::Canvas& c, int x, int y, int size, int alpha = 255, uint32_t col = kGrainC) {
     c.fill(x - size / 2, y - size / 2 + A::kPx, size, size, kEdge, alpha, A::kPx);
-    c.fill(x - size / 2, y - size / 2, size, size, kGrainC, alpha, A::kPx);
+    c.fill(x - size / 2, y - size / 2, size, size, col, alpha, A::kPx);
 }
 
-// The sun, high at CYCLE and sinking through it (Q8 height).
-void sun(gfx::Canvas& c, int h8) {
-    const int x = 300 + 120 * (256 - h8) / 256, y = 205 - 110 * h8 / 256;
-    A::disc(c, x, y, 39, 0xf8c070, 46);
-    A::disc(c, x, y, 30, 0xfad890, 110);
-    A::disc(c, x, y, 21, 0xfff0c0);
-    c.fill(A::snap(x) - 6, A::snap(y) - 12, 6, 3, 0xffffff);
+// The sun: one day a cycle, up on the left and down on the right, faint at both ends, so the loop's end is a sunset and never a jump back.
+void sun(gfx::Canvas& c, int cycle) {
+    constexpr int kFrom = 200, kFar = 520, kLow = 196, kHigh = 62, kDawn = 65536 / 16;
+    const int t = cycle >> 4, x = kFrom + (kFar * t >> 12), y = kLow - (int)(4LL * kHigh * t * (4096 - t) >> 24);
+    const int edge = cycle < 32768 ? cycle : 65535 - cycle, lit = edge >= kDawn ? 255 : edge * 255 / kDawn;
+    A::disc(c, x, y, 39, 0xf8c070, 46 * lit / 255, true);
+    A::disc(c, x, y, 30, 0xfad890, 110 * lit / 255, true);
+    A::disc(c, x, y, 21, 0xfff0c0, lit, true);
+    c.fill(x - 6, y - 12, 6, 3, 0xffffff, lit);
 }
 
 // HOLD's rope between the posts down each side of the field, sagging with the strain (Q8); while the dam releases it lies on the sand.
@@ -179,17 +182,19 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     const int lo = (kSide - n) / 2, u = (int)((s.sub + cap::kTicksPerStep) % cap::kTicksPerStep);
     const auto cellR = [&](uint8_t cell) { const int r = cell / kSide; return lo + (r < n ? r : n / 2); };
     const auto cellC = [&](uint8_t cell) { const int x = cell % kSide; return lo + (x < n ? x : n / 2); };
-    sun(c, 256 - (in.cycle * kSunSteps >> 16) * 256 / kSunSteps);
+    sun(c, in.cycle);
     if (holdBars(in.knobs[kHold]) > 0) rope(c, (s.load > 48 ? 48 : s.load) * 256 / 48, s.hitsLeft > 0);
 
     // the ground: each cell's, then where the avalanche has been, where the last grain landed, and where the next one will
     const auto laneCol = [&](int ch) { return in.lane[ch] ? in.lane[ch] : kNoLane; };
-    const uint32_t slide = laneCol(s.toppled <= 4 ? kSlip : s.toppled <= 16 ? kSlide : kSlump);
-    const bool sweeping = s.dust < kSweptTicks;
+    int own = s.began >= kSlip && s.began <= kSlump ? s.began : kSlip;
+    for (int ch = kSlip; ch <= kSlump && !in.part[own]; ++ch) own = in.part[ch] ? ch : own;   // nobody plays the band it started in: a band somebody does
+    const uint32_t slide = in.part[own] ? in.part[own] : kNoLane;
+    const int drained = s.dust < kWakeTicks ? 0 : 1 + (s.dust - kWakeTicks) / kDrainTicks;
     for (int r = 0; r < n; ++r)
         for (int x = 0; x < n; ++x) {
-            const bool on = sweeping && bit(s.swept, r, x, n);
-            ground(c, lo + r, lo + x, on ? slide : kPad, on ? 230 : 46);
+            const int age = bit(s.wakeLo, r, x, n) + 2 * bit(s.wakeHi, r, x, n) - drained;
+            ground(c, lo + r, lo + x, age > 0 ? slide : kPad, kWakeAlpha[age > 0 ? age : 0]);
         }
     if (s.dropAge < kLandTicks) ground(c, cellR(s.lastDrop), cellC(s.lastDrop), laneCol(kGrain), 255);
     if (s.aim != kNoAim) {
@@ -206,6 +211,8 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
             if (flying) v -= bit(s.fell, r - 1, x, n) + bit(s.fell, r + 1, x, n) + bit(s.fell, r, x - 1, n) + bit(s.fell, r, x + 1, n);
             mound(c, lo + r, lo + x, v);
         }
+    const int now = s.toppled <= 4 ? kSlip : s.toppled <= 16 ? kSlide : kSlump;
+    const uint32_t thrown = in.lane[now] && in.lane[now] == in.part[now] ? kGrainC : kMuteC;   // a wave nobody hears throws grey grains
     if (flying)
         for (int r = 0; r < n; ++r)
             for (int x = 0; x < n; ++x) {
@@ -216,7 +223,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
                     const int tr = lo + r + w[0], tc = lo + x + w[1];
                     const bool lost = r + w[0] < 0 || r + w[0] >= n || x + w[1] < 0 || x + w[1] >= n;
                     const int x1 = siteX(tr, tc), y1 = siteY(tr) - (lost ? 0 : kTerrace[lo + r]);
-                    clod(c, x0 + (x1 - x0) * t / 256, y0 + (y1 - y0) * t / 256 - t * (256 - t) / 1024 / 4, kTerrace[lo + r] + A::kPx, lost ? 255 - t * 3 / 4 : 255);
+                    clod(c, x0 + (x1 - x0) * t / 256, y0 + (y1 - y0) * t / 256 - t * (256 - t) / 1024 / 4, kTerrace[lo + r] + A::kPx, lost ? 255 - t * 3 / 4 : 255, thrown);
                 }
             }
 

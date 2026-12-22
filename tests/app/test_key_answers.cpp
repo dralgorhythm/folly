@@ -136,11 +136,45 @@ void knobs(const Spot& s) {
             r.ui->turn(e, d);
             const Knob now = knob(r, e);
             answers = answers || now.value != was.value || !said(r).empty();
-            if (was.bar >= 0 && now.bar >= 0 && !was.fixed)
+            if (was.bar >= 0 && now.bar >= 0 && !was.fixed && was.value.rfind("ROTATE ", 0))   // (ROTATE goes round: back from 0 is the last step)
                 ok(d < 0 ? now.bar <= was.bar : now.bar >= was.bar, words(s) + "knob " + std::to_string(e + 1) + " runs backwards: " + was.value + " to " + now.value);
         }
         ok(answers, words(s) + "knob " + std::to_string(e + 1) + " says nothing");
     }
+}
+
+// What a gesture left going shows for as long as it is heard, on every page: not only while it waits, or in the message as it lands (design review
+// 2026-12-22, findings 2 and 4). Two bars on, with the message gone, the page still differs from one where nothing was done.
+struct Left { const char* what; void (*start)(Rig&); };
+void card(Rig& r, int lane) { r.ui->keyDown(Key::Spare); r.ui->layerDown(lane); r.ui->layerUp(lane); r.ui->keyUp(Key::Spare); }
+void latch(Rig& r, bool b) {
+    r.ui->keyDown(Key::ModK);
+    if (b) r.ui->keyDown(Key::Shift);
+    for (int i = 0; i < 2; ++i) { r.ui->layerDown(kOther); r.ui->layerUp(kOther); }
+    if (b) r.ui->keyUp(Key::Shift);
+    r.ui->keyUp(Key::ModK);
+}
+const Left kLeft[] = {
+    {"a card on the table", [](Rig& r) { card(r, 1); }},   // Nothing on the One: it stays
+    {"a lane thrown into slot A", [](Rig& r) { latch(r, false); }},
+    {"a lane thrown into slot B", [](Rig& r) { latch(r, true); }},
+    {"FILL held", [](Rig& r) { r.ui->keyDown(Key::Fill); }},
+    {"SHIFT + FILL held", [](Rig& r) { r.ui->keyDown(Key::Shift); r.ui->keyDown(Key::Fill); r.ui->keyUp(Key::Shift); }},
+    {"a lane muted", [](Rig& r) { r.muteKeys({kOther}); }},
+};
+void stays(Place place, int face) {
+    constexpr int kTwoBars = 2 * 900 + 40;   // audio blocks, at the demo's 100 BPM
+    const Spot s{place, face, true};
+    auto after = [&](const Left* g) {
+        Rig r;
+        open(r, s);
+        if (g) g->start(r);
+        r.play(kTwoBars);
+        ok(!r.ui->toast(), words(s) + (g ? g->what : "nothing") + ": the message is still up, so the check says nothing");
+        return look(r);
+    };
+    const std::string still = after(nullptr);
+    for (const Left& g : kLeft) ok(after(&g) != still, words(s) + g.what + " can be heard and not seen");
 }
 
 }  // namespace
@@ -152,6 +186,7 @@ int main() {
         for (int f = 0; f < kFacesPerKey; ++f) {
             { Rig r; open(r, {(Place)p, 0, false}); if (f >= r.ui->faces()) break; }
             keys((Place)p, f);
+            stays((Place)p, f);
             for (int l = 0; l < kLanes; ++l)
                 for (bool playing : {false, true}) knobs({(Place)p, f, playing, l});
         }

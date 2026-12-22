@@ -51,15 +51,16 @@ static int strayAlpha(const LaneHead& ln, const Sound& s) {
 // SOURCE on a step lane (EUCLID or STEPS): the lane's bar as a ring, step 1 at the top and clockwise, each hit a dot in the lane's colour
 // (what the sequencer plays: a Euclid rhythm with its tapped steps flipped, doubled under FILL), rests dim, every beat's rest a little
 // brighter, the step playing now ringed. FILL's answer is on the ring too, dim until FILL lifts the lane: ROLL three ticks outside a bar's last
-// hit, ACCENT a rim on every hit. STRAY puts a twin inside each hit. The source's name sits in the middle; HITS, ROTATE and LENGTH turn the ring.
+// hit, ACCENT a rim on every hit. STRAY puts a twin inside each hit. A thread joins each hit to the next, so a rhythm has a shape that HITS,
+// ROTATE and LENGTH change; the one the lane is on its way along is lit. The source's name sits in the middle.
 static void drawStepRing(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Ground& g = ui.pattern();
     const int li = ui.sel();
     const LaneHead& ln = g.lanes[li];
     const int n = ln.len;
     constexpr int kCx = kWidth / 2, kCy = kMainTop + kMainH / 2, kR = 140;
-    cv.text(F::kDisplay700_22, kCx, kCy - 14, SourceMode::sourceName(SourceMode::sourcePlace(ln)), acc, Align::Center, kLs04);
-    if (n <= 0) return;
+    const char* const name = SourceMode::sourceName(SourceMode::sourcePlace(ln));
+    if (n <= 0) { cv.text(F::kDisplay700_22, kCx, kCy - 14, name, acc, Align::Center, kLs04); return; }
     const bool smp = samplerOf(ui.project(), li);
     const int playing = f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep % n : -1;
     int hits = 0;
@@ -68,6 +69,29 @@ static void drawStepRing(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
     const bool lifted = f.tp.fill || ui.transport().energy > g.rest;
     const uint32_t answer = lifted ? kInk : mix(kPartHex[li], kDark, 120);
     const int twin = strayAlpha(ln, ui.project().sounds[li]);
+    auto at = [&](int i, int& x, int& y) {
+        const float a = 2 * 3.14159265f * (float)i / (float)n;
+        x = kCx + (int)lroundf(kR * sinf(a));
+        y = kCy - (int)lroundf(kR * cosf(a));
+    };
+    int first = -1, from = -1;
+    auto thread = [&](int a, int b) {   // from hit a to hit b, past step 1 when b is not after it
+        const bool now = playing >= 0 && (b > a ? playing >= a && playing < b : playing >= a || playing < b);
+        int xa, ya, xb, yb;
+        at(a, xa, ya);
+        at(b, xb, yb);
+        art::dots(cv, xa, ya, xb, yb, 9, now ? kInk : kPartHex[li], now ? 220 : 130);
+    };
+    for (int i = 0; i < n; ++i) {
+        if (!stepView(g, li, i, f.tp.fill, smp).on) continue;
+        if (from >= 0) thread(from, i);
+        else first = i;
+        from = i;
+    }
+    if (first != from) thread(from, first);
+    const int tw = Canvas::measure(F::kDisplay700_22, name, kLs04) + 16;
+    cv.fill(kCx - tw / 2, kCy - 18, tw, 52, kScreenBg, 255, 8);   // (a thread may cross the middle)
+    cv.text(F::kDisplay700_22, kCx, kCy - 14, name, acc, Align::Center, kLs04);
     int last = -1;   // the last hit of the bar walked: ROLL's
     auto roll = [&](int i) {
         if (i < 0 || !(ln.energy & ER_RATCHET)) return;
@@ -79,7 +103,8 @@ static void drawStepRing(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
     for (int i = 0; i < n; ++i) {
         if (i % cap::kStepsPerBar == 0) { roll(last); last = -1; }
         const float a = 2 * 3.14159265f * i / n;
-        const int x = kCx + (int)lroundf(kR * sinf(a)), y = kCy - (int)lroundf(kR * cosf(a));
+        int x, y;
+        at(i, x, y);
         const bool on = stepView(g, li, i, f.tp.fill, smp).on;
         hits += on;
         const int d = on ? dot : dot / 2 > 4 ? dot / 2 : 4;
@@ -268,7 +293,7 @@ void drawSource(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         playing = (ln.rotate + k) % ph->len;
     }
     const SourceMode& sm = ui.source();
-    const PhraseBank& bank = ui.phrases();
+    const PhraseShelf bank(ui.phrases(), pj);
     const int prev = sm.bankNeighbour(-1, ph->kind), next = sm.bankNeighbour(+1, ph->kind);
     if (prev >= 0) {
         drawRoll(cv, bank.at(prev), kX, kMainTop + 22, kW, kSideH, kDim, -1, melodic);
