@@ -1128,8 +1128,7 @@ void Sequencer::pushFxLocks(int li, int part, const Lock* locks, int n, core::Ti
     if (n <= 0 || !q_.room(2)) return;   // (the pair or neither: a set without its release would hold on)
     // it takes hold at `here` (its step's line, or its note when that is earlier) and lets go at `until`, where the next step starts (the tick
     // clock swings both)
-    Ev f;
-    memset(&f, 0, sizeof(f));
+    Ev f{};
     f.fx = 1;
     f.pos = f.from = here;
     f.rule = OnStep;
@@ -1344,9 +1343,7 @@ void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::T
         const bool plays = lh.combine == COMB_AGREE ? stepOn : lh.combine == COMB_STEPS_SILENCE ? !stepOn : true;   // WORLD and BOTH: always
         if (!plays) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::Combine); continue; }
         const bool smp = laneSampler(li);
-        Ev e;
-        memset(&e, 0, sizeof(e));
-        e.note.ahead = NoteStart::kNoAhead;   // (0 would name the sink's first lock set: a world hit carries none)
+        Ev e{};
         e.pos = e.from = posOf(at);
         e.rule = Near;
         e.start = true;

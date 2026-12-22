@@ -5,6 +5,9 @@
     tools/count_lint.py --waivers [HEAD]     list every `// count-ok:` waiver in the tree (for the slice report)
     tools/count_lint.py --local-caps BASE [HEAD]   list added `constexpr ... k* = N;` under worlds/, engines/, views/
 
+It also refuses `memset((void*)&x, ...)`: the cast silences the compiler where x has defaults of its own (firmware/CMakeLists.txt,
+class-memaccess), and the defaults are lost. Write `x = T()`, or `new (&x) T()` for a large one.
+
 min/max clamps are not linted: their literals are value ranges (MIDI 127, a 0..1 knob), not counts.
 
 A finding is a literal array size (`T x[16]`, `std::array<T, 16>`) or a literal for/while bound (`i < 16`) of 2 or more, on
@@ -25,6 +28,7 @@ ARRAY = re.compile(r"\b([A-Za-z_][\w:]*)\s*[*&]?\s+[*&]?\s*[A-Za-z_]\w*\s*\[\s*(
 STD_ARRAY = re.compile(r"\barray\s*<[^<>]*,\s*(\d+)\s*>")
 # capacities that must never size storage (architecture-contracts §8: faces per key is a soft display limit, not a bound)
 NOT_STORAGE = re.compile(r"\b([A-Za-z_][\w:]*)\s*[*&]?\s+[*&]?\s*[A-Za-z_]\w*\s*\[\s*(?:cap::)?(kFacesPerKey)\s*\]")
+CAST_CLEAR = re.compile(r"\bmemset\s*\(\s*(\(\s*void\s*\*\s*\)|static_cast\s*<\s*void\s*\*\s*>)")
 LOOP = re.compile(r"\bfor\s*\([^;]*;[^;]*?(?:<|<=|!=|>|>=)\s*(\d+)\s*[;)]")
 WHILE = re.compile(r"\bwhile\s*\([^)]*?(?:<|<=|!=|>|>=)\s*(\d+)\s*\)")
 # a capacity named inside a unit (allowed: DSP table sizes) in the folders the redesign adds: listed for the wave audit
@@ -90,6 +94,9 @@ def main(argv):
     bad = 0
     for path, ln, text in added_lines(argv[0], argv[1] if len(argv) > 1 else "HEAD"):
         if LINTED.match(path) and path not in EXEMPT:
+            if CAST_CLEAR.search(text.split("//", 1)[0]):
+                print(f"{path}:{ln}: memset behind a void* cast drops the type's defaults: x = T(), or new (&x) T()\n    {text.strip()}")
+                bad += 1
             for f in findings(text):
                 print(f"{path}:{ln}: literal {f}: name it in core/Capacity.h (cap::k...), a constexpr in this unit, "
                       f"or add // count-ok: <reason>\n    {text.strip()}")
