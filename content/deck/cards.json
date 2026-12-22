@@ -1,6 +1,6 @@
 {
   "about": "The factory deck (design section 6, L15, L16; issue C02). Text and effects; each Starter's brief is the Ground it makes and the kit it deals (C03, tools/starters.py). Ids are stable and append-only. Checked by tools/deck.py.",
-  "suits": {"starter": 12, "dare": 13, "move": 21},
+  "suits": {"starter": 12, "dare": 13, "move": 22},
   "cards": [
     {"id": 1, "key": "S01", "suit": "starter", "name": "Porch Light",
      "line": "Something blinks out in the yard.",
@@ -309,6 +309,10 @@
     {"id": 46, "key": "M21", "suit": "move", "slot": "when", "name": "Trade Places",
      "line": "The bass tries the tune. The tune digs in.",
      "plain": "Swaps the phrases of the lowest and highest phrase lanes.",
-     "effects": [{"do": "swap_phrases"}]}
+     "effects": [{"do": "swap_phrases"}]},
+    {"id": 47, "key": "M22", "suit": "move", "slot": "when", "name": "Turn the Page",
+     "line": "Same player, next song in the book.",
+     "plain": "Plays the next phrase of its kind on the selected lane.",
+     "effects": [{"do": "next_phrase", "target": "selected"}]}
   ]
 }

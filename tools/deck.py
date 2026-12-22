@@ -42,6 +42,7 @@ KINDS = {
     "pitch":          (("target", "semitones"), "what", ("raises", "lowers")),
     "length":         (("target", "steps"), "when", ("sets", "shortens", "lengthens")),
     "swing":          (("by",), "when", ("raises", "lowers", "adds", "drops")),
+    "next_phrase":    (("target",), "when", ("plays",)),
     "swap_phrases":   ((), "when", ("swaps",)),
     "duck":           (("by",), None, ("raises", "lowers", "pumps", "deepens")),
 }
@@ -220,7 +221,8 @@ TARGETS = {"selected": "Selected", "busiest": "Busiest", "quietest": "Quietest",
            "world A": "WorldA", "world B": "WorldB", "all": "All", "all but highest": "AllButHighest", "floor": "Floor", "motion": "Motion",
            "harmony": "Harmony", "air": "Air", None: "None"}
 DO = {"offset": "Offset", "mute": "Mute", "world_knob": "WorldKnob", "reseed": "Reseed", "cycle": "Cycle", "rate": "Rate",
-      "mask": "Mask", "swap_worlds": "Swap", "resting_energy": "Rest", "repeat": "Repeat", "pitch": "Pitch", "length": "Length", "duck": "Duck", "swing": "Swing", "swap_phrases": "SwapPhrases"}
+      "mask": "Mask", "swap_worlds": "Swap", "resting_energy": "Rest", "repeat": "Repeat", "pitch": "Pitch", "length": "Length", "duck": "Duck", "swing": "Swing", "swap_phrases": "SwapPhrases",
+      "next_phrase": "NextPhrase"}
 
 
 def table(deck, knobs):

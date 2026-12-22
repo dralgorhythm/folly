@@ -54,12 +54,13 @@ enum class CardDo : uint8_t {
     Duck,       // by: the offset on the project's COMP DUCK DEPTH (the pump's master: every sound's COLOUR DUCK is its own amount)
     Swing,      // by: percent on the swing the Ground plays at: its own, or the project's when it follows
     SwapPhrases,   // the lowest and the highest lane that play a phrase trade them (PHRASE, LENGTH, ROTATE)
+    NextPhrase,    // the lane plays the next phrase of its phrase's KIND that the project holds (Ui::handKey keeps one there first)
 };
 // World: the slots whose type is `arg`. AllButHighest: every lane but the highest-rooted one that plays (Music Box's "top lane only")
 // Lane: lane `arg`, whatever it plays (a minted card's move on a lane that held no role: app/Mint.h). Floor, Motion, Harmony, Air: every lane
 // whose sound's role is in that group (app/Roles.h, design 16.2): a section of the band.
 enum class CardTarget : uint8_t { Selected, Busiest, Quietest, Lowest, Highest, WorldA, WorldB, All, World, None, AllButHighest, Lane, Floor, Motion, Harmony, Air };
-constexpr int kCardDos = (int)CardDo::SwapPhrases + 1, kCardTargets = (int)CardTarget::Air + 1;   // what this build knows: a stored move past either is a later build's
+constexpr int kCardDos = (int)CardDo::NextPhrase + 1, kCardTargets = (int)CardTarget::Air + 1;   // what this build knows: a stored move past either is a later build's
 constexpr uint8_t kKnobMischief = cap::kWorldKnobs, kKnobQuantize = cap::kWorldKnobs + 1;
 constexpr int kTableSlots = (int)CardSlot::None;
 inline int duckSource(const Project& pj) { return pj.fx.comp[kFxDuckSource]; }   // the lane that pumps the others: a card never ducks it under itself
@@ -337,6 +338,7 @@ class CardTable {
     // Whether a lane-kind move can be heard on a lane like this. The sequencer applies a rate only where it reads the lane's own steps, and
     // a mask or a chop where a step or a phrase plays; a world's hits pass all three by (Sequencer::step, phraseLane).
     static bool fits(CardDo w, const LaneHead& h) {
+        if (w == CardDo::NextPhrase) return h.source == SRC_PHRASE;
         if (w != CardDo::Rate && w != CardDo::Repeat && w != CardDo::Mask) return true;
         if (!h.len) return false;
         if (h.source == SRC_STEPS || h.source == SRC_EUCLID) return true;
@@ -410,10 +412,30 @@ class CardTable {
         layPhrase(pj, g, hi, a);
         return true;
     }
-    static CardMove phraseMove(const Ground& g, int l, int other, uint8_t fx, const Overlay* over) {
+    static CardMove phraseMove(const Ground& g, int l, int other, uint8_t fx, const Overlay* over, CardDo what = CardDo::SwapPhrases) {
         const LaneHead& h = g.lanes[l];
         const auto home = [&](const void* at, int wide) { return over ? over->home(at, wide) : valueAt(at, wide); };
-        return CardMove{CardDo::SwapPhrases, (uint8_t)l, (uint8_t)other, fx, (int16_t)(home(&h.len, 1) | home(&h.rotate, 1) << 8), (int16_t)home(&h.phrase, 2)};
+        return CardMove{what, (uint8_t)l, (uint8_t)other, fx, (int16_t)(home(&h.len, 1) | home(&h.rotate, 1) << 8), (int16_t)home(&h.phrase, 2)};
+    }
+    // The project's phrase after `id` of the same KIND, by id and round the end; nullptr: it holds no other.
+    static const Phrase* phraseAfter(const Project& pj, uint16_t id) {
+        const Phrase* from = phraseAt(pj, id);
+        const Phrase *next = nullptr, *first = nullptr;
+        for (const Phrase& p : pj.phrases) {
+            if (!from || !p.id || p.id == id || p.kind != from->kind) continue;
+            if (!first || p.id < first->id) first = &p;
+            if (p.id > id && (!next || p.id < next->id)) next = &p;
+        }
+        return next ? next : first;
+    }
+    static bool nextPhrase(const Project& pj, Ground& g, int l) {
+        LaneHead& h = g.lanes[l];
+        const Phrase* p = h.source == SRC_PHRASE ? phraseAfter(pj, h.phrase) : nullptr;
+        if (!p) return false;
+        h.phrase = p->id;
+        h.len = p->len;
+        h.rotate = (uint8_t)(h.rotate % p->len);
+        return true;
     }
     // Lane `l` plays the phrase move `m` kept, while it still plays a phrase and the project still holds that one.
     static void layPhrase(const Project& pj, Ground& g, int l, const CardMove& m) {
@@ -536,6 +558,11 @@ class CardTable {
                         h.euR = (uint8_t)(h.euR % h.len);
                         break;
                     }
+                    case CardDo::NextPhrase:
+                        m = phraseMove(g, x, x, (uint8_t)i, c.over, CardDo::NextPhrase);
+                        if (!nextPhrase(pj, g, x)) continue;
+                        took = took || heard;
+                        break;
                     case CardDo::Mute: took = took || heard; m.old = pj.sounds[x].mute; pj.sounds[x].mute = 1; break;
                     case CardDo::Cycle:
                         m.old = g.worlds[x].cycle;
@@ -588,6 +615,7 @@ class CardTable {
                 case CardDo::Cycle: g.worlds[m.at].cycle = (uint8_t)clampTo(f.by, 0, cap::kGroundBars); break;
                 case CardDo::Reseed: g.worlds[m.at].seed ^= (uint32_t)(uint16_t)m.did | ((uint32_t)(uint16_t)m.old << 16); break;
                 case CardDo::Swap: tradeWorlds(g, over); break;
+                case CardDo::NextPhrase: nextPhrase(pj, g, m.at); break;
                 case CardDo::SwapPhrases:
                     for (int j = 0; j < t.n; ++j) if (t.moves[j].what == m.what && t.moves[j].at == m.index) layPhrase(pj, g, m.at, t.moves[j]);
                     break;
@@ -618,7 +646,7 @@ class CardTable {
                 case CardDo::Cycle: g.worlds[m.at].cycle = (uint8_t)m.old; break;
                 case CardDo::Reseed: g.worlds[m.at].seed ^= (uint32_t)(uint16_t)m.did | ((uint32_t)(uint16_t)m.old << 16); break;
                 case CardDo::Swap: tradeWorlds(g, over); break;
-                case CardDo::SwapPhrases: layPhrase(pj, g, m.at, m); break;
+                case CardDo::SwapPhrases: case CardDo::NextPhrase: layPhrase(pj, g, m.at, m); break;
                 default: break;
             }
         }

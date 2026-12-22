@@ -167,6 +167,26 @@ void phrasesTrade() {
     ok(!alone.land(*pj, cardId("M21"), c) && !alone.any(), "one phrase lane has none to trade with: refused");
 }
 
+// Turn the Page: HAND keeps the bank's next phrase of the lane's KIND in the project, the card plays it, the lift brings the lane's own back;
+// a lane that plays no phrase refuses it.
+void pageTurns() {
+    Rig r;
+    dealStarter(*r.pj, cardId("S08"), 0, true);
+    r.pj->hand[0] = cardId("M22");
+    constexpr int kKick = 0, kBass = 4;
+    r.ui->layerDown(kBass); r.ui->layerUp(kBass);
+    const LaneHead was = r.pj->grounds[0].lanes[kBass];
+    const LaneHead& h = r.pj->grounds[0].lanes[kBass];
+    hand(r, 0);
+    const Phrase* p = phraseAt(*r.pj, h.phrase);
+    ok(h.phrase != was.phrase && p && p->kind == phraseAt(*r.pj, was.phrase)->kind && h.len == p->len, "the bass plays another bass phrase");
+    hand(r, 0);
+    ok(h.phrase == was.phrase && h.len == was.len && !r.tp.cards.any(), "the lift brings its own back");
+    r.ui->layerDown(kKick); r.ui->layerUp(kKick);
+    hand(r, 0);
+    ok(!r.tp.cards.any(), "a lane of steps has no page to turn: refused");
+}
+
 void everyCard() {
     int refused = 0;
     for (const CardDef* d : tableCards()) {
@@ -589,6 +609,7 @@ int main() {
     slotsAreApart();
     sectionCards();
     phrasesTrade();
+    pageTurns();
     twoOnTheRest();
     everyCard();
     nothingWaitsForTheNextSong();

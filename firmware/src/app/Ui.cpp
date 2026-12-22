@@ -1,4 +1,5 @@
 #include "app/Ui.h"
+#include "app/PhraseBank.h"
 #include "app/ProjectFile.h"
 
 #include "app/Harmony.h"
@@ -754,6 +755,21 @@ void Ui::throwKey(int lane) {
 // HAND + a lane key (design L15): the card in that slot of the hand lands on the table, covering the card of its type (When, What, Where), or
 // lifts if it is the one there, bringing back what it covered. Playing, it goes through the landing queue: on the bar line, SHIFT on the next
 // step (Sequencer::cardLand, which latches its roles against the last bar's hits). Stopped, it lands here and now, roles against no hits.
+// The bank's phrase after lane `ln`'s, of its KIND, is put in the project for a card about to land on it: the card lands in the interrupt, which
+// has no bank to read.
+void Ui::keepNextPhrase(int ln) {
+    const LaneHead& h = pattern().lanes[ln];
+    const Phrase* own = h.source == SRC_PHRASE ? phraseAt(pj_, h.phrase) : nullptr;
+    if (!own) return;
+    const PhraseBank& bank = phrases();
+    int at = bank.next(bank.find(own->id), 1, own->kind);
+    if (at < 0) at = bank.next(-1, 1, own->kind);
+    if (at < 0 || bank.at(at).id == own->id) return;
+    undo_.wide();   // (the project's phrase table)
+    const AudioHold hold(engine_);
+    keepPhrase(pj_, bank.at(at));
+}
+
 void Ui::handKey(int slot) {
     const uint16_t id = pj_.hand[slot];
     const CardDef* d = cardById(id);
@@ -762,6 +778,8 @@ void Ui::handKey(int slot) {
     const bool lift = tp_.cards.idAt(d->slot) == id;
     undo_.name(d->name);
     undo_.lands(d->name);
+    if (!lift)
+        for (int i = 0; i < d->nFx; ++i) if (d->fx(i).what == CardDo::NextPhrase) keepNextPhrase(ps.sel);
     if (!tp_.playing) {
         const uint16_t none[kLanes] = {};
         bool done;
