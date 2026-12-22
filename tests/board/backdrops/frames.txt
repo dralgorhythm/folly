@@ -14,6 +14,7 @@ fxreverb_cast cef39fe6
 grain a08d29ac
 grain_cast ff64f465
 loom d9a29fec
+loom_cast e5a7ea27
 metal 03c7b447
 metal_cast 89274b87
 modal 4a46dd38
@@ -28,3 +29,4 @@ string 4130d131
 string_cast a84118cf
 tombola 303b6c31
 traffic a8e7b821
+transport 29cb2964

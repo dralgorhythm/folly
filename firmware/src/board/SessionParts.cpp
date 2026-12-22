@@ -244,7 +244,7 @@ void makeGrainScene(app::Project& pj, bool up) {
     for (app::Sound& s : pj.sounds) s.mute = 1;
     app::Sound& s = pj.sounds[0];
     app::makeSound(s, core::unit::Grain, engines::paramsOf);
-    memcpy(s.params, gr::findPreset("FROST")->v, sizeof(gr::Preset::v));
+    memcpy(s.params, presetValues(gr::kDesc, "FROST"), sizeof(gr::Preset::v));
     s.params[gr::DENSITY] = gr::kDesc.params[gr::DENSITY].hi;
     s.params[gr::SHIMMER] = 0;
     s.params[gr::TUNE] = up ? 120 : 0;   // count-ok: tenths of a semitone
