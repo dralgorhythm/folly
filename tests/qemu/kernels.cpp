@@ -649,7 +649,7 @@ void knobsPrepare() {
     using app::MoveKind;
     for (int l = 0; l < cap::kLanes; ++l) glides({core::unit::Colour, MoveKind::Colour, engines::colour::FILTER, (uint8_t)l});
     for (int i = 0; i < 4; ++i) for (int l = 0; l < cap::kLanes; ++l) glides({knobsPj.sounds[l].engine, MoveKind::Sound, (uint8_t)i, (uint8_t)l});   // count-ok: an engine's first knobs
-    delete cardInst;   // (stress.card has run: there is not room for one more beside it)
+    delete cardInst;   // (stress.replay has run: there is not room for one more beside it)
     cardInst = nullptr;
     knobsInst = new audio::Instrument;
     knobsInst->init(44100.0, knobsPj, knobsTp, stressLib);
@@ -862,8 +862,8 @@ const Kernel kKernels[] = {
     {"stress.kit", kitPrepare, kitBlock, kStressRuns, true, 0},
     {"stress.songkit", songKitPrepare, songKitBlock, kSongKitRuns, true, kSongKitFrom},
     {"stress.card", cardPrepare, cardBlock, kCardRuns, true, kCardFrom},
-    {"stress.knobs", knobsPrepare, knobsBlock, kStressRuns, true, 450},
     {"stress.replay", replayPrepare, cardBlock, kCardRuns, true, kCardFrom},
+    {"stress.knobs", knobsPrepare, knobsBlock, kStressRuns, true, 450},
     {"hold.longest", holdPrepare, holdRun, 1, true, 0, &holdLongest},
     {"sampler.voice", [] { samplerPrepare(false); }, samplerRun},
     {"sampler.grit", [] { samplerPrepare(true); }, samplerRun},
