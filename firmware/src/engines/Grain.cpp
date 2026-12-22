@@ -403,7 +403,10 @@ const EngineDesc kDesc = {
     kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
     sizeof(Patch), sizeof(Voice), 0,
     kChords | kNeedsSamples,
-    {{"POSITION", kSmooth | kPerHit | kPerBar}, {"SIZE", kSmooth | kPerHit | kPerBar}, {"DENSITY", kSmooth | kPerHit | kPerBar}, {"TUNE", kSmooth | kPerHit | kPerBar}},
+    {{"POSITION", kSmooth | kPerHit | kPerBar, {POSITION, kNoParam}, ListenLaw::Add, 1000},
+     {"SIZE", kSmooth | kPerHit | kPerBar, {SIZE, kNoParam}, ListenLaw::Octaves, 2},
+     {"DENSITY", kSmooth | kPerHit | kPerBar, {DENSITY, kNoParam}, ListenLaw::Add, 436},
+     {"TUNE", kSmooth | kPerHit | kPerBar, {TUNE, kNoParam}, ListenLaw::Add, 120}},
     init, compile, start, release, render, cost, shed, tail, level,
 };
 

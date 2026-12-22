@@ -36,7 +36,7 @@ void FxSection::init(float sr) {
 }
 
 void FxSection::setDegrade(uint16_t fxMask, const uint16_t ampMask[kSounds]) {
-    if (compOut_) fxMask |= 1u << 14;
+    if (compOut_) fxMask |= cost::bit(cost::Action::CompOff);
     if (fxMask != degFx_) { degFx_ = fxMask; degDirty_ = true; }
     for (int p = 0; p < kSounds; ++p) if (ampMask[p] != degAmp_[p]) { degAmp_[p] = ampMask[p]; degDirty_ = true; }
 }
@@ -90,11 +90,12 @@ void FxSection::apply(const FxSettings& fx, int bpm) {
     chorus_.set(R(FX_CHORUS, c, 0), R(FX_CHORUS, c, 1) / 100.0f, R(FX_CHORUS, c, 2), R(FX_CHORUS, c, 3) / 100.0f, R(FX_CHORUS, c, 4) / 100.0f,
                 R(FX_CHORUS, c, 5), R(FX_CHORUS, c, 6), R(FX_CHORUS, c, 7) / 100.0f);
     const int16_t* k = fx.comp;
-    // the ladder's bypass: bits are cost::Action (DelayOff 11, ReverbOff 12, ChorusOff 13, CompOff 14)
-    byp_[DELAY].set((degFx_ >> 11) & 1 ? 0.0f : 1.0f);
-    byp_[REVERB].set((degFx_ >> 12) & 1 ? 0.0f : 1.0f);
-    byp_[CHORUS].set((degFx_ >> 13) & 1 ? 0.0f : 1.0f);
-    comp_.set(k[0] != 0 && !((degFx_ >> 14) & 1), R(FX_COMP, k, 1), (float)compRatio(k[2]), R(FX_COMP, k, 3), R(FX_COMP, k, 4), R(FX_COMP, k, 5), R(FX_COMP, k, 6) / 100.0f,
+    // the ladder's bypass: bits are cost::Action
+    const auto off = [](uint16_t mask, cost::Action a) { return (mask & cost::bit(a)) != 0; };
+    byp_[DELAY].set(off(degFx_, cost::Action::DelayOff) ? 0.0f : 1.0f);
+    byp_[REVERB].set(off(degFx_, cost::Action::ReverbOff) ? 0.0f : 1.0f);
+    byp_[CHORUS].set(off(degFx_, cost::Action::ChorusOff) ? 0.0f : 1.0f);
+    comp_.set(k[0] != 0 && !off(degFx_, cost::Action::CompOff), R(FX_COMP, k, 1), (float)compRatio(k[2]), R(FX_COMP, k, 3), R(FX_COMP, k, 4), R(FX_COMP, k, 5), R(FX_COMP, k, 6) / 100.0f,
               R(FX_COMP, k, 7));
     duck_.set(R(FX_COMP, k, kFxDuckRelease), R(FX_COMP, k, kFxDuckDepth) / 100.0f);
     for (int p = 0; p < kSounds; ++p) {
@@ -103,8 +104,8 @@ void FxSection::apply(const FxSettings& fx, int bpm) {
         st.model = a[0];
         st.lite = false;
         wantsAmp_[p] = a[0] != 0;   // the project's amp, before the ladder: a part whose amp the governor bypassed keeps its slot
-        if (((degAmp_[p] >> 10) & 1) || ((insertOff_ >> p) & 1u)) st.model = 0;   // AmpOff, or MIDI switched the insert off
-        else if ((degAmp_[p] >> 9) & 1) st.lite = true;                    // AmpLite: the same model in the short chain
+        if (off(degAmp_[p], cost::Action::AmpOff) || ((insertOff_ >> p) & 1u)) st.model = 0;   // or MIDI switched the insert off
+        else if (off(degAmp_[p], cost::Action::AmpLite)) st.lite = true;                    // AmpLite: the same model in the short chain
         st.drive = R(FX_AMP, a, 1) / 100.0f;
         st.bassDb = R(FX_AMP, a, 2);
         st.midDb = R(FX_AMP, a, 3);

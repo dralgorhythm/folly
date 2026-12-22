@@ -243,6 +243,8 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         const int at = ringOf(noseOf(s, i, L, u), L, flags), file = i == n - 1 && (n & 1) ? 0 : i & 1 ? kAbreast : -kAbreast;
         int x, y, dir;
         spot(at, x, y, dir);
+        const int len = (at - ringOf(noseOf(s, i, L, u - A::kSmearTicks), L, flags) + kRing) % kRing;
+        A::smear(c, x - dir * (kCarW - 3), y + file, dir, len, 15, kCarCol[i % kCarCols]);   // LIMIT's speed, seen
         car(c, x, y + file, dir, kCarCol[i % kCarCols], stopped(s.vel[i]), rang[i]);
         const int past = at % kStraight;   // its nose is out of one tunnel and its tail still going into the other
         if (past < kCarW + 12) {

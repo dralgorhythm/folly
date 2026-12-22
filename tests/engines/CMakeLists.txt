@@ -19,7 +19,7 @@ set(ENG ${DBOY_ROOT}/firmware/src/engines)
 file(GLOB ENGINE_SRCS CONFIGURE_DEPENDS "${ENG}/*.cpp")
 list(APPEND ENGINE_SRCS ${DBOY_ROOT}/firmware/src/app/SampleLib.cpp ${DBOY_ROOT}/firmware/src/audio/WaveBanks.cpp)   # Grain plays the sample library; PRISM's test loads card banks
 
-foreach(_e drum metal fm modal string prism grain)
+foreach(_e drum metal fm modal string prism grain listen_law)
     add_executable(${_e}_test test_${_e}.cpp ${ENGINE_SRCS})
     target_include_directories(${_e}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${DBOY_ROOT}/firmware/src ${DBOY_ROOT}/firmware/dsp/include)
     target_compile_options(${_e}_test PRIVATE -Wall -Wextra -Wno-unused-parameter)

@@ -11,9 +11,6 @@
 // the ladder the MIXER shows is the one the governor walks.
 namespace app {
 
-// What the firmware runs (FW_COST in the mockup): cores and drives at x2, silent slots skipped.
-constexpr cost::Settings kFwCost = {2, 2, true};
-
 cost::PartDesc partDesc(const Project& pj, int part, uint8_t priorityOverride = 0xFF);
 void recolourDesc(const Project& pj, int part, cost::PartDesc& d);   // the same from `d`, the sound's partDesc before only its COLOUR or amp moved: the engine's patch is not compiled again (a card can move every lane's COLOUR in one block)
 cost::PartDesc fxDesc(const Project& pj);   // the shared effects, the ladder's last part (index kSounds)
@@ -35,7 +32,7 @@ void buildLadder(const Project& pj, Ladder& out);
 void buildLadder(const Project& pj, const cost::PartDesc* sounds, Ladder& out);   // the same from every sound's partDesc, when the caller holds them
 cost::PartDesc degradedPart(const Project& pj, int part, const Ladder& l, int level);
 float effTotal(const Project& pj, const Ladder& l, int level);
-void describeStep(Text& out, const cost::Step& s);   // "A: unison off (-0.23)"
+void describeStep(Text& out, const cost::Step& s);   // "A: less detail (-0.23)"
 extern const char* const kActionNames[];
 
 

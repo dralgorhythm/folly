@@ -65,7 +65,7 @@ add_executable(storage_test storage/test_storage.cpp storage/test_card.cpp stora
     ${FW}/app/MidiMap.cpp ${FW}/app/MidiPhrase.cpp ${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c
     ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c ${FF}/src/ffunicode.c)
 target_include_directories(storage_test PRIVATE storage storage/hal ${FW} ${FF}/App ${FF}/Target ${FF}/src)
-target_compile_definitions(storage_test PRIVATE DBOY_BOARD_SESSION=1 DBOY_KEEP_PLAYING=1 SD_DMA_REACHES=sd_model_reaches DBOY_COST_LEAN=1 DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops"
+target_compile_definitions(storage_test PRIVATE DBOY_BOARD_SESSION=1 DBOY_KEEP_PLAYING=1 SD_DMA_REACHES=sd_model_reaches DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops"
     DBOY_ENGINE_PRESETS="${CMAKE_CURRENT_SOURCE_DIR}/../content/engines" DBOY_KIT_ALTS="${CMAKE_CURRENT_SOURCE_DIR}/../content/kits/ALTS.TXT")
 set_source_files_properties(${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c
     ${FF}/src/ffunicode.c PROPERTIES COMPILE_OPTIONS -w)
@@ -73,18 +73,14 @@ add_test(NAME storage COMMAND storage_test)
 
 add_executable(cost_test cost/test_cost.cpp)
 target_include_directories(cost_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(cost_test PRIVATE DBOY_COST_LEAN=1)   # the firmware's cost table
 target_compile_options(cost_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME cost COMMAND cost_test)
 
-add_executable(dump_cost cost/dump_cost.cpp)
-target_include_directories(dump_cost PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 
 # The panel's app core (firmware/src/app): UI state machine, sequencer, project file. A port of the mockup's test suite.
 add_executable(app_test app/test_app.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
 target_include_directories(app_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(app_test)
-target_compile_definitions(app_test PRIVATE DBOY_COST_LEAN=1)   # the firmware's cost table
 target_compile_options(app_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME app COMMAND app_test)
 # the song row's player
@@ -115,13 +111,12 @@ add_executable(render_screens app/render_screens.cpp ${FW_APP_SRCS} ${FW_GFX_SRC
 target_include_directories(render_screens PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(render_screens)
 target_compile_options(render_screens PRIVATE -Wall -Wextra -Wno-unused-parameter)
-# the same on the lean voice's cost table, as the firmware builds it: the numbers in the pictures of the manual and the start page (web/tools/make_manual_page.py --shots) are the board's
-add_executable(render_screens_lean $<TARGET_PROPERTY:render_screens,SOURCES>)
-target_include_directories(render_screens_lean PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-with_engines(render_screens_lean)
+# the same with the phrases a release holds: the pictures of the manual and the start page (web/tools/make_manual_page.py --shots, make_splash.py)
+add_executable(render_shots $<TARGET_PROPERTY:render_screens,SOURCES>)
+target_include_directories(render_shots PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(render_shots)
 target_compile_definitions(render_screens PRIVATE DBOY_ALL_PHRASES=1)   # the same phrase set as screens_golden_test, so its pictures match the goldens
-target_compile_definitions(render_screens_lean PRIVATE DBOY_COST_LEAN=1)
-target_compile_options(render_screens_lean PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_compile_options(render_shots PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 # The toast and the lane flash (firmware/src/app/ToastCenter.h), split out of app::Ui: header only, host timing unit tests.
 add_executable(toast_center_test app/test_toast_center.cpp)
@@ -413,7 +408,6 @@ add_executable(render_song app/render_song.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${F
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp)
 target_sources(render_song PRIVATE ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp)
 target_include_directories(render_song PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(render_song PRIVATE DBOY_COST_LEAN=1)
 target_link_libraries(render_song PRIVATE fw_dsp)
 target_compile_options(render_song PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # Feel test 10's dynamic half (D04): the demo set's STAB brightens with Sandpile TENSION. It builds as the
@@ -422,40 +416,36 @@ get_target_property(_render_srcs render_song SOURCES)
 list(REMOVE_ITEM _render_srcs app/render_song.cpp)
 add_executable(demo_listen_test app/test_demo_listen.cpp app/test_audible.cpp ${_render_srcs})
 target_include_directories(demo_listen_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
-target_compile_definitions(demo_listen_test PRIVATE DBOY_COST_LEAN=1)
 target_link_libraries(demo_listen_test PRIVATE fw_dsp)
 target_compile_options(demo_listen_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME demo_listen COMMAND demo_listen_test)
 # What each first-face knob and effect value does to the ear, third by third: a report (app/knob_reach.cpp), not a test.
 add_executable(knob_reach EXCLUDE_FROM_ALL app/knob_reach.cpp ${_render_srcs})
 target_include_directories(knob_reach PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(knob_reach PRIVATE DBOY_COST_LEAN=1)
 target_link_libraries(knob_reach PRIVATE fw_dsp)
 target_compile_options(knob_reach PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # the twelve Starters, equally loud (release review D11)
 add_executable(starter_level_test app/test_starter_level.cpp $<FILTER:$<TARGET_PROPERTY:demo_listen_test,SOURCES>,EXCLUDE,test_demo_listen>)
 target_include_directories(starter_level_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
-target_compile_definitions(starter_level_test PRIVATE DBOY_COST_LEAN=1 DBOY_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/app/golden")
+target_compile_definitions(starter_level_test PRIVATE DBOY_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/app/golden")
 target_link_libraries(starter_level_test PRIVATE fw_dsp)
 target_compile_options(starter_level_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME starter_level COMMAND starter_level_test)
 # Songs saved by the builds that have been on a card open and sound the same (O2).
 add_executable(old_songs_test app/test_old_songs.cpp ${_render_srcs})
 target_include_directories(old_songs_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
-target_compile_definitions(old_songs_test PRIVATE DBOY_COST_LEAN=1 DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures")
+target_compile_definitions(old_songs_test PRIVATE DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures")
 target_link_libraries(old_songs_test PRIVATE fw_dsp)
 target_compile_options(old_songs_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME old_songs COMMAND old_songs_test)
 # The card kits' bench (M27): tools/card_kits.py writes, levels and plays content/kits/card.json through it. Not a test.
 add_executable(card_kit app/card_kit.cpp ../firmware/src/audio/WaveBanks.cpp $<FILTER:$<TARGET_PROPERTY:demo_listen_test,SOURCES>,EXCLUDE,test_demo_listen>)
 target_include_directories(card_kit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
-target_compile_definitions(card_kit PRIVATE DBOY_COST_LEAN=1)
 target_link_libraries(card_kit PRIVATE fw_dsp)
 target_compile_options(card_kit PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # GRAIN's samples (N06 #155): projects, kits and presets keep a sample's lasting name, and no grain reads the cache while it moves
 add_executable(grain_samples_test app/test_grain_samples.cpp $<FILTER:$<TARGET_PROPERTY:demo_listen_test,SOURCES>,EXCLUDE,test_demo_listen>)
 target_include_directories(grain_samples_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
-target_compile_definitions(grain_samples_test PRIVATE DBOY_COST_LEAN=1)
 target_link_libraries(grain_samples_test PRIVATE fw_dsp)
 target_compile_options(grain_samples_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME grain_samples COMMAND grain_samples_test)
@@ -485,7 +475,7 @@ get_target_property(_bank_srcs render_song SOURCES)
 list(REMOVE_ITEM _bank_srcs app/render_song.cpp)
 add_executable(bank_preset app/bank_preset.cpp ${_bank_srcs} ../firmware/src/audio/WaveBanks.cpp)
 target_include_directories(bank_preset PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
-target_compile_definitions(bank_preset PRIVATE DBOY_COST_LEAN=1 FX_HALF_RATE=1)
+target_compile_definitions(bank_preset PRIVATE FX_HALF_RATE=1)
 target_link_libraries(bank_preset PRIVATE fw_dsp)
 target_compile_options(bank_preset PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME bank_preset COMMAND bank_preset ${CMAKE_CURRENT_BINARY_DIR}/banks_small.npk ${CMAKE_CURRENT_SOURCE_DIR}/app/golden/bank_preset.i16)
@@ -496,7 +486,6 @@ add_executable(audio_test app/test_audio.cpp ../firmware/src/audio/Recorder.cpp 
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp)
 target_sources(audio_test PRIVATE ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp)
 target_include_directories(audio_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(audio_test PRIVATE DBOY_COST_LEAN=1)
 target_link_libraries(audio_test PRIVATE fw_dsp)
 target_compile_options(audio_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME audio COMMAND audio_test)
@@ -542,7 +531,6 @@ target_compile_options(fw_dsp_exact PRIVATE -ffp-contract=off)
 foreach(_g audio_golden audio_golden_fw)
     add_executable(${_g}_test ${AUDIO_GOLDEN_SRCS})
     target_include_directories(${_g}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
-    target_compile_definitions(${_g}_test PRIVATE DBOY_COST_LEAN=1)
     target_compile_options(${_g}_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
     add_test(NAME ${_g} COMMAND ${_g}_test)
 endforeach()
@@ -569,7 +557,6 @@ set(_pool_srcs ${AUDIO_GOLDEN_SRCS})
 list(REMOVE_ITEM _pool_srcs audio/test_audio_golden.cpp)
 add_executable(pool_peaks_test audio/test_pool_peaks.cpp ${_pool_srcs})
 target_include_directories(pool_peaks_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
-target_compile_definitions(pool_peaks_test PRIVATE DBOY_COST_LEAN=1)
 target_compile_options(pool_peaks_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(pool_peaks_test PRIVATE fw_dsp)
 add_test(NAME pool_peaks COMMAND pool_peaks_test)
@@ -744,7 +731,6 @@ target_compile_options(fx_limit PRIVATE -fsingle-precision-constant)
 add_test(NAME fx_limit COMMAND fx_limit)
 add_executable(prebuild_test audio/test_prebuild.cpp ${_pool_srcs})
 target_include_directories(prebuild_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
-target_compile_definitions(prebuild_test PRIVATE DBOY_COST_LEAN=1)
 target_compile_options(prebuild_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(prebuild_test PRIVATE fw_dsp)
 add_test(NAME prebuild COMMAND prebuild_test)
@@ -752,7 +738,6 @@ add_test(NAME prebuild COMMAND prebuild_test)
 # LISTEN's host half (firmware/src/audio/Listens.h, U05 #160): columns into ModIn::listen[], the modes, and a DRUM lane that listens.
 add_executable(listens_test audio/test_listens.cpp ${_pool_srcs} ../firmware/src/app/DemoSet.cpp)
 target_include_directories(listens_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
-target_compile_definitions(listens_test PRIVATE DBOY_COST_LEAN=1)
 target_compile_options(listens_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(listens_test PRIVATE fw_dsp)
 add_test(NAME listens COMMAND listens_test)
@@ -768,7 +753,7 @@ set_property(SOURCE ${_own} DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURREN
 # above. A firmware .cpp that several executables list with the same effective flags becomes one object library they all take
 # $<TARGET_OBJECTS> from, so every binary links exactly the objects it did before. Effective flags: compile options (warnings
 # aside), include directories (tests/ shadows no firmware header), linked libraries (fw_dsp and fw_dsp_config alike), and only the
-# definitions whose name the source or a header it includes can read (tests/share_reach.py; a target's DBOY_COST_LEAN does not split
+# definitions whose name the source or a header it includes can read (tests/share_reach.py; a target's DBOY_GOLDEN_DIR does not split
 # an engine that never reads it). Proof that this changes no object: the objects compare identical against a build without it
 # (PR #314 and its follow-up). Any firmware edit reconfigures (CMAKE_CONFIGURE_DEPENDS), so the reach never goes stale. A target
 # whose SOURCES name another's through a generator expression this can't expand keeps its own compiles.

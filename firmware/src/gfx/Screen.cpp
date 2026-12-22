@@ -46,7 +46,7 @@ static bool plainTag(const Cell& c) {   // T1..B4: the knob's own name, which th
     return !c.ro && !c.lock && !c.costTag && c.tag.n == 2 && (c.tag.s[0] == 'T' || c.tag.s[0] == 'B') && c.tag.s[1] >= '1' && c.tag.s[1] <= '4';
 }
 
-static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active, float home) {
+static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active, float home, float live) {
     const int x = capX(i), y = i < 4 ? kCapTopY : kCapBotY;
     const uint32_t col = c.col ? c.col : acc;
     capsule(cv, x, y, kCapW, kCapH, active && !c.ro && !c.dis ? col : 0);
@@ -58,6 +58,11 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
         cv.fill(x + 14, y + 4, kGw, 3, kCapEdge, kCapEdgeAlpha, 1);
         const int gw = jr(b * kGw);
         cv.fill(x + 14, y + 4, gw > 2 ? gw : 2, 3, col, a, 1);
+        if (live >= 0.0f) {   // LISTEN: from the knob's own place to where it sounds now
+            const int at = jr(live * (kGw - 4)), from = at < gw ? at : gw, to = at < gw ? gw : at;
+            cv.fill(x + 14 + from, y + 4, to - from, 3, kCapInk, kOpacity62, 1);
+            cv.fill(x + 14 + at, y + 1, 4, 9, kCapInk, 255, 1);
+        }
         if (home >= 0.0f) cv.fill(x + 14 + jr(home * (kGw - 4)), y + 1, 4, 9, kAmber, 255, 1);   // TEMP: where it goes when it is let go
     }
     Str<20> lab = c.label;
@@ -131,7 +136,7 @@ static void drawEmberCap(Canvas& cv, const UiFrameState& f, int x) {
 
 static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const TransportView& tp = f.tp;
-    for (int i = 0; i < (int)(sizeof(f.cells) / sizeof(f.cells[0])); ++i) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i]);
+    for (int i = 0; i < (int)(sizeof(f.cells) / sizeof(f.cells[0])); ++i) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i], f.live[i]);
     int x0 = 0, x1 = 0;
     drawPill(cv, ui, f, acc, x0, x1);
     // left of the pill: the transport and the tempo heard (the Ground's own, the project's, or the clock's it follows), and a red D-level badge

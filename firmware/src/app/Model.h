@@ -13,7 +13,7 @@
 #include "core/Id.h"
 #include "core/Landing.h"
 #include "core/ParamId.h"
-#include "cost/LeanCostTable.h"
+#include "cost/CostTable.h"
 
 // Everything that makes a project: the mockup's S.patterns, S.parts and S.songs as plain data. Every field holds a valid value at all
 // times (the sequencer reads it from the audio interrupt while the UI edits it), and nothing in here points anywhere, so a project is
@@ -111,7 +111,7 @@ static_assert(kSounds == kLanes, "a lane owns its sound");
 inline constexpr const char* kPartName[kSounds] = {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"};
 inline constexpr uint32_t kPartHex[kSounds] = {0xd9773f, 0x5cb8b0, 0xd0607e, 0xddb24a, 0x8db45a, 0x9a87c8, 0x5f86bf, 0x6fc2a2, 0xc9564a, 0xdda3b4};
 using SoundId = uint8_t;
-constexpr int kVoiceBudget = DBOY_COST_LEAN ? cost::lean_table::kVoiceBudget : 5;   // in plain voices of the engine the cost model describes
+constexpr int kVoiceBudget = cost::kVoiceBudget;   // in plain voices (cost/CostTable.h)
 constexpr int kMaxSteps = cap::kMaxSteps;   // a lane's steps
 constexpr int kGrounds = cap::kGrounds;
 

@@ -9,7 +9,7 @@
 // The start-up picture (design section 18): the word folly in stone on the far bank of a pond, under an arch of the eight world
 // emblems. The stones light from both feet as start-up finishes, so the arch closes when the instrument is ready. The moon has a
 // phase picked at each power-on, and its path on the water is as wide as it is lit.
-// The scenery is baked (tools/art/splash.py) and lives on the card, CATHODE/BD/SPLASH.NBD: main.cpp reads it once the card is mounted
+// The scenery is baked (tools/art/splash.py) and lives on the card, FOLLY/BD/SPLASH.NBD: main.cpp reads it once the card is mounted
 // and hands it over with setSplashScenery. Until then, or with no file, the picture is the plain mark: the word in stone from its grid
 // on the night sky, under the same moon and stones. The moon, the stones, their reflections and the word are drawn here with fills on the
 // 3 px art grid; only the tables (SplashArt.cpp, a few KB) are in flash.

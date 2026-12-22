@@ -21,6 +21,7 @@ struct TransportView {
     uint8_t playing = 0, songPlaying = 0, pat = 0, fill = 0, songIdx = 0, playRow = 0, repLeft = 0;
     int8_t nextPat = -1;
     int16_t shownStep = -1;
+    uint8_t stepPart = 0;   // how far that step has sounded, 0..255 of it: what glides between steps
     uint16_t bpm = 0;   // the tempo heard (app/Transport.h tempoHeard)
 };
 
@@ -42,6 +43,7 @@ struct UiFrameState {
     uint16_t group = 0;         // MIX: the lanes whose keys are held, that turn together (a bit a lane); 0: none
     WaitingView wait;
     float home[8] = {-1, -1, -1, -1, -1, -1, -1, -1};   // count-ok: the eight knobs. TEMP: where the bar of a knob it moved goes home to, < 0: not moved
+    float live[8] = {-1, -1, -1, -1, -1, -1, -1, -1};   // count-ok: the same. Playing: where on its bar a knob LISTEN moves sounds now, < 0: nothing moves it
     Cell cells[8];              // the knob strips, as Ui::cells() describes them
     float listen[cap::kListenPoints] = {};   // what the selected lane's listen points get now (the LISTEN page; 0 elsewhere)
     int voices[kSounds] = {};    // the voices each part has sounding (the MIXER meters)

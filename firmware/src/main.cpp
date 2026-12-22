@@ -77,12 +77,12 @@ app::SampleLib* samples = nullptr;
 app::Ui* ui = nullptr;
 board::Lcd lcd;
 gfx::Canvas* canvas = nullptr;
-audio::WaveBanks* cardBanks = nullptr;   // PRISM's card banks (/CATHODE/PACKS/PRISM/BANKS.NPK): SDRAM, made at boot when the pack is there
+audio::WaveBanks* cardBanks = nullptr;   // PRISM's card banks (/FOLLY/PACKS/PRISM/BANKS.NPK): SDRAM, made at boot when the pack is there
 audio::Recorder recorder;
 // The kit bank (app/Kit.h, C07 #335): the card's kits, read at boot into SDRAM (main() fills it), so a kit swap never reads the card.
 app::KitBank gKits;
 int gKitsSkipped = 0;
-// Role scroll (design 16.5): each factory kit's alternates per role (/CATHODE/KITS/ALTS.TXT, read at boot) and, built from them, the sounds the
+// Role scroll (design 16.5): each factory kit's alternates per role (/FOLLY/KITS/ALTS.TXT, read at boot) and, built from them, the sounds the
 // project's lanes can scroll to (app/HotSet.h), refilled in the main loop when the project's kit or its lanes' roles change.
 app::HotSet gHot;
 // The phrase bank (F03, design 15): the factory's, then the card's /PHRASES in the project's key and scale, read at boot and at each project
