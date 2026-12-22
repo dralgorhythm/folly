@@ -123,17 +123,23 @@ class BoardServices : public app::Services {
     void previewPreset(int part, int preset) override {
         // a PRISM preset's card bank must be in memory before its notes start: load it now and keep it while it plays
         if (!app::presetLoad(preset)) return;   // its file (the sound) is read now: a few ms
-        previewBanks(HAL_GetTick(), nullptr);
+        previewBanks(nullptr);
         if (app::presetEngine(preset) == core::unit::Prism) {
             int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
-            if (app::applyPresetSound(core::unit::Prism, v, colour, preset)) previewBanks(HAL_GetTick(), v);
+            if (app::applyPresetSound(core::unit::Prism, v, colour, preset)) previewBanks(v);
         }
         else if (core::playsSample(app::presetEngine(preset))) {   // ... and so must the sample a GRAIN preset plays
             int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
             if (app::applyPresetSound(app::presetEngine(preset), v, colour, preset) && !recording()) need(v[0]);
         }
         loadNeededWaves();
+        const app::AudioHold hold(*this);
         instrument.previewPreset(part, preset);
+    }
+    void previewOver() override {
+        previewBanks(nullptr);
+        const app::AudioHold hold(*this);
+        instrument.endTrial();
     }
     void busy(app::Toast msg) override { showBusy(msg); }
     bool readControllers(char* text, size_t cap) override { return board::card.readIfPresent("CATHODE/MIDI.TXT", text, cap); }

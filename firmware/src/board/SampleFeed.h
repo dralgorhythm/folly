@@ -19,6 +19,6 @@ void feedNewSong();   // another project is in: nothing known about the last one
 void loadNeededWaves();
 void wavesChangedAt(uint32_t now);   // a preset or the WAVE knob changed: looked at once the knob has settled
 void wavesSettled(uint32_t now);
-void previewBanks(uint32_t now, const int16_t* params);   // a PRISM preset is being browsed: its card banks stay in memory while it plays (nullptr: it has none)
+void previewBanks(const int16_t* params);   // a PRISM preset is being browsed: its card banks stay in memory while it plays (nullptr: it has none)
 
 }  // namespace board

@@ -1106,7 +1106,7 @@ bool Ui::debugLoadPreset(int part, int id) {
     browseMode_.show(id);
     if (browseMode_.item(browseMode_.idx()) != id) return false;
     browseMode_.key(Key::Ok);
-    previewPending_ = -1;   // selecting a row in BROWSE auditions it (three notes at once): not wanted when a script loads presets
+    previewPending_ = -1;   // selecting a row in BROWSE puts it on trial: not wanted when a script loads presets
     return true;
 }
 
@@ -2288,8 +2288,15 @@ void Ui::tick() {
         CardDef own;
         if (const CardDef* d = cardOf(pj_, tp_.cardRefused, own)) say(Toast::NameDoesNothing, d->name);
     }
+    const bool shelf = ps.mode == Mode::Browse && !browseMode_.kits() && !browseMode_.alts();
+    if (!shelf) previewPending_ = -1;
+    if (trying_ >= 0 && (!shelf || trying_ != curSound())) {   // the shelf is left, or another lane is on it: the lane has its own sound (the one just loaded, or as it was)
+        preview_.previewOver();
+        trying_ = -1;
+    }
     if (previewPending_ >= 0 && (int32_t)(now - previewAt_) >= 0) {
         preview_.previewPreset(curSound(), previewPending_);
+        trying_ = curSound();
         previewPending_ = -1;
     }
     if (const ToastMsg why = browser_.pump(now)) say(why);

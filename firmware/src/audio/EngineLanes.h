@@ -28,7 +28,6 @@ class EngineLanes {
    public:
     static constexpr int kSeg = 16;               // the contract's longest segment
     static constexpr int32_t kNoVoice = -1;
-    static constexpr int kPreview = cap::kLanes;  // one lane more, of no sound of the project: a preset preview plays here, whatever its engine
 
     // `pool`: the shared voices (the instrument's). Arenas for engines that ask for one are taken here, sized to the largest registered engine's
     // or `arenaBytes` if more (the host's own rows: audio/HostRows.h). A row asking for more than that binds silent.
@@ -229,7 +228,7 @@ class EngineLanes {
     VoicePool* pool_ = nullptr;
     uint32_t order_ = 0;
     uint32_t seed_ = 0;
-    Lane lanes_[cap::kLanes + 1];             // the sounds', then kPreview
+    Lane lanes_[cap::kLanes];
     Locked locked_[cap::kVoices];
     engines::colour::Fade fade_[cap::kColourFades];
     PatchBuf spare_[cap::kLanes];   // compileSpare's, one a lane

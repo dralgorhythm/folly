@@ -45,6 +45,7 @@ class HostServices : public app::Services {
     std::vector<int> sliceAuditions;
     struct Preview { int part, preset; };
     std::vector<Preview> previews;
+    int previewsOver = 0;
     float load = 0.0f;
     int level = 0;
     int active[app::kSounds] = {};
@@ -125,6 +126,7 @@ class HostServices : public app::Services {
         return b;
     }
     void previewPreset(int part, int preset) override { const HeapOpen own; previews.push_back({part, preset}); }
+    void previewOver() override { ++previewsOver; }
     bool slotInfo(int slot, app::SlotInfo& out) override {
         ++slotReads;
         if (pulled || card[slot].empty()) return false;
