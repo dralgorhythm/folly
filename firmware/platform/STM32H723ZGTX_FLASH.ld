@@ -65,8 +65,8 @@ SECTIONS
     . = ALIGN(4);
   } >FLASH
 
-  /* FIREFORK P4: the hottest DSP functions run from ITCM (zero wait states, no I-cache misses). The list is generated from the
-     ELF by tools/gen_itcm.py (itcm_functions.ld); the startup code copies the section from flash before main(). It comes
+  /* The functions that miss the I-cache most run from ITCM (zero wait states). The list is picked by
+     tools/gen_itcm.py (itcm_functions.ld); the startup code copies the section from flash before main(). It comes
      BEFORE .text so these input sections are not claimed by *(.text*). */
   _siitcm = LOADADDR(.itcm);
   .itcm :

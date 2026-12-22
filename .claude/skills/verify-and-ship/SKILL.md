@@ -40,7 +40,7 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
   manifest check (docs-only PRs stop here). T1 on any C++, test or CMake change: host build
   and **every** host golden suite (screen, LCD pixel stream, audio render, hit list). T2 and T3
   (ARM link + `.map` ratchet, QEMU instruction counts, WASM parity and web tests) run when their
-  inputs changed. T4 (Chrome site + every lesson) runs on `main` only, once per batch of merges,
+  inputs changed. T4 (Chrome site + every lesson) runs on `main` (on a PR only if it edits `web/test`), once per batch of merges,
   with every tier whose inputs haven't passed yet; a red `main` auto-reverts the culprit or opens
   a "main is red" issue, and merges wait. Run `web/test/site.mjs` locally when you touch `web/`. Don't push just to re-run CI: minutes are paid for.
 - **A check on `main` compares against a fixed base**: the pushed commit's own parent

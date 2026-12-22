@@ -153,7 +153,11 @@ static void stopStream(DMA_HandleTypeDef* d) {   // as the hardware does on a tr
     if (d->XferErrorCallback) d->XferErrorCallback(d);
 }
 
+static bool gArmed = false;
+void recoveryDrillArm() { gArmed = true; }
+
 void recoveryDrill(uint32_t ms) {
+    if (!gArmed) return;
     constexpr uint32_t kFirstMs = 20000, kEveryMs = 10000, kWatchMs = 1000;
     static uint32_t next = 0, faultAt = 0, lastPass = 0;
     static int turn = 0;

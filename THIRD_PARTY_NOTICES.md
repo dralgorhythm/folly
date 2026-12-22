@@ -39,6 +39,9 @@ Drumboy and Randomwaves belong to their owners. Folly is an independent project,
 | `content/data/wavetables`, the `.PRS` presets under `content/` | wavetables made by the CATHODE kernels, presets converted from CATHODE's | Ulf Sandfrost, and changes since the import | GPL-3.0-or-later | `LICENSE` |
 | `content/data/banks/BANKS.NPK` (the card's `/CATHODE/PACKS/PRISM/BANKS.NPK`; the website's `data/banks`, the same banks one file each) | PRISM's card wavetable banks, baked by `tools/bake_banks.cpp` from `content/data/wavetables` | Ulf Sandfrost, and changes since the import | GPL-3.0-or-later | `LICENSE`; the pack's `CREDITS.TXT` |
 | the ATTIC sample pack on the card (made by `tools/sample_pack.py`) | recordings from the Versilian Community Sample Library | Sam Gossner and contributors | CC0 1.0 | the pack's `CREDITS.TXT` |
+| the SHED sample pack on the card (breaks, foley and voices, made by `tools/sample_make.py` from recordings) | recordings from the Versilian Community Sample Library | Sam Gossner and contributors | CC0 1.0 | the pack's `CREDITS.TXT` names every recording and what was changed |
+| the same pack's clocks, fire, rain, sea and sneezes | clips of ESC-10, each itself CC0 on Freesound | Karol J. Piczak (ESC-10), and the recordist of each clip | CC BY 3.0 (the collection), CC0 1.0 (the clips) | as above |
+| the same pack's voices | words from Speech Commands v0.02 (its test files) | Pete Warden, Google, and its volunteer speakers | CC BY 4.0 | as above |
 | `content/art/Nemesis.png`, `web/www/img` | Nemesis's boot picture and logos | Ulf Sandfrost | GPL-3.0-or-later | `LICENSE` |
 
 ## Not in this repository

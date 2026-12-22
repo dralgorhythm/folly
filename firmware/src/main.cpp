@@ -302,6 +302,7 @@ int main() {
         const uint32_t checkFrom = HAL_GetTick();
         if (cardOk) board::card.checkCard();   // (now, behind the start-up picture: the first keep must not stall a set)
         gKeep.checkMs = HAL_GetTick() - checkFrom;
+        board::sessionLoaded(gCrash, work);
         splashStep();
     }
     if (cardOk && gCrash.kind != board::Crash::None) {

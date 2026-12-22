@@ -64,7 +64,7 @@ Check in this order; each step names what to change if it fails.
 6. **SD card.** With the stock card: `/Sample/<folder>/*.wav` is indexed at boot (2,500 files). Projects go to `/CATHODE/PROJn.DBP`. If the card does not mount: `Card::mount` (detect pin PC13
    low = card in; `hsd2` with the stock ClockDiv 32).
 7. **CPU.** MIXER view 2 shows the measured load. Re-run the cost benchmark on the board (`docs/CATHODE_COST.md`) and regenerate
-   `cost/CostTable.h`; then `tools/gen_itcm.py` for the new hot code (the instrument, the sampler) and rebuild.
+   `cost/CostTable.h`; then `tools/gen_itcm.py` (its header says when and how) and rebuild.
 8. **Known build warning to look at:** GCC reports array-bounds warnings inside the CATHODE engine's spread code
    (`CathodeVoiceEngine::appliedOff`, `centreVoice`) with the 8-voice pool. They look like GCC not seeing the loop bound; confirm with a
    run where the voice count is at its maximum.

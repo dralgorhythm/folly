@@ -86,6 +86,12 @@ with_engines(app_test)
 target_compile_definitions(app_test PRIVATE DBOY_COST_LEAN=1)   # the firmware's cost table
 target_compile_options(app_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME app COMMAND app_test)
+# the song row's player
+add_executable(song_test app/test_song.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
+target_include_directories(song_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(song_test)
+target_compile_options(song_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME song COMMAND song_test)
 
 # The firmware's screen drawn on the host (PPM files), to compare with the mockup's reference shots.
 add_executable(render_screens app/render_screens.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
@@ -349,6 +355,13 @@ target_compile_definitions(screen_budget_test PRIVATE DBOY_LCD_FAKE_BUS=1 DBOY_L
 target_compile_options(screen_budget_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME screen_budget COMMAND screen_budget_test)
 
+# The engines' scenes (gfx/scenes): every click of every knob on a scene's page changes the scene.
+add_executable(scenes_test app/test_scenes.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(scenes_test)
+target_compile_options(scenes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME scenes COMMAND scenes_test)
+
 # The whole instrument on the host: the CATHODE fork with the firmware's optimizations and 8-voice pool, in double (clang cannot build the
 # float variant), the sampler, the sequencer. render_song plays a project into a WAV file.
 # What is left of the CATHODE fork: the AMP, COMP and REVERB effects' cores (firmware/CMakeLists.txt DSP_FX_SRCS)
@@ -551,6 +564,14 @@ target_include_directories(recovery_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../
 target_compile_options(recovery_test PRIVATE -Wall -Wextra)
 add_test(NAME recovery COMMAND recovery_test)
 
+# A board session: which run a start goes on with, and the view tour (firmware/src/board/SessionViews.h) walked on the host panel
+add_executable(session_views_test board/test_session_views.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/board/SessionViews.cpp
+               $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(session_views_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(session_views_test)
+target_compile_options(session_views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME session_views COMMAND session_views_test)
+
 # A crash's record over a restart, and what the next start makes of it (release review A9)
 add_executable(crash_log_test board/test_crash_log.cpp)
 target_include_directories(crash_log_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -674,6 +695,8 @@ function(share_firmware_objects)
             list(APPEND _exes ${_t})
         endif()
     endforeach()
+    list(APPEND _exes play_core)   # tests/play's library: the same firmware files again, in another folder's targets
+    get_filename_component(_fw_abs ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ABSOLUTE)
     # 1. expand $<TARGET_PROPERTY:x,SOURCES> (and its EXCLUDE filter) to x's literal list, before x is rewritten
     foreach(_t ${_exes})
         get_target_property(_srcs ${_t} SOURCES)
@@ -715,6 +738,7 @@ function(share_firmware_objects)
             list(APPEND _all_incs ${_i})
         endif()
         list(FILTER _i EXCLUDE REGEX "^${CMAKE_CURRENT_SOURCE_DIR}(/|$)")     # tests/ shadows no firmware header
+        list(REMOVE_ITEM _i ${FW} ${_fw_abs})                                  # every one of these sources sees firmware/src, however it is spelled
         get_target_property(_l ${_t} LINK_LIBRARIES)
         list(FILTER _l EXCLUDE REGEX "^(fw_dsp|fw_dsp_config|Threads::Threads)$")   # the fork's headers and defines change no object outside it
         foreach(_p d o i l)

@@ -270,6 +270,33 @@ class Ui : public Panel, public ViewSource {
     bool fxDown_ = false, fxThrew_ = false;
     bool handDown_ = false;
     bool muteDown_ = false, muteUsed_ = false, muteNow_ = false;   // M held / a lane key muted its lane while held / it was pressed with SHIFT
+    // A card or a chord posted for the bar line, for the screen: it waits while the step it lands on is ahead, in the run it was asked in.
+    struct BarWait {
+        int32_t at = 0;
+        uint32_t run = 0;
+        uint16_t what = 0;   // the card, or the degree + 1; 0: nothing
+        bool lift = false;
+        uint8_t drops = 0;   // Transport::drops then: another song in memory drops what waited
+    };
+    BarWait cardWait_[kTableSlots], chordWait_;
+    BarWait barWait(uint16_t what, bool lift = false) const {
+        return {(tp_.gstep + cap::kStepsPerBar) / cap::kStepsPerBar * cap::kStepsPerBar, tp_.playGen, what, lift, tp_.drops};
+    }
+    bool waits(const BarWait& w) const { return w.what && tp_.playing && w.run == tp_.playGen && w.drops == tp_.drops && tp_.gstep < w.at; }
+    // Where TEMP's knobs go home to, as their bars show it: a knob the hold has turned, and its bar before the first turn.
+    struct HomeBar {
+        Bind knob;
+        Mode mode;
+        int8_t face, sel;
+        float bar;
+    };
+    HomeBar homes_[cap::kTempEdits];
+    int homeCount_ = 0;
+    const HomeBar* homeOf(const Bind& b) const;
+    float homeBar(const Bind& b) const;   // where a knob that is away from home goes back to, as its bar shows it; < 0: it is home
+    void gestures(UiFrameState& f) const;
+    void toldLane(const Undo::Tag& t, bool again, const uint32_t* before);   // UNDO's words, and the one lane it changed lit
+    void laneMarks(uint32_t* out) const;
     int32_t muteStep_ = -1;                                        // the step playing when M went down
     bool deckDown_ = false, deckUsed_ = false;   // DECK held / a lane key typed a Ground while held (its release then opens nothing)
     bool infoDown_ = false, infoUsed_ = false;   // INFO held / a lane key played a chord while held (its release then opens nothing)
@@ -281,7 +308,7 @@ class Ui : public Panel, public ViewSource {
     void chordKey(int key);   // INFO held + a lane key (H04b)
     void playChord(int degree, bool borrow, bool again);   // it lands, or (stopped) is written; `again`: a held chord for one more bar, said once
     ChordKeys chordKeys_;
-    void tempTurn(const Bind* bd, int d, const TempEdit* to = nullptr);   // a turn of `bd` by `d`, or `to` set to `d`: TEMP held keeps what it moved
+    Temp::Edit tempTurn(const Bind* bd, int d, const TempEdit* to = nullptr);   // a turn of `bd` by `d`, or `to` set to `d`: TEMP held keeps what it moved
     // CC learn (app/Learned.h): HARMONY held, the knob turned last waits for a controller to move, until the next key
     LearnedList learned_;
     KnobRef learnKnob_;

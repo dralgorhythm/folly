@@ -2,7 +2,7 @@
 """Gets a folder of your own samples onto the card (issue C10 #338; design 16.5 route 1, T51 in section 17). Runs on your computer;
 nothing leaves it.
 
-    sample_prep.py scan SRC[=FOLDER] [...] -o CARD [--list FILE] [--max-mb N]
+    sample_prep.py scan SRC[=FOLDER] [...] -o CARD [--list FILE] [--max-mb N] [--rate HZ]
     sample_prep.py --self-test
 
 For every .wav under SRC (or every path in --list, one per line, relative to the first SRC or absolute): read it (PCM 8/16/24/32 or
@@ -20,6 +20,9 @@ audio after all that) are written once. Out:
                                       BASS/CHORD/LEAD/PAD sample tuned to the project's key.
     CARD/Sample/REPORT.TXT            counts and sizes per folder, what was skipped and why, and the RAM rule (16.5): Floor and Motion
                                       samples at most 1.5 s each; a kit's samples at most 1.5 MB.
+--rate 22050 (or 11025) writes a lo-fi pack: the same files at that rate, so they take 2.2 (4.4) times less of the card and of the board's
+sample memory, sound like an old sampler, and need nothing from the firmware (it plays any rate). Loudness, role and root are still judged
+at 48 kHz. A second run onto the same card is fine if its folders are others (SRC=FOLDER): a folder's TAGS.TXT is the last run's.
 The card's 3,072-file and 48-folder limits (SampleLib.h) and --max-mb (default 2048) stop the scan with a message. Licences are yours to
 judge: this tool copies nothing anywhere but CARD. Needs numpy."""
 import hashlib, os, re, struct, sys, tempfile
@@ -110,10 +113,10 @@ def read_wav(path):
     return np.nan_to_num(x), rate
 
 
-def resample(x, rate):
-    if rate == RATE or len(x) == 0:
+def resample(x, rate, to=RATE):
+    if rate == to or len(x) == 0:
         return x
-    n = int(round(len(x) * RATE / rate))
+    n = int(round(len(x) * to / rate))
     spec = np.fft.rfft(x)
     m = n // 2 + 1
     out = np.zeros(m, complex)
@@ -251,7 +254,7 @@ def sources(srcs, listfile):
                     yield full, os.path.relpath(full, os.path.dirname(os.path.abspath(src))), folder
 
 
-def scan(srcs, card, listfile=None, max_mb=2048, log=print):
+def scan(srcs, card, listfile=None, max_mb=2048, log=print, rate_out=RATE):
     out_dir = os.path.join(card, "Sample")
     os.makedirs(out_dir, exist_ok=True)
     taken, seen, rows, skipped = {}, set(), [], []
@@ -268,7 +271,9 @@ def scan(srcs, card, listfile=None, max_mb=2048, log=print):
             skipped.append((rel, "silent"))
             continue
         x = x * (10 ** (PEAK_DB / 20) / peak)
-        pcm16 = np.clip(np.round(x * 32767.0), -32768, 32767).astype("<i2").tobytes()
+        y = resample(x, RATE, rate_out)
+        y = y * (10 ** (PEAK_DB / 20) / max(float(np.max(np.abs(y))), 1e-9)) if rate_out != RATE else x
+        pcm16 = np.clip(np.round(y * 32767.0), -32768, 32767).astype("<i2").tobytes()
         h = hashlib.sha1(pcm16).hexdigest()
         if h in seen:
             skipped.append((rel, "duplicate"))
@@ -287,7 +292,7 @@ def scan(srcs, card, listfile=None, max_mb=2048, log=print):
         name = card_name(short_stem(rel), taken.setdefault(folder, set()))
         os.makedirs(os.path.join(out_dir, folder), exist_ok=True)
         with open(os.path.join(out_dir, folder, name + ".wav"), "wb") as f:
-            f.write(b"RIFF" + struct.pack("<I", 36 + len(pcm16)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, RATE, RATE * 2, 2, 16)
+            f.write(b"RIFF" + struct.pack("<I", 36 + len(pcm16)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate_out, rate_out * 2, 2, 16)
                     + b"data" + struct.pack("<I", len(pcm16)) + pcm16)
         total += len(pcm16) + 44
         bpm = BPM_RE.search(rel)
@@ -378,6 +383,10 @@ def self_test():
         check(rate == RATE and abs(db(np.max(np.abs(x))) - PEAK_DB) < 0.1, "written at 48 kHz, peak -1 dBFS")
         tags = [l for r in sorted({r["folder"] for r in rows}) for l in open(os.path.join(card, "Sample", r, "TAGS.TXT")).read().splitlines()[1:]]
         check(len(tags) == 3 and all(len(l.split("\t")) == 6 and "/" not in l.split("\t")[0] for l in tags), "TAGS.TXT per folder: 3 rows of 6 fields, names only")
+        lofi, _ = scan([os.path.join(tmp, "lib")], os.path.join(tmp, "card3"), log=lambda s: None, rate_out=22050)
+        x, rate = read_wav(os.path.join(tmp, "card3", "Sample", k["path"]))
+        check(rate == 22050 and abs(len(x) / rate - k["sec"]) < 0.001 and abs(db(np.max(np.abs(x))) - PEAK_DB) < 0.1, "--rate 22050: the same length and peak")
+        check([(r["path"], r["role"], r["root"]) for r in lofi] == [(r["path"], r["role"], r["root"]) for r in rows], "--rate 22050: the same roles and roots")
         taken = set()
         check(card_name("A" * 30, taken) == "A" * 23 and card_name("A" * 30, taken) == "A" * 21 + "_2", "names cut and made unique")
         rows2, _ = scan([os.path.join(tmp, "lib") + "=my machine kit"], os.path.join(tmp, "card2"), log=lambda s: None)
@@ -402,13 +411,17 @@ def main(argv):
     card = args[args.index("-o") + 1]
     listfile = args[args.index("--list") + 1] if "--list" in args else None
     max_mb = float(args[args.index("--max-mb") + 1]) if "--max-mb" in args else 2048
-    flags = {"-o", "--list", "--max-mb"}
+    rate_out = int(args[args.index("--rate") + 1]) if "--rate" in args else RATE
+    if not 8000 <= rate_out <= RATE:
+        print("--rate is 8000 to 48000")
+        return 2
+    flags = {"-o", "--list", "--max-mb", "--rate"}
     srcs = [a for i, a in enumerate(args) if a not in flags and (i == 0 or args[i - 1] not in flags)]
     srcs = [s.split("=")[0] for s in srcs[:1]] + srcs[1:] if listfile else srcs
     if not srcs:
         print("no source folder")
         return 2
-    scan(srcs, card, listfile, max_mb)
+    scan(srcs, card, listfile, max_mb, rate_out=rate_out)
     return 0
 
 
