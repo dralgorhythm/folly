@@ -78,9 +78,9 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     for (int i = b.n - 1; i >= 0; --i) {
         const float ms = decay * exp2f(-4.0f * damp * b.octave[i] * stretch);
         const float strong = root4(ms / decay) * (0.3f + 0.7f * fabsf(cosf(0.5f * kPi * pos * (float)i)));
-        const float left = floorf(8.0f * ringing(m, 60.0f, 60.0f + 0.16f * ms, kRingMs * (float)i) + 0.5f) * 0.125f;   // in eighths: a ring is sent again only at a step
-        ring(cv, kMiddle, 162.0f + 9.0f * (float)i + 290.0f * reach * b.octave[i] / last * stretch, i, i == 0 || left > 0.5f ? 2 * kPx : kPx, left > 0.0f ? mix(kLit, up, nearest(255.0f * left)) : up,
-             nearest(35.0f + 90.0f * strong + 130.0f * left));
+        const float left = floorf(8.0f * ringing(m.every(66), 220.0f, 160.0f + 0.16f * ms, kRingMs * (float)i) + 0.5f) * 0.125f;   // in eighths: a ring is sent again only at a step
+        ring(cv, kMiddle, 162.0f + 9.0f * (float)i + 290.0f * reach * b.octave[i] / last * stretch, i, i < 2 ? 2 * kPx : kPx, left > 0.0f ? mix(kLit, up, nearest(255.0f * left)) : up,
+             nearest(35.0f + 110.0f * strong + 80.0f * left));
     }
     // the leaves on the water, from the banks in
     for (int i = 0; i < kFallen; ++i) {
@@ -102,9 +102,9 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         const uint32_t leaps = time > 700.0f ? (uint32_t)time : 700u, over = m.slow.ms;
         const bool air = over < leaps, home = over >= (uint32_t)Moves::kSlowMs;
         const float u = air ? (float)over / (float)leaps : home ? 0.0f : 1.0f - strides((float)(over - leaps) / (float)(Moves::kSlowMs - leaps));
-        const int x = kFishX + nearest(u * (float)wide), y = air ? yAt(u) : kFishY + 6;
-        const bool under = high < 0.0f || !air;
-        cv.figure(x - 46, y - (under ? 0 : 12), kKoi.w, kKoi.h, cast, kKoi.x, kKoi.y, lane, up, air || home ? 0 : Canvas::kMirror, under ? 120 : 255, 0, 0, 330);
+        const int x = kFishX + nearest(u * (float)wide), y = air ? yAt(u) + 6 : kFishY + 6;
+        const float rises = high < 0.0f ? 0.0f : 3.0f * bout(over, 0, leaps), leaves = rises < 1.0f ? rises : 1.0f;   // how much of it is out of the water
+        cv.figure(x - 46, y - nearest(12.0f * leaves), kKoi.w, kKoi.h, cast, kKoi.x, kKoi.y, lane, up, air || home ? 0 : Canvas::kMirror, 120 + nearest(135.0f * leaves), 0, 0, 330);
         if (const float fall = bout(over, leaps, leaps + 420); fall > 0.0f) for (int s = -2; s <= 2; ++s) cv.fill(kFishX + wide + s * 15, kFishY - nearest(fall * (float)(30 - 6 * s * s)), 6, 9, kLit);   // count-ok: its splash
         cv.fill(kFishX - 12, kFishY + 18, 24, kPx, kPale, 170);
         cv.fill(kFishX + wide - 15, kFishY + 18, 30, kPx, kPale, 170);
@@ -116,7 +116,7 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     cv.fill(kMiddle - wide / 2, kRock - kPx, wide, 2 * kPx, 0x2c2028, 120);
     cv.figure(kMiddle - wide / 2, top, f.w, f.h, cast, f.x, f.y, lane, up, 0, 255, 0, 0, size);
     const int sx = kMiddle + nearest(0.44f * pos * (float)wide), sy = top + (kSkinRow[material] * size >> 8) * kPx + (material == md::kBell ? nearest(pos * pos * 0.55f * (float)tall) : 0);
-    if (const float r = ringing(m, 45.0f, 90.0f); r > 0.05f) round(cv, sx, sy, 15.0f + 45.0f * r, 4.0f + 7.0f * r, kLit);
+    if (const float r = ringing(m, 100.0f, 130.0f); r > 0.05f) round(cv, sx, sy, 15.0f + 45.0f * r, 4.0f + 7.0f * r, kLit);
     // the leaves over the stroke
     if (v[md::NOISE] > 0) {
         const float t = 0.86f + 0.24f * ringing(m, 160.0f, 500.0f);
@@ -130,7 +130,7 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         }
     }
     // the mallets: the second one waits, the first has just struck and goes back up
-    const float back = 1.0f - ringing(m, 50.0f, 110.0f);
+    const float back = 1.0f - ringing(m, 80.0f, 260.0f);
     const float soft = hard * (1.0f - 0.8f * (float)v[md::VEL_HARD] * 0.001f);
     mallet(cv, cast, sx + 48 + v[md::VEL_HARD] * 150 / 1000 + v[md::POSITION] * 100 / 1000, sy - 72, soft, 120);
     mallet(cv, cast, sx, sy - nearest(36.0f - 21.0f * hard) - nearest(back * 48.0f), hard, 255);

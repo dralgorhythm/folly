@@ -21,6 +21,7 @@ struct Moves {
     };
     uint32_t runMs = 0;
     bool running = false;   // ... it is running now
+    float heard = 0.0f;     // 0..1: up while a note sounds, down after it: no light goes on or out at once
     uint32_t past[kPast] = {kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo};   // ms since the lane's last hits, the newest first
     Act quick, slow;
     // The clocks as they were when runMs last passed a multiple of `ms`: what is wide and slow goes by these, so it is drawn again only that often.
@@ -42,7 +43,7 @@ public:
 private:
     struct Began { uint32_t at = 0, n = 0; } quick_, slow_;
     uint32_t hits_[Moves::kPast] = {}, runMs_ = 0, part_ = 0, seen_ = 0, soundedAt_ = 0;
-    int16_t pace_ = 0;   // 0 to all of it: how fast runMs runs
+    int16_t pace_ = 0, heard_ = 0;   // 0 to all of it: how fast runMs runs, how much of a note is heard
     int8_t lane_ = -1;
 };
 

@@ -37,19 +37,19 @@ float hemAt(const Hem& h, float u) {   // -1..1, `u` -1..1 across
 }
 
 // One of them, the middle of its hem at (x, y): `r` px to each side, `shut` 0..1 how far the bell is drawn in, `glow` 0..1.
-void jelly(Canvas& cv, int x, int y, float r, float shut, const Hem& hem, float arms, float glow, uint32_t c, uint32_t ms) {
+void jelly(Canvas& cv, int x, int y, float r, float shut, const Hem& hem, float arms, float curl, float glow, uint32_t c, uint32_t ms) {
     const float w = r * (1.0f - 0.16f * shut), tall = r * (0.86f + 0.2f * shut), frill = 6.0f + 0.19f * r;
     const int half = nearest(w) / kPx * kPx, n = 2 * half / kPx;
     const uint32_t lit = mix(c, kLit, 130), body = mix(mix(lit, c, nearest(150.0f * glow)), kSea, 120 + nearest(100.0f * glow)), core = mix(lit, body, 70 + nearest(110.0f * glow));
     // the arms first, they hang behind: each point of them goes where the one above it was a moment ago
     constexpr int kArms = 5;
-    const int links = nearest(arms / (float)(2 * kPx));
+    const int links = 1 + (int)(arms / (float)(2 * kPx));   // set closer or wider, so that every length shows
     for (int k = 0; k < kArms; ++k) {
         const float from = ((float)k - 0.5f * (float)(kArms - 1)) * 0.3f * w;
         for (int i = 0; i < links - (k & 1) * links / 4; ++i) {   // count-ok: every other one a quarter shorter
             const float down = (float)i / (float)links;
-            const int ax = x + nearest(from * (1.0f - 0.25f * down) + (3.0f + 15.0f * down) * swaying(ms, 2900, 0.7f * (float)k - 4.2f * down));
-            cv.fill(ax, y + i * 2 * kPx, k & 1 ? kPx : 2 * kPx, 2 * kPx, k & 1 ? lit : body, nearest(225.0f - 170.0f * down));
+            const int ax = x + nearest(from * (1.0f - 0.25f * down) + (3.0f + 15.0f * down) * swaying(ms, 2900, 0.7f * (float)k - (4.2f + curl) * down));
+            cv.fill(ax, y + nearest(arms * down), k & 1 ? kPx : 2 * kPx, 2 * kPx, k & 1 ? lit : body, nearest(225.0f - 170.0f * down));
         }
     }
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
@@ -86,7 +86,7 @@ void aquarium(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const EnvelopeLine reef(env, kReefX, kReefTop, kFloor, 8.2f, 24);
     reef.draw(cv, 2 * kPx, kReefLit, kReef);
     for (int k = 0; k < 3; ++k) {   // count-ok: a fish for each time
-        const float round_ = 4.0f * turns(reef.ms[k]) + 1.1f * swaying(ms, 8000, 2.0f * (float)k);
+        const float round_ = 4.0f * turns(reef.ms[k]) + 1.1f * swaying(ms, 8000, 2.0f * (float)k) + (k == 1 ? (float)v[f::SUSTAIN] * 0.007f : 0.0f);
         cv.figure(reef.x[k == 2 ? 4 : k + 1] - 24 + nearest(27.0f * cosf(round_)), reef.y[k == 2 ? 4 : k + 1] - 42 + nearest(18.0f * sinf(round_)), kFish.w, kFish.h, cast, kFish.x, kFish.y, lane, kLit, swaying(ms, 8000, 2.0f * (float)k + 0.5f * kPi) < 0.0f ? Canvas::kMirror : 0, 255, 0, 0, 200);
     }
     // the chord
@@ -96,22 +96,30 @@ void aquarium(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         const int8_t* semis = f::chordNotes(v[f::CHORD], &n);
         for (int i = 0; i < n; ++i) {
             const Hem plain{1.0f, 0.0f, 0.0f, 2.0f * kPi * (float)((ms + 500u * (uint32_t)i) % 2400u) / 2400.0f};
-            jelly(cv, 640 + 72 * i + nearest(6.0f * swaying(ms, 6100, 1.7f * (float)i)), 246 - 5 * semis[i] - nearest(6.0f * swaying(ms, 3100, 1.1f * (float)i) + 9.0f * loud), 24.0f - 0.4f * (float)semis[i], 0.5f + 0.5f * swaying(ms, 3100, 1.1f * (float)i + 1.5f), plain, 42.0f, loud, lane, ms + 700u * (uint32_t)i);
+            jelly(cv, 640 + 72 * i + nearest(6.0f * swaying(ms, 6100, 1.7f * (float)i)), 246 - 5 * semis[i] - nearest(6.0f * swaying(ms, 3100, 1.1f * (float)i) + 9.0f * loud), 24.0f - 0.4f * (float)semis[i], 0.5f + 0.5f * swaying(ms, 3100, 1.1f * (float)i + 1.5f), plain, 42.0f, 0.0f, loud, lane, ms + 700u * (uint32_t)i);
         }
     }
     // the soft one, then the one that is played
     const float shake = ringing(m, 50.0f, 60.0f + 0.22f * idxMs), size = 104.0f - 46.0f * (float)v[f::TUNE] / 1350.0f + 9.0f * turn.spring(), beat = ringing(m, 110.0f, 420.0f);
-    const float index = 3.4f * (float)v[f::INDEX] * 0.001f * (0.5f + 0.5f * shake) + 0.5f * turn.spring() * turn.spring();
+    const float curl = 3.0f * turns(idxMs) + 0.007f * (float)v[f::INDEX];   // of the arms: a longer or a stronger shake bends them further
+    const float index = 3.4f * powf((float)v[f::INDEX] * 0.001f, 0.7f) * (0.5f + 0.5f * shake) + 0.5f * turn.spring() * turn.spring();
     Hem hem{ratio, index, 0.9f * (float)v[f::FEEDBACK] * 0.001f, 2.0f * kPi * (float)(ms % 5200u) / 5200.0f};
     const Hem soft{ratio, index * (1.0f - (float)v[f::VEL_IDX] * 0.001f), hem.lean, hem.run + 1.0f};
-    const int drift = nearest(27.0f * swaying(ms, 13000)), arms = nearest(30.0f + 13.0f * root4(idxMs));
-    jelly(cv, kX - 186 + drift / 2, kY + 24 + nearest(9.0f * swaying(ms, 3700, 1.0f)), 0.52f * size, 0.5f + 0.5f * swaying(ms, 3700, 2.5f), soft, 0.5f * (float)arms, 0.35f * beat, kSoft, ms + 900u);
+    const int drift = nearest(27.0f * swaying(ms, 13000)), arms = nearest(24.0f + 15.0f * root4(idxMs));
+    jelly(cv, kX - 152 - v[f::VEL_IDX] / 8 + drift / 2, kY + 12 + v[f::VEL_IDX] / 20 + nearest(9.0f * swaying(ms, 3700, 1.0f)), (0.6f - 0.00014f * (float)v[f::VEL_IDX]) * size, 0.5f + 0.5f * swaying(ms, 3700, 2.5f), soft, 0.5f * (float)arms, curl, 0.35f * beat, kSoft, ms + 900u);
     const int x = kX + drift, y = kY + 18 - nearest(10.0f * swaying(ms, 3300) + 24.0f * beat);
     const float shut = 0.35f + 0.35f * swaying(ms, 3300, 1.6f) + 0.3f * beat;
-    jelly(cv, x, y, size, shut, hem, (float)arms, beat, lane, ms);
+    jelly(cv, x, y, size, shut, hem, (float)arms, curl, beat, lane, ms);
     for (int k = 0; k < 6; ++k) {   // count-ok: the spots, those at the back of the bell faint
         const float a = kPi * (float)k / 3.0f + 0.012f * (float)v[f::FINE] + 2.0f * kPi * (float)(ms % 21000u) / 21000.0f, far = sinf(a);
         cv.fill(x + nearest(0.44f * size * cosf(a)) - 3, y - nearest(0.44f * size - 0.09f * size * far) - 3, far > 0.0f ? 9 : 6, far > 0.0f ? 9 : 6, kLit, far > 0.0f ? 230 : 110);
+    }
+    // what is fed back: bubbles that leave the bell and curl round into it again, the further the more
+    constexpr int kBubbles = 9;
+    for (int k = 0; k < kBubbles && v[f::FEEDBACK] > 0; ++k) {
+        const float a = (float)v[f::FEEDBACK] * 0.0042f * (float)(k + 1) / (float)kBubbles, far = 1.12f + 0.05f * swaying(ms, 2300, 1.4f * (float)k);
+        const int s = 5 + (k * 5 & 7);
+        cv.stroke(x + nearest(far * size * cosf(a)) - s / 2, y - 12 - nearest(far * size * sinf(a)) - s / 2, s + 4, s + 4, 2, mix(lane, kLit, 90), false, 210, (s + 4) / 2);
     }
     // the cats on the bench: their heads go where it goes, and a tail now and then
     for (int c = 0; c < 2; ++c) {   // count-ok: Milo, Tiny

@@ -144,20 +144,20 @@ int moves(const char* name, Rig& r, int lane, int most) {
     printf("%s %-22s %3d of %d frames stand still, at most %4d art pixels jump (frame %d; %d over half of the %d allowed), %s\n", ok ? "    " : "FAIL", name, still, kFrames - kFirst, worst, at, over, most, rests ? "then rests" : "never rests");
     return ok ? 0 : 1;
 }
-constexpr int kMostJump = 250;   // of 40,000
+constexpr int kMostJump = 250, kMostSweep = 700;   // of 40,000; what a sound itself flings right across the picture (a filter's envelope, a short sample being read) may be quicker
 
 int alive(const Case& c) {
     Rig r;
     r.engine(c.engine, c.key, 0);
     for (const auto& [i, v] : c.set) r.sound(3).params[i] = (int16_t)v;
-    return moves(c.name, r, 3, kMostJump);
+    return moves(c.name, r, 3, c.engine == core::unit::Prism && c.key == Key::Flt2 ? kMostSweep : kMostJump);
 }
 int aliveSampler(int page) {
     Rig r;
     r.ui->layerDown(7); r.ui->layerUp(7);
     r.soundPage(page);
     r.sv.now += 1500;
-    return moves(page == PG_SMP ? "SAMPLER sample" : "SAMPLER filter", r, 7, kMostJump);
+    return moves(page == PG_SMP ? "SAMPLER sample" : "SAMPLER filter", r, 7, page == PG_SMP ? kMostSweep : kMostJump);
 }
 int aliveEffect(int effect, int model) {
     constexpr const char* kNames[] = {"DELAY", "REVERB", "CHORUS"};

@@ -35,7 +35,7 @@ constexpr Figure kDrop = {4, 2, 21, 32}, kBubble = {30, 14, 21, 21}, kCrown = {5
 constexpr int kMostRings = 14;
 constexpr float kWide = 45.0f, kTight = 15.0f, kClosest = 9.0f;   // px between rings: at the bottom of TUNE, at its top, and with a BEND over that
 constexpr int kSweepLo = 700, kSweepHi = 2600;    // ms a ring takes to cross the water: DECAY's own time between these
-constexpr int kFall = 90, kGone = 170, kGather = 700;   // ms the drop falls, then the landing throws water up, then the next one gathers
+constexpr int kFall = 90, kGone = 230, kGather = 700;   // ms the drop falls, then the landing throws water up, then the next one gathers
 constexpr int kSkips = dr::kClapBursts, kSkipMs = 50;   // multi-peak's landings, slowed down enough to see
 constexpr int kFlecks = 11, kEdgeDots = 28, kFronts = 3;   // thrown drops a ring; the dots that mark how far the rings go; hits still on their way out
 
@@ -106,7 +106,7 @@ void pool(Canvas& cv, const Backdrop& cast, int cx, const Layer& l, const HitFac
     const int age = (int)in.moves.past[0], falls = age - skip, since = falls - kFall;   // since the drop let go, and since it landed
     const uint32_t hot = mix(lane, kLit, 225), faint = mix(lane, kWater, 70 + l.level * 130 / 1000);
     const Turn turn{in.turnMs, in.turnWay};
-    flecks(cv, cx, kPoolY, reach, 0, kEdgeDots, false, kPx, faint);   // how far it goes
+    flecks(cv, cx, kPoolY, reach, 0, kEdgeDots, false, kPx, faint, 0.3f + (float)l.level * 0.012f);   // how far it goes
     if (l.attack > 0) flecks(cv, cx, kPoolY, begin, 0, kEdgeDots / 2, false, 2 * kPx, hot, sqrtf((float)l.attack) * 0.4f);   // (they turn as they go out: a tenth of a millisecond is less than a pixel)
     // the rings
     float r = 0.0f;
@@ -150,8 +150,8 @@ void pool(Canvas& cv, const Backdrop& cast, int cx, const Layer& l, const HitFac
     for (int k = 0; k < 8; ++k) cv.fill(stalk + (second ? 1 : -1) * k * 5 - 3, foot - (k + 1) * (foot - 66) / 8, 2 * kPx, (foot - 66) / 8 + 1, 0x2f6b3c);   // count-ok: its stalk, up into the crowns
     cv.figure(leafX, tip - (kLeaf.h - 1) * kPx, kLeaf.w, kLeaf.h, cast, kLeaf.x, kLeaf.y, lane, lit, second ? Canvas::kMirror : 0);
     if (since >= 0 && since < kGone) {
-        const Figure& f = since < kGone / 2 ? kCrown : kFallen;
-        const int s = nearest(256.0f * (0.35f + 0.9f * full) * (since < kGone / 2 ? 0.8f : 1.05f));
+        const Figure& f = since < kGone * 2 / 3 ? kCrown : kFallen;
+        const int s = nearest(256.0f * (0.35f + 0.9f * full) * (0.3f + 0.75f * sinf(0.5f * kPi * (float)since / (float)kGone)));   // it grows as it goes up
         cv.figure(cx - (f.w * s >> 8) * kPx / 2, kPoolY + 9 - (f.h * s >> 8) * kPx, f.w, f.h, cast, f.x, f.y, hot, kLit, 0, 255, 0, 0, s);
     }
     const float grown = since < kGone ? 0.0f : since < kGone + kGather ? (float)(since - kGone) / (float)kGather : 1.0f;

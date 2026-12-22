@@ -76,8 +76,12 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     cv.figure(570, kWall - kTiny.h * kPx + 3, kTiny.w, kTiny.h, cast, kTiny.x, kTiny.y, lane, lit);
     // the aerial
     const int aerial = 252 - nearest(126.0f * root4(decay * 0.0001f));
-    cv.fill(kAerialX - 1, aerial, 2 * kPx, kWall - aerial, kDark);
+    cv.fill(kAerialX - 1, aerial - 18, 2 * kPx, kWall - aerial + 18, kDark);
     cv.figure(kAerialX - kAerial.w * kPx / 2, aerial - 6, kAerial.w, kAerial.h, cast, kAerial.x, kAerial.y, lane, lit);
+    for (int k = -1; k <= 1; k += 2) {   // count-ok: the two cups of the wind wheel on it, further round with a longer ring
+        const float a = 5.0f * turns(decay) + 0.6f * swaying(ms, 5200);
+        cv.fill(kAerialX + nearest(21.0f * (float)k * cosf(a)) - 4, aerial - 24 + nearest(5.0f * (float)k * sinf(a)), 9, 9, k > 0 ? lit : kDark);
+    }
     // the washing, from the left post on, each piece pegged where the line is and blown to the side as it swings
     for (int k = kWashing - 1; k >= 0; --k) {
         const int grown = v[st::DAMP] * 5 * 26 / 1000 - ((k * 5) % kWashing) * 14;   // one after another, each growing on

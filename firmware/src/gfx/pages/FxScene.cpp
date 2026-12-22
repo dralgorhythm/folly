@@ -52,11 +52,10 @@ void delayLake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v
         const int fog = 255 - nearest(225.0f * dark * (0.2f + 0.8f * age));
         for (int side = 1; side >= 0; --side) {   // count-ok: the right side in the water, the left over it
             if (model == PINGPONG && (k & 1) == side) continue;
-            const float at = ms * (float)k * (side ? 1.0f - early : 1.0f), glow = scenes::ringing(f.moves, 60.0f, 150.0f, at);
-            const bool lit = glow > 0.3f;
+            const float at = ms * (float)k * (side ? 1.0f - early : 1.0f), glow = scenes::ringing(f.moves, 110.0f, 190.0f, at);
             const float leap = 15.0f * glow + 14.0f * turn.spring() * (k & 1 ? 1.0f : -0.6f);
             const int x = xAt(at);
-            const uint32_t c = lit ? mix(kWhite, acc, nearest(150.0f * glow)) : side ? mix(acc, kDusk, 190) : acc, l = lit ? kWhite : side ? mix(up, kDusk, 170) : up;
+            const uint32_t c = mix(kWhite, side ? mix(acc, kDusk, 190) : acc, nearest(150.0f * glow)), l = mix(kWhite, side ? mix(up, kDusk, 170) : up, nearest(255.0f * glow));
             const int flip = side ? Canvas::kUpset : 0, alpha = side ? fog * 190 / 255 : fog, moves = bends + (side ? swing : swing / 4);
             if (model == PITCH) {
                 static constexpr int8_t kSemis[fx::kPitchStopCount] = {-12, -7, -5, 0, 5, 7, 12};   // fx::kPitchStopNames
@@ -84,16 +83,16 @@ void delayLake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v
                 const int x1 = xAt(ms * (float)(k + 1)), y1 = kLine - nearest(level[k + 1] * 186.0f), gap = x1 - x;
                 for (int i = 1; i < 12; ++i) cv.fill(x + gap * i / 12, y + 6 + (y1 - y) * i / 12 + nearest(12.0f * sinf(scenes::kPi * (float)i / 12.0f)), gap / 24 + 1, 2, 0xb8b0c4, fog);   // count-ok: in twelfths
             }
-            if (lit && !side) for (int r = 0; r < 2; ++r) {   // count-ok: the stone's two rings
+            if (glow > 0.05f && !side) for (int r = 0; r < 2; ++r) {   // count-ok: the stone's two rings
                 const int wide = nearest(20.0f + 56.0f * (1.0f - glow)) + r * 24;
-                cv.fill(x - wide, kLine + 3 + r * 9, 2 * wide, kPx, r ? up : kWhite, 220 - r * 70);
+                cv.fill(x - wide, kLine + 3 + r * 9, 2 * wide, kPx, r ? up : kWhite, nearest(glow * (float)(220 - r * 70)));
             }
         }
     }
     const int mist = nearest(108.0f * v[6] / 127.0f);
     for (int i = 0; i < 3 && mist > 0; ++i) cv.fill(0, kLine - mist * (3 - i) / 3, kWidth, mist * (3 - i) / 3 + 3 * i, kMist, 80);   // count-ok: three layers of it
     // the lighthouse, and the stone on its way
-    const int beam = nearest(160.0f * scenes::ringing(f.moves, 60.0f, 160.0f));
+    const int beam = nearest(160.0f * scenes::ringing(f.moves, 160.0f, 260.0f));
     cv.figure(kLightX - 57, kLine + 3, kLight.w, kLight.h * 3 / 4, cast, kLight.x, kLight.y + kLight.h / 4, acc, up, Canvas::kUpset, 110, 3 + swing / 2, sway);
     cv.figure(kLightX - 57, kLine + 6 - kLight.h * kPx, kLight.w, kLight.h, cast, kLight.x, kLight.y, acc, up);
     for (int i = 0; i < 12 && i * 11 < beam; ++i) cv.fill(kLightX + 15 + i * 51, 116 - i * 3, 51, 9 + i * 6, kLamp, beam - i * 11);   // count-ok: its beam, wider and fainter
@@ -117,7 +116,7 @@ void delayLake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v
 // how large its near houses are), pylons and their wire (TENSION: how level it hangs), clouds that let stars go up (SHIMMER).
 // The dog in the boat is half asleep: nothing here hurries.
 constexpr Figure kShores[] = {{0, 0, 112, 36}, {0, 36, 112, 36}, {0, 72, 112, 36}, {0, 108, 112, 36}, {0, 144, 112, 34}}, kHomes[] = {{118, 104, 112, 36}, {118, 140, 112, 36}, {230, 104, 88, 36}, {230, 140, 88, 36}}, kBanks[] = {{118, 0, 200, 27}, {118, 30, 200, 27}}, kGlow = {118, 63, 61, 34};
-constexpr uint32_t kDogCoat = 0xb85c2c;   // as DOG in tools/art/reverb_fjord.py
+constexpr uint32_t kDogCoat = 0xa8481f;   // as DOG in tools/art/reverb_fjord.py
 constexpr Figure kBoat = {190, 59, 60, 34}, kDog = {262, 71, 15, 15}, kDogLooks = {280, 66, 17, 10}, kDogFaces = {300, 66, 17, 10}, kDogTail[] = {{282, 86, 16, 7}, {300, 80, 10, 15}};
 static_assert(sizeof kShores / sizeof kShores[0] == fx::kReverbModelCount, "a shore for each reverb model");
 void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast) {
@@ -128,7 +127,7 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
     const float size = real(FX_REVERB, v, 0) / 100.0f, dec = real(FX_REVERB, v, 1) * 1000.0f, dull = 1.0f - v[2] / 127.0f, late = real(FX_REVERB, v, 3), back = real(FX_REVERB, v, 7) / 100.0f, own = (float)v[kFxCharacter] / 127.0f;
     const bool frozen = v[1] == fxMax(fxDef(FX_REVERB, 1));
     const scenes::Turn turn{f.turnMs, f.turnWay};
-    const float age = f.tp.playing ? (float)f.hitAgeMs : -1.0f, time = (float)(f.moves.runMs % 6000000u) * 0.001f;   // the fog and the boat go by the time sounded, so no hit ever sends them back
+    const float age = f.tp.playing ? (float)f.hitAgeMs : -1.0f, time = (float)(f.moves.runMs % 6000000u) * 0.001f, drift = (float)(f.moves.every(100).runMs % 6000000u) * 0.001f;   // the fog and the boat go by the time sounded, so no hit ever sends them back
     auto near = [](float ms) { return 1.0f / (1.0f + 0.62f * log2f(1.0f + ms / 90.0f)); };   // how large a thing stands, as many ms away: 1 at your feet
     auto rowOf = [&](float n) { return kFar + nearest((float)kWater * n); };
     auto open = [&](float n) { return 12.0f + (70.0f + 390.0f * v[4] / 127.0f) * powf(n, 1.6f); };   // half the open water there
@@ -145,7 +144,7 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
         const float left = frozen ? 1.0f : 1.0f - at / dec, n = near(at);
         if (left <= 0.0f) continue;
         const float strong = left * (0.25f + 0.75f * back);
-        const float swell = age < 0.0f ? 0.25f : scenes::ringing(f.moves, 320.0f, 600.0f + 0.5f * at, at, frozen);   // stopped, they only glimmer; below in eighths, so that a shore is sent again only at a step
+        const float swell = age < 0.0f ? 0.25f : scenes::ringing(f.moves.every(100), 320.0f, 600.0f + 0.5f * at, at, frozen);   // stopped, they only glimmer; below in eighths, so that a shore is sent again only at a step
         const float lit = floorf(8.0f * swell * (0.45f + 0.55f * strong) + 0.5f) / 8.0f;
         const Figure& g = model == CLOUD || kHomeOf[k] < 0 ? kShores[model] : kHomes[kHomeOf[k]];   // the model's landmark on one shore near and one far, homes on the others, each its own
         const int s = 6 * nearest((float)kShores[0].w / (float)g.w * 430.0f / 6.0f * n * (0.75f + 0.5f * size) * (model == ROOM && k < 4 ? 0.7f + 0.6f * own : 1.0f)), wide = (g.w * s >> 8) * kPx, high = (g.h * s >> 8) * kPx;
@@ -166,7 +165,7 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
         // the fog between this shore and the next: always some; LOW CUT raises it
         const Figure& b = kBanks[k & 1];
         const float cut = v[6] / 127.0f, mist = floorf(4.0f * lit + 0.5f) * 0.25f;   // (a bank is wide: it takes the light in fourths)
-        const int from = nearest((3.0f + 42.0f * mod) * sinf(time * (0.08f + 0.2f * mod) + 1.9f * (float)k)), rise = nearest(66.0f * n * cut + 7.0f * turn.spring());
+        const int from = nearest((3.0f + 42.0f * mod) * sinf(drift * (0.08f + 0.2f * mod) + 1.9f * (float)k)), rise = nearest(66.0f * n * cut + 7.0f * turn.spring());
         for (int e = 1; e >= 0 && (k < 2 || k == 3 || k == 5); --e) {   // count-ok: the thin of it, then the thick, sliding past each other
             const int bs = 8 * nearest((36.0f * n + 11.0f) * (e ? 1.0f : 0.78f) * (0.8f + 0.5f * cut)), bw = (b.w * bs >> 8) * kPx, bh = (b.h * bs >> 8) * kPx;
             cv.figure(edge + (side ? -70 : 70) - bw / 2 + (e ? from : -from), y + nearest(21.0f * n) - bh - (e ? rise : rise / 2), b.w, b.h, cast, b.x, b.y, mix(answer, kFog, nearest(150.0f * mist * (0.4f + 0.6f * strong))), mix(answer, mix(kFogTop, kFog, 110), nearest(150.0f * mist)), side ? Canvas::kMirror : 0, e ? 70 + nearest(60.0f * cut) : 105 + nearest(85.0f * cut), 0, 0, bs);
@@ -184,7 +183,7 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
         const int half = nearest(open(n) + 60.0f * n), y = rowOf(n), alpha = nearest(190.0f * dim * (0.3f + 0.7f * n) * (out < 500.0f ? out / 500.0f : 1.0f));   // (it comes up on its way: the rush at your feet is not seen)
         int16_t* const ys = gColumns.a;
         for (int i = 0; i < 2 * half; ++i) { const float u = ((float)i + 0.5f) / (float)half - 1.0f; ys[i] = (int16_t)(y + nearest(18.0f * n * (1.0f - u * u))); }
-        cv.curve(kMiddle - half, ys, 2 * half, n > 0.4f ? 2 * kPx : kPx, mix(mix(acc, kPale, 130), kFog, alpha));
+        cv.curve(kMiddle - half, ys, 2 * half, n > 0.4f ? 2 * kPx : kPx, mix(mix(mix(acc, kPale, 130), kFog, alpha), kNight, out < 300.0f ? nearest(0.85f * out) : 255));
     }
     // you, your lantern and your dog
     const float flare = floorf(6.0f * scenes::ringing(f.moves, 280.0f, 900.0f, 0.0f, frozen) + 0.5f) / 6.0f;

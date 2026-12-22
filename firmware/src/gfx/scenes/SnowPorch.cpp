@@ -73,7 +73,7 @@ void lantern(Canvas& cv, const Backdrop& cast, int x, float pitch, const int16_t
     const float decay = (float)band[mt::LO_DECAY - mt::LO_FREQ];
     const int y = nearest(yOf(pitch));
     const int size = nearest(150.0f + 130.0f * level + 24.0f * spring), ri = nearest(12.6f * (float)(kPx * size) / 256.0f);
-    const float lit = floorf((glow > 0.4f ? 1.0f : 2.5f * glow) * (0.4f + 0.6f * level) * 8.0f + 0.7f) * 0.125f;   // in eighths: it is sent again only at a step
+    const float lit = floorf(glow * (0.4f + 0.6f * level) * 8.0f + 0.7f) * 0.125f;   // in eighths: it is sent again only at a step
     const uint32_t paper = mix(mix(kSnow, lane, 120), mix(lane, kDark, nearest(110.0f + 90.0f * level)), nearest(255.0f * lit)), light = mix(kSnow, mix(lane, kSnow, 180), nearest(255.0f * lit));   // lit is bright, whatever the lane's colour
     cv.fill(x - 1, kBeam, kPx, y - ri - 9 - kBeam, kCord);
     // its halo in the cold air: tall for a wide band, a thin line for a narrow one
@@ -108,11 +108,11 @@ void snowPorch(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const Moves& m = in.moves;
     const int16_t* bands[] = {v + mt::LO_FREQ, v + mt::HI_FREQ};
     float glow[2];   // count-ok: LO and HI
-    for (int k = 0; k < 2; ++k) glow[k] = ringing(m, 45.0f, 60.0f + 0.3f * (float)bands[k][mt::LO_DECAY - mt::LO_FREQ]);   // count-ok: LO and HI
+    for (int k = 0; k < 2; ++k) glow[k] = ringing(m, 130.0f, 90.0f + 0.3f * (float)bands[k][mt::LO_DECAY - mt::LO_FREQ]);   // count-ok: LO and HI
     // the chimes: the hit swings their weights out, and they settle in the time real ones would
     const Hung& h = kHung[v[mt::SET] <= mt::kPlate ? v[mt::SET] : 0];
     const float spread = (float)v[mt::SPREAD] * 0.002f, apart = (h.n == 2 ? 150.0f : 57.0f) + 18.0f * spread;
-    const uint32_t c = mix(lane, kSteel, 165), hot = mix(lane, kSnow, 200), weight = mix(hot, mix(c, kSnow, 150), nearest(255.0f * ringing(m, 45.0f, 180.0f)));
+    const uint32_t c = mix(lane, kSteel, 165), hot = mix(lane, kSnow, 200), weight = mix(hot, mix(c, kSnow, 150), nearest(255.0f * ringing(m, 100.0f, 220.0f)));
     auto sway = [&](int i) {   // the hit runs along them, and they settle in the time real ones would
         const float all = (float)kSwing * shaken(m, 1900.0f, 0.0085f, 45.0f * (float)i) + 22.0f * turn.spring() * cosf(0.8f * (float)i);
         return all > 40.0f ? 40.0f : all < -40.0f ? -40.0f : all;

@@ -107,14 +107,13 @@ void play(const int16_t* v, Layer what, const audio::WaveBanks* banks, float gai
 
 uint32_t keyOf(const PrismFaceIn& in, uint32_t page) { return waveKey(page, in.v, px::kParams, in.banks ? in.banks->gen() + 1 : 0); }
 
-// How hard the last note still sounds, 0..1: its attack, then its decay toward SUSTAIN (60 dB over DECAY), and nothing once it is over.
+// How hard the last note still sounds, 0..1: its attack, then its decay toward SUSTAIN (60 dB over DECAY), and out when it is over.
 float level(const PrismFaceIn& in) {
-    if (!in.sounding) return 0.0f;
     const int16_t* v = in.v;
     const float t = (float)in.ageMs, a = (float)v[px::ATTACK];
-    if (t < a) return t / a;
+    if (t < a) return in.moves.heard * t / a;
     const float s = u01(v[px::SUSTAIN]);
-    return s + (1.0f - s) * expf(-6.9078f * (t - a) / (float)(v[px::DECAY] > 0 ? v[px::DECAY] : 1));
+    return in.moves.heard * (s + (1.0f - s) * expf(-6.9078f * (t - a) / (float)(v[px::DECAY] > 0 ? v[px::DECAY] : 1)));
 }
 
 void trace(Canvas& cv, const Wave& w, float amp, uint32_t c, int thickness) {
@@ -170,7 +169,7 @@ void burn(int16_t* tall, const scenes::Turn& turn, int at, float loud) {
     const float gone = (float)turn.ms * 0.8f, crest = turn.way > 0 ? gone : (float)kCols - gone;   // the turn's wave, going the knob's way
     for (int i = 0; i < kCols; ++i) {
         float k = 0.72f + (float)scatter(i / 2) * 0.0022f;
-        const float d = (float)(i - at) / 22.0f;
+        const float d = (float)(i - at) / 32.0f;
         if (loud > 0.0f && d > -1.0f && d < 1.0f) k += 0.9f * loud * (1.0f - d * d);
         const float e = ((float)i - crest) / 34.0f;
         if (turn.live() && e > -1.0f && e < 1.0f) k += 0.8f * (1.0f - e * e);
@@ -217,7 +216,7 @@ void lightsFace(Canvas& cv, const PrismFaceIn& in) {
     constexpr int kWay = kWidth - kRun.w * kPx;
     const int gone = (int)((in.moves.runMs * 3 / 4) % (uint32_t)(2 * kWay * kGaits)), leg = gone % (2 * kWay), foxX = leg < kWay ? leg : 2 * kWay - leg;
     const bool left = leg >= kWay;
-    const float loud = in.sounding ? 0.25f + 0.75f * level(in) : 0.0f;
+    const float loud = 0.25f * in.moves.heard + 0.75f * level(in);
     const int at = foxX / kPx + kRun.w / 2;
     if (sub > 0.0f) {
         const Band glow[] = {{0.35f, mix(kSubC, kNight, 150), mix(kSubC, kNight, 130)}, {1.0f, mix(kSubC, kNight, 70), mix(kSubC, kNight, 55)}};
@@ -435,7 +434,7 @@ void secondMarks(Canvas& cv, const int16_t* v, float oct2, bool playing) {
 void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
     const int16_t* v = in.v;
     // the filter's envelope opens it with each note, by ENV's seven octaves at the top
-    const float env = in.playing ? scenes::ringing(in.moves, 40.0f, sqrtf((float)v[px::FDECAY] * (float)v[px::FDECAY] + 250.0f * 250.0f) / scenes::kDb60) : 0.0f;
+    const float env = in.playing ? scenes::ringing(in.moves, 200.0f, sqrtf((float)v[px::FDECAY] * (float)v[px::FDECAY] + 250.0f * 250.0f) / scenes::kDb60) : 0.0f;
     const float base = 9.965784f * u01(v[px::CUTOFF]), oct1 = base + 7.0f * u01(v[px::FENV]) * env;
     auto stepped = [](float oct) { return cutHz((float)iround(oct * 24.0f) / 24.0f); };   // half semitones: a slow fall doesn't redraw every frame
     const float fc1 = stepped(oct1);
@@ -499,7 +498,7 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
             rays(cv, then, tall, ghost, 2);
             for (int i = 0; i < kCols; ++i) tall[i] = (int16_t)((kBase - ys[i]) * 2 / 5 + (ys[i] < kTop + 130 ? (kTop + 130 - ys[i]) * 2 : 0));
         }
-        burn(tall, turn, light.lights(light.from) ? (light.from + light.to) / 2 / kPx : -1000, level(in));
+        burn(tall, turn, light.lights(light.from) ? (light.from + light.to) / 2 / kPx : -1000, (float)(light.to - light.from) / 144.0f);
         Band lights[3];   // count-ok: the lane's colour, green, violet
         lightsOf(in.acc, lights);
         const float hot = u01(v[px::DRIVE]);   // DRIVE: the lane's own colour burns up through the others

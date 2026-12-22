@@ -76,9 +76,8 @@ void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const float s = (float)v[START] / 127.0f, e0 = (float)v[END] / 127.0f, e = e0 > s + 0.004f ? e0 : s + 0.004f;   // as the sampler holds them apart
     const int xs = kLeft + nearest(s * (float)kRowW), xe = kLeft + nearest(e * (float)kRowW), from = left ? xe : xs, to = left ? xs : xe;
     const float ms = sampleMs(in.samples, v[SAMPLE]) * (e - s) / exp2f(((float)v[PITCH] + (float)v[FINE] * 0.01f) / 12.0f);
-    const float laps = in.playing && ms > 0.0f ? (float)in.ageMs / ms : 0.0f;
-    const bool reads = in.playing && ms > 0.0f && (laps < 1.0f || (v[PLAY] == 2 && in.sounding));
-    const int head = from + nearest((laps - floorf(laps)) * (float)(to - from));
+    constexpr float kGlow = 460.0f;   // ms a place goes on glowing after it was read
+    const bool loops = v[PLAY] == 2 && in.sounding, reads = in.playing && ms > 0.0f;
     // the rocks and what the shallows show of them
     if (const int8_t* wave = sampleWave(in.samples, v[SAMPLE])) {
         int16_t *const up = gColumns.a, *const foot = gColumns.b;
@@ -94,9 +93,29 @@ void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
             }
             cv.columns(kLeft, up, foot, pick, kRowW, mirror ? mix(lane, kWater, 70) : mix(lane, kRock, 150), mirror ? mix(kRock, kWater, 90) : kRock);
             if (!reads) continue;
-            const int a = head - 33 < kLeft ? 0 : head - 33 - kLeft, b = head + 33 - kLeft < kRowW ? head + 33 - kLeft : kRowW;
+            // the light where it reads: it comes up as the hit goes by and fades behind it, in steps, so a short sample is a wave of light too
             memset(pick, 0, sizeof gColumns.pick);
-            if (b > a) cv.columns(kLeft + a, up + a, foot + a, pick, b - a, mirror ? mix(hot, kWater, 140) : hot, hot);
+            struct Step { float to; int lit; };
+            static constexpr Step kSteps[] = {{45.0f, 80}, {90.0f, 170}, {200.0f, 255}, {290.0f, 180}, {380.0f, 110}, {kGlow, 50}};
+            const float pace = (float)(to - from) / ms;   // px a ms
+            const uint32_t still = mirror ? mix(lane, kWater, 70) : mix(lane, kRock, 150), bright = mirror ? mix(hot, kWater, 140) : hot;
+            for (int h = 1; h >= 0; --h) {   // count-ok: what the hit before it left, then this one
+                const float gone = (float)in.moves.past[h], cut = h ? (float)in.moves.past[0] : 0.0f;   // (a hit ends the one before)
+                const int laps = loops ? (int)(gone / ms) : 0;
+                for (int lap = laps; lap >= 0 && lap > laps - 2; --lap) {   // this time through, and the end of the last
+                    const int head = from + nearest((gone / ms - (float)lap) * (float)(to - from));
+                    float t = 0.0f;
+                    for (const Step& step : kSteps) {
+                        const float t0 = t > cut ? t : cut;
+                        t = step.to;
+                        if (step.to <= t0) continue;
+                        int a = head - nearest(t0 * pace), b = head - nearest(step.to * pace);
+                        if (a > b) { const int c = a; a = b; b = c; }
+                        a = (a < xs ? xs : a) - kLeft, b = (b > xe ? xe : b) - kLeft;
+                        if (b > a) cv.columns(kLeft + a, up + a, foot + a, pick, b - a, mix(bright, still, step.lit), still);
+                    }
+                }
+            }
         }
         for (int k = 0; k < 4; ++k) cv.fill(kLeft + nearest(9.0f * swaying(in.moves.runMs, 3400, 1.3f * (float)k)), kShallows + 15 + k * 12, kRowW, kPx, kWater);   // count-ok: four ripples across them
     }

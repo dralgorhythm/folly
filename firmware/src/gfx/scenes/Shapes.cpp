@@ -49,8 +49,9 @@ void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c) {
 }
 
 Passing::Passing(int first, uint32_t runMs, float loud) {
-    constexpr int kSweepMs = 900, kLongest = 72;   // half its length
-    const int half = nearest(loud * (float)kLongest), at = first - kLongest + (int)(runMs % kSweepMs) * (kWidth + 2 * kLongest - first) / kSweepMs;
+    constexpr int kSweepMs = 2200, kLongest = 72;   // half its length
+    const float swells = 4.0f * bout(runMs % kSweepMs, 0, kSweepMs);   // it comes up at the start of its way and goes out at the end
+    const int half = nearest(loud * (swells < 1.0f ? swells : 1.0f) * (float)kLongest), at = first - kLongest + (int)(runMs % kSweepMs) * (kWidth + 2 * kLongest - first) / kSweepMs;
     from = at - half < first ? first : at - half;
     to = at + half > kWidth ? kWidth : at + half;
 }
