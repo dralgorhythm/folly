@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "ScreenStates.h"
+#include "app/Starters.h"
 #include "app/FactoryKits.h"
 #include "app/Mint.h"
 #include "app/Row.h"
@@ -78,8 +79,9 @@ void deal(Rig& r, int factory) {
 // A card adds to a value once, and never to one that a card of another slot moves, but for the resting Energy: that is what the arithmetic of a lift
 // (CardTable) and of a turn a card came into (Temp::cardsCame) stands on. (A Replay adds to nothing.)
 void slotsAreApart() {
+    const auto apart = [](CardTarget a, CardTarget b) { return a != b && a >= CardTarget::Floor && b >= CardTarget::Floor; };   // two sections share no lane
     for (const CardDef* a : tableCards()) for (int i = 0; i < a->nFx; ++i) for (int j = 0; j < i; ++j)
-        ok(!(a->fx(i).what == a->fx(j).what && a->fx(i).what != CardDo::Replay && a->fx(i).index == a->fx(j).index), std::string(a->name) + " adds to one value twice");
+        ok(!(a->fx(i).what == a->fx(j).what && a->fx(i).what != CardDo::Replay && a->fx(i).index == a->fx(j).index) || apart(a->fx(i).target, a->fx(j).target), std::string(a->name) + " adds to one value twice");
     for (const CardDef* a : tableCards()) for (const CardDef* b : tableCards()) {
         if (a->slot >= b->slot) continue;
         for (int i = 0; i < a->nFx; ++i) for (int j = 0; j < b->nFx; ++j) {
@@ -108,6 +110,81 @@ void twoOnTheRest() {
         static const char* const kHow[] = {"Lift first", "Music Box first", "both at once"};
         ok(!t.any() && differs(pj, *song).empty(), std::string("off a resting Energy of ") + std::to_string(rest) + ", " + kHow[how] + differs(pj, *song));
     }
+}
+
+// The sections of the band (design 16.2): a group card touches exactly the lanes whose sounds sit in that group, and lifts home.
+void sectionCards() {
+    const auto pj = std::unique_ptr<Project>(new Project);
+    for (const StarterDef& s : kStarters) {
+        makeFactoryProject(0, *pj);
+        dealStarter(*pj, s.card, 0, true);
+        const auto song = copyOf(*pj);
+        const CardCtx c{0, 0, nullptr};
+        for (const char* key : {"M18", "M20"}) {
+            CardTable t;
+            const bool floor = !strcmp(key, "M18");
+            const bool took = t.land(*pj, floor ? cardId("M18") : cardId("M20"), c);
+            bool any = false;
+            for (int l = 0; l < cap::kLanes; ++l) {
+                const RoleGroup g = roleDesc(pj->sounds[l].role).group;
+                const bool in = floor ? g == RoleGroup::Floor : g == RoleGroup::Harmony || g == RoleGroup::Air;
+                any = any || (in && !song->sounds[l].mute);
+                ok(pj->sounds[l].mute == (in ? 1 : song->sounds[l].mute), std::string(s.name) + ": " + key + " mutes its section and no other lane");
+            }
+            ok(took == any, std::string(s.name) + ": " + key + " lands when its section plays");
+            if (took) t.lift(*pj, CardSlot::Where, c);
+            ok(differs(*pj, *song).empty(), std::string(s.name) + ": " + key + " lifts home" + differs(*pj, *song));
+        }
+    }
+}
+
+// Trade Places: the lowest and the highest phrase lane trade PHRASE, LENGTH and ROTATE; the lift puts each back, also when a card refused on
+// top of it took it off for a moment, and when a lane has left its phrase since.
+void phrasesTrade() {
+    const auto pj = std::unique_ptr<Project>(new Project);
+    makeFactoryProject(0, *pj);
+    dealStarter(*pj, cardId("S08"), 0, true);
+    constexpr int kBass = 4, kLead = 5;
+    Ground& g = pj->grounds[0];
+    g.lanes[kLead].rotate = 3;
+    g.lanes[kLead].len = 12;
+    const auto song = copyOf(*pj);
+    const LaneHead bass = g.lanes[kBass], lead = g.lanes[kLead];
+    const auto has = [](const LaneHead& h, const LaneHead& from) { return h.phrase == from.phrase && h.len == from.len && h.rotate == from.rotate; };
+    const CardCtx c{0, 0, nullptr};
+    CardTable t;
+    ok(t.land(*pj, cardId("M21"), c) && has(g.lanes[kBass], lead) && has(g.lanes[kLead], bass), "the bass and the lead trade phrases");
+    ok(!t.land(*pj, cardId("M01"), c) && has(g.lanes[kBass], lead) && has(g.lanes[kLead], bass), "a card refused on top leaves the trade as it was");
+    t.lift(*pj, CardSlot::When, c);
+    ok(differs(*pj, *song).empty(), "the lift puts both back" + differs(*pj, *song));
+
+    t.land(*pj, cardId("M21"), c);
+    g.lanes[kBass].source = SRC_STEPS;   // (PRINT: the steps are the lane's own now, and so is their length)
+    t.lift(*pj, CardSlot::When, c);
+    ok(has(g.lanes[kLead], lead) && g.lanes[kBass].len == lead.len, "a lane that left its phrase keeps what it has, the other gets its own back");
+
+    CardTable alone;
+    ok(!alone.land(*pj, cardId("M21"), c) && !alone.any(), "one phrase lane has none to trade with: refused");
+}
+
+// Turn the Page: HAND keeps the bank's next phrase of the lane's KIND in the project, the card plays it, the lift brings the lane's own back;
+// a lane that plays no phrase refuses it.
+void pageTurns() {
+    Rig r;
+    dealStarter(*r.pj, cardId("S08"), 0, true);
+    r.pj->hand[0] = cardId("M22");
+    constexpr int kKick = 0, kBass = 4;
+    r.ui->layerDown(kBass); r.ui->layerUp(kBass);
+    const LaneHead was = r.pj->grounds[0].lanes[kBass];
+    const LaneHead& h = r.pj->grounds[0].lanes[kBass];
+    hand(r, 0);
+    const Phrase* p = phraseAt(*r.pj, h.phrase);
+    ok(h.phrase != was.phrase && p && p->kind == phraseAt(*r.pj, was.phrase)->kind && h.len == p->len, "the bass plays another bass phrase");
+    hand(r, 0);
+    ok(h.phrase == was.phrase && h.len == was.len && !r.tp.cards.any(), "the lift brings its own back");
+    r.ui->layerDown(kKick); r.ui->layerUp(kKick);
+    hand(r, 0);
+    ok(!r.tp.cards.any(), "a lane of steps has no page to turn: refused");
 }
 
 void everyCard() {
@@ -530,6 +607,9 @@ void mintedPlaysWhatTempPlayed() {
 
 int main() {
     slotsAreApart();
+    sectionCards();
+    phrasesTrade();
+    pageTurns();
     twoOnTheRest();
     everyCard();
     nothingWaitsForTheNextSong();

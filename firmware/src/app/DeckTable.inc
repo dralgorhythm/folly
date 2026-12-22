@@ -43,8 +43,13 @@ inline constexpr CardDef kDeck[] = {   // (inline: one copy in the image, howeve
     {40, CardSuit::Move, CardSlot::What, 0, 2, 32, "Pump", "Let the floor breathe in.", "Raises DUCK on all lanes, so the kick pumps the mix."},
     {41, CardSuit::Move, CardSlot::Where, 2, 3, 34, "Music Box", "Wind it up, watch it turn.", "Mutes all but highest lane, lowers Energy, raises its REVERB."},
     {42, CardSuit::Dare, CardSlot::When, 0, 1, 37, "Wrong Foot", "Seven steps to a four-step dance.", "Sets the selected lane's LENGTH to 7 steps."},
-    {43, CardSuit::Move, CardSlot::When, 0, 1, 38, "Say That Again", "Whatever just happened, happen again.", "Repeats what the busiest lane played in the last 4 bars."},
-    {44, CardSuit::Move, CardSlot::When, 0, 2, 39, "Broken Telephone", "Pass it along. It arrives wrong.", "Repeats the busiest and highest lanes' 2 bars, out of order."},
+    {43, CardSuit::Move, CardSlot::Where, 1, 1, 38, "Trapdoor", "The floor opens for one bar. Mind the gap.", "Mutes the floor lanes (kick, snare) for one bar."},
+    {44, CardSuit::Move, CardSlot::Where, 0, 2, 39, "Let Them In", "All the small sounds walk in at once.", "Raises LEVEL and DELAY on the motion lanes (hats, perc)."},
+    {45, CardSuit::Move, CardSlot::Where, 2, 2, 41, "Drummers Only", "Everyone with a tune, take two bars off.", "Mutes the harmony and air lanes for two bars."},
+    {46, CardSuit::Move, CardSlot::When, 0, 1, 43, "Trade Places", "The bass tries the tune. The tune digs in.", "Swaps the phrases of the lowest and highest phrase lanes."},
+    {47, CardSuit::Move, CardSlot::When, 0, 1, 44, "Turn the Page", "Same player, next song in the book.", "Plays the next phrase of its kind on the selected lane."},
+    {48, CardSuit::Move, CardSlot::When, 0, 1, 45, "Say That Again", "Whatever just happened, happen again.", "Repeats what the busiest lane played in the last 4 bars."},
+    {49, CardSuit::Move, CardSlot::When, 0, 2, 46, "Broken Telephone", "Pass it along. It arrives wrong.", "Repeats the busiest and highest lanes' 2 bars, out of order."},
 };
 // Every card's effects in deck order (a row's fx0 is its first): no card pays for effect slots it leaves empty.
 inline constexpr CardFx kDeckFx[] = {
@@ -86,9 +91,16 @@ inline constexpr CardFx kDeckFx[] = {
     {CardDo::Rest, CardTarget::None, 0, 0, -1, 0},
     {CardDo::Offset, CardTarget::Highest, 6, 0, 500, 0},
     {CardDo::Length, CardTarget::Selected, 0, 0, 7, 0},
+    {CardDo::Mute, CardTarget::Floor, 0, 0, 0, 0},
+    {CardDo::Offset, CardTarget::Motion, 4, 0, 40, 0},
+    {CardDo::Offset, CardTarget::Motion, 7, 0, 300, 0},
+    {CardDo::Mute, CardTarget::Harmony, 0, 0, 0, 0},
+    {CardDo::Mute, CardTarget::Air, 0, 0, 0, 0},
+    {CardDo::SwapPhrases, CardTarget::None, 0, 0, 0, 0},
+    {CardDo::NextPhrase, CardTarget::Selected, 0, 0, 0, 0},
     {CardDo::Replay, CardTarget::Busiest, 0, 0, 4, 0},
     {CardDo::Replay, CardTarget::Busiest, 0, 0, 2, 50},
     {CardDo::Replay, CardTarget::Highest, 0, 0, 2, 50},
 };
 // The deck keys ("M01"), for cardId at compile time: a build that only names cards in constant expressions stores none.
-constexpr const char* kDeckKeys[] = {"S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11", "S12", "D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "D11", "D12", "M01", "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13", "M14", "M15", "M16", "M17", "D13", "M18", "M19"};
+constexpr const char* kDeckKeys[] = {"S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11", "S12", "D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "D11", "D12", "M01", "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "M13", "M14", "M15", "M16", "M17", "D13", "M18", "M19", "M20", "M21", "M22", "M23", "M24"};

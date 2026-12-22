@@ -22,7 +22,8 @@ PREFIX = {"starter": "S", "dare": "D", "move": "M"}
 WORLDS = ("Aftershock", "Fireflies", "Ringing", "Sandpile", "Loom", "Constellation", "Tombola", "Traffic")   # design T9
 HOST_KNOBS = ("CYCLE", "MISCHIEF", "QUANTIZE")   # the host's world knobs (core/Capacity.h kWorldKnobs comment, L5)
 PENDING = {"COLOUR.DRIFT": "L22 appends DRIFT to COLOUR"}   # named by design, not in the firmware yet
-LANE_ROLES = ("selected", "busiest", "quietest", "lowest", "highest", "world A", "world B", "all", "all but highest")   # L16 (+ T58's Music Box)
+LANE_ROLES = ("selected", "busiest", "quietest", "lowest", "highest", "world A", "world B", "all", "all but highest",
+              "floor", "motion", "harmony", "air")   # L16 (+ T58's Music Box; design 16.2's role groups)
 WORLD_TARGETS = ("world A", "world B", "all")
 WHERE_PARAMS = ("LEVEL", "PAN", "REVERB", "DELAY")   # MIX and FX; the rest of COLOUR is a What
 # kind -> (fields it needs, its slot, the verbs its plain line may use)
@@ -41,6 +42,8 @@ KINDS = {
     "pitch":          (("target", "semitones"), "what", ("raises", "lowers")),
     "length":         (("target", "steps"), "when", ("sets", "shortens", "lengthens")),
     "swing":          (("by",), "when", ("raises", "lowers", "adds", "drops")),
+    "next_phrase":    (("target",), "when", ("plays",)),
+    "swap_phrases":   ((), "when", ("swaps",)),
     "duck":           (("by",), None, ("raises", "lowers", "pumps", "deepens")),
     "replay":         (("target", "bars", "mischief"), "when", ("repeats",)),
 }
@@ -182,6 +185,8 @@ def check(deck, params, knobs):
                 errs.append("%s: length is 1..64 steps" % tag)
             if kind == "swing" and not says(c["plain"], "SWING"):
                 errs.append("%s: plain line does not name SWING" % tag)
+            if kind == "swap_phrases" and not says(c["plain"], "phrases"):
+                errs.append("%s: plain line does not name the phrases" % tag)
             if kind == "duck" and not says(c["plain"], "DUCK"):
                 errs.append("%s: plain line does not name DUCK" % tag)
             if kind == "repeat" and e.get("hits") not in (2, 3, 4):
@@ -216,9 +221,11 @@ def cstr(t):
 
 
 TARGETS = {"selected": "Selected", "busiest": "Busiest", "quietest": "Quietest", "lowest": "Lowest", "highest": "Highest",
-           "world A": "WorldA", "world B": "WorldB", "all": "All", "all but highest": "AllButHighest", None: "None"}
+           "world A": "WorldA", "world B": "WorldB", "all": "All", "all but highest": "AllButHighest", "floor": "Floor", "motion": "Motion",
+           "harmony": "Harmony", "air": "Air", None: "None"}
 DO = {"offset": "Offset", "mute": "Mute", "world_knob": "WorldKnob", "reseed": "Reseed", "cycle": "Cycle", "rate": "Rate",
-      "mask": "Mask", "swap_worlds": "Swap", "resting_energy": "Rest", "repeat": "Repeat", "pitch": "Pitch", "length": "Length", "duck": "Duck", "swing": "Swing", "replay": "Replay"}
+      "mask": "Mask", "swap_worlds": "Swap", "resting_energy": "Rest", "repeat": "Repeat", "pitch": "Pitch", "length": "Length", "duck": "Duck", "swing": "Swing", "swap_phrases": "SwapPhrases",
+      "next_phrase": "NextPhrase", "replay": "Replay"}
 
 
 def table(deck, knobs):

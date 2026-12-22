@@ -1,4 +1,5 @@
 #include "app/Sequencer.h"
+#include "app/Take.h"
 #include "app/KitSwap.h"
 #include "app/Print.h"
 #include "app/Roles.h"
@@ -842,12 +843,15 @@ void Sequencer::replayLane(int li, uint32_t place, int nextPs, core::TickPos lin
 }
 
 DBOY_COLD void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
-    landings_.land(place, all, [&](const core::Landing& l) { landOne(t, l); });
+    landings_.land(place, all, [&](const core::Landing& l) {
+        if (l.flags & core::kLandRec) take(t, l);
+        else landOne(t, l);
+    });
 }
-DBOY_COLD void Sequencer::landOne(core::Tick t, const core::Landing& l, bool song) {
-    if (song && l.kind == core::LandKind::Fill && !rowFill_ && (l.a == FH_NONE || tp_.fillLanded != FH_NONE)) return;   // a hand has FILL: the song neither takes it nor lets it go
+DBOY_COLD bool Sequencer::landOne(core::Tick t, const core::Landing& l, bool song) {
+    if (song && l.kind == core::LandKind::Fill && !rowFill_ && (l.a == FH_NONE || tp_.fillLanded != FH_NONE)) return false;   // a hand has FILL: the song neither takes it nor lets it go
     if (l.kind == core::LandKind::TempRelease) tempLand(t, l);
-    else if (l.kind == core::LandKind::CardLand || l.kind == core::LandKind::CardLift) performers_.cardLand(t, l, lastBarHits_, song);
+    else if (l.kind == core::LandKind::CardLand || l.kind == core::LandKind::CardLift) return performers_.cardLand(t, l, lastBarHits_, song);
     else if (l.kind == core::LandKind::Chord) harm_.tap(t, l);
     else if (l.kind == core::LandKind::KitSwap) kitLand(t, l);
     else if (l.kind == core::LandKind::PhraseNow) { if (l.a < kLanes) { latchPhrase(l.a); probe(ProbeKind::Landing, t, (int)l.kind, l.a, 0); } }
@@ -856,7 +860,30 @@ DBOY_COLD void Sequencer::landOne(core::Tick t, const core::Landing& l, bool son
         else if (l.kind == core::LandKind::Fill) rowFill_ = song && l.a != FH_NONE;   // (a press or a release by hand takes FILL from the song)
         else if (l.kind == core::LandKind::MuteSet) tp_.rowMuted[l.a] = (uint8_t)(tp_.rowMuted[l.a] + 1);
         probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
+    } else return false;
+    return true;
+}
+DBOY_COLD void Sequencer::take(core::Tick t, const core::Landing& l) {
+    static_assert(kSubjectFill < 16, "took_ has a bit per subject");   // count-ok: bits of took_
+    TakeHit h{};
+    core::Landing kept = l;
+    if (l.kind == core::LandKind::MuteFlip && l.a < kLanes) {
+        kept.kind = core::LandKind::MuteSet;
+        h.was = pj_.sounds[l.a].mute;
     }
+    const int card = landSubject(pj_, l) - kSubjectCards;
+    if (card >= 0 && card < kTableSlots) {
+        h.was = tp_.cards.idAt((CardSlot)card);
+        h.wasSel = tp_.cards.slot((CardSlot)card).sel & ~kSongsCard;
+    }
+    const bool landed = landOne(t, l);
+    if (kept.kind == core::LandKind::MuteSet) kept.v = pj_.sounds[l.a].mute;
+    h.round = tp_.songRound;
+    if (landed && running_ && rowOn_ && !rowAside_ && row_.slot < pj_.rowLen && rowStores(kept.kind)) {
+        h.e = RowEvent{row_.slot, 0, (uint16_t)rowPlace(pj_, row_, tp_.pstep), rowStored(kept)};
+        if (const int s = landSubject(pj_, kept); s >= 0) took_ |= (uint16_t)(1u << s);
+    } else h.e.slot = TakeHit::kNotInSong;
+    tp_.taken.push(h);
 }
 
 // ---- the song row (app/Row.h). The same landings a hand posts, from the slot playing; the Ground's wrap asks the row what plays next.
@@ -868,6 +895,8 @@ DBOY_COLD void Sequencer::rowStart() {
     rowSeek(row_, s);
     rowEnters_ = true;
     tp_.jumpTo = -1;
+    tp_.songRound = (uint8_t)(tp_.songRound + 1);
+    took_ = 0;
     tp_.playRow = row_.slot;
     tp_.repLeft = pj_.row[s].times;
     if (tp_.pat != pj_.row[s].ground) {
@@ -876,10 +905,15 @@ DBOY_COLD void Sequencer::rowStart() {
     }
     tp_.nextPat = -1;   // (a Ground queued while stopped was for the loop, not for the song)
 }
+bool Sequencer::tookIt(const core::Landing& l) const {
+    const int s = landSubject(pj_, l);
+    return s >= 0 && (took_ >> s & 1);
+}
 DBOY_COLD void Sequencer::rowStep(core::Tick t, uint32_t place) {
     if (rowAside_ || row_.slot >= pj_.rowLen) return;
     if (rowEnters_) rowEnter(t);
-    rowDue(pj_, row_, place, [&](const core::Landing& l) { landOne(t, l, true); });
+    rowDue(pj_, row_, place, [&](const core::Landing& l) { if (!tookIt(l)) landOne(t, l, true); });
+    took_ = 0;
 }
 // The song leaves the project as it found it: at STOP, at its end, and before it is entered anywhere but by playing on into it.
 DBOY_COLD void Sequencer::rowLeave(core::Tick t) {
@@ -909,7 +943,7 @@ DBOY_COLD void Sequencer::rowEnter(core::Tick t) {
             top[(int)d->slot] = i;
         }
     }
-    const auto lands = [&](int i) { if (i >= 0) landOne(t, pj_.rowEvents[i].what, true); };
+    const auto lands = [&](int i) { if (i >= 0 && !tookIt(pj_.rowEvents[i].what)) landOne(t, pj_.rowEvents[i].what, true); };
     for (const int i : mute) lands(i);
     for (int s = 0; s < kTableSlots; ++s) { lands(under[s]); lands(top[s]); }
     if (fill >= 0 && pj_.rowEvents[fill].what.a != FH_NONE) lands(fill);
@@ -1124,7 +1158,10 @@ DBOY_COLD bool Sequencer::patternEnd() {
         const bool back = rowAside_;
         rowAside_ = false;
         if (next == kRowEnds) return false;
-        rowEnters_ = rowEnters_ || jumped || row_.slot < slot || (row_.slot == slot && row_.pass <= pass);   // (a jump, or round again)
+        if (jumped || row_.slot < slot || (row_.slot == slot && row_.pass <= pass)) {   // (a jump, or round again)
+            rowEnters_ = true;
+            tp_.songRound = (uint8_t)(tp_.songRound + 1);
+        }
         tp_.playRow = row_.slot;
         tp_.repLeft = (uint8_t)(pj_.row[row_.slot].times - row_.pass);
         groundPass_ = back || next != tp_.pat || row_.slot != slot ? 0 : groundPass_ + 1;   // a new slot starts its passes again, as a Ground that lands

@@ -9,16 +9,24 @@
 #include "app/Cards.h"
 #include "app/Model.h"
 #include "app/Row.h"
+#include "app/Transport.h"
 #include "core/Landing.h"
 
 namespace app {
 
-// One change of the hand's that landed on the song: `e` as the row stores it (a mute as a state), and what was there before it.
-struct TakeHit {
-    RowEvent e;
-    uint8_t wasSel;   // CardLand, CardLift: the lane the card before was played with
-    uint16_t was;     // MuteSet: the lane's mute; CardLand, CardLift: the card on that place of the table (kNoCard: none); the others: 0
-};
+// What a change sets, as a number two changes share when the later one decides alone: a lane's mute, a place on the table, the FILL key. -1: nothing
+// lasts (a chord, a phrase).
+constexpr int kSubjectCards = cap::kLanes, kSubjectFill = kSubjectCards + kTableSlots;
+inline int landSubject(const Project& pj, const core::Landing& l) {
+    if (l.kind == core::LandKind::MuteSet) return l.a;
+    if (l.kind == core::LandKind::Fill) return kSubjectFill;
+    if (l.kind == core::LandKind::CardLift) return kSubjectCards + l.a;
+    if (l.kind == core::LandKind::CardLand) {
+        CardDef own;
+        if (const CardDef* d = cardOf(pj, l.v, own)) return kSubjectCards + (int)d->slot;
+    }
+    return -1;
+}
 
 class Take {
    public:
@@ -30,6 +38,7 @@ class Take {
     }
     int count() const { return n_; }
     const RowEvent& at(int i) const { return hits_[i].e; }
+    uint8_t round() const { return n_ ? hits_[n_ - 1].round : 0; }   // the last one's
     void clear() { n_ = 0; }
 
     // Into the row, and the take is empty again. The caller holds the audio and names the gesture. Returns how many had no room (or whose slot
@@ -39,6 +48,7 @@ class Take {
         for (int i = 0; i < n_; ++i) {
             const TakeHit& h = hits_[i];
             seed(pj, h);
+            clearOf(pj, h);
             if (!rowEventAdd(pj, h.e.slot, h.e.step, h.e.what)) { ++lost; continue; }
             if (h.e.what.kind == core::LandKind::Fill) fill = h.e.what.a ? i : -1;
         }
@@ -48,22 +58,22 @@ class Take {
     }
 
    private:
-    // What a change sets, as a number two changes share when the later one decides alone: a lane's mute, a place on the table. -1: nothing lasts.
-    static int subject(const core::Landing& l) {
-        if (l.kind == core::LandKind::MuteSet) return l.a;
-        if (l.kind == core::LandKind::CardLift) return cap::kLanes + l.a;
-        if (l.kind == core::LandKind::CardLand)
-            if (const CardDef* d = cardById(l.v)) return cap::kLanes + (int)d->slot;
-        return -1;
-    }
     // Nothing in the row sets this value before the take does: the song starts with it as the player had it.
     static void seed(Project& pj, const TakeHit& h) {
-        const int s = subject(h.e.what);
-        if (s < 0) return;
+        const int s = landSubject(pj, h.e.what);
+        if (s < 0 || s == kSubjectFill) return;
         const int upTo = rowFirst(pj, h.e.slot, (uint32_t)h.e.step + 1);
-        for (int i = 0; i < upTo; ++i) if (subject(pj.rowEvents[i].what) == s) return;
+        for (int i = 0; i < upTo; ++i) if (landSubject(pj, pj.rowEvents[i].what) == s) return;
         if (h.e.what.kind == core::LandKind::MuteSet) rowEventAdd(pj, 0, 0, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, h.e.what.a, 0, h.was});
         else if (h.was != kNoCard) rowEventAdd(pj, 0, 0, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, h.wasSel, 0, h.was});
+    }
+    // A card the row already lands or lifts on this step, on the same place of the table: the hand's came instead of it (Sequencer::rowStep).
+    static void clearOf(Project& pj, const TakeHit& h) {
+        const int s = landSubject(pj, h.e.what);
+        if (s < kSubjectCards || s == kSubjectFill) return;
+        for (int i = rowFirst(pj, h.e.slot, h.e.step); i < pj.nRowEvents && pj.rowEvents[i].slot == h.e.slot && pj.rowEvents[i].step == h.e.step;)
+            if (landSubject(pj, pj.rowEvents[i].what) == s) rowEventRemove(pj, i);
+            else ++i;
     }
     // The take ended with FILL down: it is let go on the bar line after the press, or the song would keep it down.
     static void letGo(Project& pj, const RowEvent& e) {

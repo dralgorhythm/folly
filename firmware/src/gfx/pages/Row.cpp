@@ -78,7 +78,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     uint32_t total = 0;
     for (int s = 0; s < n; ++s) total += app::rowSlotSteps(pj, s);
     t.num(n).add(n == 1 ? " SLOT" : " SLOTS").add(GLYPH_DOT).num((int)(total / cap::kStepsPerBar)).add(" BARS").add(GLYPH_DOT).add(pj.rowLoop ? "LOOPS" : "PLAYS ONCE");
-    if (live) t.add(GLYPH_DOT "PLAYING");
+    if (live) t.add(ui.taking() ? GLYPH_DOT "RECORDING" : GLYPH_DOT "PLAYING");
     else t.add(GLYPH_DOT "PLAY STARTS AT SLOT ").num(cur + 1);
     cv.text(F::kMono400_16, 224, 101, t.c_str(), kInk);
     if (live && f.tp.playRow < n) {   // the card on its way, and how far off it is
@@ -127,13 +127,15 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int x = rollX + s * kSheetW;
         const bool seen = x < kWidth && x + kSheetW > 0;
         if (seen) drawSheet(cv, pj, sl.ground, x, bar, on ? step % kSteps : -1, on ? f.track : nullptr, on || (!live && s == cur));
-        for (; ev < pj.nRowEvents && pj.rowEvents[ev].slot <= s; ++ev) {
-            const uint32_t es = pj.rowEvents[ev].step;
-            if (pj.rowEvents[ev].slot != s || es >= steps) continue;
-            cv.fill(x0 + (int)((uint64_t)es * (uint32_t)w / steps), kY + kH - 7, 3, 7, kAmber);
+        const auto mark = [&](const app::RowEvent& e, uint32_t tick, uint32_t flag) {
+            const uint32_t es = e.step;
+            if (e.slot != s || es >= steps) return;
+            cv.fill(x0 + (int)((uint64_t)es * (uint32_t)w / steps), kY + kH - 7, 3, 7, tick);
             if (seen && (int)(es / kSteps) == pass * (int)(gl / kSteps) + bar)   // and a flag on the sheet, over the step it lands on
-                cv.fill(x + kGridX + (int)(es % kSteps) * kColW, kGridY - 6, kColW - 1, 5, kWarn, 255, 2);
-        }
+                cv.fill(x + kGridX + (int)(es % kSteps) * kColW, kGridY - 6, kColW - 1, 5, flag, 255, 2);
+        };
+        for (; ev < pj.nRowEvents && pj.rowEvents[ev].slot <= s; ++ev) mark(pj.rowEvents[ev], kAmber, kWarn);
+        for (int i = 0; i < ui.take().count(); ++i) mark(ui.take().at(i), kWarn, kWarn);   // the take's, as they land
         at += steps;
         if (!seen) continue;
         if (s == cur) cv.stroke(x + 1, kSheetY - 2, kSheetW - 3, kSheetH + 4, 4, acc, false, 255, 4);

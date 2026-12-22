@@ -22,6 +22,7 @@ const uint8_t kHpBase = 0x15;                                       // headphone
 
 // SDRAM mode-register fields used by Sdram_Initialize (board.cpp).
 #define SDRAM_TIMEOUT                               ((uint32_t)0xFFFF)
+#define SDRAM_MODEREG_BURST_LENGTH_1                ((uint16_t)0x0000)
 #define SDRAM_MODEREG_BURST_LENGTH_2                ((uint16_t)0x0001)
 #define SDRAM_MODEREG_BURST_TYPE_SEQUENTIAL         ((uint16_t)0x0000)
 #define SDRAM_MODEREG_CAS_LATENCY_2                 ((uint16_t)0x0020)
