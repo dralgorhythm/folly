@@ -7,8 +7,11 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <functional>
+
 #include "ScreenStates.h"
 #include "engines/Drum.h"
+#include "engines/Fm.h"
 #include "fx/FxModels.h"
 
 namespace {
@@ -119,7 +122,7 @@ struct Film {   // the lane plays three uneven hits a bar, as fast as most songs
 };
 
 // Playing, nothing halts and nothing jumps; and when the lane has been quiet for a while, all of it has come to rest.
-int moves(const char* name, Rig& r, int lane, int most) {
+int moves(const char* name, Rig& r, int lane, int most, const std::function<void(int)>& before = {}, std::vector<std::vector<uint8_t>>* kept = nullptr) {   // `before` each picture; `kept`: them all
     constexpr int kFrames = 150, kFirst = 30, kStillest = 4;   // in a hundred
     Film f{r, lane, {}, {}, {}};
     int still = 0, worst = 0, at = 0, over = 0;
@@ -127,8 +130,10 @@ int moves(const char* name, Rig& r, int lane, int most) {
         const int beat = i % 60;   // two seconds a bar
         if (beat == 0 || beat == 22 || beat == 37) f.hit();
         if (beat == 14 || beat == 52) r.sv.active[lane] = 0;
+        if (before) before(i);
         f.pass(Film::kFrameMs);
         f.look();
+        if (kept) kept->push_back(f.now);
         if (i < kFirst) continue;
         still += f.now == f.was;
         const int n = f.jumped();
@@ -136,6 +141,7 @@ int moves(const char* name, Rig& r, int lane, int most) {
         if (n > worst) worst = n, at = i;
     }
     r.sv.active[lane] = 0;
+    for (int i = 0; before && i < 90; ++i) f.pass(Film::kFrameMs), f.look();   // (a runner on its way to a knob gets on picture by picture)
     f.pass(20000);
     f.look();
     f.pass(500);
@@ -144,7 +150,7 @@ int moves(const char* name, Rig& r, int lane, int most) {
     printf("%s %-22s %3d of %d frames stand still, at most %4d art pixels jump (frame %d; %d over half of the %d allowed), %s\n", ok ? "    " : "FAIL", name, still, kFrames - kFirst, worst, at, over, most, rests ? "then rests" : "never rests");
     return ok ? 0 : 1;
 }
-constexpr int kMostJump = 250, kMostSweep = 700;   // of 40,000; what a sound itself flings right across the picture (a filter's envelope, a short sample being read) may be quicker
+constexpr int kMostJump = 250, kMostSweep = 700, kMostFling = 2400;   // of 40,000; what a sound itself flings right across the picture (a filter's envelope, a short sample being read) may be quicker, and what an LFO or LISTEN throws from end to end quicker still: a steep edge that goes sideways counts at its whole height
 
 int alive(const Case& c) {
     Rig r;
@@ -168,6 +174,88 @@ int aliveEffect(int effect, int model) {
     r.ui->layerDown(3); r.ui->layerUp(3);
     r.fxRow(FxMode::ROW_SEND_A);
     return moves((std::string(kNames[effect]) + " " + std::to_string(model)).c_str(), r, 3, kMostJump);
+}
+
+// ---- what moves a sound moves its scene, the knobs where they are: an LFO, an envelope, LISTEN, and a take, a card or a pedal, that set a value a 16th at a
+// time. The picture must not be the one of the sound left alone, and must neither jump nor go on when the lane is quiet.
+struct Mover {
+    const char* name;
+    core::UnitId engine;
+    Key key;
+    std::initializer_list<std::pair<int, int>> set;   // values over the engine's defaults
+    int off;                                           // the one that is 0 when nothing moves it (-1: `listen` or `take`)
+    int listen = -1;                                   // the listen point that goes by the hit, high and low in turn
+    int take = -1, from = 0, to = 0;                   // the value that goes there and back in 16ths
+};
+const Mover kMovers[] = {
+    {"PRISM LFO pitch", core::unit::Prism, Key::Flt1, {{px::LFO_RATE, 200}, {px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToPitch}}, px::LFO_DEPTH},
+    {"PRISM LFO timbre", core::unit::Prism, Key::Flt1, {{px::LFO_RATE, 200}, {px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToTimbre}, {px::LFO_FREE, 1}, {px::TIMBRE, 500}}, px::LFO_DEPTH},
+    {"PRISM LFO morph", core::unit::Prism, Key::Flt1, {{px::LFO_RATE, 100}, {px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToMorph}, {px::MORPH, 400}}, px::LFO_DEPTH},
+    {"PRISM LFO level", core::unit::Prism, Key::Flt1, {{px::LFO_RATE, 200}, {px::LFO_DEPTH, 900}, {px::LFO_DEST, px::kToLevel}}, px::LFO_DEPTH},
+    {"PRISM LFO cutoff", core::unit::Prism, Key::Flt2, {{px::LFO_RATE, 100}, {px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToCutoff}, {px::LFO_SHAPE, px::kSquare}, {px::CUTOFF, 500}}, px::LFO_DEPTH},
+    {"PRISM ENV>TIMBRE", core::unit::Prism, Key::Flt1, {{px::ENV_TIMB, 600}, {px::TIMBRE, 100}, {px::FDECAY, 600}}, px::ENV_TIMB},
+    {"PRISM LISTEN", core::unit::Prism, Key::Flt2, {{px::CUTOFF, 400}}, -1, 2},
+    {"FM LISTEN", core::unit::Fm, Key::Flt1, {}, -1, 0},
+    {"DRUM LISTEN", core::unit::Drum, Key::Flt1, {}, -1, 0},
+    {"STRING LISTEN", core::unit::String, Key::Flt1, {}, -1, 1},
+    {"METAL LISTEN", core::unit::Metal, Key::Flt2, {}, -1, 1},
+    {"MODAL LISTEN", core::unit::Modal, Key::Flt1, {}, -1, 1},
+    {"GRAIN LISTEN", core::unit::Grain, Key::Flt1, {}, -1, 0},
+    {"PRISM take", core::unit::Prism, Key::Flt2, {}, -1, -1, px::CUTOFF, 200, 800},
+    {"FM take", core::unit::Fm, Key::Flt1, {}, -1, -1, engines::fm::INDEX, 100, 900},
+};
+int moved(const Mover& m) {
+    std::vector<std::vector<uint8_t>> films[2];   // left alone, and moved
+    int fails = 0;
+    for (int on = 0; on < 2; ++on) {
+        Rig r;
+        r.engine(m.engine, m.key, 0);
+        Sound& s = r.sound(3);
+        for (const auto& [i, v] : m.set) s.params[i] = (int16_t)(!on && i == m.off ? 0 : v);
+        if (m.listen >= 0) s.listens[m.listen] = Listen{LSRC_VEL, 0, 0, LM_PER_HIT, (int16_t)(on ? 1000 : 0)};
+        if (m.take >= 0) s.params[m.take] = (int16_t)m.from;
+        const auto drive = [&](int i) {
+            if (!on) return;
+            if (m.listen >= 0) r.sv.listenNow[m.listen] = i / 60 & 1 ? 0.45f : 0.1f;
+            if (m.take >= 0 && i % 4 == 0) { const int at = i % 80 < 40 ? i % 40 : 40 - i % 40; s.params[m.take] = (int16_t)(m.from + (m.to - m.from) * at / 40); }
+        };
+        if (on) fails = moves(m.name, r, 3, m.engine == core::unit::Prism || m.engine == core::unit::Grain ? kMostFling : kMostSweep, drive, &films[on]);
+        else {
+            Film f{r, 3, {}, {}, {}};
+            for (int i = 0; i < 150; ++i) {   // the same hits as moves()
+                const int beat = i % 60;
+                if (beat == 0 || beat == 22 || beat == 37) f.hit();
+                if (beat == 14 || beat == 52) r.sv.active[3] = 0;
+                f.pass(Film::kFrameMs);
+                f.look();
+                films[on].push_back(f.now);
+            }
+        }
+    }
+    int other = 0;
+    for (size_t i = 0; i < films[0].size(); ++i) other += films[0][i] != films[1][i];
+    const bool shows = other * 3 > (int)films[0].size();
+    if (!shows) printf("FAIL %s: only %d of %zu pictures show it\n", m.name, other, films[0].size());
+    return fails + !shows;
+}
+
+int movedSampler() {   // its FILTER page's LFO, a square on CUTOFF
+    std::vector<std::vector<uint8_t>> films[2];
+    int fails = 0;
+    for (int on = 0; on < 2; ++on) {
+        Rig r;
+        r.ui->layerDown(7); r.ui->layerUp(7);
+        r.soundPage(PG_SFLT);
+        r.sv.now += 1500;
+        int16_t* const mod = r.page(7, lanePageIndex(PG_MOD));
+        mod[0] = 10; mod[1] = on ? 110 : 0; mod[2] = 0; mod[3] = 3;
+        r.page(7, lanePageIndex(PG_SFLT))[1] = 70;
+        fails += moves(on ? "SAMPLER LFO cutoff" : "SAMPLER still LFO", r, 7, kMostSweep, [](int) {}, &films[on]);
+    }
+    int other = 0;
+    for (size_t i = 0; i < films[0].size(); ++i) other += films[0][i] != films[1][i];
+    if (other * 3 <= (int)films[0].size()) { printf("FAIL SAMPLER LFO: only %d pictures show it\n", other); ++fails; }
+    return fails;
 }
 
 int walk(const Case& c, int knob) {
@@ -269,6 +357,8 @@ int main() {
     for (const Page& p : kBehind)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += behind(p, k);
     for (const Case& c : kCases) fails += alive(c);
+    for (const Mover& m : kMovers) fails += moved(m);
+    fails += movedSampler();
     for (const int page : {(int)PG_SMP, (int)PG_SFLT}) fails += aliveSampler(page);
     for (int m = 0; m < fx::kDelayModelCount; ++m) fails += aliveEffect(0, m);
     for (int m = 0; m < fx::kReverbModelCount; ++m) fails += aliveEffect(1, m);

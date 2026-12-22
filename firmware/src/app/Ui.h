@@ -6,6 +6,7 @@
 #include "core/capacity/Hand.h"
 #include "app/Binding.h"
 #include "app/Cell.h"
+#include "app/Ease.h"
 #include "app/Panel.h"
 #include "app/ProjectMark.h"
 #include "app/KnobHand.h"
@@ -111,6 +112,11 @@ class Ui : public Panel, public ViewSource {
     int worldLane(int slot, int channel) const override;
     uint8_t worldEnergy() const override { return tp_.playing ? tp_.energy : pattern().rest; }
     bool worldChoosing(int& gives) const override;
+    // What a scene of the selected lane is drawn from: its engine's first `n` values as they sound now, LISTEN on them, on their way there (app/Ease.h)
+    void heardNow(int16_t* v, int n) const;
+    uint32_t laneMs() const { return status_.laneMs(ps.sel); }
+    void easedPage(int16_t* v, int page) const;   // ... a sampler's page's
+    void easedFx(int16_t* v, int n, int view) const;   // ... and an effect's
     gfx::page::StonesSeen& stonesSeen() const { return stones_; }
     gfx::Moves moves() const override { return moves_.at(clock_.nowMs()); }
     bool worldTurning() const override { return turnEnc_ >= 0 && turnEnc_ < cap::kWorldKnobs; }
@@ -248,6 +254,7 @@ class Ui : public Panel, public ViewSource {
     // Only writeTake empties a take (and leaveSong, which leaves it in the song that goes).
     bool post(core::Landing l) { return post(l, taking()); }   // false: the queue is full
     bool post(core::Landing l, bool rec);
+    void fitGround();
     void takeTick();
     KnobHand hand_{pj_, tp_};      // the knobs turned while the song plays, and the take's moves of them
     MoveList movesNext_;           // the song's list with the take in it, before it goes in
@@ -282,6 +289,8 @@ class Ui : public Panel, public ViewSource {
     // picture is made, so it lies where it is at that very moment.
     struct Chase { float at = 0.0f, speed = 0.0f; uint32_t ms = 0; int32_t page = -1; bool on = false; };
     void chase(UiFrameState& f) const;
+    mutable Ease ease_;   // heardNow, easedFx
+    bool handOn() const;   // a knob was turned a moment ago: what it moved is there at once
     mutable Chase chase_;
     gfx::MoveClock moves_;   // UiFrameState::moves
     uint32_t turnAt_ = 0;
@@ -334,6 +343,7 @@ class Ui : public Panel, public ViewSource {
     void openSaveMode() override;
     void start();
     void stop();
+    void waitsOutside();
     void loadSlot() override;   // asks first if the song in memory has edits no save holds
     void loadNow();
     // The same while the music plays (app/SongSwap.h): the song waits beside the one playing and takes its place on a bar line.
@@ -360,8 +370,11 @@ class Ui : public Panel, public ViewSource {
     bool songBacks(const Undo::Tag& t, bool again) const;
     void songBack(const NextSong& n);   // it has landed: the journal steps back or forth to where the project already is
     void saveSlot() override;
-    void copyName(Str<16>& out) const;
+    void copyName(const char* of, Str<16>& out) const;
+    int tape_ = -1;   // the slot C held (-1: none)
     void deleteSlot() override;
+    void copySlot() override;    // C on a saved song: the one on the card, whatever is in memory
+    void pasteSlot() override;   // P: a second one beside it, in this slot if it is empty, else in the first that is
     void exportSong() override;
     void okKey();   // three bars, where the page has no use of its own for it
     void setDeckFace(int f);
@@ -473,7 +486,7 @@ class Ui : public Panel, public ViewSource {
     void stepWritten(const StepCore& st);   // a hand put a step on or off: says so when the lane plays something else and it will not be heard
     void noteKey(int key);
     void keyPlays(int key, LiveHit h);   // the key's note, held on a lane that follows the key or the chord
-    uint16_t keysRec_ = 0;               // ... and those REC wrote a note for, whose length is still to come (an UNDO or a load takes that note away: none)
+    uint32_t keysRec_ = 0;               // ... and those REC wrote a note for, whose length is still to come (an UNDO or a load takes that note away: none)
     uint16_t keysPlay_ = 0;              // the lane keys whose notes last until they are up
     void noteDone();               // the key that wrote a note is up: the cursor moves on, past it
     void throwSet(int lane, int slot, bool on);

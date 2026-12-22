@@ -8,7 +8,7 @@ namespace midi {
 // Byte-at-a-time MIDI 1.0 channel-message parser.
 //   * running status (a data byte with no new status repeats the last channel status)
 //   * real-time bytes (0xF8..0xFF) are legal anywhere, even inside a message, and are ignored without disturbing it
-//   * system exclusive (0xF0 .. 0xF7) is skipped whole; system common bytes cancel running status
+//   * system exclusive (0xF0 .. 0xF7) is skipped whole; system common bytes cancel running status, and of them only the song position (0xF2) is read
 //   * stray data bytes with no status are ignored
 //   * note-on with velocity 0 becomes a note-off (velocity 64), as the specification says
 //   * channel filter: 0 = omni, 1..16 = that channel only
@@ -33,6 +33,11 @@ class Parser {
             } else if (b == 0xF7) {                     // sysex end (or stray)
                 sysex_ = false;
                 status_ = 0;
+            } else if (b == 0xF2) {                     // song position: two data bytes, once
+                sysex_ = false;
+                status_ = b;
+                need_ = 2;
+                count_ = 0;
             } else if (b >= 0xF1) {                     // system common: cancel running status, its data bytes are skipped
                 sysex_ = false;
                 status_ = 0;
@@ -47,6 +52,11 @@ class Parser {
         if (sysex_ || status_ == 0) return false;       // data byte with nowhere to go
         data_[count_++] = b;
         if (count_ < need_) return false;
+        if (status_ == 0xF2) {
+            reset();
+            out = Event{Type::SongPosition, 0, data_[0], data_[1]};
+            return true;
+        }
         count_ = 0;                                     // running status: the next data byte starts a fresh message
 
         const uint8_t ch = status_ & 0x0F;

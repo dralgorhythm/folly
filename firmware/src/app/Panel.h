@@ -207,6 +207,8 @@ class Panel {
     virtual void loadSlot() = 0;
     virtual void saveSlot() = 0;
     virtual void deleteSlot() = 0;
+    virtual void copySlot() = 0;
+    virtual void pasteSlot() = 0;
     virtual void exportSong() = 0;
     virtual void playShow() = 0;            // the demo plays by itself until a key is touched (Ui::startShow); asks first
     virtual void playHand(int slot) = 0;    // the hand's card on `slot`: it lands, or lifts when it is down (on the bar; SHIFT now)

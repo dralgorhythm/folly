@@ -62,7 +62,8 @@ class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-    # the manual and the credits are made, not kept in git; if a chapter names something that is gone, say so and serve the rest
+    # the start page, the manual and the credits are made, not kept in git; if a chapter names something that is gone, say so and serve the rest
     subprocess.run([sys.executable, os.path.join(os.path.dirname(ROOT), "tools", "make_manual_page.py")])
+    subprocess.run(["node", os.path.join(os.path.dirname(ROOT), "tools", "make_start_page.mjs")])
     print("Nemesis website: http://localhost:%d" % port)
     http.server.ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()

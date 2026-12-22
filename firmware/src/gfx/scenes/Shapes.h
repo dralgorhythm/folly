@@ -36,6 +36,13 @@ float ringing(const Moves& m, float rise, float fall, float at = 0.0f, bool held
 // What the hits set swinging, each on top of the last and each from nothing: a swing of 1 at most a hit, `rate` radians a ms, gone after `decayMs`,
 // and beginning `at` ms after the hit.
 float shaken(const Moves& m, float decayMs, float rate, float at = 0.0f);
+// An LFO's wave at `c` cycles, -1..1 (as engines/Prism.cpp and audio/Sampler.cpp make it; Hold's steps are the picture's own).
+enum class Lfo : uint8_t { Sine, Tri, Saw, Hold, Square };
+float lfoWave(Lfo shape, float c);
+// Where an LFO has what it moves now, -1..1; 0 while nothing sounds. It starts with each hit, or runs free by `*clockMs`. It is the mean of the last
+// tenth of a second, a fifth where the wave has edges: an edge or a new note's start is crossed and not jumped. One too quick to follow by eye lies
+// still instead of flickering: all of it to 5 Hz, none from 9.
+float swung(const Moves& m, Lfo shape, float hz, const uint32_t* clockMs = nullptr);
 // A slow swing, -1..1, that goes by a clock of milliseconds (Moves::runMs): `period` ms there and back, `phase` in radians.
 float swaying(uint32_t ms, uint32_t period, float phase = 0.0f);
 // How far a runner is, 0..1, `part` (0..1) of its time gone: off and to a stop over a seventh of the way each, at one pace between.

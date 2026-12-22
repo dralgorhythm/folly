@@ -13,6 +13,7 @@
 #include "app/LoopHeld.h"
 #include "app/MidiMap.h"
 #include "app/PresetSound.h"
+#include "app/Row.h"
 #include "core/Cold.h"
 #include "midi/ControlMap.h"
 #include "audio/Sounds.h"
@@ -538,6 +539,7 @@ void Instrument::midiNoteOn(int ch, int note, int vel) {
         if (sh < 0) return;
         lanes_->hit(part, (float)vel / 127.0f);
         m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)part, false, sh, 0};
+        if (!sm) keepKey(m, vel, pitch);   // (a slice is a lock on a step, not its note: not written)
         return;
     }
     if (part == previewPart_ && preview_[0].state == 0) endPreview();
@@ -552,6 +554,16 @@ void Instrument::midiNoteOn(int ch, int note, int vel) {
     e.live = 1;
     if (!queue(e)) { notes_[part][k].used = false; return; }
     m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)part, true, k, notes_[part][k].gen};
+    keepKey(m, vel, pitch);
+}
+
+// REC is on: the key is written on its lane's steps as a lane key is, and its length when it is let go
+DBOY_COLD void Instrument::keepKey(MidiHeld& m, int vel, int pitch) {
+    if (!tp_->recKeys || !seq_) return;
+    const bool trigger = lanesOnChannel(*pj_, m.ch) > 1;
+    seq_->midiKeyDown(m.part, vel, trigger ? app::kLiveBase : pitch);
+    m.kept = !trigger;
+    m.pitch = (int8_t)pitch;
 }
 
 void Instrument::midiNoteOff(int ch, int note) {
@@ -565,6 +577,7 @@ void Instrument::midiNoteOff(int ch, int note) {
 void Instrument::releaseHeld(MidiHeld& m) {
     m.used = false;
     m.sustained = false;
+    if (m.kept && seq_) seq_->midiKeyUp(m.part, m.pitch);
     if (!m.engine) { sampler_[m.part].release(m.handle, 0); return; }
     Ev e;
     e.on = 0;
@@ -720,6 +733,52 @@ DBOY_COLD bool Instrument::chordNote(const midi::Event& e) {
     return true;
 }
 
+// The leader's STOP, its place in the song (sixteenths: our steps) and its CONTINUE. A song goes on where it stopped or where the leader says; with
+// no song on, the Ground does.
+DBOY_COLD void Instrument::leaderStops() {
+    if (tp_->playing) {
+        tp_->ranSong = tp_->songPlaying;
+        tp_->startAt = -1;
+        const int slot = tp_->playRow;
+        if (tp_->songPlaying && tp_->gstep >= 0 && slot < pj_->rowLen) {   // (a Ground the hand cut in with is let go: the time round that waits for it starts)
+            const int pass = pj_->row[slot].times - tp_->repLeft;
+            tp_->startAt = (int32_t)app::rowSongPlace(*pj_, app::RowCursor{(uint8_t)slot, (uint8_t)(pass < 0 ? 0 : pass)}, tp_->songAside ? 0 : tp_->pstep);
+        }
+    }
+    tp_->playing = 0;
+    tp_->songPlaying = 0;
+    tp_->nextPat = -1;
+    tp_->extSteps = 0;
+}
+
+DBOY_COLD void Instrument::locate(uint32_t step) {
+    tick_ = step * 6;
+    tp_->extSteps = 0;
+    tp_->startAt = (int32_t)step;
+    tp_->gstep = (int32_t)step - 1;
+    tp_->pstep = (uint16_t)(step % ((uint32_t)pj_->grounds[tp_->pat].bars * cap::kStepsPerBar));   // (a song finds its own: Sequencer::rowGoTo)
+    if (!tp_->playing) return;
+    tp_->playGen = tp_->playGen + 1;   // (a leader that jumps while it plays: a new run, from there)
+    if (tp_->songPlaying && songOver()) {
+        leaderStops();
+        tp_->startAt = (int32_t)step;
+    }
+}
+
+DBOY_COLD bool Instrument::songOver() const {   // the place the leader gave is past the end of a song that stops
+    app::RowCursor c;
+    uint32_t place;
+    return tp_->startAt >= 0 && pj_->rowLen && !app::rowLocate(*pj_, (uint32_t)tp_->startAt, c, place);
+}
+
+DBOY_COLD void Instrument::goOn() {
+    if (tp_->playing) return;
+    const bool song = tp_->ranSong || tp_->startRow >= 0;
+    if (song && songOver()) return;
+    tp_->songPlaying = tp_->ranSong = song;
+    tp_->playing = 1;
+}
+
 DBOY_COLD void Instrument::takeMidi() {
     if (!midiIn_) return;
     midi::Event e;
@@ -786,6 +845,8 @@ DBOY_COLD void Instrument::takeMidi() {
                 clockReset();
                 tp_->pstep = 0;
                 tp_->gstep = -1;
+                if (!tp_->playing) tp_->songPlaying = tp_->ranSong = tp_->startRow >= 0;   // (else as it was: PLAY waited for this, or it starts over)
+                tp_->startAt = -1;
                 tp_->nextPat = -1;
                 tp_->playGen = tp_->playGen + 1;
                 tp_->playing = 1;
@@ -793,16 +854,20 @@ DBOY_COLD void Instrument::takeMidi() {
             case midi::Type::Continue:
                 if (!following()) break;
                 sendByte(0xFB);
-                tp_->playing = 1;
+                goOn();
                 break;
             case midi::Type::Stop:
                 if (!following()) break;
                 sendByte(0xFC);
-                tp_->playing = 0;
-                tp_->songPlaying = 0;
-                tp_->nextPat = -1;
-                tp_->extSteps = 0;
+                leaderStops();
                 break;
+            case midi::Type::SongPosition: {
+                if (!following()) break;
+                const uint8_t on[3] = {0xF2, e.data1, e.data2};   // count-ok: a MIDI message
+                if (midiOut_) midiOut_(on, 3);
+                locate((uint32_t)e.data1 | (uint32_t)e.data2 << 7);
+                break;
+            }
             default: break;
         }
     }
