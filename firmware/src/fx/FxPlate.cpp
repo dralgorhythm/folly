@@ -14,6 +14,7 @@ static const float kSizeMax = 1.5f;                       // PLATE spans 0.7..1.
 static const float kPreMaxMs = 200.0f;
 static const float kEarlyMs[2][3] = {{7.1f, 17.3f, 31.9f}, {11.3f, 23.9f, 41.0f}};   // ROOM's first reflections, left and right
 static const float kEarlyGain[3] = {0.9f, 0.6f, 0.4f};
+static const float kEarlyMax = 4.0f;                      // EARLY at 100%: over the tail, by the square so that the turn is even to the ear
 static const float kModMax = 40.0f;                       // samples of arm A's modulated read at MOD 100 (ROOM: two thirds)
 static const float kArmAp = 0.55f;                        // the loop's allpasses ("decay diffusion")
 // DECAY's seconds to the loop's: tails as long as they were with the old loop, whose allpasses stretched them by a third and let none die in
@@ -150,7 +151,7 @@ void FxPlate::voice() {
     kIn_ = layout_ == PLATE ? 0.45f + 0.35f * character_ : layout_ == CLOUD ? kCloudIn : 0.7f;
     out_ = layout_ == CLOUD ? kOutGain * kCloudOut : kOutGain;
     shimmer_ = layout_ == CLOUD && !freeze_ ? kShimmerMax * character_ : 0.0f;   // frozen, the cloud holds where it is
-    early_ = layout_ == ROOM ? 0.5f * character_ : 0.0f;
+    early_ = layout_ == ROOM ? kEarlyMax * character_ * character_ : 0.0f;
     pre_ = (int)(preMs_ * 0.001f * sr_);
     offsets();
 }
