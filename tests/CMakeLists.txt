@@ -732,6 +732,12 @@ target_compile_definitions(fx_freeze PRIVATE FX_HALF_RATE=1)
 target_compile_options(fx_freeze PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_freeze PRIVATE fw_dsp_float)
 add_test(NAME fx_freeze COMMAND fx_freeze)
+add_executable(fx_tails fx/fx_tails.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp)   # no metallic repeat, an even fall, two wide sides, in every model
+target_include_directories(fx_tails PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(fx_tails PRIVATE FX_HALF_RATE=1)
+target_compile_options(fx_tails PRIVATE -fsingle-precision-constant)
+target_link_libraries(fx_tails PRIVATE fw_dsp_float)
+add_test(NAME fx_tails COMMAND fx_tails)
 add_executable(fx_switch fx/fx_switch.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # model changes under sound: no click, no stale tail
 target_include_directories(fx_switch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(fx_switch PRIVATE FX_HALF_RATE=1)
@@ -784,6 +790,13 @@ target_include_directories(listens_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../f
 target_compile_options(listens_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(listens_test PRIVATE fw_dsp)
 add_test(NAME listens COMMAND listens_test)
+
+# A mover's waves (firmware/src/audio/MoverWave.h, W100): range, joins, the transport's place, runs from a note, the counted dice.
+add_executable(mover_wave_test audio/test_mover_wave.cpp)
+target_include_directories(mover_wave_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(mover_wave_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(mover_wave_test PRIVATE fw_dsp)
+add_test(NAME mover_wave COMMAND mover_wave_test)
 
 # The filming tool for the site's lessons and demos (web/film/film.cpp): the browser's instrument (web/src/web_api.cpp) built for this computer. The test
 # plays every script in web/film and films nothing, so a change that breaks a lesson fails here and not on the site.
