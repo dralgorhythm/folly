@@ -202,6 +202,35 @@ int aliveEffect(int effect, int model) {
     r.fxRow(FxMode::ROW_SEND_A);
     return moves((std::string(kNames[effect]) + " " + std::to_string(model)).c_str(), r, 3, kMostJump);
 }
+// FX's rows that are no send, each with what it needs to be heard; lane 4 on show, lane 1 sets DUCK off
+struct Row { const char* name; int row; };
+constexpr Row kRows[] = {{"FX comp", FxMode::ROW_COMP}, {"FX insert", FxMode::ROW_INSERT}, {"FX duck", FxMode::ROW_DUCK}, {"FX mix", FxMode::ROW_MIX}};
+void rowUp(Rig& r, const Row& w, int model = 0) {
+    auto& fx = r.pj->fx;
+    r.ui->layerDown(3); r.ui->layerUp(3);
+    r.fxRow(w.row);
+    fx.comp[0] = 1; fx.comp[1] = 50; fx.comp[kFxDuckSource] = 0;
+    fx.amp[3][0] = 2;
+    fx.punch[kPunchModel] = (int16_t)model; fx.punch[kPunchAmount] = 20;
+    r.sound(3).colour[cl::DUCK] = 600;
+}
+int aliveRow(const Row& w, int model = 0) {
+    Rig r;
+    rowUp(r, w, model);
+    return moves((std::string(w.name) + (model ? " " + std::to_string(model) : "")).c_str(), r, w.row == FxMode::ROW_INSERT ? 3 : 0, kMostSweep);
+}
+int walkRow(const Row& w, int knob) {
+    if (w.row == FxMode::ROW_MIX ? knob > 2 : w.row == FxMode::ROW_DUCK && knob > 3) return 0;   // no knob there
+    Rig r;
+    rowUp(r, w);
+    auto& fx = r.pj->fx;
+    if (w.row == FxMode::ROW_DUCK && knob == 1) return climb(r, w.name, "DUCK 4", knob, r.sound(3).colour[cl::DUCK], 0, 1000, false);
+    constexpr int kDuck[] = {kFxDuckSource, 0, kFxDuckDepth, kFxDuckRelease}, kMix[] = {kPunchAmount, kPunchReso, kPunchWidth};
+    const int view = w.row == FxMode::ROW_MIX ? FX_PUNCH : w.row == FxMode::ROW_INSERT ? FX_AMP : FX_COMP;
+    const int at = view == FX_PUNCH ? kMix[knob] : w.row == FxMode::ROW_DUCK ? kDuck[knob] : knob;
+    const FxParamDef& d = fxDef(view, at);
+    return climb(r, w.name, d.name, knob, fxValues(fx, view, 3)[at], 0, d.list ? d.nList - 1 : 127, d.list != nullptr);
+}
 
 // ---- what moves a sound moves its scene, the knobs where they are: an LFO, an envelope, LISTEN, and a take, a card or a pedal, that set a value a 16th at a
 // time. The picture must not be the one of the sound left alone, and must neither jump nor go on when the lane is quiet.
@@ -393,10 +422,14 @@ int main() {
     for (int m = 0; m < fx::kDelayModelCount; ++m) fails += aliveEffect(0, m);
     for (int m = 0; m < fx::kReverbModelCount; ++m) fails += aliveEffect(1, m);
     fails += aliveEffect(2, 0);
+    for (const Row& w : kRows) fails += aliveRow(w);
+    for (int m = 1; m < kPunchModels; ++m) fails += aliveRow(kRows[3], m);   // count-ok: MIX: PUNCH's others
     for (const Case& c : kCases)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += walk(c, k);
     for (const bool deep : {false, true})
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkColour(deep, k);
+    for (const Row& w : kRows)
+        for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkRow(w, k);
     for (const int page : kSamplerPages)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkSampler(page, k);
     printf(fails ? "scenes: %d knob(s) the picture doesn't show\n" : "scenes: every knob shows\n", fails);

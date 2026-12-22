@@ -1,0 +1,122 @@
+#include "gfx/pages/Surface.h"
+
+namespace gfx::page {
+
+using scenes::nearest;
+
+namespace {
+constexpr int kStep = scenes::kPx, kFloorY = 402;
+
+// A stair whose edges are as hard as `hard` (0..1): 0 leaves the slope as it is.
+float stair(float at, float tall, float hard) {
+    const float n = at / tall, k = floorf(n), edge = 0.5f + (n - k - 0.5f) * (1.0f + 11.0f * hard);   // the edge is half way between two floors
+    return tall * (k + (edge < 0.0f ? 0.0f : edge > 1.0f ? 1.0f : edge));
+}
+}  // namespace
+
+void Surface::tone(const FilterShape& s, float oct) const {
+    tone([&](float hz) { return s.db(hz, oct); });
+}
+
+float Surface::raw(float x, float off, float own) const {
+    constexpr float kHitPace = 0.95f, kHitWide = 84.0f, kHitTall = 40.0f;   // px a ms, px, px: a hit is through in about a second
+    const float slow = 2.0f * scenes::kPi * (float)(m.runMs % 2400u) / 2400.0f, quick = 2.0f * scenes::kPi * (float)(m.runMs % 1400u) / 1400.0f;
+    const float db = (float)gColumns.b[clampi((int)x / kStep, 0, cols())] / 256.0f, passes = db >= 0.0f ? 1.0f : db < -30.0f ? 0.0f : 1.0f + db / 30.0f;
+    float still = 0.0f;   // how near it is to standing still, 0..1
+    if (stop > 0.0f) {
+        still = x < stop ? x / stop : 1.0f;
+        x = stop * still * (1.0f - 0.5f * still);   // it goes slower and slower: the waves draw out
+    }
+    if (slice > 0.0f) x -= slice * floorf(x / slice);
+    const float u = x / (float)kWidth;
+    float up = off + swell * (0.62f * sinf(18.0f * u - slow + own) + 0.38f * sinf(41.0f * u - quick - 1.7f * own) + 0.5f * w.drive * sinf(83.0f * u - 2.0f * slow + own));   // (the last: the harmonics DRIVE adds)
+    for (const uint32_t ago : m.past) {
+        float d = x + kHitWide * 1.6f - (float)ago * kHitPace;
+        if (ago > 4000) break;
+        const float in = slice > 0.0f && ago < 180 ? (float)ago / 180.0f : 1.0f;
+        if (slice > 0.0f) d -= slice * floorf(d / slice + 0.5f);   // round and round in its slice, where it comes up and is not just there
+        d /= kHitWide;
+        if (d > -2.6f && d < 2.6f) up += in * kHitTall * expf(-d * d - (float)ago * 0.0011f);
+    }
+    if (flat > 0.0f) {
+        const float most = 34.0f - 16.0f * flat;
+        up *= 1.0f + 2.0f * flat;
+        up = up > most ? most : up < -most ? -most : up;
+    }
+    return kPerDb * db * (1.0f - still) + passes * up * (1.0f - still) - 90.0f * still * still;
+}
+
+float Surface::worn(float h) const {
+    constexpr float kLoudest = 60.0f;
+    if (w.clip > 0.0f) {
+        const float most = 40.0f - 26.0f * w.clip, up = h * (1.0f + 2.0f * w.clip);
+        h = up > most ? most : up < -most ? -most : up;
+    }
+    if (w.bits <= 0.0f) return h;
+    const float mu = 60.0f * w.compand, all = log1pf(mu), size = fabsf(h);
+    if (mu > 0.0f) h *= kLoudest * log1pf(mu * size / kLoudest) / (all * (size > 0.01f ? size : 0.01f));   // COMPAND: more floors for what is quiet
+    h = stair(h * (1.0f + 0.8f * w.bits), 5.0f + 33.0f * w.bits, w.bits < 0.2f ? 5.0f * w.bits : 1.0f);
+    if (mu > 0.0f) h = (h < 0.0f ? -kLoudest : kLoudest) * (expf(fabsf(h) * all / kLoudest) - 1.0f) / mu;
+    return h;
+}
+
+void Surface::shape(float off, float own) const {
+    const float blocks = w.rate > 0.0f ? 3.0f + 69.0f * w.rate : 0.0f, sway = 0.6f * swell * w.wow * scenes::swaying(m.runMs, 3400, 1.0f), mid = 0.5f * (float)(kWidth - left);
+    int16_t* const ys = gColumns.a + left;
+    float last = 0.0f, block = -1e6f, held = 0.0f;
+    for (int i = 0, n = cols(); i <= n; ++i) {
+        const float x = (float)(i * kStep), b = blocks > 0.0f ? floorf((x - mid) / blocks + 0.5f) : (float)i;
+        if (b != block) {
+            block = b;
+            float at = blocks > 0.0f ? mid + b * blocks : x;
+            at += 8.0f * sway + 70.0f * w.seam * (float)(((int)x / 240 & 1) * 2 - 1);   // LOOP ERR: what meets at a seam does not fit
+            held = worn(raw(at, off, own));
+        }
+        const float h = w.mix < 1.0f ? held * w.mix + (1.0f - w.mix) * raw(x, off, own) : held;
+        const int y = clampi(kFlat - nearest(h + lift), kHigh, kLow);
+        if (i) for (int k = 0; k < kStep; ++k) ys[(i - 1) * kStep + k] = (int16_t)nearest(blocks > 0.0f ? last : last + ((float)y - last) * (float)k / (float)kStep);
+        last = (float)y;
+    }
+}
+
+void Surface::line(Canvas& cv, int thick, uint32_t ink, uint32_t fill, int alpha) const {
+    cv.curve(left, gColumns.a + left, cols() * kStep, thick, ink, alpha ? kMainTop + kMainH : -1, fill, alpha);
+}
+
+void Surface::strand(Canvas& cv, const FilterShape& s, float oct, float stray, uint32_t ink) const {
+    tone(s, oct);
+    shape(34.0f * stray, 1.9f * stray);
+    line(cv, kStep, ink);
+}
+
+void Surface::frayed(Canvas& cv, const FilterShape& s, float drift, uint32_t ink) const {
+    if (drift > 0.0f) for (int way = -1; way <= 1; way += 2) strand(cv, s, 0.25f * drift * (float)way, drift * (float)way, ink);   // count-ok: the furthest either way
+}
+
+void Surface::flames(Canvas& cv, float drive, uint32_t c, int every) const {
+    if (drive <= 0.0f) return;
+    const float flare = 0.5f + 0.5f * m.heard;   // taller where a hit is
+    const int16_t* const ys = gColumns.a;
+    for (int i = left + 7, k = 0; i < kWidth; i += every, ++k) {
+        const float lick = 0.62f + 0.38f * sinf((float)(m.runMs % 6283u) * 0.007f + (float)((k * 5) % 7));
+        const int tall = nearest(78.0f * drive * lick * flare * (0.6f + 0.4f * (float)((k * 3) % 5) / 4.0f)), top = clampi(ys[i] - tall, kHigh, kLow);
+        if (ys[i] > top && ys[i] < kLow) cv.fill(i - 2, top, 5, ys[i] - top, c, 170, 2);
+    }
+}
+
+void pool(Canvas& cv, float x, float wide, float tall, uint32_t c, int alpha) {
+    const int rows = nearest(tall / (float)(2 * kStep));   // over and under its middle
+    if (alpha <= 0) return;
+    for (int r = -rows; r <= rows; ++r) {
+        const float up = (float)r / ((float)rows + 0.6f);
+        const int half = nearest(0.5f * wide * sqrtf(1.0f - up * up));
+        if (half > 0) cv.fill(nearest(x) - half, kFloorY + r * kStep, 2 * half, kStep, c, alpha);
+    }
+}
+
+void says(Canvas& cv, const char* what, int mid) {
+    cv.fill(mid - 160, 142, 320, 27, 0x0c0e18, 200, 6);
+    cv.text(F::kDisplay600_16, mid, 147, what, kCapInk, Align::Center);
+}
+
+}  // namespace gfx::page

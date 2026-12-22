@@ -329,9 +329,8 @@ void Ui::frame(UiFrameState& f) const {
     chase(f);
     f.plays = tp_.playing || playsByHand();
     f.banks = status_.waveBanks();
-    const bool duck = ps.mode == Mode::Fx && fxMode_.face() == FxMode::SLOTS && fxMode_.row() == FxMode::ROW_DUCK;   // it draws what its source just played
     const bool song = onSong() && songOn();   // the song page: the sheet being played shows it too
-    if (ps.mode != Mode::Play && ps.mode != Mode::Source && !duck && !song) return;
+    if (ps.mode != Mode::Play && ps.mode != Mode::Source && !song) return;
     const bool home = ps.mode == Mode::Play || song;   // SOURCE draws the selected lane, and the one it follows with every hit it has
     const HitRing* ring = status_.hitRing();
     if (ps.mode == Mode::Play)
@@ -348,7 +347,7 @@ void Ui::frame(UiFrameState& f) const {
         }
     for (int li = 0; ring && li < kLanes; ++li) {
         const LaneHead& l = pattern().lanes[li];
-        if (home ? !playsByItself(l) : li != ps.sel && li != (duck ? pj_.fx.comp[kFxDuckSource] : lane().follow)) continue;
+        if (home ? !playsByItself(l) : li != ps.sel && li != lane().follow) continue;
         const AudioHold hold(engine_);   // the ring is the audio interrupt's; a lane at a time, so no hold is long
         trackOf(*ring, li, l, (int)(&pattern() - pj_.grounds), !home, f.track[li]);
     }
@@ -2643,6 +2642,22 @@ bool Ui::movesBetweenSteps() const {
     return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0;
 }
 
+// Whose hits the page moves by: the lane on show; on FX's DUCK row the lane that presses it, on MIX and COMP all of them.
+void Ui::movesTick(uint32_t now) {
+    const int row = ps.mode == Mode::Fx && fxMode_.face() == FxMode::SLOTS ? fxMode_.row() : -1;
+    const bool duck = row == FxMode::ROW_DUCK;
+    if (!duck && row != FxMode::ROW_MIX && row != FxMode::ROW_COMP) return moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
+    const uint32_t apart = duck ? 1 : 160;   // of all the lanes' hits, those the eye can tell apart
+    bool any = false;
+    for (int l = 0; l < kLanes; ++l) {
+        if (duck && l != pj_.fx.comp[kFxDuckSource]) continue;
+        const uint32_t at = tp_.hitAtMs[l];
+        if (at >= mixHitAt_ + apart && at <= now) mixHitAt_ = at;   // (another SOURCE: the hits of the last one are still on their way)
+        any = any || activeVoices(l) > 0;
+    }
+    moves_.tick(now, kLanes + (duck ? 1 : 0), mixHitAt_, any);
+}
+
 bool Ui::sounding() const {
     constexpr uint32_t kStruckMs = 120;   // a hit is stamped as it is queued: until then its voice may not have started
     const uint32_t at = tp_.hitAtMs[sel()];
@@ -2717,7 +2732,7 @@ void Ui::tick() {
     }
     if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
-    moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
+    movesTick(now);
     if (!exportSess_.running()) tp_.solo = show_.on ? 0 : soloHeard();
     if (!exportSess_.running() && !show_.on) { lookUnsaved(now); keepWork(now); }
     switch (exportSess_.pump()) {

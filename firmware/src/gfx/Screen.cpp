@@ -292,7 +292,7 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc, int parts) {
 }
 
 // The scene's picture by night, under the pages behind it: the same pixels, every colour near the dark, so a page's lines and words read as on black.
-static const Backdrop* byNight(const Backdrop* bd) {
+const Backdrop* page::byNight(const Backdrop* bd) {
     static Backdrop night;
     if (!bd) return nullptr;
     const uint32_t hash = bd->hash * 16777619u + 1u;
@@ -312,6 +312,7 @@ static const Backdrop* byNight(const Backdrop* bd) {
 // The still picture under a page, or null (none on the card, or a page that is a board of its own): the first pages of an engine and of an effect
 // stand in their scene, and what belongs to a scene stands in it by night: an engine's further pages, its COLOUR, a lane a world plays, a take.
 static const Backdrop* sceneBackdrop(const Ui& ui) {
+    using page::byNight;
     if (ui.mode() == Mode::Fx) return page::fxBackdrop(ui);
     if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));   // a take is a sample to be
     if (ui.mode() == Mode::Source) {
