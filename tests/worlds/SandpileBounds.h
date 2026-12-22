@@ -30,7 +30,8 @@ constexpr int kEmptyShareDiv = 8;
 constexpr int kTensionRisePct = 30, kTensionDropPct = 40;
 
 // Contract rules: no channel under the 6-tick gap; velocity <= 127; state <= cap::kWorldBytes; Energy subset
-// (rank = wave number, the trickle at rank 0); CYCLE with Mischief 0 loops exactly; Mischief moves the drop site only.
+// (rank = wave number, the trickle at rank 0); CYCLE with Mischief 0 loops exactly; Mischief moves the drop site
+// and how hard a thrown grain lands, never when.
 constexpr int kMinSameChannelGap = 6;
 
 }   // namespace bounds

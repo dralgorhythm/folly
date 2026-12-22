@@ -200,7 +200,8 @@ channels lands at phrase ends, STAB's cutoff listens to Tension). 8 × 8, HOLD e
 - **Tension loads and lets go.** Rescaled Tension never falls inside a held phrase, rises by at least 30% of full
   scale across it, and drops by at least 40% of full scale on a release at least twice the median.
 - **Contract rules:** Energy subset (rank = wave number; Energy never changes POUR, design §3); no channel under the 6-tick gap; velocity ≤ 127; state
-  ≤ 128 B; CYCLE with Mischief 0 loops exactly; Mischief changes the drop site only.
+  ≤ 128 B; CYCLE with Mischief 0 loops exactly; Mischief changes the drop site and how hard
+  a thrown grain lands, never when (W79: a site alone could not be heard in Landslide).
 - **Demo content (mine, not the kernel's):** the demo's seed is chosen so the phrase ending bar 64 has the
   largest release in the set.
 

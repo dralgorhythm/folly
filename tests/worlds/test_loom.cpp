@@ -38,11 +38,12 @@ struct Run {
     uint32_t dropped = 0;
 };
 
-static Run run(const uint8_t* knobs, uint32_t seed, int bars, uint8_t mischief = 0, uint8_t cycle = 0) {
+static Run run(const uint8_t* knobs, uint32_t seed, int bars, uint8_t mischief = 0, uint8_t cycle = 0, bool shy = false) {
     Run r;
     Slot s;
     start(s, &loom::kDesc, seed, knobs);
     s.mischief = mischief;
+    s.shyMischief = shy;
     setCycle(s, cycle);
     TimedHit h[64];
     for (Tick t = 0; t < (Tick)bars * kTicksPerBar; ++t) {
@@ -246,8 +247,10 @@ static void testMischief() {
         std::set<std::string> now;
         for (const groove::Hit& h : m.hits) {
             now.insert(key(h));
-            if (!plain.count(key(h))) CHECK(h.vel <= bounds::kGhostVelMax && h.rank == cap::kRanks - 1, "%s: a caught warp at vel %d rank %d", name(p), h.vel, h.rank);
+            if (!plain.count(key(h))) CHECK(h.vel <= bounds::kGhostVelMax && h.rank == bounds::kGhostRank, "%s: a caught warp at vel %d rank %d", name(p), h.vel, h.rank);
         }
+        for (const groove::Hit& h : base.hits)
+            if (h.tick % kTicksPerBeat <= loom::kFlight && h.rank == 0) CHECK(now.count(key(h)), "%s: Mischief broke a crossing on the beat at tick %u", name(p), h.tick);
         int changed = 0;
         for (const std::string& x : plain) changed += !now.count(x);
         for (const std::string& x : now) changed += !plain.count(x);
@@ -354,11 +357,11 @@ static uint64_t hashOf(const Hits& hs) {   // FNV-1a over every hit of a run
 static void testGoldens(const char* path) {
     std::string now;
     for (int p = 0; p < loom::kPresets; ++p)
-        for (uint8_t mischief : {(uint8_t)0, (uint8_t)48})
+        for (const char* as : {"0", "48", "48 as before"})   // (as before: WorldIn::shyMischief, what a song saved before 2026-12-22 plays; those lines never change)
             for (uint32_t seed : kSeeds) {
-                const Run r = run(preset(p), seed, bounds::kBars, mischief);
+                const Run r = run(preset(p), seed, bounds::kBars, (uint8_t)atoi(as), 0, strchr(as, ' ') != nullptr);
                 char line[128];
-                snprintf(line, sizeof line, "%s|%u|%u|%zu|%016llx\n", name(p), mischief, seed, r.hits.size(), (unsigned long long)hashOf(r.hits));
+                snprintf(line, sizeof line, "%s|%s|%u|%zu|%016llx\n", name(p), as, seed, r.hits.size(), (unsigned long long)hashOf(r.hits));
                 now += line;
             }
     if (getenv("DBOY_UPDATE_GOLDEN")) {
