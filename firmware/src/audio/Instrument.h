@@ -395,7 +395,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // samples, so a note that ends with its engine fades from there, as at a kit's landing)
     struct Trial { alignas(4) app::Sound sound; app::FxSettings fx; };   // (on a word: Resolver::lay reads it by words, as it does the project)
     enum : uint8_t { kTrialRests, kTrialAsked, kTrialKept };
-    Trial trial_[2];
+    Trial trial_[2];   // count-ok: the one that plays and the one being written
     uint8_t trialAt_ = 0, trialStep_ = kTrialRests;
     int8_t trialOn_ = -1, trialNext_ = -1;   // the lane that plays it, and the one asked for (-1: none)
     const app::Sound& sound(int p) const { return p == trialOn_ ? trial_[trialAt_].sound : pj_->sounds[p]; }   // what lane p plays

@@ -183,7 +183,7 @@ DBOY_COLD void Instrument::takeTrial() {
     const LaneHead& h = pj_->grounds[tp_->pat < kGrounds ? tp_->pat : 0].lanes[to];
     const bool drum = roleDesc(t.sound.role).autoFollow == Follow::Free && t.sound.role != 0;
     const int root = drum ? h.root : h.root - h.root % 12 + pj_->key, third = scaleHas(pj_->scale, 3) && !scaleHas(pj_->scale, 4) ? 3 : 4;
-    const int up[3] = {0, drum ? 0 : third, drum ? 0 : 7};
+    const int up[3] = {0, drum ? 0 : third, drum ? 0 : 7};   // count-ok: the three notes
     const uint64_t from = clock_ + (tp_->playing ? (uint64_t)(60.0 / bpm() * sr_) : 0u);
     previewPart_ = to;
     for (int k = 0; k < 3; ++k) {   // count-ok: the three notes
