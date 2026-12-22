@@ -322,6 +322,11 @@ inline const ScreenStateList& screenStates() {
          }},
         {"fx-setup", [](Rig& r) { r.fxRow(FxMode::ROW_SETUP); r.ui->turn(1, 2); }},
         {"fx-mix", [](Rig& r) { r.fxRow(FxMode::ROW_MIX); r.ui->turn(1, 30); r.ui->turn(0, 25); }},
+        {"fx-duck", [](Rig& r) {   // a pad under the kick: its DUCK most of the way, DEPTH full
+            r.fxRow(FxMode::ROW_DUCK);
+            r.ui->layerDown(6); r.ui->layerUp(6);
+            r.ui->turn(1, 70);
+        }},
         {"project-info", [](Rig& r) { r.pj->tempLand = app::TEMP_LAND_BAR; r.key(Key::Info); r.key(Key::Right); r.ui->tick(); }},   // INFO's SETUP face, project row: KEY, SCALE, CLOCK, TEMP RELEASE and LAND
         {"step-notes", [](Rig& r) {   // STEP on a KEY lane (H04c): lane keys wrote III and V, the cursor on III, NOTE shows the degree
             int li = 0;

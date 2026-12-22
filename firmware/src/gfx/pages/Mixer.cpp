@@ -40,10 +40,10 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         if (at) pan.ch(at < 0 ? 'L' : 'R').num(at < 0 ? -at : at);
         else pan.ch('C');
         cv.text(F::kMono400_16, x + 36, kFadeY + 24, pan.c_str(), kDim);
-        const int sends[] = {p.colour[engines::colour::DELAY], p.colour[engines::colour::REVERB]};   // A and B, as the knobs above name them
+        const int sends[] = {p.colour[engines::colour::DELAY], p.colour[engines::colour::REVERB]};   // A and B, by the first letter of what the slots hold, as the knobs above name them
         for (int s = 0; s < (int)(sizeof(sends) / sizeof(sends[0])); ++s) {
             const int y = 368 + s * 26, bx = x + 16, bw = kInW - 16;
-            const char name[] = {(char)('A' + s), 0};
+            const char name[] = {sendName(pj, s)[0], 0};
             cv.text(F::kMono400_16, x, y - 2, name, kDim);
             cv.fill(bx, y + 4, bw, 8, kMeterBg, 255, 3);
             cv.fill(bx, y + 4, bw * clampi(sends[s], 0, 1000) / 1000, 8, pc, 255, 3);
