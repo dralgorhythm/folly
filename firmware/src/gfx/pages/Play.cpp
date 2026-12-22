@@ -78,7 +78,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         }
         cv.fill(40, top + 6, 36, 23, lc, 255, 3);   // the lane's colour (a lane owns its sound: no part letter)
         const bool flips = f.wait.mutes >> li & 1;
-        if (flips) waitMark(cv, f.wait, 83, top + 5, 24, 25, 4);
+        if (flips) waitMark(cv, f.wait, 84, top + 5, 20, 25, 4);
         if (ui.soloed(li)) cv.text(F::kMono600_18, 95, ty, "S", kGood, Align::Center);
         else if (mute || flips) cv.text(F::kMono600_18, 95, ty, "M", flips ? kAmber : kWarn, Align::Center);
         else if (ln.arp.mode) cv.text(F::kMono600_18, 95, ty, "A", acc, Align::Center);

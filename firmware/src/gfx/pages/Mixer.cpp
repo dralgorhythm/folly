@@ -26,8 +26,8 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int hw = cv.text(F::kDisplay700_22, x, 135, no.c_str(), pc, Align::Left, 35);
         const bool solo = ui.soloed(i);
         const bool flips = f.wait.mutes >> i & 1;
-        if (flips) waitMark(cv, f.wait, x0 + 5, 133, kColW - 8, 30, 5);
-        cv.text(F::kDisplay600_16, x + hw + 6, 140, solo ? "SOLO" : p.mute || flips ? "MUTE" : smp ? "SMP" : "SYN", solo ? kGood : flips ? kAmber : p.mute ? kWarn : kDim, Align::Left, kLs04);
+        if (flips) waitMark(cv, f.wait, x0 + 4, 133, kColW - 8, 30, 5);
+        cv.text(F::kDisplay600_16, x + hw + (i < 9 ? 6 : 2), 140, solo ? "SOLO" : p.mute || flips ? "MUTE" : smp ? "SMP" : "SYN", solo ? kGood : flips ? kAmber : p.mute ? kWarn : kDim, Align::Left, kLs04);
         Text name;
         if (idle) name.add("silent");
         else if (smp) sampleName(name, ui, i);
