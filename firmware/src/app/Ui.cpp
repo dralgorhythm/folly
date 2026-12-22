@@ -1493,9 +1493,7 @@ void Ui::loadNow() {
     int missing = 0;
     if (i < 0) {                              // (the firmware's own: nothing can go wrong with it)
         leaveSong();
-        Str<40> lab;
-        lab.add("LOAD OF ").add(factoryProjectName(i + kFactoryProjects));
-        undo_.name(lab.c_str(), true, Undo::Kind::Song);
+        nameLoad(i, factoryProjectName(i + kFactoryProjects));
         card_.loadFactory(i + kFactoryProjects, pj_);
         undo_.beside.slot = i;
         loaded();
@@ -1510,17 +1508,26 @@ void Ui::loadNow() {
     }
     leaveSong();
     card_.takePeek(pj_);
-    Str<40> lab;
-    lab.add("LOAD OF SLOT ").num(i + 1);
-    undo_.name(lab.c_str(), true, Undo::Kind::Song);
+    nameLoad(i, nullptr);
     undo_.beside.slot = i;
     loaded();
-    const int reset = oldSoundsConverted();   // (a project from before N-C5: its CATHODE lanes play as PRISM's nearest)
-    if (card_.loadFellBack()) say(Toast::OlderSaveLoaded);   // (the latest save was damaged: the one before it)
+    saysLoaded(card_.loadFellBack(), missing, oldSoundsConverted());
+}
+// What UNDO calls a song load: the slot's number, or the name of one of the firmware's own (slot under 0).
+void Ui::nameLoad(int slot, const char* name) {
+    Str<40> lab;
+    if (slot < 0) lab.add("LOAD OF ").add(name);
+    else lab.add("LOAD OF SLOT ").num(slot + 1);
+    undo_.name(lab.c_str(), true, Undo::Kind::Song);
+}
+// What a load says, the worst first: the latest save was damaged and this is the one before it; samples it names are not on the card; a
+// project from before N-C5 had its CATHODE lanes turned to PRISM's nearest. The last is told second when one of the others came first.
+void Ui::saysLoaded(bool fellBack, int missing, int reset) {
+    if (fellBack) say(Toast::OlderSaveLoaded);
     else if (missing) say(Toast::SamplesMissing, missing);
     else if (reset) say(Toast::OldSoundsConverted, reset);
     else say(Toast::Loaded, pj_.name);
-    if (reset && (card_.loadFellBack() || missing)) toasts_.then({Toast::OldSoundsConverted, reset});   // (both are told)
+    if (reset && (fellBack || missing)) toasts_.then({Toast::OldSoundsConverted, reset});
 }
 
 // ---- a song chosen while another plays (app/SongSwap.h). Not while a take is being recorded or a song is made by playing it (those stop
@@ -1609,10 +1616,7 @@ void Ui::songLanded() {
     undo_.beside.ground = tp_.song.left;   // (the Ground the old song was left on goes back with it)
     undo_.settled();
     undo_.follows();   // (the landing is a gesture, and the rest of the song is in it)
-    Str<40> lab;
-    if (n.slot < 0) lab.add("LOAD OF ").add(pj_.name);
-    else lab.add("LOAD OF SLOT ").num(n.slot + 1);
-    undo_.name(lab.c_str(), true, Undo::Kind::Song);
+    nameLoad(n.slot, pj_.name);
     undo_.beside.slot = n.slot;
     songGesture_ = undo_.opened();
     songOtherOld_ = true;
@@ -1631,11 +1635,7 @@ void Ui::songLanded() {
     engine_.wavesChanged();
     card_.songLanded();
     if (ps.mode == Mode::ProjectM) setMode(Mode::Play);
-    if (n.fellBack) say(Toast::OlderSaveLoaded);
-    else if (n.missing) say(Toast::SamplesMissing, n.missing);
-    else if (n.reset) say(Toast::OldSoundsConverted, n.reset);
-    else say(Toast::Loaded, pj_.name);
-    if (n.reset && (n.fellBack || n.missing)) toasts_.then({Toast::OldSoundsConverted, n.reset});
+    saysLoaded(n.fellBack, n.missing, n.reset);
     dirty();
 }
 
@@ -2707,14 +2707,34 @@ void Ui::tick() {
     }
 }
 
+// A loop's points are searched for the project's own knobs. What the song, a take or a pedal moves plays from where the knobs stand: a search takes
+// tens of ms and lands when it can, so a sweep would never end one, and the song would play another loop the second time round.
+bool Ui::loopAway(int lane) const {
+    const uint32_t from = (uint32_t)(offsetof(Project, sounds) + (size_t)lane * sizeof(Sound) + offsetof(Sound, params));
+    const auto moves = [&](uint32_t off) {
+        const uint32_t i = (off - from) / 2, smp = (uint32_t)lanePageIndex(PG_SMP) * kParamsPerPage, loop = (uint32_t)lanePageIndex(PG_LOOP) * kParamsPerPage;   // (one before the sound's wraps past them)
+        return i == smp + 1 || i == smp + 2 || i == loop + LP_XFADE || i == loop + LP_UNIT;
+    };
+    for (int i = 0; i < tp_.knobs.n; ++i) if (moves(tp_.knobs.k[i].off) && tp_.knobs.k[i].last != tp_.knobs.k[i].home) return true;
+    if (tempAway(tp_.temp) && (tp_.temp.pedal || taking()))
+        for (int i = 0; i < tp_.temp.n; ++i) if (moves(tp_.temp.e[i].off) && tempGet(pj_, tp_.temp.e[i]) != tp_.temp.e[i].home) return true;
+    return false;
+}
+
 void Ui::refreshLoops() {
     if ((int32_t)(clock_.nowMs() - loopKnobAt_) < 150) return;   // still turning
     for (int l = 0; l < kLanes; ++l) {   // (a sampler's pages are its sound's: one pass over the sounds)
             const audio::sounds::Pages* pg = audio::sounds::pagesOf(pj_.sounds[l]);
             const int smp = laneSample(l);
-            const int16_t* sm = pg[lanePageIndex(PG_SMP)];
-            const int16_t* lp = pg[lanePageIndex(PG_LOOP)];
-            if (!isSamplerPart(l) || smp < 0 || smp >= lib_.count || sm[3] != 2 || lp[LP_AUTO] == AUTO_OFF) continue;
+            int16_t sm[kParamsPerPage], lp[kParamsPerPage];
+            bool away;
+            {
+                const AudioHold hold(engine_);   // (the song moves them there)
+                away = loopAway(l);
+                memcpy(sm, pg[lanePageIndex(PG_SMP)], sizeof(sm));
+                memcpy(lp, pg[lanePageIndex(PG_LOOP)], sizeof(lp));
+            }
+            if (away || !isSamplerPart(l) || smp < 0 || smp >= lib_.count || sm[3] != 2 || lp[LP_AUTO] == AUTO_OFF) continue;
             const SampleItem& it = lib_.items[smp];
             if (!it.data || it.length < 2) continue;   // not in memory yet: a later tick
             const LoopFit* had = findLoopFit(pj_, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp));

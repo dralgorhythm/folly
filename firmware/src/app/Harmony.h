@@ -74,6 +74,8 @@ class Harmony {
     }
     // A step on a KEY or CHORD lane li (head `lh`): its notes in `c` for the step's note, chord type, inversion and spread
     int stepNotes(int li, const LaneHead& lh, Follow f, int stepNote, int chord, int inv, int spread, const HeardChord& c, int* out);
+    // Which of a chord step's n notes (stepNotes', or a FREE lane's) is its root: the lowest one of the root's pitch class
+    int rootAmong(const LaneHead& lh, Follow f, bool sampler, int stepNote, core::Tick at, const int* notes, int n);
     // A world hit's note on lane li (design 14.4); `notch` gets what PRINT keeps
     int worldNote(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool raised, int& notch);
     // STRAY (design 14.2): with chance `pct` the note moves one notch off the harmony (traced)

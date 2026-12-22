@@ -149,6 +149,7 @@ struct Gen {
         it.root = 0;
         it.level = 0;
         it.partial = 0;
+        it.chord = 0;
         used += n;
     }
 };
@@ -222,7 +223,7 @@ uint8_t SampleLib::roleOfFolder(const char* folder) {
     return n > 1 && upc(w[n - 1]) == 'S' ? roleOfWord(w, n - 1) : 0;   // KICKS, Hats
 }
 
-constexpr int kTagFields = 7, kTagRoot = 2, kTagLevel = 6;   // name, role, root, (rms, bpm, seconds: not the device's), level
+constexpr int kTagFields = 8, kTagRoot = 2, kTagLevel = 6, kTagWhole = 7;   // name, role, root, (rms, bpm, seconds: not the device's), level, WHOLE
 
 // "-3.5" as half dBs: a file's SampleItem::level.
 static int8_t halfDbs(const char* s, size_t n) {
@@ -268,6 +269,7 @@ int SampleLib::applyTags(int first, int end, const char* text, size_t n, size_t*
         for (size_t i = 0; i < len[kTagRoot] && root < 128 && f[kTagRoot][i] >= '0' && f[kTagRoot][i] <= '9'; ++i) root = root * 10 + (f[kTagRoot][i] - '0');
         items[hit].root = (uint8_t)(root > 0 && root < 128 ? root : 0);
         items[hit].level = halfDbs(f[kTagLevel], len[kTagLevel]);
+        items[hit].chord = k > kTagWhole && sameWord(f[kTagWhole], len[kTagWhole], "WHOLE");
         ++tagged;
     }
     if (used) *used = at < n ? at : n;
