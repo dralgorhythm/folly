@@ -2236,6 +2236,53 @@ static size_t wavStart(const std::vector<uint8_t>& b, int level = 300) {
     return (size_t)-1;
 }
 
+// The lanes the sequencer gives a note to, a bit each: a Ground four times round (a sparse world has spoken by then), the row once through.
+static uint32_t lanesHeard(const Project& from, bool row) {
+    struct Count : NoteSink {
+        uint32_t lanes = 0;
+        int32_t noteOn(const NoteStart& n, int) override { lanes |= 1u << n.part; return 1; }
+        void noteOff(int, int32_t, int) override {}
+    } heard;
+    static Project pj;
+    pj = from;
+    pj.rowLoop = 0;
+    int steps = 0;
+    if (row) for (int s = 0; s < pj.rowLen; ++s) steps += (int)app::rowSlotSteps(pj, s);
+    else steps = pj.grounds[0].bars * cap::kStepsPerBar * 4;
+    Transport tp;
+    Sequencer q(pj, tp, heard);
+    tp.startRow = 0;
+    tp.songPlaying = row;
+    tp.playGen = 1;
+    tp.playing = 1;
+    for (int b = 0; b < 4000000 && tp.playing && tp.gstep < steps; ++b) q.process(256, 0);
+    return heard.lanes;
+}
+// STEMS has a file for every lane that plays, whatever plays it, in every song the device ships with (fresh review, structure 2)
+static void testStemsCoverTheSong() {
+    static Project pj;
+    const auto stems = [&](int song) { uint32_t m = 0; for (int l = 0; l < kLanes; ++l) m |= audio::SongExport::lanePlays(pj, song, l) ? 1u << l : 0u; return m; };
+    for (int i = 0; i < kFactoryProjects; ++i)
+        for (const bool row : {false, true}) {
+            makeFactoryProject(i, pj);
+            if (row && !pj.rowLen) continue;
+            const uint32_t left = lanesHeard(pj, row) & ~stems(row ? app::kRowSong : 0);
+            ok(!left, std::string(factoryProjectName(i)) + (row ? " as a song" : ", Ground 1") + ": every lane that sounds has a stem (left out, a bit a lane: " + std::to_string(left) + ")");
+        }
+    // the row's mutes: a lane the project mutes, opened over a Ground it plays on, and one the song closes before it could play
+    makeNewProject(pj);
+    app::rowSlotInsert(pj, 0, 0);
+    app::rowSlotInsert(pj, 1, 1);
+    for (const int l : {7, 8}) laneEd(pj, 1, l).st[4].ov = 1;
+    pj.sounds[7].mute = 1;
+    ok(!(stems(app::kRowSong) & 1u << 7) && stems(app::kRowSong) & 1u << 8, "a muted lane has no stem, one that plays in the second slot has");
+    app::rowEventAdd(pj, 1, 0, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 7, 0, 0});
+    app::rowEventAdd(pj, 0, 0, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 8, 0, 1});
+    ok(stems(app::kRowSong) & 1u << 7, "the song opens a muted lane: it has a stem");
+    pj.sounds[8].mute = 1;
+    ok(!(stems(app::kRowSong) & 1u << 8), "a lane closed all through the song has none");
+}
+
 static void testSongExport(SampleLib* lib) {
     static Project pj, scratch;
     static Transport tp;
@@ -3034,6 +3081,7 @@ int main() {
     testFxLocks(&lib);
     testColourLocks(&lib);
     testSongExport(&lib);
+    testStemsCoverTheSong();
     testLiveControls(&lib);
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
