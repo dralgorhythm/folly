@@ -199,6 +199,8 @@ Every lane has a source, and {{key:SOURCE}} is where you choose it.
 ### The whole lane, early or late
 {{knob:SOURCE/LEAN}} pulls the whole lane early or late, whatever plays it, up to half a step each way. A snare a little late drags; a hat a little early pushes. The picture shows the hits standing off their lines, and the steps keep their own {{knob:STEP/NUDGE}}.
 
+{{knob:SOURCE/LILT}} gives a lane a shape without touching a step. To the right it lifts every third step and lowers the rest, so the stress moves across the bar and comes round every three bars. To the left it lifts the beats. The further you turn, the bigger the difference, and in the middle it is off. The lifted hits stand taller on every page.
+
 ### The notes behind it
 {{key:FACE ON}} opens `NOTES`, the same for every source: what the lane's notes follow, how far a world spreads them, how often they stray, and what the lane does under {{key:FILL}}.
 
@@ -249,7 +251,7 @@ It works on worlds and on your own steps, so one key makes a break or a build ou
 - **Hold** {{key:INFO}} on any page and the lane keys play chords: 1 to 7 are the chords of the key, 8 is the last one again, 9 and 10 move the key. They land on the bar, or at once with {{key:SHIFT}}.
 
 ### What a lane follows
-On {{key:SOURCE}}, {{knob:SOURCE/PITCH}} says how a lane listens. `FREE` ignores the key, as a kick should. `KEY` stays in the scale. `CHORD` moves with the chords. `AUTO` picks one by the kind of sound: a bass follows the chords, a snare does not. On its second page, `NOTES`, `BASE` sets where in the key or chord the lane sits.
+{{key:SOURCE}} has a second page, `NOTES`. There `PITCH` says how a lane listens. `FREE` ignores the key, as a kick should. `KEY` stays in the scale. `CHORD` moves with the chords. `AUTO` picks one by the kind of sound: a bass follows the chords, a snare does not. `BASE` sets where in the key or chord the lane sits.
 
 The scales are {{list:SCALE}}.
 

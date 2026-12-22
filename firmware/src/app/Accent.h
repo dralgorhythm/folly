@@ -9,6 +9,7 @@
 // The sequencer applies it to a hit as it is queued (Sequencer::pushLeaning); pictures read the same two functions.
 namespace app {
 
+constexpr int kLiltStep = 5;            // a click of the knob, in %
 constexpr float kAccentFloor = 0.4f;   // (-8 dB: under it a hat's quiet hits drop out of a mix, by ear on the host)
 
 // Whether a hit on step `step` (counted from PLAY, the nearest to where the hit falls) is one ACCENT lifts

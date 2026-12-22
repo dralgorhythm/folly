@@ -275,6 +275,7 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.playRow = d ? (uint8_t)(d->n - 1) : tp_.playRow;
     f.tp.repLeft = d ? 1 : tp_.repLeft;
     f.tp.shownStep = tp_.shownStep;
+    f.tp.gstep = tp_.gstep;
     if (tp_.playing && f.tp.bpm) {
         const uint32_t stepMs = 60000u / f.tp.bpm / cap::kStepsPerBeat, gone = clock_.nowMs() - shownAt_;
         if (gone < 2 * stepMs) f.tp.stepPart = (uint8_t)(gone < stepMs ? gone * 256 / stepMs : 255);   // (a clock from outside that stands still: on its step)

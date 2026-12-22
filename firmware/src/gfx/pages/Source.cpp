@@ -13,9 +13,9 @@ namespace gfx::page {
 // the next click either way brings), and the step playing lit. A melodic phrase's hits sit at their notes; a rhythm phrase's on one line, as tall
 // as they are loud. A held note runs as long as its gate. `twin`: STRAY, a dim note beside each; `onFill`: the lane's answer to FILL, over the
 // roll, ACCENT a cap on every hit and ROLL three ticks on a bar's last step, lit while FILL lifts it.
-// `lean`: the lane's LEAN, in ticks: every hit off its line, a tick on the line it left.
+// `lean`: the lane's LEAN, in ticks: every hit off its line, a tick on the line it left. `lift`: its LILT, a rhythm's hits as tall as they sound.
 static void drawRoll(Canvas& cv, const Phrase& ph, int grid, int y, int w, int h, uint32_t col, int playing, bool melodic, int twin = 0, uint8_t onFill = ER_OFF,
-                     bool lifted = false, int lean = 0) {
+                     bool lifted = false, int lean = 0, Lift lift = {}) {
     const int n = ph.len ? ph.len : 1;
     const int cw = w / n;
     int lo = 127, hi = -128;
@@ -39,7 +39,7 @@ static void drawRoll(Canvas& cv, const Phrase& ph, int grid, int y, int w, int h
             for (int k = 0; k < kFillRatchets; ++k) cv.fill(x + i * cw + 1 + k * (cw - 2) / kFillRatchets, y + h + 6, (cw - 2) / kFillRatchets - 2, 5, answer, 255, 1);
         if (melodic && rows > 1) cv.fill(x + i * cw + 1, y + 4 + (hi - s.note) * rh, len - 1, rh > 4 ? rh - 2 : 2, c, 255, 2);
         else {   // a ratchet's hits side by side in its step
-            const int th = (h - 8) * s.vel / 127, r = ratchet(s), bw = (cw - 2) / r;
+            const int th = (h - 8) * lift.of(i, s.vel) / 127, r = ratchet(s), bw = (cw - 2) / r;
             for (int k = 0; k < r; ++k) cv.fill(x + i * cw + 1 + k * bw, y + h - 4 - th, bw > 3 ? bw - 1 - (r > 1) : 2, th, c, 255, r > 1 ? 1 : 2);
         }
     }
@@ -73,6 +73,7 @@ static void drawStepRing(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
     const uint32_t answer = lifted ? kInk : mix(kPartHex[li], kDark, 120);
     const int twin = strayAlpha(ln, ui.project().sounds[li]);
     const float lean = (float)leanOf(ui.project(), ln, li) / (float)cap::kTicksPerStep;   // of a step: every hit stands this far round from its place
+    const Lift lift = liftOf(f.tp, ln);   // LILT: a lifted hit's dot is larger, the others' smaller
     auto at = [&](int i, int& x, int& y) {
         const float a = 2 * 3.14159265f * ((float)i + lean) / (float)n;
         x = kCx + (int)lroundf(kR * sinf(a));
@@ -106,7 +107,8 @@ static void drawStepRing(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
     };
     for (int i = 0; i < n; ++i) {
         if (i % cap::kStepsPerBar == 0) { roll(last); last = -1; }
-        const bool on = stepView(g, li, i, f.tp.fill, smp).on;
+        const StepView sv = stepView(g, li, i, f.tp.fill, smp);
+        const bool on = sv.on;
         const float a = 2 * 3.14159265f * ((float)i + (on ? lean : 0)) / (float)n;
         const int x = kCx + (int)lroundf(kR * sinf(a)), y = kCy - (int)lroundf(kR * cosf(a));
         hits += on;
@@ -114,7 +116,8 @@ static void drawStepRing(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
             const float b = 2 * 3.14159265f * (float)i / (float)n;
             art::disc(cv, kCx + (int)lroundf(kR * sinf(b)), kCy - (int)lroundf(kR * cosf(b)), 3, kOffText);
         }
-        const int d = on ? dot : dot / 2 > 4 ? dot / 2 : 4;
+        const int own = sv.c.vel ? sv.c.vel : 1;
+        const int d = on ? clampi(dot * lift.of(i, own) / own, dot * 5 / 8, dot * 3 / 2) : dot / 2 > 4 ? dot / 2 : 4;
         const uint32_t c = on ? kPartHex[li] : i % cap::kStepsPerBeat == 0 ? kOffText : kTabLine;
         cv.fill(x - d / 2, y - d / 2, d, d, c, 255, d / 2);
         if (on) {
@@ -131,15 +134,15 @@ static void drawStepRing(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
 }
 
 // A lane's last pass along the page, a mark a hit, as HOME draws it but large (app/LaneTrack.h): the pass before stays dim ahead of the playhead.
-// `lean`: the lane's LEAN in px, each hit off its line, a tick on the line it left
-static void drawPass(Canvas& cv, const LaneTrack& tr, int y, int h, uint32_t c, int lean = 0) {
+// `lean`: the lane's LEAN in px, each hit off its line, a tick on the line it left. `lift`: its LILT over its `len` steps, each hit as tall as it sounds
+static void drawPass(Canvas& cv, const LaneTrack& tr, int y, int h, uint32_t c, int lean = 0, Lift lift = {}, int len = 1) {
     constexpr int kX = 48, kW = kWidth - 2 * kX, kBeats = LaneTrack::kPlaces / cap::kStepsPerBeat;
     cv.fill(kX, y, kW, h, kStepOff, 255, 3);
     for (int b = 1; b < kBeats / cap::kStepsPerBeat; ++b) cv.fill(kX + b * kW * cap::kStepsPerBeat / kBeats, y, 1, h, kLine);
     for (int k = 0; k < LaneTrack::kPlaces; ++k) {
         const uint8_t v = tr.at[k];
         if (!v) continue;
-        const int bar = 8 + (v & 0x7f) * (h - 16) / 127;
+        const int bar = 8 + lift.of(k * len / LaneTrack::kPlaces, v & 0x7f) * (h - 16) / 127;
         const int line = kX + 2 + k * kW / LaneTrack::kPlaces, x = line + lean < kX ? kX : line + lean;
         if (lean) cv.fill(line, y + h - 4, 2, 4, kOffText);
         cv.fill(x, y + h - 4 - bar, 10, bar, v & LaneTrack::kBefore ? mix(c, kStepOff, 90) : c, 255, 2);
@@ -206,7 +209,7 @@ static void drawWorldLane(Canvas& cv, const Ui& ui, const UiFrameState& f, uint3
     const LaneHead& ln = ui.pattern().lanes[ui.sel()];
     const Sound& sound = ui.project().sounds[ui.sel()];
     const int lean = leanPx(ui.project(), ln, ui.sel(), (kWidth - 2 * kX) / (ln.len ? ln.len : 1));
-    if (Harmony::followOf(ln, sound.role) == Follow::Free) drawPass(cv, f.track[ui.sel()], kY + kH + 16, 92, lane, lean);
+    if (Harmony::followOf(ln, sound.role) == Follow::Free) drawPass(cv, f.track[ui.sel()], kY + kH + 16, 92, lane, lean, liftOf(f.tp, ln), ln.len);
     else drawLadder(cv, f.track[ui.sel()], ln, kY + kH + 16, 92, lane, strayAlpha(ln, sound), ui.transport().energy > ui.pattern().rest,
                     f.tp.playing && f.tp.shownStep >= 0 && ln.len ? f.tp.shownStep % ln.len : -1, lean);
 }
@@ -221,7 +224,7 @@ static void drawFollow(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         t.add(k ? "LANE " : "FOLLOWS LANE ").num(lanes[k] + 1);
         cv.text(F::kDisplay600_16, 48, y, t.c_str(), kPartHex[lanes[k]], Align::Left, kLs04);
         const LaneHead& ln = ui.pattern().lanes[lanes[k]];
-        drawPass(cv, f.track[lanes[k]], y + 28, 116, kPartHex[lanes[k]], leanPx(ui.project(), ln, lanes[k], (kWidth - 2 * 48) / (ln.len ? ln.len : 1)));
+        drawPass(cv, f.track[lanes[k]], y + 28, 116, kPartHex[lanes[k]], leanPx(ui.project(), ln, lanes[k], (kWidth - 2 * 48) / (ln.len ? ln.len : 1)), liftOf(f.tp, ln), ln.len);
     }
 }
 
@@ -266,7 +269,7 @@ static void drawNotes(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     LaneHead bands = ln;   // (RANGE and REACH spread a world's hits only)
     if (ln.source != SRC_WORLD || Harmony::followOf(ln, s.role) == Follow::Free) bands.range = bands.reach = 0;
     drawLadder(cv, tr, bands, kY, kLadderH, lane, strayAlpha(ln, s), up, step);
-    drawPass(cv, tr, kHitsY, kHitsH, lane);
+    drawPass(cv, tr, kHitsY, kHitsH, lane, 0, liftOf(f.tp, ln), ln.len);
     if (!own && (ln.source != SRC_WORLD || ln.combine != COMB_BOTH || !ln.len)) return;   // (then FILL answers the lane's own steps among the world's hits)
     const uint32_t answer = f.tp.fill || up ? kInk : mix(lane, kDark, 120);
     const int bar = ln.len ? cap::kStepsPerBar * LaneTrack::kPlaces / ln.len : LaneTrack::kPlaces;   // places a bar takes
@@ -314,7 +317,7 @@ void drawSource(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     }
     const int twin = strayAlpha(ln, pj.sounds[ui.sel()]);
     drawRoll(cv, *ph, kX, kMainTop + 112, kW, kMainRollH, acc, playing, melodic, twin, ln.energy, f.tp.fill || ui.transport().energy > ui.pattern().rest,
-             leanOf(pj, ln, ui.sel()));
+             leanOf(pj, ln, ui.sel()), ln.rate == PR_NORMAL && !ln.rotate ? liftOf(f.tp, ln) : Lift{});
     cv.text(F::kDisplay700_22, kX, kMainTop + 77, ph->name, acc, Align::Left, kLs04);
     if (const PhraseChords* c = sm.chords()) {   // its file's chords, and the key that takes them
         Text t;

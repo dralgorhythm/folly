@@ -524,6 +524,13 @@ void readSource() {
     r.turnTo("SOURCE", "STEPS", -1); r.turn("LEAN", 5);
     r.press("STEP"); r.is(r.says("NUDGE") == "ON GRID", "a step keeps its own: " + r.says("NUDGE")); r.turn("NUDGE", 1); r.turn("NUDGE", -1); r.press("SOURCE");
     r.turnTo("LEAN", "ON GRID", -1);
+    r.at("gives a lane a shape");
+    for (const char* s : {"STEPS", "EUCLID", "WORLD A", "FOLLOW", "PHRASE"}) { r.turnTo("SOURCE", s, s[0] == 'S' ? -1 : 1); r.is(r.knob("LILT"), std::string("whatever plays it: ") + s); }
+    r.is(r.says("LILT") == "OFF", "off in the middle: " + r.says("LILT"));
+    r.turn("LILT", 40); r.is(r.says("LILT") == "100%", "to the right, as far as it goes: " + r.says("LILT"));
+    r.turn("LILT", -20); r.is(r.says("LILT") == "OFF", "back in the middle it is off: " + r.says("LILT"));
+    r.turn("LILT", -8); r.is(r.says("LILT") == "40%", "to the left: " + r.says("LILT"));
+    r.turnTo("LILT", "OFF");
     r.at("opens `NOTES`");
     for (const char* s : {"STEPS", "PHRASE"}) {
         r.turnTo("SOURCE", s, s[0] == 'S' ? -1 : 1);
@@ -618,7 +625,7 @@ void readHarmony() {
     const int key = r.pj->key;
     chord(9, false); r.bars(1); r.is(r.pj->key != key, "9 moves the key"); chord(10, false); r.bars(1); r.is(r.pj->key == key, "10 back");
     r.at("says how a lane listens");
-    r.press("SOURCE");
+    r.press("SOURCE"); r.face(1);
     for (const char* s : {"FREE", "KEY", "CHORD", "AUTO"}) r.turnTo("PITCH", s, s[0] == 'F' ? -1 : 1);
 }
 
