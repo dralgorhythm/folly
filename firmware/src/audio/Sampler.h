@@ -47,6 +47,7 @@ struct SampleHit {
     float wheelAmt = 0, pressAmt = 0;    // MOD WHL and AFTERT, on the cutoff
 };
 
+float fileGain(const app::SampleItem& it);   // the file's own loudness match (SampleItem::level), as a factor: on every hit and preview of it
 // `smp`: the sampler's pages (sounds::samplerPages). `vel` is the step's velocity (0..127); the lane's LEVEL is its fader, after all of this. `key`:
 // the project's (0..11), which a pitched sample's root is tuned to (SampleLib::keyShift); -1: as it is. Returns false if the pages name no
 // playable sample.
