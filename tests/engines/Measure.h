@@ -38,6 +38,10 @@ inline std::string here() {
 // Measures
 inline int ms(double t) { return (int)std::lround(t * 0.001 * kSr); }
 inline double dbfs(double a) { return 20.0 * std::log10(a > 1e-12 ? a : 1e-12); }
+// The peak bounds are a velocity-127 hit's from when level followed velocity in a line; dsp::velGain puts such a hit this much higher, over a
+// normal one's unmoved level (floats: nothing clips before the master limiter), so the bounds are held against the hit less it.
+constexpr double kAccentGain = 1.27;   // dsp::velGain(127)
+inline double lineDb(double peak) { return dbfs(peak / kAccentGain); }
 inline double peakOf(const std::vector<float>& x, int* at = nullptr) {
     double p = 0; int ai = 0;
     for (size_t i = 0; i < x.size(); ++i) if (std::fabs(x[i]) > p) { p = std::fabs(x[i]); ai = (int)i; }
@@ -187,10 +191,10 @@ inline void checkHit(const engines::EngineDesc& d, const int16_t* v, const std::
         double dc = 0;
         for (int i = a; i < z; ++i) dc += x[(size_t)i];
         dc /= (double)(z - a > 0 ? z - a : 1);
-        CHECK_IN(std::fabs(dc), 0, 1e-3, "|DC| over the tail");
+        CHECK_IN(std::fabs(dc) / kAccentGain, 0, 1e-3, "|DC| over the tail");
         double whole = 0;
         for (int i = 0; i < z; ++i) whole += x[(size_t)i];
-        CHECK_IN(std::fabs(whole / (z > 0 ? z : 1)), 0, 1e-3, "|DC| over the whole hit (lanes sum: offsets add up in the mix)");
+        CHECK_IN(std::fabs(whole / (z > 0 ? z : 1)) / kAccentGain, 0, 1e-3, "|DC| over the whole hit (lanes sum: offsets add up in the mix)");
         enginehost::Lane L(d, v);
         L.strike(127);
         std::vector<float> buf((size_t)ms(3000), 0.0f);
@@ -215,11 +219,11 @@ inline void checkHit(const engines::EngineDesc& d, const int16_t* v, const std::
         const std::vector<float> seg = enginehost::play(S, {{0, 127, 60}}, (int)x.size(), {1, 3, 16, 7, 2, 11, 5, 16, 9});
         CHECK(std::memcmp(seg.data(), bare.data(), bare.size() * sizeof(float)) == 0);
     }
-    // Velocity: 64 is 4 to 10 dB under 127, and the level rises with velocity.
+    // Velocity: 64 is 10 to 16 dB under 127 (12 by dsp::velGain, more where a soft hit is also a darker one), and the level rises with velocity.
     {
         const double p127 = peakOf(enginehost::hitOnce(d, v, ms(300), 127));
         const double p64 = peakOf(enginehost::hitOnce(d, v, ms(300), 64));
-        CHECK_IN(dbfs(p127) - dbfs(p64), 4, 10, "dB from velocity 127 to 64");
+        CHECK_IN(dbfs(p127) - dbfs(p64), 10, 16, "dB from velocity 127 to 64");
         double prev = 0;
         bool rising = true;
         for (int vel = 1; vel <= 127; vel += 7) {
@@ -261,7 +265,8 @@ inline uintmax_t goldenBytes(const std::string& engine) {
 // The golden, pinned only once the bounds hold: the first min(0.5 s, 1.1 x tail) of x against tests/engines/golden/<file>.wav.
 inline void checkGolden(const std::string& file, const std::vector<float>& x, double tail, bool update) {
     const int len = (int)std::fmin(ms(500), std::ceil(tail * 1.1 * kSr));   // at most 0.5 s: see kGoldenBytesPerEngine
-    const std::vector<float> g(x.begin(), x.begin() + len);
+    std::vector<float> g(x.begin(), x.begin() + len);
+    for (float& s : g) s /= (float)kAccentGain;   // (a 16-bit file holds up to full scale)
     const std::string path = here() + "/golden/" + file + ".wav";
     const std::string engine = file.substr(0, file.find('_'));
     if (update) {

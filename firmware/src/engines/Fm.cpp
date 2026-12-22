@@ -134,8 +134,8 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     v.pitchMul = lean::fastExp2((semis + (float)ev.detune * 0.01f) * (1.0f / 12.0f));   // detune: cents (design L22)
     v.ratio = P.ratio;
     setPitch(v, P);
-    v.vel = (float)ev.vel * (1.0f / 127.0f);
-    v.idxVel = 1.0f - P.velIdx * (1.0f - v.vel);
+    v.vel = dsp::velGain(ev.vel);
+    v.idxVel = 1.0f - P.velIdx * (1.0f - dsp::hardOf(ev.vel));
     v.idxEnv = 1.0f;
     v.idxK = P.idxK; v.decayK = P.decayK; v.relK = P.relK;
     v.oneShot = P.sus <= 0.0f || ev.gate == 0;   // gate 0: the engine decides, so a held patch rings as a one-shot

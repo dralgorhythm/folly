@@ -350,19 +350,25 @@ private:
     // A knob the song holds is compared as the project has it: its home, with what the cards add there. So a card that lands on it is in the card's gesture.
     void take(size_t from, size_t to, bool rest) {
         const KnobLog& log = tp_.knobs;
-        for (int i = 0; i < log.n; ++i) {
-            const HeldKnob h = log.k[i];
-            const size_t end = h.off + h.wide;
-            if (end <= from || h.off >= to || valueAt(heldAt(pj_, h), h.wide) != h.last) continue;
-            if (h.off > from) take(from, h.off, rest);
+        while (from < to) {
+            size_t end = to;   // up to the next held value, or, on one, to its end
+            HeldKnob h{};
+            for (int i = 0; i < log.n; ++i) {
+                const HeldKnob& k = log.k[i];
+                if (k.off + k.wide <= from || k.off >= end || valueAt(heldAt(pj_, k), k.wide) != k.last) continue;
+                h = k;
+                end = k.off > from ? k.off : from;
+            }
             alignas(int16_t) uint8_t own[sizeof(int16_t)];
-            putAt(own, h.wide, atHome(pj_, h, tp_.cards));
-            const size_t a = h.off > from ? h.off : from, b = end < to ? end : to;
-            compare(a, b, rest, own + (a - h.off));
-            if (end < to) take(end, to, rest);
-            return;
+            const uint8_t* as = nullptr;
+            if (end == from) {
+                putAt(own, h.wide, atHome(pj_, h, tp_.cards));
+                as = own + (from - h.off);
+                end = h.off + h.wide < to ? h.off + h.wide : to;
+            }
+            compare(from, end, rest, as);
+            from = end;
         }
-        compare(from, to, rest, nullptr);
     }
     void compare(size_t from, size_t to, bool rest, const uint8_t* as) {   // `as`: what the bytes are to be taken for (null: what they are)
         if (!own_ && !j_.open()) {   // it follows from the last gesture: it goes back with that one
