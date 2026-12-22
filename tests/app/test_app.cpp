@@ -2210,6 +2210,24 @@ static void testNoteKeys() {
     int on = 0, note = -1;
     for (int i = 0; i < h.len; ++i) if (stepOn(stepAt(g, li, i))) { ++on; note = stepAt(g, li, i).note; }
     ok(on == 1 && note == 4, "playing with REC: the note is written where it fell (" + std::to_string(on) + " steps, note " + std::to_string(note) + ")");
+    for (int i = 0; i < h.len; ++i) { stepAt(g, li, i).flags &= (uint8_t)~kStepOn; stepAt(g, li, i).gate = 120; }
+    h.gate = 20;
+    const int step = (int)(44100 * 60.0 / r.pj->bpm / 4 / 32);   // blocks
+    const auto held = [&](int key, int blocks) {   // the length of the note REC writes for a key held that long
+        r.ui->keyDown(Key::Rec);
+        r.ui->layerDown(key);
+        r.run(blocks);
+        r.ui->keyUp(Key::Rec);
+        r.ui->tick();
+        r.ui->layerUp(key);
+        r.run(2);
+        r.ui->tick();
+        for (int i = 0; i < h.len; ++i) if (stepOn(stepAt(g, li, i)) && stepAt(g, li, i).note == key) return gateLen(stepAt(g, li, i).gate);
+        return -1;
+    };
+    const int longer = held(6, step * 6), tap = held(7, step / 3);
+    ok(longer == 6 * kGatePerStep, "and it is as long as its key was held, REC let go before it or not: " + std::to_string(longer));
+    ok(tap == 20, "a tap has the lane's own length: " + std::to_string(tap));
 }
 
 // A song has a name of its own (release review B12): copies are numbered, and the song in memory is renamed on its row

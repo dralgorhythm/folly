@@ -154,7 +154,7 @@ On a lane that follows the key or the chords, the lane keys are ten notes instea
 ### Record a melody
 1. Pick a lane that is empty or that you can spare. Press {{key:SOUNDS}}, turn {{knob:SOUNDS/ROLE}} to `LEAD`, find a sound with {{knob:SOUNDS/SCROLL}} and press {{key:OK}}. A lead follows the key by itself, so no note is wrong. If the shelf is empty, the lane plays samples: hold {{key:SHIFT}} and turn {{knob:SOUNDS/TYPE}} to `SYNTH` first.
 2. Press {{key:STEP}}. The lane keys are its notes now, low to high.
-3. Press {{key:PLAY}}, then {{key:REC}}, and play. Each note stays where it fell. On {{key:HOME}} a lane key plays only the lane's own note, so stay on this page. If a world or a phrase played the lane until now, your first note takes over: the lane plays its steps.
+3. Press {{key:PLAY}}, then {{key:REC}}, and play. A note sounds until you let its key go. It stays where it fell, as long as you held it. On {{key:HOME}} a lane key plays only the lane's own note, so stay on this page. If a world or a phrase played the lane until now, your first note takes over: the lane plays its steps.
 4. Press {{key:REC}} again when you like it. {{key:UNDO}} takes the notes back.
 
 ### Chords and arpeggios

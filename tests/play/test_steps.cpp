@@ -206,6 +206,37 @@ void gateTests() {
     for (int l = 0; l < app::kLanes; ++l) CHECK(q.ticks(l).size() == 5 * 16, "lane %d: every hit starts, the notes held longest go (%zu)", l, q.ticks(l).size());
 }
 
+// A lane key's note on a lane that holds: it ends when the key is up, a step after its start at the soonest, playing or stopped
+void keyTests() {
+    for (const bool playing : {false, true}) {
+        Run r([](app::Project& pj) { blank(pj); });
+        const double step = kRate * 60.0 / r.pj->bpm / 4;
+        r.tp.playing = playing;
+        r.tp.playGen = r.tp.playGen + 1;
+        const auto key = [&](uint8_t k, bool up) { app::LiveHit h{2, 100, 0, 0, 0}; h.key = k; h.up = up; r.tp.live.push(h); };
+        for (int b = 0; b < (int)(40 * step / 32); ++b) {
+            const int s = (int)(b * 32 / step), was = (int)((b - 1) * 32 / step);
+            if (b && s != was) {
+                if (s == 2) key(4, false);
+                if (s == 4) key(5, false);
+                if (s == 9) key(4, true);
+                if (s == 16) key(5, true);
+                if (s == 20) { key(4, false); key(4, true); }   // a tap
+                if (s == 22) key(4, false);                      // and the same key again, held
+                if (s == 30) key(4, true);
+            }
+            r.sink.now = (uint64_t)b * 32;
+            r.seq->process(32, (uint32_t)(b * 32000ull / kRate));
+        }
+        const double want[] = {7, 12, 1, 8};
+        CHECK(r.sink.hits.size() == 4 && r.sink.open.empty(), "four notes, none left on (%zu, %zu)", r.sink.hits.size(), r.sink.open.size());
+        for (size_t i = 0; i < 4 && i < r.sink.hits.size(); ++i) {
+            const double held = (double)(r.sink.ends[(int32_t)i] - r.sink.starts[i]) / step;
+            CHECK(fabs(held - want[i]) < 0.1, "%s: note %zu held %.2f steps, not %.0f", playing ? "playing" : "stopped", i, held, want[i]);
+        }
+    }
+}
+
 void followTests() {
     Run r([](app::Project& pj) {
         blank(pj);
@@ -422,6 +453,7 @@ void aheadTests() {
 int main() {
     conditionTests();
     gateTests();
+    keyTests();
     followTests();
     queueTests();
     tempoTests();

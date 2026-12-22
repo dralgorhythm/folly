@@ -417,6 +417,8 @@ class Ui : public Panel, public ViewSource {
     void morphTo(int cc);
     void stepWritten(const StepCore& st);   // a hand put a step on or off: says so when the lane plays something else and it will not be heard
     void noteKey(int key);
+    void keyPlays(int key, LiveHit h);   // the key's note, held on a lane that follows the key or the chord
+    uint16_t keysPlay_ = 0;              // the lane keys whose notes last until they are up
     void noteDone();               // the key that wrote a note is up: the cursor moves on, past it
     void throwSet(int lane, int slot, bool on);
     uint32_t laneDownAt_ = 0;

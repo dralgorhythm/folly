@@ -24,6 +24,9 @@ struct LiveHit {
     uint32_t block;
     uint8_t rec;   // REC is held or latched: the sequencer also says where in the Ground it fell (RecHit)
     int8_t notch = kLiveBase;   // a note key on STEP (H04c): notches over BASE (KEY: scale degrees, CHORD: chord tones)
+    static constexpr uint8_t kNoKey = 0xff;
+    uint8_t key = kNoKey;       // the lane key that plays it, on a lane that follows the key or the chord: it sounds until the key is up (kNoKey: a step)
+    bool up = false;            // that key is up
 };
 // Where a recorded tap fell (the sequencer's answer, for the main loop to write): the step of the Ground's lane and its timing offset.
 struct RecHit {
@@ -31,6 +34,8 @@ struct RecHit {
     int8_t micro;    // ticks from the step's start, lim::kMicro
     uint16_t place;  // steps from the Ground's start (the lane's step is place % its length)
     int8_t notch = kLiveBase;   // the note key's notch: the step's note (kLiveBase: the step keeps its note)
+    uint8_t gate = 0;           // not 0: the key is up, and this is how long the note at `place` was held (StepCore::gate); nothing else is said
+    uint8_t ground = 0;         // with `gate`: the Ground it was written in
 };
 // What became of a change the hand made with REC on while the song plays (core::kLandRec): `e` as the song row stores it, where it landed, and
 // what was there before it. One for every such change, in the order they landed; e.slot is kNotInSong when it is not one the song keeps (the song
