@@ -349,16 +349,16 @@ void Instrument::syncParts() {
     banksSeen_ = banksGen;
 }
 
-// A turn of LEVEL glides (kLevelMs), a block at a time. Taken at once: a lane that is silent, and a move of 6 dB or more, which no hand makes
-// inside a glide: a card's or a load's, whose downbeat must not start soft.
-__attribute__((noinline)) void Instrument::glideLevels(int frames) {
+// A turn of LEVEL or MAIN glides (kLevelMs), a block at a time. Taken at once: a lane that is silent, and a move of 6 dB or more, which no hand
+// makes inside a glide: a card's or a load's, whose downbeat must not start soft.
+__attribute__((noinline)) void Instrument::glideLevels(int frames, float main) {
     const float k = 1.0f - expf(-(float)frames * 1000.0f / (kLevelMs * (float)sr_));
-    for (int p = 0; p < kSounds; ++p) {
-        const float to = partGoal_[p], now = partGain_[p];
-        if (now == to) continue;
+    const auto glide = [k](float& now, float to, bool heard) {
         const bool near = fabsf(to - now) < 1e-3f * to, turned = now > 0.5f * to && now < 2.0f * to;
-        partGain_[p] = near || !turned || !((sounding_ >> p) & 1u) ? to : now + k * (to - now);
-    }
+        now = near || !turned || !heard ? to : now + k * (to - now);
+    };
+    for (int p = 0; p < kSounds; ++p) if (partGain_[p] != partGoal_[p]) glide(partGain_[p], partGoal_[p], (sounding_ >> p) & 1u);
+    if (main_ != main) glide(main_, main, true);
 }
 
 void Instrument::setBanks(const WaveBanks* banks) {
@@ -1166,7 +1166,8 @@ void Instrument::render(float* left, float* right, int frames) {
             for (float& was : samplerGain_[p]) was = useFx ? (g > 0.0f ? was / g : 0.0f) : was * g;
         }
     useFx_ = useFx;
-    if (memcmp(partGain_, partGoal_, sizeof partGain_) != 0) glideLevels(frames);
+    const float main = pj_->master / 127.0f * kMasterScale;
+    if (main != main_ || memcmp(partGain_, partGoal_, sizeof partGain_) != 0) glideLevels(frames, main);
     sounding_ = 0;
     for (int p = 0; p < kSounds; ++p) {
         if (useFx) {
@@ -1243,7 +1244,7 @@ void Instrument::render(float* left, float* right, int frames) {
     audition_.render(left, right, frames);
     // the master, its limiter, the meters
     float pl = peak_[0], pr = peak_[1];
-    limit_.process(left, right, frames, pj_->master / 127.0f * kMasterScale, pl, pr);
+    limit_.process(left, right, frames, main_, pl, pr);
     peak_[0] = pl;
     peak_[1] = pr;
     for (int p = 0; p < kSounds; ++p) active_[p] = type_[p] == core::unit::Sampler ? sampler_[p].active() : lanes_->sounding(p) + (p == previewOut_ ? lanes_->sounding(EngineLanes::kPreview) : 0);
