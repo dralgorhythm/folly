@@ -26,6 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/capacity/Hand.h"
 #include "app/Energy.h"
 #include "app/HitRing.h"
 #include "app/Model.h"
@@ -62,12 +63,13 @@ enum class CardDo : uint8_t {
     Pedal,         // the Ground's progression stays on its first chord
     Turnaround,    // the Ground's TURNAROUND comes on (a held FILL's last bar plays the V)
     Replay,        // by: the last bars the lanes played, played again (app/HitRing.h); arg: mischief, the percent of beats out of place
+    NewDrums,      // every drum lane but the selected one plays another phrase of its sound's KIND, whatever it played before (Ui::handKey keeps them there first)
 };
 // World: the slots whose type is `arg`. AllButHighest: every lane but the highest-rooted one that plays (Music Box's "top lane only")
 // Lane: lane `arg`, whatever it plays (a minted card's move on a lane that held no role: app/Mint.h). Floor, Motion, Harmony, Air: every lane
 // whose sound's role is in that group (app/Roles.h, design 16.2): a section of the band.
 enum class CardTarget : uint8_t { Selected, Busiest, Quietest, Lowest, Highest, WorldA, WorldB, All, World, None, AllButHighest, Lane, Floor, Motion, Harmony, Air };
-constexpr int kCardDos = (int)CardDo::Replay + 1, kCardTargets = (int)CardTarget::Air + 1;   // what this build knows: a stored move past either is a later build's
+constexpr int kCardDos = (int)CardDo::NewDrums + 1, kCardTargets = (int)CardTarget::Air + 1;   // what this build knows: a stored move past either is a later build's
 constexpr uint8_t kKnobMischief = cap::kWorldKnobs, kKnobQuantize = cap::kWorldKnobs + 1;
 constexpr int kTableSlots = (int)CardSlot::None;
 inline int duckSource(const Project& pj) { return pj.fx.comp[kFxDuckSource]; }   // the lane that pumps the others: a card never ducks it under itself
@@ -169,10 +171,14 @@ inline void swapWorlds(Ground& g) { const WorldSetup a = g.worlds[0]; g.worlds[0
 
 // What a card is resolved against when it lands. `hits`: each lane's hits in the last bar (null: none counted).
 constexpr uint8_t kSongsCard = 0x80;   // CardCtx::sel and the table's: the song row landed it, not a hand (songGoes lifts it)
-static_assert(cap::kLanes <= kSongsCard, "a lane fits under the song's bit");
+// Under the song's bit: the lane, and which ROLL of NewDrums this is. The roll travels with the lane, in the landing, the song's row and on the table, so
+// a take and a card that comes back deal the beat that was heard.
+constexpr uint8_t kSelLane = 0x0f, kRolls = 8;
+constexpr int kRollShift = 4;
+static_assert(cap::kLanes <= kSelLane + 1 && ((kRolls - 1) << kRollShift | kSelLane) < kSongsCard, "a lane and a roll fit under the song's bit");
 struct CardCtx {
     uint8_t ground;
-    uint8_t sel;   // the selected lane (| kSongsCard)
+    uint8_t sel;   // the selected lane (| its roll << kRollShift | kSongsCard)
     const uint16_t* hits;
     Overlay* over = nullptr;   // null: nothing lies over the song
     // The lanes the song row decides the mute of, and what it says (Transport::songMutes, songMuted); and the lanes another card on the
@@ -195,6 +201,12 @@ class CardTable {
     uint16_t muted = 0, unmuted = 0;
     bool mutes(int l) const { return ((muted & ~unmuted) >> l & 1) != 0; }
     void lastWord(int l) { unmuted = (uint16_t)(unmuted | (muted & 1u << l)); }
+    // NewDrums, for the main loop, which has the bank: whether it deals to lane `l`; whether `p` may be dealt there, and how high it scores.
+    static bool drumLane(const Project& pj, const Ground& g, int sel, int l);
+    static bool drumsMayPlay(const Project& pj, int l, const Phrase& p);
+    static uint32_t drumsScore(int sel, int l, uint16_t id) { return drumScore(sel, l, id); }
+    // The phrases the cards on the table took off a lane, for their lift: they stay in the project (keepPhrase). Returns how many.
+    int phrasesUnder(uint16_t* out, int room) const;
     bool any() const { return t_[0].id | t_[1].id | t_[2].id; }   // count-ok: the three table slots
     // The lane role `tg` (busiest, quietest, lowest, highest) falls on now, as a card with any move would find it; -1: no lane plays.
     static int roleLane(const Project& pj, const Ground& g, CardTarget tg, const CardCtx& c);
@@ -281,6 +293,7 @@ class CardTable {
    public:   // (last in the table: UNDO leaves out all that follows)
     volatile uint8_t moved = 0;         // counted at every change a card makes to the song: the main loop sees that one came while it worked
     volatile uint8_t swapped = 0;       // the same, when two worlds traded places
+    uint32_t drumsLanded = 0;           // a bit per lane NewDrums has just given a phrase, or its own beat back: the sequencer takes it at once (landOne)
     uint32_t replayLanded = 0;          // a bit per lane a Replay has just landed on, for the sequencer to take its bars (Sequencer::replayStep)
 
    private:
@@ -308,8 +321,14 @@ class CardTable {
     // The project's phrase after `id` of the same KIND, by id and round the end; nullptr: it holds no other.
     static const Phrase* phraseAfter(const Project& pj, uint16_t id);
     static bool nextPhrase(const Project& pj, Ground& g, int l);
+    static CardMove drumMove(const Ground& g, int l, uint8_t fx, const Overlay* over);   // the lane's own source, phrase, LENGTH, ROTATE and RATE
     // Lane `l` plays the phrase move `m` kept, while it still plays a phrase and the project still holds that one.
     static void layPhrase(const Project& pj, Ground& g, int l, const CardMove& m);
+    // NewDrums' phrase for lane `l`: of those `each` walks, the one that scores highest for this roll and lane. The same roll finds the same phrase
+    // while the project holds it, whatever else it holds.
+    static uint32_t drumScore(int sel, int l, uint16_t id) { return mixOf((uint32_t)(sel >> kRollShift & (kRolls - 1)) << 8 | (uint32_t)l, id); }
+    static const Phrase* drumPhrase(const Project& pj, const LaneHead& h, int sel, int l, uint16_t not_);
+    static void layDrums(LaneHead& h, const Phrase& p);
     // The world slots a world-kind effect targets.
     static uint32_t slots(const Ground& g, const CardFx& f);
     static bool worldKind(CardDo w) { return w == CardDo::WorldKnob || w == CardDo::Reseed || w == CardDo::Cycle; }

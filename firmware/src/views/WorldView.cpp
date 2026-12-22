@@ -1,5 +1,6 @@
 #include <new>
 
+#include "core/capacity/Screen.h"
 #include "views/WorldView.h"
 
 #include "app/Fmt.h"

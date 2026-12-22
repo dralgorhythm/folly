@@ -15,6 +15,8 @@
 #include <string>
 #include <vector>
 
+#include "core/capacity/Kits.h"
+#include "core/capacity/Screen.h"
 #include "CardLib.h"
 #include "PresetHost.h"
 #include "HostServices.h"

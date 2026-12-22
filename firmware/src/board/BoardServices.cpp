@@ -1,3 +1,4 @@
+#include "core/capacity/Kits.h"
 #include "board/BoardServices.h"
 
 #include <math.h>

@@ -1,3 +1,4 @@
+#include "core/capacity/Voices.h"
 #include "audio/PatchMap.h"
 
 #include <math.h>

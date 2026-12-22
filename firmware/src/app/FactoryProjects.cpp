@@ -12,6 +12,7 @@
 
 #include <initializer_list>
 
+#include "core/capacity/Voices.h"
 #include "app/FactoryPrism.h"
 #include "app/Model.h"
 #include "app/Params.h"

@@ -9,7 +9,9 @@
 #include <utility>
 #include <vector>
 
+#include "core/capacity/Hand.h"
 #include "ScreenStates.h"
+#include "app/PhraseBank.h"
 #include "app/Starters.h"
 #include "app/FactoryKits.h"
 #include "app/Mint.h"
@@ -187,6 +189,73 @@ void pageTurns() {
     r.ui->layerDown(kKick); r.ui->layerUp(kKick);
     hand(r, 0);
     ok(!r.tp.cards.any(), "a lane of steps has no page to turn: refused");
+}
+
+// Another Drummer: every drum lane but the selected one plays another phrase of its KIND, whatever it played (steps, a world, a phrase); the
+// bass and the leads keep theirs; the lift brings all of it back, and landing it again deals another beat.
+void anotherDrummer() {
+    const uint16_t id = cardId("M30");
+    int sources = 0, dealt = 0;   // bits: the kinds of SOURCE it took over
+    for (const char* starter : {"S01", "S03", "S08", "S10"}) {
+        const std::string n = std::string("Another Drummer on ") + starter;
+        Rig r;
+        dealStarter(*r.pj, cardId(starter), 0, true);
+        Ground& g = r.pj->grounds[0];
+        for (int kept = 0; kept < 2; ++kept) {
+            r.pj->hand[0] = id;
+            r.ui->layerDown(kept); r.ui->layerUp(kept);
+            LaneHead was[cap::kLanes], first[cap::kLanes];
+            memcpy(was, g.lanes, sizeof was);
+            bool other = false;
+            for (int time = 0; time < 3; ++time) {
+                hand(r, 0);
+                ok(r.tp.cards.any(), n + ": lands");
+                for (int l = 0; l < cap::kLanes; ++l) {
+                    const LaneHead& h = g.lanes[l];
+                    if (!CardTable::drumLane(*r.pj, g, kept, l)) { ok(!memcmp(&h, &was[l], sizeof h), n + ": the selected lane and every lane that is no drum keep theirs"); continue; }
+                    const Phrase* p = phraseAt(*r.pj, h.phrase);
+                    ok(h.source == SRC_PHRASE && p && CardTable::drumsMayPlay(*r.pj, l, *p) && h.len == p->len && !h.rotate && h.rate == PR_NORMAL, n + ": a drum lane plays a phrase of its KIND, whole");
+                    ok(was[l].source != SRC_PHRASE || was[l].phrase != h.phrase, n + ": another one than it had");
+                    sources |= 1 << was[l].source;
+                    ++dealt;
+                    if (time) other = other || h.phrase != first[l].phrase;
+                }
+                if (!time) memcpy(first, g.lanes, sizeof first);
+                hand(r, 0);
+                ok(!r.tp.cards.any() && !memcmp(was, g.lanes, sizeof was), n + ": the lift brings the old beat back");
+            }
+            ok(other, n + ": landed again, another beat");
+        }
+    }
+    ok(dealt && (sources & 1 << SRC_STEPS) && (sources & 1 << SRC_WORLD) && (sources & 1 << SRC_PHRASE), "it took over steps, worlds and phrases");
+}
+
+// The same landing deals the same beat wherever it comes from: lifted off by another card and back, or played again by the song.
+void drummerAgain() {
+    Rig r;
+    dealStarter(*r.pj, cardId("S08"), 0, true);
+    Ground& g = r.pj->grounds[0];
+    r.pj->hand[0] = cardId("M30");
+    hand(r, 0);
+    const uint8_t sel = r.tp.cards.slot(CardSlot::When).sel;
+    for (int i = 0; i < r.ui->phrases().count(); ++i) {   // the table fills up behind it: what the lift needs keeps its place
+        uint16_t under[kTableSlots * cap::kCardMoves];
+        keepPhrase(*r.pj, r.ui->phrases().at(i), under, r.tp.cards.phrasesUnder(under, kTableSlots * cap::kCardMoves));
+    }
+    CardTable t;
+    hand(r, 0);
+    for (int l = 0; l < cap::kLanes; ++l) ok(g.lanes[l].source != SRC_PHRASE || phraseAt(*r.pj, g.lanes[l].phrase), "a lane's old phrase is still in the project");
+    LaneHead home[cap::kLanes];
+    memcpy(home, g.lanes, sizeof home);
+    const CardCtx c{0, sel, nullptr};
+    ok(t.land(*r.pj, cardId("M30"), c), "the song lands it");
+    LaneHead one[cap::kLanes];
+    memcpy(one, g.lanes, sizeof one);
+    ok(t.land(*r.pj, cardId("D01"), CardCtx{0, 0, nullptr}), "another card of WHEN covers it");
+    t.lift(*r.pj, CardSlot::When, CardCtx{0, t.slot(CardSlot::When).coveredSel, nullptr});
+    ok(!memcmp(one, g.lanes, sizeof one), "and lifts: the same beat");
+    t.lift(*r.pj, CardSlot::When, c);
+    ok(!memcmp(home, g.lanes, sizeof home) && !t.any(), "and that one lifts to the old beat");
 }
 
 // The harmony's cards (design 14.5) on Night Map, C MINOR i VI iv V*: what each moves, and the way home when LENGTH was turned meanwhile.
@@ -767,6 +836,8 @@ int main() {
     sectionCards();
     phrasesTrade();
     pageTurns();
+    anotherDrummer();
+    drummerAgain();
     harmonyCards();
     twoOnTheRest();
     everyCard();
