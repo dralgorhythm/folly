@@ -1643,13 +1643,7 @@ void Ui::songTick() {
         loadNow();
         return;
     }
-    if (n.posted) {   // a card or a kit since: the line brings all of it after all
-        if (s.waits() && (tp_.cards.any() || tp_.kit.posted != tp_.kit.landed)) {
-            const AudioHold hold(engine_);
-            if (s.waits()) s.need = SongNeed();
-        }
-        return;
-    }
+    if (n.posted) return;
     if (!card_.songReady() && tp_.gstep / cap::kStepsPerBar <= n.bar) return;   // (its samples have until the first bar line)
     Str<40> lab;
     if (n.slot < 0) lab.add("LOAD OF ").add(tp_.song.other->name);
@@ -2660,11 +2654,9 @@ bool Ui::playsByHand() const {
 }
 
 // A kit that landed: its engine locks in the Grounds that were not playing (app/KitSwap.h).
-// What the bar line brings of the coming song's slices, loops and phrases: what its first Ground plays. All of them where a card could give a
-// lane another sample or phrase on that very line: one on the table, which stays over the new song, one the row's first slot lands, or a kit.
+// What the bar line brings of the coming song's phrases: those its first Ground plays. All of them where a card could give a lane another on
+// that very line: one the row's first slot lands (here), or one on the table, which stays over the new song (the sequencer looks, on the line).
 SongNeed Ui::songNeeds(const Project& next, int ground, bool row) const {
-    if (tp_.cards.any() || tp_.kit.posted != tp_.kit.landed) return {};
-    if (row && next.row[0].kit) return {};
     if (row) for (int i = 0; i < next.nRowEvents && next.rowEvents[i].slot == 0; ++i) if (next.rowEvents[i].what.kind == core::LandKind::CardLand) return {};
     return songswap::needs(next, ground);
 }

@@ -126,7 +126,7 @@ static void testHalves() {
     }
     a->idle = b0->idle; a->ampHeld = b0->ampHeld; b->idle = a0->idle; b->ampHeld = a0->ampHeld;
     ok(!memcmp((const void*)a.get(), (const void*)b0.get(), sizeof(Project)) && !memcmp((const void*)b.get(), (const void*)a0.get(), sizeof(Project)), "the two halves exchange two songs whole");
-    {   // the line brings only the phrases, slices and loops the first Ground plays: the rest in the main loop's first piece, every byte once
+    {   // the line brings only the phrases the first Ground plays: the rest in the main loop's first piece, every byte once
         std::unique_ptr<Project> c(new Project), d(new Project);
         *c = *a0; *d = *b0;
         for (int i = 0; i < cap::kProjectPhrases; ++i) c->phrases[i].id = (uint16_t)(100 + i), c->phrases[i].len = 16, d->phrases[i].id = (uint16_t)(200 + i), d->phrases[i].len = 8;
@@ -141,15 +141,14 @@ static void testHalves() {
         d->grounds[0].locks[0] = {(uint16_t)(1 * cap::kMaxSteps + 4), lockKey(PG_SMP, 0), 0, 70};
         const std::unique_ptr<Project> c0(new Project(*c)), d0(new Project(*d));
         const SongNeed need = songswap::needs(*d, 0);
-        ok(need.phrases == 1u << 5 && need.slices == ((1u << 2) | (1u << 10)) && need.loops == ((1u << 4) | (1u << 5) | (1u << 20) | (1u << 21)),
-           "the first Ground's own: the phrase a lane of it plays, and the slices and loops of its sampler lane's sample and of the one a step locks");
+        ok(need.phrases == 1u << 5, "the first Ground's own: the phrase a lane of it plays, and not another Ground's");
         const size_t all = songswap::first(*c, *d);
         songswap::first(*c, *d);   // (and back)
         const size_t some = songswap::first(*c, *d, 0, false, need);
-        ok(all - some == 15 * sizeof(Phrase) + 14 * sizeof(SliceMap) + 28 * sizeof(LoopFit), "and the line brings those alone: " + std::to_string(all - some) + " bytes fewer");
-        ok(c->phrases[5].id == 205 && c->slices[2].sample == 62 && c->slices[10].sample == 70 && c->phrases[9].id == 109, "they are there on the line, the others not yet");
+        ok(all - some == 15 * sizeof(Phrase), "and the line brings that one alone: " + std::to_string(all - some) + " bytes fewer");
+        ok(c->phrases[5].id == 205 && c->slices[2].sample == 62 && c->phrases[9].id == 109, "it is there on the line with every slice map, the other phrases not yet");
         songswap::rest(*c, *d, 0, 0, false, need);
-        ok(c->phrases[9].id == 209 && c->slices[0].sample == 60, "the others are in with the main loop's first piece, before a Ground that plays them can come");
+        ok(c->phrases[9].id == 209, "the others are in with the main loop's first piece, before a Ground that plays them can come");
         for (int i = 1; i < songswap::kRestPieces; ++i) songswap::rest(*c, *d, i, 0, false, need);
         c->idle = d0->idle; c->ampHeld = d0->ampHeld; d->idle = c0->idle; d->ampHeld = c0->ampHeld;
         ok(!memcmp((const void*)c.get(), (const void*)d0.get(), sizeof(Project)) && !memcmp((const void*)d.get(), (const void*)c0.get(), sizeof(Project)), "and the two songs are whole");
