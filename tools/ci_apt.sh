@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CI's package install: tools/ci_apt.sh PACKAGE...   or   tools/ci_apt.sh arm   (all the ARM job needs, kept in .arm-debs)
+# CI's package install: tools/ci_apt.sh PACKAGE...   or   tools/ci_apt.sh arm [keep]   (all the ARM job needs; keep: fill .arm-debs too)
 # A stalled mirror held main's ARM job for its whole 30 minutes on 2026-12-22, with every merge behind it. So the network part gets
 # three tries of at most three minutes each, and only then does the install run, from what was downloaded.
 # An hour later a slow mirror (67 MB of compiler) turned main red all the same. So the ARM packages come from .arm-debs when it is there: warm.yml
@@ -9,6 +9,8 @@ ARM="cmake make ccache gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-n
 UNICORN=unicorn==2.1.4   # tools/boot_check.py; tools/arm_check.py names the same
 KEEP=$PWD/.arm-debs
 arm=0
+keep=0
+[ "${2:-}" = keep ] && keep=1
 [ "$1" = arm ] && { arm=1; set -- $ARM; }
 wheel() { python3 -m pip install -q --break-system-packages --no-deps "$@" "$UNICORN"; }
 if [ $arm = 1 ] && [ -f "$KEEP/complete" ] && ls "$KEEP"/*.deb >/dev/null 2>&1; then
@@ -17,16 +19,26 @@ if [ $arm = 1 ] && [ -f "$KEEP/complete" ] && ls "$KEEP"/*.deb >/dev/null 2>&1; 
             install -y --no-install-recommends "$KEEP"/*.deb && wheel --no-index --find-links "$KEEP"; then exit 0; fi
     echo "::warning::.arm-debs did not install: using the network"
 fi
+# The packages as they came, but for the C and C++ libraries: those carry a copy for every ARM core, 2.6 GB unpacked, and unpacking them was most of the
+# install. Repacked with the board's core alone (tools/arm_check.py drops the same) they are 28 MB instead of 535.
+fill() {
+    rm -rf "$KEEP"; mkdir "$KEEP"
+    find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp {} "$KEEP"/ \;   # (none, if the image has them all)
+    for deb in "$KEEP"/libnewlib-arm-none-eabi_*.deb "$KEEP"/libstdc++-arm-none-eabi-newlib_*.deb; do
+        [ -f "$deb" ] || continue
+        dpkg-deb -R "$deb" "$KEEP/open"
+        find "$KEEP/open" -type d \( -path '*/arm/v[0-9]*' -o -path '*/thumb/*' ! -path '*/thumb/v7e-m+dp' ! -path '*/thumb/v7e-m+dp/hard*' \) -prune -exec rm -rf {} +
+        dpkg-deb --root-owner-group -b "$KEEP/open" "$deb" >/dev/null
+        rm -rf "$KEEP/open"
+    done
+    python3 -m pip download -q --no-deps -d "$KEEP" "$UNICORN"
+    touch "$KEEP/complete"
+}
 get() { sudo timeout -k 10 180 apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 "$@"; }
 for try in 1 2 3; do
     if get update && get install -y --no-install-recommends --download-only "$@"; then
-        if [ $arm = 1 ]; then   # before the install: apt may clear its own copies after it
-            rm -rf "$KEEP"; mkdir "$KEEP"
-            find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp {} "$KEEP"/ \;   # (none, if the image has them all)
-            python3 -m pip download -q --no-deps -d "$KEEP" "$UNICORN"
-            touch "$KEEP/complete"
-            wheel --no-index --find-links "$KEEP"
-        fi
+        if [ $keep = 1 ]; then fill; fi   # before the install: apt may clear its own copies after it
+        if [ $arm = 1 ]; then wheel; fi
         exec sudo apt-get install -y --no-install-recommends "$@"
     fi
     echo "::warning::apt: try $try failed or stalled"

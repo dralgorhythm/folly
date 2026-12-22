@@ -664,6 +664,7 @@ static void testOldFile() {
     }
     ok(!f.empty() && load(f, b), "the pre-H02 file loads");
     makeTypical(a);
+    a.fx.comp[5] = 16;   // (the MAKEUP it was saved with, 3 dB: a new default does not re-voice a saved song)
     ok(!memcmp(&a, &b, sizeof(a)), "... as today's typical project, byte for byte");
     bool drone = true, free = true;
     for (const Ground& g : b.grounds) {

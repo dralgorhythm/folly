@@ -42,10 +42,11 @@ struct KWeight {   // BS.1770's two stages: the head's shelf, then the high-pass
 
 struct Level { double loud, width; };
 
-Level measure(const StarterDef& s, const SampleLib& lib) {
+Level measure(const StarterDef& s, const SampleLib& lib, bool comp = false) {
     static Project pj;
     makeNewProject(pj);
     dealStarter(pj, s.card, 0, true);
+    if (comp) pj.fx.comp[0] = 1;   // MIX's COMP, all the way up: its other values as a new project has them
     Transport tp;
     auto fresh = std::make_unique<audio::Instrument>();   // (init is for a new one; a board that loads song after song goes through stopAllSound and clearFx)
     audio::Instrument& inst = *fresh;
@@ -87,6 +88,11 @@ int main() {
     }
     printf("starter_level: %.1f dB between the quietest and the loudest (at most %.1f)\n", hi - lo, kSpread);
     pass &= hi - lo <= kSpread;
+    // COMP's one knob is how a song gets loud (audio review 9): full up it adds this much at least
+    constexpr double kCompAdds = 3.0;
+    const double adds = measure(kStarters[0], lib, true).loud - measure(kStarters[0], lib).loud;
+    printf("starter_level: COMP full up adds %.1f dB (at least %.1f)\n", adds, kCompAdds);
+    if (adds < kCompAdds) { printf("starter_level: FAIL: COMP's MAKEUP does not make up what it takes\n"); return 1; }
     if (!pass) printf("starter_level: FAIL: turn `level` in the brief (content/deck/cards.json), then tools/starters.py gen\n");
     return audibleFailures() == 0 && pass ? 0 : 1;
 }
