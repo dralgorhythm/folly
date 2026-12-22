@@ -1,8 +1,5 @@
 #include "gfx/pages/Stones.h"
 
-#include <stdlib.h>
-static int runeTake() { static const int t = getenv("RUNE") ? atoi(getenv("RUNE")) : 1; return t; }
-
 #include "app/Harmony.h"
 #include "app/KeyMap.h"
 #include "app/PhraseBank.h"
@@ -93,7 +90,7 @@ struct Meadow {
     Shown shown;
     uint32_t lane, answer;  // the lane's colour, and its answer to FILL in it: bright while FILL lifts the lane
     uint8_t onFill;         // ... ER_ACCENT, ER_RATCHET
-    int twin;                // STRAY's
+    int twin;               // STRAY's
     int sky;                // the light goes no higher
     float where, stepMs, struck, hitMs;   // where the lane is (< 0: stopped), how long a step takes, the last hit's light and age
     int last = -1, next = -1;             // the stone that sounded and the one to come
@@ -158,7 +155,7 @@ struct Meadow {
         if (a > 0) glow(x, y - a, 15, nearest(230.0f * lit.bright));
     }
     // One stone at its foot, its rune on it, and all of it alight for a moment as it sounds
-    void draw(const StonesSeen::Stone& s, int x, int y, int size, float awake, const Lit& lit, float light, int marks, float done) const {
+    void draw(const StonesSeen::Stone& s, int x, int y, int size, float awake, const Lit& lit, float light) const {
         const int px = art::kPx, n = rows(s, size);
         const int16_t k = s.shape & 3, h = (int16_t)n;
         const bool tune = shown == Shown::Tune;
@@ -170,14 +167,7 @@ struct Meadow {
         stand(fig, x, y, lane, kWhite, size);
         if (struck > 0.0f && light > 0.0f) stand(full, x, y, mix(kWhite, lane, nearest(120.0f * struck)), kWhite, size, nearest(200.0f * struck * struck));
         if (!tune) { if (n > 34) rune({(int16_t)(188 + 16 * k), 4, 15, 26}, 256 + 16 * k, 4, x, y - (6 * size >> 8) * px, size, awake, lit); }
-        else if (marks) {   // one for each step it holds, as many as there is room for, the first at the top
-            const int fits = (n - 8) / 9, m = marks < fits ? marks : fits;
-            for (int q = 0; q < m; ++q) {
-                const float t = clampf(done * (float)m - (float)q, 0.0f, 1.0f);
-                const int g = (s.shape + q * 3) & 7;
-                rune({270, (int16_t)(34 + 10 * g), 9, 9}, 286, 34 + 10 * g, x, y - tall + (((7 + 9 * (q + 1)) * size >> 8) * px), size, awake * 0.6f + 0.4f, {0.0f, 1.0f, lit.bright * t});
-            }
-        } else if (n > 14) {
+        else if (n > 14) {
             const int16_t rh = (int16_t)(n - 10 < 54 ? n - 10 : 54);
             const int y1 = y - tall + ((7 + rh) * size >> 8) * px;
             if (slim()) rune({(int16_t)(122 + 8 * k), 116, 7, rh}, 160 + 8 * k, 116, x, y1, size, awake, lit);
@@ -198,22 +188,23 @@ struct Meadow {
             const int h = (p.y - top(s)) / 2;
             cv.fill(t.x - 4, t.y - h, 9, h, lane, twin, 3);
         }
-        Lit lit;
         const bool comes = i == next, sounded = i == last;
-        if (comes && gap > 0.0f) lit = {0.0f, u, 0.35f + 0.65f * u};
-        if (shown == Shown::Tune) {
-            const int take = runeTake();
-            const float held = clampf(s.holds, 0.25f, gap > 0.0f && sounded ? gap : len()), left = !sounded ? 0.0f : ago < held ? 1.0f : clampf(1.0f - (ago - held) * 0.7f, 0.0f, 1.0f), h = sounded ? clampf(ago / held, 0.0f, 1.0f) : 0.0f;
-            if (take == 2 || take == 3) lit = {};
-            if (sounded && !(comes && u > 0.5f)) lit = take == 1 ? Lit{0.0f, 1.0f, left} : take == 2 ? Lit{1.0f - h, 1.0f, left} : take == 3 ? Lit{0.0f, 1.0f, left} : Lit{0.0f, 1.0f - h, 1.0f};
-            const int marks = take == 3 ? clampi(nearest(s.holds), 1, 8) : 0;
-            draw(s, p.x, p.y, size(s, 1.0f), awake, lit, left > 0.0f ? 0.4f * left + 0.6f * struck * struck : 0.0f, marks, h);
+        Lit lit;
+        if (shown == Shown::Tune) {   // the light sinks into the rune from the top while the note holds, and is at its foot as it ends
+            float left = 0.0f;
+            if (sounded) {
+                const float held = clampf(s.holds, 0.25f, gap);
+                left = ago < held ? 1.0f : clampf(1.0f - (ago - held) * 0.7f, 0.0f, 1.0f);
+                lit = {1.0f - clampf(ago / held, 0.0f, 1.0f), 1.0f, left};
+            }
+            draw(s, p.x, p.y, size(s, 1.0f), awake, lit, left > 0.0f ? 0.4f * left + 0.6f * struck * struck : 0.0f);
             return;
         }
+        if (comes) lit = {0.0f, u, 0.35f + 0.65f * u};   // a rhythm's next rune fills as its turn comes
+        if (sounded && !(comes && u > 0.5f)) lit = {0.0f, 1.0f, clampf(1.0f - u * 1.2f, 0.0f, 1.0f)};   // (a lone hit is the next one too)
         const float light = sounded ? 0.25f * (1.0f - u) + 0.75f * struck * struck : 0.0f;
-        if (sounded && !(comes && u > 0.5f)) lit = {0.0f, 1.0f, clampf(1.0f - u * 1.2f, 0.0f, 1.0f)};
         const int n = s.times ? s.times : 1, each = size(s, p.near) / (n > 2 ? 2 : 1);
-        for (int a = 0; a < n; ++a) draw(s, p.x + (2 * a - n + 1) * nearest(room()) / (2 * n), p.y, each, awake, lit, light, 0, 0.0f);
+        for (int a = 0; a < n; ++a) draw(s, p.x + (2 * a - n + 1) * nearest(room()) / (2 * n), p.y, each, awake, lit, light);
     }
     // FILL's ROLL: three small stones after a bar's last hit, outside the ring or before the row
     void rolls() const {

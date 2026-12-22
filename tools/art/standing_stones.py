@@ -12,9 +12,6 @@ def tones(lit): return (LANE, LIT, SHADE) if lit else (STONE1, STONE2, STONE0)
 def boulder(p, x0, y0, k, lit):   # 20 x 40, broad
     shape = ([(2, 40), (1, 27), (3, 11), (6, 2), (11, 0), (15, 5), (16, 20), (18, 40)], [(1, 40), (2, 22), (1, 8), (5, 3), (13, 5), (17, 12), (16, 26), (18, 40)],
              [(3, 40), (2, 24), (4, 6), (9, 0), (14, 3), (15, 18), (18, 30), (17, 40)], [(1, 40), (3, 30), (2, 14), (7, 5), (9, 1), (14, 8), (17, 24), (17, 40)])[k]
-    rune = ([(9, q) for q in range(12, 28)] + [(8 - i, 15 + i) for i in range(3)] + [(10 + i, 21 + i) for i in range(3)],
-            [(9 + round(3.4 * math.cos(a)), 18 + round(4.2 * math.sin(a))) for a in np.linspace(0, 6.28, 30)] + [(9, 18)] + [(9, q) for q in range(23, 29)],
-            [(7 + abs(q % 6 - 3), q) for q in range(11, 28)], [(9, q) for q in range(13, 28)] + [(q, 17) for q in range(6, 13)] + [(q, 22) for q in range(7, 12)])[k]
     m = p.poly([(x0 + a, y0 + b) for a, b in shape]) & (p.yy < y0 + 40); mid, hi, lo = tones(lit)
     p.m(m, mid); p.m(m & ~np.roll(m, 3, 1), hi); p.m(m & ~np.roll(m, -4, 1), lo); p.m(m & ~np.roll(m, 2, 0), hi)
     p.dither(m & np.roll(m, -7, 1) & ~np.roll(m, 6, 1), hi, 1); p.dither(m & (p.yy > y0 + 33), lo, 2)
@@ -55,11 +52,6 @@ def broad_rune(k, w=13, h=24):
     elif k == 2: L(1, 0, 10, 6); L(10, 6, 1, 12); L(1, 12, 10, 18); L(10, 18, 3, h - 1)
     else: L(c, 0, c, h - 1); L(0, 1, c, 8); L(11, 1, c, 8); L(0, h - 4, 11, h - 9)
     return m
-def small_rune(k):   # 7 x 7: one for each step a note holds
-    m = np.zeros((7, 7), bool); L = lambda *a: line(m, *a)
-    for a in (((3, 0, 3, 6), (3, 0, 6, 3)), ((0, 3, 3, 0), (3, 0, 6, 3), (6, 3, 3, 6), (3, 6, 0, 3)), ((0, 0, 6, 6), (6, 0, 0, 6)), ((3, 0, 3, 6), (0, 2, 3, 5), (6, 2, 3, 5)),
-              ((1, 0, 1, 6), (1, 0, 5, 2), (5, 2, 1, 4)), ((0, 6, 3, 0), (3, 0, 6, 6)), ((1, 0, 1, 6), (5, 0, 5, 6), (1, 2, 5, 4)), ((3, 0, 3, 6), (0, 4, 6, 2)))[k]: L(*a)
-    return m
 
 def sheet():
     p = Sheet(PAL)
@@ -69,6 +61,5 @@ def sheet():
     for k in range(4):
         halo(p, 60 + 14 * k, 116, carve(p, 4 + 14 * k, 116, long_rune(k, 10))); halo(p, 160 + 8 * k, 116, carve(p, 122 + 8 * k, 116, long_rune(k, 5)))
         halo(p, 256 + 16 * k, 4, carve(p, 188 + 16 * k, 4, broad_rune(k)))
-    for k in range(8): halo(p, 286, 34 + 10 * k, carve(p, 270, 34 + 10 * k, small_rune(k)))
     return p
 if __name__ == '__main__': sheet().save(sys.argv[1])
