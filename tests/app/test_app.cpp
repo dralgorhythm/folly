@@ -7977,7 +7977,39 @@ static void testListenMarks() {
     }
 }
 
+// A newcomer's second evening (W74): the panel's words and keys, between two songs
+static void testSecondEvening() {
+    const auto starter = [](Rig& r, int n) {   // Starter `n` of the first pack, from PROJECTS
+        r.key(Key::File);
+        r.turn(4, kNewRow + n - r.ui->slot());
+        r.key(Key::Ok);
+    };
+    {   // a Ground from one song into another
+        Rig r;
+        starter(r, 0);
+        const Ground there = r.pj->grounds[0];
+        int phrases = 0;
+        for (const LaneHead& h : there.lanes) phrases += h.source == SRC_PHRASE;
+        ok(phrases > 0, "a Ground with phrases to take along");
+        r.shiftKey(Key::Copy);
+        starter(r, 4);
+        const Sound bass = r.pj->sounds[5];
+        r.key(Key::Right);
+        ok(r.tp.pat == 1, "an empty Ground of the other song");
+        int empty = -1;
+        for (int l = 0; l < kLanes; ++l) if (r.pj->sounds[l].engine == core::kNoUnit && there.lanes[l].source != SRC_STEPS) empty = l;
+        r.shiftKey(Key::Paste);
+        ok(has(r.toast(), "PASTED, SOUNDS DIFFER"), "it plays on this song's sounds, and says so: " + r.toast());
+        for (const LaneHead& h : r.pj->grounds[1].lanes) ok(h.source != SRC_PHRASE || phraseAt(*r.pj, h.phrase), "no lane is left without its phrase");
+        ok(empty >= 0 && r.pj->sounds[empty].engine != core::kNoUnit, "a lane with no sound here took its own");
+        ok(!memcmp(&bass, &r.pj->sounds[5], sizeof(Sound)), "a lane with a sound kept it");
+        r.key(Key::SongK);
+        ok(has(r.toast(), "UNDONE: PASTE ON GROUND 2") && groundEmpty(*r.pj, r.pj->grounds[1]) && r.pj->sounds[empty].engine == core::kNoUnit, "UNDO takes all of it back: " + r.toast());
+    }
+}
+
 int main() {
+    testSecondEvening();
     testGritTurnsOneWay();
     testCardHomes();
     testListenMarks();
