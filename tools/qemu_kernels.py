@@ -37,7 +37,8 @@ SECTIONS {
   .data : { *(.data*) *(.dtcm_data*) } > RAM
   .bss (NOLOAD) : { __bss_start__ = .; *(.bss*) *(.dtcm*) *(.axi*) *(.ram_d*) *(COMMON) . = ALIGN(8); __bss_end__ = .; } > RAM
   .sdram (NOLOAD) : { *(.sdram*) } > PSRAM
-  end = .; __end__ = .;
+  end = .; __end__ = .;   /* the heap: the rest of the PSRAM, all of it (__wrap__sbrk below) */
+  __heap_top = ORIGIN(PSRAM) + LENGTH(PSRAM);
   __stack = ORIGIN(RAM) + LENGTH(RAM); __StackTop = __stack;
 }
 """
@@ -54,6 +55,14 @@ extern "C" void Reset_Handler(void) {
 extern "C" void Fault_Handler(void) { for (;;) {} }
 extern "C" void exit(int);
 extern "C" void Error_Handler(void) { exit(3); }   // the firmware's fatal stop (out of SDRAM): end the run
+extern "C" char end, __heap_top;
+extern "C" void* __wrap__sbrk(int n) {   // newlib's own stops halfway through the PSRAM
+    static char* top = &end;
+    if (n > &__heap_top - top) return (void*)-1;
+    char* const was = top;
+    top += n;
+    return was;
+}
 __attribute__((section(".vectors"), used)) const void* const kVectors[16] = {&__stack, (void*)Reset_Handler, (void*)Fault_Handler,
     (void*)Fault_Handler, (void*)Fault_Handler, (void*)Fault_Handler, (void*)Fault_Handler};
 """
@@ -99,11 +108,15 @@ def emulate(build, harness):
             subprocess.run(cxx + ["-I", HARNESS, "-c", os.path.join(t, src), "-o", os.path.join(t, os.path.basename(src) + ".o")],
                            check=True)
         elf = os.path.join(t, "kernels.elf")
-        subprocess.run([cxx[0], *cpu, "--specs=rdimon.specs", "-Wl,--gc-sections", "-T", os.path.join(t, "an500.ld"),
+        subprocess.run([cxx[0], *cpu, "--specs=rdimon.specs", "-Wl,--gc-sections,--wrap=_sbrk", "-T", os.path.join(t, "an500.ld"),
                         os.path.join(t, "start.cpp.o"), os.path.join(t, harness + ".o"), "-Wl,--start-group", *objects(build),
                         "-Wl,--end-group", "-lm", "-o", elf], check=True)
         p = subprocess.run(["qemu-system-arm", "-M", "mps2-an500", "-nographic", "-monitor", "none", "-semihosting",
                             "-icount", f"shift={SHIFT}", "-kernel", elf], capture_output=True, text=True, timeout=300)
+    if p.returncode == 3:   # Error_Handler above
+        rows = re.findall(r"^kernel (\S+)", p.stdout, re.M)
+        sys.exit(f"{harness}: out of emulated memory (or another fatal stop) in the row after {rows[-1] if rows else 'the start'}: "
+                 "a fixture grew, not that row")
     if p.returncode:
         sys.exit(f"qemu exited {p.returncode}\n{p.stdout}{p.stderr}")
     return p.stdout
