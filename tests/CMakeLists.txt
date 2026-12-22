@@ -785,6 +785,13 @@ target_compile_options(listens_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(listens_test PRIVATE fw_dsp)
 add_test(NAME listens COMMAND listens_test)
 
+# A mover's waves (firmware/src/audio/MoverWave.h, W100): range, joins, the transport's place, runs from a note, the counted dice.
+add_executable(mover_wave_test audio/test_mover_wave.cpp)
+target_include_directories(mover_wave_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(mover_wave_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(mover_wave_test PRIVATE fw_dsp)
+add_test(NAME mover_wave COMMAND mover_wave_test)
+
 # The filming tool for the site's lessons and demos (web/film/film.cpp): the browser's instrument (web/src/web_api.cpp) built for this computer. The test
 # plays every script in web/film and films nothing, so a change that breaks a lesson fails here and not on the site.
 include(${CMAKE_CURRENT_SOURCE_DIR}/../web/backdrops.cmake)
