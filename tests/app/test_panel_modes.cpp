@@ -67,6 +67,8 @@ struct StubPanel : Panel {
     void loadSlot() override {}
     void saveSlot() override {}
     void deleteSlot() override {}
+    void copySlot() override {}
+    void pasteSlot() override {}
     void exportSong() override {}
     void playHand(int) override {}
     void playShow() override {}
@@ -483,7 +485,16 @@ int main() {
         const uint32_t seed = w.seed;
         wm.apply(bindAt(wm, 2), 3);
         ok(w.seed == seed + 3, "SEED turns the slot's seed");
+        w.shyMischief = 1;
+        w.mischief = 2;
+        wm.apply(bindAt(wm, 5), -1);
+        ok(w.mischief == 1 && w.shyMischief, "an older song's World keeps the MISCHIEF it had while the knob is up");
+        wm.apply(bindAt(wm, 5), -1);
+        wm.apply(bindAt(wm, 5), 1);
+        ok(w.mischief == 1 && !w.shyMischief, "turned up from 0 it is today's");
+        w.shyMischief = 1;
         while (w.type != core::unit::Aftershock) wm.apply(bindAt(wm, 0), -1);
+        ok(!w.shyMischief, "and so is another World's");
         ok(w.hear < cap::kLanes && w.hear != panel.ps.sel, "a world silent without a lane to hear picks one that plays: " + std::to_string(w.hear));
         const uint8_t steps = h.len;
         wm.key(Key::Ok);

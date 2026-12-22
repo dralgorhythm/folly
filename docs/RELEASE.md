@@ -25,7 +25,8 @@ tools/make_install_zip.sh Beta2 web/www/downloads/folly-beta-2-install.zip      
 emcmake cmake -S web -B build-web && cmake --build build-web -j8                 # the web version
 python3 web/tools/make_data.py                                                   # its presets and wavetables
 tools/make_manual.sh                                                             # the manual as a PDF
-tools/make_site_zip.sh folly-website.zip                                         # the site, with the two above in it
+python3 web/tools/film.py                                                        # the films and sounds on the start page (needs ffmpeg)
+tools/make_site_zip.sh folly-website.zip                                         # the site, with all of that in it
 git archive --prefix=folly/ -o folly-source.zip HEAD                             # the source of these binaries
 ```
 

@@ -28,7 +28,7 @@ __attribute__((always_inline)) inline int run(Slot& s, Tick t, TimedHit* out, in
     }
     WorldHit hits[cap::kWorldChannels * cap::kHitsPerChannelPerStep];
     WorldOut o{hits, (uint8_t)(cap::kWorldChannels * cap::kHitsPerChannelPerStep), 0, 0, {}};
-    const WorldIn in{t, s.knobs, s.mischief, s.seed, heard, nHeard};
+    const WorldIn in{t, s.knobs, s.mischief, s.seed, heard, nHeard, s.shyMischief};
     s.desc->tick(s.state, in, o);
     memcpy(s.readings, o.readings, sizeof(s.readings));
     s.mischiefFired = o.mischiefFired;

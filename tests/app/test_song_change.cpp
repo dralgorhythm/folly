@@ -12,6 +12,8 @@
 #include "midi/ControlMap.h"
 #include "app/Model.h"
 #include "app/Row.h"
+#include "app/Kit.h"
+#include "app/Starters.h"
 #include "app/SampleLib.h"
 #include "app/Sequencer.h"
 #include "app/SongMoves.h"
@@ -120,7 +122,7 @@ static void testHalves() {
         for (int i = 0; i < songswap::kRestPieces; ++i) songswap::rest(*c, *d, i, 2, true);
         c->idle = d0->idle; c->ampHeld = d0->ampHeld; d->idle = c0->idle; d->ampHeld = c0->ampHeld;
         ok(!memcmp((const void*)c.get(), (const void*)d0.get(), sizeof(Project)) && !memcmp((const void*)d.get(), (const void*)c0.get(), sizeof(Project)), "and whole with the row in the interrupt's half");
-        ok(with - first == sizeof c->row + 128 * sizeof(RowEvent) + 4, "the row adds its slots, the changes in use and its counts to the interrupt's half, and no knob move: " + std::to_string(with - first));
+        ok(with - first == sizeof c->row + 128 * sizeof(RowEvent) + sizeof c->rowKits + 4, "the row adds its slots, the changes in use, its kit names and its counts to the interrupt's half, and no knob move: " + std::to_string(with - first));
     }
     a->idle = b0->idle; a->ampHeld = b0->ampHeld; b->idle = a0->idle; b->ampHeld = a0->ampHeld;
     ok(!memcmp((const void*)a.get(), (const void*)b0.get(), sizeof(Project)) && !memcmp((const void*)b.get(), (const void*)a0.get(), sizeof(Project)), "the two halves exchange two songs whole");
@@ -183,6 +185,24 @@ static void testOnTheBar() {
         ok(!r.tp.playing && r.isNew() && has(r.toast(), "REDONE: LOAD"), "stopped, REDO is the journal's, and it has the same song: " + r.toast());
         undo(false);
         ok(isOld(), "as its UNDO has");
+    }
+}
+
+// CLOCK stays as the stage has it: a song kept with CLOCK on MIDI goes on playing where nobody sends a clock, one kept on INT keeps following.
+static void testClockStays() {
+    for (const uint8_t stage : {(uint8_t)0, (uint8_t)1}) {
+        Rig r;
+        makeSong(*r.made, kNew);
+        r.made->clock = stage ? 0 : 1;
+        ok(r.sv.saveSlot(3, *r.made), "(the new song is on the card)");
+        r.pj->clock = stage;
+        r.play(); r.to(5);
+        r.load(3);
+        r.to(40);
+        ok(!strcmp(r.pj->name, "NEW ONE") && r.pj->clock == stage && !r.ui->edited(), stage ? "a song kept on INT goes on following the clock that leads" : "a song kept on MIDI goes on by itself");
+        r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+        r.to(60);
+        ok(!strcmp(r.pj->name, "OLD ONE") && r.pj->clock == stage, "and so does the old one, after UNDO");
     }
 }
 
@@ -310,12 +330,56 @@ static void testStopMeanwhile() {
     ok(r.all(0, 8, kNew), "PLAY plays it");
 }
 
+// The firmware's own songs, chosen on PROJECTS stopped and playing: the same song, on the card's kit where a Starter names one.
+static void testFirmwareRows() {
+    const auto withCardKits = [](Rig& r) {   // a kit of each name a Starter asks for, told from every factory kit
+        r.sv.withKits();
+        for (int i = 0; i < kStarterCount; ++i) {
+            if (!kStarters[i].cardKit || r.sv.kitBank.find(kStarters[i].cardKit) >= 0) continue;
+            Kit* k = r.sv.kitBank.next();
+            if (!k) break;
+            kitOf(*r.made, kStarters[i].cardKit, *k);
+            for (int l = 0; l < cap::kLanes; ++l) k->sounds[l].colour[engines::colour::PAN] = (int16_t)(100 + i);
+            r.sv.kitBank.add();
+        }
+    };
+    const auto choose = [](Rig& r, int row) {
+        r.ui->keyDown(Key::File); r.ui->keyUp(Key::File);
+        for (int n = 0; n < 64 && r.ui->slot() != row; ++n) r.ui->turn(4, row < r.ui->slot() ? -1 : 1);
+        for (int n = 0; n < 2 && (!n || r.ui->asking()); ++n) { r.sv.now += 160; r.ui->keyDown(Key::Ok); r.ui->keyUp(Key::Ok); }
+    };
+    int onCard = 0;
+    for (int row = kDemoRow; row < 0; ++row) {
+        const std::string name = factoryProjectName(row - kDemoRow);
+        Rig still, playing;
+        withCardKits(still);
+        withCardKits(playing);
+        choose(still, row);
+        playing.play(); playing.to(5);
+        choose(playing, row);
+        ok(playing.tp.playing && !strcmp(playing.pj->name, "OLD ONE"), name + " waits for the bar");
+        playing.to(16); playing.block(); playing.block();
+        const Project &a = *still.pj, &b = *playing.pj;
+        ok(playing.tp.playing && playing.ui->loadedSlot() == row && still.ui->loadedSlot() == row, name + " is in, stopped and playing");
+        ok(!strcmp(a.name, b.name) && a.kit == b.kit && a.key == b.key && a.bpm == b.bpm && !memcmp((const void*)a.sounds, (const void*)b.sounds, sizeof a.sounds) &&
+           !memcmp((const void*)&a.fx, (const void*)&b.fx, sizeof a.fx) && !memcmp((const void*)a.grounds, (const void*)b.grounds, sizeof a.grounds),
+           name + " chosen while music plays is the song it is stopped");
+        const int s = row - kNewRow;
+        if (s < 0 || !kStarters[s].cardKit) continue;
+        ++onCard;
+        ok(b.sounds[0].colour[engines::colour::PAN] >= 100 && b.kit == 0, name + " plays the card's " + kStarters[s].cardKit);
+    }
+    ok(onCard > 0, "(some Starters play a card kit: " + std::to_string(onCard) + ")");
+}
+
 int main() {
+    testFirmwareRows();
     testNoRow();
     testMoves();
     testAlone();
     testHalves();
     testOnTheBar();
+    testClockStays();
     testSamplesLate();
     testReadFails();
     testPulled();

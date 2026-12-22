@@ -272,6 +272,7 @@ void songRow() {
     prepare(r, 0, false);
     Project& pj = *r.pj;
     pj.grounds[0].bars = 1;
+    pj.grounds[0].fitted = 0;   // (its lanes are longer: it stays at one bar)
     pj.rowLen = pj.nRowEvents = 0;
     rowSlotInsert(pj, 0, 0);
     pj.row[0].times = 2;
@@ -314,6 +315,7 @@ void songCard() {
     Project& pj = *r.pj;
     r.tp.cards = CardTable{};
     pj.grounds[0].bars = 1;
+    pj.grounds[0].fitted = 0;   // (as in songRow)
     pj.rowLen = pj.nRowEvents = 0;
     rowSlotInsert(pj, 0, 0);
     pj.row[0].times = 16;
