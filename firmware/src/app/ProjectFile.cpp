@@ -8,6 +8,7 @@
 
 #include "app/CostBridge.h"
 #include "app/OldSynth.h"
+#include "app/SongMoves.h"
 #include "engines/ColourParams.h"
 #include "engines/Metal.h"
 #include "engines/Prism.h"
@@ -752,6 +753,7 @@ void getRow(Cur& c, Project& pj) {
 // AUTO: the song's knob moves (count, record size, records), written after ROW, whose slots they are in.
 // A song with a move that jumps has a byte more in each: a build before it reads the rest, and glides there.
 constexpr int kMoveBytes = 10;
+enum : uint8_t { kMovesSampler = 1, kMovesNow = kMovesSampler };   // what plays, written last. 0 (or nothing): a take kept a sampler's knobs and they played nothing
 void putMoves(Out& o, const Project& pj) {
     bool jumps = false;
     for (int i = 0; i < pj.moves.n; ++i) jumps = jumps || pj.moves.v[i].jump;
@@ -762,6 +764,7 @@ void putMoves(Out& o, const Project& pj) {
         o.u8(m.slot); o.u16(m.step); o.u8((int)m.kind); o.u16(m.unit); o.u8(m.index); o.u8(m.at); o.u16(m.value);
         if (jumps) o.u8(m.jump);
     }
+    o.u8(kMovesNow);
 }
 void getMoves(Cur& c, Project& pj) {
     const int n = c.u16(0), bytes = c.u8(0);
@@ -776,6 +779,9 @@ void getMoves(Cur& c, Project& pj) {
         }
         q.skip();
     }
+    if (c.u8(0) >= kMovesSampler) return;
+    for (int i = pj.moves.n - 1; i >= 0; --i)   // the song stays as it was heard
+        if (pj.moves.v[i].kind == MoveKind::Sound && pj.moves.v[i].unit == core::unit::Sampler) movesCut(pj.moves, i, i + 1);
 }
 // DECK: the project's own cards (app/Mint.h). The count so far, then a record per card: its id, slot and LIFE, the name's size and the name,
 // then its moves (count, record size, records). A move's kind and target are CardDo and CardTarget by value (append-only); sanitize drops
