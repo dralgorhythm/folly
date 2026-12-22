@@ -5,6 +5,7 @@
 // chords differs from the pass before.
 //   ctest --test-dir tests/build -R starters
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <algorithm>
@@ -118,6 +119,34 @@ void keepDrums(app::Project& pj) {
             break;
         }
     }
+}
+
+// ENERGY (W49): what a player hears at each of its four levels, counted in hits over eight bars. Each level plays more than the one under it by
+// kMoreHits at least, so a turn of the knob is heard, and at BREAK the kick has gone or thinned, so there is something to come back to.
+constexpr float kMoreHits = 1.08f;
+constexpr float kBreakKick = 0.55f;   // of the hits it has at GROUND, at most
+// Their threads are writing these (the demo set's trials, the dance pack). This list only gets shorter.
+constexpr uint16_t kOwesEnergy[] = {1, 55, 57};
+
+void energyLevels(app::Project& pj, const app::StarterDef& s, const char* name) {
+    using namespace app;
+    Ground& g = pj.grounds[0];
+    int all[cap::kRanks] = {}, kick[cap::kRanks] = {};
+    uint32_t mark = 0;
+    for (int e = 0; e < cap::kRanks; ++e) {
+        g.rest = (uint8_t)e;
+        const Sink k = play(pj, s.bpm);
+        for (int l = 0; l < cap::kLanes; ++l) all[e] += k.hits[l];
+        if ((Role)pj.sounds[0].role == Role::Kick) kick[e] = k.hits[0];
+        if (e == s.rest) for (size_t i = 0; i < k.pitches.size(); ++i) mark = (mark * 31u + (uint32_t)k.pitches[i]) * 31u + (uint32_t)k.frames[i];
+        if (getenv("ENERGY_LANES")) { printf("   %d:", e); for (int l = 0; l < s.nLanes; ++l) printf(" %3d", k.hits[l]); printf("\n"); }
+    }
+    g.rest = s.rest;
+    printf("%-16s ENERGY, hits: %4d %4d %4d %4d, kick %2d %2d %2d %2d; at rest (%d) %08x\n", name, all[0], all[1], all[2], all[3], kick[0], kick[1], kick[2], kick[3], s.rest, (unsigned)mark);
+    if (std::find(std::begin(kOwesEnergy), std::end(kOwesEnergy), s.card) != std::end(kOwesEnergy)) return;
+    for (int e = 1; e < cap::kRanks; ++e)
+        CHECK((float)all[e] >= (float)all[e - 1] * kMoreHits, "%s: ENERGY at level %d plays %d hits, one under it %d: write `when` in its brief (tools/starters.py)", name, e, all[e], all[e - 1]);
+    if (s.rest != EN_BREAK) CHECK((float)kick[EN_BREAK] <= (float)kick[EN_GROUND] * kBreakKick, "%s: the kick stays at BREAK, %d hits of %d", name, kick[EN_BREAK], kick[EN_GROUND]);
 }
 
 }  // namespace
@@ -240,6 +269,8 @@ int main() {
             if (l < s.nLanes) CHECK(sink.hits[l] > 0, "%s: lane %d (%s) sounds within %d bars", name, l + 1, l < kit->nSounds ? kKitSounds[kit->sound0 + l].preset : s.cardKit, kBars);
             else CHECK(sink.hits[l] == 0, "%s: empty lane %d is silent", name, l + 1);
         }
+
+        energyLevels(pj, s, name);
 
         // it changes as it goes on (D10); one with no world is a plain loop to build on
         if (s.worlds[0].type != core::kNoUnit) {
