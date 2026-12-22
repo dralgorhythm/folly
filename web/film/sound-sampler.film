@@ -1,0 +1,19 @@
+# What the start page plays when SAMPLER is tapped.
+title SAMPLER
+press PROJECTS
+turn ROW to EMPTY SONG
+press OK
+wait .5
+press HOME
+wait 1
+roll
+press LANE 8
+wait .12
+press LANE 10
+wait .12
+press LANE 9
+wait .12
+press LANE 10
+wait .12
+wait 1
+cut

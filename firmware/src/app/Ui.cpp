@@ -1571,7 +1571,7 @@ void Ui::loadPlaying(int i) {
     n.on = true;
     n.slot = (int16_t)i;
     n.bar = tp_.gstep / cap::kStepsPerBar;
-    if (i < 0) makeFactoryProject(i + kFactoryProjects, next);   // (the firmware's own: nothing can go wrong with it)
+    if (i < 0) makeFactoryProject(i + kFactoryProjects, next, card_.kits());   // (the firmware's own: nothing can go wrong with it)
     else {
         // read first: a slot that cannot be read changes nothing, and what plays plays on
         int missing = 0;
@@ -1586,6 +1586,7 @@ void Ui::loadPlaying(int i) {
         n.fellBack = card_.loadFellBack();
         n.reset = (int16_t)oldSoundsConverted();
     }
+    next.clock = pj_.clock;   // (what the band follows is the stage's: a song kept with CLOCK on MIDI would wait here for a clock nobody sends)
     nextSong_ = n;
     card_.songWaits(&next);
     say(Toast::SongNext, next.name);
@@ -2450,10 +2451,11 @@ void Ui::writeRecorded() {
     };
     while (tp_.recorded.pop(h)) {
         if (h.lane >= kLanes) continue;
-        const uint16_t key = h.key < kLanes ? (uint16_t)(1u << h.key) : (uint16_t)0;
+        const uint32_t key = h.key < kLanes * 2 ? 1u << h.key : 0u;
+        if (songOn() && !h.gate) { if (!takeSaid_) { takeSaid_ = true; say(Toast::TapsNotKept); } continue; }   // (a MIDI key's, over the song: playLane says it for a lane key)
         if (h.gate) {   // the key is up: the note it wrote is as long as it was held
             if (!(keysRec_ & key)) continue;
-            keysRec_ &= (uint16_t)~key;
+            keysRec_ &= ~key;
             Ground& g = pj_.grounds[h.ground];
             const int len = g.lanes[h.lane].len;
             if (!len || !writesOwn(g.lanes[h.lane])) continue;
@@ -2463,7 +2465,7 @@ void Ui::writeRecorded() {
             st.gate = gateLen(h.gate) > len * kGatePerStep ? gateOf(len * kGatePerStep) : h.gate;
             continue;
         }
-        keysRec_ &= (uint16_t)~key;
+        keysRec_ &= ~key;
         LaneHead& ln = pattern().lanes[h.lane];
         if (ln.len == 0) { other = h.lane; continue; }
         if (!writesOwn(ln)) {
@@ -2618,6 +2620,20 @@ void Ui::kitSettles() {
     settleKitSwap(pj_, tp_, engine_);
 }
 
+// The Ground on show is as long as what is in it, until BARS says otherwise (Ground::fitted): a four-bar tune is heard whole, here and in the song
+// (Model.h, barsToFit). Not under a card, TEMP or a take, which hold lengths and count bars.
+DBOY_COLD void Ui::fitGround() {
+    if (tp_.draft.on || tp_.cards.any() || tp_.temp.held || recLatched_ || show_.on || exportSess_.running() || undo_.away()) return;
+    const int bars = barsToFit(pj_, tp_.pat);
+    if (bars == pattern().bars) return;
+    {
+        const AudioHold hold(engine_);
+        fitBars(pj_, tp_.pat, bars);
+    }
+    undo_.follows();   // (what made it longer takes it back)
+    dirty();
+}
+
 void Ui::tick() {
     if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; homeCount_ = 0; if (temp_.byPedal()) morphTo(morphAt_); else say(Toast::KitTookTweak); }   // (a pedal sweeps the new one)
     songTick();   // (first: the journal must not look at a song half in)
@@ -2628,7 +2644,9 @@ void Ui::tick() {
     else songKitStage(pj_, tp_);
     if (songKitSeen_ != tp_.songKit.moved) { songKitSeen_ = tp_.songKit.moved; engine_.wavesChanged(); ensurePage(); dirty(); }   // the song changed the kit
     settle();
+    tp_.recKeys = recOn() && tp_.playing;
     writeRecorded();
+    fitGround();
     takeTick();
     if (tp_.knobs.moved != seenKnobs_) { seenKnobs_ = tp_.knobs.moved; dirty(); }
     if (tp_.knobs.full != seenFull_) { seenFull_ = tp_.knobs.full; say(Toast::SongKnobsFull); }

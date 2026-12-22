@@ -175,7 +175,7 @@ Written by the S09 stream from audit 03 (canonical copy: `tests/worlds/Aftershoc
 the demo deputy 2026-12-19 with three additions:
 
 - **Mischief never outshouts the shock:** at any Mischief, no echo is louder than its shock, and a roll has at most
-  twice its Mischief-0 hit count.
+  twice its Mischief-0 hit count. (W79: a flare jumps at least a third of the way to its shock, and drags its next flight by up to an eighth.)
 - **Every roll ends:** at Mischief 0, every roll is silent within 4 bars of its shock, every preset, extreme DRIFT.
 - **Dense input stays tidy:** with a shock on every 16th, host drops 0, 3 to 64 hits a bar, no channel under the
   6-tick gap.
@@ -200,7 +200,9 @@ channels lands at phrase ends, STAB's cutoff listens to Tension). 8 × 8, HOLD e
 - **Tension loads and lets go.** Rescaled Tension never falls inside a held phrase, rises by at least 30% of full
   scale across it, and drops by at least 40% of full scale on a release at least twice the median.
 - **Contract rules:** Energy subset (rank = wave number; Energy never changes POUR, design §3); no channel under the 6-tick gap; velocity ≤ 127; state
-  ≤ 128 B; CYCLE with Mischief 0 loops exactly; Mischief changes the drop site only.
+  ≤ 128 B; CYCLE with Mischief 0 loops exactly; Mischief changes the drop site and how hard
+  a thrown grain lands, never when, and no grain is louder than 96 (W79: a site alone could not be
+  heard in Landslide).
 - **Demo content (mine, not the kernel's):** the demo's seed is chosen so the phrase ending bar 64 has the
   largest release in the set.
 
@@ -238,7 +240,8 @@ rank ≤ r + 1, ticks and channels exact. Three named readings, each moving at l
 bars (whichever is shorter) in at least one preset; a reading the world marks flat is exempt. A dead reading makes a dead
 LISTEN, and the demo leans on listens (feel test 10).
 
-- **Loom.** (1) Readings: in Herringbone, TENSION (the longest float) spans at least 25% of full scale over one period, and
+- **Loom.** Mischief (W79): at 127 at most 1 in 8 warp-picks change; an added hit is at rank 1 and velocity 64 or less, so GROUND
+  hears it and BREAK stays clean; no crossing on a beat goes missing. (1) Readings: in Herringbone, TENSION (the longest float) spans at least 25% of full scale over one period, and
   PHASE rises monotonically through each repeat and falls once at its end. Tabby may mark TENSION flat. (2) Accent
   hierarchy: the rank-0 crossings' mean velocity is at least 16 above the mean of ranks 2 and up, so the comb is heard and
   SHIFT + FILL thins to the beat of the weave rather than to a smear. (3) The strum: within one pick, the hits are spread

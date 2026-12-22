@@ -25,6 +25,7 @@ void WorldSlots::startSlot(Run& r, int s, int gi, core::Tick at) {
     const WorldSetup& ws = pj_.grounds[gi].worlds[s];
     worlds::start(r.slot, worlds::find(ws.type), ws.seed, ws.knobs);
     r.slot.mischief = ws.mischief;
+    r.slot.shyMischief = ws.shyMischief;
     worlds::setCycle(r.slot, ws.cycle);
     r.type = ws.type;
     r.ground = (uint8_t)gi;
@@ -170,6 +171,7 @@ void WorldSlots::tick(int s, bool home, Tap tap, void* ctx, uint32_t nowMs) {
         const uint8_t* k = home ? shadow_[s].home : ws.knobs;   // (TEMP's home copy: the knobs as they were)
         memcpy(r.slot.knobs, k, sizeof(r.slot.knobs));
         r.slot.mischief = home ? shadow_[s].home[cap::kWorldKnobs] : ws.mischief;
+        r.slot.shyMischief = ws.shyMischief;
     }
     worlds::WorldHit in[cap::kHitsPerChannelPerStep];
     const int nIn = ws.hear < kLanes ? heardBy(s, home, ws.hear, w, in, cap::kHitsPerChannelPerStep) : 0;

@@ -11,6 +11,7 @@
 
 #include "app/Model.h"
 #include "app/SongMoves.h"
+#include "core/Cold.h"
 #include "core/Landing.h"
 
 namespace app {
@@ -117,7 +118,7 @@ inline int rowSlotClear(Project& pj, int s) {
 // Ground `g` was `was` bars long and has its bars now (L5): in every slot that plays it, a change and a knob move keep their time round and
 // their place in it, so what was heard on the 4th time round still is. One whose place is past the Ground's new end goes: returns how many.
 // (One past its slot's last time round stays past it.) Audio held: the sequencer reads both lists at its step lines.
-inline int rowGroundBars(Project& pj, int g, int was) {
+DBOY_COLD inline int rowGroundBars(Project& pj, int g, int was) {
     const uint32_t from = (uint32_t)was * cap::kStepsPerBar, to = (uint32_t)pj.grounds[g].bars * cap::kStepsPerBar;
     if (from == to || !from) return 0;
     const auto place = [&](uint8_t slot, uint16_t& step) {   // false: it fell off

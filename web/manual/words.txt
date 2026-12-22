@@ -183,7 +183,7 @@ EXPORT: What to make: a WAV, stems, or a MIDI file.
 [DECK SONG]
 GROUND: Which Ground the picked part plays.
 TIMES: How many times it plays before the song moves on.
-BARS: How many bars that Ground is long. Making it shorter erases nothing.
+BARS: How many bars that Ground is long. Until you turn it, it is as long as its longest lane or its chords. In a song it grows with them and never gets shorter by itself. Making it shorter erases nothing.
 TEMPO: SONG, or OWN to give that Ground a tempo and a swing of its own. {{key:HOME}}'s TEMPO and SWING then turn only that Ground.
 LOOP: At the end, start again or stop.
 STARTER: The Starter that {{key:SHIFT}} with {{key:OK}} deals onto this part's Ground.
