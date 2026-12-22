@@ -111,6 +111,7 @@
     X(Minted, "MINTED @")                                   \
     X(DeckFull, "# MINTED")                                 \
     X(CardGone, "@ GONE")                                   \
+    X(SongPlaysCard, "THE SONG PLAYS IT")                   \
     X(NameDoesNothing, "@ DOES NOTHING HERE")               \
     X(NameNow, "@ NOW")                                     \
     X(NameAtBar, "@ AT THE BAR")                            \

@@ -465,6 +465,30 @@ static void testSongKit() {
         KitRig clean;
         ok(same(*r.pj, *clean.pj), "lifted while the song's kit is on, it is off the player's sounds as well");
     }
+    {   // a MORPH pedal down through it all, moved on each kit: the player's own sounds are at home after, and UNDO takes the mute alone
+        KitRig r;
+        const auto pedal = [&](int v) { r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)midi::ControlMap::kMorphCC, (uint8_t)v}); r.ui->midiKnobs(); r.go(4); };
+        r.key(Key::Mixer);
+        r.ui->keyDown(Key::StepK); for (int e = 0; e < 4; ++e) r.ui->turn(e, -9); r.ui->keyUp(Key::StepK);
+        r.go(4);
+        r.ui->undoing().start(); *was = *r.pj;
+        pedal(64);
+        ok(r.ui->tempHeld() && !same(*r.pj, *was), "(the pedal is down)");
+        const int undos = r.ui->undoing().undos();
+        r.play(0); r.to(5); pedal(90); r.to(17);
+        ok(r.tp.songKit.on == 2, "(the song's kit is on)");
+        copyClean(*r.pj, r.tp, r.sv, *copy);
+        ok(same(*copy, *was), "a save has the player's own sounds, at home");
+        pedal(30); r.to(35); pedal(100); r.to(50); pedal(70);
+        r.stop(); r.sv.now += 5000; r.go(400);
+        ok(r.ui->undoing().undos() == undos, "neither the kits nor the pedal left a gesture");
+        r.ui->keyDown(Key::Mute); r.ui->layerDown(4); r.ui->layerUp(4); r.ui->keyUp(Key::Mute);
+        r.go(400);
+        ok(r.pj->sounds[4].mute != was->sounds[4].mute, "(a mute)");
+        r.undo();
+        pedal(0);
+        ok(same(*r.pj, *was), "the pedal at rest: the song as it was");
+    }
     {   // the same with TEMP: what it moved on the player's sounds is home before they are put away
         KitRig r; *was = *r.pj;
         r.play(0); r.to(2);
