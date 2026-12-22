@@ -1,0 +1,131 @@
+// Songs saved by the builds that have been on a card open today and sound the same (release review O2): one file from each (tests/storage/fixtures,
+// saved by that build), with every engine it had and what has changed since: CATHODE sounds with locks (K6), DRIVE and BITS on lanes and on steps,
+// and COMP on. Each lane alone and the whole mix, against the level that build itself played them at (old_songs.txt).
+// A change to an engine, an effect or the file that fails this has to convert old files on load (app/ProjectFile.cpp), not to move these numbers.
+//   ctest --test-dir tests/build -R old_songs
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <memory>
+#include <vector>
+
+#include "PresetHost.h"
+#include "app/Model.h"
+#include "app/ProjectFile.h"
+#include "app/SampleLib.h"
+#include "audio/Instrument.h"
+#include "engines/ColourParams.h"
+#include "engines/Prism.h"
+
+using namespace app;
+
+namespace {
+constexpr double kRate = 44100.0, kSeconds = 4.0;
+constexpr int kBlock = 32;
+constexpr double kLaneOff = 1.0, kConvertedOff = 3.5, kMixOff = 2.0;   // dB: how far a lane, a lane that was CATHODE and the mix may move
+
+int gChecks = 0, gFailed = 0;
+void ok(bool good, const char* song, const char* what) {
+    ++gChecks;
+    if (!good) { ++gFailed; printf("FAIL  %s: %s\n", song, what); }
+}
+
+struct FileSource : ByteSource {
+    FILE* f;
+    explicit FileSource(FILE* file) : f(file) {}
+    bool read(void* out, size_t n) override { return fread(out, 1, n, f) == n; }
+};
+
+struct Rig {
+    SampleLib lib;
+    std::vector<int16_t> store = std::vector<int16_t>(kFactoryFrames);
+    Rig() { buildFactorySamples(lib, store.data(), store.size()); }
+    double level(const Project& song, int only) {   // RMS dBFS of the song with lane `only` alone (-1: all of them)
+        auto pj = std::make_unique<Project>(song);
+        if (only >= 0) {
+            for (int l = 0; l < kLanes; ++l) pj->sounds[l].mute = l != only;
+            pj->fx.comp[0] = 0;   // (alone, a lane would sit at another point of the compressor's curve)
+        }
+        Transport tp;
+        auto inst = std::make_unique<audio::Instrument>();
+        inst->init(kRate, *pj, tp, lib);
+        tp.playing = 1;
+        tp.playGen = 1;
+        float l[kBlock], r[kBlock];
+        double sum = 0;
+        const int blocks = (int)(kSeconds * kRate / kBlock);
+        for (int b = 0; b < blocks; ++b) {
+            inst->beginBlock();
+            inst->render(l, r, kBlock);
+            for (int i = 0; i < kBlock; ++i) sum += l[i] * l[i] + r[i] * r[i];
+        }
+        return 10 * log10(sum / (2.0 * blocks * kBlock) + 1e-12);
+    }
+};
+
+void song(Rig& rig, const char* name, const double* was) {
+    char path[512], line[128];
+    snprintf(path, sizeof path, "%s/%s_song.nmpj", DBOY_STORAGE_FIXTURES, name);
+    FILE* f = fopen(path, "rb");
+    ok(f != nullptr, name, "the file is there");
+    if (!f) return;
+    auto pj = std::make_unique<Project>(), scratch = std::make_unique<Project>();
+    FileSource src(f);
+    int missing = 0;
+    const bool read = readProject(src, *scratch, *pj, &rig.lib, &missing);
+    fclose(f);
+    ok(read && !missing, name, "it opens, with every sample");
+    if (!read) return;
+    const int converted = oldSoundsConverted();
+    ok(converted == (strcmp(name, "k6") ? 0 : 3), name, "K6's three CATHODE sounds are converted, and no other build has any");   // count-ok: lanes 1, 4 and 10
+    const auto wasOldSynth = [&](int l) { return converted && (l == 0 || l == 3 || l == 9); };                                  // count-ok: the same lanes
+
+    // what a load turns into something else, by name
+    namespace col = engines::colour;
+    namespace pr = engines::prism;
+    const Ground& g = pj->grounds[0];
+    if (converted) {
+        const Sound& s = pj->sounds[9];
+        ok(s.engine == core::unit::Prism && s.params[pr::STACK] == 3 && s.params[pr::SUB] > 0 && s.params[pr::O2_LEVEL] != 0 && s.params[pr::FTYPE] == pr::kLadder && s.colour[col::PAN] > 500,
+           name, "lane 10 keeps its stack, its sub, its second oscillator, the ladder and its place");
+        ok(lockValue(g, stepPos(0, 4), pr::CUTOFF, -1) > pj->sounds[0].params[pr::CUTOFF], name, "a CUTOFF lock opens PRISM's");
+        ok(lockValue(g, stepPos(0, 8), kLockColour + col::LEVEL, 1000) < pj->sounds[0].colour[col::LEVEL] - 40, name, "an AMP LEVEL lock turns its step down");
+    } else if (strcmp(name, "dec22")) {
+        ok(lockValue(g, stepPos(4, 4), kLockColour + col::LEVEL, -999) > pj->sounds[4].colour[col::LEVEL] + 50, name, "a DRIVE lock keeps its step's loudness");
+        ok(lockValue(g, stepPos(2, 6), kLockColour + col::BITS, -1) == col::bitsFromOld(900), name, "a BITS lock names the same depth");
+    } else {
+        ok(lockValue(g, stepPos(4, 4), kLockColour + col::LEVEL, -999) == -999 && lockValue(g, stepPos(2, 6), kLockColour + col::BITS, -1) == 900, name, "today's locks load as they are");
+    }
+
+    for (int l = -1; l < kLanes; ++l) {
+        const double now = rig.level(*pj, l), then = was[l < 0 ? kLanes : l], limit = l < 0 ? kMixOff : wasOldSynth(l) ? kConvertedOff : kLaneOff;
+        snprintf(line, sizeof line, "%s %d plays at %.1f dB, %.1f in its own build (%+.1f, %.1f allowed)", l < 0 ? "the mix, not lane" : "lane", l + 1, now, then, now - then, limit);
+        ok(fabs(now - then) <= limit, name, line);
+        if (getenv("DBOY_VERBOSE")) printf("%s: %s\n", name, line);
+    }
+}
+}  // namespace
+
+int main() {
+    shippedPresets();
+    Rig rig;
+    FILE* f = fopen(DBOY_STORAGE_FIXTURES "/old_songs.txt", "r");
+    if (!f) { printf("no old_songs.txt\n"); return 1; }
+    char line[256], name[16];
+    int songs = 0;
+    while (fgets(line, sizeof line, f)) {
+        if (line[0] == '#') continue;
+        double was[kLanes + 1];
+        int at = 0, used = 0;
+        if (sscanf(line, "%15s%n", name, &at) != 1) continue;
+        int n = 0;
+        while (n <= kLanes && sscanf(line + at, "%lf%n", &was[n], &used) == 1) { at += used; ++n; }
+        ok(n == kLanes + 1, name, "a level for every lane and the mix");
+        if (n == kLanes + 1) { song(rig, name, was); ++songs; }
+    }
+    fclose(f);
+    ok(songs == 4, "old_songs.txt", "K6, K7, K8 and 2026-12-22");   // count-ok: the builds whose files Jordan has; a new card adds one
+    printf("%d checks, %d failed\n", gChecks, gFailed);
+    return gFailed != 0;
+}

@@ -1,0 +1,6 @@
+# What tests/storage/fixtures/k*_song.nmpj sounded like in the build that saved it: RMS over 4 s, dBFS, each lane alone (COMP off), then the mix (COMP on).
+# Made once, with the builds on the card: K6 5bfe65b4, K7 8e7ace8f, K8 1253112e, and main on 2026-12-22, 8ce03546. Never regenerate it from a later build.
+k6 -56.6 -17.2 -56.2 -53.7 -22.2 -27.6 -38.6 -35.6 -31.3 -49.1 -18.5
+k7 -53.8 -17.8 -57.5 -53.8 -18.0 -28.2 -39.1 -36.6 -32.3 -27.7 -18.6
+k8 -53.8 -17.8 -58.7 -53.8 -20.2 -29.8 -39.1 -36.6 -33.8 -27.3 -16.9
+dec22 -53.8 -30.0 -58.4 -53.8 -27.8 -29.8 -39.1 -36.6 -33.8 -27.3 -20.5

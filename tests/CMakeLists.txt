@@ -422,6 +422,13 @@ target_compile_definitions(starter_level_test PRIVATE DBOY_COST_LEAN=1 DBOY_GOLD
 target_link_libraries(starter_level_test PRIVATE fw_dsp)
 target_compile_options(starter_level_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME starter_level COMMAND starter_level_test)
+# Songs saved by the builds that have been on a card open and sound the same (O2).
+add_executable(old_songs_test app/test_old_songs.cpp ${_render_srcs})
+target_include_directories(old_songs_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_definitions(old_songs_test PRIVATE DBOY_COST_LEAN=1 DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures")
+target_link_libraries(old_songs_test PRIVATE fw_dsp)
+target_compile_options(old_songs_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME old_songs COMMAND old_songs_test)
 # The card kits' bench (M27): tools/card_kits.py writes, levels and plays content/kits/card.json through it. Not a test.
 add_executable(card_kit app/card_kit.cpp ../firmware/src/audio/WaveBanks.cpp $<FILTER:$<TARGET_PROPERTY:demo_listen_test,SOURCES>,EXCLUDE,test_demo_listen>)
 target_include_directories(card_kit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
