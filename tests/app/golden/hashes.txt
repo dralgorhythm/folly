@@ -40,7 +40,7 @@ mark_ready 62babbd3ed98c968
 metal_body 9a3604e6d7c11bdd
 metal_excite 6110442c2a58002a
 mix1 ed1837fc1876bef7
-mix_demo e4837ccc6adcc809
+mix_demo ddcba020ee0c8af7
 mix_solo afa8d0f32c8e8d76
 modal_body ba00614ec80207d7
 modal_excite e07fd2f9c1149adb
@@ -57,8 +57,8 @@ picker-play d44b482d492316af
 picker-sound 0f04f8eb5737bf47
 picker-step 3ae771fccac3e9c4
 play 7b3148aa4f491e0b
-play_demo daef57ac9b7e4c1b
-play_demo_on 70cd64f0aa12283d
+play_demo 3400f06f6a90b6f6
+play_demo_on 4686037169a45308
 play_sel dd2e402d6d0a2fbf
 prism_amp 08ab5edb2130f2ee
 prism_amp_play 48a6e1f1999e9ba1

@@ -5938,7 +5938,7 @@ static void testKickHoldsTheFloor() {
     static Project pj;
     makeDefaultProject(pj);
     ok(pj.grounds[0].lanes[7].energy == ER_ACCENT && pj.grounds[0].lanes[8].energy == ER_BOTH, "the boot kit's kick accents, its snare rolls too");
-    makeDemo(pj);
+    ok(makeDemo(pj), "every engine preset the demo set names exists");
     ok(pj.grounds[0].lanes[0].energy == ER_ACCENT && pj.grounds[3].lanes[0].energy == ER_ACCENT, "the demo set's kick accents on every Ground");
     ok(pj.grounds[0].lanes[1].energy == ER_BOTH, "the demo set's clap rolls");
     makeStressProject(pj);

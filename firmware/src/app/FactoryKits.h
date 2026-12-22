@@ -42,9 +42,12 @@ struct FactoryKitDef {
 
 constexpr int kFactoryKitCount = (int)(sizeof(kFactoryKits) / sizeof(kFactoryKits[0]));
 
+// A new sound playing the engine's own preset `name`. False when there is none: the sound is then the engine's plain one. A new engine needs
+// its line in presetValues (FactoryKits.cpp).
+bool enginePreset(Sound& s, core::UnitId engine, const char* name);
 const FactoryKitDef* factoryKit(int id);   // nullptr: no such kit
 // Lane `lane`'s sound of kit `k` (silent past its sounds), with a new sound's MIDI channel and note (applyKitSound keeps the lane's own).
-// False when its preset is not found: the sound is then the engine's plain one. A new engine needs its line in presetValues (FactoryKits.cpp).
+// False when its preset is not found: the sound is then the engine's plain one.
 bool factoryKitSound(const FactoryKitDef& k, int lane, Sound& out);
 // The whole kit, its effects the defaults. False when there is no kit `id`.
 bool factoryKitInto(int id, Kit& out);
