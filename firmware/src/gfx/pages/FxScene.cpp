@@ -211,8 +211,9 @@ void chorusReef(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t ac
     const float depth = real(FX_CHORUS, v, 1) / 100.0f, late = real(FX_CHORUS, v, 2), fb = real(FX_CHORUS, v, 3) / 100.0f, apart = 0.5f * kTurn * real(FX_CHORUS, v, 4) / 100.0f, back = real(FX_CHORUS, v, 7) / 100.0f, tone = v[5] / 127.0f;
     const scenes::Turn turn{f.turnMs, f.turnWay};
     // the daylight: its shafts, and the dark under them
+    const float murk = 1.0f - floorf(16.0f * tone + 0.5f) / 16.0f;   // in sixteenths: it is the whole sea drawn again, and the shafts show every click
     for (int i = 0; i < 4; ++i) {   // count-ok: four depths of murk
-        const int dark = nearest(230.0f * (1.0f - tone) * (0.35f + 0.2f * (float)i));
+        const int dark = nearest(230.0f * murk * (0.35f + 0.2f * (float)i));
         cv.fill(0, kSurface + 3 + i * 111, kWidth, 111, 0x081420, dark);
     }
     const int reach = nearest(330.0f * tone);

@@ -4,7 +4,7 @@
 //
 // Two halves, and every byte of a Project is in exactly one of them or is runtime (the asserts below):
 //   - first(): what a step can read in the new song's first bar. The audio interrupt's, on the bar line: tempo, swing, key, scale and master,
-//     the ten sounds, the effects, the first Ground, and the slice maps, loop fits and phrases either song uses.
+//     the ten sounds, the effects, the Ground it starts on, and the slice maps, loop fits and phrases either song uses.
 //   - rest(): the other Grounds, the song row, the knob moves, the hand, the minted cards, the name. The main loop's, straight after, a piece
 //     under a hold of its own: nothing reads them until a Ground is queued, a row runs or a key is pressed, and the landing leaves none of
 //     those on.
@@ -25,6 +25,8 @@ struct SongSwapLog {
     volatile uint8_t landed = 0;    // changes landed (sequencer): the first half is done
     uint8_t settled = 0;            // landings the main loop has finished
     Project* other = nullptr;       // the song that waits, then the one that left. Null: this build keeps none (songs change stopped)
+    volatile uint8_t ground = 0;    // the Ground the song that waits starts on (main loop): its first, or the one UNDO left it on
+    volatile uint8_t left = 0;      // the Ground the song that left was on (sequencer, before `landed`)
     bool waits() const { return posted != landed; }
 };
 
@@ -61,12 +63,12 @@ constexpr size_t kHeadFrom = offsetof(Project, bpm), kHeadTo = offsetof(Project,
 constexpr size_t kTailFrom = offsetof(Project, nRowEvents), kTailTo = offsetof(Project, kit);   // the row's counts
 
 // The audio interrupt's half (or the main loop's with the audio held). Returns the bytes that changed places, for the cost's test.
-DBOY_COLD inline size_t first(Project& a, Project& b) {
+DBOY_COLD inline size_t first(Project& a, Project& b, int ground = 0) {
     size_t n = kHeadTo - kHeadFrom;
     exchange((uint8_t*)&a + kHeadFrom, (uint8_t*)&b + kHeadFrom, n);
     exchange(a.sounds, b.sounds);
     exchange(a.fx, b.fx);
-    exchange(a.grounds[0], b.grounds[0]);
+    exchange(a.grounds[ground], b.grounds[ground]);
     exchange(a.kit, b.kit);
     exchange(a.clock, b.clock);
     n += sizeof a.sounds + sizeof a.fx + sizeof a.grounds[0] + sizeof a.kit + sizeof a.clock;
@@ -82,8 +84,8 @@ DBOY_COLD inline size_t first(Project& a, Project& b) {
 // The main loop's half, in pieces: piece `i` of kRestPieces. No piece is longer than a Ground.
 constexpr int kRestPieces = cap::kGrounds - 1 + 4;
 constexpr size_t kPiece = sizeof(Ground);
-inline void rest(Project& a, Project& b, int i) {
-    if (i < cap::kGrounds - 1) { exchange(a.grounds[i + 1], b.grounds[i + 1]); return; }
+inline void rest(Project& a, Project& b, int i, int ground = 0) {   // `ground`: the one first() took
+    if (i < cap::kGrounds - 1) { const int g = i < ground ? i : i + 1; exchange(a.grounds[g], b.grounds[g]); return; }
     switch (i - (cap::kGrounds - 1)) {
         case 0:
             exchange(a.name, b.name);

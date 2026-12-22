@@ -1991,6 +1991,50 @@ static void testLearn() {
         cc(r, 71, 127); cc(r, 71, 3);
         ok(!memcmp(&p0, r.pj, sizeof(Project)), "another engine on the lane: the controller waits");
     }
+    {   // a sampler lane: every knob of its pages but the sample learns, goes from end to end, and the screen follows
+        Rig r;
+        makeNewProject(*r.pj);
+        const int lane = 7;
+        ok(r.ui->project().sounds[lane].engine == core::unit::Sampler, "lane 8 plays a sample");
+        r.ui->ps.sel = lane;
+        int learned = 0;
+        std::string bad;
+        for (int page : kLanePageIds)
+            for (int e = 0; e < kParamsPerPage; ++e) {
+                const app::ParamDef& p = pageDef(page).p[e];
+                r.ui->ps.mode = Mode::Sound;
+                r.ui->ps.page = page;
+                if (!strcmp(p.name, "-")) continue;
+                const Project p0 = *r.pj;
+                learn(r, e);
+                const bool takes = has(r.toast(), "NOW MOVE");
+                if (memcmp(&p0, r.pj, sizeof(Project))) bad += std::string(" ") + p.name + " moved;";
+                if (takes == (p.unit == Unit::Sample)) { bad += std::string(" ") + p.name + ": " + r.toast() + ";"; continue; }
+                if (!takes) continue;
+                ++learned;
+                cc(r, 31, 64);
+                for (const int v : {0, 127}) {
+                    cc(r, 31, v);
+                    const int want = v ? samplerMax(page, e) : p.min, now = r.pj->sounds[lane].params[lanePageIndex(page) * kParamsPerPage + e];
+                    app::Text shown;
+                    formatParam(shown, page, e, want, &r.ui->samples());
+                    if (now != want) bad += std::string(" ") + p.name + " at " + std::to_string(v) + " is " + std::to_string(now) + ";";
+                    if (page != PG_LOOP && r.val(e) != shown.c_str()) bad += std::string(" ") + p.name + " shows " + r.val(e) + ", not " + shown.c_str() + ";";
+                }
+            }
+        ok(learned == 51 && bad.empty(), "a sampler's knobs learn: " + std::to_string(learned) + bad);
+        // GRID by a controller cuts the sample again, as by hand
+        makeNewProject(*r.pj);
+        r.ui->ps.page = PG_SLC;
+        learn(r, SLC_GRID); cc(r, 31, 0);
+        learn(r, SLC_MODE); cc(r, 32, 64);
+        const auto settle = [&] { for (int i = 0; i < 10; ++i) { r.sv.now += 60; r.ui->tick(); } const SliceMap* m = findSlices(*r.pj, r.pj->sounds[lane].params[0]); return m ? (int)m->count : 0; };
+        cc(r, 32, 0); cc(r, 32, 127);
+        const int before = settle();
+        cc(r, 31, 127);
+        const int after = settle();
+        ok(before > 0 && after > before, "a grid by a controller cuts again: " + std::to_string(before) + " slices, then " + std::to_string(after));
+    }
     {   // every place, every face, every knob: one value or a no, and a no is not silent
         Rig r;
         int learned = 0, not_ = 0, wrong = 0;

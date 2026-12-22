@@ -615,5 +615,6 @@ NoCardCopied: On the table, pick a card you made and press {{key:COPY}} first.
 CopiesOwnCards: Cards that come with Folly are in every song already. Only the ones you make need copying.
 PrintWantsAPass: Let the Ground play from its start to its end once. Then {{key:PRINT}} has all of it to keep.
 UndoAgainStops: The next thing to go back is a whole song, and the music is playing. Press {{key:UNDO}} again to stop and have it back.
+UndoOlder: The next thing to go back is more than half a minute old, and the music is playing. Press {{key:UNDO}} again if you mean it.
 RedoAgainStops: The same, the other way: {{key:SHIFT}} with {{key:UNDO}} once more stops the music and brings the later song back.
 ShiftForSynth: This lane plays samples, and there are none of this kind. Hold {{key:SHIFT}} and turn {{knob:SOUNDS/TYPE}} for a synth lane.
