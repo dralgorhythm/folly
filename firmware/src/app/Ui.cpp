@@ -407,8 +407,10 @@ void Ui::apply(const Bind& bd, int d) {
             fixPage();
         }
             break;
-        case B::Hits:
+        case B::Hits: {
+            const AudioHold hold(engine_);   // (written steps and the rhythm that takes their place change together)
             spreadHits(pattern(), ps.sel, laneHits(pattern(), ps.sel) + sg);
+        }
             break;
         default: break;
     }
