@@ -19,6 +19,9 @@ per folder so packs and your own samples never write the same file (the device r
 src/samples.json: "upstream" {name, repo, commit, licence, author, url}: where every file comes from; "prefix"; "caps" {ROLE: seconds}
 (a sample is cut there with a 20 ms fade); "samples" [{role, name, src, sha256}] (src: the path in the upstream repo; licence and author
 may be given per sample). The cut: fold to mono, 48 kHz, trim silence (sample_prep.py's trim), cap, normalise the peak to -1 dBFS, 16-bit.
+A sample that plays a note also gives "note" (its root, MIDI) and "cents" (what brings the recording onto that note; VCSL's names count octaves
+two ways, so both are measured), and may give "start", the seconds into the recording where it has begun to speak. It is brought to full scale
+before the trim, tuned, and faded over the last third of a second.
 
 A pack may also make its samples (M26: SHED's breaks, foley and voices): "upstreams" {key: as "upstream", or with "archive" {url, sha256} in
 place of repo and commit: a tar whose members are the files}, "sources" {alias: {up, src, sha256}}, and samples [{folder, role, name, make}]
@@ -45,7 +48,7 @@ FOLDERS = {"BREAK", "FOLEY", "VOX"}   # a made sample's folder, beside the role 
 LOOP_LIMIT = 8.0        # s: a loop is the cache's budget (design 16.5)
 MAX_MB = 6.0            # T45: the first factory pack, under 6 MB on the card
 FOLDER_LEN = 11         # the board's category name (app/SampleLib.h)
-FADE_S = 0.02
+FADE_S, NOTE_FADE_S = 0.02, 0.35   # s: a one-shot's end at its cap, and a note's, which rings on past it
 # LUFS of a role's phrase (tools/phrase_level.py) at COLOUR LEVEL and trim 0: about what the packs' files of that role had by themselves, so the
 # offsets go both ways. A sampler lane's start trim (app/Panel.cpp samplerStartTrim) is the way from here to content/engines/presets.json's targets.
 LEVELS = {"KICK": -31.0, "SNARE": -36.0, "HAT": -33.0, "RIDE": -33.0, "PERC": -34.0, "TOM": -34.0, "BASS": -25.0, "CHORD": -25.0, "LEAD": -25.0,
@@ -73,6 +76,8 @@ def aliases(s):
 
 
 def root_of(s):
+    if "note" in s:
+        return str(s["note"])
     return str(s["make"]["note"]) if s.get("make", {}).get("kind") == "vox" and s["role"] != "-" else None
 
 
@@ -91,6 +96,18 @@ def cut(raw_path, cap):
     return pcm_of(sp.trim(sp.resample(x, rate)), cap)
 
 
+def cut_note(raw_path, cap, s):
+    """A pitched sample's PCM: tuned onto its note, from where it speaks."""
+    import sample_prep as sp
+    x, rate = sp.read_wav(raw_path)
+    x = x[int(s.get("start", 0) * rate):]
+    y = sp.resample(x / max(1e-9, float(sp.np.max(sp.np.abs(x)))), rate * 2 ** (s["cents"] / 1200))
+    if s.get("start"):
+        n = sp.RATE // 200
+        y[:n] *= sp.np.linspace(0.0, 1.0, n)
+    return pcm_of(sp.trim(y), cap, fade=NOTE_FADE_S)
+
+
 def made(data, s):
     """A made sample's PCM (tools/sample_make.py), from its sources. A loop keeps its exact length: no trim, no fade."""
     import sample_make as sm
@@ -103,15 +120,15 @@ def made(data, s):
             src[a] = sp.trim(src[a])
     x = sm.make(s["name"], s["make"], src)
     x = x / max(1e-9, float(sp.np.max(sp.np.abs(x))))   # (a quiet recording: the trim's floor is under full scale)
-    return pcm_of(x if s["make"]["kind"] == "break" else sp.trim(x), cap_of(data, s), fade=s["make"]["kind"] != "break")
+    return pcm_of(x if s["make"]["kind"] == "break" else sp.trim(x), cap_of(data, s), fade=0 if s["make"]["kind"] == "break" else FADE_S)
 
 
-def pcm_of(x, cap, fade=True):
+def pcm_of(x, cap, fade=FADE_S):
     import sample_prep as sp
     np = sp.np
     n = min(len(x), int(cap * sp.RATE))
     x = x[:n].copy()
-    f = min(n, int(FADE_S * sp.RATE)) if fade else 0
+    f = min(n, int(fade * sp.RATE))
     if f:
         x[n - f:] *= np.linspace(1.0, 0.0, f)
     peak = float(np.max(np.abs(x))) if n else 0.0
@@ -145,7 +162,7 @@ def credits(data):
         return "\n".join(lines) + "\n"
     u = data["upstream"]
     lines += ["Every sound here comes from %s (%s), by %s, at commit %s, licence %s." % (u["name"], u["url"], u["author"], u["commit"], u["licence"]),
-              "Cut to one-shots (mono, 48 kHz, trimmed, capped, peak-normalised); nothing else was added.", "",
+              "Cut to one-shots (mono, 48 kHz, trimmed, capped, peak-normalised%s); nothing else was added." % (", tuned to the nearest semitone" if any("note" in s for s in data["samples"]) else ""), "",
               "file <- upstream path [licence, author where it differs]"]
     for s in data["samples"]:
         extra = []
@@ -195,6 +212,8 @@ def data_errs(data):
         names.add(key)
         if "make" not in s and (not s.get("src") or len(s.get("sha256", "")) != 64):
             errs.append("%s: no provenance (src and the upstream file's sha256)" % tag)
+        if "make" not in s and s.get("role") in ROLES - SHORT and not (isinstance(s.get("note"), int) and 24 <= s["note"] <= 96 and abs(s.get("cents", 99)) <= 60):
+            errs.append("%s: a sound that plays notes gives its note (MIDI) and the cents that tune it to it" % tag)
         cap, kind = cap_of(data, s), s.get("folder") or s["role"]
         limit = SHORT_LIMIT if kind in SHORT or kind == "FOLEY" else LOOP_LIMIT if kind == "BREAK" else None
         if limit and (cap is None or cap > limit):
@@ -316,7 +335,8 @@ def build(d):
     for s in data["samples"]:
         folder = folder_of(data, s)
         os.makedirs(os.path.join(tmp, folder), exist_ok=True)
-        pcm = made(data, s) if "make" in s else cut(fetch(data["upstream"], s), data["caps"].get(s["role"], 120))
+        cap = data["caps"].get(s["role"], 120) if "make" not in s else None
+        pcm = made(data, s) if "make" in s else cut_note(fetch(data["upstream"], s), cap, s) if "note" in s else cut(fetch(data["upstream"], s), cap)
         open(os.path.join(tmp, folder, s["name"] + ".wav"), "wb").write(wav_bytes(pcm))
         tags.setdefault(folder, []).append(tags_line(s["name"], s["role"], pcm, root_of(s), bpm_of(s)))
     for folder, t in tags.items():
@@ -375,6 +395,7 @@ def self_test():
         ("no sha256", {"samples": [dict(good["samples"][0], sha256="")]}),
         ("a Floor cap over 1.5 s", {"caps": {"KICK": 3.0}}),
         ("a name taken twice", {"samples": good["samples"] * 2}),
+        ("a melodic sound with no note", {"caps": {"LEAD": 1.0}, "samples": [dict(good["samples"][0], role="LEAD")]}),
         ("an unknown role", {"samples": [dict(good["samples"][0], role="KAZOO")]}),
         ("a folder name too long", {"prefix": "LONGPREFIX"}),
         ("no upstream commit", {"upstream": dict(good["upstream"], commit="")}),
