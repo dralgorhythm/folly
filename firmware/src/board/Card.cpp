@@ -36,7 +36,7 @@ constexpr size_t kAuditionFrames = 3u * 48000u;
 constexpr size_t kPathPool = 160u * 1024u;
 constexpr size_t kSectorBytes = 512;
 constexpr uint32_t kReadMs = 4;                    // how long one pass of the main loop reads a sample for: a key waits this long at most (and for one buffer more)
-constexpr size_t kClusterMapBytes = 256u * 1024u;  // the card check's map of the clusters: 2 M of them, 64 GB at the 32 KB a computer formats that size with
+constexpr size_t kClusterMapBytes = 256u * 1024u;  // the card check's map of the clusters, 2 M at a time: 64 GB at the 32 KB a computer formats that size with. A bigger card is walked again for the next 2 M
 
 static FIL gFile;                         // one, static, in AXI RAM (the SD DMA reaches it)
 static FIL gSample;                       // the sample being read in pieces, over many passes of the main loop
@@ -94,8 +94,10 @@ uint32_t gVolume = 0;   // counts the mounts: a file left open over one (PRISM's
 int gFaultStarts = 0;   // times the card was started again after a fault, since something last reached it whole
 
 bool gShipped = false;   // the card in the slot has a /FOLLY
+FRESULT gMounted = FR_OK;   // what the last mount said
 bool mountVolume() {
-    if (f_mount(&SDFatFS, SDPath, 1) != FR_OK) return false;
+    gMounted = f_mount(&SDFatFS, SDPath, 1);
+    if (gMounted != FR_OK) return false;
     ++gVolume;
     FILINFO fi;
     gShipped = f_stat("FOLLY", &fi) == FR_OK && (fi.fattrib & AM_DIR);
@@ -109,6 +111,33 @@ const char* shipped(char (&path)[N], const char* rest) {
     strcpy(path, gShipped ? "FOLLY/" : "CATHODE/");
     strncat(path, rest, N - strlen(path) - 1);
     return path;
+}
+
+app::Toast gWhy = app::Toast::None;   // why the last write failed, when the card itself is well
+
+// Every write goes through these two, so that a card with no room, or with something else under a name that is needed, is never "a card error"
+FRESULT openWrite(FIL& f, const char* path, BYTE how) {
+    const FRESULT r = f_open(&f, path, how);
+    if (r == FR_DENIED && SDFatFS.free_clst == 0) gWhy = app::Toast::CardFull;   // (a folder that would have had to grow)
+    if (r == FR_NO_PATH) gWhy = app::Toast::FolderNameTaken;                     // (a file has the name of the folder)
+    return r;
+}
+FRESULT writeAll(FIL& f, const void* from, UINT n, UINT& put) {
+    const FRESULT r = f_write(&f, from, n, &put);
+    if (r == FR_OK && put < n) gWhy = app::Toast::CardFull;
+    return r;
+}
+bool writeAll(FIL& f, const void* from, UINT n) {
+    UINT put = 0;
+    return writeAll(f, from, n, put) == FR_OK && put == n;
+}
+
+// What the check counted, for FatFs, which trusts no FSInfo and would look for the first free cluster from the start of the FAT, a sector at a time: a minute on
+// a big full card. The flag keeps it from writing FSInfo, as before.
+void tellFreeSpace(const storage::CardReport& report) {
+    SDFatFS.free_clst = report.freeClusters;
+    SDFatFS.last_clst = report.firstFree > 2 ? report.firstFree - 1 : 0xFFFFFFFFu;
+    SDFatFS.fsi_flag = 0x80;   // count-ok: ff.c's own value for "no FSInfo"
 }
 
 // FSInfo goes stale from the first write now that FatFs leaves it alone: unknown is the honest value, and a computer works it out again
@@ -127,11 +156,16 @@ bool Card::mount() {
     gPin.in = gPin.raw = pinSaysCard();   // (the card has been where it is since before the power came)
     away_ = !gPin.in;
     gFaultStarts = 0;
-    return start();
+    const bool ok = start();
+    told_ = problem();   // (the start-up says it)
+    return ok;
 }
 
+constexpr uint32_t kCsdWriteProtect = 3u << 12;   // PERM_WRITE_PROTECT, TMP_WRITE_PROTECT: the card's own word. (The slider on its side is for the slot to read, and this one has no switch for it)
+
 bool Card::start() {
-    mounted_ = readOnly_ = checked_ = looked_ = checking_ = false;
+    mounted_ = readOnly_ = checked_ = looked_ = checking_ = noVolume_ = locked_ = false;
+    gWhy = app::Toast::None;
     gFault = storage::CardFault::None;
     if (!cardPresent()) return false;
     // the stock settings (MX_SDMMC2_SD_Init without its Error_Handler: no card or a bad card must not stop the instrument)
@@ -146,7 +180,8 @@ bool Card::start() {
     hsd2.Init.ClockDiv = DBOY_SD_CLKDIV;
     if (FATFS_GetAttachedDriversNbr()) { f_mount(nullptr, SDPath, 0); FATFS_UnLinkDriver(SDPath); }   // linked anew, the driver starts the card itself again
     MX_FATFS_Init();
-    if (!mountVolume()) return false;
+    if (!mountVolume()) { noVolume_ = gMounted == FR_NO_FILESYSTEM; return false; }
+    locked_ = (hsd2.CSD[3] & kCsdWriteProtect) != 0;
     mounted_ = true;
     starting_ = true;
     finishPresetReplace();
@@ -257,7 +292,8 @@ bool Card::checkSome(uint32_t reads) {
 
 bool Card::beginWrite() {
     for (const uint32_t from = HAL_GetTick(); !pinSaysCard() && HAL_GetTick() - from <= kPinSettleMs;) {}   // a knock is waited out, a pull is noticed
-    if (!mounted() || (readOnly_ && !startAfterFault())) return false;
+    gWhy = app::Toast::None;
+    if (!mounted() || (readOnly_ && !startAfterFault()) || locked_) return false;
     if (checked_) return true;
     checkSome(kAllOfIt);
     const storage::CardReport& report = gCheck.report();
@@ -281,10 +317,13 @@ bool Card::beginWrite() {
         f_mount(nullptr, SDPath, 0);
         if (!mountVolume()) { mounted_ = false; return false; }
     }
+    tellFreeSpace(report);
     // (created here, not at the start: a card only ever read stays as it came)
     static const char* const kFolders[] = {"CATHODE", "CATHODE/PRESETS"};
     for (const char* d : kFolders) {
         const FRESULT r = f_mkdir(d);
+        if (r == FR_DENIED && report.freeClusters == 0) gWhy = app::Toast::CardFull;
+        if (r == FR_NO_PATH) gWhy = app::Toast::FolderNameTaken;
         if (r != FR_OK && r != FR_EXIST) return false;
     }
     checked_ = true;
@@ -297,6 +336,23 @@ const char* Card::writeProblem() {
     return !readOnly_ ? nullptr : canRetry() ? "WRITE ERROR, TRY AGAIN" : "WRITE ERROR, AGAIN AND AGAIN";
 }
 
+app::Toast Card::problem() {
+    if (!mounted()) return !gPin.in ? app::Toast::NoCard : noVolume_ ? app::Toast::CardFormat : app::Toast::CardNoAnswer;
+    if (gFault == storage::CardFault::NoVolume) return app::Toast::CardFormat;   // (FAT12 and FAT16: it plays, and is not written to)
+    if (locked_) return app::Toast::CardLocked;
+    if (writeProblem()) return canRetry() ? app::Toast::CardRetry : app::Toast::CardError;
+    return gWhy;
+}
+
+app::Toast Card::news() {
+    const bool trying = away_ && gPin.in && returnTries_ < kReturnTries;   // (poll() may still get it going)
+    const bool well = mounted() && !locked_ && (!(looked_ || checked_) || gFault == storage::CardFault::None || canRetry());   // (the check ends while someone plays)
+    const app::Toast now = well || trying ? app::Toast::None : problem();
+    if (now == told_) return app::Toast::None;
+    told_ = now;
+    return now;
+}
+
 // A damaged file system needs a computer, and so does a card that has failed every time; a fault may be a moment's bad contact.
 bool Card::canRetry() const {
     return (gFault == storage::CardFault::None || gFault == storage::CardFault::ReadFailed) && gFaultStarts < kFaultTries;
@@ -306,10 +362,12 @@ bool Card::canRetry() const {
 // samples
 
 static void upper(char* s) { for (; *s; ++s) if (*s >= 'a' && *s <= 'z') *s = (char)(*s - 32); }
+// What a computer leaves on a card for itself. A Mac puts a "._NAME.WAV" beside every NAME.WAV it copies: the same ending, no sound in it, and first in every sorted list.
+static bool computers(const FILINFO& fi) { return fi.fname[0] == '.' || (fi.fattrib & (AM_HID | AM_SYS)); }
 static bool isWav(const FILINFO& fi) {
     const char* n = fi.fname;
     const size_t l = strlen(n);
-    if (n[0] == '.' || (fi.fattrib & (AM_DIR | AM_HID | AM_SYS))) return false;   // macOS "._" files, hidden and system files
+    if (computers(fi) || (fi.fattrib & AM_DIR)) return false;
     return l > 4 && (strcmp(n + l - 4, ".wav") == 0 || strcmp(n + l - 4, ".WAV") == 0);
 }
 
@@ -358,7 +416,7 @@ int Card::indexSamples(SampleLib& lib) {
         shippedPaths_ = pathsUsed_;   // (at the second folder: all that the first one took)
         if (f_opendir(&top, from) != FR_OK) continue;
         while (f_readdir(&top, &fi) == FR_OK && fi.fname[0]) {
-            if (!(fi.fattrib & AM_DIR) || fi.fname[0] == '.') continue;
+            if (!(fi.fattrib & AM_DIR) || computers(fi)) continue;
             strncpy(folder, fi.fname, sizeof(folder) - 1);
             folder[sizeof(folder) - 1] = 0;
             char catName[12];
@@ -453,7 +511,7 @@ int16_t* Card::lendPool(size_t& frames) {
 namespace { bool fileIs(const char* path, uint32_t size, uint32_t crc); }
 
 bool Card::writeWav(const char* path, const int16_t* data, uint32_t frames, uint32_t rate) {
-    FRESULT r = f_open(&gFile, path, FA_CREATE_NEW | FA_WRITE);
+    FRESULT r = openWrite(gFile, path, FA_CREATE_NEW | FA_WRITE);
     if (r != FR_OK) { saveError_ = (int)r; return false; }
     const uint32_t bytes = frames * 2;
     uint8_t h[44];
@@ -462,14 +520,14 @@ bool Card::writeWav(const char* path, const int16_t* data, uint32_t frames, uint
     memcpy(h, "RIFF", 4); put32(4, 36 + bytes); memcpy(h + 8, "WAVEfmt ", 8); put32(16, 16); put16(20, 1); put16(22, 1);
     put32(24, rate); put32(28, rate * 2); put16(32, 2); put16(34, 16); memcpy(h + 36, "data", 4); put32(40, bytes);
     UINT did = 0;
-    r = f_write(&gFile, h, sizeof(h), &did);
+    r = writeAll(gFile, h, sizeof(h), did);
     bool ok = r == FR_OK && did == sizeof(h);
     uint32_t crc = crc32(h, sizeof(h));
     for (uint32_t at = 0; ok && at < bytes;) {   // through the internal buffer (the SD DMA and the D-cache)
         const uint32_t n = bytes - at < sizeof(gBuf) ? bytes - at : (uint32_t)sizeof(gBuf);
         memcpy(gBuf, reinterpret_cast<const uint8_t*>(data) + at, n);
         crc = crc32(gBuf, n, crc);
-        r = f_write(&gFile, gBuf, n, &did);
+        r = writeAll(gFile, gBuf, n, did);
         ok = r == FR_OK && did == n;
         at += n;
     }
@@ -801,8 +859,7 @@ bool putBytes(FIL& f, const uint8_t* from, uint32_t bytes) {   // through the in
     for (uint32_t at = 0; at < bytes;) {
         const UINT n = bytes - at < sizeof(gBuf) ? (UINT)(bytes - at) : (UINT)sizeof(gBuf);
         memcpy(gBuf, from + at, n);
-        UINT put;
-        if (f_write(&f, gBuf, n, &put) != FR_OK || put != n) return false;
+        if (!writeAll(f, gBuf, n)) return false;
         at += n;
     }
     return true;
@@ -922,7 +979,7 @@ bool Card::exportOpen(const char* folder, const char* name) {
         for (size_t i = 0; i < stem; ++i) p.ch(name[i]);
         if (n > 1) p.add(" (").num(n).ch(')');
         if (dot) p.add(dot);
-        const FRESULT r = f_open(&gExport, p.c_str(), FA_CREATE_NEW | FA_WRITE);
+        const FRESULT r = openWrite(gExport, p.c_str(), FA_CREATE_NEW | FA_WRITE);
         if (r == FR_EXIST) continue;
         if (r != FR_OK) { saveError_ = (int)r; return false; }
         strcpy(gExportPath, p.c_str());
@@ -963,7 +1020,7 @@ bool Card::exportWrite(const void* data, size_t n) {
         const uint32_t past = gExportBytes >= gExportSkip ? 0 : gExportSkip - gExportBytes;
         if (c > past) gExportCrc = crc32(gBuf + past, c - past, gExportCrc);
         UINT did = 0;
-        const FRESULT r = f_write(&gExport, gBuf, (UINT)c, &did);
+        const FRESULT r = writeAll(gExport, gBuf, (UINT)c, did);
         if (r != FR_OK || did != c) { saveError_ = r != FR_OK ? (int)r : 100; return false; }   // (100: the card is full)
         gExportBytes += (uint32_t)c;
         d += c;
@@ -977,7 +1034,7 @@ bool Card::exportRewrite(uint32_t at, const void* data, size_t n) {
     if (n == kWavHeader) memcpy(gExportHead, data, n);
     memcpy(gBuf, data, n);
     UINT did = 0;
-    const bool ok = f_lseek(&gExport, at) == FR_OK && f_write(&gExport, gBuf, (UINT)n, &did) == FR_OK && did == n && f_lseek(&gExport, gExportBytes) == FR_OK;
+    const bool ok = f_lseek(&gExport, at) == FR_OK && writeAll(gExport, gBuf, (UINT)n) && f_lseek(&gExport, gExportBytes) == FR_OK;
     if (!ok) saveError_ = 100;
     return ok;
 }
@@ -1034,7 +1091,7 @@ struct CardPresets : PresetStorage {
             if (r != FR_OK) return false;
             FILINFO fi;
             while ((r = f_readdir(&dir, &fi)) == FR_OK && fi.fname[0])
-                if (!(fi.fattrib & (AM_DIR | AM_HID | AM_SYS)) && fi.fname[0] != '.' && folderOf(fi.fname) == from)
+                if (!(fi.fattrib & AM_DIR) && !computers(fi) && folderOf(fi.fname) == from)
                     fn(ctx, fi.fname, (uint32_t)fi.fsize, ((uint32_t)fi.fdate << 16) | fi.ftime);
             f_closedir(&dir);
             if (r != FR_OK) return false;   // a read error is not the end of the folder
@@ -1101,8 +1158,8 @@ struct CardPresets : PresetStorage {
         const uint32_t crc = crc32(buf, n);
         UINT put = 0;
         if (st != FR_OK) {
-            if (f_open(&gFile, path, FA_CREATE_NEW | FA_WRITE) != FR_OK) return false;
-            bool ok = f_write(&gFile, buf, (UINT)n, &put) == FR_OK && put == n;
+            if (openWrite(gFile, path, FA_CREATE_NEW | FA_WRITE) != FR_OK) return false;
+            bool ok = writeAll(gFile, buf, (UINT)n);
             ok = (f_close(&gFile) == FR_OK) && ok && fileIs(path, (uint32_t)n, crc);
             if (!ok) f_unlink(path);
             return ok;
@@ -1118,15 +1175,15 @@ struct CardPresets : PresetStorage {
         f_close(&gFile);
         if (!have) return false;
         j.crc = crc32(&j, offsetof(PresetJournal, crc));
-        if (f_open(&gFile, kJournalPath, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
-        bool ok = f_write(&gFile, &j, sizeof(j), &put) == FR_OK && put == sizeof(j);
+        if (openWrite(gFile, kJournalPath, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
+        bool ok = writeAll(gFile, &j, sizeof(j));
         ok = (f_close(&gFile) == FR_OK) && ok && fileIs(kJournalPath, sizeof(j), crc32(&j, sizeof(j)));
         if (!ok) {
             f_unlink(kJournalPath);   // nothing has been replaced, and the next start has nothing to finish
             return false;
         }
-        if (f_open(&gFile, path, FA_OPEN_EXISTING | FA_WRITE) != FR_OK) return false;
-        ok = f_write(&gFile, buf, (UINT)n, &put) == FR_OK && put == n && f_truncate(&gFile) == FR_OK;   // (a shorter file than the old one ends here)
+        if (openWrite(gFile, path, FA_OPEN_EXISTING | FA_WRITE) != FR_OK) return false;
+        ok = writeAll(gFile, buf, (UINT)n) && f_truncate(&gFile) == FR_OK;   // (a shorter file than the old one ends here)
         ok = (f_close(&gFile) == FR_OK) && ok && fileIs(path, (uint32_t)n, crc);
         if (ok) return f_unlink(kJournalPath) == FR_OK;
         return false;   // the journal stays: the next start puts the old preset back
@@ -1139,11 +1196,11 @@ struct CardPresets : PresetStorage {
     bool writeIndex(size_t offset, const uint8_t* buf, size_t len) override {
         if (!card.writesCleared()) return false;   // only ever alongside a save: starting up leaves the card as it is, and the index is rebuilt in memory
         if (offset == 0) {                         // one open for all of it: each one searches the folder, and a full folder is 200 sectors
-            if (f_open(&gFile, kIndexPath, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
+            if (openWrite(gFile, kIndexPath, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
             indexOpen_ = true;
         }
         UINT put = 0;
-        return indexOpen_ && f_write(&gFile, buf, (UINT)len, &put) == FR_OK && put == len;
+        return indexOpen_ && writeAll(gFile, buf, (UINT)len);
     }
     bool endIndex() override {
         if (!indexOpen_) return false;
@@ -1181,8 +1238,8 @@ void Card::finishPresetReplace() {
         }
         if (!newOk || parsePresetFile(now, got, r) != PresetParse::Ok) {
             UINT put = 0;
-            if (f_open(&gFile, path, FA_OPEN_ALWAYS | FA_WRITE) != FR_OK) return;
-            const bool wrote = f_write(&gFile, j.body, (UINT)j.size, &put) == FR_OK && put == j.size && f_truncate(&gFile) == FR_OK;
+            if (openWrite(gFile, path, FA_OPEN_ALWAYS | FA_WRITE) != FR_OK) return;
+            const bool wrote = writeAll(gFile, j.body, (UINT)j.size) && f_truncate(&gFile) == FR_OK;
             if (f_close(&gFile) != FR_OK || !wrote || !fileIs(path, j.size, crc32(j.body, j.size))) return;
         }
     }
@@ -1205,7 +1262,7 @@ namespace {
 constexpr int kKitNameMax = 40;   // longest file name a kit may have (FAT's are longer; such a file is skipped)
 bool kitFile(const FILINFO& fi) {
     const size_t n = strlen(fi.fname);
-    if ((fi.fattrib & AM_DIR) || n < 5 || n >= (size_t)kKitNameMax) return false;
+    if ((fi.fattrib & AM_DIR) || computers(fi) || n < 5 || n >= (size_t)kKitNameMax) return false;
     const char* e = fi.fname + n - 4;
     return e[0] == '.' && (e[1] | 0x20) == 'k' && (e[2] | 0x20) == 'i' && (e[3] | 0x20) == 't';
 }
@@ -1321,6 +1378,7 @@ int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::S
         if (f_opendir(&dir, from) != FR_OK) continue;
         while (f_readdir(&dir, &fi) == FR_OK && fi.fname[0]) {
             char at[kPhrasePathMax];
+            if (computers(fi)) continue;
             if (strlen(fi.fname) + strlen(from) + 1 >= sizeof at) { ++skip; continue; }
             strcpy(at, from);
             strcat(at, fi.fname);
@@ -1333,7 +1391,7 @@ int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::S
             if (f_opendir(&sub, at) != FR_OK) continue;
             FILINFO fj;
             while (f_readdir(&sub, &fj) == FR_OK && fj.fname[0]) {
-                if ((fj.fattrib & AM_DIR) || !phraseFile(fj.fname)) continue;
+                if ((fj.fattrib & AM_DIR) || computers(fj) || !phraseFile(fj.fname)) continue;
                 if (n == kMaxFiles || strlen(at) + 1 + strlen(fj.fname) >= (size_t)kPhrasePathMax) { ++skip; continue; }
                 strcpy(paths[n], at);
                 strcat(paths[n], "/");
@@ -1492,6 +1550,7 @@ constexpr const char* kSlotExt[2] = {".DBP", ".BAK"};
 struct SlotFile {
     bool whole = false;     // it reads as a project, as far as a look at both ends can say
     bool marked = false;
+    bool other = false;     // something is in it, and it is not a song of ours
     uint32_t generation = 0, projectBytes = 0, crc = 0;
 };
 
@@ -1506,6 +1565,7 @@ bool lookAt(int slot, int which, SlotFile& s) {
     FileSource src(gFile);
     ProjectHeader h;
     s.whole = readHeader(src, h);
+    s.other = !s.whole && f_size(&gFile) != 0;   // (an empty one is ours: a save cut as it began)
     SlotMark m;
     UINT got = 0;
     const FSIZE_t size = f_size(&gFile);
@@ -1525,6 +1585,9 @@ int newest(const SlotFile f[2]) {
     if (f[0].whole && (!f[1].whole || f[0].generation >= f[1].generation)) return 0;
     return f[1].whole ? 1 : -1;
 }
+
+// A slot nobody saved to with files in it all the same: another firmware's songs, or a newer Folly's. Beside a whole song of ours such a file is a damaged save.
+bool someoneElses(const SlotFile f[2]) { return newest(f) < 0 && (f[0].other || f[1].other); }   // count-ok: a slot's two files
 }  // namespace
 
 bool Card::slotInfo(int slot, SlotInfo& out) {
@@ -1628,6 +1691,7 @@ Card::Keep Card::keepSome() {
     switch (gKeep.step) {
         case KeepJob::Look:
             ok = lookAt(kWorkSlot, 0, gKeep.f[0]) && lookAt(kWorkSlot, 1, gKeep.f[1]);
+            ok = ok && !someoneElses(gKeep.f);   // (the next stop says so)
             if (!ok) break;
             gKeep.current = newest(gKeep.f);
             gKeep.step = KeepJob::Open;
@@ -1661,7 +1725,7 @@ Card::Keep Card::keepSome() {
             const UINT n = gKeep.bytes - gKeep.done < sizeof(gBuf) ? (UINT)(gKeep.bytes - gKeep.done) : (UINT)sizeof(gBuf);
             memcpy(gBuf, gKeepBytes + gKeep.done, n);   // (the SD DMA does not reach SDRAM)
             UINT put;
-            ok = f_write(&gKeepFile, gBuf, n, &put) == FR_OK && put == n;
+            ok = writeAll(gKeepFile, gBuf, n);
             gKeep.done += n;
             if (!ok || gKeep.done < gKeep.bytes) break;
             ok = f_close(&gKeepFile) == FR_OK;
@@ -1706,6 +1770,7 @@ bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const Wo
     }
     SlotFile f[2];
     if (!lookAt(slot, 0, f[0]) || !lookAt(slot, 1, f[1])) return false;
+    if (someoneElses(f)) { gWhy = Toast::SlotNotOurs; return false; }
     int current = newest(f);
     char path[32];
     // the file about to stay as the only copy has to be good all the way through; if it is not, it is the one to overwrite
@@ -1716,7 +1781,7 @@ bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const Wo
     const uint32_t latest = f[0].generation > f[1].generation ? f[0].generation : f[1].generation;
     current = newest(f);
     slotPath(path, slot, kSlotExt[current == 0 ? 1 : 0]);
-    if (f_open(&gFile, path, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
+    if (openWrite(gFile, path, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
     const SlotMark m = markFor(latest + 1, bytes, crc32(gCheckMap, bytes));
     memcpy(gCheckMap + bytes, &m, sizeof(m));
     bytes += (uint32_t)sizeof(m);
@@ -1753,12 +1818,12 @@ bool Card::copyWorkAside() {
     constexpr const char* kTo = "CATHODE/CRASH.DBP";
     dropRead();   // (its file is the second one here)
     if (f_open(&gSample, from, FA_READ) != FR_OK) return false;
-    bool ok = f_open(&gFile, kTo, FA_CREATE_ALWAYS | FA_WRITE) == FR_OK;
+    bool ok = openWrite(gFile, kTo, FA_CREATE_ALWAYS | FA_WRITE) == FR_OK;
     uint32_t bytes = 0, crc = 0;
     if (ok) {
         while (ok && !f_eof(&gSample)) {
             UINT got = 0, put = 0;
-            ok = f_read(&gSample, gBuf, sizeof(gBuf), &got) == FR_OK && f_write(&gFile, gBuf, got, &put) == FR_OK && put == got;
+            ok = f_read(&gSample, gBuf, sizeof(gBuf), &got) == FR_OK && writeAll(gFile, gBuf, got);
             crc = crc32(gBuf, got, crc);
             bytes += got;
         }
@@ -1831,9 +1896,9 @@ bool Card::rewriteIfPresent(const char* path, const char* text, size_t n) {
 
 bool Card::writeText(const char* path, const char* text, size_t n) {
     if (!mounted() || !beginWrite()) return false;
-    if (f_open(&gFile, path, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
+    if (openWrite(gFile, path, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
     UINT put = 0;
-    bool ok = f_write(&gFile, text, (UINT)n, &put) == FR_OK && put == n;
+    bool ok = writeAll(gFile, text, (UINT)n);
     ok = f_close(&gFile) == FR_OK && ok;
     return ok;
 }
@@ -1851,9 +1916,9 @@ bool Card::readIfPresent(const char* path, char* text, size_t cap) {
 
 bool Card::append(const char* path, const char* text, size_t n) {
     if (!mounted() || !beginWrite()) return false;
-    if (f_open(&gFile, path, FA_OPEN_APPEND | FA_WRITE) != FR_OK) return false;
+    if (openWrite(gFile, path, FA_OPEN_APPEND | FA_WRITE) != FR_OK) return false;
     UINT put = 0;
-    bool ok = f_write(&gFile, text, (UINT)n, &put) == FR_OK && put == n;
+    bool ok = writeAll(gFile, text, (UINT)n);
     ok = f_close(&gFile) == FR_OK && ok;
     return ok;
 }

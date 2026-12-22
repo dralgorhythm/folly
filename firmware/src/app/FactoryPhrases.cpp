@@ -17,7 +17,7 @@ namespace {
 constexpr int kPhraseCount = (int)(sizeof(kFactoryPhrases) / sizeof(kFactoryPhrases[0]));
 constexpr uint8_t kVelAccent = 124, kVelHit = 100, kVelGhost = 56;   // X, x and a ratchet, o: as a Starter's hits (app/Starters.cpp)
 constexpr int kNewGate = 20;                                         // a new lane's (freshLane)
-constexpr int kGatePerStep = 32, kHoldTrim = 8;                      // a held note lets go a quarter step before the next step
+constexpr int kHoldTrim = 8;                                         // a held note lets go a quarter step before the next step
 
 }  // namespace
 
@@ -40,7 +40,7 @@ bool factoryPhrase(int i, Phrase& out) {
         freshStep(st, gate);
         const char c = d.hits[s];
         if (c == '_') {
-            if (held) held->gate = (uint8_t)clampi(++steps * kGatePerStep - kHoldTrim, lim::kGate.lo, lim::kGate.hi);
+            if (held) held->gate = gateOf(++steps * kGatePerStep - kHoldTrim);
             continue;
         }
         held = nullptr;

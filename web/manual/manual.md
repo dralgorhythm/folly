@@ -149,7 +149,7 @@ To mend one change, go to `CHANGES`, the page after the song on {{key:DECK}}. {{
 A step holds up to {{word:locks per step}} locks.
 
 ### Lanes that follow the key
-On a lane that follows the key or the chords, the lane keys are ten notes instead of steps, and the top of {{key:STEP}} says `KEYS: NOTES`. When stopped, each one is written where the cursor is, and the cursor moves on. {{ref:harmony}} explains what it means to follow.
+On a lane that follows the key or the chords, the lane keys are ten notes instead of steps, and the top of {{key:STEP}} says `KEYS: NOTES`. When stopped, each one is written where the cursor is, and the cursor moves on when you let go. For a long note, hold its key and press the right arrow: each press makes the note a step longer, up to four bars, and the left arrow takes a step off. The knobs, too, change the note you are holding. {{ref:harmony}} explains what it means to follow.
 
 ### Record a melody
 1. Pick a lane that is empty or that you can spare. Press {{key:SOUNDS}}, turn {{knob:SOUNDS/ROLE}} to `LEAD`, find a sound with {{knob:SOUNDS/SCROLL}} and press {{key:OK}}. A lead follows the key by itself, so no note is wrong. If the shelf is empty, the lane plays samples: hold {{key:SHIFT}} and turn {{knob:SOUNDS/TYPE}} to `SYNTH` first.
@@ -506,7 +506,7 @@ Put your parts in order, press {{key:PLAY}} on this page, and then {{key:REC}}. 
 Your sounds stay as you made them. A knob the song moves goes home at {{key:STOP}}, and until then its bar has a mark where home is. Turn that knob while the song plays, and it is yours until the next part. A held {{key:TEMP}} is kept as you play it, there and back. The tempo, the master level, the key and the choice of a sound are not kept.
 
 ### Round: let Folly deal the song
-Turn {{knob:DECK/ROUND}} to a number, stop the music, and press {{key:SHIFT}} with {{key:PRINT}}. Folly shuffles your Grounds and your cards into a whole song: it grows, breaks, comes back and ends. It takes the place of the song that was there, and {{key:UNDO}} brings that one back.
+Turn {{knob:DECK/ROUND}} to a number, stop the music, and press {{key:SHIFT}} with {{key:PRINT}}. While you turn the knob, the page shows that song faintly, before you deal it. Folly shuffles your Grounds and your cards into a whole song: it grows, breaks, comes back and ends. It takes the place of the song that was there, and {{key:UNDO}} brings that one back.
 
 The same number always deals the same Round, as long as your Grounds stay as they are. It is an ordinary song, so change any part you like. While it plays, the page names the next card and how many bars away it is. When it stops, your mutes and cards are as you left them.
 
@@ -561,7 +561,14 @@ These work on every channel, with nothing to teach.
 
 ## card | The card
 
-The card must be FAT32. Folly writes in these places and nowhere else:
+The card must be FAT32, with a Master Boot Record. A card of 32 GB or less is sold that way. One of 64 GB or more is not, and it has to be formatted first, which erases it:
+
+- On a Mac, open Disk Utility, choose Show All Devices in the View menu, and pick the card itself, not the name below it. Erase it with the format MS-DOS (FAT) and the scheme Master Boot Record.
+- On Windows, right-click the card, choose Format, and pick FAT32. If FAT32 is not in the list, as with a bigger card, use a smaller one.
+
+A card Folly cannot use does no harm. Folly starts, plays the demo and says what is wrong. You can take the card out and put it back while the music plays.
+
+Folly writes in these places and nowhere else:
 
 - `CATHODE`: your songs, your sounds and your settings.
 - `Sample/REC`: your takes.
