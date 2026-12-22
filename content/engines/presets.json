@@ -4,7 +4,7 @@
   "targets": {"kick": -26.5, "snare": -33.5, "hat": -59.5, "ride": -59.5, "perc": -47.5, "tom": -30.5, "bass": -32.0, "chord": -36.0, "lead": -36.0, "pad": -46.5},
   "sweep_targets": {"kick": -12.0, "snare": -17.5, "hat": -28.0, "ride": -28.0, "perc": -20.0, "tom": -15.0, "bass": -19.0, "chord": -20.0, "lead": -18.0, "pad": -20.0},
   "waivers": {},
-  "kit_bar": {"E3": 0, "E4": 24, "E5": 95},
+  "kit_bar": {"E3": 0, "E4": 0, "E5": 95},
   "presets": [
     {"id": 720, "name": "Porch Kick", "role": "kick", "pole": "Dust", "sound": "Drum/KICK", "set": {"DECAY A": 330, "BEND A": 220, "LEVEL B": 90}, "colour": {"FILTER": -250, "DRIFT": 300, "LEVEL": -105}, "about": "kit 1"},
     {"id": 721, "name": "Pressure Kick", "role": "kick", "pole": "Glitch", "sound": "Drum/KICK", "set": {"TUNE A": 320, "BEND A": 360, "TIME A": 34, "DECAY A": 320, "LEVEL B": 420}, "colour": {"DRIVE": 450, "LEVEL": -55}, "about": "kit 2"},
