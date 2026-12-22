@@ -131,7 +131,7 @@ class Sequencer {
     // The playing Ground's tempo and swing, or the project's where it follows them (kFollowBpm, kFollowSwing). The Ground's own are read at each
     // step line, at PLAY and while stopped (readTempo), so a Ground that lands with its own takes hold at its first step (process: the tick
     // clock's next step); an outside clock sets the time.
-    int bpm() const { return tp_.clockExt ? pj_.bpm : bpmOf(pj_, groundBpm_); }   // (a followed clock's tempo is the project's: Instrument::setFollowed)
+    int bpm() const { return tempoHeard(pj_, tp_, groundBpm_); }
     int swing() const { return tp_.clockExt ? 0 : swingOf(pj_, groundSwing_); }
 
    private:

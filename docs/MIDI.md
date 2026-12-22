@@ -24,6 +24,11 @@ still go to the lanes by their channels, as before (PROJECT > MIDI).
 - **A MIDI throw is a latch.** The FX page shows it; FX + the lane key lets it go too.
 - CC 69 follows the HX Stomp's snapshot convention, so its switchers' snapshot buttons pick Grounds as they are.
 
+## Following another machine's clock
+
+SETUP's CLOCK on `MIDI` (the MIDI IN socket) or `SYNC` (pulses): the steps, the delay and the tempo on screen follow what
+comes in. The song keeps its own tempo: TEMPO still turns that one, and it is what you hear with CLOCK back on `INT`.
+
 ## A keyboard that sets the chord
 
 Notes on **channel 16** don't play a lane: they are the chord every KEY and CHORD lane follows. (If you put a lane on

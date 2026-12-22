@@ -81,6 +81,7 @@ struct Transport {
     volatile uint8_t fill = 0;         // FILL held (not SHIFT + FILL): what the screen previews. The sequencer acts on fillLanded
     volatile uint8_t songIdx = 0;
     volatile uint8_t clockExt = 0;     // the steps come from outside: GLOBAL's CLOCK is MIDI or SYNC
+    volatile uint16_t extBpm = 0;      // the tempo of that clock as it is heard (tempoHeard), never the song's own; 0: none heard yet. The interrupt's
     volatile uint16_t extSteps = 0;    // steps the clock has given and the sequencer has not played
     volatile int8_t startRow = -1;     // the SONG screen is open: a START from outside plays the song from this row (the UI keeps it up to date)
     volatile uint8_t playRow = 0, repLeft = 0;
@@ -146,6 +147,9 @@ DBOY_COLD inline void songMutesHome(Project& pj, Transport& tp) {
     }
     tp.songMutes = 0;
 }
+
+// The tempo heard: an outside clock's while one is followed, else the Ground's own or the project's (`own`: Ground::bpm).
+inline int tempoHeard(const Project& pj, const Transport& tp, uint16_t own) { return tp.clockExt && tp.extBpm ? tp.extBpm : bpmOf(pj, own); }
 
 // A mute flip (or an odd number of them) on lane `lane` is posted and has not landed: the lane will change at its step line.
 inline bool mutePending(const Transport& tp, int lane) { return ((uint8_t)(tp.muteFlips[lane] - tp.muteLanded[lane]) & 1) != 0; }

@@ -72,7 +72,7 @@ green **with no change to the references**.
 - A change that *means* to change pixels (new/edited screen) regenerates them and
   **says so in the PR**:
   ```sh
-  DBOY_UPDATE_GOLDEN=1 tests/build/screens_golden_test   # rewrites *.pgm + golden/hashes.txt
+  DBOY_UPDATE_GOLDEN=1 tests/build/screens_golden_test   # rewrites golden/*.pgm and *.hash
   ```
 - Then `git diff` the PGMs so the pixel change is reviewable. Do not regenerate to
   "make it pass" a change that wasn't supposed to move pixels — that hides a bug.
