@@ -23,6 +23,10 @@ constexpr float kMasterScale = 0.7f;        // the mockup's master gain law: mas
 constexpr float kAuditionLevel = 0.6f;
 constexpr float kTailRung = 0.01f;          // W13 B: a falling voice under -40 dB (after its lane's gain) is the first thing a heavy block gives up
 constexpr float kTailPeak = 0.65f;          // tails ring past their lane's VOICES only while the recent peak is under this: the rest of the block stays free for new notes
+constexpr float kStartLine = 0.88f;         // the load a block's note starts may bring it to, by the block before; the rest start a block later
+constexpr int kStartsAlways = 1;            // ... but never fewer, so every note starts
+constexpr float kQueueUnits = 0.3f;         // what a note that came this block has cost already: read, priced and queued by the sequencer
+constexpr float kNoLimit = 1e9f;
 }  // namespace
 
 Instrument::~Instrument() {
@@ -792,9 +796,10 @@ void Instrument::beginBlock() {
         level_ = governor_.update(load, ladder_.count, giveBack, rungs);
         const bool tight = level_ > 0 || load > line;
         lanes_->setTailRoom(tight ? 0.0f : (kTailPeak - governor_.recentPeak()) / kUnitLoad);
+        startRoom_ = (kStartLine - load) / kUnitLoad + startsCost_;   // (that block's own starts are not in this one)
         if (tight) lanes_->trimOne();   // a cap taken from a lane counts at once, not when its tails have rung out (syncParts gives the caps after this: the next block's)
     }
-    else if (!autoDegrade_) { governor_.reset(); level_ = 0; lanes_->setTailRoom(0.0f); }
+    else if (!autoDegrade_) { governor_.reset(); level_ = 0; lanes_->setTailRoom(0.0f); startRoom_ = kNoLimit; }
 #if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
     if (level_ != was) ++trace_.changes;
     if (level_ > trace_.deepest) trace_.deepest = level_;
@@ -841,8 +846,9 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         const int v127 = (int)(ns.vel01 * 127.0f + 0.5f);
         listens_.hit(p, (uint8_t)(v127 < 1 ? 1 : v127 > 127 ? 127 : v127), ns.value);
     }
-    Ev e{};
+    Ev e;   // (not zeroed: only nLocks of its locks are read)
     e.on = 1;
+    e.live = 0;
     e.part = (uint8_t)p;
     e.note = (uint8_t)k;
     e.gen = notes_[p][k].gen;
@@ -1139,6 +1145,7 @@ void Instrument::render(float* left, float* right, int frames) {
     const uint32_t ms = msFn_ ? msFn_() : 0;
     // the sequencer: engine-lane notes come back as events with their offsets; sampler hits are scheduled inside the sampler
     const uint32_t cSeq = cyclesFn_ ? cyclesFn_() : 0;
+    const int waited = nev_;
     seq_->process(frames, ms);
     recolour();
     if (lanes_) lanes_->setSeed(seq_->runSeed());   // DRIFT's dice follow the run's (a reseed holds from the next PLAY, as the steps' do)
@@ -1227,9 +1234,18 @@ void Instrument::render(float* left, float* right, int frames) {
     for (int i = 1; i < nev_; ++i)
         for (int j = i; j > 0 && ev_[j - 1].offset > ev_[j].offset; --j) { const Ev t = ev_[j]; ev_[j] = ev_[j - 1]; ev_[j - 1] = t; }
     if (level_ > 0) dropSurplusStarts();
-    int pos = 0;
-    for (int i = 0; i < nev_; ++i) {
+    // A block starts the notes it has room for; the rest of a big chord, and what comes after it, waits for the next one (0.7 ms).
+    int pos = 0, i = 0, starts = 0;
+    startsCost_ = kQueueUnits * (float)(nev_ - waited);
+    float room = startRoom_ - startsCost_;
+    for (; i < nev_; ++i) {
         const Ev& e = ev_[i];
+        if (e.on) {
+            const EngineLanes::StartCost c = lanes_->startCost(e.part);
+            room -= c.once + c.stays;
+            if (++starts > kStartsAlways && room < 0.0f && nev_ - i < kChordNotes / 2) break;
+            startsCost_ += c.once;
+        }
         const int at = e.offset < 0 ? 0 : e.offset > frames ? frames : e.offset;
         renderLanes(pos, at);
         pos = at;
@@ -1237,7 +1253,9 @@ void Instrument::render(float* left, float* right, int frames) {
         else endLaneNote(e.part, e.note, e.gen);
     }
     renderLanes(pos, frames);
-    nev_ = 0;
+    const int waiting = nev_ - i;
+    for (int j = 0; j < waiting; ++j) { ev_[j] = ev_[i + j]; ev_[j].offset = 0; }
+    nev_ = waiting;
     const uint32_t cSmp = cyclesFn_ ? cyclesFn_() : 0;
     renderSamplers(frames);
     if (cyclesFn_) sec_.sampler += (uint32_t)(cyclesFn_() - cSmp);

@@ -271,7 +271,12 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         readTempo();
         tp_.extSteps = 0;   // (a clock's steps are for this run)
         if (running_) { dropStarts(); running_ = false; ending_ = false; tp_.shownStep = -1; }
-        if (drops_ != tp_.drops) { drops_ = tp_.drops; tp_.due = core::Landings(); performers_.drop(); }   // (they were another song's)
+        if (drops_ != tp_.drops) {   // (they were another song's, and so were the hits PRINT would keep)
+            drops_ = tp_.drops;
+            tp_.due = core::Landings();
+            performers_.drop();
+            if (ring_) ring_->restart();
+        }
         land(0, 0, true);   // stopped: nothing waits for a bar line that will not come
         if (rowOn_) { rowLeave(0); rowKit(0, 0); rowOn_ = false; }   // (after what the hand had posted: a mute flipped by hand stays as the hand left it)
         if (performers_.gliding()) performers_.glidesEnd();
@@ -881,14 +886,17 @@ DBOY_COLD void Sequencer::take(core::Tick t, const core::Landing& l) {
     core::Landing kept = l;
     if (l.kind == core::LandKind::MuteFlip && l.a < kLanes) {
         kept.kind = core::LandKind::MuteSet;
-        h.was = app::laneMuted(pj_, tp_, l.a);
+        h.was = laneMuteSet(pj_, tp_, l.a);   // (a card may silence the lane besides: that is the card's change)
+        h.wasSel = tp_.songMutes >> l.a & 1;
     }
     const int card = landSubject(pj_, l) - kSubjectCards;
     if (card >= 0 && card < kTableSlots) {
         h.was = tp_.cards.idAt((CardSlot)card);
         h.wasSel = tp_.cards.slot((CardSlot)card).sel & ~kSongsCard;
     }
+    const uint32_t before = tp_.landed;
     const bool landed = landOne(t, l);
+    if (tp_.landed != before) h.landed = tp_.landed;
     if (kept.kind == core::LandKind::MuteSet) kept.v = pj_.sounds[l.a].mute;
     h.round = tp_.songRound;
     if (landed && running_ && tp_.draft.on && rowStores(kept.kind)) {

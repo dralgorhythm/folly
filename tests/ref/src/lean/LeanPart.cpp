@@ -44,7 +44,7 @@ inline float pitchSemis(float m) { m = fclamp(m, -1.0f, 1.0f); return 2.0f * m +
 }  // namespace
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// Patch -> physical units. The same reading of the knobs as audio/PatchMap.cpp (docs/PATCH_MAP.md).
+// Patch -> physical units. The same reading of the knobs as audio/PatchMap.cpp (tests/ref/PATCH_MAP.md).
 // The lean voice's filter for a cost::Filter value (LowPass 0, BandPass 1, HighPass 2, Notch 3, Ladder24 6, Acid 10, SovietLp 11, ClassicLp24 14)
 uint8_t modelOfFilter(int f) {
     switch (f) {

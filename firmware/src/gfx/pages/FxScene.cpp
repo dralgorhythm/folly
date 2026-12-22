@@ -1,4 +1,4 @@
-// The effects a send slot can hold, as places (N7): what FxPicture.cpp draws plainly on the desk, drawn on its own row of SLOTS as something that
+// The effects a send slot can hold, as places (N7): on the desk, in SETUP and on the slot's own row, something that
 // stands in a landscape. What is measured is the same: time runs from left to right, the left side is over the line and the right side under it,
 // and what is sounding lights.
 //   DELAY    a shore at night. The lighthouse is the hit, the echoes stand along the water, and the water's mirror is the right side.
@@ -273,7 +273,7 @@ void chorusSea(Canvas& cv, const UiFrameState& f, const int16_t* v, Box b, uint3
         const float ms = late + late * 0.45f * depth * sinf(kTurn * real(FX_CHORUS, v, 0) * kShownSec * x + (side ? apart : 0.0f));
         return dry + jr((float)room * ms * (again ? 1.35f : 1.0f) / kLatestMs);
     };
-    int16_t ys[kWidth + 1];
+    int16_t* const ys = gColumns.a;
     for (int again = fb > 0.02f ? 1 : 0; again >= 0; --again)   // FEEDBACK: the copies once more, fainter and later
         for (int side = 1; side >= 0; --side) {   // count-ok: left, right
             const uint32_t c = mix(tones[side], sea, jr(255 * back * (again ? fb : 1.0f)));

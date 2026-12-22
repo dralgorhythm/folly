@@ -2,7 +2,7 @@
 
 Strategy: **prove everything you can without the board**, so iteration stays fast and runs anywhere (CI, the browser, any
 laptop), and keep board time for what only silicon can answer. This page is the line between the two and the step-by-step for
-the board. Hardware facts and the measurement playbook live in `docs/HARDWARE_AUDIT.md`; the per-feature board checks live in
+the board. Hardware facts and the measurement playbook live in `docs/HARDWARE_AUDIT.md`; what to look at when a layer fails is
 `docs/BRINGUP.md`.
 
 ## The line: who proves what
@@ -12,8 +12,8 @@ the board. Hardware facts and the measurement playbook live in `docs/HARDWARE_AU
 | **Host tests + golden screens** (`tools/check_all.sh --quick`, CI on every PR) | any Linux/macOS | app logic, sequencer, DSP output (bit-exact or toleranced), every screen's pixels (`tests/app/golden`), preset data and schema drift | timing, anything in `firmware/src/board`, `platform/`, `memory/`, `codec/` |
 | **WASM build + headless Chrome** (`check_all.sh` full) | any machine with Emscripten | the *same* C++ engine and UI driven like a user: key/knob flows, audio graph, the web panel's key table | real CPU cost, real panel, real codec |
 | **ARM build** (`check_all.sh` full, or `cmake -S firmware -B firmware/build`) | any machine with arm-none-eabi | it compiles for the M7; memory map and sizes (`--print-memory-usage`: FLASH, ITCM, DTCM, RAM_D1); `tools/fp_profile.py` F64 audit; `-DDBOY_STACK_USAGE=ON` stack frames; `tools/boot_check.py`: no interrupt is on without a handler after start-up; `tools/stack_check.py`: the deepest page over the deepest audio block fits the stack | anything after the SDRAM set-up |
-| **Board, SD card only** (now) | the Drumboy | boots, sounds, panel looks right, keys/knobs/LEDs feel right, MIDI/sync cables, SD speed by stopwatch, audio load from the screen and from `NEMDIAG.TXT` | stepping, breakpoints, scripted input, per-function profiles, screenshots |
-| **Board + SWD probe** (from next week) | the Drumboy + ST-Link | all of the above plus scripted runs (`tools/board_script.py`), cycle profiles (`board_profile.py`, `board_bench.py`), register reads, hangs before the screen comes up | nothing in scope |
+| **Board, SD card only** | the Drumboy | boots, sounds, panel looks right, keys/knobs/LEDs feel right, MIDI/sync cables, SD speed by stopwatch, audio load from `NEMDIAG.TXT` | stepping, breakpoints, scripted input, per-function profiles, screenshots |
+| **Board + SWD probe** | the Drumboy + ST-Link | all of the above plus scripted runs (`tools/board_script.py`), cycle profiles (`board_profile.py`, `board_bench.py`), register reads, hangs before the screen comes up | nothing in scope |
 
 **Rules.**
 1. A behaviour change must be proven at the highest layer that can see it. If the host can see it, there is a host test or golden; the
@@ -26,7 +26,7 @@ the board. Hardware facts and the measurement playbook live in `docs/HARDWARE_AU
 
 USB-C on the Drumboy is **power only** (no data lines reach the MCU; schematic, `docs/HARDWARE_AUDIT.md`). It cannot flash or debug.
 
-## Tier 0: SD card only (what works today)
+## Tier 0: SD card only
 
 ### Install a test build
 
@@ -43,7 +43,6 @@ USB-C on the Drumboy is **power only** (no data lines reach the MCU; schematic, 
 ### What the board tells you without a probe
 
 - **LEDs:** LED2 blinks = main loop alive; LED0 on = an audio block went over budget or started too late; LED1 on = I2S under/overrun.
-- **Screen:** MIXER view 2 shows the measured CPU load per part, sampler, effects.
 - **`NEMDIAG.TXT`:** create an empty file named `NEMDIAG.TXT` at the card's root on your computer. Four seconds
   after every STOP (once the work in memory has been kept, and not if PLAY is pressed first), the firmware rewrites it with:
   `cpufreq_boost`, `tcm_axi_shared`, FP mode at boot (`fpdscr`) and inside the audio interrupt (`isr_fpscr`), audio load
@@ -64,12 +63,41 @@ the test writes `/CATHODE/SOAK`, project slot 8 and a preset called SOAK TEST. P
 test ends, the firmware writes the result to it (`soak ... error=0` = passed; any other `error` is the step that failed,
 `board/CardSoak.h` `SoakError`). Leave the instrument alone while it runs (LED2 keeps blinking).
 
+### The demo by itself, and the two-hour run (`NEMSHOW.TXT`)
+
+An empty file `NEMSHOW.TXT` at the card's root makes every start play the demo's own song (`app::makeDemoSong`: 88 bars, a little over 3 minutes)
+round and round. INFO, SETUP, the three bars twice does the same without the file. Any key, lane key or knob ends it and gives the song in memory back. Any build
+does this. With `NEMDIAG.TXT` on the card too, the start and each lap **add** a line to it (and so does the usual block after the STOP), so nothing is
+written over until the next power-on:
+
+`show lap=1 uptime_s=... lap_ms=... overruns=0 late_blocks=0 load_max=43.0% load_avg=20.1% degrade=0 i2s=0/0 late_allocs=0 stack_free_min=... card_restarts=0 lines_lost=0`
+
+`load_max` and `load_avg` are that lap's own; every other number counts from power-on. `lines_lost`: lines the card did not take.
+
+**The run:** both files on the card (empty `NEMDIAG.TXT` first), headphones on, power on, hands off for two hours (38 laps or more), then STOP, wait 5 s, power off
+and copy `NEMDIAG.TXT` and, if there is one, `/CATHODE/CRASH.TXT`. The first lap is apart: it has the start's one-off work in it.
+
+| What | Pass | A fail means |
+|---|---|---|
+| `show start` lines | exactly one, and laps 1, 2, 3 ... with none missing | it restarted, or the main loop stood still |
+| `overruns`, `late_blocks` | the same in the last lap as in lap 1, and `overruns` 0 | the sound dropped |
+| `i2s` | 0/0 in every lap | the audio transfer slipped |
+| `load_max` | 60% or less in every lap, and the last ten laps' highest at most 3 points over that of laps 2 to 11 | too little room, or something that grows |
+| `degrade` | 0 in every lap | the governor took something away from a song that should fit |
+| `lap_ms` | laps 2 on within 100 ms of each other | the song lost time |
+| `stack_free_min` | 2048 or more, and no lower after lap 3 | something goes deeper with time |
+| `late_allocs`, `card_restarts`, `lines_lost` | 0 in every lap | memory taken while playing; the card, or its socket |
+| By ear and eye | no click, gap or stuck note in the last five minutes; LED0 and LED1 dark | |
+
+60% is the demo's highest measured load with every lane on (45.3%, K7R) with room for what has landed since; lower it once a run is in the log. The
+card is only written once a lap here: the run that works it hard is K8's `long` one.
+
 ### A board session in one card load (`NEMRUN.TXT`)
 
 Build the card with `-DDBOY_BOARD_SESSION=ON`: a normal build leaves the runner out (13 KB of flash) and ignores `NEMRUN.TXT`.
 
 A file `NEMRUN.TXT` at the card's root holding `K0` makes the build step through the run table in `board/Session.cpp` by itself:
-each run sets the clock (520/550) and the NVIC layout (`gPreemptBesideAudio`) through a restart (RTC backup registers), builds its
+each run sets the clock (520/550) through a restart (RTC backup registers), builds its
 scene (DEMO, or the §8.1 stress project `app::makeStressProject`), plays it with no one at the keys, and appends a block to
 `NEMDIAG.TXT`: the usual diagnostics plus each part's cost in units, the display split (raster/hash/send µs per frame, per screen in
 the tour) and a 16-sample kernel bench (direct, indirect, ITCM). `NEMRUN.TXT` names the next run while one plays, so a hang plus a
@@ -112,7 +140,7 @@ to ON and moves its row from **Open board checks** to the log. The staged option
 3. For load numbers: play the scene for at least 30 s, press STOP, wait for the screen to come back, power off.
 4. Read `NEMDIAG.TXT` on the computer; paste it, with the build's commit, into the **Board check log** (or the PR/issue).
 
-## Tier 1: with the SWD probe (from next week)
+## Tier 1: with the SWD probe
 
 **Probe:** HiLetgo ST-Link V2 clone (STM32F103C8T6 inside). It does SWD only: no SWO trace, no virtual COM port, and its RST
 pin is unreliable on clones. That is enough for everything below. A genuine STLINK-V3MINIE also works and adds SWO and a VCP,
@@ -149,11 +177,11 @@ Each row is a merged change that only the board can confirm. Move it to the log 
 | MIDI IN: the chord keyboard (M15). **Nothing has ever been played into MIDI IN on a board**, so this is the socket's first check too | A 5-pin MIDI keyboard on MIDI IN, sent to channel 1: play lane 1. Then channel 16 with the demo playing: hold a chord for three bars, let go, tap one finger, play a fast two-handed run while a song loads. Then channel 1 again with INFO (HARMONY) held | Lane 1 sounds with no late or stuck notes. On 16 no lane sounds by itself, the chord changes on the bar line, stays while held, and the demo's own chords return after. No chord stays on with no key down. `overruns` 0 |
 | Chords from a MIDI file (M15) | A `.MID` of four chords in `PHRASES`, power on, SOURCE on a KEYS lane, pick it, three bars while the demo plays | SOURCE lists the four chords, the harmony changes to them, UNDO brings the old ones back, `overruns` 0 |
 | CC learn (M16) | A controller with knobs on MIDI IN: hold HARMONY, turn FILTER, move a controller knob; sweep it fast for 30 s in the full mix; STOP, power off and on, sweep again | The toast names the CC, the sweep is smooth and nothing drops, `overruns` 0, and it still works after the restart (`CATHODE/MIDI.TXT` has one line) |
-| MORPH (M16) | An expression pedal on CC 89 (or taught: HARMONY + TEMP, then move it). Demo playing: hold TEMP, turn FILTER on three lanes and a world knob, let go; sweep the pedal slowly, then fast for 30 s, then to rest | The knobs travel together with no steps or clicks, the groove is where it was at rest, `overruns` 0 |
+| MORPH (M16) | An expression pedal on CC 89 (or taught: HARMONY + TEMP, then move it). Demo playing: hold TEMP, turn FILTER on three lanes and a world knob, let go; sweep the pedal slowly, then fast for 30 s, then to rest | The knobs travel together with no steps or clicks, the groove is where it was at rest, `overruns` 0. Left half way, mute two lanes and press UNDO: no click, and only the last mute comes back |
+| Old songs (O2) | PROJECTS: open a song saved by K6 or before, then one saved by K7 | K6: the message counts the old sounds converted, and the synth lanes play their own sounds, not one plain tone; K7: no such message. Both about as loud as before |
 | #68 *staged* `DBOY_STACK_DTCM` | A/B as above: boot, play the densest project 2 min, save, browse samples, STOP | B: `stack_at=0x20020000`, no hang, `stack_free_min` > 2048 on both; compare `load_avg_since_boot`/`load_max` A vs B (expect B lower) |
 | #75 the screen's lines: `DBOY_LCD_ID=ON` and *staged* `DBOY_LCD_SOFT_EDGES` | **First without a build:** headphones on, volume up, nothing playing, on a page that stands still, then on WORLD with a scene moving. Then the build with both options: the same again, and look at small text, thin lines and flat colours for a minute; STOP, copy `NEMDIAG.TXT` | `lcd_id` in the file, with 0055 as either number of `format` (else the read failed and the rest says nothing). If the hiss never changed with the picture in the first half, drop SOFT_EDGES: there is nothing to win. If it did and the option quiets it, with no wrong pixel anywhere, it becomes the default |
 | Late blocks (fresh review P4) | `NEMDIAG.TXT` on the card, every build from now on. Play the demo for 2 min, STOP, wait 5 s, copy the file. Then PLAY, load another song from PROJECTS, UNDO (right S), STOP: the same file again | After the first part `late_blocks` has not moved since the start (say what the start itself counts). After the UNDO of a whole song it **should** count, until that hold is cut up (P3), and `block_gap_us_max` says how long the sound stood still. **From this build on, "no dropouts" is `overruns` and `late_blocks` both 0**; runs before it say nothing about late blocks |
-| #69 *staged* `DBOY_NVIC_AUDIO_ALONE` | A/B from the SD card: the densest project 2 min while browsing samples (SD reads) and turning pages (LED writes on I2C4), then STOP | B: no hang, sample browse and LEDs unchanged; `overruns` and `load_max` no worse than A (expect fewer overruns during card reads) |
 | #71 the SDRAM's margin: `DBOY_SDRAM_TEST=ON`, a test build, never for playing | `NEMDIAG.TXT` on the card. Off for ten minutes, then on: the screen stays dark for about 20 s while all 16 MB are tested under six read settings, then it starts as usual. PLAY, STOP, wait 5 s, copy `NEMDIAG.TXT` aside. Play for 30 min, power off and straight on again, PLAY, STOP: the same file, warm | Six `sdram` lines each time. `burst=2 pipe=2` (what ships) and `burst=1 pipe=2` must have `errors=0`, `refresh_error=0` cold and warm. If `pipe=1` is clean too, there is a whole clock of margin at 120 MHz. Errors in what ships: tell the integrator at once, the memory clock must come down |
 | #71 *staged* `DBOY_SDRAM_BL1` | After the row above has `burst=1 pipe=2` at `errors=0`. A/B: full mix 2 min, save, load, STOP | B: sounds the same, no hang; `load_avg` and `load_max` no worse. Then the default changes: ST's own set-up for this memory family uses burst length 1 |
 | #74 *staged* `DBOY_KEY_LEVEL` | `NEMDIAG.TXT` on the card. Demo playing: two minutes of fast, messy playing on the lane keys and both pads, whole hands, rolls and holds; then STOP. Then hold nine dots and tap other keys | Every press sounds, no key sticks down or is missed. In a board session's block, `dropped=0` and `max_wait_us` no worse than before. The point is a missed edge: today such a key waits up to 50 ms, with this it is read at the next pass |
@@ -179,6 +207,7 @@ Each row is a merged change that only the board can confirm. Move it to the log 
 | Long samples in pieces (release review A8) | `NEMDIAG.TXT` on the card, a stereo WAV of 10 s or more in `/Sample/KICK`. Play a song with a sampler lane; turn that lane's SAMPLE knob to the long file and press PLAY/STOP and other keys while it loads; preview it as well | Every press works at once; the lane plays its old sample until the new one starts; `max_wait_us` in NEMDIAG under 20,000 (it was 449,000 in K6). Note how long the new sample takes to arrive |
 | The song kept while it plays (release review A10) *staged* `DBOY_KEEP_PLAYING` | K8 runs 1, 2 and 12, or by hand: `NEMDIAG.TXT` on the card. Load the demo, PLAY, turn a knob, press keys and turn pages for 3 min, turning a knob every 10 s or so. STOP, wait 5 s (the numbers are written). PLAY, turn one knob far, wait 30 s, pull the power without a STOP | Keys and knobs as quick as without it. `play_keeps` 5 or more, `play_keeps_failed=0`, `play_keep_pass_ms_max` < 30 (the longest whole pass of the main loop that did any of it; runs before this field timed only the card pieces, so they do not count), `overruns` and `late_blocks` as before. After the power cut the turned knob is where it was left. Above 30 ms a press can be missed: say the number, the option stays off |
 | Brightness (release list M25) *staged* `DBOY_DIM` | In a dim room, headphones on, stopped. INFO, SETUP: turn the third knob of the top row (SCREEN) down one step at a time, 5 s a step, then up. Turn the fourth (KEY LIGHTS) to DIM and play a song. Wait 2 s after STOP, cut the power, start again. Then record audio in with SCREEN at 50% | Every SCREEN step is visibly darker and the last is still readable; no flicker; no hum or whine at any step, in the headphones or the recording. DIM is clearly lower than FULL, still legible, and dark lights are fully dark. Both come back after the power cut. A whine: say at which steps. DIM too dark to see: say so, SCREEN can ship alone |
+| The demo by itself (N10) and the two-hour run | "The demo by itself", above, on a card with a song of your own in memory: play a few notes into it, INFO, SETUP, the three bars twice, let it play 30 s, turn a knob fast. Then the two-hour run | The song, its page and UNDO are as they were, and the knob changed nothing; the run passes its table |
 
 ## Board check log
 
@@ -189,7 +218,7 @@ Each row is a merged change that only the board can confirm. Move it to the log 
 | 2026-12-18 | Release `dd2c2aa` | #78/#79 `NEMDIAG.TXT` | `fpdscr` and `isr_fpscr` fz=1 dn=1: pass. `core_hz=550000000` with `cpufreq_boost=0` (`optsr2=0`): 550 MHz without the boost bit, opens #66. `tcm_axi_shared=0` |
 | 2026-12-18 | Release `dd2c2aa` | Default project ~4 min, save, browse, STOP | `load_avg_since_boot=12.6% load_max=56.5% overruns=0`, no I2S errors, `degrade=0`, `codec_readback=0x0000`, `lcd_present_us_max=56269`, `sdram_free_kb=1264` |
 | 2026-12-18 | Release `dd2c2aa` | Stack (#92/#100 pass line) | **Fail: `stack_free_min=0`.** Cause: `SharedTables::build()` (boot) had a 32 KB frame on the 16 KB stack (`-fstack-usage`); it wrote ~16 KB below the stack into the free newlib heap. Moved to the heap; largest firmware frame now 2.4 KB. Re-check on the next build |
-| 2026-12-19 | Release `5117cc7`, K0 session (`NEMRUN.TXT`, 7 runs, all completed) | Clock #66, NVIC #69, stack, audio, display, bench (raw: `/mnt/project-files/board/k0-card/NEMDIAG_K0_5117cc7.txt`) | **#66 pass:** DEMO V0 `load_max` 37.1% @550 vs 39.0% @520, stress 80.9% vs 84.9% (+5%, as 550/520), 0 overruns, no I2S errors, `codec_readback=0` in every run: default flipped to 520. **#69 no change:** with SD browsing, `load_max` 85.5% vs 85.4% with audio alone, 0 overruns both ways; stays staged. **Stack pass:** `stack_free_min` 9,860 B of 16 KB at worst (tour), so #106 fixed it. **Stress (6 synth + 4 sample lanes, every step, sends on, governor off) @520:** avg 47.2%, worst 84.9%, units per part about 1.0, sampler 3.97, **fx 10.2**, seq 0.11. **Display (S06 in):** DEMO raster 3.4 ms + hash 0.6 ms + send 3.0 ms a frame, max 15.4 ms. A full redraw (mode switch) takes 52-80 ms. A tile sends in 21k cycles idle and 32k under the stress load. **Bench (16-sample kernel):** direct 253, indirect 254, ITCM 269, flash 253 cycles a call. `isr_fpscr` 0x2300001d (IOC and OFC, was 0x18): **K0's own bench** overflowed and the sticky flags carried into the ISR read. The render raises neither (host check, 5 projects). Fixed, and the ISR now clears the flags per block. fz/dn ok |
+| 2026-12-19 | Release `5117cc7`, K0 session (`NEMRUN.TXT`, 7 runs, all completed) | Clock #66, NVIC #69, stack, audio, display, bench (raw: `/mnt/project-files/board/k0-card/NEMDIAG_K0_5117cc7.txt`) | **#66 pass:** DEMO V0 `load_max` 37.1% @550 vs 39.0% @520, stress 80.9% vs 84.9% (+5%, as 550/520), 0 overruns, no I2S errors, `codec_readback=0` in every run: default flipped to 520. **#69 no change:** with SD browsing, `load_max` 85.5% vs 85.4% with audio alone, 0 overruns both ways; the option is gone since 2026-12-22. **Stack pass:** `stack_free_min` 9,860 B of 16 KB at worst (tour), so #106 fixed it. **Stress (6 synth + 4 sample lanes, every step, sends on, governor off) @520:** avg 47.2%, worst 84.9%, units per part about 1.0, sampler 3.97, **fx 10.2**, seq 0.11. **Display (S06 in):** DEMO raster 3.4 ms + hash 0.6 ms + send 3.0 ms a frame, max 15.4 ms. A full redraw (mode switch) takes 52-80 ms. A tile sends in 21k cycles idle and 32k under the stress load. **Bench (16-sample kernel):** direct 253, indirect 254, ITCM 269, flash 253 cycles a call. `isr_fpscr` 0x2300001d (IOC and OFC, was 0x18): **K0's own bench** overflowed and the sticky flags carried into the ISR read. The render raises neither (host check, 5 projects). Fixed, and the ISR now clears the flags per block. fz/dn ok |
 | 2026-12-20 | K1 build `107374b` (main + #220, `DBOY_STACK_DTCM=ON`; no #219/#222), 8 runs, all completed | Stack #68, display passes #124, keys #125, effects split (raw: `/mnt/project-files/board/k1-card/NEMDIAG_K1_107374b.txt`) | 0 overruns, no I2S errors, `codec_readback=0`, fz/dn ok in every run. **#68 pass:** `stack_at=0x20020000`, `stack_free_min` 9,676 B at worst (tour), stress `load_max` 83.9% vs K0's 84.9%; DTCM 21.8 KB free on main's link: default ON. **#124:** at 4000 the longest main-loop stall drops from 52-81 ms to 5.8-8.3 ms (tour), same tiles per view at both budgets: default 4000. Passes overshoot 4 ms because the raster runs whole before the first pass (STEP raster 4.9 ms). **#125:** 246 and 520 key events, `dropped=0`, `max_wait_us` 20.8 ms at 0 and 10.9 ms at 4000 (target < 6 ms, missed until the raster splits). **Effects split (stress, half rate, governor off), units:** mix 1.32, delay 3.26, reverb 5.50 (sum 10.2, as K0); comp +2.22, chorus send +2.10, amp CLEAN on one part +4.00. `load_max` with each: 88.9%, 88.8%, 92.7%: any one effect on top of stress crosses 85% with the governor off. **Worst block** (stress) 32.3 u: sequencer 7.05 u in that block against 0.11 u average, sampler 6.7, fx 10.5, synth parts about 1.3 each; the onset is the sequencer's. `starts`/`note_on`/`patch` read 0 (not wired). A tile sends in 21k cycles idle, 31k-44k under stress plus effects. The tour blocks were cut at 2,048 B (fixed: 4 KB) |
 | 2026-12-20 | K2 build 514a2128 (v10 after the flip + K2 session), 6 runs, all completed | NMPJ save/power-cycle/load (#183), full mix with the governor, P09 reverb probe, note-start split (raw: `/mnt/project-files/board/k2-card/NEMDIAG_K2_514a2128.txt`) | **NMPJ pass:** 57,843 B to slot 30, CRC e4eecaa9 equal after a real power-off (`power_on=1`), no missing samples, no fallback. **Full mix + governor FAIL:** comp + chorus + amp on stress, governor on: `load_max` 103-105%, 30 and 22 overruns, `degrade=1`. The worst block is the sequencer (11.3 u, K1 7.05 u), which the governor's shedding does not reach; architecture traced 3/4 of it to Sequencer code (timeOf divides, event heap copies). v10 stress, governor off: avg 42.5%, worst 88.8%, 0 overruns. **Effects after P09:** delay 1.63 u, reverb 4.5 u, mix 1.27, comp 0.84, chorus 2.22, amp 4.0 per insert. **Reverb is compute-bound:** cache-resident lines save 0.17 of 4.48 u. Patch builds ~5k cycles each. Display passes 5.8-8.3 ms; stack 9.5 KB free |
 | 2026-12-20 | K3 build 97af0bd7 (main e90fdbd + `DBOY_SEQ_CYCLES=ON`), 9 runs, and K3B 2e62098b (Drum and Metal render in ITCM), 2 runs, all completed | Sequencer split (#295/P11 #299), full mix with the governor, FILL, demo set and DEMO V0, screen flips, Drum/Metal ITCM (raw: `/mnt/project-files/board/k3-card/NEMDIAG_K3_97af0bd7.txt`, `NEMDIAG_K3B_2e62098b.txt`) | **Demo pass:** demo set avg 14.6%, DEMO V0 18.1%; the only overrun in each is the cold spike below. **Sequencer:** worst 11.3 u to 7.8 u. Split in cycles: step 26.1k, place 8.0k for 20, queue 10.5k for 30, synth note-on 7.4k for 6, sampler note-on 18.9k for 4. The board step runs at about 1.65 cycles per QEMU instruction. Patch builds max ~900 cycles (was ~5k). P11 is late only on screen-flip edits (234 of 234), never in a worst block. FILL adds nothing measurable. **Full mix, all six effects, FAIL:** 37 overruns with the governor (fx avg 10.6 u, amp shed), 100 without (fx 13.7 u: amp 4.02, PLATE 3.91, chorus 2.03, delay 1.45, mix 1.31, comp 0.85). **Cold first-note spike FAIL:** one ~36.5 u block in the first CATHODE lane after PLAY, every boot. Cause: the PD tables were built lazily in the IRQ; fixed by #363. **K3B:** with ITCM, Drum avg 0.95 to 0.93 u and worst 1.50 to 1.42 u; Metal unchanged. Not worth the ITCM bytes. Page-flip redraw 61-82 ms, but passes stay at 8.5 ms or under. Stack 9.2 KB free |

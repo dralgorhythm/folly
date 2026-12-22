@@ -33,6 +33,8 @@
     X(WaitingSync, "WAITING FOR SYNC")                      \
     X(StayingOn, "STAYING ON GROUND #")                      \
     X(PatternNext, "GROUND # AFTER #")                        \
+    X(ShowOn, "DEMO: ANY KEY ENDS")                  \
+    X(ShowOver, "@ IS BACK")                               \
     X(EndOfSong, "END OF SONG")                             \
     X(RowFull, "SONG IS FULL")                            \
     X(SlotAdded, "SLOT # ADDED")                            \
@@ -42,6 +44,9 @@
     X(SlotIsGround, "SLOT # GROUND #")                      \
     X(StopToType, "STOP FIRST")                            \
     X(NoSlotYet, "ADD A SLOT FIRST")                        \
+    X(NoChanges, "NO CHANGES IN SLOT")                      \
+    X(PickAChange, "PICK A CHANGE FIRST")                   \
+    X(NameRemoved, "@ REMOVED")                             \
     X(GroundFrom, "G# FROM @")                              \
     X(RoundDealt, "ROUND # DEALT")                          \
     X(Fill, "FILL TO THE BAR")                              \
@@ -108,6 +113,7 @@
     X(Minted, "MINTED @")                                   \
     X(DeckFull, "# MINTED")                                 \
     X(CardGone, "@ GONE")                                   \
+    X(SongPlaysCard, "THE SONG PLAYS IT")                   \
     X(NameDoesNothing, "@ DOES NOTHING HERE")               \
     X(NameNow, "@ NOW")                                     \
     X(NameAtBar, "@ AT THE BAR")                            \
@@ -157,7 +163,7 @@
     X(Resumed, "@ IS BACK")                                 \
     X(OlderSaveLoaded, "OLDER SAVE LOADED")                 \
     X(SamplesMissing, "SAMPLES MISSING: #")                 \
-    X(CathodeSoundsReset, "# CATHODE SOUNDS RESET")         \
+    X(OldSoundsConverted, "# OLD SOUNDS CONVERTED")         \
     X(SavedToSlot, "SAVED TO SLOT #")                       \
     X(OverwroteSlot, "OVERWROTE SLOT #")                    \
     X(SampleMemoryFull, "SAMPLE MEMORY FULL")               \
@@ -273,6 +279,7 @@
 // comes up, so it stays until the next press or turn, and it may name the key that gets past it: at most ten words and 48 characters. A key is
 // named by what is printed on it (app/KeyMap.h kCaps). A row belongs here only if it stays true until the player does something.
 #define FOLLY_ERRORS(X) \
+    X(ShowAgain, GLYPH_OK " AGAIN PLAYS THE DEMO") \
     X(AgainReplaces, GLYPH_SHIFT " + " GLYPH_OK " AGAIN REPLACES @") \
     X(NoEmptySlot, "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE") \
     X(NothingToPlay, "NOTHING TO PLAY YET: TOP F HAS SONGS") \

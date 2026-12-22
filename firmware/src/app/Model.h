@@ -574,6 +574,7 @@ void makeDefaultProject(Project& pj);
 void makeNewProject(Project& pj);
 void makeDemoV0(Project& pj);
 bool makeDemo(Project& pj);          // the demo set (D02): boot loads it when there is no project (L17). False: a preset it names does not exist
+void makeDemoSong(Project& pj);     // ... and the set as a song: the row that plays it with no hands on it, round and round, for a soak and a shop window
 void makeStressProject(Project& pj);
 void makeVoiceStressProject(Project& pj);   // the stress scene asking for more voices than the pool has (board K6)
 void makeExactScene(Project& pj);   // the flip's proof (tests/audio exact-v10): renders bit-identically through the converter

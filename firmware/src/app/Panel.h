@@ -36,7 +36,7 @@ class Panel {
     Panel(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : pj_(pj), tp_(tp), lib_(lib),
           clock_(sv), random_(sv), preview_(sv), recorder_(sv), card_(sv), status_(sv), engine_(sv), lights_(sv),
-          browser_(lib, sv, sv), cardSlots_(sv), recSess_(sv, sv), exportSess_(sv), undo_(pj, tp) {}
+          browser_(lib, sv, sv), cardSlots_(sv), recSess_(sv, sv), exportSess_(sv), undo_(pj, tp, sv) {}
     virtual ~Panel() {}
 
     // ---- the shared mutable UI state (cursor, sel, page, shift, the lock, the held key)
@@ -200,6 +200,7 @@ class Panel {
     virtual void saveSlot() = 0;
     virtual void deleteSlot() = 0;
     virtual void exportSong() = 0;
+    virtual void playShow() = 0;            // the demo plays by itself until a key is touched (Ui::startShow); asks first
     virtual void playHand(int slot) = 0;    // the hand's card on `slot`: it lands, or lifts when it is down (on the bar; SHIFT now)
     virtual void openSaveMode() = 0;        // SAVE PRESET (SHIFT + OK on BROWSE or a sound page)
     virtual int browseCat() const = 0;      // the BROWSE category (SAVE borrows it for a new preset)

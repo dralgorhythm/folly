@@ -11,7 +11,7 @@
 #include "fx/FxPunch.h"
 #include "fx/FxReverb.h"
 
-// The effects section (docs/FX_ANALYSIS.md section 5). The parts' signals come in on one buffer pair each:
+// The effects section. The parts' signals come in on one buffer pair each:
 //   part -> [AMP insert, if on and it holds an amp slot] -> dry bus
 //   part -> x send -> DELAY, REVERB, CHORUS (100% wet) -> x return -> bus
 //   bus -> [COMP] -> out

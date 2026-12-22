@@ -585,7 +585,7 @@ static void testTableFace() {
     const uint16_t d01 = cardId("D01"), m13 = cardId("M13");
     for (int i = 0; i < cap::kHandSlots; ++i) r.pj->hand[i] = 0;
     r.key(Key::Glob);
-    ok(r.ui->place() == Place::Deck && r.ui->onTable() && r.ui->faces() == 2 && r.ui->face() == 0 && r.label(0) == "CARD 1" && r.val(0) == "-", "the double ring opens TABLE, face one of two: " + r.labels(0));
+    ok(r.ui->place() == Place::Deck && r.ui->onTable() && r.ui->faces() == 3 && r.ui->face() == 0 && r.label(0) == "CARD 1" && r.val(0) == "-", "the double ring opens TABLE, face one of three: " + r.labels(0));
     r.turn(0, 1);
     const uint16_t first = r.pj->hand[0];
     const CardDef* fd = deckCard(first);
@@ -1912,8 +1912,6 @@ static void testMorph() {
         ok(!memcmp(&r.away, r.pj, sizeof(Project)) && r.ui->tempHeld(), "the pedal down: the whole hold, again");
         cc(r, 89, 64);
         ok(memcmp(&r.away, r.pj, sizeof(Project)) && memcmp(&home, r.pj, sizeof(Project)), "half way");
-        r.key(Key::SongK);
-        ok(has(r.toast(), "LET GO OF TEMP"), "UNDO waits for the pedal as it does for the key: " + r.toast());
         cc(r, 89, 1);
         ok(!memcmp(&home, r.pj, sizeof(Project)) && !r.ui->tempHeld(), "a worn pedal's rest: home, and let go");
         cc(r, 89, 127); cc(r, 89, 0);
@@ -1948,6 +1946,66 @@ static void testMorph() {
         ok(!memcmp(&r.away.fx, &r.pj->fx, sizeof(home.fx)) && r.ui->tempHeld(), "pressed again before it: the hold goes on");
         cc(r, 89, 0);
         ok(!memcmp(&home.fx, &r.pj->fx, sizeof(home.fx)), "and home again");
+    }
+    {   // parked half way, nothing waits for it (audit 1222, late features 2)
+        Rig r;
+        hold(r);
+        r.ui->undoing().start();
+        const auto mute = [&](int l) { r.ui->keyDown(Key::Mute); r.ui->layerDown(l); r.ui->layerUp(l); r.ui->keyUp(Key::Mute); };
+        const auto wait = [&](uint32_t ms) { for (uint32_t t = 0; t < ms; t += 20) { r.sv.now += 20; r.ui->tick(); } };
+        cc(r, 89, 64);
+        const Project half = *r.pj;
+        const int kept = r.sv.keeps;
+        mute(1); wait(5000);
+        ok(r.sv.keeps == kept + 1 && r.pj->sounds[1].mute, "the work file is kept with the pedal down");
+        mute(2);
+        r.key(Key::SongK);
+        ok(!r.pj->sounds[2].mute && r.pj->sounds[1].mute && has(r.toast(), "MUTE"), "UNDO takes the last mute, and that alone: " + r.toast());
+        r.key(Key::SongK);
+        ok(!memcmp(&half, r.pj, sizeof(Project)), "then the first, and the pedal's values are where it has them");
+        r.key(Key::SongK);
+        ok(has(r.toast(), "NOTHING TO UNDO"), "the pedal's own move is no gesture: " + r.toast());
+        // a knob of the hold turned by hand while it is down is the hand's
+        r.fxDesk();
+        const Project was = *r.pj;
+        r.ui->turn(0, -3);
+        const Project turned = *r.pj;
+        ok(memcmp(&was, &turned, sizeof(Project)), "a knob turned");
+        cc(r, 89, 90);
+        const Project more = *r.pj;
+        cc(r, 89, 0);
+        size_t moved = 0, wrong = 0;
+        const uint8_t *w = (const uint8_t*)&was, *t = (const uint8_t*)&turned, *m = (const uint8_t*)&more, *n = (const uint8_t*)r.pj;
+        for (size_t i = 0; i < sizeof(Project); ++i) if (w[i] != t[i]) { ++moved; wrong += m[i] != t[i] || n[i] != t[i]; }
+        ok(moved && !wrong, "it stays where the hand put it, with the pedal further down and with it home");
+        r.key(Key::SongK);
+        cc(r, 89, 64);
+        ok(!memcmp(&half, r.pj, sizeof(Project)), "one UNDO, and from its rest the pedal has every knob again");
+        cc(r, 89, 0);
+    }
+    {   // the song is what the same hands make of it with no pedal there, whatever the pedal does meanwhile
+        Rig a, b;
+        hold(a); hold(b);
+        a.ui->undoing().start(); b.ui->undoing().start();
+        uint32_t seed = 7;
+        const auto dice = [&](int n) { seed = seed * 1664525u + 1013904223u; return (int)((seed >> 16) % (uint32_t)n); };
+        int differ = 0, undone = 0;
+        for (int i = 0; i < 1200; ++i) {   // count-ok: rounds
+            const int what = dice(8), x = dice(8), d = dice(2) ? 3 : -3, at = dice(128);
+            if (dice(2)) cc(a, 89, at);
+            for (Rig* r : {&a, &b}) {
+                switch (what) {
+                    case 0: case 1: r->ui->keyDown(Key::Mute); r->ui->layerDown(x); r->ui->layerUp(x); r->ui->keyUp(Key::Mute); break;
+                    case 2: case 3: r->key(Key::Mixer); r->ui->turn(x % 2, d); break;
+                    case 4: r->ui->keyDown(Key::Spare); r->ui->layerDown(x); r->ui->layerUp(x); r->ui->keyUp(Key::Spare); break;
+                    case 5: case 6: r->key(Key::SongK); ++undone; break;
+                    default: r->ui->keyDown(Key::Shift); r->key(Key::SongK); r->ui->keyUp(Key::Shift); break;
+                }
+                for (int k = 0; k < 3; ++k) { r->sv.now += 300; r->ui->tick(); }
+            }
+            if (i % 5 == 0) { cc(a, 89, 0); differ += memcmp(a.pj, b.pj, sizeof(Project)) != 0; }
+        }
+        ok(undone > 200 && !differ, "with it at rest the two songs are the same: " + std::to_string(differ) + " differ");
     }
     {   // any controller can be MORPH's; an engine's knob the lane no longer has is left alone
         Rig r;
@@ -2700,11 +2758,13 @@ static void testLaneDetail() {
     ok(falling, "METAL's own shed rungs each save something: " + std::to_string(engineRungs));
     so.colour[col::FILTER] = -500; so.colour[col::ENV] = 400; so.colour[col::DRIVE] = 300; so.colour[col::BITS] = 200; so.colour[col::RATE] = 100;
     d = partDesc(*pj, 0);
-    falling = d.details == col::kShedRungs + engineRungs && d.laneAt[0] > 0.4f;
-    for (int k = 1; k <= col::kShedRungs; ++k) falling = falling && d.laneAt[k] < d.laneAt[k - 1] && d.engineMask[k] == 0;
-    ok(falling && d.colourMask[col::kShedRungs] == 7 && d.laneAt[col::kShedRungs] > 0.0f, "a busy COLOUR's three rungs come first, the filter and DRIVE stay: " +
-           std::to_string(d.laneAt[0]) + " -> " + std::to_string(d.laneAt[col::kShedRungs]));
-    ok(d.voiceAt[col::kShedRungs] == d.voiceAt[0] && d.voiceAt[d.details] < d.voiceAt[0], "then the row's rungs");
+    ok(d.details == 1 + engineRungs && d.colourMask[1] == 3 && d.engineMask[1] == 0 && d.laneAt[1] > 0.0f && d.laneAt[1] < d.laneAt[0],
+       "COLOUR's come first: BITS and RATE in one step, for BITS under RATE saves nothing alone, and the filter and DRIVE stay: " +
+           std::to_string(d.laneAt[0]) + " -> " + std::to_string(d.laneAt[1]));
+    ok(d.voiceAt[1] == d.voiceAt[0] && d.voiceAt[d.details] < d.voiceAt[0], "then the row's rungs");
+    so.colour[col::BITS] = 0; so.colour[col::RATE] = 0;
+    ok(partDesc(*pj, 0).details == engineRungs, "the filter's envelope is kept: without it the lane costs the same");
+    so.colour[col::BITS] = 200; so.colour[col::RATE] = 100;
     Ladder lad;
     buildLadder(*pj, lad);
     int details = 0, firstSteal = -1, lastDetail = -1;
@@ -2715,7 +2775,7 @@ static void testLaneDetail() {
     }
     ok(details == d.details && lastDetail < firstSteal, "the ladder takes every detail rung of the lane, before its voices: " + std::to_string(details));
     const cost::PartDesc all = cost::degraded(d, 0, lad.steps, lad.count, lad.count);
-    ok(all.detail == all.details && all.colourMask[all.detail] == 7 && all.engineMask[all.detail] != 0 && all.voices == 1, "at the bottom: every rung taken, one voice");
+    ok(all.detail == all.details && all.colourMask[all.detail] == 3 && all.engineMask[all.detail] != 0 && all.voices == 1, "at the bottom: every rung taken, one voice");
     app::makeSound(pj->sounds[1], core::unit::Drum, engines::paramsOf);
     ok(partDesc(*pj, 1).row && partDesc(*pj, 1).voiceAt[0] > 0.0f, "a DRUM lane is costed by its row");
     delete pj;
@@ -2724,7 +2784,7 @@ static void testLaneDetail() {
 // What the governor can always get back (release review P5): any settings of any engine, its lane's every detail rung taken, cost a voice no more
 // than this. A knob whose cost shed() can't take back shows here, and so does a rung kDetails has no room for.
 static void testShedFloor() {
-    constexpr float kFloor = 2.4f;   // PRISM's ADDITIVE into a BP or HP with every option it keeps (eight partials, OSC 2, sub, FILTER 2, CLIP)
+    constexpr float kFloor = 2.45f;   // PRISM's ADDITIVE into a BP or HP with every option it keeps (eight partials, OSC 2, sub, FILTER 2, CLIP)
     Project* pj = new Project;
     makeDefaultProject(*pj);
     Sound& so = pj->sounds[0];
@@ -4558,7 +4618,7 @@ static void testMidiExport() {
     delete pj; delete work; delete lib;
 }
 
-// A project from before CATHODE was removed (N-C5 #368): its CATHODE lanes come back as PRISM at its defaults and the load says so; what is the
+// A project from before CATHODE was removed (N-C5 #368): its CATHODE lanes come back as PRISM's nearest sound and the load says so; what is the
 // lane's or the project's own (mix, MIDI, voices, COLOUR locks, the CLOCK such a file kept on its first sound) stays.
 static void testCathodeProject() {
     Rig r;
@@ -4567,7 +4627,10 @@ static void testCathodeProject() {
     for (int lane : {0, 2}) {
         Sound& s = r.pj->sounds[lane];
         s.engine = core::unit::Cathode;
-        for (int i = 0; i < cap::kSoundParams; ++i) s.params[i] = (int16_t)(i % 5);
+        app::defaultSynthPages(audio::sounds::synthPages(*r.pj, lane));
+        s.params[PG_FLT1 * kParamsPerPage + 1] = 64;                 // CUTOFF
+        s.params[PG_AMP * kParamsPerPage + 6] = lane ? 64 : 96;      // PAN: the middle, half right
+        s.listens[0] = {LSRC_WORLD, 0, 1, LM_PER_HIT, 400};          // (it had none to answer: it must not wake up now)
         s.preset = 42;
         s.voices = 3;
         s.midiCh = 9;
@@ -4576,26 +4639,26 @@ static void testCathodeProject() {
     r.pj->sounds[0].params[PG_GLOB * kParamsPerPage + 4] = 1;   // CLOCK MIDI, where the old file has it
     r.pj->clock = 0xff;                                         // (what a META without CLOCK reads as)
     g.nLocks = 0;
-    ok(setLock(g, stepPos(0, 3), 25, 77) && setLock(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), 50) && setLock(g, stepPos(1, 2), 5, 300), "locks set");
+    ok(setLock(g, stepPos(0, 3), 25, 100) && setLock(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), 50) && setLock(g, stepPos(1, 2), 5, 300), "locks set");
     r.memory();
     r.shiftKey(Key::Ok);
     r.key(Key::Ok);
-    ok(has(r.toast(), "CATHODE SOUNDS RESET"), "loading a project with CATHODE lanes says they were reset: " + r.toast());
-    Sound fresh;
-    makeSound(fresh, core::unit::Prism, engines::paramsOf);
+    ok(has(r.toast(), "2 OLD SOUNDS CONVERTED"), "loading a project with CATHODE lanes says they were converted: " + r.toast());
+    namespace pr = engines::prism;
     for (int lane : {0, 2}) {
         const Sound& s = r.pj->sounds[lane];
-        ok(s.engine == core::unit::Prism && !memcmp(s.params, fresh.params, sizeof s.params) && s.preset == -1, "a CATHODE lane is PRISM at its defaults");
-        ok(s.voices == 3 && s.midiCh == 9 && s.colour[engines::colour::PAN] == -300, "with its own voices, MIDI channel and PAN");
+        ok(s.engine == core::unit::Prism && s.params[pr::ATK_CURVE] == 1 && s.params[pr::GATE] == 1 && s.params[pr::CUTOFF] > 0, "a CATHODE lane is PRISM's nearest");
+        ok(s.voices == 3 && s.midiCh == 9 && s.listens[0].depth == 0, "with its own voices and MIDI channel, and nothing moving it that did not before");
+        ok(s.colour[engines::colour::PAN] == (lane ? -300 : 207), "PAN is the mix's and the old sound's own: " + std::to_string(s.colour[engines::colour::PAN]));
     }
-    ok(cathodeSoundsReset() == 2, "two were reset");
-    ok(lockValue(g, stepPos(0, 3), 25, -1) == -1 && lockValue(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), -1) == 50 && lockValue(g, stepPos(1, 2), 5, -1) == 300,
-       "CATHODE's locks go, the lane's COLOUR locks and the other lanes' stay");
+    ok(oldSoundsConverted() == 2, "two were converted");
+    ok(lockValue(g, stepPos(0, 3), 25, -1) == -1 && lockValue(g, stepPos(0, 3), pr::CUTOFF, -1) > r.pj->sounds[0].params[pr::CUTOFF], "a CUTOFF lock is one on PRISM's, and opens it");
+    ok(lockValue(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), -1) == 50 && lockValue(g, stepPos(1, 2), 5, -1) == 300, "the lane's COLOUR locks and the other lanes' stay");
     ok(r.pj->clock == 1, "and the CLOCK the old file kept on lane 1 is the project's");
     r.memory();
     r.shiftKey(Key::Ok);
     r.key(Key::Ok);
-    ok(!has(r.toast(), "CATHODE") && r.pj->clock == 1 && cathodeSoundsReset() == 0, "saved again, it loads as any other: " + r.toast());
+    ok(!has(r.toast(), "CONVERTED") && r.pj->clock == 1 && oldSoundsConverted() == 0, "saved again, it loads as any other: " + r.toast());
 }
 
 // PROJECT's third view: only STOP while a song goes to files
@@ -6994,6 +7057,33 @@ static void testPhrasePrint() {
     ok(on > 0 && chords == on, "a printed chord phrase: every hit holds a chord (" + std::to_string(chords) + " of " + std::to_string(on) + ")");
 }
 
+// TEMP held over another instrument, or a preset: what it would bring home was the old sound's, so the new one stays as it was loaded.
+static void testTempNewSound() {
+    for (const bool preset : {false, true}) {
+        Rig r;
+        r.tap(0);
+        Sound& so = r.pj->sounds[0];
+        const Sound other = r.pj->sounds[1];
+        r.ui->keyDown(Key::StepK);
+        for (int i = 0; i < 9; ++i) r.turn(7, -3);
+        ok(tempAway(r.tp.temp), "(TEMP has moved the sound)");
+        const uint8_t voided = r.tp.temp.voided;
+        if (preset) {
+            r.key(Key::PartK);
+            r.turn(0, 1);
+            r.key(Key::Ok);
+        } else {
+            static_cast<Panel&>(*r.ui).switchEngine(0, true);
+        }
+        ok(r.tp.temp.voided != voided, "the new sound lets TEMP's tweak go");
+        const Sound loaded = so;
+        r.ui->keyUp(Key::StepK);
+        r.ui->settle();
+        ok(!r.ui->tempHeld() && !memcmp(&so, &loaded, sizeof so), preset ? "TEMP let go: the preset is as it was loaded" : "TEMP let go: the new instrument is as it started");
+        ok(!memcmp(&r.pj->sounds[1], &other, sizeof other), "and no other lane has anything of it");
+    }
+}
+
 // Minting on TABLE (design 13.3; #171): with TEMP held, the three bars keeps what TEMP holds as a card of the project's own, in the picked hand
 // slot. Let go, the knob is home and the card plays the gesture again. The small ring twice throws a minted card away; UNDO brings it back.
 static void testMint() {
@@ -7029,7 +7119,14 @@ static void testMint() {
     ok(!r.pj->hand[1] && !r.tp.cards.any() && r.pj->minted[0].id == id && r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == filter, "the small ring: out of the hand and lifted, still the project's");
     r.turn(0, -1);
     ok(r.pj->hand[1] == id, "it waits in the list after the deck's cards: one click back from empty");
+    rowSlotInsert(*r.pj, 0, 0);
+    rowSlotInsert(*r.pj, 1, 0);
+    rowEventAdd(*r.pj, 1, 4, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, id});
     r.key(Key::Clear);
+    r.key(Key::Clear);
+    ok(r.pj->minted[0].id == id && has(r.toast(), "THE SONG PLAYS IT"), "a card the song plays is not thrown away, and the panel says why (L6): " + r.toast());
+    rowSlotRemove(*r.pj, 1);
+    rowSlotRemove(*r.pj, 0);
     r.key(Key::Clear);
     ok(!r.pj->minted[0].id && !r.pj->hand[1] && has(r.toast(), (name + " GONE").c_str()), "the small ring twice throws it away: " + r.toast());
     r.key(Key::Clear);
@@ -7115,6 +7212,7 @@ int main() {
     testRowFace();
     testTableFace();
     testGroundPace();
+    testTempNewSound();
     testMint();
     testUndoWaits();
     testThrowsEnd();

@@ -138,6 +138,8 @@ While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. W
 
 With no song yet, {{key:REC}} and then {{key:PLAY}} on the empty song page makes one while you play. Every Ground you go to becomes the next slot, as many times over as you let it go round, with your changes in it. Hold {{key:DECK}} and press a lane key to choose the Ground that comes next.
 
+To mend one change, go to `CHANGES`, the page after the song on {{key:DECK}}. {{knob:DECK/CHANGE}} picks a change in the slot, {{knob:DECK/WHEN}} moves it a step at a time, and {{key:CLEAR}} takes it out.
+
 ### One step at a time
 **Hold** a step and turn a knob, and only that step changes. This works for {{knob:STEP/VELOCITY}} and {{knob:STEP/PROB}}, and for the sound too:
 
@@ -500,7 +502,7 @@ Press {{key:DECK}}, then {{key:FACE ON}}. This page puts your Grounds in order, 
 ### Record a performance
 Put your parts in order, press {{key:PLAY}} on this page, and then {{key:REC}}. Now perform. Mutes, {{key:FILL}}, cards and chords are written into the song where they land, whichever page you are on. The lane keys still sound, but what you tap is not kept, because a Ground can come back many times in a song.
 
-{{key:REC}} again or {{key:STOP}} ends the take. Do it wrong, and one {{key:UNDO}} takes the whole take out. {{key:SHIFT}} with {{key:CLEAR}} on this page empties the picked part of its changes and keeps the part.
+{{key:REC}} again or {{key:STOP}} ends the take. Made a wrong move? {{key:UNDO}} while you record takes back only the last one, and the recording goes on. After {{key:STOP}}, one {{key:UNDO}} takes the whole take out. {{key:SHIFT}} with {{key:CLEAR}} on this page empties the picked part of its changes and keeps the part.
 
 ### Round: let Folly deal the song
 Turn {{knob:DECK/ROUND}} to a number, stop the music, and press {{key:SHIFT}} with {{key:PRINT}}. Folly shuffles your Grounds and your cards into a whole song: it grows, breaks, comes back and ends. It takes the place of the song that was there, and {{key:UNDO}} brings that one back.
@@ -516,6 +518,14 @@ At the end of the shelf is `EXPORT`: hold {{key:SHIFT}} and turn {{knob:PROJECTS
 {{screen:PROJECTS EXPORT|On EXPORT}}
 
 A WAV is the whole mix, `STEMS` is one file for each lane, and a MIDI file holds the notes. {{key:OK}} starts, and {{key:STOP}} gives up. It is silent while it works. The files land on the card in `Export`, in a folder with the song's name.
+
+## show | Let it play by itself
+
+Folly can play its demo with nobody at it: in a shop window, at a stand, or while you make coffee. Open the second face of {{key:INFO}} and press {{key:OK}} twice. The demo goes round and round, and the screen shows it from a few sides.
+
+Touch any key or knob and you have your instrument back: the song, the page, the cards on the table and everything {{key:UNDO}} remembers. That first touch does nothing else. The one thing that is gone is the last pass {{key:PRINT}} would have kept.
+
+To have it start by itself at power-on, put an empty file named `NEMSHOW.TXT` at the top of the card. Take it off again and Folly starts with your last song.
 
 ## midi | MIDI
 

@@ -11,6 +11,7 @@ static_assert(midi::ControlMap::kSlots == kCardSlots, "PC reaches every card slo
 static uint32_t midiRun(midi::Ctl what, int index) { return Undo::kRunMidi + ((uint32_t)what + 1) * 256 + (uint32_t)index * 8192; }   // (one control still moving is one gesture)
 
 void Ui::midiIn(const midi::Event& e) {
+    if (show_.on) return;   // (nobody is playing: a wire does not end the show, and changes nothing in it)
     if (e.type == midi::Type::ControlChange && !exportSess_.running()) {
         if (learnKnob_.kind) { learnFrom(e.data1, e.channel); return; }
         const int i = learned_.find(e.data1, e.channel);   // (before the map: a controller the player gave a knob has no other job)
@@ -51,22 +52,21 @@ void Ui::midiKnobs() {
 }
 
 // The pedal leaves its rest: TEMP is held, by it. It moves: every value goes that far. Back at its rest the hold is let go, on TEMP LAND's line, with
-// everything home already. While the TEMP key is down the hold is the hand's, and the pedal waits.
+// everything home already. Nothing waits for it, and it is no gesture: the song is what it is with the pedal at rest. While the TEMP key is down the hold is the hand's, and the pedal waits.
 void Ui::morphTo(int cc) {
     const bool rest = cc <= MorphHold::kRest;
-    if (!morphing_ && (rest || temp_.held())) return;
-    if (!morphing_ && !morph_.count()) { say(Toast::NothingToMorph); return; }
-    touched();
-    undo_.begin(clock_.nowMs(), midiRun(midi::Ctl::Morph, 0));
-    undo_.name("MORPH");
-    if (!morphing_) {
-        morphing_ = true;
+    const auto gone = [this](uint32_t off) { morph_.drop(pj_, groundNow(), off); };
+    morphAt_ = cc;
+    if (!temp_.byPedal()) {
+        if (rest || temp_.held()) return;
+        if (!morph_.count()) { say(Toast::NothingToMorph); return; }
         homeCount_ = 0;
-        temp_.press();
+        morph_.starts();
+        temp_.pedalPress(pj_);
         say(Toast::Morphing);
     }
-    tempTurn(nullptr, rest ? 0 : cc, nullptr);
-    if (rest) { morphing_ = false; tempUp(); }
+    if (rest) { temp_.pedalRests(pj_, groundNow(), gone); tempUp(); }
+    else { temp_.theirs(pj_, groundNow(), gone); tempTurn(nullptr, cc, nullptr); }
     dirty();
 }
 
@@ -86,7 +86,8 @@ bool Ui::learnTurn(const Bind& bd, int d, const char* name) {
     int n = 0;
     for (int way = signOf(d), tries = 0; !n && tries < 2; way = -way, ++tries) {   // count-ok: there and back
         tempTurn(&bd, way, nullptr);
-        n = temp_.moved(pj_, g, e);
+        n = 0;
+        temp_.eachMoved(pj_, g, [&](const TempEdit& m) { if (!n++) e = m; });   // (one: what this knob is)
     }
     learnKnob_ = n == 1 ? knobAt(pj_, g, e.off) : KnobRef{};
     dirty();
@@ -127,7 +128,7 @@ void Ui::learnFrom(int cc, int channel) {
 }
 
 void Ui::midiControl(const midi::Control& c) {
-    if (exportSess_.running()) return;   // the whole instrument is busy (as for the keys)
+    if (exportSess_.running() || show_.on) return;   // the whole instrument is busy (as for the keys)
     if (c.what == midi::Ctl::ChordKey) {   // (chordKeys plays it, once the chord's keys are down)
         chordKeys_.strike(c.index, clock_.nowMs());
         if (infoDown_) infoUsed_ = true;
@@ -172,6 +173,7 @@ void Ui::midiControl(const midi::Control& c) {
 }
 
 void Ui::chordKeys(const NoteSet& down) {
+    if (show_.on) return;
     const ChordKeys::Say s = chordKeys_.poll(down, clock_.nowMs(), tp_.playing != 0, tp_.gstep);
     if (s == ChordKeys::Say::None || exportSess_.running()) return;
     const FoundChord c = chordOf(chordKeys_.chord(), pj_.key, pj_.scale);

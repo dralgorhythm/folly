@@ -302,7 +302,7 @@ PRISM_COLD void start(void* voice, const void* patch, const NoteEvent& ev, const
     const Patch& P = *static_cast<const Patch*>(patch);
     const bool restrike = v.active;
     const float last = v.last;
-    v = Voice{};
+    memset(static_cast<void*>(&v), 0, sizeof v);   // (in place: Voice{} is built on the stack and copied)
     for (int i = 0; i < kSaws; ++i) v.ph[i] = P.model == kSupersaw || (P.model == kWavetable && P.stack) ? (P.stack ? (i < kStackMax ? kStackPhase[i] : 0u) : kSawPhase[i]) : 0u;
     if (P.model == kChip) {   // a pulse starts halfway through its high part: the cycle is symmetric, so a fast decay leaves no offset
         const int region = (int)(P.shape * ((float)kChipWidths + 0.999f));
@@ -1297,22 +1297,37 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
     return alive;
 }
 
-// Voice units (1 u = one plain lean voice). Estimates until the QEMU rows fit them: the envelope, sub, noise and filter, then the model's
-// oscillators by how many run.
+// Voice units (1 u = one plain lean voice). Fitted to the M7's instructions over every preset with each knob swept
+// (tests/qemu/costs.cpp, which fails when a part here drifts from its count).
 PRISM_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    // fitted to the QEMU rows (M7 instructions against lean.voice1): the voice, envelopes and SVF 0.48, the ladder 0.2 more
-    float c = 0.48f + (filterOf(P) >= kLadder ? (P.ftype == kClassic ? 0.35f : 0.2f) : 0.0f) + (P.drive > 0.0f ? 0.05f : 0.0f) + (P.sub > 0.0f ? 0.17f : 0.0f) + (P.lowCut > 0.0f ? 0.04f : 0.0f) + (P.o2Level > 0.0f && P.model != kVa ? (P.bank2.frames ? 0.3f : 0.25f) : 0.0f) + grit::cost(P.grit) + (P.o2Sine > 0.0f && P.o2Level > 0.0f ? 0.05f : 0.0f) + (P.clipG > 0.0f ? 0.1f : 0.0f) + 0.25f * (float)P.hiCut / (float)kHiCutStages + (P.ring > 0.0f && P.o2Level > 0.0f ? 0.06f : 0.0f) + (P.f2Type ? 0.12f : 0.0f);
+    const bool off = P.oscLevel <= 0.0f, o2 = !off && P.o2Level > 0.0f, ladder = filterOf(P) >= kLadder;
+    float c = 0.48f;   // the voice, its envelopes and the SVF
+    if (ladder) c += P.ftype == kClassic ? 0.31f : 0.13f;
+    if (P.ceil) c += 0.27f;
+    if (P.drive > 0.0f) c += ladder ? 0.17f : 0.09f;
+    if (P.f2Type) c += 0.18f;
+    if (P.lowCut > 0.0f) c += 0.1f;
+    if (P.sub > 0.0f) c += 0.09f;
+    if (P.noise > 0.0f) c += 0.04f;
+    if (P.clipG > 0.0f) c += 0.17f;
+    if (o2 && P.model != kVa) c += P.bank2.frames ? 0.3f : 0.28f;
+    if (o2 && P.ring > 0.0f) c += 0.06f;
+    c += grit::cost(P.grit) + 0.25f * (float)P.hiCut / (float)kHiCutStages;
+    if (off) return c + 0.26f;   // OSC LEVEL down: the sub and the noise alone
     switch (P.model) {
-        case kVa: c += (P.timbre > 0.0f || P.o2Level > 0.0f ? 0.57f : 0.32f) * (P.morph > 0.001f ? 1.4f : 1.0f); break;
-        case kPwm: c += 0.26f * (float)(P.morph > 0.0f ? P.ens : 1); break;
-        case kSupersaw: c += P.stack ? (P.stackSaw ? 0.17f : 0.31f) * (float)P.stack : 0.17f * (float)P.saws; break;   // STACK: N of VA's wave
+        case kVa: c += (P.timbre > 0.0f || o2 ? 0.68f : 0.44f) + (P.morph > 0.001f ? 0.09f : 0.0f); break;
+        case kPwm: c += 0.17f + 0.2f * (float)(P.morph > 0.0f ? P.ens : 1); break;
+        case kSupersaw:
+            if (P.stack) { c += P.stackSaw ? 0.17f * (float)P.stack : 0.17f + 0.28f * (float)P.stack; break; }   // STACK: N of VA's wave
+            { const int on = 1 + 2 * (int)ceilf(3.0f * P.timbre); c += 0.37f + 0.12f * (float)(on < P.saws ? on : P.saws); }   // TIMBRE brings the pairs in
+            break;
         case kFold: c += 0.5f; break;
-        case kPd: c += P.pdLite ? 0.7f : 1.0f; break;   // two steps and a 19-tap half-band a sample (row engine.prism.pd)
+        case kPd: c += P.pdLite ? 0.67f : 1.03f; break;   // two steps and a 19-tap half-band a sample
         case kChip: c += 0.35f; break;
-        case kAdditive: c += 0.49f + 0.06f * (1.0f + (float)(kPartials - 1) * P.shape); break;   // about 0.06 u a partial
-        case kFormant: c += 0.72f; break;
-        default: c += 0.34f * (float)(P.stack ? P.stack : 1); break;   // STACK: N reads of the table
+        case kAdditive: c += 0.49f + 0.06f * (1.0f + (float)(kPartials - 1) * P.shape); break;
+        case kFormant: c += 0.7f; break;
+        default: c += P.stack ? 0.17f + 0.27f * (float)P.stack : 0.34f; break;   // STACK: N reads of the table
     }
     return c;
 }
