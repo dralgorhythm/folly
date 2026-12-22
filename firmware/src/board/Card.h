@@ -132,6 +132,7 @@ class Card {
     // Replace the text of `path` only if that file already exists (an opt-in the user makes on a computer: docs/BOARD_TESTING.md).
     // Main loop only; the first write after boot runs the card check (seconds on a big card).
     bool rewriteIfPresent(const char* path, const char* text, size_t n);
+    bool writeText(const char* path, const char* text, size_t n);   // the whole file, made if it is not there
     bool readIfPresent(const char* path, char* text, size_t cap);   // the file's start, NUL-terminated; false: no such file
     // The kept work's newest file, copied to CRASH.DBP, where no keep reaches it. Never a rename (docs/STORAGE.md).
     bool copyWorkAside();
