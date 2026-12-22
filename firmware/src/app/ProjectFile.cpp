@@ -537,6 +537,8 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         r.u8(g.rest);   // (appended: a file without it rests at a new Ground's level)
         r.u8(fileStack(p.stack)); r.u8(p.spread);   // H03, appended after the slot list (an older file's chord lanes play close triads)
         r.u8(g.fxOff);   // M23, appended (an older file's Grounds have every effect on)
+        r.u8(g.flatNinths);
+        r.u8(g.fitted);   // W69, appended (an older file's Grounds keep the BARS they have)
     });
     o.u8(cap::kLanes);
     for (const LaneHead& h : g.lanes)
@@ -554,6 +556,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
             for (uint8_t k : w.knobs) r.u8(k);
             r.u8(w.mischief); r.u8(w.quantize); r.u8(w.cycle); r.u8(w.hear); r.u8(w.grid);
             r.u32(w.seed);
+            r.u8(w.shyMischief);   // (appended: an older song's Worlds keep the MISCHIEF they had)
         });
     int steps = 0;
     for (int i = 0; i < cap::kGroundSteps; ++i) steps += memcmp(&g.steps[i], &z.steps[i], sizeof(StepCore)) != 0;
@@ -603,6 +606,8 @@ void getGround(Cur& c, Project& pj) {
         g.rest = (uint8_t)r.u8(g.rest);
         p.stack = fileStack((uint8_t)r.u8(fileStack(p.stack))); p.spread = (uint8_t)r.u8(p.spread);
         g.fxOff = (uint8_t)r.u8(g.fxOff);
+        g.flatNinths = r.u8(1) != 0;   // (an older file: decided below, by its steps)
+        g.fitted = (uint8_t)r.u8(0);
         r.skip();
     }
     const int lanes = c.u8(0);
@@ -631,6 +636,7 @@ void getGround(Cur& c, Project& pj) {
             w.mischief = (uint8_t)r.u8(w.mischief); w.quantize = (uint8_t)r.u8(w.quantize); w.cycle = (uint8_t)r.u8(w.cycle);
             w.hear = (uint8_t)r.u8(w.hear); w.grid = (uint8_t)r.u8(w.grid);
             w.seed = r.u32(w.seed);
+            w.shyMischief = r.u8(1) != 0 && w.type != core::kNoUnit;
         }
         r.skip();
     }
@@ -661,6 +667,12 @@ void getGround(Cur& c, Project& pj) {
         else if (kind == LK_STEP && index < kLockSteps) key = lockKeyOfStep((LockStep)index);
         if (key >= 0) setLock(g, stepPos(lane, step), (uint8_t)key, value);   // (a full step or pool drops it)
     }
+    bool ninths = false;
+    for (int i = 0; i < g.nLocks; ++i) {
+        const StepLock& l = g.locks[i];
+        ninths |= l.key == lockKeyOfStep(LS_CHORD) && l.value > 0 && l.value < kChordCount && kChords[l.value].count == kNinth;
+    }
+    g.flatNinths = g.flatNinths && ninths;
 }
 
 // ---- SLIC, LOOP: the used entries, each with its place in the table

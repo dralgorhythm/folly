@@ -13,6 +13,7 @@
 #include "app/LoopHeld.h"
 #include "app/MidiMap.h"
 #include "app/PresetSound.h"
+#include "app/Row.h"
 #include "core/Cold.h"
 #include "midi/ControlMap.h"
 #include "audio/Sounds.h"
@@ -537,6 +538,7 @@ void Instrument::midiNoteOn(int ch, int note, int vel) {
         if (sh < 0) return;
         lanes_->hit(part, (float)vel / 127.0f);
         m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)part, false, sh, 0};
+        if (!sm) keepKey(m, vel, pitch);   // (a slice is a lock on a step, not its note: not written)
         return;
     }
     if (part == previewPart_ && preview_[0].state == 0) endPreview();
@@ -551,6 +553,16 @@ void Instrument::midiNoteOn(int ch, int note, int vel) {
     e.live = 1;
     if (!queue(e)) { notes_[part][k].used = false; return; }
     m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)part, true, k, notes_[part][k].gen};
+    keepKey(m, vel, pitch);
+}
+
+// REC is on: the key is written on its lane's steps as a lane key is, and its length when it is let go
+DBOY_COLD void Instrument::keepKey(MidiHeld& m, int vel, int pitch) {
+    if (!tp_->recKeys || !seq_) return;
+    const bool trigger = lanesOnChannel(*pj_, m.ch) > 1;
+    seq_->midiKeyDown(m.part, vel, trigger ? app::kLiveBase : pitch);
+    m.kept = !trigger;
+    m.pitch = (int8_t)pitch;
 }
 
 void Instrument::midiNoteOff(int ch, int note) {
@@ -564,6 +576,7 @@ void Instrument::midiNoteOff(int ch, int note) {
 void Instrument::releaseHeld(MidiHeld& m) {
     m.used = false;
     m.sustained = false;
+    if (m.kept && seq_) seq_->midiKeyUp(m.part, m.pitch);
     if (!m.engine) { sampler_[m.part].release(m.handle, 0); return; }
     Ev e;
     e.on = 0;
@@ -626,6 +639,8 @@ void Instrument::clockReset() {
 void Instrument::runClock() {
     const int16_t asked = snd::clockSource(*pj_);
     const int source = rendering_ || !clockIn_ ? 0 : asked == 1 || asked == 2 ? asked : 0;   // (a page with nothing to follow plays by itself)
+    const bool inside = source == 0 && lastSource_ != 0, owed = tp_->extSteps != 0;   // (owed: a step that has come and is not played yet)
+    const uint32_t had = tick_;
     if (source != lastSource_) {
         lastSource_ = source;
         clockReset();
@@ -636,6 +651,13 @@ void Instrument::runClock() {
         tp_->extBpm = 0;   // (the last clock's tempo is not this one's)
     }
     tp_->clockExt = source != 0;
+    if (inside && seq_ && tp_->playing) {   // it goes on by itself, and so does the clock it sends, from the tick after the last one passed on
+        const int in = owed ? 6 : (int)((had + 5) % 6) + 1;   // how many of the step's six came
+        seq_->clockInside(6 - in);
+        outRun_ = tp_->playGen;
+        outTicks_ = tp_->gstep < 0 && !owed ? 0 : (uint32_t)tp_->gstep * 6 + in + owed;
+        outAt_ = -1.0;
+    }
     sinceTick_ += (int)blockFrames_;
     if (source == 2 && syncIn_) {
         sincePulse_ += (int)blockFrames_;
@@ -669,30 +691,27 @@ void Instrument::runClock() {
     }
     const bool playing = tp_->playing != 0;
     if (source == 0) {   // what goes out: clock, start and stop at the MIDI socket, and pulses at the SYNC socket
-        if (playing != wasPlaying_) {
+        const bool again = playing && wasPlaying_ && outRun_ != tp_->playGen;   // (STOP and PLAY between two blocks)
+        if (again) sendByte(0xFC);
+        if (again || playing != wasPlaying_) {
             sendByte(playing ? 0xFA : 0xFC);
             outTicks_ = 0;
-            outIn_ = 0.0;
-            lastStep_ = -1;
+            outRun_ = tp_->playGen;
         }
         if (playing) {
-            // the steps are the truth: on each even step (swing leaves those alone) the count comes back to them, so a big change of tempo cannot leave the two apart
-            const int32_t g = tp_->gstep;
-            if (g >= 0 && g != lastStep_ && g % 2 == 0) {
-                const int64_t want = (int64_t)g * 6 + 1, have = outTicks_;
-                if (want > have + 1 || want < have - 1) {
-                    if (want > have) for (int64_t i = have; i < want && i < have + 12; ++i) sendByte(0xF8);
-                    outTicks_ = (uint32_t)want;
-                    outIn_ = sr_ * 60.0 / bpm() / 24.0;
-                }
+            // each tick where the sequencer places it, so no change of tempo leaves the two apart. The first goes with START: the sequencer
+            // begins the run in this block
+            // (one a block at most, and the next one's place worked out a block later: a step line has enough to do)
+            bool due = outTicks_ == 0;
+            if (!due && seq_->begun()) {
+                if (outAt_ < 0.0) outAt_ = seq_->clockTickAt(outTicks_);
+                due = outAt_ < (double)seq_->sampleClock() + blockFrames_;
             }
-            lastStep_ = g;
-            outIn_ -= (int)blockFrames_;
-            while (outIn_ <= 0.0) {
+            if (due) {
                 sendByte(0xF8);
                 if (outTicks_ % 12 == 0) pulseLeft_ = kPulseFrames;
                 ++outTicks_;
-                outIn_ += sr_ * 60.0 / bpm() / 24.0;
+                outAt_ = -1.0;
             }
         }
     }
@@ -711,6 +730,52 @@ DBOY_COLD bool Instrument::chordNote(const midi::Event& e) {
     if (!ctlOut_ || !(chordAll_ || (e.channel + 1 == kCh && lanesOnChannel(*pj_, kCh) == 0))) return false;
     if (ctlOut_->push(e)) w = w | bit;
     return true;
+}
+
+// The leader's STOP, its place in the song (sixteenths: our steps) and its CONTINUE. A song goes on where it stopped or where the leader says; with
+// no song on, the Ground does.
+DBOY_COLD void Instrument::leaderStops() {
+    if (tp_->playing) {
+        tp_->ranSong = tp_->songPlaying;
+        tp_->startAt = -1;
+        const int slot = tp_->playRow;
+        if (tp_->songPlaying && tp_->gstep >= 0 && slot < pj_->rowLen) {   // (a Ground the hand cut in with is let go: the time round that waits for it starts)
+            const int pass = pj_->row[slot].times - tp_->repLeft;
+            tp_->startAt = (int32_t)app::rowSongPlace(*pj_, app::RowCursor{(uint8_t)slot, (uint8_t)(pass < 0 ? 0 : pass)}, tp_->songAside ? 0 : tp_->pstep);
+        }
+    }
+    tp_->playing = 0;
+    tp_->songPlaying = 0;
+    tp_->nextPat = -1;
+    tp_->extSteps = 0;
+}
+
+DBOY_COLD void Instrument::locate(uint32_t step) {
+    tick_ = step * 6;
+    tp_->extSteps = 0;
+    tp_->startAt = (int32_t)step;
+    tp_->gstep = (int32_t)step - 1;
+    tp_->pstep = (uint16_t)(step % ((uint32_t)pj_->grounds[tp_->pat].bars * cap::kStepsPerBar));   // (a song finds its own: Sequencer::rowGoTo)
+    if (!tp_->playing) return;
+    tp_->playGen = tp_->playGen + 1;   // (a leader that jumps while it plays: a new run, from there)
+    if (tp_->songPlaying && songOver()) {
+        leaderStops();
+        tp_->startAt = (int32_t)step;
+    }
+}
+
+DBOY_COLD bool Instrument::songOver() const {   // the place the leader gave is past the end of a song that stops
+    app::RowCursor c;
+    uint32_t place;
+    return tp_->startAt >= 0 && pj_->rowLen && !app::rowLocate(*pj_, (uint32_t)tp_->startAt, c, place);
+}
+
+DBOY_COLD void Instrument::goOn() {
+    if (tp_->playing) return;
+    const bool song = tp_->ranSong || tp_->startRow >= 0;
+    if (song && songOver()) return;
+    tp_->songPlaying = tp_->ranSong = song;
+    tp_->playing = 1;
 }
 
 DBOY_COLD void Instrument::takeMidi() {
@@ -779,6 +844,8 @@ DBOY_COLD void Instrument::takeMidi() {
                 clockReset();
                 tp_->pstep = 0;
                 tp_->gstep = -1;
+                if (!tp_->playing) tp_->songPlaying = tp_->ranSong = tp_->startRow >= 0;   // (else as it was: PLAY waited for this, or it starts over)
+                tp_->startAt = -1;
                 tp_->nextPat = -1;
                 tp_->playGen = tp_->playGen + 1;
                 tp_->playing = 1;
@@ -786,16 +853,20 @@ DBOY_COLD void Instrument::takeMidi() {
             case midi::Type::Continue:
                 if (!following()) break;
                 sendByte(0xFB);
-                tp_->playing = 1;
+                goOn();
                 break;
             case midi::Type::Stop:
                 if (!following()) break;
                 sendByte(0xFC);
-                tp_->playing = 0;
-                tp_->songPlaying = 0;
-                tp_->nextPat = -1;
-                tp_->extSteps = 0;
+                leaderStops();
                 break;
+            case midi::Type::SongPosition: {
+                if (!following()) break;
+                const uint8_t on[3] = {0xF2, e.data1, e.data2};   // count-ok: a MIDI message
+                if (midiOut_) midiOut_(on, 3);
+                locate((uint32_t)e.data1 | (uint32_t)e.data2 << 7);
+                break;
+            }
             default: break;
         }
     }

@@ -1,0 +1,25 @@
+# What the start page plays when METAL is tapped.
+title METAL
+starter BARE BONES
+wait .5
+press LANE 7
+press SOUNDS
+turn ENGINE to METAL
+turn ROLE to HAT
+turn SCROLL by 2
+wait .5
+press OK
+wait .4
+press HOME
+wait 2
+roll
+press LANE 7
+wait 0.12
+press LANE 7
+wait 0.12
+press LANE 7
+wait 0.12
+press LANE 7
+wait 0.12
+wait 1.2
+cut

@@ -45,6 +45,7 @@ class SoundMode final : public ModeController {
         int key;
     };
     bool descKnob(int page, int arg, DescKnob& k) const;
+    float heard(const core::ParamDef& d, int param, float v, bool& moved) const;   // engine value `param` at `v` as LISTEN makes it sound now; `moved`: it does
     int descShown(const DescKnob& k) const;   // an open step lock's value if it has one for this knob, else the sound's
 
    private:

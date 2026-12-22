@@ -5,6 +5,7 @@
 #include "app/Fmt.h"
 #include "app/PresetFile.h"
 #include "app/Roles.h"
+#include "app/SamplerKnob.h"
 #include "app/SampleLib.h"
 #include "app/WaveLib.h"
 #include "app/Theory.h"
@@ -41,7 +42,7 @@ static const char* const kLoopCurves[] = {"LINEAR", "EQ POWER", "LOG", "MATCH"};
 // a knob that is gone from the panel but whose slot is in the files: it keeps the range (older files are valid), cannot be turned, and migratePages() empties it on load
 #define RETIRED {"-", 0, 127, 0, nullptr, Unit::Plain}
 
-static const PageDef kPages[PG_COUNT] = {
+static constexpr PageDef kPages[PG_COUNT] = {
     {"OSC 1", 0xd0688c, {P("WAVE", 0, 0, kWaveMax, Wave), P("PD SHAPE", 40, 0, 127, Pct), P("PD AMT", 0, 0, 127, Pct), P("OCT", 0, -2, 2, Oct),
                          P("SEMI", 0, -12, 12, Semi), P("FINE", 0, -50, 50, Cents), P("LEVEL", 100, 0, 127, Pct), RETIRED}},
     {"OSC 2", 0xd0688c, {P("WAVE", 2, 0, kWaveMax, Wave), P("PD SHAPE", 40, 0, 127, Pct), P("PD AMT", 0, 0, 127, Pct), P("OCT", 0, -2, 2, Oct),
@@ -78,6 +79,19 @@ static const PageDef kPages[PG_COUNT] = {
 static const char* const kPageKeys[PG_COUNT] = {"OSC1", "OSC2", "SUB", "FLT1", "FLT2", "GRIT", "AMP", "MOD", "GLOB", "SMP", "FLT1", "AMP", "SLC", "LOOP"};
 
 const PageDef& pageDef(int page) { return kPages[page]; }
+
+struct SamplerKnobs { SamplerKnob at[kLanePages * kParamsPerPage]; };
+static constexpr SamplerKnobs kSamplerKnobs = [] {
+    SamplerKnobs t{};
+    for (int i = 0; i < kLanePages * kParamsPerPage; ++i) {
+        const int page = kLanePageIds[i / kParamsPerPage], param = i % kParamsPerPage;
+        const ParamDef& p = kPages[page].p[param];
+        t.at[i] = {p.min, (int16_t)samplerMax(page, param, p.max), p.list || p.unit == Unit::Slice};
+    }
+    return t;
+}();
+const SamplerKnob& samplerKnob(int index) { return kSamplerKnobs.at[index]; }
+
 const char* pageKey(int page) { return kPageKeys[page]; }
 
 // A knob's 128 values come from a table (the same doubles: tools/gen_param_curves.py); anything else from the formula

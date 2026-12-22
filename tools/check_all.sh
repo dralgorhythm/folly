@@ -102,6 +102,7 @@ runf "FAILED|differs" python3 tools/gen_prism_tables.py --check
 step "the manual (web/manual and the firmware's own tables make both pages; every key, knob and page they name exists)"
 runf "FAILED|manual:" python3 web/tools/make_manual_page.py --check
 built runf "reported|FAILED" python3 web/tools/make_manual_page.py --self-test
+runf "FAILED|start page:" node web/tools/make_start_page.mjs --check   # the site's start page, from web/guide and the same facts
 
 step "preset files"
 runf "." python3 tools/prs.py check content/presets
