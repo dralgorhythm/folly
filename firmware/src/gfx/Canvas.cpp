@@ -40,7 +40,7 @@ static inline void ends(uint16_t* row, int x0, int x1, int left, int right, uint
 static void lay(uint16_t* p, int n, uint16_t c) {
     if (n > 0 && ((uintptr_t)p & 2)) { *p++ = c; --n; }
     const uint32_t two = c | (uint32_t)c << 16;
-    for (; n >= 8; n -= 8, p += 8) { memcpy(p, &two, 4); memcpy(p + 2, &two, 4); memcpy(p + 4, &two, 4); memcpy(p + 6, &two, 4); }
+    for (; n >= 8; n -= 8, p += 8) { memcpy(p, &two, 4); memcpy(p + 2, &two, 4); memcpy(p + 4, &two, 4); memcpy(p + 6, &two, 4); }   // count-ok: the loop unrolled
     while (n-- > 0) *p++ = c;
 }
 
@@ -56,7 +56,7 @@ static void wash(uint16_t* p, int n, const Tint t) {
         two = l | r >> 16 | r << 16;
         memcpy(at, &two, 4);
     };
-    for (; n >= 4; n -= 4, p += 4) { pair(p); pair(p + 2); }
+    for (; n >= 4; n -= 4, p += 4) { pair(p); pair(p + 2); }   // count-ok: the loop unrolled
     if (n >= 2) { pair(p); p += 2; }
     if (n & 1) t.one(*p);
 }
@@ -67,7 +67,8 @@ static inline int swung(int step, int most) {
     return (step & 16 ? -up : up) * most / 64;
 }
 
-// coverage 0..256 of pixel (px, py) inside the rounded rectangle [0,w) x [0,h) with corner radius r (r <= 0: square)
+constexpr int kCovered = 256;
+// coverage 0..kCovered of pixel (px, py) inside the rounded rectangle [0,w) x [0,h) with corner radius r (r <= 0: square)
 static inline int roundCover(int px, int py, int w, int h, int r) {
     if (px < 0 || py < 0 || px >= w || py >= h) return 0;
     if (r <= 0) return 256;
@@ -430,7 +431,7 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                     const int ry = y - c.y;
                     int in = 0;   // the columns at each end of this row that the corner's edge crosses: the two ends mirror each other
                     if (r > 0 && (ry < r || ry >= c.h - r))
-                        for (int cov; in < r && (cov = roundCover(in, ry, c.w, c.h, r)) < 256; ++in) ends(row, xa, xb, c.x + in, c.x + c.w - 1 - in, c.c, c.alpha * cov >> 8);
+                        for (int cov; in < r && (cov = roundCover(in, ry, c.w, c.h, r)) < kCovered; ++in) ends(row, xa, xb, c.x + in, c.x + c.w - 1 - in, c.c, c.alpha * cov >> 8);
                     const int ma = imax(xa, c.x + in);
                     wash(row + ma, imin(xb, c.x + c.w - in) - ma, t);
                 }
@@ -455,7 +456,7 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                         const int out = roundCover(k, ry, c.w, c.h, r);
                         if (!out) continue;
                         const int hole = roundCover(k - wd, ry - wd, c.w - 2 * wd, c.h - 2 * wd, innerR);
-                        if (hole == 256) break;   // and so is every column from here to the middle
+                        if (hole == kCovered) break;   // and so is every column from here to the middle
                         ends(row, xa, xb, c.x + k, c.x + c.w - 1 - k, c.c, c.alpha * (out - hole) >> 8);
                     }
                     if (ry < wd || ry >= c.h - wd) { part(row, in, c.w - in); continue; }
@@ -474,7 +475,7 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                         const bool nearCorner = r && (ry < r || ry >= c.h - r) && (rx < r || rx >= c.w - r);
                         if (nearCorner) {
                             const int hole = roundCover(rx - wd, ry - wd, c.w - 2 * wd, c.h - 2 * wd, innerR);
-                            if (hole == 256) { x = imax(x, c.x + c.w - 2 - rx); continue; }   // over to the same place at the other end
+                            if (hole == kCovered) { x = imax(x, c.x + c.w - 2 - rx); continue; }   // over to the same place at the other end
                             cov = roundCover(rx, ry, c.w, c.h, r) - hole;
                         } else if (!band && !side) {
                             x = imax(x, right - 1);   // jump over the inside

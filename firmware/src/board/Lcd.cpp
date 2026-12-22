@@ -254,7 +254,7 @@ bool Lcd::resume(uint32_t budgetUs) {
             for (int r = 0; r < kStripRows; ++r) {
                 const uint16_t* px = gStrip + r * gfx::kWidth + tx * kTileW;
                 for (int i = 0; i < kTileW; i += 8) {
-                    uint32_t w[4];
+                    uint32_t w[4];   // count-ok: the loop unrolled
                     memcpy(w, px + i, sizeof w);   // two pixels a word, without an aliasing cast
                     h = (h ^ w[0]) * 16777619u;
                     h = (h ^ w[1]) * 16777619u;
