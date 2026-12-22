@@ -395,8 +395,8 @@ def table(deck, kits, fw):
                 snd["sound"] + (" on %s" % name + (" (not built: its steps)" if not on_world else "") if w else "")))
         pr = b["progression"]
         slots = ["{%d, %s}" % (d, "kSlotBorrow" if bor else "0") for d, bor in map(degree, pr["chords"])]
-        defs.append("    {%d, %d, %d, %d, %s, %d, %d, %d, {%s}, %d, %d, {%s}, %d, %d, %d, %d, %d, {%s}},   // %s %s, %s; %s %s %s; hand %s" % (
-            c["id"], b["kit"], b["bpm"], SWING[b["swing"]], REST[b["energy"]], bars, lane0, len(b["lanes"]), ", ".join(worlds),
+        defs.append("    {%d, %s, %d, %d, %d, %s, %d, %d, %d, {%s}, %d, %d, {%s}, %d, %d, %d, %d, %d, {%s}},   // %s %s, %s; %s %s %s; hand %s" % (
+            c["id"], cstr(c["name"].upper()), b["kit"], b["bpm"], SWING[b["swing"]], REST[b["energy"]], bars, lane0, len(b["lanes"]), ", ".join(worlds),
             fw["notes"].index(b["key"]), fw["scales"].index(b["scale"]), ", ".join(slots), len(slots), pr.get("rate", 1),
             pr.get("stack", 0), pr.get("spread", 0), pr.get("wander", 0),
             ", ".join(str(playable(deck)[k]) for k in b["hand"]),

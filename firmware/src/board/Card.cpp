@@ -1389,7 +1389,7 @@ struct SlotMark {
 // The kept work's place, between its project and its mark: one file, so the two never disagree.
 struct WorkMark {
     char magic[4];
-    int16_t slot, starter;
+    int16_t slot, spare;   // (spare: a Starter's place in marks before every Starter had a row)
     uint32_t edited;
 };
 constexpr const char* kSlotExt[2] = {".DBP", ".BAK"};
@@ -1513,7 +1513,7 @@ bool Card::beginKeep(const Project& pj, const WorkPlace& at, const SampleLib& li
     if (!gKeepBytes || !mounted() || readOnly_ || !(looked_ || checked_) || !beginWrite()) return false;
     MemorySink sink;
     if (!writeProject(pj, sink, &lib)) return false;
-    const WorkMark w = {{'W', 'O', 'R', 'K'}, at.slot, at.starter, at.edited};
+    const WorkMark w = {{'W', 'O', 'R', 'K'}, at.slot, 0, at.edited};
     if (!sink.write(&w, sizeof(w)) || kKeepBytes - sink.bytes < sizeof(SlotMark)) return false;
     gKeep = KeepJob{};
     gKeep.projectBytes = sink.bytes;
@@ -1623,7 +1623,7 @@ bool Card::writeSlot(int slot, const Project& pj, const SampleLib& lib, const Wo
     FileSink sink(gFile);
     bool ok = writeProject(pj, sink, &lib);
     if (at) {
-        const WorkMark w = {{'W', 'O', 'R', 'K'}, at->slot, at->starter, at->edited};
+        const WorkMark w = {{'W', 'O', 'R', 'K'}, at->slot, 0, at->edited};
         ok = ok && sink.write(&w, sizeof(w));
     }
     const SlotMark m = markFor(latest + 1, sink.bytes, sink.crc);
@@ -1695,7 +1695,7 @@ bool Card::readSlot(int slot, Project& pj, Project& scratch, const SampleLib& li
             WorkMark w;
             ok = f[which].marked && f[which].projectBytes > sizeof(w) && f_lseek(&gFile, f[which].projectBytes - sizeof(w)) == FR_OK && src.read(&w, sizeof(w)) &&
                  memcmp(w.magic, "WORK", 4) == 0;
-            if (ok) *at = {w.slot, w.starter, w.edited != 0};
+            if (ok) *at = {w.slot, w.edited != 0};
         }
         f_close(&gFile);
         if (ok) return true;

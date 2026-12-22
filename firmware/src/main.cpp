@@ -333,17 +333,11 @@ class BoardServices : public app::Services {
         pj = *scratchProject;
         afterLoad(pj);
     }
-    // (noinline, both loads: otherwise each body is copied whole into its non-virtual thunk)
+    // (noinline: otherwise the body is copied whole into its non-virtual thunk)
     __attribute__((noinline)) void loadFactory(int i, app::Project& pj) override {
         showBusy(app::Toast::Loading);
         beforeLoad();
-        app::makeFactoryRow(i, pj);
-        afterLoad(pj);
-    }
-    __attribute__((noinline)) void loadStarter(uint16_t card, app::Project& pj) override {
-        beforeLoad();
-        app::makeNewProject(pj);
-        app::dealStarter(pj, card, 0, true);
+        app::makeFactoryProject(i, pj);
         afterLoad(pj);
     }
     const app::Project* peekSlot(int slot, int& missing) override {
@@ -1049,7 +1043,7 @@ int main() {
     // NEMRUN.TXT: a board session (board/Session.h, docs/BOARD_TESTING.md). It may restart the board into the run's clock and NVIC layout.
     gRun = cardOk ? board::sessionBegin(gRunIndex, gRunCount, gRunDone) : nullptr;
     board::Card::Work work = board::Card::Work::None;
-    app::WorkPlace workAt{app::kNoSlot, 0, false};
+    app::WorkPlace workAt{app::kNoSlot, false};
     int workMissing = 0;
     if (gRun && (gRun->scene == board::SessionScene::Stress || gRun->scene == board::SessionScene::StressVoices)) {
         if (gRun->scene == board::SessionScene::StressVoices) app::makeVoiceStressProject(*project);
@@ -1062,7 +1056,7 @@ int main() {
         for (app::Sound& s : project->sounds) s.mute = 0;
     }
     else if (gRun && gRun->scene == board::SessionScene::DemoV0) app::makeDemoV0(*project);   // DEMO V0 (the demo play-through's project)
-    else if (gRun) app::makeFactoryProject(0, *project);   // DEMO, on the built-in drums: the same scene on every card
+    else if (gRun) app::makeDefaultProject(*project);   // DEMO, on the built-in drums: the same scene on every card
     else {   // L17: the last song, as it was at the last stop; with none, or SHIFT held at power-on, the demo set
         board::input.collect();
         const bool spared = board::crashSparesSong(gCrash);
@@ -1070,7 +1064,7 @@ int main() {
         if (cardOk && spared && !board::input.shiftHeld()) work = board::card.loadWork(*project, *scratchProject, *samples, workAt, workMissing);
         if (work != board::Card::Work::Loaded) {
             app::makeDemo(*project);
-            workAt = {-app::kFactoryProjects, 0, false};
+            workAt = {app::kDemoRow, false};
         }
         const uint32_t checkFrom = HAL_GetTick();
         if (cardOk) board::card.checkCard();   // (now, behind the start-up picture: the first keep must not stall a set)

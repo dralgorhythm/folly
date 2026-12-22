@@ -37,6 +37,7 @@ struct StarterWorld {
 
 struct StarterDef {
     uint16_t card;        // its id in the deck (app/Cards.h)
+    const char* name;     // its name as PROJECTS and the song made from it show it
     uint8_t kit;          // its factory kit (app/FactoryKits.h)
     uint16_t bpm;
     uint8_t swing, rest, bars;

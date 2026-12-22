@@ -294,14 +294,14 @@ static void testWorkCuts() {
     CHECK(board::card.loadWork(*pj, *scratch, *lib, at, missing) == board::Card::Work::None);   // nothing kept yet
     const sd::Image none = sd::copy();
     long lost = 0, wrong = 0, unclean = 0, slotLost = 0;
-    long runs = sweep(none, [] { project(1); board::card.keepWork(*pj, {4, 0, true}, *lib); }, [&](long, int) {
+    long runs = sweep(none, [] { project(1); board::card.keepWork(*pj, {4, true}, *lib); }, [&](long, int) {
         if (problems(false)) ++unclean;
         if (!boot()) { ++lost; return; }
         WorkPlace p;
         const int m = resumed(p);
         if (m != 1 && m != -1) ++wrong;       // the first ever: there or not
         project(2);
-        if (!board::card.keepWork(*pj, {4, 0, true}, *lib) || resumed(p) != 2) ++lost;
+        if (!board::card.keepWork(*pj, {4, true}, *lib) || resumed(p) != 2) ++lost;
     });
     printf("  power cuts, first keep: %ld cuts, %ld wrong, %ld refused afterwards, %ld unclean\n", runs, wrong, lost, unclean);
     CHECK(wrong == 0 && lost == 0 && unclean == 0);
@@ -310,17 +310,17 @@ static void testWorkCuts() {
     CHECK(boot());
     project(9);
     CHECK(board::card.saveSlot(4, *pj, *lib));
-    for (int m = 1; m <= 2; ++m) { project(m); CHECK(board::card.keepWork(*pj, {(int16_t)m, 3, m == 1}, *lib)); }
+    for (int m = 1; m <= 2; ++m) { project(m); CHECK(board::card.keepWork(*pj, {(int16_t)m, m == 1}, *lib)); }
     const sd::Image base = sd::copy();
     long older = 0, newer = 0;
     lost = wrong = unclean = 0;
-    runs = sweep(base, [] { project(3); board::card.keepWork(*pj, {3, 3, true}, *lib); }, [&](long, int) {
+    runs = sweep(base, [] { project(3); board::card.keepWork(*pj, {3, true}, *lib); }, [&](long, int) {
         if (problems(false)) ++unclean;
         if (!boot()) { ++lost; return; }
         WorkPlace p;
         const int m = resumed(p);
         if (m == 3) ++newer; else if (m == 2) ++older; else ++lost;
-        if (m > 0 && (p.slot != m || p.starter != 3 || p.edited != (m == 3))) ++wrong;
+        if (m > 0 && (p.slot != m || p.edited != (m == 3))) ++wrong;
         if (loaded(4) != 9) ++slotLost;
     });
     printf("  power cuts, a keep: %ld cuts, %ld the last stop, %ld the one before, %ld lost, %ld wrong place, %ld slots touched, %ld unclean\n", runs, newer, older, lost, wrong, slotLost, unclean);
@@ -1473,7 +1473,7 @@ static void testKeepWhilePlaying() {
     };
     const auto keep = [&](int m, auto between) {
         project(m);
-        return board::card.beginKeep(*pj, {(int16_t)m, 3, true}, *lib) ? finish(between) : Keep::Failed;
+        return board::card.beginKeep(*pj, {(int16_t)m, true}, *lib) ? finish(between) : Keep::Failed;
     };
     WorkPlace p;
     baseCard();
@@ -1516,11 +1516,11 @@ static void testKeepWhilePlaying() {
     // let go at every point, by a STOP's own keep and by a load of the work: never a half file, never the older song for the newer
     for (int at = 0; at <= n; ++at) {
         project(6);
-        CHECK(board::card.beginKeep(*pj, {6, 3, true}, *lib));
+        CHECK(board::card.beginKeep(*pj, {6, true}, *lib));
         for (int i = 0; i < at; ++i) board::card.keepSome();
         if (at & 1) {
             project(7);
-            CHECK(board::card.keepWork(*pj, {7, 3, true}, *lib) && resumed(p) == 7);
+            CHECK(board::card.keepWork(*pj, {7, true}, *lib) && resumed(p) == 7);
         } else {
             const int m = resumed(p);
             CHECK(m == 5 || m == 6 || m == 7);
@@ -1532,7 +1532,7 @@ static void testKeepWhilePlaying() {
     for (int fault = 0; fault < 2; ++fault) {
         CHECK(keep(1, [] {}) == Keep::Done);
         project(2);
-        CHECK(board::card.beginKeep(*pj, {2, 3, true}, *lib));
+        CHECK(board::card.beginKeep(*pj, {2, true}, *lib));
         for (int i = 0; i < n / 2; ++i) CHECK(board::card.keepSome() == Keep::More);
         if (fault) { pin(false); loopFor(200); } else sd::faults.writeRejected = 1;
         CHECK(finish([] {}) == Keep::Failed);
@@ -1540,7 +1540,7 @@ static void testKeepWhilePlaying() {
         pin(true);
         loopFor(200);
         project(3);
-        CHECK(board::card.keepWork(*pj, {3, 3, true}, *lib) && resumed(p) == 3);
+        CHECK(board::card.keepWork(*pj, {3, true}, *lib) && resumed(p) == 3);
     }
     CHECK(problems(false) == 0);
 }
@@ -1550,7 +1550,7 @@ static void testWorkSetAside() {
     baseCard();
     CHECK(boot());
     CHECK(!board::card.copyWorkAside());   // nothing kept yet
-    for (int m = 1; m <= 2; ++m) { project(m); CHECK(board::card.keepWork(*pj, {0, 0, true}, *lib)); }
+    for (int m = 1; m <= 2; ++m) { project(m); CHECK(board::card.keepWork(*pj, {0, true}, *lib)); }
     const auto bpmOf = [](const char* path) {   // CRASH.DBP put in a slot on a computer
         FIL f;
         if (f_open(&f, path, FA_READ) != FR_OK) return -1;
@@ -1564,7 +1564,7 @@ static void testWorkSetAside() {
         return loaded(6);
     };
     CHECK(board::card.copyWorkAside());
-    for (int m = 3; m <= 4; ++m) { project(m); CHECK(board::card.keepWork(*pj, {0, 0, true}, *lib)); }
+    for (int m = 3; m <= 4; ++m) { project(m); CHECK(board::card.keepWork(*pj, {0, true}, *lib)); }
     CHECK(bpmOf("CATHODE/CRASH.DBP") == 2);
     CHECK(board::card.copyWorkAside() && bpmOf("CATHODE/CRASH.DBP") == 4);   // over the one from before
     const sd::Image base = sd::copy();
@@ -1703,7 +1703,7 @@ static void testSealedHeap() {
     presetsOpen(board::card.presets());
     CHECK(board::card.saveSlot(0, *pj, *lib) && board::card.saveSlot(0, *pj, *lib) && board::card.slotInfo(0, info));
     CHECK(board::card.loadSlot(0, *pj, *scratch, *lib, missing));
-    CHECK(board::card.keepWork(*pj, {0, 0, true}, *lib));
+    CHECK(board::card.keepWork(*pj, {0, true}, *lib));
     board::card.loadPhrases(bank, *scratch, *lib, 0, 0);
     CHECK(presetSave(rec, -1, id) == PresetSave::Ok);
     sd::faults.writeRejected = 2;

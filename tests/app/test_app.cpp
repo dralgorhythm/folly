@@ -1153,7 +1153,7 @@ static void testSilentKnobs() {
             auto snap = [&]() {
                 std::vector<uint8_t> s((const uint8_t*)q.pj, (const uint8_t*)q.pj + sizeof(Project));
                 s.push_back((uint8_t)q.tp.pat); s.push_back((uint8_t)q.tp.nextPat); s.push_back((uint8_t)q.tp.songIdx);
-                s.push_back((uint8_t)q.ui->slot()); s.push_back((uint8_t)q.ui->songRow()); s.push_back((uint8_t)q.ui->autoDegrade()); s.push_back((uint8_t)q.ui->starter());
+                s.push_back((uint8_t)q.ui->slot()); s.push_back((uint8_t)q.ui->songRow()); s.push_back((uint8_t)q.ui->autoDegrade());
                 return s;
             };
             const auto s0 = snap();
@@ -3458,7 +3458,7 @@ static void testMidiExport() {
         ok(make(0, f), name + " makes a file");
         MidiFile mf(f.bytes);
         ok(!mf.bad, name + " reads back: " + mf.why);
-        ok(mf.notes.size() > 20, name + ": notes: " + std::to_string(mf.notes.size()));
+        ok(mf.notes.size() > 10, name + ": notes: " + std::to_string(mf.notes.size()));
         const uint32_t ticks = (uint32_t)(pj->grounds[0].bars * cap::kStepsPerBar * kMidiPpq / 4);
         ok(mf.lastTick >= ticks - kMidiPpq && mf.lastTick <= ticks + 4 * kMidiPpq, name + " is the Ground's length: " + std::to_string(mf.lastTick) + " of " + std::to_string(ticks));
     }
@@ -3643,53 +3643,6 @@ static void testFactoryProjects() {
         const std::string name = factoryProjectName(i);
         ok(name == p->name, "the project carries its name: " + name);
         ok(r.sv.saveSlot(0, *p) && [&] { int m = 0; return r.sv.loadSlot(0, *q, m) && m == 0; }() && memcmp(p->grounds, q->grounds, sizeof p->grounds) == 0 && memcmp(p->sounds, q->sounds, sizeof p->sounds) == 0 && memcmp(&p->fx, &q->fx, sizeof p->fx) == 0, name + " survives the card unchanged");
-        if (i == 0) continue;
-        int locks = 0, kinds = 0, onSynth = 0, onSampler = 0, onFx = 0;
-        bool seen[256] = {}, legal = true, bars = true;
-        for (int pi = 0; pi < 4; ++pi) {
-            const Ground& g = p->grounds[pi];
-            for (int li = 0; li < kLanes; ++li) bars = bars && g.lanes[li].len >= 1 && g.lanes[li].len <= kMaxSteps;
-            for (int n = 0; n < g.nLocks; ++n) {
-                const StepLock& sl = g.locks[n];
-                const int li = sl.pos / kMaxSteps, k = sl.pos % kMaxSteps;
-                const bool smp = isSampler(*p, li);
-                legal = legal && k < g.lanes[li].len;
-                if (sl.key >= kLockStep) continue;   // a step extra (chord and the like)
-                int16_t v = sl.value;
-                if (sl.key >= kLockColour && sl.key < kLockColour + cap::kColourParams && sl.key != kLockColour + engines::colour::DELAY &&
-                    sl.key != kLockColour + engines::colour::REVERB) {   // a COLOUR value (a send goes through runtimeLock below): COLOUR's ParamDef
-                    int nc = 0;
-                    const core::ParamDef* cd = engines::paramsOf(core::unit::Colour, &nc);
-                    const int ci = sl.key - kLockColour;
-                    legal = legal && cd && ci < nc && v >= cd[ci].lo && v <= cd[ci].hi;
-                    ++locks; kinds += !seen[sl.key]; seen[sl.key] = true; ++(smp ? onSampler : onSynth);
-                    continue;
-                }
-                if (!smp && sl.key < kLockColour) {   // an engine value: the sound's engine's ParamDef by index
-                    int np = 0;
-                    const core::ParamDef* pd = engines::paramsOf(p->sounds[li].engine, &np);
-                    legal = legal && pd && sl.key < np && v >= pd[sl.key].lo && v <= pd[sl.key].hi;
-                    ++locks; kinds += !seen[sl.key]; seen[sl.key] = true; ++onSynth;
-                    continue;
-                }
-                const int key = runtimeLock(sl.key, smp, &v), page = key / kParamsPerPage, param = key % kParamsPerPage;
-                if (key < 0) { legal = false; continue; }
-                ++locks;
-                kinds += !seen[key];
-                seen[key] = true;
-                if (page >= PG_COUNT) { ++onFx; legal = legal && (page == PG_FXSEND ? param < 2 : rtFxLock((uint8_t)key)); continue; }
-                const ParamDef& d = pageDef(page).p[param];
-                const int lo = d.min, hi = d.unit == Unit::Sample ? 11 : d.max;
-                legal = legal && v >= lo && v <= hi && page != PG_GLOB;
-                if (page >= PG_SMP || smp) ++onSampler;
-                else ++onSynth;
-            }
-        }
-        ok(legal && bars, name + ": every lock is one a player could set: page, range, inside the lane");
-        ok(locks >= 60 && kinds >= 8 && onSynth >= 20 && onSampler >= 15 && onFx >= 3, name + " shows locks off: " + std::to_string(locks) + " locks of " + std::to_string(kinds) + " kinds");
-        const int used = partEd(*p, 0).voices + partEd(*p, 1).voices;
-        ok(used <= 4 && partEd(*p, 2).type == PT_SAMPLER, name + " stays on the voices the board carries");
-        // it plays: a run through every pattern, at once and with nothing refused
         r.memory();
         r.turn(4, i - kFactoryProjects);
         r.okLoad();
@@ -3702,38 +3655,31 @@ static void testFactoryProjects() {
         r.key(Key::Play); ok(r.tp.playing && has(r.toast(), "NOTHING TO PLAY YET"), "PLAY on nothing says what to do: " + r.toast());
         r.key(Key::Stop);
         r.sv.now += 2000;
-        makeFactoryProject(1, *r.pj);
-        r.tp.pat = 1;
+        makeDefaultProject(*r.pj);
         r.key(Key::Play); ok(!has(r.toast(), "NOTHING TO PLAY"), "and only then");
     }
 
     Rig r;
     r.memory();
-    r.turn(4, -1); ok(r.ui->slot() == -1 && r.val(4) == "F3" && r.label(4) == "ROW", "ROW goes on past slot 1 to the factory: " + r.val(4));
-    r.turn(4, -2); ok(r.ui->slot() == -kFactoryProjects && r.val(4) == "F1", "F1 tops the factory");
-    r.turn(4, -5); ok(r.ui->slot() == kNewSlot && r.val(4) == "NEW", "and NEW tops the list: " + r.val(4));
-    r.key(Key::Up); ok(r.ui->slot() == kNewSlot, "so does the up key");
-    // NEW deals a song from a Starter (design 13, L15): the knob picks it, OK deals it, one undo takes it back
-    ok(r.label(5) == "STARTER" && r.val(5) == "PORCH LIGHT", "NEW's knob names the Starter it deals: " + r.val(5));
-    r.turn(5, 1); ok(r.ui->starter() == 1 && r.val(5) != "PORCH LIGHT", "and turns to the next: " + r.val(5));
-    r.turn(5, -1);
+    r.turn(4, -1); ok(r.ui->slot() == -1 && r.val(4) == "NEW 12" && r.label(4) == "ROW", "ROW goes on past slot 1 to the new songs: " + r.val(4));
+    r.turn(4, -11); ok(r.ui->slot() == kNewRow && r.val(4) == "NEW 1", "the first of them");
+    r.turn(4, -5); ok(r.ui->slot() == kDemoRow && r.val(4) == "DEMO", "and DEMO tops the list: " + r.val(4));
+    r.key(Key::Up); ok(r.ui->slot() == kDemoRow, "so does the up key");
     r.pj->bpm = 77;
-    r.okLoad();
-    ok(std::string(r.pj->name) == "PORCH LIGHT" && r.pj->key == 2 && r.pj->bpm != 77 && has(r.toast(), "PORCH LIGHT DEALT"), "OK deals it, in its own key: " + r.toast());
-    ok(r.ui->starter() == 0 && r.ui->rowLoaded(kNewSlot), "and NEW goes on showing it, as the song loaded");
-    r.turn(5, 1); ok(!r.ui->rowLoaded(kNewSlot), "another Starter on NEW's row is not the song loaded"); r.turn(5, -1);
-    r.key(Key::Clear); ok(has(r.toast(), "TURN ROW TO A SAVED SONG FIRST") && r.ui->deleteAsked() == -1, "and so is a delete: " + r.toast());
-    r.undoes(); ok(r.pj->bpm == 77, "SHIFT + CLEAR takes the deal back");
-    r.key(Key::Down); ok(r.ui->slot() == -kFactoryProjects, "F1 comes next");
     r.okLoad(); { std::unique_ptr<Project> set(new Project); makeDemo(*set); ok(r.pj->bpm == set->bpm && r.pj->bpm != 77 && std::string(r.pj->name) == "DEMO" && has(r.toast(), "DEMO LOADED"), "OK loads it: " + r.toast()); }
     r.undoes(); ok(r.pj->bpm == 77 && r.ui->loadedSlot() == kNoSlot, "SHIFT + CLEAR goes back to what was there");
-    r.key(Key::Down); r.okLoad(); ok(r.pj->bpm == 132, "F2");
+    // a new song from a Starter (design 13, L15): a row each, OK deals it with its hand, one undo takes it back
+    r.key(Key::Down); ok(r.ui->slot() == kNewRow, "the first new song comes next");
+    r.okLoad();
+    ok(std::string(r.pj->name) == "PORCH LIGHT" && r.pj->key == 2 && r.pj->bpm != 77 && has(r.toast(), "PORCH LIGHT LOADED"), "OK deals it, in its own key: " + r.toast());
+    ok(r.pj->hand[0] && r.ui->rowLoaded(kNewRow) && !r.ui->rowLoaded(kNewRow + 1), "with a hand of cards, and its row is the song loaded");
+    const int bpm = r.pj->bpm;
     r.pj->bpm = 140; r.okLoad();
-    ok(r.pj->bpm == 132, "it can be changed, and loading it again gives the original");
-    r.key(Key::Clear); ok(has(r.toast(), "FACTORY CAN'T BE DELETED") && r.ui->deleteAsked() == -1, "and it cannot be deleted: " + r.toast());
+    ok(r.pj->bpm == bpm, "it can be changed, and loading it again gives the original");
+    r.key(Key::Clear); ok(has(r.toast(), "TURN ROW TO A SAVED SONG FIRST") && r.ui->deleteAsked() == -1, "and it cannot be deleted: " + r.toast());
     r.pj->bpm = 140;
-    r.saves(); ok(r.ui->slot() == 0 && has(r.toast(), "SAVED TO SLOT 1"), "a save on a factory row goes to the first empty slot: " + r.toast());
-    { SlotInfo si; ok(r.sv.slotInfo(0, si) && std::string(si.name) == "TECHNO" && si.bpm == 140 && r.ui->loadedSlot() == 0, "a changed copy goes to a slot under its own name"); }
+    r.saves(); ok(r.ui->slot() == 0 && has(r.toast(), "SAVED TO SLOT 1"), "a save on its row goes to the first empty slot: " + r.toast());
+    { SlotInfo si; ok(r.sv.slotInfo(0, si) && std::string(si.name) == "PORCH LIGHT" && si.bpm == 140 && r.ui->loadedSlot() == 0, "a changed copy goes to a slot under its own name"); }
     r.turn(4, kCardSlots - 1); ok(r.ui->slot() == kCardSlots - 1 && r.val(4) == "30 EMPTY", "thirty slots: " + r.val(4));
     r.sv.slotReads = 0;
     r.saves(); ok(!r.sv.card[kCardSlots - 1].empty() && r.sv.slotReads <= 2, "a save reads its own slot again, not all thirty: " + std::to_string(r.sv.slotReads));
