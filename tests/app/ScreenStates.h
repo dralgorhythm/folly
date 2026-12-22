@@ -301,6 +301,16 @@ inline const ScreenStateList& screenStates() {
              for (int i = 0; i < 3; ++i) r.shiftKey(Key::Right);
              r.tp.playing = 1; r.tp.energy = EN_LIFT; r.tp.shownStep = 2; r.ui->tick();
          }},
+        {"step_unheard", [](Rig& r) {   // steps tapped on a lane that follows another: outlines, with what it plays in words
+             r.lane(0).source = SRC_FOLLOW; r.lane(0).follow = 1;
+             for (int i : {0, 3, 6, 10}) r.st(0, i).flags |= kStepOn;
+             r.stepNext();
+         }},
+        {"play_unheard", [](Rig& r) {   // HOME: lane 1 follows lane 2 and lane 3 waits for a world, and both have steps of their own
+             r.lane(0).source = SRC_FOLLOW; r.lane(0).follow = 1;
+             r.lane(2).source = SRC_WORLD; r.lane(2).combine = COMB_WORLD;
+             for (int l : {0, 2}) for (int i : {0, 3, 6, 10}) r.st(l, i).flags |= kStepOn;
+         }},
         {"step_drum", [](Rig& r) {   // STEPS on a sampler lane: its hits at their pitches
              r.ui->layerDown(7); r.ui->layerUp(7); r.stepNext();
              r.st(7, 2).flags = kStepOn; r.st(7, 2).note = 5; r.st(7, 2).vel = 50; r.st(7, 4).note = -7;
