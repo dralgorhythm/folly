@@ -417,6 +417,7 @@ class Ui : public Panel, public ViewSource {
     void morphTo(int cc);
     void stepWritten(const StepCore& st);   // a hand put a step on or off: says so when the lane plays something else and it will not be heard
     void noteKey(int key);
+    void noteDone();               // the key that wrote a note is up: the cursor moves on, past it
     void throwSet(int lane, int slot, bool on);
     uint32_t laneDownAt_ = 0;
     uint8_t fillHold_ = FH_NONE;   // what the FILL key holds, as posted (app/Energy.h)

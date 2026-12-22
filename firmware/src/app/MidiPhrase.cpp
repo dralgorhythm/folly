@@ -11,7 +11,6 @@ namespace {
 
 constexpr int kDrumChannel = 9;                       // channel 10, General MIDI's drums
 constexpr int kStepsPerQuarter = cap::kStepsPerBar / 4;
-constexpr int kGatePerStep = 32;                      // lim::kGate's unit: 32nds of a step
 constexpr int kNoteMin = 0, kNoteMax = 127;
 constexpr int kNoNote = -1;
 
@@ -300,7 +299,7 @@ int midiPhrases(const uint8_t* data, size_t n, const MidiPhraseOpts& o, Phrase* 
                 st.flags = kStepOn;
                 st.vel = (uint8_t)clampi(h.vel, lim::kVel.lo, lim::kVel.hi);
                 st.micro = h.micro;
-                if (h.len) st.gate = (uint8_t)clampi((int)((h.len * kGatePerStep + stepTicks / 2) / stepTicks), lim::kGate.lo, lim::kGate.hi);
+                if (h.len) st.gate = gateOf((int)((h.len * kGatePerStep + stepTicks / 2) / stepTicks));
                 if (!split && !drumKind && !chordal) {   // (a chord part's hits are the Ground's chord: note 0)
                     const int v = roleDesc((uint8_t)melodic).autoFollow == Follow::Key ? degreeOf(h.pitch, tonic, o.key, o.scale)
                                                                                        : notchOf(scaleNote(h.pitch, o.key, o.scale), tonic, o.scale);

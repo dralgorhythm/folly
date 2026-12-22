@@ -56,7 +56,7 @@ static void showNote(const BindCtx& x, int v, Cell& c) {
     if (smp) c.value.add(" st");
     else noteName(c.dest, clampi(scaleNote(x.ln.root + v, x.pj.key, x.pj.scale), 0, 127));   // what plays: a high root and +24 run out of notes (as StepMode::TrNote)
 }
-static void showGate(const BindCtx&, int v, Cell& c) { c.value.fixed(v / 32.0, 2); }
+static void showGate(const BindCtx&, int v, Cell& c) { c.value.fixed(gateLen(v) / (double)kGatePerStep, gateLen(v) < kGateWhole ? 2 : 0); }
 static void showArpMode(const BindCtx&, int v, Cell& c) { c.value.add(kArpModes[v]); }
 static void showArpRate(const BindCtx&, int v, Cell& c) { c.value.ch('x').num(kArpRates[v]); }
 static void showChord(const BindCtx&, int v, Cell& c) { c.value.add(kChords[v].name); }
@@ -142,7 +142,7 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::Note, nullptr, REF(I8, x.st.note), lim::kNote.lo, lim::kNote.hi, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, showNote},
     {BD::Pitch, "PITCH", REF(I8, x.st.note), lim::kNote.lo, lim::kNote.hi, BF_PLACE | BF_SGN | BF_STEP_EDIT},
     {BD::Velocity, "VELOCITY", REF(U8, x.st.vel), lim::kVel.lo, lim::kVel.hi, BF_FINE | BF_STEP_EDIT, 127.0f},
-    {BD::Gate, "GATE", REF(U8, x.st.gate), lim::kGate.lo, lim::kGate.hi, BF_FINE | BF_STEP_EDIT, 127.0f, 0, 1, nullptr, showGate},
+    {BD::Gate, "GATE", REF(U8, x.st.gate), lim::kGate.lo, lim::kGate.hi, BF_FINE | BF_STEP_EDIT, (float)lim::kGate.hi, 0, 1, nullptr, showGate},
     {BD::Prob, "PROB", REF(U8, x.st.prob), lim::kProb.lo, lim::kProb.hi, BF_FINE | BF_STEP_EDIT | BF_PCT, 100.0f},
     // STEP's second view: the lane's arpeggio, the step's chord
     {BD::ArpMode, "ARP", REF(U8, x.ln.arp.mode), 0, kArpModeCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showArpMode},

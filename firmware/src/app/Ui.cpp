@@ -585,6 +585,7 @@ void Ui::goBack() {
 
 void Ui::selectLane(int i) {
     if (ps.lockOn && ps.lockLane != i) ps.closeLock();
+    if (ps.sel != i && ps.mode != Mode::Step) ps.cursor = ps.stepPage = 0;   // (STEP opens another lane at its first step; from lane to lane on STEP the place stays)
     ps.sel = i;
     fixPage();
     dirty();
@@ -1900,11 +1901,25 @@ void Ui::noteKey(int i) {
     const int len = lane().len;
     if (len <= 0) return;
     if (!writesOwn(lane())) ownSteps(ps.sel);
-    StepCore& st = step(ps.sel, ps.cursor % len);
+    if (ps.held.on && ps.held.note) noteDone();   // (the next key before this one is up)
+    const int at = ps.cursor % len;
+    StepCore& st = step(ps.sel, at);
+    if (!(st.flags & kStepOn)) st.gate = lane().gate;   // (not the length of a note taken off there before)
     st.note = (int8_t)i;
     st.flags |= kStepOn;
     stepWritten(st);
-    ps.cursor = (ps.cursor + 1) % len;
+    ps.held.start(i, at, clock_.nowMs());   // (held, the knobs and the arrows are this note's)
+    ps.held.note = true;
+    ps.cursor = at;
+    ps.stepPage = at / 8;
+    dirty();
+}
+
+void Ui::noteDone() {
+    const PanelState::Hold h = ps.held;
+    ps.held.off();
+    if (lane().len <= 0 || ps.cursor != h.idx) return;   // (the cursor was moved meanwhile: it stays there)
+    ps.cursor = (h.idx + h.steps) % lane().len;
     ps.stepPage = ps.cursor / 8;
     dirty();
 }
@@ -2091,6 +2106,7 @@ void Ui::layerUp(int i) {
         return;
     }
     settle();   // (a held step a pattern switch made too long for its lane is let go)
+    if (ps.held.on && ps.held.note) { if (ps.held.i == i) noteDone(); return; }
     const PanelState::Hold h = ps.held;
     if (h.on && !h.edited && !stepRecording()) press();
     ps.held.off();
@@ -2187,7 +2203,7 @@ void Ui::tick() {
             dirty();
             return;
     }
-    if (ps.held.on && !ps.held.edited && !ps.held.lng && now - ps.held.at >= kHoldMs) {
+    if (ps.held.on && !ps.held.note && !ps.held.edited && !ps.held.lng && now - ps.held.at >= kHoldMs) {
         ps.held.markLong();
         say(Toast::StepHeld, ps.held.idx + 1);
     }

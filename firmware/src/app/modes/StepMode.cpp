@@ -194,12 +194,27 @@ float StepMode::bar(const Bind& bd) const {
     return bd.id == B::StepSample ? p_.browser().bar(p_.pickFor(Panel::PickStep)) : -1.0f;
 }
 
+// A step's key held and an arrow: its note a step longer or shorter, to the end of a step.
+void StepMode::lengthen(int dir) {
+    PanelState::Hold& h = p_.ps.held;
+    StepCore& s = p_.step(p_.ps.sel, h.idx);
+    const int was = h.note && !h.edited ? 1 : (gateLen(s.gate) + kGatePerStep - 1) / kGatePerStep;   // (a note just written: it is on one step)
+    const int steps = clampi(was + dir, 1, p_.lane().len);
+    s.gate = gateOf(steps * kGatePerStep);
+    s.flags |= kStepOn;
+    h.steps = (uint8_t)steps;
+    h.markEdited();
+    p_.ps.cursor = h.idx;
+    p_.dirty();
+}
+
 // the tracker's keys first (there UP and DOWN are rows); then OK toggles the cursor's step, SHIFT + an arrow moves the cursor. The arrows alone are the faces (Ui::stepFace)
 bool StepMode::key(Key k) {
     if (trackerOn() && trackerKey(k)) return true;
     switch (k) {
         case Key::Ok: p_.step(p_.ps.sel, p_.ps.cursor).flags ^= kStepOn; p_.dirty(); return true;   // (the tracker's OK is trackerKey's)
         case Key::Left: case Key::Right: {   // SHIFT + an arrow: the cursor along the lane's steps (the arrows alone are the faces)
+            if (p_.ps.held.on && !p_.ps.shift && !p_.ps.lockOn) { lengthen(k == Key::Right ? 1 : -1); return true; }
             if (!p_.ps.shift) return false;
             const int n = p_.lane().len;
             p_.ps.cursor = (p_.ps.cursor + (k == Key::Right ? 1 : n - 1)) % n;
