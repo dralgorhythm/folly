@@ -127,7 +127,12 @@ void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
 #else
     constexpr size_t kExtra = 0;
 #endif
-    static char t[1280 + kKnobText + kExtra];
+#if DBOY_LCD_ID
+    constexpr size_t kIdText = 160;   // (the lcd_id line)
+#else
+    constexpr size_t kIdText = 0;
+#endif
+    static char t[1280 + kKnobText + kExtra + kIdText];
     const int n = formatDiag(t, sizeof(t), now, presentMaxUs);
     if (n > 0) writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);   // (snprintf says what it wanted, not what fitted)
 }
