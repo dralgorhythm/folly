@@ -1339,6 +1339,31 @@ static void testEmptyPattern() {
     ok(e.k == 0 && !laneHasContent(e), "HITS at 0 is empty again");
 }
 
+// CLEAR on a lane something else plays: it is not empty, and twice really silences it, back on its own steps, in one UNDO (fresh review, structure 2)
+static void testClearDrivenLane() {
+    for (const uint8_t source : {(uint8_t)SRC_WORLD, (uint8_t)SRC_FOLLOW}) {
+        Rig r;
+        Ground& g = r.pj->grounds[0];
+        for (int s = 0; s < cap::kMaxSteps; ++s) stepAt(g, 0, s).flags = 0;
+        g.worlds[0].type = core::unit::Fireflies;
+        g.lanes[0].source = source;
+        g.lanes[0].world = 0;
+        g.lanes[0].follow = 1;
+        r.key(Key::Clear); r.sv.now += 100;
+        ok(!has(r.toast(), "EMPTY") && g.lanes[0].source == source, "CLEAR once on a driven lane takes the edits: " + r.toast());
+        r.key(Key::Clear);
+        ok(!lanePlaysOn(*r.pj, g, 0) && g.lanes[0].source == SRC_STEPS && has(r.toast(), "LANE 1 EMPTIED"), "CLEAR twice silences it: " + r.toast());
+        r.key(Key::SongK);
+        ok(g.lanes[0].source == source && lanePlaysOn(*r.pj, g, 0), "one UNDO gives it back");
+        r.key(Key::Clear); r.sv.now += 1000; r.key(Key::Clear); r.sv.now += 1000;
+        for (LaneHead& h : g.lanes) h.euK = 0, h.source = SRC_STEPS;   // a Ground of nothing but driven lanes: CLEAR held empties it
+        for (int l = 0; l < kLanes; ++l) for (int s = 0; s < cap::kMaxSteps; ++s) stepAt(g, l, s).flags = 0;
+        g.lanes[0].source = source;
+        r.ui->keyDown(Key::Clear); r.sv.now += 1000; r.ui->tick(); r.ui->keyUp(Key::Clear);
+        ok(!lanePlaysOn(*r.pj, g, 0) && has(r.toast(), "GROUND 1 EMPTIED"), "CLEAR held empties a Ground only a world or a leader plays: " + r.toast());
+    }
+}
+
 static void testUndoFillNav() {
     Rig r;
     auto L0 = r.lane(0);
@@ -4414,6 +4439,14 @@ static void testGlobalAndMod() {
     r.key(Key::Play);
     ok(has(r.toast(), "WAITING FOR MIDI CLOCK"), "PLAY says what it waits for: " + r.toast());
     r.key(Key::Stop);
+    {   // the screen shows the clock's tempo; the song keeps its own (audit 1222, performance 2)
+        const int own = r.pj->bpm;
+        const auto shown = [&] { UiFrameState f; r.ui->settle(); r.ui->frame(f); return (int)f.tp.bpm; };
+        ok(shown() == own, "following, none heard yet: the song's tempo");
+        r.tp.extBpm = (uint16_t)(own + 24);
+        ok(shown() == own + 24 && r.pj->bpm == own, "the tempo shown is the clock's, the song's stays");
+        r.tp.extBpm = 0;
+    }
     r.tp.clockExt = 0;
     r.pj->clock = 0;
     {   // CLOCK is the project's: a preset, a kit, a changed engine and an undo leave it, and a save keeps it whatever plays on lane 1
@@ -6714,6 +6747,7 @@ int main() {
     testLaneKeyHands();
     testSolo();
     testPatterns();
+    testClearDrivenLane();
     testUndoFillNav();
     testEmptyPattern();
     testSoundsList();
