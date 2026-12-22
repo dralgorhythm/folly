@@ -169,6 +169,8 @@ SCROLL: Moves through the list. Stop, and you hear the sound.
 SCROLL x3: The same, three at a time.
 OK: A reminder: the three bars load the sound.
 SCROLLING: A reminder, not a knob: scrolling plays the sound.
+BRIGHT: The next darker sound to the left, the next brighter one to the right.
+LENGTH: The next shorter sound to the left, the next longer one to the right.
 
 [PROJECTS]
 CURSOR: Which letter of the song's name to change. It works on the song you are in.

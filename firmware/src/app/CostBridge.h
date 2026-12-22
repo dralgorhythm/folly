@@ -12,7 +12,8 @@
 namespace app {
 
 cost::PartDesc partDesc(const Project& pj, int part, uint8_t priorityOverride = 0xFF);
-void recolourDesc(const Project& pj, int part, cost::PartDesc& d);   // the same from `d`, the sound's partDesc before only its COLOUR or amp moved: the engine's patch is not compiled again (a card can move every lane's COLOUR in one block)
+cost::PartDesc partDesc(const Project& pj, int part, const Sound& so);   // ... playing `so` in place of its own sound
+void recolourDesc(const Project& pj, int part, const Sound& so, cost::PartDesc& d);   // the same from `d`, the sound's partDesc before only its COLOUR or amp moved: the engine's patch is not compiled again (a card can move every lane's COLOUR in one block)
 cost::PartDesc fxDesc(const Project& pj);   // the shared effects, the ladder's last part (index kSounds)
 float fxCostOf(const Project& pj);
 // Takes voices off a part until the part (its amp included) and the shared effects fit the voice budget on their own (a part keeps at least one).
