@@ -125,6 +125,16 @@ class HostServices : public app::Services {
         ++keeps;
         return true;
     }
+    bool canKeepPlaying = false;   // the board's DBOY_KEEP_PLAYING
+    int playKeeps = 0;
+    bool keepsPlaying() override { return canKeepPlaying; }
+    bool keepPlaying(const app::Project& pj, const app::WorkPlace& at) override {
+        const int was = keeps;
+        if (!keepWork(pj, at)) return false;
+        keeps = was;
+        ++playKeeps;
+        return true;
+    }
     bool loadSlot(int slot, app::Project& pj, int& missing) {   // (what a test reads a slot back with)
         MemSource src(card[slot]);
         return app::readProject(src, scratch, pj, lib, &missing);
