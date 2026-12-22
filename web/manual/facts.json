@@ -60,6 +60,7 @@
   {"key": 8, "how": "SHIFT +", "where": "HARMONY", "does": "the slot cursor on one slot", "built": true},
   {"key": 7, "how": "press", "where": "anywhere", "does": "HOME, SOURCE, MIX, LISTEN: open the sound of the lane picked", "built": true},
   {"key": 7, "how": "SHIFT +", "where": "EXCITE, BODY, COLOUR", "does": "save the lane's sound as a preset", "built": true},
+  {"key": 7, "how": "SHIFT +", "where": "SOURCE", "does": "keep the lane's own steps as a phrase of this song (MINE 1 to 8), for any lane's PHRASE knob", "built": true},
   {"key": 7, "how": "press", "where": "STEP", "does": "the step under the cursor on or off", "built": true},
   {"key": 7, "how": "press", "where": "HARMONY", "does": "BORROW the slot's chord from the parallel scale, or put it back in key", "built": true},
   {"key": 7, "how": "SHIFT +", "where": "HARMONY", "does": "TURNAROUND on or off: the last bar of a held FILL plays the V, and the bar line it drops on the I", "built": true},
@@ -80,7 +81,7 @@
   {"key": 4, "how": "SHIFT +", "where": "DECK SONG", "does": "deal the Round under the ROUND knob: a shuffled song of this project's Grounds and cards, in place of the song (stopped)", "built": true},
   {"key": 9, "how": "press", "where": "anywhere", "does": "copy the lane's rhythm and steps (never its sound)", "built": true},
   {"key": 9, "how": "SHIFT +", "where": "anywhere", "does": "copy the whole Ground", "built": true},
-  {"key": 10, "how": "press", "where": "anywhere", "does": "clear the lane's edits (a step lock open: its locks)", "built": true},
+  {"key": 10, "how": "press", "where": "anywhere", "does": "clear the lane's edits: written steps all go, a rhythm or a world plays on (a step lock open: its locks)", "built": true},
   {"key": 10, "how": "twice", "where": "anywhere", "does": "empty the lane", "built": true},
   {"key": 10, "how": "hold", "where": "HOME", "does": "empty the Ground (the sounds stay)", "built": true},
   {"key": 10, "how": "press", "where": "DECK TABLE", "does": "the picked card leaves the hand (down on the table, it lifts first)", "built": true},
@@ -186,7 +187,7 @@
   "ARP": ["OFF", "UP", "DOWN", "UP/DN", "RAND"]
 },
 "screens": {
-  "SOURCE STEPS": ["SOURCE", "", "", "FILL", "STRAY", "LENGTH", "PITCH", "BASE"],
+  "SOURCE STEPS": ["SOURCE", "HITS", "ROTATE", "FILL", "STRAY", "LENGTH", "PITCH", "BASE"],
   "SOURCE EUCLID": ["SOURCE", "HITS", "ROTATE", "FILL", "STRAY", "LENGTH", "PITCH", "BASE"],
   "SOURCE WORLD A": ["SOURCE", "COMBINE", "CHANNEL", "RANGE", "STRAY", "REACH", "PITCH", "BASE"],
   "SOURCE WORLD B": ["SOURCE", "COMBINE", "CHANNEL", "RANGE", "STRAY", "REACH", "PITCH", "BASE"],
@@ -249,7 +250,12 @@
   {"suit": "Move", "slot": "WHERE", "bars": 0, "name": "Let Them In", "line": "All the small sounds walk in at once.", "plain": "Raises LEVEL and DELAY on the motion lanes (hats, perc)."},
   {"suit": "Move", "slot": "WHERE", "bars": 2, "name": "Drummers Only", "line": "Everyone with a tune, take two bars off.", "plain": "Mutes the harmony and air lanes for two bars."},
   {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "Trade Places", "line": "The bass tries the tune. The tune digs in.", "plain": "Swaps the phrases of the lowest and highest phrase lanes."},
-  {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "Turn the Page", "line": "Same player, next song in the book.", "plain": "Plays the next phrase of its kind on the selected lane."}
+  {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "Turn the Page", "line": "Same player, next song in the book.", "plain": "Plays the next phrase of its kind on the selected lane."},
+  {"suit": "Move", "slot": "WHAT", "bars": 4, "name": "Up the Stairs", "line": "Everyone climbs. Four bars, then back down.", "plain": "Raises the KEY a whole step for four bars."},
+  {"suit": "Move", "slot": "WHAT", "bars": 0, "name": "Other Weather", "line": "Same tune, stranger sky.", "plain": "Sets the scale to LYDIAN."},
+  {"suit": "Move", "slot": "WHAT", "bars": 0, "name": "Late to the Story", "line": "Come in at chapter two.", "plain": "Starts the chords one slot later. The first comes last."},
+  {"suit": "Move", "slot": "WHAT", "bars": 0, "name": "Stay Here", "line": "One chord. Look out of the window.", "plain": "Holds the first chord of the progression."},
+  {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "The Way Home", "line": "Hold the fill. Let go. There it is.", "plain": "Turns TURNAROUND on: a held FILL ends on the V."}
 ],
 "errors": {
   "AgainReplaces": " +  AGAIN REPLACES @",

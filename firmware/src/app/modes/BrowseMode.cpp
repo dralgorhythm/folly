@@ -185,7 +185,8 @@ void BrowseMode::fix() {
 }
 
 // FILE opens where the sample knobs are: the folder of the lane's sample (or the one its folder knob went to), on that sample. A synth lane's list
-// opens on every engine's sounds for the job the lane does (its ROLE), on the one it has when that is among them.
+// opens on every engine's sounds for the job the lane does (its ROLE), on the one it plays when that is among them and the lane
+// has not changed it since, else on the first.
 void BrowseMode::open() {
     smp_ = p_.isSamplerPart(p_.curSound());
     cat_ = 0;
@@ -200,7 +201,9 @@ void BrowseMode::open() {
         const uint8_t lane = p_.project().sounds[pi].role, does = isSoundRole(lane) || on < 0 ? lane : (uint8_t)presetRole(on);
         for (int c = 1; c < catCount(); ++c)
             if ((uint8_t)soundRoleAt(c - 1) == does && any(c)) cat_ = role_ = c;
-        for (int i = 0, n = on < 0 ? 0 : count(); i < n; ++i)
+        const Sound& so = p_.project().sounds[pi];
+        const bool plays = on >= 0 && presetLoad(on) && soundIsPreset(so.engine, so.params, so.colour, on);   // (a card preset is read to compare)
+        for (int i = 0, n = plays ? count() : 0; i < n; ++i)
             if (item(i) == on) { idx_ = i; break; }
         return;
     }
