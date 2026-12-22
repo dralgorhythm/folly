@@ -639,7 +639,6 @@ void readSounds() {
     r.turn("BRIGHT", -200); const int dark = place(presetBright); r.turn("BRIGHT", 3); r.is(place(presetBright) >= dark, "a brighter one");
     r.turn("LENGTH", -200); const int brief = place(presetLength); r.turn("LENGTH", 1); const int one = r.ui->browseIdx();
     r.is(place(presetLength) >= brief, "a longer one"); r.turn("LENGTH", 1); r.turn("LENGTH", -1); r.is(r.ui->browseIdx() == one, "back over the same sounds");
-    r.at("The field shows every sound at its place");
     const BrowseMode& shelf = r.ui->browse();
     for (int k = 0; k < BrowseMode::kHeard + 2; ++k) { r.turn("SCROLL", k ? 1 : -200); r.wait(400); }
     r.is(r.ui->trying() == r.ui->part() && shelf.heard(0) == shelf.item(shelf.idx()) && shelf.heard(BrowseMode::kHeard - 1) >= 0 && shelf.heard(BrowseMode::kHeard) < 0, "on trial, with the last five behind it");
