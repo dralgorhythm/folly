@@ -11,7 +11,7 @@ not green, a conflict, a conflict it would cause for the head of a hot-file queu
 green before anything else lands.
 Two PRs that pass alone can still break main together. When main has moved past the PR, tools/merge_trial.py looks at the tree the merge would
 make: the checks that need no build (check_all.sh --text), and main's free memory less what this PR adds. About 10 seconds.
-Right of way (AGENTS.md, hot files): an open PR labelled `right-of-way` is the head of a hot-file queue; the integrator sets
+Right of way (docs/WORKFLOW.md, hot files): an open PR labelled `right-of-way` is the head of a hot-file queue; the integrator sets
 and clears the label. Another PR waits for it only if a trial merge (git merge-tree, a second) says that landing first would put the head in
 conflict. Sharing a file is not enough, and a head that conflicts with main already holds nobody.
 Needs `gh` signed in, and git 2.40 or later.
@@ -94,7 +94,7 @@ def main(argv):
     if hold:
         h, shared = hold
         sys.exit(f"#{n} holds: #{h['number']} ({h['title'][:60]}) has right of way, and this would put it in conflict in {', '.join(shared[:4])}"
-                 f"{' and more' if len(shared) > 4 else ''}. Retry after it lands; merge {base} in only if the retry reports a conflict (AGENTS.md, hot files).")
+                 f"{' and more' if len(shared) > 4 else ''}. Retry after it lands; merge {base} in only if the retry reports a conflict (docs/WORKFLOW.md, hot files).")
     main_head = api(f"repos/{REPO}/git/ref/heads/{base}")["object"]["sha"]
     red = main_red() if base == "main" else None
     if red and not fix:

@@ -2,6 +2,7 @@
 
 #include "app/KitSwap.h"
 #include "app/Panel.h"
+#include "app/Take.h"
 #include "app/RowEdit.h"
 #include "app/Round.h"
 #include "app/Row.h"
@@ -343,7 +344,7 @@ bool RowMode::key(Key k) {
                 p_.undoing().name(what.c_str(), true);
                 {
                     const AudioHold hold(p_.engine());
-                    rowEventRemove(pj, i);
+                    rowEventTakeOut(pj, i);
                 }
                 p_.say(Toast::NameRemoved, of.c_str());
                 p_.dirty();
