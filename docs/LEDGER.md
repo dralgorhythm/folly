@@ -58,15 +58,15 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | PLAY worlds | 41 | swatches and embers as PLAY playhead, mean 12; the demo with every lane on: a mark a hit on the lanes the worlds play (B7) |
 | STEP playhead | 24 | the BAR capsule's beat (U05) |
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat (U05) |
-| FILTER turn | 262 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (over a 33 ms frame at 0.15 ms a tile, while turning only) |
+| FILTER turn | 231 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (over a 33 ms frame at 0.15 ms a tile, while turning only) |
 | MIX pump | 49 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
 | COLOUR hits | 27 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
 | FX echoes | 203 | DELAY's lake fills the page: an echo lights as it sounds, the stone skips to it, and the lighthouse sweeps on the hit (gfx/pages/FxScene) |
-| FX tail | 205 | REVERB's fjord fills the page: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene) |
+| FX tail | 176 | REVERB's fjord fills the page: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene) |
 | PRISM osc | 81 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |
 | PRISM osc 2 | 70 | the wave swells with each note in four steps: a redraw is its trace, about 65; still between steps |
 | PRISM voice | 1 | the strings on the keyboard ring while the note is loud |
-| PRISM filter | 212 | the northern lights stand on the curve and move with it while the envelope falls; ENV's flag blows out on the hit |
+| PRISM filter | 177 | the northern lights stand on the curve and move with it while the envelope falls; ENV's flag blows out on the hit |
 | PRISM amp | 9 | a bead on the envelope |
 | PRISM filter 2 | 82 | two curves move while the envelope falls (L19 aim ~60: over) |
 | PRISM mod | 7 | a bead on the LFO's wave |
@@ -74,10 +74,10 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | DRUM excite | 114 | the rain garden (gfx/scenes): a drop falls from a leaf into each pond and a bright ring runs out, one for every hit still on its way; the frogs leap, call and blink |
 | DRUM body | 114 | as DRUM excite |
 | MODAL body | 145 | the autumn pond (gfx/scenes): the mallet falls, six rings light one after another and dim each over its own decay, the koi leaps and swims back |
-| FM excite | 61 | the tank (gfx/scenes/Aquarium): two jellyfish and the chord's small ones open and close, a hit lifts them and shakes their hems, fish go round the reef, two cats watch |
-| METAL body | 190 | the porch in the snow (gfx/scenes): the hit swings the chimes in turn, two lanterns light the air round them over their DECAY, two banks of mist drift, the hare crosses now and then |
+| FM excite | 57 | the tank (gfx/scenes/Aquarium): two jellyfish and the chord's small ones open and close, a hit lifts them and shakes their hems, fish go round the reef, two cats watch |
+| METAL body | 164 | the porch in the snow (gfx/scenes): the hit swings the chimes in turn, two lanterns light the air round them over their DECAY, two banks of mist drift, the hare crosses now and then |
 | GRAIN cloud | 64 | the field (gfx/scenes): rain falls into the wheat, a gust bows one clump after another, crows glide over; with SCAN up the clouds drift too |
-| STRING body | 112 | the washing line (gfx/scenes) swings with all that hangs on it while DECAY rings, and the bird flies to the aerial and back |
+| STRING body | 78 | the washing line (gfx/scenes) swings with all that hangs on it while DECAY rings, and the bird flies to the aerial and back |
 | WORLD fireflies | 33 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (8 sizes) and a flash dies down in 4 steps in its lane's colour; the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 42 | the hopper slides to the marked heap and its grain falls; a wave throws a grain to each neighbour and lights the ground it crossed; the sun glides over (R14) |
 | SAMPLER sample | 92 | a light runs along the sample's rocks where it reads and fades behind it, Fern runs from stake to stake, the surf comes in (gfx/scenes/Beach) |
@@ -85,7 +85,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | SOURCE world | 33 | the world's small face on the lane that plays it, and the lane's last pass |
 | SONG roll | 46 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | SOUNDS trial | 25 | the ring round the sound on trial opens with each note it plays; the field stays (mean 5) |
-| SOUNDS turn | 117 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 17) |
+| SOUNDS turn | 105 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 17) |
 | LISTEN meters | 29 | four needles swinging the whole of their reach, and what each listens to moving under it |
 | HARMONY keys | 122 | nothing moves inside a bar; at a bar line with a new chord the pad, two panels and the keys do, once (mean 1) |
 | WORLD ringing | 25 | S03 Bell Tower: a row slides the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the lead itself is static |

@@ -383,6 +383,16 @@ int main() {
         sm.describe(bindAt(sm, 1), 1, c = Cell());
         ok(c.dis, "BASE is off on a FREE lane");
         sm.setFace(SourceMode::SOURCE);
+        {   // LILT: off in the middle, every third step to the right, the beats to the left, a fast turn stops in the middle
+            auto lilt = [&](int d) { if (d) sm.apply(bindAt(sm, 6), d); sm.describe(bindAt(sm, 6), 6, c = Cell()); return std::string(c.label.c_str()) + " " + c.value.c_str() + " " + c.dest.c_str(); };
+            ok(lilt(0) == "LILT OFF ", "LILT starts off: " + lilt(0));
+            ok(lilt(12) == "LILT 60% THREES" && h.accent == 60, "to the right, every third step: " + lilt(0));
+            ok(lilt(-40) == "LILT OFF " && h.accent == 0, "a fast turn back stops at off: " + lilt(0));
+            ok(lilt(-40) == "LILT 100% BEATS" && h.accent == app::lim::kAccent.lo, "to the left, the beats: " + lilt(0));
+            int v = 0, lo = 0, hi = 0;
+            ok(sm.place(bindAt(sm, 6), v, lo, hi) && v == lo && hi == -lo, "it has a place between its ends");
+            h.accent = 0;
+        }
         // LEAN: said as NUDGE says a step, half a step each way, and a fast turn stops on the grid
         auto lean = [&](int d) { if (d) sm.apply(bindAt(sm, 7), d); sm.describe(bindAt(sm, 7), 7, c = Cell()); return std::string(c.value.c_str()) + " " + c.dest.c_str(); };
         ok(lean(0) == "ON GRID ", "LEAN starts on the grid: " + lean(0));

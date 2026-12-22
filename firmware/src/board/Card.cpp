@@ -1314,7 +1314,8 @@ int Card::loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleL
     // the names first, sorted, keeping the first cap::kKitBank: which ones load never depends on the directory's order
     static DIR dir;
     struct Named { char name[kKitNameMax]; const char* from; bool board; };
-    static Named names[cap::kKitBank];
+    static Named* names = nullptr;   // SDRAM, taken at the first call, which is at start-up (3 KB; the internal RAM has better uses)
+    if (!names) names = new Named[cap::kKitBank];
     int n = 0;
     FILINFO fi;
     for (const char* from : {"FOLLY/KITS/", "CATHODE/KITS/"}) {

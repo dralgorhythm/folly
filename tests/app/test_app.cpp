@@ -4276,14 +4276,14 @@ static void testSampleBrowser() {
     {   // more folders than the old table held: each stays its own
         SampleLib* lib = new SampleLib;
         std::vector<int> c;
-        for (int i = 0; i < 40; ++i) { char n[12]; snprintf(n, sizeof n, "F%d", i); c.push_back(lib->addCategory(n)); }
+        for (int i = 0; i < 56; ++i) { char n[12]; snprintf(n, sizeof n, "F%d", i); c.push_back(lib->addCategory(n)); }
         std::sort(c.begin(), c.end());
-        ok(std::unique(c.begin(), c.end()) == c.end(), "forty folders are forty categories");
+        ok(std::unique(c.begin(), c.end()) == c.end(), "fifty-six folders are fifty-six categories");
         delete lib;
     }
     {   // more folders than there are places: the takes keep theirs
         SampleLib* lib = new SampleLib;
-        for (int i = 0; i < 60; ++i) { char n[12]; snprintf(n, sizeof n, "F%d", i); lib->addCategory(n); }
+        for (int i = 0; i < kMaxSampleCats + 12; ++i) { char n[12]; snprintf(n, sizeof n, "F%d", i); lib->addCategory(n); }
         const int rec = lib->addCategory("REC");
         ok(rec == kMaxSampleCats - 1 && !strcmp(lib->cats[rec], "REC"), "REC has a place with every other one taken");
         ok(lib->addCategory("REC") == rec && lib->addCategory("LATE") == rec - 1, "and a folder after it lands in the last folder, not in REC");
@@ -4809,6 +4809,16 @@ static void testMidiExport() {
         int over = 0;
         for (size_t i = 0; i + 1 < f3.notes.size(); ++i) over += f3.notes[i].off > f3.notes[i + 1].on;
         ok(!f3.bad && f3.notes.size() == 8 && over == 0, "a repeated note ends before it starts again: " + std::to_string(over));
+
+        makeNewProject(*q); q->bpm = 120; q->swing = 0;   // lanes 8 to 10 start on one channel: a lead put on lane 9 is its notes, a kick on lane 8 its trigger note
+        q->sounds[7].role = (uint8_t)Role::Kick; q->sounds[8].role = (uint8_t)Role::Lead;
+        for (const int l : {7, 8}) for (const int s : {0, 4, 8}) { auto e = laneEd(*q, 0, l); q->grounds[0].lanes[l].pitch = (uint8_t)Follow::Free; e.root = 60; e.st[s].ov = 1; e.st[s].note = (int8_t)s; }
+        q->grounds[0].bars = 1;
+        MemSink e4; *work = *q; writeSongMidi(*work, 0, lib, e4); MidiFile f4(e4.bytes);
+        std::set<int> kick, lead, lanes;
+        for (const Sound& so : q->sounds) lanes.insert(so.midiCh - 1);
+        for (const MidiNote& n : f4.notes) (n.ch == 9 ? kick : lead).insert(n.note), ok(n.ch == 9 || !lanes.count(n.ch), "a tune's channel is no other lane's: " + std::to_string(n.ch + 1));
+        ok(q->sounds[8].midiCh == 10 && kick == std::set<int>{36} && lead == std::set<int>{60, 64, 68}, "a lead on the drums' channel keeps its notes in the file: " + std::to_string(lead.size()));
 
         delete q;
     }
@@ -6913,7 +6923,7 @@ static void testSourceKnobs() {
     r.key(Key::Osc2);
     LaneHead& h = r.pj->grounds[r.tp.pat].lanes[r.ui->sel()];
     h.source = SRC_WORLD; h.pitch = (uint8_t)Follow::Chord;
-    ok(r.labels(0) == "SOURCE,COMBINE,CHANNEL,RANGE" && r.labels(4) == "STRAY,REACH,PITCH,LEAN", "a world lane: " + r.labels(0) + " / " + r.labels(4));
+    ok(r.labels(0) == "SOURCE,COMBINE,CHANNEL,RANGE" && r.labels(4) == "STRAY,REACH,LILT,LEAN", "a world lane: " + r.labels(0) + " / " + r.labels(4));
     r.turn(3, 4); r.turn(4, 10); r.turn(5, 3);
     ok(h.range == 4 && h.stray == 10 && h.reach == 3 && r.val(4) == "10%" && r.val(5) == "+3", "RANGE, STRAY and REACH turn the lane's");
     r.turn(3, 99); ok(h.range == lim::kRange.hi, "RANGE stops at its limit");

@@ -1,0 +1,58 @@
+BARN: factory sample pack for the Folly firmware (tools/sample_pack.py)
+
+Made for Folly from recordings in these collections (tools/sample_make.py; the recipes are in the repository, src/samples.json):
+  gog: Gogodze Phu Vol II (https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii), by Karoryfer Samples, commit 69a0274cdc39c99c3098cde1bc3789690de86d62, licence CC0-1.0
+  rust: Big Rusty Drums (https://github.com/sfzinstruments/karoryfer.big-rusty-drums), by Karoryfer Samples, commit f07ce00df34a46b6b08375be56fe116cf15782bc, licence CC0-1.0
+  swirl: Swirly Drums (https://github.com/sfzinstruments/karoryfer.swirly-drums), by Karoryfer Samples, commit c40dafe0011cb2e54c0c220ff0fa308a11fc60f5, licence CC0-1.0
+  frank: Frankensnare (https://github.com/sfzinstruments/karoryfer.frankensnare), by Karoryfer Samples, commit 9151c2d79fcbb73c65d63f78918d4ba7abc91a81, licence CC0-1.0
+Changes: cut, played as patterns, pitched, stretched, filtered, coloured and normalised (mono, 48 kHz).
+
+file <- the recordings it is made from
+BARN DRUMS/Dust Kick.wav <- gog: Samples/retro_mic/ks_vl5_rr1.wav
+BARN DRUMS/Soft Dust Kick.wav <- gog: Samples/retro_mic/ks_vl2_rr1.wav
+BARN DRUMS/Crate Kick.wav <- gog: Samples/retro_mic/ks_vl4_rr1.wav; rust: Samples/kick_24/kick/kick/k_vl10_rr1.flac
+BARN DRUMS/Loft Kick.wav <- rust: Samples/kick_24/kick/kick/k_vl10_rr1.flac; rust: Samples/kick_24/kick/oh/k_vl10_rr1.flac
+BARN DRUMS/Slow Kick.wav <- gog: Samples/retro_mic/ks_vl6_rr1.wav
+BARN DRUMS/Cardboard Kick.wav <- swirl: Samples/cajon_kick/cajon_kick_vl10_rr1_front.wav
+BARN DRUMS/Parade Kick.wav <- swirl: Samples/marching_kick/marching_kick_vl12_rr1_beater.wav; swirl: Samples/marching_kick/marching_kick_vl12_rr1_reso.wav
+BARN DRUMS/Buzz Kick.wav <- swirl: Samples/kick_buzz/buzz_kick_with_snare_buzz_vl10_rr1.wav
+BARN DRUMS/Worn Tape Kick.wav <- gog: Samples/retro_mic/ks_vl5_rr2.wav; swirl: Samples/marching_kick/marching_kick_vl10_rr1_reso.wav
+BARN DRUMS/Dust Snare.wav <- gog: Samples/retro_mic/sc_vl5_rr1.wav
+BARN DRUMS/Paper Snare.wav <- frank: Samples/14d_brush/top/sb_vl5_rr1.flac; gog: Samples/retro_mic/se_vl5_rr1.wav
+BARN DRUMS/Cracked Snare.wav <- frank: Samples/14p_basic/top/sn_vl9_rr1.flac; gog: Samples/retro_mic/sc_vl6_rr1.wav
+BARN DRUMS/Loft Snare.wav <- rust: Samples/snare_14/center/oh/sn_center_vl10_rr1.flac
+BARN DRUMS/Ring Snare.wav <- swirl: Samples/snare_edge/snare_edge_vl10_rr1_top.wav
+BARN DRUMS/Fat Snare.wav <- frank: Samples/22_spring/oh/sn_vl5_rr1.flac; rust: Samples/snare_14/center/oh/sn_center_vl10_rr2.flac
+BARN DRUMS/Hall Snare.wav <- frank: Samples/symp_80s/oh/sn_vl5_rr1.flac; frank: Samples/symp_80s/btm/sn_vl5_rr1.flac; rust: Samples/snare_14/center/oh/sn_center_vl10_rr1.flac
+BARN DRUMS/Chipmunk Snare.wav <- frank: Samples/12_basic/top/sn_vl5_rr1.flac; gog: Samples/retro_mic/sc_vl6_rr2.wav
+BARN DRUMS/Muffled Snare.wav <- swirl: Samples/snare_main/snare_hit_vl12_rr1_top.wav
+BARN DRUMS/Ghost Snare.wav <- gog: Samples/retro_mic/sc_vl1_rr1.wav
+BARN DRUMS/Dust Side Stick.wav <- gog: Samples/retro_mic/ss_vl4_rr1.wav
+BARN DRUMS/Old Side Stick.wav <- rust: Samples/snare_14/sidestick/oh/sn_ss_vl3_rr1.flac
+BARN DRUMS/Brush Tap.wav <- rust: Samples/snare_14/brush/oh/sn_b_vl5_rr1.flac
+BARN DRUMS/Brush Slap.wav <- rust: Samples/snare_14/brush/oh/sn_b_vl8_rr1.flac
+BARN DRUMS/Brush Sweep.wav <- frank: Samples/14d_brush/oh/stir_dl4_rr1.wav
+BARN DRUMS/Dust Hat.wav <- gog: Samples/retro_mic/hc_vl4_rr1.wav
+BARN DRUMS/Soft Dust Hat.wav <- gog: Samples/retro_mic/hc_vl2_rr1.wav
+BARN DRUMS/Dust Hat Half.wav <- gog: Samples/retro_mic/hl_vl4_rr1.wav
+BARN DRUMS/Dust Hat Open.wav <- gog: Samples/retro_mic/ho_vl4_rr1.wav
+BARN DRUMS/Foot Hat.wav <- gog: Samples/retro_mic/hf_vl3_rr1.wav
+BARN DRUMS/Worn Hat.wav <- swirl: Samples/hat_closed/hh_closed_vl10_rr1.wav
+BARN DRUMS/Brush Hat.wav <- rust: Samples/hihat_14/cl_brush/oh/ht_cl_b_vl5_rr1.flac
+BARN DRUMS/Broken Splash.wav <- swirl: Samples/splash_broken/splash_vl12_rr1.wav
+BARN DRUMS/Dust Ride.wav <- rust: Samples/ride_22/rd/oh/rd_vl8_rr1.flac
+BARN DRUMS/Dust Ride Bell.wav <- rust: Samples/ride_22/bl/oh/rd_bl_vl3_rr1.flac
+BARN DRUMS/Broken Crash.wav <- swirl: Samples/crash_broken/crash_vl12_rr1.wav
+BARN DRUMS/Mallet Ride.wav <- rust: Samples/ride_22/mallet/oh/rd_m_vl3_rr1.flac
+BARN DRUMS/Dust Tom High.wav <- gog: Samples/retro_mic/th_vl4_rr1.wav
+BARN DRUMS/Dust Tom Mid.wav <- gog: Samples/retro_mic/tm_vl4_rr1.wav
+BARN DRUMS/Dust Tom Low.wav <- gog: Samples/retro_mic/tl_vl4_rr1.wav
+BARN BREAK/Hayloft Slump 78.wav <- gog: Samples/retro_mic/hc_vl1_rr1.wav; gog: Samples/retro_mic/hc_vl2_rr2.wav; gog: Samples/retro_mic/hc_vl3_rr1.wav; gog: Samples/retro_mic/hc_vl3_rr2.wav; gog: Samples/retro_mic/hc_vl4_rr1.wav; gog: Samples/retro_mic/hc_vl4_rr2.wav; gog: Samples/retro_mic/ho_vl3_rr1.wav; gog: Samples/retro_mic/ho_vl3_rr2.wav; gog: Samples/retro_mic/ks_vl2_rr1.wav; gog: Samples/retro_mic/ks_vl4_rr1.wav; gog: Samples/retro_mic/ks_vl4_rr2.wav; gog: Samples/retro_mic/ks_vl6_rr1.wav; gog: Samples/retro_mic/ks_vl6_rr2.wav; gog: Samples/retro_mic/sc_vl1_rr1.wav; gog: Samples/retro_mic/sc_vl2_rr1.wav; gog: Samples/retro_mic/sc_vl2_rr2.wav; gog: Samples/retro_mic/sc_vl4_rr1.wav; gog: Samples/retro_mic/sc_vl4_rr2.wav; gog: Samples/retro_mic/sc_vl6_rr1.wav; gog: Samples/retro_mic/sc_vl6_rr2.wav
+BARN BREAK/Brush Shuffle 88.wav <- frank: Samples/14d_brush/oh/stir_dl4_rr1.wav; rust: Samples/hihat_14/cl_brush/oh/ht_cl_b_vl3_rr1.flac; rust: Samples/hihat_14/cl_brush/oh/ht_cl_b_vl3_rr2.flac; rust: Samples/snare_14/brush/oh/sn_b_vl3_rr1.flac; rust: Samples/snare_14/brush/oh/sn_b_vl5_rr2.flac; rust: Samples/snare_14/brush/oh/sn_b_vl8_rr1.flac; rust: Samples/snare_14/brush/oh/sn_b_vl8_rr2.flac; swirl: Samples/marching_kick/marching_kick_vl6_rr1_reso.wav; swirl: Samples/marching_kick/marching_kick_vl9_rr1_reso.wav
+BARN BREAK/Ride Along 102.wav <- rust: Samples/kick_24/kick/oh/k_vl10_rr1.flac; rust: Samples/kick_24/kick/oh/k_vl10_rr2.flac; rust: Samples/kick_24/kick/oh/k_vl5_rr1.flac; rust: Samples/kick_24/kick/oh/k_vl8_rr1.flac; rust: Samples/kick_24/kick/oh/k_vl8_rr2.flac; rust: Samples/ride_22/bl/oh/rd_bl_vl3_rr1.flac; rust: Samples/ride_22/rd/oh/rd_vl3_rr1.flac; rust: Samples/ride_22/rd/oh/rd_vl5_rr1.flac; rust: Samples/ride_22/rd/oh/rd_vl5_rr2.flac; rust: Samples/snare_14/center/oh/sn_center_vl10_rr1.flac; rust: Samples/snare_14/center/oh/sn_center_vl10_rr2.flac; rust: Samples/snare_14/center/oh/sn_center_vl3_rr1.flac; rust: Samples/snare_14/center/oh/sn_center_vl3_rr2.flac; rust: Samples/snare_14/center/oh/sn_center_vl5_rr1.flac; rust: Samples/snare_14/center/oh/sn_center_vl8_rr1.flac
+BARN BREAK/Broken Gate 122.wav <- gog: Samples/retro_mic/hc_vl1_rr1.wav; gog: Samples/retro_mic/hc_vl2_rr2.wav; gog: Samples/retro_mic/hc_vl3_rr1.wav; gog: Samples/retro_mic/hc_vl3_rr2.wav; gog: Samples/retro_mic/hc_vl4_rr1.wav; gog: Samples/retro_mic/hc_vl4_rr2.wav; gog: Samples/retro_mic/ho_vl3_rr1.wav; gog: Samples/retro_mic/ho_vl3_rr2.wav; gog: Samples/retro_mic/ks_vl2_rr1.wav; gog: Samples/retro_mic/ks_vl4_rr1.wav; gog: Samples/retro_mic/ks_vl4_rr2.wav; gog: Samples/retro_mic/ks_vl6_rr1.wav; gog: Samples/retro_mic/ks_vl6_rr2.wav; gog: Samples/retro_mic/sc_vl1_rr1.wav; gog: Samples/retro_mic/sc_vl2_rr1.wav; gog: Samples/retro_mic/sc_vl2_rr2.wav; gog: Samples/retro_mic/sc_vl4_rr1.wav; gog: Samples/retro_mic/sc_vl4_rr2.wav; gog: Samples/retro_mic/sc_vl6_rr1.wav; gog: Samples/retro_mic/sc_vl6_rr2.wav; gog: Samples/retro_mic/ss_vl3_rr1.wav; gog: Samples/retro_mic/ss_vl4_rr1.wav
+BARN BREAK/Two Step Yard 132.wav <- frank: Samples/14p_basic/top/sn_vl9_rr1.flac; gog: Samples/retro_mic/hc_vl1_rr1.wav; gog: Samples/retro_mic/hc_vl2_rr2.wav; gog: Samples/retro_mic/hc_vl3_rr1.wav; gog: Samples/retro_mic/hc_vl3_rr2.wav; gog: Samples/retro_mic/hc_vl4_rr1.wav; gog: Samples/retro_mic/hc_vl4_rr2.wav; gog: Samples/retro_mic/ho_vl3_rr1.wav; gog: Samples/retro_mic/ho_vl3_rr2.wav; gog: Samples/retro_mic/ks_vl2_rr1.wav; gog: Samples/retro_mic/ks_vl4_rr1.wav; gog: Samples/retro_mic/ks_vl4_rr2.wav; gog: Samples/retro_mic/ks_vl6_rr1.wav; gog: Samples/retro_mic/ks_vl6_rr2.wav; gog: Samples/retro_mic/sc_vl2_rr1.wav; gog: Samples/retro_mic/sc_vl6_rr2.wav
+BARN BREAK/Half Barrel 140.wav <- frank: Samples/symp_80s/oh/sn_vl5_rr1.flac; gog: Samples/retro_mic/hc_vl1_rr1.wav; gog: Samples/retro_mic/hc_vl2_rr2.wav; gog: Samples/retro_mic/hc_vl3_rr1.wav; gog: Samples/retro_mic/hc_vl3_rr2.wav; gog: Samples/retro_mic/hc_vl4_rr1.wav; gog: Samples/retro_mic/hc_vl4_rr2.wav; rust: Samples/kick_24/kick/oh/k_vl10_rr1.flac; rust: Samples/kick_24/kick/oh/k_vl8_rr1.flac; rust: Samples/snare_14/center/oh/sn_center_vl3_rr1.flac; rust: Samples/snare_14/center/oh/sn_center_vl5_rr1.flac
+BARN BREAK/Loose Boards 160.wav <- gog: Samples/retro_mic/ks_vl2_rr1.wav; gog: Samples/retro_mic/ks_vl4_rr1.wav; gog: Samples/retro_mic/ks_vl4_rr2.wav; gog: Samples/retro_mic/ks_vl6_rr1.wav; gog: Samples/retro_mic/ks_vl6_rr2.wav; gog: Samples/retro_mic/sc_vl1_rr1.wav; gog: Samples/retro_mic/sc_vl2_rr1.wav; gog: Samples/retro_mic/sc_vl2_rr2.wav; gog: Samples/retro_mic/sc_vl4_rr1.wav; gog: Samples/retro_mic/sc_vl4_rr2.wav; gog: Samples/retro_mic/sc_vl6_rr1.wav; gog: Samples/retro_mic/sc_vl6_rr2.wav; rust: Samples/ride_22/rd/oh/rd_vl3_rr1.flac; rust: Samples/ride_22/rd/oh/rd_vl5_rr1.flac; swirl: Samples/crash_broken/crash_vl12_rr1.wav
+BARN BREAK/Stampede 170.wav <- gog: Samples/retro_mic/hc_vl1_rr1.wav; gog: Samples/retro_mic/hc_vl2_rr2.wav; gog: Samples/retro_mic/hc_vl3_rr1.wav; gog: Samples/retro_mic/hc_vl3_rr2.wav; gog: Samples/retro_mic/hc_vl4_rr1.wav; gog: Samples/retro_mic/hc_vl4_rr2.wav; gog: Samples/retro_mic/ho_vl3_rr1.wav; gog: Samples/retro_mic/ho_vl3_rr2.wav; rust: Samples/kick_24/kick/oh/k_vl10_rr1.flac; rust: Samples/kick_24/kick/oh/k_vl10_rr2.flac; rust: Samples/kick_24/kick/oh/k_vl5_rr1.flac; rust: Samples/kick_24/kick/oh/k_vl8_rr1.flac; rust: Samples/kick_24/kick/oh/k_vl8_rr2.flac; rust: Samples/snare_14/center/oh/sn_center_vl10_rr1.flac; rust: Samples/snare_14/center/oh/sn_center_vl10_rr2.flac; rust: Samples/snare_14/center/oh/sn_center_vl3_rr1.flac; rust: Samples/snare_14/center/oh/sn_center_vl3_rr2.flac; rust: Samples/snare_14/center/oh/sn_center_vl5_rr1.flac; rust: Samples/snare_14/center/oh/sn_center_vl8_rr1.flac
+BARN BREAK/Splinter 174.wav <- frank: Samples/12_basic/top/sn_vl5_rr1.flac; gog: Samples/retro_mic/hc_vl1_rr1.wav; gog: Samples/retro_mic/hc_vl2_rr2.wav; gog: Samples/retro_mic/hc_vl3_rr1.wav; gog: Samples/retro_mic/hc_vl3_rr2.wav; gog: Samples/retro_mic/hc_vl4_rr1.wav; gog: Samples/retro_mic/hc_vl4_rr2.wav; gog: Samples/retro_mic/ks_vl2_rr1.wav; gog: Samples/retro_mic/ks_vl4_rr1.wav; gog: Samples/retro_mic/ks_vl4_rr2.wav; gog: Samples/retro_mic/ks_vl6_rr1.wav; gog: Samples/retro_mic/ks_vl6_rr2.wav; gog: Samples/retro_mic/sc_vl2_rr1.wav; gog: Samples/retro_mic/sc_vl2_rr2.wav; gog: Samples/retro_mic/sc_vl6_rr1.wav

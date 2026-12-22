@@ -1,0 +1,66 @@
+Round Kick.wav	KICK	-	-14.5	-	0.358	-1.0
+Short Kick.wav	KICK	-	-15.0	-	0.132	3.0
+Long Boom.wav	KICK	-	-15.4	-	1.500	-5.0
+Floor Boom.wav	KICK	-	-12.7	-	1.396	-7.0
+Driven Boom.wav	KICK	-	-9.0	-	1.495	-11.0
+Click Boom.wav	KICK	-	-14.1	-	1.250	-5.5
+Warehouse Kick.wav	KICK	-	-12.4	-	0.676	-5.0
+Tape Techno Kick.wav	KICK	-	-9.0	-	0.399	-8.0
+Rumble Kick.wav	KICK	-	-14.3	-	0.825	-4.5
+Garage Thump.wav	KICK	-	-12.5	-	0.283	-3.0
+Electro Kick.wav	KICK	-	-20.0	-	1.099	0.0
+Trap Boom.wav	KICK	-	-8.3	-	1.006	-10.5
+Twelve Bit Kick.wav	KICK	-	-12.2	-	0.407	-4.0
+Broken Speaker Kick.wav	KICK	-	-3.4	-	0.436	-14.0
+Volt Kick.wav	KICK	-	-21.2	-	0.504	5.0
+Thin Snap.wav	SNARE	-	-19.5	-	0.333	-3.5
+Bright Snap.wav	SNARE	-	-19.4	-	0.304	-4.5
+Dark Snap.wav	SNARE	-	-17.1	-	0.450	-5.0
+Techno Snare.wav	SNARE	-	-17.4	-	0.316	-6.0
+Wide Snare.wav	SNARE	-	-21.4	-	0.406	-2.5
+Burst Snare.wav	SNARE	-	-14.7	-	0.324	-5.5
+Electro Snare.wav	SNARE	-	-19.7	-	0.335	-3.5
+Trap Crack.wav	SNARE	-	-16.6	-	0.360	-8.0
+Twelve Bit Snare.wav	SNARE	-	-16.7	-	0.487	-8.5
+Dry Clap.wav	SNARE	-	-18.0	-	0.136	-1.5
+Room Clap.wav	SNARE	-	-22.3	-	0.726	-3.5
+Wide Clap.wav	SNARE	-	-15.5	-	0.653	-10.5
+Garage Clap.wav	SNARE	-	-18.4	-	0.275	-4.0
+Stacked Clap.wav	SNARE	-	-21.9	-	0.550	-2.5
+Machine Rim.wav	SNARE	-	-13.9	-	0.017	4.5
+Dub Rim.wav	SNARE	-	-23.5	-	0.869	-1.5
+Trash Snare.wav	SNARE	-	-17.1	-	0.160	-3.5
+Tin Hat.wav	HAT	-	-22.9	-	0.127	4.0
+Tin Hat Half.wav	HAT	-	-15.3	-	0.221	-4.5
+Tin Hat Open.wav	HAT	-	-16.2	-	0.521	-7.0
+Pressure Hat.wav	HAT	-	-20.9	-	0.193	1.5
+Pressure Hat Open.wav	HAT	-	-16.5	-	0.587	-7.0
+Wire Hat.wav	HAT	-	-19.4	-	0.114	1.5
+Wire Hat Open.wav	HAT	-	-17.0	-	0.533	-6.5
+Dirty Hat.wav	HAT	-	-11.1	-	0.190	-7.5
+Bit Hat.wav	HAT	-	-11.3	-	0.036	-0.5
+Garage Hat Open.wav	HAT	-	-16.2	-	0.168	-2.5
+Needle Shaker.wav	HAT	-	-16.1	-	0.055	2.0
+Long Shaker.wav	HAT	-	-15.5	-	0.160	-3.0
+Machine Crash.wav	RIDE	-	-24.8	-	1.400	-2.5
+Machine Cymbal.wav	RIDE	-	-24.1	-	1.500	-3.5
+Wire Ride.wav	RIDE	-	-17.1	-	0.953	-8.5
+Ping Ride.wav	RIDE	-	-22.5	-	1.115	-3.0
+Grit Crash.wav	RIDE	-	-12.3	-	1.454	-13.5
+Machine Bell.wav	PERC	-	-23.4	-	0.601	2.0
+Low Machine Bell.wav	PERC	-	-23.2	-	0.850	0.5
+Machine Clave.wav	PERC	-	-12.5	-	0.037	0.5
+Machine Conga High.wav	PERC	-	-15.1	-	0.247	-2.0
+Machine Conga Low.wav	PERC	-	-14.6	-	0.494	-5.0
+Zap.wav	PERC	-	-19.5	-	0.518	-1.0
+Eight Bit Blip.wav	PERC	-	-12.7	-	0.237	-5.0
+FM Tick.wav	PERC	-	-12.9	-	0.428	-9.0
+Glitch Pick.wav	PERC	-	-13.8	-	0.210	-6.5
+Glitch Spill.wav	PERC	-	-11.5	-	0.211	-9.0
+Modular Drop.wav	PERC	-	-11.5	-	0.258	-5.5
+Modular Squelch.wav	PERC	-	-10.8	-	0.253	-8.0
+Machine Tom High.wav	TOM	53	-17.8	-	0.540	-1.0
+Machine Tom Mid.wav	TOM	95	-17.1	-	0.491	-1.0
+Machine Tom Low.wav	TOM	95	-17.0	-	0.710	-1.5
+Zip Tom.wav	TOM	95	-15.2	-	0.468	-3.0
+Crunch Tom.wav	TOM	95	-13.7	-	0.623	-5.0
