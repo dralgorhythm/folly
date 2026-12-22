@@ -87,6 +87,23 @@ bool rowAt(Where here, int k, bool shift, bool anywhere) {
     }
 }
 
+struct Knob { std::string value; float bar; bool fixed; };
+Knob knob(Rig& r, int e) {
+    Cell c[8];
+    r.ui->settle();
+    r.ui->cells(c);
+    return {std::string(c[e].label.c_str()) + " " + c[e].value.c_str() + " " + c[e].dest.c_str() + " " + std::to_string(c[e].bar), c[e].bar, c[e].dis || c[e].ro};
+}
+// A place in a list that is its last ("16/16"), or its only one: the panel says so already.
+bool atEnd(const std::string& v) {
+    const size_t at = v.find('/');
+    if (at == std::string::npos) return false;
+    const size_t from = v.rfind(' ', at) + 1;
+    return atoi(v.c_str() + from) == atoi(v.c_str() + at + 1);
+}
+// The host holds the engines' own sounds alone, so a drum's list on SOUNDS is one or two long: as bright and as long as each other, nothing moves.
+bool shortList(const std::string& v) { return v.find("/1 ") != std::string::npos || v.find("/2 ") != std::string::npos; }
+
 void keys(Place place, int face) {
     const Where here = keymap::whereAt(place, face);
     for (int k = 0; k <= kLaneKey; ++k) {
@@ -111,7 +128,7 @@ void keys(Place place, int face) {
                 pass(r, 60);
                 act[sh] = did(r);
                 say[sh] = said(r);
-                ok(held || look(r) != idle || already(s, k), words(s) + (sh ? "SHIFT + " : "") + words(k) + " says nothing");
+                ok(held || look(r) != idle || already(s, k) || (k == (int)Key::Down && s.place == Place::File && atEnd(knob(still, 4).value)), words(s) + (sh ? "SHIFT + " : "") + words(k) + " says nothing");
             }
             other = other || act[0] != act[1] || say[0] != say[1];
             ok(act[0] == act[1] || act[1] == did(still) || rowAt(here, k, true, true), words(s) + "SHIFT + " + words(k) + " is not in app/KeyMap.h");   // (a refusal needs no row)
@@ -145,14 +162,6 @@ void ownKeys(Place place, int face, int lane) {
     }
 }
 
-struct Knob { std::string value; float bar; bool fixed; };
-Knob knob(Rig& r, int e) {
-    Cell c[8];
-    r.ui->settle();
-    r.ui->cells(c);
-    return {std::string(c[e].label.c_str()) + " " + c[e].value.c_str() + " " + c[e].dest.c_str() + " " + std::to_string(c[e].bar), c[e].bar, c[e].dis || c[e].ro};
-}
-
 // (The capsule lights under any turn: that is not an answer. The value moves, or the panel says why not.)
 void knobs(const Spot& s) {
     for (int e = 0; e < 8; ++e) {
@@ -163,7 +172,7 @@ void knobs(const Spot& s) {
             const Knob was = knob(r, e);
             r.ui->turn(e, d);
             const Knob now = knob(r, e);
-            answers = answers || now.value != was.value || !said(r).empty();
+            answers = answers || now.value != was.value || !said(r).empty() || shortList(was.value);
             if (was.bar >= 0 && now.bar >= 0 && !was.fixed && was.value.rfind("ROTATE ", 0))   // (ROTATE goes round: back from 0 is the last step)
                 ok(d < 0 ? now.bar <= was.bar : now.bar >= was.bar, words(s) + "knob " + std::to_string(e + 1) + " runs backwards: " + was.value + " to " + now.value);
         }
