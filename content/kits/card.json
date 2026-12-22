@@ -180,7 +180,7 @@
        {"role": "hat", "sample": "ATTIC HAT/Shaker Down.wav", "level": -173},
        {"role": "perc", "sample": "ATTIC PERC/Conga Open.wav", "colour": {"REVERB": 150}, "level": -84},
        {"role": "snare", "sample": "ATTIC SNARE/Cajon Edge.wav", "colour": {"REVERB": 150}, "level": 23},
-       {"role": "bass", "preset": 470, "level": -94},
+       {"role": "bass", "preset": 470, "level": -112},
        {"role": "lead", "sample": "PORCH LEAD/Mbira.wav", "voices": 2, "colour": {"DELAY": 200, "REVERB": 250}, "level": -113},
        {"role": "tom", "sample": "ATTIC TOM/Slit Drum Deep.wav", "colour": {"REVERB": 200}, "level": 37},
        {"role": "perc", "sample": "SHED BREAK/Rope Walk 118.wav", "set": {"SLICE MODE": "SYNC", "FILTER HPF": 35}, "level": 9}]}
