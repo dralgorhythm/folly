@@ -406,6 +406,8 @@ There are two effects that every lane can share, A and B. A starts as a delay an
 
 `INSERT` is an amp for one lane. Up to {{word:amps}} lanes can have one at a time. `DUCK` pushes a lane down each time the kick plays, so the kick has room: tap a lane's key to pick it, then turn `DUCK`.
 
+A Ground can play without an effect the others use. While it is on show, pick the row of a send, `DUCK` or `MIX` and press {{key:SHIFT}} + {{key:OK}}: that send's effect, the ducking or `PUNCH` is off in this Ground alone. The echoes already in the air ring out. Press again to bring it back.
+
 ### The delays
 {{models:DELAY}}
 

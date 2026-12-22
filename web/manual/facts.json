@@ -74,6 +74,7 @@
   {"key": 7, "how": "press", "where": "DECK SONG", "does": "a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1)", "built": true},
   {"key": 7, "how": "SHIFT +", "where": "DECK SONG", "does": "deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing)", "built": true},
   {"key": 7, "how": "press", "where": "FX", "does": "the desk: open the SLOTS row of the knob turned last; SLOTS: back to the desk", "built": true},
+  {"key": 7, "how": "SHIFT +", "where": "FX", "does": "SLOTS, a send's row, DUCK's or MIX's (PUNCH): that effect off while this Ground plays, or on again", "built": true},
   {"key": 7, "how": "press", "where": "WORLD", "does": "choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane", "built": true},
   {"key": 4, "how": "press", "where": "anywhere", "does": "PRINT: what the lane played becomes its steps", "built": true},
   {"key": 4, "how": "press", "where": "anywhere", "does": "TEMP held: keep the turns made in this hold", "built": true},
