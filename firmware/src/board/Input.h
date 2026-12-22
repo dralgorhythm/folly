@@ -100,8 +100,9 @@ class Input {
     void sampleKnobs();                // from TIM7_IRQHandler, Knob::kHz times a millisecond
 
     // Tuning that needs the board in hand (docs/BRINGUP.md): which encoder is which knob, direction.
-    static const uint8_t kKnobOfEncoder[8];   // encoder number -> knob (0..3 T1..T4, 4..7 B1..B4)
-    static const int8_t kDirection[8];        // +1 or -1
+    static constexpr int kKnobs = 8;
+    static const uint8_t kKnobOfEncoder[kKnobs];   // encoder number -> knob (0..3 T1..T4, 4..7 B1..B4)
+    static const int8_t kDirection[kKnobs];   // +1 or -1
 
    private:
     bool setupPad(int pad);
@@ -127,8 +128,8 @@ class Input {
     uint32_t lostAt_[kPads] = {};       // when a pad that is not ok_ last failed
 #endif
     // encoders: decoded in the interrupt (a slow main loop must not lose steps); the main loop collects whole detents
-    volatile int16_t detents_[8] = {};
-    Knob knobs_[8];
+    volatile int16_t detents_[kKnobs] = {};
+    Knob knobs_[kKnobs];
 };
 
 extern Input input;

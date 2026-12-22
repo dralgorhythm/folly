@@ -16,8 +16,8 @@ using core::InputKind;
 
 // encoder number -> knob, and direction: the stock pin names say encoder 0..7; which one sits where on the panel is to be checked on
 // the board (docs/BRINGUP.md). Until then: 0..3 the top row left to right, 4..7 the bottom row.
-const uint8_t Input::kKnobOfEncoder[8] = {0, 1, 2, 3, 4, 5, 6, 7};
-const int8_t Input::kDirection[8] = {1, 1, 1, 1, 1, 1, 1, 1};
+const uint8_t Input::kKnobOfEncoder[kKnobs] = {0, 1, 2, 3, 4, 5, 6, 7};
+const int8_t Input::kDirection[kKnobs] = {1, 1, 1, 1, 1, 1, 1, 1};
 
 // I2C addresses (7-bit 0x20 | n, shifted for the HAL) and the key on each bit, from the stock firmware's enums (Global.h)
 static const uint16_t kAddr[3] = {(0x20 | 0x25) << 1, (0x20 | 0x20) << 1, (0x20 | 0x21) << 1};
@@ -88,7 +88,7 @@ void Input::init() {
         stamp_[p].take(0);   // an edge seen before init (MX_GPIO_Init unmasks the EXTI lines first) is not a wait to measure
     }
     const uint32_t at = knobLevels();
-    for (int i = 0; i < 8; ++i) { knobs_[i].start((uint8_t)(at >> (2 * i) & 3)); detents_[i] = 0; }
+    for (int i = 0; i < kKnobs; ++i) { knobs_[i].start((uint8_t)(at >> (2 * i) & 3)); detents_[i] = 0; }
     // TIM7 runs at twice APB1's clock (the prescaler is not 1). Below the audio render: the reader rides out the wait (ctest knob).
     TIM7->CR1 = 0;
     TIM7->PSC = 9;
@@ -125,7 +125,7 @@ bool Input::revivePad(int p, uint32_t ms) {
 
 void Input::sampleKnobs() {
     const uint32_t at = knobLevels();
-    for (int i = 0; i < 8; ++i) {
+    for (int i = 0; i < kKnobs; ++i) {
         const uint8_t ab = (uint8_t)(at >> (2 * i) & 3);
         if (knobs_[i].still(ab)) continue;
         if (const int d = knobs_[i].sample(ab)) detents_[i] = (int16_t)(detents_[i] + d);
@@ -232,7 +232,7 @@ void Input::collect() {
             }
         }
     }
-    for (int i = 0; i < 8; ++i) {
+    for (int i = 0; i < kKnobs; ++i) {
         __disable_irq();
         const int d = detents_[i];
         detents_[i] = 0;
