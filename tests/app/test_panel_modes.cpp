@@ -61,6 +61,7 @@ struct StubPanel : Panel {
     void saveSlot() override {}
     void deleteSlot() override {}
     void exportSong() override {}
+    void playHand(int) override {}
     void openSaveMode() override { ++saveOpened; }
     void refreshSlices() override {}
     const Ladder& ladder() const override { static Ladder l; return l; }

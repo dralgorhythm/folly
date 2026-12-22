@@ -34,7 +34,8 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | FX | SLOTS COMP | any | ACTIVE · THRESH · RATIO · ATTACK | RELEASE · MAKEUP · MIX · SC HPF |
 | MIX | MIX | any | LEVEL 1 · PAN 1 · DELAY 1 · REVERB 1 | MAIN · COMP · PUNCH · WIDTH |
 | SOUNDS | SOUNDS | any | ENGINE · ROLE · LANE · TYPE (SHIFT: more) | SCROLL · SCROLL x3 ·  · SCROLLING |
-| DECK | DECK | any | *GROUND* · *TIMES* · LOOP · STARTER | — · — · — · — |
+| DECK | TABLE | any | CARD 1 · — · — · — | — · — · — · — |
+| DECK | SONG | any | *GROUND* · *TIMES* · LOOP · STARTER | — · — · — · — |
 | PROJECTS | PROJECTS | any | *CURSOR* · *CHARACTER* · — · — | ROW · — · — · — |
 | INFO | HARMONY | any | KEY · SCALE · STACK · SPREAD | RATE · LENGTH · WANDER · ADVANCE |
 | INFO | SETUP | any | CLOCK · — · — · — | TEMP RELEASE · TEMP LAND · — · — |

@@ -26,6 +26,7 @@ struct GovernorConfig {
     int exitBlocks = 1400;
     int settleBlocks = 48;
     int panicHoldBlocks = 8;     // ~6 ms
+    int panicMost = 16;          // rungs one panic may climb
     float smoothing = 1.0f / 16.0f;
     float peakExit = 0.90f;
     float peakDecay = 1.0f / 32768.0f;   // per block: a peak fades by 0.1 in ~2.4 s, so a bar's worst onset is still remembered
@@ -38,9 +39,10 @@ class Governor {
 
     // Call once per audio block. `maxLevel` = ladder length. `giveBack` = the load share descending one step would add back (the
     // step's saved cost as a share of a block; 0 if unknown). Returns the (possibly new) level.
-    // `panicSteps`: how many rungs a panic climbs at once (what the caller reckons the overshoot needs; one at a time costs an overrun each),
-    // at most panicHoldBlocks: a voice rung lands in a block (audio/EngineLanes.h trimOne), so all of them show in the load before the next
-    // panic is judged and none is taken twice (nearly: when the tail rung holds the steal fades a trim slips a block, at most one rung too many). It also bounds what one outlier block costs: that many descents, a second each.
+    // `panicSteps`: how many rungs a panic climbs at once (what the caller reckons the overshoot needs; one at a time costs an overrun each).
+    // The caller counts at most panicHoldBlocks voice rungs among them: one lands a block (audio/EngineLanes.h trimOne), so all of them show in
+    // the load before the next panic is judged and none is taken twice (nearly: when the tail rung holds the steal fades a trim slips a block,
+    // at most one rung too many). Detail rungs land at once. panicMost bounds what one outlier block costs: that many descents, a second each.
     int update(float load, int maxLevel, float giveBack = 0.0f, int panicSteps = 1) {
         ema_ += (load - ema_) * c_.smoothing;
         peak_ = load > peak_ - c_.peakDecay ? load : peak_ - c_.peakDecay;
@@ -51,7 +53,7 @@ class Governor {
         else if (load >= c_.panic) {
             if (sinceDescend_ < c_.exitBlocks && backoff_ < c_.maxBackoff) ++backoff_;   // the descent just taken did not fit
             sinceDescend_ = c_.exitBlocks;
-            climb(maxLevel, panicSteps < c_.panicHoldBlocks ? panicSteps : c_.panicHoldBlocks);
+            climb(maxLevel, panicSteps < c_.panicMost ? panicSteps : c_.panicMost);
             return level_;
         }
         if (settle_ > 0) { --settle_; return level_; }

@@ -92,7 +92,7 @@ add_executable(render_screens app/render_screens.cpp ${FW_APP_SRCS} ${FW_GFX_SRC
 target_include_directories(render_screens PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(render_screens)
 target_compile_options(render_screens PRIVATE -Wall -Wextra -Wno-unused-parameter)
-# the same on the lean voice's cost table, as the firmware builds it: the numbers on the screens of the website (web/tools/make_screens.py) are the board's
+# the same on the lean voice's cost table, as the firmware builds it: the numbers in the pictures of the manual and the start page (web/tools/make_manual_page.py --shots) are the board's
 add_executable(render_screens_lean $<TARGET_PROPERTY:render_screens,SOURCES>)
 target_include_directories(render_screens_lean PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(render_screens_lean)

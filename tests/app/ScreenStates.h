@@ -341,7 +341,7 @@ inline const ScreenStateList& screenStates() {
             r.ui->ps.cursor = 0;
             r.ui->tick();
         }},
-        {"deck-row-empty", [](Rig& r) { r.key(Key::Glob); }},   // DECK's ROW face with no song yet: it names the keys that start one
+        {"deck-row-empty", [](Rig& r) { r.key(Key::Glob); r.key(Key::Right); }},   // DECK's ROW face with no song yet: it names the keys that start one
         {"deck-row", [](Rig& r) {   // ROW (design 13.1): A A B A with a turnaround, the second slot playing, the third picked, two changes placed
             r.pj->grounds[1].bars = 2; r.pj->grounds[2].bars = 4;
             const uint8_t g[] = {0, 1, 0, 2, 0}, times[] = {2, 1, 2, 1, 4};
@@ -349,7 +349,7 @@ inline const ScreenStateList& screenStates() {
             app::rowEventAdd(*r.pj, 1, 16, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 3, 0, 1});
             app::rowEventAdd(*r.pj, 3, 0, core::Landing{core::LandKind::Fill, core::LandGrid::Step, 1, 0, 0});
             r.pj->rowLoop = 1;
-            r.key(Key::Glob); r.key(Key::Down); r.key(Key::Down);
+            r.key(Key::Glob); r.key(Key::Right); r.key(Key::Down); r.key(Key::Down);
             r.tp.playing = 1; r.tp.songPlaying = 1; r.tp.pat = 1; r.tp.playRow = 1; r.tp.repLeft = 1; r.tp.shownStep = 20;
             r.ui->tick();
         }},
@@ -510,6 +510,12 @@ inline const ScreenStateList& screenStates() {
         {"shift_turn", [](Rig& r) { r.soundPage(PG_FLT1); r.ui->keyDown(Key::Shift); r.ui->turn(0, 1); r.sv.now += 400; r.ui->tick(); }},
         // HAND held (P05, design L15): the table and the hand over the page; then two cards down (stopped: they land at once) and HAND held again
         {"hand", [](Rig& r) { handDeal(r); r.ui->keyDown(Key::Spare); }},
+        {"deck-table", [](Rig& r) {   // DECK's TABLE face (design 13.2): the hand dealt, one card down, the third slot picked
+             handDeal(r);
+             r.key(Key::Glob);
+             r.ui->layerDown(1); r.ui->layerUp(1);
+             r.key(Key::Down); r.key(Key::Down);
+         }},
         {"hand_table", [](Rig& r) {
              handDeal(r);
              r.ui->keyDown(Key::Spare);

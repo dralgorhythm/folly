@@ -26,7 +26,7 @@ static constexpr ModeView kModeViews[] = {
     {drawMixer,    0x9cc87a, "MIX"},
     {drawBrowse,   0xd08a50, "SOUNDS"},
     {drawProject,  0xd8ccb8, "PROJECTS"},
-    {drawRow,      0xa8c4c8, "DECK"},    // Mode::Song: DECK's ROW face, the song (design 13.1)
+    {drawDeck,     0xa8c4c8, "DECK"},    // Mode::Song: DECK, the table and hand, then the song (design 13.1, 13.2)
     {drawFx,       0xa894d0, "FX"},
     {drawSave,     0xd08a50, "SAVE"},
     {drawRecord,   0xd4604e, "REC"},
@@ -166,6 +166,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
             cap.add(c->print);
         }
         // STEP: what the lane keys do here (H04c; K5: every control says what it is): a KEY or CHORD lane's notes, a FREE lane's steps, the tracker's lanes
+        if (ui.onTable()) keys.add(GLYPH_DOT "KEYS: CARDS");   // DECK's TABLE: the lane keys are the hand (design 13.2)
         if (pl == Place::Step) keys.add(GLYPH_DOT "KEYS: ").add(ui.tracker() ? "LANES" : ui.noteLane() ? "NOTES" : "STEPS");
     } else {
         name.add(kModeViews[(int)ui.mode()].name);
@@ -214,7 +215,7 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc) {
     static_assert(sizeof(kLeft) == sizeof(kRight), "two blocks of the same shape");
     constexpr int kCols = 3, kCellW = 124, kCellH = 56, kPitchX = 132, kPitchY = 62, kTop = 64;
     const Place pl = ui.place();
-    const Where here = pl == Place::Home ? Where::Home : pl == Place::Step ? Where::Step : pl == Place::Info && ui.face() == 0 ? Where::Harmony : pl == Place::Mix ? Where::Mix : pl == Place::Deck ? Where::Deck : Where::Any;
+    const Where here = pl == Place::Home ? Where::Home : pl == Place::Step ? Where::Step : pl == Place::Info && ui.face() == 0 ? Where::Harmony : pl == Place::Mix ? Where::Mix : pl == Place::Deck && ui.face() == Ui::kDeckSong ? Where::Deck : pl == Place::Deck ? Where::Table : Where::Any;
     cv.fill(0, kTop - 4, kWidth, kPillY - kTop, kScreenBg, 235);
     const Key* const blocks[] = {kLeft, kRight};
     const int x0s[] = {48, kWidth - 48 - (kCols - 1) * kPitchX - kCellW};

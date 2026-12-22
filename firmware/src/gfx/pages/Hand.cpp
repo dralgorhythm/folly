@@ -77,7 +77,8 @@ static void cardPlace(Canvas& cv, int x, int y, int w, int h, const char* name, 
 
 // HAND held (design L15, section 11 rule 5: a hold is a peek): the table's three cards big on top, the hand fanned below, one card per lane
 // key (its number under it); a card on the table is raised and ringed in the hand (its key lifts it).
-void drawHand(Canvas& cv, const Ui& ui, uint32_t acc) {
+// `cursor`: the hand slot DECK's TABLE face has picked (-1: the held peek has none).
+static void hand(Canvas& cv, const Ui& ui, uint32_t acc, int cursor) {
     const Project& pj = ui.project();
     const CardTable& table = ui.transport().cards;
     constexpr int kTop = 92, kBigW = 216, kBigH = 196, kBigGap = 24;
@@ -101,10 +102,33 @@ void drawHand(Canvas& cv, const Ui& ui, uint32_t acc) {
         const bool down = d && d->slot != CardSlot::None && table.idAt(d->slot) == id;
         if (d) drawCard(cv, x, down ? y - 12 : y, kCardW, kCardH, *d, false, down, acc);
         else cardPlace(cv, x, y, kCardW, kCardH, nullptr, kOffText);
+        if (i == cursor) cv.stroke(x - 5, (down ? y - 12 : y) - 5, kCardW + 10, kCardH + 10, 2, kInk, true, 255, 6);   // the slot picked: a dashed frame round it
         Str<4> no;
         no.num(i + 1);
         cv.text(F::kMono600_18, x + kCardW / 2, kPillY - 22, no.c_str(), d ? kCapInk : kDim, Align::Center);
     }
+}
+
+void drawHand(Canvas& cv, const Ui& ui, uint32_t acc) { hand(cv, ui, acc, -1); }
+
+// DECK's TABLE face (design 13.2): the same table and hand, with the slot the CARD knob fills marked, and over the table in the margin beside the table the
+// state of that slot: its number, its card and the card's own line.
+void drawTable(Canvas& cv, const Ui& ui, const UiFrameState&, uint32_t acc) {
+    hand(cv, ui, acc, ui.handCursor());
+    const CardDef* d = cardById(ui.project().hand[ui.handCursor()]);
+    constexpr int kX = 840, kW = 108;   // the margin right of the table's three places
+    Str<12> no;
+    no.add("CARD ").num(ui.handCursor() + 1);
+    cv.text(F::kDisplay600_16, kX, 100, no.c_str(), kDim, Align::Left, kLs04);
+    if (!d) { cv.text(F::kMono400_16, kX, 126, "EMPTY", kDim); return; }
+    const int y = wrapText(cv, F::kDisplay600_16, kX, 126, kW, 18, 3, d->name, kInk, Align::Left);
+    if (d->line) wrapText(cv, F::kMono400_16, kX, 126 + y * 18 + 8, kW, 18, 6, d->line, kDim, Align::Left);
+}
+
+// DECK: TABLE, then the song.
+void drawDeck(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    if (ui.face() == Ui::kDeckSong) drawRow(cv, ui, f, acc);
+    else drawTable(cv, ui, f, acc);
 }
 
 }  // namespace gfx::page
