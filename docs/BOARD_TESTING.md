@@ -121,7 +121,7 @@ SWO or a hardware reset needs a bodge wire (NRST at R30, SWO at the MCU's PB3 pi
 3. Build with the debug hook (on by default, `DBOY_DEBUG_HOOK`) and keep the ELF of the flashed build.
 4. `tools/board_script.py tools/board/smoke.txt` (boots, answers PLAY, fits its audio budget, two screenshots), then
    `tools/board_script.py -c "boot; status; cycles 5"`. `board_script.py -h` lists every command.
-5. Profiles: `tools/board_bench.py` (load per preset), `tools/board_profile.py OUT.json --play` (PC samples, feeds `tools/gen_itcm.py`).
+5. Profiles: `tools/board_bench.py` (load per preset), `tools/board_profile.py OUT.json --play` (PC samples per function).
    These sample over SWD, so they work without SWO.
 6. The measurement playbook (memory latency, SDRAM test, ISR entry delay, LCD timing with a logic analyser) is
    `docs/HARDWARE_AUDIT.md` § Performance audit and profiling playbook.
