@@ -6,7 +6,7 @@
 namespace gfx {
 
 constexpr int kTrackX = 44, kTrackColW = 90, kTrackY = 120, kTrackRowH = 20;
-constexpr int kPopW = 292, kPopH = 184, kPopGap = 8;
+constexpr int kPopW = 4 * kTrackColW - 6, kPopH = 10 * kTrackRowH, kPopGap = 3;   // four columns and ten rows: its edges never cut a text in two
 
 struct Box { int x, y, w, h; };
 
@@ -14,12 +14,9 @@ inline Box trackerCell(int lane, int row) { return {kTrackX + lane * kTrackColW,
 
 // Beside the cell, on the side it fits: it never covers the cell being edited.
 inline Box popoverBox(const Box& cell) {
-    constexpr int top = 90, bottom = 450, right = 952;
+    constexpr int bottom = kTrackY + 16 * kTrackRowH, right = 952;
     const int x = cell.x + cell.w + kPopGap + kPopW <= right ? cell.x + cell.w + kPopGap : cell.x - kPopGap - kPopW;
-    int y = cell.y - 8;
-    if (y + kPopH > bottom) y = bottom - kPopH;
-    if (y < top) y = top;
-    return {x, y, kPopW, kPopH};
+    return {x, cell.y + kPopH > bottom ? bottom - kPopH : cell.y, kPopW, kPopH};
 }
 
 }  // namespace gfx

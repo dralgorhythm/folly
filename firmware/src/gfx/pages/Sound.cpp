@@ -47,7 +47,8 @@ static void drawSample(Canvas& cv, const Ui& ui, uint32_t acc, const int16_t* pg
     if (haveLoop) { s0 = (double)loopS / smp.length; s1 = (double)loopE / smp.length; }
     const bool loop = !sl && pg[3] == 2, rev = !sl && pg[6] == 1;
     const int T = kMainTop;
-    if (loop) cv.fill(jr(x0 + s0 * w), T + 20, jr((s1 - s0) * w), H - 40, acc, 0x22);
+    constexpr int kMarkY = 34, kMarkH = 290;   // the lines over the wave: from under the label to over the footer
+    if (loop) cv.fill(jr(x0 + s0 * w), T + kMarkY, jr((s1 - s0) * w), kMarkH, acc, 0x22);
     const uint32_t n = smp.length;
     int16_t *const lo16 = gColumns.a, *const hi16 = gColumns.b;
     uint8_t* const pick = gColumns.pick;
@@ -71,11 +72,12 @@ static void drawSample(Canvas& cv, const Ui& ui, uint32_t acc, const int16_t* pg
         for (int k = 0; k < sl->count; ++k) {
             const int x = jr(x0 + (double)sl->s[k].start / sl->frames * w);
             const bool on = ui.sliceEdit() && k == selSlice;
-            cv.fill(x, T + 22, on ? 2 : 1, H - 44, sl->s[k].flags & SLICE_MUTED ? 0x5a5044 : 0xe2a44c, on ? 255 : 170);
-            if (on || sl->count <= 16) {
-                Str<8> n;
-                n.num(k + 1);
-                cv.text(F::kDisplay600_16, x + 3, T + 24, n.c_str(), on ? kWhite : kDim);
+            cv.fill(x, T + kMarkY, on ? 2 : 1, kMarkH, sl->s[k].flags & SLICE_MUTED ? 0x5a5044 : 0xe2a44c, on ? 255 : 170);
+            Str<8> n;
+            n.num(k + 1);
+            const int next = k + 1 < sl->count ? jr(x0 + (double)sl->s[k + 1].start / sl->frames * w) : x0 + w;
+            if (on || (sl->count <= 16 && x + 3 + Canvas::measure(F::kDisplay600_16, n.c_str()) + 3 <= next)) {   // (a slice too thin for its number has none)
+                cv.text(F::kDisplay600_16, x + 3, T + kMarkY - 3, n.c_str(), on ? kWhite : kDim);
             }
         }
         Text t;
@@ -88,16 +90,19 @@ static void drawSample(Canvas& cv, const Ui& ui, uint32_t acc, const int16_t* pg
     }
     if (haveLoop && loopX > 0) {   // where the end melts into the start
         const int fw = jr(loopX / smp.length * w);
-        cv.fill(jr(x0 + s1 * w) - fw, T + 20, fw, H - 40, 0x7fb8c8, 0x38);
-        cv.fill(jr(x0 + s0 * w), T + 20, fw, H - 40, 0x7fb8c8, 0x38);
+        cv.fill(jr(x0 + s1 * w) - fw, T + kMarkY, fw, kMarkH, 0x7fb8c8, 0x38);
+        cv.fill(jr(x0 + s0 * w), T + kMarkY, fw, kMarkH, 0x7fb8c8, 0x38);
     }
-    const double marks[2] = {s0, s1};   // count-ok: START and END
-    const char* names[2] = {"START", "END"};
-    for (int k = 0; k < 2; ++k) {   // count-ok: START and END
-        const int x = jr(x0 + marks[k] * w);
-        cv.fill(x - 1, T + 22, 2, H - 44, 0xd8805e);
-        cv.text(F::kDisplay600_16, marks[k] > 0.9 ? x - 44 : x + 6, T + textTopFromBaseline(F::kDisplay600_16, 62), names[k], kCellText);
-    }
+    // START is named at the top of its line and END at the foot of its own, so they stay apart however close the lines are
+    constexpr int kNameH = 24;
+    const auto mark = [&](double at, int y, const char* name, int nameY) {
+        const int x = jr(x0 + at * w);
+        cv.fill(x - 1, y, 2, kMarkH - kNameH, 0xd8805e);
+        const bool left = x + 8 + Canvas::measure(F::kDisplay600_16, name) > W - 16;
+        cv.text(F::kDisplay600_16, left ? x - 8 : x + 8, nameY, name, kCellText, left ? Align::Right : Align::Left);
+    };
+    mark(s0, T + kMarkY, "START", T + kMarkY - 4);
+    mark(s1, T + kMarkY + kNameH, "END", T + kMarkY + kMarkH - 17);
     Text t;
     static const char* const kModes[] = {"ONE-SHOT", "GATED", "LOOP"};
     t.add(smp.name).add("   ").fixed(lib.seconds(clampi(pg[0], 0, lib.count - 1)), 2).add(" s   ").add(kModes[clampi(pg[3], 0, 2)]);
@@ -132,7 +137,7 @@ static void drawSoundLabel(Canvas& cv, const Ui& ui, const UiFrameState& f, uint
 // At the right: PAN on its rail, and the two sends as columns that light on a hit.
 static void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, const Project& pj, uint32_t acc) {
     namespace col = engines::colour;
-    constexpr int kCurveW = 770, kBead = 16, kFlat = kMainTop + 116, kLow = kMainTop + kMainH + 4, kHigh = kMainTop + 24, kPerDb = 4;
+    constexpr int kCurveW = 770, kBead = 16, kFlat = kMainTop + 116, kLow = kMainTop + kMainH + 4, kHigh = kMainTop + 42, kPerDb = 4;
     constexpr int kSideX = 800, kSideRoom = 128, kPanY = kMainTop + 58, kColW = 50, kColTop = kMainTop + 100, kColH = 210;
     constexpr float kEnvOct = 5.0f, kDriftDb = 1.5f, kDriftOct = 0.25f;   // engines/Colour.h's ENV, DRIFT's bounds
     const FilterShape s(v[col::FILTER], v[col::RESO]);

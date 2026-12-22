@@ -80,7 +80,7 @@ namespace {
 namespace A = gfx::art;
 // Where the backdrop puts things, in page pixels (its art pixels times 3).
 constexpr int kSheetX = 660, kSheetW = 226, kSheetY = 132, kSheetH = 312;   // inside the pinned parchment (art 213..301 x 32..151)
-constexpr int kTitleY = 108;
+constexpr int kTitleY = 112;
 constexpr int kBayX = 192, kBayW = 126, kBeamY = 210, kTierH = 48, kTiers = 2;        // the belfry opening (art 63..106 x 68..100): two tiers of the frame
 constexpr int kClockX = 255, kClockY = 345, kHand = 18;                     // the clock face (art 85, 115, radius 8)
 constexpr int kBubbleX = 336, kBubbleY = 141;
@@ -149,9 +149,9 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     if (places && in.channel < d.n) c.fill(A::snap(x0 + in.channel * px - px / 2 + 3), A::snap(y0 - py / 2), px - 6, py * d.len, kBlue, 48, 3);
     for (int r = 0; r < d.len; ++r)
         for (int p = 0; p < d.n; ++p) {
-            const int b = d.rows[r][p];
-            if (r == d.struckRow && p == d.struck) c.fill(A::snap(x0 + p * px - 9), A::snap(y0 + r * py - 9), 18, 18, sound ? sound : kBronzeLit, sound ? 220 : 120, 3);
-            c.text(gfx::fonts::kMono400_16, x0 + p * px, y0 + r * py - 8, kDigit[b], b == 0 ? kRed : b == follow ? kBlue : kInk, gfx::Align::Center);
+            const int b = d.rows[r][p], row = A::snap(y0 - py / 2) + r * py;   // as the mark over the row has it
+            if (r == d.struckRow && p == d.struck) c.fill(A::snap(x0 + p * px - 9), row + (py - 18) / 2, 18, 18, sound ? sound : kBronzeLit, sound ? 220 : 120, 3);
+            c.text(gfx::fonts::kMono400_16, x0 + p * px, row + (py - 18) / 2 - 2, kDigit[b], b == 0 ? kRed : b == follow ? kBlue : kInk, gfx::Align::Center);
         }
 
     // The bells in the belfry, hung in two tiers of the frame as towers hang a ring: the lighter half above, treble on the left.
