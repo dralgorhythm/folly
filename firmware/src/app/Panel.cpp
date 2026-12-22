@@ -128,7 +128,8 @@ const PhraseBank& Panel::phrases() const {
 bool Panel::takePhrase(int ln, const Phrase& ph) {
     undo_.wide();   // (the project's phrase table)
     const AudioHold hold(engine_);
-    if (keepPhrase(pj_, ph) < 0) return false;
+    uint16_t under[kTableSlots * cap::kCardMoves];
+    if (keepPhrase(pj_, ph, under, tp_.cards.phrasesUnder(under, (int)(sizeof(under) / sizeof(under[0])))) < 0) return false;
     LaneHead& h = pattern().lanes[ln];
     h.phrase = ph.id;
     h.len = (uint8_t)clampi(ph.len, 1, kLenMax);

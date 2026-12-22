@@ -2,6 +2,11 @@
 // card works compiles this file and not every file that holds a Transport.
 #include "app/Cards.h"
 
+#include <string.h>
+
+#include "app/Params.h"
+#include "app/Roles.h"
+
 namespace app {
 
 int CardTable::roleLane(const Project& pj, const Ground& g, CardTarget tg, const CardCtx& c) {
@@ -205,7 +210,7 @@ DBOY_COLD uint32_t CardTable::lanes(const Project& pj, const Ground& g, CardTarg
     for (int l = 0; l < cap::kLanes; ++l) {
         const LaneHead& h = g.lanes[l];
         switch (tg) {
-            case CardTarget::Selected: if (l == (c.sel & ~kSongsCard)) m |= 1u << l; break;
+            case CardTarget::Selected: if (l == (c.sel & kSelLane)) m |= 1u << l; break;
             case CardTarget::All: m |= 1u << l; break;
             case CardTarget::WorldA: case CardTarget::WorldB:
                 if (h.source == SRC_WORLD && h.world == (tg == CardTarget::WorldA ? 0 : 1)) m |= 1u << l;
@@ -278,6 +283,52 @@ void CardTable::layPhrase(const Project& pj, Ground& g, int l, const CardMove& m
     h.phrase = (uint16_t)m.old;
     h.len = (uint8_t)(m.did & 0xff);
     h.rotate = (uint8_t)((uint16_t)m.did >> 8);
+}
+
+// A drum lane is one whose sound has a drum's role. One that follows another lane follows its new beat; a sliced loop's beat is in the sample.
+bool CardTable::drumLane(const Project& pj, const Ground& g, int sel, int l) {
+    const Sound& s = pj.sounds[l];
+    const RoleGroup group = roleDesc(s.role).group;
+    if (l == (sel & kSelLane) || s.engine == core::kNoUnit || g.lanes[l].source == SRC_FOLLOW) return false;
+    if (s.engine == core::unit::Sampler && s.params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] != SLICE_OFF) return false;
+    return group == RoleGroup::Floor || group == RoleGroup::Motion;
+}
+
+bool CardTable::drumsMayPlay(const Project& pj, int l, const Phrase& p) {
+    return p.id && p.len && p.kind == (uint8_t)roleDesc(pj.sounds[l].role).phraseKind && !strstr(p.name, "CHOP") && !strstr(p.name, "LOOP");   // (those two are written for a sliced sample)
+}
+
+const Phrase* CardTable::drumPhrase(const Project& pj, const LaneHead& h, int sel, int l, uint16_t not_) {
+    const Phrase* best = nullptr;
+    for (const Phrase& p : pj.phrases)
+        if (drumsMayPlay(pj, l, p) && !(h.source == SRC_PHRASE && p.id == not_) && (!best || drumScore(sel, l, p.id) > drumScore(sel, l, best->id))) best = &p;
+    return best;
+}
+
+void CardTable::layDrums(LaneHead& h, const Phrase& p) {
+    h.source = SRC_PHRASE;
+    h.phrase = p.id;
+    h.len = p.len;
+    h.rotate = 0;
+    h.rate = PR_NORMAL;
+}
+
+CardMove CardTable::drumMove(const Ground& g, int l, uint8_t fx, const Overlay* over) {
+    const LaneHead& h = g.lanes[l];
+    const auto home = [&](const void* at) { return over ? over->home(at, 1) : valueAt(at, 1); };
+    CardMove m = phraseMove(g, l, l, fx, over, CardDo::NewDrums);
+    m.index = (uint8_t)(home(&h.source) | home(&h.rate) << 4);
+    return m;
+}
+
+int CardTable::phrasesUnder(uint16_t* out, int room) const {
+    int n = 0;
+    for (const CardOnTable& t : t_)
+        for (int i = 0; i < t.n && n < room; ++i) {
+            const CardMove& m = t.moves[i];
+            if (m.what == CardDo::NextPhrase || m.what == CardDo::SwapPhrases || (m.what == CardDo::NewDrums && (m.index & 15) == SRC_PHRASE)) out[n++] = (uint16_t)m.old;
+        }
+    return n;
 }
 
 uint32_t CardTable::slots(const Ground& g, const CardFx& f) {
@@ -370,6 +421,20 @@ void CardTable::trade(Project& pj, CardOnTable& t, CardMove& m, int16_t& held, b
             h.rotate = (uint8_t)((uint16_t)was.did >> 8);
             break;
         }
+        case CardDo::NewDrums: {
+            if (off) held = h.source == SRC_PHRASE;   // (not when its SOURCE was turned since)
+            if (!held) break;
+            const CardMove was = m;
+            m.index = (uint8_t)(h.source | h.rate << 4);
+            m.old = (int16_t)h.phrase;
+            m.did = (int16_t)(h.len | h.rotate << 8);
+            h.source = was.index & 15;
+            h.rate = (uint8_t)(was.index >> 4);
+            h.phrase = (uint16_t)was.old;
+            h.len = (uint8_t)was.did;
+            h.rotate = (uint8_t)((uint16_t)was.did >> 8);
+            break;
+        }
         case CardDo::Cycle: swap(g.worlds[m.at].cycle); break;
         case CardDo::Key: swap(pj.key); break;
         case CardDo::Scale: swap(pj.scale); break;
@@ -408,6 +473,19 @@ DBOY_COLD bool CardTable::put(Project& pj, CardOnTable& t, const CardDef& d, con
             continue;
         }
         if (f.what == CardDo::SwapPhrases) { took = swapPhrases(pj, g, t, (uint8_t)i, c) || took; continue; }
+        if (f.what == CardDo::NewDrums) {
+            for (int l = 0; l < cap::kLanes; ++l) {
+                if (!drumLane(pj, g, t.sel, l)) continue;
+                const CardMove m = drumMove(g, l, (uint8_t)i, c.over);
+                const Phrase* p = drumPhrase(pj, g.lanes[l], t.sel, l, (uint16_t)m.old);
+                if (!p) continue;   // (the project holds none of its KIND)
+                layDrums(g.lanes[l], *p);
+                push(t, m);
+                drumsLanded |= 1u << l;
+                took = took || plays(pj, c, l);
+            }
+            continue;
+        }
         if (harmonyKind(f.what)) {
             CardMove m{f.what, 0, 0, (uint8_t)i, 0, 0};
             took = harmony(pj, g, m, f, c.over) || took;
@@ -499,6 +577,10 @@ DBOY_COLD void CardTable::redo(Project& pj, CardOnTable& t, Overlay* over) {
             case CardDo::Reseed: g.worlds[m.at].seed ^= (uint32_t)(uint16_t)m.did | ((uint32_t)(uint16_t)m.old << 16); break;
             case CardDo::Swap: tradeWorlds(g, over); break;
             case CardDo::NextPhrase: nextPhrase(pj, g, m.at); break;
+            case CardDo::NewDrums:
+                if (const Phrase* p = drumPhrase(pj, g.lanes[m.at], t.sel, m.at, (uint16_t)m.old)) layDrums(g.lanes[m.at], *p);
+                drumsLanded |= 1u << m.at;
+                break;
             case CardDo::Key: case CardDo::Scale: case CardDo::TurnChords: case CardDo::Pedal: case CardDo::Turnaround: harmony(pj, g, m, f, over); break;
             case CardDo::SwapPhrases:
                 for (int j = 0; j < t.n; ++j) if (t.moves[j].what == m.what && t.moves[j].at == m.index) layPhrase(pj, g, m.at, t.moves[j]);
@@ -533,6 +615,18 @@ DBOY_COLD void CardTable::undo(Project& pj, CardOnTable& t, Overlay* over) {
             case CardDo::Reseed: g.worlds[m.at].seed ^= (uint32_t)(uint16_t)m.did | ((uint32_t)(uint16_t)m.old << 16); break;
             case CardDo::Swap: tradeWorlds(g, over); break;
             case CardDo::SwapPhrases: case CardDo::NextPhrase: layPhrase(pj, g, m.at, m); break;
+            case CardDo::NewDrums: {
+                LaneHead& h = g.lanes[m.at];
+                const uint8_t source = m.index & 15;
+                if (h.source != SRC_PHRASE || (source == SRC_PHRASE && findPhrase(pj, (uint16_t)m.old) < 0)) break;   // (its SOURCE was turned since: that is the hand's)
+                h.source = source;
+                h.rate = (uint8_t)(m.index >> 4);
+                h.phrase = (uint16_t)m.old;
+                h.len = (uint8_t)(m.did & 0xff);
+                h.rotate = (uint8_t)((uint16_t)m.did >> 8);
+                drumsLanded |= 1u << m.at;
+                break;
+            }
             case CardDo::Key: case CardDo::Scale: case CardDo::TurnChords: case CardDo::Pedal: case CardDo::Turnaround: harmonyHome(pj, g, m); break;
             default: break;
         }

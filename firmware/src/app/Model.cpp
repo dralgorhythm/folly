@@ -454,13 +454,14 @@ uint16_t nextOwnPhrase(const Project& pj) {
     return 0;
 }
 
-int keepPhrase(Project& pj, const Phrase& ph) {
+int keepPhrase(Project& pj, const Phrase& ph, const uint16_t* spare, int nSpare) {
+    const auto spared = [&](uint16_t id) { for (int i = 0; i < nSpare; ++i) if (spare[i] == id) return true; return false; };
     if (!ph.id) return -1;
     int at = findPhrase(pj, ph.id);
     for (int i = 0; i < cap::kProjectPhrases && at < 0; ++i)
         if (!pj.phrases[i].id) at = i;
     for (int i = 0; i < cap::kProjectPhrases && at < 0; ++i)
-        if (!isOwnPhrase(pj.phrases[i].id) && !phraseInUse(pj, pj.phrases[i].id)) at = i;
+        if (!isOwnPhrase(pj.phrases[i].id) && !phraseInUse(pj, pj.phrases[i].id) && !spared(pj.phrases[i].id)) at = i;
     if (at < 0) return -1;
     pj.phrases[at] = ph;
     sanitize(pj.phrases[at]);

@@ -36,4 +36,8 @@ inline constexpr int kDearCards = sizeof(kDearCard) / sizeof(kDearCard[0]);
 // The chords' scene: six PRISM lanes, a four-note chord on every beat, four voices each and RELEASE near its top; the first lane on, the rest muted.
 void makeChordsScene(app::Project& pj);
 
+// One GRAIN lane alone, DENSITY full, struck on every step at the fastest tempo: its eight grains sound at each strike, six between (the emulator's scene:
+// Kernels, engine.grain). up: every grain an octave up, the dearest there is.
+void makeGrainScene(app::Project& pj, bool up);
+
 }  // namespace board

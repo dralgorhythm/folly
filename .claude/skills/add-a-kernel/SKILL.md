@@ -76,7 +76,8 @@ the header wins and this skill gets fixed.
    unchanged (`tests/kernels.cmake`; CI's T3 and `check_all.sh` run it): `emcmake cmake -S tests -B build-kernels && cmake --build build-kernels && ctest --test-dir build-kernels`.
 5. **Cost.** Instructions per tick or per block from the ARM build under QEMU, recorded in the
    ledger; the unit estimate against the engine's cost gate (board DWT later, never a merge gate).
-6. **Contract diff** if you are the second implementation of a kind: what the contract lacked
+6. **Its set.** The presets, kit and Starter that show it (`docs/PRESET_STRATEGY.md`); `tools/feature_sets.py check` names what is missing.
+7. **Contract diff** if you are the second implementation of a kind: what the contract lacked
    and what you bent to fit it, in the PR, for the architecture reviewer.
 
 ## Feedback loop

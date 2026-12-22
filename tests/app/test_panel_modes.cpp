@@ -379,8 +379,29 @@ int main() {
         Cell c;
         sm.describe(bindAt(sm, 2), 2, c);
         ok(std::string(c.value.c_str()) == phraseAt(pj, h.phrase)->name, "PHRASE shows the phrase's name");
-        sm.describe(bindAt(sm, 7), 7, c = Cell());
+        sm.setFace(SourceMode::NOTES);
+        sm.describe(bindAt(sm, 1), 1, c = Cell());
         ok(c.dis, "BASE is off on a FREE lane");
+        sm.setFace(SourceMode::SOURCE);
+        // LEAN: said as NUDGE says a step, half a step each way, and a fast turn stops on the grid
+        auto lean = [&](int d) { if (d) sm.apply(bindAt(sm, 7), d); sm.describe(bindAt(sm, 7), 7, c = Cell()); return std::string(c.value.c_str()) + " " + c.dest.c_str(); };
+        ok(lean(0) == "ON GRID ", "LEAN starts on the grid: " + lean(0));
+        ok(lean(6) == "+25% LATE" && h.lean == 6, "a quarter step late: " + lean(0));
+        ok(lean(-40) == "ON GRID ", "a fast turn back stops on the grid: " + lean(0));
+        ok(lean(-40) == "-50% EARLY" && h.lean == app::lim::kLean.lo, "and goes on to half a step early: " + lean(0));
+        {   // a sampler loop in SYNC leans late only
+            const uint8_t source = h.source;
+            const app::Sound was = pj.sounds[2];
+            h.source = SRC_STEPS;
+            pj.sounds[2].engine = core::unit::Sampler;
+            pj.sounds[2].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] = SLICE_SYNC;
+            int v = 0, lo = 0, hi = 0;
+            ok(lean(0) == "ON GRID " && sm.place(bindAt(sm, 7), v, lo, hi) && lo == 0 && hi == app::lim::kLean.hi, "a loop in SYNC has no early side");
+            ok(lean(-3) == "ON GRID " && lean(3) == "+13% LATE", "and leans late: " + lean(0));
+            pj.sounds[2] = was;
+            h.source = source;
+            h.lean = 0;
+        }
         // SHIFT + PHRASE while playing: a PhraseNow landing for this lane on the Step grid; without SHIFT, or stopped, none (the bar line's latch)
         core::Landing l;
         while (tp.landings.pop(l)) {}
