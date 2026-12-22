@@ -33,11 +33,17 @@ DBOY_COLD void WorldSlots::startSlot(Run& r, int s, int gi, core::Tick at) {
     memset(r.placed, 0, sizeof(r.placed));
 }
 
-// Each slot's lead from its QUANTIZE; then a slot another slot hears (through a lane it plays) runs at least as far ahead as its listener (C2 host
+// Each slot's lead from its QUANTIZE and the lanes that LEAN early; then a slot another slot hears (through a lane it plays) runs at least as far ahead as its listener (C2 host
 // rule), so what the listener hears is already proposed. A higher slot never feeds a lower one (hear() below: such hits are never kept).
 DBOY_COLD void WorldSlots::setLeads(int gi) {
     const Ground& g = pj_.grounds[gi];
     for (int s = 0; s < cap::kWorldSlots; ++s) slots_[s].lead = worlds::lead(g.worlds[s].quantize, (core::Tick)qGridTicks(g.worlds[s].grid));
+    for (int li = 0; li < kLanes; ++li) {   // a lane that leans early needs its world's hits that much ahead (a FOLLOW lane: those of the lane it echoes)
+        const int early = -g.lanes[li].lean, t = echoes(g, li);
+        if (early <= 0 || t < 0 || g.lanes[t].source != SRC_WORLD || g.lanes[t].world >= cap::kWorldSlots) continue;
+        core::Tick& lead = slots_[g.lanes[t].world].lead;
+        if (lead < (core::Tick)early) lead = (core::Tick)early;
+    }
     for (int s = cap::kWorldSlots - 1; s > 0; --s) {
         const uint8_t li = g.worlds[s].hear;
         if (li >= kLanes || g.lanes[li].source != SRC_WORLD || g.lanes[li].world >= s) continue;

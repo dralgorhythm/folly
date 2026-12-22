@@ -1288,6 +1288,19 @@ bool kitFile(const FILINFO& fi) {
     const char* e = fi.fname + n - 4;
     return e[0] == '.' && (e[1] | 0x20) == 'k' && (e[2] | 0x20) == 'i' && (e[3] | 0x20) == 't';
 }
+// A kept kit's file is its name and .KIT (saveKit), and that is how the bank's entry finds its file again
+void kitPath(char* path, const char* name) {
+    strcpy(path, "CATHODE/KITS/");
+    strncat(path, name, sizeof(app::Kit::name) - 1);
+    strcat(path, ".KIT");
+}
+bool kitNamed(const char* file, const char* name) {   // FAT keeps the case it was given and finds any
+    const size_t n = strnlen(name, sizeof(app::Kit::name));
+    if (strlen(file) != n + 4) return false;
+    for (size_t i = 0; i < n; ++i)
+        if ((file[i] ^ name[i]) & ~((file[i] | 0x20) >= 'a' && (file[i] | 0x20) <= 'z' ? 0x20 : 0)) return false;
+    return true;
+}
 }  // namespace
 
 int Card::loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleLib& lib, int* skipped) {
@@ -1297,7 +1310,7 @@ int Card::loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleL
     if (!mounted()) return 0;
     // the names first, sorted, keeping the first cap::kKitBank: which ones load never depends on the directory's order
     static DIR dir;
-    struct Named { char name[kKitNameMax]; const char* from; };
+    struct Named { char name[kKitNameMax]; const char* from; bool board; };
     static Named names[cap::kKitBank];
     int n = 0;
     FILINFO fi;
@@ -1313,6 +1326,7 @@ int Card::loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleL
             memmove(&names[at + 1], &names[at], (size_t)(n - at) * sizeof names[0]);
             strcpy(names[at].name, fi.fname);
             names[at].from = from;
+            names[at].board = from[0] == 'C' && byTheBoard(fi);
             ++n;
         }
         f_closedir(&dir);
@@ -1328,11 +1342,51 @@ int Card::loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleL
             ok = app::readKit(src, scratch, *kit, &lib);
             f_close(&gFile);
         }
-        if (ok) bank.add();
+        // the player's own to replace or delete: the board wrote it, under the kit's name (saveKit), so the name finds the file again
+        if (ok) bank.add(names[k].board && kitNamed(names[k].name, kit->name));
         else ++skip;
     }
     if (skipped) *skipped = skip;
     return bank.count();
+}
+
+bool Card::saveKit(const app::Kit& kit, const app::SampleLib& lib) {
+    saveError_ = 0;
+    if (!kit.name[0] || !gCheckMap || !beginWrite()) return false;
+    const uint32_t bytes = app::encodeKit(kit, gCheckMap, kSongRoom, &lib);
+    if (!bytes) return false;
+    f_mkdir("CATHODE");        // (there already, on any card that has had a song saved)
+    f_mkdir("CATHODE/KITS");
+    static constexpr char kNew[] = "CATHODE/KITS/KEEP.NEW";   // never a kit to loadKits: the old file has the name until this one reads back whole
+    FRESULT r = openWrite(gFile, kNew, FA_CREATE_ALWAYS | FA_WRITE);
+    if (r != FR_OK) { saveError_ = (int)r; return false; }
+    bool ok = true;
+    UINT did = 0;
+    for (uint32_t at = 0; ok && at < bytes;) {   // through the internal buffer (the SD DMA and the D-cache)
+        const uint32_t n = bytes - at < sizeof(gBuf) ? bytes - at : (uint32_t)sizeof(gBuf);
+        memcpy(gBuf, gCheckMap + at, n);
+        r = writeAll(gFile, gBuf, n, did);
+        ok = r == FR_OK && did == n;
+        at += n;
+    }
+    const FRESULT closed = f_close(&gFile);
+    if (ok && closed != FR_OK) { ok = false; r = closed; }
+    if (!ok) { saveError_ = r != FR_OK ? (int)r : 100; f_unlink(kNew); return false; }   // (100: the card is full)
+    if (!fileIs(kNew, bytes, crc32(gCheckMap, bytes))) { saveError_ = 101; f_unlink(kNew); return false; }
+    char path[sizeof("CATHODE/KITS/") + kKitNameMax];
+    kitPath(path, kit.name);
+    r = f_unlink(path);
+    if (r == FR_OK || r == FR_NO_FILE) r = f_rename(kNew, path);
+    if (r != FR_OK) { saveError_ = (int)r; f_unlink(kNew); return false; }
+    return true;
+}
+
+bool Card::deleteKit(const char* name) {
+    if (!name[0] || !beginWrite()) return false;
+    char path[sizeof("CATHODE/KITS/") + kKitNameMax];
+    kitPath(path, name);
+    const FRESULT r = f_unlink(path);
+    return r == FR_OK || r == FR_NO_FILE;
 }
 
 int Card::loadKitAlts(app::KitAlts& alts, int* skipped) {
@@ -1979,6 +2033,13 @@ bool Card::readIfPresent(const char* path, char* text, size_t cap) {
     f_close(&gFile);
     text[got] = 0;
     return true;
+}
+
+bool Card::moveFile(const char* from, const char* to) {
+    FILINFO fi;
+    if (!mounted() || f_stat(from, &fi) != FR_OK || !beginWrite()) return false;
+    f_unlink(to);
+    return f_rename(from, to) == FR_OK;
 }
 
 bool Card::append(const char* path, const char* text, size_t n) {
