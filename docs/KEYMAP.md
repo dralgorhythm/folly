@@ -68,6 +68,7 @@ The device's messages say what happened; this page says how. Every page key open
 | ▷ | SHIFT + | HARMONY | the slot cursor on one slot |
 | C | press | anywhere | copy the lane's rhythm and steps (never its sound) |
 | C | SHIFT + | anywhere | copy the whole Ground |
+| C | press | DECK TABLE | hold the picked card, when it is one you minted, to paste here or in another song |
 | small ring | press | anywhere | clear the lane's edits: written steps all go, a rhythm or a world plays on (a step lock open: its locks) |
 | small ring | twice | anywhere | empty the lane |
 | small ring | hold | HOME | empty the Ground (the sounds stay) |
@@ -81,6 +82,7 @@ The device's messages say what happened; this page says how. Every page key open
 | small ring | twice | PROJECTS | delete the song on the row from the card |
 | P | press | anywhere | paste onto the lane |
 | P | SHIFT + | anywhere | paste the whole Ground |
+| P | press | DECK TABLE | the held card becomes one of this song's own, in the hand |
 | M (left) | press | anywhere | mute or unmute the lane (playing: on the bar) |
 | M (left) | hold | anywhere | + lane keys: mute or unmute those lanes (playing: on the bar; SHIFT: on the next step); the selected lane stays |
 | M (left) | SHIFT + | anywhere | mute or unmute on the next step |

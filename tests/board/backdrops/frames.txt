@@ -8,9 +8,13 @@ traffic a8e7b821
 drum 922e48bb
 string 4130d131
 metal 03c7b447
-modal 77eb83b6
 fm b5232037
 grain 5ffb141f
 prism 968aecb8
 sampler 59e0db7e
 aftershock 4bc8d1c7
+fxdelay 9a23ac6e
+fxdelay_cast 8b9c142e
+modal 4a46dd38
+modal_cast 2d7282e1
+prism_cast a24066ba
