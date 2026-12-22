@@ -67,7 +67,8 @@ class Ui : public Panel, public ViewSource {
     bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
     bool soloing() const { return solo_ != 0; }
     bool soloed(int lane) const { return solo_ >> lane & 1; }
-    bool laneHeard(int lane) const { return app::laneHeard(tp_.solo, lane, pj_.sounds[lane].mute != 0); }   // not muted, or picked by a solo
+    bool muted(int lane) const { return laneMuted(pj_, tp_, lane); }   // by the hand, the song or a card (Transport.h)
+    bool laneHeard(int lane) const { return app::laneHeard(tp_.solo, lane, laneMuted(pj_, tp_, lane)); }   // not muted, or picked by a solo
     bool muteHeld() const { return muteDown_; }   // M held: the lane keys mute their lanes
     bool handHeld() const { return handDown_; }   // HAND held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);

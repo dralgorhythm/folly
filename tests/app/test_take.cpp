@@ -107,10 +107,10 @@ static void testTake() {
         r.pj->sounds[2].mute = 0;
         { Rig q; *q.pj = *r.pj; q.pj->sounds[2].mute = 1;   // (whatever the hand left)
           q.key(Key::Glob); q.key(Key::Right); q.key(Key::Play);
-          to(q, 1); ok(!q.pj->sounds[2].mute, "played back: the lane starts as it was before the take, whatever the hand has left");
+          to(q, 1); ok(!laneMuted(*q.pj, q.tp, 2), "played back: the lane starts as it was before the take, whatever the hand has left");
           to(q, 8); ok(q.tp.fillLanded == FH_FILL, "FILL is down where it was pressed");
           to(q, 12); ok(q.tp.fillLanded == FH_NONE, "and up where it was let go");
-          to(q, 16); ok(q.pj->sounds[2].mute == 1, "the mute on its bar line");
+          to(q, 16); ok(laneMuted(*q.pj, q.tp, 2), "the mute on its bar line");
           to(q, 32); ok(q.tp.cards.idAt(CardSlot::What) == cardId("D07"), "the card on its own"); }
         r.key(Key::SongK);
         ok(!r.pj->nRowEvents && has(r.toast(), "SONG TAKE"), "one UNDO takes the whole take out: " + r.toast());
@@ -145,10 +145,10 @@ static void testTake() {
         ok(lines(*r.pj).find("1:0 " + M + "/3/0; ") != std::string::npos, "before the song comes round, the take is in it: " + lines(*r.pj));
         const int first = r.pj->nRowEvents;
         to(r, 48 + 4);
-        ok(r.pj->sounds[3].mute == 1 && r.ui->taking(), "round again: the mute lands by itself, and the take goes on");
+        ok(laneMuted(*r.pj, r.tp, 3) && r.ui->taking(), "round again: the mute lands by itself, and the take goes on");
         r.ui->keyDown(Key::Mute); r.tap(3); r.ui->keyUp(Key::Mute);
         to(r, 48 + 18);
-        ok(!r.pj->sounds[3].mute, "the hand opens the lane a bar earlier");
+        ok(!laneMuted(*r.pj, r.tp, 3), "the hand opens the lane a bar earlier");
         r.key(Key::Rec);   // off
         r.ui->tick();
         ok(r.pj->nRowEvents == first + 1 && lines(*r.pj).find("0:16 " + M + "/3/0; ") != std::string::npos, "and REC off keeps it: " + lines(*r.pj));

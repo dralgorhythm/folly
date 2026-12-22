@@ -25,7 +25,7 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.energy = tp.energy;
     v.mute = ui.muteHeld();
     for (int i = 0; i < cap::kLanes; ++i) {
-        if (ui.project().sounds[i].mute) v.muted |= (uint16_t)(1u << i);
+        if (laneMuted(ui.project(), tp, i)) v.muted |= (uint16_t)(1u << i);
         if (mutePending(tp, i)) v.flips |= (uint16_t)(1u << i);
     }
     v.pickSolo = ui.mode() == Mode::Mixer && ui.shift();
