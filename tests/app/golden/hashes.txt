@@ -8,10 +8,11 @@ deck-row 014cdebcd9a9b376
 deck-row-empty 9d06119c58eaa163
 deck-table c180ece37a12abdb
 drum2 4436da778ecae88f
-drum_body ffd024a643f8d8a4
-drum_body_play 4ce62ebf0a22d3ee
-drum_excite c505fef0fdfcb9d3
+drum_body 661fea66fb3718e6
+drum_body_play f9e312f20e4d74db
+drum_excite 1c5cf01cf4126f18
 drum_more d1373dc51db834f8
+fill_held 30a70dd05abe810d
 flt1 287d608bd77eaefe
 fm_body f79f1a41bb8a9c64
 fm_excite f98f1fa3c39cca90
@@ -40,9 +41,9 @@ mark_nocard c315fc120d89f491
 mark_ready 62babbd3ed98c968
 metal_body 1084ad9e55835bc1
 metal_excite 6110442c2a58002a
-mix1 1f0eeb563bfc02df
-mix_demo ca7d4c34d0fd2314
-mix_solo 855da98aed861afe
+mix1 61d13ff64793fa9f
+mix_demo 2963319dfd0b9354
+mix_solo 0c20e27f1353517e
 modal_body 614efbb9563702df
 modal_excite 83578f1696e8a280
 mute_held e7a69ca7f97549b1
@@ -104,6 +105,7 @@ step_empty bff7fbe6d60b45e1
 step_tabs 5857874b0e7b208d
 string_body ce23b116975b1128
 string_body_play 2605e420ccc32871
+temp_held 905e4b484966dfad
 toast 9cec2209f3ed8574
 tracker 1fab512e725f2294
 tracker_32 ba9adb5ade66af1e
@@ -114,6 +116,9 @@ tracker_pop 58748ef3a6a7494f
 tracker_sampler 233a8aa8d9cb233a
 tracker_stop 5e081f65a229941b
 tracker_toast b39f405ec0138619
+wait_cards 3d1331a6fafbea60
+wait_mix 927d7fe5afa3cad5
+wait_mutes 0a92c502848aa12a
 world_aftershock 59d1f2b26a961b05
 world_choose d05d82e721777305
 world_choose_hears dba2be8299f41c9f

@@ -16,10 +16,17 @@ per folder so packs and your own samples never write the same file (the device r
 src/samples.json: "upstream" {name, repo, commit, licence, author, url}: where every file comes from; "prefix"; "caps" {ROLE: seconds}
 (a sample is cut there with a 20 ms fade); "samples" [{role, name, src, sha256}] (src: the path in the upstream repo; licence and author
 may be given per sample). The cut: fold to mono, 48 kHz, trim silence (sample_prep.py's trim), cap, normalise the peak to -1 dBFS, 16-bit.
-`check` needs only the standard library (CI has no numpy); `build` needs numpy. The rules: licence one of CC0-1.0 or CC-BY-4.0 (NC, ND, private or stock refused: E10); every file listed, every listed file there, 48 kHz
-mono 16-bit; a Floor or Motion sample at most 1.5 s (E8); the pack at most MAX_MB; names at most 23 printable characters, unique per
-folder; CREDITS.TXT and each TAGS.TXT exactly what the data makes. Needs numpy."""
-import hashlib, json, math, os, struct, sys, tempfile, urllib.parse, urllib.request
+
+A pack may also make its samples (M26: SHED's breaks, foley and voices): "upstreams" {key: as "upstream", or with "archive" {url, sha256} in
+place of repo and commit: a tar whose members are the files}, "sources" {alias: {up, src, sha256}}, and samples [{folder, role, name, make}]
+with "from" [aliases] (a break names its own in its lanes). "folder" is BREAK, FOLEY or VOX, in the folder's name where a one-shot's role
+is; "role" is what the device tags it with, "-" for none. "make" is tools/sample_make.py's recipe. A voice's root is the note it was made on.
+
+`check` needs only the standard library (CI has no numpy); `build` needs numpy (and what sample_make.py says). The rules: licence one of
+CC0-1.0, CC-BY-3.0 or CC-BY-4.0 (NC, ND, private or stock refused: E10); every file listed, every listed file there, 48 kHz
+mono 16-bit; a Floor or Motion one-shot, and foley, at most 1.5 s (E8), a loop at most LOOP_LIMIT; the pack at most MAX_MB; names at most 23 printable characters, unique per
+folder; CREDITS.TXT and each TAGS.TXT exactly what the data makes."""
+import hashlib, json, math, os, struct, sys, tarfile, tempfile, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -28,20 +35,41 @@ sys.path.insert(0, HERE)
 RATE, NAME_LEN, SHORT_LIMIT = 48000, 23, 1.5   # = tools/sample_prep.py's (imported only to build: CI's check runs without numpy)
 PACKS = os.path.join(REPO, "content", "packs")
 CACHE = os.path.join(os.path.expanduser("~"), ".cache", "folly-packs")
-ALLOWED = {"CC0-1.0", "CC-BY-4.0"}
+ALLOWED = {"CC0-1.0", "CC-BY-3.0", "CC-BY-4.0"}
 SHORT = {"KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM"}   # Floor and Motion: the 1.5 s rule (design 16.5)
 ROLES = SHORT | {"BASS", "CHORD", "LEAD", "PAD"}
+FOLDERS = {"BREAK", "FOLEY", "VOX"}   # a made sample's folder, beside the role folders
+LOOP_LIMIT = 8.0        # s: a loop is the cache's budget (design 16.5)
 MAX_MB = 6.0            # T45: the first factory pack, under 6 MB on the card
 FOLDER_LEN = 11         # the board's category name (app/SampleLib.h)
 FADE_S = 0.02
 
 
-def folder_of(data, role):
-    return "%s %s" % (data["prefix"], role)
+def folder_of(data, s):
+    return "%s %s" % (data["prefix"], s.get("folder") or s["role"])
+
+
+def cap_of(data, s):
+    return (data.get("caps") or {}).get(s.get("folder") or s["role"])
 
 
 def licence_of(data, s):
-    return s.get("licence", data["upstream"]["licence"])
+    return s.get("licence", (data.get("upstream") or {}).get("licence"))
+
+
+def aliases(s):
+    """The sources a made sample plays: its "from", or its break lanes'."""
+    if s["make"].get("kind") == "break":
+        return sorted({a for lane in s["make"]["lanes"] for pool in lane["from"].values() for a in pool})
+    return s.get("from", [])
+
+
+def root_of(s):
+    return str(s["make"]["note"]) if s.get("make", {}).get("kind") == "vox" and s["role"] != "-" else None
+
+
+def bpm_of(s):
+    return "%g" % s["make"]["bpm"] if s.get("make", {}).get("kind") == "break" else "-"
 
 
 def wav_bytes(pcm):
@@ -51,12 +79,31 @@ def wav_bytes(pcm):
 
 def cut(raw_path, cap):
     import sample_prep as sp
-    np = sp.np
     x, rate = sp.read_wav(raw_path)
-    x = sp.trim(sp.resample(x, rate))
+    return pcm_of(sp.trim(sp.resample(x, rate)), cap)
+
+
+def made(data, s):
+    """A made sample's PCM (tools/sample_make.py), from its sources. A loop keeps its exact length: no trim, no fade."""
+    import sample_make as sm
+    import sample_prep as sp
+    src = {}
+    for a in aliases(s):
+        x, rate = sp.read_wav(fetch(data["upstreams"][data["sources"][a]["up"]], data["sources"][a]))
+        src[a] = sp.resample(x, rate)
+        if s["make"]["kind"] == "break":
+            src[a] = sp.trim(src[a])
+    x = sm.make(s["name"], s["make"], src)
+    x = x / max(1e-9, float(sp.np.max(sp.np.abs(x))))   # (a quiet recording: the trim's floor is under full scale)
+    return pcm_of(x if s["make"]["kind"] == "break" else sp.trim(x), cap_of(data, s), fade=s["make"]["kind"] != "break")
+
+
+def pcm_of(x, cap, fade=True):
+    import sample_prep as sp
+    np = sp.np
     n = min(len(x), int(cap * sp.RATE))
     x = x[:n].copy()
-    f = min(n, int(FADE_S * sp.RATE))
+    f = min(n, int(FADE_S * sp.RATE)) if fade else 0
     if f:
         x[n - f:] *= np.linspace(1.0, 0.0, f)
     peak = float(np.max(np.abs(x))) if n else 0.0
@@ -66,37 +113,55 @@ def cut(raw_path, cap):
     return np.clip(np.round(x * 32767.0), -32768, 32767).astype("<i2").tobytes()
 
 
-def tags_line(name, role, pcm):
+def tags_line(name, role, pcm, note=None, bpm="-"):
     """TAGS.TXT's line for a file (build: root note for a TOM, loudness)."""
     import sample_prep as sp
     x = sp.np.frombuffer(pcm, "<i2").astype(sp.np.float64) / 32768.0
-    root = sp.root_note(x) if role == "TOM" else None
+    root = note or (sp.root_note(x) if role == "TOM" else None)
     rms = sp.db(float(sp.np.sqrt(sp.np.mean(x * x))))
-    return "%s.wav\t%s\t%s\t%.1f\t-\t%.3f" % (name, role, root if root is not None else "-", rms, len(x) / RATE)
+    return "%s.wav\t%s\t%s\t%.1f\t%s\t%.3f" % (name, role, root if root is not None else "-", rms, bpm, len(x) / RATE)
 
 
 def credits(data):
+    lines = ["%s: factory sample pack for the Folly firmware (tools/sample_pack.py)" % data["name"], ""]
+    if "upstreams" in data:
+        lines += ["Made for Folly from recordings in these collections (tools/sample_make.py; the recipes are in the repository, src/samples.json):"]
+        for key, u in data["upstreams"].items():
+            at = "commit %s" % u["commit"] if u.get("commit") else "sha256 %s" % u["archive"]["sha256"]
+            lines.append("  %s: %s (%s), by %s, %s, licence %s%s" % (key, u["name"], u["url"], u["author"], at, u["licence"], ". " + u["note"] if u.get("note") else ""))
+        lines += ["Changes: cut, played as patterns, pitched, stretched, filtered, coloured and normalised (mono, 48 kHz).", "", "file <- the recordings it is made from"]
+        for s in data["samples"]:
+            src = [data["sources"][a] for a in aliases(s)]
+            said = ["%s: %s%s" % (x["up"], urllib.parse.unquote(x["src"]), " [%s]" % x["credit"] if x.get("credit") else "") for x in src]
+            lines.append("%s/%s.wav <- %s" % (folder_of(data, s), s["name"], "; ".join(said)))
+        return "\n".join(lines) + "\n"
     u = data["upstream"]
-    lines = ["%s: factory sample pack for the Folly firmware (tools/sample_pack.py)" % data["name"], "",
-             "Every sound here comes from %s (%s), by %s, at commit %s, licence %s." % (u["name"], u["url"], u["author"], u["commit"], u["licence"]),
-             "Cut to one-shots (mono, 48 kHz, trimmed, capped, peak-normalised); nothing else was added.", "",
-             "file <- upstream path [licence, author where it differs]"]
+    lines += ["Every sound here comes from %s (%s), by %s, at commit %s, licence %s." % (u["name"], u["url"], u["author"], u["commit"], u["licence"]),
+              "Cut to one-shots (mono, 48 kHz, trimmed, capped, peak-normalised); nothing else was added.", "",
+              "file <- upstream path [licence, author where it differs]"]
     for s in data["samples"]:
         extra = []
         if licence_of(data, s) != u["licence"]:
             extra.append(licence_of(data, s))
         if s.get("author"):
             extra.append(s["author"])
-        lines.append("%s/%s.wav <- %s%s" % (folder_of(data, s["role"]), s["name"], s["src"], (" [%s]" % ", ".join(extra)) if extra else ""))
+        lines.append("%s/%s.wav <- %s%s" % (folder_of(data, s), s["name"], s["src"], (" [%s]" % ", ".join(extra)) if extra else ""))
     return "\n".join(lines) + "\n"
 
 
 def data_errs(data):
     errs = []
-    u = data.get("upstream") or {}
-    for k in ("name", "repo", "commit", "licence", "author", "url"):
-        if not u.get(k):
-            errs.append("upstream has no %s" % k)
+    for u in (data.get("upstreams") or {"": data.get("upstream") or {}}).values():
+        for k in ("name", "licence", "author", "url") + (("archive",) if u.get("archive") else ("repo", "commit")):
+            if not u.get(k):
+                errs.append("upstream has no %s" % k)
+        if u.get("licence") not in ALLOWED:
+            errs.append("upstream %s: licence %r is not shippable (E10)" % (u.get("name"), u.get("licence")))
+        if u.get("archive") and len(u["archive"].get("sha256", "")) != 64:
+            errs.append("upstream %s: its archive has no sha256" % u.get("name"))
+    for a, x in (data.get("sources") or {}).items():
+        if x.get("up") not in data.get("upstreams", {}) or not x.get("src") or len(x.get("sha256", "")) != 64:
+            errs.append("source %s: no provenance (up, src and the file's sha256)" % a)
     pre = data.get("prefix", "")
     if not pre or not pre.isalnum() or pre != pre.upper():
         errs.append("prefix is upper case letters and digits")
@@ -104,24 +169,28 @@ def data_errs(data):
     for i, s in enumerate(data.get("samples", [])):
         tag = "sample %d %r" % (i + 1, s.get("name"))
         lic = licence_of(data, s)
-        if lic not in ALLOWED:
+        if "make" in s:
+            if s.get("folder") not in FOLDERS or not aliases(s) or any(a not in data.get("sources", {}) for a in aliases(s)):
+                errs.append("%s: a made sample has a folder (%s) and sources the pack lists" % (tag, ", ".join(sorted(FOLDERS)))); continue
+        elif lic not in ALLOWED:
             errs.append("%s: licence %r is not shippable (E10: %s only; NC, ND, private and stock are refused)" % (tag, lic, ", ".join(sorted(ALLOWED))))
-        if s.get("role") not in ROLES:
+        if s.get("role") not in ROLES and not ("make" in s and s.get("role") == "-"):
             errs.append("%s: role is one of %s" % (tag, ", ".join(sorted(ROLES)))); continue
-        if len(folder_of(data, s["role"])) > FOLDER_LEN:
-            errs.append("%s: folder %r is over %d characters" % (tag, folder_of(data, s["role"]), FOLDER_LEN))
+        if len(folder_of(data, s)) > FOLDER_LEN:
+            errs.append("%s: folder %r is over %d characters" % (tag, folder_of(data, s), FOLDER_LEN))
         n = s.get("name")
         if not isinstance(n, str) or not 1 <= len(n) <= NAME_LEN or not all(32 <= ord(c) < 127 for c in n) or n.strip() != n:
             errs.append("%s: name is 1..%d printable ASCII characters" % (tag, NAME_LEN))
-        key = (s["role"], (n or "").lower())
+        key = (folder_of(data, s), (n or "").lower())
         if key in names:
             errs.append("%s: the name is taken in its folder" % tag)
         names.add(key)
-        if not s.get("src") or len(s.get("sha256", "")) != 64:
+        if "make" not in s and (not s.get("src") or len(s.get("sha256", "")) != 64):
             errs.append("%s: no provenance (src and the upstream file's sha256)" % tag)
-        cap = (data.get("caps") or {}).get(s["role"])
-        if s["role"] in SHORT and (cap is None or cap > SHORT_LIMIT):
-            errs.append("%s: %s needs a cap of at most %.1f s (E8)" % (tag, s["role"], SHORT_LIMIT))
+        cap, kind = cap_of(data, s), s.get("folder") or s["role"]
+        limit = SHORT_LIMIT if kind in SHORT or kind == "FOLEY" else LOOP_LIMIT if kind == "BREAK" else None
+        if limit and (cap is None or cap > limit):
+            errs.append("%s: %s needs a cap of at most %.1f s (E8)" % (tag, kind, limit))
     return errs
 
 
@@ -139,10 +208,11 @@ def read_wav16(path):
     return b[44:]
 
 
-def tags_ok(line, name, role, pcm):
-    """Whether a TAGS.TXT line is this file's: name, role and seconds as the file is (root and loudness are build's, unchecked)."""
+def tags_ok(line, s, pcm):
+    """Whether a TAGS.TXT line is this sample's: name, role, tempo, a voice's root, and seconds as the file is (loudness and a tom's root are
+    build's, unchecked)."""
     f = line.split("\t")
-    return len(f) == 6 and f[0] == name + ".wav" and f[1] == role and f[5] == "%.3f" % (len(pcm) / 2 / RATE)
+    return len(f) == 6 and f[0] == s["name"] + ".wav" and f[1] == s["role"] and f[2] == (root_of(s) or f[2]) and f[4] == bpm_of(s) and f[5] == "%.3f" % (len(pcm) / 2 / RATE)
 
 
 def check_pack(d, log=print):
@@ -154,7 +224,7 @@ def check_pack(d, log=print):
     total, want = 0, {}
     if not errs:
         for s in data["samples"]:
-            want.setdefault(folder_of(data, s["role"]), []).append(s)
+            want.setdefault(folder_of(data, s), []).append(s)
         sdir = os.path.join(d, "Sample")
         have = set(os.listdir(sdir)) if os.path.isdir(sdir) else set()
         for f in sorted(have - set(want)):
@@ -179,9 +249,9 @@ def check_pack(d, log=print):
                 except ValueError as e:
                     errs.append("Sample/%s/%s.wav: %s" % (folder, s["name"], e)); continue
                 total += os.path.getsize(p)
-                if s["role"] in SHORT and len(pcm) / 2 > data["caps"][s["role"]] * RATE + 1:
+                if cap_of(data, s) and len(pcm) / 2 > cap_of(data, s) * RATE + 1:
                     errs.append("Sample/%s/%s.wav is %.2f s, over its cap" % (folder, s["name"], len(pcm) / 2 / RATE))
-                if tags[k] and not tags_ok(tags[k], s["name"], s["role"], pcm):
+                if tags[k] and not tags_ok(tags[k], s, pcm):
                     errs.append("Sample/%s/TAGS.TXT line %d is not %s.wav's (tools/sample_pack.py build)" % (folder, k + 1, s["name"]))
         cp = os.path.join(d, "CREDITS.TXT")
         if not os.path.exists(cp) or open(cp).read() != credits(data):
@@ -192,21 +262,34 @@ def check_pack(d, log=print):
         log("%s: %s" % (name, e))
     if not errs:
         by = ", ".join("%s %d" % (f.split(" ", 1)[1], len(ss)) for f, ss in sorted(want.items()))
-        log("%s: ok, %d samples (%s), %.2f MB, %s from %s" % (name, len(data["samples"]), by, total / 1048576, data["upstream"]["licence"],
-                                                         data["upstream"]["name"]))
+        ups = (data.get("upstreams") or {"": data.get("upstream")}).values()
+        log("%s: ok, %d samples (%s), %.2f MB, %s" % (name, len(data["samples"]), by, total / 1048576,
+                                                      ", ".join("%s from %s" % (u["licence"], u["name"]) for u in ups)))
     return errs
 
 
-def fetch(data, s):
+def get(url):
+    with urllib.request.urlopen(url, timeout=300) as r:
+        return r.read()
+
+
+def keep(p, b):
+    open(p + ".part", "wb").write(b)
+    os.replace(p + ".part", p)
+
+
+def fetch(u, s):
+    """The upstream file `s` (src, sha256) of upstream `u`, in the cache."""
     os.makedirs(CACHE, exist_ok=True)
     p = os.path.join(CACHE, s["sha256"])
-    if not os.path.exists(p):
-        u = data["upstream"]
-        url = "https://raw.githubusercontent.com/%s/%s/%s" % (u["repo"], u["commit"], urllib.parse.quote(urllib.parse.unquote(s["src"])))
-        with urllib.request.urlopen(url, timeout=60) as r:
-            b = r.read()
-        open(p + ".part", "wb").write(b)
-        os.replace(p + ".part", p)
+    if not os.path.exists(p) and u.get("archive"):
+        a = os.path.join(CACHE, u["archive"]["sha256"])
+        if not os.path.exists(a):
+            keep(a, get(u["archive"]["url"]))
+        with tarfile.open(a) as t:
+            keep(p, t.extractfile(s["src"]).read())
+    elif not os.path.exists(p):
+        keep(p, get("https://raw.githubusercontent.com/%s/%s/%s" % (u["repo"], u["commit"], urllib.parse.quote(urllib.parse.unquote(s["src"])))))
     if hashlib.sha256(open(p, "rb").read()).hexdigest() != s["sha256"]:
         raise ValueError("%s: the upstream file's sha256 does not match" % s["src"])
     return p
@@ -223,11 +306,11 @@ def build(d):
     tmp = tempfile.mkdtemp(dir=d)
     tags = {}
     for s in data["samples"]:
-        folder = folder_of(data, s["role"])
+        folder = folder_of(data, s)
         os.makedirs(os.path.join(tmp, folder), exist_ok=True)
-        pcm = cut(fetch(data, s), data["caps"].get(s["role"], 120))
+        pcm = made(data, s) if "make" in s else cut(fetch(data["upstream"], s), data["caps"].get(s["role"], 120))
         open(os.path.join(tmp, folder, s["name"] + ".wav"), "wb").write(wav_bytes(pcm))
-        tags.setdefault(folder, []).append(tags_line(s["name"], s["role"], pcm))
+        tags.setdefault(folder, []).append(tags_line(s["name"], s["role"], pcm, root_of(s), bpm_of(s)))
     for folder, t in tags.items():
         open(os.path.join(tmp, folder, "TAGS.TXT"), "w").write("\n".join(t) + "\n")
     if os.path.isdir(sdir):
@@ -255,7 +338,22 @@ def self_test():
         ("a folder name too long", {"prefix": "LONGPREFIX"}),
         ("no upstream commit", {"upstream": dict(good["upstream"], commit="")}),
     ]
+    loop = {"folder": "BREAK", "role": "-", "name": "Loop", "make": {"kind": "break", "bpm": 90, "bars": 1, "lanes": [{"hits": "x" * 16, "from": {"x": ["a"]}}]}}
+    made_pack = {"name": "T", "prefix": "T", "upstreams": {"u": good["upstream"]}, "sources": {"a": {"up": "u", "src": "a.wav", "sha256": "0" * 64}},
+                 "caps": {"BREAK": 8.0}, "samples": [loop]}
+    made_plants = [
+        ("a recipe with a source the pack lacks", {"sources": {}}),
+        ("a source with no sha256", {"sources": {"a": {"up": "u", "src": "a.wav"}}}),
+        ("a non-commercial collection", {"upstreams": {"u": dict(good["upstream"], licence="CC-BY-NC-3.0")}}),
+        ("a loop over its limit", {"caps": {"BREAK": 9.0}}),
+        ("a made sample in no known folder", {"samples": [dict(loop, folder="KAZOO")]}),
+    ]
     missed = 0
+    if data_errs(made_pack):
+        print("sample_pack self-test: the good made pack is refused:", data_errs(made_pack)); missed += 1
+    for what, change in made_plants:
+        if not data_errs(dict(made_pack, **change)):
+            print("sample_pack self-test: NOT reported:", what); missed += 1
     if data_errs(good):
         print("sample_pack self-test: the good pack is refused:", data_errs(good)); missed += 1
     for what, change in plants:
@@ -281,7 +379,7 @@ def self_test():
         open(os.path.join(d, "Sample", "T KICK", "One.wav"), "wb").write(wav_bytes(pcm * 3))
         if not check_pack(d, quiet):
             print("sample_pack self-test: NOT reported: a file over its cap"); missed += 1
-    n = len(plants) + 2
+    n = len(plants) + len(made_plants) + 2
     print("sample_pack self-test: %d of %d planted faults reported" % (n - missed, n))
     return 1 if missed else 0
 

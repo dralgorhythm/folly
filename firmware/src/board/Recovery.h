@@ -12,7 +12,7 @@
 #define DBOY_I2S_RECOVERY 0   // audio: a stopped or slipped I2S transfer is restarted (#73)
 #endif
 #ifndef DBOY_RECOVERY_DRILL
-#define DBOY_RECOVERY_DRILL 0   // test builds only: causes each of those faults on a timer
+#define DBOY_RECOVERY_DRILL 0   // test builds only: a board session can cause each of those faults on a timer (recoveryDrillArm)
 #endif
 
 // Getting the board back from a bus or transfer fault without a power cycle. Everything here runs on the main loop. The two decisions (how
@@ -93,7 +93,8 @@ bool i2cReady(I2cBus bus);
 bool audioOutputRuns();
 bool restartAudio();   // stop, silence, start; the codec keeps its registers
 
-void recoveryDrill(uint32_t ms);   // DBOY_RECOVERY_DRILL: one fault every ten seconds, in turn: keys bus, LED bus, audio out, audio in
+void recoveryDrillArm();           // DBOY_RECOVERY_DRILL: the faults begin 20 s from now, until the next restart
+void recoveryDrill(uint32_t ms);   // ... every pass: one fault every ten seconds, in turn: keys bus, LED bus, audio out, audio in
 
 int recoveryReport(char* t, size_t cap);   // the NEMDIAG.TXT lines; returns the length written
 

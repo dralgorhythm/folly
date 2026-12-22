@@ -89,7 +89,9 @@ def main():
             why.append(f"{pfree} B free, under its floor of {floor} B, which the base met")
         if floor is not None and bfree < floor and delta > 0:
             why.append(f"grew {delta} B while under its floor of {floor} B (a ratchet: it may not get worse until the floor is met)")
-        if region == "ITCMRAM" and pu > budget:
+        # over the budget: this PR's fault only if it adds to it. Main holds the absolute line (two PRs can cross it together), and
+        # while main is over, a PR that adds nothing isn't the one to stop (9 runs on 6 branches failed at +0 B, 2026-12-21).
+        if region == "ITCMRAM" and pu > budget and (delta > 0 or a.no_growth):
             why.append(f"{pu} B used, more than gen_itcm.py's budget of {budget} B")
         state = "ratchet" if floor is not None and bfree < floor else "ok"
         print(f"{region:<9} {bu:>10} {pu:>10} {delta:>+8} {pfree:>9} {floor if floor is not None else '-':>8} "

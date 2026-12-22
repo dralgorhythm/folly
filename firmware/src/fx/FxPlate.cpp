@@ -19,6 +19,12 @@ static const float kCloudIn = 0.75f;                      // CLOUD's input allpa
 static const float kCloudOut = 1.12f;                     // CLOUD's return over the plate's: level-matched to PLATE (tail RMS after a clap)
 static const float kShimmerMax = 0.7f;                    // SHIMMER 100: 70% of arm B's feedback comes through the shifter
 
+// arm A's modulated read swings over the last kSwing samples of line 9 (MOD at most kModMax either way, and the margins flatScan keeps)
+static constexpr int kSwing = 2 * 40 + 8;   // count-ok: 2 * kModMax + 8
+static constexpr int kArmALine = 9;         // count-ok: the line arm A reads (arm B's delay)
+// the output taps: {line, 1/fraction of its length}, left then right. A line has at most one tap a side
+static constexpr int kTapAt[2][4][2] = {{{6, 3}, {5, 2}, {7, 4}, {9, 5}}, {{9, 3}, {8, 2}, {4, 4}, {6, 5}}};   // count-ok: two sides, four pairs
+
 static int pow2Above(int n) { int p = 1; while (p < n) p <<= 1; return p; }
 static float onePole(float hz, float sr) { return 1.0f - expf(-6.2831853f * hz / sr); }
 
@@ -34,6 +40,11 @@ void FxPlate::prepare(float sr) {
     b += (int)((kPreMaxMs + kEarlyMs[1][2]) * 0.001f * sr) + 4;
     shiftBase_ = b;   // CLOUD's shifter line, after the pre-delay
     b += kShiftWindow + 4;
+    for (int k = 0; k < kStandIns; ++k) {   // the moving line's stand-ins (glideSize), in what the ring has spare
+        b += kGlideBlock;   // written a block ahead, so each needs that much room below its head too
+        standIn_[k] = b;
+        b += k == TAIL ? kSwing + 4 : 4;
+    }
     ring_.assign((size_t)pow2Above(b), 0.0f);
     mask_ = (int)ring_.size() - 1;
     const float w = 6.2831853f * 0.5f * 32.0f / sr;   // a 0.5 Hz LFO stepped every 32 samples
@@ -55,39 +66,107 @@ void FxPlate::set(float size01, float decaySec, float dampHz, float preMs, float
     voice();
 }
 
+int FxPlate::lineAt(int i, float size01) const {
+    const float s = (layout_ == ROOM ? 0.25f + 0.25f * size01 : layout_ == CLOUD ? 1.0f + 0.5f * size01 : 0.7f + 0.8f * size01) * (sr_ / 44100.0f);
+    return (int)(kLen[i] * s) < 2 ? 2 : (int)(kLen[i] * s);
+}
+
 void FxPlate::applySize() {
-    const float s = (layout_ == ROOM ? 0.25f + 0.25f * size01_ : layout_ == CLOUD ? 1.0f + 0.5f * size01_ : 0.7f + 0.8f * size01_) * (sr_ / 44100.0f);
-    for (int i = 0; i < kLines - 1; ++i) len_[i] = (int)(kLen[i] * s) < 2 ? 2 : (int)(kLen[i] * s);
+    for (int i = 0; i < kLines - 1; ++i) len_[i] = tgt_[i] = lineAt(i, size01_);
+    gliding_ = false;
+    moving_ = -1;
     voice();
 }
 
-void FxPlate::voice() {
-    for (int i = 0; i < kLines - 1; ++i) {
-        head_[i] = base_[i];
-        tail_[i] = base_[i] + len_[i] - 1;
+void FxPlate::glideSize() {
+    for (int i = 0; i < kLines - 1; ++i) tgt_[i] = lineAt(i, size01_);
+    gliding_ = true;   // (process finds the lines to move, and ends the glide when there are none)
+    voice();
+}
+
+void FxPlate::sources(int i, int* at) const {
+    at[TAIL] = base_[i] + len_[i] - (i == kArmALine ? kSwing : 1);   // (arm A's line: the near end of the read's swing)
+    at[TAP_L] = at[TAP_R] = -1;
+    for (int side = 0; side < 2; ++side)   // count-ok: left, right
+        for (const auto& t : kTapAt[side]) if (t[0] == i) at[TAP_L + side] = base_[i] + len_[i] / t[1];
+}
+
+// the next line that is not at its length starts its fade; with none left the glide is over
+void FxPlate::startLine() {
+    moving_ = -1;
+    for (int k = 0; k < kLines - 1; ++k) {
+        const int i = next_;
+        next_ = next_ + 1 < kLines - 1 ? next_ + 1 : 0;
+        if (len_[i] == tgt_[i]) continue;
+        sources(i, from_);
+        len_[i] = tgt_[i];
+        sources(i, to_);
+        moving_ = i;
+        fadePos_ = 0;
+        // arm A's swing reaches back over what the stand-in would have held: the line as it was
+        if (i == kArmALine)
+            for (int d = 0; d < kSwing + 4; ++d) ring_[(size_t)((wp_ + standIn_[TAIL] + d) & mask_)] = ring_[(size_t)((wp_ + from_[TAIL] + d) & mask_)];
+        break;
     }
-    head_[kLines - 1] = base_[kLines - 1];
+    gliding_ = moving_ >= 0;
+    if (!gliding_) kRt_ = kRtTo_;
+    offsets();
+}
+
+// the stand-ins for the next n samples, written ahead (n is under the shortest read, so all of it has been written). Sample s reads w1 - s on
+void FxPlate::glide(int n) {
+    float* const r = ring_.data();
+    const int mask = mask_, w1 = wp_ - 1;
+    for (int k = 0; k < kStandIns; ++k) {
+        if (from_[k] < 0) continue;
+        const int out = w1 + standIn_[k], a = w1 + from_[k], b = w1 + to_[k];
+        for (int s = 0; s < n; ++s) {
+            const int pos = fadePos_ + s;
+            const float g = pos < kFade ? (float)pos * (1.0f / kFade) : 1.0f;   // straight, not equal power: it can never add energy to the loop
+            const float x = r[(a - s) & mask];
+            r[(out - s) & mask] = x + g * (r[(b - s) & mask] - x);
+        }
+    }
+    fadePos_ += n;
+    kRt_ += 0.05f * (kRtTo_ - kRt_);
+}
+
+void FxPlate::voice() {
     // a pass round the loop is both arms: krt twice. -60 dB after DECAY seconds
     float loop = 0.0f;
-    for (int i = 4; i < kLines - 1; ++i) loop += (float)len_[i];
+    for (int i = 4; i < kLines - 1; ++i) loop += (float)tgt_[i];
     const float d = decay_ < 0.1f ? 0.1f : decay_;
-    kRt_ = powf(10.0f, -3.0f * (loop / sr_) / (2.0f * d));
-    if (kRt_ > 0.98f) kRt_ = 0.98f;
-    if (freeze_) kRt_ = 1.0f;   // lossless: the allpasses keep the energy (FxReverb stops the modulation, so the read is whole samples)
+    kRtTo_ = powf(10.0f, -3.0f * (loop / sr_) / (2.0f * d));
+    if (kRtTo_ > 0.98f) kRtTo_ = 0.98f;
+    if (!gliding_) kRt_ = kRtTo_;
+    if (freeze_) kRt_ = kRtTo_ = 1.0f;   // lossless: the allpasses keep the energy (FxReverb stops the modulation, so the read is whole samples)
     kIn_ = layout_ == PLATE ? 0.45f + 0.35f * character_ : layout_ == CLOUD ? kCloudIn : 0.7f;
     out_ = layout_ == CLOUD ? kOutGain * kCloudOut : kOutGain;
     shimmer_ = layout_ == CLOUD && !freeze_ ? kShimmerMax * character_ : 0.0f;   // frozen, the cloud holds where it is
     early_ = layout_ == ROOM ? 0.5f * character_ : 0.0f;
     pre_ = (int)(preMs_ * 0.001f * sr_);
+    offsets();
+}
+
+void FxPlate::offsets() {
+    for (int i = 0; i < kLines - 1; ++i) {
+        head_[i] = base_[i];
+        tail_[i] = base_[i] + len_[i] - 1;
+    }
+    head_[kLines - 1] = base_[kLines - 1];
     // arm A's read is modulated around a centre far enough from both ends of its line
     modCentre_ = (float)(len_[9] - 2) - depth_ - 1.0f;
     if (modCentre_ < depth_ + 1.0f) modCentre_ = depth_ + 1.0f;
-    // {line, 1/fraction of its length}, left then right
-    const int t[2][kTaps][2] = {{{6, 3}, {5, 2}, {7, 4}, {9, 5}}, {{9, 3}, {8, 2}, {4, 4}, {6, 5}}};   // count-ok: two sides, a pair per tap
+    modBase_ = base_[kArmALine];
+    cross_ = (int)(modCentre_ - depth_) - 2;   // arm A's lowest read of line 9, back from its head (two spare: the LFO may drift a hair past 1)
     for (int k = 0; k < kTaps; ++k) {
-        tapL_[k] = base_[t[0][k][0]] + len_[t[0][k][0]] / t[0][k][1];
-        tapR_[k] = base_[t[1][k][0]] + len_[t[1][k][0]] / t[1][k][1];
+        tapL_[k] = kTapAt[0][k][0] == moving_ ? standIn_[TAP_L] : base_[kTapAt[0][k][0]] + len_[kTapAt[0][k][0]] / kTapAt[0][k][1];
+        tapR_[k] = kTapAt[1][k][0] == moving_ ? standIn_[TAP_R] : base_[kTapAt[1][k][0]] + len_[kTapAt[1][k][0]] / kTapAt[1][k][1];
     }
+    if (moving_ == kArmALine) {
+        modBase_ = standIn_[TAIL];
+        modCentre_ -= (float)(len_[kArmALine] - kSwing);   // the same place, counted from the near end of the swing
+    } else if (moving_ >= 0) tail_[moving_] = standIn_[TAIL];
     for (int k = 0; k < kEarly; ++k) {
         earlyL_[k] = base_[kLines - 1] + pre_ + (int)(kEarlyMs[0][k] * 0.001f * sr_);
         earlyR_[k] = base_[kLines - 1] + pre_ + (int)(kEarlyMs[1][k] * 0.001f * sr_);
@@ -97,10 +176,9 @@ void FxPlate::voice() {
     stream_[n++] = head_[kLines - 1] + pre_;
     for (int k = 0; k < kTaps; ++k) { stream_[n++] = tapL_[k]; stream_[n++] = tapR_[k]; }
     if (early_ > 0.0f) for (int k = 0; k < kEarly; ++k) { stream_[n++] = earlyL_[k]; stream_[n++] = earlyR_[k]; }
-    stream_[n++] = base_[9] + (int)(modCentre_ - depth_);   // arm A's modulated read: both ends of its swing
-    stream_[n++] = base_[9] + (int)(modCentre_ + depth_) + 1;
+    stream_[n++] = modBase_ + (int)(modCentre_ - depth_);   // arm A's modulated read: both ends of its swing
+    stream_[n++] = modBase_ + (int)(modCentre_ + depth_) + 1;
     nStreams_ = n;
-    cross_ = (int)(modCentre_ - depth_) - 2;   // arm A's lowest read of line 9, back from its head (two spare: the LFO may drift a hair past 1)
     flatLeft_ = 0;   // the streams moved: scan again
 }
 
@@ -144,6 +222,21 @@ bool FxPlate::flat(int n) {
 }
 
 void FxPlate::process(const float* in, float* outL, float* outR, int n, float scale) {
+    while (gliding_ && n > 0) {   // a turn of SIZE is under way: short blocks, the moving line's stand-ins written ahead of each
+        if (moving_ < 0 || fadePos_ >= kFade + (moving_ == kArmALine ? kSwing + 4 : 0)) startLine();   // (arm A's swing is all new only then)
+        if (!gliding_) break;
+        const int m = n < kGlideBlock ? n : kGlideBlock;
+        glide(m);
+        block(in, outL, outR, m, scale);
+        in += m;
+        outL += m;
+        outR += m;
+        n -= m;
+    }
+    if (n > 0) block(in, outL, outR, n, scale);
+}
+
+void FxPlate::block(const float* in, float* outL, float* outR, int n, float scale) {
     const bool shift = shimmer_ > 0.0f;
     if (n <= kStageMax && n <= cross_ && flat(n)) {
         if (shift) staged<true>(in, outL, outR, n, kInGain * scale);
@@ -197,8 +290,8 @@ void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inG
         float lp1 = lp1_, lfoU = lfoU_, lfoV = lfoV_;
         int step = lfoStep_;
         // arm A's swing on line 9, from its lowest read (flat() checked the swing as one piece, not against the line's head)
-        const int rLo = stream_[nStreams_ - 2] - base_[9];
-        const float* const m = P(base_[9] + rLo) - rLo;
+        const int rLo = stream_[nStreams_ - 2] - modBase_;
+        const float* const m = P(modBase_ + rLo) - rLo;
         float *const h4 = P(head_[4]), *const h5 = P(head_[5]), *const h6 = P(head_[6]);
         const float *const t4 = P(tail_[4]), *const t5 = P(tail_[5]);
         for (int s = 0; s < n; ++s) {
@@ -288,7 +381,7 @@ void FxPlate::run(const float* in, float* outL, float* outR, int n, float inGain
     const float kIn = kIn_, kIn2 = 0.833f * kIn_, kRt = kRt_, kLp = kLp_, kHp = kHp_, depth = depth_, centre = modCentre_, early = early_;
     float lp1 = lp1_, lp2 = lp2_, hp = hp_, lfoU = lfoU_, lfoV = lfoV_;
     int step = lfoStep_;
-    const int pre = head_[kLines - 1] + pre_, preHead = head_[kLines - 1], arm9 = base_[9], shiftBase = shiftBase_;
+    const int pre = head_[kLines - 1] + pre_, preHead = head_[kLines - 1], arm9 = modBase_, shiftBase = shiftBase_;
     const float shimmer = shimmer_, og = out_;
     int ph = shiftPh_;
     auto at = [&](int off) -> float& { return r[(wp + off) & mask]; };
@@ -382,6 +475,13 @@ bool FxPlate::clearSome(int samples) {
     lfoV_ = 0.0f;
     lfoStep_ = 0;
     shiftPh_ = 0;
+    if (gliding_) {   // nothing left to fade: the lines are where they were going
+        for (int i = 0; i < kLines - 1; ++i) len_[i] = tgt_[i];
+        gliding_ = false;
+        moving_ = -1;
+        kRt_ = kRtTo_;
+        offsets();
+    }
     return true;
 }
 
