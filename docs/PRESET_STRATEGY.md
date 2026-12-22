@@ -1,19 +1,21 @@
 # Preset strategy: every feature ships with sounds that show it
 
 A player meets a feature through a sound that uses it. A knob no preset moves, or a world no Starter plays, is a feature nobody finds. So a new engine,
-effect, world, card or other key feature is done when its set is on the card, in the same pull request or the one right after it.
+effect, world, card or other key feature is done when its set is on the card. Bring the set in the same pull request. When it has to come in the next
+one, add the feature's line to `content/data/owed_sets.txt` with a change manifest entry, and let that next one take the line off.
 
 `tools/feature_sets.py` checks that each example exists, wherever it ships: a preset, a kit, a Starter, the demo. `content/data/owed_sets.txt` lists what
-today's features still owe, and it only shrinks. Whether an example is any good is decided by listening.
+today's features still owe. The tool can't see a way of playing (takes, lean, morph, listening), so those are checked in review. Whether an example
+is any good is decided by listening.
 
 ## What a set holds
 
 | New | Its set | What the set has to make obvious |
 |---|---|---|
-| **Engine** | 24 to 32 presets over at least four roles; every list choice and every knob used by at least one; one kit built on it | What it does that no other engine here does. At least a third of the presets could not be made on another engine |
+| **Engine** | As many presets as it has different things to say (24 to 32 is a guide) over at least four roles; every list choice and every knob used by at least one; one kit built on it | What it does that no other engine here does. At least a third of the presets could not be made on another engine |
 | **Engine knob or mode** | Two presets that would lose their character without it | Turn the knob back to its default and the sound falls apart |
 | **Effect or effect model** | One kit that lands with it, and three sounds in that kit that feed it | You hear the effect in the first bar, and it is part of the music |
-| **World** | Four world presets, each played by a Starter; one kit voiced for its channels | Four different grooves, not one groove at four speeds |
+| **World** | Four world presets; a Starter or the demo that plays the world; one kit voiced for its channels | Four different grooves, not one groove at four speeds |
 | **Card** | A place in the hand of a Starter where its change is heard at once | What the line on the card promises |
 | **Way of playing or sequencing** (listening, slices, takes, lean, morph) | One Starter or demo Ground that uses it from bar one, and two kits or phrases that set it up | That it can be touched and does something |
 | **Sample pack** | One kit that plays it; a role, level and, if it has a note, a root for every file | What the engines cannot do: rooms, hands, breath, objects |
@@ -44,5 +46,6 @@ trap, drum and bass, dub, ambient, synth-pop, and hand percussion.
 1. Write the `about` lines first: the thing each preset shows, its role, and how it differs from what is there.
 2. Build it, with `tests/build` fresh. `docs/PRESETS_AND_WAVETABLES.md` says where each kind lives and which tool makes it.
 3. Level and place it: `engine_presets.py trim` and `gen`, `card_levels.py gen`, `card_kits.py trim`, `sound_places.py gen`.
-4. Run `feature_sets.py check`, then `feature_sets.py pay` if it says something is paid.
+4. Run `feature_sets.py check`, then `feature_sets.py pay` if it says something is paid. `list` names the world presets no Starter plays: look there first
+   when a Starter needs a world.
 5. Render a short reel that says what plays when, and give it to someone with ears before calling the set finished.

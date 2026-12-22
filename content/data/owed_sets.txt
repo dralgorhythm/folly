@@ -42,21 +42,3 @@ engine PRISM F2 TYPE HP
 engine PRISM F2 TYPE LP24
 engine PRISM LFO SHAPE HOLD
 engine PRISM WOW
-world Aftershock Shuffle
-world Constellation Lodges
-world Constellation Long Night
-world Constellation Nakshatras
-world Fireflies Pendulum
-world Loom Homespun
-world Loom Satin
-world Loom Tabby
-world Ringing Tolling
-world Ringing Village peal
-world Ringing Wedding
-world Sandpile Landslide
-world Tombola Drift
-world Tombola Rattle
-world Tombola Tumble
-world Traffic Lane
-world Traffic Market Day
-world Traffic Ring Road
