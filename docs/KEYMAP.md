@@ -33,6 +33,7 @@ The device's messages say what happened; this page says how. Every page key open
 | three bars | SHIFT + | EXCITE, BODY, COLOUR | save the lane's sound as a preset |
 | three bars | press | STEP | the step under the cursor on or off |
 | three bars | press | HARMONY | BORROW the slot's chord from the parallel scale, or put it back in key |
+| three bars | SHIFT + | HARMONY | TURNAROUND on or off: the last bar of a held FILL plays the V, and the bar line it drops on the I |
 | three bars | press | SOURCE | a phrase from a MIDI file with chords: they become the Ground's chords (any other: as anywhere) |
 | three bars | press | a list | pick the row |
 | three bars | SHIFT + | PROJECTS | save the song on the row (NEW or a factory song: into the first empty slot) |
@@ -76,7 +77,7 @@ The device's messages say what happened; this page says how. Every page key open
 | D | press | anywhere | opens SOUNDS; again: HOME |
 | M (top right row) | press | anywhere | opens MIX; again: HOME |
 | sine wave | press | anywhere | opens WORLD (WORLD A, WORLD B); again: HOME |
-| tuning fork | press | anywhere | opens SOURCE; again: HOME |
+| tuning fork | press | anywhere | opens SOURCE (SOURCE, NOTES); again: HOME |
 | ring between dots | press | anywhere | opens STEP (STEPS, TRACKER, CHORD); again: HOME |
 | curve (left) | press | anywhere | opens EXCITE; again: HOME |
 | curve (middle) | press | anywhere | opens BODY; again: HOME |
