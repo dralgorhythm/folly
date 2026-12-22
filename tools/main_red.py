@@ -13,6 +13,7 @@ the range that changed one of those tiers' inputs (tools/ci_changes.py, the same
   batches          main keeps one pending run: a push that lands while the confirm run waits replaces it, and that push's own
                    red run starts a new confirm. It converges because merge_pr.py refuses merges while main is red.
   runner died      (shutdown signal, cancelled step) start CI on main again instead of blaming a PR; twice in a row is an issue
+                   (exit code 143 is any SIGTERM, so a step killed by its own time limit also gets that one free run)
 """
 import json, os, re, subprocess, sys
 
