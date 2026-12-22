@@ -555,6 +555,8 @@ The second face of {{key:INFO}} is the setup. The top row is the song's; press {
 
 A lane alone on its channel is played by the whole keyboard. Lanes that share a channel, like drums on 10, each answer to one note.
 
+A lane sends its notes out the same way. Lanes 8 to 10 start on 10 with the drums: put a bass or a lead on one of them and its notes go out on a free channel, which `SHARING` shows.
+
 ### A keyboard for the chords
 Notes on channel 16 play no lane. They set the chord that the lanes on `KEY` and `CHORD` follow. One finger is the chord built on that note, and a whole chord is read as the nearest one in the key.
 
