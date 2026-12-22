@@ -140,21 +140,22 @@ namespace {
 struct EnginePreset {
     UnitId engine;
     Role role;
+    uint8_t loud;              // how loud it runs into DRIVE (engines/ColourParams.h LOUD), measured with its trim
     const char* const* name;   // the engine table's own (pointers, so this table is constant data)
     const int16_t* v;          // the engine's values, all of its nParams
     int16_t trim;              // its loudness match, 0.1 dB (tools/card_levels.py measures it against the role's target)
     uint8_t place[2];          // count-ok: bright and length (tools/sound_places.py)
 };
-#define ROW(ns, u, i, role, trim, bright, length) {core::unit::u, Role::role, &engines::ns::kPresets[i].name, engines::ns::kPresets[i].v, trim, {bright, length}}
+#define ROW(ns, u, i, role, trim, bright, length, loud) {core::unit::u, Role::role, loud, &engines::ns::kPresets[i].name, engines::ns::kPresets[i].v, trim, {bright, length}}
 const EnginePreset kEnginePresets[] = {
-    ROW(drum, Drum, 0, Kick, -110, 65, 86), ROW(drum, Drum, 1, Snare, -130, 163, 69), ROW(drum, Drum, 2, Snare, -120, 157, 91), ROW(drum, Drum, 3, Tom, -140, 46, 108), // KICK SNARE CLAP TOM
-    ROW(metal, Metal, 0, Hat, -110, 216, 90), ROW(metal, Metal, 1, Hat, -190, 217, 166), ROW(metal, Metal, 2, Ride, -250, 207, 188), ROW(metal, Metal, 3, Perc, -205, 126, 130), // CLOSED HAT OPEN HAT CYMBAL COWBELL
-    ROW(metal, Metal, 4, Perc, -190, 150, 192), // BELL
-    ROW(fm, Fm, 0, Lead, -245, 178, 197), ROW(fm, Fm, 1, Bass, -35, 52, 95), ROW(fm, Fm, 2, Lead, -185, 155, 127), ROW(fm, Fm, 3, Chord, -235, 104, 157), // BELL BASS PLUCK CHORD
-    ROW(modal, Modal, 0, Tom, -5, 65, 82), ROW(modal, Modal, 1, Perc, -145, 93, 110), ROW(modal, Modal, 2, Perc, -150, 140, 80), ROW(modal, Modal, 3, Lead, -205, 110, 174), // TOM CONGA WOOD MARIMBA
-    ROW(modal, Modal, 4, Lead, -145, 145, 187), // BELL
-    ROW(string, String, 0, Lead, -130, 140, 190), ROW(string, String, 1, Bass, -85, 109, 186), ROW(string, String, 2, Lead, -125, 120, 136), ROW(string, String, 3, Lead, -95, 115, 112), // PLUCK BASS PIPE MUTE
-    ROW(grain, Grain, 0, Pad, -260, 195, 156), ROW(grain, Grain, 1, Pad, -295, 102, 141), ROW(grain, Grain, 2, Perc, -155, 86, 114), ROW(grain, Grain, 3, Perc, -190, 181, 159), // FROST HAZE STUTTER GRAVEL
+    ROW(drum, Drum, 0, Kick, -110, 65, 86, 7), ROW(drum, Drum, 1, Snare, -130, 163, 69, 14), ROW(drum, Drum, 2, Snare, -120, 157, 91, 16), ROW(drum, Drum, 3, Tom, -140, 46, 108, 11), // KICK SNARE CLAP TOM
+    ROW(metal, Metal, 0, Hat, -110, 216, 90, 24), ROW(metal, Metal, 1, Hat, -190, 217, 166, 27), ROW(metal, Metal, 2, Ride, -250, 207, 188, 23), ROW(metal, Metal, 3, Perc, -205, 126, 130, 17), // CLOSED HAT OPEN HAT CYMBAL COWBELL
+    ROW(metal, Metal, 4, Perc, -190, 150, 192, 23), // BELL
+    ROW(fm, Fm, 0, Lead, -245, 178, 197, 15), ROW(fm, Fm, 1, Bass, -35, 52, 95, 14), ROW(fm, Fm, 2, Lead, -185, 155, 127, 14), ROW(fm, Fm, 3, Chord, -235, 104, 157, 9), // BELL BASS PLUCK CHORD
+    ROW(modal, Modal, 0, Tom, -5, 65, 82, 21), ROW(modal, Modal, 1, Perc, -145, 93, 110, 19), ROW(modal, Modal, 2, Perc, -150, 140, 80, 18), ROW(modal, Modal, 3, Lead, -205, 110, 174, 14), // TOM CONGA WOOD MARIMBA
+    ROW(modal, Modal, 4, Lead, -145, 145, 187, 19), // BELL
+    ROW(string, String, 0, Lead, -130, 140, 190, 19), ROW(string, String, 1, Bass, -85, 109, 186, 11), ROW(string, String, 2, Lead, -125, 120, 136, 18), ROW(string, String, 3, Lead, -95, 115, 112, 18), // PLUCK BASS PIPE MUTE
+    ROW(grain, Grain, 0, Pad, -260, 195, 156, 21), ROW(grain, Grain, 1, Pad, -295, 102, 141, 14), ROW(grain, Grain, 2, Perc, -155, 86, 114, 20), ROW(grain, Grain, 3, Perc, -190, 181, 159, 20), // FROST HAZE STUTTER GRAVEL
 };
 #undef ROW
 constexpr int kEngineRows = (int)(sizeof kEnginePresets / sizeof kEnginePresets[0]);
@@ -651,6 +652,7 @@ bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t 
         PresetRecord d;
         presetColourDefaults(d);
         memcpy(colour, d.colour, sizeof(d.colour));
+        colour[engines::colour::LOUD] = builtinRow(id)->loud;
     }
     colour[engines::colour::LEVEL] = level;
     colour[engines::colour::PAN] = pan;
@@ -664,6 +666,7 @@ bool soundIsPreset(UnitId engine, const int16_t params[cap::kSoundParams], const
     if (!applyPresetSound(engine, p, c, id)) return false;
     c[engines::colour::DELAY] = colour[engines::colour::DELAY];   // (LEVEL and PAN are kept as they are)
     c[engines::colour::REVERB] = colour[engines::colour::REVERB];
+    c[engines::colour::LOUD] = colour[engines::colour::LOUD];   // (a song from before there was one)
     return !memcmp(p, params, sizeof(p)) && !memcmp(c, colour, sizeof(c));
 }
 
