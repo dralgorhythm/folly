@@ -43,13 +43,14 @@ namespace songswap {
 inline void exchange(void* a, void* b, size_t n) {
     auto* x = static_cast<uint8_t*>(a);
     auto* y = static_cast<uint8_t*>(b);
-    if ((((uintptr_t)x | (uintptr_t)y) & 3u) == 0) {
-        for (; n >= 4; x += 4, y += 4, n -= 4) {
+    constexpr size_t kWord = sizeof(uint32_t);
+    if ((((uintptr_t)x | (uintptr_t)y) & (kWord - 1)) == 0) {
+        for (; n >= kWord; x += kWord, y += kWord, n -= kWord) {
             uint32_t p, q;
-            memcpy(&p, x, 4);
-            memcpy(&q, y, 4);
-            memcpy(x, &q, 4);
-            memcpy(y, &p, 4);
+            memcpy(&p, x, kWord);
+            memcpy(&q, y, kWord);
+            memcpy(x, &q, kWord);
+            memcpy(y, &p, kWord);
         }
     }
     for (; n; ++x, ++y, --n) { const uint8_t t = *x; *x = *y; *y = t; }
