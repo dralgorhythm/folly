@@ -241,6 +241,49 @@ async function onlinePage() {
   ok(problems.length === 0, "online: still clean after playing: " + problems.join(" | "));
   await viewport(390, 844, true); await goto("online.html"); await wide("online, phone");
   ok(await ev(`getComputedStyle(document.querySelector(".wide-note")).display`) === "block", "online, phone: it says it needs a wide screen");
+  for (const [w, h, least] of [[844, 390, 30], [667, 330, 26], [800, 600, 30], [1280, 720, 44]]) {   // a phone on its side, a small window, a laptop
+    await viewport(w, h, w < 860 && h < 500); await goto("online.html");
+    const name = `online, ${w}x${h}`;
+    await wide(name);
+    ok(await ev(`(() => { const p = document.querySelector("#plate").getBoundingClientRect(); return p.top >= 0 && p.left >= 0 && p.bottom <= innerHeight && p.right <= innerWidth; })()`), name + ": the whole panel is in the window");
+    const size = await ev(`document.querySelector('[aria-label="PLAY"]').getBoundingClientRect().width`);
+    ok(size >= least, name + ": a key is wide enough for a finger: " + size);
+  }
+  await viewport(1400, 950);
+  await arrival();
+}
+
+// Online Folly before the engine is up, and where it never will be. The page's Worker is wrapped before the page's own script runs.
+async function arrival() {
+  const visit = async (source, fn) => {
+    const { identifier } = await call("Page.addScriptToEvaluateOnNewDocument", { source });
+    try { await goto("online.html"); await fn(); } finally { await call("Page.removeScriptToEvaluateOnNewDocument", { identifier }); }
+  };
+  const note = () => text("#screenNote"), state = () => text("#audioState");
+  const enter = () => key("Enter", "Enter", 13);
+  // the engine is held back: PLAY pressed meanwhile is kept, and played when it is up
+  await visit(`{ const W = Worker; window.Worker = class extends W { postMessage(m) { if (m.cmd === "init") window.__go = () => super.postMessage(m); else super.postMessage(m); } }; }`, async () => {
+    ok(await note() === "Loading" && await state() === "loading", "arrival: the page says it is loading: " + await note() + ", " + await state());
+    await key(" ", "Space", 32);
+    ok(await count("#plate .kept") === 1, "arrival: a PLAY pressed early is kept, and its key shows it");
+    await until("Nemesis.started", 6000, "the audio to start before the engine");
+    await sleep(1200);   // (the underrun count is read once a second)
+    ok(await state() === "loading", "arrival: no sound is claimed while it loads: " + await state());
+    await ev("__go(); 1");
+    await frames();
+    await until(`window.__st[${PLAYING}] === 1`, 3000, "the early PLAY to play");
+    ok(await note() === "" && await count("#plate .kept") === 0 && /^audio on/.test(await state()), "arrival: the note is gone and the sound is on: " + await state());
+    // the keyboard alone: Tab reaches a key, and Enter presses that key, not the panel's OK
+    await ev(`document.querySelector('[aria-label="STOP"]').focus()`); await enter();
+    await until(`window.__st[${PLAYING}] === 0`, 3000, "Enter on the focused STOP key to stop");
+  });
+  await visit(`{ const W = Worker; window.Worker = class extends W { constructor() { super("no-such-file.js"); } }; }`, async () => {
+    await until(`/did not load/.test(document.querySelector("#screenNote").textContent)`, 5000, "a failed load to be said on the screen");
+    ok(await state() === "did not load", "arrival: the strip says so too: " + await state());
+  });
+  await visit("delete window.AudioWorkletNode", async () => {
+    ok(/This browser lacks/.test(await text("#noEngine")) && await note() === "", "arrival: a browser that cannot run it is told so");
+  });
 }
 
 // The tracker from a computer keyboard, with real key events: OK held with the arrows, which one pointer cannot do, and the piano
