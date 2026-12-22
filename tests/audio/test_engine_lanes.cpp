@@ -196,6 +196,49 @@ int main() {
         CHECK(pool.inUse() == 2 && h.busy(0));
     }
 
+    {   // lent tails: a chord lane's released notes ring on over its VOICES when the next chord lands, one chord's worth, while there is room;
+        // a held note, a lane of one voice, and a lane with no room give theirs up; trimOne takes the lent ones first
+        struct Rig {
+            audio::VoicePool pool;
+            audio::EngineLanes h;
+            Rig(const Values& v, int voices, float room) {
+                pool.init(cap::kVoices);
+                h.init(kSr, &pool, nullptr, nullptr);
+                h.bind(0, &fake::kDesc, v.engine, v.colour, voices, 1);
+                h.setTailRoom(room);
+            }
+            void chord(int n, bool let) {
+                int32_t id[4];
+                for (int k = 0; k < n; ++k) id[k] = h.start(0, hit(0));
+                run(h, 0, 32);
+                for (int k = 0; k < n && let; ++k) h.release(0, id[k]);
+            }
+        };
+        Rig room(poly, 3, 100.0f);
+        room.chord(3, true);
+        room.chord(3, true);
+        CHECK(room.h.sounding(0) == 6);   // both chords ring
+        room.chord(3, true);
+        CHECK(room.h.sounding(0) == 6);   // and never a third
+        CHECK(room.h.trimOne() && room.h.sounding(0) == 5);
+        Rig held(poly, 3, 100.0f);
+        held.chord(3, false);
+        held.chord(3, false);
+        CHECK(held.h.sounding(0) == 3);
+        Rig mono(poly, 1, 100.0f);
+        mono.chord(1, true);
+        mono.chord(1, true);
+        CHECK(mono.h.sounding(0) == 1);
+        Rig none(poly, 3, 0.0f);
+        none.chord(3, true);
+        none.chord(3, true);
+        CHECK(none.h.sounding(0) == 3);
+        Rig one(poly, 3, 1.5f);   // room for one voice of cost 1
+        one.chord(3, true);
+        one.chord(3, true);
+        CHECK(one.h.sounding(0) == 4);
+    }
+
     {   // locks: a note with its own values gets its own patch and sounds different; the patch is freed with its voice
         audio::VoicePool pool;
         pool.init(cap::kVoices);

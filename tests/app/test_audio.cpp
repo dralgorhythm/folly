@@ -522,7 +522,7 @@ static void testInstrument(SampleLib* lib) {
         int most = 0;
         for (int k = 0; k < 400; ++k) { r.run(1); most = std::max(most, r.inst->activeVoices(0)); }
         ok(rms(r.L, 0, r.L.size()) > 0.001, std::string(d->name) + " sounds on lane A: " + std::to_string(rms(r.L, 0, r.L.size())));
-        ok(most >= 1 && most <= 2, std::string(d->name) + " holds 1..2 voices (VOICES 2): " + std::to_string(most));
+        ok(most >= 1 && most <= 4, std::string(d->name) + " holds 1..2 voices (VOICES 2), and as many tails: " + std::to_string(most));
     }
     for (const bool prism : {true, false}) {   // COLOUR runs in the lane (X04 #138): a knob turned while it plays is heard, PAN pans, LEVEL stays the fader
         const char* who = prism ? "PRISM" : "FM";

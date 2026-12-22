@@ -1,6 +1,7 @@
 #include "app/Sequencer.h"
 #include "app/Take.h"
 #include "app/KitSwap.h"
+#include "app/Print.h"
 #include "app/Roles.h"
 
 #include <string.h>
@@ -15,6 +16,7 @@ using core::kPosPerStep;
 using core::ProbeKind;
 using core::Why;
 
+static constexpr int kAgain = -1;   // play()'s chord: a hit played again
 static constexpr uint8_t kStepOrigin = (uint8_t)core::Origin::Step;
 static constexpr uint8_t kWorldOrigin = (uint8_t)core::Origin::World;
 static constexpr uint8_t kFollowOrigin = (uint8_t)core::Origin::Follow;
@@ -299,6 +301,8 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         heardEarly_ = heardNow_ = 0;
         groundPass_ = 0;
         if (ring_) ring_->restart();
+        held_ = 0;
+        memset(replayFrom_, 0, sizeof(replayFrom_));
     }
     if (tp_.reread) rereadNext(nowMs);   // (a lane PRINT rewrote between two lines: its next step may start before its line)
     const int32_t stepBefore = tp_.gstep;
@@ -357,6 +361,7 @@ void Sequencer::step(uint32_t nowMs) {
     cardsStep(tick, (uint32_t)ps);     // before the landings: a card landing on this line counts its steps from the next
     land(tick, (uint32_t)ps, false);   // before the step is read: a change on this line plays from it
     if (rowOn_) rowStep(tick, (uint32_t)ps);   // (the row's after the hand's: on one line, the row has the last word)
+    if (tp_.cards.replays | held_) replayStep(g);
     energize(tick, (uint32_t)ps);
     harm_.step(tick, ps);   // (after land(): a Ground that landed on this line starts its progression)
     tp_.shownStep = (int16_t)ps;
@@ -395,6 +400,7 @@ void Sequencer::step(uint32_t nowMs) {
             else if (len > 0 && stepPlays(li, ps % len, fill)) probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Muted);
             continue;
         }
+        if (held_ >> li & 1) { replayLane(li, (uint32_t)ps, nextPs, at, playedEarly, nowMs); continue; }
         const int i = ps % len;
         ghost_[li] &= ~(1ull << i);   // this pass's world hits light it again as they sound
         const LaneHead& h = head(li);
@@ -541,7 +547,7 @@ DBOY_COLD void Sequencer::rereadNext(uint32_t nowMs) {
     gr_ = &gr;
     const bool fill = energy_ >= EN_LIFT;
     for (int li = 0; li < kLanes; ++li) {
-        if (!(lanes >> li & 1) || (early_ >> li & 1)) continue;
+        if (!((lanes & ~held_) >> li & 1) || (early_ >> li & 1)) continue;
         const int len = gr.lanes[li].len;
         if (len == 0 || gr.lanes[li].source == SRC_FOLLOW || laneMuted(li)) continue;
         const LaneHead& h = head(li);
@@ -558,7 +564,8 @@ DBOY_COLD void Sequencer::rereadNext(uint32_t nowMs) {
 }
 
 // The body of a step that sounds: a lane's own step (playStep), or (kPhrase) a phrase's step `sc` played on lane step i (phraseLane), which
-// holds no locks, `span` long (its RATE), as chord `chord` when the phrase is a chord phrase. Inline in both: playStep's span is the constant
+// holds no locks, `span` long (its RATE), as chord `chord` when the phrase is a chord phrase; or a hit played again (replayLane, chord kAgain),
+// with the locks of the step i it came from (kNoStep: none). Inline in both: playStep's span is the constant
 // step, and the lane path pays nothing for phrases.
 template <bool kPhrase>
 __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const StepCore& sc, int mode, core::TickPos line, int micro, uint32_t place,
@@ -581,14 +588,21 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     Lock all[kLocksPerStep];
     int nAll = 0;
     StepRead st;
-    if (kPhrase) st = StepRead{sc.note, sc.vel, sc.gate, sc.prob, chord, 0, 0, 0};   // (a phrase holds no locks)
-    else {
+    const bool again = kPhrase && chord == kAgain;
+    if (kPhrase) {
+        st = StepRead{sc.note, sc.vel, sc.gate, sc.prob, 0, 0, 0, 0};
+        if (!again) st.chord = chord;   // (a phrase holds no locks)
+        else if (i != kNoStep) {
+            const StepRead was = stepRead(li, i, all, &nAll);
+            st.chord = was.chord; st.inv = was.inv; st.spread = was.spread; st.strum = was.strum;
+        }
+    } else {
         SEQ_SPAN(read, nRead);   // K6: the step's fields and its locks (the lock pool search), inside step
         st = stepRead(li, i, all, &nAll);
     }
-    int ratchets = ratchet(sc);
+    int ratchets = ratchet(again && i != kNoStep ? stepAt(*gr_, li, i) : sc);
     if ((tp_.cards.carded >> li & 1) && tp_.cards.repeat[li] > ratchets) ratchets = tp_.cards.repeat[li];   // a card chops the lane (Chop It Up)
-    if (lifted_) {
+    if (lifted_ && !again) {   // (a hit played again was heard with its accent)
         const uint8_t resp = gr_->lanes[li].energy;
         if (resp & ER_ACCENT) st.vel = st.vel * 5 / 4 < 127 ? st.vel * 5 / 4 : 127;   // accent: a quarter again (medium, Jordan's pick), to the top
         if ((resp & ER_RATCHET) && ratchets < kFillRatchets && (kPhrase ? (place + 1) % cap::kStepsPerBar == 0 : lastHitOfBar(li, place, true))) ratchets = kFillRatchets;   // (a phrase: its bar's last step)
@@ -721,6 +735,12 @@ void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro,
     play<false>(li, i, stepAt(*gr_, li, i), mode, line, micro, place, kPosPerStep, 0, nowMs);
 }
 
+// A step that is not the lane's own: a phrase's (phraseHits), or a hit played again (replayLane). One body for both.
+__attribute__((noinline)) void Sequencer::playRead(int li, int i, const StepCore& sc, int mode, core::TickPos line, int micro, uint32_t place, core::TickPos span, int chord,
+                                                   uint32_t nowMs) {
+    play<true>(li, i, sc, mode, line, micro, place, span, chord, nowMs);
+}
+
 // ---- phrases (F02, design 15): a SRC_PHRASE lane plays the steps of a phrase in the project's table, read-only and without locks. Its phrase
 // is the head's, taken on a bar line (a new pick lands on the next one), found once there; a table rewritten under it plays silence until the
 // bar line finds it again. Lane step i plays phrase step ROTATE + i (HALF: every other lane step, each twice as long; DOUBLE: two in a lane
@@ -776,11 +796,50 @@ void Sequencer::phraseHits(int li, const Phrase& ph, int i, uint32_t place, core
         if (!passes(li, sc.cond, place, at, micro > 0 ? micro : 0)) continue;
         if (early < 0) {
             dice_ = dice_ + 1;   // (its own step's dice, as readEarly)
-            play<true>(li, i, sc, mode, at, micro, place, span, chord, nowMs);
+            playRead(li, i, sc, mode, at, micro, place, span, chord, nowMs);
             dice_ = dice_ - 1;
             early_ |= (uint16_t)(1u << li);
-        } else play<true>(li, i, sc, mode, at, micro, place, span, chord, nowMs);
+        } else playRead(li, i, sc, mode, at, micro, place, span, chord, nowMs);
     }
+}
+
+void Sequencer::replayStep(uint32_t g) {
+    CardTable& c = tp_.cards;
+    if (!ring_) return;
+    const uint32_t landed = c.replayLanded;
+    c.replayLanded = 0;
+    for (int li = 0; li < kLanes; ++li) {
+        const uint32_t bit = 1u << li;
+        if ((held_ & bit) && (landed & bit || !(c.replays & bit))) { ring_->letGo(li); held_ &= ~bit; replayFrom_[li] = (int32_t)g; }
+        if (!(c.replays & ~held_ & bit)) continue;
+        int bars = c.bars[li];
+        const int heard = (int)(g / cap::kStepsPerBar);
+        if ((landed & bit) && heard > 0) { if (bars > heard) bars = heard; }
+        else if ((int32_t)g - replayFrom_[li] < bars * cap::kStepsPerBar) continue;
+        if (ring_->hold(li, (int32_t)g, bars, c.mischief[li])) held_ |= bit;
+        else replayFrom_[li] = (int32_t)g;   // (it played nothing: the lane goes on by itself)
+    }
+}
+
+// A held lane's step: the hits it repeats here, and the next step's that start before their line (as phraseHits).
+void Sequencer::replayLane(int li, uint32_t place, int nextPs, core::TickPos line, bool playedEarly, uint32_t nowMs) {
+    const int32_t g = tp_.gstep;
+    const int mode = sliceMode(li);
+    auto again = [&](int32_t s, bool early, core::TickPos at, uint32_t p) {
+        ring_->eachAt(li, ring_->source(li, s), [&](const RingHit& h) {
+            StepCore sc = playedStep(h);
+            if (early ? sc.micro >= 0 : sc.micro < 0 && playedEarly) return;
+            if (!early && sc.micro < 0) sc.micro = 0;   // (not read early, as the repeat begins: on the line)
+            const int from = h.step != kNoStep && ringGround(h) == tp_.pat && h.step < gr_->lanes[li].len ? h.step : kNoStep;
+            playRead(li, from, sc, from == kNoStep ? SLICE_OFF : mode, at, sc.micro, p, kPosPerStep, kAgain, nowMs);
+            if (early) early_ |= (uint16_t)(1u << li);
+        });
+    };
+    again(g, false, line, place);
+    if (nextPs < 0) return;
+    dice_ = dice_ + 1;   // (its own step's dice, as readEarly)
+    again(g + 1, true, line + kPosPerStep, place + 1);
+    dice_ = dice_ - 1;
 }
 
 DBOY_COLD void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
@@ -822,14 +881,17 @@ DBOY_COLD void Sequencer::take(core::Tick t, const core::Landing& l) {
     core::Landing kept = l;
     if (l.kind == core::LandKind::MuteFlip && l.a < kLanes) {
         kept.kind = core::LandKind::MuteSet;
-        h.was = app::laneMuted(pj_, tp_, l.a);
+        h.was = laneMuteSet(pj_, tp_, l.a);   // (a card may silence the lane besides: that is the card's change)
+        h.wasSel = tp_.songMutes >> l.a & 1;
     }
     const int card = landSubject(pj_, l) - kSubjectCards;
     if (card >= 0 && card < kTableSlots) {
         h.was = tp_.cards.idAt((CardSlot)card);
         h.wasSel = tp_.cards.slot((CardSlot)card).sel & ~kSongsCard;
     }
+    const uint32_t before = tp_.landed;
     const bool landed = landOne(t, l);
+    if (tp_.landed != before) h.landed = tp_.landed;
     if (kept.kind == core::LandKind::MuteSet) kept.v = pj_.sounds[l.a].mute;
     h.round = tp_.songRound;
     if (landed && running_ && tp_.draft.on && rowStores(kept.kind)) {
@@ -901,7 +963,11 @@ DBOY_COLD void Sequencer::rowEnter(core::Tick t) {
         if (pj_.rowEvents[i].step >= rowSlotSteps(pj_, pj_.rowEvents[i].slot)) continue;   // (past its slot's end: it never plays)
         if (l.kind == core::LandKind::MuteSet && l.a < kLanes) mute[l.a] = i;
         else if (l.kind == core::LandKind::Fill) fill = i;
-        else if (l.kind == core::LandKind::CardLift && l.a < kTableSlots) { top[l.a] = under[l.a]; under[l.a] = -1; }
+        else if (l.kind == core::LandKind::CardLift && l.a < kTableSlots) {
+            const auto is = [&](int e) { return e >= 0 && pj_.rowEvents[e].what.v == l.v; };
+            if (l.v && !is(top[l.a])) { if (is(under[l.a])) under[l.a] = -1; }   // (the card it names: Performers::cardLand)
+            else { top[l.a] = under[l.a]; under[l.a] = -1; }
+        }
         else if (l.kind == core::LandKind::CardLand) {
             CardDef own;
             const CardDef* d = cardOf(pj_, l.v, own);
@@ -1194,6 +1260,7 @@ void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& h, core::T
         const LaneHead& lh = g.lanes[li];
         if (lh.source != SRC_WORLD || lh.world != s || lh.channel != h.channel) continue;
         if (laneMuted(li)) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::Muted); continue; }
+        if (held_ >> li & 1) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::CardMask); continue; }   // (it plays its last bars again)
         if (!worlds::sounds(h.rank, (uint8_t)energyLevel())) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::BelowEnergy); continue; }
         const int i = lh.len ? ps % lh.len : 0;
         const bool stepOn = lh.len && app::stepPlays(g, li, i, fill);

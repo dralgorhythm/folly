@@ -67,7 +67,7 @@ static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, con
     const int w = Canvas::measure(F::kDisplay600_16, t.c_str(), kLs04);
     const int x = kTrackX + kTrackW - 28 - w;
     cv.fill(x - 8, mid - 2, w + 16, 4, bg);   // the track opens for the words
-    cv.text(F::kDisplay600_16, x, mid - 11, t.c_str(), muted ? kDim : c, Align::Left, kLs04, 0, alpha);
+    cv.text(F::kDisplay600_16, x, mid - 11, t.c_str(), muted ? kDim : c, Align::Left, kLs04, 0, muted ? 255 : alpha);
     return x - 8;
 }
 
@@ -122,6 +122,11 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int glow = mute ? 0 : f.glow[li];
         cv.fill(40, top + 6, 36, 23, glow ? mix(kWhite, lc, glow * 3 / 4) : mix(lc, kScreenBg, 175), 255, 3);
         if (glow) cv.stroke(37, top + 3, 42, 29, 2, mix(lc, rowBg, glow), false, 255, 5);
+        if (!samplerOf(pj, li) && ln.root >= 0 && ln.root < 128) {   // ROOT, a needle on the lamp: the note from left to right, longer the higher its octave
+            constexpr int kNotes = 12, kNoteW = 3, kLowC = 43, kAcross = 30, kOctH = 2, kLampH = 23;
+            const int tall = (ln.root / kNotes + 1) * kOctH;
+            cv.fill(kLowC + ln.root % kNotes * kAcross / kNotes, top + 6 + kLampH - tall, kNoteW, tall, kDark, 200);
+        }
         const bool flips = f.wait.mutes >> li & 1;
         if (flips) waitMark(cv, f.wait, 84, top + 5, 20, 25, 4);
         if (ui.soloed(li)) cv.text(F::kMono600_18, 95, ty, "S", kGood, Align::Center);

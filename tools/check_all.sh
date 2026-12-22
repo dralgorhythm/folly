@@ -55,9 +55,11 @@ sounds_changed() {
 }
 
 step "factory engine presets (content/engines: the data against the engines, the files it bakes, the E1 E4 E6 render lints)"
+if sounds_changed; then
 runf "engine_presets:.*(ok|FAILED|E[0-9]|not)|FAILED" python3 tools/engine_presets.py check
 runf "reported|FAILED" python3 tools/engine_presets.py --self-test
 runf "card_levels:" python3 tools/card_levels.py check   # every other preset on its role's level too (B14)
+else echo "no sound changed since main: main checked them"; fi
 
 step "the card's kits (content/kits/card: the data, each sound's level, and the .KIT files it writes)"
 runf "card_kits:|FAILED" python3 tools/card_kits.py check

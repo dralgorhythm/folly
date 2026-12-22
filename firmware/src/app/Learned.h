@@ -102,12 +102,18 @@ struct Learned {
 
 // MORPH (borrow B6): a pedal between home (0) and what the last TEMP hold had turned (127). It is that hold, made again and held by the pedal, so
 // TEMP's rules are its rules: cards move home under it, shadowed worlds keep their groove, UNDO and a save see the song at home. The turned values
-// are kept by knob, so on another Ground or after a preset the ones that still mean something move, and the rest wait.
+// are kept by knob, so on another Ground or after a preset the ones that still mean something move, and the rest wait. A
+// knob turned by hand while the pedal is down is the hand's: it stays there, and the pedal has it again the next time it leaves its rest.
 class MorphHold {
    public:
     static constexpr int kRest = 2;   // count-ok: a worn pedal's bottom is not always 0
     int count() const { return n_; }
     void clear() { n_ = 0; }
+    void starts() { dropped_ = 0; }   // the pedal leaves its rest: every knob is its own again
+    void drop(Project& pj, int g, uint32_t off) {   // the value at `off` is somebody else's now
+        const KnobRef r = knobAt(pj, g, off);
+        for (int i = 0; i < n_; ++i) if (r.kind && e_[i].knob == r) dropped_ |= 1u << i;
+    }
     // TEMP is about to be let go: what it holds away. A hold that turned nothing leaves the one before.
     DBOY_COLD void take(Project& pj, int g, const TempLog& log) {
         if (!log.n) return;
@@ -119,22 +125,27 @@ class MorphHold {
         }
     }
     // Every knob `cc` of the way from home, home being TEMP's log's for a value it holds already.
-    DBOY_COLD void sweep(Project& pj, int g, const TempLog& log, int cc) const {
+    DBOY_COLD void sweep(Project& pj, int g, TempLog& log, EngineControl& engine, int cc) const {
         for (int i = 0; i < n_; ++i) {
             KnobSpot s;
-            if (!knobSpot(pj, g, e_[i].knob, s)) continue;
+            if (dropped_ >> i & 1 || !knobSpot(pj, g, e_[i].knob, s)) continue;
             TempEdit t{(uint32_t)((uint8_t*)s.at - (uint8_t*)&pj), 0, (uint8_t)s.wide, 0};
-            int home = tempGet(pj, t);
-            for (int k = 0; k < log.n; ++k) if (log.e[k].off == t.off) home = log.e[k].home;
+            const AudioHold hold(engine);   // (a card may move home, and its value with it)
+            TempEdit* e = nullptr;
+            for (int k = 0; k < log.n; ++k) if (log.e[k].off == t.off) e = &log.e[k];
+            const int home = e ? e->home : tempGet(pj, t);
             const int away = e_[i].value < s.lo ? s.lo : e_[i].value > s.hi ? s.hi : e_[i].value;
             tempPut(pj, t, home + (away - home) * cc / kCcTop);
+            if (e) e->put = (int16_t)tempGet(pj, t);
         }
     }
 
    private:
     struct Turned { KnobRef knob; int16_t value; };
+    static_assert(cap::kTempEdits <= 32, "a bit a knob");   // count-ok: the bits of dropped_
     Turned e_[cap::kTempEdits];
     int n_ = 0;
+    uint32_t dropped_ = 0;
 };
 
 class LearnedList {

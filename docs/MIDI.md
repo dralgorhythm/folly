@@ -71,8 +71,10 @@ itself stays where it was while you teach it.
 Hold **TEMP** (left S), turn as many knobs as you like, and let go: everything goes home. Now the pedal has that hold. At the
 bottom the song is at home, at the top every knob is where you had turned it, and between them they all move together.
 
-- It is TEMP, held by the pedal: a save keeps the song at home, UNDO waits for the pedal to come up, and back at the bottom
-  the hold is let go. Press TEMP while the pedal is down and your hand has it.
+- It is TEMP, held by the pedal, and you can leave it part way: saves, recordings and UNDO all take the song as it is with
+  the pedal at the bottom. Press TEMP while the pedal is down and your hand has it.
+- A knob you turn by hand while the pedal is down is yours: it stays where you put it. The pedal has it again the next time
+  it leaves the bottom.
 - The next TEMP hold that turns something replaces it. Loading a song empties it.
 - It works on whatever is still there: a turned knob of an engine the lane no longer plays stays where it is.
 - For another controller than CC 89, hold HARMONY, press TEMP, move the controller. The small ring instead forgets it.

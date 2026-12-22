@@ -2,7 +2,7 @@
 (tests/app/card_kit.cpp `level`, whose kPhrases are what each role plays). The one measure behind every preset's trim (card_levels.py,
 engine_presets.py), the card kits' levels (card_kits.py) and the pack samples' offsets (sample_pack.py). One hit's level, the measure before it, left presets of a role 7 to 15 dB apart
 in a song (audio review 2026-12-22, finding 3): it knew nothing of how long a sound lasts, its register or the ear."""
-import os, subprocess, sys
+import os, statistics, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -19,9 +19,13 @@ def bench(lines):
     return r.stdout, r.stderr.strip() if r.returncode else ""
 
 
-def measure(sounds, banks=True):
+def measure(sounds, takes=1):
     """{tag: LUFS} of sounds: dicts of tag, unit, role (a number of app/Roles.h), voices, trim (0.1 dB), values, colour, and files (what it
     plays: [(lasting name, path)], the first one its sample) with set (its sampler pages' knobs: {"PAGE\\tKNOB": word})."""
+    if takes > 1:   # a sound with chance in it plays otherwise on every lane: the median of that many lanes
+        all_takes = measure([dict(s, tag=(s["tag"], t)) for t in range(takes) for s in sounds[t % len(sounds):] + sounds[:t % len(sounds)]])
+        return {s["tag"]: statistics.median(all_takes[s["tag"], t] for t in range(takes)) for s in sounds}
+
     def kit(part):
         files = sorted({f for s in part for f in s.get("files", [])})
         out = ["kit BENCH"] + ["file %s\t%s" % f for f in files]
@@ -32,7 +36,7 @@ def measure(sounds, banks=True):
         return out + ["level"]
     kits = [sounds[i:i + LANES] for i in range(0, len(sounds), LANES)]
     jobs = max(1, min(os.cpu_count() or 1, len(kits)))
-    head = ["banks " + BANKS] if banks and os.path.exists(BANKS) else []
+    head = ["banks " + BANKS] if os.path.exists(BANKS) else []
 
     def go(k):
         out, err = bench(head + [l for part in kits[k::jobs] for l in kit(part)])

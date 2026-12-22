@@ -262,6 +262,7 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
         const bool here = i == kDemoRow ? sel == kDemoRow : i < 0 ? sel < 0 && sel != kDemoRow : sel >= 0;
         if (part) cv.text(F::kDisplay600_16, x, kSpineY - 36, part, here ? kInk : kDim, Align::Left, kLs04);
     }
+    cv.text(F::kDisplay600_16, kShelfX + kShelfW, kSpineY - 36, "EXPORT", kDim, Align::Right, kLs04);   // the page past its end
 }
 
 }  // namespace gfx::page
