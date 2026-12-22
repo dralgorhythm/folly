@@ -7,6 +7,7 @@
 #include "app/Cell.h"
 #include "app/Panel.h"
 #include "app/ProjectMark.h"
+#include "app/Take.h"
 #include "app/Temp.h"
 #include "app/UiFrameState.h"
 #include "app/modes/ModeController.h"
@@ -57,7 +58,9 @@ class Ui : public Panel, public ViewSource {
     void keyDown(Key k);
     void keyUp(Key k);
     bool recWaits() const { return recLatched_ && !tp_.playing; }   // REC was tapped while stopped: it records from PLAY on
-    bool stepRecording() const { return (recHeld_ || recLatched_) && tp_.playing; }   // the lane keys write steps (L9)
+    bool stepRecording() const { return recOn() && tp_.playing && !tp_.songPlaying; }   // the lane keys write steps (L9)
+    bool taking() const { return recOn() && tp_.playing && tp_.songPlaying; }   // the song plays: what lands goes into it, and no step is written (design 13.1)
+    const Take& take() const { return take_; }   // what the take has that the song has not yet
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
     bool deckHeld() const { return deckDown_; }      // DECK held: the lane keys type Grounds into the song (design 13.1)
     bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
@@ -196,6 +199,20 @@ class Ui : public Panel, public ViewSource {
     void playLane(int i);
     void writeRecorded();   // the taps REC was on for, as the sequencer placed them (Transport::recorded)
     void openRecorder();
+    // A take (app/Take.h): with REC on while the song plays, a landing goes out marked, the sequencer says where it landed, and the song gets them
+    // together, one gesture: when REC goes off (once the ones on their way have landed), at STOP, and before the song comes round again.
+    bool post(core::Landing l) { return post(l, taking()); }   // false: the queue is full
+    bool post(core::Landing l, bool rec);
+    void takeTick();
+    void writeTake();
+    Take take_;
+    uint8_t takeWaits_ = 0;        // marked landings the sequencer has not answered
+    uint8_t takeRound_ = 0;        // the song's round (Transport::songRound) the take's changes are of
+    uint8_t takeKit_ = 0;          // KitSwapLog::landed, as last seen
+    bool takeSaid_ = false;        // that taps stay out, once a take
+    uint16_t takeKept_ = 0, takeLost_ = 0;   // since REC went on: changes in the song, and those it had no room for
+    uint32_t takeDropped_ = 0;     // Transport::taken's own count, as last seen
+    bool recOn() const { return recHeld_ || recLatched_; }
     bool recHeld_ = false, recUsed_ = false, recLatched_ = false;   // REC held / something played while held / tapped (or REC + PLAY): on until the next tap or STOP
     int8_t turnEnc_ = -1;   // the knob last turned and when (Ui::frame lights its capsule for kTurnLitMs)
     uint32_t turnAt_ = 0;
@@ -302,6 +319,7 @@ class Ui : public Panel, public ViewSource {
     bool infoDown_ = false, infoUsed_ = false;   // INFO held / a lane key played a chord while held (its release then opens nothing)
     uint8_t lastChord_ = 0;                      // the last tapped chord's degree: lane key 8 plays it again
     void playHand(int slot) override { handKey(slot); }
+    void keepNextPhrase(int ln);
     void handKey(int slot);   // HAND + a lane key: that card lands on the table, or lifts if it is there (design L15: on the bar, SHIFT now)
     uint32_t throwHeld_[cap::kSendSlots] = {}, throwLatch_[cap::kSendSlots] = {}, throwTapped_[cap::kSendSlots] = {};
     void throwKey(int lane);
@@ -313,6 +331,7 @@ class Ui : public Panel, public ViewSource {
     uint32_t laneDownAt_ = 0;
     uint8_t fillHold_ = FH_NONE;   // what the FILL key holds, as posted (app/Energy.h)
     bool fillRepost_ = false;      // the queue was full: post it again
+    bool fillTaken_ = false;       // the press was in a take, so its release is, REC still on or not
     bool clearDown_ = false;    // CLEAR on a lane is held, nothing else has been touched: a long hold empties the pattern
     uint32_t clearDownAt_ = 0;
     int clearFrom_ = 0;                    // the pattern it began on

@@ -104,11 +104,17 @@ target_include_directories(dboy_cathode.elf PRIVATE
 
 option(DBOY_SEQ_CYCLES "Time the sequencer's sections per block (board sessions; costs ~7% of the sequencer, so off in a release)" OFF)
 option(DBOY_PLATE_PREFETCH "PLATE reverb: hint every cache line the next block reads or writes (#361; staged for a board A/B, output unchanged)" OFF)
+# Card builds play the runs that NEMRUN.TXT names (board/Session.h). OFF: compiled in every build, but not linked, which is 13 KB of flash.
+option(DBOY_BOARD_SESSION "Card builds: play the runs NEMRUN.TXT names" OFF)
 option(DBOY_SESSION_K3B "Board K3B build: starts on 'K3 done' (link with the K3B itcm_functions.ld in the build dir)" OFF)
 option(DBOY_SESSION_K7B "Board K7B build: starts on 'K7 done' (link with the K7B itcm_functions.ld in the build dir)" OFF)
+if(DBOY_SEQ_CYCLES OR DBOY_SESSION_K3B OR DBOY_SESSION_K7B OR DBOY_RECOVERY_DRILL OR DBOY_CRASH_DRILL)   # of no use without a session
+    set(DBOY_BOARD_SESSION ON)
+endif()
 target_compile_definitions(dboy_cathode.elf PRIVATE
     USE_HAL_DRIVER STM32H723xx $<$<CONFIG:Debug>:DEBUG>
     DBOY_SEQ_CYCLES=$<BOOL:${DBOY_SEQ_CYCLES}>   # the sequencer's per-block split (app/Sequencer.h): board-session builds only (K3 on)
+    DBOY_BOARD_SESSION=$<BOOL:${DBOY_BOARD_SESSION}>   # the runner itself (board/Session.h kBoardSessions)
     DBOY_SESSION_K3B=$<BOOL:${DBOY_SESSION_K3B}>   # board K3B: follows K3 on the card (board/Session.cpp)
     DBOY_SESSION_K7B=$<BOOL:${DBOY_SESSION_K7B}>   # board K7B: follows K7 on the card (board/Session.cpp)
     DBOY_PLATE_PREFETCH=$<BOOL:${DBOY_PLATE_PREFETCH}>   # fx/FxPlate.cpp prefetch hints (#361)
@@ -198,6 +204,15 @@ option(DBOY_RECOVERY_DRILL "TEST BUILDS ONLY: a board session can cause a bus or
 option(DBOY_CRASH_GUARD "Watchdog, and restart after a crash (staged: not yet verified on the board)" OFF)
 option(DBOY_CRASH_DRILL "TEST BUILDS ONLY: a board session can crash the board in each way, one after the other" OFF)
 foreach(_opt DBOY_I2C_RECOVERY DBOY_I2S_RECOVERY DBOY_RECOVERY_DRILL DBOY_CRASH_GUARD DBOY_CRASH_DRILL)
+    if(${_opt})
+        target_compile_definitions(dboy_cathode.elf PRIVATE ${_opt}=1)
+    endif()
+endforeach()
+
+# The external memory (#71): its burst length as ST sets it up, and a test of all 16 MB at every start under each read timing. See board/SdramTest.h.
+option(DBOY_SDRAM_BL1 "SDRAM burst length 1 instead of 2 (staged: not yet verified on the board)" OFF)
+option(DBOY_SDRAM_TEST "TEST BUILDS ONLY: test the whole SDRAM at start-up, six read settings, ~20 s" OFF)
+foreach(_opt DBOY_SDRAM_BL1 DBOY_SDRAM_TEST)
     if(${_opt})
         target_compile_definitions(dboy_cathode.elf PRIVATE ${_opt}=1)
     endif()

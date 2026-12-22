@@ -57,7 +57,7 @@ constexpr Page kPages[] = {
     {u::Grain, gr::TUNE, kWhole, kNone, kNone, "THE CLOUD AS IT SOUNDS", nullptr},
 };
 
-struct Bars { float lo[kRowCols] = {}, hi[kRowCols] = {}; };
+struct Bars { float lo[kRowCols], hi[kRowCols]; };   // (starts at zero)
 void widen(Bars& b, int at, int n, float y) {   // sample `at` of the n on show
     const int c = (int)((int64_t)at * kRowCols / n);
     if (y < b.lo[c]) b.lo[c] = y;
@@ -82,7 +82,8 @@ int play(const engines::EngineDesc& d, const int16_t* v, const app::SampleLib* l
     int16_t e[cap::kSoundParams];
     memcpy(e, v, sizeof(int16_t) * d.nParams);
     if (mute != kNone) e[mute] = 0;
-    alignas(8) uint8_t patch[cap::kPatchBytes], voice[cap::kVoiceBytes] = {};
+    uint8_t *const patch = gPictureVoice.patch, *const voice = gPictureVoice.voice;
+    memset(voice, 0, sizeof gPictureVoice.voice);
     const engines::HitCtx ctx{kRate, nullptr, lib, nullptr};
     if (ms == kWhole) {   // its length with every layer in, so two layers share a scale
         d.compile(v, ctx, patch);
@@ -129,8 +130,8 @@ static_assert((int)mo::HARDNESS == (int)st::HARDNESS && (int)mo::NOISE == (int)s
 
 // A hit about its centre line, a bar every two art pixels, the bars under the head lit.
 void bars(Canvas& cv, const Wave& w, int mid, int amp, int head, uint32_t c) {
-    int16_t lo[kWidth], hi[kWidth];
-    uint8_t pick[kWidth];
+    int16_t *const lo = gColumns.a, *const hi = gColumns.b;
+    uint8_t* const pick = gColumns.pick;
     constexpr int kBar = 2 * kPx;
     for (int i = 0; i < kRowCols; ++i) {
         const int top = mid - art::snap(w.y[kRowCols + i] * amp / 127), bot = mid - art::snap(w.y[i] * amp / 127);
@@ -168,7 +169,9 @@ void hits(Canvas& cv, const HitFaceIn& in, const Page& p) {
     static int16_t gMs = 0;   // the stretch the kept waves show
     if (gWaves.key != key) {
         gWaves.key = key;
-        Bars a, b;
+        static Bars a, b;   // (2.5 KB: not on the stack, with an engine about to play)
+        memset(&a, 0, sizeof a);
+        memset(&b, 0, sizeof b);
         if (p.ms != kExcite && d) {
             gMs = (int16_t)play(*d, in.v, in.samples, p.ms, p.muteA, a);
             if (two) play(*d, in.v, in.samples, gMs, p.muteB, b);
@@ -215,7 +218,7 @@ void stringFace(Canvas& cv, const HitFaceIn& in) {
         cv.fill(x0, mid - 102 - tube, len, tube, 0x6b5a46);
         cv.fill(x0, mid + 102, len, tube, 0x6b5a46);
     }
-    int16_t ys[kWidth];
+    int16_t* const ys = gColumns.a;
     const float round = 1.0f + 2.0f * (float)v[st::DAMP] * 0.001f;   // DAMP takes the corner off
     for (int x = 0; x < len; ++x) {
         const int q = x / kPx * kPx;
@@ -243,7 +246,7 @@ void cloudFace(Canvas& cv, const HitFaceIn& in) {
     if (gWaves.key != key) {
         gWaves.key = key;
         constexpr uint32_t kLooks = 64;   // a bar's share of a long sample is looked at in this many places
-        Bars b;
+        Bars b = {};
         for (uint32_t c = 0; c < (uint32_t)kRowCols; ++c) {
             const uint32_t from = (uint32_t)((uint64_t)c * s->length / kRowCols), to = (uint32_t)((uint64_t)(c + 1) * s->length / kRowCols);
             const uint32_t step = (to - from) / kLooks + 1;

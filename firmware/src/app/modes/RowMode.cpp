@@ -185,6 +185,15 @@ bool RowMode::key(Key k) {
             return true;
         case Key::Clear:
             if (!n) { p_.say(Toast::SongEmpty); return true; }
+            if (p_.ps.shift) {   // its changes only
+                Str<24> what;
+                what.add("SLOT ").num(at + 1).add(" CLEARED");
+                p_.undoing().name(what.c_str(), true);
+                const AudioHold hold(p_.engine());
+                rowSlotClear(pj, at);
+                p_.say(Toast::SlotCleared, at + 1);
+                return true;
+            }
             {
                 Str<24> what;
                 what.add("SLOT ").num(at + 1).add(" REMOVED");

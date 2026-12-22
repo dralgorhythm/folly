@@ -372,7 +372,10 @@ class Sequencer {
     int rowAfter() const;                         // the Ground after this pass: itself, another, or kRowEnds
     static constexpr int kRowEnds = -1;
     bool wrapsSame() const { return tp_.nextPat < 0 && (!rowOn_ || rowAfter() == tp_.pat); }   // the Ground playing plays on past its wrap
-    void landOne(core::Tick t, const core::Landing& l, bool song = false);   // one change lands (the hand's from the queue; `song`: the row's from its slot)
+    bool landOne(core::Tick t, const core::Landing& l, bool song = false);   // one change lands (the hand's from the queue; `song`: the row's from its slot). False: nothing came of it
+    void take(core::Tick t, const core::Landing& l);   // the same for one the hand made with REC on over the song: and where it landed (Transport::taken)
+    uint16_t took_ = 0;   // a bit per landSubject (app/Take.h) the take set on this line: the row leaves those to the hand
+    bool tookIt(const core::Landing& l) const;
     void rowEnter(core::Tick t);   // the row is entered at its cursor: what the slots before it left down is down
     void rowKit(core::Tick t, uint8_t kit);       // the slot's kit lands, or the player's own comes back (0)
     void rowLeave(core::Tick t);   // what the row moved (mutes, cards, FILL) goes home

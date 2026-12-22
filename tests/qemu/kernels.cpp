@@ -667,6 +667,10 @@ const Kernel kKernels[] = {
      [] { punch.process(outL, outR, kBlock); }},
     {"fx.punch.repeat", [] { punch.prepare(kRate); punch.setModel(fx::FxPunch::REPEAT); punch.setBpm(120); punch.set(700, 0); punch.process(outL, outR, kBlock); },   /* REPEAT looping a sixteenth */
      [] { punch.process(outL, outR, kBlock); }},
+    {"fx.punch.stop", [] { punch.prepare(kRate); punch.setModel(fx::FxPunch::TAPE); punch.setBpm(120); punch.set(-200, 0); },   /* TAPE stopping over a half note */
+     [] { punch.process(outL, outR, kBlock); }},
+    {"fx.punch.wobble", [] { punch.prepare(kRate); punch.setModel(fx::FxPunch::TAPE); punch.setBpm(120); punch.set(1000, 0); },   /* TAPE wobbling, the knob at its end */
+     [] { punch.process(outL, outR, kBlock); }},
     {"fx.limit", [] { limiter.prepare(kRate); },   /* the master limiter on a quiet mix: MAIN's gain and the meters */
      [] { for (int i = 0; i < kBlock; ++i) { outL[i] = inL[i]; outR[i] = inR[i]; } limiter.process(outL, outR, kBlock, 0.1f, limiterPeak[0], limiterPeak[1]); }},
     {"fx.limit.work", [] { limiter.prepare(kRate); },   /* the same turning a loud mix down */
