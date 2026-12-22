@@ -798,7 +798,9 @@ void retuneBlock() {
     const uint32_t from = HoldClock::ticks();
     retuned->beginBlock();
     retuned->render(outL, outR, kBlock);
-    constexpr float kBlockTicks = 193300.0f * 1.6f;   // a block in instructions (1.95 cycles each at 520 MHz) and SysTicks an instruction (shift 6)
+    // a block in instructions (1.95 cycles each at 520 MHz) and SysTicks an instruction (shift 6), read 1% high: at the true figure one of the
+    // governor's decisions hangs on a load change of 0.2%, and the count jumps 5% between two values with it. This is the dearer one
+    constexpr float kBlockTicks = 193300.0f * 1.6f * 0.99f;
     retuneTook = (from - HoldClock::ticks()) & 0xFFFFFF;
     retuneLoad = (float)retuneTook / kBlockTicks;
 }
