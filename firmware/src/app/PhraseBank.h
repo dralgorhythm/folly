@@ -43,4 +43,30 @@ class PhraseBank {
     int cap_ = 0, n_ = 0;
 };
 
+// What PHRASE scrolls: the bank's phrases, then the ones this project made from its own steps. The bank's calls, over both.
+class PhraseShelf {
+   public:
+    PhraseShelf(const PhraseBank& bank, const Project& pj) : bank_(bank) {
+        for (uint16_t id = kOwnPhraseId0; isOwnPhrase(id); ++id)
+            if (const Phrase* ph = phraseAt(pj, id)) own_[n_++] = ph;
+    }
+    int count() const { return bank_.count() + n_; }
+    const Phrase& at(int i) const { return i < bank_.count() ? bank_.at(i) : *own_[i - bank_.count()]; }
+    int find(uint16_t id) const {
+        for (int i = 0; i < n_; ++i)
+            if (own_[i]->id == id) return bank_.count() + i;
+        return bank_.find(id);
+    }
+    int next(int from, int dir, uint8_t kind) const {
+        for (int i = from + dir; i >= 0 && i < count(); i += dir)
+            if (kind == (uint8_t)Role::None || at(i).kind == kind) return i;
+        return -1;
+    }
+
+   private:
+    const PhraseBank& bank_;
+    const Phrase* own_[cap::kOwnPhrases] = {};
+    int n_ = 0;
+};
+
 }  // namespace app

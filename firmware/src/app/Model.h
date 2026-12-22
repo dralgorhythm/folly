@@ -476,6 +476,11 @@ constexpr uint8_t metricRank(int stepInBar) {
     return stepInBar % cap::kStepsPerBar == 0 ? 0 : stepInBar % (cap::kStepsPerBar / 4) == 0 ? 1 : stepInBar % 2 == 0 ? 2 : 3;
 }
 static_assert(metricRank(0) == 0 && metricRank(4) == 1 && metricRank(6) == 2 && metricRank(7) == 3 && metricRank(16) == 0, "bar, beat, eighth, sixteenth");
+// A phrase made from a lane's own steps (design 15). Its id is kOwnPhraseId0 + k (k < cap::kOwnPhrases) and its name MINE k + 1: it lives in this
+// project alone, so scrolling never pushes it out of the table.
+constexpr uint16_t kOwnPhraseId0 = 0xff00;
+constexpr bool isOwnPhrase(uint16_t id) { return id >= kOwnPhraseId0 && id < kOwnPhraseId0 + cap::kOwnPhrases; }
+uint16_t nextOwnPhrase(const Project& pj);           // the id for a new one: a free one, else the first that no lane plays (it is replaced); 0: all are played
 bool phraseInUse(const Project& pj, uint16_t id);    // a lane of some Ground plays it (SRC_PHRASE with that id)
 // The slot that holds `ph` now: its own (same id: overwritten), a free one, or one no lane plays. -1: every slot is played (nothing changes).
 int keepPhrase(Project& pj, const Phrase& ph);

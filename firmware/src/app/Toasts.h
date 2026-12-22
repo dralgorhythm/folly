@@ -78,6 +78,9 @@
     X(PrintedLocksLost, "PRINTED, # LOCKS LOST")            \
     X(PhrasePrinted, "PHRASE PRINTED")                      \
     /* phrases (the SOURCE page) */                         \
+    X(NameKept, "@ KEPT")                                   \
+    X(NameReplaced, "@ REPLACED")                           \
+    X(KeptLocksLost, "KEPT, # LOCKS LOST")                  \
     X(PhraseTableFull, "PHRASE TABLE FULL")                 \
     /* cards and harmony */                                 \
     X(StartersMakeGrounds, "STARTERS MAKE GROUNDS")         \

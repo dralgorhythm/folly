@@ -1,8 +1,11 @@
 #include "app/modes/SourceMode.h"
 
+#include <string.h>
+
 #include "app/Harmony.h"
 #include "app/Panel.h"
 #include "app/PhraseBank.h"
+#include "app/Print.h"
 #include "app/Roles.h"
 #include "app/Theory.h"
 #include "app/modes/WorldMode.h"
@@ -20,7 +23,7 @@ const char* const kFollowNames[] = {"FREE", "KEY", "CHORD", "AUTO"};
 static_assert(sizeof(kFollowNames) / sizeof(kFollowNames[0]) == kFollows, "a name per PITCH setting");
 
 // The next phrase KIND from `k` in direction `dir` that `bank` has a phrase of (NONE: none)
-uint8_t nextKind(const PhraseBank& bank, uint8_t k, int dir) {
+uint8_t nextKind(const PhraseShelf& bank, uint8_t k, int dir) {
     for (int step = 1; step < kRoleCount; ++step) {
         const uint8_t c = (uint8_t)(((int)k + dir * step + kRoleCount) % kRoleCount);
         if (isPhraseKind(c) && bank.next(-1, 1, c) >= 0) return c;
@@ -51,7 +54,7 @@ int SourceMode::sourcePlace(const LaneHead& h) {
 const char* SourceMode::sourceName(int place) { return place >= 0 && place < kPlaces ? kPlaceNames[place] : "-"; }
 
 int SourceMode::bankNeighbour(int dir, uint8_t kind) const {
-    const PhraseBank& bank = p_.phrases();
+    const PhraseShelf bank(p_.phrases(), p_.project());
     const int at = bank.find(p_.lane().phrase);
     if (dir == 0) return at;
     int i = bank.next(at < 0 ? (dir > 0 ? -1 : bank.count()) : at, dir, kind);
@@ -60,7 +63,7 @@ int SourceMode::bankNeighbour(int dir, uint8_t kind) const {
 }
 
 void SourceMode::take(int bi) {
-    const PhraseBank& bank = p_.phrases();
+    const PhraseShelf bank(p_.phrases(), p_.project());
     if (bi < 0 || bi >= bank.count()) return;
     const Phrase& ph = bank.at(bi);
     if (!p_.takePhrase(p_.ps.sel, ph)) { p_.say(Toast::PhraseTableFull); return; }
@@ -72,6 +75,29 @@ void SourceMode::take(int bi) {
         return;
     }
     p_.say(now ? Toast::NameNow : Toast::NameAtBar, ph.name);
+}
+
+// Nine dots + three bars: the lane's own steps become a phrase of this project, one more on the PHRASE knob of every lane. The lane plays on as it
+// was, and its own SOURCE knob turned to PHRASE finds the new one.
+bool SourceMode::key(Key k) {
+    if (k != Key::Ok || !p_.ps.shift) return false;
+    LaneHead& h = p_.lane();
+    if (h.source != SRC_STEPS && h.source != SRC_EUCLID) { p_.say(Toast::OwnStepsOnly); return true; }
+    Phrase ph;
+    int lost = 0;
+    if (!stepsToPhrase(p_.pattern(), p_.ps.sel, (uint8_t)p_.sound().role, p_.isSamplerPart(p_.ps.sel), ph, lost)) { p_.say(Toast::LaneEmpty, p_.ps.sel + 1); return true; }
+    ph.id = nextOwnPhrase(p_.project());
+    const bool replaces = findPhrase(p_.project(), ph.id) >= 0;
+    Str<kPhraseName> name;
+    name.add("MINE ").num(ph.id - kOwnPhraseId0 + 1);
+    memcpy(ph.name, name.c_str(), (size_t)name.n + 1);
+    p_.undoing().name("KEEP PHRASE");
+    if (!ph.id || !p_.takePhrase(p_.ps.sel, ph)) { p_.say(Toast::PhraseTableFull); return true; }
+    h.rotate = 0;
+    h.rate = PR_NORMAL;
+    if (lost) p_.say(Toast::KeptLocksLost, lost); else p_.say(replaces ? Toast::NameReplaced : Toast::NameKept, ph.name);
+    p_.dirty();
+    return true;
 }
 
 void SourceMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
@@ -114,7 +140,7 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
             const Phrase* ph = phraseAt(p_.project(), h.phrase);
             if (!ph) { c.value.add("NONE"); return true; }
             c.value.add(ph->name);
-            const PhraseBank& bank = p_.phrases();
+            const PhraseShelf bank(p_.phrases(), p_.project());
             const int at = bank.find(h.phrase);
             if (at >= 0) {
                 int nth = 0, of = 0;
@@ -239,7 +265,7 @@ bool SourceMode::apply(const Bind& bd, int d) {
         }
         case Kind: {
             const Phrase* ph = phraseAt(p_.project(), h.phrase);
-            const PhraseBank& bank = p_.phrases();
+            const PhraseShelf bank(p_.phrases(), p_.project());
             const uint8_t k = nextKind(bank, ph ? ph->kind : (uint8_t)Role::None, sg);
             if (k != (uint8_t)Role::None) take(bank.next(-1, 1, k));
             return true;

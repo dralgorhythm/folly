@@ -376,13 +376,19 @@ bool phraseInUse(const Project& pj, uint16_t id) {
     return false;
 }
 
+uint16_t nextOwnPhrase(const Project& pj) {
+    for (uint16_t id = kOwnPhraseId0; isOwnPhrase(id); ++id) if (findPhrase(pj, id) < 0) return id;
+    for (uint16_t id = kOwnPhraseId0; isOwnPhrase(id); ++id) if (!phraseInUse(pj, id)) return id;
+    return 0;
+}
+
 int keepPhrase(Project& pj, const Phrase& ph) {
     if (!ph.id) return -1;
     int at = findPhrase(pj, ph.id);
     for (int i = 0; i < cap::kProjectPhrases && at < 0; ++i)
         if (!pj.phrases[i].id) at = i;
     for (int i = 0; i < cap::kProjectPhrases && at < 0; ++i)
-        if (!phraseInUse(pj, pj.phrases[i].id)) at = i;
+        if (!isOwnPhrase(pj.phrases[i].id) && !phraseInUse(pj, pj.phrases[i].id)) at = i;
     if (at < 0) return -1;
     pj.phrases[at] = ph;
     sanitize(pj.phrases[at]);

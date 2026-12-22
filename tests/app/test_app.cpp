@@ -6378,6 +6378,46 @@ static void testStepKnobs() {
     r.turn(1, 1); ok(h.source == SRC_EUCLID && !r.cell(2).dis, "HITS makes a rhythm, and ROTATE turns it round");
 }
 
+// M13: a lane's own steps kept as a phrase of the project: every lane can scroll to it, and it plays the hits the steps played
+static void testOwnPhrase() {
+    Rig r;
+    r.key(Key::Osc2);
+    Ground& g = r.pj->grounds[r.tp.pat];
+    LaneHead &a = g.lanes[0], &b = g.lanes[1];
+    a.source = SRC_EUCLID; a.len = 12; a.euK = 5; a.euR = 0;
+    stepAt(g, 0, 1).flags ^= kStepOn; stepAt(g, 0, 1).micro = 4; stepAt(g, 0, 1).energy = packEnergy(EN_BREAK, EN_PEAK, 3);
+    r.shiftKey(Key::Ok);
+    const Phrase* ph = phraseAt(*r.pj, kOwnPhraseId0);
+    ok(ph && ph->len == 12 && has(r.toast(), "MINE 1 KEPT") && a.source == SRC_EUCLID, "kept, and the lane plays on: " + r.toast());
+    int wrong = 0;
+    for (int i = 0; ph && i < 12; ++i) wrong += stepOn(ph->steps[i]) != stepPlays(g, 0, i, false);
+    ok(ph && !wrong && ph->steps[1].micro == 4 && ratchet(ph->steps[1]) == 3, "its hits are the rhythm's and the taps', nudge and ratchet with them: " + std::to_string(wrong));
+    r.key(Key::SongK); ok(!phraseAt(*r.pj, kOwnPhraseId0), "one UNDO takes it out");
+    r.shiftKey(Key::Ok);
+    while (r.val(0) != "PHRASE") r.turn(0, 1);
+    ok(a.phrase == kOwnPhraseId0 && r.val(2) == "MINE 1", "SOURCE turned to PHRASE: the lane plays its own: " + r.val(2));
+    r.shiftKey(Key::Ok); ok(has(r.toast(), "LANE'S STEPS"), "a phrase lane has no steps of its own to keep: " + r.toast());
+    r.ui->layerDown(1); r.ui->layerUp(1);
+    r.pj->sounds[1].role = r.pj->sounds[0].role;
+    b.source = SRC_PHRASE; b.phrase = 0;
+    const uint8_t kind = phraseAt(*r.pj, kOwnPhraseId0)->kind;
+    ok(r.ui->takePhrase(1, r.ui->phrases().at(r.ui->phrases().next(-1, 1, kind))), "another lane on the bank's first of that kind");
+    r.turn(2, -1); ok(b.phrase == kOwnPhraseId0 && b.len == 12, "one click back round the end, and it plays MINE 1 too");
+    // the table: eight of them, and scrolling can't push one out
+    a.source = SRC_STEPS; b.source = SRC_STEPS;
+    r.ui->layerDown(0); r.ui->layerUp(0);
+    for (int i = 1; i < cap::kOwnPhrases; ++i) r.shiftKey(Key::Ok);
+    ok(has(r.toast(), "MINE 8 KEPT"), "eight: " + r.toast());
+    for (int i = 0; i < r.ui->phrases().count(); ++i) r.ui->takePhrase(1, r.ui->phrases().at(i));
+    int own = 0;
+    for (int k = 0; k < cap::kOwnPhrases; ++k) own += findPhrase(*r.pj, (uint16_t)(kOwnPhraseId0 + k)) >= 0;
+    ok(own == cap::kOwnPhrases, "the whole bank scrolled past, all eight still there");
+    b.source = SRC_PHRASE; b.phrase = kOwnPhraseId0;
+    r.shiftKey(Key::Ok); ok(has(r.toast(), "MINE 2 REPLACED"), "a ninth takes the first no lane plays, and says so: " + r.toast());
+    g.lanes[0].euK = 0; for (int i = 0; i < a.len; ++i) stepAt(g, 0, i).flags = 0;
+    r.shiftKey(Key::Ok); ok(has(r.toast(), "IS EMPTY"), "nothing to keep: " + r.toast());
+}
+
 static void testSourceKnobs() {
     Rig r;
     r.key(Key::Osc2);
@@ -6408,6 +6448,7 @@ static void testSourceKnobs() {
 int main() {
     shippedPresets();
     testStepKnobs();
+    testOwnPhrase();
     testSourceKnobs();   // the library, as the card would give it
     testPhrasePrint();
     testBrowseEngines();

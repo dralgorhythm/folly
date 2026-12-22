@@ -178,7 +178,7 @@ Every lane has a source, and {{key:SOURCE}} is where you choose it.
 - `EUCLID`: a number of hits, spread evenly.
 - `WORLD A` and `WORLD B`: one of the two worlds in this Ground.
 - `FOLLOW`: another lane's hits.
-- `PHRASE`: a ready-made part that fits the key.
+- `PHRASE`: a ready-made part that fits the key, or one of your own: on a lane that plays steps, {{key:SHIFT}} + {{key:OK}} keeps them as `MINE 1`, and any lane in this song can play it.
 
 {{screen:SOURCE EUCLID|With EUCLID}}
 {{screen:SOURCE WORLD A|With a world}}

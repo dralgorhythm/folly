@@ -216,6 +216,7 @@ static app::keymap::Where whereOf(Place pl, int face) {
         case Place::Step: return Where::Step;
         case Place::Info: return face == 0 ? Where::Harmony : Where::Any;
         case Place::Mix: return Where::Mix;
+        case Place::Source: return Where::Source;
         case Place::Deck: return face == Ui::kDeckSong ? Where::Deck : Where::Table;
         case Place::Memory: return Where::Projects;
         case Place::File: return Where::Sounds;

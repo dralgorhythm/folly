@@ -59,6 +59,7 @@
   {"key": 8, "how": "SHIFT +", "where": "HARMONY", "does": "the slot cursor on one slot", "built": true},
   {"key": 7, "how": "press", "where": "anywhere", "does": "HOME, SOURCE, MIX, LISTEN: open the sound of the lane picked", "built": true},
   {"key": 7, "how": "SHIFT +", "where": "EXCITE, BODY, COLOUR", "does": "save the lane's sound as a preset", "built": true},
+  {"key": 7, "how": "SHIFT +", "where": "SOURCE", "does": "keep the lane's own steps as a phrase of this song (MINE 1 to 8), for any lane's PHRASE knob", "built": true},
   {"key": 7, "how": "press", "where": "STEP", "does": "the step under the cursor on or off", "built": true},
   {"key": 7, "how": "press", "where": "HARMONY", "does": "BORROW the slot's chord from the parallel scale, or put it back in key", "built": true},
   {"key": 7, "how": "SHIFT +", "where": "HARMONY", "does": "TURNAROUND on or off: the last bar of a held FILL plays the V, and the bar line it drops on the I", "built": true},
