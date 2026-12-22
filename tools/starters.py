@@ -19,6 +19,8 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
     bpm, swing (none|light|medium|heavy), energy (low|mid|high: the resting Energy), poles ("Dust + Haunt", design 16.11; "none")
     world_a, world_b   a world's name (design T9) or null; a = {preset, knobs, hear, seed, mischief, quantize, cycle} sets slot A up
     bars               the Ground's length, 1..4 (a lane holds 64 steps)
+    level              every lane's LEVEL when it starts a song, 0.1 dB (default 0): what brings the twelve within 3 dB of each other.
+                       tests/app/test_starter_level.cpp measures it and prints each one's loudness
     key, scale         the key's note (app/Theory.h kNoteNames, sharps) and a kScales name: the project's, when the Starter starts one (H06)
     progression        {chords, rate, stack, spread, wander}: up to 8 degrees as numerals I..VII (case is ignored: the scale gives each
                        its quality; a trailing * borrows it from the parallel major or minor), bars per chord, STACK, SPREAD, WANDER
@@ -26,7 +28,8 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
                        ones that change this Starter: tests/play/test_starters.cpp fails a card that moves neither a hit nor a sound
     lanes              in lane order (lane 1 first), at most the kit's sounds; the rest play nothing. Each (its sound is the kit's):
         pitch          free|key|chord: what PITCH follows, when not what the kit's sound's role says
-        hits           X accent, x hit, o ghost, 2 3 4 a ratchet of that many, . rest; repeated over `len` steps (default the Ground's)
+        hits           X accent, x hit, o ghost, 2 3 4 a ratchet of that many, y a hit on every second pass of the lane,
+                       z on every fourth (the turnaround that keeps a loop from standing still), . rest; repeated over `len` steps (default the Ground's)
         notes          one per hit, repeated: scale degrees on a KEY lane, chord tones on a CHORD lane, semitones on a FREE one
         root gate micro prob mute base range  as the lane head and steps name them (app/Model.h lim::)
         chord          a chord name (app/Theory.h kChords) on every hit: a CHORD lane then plays the Ground's chord voiced, a KEY lane
@@ -52,11 +55,12 @@ REST = {"low": "EN_BREAK", "mid": "EN_GROUND", "high": "EN_LIFT"}
 POLES = ("Dust", "Haunt", "Glitch")
 COMBINE = {"world": "COMB_WORLD", "both": "COMB_BOTH", "agree": "COMB_AGREE", "silence": "COMB_STEPS_SILENCE"}
 FOLLOW = {"free": 0, "key": 1, "chord": 2}   # app::Follow (Theory.h)
-HITS = set("Xxo.234")
+HITS = set("Xxo.234yz")
 LANES, MAX_STEPS, STEPS_PER_BAR, VOICES, KNOBS, CHANNELS = 10, 64, 16, 16, 4, 8   # core/Capacity.h
 NOTE, ROOT, GATE, MICRO, PROB, BASE, RANGE, KNOB = (-24, 24), (12, 108), (1, 127), (-12, 11), (0, 100), (-21, 21), (0, 14), (0, 127)
 SET_COLOUR = 0x80   # app/Starters.h kSetColour
 HAND_CARDS = (3, 5)   # cards a Starter deals (the hand has a slot per lane key)
+LEVEL = (-60, 60)   # a Starter's level, 0.1 dB: COLOUR LEVEL goes no higher
 CHORD_SLOTS = 8     # core/Capacity.h kChordSlots
 NUMERALS = ("I", "II", "III", "IV", "V", "VI", "VII")
 
@@ -257,6 +261,7 @@ def check(deck, kits, fw):
             for k in hand:
                 if k not in playable(deck):
                     errs.append("%s: hand card %r is not a Dare or a Move in the deck" % (tag, k))
+        in_range(tag, "level", b.get("level", 0), LEVEL, errs)
         bars = b.get("bars")
         if not isinstance(bars, int) or not 1 <= bars <= MAX_STEPS // STEPS_PER_BAR:
             errs.append("%s: bars is 1..%d" % (tag, MAX_STEPS // STEPS_PER_BAR)); bars = 1
@@ -395,8 +400,8 @@ def table(deck, kits, fw):
                 snd["sound"] + (" on %s" % name + (" (not built: its steps)" if not on_world else "") if w else "")))
         pr = b["progression"]
         slots = ["{%d, %s}" % (d, "kSlotBorrow" if bor else "0") for d, bor in map(degree, pr["chords"])]
-        defs.append("    {%d, %s, %d, %d, %d, %s, %d, %d, %d, {%s}, %d, %d, {%s}, %d, %d, %d, %d, %d, {%s}},   // %s %s, %s; %s %s %s; hand %s" % (
-            c["id"], cstr(c["name"].upper()), b["kit"], b["bpm"], SWING[b["swing"]], REST[b["energy"]], bars, lane0, len(b["lanes"]), ", ".join(worlds),
+        defs.append("    {%d, %s, %d, %d, %d, %d, %s, %d, %d, %d, {%s}, %d, %d, {%s}, %d, %d, %d, %d, %d, {%s}},   // %s %s, %s; %s %s %s; hand %s" % (
+            c["id"], cstr(c["name"].upper()), b["kit"], b.get("level", 0), b["bpm"], SWING[b["swing"]], REST[b["energy"]], bars, lane0, len(b["lanes"]), ", ".join(worlds),
             fw["notes"].index(b["key"]), fw["scales"].index(b["scale"]), ", ".join(slots), len(slots), pr.get("rate", 1),
             pr.get("stack", 0), pr.get("spread", 0), pr.get("wander", 0),
             ", ".join(str(playable(deck)[k]) for k in b["hand"]),
@@ -463,7 +468,7 @@ def self_test(deck, kits, fw):
         "no such kit": lambda d, k: brief(d, "S01").__setitem__("kit", 99),
         "more lanes than sounds": lambda d, k: kit_by_id(k, 9).__setitem__("sounds", kit_by_id(k, 9)["sounds"][:2]),
         "a sound field on a lane": lambda d, k: lane(d, "S01", 0).__setitem__("sound", "Drum/KICK"),
-        "bad hit": lambda d, k: lane(d, "S01", 0).__setitem__("hits", "x..y"),
+        "bad hit": lambda d, k: lane(d, "S01", 0).__setitem__("hits", "x..q"),
         "long lane": lambda d, k: lane(d, "S01", 0).__setitem__("len", 65),
         "note out of range": lambda d, k: lane(d, "S01", 0).__setitem__("notes", [40]),
         "empty steps lane": lambda d, k: lane(d, "S09", 0).__setitem__("hits", "...."),
