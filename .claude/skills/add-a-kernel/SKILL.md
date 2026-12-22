@@ -1,6 +1,6 @@
 ---
 name: add-a-kernel
-description: How to add a world (rhythm kernel) or an engine (sound kernel) to Nemesis as a registry row and one file, with its tests, bounds and cost. Use when writing or changing anything under firmware/src/worlds/ or firmware/src/engines/.
+description: Checklist for a world or an engine: contract, tests, bounds, cost. Use when writing or changing anything under firmware/src/worlds/ or firmware/src/engines/.
 ---
 
 # add-a-kernel
