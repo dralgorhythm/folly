@@ -6,6 +6,7 @@
 #include <nemesis/dsp/CathodeVoiceEngine.h>
 #include <nemesis/dsp/WavetableOscillator.h>
 
+#include "core/capacity/Voices.h"
 #include "app/Model.h"
 #include "app/WaveLib.h"
 #include "audio/Sounds.h"

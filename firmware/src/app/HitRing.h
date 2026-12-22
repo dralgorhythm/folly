@@ -6,6 +6,7 @@
 #pragma once
 #include <stdint.h>
 
+#include "core/capacity/Hand.h"
 #include "core/Capacity.h"
 #include "core/Tick.h"
 

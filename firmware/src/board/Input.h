@@ -5,6 +5,7 @@
 
 #include <atomic>
 
+#include "core/capacity/Hand.h"
 #include "board/Knob.h"
 #include "board/Recovery.h"
 #include "core/Capacity.h"

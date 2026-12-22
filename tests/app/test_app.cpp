@@ -11,6 +11,7 @@
 #include <map>
 #include <vector>
 
+#include "core/capacity/Hand.h"
 #include "SaveTo.h"
 #include "CardLib.h"
 #include "PresetHost.h"
