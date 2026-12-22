@@ -4810,6 +4810,16 @@ static void testMidiExport() {
         for (size_t i = 0; i + 1 < f3.notes.size(); ++i) over += f3.notes[i].off > f3.notes[i + 1].on;
         ok(!f3.bad && f3.notes.size() == 8 && over == 0, "a repeated note ends before it starts again: " + std::to_string(over));
 
+        makeNewProject(*q); q->bpm = 120; q->swing = 0;   // lanes 8 to 10 start on one channel: a lead put on lane 9 is its notes, a kick on lane 8 its trigger note
+        q->sounds[7].role = (uint8_t)Role::Kick; q->sounds[8].role = (uint8_t)Role::Lead;
+        for (const int l : {7, 8}) for (const int s : {0, 4, 8}) { auto e = laneEd(*q, 0, l); q->grounds[0].lanes[l].pitch = (uint8_t)Follow::Free; e.root = 60; e.st[s].ov = 1; e.st[s].note = (int8_t)s; }
+        q->grounds[0].bars = 1;
+        MemSink e4; *work = *q; writeSongMidi(*work, 0, lib, e4); MidiFile f4(e4.bytes);
+        std::set<int> kick, lead, lanes;
+        for (const Sound& so : q->sounds) lanes.insert(so.midiCh - 1);
+        for (const MidiNote& n : f4.notes) (n.ch == 9 ? kick : lead).insert(n.note), ok(n.ch == 9 || !lanes.count(n.ch), "a tune's channel is no other lane's: " + std::to_string(n.ch + 1));
+        ok(q->sounds[8].midiCh == 10 && kick == std::set<int>{36} && lead == std::set<int>{60, 64, 68}, "a lead on the drums' channel keeps its notes in the file: " + std::to_string(lead.size()));
+
         delete q;
     }
     laneEd(*pj, 0, 0).mute = 1;
