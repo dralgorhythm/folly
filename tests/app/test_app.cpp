@@ -610,6 +610,15 @@ static void testGroundPace() {
     ok(r.pj->grounds[2].bpm == 90, "OWN again changes nothing");
     r.turn(6, -1);
     ok(r.pj->grounds[2].bpm == kFollowBpm && r.pj->grounds[2].swing == kFollowSwing && r.val(6) == "SONG" && r.pj->bpm == 120, "SONG: it follows the project again");
+    // L9: OWN while a card holds the project's swing for this Ground
+    r.pj->swing = 4;
+    const uint16_t none[cap::kLanes] = {};
+    const CardCtx c{2, 0, none};
+    ok(r.tp.cards.land(*r.pj, cardId("M06"), c) && r.pj->swing == 22, "(Loosen Up is down on Ground 3: the project's swing is the card's)");
+    r.turn(6, 1);
+    ok(r.pj->grounds[2].swing == 22 && r.pj->swing == 4, "TEMPO OWN under a card: what is heard stays, and the project's swing is its own again");
+    r.tp.cards.lift(*r.pj, CardSlot::When, c);
+    ok(r.pj->grounds[2].swing == 4 && r.pj->swing == 4, "the card lifts: the Ground's own swing is the value under it, not the card's");
 }
 
 static void testTableFace() {

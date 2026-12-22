@@ -364,6 +364,20 @@ class CardTable {
         for (int s = 0; s < kTableSlots; ++s)
             for (int i = 0; i < t_[s].n; ++i) trade(pj, t_[s], t_[s].moves[i], held[s][i], false);
     }
+    // Ground `gi`, which follows the project's swing, gets its own (TEMPO OWN, L9). A card that holds the project's swing for this Ground holds
+    // the Ground's from here: what is heard does not jump, the project's is its own again, and the lift leaves the Ground the value under the card.
+    DBOY_COLD void swingOwn(Project& pj, int gi) {
+        int held = 0;
+        for (CardOnTable& t : t_)
+            for (int i = 0; t.id && t.ground == gi && i < t.n; ++i) {
+                CardMove& m = t.moves[i];
+                if (m.what != CardDo::Swing || !m.index) continue;
+                pj.swing = (uint8_t)(pj.swing - m.did);
+                m.index = 0;
+                held += m.did;
+            }
+        pj.grounds[gi].swing = (uint8_t)(pj.swing + held);
+    }
     // Every card off, as a lift, and nothing comes back: `pj` has its own values again (app/Performers.h: TEMP has gone home before).
     DBOY_COLD void home(Project& pj) {
         for (CardOnTable& t : t_) if (t.id) undo(pj, t, nullptr);

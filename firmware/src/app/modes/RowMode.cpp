@@ -93,7 +93,10 @@ bool RowMode::apply(const Bind& bd, int d) {
         }
         else if (d > 0) {   // OWN: what is heard now becomes the Ground's, so nothing jumps
             if (g.bpm == kFollowBpm) g.bpm = pj.bpm;
-            if (g.swing == kFollowSwing) g.swing = pj.swing;
+            if (g.swing == kFollowSwing) {
+                const AudioHold hold(p_.engine());   // (a card may hold the project's swing: it holds the Ground's from here)
+                p_.transport().cards.swingOwn(pj, ground());
+            }
         } else { g.bpm = kFollowBpm; g.swing = kFollowSwing; }
         p_.dirty();
         return true;
