@@ -248,7 +248,7 @@ void BrowseMode::load() {
         {   // the engine, its values, COLOUR, the sends and the amp change together (the audio reads them every block)
             const AudioHold hold(p_.engine());
             if (other) v10::setEngine(pj, pi, to, engines::paramsOf);   // (the lane's locks of the old engine's values go, as switching engines does)
-            applyPresetSound(so.engine, so.params, so.colour, it);
+            applyPresetSound(so.engine, so.params, so.colour, it, &so.trim);
             pj.fx = nf;
             for (int e = 0; e < kSendsUsed; ++e) setSend(pj, pi, e, sends[e]);   // (after the sound's COLOUR: DELAY and REVERB live there)
         }

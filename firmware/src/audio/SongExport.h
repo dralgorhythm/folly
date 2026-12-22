@@ -58,7 +58,7 @@ class SongExport {
     int kind_ = 0, song_ = 0, lane_ = -1, stem_ = 0, stems_ = 0;
     uint8_t lanes_[app::kLanes] = {};
     uint8_t savedPat_ = 0, savedSong_ = 0, savedRow_ = 0, savedRep_ = 0;
-    int8_t savedNext_ = -1;
+    int8_t savedNext_ = -1, savedStart_ = -1;
     bool savedDegrade_ = true, drain_ = false;
     uint32_t drained_ = 0;
     int missing_ = 0;

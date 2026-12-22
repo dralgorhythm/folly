@@ -325,7 +325,7 @@ async function exportPanel() {
   await click("#start");
   await until("Nemesis.started", 6000, "the audio to start");
   await click(plateSel("PROJECTS")); await sleep(150);
-  await wheel(plateSel("B1"), -40, 40); await sleep(200);
+  await wheel(plateSel("B1"), -40, 100); await sleep(200);   // (well past the list's length: it stops at the last row)
   await until(`window.__st[${WS.projSub}] === 2`, 3000, "PROJECTS' last row, EXPORT");
   const made = async (name, n, press = true) => {
     const was = await ev(`Nemesis.exports.length`);

@@ -33,8 +33,9 @@ struct Lane {
     engines::HitCtx ctx{kSr, nullptr, nullptr, nullptr};
     engines::ModIn mod{};
     uint8_t lane = 0;
-    explicit Lane(const engines::EngineDesc& desc, const int16_t* values, uint8_t laneNo = 0, const app::SampleLib* lib = nullptr)
+    explicit Lane(const engines::EngineDesc& desc, const int16_t* values, uint8_t laneNo = 0, const app::SampleLib* lib = nullptr, const audio::WaveBanks* banks = nullptr)
         : d(desc), arena(desc.arenaBytes), lane(laneNo) {
+        ctx.banks = banks;
         if (d.flags & engines::kNeedsSamples) ctx.samples = lib ? lib : samples();
         std::memset(patch, 0, sizeof patch);
         std::memset(voice, 0, sizeof voice);

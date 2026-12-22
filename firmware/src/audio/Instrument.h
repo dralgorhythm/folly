@@ -362,6 +362,11 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int16_t previewValues_[cap::kSoundParams] = {};
     bool previewOwn_ = false;   // the preset is the lane's engine's: its notes play previewValues_ (else the lane's own sound)
     int previewPart_ = -1;
+    int previewLane_ = -1;       // the lane of the last preview: it keeps the preset's trim while the notes ring
+    int16_t previewTrim_ = 0;
+    int16_t seenTrim_[app::kSounds] = {};
+    int16_t playedTrim(int p) const;
+    float laneGain(int p, const int16_t* colour) const;   // LEVEL over the trim
     PreviewNote preview_[3];
     uint64_t clock_ = 0;
 

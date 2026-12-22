@@ -137,17 +137,18 @@ struct EnginePreset {
     Role role;
     const char* const* name;   // the engine table's own (pointers, so this table is constant data)
     const int16_t* v;          // the engine's values, all of its nParams
+    int16_t trim;              // its loudness match, 0.1 dB (tools/card_levels.py measures it against the role's target)
 };
-#define ROW(ns, u, i, role) {core::unit::u, Role::role, &engines::ns::kPresets[i].name, engines::ns::kPresets[i].v}
+#define ROW(ns, u, i, role, trim) {core::unit::u, Role::role, &engines::ns::kPresets[i].name, engines::ns::kPresets[i].v, trim}
 const EnginePreset kEnginePresets[] = {
-    ROW(drum, Drum, 0, Kick), ROW(drum, Drum, 1, Snare), ROW(drum, Drum, 2, Snare), ROW(drum, Drum, 3, Tom),                     // KICK SNARE CLAP TOM
-    ROW(metal, Metal, 0, Hat), ROW(metal, Metal, 1, Hat), ROW(metal, Metal, 2, Ride), ROW(metal, Metal, 3, Perc),                // CLOSED HAT OPEN HAT CYMBAL COWBELL
-    ROW(metal, Metal, 4, Perc),                                                                                                  // BELL
-    ROW(fm, Fm, 0, Lead), ROW(fm, Fm, 1, Bass), ROW(fm, Fm, 2, Lead), ROW(fm, Fm, 3, Chord),                                     // BELL BASS PLUCK CHORD
-    ROW(modal, Modal, 0, Tom), ROW(modal, Modal, 1, Perc), ROW(modal, Modal, 2, Perc), ROW(modal, Modal, 3, Lead),               // TOM CONGA WOOD MARIMBA
-    ROW(modal, Modal, 4, Lead),                                                                                                  // BELL
-    ROW(string, String, 0, Lead), ROW(string, String, 1, Bass), ROW(string, String, 2, Lead), ROW(string, String, 3, Lead),     // PLUCK BASS PIPE MUTE
-    ROW(grain, Grain, 0, Pad), ROW(grain, Grain, 1, Pad), ROW(grain, Grain, 2, Perc), ROW(grain, Grain, 3, Perc),               // FROST HAZE STUTTER GRAVEL
+    ROW(drum, Drum, 0, Kick, -110), ROW(drum, Drum, 1, Snare, -145), ROW(drum, Drum, 2, Snare, -110), ROW(drum, Drum, 3, Tom, -150), // KICK SNARE CLAP TOM
+    ROW(metal, Metal, 0, Hat, -200), ROW(metal, Metal, 1, Hat, -195), ROW(metal, Metal, 2, Ride, -215), ROW(metal, Metal, 3, Perc, -205), // CLOSED HAT OPEN HAT CYMBAL COWBELL
+    ROW(metal, Metal, 4, Perc, -125), // BELL
+    ROW(fm, Fm, 0, Lead, -220), ROW(fm, Fm, 1, Bass, -155), ROW(fm, Fm, 2, Lead, -230), ROW(fm, Fm, 3, Chord, -210), // BELL BASS PLUCK CHORD
+    ROW(modal, Modal, 0, Tom, -20), ROW(modal, Modal, 1, Perc, -165), ROW(modal, Modal, 2, Perc, -195), ROW(modal, Modal, 3, Lead, -225), // TOM CONGA WOOD MARIMBA
+    ROW(modal, Modal, 4, Lead, -145), // BELL
+    ROW(string, String, 0, Lead, -115), ROW(string, String, 1, Bass, -80), ROW(string, String, 2, Lead, -200), ROW(string, String, 3, Lead, -155), // PLUCK BASS PIPE MUTE
+    ROW(grain, Grain, 0, Pad, -190), ROW(grain, Grain, 1, Pad, -230), ROW(grain, Grain, 2, Perc, -170), ROW(grain, Grain, 3, Perc, -160), // FROST HAZE STUTTER GRAVEL
 };
 #undef ROW
 constexpr int kEngineRows = (int)(sizeof kEnginePresets / sizeof kEnginePresets[0]);
@@ -609,7 +610,7 @@ void migratePages(int16_t pg[kSynthPages][kParamsPerPage]) {
     }
 }
 
-bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t colour[cap::kColourParams], int id) {
+bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t colour[cap::kColourParams], int id, int16_t* trim) {
     if (engine == core::kNoUnit || presetEngine(id) != engine || !presetReady(id)) return false;
     const CacheSlot* s = builtin(id) ? nullptr : cacheFind(id);
     if (const EnginePreset* r = builtinRow(id)) {
@@ -621,9 +622,10 @@ bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t 
         memcpy(params, s->rec.v, sizeof(s->rec.v));
         if (s->rec.sampleAt >= 0) params[0] = s->rec.sampleAt;
     }
-    // COLOUR: the preset's (the built-in presets: its defaults), but the lane's PAN, and the lane's LEVEL unless the preset carries its own (PM_LEVEL)
+    // COLOUR: the preset's (the built-in presets: its defaults), but the lane's PAN and LEVEL; its own LEVEL (PM_LEVEL) is its trim
     const int16_t pan = colour[engines::colour::PAN];
-    const int16_t level = s && (s->rec.mask & PM_LEVEL) ? s->rec.colour[engines::colour::LEVEL] : colour[engines::colour::LEVEL];
+    const int16_t level = colour[engines::colour::LEVEL];
+    if (trim) *trim = !s ? builtinRow(id)->trim : s->rec.mask & PM_LEVEL ? s->rec.colour[engines::colour::LEVEL] : 0;
     if (s) memcpy(colour, s->rec.colour, sizeof(s->rec.colour));
     else {
         PresetRecord d;

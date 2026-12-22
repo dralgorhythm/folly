@@ -10,12 +10,20 @@ content/prism-migrated, and the CATHODE original in git history). Run after each
 """
 import csv
 import os
-import shutil
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from card_levels import leveled  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MIG = os.path.join(ROOT, "content/prism-migrated")
 CATHODE_ENGINE = 1   # core::unit::Cathode, in a version 2 file's engine field; a version 1 file (148 bytes) is CATHODE too
+
+
+def translation(folder, mig):
+    """The card's file for a translation: with its trim (tools/card_levels.py), but in candidates, which no card gets."""
+    b = open(mig, "rb").read()
+    return b if folder == "candidates" else leveled(b)
 
 
 def is_cathode(path):
@@ -38,11 +46,11 @@ def main():
             want = str(int(name.split(" ")[0])) in passing
             have = os.path.exists(path)
             if check:
-                if want != have or (want and open(mig, "rb").read() != open(path, "rb").read()):
+                if want != have or (want and translation(folder, mig) != open(path, "rb").read()):
                     bad.append(f"{folder}/{name}")
                 continue
-            if want and (not have or open(mig, "rb").read() != open(path, "rb").read()):
-                shutil.copyfile(mig, path)
+            if want and (not have or translation(folder, mig) != open(path, "rb").read()):
+                open(path, "wb").write(translation(folder, mig))
                 moved += 1
             elif not want and have:
                 os.remove(path)
