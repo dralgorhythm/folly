@@ -133,7 +133,6 @@ The knobs turn the step in the white frame. On an empty step, the first turn put
 {{knobs:STEP/STEPS}}
 
 A step drawn faint is left out right now, by its {{knob:STEP/ENERGY}} or by {{knob:STEP/PLAYS}}.
-
 ### Play it in
 While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all, and stays when the bar comes round. Press {{key:REC}} again to stop recording; {{key:STOP}} ends it too. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want. It writes on lanes that play their own steps: one that plays a world or a phrase says so instead. When the whole song plays, {{key:REC}} does something else: {{ref:song}} tells you what.
 
