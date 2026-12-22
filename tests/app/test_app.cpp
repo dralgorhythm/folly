@@ -4276,14 +4276,14 @@ static void testSampleBrowser() {
     {   // more folders than the old table held: each stays its own
         SampleLib* lib = new SampleLib;
         std::vector<int> c;
-        for (int i = 0; i < 40; ++i) { char n[12]; snprintf(n, sizeof n, "F%d", i); c.push_back(lib->addCategory(n)); }
+        for (int i = 0; i < 56; ++i) { char n[12]; snprintf(n, sizeof n, "F%d", i); c.push_back(lib->addCategory(n)); }
         std::sort(c.begin(), c.end());
-        ok(std::unique(c.begin(), c.end()) == c.end(), "forty folders are forty categories");
+        ok(std::unique(c.begin(), c.end()) == c.end(), "fifty-six folders are fifty-six categories");
         delete lib;
     }
     {   // more folders than there are places: the takes keep theirs
         SampleLib* lib = new SampleLib;
-        for (int i = 0; i < 60; ++i) { char n[12]; snprintf(n, sizeof n, "F%d", i); lib->addCategory(n); }
+        for (int i = 0; i < kMaxSampleCats + 12; ++i) { char n[12]; snprintf(n, sizeof n, "F%d", i); lib->addCategory(n); }
         const int rec = lib->addCategory("REC");
         ok(rec == kMaxSampleCats - 1 && !strcmp(lib->cats[rec], "REC"), "REC has a place with every other one taken");
         ok(lib->addCategory("REC") == rec && lib->addCategory("LATE") == rec - 1, "and a folder after it lands in the last folder, not in REC");
