@@ -14,6 +14,7 @@
 #include "app/KitSwap.h"
 #include "app/Looper.h"
 #include "app/Performers.h"
+#include "app/ProjectParts.h"
 #include "app/Print.h"
 #include "app/MidiMap.h"
 #include "app/Slicer.h"
@@ -2078,7 +2079,7 @@ void Ui::undoNow(bool again) {
     uint32_t later = idleGrounds();
     if (temp_.byPedal())   // (a Ground it still holds a value on goes back with the first part)
         for (int i = 0; i < tp_.temp.n; ++i)
-            if (const uint32_t g = (tp_.temp.e[i].off - (uint32_t)offsetof(Project, grounds)) / (uint32_t)sizeof(Ground); g < (uint32_t)kGrounds) later &= ~(1u << g);
+            if (const uint32_t g = (uint32_t)parts::groundOf(tp_.temp.e[i].off); g < (uint32_t)kGrounds) later &= ~(1u << g);
     if (t.kind == Undo::Kind::Delete && !card_.saveSlot(t.slot, undo_.gone())) {   // the only copy there is: it can be tried again
         say(card_.cardProblem() != Toast::None ? card_.cardProblem() : Toast::NotUndone);
         return;
@@ -2710,7 +2711,7 @@ void Ui::tick() {
 // A loop's points are searched for the project's own knobs. What the song, a take or a pedal moves plays from where the knobs stand: a search takes
 // tens of ms and lands when it can, so a sweep would never end one, and the song would play another loop the second time round.
 bool Ui::loopAway(int lane) const {
-    const uint32_t from = (uint32_t)(offsetof(Project, sounds) + (size_t)lane * sizeof(Sound) + offsetof(Sound, params));
+    const uint32_t from = (uint32_t)(parts::soundAt(lane) + offsetof(Sound, params));
     const auto moves = [&](uint32_t off) {
         const uint32_t i = (off - from) / 2, smp = (uint32_t)lanePageIndex(PG_SMP) * kParamsPerPage, loop = (uint32_t)lanePageIndex(PG_LOOP) * kParamsPerPage;   // (one before the sound's wraps past them)
         return i == smp + 1 || i == smp + 2 || i == loop + LP_XFADE || i == loop + LP_UNIT;

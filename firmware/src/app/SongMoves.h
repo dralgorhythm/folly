@@ -62,7 +62,7 @@ inline bool samplerKept(int index) {
 // The knob whose value is byte `off` of the project, Ground `ground` playing. False: not one a song keeps (what TEMP takes, app/Temp.h, but the
 // master level and the key; the sample a lane plays).
 DBOY_COLD inline bool knobAt(const Project& pj, int ground, size_t off, SongKnob& k) {
-    constexpr size_t kSounds = offsetof(Project, sounds), kFxAt = offsetof(Project, fx), kAmp = offsetof(FxSettings, amp);
+    constexpr size_t kSounds = parts::kSounds, kFxAt = parts::kFx, kAmp = offsetof(FxSettings, amp);
     const size_t g = parts::groundAt(ground), w = parts::worldsAt(ground);
     const auto in = [&](size_t from, size_t len) { return off >= from && off < from + len; };
     if (in(kSounds, sizeof(Project::sounds))) {
