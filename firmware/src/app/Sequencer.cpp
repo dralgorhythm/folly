@@ -785,6 +785,7 @@ DBOY_COLD void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
     landings_.land(place, all, [&](const core::Landing& l) { landOne(t, l); });
 }
 DBOY_COLD void Sequencer::landOne(core::Tick t, const core::Landing& l, bool song) {
+    if (song && l.kind == core::LandKind::Fill && !rowFill_ && (l.a == FH_NONE || tp_.fillLanded != FH_NONE)) return;   // a hand has FILL: the song neither takes it nor lets it go
     if (l.kind == core::LandKind::TempRelease) tempLand(t, l);
     else if (l.kind == core::LandKind::CardLand || l.kind == core::LandKind::CardLift) performers_.cardLand(t, l, lastBarHits_, song);
     else if (l.kind == core::LandKind::Chord) harm_.tap(t, l);

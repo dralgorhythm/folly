@@ -20,6 +20,7 @@ The device's messages say what happened; this page says how. Every page key open
 | + | press | FX | SLOTS: the row above (the desk: the lane before) |
 | dot | press | anywhere | PRINT: what the lane played becomes its steps |
 | dot | press | anywhere | TEMP held: keep the turns made in this hold |
+| dot | SHIFT + | DECK SONG | deal the Round under the ROUND knob: a shuffled song of this project's Grounds and cards, in place of the song (stopped) |
 | − | press | anywhere | the lane after |
 | − | press | a list | the row below |
 | − | press | HARMONY | the slot's chord a degree down |
