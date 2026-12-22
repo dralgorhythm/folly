@@ -61,27 +61,27 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | FILTER turn | 262 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (over a 33 ms frame at 0.15 ms a tile, while turning only) |
 | MIX pump | 49 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
 | COLOUR hits | 27 | the bead riding ENV back to the filter, and the two sends' columns lighting on a hit |
-| FX echoes | 186 | DELAY's lake fills the page: an echo lights as it sounds, the stone skips to it, and the lighthouse sweeps on the hit (gfx/pages/FxScene) |
-| FX tail | 205 | REVERB's fjord fills the page: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene; about 31 ms at 0.15 ms a tile) |
-| PRISM osc | 71 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |
+| FX echoes | 203 | DELAY's lake fills the page: an echo lights as it sounds, the stone skips to it, and the lighthouse sweeps on the hit (gfx/pages/FxScene) |
+| FX tail | 205 | REVERB's fjord fills the page: rings go out over the water, and shore, fog and water light up as each answers, several hits at a time (gfx/pages/FxScene) |
+| PRISM osc | 81 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |
 | PRISM osc 2 | 70 | the wave swells with each note in four steps: a redraw is its trace, about 65; still between steps |
 | PRISM voice | 1 | the strings on the keyboard ring while the note is loud |
 | PRISM filter | 212 | the northern lights stand on the curve and move with it while the envelope falls; ENV's flag blows out on the hit |
 | PRISM amp | 9 | a bead on the envelope |
-| PRISM filter 2 | 80 | two curves move while the envelope falls (L19 aim ~60: over) |
+| PRISM filter 2 | 82 | two curves move while the envelope falls (L19 aim ~60: over) |
 | PRISM mod | 7 | a bead on the LFO's wave |
 | PRISM grit | 67 | as PRISM osc 2 |
-| DRUM excite | 50 | the rain garden (gfx/scenes): a drop lands in each pond, its rings light as they run out, and the frog leaps |
-| DRUM body | 50 | as DRUM excite |
-| MODAL body | 139 | the autumn pond (gfx/scenes): the mallet springs back, the leaves fly, the koi leaps, six rings light and dim each over its own decay |
-| FM excite | 61 | the desert night (gfx/scenes): the moon goes round with its tail, the cat's head follows it, the flower and the planets dim in steps |
-| METAL body | 190 | the porch in the snow (gfx/scenes): the hit swings the chimes in turn, two lanterns light the air round them and dim over their DECAY, the snow is blown about, the hare runs (over the 60-tile aim: half a second after each hit) |
-| GRAIN cloud | 44 | the field (gfx/scenes): the drops fall and the wheat under them bows while a note sounds, a light runs along the hills, the crows beat their wings; with SCAN up the clouds drift too |
-| STRING body | 112 | the washing line (gfx/scenes) swings with all that hangs on it while DECAY rings, and the bird flies |
+| DRUM excite | 114 | the rain garden (gfx/scenes): a drop falls from a leaf into each pond and a bright ring runs out, one for every hit still on its way; the frogs leap, call and blink |
+| DRUM body | 114 | as DRUM excite |
+| MODAL body | 145 | the autumn pond (gfx/scenes): the mallet falls, six rings light one after another and dim each over its own decay, the koi leaps and swims back |
+| FM excite | 61 | the tank (gfx/scenes/Aquarium): two jellyfish and the chord's small ones open and close, a hit lifts them and shakes their hems, fish go round the reef, two cats watch |
+| METAL body | 190 | the porch in the snow (gfx/scenes): the hit swings the chimes in turn, two lanterns light the air round them over their DECAY, two banks of mist drift, the hare crosses now and then |
+| GRAIN cloud | 64 | the field (gfx/scenes): rain falls into the wheat, a gust bows one clump after another, crows glide over; with SCAN up the clouds drift too |
+| STRING body | 112 | the washing line (gfx/scenes) swings with all that hangs on it while DECAY rings, and the bird flies to the aerial and back |
 | WORLD fireflies | 33 | U05: the BAR capsule's beat; U04: the clusters' glows step as they near a flash (8 sizes) and a flash dies down in 4 steps in its lane's colour; the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 42 | the hopper slides to the marked heap and its grain falls; a wave throws a grain to each neighbour and lights the ground it crossed; the sun glides over (R14) |
-| SAMPLER sample | 78 | a train crosses in front of the sample's rocks, its smoke behind it (gfx/scenes/SaltFlat) |
-| SAMPLER filter | 72 | the camp on the salt: the ridge a hit throws the curve to lights up, the fire and the kite leap; the curve stays, a light runs along it while the hit sounds |
+| SAMPLER sample | 92 | a light runs along the sample's rocks where it reads and fades behind it, Fern runs from stake to stake, the surf comes in (gfx/scenes/Beach) |
+| SAMPLER filter | 194 | the same beach at the edge of the water: the filter's curve is a wave as wide as the page and moves all the time, the surf, the fire and the kite with it (wide on purpose: the wave is the picture; about 29 ms at 0.15 ms a tile) |
 | SOURCE world | 33 | the world's small face on the lane that plays it, and the lane's last pass |
 | SONG roll | 46 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | SOUNDS trial | 25 | the ring round the sound on trial opens with each note it plays; the field stays (mean 5) |
@@ -146,7 +146,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.traffic.step | 6573 | Traffic, worst tick: the step tick with the most cars (24, LIMIT 5, 64 cells, 4 flags) and Mischief 64 braking: the four rules, every flag pass placed and spaced, the readings |
 | seq.worlds | 1181 | Sequencer::process on DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
 | seq.worlds.worst | 7340 | that run's dearest block: one slot's tick and its taps, alone in its block (one of a step, slot A, slot B per block) |
-| engine.metal | 5452 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
+| engine.metal | 6213 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
 | resolver.idle | 2372 | Resolver (S12): one block's recompose, ten sounds (X04), nothing moved: head, params and COLOUR (#350) compared (the check it replaced, a memcmp per part, was 2,571) |
 | resolver.note | 3221 | Resolver: a recompose with one knob moved, then a note's eight locks resolved over eff |
 | engine.fm | 3400 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
@@ -175,7 +175,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | sampler.grit | 7997 | The same with GRIT: 8 bits, 11,025 Hz, compand 0.5, clip 0.4, drift and wow 0.3, an LFO on the cutoff (the moving path) |
 | sampler.fine | 9029 | sampler.voice a fifth up: over a step of 1.2 frames a hit is read twice a sample and low-passed, so nothing folds back as a false tone |
 | sampler.noteon | 6575 | The four sampled lanes' note-ons in one block: makeHit (pages + a locked DECAY into a SampleHit) and start, as a step striking them all does in the interrupt (W8 #569: no voice temporary, libm results kept per sampler; 7,967 before) |
-| engine.string | 3962 | String engine, PIPE (the tube tap, Hermite reads, the 40 ms burst run twice by the pick comb), one lane re-struck every 8 blocks, so the burst never ends |
+| engine.string | 4004 | String engine, PIPE (the tube tap, Hermite reads, the 40 ms burst run twice by the pick comb), one lane re-struck every 8 blocks, so the burst never ends |
 | engine.prism.va | 8277 | PRISM engine (N-C1 #364), VA: SAW BASS (two polyBLEP oscillators, sub, drive, the ladder), one lane re-struck every 8 blocks |
 | engine.prism.va.hicut | 9631 | PRISM, VA: SAW BASS with HI CUT 9500 Hz (three Butterworth SVF stages over the oscillators, 0.25 u), as above |
 | engine.prism.va.grit | 11504 | PRISM, VA: SAW BASS through GRIT (engines/PrismGrit.h): BITS 8, RATE 220, COMPAND 1000, DRIFT, LOOP ERR and WOW 500 (CATHODE's character; the converter 0.15 u, mu-law 0.13 u at this rate), the stage out of line in ITCM, its captures in flash |

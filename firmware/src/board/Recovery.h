@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// CMake options, staged (docs/BOARD_TESTING.md): all OFF by default
+// CMake options: the two recoveries are on in every build of the firmware since K9, the drill in test builds only
 #ifndef DBOY_I2C_RECOVERY
 #define DBOY_I2C_RECOVERY 0   // keys, LEDs and codec control: a stuck bus is freed and its chips set up again (#74)
 #endif

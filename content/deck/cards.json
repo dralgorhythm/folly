@@ -57,7 +57,7 @@
                  {"phrase": "PERC 5", "level": 35},
                  {"world": "A", "channel": "SLIDE", "level": 5},
                  {"hits": "x.xx..x.x..x", "len": 12, "root": 72, "notes": [0, 2, 4, 2, 7, 4], "level": -44},
-                 {"hits": "x.......x.x.....x.......x.x..y.z", "root": 60, "notes": [0, 4, 3, 0, 4, 3, 5, 7], "level": 30},
+                 {"hits": "x.......x.x.....x.......x.x..y.z", "root": 60, "notes": [0, 4, 3, 0, 4, 3, 5, 7], "level": 12},
                  {"hits": "x......x..x.....", "root": 40, "notes": [0, 0, 2], "level": 15}]}},
     {"id": 5, "key": "S05", "suit": "starter", "name": "Warp and Weft", "pack": "attic",
      "line": "Over, under, over, under.",

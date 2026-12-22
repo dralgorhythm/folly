@@ -125,6 +125,79 @@ struct WebBankPack : storage::NpkSource {
     }
 };
 
+// The card's sample packs, a sample at a time (web/tools/make_data.py): the index lists every folder's files and holds its TAGS.TXT, so the library is
+// the one the board reads off its card (Card::indexSamples); a sample's audio comes when a sound, a preview or an audition names it.
+struct WebSamples {
+    SampleLib* lib = nullptr;
+    int first = 0, count = 0;                    // the library's items that are ours
+    std::deque<std::string> paths;
+    std::deque<std::vector<int16_t>> audio;      // (a deque: what plays is never moved)
+    // "SMP1", u16 folders; each: str name, u16 files, (str file, u32 frames, u32 rate) a file, u16 size + TAGS.TXT. str: u8 length, bytes. In the
+    // order of the paths, as the board sorts them. Returns how many samples it lists, 0: not an index
+    int open(SampleLib& to, const uint8_t* d, size_t n) {
+        size_t at = 0;
+        bool ok = true;
+        const auto take = [&](size_t k) { const uint8_t* p = d + at; ok = ok && k <= n - at; if (ok) at += k; return ok ? p : nullptr; };
+        const auto num = [&](size_t k) { const uint8_t* p = take(k); uint32_t v = 0; for (size_t i = 0; p && i < k; ++i) v |= (uint32_t)p[i] << (8 * i); return v; };
+        const auto str = [&] { const uint32_t k = num(1); const uint8_t* p = take(k); return p ? std::string((const char*)p, k) : std::string(); };
+        const uint8_t* magic = take(4);
+        if (lib || !magic || memcmp(magic, "SMP1", 4)) return 0;
+        const int was = to.count;
+        for (uint32_t folders = num(2); ok && folders > 0; --folders) {
+            const std::string folder = str();
+            std::string name = folder.substr(0, sizeof(to.cats[0]) - 1);
+            for (char& c : name) if (c >= 'a' && c <= 'z') c = (char)(c - 32);
+            const int cat = to.addCategory(name.c_str()), from = to.count;
+            for (uint32_t files = num(2); ok && files > 0; --files) {
+                const std::string file = str();
+                const uint32_t frames = num(4), rate = num(4);
+                ok = ok && to.count < kMaxSamples && file.size() > 4 && frames > 1 && rate > 0;
+                if (!ok) break;
+                paths.push_back(folder + "/" + file);
+                ok = to.count == was || strcmp(to.items[to.count - 1].path, paths.back().c_str()) < 0;
+                SampleItem& it = to.items[to.count++];
+                it = SampleItem{};
+                snprintf(it.name, sizeof(it.name), "%.*s", (int)file.size() - 4, file.c_str());
+                it.cat = (uint8_t)cat;
+                it.path = paths.back().c_str();
+                it.length = frames;
+                it.rate = rate;
+                it.role = SampleLib::roleOfFolder(folder.c_str());
+            }
+            const uint32_t tags = num(2);
+            const uint8_t* text = take(tags);
+            if (text) to.applyTags(from, to.count, (const char*)text, tags);
+        }
+        if (!ok || at != n) { to.count = was; paths.clear(); return 0; }
+        lib = &to;
+        first = was;
+        count = to.count - was;
+        to.sortedEnd = to.count;
+        return count;
+    }
+    SampleItem* item(int i) const { return i >= first && i < first + count ? &lib->items[i] : nullptr; }
+    bool onItsWay(int i) const { const SampleItem* it = item(i); return it && !it->data && !it->bad; }
+    // 16-bit little-endian frames, as many as the index says; else (or with none) the sample is bad and not asked for again
+    bool add(int i, const uint8_t* d, size_t n) {
+        SampleItem* it = item(i);
+        if (!it || it->data) return false;
+        it->bad = n != (size_t)it->length * 2;
+        if (it->bad) return false;
+        audio.emplace_back(it->length);
+        memcpy(audio.back().data(), d, n);
+        it->data = audio.back().data();
+        it->standIn = 0;
+        return true;
+    }
+};
+
+// The sample a preset plays, or -1
+int sampleOfPreset(int id) {
+    if (!core::playsSample(presetEngine(id)) || !presetLoad(id)) return -1;
+    int16_t v[cap::kSoundParams] = {}, colour[cap::kColourParams] = {};
+    return applyPresetSound(presetEngine(id), v, colour, id) ? v[0] : -1;
+}
+
 // The card banks a preset plays , from its BANK and O2 BANK values; returns how many.
 int cardBanksOfPreset(int id, int16_t ids[audio::kBanksPerSound]) {
     if (presetEngine(id) != core::unit::Prism || !presetLoad(id)) return 0;
@@ -309,6 +382,10 @@ struct Web {
     audio::WaveBanks* cardBanks = new audio::WaveBanks;
     int16_t previewBanks[audio::kBanksPerSound] = {};   // the banks of the preset being browsed (as firmware/src/board/SampleFeed.cpp)
     int previewBankCount = 0;
+    WebSamples pack;
+    int16_t lastHad[cap::kLanes] = {};   // (keepLanesSounding)
+    // What is to be heard once its sample is here: a preset on a lane, or the sample itself. As on the board, the first note waits for the audio
+    struct { int sample = -1, part = 0, preset = -1; } heardNext;
     uint32_t previewUntil = 0;   // wb_device_preview's end (0: none)
     Kit staged;             // the kit waiting for its bar line (app/KitSwap.h)
 
@@ -331,7 +408,21 @@ struct Web {
         for (int i = 0, all = wantedBanks(ids); i < all; ++i) if (bankPack.have(ids[i])) ids[n++] = ids[i];
         for (int i = 0; i < n && !cardBanks->want(ids, n); ++i) {}
     }
-
+    // Every sample a Ground of the project plays, and what waits to be heard, that is still to be fetched; returns how many
+    int missingSamples(int* out, int most) const {
+        static bool used[kMaxSamples];
+        samplesUsed(*pj, used, lib->count);
+        if (heardNext.sample >= 0) used[heardNext.sample] = true;
+        int n = 0;
+        for (int i = pack.first; i < pack.first + pack.count && n < most; ++i) if (used[i] && pack.onItsWay(i)) out[n++] = i;
+        return n;
+    }
+    void hearWaiting() {
+        if (heardNext.sample < 0 || pack.onItsWay(heardNext.sample)) return;
+        if (heardNext.preset >= 0) inst->previewPreset(heardNext.part, heardNext.preset);
+        else inst->auditionSample(heardNext.sample);
+        heardNext.sample = -1;
+    }
 };
 
 void WebServices::throwSend(int lane, int slot, bool on) { W->inst->throwSend(lane, slot, on); }
@@ -340,11 +431,14 @@ void WebServices::previewPreset(int part, int preset) {
     if (!presetLoad(preset)) return;
     W->previewBankCount = cardBanksOfPreset(preset, W->previewBanks);
     W->loadBanks();
-    W->inst->previewPreset(part, preset);
+    W->heardNext = {sampleOfPreset(preset), part, preset};
+    if (W->heardNext.sample < 0) W->inst->previewPreset(part, preset);
+    else W->hearWaiting();
 }
 
 void WebServices::previewOver() {
     W->previewBankCount = 0;
+    W->heardNext.sample = -1;
     W->inst->endTrial();
 }
 
@@ -390,7 +484,10 @@ void WebServices::stopAllSound() { if (W->inst) W->inst->stopAllSound(); }
 void WebServices::quiet() { stopAllSound(); }
 void WebServices::slotOn(int slot, bool on) { if (W->inst) W->inst->slotOn(slot, on); }
 void WebServices::insertOn(int lane, bool on) { if (W->inst) W->inst->insertOn(lane, on); }
-void WebServices::auditionSample(int sample) { W->inst->auditionSample(sample); }   // (as firmware/src/board/BoardServices.cpp does; the built-in samples are always in memory)
+void WebServices::auditionSample(int sample) {   // (as firmware/src/board/BoardServices.cpp does: a pack's sample is heard once it is here)
+    W->heardNext = {sample, 0, -1};
+    if (sample >= 0) W->hearWaiting();
+}
 void WebServices::auditionSlice(int sample, int slice) { W->inst->auditionSlice(sample, slice); }
 
 void pushMidi(midi::Type t, int note, int vel) {
@@ -444,6 +541,13 @@ EMSCRIPTEN_KEEPALIVE int wb_banks_index(const uint8_t* data, int n) {
     return found;
 }
 EMSCRIPTEN_KEEPALIVE int wb_bank_add(int id, const uint8_t* data, int n) { return n >= 0 && W->bankPack.add(id, data, (size_t)n) ? 1 : 0; }
+
+// The card's samples: the index once (how many it lists; 0: not an index), before a preset is loaded; then each sample wb_missing_samples names (1: taken;
+// n 0: it could not be had, and is not asked for again)
+EMSCRIPTEN_KEEPALIVE int wb_samples_index(const uint8_t* data, int n) { return n < 0 ? 0 : W->pack.open(*W->lib, data, (size_t)n); }
+EMSCRIPTEN_KEEPALIVE int wb_missing_samples(int* out, int most) { return W->missingSamples(out, most); }
+EMSCRIPTEN_KEEPALIVE int wb_sample_file(int i) { return i - W->pack.first; }   // its place in the index: the file's number
+EMSCRIPTEN_KEEPALIVE int wb_sample_add(int i, const uint8_t* data, int n) { return n >= 0 && W->pack.add(i, data, (size_t)n) ? 1 : 0; }
 
 // ---- the library
 EMSCRIPTEN_KEEPALIVE int wb_preset_count() { return presetCount(); }
@@ -670,6 +774,8 @@ EMSCRIPTEN_KEEPALIVE void wb_render(float* left, float* right, int frames) {
     w.ui->tick();
     if (w.previewUntil && (int32_t)(w.nowMs() - w.previewUntil) >= 0) { w.previewUntil = 0; w.sv.previewOver(); }
     w.loadBanks();
+    w.hearWaiting();
+    keepLanesSounding(*w.pj, *w.lib, w.lastHad);
     if (w.ui->exporting()) {   // the instrument is taken: silence, and the clock goes on
         memset(left, 0, sizeof(float) * (size_t)frames);
         memset(right, 0, sizeof(float) * (size_t)frames);

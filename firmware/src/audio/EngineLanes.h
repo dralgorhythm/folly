@@ -132,6 +132,10 @@ class EngineLanes {
     // DRIFT's dice (design L22): a hit's offsets are rnd(seed, lane, tick, purpose::Drift*), so a run replays them. A live hit (Origin::Live)
     // has no musical tick: the lane's sample clock stands in for it.
     void setSeed(uint32_t seed) { seed_ = seed; }
+    // The same dice for a hit the host starts itself (a sampler lane's, W18): its level, pitch and tone offsets for `amount` (0..1) and one
+    // more draw, for where in its region it begins. `t`: the hit's tick, or a count of its own for a live one.
+    void drift(int lane, core::Tick t, float amount, engines::colour::Drift& d, uint32_t& rStart) const;
+    float driftAmount(int lane) const { return lanes_[lane].cp.drift; }   // COLOUR's DRIFT, 0..1 (a sampler lane has no knob for it: a card or TEMP can still move it)
     void setMod(int lane, const engines::ModIn& m) { const uint32_t t = lanes_[lane].mod.t; lanes_[lane].mod = m; lanes_[lane].mod.t = t; }
     int sounding(int lane) const;               // voices the lane holds
     bool busy(int lane) const;                  // a voice, a steal fade or COLOUR's tail still sounds

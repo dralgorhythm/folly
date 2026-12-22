@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Packs the code that runs from SDRAM (the option DBOY_PACKED_CODE, firmware/platform/packed_code.ld) behind the firmware image, and checks it.
+"""Packs what the firmware uses from SDRAM (.packed in firmware/platform's linker script: texts, rarely read tables, and with the option DBOY_PACKED_CODE
+some code) behind the firmware image, and checks it.
 
-    tools/pack_code.py ELF            the build runs this: adds the packed code to the end of the .bin beside ELF, and fails if that is more than the flash
-    tools/pack_code.py ELF --check    fails when an interrupt can reach any of it (it may cut in before the unpacking, and must not wait for SDRAM), and when
-                                      the firmware's own unpacking, run in an emulated core on the .bin, leaves anything but the code the linker made
-                                      (needs `pip install unicorn`)
+    tools/pack_image.py ELF            the build runs this: adds it, packed, to the end of the .bin beside ELF, and fails if that is more than the flash
+    tools/pack_image.py ELF --check    fails when an interrupt can reach packed code or a packed table (it may cut in before the unpacking, and must not
+                                       wait for SDRAM), and when the firmware's own unpacking, run in an emulated core on the .bin, leaves anything
+                                       but what the linker made (needs `pip install unicorn`)
 
-The packed form: the code's CRC-32, then LZMA (Python's own, no header). memory/PackedCode.cpp is the other end: change both or neither.
+The packed form: a CRC-32, then LZMA (Python's own, no header). memory/Packed.cpp is the other end: change both or neither.
 """
 import argparse, importlib.util, lzma, os, re, struct, subprocess, sys, tempfile, zlib
 
@@ -22,7 +23,7 @@ def symbols(elf):
     return {p[-1]: int(p[0], 16) for p in (l.split() for l in stack_check.nm(elf)) if len(p) == 3}
 
 
-def code(elf):
+def content(elf):
     with tempfile.NamedTemporaryFile() as f:
         subprocess.run([os.environ.get("OBJCOPY", "arm-none-eabi-objcopy"), "-O", "binary", "-j", ".packed", elf, f.name], check=True)
         return open(f.name, "rb").read()
@@ -30,37 +31,49 @@ def code(elf):
 
 def pack(elf):
     path = os.path.splitext(elf)[0] + ".bin"
-    raw, image, at = code(elf), open(path, "rb").read(), symbols(elf)
+    raw, image, at = content(elf), open(path, "rb").read(), symbols(elf)
     packed = struct.pack("<I", zlib.crc32(raw)) + lzma.compress(raw, lzma.FORMAT_RAW, filters=[
         {"id": lzma.FILTER_ARMTHUMB}, {"id": lzma.FILTER_LZMA1, "preset": 9 | lzma.PRESET_EXTREME, "lc": LC, "lp": LP, "pb": PB}])
     start = at["g_pfnVectors"]
     if start + len(image) != at["_sidata"] + at["_edata"] - at["_sdata"]:
-        sys.exit("FAIL something follows .data in the image: memory/PackedCode.cpp looks for the packed code there")
+        sys.exit("FAIL something follows .data in the image: memory/Packed.cpp looks for the packed part there")
     size, room = len(image) + len(packed), at["_flash_end"] - start
     open(path, "wb").write(image + packed)
-    print(f"packed code: {len(raw)} B in {len(packed)}. With it, as the linker counts:")   # tools/mem_ratchet.py reads the last FLASH line
+    print(f"packed: {len(raw)} B in {len(packed)}. With it, as the linker counts:")   # tools/mem_ratchet.py reads the last FLASH line
     print(f"           FLASH: {size:11d} B {room // 1024:10d} KB {size / room:10.2%}")
     if size > room:
-        sys.exit("FAIL the image with its packed code is larger than the flash")
+        sys.exit("FAIL the image with its packed part is larger than the flash")
 
 
 def reached(elf):
-    """[(an interrupt's way into the packed code)], by name."""
+    """([an interrupt's way into the packed code], [(function an interrupt runs, the packed table it names)])"""
     image = stack_check.Image(elf)
     image.link()
     at = symbols(elf)
+    packed = lambda a: at["_spacked"] <= a < at["_epacked"]
     way = {f: (n,) for f, n in image.name.items() if re.search(INTERRUPTS, n)}
-    todo, bad = list(way), []
+    todo, code = list(way), []
     while todo:
         f = todo.pop()
         for t in image.calls[f]:
             if t in image.name and t not in way:
                 way[t] = way[f] + (image.name[t],)
-                if at["_spacked"] <= t < at["_epacked"]:
-                    bad.append(way[t])
+                if packed(t):
+                    code.append(way[t])
                 else:
                     todo.append(t)
-    return bad
+    table = {a: n for n, a in at.items() if packed(a) and n != "_spacked"}   # (a text has no name of its own: an interrupt may hold a pointer to one)
+    return code, [(image.name[f], table[a]) for f, a in named(elf) if f in way and a in table]
+
+
+def named(elf):
+    """Every (function, address it holds): the words behind a function's code, which is how this compiler names data."""
+    f = None
+    for line in subprocess.run(["arm-none-eabi-objdump", "-d", "--no-show-raw-insn", elf], capture_output=True, text=True, check=True).stdout.splitlines():
+        if m := re.match(r"([0-9a-f]{8}) <.+>:$", line):
+            f = int(m[1], 16)
+        elif m := re.search(r"\.word\s+0x([0-9a-f]+)", line):
+            yield f, int(m[1], 16)
 
 
 def unpacked(elf):
@@ -82,28 +95,30 @@ def unpacked(elf):
     back = 0x24000000   # it returns here, and the run ends
     mu.reg_write(r.UC_ARM_REG_SP, STACK)
     mu.reg_write(r.UC_ARM_REG_LR, back | 1)
-    mu.emu_start(at["_ZN6memory10unpackCodeEv"] | 1, back, timeout=STUCK)
+    mu.emu_start(at["_ZN6memory6unpackEv"] | 1, back, timeout=STUCK)
     if mu.reg_read(r.UC_ARM_REG_PC) != back:
         return b"", ran[0]
     return bytes(mu.mem_read(at["_spacked"], at["_epacked"] - at["_spacked"])), ran[0]
 
 
 def check(elf):
-    bad = reached(elf)
-    for way in bad:
+    code, tables = reached(elf)
+    for way in code:
         print("FAIL an interrupt reaches packed code: " + " -> ".join(n[:60] for n in way))
-    if bad:
-        print("Move what it calls out of the files that firmware/platform/packed_code.ld names.")
+    for f, t in tables:
+        print(f"FAIL an interrupt reads a packed table: {f[:90]} names {t}")
+    if code or tables:
+        print("Take it out of .packed (firmware/platform: STM32H723ZGTX_FLASH.ld, packed_code.ld).")
         return 1
     if not importlib.util.find_spec("unicorn"):
         ci = "GITHUB_ACTIONS" in os.environ
-        print("FAIL unicorn is not installed" if ci else "packed code: its unpacking is NOT CHECKED here, unicorn is not installed (CI's ARM job checks it)")
+        print("FAIL unicorn is not installed" if ci else "packed: its unpacking is NOT CHECKED here, unicorn is not installed (CI's ARM job checks it)")
         return int(ci)
     got, ran = unpacked(elf)
-    if got != code(elf):
-        print("FAIL the firmware's unpacking (memory/PackedCode.cpp) does not give back the code the linker made")
+    if got != content(elf):
+        print("FAIL the firmware's unpacking (memory/Packed.cpp) does not give back what the linker made")
         return 1
-    print(f"packed code: no interrupt reaches it; {len(got)} B unpack to what the linker made, in about {ran // 3 / 1e6:.0f} M instructions")
+    print(f"packed: no interrupt reaches its code or tables; {len(got)} B unpack to what the linker made, in about {ran // 3 / 1e6:.0f} M instructions")
     return 0
 
 

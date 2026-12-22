@@ -314,7 +314,8 @@ int tunedBy(UnitId engine, const int16_t* params, ParamsOf paramsOf) {
     int n = 0;
     const core::ParamDef* d = paramsOf ? paramsOf(engine, &n) : nullptr;
     for (int i = 0; d && i < n && i < cap::kSoundParams; ++i) {
-        if (!strcmp(d[i].name, "TUNE")) return d[i].show == core::Display::Pitch ? (int)lroundf((float)(params[i] - kPlainTune) / (float)kTuneOctave) * 12 : 0;   // (GRAIN's signed one brings its sample to a C)
+        if (d[i].show != core::Display::Pitch) continue;   // (first: the audio interrupt asks when a sound is tried, and names are far from it. GRAIN's signed TUNE brings its sample to a C)
+        if (!strcmp(d[i].name, "TUNE")) return (int)lroundf((float)(params[i] - kPlainTune) / (float)kTuneOctave) * 12;
     }
     return 0;
 }
@@ -607,6 +608,16 @@ void samplesUsed(const Project& pj, bool* used, int count) {
                 const StepLock& k = g.locks[i];
                 if (k.pos / cap::kMaxSteps == l && k.key == 0 && k.value >= 0 && k.value < count) used[k.value] = true;
             }
+    }
+}
+
+void keepLanesSounding(const Project& pj, SampleLib& lib, int16_t lastHad[cap::kLanes]) {
+    for (int l = 0; l < cap::kLanes; ++l) {
+        const Sound& so = pj.sounds[l];
+        const int want = so.params[0];
+        if (so.engine != core::unit::Sampler || want < 0 || want >= lib.count) continue;
+        if (lib.items[want].data) lastHad[l] = (int16_t)(want + 1);
+        else lib.items[want].standIn = (uint16_t)(lib.items[want].bad ? 0 : lastHad[l]);
     }
 }
 

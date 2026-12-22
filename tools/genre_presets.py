@@ -4,7 +4,7 @@
   genre_presets.py build [--set NAME] [BATCH.py ...] [-d DIR]   write the ACCEPTED presets of the given batch files (default: every content/NAME/batch*.py) into DIR
                                                 (default content/NAME): rated 3 or more in content/NAME/ratings.json, and not changed since they were
                                                 rated. A note in the rating that names a panel category files the preset there. Nothing is touched unless every
-                                                patch is valid. Only .PRS files in the set\'s id window (synthwave 141-299, techno 300-349, synthpop 350-399, trance 400-449, ebm 450-499, royksopp 600-649, delerium 650-699, voice 700-749) are replaced; others in DIR stay.
+                                                patch is valid. Only .PRS files in the set\'s id window (synthwave 141-299, techno 300-349, synthpop 350-399, trance 400-419, ebm 450-499, royksopp 600-649, delerium 650-699, voice 700-749) are replaced; others in DIR stay.
   genre_presets.py build --pending -d DIR           the patches that wait for a rating (new, or changed since they were rated and rated 3+ before): a scratch folder
                                                 to listen to
   genre_presets.py build --all -d DIR               every patch, whatever its rating
@@ -32,8 +32,8 @@ ROOT = os.path.join(HERE, "..")
 sys.path.insert(0, HERE)
 import prs
 
-# the ids a set may use: above the library's 10-140, below the second round's 500-596 (content/presets2; royksopp and delerium sit above it) and the 1000 where the panel's own saves start
-SETS = {"synthwave": (141, 299), "techno": (300, 349), "synthpop": (350, 399), "trance": (400, 449), "ebm": (450, 499), "royksopp": (600, 649), "delerium": (650, 699), "voice": (700, 749)}
+# the ids a set may use (420-455 and 464-484 are the engines' presets, tools/engine_presets.py ID_BLOCKS; ebm's one batch keeps the rest of its window): above the library's 10-140, below the second round's 500-596 (content/presets2; royksopp and delerium sit above it) and the 1000 where the panel's own saves start
+SETS = {"synthwave": (141, 299), "techno": (300, 349), "synthpop": (350, 399), "trance": (400, 419), "ebm": (450, 499), "royksopp": (600, 649), "delerium": (650, 699), "voice": (700, 749)}
 SETNAME = "synthwave"
 def window(): return SETS[SETNAME]
 def setdir(name=None): return os.path.join(ROOT, "content", name or SETNAME)

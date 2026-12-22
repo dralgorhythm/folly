@@ -31,6 +31,14 @@ constexpr uint32_t kArenaBytes = kLine * sizeof(float);
 
 extern const EngineDesc kDesc;
 
+// One pluck gives a high string more: it comes round more often. So a note's gain falls with its key, from note 60 and level past the ends.
+constexpr float kKeyFall = 0.415f, kKeyMaxOct = 3.0f;   // log2 of a gain, an octave: 2.5 dB, as measured over 33 presets, C2 to C6
+constexpr float keyGain(float oct) { return -kKeyFall * (oct < -kKeyMaxOct ? -kKeyMaxOct : oct > kKeyMaxOct ? kKeyMaxOct : oct); }   // log2
+constexpr int keyTrim(float note) {   // what that takes from a note, 0.1 dB
+    const float x = -60.206f * keyGain((note - 60.0f) * (1.0f / 12.0f));
+    return (int)(x < 0.0f ? x - 0.5f : x + 0.5f);
+}
+
 struct Preset { const char* name; int16_t v[kParams]; };
 extern const Preset kPresets[];
 extern const int kPresetCount;

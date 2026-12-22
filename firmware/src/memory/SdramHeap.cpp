@@ -4,14 +4,14 @@
 #include <new>
 #include <stdlib.h>
 
-#include "memory/PackedCode.h"
+#include "memory/Packed.h"
 
 extern "C" void Error_Handler(void);
 
 namespace {
 
 constexpr uintptr_t kBase = memory::kSdram;
-constexpr size_t kSize = memory::kSdramBytes - memory::kCodeBytes;
+constexpr size_t kSize = memory::kSdramBytes - memory::kPackedBytes;
 constexpr size_t kAlign = 32;                 // one Cortex-M7 cache line
 
 volatile bool gEnabled = false;

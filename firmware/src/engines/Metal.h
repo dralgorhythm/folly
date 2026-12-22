@@ -29,6 +29,8 @@ constexpr float kDeclickMs = 1.5f;   // a re-strike fades the old voice's last v
 
 extern const EngineDesc kDesc;
 
+int keyTrim(const int16_t* params, float note);   // what holding a note as loud as note 60 took from it, 0.1 dB
+
 struct Preset { const char* name; int16_t v[kParams]; };
 extern const Preset kPresets[];
 extern const int kPresetCount;

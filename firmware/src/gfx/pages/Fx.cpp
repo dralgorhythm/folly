@@ -18,9 +18,10 @@ static void drawTitled(Canvas& cv, const Ui& ui, const UiFrameState& f, int view
     const bool off = offHere(ui, view == FX_PUNCH ? (int)OFF_PUNCH : view);   // (a send slot's effect is its view)
     const Box pic{b.x, b.y + kHead, b.w, b.h - kHead};
     Text t;
-    if (off && b.w < 200) offIn(t, ui);   // (PUNCH's box holds no more)
+    const bool narrow = b.w < 400;   // (PUNCH's box, and SETUP's, hold no more than that)
+    if (off && narrow) offIn(t, ui);
     else t.add(title);
-    if (off && b.w >= 200) { t.add(GLYPH_DOT); offIn(t, ui); }
+    if (off && !narrow) { t.add(GLYPH_DOT); offIn(t, ui); }
     cv.text(F::kDisplay600_16, b.x + 4, b.y + 2, t.c_str(), off ? kDim : acc, Align::Left, kLs04, b.w - 8);
     drawEffect(cv, ui, f, view, pic, acc);
     if (off) dimmed(cv, pic);
@@ -152,11 +153,11 @@ static void drawFxSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     const int gx = 316, gw = 612, gh = 290;
     const Box box{gx, gy, gw, gh};
     switch (row) {
-        case FxMode::ROW_SETUP:   // what each slot holds, one above the other
+        case FxMode::ROW_SETUP:   // what each slot holds, side by side
             for (int s = 0; s < cap::kSendSlots; ++s) {
                 Text t;
                 slotTitle(t, pj, s);
-                drawTitled(cv, ui, f, clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1), {gx, gy + s * (gh / 2 + 2), gw, gh / 2 - 2}, s ? kInk : acc, t.c_str());
+                drawTitled(cv, ui, f, clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1), {gx + s * (gw / 2 + 6), gy, gw / 2 - 6, gh}, s ? kInk : acc, t.c_str());
             }
             break;
         case FxMode::ROW_SEND_A: case FxMode::ROW_SEND_B:

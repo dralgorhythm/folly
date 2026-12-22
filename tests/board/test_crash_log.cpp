@@ -2,6 +2,7 @@
 #include "board/CrashGuard.h"
 
 #include <cstring>
+#include <initializer_list>
 
 using namespace board;
 
@@ -52,6 +53,11 @@ int main() {
     log.write(f);
     c = log.take(true, false);
     check(c.kind == Crash::None && log.streak() == 0, "and power-on starts over");
+
+    for (uint32_t start : {0u, 1u, 5000u, 5001u, 0xFFFFFFFEu, 0xFFFFFFFFu}) {   // (even and odd: K9's fault was every even start)
+        Since up;
+        check(up(start) == 0 && up(start + 1) == 1 && up(start + kCalmMs) == kCalmMs, "the calm minute begins when it is first asked, whatever the clock says");
+    }
 
     printf("crash log: %d checks, %d failed\n", checks, failures);
     return failures != 0;

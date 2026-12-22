@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
-// CMake options, staged (docs/BOARD_TESTING.md): OFF by default
+// CMake options: the guard is on in every build of the firmware since K9, the drill in test builds only
 #ifndef DBOY_CRASH_GUARD
 #define DBOY_CRASH_GUARD 0   // a crash or a hang restarts the board into the kept song, and its cause goes on the card (release review A9)
 #endif
@@ -88,6 +88,20 @@ constexpr uint32_t kSongTries = 2;
 constexpr bool crashSparesSong(const CrashRecord& c) { return c.streak < kSongTries; }
 // This many in a row and restarting does not help: a fault stops the board where it is, as it always did, until the next power-on.
 constexpr uint32_t kGiveUp = 5;
+
+// Milliseconds since it was first asked. Its own flag says whether it has begun: `from = now | 1` for that put the start after an even `now`, and the wait
+// was over at once (K9: the calm minute began the count again at every other start).
+class Since {
+public:
+    uint32_t operator()(uint32_t now) {
+        if (!begun_) { begun_ = true; from_ = now; }
+        return now - from_;
+    }
+
+private:
+    uint32_t from_ = 0;
+    bool begun_ = false;
+};
 
 // One line of /CATHODE/CRASH.TXT; build: kBuildId (board/BuildId.h)
 inline size_t crashLine(const CrashRecord& c, const char* build, char* t, size_t cap) {

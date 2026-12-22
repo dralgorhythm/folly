@@ -14,6 +14,7 @@
 #include "core/Cold.h"
 #include "midi/ControlMap.h"
 #include "audio/Sounds.h"
+#include "lean/LeanDsp.h"
 
 namespace audio {
 
@@ -500,6 +501,7 @@ void Instrument::midiNoteOn(int ch, int note, int vel) {
         } else {
             applyLoopFit(hit, *pj_, (int)(hit.smp - lib_->items));
         }
+        driftHit(part, hit, (core::Tick)smpLive_++);
         const int32_t sh = sampler_[part].start(hit, cap_[part], 0);
         if (sh < 0) return;
         lanes_->hit(part, (float)vel / 127.0f);
@@ -860,6 +862,31 @@ void Instrument::beginBlock() {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // notes
 
+// How far a sampler hit's start drifts at full DRIFT: little enough that a drum keeps its attack, enough that no two hits are the same cut.
+static constexpr float kDriftStartSecs = 0.0015f;
+
+void Instrument::driftHit(int part, SampleHit& h, core::Tick t) {
+    // how much: the lane's own DRIFT knob (GRIT's, which also has the pitch wander inside a note), and COLOUR's where something moved it
+    float amount = h.drift + lanes_->driftAmount(part);
+    if (!(amount > 0.0f)) return;
+    if (amount > 1.0f) amount = 1.0f;
+    engines::colour::Drift d;
+    uint32_t rStart = 0;
+    lanes_->drift(part, t, amount, d, rStart);
+    h.level *= d.gain;
+    h.step *= (double)lean::fastExp2((float)d.cents * (1.0f / 1200.0f));
+    const float tone = lean::fastExp2(d.oct);   // (the sampler's own filter: the lane's COLOUR may have none running)
+    h.cutoff = h.cutoff * tone > 18000.0f ? 18000.0f : h.cutoff * tone;
+    h.peak = h.peak * tone > 18000.0f ? 18000.0f : h.peak * tone;
+    if (h.peak < h.cutoff) h.peak = h.cutoff;
+    // the start: later only, by a share of the region at most, and never on a loop (its points were fitted) or a hit that plays backwards
+    if (h.mode == 2 || h.reverse || h.cutLane) return;   // a slice meets the one before it: its start stays
+    const double room = (h.end - h.start) * 0.125;
+    double by = (double)(amount * kDriftStartSecs * ((float)(rStart >> 8) * (1.0f / 16777216.0f))) * sr_ * h.step;
+    if (by > room) by = room;
+    if (by > 0.0) h.start += by;
+}
+
 int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     app::Lock locks[app::kLocksPerStep];   // (the start names its locks by handle: let go of them first, whatever happens to the note)
     const int nLocks = reserved_.take(ns.ahead, locks);
@@ -883,8 +910,11 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         } else if (played) {
             applyLoopFit(hit, *pj_, (int)(hit.smp - lib_->items));
         }
-        if (played)
+        if (played) {
+            recolour();   // (a DRIFT locked on this step is in the patch before the dice are read)
+            driftHit(p, hit, ns.tick);
             h = sampler_[p].start(hit, cap_[p], offset);
+        }
         if (h >= 0) { recolour(); lanes_->hit(p, ns.vel01); struck_ |= 1u << p; }   // COLOUR's filter envelope follows the lane's latest hit (with the step's own ENV lock, which came just before it)
         if (h < 0) return sent ? (sentBits | kNoInternal) : -1;
         return (h & ((1 << kSentShift) - 1)) | sentBits;

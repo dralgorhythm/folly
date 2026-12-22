@@ -5,7 +5,7 @@
 //   A ball wears the colour of the lane its next landing plays; the landing throws chalk in that colour, bigger the louder.
 //   The first landing is ringed, the second underlined, the tail ticked: the three channels.
 //   Mischief is the cat's: its paw bats out as an echo flares.
-// The board, its frame and the cat are the backdrop; the small face draws the same balls over a bare floor.
+// The board, its frame and the cat (Milo: tools/art/chalk_milo.py) are the backdrop; the small face draws the same balls over a bare floor.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
 #include "worlds/Aftershock.h"
@@ -144,7 +144,7 @@ void rolls(const State& s, gfx::Canvas& c, const Stage& g, uint32_t accent, cons
 // The chalk cat's paw, batting at the ball.
 void paw(gfx::Canvas& c, int since) {
     static constexpr int8_t kRow[][2] = {{2, 9}, {1, 10}, {0, 11}, {0, 10}, {2, 8}};   // each row's first and last column
-    const int x = 780 + (since < 6 ? 6 - since : since > kPawTicks - 9 ? since - kPawTicks + 9 : 0) * 5, y = 351;
+    const int x = 789 + (since < 6 ? 6 - since : since > kPawTicks - 9 ? since - kPawTicks + 9 : 0) * 5, y = 351;
     for (int r = 0; r < (int)(sizeof kRow / sizeof kRow[0]); ++r) {
         c.fill(x + kRow[r][0] * A::kPx, y + r * A::kPx, (kRow[r][1] - kRow[r][0]) * A::kPx, A::kPx, kFaint);
         if (r && r < 4) c.fill(x + (kRow[r][0] + 1) * A::kPx, y + r * A::kPx, (kRow[r][1] - kRow[r][0] - 1) * A::kPx, A::kPx, kChalk);   // count-ok: inside the outline
