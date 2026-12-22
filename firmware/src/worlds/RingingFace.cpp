@@ -8,6 +8,7 @@
 // up), the clock below shows PHASE, home to rounds at twelve, and a lead end that was called says so in a bubble.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
+#include "gfx/Pets.h"
 #include "gfx/fonts/Fonts.h"
 #include "worlds/Q15Sine.h"
 #include "worlds/Ringing.h"
@@ -171,6 +172,8 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     // The clock: PHASE, the course, home to rounds at twelve.
     const uint32_t ph = (uint32_t)in.readings[1] << 16;
     A::dots(c, kClockX, kClockY, kClockX + (int)(wmath::sinQ15(ph) * kHand >> 15), kClockY - (int)(wmath::cosQ15(ph) * kHand >> 15), A::kPx, kInk);
+
+    if (in.pets) in.pets->draw(c, gfx::pets::kMiloFar, in.pets->wags(), 420, 348);   // Milo on the nearer cottage's ridge
 
     // A called lead end, for the first rows of the lead that follows it.
     constexpr int kBubbleRows = 4;

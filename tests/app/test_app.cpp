@@ -1951,6 +1951,11 @@ static void testChordKeyboard() {
     r.key(Key::SongK);
     ok(pg.slots[1].degree == 0 && pg.slots[0].degree == 3, "UNDO takes back one chord");
     for (int i = 0; i < 4; ++i) { pg.slots[i].degree = 0; pg.slots[i].flags = 0; }
+    r.ui->keyDown(Key::Info); press({67}); lift(); r.ui->keyUp(Key::Info);
+    r.tp.pat = 1;
+    ok(r.ui->harmonySlot() == 0, "another Ground's chords are written from its first slot");
+    r.tp.pat = 0;
+    pg.slots[0].degree = pg.slots[1].degree = pg.slots[2].degree = pg.slots[3].degree = 0;
     r.key(Key::Play);
     const auto toBar = [&](int bar) { for (int b = 0; r.tp.gstep < bar * cap::kStepsPerBar + 1 && b < 20000; ++b) { r.run(1); r.ui->chordKeys(down); } };
     toBar(0);
@@ -2054,6 +2059,21 @@ static void testLearn() {
         const Project p0 = *r.pj;
         cc(r, 71, 127); cc(r, 71, 3);
         ok(!memcmp(&p0, r.pj, sizeof(Project)), "another engine on the lane: the controller waits");
+    }
+    {   // PRISM's BITS and RATE: a controller turned up is dirtier, as the knob turned right is
+        Rig r;
+        r.pj->sounds[0].engine = core::unit::Prism;
+        app::makeSound(r.pj->sounds[0], core::unit::Prism, engines::paramsOf);
+        int n = 0, seen = 0;
+        const core::ParamDef* d = engines::paramsOf(core::unit::Prism, &n);
+        for (int i = 0; i < n; ++i) {
+            if (!(d[i].flags & core::kDown)) continue;
+            LearnedSpot s;
+            ok(knobSpot(*r.pj, 0, KnobRef{KnobRef::Value, 0, (uint8_t)i, core::unit::Prism}, s), std::string(d[i].name) + " can be learned");
+            ok(ccValue(s, 0) == d[i].hi && ccValue(s, 127) == d[i].lo + 1 && ccValue(s, 40) > ccValue(s, 90), std::string(d[i].name) + " runs down as the controller goes up");
+            ++seen;
+        }
+        ok(seen == 2, "BITS and RATE: " + std::to_string(seen));
     }
     {   // a sampler lane: every knob of its pages but the sample learns, goes from end to end, and the screen follows
         Rig r;
@@ -3690,6 +3710,22 @@ static void testSlices() {
         makeSound(bare, core::unit::Prism, engines::paramsOf);
         ok(so.engine == core::unit::Prism && so.trim < 0 && memcmp(so.params, bare.params, sizeof so.params) != 0, "and a new synth lane PRISM's start");
     }
+    {   // a hit or a note loaded where a break ran is played by the lane's steps
+        Rig r;
+        for (int i = 1; i < 5; ++i) { r.lib->items[i].cat = r.lib->items[1].cat; r.lib->items[i].role = i < 3 ? 0 : (uint8_t)Role::Chord; }
+        r.ui->layerDown(8);
+        r.ui->layerUp(8);
+        r.lane(8).smpParam(PG_SMP, 0) = 1;
+        r.lane(8).smpParam(PG_SLC, SLC_MODE) = SLICE_SYNC;
+        const auto on = [&] { r.sv.now += 5000; r.ui->tick(); r.turn(4, 1); return r.lane(8).smpParam(PG_SLC, SLC_MODE); };
+        ok(on() == SLICE_SYNC && r.lane(8).sample() == 2, "another break plays on in SYNC");
+        ok(on() == SLICE_OFF && r.lane(8).sample() == 3, "a stab over a break is no longer cut and run on its own clock");
+        r.key(Key::SongK);
+        ok(r.lane(8).sample() == 2 && r.lane(8).smpParam(PG_SLC, SLC_MODE) == SLICE_SYNC, "UNDO brings the break back as it ran");
+        on();
+        r.lane(8).smpParam(PG_SLC, SLC_MODE) = SLICE_SYNC;
+        ok(on() == SLICE_SYNC && r.lane(8).sample() == 4, "a stab the player runs in SYNC stays so from one to the next");
+    }
     {   // the table of maps
         Project* p = new Project;
         makeDefaultProject(*p);
@@ -5086,6 +5122,40 @@ static void testGlobalAndMod() {
     ok(r.ui->mode() == Mode::Sound && r.label(2) == "LFO DEST", "a sampler lane has MOD");
     r.turn(2, 8);
     ok(r.val(2) == "AMP", "its LFO stops at AMP: " + r.val(2));
+}
+
+// BITS and RATE say how much is lost: on every sound a turn right loses more, the bar grows with it, and the number is what is left
+static void testGritTurnsOneWay() {
+    struct Face { const char* who; UnitId engine; int page; };
+    const Face faces[] = {{"PRISM", core::unit::Prism, enginePage("GRIT")}, {"COLOUR+", core::unit::Drum, kFaceColourDeep}, {"SAMPLER", core::unit::Sampler, PG_GRIT}};
+    for (const Face& f : faces) {
+        Rig r;
+        makeSound(r.pj->sounds[r.ui->part()], f.engine, engines::paramsOf);
+        if (f.engine == core::unit::Sampler) defaultLanePages(reinterpret_cast<int16_t(*)[kParamsPerPage]>(r.pj->sounds[r.ui->part()].params));
+        r.page(f.page);
+        int seen = 0;
+        for (int i = 0; i < 8; ++i) {
+            const std::string name = r.label(i);
+            if (name != "BITS" && name != "RATE") continue;
+            ++seen;
+            const std::string who = std::string(f.who) + " " + name, rest = r.val(i);
+            ok(r.cell(i).bar == 0.0f, who + " rests at the left: " + rest);
+            r.turn(i, -3);
+            ok(r.val(i) == rest, who + " has nothing to its left: " + r.val(i));
+            float bar = 0.0f;
+            bool grows = true;
+            for (int k = 0; k < 400; ++k) { r.turn(i, 1); grows = grows && r.cell(i).bar >= bar; bar = r.cell(i).bar; }
+            ok(grows && bar == 1.0f, who + "'s bar fills to the right");
+            const std::string most = r.val(i);
+            ok(most != rest && most != "OFF", who + " is at its dirtiest there: " + most);
+            if (name == "BITS") ok(has(most, " bit") && atof(most.c_str()) <= 2.0, who + " counts the bits left: " + most);
+            r.turn(i, -1);
+            ok(r.cell(i).bar < 1.0f && atof(r.val(i).c_str()) != atof(most.c_str()), who + " comes back: " + r.val(i));
+            for (int k = 0; k < 400; ++k) r.turn(i, -1);
+            ok(r.val(i) == rest, who + " and is clean again: " + r.val(i));
+        }
+        ok(seen == 2, std::string(f.who) + " has both");
+    }
 }
 
 static void testExportScreen() {
@@ -7844,6 +7914,7 @@ static void testListenMarks() {
 }
 
 int main() {
+    testGritTurnsOneWay();
     testCardHomes();
     testListenMarks();
     shippedPresets();   // the library, as the card would give it

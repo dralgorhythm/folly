@@ -262,13 +262,18 @@ static void levelInColour() {
 }
 
 static void knobTravel() {   // a time, a frequency or an amount that does not travel evenly (app/KnobTravel.h): every engine's and COLOUR's, from end to end and back
-    std::string bad;
+    std::string bad, two, ends;
     const auto walk = [&](const char* who, const core::ParamDef* defs, int n) {
         for (int i = 0; i < n; ++i) {
             const core::ParamDef& d = defs[i];
+            const int way = d.flags & core::kTravel;
+            if (way == core::kOffAtTop && (d.show != core::Display::Hz || d.lo != 0 || d.hi <= kDarkest)) ends += std::string(" ") + who + "." + d.name;
+            if (way == core::kDown && d.hi - d.lo < 2) ends += std::string(" ") + who + "." + d.name;
+            if (way & (way - 1)) two += std::string(" ") + who + "." + d.name;
             if (travelsEvenly(d)) continue;
             const bool off = d.flags & core::kOffAtTop;   // (its ends: the darkest, and OFF)
-            const int bottom = off ? kDarkest : d.lo, end = off ? 0 : d.hi;
+            const bool down = d.flags & core::kDown;        // (its ends: the top, and one over the bottom)
+            const int bottom = off ? kDarkest : down ? d.hi : d.lo, end = off ? 0 : down ? d.lo + 1 : d.hi;
             int v = bottom, turns = 0;
             for (float at = -1.0f; v != end && turns <= 2 * kKnobTurn; ++turns) {
                 const float now = travelOf(d, d.hi, v);
@@ -290,6 +295,10 @@ static void knobTravel() {   // a time, a frequency or an amount that does not t
         if (defs && e) walk(e->name, defs, n);
     }
     ok(bad.empty(), "a knob that travels unevenly reaches both ends, and every detent moves it:" + bad);
+    ok(two.empty(), "a knob travels one way (core::kTravel):" + two);
+    ok(ends.empty(), "OFF at the top is a frequency from 0 to over the darkest, and one that counts down has three values or more:" + ends);
+    const core::ParamDef bits = {"BITS", 0, 16, 16, core::Display::Bits, core::kDown, nullptr};
+    ok(travelRank(bits, 16, 0) == 16 && travelRank(bits, 16, 1) == 1 && travelStep(bits, 16, 0, 1) == 15 && travelStep(bits, 16, 1, 1) == 1 && travelStep(bits, 16, 16, -1) == 16, "BITS at an older sound's 0 is as clean as at its top, and turns from there");
     const core::ParamDef level = {"LEVEL", 0, 1000, 800, core::Display::Permille, core::kLowFine, nullptr}, pass = {"HPF", 0, 1350, 0, core::Display::Pitch, core::kHighFine, nullptr};
     ok(travelAt(level, 1000, 0.5f) == 250 && travelAt(pass, 1350, 0.5f) == 1013, "a level's middle is a quarter, a high-pass's middle three quarters of the way");
     const core::ParamDef cut = {"HI CUT", 0, 20000, 0, core::Display::Hz, core::kOffAtTop, nullptr};
