@@ -47,6 +47,13 @@ step "the factory phrases (content/phrases: KINDs, hits, notes, the palette's th
 runf "phrases:|FAILED" python3 tools/phrases.py check
 runf "reported|FAILED" python3 tools/phrases.py --self-test
 
+# The measuring checks run when something that could change a sound's level did, so the rest of the work does not wait for them; always on main.
+sounds_changed() {
+    local base; base=$(git merge-base origin/main HEAD 2>/dev/null) || return 0
+    [ "$base" = "$(git rev-parse HEAD)" ] && git diff --quiet HEAD && return 0
+    git diff --name-only "$base" | grep -qE '^(firmware/src/(audio|core|dsp|engines|app)/|content/|tools/(card_|engine_|phrase_|sample_|prs|check_all)|tests/(app/(card_kit|Loudness)|engines/preset_lab))'
+}
+
 step "factory engine presets (content/engines: the data against the engines, the files it bakes, the E1 E4 E6 render lints)"
 runf "engine_presets:.*(ok|FAILED|E[0-9]|not)|FAILED" python3 tools/engine_presets.py check
 runf "reported|FAILED" python3 tools/engine_presets.py --self-test
@@ -60,6 +67,7 @@ step "data packs (content/packs/*: PACK.NPK is what src bakes to and reads back;
 runf "." python3 tools/bake_pack.py check
 runf "reported|FAILED" python3 tools/bake_pack.py --self-test
 runf "reported|FAILED" python3 tools/sample_pack.py --self-test   # the sample packs' rules (bake_pack.py check runs them on content/packs)
+if sounds_changed; then runf "FAILED|level" python3 tools/sample_pack.py levels check; fi   # each file's level is what it measures (A6)
 runf "sky:|FAILED" python3 tools/bake_sky.py check   # the Constellation world's star table (firmware/src/worlds/ConstellationSky.inc)
 tmp=$(mktemp -d); runf "world scenes|no unit|no PRISM" python3 tools/make_sd_content.py "$tmp"; rm -rf "$tmp"   # a release card has every piece, or this fails
 

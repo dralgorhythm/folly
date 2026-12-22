@@ -6,17 +6,17 @@
 
 namespace app {
 
-// STEP: the lane's steps, three faces the arrows move (Ui::stepFace). STEPS: note data (root, length, hits, rotate, then the step's note, velocity, gate, probability);
+// STEP: the lane's steps, three faces the arrows move (Ui::stepFace). STEPS: the picked step, all eight knobs (nudge, ratchet, Energy window, when it plays, then note, velocity, gate, probability);
 // 2/3 chord and arp, or on a sampler lane the sample per step; 3/3 the tracker. The view is its view-state.
 //
 // The tracker (StepTracker.cpp, docs/TRACKER.md) is STEP's third view: the same steps as rows, so nothing in it is new data. Its state (the cursor's row, the popover,
 // OK held, IN SCALE, the last note on each lane) is this controller's. Ui calls into it at the few places a key or a knob behaves differently there: settle() (fix),
 // keyUp (okUp), keyDown and turn (noTap), CLEAR (clear), a layer key (layerDown), a knob about to edit (touch).
-// ROOT, LENGTH and HITS (shared with PLAY) and the sample knobs' FOLDER stay in Ui's switches.
+// ROOT (LANE SMP) and the sample knobs' FOLDER stay in Ui's switches.
 class StepMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
-    enum Tag : int16_t { StepSlice = B::Mode, TrNote, TrOctave, TrInScale };
+    enum Tag : int16_t { StepSlice = B::Mode, TrNote, TrOctave, TrInScale, StepNudge, StepRatchet, StepWindow, StepPlays };
 
     explicit StepMode(Panel& p) : p_(p) {}
 
@@ -43,7 +43,7 @@ class StepMode final : public ModeController {
     void noTap() { if (okDown_) okUsed_ = true; }     // anything done while OK is down makes it no tap
     void clear();                                     // CLEAR on the tracker: the step goes
     void layerDown(int i);                            // a layer key is a lane here
-    void touch(const Bind& bd);                                 // a knob is about to edit the cursor's step
+    void touch(const Bind& bd);                                 // a knob is about to turn: one that edits the cursor's step puts a note on it first
 
    private:
     bool trackerOn() const;                           // this mode is on its tracker view (what Ui::tracker answers for the panel)
