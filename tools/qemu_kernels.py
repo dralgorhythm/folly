@@ -88,25 +88,52 @@ def toolchain(build):
         "arm-none-eabi-g++", "arm-none-eabi-gcc")
 
 
-def run(build):
+def emulate(build, harness):
+    """What tests/qemu/<harness> prints, built and linked as the firmware is."""
     cxx = firmware_command(build)
     cpu = [a for a in cxx if a.startswith(("-mcpu", "-mthumb", "-mfpu", "-mfloat-abi"))]
     with tempfile.TemporaryDirectory() as t:
         open(os.path.join(t, "an500.ld"), "w").write(LINKER)
         open(os.path.join(t, "start.cpp"), "w").write(START)
-        for src in ("start.cpp", os.path.join(HARNESS, "kernels.cpp")):
+        for src in ("start.cpp", os.path.join(HARNESS, harness)):
             subprocess.run(cxx + ["-I", HARNESS, "-c", os.path.join(t, src), "-o", os.path.join(t, os.path.basename(src) + ".o")],
                            check=True)
         elf = os.path.join(t, "kernels.elf")
         subprocess.run([cxx[0], *cpu, "--specs=rdimon.specs", "-Wl,--gc-sections", "-T", os.path.join(t, "an500.ld"),
-                        os.path.join(t, "start.cpp.o"), os.path.join(t, "kernels.cpp.o"), "-Wl,--start-group", *objects(build),
+                        os.path.join(t, "start.cpp.o"), os.path.join(t, harness + ".o"), "-Wl,--start-group", *objects(build),
                         "-Wl,--end-group", "-lm", "-o", elf], check=True)
         p = subprocess.run(["qemu-system-arm", "-M", "mps2-an500", "-nographic", "-monitor", "none", "-semihosting",
                             "-icount", f"shift={SHIFT}", "-kernel", elf], capture_output=True, text=True, timeout=300)
     if p.returncode:
         sys.exit(f"qemu exited {p.returncode}\n{p.stdout}{p.stderr}")
-    counts = {m[0]: int(m[1]) >> SHIFT for m in re.findall(r"^kernel (\S+) (\d+)$", p.stdout, re.M)}
-    return counts, re.findall(r"^unit (engine|world) (\S+)$", p.stdout, re.M)
+    return p.stdout
+
+
+def run(build):
+    out = emulate(build, "kernels.cpp")
+    counts = {m[0]: int(m[1]) >> SHIFT for m in re.findall(r"^kernel (\S+) (\d+)$", out, re.M)}
+    return counts, re.findall(r"^unit (engine|world) (\S+)$", out, re.M)
+
+
+UNIT = 5300              # instructions a block of one voice unit (the plain lean voice's row, before it was retired)
+OFF, OFF_SHARE = 0.15, 0.2   # units, share: what cost() may be off by, whichever is more
+OFF_COLOUR = 0.1         # units: the same for COLOUR, whose parts are small
+WORTH = 0.03             # units: a rung that claims less is folded into the next (app/CostBridge.cpp kWorth)
+
+
+def wrong_costs(out):
+    """Rows of tests/qemu/costs.cpp where an engine's cost() is not what it costs, or a shed rung saves under half of what it claims."""
+    bad = [f"{e}: no row in tests/qemu/costs.cpp" for e in re.findall(r"^uncosted (.+)$", out, re.M)]
+    last = None
+    for engine, preset, case, said, counted in re.findall(r"^cost ([^|]+)\|([^|]+)\|([^|]+)\|(\d+)\|(\d+)$", out, re.M):
+        said, is_ = int(said) / 1000, int(counted) / UNIT
+        name = f"{engine} {preset}, {case}"
+        if abs(said - is_) > (OFF_COLOUR if engine == "COLOUR" else max(OFF, OFF_SHARE * is_)):
+            bad.append(f"{name}: cost() says {said:.2f} units, it counts {is_:.2f}")
+        if case.startswith("rung ") and case != "rung 0" and last[0] - said >= WORTH and last[1] - is_ < (last[0] - said) / 2:
+            bad.append(f"{name}: the rung claims to save {last[0] - said:.2f} units and saves {last[1] - is_:.2f}")
+        last = (said, is_)
+    return bad
 
 
 def unmeasured(counts, units):
@@ -188,6 +215,9 @@ def main(argv):
         if check and k not in counts:
             print(f"FAIL {k}: a docs/LEDGER.md row no kernel measures any more: remove it (a removed row needs a new docs/manifest/ entry)")
             bad += 1
+    for line in wrong_costs(emulate(build, "costs.cpp")):
+        print(f"FAIL {line} (the engine's cost(), or tests/qemu/costs.cpp)")
+        bad += 1
     for stem in unmeasured(counts, units):
         print(f"FAIL {stem}: registered but no kernel measures it: add a row to tests/qemu/kernels.cpp named {stem}[.<case>]")
         bad += 1
