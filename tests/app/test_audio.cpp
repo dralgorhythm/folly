@@ -81,6 +81,15 @@ static void testHits(const SampleLib& lib) {
         picked.data = data;
         ok(makeHit(ln.smp, nullptr, 0, 0, 100, *some, 44100.0, h) && h.data == data, "and the new one plays once it is whole");
     }
+    {   // velocity: the engines' own curve (dsp::velGain), so a lane keeps its accents when it changes from a synth to a sample
+        const int16_t sens = ln.smpParam(PG_SAMP, 4);
+        ln.smpParam(PG_SAMP, 4) = 0;
+        SampleHit ghost, accent;
+        ok(makeHit(ln.smp, nullptr, 0, 0, 100, lib, 44100.0, h) && makeHit(ln.smp, nullptr, 0, 0, 56, lib, 44100.0, ghost) &&
+           makeHit(ln.smp, nullptr, 0, 0, 124, lib, 44100.0, accent), "three hits");
+        ok(near(accent.level / h.level, 1.5376, 1e-3) && near(ghost.level / h.level, 0.3136, 1e-3), "an accent is 3.7 dB over a normal hit, a ghost note 10 dB under");
+        ln.smpParam(PG_SAMP, 4) = sens;
+    }
     ln.smpParam(PG_SMP, 1) = 64;
     makeHit(ln.smp, nullptr, 0, 0, 100, lib, 44100.0, h);
     ok(near(h.start, 64 / 127.0 * dur, 1e-6), "START offsets playback");

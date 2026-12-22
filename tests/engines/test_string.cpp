@@ -121,7 +121,7 @@ static void testPreset(const Bound& b, bool update) {
     const std::vector<float> x = enginehost::hitOnce(st::kDesc, v, ms(4000));
     const double tail = tailOf(v);
     int at = 0;
-    const double peak = dbfs(peakOf(x, &at)), cent = centroid(x, ms(200)), dec = decay60(x);
+    const double peak = lineDb(peakOf(x, &at)), cent = centroid(x, ms(200)), dec = decay60(x);
     const double f0 = fundamentalHz(x, ms(500)), tuned = hzOf(v[st::TUNE]);
     std::printf("  %-6s peak %6.2f dBFS at %5.2f ms  centroid %6.0f Hz  fundamental %6.1f Hz (tuned %6.1f)  decay %5.0f ms (descriptor %5.0f)\n",
                 b.name, peak, at * 1000.0 / kSr, cent, f0, tuned, dec * 1000, tail * 1000);
@@ -227,7 +227,7 @@ static void testRestrike() {
         const std::vector<float> roll = enginehost::play(L, hits, step * 17);
         CHECK(allClean(roll));
         CHECK_IN(peakOf(roll) / peakOf(one), 0.9, 2.0, "roll peak over a single hit's");
-        CHECK_IN(dbfs(peakOf(roll)), -120, -0.3, "roll peak dBFS (no clipping in a roll)");
+        CHECK_IN(lineDb(peakOf(roll)), -120, -0.3, "roll peak dBFS (no clipping in a roll)");
         CHECK(std::memcmp(roll.data(), one.data(), (size_t)step * sizeof(float)) == 0);   // up to the second hit, the single hit
         // a melody on one lane: every hit a new pitch, onto the ringing string
         const int8_t notes[] = {60, 67, 55, 72, 48, 64, 59, 84};
@@ -236,7 +236,7 @@ static void testRestrike() {
         enginehost::Lane M(st::kDesc, v);
         const std::vector<float> y = enginehost::play(M, mel, step * 9);
         CHECK(allClean(y));
-        CHECK_IN(dbfs(peakOf(y)), -120, -0.3, "melody peak dBFS");
+        CHECK_IN(lineDb(peakOf(y)), -120, -0.3, "melody peak dBFS");
         double clean = 0;
         for (int k = 0; k < 8; ++k) clean = std::fmax(clean, maxJump(hitWith(v, ms(300), {}, notes[k]), 1, ms(300)));
         double worst = 0;
