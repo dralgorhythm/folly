@@ -42,6 +42,9 @@
     X(SlotIsGround, "SLOT # GROUND #")                      \
     X(StopToType, "STOP FIRST")                            \
     X(NoSlotYet, "ADD A SLOT FIRST")                        \
+    X(NoChanges, "NO CHANGES IN SLOT")                      \
+    X(PickAChange, "PICK A CHANGE FIRST")                   \
+    X(NameRemoved, "@ REMOVED")                             \
     X(GroundFrom, "G# FROM @")                              \
     X(RoundDealt, "ROUND # DEALT")                          \
     X(Fill, "FILL TO THE BAR")                              \

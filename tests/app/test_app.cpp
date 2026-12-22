@@ -626,7 +626,7 @@ static void testTableFace() {
     const uint16_t d01 = cardId("D01"), m13 = cardId("M13");
     for (int i = 0; i < cap::kHandSlots; ++i) r.pj->hand[i] = 0;
     r.key(Key::Glob);
-    ok(r.ui->place() == Place::Deck && r.ui->onTable() && r.ui->faces() == 2 && r.ui->face() == 0 && r.label(0) == "CARD 1" && r.val(0) == "-", "the double ring opens TABLE, face one of two: " + r.labels(0));
+    ok(r.ui->place() == Place::Deck && r.ui->onTable() && r.ui->faces() == 3 && r.ui->face() == 0 && r.label(0) == "CARD 1" && r.val(0) == "-", "the double ring opens TABLE, face one of three: " + r.labels(0));
     r.turn(0, 1);
     const uint16_t first = r.pj->hand[0];
     const CardDef* fd = deckCard(first);
