@@ -103,7 +103,7 @@ static void drawMidi(Canvas& cv, const Ui& ui, uint32_t acc) {
 // A chord of `scale` on `degree`, as HARMONY names it: its numeral ("IIm7") and its name in the key ("Dm7"). STACK sets how many thirds.
 static void chordLabels(const Project& pj, int scale, int degree, int stack, Str<12>& roman, Str<12>& name) {
     int iv[kMaxChordNotes];
-    const int n = diatonicChord(scale, degree, kTriad + stack, iv), type = chordType(iv, n);
+    const int n = stackedChord(scale, degree, stack, iv), type = chordType(iv, n);
     romanName(roman, degree, type);
     chordName(name, chordRoot(pj.key, scale, degree), iv, n);
 }
@@ -115,7 +115,7 @@ constexpr int kKeysLo = -12, kKeys = 48, kWhiteW = 32;
 // A chord's notes there, voiced as SPREAD does; the root is in the second octave, a wide bass in the first.
 static int chordKeys(const Project& pj, const Progression& pg, int scale, int degree, int* out) {
     int iv[kMaxChordNotes];
-    const int n = diatonicChord(scale, degree, kTriad + pg.stack, iv), root = mod(chordRoot(pj.key, scale, degree), 12);
+    const int n = stackedChord(scale, degree, pg.stack, iv), root = mod(chordRoot(pj.key, scale, degree), 12);
     for (int k = 0; k < n; ++k) out[k] = root + iv[k];
     spreadVoicing(out, n, pg.spread);
     return n;

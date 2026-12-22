@@ -34,7 +34,6 @@ int keyTrim(const int16_t* params, float note);   // what holding a note as loud
 struct Preset { const char* name; int16_t v[kParams]; };
 extern const Preset kPresets[];
 extern const int kPresetCount;
-const Preset* findPreset(const char* name);
 
 }  // namespace metal
 }  // namespace engines

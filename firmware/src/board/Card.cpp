@@ -380,13 +380,15 @@ static int byPath(const void* a, const void* b) {
     return strcmp(static_cast<const SampleItem*>(a)->path, static_cast<const SampleItem*>(b)->path);   // folder, then name
 }
 
+static constexpr const char* kTagsFile = "TAGS.TXT";
 // A folder's TAGS.TXT (SampleLib::applyTags), read a piece at a time: a card's folder of a few hundred files has a few kilobytes of it.
 static void readTags(SampleLib& lib, int first, const char* dirPath) {
     if (first >= lib.count) return;
     char path[96];
     strncpy(path, dirPath, sizeof(path) - 1);
     path[sizeof(path) - 1] = 0;
-    strncat(path, "/TAGS.TXT", sizeof(path) - strlen(path) - 1);
+    strncat(path, "/", sizeof(path) - strlen(path) - 1);
+    strncat(path, kTagsFile, sizeof(path) - strlen(path) - 1);
     if (f_open(&gFile, path, FA_READ) != FR_OK) return;   // (nothing else is open while the card is indexed)
     constexpr size_t kBuf = 1024;
     char* buf = new char[kBuf];   // for the read only: no lasting RAM
@@ -442,7 +444,9 @@ int Card::indexSamples(SampleLib& lib) {
             strncat(dirPath, folder, sizeof(dirPath) - strlen(dirPath) - 1);
             if (f_opendir(&sub, dirPath) != FR_OK) continue;
             const int first = lib.count;
+            bool tags = false;   // (most of the player's folders have none, and to look for one is to read the whole folder again)
             while (f_readdir(&sub, &fi) == FR_OK && fi.fname[0]) {
+                tags = tags || !strcasecmp(fi.fname, kTagsFile);
                 if (!isWav(fi)) continue;
                 const size_t need = strlen(folder) + 1 + strlen(fi.fname) + 1;
                 if (pathsUsed_ + need > pathsCap_) { ++samplesIgnored_; continue; }
@@ -467,7 +471,7 @@ int Card::indexSamples(SampleLib& lib) {
             f_closedir(&sub);
             const uint8_t role = SampleLib::roleOfFolder(folder);   // (a folder's TAGS.TXT says better, file by file)
             for (int i = first; i < lib.count; ++i) lib.items[i].role = role;
-            readTags(lib, first, dirPath);
+            if (tags) readTags(lib, first, dirPath);
         }
         f_closedir(&top);
     }
@@ -1311,17 +1315,21 @@ bool kitNamed(const char* file, const char* name) {   // FAT keeps the case it w
 }
 }  // namespace
 
-int Card::loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleLib& lib, int* skipped) {
+namespace {
+// The kits to read, by name: beginKits lists them, readKit takes the next one
+struct KitFile { char name[kKitNameMax]; const char* from; bool board; };
+struct { KitFile* files = nullptr; int n = 0, at = 0, skipped = 0; } gKitRead;   // files: SDRAM, taken at the first beginKits, which is at start-up (3 KB; the internal RAM has better uses)
+}  // namespace
+
+void Card::beginKits(app::KitBank& bank) {
     bank.clear();
-    int skip = 0;
-    if (skipped) *skipped = 0;
-    if (!mounted()) return 0;
+    gKitRead.n = gKitRead.at = gKitRead.skipped = 0;
+    if (!mounted()) return;
     // the names first, sorted, keeping the first cap::kKitBank: which ones load never depends on the directory's order
     static DIR dir;
-    struct Named { char name[kKitNameMax]; const char* from; bool board; };
-    static Named* names = nullptr;   // SDRAM, taken at the first call, which is at start-up (3 KB; the internal RAM has better uses)
-    if (!names) names = new Named[cap::kKitBank];
-    int n = 0;
+    if (!gKitRead.files) gKitRead.files = new KitFile[cap::kKitBank];
+    KitFile* const names = gKitRead.files;
+    int& n = gKitRead.n;
     FILINFO fi;
     for (const char* from : {"FOLLY/KITS/", "CATHODE/KITS/"}) {
         if (f_opendir(&dir, from) != FR_OK) continue;
@@ -1330,8 +1338,8 @@ int Card::loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleL
             int at = 0;
             while (at < n && strcmp(names[at].name, fi.fname) < 0) ++at;
             if (at < n && !strcmp(names[at].name, fi.fname)) continue;   // (an older release's copy of the same kit)
-            if (at == cap::kKitBank) { ++skip; continue; }
-            if (n == cap::kKitBank) { --n; ++skip; }
+            if (at == cap::kKitBank) { ++gKitRead.skipped; continue; }
+            if (n == cap::kKitBank) { --n; ++gKitRead.skipped; }
             memmove(&names[at + 1], &names[at], (size_t)(n - at) * sizeof names[0]);
             strcpy(names[at].name, fi.fname);
             names[at].from = from;
@@ -1340,24 +1348,29 @@ int Card::loadKits(app::KitBank& bank, app::Project& scratch, const app::SampleL
         }
         f_closedir(&dir);
     }
-    for (int k = 0; k < n; ++k) {
-        char path[sizeof("CATHODE/KITS/") + kKitNameMax];
-        strcpy(path, names[k].from);
-        strcat(path, names[k].name);
-        app::Kit* kit = bank.next();
-        bool ok = kit && f_open(&gFile, path, FA_READ) == FR_OK;
-        if (ok) {
-            FileSource src(gFile);
-            ok = app::readKit(src, scratch, *kit, &lib);
-            f_close(&gFile);
-        }
-        // the player's own to replace or delete: the board wrote it, under the kit's name (saveKit), so the name finds the file again
-        if (ok) bank.add(names[k].board && kitNamed(names[k].name, kit->name));
-        else ++skip;
-    }
-    if (skipped) *skipped = skip;
-    return bank.count();
 }
+
+bool Card::readKit(app::KitBank& bank, app::Project& scratch, const app::SampleLib& lib) {
+    if (gKitRead.at >= gKitRead.n) return false;
+    if (!mounted()) return true;   // (it may be back: what is left waits for it)
+    const KitFile& file = gKitRead.files[gKitRead.at++];
+    char path[sizeof("CATHODE/KITS/") + kKitNameMax];
+    strcpy(path, file.from);
+    strcat(path, file.name);
+    app::Kit* kit = bank.next();
+    bool ok = kit && f_open(&gFile, path, FA_READ) == FR_OK;
+    if (ok) {
+        FileSource src(gFile);
+        ok = app::readKit(src, scratch, *kit, &lib);
+        f_close(&gFile);
+    }
+    // the player's own to replace or delete: the board wrote it, under the kit's name (saveKit), so the name finds the file again
+    if (ok) bank.add(file.board && kitNamed(file.name, kit->name));
+    else ++gKitRead.skipped;
+    return gKitRead.at < gKitRead.n;
+}
+
+int Card::kitsSkipped() const { return gKitRead.skipped; }
 
 bool Card::saveKit(const app::Kit& kit, const app::SampleLib& lib) {
     saveError_ = 0;
@@ -1366,7 +1379,7 @@ bool Card::saveKit(const app::Kit& kit, const app::SampleLib& lib) {
     if (!bytes) return false;
     f_mkdir("CATHODE");        // (there already, on any card that has had a song saved)
     f_mkdir("CATHODE/KITS");
-    static constexpr char kNew[] = "CATHODE/KITS/KEEP.NEW";   // never a kit to loadKits: the old file has the name until this one reads back whole
+    static constexpr char kNew[] = "CATHODE/KITS/KEEP.NEW";   // never a kit to beginKits: the old file has the name until this one reads back whole
     FRESULT r = openWrite(gFile, kNew, FA_CREATE_ALWAYS | FA_WRITE);
     if (r != FR_OK) { saveError_ = (int)r; return false; }
     bool ok = true;

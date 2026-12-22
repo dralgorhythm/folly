@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "gfx/Moves.h"
 #include "worlds/WorldHost.h"
 
 namespace app {
@@ -27,6 +28,8 @@ class ViewSource {
     virtual bool worldChoosing(int& gives) const = 0;
     // One of the world's own knobs is being turned: its setting passes through named ones on the way, and is none of them yet.
     virtual bool worldTurning() const = 0;
+    // The clocks a scene goes by (gfx/Moves.h), for the selected lane: for what lives in a scene and is no part of the World.
+    virtual gfx::Moves moves() const = 0;
 };
 
 }  // namespace app

@@ -88,10 +88,10 @@ static std::vector<float> throughNeutralColour(const std::vector<float>& x) {
 }
 
 static void testPreset(const Bound& b, bool update) {
-    const drum::Preset* pr = drum::findPreset(b.name);
+    const int16_t* pr = presetValues(drum::kDesc, b.name);
     CHECK(pr != nullptr);
     if (!pr) return;
-    const int16_t* v = pr->v;
+    const int16_t* v = pr;
     const int n = ms(2000);
     const std::vector<float> x = throughNeutralColour(enginehost::hitOnce(drum::kDesc, v, n));
     const double tail = tailOf(v);
@@ -149,7 +149,7 @@ static void testPreset(const Bound& b, bool update) {
 
 // The listen points move what they name, and nothing breaks at the ends of their range.
 static void testListens() {
-    const int16_t* v = drum::findPreset("TOM")->v;
+    const int16_t* v = presetValues(drum::kDesc, "TOM");
     const int n = ms(600);
     enginehost::Lane up(drum::kDesc, v);
     up.mod.listen[0] = 1.0f;   // PITCH +1 octave
@@ -172,23 +172,23 @@ static void testListens() {
 
 // Two lanes' noise differ (per-lane seed); shedding rung 0 drops the kick's click and keeps the body.
 static void testLanesAndShed() {
-    const int16_t* v = drum::findPreset("SNARE")->v;
+    const int16_t* v = presetValues(drum::kDesc, "SNARE");
     enginehost::Lane a(drum::kDesc, v, 0), b(drum::kDesc, v, 1);
     const std::vector<float> x = enginehost::play(a, {{0, 127, 60}}, ms(100)), y = enginehost::play(b, {{0, 127, 60}}, ms(100));
     double d = 0;
     for (size_t i = 0; i < x.size(); ++i) d = std::fmax(d, std::fabs((double)x[i] - y[i]));
     CHECK(d > 0.05);
-    enginehost::Lane k(drum::kDesc, drum::findPreset("KICK")->v);
+    enginehost::Lane k(drum::kDesc, presetValues(drum::kDesc, "KICK"));
     const float before = drum::kDesc.cost(k.patch);
     drum::kDesc.shed(k.patch, 1);
     CHECK(drum::kDesc.cost(k.patch) < before);
     const std::vector<float> z = enginehost::play(k, {{0, 127, 60}}, ms(300));
     CHECK(allClean(z));
-    CHECK(centroid(z, ms(200)) < centroid(enginehost::hitOnce(drum::kDesc, drum::findPreset("KICK")->v, ms(300)), ms(200)));   // the click went
+    CHECK(centroid(z, ms(200)) < centroid(enginehost::hitOnce(drum::kDesc, presetValues(drum::kDesc, "KICK"), ms(300)), ms(200)));   // the click went
 }
 
 static void testColour() {
-    const std::vector<float> x = enginehost::hitOnce(drum::kDesc, drum::findPreset("SNARE")->v, ms(400));
+    const std::vector<float> x = enginehost::hitOnce(drum::kDesc, presetValues(drum::kDesc, "SNARE"), ms(400));
     const double c0 = centroid(x, ms(200));
     auto run = [&](std::initializer_list<std::pair<int, int16_t>> set, std::vector<float>& l, std::vector<float>& r) {
         int16_t v[colour::kParams];
@@ -213,6 +213,26 @@ static void testColour() {
     CHECK(peakOf(l) < 4.0);
     const colour::Patch pd = run({{colour::DRIVE, 1000}}, l, r);
     CHECK(pd.parts == colour::kDrive && allClean(l) && peakOf(l) <= 1.0 + 1e-6);
+    // DRIVE keeps a sound's level when it knows it (LOUD): a steady tone from full scale to 40 dB under it, over the whole knob, within 2 dB (the
+    // presets, as the ear weighs them: tools/sound_places.py check). Without LOUD it is one curve, and a quiet tone gains far more than a loud one.
+    {
+        const auto rms = [](const std::vector<float>& y) { double s = 0; for (float f : y) s += (double)f * f; return 10.0 * std::log10(s / (double)y.size()); };
+        const auto moves = [&](int under, int drive, int loud) {
+            std::vector<float> tone(4410), tl(tone.size()), tr(tone.size());
+            for (size_t i = 0; i < tone.size(); ++i) tone[i] = (float)(std::sqrt(2.0) * std::pow(10.0, -under / 20.0) * std::sin(2 * M_PI * 220.0 * (double)i / kSr));
+            int16_t v[colour::kParams] = {};
+            v[colour::DRIVE] = (int16_t)drive; v[colour::LOUD] = (int16_t)loud;
+            colour::Patch p; colour::State s;
+            colour::compile(v, kSr, p);
+            colour::reset(s);
+            for (size_t i = 0; i + 16 <= tone.size(); i += 16) colour::process(s, p, kSr, tone.data() + i, nullptr, tl.data() + i, tr.data() + i, 16);
+            return rms(tl) - rms(tone);
+        };
+        for (const int under : {3, 10, 20, 30, 40})
+            for (int drive = 0; drive <= 1000; drive += 50) CHECK_IN(moves(under, drive, under), -2.0, 2.0, "DRIVE's level, matched");
+        CHECK(moves(40, 1000, 0) - moves(3, 1000, 0) > 12.0);
+        CHECK(colour::driveCut(0, 20) == 1.0f && colour::driveCut(500, 0) == colour::driveCut(500));
+    }
     run({{colour::PAN, 1000}}, l, r);
     CHECK(peakOf(l) == 0.0 && peakOf(r) > 0.1);
     const colour::Patch pm = run({{colour::LEVEL, -600}}, l, r);
@@ -300,7 +320,7 @@ static void testColourIdle() {
     v[colour::FILTER] = -400; v[colour::RESO] = 900; v[colour::DRIVE] = 300; v[colour::RATE] = 200;
     colour::Patch p;
     colour::compile(v, kSr, p);
-    const std::vector<float> hit = enginehost::hitOnce(drum::kDesc, drum::findPreset("SNARE")->v, ms(300));
+    const std::vector<float> hit = enginehost::hitOnce(drum::kDesc, presetValues(drum::kDesc, "SNARE"), ms(300));
     const int tail = ms(2000), n = (int)hit.size() + tail;
     // reference: zeros fed through the stage; idle: nullptr after the hit
     colour::State a, b;

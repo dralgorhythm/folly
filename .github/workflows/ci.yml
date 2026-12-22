@@ -4,8 +4,9 @@ name: CI
 #   T0 changes   every run, seconds: maps the diff to tiers (tools/ci_changes.py). A docs-only PR stops here. lint (manifest, count lint,
 #                slice report) runs beside the tiers, not before them.
 #   T1 host      any change that is not docs-only: host build + every host golden suite (check_all --quick), ccache. Exact audio goldens.
+#                Two jobs at once, tests and content (check_all --part; tools/test_part.py says what is in each).
 #   T2 arm       an input of the ARM binary changed: the link, its size table, the memory ratchet, the kernels under QEMU, ccache.
-#   T3 wasm      an input of the WASM binaries changed: the WASM build and the web tests (emsdk cached).
+#   T3 wasm      an input of the WASM binaries changed: the WASM build and the web tests (emsdk cached, ccache).
 #   T4 browser   the site in headless Chrome, on main after merges land; on a pull request only when it edits web/test.
 # Pull requests run T0-T3 and merge on their own green without rebasing onto a moved main (tools/merge_pr.py). Main runs every tier
 # whose exact inputs have no pass marker on this runner image yet (pass-<tier>-<inputs hash>-<image> in the Actions cache), so one main
@@ -34,7 +35,8 @@ permissions:
   actions: read         # tools/ci_minutes.py reads past runs' job timings for the slice report
   pull-requests: read   # ... and the merged PRs it sums them for
 
-# Compile caches: warm.yml writes main's on each push to main; a PR restores main's newest, then its own last T1 cache (ccache-pr-host-<N>-).
+# Compile caches: warm.yml writes main's on each push to main; a PR restores main's newest, then its own last
+# T1 and T3 caches (ccache-pr-<job>-<N>-, holding only what its last build used).
 
 jobs:
   changes:
@@ -42,7 +44,7 @@ jobs:
     runs-on: ubuntu-26.04   # the image is in every pass-marker key: the same pin as T1
     timeout-minutes: 5
     outputs:
-      host: ${{ steps.map.outputs.host == 'true' && steps.host-pass.outputs.cache-hit != 'true' && steps.proven.outputs.host_proven != 'true' }}
+      host_parts: ${{ steps.parts.outputs.list }}   # the halves of T1 still to run, as a matrix
       arm: ${{ steps.map.outputs.arm == 'true' && steps.arm-pass.outputs.cache-hit != 'true' }}
       wasm: ${{ steps.map.outputs.wasm == 'true' && steps.wasm-pass.outputs.cache-hit != 'true' && steps.proven.outputs.wasm_proven != 'true' }}
       browser: ${{ (github.event_name != 'pull_request' || steps.map.outputs.site_tests == 'true') && steps.map.outputs.browser == 'true' && steps.browser-pass.outputs.cache-hit != 'true' }}
@@ -68,10 +70,14 @@ jobs:
           echo "image=${ImageOS}-${ImageVersion}" >> "$GITHUB_OUTPUT"
           if [ "${{ github.event_name }}" = schedule ] && [ "$(date -u +%u)" = 7 ]; then echo "markers=false"; else echo "markers=true"; fi >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
-      - id: host-pass
+      - id: host-tests-pass
         if: steps.map.outputs.host == 'true' && steps.map.outputs.markers == 'true'
         uses: actions/cache/restore@v4
-        with: { path: .ci-pass, key: "pass-host-${{ steps.map.outputs.host_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
+        with: { path: .ci-pass, key: "pass-host_tests-${{ steps.map.outputs.host_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
+      - id: host-content-pass
+        if: steps.map.outputs.host == 'true' && steps.map.outputs.markers == 'true'
+        uses: actions/cache/restore@v4
+        with: { path: .ci-pass, key: "pass-host_content-${{ steps.map.outputs.host_key }}-${{ steps.map.outputs.image }}", lookup-only: true }
       - id: arm-pass
         if: steps.map.outputs.arm == 'true' && steps.map.outputs.markers == 'true'
         uses: actions/cache/restore@v4
@@ -89,7 +95,14 @@ jobs:
         if: github.event_name != 'pull_request' && steps.map.outputs.markers == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/ci_proven.py "${{ steps.map.outputs.image }}" host=${{ steps.map.outputs.host_key }} wasm=${{ steps.map.outputs.wasm_key }} >> "$GITHUB_OUTPUT"
+        run: python3 tools/ci_proven.py "${{ steps.map.outputs.image }}" host_tests=${{ steps.map.outputs.host_key }} host_content=${{ steps.map.outputs.host_key }} wasm=${{ steps.map.outputs.wasm_key }} >> "$GITHUB_OUTPUT"
+      - id: parts
+        env:
+          TESTS: ${{ steps.map.outputs.host == 'true' && steps.host-tests-pass.outputs.cache-hit != 'true' && steps.proven.outputs.host_tests_proven != 'true' }}
+          CONTENT: ${{ steps.map.outputs.host == 'true' && steps.host-content-pass.outputs.cache-hit != 'true' && steps.proven.outputs.host_content_proven != 'true' }}
+        run: |
+          case "$TESTS$CONTENT" in truetrue) l='["tests","content"]' ;; truefalse) l='["tests"]' ;; falsetrue) l='["content"]' ;; *) l='[]' ;; esac
+          echo "list=$l" | tee -a "$GITHUB_OUTPUT"
 
   # The PR's own checks, beside the tiers rather than in front of them (the slice report reads past runs over the API: ~20 s).
   lint:
@@ -121,9 +134,12 @@ jobs:
     # Follow-up work that adds a new test binary should register it in tests/CMakeLists.txt
     # (so ctest runs it) and it is picked up here automatically; a new kind of check
     # (another language/toolchain) needs its own step or matrix entry below.
-    name: check_all --quick (T1)
+    name: check_all ${{ matrix.part }} (T1)   # tools/main_red.py knows the tier by "check_all"
     needs: changes
-    if: needs.changes.outputs.host == 'true'
+    if: needs.changes.outputs.host_parts != '[]'
+    strategy:
+      fail-fast: false   # one push shows everything that is wrong
+      matrix: { part: "${{ fromJSON(needs.changes.outputs.host_parts) }}" }
     # Pinned, not ubuntu-latest: the exact audio goldens hold for one g++ and one glibc (tests/audio/test_audio_golden.cpp). Bumping the
     # image is a regenerate of tests/audio/golden with a line in docs/CHANGE_MANIFEST.md.
     runs-on: ubuntu-26.04
@@ -164,31 +180,34 @@ jobs:
         if: github.event_name == 'pull_request'
         with:
           path: .ccache
-          key: ccache-pr-host-${{ github.event.pull_request.number }}-${{ github.sha }}
-          restore-keys: ccache-pr-host-${{ github.event.pull_request.number }}-
+          key: ccache-pr-${{ matrix.part }}-${{ github.event.pull_request.number }}-${{ github.sha }}
+          restore-keys: ccache-pr-${{ matrix.part }}-${{ github.event.pull_request.number }}-
 
       - name: Quick checks
         run: |
           ccache -c   # counts what the restores put together
           ccache -z
-          tools/check_all.sh --quick
+          tools/check_all.sh --part ${{ matrix.part }}
           ccache -s
+      - name: Keep what this build used
+        if: always() && github.event_name == 'pull_request'
+        run: ccache --evict-older-than 2700s   # (the job's own limit is 30; a hit makes an entry new)
       - name: Slice report (T1)
-        if: always()
+        if: always() && matrix.part == 'tests'   # the programs it asks are in that half
         run: python3 tools/slice_report.py host
       - uses: actions/cache/save@v4
         if: always() && github.event_name == 'pull_request'
         with:
           path: .ccache
-          key: ccache-pr-host-${{ github.event.pull_request.number }}-${{ github.sha }}
+          key: ccache-pr-${{ matrix.part }}-${{ github.event.pull_request.number }}-${{ github.sha }}
 
       - name: Pass marker
-        run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/host
+        run: mkdir -p .ci-pass && echo "IMAGE=${ImageOS}-${ImageVersion}" >> "$GITHUB_ENV" && echo "${{ github.sha }}" > .ci-pass/host_${{ matrix.part }}
       - uses: actions/cache/save@v4
-        with: { path: .ci-pass, key: "pass-host-${{ needs.changes.outputs.host_key }}-${{ env.IMAGE }}" }
+        with: { path: .ci-pass, key: "pass-host_${{ matrix.part }}-${{ needs.changes.outputs.host_key }}-${{ env.IMAGE }}" }
       - uses: actions/upload-artifact@v4   # main reads it (tools/ci_proven.py): this PR's tree may be main's next
         if: github.event_name == 'pull_request'
-        with: { name: "pass-host-${{ needs.changes.outputs.host_key }}-${{ env.IMAGE }}", path: .ci-pass, retention-days: 3, include-hidden-files: true }
+        with: { name: "pass-host_${{ matrix.part }}-${{ needs.changes.outputs.host_key }}-${{ env.IMAGE }}", path: .ci-pass, retention-days: 3, include-hidden-files: true }
 
       # When the audio goldens fail, the renders this runner makes, to take into the PR (with a manifest line) if the change is meant.
       - name: Regenerate the audio goldens on this toolchain
@@ -305,8 +324,17 @@ jobs:
     if: needs.changes.outputs.wasm == 'true' || needs.changes.outputs.browser == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 150M
+      EM_COMPILER_WRAPPER: ccache   # emcc hands clang to it; the three builds share most of their files, so it helps even when it starts empty
     steps:
       - uses: actions/checkout@v4
+      - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
+        run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with: { path: .ci-debs, key: "debs-web-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
+      - run: tools/ci_apt.sh web
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -314,6 +342,12 @@ jobs:
         with:
           version: 7.0.5   # pinned so the cached SDK is the one that builds; bump it deliberately
           actions-cache-folder: emsdk-cache
+      - uses: actions/cache/restore@v4   # main's, then this PR's own last one on top, as in T1
+        with: { path: .ccache, key: "ccache-web-${{ github.sha }}", restore-keys: ccache-web- }
+      - uses: actions/cache/restore@v4
+        if: github.event_name == 'pull_request'
+        with: { path: .ccache, key: "ccache-pr-web-${{ github.event.pull_request.number }}-${{ github.sha }}", restore-keys: "ccache-pr-web-${{ github.event.pull_request.number }}-" }
+      - run: ccache -z
       # The world and engine kernels in WASM (tests/kernels.cmake, under node): the host's own tests and goldens, so a world's hit list or an
       # engine's render that differs from the host fails here. A few seconds; first, so a divergence fails before the slow steps.
       - name: World and engine kernels in WASM against the host's goldens
@@ -334,6 +368,12 @@ jobs:
           emcmake cmake -S tests/play -B build-play
           cmake --build build-play --target play_run -j"$(nproc)"
           node web/test/play.mjs build-play/play_run.js
+      - name: Keep what this build used
+        if: always()
+        run: ccache -s && ccache --evict-older-than 2700s
+      - uses: actions/cache/save@v4
+        if: always() && github.event_name == 'pull_request'
+        with: { path: .ccache, key: "ccache-pr-web-${{ github.event.pull_request.number }}-${{ github.sha }}" }
       - name: A card-bank preset in WASM against the host's golden, and the card's samples
         if: needs.changes.outputs.wasm == 'true'
         run: |

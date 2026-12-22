@@ -11,8 +11,10 @@ namespace engines {
 namespace colour {
 
 // Append-only, as every parameter table.
-enum Param : uint8_t { FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY, ENV_DECAY, BITS, RATE, DRIFT, DUCK, kParams };
+enum Param : uint8_t { FILTER, RESO, ENV, DRIVE, LEVEL, PAN, REVERB, DELAY, ENV_DECAY, BITS, RATE, DRIFT, DUCK, LOUD, kParams };
 // DUCK: how far the duck source's starts pull this sound down (fx/Duck.h; applied at the fader by FxSection, not in the stage)
+// LOUD: how loud the sound runs into DRIVE, in dB under full scale, for DRIVE's level match. No knob: it is the sound's, measured with its trim
+// (tools/phrase_level.py) and brought by a preset or a kit. 0: not known.
 
 extern const ParamDef kParamDefs[kParams];
 extern const PageDef kPage;      // the eight on the COLOUR key: face one of COLOUR on every lane (app/modes/Views.h kFaceColour)
@@ -23,9 +25,10 @@ extern const PageDef kDeepPage;  // ENV DECAY, BITS, RATE, DRIFT
 constexpr int kShedRungs = 3;   // Rung's bits: bits, rate, filter quality
 float costOf(const int16_t* v, uint16_t mask);
 
-// DRIVE's output cut (gain, 0..1] at knob value `drive`: the clipper lifts a typical lane by up to 17 dB, and the cut takes the same off, so
-// DRIVE changes a lane's tone and not its place in the mix. A quiet lane still gains a little and one near full scale loses a little.
-float driveCut(int drive);
+// DRIVE's output cut (a gain) at knob value `drive`, so DRIVE changes a lane's tone and not its place in the mix. What the clipper adds hangs on
+// how loud the sound is: up to 23 dB on a quiet one, next to nothing near full scale. With `loud` (LOUD) the cut takes off what that sound
+// gains, within 1.5 dB over the whole knob; at 0 it is one curve for all, up to 8 dB out, and what every song from before LOUD plays with.
+float driveCut(int drive, int loud = 0);
 
 // Sounds saved before 2026-12-22 (project, kit and preset files): DRIVE had no cut, and BITS ran 16 down to 2 bits, its first 40% silent.
 // These keep them as they sounded: the cut goes into the trim, and BITS names the same depth (0, off, where it was over 10 bits).

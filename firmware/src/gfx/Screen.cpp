@@ -314,7 +314,10 @@ static const Backdrop* byNight(const Backdrop* bd) {
 static const Backdrop* sceneBackdrop(const Ui& ui) {
     if (ui.mode() == Mode::Fx) return page::fxBackdrop(ui);
     if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));   // a take is a sample to be
-    if (ui.mode() == Mode::Source && ui.lane().source == SRC_WORLD) return byNight(views::backdropOf(ui.worldSetup(ui.lane().world).type));
+    if (ui.mode() == Mode::Source) {
+        const Backdrop* const world = ui.lane().source == SRC_WORLD ? views::backdropOf(ui.worldSetup(ui.lane().world).type) : nullptr;
+        return world ? byNight(world) : views::backdropOf(core::unit::Transport);   // the lane plays by itself: the stones' meadow
+    }
     if (ui.mode() != Mode::Sound) return nullptr;
     const core::UnitId engine = ui.project().sounds[ui.part()].engine;
     const Backdrop* const bd = views::backdropOf(engine);
