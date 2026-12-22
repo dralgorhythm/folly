@@ -101,7 +101,7 @@ void keepLanesSounding() {
 void loadNeededSamples() {
     if (auditionWanted >= 0) return;   // (one read at a time, and what someone waits to hear goes first)
     if (recording()) return;   // (a recording is in the free memory: nothing moves until it ends)
-    const int pats[2] = {transport.pat, transport.nextPat};
+    const int pats[] = {transport.pat, transport.nextPat};
     for (int pi : pats) {
         if (pi < 0) continue;
         const app::Ground& g = project->grounds[pi];
