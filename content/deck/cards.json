@@ -1,6 +1,6 @@
 {
   "about": "The factory deck (design section 6, L15, L16; issue C02). Text and effects; each Starter's brief is the Ground it makes and the kit it deals (C03, tools/starters.py). Ids are stable and append-only. Checked by tools/deck.py.",
-  "suits": {"starter": 12, "dare": 13, "move": 27},
+  "suits": {"starter": 12, "dare": 13, "move": 29},
   "cards": [
     {"id": 1, "key": "S01", "suit": "starter", "name": "Porch Light",
      "line": "Something blinks out in the yard.",
@@ -333,6 +333,15 @@
     {"id": 52, "key": "M27", "suit": "move", "slot": "when", "name": "The Way Home",
      "line": "Hold the fill. Let go. There it is.",
      "plain": "Turns TURNAROUND on: a held FILL ends on the V.",
-     "effects": [{"do": "turnaround"}]}
+     "effects": [{"do": "turnaround"}]},
+    {"id": 53, "key": "M28", "suit": "move", "slot": "when", "name": "Say That Again",
+     "line": "Whatever just happened, happen again.",
+     "plain": "Repeats what the busiest lane played in the last 4 bars.",
+     "effects": [{"do": "replay", "target": "busiest", "bars": 4, "mischief": 0}]},
+    {"id": 54, "key": "M29", "suit": "move", "slot": "when", "name": "Broken Telephone",
+     "line": "Pass it along. It arrives wrong.",
+     "plain": "Repeats the busiest and highest lanes' 2 bars, out of order.",
+     "effects": [{"do": "replay", "target": "busiest", "bars": 2, "mischief": 50},
+                 {"do": "replay", "target": "highest", "bars": 2, "mischief": 50}]}
   ]
 }

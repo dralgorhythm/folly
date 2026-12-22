@@ -56,6 +56,10 @@ else()
     add_executable(print_test test_print.cpp)
     target_link_libraries(print_test PRIVATE play_core)
     add_test(NAME print COMMAND print_test)
+    # Replay (M18): lanes a card repeats play their last bars again, tick for tick; mischief, PRINT and PLAY with the card down
+    add_executable(replay_test test_replay.cpp)
+    target_link_libraries(replay_test PRIVATE play_core)
+    add_test(NAME replay COMMAND replay_test)
     # TEMP (issue #167): feel test 3 for PUNCH and GLIDE at the 16th and PUNCH at the bar, shadow worlds. Prints "feel 3 pass|fail"
     add_executable(temp_test test_temp.cpp)
     target_link_libraries(temp_test PRIVATE play_core)

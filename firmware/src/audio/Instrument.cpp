@@ -22,6 +22,7 @@ constexpr float kLaneHeadroom = 2.0f;    // the synth parts about 8 dB under the
 constexpr float kMasterScale = 0.7f;        // the mockup's master gain law: master / 127 x 0.7
 constexpr float kAuditionLevel = 0.6f;
 constexpr float kTailRung = 0.01f;          // W13 B: a falling voice under -40 dB (after its lane's gain) is the first thing a heavy block gives up
+constexpr float kTailPeak = 0.65f;          // tails ring past their lane's VOICES only while the recent peak is under this: the rest of the block stays free for new notes
 }  // namespace
 
 Instrument::~Instrument() {
@@ -788,9 +789,11 @@ void Instrument::beginBlock() {
                 over -= s.saved() * kUnitLoad;
             }
         level_ = governor_.update(load, ladder_.count, giveBack, rungs);
-        if (level_ > 0) lanes_->trimOne();   // a cap taken from a lane counts at once, not when its tails have rung out (syncParts gives the caps after this: the next block's)
+        const bool tight = level_ > 0 || load > line;
+        lanes_->setTailRoom(tight ? 0.0f : (kTailPeak - governor_.recentPeak()) / kUnitLoad);
+        if (tight) lanes_->trimOne();   // a cap taken from a lane counts at once, not when its tails have rung out (syncParts gives the caps after this: the next block's)
     }
-    else if (!autoDegrade_) { governor_.reset(); level_ = 0; }
+    else if (!autoDegrade_) { governor_.reset(); level_ = 0; lanes_->setTailRoom(0.0f); }
 #if defined(DBOY_SEQ_CYCLES) && DBOY_SEQ_CYCLES
     if (level_ != was) ++trace_.changes;
     if (level_ > trace_.deepest) trace_.deepest = level_;
