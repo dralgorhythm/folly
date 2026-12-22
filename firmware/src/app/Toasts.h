@@ -93,6 +93,7 @@
     X(NameWrittenNow, "@ WRITTEN NOW")                      \
     X(NameWrittenAtBar, "@ WRITTEN AT BAR")                 \
     X(Key, "KEY @")                                         \
+    X(ChordsFrom, "CHORDS FROM @")                          \
     /* copy, paste, clear, undo */                          \
     X(PatternCopied, "GROUND # COPIED")                      \
     X(LaneCopied, "LANE # COPIED")                          \

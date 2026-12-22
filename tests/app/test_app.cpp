@@ -1571,6 +1571,26 @@ static void testChordKeyboard() {
     ok(pg.slots[1].degree == 3 && pg.slots[2].degree == 3 && pg.slots[3].degree == 0, "REC held: a chord held for two bars is written in both slots");
 }
 
+// SOURCE, three bars (app/PhraseChords.h): the chords of a card's MIDI file become the Ground's progression; scrolling alone never does that.
+static void testPhraseChords() {
+    Rig r;
+    r.sv.bank = &HostServices::chordPhrase();
+    Progression& pg = r.pj->grounds[r.tp.pat].prog;
+    pg.wander = 20; pg.stack = 1; pg.advance = ADV_WORLD;
+    const Progression was = pg;
+    r.key(Key::Osc2);
+    r.key(Key::Ok);
+    ok(!memcmp(&pg, &was, sizeof pg), "a lane with no phrase: three bars leaves the chords");
+    if (r.ui->mode() != Mode::Source) r.key(Key::Osc2);
+    r.turn(0, 5);
+    ok(phraseAt(*r.pj, r.ui->lane().phrase) && !memcmp(&pg, &was, sizeof pg), "the phrase is on the lane, the Ground keeps its chords");
+    r.key(Key::Ok);
+    ok(pg.length == 4 && pg.rate == 2 && pg.slots[1].degree == 3 && pg.slots[1].flags == kSlotBorrow && pg.slots[3].degree == 6 && pg.advance == ADV_BAR, "three bars: the file's four chords, two bars each");
+    ok(pg.wander == 20 && pg.stack == 1 && has(r.toast(), "CHORDS FROM NIGHT BUS"), "WANDER and STACK stay the player's: " + r.toast());
+    r.key(Key::SongK);
+    ok(!memcmp(&pg, &was, sizeof pg), "UNDO brings the old chords back");
+}
+
 // STEP on a KEY or CHORD lane (H04c): the lane keys are its notes. Stopped they write at the cursor and move it on; with REC they write where
 // they fell; SHIFT + a key selects a lane; a FREE lane keeps the step grid. The NOTE knob shows the degree.
 static void testNoteKeys() {
@@ -6384,6 +6404,7 @@ int main() {
     testCost();
     testHarmony();
     testHarmonyHold();
+    testPhraseChords();
     testChordKeyboard();
     testNoteKeys();
     testSongNames();

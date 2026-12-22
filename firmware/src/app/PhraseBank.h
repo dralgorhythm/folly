@@ -5,27 +5,34 @@
 #include <string.h>
 
 #include "app/Model.h"
+#include "app/PhraseChords.h"
 
 namespace app {
 
 class PhraseBank {
    public:
-    void init(Phrase* store, int capacity) {
+    void init(Phrase* store, int capacity, PhraseChords* chords = nullptr) {   // chords: as many (none: the bank keeps no chords)
         store_ = store;
+        chords_ = chords;
         cap_ = capacity;
         n_ = 0;
     }
     void clear() { n_ = 0; }
     // Adds a copy, sanitized. False: the bank is full, the id is 0, or the bank holds that id already (the first one read wins).
-    bool add(const Phrase& ph) {
+    bool add(const Phrase& ph, const PhraseChords* chords = nullptr) {
         if (n_ >= cap_ || !ph.id || find(ph.id) >= 0) return false;
         store_[n_] = ph;
         sanitize(store_[n_]);
+        if (chords_) chords_[n_] = chords ? *chords : PhraseChords{};
         ++n_;
         return true;
     }
     int count() const { return n_; }
     const Phrase& at(int i) const { return store_[i]; }
+    const PhraseChords* chordsOf(uint16_t id) const {   // the chords phrase `id`'s file had; null: none
+        const int i = chords_ ? find(id) : -1;
+        return i >= 0 && chords_[i].length ? &chords_[i] : nullptr;
+    }
     int find(uint16_t id) const {
         for (int i = 0; i < n_; ++i)
             if (store_[i].id == id) return i;
@@ -40,6 +47,7 @@ class PhraseBank {
 
    private:
     Phrase* store_ = nullptr;
+    PhraseChords* chords_ = nullptr;
     int cap_ = 0, n_ = 0;
 };
 
