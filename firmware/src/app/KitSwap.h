@@ -37,12 +37,20 @@ namespace app {
 // ---- the audio interrupt (Sequencer::kitLand), or the main loop under an AudioHold
 // Kit `k` onto the project, clearing the engine locks of the lanes it changes the engine of in the Grounds that can play next. Returns
 // those lanes. Bounded: ten sound copies, the effects, at most two lock-pool passes, the card table's moves.
-DBOY_COLD inline uint16_t landKit(Project& pj, Transport& tp, const Kit& k) {
-    const uint16_t lanes = kitEngineLanes(pj, k);
-    for (int l = 0; l < cap::kLanes; ++l) putKitSound(pj.sounds[l], k.sounds[l]);
-    pj.fx = k.fx;
-    pj.kit = k.kit;
-    tempVoid(tp.temp);
+DBOY_COLD inline uint16_t landKit(Project& pj, Transport& tp, const Kit& k, int lane = -1) {
+    uint16_t lanes = kitEngineLanes(pj, k);
+    if (lane >= 0) {   // one lane's sound alone (an alternate): what the hand turned on the others and the effects since it was staged stays
+        lanes &= (uint16_t)(1u << lane);
+        tempVoid(tp.temp, nullptr, lane);
+        knobsVoidLane(tp.knobs, lane);
+        tp.cards.unbase(pj);
+        putKitSound(pj.sounds[lane], k.sounds[lane]);
+    } else {
+        for (int l = 0; l < cap::kLanes; ++l) putKitSound(pj.sounds[l], k.sounds[l]);
+        pj.fx = k.fx;
+        pj.kit = k.kit;
+        tempVoid(tp.temp);
+    }
     tp.cards.rebase(pj);
     if (lanes) {
         const int pat = tp.pat < kGrounds ? tp.pat : 0, next = tp.nextPat;
@@ -154,8 +162,8 @@ enum class KitPost : uint8_t {
 };
 
 // Kit `k` onto the project: at the next line of `grid` while the sequencer plays, at once when stopped. (Undo is the caller's: one
-// snapshot of the project before this.)
-inline KitPost postKitSwap(Project& pj, Transport& tp, EngineControl& engine, const Kit& k, core::LandGrid grid = core::LandGrid::Bar) {
+// snapshot of the project before this.) `lane`: that lane's sound alone lands (Landing::a = lane + 1; 0 the whole kit).
+inline KitPost postKitSwap(Project& pj, Transport& tp, EngineControl& engine, const Kit& k, core::LandGrid grid = core::LandGrid::Bar, int lane = -1) {
     KitSwapLog& ks = tp.kit;
     if (kitPending(ks)) return KitPost::Waiting;
     settleKitSwap(pj, tp, engine);
@@ -171,7 +179,7 @@ inline KitPost postKitSwap(Project& pj, Transport& tp, EngineControl& engine, co
     *ks.staged = k;   // (no swap waits: the interrupt does not read it)
     const uint8_t n = (uint8_t)(ks.posted + 1);
     ks.posted = n;    // (counted first: a landing is never seen before its count)
-    if (!postLanding(tp, core::Landing{core::LandKind::KitSwap, grid, 0, 0, n})) {
+    if (!postLanding(tp, core::Landing{core::LandKind::KitSwap, grid, (uint8_t)(lane + 1), 0, n})) {
         ks.posted = (uint8_t)(n - 1);
         return KitPost::Full;
     }

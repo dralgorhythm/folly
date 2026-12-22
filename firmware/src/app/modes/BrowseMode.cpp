@@ -130,7 +130,8 @@ const HotSound* BrowseMode::alt(int row) const {
 }
 
 // OK: the alternate on the lane on the bar (now: at the next step), one undo; refused as a kit swap is. The landing is a kit swap whose kit is the
-// project's own with this lane's sound replaced, so the lane changes on its line with no card read and nothing else moves.
+// project's own with this lane's sound replaced, and the landing names the lane: it changes on its line with no card read, and what the hand
+// turns on the other lanes and the effects while it waits stays turned.
 void BrowseMode::loadAlt(bool now) {
     const HotSound* h = alt(idx_);
     if (!h) return;
@@ -149,7 +150,7 @@ void BrowseMode::loadAlt(bool now) {
     lab.add("SOUND ON LANE ").num(pi + 1);
     p_.undoing().name(lab.c_str(), true);    // (stopped, it is on at once: the locks of the engines that go, in every Ground)
     p_.undoing().lands(lab.c_str(), true);
-    const KitPost r = postKitSwap(pj, tp, p_.engine(), kit_, now ? core::LandGrid::Step : core::LandGrid::Bar);
+    const KitPost r = postKitSwap(pj, tp, p_.engine(), kit_, now ? core::LandGrid::Step : core::LandGrid::Bar, pi);
     if (r != KitPost::Posted && r != KitPost::Landed) {
         p_.say(r == KitPost::Full ? Toast::TooManyWaiting : Toast::KitLanding);
         return;

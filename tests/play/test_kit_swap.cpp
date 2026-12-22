@@ -347,6 +347,11 @@ void browseAlts() {
             CHECK(posted, "OK while playing posts it");
             CHECK(memcmp(rr.pj->sounds, before, sizeof before) == 0, "nothing changes before the bar");
             CHECK(rr.ui->browseAltOn() == 0 && rr.ui->browseKitWaiting(), "its row says it waits for the bar");
+            // while it waits the hand turns another lane's LEVEL and a reverb knob: they are the hand's, and stay turned when it lands
+            rr.pj->sounds[5].colour[colour::LEVEL] = (int16_t)(before[5].colour[colour::LEVEL] - 60);
+            rr.pj->fx.reverb[0] = (int16_t)(fxBefore.reverb[0] + 1);
+            before[5] = rr.pj->sounds[5];
+            fxBefore = rr.pj->fx;
         }
         if (posted && !landed && !app::kitPending(tp.kit)) {
             landed = true;
@@ -357,7 +362,7 @@ void browseAlts() {
                   "and keeps its PAN, MIDI and mute");
             bool others = memcmp(&rr.pj->fx, &fxBefore, sizeof fxBefore) == 0;
             for (int l = 1; l < cap::kLanes; ++l) others = others && memcmp(&rr.pj->sounds[l], &before[l], sizeof before[l]) == 0;
-            CHECK(others && rr.pj->kit == 1, "every other lane, the effects and the kit id stay");
+            CHECK(others && rr.pj->kit == 1, "every other lane, the effects and the kit id stay, as turned meanwhile");
         }
         if (b == undoAt) {
             key(rr, app::Key::SongK);
