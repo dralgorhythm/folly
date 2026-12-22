@@ -1,0 +1,1 @@
+| 2026-12-22 | Slow Burn's conga is heard again (A3) | `starter_levels.txt`: SLOW BURN 4 +1.3 dB, no other lane or whole Starter by more than 0.1 | The world plays it with soft hits, and it was still 1.8 dB under its place: COLOUR DRIVE lifts soft hits more than loud ones, so the sound stays on its role's loudness | Coordinator, the freeze's faults |
