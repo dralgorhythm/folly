@@ -2770,7 +2770,7 @@ static void testSlices() {
         so.role = role;
         so.trim = 77;
         static_cast<Panel&>(*r.ui).switchEngine(8, true);
-        ok(r.lane(8).sample() == want && so.trim < 0, "a new sampler lane plays the first sample of its role, at a start level");
+        ok(r.lane(8).sample() == want && so.trim != 77, "a new sampler lane plays the first sample of its role, at a start level");
         so.trim = 77;
         static_cast<Panel&>(*r.ui).switchEngine(8, false);
         Sound bare;

@@ -44,7 +44,14 @@ bool Panel::laneHasContent(int ln) const {
 // Where a lane starts after a change of instrument (design 16.7a): a sound to play at once, at its role's loudness in the mix.
 constexpr const char* kPrismStart = "PD KEYS";
 constexpr int kPrismStartTrim = -195;    // 0.1 dB: its loudness (preset_lab) against the lead and chord target, -38 dB
-constexpr int kSamplerStartTrim = -120;  // 0.1 dB: a full-scale one-shot beside the kits' sounds
+// The packs' one-shots of a role, brought to the role's level (0.1 dB, tools/card_kits.py trim's answers): drums as they are, the rest under them.
+static int samplerStartTrim(uint8_t role) {
+    switch ((Role)role) {
+        case Role::Kick: case Role::Snare: case Role::Tom: return 20;
+        case Role::Hat: case Role::Ride: return -200;
+        default: return -100;
+    }
+}
 
 // The card's first sample made for `role`, or its first sample.
 static int startSample(const SampleLib& lib, uint8_t role) {
@@ -62,7 +69,7 @@ void Panel::switchEngine(int ln, bool sampler) {
     const AudioHold hold(engine_);   // (the instrument reads the engine, its values and the lane's locks together)
     so.engine = sampler ? core::unit::Sampler : core::unit::Prism;
     so.preset = -1;
-    so.trim = (int16_t)(sampler ? kSamplerStartTrim : kPrismStartTrim);   // (the old one matched the old sound)
+    so.trim = (int16_t)(sampler ? samplerStartTrim(so.role) : kPrismStartTrim);   // (the old one matched the old sound)
     if (sampler) {
         int16_t synth[kSynthPages][kParamsPerPage];
         defaultSynthPages(synth);
