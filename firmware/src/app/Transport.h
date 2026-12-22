@@ -9,6 +9,7 @@
 #include "app/Cards.h"
 #include "app/Kit.h"
 #include "app/SongKnobs.h"
+#include "app/SongSwap.h"
 #include "app/Temp.h"
 #include "core/Cold.h"
 #include "core/Landing.h"
@@ -152,6 +153,7 @@ struct Transport {
     volatile uint32_t cardRefusals = 0;  // how many have been: the panel speaks when it moves
     KitSwapLog kit;    // a kit swap on the bar (app/KitSwap.h): the main loop stages and posts, the sequencer lands
     SongKitLog songKit;   // the kit the song plays on (app/KitSwap.h, songKitLand)
+    SongSwapLog song;     // another song on the bar line (app/SongSwap.h): the main loop posts, the sequencer lands the first half, the main loop the rest
     // Counted when a change the player made lands and writes the project (a mute, a card, a kit): UNDO (app/Undo.h) looks for what it changed.
     volatile uint32_t landed = 0;
     volatile uint32_t landedAtMs = 0;   // when one last landed on its line while playing, a chord or a Ground queued by hand too (the right bar flashes)

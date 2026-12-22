@@ -1455,6 +1455,7 @@ void Ui::loadNow() {
         say(Toast::SlotEmpty, i + 1);
         return;
     }
+    if (loadsPlaying()) { loadPlaying(i); return; }
     if (tp_.playing) stop();
     int missing = 0;
     if (i < 0) {                              // (the firmware's own: nothing can go wrong with it)
@@ -1487,6 +1488,109 @@ void Ui::loadNow() {
     else if (reset) say(Toast::OldSoundsConverted, reset);
     else say(Toast::Loaded, pj_.name);
     if (reset && (card_.loadFellBack() || missing)) toasts_.then({Toast::OldSoundsConverted, reset});   // (both are told)
+}
+
+// ---- a song chosen while another plays (app/SongSwap.h). Not while a take is being recorded or a song is made by playing it (those stop
+// first, as ever), and not on a build with no second project.
+bool Ui::loadsPlaying() const {
+    return tp_.playing && tp_.song.other && !tp_.draft.on && !takeHas() && !show_.on && !exportSess_.running();
+}
+void Ui::loadPlaying(int i) {
+    if (tp_.song.waits() || tp_.song.settled != tp_.song.landed) return;   // (one at a time: the one on its way lands first)
+    Project& next = *tp_.song.other;
+    NextSong n;
+    n.on = true;
+    n.slot = (int16_t)i;
+    n.bar = tp_.gstep / cap::kStepsPerBar;
+    if (i < 0) makeFactoryProject(i + kFactoryProjects, next);   // (the firmware's own: nothing can go wrong with it)
+    else {
+        // read first: a slot that cannot be read changes nothing, and what plays plays on
+        int missing = 0;
+        card_.busy(Toast::Loading);
+        const Project* read = card_.peekSlot(i, missing);
+        if (!read) {
+            say(Toast::SlotUnreadable, i + 1);
+            return;
+        }
+        next = *read;   // (the card's room is free again: the keep and the phrases use it while this one waits)
+        n.missing = (int16_t)missing;
+        n.fellBack = card_.loadFellBack();
+        n.reset = (int16_t)oldSoundsConverted();
+    }
+    nextSong_ = n;
+    card_.songWaits(&next);
+    say(Toast::SongNext, next.name);
+    dirty();
+}
+void Ui::songTick() {
+    SongSwapLog& s = tp_.song;
+    NextSong& n = nextSong_;
+    if (s.settled != s.landed) {   // it landed: the rest of it, a piece a hold, before anything can queue a Ground or play the row
+        for (int i = 0; i < songswap::kRestPieces; ++i) {
+            const AudioHold hold(engine_);
+            songswap::rest(pj_, *s.other, i);
+        }
+        s.settled = s.landed;
+        songLanded();
+        return;
+    }
+    if (!n.on) return;
+    if (!tp_.playing) {   // stopped meanwhile: as any load while stopped
+        if (n.posted) {
+            const AudioHold hold(engine_);
+            s.posted = s.landed;
+            tp_.rowNext = RowNext::None;
+        }
+        n.on = false;
+        card_.songWaits(nullptr);
+        slot_ = n.slot;
+        loadNow();
+        return;
+    }
+    if (n.posted) return;
+    if (!card_.songReady() && tp_.gstep / cap::kStepsPerBar <= n.bar) return;   // (its samples have until the first bar line)
+    Str<40> lab;
+    if (n.slot < 0) lab.add("LOAD OF ").add(tp_.song.other->name);
+    else lab.add("LOAD OF SLOT ").num(n.slot + 1);
+    undo_.lands(lab.c_str(), true);
+    {
+        const AudioHold hold(engine_);
+        s.posted = (uint8_t)(s.posted + 1);
+        tp_.rowNext = RowNext::Loop;
+        tp_.rowNextAt = (uint8_t)kGrounds;   // (no Ground of this project: the first of the other one, which the landing brings)
+    }
+    n.posted = true;
+}
+void Ui::songLanded() {
+    const NextSong n = nextSong_;
+    nextSong_ = NextSong();
+    undo_.follows();   // (the landing is a gesture, and the rest of the song is in it)
+    Str<40> lab;
+    if (n.slot < 0) lab.add("LOAD OF ").add(pj_.name);
+    else lab.add("LOAD OF SLOT ").num(n.slot + 1);
+    undo_.name(lab.c_str(), true, Undo::Kind::Song);
+    undo_.beside.slot = n.slot;
+    morph_.clear();
+    takeKept_ = takeLost_ = takeSlots_ = 0;
+    keysRec_ = 0;
+    syncLoaded();
+    browser_.forget();
+    throwsOver();
+    exportSess_.setSong(pj_.rowLen ? kRowSong : 0);
+    undo_.beside.ground = 0;
+    ps.closeLock();
+    ensurePage();
+    fixPage();
+    markSaved();
+    engine_.wavesChanged();
+    card_.songLanded();
+    if (ps.mode == Mode::ProjectM) setMode(Mode::Play);
+    if (n.fellBack) say(Toast::OlderSaveLoaded);
+    else if (n.missing) say(Toast::SamplesMissing, n.missing);
+    else if (n.reset) say(Toast::OldSoundsConverted, n.reset);
+    else say(Toast::Loaded, pj_.name);
+    if (n.reset && (n.fellBack || n.missing)) toasts_.then({Toast::OldSoundsConverted, n.reset});
+    dirty();
 }
 
 // A Ground (EXPORT's PATTERN knob; songs left the model at the flip) to files: the work goes on in tick(), a slice at a time
@@ -2359,6 +2463,7 @@ void Ui::kitSettles() {
 
 void Ui::tick() {
     if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; homeCount_ = 0; if (temp_.byPedal()) morphTo(morphAt_); else say(Toast::KitTookTweak); }   // (a pedal sweeps the new one)
+    songTick();   // (first: the journal must not look at a song half in)
     kitSettles();
     if (rowMode_.lapsed()) dirty();
     songKitStage(pj_, tp_);

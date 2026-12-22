@@ -25,23 +25,7 @@ set(FW_AUDIO ${FW}/src/audio/Sampler.cpp ${FW}/src/audio/Instrument.cpp ${FW}/sr
 # The redesign's folders: a new world or engine is a file in its folder, picked up here with no CMake change.
 file(GLOB FW_KERNELS CONFIGURE_DEPENDS ${FW}/src/core/*.cpp ${FW}/src/worlds/*.cpp ${FW}/src/engines/*.cpp)
 
-# The world backdrops (gfx/Backdrop.h): the board reads them off the card at boot; the browser has no card, so the same baked bytes go into the
-# module (V01's rule: otherwise the web screens and the demo differ from the board). Named by world (fireflies.nbd is the world "Fireflies").
-file(GLOB WEB_BACKDROPS CONFIGURE_DEPENDS ${ROOT}/tests/board/backdrops/*.nbd)
-set(WEB_BD_INC ${CMAKE_CURRENT_BINARY_DIR}/gen/WebBackdrops.inc)
-set(_bd "")
-set(_rows "")
-set(_i 0)
-foreach(f ${WEB_BACKDROPS})
-    get_filename_component(_name ${f} NAME_WE)
-    file(READ ${f} _hex HEX)
-    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," _bytes "${_hex}")
-    string(APPEND _bd "static const uint8_t kBackdrop${_i}[] = {${_bytes}};\n")
-    string(APPEND _rows "{\"${_name}\", kBackdrop${_i}, sizeof(kBackdrop${_i})},\n")
-    math(EXPR _i "${_i} + 1")
-endforeach()
-string(APPEND _bd "static const WebBackdrop kWebBackdrops[] = {\n${_rows}};\n")
-file(CONFIGURE OUTPUT ${WEB_BD_INC} CONTENT "${_bd}" @ONLY)
+include(${CMAKE_CURRENT_SOURCE_DIR}/backdrops.cmake)   # gen/WebBackdrops.inc
 
 # The instrument for the browser: one module for a Web Worker (web/www/engine-worker.js); the page, the worklet and the data are in web/www.
 add_executable(drumboy ${CMAKE_CURRENT_SOURCE_DIR}/src/web_api.cpp ${FW_APP_SRCS} ${FW_AUDIO} ${FW_GFX_SRCS} ${FW_KERNELS})

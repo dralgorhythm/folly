@@ -1,7 +1,7 @@
 {
   "about": "The factory kits (design 16.3, 16.7a, 16.11; issue C09 #337): one sound world per Starter, named as its Starter. A kit is the ten lane sounds, lane 1 first; a Starter's lane i plays sound i. Each sound is an engine's own preset by name plus its values by ParamDef name (`set`) and COLOUR's (`colour`), in ParamDef units. `fx` is the effects the kit lands with, in their knobs' own units (tools/starters.py). `alts` names each role's alternates (design 16.7a, E2: 3 to 4 C08 presets by id, card files, no flash), the ones a role scroll offers in this kit; tools/engine_presets.py lints them (E2, E5) and `kits alts` proposes them. Ids are stable and append-only. Checked and baked by tools/starters.py into firmware/src/app/KitTable.inc.",
   "kits": [
-    {"id": 1, "name": "PORCH LIGHT", "group": "BEATS", "poles": "Dust + Haunt", "about": "dusty porch soul: a wonky felt kit, a knock on the boards, upright bass, a worn electric piano, a melodica floating over, a thumb piano in the fireflies",
+    {"id": 1, "name": "PORCH LIGHT", "group": "HANDS", "poles": "Dust + Haunt", "about": "dusty porch soul: a wonky felt kit, a knock on the boards, upright bass, a worn electric piano, a melodica floating over, a thumb piano in the fireflies",
      "alts": {"bass": [141, 144, 786, 165], "chord": [170, 789, 148, 171], "hat": [753, 746, 747], "kick": [722, 730, 723, 726], "lead": [152, 151, 232, 174], "perc": [161, 182, 196, 772], "snare": [733, 735, 736, 738]},
      "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 55, "MODE": "1/8.", "FEEDBACK": 35, "TONE": 2500}, "REVERB": {"MODEL": "SPRING", "CHARACTER": 45, "DECAY": 1.8, "DAMP": 3500}},
      "sounds": [
@@ -50,7 +50,7 @@
        {"role": "lead", "sound": "Modal/MARIMBA", "voices": 2, "set": {"HARDNESS": 600, "MATERIAL": 2, "STRETCH": 600, "DECAY": 650, "DAMP": 550, "POSITION": 250}, "colour": {"LEVEL": -145, "REVERB": 150, "DRIFT": 200}},
        {"role": "lead", "sound": "String/PLUCK", "voices": 2, "set": {"HARDNESS": 900, "DECAY": 2400, "DAMP": 220, "POSITION": 130, "TUNE": 600}, "colour": {"LEVEL": -90, "PAN": -200, "DELAY": 150, "FILTER": -200}},
        {"role": "bass", "sound": "String/BASS", "set": {"HARDNESS": 350, "DAMP": 720, "DECAY": 1000, "TUNE": 600}, "colour": {"LEVEL": -132}}]},
-    {"id": 5, "name": "WARP AND WEFT", "group": "HANDS", "poles": "Dust + Haunt", "about": "a toy waltz: felt kick, brushed snare, a soft shaker, a wood block, an accordion, upright bass, glockenspiel and toy piano weaving in threes",
+    {"id": 5, "name": "WARP AND WEFT", "group": "POP", "poles": "Dust + Haunt", "about": "a toy waltz: felt kick, brushed snare, a soft shaker, a wood block, an accordion, upright bass, glockenspiel and toy piano weaving in threes",
      "alts": {"bass": [141, 163, 144, 167], "chord": [146, 168, 189, 147], "hat": [744, 746, 747, 748], "kick": [720, 730, 722, 726], "lead": [223, 155, 794], "perc": [182, 195, 184, 763], "snare": [731, 734, 735, 736]},
      "fx": {"DELAY": {"MODEL": "TAPE", "MODE": "1/8T", "FEEDBACK": 25, "TONE": 3000}, "REVERB": {"MODEL": "ROOM", "DECAY": 1.0, "DAMP": 4500}},
      "sounds": [
@@ -102,7 +102,7 @@
        {"role": "kick", "sound": "Drum/KICK", "colour": {"LEVEL": -120}},
        {"role": "snare", "sound": "Drum/SNARE", "colour": {"LEVEL": -135}},
        {"role": "hat", "sound": "Metal/CLOSED HAT", "colour": {"LEVEL": -110}}]},
-    {"id": 10, "name": "SLOW BURN", "group": "TAPE", "poles": "Dust + Haunt", "about": "dub at the end of the night: a deep kick, a rim thrown into the delay, a dusty hat, a conga, bells, an organ skank into the echo, a sine sub, a melodica",
+    {"id": 10, "name": "SLOW BURN", "group": "BEATS", "poles": "Dust + Haunt", "about": "dub at the end of the night: a deep kick, a rim thrown into the delay, a dusty hat, a conga, bells, an organ skank into the echo, a sine sub, a melodica",
      "alts": {"bass": [141, 163, 144, 167], "chord": [168, 190, 170, 172], "hat": [744, 746, 748, 751], "kick": [720, 730, 722, 723], "lead": [151, 174, 187, 154], "perc": [161, 182, 195, 184], "snare": [731, 743, 733, 734]},
      "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 65, "MODE": "1/8.", "FEEDBACK": 62, "TONE": 1800, "HPF": 250}, "REVERB": {"MODEL": "SPRING", "CHARACTER": 60, "DECAY": 2.4}},
      "sounds": [
@@ -114,7 +114,7 @@
        {"role": "chord", "sound": "Prism/DRAWBAR", "voices": 3, "set": {"ATTACK": 2, "DECAY": 130, "SUSTAIN": 0, "RELEASE": 80, "LFO DEPTH": 0}, "colour": {"LEVEL": -125, "DELAY": 500, "REVERB": 200}},
        {"role": "bass", "sound": "FM/BASS", "set": {"FEEDBACK": 0, "INDEX": 40, "IDX DECAY": 300, "DECAY": 900, "SUSTAIN": 600, "TUNE": 600}, "colour": {"LEVEL": -155}},
        {"role": "lead", "sound": "FM/CHORD", "set": {"RATIO": 1, "FINE": 3, "INDEX": 170, "IDX DECAY": 8000, "FEEDBACK": 480, "VEL IDX": 300, "ATTACK": 35, "DECAY": 3000, "SUSTAIN": 850, "RELEASE": 200, "CHORD": 0}, "colour": {"LEVEL": -225, "FILTER": -200, "DELAY": 350, "REVERB": 250, "DRIFT": 200}}]},
-    {"id": 11, "name": "TWO WEATHERS", "group": "CLUB", "poles": "Glitch + Haunt", "about": "the juxtaposition kit: on the left a storm of crushed, driven drums; on the right still metals, a slow pad and a glass arp",
+    {"id": 11, "name": "TWO WEATHERS", "group": "TAPE", "poles": "Glitch + Haunt", "about": "the juxtaposition kit: on the left a storm of crushed, driven drums; on the right still metals, a slow pad and a glass arp",
      "alts": {"chord": [146, 168, 191, 148], "hat": [745, 752, 749, 751], "kick": [722, 725, 730, 720], "pad": [156, 178, 192, 157], "perc": [160, 769, 184, 195], "snare": [732, 733, 736, 739], "tom": [199, 782, 775, 783]},
      "fx": {"DELAY": {"MODEL": "PINGPONG", "MODE": "1/16.", "FEEDBACK": 40}, "REVERB": {"MODEL": "CLOUD", "CHARACTER": 45, "DECAY": 4}},
      "sounds": [
