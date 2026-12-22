@@ -197,6 +197,8 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.shownStep = tp_.shownStep;
     cells(f.cells);
     for (int i = 0; i < kSounds; ++i) f.voices[i] = activeVoices(i);
+    if (ps.mode == Mode::Mixer)
+        for (int i = 0; i < kSounds; ++i) f.level[i] = status_.laneLevel(i);
     if (ps.mode == Mode::Listen)
         for (int i = 0; i < cap::kListenPoints; ++i) f.listen[i] = status_.listenOut(curSound(), i);
     f.degradeLevel = degradeLevel();
@@ -838,6 +840,28 @@ void Ui::postFill(uint8_t hold) {
 
 // MUTE lands on the bar line, SHIFT + MUTE at the next step (design: "everything lands on the bar line; SHIFT means now"). The audio
 // interrupt flips it on its step line (core/Landing.h); stopped, it flips here and now.
+void Ui::soloLane(int l) {
+    solo_ ^= (uint16_t)(1u << l);
+    tp_.solo = soloHeard();
+    if (solo_ >> l & 1) say(Toast::LaneSolo, l + 1);
+    else if (solo_) say(Toast::LaneSoloOff, l + 1);
+    else say(Toast::SoloOff);
+    selectLane(l);
+}
+
+// The lanes a solo leaves: the ones picked, and what a FOLLOW lane among them follows, or it would have no hits.
+uint16_t Ui::soloHeard() const {
+    uint16_t m = solo_;
+    for (int l = 0; l < kLanes; ++l) {
+        if (!(solo_ >> l & 1)) continue;
+        const Ground& g = pattern();
+        int at = l;
+        for (int hop = 0; hop < kLanes && at < kLanes && g.lanes[at].source == SRC_FOLLOW; ++hop) at = g.lanes[at].follow;   // (as Sequencer::findFollowers)
+        if (at < kLanes) m |= (uint16_t)(1u << at);
+    }
+    return m;
+}
+
 void Ui::muteLane(int l, bool now) {
     Sound& so = pj_.sounds[l];
     Str<40> lab;
@@ -1320,6 +1344,7 @@ void Ui::undoNow(bool again) {
 // the bottom keys
 
 void Ui::pressLayer(int i) {
+    if (ps.mode == Mode::Mixer && ps.shift) { soloLane(i); return; }
     if (PanelState::modePlaysLanes(ps.mode)) {   // (design L9) a lane key plays its sound and selects the lane; SHIFT + key selects it silently
         if (!ps.shift) playLane(i);
         selectLane(i);
@@ -1489,6 +1514,7 @@ void Ui::tick() {
     }
     if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
+    if (!exportSess_.running()) tp_.solo = soloHeard();
     if (!exportSess_.running()) { lookUnsaved(now); keepWork(now); }
     switch (exportSess_.pump()) {
         case ExportSession::Pump::Idle: break;

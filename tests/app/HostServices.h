@@ -56,6 +56,8 @@ class HostServices : public app::Services {
     const app::HitRing* hitRing() override { return ring; }
     const app::Sequencer* seq = nullptr;   // the world slots the WORLD page draws (null: none)
     float listenNow[cap::kListenPoints] = {};   // what the LISTEN page shows the selected lane's points getting
+    float laneNow[app::kSounds] = {};   // MIX's meters
+    float laneLevel(int lane) override { return laneNow[lane]; }
     float listenOut(int, int point) override { return point >= 0 && point < cap::kListenPoints ? listenNow[point] : 0.0f; }
     bool worldView(int slot, worlds::SlotView& out) override {
         if (!seq || slot < 0 || slot >= cap::kWorldSlots) return false;

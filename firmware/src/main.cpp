@@ -377,6 +377,7 @@ class BoardServices : public app::Services {
     int degradeLevel() override { return instrument.degradeLevel(); }
     const app::HitRing* hitRing() override { return instrument.hitRing(); }
     bool worldView(int slot, worlds::SlotView& out) override { return instrument.worldView(slot, out); }
+    float laneLevel(int lane) override { return instrument.laneLevel(lane); }
     float listenOut(int lane, int point) override { return instrument.listenOut(lane, point); }
     void setAutoDegrade(bool on) override { instrument.setAutoDegrade(on); }
     void throwSend(int lane, int slot, bool on) override { instrument.throwSend(lane, slot, on); }

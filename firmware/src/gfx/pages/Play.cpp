@@ -50,7 +50,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const SampleLib& lib = ui.samples();
     for (int li = 0; li < kLanes; ++li) {
         const LaneHead& ln = pat.lanes[li];
-        const bool mute = pj.sounds[li].mute;
+        const bool mute = !ui.laneHeard(li);   // (or a solo leaves it out)
         const uint32_t lc = kPartHex[li];
         const bool sel = li == ui.sel();
         const int top = jr(kMainTop + kRowH * li), bot = jr(kMainTop + kRowH * (li + 1)) - 1;
@@ -78,7 +78,8 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             cv.text(F::kMono400_16, 32, ty, no.c_str(), kDim, Align::Right, 0, 0, kOpacity70);
         }
         cv.fill(40, top + 6, 36, 23, lc, 255, 3);   // the lane's colour (a lane owns its sound: no part letter)
-        if (mute) cv.text(F::kMono600_18, 95, ty, "M", kWarn, Align::Center);
+        if (ui.soloed(li)) cv.text(F::kMono600_18, 95, ty, "S", kGood, Align::Center);
+        else if (mute) cv.text(F::kMono600_18, 95, ty, "M", kWarn, Align::Center);
         else if (ln.arp.mode) cv.text(F::kMono600_18, 95, ty, "A", acc, Align::Center);
         Text nt;
         if (samplerOf(pj, li)) nt.add(lib.count ? lib.items[clampi(sampleOf(pj, li), 0, lib.count - 1)].name : "?");

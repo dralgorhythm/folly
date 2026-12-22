@@ -38,8 +38,9 @@ mark_nocard c315fc120d89f491
 mark_ready 62babbd3ed98c968
 metal_body 9a3604e6d7c11bdd
 metal_excite 6110442c2a58002a
-mix1 77e1a076ad352ac7
-mix_demo dc0d5f127cae9c54
+mix1 ed1837fc1876bef7
+mix_demo e4837ccc6adcc809
+mix_solo afa8d0f32c8e8d76
 modal_body ba00614ec80207d7
 modal_excite e07fd2f9c1149adb
 mute_held 9089407707135454
