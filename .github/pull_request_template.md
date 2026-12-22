@@ -1,6 +1,6 @@
 <!-- Fill every line; "none" is an answer. Reviewers read this before the diff. -->
 **Issue:** #
-**Reaches the board how?** <!-- firmware / SD card / MIDI / web-only (never the device). USB-C carries no data: AGENTS.md "I/O" -->
+**Reaches the board how?** <!-- firmware / SD card / MIDI / web-only (never the device). USB-C carries no data: AGENTS.md, 2 -->
 
 ## What and why
 

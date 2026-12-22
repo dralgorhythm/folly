@@ -1,6 +1,6 @@
 ---
 name: solid-refactor
-description: Nemesis's signature decomposition method — SOLID applied the way this repo does it. Use when breaking up a god-object, replacing parallel switches with tables/controllers, splitting a fat interface, or planning a test-pinned refactor PR.
+description: How this repo restructures code without changing behaviour. Use when splitting a big class or interface, replacing switches with tables, or planning a refactor PR.
 ---
 
 # solid-refactor
