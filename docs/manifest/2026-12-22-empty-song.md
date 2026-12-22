@@ -1,0 +1,1 @@
+| 2026-12-22 | PROJECTS gets an empty song | `project`, `project-name`, `project-factory`, `project-asks`, `project-unsaved`, `shift_map_list` screens: one spine more on the shelf, before the card's first slot; `project-factory` shows its tape | A player who wanted to start from nothing had to load a Starter and clear it (O14, an evening as a player, snag 7) | Round thread |

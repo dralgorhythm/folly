@@ -62,6 +62,7 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
             if (p_.slot_ < 0) {
                 c.label.add("ROW");
                 if (p_.slot_ == kDemoRow) c.value.add("DEMO");
+                else if (p_.slot_ == kEmptyRow) c.value.add("EMPTY SONG");
                 else c.value.add("NEW ").num(p_.slot_ - kNewRow + 1);
                 return true;
             }

@@ -1,4 +1,4 @@
-// The twelve factory kits (C09 #337): building one from its table. The data and its rules are app/FactoryKits.h and tools/starters.py.
+// The factory kits (C09 #337): building one from its table. The data and its rules are app/FactoryKits.h and tools/starters.py.
 #include "app/FactoryKits.h"
 
 #include <string.h>

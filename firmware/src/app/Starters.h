@@ -1,5 +1,5 @@
 #pragma once
-// The twelve Starters (issue C03 #164; design L15, 16.11): a Starter card makes a Ground and deals the kit it plays. The data is each
+// The Starters (issue C03 #164; design L15, 16.11): a Starter card makes a Ground and deals the kit it plays. The data is each
 // Starter's brief in content/deck/cards.json, checked and baked by tools/starters.py into StarterTable.inc; this file is its shape and
 // the one function that deals it. Each names its factory kit (C09) and carries its key, scale and progression (H06).
 #include <stdint.h>
@@ -24,7 +24,7 @@ struct __attribute__((packed)) StarterLane {
     int8_t micro;         // every hit's timing offset, ticks (a late snare)
     uint8_t prob;
     uint8_t chord;        // a kChords index locked on every hit (LS_CHORD), 0 none
-    const char* hits;     // X accent, x hit, o ghost, 2 3 4 a ratchet, y every second pass, z every fourth, . rest; repeated over `len` ("" on a lane the world plays alone)
+    const char* hits;     // X accent, x hit, o ghost, 2 3 4 a ratchet, y every second pass, z every fourth, _ holds the hit before it a step more, . rest; repeated over `len` ("" on a lane the world plays alone)
     uint16_t note0;       // its notes in kStarterNotes: one per hit, repeated
     uint8_t nNotes;
     uint16_t phrase;      // the factory phrase it plays (app/FactoryPhrases.h id, SOURCE = PHRASE), 0 none

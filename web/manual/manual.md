@@ -85,7 +85,7 @@ You cannot break it. To start again, open {{key:PROJECTS}} and load `DEMO` once 
 ## first | Make a first beat
 
 1. Open {{key:PROJECTS}}. Turn {{knob:PROJECTS/ROW}} to one of the new songs, `NEW 1` and on.
-2. Each is a Starter: a small beginning, with a kit, an idea and a few cards. Pick one and press {{key:PLAY}}: it loads, takes you home and plays. {{key:OK}} loads it and waits. Bare Bones is the plainest: a kick, a snare and a hat.
+2. Each is a Starter: a small beginning, with a kit, an idea and a few cards. Pick one and press {{key:PLAY}}: it loads, takes you home and plays. {{key:OK}} loads it and waits. Bare Bones is the plainest: a kick, a snare and a hat. To start from nothing, pick `EMPTY SONG`, after the last of them: ten sounds and no notes.
 3. Tap a lane key to pick a drum, then press {{key:STEP}}. The lane keys are now steps 1 to 8. Tap them on and off. 9 and 10 turn the page.
 4. Press {{key:HOME}}, pick another lane, press {{key:SOURCE}} and turn {{knob:SOURCE/HITS}}. The lane gets that many hits, spread evenly.
 5. Want another sound? Press {{key:SOUNDS}}, turn {{knob:SOUNDS/SCROLL}}, listen, and press {{key:OK}}.
@@ -154,7 +154,7 @@ On a lane that follows the key or the chords, the lane keys are ten notes instea
 ### Record a melody
 1. Pick a lane that is empty or that you can spare. Press {{key:SOUNDS}}, turn {{knob:SOUNDS/ROLE}} to `LEAD`, find a sound with {{knob:SOUNDS/SCROLL}} and press {{key:OK}}. A lead follows the key by itself, so no note is wrong. If the shelf is empty, the lane plays samples: hold {{key:SHIFT}} and turn {{knob:SOUNDS/TYPE}} to `SYNTH` first.
 2. Press {{key:STEP}}. The lane keys are its notes now, low to high.
-3. Press {{key:PLAY}}, then {{key:REC}}, and play. Each note stays where it fell. On {{key:HOME}} a lane key plays only the lane's own note, so stay on this page. If a world or a phrase played the lane until now, your first note takes over: the lane plays its steps.
+3. Press {{key:PLAY}}, then {{key:REC}}, and play. A note sounds until you let its key go. It stays where it fell, as long as you held it. On {{key:HOME}} a lane key plays only the lane's own note, so stay on this page. If a world or a phrase played the lane until now, your first note takes over: the lane plays its steps.
 4. Press {{key:REC}} again when you like it. {{key:UNDO}} takes the notes back.
 
 ### Chords and arpeggios
@@ -476,7 +476,7 @@ A song holds up to {{word:own cards}} of them, and they are saved with it. When 
 
 {{shot:project|The shelf. The demo and the new songs are at the left, your own songs are at the right.}}
 
-{{key:PROJECTS}} is a shelf of tapes: `DEMO`, a new song from each of the {{word:starters}} Starters, and room for {{n:song slots}} of yours.
+{{key:PROJECTS}} is a shelf of tapes: `DEMO`, a new song from each of the {{word:starters}} Starters, one empty song, and room for {{n:song slots}} of yours.
 
 {{knobs:PROJECTS}}
 

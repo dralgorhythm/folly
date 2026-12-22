@@ -134,7 +134,7 @@ static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
 
 // MEMORY (PROJECT): a shelf of tapes. The one under the cursor is out of the shelf, big: its label carries what it is (the demo, a new
 // song, a card slot), its name and its line; its reels turn while it is the loaded one and the transport runs. Under it the shelf: one spine
-// per place (DEMO, a new song from each Starter, the card's slots), a used slot in its own colour, an empty one an outline, the cursor's pulled up.
+// per place (DEMO, a new song from each Starter, an empty one, the card's slots), a used slot in its own colour, an empty one an outline, the cursor's pulled up.
 static uint32_t tapeColour(int i, const char* name) {
     if (i == kDemoRow) return kPartHex[1];
     if (i < 0) return 0xddb24a;   // a Starter's gold, as its card
@@ -192,6 +192,9 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
             if (i == kDemoRow) {
                 p.kind.add("DEMO");
                 p.line.add("four Grounds, made to be played");
+            } else if (i == kEmptyRow) {
+                p.kind.add("EMPTY SONG");
+                p.line.add("ten sounds and no notes");
             } else {   // a Starter, and its card's plain line
                 p.kind.add("NEW SONG ").num(i - kNewRow + 1);
                 if (const CardDef* c = deckCard(kStarters[i - kNewRow].card)) p.line.add(c->plain);
