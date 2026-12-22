@@ -12,6 +12,7 @@ drum_body 2fc9493e0f121ffc
 drum_body_play c54bf7768d8b9c7e
 drum_excite a335a4be5e1fa08f
 drum_more 59ded4b60981f0d8
+fill_held a9557aaf878fdfe7
 flt1 7b3148aa4f491e0b
 fm_body 0e6b05095aae9aec
 fm_excite daf16d5e6ab5c633
@@ -104,6 +105,7 @@ step_empty bff7fbe6d60b45e1
 step_tabs 5857874b0e7b208d
 string_body 5cf0918827c98892
 string_body_play 55f1d2375b6b456f
+temp_held a8cb5bcb9fd054d7
 toast 9fede76676bb2829
 tracker 6941f6a8a4dc303c
 tracker_32 b0973c824e22a5ca
@@ -114,6 +116,9 @@ tracker_pop 2d9dee3a8cd96e23
 tracker_sampler a454452df18068dc
 tracker_stop 75dc9d086231fb1b
 tracker_toast 90a8c747e2f21909
+wait_cards cdf4d3f743c993ac
+wait_mix f2fe99c8034485c6
+wait_mutes 24413fdcce436734
 world_aftershock 59d1f2b26a961b05
 world_choose d05d82e721777305
 world_choose_hears dba2be8299f41c9f
