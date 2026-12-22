@@ -11,7 +11,7 @@ the board. Hardware facts and the measurement playbook live in `docs/HARDWARE_AU
 |---|---|---|---|
 | **Host tests + golden screens** (`tools/check_all.sh --quick`, CI on every PR) | any Linux/macOS | app logic, sequencer, DSP output (bit-exact or toleranced), every screen's pixels (`tests/app/golden`), preset data and schema drift | timing, anything in `firmware/src/board`, `platform/`, `memory/`, `codec/` |
 | **WASM build + headless Chrome** (`check_all.sh` full) | any machine with Emscripten | the *same* C++ engine and UI driven like a user: key/knob flows, audio graph, the web panel's key table | real CPU cost, real panel, real codec |
-| **ARM build** (`check_all.sh` full, or `cmake -S firmware -B firmware/build`) | any machine with arm-none-eabi | it compiles for the M7; memory map and sizes (`--print-memory-usage`: FLASH, ITCM, DTCM, RAM_D1); `tools/fp_profile.py` F64 audit; `-DDBOY_STACK_USAGE=ON` stack frames; `tools/boot_check.py`: no interrupt is on without a handler after start-up; `tools/stack_check.py`: the deepest page over the deepest audio block fits the stack | anything after the SDRAM set-up |
+| **ARM build** (`check_all.sh` full, or `cmake -S firmware -B firmware/build`) | any machine with arm-none-eabi | it compiles for the M7; memory map and sizes (`--print-memory-usage`: FLASH, ITCM, DTCM, RAM_D1); `tools/fp_profile.py` F64 audit; `tools/boot_check.py`: no interrupt is on without a handler after start-up; `tools/stack_check.py`: the deepest page over the deepest audio block fits the stack | anything after the SDRAM set-up |
 | **Board, SD card only** | the Drumboy | boots, sounds, panel looks right, keys/knobs/LEDs feel right, MIDI/sync cables, SD speed by stopwatch, audio load from `NEMDIAG.TXT` | stepping, breakpoints, scripted input, per-function profiles, screenshots |
 | **Board + SWD probe** | the Drumboy + ST-Link | all of the above plus scripted runs (`tools/board_script.py`), cycle profiles (`board_profile.py`, `board_bench.py`), register reads, hangs before the screen comes up | nothing in scope |
 
@@ -106,10 +106,8 @@ Without the file nothing of this runs.
 
 **K1** (`NEMRUN.TXT` = `K1`, run sheet `/mnt/project-files/board/k1-run-sheet.md`) uses the same runner with its own table. It
 starts with two runs where the screen asks a person for key taps (`TAPS A/B`; display pass 0, then 4000 µs), then the stress scene
-with each effect (comp, chorus sends, an amp), then the screen tour at both display budgets. The K1 build is made with
-`DBOY_STACK_DTCM=ON`. Each block adds `fx_units_x100` (mix, amp, delay, reverb, chorus, comp), `worst_block` (the sections, note
-starts and effects of the costliest block), `input` (S07: keys, turns, dropped, max wait in µs) and `pass_us_max`. A second build with
-`DBOY_FX_HALF_RATE=OFF` (**K1B**) starts by itself on a card whose `NEMRUN.TXT` reads `K1 done`, and runs the stress split once.
+with each effect (comp, chorus sends, an amp), then the screen tour at both display budgets. Each block adds `fx_units_x100` (mix, amp, delay, reverb, chorus, comp), `worst_block` (the sections, note
+starts and effects of the costliest block), `input` (S07: keys, turns, dropped, max wait in µs) and `pass_us_max`.
 
 **K8** (run sheet `/mnt/project-files/board/k8-run-sheet.md`) is one build with everything staged for faults on: `DBOY_CRASH_GUARD`,
 `DBOY_I2C_RECOVERY`, `DBOY_I2S_RECOVERY`, `DBOY_KEEP_PLAYING`, and both drills, which only these runs start: once the session is over the
@@ -127,11 +125,22 @@ last verified. To test one, build it both ways from the same commit and install 
 
 ```
 cmake -S firmware -B build-a && cmake --build build-a                        # A: as shipped
-cmake -S firmware -B build-b -DDBOY_STACK_DTCM=ON && cmake --build build-b   # B: the staged change
+cmake -S firmware -B build-b -DDBOY_KEY_LEVEL=ON && cmake --build build-b    # B: the staged change
 ```
 
 Run the same scene on both, keep both `NEMDIAG.TXT` files, and log them. When B passes, a one-line PR flips the default
-to ON and moves its row from **Open board checks** to the log. The staged options are the rows marked *staged* below.
+to ON and moves its row from **Open board checks** to the log; the next change to that code takes the option out.
+
+| Staged option | Decided by |
+|---|---|
+| `DBOY_CRASH_GUARD` | K8 run 4, and no new line in `CRASH.TXT` from runs 5 to 12 |
+| `DBOY_I2C_RECOVERY`, `DBOY_I2S_RECOVERY` | K8 run 3, and every `recovery` count 0 in run 12 |
+| `DBOY_KEEP_PLAYING` | K8 runs 1, 2 and 12: `play_keep_pass_ms_max` < 30 |
+| `DBOY_SDRAM_BL1` | the card after K8: `DBOY_SDRAM_TEST` first, then its own A/B |
+| `DBOY_CODEC_SETTLE`, `DBOY_KEY_LEVEL`, `DBOY_LCD_SOFT_EDGES`, `DBOY_DIM` | the card after K8, by hand; one build can carry all four |
+| `DBOY_CPU_520` (ON; OFF is 550 MHz) | an A/B once the debug probe can recover a board that does not start |
+
+The rest are tools, not choices: `DBOY_BOARD_SESSION`, `DBOY_SEQ_CYCLES`, `DBOY_SDRAM_TEST`, `DBOY_LCD_ID` and the two drills.
 
 ### A board session, step by step
 
@@ -178,7 +187,6 @@ Each row is a merged change that only the board can confirm. Move it to the log 
 | Chords from a MIDI file (M15) | A `.MID` of four chords in `PHRASES`, power on, SOURCE on a KEYS lane, pick it, three bars while the demo plays | SOURCE lists the four chords, the harmony changes to them, UNDO brings the old ones back, `overruns` 0 |
 | CC learn (M16) | A controller with knobs on MIDI IN: hold HARMONY, turn FILTER, move a controller knob; sweep it fast for 30 s in the full mix; STOP, power off and on, sweep again | The toast names the CC, the sweep is smooth and nothing drops, `overruns` 0, and it still works after the restart (`CATHODE/MIDI.TXT` has one line) |
 | MORPH (M16) | An expression pedal on CC 89 (or taught: HARMONY + TEMP, then move it). Demo playing: hold TEMP, turn FILTER on three lanes and a world knob, let go; sweep the pedal slowly, then fast for 30 s, then to rest | The knobs travel together with no steps or clicks, the groove is where it was at rest, `overruns` 0. Left half way, mute two lanes and press UNDO: no click, and only the last mute comes back |
-| #68 *staged* `DBOY_STACK_DTCM` | A/B as above: boot, play the densest project 2 min, save, browse samples, STOP | B: `stack_at=0x20020000`, no hang, `stack_free_min` > 2048 on both; compare `load_avg_since_boot`/`load_max` A vs B (expect B lower) |
 | #75 the screen's lines: `DBOY_LCD_ID=ON` and *staged* `DBOY_LCD_SOFT_EDGES` | **First without a build:** headphones on, volume up, nothing playing, on a page that stands still, then on WORLD with a scene moving. Then the build with both options: the same again, and look at small text, thin lines and flat colours for a minute; STOP, copy `NEMDIAG.TXT` | `lcd_id` in the file, with 0055 as either number of `format` (else the read failed and the rest says nothing). If the hiss never changed with the picture in the first half, drop SOFT_EDGES: there is nothing to win. If it did and the option quiets it, with no wrong pixel anywhere, it becomes the default |
 | Late blocks (fresh review P4) | `NEMDIAG.TXT` on the card, every build from now on. Play the demo for 2 min, STOP, wait 5 s, copy the file. Then PLAY, load another song from PROJECTS, UNDO (right S), STOP: the same file again | After the first part `late_blocks` has not moved since the start (say what the start itself counts). After the UNDO of a whole song it **should** count, until that hold is cut up (P3), and `block_gap_us_max` says how long the sound stood still. **From this build on, "no dropouts" is `overruns` and `late_blocks` both 0**; runs before it say nothing about late blocks |
 | #71 the SDRAM's margin: `DBOY_SDRAM_TEST=ON`, a test build, never for playing | `NEMDIAG.TXT` on the card. Off for ten minutes, then on: the screen stays dark for about 20 s while all 16 MB are tested under six read settings, then it starts as usual. PLAY, STOP, wait 5 s, copy `NEMDIAG.TXT` aside. Play for 30 min, power off and straight on again, PLAY, STOP: the same file, warm | Six `sdram` lines each time. `burst=2 pipe=2` (what ships) and `burst=1 pipe=2` must have `errors=0`, `refresh_error=0` cold and warm. If `pipe=1` is clean too, there is a whole clock of margin at 120 MHz. Errors in what ships: tell the integrator at once, the memory clock must come down |
@@ -193,7 +201,6 @@ Each row is a merged change that only the board can confirm. Move it to the log 
 | #92/#100 | Play the densest project 2 min on each screen (PLAY, STEP, tracker, SOUND, MIXER, SONG), STOP | Playhead and pattern number never disagree on screen; `stack_free_min` > 2048 (the frame snapshot adds 1.5 KB to the main stack while drawing) |
 | #124 S06 + `gLcdPassUs` (#211), **K1** (**default 4000 since K1**; passes still 6-8 ms, the raster is unsplit) | K1 runs 7-8 (tour at pass 0 and 4000) and TAPS A/B | Same tiles at both budgets, no stale tile after a mode switch or waking the screen; with 4000, `pass_us_max` ≤ ~5 ms. Then the default flips to 4000 |
 | #125 S07 key timestamps, **K1** (`dropped=0` passed; `max_wait_us` 10.9 ms, open until the raster splits) | K1 TAPS A/B: one step key 50 taps, two together 20 times, DEMO V0 playing | `input keys` ≈ 2 per tap + 4 per chord, `dropped=0`, no I2C3 reset, codec clean; `max_wait_us` < 6000 at pass 4000 (recorded only at pass 0). Also closes #66's keys at 520 |
-| #68 `DBOY_STACK_DTCM`, **K1** (**passed in K1, default ON**) | Every K1 run | `stack_at=0x20020000`, no hang, `stack_free_min` > 2048; stress `load_max` no worse than K0 (84.9%). DTCM free ≥ 8 KB on the link map. Then the default flips |
 | #130 S03 voice pool in DTCM (#219), **K1** | K1 stress split, if #219 is on main at the build | Per-part `units_x100` against K0 (about 100 per synth part); the pool's bytes from the link map |
 | #212 P09 effects (#222), **K1** | K1 stress split, if #222 is on main at the build | `fx_units_x100` delay+reverb+mix against K0's 10.2 u (P09 expects about 6.5 u); design's target is 5 u (instrument-design §12.3) |
 | effects split (design §12.3, architecture), **K1** | K1 runs 3-6 and K1B | Each effect's units with comp, chorus and an amp on; K1B gives full rate against half rate for delay and reverb |
