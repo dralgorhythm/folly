@@ -405,6 +405,7 @@ class Sequencer {
     uint8_t knobSlot_ = 0;     // the slot whose knob moves are held
     bool rowFill_ = false;     // FILL is down and the row holds it
     bool rowGoes_ = false;     // the song has gone and a Ground loops: what it moved goes home at the next step line
+    bool movesLate_ = false;   // the row runs and its knob moves are not in yet (a song that came on the bar): entered when they are
     void rowTurns();           // Transport::rowNext, at a bar's end
     void rowStart(int slot);                      // PLAY: the slot to start from (Transport::startRow), its Ground
     void draftNext();   // Transport::draft, at a wrap

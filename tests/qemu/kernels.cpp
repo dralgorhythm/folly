@@ -18,6 +18,7 @@
 #include "app/Model.h"
 #include "app/Sequencer.h"
 #include "app/SongKnobs.h"
+#include "app/SongSwap.h"
 #include "app/Transport.h"
 #include "app/Ui.h"
 #include "core/Random.h"
@@ -591,6 +592,50 @@ void songKitBlock() {
     songKitInst->beginBlock();
     songKitInst->render(outL, outR, kBlock);
 }
+// stress.song: the stress scene when another song comes in on a downbeat (app/SongSwap.h, Sequencer::songLand): six lanes change engine as
+// in stress.kit, the Ground, the sounds and the effects change places, and the new song plays its row from that line with a change on its
+// first step. The song that comes is the plain case (no slices, loops or phrases in use; song.land.most is what those add at the very most).
+app::Transport songTp;
+audio::Instrument* songInst = nullptr;
+app::Project &songPj = songKitPj, &songNext = kitPj;   // (those rows have run: the emulated board has no room for two more songs)
+int songBlocks = 0;
+void songPrepare() {
+    stressScene();
+    app::makeStressProject(songPj);
+    app::makeStressProject(songNext);
+    for (app::Project* p : {&songPj, &songNext}) {
+        p->grounds[0].bars = 1;
+        p->rowLen = p->nRowEvents = 0;
+    }
+    for (int l = 0; l < kKitDrums; ++l) app::makeSound(songNext.sounds[l], core::unit::Drum, engines::paramsOf);
+    app::rowSlotInsert(songNext, 0, 0);
+    app::rowSlotInsert(songNext, 1, 0);
+    app::rowEventAdd(songNext, 0, 0, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, app::cardId("D07")});
+    songTp.song.other = &songNext;
+    delete songKitInst;   // (every row before this one has run, and the emulated board's memory is nearly full)
+    songKitInst = nullptr;
+    delete kitInst;
+    kitInst = nullptr;
+    songInst = new audio::Instrument;
+    songInst->init(44100.0, songPj, songTp, stressLib);
+    songTp.playing = 1;
+    songTp.playGen = 1;
+    songBlocks = 0;
+}
+void songBlock() {
+    if (songBlocks++ == kSongKitFrom + 2) {   // (before the bar's last step is played at block 2215, where the turn is taken: it lands on the downbeat at 2363)
+        songTp.song.ground = 0;
+        songTp.song.row = 1;
+        songTp.song.posted = (uint8_t)(songTp.song.posted + 1);
+        songTp.rowNext = app::RowNext::Loop;
+        songTp.rowNextAt = (uint8_t)app::kGrounds;
+    }
+    songInst->prebuild();
+    songInst->beginBlock();
+    songInst->render(outL, outR, kBlock);
+    if (songBlocks == kSongKitFrom + kSongKitRuns && !(songTp.song.landed == songTp.song.posted && songTp.songPlaying))   // (no landing in the window: the row would count an ordinary step, so it counts what no ledger row holds)
+        for (volatile int i = 0; i < 4000000; i = i + 1) {}
+}
 // stress.card: the stress scene as a song of one-bar slots when a card that closes every lane's filter (Deep Water) lands on a downbeat: every
 // lane's cost, the governor's ladder and every lane's filter, in one block. The window holds the landing, not the bars before it.
 app::Transport cardTp;
@@ -952,6 +997,20 @@ void pageBlock() {
     }
 }
 
+// song.land, song.land.most: a song changed on the bar (app/SongSwap.h), the interrupt's half alone, to add to the step it falls on. Plain: two
+// songs with no slices, loops or phrases in use, coming in on a Ground (11,076 B change places). Most: every slice map, loop fit and phrase in
+// use, and a full song row with all its changes. An exchange costs the same each way, so every run is the same work.
+app::Project &landA = songKitPj, &landB = kitPj;   // (stress.kit and stress.songkit have run: no room for two more songs)
+void landPrepare(bool most) {
+    app::makeStressProject(landA);
+    app::makeStressProject(landB);
+    for (app::Project* p : {&landA, &landB}) {
+        p->nRowEvents = most ? cap::kRowEvents : 0;
+        for (auto& x : p->slices) x.sample = most ? 0 : -1;
+        for (auto& x : p->loops) x.sample = most ? 0 : -1;
+        for (auto& x : p->phrases) x.id = most ? 1 : 0;
+    }
+}
 struct Kernel {
     const char* name;
     void (*prepare)();
@@ -1078,6 +1137,9 @@ const Kernel kKernels[] = {
     {"engine.prism.additive", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("DRAWBAR")->v); }, [] { lane.block(); }},
     {"engine.prism.formant", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("CHOIR")->v); }, [] { lane.block(); }},
     {"engine.prism.pd", [] { lane.prepare(engines::prism::kDesc, engines::prism::findPreset("PD KEYS")->v); }, [] { lane.block(); }},
+    {"song.land", [] { landPrepare(false); }, [] { app::songswap::first(landA, landB, 0, false); }, 8, true, 0},
+    {"song.land.most", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true); }, 8, true, 0},
+    {"stress.song", songPrepare, songBlock, kSongKitRuns, true, kSongKitFrom},   // (last: an instrument more than the rows above leave room for)
 };
 
 // SysTick runs from QEMU's virtual clock; under -icount shift=S an instruction is 2^S ns and the 25 MHz SysTick ticks every 40 ns

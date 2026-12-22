@@ -8,8 +8,10 @@
 //   - rest(): the other Grounds, the song row, the knob moves, the hand, the minted cards, the name. The main loop's, straight after, a piece
 //     under a hold of its own: nothing reads them until a Ground is queued, a row runs or a key is pressed, and the landing leaves none of
 //     those on.
-// A song with a row plays it from the line (`row`): then the row, and as many of its changes and knob moves as either song has, are first()'s
-// too, and rest() takes what is left of those lists (bytes past a list's count, which nothing reads, still change places: an exchange is whole).
+// A song with a row plays it from the line (`row`): then the row and as many of its changes as either song has are first()'s too (1.4 KB at
+// most), and rest() takes what is left of that list (bytes past its count, which nothing reads, still change places: an exchange is whole).
+// The knob moves (10 KB) stay the main loop's: the sequencer moves no song knob until `settled` says they are in, then takes them up where
+// the song is (Sequencer::rowStep). Measured on the emulator: with them on the line the worst landing was 82,000 instructions of a block's 180,000.
 // An exchange, not a copy: a copy would need a third Project to keep the old song in.
 #pragma once
 #include <stddef.h>
@@ -26,7 +28,7 @@ namespace app {
 struct SongSwapLog {
     volatile uint8_t posted = 0;    // changes posted (main loop); a landing's `v`
     volatile uint8_t landed = 0;    // changes landed (sequencer): the first half is done
-    uint8_t settled = 0;            // landings the main loop has finished
+    volatile uint8_t settled = 0;   // landings the main loop has finished: all of the song is in (the sequencer reads it for the knob moves)
     Project* other = nullptr;       // the song that waits, then the one that left. Null: this build keeps none (songs change stopped)
     volatile uint8_t ground = 0;    // the Ground the song that waits starts on (main loop): its first, or the one UNDO left it on
     volatile uint8_t left = 0;      // the Ground the song that left was on (sequencer, before `landed`)
@@ -36,19 +38,21 @@ struct SongSwapLog {
 
 namespace songswap {
 
-// `n` bytes change places. (A small buffer on the stack: the interrupt's is short.)
-constexpr size_t kExchangeChunk = 128;
+// `n` bytes change places, a word at a time where both are aligned alike (every part of a Project is): four memory accesses a word. (Through a
+// buffer on the stack and three memcpy it was six, and 2.2 instructions a byte on the emulator.)
 inline void exchange(void* a, void* b, size_t n) {
-    uint8_t t[kExchangeChunk];
     auto* x = static_cast<uint8_t*>(a);
     auto* y = static_cast<uint8_t*>(b);
-    while (n) {
-        const size_t m = n < sizeof t ? n : sizeof t;
-        memcpy(t, x, m);
-        memcpy(x, y, m);
-        memcpy(y, t, m);
-        x += m, y += m, n -= m;
+    if ((((uintptr_t)x | (uintptr_t)y) & 3u) == 0) {
+        for (; n >= 4; x += 4, y += 4, n -= 4) {
+            uint32_t p, q;
+            memcpy(&p, x, 4);
+            memcpy(&q, y, 4);
+            memcpy(x, &q, 4);
+            memcpy(y, &p, 4);
+        }
     }
+    for (; n; ++x, ++y, --n) { const uint8_t t = *x; *x = *y; *y = t; }
 }
 template <typename T>
 inline void exchange(T& a, T& b) { exchange(&a, &b, sizeof(T)); }
@@ -59,18 +63,15 @@ constexpr size_t kTailFrom = offsetof(Project, nRowEvents), kTailTo = offsetof(P
 
 // The audio interrupt's half (or the main loop's with the audio held). Returns the bytes that changed places, for the cost's test.
 inline size_t usedRowEvents(const Project& a, const Project& b) { const size_t n = a.nRowEvents > b.nRowEvents ? a.nRowEvents : b.nRowEvents; return (n < cap::kRowEvents ? n : cap::kRowEvents) * sizeof(RowEvent); }
-inline size_t usedMoves(const Project& a, const Project& b) { const size_t n = a.moves.n > b.moves.n ? a.moves.n : b.moves.n; return (n < cap::kSongMoves ? n : cap::kSongMoves) * sizeof(SongMove); }
 DBOY_COLD inline size_t first(Project& a, Project& b, int ground = 0, bool row = false) {
     size_t n = kHeadTo - kHeadFrom;
     exchange((uint8_t*)&a + kHeadFrom, (uint8_t*)&b + kHeadFrom, n);
-    if (row) {   // (before the counts change places: both halves measure the lists by the longer of the two, which an exchange leaves as it was)
-        const size_t ev = usedRowEvents(a, b), mv = usedMoves(a, b);
+    if (row) {   // (before the counts change places: both halves measure the list by the longer of the two, which an exchange leaves as it was)
+        const size_t ev = usedRowEvents(a, b);
         exchange(a.row, b.row);
         exchange(a.rowEvents, b.rowEvents, ev);
-        exchange(a.moves.v, b.moves.v, mv);
-        exchange(a.moves.n, b.moves.n);
         exchange((uint8_t*)&a + kTailFrom, (uint8_t*)&b + kTailFrom, kTailTo - kTailFrom);
-        n += sizeof a.row + ev + mv + sizeof a.moves.n + (kTailTo - kTailFrom);
+        n += sizeof a.row + ev + (kTailTo - kTailFrom);
     }
     exchange(a.sounds, b.sounds);
     exchange(a.fx, b.fx);
@@ -93,12 +94,9 @@ constexpr size_t kPiece = sizeof(Ground);
 inline void rest(Project& a, Project& b, int i, int ground = 0, bool row = false) {   // `ground`, `row`: as first() was given
     if (i < cap::kGrounds - 1) { const int g = i < ground ? i : i + 1; exchange(a.grounds[g], b.grounds[g]); return; }
     const int piece = i - (cap::kGrounds - 1);
-    if (row && piece) {   // (what first() left of the two lists)
-        const size_t half = sizeof a.moves.v / 2, mv = usedMoves(a, b), ev = usedRowEvents(a, b);
-        const auto part = [&](void* x, void* y, size_t from, size_t to) { if (from < to) exchange((uint8_t*)x + from, (uint8_t*)y + from, to - from); };
-        if (piece == 1) part(a.moves.v, b.moves.v, mv, half);
-        else if (piece == 2) part(a.moves.v, b.moves.v, mv > half ? mv : half, sizeof a.moves.v);
-        else part(a.rowEvents, b.rowEvents, ev, sizeof a.rowEvents);
+    if (row && piece > 2) {   // (what first() left of the row's changes)
+        const size_t ev = usedRowEvents(a, b);
+        exchange((uint8_t*)a.rowEvents + ev, (uint8_t*)b.rowEvents + ev, sizeof a.rowEvents - ev);
         return;
     }
     switch (piece) {

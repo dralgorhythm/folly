@@ -14,6 +14,7 @@
 #include "app/Row.h"
 #include "app/SampleLib.h"
 #include "app/Sequencer.h"
+#include "app/SongMoves.h"
 #include "app/SongSwap.h"
 #include "app/Ui.h"
 
@@ -119,7 +120,7 @@ static void testHalves() {
         for (int i = 0; i < songswap::kRestPieces; ++i) songswap::rest(*c, *d, i, 2, true);
         c->idle = d0->idle; c->ampHeld = d0->ampHeld; d->idle = c0->idle; d->ampHeld = c0->ampHeld;
         ok(!memcmp((const void*)c.get(), (const void*)d0.get(), sizeof(Project)) && !memcmp((const void*)d.get(), (const void*)c0.get(), sizeof(Project)), "and whole with the row in the interrupt's half");
-        printf("   with a row, 128 changes and 700 knob moves: %zu bytes\n", with);
+        ok(with - first == sizeof c->row + 128 * sizeof(RowEvent) + 4, "the row adds its slots, the changes in use and its counts to the interrupt's half, and no knob move: " + std::to_string(with - first));
     }
     a->idle = b0->idle; a->ampHeld = b0->ampHeld; b->idle = a0->idle; b->ampHeld = a0->ampHeld;
     ok(!memcmp((const void*)a.get(), (const void*)b0.get(), sizeof(Project)) && !memcmp((const void*)b.get(), (const void*)a0.get(), sizeof(Project)), "the two halves exchange two songs whole");
@@ -196,6 +197,42 @@ static void testNoRow() {
     ok(r.all(16, 40, kNew) && r.tp.playing && !r.tp.songPlaying && r.tp.pat == 0, "a song with no row comes in on its first Ground and loops it");
 }
 
+// The song's knob moves come with the main loop's half: the row plays from the line, and a move on its first step is there within the bar.
+static void testMoves() {
+    Rig r;
+    int n = 0;
+    const core::ParamDef* d = engines::paramsOf(core::unit::Drum, &n);
+    const int p = 2, to = r.made->sounds[kNew].params[p] == d[p].hi ? d[p].lo : d[p].hi;
+    ok(moveSet(r.made->moves, moveOf(0, 0, SongKnob{core::unit::Drum, MoveKind::Sound, (uint8_t)p, (uint8_t)kNew}, to, true)), "(the new song moves a knob on its first step)");
+    ok(r.sv.saveSlot(3, *r.made), "(and is on the card)");
+    r.play(0); r.to(5);
+    r.load(3);
+    r.to(20);
+    ok(r.tp.songPlaying && r.pj->moves.n == 1 && r.tp.knobs.n == 1 && r.pj->sounds[kNew].params[p] == to, "a song that comes on the bar moves its knobs: " + std::to_string(r.pj->sounds[kNew].params[p]) + " for " + std::to_string(to));
+    ok(r.all(16, 20, kNew), "and misses no step for it");
+}
+
+// The sequencer alone, as the emulator's cost row runs it (tests/qemu/kernels.cpp, stress.song): no panel, so nothing brings the rest.
+static void testAlone() {
+    std::unique_ptr<Project> a(new Project), b(new Project);
+    makeStressProject(*a); makeStressProject(*b);
+    for (Project* p : {a.get(), b.get()}) { p->grounds[0].bars = 1; p->rowLen = 0; p->nRowEvents = 0; }
+    rowSlotInsert(*b, 0, 0); rowSlotInsert(*b, 1, 0);
+    Transport tp;
+    Heard sink;
+    sink.tp = &tp;
+    Sequencer seq(*a, tp, sink);
+    tp.song.other = b.get();
+    tp.playing = 1; tp.playGen = 1;
+    int at = -1;
+    for (int i = 0; i < 6000 && at < 0; ++i) {
+        if (tp.gstep == 3 && !tp.song.waits() && !tp.song.landed) { tp.song.ground = 0; tp.song.row = 1; tp.song.posted = 1; tp.rowNext = RowNext::Loop; tp.rowNextAt = (uint8_t)kGrounds; }
+        seq.process(32, 0);
+        if (tp.song.landed) at = tp.gstep;
+    }
+    ok(at == 16 && tp.songPlaying && tp.playing && a->rowLen == 2, "with no panel the song lands on the bar and plays its row: step " + std::to_string(at) + ", song " + std::to_string(tp.songPlaying));
+}
+
 static void testSamplesLate() {
     {
         Rig r;
@@ -250,6 +287,8 @@ static void testStopMeanwhile() {
 
 int main() {
     testNoRow();
+    testMoves();
+    testAlone();
     testHalves();
     testOnTheBar();
     testSamplesLate();
