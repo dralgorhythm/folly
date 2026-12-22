@@ -277,6 +277,18 @@ void drawSource(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const int twin = strayAlpha(ln, pj.sounds[ui.sel()]);
     drawRoll(cv, *ph, kX, kMainTop + 108, kW, kMainRollH, acc, playing, melodic, twin, ln.energy, f.tp.fill || ui.transport().energy > ui.pattern().rest);
     cv.text(F::kDisplay700_22, kX, kMainTop + 78, ph->name, acc, Align::Left, kLs04);
+    if (const PhraseChords* c = sm.chords()) {   // its file's chords, and the key that takes them
+        Text t;
+        t.add(app::keymap::capOf(Key::Ok)).add(" SETS");
+        for (int i = 0; i < c->length; ++i) {
+            const int scale = c->slots[i].flags & kSlotBorrow ? parallelScale(pj.scale) : pj.scale;
+            int iv[kMaxChordNotes];
+            const int n = diatonicChord(scale, c->slots[i].degree, kTriad, iv);
+            t.ch(' ');
+            chordName(t, degreeNote(pj.key, scaleSteps(scale) == 12 ? kScaleMajor : scale, c->slots[i].degree), chordType(iv, n));
+        }
+        cv.text(F::kMono400_16, kX + kW, kMainTop + 84, t.c_str(), kInk, Align::Right);
+    }
     if (next >= 0) {
         drawRoll(cv, bank.at(next), kX, kMainTop + kMainH - kSideH - 8, kW, kSideH, kDim, -1, melodic);
         cv.text(F::kMono400_16, kX, kMainTop + kMainH - kSideH - 26, bank.at(next).name, kDim, Align::Left);

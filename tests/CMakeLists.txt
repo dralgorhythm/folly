@@ -269,6 +269,14 @@ target_compile_definitions(first_time_test PRIVATE DBOY_ALL_PHRASES=1)
 target_compile_options(first_time_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME first_time COMMAND first_time_test)
 
+# Someone's first song on the panel, and every key once on every page: no slip loses a song (tests/app/test_key_answers.cpp)
+add_executable(key_answers_test app/test_key_answers.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(key_answers_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(key_answers_test)
+target_compile_definitions(key_answers_test PRIVATE DBOY_ALL_PHRASES=1)
+target_compile_options(key_answers_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME key_answers COMMAND key_answers_test)
+
 # The song must end as it began: cards, TEMP, saves, loads and UNDO, every table card and random sets (tests/app/test_performers.cpp)
 add_executable(performers_test app/test_performers.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(performers_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -338,7 +346,7 @@ with_engines(keymap_test)
 add_test(NAME keymap COMMAND keymap_test)
 
 # What the manual fills its key names and tables from: web/manual/facts.json, generated from the firmware's tables and diffed here
-# (DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test rewrites it; web/tools/make_manual_page.py makes the page).
+# (DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test rewrites it; web/tools/make_manual_page.py makes the page, which is not in git).
 add_executable(manual_facts_test app/test_manual_facts.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(manual_facts_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(manual_facts_test PRIVATE DBOY_MANUAL_FACTS="${CMAKE_CURRENT_SOURCE_DIR}/../web/manual/facts.json")
@@ -379,7 +387,7 @@ target_link_libraries(fw_dsp PUBLIC fw_dsp_config)
 
 add_executable(render_song app/render_song.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES}
     ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp
-    ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxRepeat.cpp)
+    ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxRepeat.cpp)
 target_sources(render_song PRIVATE ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp)
 target_include_directories(render_song PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(render_song PRIVATE DBOY_COST_LEAN=1)
@@ -455,7 +463,7 @@ set_tests_properties(bank_preset PROPERTIES FIXTURES_REQUIRED banks_small)
 
 add_executable(audio_test app/test_audio.cpp ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/SongExport.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES}
     ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp
-    ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxRepeat.cpp)
+    ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxRepeat.cpp)
 target_sources(audio_test PRIVATE ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp)
 target_include_directories(audio_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(audio_test PRIVATE DBOY_COST_LEAN=1)
@@ -497,7 +505,7 @@ target_compile_options(web_state PRIVATE -Wall -Wextra -Wno-unused-parameter)
 set(AUDIO_GOLDEN_SRCS audio/test_audio_golden.cpp ${_engine_srcs} ${FW_MODEL_SRCS} ${FW_ENGINES}
     ../firmware/src/app/Sequencer.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp
     ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp
-    ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxRepeat.cpp)
+    ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxRepeat.cpp)
 add_library(fw_dsp_exact STATIC ${FW_DSP_SRCS})
 target_link_libraries(fw_dsp_exact PUBLIC fw_dsp_config)
 target_compile_options(fw_dsp_exact PRIVATE -ffp-contract=off)
@@ -604,7 +612,7 @@ add_subdirectory(play)
 # rate as DBOY_FX_HALF_RATE builds them, single-precision literals. A cost bench (ns here, instructions under callgrind) and the render a
 # cost change is held to: fx_cost_render compares it with tests/fx/golden (60 dB, the "same sound" line of design section 12.3).
 set(FX_SRCS ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp
-    ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/engines/Colour.cpp)
+    ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/engines/Colour.cpp)
 set(FX_DSP_SRCS ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/DelayCore.cpp ${FORK_DSP}/src/CompEffect.cpp ${FORK_DSP}/src/GampEffect.cpp
     ${FORK_DSP}/src/Oversampler.cpp ${FORK_DSP}/src/EnvelopeFollower.cpp ${FORK_DSP}/src/Svf.cpp)
 add_library(fw_dsp_float STATIC ${FX_DSP_SRCS})
@@ -680,6 +688,10 @@ target_compile_definitions(fx_punch PRIVATE FX_HALF_RATE=1)
 target_compile_options(fx_punch PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_punch PRIVATE fw_dsp_float)
 add_test(NAME fx_punch COMMAND fx_punch)
+add_executable(fx_limit fx/fx_limit.cpp ../firmware/src/fx/FxLimit.cpp)   # the master limiter: untouched under the knee, never past full scale, turned down rather than bent
+target_include_directories(fx_limit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(fx_limit PRIVATE -fsingle-precision-constant)
+add_test(NAME fx_limit COMMAND fx_limit)
 add_executable(prebuild_test audio/test_prebuild.cpp ${_pool_srcs})
 target_include_directories(prebuild_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_compile_definitions(prebuild_test PRIVATE DBOY_COST_LEAN=1)
@@ -694,6 +706,12 @@ target_compile_definitions(listens_test PRIVATE DBOY_COST_LEAN=1)
 target_compile_options(listens_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(listens_test PRIVATE fw_dsp)
 add_test(NAME listens COMMAND listens_test)
+
+# The tests' own files at -O1: they are most of a build and little of a run. The firmware they judge stays at -O3, and so
+# does the check that carries the maths it measures in its own file
+file(GLOB_RECURSE _own CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
+list(FILTER _own EXCLUDE REGEX "/tests/(ref|build[^/]*)/|/fastmath_check\\.cpp$")
+set_property(SOURCE ${_own} DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/play APPEND PROPERTY COMPILE_OPTIONS -O1)
 
 # Compile each shared firmware source once per set of flags it can see, not once per test binary (CI's host tier was ~1,300
 # compiles a run on two cores; a header change missed ccache in every copy). Must stay last: it rewrites the executables defined

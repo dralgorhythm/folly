@@ -2,6 +2,7 @@
 #define __APP_MODES_SOURCEMODE_H
 
 #include "app/Model.h"
+#include "app/PhraseChords.h"
 #include "app/modes/ModeController.h"
 
 namespace app {
@@ -27,7 +28,9 @@ class SourceMode final : public ModeController {
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
-    bool key(Key k) override;   // nine dots + three bars: keep the lane's own steps as a phrase
+    bool key(Key k) override;   // three bars: the chords of the phrase's file become the Ground's progression; with nine dots: the lane's own steps are kept as a phrase
+
+    const PhraseChords* chords() const;   // what three bars takes; null: the lane's phrase has none
 
     // SOURCE's six places: the lane's source with the world slot folded in (WORLD A, WORLD B)
     static int sourcePlace(const LaneHead& h);
@@ -40,6 +43,7 @@ class SourceMode final : public ModeController {
     void setFace(int f);
 
    private:
+    void keepSteps();           // the lane's own steps as a phrase of this project
     void take(int bankIndex);   // the lane plays the bank's phrase `bankIndex` (kept in the project), from the next bar line
     Panel& p_;
     uint8_t face_ = SOURCE;

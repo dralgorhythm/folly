@@ -43,6 +43,10 @@ struct FakeServices : Services {
     void takePeek(Project&) override {}
     Project& draft() override { static Project p; return p; }
     bool deleteSlot(int) override { return false; }
+    bool dims = false;
+    Brightness light;
+    const Brightness* brightness() override { return dims ? &light : nullptr; }
+    void setBrightness(const Brightness& b) override { light = b; }
 };
 
 // A Panel whose whole-panel operations do nothing (or note that they were asked): enough to build and drive a mode controller, nothing of a real Ui.
@@ -184,6 +188,37 @@ int main() {
     ok(panel.slot_ == slot + 1, "MEMORY DOWN moves to the next row");
     panel.ps.mode = Mode::Info;
     ok(project.sub() == 1 && bindAt(project, 0).id == ProjectMode::ClockSrc, "SETUP T1 is CLOCK (KEY and SCALE are HARMONY's)");
+    {   // SCREEN and KEY LIGHTS: only on hardware that can dim, the instrument's own (no song changes), and never dark
+        ok(bindAt(project, 2).id != ProjectMode::ScreenLight, "no SCREEN knob where nothing dims");
+        sv.dims = true;
+        const Project was = pj;
+        ok(bindAt(project, 2).id == ProjectMode::ScreenLight && bindAt(project, 3).id == ProjectMode::KeyLights, "SETUP T3 SCREEN, T4 KEY LIGHTS");
+        for (int i = 0; i < 3 * Brightness::kSteps; ++i) project.apply(bindAt(project, 2), -1);
+        project.apply(bindAt(project, 3), -1);
+        Cell a, b;
+        ok(project.describe(bindAt(project, 2), 2, a) && std::string(a.value.c_str()) == "10%" && sv.light.permille() > 0, "SCREEN stops above dark");
+        ok(project.describe(bindAt(project, 3), 3, b) && std::string(b.value.c_str()) == "DIM", "KEY LIGHTS down: DIM");
+        ok(memcmp(&was, &pj, sizeof(pj)) == 0, "the brightness is not the song's");
+        Brightness r;
+        Str<Brightness::kText> t;
+        for (int s = 1, last = 0; s <= Brightness::kSteps; ++s) {
+            Brightness w;
+            w.screen = (uint8_t)s;
+            w.dimKeys = s % 2;
+            w.print(t);
+            r = Brightness{};
+            r.parse(t.c_str());
+            ok(r == w && t.size() < Brightness::kText - 1, "LIGHT.TXT reads back as written");
+            ok(w.permille() > last, "each step is brighter");
+            last = w.permille();
+        }
+        for (const char* bad : {"", "SCREEN", "SCREEN 0\nKEYS 9", "SCREEN 11", "SCREEN 99999999999", "KEYS x"}) {
+            r = Brightness{};
+            r.parse(bad);
+            ok(r == Brightness{}, std::string("a damaged LIGHT.TXT changes nothing: ") + bad);
+        }
+        sv.dims = false;
+    }
     project.key(Key::Down);
     ok(project.infoRow() == 1 && bindAt(project, 0).bd == BD::MidiCh, "INFO DOWN: lane 1's MIDI");
     panel.ps.mode = Mode::Play;

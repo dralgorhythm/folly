@@ -79,25 +79,24 @@ void SourceMode::take(int bi) {
 
 // Nine dots + three bars: the lane's own steps become a phrase of this project, one more on the PHRASE knob of every lane. The lane plays on as it
 // was, and its own SOURCE knob turned to PHRASE finds the new one.
-bool SourceMode::key(Key k) {
-    if (k != Key::Ok || !p_.ps.shift) return false;
+void SourceMode::keepSteps() {
     LaneHead& h = p_.lane();
-    if (h.source != SRC_STEPS && h.source != SRC_EUCLID) { p_.say(Toast::OwnStepsOnly); return true; }
+    if (h.source != SRC_STEPS && h.source != SRC_EUCLID) { p_.say(Toast::OwnStepsOnly); return; }
     Phrase ph;
     int lost = 0;
-    if (!stepsToPhrase(p_.pattern(), p_.ps.sel, (uint8_t)p_.sound().role, p_.isSamplerPart(p_.ps.sel), ph, lost)) { p_.say(Toast::LaneEmpty, p_.ps.sel + 1); return true; }
+    if (!stepsToPhrase(p_.pattern(), p_.ps.sel, (uint8_t)p_.sound().role, p_.isSamplerPart(p_.ps.sel), ph, lost)) { p_.say(Toast::LaneEmpty, p_.ps.sel + 1); return; }
     ph.id = nextOwnPhrase(p_.project());
+    if (!ph.id) { p_.say(Toast::PhraseTableFull); return; }
     const bool replaces = findPhrase(p_.project(), ph.id) >= 0;
     Str<kPhraseName> name;
     name.add("MINE ").num(ph.id - kOwnPhraseId0 + 1);
     memcpy(ph.name, name.c_str(), (size_t)name.n + 1);
     p_.undoing().name("KEEP PHRASE");
-    if (!ph.id || !p_.takePhrase(p_.ps.sel, ph)) { p_.say(Toast::PhraseTableFull); return true; }
+    if (!p_.takePhrase(p_.ps.sel, ph)) { p_.say(Toast::PhraseTableFull); return; }
     h.rotate = 0;
     h.rate = PR_NORMAL;
     if (lost) p_.say(Toast::KeptLocksLost, lost); else p_.say(replaces ? Toast::NameReplaced : Toast::NameKept, ph.name);
     p_.dirty();
-    return true;
 }
 
 void SourceMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
@@ -304,6 +303,26 @@ bool SourceMode::apply(const Bind& bd, int d) {
         case OnFill: if (hasFill(h)) h.energy = (uint8_t)clampi(h.energy + sg, 0, kEnergyResponses - 1); return true;
         default: return false;
     }
+}
+
+const PhraseChords* SourceMode::chords() const {
+    const LaneHead& h = p_.lane();
+    return h.source == SRC_PHRASE ? p_.phrases().chordsOf(h.phrase) : nullptr;
+}
+
+bool SourceMode::key(Key k) {
+    if (k != Key::Ok) return false;
+    if (p_.ps.shift) { keepSteps(); return true; }
+    const PhraseChords* c = chords();
+    if (!c) return false;
+    p_.undoing().name("CHORDS");
+    {
+        const AudioHold hold(p_.engine());   // (the sequencer deals from it)
+        takeChords(p_.pattern().prog, *c);
+    }
+    p_.say(Toast::ChordsFrom, p_.phrases().at(p_.phrases().find(p_.lane().phrase)).name);
+    p_.dirty();
+    return true;
 }
 
 }  // namespace app
