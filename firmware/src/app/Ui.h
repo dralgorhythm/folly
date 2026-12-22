@@ -34,6 +34,7 @@
 #include "app/modes/WorldMode.h"
 #include "app/Learned.h"
 #include "midi/ControlMap.h"
+#include "gfx/pages/Stones.h"
 
 // The panel's behaviour: modes, the eight knob bindings, the keys, p-locks, undo, toasts. A port of the mockup's S object, bindings(),
 // pressKey(), layerDown()/layerUp() and their helpers; the toasts say the same words. It edits the Project in place and talks to the
@@ -110,6 +111,7 @@ class Ui : public Panel, public ViewSource {
     int worldLane(int slot, int channel) const override;
     uint8_t worldEnergy() const override { return tp_.playing ? tp_.energy : pattern().rest; }
     bool worldChoosing(int& gives) const override;
+    gfx::page::StonesSeen& stonesSeen() const { return stones_; }
     gfx::Moves moves() const override { return moves_.at(clock_.nowMs()); }
     bool worldTurning() const override { return turnEnc_ >= 0 && turnEnc_ < cap::kWorldKnobs; }
     void frame(UiFrameState& f) const;   // the snapshot a frame is drawn from (after settle(); app/UiFrameState.h)
@@ -246,6 +248,7 @@ class Ui : public Panel, public ViewSource {
     // Only writeTake empties a take (and leaveSong, which leaves it in the song that goes).
     bool post(core::Landing l) { return post(l, taking()); }   // false: the queue is full
     bool post(core::Landing l, bool rec);
+    void fitGround();
     void takeTick();
     KnobHand hand_{pj_, tp_};      // the knobs turned while the song plays, and the take's moves of them
     MoveList movesNext_;           // the song's list with the take in it, before it goes in
@@ -332,6 +335,7 @@ class Ui : public Panel, public ViewSource {
     void openSaveMode() override;
     void start();
     void stop();
+    void waitsOutside();
     void loadSlot() override;   // asks first if the song in memory has edits no save holds
     void loadNow();
     // The same while the music plays (app/SongSwap.h): the song waits beside the one playing and takes its place on a bar line.
@@ -471,7 +475,7 @@ class Ui : public Panel, public ViewSource {
     void stepWritten(const StepCore& st);   // a hand put a step on or off: says so when the lane plays something else and it will not be heard
     void noteKey(int key);
     void keyPlays(int key, LiveHit h);   // the key's note, held on a lane that follows the key or the chord
-    uint16_t keysRec_ = 0;               // ... and those REC wrote a note for, whose length is still to come (an UNDO or a load takes that note away: none)
+    uint32_t keysRec_ = 0;               // ... and those REC wrote a note for, whose length is still to come (an UNDO or a load takes that note away: none)
     uint16_t keysPlay_ = 0;              // the lane keys whose notes last until they are up
     void noteDone();               // the key that wrote a note is up: the cursor moves on, past it
     void throwSet(int lane, int slot, bool on);
@@ -563,6 +567,7 @@ class Ui : public Panel, public ViewSource {
     StepLock printed_[cap::kGroundLocks];   // addKey's: the lane's locks before PRINT writes over them (the Ui lives in SDRAM: neither the stack nor RAM_D1)
     Temp temp_;                 // TEMP's main-loop side (app/Temp.h): its log is the transport's
 
+    mutable gfx::page::StonesSeen stones_;   // SOURCE's, on their way to where a knob has sent them: moved on as a picture is made
     mutable Ladder ladder_;   // a cache: ladder() rebuilds it when the signature moves
     mutable uint32_t ladderSig_ = 0;
 };

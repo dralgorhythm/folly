@@ -75,7 +75,7 @@ std::vector<const CardDef*> tableCards() {
     return v;
 }
 void deal(Rig& r, int factory) {
-    makeFactoryProject(factory, *r.pj);
+    makeFactoryProject(factory ? kNewRow - kDemoRow + factory - 1 : 0, *r.pj);
     projects(r, 0);
     save(r);
 }
@@ -422,7 +422,7 @@ void everyCard() {
     for (const CardDef* d : tableCards()) {
         const std::string n = d->name;
         Rig r;
-        makeFactoryProject(1, *r.pj);
+        makeFactoryProject(kNewRow - kDemoRow, *r.pj);
         projects(r, 1);
         save(r);
         const auto other = copyOf(*r.pj);
@@ -724,7 +724,7 @@ template <class Rnd>
 void songOf(Project& pj, const std::vector<const CardDef*>& cards, Rnd&& rnd) {
     while (pj.rowLen) rowSlotRemove(pj, 0);
     pj.moves = MoveList{};
-    for (int g = 0; g < 2; ++g) { pj.grounds[g].bars = 1; rowSlotInsert(pj, g, g); }
+    for (int g = 0; g < 2; ++g) { pj.grounds[g].bars = 1; pj.grounds[g].fitted = 0; rowSlotInsert(pj, g, g); }
     for (int i = 0; i < 12; ++i) {   // each knob goes somewhere in one move or two
         const int l = rnd(kLanes), w = rnd(cap::kWorldSlots);
         const core::UnitId world = pj.grounds[0].worlds[w].type;
@@ -755,7 +755,7 @@ void randomSets() {
                                               "a song with a kit in it, cards and TEMP", "a song with a kit in it, cards, TEMP and kits"};
         const std::string who = std::string(kKinds[kind]) + ", seed " + std::to_string(n);
         Rig r;
-        makeFactoryProject(1, *r.pj);
+        makeFactoryProject(kNewRow - kDemoRow, *r.pj);
         projects(r, 1);
         save(r);
         deal(r, 0);

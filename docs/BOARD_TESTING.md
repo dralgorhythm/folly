@@ -138,6 +138,9 @@ to the root and restarts: the bootloader installs the plain one, and `K10A` does
 bootloader did not see the file after a reset. Every block says `packed=1` or `packed=0`. Limits: the "Flash space" row below; GRAIN's cost is lane 1 in
 `units_x100` (six grains, on average) and in `worst_block` (eight).
 
+**K11** (run sheet `/mnt/project-files/board/k11-run-sheet.md`): one build, packed if K10 passes the packed code. By hand, then K9's loads and parts again, the five songs, the views
+with the pages under the first ones and SOURCE on a lane a world plays, the worlds and three laps of the demo. Limits as K9's, and 0 late blocks everywhere.
+
 ### Staged changes (A/B builds)
 
 Every pull request builds the firmware once with all the options that are OFF turned ON together (`tools/staged_build.sh`), so declare a staged option as one `option(DBOY_... OFF)` line in `firmware/CMakeLists.txt`.
@@ -206,6 +209,7 @@ Each row is a merged change that only the board can confirm. Move it to the log 
 | #80 | Boot, play the default project 5 min, save a project, browse samples | No hang or reset; LED2 keeps blinking. (Probe: a deliberate null write in a debug build faults) |
 | MIDI IN: the chord keyboard (M15). **Nothing has ever been played into MIDI IN on a board**, so this is the socket's first check too | A 5-pin MIDI keyboard on MIDI IN, sent to channel 1: play lane 1. Then channel 16 with the demo playing: hold a chord for three bars, let go, tap one finger, play a fast two-handed run while a song loads. Then channel 1 again with INFO (HARMONY) held | Lane 1 sounds with no late or stuck notes. On 16 no lane sounds by itself, the chord changes on the bar line, stays while held, and the demo's own chords return after. No chord stays on with no key down. `overruns` 0 |
 | Chords from a MIDI file (M15) | A `.MID` of four chords in `PHRASES`, power on, SOURCE on a KEYS lane, pick it, three bars while the demo plays | SOURCE lists the four chords, the harmony changes to them, UNDO brings the old ones back, `overruns` 0 |
+| A song led from outside (W88) | A DAW or drum machine on MIDI IN that sends clock and song position; CLOCK on MIDI, DECK's SONG page open: start it at bar 1, stop, go on, then start it from the middle of a later slot | The song is on the leader's bar each time, with that slot's mutes and cards; it ends with the song; `overruns` 0 |
 | CC learn (M16) | A controller with knobs on MIDI IN: hold HARMONY, turn FILTER, move a controller knob; sweep it fast for 30 s in the full mix; STOP, power off and on, sweep again | The toast names the CC, the sweep is smooth and nothing drops, `overruns` 0, and it still works after the restart (`CATHODE/MIDI.TXT` has one line) |
 | MORPH (M16) | An expression pedal on CC 89 (or taught: HARMONY + TEMP, then move it). Demo playing: hold TEMP, turn FILTER on three lanes and a world knob, let go; sweep the pedal slowly, then fast for 30 s, then to rest | The knobs travel together with no steps or clicks, the groove is where it was at rest, `overruns` 0. Left half way, mute two lanes and press UNDO: no click, and only the last mute comes back |
 | Old songs (O2) | PROJECTS: open a song saved by K6 or before, then one saved by K7 | K6: the message counts the old sounds converted, and the synth lanes play their own sounds, not one plain tone; K7: no such message. Both about as loud as before |

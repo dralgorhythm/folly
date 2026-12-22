@@ -226,6 +226,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         int32_t handle = -1;      // a sampler hit's handle, or an engine-lane note's slot
         uint16_t gen = 0;
         bool sustained = false;   // its key is up, and the pedal holds it
+        bool kept = false;        // REC wrote it: its length is still to come
+        int8_t pitch = 0;         // ... and what it plays (Sequencer::midiKeyDown)
     };
     // a note sent out, so its note-off goes to the channel and note it went out on (the table may change meanwhile)
     // A slot stays taken until the sequencer ends its note, even after STOP has already sent the note-off (`flushed`): the
@@ -249,8 +251,13 @@ class Instrument : public AudioRenderer, public app::NoteSink {
 
     void takeRequests();
     void takeMidi();
+    void leaderStops();
+    void locate(uint32_t step);
+    bool songOver() const;
+    void goOn();
     void midiNoteOn(int ch, int note, int vel);
     void midiNoteOff(int ch, int note);
+    void keepKey(MidiHeld& m, int vel, int pitch);
     int sendOn(const app::NoteStart& n);      // a sent-note slot + 1, or 0
     void sendOff(int slot);
     void sendAllOff();
@@ -295,10 +302,10 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint16_t sustain_ = 0;            // the channels whose pedal is down, bit 0 is channel 1
     uint32_t tick_ = 0, outTicks_ = 0, sinceTick_ = 0, sincePulse_ = 0, pulsePeriod_ = 0, beatFrames_ = 0, beatTicks_ = 0;
     int32_t halfIn_ = 0, pulseLeft_ = 0;
-    double outIn_ = 0;
+    double outAt_ = -1.0;   // where the next tick out falls, on the sequencer's clock; under 0: not worked out yet
+    uint32_t outRun_ = 0;   // Transport::playGen of the run the clock out is in
     bool syncHigh_ = false, wasPlaying_ = false, tickSeen_ = false, halfOwed_ = false, clockIn_ = false;
     int lastSource_ = 0;
-    int32_t lastStep_ = -1;
     uint32_t blockFrames_ = 32;
     bool following() const { return clockIn_ && !rendering_ && sounds::clockSource(*pj_) == 1; }
     void setFollowed(int bpm);
