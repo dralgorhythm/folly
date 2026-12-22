@@ -238,6 +238,50 @@ DBOY_COLD void Sequencer::keyUp(const LiveHit& h, uint64_t at) {
     keyLength(k, end);
 }
 
+// REC is on: where a key played at `at` fell, for the main loop to write
+DBOY_COLD __attribute__((noinline)) void Sequencer::keepHit(int li, int vel, int notch, uint64_t at, uint8_t key) {
+    if (!running_ || tp_.gstep < 0) return;
+    // in ticks from the last step played, on that step's own length (swing and tempo as they are now)
+    const uint32_t g = (uint32_t)tp_.gstep;
+    const double s0 = ticks_.sampleOfStep(g), s1 = ticks_.sampleOfStep(g + 1);
+    const double into = s1 > s0 ? ((double)at - s0) / (s1 - s0) : 0.0;
+    const int64_t t = (int64_t)g * cap::kTicksPerStep + (int64_t)(into * cap::kTicksPerStep + (into >= 0 ? 0.5 : -0.5)) - head(li).lean;   // (less the lane's LEAN, which it will be played with)
+    const int64_t slot = (t + cap::kTicksPerStep / 2) / cap::kTicksPerStep;   // the nearest step
+    const int64_t ps = (int64_t)tp_.pstep - 1 + (slot - (int64_t)g);           // (pstep is one past the step played)
+    if (ps < 0) return;
+    if (key < cap::kLanes * 2) { keyHeld_[key].place = (uint16_t)ps; keyHeld_[key].rec = true; }
+    tp_.recorded.push(RecHit{(uint8_t)li, (uint8_t)vel, (int8_t)(t - slot * cap::kTicksPerStep), (uint16_t)ps, (int8_t)notch, 0, tp_.pat, key});
+}
+
+DBOY_COLD void Sequencer::midiKeyDown(int li, int vel, int pitch) {
+    KeyHeld& k = keyHeld_[cap::kLanes + li];
+    if (k.on) keyLength(k, clock_);   // (a step holds one note: the new key ends the one before)
+    k.on = false;
+    if (pitch == kLiveBase) { keepHit(li, vel, kLiveBase, clock_, LiveHit::kNoKey); return; }
+    const Follow f = Harmony::followOf(head(li), pj_.sounds[li].role);
+    int notch = pitch - rootOf(li);
+    if (f != Follow::Free) {   // the scale degree or chord tone that sounds nearest to it now
+        const int want = pitch + (laneSampler(li) ? smpTonic(li) : 0);
+        int best = 128;   // count-ok: further than any MIDI note
+        for (int n = lim::kNote.lo; n <= lim::kNote.hi; ++n) {
+            const int off = abs(harm_.note(laneRoot(li), f, head(li).base + n, harm_.sounding()) - want);
+            if (off < best) { best = off; notch = n; }
+        }
+    }
+    while (notch > lim::kNote.hi) notch -= 12;   // (past a step's reach: the same note an octave nearer)
+    while (notch < lim::kNote.lo) notch += 12;
+    k = {clock_, 0, (uint8_t)li, tp_.pat, (int8_t)notch, true, false};
+    midiPitch_[li] = (int8_t)pitch;
+    keepHit(li, vel, notch, clock_, (uint8_t)(cap::kLanes + li));
+}
+
+DBOY_COLD void Sequencer::midiKeyUp(int li, int pitch) {
+    KeyHeld& k = keyHeld_[cap::kLanes + li];
+    if (!k.on || midiPitch_[li] != pitch) return;
+    k.on = false;
+    keyLength(k, clock_);
+}
+
 DBOY_COLD __attribute__((noinline)) void Sequencer::playLive(int frames) {   // (out of line: the empty-ring look in process() is all a block without taps pays)
     LiveHit h;
     while (tp_.live.pop(h)) {
@@ -280,17 +324,7 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::playLive(int frames) {   // 
         tp_.hitAtMs[li] = lastMs_;
         probe(ProbeKind::Hit, e.note.tick, li, (uint8_t)core::Origin::Live, h.vel);
         push(e);
-        if (h.rec && running_ && tp_.gstep >= 0) {
-            // where it fell: in ticks from the last step played, on that step's own length (swing and tempo as they are now)
-            const uint32_t g = (uint32_t)tp_.gstep;
-            const double s0 = ticks_.sampleOfStep(g), s1 = ticks_.sampleOfStep(g + 1);
-            const double into = s1 > s0 ? ((double)e.at - s0) / (s1 - s0) : 0.0;
-            const int64_t t = (int64_t)g * cap::kTicksPerStep + (int64_t)(into * cap::kTicksPerStep + (into >= 0 ? 0.5 : -0.5)) - head(li).lean;   // (less the lane's LEAN, which it will be played with)
-            const int64_t slot = (t + cap::kTicksPerStep / 2) / cap::kTicksPerStep;   // the nearest step
-            const int64_t ps = (int64_t)tp_.pstep - 1 + (slot - (int64_t)g);           // (pstep is one past the step played)
-            if (ps >= 0 && holds) { keyHeld_[h.key].place = (uint16_t)ps; keyHeld_[h.key].rec = true; }
-            if (ps >= 0) tp_.recorded.push(RecHit{(uint8_t)li, h.vel, (int8_t)(t - slot * cap::kTicksPerStep), (uint16_t)ps, h.notch, 0, tp_.pat, h.key});
-        }
+        if (h.rec) keepHit(li, h.vel, h.notch, e.at, h.key);
     }
 }
 

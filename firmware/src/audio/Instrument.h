@@ -226,6 +226,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         int32_t handle = -1;      // a sampler hit's handle, or an engine-lane note's slot
         uint16_t gen = 0;
         bool sustained = false;   // its key is up, and the pedal holds it
+        bool kept = false;        // REC wrote it: its length is still to come
+        int8_t pitch = 0;         // ... and what it plays (Sequencer::midiKeyDown)
     };
     // a note sent out, so its note-off goes to the channel and note it went out on (the table may change meanwhile)
     // A slot stays taken until the sequencer ends its note, even after STOP has already sent the note-off (`flushed`): the
@@ -251,6 +253,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void takeMidi();
     void midiNoteOn(int ch, int note, int vel);
     void midiNoteOff(int ch, int note);
+    void keepKey(MidiHeld& m, int vel, int pitch);
     int sendOn(const app::NoteStart& n);      // a sent-note slot + 1, or 0
     void sendOff(int slot);
     void sendAllOff();

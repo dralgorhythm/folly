@@ -99,6 +99,10 @@ class Sequencer {
     // CLOCK is INT again while it plays: the run goes on from where the clock outside left it, `ticks` of its ticks before the next step. The time it
     // may have stood still is gone, and no step is made up.
     void clockInside(int ticks);
+    // A MIDI key went down on lane li (REC is on: Transport::recKeys) or up. `pitch`: what it plays, a note, or a sampler's semitones; kLiveBase: the
+    // lane's own sound (a trigger note)
+    void midiKeyDown(int li, int vel, int pitch);
+    void midiKeyUp(int li, int pitch);
     bool begun() const { return running_ && tp_.playGen == gen_; }
     double clockTickAt(uint32_t n) const {
         const uint32_t s = n / 6;
@@ -382,6 +386,7 @@ class Sequencer {
     uint64_t lineSample(core::TickPos line);   // down(ticks_.sampleOf(line)), kept for the step being read (lineKey_)
     struct KeyHeld { uint64_t at; uint16_t place; uint8_t lane, ground; int8_t notch; bool on, rec; };
     void keyLength(KeyHeld& k, uint64_t end);
+    void keepHit(int li, int vel, int notch, uint64_t at, uint8_t key);
     void keyUp(const LiveHit& h, uint64_t at);   // the end of a note a lane key holds
     void playLive(int frames);   // the lane keys played on HOME since the last block (Transport::live), each on its own sample
     void retime(core::TickPos from);   // a new anchor: what is queued at or after `from` moves with it
@@ -494,7 +499,8 @@ class Sequencer {
     uint16_t barHits_[kLanes] = {};       // hits each lane sounded in this bar so far
     uint16_t lastBarHits_[kLanes] = {};   // ... and in the last whole bar (a card's busiest)
     // (last, so the members the step block reads stay within an instruction's reach)
-    KeyHeld keyHeld_[cap::kLanes] = {};   // what each lane key holds: since when, and the step REC wrote it on
+    KeyHeld keyHeld_[cap::kLanes * 2] = {};   // what each lane key holds: since when, and the step REC wrote it on; then the same for the last MIDI key on each lane
+    int8_t midiPitch_[cap::kLanes] = {};      // ... and what that key plays
 };
 
 }  // namespace app
