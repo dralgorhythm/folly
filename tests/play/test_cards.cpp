@@ -38,7 +38,8 @@ uint16_t idOf(const char* key) {
     return 0;
 }
 
-Result run(uint16_t id, bool lift) {
+// `tight`: both worlds start with QUANTIZE at its top.
+Result run(uint16_t id, bool lift, bool tight = false) {
     std::string err;
     play::Script s;
     const bool ok = play::parseScript("project demo\nbars 14\n1.1.0 key Play down\n1.1.0 key Play up\n", "cards", s, err);
@@ -50,6 +51,7 @@ Result run(uint16_t id, bool lift) {
     bool posted = false, liftPosted = false;
     Result out;
     r.around = [&](play::Runner& rr, const std::function<void()>& work) {
+        if (tight) for (app::Ground& g : rr.pj->grounds) for (app::WorldSetup& w : g.worlds) w.quantize = app::lim::kQuantize.hi;
         work();
         if (id && !posted && rr.tp.gstep >= post) {
             posted = true;
@@ -124,6 +126,7 @@ int main() {
     lands("D04", Values, true, u);   // Trade Skies: swaps the worlds
     lands("D05", Values, true, u);   // Short Memory: CYCLE 1
     lands("M05", Values, true, u);   // Lock It In: QUANTIZE on both worlds
+    lands("M03", Lane, true, u);     // Let It Rumble: the lowest lane at double rate (the demo has no Aftershock)
     lands("M07", Values, false, u);  // Lift: the resting Energy, ramped over 4 bars
     lands("M14", Lane, true, u);     // Stutter: the busiest lane at double rate, LIFE 1 (T58, #443)
     lands("M15", Lane, false, u);    // Chipmunk: the highest lane an octave up (the same hits, higher notes)
@@ -131,12 +134,12 @@ int main() {
     lands("M17", Lane, true, u);     // Music Box: only the highest lane, Energy down, LIFE 2
     lands("D13", Lane, true, u);     // Wrong Foot: the selected lane 7 steps long
 
-    // B9: a card with nothing to change where it lands is refused on its line. The demo's worlds are already at QUANTIZE 0, so Loosen Up
+    // B9: a card with nothing to change where it lands is refused on its line. With both worlds already at QUANTIZE 100, Lock It In
     // has nowhere to go: no card probe, one refusal for the panel to speak, and every hit and value is the untouched run's.
     {
-        const uint16_t id = idOf("M06");
-        const Result a = run(id, false);
-        CHECK(a.cards.empty() && a.refusals == 1 && a.refused == id, "Loosen Up on the demo: refused once (%zu probes, %u refusals)", a.cards.size(), a.refusals);
+        const uint16_t id = idOf("M05");
+        const Result u = run(app::kNoCard, false, true), a = run(id, false, true);
+        CHECK(a.cards.empty() && a.refusals == 1 && a.refused == id, "Lock It In on tight worlds: refused once (%zu probes, %u refusals)", a.cards.size(), a.refusals);
         CHECK(same(a.hits, u.hits) && sameValues(a.end, u.end), "and nothing it would have touched moved");
     }
 

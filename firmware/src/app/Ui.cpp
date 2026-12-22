@@ -72,6 +72,7 @@ ModeController& Ui::controller() {
         case Mode::ProjectM: return projectMode_;
         case Mode::Info: return harmonyMode_.face() == HarmonyMode::LIST ? (ModeController&)projectMode_ : harmonyMode_;   // INFO: HARMONY, then the list
         case Mode::Step: return stepMode_;
+        case Mode::Song: return rowMode_;   // DECK's ROW face (the old SONG mode's number)
         case Mode::Sound: return soundMode_;
         case Mode::Mixer: return mixerMode_;
         case Mode::Browse: return browseMode_;
@@ -198,6 +199,14 @@ void Ui::frame(UiFrameState& f) const {
     f.hand = handDown_;
     f.hitAgeMs = clock_.nowMs() - tp_.hitAtMs[ps.sel];
     f.banks = status_.waveBanks();
+    if (ps.mode != Mode::Play) return;
+    const HitRing* ring = status_.hitRing();
+    for (int li = 0; ring && li < kLanes; ++li) {
+        const LaneHead& l = pattern().lanes[li];
+        if (!playsByItself(l)) continue;
+        const AudioHold hold(engine_);   // the ring is the audio interrupt's; a lane at a time, so no hold is long
+        trackOf(*ring, li, l, (int)(&pattern() - pj_.grounds), f.track[li]);
+    }
 }
 
 bool Ui::shiftMap() const { return ps.shift && !shiftUsed_ && clock_.nowMs() - shiftAt_ >= kShiftMapMs; }
@@ -404,6 +413,7 @@ Place Ui::place() const {
         case Mode::Browse: return Place::File;
         case Mode::ProjectM: return Place::Memory;
         case Mode::Info: return Place::Info;
+        case Mode::Song: return Place::Deck;
         case Mode::Record: return Place::Rec;
         case Mode::World: return Place::World;
         case Mode::Listen: return Place::Listen;
@@ -497,7 +507,11 @@ void Ui::start() {
     if (tp_.playing) return;
     if (tp_.clockExt) say(audio::sounds::clockSource(pj_) == 1 ? Toast::WaitingMidiClock : Toast::WaitingSync);
     tp_.pstep = 0;
-    tp_.songPlaying = 0;   // (no SONG key since L11: PLAY plays the pattern on screen)
+    // PLAY on the ROW face plays the song from the slot under the cursor; anywhere else it loops the Ground on show (design 13.1)
+    const bool song = ps.mode == Mode::Song && pj_.rowLen > 0 && !tp_.clockExt;
+    tp_.startRow = (int8_t)(song ? rowMode_.cursor() : -1);
+    tp_.songPlaying = song ? 1 : 0;
+    if (song) say(Toast::SongFromSlot, rowMode_.cursor() + 1);
     tp_.gstep = -1;
     tp_.shownStep = -1;
     tp_.playGen = tp_.playGen + 1;
@@ -556,6 +570,11 @@ void Ui::keyDown(Key k) {
             dirty();
             return;
         case Key::Spare: handDown_ = true; dirty(); return;   // HAND: held, the lane keys are the hand's cards (handKey)
+        case Key::Glob:   // DECK: opens on its release, unless a lane key typed a Ground into the song while held (design 13.1)
+            deckDown_ = true;
+            deckUsed_ = false;
+            dirty();
+            return;
         case Key::Info:   // INFO: opens on its release, unless a lane key played a chord while held
             infoDown_ = true;
             infoUsed_ = false;
@@ -602,6 +621,11 @@ void Ui::keyUp(Key k) {
     if (k == Key::Fill && fillHold_ != FH_NONE) { tp_.fill = 0; postFill(FH_NONE); dirty(); }
     if (k == Key::StepK && temp_.held()) tempUp();
     if (k == Key::Spare && handDown_) { handDown_ = false; dirty(); }
+    if (k == Key::Glob && deckDown_) {
+        deckDown_ = false;
+        dirty();
+        if (!deckUsed_) pressKey(Key::Glob);
+    }
     if (k == Key::Info && infoDown_) {
         infoDown_ = false;
         dirty();
@@ -675,6 +699,17 @@ void Ui::handKey(int slot) {
     if (!tp_.landings.push(l)) { say(Toast::TooManyWaiting); return; }
     if (grid == core::LandGrid::Step) say(lift ? Toast::NameLiftsNow : Toast::NameNow, d->name);
     else say(lift ? Toast::NameLiftsAtBar : Toast::NameAtBar, d->name);
+}
+
+// DECK held, stopped (design 13.1): a lane key types its Ground into the song at the ROW cursor, and the cursor moves on, the same typing
+// move as chords and notes. Playing, the lane keys stay what they were: the song is not rewritten under the sequencer by a slip.
+void Ui::rowKey(int key) {
+    deckUsed_ = true;
+    if (tp_.playing) { say(Toast::StopToType); return; }
+    if (ps.mode != Mode::Song) setMode(Mode::Song);
+    const int at = rowMode_.cursor() < pj_.rowLen && pj_.rowLen ? rowMode_.cursor() : pj_.rowLen;
+    rowMode_.writeGround(key);
+    if (at < pj_.rowLen) say(Toast::SlotIsGround, at + 1, key + 1);
 }
 
 // HARMONY held (H04b, design 14.5): lane keys 1-7 are the scale's chords I-VII, 8 the last one again, 9 and 10 the key a fifth down and up.
@@ -1042,6 +1077,7 @@ void Ui::loadNow() {
 // A Ground (EXPORT's PATTERN knob; songs left the model at the flip) to files: the work goes on in tick(), a slice at a time
 void Ui::exportSong() {
     if (tp_.playing && exportSess_.kind() != EXPORT_MIDI) stop();   // (a MIDI file is worked out to the side, and what plays plays on)
+    exportSess_.setSong(projectMode_.exportSong());   // (the song, with no row left: Ground 1)
     if (!exportSess_.start()) {
         say(exportSess_.note());
         return;
@@ -1063,6 +1099,7 @@ void Ui::loaded() {
     browser_.forget();
     engine_.stopAllSound();
     tp_.pat = 0;   // (a song begins on its first Ground, wherever the last one was left)
+    exportSess_.setSong(pj_.rowLen ? kRowSong : 0);   // EXPORT makes the song when there is one (design 13.1)
     undo_.beside.ground = 0;
     tp_.nextPat = -1;
     ps.closeLock();
@@ -1377,6 +1414,7 @@ void Ui::layerDown(int i) {
     if (handDown_ && i < cap::kHandSlots) { handKey(i); return; }   // HAND held: the hand's cards
     if (fxDown_ && i < kLanes) { throwKey(i); return; }   // FX held: THROW
     if (infoDown_ && i < kLanes) { chordKey(i); return; }   // INFO held: chords
+    if (deckDown_ && i < kLanes) { rowKey(i); return; }     // DECK held: the lane keys type Grounds into the song
     if (tracker()) { stepMode_.layerDown(i); return; }
     if (ps.mode == Mode::Step && !ps.lockOn && ps.shift && i < kLanes) { selectLane(i); return; }   // SHIFT + a lane key: that lane (H04c)
     if (ps.mode == Mode::Step && !ps.lockOn && noteLane()) { noteKey(i); return; }   // a KEY or CHORD lane: the lane keys are its notes
@@ -1443,7 +1481,6 @@ void Ui::tick() {
     }
     if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
-    tp_.startRow = -1;
     if (!exportSess_.running()) { lookUnsaved(now); keepWork(now); }
     switch (exportSess_.pump()) {
         case ExportSession::Pump::Idle: break;
