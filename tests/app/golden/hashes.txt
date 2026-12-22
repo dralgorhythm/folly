@@ -43,6 +43,7 @@ metal_body 1084ad9e55835bc1
 metal_excite 6110442c2a58002a
 mix1 61d13ff64793fa9f
 mix_demo 2963319dfd0b9354
+mix_hold ccd2d2ffdc6b58d9
 mix_solo 0c20e27f1353517e
 modal_body 614efbb9563702df
 modal_excite 83578f1696e8a280
