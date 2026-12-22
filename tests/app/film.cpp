@@ -2,7 +2,7 @@
 // every kFrameMs, and each frame up for as long as the panel takes to get it (what the K7 card measured a changed tile to cost). Stills cannot
 // show rough motion, and a test that draws 30 frames a second whether or not the board would hides it: watch this instead.
 //
-//   film <starter, or "demo"> <lane 1..> <seconds> [skip seconds] [mischief 0..127] [us a tile] > out.rgb
+//   film <starter, or "demo"> <lane 1..> <seconds> [skip seconds] [mischief 0..127] [us a tile] [excite | body: the lane's sound page, not its world] > out.rgb
 //   ffmpeg -f rawvideo -pix_fmt rgb565le -s 960x540 -r 60 -i out.rgb out.mp4
 //
 // Prints the frames a second shown, and the changed tiles and estimated time of a frame, to stderr.
@@ -29,7 +29,7 @@ void raster(const gfx::Canvas& cv, std::vector<uint16_t>& fb) {
 }   // namespace
 
 int main(int argc, char** argv) {
-    if (argc < 4) { fprintf(stderr, "usage: film <starter | demo> <lane> <seconds> [skip] [mischief] [us a tile]\n"); return 2; }
+    if (argc < 4) { fprintf(stderr, "usage: film <starter | demo> <lane> <seconds> [skip] [mischief] [us a tile] [excite | body]\n"); return 2; }
     shippedPresets();
     const int lane = atoi(argv[2]) - 1, skip = argc > 4 ? atoi(argv[4]) : 0;
     const int length = (int)(atof(argv[3]) * kMs), from = skip * kMs;
@@ -39,6 +39,7 @@ int main(int argc, char** argv) {
     else r.starter(argv[1], lane, 0);
     if (argc > 5 && atoi(argv[5]) >= 0)
         for (auto& g : r.pj->grounds) for (auto& w : g.worlds) w.mischief = (uint8_t)atoi(argv[5]);
+    if (argc > 7) r.key(!strcmp(argv[7], "body") ? Key::Flt2 : Key::Flt1);
     r.seq = new app::Sequencer(*r.pj, r.tp, r.sink);
     r.seq->setSampleRate(kRate);
     r.seq->setHitRing(&r.ring);

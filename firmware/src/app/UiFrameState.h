@@ -21,6 +21,7 @@ struct TransportView {
     uint8_t playing = 0, songPlaying = 0, pat = 0, fill = 0, songIdx = 0, playRow = 0, repLeft = 0;
     int8_t nextPat = -1;
     int16_t shownStep = -1;
+    uint16_t bpm = 0;   // the tempo heard (app/Transport.h tempoHeard)
 };
 
 // What the player asked for that has not happened yet: it waits for the bar line (core/Landing.h) or, a Ground, for the end of the one playing.
