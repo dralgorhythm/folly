@@ -104,5 +104,6 @@ void testNothingLost();
 void testPedal();
 void testPerformances();
 void testRoundLive();
+void testSamplerKnobs();
 
 }  // namespace takerig
