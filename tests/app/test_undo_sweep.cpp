@@ -240,7 +240,7 @@ void songRow() {
     bool turned = false;
     for (int k = 0, was = 0; k < 200; ++k) {
         blocks(r, 40);
-        const int m = pj.sounds[lane].mute;
+        const int m = laneMuted(pj, r.tp, lane);
         flips += m != was;
         was = m;
         if (flips == 1 && !turned) { r.ui->turn(3, -4); turned = true; }   // MAIN, while the lane is muted
