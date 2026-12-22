@@ -368,6 +368,13 @@ namespace nemesis::dsp
         void prepare (Real sampleRate, int maxBlockSamples) override;
         void reset() noexcept override;
         void process (float* left, float* right, int numSamples) noexcept override;
+        // FIREFORK A8: a peak detector in place of the type's own: it rises at once and falls over `releaseMs` (0: the type's detector). The
+        // Bus type's 15 ms RMS window reads a drum hit well under its peak, so hits passed and the gain only fell on what followed them.
+        void setPeakDetector (float releaseMs) noexcept
+        {
+            peakReleaseMs_ = releaseMs;
+            refresh();
+        }
         // FIREFORK B15: the gain computer every `samples` samples (1: every sample, the original). See the .cpp.
         void setControlStep (int samples) noexcept
         {
@@ -701,6 +708,7 @@ namespace nemesis::dsp
         // what it is handed is the linked, sidechain-filtered programme.
         EnvelopeFollower detector_;
         // FIREFORK B15: the stepped gain computer's state
+        float peakReleaseMs_ = 0.0f;
         int controlStep_ = 1, stepPos_ = 0;
         float gainNow_ = 1.0f, gainStep_ = 0.0f;
         bool gainPrimed_ = false;

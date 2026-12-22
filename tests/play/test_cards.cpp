@@ -47,7 +47,7 @@ Result run(uint16_t id, bool lift, bool tight = false) {
     play::Runner r(s);
     // posted from the main loop in the middle of the bar before (by the sequencer's step: the demo's Grounds have their own tempos)
     const int post = (int)((kLandBar - 1) * cap::kStepsPerBar + cap::kStepsPerBar / 2), postLift = (int)((kLiftBar - 1) * cap::kStepsPerBar + cap::kStepsPerBar / 2);
-    const app::CardDef* d = app::cardById(id);
+    const app::CardDef* d = app::deckCard(id);
     bool posted = false, liftPosted = false;
     Result out;
     r.around = [&](play::Runner& rr, const std::function<void()>& work) {
@@ -95,7 +95,7 @@ struct Case { const char* key; Kind kind; bool changesHits; };
 
 void lands(const char* key, Kind kind, bool changesHits, const Result& u) {
     const uint16_t id = idOf(key);
-    const app::CardDef* d = app::cardById(id);
+    const app::CardDef* d = app::deckCard(id);
     const Result a = run(id, true);
     const uint32_t land = kLandBar * kSeqBar, lift = d->life ? land + d->life * kSeqBar : kLiftBar * kSeqBar;
     CHECK(a.cards.size() == 2, "%s: one land and one lift (%zu probes)", key, a.cards.size());

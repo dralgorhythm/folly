@@ -188,6 +188,7 @@ names the hot files it touches.
 | What a voice costs | `docs/CATHODE_COST.md` |
 | What CI/WASM must prove vs the board; how to test on the board (SD-only, probe) | `docs/BOARD_TESTING.md` |
 | Per-feature board checks | `docs/BRINGUP.md` |
+| Making a release: the card package, the site, what to check | `docs/RELEASE.md` (what the licences oblige: `docs/RELEASE_LICENSING.md`) |
 | Every key and knob a player can reach (generated) | `docs/KEYMAP.md`, `docs/CONTROLS.md`, `docs/SCREENS.md` |
 | Redesign contracts, ledger, change manifest | the contract headers (above), `docs/LEDGER.md`, `docs/manifest/` (history: `docs/CHANGE_MANIFEST.md`) |
 | UI concept & plan (pre-redesign: **superseded for modes, keys and layout** by the redesign issues) | `docs/UI_CONCEPT.md`; history in `docs/archive/` (`FIRMWARE_UI_PLAN.md`, `UX_REVIEW*.md`) |

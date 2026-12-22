@@ -42,7 +42,8 @@ Drumboy and Randomwaves belong to their owners. Folly is an independent project,
 | the SHED sample pack on the card (breaks, foley and voices, made by `tools/sample_make.py` from recordings) | recordings from the Versilian Community Sample Library | Sam Gossner and contributors | CC0 1.0 | the pack's `CREDITS.TXT` names every recording and what was changed |
 | the same pack's clocks, fire, rain, sea and sneezes | clips of ESC-10, each itself CC0 on Freesound | Karol J. Piczak (ESC-10), and the recordist of each clip | CC BY 3.0 (the collection), CC0 1.0 (the clips) | as above |
 | the same pack's voices | words from Speech Commands v0.02 (its test files) | Pete Warden, Google, and its volunteer speakers | CC BY 4.0 | as above |
-| `content/art/Nemesis.png`, `web/www/img` | Nemesis's boot picture and logos | Ulf Sandfrost | GPL-3.0-or-later | `LICENSE` |
+| newlib, in the firmware (it comes with the Arm GNU toolchain; not in this repository) | the C library | Red Hat and others | BSD-style licences | `firmware/LICENSE.newlib` |
+| Emscripten's runtime and musl, in the website's `.wasm` and `.js` (they come with Emscripten; not in this repository) | the C library and the glue to the browser | The Emscripten Authors; Rich Felker and others | MIT | `web/www/LICENSES.txt` |
 
 ## Not in this repository
 

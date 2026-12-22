@@ -34,31 +34,25 @@ DBOY_COLD inline bool callOff(Transport& tp, core::Landing& l) {
     return true;
 }
 
-// What a change does when it lands (audio interrupt). False: a change this build cannot apply (its target is out of range), dropped.
-inline bool applyLanding(Project& pj, Transport& tp, const core::Landing& l) {
-    switch (l.kind) {
-        case core::LandKind::MuteFlip:
-            if (l.a >= cap::kLanes) return false;
-            handFlipsMute(pj, tp, l.a);   // (the hand's now: the song's end leaves it)
-            tp.muteLanded[l.a] = (uint8_t)l.v;
-            return true;
-        case core::LandKind::Fill:   // the hold Energy's ramp reads at this step line (app/Energy.h)
-            if (l.a > FH_DRAIN) return false;
-            tp.fillLanded = l.a;
-            return true;
-        case core::LandKind::TempRelease: return false;   // the sequencer's own (Sequencer::tempLand): it glides and hands worlds back
-        case core::LandKind::CardLand: case core::LandKind::CardLift: return false;   // the sequencer's own (Sequencer::cardLand): roles need its hit counts
-        case core::LandKind::Chord: return false;   // the sequencer's own (Sequencer::chordLand): it replaces the chord it dealt
-        case core::LandKind::KitSwap: return false;   // the sequencer's own (Sequencer::kitLand): it reads which Grounds can play
-        case core::LandKind::MuteSet:   // (the hand's flip counts are left alone: a flip of its own still waiting stays pending)
-            if (l.a >= cap::kLanes) return false;
-            tp.songMuted = (uint16_t)(l.v ? tp.songMuted | 1u << l.a : tp.songMuted & ~(1u << l.a));
-            tp.songMutes = (uint16_t)(tp.songMutes | 1u << l.a);
-            tp.cards.lastWord(l.a);
-            return true;
-        case core::LandKind::PhraseNow: return false;   // the sequencer's own (Sequencer::latchPhrase): its latch
-    }
-    return false;
+// What the three changes with no state in the sequencer do when they land (audio interrupt); Sequencer::landOne is the one place every kind is
+// handled. False: its target is out of range, dropped.
+inline bool muteFlipLands(Project& pj, Transport& tp, const core::Landing& l) {
+    if (l.a >= cap::kLanes) return false;
+    handFlipsMute(pj, tp, l.a);   // (the hand's now: the song's end leaves it)
+    tp.muteLanded[l.a] = (uint8_t)l.v;
+    return true;
+}
+inline bool muteSetLands(Transport& tp, const core::Landing& l) {   // (the hand's flip counts are left alone: a flip of its own still waiting stays pending)
+    if (l.a >= cap::kLanes) return false;
+    tp.songMuted = (uint16_t)(l.v ? tp.songMuted | 1u << l.a : tp.songMuted & ~(1u << l.a));
+    tp.songMutes = (uint16_t)(tp.songMutes | 1u << l.a);
+    tp.cards.lastWord(l.a);
+    return true;
+}
+inline bool fillLands(Transport& tp, const core::Landing& l) {   // the hold Energy's ramp reads at this step line (app/Energy.h)
+    if (l.a > FH_DRAIN) return false;
+    tp.fillLanded = l.a;
+    return true;
 }
 
 }  // namespace app

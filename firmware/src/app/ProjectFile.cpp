@@ -366,6 +366,11 @@ void getFx(Cur& c, FxSettings& fx) {
                 if (in) to->v[r * to->cols + k] = v;
             }
     }
+    // A compressor that is off, with the ATTACK (10 ms) and RELEASE (150 ms) every project had until 2026-12-22: nobody chose them, so it takes
+    // today's when it is first turned on. One that is on keeps what its song was saved with.
+    constexpr int kActive = 0, kAttack = 3, kRelease = 4, kMakeup = 5;   // count-ok: COMP's knobs (app/FxParams.cpp kComp)
+    if (!fx.comp[kActive] && fx.comp[kAttack] == 85 && fx.comp[kRelease] == 75)
+        for (int k = kAttack; k <= kMakeup; ++k) fx.comp[k] = (int16_t)fxDefault(FX_COMP, k);
 }
 
 // ---- GRND: one section per Ground that differs from a new one

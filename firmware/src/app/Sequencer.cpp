@@ -360,7 +360,7 @@ void Sequencer::step(uint32_t nowMs) {
     energize(tick, (uint32_t)ps);
     harm_.step(tick, ps);   // (after land(): a Ground that landed on this line starts its progression)
     tp_.shownStep = (int16_t)ps;
-    if (ring_) ring_->mark(tp_.gstep, ps);
+    if (ring_) ring_->mark(tp_.gstep, ps, tp_.pat);
     heardLanes_ = 0;   // the lanes some slot hears this step (most steps: none, and no lane pays for hear())
     static_assert(kLanes <= 32, "heardLanes_ is a lane mask");
     for (int s = 0; s < cap::kWorldSlots; ++s) if (ground().worlds[s].hear < kLanes) heardLanes_ |= 1u << ground().worlds[s].hear;
@@ -789,20 +789,33 @@ DBOY_COLD void Sequencer::landDue(core::Tick t, uint32_t place, bool all) {
         else landOne(t, l);
     });
 }
+#pragma GCC diagnostic push
+#pragma GCC diagnostic error "-Wswitch"
 DBOY_COLD bool Sequencer::landOne(core::Tick t, const core::Landing& l, bool song) {
     if (song && l.kind == core::LandKind::Fill && !rowFill_ && (l.a == FH_NONE || tp_.fillLanded != FH_NONE)) return false;   // a hand has FILL: the song neither takes it nor lets it go
-    if (l.kind == core::LandKind::TempRelease) tempLand(t, l);
-    else if (l.kind == core::LandKind::CardLand || l.kind == core::LandKind::CardLift) return performers_.cardLand(t, l, lastBarHits_, song);
-    else if (l.kind == core::LandKind::Chord) harm_.tap(t, l);
-    else if (l.kind == core::LandKind::KitSwap) kitLand(t, l);
-    else if (l.kind == core::LandKind::PhraseNow) { if (l.a < kLanes) { latchPhrase(l.a); probe(ProbeKind::Landing, t, (int)l.kind, l.a, 0); } }
-    else if (applyLanding(pj_, tp_, l)) {
-        if (l.kind == core::LandKind::MuteFlip) tp_.landed = tp_.landed + 1;
-        else if (l.kind == core::LandKind::Fill) rowFill_ = song && l.a != FH_NONE;   // (a press or a release by hand takes FILL from the song)
-        probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
-    } else return false;
-    return true;
+    using K = core::LandKind;
+    const auto landed = [&] { probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff); return true; };
+    switch (l.kind) {   // every kind, here and nowhere else. No default: a new kind does not compile until it has a line (the pragma above)
+        case K::MuteFlip:
+            if (!muteFlipLands(pj_, tp_, l)) return false;
+            tp_.landed = tp_.landed + 1;
+            return landed();
+        case K::MuteSet: return muteSetLands(tp_, l) && landed();
+        case K::Fill:
+            if (!fillLands(tp_, l)) return false;
+            rowFill_ = song && l.a != FH_NONE;   // (a press or a release by hand takes FILL from the song)
+            return landed();
+        case K::TempRelease: tempLand(t, l); return true;   // (it glides and hands worlds back)
+        case K::CardLand: case K::CardLift: return performers_.cardLand(t, l, lastBarHits_, song);   // (roles need the hit counts)
+        case K::Chord: harm_.tap(t, l); return true;   // (it replaces the chord it dealt)
+        case K::KitSwap: kitLand(t, l); return true;   // (it reads which Grounds can play)
+        case K::PhraseNow:
+            if (l.a < kLanes) { latchPhrase(l.a); probe(ProbeKind::Landing, t, (int)l.kind, l.a, 0); }
+            return true;
+    }
+    return false;   // a stored kind this build lacks (a later build's song): dropped
 }
+#pragma GCC diagnostic pop
 DBOY_COLD void Sequencer::take(core::Tick t, const core::Landing& l) {
     static_assert(kSubjectFill < 16, "took_ has a bit per subject");   // count-ok: bits of took_
     TakeHit h{};
