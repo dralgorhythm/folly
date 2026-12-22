@@ -15,6 +15,7 @@
 
 #include <string.h>
 
+#include "core/Cold.h"
 #include "core/Id.h"
 #include "core/Random.h"
 
@@ -43,6 +44,8 @@ static_assert(kMaxRollTicks < 65536, "a roll's age must fit Pulse::age");
 // toward the shock's (never past it) by a Gutenberg-Richter step (each size half as likely as the one
 // below it) and its next flight is nudged -3..+3 ticks. A stray loud aftershock and a drag in the roll.
 constexpr uint32_t kMischiefScale = 129;
+
+constexpr int kDriftRest = 64, kDriftDead = 2;   // DRIFT: a little dead band, so the corridor is easy to hold still
 
 uint32_t flightQ8(const Pulse& p, const uint8_t* k) {
     const uint32_t q = positionQ(k[kPosition]);
@@ -169,13 +172,27 @@ uint32_t widthTicks(uint8_t w) { return kWidths[w * kWidthCount / 128]; }
 uint32_t positionQ(uint8_t x) { return 16 + x * 96u / 127; }
 uint32_t absorbQ8(uint8_t a) { return 240 - a * 112u / 127; }
 uint32_t driftQ8(uint8_t d) {
-    constexpr int kDetent = 2;   // a little dead band, so the corridor is easy to hold still
-    const int off = (int)d - 64;
-    return (uint32_t)(256 + (off > kDetent || off < -kDetent ? off * 3 / 2 : 0));
+    const int off = (int)d - kDriftRest;
+    return (uint32_t)(256 + (off > kDriftDead || off < -kDriftDead ? off * 3 / 2 : 0));
 }
 
 void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   // AftershockFace.cpp
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                 // AftershockFace.cpp
+
+// What the hand steps through (World.h KnobStop).
+DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
+    static constexpr const char* kWidthName[kWidthCount] = {"1/32", "1/16T", "1/16", "1/8T", "1/8", "1/4T", "1/8 DOT", "1/4"};
+    const uint8_t v = knobs[knob];
+    switch (knob) {
+        case kWidth: { const int i = v * kWidthCount / 128; return {(uint8_t)i, 0, kWidthName[i]}; }
+        case kPosition: return {(uint8_t)(positionQ(v) - positionQ(0)), v};
+        case kAbsorb: return {(uint8_t)(absorbQ8(0) - absorbQ8(v)), v};
+        default: {   // the dead band is one stop, and reads as its middle
+            const int still = kDriftRest - kDriftDead;
+            return driftQ8(v) == driftQ8(kDriftRest) ? KnobStop{(uint8_t)still, kDriftRest} : KnobStop{(uint8_t)(v < still ? v : v - 2 * kDriftDead), v};
+        }
+    }
+}
 
 const WorldDesc kDesc = {
     core::unit::Aftershock, "Aftershock",
@@ -185,7 +202,7 @@ const WorldDesc kDesc = {
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
     reset, tick, draw, face,
-    kPreset, kPresets, Ear::Needs,
+    kPreset, kPresets, Ear::Needs, 0, stop,
 };
 
 const WorldPreset kPreset[kPresets] = {

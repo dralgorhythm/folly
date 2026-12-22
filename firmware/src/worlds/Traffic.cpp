@@ -26,6 +26,7 @@
 
 #include <string.h>
 
+#include "core/Cold.h"
 #include "core/Id.h"
 #include "core/Random.h"
 
@@ -248,6 +249,19 @@ uint32_t brakeQ16(uint8_t m) { return (uint32_t)m * 258; }
 void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   // TrafficFace.cpp
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                // TrafficFace.cpp too (the WORLD page)
 
+// What the hand steps through (World.h KnobStop).
+DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
+    const uint8_t v = knobs[knob];
+    int n = 0;
+    switch (knob) {
+        case kCars: n = cars(v, road(knobs[kRoad])); break;
+        case kLimit: n = limit(v); break;
+        case kRoad: return {(uint8_t)((road(v) - kMinRoad) / kRoadStep), (int16_t)road(v)};
+        default: n = sensors(v); break;
+    }
+    return {(uint8_t)(n - 1), (int16_t)n};
+}
+
 const WorldDesc kDesc = {
     core::unit::Traffic, "Traffic",
     {{"CARS", 22}, {"LIMIT", 77}, {"ROAD", 80}, {"SENSORS", 96}},
@@ -257,6 +271,7 @@ const WorldDesc kDesc = {
     sizeof(State),
     reset, tick, draw, face,
     kPreset, kPresets,
+    Ear::Deaf, 0, stop,
 };
 
 const WorldPreset kPreset[kPresets] = {
