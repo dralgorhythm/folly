@@ -40,7 +40,9 @@ class KnobHand {
     }
 
     // Round a turn: `before` it, and `after` it with the audio held. Between them the song moves no knob.
-    DBOY_COLD void before() {
+    // `when`: the gesture (Undo::opened).
+    DBOY_COLD void before(uint32_t when) {
+        when_ = when;
         tp_.knobs.turning = 1;
         __atomic_thread_fence(__ATOMIC_SEQ_CST);
         ground_ = tp_.pat < kGrounds ? tp_.pat : 0;
@@ -83,6 +85,26 @@ class KnobHand {
         tp_.knobs.turning = 0;
         return w;
     }
+    // The last gesture of turns in the take goes, or comes back (`again`): each of its knobs is where the take has it now, else the song's or home. A knob
+    // TEMP turned is home by itself. Audio held. Returns the knob it was of.
+    DBOY_COLD SongKnob turnBack(bool again, Overlay& over) {
+        if (again) moves.again();
+        else moves.back();
+        SongKnob name{};
+        SongKnob done{core::kNoUnit, MoveKind::Energy, 0xff, 0xff};   // (no knob's)
+        int slot;
+        uint32_t step;
+        const bool in = place(slot, step), song = in && !tp_.draft.on;
+        moves.eachMoved([&](const SongMove& m) {
+            name = knobOf(m);
+            if (name == done) return;
+            done = name;
+            SongMove last;   // (a slot before this one: it is still there, but for a Ground's knob and one the song has set since)
+            const bool has = in && moves.now(name, last) && (last.slot == slot || !(ofGround(name.kind) || (song && knobNow(pj_.moves, slot, name, step, true).moved)));
+            knobs_.returned(name, tp_.pat, has ? &last.value : nullptr, song ? slot : -1, over);
+        });
+        return name;
+    }
     // A TEMP hold the take has turns of has landed: they go home in the song too, at once or, a listen's DEPTH that glides, over a beat.
     DBOY_COLD void tempWatch() {
         if (tp_.temp.landed == landed_) return;
@@ -120,14 +142,14 @@ class KnobHand {
     }
     void put(int slot, uint32_t step, const SongKnob& k, int value) {
         round_ = tp_.songRound;
-        moves.turned(slot, step, k, value);
+        moves.turned(slot, step, k, value, when_);
     }
 
     Project& pj_;
     Transport& tp_;
     SongKnobs knobs_;
     int ground_ = 0;
-    uint32_t samplers_ = 0, guard_ = 0, kits_ = 0;
+    uint32_t samplers_ = 0, guard_ = 0, kits_ = 0, when_ = 0;
     uint8_t rest_ = 0, carded_ = 0, round_ = 0, landed_ = 0;
     bool tempKept_ = false;
     alignas(2) uint8_t was_[kTempScopeBytes];   // count-ok: an alignment. The scope as the turn found it
