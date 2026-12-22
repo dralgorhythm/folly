@@ -1,6 +1,7 @@
 #ifndef __GFX_ARTPIXEL_H
 #define __GFX_ARTPIXEL_H
 
+#include "core/Capacity.h"
 #include "gfx/Canvas.h"
 
 // The visual package's art-pixel kit (research/aesthetics/final/nemesis-visual-package/kit, the render.py helpers), for the live marks a world
@@ -42,6 +43,18 @@ inline void dots(Canvas& c, int xa, int ya, int xb, int yb, int gap, uint32_t co
     const int len = (dx < 0 ? -dx : dx) > (dy < 0 ? -dy : dy) ? (dx < 0 ? -dx : dx) : (dy < 0 ? -dy : dy);
     const int n = len / gap > 1 ? len / gap : 1;
     for (int i = 0; i <= n; ++i) c.fill(snap(xa + dx * i / n), snap(ya + dy * i / n), size, size, col, alpha);
+}
+
+// The smear behind a thing that moves fast: its colour over the `len` px it has just come, fainter with the distance, from its tail at (x, y middle);
+// `dir` is the way it goes, +1 right. A thing that moves its own length between two pictures is seen in two places; with this it is seen on its way.
+constexpr int kSmearTicks = cap::kTicksPerStep / 3;   // how far back it reaches: about one picture at 130 BPM
+inline void smear(Canvas& c, int x, int y, int dir, int len, int h, uint32_t col) {
+    constexpr int kFades = 3;
+    if (len < 3 * kPx) return;   // slow enough to follow without one
+    for (int k = 0; k < kFades; ++k) {
+        const int from = len * k / kFades, w = len * (k + 1) / kFades - from;
+        c.fill(dir > 0 ? x - from - w : x + from, y - h / 2, w, h, col, 170 - 55 * k);
+    }
 }
 
 }  // namespace art
