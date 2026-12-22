@@ -5,6 +5,7 @@
 
 #include "app/FxParams.h"
 #include "app/Kit.h"
+#include "engines/ColourParams.h"
 
 namespace app {
 namespace {
@@ -32,6 +33,8 @@ void dealLane(Ground& g, int lane, const StarterLane& d) {
         st.gate = d.gate;
         st.micro = d.micro;
         st.prob = d.prob;
+        if (c == 'y') st.cond = condAofB(2, 2);
+        if (c == 'z') st.cond = condAofB(4, 4);
         if (c >= '2' && c <= '4') st.energy = packEnergy(energyLo(st), energyHi(st), c - '0');
         if (d.nNotes) st.note = kStarterNotes[d.note0 + hit++ % d.nNotes];
         if (d.chord) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), d.chord);
@@ -56,6 +59,7 @@ bool dealStarter(Project& pj, uint16_t card, int ground, bool kit) {
         for (int l = 0; l < cap::kLanes; ++l) {
             factoryKitSound(*k, l, snd);
             applyKitSound(pj, l, snd);
+            if (l < s->nLanes) pj.sounds[l].colour[engines::colour::LEVEL] = s->level;   // (the lane's mix, so another sound on it keeps the balance)
             pj.sounds[l].mute = l < s->nLanes ? kStarterLanes[s->lane0 + l].mute : 0;
         }
         defaultFx(pj.fx);
