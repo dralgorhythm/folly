@@ -150,6 +150,8 @@ names the hot files it touches.
   state as shapes that move with the sound, never a blank field or a text list (lists live only on
   FX SLOTS, SOUNDS, PROJECTS, INFO); an empty state names the key that fixes it; worlds and global pages
   share one colour language.
+- **Every feature ships with sounds that show it.** A new engine, knob, effect, world, card or way of playing brings its presets, kits or Starter with it
+  (`docs/PRESET_STRATEGY.md`; `tools/feature_sets.py` fails on one with no example; `content/data/owed_sets.txt` only shrinks).
 - **Every control says what it is.** A knob on a built face shows the name players use; a knob that does nothing, or is
   greyed without saying why when turned, can only be one already listed in `tests/app/golden/controls_blank.txt`, which
   only shrinks (`ctest -R controls`, which also generates `docs/CONTROLS.md`). Device text, docs and board sheets name a
@@ -189,6 +191,7 @@ names the hot files it touches.
 | Outside influences (logue SDK, Mutable Instruments, Anyma Phi, Phazerville, Hydrasynth…) and what each teaches | `docs/INSPIRATION.md` |
 | The player's manual and credits page: prose in `web/manual/`, tables from the code | `web/tools/make_manual_page.py` (its header says how) |
 | MIDI DIN control (PC, CCs) for players | `docs/MIDI.md` |
+| What set of presets, kits or Starters a feature ships with, and what the library covers | `docs/PRESET_STRATEGY.md` |
 | The card / presets and banks | `docs/STORAGE.md`, `docs/PRESETS_AND_WAVETABLES.md` |
 | Why the tracker, sample knobs, recorder, slices, loops and export behave as they do | `docs/TRACKER.md`, `docs/SAMPLE_BROWSER.md`, `docs/RECORDING.md`, `docs/SLICES.md`, `docs/LOOPS.md`, `docs/EXPORT.md` |
 | The retired engine (CATHODE) and the plans and reviews from before the redesign | `tests/ref/`; the documents are in git at `33d15ff8` |

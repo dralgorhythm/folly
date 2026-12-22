@@ -62,6 +62,10 @@ runf "card_levels:" python3 tools/card_levels.py check   # every other preset on
 runf "sound_places:" python3 tools/sound_places.py check   # and where the shelf has it, dark to bright and short to long (W5)
 else echo "no sound changed since main: main checked them"; fi
 
+step "every feature has sounds that show it (docs/PRESET_STRATEGY.md; what is owed: content/data/owed_sets.txt)"
+runf "feature_sets:" python3 tools/feature_sets.py check
+runf "FAILED|MISSED" python3 tools/feature_sets.py --self-test
+
 step "the card's kits (content/kits/card: the data, each sound's level, and the .KIT files it writes)"
 runf "card_kits:|FAILED" python3 tools/card_kits.py check
 runf "reported|FAILED" python3 tools/card_kits.py --self-test
