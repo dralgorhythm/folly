@@ -18,7 +18,7 @@ using Side = std::vector<float>;
 
 struct Limits { float repeat, sag, alike, decays; };   // `decays`: the tail at DECAY 0.8 s over the one at 0.2 s
 constexpr Limits kLimits[] = {
-    {0.64f, 1.15f, 0.42f, 2.0f},   // HALL
+    {0.38f, 1.3f, 0.10f, 2.0f},   // HALL
     {0.28f, 1.15f, 0.10f, 1.3f},   // PLATE
     {0.38f, 1.1f, 0.10f, 2.0f},   // ROOM
     {0.64f, 1.0f, 0.10f, 3.0f},   // SPRING: two springs, and a spring repeats

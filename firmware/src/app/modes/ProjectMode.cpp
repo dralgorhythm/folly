@@ -106,6 +106,13 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
     }
 }
 
+int ProjectMode::firstFree() const {
+    int n = kCardSlots;
+    SlotInfo si;
+    while (n > 0 && !p_.cardSlots().info(n - 1, si)) --n;
+    return n;
+}
+
 bool ProjectMode::names() const { return !info() && !exportRow() && p_.slot_ >= 0 && p_.undoing().beside.slot == p_.slot_; }
 
 bool ProjectMode::apply(const Bind& bd, int d) {
@@ -130,7 +137,10 @@ bool ProjectMode::apply(const Bind& bd, int d) {
                 p_.slot_ = to;
                 return true;
             }
-            p_.slot_ = clampi(p_.slot_ + sg, kDemoRow, kCardSlots); return true;   // (kCardSlots: the EXPORT row)
+            // One empty slot after the last song, then EXPORT (kCardSlots): the knob passes the rest of the empty ones, + and - go through them.
+            if (sg > 0 ? p_.slot_ >= firstFree() : p_.slot_ >= kCardSlots) p_.slot_ = sg > 0 ? kCardSlots : clampi(firstFree(), 0, kCardSlots - 1);
+            else p_.slot_ = clampi(p_.slot_ + sg, kDemoRow, kCardSlots);
+            return true;
         case PackAt: {   // the next pack's first Starter; from above them the first pack's, from below them the last one's
             const int at = starter() >= 0 ? packOf(starter()).pack : p_.slot_ < kNewRow ? -1 : kStarterPackCount;
             const int to = at + sg;

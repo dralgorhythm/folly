@@ -74,6 +74,7 @@ DBOY_COLD void Instrument::init(double sampleRate, Project& pj, Transport& tp, c
     audition_.init(sampleRate, &samplerPool_);
     fx_.init((float)sampleRate);
     limit_.prepare((float)sampleRate);
+    loud_.prepare((float)sampleRate);
     delete seq_;
     seq_ = new Sequencer(pj, tp, *this);
     seq_->setSampleRate(sampleRate);
@@ -419,6 +420,9 @@ void Instrument::syncParts() {
             if (res_.dirty(i) & Resolver::kColourWords) ++laneGen_[i];
             lanes_->bind(i, kind, nullptr, res_.colour(i), 1, laneGen_[i]);
             lanes_->shed(i, 0, shedColour_[i]);
+            // a voice the governor took goes now, not at the lane's next hit: with no relief to see it takes one after another. Over 4 ms, so it
+            // is gone before the next panic is judged (cost::GovernorConfig::panicHoldBlocks)
+            if (cap_[i] < sound(i).voices) sampler_[i].trim(cap_[i], 0.004f);
         }
         else {   // an engine row (DRUM, METAL, FM, MODAL, STRING...): its lane plays it through the C3 host
             if (const engines::EngineDesc* row = audio::rowOf(kind)) {
@@ -502,7 +506,7 @@ void Instrument::sendAllOff() {
     }
 }
 
-void Instrument::midiNoteOn(int ch, int note, int vel) {
+DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
     // what plays it: a lane on that channel, or (a channel no lane uses) the synth part on screen
     MidiRoute r;
     int part, pitch;
@@ -568,7 +572,7 @@ DBOY_COLD void Instrument::keepKey(MidiHeld& m, int vel, int pitch) {
     m.pitch = (int8_t)pitch;
 }
 
-void Instrument::midiNoteOff(int ch, int note) {
+DBOY_COLD void Instrument::midiNoteOff(int ch, int note) {
     for (MidiHeld& m : held_) {
         if (!m.used || m.sustained || m.ch != ch || m.note != note) continue;
         if ((sustain_ >> (ch - 1)) & 1) { m.sustained = true; continue; }
@@ -576,7 +580,7 @@ void Instrument::midiNoteOff(int ch, int note) {
     }
 }
 
-void Instrument::releaseHeld(MidiHeld& m) {
+DBOY_COLD void Instrument::releaseHeld(MidiHeld& m) {
     m.used = false;
     m.sustained = false;
     if (m.kept && seq_) seq_->midiKeyUp(m.part, m.pitch);
@@ -651,7 +655,7 @@ void Instrument::clockReset() {
     tp_->extSteps = 0;
 }
 
-void Instrument::runClock() {
+DBOY_COLD void Instrument::runClock() {
     const int16_t asked = snd::clockSource(*pj_);
     const int source = rendering_ || !clockIn_ ? 0 : asked == 1 || asked == 2 ? asked : 0;   // (a page with nothing to follow plays by itself)
     const bool inside = source == 0 && lastSource_ != 0, owed = tp_->extSteps != 0;   // (owed: a step that has come and is not played yet)
@@ -1435,6 +1439,17 @@ float Instrument::spentUnits(int queued, float changed, float* stays) {
 // the engine's setting up with (the prices are fitted on full lanes; the six dearest sounds played one note each ran 1.23 x theirs).
 float Instrument::stays(int part, float voice) const { return cyclesFn_ && !lanes_->busy(part) ? voice * 1.25f + desc_[part].laneAt[0] : voice; }
 
+DBOY_COLD void Instrument::newSong() {   // it is turned to its own level, and heard afresh
+    loudSong_ = (uint8_t)(tp_->song.landed + tp_->song.fresh);
+    matched_ = tp_->song.match;
+    matchGain_ = powf(10.0f, matched_ / 80.0f);   // count-ok: quarter dB
+    loud_.forget();
+}
+
+DBOY_COLD void Instrument::hearSong(const float* left, const float* right, int frames) {
+    if (loud_.take(left, right, frames, matchGain_)) tp_->song.loud = loud_.value();
+}
+
 void Instrument::render(float* left, float* right, int frames) {
     blockFrames_ = (uint32_t)frames;
     if (frames > kFxFrames) {   // (the board renders 32; a longer block goes in pieces of the board's size)
@@ -1487,7 +1502,9 @@ void Instrument::render(float* left, float* right, int frames) {
             for (float& was : samplerGain_[p]) was = useFx ? (g > 0.0f ? was / g : 0.0f) : was * g;
         }
     useFx_ = useFx;
-    const float main = pj_->master / 127.0f * kMasterScale;
+    if (matched_ != tp_->song.match || loudSong_ != (uint8_t)(tp_->song.landed + tp_->song.fresh)) newSong();
+    const float match = rendering_ ? 1.0f : matchGain_;   // (a song is exported as it is)
+    const float main = pj_->master / 127.0f * kMasterScale * match;
     if (main != main_ || memcmp(partGain_, partGoal_, sizeof partGain_) != 0) glideLevels(frames, main);
     if (!seq_->soundsLanded()) struck_ = 0;   // (a step line that changed the sounds: the next block binds their levels, for these hits)
     sounding_ = 0;
@@ -1592,6 +1609,7 @@ void Instrument::render(float* left, float* right, int frames) {
     // the master, its limiter, the meters
     float pl = peak_[0], pr = peak_[1];
     limit_.process(left, right, frames, main_, pl, pr);
+    if (tp_->playing && !rendering_) hearSong(left, right, frames);
     peak_[0] = pl;
     peak_[1] = pr;
     samplersIn_ = samplerPool_.inUse();

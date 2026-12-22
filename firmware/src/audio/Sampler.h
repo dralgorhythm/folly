@@ -76,6 +76,7 @@ class Sampler {
     // Starts a hit `offset` samples into the next render; at most `maxVoices` sound at once (the oldest is faded out). Returns a
     // handle for release (unique per hit), or -1.
     int32_t start(const SampleHit& h, int maxVoices, int offset);
+    void trim(int most, float seconds);         // no more than `most` hits sound: the oldest fade out over `seconds`
     void release(int32_t handle, int offset);   // the step's gate ended (a one-shot ignores it)
     void render(float* left, float* right, int frames);   // adds into the buffers
     void setBend(float octaves) { bend_ = octaves; }

@@ -357,6 +357,7 @@ void putMeta(Out& o, const Project& pj) {
     for (uint16_t id : pj.hand) o.u16(id);   // (appended: an older file loads an empty hand)
     o.u8(pj.kit);   // (appended: an older file loads no kit, so no role alternates)
     o.u8(pj.clock);   // (appended: an older file kept it on its sounds, see oldClock)
+    o.u8(pj.loud);   // (appended: an older file was never measured)
 }
 constexpr uint8_t kNoClock = 0xff;   // META had no CLOCK: an older file
 void getMeta(Cur& c, Project& pj) {
@@ -380,6 +381,7 @@ void getMeta(Cur& c, Project& pj) {
     for (uint16_t& id : pj.hand) id = (uint16_t)c.u16(id);
     pj.kit = (uint8_t)c.u8(pj.kit);
     pj.clock = (uint8_t)c.u8(kNoClock);
+    pj.loud = (uint8_t)c.u8(0);
 }
 // An older file's CLOCK: on its first sound's GLOBAL page, which only CATHODE and the sampler have (another engine's file never held it: INT).
 uint8_t oldClock(const Project& pj) {
@@ -469,7 +471,7 @@ constexpr int kFxNow = 1;   // the byte after FX's blocks: they do. A file with 
 bool fxMoved(const FxSettings& fx, core::UnitId unit, int index, int16_t v) { return fxFromOld(fx, unit, index, v) != v; }
 bool fxMoved(const FxSettings& fx) {
     for (int i = 0; i < kCompValues; ++i) if (fxMoved(fx, core::unit::FxComp, i, fx.comp[i])) return true;
-    return fxMoved(fx, core::unit::FxReverb, kFxCharacter, fx.reverb[kFxCharacter]);
+    return fxMoved(fx, core::unit::FxReverb, kFxCharacter, fx.reverb[kFxCharacter]) || fxMoved(fx, core::unit::FxPunch, kPunchAmount, fx.punch[kPunchAmount]);
 }
 bool fxMoved(const Project& pj) {   // ... or a step's lock, or a move of the song
     for (const Ground& g : pj.grounds)
@@ -516,6 +518,7 @@ void getFx(Cur& c, FxSettings& fx) {
     if (!gOldFx) return;
     for (int k = 0; k < kCompValues; ++k) fx.comp[k] = fxFromOld(fx, core::unit::FxComp, k, fx.comp[k]);
     fx.reverb[kFxCharacter] = fxFromOld(fx, core::unit::FxReverb, kFxCharacter, fx.reverb[kFxCharacter]);
+    fx.punch[kPunchAmount] = fxFromOld(fx, core::unit::FxPunch, kPunchAmount, fx.punch[kPunchAmount]);
 }
 
 // ---- GRND: one section per Ground that differs from a new one

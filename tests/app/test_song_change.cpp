@@ -19,6 +19,7 @@
 #include "app/SongMoves.h"
 #include "app/SongSwap.h"
 #include "app/Ui.h"
+#include "audio/Loudness.h"
 
 using namespace app;
 using namespace laneed;
@@ -253,6 +254,62 @@ static void testAlone() {
     ok(at == 16 && tp.songPlaying && tp.playing && a->rowLen == 2, "with no panel the song lands on the bar and plays its row: step " + std::to_string(at) + ", song " + std::to_string(tp.songPlaying));
 }
 
+// The song that comes in plays as loud as the one that leaves, UNDO brings the old level back, and a song loaded while stopped is as it was saved.
+static void testAsLoud() {
+    Rig r;
+    makeSong(*r.made, kNew);
+    r.made->loud = 0;
+    ok(r.sv.saveSlot(4, *r.made), "(a song never measured is on the card)");
+    r.made->loud = 120;
+    ok(r.sv.saveSlot(5, *r.made), "(and a quiet one)");
+    r.made->loud = 80;   // -20 dB, measured when it was saved
+    ok(r.sv.saveSlot(3, *r.made), "(the new song is on the card)");
+    r.pj->loud = 100;
+    r.play(); r.to(5);
+    r.load(3); r.to(20);
+    ok(!strcmp(r.pj->name, "NEW ONE") && r.pj->loud == 80 && r.tp.song.match == 80 - 100, "a song 5 dB louder comes in 5 dB down: " + std::to_string(r.tp.song.match));
+    ok(!r.ui->edited(), "and is as it was saved");
+    r.tp.song.loud = 70;   // (heard meanwhile: it is louder than its file says)
+    r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+    r.to(40);
+    ok(!strcmp(r.pj->name, "OLD ONE") && r.tp.song.match == 0 && r.tp.song.loud == 0, "UNDO brings the old one back at its own level: " + std::to_string(r.tp.song.match));
+    r.tp.song.loud = 60;
+    r.load(4); r.to(60);
+    ok(!strcmp(r.pj->name, "NEW ONE") && r.tp.song.match == 0, "a song nobody has measured comes in as it was saved: " + std::to_string(r.tp.song.match));
+    r.tp.song.loud = 60;
+    r.load(5); r.to(80);
+    ok(r.tp.song.match == SongSwapLog::kMostUp, "9 dB up at most: " + std::to_string(r.tp.song.match));
+    r.tp.song.loud = 90;
+    r.ui->keyDown(Key::File); r.ui->keyUp(Key::File);
+    r.ui->keyDown(Key::Shift); r.ui->keyDown(Key::Ok); r.ui->keyUp(Key::Ok); r.ui->keyUp(Key::Shift);
+    ok(r.pj->loud == 90 && !r.ui->edited(), "a save keeps how loud it plays, and is no edit");
+    r.ui->keyDown(Key::Stop); r.ui->keyUp(Key::Stop);
+    r.load(3);
+    ok(r.tp.song.match == 0 && r.tp.song.loud == 0 && r.pj->loud == 80, "loaded while stopped it plays as it was saved");
+}
+static void testLoudness() {
+    audio::Loudness m;
+    m.prepare(44100.0f);
+    float l[32], x[32];
+    int t = 0;
+    const auto play = [&](float amp, double seconds, float gain) {
+        for (int b = 0; b < (int)(seconds * 44100 / 32); ++b) {
+            for (int i = 0; i < 32; ++i, ++t) l[i] = x[i] = amp * gain * sinf(t * 2 * 3.14159265f * 1000 / 44100);
+            m.take(l, x, 32, gain);
+        }
+    };
+    play(0.1f, 4, 1.0f);
+    ok(m.value() == 0, "four seconds are not enough to say");
+    play(0.1f, 4, 1.0f);
+    ok(abs(m.value() - 80) <= 1, "a tone of 0.1 on both sides is -20 dB: " + std::to_string(m.value()));
+    play(0.01f, 20, 1.0f);
+    ok(abs(m.value() - 80) <= 1, "a break doesn't count: " + std::to_string(m.value()));
+    play(0.1f, 20, 2.0f);
+    ok(abs(m.value() - 80) <= 1, "nor what the match put on it: " + std::to_string(m.value()));
+    m.forget();
+    ok(m.value() == 0, "another song is heard afresh");
+}
+
 static void testSamplesLate() {
     {
         Rig r;
@@ -305,6 +362,63 @@ static void testStopMeanwhile() {
     ok(r.all(0, 8, kNew), "PLAY plays it");
 }
 
+// A second song chosen while the first waits: the last one chosen comes, on the same bar line.
+static void testSecondThoughts() {
+    const auto third = [](Rig& r) {
+        std::unique_ptr<Project> p(new Project);
+        makeSong(*p, kNew);
+        snprintf(p->name, sizeof p->name, "THIRD ONE");
+        ok(r.sv.saveSlot(4, *p), "(a third song is on the card)");
+    };
+    {
+        Rig r;
+        third(r);
+        r.play(); r.to(5); r.load(4); r.to(9); r.load(3);
+        ok(has(r.toast(), "NEW ONE AT BAR"), "the second choice says it is the one that comes: " + r.toast());
+        r.to(40);
+        ok(r.all(0, 16, kOld) && r.all(16, 40, kNew) && r.isNew() && r.ui->loadedSlot() == 3 && r.sv.songsLanded == 1, "and it comes, alone, on the first bar line");
+        r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+        r.to(60);
+        ok(!strcmp(r.pj->name, "OLD ONE") && r.tp.playing, "one UNDO goes back to the song that played: " + r.toast());
+    }
+    {
+        Rig r;
+        third(r);
+        r.play(); r.to(5); r.load(3); r.to(9);
+        r.sv.readFails = true;
+        r.load(4);
+        r.sv.readFails = false;
+        r.to(40);
+        ok(r.isNew() && r.all(16, 40, kNew), "a second choice that cannot be read leaves the first to come");
+    }
+    {
+        Rig r;
+        third(r);
+        r.play(); r.to(5); r.load(4); r.to(20);
+        r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+        r.to(24); r.load(3); r.to(40);
+        ok(r.isNew() && r.tp.playing, "a song chosen while UNDO waits for the bar comes instead of it");
+        r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+        r.to(60);
+        ok(!strcmp(r.pj->name, "THIRD ONE"), "and UNDO then goes back to the one that played: " + r.toast());
+    }
+    for (int at = 0; at < 1200; at += 7) {   // whichever block around the bar line it is chosen in
+        Rig r;
+        third(r);
+        r.play(); r.to(5); r.load(4); r.to(14);
+        for (int b = 0; b < at; ++b) r.block();
+        r.load(3);
+        const int from = r.tp.gstep;
+        for (int b = 0; b < 200000 && r.tp.gstep < from + 34 && r.ui->loadedSlot() != 3; ++b) r.block();
+        r.to(r.tp.gstep + 2);
+        const int end = r.tp.gstep;
+        if (!r.isNew() || r.ui->loadedSlot() != 3 || !r.tp.playing) { ok(false, "chosen " + std::to_string(at) + " blocks after step 14 it comes too: " + r.pj->name + ", slot " + std::to_string(r.ui->loadedSlot()) + ", from " + std::to_string(from) + ", at " + std::to_string(r.tp.gstep) + ", " + r.toast()); break; }
+        bool any = true;
+        for (int g = 0; g < end; ++g) any = any && (r.sink.lanes[(size_t)g] & 3u);
+        if (!any) { ok(false, "chosen " + std::to_string(at) + " blocks after step 14: a step went silent"); break; }
+    }
+}
+
 // The firmware's own songs, chosen on PROJECTS stopped and playing: the same song, on the card's kit where a Starter names one.
 static void testFirmwareRows() {
     const auto withCardKits = [](Rig& r) {   // a kit of each name a Starter asks for, told from every factory kit
@@ -348,12 +462,15 @@ static void testFirmwareRows() {
 }
 
 int main() {
+    testSecondThoughts();
     testFirmwareRows();
     testNoRow();
     testMoves();
     testAlone();
     testHalves();
     testOnTheBar();
+    testAsLoud();
+    testLoudness();
     testClockStays();
     testSamplesLate();
     testReadFails();

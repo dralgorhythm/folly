@@ -2112,6 +2112,31 @@ static void testFxInstrument(SampleLib* lib) {
         ok(r.inst->activeVoices(0) == 4 && r.inst->degradeLevel() == 1,
            "one voice given up is enough: " + std::to_string(r.inst->activeVoices(0)) + " left at level " + std::to_string(r.inst->degradeLevel()));
     }
+    {   // and so does a sampler's: its hits play on for as long as their sample, with no note-off to end them
+        InstRig r(lib);
+        static const audio::Instrument* inst;
+        inst = &*r.inst;
+        r.inst->setLoadSource([]() { return inst->samplerPool().inUse() >= 5 ? 0.88f : 0.7f; });   // (one voice fewer is enough)
+        for (Sound& so : r.pj->sounds) if (so.engine == core::unit::Prism) so.params[engines::prism::TIMBRE] = so.params[engines::prism::HI_CUT] = 0;   // no lane has detail to give up first
+        Sound& s = r.pj->sounds[7];
+        s.voices = 5;
+        s.priority = 0;
+        s.params[3] = 2;     // PLAY LOOP
+        s.params[16] = 127;  // SUSTAIN
+        r.run(10);
+        r.inst->beginBlock();
+        for (int k = 0; k < 5; ++k) {
+            NoteStart hit{};
+            hit.part = 7; hit.lane = 7; hit.sampler = 1; hit.vel01 = 0.8f; hit.slice = -1;
+            r.inst->noteOn(hit, k);
+        }
+        float l[32], q[32];
+        r.inst->render(l, q, 32);
+        r.inst->setAutoDegrade(true);
+        r.run(1400);
+        ok(r.inst->activeVoices(7) == 4, "a sampler lane gives up one hit, not its next: " + std::to_string(r.inst->activeVoices(7)) + " left at level " + std::to_string(r.inst->degradeLevel()));
+        ok(r.inst->degradeLevel() == 1, "and that is enough: level " + std::to_string(r.inst->degradeLevel()));
+    }
     {   // effects idle: whatever else is set (returns, tones, a compressor that is off, an amp model OFF, the spare send), the output is the
         // same bit for bit: the parts are summed straight into the output as before
         InstRig a(lib), b(lib);

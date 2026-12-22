@@ -93,6 +93,18 @@ def boot(elf):
     def tick(*_):                            # time passes, so a HAL timeout ends instead of spinning
         write(names["uwTick"], read(names["uwTick"]) + 1)
 
+    def doubles(*_):                         # the emulated M7 has no double unit and ours does: vmov.f64 dN, #constant is all a constructor needs
+        pc = mu.reg_read(r.UC_ARM_REG_PC)
+        hi, lo = struct.unpack("<HH", mu.mem_read(pc, 4))
+        if hi & 0xFFB0 != 0xEEB0 or lo & 0x0FF0 != 0x0B00:
+            return False
+        imm = (hi & 15) << 4 | lo & 15
+        mu.reg_write(r.UC_ARM_REG_D0 + ((hi >> 6 & 1) << 4 | lo >> 12),
+                     ((imm >> 7) << 15 | (0x3FC0 if imm & 0x40 else 0x4000) | (imm & 0x3F)) << 48)
+        mu.reg_write(r.UC_ARM_REG_PC, pc + 4 | 1)
+        return True
+
+    mu.hook_add(u.UC_HOOK_INSN_INVALID, doubles)
     mu.hook_add(u.UC_HOOK_MEM_WRITE, nvic, begin=NVIC_ON, end=NVIC_OFF + 0x1F)
     mu.hook_add(u.UC_HOOK_MEM_READ, clocks, begin=0x58024000, end=0x58025000)
     for base in (0x40011000, 0x40011400):

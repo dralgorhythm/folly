@@ -304,6 +304,20 @@ void Sampler::stopReading(const int16_t* lo, const int16_t* hi) {
     for (Voice* v : v_) if (v && v->h.data < hi && v->h.data + v->h.length > lo) fade(*v, 0.006f);
 }
 
+void Sampler::trim(int most, float seconds) {
+    for (;;) {
+        int sounding = 0;
+        Voice* oldest = nullptr;
+        for (Voice* v : v_)
+            if (v && v->stage != 4) {
+                ++sounding;
+                if (!oldest || v->age < oldest->age) oldest = v;
+            }
+        if (sounding <= most || !oldest) return;
+        fade(*oldest, seconds);
+    }
+}
+
 int32_t Sampler::start(const SampleHit& h, int maxVoices, int offset) {
     if (maxVoices < 1) maxVoices = 1;
     if (maxVoices > kVoices) maxVoices = kVoices;
@@ -318,16 +332,7 @@ int32_t Sampler::start(const SampleHit& h, int maxVoices, int offset) {
                 v->cutSecs = h.attack < 0.002f ? 0.002f : h.attack > 0.02f ? 0.02f : h.attack;
             }
     // out of voices: the oldest still sounding fades out (it keeps its slot for those 6 ms)
-    for (;;) {
-        int sounding = 0, oldest = -1;
-        for (int i = 0; i < kVoices; ++i)
-            if (v_[i] && v_[i]->stage != 4) {
-                ++sounding;
-                if (oldest < 0 || v_[i]->age < v_[oldest]->age) oldest = i;
-            }
-        if (sounding < maxVoices || oldest < 0) break;
-        fade(*v_[oldest], 0.006f);
-    }
+    trim(maxVoices - 1, 0.006f);
     int slot = -1;
     for (int i = 0; i < kVoices && slot < 0; ++i) if (!v_[i]) slot = i;
     if (slot >= 0) {   // a free slot: a voice from the pool, or (none left) the one the pool gives up

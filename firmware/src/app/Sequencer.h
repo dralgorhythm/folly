@@ -455,7 +455,8 @@ class Sequencer {
     uint8_t drops_ = 0;   // Transport::drops, as last seen
     EnergyRamp ramp_;
     uint8_t energy_ = EN_GROUND;
-    bool lifted_ = false;         // this step: Energy at Peak above the Ground's rest (the lanes' Energy response)
+    enum Peak : uint8_t { kBelowPeak, kRestPeak, kFillPeak };
+    Peak peak_ = kBelowPeak;      // this step: Energy at Peak, where the Ground rests or lifted there by FILL (the lanes' Energy response)
     const Ground* gr_ = nullptr;  // this step's Ground (step() reads the volatile pattern once)
     uint32_t heardLanes_ = 0;     // the lanes a slot hears, set at each step line (step())
     uint32_t heardEarly_ = 0, heardNow_ = 0;   // heard lanes whose next step was heard a step ahead (hearAhead); this line's
