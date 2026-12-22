@@ -135,7 +135,7 @@ The external "Deep Hardware Architecture and Performance Audit Blueprint" (prove
 | Line fill ~110-122 cycles, ~145-160 MB/s; 16 voices @4× = 11.29 MB/s, 4.7%; worst stall 14% | Agrees | Same derivation; both unverified | Measure (Playbook step 5) |
 | MDMA double-buffered per-voice prefetch, 32 KB pool | Agrees in principle | — | Start with CPU staging copy to DTCM; MDMA only if the copy profiles hot |
 | **Misses 95 MHz SDCLK characterisation** | Missed | [ST Community 681455](https://community.st.com/t5/stm32-mcus-products/stm32h723-sdram-clock/td-p/681455) | Characterise 120 MHz margin; BL=1 |
-| 540×960 via FH26W 51-pin; PG14 drives MP3302 | Agrees | PCB nets | PG14 is GPIO enable, not PWM |
+| 540×960 via FH26W 51-pin; PG14 drives MP3302 | Agrees | PCB nets | PG14 is a plain GPIO enable today. It can dim: the MP3302 takes a 200 Hz to 1 kHz square wave on EN, and PG14 is TIM23_CH3 (AF13). Staged as `DBOY_DIM` (`board/Dimmer.h`) |
 | ~36 cycles/px, full frame 34.2 ms @66 ns; HAL 93 ms | Agrees | 33.8 ms derived here | Bus-bound; logic-analyser confirm |
 | DMA offload unviable: PD4 no TIM AF; BDMA SRAM4 only; preemption harmless | Mostly agrees | H743 AF table (H723 unverified) | Three-stream DMA is *possible* but slower; not worth it |
 | ITCM blitter, 2 px/word with NOP pads | Disagrees | Loop is store-path-bound; unrolling ≈ 0% | Elide repeated ODR stores instead |
