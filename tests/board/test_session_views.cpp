@@ -68,6 +68,7 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     for (int i = 0; i < 1000000 && !t.done(); ++i) {
         if (r.tp.playing) r.play(8); else { r.sv.now += 21; r.ui->tick(); }
         const bool over = t.step(*r.ui, *r.pj, r.tp, r.sv.now);
+        r.ui->midiKnobs();   // (the main loop's: the pedal)
         if (const char* w = r.ui->toast()) if (said.find(w) == std::string::npos) said += std::string(w) + "; ";
         if (!over) continue;
         int on = 0;
@@ -108,6 +109,16 @@ int main() {
             if (p.name == "ROUND") { said(p, "SONG FROM SLOT 1"); said(p, "END OF SONG"); }
             if (p.name == "SIX KNOBS PLAYED BACK") { said(p, "CHANGES KEPT"); check(p.asSong && r.pj->moves.n > 0, "knobs are in the song"); }
         }
+    }
+    {
+        Rig r;
+        board::makeAtOnceScene(*r.pj);
+        check(r.pj->moves.n == 2 * cap::kSongKnobs, "a glide for every knob a song can hold");
+        for (const PartSeen& p : playParts(r, board::PartTour::AtOnce)) {
+            check(p.asSong && p.lanesOn == kLanes, p.name + " plays as a song, every lane on");
+            check(r.tp.knobs.n == cap::kSongKnobs, p.name + ": the song moves " + std::to_string(r.tp.knobs.n) + " knobs");
+        }
+        check(r.tp.temp.pedal && r.tp.temp.n == cap::kTempEdits, "the pedal holds " + std::to_string(r.tp.temp.n) + " knobs");
     }
     {
         Rig r;

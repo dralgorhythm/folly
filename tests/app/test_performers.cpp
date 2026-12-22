@@ -196,10 +196,11 @@ void pageTurns() {
 void anotherDrummer() {
     const uint16_t id = cardId("M30");
     int sources = 0, dealt = 0;   // bits: the kinds of SOURCE it took over
-    for (const char* starter : {"S01", "S03", "S08", "S10"}) {
+    for (const char* starter : {"S01", "S03", "S08", "S10", "the demo"}) {
         const std::string n = std::string("Another Drummer on ") + starter;
         Rig r;
-        dealStarter(*r.pj, cardId(starter), 0, true);
+        if (starter[0] == 'S') dealStarter(*r.pj, cardId(starter), 0, true);
+        else dealDemo(*r.pj);
         Ground& g = r.pj->grounds[0];
         for (int kept = 0; kept < 2; ++kept) {
             r.pj->hand[0] = id;
@@ -228,6 +229,40 @@ void anotherDrummer() {
         }
     }
     ok(dealt && (sources & 1 << SRC_STEPS) && (sources & 1 << SRC_WORLD) && (sources & 1 << SRC_PHRASE), "it took over steps, worlds and phrases");
+}
+
+// The demo at BREAK: the floor and the stab step out but for the kick on the Ground's one, and it plays all of them at GROUND.
+void demoBreaks() {
+    Rig r;
+    dealDemo(*r.pj);
+    int cut = 0;
+    for (const Ground& g : r.pj->grounds)
+        for (int l = 0; l < cap::kLanes; ++l)
+            for (int i = 0; i < g.lanes[l].len; ++i) {
+                const StepCore& s = stepAt(g, l, i);
+                if (!stepOn(s)) continue;
+                ok(!belowWindow(s, EN_GROUND) && !aboveWindow(s, EN_PEAK), "the demo plays every step at GROUND and up");
+                cut += belowWindow(s, EN_BREAK);
+            }
+    ok(cut > 50, "ENERGY at BREAK takes the floor out of the demo");
+}
+
+// A row's name goes with its page, and MIX names PUNCH and WIDTH alike whichever row was left open on FX.
+void leavingFx() {
+    Rig r;
+    dealDemo(*r.pj);
+    const auto labels = [&] { Cell c[8]; std::string s; r.ui->settle(); r.ui->cells(c); for (const Cell& x : c) s += std::string(x.label.c_str()) + '|'; return s; };
+    r.key(Key::Mixer);
+    const std::string mix = labels();
+    r.key(Key::Mixer);
+    r.key(Key::ModK);
+    r.key(Key::Right);
+    const auto says = [&](const char* w) { return r.ui->toast() && !strcmp(r.ui->toast(), w); };
+    for (int i = 0; i < 12 && !says("SETUP"); ++i) r.key(Key::Up);
+    ok(says("SETUP") && labels().find("PUNCH MODEL") != std::string::npos, "(FX is left open on SETUP)");
+    r.key(Key::Mixer);
+    ok(!r.ui->toast(), "the row's name went with FX");
+    ok(labels() == mix, "MIX reads as it did: " + labels());
 }
 
 // The same landing deals the same beat wherever it comes from: lifted off by another card and back, or played again by the song.
@@ -837,6 +872,8 @@ int main() {
     phrasesTrade();
     pageTurns();
     anotherDrummer();
+    demoBreaks();
+    leavingFx();
     drummerAgain();
     harmonyCards();
     twoOnTheRest();

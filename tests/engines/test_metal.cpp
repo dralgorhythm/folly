@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdlib>
 
+#include "../app/Loudness.h"
 #include "../core/IdList.h"
 #include "EngineHost.h"
 #include "Measure.h"
@@ -258,6 +259,42 @@ static void testFalseTones() {
     CHECK(off < 1e-3 * tot);
 }
 
+static const int16_t kBowl[] = {metal::kPlate, 880, 420, metal::kTriangle, 100, 0, 960, 1060, 300, 2600, 900, 1160, 0, 1800, 600};   // Temple Bowl (content/engines)
+static_assert(sizeof kBowl / sizeof kBowl[0] == metal::kParams, "a value per knob");
+
+// W17: a bowl at C6 has nothing of its own under 2 kHz (its lowest tone is at 5.3, the ring's lowest at 2.5): what is there has folded back.
+static void testHighBowl() {
+    enginehost::Lane lane(metal::kDesc, kBowl);
+    std::vector<float> x = enginehost::play(lane, {{0, 127, 84}}, 9216);
+    x.erase(x.begin(), x.begin() + 1024);
+    for (size_t i = 0; i < x.size(); ++i) x[i] *= 0.5f - 0.5f * std::cos(2.0f * (float)M_PI * (float)i / (float)x.size());
+    const Spectrum s = spectrum(x, (int)x.size());
+    double tot = 0, low = 0;
+    for (size_t i = 1; i < s.mag.size(); ++i) {
+        const double e = s.mag[i] * s.mag[i];
+        tot += e;
+        if ((double)i * s.hzPerBin < 2000.0) low += e;
+    }
+    std::printf("Temple Bowl at C6: false tones %.1f dB\n", 10 * std::log10(low / tot));
+    CHECK(low < 1e-4 * tot);
+}
+
+// A melody keeps its loudness: the bands stand still while the oscillators move under them, so a bowl was 22 dB louder two octaves up.
+static double heard(const std::vector<float>& x) { return loudness(x, x, (int)enginehost::kSr); }
+static void testKeysLevel() {
+    for (const int16_t* v : {metal::findPreset("BELL")->v, metal::findPreset("COWBELL")->v, metal::findPreset("CYMBAL")->v, kBowl}) {
+        double lo = 1e9, hi = -1e9;
+        for (int note = 48; note <= 72; note += 6) {
+            enginehost::Lane lane(metal::kDesc, v);
+            const double l = heard(enginehost::play(lane, {{0, 127, (int8_t)note}}, ms(1000)));
+            lo = std::fmin(lo, l);
+            hi = std::fmax(hi, l);
+        }
+        std::printf("C3 to C5: %.1f dB between its loudest and quietest note\n", hi - lo);
+        CHECK(hi - lo < 3.0);
+    }
+}
+
 int main() {
     const char* u = std::getenv("DBOY_UPDATE_GOLDEN");
     const bool update = u && *u && *u != '0';
@@ -267,6 +304,8 @@ int main() {
     std::printf("Metal presets (velocity 127, COLOUR neutral):\n");
     for (const Bound& b : kBounds) testPreset(b, update);
     testFalseTones();
+    testHighBowl();
+    testKeysLevel();
     testListens();
     testChoke();
     testShedAndLanes();

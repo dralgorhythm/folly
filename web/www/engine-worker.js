@@ -45,6 +45,21 @@ async function fetchBank(b) {
   try { await p; } finally { loading.delete(b); }
 }
 
+// The card's samples, as the banks: the list (a few KB) is with the module before a preset is loaded, a sample comes when a sound or a preview names it
+const SAMPLES_AT_ONCE = 8;
+const samplesComing = new Set();
+async function loadSampleIndex(coming) {
+  if (!withBytes(await coming, M._wb_samples_index)) throw new Error("the list does not read");
+}
+const noSample = (e) => postMessage({ ev: "error", msg: "sample: " + e });
+async function fetchSample(i) {
+  samplesComing.add(i);
+  let bytes = new Uint8Array(0);   // (none: the module marks it and does not ask again)
+  try { bytes = await fetchBytes("data/samples/" + String(M._wb_sample_file(i)).padStart(3, "0") + ".bin"); } catch (e) { noSample(e); }
+  if (!withBytes(bytes, (ptr, n) => M._wb_sample_add(i, ptr, n)) && bytes.length) noSample("number " + i + " does not read");
+  samplesComing.delete(i);
+}
+
 const noBank = (e) => postMessage({ ev: "error", msg: "wavetable bank: " + e + " (a built-in wave plays)" });
 
 function ints(n, fill) {   // what fill(ptr) wrote of n ints, as many as it returns (all when it returns nothing)
@@ -56,8 +71,11 @@ function ints(n, fill) {   // what fill(ptr) wrote of n ints, as many as it retu
 
 const presetBanks = (id) => ints(2, (p) => { M._wb_preset_banks(id, p); }).filter((b) => b >= 0);
 
-// The banks the project or a preview plays that are not here yet
+const fetchSamples = () => Promise.all(ints(SAMPLES_AT_ONCE, (p) => M._wb_missing_samples(p, SAMPLES_AT_ONCE)).filter((i) => !samplesComing.has(i)).map(fetchSample));
+
+// The banks and samples the project or a preview plays that are not here yet
 function fetchMissing() {
+  fetchSamples();
   for (const b of ints(M._wb_banks_most(), M._wb_missing_banks)) if (!badBank.has(b)) fetchBank(b).catch((e) => { if (!badBank.has(b)) noBank(e); badBank.add(b); });
 }
 
@@ -99,7 +117,7 @@ function loadLibrary(buf) {
   return list;
 }
 
-// A preset onto part A, its banks first. One that cannot be had is said, and the preset plays a built-in wave, as on a board whose card lacks the pack.
+// A preset onto part A, its banks first, and its sample before the page may play it. One that cannot be had is said, and the preset plays a built-in wave, as on a board whose card lacks the pack.
 async function loadPreset(m) {
   const want = presetBanks(m.id), t0 = performance.now();
   let banks = want;
@@ -109,7 +127,9 @@ async function loadPreset(m) {
     const bad = got.find((r) => r.status === "rejected");
     if (bad) noBank(bad.reason);
   }
-  postMessage({ ev: "loaded", id: m.id, ok: M._wb_load_preset(m.id), banks, ms: Math.round(performance.now() - t0), seq: m.seq });
+  const ok = M._wb_load_preset(m.id);
+  const samples = (await fetchSamples()).length;
+  postMessage({ ev: "loaded", id: m.id, ok, banks, samples, ms: Math.round(performance.now() - t0), seq: m.seq });
 }
 
 function pump() {
@@ -138,6 +158,8 @@ onmessage = async (e) => {
       case "init": {
         const library = fetchBytes("data/prs.bin");   // (asked for with the module, not after it)
         library.catch(() => {});                      // (loadLibrary says what went wrong)
+        const samples = fetchBytes("data/samples/index.bin");
+        samples.catch(() => {});
         const code = await fetchModule(MODULE + ".wasm");
         M = await createDrumboy({ instantiateWasm(imports, done) { WebAssembly.instantiate(code, imports).then((i) => done(i, code)); return {}; } });
         M._wb_init();
@@ -147,6 +169,7 @@ onmessage = async (e) => {
         ringR = new Float32Array(m.sab, 16 + cap * 4, cap);
         pL = M._malloc(BLOCK * 4); pR = M._malloc(BLOCK * 4);
         loadBankIndex().catch(noBank);   // (not waited for: the page opens without it)
+        await loadSampleIndex(samples).catch((e) => noSample(e + " (the built-in samples play)"));   // (waited for: a preset finds its sample by name)
         const list = loadLibrary(await library);
         postMessage({ ev: "ready", list });
         pump();
@@ -157,7 +180,7 @@ onmessage = async (e) => {
       case "noteOff": M._wb_note_off(m.note); break;
       case "allOff": M._wb_all_off(); break;
       case "fxModel": M._wb_fx_model(m.slot, m.model); break;
-      case "preview": M._wb_device_preview(m.id); break;
+      case "preview": M._wb_device_preview(m.id); fetchMissing(); break;
       case "master": M._wb_master(m.v); break;
       case "key": M._wb_key(m.k, m.down ? 1 : 0); break;
       case "layer": M._wb_layer(m.i, m.down ? 1 : 0); break;

@@ -26,7 +26,6 @@ namespace app {
 
 
 constexpr uint32_t kPictureMs = 140;  // a list knob's picture changes no faster than this
-constexpr uint32_t kRunOnMs = 250;     // a runner in a scene goes on this long after a note: the gap to the next one is no stop
 constexpr uint32_t kSpringMs = 500;    // ... and a scene swings from it this long (gfx/scenes/Shapes.h Turn)
 constexpr uint32_t kTurnLitMs = 600;   // a knob's capsule stays lit this long after its last detent
 constexpr uint32_t kMapPartMs = 34;    // between two parts of the panel map: a frame
@@ -300,10 +299,8 @@ void Ui::frame(UiFrameState& f) const {
     f.lateValue = lateValue_;
     f.hand = handDown_;
     f.hitAgeMs = clock_.nowMs() - tp_.hitAtMs[ps.sel];
-    for (int i = 0; i < UiFrameState::kPast; ++i) if (past_.at[i]) f.past[i] = clock_.nowMs() - past_.at[i];
     f.sounding = sounding();
-    f.running = soundedAt_ && clock_.nowMs() - soundedAt_ < kRunOnMs;
-    f.runMs = runMs_;
+    f.moves = moves_.at(clock_.nowMs());
     chase(f);
     f.plays = tp_.playing || playsByHand();
     f.banks = status_.waveBanks();
@@ -597,6 +594,7 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
 
 void Ui::setMode(Mode m, int page) {
     if (ps.mode == Mode::Record && m != Mode::Record) recordMode_.leave();
+    if (ps.mode != m) toasts_.turned();
     ps.enterMode(m, page);
     mixHeld_ = 0;
     dirty();
@@ -607,6 +605,7 @@ void Ui::goBack() {
     int bp = 0;
     const Mode bm = ps.backTarget(bp);
     if (ps.mode == Mode::Record && bm != Mode::Record) recordMode_.leave();
+    toasts_.turned();
     ps.goBack(bm, bp);
     if (ps.mode == Mode::Record) {   // back on the REC screen: its input was closed on the way out
         recSess_.open();
@@ -2313,14 +2312,7 @@ void Ui::tick() {
     }
     if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
-    if (sounding()) soundedAt_ = now;
-    if (const int sel = ps.sel; past_.lane != sel) past_ = Past{}, past_.lane = (int8_t)sel;
-    else if (const uint32_t hit = tp_.hitAtMs[sel]; hit != past_.at[0]) {
-        for (int i = UiFrameState::kPast - 1; i > 0; --i) past_.at[i] = past_.at[i - 1];
-        past_.at[0] = hit;
-    }
-    if (soundedAt_ && now - soundedAt_ < kRunOnMs) runMs_ += now - runSeen_ < kRunOnMs ? now - runSeen_ : 0;
-    runSeen_ = now;
+    moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
     if (!exportSess_.running()) tp_.solo = show_.on ? 0 : soloHeard();
     if (!exportSess_.running() && !show_.on) { lookUnsaved(now); keepWork(now); }
     switch (exportSess_.pump()) {
@@ -2406,7 +2398,7 @@ void Ui::tick() {
     if (ps.mode == Mode::Play)
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
     const bool byHand = playsByHand();
-    if ((tp_.playing || byHand) && movesBetweenSteps()) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
+    if ((tp_.playing || byHand || moves_.at(now).running) && movesBetweenSteps()) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
     if (byHand != byHand_) { byHand_ = byHand; dirty(); }
     if (ps.mode == Mode::Mixer && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }   // (stopped, its meters still fall)
     if (ps.mode == Mode::Record) {

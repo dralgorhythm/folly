@@ -86,16 +86,7 @@ bool need(int i) {
     return r != board::Card::Load::NoCard && r != board::Card::Load::More;   // (More: the rest on the next passes.) a bad file is marked and skipped, the rest still load
 }
 
-// A lane whose sample was just changed plays the one it had until the new one is whole (SampleItem::standIn).
-void keepLanesSounding() {
-    for (int l = 0; l < app::kLanes; ++l) {
-        const app::Sound& so = project->sounds[l];
-        const int want = so.params[0];
-        if (so.engine != core::unit::Sampler || want < 0 || want >= samples->count) continue;
-        if (samples->items[want].data) laneHeard[l] = (int16_t)(want + 1);
-        else samples->items[want].standIn = (uint16_t)(samples->items[want].bad ? 0 : laneHeard[l]);
-    }
-}
+void keepLanesSounding() { app::keepLanesSounding(*project, *samples, laneHeard); }
 
 // The samples the pattern on screen (and a queued one) needs, loaded before they are played: a lane moved to the sampler part, a
 // sample picked with a knob, a sample lock.

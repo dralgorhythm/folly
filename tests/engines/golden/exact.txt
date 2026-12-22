@@ -112,31 +112,31 @@ engine.GRAIN default c32410ea3691c077
 engine.METAL HI DECAY.hi 9b8675a97e0eb1b4
 engine.METAL HI DECAY.lo 320d0e492a3df051
 engine.METAL HI FREQ.hi c1496ef606faf18e
-engine.METAL HI FREQ.lo 105d2d8b8c4b71b8
+engine.METAL HI FREQ.lo 9ef4a2557948d6fe
 engine.METAL HI LEVEL.hi 6fb6a4d2e244d8a3
-engine.METAL HI LEVEL.lo 622f958de2ef9956
+engine.METAL HI LEVEL.lo 7b0b3e14799179dd
 engine.METAL HI RES.hi 7379365625ea1dfa
 engine.METAL HI RES.lo b3148c43e04a3fca
-engine.METAL HPF.hi 8e0b713d13aa5c1f
+engine.METAL HPF.hi 9c9022963bd6ab91
 engine.METAL HPF.lo 1e3688eb9ca25c3d
 engine.METAL LO DECAY.hi 7391df724358f455
 engine.METAL LO DECAY.lo ab9e22c5a9a76912
 engine.METAL LO FREQ.hi 0507b9b6dcd5646e
 engine.METAL LO FREQ.lo 98ba8bc100e701fa
-engine.METAL LO LEVEL.hi 1754024ab378964d
+engine.METAL LO LEVEL.hi 053ecb00caedb170
 engine.METAL LO LEVEL.lo e23440c51494f772
 engine.METAL LO RES.hi 254cd2957c68e62f
 engine.METAL LO RES.lo f2b7c7750a8da0ba
 engine.METAL NOISE.hi 7c393bb99556c222
-engine.METAL NOISE.lo c51d30291dc9efab
+engine.METAL NOISE.lo beed949e195e59e7
 engine.METAL RING.hi e34c0e6aa6c9d74a
-engine.METAL SET.hi c7482a519a3c9cf9
-engine.METAL SPREAD.hi 85b27b6d399e7486
+engine.METAL SET.hi 691f37d39af6a9ad
+engine.METAL SPREAD.hi 06b65751e05065bc
 engine.METAL SPREAD.lo 4dedc75fe2d17729
 engine.METAL TUNE.hi d223dc0ccd2379d1
 engine.METAL TUNE.lo 770c6312fb4eb496
 engine.METAL WAVE.hi a15c13e5912f3f4e
-engine.METAL default bb82db0308645faf
+engine.METAL default c45dfa10dcb415c0
 engine.MODAL BEND TIME.hi 4aa41ae5d7d29a7a
 engine.MODAL BEND TIME.lo 4aa41ae5d7d29a7a
 engine.MODAL BEND.hi 7d1ac479c66561d4
@@ -247,21 +247,21 @@ engine.PRISM VEL CUT.lo 03bddc9d4824aaf3
 engine.PRISM VEL TIMB.hi 6de14a170ae7aacb
 engine.PRISM WOW.hi 15fb75da38e20c5d
 engine.PRISM default a2cde7e479377e6a
-engine.STRING BURST.hi daa5bfc218fff6ec
-engine.STRING BURST.lo 0f962f56f40bb42c
-engine.STRING DAMP.hi ddaf86331fbf2be3
-engine.STRING DAMP.lo 29768f0a2d0bd2d5
-engine.STRING DECAY.hi 51eb876aad519e12
-engine.STRING DECAY.lo 399e4c558eada86f
-engine.STRING HARDNESS.hi 80ffd87d5f6c34cc
-engine.STRING HARDNESS.lo 5a2893a8e7b205f3
-engine.STRING NOISE.hi 97b76a9f4ee50e48
-engine.STRING NOISE.lo 5c1efc8409e85605
-engine.STRING POSITION.hi 485ab510bffe5576
-engine.STRING POSITION.lo 8ddcbe846d049cdb
-engine.STRING TUBE.hi e76a25f2b0edde9f
-engine.STRING TUNE.hi 5f51a89976defb9c
-engine.STRING TUNE.lo c7031b64ef8ffa30
-engine.STRING VEL HARD.hi b6cd539a1d04b292
-engine.STRING VEL HARD.lo 0fbb3245c9eec31a
-engine.STRING default 935958e2b77f1e2c
+engine.STRING BURST.hi 644a11c9f20c9309
+engine.STRING BURST.lo e2d406ba75a9abfc
+engine.STRING DAMP.hi a40ec9d3e396f82e
+engine.STRING DAMP.lo e265b6836f5dc01d
+engine.STRING DECAY.hi 86a3e4de993c3d31
+engine.STRING DECAY.lo 93c8f2525a98141e
+engine.STRING HARDNESS.hi 090b6c93bbb8e770
+engine.STRING HARDNESS.lo 768374a2d0d1291e
+engine.STRING NOISE.hi 1cc951276467a683
+engine.STRING NOISE.lo 9c318f4202a160c2
+engine.STRING POSITION.hi 22f81315bca8cac8
+engine.STRING POSITION.lo 870cee00596f8af9
+engine.STRING TUBE.hi 209b614bd0067953
+engine.STRING TUNE.hi a6cb246cc77fe29b
+engine.STRING TUNE.lo c629f57b3d3ff147
+engine.STRING VEL HARD.hi d8a919959f62fe90
+engine.STRING VEL HARD.lo dac9e829d84b9b19
+engine.STRING default d09ec5041984e664

@@ -20,7 +20,7 @@ constexpr Row kScenes[] = {
     {core::unit::String, engines::string::HARDNESS, engines::string::TUNE, scenes::rooftops},
     {core::unit::Metal, engines::metal::SET, engines::metal::LO_FREQ, scenes::snowPorch},
     {core::unit::Modal, engines::modal::HARDNESS, engines::modal::MATERIAL, scenes::autumnPond},
-    {core::unit::Fm, engines::fm::RATIO, engines::fm::TUNE, scenes::observatory},
+    {core::unit::Fm, engines::fm::RATIO, engines::fm::TUNE, scenes::aquarium},
     {core::unit::Grain, engines::grain::SAMPLE, engines::grain::TUNE, scenes::rainField},
     {core::unit::Prism, engines::prism::MODEL, engines::prism::CUTOFF, nullptr},
 };
@@ -36,6 +36,6 @@ SceneDraw sceneOf(core::UnitId engine, const engines::PageDef& page) {
     return r ? r->draw : nullptr;
 }
 bool hasScene(core::UnitId engine, const engines::PageDef& page) { return rowOf(engine, page) != nullptr; }
-SceneDraw samplerScene(int page) { return page == app::PG_SMP ? scenes::saltFlat : page == app::PG_SFLT ? scenes::saltFlatFilter : nullptr; }
+SceneDraw samplerScene(int page) { return page == app::PG_SMP ? scenes::beach : page == app::PG_SFLT ? scenes::beachWave : nullptr; }
 
 }  // namespace gfx

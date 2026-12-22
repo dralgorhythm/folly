@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
-// CMake options, staged (docs/BOARD_TESTING.md): OFF by default
+// CMake options: the guard is on in every build of the firmware since K9, the drill in test builds only
 #ifndef DBOY_CRASH_GUARD
 #define DBOY_CRASH_GUARD 0   // a crash or a hang restarts the board into the kept song, and its cause goes on the card (release review A9)
 #endif

@@ -7,6 +7,7 @@
 #include <new>
 #include <string.h>
 
+#include "core/Cold.h"
 #include "engines/EngineDsp.h"
 #include "lean/LeanDsp.h"
 
@@ -38,9 +39,11 @@ constexpr SetDef kSets[] = {
 constexpr int kSetCount = sizeof kSets / sizeof kSets[0];
 static_assert(kSetCount == kPlate + 1, "a ratio table per Set");
 
+constexpr float kRoundFrom = 0.06f;                          // of the rate: a triangle over this gives way to a sine
 constexpr int kBands = 2;                                   // LO and HI
 
 struct BandPatch {
+    float weight;        // its share of the loudness: LEVEL squared, times how long it lasts
     uint8_t on;
     float hz, q;
     float level;
@@ -52,6 +55,7 @@ struct Patch {
     float lr[kOsc];      // log2 of each ratio
     float spread;        // the ratios' exponent: 1 = the set's own
     float ring, noise;
+    float hpHz;
     lean::SvfCoef hp;
     BandPatch b[kBands];
     float sr, invSr;
@@ -96,7 +100,8 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     const float nz = (float)v[NOISE] * 0.001f;
     P.noise = nz * nz;   // the knob's low half stays a tint
     P.hpOn = v[HPF] > 0;
-    P.hp = lean::svfCoef(dsp::hzOfTune(v[HPF]), 0.7071f, P.sr);
+    P.hpHz = dsp::hzOfTune(v[HPF]);
+    P.hp = lean::svfCoef(P.hpHz, 0.7071f, P.sr);
     float peak = 0.0f;
     for (int k = 0; k < kBands; ++k) {
         const int a = k * kBandStride;
@@ -106,6 +111,7 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
         b.hz = dsp::hzOfTune(v[a + LO_FREQ]);
         b.q = 0.5f * powf(20.0f, (float)v[a + LO_RES] * 0.001f);   // 0.5 .. 10
         const float n = (float)v[a + LO_DECAY] * 0.001f * P.sr;
+        b.weight = b.level * b.level * powf(n > 1.0f ? n : 1.0f, 0.8f);   // (the ear: a hit twice as long is not quite twice as loud)
         b.decayK = expf(kLn1e3 / (n > 1.0f ? n : 1.0f));
         if (b.on && b.level > peak) peak = b.level;
     }
@@ -135,6 +141,50 @@ void setBands(Voice& v, const Patch& P, float toneOct) {
     v.toneNow = toneOct;
 }
 
+// How much of the cluster gets through the bands with its oscillators `mul` times their pitch: a power, near enough to set two notes of one sound
+// side by side (within 1 dB of the loudness measured over C3 to C5 on 36 of 37 presets). Each oscillator's first harmonics by themselves, the
+// rest as an even spectrum, NOISE under them.
+DBOY_COLD float throughBands(const Patch& P, float mul) {
+    constexpr int kHarmonics = 3;                       // 1, 3, 5
+    constexpr float kEarHz = 1500.0f, kEar = 2.5f;      // the ear hears what lies over the first by 1 + the second stronger (K-weighting)
+    const bool tri = P.wave == kTriangle;
+    const float dry = 1.0f - P.noise, tones = dry * dry * (tri ? 0.33f : 0.81f) / (float)(P.n * P.n), hpInv = 1.0f / P.hpHz;   // (HPF off: 8 Hz)
+    const float plain = (1.0f - P.ring) * (1.0f - P.ring), rung = P.ring * P.ring * (tri ? 0.22f : 0.5f);
+    float hz[kOsc];
+    for (int i = 0; i < P.n; ++i) hz[i] = fminf(P.baseHz * mul * lean::fastExp2(P.lr[i] * P.spread), 0.45f * P.sr);
+    float sum = 0.0f;
+    for (const BandPatch& b : P.b) {
+        if (!b.on) continue;
+        const float inv = 1.0f / b.hz, q2 = b.q * b.q;
+        const auto heard = [&](float f) {               // the band's, the high-pass's and the ear's gain at f, squared
+            f = fmaxf(f, 1.0f);
+            const float x = f * inv, x2 = x * x, d = x2 - 1.0f, e = f * f * (1.0f / (kEarHz * kEarHz));
+            const float h = f * hpInv, h4 = h * h * h * h;
+            return x2 * (1.0f + kEar * e) * h4 / ((x2 + q2 * d * d) * (1.0f + e) * (1.0f + h4));
+        };
+        const float width = 1.57f * b.hz / b.q, mid = heard(b.hz);   // the band as wide as an even spectrum sees it
+        float got = 0.0f;
+        for (int i = 0; i < P.n; ++i) {
+            for (int k = 0; k < kHarmonics; ++k) {
+                const float h = (float)(2 * k + 1), f = hz[i] * h, a = 1.0f / (h * h);
+                if (f < 0.5f * P.sr) got += plain * (tri ? a * a : a) * heard(f);
+            }
+            const float h = b.hz / hz[i];
+            if (h > (float)(2 * kHarmonics)) got += plain * (tri ? 1.0f / (h * h * h * h) : 1.0f / (h * h)) * width / (2.0f * hz[i]) * mid;
+        }
+        for (int i = 0; rung > 0.0f && i + 1 < P.n; i += 2) got += rung * (heard(fabsf(hz[i] - hz[i + 1])) + heard(hz[i] + hz[i + 1]));
+        sum += b.weight * (got * tones + P.noise * P.noise * 0.66f * width / (0.5f * P.sr) * mid);
+    }
+    return sum;
+}
+// The gain that keeps a note as loud as note 60: the bands stand still while the oscillators move under them, so a bowl was 22 dB louder two
+// octaves up. A drum at its own pitch asks nothing; another note costs about 1% of a block, once, here and not in compile().
+float keyGain(const Patch& P, float mul) {
+    constexpr float kMost = 4.0f;                       // 12 dB either way: a note the bands all but shut out stays the quieter one
+    if (mul == 1.0f) return 1.0f;
+    return lean::fclamp(sqrtf((throughBands(P, 1.0f) + 1e-12f) / (throughBands(P, mul) + 1e-12f)), 1.0f / kMost, kMost);
+}
+
 void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     Voice& v = *static_cast<Voice*>(voice);
     const Patch& P = *static_cast<const Patch*>(patch);
@@ -149,7 +199,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
         v.b[k].decayK = P.b[k].decayK;
     }
     v.rng = dsp::laneSeed(ev.lane, 0);
-    v.vel = dsp::velGain(ev.vel);
+    v.vel = dsp::velGain(ev.vel) * keyGain(P, v.pitchMul);
     v.off = restrike ? last : 0.0f;
     v.offN = restrike && P.declickN > 0 ? P.declickN : 0;
     v.offStep = v.offN ? v.off / (float)v.offN : 0.0f;
@@ -183,6 +233,17 @@ void cluster(Voice& v, const Patch& P, float noise, float* buf, int m) {
         reach[i] = !edges ? 0u : inc[i] < (1u << 30) ? inc[i] << 2 : ~0u;
     }
     static_assert(N % 2 == 0, "the ring takes the oscillators in pairs");
+    // A triangle played high gives way to a sine as its harmonics near half the rate, and a ringing pair fades as its sum does: past it they
+    // come back as low tones, and the bands of a bowl or a bell, which stand low, let little else through.
+    float round[N] = {}, pair[N] = {};
+    bool high = false;
+    constexpr bool kRounds = W == kTriangle && N == kOsc;   // (no shipped sound plays the cowbell's pair as triangles)
+    for (int i = 0; kRounds && i < N; ++i) {
+        const float f = (float)inc[i] * (1.0f / 4294967296.0f);
+        round[i] = lean::fclamp((f - kRoundFrom) * 20.0f, 0.0f, 1.0f);
+        pair[i] = lean::fclamp(5.0f - 10.0f * (f + (float)inc[i ^ 1] * (1.0f / 4294967296.0f)), 0.0f, 1.0f);
+        high |= round[i] > 0.0f;
+    }
     constexpr float invN = 1.0f / (float)N, invPairs = 2.0f / (float)N;
     const float ring = P.ring;
     const bool hpOn = P.hpOn;
@@ -219,8 +280,17 @@ void cluster(Voice& v, const Patch& P, float noise, float* buf, int m) {
             rx = 1.0f - 2.0f * invPairs * (float)ringHi - invPairs * ringSoft;
         } else {
             float o[N], sum = 0.0f, prod = 0.0f;
-            for (int i = 0; i < N; ++i) { o[i] = osc(ph[i], W); sum += o[i]; }
-            for (int i = 0; i + 1 < N; i += 2) prod += o[i] * o[i + 1];
+            if (!kRounds || !high) {
+                for (int i = 0; i < N; ++i) { o[i] = osc(ph[i], W); sum += o[i]; }
+                for (int i = 0; i + 1 < N; i += 2) prod += o[i] * o[i + 1];
+            } else {
+                for (int i = 0; i < N; ++i) {   // toward the sine of the triangle's own first harmonic
+                    const float t = osc(ph[i], W), t2 = t * t;
+                    o[i] = t + round[i] * t * (0.2733f - t2 * (0.5236f - t2 * 0.0645f));
+                    sum += o[i];
+                }
+                for (int i = 0; i + 1 < N; i += 2) prod += pair[i] * o[i] * o[i + 1];
+            }
             x = sum * invN;
             rx = prod * invPairs;
         }
@@ -299,7 +369,9 @@ float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     // two squares: their edges are looked for on every sample, and four samples a cycle are near one
     const float edges = P.wave == kSquare && P.n == 2 ? 0.24f + 0.35f * fminf(4.0f * P.baseHz * P.invSr, 1.0f) : 0.0f;
-    return 0.27f + (P.wave == kTriangle ? 0.135f : 0.107f) * (float)P.n + (P.hpOn ? 0.09f : 0.0f) + edges;
+    // triangles whose top one is high enough to be rounded (cluster)
+    const float round = P.wave == kTriangle && P.n == kOsc && P.baseHz * lean::fastExp2(P.lr[P.n - 1] * P.spread) * P.invSr > kRoundFrom ? 0.1f * (float)P.n : 0.0f;
+    return 0.27f + (P.wave == kTriangle ? 0.135f : 0.107f) * (float)P.n + (P.hpOn ? 0.09f : 0.0f) + edges + round;
 }
 
 // Rung 0: drop the high-pass (the bands still shape the cluster).
@@ -331,6 +403,12 @@ constexpr PageDef kPages[] = {
 };
 
 }  // namespace
+
+DBOY_COLD int keyTrim(const int16_t* params, float note) {
+    Patch P;
+    compile(params, HitCtx{44100.0f, nullptr, nullptr, nullptr}, &P);
+    return (int)lroundf(-200.0f * log10f(keyGain(P, lean::fastExp2((note - 60.0f) * (1.0f / 12.0f)))));
+}
 
 const EngineDesc kDesc = {
     core::unit::Metal, "METAL",

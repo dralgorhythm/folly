@@ -1,18 +1,17 @@
-#include "memory/PackedCode.h"
+#include "memory/Packed.h"
 
-#if DBOY_PACKED_CODE
 #include "app/ProjectFile.h"
 #include "main.h"
 #include "memory/Mpu.h"
 #include "memory/SdramHeap.h"
 
-// The linker's: where the code runs, and the end of the image, where tools/pack_code.py puts the packed form
+// The linker's: where it is used, and the end of the image, where tools/pack_image.py puts the packed form
 extern "C" uint8_t _spacked[], _epacked[], _sdata[], _edata[];
 extern "C" const uint8_t _sidata[];
 
 namespace {
 
-// LZMA, as tools/pack_code.py's Python writes it (LC, LP, PB there: change both or neither).
+// LZMA, as tools/pack_image.py's Python writes it (LC, LP, PB there: change both or neither).
 constexpr int kLc = 3, kLp = 1, kPb = 1;
 constexpr int kStates = 12, kPosStates = 1 << kPb, kLenStates = 4, kAligned = 16;
 constexpr int kLiteral = 0x300;           // the tree of a byte, three times: plain, and behind each value of the byte it nearly was
@@ -168,14 +167,13 @@ void callsToDistances(uint8_t* code, uint32_t bytes) {
 
 namespace memory {
 
-void unpackCode() {
+void unpack() {
     const uint8_t* const packed = _sidata + (_edata - _sdata);
     const uint32_t bytes = (uint32_t)(_epacked - _spacked);
     Lzma(*(Model*)kSdram, packed + sizeof(uint32_t)).unpack(_spacked, _epacked);
     callsToDistances(_spacked, bytes);
     if (app::crc32(_spacked, bytes) != *(const uint32_t*)packed) Error_Handler();
-    mpuMakeCode(_spacked, kCodeBytes);
+    mpuSealPacked(_spacked, kPackedBytes);
 }
 
 }  // namespace memory
-#endif

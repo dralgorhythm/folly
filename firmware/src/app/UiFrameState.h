@@ -7,6 +7,7 @@
 #include "app/Cell.h"
 #include "app/LaneTrack.h"
 #include "app/Model.h"   // kSounds
+#include "gfx/Moves.h"
 
 // The read-only snapshot a frame is drawn from: what the audio interrupt moves (the transport, the voices, the degrade level), copied once so every part
 // of one frame agrees, and the eight knob cells, described once. Ui::frame() fills it after settle(); gfx::drawScreen() reads it and never the volatile
@@ -39,7 +40,7 @@ struct WaitingView {
 
 constexpr int kShiftMapParts = 3;   // it is drawn and taken away in thirds, left to right
 
-constexpr uint32_t kLongAgoMs = 100000;
+constexpr uint32_t kLongAgoMs = gfx::kMovesLongAgo;
 struct UiFrameState {
     TransportView tp;
     uint16_t group = 0;         // MIX: the lanes whose keys are held, that turn together (a bit a lane); 0: none
@@ -57,13 +58,10 @@ struct UiFrameState {
     int turnWay = 0;            // ... and which way: 1 up, -1 down
     int late = -1, lateValue = 0;   // a list knob turned fast: the page's picture still shows this knob at this value (Ui::pictureLater), -1 none
     uint8_t shiftMap = 0;       // SHIFT held alone: how much of the panel map lies over the page (C2), in kShiftMapParts
-    uint32_t runMs = 0;         // how long the selected lane has sounded, added up: what runs through a scene goes by this, so a new note never sends it back
-    bool running = false;       // ... it is adding up now (and a moment past a note, so a short gap is no stop)
+    gfx::Moves moves;           // the clocks a scene goes by, for the selected lane
     float chase = 0.0f;         // what runs after the page's first knob, on that knob's bar: it gets there at a runner's pace, not click by click
     int chaseWay = 0;           // ... and which way it is running: 1 up, -1 down, 0: it is there
     uint32_t hitAgeMs = 0;      // since the selected lane last played a note
-    static constexpr int kPast = 8;
-    uint32_t past[kPast] = {kLongAgoMs, kLongAgoMs, kLongAgoMs, kLongAgoMs, kLongAgoMs, kLongAgoMs, kLongAgoMs, kLongAgoMs};   // ... and since its last ones, the newest first: what still travels through a scene when the next is played
     bool sounding = false;      // that lane has a voice sounding (or was struck a moment ago and is about to)
     bool plays = false;         // its picture plays: the transport runs, or a hit by hand still plays out in it
     const audio::WaveBanks* banks = nullptr;   // PRISM's card banks (the sound pages' waves), null: none

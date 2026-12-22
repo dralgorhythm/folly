@@ -211,13 +211,13 @@ struct RandomList {
                     cv.pushClip(c.x, c.y, c.w, c.h);
                     if (const gfx::Backdrop* bd = views::backdropOf(core::unit::Loom)) cv.picture(c.x - 9, c.y - 9, bd->w, bd->h, *bd, 0, 0);
                     else ok(false, "no Loom backdrop to draw");
-                    cv.beginThird(c.x, c.y);
+                    cv.beginSmall(c.x, c.y, 1);
                     int16_t ys[200];
                     for (int i = 0; i < 200; ++i) ys[i] = (int16_t)((i * 3 + c.b) % 150);
                     for (int i = 0; i < 12; ++i) cv.fill(i * 60 - 30 + dent(c, i), i * 31 - 20, 3 + 9 * c.a, 30, c.col + i, i & 1 ? 255 : c.b, i == 5 ? 9 : 0);
                     cv.stroke(30, 30, 200, 90, 3, c.col);
                     cv.curve(c.b, ys, 200, 3, c.col, 200, c.col ^ 0x404040, 120);
-                    cv.endThird();
+                    cv.endSmall();
                     cv.popClip();
                     break;
                 }

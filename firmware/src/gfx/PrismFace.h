@@ -5,6 +5,7 @@
 
 #include "engines/Engine.h"
 #include "gfx/Canvas.h"
+#include "gfx/Moves.h"
 
 namespace audio { class WaveBanks; }
 
@@ -22,8 +23,7 @@ struct PrismFaceIn {
     uint32_t acc;
     uint32_t turnMs;       // since a knob last turned
     int turnWay;           // ... and which way
-    uint32_t runMs;        // how long the lane has sounded, added up (UiFrameState::runMs)
-    bool running;          // ... it is adding up now
+    Moves moves;           // what its scene goes by
     float chase;           // the runner on the first knob's bar (UiFrameState::chase)
     int chaseWay;          // ... and which way it is running, 0: it sits
     const Backdrop* cast;  // the scene's figures (gfx/Cast.h), or null

@@ -8,6 +8,7 @@
 // What the scenes share. Their marks are an art pixel (3 px) thick like the backdrops, but placed to the screen pixel, so a slow one glides and a
 // knob's every click moves it.
 #include "gfx/Cast.h"
+#include "gfx/Moves.h"
 
 namespace gfx {
 namespace scenes {
@@ -29,6 +30,19 @@ inline float seenFall(float ageMs, float decayMs) {
 // What a hit lights, 1..0 in even steps over a quarter of a second.
 inline float struckFor(float ageMs) { return ageMs < 250.0f ? 1.0f - ageMs * 0.004f : 0.0f; }
 
+// How brightly the lane's hits still light something `at` ms away from where they are made, 0..1. Each comes up over `rise` and sinks by `fall`
+// (`held`: does not sink), and the brightest counts: a new hit takes over from the last without a flash or a drop.
+float ringing(const Moves& m, float rise, float fall, float at = 0.0f, bool held = false);
+// What the hits set swinging, each on top of the last and each from nothing: a swing of 1 at most a hit, `rate` radians a ms, gone after `decayMs`,
+// and beginning `at` ms after the hit.
+float shaken(const Moves& m, float decayMs, float rate, float at = 0.0f);
+// A slow swing, -1..1, that goes by a clock of milliseconds (Moves::runMs): `period` ms there and back, `phase` in radians.
+float swaying(uint32_t ms, uint32_t period, float phase = 0.0f);
+// How far a runner is, 0..1, `part` (0..1) of its time gone: off and to a stop over a seventh of the way each, at one pace between.
+float strides(float part);
+// Up from 0 to 1 and down again, soft at both ends, while `ms` goes from `from` to `to`; 0 outside. What a creature does and then has done.
+float bout(uint32_t ms, uint32_t from, uint32_t to);
+
 // A knob's turn as the scenes feel it: what it moves leaps past where it is going and swings back.
 struct Turn {
     uint32_t ms;
@@ -41,11 +55,11 @@ struct Turn {
 // here does: the stack has no room for them (tools/stack_check.py). So fill one, draw it, and only then start the next.
 void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c);
 
-// The note going through a filter: a light that runs up its curve from column `first` while the note sounds, as long as it is `loud` (0..1), and goes
+// The note going through a filter: a light that runs up its curve from column `first`, again and again, as long as the note is `loud` (0..1), and goes
 // out where the curve comes down to `floor`. `ys`: the curve, a row for each of the page's columns.
 struct Passing {
     int from, to;   // the columns it lights
-    Passing(int first, uint32_t ageMs, float loud);
+    Passing(int first, uint32_t runMs, float loud);
     bool lights(int x) const { return x >= from && x < to; }
     void draw(Canvas& cv, const int16_t* ys, int floor, uint32_t c) const;
 };
