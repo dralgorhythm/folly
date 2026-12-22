@@ -149,6 +149,7 @@ static void cardStartedAgain() {
     if (!app::presetLibraryOpen()) app::presetsOpen(board::card.presets());
     for (int i = firstCardSample; i < samples->count; ++i) samples->items[i].bad = 0;
     if (cardBanks) cardBanks->retry();
+    gHot.cardBack();
     ui->refreshCard();   // (it may be another card: PROJECTS shows what this one holds)
 }
 
@@ -434,7 +435,7 @@ int main() {
 #if DBOY_DIM
         board::dimmer.keep(now, transport.playing || rendering);
 #endif
-        if (gHot.stale(*project)) gHot.fill(*project, gAlts);   // a load, a kit swap or a preset changed what the lanes can scroll to (reads the card)
+        gHot.step(*project, gAlts);   // a load, a kit swap or a preset changed what the lanes can scroll to: one preset file of it a pass
         instrument.setLivePart(ui->part());   // a MIDI channel no lane uses plays the part on screen
         instrument.prebuild();   // the next step's locked patches, out of the audio interrupt (P11 #235)
         if (instrument.fxFault()) instrument.clearFx();   // an effect went non-finite: empty its lines
