@@ -56,11 +56,11 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int top = jr(kMainTop + kRowH * li), bot = jr(kMainTop + kRowH * (li + 1)) - 1;
         const int h = bot - top;
         uint32_t rowBg = kScreenBg;
+        if (sel) rowBg = mix(lc, 0x100d0a, 41);
+        const int left = ui.flashLeftMs(li);
+        if (left > 0) rowBg = mix(mix(lc, 0x14110e, 179), rowBg, left * 255 / 900);   // the lane UNDO just changed flashes
+        if (sel || left > 0) cv.fill(0, top, kWidth, h, rowBg);
         if (sel) {
-            rowBg = mix(lc, 0x100d0a, 41);
-            const int left = ui.flashLeftMs(li);
-            if (left > 0) rowBg = mix(mix(lc, 0x14110e, 179), rowBg, left * 255 / 900);   // the row that just changed part flashes
-            cv.fill(0, top, kWidth, h, rowBg);
             cv.fill(0, top, 5, h, lc);
             cv.fill(5, top, kWidth - 5, 1, lc, 179);
             cv.fill(5, bot - 1, kWidth - 5, 1, lc, 179);
@@ -78,8 +78,10 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             cv.text(F::kMono400_16, 32, ty, no.c_str(), kDim, Align::Right, 0, 0, kOpacity70);
         }
         cv.fill(40, top + 6, 36, 23, lc, 255, 3);   // the lane's colour (a lane owns its sound: no part letter)
+        const bool flips = f.wait.mutes >> li & 1;
+        if (flips) waitMark(cv, f.wait, 83, top + 5, 24, 25, 4);
         if (ui.soloed(li)) cv.text(F::kMono600_18, 95, ty, "S", kGood, Align::Center);
-        else if (mute) cv.text(F::kMono600_18, 95, ty, "M", kWarn, Align::Center);
+        else if (mute || flips) cv.text(F::kMono600_18, 95, ty, "M", flips ? kAmber : kWarn, Align::Center);
         else if (ln.arp.mode) cv.text(F::kMono600_18, 95, ty, "A", acc, Align::Center);
         Text nt;
         if (samplerOf(pj, li)) nt.add(lib.count ? lib.items[clampi(sampleOf(pj, li), 0, lib.count - 1)].name : "?");

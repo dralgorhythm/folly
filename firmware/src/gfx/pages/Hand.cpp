@@ -76,8 +76,8 @@ static void cardPlace(Canvas& cv, int x, int y, int w, int h, const char* name, 
 }
 
 // HAND held (design L15, section 11 rule 5: a hold is a peek): the table's three cards big on top, the hand fanned below, one card per lane
-// key (its number under it); a card on the table is raised and ringed in the hand (its key lifts it).
-void drawHand(Canvas& cv, const Ui& ui, uint32_t acc) {
+// key (its number under it). A card on its way to the table is there already, faint in its waiting mark, and one that lifts has the mark. A card on the table is raised and ringed in the hand (its key lifts it).
+void drawHand(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
     const CardTable& table = ui.transport().cards;
     constexpr int kTop = 92, kBigW = 216, kBigH = 196, kBigGap = 24;
@@ -87,10 +87,13 @@ void drawHand(Canvas& cv, const Ui& ui, uint32_t acc) {
     cv.fill(0, kTop - 6, kWidth, kPillY - kTop, kScreenBg, 235);
     const int sx0 = (kWidth - kTableSlots * kBigW - (kTableSlots - 1) * kBigGap) / 2;
     for (int s = 0; s < kTableSlots; ++s) {
-        const CardDef* d = cardById(table.idAt((CardSlot)s));
+        const uint16_t comes = f.wait.card[s];
+        const CardDef* d = cardById(comes ? comes : table.idAt((CardSlot)s));
         const int x = sx0 + s * (kBigW + kBigGap);
         if (d) drawCard(cv, x, kTop, kBigW, kBigH, *d, true, false, acc);
         else cardPlace(cv, x, kTop, kBigW, kBigH, kSlotName[s], kDim);
+        if (comes) cv.fill(x, kTop, kBigW + 3, kBigH + 4, kScreenBg, 150, 4);
+        if (comes || f.wait.lifts >> s & 1) waitMark(cv, f.wait, x - 5, kTop - 5, kBigW + 10, kBigH + 10, 7);
     }
     const int hx0 = (kWidth - (cap::kHandSlots - 1) * kPitch - kCardW) / 2;
     for (int i = 0; i < cap::kHandSlots; ++i) {
