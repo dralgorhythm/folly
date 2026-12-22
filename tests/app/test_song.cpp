@@ -94,7 +94,7 @@ static void testSongLeaves() {
     }
     {   // R4: a muting card over the song's mutes, either way round. Only the hand writes a lane's mute, so neither can be saved or left behind.
         const uint16_t box = cardId("M17");   // Music Box: every lane but the highest goes silent
-        const uint8_t slot = (uint8_t)cardById(box)->slot;
+        const uint8_t slot = (uint8_t)deckCard(box)->slot;
         const auto mutes = [](const Project& a, const Project& b) { for (int l = 0; l < cap::kLanes; ++l) if (a.sounds[l].mute != b.sounds[l].mute) return false; return true; };
         for (int first = 0; first < 2; ++first) {   // count-ok: the song mutes first, then the card; and the card first
             Rig r; setUp(r); *was = *r.pj;
@@ -114,7 +114,7 @@ static void testSongLeaves() {
     {   // the last word: a mute the hand flips on a lane a card silences opens it, and the card's lift leaves the hand's word
         Rig r; setUp(r);
         const uint16_t box = cardId("M17");
-        const uint8_t slot = (uint8_t)cardById(box)->slot;
+        const uint8_t slot = (uint8_t)deckCard(box)->slot;
         r.tp.landings.push({LandKind::CardLand, core::LandGrid::Step, 0, 0, box}); r.run(2);
         int l = 0;
         while (l < cap::kLanes && !r.tp.cards.mutes(l)) ++l;

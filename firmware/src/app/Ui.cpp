@@ -1097,12 +1097,15 @@ void Ui::addKey() {
     PrintPlan plan;
     const bool again = tp_.cards.replays >> li & 1;   // (a phrase lane a card repeats prints the repeat)
     const Phrase* ph = !again && g.lanes[li].source == SRC_PHRASE ? phraseAt(pj_, g.lanes[li].phrase) : nullptr;
+    bool part = false;
     if (ph) planPhrasePrint(*ph, g.lanes[li], plan);   // a phrase lane keeps its phrase, every hit of it (design 15)
     else {
         const AudioHold hold(engine_);   // the ring is the audio interrupt's: read it whole
         if (ring) planPrint(*ring, gi, li, g.bars * cap::kStepsPerBar, g.lanes[li].gate, plan);
         else plan.hits = 0;
+        part = ring && ring->lastStep() >= 0 && ring->heard(gi) < g.bars * cap::kStepsPerBar;
     }
+    if (part) { say(Toast::PrintWantsAPass, gi + 1); return; }   // (the steps not heard yet would go)
     if (!plan.hits) {
         say(Toast::LanePlayedNothing, li + 1);
         return;
