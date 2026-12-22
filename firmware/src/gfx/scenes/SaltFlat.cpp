@@ -81,19 +81,18 @@ void saltFlat(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const float s = (float)v[START] / 127.0f, e0 = (float)v[END] / 127.0f, e = e0 > s + 0.004f ? e0 : s + 0.004f;   // as the sampler holds them apart
     const int xs = kLeft + nearest(s * (float)kRowW), xe = kLeft + nearest(e * (float)kRowW);
     if (const int8_t* wave = sampleWave(in.samples, v[SAMPLE])) {
-        int16_t lo[kRowW], base[kRowW], hi[kRowW];
-        uint8_t pick[kRowW];
+        int16_t *const top = gColumns.a, *const foot = gColumns.b;
+        uint8_t* const pick = gColumns.pick;
         const float tall = (float)v[GAIN] * 1.1f;
-        for (int i = 0; i < kRowW; ++i) {
-            const int h = kPx + nearest((float)wave[i / kBar] * tall / 127.0f);
-            lo[i] = (int16_t)(kShore - h);
-            base[i] = (int16_t)kShore;
-            hi[i] = (int16_t)(kShore + 6 + h * 5 / 8);
-            pick[i] = kLeft + i < xs || kLeft + i >= xe;
+        for (int mirror = 0; mirror < 2; ++mirror) {   // count-ok: the rocks over the shore, then what the water shows of them
+            for (int i = 0; i < kRowW; ++i) {
+                const int h = kPx + nearest((float)wave[i / kBar] * tall / 127.0f);
+                top[i] = (int16_t)(mirror ? kShore + 6 : kShore - h);
+                foot[i] = (int16_t)(mirror ? kShore + 6 + h * 5 / 8 : kShore);
+                pick[i] = kLeft + i < xs || kLeft + i >= xe;
+            }
+            cv.columns(kLeft, top, foot, pick, kRowW, mirror ? mix(lane, kWater, 60) : mix(lane, kRock, 120), mirror ? kWater : kRock);
         }
-        cv.columns(kLeft, lo, base, pick, kRowW, mix(lane, kRock, 120), kRock);
-        for (int i = 0; i < kRowW; ++i) base[i] = (int16_t)(kShore + 6);
-        cv.columns(kLeft, base, hi, pick, kRowW, mix(lane, kWater, 60), kWater);
         for (int y = kShore + 18; y < kShore + 96; y += 12) cv.fill(kLeft, y, kRowW, kPx, kWater);   // ripples
     }
     // the signals, and what END does
