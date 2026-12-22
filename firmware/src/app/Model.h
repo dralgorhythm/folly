@@ -614,7 +614,8 @@ constexpr int kFactoryProjects = 1 + cap::kStarters + 1;
 constexpr int kDemoRow = -kFactoryProjects, kNewRow = kDemoRow + 1;   // DEMO's row, and the first new song's
 constexpr int kEmptyRow = -1;                   // the empty song's: next to the card's first slot
 const char* factoryProjectName(int i);          // 0 is DEMO, 1.. a Starter, the last the empty song
-void makeFactoryProject(int i, Project& pj);
+class KitBank;
+void makeFactoryProject(int i, Project& pj, const KitBank* kits = nullptr);   // kits: the card's, for a Starter that plays one
 void makeDefaultProject(Project& pj);
 void makeNewProject(Project& pj);
 void makeDemoV0(Project& pj);

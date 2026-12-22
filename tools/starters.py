@@ -21,6 +21,8 @@ lane's notes as written), or the lane's notes land off the key: TUNE adds to eve
 A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
     bpm, swing (none|light|medium|heavy), energy (low|mid|high: the resting Energy), poles ("Dust + Haunt", design 16.11; "none")
     world_a, world_b   a world's name (design T9) or null; a = {preset, knobs, hear, seed, mischief, quantize, cycle} sets slot A up
+    kit, card_kit      the factory kit it plays, by id; and, optional, a card kit (content/kits/card.json) by name, played instead when the card has
+                       it. The two have the same roles in lane order. Lanes only the card's kit has are silent without it
     bars               the Ground's length, 1..4 (a lane holds 64 steps)
     key, scale         the key's note (app/Theory.h kNoteNames, sharps) and a kScales name: the project's, when the Starter starts one (H06)
     progression        {chords, rate, stack, spread, wander}: up to 8 degrees as numerals I..VII (case is ignored: the scale gives each
@@ -34,9 +36,12 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
         notes          one per hit, repeated: scale degrees on a KEY lane, chord tones on a CHORD lane, semitones on a FREE one
         level          its LEVEL when the Starter starts a song, 0.1 dB: the mix. The kit's sound is on its role's loudness (tools/engine_presets.py
                        kits trim), so another sound on the lane keeps the mix. tests/app/test_starter_level.cpp holds them within 3 dB
-        root gate micro prob mute base range  as the lane head and steps name them (app/Model.h lim::)
+                       With a card_kit, a KEY or CHORD lane's root is the note as heard: a sound's TUNE in whole octaves is taken off it on either kit
+        bare           its LEVEL on the factory kit, in a Starter with a card_kit: what plays without the card (default: level)
+        root gate lean accent prob mute base range  as the lane head and steps name them (app/Model.h lim::). lean: the whole lane late, or early
+                       under 0, in 24ths of a step (SOURCE's LEAN). accent: how far every third step is lifted, or under 0 the beats (app/Accent.h)
         phrase         a factory phrase by name (content/phrases/factory.json), in place of hits, notes and len: the lane's SOURCE is
-                       PHRASE, so CHANNEL scrolls to the next of its kind. It carries its own gate, micro and chances, plays CHORD
+                       PHRASE, so CHANNEL scrolls to the next of its kind. It carries its own gate, timing and chances, plays CHORD
                        tones (bass, chord, arp) or KEY degrees (lead) by its kind, and is compiled in (tools/phrases.py gen again)
         chord          a chord name (app/Theory.h kChords) on every hit: a CHORD lane then plays the Ground's chord voiced, a KEY lane
                        the diatonic chord of that size on its note
@@ -49,6 +54,7 @@ import copy, json, math, os, re, sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DECK = os.path.join(REPO, "content", "deck", "cards.json")
 KITS = os.path.join(REPO, "content", "kits", "factory.json")
+CARD_KITS = os.path.join(REPO, "content", "kits", "card.json")
 PHRASES = os.path.join(REPO, "content", "phrases", "factory.json")
 TABLE = os.path.join(REPO, "firmware", "src", "app", "StarterTable.inc")
 KIT_TABLE = os.path.join(REPO, "firmware", "src", "app", "KitTable.inc")
@@ -63,10 +69,10 @@ POLES = ("Dust", "Haunt", "Glitch")
 COMBINE = {"world": "COMB_WORLD", "both": "COMB_BOTH", "agree": "COMB_AGREE", "silence": "COMB_STEPS_SILENCE"}
 FOLLOW = {"free": 0, "key": 1, "chord": 2}   # app::Follow (Theory.h)
 PHRASE_FOLLOW = {"bass": "chord", "chord": "chord", "arp": "chord", "lead": "key"}   # what a phrase's notes are (design 15); a drum kind has none
-WITH_PHRASE = ("phrase", "root", "mute", "level", "base", "range")   # all a phrase lane says: the rest is the phrase's
+WITH_PHRASE = ("phrase", "root", "mute", "level", "bare", "base", "range", "lean", "accent")   # all a phrase lane says: the rest is the phrase's
 HITS = set("Xxo.234yz_")
 LANES, MAX_STEPS, STEPS_PER_BAR, VOICES, KNOBS, CHANNELS = 10, 64, 16, 16, 4, 8   # core/Capacity.h
-NOTE, ROOT, GATE, MICRO, PROB, BASE, RANGE, KNOB = (-24, 24), (12, 108), (1, 127), (-12, 11), (0, 100), (-21, 21), (0, 14), (0, 127)
+NOTE, ROOT, GATE, LEAN, ACCENT, PROB, BASE, RANGE, KNOB = (-24, 24), (12, 108), (1, 127), (-12, 12), (-100, 100), (0, 100), (-21, 21), (0, 14), (0, 127)
 SET_COLOUR = 0x80   # app/Starters.h kSetColour
 HAND_CARDS = (3, 5)   # cards a Starter deals (the hand has a slot per lane key)
 LEVEL = (-300, 60)   # a lane's level, 0.1 dB: COLOUR LEVEL goes no higher
@@ -307,6 +313,21 @@ def kit_by_id(kits, kid):
     return next((k for k in kits.get("kits", []) if k.get("id") == kid), None)
 
 
+def card_kit(brief, errs=None, tag=""):
+    """The card's kit (content/kits/card.json) the brief names, or None."""
+    name = brief.get("card_kit")
+    k = next((k for k in json.load(open(CARD_KITS))["kits"] if k["name"] == name), None) if name is not None else None
+    if name is not None and k is None and errs is not None:
+        errs.append("%s: card_kit %r is not a kit of content/kits/card.json" % (tag, name))
+    return k
+
+
+def roles_of(kit, card):
+    """The role of each lane: the factory kit's sounds, then the ones only the card's kit has."""
+    own = [s.get("role") for s in kit.get("sounds") or []]
+    return own + [s.get("role") for s in card["sounds"]][len(own):] if card else own
+
+
 def check(deck, kits, fw):
     errs, waiting = check_kits(kits, fw), []
     for c in starters(deck):
@@ -377,8 +398,12 @@ def check(deck, kits, fw):
         lanes = b.get("lanes")
         if not isinstance(lanes, list) or not 1 <= len(lanes) <= LANES:
             errs.append("%s: lanes is a list of 1..%d" % (tag, LANES)); continue
-        if len(lanes) > len(kit.get("sounds") or []):
-            errs.append("%s: %d lanes, but kit %s has %d sounds (lane i plays sound i)" % (tag, len(lanes), kit["id"], len(kit.get("sounds") or [])))
+        card = card_kit(b, errs, tag)
+        roles = roles_of(kit, card)
+        if card and [s.get("role") for s in kit["sounds"]][:len(card["sounds"])] != roles[:len(kit["sounds"])]:
+            errs.append("%s: card kit %s has other roles than kit %s, which plays without the card" % (tag, card["name"], kit["id"]))
+        if len(lanes) > len(roles):
+            errs.append("%s: %d lanes, but its kit has %d sounds (lane i plays sound i)" % (tag, len(lanes), len(roles)))
         for i, ln in enumerate(lanes):
             lt = "%s lane %d" % (tag, i + 1)
             for key in SOUND_KEYS:
@@ -389,7 +414,7 @@ def check(deck, kits, fw):
                     errs.append("%s: no factory phrase is called %r" % (lt, ln["phrase"]))
                 for key in set(ln) - set(WITH_PHRASE):
                     errs.append("%s: %r beside a phrase (a phrase lane has %s)" % (lt, key, ", ".join(WITH_PHRASE)))
-                for k, r in (("root", ROOT), ("level", LEVEL), ("base", BASE), ("range", RANGE)):
+                for k, r in (("root", ROOT), ("level", LEVEL), ("bare", LEVEL), ("base", BASE), ("range", RANGE)):
                     if k in ln:
                         in_range(lt, k, ln[k], r, errs)
                 continue
@@ -402,7 +427,7 @@ def check(deck, kits, fw):
                 errs.append("%s: hits uses only %s" % (lt, "".join(sorted(HITS)))); hits = ""
             elif re.search(r"(^|\.)_", hits):
                 errs.append("%s: _ holds the hit before it, and there is none" % lt)
-            for k, r in (("root", ROOT), ("level", LEVEL), ("gate", GATE), ("micro", MICRO), ("prob", PROB), ("base", BASE), ("range", RANGE)):
+            for k, r in (("root", ROOT), ("level", LEVEL), ("bare", LEVEL), ("gate", GATE), ("lean", LEAN), ("accent", ACCENT), ("prob", PROB), ("base", BASE), ("range", RANGE)):
                 if k in ln:
                     in_range(lt, k, ln[k], r, errs)
             for x in ln.get("notes", []):
@@ -451,6 +476,7 @@ def table(deck, kits, fw):
     for c in starters(deck):
         b = c["brief"]
         kit = kit_by_id(kits, b["kit"])
+        roles = roles_of(kit, card_kit(b))
         bars = b["bars"]
         worlds = []
         for s in ("a", "b"):
@@ -468,7 +494,7 @@ def table(deck, kits, fw):
                 kHear(hear), "0x%xu" % setup["seed"] if "seed" in setup else "kDefaultSeed"))
         lane0 = len(lanes)
         for i, ln in enumerate(b["lanes"]):
-            snd = kit["sounds"][i]
+            snd = kit["sounds"][i] if i < len(kit["sounds"]) else {"role": roles[i], "sound": "%s's own" % b["card_kit"]}   # (silent without the card)
             note0 = len(notes)
             notes += ln.get("notes", [])
             role, autof = fw["roles"][snd["role"]]
@@ -485,16 +511,16 @@ def table(deck, kits, fw):
             hits = ln.get("hits", "")
             if on_world and comb == "COMB_WORLD":
                 hits = ""   # the world plays it alone: no steps
-            lanes.append("{Role::%s, %d, %d, %s, %d, %d, %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, %d, %d, %d},   // %s" % (
-                role, 1 if ln.get("mute") else 0, ln.get("level", 0), src, slot, ch, comb,
+            lanes.append("{Role::%s, %d, %d, %d, %s, %d, %d, %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, %d, %d, %d},   // %s" % (
+                role, 1 if ln.get("mute") else 0, ln.get("level", 0), ln.get("bare", ln.get("level", 0)), src, slot, ch, comb,
                 ln.get("len", bars * STEPS_PER_BAR), ln.get("root", 60), ln.get("gate", 16), pitch, ln.get("base", 0), ln.get("range", 0),
-                ln.get("micro", 0), ln.get("prob", 100), fw["chords"].index(ln["chord"]) if "chord" in ln else 0,
+                ln.get("lean", 0), ln.get("accent", 0), ln.get("prob", 100), fw["chords"].index(ln["chord"]) if "chord" in ln else 0,
                 cstr(hits), note0, len(ln.get("notes", [])), phrase["id"] if phrase else 0,
                 snd["sound"] + (" plays %s" % phrase["name"] if phrase else "") + (" on %s" % name + (" (not built: its steps)" if not on_world else "") if w else "")))
         pr = b["progression"]
         slots = ["{%d, %s}" % (d, "kSlotBorrow" if bor else "0") for d, bor in map(degree, pr["chords"])]
-        defs.append("    {%d, %s, %d, %d, %d, %s, %d, %d, %d, {%s}, %d, %d, {%s}, %d, %d, %d, %d, %d, {%s}},   // %s %s, %s; %s %s %s; hand %s" % (
-            c["id"], cstr(c["name"].upper()), b["kit"], b["bpm"], SWING[b["swing"]], REST[b["energy"]], bars, lane0, len(b["lanes"]), ", ".join(worlds),
+        defs.append("    {%d, %s, %d, %s, %d, %d, %s, %d, %d, %d, {%s}, %d, %d, {%s}, %d, %d, %d, %d, %d, {%s}},   // %s %s, %s; %s %s %s; hand %s" % (
+            c["id"], cstr(c["name"].upper()), b["kit"], cstr(b["card_kit"]) if b.get("card_kit") else "nullptr", b["bpm"], SWING[b["swing"]], REST[b["energy"]], bars, lane0, len(b["lanes"]), ", ".join(worlds),
             fw["notes"].index(b["key"]), fw["scales"].index(b["scale"]), ", ".join(slots), len(slots), pr.get("rate", 1),
             pr.get("stack", 0), pr.get("spread", 0), pr.get("wander", 0),
             ", ".join(str(playable(deck)[k]) for k in b["hand"]),
