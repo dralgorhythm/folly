@@ -737,6 +737,10 @@ inline const ScreenStateList& screenStates() {
         {"lean_world", [](Rig& r) { makeDemo(*r.pj); r.lane(2).lean = 12; r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2); }},
         {"lean_home", [](Rig& r) { makeDemo(*r.pj); for (int l = 0; l < app::kLanes; ++l) r.lane(l).lean = (int8_t)(12 - l % 3 * 12); r.play(6 * 375); }},
         {"lean_step", [](Rig& r) { r.lane(0).lean = 8; app::stepAt(r.pj->grounds[0], 0, 4).micro = -12; r.stepNext(); }},
+        // LILT: a lane's hits as tall as they sound, in threes on SOURCE's ring and HOME's rows, on the beats in a phrase
+        {"lilt_ring", [](Rig& r) { r.lane(0).euK = 11; r.lane(0).accent = 80; r.play(20 * 8); r.key(Key::Osc2); }},
+        {"lilt_phrase", [](Rig& r) { phraseLane(r, 49); r.lane(0).accent = -90; r.key(Key::Osc2); }},
+        {"lilt_home", [](Rig& r) { makeDemo(*r.pj); for (int l = 0; l < app::kLanes; ++l) r.lane(l).accent = (int8_t)(l % 2 ? 90 : -90); r.play(6 * 375); }},
         // SHIFT held alone (C2): the panel map, on HOME and on STEP (their own SHIFT rows); SHIFT + a turn: no map, the knobs say FAST
         {"shift_map", [](Rig& r) { r.ui->keyDown(Key::Shift); shiftMapUp(r); }},
         {"shift_map_step", [](Rig& r) { r.stepNext(); r.ui->keyDown(Key::Shift); shiftMapUp(r); }},

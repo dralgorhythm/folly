@@ -3,6 +3,7 @@
 
 #include <math.h>
 
+#include "app/Accent.h"
 #include "app/Fmt.h"
 #include "app/Lean.h"
 #include "app/Params.h"
@@ -71,6 +72,16 @@ int sampleOf(const Project& pj, int lane);
 int slcMode(const Project& pj, int lane);
 // LEAN in a picture whose steps are `pitch` px apart: how far right of their lines a lane's hits stand (left: below 0)
 inline int leanPx(const Project& pj, const LaneHead& ln, int lane, int pitch) { return leanOf(pj, ln, lane) * pitch / cap::kTicksPerStep; }
+// ACCENT (LILT) in a picture: how loud, 1..127, a hit of `vel` on the lane's step `i` shows in the pass being played (stopped: the first from PLAY)
+struct Lift {
+    int amount;        // LaneHead::accent
+    uint32_t first;    // the pass's first step, counted from PLAY
+    int of(int i, int vel) const { return amount ? (int)(accented(amount, first + (uint32_t)i, (float)vel * (1.0f / 127.0f)) * 127.0f + 0.5f) : vel; }
+};
+inline Lift liftOf(const TransportView& tp, const LaneHead& ln) {
+    const int n = ln.len ? ln.len : 1;   // (+ 12 n: never under 0, and the threes and the beats fall where they did)
+    return {ln.accent, tp.playing && tp.gstep >= 0 && tp.shownStep >= 0 ? (uint32_t)(tp.gstep + 12 * n - tp.shownStep % n) : 0u};
+}
 int stepPitches(const Project& pj, const LaneHead& l, bool smp, const StepView& st, int* out);
 
 template <int N>
