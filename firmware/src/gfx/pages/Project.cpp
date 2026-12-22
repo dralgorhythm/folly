@@ -111,7 +111,7 @@ static void drawExport(Canvas& cv, const Ui& ui, uint32_t acc) {
         cv.text(F::kDisplay700_22, kExX, 99, t.c_str(), acc);
         t.clear();
         t.num(g.bars).add(g.bars == 1 ? " bar" GLYPH_DOT : " bars" GLYPH_DOT).num(app::bpmOf(pj, g)).add(" BPM");
-        if (!pj.rowLen) t.add(GLYPH_DOT "no song on DECK");   // (why it is a Ground)
+        if (!pj.rowLen) t.add(GLYPH_DOT "SONG page empty");   // (why it is not THE SONG)
     }
     cv.text(F::kMono400_16, 224, 102, t.c_str(), kInk);
     static const char* const kAbout[kExportKinds] = {"one stereo WAV, effects and all", "a WAV per lane, with its effects", "a MIDI file, a track per lane"};
