@@ -44,6 +44,12 @@ void startView(worlds::SlotView& v, const worlds::WorldDesc& d, const uint8_t* k
     for (int i = 0; i < cap::kReadings; ++i) v.readings[i] = out.readings[i];
 }
 
+// Energy's ghosts: a channel whose hits rank over the Energy playing still flashes in its scene, but greyed, and turns solid as Energy lets it sound.
+uint32_t ghost(uint32_t c) {
+    constexpr uint32_t kGrey = 0x6c6c70, kLow7 = 0x7f7f7f, kLow6 = 0x3f3f3f;
+    return (c >> 2 & kLow6) + (kGrey >> 1 & kLow7) + (kGrey >> 2 & kLow6);   // a quarter of the lane's colour
+}
+
 void frame(const app::ViewSource& ui, void* st) {
     State& s = *new (st) State();
     int slot = 0;
@@ -52,7 +58,7 @@ void frame(const app::ViewSource& ui, void* st) {
     s.slot = (int8_t)slot;
     for (int ch = 0; ch < cap::kWorldChannels; ++ch) {
         const int l = ui.worldLane(slot, ch);
-        s.lane[ch] = l < 0 ? 0 : app::kPartHex[l];
+        s.lane[ch] = l < 0 ? 0 : worlds::sounds(s.v.rank[ch], ui.worldEnergy()) ? app::kPartHex[l] : ghost(app::kPartHex[l]);
     }
     s.choosing = ui.worldChoosing(gives);
     s.gives = (int8_t)gives;

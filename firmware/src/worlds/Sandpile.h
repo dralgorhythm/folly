@@ -57,6 +57,7 @@ struct State {
     uint8_t  aim;            // the cell the next grain will land in, or kNoAim
     uint8_t  aimIn;          // steps until it does, 1..kAimSteps
     uint8_t  aimAge;         // steps the hopper has known (saturates)
+    uint8_t  flung;          // ticks since Mischief last threw a grain (saturates): the lizard leaps
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Sandpile state over the world cap");
 
