@@ -13,6 +13,7 @@
 #include "CardLib.h"
 #include "PresetHost.h"
 #include "HostServices.h"
+#include "app/Starters.h"
 #include "app/CostBridge.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
@@ -434,6 +435,24 @@ static void testRowFace() {
     ok(r.pj->rowLen == 3 && r.pj->row[0].ground == 1 && has(r.toast(), "UNDONE: SLOT 1 REMOVED"), "UNDO brings the removed slot back: " + r.toast());
     r.key(Key::Clear);
     ok(r.pj->rowLen == 2 && r.pj->row[0].ground == 8, "and it can go again");
+    {   // the fourth knob picks a Starter; SHIFT + OK deals it onto the picked slot's Ground: the Ground only, and UNDO takes it back
+        ok(r.label(3) == "STARTER" && r.val(3) == kStarters[0].name, "the fourth knob is STARTER: " + r.val(3));
+        r.turn(3, 2); r.turn(3, -1);
+        ok(r.val(3) == kStarters[1].name, "it scrolls the Starters by name: " + r.val(3));
+        const int g = r.pj->row[r.ui->rowCursor()].ground;
+        const std::unique_ptr<Project> was(new Project(*r.pj));
+        r.shiftKey(Key::Ok);
+        Str<32> want;
+        want.ch('G').num(g + 1).add(" FROM ").add(kStarters[1].name);
+        ok(r.pj->rowLen == was->rowLen && has(r.toast(), want.c_str()), "SHIFT + OK deals it and adds no slot: " + r.toast());
+        ok(r.pj->grounds[g].bpm == kStarters[1].bpm && r.pj->grounds[g].bars == kStarters[1].bars && memcmp(&r.pj->grounds[g], &was->grounds[g], sizeof(Ground)) != 0, "that Ground is the Starter's");
+        bool others = true;
+        for (int i = 0; i < kGrounds; ++i) others = others && (i == g || !memcmp(&r.pj->grounds[i], &was->grounds[i], sizeof(Ground)));
+        ok(others && !memcmp(r.pj->sounds, was->sounds, sizeof was->sounds) && !memcmp(r.pj->hand, was->hand, sizeof was->hand) && r.pj->key == was->key && r.pj->scale == was->scale && r.pj->kit == was->kit,
+           "no other Ground, and not the sounds, the hand, the key, the scale or the kit");
+        r.key(Key::SongK);
+        ok(!memcmp(&r.pj->grounds[g], &was->grounds[g], sizeof(Ground)) && has(r.toast(), "UNDONE"), "UNDO brings the Ground back: " + r.toast());
+    }
     // PLAY here plays the song from the cursor; elsewhere the Ground on show
     for (int g = 0; g < kGrounds; ++g) { r.pj->sounds[0].engine = core::unit::Drum; laneEd(*r.pj, g, 0).st[0].ov = 1; }   // (something to play)
     r.key(Key::Down);
@@ -455,6 +474,16 @@ static void testRowFace() {
     r.key(Key::Glob);
     r.ui->keyDown(Key::Glob); r.tap(2); r.ui->keyUp(Key::Glob);
     ok(r.pj->row[1].ground == 9 && has(r.toast(), "STOP FIRST"), "playing, the ring and a lane key rewrite nothing: " + r.toast());
+    {   // playing: the Ground the sequencer is in is not rebuilt under it; another Ground is
+        const std::unique_ptr<Project> was(new Project(*r.pj));
+        r.shiftKey(Key::Ok);   // (the cursor is on slot 2, which is playing)
+        ok(!memcmp(&r.pj->grounds[9], &was->grounds[9], sizeof(Ground)) && has(r.toast(), "STOP FIRST"), "a Starter is not dealt onto the Ground that is playing: " + r.toast());
+        r.key(Key::Up);
+        const int g = r.pj->row[0].ground;
+        r.shiftKey(Key::Ok);
+        ok(g != r.tp.pat && memcmp(&r.pj->grounds[g], &was->grounds[g], sizeof(Ground)) != 0 && r.tp.playing, "but onto another slot's Ground it is, and the song plays on: " + r.toast());
+        r.key(Key::Down);
+    }
     r.key(Key::Play);
     r.key(Key::Glob);
     ok(r.ui->mode() == Mode::Play, "the ring again goes home");
