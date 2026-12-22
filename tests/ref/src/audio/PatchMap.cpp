@@ -246,7 +246,7 @@ void CathodePart::set(int v, int key, const Patch& P) {
         case PG_FLT1 * 8 + 6: t.setHpf(p[PG_FLT1][6] > 0 ? cutHz(p[PG_FLT1][6]) / 8.0f : 0.0f); break;
         // MIX F1/F2: CATHODE's balance is a mixer (0 = both at unity, +1 = filter 2 alone); the knob runs from both to filter 2 alone
         case PG_FLT1 * 8 + 7: t.setFilterBalance(u01(p[PG_FLT1][7])); break;
-        // ---- FILTER 2 (KEYTRK and ENV AMT have no CATHODE counterpart for filter 2: docs/PATCH_MAP.md)
+        // ---- FILTER 2 (KEYTRK and ENV AMT have no CATHODE counterpart for filter 2: tests/ref/PATCH_MAP.md)
         case PG_FLT2 * 8 + 0:
             t.editFilter2([&](CathodeFilterBank& b) noexcept { b.setFilterMode(static_cast<FilterMode>(P.f2)); });
             mv.refreshF2();   // a model swap moves which core the cutoff reaches: push F2's cutoff and Q again
@@ -258,7 +258,7 @@ void CathodePart::set(int v, int key, const Patch& P) {
         case PG_FLT2 * 8 + 3: t.setFilter2Drive(u01(p[PG_FLT2][3])); break;
         case PG_FLT2 * 8 + 4: t.setFilterRoute(p[PG_FLT2][4] ? CathodeVoiceStage::FilterRoute::Parallel : CathodeVoiceStage::FilterRoute::Series); break;
         case PG_FLT2 * 8 + 5: t.setFilter2On(p[PG_FLT2][5] != 0); break;
-        // ---- GRIT (WOW has no CATHODE counterpart: the converter's DRIFT is the closest; docs/PATCH_MAP.md)
+        // ---- GRIT (WOW has no CATHODE counterpart: the converter's DRIFT is the closest; tests/ref/PATCH_MAP.md)
         case PG_GRIT * 8 + 0: mv.setBaseBitDepth((float)p[PG_GRIT][0]); break;
         case PG_GRIT * 8 + 1: t.setCompanding(u01(p[PG_GRIT][1])); break;
         case PG_GRIT * 8 + 2: mv.setBaseConverterRate((1.0f + u01(p[PG_GRIT][2]) * 43.1f) * 1000.0f); break;

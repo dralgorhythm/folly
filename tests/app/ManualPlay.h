@@ -131,7 +131,7 @@ class Reader : public Rig {
         for (int e = 0; e < 8; ++e) {
             const char* on = cells_[e].label.c_str();
             const size_t n = strlen(label);
-            if (!strncmp(on, label, n) && (!on[n] || (on[n] == ' ' && isdigit((unsigned char)on[n + 1])))) return e;   // (CARD 1, LEVEL 3: the same knob, on that one)
+            if (!strncmp(on, label, n) && (!on[n] || (on[n] == ' ' && isdigit((unsigned char)on[n + 1 + (on[n + 1] == 'G')])))) return e;   // (CARD 1, LEVEL 3, TEMPO G2: the same knob, on that one)
         }
         return -1;
     }
@@ -884,7 +884,7 @@ void readSong() {
     r.at("A Ground can have a tempo of its own.");
     while (r.ui->rowCursor() > 1) r.press("LANE UP");
     const int songs = r.pj->bpm;
-    r.turnTo("TEMPO", "OWN", 1);
+    r.turnTo("TEMPO", "SONG", -1); r.turnTo("TEMPO", "OWN", 1);
     Ground& paced = r.pj->grounds[r.pj->row[1].ground];
     r.is(paced.bpm == songs, "what is heard now");
     paced.bpm = (uint16_t)(songs + 20);
@@ -925,6 +925,17 @@ void readExport() {
     r.press("PROJECTS"); r.hold("SHIFT"); r.turn("ROW", 2); r.letGo("SHIFT"); r.is(r.ui->projSub() == 2, "EXPORT");
     r.at("starts, and {{key:STOP}} gives up");
     r.press("OK"); r.is(r.ui->exporting(), "it starts"); r.press("STOP"); r.is(r.sv.exportCancels, "it gives up");
+}
+
+void readShow() {
+    Reader r("show");
+    const int was = r.pj->rowLen;
+    r.at("press {{key:OK}} twice");
+    r.press("INFO"); r.press("FACE ON"); r.press("OK"); r.is(!r.ui->showing(), "once only asks"); r.press("OK"); r.is(r.ui->showing() && r.tp.playing, "the demo plays");
+    r.at("Touch any key or knob");
+    r.bars(2); r.press("MIX"); r.is(!r.ui->showing() && !r.tp.playing && r.pj->rowLen == was, "the song is back"); r.is(r.ui->mode() == Mode::Info, "and the touch opened nothing");
+    r.press("UNDO"); r.is(!r.ui->showing(), "UNDO is a key again");
+    r.not_here("key:PRINT", "it has nothing to keep");
 }
 
 void readMidi() {
@@ -978,7 +989,7 @@ void playTheManual() {
     readHome(); readStep(); readTracker(); readSource(); readWorlds(); readEnergy(); readHarmony();
     readSounds(); readEngines(); readPrism(); readSampler(); readRecording(); readColour(); readListen();
     readMix(); readFx(); readPerform();
-    readProjects(); readSong(); readExport(); readMidi(); readCard(); readCards();
+    readProjects(); readSong(); readExport(); readShow(); readMidi(); readCard(); readCards();
     for (const ManualChapter& c : manual()) ok(c.played || c.lines.empty() || c.id == "what", "the manual's chapter " + c.id + " names keys or knobs, and nothing plays it");   // (`what` shows how a key is written)
 }
 

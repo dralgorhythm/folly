@@ -239,6 +239,27 @@ int main() {
         CHECK(one.h.sounding(0) == 4);
     }
 
+    {   // a chord on the lane's spare: its notes share one copy, a later spare never reaches them, and the copy goes with its last voice
+        const auto two = [&](bool chord, bool move) {
+            audio::VoicePool pool;
+            pool.init(cap::kVoices);
+            audio::EngineLanes h;
+            h.init(kSr, &pool, nullptr, nullptr);
+            h.bind(0, &fake::kDesc, poly.engine, poly.colour, 4, 1);
+            Values other = poly;
+            other.engine[0] = 900;
+            h.compileSpare(0, other.engine);
+            h.start(0, hit(0), nullptr, true);
+            if (!chord) h.compileSpare(0, other.engine);   // the same values built again: a copy of its own
+            h.start(0, hit(0), nullptr, true);
+            if (move) h.compileSpare(0, poly.engine);
+            std::vector<float> out;
+            run(h, 0, 4096, &out);
+            return out;
+        };
+        CHECK(two(true, false) == two(false, false) && two(true, true) == two(true, false));
+    }
+
     {   // locks: a note with its own values gets its own patch and sounds different; the patch is freed with its voice
         audio::VoicePool pool;
         pool.init(cap::kVoices);

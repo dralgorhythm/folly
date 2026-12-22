@@ -1,12 +1,6 @@
 # Exporting a song
 
-PROJECT's third view (press INFO until EXPORT is lit) makes files of a song. B1 picks the song, B2 picks what to make, and OK starts. STOP gives up.
-
-| B2 | What it makes |
-|---|---|
-| SONG WAV | The whole song: stereo, 16-bit, 44.1 kHz, effects and all, with the effects' tail. |
-| STEMS | A WAV for each lane that plays. Each starts at the start of the song, so they line up in any editor. |
-| MIDI FILE | A Standard MIDI File, type 1: a tempo track and a track for each lane. |
+EXPORT is the last row of PROJECTS: the whole mix as a WAV, a WAV for each lane (STEMS), or a MIDI file of the notes. How to use it: the manual. This page is what a file holds and why.
 
 The files go to the card in `Export/<project>/`, as `Song 1.wav`, `Song 1 lane 08 Kick 808.wav` and `Song 1.mid`. A file already there is never touched: the new one becomes `Song 1 (2).wav`.
 
@@ -20,7 +14,7 @@ A stem is the whole song again with one lane let through. The sequencer still pl
 
 ## MIDI
 
-The notes come from the real sequencer, run on its own and quicker than time, so Euclid rhythms, tapped steps, chords, strums, arpeggios, swing and the scale are in the file as they play. A step with a PROB plays or not once, the same each time the file is made. A synth lane's notes are the notes. Each lane's notes are what its MIDI out sends, from PROJECT's MIDI view: a synth lane plays its notes, a drum lane alone on a channel plays its MIDI note moved by the step's pitch, and a lane on a shared channel is always its trigger note. Each track is on the lane's channel, or a channel of its own if the lane's MIDI is off, and runs to the song's end, rests included. A repeated note ends before it starts again, as at the socket. Locks are not in the file. A file holds 24,000 notes at most, on a 480 PPQ grid, and a song with more says so. What plays plays on while the file is made, which takes a moment.
+The notes come from the real sequencer, run on its own and quicker than time, so Euclid rhythms, tapped steps, chords, strums, arpeggios, swing and the scale are in the file as they play. A step with a PROB plays or not once, the same each time the file is made. A synth lane's notes are the notes. Each lane's notes are what its MIDI out sends: a synth lane plays its notes, a drum lane alone on a channel plays its MIDI note moved by the step's pitch, and a lane on a shared channel is always its trigger note. Each track is on the lane's channel, or a channel of its own if the lane's MIDI is off, and runs to the song's end, rests included. A repeated note ends before it starts again, as at the socket. Locks are not in the file. A file holds 24,000 notes at most, on a 480 PPQ grid, and a song with more says so. What plays plays on while the file is made, which takes a moment.
 
 ## On the card
 

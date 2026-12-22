@@ -135,6 +135,22 @@ void takerig::testPedal() {
     ok(down == away && up == home, "played back it goes there and comes home: " + std::to_string(down) + ", " + std::to_string(up));
     q.stop();
     ok(at(q) == home, "and at STOP it is home");
+    {   // UNDO and REDO with the pedal parked on the knob the song has: its value, and the song's, are nobody's
+        const std::unique_ptr<Project> clean(new Project(*q.pj));
+        q.home(); q.ui->keyDown(Key::StepK); q.key(viewOf(Place::Colour).key); q.ui->turn(0, -6); q.ui->keyUp(Key::StepK);
+        q.rest(300); q.songPage(); q.key(Key::Play);
+        q.to(12); const int song = at(q);
+        q.pedal(90); const int parked = at(q);
+        ok(q.tp.knobs.n && parked != song, "the pedal over the song's value: " + std::to_string(song) + ", " + std::to_string(parked));
+        q.with(Key::Mute, 2); q.to(18);
+        q.key(Key::SongK); q.to(20);
+        ok(at(q) == parked && !q.pj->sounds[1].mute, "UNDO takes the mute back and leaves the pedal where it is: " + std::to_string(at(q)));
+        q.shiftKey(Key::SongK); q.to(22); q.key(Key::SongK); q.to(24);
+        q.pedal(0); q.to(26);
+        q.stop(); q.rest(300);
+        ok(!memcmp(q.pj->sounds, clean->sounds, sizeof q.pj->sounds), "and all is home at the end: " + std::to_string(at(q)) + ", not " + std::to_string(home));
+        ok(!memcmp(q.pj->grounds, clean->grounds, sizeof q.pj->grounds), "the Grounds too");
+    }
     r.rec(); r.to(8); r.pedal(127); r.to(12);
     r.home(); r.key(viewOf(Place::Colour).key); r.ui->turn(0, -1);
     r.to(16); r.pedal(0); r.to(20);

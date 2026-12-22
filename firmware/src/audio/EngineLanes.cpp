@@ -26,6 +26,7 @@ void EngineLanes::init(float sampleRate, VoicePool* pool, const SharedTables* ta
         L.ctx = engines::HitCtx{sampleRate, tables, samples, L.arena, banks_};
         colour::reset(L.cs);
     }
+    for (Lane& L : lanes_) L.shared = -1;
     for (Locked& k : locked_) k.lane = -1;
 }
 
@@ -126,6 +127,7 @@ void EngineLanes::unlock(Lane& L, Slot& s) {
     s.patch = -1;
     for (const Slot& o : L.slots) if (o.v && o.patch == k) return;   // (a kept one its other notes still play)
     locked_[k].lane = -1;
+    if (L.shared == k) L.shared = -1;
 }
 
 DBOY_COLD void EngineLanes::keepPatch(int lane) {
@@ -169,7 +171,8 @@ void EngineLanes::releaseAll(int lane) {
 }
 
 const engines::EngineDesc* EngineLanes::compileSpare(int lane, const int16_t* values) {
-    const Lane& L = lanes_[lane];
+    Lane& L = lanes_[lane];
+    L.shared = -1;   // (what the last chord plays is no copy of the next one's)
     const engines::EngineDesc* d = L.d;   // (read once: the interrupt may rebind the lane meanwhile)
     if (d) d->compile(values, L.ctx, spare_[lane].b);
     return d;
@@ -238,16 +241,22 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
             else pool_->give(v, &L, pick, &foreign);
         }
         if (own < 0) {
-            memset(v, 0, VoicePool::kBytes);   // C3: the pool zeroes a voice when it binds it to an engine; all-zero is idle for every engine
+            memset(v, 0, L.d->voiceBytes);   // C3: the pool zeroes a voice when it binds it to an engine; all-zero is idle for every engine
             L.slots[pick].v = v;
         }
     }
     Slot& s = L.slots[pick];
     unlock(L, s);
     if (locked || spare) {   // the note's own patch; with every one taken (each voice holds one) it plays the lane's
-        const int k = freeLocked();
-        if (k >= 0) {
-            if (spare) memcpy(locked_[k].p.b, spare_[lane].b, sizeof(PatchBuf));   // made a step ahead (P11)
+        const bool same = spare && L.shared >= 0 && L.sharedShed == L.shedEngine;   // the chord's note before this one brought it in
+        const int k = same ? L.shared : freeLocked();
+        if (same) s.patch = (int8_t)k;
+        else if (k >= 0) {
+            if (spare) {   // made a step ahead (P11)
+                memcpy(locked_[k].p.b, spare_[lane].b, L.d->patchBytes);
+                L.shared = (int8_t)k;
+                L.sharedShed = L.shedEngine;
+            }
             else L.d->compile(locked, L.ctx, locked_[k].p.b);
             if (L.shedEngine && L.d->shed) L.d->shed(locked_[k].p.b, L.shedEngine);
             locked_[k].lane = (int8_t)lane;
