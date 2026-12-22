@@ -85,7 +85,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | SOURCE world | 33 | the world's small face on the lane that plays it, and the lane's last pass |
 | SONG roll | 45 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | LISTEN meters | 29 | four needles swinging the whole of their reach, and what each listens to moving under it |
-| HARMONY keys | 96 | nothing moves inside a bar; at a bar line with a new chord the pad, two panels and the keys do, once (mean 1) |
+| HARMONY keys | 122 | nothing moves inside a bar; at a bar line with a new chord the pad, two panels and the keys do, once (mean 1) |
 | WORLD ringing | 25 | S03 Bell Tower: a row slides the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the lead itself is static |
 | WORLD loom | 151 | S05 Warp and Weft: the shuttle flies across in half a step laying the weft, over a warp that never changes (mean 25); the worst is the bar's wind-on, which rolls the cloth down over one step (L19 aim ~60: over) |
 | WORLD aftershock | 45 | S02 Echo Hall: four balls bounce along the chalkboard (mean 45 by film, 16 here), each landing throws chalk; the newest roll's dotted path dims as its ball flies it |

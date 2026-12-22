@@ -12,6 +12,7 @@
 
 
 #include "PresetHost.h"
+#include "app/KitSwap.h"
 #include "app/Model.h"
 #include "app/Roles.h"
 #include "app/SampleLib.h"
@@ -533,6 +534,58 @@ static void testPedalParked(SampleLib* lib) {
     int blocks = 0;
     while (r.tp.temp.spread && blocks < 100) { r.run(1); ++blocks; }
     ok(blocks == kTurned, "a pedal's move is followed a lane a block: " + std::to_string(blocks));
+}
+
+// The song's kit and its knobs hold from the downbeat: the slot's first beat sounds as its others do, with another engine, with the same engine's
+// knobs turned, and with a knob the song moves there.
+static void testSlotDownbeat(SampleLib* lib) {
+    for (const bool pedal : {false, true}) for (const char* what : {"another engine", "the same engine", "a song's knob"}) {   // (a pedal on the move all along, too)
+        const bool knob = what[0] == 'a' && what[1] == ' ';
+        InstRig r(lib);
+        Project& pj = *r.pj;
+        makeNewProject(pj);
+        makeSound(pj.sounds[0], core::unit::Drum, engines::paramsOf);
+        for (int l = 0; l < kLanes; ++l) pj.sounds[l].mute = l != 0;
+        for (Ground& g : pj.grounds) g.bars = 1;
+        pj.grounds[0].lanes[0].len = 16;
+        for (int i = 0; i < 16; i += 4) {
+            StepCore& c = stepAt(pj.grounds[0], 0, i);
+            c.flags |= kStepOn;
+            c.vel = 110;
+        }
+        const engines::EngineDesc* d = engines::find(core::unit::Drum);
+        const auto turned = [&](int p) { return (int16_t)((d->params[p].hi + pj.sounds[0].params[p]) / 2); };
+        const std::unique_ptr<Kit> staged(new Kit), own(new Kit);
+        staged->fx = pj.fx;
+        staged->kit = 1;
+        for (int l = 0; l < kLanes; ++l) staged->sounds[l] = pj.sounds[l];
+        if (what[1] == 'n') makeSound(staged->sounds[0], core::unit::Fm, engines::paramsOf);
+        else for (int p = 0; p < d->nParams; ++p) staged->sounds[0].params[p] = turned(p);
+        pj.rowLen = 0;
+        pj.nRowEvents = 0;
+        pj.moves.n = 0;
+        rowSlotInsert(pj, 0, 0);
+        rowSlotInsert(pj, 1, 0);
+        if (knob) for (int p = 0; p < 8; ++p) moveSet(pj.moves, moveOf(1, 0, SongKnob{core::unit::Drum, MoveKind::Sound, (uint8_t)p, 0}, turned(p)));   // more than one line sets at once
+        else pj.row[1].kit = 2;
+        r.tp.kit.staged = staged.get();
+        r.tp.songKit.home = own.get();
+        r.tp.songKit.ready = 2;
+        r.tp.startRow = 0;
+        r.tp.songPlaying = 1;
+        r.tp.playing = 1;
+        r.tp.playGen = 1;
+        const double beat = 60.0 / pj.bpm * 44100.0;
+        r.tp.temp.held = r.tp.temp.pedal = pedal;
+        for (int b = (int)(8 * beat / 32) - 4; b > 0; --b) { r.tp.temp.spread = pedal; r.run(1); }
+        const auto level = [&](int b) {   // of beat b's first 100 ms
+            double e = 0;
+            for (size_t i = (size_t)(b * beat), end = i + 4410; i < end; ++i) e += r.L[i] * r.L[i];
+            return std::sqrt(e / 4410);
+        };
+        ok(level(5) > 1e-3 && std::fabs(level(4) / level(5) - 1) < 0.01 && std::fabs(level(3) / level(5) - 1) > 0.04,
+           std::string("the slot's downbeat plays ") + what + (pedal ? " under a pedal" : "") + ": " + std::to_string(level(3)) + " | " + std::to_string(level(4)) + ", then " + std::to_string(level(5)));
+    }
 }
 
 // Effects off for one Ground (M23): Ground 1 with all of them off sounds as a project that uses none, Ground 2 plays them.
@@ -3238,6 +3291,7 @@ int main() {
     testFxOff(&lib);
     testColourTurned(&lib);
     testPedalParked(&lib);
+    testSlotDownbeat(&lib);
     testLaneMeters(&lib);
     testReviewFindings(&lib);
     testMidi(&lib);

@@ -87,6 +87,8 @@ class Sequencer {
     int pending() const { return q_.count(); }
     // A step line falls in the block of `frames` that comes next: the dearest one there is, so what can wait does (audio interrupt).
     bool lineAhead(int frames) const { return running_ && tp_.gstep >= 0 && ticks_.sampleOfStep((uint32_t)(tp_.gstep + 1)) < (double)clock_ + frames; }
+    // The last block's step line changed the sounds (a kit, a knob of the song's): its notes are for what is bound after it.
+    bool soundsLanded() const { return soundsLanded_; }
     int landingsWaiting() const { return tp_.due.waiting(); }   // taken from Transport::landings, not landed yet
     // The Energy level (app/Energy.h) this step plays at: what a world hit's rank and a step's window are cut against. Set at each step line.
     int energyLevel() const { return energy_; }
@@ -379,6 +381,7 @@ class Sequencer {
     RowCursor row_;
     bool rowOn_ = false, rowAside_ = false;
     bool rowEnters_ = false;   // PLAY, a jump, or round again: rowEnter at the next step line
+    bool soundsLanded_ = false;
     void knobsGlide(int frames);
     uint8_t knobSlot_ = 0;     // the slot whose knob moves are held
     bool rowFill_ = false;     // FILL is down and the row holds it

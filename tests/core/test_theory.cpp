@@ -206,6 +206,8 @@ static void testFollow() {
        "CHORD's 0 is the root: A, then F");
     ok(followNote(Follow::Chord, 1, 57, minor, 5, kTriad) == 69 && followNote(Follow::Chord, 3, 57, minor, 5, kTriad) == 77,
        "CHORD counts chord tones, wrapping up an octave");
+    ok(chordRoot(57, 0, 1) == 59 && chordRoot(57, 0, 6) == 68 && chordRoot(57, minor, 1) == degreeNote(57, minor, 1),
+       "SCALE OFF: the II of A is on B, as MAJOR's, not a semitone up");
 }
 
 static void testStray() {

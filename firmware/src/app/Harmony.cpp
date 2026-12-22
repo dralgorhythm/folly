@@ -113,8 +113,7 @@ DBOY_COLD void Harmony::deal(HeardChord& c, int gi, core::Tick at, const HeardCh
 DBOY_COLD void Harmony::dealTones(HeardChord& c) {
     c.pscale = pj_.scale;
     c.scale = (uint8_t)((c.flags & kChordBorrow) ? parallelScale(pj_.scale) : pj_.scale);
-    const int sc = scaleSteps(c.scale) == 12 ? kScaleMajor : c.scale;   // (OFF stacks MAJOR's chords: diatonicChord)
-    c.root = degreeNote(0, sc, c.degree);
+    c.root = chordRoot(0, c.scale, c.degree);
     diatonicChord(c.scale, c.degree, kMaxChordNotes, c.iv);
     c.serial = nextSerial();   // (new tones: a lane's led voicing is led again)
 }
