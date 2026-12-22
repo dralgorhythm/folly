@@ -92,7 +92,7 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Snare, 0, 5, 5, SRC_WORLD, 0, 0, COMB_AGREE, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "....x.......4...", "", 206, 0, 0},   // Drum/CLAP on Traffic
     {Role::Hat, 0, -40, -40, SRC_WORLD, 0, 1, COMB_BOTH, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "x.x.x.x.x.3.x.x.x.x.x.x.4.x.x2x.", "", 206, 0, 0},   // Metal/CLOSED HAT on Traffic
     {Role::Chord, 0, 10, 10, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 48, 2, 0, 0, 0, 0, 100, 2, "x.......x.......x.......x.....x.", "", 206, 0, 0},   // Prism/HYPER
-    {Role::Bass, 0, -50, -50, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 16, 2, 0, 0, 0, 0, 100, 0, "", "", 206, 0, 53},   // Prism/SAW BASS plays 808 SLIDE
+    {Role::Bass, 0, -20, -20, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 16, 2, 0, 0, 0, 0, 100, 0, "", "", 206, 0, 53},   // Prism/SAW BASS plays 808 SLIDE
     {Role::Lead, 0, -5, -5, SRC_STEPS, 0, 0, COMB_WORLD, 32, 72, 16, 1, 0, 0, 0, 0, 100, 0, "", "", 206, 0, 28},   // FM/BELL plays MINOR HOOK
     {Role::Kick, 0, -111, -111, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 0, 0, 0, 0, 0, 100, 0, "", "....-.......-.-.", 206, 0, 56},   // Drum/KICK plays PUMP KICK
     {Role::Snare, 0, -31, -31, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 0, 0, 0, 0, 0, 100, 0, "....xo.x.oxox.xx", ".....!.+.+!+..+!", 206, 0, 0},   // Drum/CLAP
