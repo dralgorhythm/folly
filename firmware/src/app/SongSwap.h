@@ -31,8 +31,9 @@ struct SongSwapLog {
 namespace songswap {
 
 // `n` bytes change places. (A small buffer on the stack: the interrupt's is short.)
+constexpr size_t kExchangeChunk = 128;
 inline void exchange(void* a, void* b, size_t n) {
-    uint8_t t[128];
+    uint8_t t[kExchangeChunk];
     auto* x = static_cast<uint8_t*>(a);
     auto* y = static_cast<uint8_t*>(b);
     while (n) {
