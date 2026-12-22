@@ -136,6 +136,8 @@ class BoardServices : public app::Services {
         instrument.previewPreset(part, preset);
     }
     void busy(app::Toast msg) override { showBusy(msg); }
+    bool readControllers(char* text, size_t cap) override { return board::card.readIfPresent("CATHODE/MIDI.TXT", text, cap); }
+    bool writeControllers(const char* text, size_t n) override { return !gRun && board::card.writeText("CATHODE/MIDI.TXT", text, n); }
 #if DBOY_DIM
     const app::Brightness* brightness() override { return &dimmer.now(); }
     void setBrightness(const app::Brightness& b) override { dimmer.set(b); }
@@ -161,6 +163,7 @@ class BoardServices : public app::Services {
         gKeep.lastMs = HAL_GetTick() - t0;
         if (gKeep.lastMs > gKeep.maxMs) gKeep.maxMs = gKeep.lastMs;
         if (ok) ++gKeep.kept;
+        if (ok) app::presetsWriteIndex();   // (once after the library changed: a start may not write, and somebody who never saves would wait for it at every one)
         gKeep.inPass = true;
         return ok;
     }
@@ -225,6 +228,7 @@ class BoardServices : public app::Services {
     void slotOn(int slot, bool on) override { instrument.slotOn(slot, on); }
     void insertOn(int lane, bool on) override { instrument.insertOn(lane, on); }
     void stopAllSound() override { instrument.stopAllSound(); }
+    void quiet() override { beforeLoad(); }
 
    private:
     // the sample cache is refilled for the new project: nothing may be playing from it. The audio interrupt takes the stop

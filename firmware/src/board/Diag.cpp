@@ -71,6 +71,7 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
         "optsr2=0x%08lx cpufreq_boost=%lu tcm_axi_shared=%lu\r\n"
         "fpdscr=0x%08lx fz=%lu dn=%lu\r\nisr_fpscr=0x%08lx fz=%lu dn=%lu\r\n"
         "audio_blocks=%lu load_last=%lu.%lu%% load_avg_since_boot=%lu.%lu%% load_max=%lu.%lu%% overruns=%lu i2s_overruns=%lu i2s_underruns=%lu degrade=%d\r\n"
+        "late_blocks=%lu block_gap_us_max=%lu\r\n"
         "lcd_present_us_last=%lu lcd_present_us_max=%lu lcd_tiles_last=%lu\r\n"
         "sdram_free_kb=%lu late_allocs=%lu late_bytes=%lu\r\n"
         "stack_at=0x%08lx stack_free_min=%lu\r\n"
@@ -88,6 +89,7 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
         (unsigned long)(avg / 10), (unsigned long)(avg % 10), (unsigned long)(mx / 10), (unsigned long)(mx % 10),
         (unsigned long)audioEngine.stats.overruns, (unsigned long)audioEngine.i2sOverruns, (unsigned long)audioEngine.i2sUnderruns,
         instrument.degradeLevel(),
+        (unsigned long)audioEngine.late.count, (unsigned long)(audioEngine.late.gapMax / (SystemCoreClock / 1000000u)),
         (unsigned long)lcd.lastPresentUs, (unsigned long)presentMaxUs, (unsigned long)lcd.tilesSent,
         (unsigned long)(memory::sdramHeapBytesFree() / 1024u), (unsigned long)memory::sdramHeapLate().count, (unsigned long)memory::sdramHeapLate().bytes,
         (unsigned long)(uintptr_t)_estack, (unsigned long)stackFreeBytes(),
@@ -103,6 +105,13 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
         DBOY_STACK_DTCM, DBOY_NVIC_AUDIO_ALONE, DBOY_SD_CLKDIV, DBOY_SD_FLOW, DBOY_CPU_520, FX_HALF_RATE,
         (unsigned long)gLcdPassUs);
     if (n > 0 && n < (int)cap) n += knobReport(t + n, cap - n);
+#if DBOY_LCD_ID
+    if (n > 0 && n < (int)cap) {
+        const Lcd::Id& p = lcd.id;
+        n += snprintf(t + n, cap - n, "lcd_id da=%04x/%04x db=%04x/%04x dc=%04x/%04x format=%04x/%04x (0x55 in the last says reading works)\r\n",
+                      p.id1[0], p.id1[1], p.id2[0], p.id2[1], p.id3[0], p.id3[1], p.format[0], p.format[1]);
+    }
+#endif
 #if DBOY_SDRAM_TEST
     if (n > 0 && n < (int)cap) n += board::sdramReport(t + n, cap - n);
 #endif
@@ -120,7 +129,12 @@ void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
 #else
     constexpr size_t kExtra = 0;
 #endif
-    static char t[1280 + kKnobText + kExtra];
+#if DBOY_LCD_ID
+    constexpr size_t kIdText = 160;   // (the lcd_id line)
+#else
+    constexpr size_t kIdText = 0;
+#endif
+    static char t[1344 + kKnobText + kExtra + kIdText];
     const int n = formatDiag(t, sizeof(t), now, presentMaxUs);
     if (n > 0) writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);   // (snprintf says what it wanted, not what fitted)
 }

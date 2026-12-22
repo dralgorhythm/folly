@@ -42,12 +42,13 @@ USB-C on the Drumboy is **power only** (no data lines reach the MCU; schematic, 
 
 ### What the board tells you without a probe
 
-- **LEDs:** LED2 blinks = main loop alive; LED0 on = an audio block went over budget; LED1 on = I2S under/overrun.
+- **LEDs:** LED2 blinks = main loop alive; LED0 on = an audio block went over budget or started too late; LED1 on = I2S under/overrun.
 - **Screen:** MIXER view 2 shows the measured CPU load per part, sampler, effects.
 - **`NEMDIAG.TXT`:** create an empty file named `NEMDIAG.TXT` at the card's root on your computer. Four seconds
   after every STOP (once the work in memory has been kept, and not if PLAY is pressed first), the firmware rewrites it with:
   `cpufreq_boost`, `tcm_axi_shared`, FP mode at boot (`fpdscr`) and inside the audio interrupt (`isr_fpscr`), audio load
-  (last, average since boot, worst block), overruns, I2S errors, degrade level, LCD frame time (last and slowest since boot),
+  (last, average since boot, worst block), overruns, `late_blocks` (blocks played before they were ready, whatever kept them: `overruns` counts only slow
+  renders) and `block_gap_us_max` (the longest from one block's start to the next's; 726 is a block), I2S errors, degrade level, LCD frame time (last and slowest since boot),
   tiles sent, free SDRAM, where the stack lives (`stack_at`: 0x2002... DTCM, 0x2405... AXI) and the least stack ever left
   free (`stack_free_min`, bytes; 0 = it reached its bottom), which codec registers did not hold their init value
   (`codec_readback`, 0 = all held; see `codec/Dac.h`) and the staged options the build was made with (`staged ...`), plus the card test's result (`soak ...`, below),
@@ -90,6 +91,8 @@ run), the demo, the voice stress, the six dearest presets, the views that move m
 song write a `start` line at each start: power-on or not, the crash, and the song that came back (tempo, CRC, levels).
 
 ### Staged changes (A/B builds)
+
+Every pull request builds the firmware once with all the options that are OFF turned ON together (`tools/staged_build.sh`), so declare a staged option as one `option(DBOY_... OFF)` line in `firmware/CMakeLists.txt`.
 
 Changes that only the board can judge land behind a CMake option that defaults to **OFF**, so main always builds what was
 last verified. To test one, build it both ways from the same commit and install each by SD in turn:
@@ -145,7 +148,11 @@ Each row is a merged change that only the board can confirm. Move it to the log 
 | #80 | Boot, play the default project 5 min, save a project, browse samples | No hang or reset; LED2 keeps blinking. (Probe: a deliberate null write in a debug build faults) |
 | MIDI IN: the chord keyboard (M15). **Nothing has ever been played into MIDI IN on a board**, so this is the socket's first check too | A 5-pin MIDI keyboard on MIDI IN, sent to channel 1: play lane 1. Then channel 16 with the demo playing: hold a chord for three bars, let go, tap one finger, play a fast two-handed run while a song loads. Then channel 1 again with INFO (HARMONY) held | Lane 1 sounds with no late or stuck notes. On 16 no lane sounds by itself, the chord changes on the bar line, stays while held, and the demo's own chords return after. No chord stays on with no key down. `overruns` 0 |
 | Chords from a MIDI file (M15) | A `.MID` of four chords in `PHRASES`, power on, SOURCE on a KEYS lane, pick it, three bars while the demo plays | SOURCE lists the four chords, the harmony changes to them, UNDO brings the old ones back, `overruns` 0 |
+| CC learn (M16) | A controller with knobs on MIDI IN: hold HARMONY, turn FILTER, move a controller knob; sweep it fast for 30 s in the full mix; STOP, power off and on, sweep again | The toast names the CC, the sweep is smooth and nothing drops, `overruns` 0, and it still works after the restart (`CATHODE/MIDI.TXT` has one line) |
+| MORPH (M16) | An expression pedal on CC 89 (or taught: HARMONY + TEMP, then move it). Demo playing: hold TEMP, turn FILTER on three lanes and a world knob, let go; sweep the pedal slowly, then fast for 30 s, then to rest | The knobs travel together with no steps or clicks, the groove is where it was at rest, `overruns` 0 |
 | #68 *staged* `DBOY_STACK_DTCM` | A/B as above: boot, play the densest project 2 min, save, browse samples, STOP | B: `stack_at=0x20020000`, no hang, `stack_free_min` > 2048 on both; compare `load_avg_since_boot`/`load_max` A vs B (expect B lower) |
+| #75 the screen's lines: `DBOY_LCD_ID=ON` and *staged* `DBOY_LCD_SOFT_EDGES` | **First without a build:** headphones on, volume up, nothing playing, on a page that stands still, then on WORLD with a scene moving. Then the build with both options: the same again, and look at small text, thin lines and flat colours for a minute; STOP, copy `NEMDIAG.TXT` | `lcd_id` in the file, with 0055 as either number of `format` (else the read failed and the rest says nothing). If the hiss never changed with the picture in the first half, drop SOFT_EDGES: there is nothing to win. If it did and the option quiets it, with no wrong pixel anywhere, it becomes the default |
+| Late blocks (fresh review P4) | `NEMDIAG.TXT` on the card, every build from now on. Play the demo for 2 min, STOP, wait 5 s, copy the file. Then PLAY, load another song from PROJECTS, UNDO (right S), STOP: the same file again | After the first part `late_blocks` has not moved since the start (say what the start itself counts). After the UNDO of a whole song it **should** count, until that hold is cut up (P3), and `block_gap_us_max` says how long the sound stood still. **From this build on, "no dropouts" is `overruns` and `late_blocks` both 0**; runs before it say nothing about late blocks |
 | #69 *staged* `DBOY_NVIC_AUDIO_ALONE` | A/B from the SD card: the densest project 2 min while browsing samples (SD reads) and turning pages (LED writes on I2C4), then STOP | B: no hang, sample browse and LEDs unchanged; `overruns` and `load_max` no worse than A (expect fewer overruns during card reads) |
 | #71 the SDRAM's margin: `DBOY_SDRAM_TEST=ON`, a test build, never for playing | `NEMDIAG.TXT` on the card. Off for ten minutes, then on: the screen stays dark for about 20 s while all 16 MB are tested under six read settings, then it starts as usual. PLAY, STOP, wait 5 s, copy `NEMDIAG.TXT` aside. Play for 30 min, power off and straight on again, PLAY, STOP: the same file, warm | Six `sdram` lines each time. `burst=2 pipe=2` (what ships) and `burst=1 pipe=2` must have `errors=0`, `refresh_error=0` cold and warm. If `pipe=1` is clean too, there is a whole clock of margin at 120 MHz. Errors in what ships: tell the integrator at once, the memory clock must come down |
 | #71 *staged* `DBOY_SDRAM_BL1` | After the row above has `burst=1 pipe=2` at `errors=0`. A/B: full mix 2 min, save, load, STOP | B: sounds the same, no hang; `load_avg` and `load_max` no worse. Then the default changes: ST's own set-up for this memory family uses burst length 1 |

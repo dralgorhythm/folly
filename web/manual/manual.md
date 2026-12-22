@@ -402,6 +402,8 @@ There are two effects that every lane can share, A and B. A starts as a delay an
 
 `INSERT` is an amp for one lane. Up to {{word:amps}} lanes can have one at a time. `DUCK` pushes a lane down each time the kick plays, so the kick has room: tap a lane's key to pick it, then turn `DUCK`.
 
+A Ground can play without an effect the others use. While it is on show, pick the row of a send, `DUCK` or `MIX` and press {{key:SHIFT}} + {{key:OK}}: that send's effect, the ducking or `PUNCH` is off in this Ground alone. The echoes already in the air ring out. Press again to bring it back.
+
 ### The delays
 {{models:DELAY}}
 
@@ -484,8 +486,18 @@ Notes on channel 16 play no lane. They set the chord that the lanes on `KEY` and
 
 While the song plays, the chord starts on the next bar line and stays for as long as you hold it. When it is stopped, each chord is written into the Ground's row of chords. If your keyboard can't change its channel, hold {{key:INFO}} while you play. {{ref:harmony}} has the rest.
 
+### Teach a controller a knob
+Hold {{key:INFO}}, turn a knob on Folly, then move a knob or a pedal on your controller. That is all. The two now go together, in every song, until you say otherwise. Almost every knob that shapes the sound can be taught.
+
+To undo it, hold {{key:INFO}}, turn the knob again and press {{key:CLEAR}}.
+
+### Morph with a pedal
+Hold {{key:TEMP}}, turn a few knobs, and let go. The song goes home, and the pedal remembers where you went. Press it down and every one of those knobs travels there together. Bring it up and the song is home again.
+
+It is CC 89. To use another pedal, hold {{key:INFO}}, press {{key:TEMP}} and move the pedal.
+
 ### From a pedal or a controller
-These work on every channel.
+These work on every channel, with nothing to teach.
 
 {{mdtable:docs/MIDI.md}}
 

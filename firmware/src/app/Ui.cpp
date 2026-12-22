@@ -229,6 +229,7 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.songPlaying = tp_.songPlaying;
     f.tp.pat = tp_.pat;
     f.tp.nextPat = tp_.nextPat;
+    f.tp.bpm = (uint16_t)tempoHeard(pj_, tp_, pj_.grounds[tp_.pat].bpm);
     f.tp.fill = tp_.fill;
     f.tp.songIdx = tp_.songIdx;
     f.tp.playRow = tp_.playRow;
@@ -432,6 +433,7 @@ void Ui::turn(int enc, int detents) {
         return;
     }
     if (ps.mode == Mode::Save) saveMode_.touch();
+    if (infoDown_ && !temp_.held()) { learnTurn(b[enc], detents, c.label.c_str()); return; }
     if (popover()) undo_.begin(clock_.nowMs(), Undo::kRunPop, Undo::kNoEnd);
     else undo_.begin(clock_.nowMs(), Undo::kRunKnob | (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14
                                          | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18 | (uint32_t)(face() & 3) << 25);   // (a knob still turning is one gesture)
@@ -449,15 +451,7 @@ void Ui::turn(int enc, int detents) {
     }
     if (tracker()) stepMode_.touch(b[enc]);
     // held TEMP keeps what the turn moved, to put it back on release (a setup move, tempo or a MODEL, is not TEMP's: it stays)
-    const Temp::Edit took = temp_.edit(pj_, tp_.pat < kGrounds ? tp_.pat : 0, [&] {
-        apply(b[enc], detents * coarse);
-        const uint16_t group = mixGroup();
-        if (!group || enc >= kMixLaneKnobs) return;
-        Bind other = b[enc];
-        for (int l = 0; l < kLanes; ++l)
-            if (l != ps.sel && group >> l & 1) { other.arg = (decltype(other.arg))l; apply(other, detents * coarse); }
-    });
-    if (took == Temp::Full) say(Toast::TempFull);
+    const Temp::Edit took = tempTurn(&b[enc], detents * coarse, nullptr, enc < kMixLaneKnobs ? mixGroup() : 0);
     if (took == Temp::Taken && c.bar >= 0.0f && homeCount_ < cap::kTempEdits && !homeOf(b[enc]))
         homes_[homeCount_++] = {b[enc], ps.mode, (int8_t)face(), (int8_t)ps.sel, c.bar < 1.0f ? c.bar : 1.0f};
     dirty();
@@ -465,6 +459,23 @@ void Ui::turn(int enc, int detents) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // navigation
+
+Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t group) {
+    const auto change = [&] {   // (one lambda: Temp::edit is built once, 1.8 KB of flash)
+        if (!bd) {
+            if (to) tempPut(pj_, *to, d);
+            else morph_.sweep(pj_, tp_.pat < kGrounds ? tp_.pat : 0, tp_.temp, d);
+            return;
+        }
+        apply(*bd, d);
+        Bind other = *bd;
+        for (int l = 0; l < kLanes; ++l)
+            if (l != ps.sel && group >> l & 1) { other.arg = (decltype(other.arg))l; apply(other, d); }
+    };
+    const Temp::Edit took = temp_.edit(pj_, tp_.pat < kGrounds ? tp_.pat : 0, change);
+    if (took == Temp::Full) say(Toast::TempFull);
+    return took;
+}
 
 void Ui::setMode(Mode m, int page) {
     if (ps.mode == Mode::Record && m != Mode::Record) recordMode_.leave();
@@ -647,6 +658,7 @@ void Ui::keyDown(Key k) {
     }
     touched();
     settle();
+    if (learnKey(k)) return;
     stepMode_.noTap();
     clearDown_ = false;
     if (k != Key::Clear) deleteAsked_ = -1;
@@ -670,6 +682,7 @@ void Ui::keyDown(Key k) {
             return;
         case Key::StepK:
             undo_.name("TEMP");
+            if (morphing_) { morphing_ = false; say(Toast::Temp); dirty(); return; }   // (the pedal's hold goes on under the hand)
             if (!tempPending(tp_.temp)) homeCount_ = 0;
             temp_.press(); say(Toast::Temp); dirty(); return;   // TEMP (design L12): held, the knobs' turns go home when it is let go
         case Key::Rec:
@@ -732,7 +745,7 @@ void Ui::keyUp(Key k) {
     if (k == Key::Clear) clearDown_ = false;
     if (k == Key::Shift) { ps.shift = false; dirty(); }
     if (k == Key::Fill && fillHold_ != FH_NONE) { tp_.fill = 0; postFill(FH_NONE); dirty(); }
-    if (k == Key::StepK && temp_.held()) tempUp();
+    if (k == Key::StepK && temp_.held() && !morphing_) { morph_.take(pj_, tp_.pat < kGrounds ? tp_.pat : 0, tp_.temp); tempUp(); }
     if (k == Key::Spare && handDown_) { handDown_ = false; dirty(); }
     if (k == Key::Glob && deckDown_) {
         deckDown_ = false;
@@ -908,8 +921,8 @@ void Ui::tempUp() {
     dirty();
 }
 
-// Three bars acts on what is highlighted, nine dots + three bars does the page's bigger action (save, deal, now, TURNAROUND). A page with neither says so.
-static bool hasBiggerAction(Mode m) { return m == Mode::ProjectM || m == Mode::Browse || m == Mode::Sound || m == Mode::Song || m == Mode::Save || m == Mode::Record; }
+// Three bars acts on what is highlighted, nine dots + three bars does the page's bigger action (save, deal, now, TURNAROUND, off here). A page with neither says so.
+static bool hasBiggerAction(Mode m) { return m == Mode::ProjectM || m == Mode::Browse || m == Mode::Sound || m == Mode::Song || m == Mode::Save || m == Mode::Record || m == Mode::Fx; }
 
 void Ui::okKey() {
     const bool lanes = ps.mode == Mode::Play || ps.mode == Mode::Mixer || ps.mode == Mode::Source || ps.mode == Mode::Listen;
@@ -1014,7 +1027,7 @@ void Ui::muteLane(int l, bool now) {
     undo_.name(lab.c_str());
     undo_.lands(lab.c_str());
     if (!tp_.playing) {
-        so.mute = !so.mute;
+        handFlipsMute(pj_, tp_, l);
         say(so.mute ? Toast::LaneMuted : Toast::LaneOn, l + 1);
         return;
     }
@@ -1029,7 +1042,7 @@ void Ui::muteLane(int l, bool now) {
     bool muted, pending;
     {
         const AudioHold hold(engine_);   // the mute and the count of landed flips, from the same moment
-        muted = so.mute != 0;
+        muted = laneMuted(pj_, tp_, l);
         pending = mutePending(tp_, l);
     }
     const bool will = muted != pending;   // what the lane is once what waits has landed
@@ -1266,6 +1279,8 @@ void Ui::exportSong() {
 // What a project that has just arrived needs
 // The song in memory goes for another (UNDO brings it back as it is, with its Ground): the cards and TEMP leave it first, so none of it reaches the next.
 void Ui::leaveSong() {
+    if (morphing_) { morphing_ = false; tempUp(); }
+    morph_.clear();
     settleKitSwap(pj_, tp_, engine_);
     tempEnds(pj_, tp_, engine_);
     undo_.leaves(tp_.pat);
@@ -1460,6 +1475,14 @@ void Ui::undo(bool again) {
     undoNow(again);
 }
 
+// The Grounds the sequencer does not read before its next change of Ground but one: not the playing one, the queued one, or the row's next.
+uint32_t Ui::idleGrounds() const {
+    uint32_t busy = 1u << (tp_.pat < kGrounds ? tp_.pat : 0);
+    if (const int next = tp_.nextPat; next >= 0 && next < kGrounds) busy |= 1u << next;
+    if (tp_.songPlaying && pj_.rowLen) busy |= 1u << pj_.row[tp_.playRow + 1 < pj_.rowLen ? tp_.playRow + 1 : 0].ground;
+    return ((1u << kGrounds) - 1) & ~busy;
+}
+
 void Ui::undoNow(bool again) {
     undo_.ready();
     const Undo::Tag* top = again ? undo_.next() : undo_.top();
@@ -1467,6 +1490,8 @@ void Ui::undoNow(bool again) {
     const Undo::Tag t = *top;
     const bool song = t.kind == Undo::Kind::Song;
     if (song && tp_.playing) stop();   // (as a load does)
+    if (song) engine_.quiet();
+    const uint32_t later = idleGrounds();
     if (t.kind == Undo::Kind::Delete && !card_.saveSlot(t.slot, undo_.gone())) {   // the only copy there is: it can be tried again
         say(card_.cardProblem() != Toast::None ? card_.cardProblem() : Toast::NotUndone);
         return;
@@ -1480,11 +1505,12 @@ void Ui::undoNow(bool again) {
     {
         const AudioHold hold(engine_);   // (the audio interrupt sees all of it as it was, or as it is)
         if (!undo_.still()) { undoDue_ = again ? DueRedo : DueUndo; return; }   // (something landed since it was compared: once more, next pass)
-        if (again) undo_.redo();
-        else undo_.undo();
+        if (again) undo_.redo(later);
+        else undo_.undo(later);
         if (song) landingsGone(tp_);
         tp_.reread = (1u << kLanes) - 1;   // (the step before read each lane's next step as it was, #456)
     }
+    undo_.rest([this](auto&& back) { const AudioHold hold(engine_); back(); });
     // what follows from the project, outside it
     for (int i = 0; i < kSounds; ++i) if (laneSample(i) != sample[i]) browser_.clearLaneFolder(i);   // (back in the sample's own folder)
     browser_.clearStepMoved();
@@ -1760,7 +1786,15 @@ void Ui::layerUp(int i) {
 
 // The pages whose picture moves between steps while it plays, so they are drawn at the display's own pace and not once a 16th (8 frames a second at
 // 120 BPM). A page joins when its frame while playing fits that pace (docs/LEDGER.md, Screens).
-static bool movesBetweenSteps(Mode m, int page) { return m == Mode::World || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page == kFaceColour); }
+// WORLD, MIX, FX and COLOUR do all the time; the first page of EXCITE and of BODY, an engine's scene (gfx/scenes), while the lane's last hit plays out in it.
+bool Ui::movesBetweenSteps() const {
+    constexpr uint32_t kPlaysOutMs = 4000;   // about the longest DECAY
+    const Mode m = mode();
+    const Place p = place();
+    if (m == Mode::World || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page() == kFaceColour)) return true;
+    if (m != Mode::Sound || face() != 0) return false;
+    return (p == Place::Excite || p == Place::Body) && clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs;
+}
 
 void Ui::tick() {
     if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; homeCount_ = 0; say(Toast::KitTookTweak); }
@@ -1842,7 +1876,7 @@ void Ui::tick() {
     if (shown != lastShown_) { lastShown_ = shown; dirty(); }
     if (ps.mode == Mode::Play)
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
-    if (tp_.playing && movesBetweenSteps(ps.mode, page())) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
+    if (tp_.playing && movesBetweenSteps()) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
     if ((ps.mode == Mode::Mixer || (ps.mode == Mode::Listen && tp_.playing)) && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }   // (LISTEN: its tracks move)
     if (ps.mode == Mode::Record) {
         Toast m;

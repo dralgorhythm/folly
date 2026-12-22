@@ -217,7 +217,7 @@ class Dealer {
             uint32_t can = 0, sounds = 0;   // (and what it leaves sounding still leaves no bar silent)
             for (int l = 0; l < cap::kLanes; ++l) {
                 if (in >> l & 1) can |= y.bars[l];
-                if (!pj_.sounds[l].mute) sounds |= y.bars[l];
+                if (!pj_.sounds[l].mute && !t.mutes(l)) sounds |= y.bars[l];
             }
             ok = ok && sounds == can;
             t.home(pj_);
