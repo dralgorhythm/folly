@@ -38,8 +38,9 @@ struct TakeHit {
     static constexpr uint8_t kNotInSong = 0xff;
     RowEvent e;
     uint8_t round;    // Transport::songRound when it landed
-    uint8_t wasSel;   // CardLand, CardLift: the lane the card before was played with
+    uint8_t wasSel;   // CardLand, CardLift: the lane the card before was played with; MuteSet: 1, the mute before was the song's
     uint16_t was;     // MuteSet: the lane's mute; CardLand, CardLift: the card on that place of the table (kNoCard: none); the others: 0
+    uint32_t landed;  // Transport::landed with this one counted: which gesture of UNDO's it is in. 0: in none (a chord, FILL)
 };
 // The song the hand makes by playing (design 13.1): PLAY with REC on over an empty song page. The Grounds loop and change as they do without a song,
 // and each one played is a slot, as many times over as it went round; the last is the one playing, this time round counted. It is not in the
