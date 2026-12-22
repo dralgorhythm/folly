@@ -15,7 +15,7 @@ set(FORK_DSP ${FW}/dsp)
 # What is left of the CATHODE DSP fork (firmware/CMakeLists.txt DSP_FX_SRCS): the AMP, COMP and REVERB effects' cores and what they use.
 add_library(fw_dsp STATIC ${FORK_DSP}/src/GampEffect.cpp ${FORK_DSP}/src/CompEffect.cpp ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/EnvelopeFollower.cpp
     ${FORK_DSP}/src/Oversampler.cpp ${FORK_DSP}/src/Svf.cpp)
-target_include_directories(fw_dsp PUBLIC "${FORK_DSP}/include")
+target_include_directories(fw_dsp PUBLIC "${FORK_DSP}/include" PRIVATE ${FW}/src)   # src: core/Cold.h
 target_compile_definitions(fw_dsp PUBLIC NEMESIS_FORK_EXACT=1 NEMESIS_FORK_APPROX=1 NEMESIS_FORK_MAX_VOICES=8 DSP_IS_FORK=1)
 
 include(${FW}/src/sources.cmake)   # FW_APP_SRCS and FW_GFX_SRCS: the same lists as the host tests

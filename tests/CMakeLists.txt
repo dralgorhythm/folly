@@ -19,7 +19,7 @@ enable_testing()
 # The DSP fork's headers and the build it is configured for: fw_dsp and fw_dsp_exact below, and the engines (kernels.cmake), which use its headers only.
 set(FORK_DSP ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/dsp)
 add_library(fw_dsp_config INTERFACE)
-target_include_directories(fw_dsp_config INTERFACE "${FORK_DSP}/include")
+target_include_directories(fw_dsp_config INTERFACE "${FORK_DSP}/include" ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)   # src: core/Cold.h
 target_compile_definitions(fw_dsp_config INTERFACE NEMESIS_FORK_EXACT=1 NEMESIS_FORK_APPROX=1 NEMESIS_FORK_MAX_VOICES=8 DSP_IS_FORK=1)
 
 # Under emcmake: only the kernel folders, the same sources and goldens as the host, run by ctest under node (the toolchain's emulator).
@@ -650,7 +650,7 @@ set(FX_SRCS ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../fi
 set(FX_DSP_SRCS ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/DelayCore.cpp ${FORK_DSP}/src/CompEffect.cpp ${FORK_DSP}/src/GampEffect.cpp
     ${FORK_DSP}/src/Oversampler.cpp ${FORK_DSP}/src/EnvelopeFollower.cpp ${FORK_DSP}/src/Svf.cpp)
 add_library(fw_dsp_float STATIC ${FX_DSP_SRCS})
-target_include_directories(fw_dsp_float PUBLIC "${FORK_DSP}/include")
+target_include_directories(fw_dsp_float PUBLIC "${FORK_DSP}/include" ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(fw_dsp_float PUBLIC NEMESIS_DSP_FLOAT=1 NEMESIS_FORK_EXACT=1 NEMESIS_FORK_APPROX=1 NEMESIS_FORK_MAX_VOICES=8 DSP_IS_FORK=1)
 target_compile_options(fw_dsp_float PRIVATE -fsingle-precision-constant)
 add_executable(fx_cost fx/fx_cost.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)

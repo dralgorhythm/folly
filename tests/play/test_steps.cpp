@@ -81,7 +81,8 @@ struct Sink : app::NoteSink {
     }
     void releaseAhead(uint8_t h) override { if (h < 8 && held[h].refs) --held[h].refs; }
     int heldRefs() const { int r = 0; for (const Held& h : held) r += h.refs; return r; }
-    void noteOff(int, int32_t h, int offset) override { at(offset); open.erase(h); }
+    std::map<int32_t, uint64_t> ends;   // each note's end
+    void noteOff(int, int32_t h, int offset) override { at(offset); open.erase(h); ends[h] = now + (uint64_t)offset; }
     static void probe(void* ctx, const core::ProbeEvent& e) { static_cast<Sink*>(ctx)->probes.push_back(e); }
 };
 
@@ -174,6 +175,35 @@ void conditionTests() {
     });
     q.play(4, 32, [&](int bar) { if (bar == 1 && q.tp.nextPat < 0 && q.tp.pat == 0) q.tp.nextPat = 1; });
     CHECK(q.ticks(0) == at({0, 2u * kBar}), "FIRST again on the Ground that landed (bar 2), not on the old one's second pass (%zu hits)", q.ticks(0).size());
+}
+
+// A note may last bars: gate 127 is 127 32nds of a step, from 128 each is a whole step (app::gateLen), 64 at most
+void gateTests() {
+    CHECK(app::gateOf(100) == 100 && app::gateOf(160) == 129 && app::gateLen(app::gateOf(5 * 32 + 10)) == 5 * 32 && app::gateOf(9999) == app::lim::kGate.hi, "a length to its nearest gate");
+    Run r([](app::Project& pj) {
+        blank(pj);
+        app::Ground& g = pj.grounds[0];
+        const int len[] = {1, 4, 5, 24, 64};
+        for (int l = 0; l < 5; ++l) { g.lanes[l].len = 64; on(g, l, 0); app::stepAt(g, l, 0).gate = app::gateOf(len[l] * app::kGatePerStep); }
+        g.bars = 4;
+    });
+    r.play(9);
+    const double step = kRate * 60.0 / r.pj->bpm / 4;
+    for (size_t i = 0; i < r.sink.hits.size(); ++i) {
+        const Hit& h = r.sink.hits[i];
+        if (h.tick >= 4 * kBar) continue;
+        const int want[] = {1, 4, 5, 24, 64};
+        const double held = (double)(r.sink.ends[(int32_t)i] - r.sink.starts[i]) / step;
+        CHECK(fabs(held - want[h.lane]) < 0.3, "lane %d: held %.2f steps, not %d", h.lane, held, want[h.lane]);
+    }
+    CHECK(r.ticks(4) == at({0, 4u * kBar, 8u * kBar}), "a note of four bars, then the next (%zu hits)", r.ticks(4).size());
+    Run q([](app::Project& pj) {   // ten lanes that hold every step for four bars: more ends than the queue has slots
+        blank(pj);
+        for (int l = 0; l < app::kLanes; ++l)
+            for (int i = 0; i < 16; ++i) { on(pj.grounds[0], l, i); app::stepAt(pj.grounds[0], l, i).gate = app::lim::kGate.hi; }
+    });
+    q.play(5);
+    for (int l = 0; l < app::kLanes; ++l) CHECK(q.ticks(l).size() == 5 * 16, "lane %d: every hit starts, the notes held longest go (%zu)", l, q.ticks(l).size());
 }
 
 void followTests() {
@@ -391,6 +421,7 @@ void aheadTests() {
 
 int main() {
     conditionTests();
+    gateTests();
     followTests();
     queueTests();
     tempoTests();

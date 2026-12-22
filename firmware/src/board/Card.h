@@ -35,7 +35,9 @@ class Card {
     bool mounted();                     // also notices a card that was pulled, or that a write failed
     bool beginWrite();                  // false: the card must not be written; see writeProblem()
     bool writesCleared() const { return mounted_ && checked_ && !readOnly_; }   // beginWrite() has passed (and will not start a check now)
-    const char* writeProblem();         // why not, in a few words for the screen; nullptr if nothing is known to be wrong
+    const char* writeProblem();         // why not, in a few words for NEMDIAG; nullptr if nothing is known to be wrong
+    app::Toast problem();               // the same for the player, with what to do about it: no card, one it cannot read, or why the last write failed
+    app::Toast news();                  // once a main-loop pass: problem(), once, when the card went, one put in cannot be used, or the check found it must not be written. None: nothing new
     bool canRetry() const;              // with writeProblem(): asking for the write again may work. false: the card needs a computer
     uint32_t restarts() const { return restarts_; }   // times the card was started again since power-on
     const char* checkAgain();           // the whole file system read again now (a test): what is wrong with it, or nullptr
@@ -167,6 +169,9 @@ class Card {
     bool starting_ = false;   // start() is finishing a preset replace: a fault in it is not a reason to start again
     bool away_ = false;       // the card is out, or did not start: poll() looks for it
     bool restarted_ = false;  // for poll() to report
+    bool noVolume_ = false;   // the card answers, and holds no file system this firmware reads
+    bool locked_ = false;     // the card says it must not be written
+    app::Toast told_ = app::Toast::None;   // news() has said it
     int returnTries_ = 0;
     uint32_t triedAt_ = 0, restarts_ = 0;
     bool fellBack_ = false;
