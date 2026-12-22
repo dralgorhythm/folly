@@ -11,6 +11,7 @@
 #include <map>
 #include <vector>
 
+#include "core/capacity/Hand.h"
 #include "SaveTo.h"
 #include "CardLib.h"
 #include "PresetHost.h"
@@ -6902,7 +6903,7 @@ static void testSourceKnobs() {
     r.key(Key::Osc2);
     LaneHead& h = r.pj->grounds[r.tp.pat].lanes[r.ui->sel()];
     h.source = SRC_WORLD; h.pitch = (uint8_t)Follow::Chord;
-    ok(r.labels(0) == "SOURCE,COMBINE,CHANNEL,RANGE" && r.labels(4) == "STRAY,REACH,PITCH,BASE", "a world lane: " + r.labels(0) + " / " + r.labels(4));
+    ok(r.labels(0) == "SOURCE,COMBINE,CHANNEL,RANGE" && r.labels(4) == "STRAY,REACH,PITCH,LEAN", "a world lane: " + r.labels(0) + " / " + r.labels(4));
     r.turn(3, 4); r.turn(4, 10); r.turn(5, 3);
     ok(h.range == 4 && h.stray == 10 && h.reach == 3 && r.val(4) == "10%" && r.val(5) == "+3", "RANGE, STRAY and REACH turn the lane's");
     r.turn(3, 99); ok(h.range == lim::kRange.hi, "RANGE stops at its limit");
@@ -7274,6 +7275,50 @@ static void testBrowseEngines() {
     r.key(Key::PartK);
 }
 
+// W7: a sound loaded on a lane plays where its role plays, whatever ROOT the last sound left and whatever octave its own TUNE is in
+static void testSoundLandsInItsRegister() {
+    Rig r;
+    r.home();
+    const auto load = [&](int row) {   // as BROWSE does it: the row, then the three bars
+        r.key(Key::PartK);
+        while (r.ui->browseCat() > 0) r.turn(1, -1);
+        while (r.val(0) != "ALL") r.turn(0, -1);
+        while (r.ui->browseItem(r.ui->browseIdx()) != kPresetBuiltinFirst + row) r.key(Key::Down);
+        r.key(Key::Ok);
+    };
+    const auto heard = [&](int lane, int ground) { return r.pj->grounds[ground].lanes[lane].root + tunedBy(r.pj->sounds[lane].engine, r.pj->sounds[lane].params, engines::paramsOf); };
+    constexpr int kLane = 5, kFmBass = 10, kFmPluck = 11, kStringBass = 19, kStringPluck = 18;   // count-ok: rows of the engines' own presets, named by the checks below
+    r.tap(kLane);
+    LaneHead& h = r.pj->grounds[0].lanes[kLane];
+    const int root = h.root, gate = h.gate;
+    ok(root > 70, "lane 6 of a new song has a high ROOT: " + std::to_string(root));
+    load(kFmBass);
+    ok(!strcmp(presetName(r.pj->sounds[kLane].preset), "BASS") && heard(kLane, 0) == roleDesc((uint8_t)Role::Bass).home && heard(kLane, 9) == heard(kLane, 0),
+       "a bass loaded there sounds where a bass plays, in every Ground: " + std::to_string(heard(kLane, 0)));
+    ok(h.gate == roleDesc((uint8_t)Role::Bass).gate, "a note typed there now lasts as a bass note does");
+    r.key(Key::SongK);
+    ok(h.root == root && h.gate == gate && r.pj->grounds[9].lanes[kLane].root != 0, "one undo: ROOT as it was");
+    load(kFmBass);
+    h.root = (uint8_t)(h.root + 5);   // count-ok: a hand moves it
+    const int mine = heard(kLane, 0);
+    load(kStringBass);
+    const Sound& so = r.pj->sounds[kLane];
+    ok(so.engine == core::unit::String && heard(kLane, 0) == mine, "another bass: the ROOT a hand chose stays, as heard: " + std::to_string(heard(kLane, 0)));
+    for (const int row : {kStringBass, kStringPluck}) {
+        load(row);
+        int n = 0, tune = -1;
+        const core::ParamDef* d = engines::paramsOf(so.engine, &n);
+        for (int i = 0; i < n; ++i) if (!strcmp(d[i].name, "TUNE")) tune = so.params[i];
+        ok(tune >= 0 && tune % kTuneOctave == 0, std::string(presetName(so.preset)) + ": its TUNE is on a C, so the lane's notes are in key: " + std::to_string(tune));
+    }
+    ok(heard(kLane, 0) == roleDesc((uint8_t)Role::Lead).home, "a lead over it goes up to where a lead plays: " + std::to_string(heard(kLane, 0)));
+    h.pitch = (uint8_t)Follow::Free;
+    const int free = h.root;
+    load(kFmBass);
+    ok(h.root == free, "a lane a hand has set FREE keeps its ROOT");
+    load(kFmPluck);
+}
+
 // F03 #309: the SOURCE key opens SOURCE; on a phrase lane, ● PRINT keeps the phrase itself (every hit, ROTATE and RATE as it plays) as the lane's
 // steps, source STEPS, one undo; a chord phrase's hits print as chord locks
 static void testPhrasePrint() {
@@ -7643,6 +7688,7 @@ int main() {
     testListenMarks();
     shippedPresets();   // the library, as the card would give it
     testPhrasePrint();
+    testSoundLandsInItsRegister();
     testBrowseEngines();
     testKickHoldsTheFloor();
     testTheory();

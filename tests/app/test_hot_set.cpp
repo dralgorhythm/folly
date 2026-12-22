@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "core/capacity/Kits.h"
 #include "PresetHost.h"
 #include "app/FactoryKits.h"
 #include "app/HotSet.h"

@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "core/capacity/Voices.h"
 #include "app/CostBridge.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
@@ -398,6 +399,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     Trial trial_[2];   // count-ok: the one that plays and the one being written
     uint8_t trialAt_ = 0, trialStep_ = kTrialRests;
     int8_t trialOn_ = -1, trialNext_ = -1;   // the lane that plays it, and the one asked for (-1: none)
+    int8_t trialShift_ = 0;                  // semitones its notes move, as loading it will move the lane's ROOT
+    int trialNote(int p, int midi) const { return p == trialOn_ && pj_->sounds[p].preset != trial_[trialAt_].sound.preset ? app::clampi(midi + trialShift_, 0, 127) : midi; }   // (loaded: the ROOT has moved)
     const app::Sound& sound(int p) const { return p == trialOn_ ? trial_[trialAt_].sound : pj_->sounds[p]; }   // what lane p plays
     bool otherEngine(int p) const { return sound(p).engine != pj_->sounds[p].engine; }   // (its steps' locks name another engine's knobs)
     void takeTrial();

@@ -1,6 +1,6 @@
 {
   "about": "The factory deck (design section 6, L15, L16; issue C02). Text and effects; each Starter's brief is the Ground it makes and the kit it deals (C03, tools/starters.py). Ids are stable and append-only. Checked by tools/deck.py.",
-  "suits": {"starter": 13, "dare": 13, "move": 29},
+  "suits": {"starter": 14, "dare": 13, "move": 30},
   "cards": [
     {"id": 1, "key": "S01", "suit": "starter", "name": "Porch Light",
      "line": "Something blinks out in the yard.",
@@ -354,10 +354,31 @@
                  {"phrase": "SHAKER 7", "level": 30},
                  {"hits": "x..x.x..x.x..", "len": 13, "level": -90},
                  {"hits": "......x....x..", "len": 14},
-                 {"hits": "x_____.x__x__.x_x_____..x____.x_", "len": 32, "root": 40, "notes": [0, 0, 4, 0, 2, 0, 1], "level": -55},
+                 {"hits": "x_____.x__x__.x_x_____..x____.x_", "len": 32, "root": 40, "notes": [0, 0, 4, 0, 2, 0, 1], "level": 0},
                  {"phrase": "SUS RHYTHM", "level": 60},
                  {"hits": "x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_", "len": 32, "root": 69, "notes": [0, 2, 4, 2, 6, 4, 2, 4, 0, 2, 4, 7, 6, 4, 2, 1], "level": -30},
                  {"phrase": "ROUNDABOUT", "root": 81, "range": 4, "level": 40},
-                 {"hits": "................x_______________........y_______________........", "len": 64, "root": 84, "notes": [4, 2], "level": -10}]}}
+                 {"hits": "................x_______________........y_______________........", "len": 64, "root": 84, "notes": [4, 2], "level": -10}]}},
+
+    {"id": 56, "key": "M30", "suit": "move", "slot": "when", "name": "Another Drummer",
+     "line": "The first one went out for some air.",
+     "plain": "Plays new phrases on every drum lane but the selected one.",
+     "effects": [{"do": "new_drums"}]},
+    {"id": 57, "key": "S14", "suit": "starter", "name": "Vending Machine",
+     "line": "It took your coins and sang about it.",
+     "plain": "A blown saw hook over a pumping kick. 160 BPM, straight.",
+     "brief": {"bpm": 160, "swing": "none", "world_a": null, "world_b": null, "energy": "mid", "poles": "Glitch + Haunt", "kit": 14, "key": "F", "scale": "MINOR", "progression": {"chords": ["VI", "VII", "i", "v"], "rate": 1}, "bars": 4,
+               "hand": ["M13", "M14", "M30", "M24", "D08"],
+               "lanes": [
+                 {"phrase": "PUMP KICK", "level": -111},
+                 {"hits": "....x.......x...", "level": -31},
+                 {"phrase": "TRAP ROLL", "level": -11},
+                 {"hits": "..x...x...x.x.x...x...x...x.x.x...x...x...x.x.x...x...x.x.x.xxxx", "len": 64, "pitch": "key", "root": 60, "notes": [4, 4, 4, 7, 4, 4, 6, 6, 8, 6, 4, 4, 7, 4, 7, 6, 6, 4, 4, 6, 6, 6, 6], "gate": 10, "level": -31},
+                 {"hits": "x.xxx.xx.xxx.xxx", "root": 40, "notes": [0], "gate": 24, "level": -111},
+                 {"hits": "x_______..x_____", "root": 40, "notes": [0], "level": -51},
+                 {"phrase": "FILTER STAB", "level": -41},
+                 {"hits": "x__x__x_x__x__x_x__x__x_x__x__x_x__x__x_x__x__x_x_x_x_x_x_x_x_x_", "len": 64, "root": 72, "notes": [9, 8, 7, 4, 7, 8, 9, 8, 7, 6, 7, 8, 9, 8, 7, 4, 7, 9, 8, 8, 7, 6, 4, 6, 7, 8], "level": -11},
+                 {"phrase": "HYPER ARP", "root": 72, "level": -51},
+                 {"hits": "..............4............x..4.", "len": 32, "level": -41}]}}
   ]
 }

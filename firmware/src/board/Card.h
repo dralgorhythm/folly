@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "core/capacity/Kits.h"
+#include "core/capacity/Screen.h"
 #include "app/HotSet.h"
 #include "app/Kit.h"
 #include "app/PhraseBank.h"
@@ -145,6 +147,7 @@ class Card {
     bool readIfPresent(const char* path, char* text, size_t cap);   // the file's start, NUL-terminated; false: no such file
     // The kept work's newest file, copied to CRASH.DBP, where no keep reaches it. Never a rename (docs/STORAGE.md).
     bool copyWorkAside();
+    bool moveFile(const char* from, const char* to);                 // a board session's: `to` is replaced. false: there is no `from`, or it could not
     bool append(const char* path, const char* text, size_t n);       // at the end, made if missing (a board session's results)
     // A one-shot request file (docs/BOARD_TESTING.md): if `path` exists, reads up to cap-1 bytes of it into `text` (zero-terminated), removes it and
     // returns true. Removed so that the request runs once, not at every boot.

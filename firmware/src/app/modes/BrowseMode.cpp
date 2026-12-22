@@ -1,3 +1,4 @@
+#include "core/capacity/Kits.h"
 #include "app/modes/BrowseMode.h"
 
 #include <cstring>
@@ -196,6 +197,7 @@ void BrowseMode::loadKit(bool now) {
     lab.add("KIT ").add(name);
     p_.undoing().name(lab.c_str(), true);    // (stopped, it is on at once: the locks of the engines that go, in every Ground)
     p_.undoing().lands(lab.c_str(), true);
+    if (!tp.playing) for (int i = 0; i < kSounds; ++i) p_.rootFollows(i, kit_.sounds[i], true);   // (a song just begun: its lanes play where the kit's sounds do)
     const KitPost r = postKitSwap(pj, tp, p_.engine(), kit_, now ? core::LandGrid::Step : core::LandGrid::Bar);
     if (r != KitPost::Posted && r != KitPost::Landed) {
         p_.say(r == KitPost::Full ? Toast::TooManyWaiting : Toast::KitLanding);
@@ -410,10 +412,11 @@ void BrowseMode::load() {
         Sound ns;
         FxSettings nf;
         if (!presetSound(pj, pi, it, ns, nf)) { p_.say(Toast::PresetUnreadable); return; }   // worked out outside the hold: the audio is held only for the copy
-        p_.undoing().name(lab.c_str(), other);
+        p_.undoing().name(lab.c_str(), other || p_.rootMoves(pi, ns));
         {   // the engine, its values, COLOUR, the sends and the amp change together (the audio reads them every block)
             const AudioHold hold(p_.engine());
             laneSoundGoes(p_.transport(), pi);
+            p_.rootFollows(pi, ns, false);
             if (other) v10::setEngine(pj, pi, to, engines::paramsOf);   // (the lane's locks of the old engine's values go, as switching engines does)
             so = ns;
             pj.fx = nf;

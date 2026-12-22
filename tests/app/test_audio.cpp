@@ -11,6 +11,7 @@
 #include <vector>
 
 
+#include "core/capacity/Voices.h"
 #include "PresetHost.h"
 #include "app/PresetSound.h"
 #include "app/KitSwap.h"
@@ -775,6 +776,7 @@ static void testTrial(SampleLib* lib) {
         Sound so;
         FxSettings fx;
         ok(presetSound(*r.pj, 0, id, so, fx), "(the preset makes a sound)");
+        for (Ground& g : r.pj->grounds) g.lanes[0].root = (uint8_t)rootWith(g.lanes[0], r.pj->sounds[0], so, engines::paramsOf);   // (Panel::rootFollows)
         if (so.engine != r.pj->sounds[0].engine) v10::setEngine(*r.pj, 0, so.engine, engines::paramsOf);
         r.pj->sounds[0] = so;
         r.pj->fx = fx;

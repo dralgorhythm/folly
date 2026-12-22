@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "core/capacity/Voices.h"
 #include "audio/VoicePool.h"
 
 using audio::StealRank;

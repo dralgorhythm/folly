@@ -9,6 +9,7 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "core/capacity/Hand.h"
 #include "app/Cards.h"
 #include "app/Fmt.h"
 #include "app/Temp.h"
