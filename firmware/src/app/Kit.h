@@ -60,21 +60,51 @@ class KitBank {
         kits_ = kits;
         cap_ = capacity;
         n_ = 0;
+        own_ = 0;
     }
-    void clear() { n_ = 0; }
+    void clear() { n_ = 0; own_ = 0; }
     Kit* next() { return n_ < cap_ ? &kits_[n_] : nullptr; }   // the slot the next add() fills (read a file straight into it)
-    bool add() { return n_ < cap_ ? (++n_, true) : false; }
+    // `own`: the player kept it from the panel (CardStore::keepKit), so the panel may replace it and delete it; the rest came with a release or from a computer
+    bool add(bool own = false) {
+        if (n_ >= cap_) return false;
+        own_ = (own_ & ~(1u << n_)) | (uint32_t)own << n_;
+        ++n_;
+        return true;
+    }
     int count() const { return n_; }
     const Kit& at(int i) const { return kits_[i]; }
+    bool own(int i) const { return i >= 0 && i < n_ && (own_ >> i & 1); }
     int find(const char* name) const {
         for (int i = 0; i < n_; ++i)
             if (strncmp(kits_[i].name, name, sizeof(kits_[i].name)) == 0) return i;
         return -1;
     }
+    // A kit the player keeps: over their own of that name, else at the end. Where it is, or -1: no room, or the name is a kit's they did not keep.
+    int put(const Kit& k) {
+        int i = find(k.name);
+        if (i >= 0 && !own(i)) return -1;
+        if (i < 0) {
+            if (n_ >= cap_) return -1;
+            i = n_++;
+        }
+        kits_[i] = k;
+        own_ |= 1u << i;
+        return i;
+    }
+    void remove(int i) {   // the ones after it move up
+        if (i < 0 || i >= n_) return;
+        for (int k = i; k + 1 < n_; ++k) kits_[k] = kits_[k + 1];
+        const uint32_t low = own_ & ((1u << i) - 1);
+        own_ = low | (own_ >> (i + 1) << i);
+        --n_;
+    }
 
    private:
     Kit* kits_ = nullptr;
     int cap_ = 0, n_ = 0;
+    uint32_t own_ = 0;   // a bit an entry
 };
+static_assert(cap::kKitBank <= 32, "KitBank::own_ has a bit a kit");   // count-ok: the bits of own_
+
 
 }  // namespace app

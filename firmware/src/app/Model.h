@@ -37,6 +37,7 @@ constexpr Range kArpOct{1, 4}, kArpGate{5, 100};
 constexpr Range kSongRep{1, 16}, kRowTimes{1, 16}, kRampBars{0, 8}, kMidiCh{0, 16}, kMidiNote{0, 127};
 constexpr Range kClock{0, 2};                       // INT, MIDI, SYNC
 constexpr Range kMicro{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2 - 1};   // a step's timing offset, ticks
+constexpr Range kLean{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2};          // a whole lane's, on top of its steps' own
 constexpr Range kWorldKnob{0, 127}, kQuantize{0, 100}, kDepth{-1000, 1000};
 // harmony (design section 14), in degrees of the project scale: a lane's BASE, how far a hit's value reaches (RANGE) and how much further at
 // raised Energy (REACH); STRAY and WANDER are chances in %; a progression's chord is a degree, I..VII
@@ -215,7 +216,7 @@ struct LaneHead {
     uint8_t euK, euR;  // SRC_EUCLID: hits 0..len, rotation 0..len-1 (a lane on a phrase keeps the ones it had, whatever the phrase's length: fitHits)
     uint8_t root;      // lim::kRoot
     uint8_t gate;      // the gate new steps get
-    uint8_t pad;
+    int8_t lean;       // lim::kLean: every hit the lane sounds, this many ticks early (under 0) or late. When it sounds, never what it is: a hit's tick stays its own
     Arp arp;
     // harmony (design section 14; appended, all 0 in a new lane: FREE plays its notes as semitones, as before)
     uint8_t pitch;     // app::Follow: FREE, KEY (a step's note is a scale degree), CHORD (a chord tone of the Ground's chord), AUTO (by the sound's role,
@@ -302,6 +303,12 @@ inline const StepCore& stepAt(const Ground& g, int lane, int step) { return g.st
 inline bool followsProject(const Ground& g) { return g.bpm == kFollowBpm; }
 // Whether step i of lane `lane` plays (`fill`: a Euclid rhythm's hits doubled; the sequencer passes Energy at Lift or above, so the added
 // hits are rank 2, as a world's). A Euclid lane's own steps are taps that flip its rhythm.
+// The lane a FOLLOW lane echoes: a chain of FOLLOWs resolved to its end, or `lane` itself when it follows none. -1: a loop, it echoes nothing.
+inline int echoes(const Ground& g, int lane) {
+    int t = lane;
+    for (int hop = 0; hop < cap::kLanes && t < cap::kLanes && g.lanes[t].source == SRC_FOLLOW; ++hop) t = g.lanes[t].follow;
+    return t < cap::kLanes && g.lanes[t].source != SRC_FOLLOW ? t : -1;
+}
 inline bool stepPlays(const Ground& g, int lane, int i, bool fill) {
     const LaneHead& h = g.lanes[lane];
     const bool on = stepOn(stepAt(g, lane, i));

@@ -68,6 +68,9 @@ const std::vector<View>& budgetViews() {
             for (int i = 0; i < 4; ++i) app::rowSlotInsert(*r.pj, i, i);
             r.key(Key::Glob); r.key(Key::Right);   // (the double ring opens on TABLE)
         }, nullptr},
+        // SOUNDS: a sound on trial rings with each note; and a hand that turns BRIGHT four clicks a second, back and forth, with the trail behind it
+        {"SOUNDS trial", [](Rig& r) { r.key(Key::PartK); r.ui->turn(6, 1); r.sv.now += 400; r.ui->tick(); }, nullptr},
+        {"SOUNDS turn", [](Rig& r) { r.key(Key::PartK); }, [](Rig& r, int f) { if (f % 8 == 0) r.ui->turn(f / 40 % 2 ? 7 : 6, f / 80 % 2 ? -1 : 1); }},
         // LISTEN: four needles swinging the whole of their reach, each on a source of its own kind (here the numbers are the test's, not the engine's)
         {"LISTEN meters", [](Rig& r) {
             makeDemo(*r.pj);

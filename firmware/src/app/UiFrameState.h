@@ -61,6 +61,8 @@ struct UiFrameState {
     float chase = 0.0f;         // what runs after the page's first knob, on that knob's bar: it gets there at a runner's pace, not click by click
     int chaseWay = 0;           // ... and which way it is running: 1 up, -1 down, 0: it is there
     uint32_t hitAgeMs = 0;      // since the selected lane last played a note
+    static constexpr int kPast = 8;
+    uint32_t past[kPast] = {kLongAgoMs, kLongAgoMs, kLongAgoMs, kLongAgoMs, kLongAgoMs, kLongAgoMs, kLongAgoMs, kLongAgoMs};   // ... and since its last ones, the newest first: what still travels through a scene when the next is played
     bool sounding = false;      // that lane has a voice sounding (or was struck a moment ago and is about to)
     bool plays = false;         // its picture plays: the transport runs, or a hit by hand still plays out in it
     const audio::WaveBanks* banks = nullptr;   // PRISM's card banks (the sound pages' waves), null: none

@@ -7513,6 +7513,93 @@ static void testMintCopy() {
     ok(r.pj->mints == cap::kMintedCards && has(r.toast(), "8 MINTED"), "the ninth is refused: " + r.toast());
 }
 
+// Kits of your own (W12): with a card, KITS ends in a KEEP AS KIT row named as the song. The three bars keeps the song's sounds and effects
+// under that name, the second and third knobs type another, the small ring twice deletes a kit you kept and UNDO straight after brings it
+// back. No press of the small ring on KITS reaches the lane.
+static void testKeepKit() {
+    Rig r;
+    r.sv.withKits();
+    {   // a kit that came with the release: on the card, not the player's
+        Kit k;
+        kitOf(*r.pj, "RELEASE", k);
+        *r.sv.kitBank.next() = k;
+        r.sv.kitBank.add();
+    }
+    strcpy(r.pj->name, "DUSK");
+    r.home();
+    const Ground before = r.pj->grounds[r.tp.pat];
+    r.key(Key::PartK);
+    for (int i = 0; i < 30; ++i) r.ui->turn(0, -1);
+    ok(r.ui->browseKits() && r.ui->browseCount() == kFactoryKitCount + 2, "KITS lists the factory's, the card's one, and a last row");
+    for (int i = 0; i < 40; ++i) r.key(Key::Down);
+    const int last = r.ui->browseIdx();
+    ok(last == kFactoryKitCount + 1 && std::string(r.ui->browseKitName(last)) == "DUSK" && std::string(r.ui->browseKitSub(last)) == "KEEP AS KIT" && r.label(1) == "CURSOR" && r.label(2) == "CHARACTER",
+       "the last row keeps the song as a kit, under the song's name: " + r.label(1) + ", " + r.label(2));
+    r.key(Key::Clear);
+    ok(has(r.toast(), "NOTHING TO CLEAR") && !memcmp(&before, &r.pj->grounds[r.tp.pat], sizeof(Ground)), "the small ring there clears nothing: " + r.toast());
+    r.pj->sounds[3].colour[engines::colour::PAN] = 222;
+    r.key(Key::Ok);
+    const KitBank& b = r.sv.kitBank;
+    ok(b.count() == 2 && b.own(1) && !b.own(0) && std::string(b.at(1).name) == "DUSK" && b.at(1).sounds[3].colour[engines::colour::PAN] == 222 && has(r.toast(), "DUSK KEPT"),
+       "the three bars keeps it: " + r.toast());
+    ok(r.ui->browseIdx() == kFactoryKitCount + 1 && std::string(r.ui->browseKitSub(r.ui->browseIdx())) == "YOURS, ON THE CARD" && r.ui->browseCount() == kFactoryKitCount + 3, "and the cursor is on the kit, in the list");
+    // the same name again: asked first
+    r.key(Key::Down);
+    r.pj->sounds[3].colour[engines::colour::PAN] = -111;
+    r.key(Key::Ok);
+    ok(r.sv.kitWrites == 1 && has(r.toast(), "AGAIN REPLACES DUSK"), "a kit of that name is replaced only after a second press: " + r.toast());
+    r.key(Key::Ok);
+    ok(r.sv.kitWrites == 2 && b.count() == 2 && b.at(1).sounds[3].colour[engines::colour::PAN] == -111 && has(r.toast(), "DUSK REPLACED"), "the second press replaces it: " + r.toast());
+    // another name: CHARACTER types it
+    r.key(Key::Down);
+    r.turn(2, 1);
+    const std::string typed = r.ui->browseKitName(r.ui->browseIdx());
+    ok(typed != "DUSK" && typed.size() == 4, "CHARACTER changes the first letter: " + typed);
+    r.key(Key::Ok);
+    ok(b.count() == 3 && b.own(2) && b.at(2).name == typed && has(r.toast(), (typed + " KEPT").c_str()), "kept under the typed name at once: " + r.toast());
+    // a name a kit that stays has
+    r.key(Key::Down);
+    r.turn(2, -1);   // back to DUSK ...
+    strcpy(r.pj->name, "RELEASE");
+    r.ui->turn(0, 1); r.ui->turn(0, -1);   // (leaving KITS and coming back names the row as the song again)
+    for (int i = 0; i < 40; ++i) r.key(Key::Down);
+    r.key(Key::Ok);
+    ok(r.sv.kitWrites == 3 && has(r.toast(), "NAME TAKEN"), "a release kit's name is refused: " + r.toast());
+    // delete: only the player's, on the second press, and never the lane
+    r.key(Key::Up); r.key(Key::Up); r.key(Key::Up);
+    ok(std::string(r.ui->browseKitName(r.ui->browseIdx())) == "RELEASE", "on the release's kit");
+    r.key(Key::Clear); r.key(Key::Clear);
+    ok(b.count() == 3 && has(r.toast(), "IT STAYS") && !memcmp(&before, &r.pj->grounds[r.tp.pat], sizeof(Ground)), "a kit that is not the player's stays, and the lane is left alone: " + r.toast());
+    r.key(Key::Down);
+    r.key(Key::Clear);
+    ok(b.count() == 3 && has(r.toast(), "AGAIN DELETES DUSK"), "the first press on a kept kit asks: " + r.toast());
+    r.key(Key::Clear);
+    ok(b.count() == 2 && b.find("DUSK") < 0 && r.sv.kitDeletes == 1 && has(r.toast(), "DUSK DELETED") && !memcmp(&before, &r.pj->grounds[r.tp.pat], sizeof(Ground)), "the second deletes it: " + r.toast());
+    r.key(Key::SongK);
+    ok(b.count() == 3 && b.find("DUSK") >= 0 && b.own(b.find("DUSK")) && b.at(b.find("DUSK")).sounds[3].colour[engines::colour::PAN] == -111 && has(r.toast(), "DUSK BACK"), "UNDO straight after brings it back: " + r.toast());
+    // an edit in between: UNDO is the edit's
+    r.key(Key::Clear); r.key(Key::Clear);
+    ok(b.find("DUSK") < 0, "deleted again");
+    r.home();
+    r.turn(7, 3);
+    r.ui->settle();
+    r.key(Key::PartK);
+    r.key(Key::SongK);
+    ok(b.find("DUSK") < 0 && has(r.toast(), "UNDONE"), "after another edit UNDO takes that edit back, not the delete: " + r.toast());
+    // a card that fails says so and changes nothing
+    r.sv.kitWriteFails = true;
+    for (int i = 0; i < 40; ++i) r.key(Key::Down);
+    r.turn(2, 1);
+    const int n = b.count();
+    r.key(Key::Ok);
+    ok(b.count() == n && !has(r.toast(), "KEPT"), "a failed write keeps nothing and says so: " + r.toast());
+    // no card bank (the web demo): no KEEP row
+    Rig w;
+    w.key(Key::PartK);
+    for (int i = 0; i < 30; ++i) w.ui->turn(0, -1);
+    ok(w.ui->browseKits() && w.ui->browseCount() == kFactoryKitCount, "with no card's bank there is nothing to keep to, and no row");
+}
+
 // A knob whose value a card holds shows where it goes back to: on every page, for every card, each mark is the bar the knob has once the card
 // has lifted, and a knob the lift moves has a mark (home mark, gesture feedback).
 static void testCardHomes() {
@@ -7620,6 +7707,7 @@ int main() {
     testBarsMoveChanges();
     testMint();
     testMintCopy();
+    testKeepKit();
     testUndoWaits();
     testThrowsEnd();
     testHand();

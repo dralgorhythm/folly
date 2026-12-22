@@ -1,11 +1,137 @@
 #include "gfx/pages/Page.h"
 #include "gfx/pages/Sleeve.h"
+#include "gfx/scenes/Shapes.h"
 
 namespace gfx::page {
 
-// SOUNDS: the crate of sleeves.
+// SOUNDS: a synth lane's sounds as a field, near ones together; samples, KITS and ALTERNATES as a crate of sleeves.
+
+static void nameUnder(Canvas& cv, const Sleeve& s, int cx, int y, int w) {
+    cv.text(F::kDisplay700_22, cx, y, s.name, kInk, Align::Center, kLs02, w);
+    Text sub;
+    sub.add(s.sub.c_str());
+    upper(sub);
+    cv.text(F::kMono400_16, cx, y + 30, sub.c_str(), kDim, Align::Center, kLs04, w);
+}
+
+static void sleeveTag(Canvas& cv, int right, int y, const char* s, uint32_t c) {
+    const int tw = Canvas::measure(F::kDisplay600_16, s, kLs06) + 20;
+    cv.fill(right - tw, y, tw, 26, c, 255, 3);
+    cv.text(F::kDisplay600_16, right - tw / 2, y + 2, s, kDark, Align::Center, kLs06);
+}
+
+// ---- the field: dark sounds to the left and bright ones to the right, short ones at the foot and long ones at the top. A sound is a dash in its
+// role's colour, lit as it is bright and as long as it is long, so the picture says what its ends mean before the words do. A lane's own sound
+// carries the lane's number. The one on show is the big one: its ring opens with every note it plays, amber while it is only on trial. Small
+// squares lead back over the last few heard.
+constexpr int kFieldX = 408, kFieldY = 90, kFieldW = 500, kFieldH = 304, kFieldIn = 16;
+constexpr int kNoPlaceY = 428;   // sounds with no place stand in a row under it
+
+static void drawField(Canvas& cv, const Ui& ui, const UiFrameState& f) {
+    struct At { int16_t x, y, id; uint32_t c; };
+    const BrowseMode& b = ui.browse();
+    const NearField& nf = b.field();
+    const Project& pj = ui.project();
+    const int n = b.count(), sel = b.idx(), here = ui.part(), apart = n - nf.count();
+    int own[kSounds];
+    for (int k = 0; k < kSounds; ++k) own[k] = !samplerOf(pj, k) && ui.browseLoaded(k) >= 0 && ui.browseOn(k, ui.browseLoaded(k)) ? ui.browseLoaded(k) : -1;
+
+    static constexpr uint32_t kGround[] = {0x181410, 0x211c18, 0x292421};   // it lightens to the right, as the sounds do (each a step the panel has)
+    constexpr int kShades = sizeof kGround / sizeof *kGround;
+    for (int k = 0; k < kShades; ++k) cv.fill(kFieldX + kFieldW * k / kShades, kFieldY, kFieldW - kFieldW * k / kShades, kFieldH, kGround[k]);
+    cv.text(F::kMono400_16, kFieldX - 10, kFieldY, "LONG", kDim, Align::Right);
+    cv.text(F::kMono400_16, kFieldX - 10, kFieldY + kFieldH - 22, "SHORT", kDim, Align::Right);
+    cv.text(F::kMono400_16, kFieldX, kFieldY + kFieldH + 3, "DARK", kDim);
+    cv.text(F::kMono400_16, kFieldX + kFieldW, kFieldY + kFieldH + 3, "BRIGHT", kDim, Align::Right);
+
+    // one walk down the list; its rows come in the field's own order
+    constexpr int kMost = 512;   // more dots than the field has columns say nothing more, and the frame has no room for them
+    const int skip = n / kMost + 1;
+    At on{}, trail[BrowseMode::kHeard], lanes[kSounds];
+    for (At& t : trail) t.id = -1;
+    for (At& t : lanes) t.id = -1;
+    on.id = -1;
+    int spot = 0, loose = 0;
+    b.eachSound([&](int row, int id) {
+        At a;
+        int w = 6, lit = 255;
+        a.id = (int16_t)id;
+        a.c = roleColour(presetRole(id));
+        if (spot < nf.count() && nf.at(spot).row == row) {
+            const NearSpot& s = nf.at(spot++);
+            a.x = (int16_t)(kFieldX + kFieldIn + (kFieldW - 2 * kFieldIn) * s.x / NearField::kSpan);
+            a.y = (int16_t)(kFieldY + kFieldH - kFieldIn - (kFieldH - 2 * kFieldIn) * s.y / NearField::kSpan);
+            w = 4 + 12 * s.y / NearField::kSpan;
+            lit = 120 + 135 * s.x / NearField::kSpan;
+        } else {
+            a.x = (int16_t)(kFieldX + 4 + (kFieldW - 8) * (2 * loose++ + 1) / (2 * apart));
+            a.y = kNoPlaceY;
+        }
+        if (row % skip == 0) cv.fill(a.x - w / 2, a.y - 2, w, 5, a.c, lit);
+        if (row == sel) on = a;
+        for (int k = 0; k < BrowseMode::kHeard; ++k) if (b.heard(k) == id) trail[k] = a;
+        for (int k = 0; k < kSounds; ++k) if (own[k] == id) lanes[k] = a;
+    });
+
+    if (on.id >= 0) {   // where the hand has been: from the sound on show back over the ones heard
+        const At* from = &on;
+        int lit = 230;
+        for (const At& t : trail) {
+            if (t.id < 0 || t.id == from->id) continue;
+            const int dx = t.x - from->x, dy = t.y - from->y, far = abs(dx) > abs(dy) ? abs(dx) : abs(dy), dots = far / 14 + 1;
+            for (int k = 1; k < dots; ++k) cv.fill(from->x + dx * k / dots - 1, from->y + dy * k / dots - 1, 3, 3, kInk, lit);
+            cv.stroke(t.x - 8, t.y - 8, 16, 16, 2, kInk, false, lit, 3);
+            from = &t;
+            lit = lit * 2 / 3;
+        }
+    }
+    int taken[kSounds];   // lanes that share a sound stand side by side
+    for (int k = 0; k < kSounds; ++k) {
+        taken[k] = 0;
+        if (lanes[k].id < 0) continue;
+        for (int j = 0; j < k; ++j) if (lanes[j].id == lanes[k].id) taken[k] += 20;
+        Text num;
+        num.num(k + 1);
+        cv.fill(lanes[k].x - 10 + taken[k], lanes[k].y - 10, 20, 20, kPartHex[k], 255, 4);
+        cv.text(F::kDisplay600_16, lanes[k].x + taken[k], lanes[k].y - 11, num.c_str(), kDark, Align::Center);
+    }
+    if (on.id < 0) return;
+    const bool trying = ui.trying() == here, mine = own[here] == on.id;
+    const uint32_t edge = trying && !mine ? kAmber : kWhite;
+    const uint32_t rung = f.hitAgeMs < ui.heardAgeMs() ? f.hitAgeMs : ui.heardAgeMs();
+    const float s = trying || mine ? scenes::struckFor((float)rung) : 0;
+    if (s > 0) {
+        const int r = 14 + (int)(16 * (1 - s) + 0.5f);
+        cv.stroke(on.x - r, on.y - r, 2 * r, 2 * r, 3, edge, false, (int)(255 * s), 6);
+    }
+    if (!mine) cv.fill(on.x - 8, on.y - 8, 16, 16, on.c, 255, 3);
+    cv.stroke(on.x - 13, on.y - 13, 26, 26, 3, edge, false, 255, 6);
+}
+
+static void drawSounds(Canvas& cv, const Ui& ui, const UiFrameState& f) {
+    constexpr int kW = 190, kX = 52, kY = 98, kDiscR = 92, kDiscX = kX + kW + 14, kCx = 210, kNameW = 330;
+    const BrowseMode& b = ui.browse();
+    const int id = b.item(b.idx()), here = ui.part();
+    drawField(cv, ui, f);
+    if (id < 0) return;
+    Sleeve s;
+    s.role = presetRole(id);
+    s.col = roleColour(s.role);
+    s.name = presetName(id);
+    s.seed = (uint16_t)(id * 31);
+    s.sub.add(roleDesc((uint8_t)s.role).name).add("  ").add(engineName(presetEngine(id)));
+    for (int k = 0; k < kSounds; ++k)
+        if (!samplerOf(ui.project(), k) && ui.browseOn(k, id)) { s.tag.add(s.tag.empty() ? "ON L" : " L").num(k + 1); s.on = true; }
+    const bool trying = ui.trying() == here && !ui.browseOn(here, id);
+    drawDisc(cv, kDiscX, kY + kW / 2, kDiscR, s.col, (s.on || trying) && f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep / 2 : -1);
+    drawSleeve(cv, kX, kY, kW, s, 255);
+    if (trying) sleeveTag(cv, kX + kW + 8, kY - 2, GLYPH_OK " KEEPS IT", kAmber);   // on trial: it goes home unless it is kept
+    else if (s.on) sleeveTag(cv, kX + kW + 8, kY - 2, s.tag.c_str(), kGood);
+    nameUnder(cv, s, kCx, 312, kNameW);
+}
 
 void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    if (ui.browse().sounds() && ui.browseCount() > 0) { drawSounds(cv, ui, f); return; }
     const int n = ui.browseCount(), sel = ui.browseIdx();
     const bool sm = ui.isSamplerPart(ui.part());
     const Project& pj = ui.project();
@@ -25,7 +151,7 @@ void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         } else if (ui.browseKits()) {
             s.kind = 2;
             s.name = ui.browseKitName(it);
-            s.sub.add(ui.browseKitOnCard(it) ? "ON THE CARD" : "FACTORY KIT");
+            s.sub.add(ui.browseKitSub(it));
             if (it == ui.browseKitOn()) s.tag.add(ui.browseKitWaiting() ? "AT THE BAR" : "ON");
             s.on = it == ui.browseKitOn() && !ui.browseKitWaiting();
             s.col = kPartHex[(it * 3) % kSounds];
@@ -42,14 +168,7 @@ void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
                 if (samplerOf(pj, k) && sampleOf(pj, k) == it) { s.tag.add(s.tag.empty() ? "ON L" : " L").num(k + 1); s.on = true; }
             s.col = kPartHex[(s.role * 3 + 1) % kSounds];
             return true;
-        } else {
-            s.role = presetRole(it);
-            s.name = presetName(it);
-            s.sub.add(roleDesc((uint8_t)s.role).name);
-            if (presetEngine(it) != core::unit::Cathode) s.sub.add("  ").add(engineName(presetEngine(it)));   // (CATHODE's go unmarked)
-            for (int k = 0; k < kSounds; ++k)
-                if (!samplerOf(pj, k) && ui.browseOn(k, it)) { s.tag.add(s.tag.empty() ? "ON L" : " L").num(k + 1); s.on = true; }
-        }
+        } else return false;
         s.col = roleColour(s.role);
         return true;
     };
@@ -72,16 +191,8 @@ void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (n > 0 && sleeveOf(sel, s)) {
         drawDisc(cv, kDiscX, kBigY + kBig / 2, kDiscR, s.col, s.on && f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep / 2 : -1);
         drawSleeve(cv, kBigX, kBigY, kBig, s, 255);
-        cv.text(F::kDisplay700_22, kWidth / 2, 304, s.name, kInk, Align::Center, kLs02);
-        Text sub;
-        sub.add(s.sub.c_str());
-        upper(sub);
-        cv.text(F::kMono400_16, kWidth / 2, 334, sub.c_str(), kDim, Align::Center, kLs04);
-        if (!s.tag.empty()) {
-            const int tw = Canvas::measure(F::kDisplay600_16, s.tag.c_str(), kLs06) + 20;
-            cv.fill(kBigX + kBig - tw + 8, kBigY - 2, tw, 26, s.on ? kGood : acc, 255, 3);
-            cv.text(F::kDisplay600_16, kBigX + kBig - tw / 2 + 8, kBigY, s.tag.c_str(), kDark, Align::Center, kLs06);
-        }
+        nameUnder(cv, s, kWidth / 2, 304, kWidth - 2 * kBigX + 200);
+        if (!s.tag.empty()) sleeveTag(cv, kBigX + kBig + 8, kBigY - 2, s.tag.c_str(), s.on ? kGood : acc);
     }
     if (n <= 0) {   // never a blank page: what is missing, and the knob that helps
         Text why, todo;
