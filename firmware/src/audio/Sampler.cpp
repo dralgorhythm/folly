@@ -41,11 +41,15 @@ static inline float quarterSine(float x) {
     return x * (1.5707963f + z * (-0.6459641f + z * (0.0796926f - z * 0.0046f)));
 }
 
-// The voice loop, one per combination of the parts a hit can leave out (perf audit W10, as COLOUR's run<P>): a part the hit doesn't use costs
-// no test per sample. Which loop a hit plays is fixed at its start (kindOf): the parts are the hit's and don't change while it sounds (renderAs).
-enum : uint8_t { kLoop = 1, kGrit = 2, kMove = 4 };   // LOOP mode (the fade into the turn, the wrap); the converter or clip; MOD/GRIT moving it
+// The voice loop, built again without the parts most hits leave out (perf audit W10, as COLOUR's run<P>): a plain or looped hit pays no test per
+// sample for the rest. GRIT hits share one, and hits read twice a sample another (each loop is 3 to 4 KB of flash). Which loop a hit plays is fixed at its start (kindOf): the parts are the hit's and don't change while it sounds (renderAs).
+enum : uint8_t { kLoop = 1, kGrit = 2, kFine = 4, kMove = 8 };   // LOOP mode (the fade into the turn, the wrap); the converter or clip; read twice a sample; MOD/GRIT moving it
+// A hit that steps over more frames than this for each sample is read twice a sample and low-passed. Read once, what the sample holds above the
+// new top of the band folds back as false tones (heard on the packs' hats, cymbals and foley from 5 semitones up; none heard up to an octave this
+// way, half as many samples at two). Under it, a 48 kHz sample at its own pitch included, what folds is little and over 16 kHz.
+constexpr double kFineFrom = 1.2;
 static uint8_t kindOf(const SampleHit& h, float levels, bool moving) {
-    return (uint8_t)((h.mode == 2 ? kLoop : 0) | (levels > 0.0f || h.srHz > 0.0f || h.clip > 0.0f ? kGrit : 0) | (moving ? kMove : 0));
+    return (uint8_t)((h.mode == 2 ? kLoop : 0) | (levels > 0.0f || h.srHz > 0.0f || h.clip > 0.0f ? kGrit : 0) | (h.step > kFineFrom ? kFine : 0) | (moving ? kMove : 0));
 }
 
 // The loop as it plays, once its points are known. What fades in is what comes before the point the end goes back to, so the lap stays end - start. With too little
@@ -439,7 +443,11 @@ void Sampler::renderAs(Voice& v, float* left, float* right, int frames) {
     int stage = v.stage, startIn = v.startIn, releaseIn = v.releaseIn, cutIn = v.cutIn, coefIn = v.coefIn, modIn = v.modIn;
     float env = v.env, fadeStep = v.fadeStep, sweepT = v.sweepT, ampMod = v.ampMod;
     float k = v.k, a1 = v.a1, a2 = v.a2, a3 = v.a3, ic1 = v.ic1, ic2 = v.ic2, hpX = v.hpX, hpY = v.hpY, holdVal = v.holdVal, holdPhase = v.holdPhase;
+    constexpr bool fine = (F & kFine) != 0;
+    const bool loops = (F & kLoop) && (F == kLoop || h.mode == 2);   // (the loops that several kinds share ask)
+    float w0 = v.half[0], w1 = v.half[1], w2 = v.half[2], w3 = v.half[3], w4 = v.half[4];
     double pos = v.pos, stride = h.step * v.stepMul;   // in double: a float has too few bits for a place in a long sample
+    double hop = fine ? stride * 0.5 : stride;         // from one read to the next
     const auto fade = [&](float seconds) {   // Sampler::fade on the registers
         if (!on) return;
         stage = 4;
@@ -488,36 +496,48 @@ void Sampler::renderAs(Voice& v, float* left, float* right, int frames) {
             if (v.kind & kMove || wheelOn_) {
                 modulate(v);
                 stride = h.step * v.stepMul;
+                hop = fine ? stride * 0.5 : stride;
                 ampMod = v.ampMod;
                 swept = v.swept;
             }
             modIn = kModEvery;
         }
-        // the sample
-        float x = sampleAt(pos);
-        const double fadeLen = (F & kLoop) ? h.loopFade : 0.0;
-        if ((F & kLoop) && fadeLen > 0.0) {   // nearing the turn: the end fades out as what leads up to the turn fades in, so the jump lands between two of the same sample
-            const double left_ = h.reverse ? pos - h.start : h.end - pos;
-            if (left_ < fadeLen) {
-                const float t = 1.0f - (float)(left_ / fadeLen);
-                const float y = sampleAt(h.reverse ? pos + h.loopLen : pos - h.loopLen);
-                float a_ = 1.0f - t, b_ = t;                                                     // LINEAR, for sounds in step: the level stays
-                if (h.loopCurve == CURVE_POWER) { a_ = quarterSine(a_); b_ = quarterSine(b_); }  // for sounds out of step: the power stays
-                else if (h.loopCurve == CURVE_LOG) { a_ = 1.0f - t * t; b_ = t * (2.0f - t); }   // the new sound arrives early, the old leaves late
-                else if (h.loopCurve == CURVE_MATCH) {                                           // the power stays, however alike the two are
-                    const float over = sqrtf(a_ * a_ + b_ * b_ + 2.0f * h.loopCorr * a_ * b_);
-                    a_ /= over;
-                    b_ /= over;
+        // the sample: one read, or two for a hit pitched up
+        float x = 0.0f, before = 0.0f;
+        int reads = fine ? 2 : 1;   // count-ok: the half-band below takes two
+        do {
+            before = x;
+            x = sampleAt(pos);
+            const double fadeLen = loops ? h.loopFade : 0.0;
+            if (loops && fadeLen > 0.0) {   // nearing the turn: the end fades out as what leads up to the turn fades in, so the jump lands between two of the same sample
+                const double left_ = h.reverse ? pos - h.start : h.end - pos;
+                if (left_ < fadeLen) {
+                    const float t = 1.0f - (float)(left_ / fadeLen);
+                    const float y = sampleAt(h.reverse ? pos + h.loopLen : pos - h.loopLen);
+                    float a_ = 1.0f - t, b_ = t;                                                     // LINEAR, for sounds in step: the level stays
+                    if (h.loopCurve == CURVE_POWER) { a_ = quarterSine(a_); b_ = quarterSine(b_); }  // for sounds out of step: the power stays
+                    else if (h.loopCurve == CURVE_LOG) { a_ = 1.0f - t * t; b_ = t * (2.0f - t); }   // the new sound arrives early, the old leaves late
+                    else if (h.loopCurve == CURVE_MATCH) {                                           // the power stays, however alike the two are
+                        const float over = sqrtf(a_ * a_ + b_ * b_ + 2.0f * h.loopCorr * a_ * b_);
+                        a_ /= over;
+                        b_ /= over;
+                    }
+                    x = x * a_ + y * b_;
                 }
-                x = x * a_ + y * b_;
             }
-        }
-        if (h.reverse) {
-            pos -= stride;
-            if (pos < h.start) { if ((F & kLoop) && h.loopLen > 0) pos = fmax(0.0, h.loopTurn - fmod(h.start - pos, h.loopLen) - (h.loopErr > 0.0f && h.loopLen > 64.0 ? 0.02 * h.loopErr * h.loopLen * (0.5 + 0.5 * jitter(v)) : 0.0)); else { on = false; } }
-        } else {
-            pos += stride;
-            if (pos > h.end) { if ((F & kLoop) && h.loopLen > 0) pos = h.loopTurn + fmod(pos - h.end, h.loopLen) + (h.loopErr > 0.0f && h.loopLen > 64.0 ? 0.02 * h.loopErr * h.loopLen * (0.5 + 0.5 * jitter(v)) : 0.0); else { on = false; } }
+            pos += h.reverse ? -hop : hop;
+            const double past = h.reverse ? h.start - pos : pos - h.end;
+            if (past > 0.0) {
+                if (loops && h.loopLen > 0) {   // back by a lap (LOOP ERROR: by a little more, a different little each time)
+                    const double into = fmod(past, h.loopLen) + (h.loopErr > 0.0f && h.loopLen > 64.0 ? 0.02 * h.loopErr * h.loopLen * (0.5 + 0.5 * jitter(v)) : 0.0);
+                    pos = h.reverse ? fmax(0.0, h.loopTurn - into) : h.loopTurn + into;
+                } else on = false;
+            }
+        } while (--reads > 0 && on);
+        if (fine) {   // a half-band low-pass over the last seven reads (its other taps are 0)
+            const float now = x;
+            x = 0.5f * w3 + (9.0f / 32.0f) * (w2 + w4) - (1.0f / 32.0f) * (w0 + now);
+            w0 = w2; w1 = w3; w2 = w4; w3 = before; w4 = now;
         }
         // drive, filter, high-pass
         if (h.drive > 0.0f) x = softClip(x * (1.0f + 4.0f * h.drive));
@@ -561,18 +581,20 @@ void Sampler::renderAs(Voice& v, float* left, float* right, int frames) {
     v.env = env; v.fadeStep = fadeStep; v.sweepT = sweepT; v.ampMod = ampMod;
     v.k = k; v.a1 = a1; v.a2 = a2; v.a3 = a3; v.ic1 = ic1; v.ic2 = ic2; v.hpX = hpX; v.hpY = hpY; v.holdVal = holdVal; v.holdPhase = holdPhase;
     v.pos = pos;
+    if (fine) { v.half[0] = w0; v.half[1] = w1; v.half[2] = w2; v.half[3] = w3; v.half[4] = w4; }
 }
 
+// (picked in renderVoice: plain, LOOP, GRIT, read twice)
 const Sampler::RenderFn Sampler::kRender[] = {
-    &Sampler::renderAs<0>, &Sampler::renderAs<1>, &Sampler::renderAs<2>, &Sampler::renderAs<3>,
+    &Sampler::renderAs<0>, &Sampler::renderAs<kLoop>, &Sampler::renderAs<kLoop | kGrit>, &Sampler::renderAs<kLoop | kGrit | kFine>,
 };
 
 void Sampler::renderVoice(Voice& v, float* left, float* right, int frames) {
-    static_assert(sizeof kRender / sizeof kRender[0] == (kLoop | kGrit) + 1, "one loop per combination of the parts");
     // MOD WHL and AFTERT: with both at 0 (and the cutoff back where they left it) modulate changes nothing, so the hit plays the still loop
     const bool wheel = wheel_ * v.h.wheelAmt + pressure_ * v.h.pressAmt != 0.0f || v.cutMul != 1.0f;
     wheelOn_ = wheel;
-    (this->*kRender[v.kind & (kLoop | kGrit)])(v, left, right, frames);
+    const int loop = v.kind & kFine ? 3 : v.kind & kGrit ? 2 : v.kind & kLoop;   // (its place in kRender; not inside the call: gcc's sanitizer misreads that)
+    (this->*kRender[loop])(v, left, right, frames);
 }
 
 void Sampler::render(float* left, float* right, int frames) {

@@ -9,6 +9,7 @@
 #include "ScreenStates.h"
 #include "app/Slicer.h"
 #include "app/Toasts.h"
+#include "app/Deck.h"
 
 static int checks = 0, fails = 0;
 static void ok(bool c, const std::string& m) {
