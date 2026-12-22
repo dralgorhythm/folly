@@ -94,6 +94,11 @@ target_include_directories(take_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firm
 with_engines(take_test)
 target_compile_options(take_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME take COMMAND take_test)
+add_executable(row_edit_test app/test_row_edit.cpp ${FW_MODEL_SRCS} ${FW_ENGINES})
+target_include_directories(row_edit_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(row_edit_test)
+target_compile_options(row_edit_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME row_edit COMMAND row_edit_test)
 
 # The firmware's screen drawn on the host (PPM files), to compare with the mockup's reference shots.
 add_executable(render_screens app/render_screens.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})

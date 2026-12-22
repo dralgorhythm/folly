@@ -125,9 +125,12 @@ class Ui : public Panel, public ViewSource {
     void settle() override;   // the UI's state made valid for the model as it is now (also before drawing)
     int rowCursor() const { return rowMode_.cursor(); }   // ROW: the slot picked
     int rowRound() const { return rowMode_.round(); }     // the Round the song is, 0 none
-    static constexpr int kDeckTable = 0, kDeckSong = 1;   // DECK's faces (modes/Views.cpp kDeck)
+    static constexpr int kDeckTable = 0, kDeckSong = 1, kDeckChanges = 2;   // DECK's faces (modes/Views.cpp kDeck)
     bool onTable() const { return ps.mode == Mode::Song && deckFace_ == kDeckTable; }   // DECK's TABLE face is on screen: the lane keys are the hand's cards
-    bool onSong() const { return ps.mode == Mode::Song && deckFace_ == kDeckSong; }
+    bool onSong() const { return ps.mode == Mode::Song && deckFace_ != kDeckTable; }   // SONG or CHANGES: the same page (modes/RowMode.h)
+    bool onChanges() const { return ps.mode == Mode::Song && deckFace_ == kDeckChanges; }
+    int rowPlaySlot() const { return rowMode_.playSlot(); }   // where PLAY would start the song
+    int rowChange() const { return rowMode_.change(); }   // and the change picked in it, an index of Project::rowEvents, or -1
     int handCursor() const { return tableMode_.cursor(); }   // TABLE: the hand slot picked
     int harmonySlot() const { return harmonyMode_.slot(); }   // HARMONY: the progression's slot cursor
     int fxLaneDuck() const { return fxMode_.laneDuck(); }   // the lane's DUCK as FX's DUCK row shows it
@@ -281,6 +284,7 @@ class Ui : public Panel, public ViewSource {
     void deleteSlot() override;
     void exportSong() override;
     void okKey();   // three bars, where the page has no use of its own for it
+    void setDeckFace(int f);
     void rowKey(int key);   // DECK held + a lane key: that Ground into the song
     void leaveSong();
     void loaded();
@@ -436,7 +440,7 @@ class Ui : public Panel, public ViewSource {
     ListenMode listenMode_;     //   the selected lane's four listen columns
     RowMode rowMode_;           //   DECK's ROW face: the song row's slot cursor
     TableMode tableMode_;       //   DECK's TABLE face: the hand slot picked
-    uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong (the double ring always opens TABLE: design 13.2)
+    uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong, kDeckChanges (the double ring always opens TABLE: design 13.2)
     HarmonyMode harmonyMode_;   //   INFO's face, the progression's slot cursor
     SourceMode sourceMode_;     //   (none: the lane's head is the state)
     uint32_t songKitSeen_ = 0;  // SongKitLog::moved, as last looked at

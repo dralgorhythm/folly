@@ -1,8 +1,8 @@
 # The lean voice
 
 The voice CATHODE's sounds last played on, before PRISM replaced it (#368). Its code is the translator's reference (`tests/ref/src/lean/`);
-what the firmware still uses is `firmware/src/lean/LeanDsp.h` (primitives) and `src/cost/LeanCostTable.h` (its measured cost, the
-cost model's unit). The board tables and the seven-part limits are in git at `33d15ff8`, `tests/ref/LEAN_VOICE.md`.
+what the firmware still uses is `firmware/src/lean/LeanDsp.h` (primitives) and, as the unit of `firmware/src/cost/CostTable.h`, its
+plain voice's cost. The board tables and the seven-part limits are in git at `33d15ff8`, `docs/LEAN_VOICE.md`.
 
 ## Design
 

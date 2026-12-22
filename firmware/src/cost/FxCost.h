@@ -5,7 +5,13 @@
 
 #include "cost/CostTable.h"
 
+<<<<<<< HEAD
 // What the effects in use cost, from the table. The amp is a mono insert.
+=======
+// What the effects cost, in the cost model's own unit (one plain voice = 1.0). For the CATHODE engine, measured on the host as ratios against a voice in the same build;
+// for the lean voice, on the board (LeanCostTable.h). The governor reads real cycles, so a wrong
+// figure only mis-orders the degrade ladder. The amp is a mono insert with no oversampling (its models other than Crunch are scaled from the Crunch measurement).
+>>>>>>> origin/main
 namespace cost {
 
 enum FxBit : uint8_t { kFxDelay = 1, kFxReverb = 2, kFxChorus = 4, kFxComp = 8 };
