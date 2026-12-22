@@ -49,7 +49,7 @@ void Lcd::data(uint16_t d) { rsData(); LCD_DATA_PORT->ODR = d; strobe(); }
 #if DBOY_LCD_ID
 // Slow on purpose: a microsecond a phase is far past any 8080 controller's read cycle, and it runs a few times at start-up only. The data pins are inputs before
 // RD falls and until it is back up, so the panel and the port never drive the same wires.
-void Lcd::read(uint16_t c, uint16_t (&out)[2]) {
+void Lcd::read(uint16_t c, uint16_t (&out)[kReads]) {
     constexpr uint32_t kAllOutputs = 0x55555555u;   // GPIOB carries the 16 data lines and nothing else
     auto wait = [] { const uint32_t t0 = perf::cycles(); while (perf::cycles() - t0 < SystemCoreClock / 1000000u) {} };
     csLow();
