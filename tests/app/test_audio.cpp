@@ -2815,6 +2815,21 @@ static void testSongExport(SampleLib* lib) {
             ok(song.kept[0].path == "Export/NEW PROJECT/Song.wav", "named for the song: " + song.kept[0].path);
             ok(twice >= 8.0 && twice < 12.0 && twice > seconds + 3.0, "Ground 1 twice is 8 s and a tail: " + std::to_string(twice) + " against " + std::to_string(seconds));
         }
+        {   // a slot on a kit: on the board a kit waits for its samples while it plays, and a render, which reads nothing midway, does not wait
+            static app::Kit staged, home;
+            tp.kit.staged = &staged; tp.songKit.home = &home;
+            pj.row[0].kit = 2;
+            MemFiles kit, fed;
+            ok(run(EXPORT_WAV, kit, -1, app::kRowSong) == EXPORT_DONE && kit.kept.size() == 1 && kit.kept[0].bytes != song.kept[0].bytes, "a slot's kit is in the export");
+            const uint32_t moved = tp.songKit.moved;
+            tp.songKit.feeds = true;   // (and nothing ever answers)
+            tp.songKit.ready = 0;      // (staged afresh, as after any other kit)
+            ok(run(EXPORT_WAV, fed, -1, app::kRowSong) == EXPORT_DONE && fed.kept.size() == 1 && tp.songKit.moved - moved == 2, "and where a card reads samples the kit comes on and goes home too: the export does not wait for a read that cannot come");
+            ok(tp.songKit.feeds && !tp.songKit.on, "after it, a kit waits for its samples again, and the player's own sounds are on");
+            tp.songKit.feeds = false;
+            pj.row[0].kit = 0;
+            tp.kit.staged = nullptr; tp.songKit.home = nullptr;
+        }
         app::rowSlotRemove(pj, 0);
         pj.rowLoop = 0;
     }

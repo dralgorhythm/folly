@@ -11,7 +11,7 @@ namespace app {
 struct RecSettings {
     uint8_t source = 0;       // 0 the line input, 1 what the Drumboy is playing
     uint8_t channel = 0;      // 0 L+R, 1 L, 2 R
-    uint8_t autoCapture = 0;  // 1: wait for the input to pass the threshold
+    uint8_t autoCapture = 1;  // 1: wait for the input to pass the threshold, so a take starts on its sound and not on the wait before it
     uint8_t gain = 0;         // the line input's gain: 0..15, 1.5 dB each
     uint8_t monitor = 0;      // 0..127: how much of the line input goes on to the outputs
     uint8_t stop = 0;         // index into kRecStops

@@ -46,7 +46,7 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         cv.columns(mx, lo, hi, pick, mw, acc, 0x3a3129);
     }
     if (r.state == REC_DONE) footer(cv, r.clipped ? "CLIPPED: LOWER THE GAIN AND GO AGAIN" : GLYPH_OK " KEEPS IT ON THIS LANE, " GLYPH_RING " DROPS IT, " GLYPH_REC " GOES AGAIN");
-    else if (r.state == REC_IDLE) footer(cv, s.autoCapture ? GLYPH_REC " ARMS: IT STARTS WHEN THE SOUND PASSES THE LINE" : GLYPH_REC " STARTS");
+    else if (r.state == REC_IDLE) footer(cv, s.autoCapture ? GLYPH_REC " WAITS FOR THE FIRST SOUND" : GLYPH_REC " STARTS");
 }
 
 }  // namespace gfx::page
