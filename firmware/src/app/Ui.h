@@ -270,6 +270,7 @@ class Ui : public Panel, public ViewSource {
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
     // (ROOT, FOLDER, LENGTH, HITS) are the one switch left in Ui.cpp; the knobs that only turn a number are rows of a table (app/Binding.h, Bindings.cpp).
     ModeController& controller();
+    void ownSteps(int l);        // lane l plays its own steps from now on, and says so
     bool biggerAction() const;   // nine dots + three bars does something on this page: the key map has a row for it
     const ModeController& controller() const;
     void finishCell(int i, Cell& c) const;

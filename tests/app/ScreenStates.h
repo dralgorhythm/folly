@@ -502,9 +502,9 @@ inline const ScreenStateList& screenStates() {
              while (r.ui->browseIdx() < row) r.key(Key::Down);
              r.key(Key::Ok);
              setSend(*r.pj, r.ui->part(), 0, 40); r.pj->fx.amp[r.ui->part()][0] = 2;
-             r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SFLT : PG_FLT1);
+             r.key(Key::Flt1);
              r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
-             for (int i = 0; i < 6; ++i) r.shiftKey(Key::Right);
+             for (int i = 0; i < 6; ++i) r.key(Key::Right);
          }},
         {"save-replace", [](Rig& r) {
              r.key(Key::PartK);

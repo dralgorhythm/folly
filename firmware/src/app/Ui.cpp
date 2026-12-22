@@ -667,6 +667,7 @@ void Ui::selectPattern(int p) {
     if (tp_.playing) {
         tp_.nextPat = (int8_t)(p == tp_.pat ? -1 : p);
         tp_.sinceNext = 0;
+        undo_.posts();
         if (tp_.nextPat < 0) say(Toast::StayingOn, tp_.pat + 1);
         else say(Toast::PatternNext, p + 1, tp_.pat + 1);
 
@@ -1202,10 +1203,10 @@ void Ui::addKey() {
 
 void Ui::copyKey() {
     if (ps.shift) {   // SHIFT + C: the whole pattern
-        clip_.putPattern(pattern());
+        clip_.putPattern(clean().grounds[tp_.pat]);   // (a card on the table or a held TEMP stays here)
         say(Toast::PatternCopied, tp_.pat + 1);
     } else {
-        clip_.putLane(pattern(), ps.sel, sound().engine);
+        clip_.putLane(clean().grounds[tp_.pat], ps.sel, sound().engine);
         say(Toast::LaneCopied, ps.sel + 1);
     }
 }
@@ -1617,17 +1618,17 @@ bool Ui::callOff() {
             });
         }
     }
-    if (ground >= 0) { say(Toast::StayingOn, tp_.pat + 1); fixPage(); dirty(); return true; }
-    if (!found) return false;
-    if (l.flags & core::kLandRec && takeWaits_) --takeWaits_;
-    if (l.kind == core::LandKind::KitSwap) browseMode_.kitCalledOff();
-    Str<40> name;
-    landName(name, l);
+    if (ground < 0 && !found) return false;
     if (!undo_.away()) {   // what the same press did besides goes with it
         undo_.ready();
         const AudioHold hold(engine_);
         if (undo_.besidePost() && undo_.still()) undo_.undo();
     }
+    if (ground >= 0) { say(Toast::StayingOn, tp_.pat + 1); fixPage(); dirty(); return true; }
+    if (l.flags & core::kLandRec && takeWaits_) --takeWaits_;
+    if (l.kind == core::LandKind::KitSwap) browseMode_.kitCalledOff();
+    Str<40> name;
+    landName(name, l);
     say(Toast::CalledOff, name.c_str());
     dirty();
     return true;
@@ -1850,6 +1851,17 @@ void Ui::stepWritten(const StepCore& st) {
     say(Toast::StepUnheard, src == SRC_PHRASE ? "A PHRASE" : src == SRC_FOLLOW ? "A LANE" : "A WORLD");
 }
 
+// A note key on STEP writes a note to hear. Where a world, a phrase, a leader or a rhythm makes the lane's hits, its steps would stay silent (or flip
+// the rhythm): the lane plays its steps from then on, and UNDO of the note puts it back.
+static bool writesOwn(const LaneHead& h) { return h.source == SRC_STEPS || (h.source == SRC_WORLD && h.combine == COMB_BOTH); }
+void Ui::ownSteps(int l) {
+    {
+        const AudioHold hold(engine_);
+        laneToSteps(pattern(), l);
+    }
+    say(Toast::LaneOnSteps, l + 1);
+}
+
 void Ui::noteKey(int i) {
     const bool rec = stepRecording();
     if (taking() && !takeSaid_) { takeSaid_ = true; say(Toast::TapsNotKept); }
@@ -1863,6 +1875,7 @@ void Ui::noteKey(int i) {
     }
     const int len = lane().len;
     if (len <= 0) return;
+    if (!writesOwn(lane())) ownSteps(ps.sel);
     StepCore& st = step(ps.sel, ps.cursor % len);
     st.note = (int8_t)i;
     st.flags |= kStepOn;
@@ -1988,7 +2001,11 @@ void Ui::writeRecorded() {
     while (tp_.recorded.pop(h)) {
         if (h.lane >= kLanes) continue;
         LaneHead& ln = pattern().lanes[h.lane];
-        if (ln.source != SRC_STEPS || ln.len == 0) { other = true; continue; }
+        if (ln.len == 0) { other = true; continue; }
+        if (!writesOwn(ln)) {
+            if (h.notch == kLiveBase) { other = true; continue; }   // (a tap on HOME picks lanes too: it doesn't take one off its world)
+            ownSteps(h.lane);
+        }
         StepCore& st = step(h.lane, h.place % ln.len);
         st.flags |= kStepOn;
         st.vel = h.vel;

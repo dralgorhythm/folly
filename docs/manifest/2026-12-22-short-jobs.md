@@ -1,0 +1,1 @@
+| 2026-12-22 | O11, short ways | HOME's key map says COPY ON under ▷ (`shift_map`). `save-new` shows the SAVE page again: it had been a picture of HOME since PRISM's filter page moved. KEYMAP and the manual's facts regenerated | The jobs a player does most took up to 16 presses, and a melody on a lane a world plays was refused | Ranked list, row O11 |

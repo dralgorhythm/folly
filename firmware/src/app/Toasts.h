@@ -95,6 +95,7 @@
     X(SongFullLost, "SONG FULL: # LOST")                    \
     X(RecWritesThese, "REC WRITES THESE")                    \
     X(RecWritesSteps, "REC WRITES STEP LANES")              \
+    X(LaneOnSteps, "LANE # PLAYS STEPS")                    \
     X(RecDeviceOnly, "REC: DEVICE ONLY")                    \
     X(Recorder, "RECORDER")                                 \
     X(LanePlayedNothing, "LANE # PLAYED NOTHING")           \
@@ -129,6 +130,8 @@
     X(ChordsFrom, "CHORDS FROM @")                          \
     /* copy, paste, clear, undo */                          \
     X(PatternCopied, "GROUND # COPIED")                      \
+    X(CopiedOn, "COPIED TO GROUND #")                       \
+    X(NoEmptyGround, "NO GROUND IS EMPTY")                   \
     X(LaneCopied, "LANE # COPIED")                          \
     X(PastedToPattern, "PASTED TO GROUND #")                 \
     X(PastedToLane, "PASTED TO LANE #")                     \

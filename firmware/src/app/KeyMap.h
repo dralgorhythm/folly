@@ -65,6 +65,7 @@ struct Gesture {
 inline constexpr Gesture kGestures[] = {
     {Key::Stop, How::Tap, Where::Any, "stop (and cancel an export)", true},
     {Key::Play, How::Tap, Where::Any, "play, or stop", true},
+    {Key::Play, How::Tap, Where::Projects, "stopped: load the song on the row, and play it (the song that is in: play)", true},
     {Key::Play, How::WithRec, Where::Any, "keep recording on until REC again (and play)", true},
     {Key::Rec, How::Tap, Where::Any, "record what the lane keys play into the steps, until REC or STOP (stopped: from PLAY on)", true},
     {Key::Rec, How::Tap, Where::Deck, "the song plays (on any page): what lands goes into it where it lands, mutes, FILL, cards, chords and knobs, until REC or STOP; the lane keys sound and are not written. An empty song is made as you play, a slot for each Ground you go to", true},
@@ -89,6 +90,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Left, How::Shift, Where::Harmony, "the slot cursor back one slot", true, "SLOT BACK"},
     {Key::Right, How::Tap, Where::Any, "the page's face after (a page of one face: the lane after)", true},
     {Key::Right, How::Tap, Where::Home, "the Ground after", true, "GROUND ON"},
+    {Key::Right, How::Shift, Where::Home, "a copy of this Ground in the next empty one, and go there", true, "COPY ON"},
     {Key::Right, How::Shift, Where::Step, "the cursor on one step", true, "STEP ON"},
     {Key::Right, How::Shift, Where::Tracker, "the lane after", true, "LANE ON"},
     {Key::Right, How::Tap, Where::World, "the lane's other world (A or B)", true, "WORLD A / B"},
