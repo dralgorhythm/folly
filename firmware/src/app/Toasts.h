@@ -214,6 +214,7 @@
     X(SongHasKit, "THE SONG'S KIT: STOP")     \
     X(ToLane, "@ > LANE #")                                 \
     X(NameNotKept, "@ NOT KEPT")                            \
+    X(NameFound, "@ FOUND")                                 \
     X(VoicesCut, "VOICES CUT TO #")                         \
     X(LaneNowSampler, "LANE # NOW SAMPLER")                 \
     X(LaneNowSynth, "LANE # NOW SYNTH")                     \

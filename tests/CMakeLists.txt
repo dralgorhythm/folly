@@ -302,6 +302,14 @@ target_compile_definitions(first_time_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_MANUA
 target_compile_options(first_time_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME first_time COMMAND first_time_test)
 
+# FINDS (app/Finds.h), a staged option: what a player tries is noticed once, told after STOP, kept on the card (tests/app/test_finds.cpp)
+add_executable(finds_test app/test_finds.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(finds_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(finds_test)
+target_compile_definitions(finds_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_FINDS=1)
+target_compile_options(finds_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME finds COMMAND finds_test)
+
 # Someone's first song on the panel, and every key once on every page: no slip loses a song (tests/app/test_key_answers.cpp)
 add_executable(key_answers_test app/test_key_answers.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(key_answers_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)

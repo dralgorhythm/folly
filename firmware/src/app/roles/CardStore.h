@@ -66,6 +66,9 @@ class CardStore {
     // The controllers that learned a knob (app/Learned.h), as text. Written while stopped only. False: there is none, or it was not written.
     virtual bool readControllers(char* text, size_t cap) { return false; }
     virtual bool writeControllers(const char* text, size_t n) { return false; }
+    // What the player has found (app/Finds.h), as text, in the same way
+    virtual bool readFinds(char* text, size_t cap) { return false; }
+    virtual bool writeFinds(const char* text, size_t n) { return false; }
     virtual void busy(Toast msg) {}                // before a slow card operation: the screen says so (nothing is drawn while it runs)
 };
 

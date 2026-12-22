@@ -75,6 +75,7 @@ void Ui::morphTo(int cc) {
 void Ui::readControllers() {
     char text[LearnedList::kTextMax];
     if (card_.readControllers(text, sizeof(text))) learned_.parse(text);
+    readFinds();
 }
 
 // The knob is found by turning it: the one value a detent moves is the one a controller gets, and it goes back to where it was. A knob at its
