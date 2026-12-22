@@ -2,6 +2,10 @@
 
 #include <string.h>
 
+#include "app/Roles.h"
+
+#include <string.h>
+
 namespace app {
 
 static constexpr int kHalfStep = cap::kTicksPerStep / 2;   // a hit belongs to the nearest step: −12..+11 ticks round it (lim::kMicro)
@@ -105,6 +109,31 @@ void planPhrasePrint(const Phrase& ph, const LaneHead& h, PrintPlan& out) {
         out.steps[i] = s;
         ++out.hits;
     }
+}
+
+int stepsToPhrase(const Ground& g, int lane, uint8_t role, bool sampler, Phrase& out, int& lost) {
+    memset(&out, 0, sizeof(out));
+    out.len = g.lanes[lane].len;
+    int hits = 0, chords = 0;
+    lost = 0;
+    for (int i = 0; i < out.len; ++i) {
+        StepCore& s = out.steps[i];
+        s = stepAt(g, lane, i);
+        const bool on = stepPlays(g, lane, i, false);
+        s.flags = (uint8_t)(on ? s.flags | kStepOn : s.flags & ~kStepOn);
+        if (!on) continue;
+        ++hits;
+        int first = 0;
+        const int n = findLocks(g, stepPos(lane, i), &first);
+        lost += n;
+        for (int k = first; k < first + n; ++k) chords += g.locks[k].key == kLockStep + LS_CHORD && g.locks[k].value == 1;   // (what PRINT writes for a chord phrase)
+    }
+    Role kind = roleDesc(role).phraseKind;
+    if (chords && chords == hits) { kind = Role::Chord; lost -= chords; }
+    else if (kind == Role::Chord) kind = Role::Arp;   // (single notes: a CHORD phrase would play each as a chord)
+    else if (kind == Role::None) kind = sampler ? Role::Perc : Role::Lead;
+    out.kind = (uint8_t)kind;
+    return hits;
 }
 
 }  // namespace app
