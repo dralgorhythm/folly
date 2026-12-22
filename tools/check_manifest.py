@@ -5,7 +5,8 @@
                                  HEAD is the merge commit and HEAD^1 is the base branch's tip)
 
 Fails when a file under a golden/ folder changed, or the ledger got looser (a row removed, a floor lowered or dropped,
-a growth raised or dropped, a screen or kernel budget raised, the ITCM placed-bytes line lowered), and docs/CHANGE_MANIFEST.md gained no filled-in row. Also fails when a manifest row was
+a growth raised or dropped, a screen or kernel budget raised, the ITCM placed-bytes line lowered), or a feature
+joined the list of those with no example (content/data/owed_sets.txt), and docs/CHANGE_MANIFEST.md gained no filled-in row. Also fails when a manifest row was
 edited or removed: it is append-only.
 """
 import os
@@ -18,6 +19,7 @@ import itcm_cover  # noqa: E402  (the ITCM placed-bytes line's reader)
 import mem_ratchet  # noqa: E402  (its ledger reader is the one home of the table's format)
 
 MANIFEST, LEDGER = "docs/CHANGE_MANIFEST.md", "docs/LEDGER.md"
+OWED = "content/data/owed_sets.txt"   # features no preset, kit or Starter shows yet (tools/feature_sets.py): it only shrinks
 ENTRIES = "docs/manifest"   # one file per PR from 2026-12-21: two PRs' lines never touch the same file
 GOLDEN = re.compile(r"(^|/)golden(/|$)")
 
@@ -97,6 +99,8 @@ def main():
     loose = loosened(ledger_rows(show(base, LEDGER)), ledger_rows(show("HEAD", LEDGER))) if show(base, LEDGER) else []
     if show(base, LEDGER):
         loose += budgets_loosened(show(base, LEDGER), show("HEAD", LEDGER) or "")
+    if show(base, OWED) is not None:   # the PR that starts the list has none
+        loose += [f"{OWED}: {x}" for x in sorted(set((show("HEAD", OWED) or "").splitlines()) - set(show(base, OWED).splitlines())) if not x.startswith("#")]
     before, after = all_rows(base), all_rows("HEAD")
     gone = [r for r in before if r not in after]
     added = [r for r in after if r not in before]

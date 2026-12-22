@@ -49,6 +49,7 @@ KINDS = {
     "pedal":          ((), "what", ("holds",)),
     "turnaround":     ((), "when", ("turns",)),
     "swap_phrases":   ((), "when", ("swaps",)),
+    "new_drums":      ((), "when", ("plays",)),
     "duck":           (("by",), None, ("raises", "lowers", "pumps", "deepens")),
     "replay":         (("target", "bars", "mischief"), "when", ("repeats",)),
 }
@@ -203,6 +204,8 @@ def check(deck, params, knobs):
                 errs.append("%s: plain line does not name SWING" % tag)
             if kind == "swap_phrases" and not says(c["plain"], "phrases"):
                 errs.append("%s: plain line does not name the phrases" % tag)
+            if kind == "new_drums" and not (says(c["plain"], "drum") and says(c["plain"], "phrases")):
+                errs.append("%s: plain line does not name the drum lanes and their phrases" % tag)
             if kind == "key" and (not isinstance(e.get("semitones"), int) or not 1 <= abs(e["semitones"]) <= 11 or not says(c["plain"], "KEY")):
                 errs.append("%s: key moves 1 to 11 semitones either way, and the plain line names KEY" % tag)
             if kind == "scale" and (e.get("scale") not in scales()[1:] or not says(c["plain"], e["scale"])):
@@ -257,7 +260,7 @@ TARGETS = {"selected": "Selected", "busiest": "Busiest", "quietest": "Quietest",
            "harmony": "Harmony", "air": "Air", None: "None"}
 DO = {"offset": "Offset", "mute": "Mute", "world_knob": "WorldKnob", "reseed": "Reseed", "cycle": "Cycle", "rate": "Rate",
       "mask": "Mask", "swap_worlds": "Swap", "resting_energy": "Rest", "repeat": "Repeat", "pitch": "Pitch", "length": "Length", "duck": "Duck", "swing": "Swing", "swap_phrases": "SwapPhrases",
-      "next_phrase": "NextPhrase", "key": "Key", "scale": "Scale", "turn_chords": "TurnChords", "pedal": "Pedal", "turnaround": "Turnaround", "replay": "Replay"}
+      "next_phrase": "NextPhrase", "new_drums": "NewDrums", "key": "Key", "scale": "Scale", "turn_chords": "TurnChords", "pedal": "Pedal", "turnaround": "Turnaround", "replay": "Replay"}
 
 
 def table(deck, knobs):

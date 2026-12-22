@@ -1,4 +1,7 @@
 // core/Capacity.h: the counts are positive and agree with the contracts that lean on them.
+#include "core/capacity/Hand.h"
+#include "core/capacity/Screen.h"
+#include "core/capacity/Voices.h"
 #include "Check.h"
 #include "core/Capacity.h"
 

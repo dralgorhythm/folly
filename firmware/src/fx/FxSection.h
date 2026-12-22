@@ -1,6 +1,7 @@
 #ifndef __FX_SECTION_H
 #define __FX_SECTION_H
 
+#include "core/capacity/Voices.h"
 #include "app/FxParams.h"
 #include "core/Capacity.h"
 #include "cost/Degrade.h"

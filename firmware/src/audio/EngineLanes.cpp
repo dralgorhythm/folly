@@ -1,3 +1,4 @@
+#include "core/capacity/Voices.h"
 #include "audio/EngineLanes.h"
 
 #include "lean/LeanDsp.h"

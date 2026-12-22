@@ -1,3 +1,4 @@
+#include "core/capacity/Phrases.h"
 #include "app/Panel.h"
 
 #include "app/FactoryKits.h"
@@ -97,6 +98,24 @@ void Panel::switchEngine(int ln, bool sampler) {
     undo_.beside.loaded[ln] = -1;
 }
 
+bool Panel::rootMoves(int ln, const Sound& to) const {
+    const Sound& was = pj_.sounds[ln];
+    if (isSoundRole(to.role) && to.role != was.role) return true;   // (its gate, if not its ROOT)
+    for (const Ground& g : pj_.grounds) if (rootWith(g.lanes[ln], was, to, engines::paramsOf) != g.lanes[ln].root) return true;
+    return false;
+}
+
+void Panel::rootFollows(int ln, const Sound& to, bool empty) {
+    const Sound& was = pj_.sounds[ln];
+    const bool part = isSoundRole(to.role) && to.role != was.role;
+    for (Ground& g : pj_.grounds) {
+        LaneHead& h = g.lanes[ln];
+        if (empty && lanePlaysOn(pj_, g, ln)) continue;
+        if (part && (Follow)h.pitch != Follow::Free) h.gate = roleDesc(to.role).gate;
+        h.root = (uint8_t)rootWith(h, was, to, engines::paramsOf);
+    }
+}
+
 const PhraseBank& Panel::phrases() const {
     if (const PhraseBank* b = card_.phrases()) return *b;
     static PhraseBank factory;   // (a host without a card: built on first use, on the heap, never on the board)
@@ -110,7 +129,8 @@ const PhraseBank& Panel::phrases() const {
 bool Panel::takePhrase(int ln, const Phrase& ph) {
     undo_.wide();   // (the project's phrase table)
     const AudioHold hold(engine_);
-    if (keepPhrase(pj_, ph) < 0) return false;
+    uint16_t under[kTableSlots * cap::kCardMoves];
+    if (keepPhrase(pj_, ph, under, tp_.cards.phrasesUnder(under, (int)(sizeof(under) / sizeof(under[0])))) < 0) return false;
     LaneHead& h = pattern().lanes[ln];
     h.phrase = ph.id;
     h.len = (uint8_t)clampi(ph.len, 1, kLenMax);

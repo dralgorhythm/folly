@@ -1,3 +1,4 @@
+#include "core/capacity/Voices.h"
 #include "board/SessionRunner.h"
 
 #include <stdio.h>
@@ -93,7 +94,7 @@ static void dearestPresets(app::Project& pj) {
     }
 }
 static const char* sceneName(board::SessionScene s) {   // (the names stay: the board logs compare by them)
-    static const char* const kNames[] = {"demo", "stress", "demoset", "demov0", "demofull", "voices", "kept", "presets", "views", "worlds", "engines", "chords"};
+    static const char* const kNames[] = {"demo", "stress", "demoset", "demov0", "demofull", "voices", "kept", "presets", "views", "worlds", "engines", "chords", "grains", "grainsup"};
     return kNames[(int)s];
 }
 static int splitLine(char* t, size_t cap, const char* what) {   // the display since the last resetSplit
@@ -319,10 +320,10 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     sessionKey(app::Key::Stop);
     constexpr int kText = (int)sizeof(SessionState::report);
     char* t = gS->report;
-    int n = snprintf(t, kText, "\r\n=== %s run %d/%d \"%s\" mhz=%u scene=%s governor=%u load=%u secs=%u pass_us=%u fx=%u\r\n",
+    int n = snprintf(t, kText, "\r\n=== %s run %d/%d \"%s\" mhz=%u scene=%s governor=%u load=%u secs=%u pass_us=%u fx=%u packed=%d\r\n",
                      board::sessionId(), gRunIndex + 1, gRunCount, gRun->name, (unsigned)gRun->mhz,
                      sceneName(gRun->scene), (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
-                     (unsigned)gRun->passUs, (unsigned)gRun->fx);
+                     (unsigned)gRun->passUs, (unsigned)gRun->fx, kPackedCode ? 1 : 0);
     n += formatDiag(t + n, kText - n, now, presentMaxUs);
     // what each part cost while it played, in the cost model's unit (a plain voice: cost::kPlainCycles a sample)
     const uint32_t blocks = sec.blocks - sec0.blocks;
@@ -435,6 +436,7 @@ bool sessionScene() {
         case SessionScene::Views: makeViewsScene(*project); break;
         case SessionScene::Engines: makeEnginesScene(*project); break;
         case SessionScene::Chords: makeChordsScene(*project); break;
+        case SessionScene::Grains: case SessionScene::GrainsUp: makeGrainScene(*project, gRun->scene == SessionScene::GrainsUp); break;
         case SessionScene::Worlds:
             makeWorldsScene(*project);
             sessionFx(*project, gRun->fx);

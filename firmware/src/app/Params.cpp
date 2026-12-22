@@ -631,8 +631,12 @@ bool applyPresetSound(UnitId engine, int16_t params[cap::kSoundParams], int16_t 
     const CacheSlot* s = builtin(id) ? nullptr : cacheFind(id);
     if (const EnginePreset* r = builtinRow(id)) {
         int n = 0;
-        if (!engines::paramsOf(engine, &n) || n > cap::kSoundParams) return false;
+        const core::ParamDef* d = engines::paramsOf(engine, &n);
+        if (!d || n > cap::kSoundParams) return false;
         for (int i = 0; i < cap::kSoundParams; ++i) params[i] = i < n ? r->v[i] : 0;
+        if (roleDesc((uint8_t)r->role).autoFollow != Follow::Free)   // a sound that follows the key or the chord has its TUNE on a C, or every note of the lane is off the key by the rest
+            for (int i = 0; i < n; ++i)
+                if (d[i].show == core::Display::Pitch && !strcmp(d[i].name, "TUNE")) params[i] = (int16_t)((params[i] + 60) / 120 * 120);
     } else {
         if (!s || s->rec.engine != engine) return false;
         memcpy(params, s->rec.v, sizeof(s->rec.v));

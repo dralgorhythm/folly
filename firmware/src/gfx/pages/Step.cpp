@@ -136,10 +136,10 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, int ene
         if (!st.on && s0 + c != ui.cursor()) { cv.fill(line + 6, noteY(notes[0]) - 1, 26, 3, kOffText, 255, 1); continue; }
         const int hits = ln.arp.mode ? 1 : ratchet(st.c), each = kPitch / hits, gate = gateLen(st.c.gate) * kPitch / kGatePerStep;
         const int w = hits > 1 ? clampi(gate, 6, each) - 3 : clampi(gate, 10, kCols * kPitch) - 6;   // (a ratchet's hit is no longer than its share)
-        const int nudged = line + st.c.micro * kPitch / cap::kTicksPerStep, seen = kColX - w / 2, x = nudged < seen ? seen : nudged;   // (the first step, early: half of it stays on the field)
+        const int off = st.c.micro + leanOf(pj, ln, li), nudged = line + off * kPitch / cap::kTicksPerStep, seen = kColX - w / 2, x = nudged < seen ? seen : nudged;   // (the first step, early: half of it stays on the field)
         const int loud = 6 + st.c.vel * 18 / 127, h = n > 1 ? loud * 2 / 3 : loud, top = noteY(notes[n - 1]) - h / 2;
         const uint32_t col = s0 + c == ph ? mix(kWhite, lc, 150) : mix(lc, kScreenBg, 90 + st.c.vel * 165 / 127);   // sounding: it lights up
-        if (st.c.micro) {   // off its line: the line it left, and how far
+        if (off) {   // off its line (its NUDGE, the lane's LEAN): the line it left, and how far
             const int y = noteY(notes[0]);
             cv.fill(line, top - 6, 2, y + h / 2 + 6 - (top - 6), kInk, 150);
             cv.fill(x < line ? x : line, y, x < line ? line - x : x - line, 2, kInk, 150);
