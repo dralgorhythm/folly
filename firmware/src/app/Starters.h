@@ -55,9 +55,29 @@ struct StarterDef {
     uint16_t hand[cap::kHandSlots];   // the cards it deals (app/Cards.h ids), lane key 1 first; 0 an empty slot. With `kit` only: a hand is the project's
 };
 
-#include "app/StarterTable.inc"   // kStarterNotes, kStarterLanes, kStarters: generated, never edited by hand
+// A Starter Pack: so many Starters, one after the other in kStarters, under one name.
+struct StarterPack {
+    const char* name;
+    uint8_t count;
+};
+
+#include "app/StarterTable.inc"   // kStarterNotes, kStarterLanes, kStarters, kStarterPacks: generated, never edited by hand
 
 constexpr int kStarterCount = (int)(sizeof(kStarters) / sizeof(kStarters[0]));
+
+constexpr int kStarterPackCount = (int)(sizeof(kStarterPacks) / sizeof(kStarterPacks[0]));
+// Where Starter `i` (of kStarters) stands: its pack, the pack's first Starter, and how many it holds.
+struct PackPlace { int pack, first, count; };
+constexpr PackPlace packOf(int i) {
+    int first = 0, p = 0;
+    while (p < kStarterPackCount - 1 && i >= first + kStarterPacks[p].count) first += kStarterPacks[p++].count;
+    return {p, first, kStarterPacks[p].count};
+}
+constexpr int packFirst(int pack) {
+    int first = 0;
+    for (int p = 0; p < pack; ++p) first += kStarterPacks[p].count;
+    return first;
+}
 
 const StarterDef* starterByCard(uint16_t card);   // nullptr: not a Starter
 // Starter `card` makes Ground `ground` (progression, worlds, lane heads and steps). With `kit` it starts a song: its
