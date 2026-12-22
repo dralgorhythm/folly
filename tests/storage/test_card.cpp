@@ -1456,7 +1456,7 @@ static void testWorkSetAside() {
     baseCard();
     CHECK(boot());
     CHECK(!board::card.copyWorkAside());   // nothing kept yet
-    for (int m = 1; m <= 2; ++m) { project(m); CHECK(board::card.keepWork(*pj, {0, 0, true}, *lib)); }
+    for (int m = 1; m <= 2; ++m) { project(m); CHECK(board::card.keepWork(*pj, {0, true}, *lib)); }
     const auto bpmOf = [](const char* path) {   // CRASH.DBP put in a slot on a computer
         FIL f;
         if (f_open(&f, path, FA_READ) != FR_OK) return -1;
@@ -1470,7 +1470,7 @@ static void testWorkSetAside() {
         return loaded(6);
     };
     CHECK(board::card.copyWorkAside());
-    for (int m = 3; m <= 4; ++m) { project(m); CHECK(board::card.keepWork(*pj, {0, 0, true}, *lib)); }
+    for (int m = 3; m <= 4; ++m) { project(m); CHECK(board::card.keepWork(*pj, {0, true}, *lib)); }
     CHECK(bpmOf("CATHODE/CRASH.DBP") == 2);
     CHECK(board::card.copyWorkAside() && bpmOf("CATHODE/CRASH.DBP") == 4);   // over the one from before
     const sd::Image base = sd::copy();
