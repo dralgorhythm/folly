@@ -1,4 +1,1 @@
-# 2026-12-22: a song made by playing it
-
-- `tests/app/golden/deck-row-made.pgm` (new): the song page while REC + PLAY makes a song on an empty row, two slots so far. No other screen moves.
-- `docs/KEYMAP.md`, `docs/keymap.html`, `web/manual/facts.json`: REC on the song page and the double ring with a lane key say what they do while a song is being made.
+| 2026-12-22 | N1c a song by playing it | Added screen golden `tests/app/golden/deck-row-made.pgm` (the song page while REC + PLAY makes a song on an empty row, two slots so far), with its line in `hashes.txt`. No existing screen, hit or audio golden moved | With no song yet, REC + PLAY makes one from the Grounds played, and the page shows its slots as they come | Jordan, 2026-12-22 ("I want everything built out - soon") |
