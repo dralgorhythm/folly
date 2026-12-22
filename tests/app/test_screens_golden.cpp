@@ -140,7 +140,7 @@ static void everyKnobIsDrawn() {
     static const Fx kPictures[] = {
         {FX_DELAY, FxMode::ROW_SEND_A, 1u << 1},                // TIME: MODE is a note length here (FREE is tried on its own below)
         {FX_REVERB, FxMode::ROW_SEND_B, 0},
-        {FX_CHORUS, FxMode::ROW_SEND_A, 1u << 5 | 1u << 6},     // TONE and HPF: the lines are the copies' time, which has no tone
+        {FX_CHORUS, FxMode::ROW_SEND_A, 0},
         {FX_COMP, FxMode::ROW_COMP, 1u << 7},                   // SC HPF: what the detector hears, not what comes out
         {FX_AMP, FxMode::ROW_INSERT, 0},
         {FX_PUNCH, FxMode::ROW_MIX, 1u << kPunchModel},         // MODEL is on SETUP's row

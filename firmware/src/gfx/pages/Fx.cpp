@@ -128,7 +128,7 @@ static void drawFxSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
             }
             break;
         case FxMode::ROW_SEND_A: case FxMode::ROW_SEND_B:
-            drawEffect(cv, ui, f, clampi(pj.fx.slots[row == FxMode::ROW_SEND_B], 0, SLOT_EFFECTS - 1), box, acc);
+            drawFxScene(cv, ui, f, clampi(pj.fx.slots[row == FxMode::ROW_SEND_B], 0, SLOT_EFFECTS - 1), box, acc);
             break;
         case FxMode::ROW_INSERT: drawEffect(cv, ui, f, FX_AMP, box, acc); break;
         case FxMode::ROW_DUCK: drawDuck(cv, ui, f, gx, gy, gw, gh); break;
