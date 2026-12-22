@@ -14,8 +14,8 @@ content/engines/*.PRS what it bakes to (version 2 card files, app/PresetFile.h: 
 
 The engines are read through tests/build/preset_lab (tests/engines/preset_lab.cpp: `cmake --build tests/build --target preset_lab`), so the
 tool never parses C++. A preset (each a dict in "presets"):
-    id      stable, in a factory engine block: 720..799 (the first 80), 141..199 and 207..249 (the per-engine counts, T55), 704..719 (GRAIN, #155). 10..140
-            and the scattered 200..703 are CATHODE's card files, 800..899 PRISM's (836.. its reserve); card ids stop at 899;
+    id      stable, in a factory engine block: 720..799 (the first 80), 141..199 and 207..249 (the per-engine counts, T55), 704..719 (GRAIN, #155), 420..455 and 464..484 (never
+            used before 2026-12-22). 10..140 and the scattered 200..703 are CATHODE's card files, 800..899 PRISM's (836.. its reserve); card ids stop at 899;
             900..999 are the built-in rows, 1000+ the player's saves
     name    1..20 printable ASCII, unique among all the card's presets (prs.py check over the card set catches a clash)
     role    a sound role (app/Roles.h); pole: Dust, Haunt, Glitch or none (design 16.11: what the PRISM translation and the kits judge it by)
@@ -60,7 +60,7 @@ OUT = os.path.join(REPO, "content", "engines")
 PACKS = os.path.join(REPO, "content", "packs")
 BUILT_IN = 12   # app/SampleLib.cpp buildFactorySamples: preset_lab numbers a preset's card samples from here
 LAB = os.environ.get("PRESET_LAB", os.path.join(REPO, "tests", "build", "preset_lab"))
-ID_BLOCKS = ((141, 199), (207, 249), (704, 799))   # the factory engine blocks (207..249: M28, once CATHODE files; the integrator's, 2026-12-21; 704..719 GRAIN's); 800..899 PRISM's (content/prism)
+ID_BLOCKS = ((141, 199), (207, 249), (420, 455), (464, 484), (704, 799))   # the factory engine blocks (the integrator's; 207..249: once CATHODE files; 704..719 GRAIN's); 800..899 PRISM's (content/prism)
 ID_HI = ID_BLOCKS[-1][1]
 POLES = ("Dust", "Haunt", "Glitch", "none")
 FOLLOW = {"kick": "free", "snare": "free", "hat": "free", "ride": "free", "perc": "free", "tom": "key", "bass": "chord", "chord": "chord",

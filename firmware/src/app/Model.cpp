@@ -314,7 +314,8 @@ int tunedBy(UnitId engine, const int16_t* params, ParamsOf paramsOf) {
     int n = 0;
     const core::ParamDef* d = paramsOf ? paramsOf(engine, &n) : nullptr;
     for (int i = 0; d && i < n && i < cap::kSoundParams; ++i) {
-        if (!strcmp(d[i].name, "TUNE")) return d[i].show == core::Display::Pitch ? (int)lroundf((float)(params[i] - kPlainTune) / (float)kTuneOctave) * 12 : 0;   // (GRAIN's signed one brings its sample to a C)
+        if (d[i].show != core::Display::Pitch) continue;   // (first: the audio interrupt asks when a sound is tried, and names are far from it. GRAIN's signed TUNE brings its sample to a C)
+        if (!strcmp(d[i].name, "TUNE")) return (int)lroundf((float)(params[i] - kPlainTune) / (float)kTuneOctave) * 12;
     }
     return 0;
 }

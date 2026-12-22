@@ -141,14 +141,15 @@ namespace {
 inline float tri(uint32_t r) { return (float)((int32_t)(r & 0xFFFFu) + (int32_t)(r >> 16) - 65535) * (1.0f / 65535.0f); }
 }  // namespace
 
-Drift drift(const Patch& p, uint32_t rLevel, uint32_t rPitch, uint32_t rTone) {
+Drift drift(float amount, uint32_t rLevel, uint32_t rPitch, uint32_t rTone) {
     Drift d;
-    if (p.drift <= 0.0f) return d;
-    d.gain = lean::fastExp2(p.drift * kDriftDb * tri(rLevel) * (3.3219281f / 20.0f));   // dB -> gain: 2^(dB log2(10) / 20)
-    d.cents = (int8_t)lean::floorInt(p.drift * (float)kDriftCents * tri(rPitch) + 0.5f);
-    d.oct = p.drift * kDriftOct * tri(rTone);
+    if (amount <= 0.0f) return d;
+    d.gain = lean::fastExp2(amount * kDriftDb * tri(rLevel) * (3.3219281f / 20.0f));   // dB -> gain: 2^(dB log2(10) / 20)
+    d.cents = (int8_t)lean::floorInt(amount * (float)kDriftCents * tri(rPitch) + 0.5f);
+    d.oct = amount * kDriftOct * tri(rTone);
     return d;
 }
+Drift drift(const Patch& p, uint32_t rLevel, uint32_t rPitch, uint32_t rTone) { return drift(p.drift, rLevel, rPitch, rTone); }
 
 void hit(State& s, const Patch& p, float vel, const Drift& d) {
     hit(s, p, vel);

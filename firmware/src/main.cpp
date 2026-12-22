@@ -39,7 +39,7 @@
 #include "i2c.h"
 #include "i2s.h"
 #include "memory/Mpu.h"
-#include "memory/PackedCode.h"
+#include "memory/Packed.h"
 #include "memory/SdramHeap.h"
 #include "midi/ControlMap.h"
 #include "midi/MidiIn.h"
@@ -261,10 +261,8 @@ int main() {
 #if DBOY_SDRAM_TEST
     if (!board::kBoardSessions || board::sessionMemoryTest()) board::sdramTest();   // (a session says when, and plays on)
 #endif
-#if DBOY_PACKED_CODE
-    memory::unpackCode();   // the pages and scenes: nothing before here may call them
-    bootAt("code");
-#endif
+    memory::unpack();   // the texts, and with DBOY_PACKED_CODE the pages and scenes: nothing before here may use them
+    bootAt("unpacked");
     memory::sdramHeapEnable();   // from here on `new` comes from SDRAM (see SdramHeap.h)
     board::debugHookEarly();     // the debug mailbox's RAM (SRAM1/2) clocked and cleared before the audio interrupt writes it
     perf::cycleCounterEnable();
@@ -499,6 +497,7 @@ int main() {
             static uint32_t lastMidi = 0, activity = 0;
             if (midi::stats.messages != lastMidi) { lastMidi = midi::stats.messages; activity = now; }
             if (ui->exporting() || ui->showing()) activity = now;   // (a long render is not an idle Drumboy, and it ends with a message; a show is there to be seen)
+            if (board::kBoardSessions && gRun && !(gRun->load & board::LoadByHand)) activity = now;   // (nor is a session's run: its frames are what it counts)
             const uint32_t last = board::input.activityMs() > activity ? board::input.activityMs() : activity;
             if (!dark && now - last >= (uint32_t)SCREENSAVER_MS) { dark = true; lcd.sleep(true); board::input.setScreenDark(true); }
             else if (dark && (board::input.wakeAsked() || now - last < (uint32_t)SCREENSAVER_MS)) {

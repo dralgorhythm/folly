@@ -65,7 +65,7 @@ Inherited is not chosen.
    from its measured peak and a test holds that peak (never a round guess); a ring's precision is
    chosen per ring against a measured noise floor. State the delta in the PR when a region moves.
 6. **No direct pushes to `main`.** Branch → PR → squash merge, only with `tools/merge_pr.py N`
-   (merges on the PR's own green, no rebase; refuses a red check, a conflict or a red `main`).
+   (merges on the PR's own green, no rebase; refuses a red check, a conflict, a red `main`, or a tree that breaks a quick check or a memory floor with what `main` has now).
    `main` runs the full set per batch and `tools/main_red.py` reverts the PR that broke it. Merge
    `main` in only on a conflict or a contract change: every push reruns your CI.
    **Subscribe to PR activity only on a PR you opened** (events go to one session; taking another's
