@@ -132,6 +132,7 @@ Each row is a merged change that only the board can confirm. Move it to the log 
 
 | PR | What to check (SD-only unless marked) | Pass |
 |---|---|---|
+| Knobs sampled (`board/Knob.h`) | `NEMDIAG.TXT` on the card. For each knob, playing the demo: ten fast turns right, then ten left; the bottom far right and middle-left ones first. STOP, wait 5 s | Every turn goes all the way, no value falls back. `knob_` lines: `raw_a` near `raw_b`, `right` near `left` (about 960 each for ten turns), `unsure` under 1% of them; `load_max` as before |
 | #78/#79 | `NEMDIAG.TXT` after a STOP | `isr_fpscr ... fz=1 dn=1`; record `cpufreq_boost` (1 = 550 MHz in spec; 0 opens the 520 MHz decision in #66) and `tcm_axi_shared` (expected 0 = 64 KB ITCM split; encoding unverified against RM0468) |
 | #80 | Boot, play the default project 5 min, save a project, browse samples | No hang or reset; LED2 keeps blinking. (Probe: a deliberate null write in a debug build faults) |
 | #68 *staged* `DBOY_STACK_DTCM` | A/B as above: boot, play the densest project 2 min, save, browse samples, STOP | B: `stack_at=0x20020000`, no hang, `stack_free_min` > 2048 on both; compare `load_avg_since_boot`/`load_max` A vs B (expect B lower) |

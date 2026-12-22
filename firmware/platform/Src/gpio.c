@@ -77,7 +77,7 @@ void MX_GPIO_Init(void)
 
   /*Configure GPIO pins : ENCO_0A_Pin ENCO_1A_Pin ENCO_2A_Pin ENCO_3A_Pin */
   GPIO_InitStruct.Pin = ENCO_0A_Pin|ENCO_1A_Pin|ENCO_2A_Pin|ENCO_3A_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING_FALLING;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(GPIOE, &GPIO_InitStruct);
 
@@ -108,7 +108,7 @@ void MX_GPIO_Init(void)
 
   /*Configure GPIO pins : ENCO_6A_Pin ENCO_7A_Pin */
   GPIO_InitStruct.Pin = ENCO_6A_Pin|ENCO_7A_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING_FALLING;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(GPIOF, &GPIO_InitStruct);
 
@@ -171,7 +171,7 @@ void MX_GPIO_Init(void)
 
   /*Configure GPIO pins : ENCO_4A_Pin ENCO_5A_Pin */
   GPIO_InitStruct.Pin = ENCO_4A_Pin|ENCO_5A_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING_FALLING;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(GPIOG, &GPIO_InitStruct);
 
@@ -228,18 +228,6 @@ void MX_GPIO_Init(void)
 
   HAL_NVIC_SetPriority(EXTI1_IRQn, 1, 0);
   HAL_NVIC_EnableIRQ(EXTI1_IRQn);
-
-  HAL_NVIC_SetPriority(EXTI2_IRQn, 2, 1);
-  HAL_NVIC_EnableIRQ(EXTI2_IRQn);
-
-  HAL_NVIC_SetPriority(EXTI3_IRQn, 2, 1);
-  HAL_NVIC_EnableIRQ(EXTI3_IRQn);
-
-  HAL_NVIC_SetPriority(EXTI4_IRQn, 2, 1);
-  HAL_NVIC_EnableIRQ(EXTI4_IRQn);
-
-  HAL_NVIC_SetPriority(EXTI9_5_IRQn, 3, 0);
-  HAL_NVIC_EnableIRQ(EXTI9_5_IRQn);
 
   HAL_NVIC_SetPriority(EXTI15_10_IRQn, 1, 0);
   HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);

@@ -516,6 +516,10 @@ add_test(NAME bake_backdrop_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_
 add_test(NAME core_id_lists COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/core/check_ids.py ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
 # The key path's lock-free queue and interrupt stamp (firmware/src/board/Input.h), interleaved across two threads; again under the thread sanitizer.
+add_executable(knob_test board/test_knob.cpp)
+target_include_directories(knob_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(knob_test PRIVATE -Wall -Wextra)
+add_test(NAME knob COMMAND knob_test)
 add_executable(input_queue_test board/test_input_queue.cpp)
 target_include_directories(input_queue_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(input_queue_test PRIVATE Threads::Threads)

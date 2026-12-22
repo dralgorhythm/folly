@@ -5,8 +5,6 @@
 #include "main.h"
 #include "perf/CycleCounter.h"
 
-extern uint32_t SystemCoreClock;
-
 namespace board {
 
 // In DTCM, not RAM_D1 (the tightest region): zero-wait for the interrupts that stamp into it. .dtcm_bss is NOLOAD and zeroed at
@@ -35,10 +33,16 @@ static const Key kRightKeys[16] = {Key::File, Key::PartK, Key::Mixer, Key::Osc1,
 // MCP23017 registers (IOCON.BANK = 0)
 enum : uint8_t { MCP_IODIRA = 0x00, MCP_IPOLA = 0x02, MCP_GPINTENA = 0x04, MCP_DEFVALA = 0x06, MCP_INTCONA = 0x08, MCP_IOCONA = 0x0A, MCP_GPPUA = 0x0C, MCP_GPIOA = 0x12 };
 
-// the encoder timing in raw cycle-counter ticks (a microsecond count derived from them would wrap every 7.8 s at 550 MHz)
-static uint32_t usToCycles(uint32_t us) { return (uint32_t)((uint64_t)SystemCoreClock * us / 1000000u); }
-// ... worked out once in init(), not in the interrupt (two 64-bit divides per edge, #76). 0 until then: edges before init() are ignored.
-static uint32_t gRestCycles = 0, gBounceCycles = 0;
+// The levels of all eight encoders, A of encoder n in bit 2n + 1 and B in bit 2n
+static uint32_t knobLevels() {
+    const uint32_t a = GPIOA->IDR, c = GPIOC->IDR, e = GPIOE->IDR, f = GPIOF->IDR, g = GPIOG->IDR;
+    const auto ab = [](uint32_t aPort, uint32_t aPin, uint32_t bPort, uint32_t bPin, int n) {
+        return ((aPort & aPin ? 2u : 0u) | (bPort & bPin ? 1u : 0u)) << (2 * n);
+    };
+    return ab(e, ENCO_0A_Pin, e, ENCO_0B_Pin, 0) | ab(e, ENCO_1A_Pin, a, ENCO_1B_Pin, 1) | ab(e, ENCO_2A_Pin, a, ENCO_2B_Pin, 2)
+         | ab(e, ENCO_3A_Pin, a, ENCO_3B_Pin, 3) | ab(g, ENCO_4A_Pin, g, ENCO_4B_Pin, 4) | ab(g, ENCO_5A_Pin, g, ENCO_5B_Pin, 5)
+         | ab(f, ENCO_6A_Pin, c, ENCO_6B_Pin, 6) | ab(f, ENCO_7A_Pin, c, ENCO_7B_Pin, 7);
+}
 
 #if !DBOY_I2C_RECOVERY
 // The stock recovery for a stuck keypad bus: reset the I2C3 peripheral through RCC, then set it up again.
@@ -74,8 +78,6 @@ bool Input::setupPad(int p) {
 }
 
 void Input::init() {
-    gRestCycles = usToCycles(2000000u);   // 1.1e9 at 550 MHz: fits
-    gBounceCycles = usToCycles(700u);
     for (int p = 0; p < 3; ++p) { state_[p] = 0xFFFF; pending_[p] = 1; }   // the Input.h defaults (see `input` above)
     for (int p = 0; p < 3; ++p) {
         const bool good = setupPad(p);
@@ -85,17 +87,16 @@ void Input::init() {
         pending_[p] = 0;
         stamp_[p].take(0);   // an edge seen before init (MX_GPIO_Init unmasks the EXTI lines first) is not a wait to measure
     }
-    static GPIO_TypeDef* const kAPort[8] = {ENCO_0A_GPIO_Port, ENCO_1A_GPIO_Port, ENCO_2A_GPIO_Port, ENCO_3A_GPIO_Port,
-                                            ENCO_4A_GPIO_Port, ENCO_5A_GPIO_Port, ENCO_6A_GPIO_Port, ENCO_7A_GPIO_Port};
-    static const uint16_t kAPin[8] = {ENCO_0A_Pin, ENCO_1A_Pin, ENCO_2A_Pin, ENCO_3A_Pin, ENCO_4A_Pin, ENCO_5A_Pin, ENCO_6A_Pin, ENCO_7A_Pin};
-    static GPIO_TypeDef* const kBPort[8] = {ENCO_0B_GPIO_Port, ENCO_1B_GPIO_Port, ENCO_2B_GPIO_Port, ENCO_3B_GPIO_Port,
-                                            ENCO_4B_GPIO_Port, ENCO_5B_GPIO_Port, ENCO_6B_GPIO_Port, ENCO_7B_GPIO_Port};
-    static const uint16_t kBPin[8] = {ENCO_0B_Pin, ENCO_1B_Pin, ENCO_2B_Pin, ENCO_3B_Pin, ENCO_4B_Pin, ENCO_5B_Pin, ENCO_6B_Pin, ENCO_7B_Pin};
-    for (int i = 0; i < 8; ++i) {
-        const uint8_t a = (kAPort[i]->IDR & kAPin[i]) ? 2 : 0, b = (kBPort[i]->IDR & kBPin[i]) ? 1 : 0;
-        abPrev_[i] = a | b;
-        detents_[i] = 0;
-    }
+    const uint32_t at = knobLevels();
+    for (int i = 0; i < 8; ++i) { knobs_[i].start((uint8_t)(at >> (2 * i) & 3)); detents_[i] = 0; }
+    // TIM7 runs at twice APB1's clock (the prescaler is not 1). Below the audio render: the reader rides out the wait (ctest knob).
+    TIM7->CR1 = 0;
+    TIM7->PSC = 9;
+    TIM7->ARR = 2u * HAL_RCC_GetPCLK1Freq() / (10u * 1000u * Knob::kHz) - 1u;
+    TIM7->EGR = TIM_EGR_UG;
+    TIM7->SR = 0;
+    TIM7->DIER = TIM_DIER_UIE;
+    TIM7->CR1 = TIM_CR1_CEN;
 }
 
 bool Input::readPad(int pad, uint16_t& state) {
@@ -122,38 +123,19 @@ bool Input::revivePad(int p, uint32_t ms) {
 }
 #endif
 
-// The stock reader, run in the encoder's interrupt: a step in the same direction counts at once, a reversal must be seen twice (kills
-// the 15-14-15 jitter of a detent), edges closer than 700 us are bounce, and two seconds of rest forget the direction.
-void Input::onEncoderInterrupt(int i) {
-    static GPIO_TypeDef* const kAPort[8] = {ENCO_0A_GPIO_Port, ENCO_1A_GPIO_Port, ENCO_2A_GPIO_Port, ENCO_3A_GPIO_Port,
-                                            ENCO_4A_GPIO_Port, ENCO_5A_GPIO_Port, ENCO_6A_GPIO_Port, ENCO_7A_GPIO_Port};
-    static const uint16_t kAPin[8] = {ENCO_0A_Pin, ENCO_1A_Pin, ENCO_2A_Pin, ENCO_3A_Pin, ENCO_4A_Pin, ENCO_5A_Pin, ENCO_6A_Pin, ENCO_7A_Pin};
-    static GPIO_TypeDef* const kBPort[8] = {ENCO_0B_GPIO_Port, ENCO_1B_GPIO_Port, ENCO_2B_GPIO_Port, ENCO_3B_GPIO_Port,
-                                            ENCO_4B_GPIO_Port, ENCO_5B_GPIO_Port, ENCO_6B_GPIO_Port, ENCO_7B_GPIO_Port};
-    static const uint16_t kBPin[8] = {ENCO_0B_Pin, ENCO_1B_Pin, ENCO_2B_Pin, ENCO_3B_Pin, ENCO_4B_Pin, ENCO_5B_Pin, ENCO_6B_Pin, ENCO_7B_Pin};
-    static const int8_t kLut[16] = {0, 0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0};
-    if (i < 0 || i >= 8 || gBounceCycles == 0) return;
-    const uint8_t ab = ((kAPort[i]->IDR & kAPin[i]) ? 2 : 0) | ((kBPort[i]->IDR & kBPin[i]) ? 1 : 0);
-    const uint32_t now = perf::cycles(), dt = now - lastCycles_[i];
-    if (dt > gRestCycles) { abPrev_[i] = ab; lastDir_[i] = 0; reversals_[i] = 0; count_[i] = 0; }
-    if (dt <= gBounceCycles) return;
-    const int dir = kLut[(abPrev_[i] << 2) | ab];
-    lastCycles_[i] = now;
-    abPrev_[i] = ab;
-    if (!dir) return;
-    if (dir != lastDir_[i]) {
-        if (++reversals_[i] < 2) return;
-        lastDir_[i] = (int8_t)dir;
-        reversals_[i] = 0;
-        count_[i] = 0;
-    } else {
-        reversals_[i] = 0;
+void Input::sampleKnobs() {
+    const uint32_t at = knobLevels();
+    for (int i = 0; i < 8; ++i) {
+        const uint8_t ab = (uint8_t)(at >> (2 * i) & 3);
+        if (knobs_[i].still(ab)) continue;
+        if (const int d = knobs_[i].sample(ab)) detents_[i] = (int16_t)(detents_[i] + d);
     }
-    count_[i] = (int8_t)(count_[i] + dir);
-    if (count_[i] >= kEventsPerDetent || count_[i] <= -kEventsPerDetent) {
-        detents_[i] = (int16_t)(detents_[i] + (count_[i] > 0 ? 1 : -1));
-        count_[i] = 0;
-    }
+}
+
+extern "C" void TIM7_IRQHandler(void) {
+    TIM7->SR = 0;
+    __DSB();   // the flag is down before the handler returns, or it would run twice
+    input.sampleKnobs();
 }
 
 void Input::onKeypadInterrupt(int pad) {
