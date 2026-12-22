@@ -131,7 +131,7 @@ struct TextFit {
                     }
                     break;
                 case Op::Columns:
-                    for (int i = 0; i < c.w; ++i) rub(meet({c.x + i, p[3 * i], c.x + i + 1, p[3 * i + 1]}, clip), true, over, "wave");
+                    for (int i = 0; i * c.a1 < c.w; ++i) rub(meet({c.x + i * c.a1, p[3 * i], c.x + (i + 1) * c.a1, p[3 * i + 1]}, clip), true, over, "wave");   // (a1: how wide each is)
                     break;
                 case Op::Text: text(c, clip, over); break;
                 default: break;

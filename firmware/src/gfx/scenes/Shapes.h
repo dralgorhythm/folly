@@ -34,7 +34,7 @@ struct Turn {
     uint32_t ms;
     int way;
     bool live() const { return ms < 500; }
-    float spring() const { return live() ? (float)way * expf(-0.009f * (float)ms) * cosf(0.024f * (float)ms) : 0.0f; }   // -1..1, over in half a second
+    float spring() const;   // -1..1, over in half a second
 };
 
 // A filled round, `rx` by `ry` (at most 216), in columns an art pixel wide. It works them out in gColumns (gfx/WaveScratch.h), as every wide curve

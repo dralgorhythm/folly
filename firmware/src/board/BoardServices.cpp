@@ -150,6 +150,19 @@ class BoardServices : public app::Services {
     void setBrightness(const app::Brightness& b) override { dimmer.set(b); }
 #endif
     const app::KitBank* kits() const override { return &gKits; }
+    app::KitKept keepKit(const app::Kit& k, int& at) override {
+        const int has = gKits.find(k.name);
+        if (has >= 0 && !gKits.own(has)) return app::KitKept::Taken;
+        if (has < 0 && gKits.count() >= cap::kKitBank) return app::KitKept::Full;
+        if (!board::card.saveKit(k, *samples)) return app::KitKept::Failed;
+        at = gKits.put(k);
+        return app::KitKept::Kept;
+    }
+    bool dropKit(int at) override {
+        if (!gKits.own(at) || !board::card.deleteKit(gKits.at(at).name)) return false;
+        gKits.remove(at);
+        return true;
+    }
     const app::HotSet* hotSet() const override { return &gHot; }
     const app::PhraseBank* phrases() const override { return &gPhrases; }
     const audio::WaveBanks* waveBanks() override { return cardBanks; }

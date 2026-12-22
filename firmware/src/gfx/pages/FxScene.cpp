@@ -388,13 +388,187 @@ void chorusSea(Canvas& cv, const UiFrameState& f, const int16_t* v, Box b, uint3
     for (int i = 0; i < 5; ++i) cv.fill(bx + 23, dry - 27 + i * 3, 3 + i * 3, 3, kInk);   // count-ok: its sail
 }
 
+// ---- REVERB on its own row (tools/art/reverb_fjord.py): a fjord at night, in fog, and you in a boat on it. Later is farther off. A hit is the
+// lantern: its ring goes out over the water, and shore after shore answers it, each later than the last, dimmer, and slower to go out, until the fog
+// keeps the rest. DECAY is how many shores come out of the fog, SIZE how far apart they lie, PRE-DLY the open water before the first, WIDTH how far
+// the two sides stand open, DAMP how cold and dull the far answers are, LOW CUT the fog lying on the water, MOD how it drifts, RETURN how bright
+// the answers are. MODEL is what stands on the shores: a cathedral (DIFFUSE: more of them behind), a shipyard's steel (DIFFUSION), a village (EARLY:
+// how large its near houses are), pylons and their wire (TENSION: how level it hangs), clouds that let stars go up (SHIMMER).
+// The dog in the boat is half asleep: nothing here hurries.
+constexpr Figure kShores[] = {{0, 0, 112, 36}, {0, 36, 112, 36}, {0, 72, 112, 36}, {0, 108, 112, 36}, {0, 144, 112, 34}}, kHomes[] = {{118, 104, 112, 36}, {118, 140, 112, 36}, {230, 104, 88, 36}, {230, 140, 88, 36}}, kBanks[] = {{118, 0, 200, 27}, {118, 30, 200, 27}}, kGlow = {118, 63, 61, 34};
+constexpr uint32_t kDogCoat = 0xb85c2c;   // as DOG in tools/art/reverb_fjord.py
+constexpr Figure kBoat = {190, 59, 60, 34}, kDog = {262, 71, 15, 15}, kDogLooks = {280, 66, 17, 10}, kDogFaces = {300, 66, 17, 10}, kDogTail[] = {{282, 86, 16, 7}, {300, 80, 10, 15}};
+static_assert(sizeof kShores / sizeof kShores[0] == fx::kReverbModelCount, "a shore for each reverb model");
+// How brightly a place `at` ms away still shines: it comes up slowly and sinks slower, and a new hit takes over from the last without a flash.
+[[gnu::noinline]] float glimmer(const UiFrameState& f, bool frozen, float at, float rise, float fall) {
+    float swell = 0.0f;
+    for (int h = 0; h < UiFrameState::kPast && f.tp.playing; ++h) {
+        const float since = (float)f.past[h] - at, here = since < 0.0f ? 0.0f : since < rise ? since / rise : frozen ? 1.0f : expf((rise - since) / fall);
+        if (here > swell) swell = here;
+    }
+    return swell;
+}
+void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast) {
+    constexpr int8_t kHomeOf[] = {1, -1, 3, 0, -1, 2, 1, 3};   // which homes stand on each shore, the nearest first; -1 the model's landmark
+    constexpr int kFar = 258, kMiddle = 640, kLayers = 8, kPx = scenes::kPx, kWater = 156;   // y of the far end of the water, and how much nearer your feet are
+    constexpr uint32_t kCold = 0x5468a0, kNight = 0x1c2444, kPale = 0xc4ccec, kFog = 0x7886b0, kFogTop = 0xa8b4d4;
+    const int model = clampi(v[kFxModel], 0, fx::kReverbModelCount - 1);
+    const float size = real(FX_REVERB, v, 0) / 100.0f, dec = real(FX_REVERB, v, 1) * 1000.0f, dull = 1.0f - v[2] / 127.0f, late = real(FX_REVERB, v, 3), back = real(FX_REVERB, v, 7) / 100.0f, own = (float)v[kFxCharacter] / 127.0f;
+    const bool frozen = v[1] == fxMax(fxDef(FX_REVERB, 1));
+    const scenes::Turn turn{f.turnMs, f.turnWay};
+    const float age = f.tp.playing ? (float)f.hitAgeMs : -1.0f, time = (float)(f.runMs % 6000000u) * 0.001f;   // the fog and the boat go by the time sounded, so no hit ever sends them back
+    auto near = [](float ms) { return 1.0f / (1.0f + 0.62f * log2f(1.0f + ms / 90.0f)); };   // how large a thing stands, as many ms away: 1 at your feet
+    auto rowOf = [&](float n) { return kFar + nearest((float)kWater * n); };
+    auto open = [&](float n) { return 12.0f + (70.0f + 390.0f * v[4] / 127.0f) * powf(n, 1.6f); };   // half the open water there
+    const float mod = v[5] / 127.0f;
+    // the round a light makes in fog: three over each other, brightest in the middle
+    auto glow = [&](int x, int y, float size, float strong, uint32_t c) {
+        for (int i = 3; i > 0; --i) {   // count-ok: the three
+            const int gs = nearest(size * (0.34f + 0.22f * (float)i));
+            cv.figure(x - (kGlow.w * gs >> 8) * kPx / 2, y - (kGlow.h * gs >> 8) * kPx / 2, kGlow.w, kGlow.h, cast, kGlow.x, kGlow.y, c, c, 0, nearest(strong * (float)(88 - 16 * i)), 0, 0, gs);
+        }
+    };
+    for (int k = kLayers - 1; k >= 0; --k) {   // the far ones first
+        const float at = 30.0f * exp2f((float)k) * (0.3f + 1.5f * size) + late;
+        const float left = frozen ? 1.0f : 1.0f - at / dec, n = near(at);
+        if (left <= 0.0f) continue;
+        const float strong = left * (0.25f + 0.75f * back);
+        const float swell = age < 0.0f ? 0.25f : glimmer(f, frozen, at, 320.0f, 600.0f + 0.5f * at);   // stopped, they only glimmer; below in eighths, so that a shore is sent again only at a step
+        const float lit = floorf(8.0f * swell * (0.45f + 0.55f * strong) + 0.5f) / 8.0f;
+        const Figure& g = model == CLOUD || kHomeOf[k] < 0 ? kShores[model] : kHomes[kHomeOf[k]];   // the model's landmark on one shore near and one far, homes on the others, each its own
+        const int s = 6 * nearest((float)kShores[0].w / (float)g.w * 430.0f / 6.0f * n * (0.75f + 0.5f * size) * (model == ROOM && k < 4 ? 0.7f + 0.6f * own : 1.0f)), wide = (g.w * s >> 8) * kPx, high = (g.h * s >> 8) * kPx;
+        const int y = rowOf(n), out = nearest(open(n)), seen = nearest(255.0f * (0.72f + 0.75f * n > 1.0f ? 1.0f : 0.72f + 0.75f * n) * (left < 0.2f ? left * 5.0f : 1.0f) * (0.3f + 0.7f * back));
+        const float cold = dull * (0.35f + 0.65f * (1.0f - n));
+        const uint32_t hue = mix(kCold, acc, nearest(235.0f * cold)), answer = mix(hue, kPale, 185), rim = mix(hue, kNight, 70 + nearest(185.0f * lit)), windows = mix(mix(kPale, kLamp, nearest(200.0f * cold)), kNight, 60 + nearest(195.0f * lit));
+        const int lift = model == CLOUD ? nearest(60.0f * n) + 9 : 0, hang = model == SPRING ? nearest((float)(k & 1 ? 1 : -1) * 21.0f * (1.0f - own) * n) : 0;
+        const int side = k & 1;   // from the right, then from the left, and so on into the dark
+        const int edge = side ? kMiddle - out : kMiddle + out;
+        const int x = side ? edge - wide : edge, top = y - high - lift - hang, flip = side ? 0 : Canvas::kMirror;
+        if (lit > 0.1f) glow(x + wide * (side ? 3 : 2) / 5, y - high * 2 / 3 - lift, 560.0f * n + 60.0f, lit * (1.0f - 0.3f * n), answer);   // the fog round it takes the light
+        if (own > 0.02f && model <= PLATE) for (int e = 2; e; --e) cv.figure(x + (side ? -1 : 1) * nearest((float)e * 42.0f * own * n), top - nearest((float)e * 15.0f * own * n), g.w, g.h, cast, g.x, g.y, rim, windows, flip, seen / (1 + e), 0, 0, s);   // count-ok: two more behind
+        cv.figure(x, top, g.w, g.h, cast, g.x, g.y, rim, windows, flip, seen, 0, 0, s);
+        if (model == CLOUD && own > 0.02f) for (int i = 0; i < 3; ++i) {   // count-ok: three stars a cloud
+            const int up = nearest(own * (float)(45 + 36 * i) * (0.5f + n)), z = i ? kPx : 2 * kPx;
+            if (top - up > 66) cv.fill(x + wide * (i + 1) / 4, top - up, z, z, windows, 230);
+        }
+        // the fog between this shore and the next: always some; LOW CUT raises it
+        const Figure& b = kBanks[k & 1];
+        const float cut = v[6] / 127.0f, mist = floorf(4.0f * lit + 0.5f) * 0.25f;   // (a bank is wide: it takes the light in fourths)
+        const int from = nearest((3.0f + 42.0f * mod) * sinf(time * (0.08f + 0.2f * mod) + 1.9f * (float)k)), rise = nearest(66.0f * n * cut + 7.0f * turn.spring());
+        for (int e = 1; e >= 0 && (k < 2 || k == 3 || k == 5); --e) {   // count-ok: the thin of it, then the thick, sliding past each other
+            const int bs = 8 * nearest((36.0f * n + 11.0f) * (e ? 1.0f : 0.78f) * (0.8f + 0.5f * cut)), bw = (b.w * bs >> 8) * kPx, bh = (b.h * bs >> 8) * kPx;
+            cv.figure(edge + (side ? -70 : 70) - bw / 2 + (e ? from : -from), y + nearest(21.0f * n) - bh - (e ? rise : rise / 2), b.w, b.h, cast, b.x, b.y, mix(answer, kFog, nearest(150.0f * mist * (0.4f + 0.6f * strong))), mix(answer, mix(kFogTop, kFog, 110), nearest(150.0f * mist)), side ? Canvas::kMirror : 0, e ? 70 + nearest(60.0f * cut) : 105 + nearest(85.0f * cut), 0, 0, bs);
+        }
+        if (lit > 0.1f) for (int i = 0; i < 9; ++i) {   // count-ok: its light comes over the water to you, nine glints
+            const int w = nearest((float)wide * (0.42f - 0.035f * (float)i) * (i % 3 == 1 ? 0.55f : 1.0f)) / kPx * kPx, gx = x + wide * (side ? 3 : 2) / 5 - w / 2 + (i % 3 - 1) * nearest(15.0f * n) + (kMiddle - edge) * i / 60;
+            cv.fill(gx, y + 2 * kPx + nearest((float)(i * 14) * n) / kPx * kPx, w, n > 0.45f ? 2 * kPx : kPx, i & 1 ? hue : windows, nearest(230.0f * lit) * (10 - i) / 12);
+        }
+    }
+    // the rings on their way out: quick at your feet, slower and slower over the far water
+    for (int h = 0; h < UiFrameState::kPast && age >= 0.0f; ++h) {
+        const float out = (float)f.past[h];
+        if (out > 8000.0f || (!frozen && out >= dec)) break;
+        const float n = near(out), dim = frozen ? 1.0f : 1.0f - out / dec;
+        const int half = nearest(open(n) + 60.0f * n), y = rowOf(n), alpha = nearest(190.0f * dim * (0.3f + 0.7f * n) * (out < 500.0f ? out / 500.0f : 1.0f));   // (it comes up on its way: the rush at your feet is not seen)
+        int16_t* const ys = gColumns.a;
+        for (int i = 0; i < 2 * half; ++i) { const float u = ((float)i + 0.5f) / (float)half - 1.0f; ys[i] = (int16_t)(y + nearest(18.0f * n * (1.0f - u * u))); }
+        cv.curve(kMiddle - half, ys, 2 * half, n > 0.4f ? 2 * kPx : kPx, mix(mix(acc, kPale, 130), kFog, alpha));
+    }
+    // you, your lantern and your dog
+    const float flare = floorf(6.0f * glimmer(f, frozen, 0.0f, 280.0f, 900.0f) + 0.5f) / 6.0f;
+    const int bx = 408, by = 333 + nearest(2.0f * sinf(time * 0.9f) + 3.0f * turn.spring()), lx = bx + 52 * kPx, ly = by + 6 * kPx;
+    if (flare > 0.0f) glow(lx, ly, 330.0f, flare * 1.1f, mix(kLamp, acc, 120));
+    // she is half asleep: by the time sounded, never by a hit, her head drifts to one shore and then the other, breathing, and now and then the tail goes over once
+    const float gaze = sinf(time * 0.42f), aside = fabsf(gaze) < 0.5f ? 0.0f : (fabsf(gaze) - 0.5f) * (gaze > 0.0f ? 2.0f : -2.0f);
+    const int dx = bx + 31 * kPx, dy = by + 10 * kPx, wags = sinf(time * 0.6f) > 0.8f, looks = aside > 0.25f ? 1 : aside < -0.25f ? -1 : 0;
+    const int hx = dx + kPx + nearest(4.0f * aside), hy = dy - 8 * kPx + nearest(1.5f + 1.5f * sinf(time * 1.3f));
+    const Figure &t = kDogTail[wags], &h = looks ? kDogLooks : kDogFaces;
+    auto put = [&](const Figure& g, int x, int y, int flip = 0) { cv.figure(x, y, g.w, g.h, cast, g.x, g.y, acc, kLamp, flip); };
+    put(t, dx - (wags ? 7 : 11) * kPx, dy + (wags ? 0 : 6) * kPx);
+    put(kDog, dx, dy);
+    put(h, hx, hy, looks < 0 ? Canvas::kMirror : 0);
+    if (!looks) for (int e = 0; e < 2; ++e) cv.fill(hx + (6 + 4 * e) * kPx, hy + 3 * kPx, kPx, kPx, kDogCoat);   // count-ok: her two eyes, the lids half down
+    put(kBoat, bx, by);
+    if (flare > 0.0f) cv.fill(lx - 6, ly - 6, 12, 15, kWhite, nearest(255.0f * flare));
+}
+
+// ---- CHORUS on its own row (tools/art/chorus_sea.py): under the sea. The turtle is the dry sound, and the two copies are two shoals that swim
+// after it: DELAY is how deep they go, DEPTH how far they rise and dive, RATE how often, WIDTH how far out of step the two are, FEEDBACK their
+// shadows further down, RETURN how plain they are to see. TONE is how far the daylight reaches down, HPF how high the sand lies.
+constexpr Figure kFishFig[] = {{8, 4, 14, 8}, {26, 4, 14, 8}}, kTurtle = {4, 24, 46, 32}, kBoatFig = {178, 8, 36, 26};
+void chorusReef(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast) {
+    constexpr int kSurface = 102, kDry = 150, kFrom = 316, kSpan = kWidth - kFrom + 42, kFish = 9, kPx = scenes::kPx;
+    constexpr float kTurn = 2.0f * scenes::kPi, kShownSec = 2.0f, kLatestMs = 45.0f;
+    const float depth = real(FX_CHORUS, v, 1) / 100.0f, late = real(FX_CHORUS, v, 2), fb = real(FX_CHORUS, v, 3) / 100.0f, apart = 0.5f * kTurn * real(FX_CHORUS, v, 4) / 100.0f, back = real(FX_CHORUS, v, 7) / 100.0f, tone = v[5] / 127.0f;
+    const scenes::Turn turn{f.turnMs, f.turnWay};
+    // the daylight: its shafts, and the dark under them
+    for (int i = 0; i < 4; ++i) {   // count-ok: four depths of murk
+        const int dark = nearest(230.0f * (1.0f - tone) * (0.35f + 0.2f * (float)i));
+        cv.fill(0, kSurface + 3 + i * 111, kWidth, 111, 0x081420, dark);
+    }
+    const int reach = nearest(330.0f * tone);
+    for (int s = 0; s < 5; ++s)   // count-ok: five shafts
+        for (int d = 0; d < reach; d += 15) cv.fill((330 + s * 138 - d * 2 / 5) / kPx * kPx, kSurface + 3 + d, (36 + (s & 1) * 24 + d / 8) / kPx * kPx, reach - d < 15 ? reach - d : 15, 0xd8f4e0, 40 - d / 11);
+    const int high = v[6] * 150 / 127;   // HPF
+    auto deep = [&](float x, int side, int again) {
+        const float low = 150.0f * sqrtf(late * (again ? 1.8f : 1.0f) / kLatestMs), wave = 52.0f * depth * sinf(kTurn * real(FX_CHORUS, v, 0) * kShownSec * x + (side ? apart : 0.0f));
+        const int y = kDry + 60 + nearest(low + wave), bed = 408 - high;
+        return y < bed ? y : bed;   // over the sand
+    };
+    const float hitAt = f.tp.playing ? (float)f.hitAgeMs / (kShownSec * 1000.0f) : -1.0f;   // the hit goes across with them
+    const int swum = (int)(f.runMs / 14 % (uint32_t)kSpan);
+    const uint32_t tones[2] = {acc, 0xf0d8a8};   // count-ok: left, right
+    for (int again = fb > 0.02f ? 1 : 0; again >= 0; --again)
+        for (int side = 1; side >= 0; --side) {   // count-ok: left, right
+            const int seen = nearest(255.0f * (0.12f + 0.88f * back) * (again ? 0.75f * fb : 1.0f)), size = again ? 190 : 256;
+            for (int k = 0; k < kFish; ++k) {
+                const int x = (k * kSpan / kFish + side * kSpan / (2 * kFish) + swum) % kSpan;
+                const float u = (float)x / (float)kSpan;
+                const bool lit = hitAt >= 0.0f && u < hitAt && u > hitAt - 0.09f;
+                const int y = deep(u, side, again) + nearest(27.0f * turn.spring() * (k & 1 ? 1.0f : -1.0f)) - (lit ? 6 : 0);
+                const Figure& g = kFishFig[(swum / 12 + k) & 1];
+                cv.figure(kFrom - 42 + x, y - 12, g.w, g.h, cast, g.x, g.y, lit ? kWhite : tones[side], lit ? kWhite : mix(tones[side], kWhite, 120), 0, lit ? 255 : seen, 0, 0, size);
+            }
+        }
+    // the sand
+    if (high > 0) {
+        int16_t *const lo = gColumns.a, *const hi = gColumns.a + kWidth / kPx;
+        for (int i = 0; i < kWidth / kPx; ++i) {
+            gColumns.pick[i] = 0;
+            hi[i] = kHeight;
+            lo[i] = (int16_t)(438 - high - nearest(9.0f * sinf((float)i * 0.045f) + 5.0f * sinf((float)i * 0.11f + 1.0f)) / kPx * kPx);
+        }
+        constexpr uint32_t kSand[] = {0x84744c, 0xb09868};   // the whole of it, then its lit edge
+        for (const uint32_t c : kSand) {
+            cv.columns(0, lo, hi, gColumns.pick, kWidth / kPx, c, c, kPx);
+            for (int i = 0; i < kWidth / kPx; ++i) hi[i] = (int16_t)(lo[i] + 9);
+        }
+    }
+    // the dry sound, a stroke with each hit, and the boat over it
+    const float age = f.tp.playing ? (float)f.hitAgeMs : 10000.0f, stroke = age < 420.0f ? age / 420.0f : 1.0f;
+    const int pose = stroke < 0.35f ? 2 : stroke < 0.7f ? 1 : 0, lift = nearest(18.0f * sinf(scenes::kPi * stroke) + 9.0f * turn.spring());
+    constexpr int kTurtleX = 470;
+    cv.figure(kTurtleX, kDry - 54 - lift, kTurtle.w, kTurtle.h, cast, kTurtle.x + 52 * pose, kTurtle.y, acc, mix(acc, kWhite, 120));
+    if (age < 700.0f) for (int i = 0; i < 6; ++i) {   // count-ok: its bubbles
+        const int y = kDry + 12 - nearest(age * (0.07f + 0.02f * (float)(i % 3))) + i * 5, r = 4 + i % 3 * 2;
+        if (y > kSurface + 6) cv.stroke(kTurtleX - 6 - i * 13 + (i * 7 % 5) * 3, y, 2 * r, 2 * r, 2, 0xe0f4ec, false, 200, r);
+    }
+    cv.figure(650, kSurface + 9 - kBoatFig.h * kPx + nearest(4.0f * turn.spring()), kBoatFig.w, kBoatFig.h, cast, kBoatFig.x, kBoatFig.y, acc, kWhite);
+}
+
 }  // namespace
 
 void drawFxScene(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, Box b, uint32_t acc) {
     const int16_t* v = fxValues(ui.project().fx, effect, ui.part());
-    const Backdrop* const cast = b.w == kWidth ? views::backdropOf(core::unit::FxDelay + kCast) : nullptr;
-    if (effect == SLOT_DELAY && cast) delayLake(cv, ui, f, v, kPartHex[ui.part()], *cast);
-    else if (effect == SLOT_DELAY) delayShore(cv, ui, f, v, b, acc);
+    static constexpr core::UnitId kUnits[SLOT_EFFECTS] = {core::unit::FxDelay, core::unit::FxReverb, core::unit::FxChorus};
+    if (const Backdrop* const cast = b.w == kWidth ? views::backdropOf(kUnits[effect] + kCast) : nullptr) {
+        const uint32_t lane = kPartHex[ui.part()];
+        if (effect == SLOT_DELAY) delayLake(cv, ui, f, v, lane, *cast);
+        else if (effect == SLOT_REVERB) reverbFjord(cv, f, v, lane, *cast);
+        else chorusReef(cv, f, v, lane, *cast);
+        return;
+    }
+    if (effect == SLOT_DELAY) delayShore(cv, ui, f, v, b, acc);
     else if (effect == SLOT_REVERB) reverbTown(cv, f, v, b, acc);
     else chorusSea(cv, f, v, b, acc);
 }
