@@ -1559,7 +1559,7 @@ void Ui::loadPlaying(int i) {
     n.on = true;
     n.slot = (int16_t)i;
     n.bar = tp_.gstep / cap::kStepsPerBar;
-    if (i < 0) makeFactoryProject(i + kFactoryProjects, next);   // (the firmware's own: nothing can go wrong with it)
+    if (i < 0) makeFactoryProject(i + kFactoryProjects, next, card_.kits());   // (the firmware's own: nothing can go wrong with it)
     else {
         // read first: a slot that cannot be read changes nothing, and what plays plays on
         int missing = 0;
