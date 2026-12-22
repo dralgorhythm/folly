@@ -4601,7 +4601,7 @@ static void testMidiExport() {
     delete pj; delete work; delete lib;
 }
 
-// A project from before CATHODE was removed (N-C5 #368): its CATHODE lanes come back as PRISM at its defaults and the load says so; what is the
+// A project from before CATHODE was removed (N-C5 #368): its CATHODE lanes come back as PRISM's nearest sound and the load says so; what is the
 // lane's or the project's own (mix, MIDI, voices, COLOUR locks, the CLOCK such a file kept on its first sound) stays.
 static void testCathodeProject() {
     Rig r;
@@ -4610,7 +4610,10 @@ static void testCathodeProject() {
     for (int lane : {0, 2}) {
         Sound& s = r.pj->sounds[lane];
         s.engine = core::unit::Cathode;
-        for (int i = 0; i < cap::kSoundParams; ++i) s.params[i] = (int16_t)(i % 5);
+        app::defaultSynthPages(audio::sounds::synthPages(*r.pj, lane));
+        s.params[PG_FLT1 * kParamsPerPage + 1] = 64;                 // CUTOFF
+        s.params[PG_AMP * kParamsPerPage + 6] = lane ? 64 : 96;      // PAN: the middle, half right
+        s.listens[0] = {LSRC_WORLD, 0, 1, LM_PER_HIT, 400};          // (it had none to answer: it must not wake up now)
         s.preset = 42;
         s.voices = 3;
         s.midiCh = 9;
@@ -4619,26 +4622,26 @@ static void testCathodeProject() {
     r.pj->sounds[0].params[PG_GLOB * kParamsPerPage + 4] = 1;   // CLOCK MIDI, where the old file has it
     r.pj->clock = 0xff;                                         // (what a META without CLOCK reads as)
     g.nLocks = 0;
-    ok(setLock(g, stepPos(0, 3), 25, 77) && setLock(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), 50) && setLock(g, stepPos(1, 2), 5, 300), "locks set");
+    ok(setLock(g, stepPos(0, 3), 25, 100) && setLock(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), 50) && setLock(g, stepPos(1, 2), 5, 300), "locks set");
     r.memory();
     r.shiftKey(Key::Ok);
     r.key(Key::Ok);
-    ok(has(r.toast(), "CATHODE SOUNDS RESET"), "loading a project with CATHODE lanes says they were reset: " + r.toast());
-    Sound fresh;
-    makeSound(fresh, core::unit::Prism, engines::paramsOf);
+    ok(has(r.toast(), "2 OLD SOUNDS CONVERTED"), "loading a project with CATHODE lanes says they were converted: " + r.toast());
+    namespace pr = engines::prism;
     for (int lane : {0, 2}) {
         const Sound& s = r.pj->sounds[lane];
-        ok(s.engine == core::unit::Prism && !memcmp(s.params, fresh.params, sizeof s.params) && s.preset == -1, "a CATHODE lane is PRISM at its defaults");
-        ok(s.voices == 3 && s.midiCh == 9 && s.colour[engines::colour::PAN] == -300, "with its own voices, MIDI channel and PAN");
+        ok(s.engine == core::unit::Prism && s.params[pr::ATK_CURVE] == 1 && s.params[pr::GATE] == 1 && s.params[pr::CUTOFF] > 0, "a CATHODE lane is PRISM's nearest");
+        ok(s.voices == 3 && s.midiCh == 9 && s.listens[0].depth == 0, "with its own voices and MIDI channel, and nothing moving it that did not before");
+        ok(s.colour[engines::colour::PAN] == (lane ? -300 : 207), "PAN is the mix's and the old sound's own: " + std::to_string(s.colour[engines::colour::PAN]));
     }
-    ok(cathodeSoundsReset() == 2, "two were reset");
-    ok(lockValue(g, stepPos(0, 3), 25, -1) == -1 && lockValue(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), -1) == 50 && lockValue(g, stepPos(1, 2), 5, -1) == 300,
-       "CATHODE's locks go, the lane's COLOUR locks and the other lanes' stay");
+    ok(oldSoundsConverted() == 2, "two were converted");
+    ok(lockValue(g, stepPos(0, 3), 25, -1) == -1 && lockValue(g, stepPos(0, 3), pr::CUTOFF, -1) > r.pj->sounds[0].params[pr::CUTOFF], "a CUTOFF lock is one on PRISM's, and opens it");
+    ok(lockValue(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), -1) == 50 && lockValue(g, stepPos(1, 2), 5, -1) == 300, "the lane's COLOUR locks and the other lanes' stay");
     ok(r.pj->clock == 1, "and the CLOCK the old file kept on lane 1 is the project's");
     r.memory();
     r.shiftKey(Key::Ok);
     r.key(Key::Ok);
-    ok(!has(r.toast(), "CATHODE") && r.pj->clock == 1 && cathodeSoundsReset() == 0, "saved again, it loads as any other: " + r.toast());
+    ok(!has(r.toast(), "CONVERTED") && r.pj->clock == 1 && oldSoundsConverted() == 0, "saved again, it loads as any other: " + r.toast());
 }
 
 // PROJECT's third view: only STOP while a song goes to files

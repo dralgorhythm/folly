@@ -33,8 +33,8 @@ std::string look(Rig& r) {   // the picture, as its list of shapes and texts
 std::string did(Rig& r) {
     std::string s((const char*)r.pj, sizeof(Project));
     memset(&s[offsetof(Project, loops)], 0, sizeof(r.pj->loops));   // (worked out by the device)
-    s.append((const char*)&r.tp.cards, sizeof(r.tp.cards));
-    for (int v : {(int)r.ui->mode(), r.ui->page(), r.ui->sel(), r.ui->face(), (int)r.tp.pat, (int)r.tp.nextPat, (int)r.tp.playing, (int)r.tp.solo}) s += " " + std::to_string(v);
+    for (int i = 0; i < kTableSlots; ++i) s += " " + std::to_string(r.tp.cards.idAt((CardSlot)i));   // (not its bytes: the gaps between its fields hold anything)
+    for (int v : {(int)r.tp.cards.muted, (int)r.tp.cards.unmuted, (int)r.tp.cards.replays, (int)r.ui->cursor(), (int)r.ui->mode(), r.ui->page(), r.ui->sel(), r.ui->face(), (int)r.tp.pat, (int)r.tp.nextPat, (int)r.tp.playing, (int)r.tp.solo}) s += " " + std::to_string(v);
     return s;
 }
 std::string said(Rig& r) { return r.ui->toast() ? r.ui->toast() : ""; }
@@ -76,11 +76,14 @@ bool already(const Spot& s, int k) {
     return false;
 }
 
-// Whether the table has a SHIFT row for the key here
-bool shiftRowAt(Where here, int k) {
-    for (const keymap::Gesture& g : keymap::kGestures)
-        if ((int)g.key == k && g.how == How::Shift && (g.where == Where::Any || g.where == here)) return true;
-    return false;
+// Whether the table has a row for the key here: this page's, or the wider set's it belongs to; `anywhere` counts too
+bool rowAt(Where here, int k, bool shift, bool anywhere) {
+    for (Where w = here;; w = keymap::wider(w)) {
+        if (w == Where::Any && !anywhere) return false;
+        for (const keymap::Gesture& g : keymap::kGestures)
+            if ((int)g.key == k && g.where == w && (shift ? g.how == How::Shift : g.how == How::Tap || g.how == How::Twice)) return true;
+        if (w == Where::Any) return false;
+    }
 }
 
 void keys(Place place, int face) {
@@ -110,11 +113,34 @@ void keys(Place place, int face) {
                 ok(held || look(r) != idle || already(s, k), words(s) + (sh ? "SHIFT + " : "") + words(k) + " says nothing");
             }
             other = other || act[0] != act[1] || say[0] != say[1];
-            ok(act[0] == act[1] || act[1] == did(still) || shiftRowAt(here, k), words(s) + "SHIFT + " + words(k) + " is not in app/KeyMap.h");   // (a refusal needs no row)
+            ok(act[0] == act[1] || act[1] == did(still) || rowAt(here, k, true, true), words(s) + "SHIFT + " + words(k) + " is not in app/KeyMap.h");   // (a refusal needs no row)
         }
         if (k == (int)Key::Spare || (k == kLaneKey && place == Place::Home)) continue;   // (SHIFT is for the lane key pressed with it; a lane played or silent is ctest app's)
         ok(other || !keymap::shiftRow(k == kLaneKey ? keymap::kLaneKeys : (Key)k, here),
            std::string(viewOf(place).name) + " " + std::to_string(face + 1) + ": the SHIFT map names SHIFT + " + words(k) + ", and it does what the key alone does");
+    }
+}
+
+// A key one page answers in its own way has that page's row, and where the key's usual name would be wrong there, a name of its own: else the
+// key map says it does what it does anywhere (it said LANE UP on every list, and STEP BACK for the tracker's SHIFT + an arrow: 2026-12-22)
+void ownKeys(Place place, int face, int lane) {
+    const Where here = keymap::whereAt(place, face);
+    const Spot s{place, face, false, lane};
+    for (int k = 0; k < kLaneKey; ++k) {
+        if (place == Place::Home && (k == (int)Key::Up || k == (int)Key::Down || k == (int)Key::Lane)) continue;   // (HOME's own, and the same as anywhere)
+        for (bool shift : {false, true}) {
+            Rig r;
+            open(r, s);
+            if (shift) r.ui->keyDown(Key::Shift);
+            if (!r.ui->pageKey((Key)k)) continue;
+            const bool arrow = k == (int)Key::Up || k == (int)Key::Down || k == (int)Key::Left || k == (int)Key::Right;
+            if (shift && !rowAt(here, k, true, false)) {   // (SHIFT makes no difference: the plain row is the answer)
+                ok(rowAt(here, k, false, false), words(s) + "SHIFT + " + words(k) + " is the page's own, and has no row in app/KeyMap.h");
+                continue;
+            }
+            ok(rowAt(here, k, shift, false), words(s) + words(k) + " is the page's own, and has no row in app/KeyMap.h");
+            if (!shift && arrow) ok(keymap::nameOn((Key)k, here) != keymap::nameOf((Key)k), words(s) + "the map calls " + words(k) + " what it is elsewhere");
+        }
     }
 }
 
@@ -250,6 +276,7 @@ int main() {
         for (int f = 0; f < kFacesPerKey; ++f) {
             { Rig r; open(r, {(Place)p, 0, false}); if (f >= r.ui->faces()) break; }
             keys((Place)p, f);
+            for (int l = 0; l < kLanes; ++l) ownKeys((Place)p, f, l);
             stays((Place)p, f);
             for (int l = 0; l < kLanes; ++l)
                 for (bool playing : {false, true}) knobs({(Place)p, f, playing, l});
