@@ -33,8 +33,7 @@ void bristles(Canvas& cv, int x0, const int16_t* ys, int n, float drive, int top
     }
 }
 
-// The lane on screen sent a hit into this slot `age` ago: what comes back `at` ms after it is sounding now
-static bool sounding(const UiFrameState& f, float at, float lasts) {
+bool sounding(const UiFrameState& f, float at, float lasts) {
     const float age = (float)f.hitAgeMs;
     return f.tp.playing && age >= at && age < at + lasts;
 }

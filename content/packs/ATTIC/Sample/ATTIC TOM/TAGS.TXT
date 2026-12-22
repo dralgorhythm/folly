@@ -1,11 +1,11 @@
-Tom High.wav	TOM	95	-21.9	-	0.800
-Tom High Soft.wav	TOM	95	-19.2	-	0.619
-Tom Low.wav	TOM	95	-23.0	-	0.800
-Tom Low Mallet.wav	TOM	95	-24.0	-	0.800
-Tom Low Soft.wav	TOM	95	-14.2	-	0.738
-Timpani One.wav	TOM	95	-12.8	-	0.800
-Timpani Two.wav	TOM	95	-18.9	-	0.800
-Timpani Three.wav	TOM	95	-18.0	-	0.800
-Timpani Four.wav	TOM	95	-19.3	-	0.791
-Frame High Ring.wav	TOM	95	-14.2	-	0.514
-Slit Drum Deep.wav	TOM	95	-15.8	-	0.271
+Tom High.wav	TOM	95	-21.9	-	0.800	1.5
+Tom High Soft.wav	TOM	95	-19.2	-	0.619	1.0
+Tom Low.wav	TOM	95	-23.0	-	0.800	3.0
+Tom Low Mallet.wav	TOM	95	-24.0	-	0.800	4.0
+Tom Low Soft.wav	TOM	95	-14.2	-	0.738	-4.0
+Timpani One.wav	TOM	95	-12.8	-	0.800	-5.0
+Timpani Two.wav	TOM	95	-18.9	-	0.800	0.0
+Timpani Three.wav	TOM	95	-18.0	-	0.800	-0.5
+Timpani Four.wav	TOM	95	-19.3	-	0.791	0.0
+Frame High Ring.wav	TOM	95	-14.2	-	0.514	-4.0
+Slit Drum Deep.wav	TOM	95	-15.8	-	0.271	-0.5
