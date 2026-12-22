@@ -33,6 +33,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | FX | SLOTS COMP | any | ACTIVE · THRESH · RATIO · ATTACK | RELEASE · MAKEUP · MIX · SC HPF |
 | MIX | MIX | any | LEVEL 1 · PAN 1 · SEND A 1 · SEND B 1 | MAIN · COMP · PUNCH · WIDTH |
 | SOUNDS | SOUNDS | any | ENGINE · ROLE · LANE · TYPE (SHIFT: more) | SCROLL · SCROLL x3 ·  · SCROLLING |
+| DECK | DECK | any | *GROUND* · *TIMES* · LOOP · — | — · — · — · — |
 | PROJECTS | PROJECTS | any | — · — · — · — | ROW · — · — · — |
 | INFO | HARMONY | any | KEY · SCALE · STACK · SPREAD | RATE · LENGTH · WANDER · ADVANCE |
 | INFO | SETUP | any | CLOCK · — · — · — | TEMP RELEASE · TEMP LAND · — · — |
@@ -81,4 +82,4 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | COLOUR+ | GRAIN | ENV DECAY · BITS · RATE · DRIFT | DUCK · — · — · — |
 | LISTEN | LISTEN | GRAIN | POSITION · SIZE · DENSITY · TUNE | FROM · FROM · FROM · FROM |
 
-Pages not built yet: DECK (1).
+Pages not built yet: (0).

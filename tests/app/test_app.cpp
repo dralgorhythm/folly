@@ -393,6 +393,81 @@ static void testRowPlays() {
     }
 }
 
+static std::vector<uint16_t> frameOf(Rig& r);
+// The ROW face (design 13.1): the double ring opens the song; OK starts it with the Ground on show and copies a slot; the knobs set a
+// slot's Ground and times and the row's LOOP; CLEAR removes a slot; the ring held, the lane keys type Grounds; PLAY here plays the song
+// from the slot under the cursor, PLAY anywhere else loops the Ground on show; EXPORT makes the song once there is one.
+static void testRowFace() {
+    Rig r;
+    makeNewProject(*r.pj);
+    r.key(Key::Glob);
+    ok(r.ui->mode() == Mode::Song && r.label(0) == "GROUND" && r.label(1) == "TIMES" && r.label(2) == "LOOP" && r.cell(0).dis, "DECK opens ROW; an empty song greys the slot's knobs: " + r.labels(0));
+    r.turn(0, 1);
+    ok(has(r.toast(), "ADD A SLOT FIRST") && !r.pj->rowLen, "and turning one says why: " + r.toast());
+    r.tp.pat = 3;
+    r.key(Key::Ok);
+    ok(r.pj->rowLen == 1 && r.pj->row[0].ground == 3 && r.pj->row[0].times == 1 && r.ui->rowCursor() == 0, "OK starts the song with the Ground on show: " + r.toast());
+    r.turn(1, 2); r.turn(0, -2);
+    ok(r.pj->row[0].times == 3 && r.pj->row[0].ground == 1 && r.val(0) == "G2" && r.val(1) == "x3", "GROUND and TIMES turn the picked slot: " + r.val(0) + " " + r.val(1));
+    r.key(Key::Ok);
+    ok(r.pj->rowLen == 2 && r.ui->rowCursor() == 1 && r.pj->row[1].ground == 1 && r.pj->row[1].times == 3, "OK puts a copy of the slot in after it, and the cursor goes to it");
+    r.turn(0, 4); r.turn(1, -9);
+    ok(r.pj->row[1].ground == 5 && r.pj->row[1].times == 1 && r.pj->row[0].ground == 1, "the knobs are the new slot's, clamped");
+    r.turn(2, 1);
+    ok(r.pj->rowLoop == 1 && r.val(2) == "ON", "LOOP is the row's");
+    r.turn(2, -1);
+    r.key(Key::Up);
+    ok(r.ui->rowCursor() == 0, "+ picks the slot above");
+    r.key(Key::Up); r.key(Key::Down); r.key(Key::Down);
+    ok(r.ui->rowCursor() == 1, "+ and - stop at the ends");
+    // the ring held: lane keys type Grounds
+    r.ui->keyDown(Key::Glob);
+    r.tap(8); r.tap(9);
+    r.ui->keyUp(Key::Glob);
+    ok(r.ui->mode() == Mode::Song && r.pj->rowLen == 3 && r.pj->row[1].ground == 8 && r.pj->row[2].ground == 9 && r.pj->row[2].times == 1,
+       "the ring held, lane keys 9 and 10 type Grounds 9 and 10: over the slot picked, then a new one after the end; letting go leaves the page open");
+    r.key(Key::Up); r.key(Key::Up); r.key(Key::Up);
+    r.key(Key::Clear);
+    ok(r.pj->rowLen == 2 && r.pj->row[0].ground == 8 && r.ui->rowCursor() == 0 && has(r.toast(), "SLOT 1 REMOVED"), "the small ring removes the slot picked: " + r.toast());
+    r.key(Key::SongK);
+    ok(r.pj->rowLen == 3 && r.pj->row[0].ground == 1 && has(r.toast(), "UNDONE: SLOT 1 REMOVED"), "UNDO brings the removed slot back: " + r.toast());
+    r.key(Key::Clear);
+    ok(r.pj->rowLen == 2 && r.pj->row[0].ground == 8, "and it can go again");
+    // PLAY here plays the song from the cursor; elsewhere the Ground on show
+    for (int g = 0; g < kGrounds; ++g) { r.pj->sounds[0].engine = core::unit::Drum; laneEd(*r.pj, g, 0).st[0].ov = 1; }   // (something to play)
+    r.key(Key::Down);
+    r.key(Key::Play);
+    ok(r.tp.playing && r.tp.songPlaying && r.tp.startRow == 1 && has(r.toast(), "SONG FROM SLOT 2"), "PLAY on ROW plays the song from the slot picked: " + r.toast());
+    r.run(4);
+    ok(r.tp.pat == 9 && r.tp.playRow == 1, "and the sequencer is on that slot's Ground");
+    r.key(Key::Glob);
+    {   // on every page the pill says the song is playing, and which slot: HOME's frame differs from the same frame with the song off
+        r.ui->tick();
+        const std::vector<uint16_t> song = frameOf(r);
+        r.tp.songPlaying = 0; r.ui->tick();
+        const std::vector<uint16_t> loop = frameOf(r);
+        r.tp.songPlaying = 1; r.ui->tick();
+        int rows = 0;
+        for (int y = 0; y < gfx::kHeight; ++y) rows += memcmp(&song[(size_t)y * gfx::kWidth], &loop[(size_t)y * gfx::kWidth], sizeof(uint16_t) * gfx::kWidth) != 0;
+        ok(rows > 4 && rows < 40, "HOME's pill says SONG 2 while the song plays: " + std::to_string(rows) + " rows differ");
+    }
+    r.key(Key::Glob);
+    r.ui->keyDown(Key::Glob); r.tap(2); r.ui->keyUp(Key::Glob);
+    ok(r.pj->row[1].ground == 9 && has(r.toast(), "STOP FIRST"), "playing, the ring and a lane key rewrite nothing: " + r.toast());
+    r.key(Key::Play);
+    r.key(Key::Glob);
+    ok(r.ui->mode() == Mode::Play, "the ring again goes home");
+    r.key(Key::Play);
+    ok(r.tp.playing && !r.tp.songPlaying && r.tp.startRow == -1, "PLAY anywhere else loops the Ground on show");
+    r.key(Key::Play);
+    // EXPORT makes the song now
+    ok(r.ui->exportSongIndex() == kRowSong, "with a song, EXPORT makes the song");
+    r.key(Key::Glob); r.key(Key::Clear); r.key(Key::Clear);
+    ok(!r.pj->rowLen && r.ui->exportSongIndex() == 0, "the last slot removed: EXPORT is Ground 1 again");
+    for (int i = 0; i < cap::kRowSlots + 2; ++i) r.key(Key::Ok);
+    ok(r.pj->rowLen == cap::kRowSlots && has(r.toast(), "SONG IS FULL"), "the song fills and then says so: " + r.toast());
+}
+
 static void testHand() {
     Rig r;
     const uint16_t d01 = cardId("D01"), m13 = cardId("M13");
@@ -503,7 +578,8 @@ static void testBasics() {
     r.turn(6, 3);
     r.tap(4); ok(r.ui->sel() == 4 && r.ui->part() == 4, "layer key 5 selects lane 5 and its sound");
     r.key(Key::Mute); ok(r.ln().mute, "mute"); r.key(Key::Mute);
-    r.key(Key::Glob); ok(r.ui->part() == 4 && r.ui->sel() == 4 && r.ui->mode() == Mode::Play, "DECK is not built yet: the selected lane stays, so does the screen");
+    r.key(Key::Glob); ok(r.ui->part() == 4 && r.ui->sel() == 4 && r.ui->mode() == Mode::Song && r.ui->place() == Place::Deck, "DECK opens the song (ROW, design 13.1): the selected lane stays");
+    r.key(Key::Glob); ok(r.ui->mode() == Mode::Play, "DECK again goes home");
     // STEP
     r.tap(0); r.step(); ok(r.ui->mode() == Mode::Step, "STEP mode");
     auto L = r.ln();
@@ -3318,8 +3394,8 @@ static void testFxLocks() {
         ok(a.st[2].lockValue(fxk(FX_DELAY, 2), -1) == r.pj->fx.delay[2] + 6 && r.cell(1).lock, "a desk knob locks on the step; the project's own is not touched");
         r.turn(7, 30);
         ok(a.st[2].hasLock(fxk(FX_PUNCH, kPunchAmount)) && r.pj->fx.punch[kPunchAmount] == fxDefault(FX_PUNCH, kPunchAmount), "PUNCH locks too");
-        r.key(Key::Glob);
-        ok(r.ui->lockOpen() && r.ui->part() == a.part, "PART does nothing (L11): the lock stays");
+
+
         r.fxRow(FxMode::ROW_INSERT);
         ok(r.ui->lockOpen(), "SLOTS, the lock still open (every row locks, X10b)");
         r.turn(1, 3);
@@ -3718,7 +3794,7 @@ static void testGlobalAndMod() {
 static void testExportScreen() {
     Rig r;
     r.memory(); r.turn(4, kFactoryProjects + kCardSlots);
-    ok(r.ui->projSub() == 2 && r.val(4) == "EXPORT" && r.label(5) == "GROUND" && r.label(6) == "EXPORT", "MEMORY's last row is EXPORT: " + r.labels(4));
+    ok(r.ui->projSub() == 2 && r.val(4) == "EXPORT" && r.label(5) == "EXPORTS" && r.label(6) == "EXPORT", "MEMORY's last row is EXPORT: " + r.labels(4));
     ok(r.val(6) == "WAV", "a pattern to one WAV first: " + r.val(6));
     r.turn(6, 1); ok(r.val(6) == "STEMS", "then stems");
     r.turn(6, 1); ok(r.val(6) == "MIDI FILE", "then a MIDI file");
@@ -5316,7 +5392,7 @@ static void testTrackerEveryKey() {
         r.key(Key::Paste); ok(has(r.toast(), "PASTED TO LANE 2"), "PASTE too: " + r.toast());
         r.key(Key::SongK); ok(has(r.toast(), "UNDONE"), "and undoes");
         r.key(Key::Add); ok(has(r.toast(), "LANE 2 PLAYED NOTHING"), "ADD is PRINT (L14): nothing has played, nothing changes: " + r.toast());
-        r.key(Key::Glob); ok(r.ui->tracker(), "PART does nothing (L11)");
+
         r.key(Key::PartK); ok(r.ui->mode() == Mode::Browse, "FILE");
         r.key(Key::PartK); ok(r.ui->tracker(), "and back");
         r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer, "MIX");
@@ -5711,6 +5787,7 @@ int main() {
     testLaneKeysPlay();
     testEventQueue();
     testRowPlays();
+    testRowFace();
     testHand();
     testStepRecord();
     testPatterns();
