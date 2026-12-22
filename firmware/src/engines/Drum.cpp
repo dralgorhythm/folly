@@ -256,7 +256,7 @@ void renderLayer(Layer& s, const LayerPatch& p, float g, float* buf, int m) {
 
 uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float* r, int n) {
     const Patch& P = *static_cast<const Patch*>(patch);
-    const float pitchOct = mod.listen[0];            // PITCH: +-1 octave
+    const float pitchOct = mod.listen[0] + mod.bend;   // PITCH: +-1 octave
     const float bendScale = 1.0f + mod.listen[3];    // BEND: 0..2 times the depth
     const float bal = mod.listen[2];                 // BALANCE: -1 A only .. +1 B only
     const float gA = bal > 0.0f ? 1.0f - bal : 1.0f, gB = bal < 0.0f ? 1.0f + bal : 1.0f;
@@ -379,7 +379,7 @@ const EngineDesc kDesc = {
     kParamDefs, kParams,
     kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
     sizeof(Patch), sizeof(Voice), 0,
-    kOneObject | kMono | kDecaysHeld,
+    kOneObject | kMono | kDecaysHeld | kBends,
     {{"PITCH", kSmooth | kPerHit | kPerBar, {A_TUNE, B_TUNE}, ListenLaw::Add, 120},
      {"DECAY", kPerHit | kPerBar, {A_DECAY, B_DECAY}, ListenLaw::Octaves, 1},
      {"BALANCE", kSmooth | kPerHit | kPerBar, {A_LEVEL, B_LEVEL}, ListenLaw::Balance, 0},

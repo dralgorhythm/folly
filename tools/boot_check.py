@@ -27,6 +27,15 @@ MEMORY = ((0, 0x10000), (0x08000000, 0x100000), (0x20000000, 0x20000), (0x240000
           (0x58000000, 0x100000), (0x5C000000, 0x10000), (0xE0000000, 0x100000))   # 0x5C001000: DBGMCU, which the crash guard sets
 
 
+def double_constant(first, second):
+    """(D register, its value's bits) of a VMOV.F64 Dd, #constant given as two halfwords, or None for anything else."""
+    if first & 0xFFB0 != 0xEEB0 or second & 0x0FF0 != 0x0B00:
+        return None
+    imm = (first & 0xF) << 4 | second & 0xF
+    top = (imm >> 7) << 15 | (0x3FC0 if imm & 0x40 else 0x4000) | (imm & 0x3F)   # VFPExpandImm: the sign, the exponent, the fraction's first bits
+    return (first >> 6 & 1) << 4 | second >> 12, top << 48
+
+
 def boot(elf):
     """(reached the end?, the pc it stopped at, [(irq, handler's address)] still on, {address: name}, Default_Handler, [halts that leave sound])"""
     import unicorn as u
@@ -72,6 +81,15 @@ def boot(elf):
     def usart(_uc, _access, at, _size, _value, _):
         write(at & ~3, 3 << 21)              # USART_ISR: transmitter and receiver answer their enables
 
+    def no_such(uc, _):                      # the M7 has it, the emulator's M7 refuses it (it asks for a newer FPU): do what it says
+        pc = uc.reg_read(r.UC_ARM_REG_PC) & ~1
+        loaded = double_constant(*struct.unpack("<HH", mu.mem_read(pc, 4)))
+        if not loaded:
+            return False
+        uc.reg_write(r.UC_ARM_REG_D0 + loaded[0], loaded[1])
+        uc.reg_write(r.UC_ARM_REG_PC, pc + 4 | 1)
+        return True
+
     def tick(*_):                            # time passes, so a HAL timeout ends instead of spinning
         write(names["uwTick"], read(names["uwTick"]) + 1)
 
@@ -80,6 +98,7 @@ def boot(elf):
     for base in (0x40011000, 0x40011400):
         mu.hook_add(u.UC_HOOK_MEM_READ, usart, begin=base + 0x1C, end=base + 0x1F)
     get_tick = names["HAL_GetTick"] & ~1
+    mu.hook_add(u.UC_HOOK_INSN_INVALID, no_such)
     mu.hook_add(u.UC_HOOK_CODE, tick, begin=get_tick, end=get_tick + 1)
     end = names[END] & ~1
     mu.reg_write(r.UC_ARM_REG_SP, read(IMAGE))

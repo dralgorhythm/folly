@@ -47,6 +47,8 @@ struct ListenPoint {
     int16_t by;
 };
 struct ModIn  { float listen[cap::kListenPoints]; float bend, wheel, pressure; uint32_t t; };   // listen[] in -1..1, held by the host per mode
+// bend: octaves, signed, 0 at rest: the MIDI wheel's (audio/Instrument.cpp scales it) and what moves the lane's PITCH, added up by the host. An
+// engine with kBends moves its sounding notes by it at control rate (GRAIN: its new grains); at 0 it changes no sample.
 // t: the lane's sample clock at this segment's start. An engine with lane-wide state that moves with time (CATHODE's free-running LFO) advances
 // it by t minus the t it last saw, so a lane rendered once per distinct patch in one segment moves it once (architecture review on #138).
 // arena: this lane's SDRAM (arenaBytes of it), null when arenaBytes is 0. An engine that needs it keeps the pointer in its patch at compile.
@@ -59,7 +61,8 @@ struct HitCtx { float sampleRate; const audio::SharedTables* tables; const app::
 // kDecaysHeld: the sound falls away while its key is down (a struck or plucked body), so a held voice of it is ranked by level() like a
 // released one when a voice must be taken (W13 B); an engine without it sustains under a held gate.
 // kDearCompile: compile() takes a few hundredths of a block, not under one: the instrument leaves room for it (EngineLanes::compileUnits).
-enum EngineFlag : uint8_t { kChords = 1, kOneObject = 2, kNeedsSamples = 4, kMono = 8, kDecaysHeld = 16, kDearCompile = 32 };
+// kBends: the engine answers ModIn::bend. STRING does not: its waveguide's length is set by the strike.
+enum EngineFlag : uint8_t { kChords = 1, kOneObject = 2, kNeedsSamples = 4, kMono = 8, kDecaysHeld = 16, kDearCompile = 32, kBends = 64 };
 
 // An engine's presets (its kPresets table), read without knowing how long its rows are: worlds/World.h's `preset` and `presets` in one member,
 // because a World's row is one fixed size and an engine's is as long as its parameter list. Built only by presetRows(), which checks the
