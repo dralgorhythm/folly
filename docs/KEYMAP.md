@@ -32,6 +32,8 @@ The device's messages say what happened; this page says how. Every page key open
 | three bars | press | a list | pick the row |
 | three bars | SHIFT + | PROJECTS | save the song on the row (NEW or a factory song: into the first empty slot) |
 | three bars | SHIFT + | SOUNDS | save the lane's sound as a preset; on a kit or an alternate, swap now instead of on the bar |
+| three bars | press | DECK | a copy of the picked slot after it (an empty song: the Ground on show becomes slot 1) |
+| three bars | SHIFT + | DECK | deal the Starter under the STARTER knob onto the picked slot's Ground (not the Ground that is playing) |
 | three bars | press | FX | the desk: open the SLOTS row of the knob turned last; SLOTS: back to the desk |
 | three bars | press | WORLD | choose: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane |
 | ▷ | press | anywhere | the page's face after (a page of one face: the lane after) |
@@ -43,6 +45,7 @@ The device's messages say what happened; this page says how. Every page key open
 | small ring | press | anywhere | clear the lane's edits (a step lock open: its locks) |
 | small ring | twice | anywhere | empty the lane |
 | small ring | hold | HOME | empty the Ground (the sounds stay) |
+| small ring | press | DECK | take the picked slot out of the song |
 | small ring | twice | PROJECTS | delete the song on the row from the card |
 | P | press | anywhere | paste onto the lane |
 | P | SHIFT + | anywhere | paste the whole Ground |
@@ -71,6 +74,7 @@ The device's messages say what happened; this page says how. Every page key open
 | ring with a dot (middle) | press | anywhere | opens FX (DESK, SLOTS); again: HOME |
 | ring with a dot (middle) | hold | anywhere | THROW: + a lane key, the lane full into send A while held (SHIFT: B); the lane key again in the hold latches it, once more lets it go |
 | double ring | press | anywhere | opens DECK; again: HOME |
+| double ring | hold | anywhere | the song: + lane keys 1-10 write Grounds 1-10 into the picked slot and move on (stopped) |
 | L | press | anywhere | HOME |
 | I | press | anywhere | opens INFO (HARMONY, SETUP); again: HOME |
 | I | hold | anywhere | HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the slot at the cursor |

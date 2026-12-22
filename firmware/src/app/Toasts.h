@@ -38,6 +38,7 @@
     X(SlotIsGround, "SLOT # GROUND #")                      \
     X(StopToType, "STOP FIRST")                            \
     X(NoSlotYet, "ADD A SLOT FIRST")                        \
+    X(GroundFrom, "G# FROM @")                              \
     X(Fill, "FILL TO THE BAR")                              \
     X(Drain, "DRAIN TO THE BAR")                            \
     X(LaneMuted, "LANE # MUTED")                            \
