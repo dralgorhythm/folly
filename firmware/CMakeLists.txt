@@ -182,10 +182,11 @@ if(DBOY_NVIC_AUDIO_ALONE)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_NVIC_AUDIO_ALONE=1)
 endif()
 
-# Staged for the board (docs/BOARD_TESTING.md): start the codec's SYS_MCLK (I2S3) before any I2C write to it (#73). See codec/Dac.cpp.
-option(DBOY_CODEC_MCLK_FIRST "Start I2S3/MCLK before configuring the SGTL5000 (staged: not yet verified on the board)" OFF)
-if(DBOY_CODEC_MCLK_FIRST)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_CODEC_MCLK_FIRST=1)
+# Staged for the board: the outputs open once the codec's reference is up (0.4 s after its set-up, no thump), and the line input settles
+# between passes of the main loop, not in a 150 to 450 ms stop of the panel (#73). See codec/Settle.h.
+option(DBOY_CODEC_SETTLE "Wait for the codec without stopping the main loop (staged: not yet verified on the board)" OFF)
+if(DBOY_CODEC_SETTLE)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_CODEC_SETTLE=1)
 endif()
 
 # Staged for the board (docs/BOARD_TESTING.md): the board gets itself back from a stuck I2C bus (#74) or a stopped I2S transfer (#73) instead of
