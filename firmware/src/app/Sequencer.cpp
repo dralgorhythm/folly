@@ -574,6 +574,13 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::toTonic(int li, int* notes, 
     for (int k = 0; k < n; ++k) notes[k] -= t;
 }
 
+// NoteStart::toRoot of a chord step's first note, before STRAY and the tonic (they move the root with it).
+DBOY_COLD __attribute__((noinline)) int8_t Sequencer::toRoot(int li, Follow f, bool smp, int stepNote, core::Tick t, const int* notes, int n) {
+    const int r = notes[harm_.rootAmong(head(li), f, smp, stepNote, t, notes, n)];
+    if (r == notes[0]) return NoteStart::kChordRoot;
+    return (int8_t)(!smp && f == Follow::Free ? scaled(r) - scaled(notes[0]) : r - notes[0]);
+}
+
 DBOY_COLD void Sequencer::echoNote(const Ev& src, int target, int raw, core::TickPos at) {
     for (uint32_t fl = followers_[target]; fl; fl &= fl - 1) {
         const int f = __builtin_ctz(fl);
@@ -796,33 +803,35 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
         }
     } else {
         uint32_t gate = (uint32_t)(span * gateLen(st.gate) / kGatePerStep);
-        const int rootAt = nn > 1 ? harm_.rootAmong(head(li), f, smp, st.note, core::tickAt(line), notes, nn) : 0;
+        if (nn > 1) e.note.toRoot = toRoot(li, f, smp, st.note, core::tickAt(line), notes, nn);   // (the first note's; the rest are kChordOther)
         if (f != Follow::Free) {
             if (head(li).stray)   // STRAY, note k of the step on its k-th dice (a ratchet repeats the step's notes as they fell)
                 for (int k = 0; k < nn; ++k) notes[k] = harm_.strayed(li, head(li).stray, f, notes[k], tick, (uint32_t)k);
             if (smp) toTonic(li, notes, nn);
         }
-        const int toRoot = rootAt == 0 ? (int)NoteStart::kChordRoot : scale ? scaled(notes[rootAt]) - scaled(notes[0]) : notes[rootAt] - notes[0];
-        const auto mark = [&](int k) { if (nn > 1) e.note.toRoot = (int8_t)(k ? (int)NoteStart::kChordOther : toRoot); };
         if (ratchets == 1) {
             probe(ProbeKind::Hit, tick, li, kStepOrigin, hitVel);
             if (followed) hitFollowers(li, hitAt(tick), nowMs);
-            for (int k = 0; k < nn; ++k) {
-                mark(k);
+            for (int k = 0;;) {   // (a single note never pays for the chord's mark)
                 emit(at, k * st.strum / 1000.0, notes[k], gate);
                 if (followed) echoNote(e, li, notes[k], at);
+                if (++k >= nn) break;
+                e.note.toRoot = NoteStart::kChordOther;
             }
         } else {   // a ratchet splits the step into even hits, each the step's notes, none longer than its share (32-bit: no division call)
             const uint32_t sub = (uint32_t)span / (uint32_t)ratchets;
             if (gate > sub) gate = sub;
+            const int8_t first = e.note.toRoot;
             for (int r = 0; r < ratchets; ++r) {
                 const core::TickPos pos = at + (core::TickPos)(r * sub);
                 if (probe_) probe(ProbeKind::Hit, core::tickAt(pos), li, kStepOrigin, hitVel);
                 if (followed) hitFollowers(li, hitAt(core::tickAt(pos)), nowMs);
-                for (int k = 0; k < nn; ++k) {
-                    mark(k);
+                e.note.toRoot = first;
+                for (int k = 0;;) {
                     emit(pos, k * st.strum / 1000.0, notes[k], gate);
                     if (followed) echoNote(e, li, notes[k], at);
+                    if (++k >= nn) break;
+                    e.note.toRoot = NoteStart::kChordOther;
                 }
             }
         }
