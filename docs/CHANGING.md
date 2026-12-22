@@ -32,7 +32,7 @@ A new engine, effect, World or card also needs something that shows it off: `too
 Projects from every released version must still open, so a new field goes last and an old file reads as its default.
 
 1. Add the field to its struct in `app/Model.h`. The build stops at the pinned size: set the new one.
-2. `app/ProjectFile.cpp`: write it at the **end** of its record, and read it last with the default for a file that has none.
+2. `app/ProjectFile.cpp`: write it at the **end** of its record, and read it last with the default for a file that has none. `project_file_v10` fails if either is missing or in the wrong place.
 3. `sanitize()` in `app/Model.cpp`: hold it to its range. Nothing checks this for you, and a file on a card can hold any byte.
 
 ## Before the pull request
