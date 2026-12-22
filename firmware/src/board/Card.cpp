@@ -389,11 +389,25 @@ void Card::allocate() {
     if (cache_) return;
     // after the instrument: what SDRAM has left, less a reserve, less the two audition buffers
     audition_ = new int16_t[2 * kAuditionFrames];
+    room_ = new app::SampleCache;
     auditionFrames_ = audition_ ? kAuditionFrames : 0;
     const size_t free = memory::sdramHeapBytesFree();
     const size_t bytes = free > kReserveBytes + 64u * 1024u ? free - kReserveBytes : 64u * 1024u;
     cache_ = new int16_t[bytes / 2];
     cacheFrames_ = cache_ ? bytes / 2 : 0;
+}
+
+int16_t* Card::place(size_t& room) {
+    int16_t* const out = cache_ + (holeFrames_ ? holeAt_ : cacheUsed_);
+    room = holeFrames_ ? holeFrames_ : pool_.room();
+    holeFrames_ = 0;   // (one try each: a file that will not read leaves a gap for the next hole)
+    return out;
+}
+
+void Card::placed(const int16_t* at, size_t frames) {
+    const size_t end = (size_t)(at - cache_) + frames;
+    if (end > cacheUsed_) cacheUsed_ = end;
+    pool_.useSamples(cacheUsed_);
 }
 
 void Card::openPool() {
@@ -505,6 +519,7 @@ void Card::resetCache(SampleLib& lib) {
         lib.items[i].standIn = 0;
     }
     cacheUsed_ = 0;
+    holeFrames_ = 0;
     pool_.useSamples(0);
 }
 
@@ -566,7 +581,7 @@ Card::Load Card::beginRead(const SampleLib& lib, int i, int16_t* out, size_t cap
     uint32_t frames = result == Load::Ok ? w.dataBytes / (w.bits / 8u * w.channels) : 0;
     if (frames > 120u * w.rate) frames = 120u * w.rate;   // at most 120 s of a sample: a long take fits, and more than the pool is no use
     if (result == Load::Ok && frames < 2) result = Load::Bad;
-    if (result == Load::Ok && frames > capacity) { if (cut) frames = (uint32_t)capacity; else result = Load::Full; }
+    if (result == Load::Ok && frames > capacity) { if (cut) frames = (uint32_t)capacity; else { refused_ = frames; result = Load::Full; } }
     if (result != Load::Ok) { f_close(&gSample); return result; }
     gRead.item = i;
     gRead.cut = cut;
@@ -635,27 +650,30 @@ Card::Load Card::loadSome(SampleLib& lib, int i) {
     if (!it.path) return Load::Bad;
     if (it.bad) return Load::Bad;
     allocate();
+    refused_ = 0;
     if (lent_) return Load::Full;   // (a recording is in the free memory)
     const bool onItsWay = gRead.item == i && !gRead.cut;
-    if (!onItsWay) dropRead();      // (what follows moves the end of the cache)
+    size_t room = 0;
+    int16_t* out = nullptr;
+    if (!onItsWay) {
+        dropRead();      // (what it had read of another sample is a gap again)
+        out = place(room);
+    }
     if (inAudition && !it.partial) {   // auditioned before: copy it into the cache, the audition buffer is not for keeps
-        if (!pool_.fitsSample(it.length)) return Load::Full;
-        int16_t* out = cache_ + cacheUsed_;
+        if (it.length > room) { refused_ = it.length; return Load::Full; }
         memcpy(out, it.data, it.length * sizeof(int16_t));
-        cacheUsed_ += it.length;
-        pool_.useSamples(cacheUsed_);
+        placed(out, it.length);
         publish(it, out, it.length, it.rate);
         if (auditionItem_ == i) auditionItem_ = -1;
         return Load::Ok;
     }
-    Load r = onItsWay ? Load::More : beginRead(lib, i, cache_ + cacheUsed_, pool_.room(), false);
+    Load r = onItsWay ? Load::More : beginRead(lib, i, out, room, false);
     if (r == Load::More) r = readMore();
     if (r == Load::Bad) it.bad = 1;
     if (r != Load::Ok) return r;
     publish(it, gRead.out, gRead.frames, gRead.w.rate);
     if (auditionItem_ == i) auditionItem_ = -1;   // (it lives in the cache now, and goes when that is emptied)
-    cacheUsed_ += gRead.frames;
-    pool_.useSamples(cacheUsed_);
+    placed(gRead.out, gRead.frames);
     return Load::Ok;
 }
 
@@ -684,24 +702,47 @@ Card::Load Card::auditionSome(SampleLib& lib, int i) {
     return Load::Ok;
 }
 
-bool Card::canEvict(const SampleLib& lib, const Project& pj) {
-    if (lent_) return false;
+// What stays in the cache: the project's samples, and the ones its lanes play until the sample just picked is whole.
+static const bool* inUse(const SampleLib& lib, const Project& pj) {
     static bool used[kMaxSamples];
     samplesUsed(pj, used, lib.count);
-    for (int i = 0; i < lib.count; ++i)
-        if (!used[i] && lib.items[i].data >= cache_ && lib.items[i].data < cache_ + cacheUsed_) return true;
-    return false;
+    for (int i = 0; i < lib.count; ++i) {
+        const int other = lib.items[i].standIn;
+        if (used[i] && !lib.items[i].data && other > 0 && other <= lib.count) used[other - 1] = true;
+    }
+    return used;
 }
 
-bool Card::evictUnused(SampleLib& lib, const Project& pj) {
-    static bool used[kMaxSamples];
-    samplesUsed(pj, used, lib.count);
-    allocate();
+bool Card::canEvict(const SampleLib& lib, const Project& pj) {
+    if (lent_) return false;
+    const bool* used = inUse(lib, pj);
+    size_t kept = 0;
+    for (int i = 0; i < lib.count; ++i)
+        if (used[i] && lib.items[i].data >= cache_ && lib.items[i].data < cache_ + cacheUsed_) kept += lib.items[i].length;
+    return kept < cacheUsed_;
+}
+
+bool Card::makeHole(SampleLib& lib, const Project& pj, const int16_t*& lo, const int16_t*& hi) {
+    if (lent_ || !room_) return false;
+    if (!gRead.cut) dropRead();   // (nothing is on its way into what moves)
+    const size_t at = room_->makeHole(lib, cache_, cacheUsed_, cacheUsed_ + pool_.room(), inUse(lib, pj), refused_);
+    if (at == SampleCache::kNone) return false;
+    holeAt_ = at;
+    holeFrames_ = refused_;
+    lo = cache_ + at;
+    hi = lo + refused_;
+    return true;
+}
+
+void Card::liftCache(SampleLib& lib, const Project& pj) {
     if (!gRead.cut) dropRead();
-    const size_t before = cacheUsed_;
-    cacheUsed_ = lib.compactCache(cache_, cacheUsed_, used);
+    if (room_) room_->lift(lib, cache_, cacheUsed_, inUse(lib, pj));
+}
+
+void Card::packCache(SampleLib& lib) {
+    if (!room_) return;
+    cacheUsed_ = room_->pack(lib, cache_);
     pool_.useSamples(cacheUsed_);
-    return cacheUsed_ < before;
 }
 
 void Card::loadProjectSamples(SampleLib& lib, const Project& pj) {

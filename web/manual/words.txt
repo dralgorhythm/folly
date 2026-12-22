@@ -254,7 +254,6 @@ LFO RATE: How fast the wobble is.
 LFO DEPTH: How far it goes.
 LFO DEST: What it wobbles.
 LFO SHAPE: The shape of the wobble.
-ENV>PD: Has no effect on a sample.
 ENV AMT+: More envelope on the filter.
 MOD WHL: How much a mod wheel does.
 AFTERT: How much pressing harder does.
@@ -567,7 +566,7 @@ NameTaken: Another sound has that name. Change a letter.
 CannotSaveThat: There is nothing on this lane that can be saved as a sound.
 PresetUnreadable: That file is damaged. Copy it again from the install package.
 ShiftChangesInstrument: Changing a lane between synth and sampler loses its sound, so hold {{key:SHIFT}} while you turn.
-LetGoOfTemp: Let go of {{key:TEMP}}, then try again.
+KitTookTweak: You were holding {{key:TEMP}} when a new kit or sound came in. Its own values stand.
 NotExported: Nothing was written. Try again.
 ExportFailed: The files were not finished. Check that the card has room.
 CardFull: Make room on the card in a computer.
