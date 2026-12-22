@@ -35,6 +35,8 @@ Projects from every released version must still open, so a new field goes last a
 2. `app/ProjectFile.cpp`: write it at the **end** of its record, and read it last with the default for a file that has none. `project_file_v10` fails if either is missing or in the wrong place.
 3. `sanitize()` in `app/Model.cpp`: hold it to its range. Nothing checks this for you, and a file on a card can hold any byte.
 
+A lane's setting (`LaneHead`) takes one step in place of 2 and 3: a row at the **end** of `app/LaneBytes.h`, with its range. The file and `sanitize()` both go by that table, and the build stops if the row is missing.
+
 ## Before the pull request
 
 `tools/check_all.sh --quick`, and `tools/arm_check.py --seed` if firmware code changed. `docs/WORKFLOW.md` has the rest.
