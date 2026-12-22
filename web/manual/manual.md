@@ -86,7 +86,7 @@ You cannot break it. To start again, open {{key:PROJECTS}} and load `DEMO` once 
 
 ## first | Make a first beat
 
-1. Open {{key:PROJECTS}}. Turn {{knob:PROJECTS/ROW}} to one of the new songs, `NEW 1` and on. They stand in five packs, and {{knob:PROJECTS/PACK}} goes from one pack to the next.
+1. Open {{key:PROJECTS}}. Turn {{knob:PROJECTS/ROW}} to one of the new songs, `NEW 1` and on. They stand in six packs, and {{knob:PROJECTS/PACK}} goes from one pack to the next.
 2. Each is a Starter: a small beginning, with a kit, an idea and a few cards. Pick one and press {{key:PLAY}}: it loads, takes you home and plays. {{key:OK}} loads it and waits. Bare Bones is the plainest: a kick, a snare and a hat. To start from nothing, pick `EMPTY SONG`, after the last of them: ten sounds and no notes.
 3. Tap a lane key to pick a drum, then press {{key:STEP}}. The lane keys are now steps 1 to 8. Tap them on and off. 9 and 10 turn the page.
 4. Press {{key:HOME}}, pick another lane, press {{key:SOURCE}} and turn {{knob:SOURCE/HITS}}. The lane gets that many hits, spread evenly.
@@ -499,6 +499,7 @@ To take a card of yours to another song, pick it on the table and press {{key:CO
 
 - {{key:SHIFT}} with {{knob:PROJECTS/ROW}} goes from one end of the shelf to the other in four stops: `DEMO`, the new songs, yours, and `EXPORT`.
 - {{key:OK}} loads the tape. {{key:UNDO}} brings back the song you were on, with every change you had made. While a song has unsaved changes, a small red dot sits beside the page name on every page, and its tape here says NOT SAVED.
+- While a song plays, the next one comes in without a stop. The old song plays to the end of its bar, and the new one starts on that bar line. {{key:UNDO}} changes back the same way, on the bar, and {{key:SHIFT}} with {{key:UNDO}} brings the new one again.
 - {{key:SHIFT}} with {{key:OK}} saves. If another song is there, it asks first.
 - {{key:CLEAR}}, twice, deletes one of your songs from the card.
 
