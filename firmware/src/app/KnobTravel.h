@@ -34,7 +34,9 @@ inline int travelAt(const core::ParamDef& d, int hi, float at) {
 inline int travelStep(const core::ParamDef& d, int hi, int v, int detents) {
     const int to = travelAt(d, hi, travelOf(d, hi, v) + (float)detents / (float)kKnobTurn), least = v + detents;
     const int n = detents > 0 ? (to > least ? to : least) : (to < least ? to : least);
-    return n < d.lo ? d.lo : n > hi ? hi : n;
+    const float left = travelOf(d, hi, n);
+    constexpr float kSliver = 0.5f / (float)kKnobTurn;   // less than half a detent from an end is the end: no last turn that hardly moves
+    return detents > 0 ? (n >= hi || left > 1.0f - kSliver ? hi : n) : (n <= d.lo || (left < kSliver && v - n > 1) ? d.lo : n);
 }
 
 }  // namespace app

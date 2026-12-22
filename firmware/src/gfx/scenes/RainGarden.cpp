@@ -44,9 +44,10 @@ Layer layerOf(const int16_t* v, int at) {
 }
 
 // Time as a distance from the middle of the water, px, and back.
-constexpr float kRimMs = 4000.0f;
-float outAt(float ms) { return (float)kRx * sqrtf(sqrtf(ms / kRimMs)); }   // the fourth root: a click near 2 s still moves by a pixel, 1 ms is off the middle
-float msAt(float out) { const float u = out / (float)kRx; return kRimMs * u * u * u * u; }
+// By ratio, as the time knobs travel (app/KnobTravel.h), so every click moves it by about a pixel.
+constexpr float kRimMs = 4000.0f, kEvenMs = 5.0f, kFirst = 12.0f;   // (under kEvenMs a millisecond is nearly a step of its own; the shortest time is kFirst px off the middle)
+float outAt(float ms) { return ms <= 0.0f ? 0.0f : kFirst + ((float)kRx - kFirst) * log1pf(ms / kEvenMs) / log1pf(kRimMs / kEvenMs); }
+float msAt(float out) { return out <= kFirst ? 0.0f : kEvenMs * expm1f((out - kFirst) / ((float)kRx - kFirst) * log1pf(kRimMs / kEvenMs)); }
 
 float heightAt(float x, float rx, bool pointed) {   // half a ring's height, x px from its middle
     const float ry = rx * (float)kSquash * 0.01f;
