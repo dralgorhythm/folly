@@ -251,5 +251,38 @@ void process(State& s, const Patch& p, float sr, const float* inL, const float* 
     }
 }
 
+bool same(const Patch& a, const Pan& pa, const Patch& b, const Pan& pb) {
+    if (pa.l != pb.l || pa.r != pb.r || a.parts != b.parts) return false;
+    if (!a.parts) return true;   // (the sends and DRIFT are not the stage's)
+    return a.mode == b.mode && a.cutoffHz == b.cutoffHz && a.q == b.q && a.envOct == b.envOct && a.driveG == b.driveG && a.bitScale == b.bitScale && a.rate == b.rate;
+}
+
+void begin(Fade& f, State& s, const Patch& now) {
+    f.old = s;
+    f.left = kMove;
+    if (now.parts & kFilter && (!(f.was.parts & kFilter) || f.was.mode != now.mode)) { s.fl = s.fr = lean::Svf{}; s.ctl = 0; }   // what the other filter held is no start for this one
+}
+
+void processFade(Fade& f, State& s, const Patch& p, float gain, float sr, const float* inL, const float* inR, float* outL, float* outR, int n) {
+    f.was.gainL = f.pan.l * gain;
+    f.was.gainR = f.pan.r * gain;
+    int i = 0;
+    while (i < n && f.left) {
+        int m = n - i < kCtl ? n - i : kCtl;
+        if (m > f.left) m = f.left;
+        float al[kCtl] = {}, ar[kCtl] = {}, bl[kCtl] = {}, br[kCtl] = {};
+        const float* const r = inR ? inR + i : nullptr;
+        process(f.old, f.was, sr, inL + i, r, al, ar, m);
+        process(s, p, sr, inL + i, r, bl, br, m);
+        for (int j = 0; j < m; ++j) {
+            const float w = (float)--f.left * (1.0f / (float)kMove);   // the old patch's share
+            outL[i + j] += bl[j] + (al[j] - bl[j]) * w;
+            outR[i + j] += br[j] + (ar[j] - br[j]) * w;
+        }
+        i += m;
+    }
+    if (i < n) process(s, p, sr, inL + i, inR ? inR + i : nullptr, outL + i, outR + i, n - i);
+}
+
 }  // namespace colour
 }  // namespace engines

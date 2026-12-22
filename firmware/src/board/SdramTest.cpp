@@ -23,6 +23,7 @@ constexpr Setting kSettings[] = {{2, 2}, {1, 2}, {1, 1}, {1, 0}, {2, 1}, {2, 0}}
 constexpr int kCount = sizeof(kSettings) / sizeof(kSettings[0]);
 struct Outcome { memory::TestResult r; uint32_t near, far; bool refreshError; };
 Outcome gOutcome[kCount];
+bool gTested = false;
 
 void apply(const Setting& s) {
     SCB_CleanInvalidateDCache();
@@ -64,13 +65,14 @@ void sdramTest() {
         o.far = lineCycles(kRow + kLine);
         o.refreshError = (FMC_Bank5_6_R->SDSR & FMC_SDSR_RE) != 0;
     }
+    gTested = true;
     apply(kSettings[0]);
     Sdram_Initialize();   // as this build has it
 }
 
 int sdramReport(char* t, size_t cap) {
     int n = 0;
-    for (int k = 0; k < kCount && n < (int)cap; ++k) {
+    for (int k = 0; gTested && k < kCount && n < (int)cap; ++k) {
         const Outcome& o = gOutcome[k];
         n += snprintf(t + n, cap - n, "sdram burst=%d pipe=%d errors=%lu bad_bits=0x%08lx first=0x%08lx refresh_error=%d line_cycles=%lu row_miss_cycles=%lu\r\n", kSettings[k].burst,
                       kSettings[k].pipe, (unsigned long)o.r.errors, (unsigned long)o.r.badBits, (unsigned long)(o.r.first * 4u), o.refreshError, (unsigned long)o.near, (unsigned long)o.far);

@@ -531,6 +531,8 @@ void kitPrepare() {
         if (l < kKitDrums) app::makeSound(kitStaged.sounds[l], core::unit::Drum, engines::paramsOf);
     }
     kitTp.kit.staged = &kitStaged;
+    delete voices;   // (stress.voices has run, and the emulated board's memory is nearly full)
+    voices = nullptr;
     kitInst = new audio::Instrument;
     kitInst->init(44100.0, kitPj, kitTp, stressLib);
     kitTp.playing = 1;

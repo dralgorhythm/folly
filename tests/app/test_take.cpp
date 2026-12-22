@@ -326,6 +326,36 @@ static void testKnobs() {
     ok(level(r) == -300, "a preset loaded over it stays");
     level(r) = (int16_t)home;
 
+    // another instrument while the song turns the lane's knob: it stays as it started
+    {
+        play(r); to(r, 10);
+        ok(r.tp.knobs.n, "(the song holds LEVEL)");
+        const int l = r.ui->sel();
+        static_cast<Panel&>(*r.ui).switchEngine(l, true);
+        level(r) = r.tp.knobs.k[0].last;   // (the new sound happens to have the value the song had set)
+        const Sound fresh = r.pj->sounds[l];
+        to(r, 12);
+        stop(r);
+        ok(!memcmp(&fresh, &r.pj->sounds[l], sizeof fresh), "a new instrument gets nothing of the old one's from the song");
+        r.key(Key::SongK);
+        r.home();
+    }
+
+    // a knob turned under a card: the value without the card's offset is still one the knob has
+    {
+        static MoveTake take;
+        const std::unique_ptr<Project> p(new Project);
+        makeNewProject(*p);
+        rowSlotInsert(*p, 0, 0);
+        const SongKnob k{core::unit::Colour, MoveKind::Colour, engines::colour::FILTER, 0};
+        const KnobRange range = knobRange(k, engines::paramsOf);
+        for (int s = 0; s < 4; ++s) take.turned(0, (uint32_t)s, k, range.lo - 16 * s);
+        take.write(*p, p->moves, engines::paramsOf);
+        bool in = p->moves.n > 0;
+        for (int i = 0; i < p->moves.n; ++i) in = in && p->moves.v[i].value >= range.lo;
+        ok(in, "a move is inside its knob's range");
+    }
+
     // TEMP in a take: there and back
     {
         Rig q; setUp(q);

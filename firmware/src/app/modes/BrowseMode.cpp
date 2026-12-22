@@ -297,7 +297,7 @@ void BrowseMode::load() {
         p_.undoing().name(lab.c_str(), other);
         {   // the engine, its values, COLOUR, the sends and the amp change together (the audio reads them every block)
             const AudioHold hold(p_.engine());
-            tempVoidLane(p_.transport().temp, pi);   // (what TEMP would bring home was the old sound's)
+            laneSoundGoes(p_.transport(), pi);
             if (other) v10::setEngine(pj, pi, to, engines::paramsOf);   // (the lane's locks of the old engine's values go, as switching engines does)
             applyPresetSound(so.engine, so.params, so.colour, it, &so.trim);
             pj.fx = nf;
@@ -395,6 +395,7 @@ bool BrowseMode::apply(const Bind& bd, int d) {
             const int pi = p_.curSound();
             const bool to = d > 0;
             if (to == p_.isSamplerPart(pi)) return true;
+            if (p_.transport().songKit.on) { p_.say(Toast::SongHasKit); return true; }   // (its locks would name another engine than the player's own lane has)
             if (!p_.ps.shift) {
                 p_.say(Toast::ShiftChangesInstrument);
                 return true;
