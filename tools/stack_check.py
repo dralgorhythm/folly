@@ -61,7 +61,7 @@ class Image:
             m = re.match(r"__(.+)_veneer$", name)
             if m and m[1] in symbols:
                 self.calls[f].add(symbols[m[1]])
-        self.memo = {}
+        self.memo, self.ring, self.next = {}, {}, {}
 
     def line(self, at, op, args):
         self.frame[at] += pushed(op, args)
@@ -84,15 +84,57 @@ class Image:
                 self.calls[f].update(dst)
         return lost
 
-    def deepest(self, f, above=()):
-        if f in self.memo:
-            return self.memo[f]
+    def deepest(self, f):
+        """The deepest chain from f. Where functions can call each other round (a page's key opens a page that takes a key), which of them are still
+        unused decides how deep it goes on, so the answer is kept per function and what it can still reach: the same image gives the same number."""
+        if not self.ring:
+            self.rings()
+        ring = self.ring[f]
+        return self.within(f, ring, self.reach(f, ring - {f}))
+
+    def within(self, f, ring, free):
+        """The deepest chain from f through `free`, the functions of its ring it can still reach, and out of the ring."""
+        if (f, free) in self.memo:
+            return self.memo[f, free]
         best = (0, ())
-        for t in self.calls[f]:
-            if t in self.frame and t != f and t not in above:
-                best = max(best, self.deepest(t, above + (f,)))
-        self.memo[f] = (self.frame[f] + best[0], (f,) + best[1])
-        return self.memo[f]
+        for t in self.next[f]:
+            if t not in ring:
+                best = max(best, self.deepest(t))
+            elif t in free:
+                best = max(best, self.within(t, ring, self.reach(t, free - {t})))
+        self.memo[f, free] = (self.frame[f] + best[0], (f,) + best[1])
+        return self.memo[f, free]
+
+    def reach(self, f, free):
+        seen, todo = set(), [f]
+        while todo:
+            for t in self.next[todo.pop()]:
+                if t in free and t not in seen:
+                    seen.add(t)
+                    todo.append(t)
+        return frozenset(seen)
+
+    def rings(self):
+        """Which functions can call each other round (Tarjan's strongly connected components)."""
+        self.next = {f: sorted(t for t in self.calls[f] if t in self.frame and t != f) for f in self.frame}
+        order, low, stack = {}, {}, []
+
+        def visit(f):
+            order[f] = low[f] = len(order)
+            stack.append(f)
+            for t in self.next[f]:
+                if t not in order:
+                    visit(t)
+                if t not in self.ring:
+                    low[f] = min(low[f], low[t])
+            if low[f] == order[f]:
+                ring = frozenset(stack[stack.index(f):])
+                del stack[stack.index(f):]
+                self.ring.update(dict.fromkeys(ring, ring))
+
+        for f in self.next:
+            if f not in order:
+                visit(f)
 
     def root(self, pattern):
         found = [f for f in self.name if re.search(pattern, self.name[f])]
