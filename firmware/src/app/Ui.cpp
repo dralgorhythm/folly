@@ -2707,14 +2707,34 @@ void Ui::tick() {
     }
 }
 
+// A loop's points are searched for the project's own knobs. What the song, a take or a pedal moves plays from where the knobs stand: a search takes
+// tens of ms and lands when it can, so a sweep would never end one, and the song would play another loop the second time round.
+bool Ui::loopAway(int lane) const {
+    const uint32_t from = (uint32_t)(offsetof(Project, sounds) + (size_t)lane * sizeof(Sound) + offsetof(Sound, params));
+    const auto moves = [&](uint32_t off) {
+        const uint32_t i = (off - from) / 2, smp = (uint32_t)lanePageIndex(PG_SMP) * kParamsPerPage, loop = (uint32_t)lanePageIndex(PG_LOOP) * kParamsPerPage;   // (one before the sound's wraps past them)
+        return i == smp + 1 || i == smp + 2 || i == loop + LP_XFADE || i == loop + LP_UNIT;
+    };
+    for (int i = 0; i < tp_.knobs.n; ++i) if (moves(tp_.knobs.k[i].off) && tp_.knobs.k[i].last != tp_.knobs.k[i].home) return true;
+    if (tempAway(tp_.temp) && (tp_.temp.pedal || taking()))
+        for (int i = 0; i < tp_.temp.n; ++i) if (moves(tp_.temp.e[i].off) && tempGet(pj_, tp_.temp.e[i]) != tp_.temp.e[i].home) return true;
+    return false;
+}
+
 void Ui::refreshLoops() {
     if ((int32_t)(clock_.nowMs() - loopKnobAt_) < 150) return;   // still turning
     for (int l = 0; l < kLanes; ++l) {   // (a sampler's pages are its sound's: one pass over the sounds)
             const audio::sounds::Pages* pg = audio::sounds::pagesOf(pj_.sounds[l]);
             const int smp = laneSample(l);
-            const int16_t* sm = pg[lanePageIndex(PG_SMP)];
-            const int16_t* lp = pg[lanePageIndex(PG_LOOP)];
-            if (!isSamplerPart(l) || smp < 0 || smp >= lib_.count || sm[3] != 2 || lp[LP_AUTO] == AUTO_OFF) continue;
+            int16_t sm[kParamsPerPage], lp[kParamsPerPage];
+            bool away;
+            {
+                const AudioHold hold(engine_);   // (the song moves them there)
+                away = loopAway(l);
+                memcpy(sm, pg[lanePageIndex(PG_SMP)], sizeof(sm));
+                memcpy(lp, pg[lanePageIndex(PG_LOOP)], sizeof(lp));
+            }
+            if (away || !isSamplerPart(l) || smp < 0 || smp >= lib_.count || sm[3] != 2 || lp[LP_AUTO] == AUTO_OFF) continue;
             const SampleItem& it = lib_.items[smp];
             if (!it.data || it.length < 2) continue;   // not in memory yet: a later tick
             const LoopFit* had = findLoopFit(pj_, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp));
