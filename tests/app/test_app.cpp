@@ -3416,6 +3416,13 @@ static void testSlices() {
         ok(nHi > nLo, "a higher SENS finds more: " + std::to_string(nHi) + " against " + std::to_string(nLo));
         const std::vector<int16_t> silent(frames, 0);
         ok(detectSlices(silent.data(), frames, rate, 127, 0, m) == 1, "silence is one slice");
+        {   // a take that waited for its first sound, in a room that is not quite silent
+            std::vector<int16_t> late(rate / 2 + d.size());
+            for (size_t i = 0; i < late.size(); ++i) late[i] = i < rate / 2 ? (int16_t)(i % 7 * 9) : d[i - rate / 2];
+            SliceMap a, b;
+            const int plain = detectSlices(d.data(), frames, rate, 64, 0, a), waited = detectSlices(late.data(), (uint32_t)late.size(), rate, 64, 0, b);
+            ok(waited == plain && fabs((double)b.s[0].start - rate / 2) < rate * 0.01, "the wait before the first sound is no slice: " + std::to_string(waited) + " of " + std::to_string(plain));
+        }
         ok(detectSlices(nullptr, frames, rate, 64, 0, m) == 1 && detectSlices(d.data(), 10, rate, 64, 0, m) == 1, "no sample, or a tiny one, is one slice");
         ok(detectSlices(d.data(), frames, rate, 64, 16, m) == 16 && fabs((double)m.s[8].start - frames / 2) < rate * 0.003, "GRID 16: sixteen equal parts");
         std::vector<uint32_t> many;
@@ -3954,8 +3961,7 @@ static void testRecord() {
     r.turn(0, -1);
     r.turn(1, 4);
     ok(r.sv.recLast.gain == 4 && r.val(1) == "+6.0 dB", "GAIN in 1.5 dB steps");
-    r.turn(2, 1);
-    ok(r.ui->recSettings().autoCapture == 1 && r.val(2) == "AUTO", "CAPTURE AUTO");
+    ok(r.ui->recSettings().autoCapture == 1 && r.val(2) == "AUTO", "CAPTURE starts on AUTO, so a take begins with its sound");
     r.turn(3, -6);
     ok(r.ui->recSettings().thresholdDb == -36, "THRESHOLD in dB");
     r.turn(3, -100);
@@ -3972,7 +3978,7 @@ static void testRecord() {
     r.key(Key::Rec);
     ok(r.sv.recNow.state == REC_DONE, "REC ends the take");
     r.sv.now += 100; r.ui->tick();
-    ok(has(r.toast(), "TAKE DONE"), "and says what is next");
+    ok(!has(r.toast(), "TAKE"), "and no message lies over the line that says what each key does now: " + r.toast());
     r.key(Key::Rec);
     ok(r.sv.recNow.state == REC_DONE && has(r.toast(), " AGAIN DROPS"), "REC on a finished take asks first: it may have stopped by itself");
     const int was = r.lane(7).sample();
@@ -3980,6 +3986,24 @@ static void testRecord() {
     ok(r.sv.recKeeps == 1 && r.lane(7).sample() == r.sv.recNext, "OK puts the take on the lane");
     r.key(Key::SongK);
     ok(r.lane(7).sample() == was, "and UNDO takes it off");
+    r.home();
+    r.tap(0);   // a synth lane
+    const Sound synth = r.pj->sounds[0];
+    ok(synth.engine == core::unit::Prism, "lane 1 has a synth");
+    for (const bool ok_ : {true, false}) {
+        r.shiftKey(Key::Rec);
+        r.key(Key::Rec);
+        r.sv.recNow.state = REC_DONE;
+        r.sv.now += 100; r.ui->tick();
+        if (!ok_) { r.home(); ok(r.pj->sounds[0].engine == core::unit::Prism && has(r.toast(), "KEPT IN REC"), "walking off keeps the take and leaves the lane alone: " + r.toast()); break; }
+        r.key(Key::Ok);
+        ok(r.pj->sounds[0].engine == core::unit::Sampler && r.lane(0).sample() == r.sv.recNext && has(r.toast(), "> LANE 1"), "three bars puts a take on a synth lane too, as the screen says: " + r.toast());
+        r.key(Key::SongK);
+        ok(!memcmp(&r.pj->sounds[0], &synth, sizeof synth), "one UNDO brings the synth back");
+    }
+    r.tap(7);
+    r.shiftKey(Key::Rec);
+    r.sv.recKeeps = 1;
     r.ui->turn(2, -1);
     r.key(Key::Rec);
     ok(r.sv.recNow.state == REC_TAKING, "CAPTURE MANUAL starts at once");

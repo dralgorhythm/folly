@@ -365,7 +365,7 @@ Plug something into LINE IN, hold {{key:SHIFT}} and press {{key:REC}}.
 
 {{screen:REC|Recording}}
 
-{{key:REC}} starts the take, and stops it. {{key:OK}} keeps it: it goes to the card, in `Sample/REC`, and onto the lane if that is a sampler lane.
+{{key:REC}} gets it ready: the take starts with the first sound, and {{key:REC}} again stops it. {{key:OK}} keeps it: it goes to the card, in `Sample/REC`, and onto the lane. If the lane had a synth on it, {{key:UNDO}} brings that back.
 
 That is the recorder for sound. {{key:REC}} on its own records your playing: see {{ref:step}}.
 
