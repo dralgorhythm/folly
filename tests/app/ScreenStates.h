@@ -337,7 +337,7 @@ inline const ScreenStateList& screenStates() {
              r.struckLane(r.ui->part(), 530);
          }},
         {"fx-reverb", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_B); }},
-        {"fx-chorus", [](Rig& r) { r.fxRow(FxMode::ROW_SETUP); r.ui->turn(0, 2); r.key(Key::Down); }},   // the chorus into slot A, then its row
+        {"fx-chorus", [](Rig& r) { r.pj->fx.slots[0] = SLOT_CHORUS; r.pj->fx.chorus[3] = 60; r.fxRow(FxMode::ROW_SEND_A); }},   // with some feedback
         {"fx-comp", [](Rig& r) { r.fxRow(FxMode::ROW_COMP); r.ui->turn(0, 1); r.ui->turn(1, 8); }},
         {"fx-amp", [](Rig& r) { r.fxRow(FxMode::ROW_INSERT); for (int i = 0; i < 2; ++i) r.ui->turn(0, 1); r.ui->turn(2, 6); r.ui->turn(4, 8); }},
         {"fx-sends", [](Rig& r) {   // the desk: lane sends, lane 4 thrown into B, PUNCH swung left

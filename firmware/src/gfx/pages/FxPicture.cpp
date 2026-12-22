@@ -88,7 +88,7 @@ static void drawReverb(Canvas& cv, const UiFrameState& f, const int16_t* v, Box 
     for (int i = 0; i < n; ++i) {
         const float a = (float)i / (float)n, t = a * a * kLongest - late;   // short tails get room: the square of the way across
         if (t < 0.0f) continue;
-        const uint32_t rnd = (uint32_t)(i * 2654435761u) >> 16;
+        const uint32_t rnd = ((uint32_t)i * 2654435761u) >> 7;
         if (size > 0.0f && t * 1000.0f < kFillMs * size * (float)(rnd & 0xff) / 255.0f && i % 3) continue;   // count-ok: every third is an early reflection
         const float db = frozen ? 0.0f : 60.0f * t / dec;
         if (db >= 60.0f) break;
@@ -98,7 +98,7 @@ static void drawReverb(Canvas& cv, const UiFrameState& f, const int16_t* v, Box 
         const bool lit = sounding(f, t * 1000.0f, spans > 120.0f ? spans : 120.0f);
         const int at = mid + jr(sway * sinf((float)i * 0.55f));
         for (int side = 0; side < 2; ++side) {   // count-ok: left over the line, right under it
-            const int rough = 70 + (int)((rnd >> (side * 4)) & 0x1f), h = jr((tall - gap - sway) * lvl * rough / 101.0f);
+            const int rough = 70 + (int)((rnd >> (side * 9)) & 0x1f), h = jr((tall - gap - sway) * lvl * rough / 101.0f);
             if (h > 1) cv.fill(x0 + i * kPitch, side ? at + gap + 1 : at - gap - h, w, h, lit ? kWhite : c, 255, 2);
         }
     }
