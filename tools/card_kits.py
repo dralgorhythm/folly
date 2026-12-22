@@ -33,6 +33,7 @@ OUT = os.path.join(REPO, "content", "kits", "card")
 BREAK = "SHED BREAK/"          # a folder of breaks is any pack's "NAME BREAK" (is_break)
 KIT_BYTES, SAMPLE_SECONDS, LEVEL_TOL, STARTER_TOL, TRIM = 1500000, 1.5, 3.0, 2.0, (-600, 120)
 KIT_KEYS, SOUND_KEYS = {"name", "group", "starter", "about", "fx", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level"}
+ONE_NOTE = ("DRUM", "METAL", "MODAL", "STRING")   # the engines that are one object (engines/Engine.h kOneObject)
 OWN = 32   # kits of the bank left for the player's
 
 
@@ -85,7 +86,7 @@ def lines_of(kit, src):
         colour[names.index("LEVEL")] = 0
         for k, v in (s.get("colour") or {}).items():
             colour[names.index(k)] = v
-        out.append("sound %d %d %d %d %d" % (lane, unit, role, s.get("voices", 1), s.get("level", 0)))
+        out.append("sound %d %d %d %d %d %d" % (lane, unit, role, s.get("voices", 1), s.get("level", 0), s.get("preset", -1)))
         out += ["p %d %d" % (i, v) for i, v in enumerate(values or [])] + ["c %d %d" % (i, v) for i, v in enumerate(colour)]
         if "sample" in s:
             for k, v in (s.get("set") or {}).items():
@@ -126,6 +127,9 @@ def check_data(data, src, loud=True):   # loud: every sound has its COLOUR LOUD 
             starters.in_range(st, "level", s.get("level", 0), TRIM, errs)
             voices += s.get("voices", 1) if isinstance(s.get("voices", 1), int) else 0
             presets.check_vals(st, "COLOUR", s.get("colour"), src.colour, errs)
+            eng = (s.get("sound") or src.presets.get(s.get("preset"), {}).get("sound") or "").split("/")[0].upper()
+            if s["role"] == "chord" and eng in ONE_NOTE:
+                errs.append("%s: %s plays one note at a time, so it can't play a chord lane's chords" % (st, eng))
             if {"LEVEL", "PAN"} & set(s.get("colour") or {}):
                 errs.append("%s: COLOUR LEVEL and PAN are the player's" % st)
             if loud and not (s.get("colour") or {}).get("LOUD"):
@@ -263,6 +267,7 @@ def self_test(data, src):
         "samples past the limit": lambda d: [s.pop("preset", None) or s.__setitem__("sample", BREAK + f) for s, f in
                                              zip(d["kits"][0]["sounds"][5:9], ("Loft Slouch 84.wav", "Wrong Foot 92.wav", "Boiler Room 104.wav", "Rope Walk 118.wav"))],
         "a sound DRIVE can't match": lambda d: d["kits"][0]["sounds"][0]["colour"].pop("LOUD"),
+        "a chord on one string": lambda d: d["kits"][0]["sounds"][6].__setitem__("preset", 170),
         "a break as a kick": lambda d: d["kits"][0]["sounds"][0].__setitem__("sample", "SHED FOLEY/Nope.wav"),
     }
     late = {   # found by the bench
