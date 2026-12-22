@@ -280,7 +280,7 @@ The field shows every sound at its place, dark ones on the left and long ones at
 ### Kits and alternates
 Turn the first knob to the left, past `ALL`.
 
-- `KITS` changes all ten sounds at once, on the bar, and brings the effects that go with them. Your rhythms stay. After the kits built into Folly come the ones on the card, which play samples too.
+- `KITS` changes all ten sounds at once, on the bar, and brings the effects that go with them. Your rhythms stay. They stand in groups, `CLUB`, `BEATS`, `POP`, `TAPE` and `HANDS`, and the second knob, `GROUP`, goes from one group to the next. The kits you keep are last, in `YOURS`.
 - `ALTERNATES` offers other sounds for the same job, picked to suit the kit.
 
 With {{key:SHIFT}}, {{key:OK}} swaps at the next step instead of on the bar.

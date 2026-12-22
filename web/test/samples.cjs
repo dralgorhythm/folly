@@ -73,7 +73,7 @@ const TONAL = "Doum Organ", NOTE = 60, VEL = 100, BLOCK = 128, SECONDS = 1.5, WI
   for (let cents = -2400; cents <= 2400; cents += 5) { const e = power(261.6256 * 2 ** (cents / 1200)); all += e; if (Math.abs(((cents + 3000) % 1200) - 600) <= WITHIN) on += e; }
   check(on / all > SHARE, `${TONAL} holds a C: ${Math.round(100 * on / all)}% of it within ${WITHIN} cents (${100 * SHARE}% wanted)`);
 
-  // the card's kits: in KITS after the ones built in, each landing with the samples it names
+  // the card's kits: in KITS after the ones built in of their group, each landing with the samples it names
   const kits = JSON.parse(fs.readFileSync(path.join(__dirname, "../../content/kits/card.json"))).kits.sort((a, b) => (a.name < b.name ? -1 : 1));
   const packed = fs.readFileSync(path.join(data, "kits.bin"));
   let taken = 0;
@@ -84,6 +84,7 @@ const TONAL = "Doum Organ", NOTE = 60, VEL = 100, BLOCK = 128, SECONDS = 1.5, WI
   }
   check(taken === kits.length + 1, `the ${kits.length} kits and the alternates are taken`);
   const SOUNDS = 16, OK = 7, FIRST = 0, SCROLL = 4;   // app::Key, and the knobs
+  const LAST_GROUP = "HANDS";   // KITS stand by group (app/Kit.h kKitGroups), the card's after the ones built in; only the player's own come later
   const press = (k) => { M._wb_key(k, 1); render(4); M._wb_key(k, 0); render(4); };
   press(SOUNDS);
   for (let i = 0; i < 2; ++i) M._wb_turn(FIRST, -1);   // past ALTERNATES: KITS
@@ -91,7 +92,7 @@ const TONAL = "Doum Organ", NOTE = 60, VEL = 100, BLOCK = 128, SECONDS = 1.5, WI
   M._wb_turn(SCROLL, -1);
   press(OK);
   render(700);
-  const last = kits[kits.length - 1], own = last.sounds.map((s) => s.sample || (presets.find((p) => p.id === s.preset) || {}).sample).filter(Boolean);
+  const last = kits.filter((k) => k.group === LAST_GROUP).pop(), own = last.sounds.map((s) => s.sample || (presets.find((p) => p.id === s.preset) || {}).sample).filter(Boolean);
   const wavs = own.map((s) => fs.readFileSync(folders.map((f) => path.join(f, s)).find((f) => fs.existsSync(f))));
   const asked = missing();
   check(asked.length > 0 && asked.every((i) => wavs.some((w) => w.includes(file(i)))), `${last.name} lands and asks for its own samples: ${asked.length} of ${new Set(own).size} were not here yet`);

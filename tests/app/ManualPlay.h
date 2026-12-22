@@ -722,6 +722,7 @@ void readSounds() {
     const std::string kind = r.says("ROLE"); r.press("FACE ON"); r.is(r.says("ROLE") != kind, "the next kind"); r.press("FACE BACK"); r.is(r.says("ROLE") == kind, "and the one before");
     r.at("swaps at the next step");
     r.turnTo("ENGINE", "KITS", -1); r.is(r.ui->browseKits(), "the kits, past ALL");
+    const int group = r.ui->browse().kitPlace(r.ui->browseIdx()).group; r.turn("GROUP", 1); r.is(r.ui->browse().kitPlace(r.ui->browseIdx()).group != group, "GROUP: the next group of kits"); r.turn("GROUP", -1);
     r.bars(1); r.wait(200);
     r.turn("SCROLL", 1);
     const Sound kick = r.pj->sounds[0];
