@@ -93,7 +93,7 @@ def build(src, out, log):
     for elf in [f for f in os.listdir(out) if f.endswith((".elf", ".map"))] if os.path.isdir(out) else []:
         os.remove(os.path.join(out, elf))   # relink: an up-to-date build prints no table
     with open(log, "w") as f:
-        for cmd in (["cmake", "-S", src + "/firmware", "-B", out, "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON", *launch],
+        for cmd in (["cmake", "-S", src + "/firmware", "-B", out, "-UDBOY_*", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON", *launch],   # (-U: an option whose default moved is not left as an older build had it)
                     ["cmake", "--build", out, f"-j{os.cpu_count()}"]):
             if subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT).returncode:
                 f.flush()

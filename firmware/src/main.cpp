@@ -201,7 +201,7 @@ static void keepPiece() {
 }
 
 #if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
-// Faults that would otherwise last until the next power-on (board/Recovery.h; staged, docs/BOARD_TESTING.md). The keys and LEDs look after
+// Faults that would otherwise last until the next power-on (board/Recovery.h). The keys and LEDs look after
 // their own chips when they are next used; the codec and the audio transfer have no such moment, so they are looked at here, every pass.
 static void recoveryService(uint32_t now) {
 #if DBOY_RECOVERY_DRILL
