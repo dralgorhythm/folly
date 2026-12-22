@@ -10,9 +10,12 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../app/HostServices.h"
+#include "app/KitSwap.h"
 #include "app/Model.h"
 #include "app/Sequencer.h"
 #include "app/Transport.h"
+#include "app/Ui.h"
 #include "core/Random.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
@@ -605,6 +608,80 @@ void cardBlock() {
     cardInst->beginBlock();
     cardInst->render(outL, outR, kBlock);
 }
+// hold.longest: the longest the panel keeps the audio interrupt out (app::AudioHold is PRIMASK on the board), in a song as big as they get (every
+// Ground in use, its lock pool full): a kit that changes every lane's engine lands, the panel clears the locks it left, and UNDO takes it all back.
+struct HoldClock : HostServices {
+    int depth = 0;
+    uint32_t from = 0, longest = 0;
+    static uint32_t ticks() { return *(volatile uint32_t*)0xE000E018; }   // (kSystCvr, below)
+    void holdAudio(bool hold) override {
+        if (hold) { if (depth++ == 0) from = ticks(); return; }
+        if (--depth) return;
+        const uint32_t took = (from - ticks()) & 0xFFFFFF;
+        if (took > longest) longest = took;
+    }
+};
+struct Deaf : app::NoteSink {
+    int32_t noteOn(const app::NoteStart&, int) override { return -1; }
+    void noteOff(int, int32_t, int) override {}
+};
+alignas(16) uint8_t holdUiAt[sizeof(app::Ui)] __attribute__((section(".sdram")));
+app::Project holdPj __attribute__((section(".sdram")));
+app::Kit holdKit __attribute__((section(".sdram"))), holdStaged __attribute__((section(".sdram")));
+app::Transport holdTp;
+Deaf deaf;
+HoldClock* holds = nullptr;
+app::Ui* holdUi = nullptr;
+app::Sequencer* holdSeq = nullptr;
+uint32_t holdLongest = 0;
+void holdFor(int blocks) {
+    for (int b = 0; b < blocks; ++b) {
+        holdSeq->process(kBlock, holds->now);
+        if (b % 11 == 10) { holds->now += 8; holdUi->tick(); }   // count-ok: about 8 ms
+    }
+}
+void holdPrepare() {
+    stressScene();
+    app::makeDemo(holdPj);
+    for (int g = 0; g < app::kGrounds; ++g) {
+        if (g) holdPj.grounds[g] = holdPj.grounds[0];
+        app::Ground& to = holdPj.grounds[g];
+        for (int k = 0; to.nLocks < cap::kGroundLocks; ++k)
+            for (int s = 0; s < cap::kMaxSteps; ++s)
+                for (int l = 0; l < app::kLanes && to.nLocks < cap::kGroundLocks; ++l) app::setLock(to, app::stepPos(l, s), (uint8_t)k, 1);
+    }
+    app::kitOf(holdPj, "K", holdKit);
+    for (int l = 0; l < app::kLanes; ++l)
+        app::makeSound(holdKit.sounds[l], holdPj.sounds[l].engine == core::unit::Drum ? core::unit::Metal : core::unit::Drum, engines::paramsOf);
+    holds = new HoldClock;
+    holds->lib = &stressLib;
+    holdSeq = new app::Sequencer(holdPj, holdTp, deaf);
+    holdSeq->setSampleRate(44100.0);
+    holdTp.kit.staged = &holdStaged;
+    holdUi = new (holdUiAt) app::Ui(holdPj, holdTp, stressLib, *holds);
+    holdUi->startedOn({(int16_t)app::kNoSlot, false});
+}
+void holdRun() {
+    const uint32_t was = app::projectMark(holdPj);
+    holdUi->keyDown(app::Key::Play);
+    holdUi->keyUp(app::Key::Play);
+    holdFor(400);
+    holdUi->keyDown(app::Key::Info);   // (a press opens the gesture, as OK on the kit's row does)
+    holdUi->keyUp(app::Key::Info);
+    holdUi->undoing().name("KIT", true);
+    holdUi->undoing().lands("KIT", true);
+    holds->longest = 0;
+    app::postKitSwap(holdPj, holdTp, *holds, holdKit, core::LandGrid::Step);
+    holdFor(700);
+    bool back = false;
+    for (int i = 0; i < 3 && !back; ++i) {   // (what the panel cleared after the landing can be a gesture of its own)
+        holdUi->keyDown(app::Key::SongK);
+        holdUi->keyUp(app::Key::SongK);
+        holdFor(200);
+        back = app::projectMark(holdPj) == was;
+    }
+    holdLongest = back ? holds->longest : 0xFFFFFF;   // (a run that did not take it back measured something else)
+}
 constexpr int kStressRuns = 600;   // four steps at 140 BPM, two of them locked
 
 // The sampler (audio/Sampler.h), the one sound source no engine row measured (perf audit W7, 2026-12-21). Its hits come from the stress
@@ -649,6 +726,7 @@ struct Kernel {
     int runs = kRuns;      // blocks counted
     bool worst = false;    // the row is the run's worst block, not its mean (a cost that falls in one block in many)
     int warm = kWarm;      // blocks before counting; 0 counts the very first block (what a first note builds late shows only there)
+    const uint32_t* own = nullptr;   // the row times itself: its ticks, left here by `block`
 };
 
 const Kernel kKernels[] = {
@@ -729,6 +807,7 @@ const Kernel kKernels[] = {
     {"stress.kit", kitPrepare, kitBlock, kStressRuns, true, 0},
     {"stress.songkit", songKitPrepare, songKitBlock, kSongKitRuns, true, kSongKitFrom},
     {"stress.card", cardPrepare, cardBlock, kCardRuns, true, kCardFrom},
+    {"hold.longest", holdPrepare, holdRun, 1, true, 0, &holdLongest},
     {"sampler.voice", [] { samplerPrepare(false); }, samplerRun},
     {"sampler.grit", [] { samplerPrepare(true); }, samplerRun},
     {"sampler.noteon", samplerNoteOnPrepare, samplerNoteOn},
@@ -778,7 +857,7 @@ int main() {
             const uint32_t t0 = kSystCvr;
             k.block();
             const uint32_t t1 = kSystCvr;
-            const uint32_t took = (t0 - t1) & 0xFFFFFF;
+            const uint32_t took = k.own ? *k.own : (t0 - t1) & 0xFFFFFF;
             if (b >= k.warm) { ticks += took; if (took > most) most = took; }
         }
         // virtual ns per block: instructions << shift

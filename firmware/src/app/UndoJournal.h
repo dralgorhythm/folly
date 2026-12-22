@@ -9,6 +9,7 @@
 // `take` compares a range with it and adds what differs to the open gesture, `close` ends the gesture. A gesture is the runs of bytes it changed, as
 // they were before; `undo` swaps them with the block's, so the same record is then the way forward again (`redo`). A new gesture drops what could
 // have been redone. The oldest gestures go when the ring or the table is full.
+// An undo can come in parts, so a caller that must hold something off meanwhile holds it for one part at a time (`turn`, `aim`, `pick`, `place`).
 // The block may be several objects end to end (`Part`), so what must change together, the project and what is kept beside it, does.
 // It knows nothing of what the bytes mean: which ranges to compare, when, and what else follows an undo is the caller's (design: control
 // ergonomics, UNDO that covers every change). Main loop only. No allocation: the caller gives the memory.
@@ -74,9 +75,9 @@ public:
         const Rec& r = rec(i);
         size_t p = r.at;
         for (int k = 0; k < r.runs; ++k) {
-            const size_t a = where(p), n = length(p);
-            if (!fn(a, a + n)) return false;
-            p = (p + kRunHead + n) % room_;
+            const Head h = head(p);
+            if (!fn(h.at, h.at + h.n)) return false;
+            p = after(p, h);
         }
         return r.runs > 0;
     }
@@ -112,17 +113,60 @@ public:
     void close() { open_ = lost_ = false; }
 
     // The last gesture's bytes go back (redo: come again). The caller has taken everything first, so the parts and the shadow are the same.
-    bool undo() {
-        if (!done_) return false;
+    bool undo() { return all(true); }
+    bool redo() { return all(false); }
+
+    // The same in parts. The block has a stretch of up to 32 equal cells (`cells`); a part is some of them, and all that is not a cell or none of it.
+    //   turn(back); then for each part: aim(which, others); while (pick()) place();
+    // `pick` only looks: it can run before the hold that `place` needs. Every byte has to be in one part, and nothing else is asked of the journal
+    // until the last is placed.
+    void cells(size_t from, size_t size, int n) {
+        cellsAt_ = from;
+        cellSize_ = size;
+        nCells_ = n;
+    }
+    bool turn(bool back) {
+        if (back ? !done_ : done_ == n_) return false;
         close();
-        swap(rec(--done_), true);
+        back_ = back;
+        turning_ = back ? --done_ : done_++;
         return true;
     }
-    bool redo() {
-        if (done_ == n_) return false;
-        close();
-        swap(rec(done_++), false);
-        return true;
+    void aim(uint32_t which, bool others) {
+        which_ = which;
+        others_ = others;
+        const Rec& r = rec(turning_);
+        left_ = r.runs;
+        next_ = r.at;
+        picked_ = 0;
+    }
+    bool pick() {   // the next runs that reach into the part, up to kWalk. False: there are no more
+        picked_ = 0;
+        if (!back_) {
+            for (; left_ && picked_ < kWalk; --left_) {
+                const Head h = head(next_);
+                if (reaches(h)) runs_[picked_++] = Run{next_, 0};
+                next_ = after(next_, h);
+            }
+            return picked_ != 0;
+        }
+        // One gesture may have taken a byte more than once (a knob still turning): undo swaps its runs last first. A run's head says how long it
+        // is, not where the one before it starts: walk up to where the last pick began, keeping the last kWalk.
+        size_t p = rec(turning_).at;
+        int n = 0;
+        for (int i = 0; i < left_; ++i) {
+            const Head h = head(p);
+            if (reaches(h)) runs_[n++ % kWalk] = Run{p, i};
+            p = after(p, h);
+        }
+        picked_ = n < kWalk ? n : kWalk;
+        newest_ = n;
+        left_ = n > kWalk ? runs_[n % kWalk].i : 0;
+        return picked_ != 0;
+    }
+    void place() {
+        for (int i = 0; i < picked_; ++i) swapRun(back_ ? runs_[(newest_ - 1 - i) % kWalk].at : runs_[i].at);
+        picked_ = 0;
     }
 
 private:
@@ -216,9 +260,9 @@ private:
         if (r.runs > kWalk) return false;
         size_t p = r.at;
         for (int i = 0; i < r.runs; ++i) {
-            const size_t a = where(p), l = length(p);
-            if (a <= at && at + n <= a + l) return true;
-            p = (p + kRunHead + l) % room_;
+            const Head h = head(p);
+            if (h.at <= at && at + n <= h.at + h.n) return true;
+            p = after(p, h);
         }
         return false;
     }
@@ -228,41 +272,76 @@ private:
         memcpy(ring_, from + a, n - a);
         head_ = (head_ + n) % room_;
     }
-    // One gesture may have taken a byte more than once (a knob still turning): undo swaps its runs last first, redo first first.
-    void swap(const Rec& r, bool back) {
-        if (!back) {
-            size_t p = r.at;
-            for (int i = 0; i < r.runs; ++i) p = swapRun(p);
-            return;
+    static constexpr int kWalk = 64;
+    struct Head { size_t at, n; };
+    struct Run { size_t at; int i; };   // where in the ring, and which of the gesture's
+    size_t wrap(size_t p) const { return p < room_ ? p : p - room_; }
+    Head head(size_t p) const {
+        uint8_t h[kRunHead];
+        const uint8_t* b = ring_ + p;
+        if (p + kRunHead > room_) {
+            for (size_t i = 0; i < kRunHead; ++i) h[i] = ring_[wrap(p + i)];
+            b = h;
         }
-        // (a run's head says how long it is, not where the one before it starts: walk to each. A gesture is few runs, or, a load, runs taken once.)
-        for (int left = r.runs; left > 0;) {
-            const int from = left > kWalk ? left - kWalk : 0;
-            size_t starts[kWalk], p = r.at;
-            for (int i = 0; i < left; ++i) {
-                if (i >= from) starts[i - from] = p;
-                p = (p + kRunHead + length(p)) % room_;
-            }
-            for (int i = left - 1; i >= from; --i) swapRun(starts[i - from]);
-            left = from;
+        uint32_t a;
+        uint16_t l;
+        memcpy(&a, b, 4);
+        memcpy(&l, b + 4, 2);
+        return Head{a, l};
+    }
+    size_t after(size_t p, const Head& h) const { return wrap(p + kRunHead + h.n); }
+    bool all(bool back) {
+        if (!turn(back)) return false;
+        aim(~0u, true);
+        while (pick()) place();
+        return true;
+    }
+    // How far the bytes from `at` on are all in the part, or all not (`in`), up to `end`.
+    size_t stretch(size_t at, size_t end, bool& in) const {
+        const size_t last = cellsAt_ + cellSize_ * (size_t)nCells_;
+        if (at < cellsAt_ || at >= last) {
+            in = others_;
+            return at < cellsAt_ && end > cellsAt_ ? cellsAt_ : end;
+        }
+        const size_t c = (at - cellsAt_) / cellSize_, to = cellsAt_ + (c + 1) * cellSize_;
+        in = (which_ >> c) & 1u;
+        return to < end ? to : end;
+    }
+    bool reaches(const Head& h) const {
+        for (size_t a = h.at; a < h.at + h.n;) {
+            bool in;
+            a = stretch(a, h.at + h.n, in);
+            if (in) return true;
+        }
+        return false;
+    }
+    void swapRun(size_t p) {
+        const Head h = head(p);
+        const size_t kept = p + kRunHead;   // (not wrapped: exchange does)
+        for (size_t a = h.at; a < h.at + h.n;) {
+            bool in;
+            const size_t to = stretch(a, h.at + h.n, in);
+            if (in) exchange(a, to - a, wrap(kept + (a - h.at)));
+            a = to;
         }
     }
-    static constexpr int kWalk = 64;
-    uint8_t byte(size_t p) const { return ring_[p % room_]; }
-    size_t where(size_t p) const { return (size_t)byte(p) | (size_t)byte(p + 1) << 8 | (size_t)byte(p + 2) << 16 | (size_t)byte(p + 3) << 24; }
-    size_t length(size_t p) const { return (size_t)byte(p + 4) | (size_t)byte(p + 5) << 8; }
-    size_t swapRun(size_t p) {
-        const size_t at = where(p), n = length(p);
-        size_t all = n;
-        uint8_t* block = bytes(at, all);   // (a run never crosses parts: takeIn sees one at a time)
-        p += kRunHead;
-        for (size_t i = 0; i < n; ++i, ++p) {
-            uint8_t& kept = ring_[p % room_];
-            const uint8_t now = block[i];
-            block[i] = shadow_[at + i] = kept;
-            kept = now;
+    // n bytes of the block at `at` and as many of the ring at `p` change places, and the shadow has the block's.
+    void exchange(size_t at, size_t n, size_t p) {
+        size_t whole = n;
+        uint8_t* block = bytes(at, whole);   // (a run never crosses parts: takeIn sees one at a time)
+        uint8_t was[64];   // count-ok: a few cache lines at a time
+        while (n) {
+            size_t k = n < sizeof was ? n : sizeof was;
+            if (k > room_ - p) k = room_ - p;
+            memcpy(was, block, k);
+            memcpy(block, ring_ + p, k);
+            memcpy(shadow_ + at, ring_ + p, k);
+            memcpy(ring_ + p, was, k);
+            block += k;
+            at += k;
+            n -= k;
+            p = wrap(p + k);
         }
-        return p % room_;
     }
 
     uint8_t *shadow_ = nullptr, *ring_ = nullptr;
@@ -271,6 +350,14 @@ private:
     Rec recs_[kRecords];
     int first_ = 0, n_ = 0, done_ = 0;   // records oldest first; the first done_ can be undone, the rest redone
     bool open_ = false, lost_ = false;
+    size_t cellsAt_ = 0, cellSize_ = 1;
+    int nCells_ = 0;
+    // the undo under way: the record, the part, the runs still to look at (forward: from next_) and those picked
+    int turning_ = 0, left_ = 0, picked_ = 0, newest_ = 0;
+    size_t next_ = 0;
+    uint32_t which_ = 0;
+    bool back_ = false, others_ = false;
+    Run runs_[kWalk];
 };
 
 }  // namespace app
