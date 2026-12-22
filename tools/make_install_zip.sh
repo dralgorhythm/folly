@@ -18,6 +18,7 @@ fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 python3 tools/make_sd_content.py "$tmp" >/dev/null
+rm -f "$tmp/Drumboy_Pro_Fw_Folly.bin"   # a card's image left in firmware/build by an earlier hand build: a release holds the one made here, alone
 short=${version/Beta/B}   # (the file name has a limit: see make_sd_firmware.py)
 python3 tools/make_sd_firmware.py "$build/dboy_cathode.bin" "$tmp/Drumboy_Pro_Fw_Folly_$short.bin"
 # Notepad and every other text reader take CRLF
