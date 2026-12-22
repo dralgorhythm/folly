@@ -110,7 +110,7 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
         b.hz = dsp::hzOfTune(v[a + LO_FREQ]);
         b.q = 0.5f * powf(20.0f, (float)v[a + LO_RES] * 0.001f);   // 0.5 .. 10
         const float n = (float)v[a + LO_DECAY] * 0.001f * P.sr;
-        b.weight = b.level * b.level * lean::fastExp2(0.8f * lean::fastLog2(n > 1.0f ? n : 1.0f));   // (the ear: a hit twice as long is not quite twice as loud)
+        b.weight = b.level * b.level * powf(n > 1.0f ? n : 1.0f, 0.8f);   // (the ear: a hit twice as long is not quite twice as loud)
         b.decayK = expf(kLn1e3 / (n > 1.0f ? n : 1.0f));
         if (b.on && b.level > peak) peak = b.level;
     }
@@ -143,7 +143,7 @@ void setBands(Voice& v, const Patch& P, float toneOct) {
 // How much of the cluster gets through the bands with its oscillators `mul` times their pitch: a power, near enough to set two notes of one sound
 // side by side (within 1 dB of the loudness measured over C3 to C5 on 36 of 37 presets). Each oscillator's first harmonics by themselves, the
 // rest as an even spectrum, NOISE under them.
-float throughBands(const Patch& P, float mul) {
+DBOY_COLD float throughBands(const Patch& P, float mul) {
     constexpr int kHarmonics = 3;                       // 1, 3, 5
     constexpr float kEarHz = 1500.0f, kEar = 2.5f;      // the ear hears what lies over the first by 1 + the second stronger (K-weighting)
     const bool tri = P.wave == kTriangle;
