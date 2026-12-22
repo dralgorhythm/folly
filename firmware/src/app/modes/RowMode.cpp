@@ -151,7 +151,7 @@ bool RowMode::key(Key k) {
     const int n = pj.rowLen, at = cursor();
     switch (k) {
         case Key::Up: case Key::Down:   // + and −: the slot (the list pattern, design 11.2)
-            if (!n) return true;
+            if (!n) { p_.say(Toast::SongEmpty); return true; }
             cursor_ = (uint8_t)clampi(at + (k == Key::Down ? 1 : -1), 0, n - 1);
             p_.dirty();
             return true;
@@ -166,7 +166,7 @@ bool RowMode::key(Key k) {
             dealRound();
             return true;
         case Key::Clear:
-            if (!n) return true;
+            if (!n) { p_.say(Toast::SongEmpty); return true; }
             {
                 Str<24> what;
                 what.add("SLOT ").num(at + 1).add(" REMOVED");
