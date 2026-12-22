@@ -255,6 +255,8 @@ LISTEN, and the demo leans on listens (feel test 10).
   At a 16th, the most is 16 a bar.
 - **Constellation.** (1) At the lowest Energy (rank 0 only), every preset sounds at least once every 2 bars. The cycle
   rule alone allows a faint stretch of sky that goes dark for most of a long cycle. (2) Accent hierarchy: velocity is
-  monotone in brightness (a brighter star never quieter). (3) A shooting star (Mischief) is at most one hit a bar and is
-  never the loudest hit of its bar unless every other hit in that bar is rank 3. It is a surprise, not a new downbeat.
+  monotone in brightness (a brighter star never quieter). (3) At most one shooting star (Mischief) a bar. It crosses
+  the eight channels in order, one hit each, at least kMinHitGap apart and never two on one tick; every hit is rank 1 and quieter than any
+  star, so never the loudest of its bar. It is a surprise, not a new downbeat. (Until 2026-12-22 it was one hit at rank 3 on one channel, which
+  no lane heard below PEAK.)
 Every-world bounds checked [M]: Energy subset exact (rank is a function of velocity); readings over 8 bars: TENSION 51% (Rattle), PHASE 97% (Drift), SPREAD 32% (Rattle).

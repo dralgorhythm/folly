@@ -50,12 +50,16 @@ def held_by(n, base):
 
 
 def main_red():
-    """The red run's URL when main's last finished CI run (not a PR's, not cancelled) failed, else None."""
-    runs = api(f"repos/{REPO}/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=20")["workflow_runs"]
+    """The red run's URL when main's newest CI run with a verdict failed, else None. A run still going has one as soon as any of its jobs fails:
+    main merged twice more on 2026-12-22 while a failed job waited for the rest of its run. (Not a PR's run, not one cancelled in the queue.)"""
+    runs = api(f"repos/{REPO}/actions/workflows/ci.yml/runs?branch=main&per_page=30")["workflow_runs"]
     for r in runs:
         if r["event"] == "pull_request" or r["conclusion"] == "cancelled":
             continue
-        return r["html_url"] if r["conclusion"] == "failure" else None
+        if r["status"] == "completed":
+            return r["html_url"] if r["conclusion"] == "failure" else None
+        if r["status"] == "in_progress" and any(j["conclusion"] == "failure" for j in api(f"repos/{REPO}/actions/runs/{r['id']}/jobs?per_page=50")["jobs"]):
+            return r["html_url"]
     return None
 
 

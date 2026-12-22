@@ -206,7 +206,6 @@ class Ui : public Panel, public ViewSource {
     }
     bool browseKits() const { return browseMode_.kits(); }                             // BROWSE lists KITS
     const char* browseKitName(int row) const { return browseMode_.kitName(row); }
-    const char* browseKitSub(int row) const { return browseMode_.kitSub(row); }       // its second line: whose kit it is, or KEEP AS KIT
     int browseKitOn() const { return browseMode_.kitOn(); }                             // the KITS row last swapped in (-1: none)
     bool browseKitWaiting() const { return browseMode_.kitWaiting(); }                 // ... and it has not landed yet
     bool browseAlts() const { return browseMode_.alts(); }                             // BROWSE lists the lane's ALTERNATES (role scroll)
@@ -451,7 +450,7 @@ class Ui : public Panel, public ViewSource {
     void throwsOver();   // all of them let go: the run is over, or another song is in memory
     void throwKey(int lane);
     void chordKey(int key);   // INFO held + a lane key (H04b)
-    void playChord(int degree, bool borrow, bool again);   // it lands, or (stopped) is written; `again`: a held chord for one more bar, said once
+    void playChord(int degree, bool borrow, bool again, bool stays = false);   // it lands, or (stopped) is written; `again`: a held chord for one more bar, said once; `stays`: until the progression moves on
     ChordKeys chordKeys_;
     Temp::Edit tempTurn(const Bind* bd, int d, const TempEdit* to = nullptr, uint16_t group = 0);   // a turn of `bd` by `d`, `to` set to `d`, or neither: MORPH at `d`. `group`: MIX lanes whose knob turns along. TEMP held keeps what it moved
     // CC learn (app/Learned.h): HARMONY held, the knob turned last waits for a controller to move, until the next key

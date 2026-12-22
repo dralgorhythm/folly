@@ -43,7 +43,7 @@ inline bool picks(const core::ParamDef& d) { return d.show == core::Display::Sam
 
 // The value `r` names in `pj`, Ground `g` playing. False: there is no such value now. Where a knob sits and what it runs over is what a song's knob
 // moves use (app/SongMoves.h); a controller has the master level as well, and any world in its slot.
-struct LearnedSpot : KnobSpot { const worlds::WorldDesc* world = nullptr; int knob = 0; };   // and the World it is a knob of, if one
+struct LearnedSpot : KnobSpot { const worlds::WorldDesc* world = nullptr; int knob = 0; bool down = false; };   // and the World it is a knob of, if one; `down`: a right turn takes it down (countsDown)
 DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, LearnedSpot& s) {
     SongKnob k{r.unit, MoveKind::Sound, r.index, r.at};
     KnobRange range;
@@ -72,6 +72,7 @@ DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, LearnedSpot
     s = LearnedSpot{knobSpot(pj, k, g)};
     if (!range.known) range = knobRange(k, engines::paramsOf);
     s.lo = range.lo, s.hi = range.hi, s.def = d;
+    s.down = r.kind == KnobRef::Value && r.unit == core::unit::Sampler && countsDown(pageDef(kLanePageIds[r.index / kParamsPerPage]).p[r.index % kParamsPerPage]);
     if (r.kind == KnobRef::World && r.index < cap::kWorldKnobs) s.world = worlds::find(k.unit), s.knob = r.index;
     return s.at && range.known;
 }
@@ -95,6 +96,7 @@ DBOY_COLD inline KnobRef knobAt(Project& pj, int g, uint32_t off) {
 constexpr int kCcTop = 127, kCcMid = 64;   // count-ok: MIDI's
 inline int ccValue(const LearnedSpot& s, int cc) {
     if (s.lo == -s.hi) return cc <= kCcMid ? s.lo * (kCcMid - cc) / kCcMid : s.hi * (cc - kCcMid) / (kCcTop - kCcMid);
+    if (s.down) cc = kCcTop - cc;
     if (s.world) {   // from setting to setting, as the hand (World.h KnobStop)
         const uint8_t* knobs = (const uint8_t*)s.at - s.knob;
         return worlds::valueAtStop(*s.world, knobs, s.knob, (worlds::lastStop(*s.world, knobs, s.knob) * cc + kCcTop / 2) / kCcTop);

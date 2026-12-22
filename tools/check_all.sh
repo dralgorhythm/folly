@@ -3,16 +3,19 @@
 #   tools/check_all.sh           all of it
 #   tools/check_all.sh --quick   the host tests and the preset files only (a few minutes; ctest runs one test per core)
 #   tools/check_all.sh --text    only what reads files and needs nothing built: seconds (tools/merge_pr.py runs it on the tree a merge would make)
+#   tools/check_all.sh --part tests|content   one of the two halves of --quick, as CI runs them side by side (tools/test_part.py says what is in each)
 #   --allow-skip                 a full run passes with a step skipped for a missing toolchain or source (without it, a skip fails the run)
 set -u
 cd "$(dirname "$0")/.."
-quick=0; text=0; allow_skip=0
-for a in "$@"; do
+quick=0; text=0; allow_skip=0; part=
+while [ $# -gt 0 ]; do
+    a=$1; shift
     case "$a" in
         --quick) quick=1 ;;
         --text) quick=1; text=1 ;;
+        --part) quick=1; part=${1:-}; shift; case "$part" in tests|content) ;; *) echo "--part tests or --part content, not '$part'"; exit 2 ;; esac ;;
         --allow-skip) allow_skip=1 ;;
-        *) echo "unknown option: $a (--quick, --text, --allow-skip)"; exit 2 ;;
+        *) echo "unknown option: $a (--quick, --text, --part, --allow-skip)"; exit 2 ;;
     esac
 done
 fail=0
@@ -27,14 +30,21 @@ step() { printf '\n== %s\n' "$1"; }
 run() { "$@" || { echo "FAILED: $*"; fail=1; return 1; }; }
 # runs a command, shows only the lines of its output that match $1, and fails if the command did (a pipe into grep would hide that)
 runf() { local pat=$1; shift; local out; out=$("$@" 2>&1); local rc=$?; printf '%s\n' "$out" | grep -E "$pat"; [ $rc = 0 ] || { echo "FAILED ($rc): $*"; fail=1; }; }
+finish() { echo; [ $fail = 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"; exit $fail; }
 
 if [ $text = 0 ]; then
 step "host tests (tests/build)"
 run cmake -S tests -B tests/build >/dev/null
-runf "error|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
+only=; pick=
+if [ -n "$part" ]; then
+    { only=$(python3 tools/test_part.py tests/build $part programs) && pick=$(python3 tools/test_part.py tests/build $part ctest); } || { fail=1; finish; }
+    only="--target $only"
+fi
+runf "error|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $only
 mkdir -p content/data/banks
 if [ ! -f content/data/banks/BANKS.NPK ]; then echo "baking PRISM's card banks (content/data/banks/BANKS.NPK)"; runf "banks" tests/build/bake_banks content/data/wavetables content/data/banks/BANKS.NPK; fi
-runf "tests passed|tests failed|Failed|FAIL|^golden:|host tests cost" python3 tools/run_tests.py tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
+runf "tests passed|tests failed|Failed|FAIL|^golden:|host tests cost" python3 tools/run_tests.py tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $pick
+[ "$part" = tests ] && finish   # the content half does the rest
 
 step "the page's reading of wb_state (web/www/web-state.js is what web/src/WebState.def makes)"
 tmp=$(mktemp -d)
@@ -169,6 +179,4 @@ if [ $quick = 0 ]; then
     step "firmware (ARM)"
     if [ -d firmware/build ]; then runt 8 cmake --build firmware/build; else skip "no firmware/build (see docs/BRINGUP.md for the toolchain)"; fi
 fi
-echo
-[ $fail = 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"
-exit $fail
+finish
