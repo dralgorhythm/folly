@@ -441,8 +441,8 @@ target_include_directories(demo_listen_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/
 target_link_libraries(demo_listen_test PRIVATE fw_dsp)
 target_compile_options(demo_listen_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME demo_listen COMMAND demo_listen_test)
-# What each first-face knob and effect value does to the ear, third by third: a report (app/knob_reach.cpp), not a test.
-add_executable(knob_reach EXCLUDE_FROM_ALL app/knob_reach.cpp ${_render_srcs})
+# What each first-face knob and effect value does to the ear, third by third: a report (app/knob_reach.cpp), not a test. Built with the tests, so that it keeps compiling.
+add_executable(knob_reach app/knob_reach.cpp ${_render_srcs})
 target_include_directories(knob_reach PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(knob_reach PRIVATE fw_dsp)
 target_compile_options(knob_reach PRIVATE -Wall -Wextra -Wno-unused-parameter)
