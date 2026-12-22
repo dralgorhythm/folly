@@ -422,6 +422,7 @@ void Sequencer::step(uint32_t nowMs) {
     const int ps = tp_.pstep;
     cardsStep(tick, (uint32_t)ps);     // before the landings: a card landing on this line counts its steps from the next
     land(tick, (uint32_t)ps, false);   // before the step is read: a change on this line plays from it
+    if (songDue_) songLand(tick);      // (after the hand's: what it posted for this line was the old song's)
     if (rowOn_) rowStep(tick, (uint32_t)ps);   // (the row's after the hand's: on one line, the row has the last word)
     if (tp_.cards.replays | held_) replayStep(g);
     energize(tick, (uint32_t)ps);
@@ -1037,6 +1038,7 @@ DBOY_COLD void Sequencer::rowTurns() {
     tp_.rowNext = RowNext::None;
     tp_.pstep = 0;
     groundPass_ = 0;
+    songDue_ = tp_.song.waits();   // (another project: its first Ground comes on the line itself, with its sounds)
     if (song) {
         tp_.songPlaying = 1;
         rowStart(at);
@@ -1105,6 +1107,36 @@ DBOY_COLD void Sequencer::rowHome(core::Tick t) {
     rowGoes_ = rowOn_ = false;
     rowLeave(t);
     rowKit(t, 0);
+}
+// Another song on this bar line (app/SongSwap.h). All the old one moved goes home in it first, so it leaves as the player made it; then the
+// two change places as far as a step can read. No voice stops and no echo is cleared: the old song's tails ring over the line. The cards
+// on the table stay and sit on the new values, as over a kit.
+DBOY_COLD void Sequencer::songLand(core::Tick t) {
+    songDue_ = false;
+    SongSwapLog& s = tp_.song;
+    if (!s.waits() || !s.other) return;   // (called off since the bar's end)
+    rowHome(t);
+    tempHome(pj_, tp_.temp);
+    tempOver(tp_.temp);
+    knobsHome(pj_, tp_.knobs, tp_.cards);
+    tp_.knobs.n = 0;
+    tp_.cards.unbase(pj_);
+    songswap::first(pj_, *s.other);
+    pj_.idle = 0;   // (which sounds nothing plays was the other song's answer: none is skipped until the main loop has looked again)
+    tp_.cards.rebase(pj_);
+    performers_.drop();   // (what glided was the other song's)
+    soundsLanded_ = true;
+    tp_.nextPat = -1;
+    tp_.jumpTo = -1;
+    tp_.pat = 0;   // (a song begins on its first Ground)
+    tp_.patChanges = tp_.patChanges + 1;
+    tp_.landedAtMs = lastMs_;
+    readTempo(false);
+    ramp_.reset();
+    harm_.begins(t);
+    tp_.landed = tp_.landed + 1;
+    probe(ProbeKind::Landing, t, (int)core::kLandKinds, 0, s.posted);
+    s.landed = s.posted;
 }
 // Entered at the cursor's slot, the song is as if it had played up to there: the last mute of each lane, the cards still down (the one a card
 // covers too) and a FILL still held. A card with a LIFE is not brought back: when it would have lifted is anyone's guess after a jump.
