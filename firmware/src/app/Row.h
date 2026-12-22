@@ -11,6 +11,7 @@
 
 #include "app/Model.h"
 #include "app/SongMoves.h"
+#include "core/Cold.h"
 #include "core/Landing.h"
 
 namespace app {
@@ -117,7 +118,7 @@ inline int rowSlotClear(Project& pj, int s) {
 // Ground `g` was `was` bars long and has its bars now (L5): in every slot that plays it, a change and a knob move keep their time round and
 // their place in it, so what was heard on the 4th time round still is. One whose place is past the Ground's new end goes: returns how many.
 // (One past its slot's last time round stays past it.) Audio held: the sequencer reads both lists at its step lines.
-inline int rowGroundBars(Project& pj, int g, int was) {
+DBOY_COLD inline int rowGroundBars(Project& pj, int g, int was) {
     const uint32_t from = (uint32_t)was * cap::kStepsPerBar, to = (uint32_t)pj.grounds[g].bars * cap::kStepsPerBar;
     if (from == to || !from) return 0;
     const auto place = [&](uint8_t slot, uint16_t& step) {   // false: it fell off
@@ -156,6 +157,25 @@ inline void rowEventRemove(Project& pj, int i) {
     memset(&pj.rowEvents[pj.nRowEvents], 0, sizeof(RowEvent));
 }
 
+// The kits a slot names (Project::rowKits). A slot holds a place in that list and the list holds the name, so a kit deleted from the card,
+// or a card with other kits, leaves the song as it was written.
+inline bool rowKitUsed(const Project& pj, int i, int but = -1) {   // a slot other than `but` plays on name `i`
+    for (int s = 0; s < pj.rowLen; ++s) if (s != but && pj.row[s].kit == kSlotKitNamed + i) return true;
+    return false;
+}
+// Slot `at` plays on the kit called `name`: on the place that has the name, else on one no other slot uses (and that is not `sounding`,
+// the slot kit heard now). False: the song names cap::kRowKits others already.
+inline bool rowKitSet(Project& pj, int at, const char* name, uint8_t sounding = 0) {
+    int to = -1;
+    for (int i = 0; i < cap::kRowKits && to < 0; ++i) if (strncmp(pj.rowKits[i], name, sizeof(pj.rowKits[i])) == 0) to = i;
+    for (int i = 0; i < cap::kRowKits && to < 0; ++i) if (!rowKitUsed(pj, i, at) && sounding != kSlotKitNamed + i) to = i;
+    if (to < 0) return false;
+    memset(pj.rowKits[to], 0, sizeof(pj.rowKits[to]));
+    strncpy(pj.rowKits[to], name, sizeof(pj.rowKits[to]) - 1);
+    pj.row[at].kit = (uint8_t)(kSlotKitNamed + to);
+    return true;
+}
+
 // Clamp the row to a valid one (Model.cpp's sanitize calls it): idempotent, and a valid row comes out byte-identical. A change in no
 // slot, or of a kind this build knows and a row cannot hold, goes. One past its slot's end stays and plays nothing (a slot played
 // fewer times and then more again gets it back; BARS on the song page moves each change with its time round, rowGroundBars). Order is restored without moving equal changes past each other.
@@ -170,6 +190,11 @@ inline void sanitizeRow(Project& pj) {
         if (r.times < lim::kRowTimes.lo) r.times = (uint8_t)lim::kRowTimes.lo;
         if (r.times > lim::kRowTimes.hi) r.times = (uint8_t)lim::kRowTimes.hi;
         r.flags = 0;   // (a kit this build lacks stays in the slot, and plays nothing new: app/KitSwap.h)
+        if (r.kit >= kSlotKitNamed && !rowKitName(pj, r.kit)) r.kit = 0;   // (no name to look for)
+    }
+    for (int i = 0; i < cap::kRowKits; ++i) {   // a name no slot plays on is free
+        pj.rowKits[i][sizeof(pj.rowKits[i]) - 1] = 0;
+        if (!rowKitUsed(pj, i)) memset(pj.rowKits[i], 0, sizeof(pj.rowKits[i]));
     }
     int k = 0;
     for (int i = 0; i < pj.nRowEvents; ++i) {
@@ -258,9 +283,30 @@ inline void rowSeek(RowCursor& c, int s) {
     c.slot = (uint8_t)s;
     c.pass = 0;
 }
+// Step `step` of the song, counted from its first slot: the cursor there, and how far into the Ground it is. A song that goes round is as long as it
+// takes; false: the song has stopped by then.
+inline bool rowLocate(const Project& pj, uint32_t step, RowCursor& c, uint32_t& pstep) {
+    uint32_t all = 0;
+    for (int s = 0; s < pj.rowLen; ++s) all += rowSlotSteps(pj, s);
+    if (!all || (step >= all && !pj.rowLoop)) return false;
+    step %= all;
+    int s = 0;
+    for (; step >= rowSlotSteps(pj, s); ++s) step -= rowSlotSteps(pj, s);
+    const uint32_t len = (uint32_t)pj.grounds[pj.row[s].ground].bars * cap::kStepsPerBar;
+    rowSeek(c, s);
+    c.pass = (uint8_t)(step / len);
+    pstep = step % len;
+    return true;
+}
 // Where the cursor is `pstep` steps into the playing Ground, in steps of its slot: where a change that lands now is placed.
 inline uint32_t rowPlace(const Project& pj, const RowCursor& c, uint32_t pstep) {
     return (uint32_t)c.pass * pj.grounds[pj.row[c.slot].ground].bars * cap::kStepsPerBar + pstep;
+}
+// ... and in steps of the song (rowLocate's other way round).
+inline uint32_t rowSongPlace(const Project& pj, const RowCursor& c, uint32_t pstep) {
+    uint32_t at = rowPlace(pj, c, pstep);
+    for (int s = 0; s < c.slot; ++s) at += rowSlotSteps(pj, s);
+    return at;
 }
 // A step line `pstep` steps into the playing Ground: `fn(landing)` for each change due on it, in order. A change whose step has gone by
 // (the player started mid-slot, or an edit landed while it played) is passed over, never played late.

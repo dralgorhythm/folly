@@ -34,7 +34,7 @@ The numbers are bytes. SDRAM is not a link-time region; its 256 KB floor is chec
 <!-- tools/mem_ratchet.py reads this table: region, floor (free bytes, or -), growth per PR (bytes). -->
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
-| FLASH | 24576 | 8192 | 24 KB is never spent (100, 64, 40, then 32 KB until 2026-12-22, for the engine and effect scenes and the rows of Wave 3; it goes back to 64 KB when `DBOY_PACKED_CODE`, cold drawing code run from SDRAM, about 59 KB, has passed on a board). A card build with every test option on, but not `DBOY_PACKED_CODE`, needs about 23 KB of it, so below this a card build has to pack its code too; a kernel is about 3 KB. (One-offs so far: the Folly splash, PR 429, 32768; F03 #309, PR 508, 16384 for the phrases, the card reader and the SOURCE page; W1, PR 557, 20480 for the sequencer, harmony and world slots at -O2, back to 8192 in W2's ledger edit, PR 564. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off.) |
+| FLASH | 10240 | 8192 | 10 KB is never spent (100, 64, 40, 32, then 24 KB until 2026-12-22, for the engine and effect scenes, the rows of Wave 3 and the knob audit; it goes back to 64 KB when `DBOY_PACKED_CODE`, cold drawing code run from SDRAM, about 59 KB, has passed on a board). A card build needs 16.8 KB for `DBOY_BOARD_SESSION` alone and about 24 KB with every staged option, so with less than that free it has to pack its code too; a kernel is about 3 KB. (One-offs so far: the Folly splash, PR 429, 32768; F03 #309, PR 508, 16384 for the phrases, the card reader and the SOURCE page; W1, PR 557, 20480 for the sequencer, harmony and world slots at -O2, back to 8192 in W2's ledger edit, PR 564. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off.) |
 | RAM_D1 | 24576 | 1024 | 24 KB floor; met by S03's pools (synth, sampler) and amp slots (about 69 KB free after them), so it now holds |
 | DTCMRAM | 8192 | 1024 | 8 KB floor. (The one PR that moved the 16 KB stack here after K1 had 17408; back to 1024 since S12's ledger edit) |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
@@ -82,16 +82,16 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | SAMPLER sample | 92 | a light runs along the sample's rocks where it reads and fades behind it, Fern runs from stake to stake, the surf comes in (gfx/scenes/Beach) |
 | SAMPLER filter | 194 | the same beach at the edge of the water: the filter's curve is a wave as wide as the page and moves all the time, the surf, the fire and the kite with it (wide on purpose: the wave is the picture; about 29 ms at 0.15 ms a tile) |
 | SOURCE world | 22 | the world that plays the lane, by night, and the lane's last pass |
-| SOURCE ring | 62 | a stone lights as it sounds, the next one fills, and a light goes round between them (mean 15) |
-| SOURCE phrase | 46 | the same in a row, a ratchet's stones side by side (mean 24) |
+| SOURCE ring | 112 | a light hops from stone to stone and lands as each sounds: it lights the stone and the air round it, and a ripple runs out over the grass (mean 44; about 20 ms at worst by estimate) |
+| SOURCE phrase | 72 | the same in a row, a ratchet's stones side by side (mean 39; about 25 ms at worst by estimate) |
 | SONG roll | 46 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | SOUNDS trial | 25 | the ring round the sound on trial opens with each note it plays; the field stays (mean 5) |
 | SOUNDS turn | 105 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 17) |
 | LISTEN meters | 29 | four needles swinging the whole of their reach, and what each listens to moving under it |
-| HARMONY keys | 122 | nothing moves inside a bar; at a bar line with a new chord the pad, two panels and the keys do, once (mean 1) |
+| HARMONY keys | 123 | nothing moves inside a bar; at a bar line with a new chord the pad, two panels, the keys and the bar counter do, once (mean 1; the Ground is as long as its eight chords, W69) |
 | WORLD ringing | 25 | S03 Bell Tower: a row slides the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the lead itself is static |
 | WORLD loom | 151 | S05 Warp and Weft: the shuttle flies across in half a step laying the weft, over a warp that never changes (mean 25); the worst is the bar's wind-on, which rolls the cloth down over one step (L19 aim ~60: over) |
-| WORLD aftershock | 45 | S02 Echo Hall: four balls bounce along the chalkboard (mean 45 by film, 16 here), each landing throws chalk; the newest roll's dotted path dims as its ball flies it |
+| WORLD aftershock | 47 | S02 Echo Hall: four balls bounce along the chalkboard (mean 45 by film, 16 here), each landing throws chalk; the newest roll's dotted path dims as its ball flies it |
 | WORLD constellation | 21 | S06 Night Map: the line glides across a fixed sky and lights the stars it crosses, a thread from it to each |
 | WORLD tombola | 41 | S07 Raffle: the beads (MISCHIEF 40: the crane knocks one sideways), the gravity arrow (a click at a time), the struck wall's sparks (#590); the hexagon is fixed |
 | WORLD traffic | 88 | S08 Rush Hour: fourteen cars glide with a smear behind each, so every frame redraws each where it was and is; a car, its line and its flag light as it sounds (L19 aim ~60: over; was 102 with cars that hopped a step at a time; 2 are Fern running by the sheep) |
@@ -166,6 +166,10 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.voices | 140147 | K6's voice stress (24 held voices, the whole pool (16 when this row was made), three lanes of chords) with the ladder at its bottom, worst block. Before the governor's voice cap reached the lanes it was 251,341: 91 overruns on the board with every rung taken |
 | stress.kit | 174461 | The stress scene when a kit lands on its busiest step line, six lanes changing engine: the governor's ladder and every moved sound's patch on top of the step's notes. 211,525 before the ladder stopped working every sound out twice and copying a part for each action it tries (release review A14) |
 | stress.songkit | 171842 | The stress scene when the song itself changes the kit on a slot's downbeat (six lanes changing engine, a card on every lane's COLOUR): the player's own sounds put away, then the landing of stress.kit |
+| stress.song | 161711 | The stress scene when another song comes in on a downbeat and plays its row (W35, W66; app/SongSwap.h): six lanes change engine, the sounds, the effects and the Ground change places, a card lands on the new song's first step. The plain case: no slices, loops or phrases in use. The song's knob moves are not on the line (the main loop brings them) |
+| mover.waves | 3932 | A mover's waves (audio/MoverWave.h, W100): forty of them, four on each of ten lanes, all seven waves, half WITH SONG and half runs from a note, each smoothed. 2.0% of a block; a mover at DEPTH 0 is not asked. Nothing plays them yet |
+| song.land | 17323 | The interrupt's half of a song change alone, plain: 11,076 B change places a word at a time (24,023 through a buffer and three memcpy, before W66). Inside stress.song |
+| song.land.most | 41755 | The same at the very most: every slice map, loop fit and phrase in use and a full song row with all its changes, 26.4 KB. **30,040 more than the plain one, which on the stress scene's downbeat would be a late block**: owed, bring what the first Ground does not play after the line. 47,363 before the exchange went a word at a time from an odd place too (W66: the row's changes do not start on a word) |
 | stress.card | 156380 | The stress scene when a card that closes every lane's filter lands on a downbeat: every lane costed again, the governor's ladder and ten COLOUR patches in one block. About 232,000 (gcc 13.2) when costing a lane compiled its COLOUR five times and its engine's patch once |
 | stress.replay | 162888 | The same song when a card makes every lane repeat its last bar (M18): the landing and the first steps read back from the hit ring. No dearer than the busiest step |
 | stress.knobs | 197218 | The stress scene as a song that glides 16 knobs (app/SongKnobs.h) all the way: every lane's filter and six engine knobs. Worst block, a step line. The moves add about 3,000 to the same scene at rest on those settings, because two knobs move in a block and none in the two blocks before a line. With every knob set in every block it was 245,830, over the block |
@@ -211,6 +215,7 @@ manifest file in `docs/manifest/`.
 | stress.voices | 168350 | The most a full voice pool may cost once the governor has taken every rung: count at adoption plus 3% |
 | stress.kit | 177943 | A kit change on the busiest step (A14), so a landing stays near the step it lands on: count at adoption plus 3% |
 | stress.songkit | 177912 | A kit change written into a song lands on downbeats, so it stays near the downbeat it lands on: count at adoption plus 3% |
+| stress.song | 170014 | A song that comes in on a downbeat stays near the scene's own worst step: count at adoption plus 3% (W66) |
 | stress.card | 173919 | A card on every lane (a dealt song lands them on downbeats), so a landing stays near the downbeat it lands on: count at adoption plus 3% |
 | stress.knobs | 205130 | As many knobs as a song can hold, all moving, on the busiest step: count at adoption plus 3% |
 | stress.pedal | 266036 | A pedal's move is followed one lane a block and never on a step line: count at adoption plus 3% |

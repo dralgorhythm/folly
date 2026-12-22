@@ -10,7 +10,8 @@
 // TEMP held over a landing keeps nothing of the sounds and the effects (app/Temp.h, tempVoid): the kit is the news, and what TEMP had moved
 // there was the old kit's. The world knobs, the master and the key it holds still go home. The main loop says it when it was so.
 //
-// The song's kit: a slot of the song row may name a factory kit (RowSlot::kit). Every slot says its own, 0 being the player's sounds, so a song
+// The song's kit: a slot of the song row may name a factory kit, or by its name a kit of the card's or one the player kept (RowSlot::kit,
+// Project::rowKits). A name the card has no kit for plays the player's own sounds (SongKitLog::missing). Every slot says its own, 0 being the player's sounds, so a song
 // entered anywhere sounds right. The main loop stages the next one ahead (songKitStage); the sequencer lands it on the slot's first bar line, or
 // the first one after it that finds it ready (what sounds stays whole until then). It is the song's, never the project's: the player's
 // own sounds and effects wait in SongKitLog::home, and come back at STOP, at the song's end and in a slot that names no kit. So does a knob
@@ -109,9 +110,16 @@ DBOY_COLD inline bool songKitHome(Project& pj, Transport& tp) {
 
 // ---- the main loop
 // Slot kit `kit`'s name, null for the player's own or one this build lacks.
-inline const char* slotKitName(uint8_t kit) {
+inline const char* slotKitName(const Project& pj, uint8_t kit) {
+    if (kit >= kSlotKitNamed) return rowKitName(pj, kit);
     const FactoryKitDef* k = kit ? factoryKit(kit - 1) : nullptr;
     return k ? k->name : nullptr;
+}
+// The kit of the bank that slot kit `kit` names, null: not a named one, or the card has none of that name.
+inline const Kit* slotKitOnCard(const Project& pj, const KitBank* bank, uint8_t kit) {
+    const char* name = rowKitName(pj, kit);
+    const int i = name && bank ? bank->find(name) : -1;
+    return i >= 0 ? &bank->at(i) : nullptr;
 }
 // The kit the song wants next is staged, ahead of its bar line. Every pass, and before PLAY (`slot`: the one it will start on).
 inline void songKitStage(const Project& pj, Transport& tp, int slot = -1) {
@@ -125,13 +133,30 @@ inline void songKitStage(const Project& pj, Transport& tp, int slot = -1) {
     uint8_t was = s.on;
     for (int n = 0; n < pj.rowLen; ++n) {   // (the slot playing, if its kit is still to come, else the next one that changes it)
         const int jump = tp.jumpTo;
-        const uint8_t want = pj.row[at].kit;
+        uint8_t want = pj.row[at].kit;
+        const Kit* card = nullptr;
+        if (want >= kSlotKitNamed) {   // (the sequencer reads the bit when it comes to the slot, and this has looked at every slot on the way there)
+            card = slotKitOnCard(pj, s.bank, want);
+            const uint8_t bit = (uint8_t)(1u << (want - kSlotKitNamed) % cap::kRowKits), m = s.missing;
+            if (rowKitName(pj, want)) s.missing = card ? (uint8_t)(m & ~bit) : (uint8_t)(m | bit);   // (no name at all: the sounds go on, as for a kit this build lacks)
+            if (!card) want = 0;
+        }
         if (want && want != was) {
-            if (want == s.ready) return;
-            s.ready = 0;
-            std::atomic_signal_fence(std::memory_order_seq_cst);   // (the interrupt reads the kit only while it is marked)
-            if (!factoryKitInto(want - 1, *ks.staged)) return;     // (not a kit of this build's: what sounds goes on)
+            // (a place in the list of names says which kit only in its own song: after another song, the staged kit's name does)
+            const bool staged = !card || strncmp(ks.staged->name, card->name, sizeof(card->name)) == 0;
+            if (want == s.ready && staged) return;
+            if (want != s.asked || !staged) {
+                s.ready = 0;
+                s.asked = 0;
+                std::atomic_signal_fence(std::memory_order_seq_cst);   // (the interrupt reads the kit only while it is marked)
+                if (card) *ks.staged = *card;
+                else if (!factoryKitInto(want - 1, *ks.staged)) return;   // (not a kit of this build's: what sounds goes on)
+                s.asked = want;
+                s.asks = (uint8_t)(s.asks + 1);
+            }
+            if (s.feeds && s.fed != s.asks) return;   // (its samples are still being read: it lands on the first bar line that finds them)
             std::atomic_signal_fence(std::memory_order_seq_cst);
+            s.asked = 0;
             s.ready = want;
             return;
         }
@@ -175,6 +200,7 @@ inline KitPost postKitSwap(Project& pj, Transport& tp, EngineControl& engine, co
         return KitPost::Landed;
     }
     tp.songKit.ready = 0;   // (the song's is staged again after it)
+    tp.songKit.asked = 0;
     std::atomic_signal_fence(std::memory_order_seq_cst);
     *ks.staged = k;   // (no swap waits: the interrupt does not read it)
     const uint8_t n = (uint8_t)(ks.posted + 1);

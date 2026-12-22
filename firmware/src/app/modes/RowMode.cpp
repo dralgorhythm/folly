@@ -11,12 +11,18 @@
 
 namespace app {
 
-// The KIT knob's list: the player's own sounds, then the factory kits as they are listed
+// The KIT knob's list: the player's own sounds, then the factory kits as they are listed, then the card's kits and the ones the player kept
+// (the bank's order, as BROWSE lists them). A slot naming a kit the card lacks reads as the player's own: that is what it plays.
 static uint8_t slotKitAt(int i) { return i > 0 ? (uint8_t)(kFactoryKits[i - 1].id + 1) : 0; }
-static int slotKitIndex(uint8_t kit) {
+static int slotKitIndex(const Project& pj, const KitBank* bank, uint8_t kit) {
+    if (const char* name = rowKitName(pj, kit)) {
+        const int at = bank ? bank->find(name) : -1;
+        return at < 0 ? 0 : kFactoryKitCount + 1 + at;
+    }
     for (int i = 0; i < kFactoryKitCount; ++i) if (slotKitAt(i + 1) == kit) return i + 1;
     return 0;
 }
+static int slotKitCount(const KitBank* bank) { return kFactoryKitCount + (bank ? bank->count() : 0); }
 
 // The TEMPO knob's place: the song's tempo, the Ground's own from its first step, its own reached over 1 bar and up
 static int paceAt(const Ground& g) { return g.bpm == kFollowBpm && g.swing == kFollowSwing ? 0 : 1 + g.rampBars; }
@@ -62,8 +68,11 @@ bool RowMode::describe(const Bind& bd, int, Cell& c) const {
         case SlotKit:
             c.label.add("KIT");
             if (none) { c.value.add("-"); c.dis = true; c.why = Toast::NoSlotYet; }
-            else if (const char* k = slotKitName(s.kit)) c.value.add(k);
-            else if (s.kit) c.value.ch('?').num(s.kit - 1);
+            else if (const char* k = slotKitName(pj, s.kit)) {
+                const bool lacks = s.kit >= kSlotKitNamed && !slotKitOnCard(pj, p_.card().kits(), s.kit);
+                if (lacks) { c.value.ch('?'); }   // (not on this card: the slot plays the player's own)
+                c.value.add(k);
+            } else if (s.kit) c.value.ch('?').num(s.kit - 1);
             else c.value.add("YOURS");
             return true;
         case RowLoop: c.label.add("LOOP"); c.value.add(pj.rowLoop ? "ON" : "OFF"); return true;
@@ -160,6 +169,7 @@ bool RowMode::apply(const Bind& bd, int d) {
                 if (pj.moves.n) p_.undoing().wide();   // (the song's knob moves are numbered again)
                 const AudioHold hold(p_.engine());
                 g.bars = (uint8_t)now;
+                g.fitted = groundFit(pj, g) == now ? g.bars : 0;   // the player's own from here, until it is what the Ground needs again
                 if (const int lost = rowGroundBars(pj, ground(), was)) p_.say(Toast::ChangesFellOff, lost);
             }
         }
@@ -183,7 +193,13 @@ bool RowMode::apply(const Bind& bd, int d) {
     switch (bd.id) {   // (one byte each: the sequencer reads whichever value is there at the wrap)
         case SlotGround: s.ground = (uint8_t)clampi(s.ground + d, 0, kGrounds - 1); break;
         case SlotTimes: s.times = (uint8_t)clampi(s.times + d, lim::kRowTimes.lo, lim::kRowTimes.hi); break;
-        case SlotKit: s.kit = slotKitAt(clampi(slotKitIndex(s.kit) + signOf(d), 0, kFactoryKitCount)); break;
+        case SlotKit: {
+            const KitBank* bank = p_.card().kits();
+            const int to = clampi(slotKitIndex(pj, bank, s.kit) + signOf(d), 0, slotKitCount(bank));
+            if (to <= kFactoryKitCount) s.kit = slotKitAt(to);
+            else if (!rowKitSet(pj, cursor(), bank->at(to - kFactoryKitCount - 1).name, p_.transport().songKit.on)) { p_.say(Toast::SongKitsFull, cap::kRowKits); return true; }
+            break;
+        }
         case RowLoop: pj.rowLoop = d > 0 ? 1 : 0; break;
         default: return false;
     }
@@ -197,7 +213,7 @@ bool RowMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     switch (bd.id) {
         case SlotGround: value = s.ground; lo = 0; hi = kGrounds - 1; return true;
         case SlotTimes: value = s.times; lo = lim::kRowTimes.lo; hi = lim::kRowTimes.hi; return true;
-        case SlotKit: value = slotKitIndex(s.kit); lo = 0; hi = kFactoryKitCount; return true;
+        case SlotKit: value = slotKitIndex(pj, p_.card().kits(), s.kit); lo = 0; hi = slotKitCount(p_.card().kits()); return true;
         case RowLoop: value = pj.rowLoop; lo = 0; hi = 1; return true;
         case ChangePick: {
             const int n = pj.rowLen ? rowSlotEvents(pj, cursor()) : 0, i = change();

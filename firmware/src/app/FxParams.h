@@ -5,6 +5,7 @@
 
 #include "app/Fmt.h"
 #include "core/Capacity.h"
+#include "core/Id.h"
 
 // The effects' knobs: DELAY, REVERB and CHORUS are shared effects with a send level per part; AMP is an insert per
 // part; COMP is on the master bus. Every parameter is a number 0..127 (a list: its index) that this file turns into real units, the same
@@ -88,7 +89,10 @@ void sanitizeFx(FxSettings& fx);
 // The model-aware face of DELAY and REVERB (X10): the CHARACTER knob's label is the running model's, its value may be a stop, and a shared
 // knob the model does not use is dimmed. Any other view or index: the plain definition.
 const char* fxLabel(const FxSettings& fx, int view, int i);
-void formatFxValue(Text& out, const FxSettings& fx, int view, int i, int part = 0);   // (part: AMP and SENDS rows)
+void formatFxValue(Text& out, const FxSettings& fx, int view, int i, int v);
+int fxTurned(const FxSettings& fx, int view, int i, int v, int detents);   // v after a turn: a choice or a stop at a time, and no further than the model hears
+float fxPlace(const FxSettings& fx, int view, int i, int v);               // where v stands on the knob's travel, 0..1
+int fxStops(const FxSettings& fx, int view, int i);                        // the places the knob rests at; 0: it glides
 bool fxIgnored(const FxSettings& fx, int view, int i);
 // MODEL changes CHARACTER to the new model's default (the engine does the same: FxDelay/FxReverb::setModel)
 void setFxModel(FxSettings& fx, int view, int model);
@@ -101,6 +105,10 @@ const int16_t* fxValues(const FxSettings& fx, int view, int part);
 
 // The comp's ratio list entry as a number (the last, "INF", is 100).
 double compRatio(int index);
+// An effect's value from a file saved before 2026-12-22, as it was heard: COMP's RATIO had three settings under its nine names (2:1, 4:1 and
+// 10:1), its ATTACK stopped at 30 ms and its RELEASE at 100, ROOM's EARLY could
+// not be heard, and PUNCH's FILTER went on to silence. `fx`: the file's own, for its MODEL.
+int16_t fxFromOld(const FxSettings& fx, core::UnitId unit, int i, int16_t v);
 
 }  // namespace app
 

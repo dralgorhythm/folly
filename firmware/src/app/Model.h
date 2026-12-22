@@ -250,7 +250,8 @@ struct WorldSetup {
     uint8_t cycle;     // CYCLE in bars, 0 off .. cap::kGroundBars
     uint8_t hear;      // the lane on its input bus (C2), or kHearNone. Of a lane this slot or a higher one plays it hears only the lane's own steps (coupling order)
     uint8_t grid;      // QGrid
-    uint8_t pad[3];   // count-ok: padding bytes, not a count
+    uint8_t shyMischief;   // 1: saved before 2026-12-22, so it keeps the MISCHIEF it had (worlds::WorldIn); another World, or MISCHIEF turned up from 0, clears it
+    uint8_t pad[2];   // count-ok: padding bytes, not a count
     uint32_t seed;
 };
 
@@ -293,6 +294,8 @@ struct Ground {
     StepCore steps[cap::kGroundSteps];   // lane i's steps at i * cap::kMaxSteps
     StepLock locks[cap::kGroundLocks];   // the first nLocks, sorted by (pos, key)
     uint8_t fxOff;     // a bit per effect that is off while this Ground plays (app/FxParams.h FxOff); it sits in the alignment
+    uint8_t flatNinths;   // 1: saved before 2026-12-22 with a MIN9 step, so those keep the scale's own ninth on a KEY lane (Theory.h easeNinth); beside fxOff
+    uint8_t fitted;    // the length it last fitted itself to (groundFit), 0: none. While `bars` is still that, it follows its lanes and chords (barsToFit)
     // A bit per step that may hold locks (lane i, step j: bit j of locked[i]). Clear: the step holds none, so the sequencer skips the pool's
     // search (P11, K4: the search is cold SDRAM on every playing step). Derived, never saved: the lock functions below keep it (a bit may be
     // set with no lock left, never clear with one), sanitize() rebuilds it exactly. Not in StepCore::flags: a dozen writers assign that byte whole.
@@ -403,8 +406,9 @@ struct RowSlot {
     uint8_t ground;    // 0..cap::kGrounds-1
     uint8_t times;     // lim::kRowTimes: how many times it plays before the next slot
     uint8_t flags;     // none yet
-    uint8_t kit;       // the kit it plays on: 0 the project's own sounds, else a factory kit's id + 1 (rowKit; app/KitSwap.h, the song's kit)
+    uint8_t kit;       // the kit it plays on: 0 the project's own sounds, a factory kit's id + 1, or from kSlotKitNamed a name in Project::rowKits (rowKit; app/KitSwap.h, the song's kit)
 };
+constexpr uint8_t kSlotKitNamed = 128;   // RowSlot::kit from here on: the card's kit or the player's own that Project::rowKits[kit - kSlotKitNamed] names
 struct RowEvent {
     uint8_t slot;      // the slot it is in
     uint8_t pad;       // count-ok: padding byte, not a count
@@ -489,6 +493,7 @@ struct Project {
     MoveList moves;                         // the song's knob moves; before `row`: UNDO looks here only when told
     RowSlot row[cap::kRowSlots];            // the song row: slots 0..rowLen-1 play in order (0: no row, PLAY loops the Ground on show)
     RowEvent rowEvents[cap::kRowEvents];    // its changes, 0..nRowEvents-1, in (slot, step) order; equal ones in the order they were added
+    char rowKits[cap::kRowKits][sizeof(name)];   // the kits of the card's and the player's own that slots play on, by name (a file stores no position); "": free
     uint16_t nRowEvents;
     uint8_t rowLen;
     uint8_t rowLoop;   // at the end: 1 back to the first slot, 0 stop
@@ -497,6 +502,16 @@ struct Project {
     uint16_t mints;    // cards minted in this project so far: the next one's number (a number is never used twice, so a stored hand or row means one card)
     MintedCard minted[cap::kMintedCards];   // its own cards (app/Mint.h); id 0: free
 };
+// The name slot kit `kit` goes by on the card, null: the player's own sounds, a factory kit, or no name at all.
+inline const char* rowKitName(const Project& pj, uint8_t kit) {
+    const int i = kit - kSlotKitNamed;
+    return i >= 0 && i < cap::kRowKits && pj.rowKits[i][0] ? pj.rowKits[i] : nullptr;
+}
+// A slot of its song row plays on a kit the card holds.
+inline bool rowNamesKit(const Project& pj) {
+    for (int s = 0; s < pj.rowLen; ++s) if (pj.row[s].kit >= kSlotKitNamed) return true;
+    return false;
+}
 // The tempo and swing a Ground plays at: its own, or the project's when it follows (kFollowBpm, kFollowSwing: each on its own). THE one place
 // that says so: the sequencer, the TEMPO and SWING knobs, the exports, the delay's synced time and the MIDI clock out all read these.
 // (`own`: a Ground's bpm or swing field as someone read it earlier; the sequencer holds the playing Ground's from its last step line.)
@@ -525,7 +540,7 @@ inline uint8_t& swingHome(Project& pj, Ground& g) { return g.swing == kFollowSwi
 // Pinned so growth is deliberate (the same on ARM, host and WASM). Lives where today's Project does: main.cpp news two (live and scratch) on
 // the SDRAM heap, 2 x 165,992 B today. Grow either: change the number here and say so in the PR.
 static_assert(sizeof(Ground) == 8616, "Ground changed size. A new field: write it at the END of its record in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");   // F01: +48 B phrase, ROTATE, RATE in the lane heads (+5 B each, less 2 B of alignment)   // P11: +80 B the locked bits, +4 B alignment   // H02: +50 B harmony in the lane heads, +24 B the progression, +2 B alignment; H03: +1 B STACK/SPREAD, +3 B alignment
-static_assert(sizeof(Project) == 165992, "Project changed size. A new field: write it at the END of its section in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");   // knob moves: +10,248 B (1,024 x 10 B, the count and the 8-byte alignment)   // minted cards: +528 B (8 cards x 66 B; the count sits in the alignment)   // DUCK SOURCE: +8 B (2 B and the 8-byte alignment)   // song row: +1,408 B (32 slots x 4 B, 128 changes x 10 B, 4 B of counts, into the kit id's alignment)   // role scroll: +8 B the kit id (1 B and the 8-byte alignment), at the end   // F01: +9,216 B (16 phrases x 528 B, 16 Grounds x 48 B)   // P05: +16 B the hand (ten card ids, 20 B, into X10b's alignment); P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE; X10b: +10 B PUNCH (3) and SLOTS (2), +6 B alignment
+static_assert(sizeof(Project) == 166120, "Project changed size. A new field: write it at the END of its section in ProjectFile.cpp, read it last with its default, clamp it in sanitize(), then set the size here");   // knob moves: +10,248 B (1,024 x 10 B, the count and the 8-byte alignment)   // minted cards: +528 B (8 cards x 66 B; the count sits in the alignment)   // DUCK SOURCE: +8 B (2 B and the 8-byte alignment)   // song row: +1,408 B (32 slots x 4 B, 128 changes x 10 B, 4 B of counts, into the kit id's alignment)   // role scroll: +8 B the kit id (1 B and the 8-byte alignment), at the end   // F01: +9,216 B (16 phrases x 528 B, 16 Grounds x 48 B)   // P05: +16 B the hand (ten card ids, 20 B, into X10b's alignment); P11: +1,344 B (16 Grounds x 84 B locked bits and alignment)   // H02: +1,216 B (16 Grounds x 76 B harmony); H03: +64 B (16 Grounds x 4 B); X04: +72 B FxSettings by sound (10 rows, was 7), +4 B the runtime idle and ampHeld bits; X10: +8 B DELAY and REVERB MODEL, CHARACTER; N09: +4 B COMP DUCK DEPTH, RELEASE; X10b: +10 B PUNCH (3) and SLOTS (2), +6 B alignment
 
 // What a unit's parameters are, for sanitize and the builders: the registry's table for `unit` (an engine, or core::unit::Colour) and its
 // count, or nullptr for an id this build lacks. Passed in so the model links no engine code (X02 hands it the registries).
@@ -602,6 +617,12 @@ void refreshIdle(Project& pj, uint32_t busy = 0);
 // Something in the song plays this lane: steps, a Euclid rhythm, a world, another lane or a phrase. (refreshIdle asks less: what the voice budget
 // must hold room for before it sounds.)
 bool lanePlaysOn(const Project&, const Ground&, int lane);   // on one Ground
+// The bars it takes to hear all of it once: its longest lane that plays by its own length, or its chords. 1..cap::kGroundBars.
+int groundFit(const Project& pj, const Ground& g);
+// The length Ground `ground` should have now: its own once BARS was turned, else what is in it. In the song it only grows: getting shorter would drop
+// the changes past its new end. fitBars gives it that length (audio held, unless `pj` is a copy).
+int barsToFit(const Project& pj, int ground);
+void fitBars(Project& pj, int ground, int bars);
 // Nothing in the Ground plays, whatever its lanes are set to.
 bool groundEmpty(const Project& pj, const Ground& g);
 bool lanePlays(const Project& pj, int lane);

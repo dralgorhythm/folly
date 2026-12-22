@@ -22,6 +22,7 @@ struct Slot {
     uint8_t  knobs[kKnobs] = {};
     uint32_t seed = 0;
     uint8_t  mischief = 0;
+    bool     shyMischief = false;   // WorldIn::shyMischief
     uint8_t  cycleBars = 0;       // 0 = off; else the loop length in bars
     bool     armed = false;       // a snapshot is held
     Tick     cycleStart = 0;

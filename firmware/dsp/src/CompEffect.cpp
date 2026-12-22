@@ -566,15 +566,15 @@ namespace nemesis::dsp
         abi_ = isAllButtonsIn (type_, rowRatio_);
         restingGrDb_ = abi_ ? kAbiRestingGrDb : 0.0;
 
-        ratio_ = ratioFor (type_, rowRatio_);
+        ratio_ = asAsked_ ? rowRatio_ : ratioFor (type_, rowRatio_);
         // ABI's knee is the "distorted, lagging" one §11.1 describes — a fixed WIDTH that
         // overrides the type's own window, because the reconfigured resistor network is not the
         // knob's knee any more.
         knee_ = abi_ ? kAbiKneeDb : kneeDbFor (type_, rowKneeDb_);
         // …and its attack is "lagged / less controlled", which is a MULTIPLE of the row's τ rather
         // than a fixed time: the knob still does something, it is just no longer in charge.
-        attack_ = attackMsFor (type_, rowAttackMs_) * (abi_ ? kAbiAttackLag : 1.0);
-        release_ = releaseMsFor (type_, rowReleaseMs_);
+        attack_ = (asAsked_ ? rowAttackMs_ : attackMsFor (type_, rowAttackMs_)) * (abi_ ? kAbiAttackLag : 1.0);
+        release_ = asAsked_ ? rowReleaseMs_ : releaseMsFor (type_, rowReleaseMs_);
         // §4's AUTO is a POSITION of the release row, not a switch — see `Voicing::autoAboveMs`.
         // Read from the ROW rather than from the clamped time, because the clamp's own ceiling is
         // the AUTO stop itself and comparing the clamped value would make every position AUTO.

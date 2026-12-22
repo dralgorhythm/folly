@@ -18,11 +18,13 @@
 #include "app/Model.h"
 #include "app/Sequencer.h"
 #include "app/SongKnobs.h"
+#include "app/SongSwap.h"
 #include "app/Transport.h"
 #include "app/Ui.h"
 #include "core/Random.h"
 #include "app/SampleLib.h"
 #include "audio/Instrument.h"
+#include "audio/MoverWave.h"
 #include "audio/Resolver.h"
 #include "audio/Sampler.h"
 #include "audio/WaveBanks.h"
@@ -311,10 +313,12 @@ EngineLane lane;
 // Grain at its densest (DENSITY full, and a hit every eight blocks keeps all eight grains sounding, every one stereo), an octave up, on a sample in SDRAM as the board
 // holds it. shed: both of the governor's rungs.
 int16_t grainAudio[1 << 16] __attribute__((section(".sdram")));
+void freeStress();   // (below: the instruments of the stress rows, which have run)
 void grainPrepare(bool shed) {
     using namespace engines::grain;
     static app::SampleLib* lib = nullptr;
     if (!lib) {
+        freeStress();
         lib = new app::SampleLib;
         uint32_t s = 1;
         for (int16_t& x : grainAudio) { s = s * 1664525u + 1013904223u; x = (int16_t)(s >> 16); }   // count-ok: a noise word's top half
@@ -476,7 +480,7 @@ app::Transport firstTp;
 audio::Instrument* first = nullptr;
 app::SampleLib stressLib;
 app::Project stressPj __attribute__((section(".sdram")));
-int16_t stressStore[app::kFactoryFrames];   // (in the internal RAM: the heap has what .sdram leaves of the emulated board's 4 MB)
+int16_t stressStore[app::kFactoryFrames];   // (in the internal RAM: the heap has what .sdram leaves of the emulated board's 16 MB)
 void stressScene() {   // the stress project and the factory samples, built once (the sampler rows below read them too)
     static bool built = false;
     if (!built) { app::buildFactorySamples(stressLib, stressStore, app::kFactoryFrames); app::makeStressProject(stressPj); built = true; }
@@ -590,6 +594,50 @@ void songKitBlock() {
     songKitInst->prebuild();
     songKitInst->beginBlock();
     songKitInst->render(outL, outR, kBlock);
+}
+// stress.song: the stress scene when another song comes in on a downbeat (app/SongSwap.h, Sequencer::songLand): six lanes change engine as
+// in stress.kit, the Ground, the sounds and the effects change places, and the new song plays its row from that line with a change on its
+// first step. The song that comes is the plain case (no slices, loops or phrases in use; song.land.most is what those add at the very most).
+app::Transport songTp;
+audio::Instrument* songInst = nullptr;
+app::Project &songPj = songKitPj, &songNext = kitPj;   // (those rows have run: the emulated board has no room for two more songs)
+int songBlocks = 0;
+void songPrepare() {
+    stressScene();
+    app::makeStressProject(songPj);
+    app::makeStressProject(songNext);
+    for (app::Project* p : {&songPj, &songNext}) {
+        p->grounds[0].bars = 1;
+        p->rowLen = p->nRowEvents = 0;
+    }
+    for (int l = 0; l < kKitDrums; ++l) app::makeSound(songNext.sounds[l], core::unit::Drum, engines::paramsOf);
+    app::rowSlotInsert(songNext, 0, 0);
+    app::rowSlotInsert(songNext, 1, 0);
+    app::rowEventAdd(songNext, 0, 0, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, app::cardId("D07")});
+    songTp.song.other = &songNext;
+    delete songKitInst;   // (every row before this one has run, and the emulated board's memory is nearly full)
+    songKitInst = nullptr;
+    delete kitInst;
+    kitInst = nullptr;
+    songInst = new audio::Instrument;
+    songInst->init(44100.0, songPj, songTp, stressLib);
+    songTp.playing = 1;
+    songTp.playGen = 1;
+    songBlocks = 0;
+}
+void songBlock() {
+    if (songBlocks++ == kSongKitFrom + 2) {   // (before the bar's last step is played at block 2215, where the turn is taken: it lands on the downbeat at 2363)
+        songTp.song.ground = 0;
+        songTp.song.row = 1;
+        songTp.song.posted = (uint8_t)(songTp.song.posted + 1);
+        songTp.rowNext = app::RowNext::Loop;
+        songTp.rowNextAt = (uint8_t)app::kGrounds;
+    }
+    songInst->prebuild();
+    songInst->beginBlock();
+    songInst->render(outL, outR, kBlock);
+    if (songBlocks == kSongKitFrom + kSongKitRuns && !(songTp.song.landed == songTp.song.posted && songTp.songPlaying))   // (no landing in the window: the row would count an ordinary step, so it counts what no ledger row holds)
+        for (volatile int i = 0; i < 4000000; i = i + 1) {}
 }
 // stress.card: the stress scene as a song of one-bar slots when a card that closes every lane's filter (Deep Water) lands on a downbeat: every
 // lane's cost, the governor's ladder and every lane's filter, in one block. The window holds the landing, not the bars before it.
@@ -751,7 +799,9 @@ void retuneBlock() {
     const uint32_t from = HoldClock::ticks();
     retuned->beginBlock();
     retuned->render(outL, outR, kBlock);
-    constexpr float kBlockTicks = 193300.0f * 1.6f;   // a block in instructions (1.95 cycles each at 520 MHz) and SysTicks an instruction (shift 6)
+    // a block in instructions (1.95 cycles each at 520 MHz) and SysTicks an instruction (shift 6), read 1% high: at the true figure one of the
+    // governor's decisions hangs on a load change of 0.2%, and the count jumps 5% between two values with it. This is the dearer one
+    constexpr float kBlockTicks = 193300.0f * 1.6f * 0.99f;
     retuneTook = (from - HoldClock::ticks()) & 0xFFFFFF;
     retuneLoad = (float)retuneTook / kBlockTicks;
 }
@@ -792,6 +842,12 @@ void mixPrepare() {
     for (int b = 0; b < 1400; ++b) mixBlock();   // (a second: everything rests)
     mixTp.playGen = mixTp.playGen + 1;
     mixTp.playing = 1;
+}
+void freeStress() {   // (the emulated board's memory is full: the rows that come after these need the room)
+    delete mixed;
+    mixed = nullptr;
+    delete retuned;
+    retuned = nullptr;
 }
 // engine.compile: the dearest compile() of any engine over random sounds, which runs in the audio interrupt for every lane that changes in a
 // block; engine.compile.dear: of those marked kDearCompile, which take turns, a lane a block. An engine over the first either gets cheaper or
@@ -952,6 +1008,56 @@ void pageBlock() {
     }
 }
 
+// song.land, song.land.most: a song changed on the bar (app/SongSwap.h), the interrupt's half alone, to add to the step it falls on. Plain: two
+// songs with no slices, loops or phrases in use, coming in on a Ground (11,076 B change places). Most: every slice map, loop fit and phrase in
+// use, and a full song row with all its changes. An exchange costs the same each way, so every run is the same work.
+app::Project &landA = songKitPj, &landB = kitPj;   // (stress.kit and stress.songkit have run: no room for two more songs)
+void landPrepare(bool most) {
+    app::makeStressProject(landA);
+    app::makeStressProject(landB);
+    for (app::Project* p : {&landA, &landB}) {
+        p->nRowEvents = most ? cap::kRowEvents : 0;
+        for (auto& x : p->slices) x.sample = most ? 0 : -1;
+        for (auto& x : p->loops) x.sample = most ? 0 : -1;
+        for (auto& x : p->phrases) x.id = most ? 1 : 0;
+    }
+}
+// mover.waves: four waves on each of ten lanes (W100), all seven of them, WITH SONG on the even movers and runs from a note on the odd ones.
+constexpr int kMovers = 40;
+audio::WaveSet moverSet[kMovers];
+audio::WaveRun moverRun[kMovers];
+float moverOut[kMovers];
+uint32_t moverBlock = 0;
+void moversPrepare() {
+    for (int i = 0; i < kMovers; ++i) {
+        audio::WaveSet& s = moverSet[i];
+        s = audio::WaveSet();
+        s.wave = (audio::Wave)(i % audio::kWaves);
+        s.start = i & 1 ? audio::WaveStart::EachNote : audio::WaveStart::WithSong;
+        s.cycleTicks = i % 4 < 2 ? 12u << (i % 6) : 0u;   // beats, or 5.5 Hz
+        s.hz = 5.5f;
+        s.skew = 0.3f;
+        s.fadeSec = 0.5f;
+        moverRun[i].begin(s, 0);
+    }
+    moverBlock = 0;
+}
+void moversRun() {
+    const uint32_t sample = moverBlock++ * kBlock;
+    const float ticks = (float)sample * (192.0f / kRate);   // 120 BPM
+    const core::Tick t = (core::Tick)ticks;
+    for (int i = 0; i < kMovers; ++i) {
+        const audio::WaveSet& s = moverSet[i];
+        float w;
+        if (i & 1) {
+            moverRun[i].advance(s, kBlock / kRate, 192.0f);
+            w = audio::waveAt(s, moverRun[i].place(), (uint32_t)i) * moverRun[i].up;
+        } else {
+            w = audio::waveAt(s, audio::songPlace(s, t, ticks - (float)t, sample, 1.0f / kRate), (uint32_t)i);
+        }
+        moverOut[i] += (w - moverOut[i]) * 0.3f;
+    }
+}
 struct Kernel {
     const char* name;
     void (*prepare)();
@@ -1078,6 +1184,10 @@ const Kernel kKernels[] = {
     {"engine.prism.additive", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "DRAWBAR")); }, [] { lane.block(); }},
     {"engine.prism.formant", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "CHOIR")); }, [] { lane.block(); }},
     {"engine.prism.pd", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "PD KEYS")); }, [] { lane.block(); }},
+    {"mover.waves", moversPrepare, moversRun},
+    {"song.land", [] { landPrepare(false); }, [] { app::songswap::first(landA, landB, 0, false); }, 8, true, 0},
+    {"song.land.most", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true); }, 8, true, 0},
+    {"stress.song", songPrepare, songBlock, kSongKitRuns, true, kSongKitFrom},   // (last: an instrument more than the rows above leave room for)
 };
 
 // SysTick runs from QEMU's virtual clock; under -icount shift=S an instruction is 2^S ns and the 25 MHz SysTick ticks every 40 ns

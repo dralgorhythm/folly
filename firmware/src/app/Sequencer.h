@@ -94,6 +94,21 @@ class Sequencer {
     int pending() const { return q_.count(); }
     // A step line falls in the block of `frames` that comes next: the dearest one there is, so what can wait does (audio interrupt).
     bool lineAhead(int frames) const { return running_ && tp_.gstep >= 0 && ticks_.sampleOfStep((uint32_t)(tp_.gstep + 1)) < (double)clock_ + frames; }
+    // The clock sent out (audio/Instrument.cpp runClock): this run has begun, and where tick `n` of it falls, six to a step, unswung. Asked no
+    // further ahead than the next step's line, which no change of tempo moves.
+    // CLOCK is INT again while it plays: the run goes on from where the clock outside left it, `ticks` of its ticks before the next step. The time it
+    // may have stood still is gone, and no step is made up.
+    void clockInside(int ticks);
+    // A MIDI key went down on lane li (REC is on: Transport::recKeys) or up. `pitch`: what it plays, a note, or a sampler's semitones; kLiveBase: the
+    // lane's own sound (a trigger note)
+    void midiKeyDown(int li, int vel, int pitch);
+    void midiKeyUp(int li, int pitch);
+    bool begun() const { return running_ && tp_.playGen == gen_; }
+    double clockTickAt(uint32_t n) const {
+        const uint32_t s = n / 6;
+        const double at = ticks_.sampleUnswung(s);
+        return n % 6 ? at + (ticks_.sampleUnswung(s + 1) - at) * (n % 6) / 6.0 : at;
+    }
     // The last block's step line changed the sounds (a kit, a knob of the song's): its notes are for what is bound after it.
     bool soundsLanded() const { return soundsLanded_; }
     int landingsWaiting() const { return tp_.due.waiting(); }   // taken from Transport::landings, not landed yet
@@ -371,6 +386,7 @@ class Sequencer {
     uint64_t lineSample(core::TickPos line);   // down(ticks_.sampleOf(line)), kept for the step being read (lineKey_)
     struct KeyHeld { uint64_t at; uint16_t place; uint8_t lane, ground; int8_t notch; bool on, rec; };
     void keyLength(KeyHeld& k, uint64_t end);
+    void keepHit(int li, int vel, int notch, uint64_t at, uint8_t key);
     void keyUp(const LiveHit& h, uint64_t at);   // the end of a note a lane key holds
     void playLive(int frames);   // the lane keys played on HOME since the last block (Transport::live), each on its own sample
     void retime(core::TickPos from);   // a new anchor: what is queued at or after `from` moves with it
@@ -405,7 +421,9 @@ class Sequencer {
     uint8_t knobSlot_ = 0;     // the slot whose knob moves are held
     bool rowFill_ = false;     // FILL is down and the row holds it
     bool rowGoes_ = false;     // the song has gone and a Ground loops: what it moved goes home at the next step line
+    bool movesLate_ = false;   // the row runs and its knob moves are not in yet (a song that came on the bar): entered when they are
     void rowTurns();           // Transport::rowNext, at a bar's end
+    void rowGoTo();                              // ... and on to Transport::startAt, somewhere inside it
     void rowStart(int slot);                      // PLAY: the slot to start from (Transport::startRow), its Ground
     void draftNext();   // Transport::draft, at a wrap
     void rowStep(core::Tick t, uint32_t place);   // the row's changes due on this step line
@@ -418,7 +436,7 @@ class Sequencer {
     void take(core::Tick t, const core::Landing& l);   // the same for one the hand made with REC on over the song: and where it landed (Transport::taken)
     uint16_t took_ = 0;   // a bit per landSubject (app/Take.h) the take set on this line: the row leaves those to the hand
     bool tookIt(const core::Landing& l) const;
-    void rowEnter(core::Tick t);   // the row is entered at its cursor: what the slots before it left down is down
+    void rowEnter(core::Tick t, uint32_t place);   // the row is entered at its cursor: what the slots before it left down is down
     bool rowKit(core::Tick t, uint8_t kit);       // the slot's kit lands, or the player's own comes back (0). False: it is on already, or not staged
     void rowHome(core::Tick t);    // the song is over: all it moved goes home
     void songLand(core::Tick t);   // another song takes this one's place on this bar line (app/SongSwap.h)
@@ -482,7 +500,8 @@ class Sequencer {
     uint16_t barHits_[kLanes] = {};       // hits each lane sounded in this bar so far
     uint16_t lastBarHits_[kLanes] = {};   // ... and in the last whole bar (a card's busiest)
     // (last, so the members the step block reads stay within an instruction's reach)
-    KeyHeld keyHeld_[cap::kLanes] = {};   // what each lane key holds: since when, and the step REC wrote it on
+    KeyHeld keyHeld_[cap::kLanes * 2] = {};   // what each lane key holds: since when, and the step REC wrote it on; then the same for the last MIDI key on each lane
+    int8_t midiPitch_[cap::kLanes] = {};      // ... and what that key plays
 };
 
 }  // namespace app

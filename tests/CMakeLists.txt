@@ -117,7 +117,7 @@ add_executable(render_screens app/render_screens.cpp ${FW_APP_SRCS} ${FW_GFX_SRC
 target_include_directories(render_screens PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(render_screens)
 target_compile_options(render_screens PRIVATE -Wall -Wextra -Wno-unused-parameter)
-# the same with the phrases a release holds: the pictures of the manual and the start page (web/tools/make_manual_page.py --shots, make_splash.py)
+# the same with the phrases a release holds: the pictures of the manual (web/tools/make_manual_page.py --shots, make_splash.py)
 add_executable(render_shots $<TARGET_PROPERTY:render_screens,SOURCES>)
 target_include_directories(render_shots PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(render_shots)
@@ -410,6 +410,12 @@ with_engines(film)
 target_compile_definitions(film PRIVATE DBOY_LCD_FAKE_BUS=1)
 target_compile_options(film PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
+# SOURCE's stones on their way to where a knob sent them.
+add_executable(stones_test app/test_stones.cpp ../firmware/src/gfx/pages/StonesSeen.cpp)
+target_include_directories(stones_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(stones_test PRIVATE -Wall -Wextra)
+add_test(NAME stones COMMAND stones_test)
+
 # The engines' scenes (gfx/scenes): every click of every knob on a scene's page changes the scene.
 add_executable(scenes_test app/test_scenes.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -441,8 +447,8 @@ target_include_directories(demo_listen_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/
 target_link_libraries(demo_listen_test PRIVATE fw_dsp)
 target_compile_options(demo_listen_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME demo_listen COMMAND demo_listen_test)
-# What each first-face knob and effect value does to the ear, third by third: a report (app/knob_reach.cpp), not a test.
-add_executable(knob_reach EXCLUDE_FROM_ALL app/knob_reach.cpp ${_render_srcs})
+# What each first-face knob and effect value does to the ear, third by third: a report (app/knob_reach.cpp), not a test. Built with the tests, so that it keeps compiling.
+add_executable(knob_reach app/knob_reach.cpp ${_render_srcs})
 target_include_directories(knob_reach PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(knob_reach PRIVATE fw_dsp)
 target_compile_options(knob_reach PRIVATE -Wall -Wextra -Wno-unused-parameter)
@@ -518,6 +524,14 @@ target_include_directories(audio_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fir
 target_link_libraries(audio_test PRIVATE fw_dsp)
 target_compile_options(audio_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME audio COMMAND audio_test)
+# Folly beside another machine on a MIDI cable, heard by the bytes: clock out and in, songs, tempos, STOP and CONTINUE, held notes
+get_target_property(_gear_srcs audio_test SOURCES)
+list(REMOVE_ITEM _gear_srcs app/test_audio.cpp)
+add_executable(midi_gear_test app/test_midi_gear.cpp ${_gear_srcs})
+target_include_directories(midi_gear_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_link_libraries(midi_gear_test PRIVATE fw_dsp)
+target_compile_options(midi_gear_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME midi_gear COMMAND midi_gear_test)
 
 # The preset library on the card: the file format, the index, the lazy loading (firmware/src/app/PresetFile.h, Params.cpp).
 
@@ -718,6 +732,12 @@ target_compile_definitions(fx_freeze PRIVATE FX_HALF_RATE=1)
 target_compile_options(fx_freeze PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_freeze PRIVATE fw_dsp_float)
 add_test(NAME fx_freeze COMMAND fx_freeze)
+add_executable(fx_tails fx/fx_tails.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp)   # no metallic repeat, an even fall, two wide sides, in every model
+target_include_directories(fx_tails PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(fx_tails PRIVATE FX_HALF_RATE=1)
+target_compile_options(fx_tails PRIVATE -fsingle-precision-constant)
+target_link_libraries(fx_tails PRIVATE fw_dsp_float)
+add_test(NAME fx_tails COMMAND fx_tails)
 add_executable(fx_switch fx/fx_switch.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # model changes under sound: no click, no stale tail
 target_include_directories(fx_switch PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(fx_switch PRIVATE FX_HALF_RATE=1)
@@ -770,6 +790,13 @@ target_include_directories(listens_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../f
 target_compile_options(listens_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(listens_test PRIVATE fw_dsp)
 add_test(NAME listens COMMAND listens_test)
+
+# A mover's waves (firmware/src/audio/MoverWave.h, W100): range, joins, the transport's place, runs from a note, the counted dice.
+add_executable(mover_wave_test audio/test_mover_wave.cpp)
+target_include_directories(mover_wave_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(mover_wave_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(mover_wave_test PRIVATE fw_dsp)
+add_test(NAME mover_wave COMMAND mover_wave_test)
 
 # The filming tool for the site's lessons and demos (web/film/film.cpp): the browser's instrument (web/src/web_api.cpp) built for this computer. The test
 # plays every script in web/film and films nothing, so a change that breaks a lesson fails here and not on the site.

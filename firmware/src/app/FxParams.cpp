@@ -8,7 +8,7 @@ namespace app {
 
 static const char* const kOff[] = {"OFF", "ON"};
 static const char* const kDelayMode[] = {"FREE", "1/4", "1/8.", "1/8", "1/16.", "1/16", "1/8T", "1/16T"};
-static const char* const kRatio[] = {"1.5:1", "2:1", "3:1", "4:1", "6:1", "8:1", "12:1", "20:1", "INF"};
+static const char* const kRatio[] = {"1.5:1", "2:1", "3:1", "4:1", "6:1", "8:1", "10:1", "20:1", "INF"};
 static const char* const kAmpModel[] = {"OFF", "CLEAN", "CRUNCH", "LEAD", "BASS"};
 static const char* const kCab[] = {"OFF", "1X12", "2X12", "4X12"};
 static const char* const kPunchModelNames[] = {"FILTER", "REPEAT", "TAPE"};
@@ -158,8 +158,35 @@ double delayMs(int mode, int timeValue, int bpm) {
 }
 
 double compRatio(int index) {
-    static const double r[9] = {1.5, 2, 3, 4, 6, 8, 12, 20, 100};
+    static const double r[] = {1.5, 2, 3, 4, 6, 8, 10, 20, 100};
     return r[index < 0 ? 0 : index > 8 ? 8 : index];
+}
+
+static int16_t compFromOld(int i, int16_t v) {
+    constexpr int kRatio = 2, kAttack = 3, kRelease = 4;       // count-ok: COMP's knobs (kComp)
+    constexpr int k2 = 1, k4 = 3, k10 = 6, k6 = 4;              // count-ok: compRatio's rows
+    constexpr int kSlowest = 105, kFastest = 64;                // count-ok: 30 ms of ATTACK, 100 ms of RELEASE
+    if (i == kRatio) return (int16_t)(v <= k2 ? k2 : v <= k6 ? k4 : k10);
+    if (i == kAttack) return v > kSlowest ? (int16_t)kSlowest : v;
+    if (i == kRelease) return v < kFastest ? (int16_t)kFastest : v;
+    return v;
+}
+
+// PUNCH's FILTER went to silence at both ends; it stops where a mix is still heard (fx::punchFilter), so the same cutoff is a third further from
+// the centre, up to the end.
+static int16_t punchFromOld(int16_t v) {
+    constexpr int kEnd = 127;   // count-ok: the stored travel, whose centre is between 63 and 64
+    const int off = 2 * v - kEnd, now = (off * 4 / 3 + kEnd + (off > 0)) / 2;
+    return (int16_t)(now < 0 ? 0 : now > kEnd ? kEnd : now);
+}
+
+int16_t fxFromOld(const FxSettings& fx, core::UnitId unit, int i, int16_t v) {
+    constexpr int kRoom = 2;   // count-ok: the reverb model's row
+    if (unit == core::unit::FxComp) return compFromOld(i, v);
+    // ROOM's EARLY was half of c; it is four times the square of it (fx/FxPlate.cpp)
+    if (unit == core::unit::FxReverb && i == kFxCharacter && fx.reverb[kFxModel] == kRoom && v > 0) return (int16_t)lroundf(sqrtf((float)v * (127.0f / 8.0f)));
+    if (unit == core::unit::FxPunch && i == kPunchAmount && fx.punch[kPunchModel] == 0) return punchFromOld(v);
+    return v;
 }
 
 int16_t* fxValues(FxSettings& fx, int view, int part) {
@@ -261,14 +288,42 @@ const char* fxLabel(const FxSettings& fx, int view, int i) {
     return fxDef(view, i).name;
 }
 
-void formatFxValue(Text& out, const FxSettings& fx, int view, int i, int part) {
-    const int v = fxValues(fx, view, part)[i];
+// The last value the running model still hears: SPRING's springs carry nothing over 4 kHz (fx/FxSpring.cpp kDampMaxHz), half-way up DAMP.
+static int topOf(const FxSettings& fx, int view, int i) {
+    constexpr int kDamp = 2, kSpring = 3, kSpringTop = 64;   // count-ok: the reverb's DAMP knob, the model's row and DAMP's value for 4 kHz
+    return view == FX_REVERB && i == kDamp && fx.reverb[kFxModel] == kSpring ? kSpringTop : fxMax(fxDef(view, i));
+}
+
+int fxStops(const FxSettings& fx, int view, int i) {
+    const fx::ModelDef* m = i == kFxCharacter ? modelOf(fx, view) : nullptr;
+    return m ? m->nStops : fxDef(view, i).list ? fxDef(view, i).nList : 0;
+}
+
+void formatFxValue(Text& out, const FxSettings& fx, int view, int i, int v) {
     const fx::ModelDef* m = modelOf(fx, view);
     if (m && i == kFxCharacter && m->nStops > 1) { out.add(m->stops[stopOf(*m, v)]); return; }
-    formatFx(out, fxDef(view, i), v);
+    const int top = topOf(fx, view, i);
+    formatFx(out, fxDef(view, i), v < top ? v : top);
+}
+
+int fxTurned(const FxSettings& fx, int view, int i, int v, int detents) {
+    const int top = topOf(fx, view, i), stops = fxStops(fx, view, i), way = detents > 0 ? 1 : detents < 0 ? -1 : 0;
+    if (!stops) v = (v < top ? v : top) + detents;
+    else if (top < 127) v += way;   // (a list: its rows)
+    else {
+        const int at = stopOf(*modelOf(fx, view), v) + way, last = stops - 1;
+        v = ((at < 0 ? 0 : at > last ? last : at) * 127 + last / 2) / last;
+    }
+    return v < 0 ? 0 : v > top ? top : v;
+}
+
+float fxPlace(const FxSettings& fx, int view, int i, int v) {
+    const int top = topOf(fx, view, i);
+    return top > 0 ? (float)(v < top ? v : top) / (float)top : 0.0f;
 }
 
 bool fxIgnored(const FxSettings& fx, int view, int i) {
+    if (view == FX_PUNCH) return i == kPunchReso && fx.punch[kPunchModel] != 0;   // (RESO is FILTER's)
     const fx::ModelDef* m = modelOf(fx, view);
     return m && i >= 0 && i < kFxParams && (m->ignores >> i & 1u);
 }

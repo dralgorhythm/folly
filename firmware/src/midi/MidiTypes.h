@@ -18,6 +18,7 @@ enum class Type : uint8_t {
     ChannelPressure,
     PitchBend,   // data1 = LSB, data2 = MSB (14-bit, centre 8192)
     Clock, Start, Continue, Stop,   // real time: no channel
+    SongPosition,   // where the leader's song is, in sixteenths from its start: data1 = LSB, data2 = MSB. No channel
 };
 
 struct Event {

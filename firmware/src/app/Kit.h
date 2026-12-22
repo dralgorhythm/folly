@@ -50,7 +50,15 @@ struct KitSwapLog {
     Kit* staged = nullptr;              // the kit waiting to land (main.cpp gives it a slot on the SDRAM heap)
 };
 // The song's kit (a song slot may name one, RowSlot::kit): on while the song plays on other sounds than the player's (app/KitSwap.h).
+class KitBank;
 struct SongKitLog {
+    const KitBank* bank = nullptr;   // the kits a slot may name beside the factory's: the card's and the player's own (the main loop gives it once a song names one)
+    volatile uint8_t missing = 0;    // a bit per name of Project::rowKits the bank has no kit for (main loop): such a slot plays the player's own sounds
+    // The staged kit's samples, where a card reads them (`feeds`, the board): the main loop counts each kit it stages for the song in `asks`,
+    // the sample feed copies the count to `fed` once they are in memory or will not fit, and only then is the kit `ready`.
+    bool feeds = false;
+    uint8_t asks = 0, fed = 0;
+    uint8_t asked = 0;               // the slot kit in KitSwapLog::staged that waits for its samples, 0 none (main loop)
     Kit* home = nullptr;             // the player's own sounds and effects while the song's are on, without what cards and TEMP add (a slot on the SDRAM heap)
     volatile uint8_t ready = 0;      // KitSwapLog::staged holds this slot kit (RowSlot::kit) for the song, 0 nothing (main loop)
     volatile uint8_t on = 0;         // the slot kit sounding, 0 the player's own (sequencer)
@@ -111,7 +119,8 @@ class KitBank {
     int cap_ = 0, n_ = 0;
     uint64_t own_ = 0;   // a bit an entry
 };
-static_assert(cap::kKitBank <= 64, "KitBank::own_ has a bit a kit");   // count-ok: the bits of own_
+static_assert(cap::kKitBank <= 64, "KitBank::own_ has a bit a kit");
+static_assert(cap::kRowKits <= 8, "SongKitLog::missing has a bit a name");   // count-ok: the bits of missing   // count-ok: the bits of own_
 
 
 }  // namespace app

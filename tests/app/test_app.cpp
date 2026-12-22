@@ -592,6 +592,62 @@ static void testBarsMoveChanges() {
     ok(steps() == "0:3 0:99 0:117 1:40 m70 m90 " && pj.grounds[0].bars == 2, "UNDO takes the turn back, changes and knob moves with the bars: " + steps());
 }
 
+// W69: a Ground is as long as what is in it until BARS says otherwise
+static void testGroundFits() {
+    Rig r;
+    makeNewProject(*r.pj);
+    r.home();
+    Ground& g = r.pj->grounds[r.tp.pat];
+    const auto tick = [&] { for (int i = 0; i < 40; ++i) { r.sv.now += 20; r.ui->tick(); } };
+    const auto len = [&](int d) { for (int k = 0; k < 8; ++k) if (r.label(k) == "LENGTH") r.turn(k, d); tick(); };
+    tick();
+    ok(g.bars == 1, "an empty Ground is a bar");
+    len(48);
+    ok(g.lanes[0].len == 64 && g.bars == 1, "a long lane with nothing on it changes nothing");
+    stepAt(g, 0, 2).flags |= kStepOn;
+    stepAt(g, 0, 50).flags |= kStepOn;
+    tick();
+    ok(g.bars == 4, "a hit in its fourth bar: four bars, " + std::to_string(g.bars));
+    r.key(Key::Play); for (int i = 0; i < 40000 && r.tp.pstep < 56; ++i) r.run(1);
+    ok(r.tp.pstep >= 56, "and the Ground plays all four: step " + std::to_string(r.tp.pstep));
+    r.key(Key::Stop);
+    const int undos = r.ui->undoing().undos();
+    len(-32);
+    ok(g.bars == 2 && r.ui->undoing().undos() == undos + 1, "shorter again with its lane, in the same gesture: " + std::to_string(g.bars));
+    r.undoes(); tick();
+    ok(g.bars == 4 && g.lanes[0].len == 64, "UNDO brings both back");
+    g.prog.length = 6; tick();
+    ok(g.bars == 4 && r.ui->undoing().redos() == 1, "and what can be redone is not ended by it");
+    len(-1); len(1);
+    g.prog.length = 3; g.prog.rate = 2; tick();
+    ok(g.bars == 6, "three chords of two bars: six");
+    // in the song it grows and never shrinks by itself
+    r.key(Key::Glob); r.key(Key::Right); r.key(Key::Ok);
+    ok(r.pj->rowLen == 1, "(a slot)");
+    g.prog.length = 1; tick();
+    ok(g.bars == 6, "in the song it does not get shorter by itself");
+    g.prog.length = 4; tick();
+    ok(g.bars == 8, "but longer");
+    // the player's own
+    r.turn(5, -6); tick();
+    ok(g.bars == 2 && r.val(5) == "2", "BARS turned: it stays there");
+    g.prog.length = 5; tick();
+    ok(g.bars == 2, "whatever is in it");
+    r.turn(5, 8); g.prog.length = 6; tick();
+    ok(g.bars == 12, "and turned to what it needs, it follows again: " + std::to_string(g.bars));
+    r.tp.temp.held = 1; g.prog.length = 7; tick();
+    ok(g.bars == 12, "TEMP held: the lengths stay");
+    {
+        std::unique_ptr<Project> saved(new Project);
+        copyClean(*r.pj, r.tp, r.sv, *saved);
+        ok(saved->grounds[r.tp.pat].bars == 14, "but a save has the length it gets: " + std::to_string(saved->grounds[r.tp.pat].bars));
+    }
+    r.tp.temp.held = 0; tick();
+    ok(g.bars == 14, "once TEMP is up");
+    r.turn(5, -10); tick();
+    ok(g.fitted == 0, "(its own again)");
+}
+
 static void testGroundPace() {
     Rig r;
     makeNewProject(*r.pj);
@@ -2917,7 +2973,7 @@ static void testFx() {
         Rig r;
         r.key(Key::ModK);
         ok(r.ui->mode() == Mode::Fx && r.ui->face() == FxMode::DESK && r.ui->faces() == 2 && has(r.toast(), "DESK"), "the FX key opens FX on the desk");
-        ok(r.labels(0) == "MODE,FEEDBACK,TONE,CHARACTER" && r.labels(4) == "DECAY,DAMP,PRE-DLY,PUNCH", "desk: slot A's four, slot B's three, PUNCH: " + r.labels(0) + " / " + r.labels(4));
+        ok(r.labels(0) == "MODE,FEEDBACK,TONE,SMEAR" && r.labels(4) == "DECAY,DAMP,PRE-DLY,PUNCH", "desk: slot A's four, slot B's three, PUNCH: " + r.labels(0) + " / " + r.labels(4));
         r.turn(1, 10);
         ok(r.pj->fx.delay[2] == fxDefault(FX_DELAY, 2) + 10, "the desk's FEEDBACK is the delay's");
         r.shiftTurn(1, 2);
@@ -2961,7 +3017,7 @@ static void testFx() {
         }
         // the setup row: what each slot holds; asking slot A for slot B's effect swaps them
         r.fxRow(FxMode::ROW_SETUP);
-        ok(r.labels(0) == "SLOT A,A MODEL,A CHARACTER,SLOT B" && r.label(6) == "PUNCH MODEL", "SLOTS row: " + r.labels(0) + " / " + r.label(6));
+        ok(r.labels(0) == "SLOT A,A MODEL,A SMEAR,SLOT B" && r.label(6) == "PUNCH MODEL", "SLOTS row: " + r.labels(0) + " / " + r.label(6));
         r.turn(0, 1);
         ok(r.pj->fx.slots[0] == SLOT_REVERB && r.pj->fx.slots[1] == SLOT_DELAY, "slot A to REVERB: slot B takes the delay");
         ok(fxViewName(SLOT_DELAY)[0] != fxViewName(SLOT_REVERB)[0] && fxViewName(SLOT_CHORUS)[0] != fxViewName(SLOT_REVERB)[0] && fxViewName(SLOT_CHORUS)[0] != fxViewName(SLOT_DELAY)[0],
@@ -2969,10 +3025,37 @@ static void testFx() {
         r.turn(3, 2);   // (B passes REVERB, which A holds: they swap back, then B goes on to the chorus)
         ok(r.pj->fx.slots[0] == SLOT_DELAY && r.pj->fx.slots[1] == SLOT_CHORUS && r.label(4) == "" && r.label(5) == "", "slot B to CHORUS: no MODEL or CHARACTER (one model)");
         r.fxDesk();
-        ok(r.labels(0) == "MODE,FEEDBACK,TONE,CHARACTER" && r.labels(4) == "RATE,DEPTH,FEEDBACK,PUNCH", "the desk follows the slots: " + r.labels(0) + " / " + r.labels(4));
+        ok(r.labels(0) == "MODE,FEEDBACK,TONE,SMEAR" && r.labels(4) == "RATE,DEPTH,FEEDBACK,PUNCH", "the desk follows the slots: " + r.labels(0) + " / " + r.labels(4));
         r.fxRow(FxMode::ROW_SETUP);
         r.turn(3, -1);
         ok(r.pj->fx.slots[0] == SLOT_DELAY && r.pj->fx.slots[1] == SLOT_REVERB, "and back to the defaults");
+        // a model comes with its own knob: by name, where it plays as it should, a stop a click; a knob the model does not use says so
+        r.turn(1, 1);
+        ok(r.val(1) == "PINGPONG" && r.label(2) == "A CROSS" && r.val(2) == "100%", "PINGPONG crosses from the first click: " + r.label(2) + " " + r.val(2));
+        r.turn(1, 1); r.turn(1, 1); r.turn(1, 1); r.turn(1, 1);
+        ok(r.val(1) == "PITCH" && r.label(2) == "A INTERVAL" && r.val(2) == "+12", "PITCH climbs an octave: " + r.val(2));
+        std::string stops;
+        for (int i = 0; i < 7; ++i) { r.turn(2, -1); stops += r.val(2) + " "; }
+        ok(stops == "+7 +5 0 -5 -7 -12 -12 " && r.pj->fx.delay[kFxCharacter] == 0, "INTERVAL is a stop a click: " + stops);
+        r.turn(4, 1); r.turn(4, 1);
+        ok(r.val(4) == "SPRING", "slot B: " + r.val(4));
+        r.fxRow(FxMode::ROW_SEND_B);
+        r.turn(5, 9);
+        ok(has(r.toast(), "NOT USED BY MODEL") && r.pj->fx.reverb[5] == fxDefault(FX_REVERB, 5), "SPRING has no MOD, and says so");
+        r.pj->fx.reverb[2] = 127;
+        ok(r.val(2) == "4.0 kHz", "DAMP reads what SPRING plays: " + r.val(2));
+        r.turn(2, -1);
+        ok(r.pj->fx.reverb[2] == 63, "and is heard from its first click down");
+        r.turn(2, 99);
+        ok(r.pj->fx.reverb[2] == 64, "SPRING's DAMP ends at 4 kHz");
+        r.fxRow(FxMode::ROW_SETUP);
+        r.turn(6, 1);
+        r.fxRow(FxMode::ROW_MIX);
+        r.turn(1, 9);
+        ok(has(r.toast(), "NOT USED BY MODEL"), "RESO is PUNCH FILTER's");
+        r.fxRow(FxMode::ROW_SETUP);
+        r.turn(6, -1);
+        defaultFx(r.pj->fx);
         // INSERT: the lane's amp
         r.fxRow(FxMode::ROW_INSERT);
         ok(r.labels(0) == "MODEL,DRIVE,BASS,MID", "INSERT: the amp, " + r.labels(0));
@@ -3416,6 +3499,13 @@ static void testSlices() {
         ok(nHi > nLo, "a higher SENS finds more: " + std::to_string(nHi) + " against " + std::to_string(nLo));
         const std::vector<int16_t> silent(frames, 0);
         ok(detectSlices(silent.data(), frames, rate, 127, 0, m) == 1, "silence is one slice");
+        {   // a take that waited for its first sound, in a room that is not quite silent
+            std::vector<int16_t> late(rate / 2 + d.size());
+            for (size_t i = 0; i < late.size(); ++i) late[i] = i < rate / 2 ? (int16_t)(i % 7 * 9) : d[i - rate / 2];
+            SliceMap a, b;
+            const int plain = detectSlices(d.data(), frames, rate, 64, 0, a), waited = detectSlices(late.data(), (uint32_t)late.size(), rate, 64, 0, b);
+            ok(waited == plain && fabs((double)b.s[0].start - rate / 2) < rate * 0.01, "the wait before the first sound is no slice: " + std::to_string(waited) + " of " + std::to_string(plain));
+        }
         ok(detectSlices(nullptr, frames, rate, 64, 0, m) == 1 && detectSlices(d.data(), 10, rate, 64, 0, m) == 1, "no sample, or a tiny one, is one slice");
         ok(detectSlices(d.data(), frames, rate, 64, 16, m) == 16 && fabs((double)m.s[8].start - frames / 2) < rate * 0.003, "GRID 16: sixteen equal parts");
         std::vector<uint32_t> many;
@@ -3650,6 +3740,30 @@ static void testSlices() {
         r.turn(1, -3);
         ok(!st.hasLock(lockKey(PG_SLC, SLC_SLICE)), "AUTO takes the lock away");
         r.home();
+    }
+    for (int loops = 0; loops < 2; ++loops) {   // what the device works out when a sample comes in ends no REDO
+        Rig r;
+        r.tap(7);
+        SampleItem& it = r.lib->items[r.lane(7).sample()];
+        const int16_t* const there = it.data;
+        const auto later = [&] { for (int i = 0; i < 20; ++i) { r.sv.now += 40; r.ui->tick(); } };
+        const auto made = [&] { return loops ? r.pj->loops[0].sample >= 0 : findSlices(*r.pj, r.lane(7).sample()) != nullptr; };
+        const std::string n = loops ? "loop points" : "a cut";
+        it.data = nullptr;
+        if (loops) { r.lane(7).smpParam(PG_SMP, 3) = 2; r.lane(7).smpParam(PG_LOOP, LP_AUTO) = AUTO_OFF + 1; }
+        else { r.soundKey(Key::Osc2); r.turn(0, 2); }
+        later();
+        r.home();
+        const int len = r.pj->grounds[r.tp.pat].lanes[7].len;
+        for (int k = 0; k < 8; ++k) if (r.label(k) == "LENGTH") r.turn(k, 3);
+        later();
+        r.key(Key::SongK); later();
+        ok(r.ui->undoing().redos() == 1 && !made() && r.pj->grounds[r.tp.pat].lanes[7].len == len, n + ": LENGTH undone, the sample not in yet");
+        it.data = there;
+        later();
+        ok(made() && r.ui->undoing().redos() == 1, n + " made once it is, and LENGTH can be redone: " + std::to_string(r.ui->undoing().redos()));
+        r.shiftKey(Key::SongK); later();
+        ok(made() && r.pj->grounds[r.tp.pat].lanes[7].len == len + 3 && !r.ui->undoing().redos(), n + ": REDO brings LENGTH back, and it stays");
     }
     {   // undo keeps what was there
         Rig r;
@@ -3954,8 +4068,7 @@ static void testRecord() {
     r.turn(0, -1);
     r.turn(1, 4);
     ok(r.sv.recLast.gain == 4 && r.val(1) == "+6.0 dB", "GAIN in 1.5 dB steps");
-    r.turn(2, 1);
-    ok(r.ui->recSettings().autoCapture == 1 && r.val(2) == "AUTO", "CAPTURE AUTO");
+    ok(r.ui->recSettings().autoCapture == 1 && r.val(2) == "AUTO", "CAPTURE starts on AUTO, so a take begins with its sound");
     r.turn(3, -6);
     ok(r.ui->recSettings().thresholdDb == -36, "THRESHOLD in dB");
     r.turn(3, -100);
@@ -3972,7 +4085,7 @@ static void testRecord() {
     r.key(Key::Rec);
     ok(r.sv.recNow.state == REC_DONE, "REC ends the take");
     r.sv.now += 100; r.ui->tick();
-    ok(has(r.toast(), "TAKE DONE"), "and says what is next");
+    ok(!has(r.toast(), "TAKE"), "and no message lies over the line that says what each key does now: " + r.toast());
     r.key(Key::Rec);
     ok(r.sv.recNow.state == REC_DONE && has(r.toast(), " AGAIN DROPS"), "REC on a finished take asks first: it may have stopped by itself");
     const int was = r.lane(7).sample();
@@ -3980,6 +4093,24 @@ static void testRecord() {
     ok(r.sv.recKeeps == 1 && r.lane(7).sample() == r.sv.recNext, "OK puts the take on the lane");
     r.key(Key::SongK);
     ok(r.lane(7).sample() == was, "and UNDO takes it off");
+    r.home();
+    r.tap(0);   // a synth lane
+    const Sound synth = r.pj->sounds[0];
+    ok(synth.engine == core::unit::Prism, "lane 1 has a synth");
+    for (const bool ok_ : {true, false}) {
+        r.shiftKey(Key::Rec);
+        r.key(Key::Rec);
+        r.sv.recNow.state = REC_DONE;
+        r.sv.now += 100; r.ui->tick();
+        if (!ok_) { r.home(); ok(r.pj->sounds[0].engine == core::unit::Prism && has(r.toast(), "KEPT IN REC"), "walking off keeps the take and leaves the lane alone: " + r.toast()); break; }
+        r.key(Key::Ok);
+        ok(r.pj->sounds[0].engine == core::unit::Sampler && r.lane(0).sample() == r.sv.recNext && has(r.toast(), "> LANE 1"), "three bars puts a take on a synth lane too, as the screen says: " + r.toast());
+        r.key(Key::SongK);
+        ok(!memcmp(&r.pj->sounds[0], &synth, sizeof synth), "one UNDO brings the synth back");
+    }
+    r.tap(7);
+    r.shiftKey(Key::Rec);
+    r.sv.recKeeps = 1;
     r.ui->turn(2, -1);
     r.key(Key::Rec);
     ok(r.sv.recNow.state == REC_TAKING, "CAPTURE MANUAL starts at once");
@@ -7977,7 +8108,70 @@ static void testListenMarks() {
     }
 }
 
+// A newcomer's second evening (W74): the panel's words and keys, between two songs
+static void testSecondEvening() {
+    const auto starter = [](Rig& r, int n) {   // Starter `n` of the first pack, from PROJECTS
+        r.key(Key::File);
+        r.turn(4, kNewRow + n - r.ui->slot());
+        r.key(Key::Ok);
+    };
+    {   // a Ground from one song into another
+        Rig r;
+        starter(r, 0);
+        const Ground there = r.pj->grounds[0];
+        int phrases = 0;
+        for (const LaneHead& h : there.lanes) phrases += h.source == SRC_PHRASE;
+        ok(phrases > 0, "a Ground with phrases to take along");
+        r.shiftKey(Key::Copy);
+        starter(r, 4);
+        const Sound bass = r.pj->sounds[5];
+        r.key(Key::Right);
+        ok(r.tp.pat == 1, "an empty Ground of the other song");
+        int empty = -1;
+        for (int l = 0; l < kLanes; ++l) if (r.pj->sounds[l].engine == core::kNoUnit && there.lanes[l].source != SRC_STEPS) empty = l;
+        r.shiftKey(Key::Paste);
+        ok(has(r.toast(), "PASTED, SOUNDS DIFFER"), "it plays on this song's sounds, and says so: " + r.toast());
+        for (const LaneHead& h : r.pj->grounds[1].lanes) ok(h.source != SRC_PHRASE || phraseAt(*r.pj, h.phrase), "no lane is left without its phrase");
+        ok(empty >= 0 && r.pj->sounds[empty].engine != core::kNoUnit, "a lane with no sound here took its own");
+        ok(!memcmp(&bass, &r.pj->sounds[5], sizeof(Sound)), "a lane with a sound kept it");
+        r.key(Key::SongK);
+        ok(has(r.toast(), "UNDONE: PASTE ON GROUND 2") && groundEmpty(*r.pj, r.pj->grounds[1]) && r.pj->sounds[empty].engine == core::kNoUnit, "UNDO takes all of it back: " + r.toast());
+    }
+}
+
+// A newcomer's second evening (W74): COPY and PASTE on PROJECTS are the song's on the row, and never a lane's
+static void testTapeCopy() {
+    Rig r;
+    const auto name = [&](int slot) { SlotInfo si; return r.sv.slotInfo(slot, si) ? std::string(si.name) : std::string(); };
+    const auto row = [&](int to) { r.turn(4, to - r.ui->slot()); };
+    r.key(Key::File);
+    row(kNewRow); r.key(Key::Ok);
+    r.key(Key::File); row(0); r.shiftKey(Key::Ok);
+    ok(name(0) == "PORCH LIGHT", "a song in slot 1: " + name(0));
+    r.key(Key::Paste); ok(has(r.toast(), "NO SONG COPIED"), "nothing held: " + r.toast());
+    r.pj->bpm = 140;   // changed since the save
+    const Ground before = r.pj->grounds[0];
+    r.key(Key::Copy); ok(has(r.toast(), "PORCH LIGHT COPIED"), "COPY holds the song on the row: " + r.toast());
+    row(3); r.key(Key::Paste);
+    ok(has(r.toast(), "SAVED TO SLOT 4") && name(3) == "PORCH LIGHT 2" && r.ui->slot() == 3, "PASTE makes a second one there: " + r.toast() + " " + name(3));
+    Project* const read = new Project;
+    int missing = 0;
+    ok(r.sv.loadSlot(3, *read, missing) && read->bpm == 100, "it is the one on the card, without what changed since");
+    ok(!memcmp(&before, &r.pj->grounds[0], sizeof(Ground)) && r.pj->bpm == 140 && r.ui->rowLoaded(0), "the song in memory is as it was, and still slot 1's");
+    row(0); r.key(Key::Paste);
+    ok(name(0) == "PORCH LIGHT" && name(1) == "PORCH LIGHT 3" && r.ui->slot() == 1, "onto a song: beside it, in the first empty slot: " + name(1));
+    row(5); r.key(Key::Copy); ok(has(r.toast(), "SLOT 6 IS EMPTY"), "an empty row: " + r.toast());
+    row(kNewRow); r.key(Key::Copy); ok(has(r.toast(), "TURN ROW TO A SAVED SONG"), "a Starter is no saved song: " + r.toast());
+    r.sv.saveFails = true; row(6); r.key(Key::Paste); ok(name(6).empty() && !has(r.toast(), "SAVED TO"), "a write that fails says so: " + r.toast()); r.sv.saveFails = false;
+    r.shiftKey(Key::Copy); ok(has(r.toast(), "GROUND 1 COPIED"), "with SHIFT it is the Ground, as anywhere: " + r.toast());
+    for (int i = 0; i < kCardSlots; ++i) r.key(Key::Paste);
+    ok(has(r.toast(), "NO EMPTY SLOT"), "a full card: " + r.toast());
+    delete read;
+}
+
 int main() {
+    testSecondEvening();
+    testTapeCopy();
     testGritTurnsOneWay();
     testCardHomes();
     testListenMarks();
@@ -7998,6 +8192,7 @@ int main() {
     testRowPlays();
     testRowFace();
     testTableFace();
+    testGroundFits();
     testGroundPace();
     testTempNewSound();
     testBarsMoveChanges();

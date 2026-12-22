@@ -4,7 +4,7 @@
 //     kit <NAME>                                     a new kit, its effects the defaults
 //     file <n> <folder>/<file.wav> <path>            the pack file a sound plays, sorted by name; `tags <folder> <TAGS.TXT>` once per folder
 //     fx <view> <index> <value>                      one stored effect value
-//     sound <lane> <unit> <role> <voices> <trim>     lane 0 first; then its values:
+//     sound <lane> <unit> <role> <voices> <trim> [<preset id>]   lane 0 first (the id is what the lane is called by); then its values:
 //     p <index> <value> | c <index> <value>          the engine's (a sampler's: see s) and COLOUR's, as stored
 //     s <PAGE> <knob> <value>                        a sampler page's knob by its names, a list's value by its word
 //     sample <folder>/<file.wav>                     what a sampler or GRAIN sound plays
@@ -18,7 +18,8 @@
 //                                                    Starter, on what its lane plays there (its phrase where that is nothing)
 //     song <Starter card> <seconds> <lane, 0 all> <out.wav or ->   the Starter as PROJECTS starts it on this kit (`bare`: on its factory kit, as with no
 //                                                    card): `song <card> <loudness LUFS> <peak dBFS>`, then its ten lanes on MIX's meter, dB
-//     play <Starter card> <seconds> <break lane> <out.wav>   the Starter's Ground on this kit; the break lane, hit once a pass, joins half-way
+//     play <Starter card> <seconds> <break lane> <out.wav or ->   the Starter's Ground on this kit; the break lane, hit once a pass, joins
+//                                                    half-way: `play <out> <loudness LUFS>: ...`
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -339,8 +340,8 @@ bool play(const Kit& k, const SampleLib& lib, int card, double seconds, int brea
     const double bar = 240.0 / (pj.grounds[0].bpm ? pj.grounds[0].bpm : pj.bpm) * kRate;   // (0: the Ground follows the song)
     const int join = (int)(floor(frames / bar / 4 + 0.01) * 2 * bar);   // on the two-bar line nearest the middle
     if (!render(pj, lib, frames, L, R, [&](int n) { pj.sounds[breakLane].mute = n < join - kBlock; })) return false;
-    printf("play %s: the break joins at %.1f s\n", out.c_str(), join / (double)kRate);
-    return writeWav(out, L, R);
+    printf("play %s %.2f: the break joins at %.1f s\n", out.c_str(), loudness(L, R, kRate), join / (double)kRate);
+    return out == "-" || writeWav(out, L, R);
 }
 
 // Starter `card` as PROJECTS starts it: on the kit described, when it names that one and `kits` is true, else on its factory kit. A line for the
@@ -413,8 +414,9 @@ int main() {
             ok = (bool)(in >> a >> b >> v);
             if (ok) fxValues(kit.fx, a, 0)[b] = (int16_t)v;
         } else if (op == "sound") {
-            int unit = 0, role = 0, voices = 1, trim = 0;
+            int unit = 0, role = 0, voices = 1, trim = 0, preset = -1;
             ok = (bool)(in >> a >> unit >> role >> voices >> trim) && a >= 0 && a < cap::kLanes;
+            if (!(in >> preset)) preset = -1;   // (none: the lane goes by its role)
             if (ok) {
                 s = &kit.sounds[a];
                 makeSound(*s, (core::UnitId)unit, engines::paramsOf);
@@ -424,7 +426,7 @@ int main() {
                     defaultLanePages(audio::sounds::pagesOf(*s));
                     memcpy(audio::sounds::pagesOf(*s)[PG_GLOB], synth[PG_GLOB], sizeof synth[PG_GLOB]);
                 }
-                s->preset = -1;
+                s->preset = (int16_t)preset;
                 s->role = (uint8_t)role;
                 s->voices = (uint8_t)voices;
                 s->trim = (int16_t)trim;
