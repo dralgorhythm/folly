@@ -475,6 +475,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     float samplerFader(int p) const { return partGain_[p] * (sounds::synthPages(*pj_, p)[app::PG_GLOB][0] / 127.0f); }   // LEVEL, and GLOB.MASTER of older projects
     float samplerGain_[app::kSounds][2] = {};   // count-ok: left, right. The gains a plain sampler lane was last mixed at
     fx::FxLimit limit_;             // the last thing on the mix, after MAIN (last here too: render()'s offsets stay)
+    void newSong();
+    void hearSong(const float* left, const float* right, int frames);
     Loudness loud_;                 // how loud the song plays, for the next one to match
     float matchGain_ = 1.0f;        // Transport::song.match as a gain
     int8_t matched_ = 0;
