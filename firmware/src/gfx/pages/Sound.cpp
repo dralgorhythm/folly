@@ -2,6 +2,7 @@
 #include "gfx/HitFace.h"
 #include "gfx/PrismFace.h"
 #include "gfx/pages/Page.h"
+#include "gfx/scenes/Scene.h"
 
 namespace gfx::page {
 
@@ -137,7 +138,11 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         const engines::PageDef* pages = enginePages(so.engine, &np);
         int16_t v[cap::kSoundParams];
         shownParams(ui.pattern(), pos, so, v, nd);
-        if (enginePageOf(page) < np && drawHitFace(cv, pages[enginePageOf(page)], HitFaceIn{so.engine, v, f.tp.playing != 0, f.hitAgeMs, acc, &ui.samples()})) return;
+        if (enginePageOf(page) < np) {
+            const HitFaceIn in{so.engine, v, f.tp.playing != 0, f.hitAgeMs, acc, &ui.samples()};
+            if (const SceneDraw scene = sceneOf(so.engine, pages[enginePageOf(page)])) { scene(cv, in, kPartHex[ui.part()]); return; }
+            if (drawHitFace(cv, pages[enginePageOf(page)], in)) return;
+        }
     }
     constexpr int kGridRows = 6;   // the faint rules behind the picture, as drawSound's
     for (int i = 1; i < kGridRows; ++i) cv.fill(0, T + H * i / kGridRows, W, 1, 0x241e19);
