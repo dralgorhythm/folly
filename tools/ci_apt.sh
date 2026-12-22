@@ -12,7 +12,9 @@ arm=0
 [ "$1" = arm ] && { arm=1; set -- $ARM; }
 wheel() { python3 -m pip install -q --break-system-packages --no-deps "$@" "$UNICORN"; }
 if [ $arm = 1 ] && [ -f "$KEEP/complete" ]; then
-    if sudo apt-get install -y --no-install-recommends "$KEEP"/*.deb && wheel --no-index --find-links "$KEEP"; then exit 0; fi
+    # no sources and no lists: apt would otherwise fetch the same version from the mirror
+    if sudo apt-get -o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts=/dev/null -o Dir::State::Lists="$(mktemp -d)" \
+            install -y --no-install-recommends "$KEEP"/*.deb && wheel --no-index --find-links "$KEEP"; then exit 0; fi
     echo "::warning::.arm-debs did not install: using the network"
 fi
 get() { sudo timeout -k 10 180 apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 "$@"; }
