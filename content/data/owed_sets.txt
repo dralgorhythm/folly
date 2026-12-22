@@ -5,10 +5,3 @@ card M26
 card M27
 card M28
 card M29
-effect AMP SIM BASS
-effect AMP SIM CLEAN
-effect CHORUS
-effect PUNCH FILTER
-effect PUNCH REPEAT
-effect PUNCH TAPE
-effect REVERB HALL

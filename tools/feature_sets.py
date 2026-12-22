@@ -12,7 +12,7 @@ The features come from the firmware, so a new row is covered with nothing to edi
     engine E LIST VALUE   a card preset or built-in sound that uses the value
     engine E KNOB         one that sets the knob clearly off its default (CLEAR of its range)
     colour KNOB           the same, for COLOUR
-    effect E [MODEL]      a kit that lands with it, or a preset that carries it
+    effect E [MODEL]      a kit that lands with it
     world W               a Starter or the demo plays it (a world preset is an example itself: `list` names those nobody plays, and none is owed)
     card KEY              a Starter or the demo has it in its hand
 A setting counts only where it can be heard (NEEDS: a filter 2 knob on a sound whose filter 2 is off shows nothing).
@@ -28,7 +28,8 @@ OWED = os.path.join(REPO, "content", "data", "owed_sets.txt")
 CARD_KITS = os.path.join(REPO, "content", "kits", "card.json")
 DEMO = os.path.join(REPO, "firmware", "src", "app", "DemoSet.cpp")
 CLEAR = 0.05   # of the knob's range: less than that is a trim, not a setting anyone hears
-WITH_MODELS = {"DELAY", "REVERB", "AMP SIM", "PUNCH"}   # the effects that come in models: one read without any is a fault of the reader here
+WITH_MODELS = {"DELAY", "REVERB", "PUNCH"}   # the effects that come in models: one read without any is a fault of the reader here
+NO_PAGE = ("SENDS", "SLOTS", "AMP SIM")   # no effect of their own; and the amp, which has no page: a sound translated from the old engine carries it
 NOT_A_CHOICE = {"colour LEVEL", "colour PAN", "engine GRAIN SAMPLE"}   # the loudness trim, the lane's place, and a sample's number
 # a knob -> the knob that has to be off its default for it to be heard, by the start of its name
 NEEDS = {"PRISM": {"LFO DEPTH": None, "LFO ": "LFO DEPTH", "F2 TYPE": None, "F2 ": "F2 TYPE", "STACK ": "STACK", "O2 LEVEL": None, "O2 ": "O2 LEVEL", "RING": "O2 LEVEL"},
@@ -76,17 +77,14 @@ def effects(fw):
     words = {m.group(1): re.findall(r'"([^"]+)"', m.group(2)) for m in re.finditer(r"const char\* const (\w+)\[\] = \{([^}]*)\}", text)}
     tables = {m.group(1).upper(): words[m.group(2)] for m in re.finditer(r'FxParamDef k(\w+)\[\w+\] = \{\s*LST\("MODEL", (\w+)', text)}
     models = {e: [r[0] for r in rows] for e, rows in fw["fx_models"].items()}
-    return {n: models.get(n) or [w for w in tables.get(n.split()[0], []) if w != "OFF"] for n in names if n not in ("SENDS", "SLOTS")}
+    return {n: models.get(n) or [w for w in tables.get(n.split()[0], []) if w != "OFF"] for n in names if n not in NO_PAGE}
 
 
-def effect_sets(effs, kits, presets):
+def effect_sets(effs, kits):
     out, fxs = {}, [k["fx"] for k in kits if k.get("fx")]
-    amp = effs.get("AMP SIM", [])
     for effect, models in effs.items():
         default = "PLATE" if effect == "REVERB" else (models or [None])[0]   # a kit that names the effect and no model lands on it (fx/FxModels.h)
         landed = [fx[effect].get("MODEL", default) for fx in fxs if effect in fx] + [None for fx in fxs if effect in fx.get("SLOTS", {}).values()]
-        if effect == "AMP SIM":
-            landed += [amp[p["amp"][0] - 1] for p in presets if p["mask"] & 8 and 0 < p["amp"][0] <= len(amp)]
         for m in models or [None]:
             out[f"effect {effect}" + (f" {m}" if m else "")] = sum(x == m for x in landed)
     return out
@@ -141,7 +139,7 @@ def read():
 
 def shown(t):
     """{feature: how many examples it has}."""
-    return {**engine_sets(t["engs"], t["colour"], t["presets"]), **effect_sets(t["effs"], t["kits"], t["presets"]), **deck_sets(t["world"], t["cards"], t["demo"])}
+    return {**engine_sets(t["engs"], t["colour"], t["presets"]), **effect_sets(t["effs"], t["kits"]), **deck_sets(t["world"], t["cards"], t["demo"])}
 
 
 def owed_lines():
