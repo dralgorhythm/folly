@@ -14,9 +14,9 @@ static const char* const kCab[] = {"OFF", "1X12", "2X12", "4X12"};
 static const char* const kPunchModelNames[] = {"FILTER", "REPEAT", "TAPE"};
 static const char* const kSlotEffectNames[] = {"DELAY", "REVERB", "CHORUS"};
 
-#define LIN(n, u, a, b, d) {n, FxUnit::u, false, a, b, d, nullptr, 0}
-#define EXP(n, u, a, b, d, ...) {n, FxUnit::u, true, a, b, d, nullptr, 0, ##__VA_ARGS__}   // (a sixth argument: the top stop's word)
-#define LST(n, l, d) {n, FxUnit::List, false, 0, 0, d, l, (int8_t)(sizeof(l) / sizeof(l[0]))}
+#define LIN(n, u, a, b, d) {n, FxUnit::u, false, 0, a, b, d, nullptr}
+#define EXP(n, u, a, b, d, ...) {n, FxUnit::u, true, 0, a, b, d, nullptr, ##__VA_ARGS__}   // (a sixth argument: the top stop's word)
+#define LST(n, l, d) {n, FxUnit::List, false, (int8_t)(sizeof(l) / sizeof(l[0])), 0, 0, d, l}
 
 static const FxParamDef kDelay[kFxParams] = {
     LST("MODE", kDelayMode, 3), EXP("TIME", Ms, 20, 1000, 300), LIN("FEEDBACK", Pct, 0, 95, 40), EXP("TONE", Hz, 500, 12000, 5000),
@@ -54,10 +54,10 @@ static constexpr auto kDelayNames = namesOf(fx::kDelayModels);
 static constexpr auto kReverbNames = namesOf(fx::kReverbModels);
 static constexpr int kReverbDefault = fx::kReverbDefaultModel;   // PLATE
 static const FxParamDef kDelayModel[2] = {   // count-ok: MODEL, CHARACTER
-    {"MODEL", FxUnit::List, false, 0, 0, 0, kDelayNames.v, (int8_t)fx::kDelayModelCount},
+    {"MODEL", FxUnit::List, false, (int8_t)fx::kDelayModelCount, 0, 0, 0, kDelayNames.v},
     LIN("CHARACTER", Pct, 0, 100, 100.0 * fx::kDelayModels[0].characterDef)};
 static const FxParamDef kReverbModel[2] = {   // count-ok: MODEL, CHARACTER
-    {"MODEL", FxUnit::List, false, 0, 0, kReverbDefault, kReverbNames.v, (int8_t)fx::kReverbModelCount},
+    {"MODEL", FxUnit::List, false, (int8_t)fx::kReverbModelCount, 0, 0, kReverbDefault, kReverbNames.v},
     LIN("CHARACTER", Pct, 0, 100, 100.0 * fx::kReverbModels[kReverbDefault].characterDef)};
 static const FxParamDef kPunch[kPunchValues] = {LST("MODEL", kPunchModelNames, 0), LIN("PUNCH", Pct, -100, 100, 0), LIN("RESO", Pct, 0, 100, 20), LIN("WIDTH", Pct, 0, 200, 100)};
 static const FxParamDef kSlots[kSlotValues] = {LST("SLOT A", kSlotEffectNames, 0), LST("SLOT B", kSlotEffectNames, 1)};
@@ -96,13 +96,13 @@ double fxReal(const FxParamDef& d, int v) {
     if (d.list) return v;
     v = v < 0 ? 0 : v > 127 ? 127 : v;
     const double t = v / 127.0;
-    return d.exp ? d.a * powf((float)(d.b / d.a), (float)t) : d.a + (d.b - d.a) * t;
+    return d.exp ? (double)d.a * powf(d.b / d.a, (float)t) : d.a + (double)(d.b - d.a) * t;
 }
 
 int fxDefault(int view, int i) {
     const FxParamDef& d = fxDef(view, i);
     if (d.list) return (int)d.defReal;
-    const double t = d.exp ? logf((float)(d.defReal / d.a)) / logf((float)(d.b / d.a)) : (d.defReal - d.a) / (d.b - d.a);
+    const double t = d.exp ? logf(d.defReal / d.a) / logf(d.b / d.a) : (d.defReal - d.a) / (d.b - d.a);
     const int v = (int)floor(t * 127.0 + 0.5);
     return v < 0 ? 0 : v > 127 ? 127 : v;
 }
