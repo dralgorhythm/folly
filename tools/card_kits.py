@@ -16,7 +16,7 @@ order, then the extra lanes), about, fx (as a factory kit's: tools/starters.py),
     sample           "FOLDER/File.wav" of a pack: a sampler lane, `set` its pages' knobs ("SAMPLE PITCH", "SLICE MODE": app/Params.cpp)
     colour           COLOUR's values over the preset's, never LEVEL (that is the player's fader) or PAN
     level            the sound's loudness match, 0.1 dB (Sound::trim), set by `trim`
-Rules: loudness (tools/phrase_level.py's measure) within 3 dB of the role's target (content/engines/presets.json "phrase_targets"; a break has its own, "break_target" here); peaks
+Rules: loudness (tools/phrase_level.py's measure) within 3 dB of the role's target (content/engines/presets.json "targets"; a break has its own, "break_target" here); peaks
 at most 0 dBFS; a kit's samples at most 1.5 MB, each at most 1.5 s but for the break; the voices fit the pool; no more kits than the device
 holds (core/Capacity.h kKitBank, less two left for the player's own). All is read through tests/build/card_kit (tests/app/card_kit.cpp).
 """
@@ -40,7 +40,7 @@ class Source:
     def __init__(self):
         self.engines, self.colour = presets.engines()
         self.presets = {p["id"]: p for p in json.load(open(presets.DATA))["presets"]}
-        self.targets = json.load(open(presets.DATA))["phrase_targets"]
+        self.targets = json.load(open(presets.DATA))["targets"]
         self.fw = starters.firmware()
         self.starters = {c["key"]: c for c in starters.starters(json.load(open(starters.DECK)))}
         factory = json.load(open(starters.KITS))

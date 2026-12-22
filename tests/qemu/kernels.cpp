@@ -588,21 +588,36 @@ app::Transport cardTp;
 audio::Instrument* cardInst = nullptr;
 app::Project cardPj __attribute__((section(".sdram")));
 constexpr int kCardSlots = 3, kCardFrom = 2200, kCardRuns = 300;   // blocks: the second slot's downbeat is at 2363
-void cardPrepare() {
-    stressScene();
-    app::makeStressProject(cardPj);
+void cardScene(uint16_t id) {
     cardPj.grounds[0].bars = 1;
     cardPj.rowLen = 0;
     cardPj.nRowEvents = 0;
     cardPj.rowLoop = false;
     for (int i = 0; i < kCardSlots; ++i) app::rowSlotInsert(cardPj, i, 0);
-    app::rowEventAdd(cardPj, 1, 0, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, app::cardId("D07")});
+    app::rowEventAdd(cardPj, 1, 0, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, id});
+    delete cardInst;   // (stress.card's, when this is stress.replay: the emulated board has no room for one more)
     cardInst = new audio::Instrument;
     cardInst->init(44100.0, cardPj, cardTp, stressLib);
     cardTp.startRow = 0;
     cardTp.songPlaying = 1;
     cardTp.playing = 1;
     cardTp.playGen = 1;
+}
+void cardPrepare() {
+    stressScene();
+    app::makeStressProject(cardPj);
+    cardScene(app::cardId("D07"));
+}
+// stress.replay: the same song when a card makes every lane repeat its last bar: the landing, and the steps read from the hit ring after it.
+void replayPrepare() {
+    stressScene();
+    app::makeStressProject(cardPj);
+    app::MintedCard& m = cardPj.minted[0];
+    m.id = app::kMintBase;
+    m.slot = (uint8_t)app::CardSlot::When;
+    m.nFx = 1;
+    m.fx[0] = app::MintFx{(uint8_t)app::CardDo::Replay, (uint8_t)app::CardTarget::All, 0, 0, 1, 0};
+    cardScene(app::kMintBase);
 }
 void cardBlock() {
     cardInst->prebuild();
@@ -848,6 +863,7 @@ const Kernel kKernels[] = {
     {"stress.songkit", songKitPrepare, songKitBlock, kSongKitRuns, true, kSongKitFrom},
     {"stress.card", cardPrepare, cardBlock, kCardRuns, true, kCardFrom},
     {"stress.knobs", knobsPrepare, knobsBlock, kStressRuns, true, 450},
+    {"stress.replay", replayPrepare, cardBlock, kCardRuns, true, kCardFrom},
     {"hold.longest", holdPrepare, holdRun, 1, true, 0, &holdLongest},
     {"sampler.voice", [] { samplerPrepare(false); }, samplerRun},
     {"sampler.grit", [] { samplerPrepare(true); }, samplerRun},

@@ -61,6 +61,8 @@ class KnobHand {
             if (tp_.cards.moved != carded_ && tp_.cards.added(pj_, p + off)) return;   // (a card came in the middle of it: whose change it is, nobody can say)
             SongKnob k;
             if (!knobAt(pj_, ground_, off, k)) { if (rec) w = NotKept; return; }
+            if (!temp && tp_.temp.pedal)   // (taken from a pedal: home is where the pedal had it from)
+                for (int i = 0; i < tp_.temp.n; ++i) if (tp_.temp.e[i].off == off && tp_.temp.e[i].put == was) was = tp_.temp.e[i].home;
             if (!temp && !knobs_.turned(k, (uint32_t)off, was, rec)) { w = Full; return; }
             if (rec) keep(k, valueAt(p + off, wide) - tp_.cards.added(pj_, p + off));
         };
@@ -85,16 +87,24 @@ class KnobHand {
     DBOY_COLD void tempWatch() {
         if (tp_.temp.landed == landed_) return;
         landed_ = tp_.temp.landed;
+        homes(true, 1);   // (the line it landed on has been read)
+    }
+    // A pedal is about to let go of what it holds, at once.
+    DBOY_COLD void pedalRests(bool rec) { homes(rec, 0); }
+
+   private:
+    void homes(bool rec, uint32_t read) {   // what TEMP holds goes home in the take, if the take has it
         if (!tempKept_) return;
         tempKept_ = false;
+        if (!rec) return;
         int slot;
         uint32_t step;
         if (!place(slot, step)) return;
-        step = step ? step - 1 : 0;   // (the line it landed on has been read)
+        step = step > read ? step - read : 0;
         for (int i = 0; i < tp_.temp.n; ++i) {
             const TempEdit& e = tp_.temp.e[i];
             SongKnob k;
-            if (e.off == kTempVoid || !knobAt(pj_, ground_, e.off, k)) continue;
+            if (!tempMine(pj_, tp_.temp, e) || !knobAt(pj_, ground_, e.off, k)) continue;
             const void* at = reinterpret_cast<const uint8_t*>(&pj_) + e.off;
             const int add = tp_.cards.added(pj_, at);
             if (e.glide && tp_.temp.gliding) put(slot, step, k, valueAt(at, e.wide) - add);
@@ -102,7 +112,6 @@ class KnobHand {
         }
     }
 
-   private:
     uint32_t kits() const { return tp_.songKit.moved + tp_.kit.landed; }   // (one that came in the middle of a turn: every knob is another's)
     void keep(const SongKnob& k, int value) {
         int slot;

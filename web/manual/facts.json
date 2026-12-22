@@ -255,7 +255,9 @@
   {"suit": "Move", "slot": "WHAT", "bars": 0, "name": "Other Weather", "line": "Same tune, stranger sky.", "plain": "Sets the scale to LYDIAN."},
   {"suit": "Move", "slot": "WHAT", "bars": 0, "name": "Late to the Story", "line": "Come in at chapter two.", "plain": "Starts the chords one slot later. The first comes last."},
   {"suit": "Move", "slot": "WHAT", "bars": 0, "name": "Stay Here", "line": "One chord. Look out of the window.", "plain": "Holds the first chord of the progression."},
-  {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "The Way Home", "line": "Hold the fill. Let go. There it is.", "plain": "Turns TURNAROUND on: a held FILL ends on the V."}
+  {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "The Way Home", "line": "Hold the fill. Let go. There it is.", "plain": "Turns TURNAROUND on: a held FILL ends on the V."},
+  {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "Say That Again", "line": "Whatever just happened, happen again.", "plain": "Repeats what the busiest lane played in the last 4 bars."},
+  {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "Broken Telephone", "line": "Pass it along. It arrives wrong.", "plain": "Repeats the busiest and highest lanes' 2 bars, out of order."}
 ],
 "errors": {
   "AgainReplaces": " +  AGAIN REPLACES @",
@@ -298,6 +300,7 @@
   "NameTaken": "NAME ALREADY TAKEN",
   "CannotSaveThat": "CANNOT SAVE THAT",
   "PresetUnreadable": "PRESET UNREADABLE",
+  "ShiftForSynth": " + TYPE: SYNTH LANE",
   "ShiftChangesInstrument": " + TURN CHANGES TYPE",
   "LetGoOfTemp": "LET GO OF TEMP FIRST: LEFT S",
   "KitTookTweak": "THE NEW SOUNDS LET YOUR TWEAK GO",

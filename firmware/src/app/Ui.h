@@ -347,6 +347,8 @@ class Ui : public Panel, public ViewSource {
     uint16_t mixGroup() const;   // MIX: the lanes a lane's knob turns together, 0: only the one selected
     const HomeBar* homeOf(const Bind& b) const;
     void songHomes(const Bind b[8], float home[8]) const;   // the same for the knobs the song holds   // count-ok: the eight knobs
+    float placeOf(const Bind& b, float* stop) const;   // where a knob stands, 0..1, and how far off its next stop is; < 0: it has no place
+    void cardHomes(const Bind* b, float* out) const;
     float homeBar(const Bind& b) const;   // where a knob that is away from home goes back to, as its bar shows it; < 0: it is home
     void gestures(UiFrameState& f) const;
     void kitSettles();
@@ -379,9 +381,11 @@ class Ui : public Panel, public ViewSource {
     bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller
     void learnFrom(int cc, int channel);
     MorphHold morph_;           // MORPH (app/Learned.h): what the last TEMP hold turned
-    bool morphing_ = false;     // the pedal holds TEMP, not the key
+    int morphAt_ = 0;           // where the pedal is, while it holds TEMP
+    int groundNow() const { return tp_.pat < kGrounds ? tp_.pat : 0; }
     int8_t morphWant_ = -1;     // the pedal's last word, not acted on yet (-1: none)
     void morphTo(int cc);
+    void stepWritten(const StepCore& st);   // a hand put a step on or off: says so when the lane plays something else and it will not be heard
     void noteKey(int key);
     void throwSet(int lane, int slot, bool on);
     uint32_t laneDownAt_ = 0;

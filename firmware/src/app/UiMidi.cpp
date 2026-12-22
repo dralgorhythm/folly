@@ -51,22 +51,21 @@ void Ui::midiKnobs() {
 }
 
 // The pedal leaves its rest: TEMP is held, by it. It moves: every value goes that far. Back at its rest the hold is let go, on TEMP LAND's line, with
-// everything home already. While the TEMP key is down the hold is the hand's, and the pedal waits.
+// everything home already. Nothing waits for it, and it is no gesture: the song is what it is with the pedal at rest. While the TEMP key is down the hold is the hand's, and the pedal waits.
 void Ui::morphTo(int cc) {
     const bool rest = cc <= MorphHold::kRest;
-    if (!morphing_ && (rest || temp_.held())) return;
-    if (!morphing_ && !morph_.count()) { say(Toast::NothingToMorph); return; }
-    touched();
-    undo_.begin(clock_.nowMs(), midiRun(midi::Ctl::Morph, 0));
-    undo_.name("MORPH");
-    if (!morphing_) {
-        morphing_ = true;
+    const auto gone = [this](uint32_t off) { morph_.drop(pj_, groundNow(), off); };
+    morphAt_ = cc;
+    if (!temp_.byPedal()) {
+        if (rest || temp_.held()) return;
+        if (!morph_.count()) { say(Toast::NothingToMorph); return; }
         homeCount_ = 0;
-        temp_.press();
+        morph_.starts();
+        temp_.pedalPress(pj_);
         say(Toast::Morphing);
     }
-    tempTurn(nullptr, rest ? 0 : cc, nullptr);
-    if (rest) { morphing_ = false; tempUp(); }
+    if (rest) { hand_.pedalRests(taking()); temp_.pedalRests(pj_, groundNow(), gone); tempUp(); }
+    else { temp_.theirs(pj_, groundNow(), gone); tempTurn(nullptr, cc, nullptr); }
     dirty();
 }
 
@@ -86,7 +85,8 @@ bool Ui::learnTurn(const Bind& bd, int d, const char* name) {
     int n = 0;
     for (int way = signOf(d), tries = 0; !n && tries < 2; way = -way, ++tries) {   // count-ok: there and back
         tempTurn(&bd, way, nullptr);
-        n = temp_.moved(pj_, g, e);
+        n = 0;
+        temp_.eachMoved(pj_, g, [&](const TempEdit& m) { if (!n++) e = m; });   // (one: what this knob is)
     }
     learnKnob_ = n == 1 ? knobAt(pj_, g, e.off) : KnobRef{};
     dirty();

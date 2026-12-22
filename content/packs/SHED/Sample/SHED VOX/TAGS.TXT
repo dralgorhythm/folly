@@ -1,4 +1,4 @@
-Choir Oh.wav	PAD	60	-14.8	-	1.630	1.5
+Choir Oh.wav	PAD	60	-14.8	-	1.630	2.0
 Choir Ah.wav	PAD	60	-14.2	-	1.647	1.5
 Low Hum.wav	PAD	48	-15.1	-	1.544	3.5
 Far Voice.wav	LEAD	60	-14.7	-	1.530	1.5
