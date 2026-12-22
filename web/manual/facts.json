@@ -276,7 +276,8 @@
   {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "The Way Home", "line": "Hold the fill. Let go. There it is.", "plain": "Turns TURNAROUND on: a held FILL ends on the V."},
   {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "Say That Again", "line": "Whatever just happened, happen again.", "plain": "Repeats what the busiest lane played in the last 4 bars."},
   {"suit": "Move", "slot": "WHEN", "bars": 0, "name": "Pass It On", "line": "By the last one it means something else.", "plain": "Repeats the busiest and highest lanes' 2 bars, out of order."},
-  {"suit": "Starter", "slot": "", "bars": 0, "name": "Last Carousel", "line": "Somebody forgot to switch it off.", "plain": "A music box turns under a slow tune. 84 BPM, swung hard."}
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Last Carousel", "line": "Somebody forgot to switch it off.", "plain": "A music box turns under a slow tune. 84 BPM, swung hard."},
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Vending Machine", "line": "It took your coins and sang about it.", "plain": "A blown saw hook over a pumping kick. 160 BPM, straight."}
 ],
 "errors": {
   "ShowAgain": " AGAIN PLAYS THE DEMO",
@@ -347,7 +348,7 @@
   "undos": 256,
   "amps": 2,
   "song slots": 30,
-  "starters": 13,
+  "starters": 14,
   "hand": 10,
   "own cards": 8,
   "card moves": 6

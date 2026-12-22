@@ -96,6 +96,24 @@ void Panel::switchEngine(int ln, bool sampler) {
     undo_.beside.loaded[ln] = -1;
 }
 
+bool Panel::rootMoves(int ln, const Sound& to) const {
+    const Sound& was = pj_.sounds[ln];
+    return isSoundRole(to.role) && (to.role != was.role || homeRoot(to.role, to.engine, to.params, engines::paramsOf) != homeRoot(to.role, was.engine, was.params, engines::paramsOf));
+}
+
+void Panel::rootFollows(int ln, const Sound& to, bool empty) {
+    if (!rootMoves(ln, to)) return;
+    const Sound& was = pj_.sounds[ln];
+    const bool part = to.role != was.role;
+    const int home = homeRoot(to.role, to.engine, to.params, engines::paramsOf), by = home - homeRoot(to.role, was.engine, was.params, engines::paramsOf);
+    for (Ground& g : pj_.grounds) {
+        LaneHead& h = g.lanes[ln];
+        if ((part && (Follow)h.pitch == Follow::Free) || (empty && lanePlaysOn(pj_, g, ln))) continue;   // (a hand has said FREE: ROOT is that hand's too)
+        if (part) h.gate = roleDesc(to.role).gate;
+        h.root = (uint8_t)(part ? home : clampi(h.root + by, lim::kRoot.lo, lim::kRoot.hi));
+    }
+}
+
 const PhraseBank& Panel::phrases() const {
     if (const PhraseBank* b = card_.phrases()) return *b;
     static PhraseBank factory;   // (a host without a card: built on first use, on the heap, never on the board)

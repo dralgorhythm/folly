@@ -107,6 +107,7 @@ void BrowseMode::loadKit(bool now) {
     lab.add("KIT ").add(name);
     p_.undoing().name(lab.c_str(), true);    // (stopped, it is on at once: the locks of the engines that go, in every Ground)
     p_.undoing().lands(lab.c_str(), true);
+    if (!tp.playing) for (int i = 0; i < kSounds; ++i) p_.rootFollows(i, kit_.sounds[i], true);   // (a song just begun: its lanes play where the kit's sounds do)
     const KitPost r = postKitSwap(pj, tp, p_.engine(), kit_, now ? core::LandGrid::Step : core::LandGrid::Bar);
     if (r != KitPost::Posted && r != KitPost::Landed) {
         p_.say(r == KitPost::Full ? Toast::TooManyWaiting : Toast::KitLanding);
@@ -295,11 +296,16 @@ void BrowseMode::load() {
         lab.add("PRESET ON LANE ").num(pi + 1);
         FxSettings nf = pj.fx;
         int16_t sends[kSends];
+        Sound now = so;   // the lane's sound as it will be
+        now.engine = to;
+        applyPresetSound(to, now.params, now.colour, it, &now.trim);
+        now.role = isSoundRole((uint8_t)presetRole(it)) ? (uint8_t)presetRole(it) : 0;
         applyPresetFx(nf, pi, it, sends, sendsInUse(pj, pi));   // worked out outside the hold: the audio is held only for the copy
-        p_.undoing().name(lab.c_str(), other);
+        p_.undoing().name(lab.c_str(), other || p_.rootMoves(pi, now));
         {   // the engine, its values, COLOUR, the sends and the amp change together (the audio reads them every block)
             const AudioHold hold(p_.engine());
             laneSoundGoes(p_.transport(), pi);
+            p_.rootFollows(pi, now, false);
             if (other) v10::setEngine(pj, pi, to, engines::paramsOf);   // (the lane's locks of the old engine's values go, as switching engines does)
             applyPresetSound(so.engine, so.params, so.colour, it, &so.trim);
             pj.fx = nf;
@@ -311,7 +317,7 @@ void BrowseMode::load() {
             trimmed = fitVoicesToBudget(pj, pi) < presetVoices(it);
         }
         so.preset = (int16_t)it;
-        so.role = isSoundRole((uint8_t)presetRole(it)) ? (uint8_t)presetRole(it) : 0;   // (what it plays now: its role alternates follow it)
+        so.role = now.role;   // (what it plays now: its role alternates follow it)
         p_.undoing().beside.loaded[pi] = (int16_t)it;
         p_.engine().wavesChanged();   // a bank it plays is loaded now, not at the next sweep
         if (other) p_.ensurePage();

@@ -180,7 +180,7 @@ DBOY_COLD void Instrument::takeRequests() {
                 break;
             }
             case ReqPreview: {
-                // three notes in the project key, as the preset will sound once loaded, whatever its engine; the part is not changed
+                // three notes in the project key, where its role plays (as it will sound once loaded), whatever its engine; the part is not changed
                 endPreview();   // a preview still sounding is let go first
                 const int p = r.part;
                 if (p >= kSounds || snd::sampler(*pj_, p) || !presetReady(r.a)) break;   // its file was read by presetLoad (main loop) before the request
@@ -196,7 +196,7 @@ DBOY_COLD void Instrument::takeRequests() {
                 if (loadFn_ && loadFn_() > 0.65f) previewFx_ = res_.fx();
                 previewFxUntil_ = 0;
                 previewPart_ = previewOut_ = p;
-                const int root = 48 + pj_->key, third = scaleHas(pj_->scale, 3) && !scaleHas(pj_->scale, 4) ? 3 : 4;
+                const int root = laneTonic(homeRoot(presetRole(r.a), presetEngine(r.a), previewValues_, engines::paramsOf), pj_->key), third = scaleHas(pj_->scale, 3) && !scaleHas(pj_->scale, 4) ? 3 : 4;
                 const int notes[3] = {root, root + third, root + 7};
                 for (int k = 0; k < 3; ++k) {
                     preview_[k].midi = (int8_t)scaleNote(notes[k], pj_->key, pj_->scale);
