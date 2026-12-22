@@ -134,8 +134,11 @@ class HostServices : public app::Services {
         app::headerInfo(h, out);
         return true;
     }
+    int notOurs = -1;   // a slot with another firmware's file in it
     bool saveSlot(int slot, const app::Project& pj) override {
-        if (saveFails || pulled) return false;
+        if (slot == notOurs) cardFault = app::Toast::SlotNotOurs;
+        if (saveFails || pulled || slot == notOurs) return false;
+        cardFault = app::Toast::None;
         const HeapOpen own;
         MemSink sink;
         if (!app::writeProject(pj, sink, lib)) return false;
