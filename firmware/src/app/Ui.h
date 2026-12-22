@@ -199,7 +199,7 @@ class Ui : public Panel, public ViewSource {
     }
     bool browseKits() const { return browseMode_.kits(); }                             // BROWSE lists KITS
     const char* browseKitName(int row) const { return browseMode_.kitName(row); }
-    bool browseKitOnCard(int row) const { return browseMode_.kitOnCard(row); }
+    const char* browseKitSub(int row) const { return browseMode_.kitSub(row); }       // its second line: whose kit it is, or KEEP AS KIT
     int browseKitOn() const { return browseMode_.kitOn(); }                             // the KITS row last swapped in (-1: none)
     bool browseKitWaiting() const { return browseMode_.kitWaiting(); }                 // ... and it has not landed yet
     bool browseAlts() const { return browseMode_.alts(); }                             // BROWSE lists the lane's ALTERNATES (role scroll)
