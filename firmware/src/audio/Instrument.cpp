@@ -264,10 +264,11 @@ void Instrument::syncParts() {
     snd::setAmpHeld(*pj_, fx_.ampHeld());   // which parts' amps run (the cost of an amp waiting for a slot is nothing)
     const uint8_t heldMoved = snd::ampHeld(*pj_) ^ seenHeld_;
     seenHeld_ = snd::ampHeld(*pj_);
-    // the parts whose values moved since the last block (eff is now this block's). A pedal can move an engine's knob on every lane at once: a lane
-    // a block follows it, and none in a block that starts a step's notes
+    // the parts whose values moved since the last block (eff is now this block's). A pedal can move an engine's knob on every lane at once: until
+    // all have followed it, a lane a block does, and none in a block that starts a step's notes. (Not while it is parked: a song's own knobs keep their line)
     const bool busy = nev_ > 0 || (seq_ && seq_->lineAhead((int)blockFrames_));
-    const uint32_t moved = res_.recompose(!tp_->temp.pedal ? kSounds : busy ? 0 : 1);
+    const uint32_t moved = res_.recompose(!tp_->temp.spread ? kSounds : busy ? 0 : 1);
+    if (tp_->temp.spread && !res_.waiting()) tp_->temp.spread = 0;
     for (int i = 0; i < kSounds; ++i) {
         const uint8_t amp = (uint8_t)snd::ampModel(*pj_, i);
         const int16_t trim = pj_->sounds[i].trim;

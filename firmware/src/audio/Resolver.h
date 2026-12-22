@@ -72,6 +72,7 @@ class Resolver {
     // turn. A patch each is the dearest thing a turn does, and a pedal can turn a knob on every lane at once.
     uint32_t recompose(int patches = kSounds) {
         uint32_t changed = 0;
+        waiting_ = false;
         for (int k = 0, s = patches < kSounds ? turn_ : 0; k < kSounds; ++k, s = s + 1 < kSounds ? s + 1 : 0) {
             const Word* b = words(base_[s]);
             Word* e = words(eff_[s]);
@@ -80,7 +81,7 @@ class Resolver {
             for (int w = 0; w < kWatched; ++w) any |= b[w] ^ e[w];   // (the main loop cannot run inside the interrupt: base holds still)
             if (!any) { dirty_[s] = 0; continue; }                   // most blocks: one pass, no branch per word
             if (patches < kSounds && paramsMoved(b, e)) {
-                if (!patches) { dirty_[s] = 0; continue; }
+                if (!patches) { dirty_[s] = 0; waiting_ = true; continue; }
                 --patches;
                 turn_ = s + 1 < kSounds ? s + 1 : 0;
             }
@@ -94,6 +95,7 @@ class Resolver {
         }
         return changed;
     }
+    bool waiting() const { return waiting_; }   // the last recompose left a sound for a later block
     const sounds::Table& eff(int sound) const { return eff_[sound]; }
     // the words of `sound` the last recompose changed (bit w: word w of sounds::Table)
     uint64_t dirty(int sound) const { return dirty_[sound]; }
@@ -238,7 +240,8 @@ class Resolver {
     alignas(4) sounds::Table eff_[kSounds];
     uint64_t dirty_[kSounds] = {};
     volatile uint32_t gen_[kSounds] = {};
-    int turn_ = 0;   // recompose(patches): the sound looked at first
+    int turn_ = 0;           // recompose(patches): the sound looked at first
+    bool waiting_ = false;   // ... and whether one was left
     // the effects overlay: a set of locks per lane (fx(): the higher lane wins)
     struct FxSet { bool on = false; uint8_t part = 0, n = 0; uint32_t token = 0; app::Lock locks[app::kLocksPerStep]; };
     const app::FxSettings* fxBase_ = nullptr;

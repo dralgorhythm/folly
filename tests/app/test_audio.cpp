@@ -498,6 +498,43 @@ static void testColourTurned(SampleLib* lib) {
     ok(a == b && peak > 0.01f, "COLOUR turned under a note sounds the same with its patch left alone");
 }
 
+// A parked pedal holds nobody up: knobs that jump on many lanes as their notes start (a song's) sound as they do without one. Its own move is
+// followed a lane a block, back to its rest too, and then it holds nobody up again.
+static void testPedalParked(SampleLib* lib) {
+    constexpr int kTurned = 4;
+    const auto turn = [](InstRig& r, int v) { for (int i = 0; i < kTurned; ++i) r.pj->sounds[i].params[engines::prism::TIMBRE] = (int16_t)v; };
+    const auto rig = [&](InstRig& r, bool parked) {
+        for (int i = 0; i < kTurned; ++i) { makeSound(r.pj->sounds[i], core::unit::Prism, engines::paramsOf); r.pj->sounds[i].params[engines::prism::SUSTAIN] = 1000; }
+        r.tp.temp.held = r.tp.temp.pedal = parked;
+        r.run(4);
+    };
+    const auto play = [&](bool parked) {
+        InstRig r(lib);
+        rig(r, parked);
+        for (int v : {900, 100, 600}) {
+            turn(r, v);
+            NoteStart ns{};
+            ns.pitch = 48;
+            ns.vel01 = 0.8f;
+            for (int i = 0; i < kTurned; ++i) r.inst->noteOn(ns, i);
+            r.run(40);
+        }
+        return r.L;
+    };
+    const std::vector<float> a = play(false), b = play(true);
+    float peak = 0.0f;
+    for (float v : a) peak = std::fmax(peak, std::fabs(v));
+    ok(a == b && peak > 0.01f, "knobs that jump on four lanes sound the same over a parked pedal");
+    InstRig r(lib);
+    rig(r, true);
+    turn(r, 900);
+    r.tp.temp.spread = 1;
+    r.tp.temp.held = r.tp.temp.pedal = 0;   // (its rest is a move like any other)
+    int blocks = 0;
+    while (r.tp.temp.spread && blocks < 100) { r.run(1); ++blocks; }
+    ok(blocks == kTurned, "a pedal's move is followed a lane a block: " + std::to_string(blocks));
+}
+
 // Effects off for one Ground (M23): Ground 1 with all of them off sounds as a project that uses none, Ground 2 plays them.
 static void testFxOff(SampleLib* lib) {
     const auto render = [&](uint8_t off, bool dry, int ground) {
@@ -3200,6 +3237,7 @@ int main() {
     testBlockClock(&lib);
     testFxOff(&lib);
     testColourTurned(&lib);
+    testPedalParked(&lib);
     testLaneMeters(&lib);
     testReviewFindings(&lib);
     testMidi(&lib);
