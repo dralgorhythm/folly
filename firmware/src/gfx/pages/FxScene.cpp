@@ -273,7 +273,10 @@ static constexpr core::UnitId kUnits[SLOT_EFFECTS] = {core::unit::FxDelay, core:
 static void place(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect) {
     const Backdrop* const cast = views::backdropOf(kUnits[effect] + kCast);
     if (!cast) return;
-    const int16_t* v = fxValues(ui.project().fx, effect, ui.part());
+    int16_t v[kFxValues] = {};
+    const int n = effect == SLOT_CHORUS ? kFxParams : kFxValues;
+    memcpy(v, fxValues(ui.project().fx, effect, ui.part()), sizeof(int16_t) * (size_t)n);
+    ui.easedFx(v, n, effect);
     const uint32_t lane = kPartHex[ui.part()];
     if (effect == SLOT_DELAY) delayLake(cv, ui, f, v, lane, *cast);
     else if (effect == SLOT_REVERB) reverbFjord(cv, f, v, lane, *cast);

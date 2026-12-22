@@ -244,6 +244,22 @@ void Ui::gestures(UiFrameState& f) const {
     songHomes(b, f.home);
 }
 
+bool Ui::handOn() const { constexpr uint32_t kMs = 100; return turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kMs; }
+void Ui::heardNow(int16_t* v, int n) const {
+    const Sound& so = pj_.sounds[ps.sel];
+    int nd = 0;
+    const core::ParamDef* defs = engines::paramsOf(so.engine, &nd);
+    bool moved = false;
+    for (int i = 0; tp_.playing && i < n && i < nd; ++i) v[i] = (int16_t)lroundf(soundMode_.heard(defs[i], i, (float)v[i], moved));
+    ease_.to(v, n, 1u << 31 | (uint32_t)so.engine << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return i >= nd || isChoice(defs[i]); });
+}
+void Ui::easedPage(int16_t* v, int page) const {
+    ease_.to(v, kParamsPerPage, 3u << 30 | (uint32_t)page << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return pageDef(page).p[i].list || pageDef(page).p[i].unit == Unit::Sample; });
+}
+void Ui::easedFx(int16_t* v, int n, int view) const {
+    ease_.to(v, n, 1u << 30 | (uint32_t)view << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return i >= kFxParams || fxDef(view, i).list != nullptr; });
+}
+
 void Ui::chase(UiFrameState& f) const {
     constexpr float kFastest = 1.1f, kSlowest = 0.12f, kPull = 7.0f, kGather = 0.09f;   // bars a second, and the seconds it takes to get to its pace
     const float to = ps.mode == Mode::Sound ? f.cells[0].bar : -1.0f;
@@ -771,6 +787,7 @@ void Ui::start() {
     tp_.startRow = (int8_t)(song ? rowMode_.playFrom() : -1);
     tp_.startAt = -1;
     tp_.songPlaying = tp_.ranSong = song ? 1 : 0;
+    if (song) songKits();
     if (song) songKitStage(pj_, tp_, rowMode_.cursor());
     if (song && !tp_.clockExt) say(Toast::SongFromSlot, rowMode_.cursor() + 1);
     if (onSong() && !pj_.rowLen && recOn() && !tp_.clockExt) {   // no song yet and REC on: what is played is the song, a slot for each Ground (SongDraft)
@@ -1557,6 +1574,7 @@ void Ui::saysLoaded(bool fellBack, int missing, int reset) {
     else if (reset) say(Toast::OldSoundsConverted, reset);
     else say(Toast::Loaded, pj_.name);
     if (reset && (fellBack || missing)) toasts_.then({Toast::OldSoundsConverted, reset});
+    if (const char* kit = slotKitMissing()) toasts_.then({Toast::SlotKitMissing, 0, 0, kit});
 }
 
 // ---- a song chosen while another plays (app/SongSwap.h). Not while a take is being recorded or a song is made by playing it (those stop
@@ -1830,13 +1848,13 @@ void Ui::keepWork(uint32_t now) {
 }
 
 // The song's name, if no slot has it; else with the first number from 2 that none has (PORCH LIGHT, PORCH LIGHT 2, PORCH LIGHT 3).
-void Ui::copyName(Str<16>& out) const {
+void Ui::copyName(const char* of, Str<16>& out) const {
     const auto taken = [&](const char* name) {
         SlotInfo si;
         for (int i = 0; i < kCardSlots; ++i) if (cardSlots_.info(i, si) && !strcmp(si.name, name)) return true;
         return false;
     };
-    out.add(pj_.name);
+    out.add(of);
     if (!taken(out.c_str())) return;
     int stem = out.size();   // the name without the number it may have already
     while (stem > 0 && out.s[stem - 1] >= '0' && out.s[stem - 1] <= '9') --stem;
@@ -1845,7 +1863,7 @@ void Ui::copyName(Str<16>& out) const {
         Str<8> tail;
         tail.ch(' ').num(n);
         out.clear();
-        for (int k = 0; k < stem && k < (int)sizeof(pj_.name) - 1 - tail.size(); ++k) out.ch(pj_.name[k]);
+        for (int k = 0; k < stem && k < (int)sizeof(pj_.name) - 1 - tail.size(); ++k) out.ch(of[k]);
         out.add(tail.c_str());
         if (!taken(out.c_str())) return;
     }
@@ -1868,7 +1886,7 @@ void Ui::saveSlot() {
     const bool had = cardSlots_.info(i, prev);
     Str<16> name;
     // a song keeps its name wherever it goes; a copy beside one of that name gets a number
-    if (pj_.name[0] && strcmp(pj_.name, "PROJECT")) { if (had) name.add(pj_.name); else copyName(name); }
+    if (pj_.name[0] && strcmp(pj_.name, "PROJECT")) { if (had) name.add(pj_.name); else copyName(pj_.name, name); }
     else if (had) name.add(prev.name);
     else name.add("PROJECT ").num(i + 1);
     memset(pj_.name, 0, sizeof(pj_.name));
@@ -1884,6 +1902,39 @@ void Ui::saveSlot() {
     markSaved();
     undo_.saved(i);
     say(had ? Toast::OverwroteSlot : Toast::SavedToSlot, i + 1);
+}
+
+void Ui::copySlot() {
+    SlotInfo si;
+    if (projectMode_.sub() != 0 || slot_ < 0) { say(Toast::PickASlotFirst); return; }
+    if (!cardSlots_.info(slot_, si)) { say(Toast::SlotEmpty, slot_ + 1); return; }
+    tape_ = slot_;
+    say(Toast::SongCopied, si.name);
+}
+
+void Ui::pasteSlot() {
+    SlotInfo si;
+    if (projectMode_.sub() != 0) { say(Toast::PickASlotFirst); return; }
+    if (tape_ < 0 || !cardSlots_.info(tape_, si)) { say(Toast::NoSongCopied); return; }
+    int to = slot_ >= 0 ? slot_ : 0;
+    if (cardSlots_.has(to)) for (to = 0; to < kCardSlots && cardSlots_.has(to); ) ++to;
+    if (to == kCardSlots) { say(Toast::NoEmptySlot); return; }
+    card_.busy(Toast::Loading);
+    int missing = 0;
+    Project& copy = card_.draft();   // (before the read, which is in the same place)
+    const Project* read = card_.peekSlot(tape_, missing);
+    if (!read) { say(Toast::SlotUnreadable, tape_ + 1); return; }
+    if (read != &copy) copy = *read;
+    Str<16> name;
+    copyName(si.name, name);
+    memset(copy.name, 0, sizeof(copy.name));
+    memcpy(copy.name, name.c_str(), name.size() < (int)sizeof(copy.name) - 1 ? (size_t)name.size() : sizeof(copy.name) - 1);
+    if (!card_.saveSlot(to, copy)) { say(cardFailure()); return; }
+    slot_ = to;
+    cardSlots_.refresh(to);
+    if (missing) say(Toast::SamplesMissing, missing);
+    else say(Toast::SavedToSlot, to + 1);
+    dirty();
 }
 
 // CLEAR on a slot asks, and again deletes. What was there stays in memory for one undo: the card keeps no copy, because a rename is the two directory writes the
@@ -2615,6 +2666,21 @@ bool Ui::playsByHand() const {
 }
 
 // A kit that landed: its engine locks in the Grounds that were not playing (app/KitSwap.h).
+// The kits a slot of the song may name: asked of the card when a song first names one (the board reads the rest of its kits then).
+void Ui::songKits() {
+    if (tp_.songKit.bank) return;
+    if (rowNamesKit(pj_) || (tp_.song.other && tp_.song.waits() && rowNamesKit(*tp_.song.other))) tp_.songKit.bank = card_.kits();
+}
+// The first kit the song's slots name that the card has none of, null: none.
+const char* Ui::slotKitMissing() {
+    if (!rowNamesKit(pj_)) return nullptr;
+    const KitBank* bank = card_.kits();
+    for (int s = 0; s < pj_.rowLen; ++s)
+        if (const char* name = rowKitName(pj_, pj_.row[s].kit))
+            if (!bank || bank->find(name) < 0) return name;
+    return nullptr;
+}
+
 void Ui::kitSettles() {
     if (tp_.kit.settled != tp_.kit.landed) undo_.follows();
     settleKitSwap(pj_, tp_, engine_);
@@ -2639,6 +2705,7 @@ void Ui::tick() {
     songTick();   // (first: the journal must not look at a song half in)
     kitSettles();
     if (rowMode_.lapsed()) dirty();
+    songKits();
     if (nextSong_.posted && tp_.song.row && tp_.song.waits()) songKitStage(*tp_.song.other, tp_, 0);   // (the kit of the first slot of the song that comes, ahead of its line)
     else if (tp_.clockExt && !tp_.playing) waitsOutside();
     else songKitStage(pj_, tp_);
@@ -2746,6 +2813,7 @@ void Ui::tick() {
     if (late_ >= 0 && now - pictureAt_ >= kPictureMs) { late_ = -1; pictureAt_ = now; dirty(); }
     if (turnEnc_ >= 0 && now - turnAt_ >= kTurnLitMs) { turnEnc_ = -1; dirty(); }
     if (turnEnc_ >= 0 && (ps.mode == Mode::Sound || ps.mode == Mode::Fx || ps.mode == Mode::Source) && now - turnAt_ < kSpringMs) dirty();   // what a turn sets swinging in a scene
+    if (ease_.on()) dirty();   // a scene still on its way to its values
     if (chase_.on) dirty();   // a runner still on its way
     const int shown = tp_.playing ? tp_.shownStep : -1;
     if (shown != lastShown_) { lastShown_ = shown; shownAt_ = now; dirty(); }

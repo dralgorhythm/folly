@@ -233,6 +233,7 @@ struct WebServices : HostServices {
     bool worldView(int slot, worlds::SlotView& out) override;
     float laneLevel(int lane) override;
     float listenOut(int lane, int point) override;
+    uint32_t laneMs(int lane) override;
     // What the panel asks of the instrument; HostServices only notes it for the tests, so a call that is missing here does nothing on the page
     const HitRing* hitRing() override;   // what PRINT keeps
     void slotOn(int slot, bool on) override;
@@ -497,6 +498,7 @@ int WebServices::recKeep() {
 bool WebServices::worldView(int slot, worlds::SlotView& out) { return W->inst && W->inst->worldView(slot, out); }
 float WebServices::laneLevel(int lane) { return W->inst ? W->inst->laneLevel(lane) : 0.0f; }
 float WebServices::listenOut(int lane, int point) { return W->inst ? W->inst->listenOut(lane, point) : 0.0f; }
+uint32_t WebServices::laneMs(int lane) { return W->inst ? W->inst->laneMs(lane) : 0; }
 const audio::WaveBanks* WebServices::waveBanks() { return W->cardBanks; }
 int WebServices::activeVoices(int part) { return W->inst ? W->inst->activeVoices(part) : 0; }
 void WebServices::quiet() { stopAllSound(); }

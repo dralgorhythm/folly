@@ -41,8 +41,7 @@ bool RecordSession::poll(uint32_t now, Toast& msg) {
     level_ = rec_.peak > level_ ? rec_.peak : level_ * 0.8f;
     if (rec_.state != seen_) {
         if (rec_.state == REC_TAKING && seen_ == REC_ARMED) msg = Toast::Recording;
-        if (rec_.state == REC_DONE) msg = rec_.clipped ? Toast::TakeClipped : Toast::TakeDone;
-
+        if (rec_.state == REC_DONE) msg = rec_.clipped ? Toast::TakeClipped : Toast::None;   // (the screen says TAKE DONE, and under it what each key does now)
         seen_ = rec_.state;
     }
     return true;

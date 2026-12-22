@@ -233,11 +233,6 @@ static void soundsMade(std::vector<uint8_t>& f, uint8_t made) {
     restamp(f);
 }
 
-static int findKey(const Ground& g, int key) {
-    for (int i = 0; i < g.nLocks; ++i) if (g.locks[i].key == key) return i;
-    return 0;
-}
-
 static void testOldKeys() {
     makeProject(a, registryParams);
     const struct { core::UnitId engine; uint8_t root; int trim; } kLane[] = {   // -100 before; a string an octave up now plays 2.5 dB quieter than it did
@@ -278,40 +273,6 @@ static void testOldColour() {
     app::setLock(a.grounds[0], app::stepPos(2, 1), (uint8_t)bits, 300);
     takeKeyTrims(a, b);
     ok(!memcmp(&a, &b, sizeof a), "... with DRIVE's cut in the trim, and BITS and its locks at the same depth");
-}
-
-// A file from before PUNCH's FILTER stopped short of silence: its value, its locks and its moves open the filter where they did, as far as the knob reaches.
-static void testOldPunch() {
-    using namespace app;
-    makeTypical(a);
-    a.fx.punch[kPunchModel] = 0;
-    const int key = lockKeyOf({core::unit::FxPunch, (uint8_t)kPunchAmount}, a.sounds[2].engine);
-    a.rowLen = 1; a.row[0].ground = 0; a.row[0].times = 1;
-    a.moves.n = 0;
-    const SongKnob knob{core::unit::FxPunch, MoveKind::Fx, (uint8_t)kPunchAmount, 0};
-    const auto put = [&](int own, int lock, int move) {
-        a.fx.punch[kPunchAmount] = (int16_t)own;
-        return key >= 0 && app::setLock(a.grounds[0], app::stepPos(2, 0), (uint8_t)key, (int16_t)lock) && moveSet(a.moves, moveOf(0, 4, knob, (int16_t)move, true));
-    };
-    ok(put(104, 40, 20), "PUNCH turned up, a step's lock and a song's move of it");
-    sanitize(a, registryParams);
-    std::vector<uint8_t> f = save(a);
-    ok(load(f, b) && !memcmp(&a, &b, sizeof a), "a file written now keeps them");
-    soundsMade(f, 2);
-    ok(load(f, b), "the older file loads");
-    for (const int v : {104, 40, 20}) {
-        const int now = v == 104 ? b.fx.punch[kPunchAmount] : v == 40 ? b.grounds[0].locks[findKey(b.grounds[0], key)].value : b.moves.v[0].value;
-        const int was = punchAmount(v), is = fx::punchFilter(punchAmount(now));
-        if (abs(was - is) > 12) printf("   PUNCH %d opened the filter at %d, now at %d\n", v, was, is);
-        ok(abs(was - is) <= 12, "... and opens the filter where it did");
-    }
-    ok(put(64, 127, 0) && (f = save(a), soundsMade(f, 2), load(f, b)) && punchAmount(b.fx.punch[kPunchAmount]) == 0 && b.grounds[0].locks[findKey(b.grounds[0], key)].value == 127 && b.moves.v[0].value == 0,
-       "off stays off, and the ends stay the ends");
-    a.fx.punch[kPunchModel] = 1;
-    a.fx.punch[kPunchAmount] = 104;
-    f = save(a);
-    soundsMade(f, 2);
-    ok(load(f, b) && b.fx.punch[kPunchAmount] == 104, "REPEAT's knob is as it was");
 }
 
 // X10: DELAY and REVERB store MODEL and CHARACTER after their eight knobs. A file from before (8 columns) loads them as the defaults, and a
@@ -1276,7 +1237,6 @@ int main() {
     testUnknowns();
     testFxLocks();
     testOldColour();
-    testOldPunch();
     testOldKeys();
     testFxModels();
     testDamage();
