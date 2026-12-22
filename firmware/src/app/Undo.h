@@ -57,6 +57,9 @@ public:
         uint32_t at = 0;                 // when it was last added to, ms
         uint32_t opened = 0;             // which gesture it is, counted since the start
         uint32_t from = 0, landed = 0;   // the changes that landed in it: after number `from` and up to `landed` (Transport::landed)
+        RowNext was = RowNext::None;   // the whole song was changed: what played before (None with `song`: nothing did)
+        uint8_t wasAt = 0;             // ... its slot, or its Ground
+        bool song = false;
         uint32_t kit = 0;   // whose sounds and effects it was made on (SongKitLog::epoch): 0 the player's own
         Str<cap::kUndoName> name;
     };
@@ -109,6 +112,8 @@ public:
         more();
         if (own_ && j_.open()) j_.undoTag() = tag_;
     }
+    // The gesture changes the whole song, from this on what the transport plays. Before name().
+    void songFrom(RowNext was, int at) { tag_.song = true; tag_.was = was; tag_.wasAt = (uint8_t)at; }
     void wide() { wide_ = true; }   // (as name's, for what does not name it)
     // The gesture so far is one, and what comes now is another (one input inside a run that is a step of its own).
     void split(uint32_t run) { if (!away()) { finish(); open(run); at_ = 0; } }

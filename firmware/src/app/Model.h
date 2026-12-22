@@ -104,6 +104,7 @@ struct LoopFit {
 };
 inline uint8_t loopFadeKey(const int16_t* lp) { return lp[LP_AUTO] == AUTO_POWER ? (uint8_t)(lp[LP_XFADE] | (lp[LP_UNIT] << 7)) : 0; }   // (matching zero crossings does not depend on it)
 
+constexpr int kDrumChannel = 10, kDrumLane = 7;   // General MIDI's, and the first lane that starts on it
 void defaultMidi(LaneMidi midi[kLanes]);         // lanes 1-7 on channels 1-7; drum lanes 8-10 on 10 as kick 36, snare 38, closed hat 42
 
 // A sound: what a lane plays (lane i plays sound i, from the cutover), and what the engine, the effects and the governor keep their state by.
@@ -614,7 +615,8 @@ constexpr int kFactoryProjects = 1 + cap::kStarters + 1;
 constexpr int kDemoRow = -kFactoryProjects, kNewRow = kDemoRow + 1;   // DEMO's row, and the first new song's
 constexpr int kEmptyRow = -1;                   // the empty song's: next to the card's first slot
 const char* factoryProjectName(int i);          // 0 is DEMO, 1.. a Starter, the last the empty song
-void makeFactoryProject(int i, Project& pj);
+class KitBank;
+void makeFactoryProject(int i, Project& pj, const KitBank* kits = nullptr);   // kits: the card's, for a Starter that plays one
 void makeDefaultProject(Project& pj);
 void makeNewProject(Project& pj);
 void makeDemoV0(Project& pj);

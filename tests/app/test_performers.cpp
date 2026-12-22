@@ -231,19 +231,25 @@ void anotherDrummer() {
     ok(dealt && (sources & 1 << SRC_STEPS) && (sources & 1 << SRC_WORLD) && (sources & 1 << SRC_PHRASE), "it took over steps, worlds and phrases");
 }
 
-// The demo at BREAK: the floor and the stab step out but for the kick on the Ground's one, and it plays all of them at GROUND.
+// The demo at each ENERGY: at BREAK the floor and the stab step out but for the kick on the Ground's one, GROUND brings them, and a few hits
+// wait for LIFT and a few for PEAK.
 void demoBreaks() {
     Rig r;
     dealDemo(*r.pj);
     int cut = 0;
-    for (const Ground& g : r.pj->grounds)
+    for (const Ground& g : r.pj->grounds) {
+        int more[EN_PEAK + 1] = {};
         for (int l = 0; l < cap::kLanes; ++l)
             for (int i = 0; i < g.lanes[l].len; ++i) {
                 const StepCore& s = stepAt(g, l, i);
                 if (!stepOn(s)) continue;
-                ok(!belowWindow(s, EN_GROUND) && !aboveWindow(s, EN_PEAK), "the demo plays every step at GROUND and up");
-                cut += belowWindow(s, EN_BREAK);
+                ok(!aboveWindow(s, EN_PEAK), "ENERGY up never takes a hit of the demo away");
+                cut += energyLo(s) == EN_GROUND;
+                ++more[energyLo(s)];
             }
+        const int d = (int)(&g - r.pj->grounds);
+        if (d < 4) ok(more[EN_LIFT] >= 4 && more[EN_LIFT] + more[EN_PEAK] <= 40, "a few hits of each of the demo's Grounds wait for LIFT");   // count-ok: the demo's four Grounds
+    }
     ok(cut > 50, "ENERGY at BREAK takes the floor out of the demo");
 }
 

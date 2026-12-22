@@ -30,6 +30,14 @@ still go to the lanes by their channels, as before (PROJECT > MIDI).
 SETUP's CLOCK on `MIDI` (the MIDI IN socket) or `SYNC` (pulses): the steps, the delay and the tempo on screen follow what
 comes in. The song keeps its own tempo: TEMPO still turns that one, and it is what you hear with CLOCK back on `INT`.
 
+## What MIDI OUT sends
+
+A lane sends the notes it plays on its MIDI CH. Lanes that share a channel each send one trigger note, so drums on channel 10 play a drum machine.
+
+Lanes 8 to 10 start on channel 10. While one of them is still there and plays a tune (a bass, chords, a lead, a pad, or a synth with no role), its
+own notes go out on a channel no lane is on: 8, 9 or 11, or the next free one. INFO shows it. A MIDI CH you choose is used as it is, and the
+exported MIDI file has the same notes on the same channels.
+
 ## A keyboard that sets the chord
 
 Notes on **channel 16** don't play a lane: they are the chord every KEY and CHORD lane follows. (If you put a lane on
@@ -60,7 +68,7 @@ itself stays where it was while you teach it.
 - **Which controllers:** any CC but 1, 64 and 120 up. One of the CCs in the table above can learn too, and then does only that.
 - **What it remembers:** the lane and the knob, not the page. A knob of an engine the lane no longer plays waits until that
   engine is back. A world's knob is that knob of whatever world is in the slot, on the Ground that plays.
-- **0 to 127 is the whole knob.** A knob with its rest in the middle rests at 64. It jumps to where the controller is.
+- **0 to 127 is the whole knob**, travelled as your hand turns it: a level or a time moves in small steps where small steps are heard. A knob with its rest in the middle rests at 64. It jumps to where the controller is.
 - **TEMP held**, a controller's moves go home on release like any knob's. UNDO takes a sweep back as one.
 - **To forget:** hold HARMONY, turn the knob, press the small ring.
 - One controller a knob, one knob a controller, 32 in all. They belong to the instrument, not the song, and are kept on the

@@ -16,6 +16,7 @@
 #include "app/Params.h"
 #include "app/Sequencer.h"
 #include "app/FactoryPhrases.h"
+#include "app/HitRing.h"
 #include "app/PhraseBank.h"
 #include "app/Starters.h"
 #include "app/Transport.h"
@@ -41,17 +42,26 @@ struct Sink : app::NoteSink {
     void noteOff(int, int32_t, int) override {}
 };
 
-// `bars` bars of `pj` from PLAY; `card` lands on the first bar line (0: none).
-Sink play(app::Project& pj, int bpm, uint16_t card = app::kNoCard, int bars = kBars) {
+// `bars` bars of `pj` from PLAY; `card` lands on the first bar line (0: none), or on bar line `at`; FILL is held for the second bar with `fill`.
+Sink play(app::Project& pj, int bpm, uint16_t card = app::kNoCard, int bars = kBars, int at = 0, bool fill = false) {
     app::Transport tp;
     Sink sink;
     app::Sequencer seq(pj, tp, sink);
+    static app::HitRing ring;   // what a Replay card plays again
+    ring.restart();
+    seq.setHitRing(&ring);
     seq.setSampleRate(kRate);
     tp.playing = 1;
     tp.playGen = 1;
-    if (card) tp.landings.push({core::LandKind::CardLand, core::LandGrid::Bar, 0, 0, card});
-    const uint64_t frames = (uint64_t)bars * 16 * kRate * 60 / bpm / 4;
-    for (uint64_t f = 0; f < frames; f += 32) { sink.block = (int)f; seq.process(32, (uint32_t)(f * 1000 / kRate)); }
+    const uint64_t frames = (uint64_t)bars * 16 * kRate * 60 / bpm / 4, bar = frames / bars;
+    const auto hold = [&](app::FillHold h) { tp.landings.push({core::LandKind::Fill, core::LandGrid::Step, (uint8_t)h, 0, 0}); };
+    for (uint64_t f = 0; f < frames; f += 32) {
+        const auto now = [&](uint64_t t) { return f >= t && f < t + 32; };
+        if (card && now(at ? at * bar - bar / 2 : 0)) tp.landings.push({core::LandKind::CardLand, core::LandGrid::Bar, 0, 0, card});
+        if (fill && now(bar + bar / 4)) hold(app::FH_FILL);
+        if (fill && now(2 * bar)) hold(app::FH_NONE);
+        sink.block = (int)f; seq.process(32, (uint32_t)(f * 1000 / kRate));
+    }
     return sink;
 }
 
@@ -76,11 +86,27 @@ float repeats(const Sink& s, int bpm, int bars) {
     return most;
 }
 
-// What the panel does before NewDrums lands (Ui::keepNewDrums): the project holds a phrase for each drum lane it deals to, lane 1 selected.
-void keepDrums(app::Project& pj) {
+const app::PhraseBank& factoryPhrases() {
     static app::Phrase store[cap::kPhraseBank];
     static app::PhraseBank bank;
     if (!bank.count()) { bank.init(store, cap::kPhraseBank); app::addFactoryPhrases(bank); }
+    return bank;
+}
+
+// What the panel does before NextPhrase lands (Ui::keepNextPhrase): the project holds the phrase after lane 1's, of its kind.
+void keepNext(app::Project& pj) {
+    const app::PhraseBank& bank = factoryPhrases();
+    const app::LaneHead& h = pj.grounds[0].lanes[0];
+    const app::Phrase* own = h.source == app::SRC_PHRASE ? app::phraseAt(pj, h.phrase) : nullptr;
+    if (!own) return;
+    int at = bank.next(bank.find(own->id), 1, own->kind);
+    if (at < 0) at = bank.next(-1, 1, own->kind);
+    if (at >= 0) app::keepPhrase(pj, bank.at(at));
+}
+
+// What the panel does before NewDrums lands (Ui::keepNewDrums): the project holds a phrase for each drum lane it deals to, lane 1 selected.
+void keepDrums(app::Project& pj) {
+    const app::PhraseBank& bank = factoryPhrases();
     uint16_t kept[cap::kLanes];
     int n = 0;
     for (int l = 0; l < cap::kLanes; ++l) {
@@ -132,13 +158,13 @@ int main() {
         CHECK(g.prog.length == s.nChords && g.prog.rate == s.rate && memcmp(g.prog.slots, s.prog, sizeof(ChordSlot) * s.nChords) == 0,
               "%s: the Ground carries its progression", name);
         const FactoryKitDef* kit = factoryKit(s.kit);
-        CHECK(kit && s.nLanes <= kit->nSounds, "%s: its kit %d exists and has a sound for every lane it plays", name, s.kit);
+        CHECK(kit && (s.nLanes <= kit->nSounds || s.cardKit), "%s: its kit %d exists and has a sound for every lane it plays, or the card's has", name, s.kit);
         if (!kit) continue;
         static Kit k;
         CHECK(factoryKitInto(s.kit, k) && !strcmp(k.name, kit->name), "%s: its kit builds whole", name);
         for (int l = 0; l < cap::kLanes; ++l) {
             CHECK((pj.sounds[l].engine != core::kNoUnit) == (l < kit->nSounds), "%s: lane %d has a sound only if the kit fills it", name, l + 1);
-            if (l < s.nLanes) k.sounds[l].colour[engines::colour::LEVEL] = kStarterLanes[s.lane0 + l].level;   // the Starter's mix over its kit
+            if (l < s.nLanes) k.sounds[l].colour[engines::colour::LEVEL] = kStarterLanes[s.lane0 + l].bare;   // the Starter's mix over its kit
             CHECK(!memcmp(pj.sounds[l].params, k.sounds[l].params, sizeof k.sounds[l].params) &&
                       !memcmp(pj.sounds[l].colour, k.sounds[l].colour, sizeof k.sounds[l].colour) && pj.sounds[l].voices == k.sounds[l].voices,
                   "%s: lane %d plays its kit's sound", name, l + 1);
@@ -164,6 +190,7 @@ int main() {
         CHECK(other.bpm == before.bpm && other.swing == before.swing && other.grounds[3].bpm == s.bpm && other.grounds[3].swing == s.swing, "%s: dealt into a song, the Ground has the tempo and swing and the song keeps its own", name);
         other.grounds[3].bpm = kFollowBpm;
         other.grounds[3].swing = kFollowSwing;
+        if (s.cardKit) for (int l = 0; l < s.nLanes; ++l) other.grounds[3].lanes[l].root = pj.grounds[0].lanes[l].root;   // (its roots follow the sounds it lands with)
         CHECK(memcmp(&other.grounds[3], &pj.grounds[0], sizeof(Ground)) == 0, "but for those, %s makes the same Ground wherever it is dealt", name);
 
         // a lane that names a phrase plays it from the project's table (M14); with no room there it holds the same steps as its own
@@ -192,7 +219,8 @@ int main() {
         // it plays: every lane it fills sounds within eight bars, the rest stay silent
         const Sink sink = play(pj, s.bpm);
         for (int l = 0; l < cap::kLanes; ++l) {
-            if (l < s.nLanes) CHECK(sink.hits[l] > 0, "%s: lane %d (%s) sounds within %d bars", name, l + 1, kKitSounds[factoryKit(s.kit)->sound0 + l].preset, kBars);
+            if (l < s.nLanes && kStarterLanes[s.lane0 + l].mute) continue;   // (one it hands over muted, for the player to bring in)
+            if (l < s.nLanes) CHECK(sink.hits[l] > 0, "%s: lane %d (%s) sounds within %d bars", name, l + 1, l < kit->nSounds ? kKitSounds[kit->sound0 + l].preset : s.cardKit, kBars);
             else CHECK(sink.hits[l] == 0, "%s: empty lane %d is silent", name, l + 1);
         }
 
@@ -213,9 +241,16 @@ int main() {
             if (!c) continue;
             dealt |= 1ull << id;
             pj = before;
-            for (int i = 0; i < c->nFx; ++i) if (c->fx(i).what == CardDo::NewDrums) keepDrums(pj);
-            const Sink with = play(pj, s.bpm, id);
-            bool moved = with.pitches != sink.pitches || with.frames != sink.frames || memcmp(&pj.fx, &before.fx, sizeof pj.fx) != 0;
+            int at = 0;          // a card that plays the last bars again lands when it has heard them
+            bool fill = false;   // and one that turns FILL's last chord is heard with FILL held
+            for (int i = 0; i < c->nFx; ++i) {
+                if (c->fx(i).what == CardDo::NewDrums) keepDrums(pj);
+                if (c->fx(i).what == CardDo::NextPhrase) keepNext(pj);
+                if (c->fx(i).what == CardDo::Replay) at = c->fx(i).by;
+                fill |= c->fx(i).what == CardDo::Turnaround;
+            }
+            const Sink with = play(pj, s.bpm, id, kBars, at, fill), without = play(before, s.bpm, kNoCard, kBars, 0, fill);
+            bool moved = with.pitches != without.pitches || with.frames != without.frames || memcmp(&pj.fx, &before.fx, sizeof pj.fx) != 0;
             for (int l = 0; l < s.nLanes; ++l) moved |= memcmp(pj.sounds[l].colour, before.sounds[l].colour, sizeof pj.sounds[l].colour) != 0;
             CHECK(moved || !c->nFx, "%s: its card %s changes something here", name, c->name);
         }
