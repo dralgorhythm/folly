@@ -211,10 +211,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2   # HEAD^1: the base the memory ratchet compares with
+      - id: image   # the packages belong to one runner image (tools/ci_apt.sh)
+        run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with: { path: .arm-debs, key: "arm-debs-${{ steps.image.outputs.version }}-${{ hashFiles('tools/ci_apt.sh') }}" }
       - name: Install the Arm toolchain
         run: |
-          tools/ci_apt.sh cmake make ccache gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib qemu-system-arm
-          python3 -m pip install -q --break-system-packages --no-deps unicorn==2.1.4   # tools/boot_check.py
+          tools/ci_apt.sh arm
           arm-none-eabi-gcc --version | head -1
       - uses: actions/cache/restore@v4
         with:
