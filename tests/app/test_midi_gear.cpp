@@ -306,6 +306,61 @@ static void songFollows() {
     }
 }
 
+// Folly between two machines: it follows one, and one follows it. PLAY and STOP on Folly's panel reach the one after it.
+static void chain() {
+    std::unique_ptr<Project> a(new Project);
+    {
+        makeSong(*a, "A SONG", 1, 120, 1);
+        Rig r(*a);
+        r.lead(100); r.seconds(0.5);
+        for (int k = 1; k <= 3; ++k) {
+            r.key(Key::Play); r.seconds(1.0 + 0.031 * k);
+            ok(r.f.starts == k && r.f.running, "PLAY under a leader that only ticks starts the machine after it: " + std::to_string(r.f.starts));
+            ok(!r.f.notes.empty() && off(r.f, 0, 0) == 0, "and it is on Folly's step");
+            r.key(Key::Stop); r.blocks(2);
+            ok(r.f.stops == k && !r.f.running, "STOP stops it: " + std::to_string(r.f.stops));
+            r.f.notes.clear();
+        }
+        r.send(midi::Type::Start); r.seconds(1); r.send(midi::Type::Stop); r.seconds(0.2);
+        ok(r.f.starts == 4 && r.f.stops == 4, "the leader's own START and STOP go on once each");
+        r.key(Key::Play); r.lead(0); r.send(midi::Type::Start); r.blocks(1); r.lead(100); r.seconds(0.5);
+        r.send(midi::Type::SongPosition, 0, 32, 0); r.seconds(0.5);
+        ok(r.f.starts <= 6 && r.f.running, "PLAY that waited for START, and a jump: it runs on");
+        const int stops = r.f.stops;
+        r.pj->clock = 0; r.seconds(1);
+        ok(r.f.running && r.f.stops == stops && r.tp->playing, "CLOCK back on INT: no STOP");
+    }
+    {   // a song that ends under a leader that goes on: the machine after it stays with the leader
+        makeSong(*a, "A SONG", 1, 120, 1);
+        a->rowLen = 1; a->row[0] = RowSlot{0, 1, 0, 0}; a->rowLoop = 0;
+        Rig r(*a);
+        while (!r.ui->onSong()) r.key(r.ui->place() == Place::Deck ? Key::Right : Key::Glob);
+        r.blocks(2);
+        r.send(midi::Type::Start); r.lead(120); r.seconds(3);
+        ok(!r.tp->playing && r.f.running && r.f.stops == 0, "a song that ends stops Folly, not the leader's other machines");
+    }
+    for (const double bpm : {90.0, 120.0, 171.0}) {   // SYNC pulses in, a clock out
+        makeSong(*a, "A SONG", 1, 110, 2);
+        Rig r(*a);
+        static bool high;
+        high = false;
+        r.inst->setSyncPins([] { return high; }, nullptr);
+        const int pulse = (int)(kRate * 30 / bpm / kBlock + 0.5);
+        const auto beat = [&](int n) { for (int p = 0; p < n; ++p) { high = true; r.blocks(8); high = false; r.blocks(pulse - 8); } };
+        beat(3);
+        ok(r.f.clocks.empty() && !r.f.starts, "on SYNC, stopped, nothing goes out");
+        r.key(Key::Play); beat(32);
+        const std::string at = " at " + std::to_string((int)bpm);
+        ok(r.f.starts == 1 && r.f.ticks == 32 * 12, "32 pulses are 384 clocks" + at + ": " + std::to_string(r.f.ticks));
+        ok(off(r.f, 0, 0) == 0 && r.f.notes.size() == 64, "each step on the follower's step" + at + ": " + std::to_string(r.f.notes.size()));
+        ok(bursts(r.f, bpm) == 0, "and the clocks are even" + at);
+        r.seconds(1);
+        ok(r.f.ticks == 32 * 12, "the pulses stop, and so does the clock" + at);
+        r.key(Key::Stop); r.blocks(1);
+        ok(r.f.stops == 1 && r.f.hanging() == 0, "STOP goes on" + at);
+    }
+}
+
 // A keyboard plays a lane while the band plays, a take records, songs and Grounds change under the held key: each key let go ends its note.
 static void keyboard() {
     std::unique_ptr<Project> a(new Project), b(new Project);
@@ -403,6 +458,7 @@ int main() {
     leading();
     following();
     songFollows();
+    chain();
     cablePulled();
     keyboard();
     recorded();
