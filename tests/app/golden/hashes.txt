@@ -28,6 +28,8 @@ fx-duck 152dce0cd4515e58
 fx-lock 5e53711f70306c7e
 fx-lock-amp 92b32f2ec9405fc9
 fx-mix e0d39ab4e78a6c2d
+fx-off a9f595cab98cb109
+fx-off-row 481b7f11fee37892
 fx-reverb e7d5ea4e8a37ef6f
 fx-sends 4a8cfce4dc7796d6
 fx-setup 3d3ca32a767bad83

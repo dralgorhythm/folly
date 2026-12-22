@@ -72,6 +72,12 @@ struct FxSettings {
     // sound's two sends are its COLOUR (app::sendOf), and the resolver fills them in for the section (audio/Resolver.h fx()).
     int16_t send[kFxParts][kSends];
 };
+// What a Ground can switch off while it plays (Ground::fxOff, a bit each; append-only, projects store them): a send slot's effect by what it is,
+// whichever slot holds it, DUCK and PUNCH. The knobs keep their values.
+enum FxOff : uint8_t { OFF_DELAY, OFF_REVERB, OFF_CHORUS, OFF_DUCK, OFF_PUNCH, kFxOffs };
+static_assert((int)OFF_DELAY == (int)SLOT_DELAY && (int)OFF_REVERB == (int)SLOT_REVERB && (int)OFF_CHORUS == (int)SLOT_CHORUS, "a slot's effect is its own bit");
+constexpr uint8_t kFxOffAll = (1u << kFxOffs) - 1;
+void restFx(FxSettings& fx, uint8_t off);   // those effects as they play switched off: nothing sent in, no dip, PUNCH at its centre. What rings, rings out
 void defaultFx(FxSettings& fx);
 void sanitizeFx(FxSettings& fx);
 // The model-aware face of DELAY and REVERB (X10): the CHARACTER knob's label is the running model's, its value may be a stop, and a shared

@@ -365,6 +365,11 @@ inline const ScreenStateList& screenStates() {
          }},
         {"fx-setup", [](Rig& r) { r.fxRow(FxMode::ROW_SETUP); r.ui->turn(1, 2); }},
         {"fx-mix", [](Rig& r) { r.fxRow(FxMode::ROW_MIX); r.ui->turn(1, 30); r.ui->turn(0, 25); }},
+        {"fx-off-row", [](Rig& r) { r.fxRow(FxMode::ROW_SEND_A); r.shiftKey(Key::Ok); }},
+        {"fx-off", [](Rig& r) {   // the reverb and PUNCH off while this Ground plays: the desk draws both dim and says so
+            r.pj->grounds[0].fxOff = 1u << OFF_REVERB | 1u << OFF_PUNCH;
+            r.key(Key::ModK);
+        }},
         {"fx-duck", [](Rig& r) {   // a pad under the kick: its DUCK most of the way, DEPTH full
             r.fxRow(FxMode::ROW_DUCK);
             r.ui->layerDown(6); r.ui->layerUp(6);

@@ -2130,6 +2130,22 @@ static void testFx() {
         ok(r.pj->fx.delay[1] == fxDefault(FX_DELAY, 1) + 30, "TIME turns by detents");
         r.key(Key::Down);
         ok(r.ui->fxRow() == FxMode::ROW_SEND_B && r.labels(0) == "SIZE,DECAY,DAMP,PRE-DLY", "DOWN: SEND B, the reverb");
+        // SHIFT + the three bars on a row: its effect off for the Ground on show, and on again; UNDO takes it back
+        {
+            const uint8_t& off = r.pj->grounds[r.tp.pat].fxOff;
+            r.shiftKey(Key::Ok);
+            ok(off == 1u << OFF_REVERB && r.ui->face() == FxMode::SLOTS && has(r.toast(), "REVERB OFF IN G1"), "SHIFT + three bars: the reverb off here (" + std::string(r.toast()) + ")");
+            r.shiftKey(Key::Ok);
+            ok(off == 0 && has(r.toast(), "REVERB ON IN G1"), "again: on");
+            r.fxRow(FxMode::ROW_DUCK); r.shiftKey(Key::Ok);
+            r.fxRow(FxMode::ROW_MIX); r.shiftKey(Key::Ok);
+            ok(off == (1u << OFF_DUCK | 1u << OFF_PUNCH), "DUCK's row and MIX's (PUNCH)");
+            r.key(Key::SongK);
+            ok(off == 1u << OFF_DUCK, "UNDO takes the last one back");
+            r.key(Key::SongK);
+            ok(off == 0, "... and the one before");
+            r.fxRow(FxMode::ROW_SEND_B);
+        }
         // the setup row: what each slot holds; asking slot A for slot B's effect swaps them
         r.fxRow(FxMode::ROW_SETUP);
         ok(r.labels(0) == "SLOT A,A MODEL,A CHARACTER,SLOT B" && r.label(6) == "PUNCH MODEL", "SLOTS row: " + r.labels(0) + " / " + r.label(6));

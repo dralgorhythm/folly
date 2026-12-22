@@ -1138,6 +1138,7 @@ void Instrument::render(float* left, float* right, int frames) {
         if (previewPart_ >= 0 || clock_ < previewFxUntil_) {
             fx_.apply(previewFx_, bpm());
         } else {
+            res_.restFx(pj_->grounds[tp_->pat < app::kGrounds ? tp_->pat : 0].fxOff);
             fx_.apply(res_.fx(), bpm());   // the project's effects, with the steps' effects locks laid on (audio/Resolver.h)
         }
         useFx = fx_.active();
