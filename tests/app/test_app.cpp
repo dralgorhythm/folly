@@ -6725,6 +6725,10 @@ static void testWorldPage() {
     r.turn(7, 1); ok(g.lanes[3].channel == 2, "and turning it changes nothing");
     r.key(Key::Left); ok(r.ui->face() == 0, "and back to A");
     r.key(Key::Stop); ok(!asks(), "stopped, WORLD asks for no frame");
+    r.key(Key::Flt2); r.sv.now += 5000; r.ui->tick(); ok(!asks(), "nor does a scene");
+    r.tp.hitAtMs[r.ui->sel()] = r.sv.now; ok(asks(), "but a sound played by hand plays out in it");
+    r.sv.now += 5000; r.ui->tick(); ok(!asks(), "and then it rests");
+    r.key(Key::Osc1);
     r.ui->layerDown(4); r.ui->layerUp(4);
     ok(r.ui->face() == 1 && r.val(7) == "GRAIN", "another lane selected: the page follows its slot (lane 5 taps B on GRAIN)");
     // an empty slot: nothing to turn, and the page says so

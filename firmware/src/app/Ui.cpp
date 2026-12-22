@@ -264,8 +264,8 @@ void Ui::frame(UiFrameState& f) const {
     f.shiftMap = shiftMap();
     f.hand = handDown_;
     f.hitAgeMs = clock_.nowMs() - tp_.hitAtMs[ps.sel];
-    constexpr uint32_t kStruckMs = 120;   // a hit is stamped as it is queued: until then its voice may not have started
-    f.sounding = tp_.playing && (f.hitAgeMs < kStruckMs || f.voices[ps.sel] > 0);
+    f.sounding = sounding();
+    f.plays = tp_.playing || playsByHand();
     f.banks = status_.waveBanks();
     const bool duck = ps.mode == Mode::Fx && fxMode_.face() == FxMode::SLOTS && fxMode_.row() == FxMode::ROW_DUCK;   // it draws what its source just played
     const bool song = onSong() && songOn();   // the song page: the sheet being played shows it too
@@ -2039,6 +2039,18 @@ bool Ui::movesBetweenSteps() const {
     return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0;
 }
 
+bool Ui::sounding() const {
+    constexpr uint32_t kStruckMs = 120;   // a hit is stamped as it is queued: until then its voice may not have started
+    const uint32_t at = tp_.hitAtMs[sel()];
+    return (at && clock_.nowMs() - at < kStruckMs) || activeVoices(sel()) > 0;
+}
+
+bool Ui::playsByHand() const {
+    constexpr uint32_t kGestureMs = 800;   // the longest a scene moves for a hit however short its sound
+    const uint32_t at = tp_.hitAtMs[sel()];
+    return !tp_.playing && mode() == Mode::Sound && ((at && clock_.nowMs() - at < kGestureMs) || activeVoices(sel()) > 0);
+}
+
 // A kit that landed: its engine locks in the Grounds that were not playing (app/KitSwap.h).
 void Ui::kitSettles() {
     if (tp_.kit.settled != tp_.kit.landed) undo_.follows();
@@ -2127,7 +2139,9 @@ void Ui::tick() {
     if (shown != lastShown_) { lastShown_ = shown; dirty(); }
     if (ps.mode == Mode::Play)
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
-    if (tp_.playing && movesBetweenSteps()) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
+    const bool byHand = playsByHand();
+    if ((tp_.playing || byHand) && movesBetweenSteps()) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
+    if (byHand != byHand_) { byHand_ = byHand; dirty(); }
     if ((ps.mode == Mode::Mixer || (ps.mode == Mode::Listen && tp_.playing)) && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }   // (LISTEN: its tracks move)
     if (ps.mode == Mode::Record) {
         Toast m;
