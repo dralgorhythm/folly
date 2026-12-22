@@ -318,6 +318,7 @@ void demoIsOnTheShelf() {
 // UNDO goes back to the song and the Ground it was left on.
 void loadsStartAtTheTop() {
     for (int row = kDemoRow; row <= 0; ++row) for (int ground = 1; ground < 4; ++ground) {
+        if (row == kEmptyRow) continue;   // (nothing in it to play)
         Rig r;
         dealStarter(*r.pj, cardId("S01"), 0, true);
         r.sv.saveSlot(0, *r.pj);

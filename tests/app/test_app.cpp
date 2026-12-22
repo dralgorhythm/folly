@@ -2236,6 +2236,61 @@ static void testNoteKeys() {
     int on = 0, note = -1;
     for (int i = 0; i < h.len; ++i) if (stepOn(stepAt(g, li, i))) { ++on; note = stepAt(g, li, i).note; }
     ok(on == 1 && note == 4, "playing with REC: the note is written where it fell (" + std::to_string(on) + " steps, note " + std::to_string(note) + ")");
+    for (int i = 0; i < h.len; ++i) { stepAt(g, li, i).flags &= (uint8_t)~kStepOn; stepAt(g, li, i).gate = 120; }
+    h.gate = 20;
+    const int step = (int)(44100 * 60.0 / r.pj->bpm / 4 / 32);   // blocks
+    const auto held = [&](int key, int blocks) {   // the length of the note REC writes for a key held that long
+        r.ui->keyDown(Key::Rec);
+        r.ui->layerDown(key);
+        r.run(blocks);
+        r.ui->keyUp(Key::Rec);
+        r.ui->tick();
+        r.ui->layerUp(key);
+        r.run(2);
+        r.ui->tick();
+        for (int i = 0; i < h.len; ++i) if (stepOn(stepAt(g, li, i)) && stepAt(g, li, i).note == key) return gateLen(stepAt(g, li, i).gate);
+        return -1;
+    };
+    const int longer = held(6, step * 6), tap = held(7, step / 3);
+    ok(longer == 6 * kGatePerStep, "and it is as long as its key was held, REC let go before it or not: " + std::to_string(longer));
+    ok(tap == 20, "a tap has the lane's own length: " + std::to_string(tap));
+    const auto fill = [&](int n, uint8_t gate) { for (int i = 0; i < h.len; ++i) { StepCore& st = stepAt(g, li, i); st.flags |= kStepOn; st.note = (int8_t)n; st.gate = gate; } };
+    fill(2, gateOf(6 * kGatePerStep));
+    ok(held(7, step / 3) == 20, "over a longer note, too");
+    std::unique_ptr<Project> before(new Project);
+    const auto same = [&] { return memcmp(before->grounds, r.pj->grounds, sizeof before->grounds) == 0; };
+    for (const bool home : {false, true}) {   // UNDO with the key still down: its release writes nothing onto the note that is back
+        fill(6, 20);
+        *before = *r.pj;
+        if (home) r.home();
+        const int k = home ? li : 6;
+        r.key(Key::Rec);
+        r.ui->layerDown(k);
+        r.run(step * 3);
+        r.ui->tick();
+        const bool wrote = !same();
+        r.key(Key::SongK);
+        r.run(step * 3);
+        r.ui->layerUp(k);
+        r.run(2);
+        r.ui->tick();
+        ok(wrote && same(), std::string(home ? "HOME" : "STEP") + ": UNDO while the key is held keeps, after it is up");
+        r.key(Key::Rec);
+    }
+    r.key(viewOf(Place::Step).key);
+    fill(2, 20);
+    r.ui->keyDown(Key::Rec);
+    r.ui->layerDown(6);
+    r.run(step * 3);
+    r.ui->keyUp(Key::Rec);
+    r.key(Key::Stop);
+    r.run(step * 5);
+    r.ui->layerUp(6);
+    r.run(2);
+    r.ui->tick();
+    int stopped = -1;
+    for (int i = 0; i < h.len; ++i) if (stepAt(g, li, i).note == 6) stopped = gateLen(stepAt(g, li, i).gate);
+    ok(abs(stopped - 3 * kGatePerStep) <= 2, "STOP ends the length of a key still held: " + std::to_string(stopped));
 }
 
 // A song has a name of its own (release review B12): copies are numbered, and the song in memory is renamed on its row
@@ -4759,8 +4814,9 @@ static void testMidiExport() {
     struct Refuse : ByteSink { size_t left; explicit Refuse(size_t n) : left(n) {} bool write(const void*, size_t n) override { if (n > left) return false; left -= n; return true; } };
     { Refuse r(40); *work = *pj; ok(!writeSongMidi(*work, 0, lib, r), "a card that refuses is reported"); }
 
-    // the factory's: every one, in full, and as long as its Ground says
+    // the factory's: every one with notes, in full, and as long as its Ground says
     for (int i = 0; i < kFactoryProjects; ++i) {
+        if (i - kFactoryProjects == kEmptyRow) continue;
         makeFactoryProject(i, *pj);
         MemSink f;
         const std::string name = factoryProjectName(i);
@@ -4981,8 +5037,18 @@ static void testFactoryProjects() {
 
     Rig r;
     r.memory();
-    r.turn(4, -1); ok(r.ui->slot() == -1 && r.val(4) == "NEW 12" && r.label(4) == "ROW", "ROW goes on past slot 1 to the new songs: " + r.val(4));
-    r.turn(4, -11); ok(r.ui->slot() == kNewRow && r.val(4) == "NEW 1", "the first of them");
+    r.turn(4, -1); ok(r.ui->slot() == kEmptyRow && r.val(4) == "EMPTY SONG", "ROW goes on past slot 1 to the empty song: " + r.val(4));
+    {
+        Rig e;
+        e.pj->grounds[2].bpm = 99;
+        e.memory(); e.turn(4, -1); e.okLoad();
+        bool none = std::string(e.pj->name) == "NEW SONG";
+        for (const Ground& g : e.pj->grounds) none = none && groundEmpty(*e.pj, g);
+        ok(none && e.ui->rowLoaded(kEmptyRow) && !e.ui->unsaved(), "OK there gives a song with no notes in any Ground: " + e.toast());
+        e.undoes(); ok(e.pj->grounds[2].bpm == 99, "UNDO gives the last song back");
+    }
+    r.turn(4, -1); ok(r.ui->slot() == kEmptyRow - 1 && r.val(4) == "NEW " + std::to_string(cap::kStarters) && r.label(4) == "ROW", "and then to the new songs: " + r.val(4));
+    r.turn(4, 1 - cap::kStarters); ok(r.ui->slot() == kNewRow && r.val(4) == "NEW 1", "the first of them");
     r.turn(4, -5); ok(r.ui->slot() == kDemoRow && r.val(4) == "DEMO", "and DEMO tops the list: " + r.val(4));
     r.key(Key::Up); ok(r.ui->slot() == kDemoRow, "so does the up key");
     r.pj->bpm = 77;

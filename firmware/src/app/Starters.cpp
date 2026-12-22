@@ -1,4 +1,4 @@
-// The twelve Starters (C03 #164): dealing one. The data and its rules are app/Starters.h and tools/starters.py.
+// The Starters (C03 #164): dealing one. The data and its rules are app/Starters.h and tools/starters.py.
 #include "app/Starters.h"
 
 #include <string.h>
@@ -45,10 +45,17 @@ void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
     h.energy = defaultResponse(d.role);
     if (d.phrase) { dealPhrase(pj, g, lane, d.phrase); return; }
     const int n = (int)strlen(d.hits);
-    for (int i = 0, hit = 0; n && i < d.len; ++i) {
+    StepCore* held = nullptr;   // the hit a '_' holds, for `steps` so far
+    for (int i = 0, hit = 0, steps = 1; n && i < d.len; ++i) {
         const char c = d.hits[i % n];
+        if (c == '_') {
+            if (held) held->gate = gateOf(++steps * kGatePerStep);
+            continue;
+        }
         if (c == '.') continue;
         StepCore& st = stepAt(g, lane, i);
+        held = &st;
+        steps = 1;
         st.flags |= kStepOn;
         st.vel = c == 'X' ? 124 : c == 'o' ? 56 : 100;
         st.gate = d.gate;

@@ -114,6 +114,7 @@ int Instrument::allocNote(int part, int midi, bool live, bool preview) {
 bool Instrument::queue(const Ev& e) {
     if (nev_ >= kChordNotes) return false;
     ev_[nev_++] = e;
+    if (e.on) struck_ |= 1u << e.part;
     return true;
 }
 
@@ -344,16 +345,16 @@ void Instrument::syncParts() {
     banksSeen_ = banksGen;
 }
 
-// A turn of LEVEL or MAIN glides (kLevelMs), a block at a time. Taken at once: a lane that is silent, and a move of 6 dB or more, which no hand
-// makes inside a glide: a card's or a load's, whose downbeat must not start soft.
+// A turn of LEVEL or MAIN glides (kLevelMs), a block at a time. Taken at once: a lane that is silent, and a move of 6 dB or more on a lane with a
+// hit in this block (a card's or a load's, whose downbeat must not start soft). Without a hit such a move glides too: a step in a held note clicks.
 __attribute__((noinline)) void Instrument::glideLevels(int frames, float main) {
     const float k = 1.0f - expf(-(float)frames * 1000.0f / (kLevelMs * (float)sr_));
-    const auto glide = [k](float& now, float to, bool heard) {
-        const bool near = fabsf(to - now) < 1e-3f * to, turned = now > 0.5f * to && now < 2.0f * to;
-        now = near || !turned || !heard ? to : now + k * (to - now);
+    const auto glide = [k](float& now, float to, bool heard, bool hit) {
+        const bool near = fabsf(to - now) <= 1e-3f * to + 1e-5f, turned = now > 0.5f * to && now < 2.0f * to;
+        now = near || !heard || (hit && !turned) ? to : now + k * (to - now);
     };
-    for (int p = 0; p < kSounds; ++p) if (partGain_[p] != partGoal_[p]) glide(partGain_[p], partGoal_[p], (sounding_ >> p) & 1u);
-    if (main_ != main) glide(main_, main, true);
+    for (int p = 0; p < kSounds; ++p) if (partGain_[p] != partGoal_[p]) glide(partGain_[p], partGoal_[p], (sounding_ >> p) & 1u, (struck_ >> p) & 1u);
+    if (main_ != main) glide(main_, main, true, true);
 }
 
 void Instrument::setBanks(const WaveBanks* banks) {
@@ -825,7 +826,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         }
         if (played)
             h = sampler_[p].start(hit, cap_[p], offset);
-        if (h >= 0) { recolour(); lanes_->hit(p, ns.vel01); }   // COLOUR's filter envelope follows the lane's latest hit (with the step's own ENV lock, which came just before it)
+        if (h >= 0) { recolour(); lanes_->hit(p, ns.vel01); struck_ |= 1u << p; }   // COLOUR's filter envelope follows the lane's latest hit (with the step's own ENV lock, which came just before it)
         if (h < 0) return sent ? (sentBits | kNoInternal) : -1;
         return (h & ((1 << kSentShift) - 1)) | sentBits;
     }
@@ -1112,6 +1113,8 @@ __attribute__((noinline)) void Instrument::renderSamplers(int frames) {
                 }
                 const bool in = sounded || sampler_[p].busy();
                 lanes_->renderInput(p, in ? tl : nullptr, in ? tr : nullptr, ol, orr, n);
+                samplerGain_[p][0] = gl;   // (neutral again: it goes on from here)
+                samplerGain_[p][1] = gr;
                 continue;
             }
             (void)sounded;
@@ -1171,6 +1174,7 @@ void Instrument::render(float* left, float* right, int frames) {
     useFx_ = useFx;
     const float main = pj_->master / 127.0f * kMasterScale;
     if (main != main_ || memcmp(partGain_, partGoal_, sizeof partGain_) != 0) glideLevels(frames, main);
+    struck_ = 0;
     sounding_ = 0;
     for (int p = 0; p < kSounds; ++p) {
         if (useFx) {

@@ -28,6 +28,8 @@ void EngineLanes::init(float sampleRate, VoicePool* pool, const SharedTables* ta
         arenaBytes_ = arena;
         L.ctx = engines::HitCtx{sampleRate, tables, samples, L.arena, banks_};
         colour::reset(L.cs);
+        endFade(L);
+        L.heard = false;
     }
     for (Lane& L : lanes_) L.shared = -1;
     for (Locked& k : locked_) k.lane = -1;
@@ -68,7 +70,30 @@ void EngineLanes::bind(int lane, const EngineDesc* d, const int16_t* values, con
     compile(L);
 }
 
+// COLOUR's patch is about to change: what plays now goes into a free fade, if the lane is heard and there is one (else the change steps).
+colour::Fade* EngineLanes::keepColour(Lane& L) {
+    if (!L.heard || L.fade >= 0 || (L.d && !sounding(L.index))) return nullptr;
+    for (colour::Fade& f : fade_)
+        if (!f.left) { f.was = L.cp; f.pan = L.pan(); return &f; }
+    return nullptr;
+}
+
+void EngineLanes::fadeColour(Lane& L, colour::Fade* f) {   // it has changed
+    if (!f || colour::same(f->was, f->pan, L.cp, L.pan())) return;
+    if (!L.d && !f->was.parts && !L.cp.parts) return;   // (a sampler lane's plain gain: its host glides it)
+    L.fade = (int8_t)(f - fade_);
+    colour::begin(*f, L.cs, L.cp);
+}
+
+void EngineLanes::fading(Lane& L, const float* inL, const float* inR, float* l, float* r, int n) {
+    colour::Fade& f = fade_[L.fade];
+    if (inL) colour::processFade(f, L.cs, L.cp, !L.colourValues || faderOutside_ ? L.gain : 1.0f, sr_, inL, inR, l, r, n);
+    else { f.left = 0; colour::process(L.cs, L.cp, sr_, nullptr, nullptr, l, r, n); }
+    if (!f.left) L.fade = -1;
+}
+
 void EngineLanes::compile(Lane& L) {
+    colour::Fade* const kept = keepColour(L);
     changes_ += kChangeUnits;
     L.stale = L.d && L.values;
     if (L.stale) {
@@ -91,6 +116,7 @@ void EngineLanes::compile(Lane& L) {
         L.cp = colour::Patch{};
         L.cp.gainL = L.cp.gainR = L.gain;
     }
+    fadeColour(L, kept);
     L.compiled = true;
 }
 
@@ -117,6 +143,7 @@ void EngineLanes::recolour(int lane, const int16_t* colourValues, uint32_t moved
     Lane& L = lanes_[lane];
     L.colourValues = colourValues;
     if (!L.compiled || !colourValues || !moved) return;
+    colour::Fade* const kept = keepColour(L);
     if (faderOutside_) {   // (as compile: COLOUR at 0 dB, the lane's gain on its pan)
         int16_t v[colour::kParams];
         for (int i = 0; i < colour::kParams; ++i) v[i] = colourValues[i];
@@ -130,6 +157,7 @@ void EngineLanes::recolour(int lane, const int16_t* colourValues, uint32_t moved
         L.cp.gainR = L.panR * L.gain;
     } else colour::lay(colourValues, moved, sr_, L.cp);
     if (L.shedColour) colour::shed(L.cp, L.shedColour);
+    fadeColour(L, kept);
 }
 
 void EngineLanes::shed(int lane, uint16_t engineMask, uint16_t colourMask) {
@@ -303,6 +331,7 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
         e.detune = (int8_t)(c > 127 ? 127 : c < -128 ? -128 : c);
     }
     L.d->start(s.v, patchOf(L, s), e, L.ctx);
+    endFade(L);   // (a hit takes its step's values as they are)
     colour::hit(L.cs, L.cp, (float)ev.vel / 127.0f, dr);
     return (int32_t)((uint32_t)pick << 24 | (s.order & 0xFFFFFFu));
 }
@@ -339,7 +368,7 @@ void EngineLanes::render(int lane, float* l, float* r, int n) {
     Lane& L = lanes_[lane];
     pool_->playFades(&L, l, r, n);   // a voice the pool took from this lane fades out first
     if (!L.d || sounding(lane) == 0) {
-        colour::process(L.cs, L.cp, sr_, nullptr, nullptr, l, r, n);   // only while its own tail rings
+        colour(L, nullptr, nullptr, l, r, n);   // only while its own tail rings
         L.clock += (uint32_t)n;   // the lane's time moves on with nothing sounding (an engine's free-running state catches up from it)
         return;
     }
@@ -348,7 +377,7 @@ void EngineLanes::render(int lane, float* l, float* r, int n) {
     L.mod.t = L.clock;
     renderVoices(L, bl, mono ? nullptr : br, n);
     colour::level(L.cs, bl, mono ? nullptr : br, n);   // DRIFT's level (a test while it rests at 1)
-    colour::process(L.cs, L.cp, sr_, bl, mono ? nullptr : br, l, r, n);
+    colour(L, bl, mono ? nullptr : br, l, r, n);
     L.clock += (uint32_t)n;
 }
 
@@ -360,7 +389,7 @@ int EngineLanes::sounding(int lane) const {
 
 bool EngineLanes::busy(int lane) const {
     const Lane& L = lanes_[lane];
-    return sounding(lane) > 0 || pool_->fadesPlaying(&L) > 0 || colour::ringing(L.cs);
+    return sounding(lane) > 0 || L.fade >= 0 || pool_->fadesPlaying(&L) > 0 || colour::ringing(L.cs);
 }
 
 float EngineLanes::cost(int lane) const {
