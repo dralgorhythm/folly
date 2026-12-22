@@ -1595,8 +1595,10 @@ void Ui::loadPlaying(int i) {
     n.on = true;
     n.slot = (int16_t)i;
     n.bar = tp_.gstep / cap::kStepsPerBar;
-    if (i < 0) makeFactoryProject(i + kFactoryProjects, next, card_.kits());   // (the firmware's own: nothing can go wrong with it)
-    else {
+    if (i < 0) {   // (the firmware's own: nothing can go wrong with it)
+        makeFactoryProject(i + kFactoryProjects, next, card_.kits());
+        next.loud = SongSwapLog::kFactory;
+    } else {
         // read first: a slot that cannot be read changes nothing, and what plays plays on
         int missing = 0;
         card_.busy(Toast::Loading);
@@ -1675,6 +1677,7 @@ void Ui::songTick() {
         s.row = next.rowLen > 0 && next.row[0].ground < kGrounds;
         s.ground = s.row ? next.row[0].ground : 0;
         s.need = songNeeds(next, s.ground, s.row);
+        s.back = false;
         s.posted = (uint8_t)(s.posted + 1);
         tp_.rowNext = RowNext::Loop;
         tp_.rowNextAt = (uint8_t)kGrounds;   // (no Ground of this project: the first of the other one, which the landing brings)
@@ -1775,6 +1778,9 @@ void Ui::loaded() {
     syncLoaded();
     browser_.forget();
     engine_.stopAllSound();
+    tp_.song.match = 0;   // (a song loaded while stopped plays as it was saved)
+    tp_.song.loud = 0;
+    tp_.song.fresh = (uint8_t)(tp_.song.fresh + 1);
     throwsOver();
     tp_.pat = 0;   // (a song begins on its first Ground, wherever the last one was left)
     rowMode_.songLoaded();
@@ -1898,6 +1904,7 @@ void Ui::saveSlot() {
     else name.add("PROJECT ").num(i + 1);
     memset(pj_.name, 0, sizeof(pj_.name));
     memcpy(pj_.name, name.c_str(), name.size() < (int)sizeof(pj_.name) - 1 ? (size_t)name.size() : sizeof(pj_.name) - 1);
+    if (tp_.song.loud) pj_.loud = tp_.song.loud;   // (it has played long enough to know)
     while (!card_.saveSlot(i, clean())) {
         const Toast why = cardFailure();
         do ++i; while (i < kCardSlots && cardSlots_.has(i));
@@ -2148,6 +2155,7 @@ void Ui::undoNow(bool again) {
             tp_.song.ground = tp_.song.left;
             tp_.song.row = 0;   // (back on the Ground it left, looping: where in its row it was is not kept)
             tp_.song.need = songNeeds(*tp_.song.other, tp_.song.ground < kGrounds ? tp_.song.ground : 0, false);
+            tp_.song.back = true;
             tp_.song.posted = (uint8_t)(tp_.song.posted + 1);
             tp_.rowNext = RowNext::Loop;
             tp_.rowNextAt = (uint8_t)kGrounds;

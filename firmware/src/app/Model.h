@@ -501,6 +501,7 @@ struct Project {
     uint8_t clock;     // CLOCK, what the sequencer follows: 0 INT, 1 MIDI, 2 SYNC (lim::kClock). In the kit id's alignment: no growth
     uint16_t mints;    // cards minted in this project so far: the next one's number (a number is never used twice, so a stored hand or row means one card)
     MintedCard minted[cap::kMintedCards];   // its own cards (app/Mint.h); id 0: free
+    uint8_t loud;      // how loud it plays, measured (audio/Loudness.h), in quarter dB below full scale; 0: never measured. Written when it is saved
 };
 // The name slot kit `kit` goes by on the card, null: the player's own sounds, a factory kit, or no name at all.
 inline const char* rowKitName(const Project& pj, uint8_t kit) {
