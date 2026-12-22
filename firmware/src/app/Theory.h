@@ -175,6 +175,9 @@ inline int degreeNote(int tonic, int scale, int degree) {
     return tonic + 12 * floorDiv(degree, n) + (n == 12 ? s : kScales[scale].deg[s]);
 }
 
+// The root of the chord on `degree`: with SCALE OFF the chords are MAJOR's (diatonicChord), so their roots are too.
+inline int chordRoot(int tonic, int scale, int degree) { return degreeNote(tonic, scaleSteps(scale) == 12 ? 1 : scale, degree); }
+
 // The parallel scale on the same tonic, for a borrowed chord (modal mixture): a scale with a major third borrows from MINOR, one with a
 // minor third from MAJOR. A scale with no clear parallel (OFF, the pentatonics, BLUES) is its own, so borrowing changes nothing.
 constexpr int kScaleMajor = 1, kScaleMinor = 2;   // kScales rows (stored by index: they never move)
@@ -220,7 +223,7 @@ inline int followNote(Follow f, int value, int tonic, int scale, int chordDegree
         case Follow::Chord: {
             int iv[kMaxChordNotes];
             const int n = diatonicChord(scale, chordDegree, stack, iv);
-            return degreeNote(tonic, scale, chordDegree) + chordTone(iv, n, value);
+            return chordRoot(tonic, scale, chordDegree) + chordTone(iv, n, value);
         }
         case Follow::Free:
         case Follow::Auto: break;
