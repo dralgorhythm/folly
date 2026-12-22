@@ -166,6 +166,9 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.knobs | 197236 | The stress scene as a song that glides 16 knobs (app/SongKnobs.h) all the way: every lane's filter and six engine knobs. Worst block, a step line. The moves add about 3,000 to the same scene at rest on those settings, because two knobs move in a block and none in the two blocks before a line. With every knob set in every block it was 245,830, over the block |
 | stress.pedal | 253548 | The same song once round, with a MORPH pedal sweeping 32 engine knobs on six lanes and no governor: what the block costs when nothing is given up. 305,372 when the pedal made all six patches in one block, step lines too. With the governor on, the worst block of the same scene with chords is 109% of a 520 MHz block at 1.95 cycles an instruction (128% before) |
 | hold.longest | 14973 | The longest the panel holds the audio interrupt off while a song plays, in the biggest song there is (16 Grounds, 512 locks each): a kit that changes every engine lands, its old locks are cleared, UNDO takes it back. 761,298, nearly four blocks, when UNDO swapped the whole song in one hold, a byte at a time. 29,498 while the journal copied its own half under the hold too |
+| stress.retune | 199895 | The stress scene with its six synth lanes on MODAL and every knob of all six moved at random in one block, 37 blocks apart, the governor reading the scene's own load; the interrupt's part alone. Harsher than a kit or a card; before O26 the same change cost two and a half blocks |
+| engine.compile | 1700 | The dearest `compile()` over 200 random sounds of any engine without `kDearCompile`: it runs in the audio interrupt for every lane that changes in a block. STRING was 24,484 |
+| engine.compile.dear | 12178 | The same for engines marked `kDearCompile` (MODAL), which take turns, a lane a block. MODAL was 28,845 |
 | sampler.voice | 5423 | Sampler (audio/Sampler.h), one hit of the stress scene's KICK_808 a fifth up (gated), the low pass sweeping 9000 -> 1200 Hz at Q 2, high-pass 60 Hz, drive 0.3; re-struck every 128 blocks on one voice so the sweep never settles (W7) |
 | sampler.grit | 7898 | The same with GRIT: 8 bits, 11,025 Hz, compand 0.5, clip 0.4, drift and wow 0.3, an LFO on the cutoff (the moving path) |
 | sampler.noteon | 6333 | The four sampled lanes' note-ons in one block: makeHit (pages + a locked DECAY into a SampleHit) and start, as a step striking them all does in the interrupt (W8 #569: no voice temporary, libm results kept per sampler; 7,967 before) |
@@ -205,6 +208,9 @@ manifest file in `docs/manifest/`.
 | stress.knobs | 205130 | As many knobs as a song can hold, all moving, on the busiest step: count at adoption plus 3% |
 | stress.pedal | 266036 | A pedal's move is followed one lane a block and never on a step line: count at adoption plus 3% |
 | hold.longest | 15422 | What the longest hold adds to a block has to fit beside the block's own work (shipped songs peak at 72%): count at adoption plus 3% |
+| stress.retune | 205891 | Every lane's sound changing at once on the dearest engine: count at adoption plus 3% |
+| engine.compile | 1933 | One per cent of a block: ten lanes can change in one. An engine that needs more takes `kDearCompile` |
+| engine.compile.dear | 13531 | Seven per cent of a block, one lane a block |
 | fx.chorus | 3944 | W2 locked in (PR 564: control-rate LFO and glides, 7155 -> 3829): CI's 3,829 plus 3% |
 | fx.duck | 776 | W2 locked in (PR 564: the envelope in straight pieces of 16, 1220 -> 753): 753 plus 3% |
 

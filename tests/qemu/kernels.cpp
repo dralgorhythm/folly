@@ -711,6 +711,65 @@ struct HoldClock : HostServices {
         if (took > longest) longest = took;
     }
 };
+// stress.retune: the stress scene with every synth lane on MODAL, the dearest engine to compile, and every lane's knobs moved in one block, a few
+// blocks before a step (a kit of the same engines, a card, a top knob on held lanes: O26). Random values from the knobs' own ranges.
+// The governor reads the scene's own last block, as on the board: notes that land with the change wait for it to be paid.
+app::Transport retuneTp;
+audio::Instrument* retuned = nullptr;
+int retuneAt = 0;
+float retuneLoad = 0.0f;
+uint32_t retuneTook = 0;   // the interrupt's part alone: with every lane moved, prebuild (the main loop's) is a quarter of a block of its own
+uint32_t retuneSeed = 1;
+int retuneDraw(const core::ParamDef& k) {
+    retuneSeed = retuneSeed * 1664525u + 1013904223u;
+    return k.lo + (int)((retuneSeed >> 8) % (uint32_t)(k.hi - k.lo + 1));
+}
+void retunePrepare() {
+    delete knobsInst;   // (as knobsPrepare: no room for one more beside it)
+    knobsInst = nullptr;
+    stressScene();
+    app::makeStressProject(knobsPj);
+    for (app::Sound& so : knobsPj.sounds) if (so.engine != core::unit::Sampler) app::makeSound(so, core::unit::Modal, engines::paramsOf);
+    retuned = new audio::Instrument;
+    retuned->init(44100.0, knobsPj, retuneTp, stressLib);
+    retuned->setLoadSource([] { return retuneLoad; });
+    retuneTp.playing = 1;
+    retuneTp.playGen = 1;
+}
+void retuneBlock() {
+    if (++retuneAt % 37 == 0)   // count-ok: often, and a block or two before a step line
+        for (app::Sound& so : knobsPj.sounds)
+            if (so.engine == core::unit::Modal)
+                for (int p = 0; p < engines::modal::kDesc.nParams; ++p) so.params[p] = (int16_t)retuneDraw(engines::modal::kDesc.params[p]);
+    retuned->prebuild();
+    const uint32_t from = HoldClock::ticks();
+    retuned->beginBlock();
+    retuned->render(outL, outR, kBlock);
+    constexpr float kBlockTicks = 193300.0f * 1.6f;   // a block in instructions (1.95 cycles each at 520 MHz) and SysTicks an instruction (shift 6)
+    retuneTook = (from - HoldClock::ticks()) & 0xFFFFFF;
+    retuneLoad = (float)retuneTook / kBlockTicks;
+}
+// engine.compile: the dearest compile() of any engine over random sounds, which runs in the audio interrupt for every lane that changes in a
+// block; engine.compile.dear: of those marked kDearCompile, which take turns, a lane a block. An engine over the first either gets cheaper or
+// takes the mark.
+uint32_t compileWorst = 0;
+void compileRun(bool dear) {
+    alignas(16) static uint8_t patch[cap::kPatchBytes];
+    compileWorst = 0;
+    for (int e = 0; e < engines::count(); ++e) {
+        const engines::EngineDesc& d = *engines::at(e);
+        if (((d.flags & engines::kDearCompile) != 0) != dear) continue;
+        retuneSeed = 1;
+        for (int i = 0; i < 200; ++i) {   // count-ok: enough to meet the dearest settings within a few per cent
+            int16_t v[cap::kSoundParams] = {};
+            for (int p = 0; p < d.nParams; ++p) v[p] = (int16_t)retuneDraw(d.params[p]);
+            const uint32_t from = HoldClock::ticks();
+            d.compile(v, {kRate, nullptr, nullptr, nullptr}, patch);
+            const uint32_t took = (from - HoldClock::ticks()) & 0xFFFFFF;
+            if (took > compileWorst) compileWorst = took;
+        }
+    }
+}
 struct Deaf : app::NoteSink {
     int32_t noteOn(const app::NoteStart&, int) override { return -1; }
     void noteOff(int, int32_t, int) override {}
@@ -901,6 +960,9 @@ const Kernel kKernels[] = {
     {"stress.knobs", knobsPrepare, knobsBlock, kStressRuns, true, 450},
     {"stress.pedal", pedalPrepare, pedalBlock, kPedalRuns, true, 0},
     {"hold.longest", holdPrepare, holdRun, 1, true, 0, &holdLongest},
+    {"stress.retune", retunePrepare, retuneBlock, kStressRuns, true, kWarm, &retuneTook},
+    {"engine.compile", [] {}, [] { compileRun(false); }, 1, true, 0, &compileWorst},
+    {"engine.compile.dear", [] {}, [] { compileRun(true); }, 1, true, 0, &compileWorst},
     {"sampler.voice", [] { samplerPrepare(false); }, samplerRun},
     {"sampler.grit", [] { samplerPrepare(true); }, samplerRun},
     {"sampler.noteon", samplerNoteOnPrepare, samplerNoteOn},

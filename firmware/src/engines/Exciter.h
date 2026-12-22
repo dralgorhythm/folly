@@ -64,23 +64,29 @@ inline float pulseGain(float w, float f) {
 // The same, for the pulse as fill() writes it: whole samples t = 0, 1, .. while t < w, each the half-sine's height (unit area). Its spectrum's
 // nulls are not where the continuous half-sine's are (pulseGain), and at high f / few samples the two part a long way: a body that weighs its
 // modes by pulseGain there predicts a near-null and is normalised far over its real level (#499, #502). Exact, from the closed form of the
-// sampled sine's spectrum: |sum sin(a t) e^-ibt| = |G(a - b) - G(-a - b)| / 2, G the geometric sum. A few sines a mode: compile time only.
-EXCITER_COLD inline float pulseGainSampled(float w, float f) {
-    const int n = (int)w + ((float)(int)w < w ? 1 : 0);   // the samples the pulse spans
-    if (n < 2) return 0.0f;                              // t = 0 only: sin(0), no pulse at all
-    float re = 0.0f, im = 0.0f;
-    const float half = 0.5f / w;                         // the half-sine's frequency, cycles per sample
-    for (int side = 0; side < 2; ++side) {   // count-ok: the two sines a sampled sine is the difference of
-        const float th = side == 0 ? half - f : -half - f;   // cycles per sample
-        const float den = lean::fastSinCycles(0.5f * th);
-        const float d = den < 1e-6f && den > -1e-6f ? (float)n : lean::fastSinCycles(0.5f * (float)n * th) / den;
-        const float ph = 0.5f * th * (float)(n - 1);
-        const float sg = side == 0 ? d : -d;
-        re += sg * lean::fastSinCycles(ph + 0.25f);
-        im += sg * lean::fastSinCycles(ph);
+// sampled sine's spectrum: |sum sin(a t) e^-ibt| = |G(a - b) - G(-a - b)| / 2, G the geometric sum, whose two phases differ by a (n - 1) at
+// every b. What belongs to the pulse alone is worked out once, so a mode costs four sines: a knob turn asks for twelve modes in one block.
+struct SampledPulse {
+    float n, scale;               // the samples the pulse spans; half its height
+    float s, c, sn, cn, between;  // sine and cosine of a / 2 and of n a / 2; the cosine of the angle between the two sums
+    explicit SampledPulse(float w) {
+        const float half = 0.5f / w;   // the half-sine's frequency, cycles per sample
+        n = (float)((int)w + ((float)(int)w < w ? 1 : 0));
+        scale = 0.78539816f / w;       // the height is pi / (2 w)
+        s = lean::fastSinCycles(0.5f * half); c = lean::fastSinCycles(0.5f * half + 0.25f);
+        sn = lean::fastSinCycles(0.5f * n * half); cn = lean::fastSinCycles(0.5f * n * half + 0.25f);
+        between = lean::fastSinCycles(half * (n - 1.0f) + 0.25f);
     }
-    return 0.78539816f / w * sqrtf(re * re + im * im);   // the height pi / (2 w), times half the difference's magnitude
-}
+    float gain(float f) const {
+        if (n < 2.0f) return 0.0f;     // t = 0 only: sin(0), no pulse at all
+        const float x = 0.5f * f, y = n * x;
+        const float fs = lean::fastSinCycles(x), fc = lean::fastSinCycles(x + 0.25f), gs = lean::fastSinCycles(y), gc = lean::fastSinCycles(y + 0.25f);
+        const float d1 = sum(sn * gc - cn * gs, s * fc - c * fs), d2 = sum(sn * gc + cn * gs, s * fc + c * fs);   // G(a - b); G(-a - b), its sign in num and den alike
+        const float p = d1 * d1 + d2 * d2 - 2.0f * d1 * d2 * between;
+        return p > 0.0f ? scale * sqrtf(p) : 0.0f;
+    }
+    float sum(float num, float den) const { return den < 1e-6f && den > -1e-6f ? n : num / den; }
+};
 
 // What a mode at f swings to WHILE the pulse is on it, relative to the pulse's area: once f w passes 1/2 the pulse first pushes the mode, then
 // (as it turns) pulls it back, so a soft mallet on a high body peaks during the strike far above what it leaves ringing (pulseGain): 12.8
@@ -97,14 +103,19 @@ inline float pulsePeakGain(float w, float f, float ringing) {
 // The noise burst's expected amplitude in a body's mode at f cycles per sample whose radius per sample is r (it rings while the burst goes on):
 // white noise in [-1, 1) (variance 1/3) through the burst's one-pole low-pass at its corner for a pulse of width w, under its envelope from
 // its peak p.noise falling by p.burstK a sample. A body that normalises its modes by the pulse alone boosts the burst with them where the
-// pulse is weak (a soft mallet, a high body): weighing the burst in too keeps NOISE gain-matched (#499).
-EXCITER_COLD inline float noiseGain(const Patch& p, float w, float f, float r) {
-    if (p.noise <= 0.0f) return 0.0f;
-    const float a = lean::fclamp(4.0f / w, 1e-6f, 1.0f), b = 1.0f - a;
-    const float h2 = a * a / (1.0f - 2.0f * b * lean::fastSinCycles(f + 0.25f) + b * b);   // the low-pass's power gain at f
-    const float e = p.burstK * r;
-    return p.noise * sqrtf(h2 * (1.0f / 3.0f) / (1.0f - e * e));
-}
+// pulse is weak (a soft mallet, a high body): weighing the burst in too keeps NOISE gain-matched (#499). In two parts, as a power: what the
+// mode's radius gives (`in`), and the low-pass's gain at a frequency, by versine(f) = 1 - cos(2 pi f), which an octave up is 2 v (2 - v).
+inline float versine(float f) { const float h = lean::fastSinCycles(0.5f * f); return 2.0f * h * h; }
+struct BurstPower {
+    float peak, a2, b2, k;   // the peak's power through the low-pass's gain; its coefficient squared; twice its pole; the envelope
+    BurstPower(const Patch& p, float w) {
+        const float a = lean::fclamp(4.0f / w, 1e-6f, 1.0f);
+        a2 = a * a; b2 = 2.0f * (1.0f - a); k = p.burstK;
+        peak = p.noise > 0.0f ? p.noise * p.noise * a2 * (1.0f / 3.0f) : 0.0f;
+    }
+    float in(float r) const { const float e = k * r; return peak / (1.0f - e * e); }
+    float at(float in, float versine) const { return in / (a2 + b2 * versine); }
+};
 
 // All-zero bytes are an idle exciter.
 struct State {

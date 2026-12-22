@@ -94,9 +94,11 @@ void EngineLanes::fading(Lane& L, const float* inL, const float* inR, float* l, 
 
 void EngineLanes::compile(Lane& L) {
     colour::Fade* const kept = keepColour(L);
-    if (L.d && L.values) {
-        L.d->compile(L.values, L.ctx, L.base.b);
-        if (L.shedEngine && L.d->shed) L.d->shed(L.base.b, L.shedEngine);
+    changes_ += kChangeUnits;
+    L.stale = L.d && L.values;
+    if (L.stale) {
+        if (!(L.d->flags & engines::kDearCompile)) freshen(L);
+        else if (!L.compiled) memset(L.base.b, 0, L.d->patchBytes);   // (it may be asked its cost before its turn: not from another engine's patch)
     }
     if (L.colourValues) {
         if (faderOutside_) {   // COLOUR at 0 dB: the sound's LEVEL is the instrument's fader, after the amp
@@ -116,6 +118,25 @@ void EngineLanes::compile(Lane& L) {
     }
     fadeColour(L, kept);
     L.compiled = true;
+}
+
+void EngineLanes::freshen(Lane& L) {
+    if (!L.stale) return;
+    L.stale = false;
+    changes_ += compileUnits(L);
+    L.d->compile(L.values, L.ctx, L.base.b);
+    if (L.shedEngine && L.d->shed) L.d->shed(L.base.b, L.shedEngine);
+}
+
+float EngineLanes::settleChanges() {
+    paused_ = !paused_ && changes_ > 2.0f * kChangeUnits;   // several moved at once: that block has enough to do (never two in a row, or a steady movement would keep them waiting)
+    for (int i = 0; !paused_ && i <= cap::kLanes; ++i) {
+        turn_ = turn_ < cap::kLanes ? turn_ + 1 : 0;
+        if (lanes_[turn_].stale) { freshen(lanes_[turn_]); break; }
+    }
+    const float u = changes_;
+    changes_ = 0.0f;
+    return u;
 }
 
 void EngineLanes::recolour(int lane, const int16_t* colourValues, uint32_t moved) {
@@ -294,6 +315,7 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
             s.patch = (int8_t)k;
         }
     }
+    if (s.patch < 0) freshen(L);
     s.held = true;
     s.order = ++order_;
     pool_->touch(s.v);
