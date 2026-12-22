@@ -158,6 +158,9 @@ void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState&, uint32_t acc) {
     Text t;
     t.add("KEY ").add(kNoteNames[pj.key]).ch(' ').add(kScales[pj.scale].name).add(GLYPH_DOT "SET ON HARMONY, ").add(app::keymap::capOf(Key::Left));
     cv.text(F::kMono400_16, 224, 131, t.c_str(), kDim);
+    // whose work this is and its licence (GPL-3.0 section 5d); the whole list is the site's credits page
+    cv.text(F::kMono400_16, 932, 101, "FOLLY, BUILT ON NEMESIS BY ULF SANDFROST", kDim, Align::Right);
+    cv.text(F::kMono400_16, 932, 131, "GPL 3 OR LATER, NO WARRANTY", kDim, Align::Right);
     drawMidi(cv, ui, acc);
 }
 
