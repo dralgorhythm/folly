@@ -9,7 +9,7 @@ now, and it makes the next build better, faster and cheaper. A report that only 
 |---|---|---|---|
 | **Gate review** | A PR loosens a budget, moves a golden or changes a gate | Audit | One message with every finding |
 | **Wave close** | A wave has landed | Audit | The checklist at the end of this page |
-| **Release review** | Before a release push | One fresh reviewer per area below | A report each, merged into one ranked list |
+| **Release review** | Before a release push | One fresh reviewer per area below | A report each; every finding that stands becomes an issue |
 
 Nobody audits their own work. Architecture reviews audit's changes to gates and agent docs, this page included.
 
@@ -76,8 +76,8 @@ probe lives beside the report, never in the repo, and runs against a clean check
 
 ## Afterwards
 
-- The integrator merges reports by cause into one ranked list and re-checks each finding on today's `main` before anyone fixes it.
-  Rejected findings stay, with the reason.
+- The integrator merges reports by cause, re-checks each finding on today's `main`, and opens an issue for each that stands (`docs/WORKFLOW.md`).
+  Rejected findings stay in the report, with the reason.
 - Each fix lands with the check that would have caught it, usually the reviewer's own reproduction, turned into a case in a test we run.
 - Reviewers working apart ask for the same check in different words (five asks were one test in the first round). Audit merges the
   Prevention sections by cause, ranks them by kinds of problem stopped for their cost, and builds them in small PRs.
