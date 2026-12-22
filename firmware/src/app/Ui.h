@@ -359,8 +359,11 @@ class Ui : public Panel, public ViewSource {
     bool songBacks(const Undo::Tag& t, bool again) const;
     void songBack(const NextSong& n);   // it has landed: the journal steps back or forth to where the project already is
     void saveSlot() override;
-    void copyName(Str<16>& out) const;
+    void copyName(const char* of, Str<16>& out) const;
+    int tape_ = -1;   // the slot C held (-1: none)
     void deleteSlot() override;
+    void copySlot() override;    // C on a saved song: the one on the card, whatever is in memory
+    void pasteSlot() override;   // P: a second one beside it, in this slot if it is empty, else in the first that is
     void exportSong() override;
     void okKey();   // three bars, where the page has no use of its own for it
     void setDeckFace(int f);

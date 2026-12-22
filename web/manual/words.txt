@@ -175,7 +175,7 @@ LENGTH: The next shorter sound to the left, the next longer one to the right.
 [PROJECTS]
 CURSOR: Which letter of the song's name to change. It works on the song you are in.
 CHARACTER: Changes that letter. Save the song to keep its new name.
-ROW: Moves along the shelf: DEMO, the new songs, your songs, then EXPORT. With SHIFT it jumps from one of these to the next.
+ROW: Moves along the shelf: DEMO, the empty song, the Starters, your songs, then EXPORT. With SHIFT it jumps from one of these to the next.
 PACK: Goes from one Starter Pack to the next, on its first song.
 EXPORTS: What to export: the song, once there is one, or one Ground.
 EXPORT: What to make: a WAV, stems, or a MIDI file.
@@ -563,6 +563,7 @@ NothingToPlay: The song is empty. Open {{key:PROJECTS}} and load one, or put in 
 NothingToSave: This page has nothing to keep. Songs are saved on {{key:PROJECTS}}.
 NoPatternCopied: Copy a Ground first: {{key:SHIFT}} with {{key:COPY}}.
 NothingCopied: Copy a lane first: {{key:COPY}}.
+NoSongCopied: Turn {{knob:PROJECTS/ROW}} to one of your songs and press {{key:COPY}} first.
 StepLocksFull: One step holds {{n:locks per step}} locks. {{key:CLEAR}} empties it.
 PatternLocksFull: The Ground can hold no more locks. Clear some you do not need.
 NothingToUndo: You are back as far as UNDO goes.

@@ -955,9 +955,9 @@ void readProjects() {
     r.press("PROJECTS"); r.is(r.ui->mode() == Mode::ProjectM, "the shelf");
     r.at("goes from one end of the shelf to the other");
     r.hold("SHIFT");
-    r.turn("ROW", -1); r.is(r.ui->slot() == kDemoRow, "DEMO");
-    for (int to : {kNewRow, 0, (int)kCardSlots, (int)kCardSlots}) { r.turn("ROW", 1); r.is(r.ui->slot() == to, "the new songs, yours, EXPORT: " + std::to_string(r.ui->slot())); }
-    for (int to : {0, kNewRow, kDemoRow}) { r.turn("ROW", -1); r.is(r.ui->slot() == to, "and back"); }
+    r.turn("ROW", -1); r.is(r.ui->slot() == kEmptyRow, "the empty song leads the new ones"); r.turn("ROW", -1); r.is(r.ui->slot() == kDemoRow, "DEMO");
+    for (int to : {kEmptyRow, 0, (int)kCardSlots, (int)kCardSlots}) { r.turn("ROW", 1); r.is(r.ui->slot() == to, "the new songs, yours, EXPORT: " + std::to_string(r.ui->slot())); }
+    for (int to : {0, kEmptyRow, kDemoRow}) { r.turn("ROW", -1); r.is(r.ui->slot() == to, "and back"); }
     r.letGo("SHIFT");
     r.at("loads the tape");
     r.turn("ROW", 2);
@@ -985,6 +985,18 @@ void readProjects() {
     const std::vector<uint8_t> before = r.sv.card[0];
     r.with("SHIFT", "OK"); r.is(r.ui->slot() == 0 && r.sv.card[0] == before, "over another song it asks first");
     r.wait(6000);
+    r.at("To keep both versions");
+    {
+        r.press("HOME"); r.press("PROJECTS");
+        const auto name = [&](int slot) { SlotInfo si; return r.sv.slotInfo(slot, si) ? std::string(si.name) : std::string(); };
+        const auto rowTo = [&](int to) { r.turn("ROW", to - r.ui->slot()); };
+        rowTo(0); r.press("OK"); r.press("PROJECTS");
+        const std::string first = name(0);
+        rowTo(1); r.with("SHIFT", "OK"); r.is(name(1) == first + " 2" && r.sv.card[0] == before, "both are kept, the new one numbered");
+        r.at("holds the saved song on the row");
+        rowTo(0); r.press("COPY"); rowTo(2); r.press("PASTE"); r.is(name(2) == first + " 3" && r.sv.card[0] == before, "a second one of it");
+        rowTo(0);
+    }
     r.at("deletes one of your songs");
     r.press("CLEAR"); r.is(!r.sv.card[0].empty(), "once asks"); r.press("CLEAR"); r.is(r.sv.card[0].empty(), "twice deletes");
 }

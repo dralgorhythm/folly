@@ -182,8 +182,11 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     cv.text(F::kDisplay600_16, 32, 102, "PROJECTS", kDim, Align::Left, kLs04);
     const Run runs[] = {{&F::kMono400_16, "ROW picks a project" GLYPH_DOT, kInk, 0}, {&F::kMono600_18, GLYPH_OK, kInk, 0}, {&F::kMono400_16, " loads" GLYPH_DOT, kInk, 0},
                          {&F::kMono600_18, GLYPH_SHIFT " + " GLYPH_OK, kInk, 0}, {&F::kMono400_16, " saves" GLYPH_DOT, kInk, 0},
+                         {&F::kMono600_18, "C", kInk, 0}, {&F::kMono400_16, " copies" GLYPH_DOT, kInk, 0},
                          {&F::kMono600_18, GLYPH_RING, kInk, 0}, {&F::kMono400_16, " deletes", kInk, 0}};
-    drawRuns(cv, 224, 101, 704, 22, runs, int(sizeof(runs) / sizeof(runs[0])));
+    const Run over[] = {{&F::kMono600_18, GLYPH_SHIFT " + " GLYPH_OK, kInk, 0}, {&F::kMono400_16, " saves over it" GLYPH_DOT "on an empty row it keeps both", kInk, 0}};
+    if (ui.unsaved() && ui.slot() >= 0 && ui.rowLoaded(ui.slot())) drawRuns(cv, 224, 101, 704, 22, over, int(sizeof(over) / sizeof(over[0])));   // (a save here is the end of the one on the card)
+    else drawRuns(cv, 224, 101, 704, 22, runs, int(sizeof(runs) / sizeof(runs[0])));
     // what a place is: its kind, its name, its line, its colour, and whether it holds anything
     struct Place { Str<16> kind; Str<24> name; Text line; uint32_t col, lineC = kCardLine; bool has = true; };
     auto placeOf = [&](int i, Place& p) {
@@ -238,13 +241,13 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     const int total = -kDemoRow + kCardSlots;
     constexpr int kShelfX = 40, kShelfW = kWidth - 2 * kShelfX, kSpineY = 372, kSpineH = 52, kDemoGap = 46, kGroupGap = 24, kPackGap = 8;   // (kDemoGap: DEMO's name fits over its one spine)
     const int pitch = (kShelfW - kDemoGap - kGroupGap - kStarterPackCount * kPackGap) / total, sw = pitch - 4;
-    const auto packAt = [](int i) { return i < kNewRow ? -1 : i < kEmptyRow ? packOf(i - kNewRow).pack : (int)kStarterPackCount; };   // (a row that is no Starter: before them, or after)
+    const auto packAt = [](int i) { return i < kNewRow ? -1 : i < 0 ? packOf(i - kNewRow).pack : (int)kStarterPackCount; };   // (a row that is no Starter: before them, or after)
     const int selPack = packAt(sel);
     cv.fill(kShelfX - 8, kSpineY + kSpineH, kShelfW + 16, 4, 0x3a2a1e);   // the shelf's board
     for (int j = 0; j < total; ++j) {
         const int i = j + kDemoRow;
         const int pack = packAt(i);
-        const int x = kShelfX + j * pitch + (i >= kNewRow ? kDemoGap : 0) + (i >= 0 ? kGroupGap : 0) + (pack > 0 ? pack * kPackGap : 0);
+        const int x = kShelfX + j * pitch + (i >= kEmptyRow ? kDemoGap : 0) + (i >= 0 ? kGroupGap : 0) + (pack < kStarterPackCount ? pack + 1 : pack) * kPackGap;
         const bool starter = pack >= 0 && pack < kStarterPackCount, lit = i == sel || (starter && pack == selPack);   // the pack the row is in stands out from the others
         const bool on = i == sel;
         const int y = on ? kSpineY - 10 : kSpineY;
@@ -266,9 +269,9 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
         if (on) cv.stroke(x - 3, y - 3, sw + 6, kSpineH + 6, 2, kInk, false, 255, 4);
         if (ui.loadedSlot() == i) cv.fill(x + sw / 2 - 3, kSpineY + kSpineH + 8, 6, 6, kGood, 255, 3);
         // the shelf's three parts, each named over its first spine; the one the row is in is lit
-        const char* part = i == kDemoRow ? "DEMO" : i == kNewRow ? "NEW SONG" : i == 0 ? "YOURS" : nullptr;
+        const char* part = i == kDemoRow ? "DEMO" : i == kEmptyRow ? "NEW SONG" : i == 0 ? "YOURS" : nullptr;
         const bool here = i == kDemoRow ? sel == kDemoRow : i < 0 ? sel < 0 && sel != kDemoRow : sel >= 0;
-        if (i == kNewRow && selPack >= 0 && selPack < kStarterPackCount) {   // ... with the name of the pack the row is in
+        if (i == kEmptyRow && selPack >= 0 && selPack < kStarterPackCount) {   // ... with the name of the pack the row is in
             Text t;
             t.add(part).add(GLYPH_DOT).add(kStarterPacks[selPack].name);
             cv.text(F::kDisplay600_16, x, kSpineY - 41, t.c_str(), kInk, Align::Left, kLs04);

@@ -118,7 +118,7 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
         case B::None: c.dis = true; c.why = Toast::NothingOnKnob; break;
         case B::Root:
             if (smp) browser_.cell(pickFor(PickLane), c);
-            else { c.label.add(arg ? "LANE SMP" : "ROOT"); noteName(c.value, ln.root); }
+            else { c.label.add(arg ? "LANE SMP" : "ROOT"); noteName(c.value, ln.root, pj_); }
             break;
         case B::Folder: {
             c.label.add("FOLDER");
@@ -1075,7 +1075,7 @@ void Ui::chordKey(int key) {
     infoUsed_ = true;
     if (key > kAgain) {
         pj_.key = (uint8_t)mod(pj_.key + (key == kFifthDown ? -kFifth : kFifth), 12);
-        say(Toast::Key, kNoteNames[pj_.key]);
+        say(Toast::Key, spelt(pj_.key, pj_));
         return;
     }
     const int degree = key < kDegrees ? key : lastChord_;
@@ -1355,10 +1355,10 @@ void Ui::addKey() {
 
 void Ui::copyKey() {
     if (ps.shift) {   // SHIFT + C: the whole pattern
-        clip_.putPattern(clean().grounds[tp_.pat]);   // (a card on the table or a held TEMP stays here)
+        clip_.putPattern(clean(), tp_.pat);   // (a card on the table or a held TEMP stays here)
         say(Toast::PatternCopied, tp_.pat + 1);
     } else {
-        clip_.putLane(clean().grounds[tp_.pat], ps.sel, sound().engine);
+        clip_.putLane(clean(), tp_.pat, ps.sel);
         say(Toast::LaneCopied, ps.sel + 1);
     }
 }
@@ -1369,23 +1369,37 @@ void Ui::pasteKey() {
         if (!clip_.hasPattern()) { say(Toast::NoPatternCopied); return; }
         const int i = tp_.pat;
         lab.add("PASTE ON GROUND ").num(i + 1);
-        undo_.name(lab.c_str());
+        undo_.name(lab.c_str(), true);   // (the song's phrases, and sounds for lanes that had none)
+        Pasted got;
+        uint16_t under[kTableSlots * cap::kCardMoves];
         {
             const AudioHold hold(engine_);   // the sequencer reads the steps and their locks: it sees all of the Ground, or none
-            pj_.grounds[i] = clip_.pattern();
+            tp_.cards.unbase(pj_);
+            got = pasteGround(pj_, i, clip_.pattern(), under, tp_.cards.phrasesUnder(under, (int)(sizeof(under) / sizeof(under[0]))));
+            for (int l = 0; l < kLanes; ++l) if (got.took >> l & 1) laneSoundGoes(tp_, l);
+            tp_.cards.rebase(pj_);
         }
-        say(Toast::PastedToPattern, i + 1);
+        if (!got.phrases) say(Toast::PhraseTableFull);
+        else if (got.other) say(Toast::PastedSoundsDiffer);
+        else say(Toast::PastedToPattern, i + 1);
         return;
     }
     if (!clip_.hasLane()) { say(Toast::NothingCopied); return; }
     lab.add("PASTE ON LANE ").num(ps.sel + 1);
-    undo_.name(lab.c_str());
-    bool all;
+    undo_.name(lab.c_str(), true);
+    bool all, found = true;
+    uint16_t under[kTableSlots * cap::kCardMoves];
     {
         const AudioHold hold(engine_);   // (as above: the lane whole; its sound stays the lane's)
         all = pasteLane(pattern(), ps.sel, clip_.lane(), sound().engine);
+        if (const Phrase& ph = clip_.lane().phrase; ph.id) {
+            const uint16_t id = bringPhrase(pj_, ph, under, tp_.cards.phrasesUnder(under, (int)(sizeof(under) / sizeof(under[0]))));
+            if (id) lane().phrase = id;
+            else found = false;
+        }
     }
-    if (all) say(Toast::PastedToLane, ps.sel + 1);
+    if (!found) say(Toast::PhraseTableFull);
+    else if (all) say(Toast::PastedToLane, ps.sel + 1);
     else say(Toast::PastedLocksLost);
 }
 
@@ -1735,6 +1749,8 @@ void Ui::cardNews(Toast why) {
 void Ui::startedOn(const WorkPlace& at) {
     if (at.slot >= 0) cardSlots_.refresh(at.slot);
     undo_.beside.slot = at.slot >= 0 && !cardSlots_.has(at.slot) ? kNoSlot : at.slot;
+    if (at.slot < 0 && at.slot >= kDemoRow)   // one of the firmware's own: an update may have moved its row, and its name stays
+        for (int row = kDemoRow; row < 0; ++row) if (!strcmp(factoryProjectName(row - kDemoRow), pj_.name)) undo_.beside.slot = row;
     markSaved();
     keptMark_ = playMark_ = undo_.beside.mark;
     keptSlot_ = undo_.beside.slot;
@@ -1790,13 +1806,13 @@ void Ui::keepWork(uint32_t now) {
 }
 
 // The song's name, if no slot has it; else with the first number from 2 that none has (PORCH LIGHT, PORCH LIGHT 2, PORCH LIGHT 3).
-void Ui::copyName(Str<16>& out) const {
+void Ui::copyName(const char* of, Str<16>& out) const {
     const auto taken = [&](const char* name) {
         SlotInfo si;
         for (int i = 0; i < kCardSlots; ++i) if (cardSlots_.info(i, si) && !strcmp(si.name, name)) return true;
         return false;
     };
-    out.add(pj_.name);
+    out.add(of);
     if (!taken(out.c_str())) return;
     int stem = out.size();   // the name without the number it may have already
     while (stem > 0 && out.s[stem - 1] >= '0' && out.s[stem - 1] <= '9') --stem;
@@ -1805,7 +1821,7 @@ void Ui::copyName(Str<16>& out) const {
         Str<8> tail;
         tail.ch(' ').num(n);
         out.clear();
-        for (int k = 0; k < stem && k < (int)sizeof(pj_.name) - 1 - tail.size(); ++k) out.ch(pj_.name[k]);
+        for (int k = 0; k < stem && k < (int)sizeof(pj_.name) - 1 - tail.size(); ++k) out.ch(of[k]);
         out.add(tail.c_str());
         if (!taken(out.c_str())) return;
     }
@@ -1828,7 +1844,7 @@ void Ui::saveSlot() {
     const bool had = cardSlots_.info(i, prev);
     Str<16> name;
     // a song keeps its name wherever it goes; a copy beside one of that name gets a number
-    if (pj_.name[0] && strcmp(pj_.name, "PROJECT")) { if (had) name.add(pj_.name); else copyName(name); }
+    if (pj_.name[0] && strcmp(pj_.name, "PROJECT")) { if (had) name.add(pj_.name); else copyName(pj_.name, name); }
     else if (had) name.add(prev.name);
     else name.add("PROJECT ").num(i + 1);
     memset(pj_.name, 0, sizeof(pj_.name));
@@ -1844,6 +1860,39 @@ void Ui::saveSlot() {
     markSaved();
     undo_.saved(i);
     say(had ? Toast::OverwroteSlot : Toast::SavedToSlot, i + 1);
+}
+
+void Ui::copySlot() {
+    SlotInfo si;
+    if (projectMode_.sub() != 0 || slot_ < 0) { say(Toast::PickASlotFirst); return; }
+    if (!cardSlots_.info(slot_, si)) { say(Toast::SlotEmpty, slot_ + 1); return; }
+    tape_ = slot_;
+    say(Toast::SongCopied, si.name);
+}
+
+void Ui::pasteSlot() {
+    SlotInfo si;
+    if (projectMode_.sub() != 0) { say(Toast::PickASlotFirst); return; }
+    if (tape_ < 0 || !cardSlots_.info(tape_, si)) { say(Toast::NoSongCopied); return; }
+    int to = slot_ >= 0 ? slot_ : 0;
+    if (cardSlots_.has(to)) for (to = 0; to < kCardSlots && cardSlots_.has(to); ) ++to;
+    if (to == kCardSlots) { say(Toast::NoEmptySlot); return; }
+    card_.busy(Toast::Loading);
+    int missing = 0;
+    Project& copy = card_.draft();   // (before the read, which is in the same place)
+    const Project* read = card_.peekSlot(tape_, missing);
+    if (!read) { say(Toast::SlotUnreadable, tape_ + 1); return; }
+    if (read != &copy) copy = *read;
+    Str<16> name;
+    copyName(si.name, name);
+    memset(copy.name, 0, sizeof(copy.name));
+    memcpy(copy.name, name.c_str(), name.size() < (int)sizeof(copy.name) - 1 ? (size_t)name.size() : sizeof(copy.name) - 1);
+    if (!card_.saveSlot(to, copy)) { say(cardFailure()); return; }
+    slot_ = to;
+    cardSlots_.refresh(to);
+    if (missing) say(Toast::SamplesMissing, missing);
+    else say(Toast::SavedToSlot, to + 1);
+    dirty();
 }
 
 // CLEAR on a slot asks, and again deletes. What was there stays in memory for one undo: the card keeps no copy, because a rename is the two directory writes the
