@@ -1,14 +1,18 @@
 #ifndef __GFX_PAGES_STONES_H
 #define __GFX_PAGES_STONES_H
 
+#include <math.h>
 #include <stdint.h>
 
 #include "core/Capacity.h"
 
-// SOURCE's standing stones as they are seen, one a hit (Stones.cpp draws them). A knob sends the hits of a pattern somewhere else at once; here each
+// SOURCE's standing stones as they are seen, one a hit (StonesSeen.cpp; Stones.cpp draws them). A knob sends the hits of a pattern somewhere else at once; here each
 // stone goes there, a new one rises and one that is gone sinks, so a hand on HITS, ROTATE or PHRASE sees what it does to every one of them. The Ui
 // keeps it from picture to picture.
 namespace gfx::page {
+
+inline float around(float v, float n) { v = fmodf(v, n); return v < 0.0f ? v + n : v; }   // into 0..n
+inline void ease(float& v, float to, float part) { v = fabsf(to - v) < 0.01f ? to : v + (to - v) * part; }
 
 struct StonesSeen {
     struct Stone {

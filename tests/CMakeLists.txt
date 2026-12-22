@@ -410,6 +410,12 @@ with_engines(film)
 target_compile_definitions(film PRIVATE DBOY_LCD_FAKE_BUS=1)
 target_compile_options(film PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
+# SOURCE's stones on their way to where a knob sent them.
+add_executable(stones_test app/test_stones.cpp ../firmware/src/gfx/pages/StonesSeen.cpp)
+target_include_directories(stones_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(stones_test PRIVATE -Wall -Wextra)
+add_test(NAME stones COMMAND stones_test)
+
 # The engines' scenes (gfx/scenes): every click of every knob on a scene's page changes the scene.
 add_executable(scenes_test app/test_scenes.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
