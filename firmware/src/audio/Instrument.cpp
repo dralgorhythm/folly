@@ -312,7 +312,7 @@ void Instrument::syncParts() {
         // a part that changed instrument lets go of what the old one was playing (its tails ring out)
         if (type_[i] != kind) {
             if (type_[i] == core::unit::Sampler) sampler_[i].stopAll();
-            else if (type_[i] != kTypeUnset) for (int k = 0; k < kNotes; ++k) endLaneNote(i, k);   // an engine row: its notes end (tails ring out)
+            else if (type_[i] != kTypeUnset) for (int k = 0; k < kNotes; ++k) if (notes_[i][k].voice >= 0) endLaneNote(i, k);   // an engine row: its notes end (tails ring out); one still to start is the new one's
             if (previewPart_ == i) endPreview();
             type_[i] = kind;
         }
@@ -1226,11 +1226,15 @@ void Instrument::render(float* left, float* right, int frames) {
     for (int i = 1; i < nev_; ++i)
         for (int j = i; j > 0 && ev_[j - 1].offset > ev_[j].offset; --j) { const Ev t = ev_[j]; ev_[j] = ev_[j - 1]; ev_[j - 1] = t; }
     if (level_ > 0) dropSurplusStarts();
-    // A block starts the notes it has room for; the rest of a big chord, and what comes after it, waits for the next one (0.7 ms).
+    // A block starts the notes it has room for; the rest of a big chord, and what comes after it, waits for the next one (0.7 ms). All of it
+    // waits when a step line changed the sounds, so a kit's downbeat plays the kit: the next block binds them, the one after starts the notes.
+    if (seq_->soundsLanded()) binding_ = kBinding;
+    const bool binds = binding_ > 0;
+    if (binds) --binding_;
     int pos = 0, i = 0, starts = 0;
     startsCost_ = kQueueUnits * (float)(nev_ - waited);
     float room = startRoom_ - startsCost_;
-    for (; i < nev_; ++i) {
+    for (; i < nev_ && !binds; ++i) {
         const Ev& e = ev_[i];
         if (e.on) {
             const EngineLanes::StartCost c = lanes_->startCost(e.part);
