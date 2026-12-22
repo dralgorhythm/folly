@@ -107,6 +107,7 @@
   {"key": -1, "how": "hold", "where": "STEP", "does": "a FREE lane: turn a knob to change that step alone; let go without turning and the step's lock opens (tap the step again to close it)", "built": true},
   {"key": -1, "how": "SHIFT +", "where": "STEP", "does": "select the lane", "built": true},
   {"key": -1, "how": "press", "where": "anywhere", "does": "select the lane, in silence", "built": true},
+  {"key": -1, "how": "hold", "where": "MIX", "does": "several at once: the top knobs turn those lanes together, each from where it is", "built": true},
   {"key": -1, "how": "SHIFT +", "where": "MIX", "does": "solo: hear that lane alone, with any others picked so; again: no more. It stays on other pages until it is let go", "built": true}
 ],
 "worlds": [

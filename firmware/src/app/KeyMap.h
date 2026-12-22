@@ -134,6 +134,7 @@ inline constexpr Gesture kGestures[] = {
     {kLaneKeys, How::Hold, Where::Step, "a FREE lane: turn a knob to change that step alone; let go without turning and the step's lock opens (tap the step again to close it)", true},
     {kLaneKeys, How::Shift, Where::Step, "select the lane", true},
     {kLaneKeys, How::Tap, Where::Any, "select the lane, in silence", true},
+    {kLaneKeys, How::Hold, Where::Mix, "several at once: the top knobs turn those lanes together, each from where it is", true},
     {kLaneKeys, How::Shift, Where::Mix, "solo: hear that lane alone, with any others picked so; again: no more. It stays on other pages until it is let go", true, "SOLO"},
 };
 inline constexpr int kGestureCount = (int)(sizeof(kGestures) / sizeof(kGestures[0]));
