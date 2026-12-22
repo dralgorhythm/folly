@@ -11,7 +11,7 @@
 // The reverb: upstream's 8-line Hall network (ReverbCore, Hadamard mixing, four diffusers, per-line damping and a slow modulation), run
 // directly so the knobs can reach what its Hall type does not (DECAY up to 12 s, PRE-DLY 0..200 ms). Mono in (the two channels summed),
 // stereo out. WIDTH is mid/side on the output, LOW CUT the network's input high-pass. A shared send effect: 100% wet out.
-// A SIZE change ducks the return for a few ms while the lines move: the lengths jump, and the network would click.
+// A SIZE change keeps the tail, in every model: the engines move their lines while they sound, each read faded from its old length to its new.
 // FREEZE is DECAY at its top stop, in every model (design 12.1a: not a model, not a toggle): the input fades out and the running model's
 // loop goes lossless (gain 1, damping off; CLOUD stops climbing), so what is in it holds until DECAY comes back down.
 namespace fx {
@@ -24,7 +24,7 @@ class FxReverb {
     // in: the send bus summed to mono, L + R (the reverb is mono in: it takes half of it). Returns the tail's peak
     float process(const float* in, float* outL, float* outR, int n);
     void reset();
-    void wake();   // idle for a while: any pending size change lands now, not as a dip
+    void wake();   // idle for a while: any pending size change lands now, not as a glide
     enum Model { HALL = 0, PLATE = 1, ROOM = 2, SPRING = 3, CLOUD = 4 };   // = the rows of kReverbModels
     static constexpr float kFreezeSec = 11.9f;   // DECAY at or above this holds (its range tops out at 12 s: app/FxParams.cpp)
     bool frozen() const { return decay_ >= kFreezeSec; }
@@ -49,7 +49,9 @@ class FxReverb {
     static constexpr float kHallDiffusion = 0.7f;   // the Hall's diffusers as it has always booted
     // CHARACTER at its default gives the boot value exactly (0.4f + 0.5f * 0.6f is not 0.7f in float), so HALL after a round trip is HALL
     float hallDiffusion() const { return character_ == kReverbModels[HALL].characterDef ? kHallDiffusion : 0.4f + 0.5f * character_; }
-    void applyLines();
+    void hallLines();    // the Hall's line lengths, from SIZE
+    void applyLines();   // the lines jump to SIZE: nothing is sounding
+    void glideLines();   // they move there under the sound (#297)
     static Engine engineOf(int m);
     bool live(Engine e) const;   // running, or the one a change is heading to: the only engines set at control rate
     void voice(int m);           // the shared knobs into model m's engine
@@ -61,16 +63,14 @@ class FxReverb {
     static constexpr int kBootModel = kReverbDefaultModel;   // (fx/FxModels.h): a new project's MODEL, so the first apply changes nothing
     int model_ = kBootModel, pending_ = kBootModel;
     bool clearing_ = false;
-    bool reland_ = false;     // a lean engine's size change: out, silenced, the lines moved, back in (as a model change)
-    bool changing() const { return pending_ != model_ || reland_; }   // the new model's memory is being silenced, a slice per block
+    bool changing() const { return pending_ != model_; }   // the new model's memory is being silenced, a slice per block
     bool pristine_ = true;    // no engine has run since every memory was cleared: a model change lands at once
     void land();
     float character_ = kReverbModels[kBootModel].characterDef;
     float lowCut_ = 120.0f, damp_ = 6000.0f, pre_ = 20.0f, mod_ = 0.3f;
     float sr_ = 44100.0f, size_ = 0.6f, appliedSize_ = -1.0f, decay_ = 2.5f;
-    int duck_ = 0;     // samples left of the dip around a size change
     int probe_ = 0;
-    Smooth ret_, duckG_, width_, inG_;   // inG_: the input, faded out while frozen
+    Smooth ret_, duckG_, width_, inG_;   // duckG_: the fade out and in around a model change; inG_: the input, faded out while frozen
 #if FX_HALF_RATE
     Decim2 dec_;
     Interp2 upL_, upR_;

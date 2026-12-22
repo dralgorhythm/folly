@@ -16,6 +16,7 @@ void worldOnShow(const app::ViewSource& ui, worlds::SlotView& v, int& slot, uint
 // The backdrops the faces are drawn over (gfx/Backdrop.h), loaded off the card at boot on the board and preloaded in the browser and the host
 // tests. Null or missing a world's: its face is drawn over the plain ground.
 void setBackdrops(const gfx::BackdropShelf* shelf);
+const gfx::Backdrop* backdropOf(core::UnitId unit);   // a world's, or an engine's scene's (gfx/scenes/Scene.h); null: none loaded
 
 }  // namespace views
 

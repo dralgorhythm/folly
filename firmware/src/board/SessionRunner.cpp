@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "app/FxParams.h"
 #include "app/ProjectFile.h"
 #include "audio/AudioEngine.h"
 #include "board/Card.h"
@@ -11,9 +12,13 @@
 #include "board/Diag.h"
 #include "board/Input.h"
 #include "board/SampleFeed.h"
+#include "board/Recovery.h"
 #include "board/Session.h"
 #include "board/SessionBench.h"
+#include "board/SessionViews.h"
+#include "engines/ColourParams.h"
 #include "main.h"
+#include "memory/SdramHeap.h"
 
 using namespace device;
 
@@ -38,8 +43,13 @@ struct SessionState {
     uint32_t firstWorst = 0, firstMax = 0, firstOverruns = 0;
     uint32_t stopDownAt = 0, stoppedAt = 0;   // by hand: when STOP went down, and when the playing last stopped (0: neither)
     int voicesMax = 0;   // the most voices sounding at once over the run, all lanes (main-loop samples)
-    char report[4096];
-    char tourText[768];
+    ViewTour views{ViewTour::Views};
+    uint32_t viewFrom = 0, viewOverruns = 0;
+    uint32_t lastNudge = 0, lastLine = 0;   // LoadLong
+    int nudges = 0;
+    bool seen = false;
+    char report[8192];
+    char tourText[3072];
 };
 static SessionState* gS = nullptr;
 
@@ -72,6 +82,29 @@ static void sessionFx(app::Project& pj, uint8_t fx) {
     }
     if (fx == board::FxReverbOnly || fx == board::FxReverbShort) for (int p = 0; p < app::kFxParts; ++p) app::setSend(pj, p, 0, 0);   // no delay send (the sound's COLOUR)
 }
+// K8: the six shipped presets that cost the most on every voice they may have (release review, performance), by id: the library on the card is a card's any other
+static const int kDearest[] = {555, 55, 592, 61, 558, 10};   // Hoover Hit, Loop Erosion, Broken Peal, Deep Rumble, Revival Chords, Acid Roll
+static int gPresetsMissing = 0;
+static void dearestPresets(app::Project& pj) {
+    int lane = 0;
+    for (int id : kDearest) {
+        app::Sound& s = pj.sounds[lane++];
+        const bool ok = app::presetLoad(id) && s.engine == app::presetEngine(id) && app::applyPresetSound(s.engine, s.params, s.colour, id, &s.trim);
+        if (!ok) { ++gPresetsMissing; continue; }
+        s.preset = (int16_t)id;
+        s.voices = (uint8_t)app::presetVoices(id);
+    }
+}
+static const char* sceneName(board::SessionScene s) {   // (the names stay: the board logs compare by them)
+    static const char* const kNames[] = {"demo", "stress", "demoset", "demov0", "demofull", "voices", "kept", "presets", "views", "worlds"};
+    return kNames[(int)s];
+}
+static int splitLine(char* t, size_t cap, const char* what) {   // the display since the last resetSplit
+    const board::Lcd::Split& sp = lcd.split;
+    return snprintf(t, cap, "%s frames=%lu tiles=%lu raster_us=%lu hash_us=%lu send_us=%lu frame_us_max=%lu pass_us_max=%lu", what, (unsigned long)sp.frames, (unsigned long)sp.tiles,
+                    (unsigned long)cyclesToUs(sp.raster, sp.frames), (unsigned long)cyclesToUs(sp.hash, sp.frames), (unsigned long)cyclesToUs(sp.send, sp.frames),
+                    (unsigned long)cyclesToUs(sp.maxFrame, 1), (unsigned long)cyclesToUs(sp.maxPass, 1));
+}
 // before the Ui and the audio: save the scene (LoadSave), or, after a power-on, load the slot over it (LoadPowerOn)
 static void sessionCard() {
     if (!(gRun->load & (board::LoadSave | board::LoadPowerOn | board::LoadOldProject)) || board::sessionAwaitingPower()) return;
@@ -93,12 +126,34 @@ static void sessionCard() {
     c.crc = projectCrc(*project, &c.bytes);
 }
 
+// The two hours (K8): LEVEL on HOME one step down and one up in turn, so the song has something to keep; and a line on the card now and then, so a session
+// that ends early has said how far it came
+static void longRun(uint32_t now) {
+    constexpr uint32_t kNudgeMs = 25000, kLineMs = 600000;
+    constexpr int kLevelKnob = 5;
+    if (now - gS->lastNudge >= kNudgeMs) { gS->lastNudge = now; ui->turn(kLevelKnob, gS->nudges++ % 2 ? 1 : -1); }
+    if (now - gS->lastLine < kLineMs) return;
+    gS->lastLine = now;
+    char t[320];
+    int n = snprintf(t, sizeof(t), "long minute=%lu overruns=%lu load_max=%lu%% i2s=%lu/%lu late_allocs=%lu play_keeps=%lu play_keeps_failed=%lu keep_piece_ms_max=%lu card_restarts=%lu",
+                     (unsigned long)((now - gS->startAt) / 60000u), (unsigned long)audioEngine.stats.overruns, (unsigned long)((uint64_t)audioEngine.stats.max * 100u / audioEngine.budgetCycles()),
+                     (unsigned long)audioEngine.i2sOverruns, (unsigned long)audioEngine.i2sUnderruns, (unsigned long)memory::sdramHeapLate().count, (unsigned long)gKeep.playing,
+                     (unsigned long)gKeep.playingFailed, (unsigned long)gKeep.pieceMaxMs, (unsigned long)board::card.restarts());
+#if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY
+    const RecoveryStats& r = recoveryStats;
+    n += snprintf(t + n, sizeof(t) - n, " freed=%lu stuck=%lu chips=%lu audio=%lu", (unsigned long)(r.freed[0] + r.freed[1]), (unsigned long)(r.stuck[0] + r.stuck[1]),
+                  (unsigned long)(r.pads + r.leds + r.codec), (unsigned long)(r.audio + r.audioFailed));
+#endif
+    n += snprintf(t + n, sizeof(t) - n, "\r\n");
+    board::card.append("NEMDIAG.TXT", t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
+}
+
 void sessionService(uint32_t now, uint32_t presentMaxUs) {
     uint32_t &startAt = gS->startAt, &lastSay = gS->lastSay, &lastBrowse = gS->lastBrowse, &lastTurn = gS->lastTurn, &lastTour = gS->lastTour;
     int &phase = gS->phase, &browse = gS->browse, &tour = gS->tour, &tourLen = gS->tourLen;
     audio::Instrument::SectionCycles& sec0 = gS->sec0;
     char* tourText = gS->tourText;
-    constexpr int kTourText = (int)sizeof(SessionState::tourText);
+    constexpr int kTourText = (int)sizeof(SessionState::tourText), kSplitText = 240;   // (room for one line)
     // the panel map's pages (app/modes/Views.cpp), one each: each key opens its page from the last (UNDO stands where SONG was: a screen that stays)
     static const app::Key kTour[] = {app::Key::Sub, app::Key::Flt1, app::Key::Flt2, app::Key::Mixer, app::Key::ModK, app::Key::SongK, app::Key::File, app::Key::PartK};
     static const char* const kTourName[] = {"STEP", "SOUND_OSC1", "SOUND_FLT1", "MIXER", "FX", "SONG", "PROJECT", "BROWSE"};   // (names kept: the board logs compare by them)
@@ -112,6 +167,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         return;
     }
     const bool byHand = (gRun->load & board::LoadByHand) != 0;
+    if (!gS->seen) { gS->seen = true; if (byHand) lastSay = now; }   // (what the start-up has to say is read first)
     if (now - lastSay >= 4000 && !(byHand && phase == 1)) {   // by hand: the screen is the player's once PLAY is down
         lastSay = now;
         if (gRun->load & board::LoadTaps) ui->say(app::Toast::RunTaps, gRun->passUs ? 2 : 1);   // (a step key 20x, then 2 keys 10x: the run sheet)
@@ -135,6 +191,13 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         gLcdPassUs = gRun->passUs;
         lcd.resetSplit();
         phase = 1;
+        gS->views = ViewTour(gRun->load & board::LoadWorlds ? ViewTour::Worlds : ViewTour::Views);
+        gS->viewFrom = gS->lastNudge = gS->lastLine = now;
+        gS->viewOverruns = audioEngine.stats.overruns;
+#if DBOY_RECOVERY_DRILL
+        if (gRun->load & board::LoadRecoveryDrill) board::recoveryDrillArm();
+#endif
+        if (gRun->load & board::LoadCrashDrill) board::crashDrillArm(!board::sessionAgain());
 #if DBOY_DEBUG_HOOK
         constexpr uint32_t kSoakRounds = 300;   // docs/BOARD_TESTING.md #70
         if (gRun->load & board::LoadSoak) board::soakStart(kSoakRounds);
@@ -179,21 +242,33 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     }
     if ((gRun->load & board::LoadBrowse) && now - lastTurn >= 1000) { lastTurn = now; sessionKey(app::Key::Sub); }   // screens and LEDs change (STEP, then home)
     if ((gRun->load & board::LoadTour) && now - lastTour >= 8000 && tour < kTourSteps) {
-        const board::Lcd::Split& sp = lcd.split;
-        if (tour > 0 && tourLen < kTourText - 96)
-            tourLen += snprintf(tourText + tourLen, kTourText - tourLen, "tour %s frames=%lu tiles=%lu raster_us=%lu hash_us=%lu send_us=%lu frame_us_max=%lu pass_us_max=%lu\r\n",
-                                kTourName[tour - 1], (unsigned long)sp.frames, (unsigned long)sp.tiles, (unsigned long)cyclesToUs(sp.raster, sp.frames),
-                                (unsigned long)cyclesToUs(sp.hash, sp.frames), (unsigned long)cyclesToUs(sp.send, sp.frames), (unsigned long)cyclesToUs(sp.maxFrame, 1),
-                                (unsigned long)cyclesToUs(sp.maxPass, 1));
+        if (tour > 0 && tourLen < kTourText - kSplitText) {
+            char what[24];
+            snprintf(what, sizeof(what), "tour %s", kTourName[tour - 1]);
+            tourLen += splitLine(tourText + tourLen, kTourText - tourLen, what);
+            tourLen += snprintf(tourText + tourLen, kTourText - tourLen, "\r\n");
+        }
         lastTour = now;
         lcd.resetSplit();
         sessionKey(kTour[tour++]);
     }
+    constexpr uint16_t kViewLoads = board::LoadViews | board::LoadWorlds;
+    if ((gRun->load & kViewLoads) && gS->views.step(*ui, now) && tourLen < kTourText - kSplitText) {
+        char what[40];
+        snprintf(what, sizeof(what), "view %s%s", gS->views.name(), gS->views.turning() ? " (knob)" : "");
+        tourLen += splitLine(tourText + tourLen, kTourText - tourLen, what);
+        tourLen += snprintf(tourText + tourLen, kTourText - tourLen, " ms=%lu overruns=%lu\r\n", (unsigned long)(now - gS->viewFrom), (unsigned long)(audioEngine.stats.overruns - gS->viewOverruns));
+        gS->viewFrom = now;
+        gS->viewOverruns = audioEngine.stats.overruns;
+        lcd.resetSplit();
+    }
+    if (gRun->load & board::LoadLong) longRun(now);
+    const bool viewsDone = (gRun->load & kViewLoads) && gS->views.done();
     bool soakDone = false;
 #if DBOY_DEBUG_HOOK
     soakDone = (gRun->load & board::LoadSoak) && !board::soakStatus.running;
 #endif
-    if (now - startAt < (uint32_t)gRun->secs * 1000u && !handDone && !soakDone) return;
+    if (now - startAt < (uint32_t)gRun->secs * 1000u && !handDone && !soakDone && !viewsDone) return;
 
     phase = 2;
     const audio::Instrument::SectionCycles sec = instrument.sectionCycles();   // before STOP: the playing part only
@@ -203,7 +278,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     char* t = gS->report;
     int n = snprintf(t, kText, "\r\n=== %s run %d/%d \"%s\" mhz=%u nvic_alone=%u scene=%s governor=%u load=%u secs=%u pass_us=%u fx=%u\r\n",
                      board::sessionId(), gRunIndex + 1, gRunCount, gRun->name, (unsigned)gRun->mhz, (unsigned)gRun->nvicAlone,
-                     gRun->scene == board::SessionScene::Stress ? "stress" : gRun->scene == board::SessionScene::Demo ? "demoset" : gRun->scene == board::SessionScene::DemoV0 ? "demov0" : gRun->scene == board::SessionScene::DemoFull ? "demofull" : gRun->scene == board::SessionScene::StressVoices ? "voices" : "demo", (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
+                     sceneName(gRun->scene), (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
                      (unsigned)gRun->passUs, (unsigned)gRun->fx);
     n += formatDiag(t + n, kText - n, now, presentMaxUs);
     // what each part cost while it played, in the cost model's unit (a plain lean voice: cost::lean_table::kPlainCycles a sample)
@@ -217,12 +292,12 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     for (int p = 0; p < app::kSounds; ++p) n += snprintf(t + n, kText - n, " %s=%u%s", app::kPartName[p], (unsigned)project->sounds[p].engine, project->sounds[p].mute ? "m" : "");
     n += snprintf(t + n, kText - n, "\r\n");
     const board::Lcd::Split& sp = lcd.split;
-    if (!(gRun->load & board::LoadTour))
-        n += snprintf(t + n, kText - n, "lcd frames=%lu tiles=%lu raster_us=%lu hash_us=%lu send_us=%lu frame_us_max=%lu pass_us_max=%lu\r\n", (unsigned long)sp.frames,
-                      (unsigned long)sp.tiles, (unsigned long)cyclesToUs(sp.raster, sp.frames), (unsigned long)cyclesToUs(sp.hash, sp.frames),
-                      (unsigned long)cyclesToUs(sp.send, sp.frames), (unsigned long)cyclesToUs(sp.maxFrame, 1),
-                      (unsigned long)cyclesToUs(sp.maxPass, 1));
+    if (!(gRun->load & (board::LoadTour | kViewLoads))) {
+        n += splitLine(t + n, kText - n, "lcd");
+        n += snprintf(t + n, kText - n, "\r\n");
+    }
     else if (n + tourLen < (int)kText) { memcpy(t + n, tourText, (size_t)tourLen); n += tourLen; }
+    if (gRun->scene == board::SessionScene::Presets) n += snprintf(t + n, kText - n, "presets missing=%d\r\n", gPresetsMissing);
     if (sp.tiles && sp.send)   // the bus's pixel rate: what one changed tile costs to send
         n += snprintf(t + n, kText - n, "lcd_send_cycles_per_tile=%lu\r\n", (unsigned long)(sp.send / sp.tiles));
     n += snprintf(t + n, kText - n, "bench seg16_cycles direct=%lu indirect=%lu itcm=%lu flash=%lu\r\n", (unsigned long)gBench.direct,
@@ -298,7 +373,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
 void sessionOpen(bool cardOk) { gRun = cardOk ? board::sessionBegin(gRunIndex, gRunCount, gRunDone) : nullptr; }
 
 bool sessionScene() {
-    if (!gRun) return false;
+    if (!gRun || gRun->scene == SessionScene::Kept) return false;
     switch (gRun->scene) {
         case SessionScene::Stress: app::makeStressProject(*project); sessionFx(*project, gRun->fx); break;
         case SessionScene::StressVoices: app::makeVoiceStressProject(*project); sessionFx(*project, gRun->fx); break;
@@ -308,9 +383,33 @@ bool sessionScene() {
             for (app::Sound& s : project->sounds) s.mute = 0;
             break;
         case SessionScene::DemoV0: app::makeDemoV0(*project); break;   // DEMO V0 (the demo play-through's project)
+        case SessionScene::Kept: break;   // (above)
+        case SessionScene::Presets:
+            app::makeVoiceStressProject(*project);
+            dearestPresets(*project);
+            sessionFx(*project, gRun->fx);
+            break;
+        case SessionScene::Views: makeViewsScene(*project); break;
+        case SessionScene::Worlds:
+            makeWorldsScene(*project);
+            sessionFx(*project, gRun->fx);
+            break;
         case SessionScene::Boot: app::makeDefaultProject(*project); break;   // DEMO, on the built-in drums: the same scene on every card
     }
     return true;
+}
+
+void sessionLoaded(const CrashRecord& crash, Card::Work work) {
+    if (!gRun) return;
+    static const char* const kWork[] = {"none", "loaded", "damaged"};
+    static_assert((int)Card::Work::None == 0 && (int)Card::Work::Loaded == 1 && (int)Card::Work::Damaged == 2);
+    char t[320];
+    int n = snprintf(t, sizeof(t), "start %s run %d/%d \"%s\" power_on=%d crash=\"%s\" in_a_row=%lu song=%s name=\"%s\" bpm=%d crc=%08lx level_x10=", board::sessionId(), gRunIndex + 1, gRunCount,
+                     gRun->name, board::sessionPoweredOn() ? 1 : 0, kCrashName[(int)crash.kind], (unsigned long)crash.streak, kWork[(int)work], project->name, (int)project->bpm,
+                     (unsigned long)projectCrc(*project));
+    for (const app::Sound& s : project->sounds) n += snprintf(t + n, sizeof(t) - n, "%d ", (int)s.colour[engines::colour::LEVEL]);
+    n += snprintf(t + n, sizeof(t) - n, "\r\n");
+    board::card.append("NEMDIAG.TXT", t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
 }
 
 void sessionPrepare() {

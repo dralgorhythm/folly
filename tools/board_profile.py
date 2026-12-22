@@ -4,8 +4,8 @@
     board_profile.py OUT.json [--ids 10,11,300-310 | --every N] [--seconds 4] [--note 57] [--elf PATH] [--play]
 
 For each preset: load it on part A, hold one note, read the program counter (DWT_PCSR) as fast as OpenOCD answers (~1,700 a second), and count the
-samples per function. OUT.json is {function: {size, samples}} summed over all presets, plus the run's settings. tools/gen_itcm.py --samples OUT.json
-uses it to fill the ITCM with what is hot, not what might be. The ELF must be the build on the board. The degrade governor is off meanwhile.
+samples per function. OUT.json is {function: {size, samples}} summed over all presets, plus the run's settings. It shows where the time goes, not what
+belongs in ITCM (tools/gen_itcm.py picks that from cache misses). The ELF must be the build on the board. The degrade governor is off meanwhile.
 --play samples the project as it is, playing from the sequencer (the drums, the sequencer, a full mix), instead of a note held on each preset."""
 import collections, json, os, re, subprocess, sys, time, bisect
 HERE = os.path.dirname(os.path.abspath(__file__))
