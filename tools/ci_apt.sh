@@ -11,7 +11,7 @@ KEEP=$PWD/.arm-debs
 arm=0
 [ "$1" = arm ] && { arm=1; set -- $ARM; }
 wheel() { python3 -m pip install -q --break-system-packages --no-deps "$@" "$UNICORN"; }
-if [ $arm = 1 ] && [ -f "$KEEP/complete" ]; then
+if [ $arm = 1 ] && [ -f "$KEEP/complete" ] && ls "$KEEP"/*.deb >/dev/null 2>&1; then
     # no sources and no lists: apt would otherwise fetch the same version from the mirror
     if sudo apt-get -o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts=/dev/null -o Dir::State::Lists="$(mktemp -d)" \
             install -y --no-install-recommends "$KEEP"/*.deb && wheel --no-index --find-links "$KEEP"; then exit 0; fi
@@ -22,7 +22,7 @@ for try in 1 2 3; do
     if get update && get install -y --no-install-recommends --download-only "$@"; then
         if [ $arm = 1 ]; then   # before the install: apt may clear its own copies after it
             rm -rf "$KEEP"; mkdir "$KEEP"
-            cp /var/cache/apt/archives/*.deb "$KEEP"/
+            find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp {} "$KEEP"/ \;   # (none, if the image has them all)
             python3 -m pip download -q --no-deps -d "$KEEP" "$UNICORN"
             touch "$KEEP/complete"
             wheel --no-index --find-links "$KEEP"
