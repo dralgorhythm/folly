@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "app/Cards.h"   // kTableSlots
 #include "app/Cell.h"
 #include "app/LaneTrack.h"
 #include "app/Model.h"   // kSounds
@@ -22,8 +23,21 @@ struct TransportView {
     int16_t shownStep = -1;
 };
 
+// What the player asked for that has not happened yet: it waits for the bar line (core/Landing.h) or, a Ground, for the end of the one playing.
+struct WaitingView {
+    uint16_t mutes = 0;                 // a bit a lane whose mute will flip
+    uint16_t card[kTableSlots] = {};    // the card coming to each slot of the table, 0: none
+    uint8_t lifts = 0;                  // a bit a slot whose card lifts
+    int8_t chord = -1;                  // the degree tapped, -1: none
+    bool beat = false;                  // the first half of a beat: every waiting mark pulses with it
+    bool any(int8_t nextPat) const { return mutes || card[0] || card[1] || card[2] || lifts || chord >= 0 || nextPat >= 0; }
+    static_assert(kTableSlots == 3, "any() asks every slot");   // count-ok: When, What, Where
+};
+
 struct UiFrameState {
     TransportView tp;
+    WaitingView wait;
+    float home[8] = {-1, -1, -1, -1, -1, -1, -1, -1};   // count-ok: the eight knobs. TEMP: where the bar of a knob it moved goes home to, < 0: not moved
     Cell cells[8];              // the knob strips, as Ui::cells() describes them
     float listen[cap::kListenPoints] = {};   // what the selected lane's listen points get now (the LISTEN page; 0 elsewhere)
     int voices[kSounds] = {};    // the voices each part has sounding (the MIXER meters)

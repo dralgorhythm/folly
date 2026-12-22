@@ -28,7 +28,7 @@ run cmake -S tests -B tests/build >/dev/null
 runf "error|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
 mkdir -p content/data/banks
 if [ ! -f content/data/banks/BANKS.NPK ]; then echo "baking PRISM's card banks (content/data/banks/BANKS.NPK)"; runf "banks" tests/build/bake_banks content/data/wavetables content/data/banks/BANKS.NPK; fi
-runf "tests passed|tests failed|Failed|FAIL" ctest --test-dir tests/build --output-on-failure -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
+runf "tests passed|tests failed|Failed|FAIL|host tests cost" python3 tools/run_tests.py tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
 
 step "the page's reading of wb_state (web/www/web-state.js is what web/src/WebState.def makes)"
 tmp=$(mktemp -d)
@@ -57,6 +57,7 @@ runf "." python3 tools/bake_pack.py check
 runf "reported|FAILED" python3 tools/bake_pack.py --self-test
 runf "reported|FAILED" python3 tools/sample_pack.py --self-test   # the sample packs' rules (bake_pack.py check runs them on content/packs)
 runf "sky:|FAILED" python3 tools/bake_sky.py check   # the Constellation world's star table (firmware/src/worlds/ConstellationSky.inc)
+tmp=$(mktemp -d); runf "world scenes|no unit|no PRISM" python3 tools/make_sd_content.py "$tmp"; rm -rf "$tmp"   # a release card has every piece, or this fails
 
 step "generated tables (PRISM wavetables: firmware/src/engines/PrismTables.inc is what tools/gen_prism_tables.py makes)"
 runf "FAILED|differs" python3 tools/gen_prism_tables.py --check

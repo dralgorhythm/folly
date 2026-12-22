@@ -185,6 +185,32 @@ bool Ui::worldChoosing(int& gives) const {
     return worldMode_.choosing();
 }
 
+// What the player's hands have set going, over what the project says: what waits for the bar, where TEMP's knobs go home to, and the Energy FILL plays at.
+void Ui::gestures(UiFrameState& f) const {
+    if (tp_.playing) {
+        for (int i = 0; i < kLanes; ++i) if (mutePending(tp_, i)) f.wait.mutes |= (uint16_t)(1u << i);
+        for (int s = 0; s < kTableSlots; ++s) {
+            if (!waits(cardWait_[s])) continue;
+            if (cardWait_[s].lift) f.wait.lifts |= (uint8_t)(1u << s);
+            else f.wait.card[s] = cardWait_[s].what;
+        }
+        if (waits(chordWait_)) f.wait.chord = (int8_t)(chordWait_.what - 1);
+        f.wait.beat = f.tp.shownStep % cap::kStepsPerBeat < cap::kStepsPerBeat / 2;
+    }
+    Bind b[8];   // count-ok: the eight knobs
+    bindings(b);
+    const uint8_t rest = pattern().rest, energy = tp_.playing ? tp_.energy : tp_.fill ? (uint8_t)EN_PEAK : rest;   // (stopped, FILL held shows its steps)
+    f.energy = energy;   // HOME's embers, the same level as the knob
+    const bool held = fillHold_ != FH_NONE || energy != rest;   // from the press: it climbs (or drains) from rest to the bar line
+    for (int i = 0; i < 8; ++i) {   // count-ok: the eight knobs
+        f.home[i] = homeBar(b[i]);
+        if (b[i].id != B::Table || b[i].bd != BD::Energy || i == f.active || !held) continue;   // (the ENERGY knob itself moves the rest level: turned, it shows that)
+        f.cells[i].value.clear();
+        f.cells[i].value.add(energyName(energy));
+        f.cells[i].pend = true;
+    }
+}
+
 void Ui::frame(UiFrameState& f) const {
     f.tp.playing = tp_.playing;
     f.tp.songPlaying = tp_.songPlaying;
@@ -203,9 +229,9 @@ void Ui::frame(UiFrameState& f) const {
         for (int i = 0; i < cap::kListenPoints; ++i) f.listen[i] = status_.listenOut(curSound(), i);
     f.degradeLevel = degradeLevel();
     f.active = turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kTurnLitMs ? turnEnc_ : -1;
+    gestures(f);
     f.shiftMap = shiftMap();
     f.hand = handDown_;
-    f.energy = tp_.playing ? tp_.energy : pattern().rest;
     f.hitAgeMs = clock_.nowMs() - tp_.hitAtMs[ps.sel];
     f.banks = status_.waveBanks();
     const bool duck = ps.mode == Mode::Fx && fxMode_.face() == FxMode::SLOTS && fxMode_.row() == FxMode::ROW_DUCK;   // it draws what its source just played
@@ -242,6 +268,19 @@ uint32_t Ui::glowSteps() const {
     uint32_t all = 0;
     for (int li = 0; li < kLanes; ++li) all |= (uint32_t)glowStep(li) << (2 * li);
     return all;
+}
+
+const Ui::HomeBar* Ui::homeOf(const Bind& b) const {
+    for (int i = 0; i < homeCount_; ++i) {
+        const HomeBar& h = homes_[i];
+        if (h.knob.id == b.id && h.knob.arg == b.arg && h.knob.bd == b.bd && h.mode == ps.mode && h.face == face() && h.sel == ps.sel) return &h;
+    }
+    return nullptr;
+}
+
+float Ui::homeBar(const Bind& b) const {
+    const HomeBar* h = tempAway(tp_.temp) ? homeOf(b) : nullptr;
+    return h ? h->bar : -1.0f;
 }
 
 bool Ui::shiftMap() const { return ps.shift && !shiftUsed_ && clock_.nowMs() - shiftAt_ >= kShiftMapMs; }
@@ -387,7 +426,10 @@ void Ui::turn(int enc, int detents) {
     }
     if (tracker()) stepMode_.touch(b[enc]);
     // held TEMP keeps what the turn moved, to put it back on release (a setup move, tempo or a MODEL, is not TEMP's: it stays)
-    if (temp_.edit(pj_, tp_.pat < kGrounds ? tp_.pat : 0, [&] { apply(b[enc], detents * coarse); }) == Temp::Full) say(Toast::TempFull);
+    const Temp::Edit took = temp_.edit(pj_, tp_.pat < kGrounds ? tp_.pat : 0, [&] { apply(b[enc], detents * coarse); });
+    if (took == Temp::Full) say(Toast::TempFull);
+    if (took == Temp::Taken && c.bar >= 0.0f && homeCount_ < cap::kTempEdits && !homeOf(b[enc]))
+        homes_[homeCount_++] = {b[enc], ps.mode, (int8_t)face(), (int8_t)ps.sel, c.bar < 1.0f ? c.bar : 1.0f};
     dirty();
 }
 
@@ -596,6 +638,7 @@ void Ui::keyDown(Key k) {
             return;
         case Key::StepK:
             undo_.name("TEMP");
+            if (!tempPending(tp_.temp)) homeCount_ = 0;
             temp_.press(); say(Toast::Temp); dirty(); return;   // TEMP (design L12): held, the knobs' turns go home when it is let go
         case Key::Rec:
             if (ps.mode == Mode::Record) { recordMode_.key(k); return; }
@@ -735,6 +778,8 @@ void Ui::handKey(int slot) {
     const core::Landing l = lift ? core::Landing{core::LandKind::CardLift, grid, (uint8_t)d->slot, 0, 0}
                                  : core::Landing{core::LandKind::CardLand, grid, (uint8_t)ps.sel, 0, id};
     if (!tp_.landings.push(l)) { say(Toast::TooManyWaiting); return; }
+    cardWait_[(int)d->slot] = barWait(grid == core::LandGrid::Bar ? id : 0, lift);
+    dirty();
     if (grid == core::LandGrid::Step) say(lift ? Toast::NameLiftsNow : Toast::NameNow, d->name);
     else say(lift ? Toast::NameLiftsAtBar : Toast::NameAtBar, d->name);
 }
@@ -779,6 +824,8 @@ void Ui::chordKey(int key) {
     const core::LandGrid grid = ps.shift ? core::LandGrid::Step : core::LandGrid::Bar;
     if (!tp_.landings.push(core::Landing{core::LandKind::Chord, grid, (uint8_t)degree, 0, (uint16_t)(rec ? 1 : 0)})) { say(Toast::TooManyWaiting); return; }
     const bool now = grid == core::LandGrid::Step;
+    chordWait_ = barWait(now ? 0 : (uint16_t)(degree + 1));
+    dirty();
     say(rec ? (now ? Toast::NameWrittenNow : Toast::NameWrittenAtBar) : now ? Toast::NameNow : Toast::NameAtBar, kNumerals[degree]);
 
 }
@@ -922,6 +969,7 @@ void Ui::muteLane(int l, bool now) {
 // ● is PRINT ("keep", design L14): the selected lane's last pass, as the hit ring kept it, becomes its steps. One undo.
 void Ui::addKey() {
     if (temp_.held()) {   // TEMP + PRINT keeps the tweak only (design section 6): what TEMP moved stays when it is let go
+        homeCount_ = 0;
         say(temp_.keep() ? Toast::TweakKept : Toast::NothingToKeep);
         return;
     }
@@ -1352,6 +1400,8 @@ void Ui::undoNow(bool again) {
     }
     int16_t sample[kSounds];
     uint8_t phrase[kLanes];
+    uint32_t before[kLanes];
+    laneMarks(before);
     for (int i = 0; i < kSounds; ++i) sample[i] = (int16_t)laneSample(i);
     for (int i = 0; i < kLanes; ++i) phrase[i] = pattern().lanes[i].phrase;
     {
@@ -1382,9 +1432,32 @@ void Ui::undoNow(bool again) {
     if (t.kind == Undo::Kind::Delete) cardSlots_.refresh(t.slot);
     if (undo_.beside.slot >= 0 && !cardSlots_.has((int)undo_.beside.slot)) undo_.beside.slot = kNoSlot;   // an undo can lead to a slot that has since gone
     undo_.settled();
-    if (t.name.empty()) say(again ? Toast::RedoneOne : Toast::UndoneOne);
-    else say(again ? Toast::Redone : Toast::Undone, t.name.c_str());
+    toldLane(t, again, before);
     dirty();
+}
+
+// What each lane is, in a number: its sound, and its head on the Ground on show.
+void Ui::laneMarks(uint32_t* out) const {
+    static_assert(kSounds == kLanes, "a lane owns its sound");
+    for (int i = 0; i < kLanes; ++i) {
+        const uint32_t h = markBytes(0x811c9dc5u, (const uint8_t*)&pj_.sounds[i], sizeof(Sound));
+        out[i] = markBytes(h, (const uint8_t*)&pattern().lanes[i], sizeof(LaneHead));
+    }
+}
+
+void Ui::toldLane(const Undo::Tag& t, bool again, const uint32_t* before) {
+    uint32_t now[kLanes];
+    laneMarks(now);
+    int lane = -1, changed = 0;
+    for (int i = 0; i < kLanes; ++i) if (now[i] != before[i]) { lane = i; ++changed; }
+    Str<40> what;
+    if (changed == 1) {
+        toasts_.flash(lane, clock_.nowMs());
+        if (!strstr(t.name.c_str(), "LANE")) what.add("LANE ").num(lane + 1).ch(' ');   // (a name may say it already: MUTE OF LANE 3)
+    }
+    what.add(t.name.c_str());
+    if (t.name.empty()) say(again ? Toast::RedoneOne : Toast::UndoneOne);
+    else say(again ? Toast::Redone : Toast::Undone, what.c_str());
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -1548,7 +1621,7 @@ void Ui::layerUp(int i) {
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 void Ui::tick() {
-    if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; say(Toast::KitTookTweak); }
+    if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; homeCount_ = 0; say(Toast::KitTookTweak); }
     if (tp_.kit.settled != tp_.kit.landed) undo_.follows();
     settleKitSwap(pj_, tp_, engine_);   // a kit that landed: its engine locks in the Grounds that were not playing (app/KitSwap.h)
     settle();

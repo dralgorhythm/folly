@@ -158,9 +158,11 @@ async function demoChecks() {
   ok(await frameCount() > d, "start: and it starts again when it is back");
   await call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await goto("index.html");
-  await until(`+(document.querySelector("#demo").dataset.frames || 0) > 0`, 5000, "the still frame");
-  const e = await frameCount(); await sleep(600); const f = await frameCount();
-  ok(e === f && e <= 3, "start: reduced motion holds one still frame: " + e + " then " + f);
+  // the picture arrives when its file does. After it, a window resize may draw it again, the same; a running animation would draw 18 in this time
+  await until(`+(document.querySelector("#demo").dataset.lit || 0) === 8`, 9000, "the still picture");
+  const picture = () => ev(`document.querySelector("#demo").toDataURL()`);
+  const e = await frameCount(), before = await picture(); await sleep(600); const f = await frameCount();
+  ok(f - e <= 1 && await picture() === before, "start: reduced motion holds one still picture: " + e + " frames then " + f);
   ok(await ev(`document.querySelector("#demo").dataset.lit`) === "8", "start: and that frame is the finished picture, the arch closed");
   ok(await ev(`getComputedStyle(document.querySelector(".scroll-text")).position === "static" && getComputedStyle(document.querySelector(".press")).animationName === "none"`), "start: reduced motion shows the scroller's words as plain text, and PRESS START does not blink");
   await call("Emulation.setEmulatedMedia", { features: [] });

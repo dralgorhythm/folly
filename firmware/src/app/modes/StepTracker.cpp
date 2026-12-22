@@ -1,5 +1,6 @@
 #include "app/Panel.h"
 #include "app/Fmt.h"
+#include "app/StepNote.h"
 #include "app/modes/StepMode.h"
 
 // The tracker: STEP's third view. It is a second way into the same steps, so nothing here is new data: the row is a place on screen, the step it stands for is row % lane length,
@@ -82,14 +83,6 @@ StepCore& StepMode::begin() {
     open();
     stop_ = 0;
     return st;
-}
-
-// The next note of the scale that is not the one playing now: a note outside the scale plays as its neighbour, so going to that neighbour would change nothing you can hear.
-static int nextInScale(const Project& pj, int root, int note, int dir) {
-    const int now = scaleNote(root + note, pj.key, pj.scale);
-    for (int n = note + dir; n >= -kNoteLimit && n <= kNoteLimit; n += dir)
-        if (root + n != now && scaleNote(root + n, pj.key, pj.scale) == root + n) return n;
-    return note;
 }
 
 // `d`: semitones (with IN SCALE, notes of the scale), or with `octave` octaves. An octave that would leave the limit stays where it is: stopping at the limit would change the note.
