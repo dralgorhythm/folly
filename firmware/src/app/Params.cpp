@@ -5,6 +5,7 @@
 #include "app/Fmt.h"
 #include "app/PresetFile.h"
 #include "app/Roles.h"
+#include "app/SamplerKnob.h"
 #include "app/SampleLib.h"
 #include "app/WaveLib.h"
 #include "app/Theory.h"
@@ -41,7 +42,7 @@ static const char* const kLoopCurves[] = {"LINEAR", "EQ POWER", "LOG", "MATCH"};
 // a knob that is gone from the panel but whose slot is in the files: it keeps the range (older files are valid), cannot be turned, and migratePages() empties it on load
 #define RETIRED {"-", 0, 127, 0, nullptr, Unit::Plain}
 
-static const PageDef kPages[PG_COUNT] = {
+static constexpr PageDef kPages[PG_COUNT] = {
     {"OSC 1", 0xd0688c, {P("WAVE", 0, 0, kWaveMax, Wave), P("PD SHAPE", 40, 0, 127, Pct), P("PD AMT", 0, 0, 127, Pct), P("OCT", 0, -2, 2, Oct),
                          P("SEMI", 0, -12, 12, Semi), P("FINE", 0, -50, 50, Cents), P("LEVEL", 100, 0, 127, Pct), RETIRED}},
     {"OSC 2", 0xd0688c, {P("WAVE", 2, 0, kWaveMax, Wave), P("PD SHAPE", 40, 0, 127, Pct), P("PD AMT", 0, 0, 127, Pct), P("OCT", 0, -2, 2, Oct),
@@ -78,6 +79,19 @@ static const PageDef kPages[PG_COUNT] = {
 static const char* const kPageKeys[PG_COUNT] = {"OSC1", "OSC2", "SUB", "FLT1", "FLT2", "GRIT", "AMP", "MOD", "GLOB", "SMP", "FLT1", "AMP", "SLC", "LOOP"};
 
 const PageDef& pageDef(int page) { return kPages[page]; }
+
+struct SamplerKnobs { SamplerKnob at[kLanePages * kParamsPerPage]; };
+static constexpr SamplerKnobs kSamplerKnobs = [] {
+    SamplerKnobs t{};
+    for (int i = 0; i < kLanePages * kParamsPerPage; ++i) {
+        const int page = kLanePageIds[i / kParamsPerPage], param = i % kParamsPerPage;
+        const ParamDef& p = kPages[page].p[param];
+        t.at[i] = {p.min, (int16_t)samplerMax(page, param, p.max), p.list || p.unit == Unit::Slice};
+    }
+    return t;
+}();
+const SamplerKnob& samplerKnob(int index) { return kSamplerKnobs.at[index]; }
+
 const char* pageKey(int page) { return kPageKeys[page]; }
 
 // A knob's 128 values come from a table (the same doubles: tools/gen_param_curves.py); anything else from the formula
@@ -151,7 +165,7 @@ const EnginePreset kEnginePresets[] = {
     ROW(drum, Drum, 0, Kick, -110, 65, 86, 7), ROW(drum, Drum, 1, Snare, -130, 163, 69, 14), ROW(drum, Drum, 2, Snare, -120, 157, 91, 16), ROW(drum, Drum, 3, Tom, -140, 46, 108, 11), // KICK SNARE CLAP TOM
     ROW(metal, Metal, 0, Hat, -110, 216, 90, 24), ROW(metal, Metal, 1, Hat, -190, 217, 166, 27), ROW(metal, Metal, 2, Ride, -250, 207, 188, 23), ROW(metal, Metal, 3, Perc, -205, 126, 130, 17), // CLOSED HAT OPEN HAT CYMBAL COWBELL
     ROW(metal, Metal, 4, Perc, -190, 150, 192, 23), // BELL
-    ROW(fm, Fm, 0, Lead, -245, 178, 197, 15), ROW(fm, Fm, 1, Bass, -35, 52, 95, 14), ROW(fm, Fm, 2, Lead, -185, 155, 127, 14), ROW(fm, Fm, 3, Chord, -170, 96, 156, 15), // BELL BASS PLUCK CHORD
+    ROW(fm, Fm, 0, Lead, -245, 178, 197, 15), ROW(fm, Fm, 1, Bass, -35, 52, 95, 14), ROW(fm, Fm, 2, Lead, -185, 155, 127, 14), ROW(fm, Fm, 3, Chord, -175, 96, 156, 15), // BELL BASS PLUCK CHORD
     ROW(modal, Modal, 0, Tom, -5, 65, 82, 21), ROW(modal, Modal, 1, Perc, -145, 93, 110, 19), ROW(modal, Modal, 2, Perc, -150, 140, 80, 18), ROW(modal, Modal, 3, Lead, -205, 110, 174, 14), // TOM CONGA WOOD MARIMBA
     ROW(modal, Modal, 4, Lead, -145, 145, 187, 19), // BELL
     ROW(string, String, 0, Lead, -130, 140, 191, 19), ROW(string, String, 1, Bass, -85, 109, 187, 11), ROW(string, String, 2, Lead, -125, 119, 137, 18), ROW(string, String, 3, Lead, -95, 115, 112, 18), // PLUCK BASS PIPE MUTE

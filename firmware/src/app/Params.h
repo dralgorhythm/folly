@@ -75,7 +75,8 @@ struct PageDef {
     ParamDef p[kParamsPerPage];
 };
 
-const PageDef& pageDef(int page);
+const PageDef& pageDef(int page);   // main loop only: packed in flash (memory/Packed.h)
+constexpr int samplerMax(int page, int param, int max) { return page == PG_MOD && param == 2 ? 2 : max; }   // (LFO DEST: a sample has no phase distortion to move)
 const char* pageKey(int page);     // "OSC1", "SMP", ... (the mockup's page names, used in toasts and the lock badge)
 
 // The parameter-id registry and the lock keys (lockKey, fxLockKey ...): app/ParamIds.h, which needs the page enums and ParamDef above.
