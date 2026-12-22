@@ -39,10 +39,10 @@ struct Patch {
     uint8_t parts;               // Part bits that run
     uint8_t mode;                // 0 low pass, 2 high pass (lean::Svf)
     float cutoffHz, q, envOct, envK;
-    float driveG, driveDry, driveWet;   // out = dry x + wet softClip(G x), both with driveCut in them
+    float driveG, driveMix;
     float bitScale, bitInv;
     float rate;                  // held samples per sample (0..1]
-    float gainL, gainR;
+    float gainL, gainR;          // LEVEL, PAN and driveCut
     float sendReverb, sendDelay;
     float drift;                 // DRIFT 0..1; 0: every hit identical, and no draw is made
 };

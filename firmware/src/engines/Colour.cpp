@@ -52,7 +52,7 @@ int16_t bitsFromOld(int16_t bits) {
 // The patch in groups, each from its own values: compile() runs them all, lay() only those whose values moved (a step's lock).
 namespace {
 constexpr uint32_t bit(Param q) { return 1u << q; }
-constexpr uint32_t kFilterGroup = bit(FILTER) | bit(ENV), kGainGroup = bit(LEVEL) | bit(PAN);
+constexpr uint32_t kFilterGroup = bit(FILTER) | bit(ENV), kGainGroup = bit(LEVEL) | bit(PAN) | bit(DRIVE);   // (DRIVE: its cut, taken after BITS so the crusher hears the driven level)
 bool filterRuns(const int16_t* v) { return v[FILTER] < -kDeadZone || v[FILTER] > kDeadZone; }
 uint8_t partsOf(const int16_t* v) {   // the parts these values run (Part bits): all that a lane's cost depends on
     const bool filterOn = filterRuns(v);
@@ -71,10 +71,7 @@ void groups(const int16_t* v, float sr, uint32_t moved, Patch& p) {
     const float d = (float)v[DRIVE] * 0.001f;
     if (moved & bit(DRIVE)) {
         p.driveG = 1.0f + 9.0f * d;
-        const float mix = d * 4.0f > 1.0f ? 1.0f : d * 4.0f;   // fades the clipper in over the first quarter of the knob: no jump off zero
-        const float cut = driveCut(v[DRIVE]);
-        p.driveDry = (1.0f - mix) * cut;
-        p.driveWet = 1.5f * mix * cut;   // 1.5 softClip(g x): full scale stays full scale before the cut, quiet parts come up
+        p.driveMix = d * 4.0f > 1.0f ? 1.0f : d * 4.0f;   // fades the clipper in over the first quarter of the knob: no jump off zero
     }
     if (moved & bit(BITS)) {
         const float bits = kBitsTop - kBitsSpan * (float)v[BITS] * 0.001f;
@@ -84,7 +81,8 @@ void groups(const int16_t* v, float sr, uint32_t moved, Patch& p) {
     if (moved & bit(RATE)) p.rate = powf(2.0f, -6.0f * (float)v[RATE] * 0.001f);
     p.parts = partsOf(v);
     if (moved & kGainGroup) {
-        const float g = v[LEVEL] <= -600 ? 0.0f : v[LEVEL] == 0 ? 1.0f : powf(10.0f, (float)v[LEVEL] * 0.005f);   // (0 dB is exactly 1, and no libm)
+        const float level = v[LEVEL] <= -600 ? 0.0f : v[LEVEL] == 0 ? 1.0f : powf(10.0f, (float)v[LEVEL] * 0.005f);   // (0 dB is exactly 1, and no libm)
+        const float g = level * driveCut(v[DRIVE]);
         const float pan = (float)v[PAN] * 0.001f;
         p.gainL = g * (pan > 0.0f ? 1.0f - pan : 1.0f);
         p.gainR = g * (pan < 0.0f ? 1.0f + pan : 1.0f);
@@ -171,7 +169,7 @@ void level(State& s, float* inL, float* inR, int n) {
 
 namespace {
 inline float drive(float x, const Patch& p) {
-    return p.driveDry * x + p.driveWet * lean::softClip(p.driveG * x);
+    return x + p.driveMix * (1.5f * lean::softClip(p.driveG * x) - x);   // 1.5 softClip(g x): full scale stays full scale, quiet parts come up
 }
 inline float crush(float x, const Patch& p) { return (float)lean::floorInt(x * p.bitScale + 0.5f) * p.bitInv; }
 
