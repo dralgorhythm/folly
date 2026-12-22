@@ -314,7 +314,7 @@
        {"role": "hat", "sample": "BARN DRUMS/Foot Hat.wav", "colour": {"REVERB": 100}, "level": -174},
        {"role": "perc", "sample": "BARN BREAK/Brush Shuffle 88.wav", "set": {"SLICE MODE": "SYNC", "FILTER HPF": 30}, "level": 12}]},
     {"name": "SATIN JACKET", "group": "POP", "starter": "S21", "about": "disco: four on the floor, a slapped octave bass, a wah guitar, strings, a voice through a comb",
-     "fx": {"PUNCH": {"WIDTH": 150}, "DELAY": {"MODEL": "PINGPONG", "MODE": "1/8.", "FEEDBACK": 30, "HPF": 400}, "REVERB": {"MODEL": "PLATE", "DECAY": 1.2, "LOW CUT": 300}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -32, "ATTACK": 18, "RELEASE": 120, "MAKEUP": 12.9, "MIX": 70, "DUCK REL": 170}},
+     "fx": {"PUNCH": {"WIDTH": 150}, "DELAY": {"MODEL": "PINGPONG", "MODE": "1/8.", "FEEDBACK": 30, "HPF": 400}, "REVERB": {"MODEL": "PLATE", "DECAY": 1.2, "LOW CUT": 300}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -22, "ATTACK": 5, "RELEASE": 120, "MAKEUP": 10, "MIX": 50, "DUCK REL": 170}},
      "sounds": [
        {"role": "kick", "sample": "BARN DRUMS/Loft Kick.wav", "colour": {"DRIVE": 200}, "level": 48},
        {"role": "snare", "sample": "VAULT DRUMS/Stacked Clap.wav", "colour": {"REVERB": 260, "DRIVE": 200}, "level": 17},
@@ -327,7 +327,7 @@
        {"role": "lead", "sample": "PORCH LEAD/Glockenspiel.wav", "voices": 2, "colour": {"DELAY": 300, "REVERB": 250, "DUCK": 400}, "level": -101},
        {"role": "perc", "sample": "BARN BREAK/Broken Gate 122.wav", "set": {"SLICE MODE": "SYNC", "FILTER HPF": 100}, "colour": {"DUCK": 350}, "level": 75}]},
     {"name": "FIRE DOOR", "group": "POP", "starter": "S22", "about": "dance-punk: a kit in a small loud room, a growling bass, a cowbell, an organ with a torn speaker",
-     "fx": {"PUNCH": {"WIDTH": 150}, "DELAY": {"MODEL": "TAPE", "MODE": "1/8.", "FEEDBACK": 35, "HPF": 300}, "REVERB": {"MODEL": "ROOM", "DECAY": 0.7, "LOW CUT": 250}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -33, "ATTACK": 18, "RELEASE": 100, "MAKEUP": 13.1, "MIX": 75, "DUCK REL": 110}},
+     "fx": {"PUNCH": {"WIDTH": 150}, "DELAY": {"MODEL": "TAPE", "MODE": "1/8.", "FEEDBACK": 35, "HPF": 300}, "REVERB": {"MODEL": "ROOM", "DECAY": 0.7, "LOW CUT": 250}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -22, "ATTACK": 5, "RELEASE": 100, "MAKEUP": 10, "MIX": 50, "DUCK REL": 110}},
      "sounds": [
        {"role": "kick", "sample": "BARN DRUMS/Parade Kick.wav", "colour": {"DRIVE": 250}, "level": 43},
        {"role": "snare", "sample": "BARN DRUMS/Fat Snare.wav", "colour": {"DRIVE": 300, "REVERB": 260}, "level": 6},
@@ -340,7 +340,7 @@
        {"role": "perc", "sample": "ATTIC HAT/Tambourine Shake.wav", "colour": {"REVERB": 120}, "level": -98},
        {"role": "perc", "sample": "BARN BREAK/Two Step Yard 132.wav", "set": {"SLICE MODE": "SYNC", "FILTER HPF": 100}, "colour": {"DRIVE": 150, "DUCK": 250}, "level": 59}]},
     {"name": "VELVET ROPE", "group": "BEATS", "starter": "S23", "about": "R&B with a bounce: a short thump, a late clap, a fingered bass behind the beat, worn tines, a breath on top",
-     "fx": {"PUNCH": {"WIDTH": 150}, "DELAY": {"MODEL": "TAPE", "CHARACTER": 45, "MODE": "1/8.", "FEEDBACK": 38, "TONE": 3000, "HPF": 300}, "REVERB": {"MODEL": "PLATE", "DECAY": 1.8, "LOW CUT": 250}, "COMP": {"ACTIVE": "ON", "RATIO": "3:1", "THRESH": -31.5, "ATTACK": 20, "RELEASE": 150, "MAKEUP": 12.5, "MIX": 65, "DUCK REL": 190}},
+     "fx": {"PUNCH": {"WIDTH": 150}, "DELAY": {"MODEL": "TAPE", "CHARACTER": 45, "MODE": "1/8.", "FEEDBACK": 38, "TONE": 3000, "HPF": 300}, "REVERB": {"MODEL": "PLATE", "DECAY": 1.8, "LOW CUT": 250}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -22, "ATTACK": 5, "RELEASE": 150, "MAKEUP": 10, "MIX": 50, "DUCK REL": 190}},
      "sounds": [
        {"role": "kick", "sample": "VAULT DRUMS/Round Kick.wav", "colour": {"DRIVE": 150}, "level": 49},
        {"role": "snare", "sample": "VAULT DRUMS/Garage Clap.wav", "colour": {"REVERB": 160}, "level": 27},
@@ -353,7 +353,7 @@
        {"role": "lead", "preset": 185, "voices": 2, "colour": {"DELAY": 250, "REVERB": 300, "DUCK": 350}, "level": -82},
        {"role": "perc", "sample": "BARN BREAK/Ride Along 102.wav", "set": {"SLICE MODE": "SYNC", "FILTER HPF": 100}, "colour": {"DUCK": 350}, "level": 66}]},
     {"name": "HOT FUSE", "group": "BEATS", "starter": "S24", "about": "electro-rock: a slapped bass through a burning amp, crushed claps, an organ in a cathedral of fuzz",
-     "fx": {"PUNCH": {"WIDTH": 150}, "DELAY": {"MODEL": "PINGPONG", "MODE": "1/16", "FEEDBACK": 25, "HPF": 400}, "REVERB": {"MODEL": "ROOM", "DECAY": 0.9, "LOW CUT": 300}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -35, "ATTACK": 14, "RELEASE": 90, "MAKEUP": 15.3, "MIX": 80, "DUCK REL": 150}},
+     "fx": {"PUNCH": {"WIDTH": 150}, "DELAY": {"MODEL": "PINGPONG", "MODE": "1/16", "FEEDBACK": 25, "HPF": 400}, "REVERB": {"MODEL": "ROOM", "DECAY": 0.9, "LOW CUT": 300}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -22, "ATTACK": 5, "RELEASE": 90, "MAKEUP": 10, "MIX": 50, "DUCK REL": 150}},
      "sounds": [
        {"role": "kick", "sample": "VAULT DRUMS/Short Kick.wav", "colour": {"DRIVE": 450}, "level": 73},
        {"role": "snare", "preset": 732, "colour": {"DRIVE": 350, "REVERB": 240}, "level": -117},

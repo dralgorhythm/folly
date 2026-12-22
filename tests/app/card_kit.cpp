@@ -15,7 +15,8 @@
 //                                                    role's phrase (kPhrases): what the ear gets in a song, not what one hit's peak says
 //     song <Starter card> <seconds> <lane, 0 all> <out.wav or ->   the Starter as PROJECTS starts it on this kit (`bare`: on its factory kit, as with no
 //                                                    card): `song <card> <loudness LUFS> <peak dBFS>`, then its ten lanes on MIX's meter, dB
-//     play <Starter card> <seconds> <break lane> <out.wav>   the Starter's Ground on this kit; the break lane, hit once a pass, joins half-way
+//     play <Starter card> <seconds> <break lane> <out.wav or ->   the Starter's Ground on this kit; the break lane, hit once a pass, joins
+//                                                    half-way: `play <out> <loudness LUFS>: ...`
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -276,8 +277,8 @@ bool play(const Kit& k, const SampleLib& lib, int card, double seconds, int brea
     const double bar = 240.0 / (pj.grounds[0].bpm ? pj.grounds[0].bpm : pj.bpm) * kRate;   // (0: the Ground follows the song)
     const int join = (int)(floor(frames / bar / 4 + 0.01) * 2 * bar);   // on the two-bar line nearest the middle
     if (!render(pj, lib, frames, L, R, [&](int n) { pj.sounds[breakLane].mute = n < join - kBlock; })) return false;
-    printf("play %s: the break joins at %.1f s\n", out.c_str(), join / (double)kRate);
-    return writeWav(out, L, R);
+    printf("play %s %.2f: the break joins at %.1f s\n", out.c_str(), loudness(L, R, kRate), join / (double)kRate);
+    return out == "-" || writeWav(out, L, R);
 }
 
 // Starter `card` as PROJECTS starts it: on the kit described, when it names that one and `kits` is true, else on its factory kit. A line for the
