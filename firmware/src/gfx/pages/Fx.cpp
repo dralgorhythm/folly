@@ -1,4 +1,5 @@
 #include "gfx/WaveScratch.h"
+#include "views/WorldView.h"
 #include "gfx/pages/FxPicture.h"
 
 namespace gfx::page {
@@ -118,13 +119,22 @@ static void drawDuck(Canvas& cv, const Ui& ui, const UiFrameState& f, int gx, in
     if (!any) cv.text(F::kMono400_16, x + w / 2, hy + 24, "nothing yet: turn SOURCE", kDim, Align::Center);
 }
 
+const Backdrop* fxBackdrop(const Ui& ui) {
+    static constexpr core::UnitId kUnits[SLOT_EFFECTS] = {core::unit::FxDelay, core::unit::FxReverb, core::unit::FxChorus};
+    if (ui.mode() != Mode::Fx || ui.face() != FxMode::SLOTS || (ui.fxRow() != FxMode::ROW_SEND_A && ui.fxRow() != FxMode::ROW_SEND_B)) return nullptr;
+    return views::backdropOf(kUnits[clampi(ui.project().fx.slots[ui.fxRow() == FxMode::ROW_SEND_B], 0, SLOT_EFFECTS - 1)]);
+}
+
 static void drawFxSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
     const int row = ui.fxRow(), part = ui.part(), rh = 41, gy = 148;
+    const bool scene = fxBackdrop(ui) != nullptr;   // the slot's place, edge to edge under the list
+    if (scene) drawEffect(cv, ui, f, clampi(pj.fx.slots[row == FxMode::ROW_SEND_B], 0, SLOT_EFFECTS - 1), {0, 0, kWidth, kHeight}, acc);
     for (int r = 0; r < FxMode::ROWS; ++r) {
         const int y = gy + r * rh;
         const bool sel = r == row;
         if (sel) cv.fill(32, y, 272, rh - 4, acc, 255, 5);
+        else if (scene) cv.fill(32, y, 272, rh - 4, 0x0c0e18, 190, 5);
         else cv.stroke(32, y, 272, rh - 4, 1, kTabLine, false, 255, 5);
         Text t;
         switch (r) {
@@ -150,7 +160,7 @@ static void drawFxSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
             }
             break;
         case FxMode::ROW_SEND_A: case FxMode::ROW_SEND_B:
-            drawEffect(cv, ui, f, clampi(pj.fx.slots[row == FxMode::ROW_SEND_B], 0, SLOT_EFFECTS - 1), box, acc);
+            if (!scene) drawEffect(cv, ui, f, clampi(pj.fx.slots[row == FxMode::ROW_SEND_B], 0, SLOT_EFFECTS - 1), box, acc);
             break;
         case FxMode::ROW_INSERT: drawEffect(cv, ui, f, FX_AMP, box, acc); break;
         case FxMode::ROW_DUCK: drawDuck(cv, ui, f, gx, gy, gw, gh); break;

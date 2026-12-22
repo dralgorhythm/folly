@@ -1,43 +1,91 @@
 #!/usr/bin/env python3
-"""MODAL's backdrop painter: a jetty on a pond in autumn, where the struck body stands. python3 autumn_pond.py OUT.png
-The jetty's deck is where gfx/scenes/AutumnPond.cpp stands the body (kDeck); the open water to the right of it is for the reeds."""
+"""MODAL's place: a lake in autumn with a flat rock in the middle, where the struck body stands. python3 autumn_pond.py OUT.png [CAST.png]
+The rock is where gfx/scenes/AutumnPond.cpp stands the body (kRock); the open water round it is for the rings."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
-from pk import *
-SKY0, SKY1, SKY2, SKY3, HILL0, HILL1, RUST0, RUST1, RUST2, TRUNK, WAT0, WAT1, WAT2, WOOD0, WOOD1, WOOD2 = range(16)
-PAL = [0x22363e, 0x34525a, 0x5e7c78, 0xb8a884, 0x46645f, 0x2f4a4a, 0x5e2e28, 0x94442c, 0xc8743a, 0x201c20, 0x243c44, 0x345860, 0x7c9488, 0x3a2820, 0x6a4a34, 0xa07c54]
-DECK, SHORE = 133, 104
+from cast import *
+SKY0, SKY1, SKY2, SUN, HILL0, HILL1, RUST0, RUST1, RUST2, TRUNK, WAT0, WAT1, WAT2, WAT3, ROCK, ROCK1 = range(16)
+PAL = [0x4c8088, 0x88a898, 0xd8c08c, 0xfcecb4, 0x7c9888, 0x4c7470, 0x74302c, 0xb44c2c, 0xec9440, 0x2c2028, 0x18444c, 0x20585c, 0x347470, 0x90a488, 0x54505c, 0x908878]
+SHORE, ROCKX, ROCKY = 62, 160, 112
+def crown(p, R, x, y, r):
+    for dx, dy, k in ((-.6, .2, .7), (.6, .25, .7), (0, -.3, .85), (0, .3, .8)): p.m(p.ell(x + dx * r, y + dy * r, r * k, r * k * .8), RUST0)
+    for dx, dy, k in ((-.6, .05, .5), (.35, .05, .55), (-.1, -.45, .65), (.1, .3, .4)): p.m(p.ell(x + dx * r, y + dy * r, r * k, r * k * .6), RUST1)
+    for dx, dy, k in ((-.8, -.1, .25), (-.3, -.7, .35), (.3, -.15, .25), (-.2, .2, .2)): p.m(p.ell(x + dx * r, y + dy * r, r * k, r * k * .5), RUST2)
 def paint():
     p = Pic(PAL); p.a[:] = SKY0; R = rng(4)
-    for y0, c in ((38, SKY1), (62, SKY2), (84, SKY3)):
+    for y0, c in ((16, SKY1), (32, SKY2)):
         for k, lv in enumerate((1, 2, 3)): p.dither((p.yy >= y0 + 2 * k) & (p.yy < y0 + 2 * k + 2), c, lv)
         p.m(p.yy >= y0 + 6, c)
-    p.m(p.ridge(86 + wobble(W, 9, 3, 3)), HILL0); p.m(p.ridge(94 + wobble(W, 6, 12, 4)), HILL1)
-    # the far shore's maples, round crowns lit from the left
-    def crown(x, y, r):
-        for dx, dy, k in ((-.6, .2, .7), (.6, .25, .7), (0, -.3, .85), (0, .3, .8)):
-            e = p.ell(x + dx * r, y + dy * r, r * k, r * k * .8); p.m(e, RUST0)
-        for dx, dy, k in ((-.7, .05, .5), (.4, .05, .5), (-.1, -.45, .6)): p.m(p.ell(x + dx * r, y + dy * r, r * k, r * k * .6), RUST1)
-        for dx, dy, k in ((-.85, -.1, .22), (-.3, -.7, .3), (.3, -.1, .2)): p.m(p.ell(x + dx * r, y + dy * r, r * k, r * k * .5), RUST2)
-    for x in range(-4, W + 8, 19):
-        r = 8 + int(R.integers(0, 5)); y = 95 + int(R.integers(-3, 3)); p.rect(x, y, x + 2, SHORE, TRUNK); crown(x, y, r)
-    p.m(p.yy >= SHORE, WAT1); p.rect(0, SHORE - 2, W, SHORE, TRUNK)
-    # the water: the trees upside down in it, broken by ripples, then deeper towards us
-    for y in range(SHORE, SHORE + 18):
-        src = p.a[2 * SHORE - 3 - y].copy(); off = int(2 * math.sin(y * 1.3)); src = np.roll(src, off)
-        red = np.isin(src, (RUST0, RUST1, RUST2)); p.a[y][red & ((p.xx[0] // 3 + y) % 3 > 0)] = RUST0
-    p.dither((p.yy >= 126) & (p.yy < 132), WAT0, 2); p.m(p.yy >= 132, WAT0)
-    for _ in range(34):
-        y = int(R.integers(SHORE + 3, 178)); x = int(R.integers(0, W - 20)); n = int(3 + (y - SHORE) * .22 + R.integers(0, 6)); p.rect(x, y, x + n, y + 1, WAT2 if y < 128 else WAT1)
-    for x, y, r in ((252, 158, 9), (272, 166, 11), (18, 150, 8), (40, 162, 10), (300, 152, 8)):   # lily pads
-        p.m(p.ell(x, y, r, r * .32), HILL0); p.m(p.edge(p.ell(x, y, r, r * .32), -1, 0), WAT2)
-    # the jetty
-    for x in (66, 118, 170, 216): p.rect(x, DECK, x + 5, 172, WOOD0); p.rect(x, DECK, x + 1, 172, WOOD1)
-    p.rect(56, DECK, 226, DECK + 9, WOOD1); p.rect(56, DECK, 226, DECK + 1, WOOD2); p.rect(56, DECK + 7, 226, DECK + 9, WOOD0)
-    for x in range(56, 226, 10): p.rect(x, DECK + 1, x + 1, DECK + 7, WOOD0)
-    # a post for the ribbon, and a branch from above at the right
-    p.rect(31, 62, 34, 158, WOOD0); p.rect(31, 62, 32, 158, WOOD1); p.rect(30, 60, 35, 62, WOOD2)
-    for k in range(60): p.rect(319 - k, 24 + int(k * .28 + 3 * math.sin(k * .15)), 321 - k, 27 + int(k * .28 + 3 * math.sin(k * .15)) - (k > 34), TRUNK)
-    for x, y, r in ((314, 22, 13), (296, 30, 11), (279, 36, 9), (264, 42, 6)): crown(x, y, r)
-    p.clean(1, keep=(RUST2, WAT2, WOOD0)); return p
+    p.m(p.ell(86, 37, 10, 10), SUN)
+    p.m(p.ridge(42 + wobble(W, 12, 3, 3)), HILL0); p.m(p.ridge(52 + wobble(W, 6, 12, 4)), HILL1)
+    for x in range(-4, W + 8, 14):
+        r = 6 + int(R.integers(0, 5)) + (4 if x < 40 or x > 270 else 0); y = 54 + int(R.integers(-2, 3)); p.rect(x, y, x + 2, SHORE, TRUNK); crown(p, R, x, y, r)
+    p.m(p.yy >= SHORE, WAT2); p.rect(0, SHORE - 1, W, SHORE + 1, TRUNK)
+    for y in range(SHORE + 1, SHORE + 22):   # the trees upside down in it, broken by ripples
+        src = np.roll(p.a[max(0, 2 * SHORE - y)].copy(), int(2 * math.sin(y * 1.3))); d = y - SHORE
+        red = np.isin(src, (RUST0, RUST1, RUST2)) & (((p.xx[0] // 4 + y * 3) % 7) > d // 5); p.a[y][red] = np.where(src == RUST2, RUST1, RUST0)[red] if y % 3 else RUST0
+        sky = np.isin(src, (SKY2, SUN)) & ((p.xx[0] // 5 + y) % 3 == 0); p.a[y][sky] = WAT3
+    for y0, c in ((86, WAT1), (134, WAT0)):
+        for k, lv in enumerate((1, 2, 3)): p.dither((p.yy >= y0 + 3 * k) & (p.yy < y0 + 3 * k + 3), c, lv)
+        p.m(p.yy >= y0 + 9, c)
+    for y in range(SHORE + 4, 100):   # the sun's road
+        n = int(R.integers(2, 9)); x = 86 + int(R.normal() * (3 + (y - SHORE) * .12)) - n // 2; p.rect(x, y, x + n, y + 1, SUN if y < 80 else SKY2)
+    for _ in range(46):
+        y = int(R.integers(SHORE + 8, 178)); x = int(R.integers(0, W - 20)); n = int(3 + (y - SHORE) * .12 + R.integers(0, 6))
+        if abs(x - ROCKX) > 60 or abs(y - ROCKY) > 14: p.rect(x, y, x + n, y + 1, WAT3 if y < 84 else WAT2 if y < 134 else WAT1)
+    # the flat rock and its shadow in the water
+    p.m(p.ell(ROCKX, ROCKY + 7, 52, 9), WAT0); p.m(p.ell(ROCKX, ROCKY + 4, 47, 8), TRUNK); p.m(p.ell(ROCKX, ROCKY + 2, 47, 8), ROCK); p.m(p.ell(ROCKX - 1, ROCKY, 45, 6.5), ROCK1)
+    for x, y, n in ((128, 111, 12), (150, 115, 20), (178, 109, 14), (186, 114, 9)): p.rect(x, y, x + n, y + 1, ROCK)
+    # a branch from above at the right (the page's name stands at the left)
+    for k in range(64): x = 319 - k; y = 21 + int(k * .22 + 3 * math.sin(k * .15)); p.rect(x - 1, y, x + 1, y + 3 - (k > 30), TRUNK)
+    for x, y, r in ((312, 20, 13), (296, 29, 11), (281, 33, 9), (264, 39, 6)): crown(p, R, x, y, r)
+    p.clean(1, keep=(RUST2, WAT2, WAT3, SUN, ROCK)); return p
+
+WOOD, WOODL, WOODD, SKIN, SKINL, DARK, KOI, KOIW, LEAF = range(4, 13)
+def cast():
+    p = Sheet([0x7c5038, 0xc09060, 0x3c2828, 0xe8dcbc, 0xfcf4dc, 0x1c1a20, 0xec6430, 0xfcf0e0, 0xf0a840]); R = rng(5)
+    def turned(cx, y0, y1, side):    # a solid of the lane's colour, lit from the left
+        for y in range(y0, y1):
+            w = side((y - y0) / (y1 - y0)); x = p.xx[y] - cx; row = abs(x + .5) <= w
+            p.a[y][row] = LANE; p.a[y][row & (x < -w * .35) & (x > -w * .8)] = LIT; p.a[y][row & (x > w * .45)] = SHADE
+    def skin(cx, y, rx, ry): p.m(p.ell(cx, y, rx, ry), WOODD); p.m(p.ell(cx, y - .5, rx - 1, ry - 1), SKIN); p.m(p.ell(cx - rx * .2, y - 1.5, rx * .55, ry * .45), SKINL)
+    # the drum
+    turned(34, 10, 50, lambda u: 25 + 6 * math.sin(math.pi * u)); skin(34, 10, 26, 6)
+    for y in (17, 44): p.m((abs(p.xx - 34 + .5) <= 25 + 6 * np.sin(np.pi * (y - 10) / 40)) & (p.yy >= y) & (p.yy < y + 2), WOODD)
+    for i in range(-22, 25, 6): p.rect(34 + i, 19, 35 + i, 20, SKINL); p.rect(34 + i, 42, 35 + i, 43, SKINL)
+    # the tabla, on its ring
+    turned(94, 12, 46, lambda u: 21 * math.sqrt(max(0, 1 - .75 * u * u)) + 1); skin(94, 12, 22, 5.5); p.m(p.ell(94, 11.5, 8, 2), DARK)
+    for i in range(-18, 19, 6):
+        for y in range(18, 42): p.a[y, 94 + int(i * (1 - (y - 18) * .012))] = SKIN if y % 5 else WOODD
+    p.m(p.ell(94, 47, 18, 4), WOODD); p.m(p.ell(94, 46, 16, 2.5), WOOD)
+    # the wooden bar on trestles, and the marimba's over its pipes
+    for n, cx in enumerate((154, 222)):
+        p.m(p.poly([(cx - 31, 22), (cx + 31, 22), (cx + 31, 30), (cx - 31, 30)]), LANE); p.rect(cx - 31, 20, cx + 32, 23, LIT); p.rect(cx - 31, 28, cx + 32, 31, SHADE)
+        for k in range(9): x = cx - 28 + int(R.integers(0, 48)); p.rect(x, 24 + k % 4, x + 8, 25 + k % 4, SHADE if k % 2 else LIT)
+        for s in (-1, 1):
+            for k in range(20): p.rect(cx + s * 21 - 2 - k // 3, 31 + k, cx + s * 21 - k // 3, 32 + k, WOODL); p.rect(cx + s * 21 + k // 3, 31 + k, cx + s * 21 + 2 + k // 3, 32 + k, WOOD)
+        if n:
+            for i in range(-3, 4):
+                h = 18 - 3 * abs(i); x = cx + i * 6 - 2; p.rect(x, 31, x + 5, 31 + h, SKIN); p.rect(x, 31, x + 1, 31 + h, SKINL); p.rect(x + 3, 31, x + 5, 31 + h, WOODL); p.rect(x, 31, x + 5, 32, WOODD)
+    # the bell
+    turned(286, 6, 50, lambda u: 7 + 15 * math.sqrt(min(1, u * 1.15)) if u < .84 else 22 + (u - .84) * 26); p.rect(281, 2, 291, 7, WOODD); p.rect(284, 0, 288, 3, WOODD)
+    for y in (20, 38): p.m((p.a > 0) & (p.a < 4) & (p.xx > 256) & (p.yy >= y) & (p.yy < y + 2), SHADE)
+    # the mallets: a woolly head and a hard one, and the stick
+    p.m(p.ell(12, 74, 8.5, 8), SKIN); p.m(p.ell(10, 71.5, 4.5, 3.5), SKINL); p.m(p.ell(12, 74, 8.5, 8) & ~p.ell(10, 72, 8.5, 8), WOODL)
+    for k in range(26): p.rect(30 + k, 92 - k, 33 + k, 94 - k, WOODL); p.rect(32 + k, 93 - k, 34 + k, 95 - k, WOOD)
+    # the koi, leaping
+    p.text(70, 66, [
+"..........KKKK..........",
+"....W...KKKKKWWW........",
+"KK..WWKKKKWWWWWKKKK.....",
+".KKKWWKKWWWWWWKKKKKKW...",
+"..KKKWWWWWWWWWWKKKKKdWW.",
+".KKKWWWWWWWWWWWWWKKKWWW.",
+"KKK..WWWWWWWWWWWWWWWWW..",
+"K......WWWW.WWWWWWW.....",
+"........KK....KK........"], {'K': KOI, 'W': KOIW, 'd': DARK})
+    # two fallen leaves
+    p.text(100, 66, ["...KK..", ".KKKKK.", "KKkkKKl", ".kKKK.."], {'K': KOI, 'k': LEAF, 'l': WOODD}); p.text(110, 66, [".KK...", "KKKKK.", ".KkkKKl", "..KKk.."], {'K': LEAF, 'k': KOI, 'l': WOODD})
+    return p
 if __name__ == '__main__':
     pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))
+    if len(sys.argv) > 2: cast().save(sys.argv[2])
