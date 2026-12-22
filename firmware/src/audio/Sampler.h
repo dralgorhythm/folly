@@ -59,8 +59,11 @@ bool makeHit(const sounds::Pages* smp, const app::Lock* locks, int nLocks, int s
 // sample as it is now, or has no such slice. The hit must not play then: the whole sample would sound where a slice was meant.
 bool applySlice(SampleHit& h, const sounds::Pages* smp, const app::SliceMap& m, int slice, bool flip, int bpm, int laneIndex);
 
-// A hit that loops, on the points AUTO found for its sample. If they have not been found yet it plays on the knobs' points.
-void applyLoopFit(SampleHit& h, const app::Project& pj, int sample);
+// A hit that loops, on the points AUTO found for its sample. False: none (or not found yet), and it plays on the knobs' points.
+bool applyLoopFit(SampleHit& h, const app::Project& pj, int sample);
+
+// A loop on points nobody chose, as while its knobs are turned: its end melts into its start over a few ms, if XFADE does not do more.
+void joinLoop(SampleHit& h, double sampleRate);
 
 class SamplerPool;
 
@@ -101,6 +104,7 @@ class Sampler {
         float g = 0, k = 0, a1 = 1, a2 = 0, a3 = 0, ic1 = 0, ic2 = 0;   // SVF coefficients and state
         float attackStep = 1, decayK = 0, releaseK = 0, oneShotK = 0, levels = 0, holdInc = 1;   // worked out once per hit
         double tail = 0;           // a one-shot's own release starts this many frames before the end of its region
+        bool cutShort = false;     // START or END stops it inside the sample: a gated hit, or one still in its attack, gets that release too
         bool swept = false;        // the cutoff sweep is over: the coefficients no longer change
         float hpA = 0, hpX = 0, hpY = 0;
         float holdVal = 0, holdPhase = 0;  // rate reducer
