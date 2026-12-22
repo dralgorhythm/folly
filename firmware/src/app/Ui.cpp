@@ -72,7 +72,7 @@ void Ui::settle() {
 // (the song).
 ModeController& Ui::controller() {
     if (ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::LIST) return projectMode_;
-    if (ps.mode == Mode::Song && deckFace_ == kDeckSong) return rowMode_;
+    if (onSong()) return rowMode_;
     switch (ps.mode) {
 #define X(mode, name, place, controller, draw, accent) case Mode::mode: return controller;
         FOLLY_MODES(X)
@@ -571,7 +571,7 @@ int Ui::face() const {
     if (p == Place::Fx) return fxMode_.face();         // DESK, SLOTS
     if (p == Place::Info) return harmonyMode_.face();  // HARMONY, SETUP
     if (p == Place::Source) return sourceMode_.face(); // SOURCE, NOTES
-    if (p == Place::Deck) return deckFace_;            // TABLE, SONG
+    if (p == Place::Deck) return deckFace_;            // TABLE, SONG, CHANGES
     if (p == Place::Excite || p == Place::Body || p == Place::Colour) {
         const UnitId e = sound().engine;
         for (int i = 0, n = facesOf(p, e); i < n; ++i)
@@ -596,7 +596,7 @@ bool Ui::stepFace(int dir) {
     else if (p == Place::Fx) fxMode_.setFace(f);
     else if (p == Place::Info) harmonyMode_.setFace(f);
     else if (p == Place::Source) sourceMode_.setFace(f);
-    else if (p == Place::Deck) { deckFace_ = (uint8_t)f; dirty(); }
+    else if (p == Place::Deck) setDeckFace(f);
     else setMode(Mode::Sound, faceOf(p, sound().engine, f).page);
     say(Toast::Name, faceOf(p, sound().engine, f).name);
     return true;
@@ -624,7 +624,7 @@ void Ui::openPlace(const ViewRow& v) {
         case Place::World: worldMode_.entered(); setMode(Mode::World); break;
         case Place::Info: harmonyMode_.setFace(HarmonyMode::HARMONY); setMode(Mode::Info); break;   // face one first (design 11.2)
         case Place::Source: sourceMode_.setFace(SourceMode::SOURCE); setMode(Mode::Source); break;
-        case Place::Deck: deckFace_ = kDeckTable; setMode(v.mode); break;   // always TABLE: a key takes you to one known place (design 13.2)
+        case Place::Deck: setDeckFace(kDeckTable); setMode(v.mode); break;   // always TABLE: a key takes you to one known place (design 13.2)
         default: setMode(v.mode); break;
     }
 }
@@ -660,7 +660,7 @@ void Ui::start() {
     tp_.pstep = 0;
     // PLAY on the ROW face plays the song from the slot under the cursor; anywhere else it loops the Ground on show (design 13.1)
     const bool song = onSong() && pj_.rowLen > 0 && !tp_.clockExt;
-    tp_.startRow = (int8_t)(song ? rowMode_.cursor() : -1);
+    tp_.startRow = (int8_t)(song ? rowMode_.playFrom() : -1);
     tp_.songPlaying = song ? 1 : 0;
     if (song) songKitStage(pj_, tp_, rowMode_.cursor());
     if (song) say(Toast::SongFromSlot, rowMode_.cursor() + 1);
@@ -713,7 +713,7 @@ void Ui::keyDown(Key k) {
     else if (k != Key::Shift && k != Key::SongK) press();
     if (k == Key::Lane) { laneDown_ = true; laneDownAt_ = clock_.nowMs(); }
     if (k != Key::Shift) shiftUse();
-    if ((k == Key::SongK && !(tp_.playing && songOn())) || (ps.mode == Mode::Song && deckFace_ == kDeckSong && (k == Key::Ok || k == Key::Clear))) {   // what the take has goes in first: UNDO takes it (while recording, only its last change: undoNow), and a slot takes its own along
+    if ((k == Key::SongK && !(tp_.playing && songOn())) || (onSong() && (k == Key::Ok || k == Key::Clear))) {   // what the take has goes in first: UNDO takes it (while recording, only its last change: undoNow), and a slot takes its own along
         const bool gesture = take_.count() != 0 || tp_.draft.n;
         writeTake();
         if (gesture && k != Key::SongK) press();   // (what the key does next is another)
@@ -899,6 +899,12 @@ void Ui::handKey(int slot) {
     else say(lift ? Toast::NameLiftsAtBar : Toast::NameAtBar, d->name);
 }
 
+void Ui::setDeckFace(int f) {
+    deckFace_ = (uint8_t)f;
+    rowMode_.showChanges(f == kDeckChanges);
+    dirty();
+}
+
 // DECK held, stopped (design 13.1): a lane key types its Ground into the song at the ROW cursor, and the cursor moves on, the same typing
 // move as chords and notes. Playing a Ground, it goes to that Ground after the one playing, from any page. Playing the song, it does nothing: the
 // song is not rewritten under the sequencer by a slip.
@@ -907,9 +913,8 @@ void Ui::rowKey(int key) {
     if (tp_.playing && !tp_.songPlaying) { selectPattern(key); return; }
     if (tp_.playing) { say(Toast::StopToType); return; }
     if (ps.mode != Mode::Song) setMode(Mode::Song);
-    deckFace_ = kDeckSong;
-    const int at = rowMode_.writeGround(key);
-    if (at >= 0) say(Toast::SlotIsGround, at + 1, key + 1);
+    if (!onSong()) setDeckFace(kDeckSong);
+    if (const int at = rowMode_.writeGround(key); at >= 0) say(Toast::SlotIsGround, at + 1, key + 1);
 }
 
 // HARMONY held (H04b, design 14.5): lane keys 1-7 are the scale's chords I-VII, 8 the last one again, 9 and 10 the key a fifth down and up.
@@ -1006,7 +1011,8 @@ void Ui::pressKey(Key k) {
             if (tp_.playing) { stop(); break; }
             start();
             bool any = false;
-            for (int l = 0; l < kLanes; ++l) any = any || lanePlaysOn(pj_, pattern(), l);
+            const Ground& g = tp_.songPlaying ? pj_.grounds[pj_.row[tp_.startRow].ground] : pattern();   // (the one that starts, not the one on show)
+            for (int l = 0; l < kLanes; ++l) any = any || lanePlaysOn(pj_, g, l);
             if (!any) say(Toast::NothingToPlay);
             break;
         }
