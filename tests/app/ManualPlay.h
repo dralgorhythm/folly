@@ -881,6 +881,18 @@ void readSong() {
     r.press("DECK"); if (!r.ui->onSong()) r.press("FACE ON");
     while (r.ui->rowCursor() > 0) r.press("LANE UP");
     r.with("SHIFT", "CLEAR"); r.is(!r.pj->nRowEvents && r.pj->rowLen == 3, "SHIFT with CLEAR empties the part of its changes and keeps the part");
+    r.at("Your sounds stay as you made them.");
+    const int own = r.pj->sounds[0].colour[engines::colour::LEVEL];
+    const auto level = [&] { return (int)r.pj->sounds[0].colour[engines::colour::LEVEL]; };
+    r.press("PLAY"); r.press("REC"); r.press("HOME"); r.lane(1); r.press("COLOUR"); r.turn("LEVEL", -5); r.bars(1);
+    r.is(level() != own, "a knob turned in a take");
+    r.press("STOP"); r.is(level() == own && r.pj->moves.n, "goes home at STOP, and the song has it");
+    r.press("DECK"); if (!r.ui->onSong()) r.press("FACE ON");
+    r.press("PLAY"); r.press("HOME"); r.press("COLOUR"); r.bars(1); r.is(level() != own, "the song moves it");
+    r.turn("LEVEL", 9); const int mine = level(); r.wait(300); r.is(level() == mine, "turned while it plays, it is yours until the next part");
+    r.press("REC"); r.hold("TEMP"); r.turn("LEVEL", -9); r.is(level() != mine, "TEMP over it"); r.letGo("TEMP"); r.bars(1); r.is(level() == mine, "there and back");
+    r.press("STOP"); r.is(level() == own, "and at STOP all is home");
+    r.press("DECK"); if (!r.ui->onSong()) r.press("FACE ON");
     r.at("to a number, stop the music");
     r.turn("ROUND", 3);
     const std::string before = row();

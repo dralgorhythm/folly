@@ -136,6 +136,8 @@ A step drawn faint is left out right now, by its {{knob:STEP/ENERGY}} or by {{kn
 ### Play it in
 While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all, and stays when the bar comes round. Press {{key:REC}} again to stop recording; {{key:STOP}} ends it too. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want. It writes on lanes that play their own steps. On a lane that plays a world, a phrase or another lane, a step you write is not heard, and the screen says so: press {{key:PRINT}} while it plays, and what it plays becomes steps you can change. When the whole song plays, {{key:REC}} does something else: {{ref:song}} tells you what.
 
+With no song yet, {{key:REC}} and then {{key:PLAY}} on the empty song page makes one while you play. Every Ground you go to becomes the next slot, as many times over as you let it go round, with your changes in it. Hold {{key:DECK}} and press a lane key to choose the Ground that comes next.
+
 ### One step at a time
 **Hold** a step and turn a knob, and only that step changes. This works for {{knob:STEP/VELOCITY}} and {{knob:STEP/PROB}}, and for the sound too:
 
@@ -501,8 +503,6 @@ Put your parts in order, press {{key:PLAY}} on this page, and then {{key:REC}}. 
 {{key:REC}} again or {{key:STOP}} ends the take. Made a wrong move? {{key:UNDO}} while you record takes back only the last one, and the recording goes on. After {{key:STOP}}, one {{key:UNDO}} takes the whole take out. {{key:SHIFT}} with {{key:CLEAR}} on this page empties the picked part of its changes and keeps the part.
 
 Your sounds stay as you made them. A knob the song moves goes home at {{key:STOP}}, and until then its bar has a mark where home is. Turn that knob while the song plays, and it is yours until the next part. A held {{key:TEMP}} is kept as you play it, there and back. The tempo, the master level, the key and the choice of a sound are not kept.
-
-With no song yet, {{key:REC}} and then {{key:PLAY}} on the empty song page makes one while you play. Every Ground you go to becomes the next slot, as many times over as you let it go round, with your changes in it. Hold {{key:DECK}} and press a lane key to choose the Ground that comes next.
 
 ### Round: let Folly deal the song
 Turn {{knob:DECK/ROUND}} to a number, stop the music, and press {{key:SHIFT}} with {{key:PRINT}}. Folly shuffles your Grounds and your cards into a whole song: it grows, breaks, comes back and ends. It takes the place of the song that was there, and {{key:UNDO}} brings that one back.
