@@ -370,6 +370,7 @@ int main() {
     if (presets.ignored > 0) {
         ui->say(app::Toast::PresetsIgnored, presets.ignored);
     }
+    if (board::card.samplesIgnored() > 0) ui->say(app::Toast::SamplesIgnored, board::card.samplesIgnored());
 
     instrument.init(AUDIO_SAMPLE_RATE, *project, transport, *samples);
     instrument.setCycleCounter(perf::cycles);   // the per-section CPU numbers (the debug mailbox, the CPU meter)

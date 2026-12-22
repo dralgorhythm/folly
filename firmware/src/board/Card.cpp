@@ -413,6 +413,7 @@ int Card::indexSamples(SampleLib& lib) {
     if (!mounted()) return 0;
     if (!paths_) { paths_ = new char[kPathPool]; pathsCap_ = kPathPool; }
     pathsUsed_ = 0;
+    samplesIgnored_ = 0;
     firstCardSample_ = lib.count;
     static DIR top, sub;
     static FILINFO fi;
@@ -442,9 +443,9 @@ int Card::indexSamples(SampleLib& lib) {
             if (f_opendir(&sub, dirPath) != FR_OK) continue;
             const int first = lib.count;
             while (f_readdir(&sub, &fi) == FR_OK && fi.fname[0]) {
-                if (!isWav(fi) || lib.count >= kMaxSamples) continue;
+                if (!isWav(fi)) continue;
                 const size_t need = strlen(folder) + 1 + strlen(fi.fname) + 1;
-                if (pathsUsed_ + need > pathsCap_) break;
+                if (pathsUsed_ + need > pathsCap_) { ++samplesIgnored_; continue; }
                 char* path = paths_ + pathsUsed_;
                 strcpy(path, folder);
                 strcat(path, "/");
@@ -452,6 +453,7 @@ int Card::indexSamples(SampleLib& lib) {
                 int k = ours;
                 while (k < oursEnd && strcmp(lib.items[k].path, path)) ++k;
                 if (k < oursEnd) continue;
+                if (lib.count >= kMaxSamples) { ++samplesIgnored_; continue; }
                 pathsUsed_ += need;
                 SampleItem& it = lib.items[lib.count++];
                 memset(&it, 0, sizeof(it));
@@ -793,9 +795,12 @@ Card::Load Card::auditionSome(SampleLib& lib, int i) {
     return Load::Ok;
 }
 
+// Which samples a song plays, marked afresh by each of the three that ask. One table for them all: each is done with it before another runs (main loop only).
+static bool gPlayed[kMaxSamples];
+
 // What stays in the cache: the project's samples, and the ones its lanes play until the sample just picked is whole.
 static const bool* inUse(const SampleLib& lib, const Project& pj) {
-    static bool used[kMaxSamples];
+    bool* const used = gPlayed;
     samplesUsed(pj, used, lib.count);
     for (int i = 0; i < lib.count; ++i) {
         const int other = lib.items[i].standIn;
@@ -837,7 +842,7 @@ void Card::packCache(SampleLib& lib) {
 }
 
 void Card::loadProjectSamples(SampleLib& lib, const Project& pj) {
-    static bool used[kMaxSamples];
+    bool* const used = gPlayed;
     samplesUsed(pj, used, lib.count);
     allocate();
     resetCache(lib);
@@ -1005,7 +1010,7 @@ app::Toast Card::exportProblem() const {
 }
 
 int Card::ensureProjectSamples(SampleLib& lib, const Project& pj) {
-    static bool used[kMaxSamples];
+    bool* const used = gPlayed;
     samplesUsed(pj, used, lib.count);
     allocate();
     int missing = 0;

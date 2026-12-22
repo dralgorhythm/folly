@@ -23,7 +23,7 @@ audio after all that) are written once. Out:
 --rate 22050 (or 11025) writes a lo-fi pack: the same files at that rate, so they take 2.2 (4.4) times less of the card and of the board's
 sample memory, sound like an old sampler, and need nothing from the firmware (it plays any rate). Loudness, role and root are still judged
 at 48 kHz. A second run onto the same card is fine if its folders are others (SRC=FOLDER): a folder's TAGS.TXT is the last run's.
-The card's 3,072-file and 48-folder limits (SampleLib.h) and --max-mb (default 2048) stop the scan with a message. Licences are yours to
+The card's 4,096-file and 64-folder limits (SampleLib.h) and --max-mb (default 2048) stop the scan with a message. Licences are yours to
 judge: this tool copies nothing anywhere but CARD. Needs numpy."""
 import hashlib, os, re, struct, sys, tempfile
 
@@ -34,7 +34,7 @@ except ImportError:  # pragma: no cover
 
 RATE = 48000
 NAME_LEN = 23                 # app/SampleLib.h kSampleNameLen 24, less the NUL
-MAX_FILES, MAX_FOLDERS = 3072, 48   # app/SampleLib.h kMaxSamples, kMaxSampleCats
+MAX_FILES, MAX_FOLDERS = 4096, 64   # app/SampleLib.h kMaxSamples, kMaxSampleCats
 MAX_SECONDS = 120             # board/Card.cpp readWav keeps at most 120 s
 SILENCE_DB = -60.0
 PEAK_DB = -1.0

@@ -8,7 +8,7 @@ The knobs and their words are the manual's (Recording). CAPTURE on AUTO waits fo
 
 **OK** keeps the take on the selected lane, if that lane is on a sampler. Otherwise it goes to SOUNDS, in the folder REC. **○** drops it. Leaving the screen keeps a finished take, so one is never lost by walking off.
 
-The sample list holds 3,072 samples. When it is full REC says so and does not start: a take that could not be kept is never recorded. **●** and MUTE do nothing on this screen, so a slip of the finger does not change the project.
+The sample list holds 4,096 samples. When it is full REC says so and does not start: a take that could not be kept is never recorded. **●** and MUTE do nothing on this screen, so a slip of the finger does not change the project.
 
 AUTO needs the input over the threshold for several samples, so one tick of noise does not start it. The 50 ms before that moment stay in the take, so the attack is not cut off. Keep the threshold above the noise of the source: the meter shows where that is.
 
