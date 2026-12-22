@@ -67,6 +67,11 @@ static_assert(tablesFit(), "a table over kModes");
 // Shed rungs: the most modes a voice runs (rung 0, rung 1). The low modes carry the pitch and the body.
 constexpr int kShedModes[] = {8, 6};
 
+// A soft mallet's pulse is long, so it barely moves a high body: a bowl struck softly fell by 25 dB over two octaves. Half of that (in dB) is given
+// back, measured per patch an octave apart from kKeyLow below note 60: a high note is still the quieter one, and a hard strike hardly changes.
+constexpr int kKeyPoints = 5, kKeyLow = 2;
+constexpr float kKeyEven = 0.6f, kKeyMaxOct = 3.0f;   // the share given back; at most 18 dB either way (log2 of a gain)
+
 struct Patch {
     uint8_t material, n, maxModes, sounding;   // the table's size; the shed cap; the modes the nominal hit sounds (for cost())
     float lr[kModes];      // log2 of each ratio
@@ -74,6 +79,7 @@ struct Patch {
     float baseHz, stretch, decayS, damp, pos;
     float bendOct, bendK;  // the bend's start (octaves) and its fall per two control blocks
     float norm;            // per-mode gain scale: the nominal hit peaks near kLevel
+    float key[kKeyPoints];   // log2 of the gain a note takes there (kKeyPoints)
     float sr, invSr, tail;
     exciter::Patch ex;
 };
@@ -130,6 +136,21 @@ MODAL_COLD int modes(const Patch& P, float f0, float pos, float stretch, float* 
     return n;
 }
 
+// How far a middling hit at f0 leaves the body ringing: its modes' power, each under the pulse's slope without its nulls (they move with the
+// velocity, so a level that followed them would jump from note to note) and the burst.
+MODAL_COLD float ringing(const Patch& P, float f0) {
+    float f[kModes], g[kModes], sum = 1e-9f;
+    const float w = exciter::strikeWidth(P.ex, dsp::hardOf(100.0f), 0.0f, P.sr);   // count-ok: a step's velocity as it is written
+    const int n = modes(P, f0, P.pos, P.stretch, f, g);
+    for (int k = 0; k < n; ++k) {
+        const float x = 2.0f * f[k] * w, lrk = P.lr[k] * P.stretch;
+        const float r = lean::fastExp2(kLog2Of1e3 * P.invSr / decayOf(P, lrk, 1.0f));
+        const float b = exciter::noiseGain(P.ex, w, f[k], r);
+        sum += g[k] * g[k] * (1.0f / (1.0f + 2.0f * x * x * x * x) + b * b);
+    }
+    return sqrtf(sum);
+}
+
 MODAL_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     Patch& P = *static_cast<Patch*>(out);
     memset(&P, 0, sizeof P);
@@ -157,6 +178,9 @@ MODAL_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     for (int k = 0; k < n; ++k) sum += a[k];
     P.norm = sum > 1e-6f ? kLevel / sum : 0.0f;
     P.sounding = (uint8_t)n;   // input gains scaled so the predicted amplitudes sum to kLevel
+    float rung[kKeyPoints];
+    for (int i = 0; i < kKeyPoints; ++i) rung[i] = lean::fastLog2(ringing(P, topped(P.baseHz * P.invSr * lean::fastExp2((float)(i - kKeyLow)))));
+    for (int i = 0; i < kKeyPoints; ++i) P.key[i] = lean::fclamp(kKeyEven * (rung[kKeyLow] - rung[i]), -kKeyMaxOct, kKeyMaxOct);
     // -60 dB under the summed start: each mode's time to fall from its own amplitude to 1e-3 of the sum, the longest of them
     for (int k = 0; k < n; ++k) {
         if (a[k] <= 0.0f) continue;
@@ -193,6 +217,13 @@ void release(void*) {}   // one-shot: the body's decay ends the hit
 
 float level(const void* voice) { const Voice& v = *static_cast<const Voice*>(voice); return v.active ? v.lv.value(v.vel) : 0.0f; }
 
+// The gain a note `oct` octaves from note 60 takes (Patch::key, straight lines between its points, level past the ends).
+inline float keyGain(const Patch& P, float oct) {
+    const float x = lean::fclamp(oct + (float)kKeyLow, 0.0f, (float)(kKeyPoints - 1));
+    const int i = x < (float)(kKeyPoints - 2) ? (int)x : kKeyPoints - 2;
+    return lean::fastExp2(P.key[i] + (P.key[i + 1] - P.key[i]) * (x - (float)i));
+}
+
 // The hit's first render: the listens are read once, the exciter struck, every mode's coefficients and gain set.
 void strike(Voice& v, const Patch& P, const ModIn& mod) {
     const float decayScale = lean::fastExp2(2.0f * mod.listen[0]);       // DECAY: x4 to /4
@@ -203,11 +234,11 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
     const float f0 = topped(P.baseHz * v.pitchMul * lean::fastExp2(tuneOct) * P.invSr);
     float f[kModes], g[kModes];
     const int n = modes(P, f0, pos, P.stretch, f, g);
-    const float rate = kLog2Of1e3 * P.invSr;
+    const float rate = kLog2Of1e3 * P.invSr, norm = P.norm * keyGain(P, lean::fastLog2(v.pitchMul) + tuneOct);
     for (int k = 0; k < n; ++k) {
         v.m[k].f = f[k];
         v.m[k].r = lean::fastExp2(rate / decayOf(P, P.lr[k] * P.stretch, decayScale));
-        v.m[k].g = g[k] * P.norm;
+        v.m[k].g = g[k] * norm;
     }
     // A re-strike with fewer modes (a lock, a higher TUNE) lets the old upper modes ring out on their old coefficients, unexcited.
     for (int k = n; k < v.n; ++k) v.m[k].g = 0.0f;

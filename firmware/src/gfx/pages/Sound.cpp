@@ -107,8 +107,8 @@ static void drawSample(Canvas& cv, const Ui& ui, uint32_t acc, const int16_t* pg
     footer(cv, t.c_str());
 }
 
-// the label over the picture: LANE n · the face · preset (or SAMPLER)
-static void drawSoundLabel(Canvas& cv, const Ui& ui, uint32_t acc) {
+// the label over the picture: LANE n · the face · preset (or SAMPLER) · why it is silent, while the rest plays
+static void drawSoundLabel(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
     Str<4> lno;
     lno.num(ui.part() + 1);
@@ -118,6 +118,10 @@ static void drawSoundLabel(Canvas& cv, const Ui& ui, uint32_t acc) {
     v.add(GLYPH_DOT).add(faceOf(ui.place(), pj.sounds[ui.part()].engine, ui.face()).name);
     if (samplerOf(pj, ui.part())) v.add(GLYPH_DOT "SAMPLER");
     else if (pj.sounds[ui.part()].engine == core::unit::Cathode && pj.sounds[ui.part()].preset >= 0) v.add(GLYPH_DOT).add(presetName(pj.sounds[ui.part()].preset));
+    if (f.tp.playing && !f.sounding) {   // why the picture stands still
+        if (!ui.laneHeard(ui.part())) v.add(GLYPH_DOT "MUTED");
+        else if (!lanePlaysOn(pj, ui.pattern(), ui.part())) v.add(GLYPH_DOT "NO NOTES");
+    }
     upper(v);
     cv.text(F::kDisplay600_16, x, 95, v.c_str(), kDim, Align::Left, kLs06);
 }
@@ -158,7 +162,7 @@ static void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, cons
     }
     shape(0.0f, 0.0f);
     bristles(cv, 0, ys, kCurveW, (float)v[col::DRIVE] * 0.001f, kHigh, c);
-    const bool hit = f.tp.playing != 0;
+    const bool hit = f.plays;
     cv.curve(0, ys, kCurveW, 4, c, kMainTop + kMainH, c, 0x26);
     if (const int r = hit ? jr((float)kBead * scenes::struckFor((float)f.hitAgeMs)) : 0; r > 0) {   // each hit, where the filter has it
         cv.fill(clampi(jr(acrossOf(s.hz) * kCurveW), kBead, kCurveW - kBead) - r, yOf(s.db(s.hz) + level) - r, 2 * r, 2 * r, kWhite, 230, r);
@@ -195,7 +199,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         shownParams(ui.pattern(), pos, so, v, engines::prism::kParams);
         if (enginePageOf(page) >= np) return;
         const engines::PageDef& pg = pages[enginePageOf(page)];
-        drawPrismFace(cv, pg, PrismFaceIn{v, f.banks, f.tp.playing != 0, f.hitAgeMs, f.active, hasScene(so.engine, pg) ? kPartHex[ui.part()] : acc});
+        drawPrismFace(cv, pg, PrismFaceIn{v, f.banks, f.plays, f.sounding, f.hitAgeMs, f.active, hasScene(so.engine, pg) ? kPartHex[ui.part()] : acc});
         return;
     }
     if (page >= kFaceEngine) {
@@ -205,7 +209,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         int16_t v[cap::kSoundParams];
         shownParams(ui.pattern(), pos, so, v, nd);
         if (enginePageOf(page) < np) {
-            const HitFaceIn in{so.engine, v, f.tp.playing != 0, f.hitAgeMs, acc, &ui.samples()};
+            const HitFaceIn in{so.engine, v, f.plays, f.sounding, f.hitAgeMs, acc, &ui.samples()};
             if (const SceneDraw scene = sceneOf(so.engine, pages[enginePageOf(page)])) { scene(cv, in, kPartHex[ui.part()]); return; }
             if (drawHitFace(cv, pages[enginePageOf(page)], in)) return;
         }
@@ -244,15 +248,15 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
 void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const int W = kWidth, H = kMainH, T = kMainTop;
     const int page = ui.page();
-    if (isDescFace(page)) { drawDescFace(cv, ui, f, acc); drawSoundLabel(cv, ui, acc); return; }
+    if (isDescFace(page)) { drawDescFace(cv, ui, f, acc); drawSoundLabel(cv, ui, f, acc); return; }
     int16_t pg[cap::kPageKnobs];
     for (int i = 0; i < cap::kPageKnobs; ++i) pg[i] = (int16_t)ui.shownValue(page, i);   // an open step lock shows in the picture too
     if (const SceneDraw scene = samplerOf(ui.project(), ui.part()) ? samplerScene(page) : nullptr) {
         const SampleLib& lib = ui.samples();
         const SampleItem* smp = page == PG_SMP && pg[0] >= 0 && pg[0] < lib.count ? &lib.items[pg[0]] : nullptr;
-        scene(cv, HitFaceIn{core::unit::Sampler, pg, f.tp.playing != 0, f.hitAgeMs, acc, &lib}, kPartHex[ui.part()]);
+        scene(cv, HitFaceIn{core::unit::Sampler, pg, f.plays, f.sounding, f.hitAgeMs, acc, &lib}, kPartHex[ui.part()]);
         if (smp && (!smp->data || !smp->length)) footer(cv, (Text().add(smp->name).add("   (not loaded)")).c_str());
-        drawSoundLabel(cv, ui, acc);
+        drawSoundLabel(cv, ui, f, acc);
         return;
     }
     // grid
@@ -312,7 +316,7 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         t.add("LFO ").add(kWaves[sh]).add(" > ").add(pageDef(PG_MOD).p[2].list[pg[2]]).add("   depth ").num(jr(d * 100)).ch('%');
         caption(cv, t.c_str());
     }
-    drawSoundLabel(cv, ui, acc);
+    drawSoundLabel(cv, ui, f, acc);
 }
 
 }  // namespace gfx::page

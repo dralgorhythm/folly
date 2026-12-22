@@ -65,7 +65,7 @@ add_executable(storage_test storage/test_storage.cpp storage/test_card.cpp stora
     ${FW}/app/MidiMap.cpp ${FW}/app/MidiPhrase.cpp ${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c
     ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c ${FF}/src/ffunicode.c)
 target_include_directories(storage_test PRIVATE storage storage/hal ${FW} ${FF}/App ${FF}/Target ${FF}/src)
-target_compile_definitions(storage_test PRIVATE ENABLE_DCACHE=1 DBOY_BOARD_SESSION=1 DBOY_KEEP_PLAYING=1 SD_DMA_REACHES=sd_model_reaches DBOY_COST_LEAN=1 DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops"
+target_compile_definitions(storage_test PRIVATE DBOY_BOARD_SESSION=1 DBOY_KEEP_PLAYING=1 SD_DMA_REACHES=sd_model_reaches DBOY_COST_LEAN=1 DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops"
     DBOY_ENGINE_PRESETS="${CMAKE_CURRENT_SOURCE_DIR}/../content/engines" DBOY_KIT_ALTS="${CMAKE_CURRENT_SOURCE_DIR}/../content/kits/ALTS.TXT")
 set_source_files_properties(${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c
     ${FF}/src/ffunicode.c PROPERTIES COMPILE_OPTIONS -w)
@@ -180,7 +180,7 @@ target_compile_options(bindings_test PRIVATE -Wall -Wextra -Wno-unused-parameter
 add_test(NAME bindings COMMAND bindings_test)
 
 # The parameter-id registry (firmware/src/app/ParamIds.h): every row in the committed id list (tests/core/ids/params.ids), every knob has one id.
-add_executable(param_ids_test app/test_param_ids.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/SampleLib.cpp
+add_executable(param_ids_test app/test_param_ids.cpp ${FW_ENGINES} ../firmware/src/app/Params.cpp ../firmware/src/app/OldSynth.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/SampleLib.cpp
     ../firmware/src/app/WaveLib.cpp)
 target_include_directories(param_ids_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/core)
 target_compile_definitions(param_ids_test PRIVATE DBOY_PARAM_IDS="${CMAKE_CURRENT_SOURCE_DIR}/core/ids/params.ids")
@@ -439,6 +439,13 @@ target_compile_definitions(starter_level_test PRIVATE DBOY_COST_LEAN=1 DBOY_GOLD
 target_link_libraries(starter_level_test PRIVATE fw_dsp)
 target_compile_options(starter_level_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME starter_level COMMAND starter_level_test)
+# Songs saved by the builds that have been on a card open and sound the same (O2).
+add_executable(old_songs_test app/test_old_songs.cpp ${_render_srcs})
+target_include_directories(old_songs_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_definitions(old_songs_test PRIVATE DBOY_COST_LEAN=1 DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures")
+target_link_libraries(old_songs_test PRIVATE fw_dsp)
+target_compile_options(old_songs_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME old_songs COMMAND old_songs_test)
 # The card kits' bench (M27): tools/card_kits.py writes, levels and plays content/kits/card.json through it. Not a test.
 add_executable(card_kit app/card_kit.cpp ../firmware/src/audio/WaveBanks.cpp $<FILTER:$<TARGET_PROPERTY:demo_listen_test,SOURCES>,EXCLUDE,test_demo_listen>)
 target_include_directories(card_kit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
@@ -496,12 +503,12 @@ add_test(NAME audio COMMAND audio_test)
 
 # The preset library on the card: the file format, the index, the lazy loading (firmware/src/app/PresetFile.h, Params.cpp).
 
-add_executable(preset_test app/test_presets.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp ${FW_ENGINES})
+add_executable(preset_test app/test_presets.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/OldSynth.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp ${FW_ENGINES})
 target_include_directories(preset_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(preset_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME preset COMMAND preset_test)
 # Role scroll's sounds held ready (firmware/src/app/HotSet.h): ALTS.TXT read, and the hot set built from the factory engine presets for a kit.
-add_executable(hot_set_test app/test_hot_set.cpp ../firmware/src/app/HotSet.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
+add_executable(hot_set_test app/test_hot_set.cpp ../firmware/src/app/HotSet.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/OldSynth.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES})
 target_include_directories(hot_set_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(hot_set_test PRIVATE DBOY_ENGINE_PRESETS="${CMAKE_CURRENT_SOURCE_DIR}/../content/engines" DBOY_KIT_ALTS="${CMAKE_CURRENT_SOURCE_DIR}/../content/kits/ALTS.TXT")
@@ -649,7 +656,7 @@ add_test(NAME crash_log COMMAND crash_log_test)
 add_subdirectory(play)
 
 # The effects section on the stress scene in the board's effects configuration (tests/fx/fx_cost.cpp): the DSP in float, the cores at half
-# rate as DBOY_FX_HALF_RATE builds them, single-precision literals. A cost bench (ns here, instructions under callgrind) and the render a
+# rate as the board has them, single-precision literals. A cost bench (ns here, instructions under callgrind) and the render a
 # cost change is held to: fx_cost_render compares it with tests/fx/golden (60 dB, the "same sound" line of design section 12.3).
 set(FX_SRCS ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp
     ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/engines/Colour.cpp)

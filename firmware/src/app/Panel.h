@@ -183,6 +183,7 @@ class Panel {
         copyClean(pj_, tp_, engine_, card_.draft());
         return card_.draft();
     }
+    void copyGroundOn();   // the Ground on show into the next empty one, and there (playing: on its last bar)
     ToastCenter& toasts() { return toasts_; }
     int activeVoices(int part) const { return status_.activeVoices(part); }   // (the voice meters)
     bool slotInfo(int slot, SlotInfo& out) const { return cardSlots_.info(slot, out); }   // as last read: settle() reads the card first on PROJECT

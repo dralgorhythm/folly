@@ -94,7 +94,7 @@ inline float lpCoef(float hz, float sr) {
 }
 
 #ifndef FX_HALF_RATE
-#define FX_HALF_RATE 0   // 1: the reverb and delay cores run at half the sample rate (DBOY_FX_HALF_RATE)
+#define FX_HALF_RATE 0   // 1: the reverb and delay cores run at half the sample rate (the board and the page's better module do; web/CMakeLists.txt)
 #endif
 
 // ---- half-rate processing (FX_HALF_RATE): a 31-tap Kaiser halfband (flat to 8 kHz at 44.1 kHz, -0.5 dB at 9, -6 dB at the new Nyquist 11.025, -24 dB at 13, -83 dB at 16) to go

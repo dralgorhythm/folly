@@ -199,21 +199,12 @@ static void testChoke() {
     CHECK(allClean(y));
 }
 
-// Shed rung 0 drops the quieter band, rung 1 the high-pass; each lowers cost() and leaves a clean sound. Two lanes' noise differs.
+// The shed rung drops the high-pass: it lowers cost() and leaves a clean sound. Two lanes' noise differs.
 static void testShedAndLanes() {
-    int16_t quiet[metal::kParams];   // a cowbell whose high band is under a third of its low band
-    std::memcpy(quiet, metal::findPreset("COWBELL")->v, sizeof quiet);
-    quiet[metal::HI_LEVEL] = quiet[metal::LO_LEVEL] / 4;
-    enginehost::Lane k(metal::kDesc, quiet);
-    float before = metal::kDesc.cost(k.patch);
-    CHECK_IN(before, 0.3, 1.2, "COWBELL cost() units");
-    metal::kDesc.shed(k.patch, 1);
-    CHECK(metal::kDesc.cost(k.patch) < before);
-    CHECK(allClean(enginehost::play(k, {{0, 127, 60}}, ms(300))));
     enginehost::Lane h(metal::kDesc, metal::findPreset("CYMBAL")->v);
-    before = metal::kDesc.cost(h.patch);
+    const float before = metal::kDesc.cost(h.patch);
     CHECK_IN(before, 0.3, 1.2, "CYMBAL cost() units (the board gate is 1.2 u)");
-    metal::kDesc.shed(h.patch, 2);
+    metal::kDesc.shed(h.patch, 1);
     CHECK(metal::kDesc.cost(h.patch) < before);
     CHECK(allClean(enginehost::play(h, {{0, 127, 60}}, ms(300))));
     for (int p = 0; p < metal::kPresetCount; ++p) {

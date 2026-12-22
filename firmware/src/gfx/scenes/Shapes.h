@@ -31,6 +31,15 @@ inline float struckFor(float ageMs) { return ageMs < 250.0f ? 1.0f - ageMs * 0.0
 // here does: the stack has no room for them (tools/stack_check.py). So fill one, draw it, and only then start the next.
 void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c);
 
+// The note going through a filter: a light that runs up its curve from column `first` while the note sounds, as long as it is `loud` (0..1), and goes
+// out where the curve comes down to `floor`. `ys`: the curve, a row for each of the page's columns.
+struct Passing {
+    int from, to;   // the columns it lights
+    Passing(int first, uint32_t ageMs, float loud);
+    bool lights(int x) const { return x >= from && x < to; }
+    void draw(Canvas& cv, const int16_t* ys, int floor, uint32_t c) const;
+};
+
 }  // namespace scenes
 }  // namespace gfx
 

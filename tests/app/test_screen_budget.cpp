@@ -145,6 +145,7 @@ Result measure(const View& v) {
     r.sv.ring = &r.ring;   // HOME draws what its lanes just played
     v.open(r);
     r.key(Key::Play);
+    for (int& voices : r.sv.active) voices = 1;   // every lane sounds: what moves only then moves
     const int frames = (int)(kBars * 16 * 60.0 / r.pj->bpm / 4.0 * kFps);   // (a world view: the demo's tempo, read after open)
     board::Lcd lcd;
     lcd.init();
