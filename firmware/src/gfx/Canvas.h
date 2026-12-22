@@ -53,17 +53,19 @@ class Canvas {
     void columns(int x0, const int16_t* lo, const int16_t* hi, const uint8_t* pick, int n, uint32_t a, uint32_t b, int wide = 1);
     // CSS repeating-linear-gradient(135deg, transparent 0 9px, colour 9px 18px): the hatch of a read-only cell
     void hatch(int x, int y, int w, int h, uint32_t c, int alpha);
-    // A window of a backdrop at one screen pixel a stored one (a third of its size on the page), its top left at (sx, sy) of the stored picture.
-    void picture(int x, int y, int w, int h, const Backdrop& b, int sx, int sy);
+    // A window of a backdrop at `art` screen pixels a stored one (on the page it is kPageArt), w by h stored ones, its top left at (sx, sy) of the
+    // stored picture.
+    void picture(int x, int y, int w, int h, const Backdrop& b, int sx, int sy, int art = 1);
     // A figure off a cast sheet (gfx/Cast.h), at the sheet's art pixel, its top left at (x, y). The sheet's first four stored pixels are its keys:
     // see-through, and the three that take `c`, `lit` and c's shade. `flip`: kMirror, its left to the right; kUpset, upside down, as water has it,
     // each row then swung up to `swing` px to the side. `size`: of 256, drawn that much smaller, still in whole art pixels.
     static constexpr int kMirror = 1, kUpset = 2;
     void figure(int x, int y, int w, int h, const Backdrop& sheet, int sx, int sy, uint32_t c, uint32_t lit, int flip = 0, int alpha = 255, int swing = 0, int phase = 0, int size = 256);
-    // Until endThird(), what is recorded is a page-sized scene drawn at a third (the backdrops' art pixel becomes one pixel), its top left at (x, y).
-    // Text and hatches are left out: neither reads at that size.
-    void beginThird(int x, int y) { third_ = true; tx_ = (int16_t)x; ty_ = (int16_t)y; }
-    void endThird() { third_ = false; }
+    // Until endSmall(), what is recorded is a page-sized scene drawn smaller, `art` screen pixels to an art pixel (1: at a third, 2: at two thirds),
+    // its top left at (x, y). Text and hatches are left out: neither reads at that size.
+    static constexpr int kPageArt = 3;
+    void beginSmall(int x, int y, int art) { art_ = (uint8_t)art; tx_ = (int16_t)x; ty_ = (int16_t)y; }
+    void endSmall() { art_ = kPageArt; }
     // Clips nest: a pushed clip is the intersection with the current one; pop restores the one before.
     void pushClip(int x, int y, int w, int h);
     void popClip();
@@ -105,7 +107,7 @@ class Canvas {
         uint8_t alpha, flag, radius;   // flag: dashed
         int16_t x, y, w, h;            // bounds (curve and columns: x0, top, n, height)
         uint16_t c, c2;                // colours, RGB565
-        int16_t a1, a2;                // stroke width / text spacing16 / curve thickness; curve fillTo. A picture or a figure: sx, sy; columns: a1 their width
+        int16_t a1, a2;                // stroke width / text spacing16 / curve thickness; curve fillTo. A picture or a figure: sx, sy (a picture's `radius`: its art); columns: a1 their width
         uint32_t size;                 // bytes of this command and its payload (the payload follows the command)
         union {
             const Font* font;          // text
@@ -119,7 +121,10 @@ class Canvas {
     Cmd* push(Op op);
     void* payload(Cmd* c, size_t n);
     void rasterText(const Cmd& c, uint16_t* strip, int base, int y0, int y1, int cx0, int cx1) const;
-    static uint32_t pieceOf(const Cmd& c, int x0, int x1, int& top, int& bot);   // columns [x0, x1) of a curve: their hash, and the rows they reach
+    // Some columns of a curve or of columns(): the hash of all they are, and the rows [top, bot) they reach. Rows [in0, in1) are nothing but fill, and
+    // a tile in there hashes as `within`: when the edge over it moves, it stays as it was.
+    struct Piece { uint32_t hash, within; int top, bot, in0, in1; };
+    static Piece pieceOf(const Cmd& c, int x0, int x1);
     static bool textInk(const Cmd& c, int& x0, int& x1);   // the columns a text command's glyphs cover
 
     uint8_t* arena_;
@@ -130,12 +135,14 @@ class Canvas {
     const Backdrop* bd_ = nullptr;   // drawn instead of bg_ when set
     int16_t clips_[8][4];
     int clipDepth_ = 0;
-    bool third_ = false;             // beginThird(), and its corner
+    uint8_t art_ = kPageArt;         // beginSmall(), and its corner
     int16_t tx_ = 0, ty_ = 0;
-    struct Speck { uint8_t x, y, w, h, alpha, pad; uint16_t c; };   // a square fill of a scene at a third, within its command's box: 8 bytes, not 32
+    struct Speck { uint8_t x, y, w, h, alpha, pad; uint16_t c; };   // a square fill of a small scene, within its command's box: 8 bytes, not 32
     bool speck(int x, int y, int w, int h, uint32_t col, int alpha);
     size_t specks_ = 0;              // the command specks are being added to, while it is the last one
-    void toThird(int& x, int& y, int& w, int& h) const;
+    bool small() const { return art_ != kPageArt; }
+    int less(int v) const;           // a page's px, in a small scene
+    void toSmall(int& x, int& y, int& w, int& h) const;
     bool clipped(int x, int y, int w, int h) const;   // wholly outside the clip in force
 };
 
