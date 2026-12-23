@@ -49,6 +49,7 @@ constexpr int kEvents = 2 * kMidiMostNotes;   // 384 KB, taken once (midiExportI
 Event* gEvents = nullptr;
 void* gSequencer = nullptr;
 void* gTransport = nullptr;   // the Transport a collection runs on
+void* gCollector = nullptr;   // and what it hands its notes to
 bool gTooMany = false;
 
 // The file's tempo map: a stretch for each run of the song at one tempo (one for a Ground alone; a row has one a slot whose tempo
@@ -205,6 +206,7 @@ void midiExportInit() {
     gMap = new TempoMap;
     gSequencer = ::operator new(sizeof(Sequencer));
     gTransport = ::operator new(sizeof(Transport));
+    gCollector = ::operator new(sizeof(Collector));
 }
 
 bool writeSongMidi(Project& pj, int song, const SampleLib* lib, ByteSink& out) {
@@ -212,7 +214,7 @@ bool writeSongMidi(Project& pj, int song, const SampleLib* lib, ByteSink& out) {
     midiExportInit();
     gTooMany = false;
     const TempoMap& map = tempoMap(pj, song);   // each Ground's own tempo, as the sequencer plays it
-    Collector c(pj, map);
+    Collector& c = *new (gCollector) Collector(pj, map);   // (1.2 KB, as the transport)
     if (!collect(pj, song, map.samples, c)) { gTooMany = true; return false; }
     const uint32_t end = map.ticks;   // the song's last tick, rests and all, so that a track ends where it does
     int tracks = 1;

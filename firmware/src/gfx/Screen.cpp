@@ -2,6 +2,8 @@
 #include "core/capacity/Screen.h"
 #include "gfx/Screen.h"
 
+#include <new>
+
 #include "app/KeyMap.h"
 #include "gfx/KnockFace.h"
 #include "gfx/Names.h"
@@ -419,12 +421,13 @@ void drawToast(Canvas& cv, const Ui& ui) {
 }
 
 void drawScreen(Canvas& cv, const Ui& ui) {
-    UiFrameState f;   // what the interrupt moves, copied once: every part of this frame agrees
+    alignas(UiFrameState) static uint8_t room[sizeof(UiFrameState)];   // not on the stack, which every page goes on from here (tools/stack_check.py)
+    UiFrameState& f = *new (room) UiFrameState;   // what the interrupt moves, copied once: every part of this frame agrees
     ui.frame(f);
     const uint32_t acc = accent(ui);
     const Backdrop* const scene = sceneBackdrop(ui);
     if (ui.mode() == Mode::World) {   // a C4 view (views/View.h): its copy, then its backdrop and scene full-bleed
-        alignas(8) uint8_t st[cap::kViewStateBytes];
+        alignas(8) static uint8_t st[cap::kViewStateBytes];
         const views::ViewDesc& v = views::kWorld;
         v.frame(ui, st);
         const Backdrop* bd = v.backdrop(st);

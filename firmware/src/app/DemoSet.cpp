@@ -232,17 +232,13 @@ void demoGround(Ground& g, int which) {
     };
     for (int k = 0; k < kWaitLanes; ++k) if (kWaiting[which][k]) waiting(g, kWaits[k], kWaiting[which][k]);
 }
-}  // namespace
 
-bool makeDemo(Project& pj) {
-    bool found = true;   // every preset named below
-    makeDemoV0(pj);   // the Cathode and sampler sounds and the effects; everything else is rebuilt here
+// Copies that stand on the stack only while they are used: a page's key can lead to makeDemo from deep down (tools/stack_check.py).
+[[gnu::noinline]] void soundsFromV0(Project& pj) {
     struct From { int lane, v0; };   // the sounds that come from DEMO V0, and the lane each was on there
     static constexpr From kFrom[] = {{D_PERC, 1}, {D_BASS, 0}, {D_STAB, 3}, {D_TUNE, 4}};   // (STAB keeps V0's sends; its voice is PRISM's below)
     constexpr int kKept = (int)(sizeof(kFrom) / sizeof(kFrom[0]));
     const Sound kept[kKept] = {pj.sounds[kFrom[0].v0], pj.sounds[kFrom[1].v0], pj.sounds[kFrom[2].v0], pj.sounds[kFrom[3].v0]};   // (not all ten: 2 KB of the stack)
-    uint8_t midiCh[cap::kLanes], midiNote[cap::kLanes];
-    for (int l = 0; l < cap::kLanes; ++l) { midiCh[l] = pj.sounds[l].midiCh; midiNote[l] = pj.sounds[l].midiNote; }
     const FxSettings fx = pj.fx;
     for (int i = 0; i < kKept; ++i) {
         const From& f = kFrom[i];
@@ -250,8 +246,23 @@ bool makeDemo(Project& pj) {
         memcpy(pj.fx.amp[f.lane], fx.amp[f.v0], sizeof fx.amp[0]);
         memcpy(pj.fx.send[f.lane], fx.send[f.v0], sizeof fx.send[0]);
     }
+}
+[[gnu::noinline]] void freshFx(Project& pj, std::initializer_list<int> lanes) {
     FxSettings fresh;
     defaultFx(fresh);
+    for (const int l : lanes) {
+        memcpy(pj.fx.amp[l], fresh.amp[l], sizeof fresh.amp[0]);
+        memcpy(pj.fx.send[l], fresh.send[l], sizeof fresh.send[0]);
+    }
+}
+}  // namespace
+
+bool makeDemo(Project& pj) {
+    bool found = true;   // every preset named below
+    makeDemoV0(pj);   // the Cathode and sampler sounds and the effects; everything else is rebuilt here
+    uint8_t midiCh[cap::kLanes], midiNote[cap::kLanes];
+    for (int l = 0; l < cap::kLanes; ++l) { midiCh[l] = pj.sounds[l].midiCh; midiNote[l] = pj.sounds[l].midiNote; }
+    soundsFromV0(pj);
     using namespace engines;
     found &= enginePreset(pj.sounds[D_KICK], core::unit::Drum, "KICK");
     found &= enginePreset(pj.sounds[D_CLAP], core::unit::Drum, "CLAP");
@@ -279,9 +290,8 @@ bool makeDemo(Project& pj) {
     for (const int l : {(int)D_KICK, (int)D_CLAP, (int)D_HAT, (int)D_RIDE, (int)D_TOM, (int)D_BELL, (int)D_TUNE}) {
         pj.sounds[l].midiCh = midiCh[l];
         pj.sounds[l].midiNote = midiNote[l];
-        memcpy(pj.fx.amp[l], fresh.amp[l], sizeof fx.amp[0]);
-        memcpy(pj.fx.send[l], fresh.send[l], sizeof fx.send[0]);
     }
+    freshFx(pj, {D_KICK, D_CLAP, D_HAT, D_RIDE, D_TOM, D_BELL, D_TUNE});
     for (int l = 0; l < cap::kLanes; ++l) pj.sounds[l].mute = 0;
     for (const int l : {(int)D_RIDE, (int)D_PERC, (int)D_TOM, (int)D_BELL}) pj.sounds[l].mute = 1;   // the set brings them in (bars 9, 25)
     pj.sounds[D_STAB].voices = 3;   // chords
