@@ -18,6 +18,7 @@
 #include "HostServices.h"
 #include "ToRow.h"
 #include "app/LaneNotes.h"
+#include "app/StepNote.h"
 #include "app/Starters.h"
 #include "app/CostBridge.h"
 #include "engines/Points.h"
@@ -6778,6 +6779,64 @@ static void testTrackerPopover() {
                 ok(same, "the cell is not touched by the popover, lane " + std::to_string(lane) + " row " + std::to_string(row));
                 ok(tilesChanged(shut, open) > 20, "and the popover is on the screen");
             }
+    }
+    {   // a lane that stays in the key, by its PITCH or by AUTO on a lead: what STEP and the tracker name is what plays
+        const int kLead = (int)Role::Lead;
+        for (const Follow pitch : {Follow::Key, Follow::Auto})
+            for (int note : {0, 3, 8, -5})
+                for (int chord = 0; chord < kChordCount; ++chord)
+                    for (int inv : {0, 2}) {
+                        Rig r;
+                        emptied(r);
+                        r.pj->key = 9; r.pj->scale = (uint8_t)kScaleMinor;
+                        r.pj->sounds[0].role = (uint8_t)kLead;
+                        partEd(*r.pj, 0).voices = 5;
+                        auto l = r.lane(0);
+                        l.h.pitch = (uint8_t)pitch;
+                        auto st = l.st[0];
+                        st.ov = 1; st.chord = (uint8_t)chord; st.inv = (uint8_t)inv; st.note = (int8_t)note; st.strum = 0;
+                        int shown[kMaxChordNotes];
+                        const int n = drawnNotes(*r.pj, r.pj->grounds[0], 0, note, chord, inv, 0, shown);
+                        r.tp.playing = 1;
+                        r.run(10);
+                        bool same = (int)r.rec.ons.size() == n;
+                        for (int i = 0; same && i < n; ++i) same = r.rec.ons[i].pitch == shown[i];
+                        const int root = stepPitch(*r.pj, r.pj->grounds[0].lanes[0], (uint8_t)kLead, note);
+                        ok(same && (inv || shown[0] == root),
+                           "a lane in the key plays what is shown: note " + std::to_string(note) + " chord " + std::to_string(chord));
+                    }
+        for (int note = 0; note < kTriad; ++note) {   // a new bass lane: AUTO is the chord's tones there, in words and in what plays
+            Rig r;
+            emptied(r);
+            r.pj->key = 9; r.pj->scale = (uint8_t)kScaleMinor;
+            r.pj->sounds[0].role = (uint8_t)Role::Bass;
+            r.pj->grounds[0].lanes[0].pitch = (uint8_t)Follow::Auto;
+            auto st = r.lane(0).st[0];
+            st.ov = 1; st.note = (int8_t)note;
+            Str<16> tone;
+            int shown[kMaxChordNotes];
+            const int n = drawnNotes(*r.pj, r.pj->grounds[0], 0, note, 0, 0, 0, shown);
+            r.key(viewOf(Place::Step).key);
+            const std::string knob = r.val(4);
+            r.tp.playing = 1;
+            r.run(10);
+            static const char* const kTones[] = {"ROOT", "3RD", "5TH"};
+            ok(n == 1 && r.rec.ons.size() == 1 && r.rec.ons[0].pitch == shown[0] && knob.find(kTones[note]) == 0, "a new bass lane plays the tone that STEP names: " + knob);
+        }
+        const auto name = [&](const Project& pj, int note, int chord) { Str<16> t; stepChordName(pj, pj.grounds[0], 0, note, chord, t); return std::string(t.c_str()); };
+        Rig r;
+        emptied(r);
+        r.pj->key = 9; r.pj->scale = (uint8_t)kScaleMinor;
+        r.pj->sounds[0].role = (uint8_t)kLead;
+        LaneHead& h = r.pj->grounds[0].lanes[0];
+        h.pitch = (uint8_t)Follow::Auto; h.base = 0;
+        ok(name(*r.pj, 0, 1) == "MIN" && name(*r.pj, 2, 2) == "MAJ" && name(*r.pj, 4, 9) == "MIN7" && name(*r.pj, 1, 1) == "DIM", "A MINOR, the first degree is a minor triad whatever is stored: " + name(*r.pj, 0, 1) + ", " + name(*r.pj, 2, 1) + ", " + name(*r.pj, 4, 9));
+        const auto stops = [&] { std::string s; for (int c = 0, to; (to = nextStepChord(*r.pj, r.pj->grounds[0], 0, 0, c, 1)) != c; c = to) s += name(*r.pj, 0, to) + " "; return s; };
+        ok(stops() == "MIN MIN7 MIN9 5TH OCT ", "and each click of CHORD is another sound: " + stops());
+        h.pitch = (uint8_t)Follow::Chord;
+        ok(stops() == "CHORD " && nextStepChord(*r.pj, r.pj->grounds[0], 0, 0, 7, -1) == 0, "a CHORD lane has the Ground's chord or none: " + stops());
+        h.pitch = (uint8_t)Follow::Free; r.pj->scale = 0;
+        ok(nextStepChord(*r.pj, r.pj->grounds[0], 0, 0, 1, 1) == 2 && name(*r.pj, 0, 1) == "MAJ" && name(*r.pj, 0, 9) == "DOM7", "with no key to stay in every chord is there: " + stops());
     }
     {   // the notes it shows are the notes that play: every chord, inversion and voicing, on scales, at the limits
         int tried = 0;
