@@ -311,7 +311,8 @@
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Fire Exit", "line": "Prop it open. Let the noise out.", "plain": "Cowbell, growling bass, Loom on A for tambourine. 128 BPM."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Couples Only", "line": "Slow enough to hold on. Not that slow.", "plain": "Late bass, worn keys, Constellation on A. 104 BPM, swung."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Blown Fuse", "line": "It was loud. Then it was dark. Then loud.", "plain": "Distorted slap bass, fuzz organ, Traffic on A. 122 BPM."},
-  {"suit": "Starter", "slot": "", "bars": 0, "name": "Kite Season", "line": "Let out more string.", "plain": "Every lane drifts by itself. Constellation on A. 112 BPM."}
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Kite Season", "line": "Let out more string.", "plain": "Every lane drifts by itself. Constellation on A. 112 BPM."},
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Lemon Soda", "line": "Shake it first.", "plain": "Synth-pop that skips, in A major. Tombola on A. 148 BPM."}
 ],
 "errors": {
   "ShowAgain": " AGAIN PLAYS THE DEMO",
@@ -394,7 +395,7 @@
   "undos": 256,
   "amps": 2,
   "song slots": 30,
-  "starters": 25,
+  "starters": 26,
   "hand": 10,
   "own cards": 8,
   "card moves": 6
