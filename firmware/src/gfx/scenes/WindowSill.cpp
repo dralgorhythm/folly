@@ -30,9 +30,22 @@ State gState;
 Backdrop gGlass[Sill::kBottles], gLine[Sill::kBottles], gCloth;   // (the picture is drawn after this has returned)
 
 float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
-uint32_t shade(uint32_t c, float by, float r = 0.0f, float g = 0.0f, float b = 0.0f) {
-    const auto lit = [](float v) { return (uint32_t)(v < 0.0f ? 0.0f : v < 255.0f ? v : 255.0f); };
-    return lit((float)(c >> 16) * by + r) << 16 | lit((float)(c >> 8 & 255) * by + g) << 8 | lit((float)(c & 255) * by + b);
+// `c` at `by` parts of itself, with `add` parts of `light` on it
+uint32_t shade(uint32_t c, float by, float add = 0.0f, uint32_t light = 0) {
+    uint32_t out = 0;
+    for (int at = 0; at < 24; at += 8) {   // count-ok: three colours of 8 bits
+        const float v = (float)(c >> at & 255) * by + (float)(light >> at & 255) * add;
+        out |= (uint32_t)(v < 255.0f ? v : 255.0f) << at;
+    }
+    return out;
+}
+// A bottle's inks out of its own colour, in hundredths: how much of it, and more as it sings; how much of `light`, and more of that
+struct Ink { int8_t by, sung, add, lit; uint32_t light; };
+constexpr Ink kGlass[] = {{46, 18, 0, 0, 0}, {60, 34, 0, 0, 0}, {62, -20, 22, 36, 0xfff4cd}, {50, -32, 26, 52, 0xfff8d7}, {62, 22, 100, 0, 0x14222a}, {46, 24, 100, 0, 0x08141c}};
+constexpr Ink kLines[] = {{28, 0, 0, 0, 0}, {60, 34, 0, 0, 0}, {62, -20, 22, 36, 0xfff4cd}, {40, 0, 100, 0, 0xa5a5a5}, {62, 30, 0, 0, 0}, {30, 0, 100, 0, 0xafafaf}};
+constexpr int kInks = (int)(sizeof(kGlass) / sizeof(kGlass[0]));
+void inked(uint32_t* out, const Ink* ink, uint32_t c, float ring) {
+    for (int i = 0; i < kInks; ++i, ++ink) out[i] = shade(c, 0.01f * ((float)ink->by + (float)ink->sung * ring), 0.01f * ((float)ink->add + (float)ink->lit * ring), ink->light);
 }
 
 struct Sheet {
@@ -141,7 +154,7 @@ void windowSill(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, fl
 
     float sings[Sill::kBottles];   // in eighths, so that a quiet one is not sent again
     for (int k = 0; k < Sill::kBottles; ++k) {
-        glide(s.tall[k], fmaxf(24.0f, fminf(63.0f, 63.0f * exp2f((float)-to.up[k] * (1.0f / 37.7f)))));
+        glide(s.tall[k], fmaxf(24.0f, 63.0f - 1.1f * (float)to.up[k]));
         go(s.ring[k], unit(to.level[k]), to.level[k] > s.ring[k] ? 0.25f : 0.75f);
         glide(s.x[k], 144.0f + ((float)k - 1.5f) * (26.0f + 21.0f * s.width));
         sings[k] = (float)nearest(8.0f * s.ring[k] * strong) * (1.0f / 8.0f);
@@ -151,7 +164,7 @@ void windowSill(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, fl
     const float far = (16.0f + 30.0f * s.far) * (0.2f + 0.8f * strong), low = 0.75f + 0.25f * s.tone;
     for (int k = 0; k < Sill::kBottles; ++k) {
         const float w = halfOf(k, s.tall[k], s.pipe), n = far * (0.45f + 0.55f * s.ring[k]);
-        const uint32_t lit = shade(lane, k & 1 ? 0.9f : 0.76f, 60.0f, 46.0f, 20.0f);
+        const uint32_t lit = shade(lane, k & 1 ? 0.9f : 0.76f, 1.0f, 0x3c2e14);
         for (int j = 0; (float)j < n; ++j) {
             const float q = (float)j / n, end = q < 0.8f ? 1.0f : sqrtf(fmaxf(0.0f, 1.0f - (q - 0.8f) * (q - 0.8f) * 25.0f));
             const float x = s.x[k] + (s.x[k] - (float)kSunX) * (float)j * (1.0f / 95.0f), r = w * (1.0f + (float)j * (1.0f / 60.0f)) * end;
@@ -177,13 +190,12 @@ void windowSill(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, fl
         bottle(glass, line, k, s, moves.runMs);
         const float ring = sings[k];
         const uint32_t c = mix(shade(lane, 1.12f), kShape[k].glass, nearest(255.0f * (0.16f * s.wet + 0.62f * ring)));
-        const uint32_t inks[] = {shade(c, 0.46f + 0.18f * ring), shade(c, 0.60f + 0.34f * ring), shade(c, 0.62f - 0.20f * ring, 255.0f * (0.22f + 0.36f * ring), 244.0f * (0.22f + 0.36f * ring), 205.0f * (0.22f + 0.36f * ring)),
-                                 shade(c, 0.50f - 0.32f * ring, 255.0f * (0.26f + 0.52f * ring), 248.0f * (0.26f + 0.52f * ring), 215.0f * (0.26f + 0.52f * ring)),
-                                 shade(c, 0.62f + 0.22f * ring, 20.0f, 34.0f, 42.0f), shade(c, 0.46f + 0.24f * ring, 8.0f, 20.0f, 28.0f)};
-        const uint32_t lines[] = {shade(c, 0.28f), shade(c, 0.60f + 0.34f * ring), inks[2], shade(c, 0.4f, 165.0f, 165.0f, 165.0f), shade(c, 0.62f + 0.3f * ring), shade(c, 0.3f, 175.0f, 175.0f, 175.0f)};
-        const int x = (nearest(s.x[k]) - kEach / 2) * kPx, y = (kFoot - kHigh) * kPx, n = (int)(sizeof(inks) / sizeof(inks[0]));
-        cv.figure(x, y, kEach, kHigh, glass.as(gGlass[k], kHigh, inks, n), k * kEach, 1, 0, 0, 0, 168 + nearest(40.0f * ring));
-        cv.figure(x, y, kEach, kHigh, line.as(gLine[k], kHigh, lines, n), k * kEach, 1, 0, 0);
+        uint32_t inks[kInks];
+        const int x = (nearest(s.x[k]) - kEach / 2) * kPx, y = (kFoot - kHigh) * kPx;
+        inked(inks, kGlass, c, ring);
+        cv.figure(x, y, kEach, kHigh, glass.as(gGlass[k], kHigh, inks, kInks), k * kEach, 1, 0, 0, 0, 168 + nearest(40.0f * ring));
+        inked(inks, kLines, c, ring);
+        cv.figure(x, y, kEach, kHigh, line.as(gLine[k], kHigh, inks, kInks), k * kEach, 1, 0, 0);
     }
     if (cast) {
         const Figure& f = kMilo[moves.running && moves.slow.ms < 500u];   // his tail flicks

@@ -336,8 +336,9 @@ void slotUp(Rig& r, const fx::lane::EffectDesc& d, int model) {
     r.sv.now += 1500;
 }
 std::string slotName(const fx::lane::EffectDesc& d, int model) { return std::string("FX ") + d.name + " " + d.params[fx::lane::MODEL].list[model]; }
-// CRUSH's hill, AMP's iron and PHASER's bushes are the lane's sound itself and glide to it picture by picture; the hill comes up whole with a hit
-bool isTheSound(const fx::lane::EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp || d.id == core::unit::LanePhaser; }
+// CRUSH's hill, AMP's iron and PHASER's bushes are the lane's sound itself and glide to it picture by picture; the hill comes up whole with a hit.
+// RESONATOR's bottles glide so too, to its strings
+bool isTheSound(const fx::lane::EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp || d.id == core::unit::LanePhaser || d.id == core::unit::LaneResonator; }
 int aliveSlot(const fx::lane::EffectDesc& d, int model) {
     Rig r;
     slotUp(r, d, model);
@@ -349,7 +350,11 @@ int walkSlot(const fx::lane::EffectDesc& d, int model, int knob) {
     const core::ParamDef& p = d.params[at];
     const bool list = p.show == core::Display::List;
     return walkHeard(slotName(d, model).c_str(), p.name, 3, list ? 1 : (p.hi - p.lo) / 8, p.hi - p.lo, 0, isTheSound(d),
-                     [&](Rig& r, int v) { slotUp(r, d, model); r.sound(3).slots.rec[0].v[at] = (int16_t)(p.lo + v); }, isTheSound(d) ? Film::kNoteMs : Film::kDrumMs);
+                     [&](Rig& r, int v) {
+                         slotUp(r, d, model);
+                         r.sound(3).slots.rec[0].v[at] = (int16_t)(p.lo + v);
+                         if (d.id == core::unit::LaneResonator && at == fx::lane::kOwn) r.sv.sweepNow = (float)v / (float)(p.hi - p.lo);   // the water stands where the strings play
+                     }, isTheSound(d) ? Film::kNoteMs : Film::kDrumMs);
 }
 
 // ---- what moves a sound moves its scene, the knobs where they are: an LFO, an envelope, LISTEN, and a take, a card or a pedal, that set a value a 16th at a
