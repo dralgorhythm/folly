@@ -71,6 +71,9 @@ void Ui::settle() {
 void Ui::bindings(Bind b[8]) const {
     for (int i = 0; i < 8; ++i) b[i] = Bind();
     controller().bindings(b);
+#if DBOY_KEYS_TRIAL
+    if (ps.keys) knobPlaces(b);
+#endif
     if (!ps.knobShift()) return;
     const bool smp = isSamplerPart(ps.sel);
     for (int i = 0; i < 8; ++i) {   // SHIFT is the panel's coarse turn: on a sample knob that is a folder
@@ -506,6 +509,9 @@ void Ui::turn(int enc, int detents) {
     turnEnc_ = (int8_t)enc;   // its capsule lights while it turns (design 5)
     turnWay_ = detents < 0 ? -1 : 1;
     turnAt_ = clock_.nowMs();
+#if DBOY_KEYS_TRIAL
+    if (trial_.borrow != Key::Count && turnAt_ - trial_.borrowAt >= keytrial::kSameMoveMs) trial_.borrowUsed = true;
+#endif
     settle();
     layers();
     if (TheatreKnobs* const t = theatre()) t->turned(enc, clock_.nowMs());
@@ -529,6 +535,9 @@ void Ui::turn(int enc, int detents) {
         return;
     }
     if (ps.mode == Mode::Save) saveMode_.touch();
+#if DBOY_KEYS_TRIAL
+    if (trial_.verb == Key::Clear) { knobHome(enc, b[enc], c.label.c_str()); return; }   // the small ring held: that knob back to its start
+#endif
     if (modDown_ && !temp_.byHand()) { aimTurn(enc, b[enc], detents * (!ps.knobShift() ? 1 : ps.keys ? (int)keytrial::kMover / (int)keytrial::kTurnSteps : 6), c.label.c_str()); return; }
     if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], detents, c.label.c_str()); return; }
     const uint32_t visit = controller().visit(b[enc]);
@@ -701,6 +710,22 @@ int Ui::faces() const {
 
 // The arrows move the faces of the page on screen (design 11.2). False: it has one face, and the arrows are the lanes there.
 bool Ui::stepFace(int dir) {
+#if DBOY_KEYS_TRIAL
+    if (ps.keys && ps.mode == Mode::Sound) {   // EXCITE, BODY and COLOUR are one strip: the arrows never leave the lane
+        const Place strip[] = {Place::Excite, Place::Body, Place::Colour};
+        const UnitId e = sound().engine;
+        int all = 0, at = 0;
+        for (const Place p : strip) { if (p == place()) at = all + face(); all += facesOf(p, e); }
+        at = (at + dir + all) % all;
+        soundMode_.endEdit();
+        toasts_.turned();
+        for (const Place p : strip) {
+            if (at < facesOf(p, e)) { setMode(Mode::Sound, faceOf(p, e, at).page); say(Toast::Name, facesOf(p, e) > 1 ? faceOf(p, e, at).name : viewOf(p).name); break; }
+            at -= facesOf(p, e);
+        }
+        return true;
+    }
+#endif
     const int n = faces();
     if (n < 2) return false;
     const int f = (face() + dir + n) % n;
@@ -731,6 +756,10 @@ void Ui::openPlace(const ViewRow& v) {
         return;
     }
     soundMode_.endEdit();
+#if DBOY_KEYS_TRIAL
+    if (ps.keys && place() == v.place) { goTo(trial_.back); trial_.back = Spot{}; return; }   // (again: back where the player was)
+    if (ps.keys) trial_.back = spot();
+#endif
     if (place() == v.place) {
         if (ps.lockOn && v.place != Place::Step) goBack();
         else setMode(Mode::Play);
@@ -936,7 +965,18 @@ void Ui::keyDown(Key k) {
             dirty();
             return;
         case Key::Count: return;
+#if DBOY_KEYS_TRIAL
+        case Key::Copy: case Key::Paste: case Key::Clear: case Key::Add:
+            if (ps.keys && k == Key::Clear && ps.shift && !onSong() && !onTable() && ps.mode != Mode::Browse && ps.mode != Mode::ProjectM && ps.mode != Mode::Save && ps.mode != Mode::Record) emptyGroundKey();
+            else if (verbHere(k)) verbKeyDown(k);
+            else pressKey(k);
+            return;
+        default:
+            if (!ps.keys || !borrowKeyDown(k)) pressKey(k);
+            return;
+#else
         default: pressKey(k); return;
+#endif
     }
 }
 
@@ -972,6 +1012,8 @@ void Ui::keyUp(Key k) {
 #if DBOY_KEYS_TRIAL
     if (k == Key::Spare) knobKeyUp();
     if (k == Key::Lane) homeKeyUp();
+    verbKeyUp(k);
+    borrowKeyUp(k);
     if (k == Key::Glob && ps.keys) {
         if (handDown_ && clock_.nowMs() - trial_.deckAt >= keytrial::kTapMs) deckUsed_ = true;   // (held to look at the cards: the page stays)
         handDown_ = false;
@@ -1492,7 +1534,7 @@ void Ui::clearKey() {
         else say(Toast::NoLocksOnStep);
         return;
     }
-    if (tracker()) { stepMode_.clear(); return; }
+    if (tracker() && !verbOnLane()) { stepMode_.clear(); return; }
     LaneHead& ln = lane();
     const uint32_t now = clock_.nowMs();
     clearDown_ = (ps.mode == Mode::Play || ps.mode == Mode::Step) && !ps.held.on && !laneDown_;   // the hold: where the lanes are on show, with no other key down
@@ -2666,12 +2708,16 @@ void Ui::layerDown(int i) {
         muteLane(i, muteNow_ || ps.shift);
         return;
     }
+#if DBOY_KEYS_TRIAL
+    if (trial_.verb != Key::Count && i < kLanes) { verbLane(i); return; }   // C, P, the small ring or the dot held: that lane
+#endif
     if (peek_ == Key::Shift) endPeek();
     if (handHeld() && i < cap::kHandSlots) { handUsed_ = deckUsed_ = true; handKey(i); return; }   // HAND held: the hand's cards
     if (fxDown_ && i < kLanes) { throwKey(i); return; }   // FX held: THROW
     if (infoDown_ && i < kLanes) { chordKey(i); return; }   // INFO held: chords
 #if DBOY_KEYS_TRIAL
     if (groundsHeld() && i < kLanes) { groundKey(i); return; }
+    if (trial_.grounds && i < kLanes) { rolledDown(i); return; }   // (L down a moment ago: which of the two comes up first says what was meant)
 #endif
     if (deckDown_ && i < kLanes) { rowKey(i); return; }     // DECK held: the lane keys type Grounds into the song
     if (onTable() && i < cap::kHandSlots) { tableMode_.pick(i); handKey(i); return; }   // DECK's TABLE on screen: the hand's cards, after every held key
@@ -2690,6 +2736,9 @@ void Ui::layerDown(int i) {
 
 void Ui::layerUp(int i) {
     if (onlyKey_ == i) onlyKey_ = -1;
+#if DBOY_KEYS_TRIAL
+    if (trial_.rolled == i) { trial_.rolled = -1; groundKey(i); return; }
+#endif
     if (keysPlay_ >> i & 1) {   // (first: whatever else the key's release does, its note ends)
         keysPlay_ &= (uint16_t)~(1u << i);
         LiveHit h{(uint8_t)ps.sel, 0, 0, 0, 0};

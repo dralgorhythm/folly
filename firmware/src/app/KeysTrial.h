@@ -17,6 +17,8 @@ enum Trial : uint8_t {
 };
 constexpr uint32_t kTapMs = 350;       // let go sooner, with nothing else touched: a tap
 constexpr uint32_t kGroundsMs = 250;   // L held this long: the lane keys are the Grounds (a lane key rolled onto a quick L still plays its lane)
+inline constexpr uint32_t kSameMoveMs = 100;   // a knob that turned as a page key went down was turning for the page before
+constexpr uint32_t kAgainMs = 4000;    // nine dots and the small ring: the second press empties the Ground this long after the first
 
 // One feel for every knob on every page. A slow click is one step. A quick one is worth a twentieth of the knob, so that a quick turn (24 clicks) crosses
 // any knob from end to end, a tempo or a pan; a list of twenty or fewer goes one a click however quick. The knob key held on a page with no level above

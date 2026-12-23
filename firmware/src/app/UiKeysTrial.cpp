@@ -56,6 +56,7 @@ bool Ui::groundsHeld() const { return trial_.grounds && (trial_.homeWaits || clo
 // release, as the song's slots are typed there.
 void Ui::homeKeyDown() {
     trial_.grounds = true;
+    trial_.rolled = -1;
     laneDown_ = false;   // (held, it is the Grounds, however long)
     trial_.groundsAt = clock_.nowMs();
     trial_.shown = false;
@@ -69,8 +70,16 @@ void Ui::homeKeyDown() {
 void Ui::homeKeyUp() {
     if (!trial_.grounds) return;
     trial_.grounds = false;
+    const int rolled = trial_.rolled;
+    trial_.rolled = -1;
     dirty();
+    if (rolled >= 0) { layerDown(rolled); return; }   // L was a tap, and the next key came early: HOME, and that lane
     if (trial_.homeWaits && !trial_.typed && onSong()) pressKey(Key::Lane);
+}
+// A lane key within the quarter second after L: a Ground if it comes up first (or L is held on), the lane if L does
+void Ui::rolledDown(int i) {
+    if (trial_.rolled >= 0) groundKey(trial_.rolled);   // (two of them: L is held)
+    trial_.rolled = (int8_t)i;
 }
 void Ui::groundKey(int i) {
     if (!trial_.typed && !trial_.homeWaits && ps.mode == Mode::Play && trial_.mode != Mode::Play && trial_.mode != Mode::Save && trial_.mode != Mode::Record)
@@ -145,7 +154,192 @@ void Ui::keysTick() {
         if (trial_.opened) openLevel(true);
         dirty();
     }
+    if (trial_.rolled >= 0 && groundsHeld()) { const int i = trial_.rolled; trial_.rolled = -1; groundKey(i); }
     if (groundsHeld() != trial_.shown) { trial_.shown = !trial_.shown; dirty(); }
+}
+
+// ---- a page as it was, and back to it
+Ui::Spot Ui::spot() const {
+    Spot s;
+    s.mode = ps.mode; s.page = ps.page; s.face = face(); s.cursor = ps.cursor; s.stepPage = ps.stepPage; s.sel = ps.sel;
+    s.lock = ps.lockOn; s.lockPat = ps.lockPat; s.lockIdx = ps.lockIdx;
+    return s;
+}
+void Ui::goTo(const Spot& s) {
+    const Mode m = s.mode == Mode::Save || s.mode == Mode::Record || s.mode == Mode::Browse ? Mode::Play : s.mode;   // (what was half done there is over)
+    soundMode_.endEdit();
+    if (m == Mode::Fx) slotPages_.entered();
+    if (m == Mode::World) worldMode_.entered();
+    if (m == Mode::Song) setDeckFace(s.face);
+    setMode(m, s.page);
+    if (m == Mode::Step) stepMode_.setFace(s.face);
+    else if (m == Mode::Fx) slotPages_.setPlace(s.face);
+    else if (m == Mode::Mixer) mixerMode_.setFace(s.face);
+    else if (m == Mode::Info) harmonyMode_.setFace(s.face);
+    else if (m == Mode::Source) sourceMode_.setFace(s.face);
+    else if (m == Mode::Movers) moversMode_.setFace(s.face);
+    ensurePage();
+    turnEnc_ = -1;   // (the capsule that lit was the other page's)
+    if (ps.sel == s.sel) { ps.cursor = s.cursor; ps.stepPage = s.stepPage; }
+    fixPage();
+    if (s.lock && ps.sel == s.sel && tp_.pat == s.lockPat && PanelState::modeHoldsLock(m)) ps.openLock(s.lockPat, s.sel, s.lockIdx);
+    dirty();
+}
+
+// A key of the three upper rows opens its page on the press. Something used on it while it is held: it was only borrowed, and letting go brings back
+// the page under it. PROJECTS and SOUNDS are not lent: a song or a sound loaded there belongs to no page that was before.
+bool Ui::borrowKeyDown(Key k) {
+    const ViewRow* v = viewOfKey(k);
+    if (!v || (v->place != Place::Mix && v->place != Place::World && v->place != Place::Source && v->place != Place::Step && v->place != Place::Excite && v->place != Place::Body && v->place != Place::Colour)) return false;
+    const Spot under = spot(), back = trial_.back;
+    const Place was = place();
+    pressKey(k);
+    if (was == v->place || place() != v->place) return true;
+    trial_.borrow = k;
+    trial_.borrowUsed = false;
+    trial_.borrowAt = clock_.nowMs();
+    trial_.from = under;
+    trial_.fromBack = back;
+    return true;
+}
+void Ui::borrowKeyUp(Key k) {
+    if (k != trial_.borrow) return;
+    trial_.borrow = Key::Count;
+    const ViewRow* v = viewOfKey(k);
+    if (!trial_.borrowUsed || !v || place() != v->place) return;   // (another page was opened from it)
+    goTo(trial_.from);
+    trial_.back = trial_.fromBack;
+}
+
+// ---- C, P, the small ring and the dot: a tap works on the lane picked, held they work on the lanes whose keys are pressed
+bool Ui::verbHere(Key k) const {
+    if (!ps.keys || ps.shift || ps.held.on || popover() || peek_ != Key::Count) return false;
+    if (ps.mode == Mode::Song || ps.mode == Mode::Browse || ps.mode == Mode::ProjectM || ps.mode == Mode::Save || ps.mode == Mode::Record) return false;   // (these keys have their own things there)
+    if (k == Key::Add && temp_.byHand()) return false;   // (TEMP held: it keeps the turns, now)
+    return !(k == Key::Clear && ps.lockOn);
+}
+const char* Ui::verbName() const {
+    switch (trial_.verb) {
+        case Key::Copy: return "COPY";
+        case Key::Paste: return "PASTE";
+        case Key::Clear: return "CLEAR";
+        case Key::Add: return "PRINT";
+        default: return nullptr;
+    }
+}
+void Ui::verbKeyDown(Key k) {
+    trial_.verb = k;   // (the last one pressed has the lane keys; another still held does nothing more)
+    trial_.verbUsed = false;
+    trial_.homed = 0;
+    if (k == Key::Copy) pressKey(k);   // (it takes nothing away: at once)
+    dirty();
+}
+void Ui::verbKeyUp(Key k) {
+    if (k != trial_.verb) return;
+    trial_.verb = Key::Count;
+    dirty();
+    if (trial_.verbUsed || k == Key::Copy) return;
+    if (k == Key::Clear) {
+        if (trial_.clearLane != ps.sel) hasClearPress_ = false;
+        trial_.clearLane = (int8_t)ps.sel;
+    }
+    pressKey(k);
+    clearDown_ = false;   // (held, it empties no Ground: nine dots and it do)
+}
+void Ui::verbLane(int i) {
+    const Key k = trial_.verb;
+    trial_.verbUsed = true;
+    const int sel = ps.sel;
+    const bool fx = ps.mode == Mode::Fx && k != Key::Add;
+    const int at = fx ? slotPages_.place() : 0;
+    ps.sel = i;
+    trial_.onLane = true;
+    if (fx) { slotPages_.setPlace(at); slotPages_.key(k); }   // the effect on show, in the same place of that lane
+    else if (k == Key::Copy) copyKey();
+    else if (k == Key::Paste) pasteKey();
+    else if (k == Key::Add) addKey();
+    else {
+        if (trial_.clearLane != i) hasClearPress_ = false;   // (twice is twice on one lane)
+        trial_.clearLane = (int8_t)i;
+        clearKey();
+        clearDown_ = false;
+    }
+    trial_.onLane = false;
+    ps.sel = sel;
+    if (fx) slotPages_.setPlace(at);
+    fixPage();
+    dirty();
+}
+
+// Nine dots and the small ring, twice: the Ground is emptied, as nine dots and C or P take the whole of it
+void Ui::emptyGroundKey() {
+    const uint32_t now = clock_.nowMs();
+    if (!trial_.groundAsked || now - trial_.groundAt >= keytrial::kAgainMs || clearFrom_ != tp_.pat) {
+        trial_.groundAsked = true;
+        trial_.groundAt = now;
+        clearFrom_ = tp_.pat;
+        Str<16> what;
+        what.add("GROUND ").num(tp_.pat + 1);
+        say(Toast::DeleteAgain, what.c_str());
+        return;
+    }
+    trial_.groundAsked = clearTook_ = false;
+    emptyPattern();
+}
+
+// The small ring held and a knob turned: the knob goes to the value a new sound, effect or World starts with. Its further clicks wait until the ring is up.
+void Ui::knobHome(int enc, const Bind& b, const char* name) {
+    if (trial_.homed >> enc & 1) return;
+    trial_.homed |= (uint8_t)(1u << enc);
+    const int g = tp_.pat < kGrounds ? tp_.pat : 0;
+    const KnobRef k = ps.lockOn || ps.mode == Mode::Step ? KnobRef{} : knobOf(b, 1, name);
+    LearnedSpot s;
+    int to = 0;
+    bool known = k.kind && knobSpot(pj_, g, k, s);
+    if (known) {
+        ParamDesc d;
+        if (s.def) to = s.def->def;
+        else if (k.kind == KnobRef::Master) to = s.hi;
+        else if (s.world) to = s.world->knob[s.knob].def;
+        else if (k.kind == KnobRef::Value && k.unit == core::unit::Sampler) to = pageDef(kLanePageIds[k.index / kParamsPerPage]).p[k.index % kParamsPerPage].def;
+        else if (k.kind == KnobRef::Value && paramDesc(ParamId{k.unit, k.index}, d)) to = d.def;
+        else if (k.kind != KnobRef::Listen) known = false;   // (MISCHIEF and a listen depth start at none)
+    }
+    if (!known) { say(Toast::NoStart, name); return; }
+    undo_.begin(clock_.nowMs());
+    undo_.name(name);
+    {
+        const AudioHold hold(engine_);
+        TempEdit t{(uint32_t)((uint8_t*)s.at - (uint8_t*)&pj_), 0, (uint8_t)s.wide, 0};
+        tempPut(pj_, t, to);
+    }
+    say(Toast::FxReset, name);
+    dirty();
+}
+
+// ---- a knob with one name keeps one place (the trial turns the pages' own order round here; row by row: which of the page's knobs stands in each place)
+void Ui::knobPlaces(Bind b[8]) const {   // count-ok: the eight knobs
+    struct Row { uint8_t from[8]; };   // count-ok: the eight knobs
+    static constexpr Row kTracker = {{5, 6, 7, 3, 4, 0, 1, 2}}, kSamples = {{0, 4, 1, 3, 5, 6, 2, 7}}, kNotes = {{0, 1, 2, 3, 6, 5, 7, 4}},
+        kPrismFilter2 = {{1, 2, 3, 5, 0, 4, 6, 7}}, kSamplerFilter = {{1, 2, 4, 6, 0, 3, 5, 7}}, kSamplerGrit = {{0, 2, 1, 6, 3, 5, 4, 7}}, kModal = {{1, 3, 4, 5, 0, 2, 6, 7}},
+        kDelay = {{0, 1, 2, 6, 4, 5, 3, 7}}, kRoom = {{0, 1, 2, 3, 4, 6, 5, 7}}, kCrush = {{0, 1, 2, 3, 6, 5, 4, 7}};
+    const Row* r = nullptr;
+    const UnitId e = sound().engine;
+    const Place p = place();
+    if (p == Place::Step) r = tracker() ? &kTracker : face() == 2 && isSamplerPart(ps.sel) ? &kSamples : nullptr;
+    else if (p == Place::Source && face() == 1) r = &kNotes;
+    else if (p == Place::Body && e == core::unit::Prism && face() == 2) r = &kPrismFilter2;
+    else if (p == Place::Body && isSamplerPart(ps.sel) && face() == 0) r = &kSamplerFilter;
+    else if (p == Place::Colour && isSamplerPart(ps.sel) && face() == 1) r = &kSamplerGrit;
+    else if (p == Place::Body && e == core::unit::Modal) r = &kModal;
+    else if (p == Place::Fx && slotPages_.desc() && !slotPages_.choosing()) {
+        const UnitId fx = slotPages_.desc()->id;
+        r = fx == core::unit::LaneDelay ? &kDelay : fx == core::unit::LaneRoom ? &kRoom : fx == core::unit::LaneCrush ? &kCrush : nullptr;
+    } else if (p == Place::Mix && !mixPages().choosing() && (mixPages().page() == MixPages::SendA || mixPages().page() == MixPages::SendB)) r = &kRoom;
+    if (!r) return;
+    Bind was[8];   // count-ok: the eight knobs
+    for (int i = 0; i < 8; ++i) was[i] = b[i];   // count-ok: the eight knobs
+    for (int i = 0; i < 8; ++i) b[i] = was[r->from[i]];   // count-ok: the eight knobs
 }
 
 }  // namespace app

@@ -387,15 +387,30 @@ class Ui : public Panel, public ViewSource {
 #if DBOY_KEYS_TRIAL
         trial_.used = true;
         if (ps.keys && handDown_) deckUsed_ = true;
+        trial_.verbUsed = true;
+        if (trial_.borrow != Key::Count && clock_.nowMs() - trial_.borrowAt >= keytrial::kGroundsMs) trial_.borrowUsed = true;   // (sooner: a key rolled onto a quick tap)
 #endif
     }
 #if DBOY_KEYS_TRIAL
+    struct Spot {                             // a page as it was: its face, the step cursor, the lock that was open
+        Mode mode = Mode::Play;
+        int page = 0, face = 0, cursor = 0, stepPage = 0, sel = 0, lockPat = 0, lockIdx = 0;
+        bool lock = false;
+    };
     struct KeysTrial {
         uint32_t knobAt = 0, groundsAt = 0, deckAt = 0;
         int page = 0, soundPage = 0;      // where the knob key went down; the page L left
         Mode mode = Mode::Play;
         bool used = false, opened = false;   // something else was touched while the knob key was down; it opened the level above
         bool grounds = false, homeWaits = false, typed = false, shown = false;   // L is held; HOME comes when it is let go; a Ground was chosen
+        Spot back, from, fromBack;           // where a page key goes back to; what a held page key covers
+        Key borrow = Key::Count, verb = Key::Count;   // a page key held that opened its page; C, P, the small ring or the dot held
+        bool borrowUsed = false, verbUsed = false, onLane = false;   // something was used meanwhile; the verb works on a lane key's lane now
+        uint32_t borrowAt = 0, groundAt = 0;
+        int8_t rolled = -1;                  // a lane key that went down right after L
+        int8_t clearLane = -1;               // the lane the small ring cleared last
+        uint8_t homed = 0;                   // the knobs put back to their start in this hold, a bit each
+        bool groundAsked = false;
     } trial_;
     bool levelAbove() const;
     bool levelOpen() const;
@@ -406,6 +421,18 @@ class Ui : public Panel, public ViewSource {
     void homeKeyDown();
     void homeKeyUp();
     void groundKey(int i);
+    void rolledDown(int i);
+    Spot spot() const;
+    void goTo(const Spot& s);
+    bool borrowKeyDown(Key k);       // a page of the three upper rows, held: it is on show while something is used
+    void borrowKeyUp(Key k);
+    bool verbHere(Key k) const;
+    void verbKeyDown(Key k);
+    void verbKeyUp(Key k);
+    void verbLane(int i);
+    void emptyGroundKey();
+    void knobHome(int enc, const Bind& b, const char* name);
+    void knobPlaces(Bind b[8]) const;   // count-ok: the eight knobs
     void keysTick();
     float valuesOf(int enc) const;
     bool stepped(int enc) const;     // its values are stops, not a glide
@@ -415,10 +442,15 @@ class Ui : public Panel, public ViewSource {
     bool byStops_ = false;
     bool groundsHeld() const;
     bool cardsOnKnob() const { return ps.keys & keytrial::kCardsOnKnob && ps.knobKey; }
+    bool verbOnLane() const { return trial_.onLane; }
+   public:
+    const char* verbName() const;    // the held verb whose lane keys wait, or null
+   private:
 #else
     static constexpr bool levelAbove() { return false; }
     static constexpr bool groundsHeld() { return false; }
     static constexpr bool cardsOnKnob() { return false; }
+    static constexpr bool verbOnLane() { return false; }
     static constexpr bool farther(int) { return true; }
 #endif
     bool coarse() const { return ps.knobShift() && !theatre() && !levelAbove(); }   // every knob goes six times as far

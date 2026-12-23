@@ -277,6 +277,7 @@
     X(OwnStepsOnly, "FOR A LANE'S STEPS")                   \
     X(NothingOnKnob, "NOTHING ON THIS KNOB")                \
     X(NothingToTurn, "NOTHING TO TURN")                     \
+    X(NoStart, "@ HAS NO START")                            \
     X(NothingToPick, "NOTHING TO PICK HERE")                \
     X(NoSamplesOnCard, "NO SAMPLES ON CARD")                \
     X(NeedsArpMode, "NEEDS AN ARP MODE")                    \

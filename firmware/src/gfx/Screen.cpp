@@ -37,6 +37,7 @@ static void drawWorld(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     t.add(GLYPH_OK "  ");
     if (w.gives() >= 0) t.add("LANE ").num(w.gives() + 1).add(" PLAYS IT");
     else t.add("DONE");
+    if (ui.keysTrial()) { Str<48> k; k.add(ui.upKey()).add("  ").add(w.gives() >= 0 ? t.c_str() + sizeof(GLYPH_OK) + 1 : "DONE"); t = k; }
     names::sign(cv, acc, t.c_str());
 }
 
@@ -249,12 +250,15 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     else if (ui.recWaits()) name.add("REC " GLYPH_DOT " PLAY STARTS IT");
     else if (ui.muteHeld()) name.add("MUTE " GLYPH_DOT " LANE KEYS");
     else if (ui.fxHeld()) name.add("THROW ").add(app::sendName(ui.project(), ui.shift())).add(" " GLYPH_DOT " LANE KEYS");
+#if DBOY_KEYS_TRIAL
+    else if (const char* verb = ui.verbName()) name.add(verb).add(" " GLYPH_DOT " LANE KEYS");
+#endif
     else if (ui.handHeld()) name.add("HAND");                       // the lane keys are the hand's cards
     else if (ui.harmonyHeld()) name.add("CHORDS");                  // the lane keys are chords (H04b)
     else if (ui.deckHeld()) name.add("GROUNDS");                    // the lane keys type Grounds into the song (design 13.1)
     else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; }
     else if (pl != Place::Count) {
-        name.add(viewOf(pl).name);
+        name.add(ui.keysTrial() && pl == Place::Deck ? ui.onTable() ? "HAND" : ui.onChanges() ? "CHANGES" : "SONG" : viewOf(pl).name);
         if (const app::keymap::Cap* c = app::keymap::capRow(viewOf(pl).key)) {   // (two keys print the same: which one)
             cap.add(GLYPH_DOT);
             if (c->at) cap.add(c->at).ch(' ');
