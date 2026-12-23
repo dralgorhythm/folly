@@ -2306,7 +2306,7 @@ void Ui::undoNow(bool again) {
     if (undo_.beside.slot >= 0 && !cardSlots_.has((int)undo_.beside.slot)) undo_.beside.slot = kNoSlot;   // an undo can lead to a slot that has since gone
     undo_.settled();
 #if DBOY_FINDS
-    finds_.undone(pj_);
+    finds_.undone(pj_, again);
 #endif
     toldLane(t, again, before);
     if (temp_.byPedal()) morphTo(morphAt_);   // (from the homes as they are now)
@@ -2395,6 +2395,9 @@ bool Ui::noteLane() const {   // (a sampler lane too: KEY or CHORD plays its sam
 static const char* hitsFrom(uint8_t src) { return src == SRC_PHRASE ? "A PHRASE" : src == SRC_FOLLOW ? "A LANE" : "A WORLD"; }
 
 void Ui::stepWritten(const StepCore& st) {
+#if DBOY_FINDS
+    finds_.tapped(tp_.pat < kGrounds ? tp_.pat : 0, (int)(&st - pattern().steps), stepOn(st));
+#endif
     if (!(st.flags & kStepOn) || playsOwnSteps(lane())) return;
     say(Toast::NotOnSteps, hitsFrom(lane().source), ps.sel + 1);
 }

@@ -1,5 +1,5 @@
 // A place of FINDS (gfx/pages/Finds.cpp): its two pictures, the figures its eight things are drawn with, and how they move and light it. One file each
-// (FindsBeach.cpp, FindsVillage.cpp), and a line in kPlaces. The tables are printed by the place's painter (tools/art/finds_<place>.py).
+// (FindsBeach.cpp and its like), and a line in kPlaces. The tables are printed by the place's painter (tools/art/finds_<place>.py).
 #pragma once
 
 #include "gfx/pages/Page.h"
@@ -49,7 +49,7 @@ struct FindScene {
     void (*around)(const Thing&);    // found: what it does to the place, its light, its shadow. All of these come before
     void (*stands)(const Thing&);    // ... the things
 };
-extern const FindScene kFindsBeach, kFindsVillage;
+extern const FindScene kFindsBeach, kFindsVillage, kFindsWoods, kFindsLake;
 
 // What most things do in each of the three
 void missing(const Thing&, uint32_t poses = 1);   // its shape, a step from what is behind it; only the picked one has a line round it. `poses`: a bit for each that makes it up
@@ -58,6 +58,9 @@ void stands(const Thing&);
 
 void put(const Thing&, const Figure& f, int x, int y, uint32_t c, int alpha, int flip = 0);   // a bare shape
 void ink(const Thing&, const Pose& p, Spot off = {0, 0});   // another part of it, as painted
+// Hung by its upper edge and swinging, a strip of rows at a time, the lower the further to the side, up to `far` screen pixels; `curl`: how far its foot is
+// behind. `rim`: only the line round the picked one, which is drawn first
+void hangs(const Thing&, const Pose& p, float swing, float far, float curl, bool rim = false);
 void glow(Canvas& cv, float cx, float cy, float rx, float ry, uint32_t c, float strong);      // a soft round light, in art pixels
 int wanders(float at, float far, bool& back);   // there and back again at one pace: 0..far..0; `back`: on its way back
 

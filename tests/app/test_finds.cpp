@@ -19,7 +19,9 @@ static void ok(bool c, const std::string& m) {
 
 namespace {
 
-enum Row { LIGHTHOUSE, KITE, SAILBOAT, TURTLE, BUOY, JELLYFISH, SANDCASTLE, FERN, BELLS, BRIDGE, WINDMILL, LAST_BUS, WHEAT, WASHING, RUG, LUCKY_DIP };
+enum Row { LIGHTHOUSE, KITE, SAILBOAT, TURTLE, BUOY, JELLYFISH, SANDCASTLE, FERN, BELLS, BRIDGE, WINDMILL, LAST_BUS, WHEAT, WASHING, RUG, LUCKY_DIP,
+           OWL, SWING, FIREFLIES, TENT, CAMPFIRE, MILO, FROG, FOX,
+           LIGHTS, STARS, MOON, CABIN, STONES, TELESCOPE, BALLOON, HARE };
 
 std::string toast(Rig& r) { const char* t = r.ui->toast(); return t ? t : ""; }
 void wait(Rig& r, uint32_t ms) { for (uint32_t t = 0; t < ms; t += 20) { r.sv.now += 20; r.ui->tick(); } }
@@ -44,6 +46,7 @@ std::unique_ptr<Rig> plain() {
     }
     for (int i = 0; i < 16; i += 4) r->st(0, i).flags = kStepOn;
     r->lane(0).len = 16;
+    makeSound(r->sound(1), core::unit::Prism, engines::paramsOf);   // (a lane that can go to DRUM)
     r->pj->fx.slots[0] = SLOT_DELAY;
     r->pj->fx.slots[1] = SLOT_REVERB;
     memcpy(r->pj->name, "NIGHT BUS", 10);
@@ -74,6 +77,21 @@ void printed(Rig& r) {   // a World's pass on lane 1, kept as steps
     bars(r, r.pj->grounds[0].bars + 1);
     r.key(Key::Add);
     ok(r.lane(0).source == SRC_STEPS, "PRINT made steps of it: " + toast(r));
+}
+
+void playSong(Rig& r, double n) {   // the song's own page, PLAY, and `n` bars
+    if (r.tp.playing) r.key(Key::Stop);
+    r.key(Key::Glob);
+    r.key(Key::Right);
+    bars(r, n);
+    r.key(Key::Lane);
+}
+void twoSlots(Rig& r) {   // a song of two Grounds that stops
+    r.pj->grounds[1] = r.pj->grounds[0];
+    r.pj->row[0] = RowSlot{0, 1, 0, 0};
+    r.pj->row[1] = RowSlot{1, 1, 0, 0};
+    r.pj->rowLen = 2;
+    r.pj->rowLoop = 0;
 }
 
 // What a player does for each, the song playing
@@ -114,14 +132,78 @@ void does(Rig& r, int row) {
         case WASHING: makeSound(r.sound(0), core::unit::String, engines::paramsOf); break;
         case RUG: toWorld(r, 0, 0, core::unit::Loom); break;
         case LUCKY_DIP: toWorld(r, 0, 0, core::unit::Tombola); break;
+        case OWL: r.st(1, 0).flags = kStepOn; r.lane(1).len = 12; break;
+        case SWING: r.key(Key::Lane); r.ui->turn(1, 3); bars(r, 0.2); r.key(Key::SongK); bars(r, 0.2); r.shiftKey(Key::SongK); break;
+        case FIREFLIES: toWorld(r, 0, 0, core::unit::Fireflies); break;
+        case TENT:
+            shippedPresets();   // (a copy of the library, to write in)
+            r.key(Key::Grit);
+            r.shiftKey(Key::Ok);
+            r.ui->turn(1, 1);
+            r.key(Key::Ok);
+            ok(toast(r).find("SAVED") != std::string::npos, "a sound is kept: " + toast(r));
+            break;
+        case CAMPFIRE:
+            r.stepNext();
+            for (const int i : {1, 2, 3, 5}) { r.ui->layerDown(i); r.ui->layerUp(i); }
+            r.key(Key::Lane);
+            break;
+        case MILO:
+            toWorld(r, 0, 0, core::unit::Fireflies);
+            r.pj->grounds[0].worlds[0].mischief = 110;
+            break;
+        case FROG: makeSound(r.sound(1), core::unit::Drum, engines::paramsOf); r.st(1, 0).flags = kStepOn; break;
+        case FOX:
+            r.pj->scale = 1;
+            r.lane(0).pitch = (uint8_t)Follow::Chord;
+            r.pj->grounds[0].prog.slots[0].flags = kSlotBorrow;
+            break;
+        case LIGHTS: makeSound(r.sound(0), core::unit::Prism, engines::paramsOf); break;
+        case STARS: toWorld(r, 0, 0, core::unit::Constellation); break;
+        case MOON: break;   // (toItsEnd)
+        case CABIN: makeSound(r.sound(0), core::unit::Metal, engines::paramsOf); break;
+        case STONES:
+            toWorld(r, 0, 0, core::unit::Aftershock);
+            for (uint8_t& k : r.pj->grounds[0].worlds[0].knobs) k = 40;   // (at 100 its walls swallow everything)
+            r.pj->grounds[0].worlds[0].hear = 1;
+            r.st(1, 0).flags = kStepOn;
+            break;   // (it answers what another lane plays)
+        case TELESCOPE:
+            r.key(Key::Grit);
+            r.ui->keyDown(Key::StepK);
+            r.ui->turn(1, 5);
+            r.key(Key::Glob);
+            r.key(Key::Ok);
+            r.ui->keyUp(Key::StepK);
+            bars(r, 0.2);
+            r.key(Key::Ok);
+            ok(isMinted(r.pj->minted[0].id), "a card is made: " + toast(r));
+            break;
+        case BALLOON: setLock(r.pj->grounds[0], stepPos(0, 0), (uint8_t)(kLockColour + engines::colour::FILTER), 300); break;
+        case HARE: {   // KITS, with the kit it has
+            r.key(Key::PartK);
+            for (int i = 0; i < 30; ++i) r.ui->turn(0, -1);
+            static Kit staged;   // (main() gives it a place at start-up)
+            r.tp.kit.staged = &staged;
+            ok(r.ui->browseKits(), "KITS is left of all sounds");
+            r.key(Key::Down);
+            r.key(Key::Ok);
+            break;
+        }
     }
 }
 
 void eachOnce() {
     for (int row = 0; row < kFinds; ++row) {
+        if (row == MOON) continue;
         const std::string n = kFindRows[row].name;
         auto r = plain();
-        const std::string known = row == WINDMILL ? std::to_string(kFindRows[RUG].id) + " BEFORE\n" : "";   // (its Worlds are a find too)
+        std::set<int> with;   // (what it takes is a find too: found before. A kit brings any engine)
+        if (row == WINDMILL) with = {RUG};
+        if (row == BRIDGE || row == MILO) with = {FIREFLIES};
+        if (row == HARE) for (int i = 0; i < kFinds; ++i) if (i != row) with.insert(i);
+        std::string known;
+        for (const int i : with) known += std::to_string(kFindRows[i].id) + " BEFORE\n";
         r->sv.finds = known;
         r->ui->readControllers();
         bars(*r, 1.5);
@@ -138,12 +220,12 @@ void eachOnce() {
         for (int i = 0; i < 100 && !said; ++i) { wait(*r, 20); said = toast(*r) == n + " FOUND"; }
         ok(said, n + " is told after STOP: " + toast(*r));
         std::set<int> got = foundIn(*r);
-        if (row == WINDMILL) got.erase(RUG);
+        for (const int i : with) got.erase(i);
         ok(got == std::set<int>{row}, n + " alone, got " + names(got));
         ok(std::string(r->ui->finds().song(row)) == "NIGHT BUS", n + " knows its song");
         ok(r->sv.finds == known + std::to_string(kFindRows[row].id) + " NIGHT BUS\n" && r->sv.findsWrites == 1, n + " is on the card, written once: " + r->sv.finds);
         bars(*r, 4);
-        ok(foundIn(*r).size() == 1 + (row == WINDMILL) && r->sv.findsWrites == 1, n + " is found once");
+        ok(foundIn(*r).size() == 1 + with.size() && r->sv.findsWrites == 1, n + " is found once");
         // another song, UNDO, another start: still there
         r->ui->startedOn({(int16_t)kNoSlot, false});
         ok(r->ui->finds().found(row), n + " outlives its song");
@@ -199,7 +281,7 @@ void notForNothing() {
         bars(*r, 4);
         r->key(Key::SongK);
         bars(*r, 4);
-        ok(foundIn(*r).empty(), "a World's pass printed and not changed is not the bridge, nor is UNDO of it: " + names(foundIn(*r)));
+        ok(!foundIn(*r).count(BRIDGE), "a World's pass printed and not changed is not the bridge, nor is UNDO of it: " + names(foundIn(*r)));
     }
     {   // one World on two lanes, or a second that nothing listens to
         auto r = plain();
@@ -208,7 +290,13 @@ void notForNothing() {
         toWorld(*r, 1, 0, core::unit::Fireflies);
         r->pj->grounds[0].worlds[1].type = core::unit::Loom;
         bars(*r, 5);
-        ok(foundIn(*r).empty(), "one World is not two");
+        ok(!foundIn(*r).count(WINDMILL), "one World is not two");
+    }
+    {   // a chord on a step is kept as a knob's lock is, and is none
+        auto r = plain();
+        setLock(r->pj->grounds[0], stepPos(0, 0), (uint8_t)(kLockStep + LS_CHORD), 2);
+        bars(*r, 5);
+        ok(foundIn(*r).empty(), "a chord on a step is not a knob of its own");
     }
     {   // stopped: nothing is heard
         auto r = plain();
@@ -216,6 +304,25 @@ void notForNothing() {
         wait(*r, 10000);
         ok(foundIn(*r).empty() && r->sv.findsWrites == 0, "nothing is found while nothing plays");
     }
+}
+
+void toItsEnd() {
+    auto r = plain();
+    twoSlots(*r);
+    r->ui->startedOn({(int16_t)kDemoRow, false});
+    playSong(*r, 6);
+    ok(!r->tp.playing && r->tp.songEnds == 1 && foundIn(*r).empty(), "a song that came as it is, played to its end, is not the player's");
+    r->pj->row[1].times = 2;
+    playSong(*r, 2);
+    ok(r->tp.playing && r->tp.songPlaying && foundIn(*r).empty(), "nor is their own one stopped half way");
+    playSong(*r, 8);
+    ok(!r->tp.playing && foundIn(*r) == std::set<int>{MOON} && r->sv.finds == "27 NIGHT BUS\n", "with a slot of it changed, played to its end, it is: " + r->sv.finds);
+    auto mine = plain();
+    twoSlots(*mine);
+    mine->sv.saveSlot(0, *mine->pj);
+    mine->ui->startedOn({0, false});
+    playSong(*mine, 6);
+    ok(foundIn(*mine) == std::set<int>{MOON}, "and so is one from the card, as it was saved");
 }
 
 void songsAlone() {   // DEMO and every Starter, played as they come, and the demo's own song
@@ -231,8 +338,8 @@ void songsAlone() {   // DEMO and every Starter, played as they come, and the de
     makeDemo(*r.pj);
     makeDemoSong(*r.pj);
     r.ui->startedOn({(int16_t)kDemoRow, false});
-    r.tp.songPlaying = 1;
-    bars(r, 48);
+    playSong(r, 48);
+    ok(r.tp.playing && r.tp.songPlaying, "the demo's song plays");
     const std::set<int> got = foundIn(r);
     ok(got.empty(), "nor does the demo's song: " + names(got));
 }
@@ -312,7 +419,9 @@ const gfx::BackdropShelf& withPlaces() {   // the card's pictures and FINDS' own
     loaded = true;
     const std::string here = __FILE__, dir = here.substr(0, here.rfind('/')) + "/../../content/art/";
     const std::pair<const char*, int> files[] = {{"finds_beach.nbd", core::unit::FindsBeach}, {"finds_beach_cast.nbd", core::unit::FindsBeach + gfx::kCast},
-                                                 {"finds_village.nbd", core::unit::FindsVillage}, {"finds_village_cast.nbd", core::unit::FindsVillage + gfx::kCast}};
+                                                 {"finds_village.nbd", core::unit::FindsVillage}, {"finds_village_cast.nbd", core::unit::FindsVillage + gfx::kCast},
+                                                 {"finds_woods.nbd", core::unit::FindsWoods}, {"finds_woods_cast.nbd", core::unit::FindsWoods + gfx::kCast},
+                                                 {"finds_lake.nbd", core::unit::FindsLake}, {"finds_lake_cast.nbd", core::unit::FindsLake + gfx::kCast}};
     static_assert(sizeof(files) / sizeof(files[0]) == sizeof(bytes) / sizeof(bytes[0]), "every place's two");
     for (int i = 0; i < (int)(sizeof(files) / sizeof(files[0])); ++i) {
         std::ifstream f(dir + files[i].first, std::ios::binary);
@@ -452,6 +561,7 @@ int main(int argc, char** argv) {   // finds_test [folder for pictures of the pa
     thePage();
     eachOnce();
     notForNothing();
+    toItsEnd();
     keysAlone();
     songsAlone();
     songsLoaded();
