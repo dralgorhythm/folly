@@ -1,0 +1,1 @@
+| 2026-12-23 | `DBOY_PACKED_CODE` on by default; FLASH floor 10 back to 64 KB | `firmware/CMakeLists.txt`; `docs/LEDGER.md`: 65,536 B is never spent, was 10,240 | The packed code passed on the board (card K10, #1114): same load, same frame times, start-up 92 ms longer | The board deputy |
