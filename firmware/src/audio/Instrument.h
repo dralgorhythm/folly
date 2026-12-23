@@ -324,7 +324,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     const WaveBanks* banks_ = nullptr;
     uint32_t banksSeen_ = 0;        // WaveBanks::gen() as the last block saw it
     VoicePool voicePool_;                   // the synth voices the lanes share (cap::kVoices)
-    EngineLanes* lanes_ = nullptr;          // the C3 host (made in init: SDRAM heap on the board, ~9 KB): each synth sound plays its engine row on its lane
+    EngineLanes* lanes_ = nullptr;          // the C3 host (made in init: DTCM on the board, 20 KB): each synth sound plays its engine row on its lane
     engines::ModIn mod_[app::kSounds] = {}; // each sound's bend, wheel and pressure, as its lane reads them
     uint32_t laneGen_[app::kSounds] = {};   // moves when a sound's values or the banks move: its lane recompiles
     MoverHost movers_;                      // each lane's four movers (W100), once a block: into its ModIn, its COLOUR and its sampler
