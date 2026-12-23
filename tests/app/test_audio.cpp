@@ -2138,6 +2138,38 @@ static void testLaneSlots(SampleLib* lib) {
     ok(apart(turned, dry, 37, 3) > 0.02, "and in again");
 }
 
+// A lane panned hard with an effect of its own: the effect hears it in the middle, and what comes out is panned, echoes and all. The knob glides, and the
+// lane goes back to COLOUR's own pan without a step once the effect is gone.
+static void testSlotPan(SampleLib* lib) {
+    constexpr int kBeat = 44100 / 32 / 2;   // blocks, at 120 BPM
+    InstRig mid(lib), hard(lib), plain(lib);
+    for (InstRig* r : {&mid, &hard, &plain}) {
+        r->pj->sounds[0].mute = 0;
+        if (r != &plain) r->pj->sounds[0].slots.rec[0] = {core::unit::LaneCrush, {1000, 0, 900, 900}};
+        r->tp.playing = 1; r->tp.playGen = 1;
+    }
+    for (InstRig* r : {&hard, &plain}) r->pj->sounds[0].colour[engines::colour::PAN] = 800;   // the left at a fifth
+    for (InstRig* r : {&mid, &hard, &plain}) r->run(4 * kBeat);
+    double off = 0, all = 0;
+    for (size_t i = kBeat * 32; i < hard.L.size(); ++i) { off += fabs(hard.L[i] - 0.2 * mid.L[i]) + fabs(hard.R[i] - mid.R[i]); all += fabs(mid.R[i]); }
+    ok(all > 0 && off / all < 0.01, "a crusher hears its lane before PAN: " + std::to_string(off / all) + " from the centred lane, panned");
+    for (InstRig* r : {&hard, &plain}) r->pj->sounds[0].colour[engines::colour::PAN] = -500;
+    hard.pj->sounds[0].slots = {};
+    for (InstRig* r : {&hard, &plain}) r->run(8 * kBeat);
+    off = all = 0;
+    for (size_t i = (size_t)8 * kBeat * 32; i < hard.L.size(); ++i) { off += fabs(hard.L[i] - plain.L[i]) + fabs(hard.R[i] - plain.R[i]); all += fabs(plain.L[i]); }
+    ok(all > 0 && off / all < 1e-6, "without it the lane is panned as one that never had it: " + std::to_string(off / all));
+    // one that is all but dry comes and goes under a panned lane: no step where the pan changes hands
+    const size_t from = hard.L.size();
+    for (const int wet : {1, 0, 1, 0}) {
+        hard.pj->sounds[0].slots.rec[0] = {core::unit::LaneCrush, {(int16_t)wet, 0, 0, 0}};
+        for (InstRig* r : {&hard, &plain}) r->run(kBeat + 7);
+    }
+    double most = 0, top = 0;
+    for (size_t i = from; i < hard.L.size(); ++i) { most = std::max(most, (double)std::max(fabsf(hard.L[i] - plain.L[i]), fabsf(hard.R[i] - plain.R[i]))); top = std::max(top, (double)fabsf(plain.L[i])); }
+    ok(top > 0.01 && most < 0.01 * top, "the pan changes hands without a step: " + std::to_string(most) + " of " + std::to_string(top));
+}
+
 // The song turns a knob of a lane's effect: from its step on, and the project's own value is home when the song goes back.
 static void testSlotMove(SampleLib* lib) {
     constexpr int kStep = 44100 * 60 / 120 / 4 / 32;   // blocks a step, at 120 BPM
@@ -4055,6 +4087,7 @@ int main() {
     testMidi(&lib);
     testFxSection();
     testLaneSlots(&lib);
+    testSlotPan(&lib);
     testSlotLock(&lib);
     testSlotMove(&lib);
     testSlotsOfALoadedSong(&lib);
