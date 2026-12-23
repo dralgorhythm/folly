@@ -53,8 +53,7 @@ const std::vector<View>& budgetViews() {
         {"PRISM filter", [](Rig& r) { r.prism(Key::Flt2, 0, {{px::CUTOFF, 400}, {px::RESO, 600}, {px::FENV, 500}}); }, nullptr},
         {"PRISM amp", [](Rig& r) { r.prism(Key::Flt2, 1, {{px::DECAY, 400}, {px::SUSTAIN, 0}}); }, nullptr},
         {"PRISM filter 2", [](Rig& r) { r.prism(Key::Flt2, 2, {{px::CUTOFF, 400}, {px::RESO, 600}, {px::FENV, 500}, {px::F2_TYPE, 2}, {px::F2_RESO, 600}}); }, nullptr},
-        {"PRISM mod", [](Rig& r) { r.prism(Key::Grit, 1, {{px::LFO_DEPTH, 600}}); }, nullptr},
-        {"PRISM grit", [](Rig& r) { r.prism(Key::Grit, 2, {{px::BITS, 4}, {px::RATE, 60}, {px::DECAY, 400}, {px::SUSTAIN, 0}}); }, nullptr},
+        {"PRISM grit", [](Rig& r) { r.prism(Key::Grit, 1, {{px::BITS, 4}, {px::RATE, 60}, {px::DECAY, 400}, {px::SUSTAIN, 0}}); }, nullptr},
         // the struck engines' pages: a head runs along the hit; STRING's string swings
         {"DRUM excite", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt1, 0); }, nullptr},
         {"DRUM body", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt2, 0); }, nullptr},

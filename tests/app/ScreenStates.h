@@ -711,13 +711,13 @@ inline const ScreenStateList& screenStates() {
         {"prism_filter", [](Rig& r) { r.prism(Key::Flt2, 0, {{px::CUTOFF, 560}, {px::RESO, 600}, {px::FTYPE, px::kLadder}}); }},
         {"prism_amp", [](Rig& r) { r.prism(Key::Flt2, 1, {{px::ATTACK, 120}, {px::DECAY, 900}, {px::SUSTAIN, 450}, {px::RELEASE, 700}, {px::LOW_CUT, 120}, {px::HI_CUT, 9500}}); }},
         {"prism_filter2", [](Rig& r) { r.prism(Key::Flt2, 2, {{px::CUTOFF, 480}, {px::RESO, 500}, {px::F2_TYPE, 2}, {px::F2_CUT, 240}, {px::F2_RESO, 700}, {px::F2_ROUTE, 1}}); }},
-        {"prism_mod", [](Rig& r) { r.prism(Key::Grit, 1, {{px::LFO_RATE, 220}, {px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToCutoff}, {px::LFO_SHAPE, px::kTri}}); }},
-        {"prism_grit", [](Rig& r) { r.prism(Key::Grit, 2, {{px::BITS, 4}, {px::RATE, 60}, {px::COMPAND, 500}, {px::MODEL, px::kFold}, {px::TIMBRE, 200}}); }},
+        {"prism_soft_dull", [](Rig& r) { r.prism(Key::Flt1, 2, {{px::O2_LEVEL, 400}, {px::O2_TUNE, 190}, {px::SUB, 500}, {px::VEL_TIMB, 400}}); }},
+        {"prism_env_bright", [](Rig& r) { r.prism(Key::Flt2, 2, {{px::CUTOFF, 480}, {px::RESO, 500}, {px::F2_TYPE, 2}, {px::F2_CUT, 240}, {px::F2_RESO, 700}, {px::F2_ROUTE, 1}, {px::ENV_TIMB, 800}}); }},
+        {"prism_grit", [](Rig& r) { r.prism(Key::Grit, 1, {{px::BITS, 4}, {px::RATE, 60}, {px::COMPAND, 500}, {px::MODEL, px::kFold}, {px::TIMBRE, 200}}); }},
         // the same while its lane plays, a tenth of a second after a note; and a knob that waits for another, turned
         {"prism_osc_play", [](Rig& r) { r.prism(Key::Flt1, 0, {{px::O2_LEVEL, 500}, {px::DECAY, 400}, {px::SUSTAIN, 0}}); r.struckLane(3, 100); }},
         {"prism_filter_play", [](Rig& r) { r.prism(Key::Flt2, 0, {{px::CUTOFF, 400}, {px::RESO, 600}, {px::FENV, 500}}); r.struckLane(3, 100); }},
         {"prism_amp_play", [](Rig& r) { r.prism(Key::Flt2, 1, {{px::DECAY, 400}, {px::SUSTAIN, 0}}); r.struckLane(3, 100); }},
-        {"prism_mod_play", [](Rig& r) { r.prism(Key::Grit, 1, {{px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToTimbre}}); r.struckLane(3, 1300); r.sv.active[3] = 1; }},
         {"prism_needs", [](Rig& r) { r.prism(Key::Flt1, 0, {}); r.ui->turn(4, 1); }},
         // the struck engines' pages (gfx/HitFace.cpp), each at its defaults; drum_excite and fm_body are above
         {"drum_body", [](Rig& r) { r.engine(core::unit::Drum, Key::Flt2, 0); }},

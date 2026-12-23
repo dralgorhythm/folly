@@ -19,6 +19,7 @@
 #include "ToRow.h"
 #include "app/Starters.h"
 #include "app/CostBridge.h"
+#include "engines/Points.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 #include "app/MidiMap.h"
@@ -222,7 +223,7 @@ struct Rig {
         static const struct { Key k; const char* synth; Place at; int8_t sampler; } kOld[] = {
             {Key::Osc1, "OSC", Place::Excite, PG_SMP}, {Key::Osc2, "OSC", Place::Excite, PG_SLC}, {Key::Sub, "OSC", Place::Excite, PG_LOOP},
             {Key::Flt1, "FILTER", Place::Body, PG_SFLT}, {Key::Flt2, "FILTER", Place::Body, -1}, {Key::Grit, "COLOUR", Place::Colour, PG_GRIT},
-            {Key::Amp, "AMP", Place::Body, PG_SAMP}, {Key::ModK, "LFO", Place::Colour, PG_MOD}};
+            {Key::Amp, "AMP", Place::Body, PG_SAMP}, {Key::ModK, "LFO", Place::Colour, -1}};
         for (const auto& o : kOld) {
             if (o.k != k) continue;
             const UnitId e = ui->project().sounds[ui->sel()].engine;
@@ -1968,6 +1969,34 @@ static void testAim() {
     ok(r.ui->mode() == Mode::Movers, "tapped, the key opens MOD");
 }
 
+// A lane that kept PRISM's own LFO (app/OldLfo.h), which no knob reaches: MOD says what keeps it, and once that is gone MOD makes it a mover.
+static void testOldLfo() {
+    namespace pr = engines::prism;
+    Rig r;
+    const int lane = r.ui->sel(), pos = stepPos(lane, 3);
+    makeSound(r.pj->sounds[lane], core::unit::Prism, engines::paramsOf);
+    Sound& s = r.pj->sounds[lane];
+    for (Mover& m : s.movers) m = Mover{};
+    s.params[pr::LFO_DEPTH] = 300;
+    setLock(r.pj->grounds[r.tp.pat], pos, pr::LFO_RATE, 900);
+    r.key(Key::Amp);
+    ok(r.ui->mode() == Mode::Movers && s.params[pr::LFO_DEPTH] == 300 && s.movers[0].source == MSRC_OFF, "a locked step keeps the old LFO");
+    ok(has(r.toast(), "OLD LFO HERE"), "and MOD says so: " + r.toast());
+    clearLocks(r.pj->grounds[r.tp.pat], pos);
+    r.ui->layerDown(lane ? 0 : 1); r.ui->layerUp(lane ? 0 : 1);
+    r.ui->layerDown(lane); r.ui->layerUp(lane);
+    ok(r.ui->mode() == Mode::Movers && s.params[pr::LFO_DEPTH] == 0 && s.movers[0].target == MTGT_PITCH && s.movers[0].depth == 224, "the locks gone, it is a mover as MOD comes to the lane");
+    s.params[pr::LFO_DEPTH] = 300;
+    for (Mover& m : s.movers) m = moverOn(moverWave(audio::Wave::Sine), MTGT_LEVEL, 100);
+    r.page(kFaceColour);
+    r.key(Key::Amp);
+    ok(has(r.toast(), "ALL FOUR ARE BUSY") && s.params[pr::LFO_DEPTH] == 300, "four at work: " + r.toast());
+    s.movers[2] = Mover{};
+    r.page(kFaceColour);
+    r.key(Key::Amp);
+    ok(s.params[pr::LFO_DEPTH] == 0 && s.movers[2].target == MTGT_PITCH, "one set to OFF, it takes that place");
+}
+
 // HARMONY (H04a): INFO's face one. Its knobs, the slot keys, and the arrows to SETUP.
 static void testHarmony() {
     Rig r;
@@ -2202,11 +2231,13 @@ static void testLearn() {
         r.ui->ps.sel = lane;
         int learned = 0;
         std::string bad;
-        for (int page : kLanePageIds)
+        for (int face : kLanePageIds)
             for (int e = 0; e < kParamsPerPage; ++e) {
-                const app::ParamDef& p = pageDef(page).p[e];
+                if (face == PG_MOD) continue;   // (what is left of it is on FILTER)
+                const auto [page, at] = pageKnob(face, e);
+                const app::ParamDef& p = pageDef(page).p[at];
                 r.ui->ps.mode = Mode::Sound;
-                r.ui->ps.page = page;
+                r.ui->ps.page = face;
                 if (!strcmp(p.name, "-")) continue;
                 const Project p0 = *r.pj;
                 learn(r, e);
@@ -2218,14 +2249,14 @@ static void testLearn() {
                 cc(r, 31, 64);
                 for (const int v : {0, 127}) {
                     cc(r, 31, v);
-                    const int want = !!v != countsDown(p) ? samplerMax(page, e, p.max) : p.min, now = r.pj->sounds[lane].params[lanePageIndex(page) * kParamsPerPage + e];
+                    const int want = !!v != countsDown(p) ? samplerMax(page, at, p.max) : p.min, now = r.pj->sounds[lane].params[lanePageIndex(page) * kParamsPerPage + at];
                     app::Text shown;
-                    formatParam(shown, page, e, want, &r.ui->samples());
+                    formatParam(shown, page, at, want, &r.ui->samples());
                     if (now != want) bad += std::string(" ") + p.name + " at " + std::to_string(v) + " is " + std::to_string(now) + ";";
                     if (page != PG_LOOP && r.val(e) != shown.c_str()) bad += std::string(" ") + p.name + " shows " + r.val(e) + ", not " + shown.c_str() + ";";
                 }
             }
-        ok(learned == 51 && bad.empty(), "a sampler's knobs learn: " + std::to_string(learned) + bad);
+        ok(learned == 46 && bad.empty(), "a sampler's knobs learn: " + std::to_string(learned) + bad);
         // GRID by a controller cuts the sample again, as by hand
         makeNewProject(*r.pj);
         r.ui->ps.page = PG_SLC;
@@ -3289,6 +3320,27 @@ static void testLaneDetail() {
     ok(all.detail == all.details && all.colourMask[all.detail] == 3 && all.engineMask[all.detail] != 0 && all.voices == 1, "at the bottom: every rung taken, one voice");
     app::makeSound(pj->sounds[1], core::unit::Drum, engines::paramsOf);
     ok(partDesc(*pj, 1).voiceAt[0] > 0.0f, "a DRUM lane is costed by its row");
+    {   // a lane's own effects (#1193) go before its voices, the dearest first, and one that costs nothing is no rung
+        cost::PartDesc parts[kSounds];
+        for (int i = 0; i < kSounds; ++i) parts[i] = partDesc(*pj, i);
+        const float dry = cost::partCost(parts[0]);
+        const cost::PartDesc& p = parts[0];
+        float units[cost::kLaneFx] = {0.5f, 2.8f, 0.7f};
+        cost::setSlots(parts[0], units);
+        ok(p.slotsHeld == 3 && p.slotsMask[1] == 2 && p.slotsMask[2] == 6 && p.slotsMask[3] == 7, "the dearest effect goes first, the cheapest last");
+        ok(std::fabs(cost::partCost(p) - dry - 4.0f) < 1e-3f && p.slotsAt[3] == 0.0f, "they count while they are held, and not after");
+        buildLadder(*pj, parts, lad);
+        int out = 0, last = -1, steal = -1;
+        for (int i = 0; i < lad.count; ++i) {
+            if (lad.steps[i].part != 0) continue;
+            if (lad.steps[i].action == cost::Action::LaneFx) { ++out; last = i; }
+            if (lad.steps[i].action == cost::Action::StealVoice && steal < 0) steal = i;
+        }
+        ok(out == 3 && steal > last, "the ladder takes all three before the lane loses a voice");
+        float two[cost::kLaneFx] = {0.5f, 0.0f, 0.7f};
+        cost::setSlots(parts[0], two);
+        ok(p.slotsHeld == 2 && p.slotsMask[2] == 5, "one that costs nothing is left alone");
+    }
     delete pj;
 }
 
@@ -5336,10 +5388,22 @@ static void testGlobalAndMod() {
         delete scratch; delete out; delete kit;
     }
     r.tap(7);
-    r.page(PG_MOD);
-    ok(r.ui->mode() == Mode::Sound && r.label(2) == "LFO DEST", "a sampler lane has MOD");
-    r.turn(2, 8);
-    ok(r.val(2) == "AMP", "its LFO stops at AMP: " + r.val(2));
+    r.page(PG_SFLT);
+    ok(r.label(6) == "ENV AMT+" && r.label(7) == "WHEEL", "a sampler's FILTER page has the two that act on its CUTOFF: " + r.label(6) + ", " + r.label(7));
+    Sound& s = r.pj->sounds[7];
+    const int16_t more = s.params[29], wheel = s.params[30];
+    r.turn(6, 5); r.turn(7, 5);
+    ok(s.params[29] == more + 5 && s.params[30] == wheel + 5 && r.val(6) != r.val(7), "each turns its own value: " + r.val(6) + ", " + r.val(7));
+    for (Mover& m : s.movers) m = Mover{};
+    const int16_t cut = s.params[engines::kSamplerCutoff];
+    r.ui->keyDown(Key::Amp); r.ui->turn(1, 12); r.ui->keyUp(Key::Amp);
+    ok(s.movers[0].source == moverWave(audio::Wave::Sine) && s.movers[0].target == 0 && s.movers[0].depth == 120 && s.params[engines::kSamplerCutoff] == cut, "MOD held, a mover takes the sample's CUTOFF");
+    ok(has(r.toast(), "SINE TO CUTOFF +12%"), "and it says so: " + r.toast());
+    s.movers[0] = Mover{};
+    s.params[31] = 127;   // PRESSURE, from an older song
+    r.page(PG_SFLT);
+    r.key(Key::Amp);
+    ok(s.params[31] == 0 && s.movers[0].source == MSRC_TOUCH && s.movers[0].target == 0 && s.movers[0].depth == 500, "an old PRESSURE is a TOUCH mover as MOD opens");
 }
 
 // BITS and RATE say how much is lost: on every sound a turn right loses more, the bar grows with it, and the number is what is left
@@ -8387,6 +8451,7 @@ int main() {
     testCost();
     testHarmony();
     testAim();
+    testOldLfo();
     testHarmonyHold();
     testPhraseChords();
     testLearn();

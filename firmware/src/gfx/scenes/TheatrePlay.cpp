@@ -56,15 +56,49 @@ void goBy(T& v, float to, float way) {   // (in whole numbers: at least one, so 
     v = (T)((float)v + (fabsf(by) >= 1.0f ? truncf(by) : fabsf(to - (float)v) < 1.0f ? to - (float)v : by < 0.0f ? -1.0f : 1.0f));
 }
 
-// REPEAT and TAPE take the row itself, whatever it is made of
-void bend(uint8_t* h, uint32_t runMs) {
-    uint8_t* const was = gColumns.pick;
+// REPEAT and TAPE take the row itself, whatever it is made of. What they do to a column is the same in every row, so `bends` works it out once a
+// picture, in the part of gColumns that no sheet of this stage reaches, and `bend` looks it up.
+struct Bends {
+    int from = 0, to = 0, on = 0;   // REPEAT: how many times the row stands there, how many it is on its way to, and how far on that way, 0..255; 0: once
+    bool slides = false;            // TAPE
+} gBends;
+static_assert(kWidth >= 3 * kAcross, "gColumns: a sheet, what REPEAT reads, what TAPE reads");
+constexpr int kReads = 64;   // parts of a column
+
+void bends(uint32_t runMs) {
+    Bends& to = gBends;
+    to = Bends();
     if (const float much = 4.0f * fabsf(gGlide.repeat); much > 0.02f) {   // the row again and again, each as short as the slice: twice as many at each stop
-        memcpy(was, h, kAcross);
         // (by threes for triplets: two thirds as long). More than eight across are needles: faster ones fall off, the later the lower
         const bool threes = gGlide.repeat < 0.0f;
         const int first = threes ? 3 : 2, most_ = threes ? 6 : 8, stop = much < 4.0f ? (int)much : 3;
         const auto across = [&](int k) { const int n = first << k; return n < most_ ? n : most_; };
+        to.from = stop ? across(stop - 1) : 1;
+        to.to = across(stop);
+        to.on = part(soft(much - (float)stop));
+        const float fall = 0.88f * unit((much - (threes ? 2.0f : 3.0f)) * (threes ? 0.5f : 1.0f));
+        int16_t *const was = gColumns.a + kAcross, *const now = gColumns.b + kAcross;
+        for (int x = 0; x < kAcross; ++x) {
+            was[x] = (int16_t)(x * to.from % kAcross / to.from);
+            now[x] = (int16_t)(uint16_t)((x * to.to % kAcross / to.to) | (255 - part(fall * (float)(x * most_ / kAcross) / (float)(most_ - 1))) << 8);
+        }
+    }
+    if (const float tape = gGlide.tape; fabsf(tape) > 0.005f) {
+        const float stops = fmaxf(-tape, 0.0f), wobbles = fmaxf(tape, 0.0f), t = (float)(runMs % 1000000u) * 0.005f, slid = 150.0f * stops * sqrtf(stops);   // FxTape::kWowHz
+        int16_t *const at = gColumns.a + 2 * kAcross, *const tall_ = gColumns.b + 2 * kAcross;
+        to.slides = true;
+        for (int x = 0; x < kAcross; ++x) {
+            const float u = (float)x * (1.0f / (float)kAcross), from = (float)x + slid + (wobbles > 0.0f ? 13.0f * wobbles * (sinf(0.045f * (float)x + t) + 0.5f * sinf(0.17f * (float)x - 1.7f * t)) : 0.0f);
+            at[x] = (int16_t)((float)kReads * fminf(fmaxf(from, 0.0f), (float)kAcross - 1.02f));
+            tall_[x] = (int16_t)(1024.0f * (1.0f - stops * (0.35f + 0.9f * u * (1.0f - u) + 0.35f * stops)));   // count-ok: in 1/1024
+        }
+    }
+}
+
+void bend(uint8_t* h) {
+    uint8_t* const was = gColumns.pick;
+    if (const Bends& r = gBends; r.to) {
+        memcpy(was, h, kAcross);
         const auto once = [&](int times, uint8_t* to) {   // one of them: its peaks stay
             for (int x = 0; x * times < kAcross; ++x) {
                 const int i = x * times, end = i + times < kAcross ? i + times : kAcross;
@@ -73,27 +107,22 @@ void bend(uint8_t* h, uint32_t runMs) {
                 to[x] = (uint8_t)most;
             }
         };
-        const int from = stop ? across(stop - 1) : 1, to = across(stop);
         uint8_t *const a = was + kAcross, *const b = a + kAcross;
         static_assert(sizeof gColumns.pick >= 2 * kAcross + kAcross / 2, "the row, one of what it was, one of what it becomes");
-        once(from, a);
-        once(to, b);
-        const int on = part(soft(much - (float)stop));
-        const float fall = 0.88f * unit((much - (threes ? 2.0f : 3.0f)) * (threes ? 0.5f : 1.0f));
+        once(r.from, a);
+        once(r.to, b);
+        const int16_t *const from = gColumns.a + kAcross, *const to = gColumns.b + kAcross;
         for (int x = 0; x < kAcross; ++x) {
-            const int low = 255 - part(fall * (float)(x * most_ / kAcross) / (float)(most_ - 1));
-            h[x] = (uint8_t)(((a[x * from % kAcross / from] * (255 - on) + b[x * to % kAcross / to] * on) * low + 32512) / 65025);
+            const uint16_t v = (uint16_t)to[x];
+            h[x] = (uint8_t)(((a[from[x]] * (255 - r.on) + b[v & 255] * r.on) * (v >> 8) + 32512) / 65025);
         }
     }
-    if (const float tape = gGlide.tape; fabsf(tape) > 0.005f) {
+    if (gBends.slides) {
         memcpy(was, h, kAcross);
-        const float stops = fmaxf(-tape, 0.0f), wobbles = fmaxf(tape, 0.0f), t = (float)(runMs % 1000000u) * 0.005f;   // FxTape::kWowHz
+        const int16_t *const at = gColumns.a + 2 * kAcross, *const tall_ = gColumns.b + 2 * kAcross;
         for (int x = 0; x < kAcross; ++x) {
-            const float u = (float)x * (1.0f / (float)kAcross), from = (float)x + 150.0f * stops * sqrtf(stops) + 13.0f * wobbles * (sinf(0.045f * (float)x + t) + 0.5f * sinf(0.17f * (float)x - 1.7f * t));
-            const float at = fminf(fmaxf(from, 0.0f), (float)kAcross - 1.01f);
-            const int i = (int)at;
-            const float v = scenes::between(was[i], was[i + 1], at - (float)i);
-            h[x] = (uint8_t)nearest(v * (1.0f - stops * (0.35f + 0.9f * u * (1.0f - u) + 0.35f * stops)));
+            const int i = at[x] / kReads, on = at[x] % kReads, v = was[i] * (kReads - on) + was[i + 1] * on;
+            h[x] = (uint8_t)((v * tall_[x] + 512 * kReads) / (1024 * kReads));   // count-ok: rounded
         }
     }
 }
@@ -170,7 +199,7 @@ struct Lane {
         cut(a, kPitches, stand, front);
         const int step = p.step > 1 ? p.step : 1, block = p.block > 1 ? p.block : 1;
         if (step > 1 || block > 1) for (int x = 0; x < kAcross; ++x) front[x] = (uint8_t)whole((float)((front[x - x % block] + step / 2) / step * step), 0, kTallest);
-        if (mixed) bend(front, p.moves.runMs);
+        if (mixed) bend(front);
         const uint32_t cool = mix(kDusk, p.c, 26), body = mix(0x5c1822, cool, part(hot * sqrtf(hot)));
         Stage::Paper paper{body, mix(0xffe88c, mix(kCream, cool, 217), part(hot)), 2};   // count-ok: how thick
         lights(paper, p.turned, stand.wide);
@@ -294,6 +323,7 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
         goBy(g.lane[l].pan, 100.0f * w.lanes[l].pan, way);
         goBy(g.lane[l].fore, l == w.picked ? 100.0f : 0.0f, share(0.35f, ten.dtMs()));
     }
+    bends(w.play.moves.runMs);
     // LENGTH turned: one kick to see it by
     const bool turns = g.lengthMs > 0.0f && fabsf(w.lengthMs - g.lengthMs) > 0.5f;
     g.sun = turns ? g.sun + (1.0f - g.sun) * way : g.sun * expf(-ten.dtMs() / fmaxf(w.lengthMs, 60.0f));
@@ -345,6 +375,7 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
         s.behind(stage);
         rows = 1.0f;
     }
+    const float plain = unit(4.0f * fabsf(g.repeat));   // REPEAT's many small hills go without their light edge: it takes too long to draw
     int kept = w.all ? 0 : 1;   // a bank of mist lies between two rows: the first behind the lane in front
     for (int l = 0; l < kLanes; ++l) {
         if (!w.all && l == w.picked) continue;
@@ -358,9 +389,10 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
         under(s.a, kSpan);
         if (rail) for (int i = 0; i < kSpan; ++i) s.a[i] = fminf(s.a[i], (float)(kBase - rail));
         cut(s.a, kSpan, stand(l), s.h);
-        bend(s.h, w.play.moves.runMs);
+        bend(s.h);
         const uint32_t c = mix(kDusk, w.lanes[l].c, w.all ? 61 : 160);
-        Stage::Paper paper{c, mix(kCream, c, w.all ? 128 : 56)};
+        Stage::Paper paper{c, mix(c, mix(kCream, c, w.all ? 128 : 56), part(plain))};
+        paper.rim = plain < 1.0f || w.turned >= 0;
         lights(paper, w.turned, s.stand.wide);
         stage.ridge(s.h, paper);
         rows += soft(high[l] / 9.0f);

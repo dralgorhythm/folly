@@ -31,13 +31,13 @@ table in Views.cpp.
 
 | Engine | EXCITE | BODY | COLOUR |
 |---|---|---|---|
-| SAMPLER | SAMPLE, SLICE, LOOP | FILTER, AMP | COLOUR, MOD, GRIT |
+| SAMPLER | SAMPLE, SLICE, LOOP | FILTER, AMP | COLOUR, GRIT, COLOUR+ |
 | DRUM | EXCITE, MORE | BODY | COLOUR, COLOUR+ |
 | METAL | EXCITE | BODY | COLOUR, COLOUR+ |
 | FM | EXCITE | BODY | COLOUR, COLOUR+ |
 | MODAL | EXCITE | BODY | COLOUR, COLOUR+ |
 | STRING | EXCITE | BODY | COLOUR, COLOUR+ |
-| PRISM | OSC, OSC 2, VOICE | FILTER, AMP, FILTER 2 | COLOUR, MOD, GRIT |
+| PRISM | OSC, OSC 2, VOICE | FILTER, AMP, FILTER 2 | COLOUR, GRIT, COLOUR+ |
 | GRAIN | CLOUD | BODY | COLOUR, COLOUR+ |
 
-Screens: 44. Deepest key: 6 faces (soft ceiling 3).
+Screens: 43. Deepest key: 6 faces (soft ceiling 3).

@@ -10,7 +10,6 @@ namespace {
 
 constexpr const char* kPlaces[] = {"BEACH", "VILLAGE", "WOODS", "HIGH LAKE"};
 static_assert(sizeof(kPlaces) / sizeof(kPlaces[0]) == (size_t)FindPlace::Count, "a name for each place");
-constexpr int kStops = 1 + (int)FindPlace::Count;   // PLACE's: the shore, then the places
 
 constexpr float kPi = 3.14159265f;
 // How far a clock has come `s` seconds into a run of `len` that starts and stops softly: half of `len`, in the end
@@ -31,50 +30,51 @@ float struck(float s) {
 
 void FindsMode::bindings(Bind b[8]) const {   // count-ok: ModeController's eight knobs
     b[0] = Bind::of(Where);
-    b[1] = Bind::of(Which);
+    if (!onPorch()) b[1] = Bind::of(Which);
 }
 
 bool FindsMode::describe(const Bind& b, int, Cell& c) const {
     const FindPlace at = kFindRows[row_].place;
     if (b.id == Where) {
         c.label.add("PLACE");
-        c.value.add(shore_ ? "SHORE" : kPlaces[(int)at]);
-        c.bar = shore_ ? 0.0f : (float)(1 + (int)at) / (float)(kStops - 1);
+        c.value.add(onShore() ? "SHORE" : onPorch() ? "PORCH" : kPlaces[(int)at]);
+        c.bar = (float)stop() / (float)(stops() - 1);
         return true;
     }
     if (b.id != Which) return false;
     c.label.add("FIND");
     c.value.add(kFindRows[row_].name);
-    c.bar = shore_ ? (float)row_ / (float)(kFinds - 1) : (float)(row_ - firstOf(at)) / (float)(kFindsAPlace - 1);
+    c.bar = onShore() ? (float)row_ / (float)(kFinds - 1) : (float)(row_ - firstOf(at)) / (float)(kFindsAPlace - 1);
     return true;
 }
 
 bool FindsMode::place(const Bind& b, int& value, int& lo, int& hi) const {
     lo = 0;
-    if (b.id == Where) { value = shore_ ? 0 : 1 + (int)kFindRows[row_].place; hi = kStops - 1; return true; }
+    if (b.id == Where) { value = stop(); hi = stops() - 1; return true; }
     if (b.id != Which) return false;
-    value = shore_ ? row_ : row_ - firstOf(kFindRows[row_].place);
-    hi = (shore_ ? kFinds : kFindsAPlace) - 1;
+    value = onShore() ? row_ : row_ - firstOf(kFindRows[row_].place);
+    hi = (onShore() ? kFinds : kFindsAPlace) - 1;
     return true;
 }
 
 bool FindsMode::apply(const Bind& b, int d) {
     const int at = (int)kFindRows[row_].place;
     if (b.id == Where) {
-        const int was = shore_ ? 0 : 1 + at, to = clampi(was + (d > 0 ? 1 : -1), 0, kStops - 1);
+        const int was = stop(), to = clampi(was + (d > 0 ? 1 : -1), 0, stops() - 1);
         if (to == was) return true;
-        if (to) open((FindPlace)(to - 1), p_.clock().nowMs());
-        else shore_ = true;
+        if (!to) at_ = At::Shore;
+        else if (to == kPorch) toPorch();
+        else open((FindPlace)(to - 1), p_.clock().nowMs());
         return true;
     }
     if (b.id != Which) return false;
-    const int first = shore_ ? 0 : firstOf((FindPlace)at);
-    pick(clampi(row_ + (d > 0 ? 1 : -1), first, first + (shore_ ? kFinds : kFindsAPlace) - 1));
+    const int first = onShore() ? 0 : firstOf((FindPlace)at);
+    pick(clampi(row_ + (d > 0 ? 1 : -1), first, first + (onShore() ? kFinds : kFindsAPlace) - 1));
     return true;
 }
 
 void FindsMode::entered(uint32_t now) {
-    shore_ = true;
+    at_ = At::Shore;
     openedAt_ = now;
     live_ = 0;
     for (float& s : played_) s = 0.0f;
@@ -84,7 +84,7 @@ void FindsMode::entered(uint32_t now) {
 }
 
 void FindsMode::open(FindPlace place, uint32_t now) {   // what is new there comes up now, for the player to see
-    shore_ = false;
+    at_ = At::Place;
     if (kFindRows[row_].place != place) pick(firstOf(place));
     for (int i = firstOf(place), n = 0; n < kFindsAPlace; ++i, ++n)
         if (fresh_ >> i & 1) { play(i, now); toldAt_[i] = now; }
@@ -101,7 +101,7 @@ void FindsMode::play(int row, uint32_t now) {
 void FindsMode::turnedUp(int row, uint32_t now, bool seen) {
     play(row, now);
     toldAt_[row] = now;
-    if (!seen || shore_) fresh_ |= 1u << row;
+    if (!seen || at_ != At::Place) fresh_ |= 1u << row;
 }
 
 float FindsMode::turns(int row, uint32_t now) const {

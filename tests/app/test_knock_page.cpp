@@ -154,6 +154,90 @@ void leavesTheSongAlone() {
     ok(r.ui->hour() == gfx::kEveningSteps, "the evening stops at its last step: " + std::to_string(r.ui->hour()) + (r.tp.playing ? " playing" : "") + (r.ui->onKnock() ? "" : " elsewhere"));
 }
 
+// The last knock played on the page stays on the card for whoever starts it next, who hears of it once and is not held up
+void leavesOne() {
+    const std::string next = "NEXT\n";
+    std::string kept;
+    {
+        Rig r;
+        openPage(r);
+        listen(r, 500);
+        knock(r, {{0, 1}, {200, 1}});
+        r.key(Key::Lane);
+        listen(r, 100);
+        ok(r.sv.knock.empty(), "two hits are not a knock that stays");
+        openPage(r);
+        listen(r, 500);
+        knock(r, {{0, 1}, {200, 1}, {600, 4}});
+        knock(r, {{0, 7}});
+        ok(r.sv.knock.empty(), "nothing is written while somebody plays there");
+        r.key(Key::Lane);
+        listen(r, 100);
+        kept = r.sv.knock;
+        ok(kept == next + "0 2 100\n200 2 100\n600 5 100\n", "the last whole one stays: " + kept);
+        ok(r.sv.knockWrites == 1, "written once");
+        openPage(r);
+        listen(r, 500);
+        knock(r, {{0, 1}, {200, 1}, {400, 1}}, 100);
+        r.key(Key::Play);
+        listen(r, 500);
+        ok(r.sv.knockWrites == 1, "never while the song plays");
+        r.key(Key::Stop);
+        listen(r, 100);
+        ok(r.sv.knockWrites == 2, "but once it has stopped");
+    }
+    const auto start = [&](const std::string& own, const std::string& shipped) {
+        auto r = std::make_unique<Rig>();
+        r->sv.knock = own;
+        r->sv.newKnock = shipped;
+        r->ui->readControllers();
+        return r;
+    };
+    {
+        auto r = start(kept, "");
+        ok(r->ui->onKnock(), "the next start opens on it");
+        ok(listen(*r, 1000).empty(), "and makes no sound");
+        ok(r->ui->knock().turn() == Knock::Who::Far, "its light shows it");
+        ok(r->sv.knock == kept, "it still waits");
+        r->key(Key::Play);
+        ok(r->tp.playing && r->ui->mode() == Mode::Play, "the first key does its work, on HOME");
+        r->key(Key::Stop);
+        listen(*r, 100);
+        ok(r->sv.knock == "HEARD\n" + kept.substr(next.size()), "and it has been heard");
+        ok(!start(r->sv.knock, kept)->ui->onKnock(), "so the start after that is as ever");
+    }
+    {
+        auto r = start(kept, "");
+        listen(*r, 500);
+        r->ui->turn(0, 1);
+        ok(r->ui->mode() == Mode::Play, "a knob ends it too");
+    }
+    {
+        auto r = start("", kept);
+        const auto h = listen(*r, 2500);
+        ok(h.size() == 3 && h.back().hit.lane == 4 && h.back().at - h.front().at == 600, "a new card's own is heard, as it was played");
+        for (const Heard& k : h) ok(k.hit.vel < kYours, "softer than yours");
+        const auto back = theirs(knock(*r, {{0, 3}}));
+        ok(r->ui->onKnock() && !back.empty() && back[0].hit.lane == 3, "a lane key knocks back, and is answered");
+        ok(r->sv.knock.rfind("HEARD\n", 0) == 0, "a new card has been started once");
+    }
+    for (const char* damaged : {"NEXT", "NEXT\n", "HELLO\n0 1 100\n", "NEXT\n0 11 100\n", "NEXT\n0 0 100\n", "NEXT\n0 1 128\n", "NEXT\n5 1 100\n", "NEXT\n0 1 100\n300 1 100\n200 1 100\n", "NEXT\n0 1 100\n70000 1 100\n",
+                                "NEXT\n0 1\n", "NEXT\n0 1 100 \n", "NEXT\n99999999999999 1 100\n"}) {
+        auto r = start(damaged, kept);
+        ok(!r->ui->onKnock() && listen(*r, 3000).empty(), std::string("a damaged one is passed over in silence: ") + damaged);
+    }
+    std::string many = next, full = next;
+    for (int i = 0; i < 17; ++i) { const std::string l = std::to_string(i * 4000) + " 10 127\n"; many += l; if (i < 16) full += l; }
+    ok(!start(many, "")->ui->onKnock(), "nor is one that is too long");
+    ok(start("NEXT\r\n0 1 100\r\n300 1 100", "")->ui->onKnock(), "a computer's line ends are read");
+    Rhythm r;
+    bool heard = false;
+    Str<Rhythm::kText + 1> text;
+    ok(r.parse(full.c_str(), heard) && !heard, "the longest there is");
+    r.print(text, heard);
+    ok(full == text.c_str(), "is written as it was read");
+}
+
 void draws() {   // a whole evening on the panel fits the frame's arena
     static uint8_t arena[gfx::kFrameArenaBytes];
     Rig r;
@@ -189,6 +273,7 @@ int main() {
     stopsWhenYouPlay();
     onlyHere();
     leavesTheSongAlone();
+    leavesOne();
     draws();
     printf("%d checks, %d failed\n", checks, fails);
     return fails != 0;
