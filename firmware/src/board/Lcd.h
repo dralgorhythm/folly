@@ -31,6 +31,8 @@ class Lcd {
     // tile goes, 75 to 99 ms on the board; over the same one a knob that recolours a whole scene takes up to 45, by estimate (#1100).
     // Of a frame that is open in part (gfx::Canvas::open) only those tiles are looked at; the panel keeps the others until a frame opens them.
     void start(const gfx::Canvas& frame);
+    // The frame that start() gets next is being worked out from here on: that is part of its pictureUs and of its time.
+    void drawing() { drawingAt_ = ticks(); drawing_ = true; }
     bool resume(uint32_t budgetUs);
     bool busy() const { return frame_ != nullptr; }
     bool owed() const { return !frame_ && cut_; }
@@ -39,14 +41,14 @@ class Lcd {
     // Screen saver: the panel's own display-off command (DISPOFF 0x2800 / DISPON 0x2900) and the backlight. Waking forces the whole next frame out again.
     void sleep(bool off);
 
-    // what the last whole frame did, for the CPU meter and tuning (lastPresentUs: the time its passes took, added up)
+    // what the last whole frame did, for the CPU meter and tuning (lastPresentUs: the time it took to work out, and its passes, added up)
     uint32_t tilesSent = 0;       // windows sent: one a changed tile, cut to the part of it that changed (W16)
     uint32_t pixelsSent = 0;      // their pixels: the bus cost (a whole tile is 640)
     uint32_t lastPresentUs = 0;
     uint32_t tilesRastered = 0;   // tiles whose signature moved (the rest were skipped unrasterised)
     // Where present()'s time goes, in cycles, summed over frames since the last resetSplit() (docs/BOARD_TESTING.md, board session):
-    // rastering the strips, the rest (signatures, hashing the tiles), sending the changed tiles over the bus
-    struct Split { uint64_t raster = 0, hash = 0, send = 0; uint32_t frames = 0, tiles = 0, maxFrame = 0, maxPass = 0, maxWhole = 0; };   // maxPass: the longest resume(); maxWhole: from a start() until nothing is owed(), by the clock
+    // working the frame out (drawing() to start()), rastering the strips, the rest (signatures, hashing the tiles), sending the changed tiles over the bus
+    struct Split { uint64_t list = 0, raster = 0, hash = 0, send = 0; uint32_t frames = 0, tiles = 0, maxFrame = 0, maxPass = 0, maxWhole = 0; };   // maxPass: the longest resume(); maxWhole: from a start() until nothing is owed(), by the clock
     Split split;
     void resetSplit() { split = Split{}; }
 
@@ -66,13 +68,15 @@ class Lcd {
     uint32_t dirty_[kStrips] = {};                // the tiles (bit tx) still to look at: their signature moved in the frame in progress, or in one before that left them owed
     const gfx::Canvas* frame_ = nullptr;          // the frame in progress
     int strip_ = 0;                               // how many of its strips are done
+    uint32_t drawingAt_ = 0;                      // drawing(): when (ticks)
+    bool drawing_ = false;
     bool went_ = false;                           // one of the others went out in it: a frame always gets that far
     int from_ = 0;                                // which of the others it goes on with after the first ones: where the last one ended
     uint32_t base_ = 0;                           // the last frame's gfx::Canvas::base()
     uint32_t open_ = ~0u;                         // the tiles of a strip the frame in progress shows
     uint32_t under_[kStrips] = {};                // the tiles (bit tx) the panel still shows over another base(): they go whole
     uint32_t since_ = 0;                          // when the first of the frames that owe each other started (ticks)
-    uint32_t sent_ = 0, rastered_ = 0, px_ = 0, spent_ = 0, rasterT_ = 0, sendT_ = 0;   // the frame in progress so far (time in ticks)
+    uint32_t sent_ = 0, rastered_ = 0, px_ = 0, spent_ = 0, listT_ = 0, rasterT_ = 0, sendT_ = 0;   // the frame in progress so far (time in ticks)
     bool cut_ = false;                            // the last frame ended early: dirty_ has what it left
     bool first_ = true;                           // the panel shows something the hashes do not know: send every tile
 };

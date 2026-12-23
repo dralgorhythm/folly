@@ -176,7 +176,9 @@ void Lcd::sleep(bool off) {
 }
 
 void Lcd::start(const gfx::Canvas& frame) {
-    const uint32_t t0 = ticks();
+    const uint32_t now = ticks(), t0 = drawing_ ? drawingAt_ : now;
+    drawing_ = false;
+    listT_ = now - t0;
     if (!owed()) { since_ = t0; from_ = 0; }
     if (frame_) first_ = true;   // the last frame is not all out: what the panel shows is a mix, so all of this one goes
     frame_ = &frame;
@@ -280,9 +282,10 @@ bool Lcd::resume(uint32_t budgetUs) {
     pixelsSent = px_;
     tilesRastered = rastered_;
     lastPresentUs = ticksToUs(spent_);
+    split.list += listT_;
     split.raster += rasterT_;
     split.send += sendT_;
-    split.hash += spent_ - rasterT_ - sendT_;   // the rest: the signatures, hashing and comparing the tiles
+    split.hash += spent_ - listT_ - rasterT_ - sendT_;   // the rest: the signatures, hashing and comparing the tiles
     split.tiles += sent_;
     ++split.frames;
     if (spent_ > split.maxFrame) split.maxFrame = spent_;

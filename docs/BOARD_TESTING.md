@@ -111,7 +111,7 @@ Limits for every card since K9:
 | every run's block, every `part` and `view` line | `late_blocks` 0 and `overruns` 0, but for `5 LANES, PLAY FIVE TIMES`, `KITS` and `SONGS LOADED AND UNDONE`: read `block_gap_us_max` there (726 is a block) |
 | songs, demo full | `load_max` 80% or less, `governor=0` |
 | full mix, voices, presets, chords on six lanes, `CARDS` | `load_max` under 100% |
-| views | `frame_us_max` under 33,000 (30 pictures a second). A picture that takes longer goes out over several (another World's backdrop, a knob that recolours a scene); `whole_us_max` is how long until all of it is there: 75,000 to 99,000 in WORLD CHOOSER as one picture on K10, longer while a knob keeps turning |
+| views | `frame_us_max` under 33,000 (30 pictures a second), working the picture out (`list_us`, a mean) counted in from K12 on. A picture that takes longer goes out over several (another World's backdrop, a knob that recolours a scene); `whole_us_max` is how long until all of it is there: 75,000 to 99,000 in WORLD CHOOSER as one picture on K10, longer while a knob keeps turning |
 | memory | `burst=2 pipe=2` and `burst=1 pipe=2`: `errors=0`, `refresh_error=0` |
 
 **K11** (table `kK11`): one build, or up to four when options wait for an A/B. By hand first, then K9's loads and parts, the five songs, the views and the worlds, and three laps of the demo.

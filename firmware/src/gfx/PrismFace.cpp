@@ -55,14 +55,17 @@ constexpr int kLead = 960;          // samples played first: the DC blocker sett
 
 enum Layer { kFull, kOsc, kTwoAlone, kSubAlone, kClean };
 
-void play(const int16_t* v, Layer what, const audio::WaveBanks* banks, float gain, Wave& out) {
-    int16_t e[px::kParams];
+void bare(const int16_t* v, int16_t (&e)[px::kParams]) {
     memcpy(e, v, sizeof e);
     static constexpr struct { uint8_t param; int16_t value; } kBare[] = {   // the rest of the patch out of the way
         {px::CUTOFF, 1000}, {px::RESO, 0}, {px::FTYPE, px::kLp}, {px::FENV, 0}, {px::KEYTRK, 0}, {px::DRIVE, 0}, {px::VEL_CUT, 0},
         {px::F2_TYPE, 0}, {px::LOW_CUT, 0}, {px::HI_CUT, 0}, {px::ENV_TIMB, 0}, {px::VEL_TIMB, 0}, {px::LFO_DEPTH, 0},
-        {px::ATTACK, 0}, {px::SUSTAIN, 1000}, {px::GAIN, 0}, {px::TUNE, 600}, {px::FINE, 0}};
+        {px::FDECAY, 0}, {px::ATTACK, 0}, {px::SUSTAIN, 1000}, {px::GAIN, 0}, {px::TUNE, 600}, {px::FINE, 0}};
     for (const auto& k : kBare) e[k.param] = k.value;
+}
+void play(const int16_t* v, Layer what, const audio::WaveBanks* banks, float gain, Wave& out) {
+    int16_t e[px::kParams];
+    bare(v, e);
     if (what != kFull) { e[px::GRIT_MIX] = 0; e[px::CLIP] = 0; }
     if (what == kOsc || what == kTwoAlone) { e[px::O2_LEVEL] = 0; e[px::SUB] = 0; e[px::NOISE] = 0; e[px::OSC_LEVEL] = 0; }
     if (what == kTwoAlone) {   // OSC 2 is VA's wave, or a card bank's frame
@@ -120,7 +123,11 @@ float filterEnv(const PrismFaceIn& in) {
     return in.playing ? scenes::ringing(in.moves, 200.0f, sqrtf(d * d + 250.0f * 250.0f) / scenes::kDb60) : 0.0f;
 }
 
-uint32_t keyOf(const PrismFaceIn& in, uint32_t page) { return waveKey(page, in.v, px::kParams, in.banks ? in.banks->gen() + 1 : 0); }
+uint32_t keyOf(const PrismFaceIn& in, uint32_t page) {   // by what play() hears: a turn of CUTOFF plays nothing again
+    int16_t e[px::kParams];
+    bare(in.v, e);
+    return waveKey(page, e, px::kParams, in.banks ? in.banks->gen() + 1 : 0);
+}
 
 // The waves on show are on their way to those the knobs make: a knob's click (another MODEL, a finer RATE) melts one wave into the next, a third of
 // what is left a picture. Another page's, and any that no hand is turning, are there at once.
@@ -571,6 +578,7 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
     const Kinds kinds(in, second ? px::F2_TYPE : px::FTYPE);
     int16_t *const ys = gColumns.a, *const y1 = ys + kCols, *const tall = y1 + kCols;   // an art pixel each; laid out in gColumns.b to be drawn
     auto across = [&](const int16_t* y) { for (int i = 0; i < kWidth; ++i) gColumns.b[i] = y[i / kPx]; return gColumns.b; };
+    const bool other = on2 || second;   // the thin curve is drawn
     for (int i = 0; i < kCols; ++i) {
         const float f = 20.0f * powf(1000.0f, (float)i / (float)kCols);
         ys[i] = (int16_t)kinds.y([&](const int16_t* p) {
@@ -580,7 +588,7 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
             const float g1 = 1.0f - u01(v[px::F2_BAL]);
             return dbY(par ? C{a.re * g1 + b.re, a.im * g1 + b.im} : mul(a, b));
         });
-        y1[i] = (int16_t)kinds.y([&](const int16_t* p) { return dbY(second && p[px::F2_TYPE] > 0 ? two(p, f, fc2) : one(p, f, fc1)); });   // the thin curve: the other filter alone
+        if (other) y1[i] = (int16_t)kinds.y([&](const int16_t* p) { return dbY(second && p[px::F2_TYPE] > 0 ? two(p, f, fc2) : one(p, f, fc1)); });   // the thin curve: the other filter alone
     }
     constexpr float kNote = 110.0f;   // A2: a note whose harmonics fill the picture
     const scenes::Passing light(xOfHz(kNote), in.moves.runMs, level(in));   // the note on its way through, from its fundamental up
@@ -635,7 +643,8 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
         if (v[px::KEYTRK]) for (int o = -2; o <= 2; o += 4) {   // count-ok: KEY TRACK, the same curve for the lowest key and the highest
             int16_t* const far = gColumns.b;
             const float fc = cutHz(base + u01(v[px::KEYTRK]) * (float)o);
-            for (int i = 0; i < kWidth; ++i) far[i] = (int16_t)kinds.firstY(20.0f * powf(1000.0f, (float)(i / kPx) / (float)kCols), fc);
+            for (int i = 0; i < kCols; ++i) far[i] = (int16_t)kinds.firstY(20.0f * powf(1000.0f, (float)i / (float)kCols), fc);
+            for (int i = kWidth - 1; i >= 0; --i) far[i] = far[i / kPx];
             cv.curve(0, far, kWidth, 3, o < 0 ? 0x8a7a58 : 0xc8a868);
         }
         bayFace(cv, kinds, base);
@@ -652,7 +661,7 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
         rays(cv, ys, tall, lights, 3);
         if (on2) secondMarks(cv, kinds, base + (float)v[px::F2_CUT] / 120.0f, in.playing);
     }
-    if (on2 || second) cv.curve(0, across(y1), kWidth, 2, second && on2 ? kTwo : kOff);
+    if (other) cv.curve(0, across(y1), kWidth, 2, second && on2 ? kTwo : kOff);
     cv.curve(0, across(ys), kWidth, 5, mix(in.acc, kHot, 120));
     light.draw(cv, gColumns.b, kBase, kHot);
     constexpr int kAdded = 14;

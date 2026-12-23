@@ -593,9 +593,9 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
         for (int l = 0; l < kLanes; ++l)
             if (l != ps.sel && group >> l & 1) { other.arg = (decltype(other.arg))l; apply(other, d); }
     };
-    const bool song = songOn();
-    if (song) hand_.before(undo_.opened());
-    const Temp::Edit took = temp_.edit(pj_, groundNow(), change, !bd && !to);
+    const bool song = songOn(), pedal = !bd && !to;
+    if (song) hand_.before(undo_.opened(), pedal);
+    const Temp::Edit took = temp_.edit(pj_, groundNow(), change, pedal);
     if (song) {
         if (taking() && recHeld_) recUsed_ = true;   // (held for this: letting go does not latch it)
         hand_.turned(took == Temp::Taken, taking());

@@ -3,7 +3,7 @@
 namespace gfx::page {
 
 StepView stepView(const Ground& g, int lane, int i, bool fill, bool smp) {
-    StepView v;
+    StepView v{};
     const LaneHead& h = g.lanes[lane];
     const int pos = stepPos(lane, i);
     v.c = stepAt(g, lane, i);
@@ -11,9 +11,10 @@ StepView stepView(const Ground& g, int lane, int i, bool fill, bool smp) {
     const int k = fill ? (h.euK * 2 < h.len ? h.euK * 2 : h.len) : h.euK;
     v.eu = h.source == SRC_EUCLID && h.len && euclidHit(h.len, k, h.euR, i % h.len);
     v.on = v.eu != v.ov;
+    v.smpOwn = -1;
+    if (!(g.locked[lane] >> i & 1)) return v;   // (most steps have no lock, and to look for one is seven searches: HOME and DECK draw every step of ten lanes)
     int first = 0;
     const int n = findLocks(g, pos, &first);
-    v.nLocks = 0;
     for (int j = 0; j < n; ++j) if (g.locks[first + j].key < kLockStep) ++v.nLocks;
     v.chord = clampi(lockValue(g, pos, lockKeyOfStep(LS_CHORD), 0), 0, kChordCount - 1);
     v.inv = lockValue(g, pos, lockKeyOfStep(LS_INV), 0);
