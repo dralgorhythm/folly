@@ -1,3 +1,4 @@
+#include "core/Cold.h"
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
@@ -33,7 +34,7 @@ static_assert(sizeof(State) <= cap::kFxStateBytes, "CRUSH's state");
 
 void start(void* s, void*, float sr) { ((State*)s)->sr = sr; }
 
-void set(void* p, const int16_t* v, float) {
+DBOY_COLD void set(void* p, const int16_t* v, float) {
     State& s = *(State*)p;
     const float b = 0.001f * (float)v[BITS];   // (the first bits to go are not heard: quick at first, so the knob works from its start)
     s.halfTo = lean::fastExp2(kMostBits - 1.0f - (kMostBits - kLeastBits) * b * (1.6f - 0.6f * b));
@@ -75,7 +76,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
         bl += cut * (tl - bl);
         br += cut * (tr - br);
         const float yl = tl - bl, yr = tr - br;
-        outE += yl * yl + yr * yr;
+        outE += 0.7f * (yl * yl + yr * yr) + 0.3f * (tl * tl + tr * tr);   // (some of what LOW CUT took counts as still there, or what is left would jump out)
         ol[i] = yl * match;
         or_[i] = yr * match;
         pk = fmaxf(pk, fmaxf(fabsf(ol[i]), fabsf(or_[i])));
@@ -91,7 +92,7 @@ const Preset kPresets[] = {
     // WET, MODEL, BITS, RATE, DRIVE, TONE, LOW CUT
     {"OLD SAMPLER", {1000, 0, 320, 240, 100, 750, 0}},   // count-ok: values, as the rows below
     {"ARCADE", {1000, 0, 830, 300, 0, 1000, 0}},
-    {"PHONE LINE", {1000, 0, 210, 660, 650, 400, 900}},
+    {"PHONE LINE", {1000, 0, 210, 660, 650, 400, 750}},
     {"SHATTERED", {900, 0, 210, 1000, 0, 1000, 0}},
 };
 
