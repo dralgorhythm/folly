@@ -222,6 +222,12 @@ if(DBOY_DIM)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_DIM=1)
 endif()
 
+# A page where Folly knocks, waits and answers what is played back (app/Knock.h).
+option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's (staged: its page is not built)" OFF)
+if(DBOY_KNOCK)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KNOCK=1)
+endif()
+
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts and rarely read tables, always.
 # With the option also the pages and scenes, run from there: about 60 KB of flash more. PACKED_BYTES is one MPU region, so a power of two;
 # the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.

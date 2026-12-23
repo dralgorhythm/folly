@@ -239,6 +239,12 @@ add_executable(chord_keys_test app/test_chord_keys.cpp)
 target_include_directories(chord_keys_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(chord_keys_test PRIVATE -Wall -Wextra)
 add_test(NAME chord_keys COMMAND chord_keys_test)
+# The knock (app/Knock.h), a staged option: it waits, and answers what was played back
+add_executable(knock_test app/test_knock.cpp ../firmware/src/app/Knock.cpp)
+target_include_directories(knock_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(knock_test PRIVATE DBOY_KNOCK=1)
+target_compile_options(knock_test PRIVATE -Wall -Wextra)
+add_test(NAME knock COMMAND knock_test)
 # Phrases from Standard MIDI Files (F05 #311, app/MidiPhrase.*) and their fuzzer (tests/fuzz/fuzz_midi.cpp, under ASan and UBSan).
 add_executable(midi_phrase_test app/test_midi_phrase.cpp ../firmware/src/app/MidiPhrase.cpp ${_v10_file_srcs})
 target_include_directories(midi_phrase_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
