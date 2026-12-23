@@ -7,7 +7,7 @@
 //   POSITION  where the mallet comes down, the middle to the edge; the modes it misses there fade
 //   HARDNESS  the mallet's head: big and woolly, to small and hard
 //   VEL HARD  the second mallet is the same stroke played softly: the further off, the softer
-//   NOISE     the leaves the stroke throws up, and BURST how far they go
+//   NOISE     the leaves the stroke throws up, and BURST how far they go and how large
 //   BEND      the koi's leap, over the water or under it, and BEND TIME how far it carries
 // A hit brings the mallet down, stirs the leaves and lights the rings from the rock outwards, each until its own mode is over. The koi leaps with some
 // of them, and swims back under the water before it leaps again.
@@ -132,14 +132,14 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     if (const float r = ringing(m, 100.0f, 130.0f); r > 0.05f) round(cv, sx, sy, 15.0f + 45.0f * r, 4.0f + 7.0f * r, kLit);
     // the leaves over the stroke
     if (v[md::NOISE] > 0) {
-        const float t = 0.86f + 0.24f * ringing(m, 160.0f, 500.0f);
-        const float far = 60.0f + 105.0f * root4((float)v[md::BURST] * 0.002f), spin = (float)v[md::BURST] * 0.003f;
+        const float t = 0.86f + 0.17f * ringing(m, 160.0f, 500.0f);
+        const float long_ = root4((float)v[md::BURST] * 0.002f), far = 45.0f + 150.0f * long_, spin = (float)v[md::BURST] * 0.003f;
         for (int i = 0; i < kThrown; ++i) {
             const int grown = (v[md::NOISE] / 7 + i) / kThrown;   // each click grows one of them
             if (grown == 0) continue;
             const float a = kPi * ((float)i + 0.5f) / (float)kThrown + 0.25f * sinf(spin + (float)i) + 0.05f * swaying(m.runMs, 3300, (float)i), d = far * t * (0.65f + 0.35f * (float)(i % 3) * 0.5f);
             const Figure& l = kLeaf[i & 1];
-            cv.figure(sx - 9 + nearest(1.5f * d * cosf(a)), sy - 12 - nearest(d * sinf(a)), l.w, l.h, cast, l.x, l.y, lane, up, i & 2 ? Canvas::kMirror : 0, 255, 0, 0, 52 * (grown + 1));
+            cv.figure(sx - 9 + nearest(1.5f * d * cosf(a)), sy - 12 - nearest(d * sinf(a)), l.w, l.h, cast, l.x, l.y, lane, up, i & 2 ? Canvas::kMirror : 0, 255, 0, 0, nearest((40.0f + 38.0f * long_) * (float)(grown + 1)));
         }
     }
     // the mallets: the second one waits, the first has just struck and goes back up

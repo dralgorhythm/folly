@@ -23,6 +23,8 @@ void FxSection::init(float sr) {
     tone_.prepare(sr);
     comp_.prepare(sr);
     if (!rack_) rack_ = new lane::LaneRack;
+    if (!scope_) scope_ = new lane::LaneScope;
+    scope_->init(sr);
     if (laneLinesN_ < 0) {
         ownLines_ = new uint32_t[(size_t)cap::kLaneFxRunning * (cap::kFxLineBytes / sizeof(uint32_t))];
         setLaneLines(ownLines_, cap::kLaneFxRunning);

@@ -576,7 +576,7 @@ add_custom_command(OUTPUT ${_repo}/content/made/kits/.made
     COMMAND ${CMAKE_COMMAND} -E env CARD_KIT=$<TARGET_FILE:kit_card> PRESET_LAB=$<TARGET_FILE:preset_lab> ${_card_python} ${_repo}/tools/card_kits.py gen
     DEPENDS kit_card preset_lab ${_repo}/content/kits/card.json ${_repo}/content/kits/factory.json ${_repo}/content/deck/cards.json ${_repo}/content/engines/presets.json
             ${_repo}/content/phrases/factory.json ${_pack_tags} ${_repo}/tools/card_kits.py ${_repo}/tools/starters.py ${_repo}/tools/engine_presets.py
-            ${_repo}/tools/phrase_level.py ${_repo}/tools/kept.py ${_repo}/tools/prs.py ${_repo}/tools/sound_places.py
+            ${_repo}/tools/phrase_level.py ${_repo}/tools/kept.py ${_repo}/tools/prs.py ${_repo}/tools/sound_places.py ${_repo}/tools/movers.py
     VERBATIM)
 add_custom_command(OUTPUT ${_repo}/content/made/phrases/.made
     COMMAND ${CMAKE_COMMAND} -E env PHRASE_CARD=$<TARGET_FILE:phrase_card> ${_card_python} ${_repo}/tools/phrases.py card

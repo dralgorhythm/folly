@@ -78,6 +78,11 @@ class NoteSink {
 
 class Sequencer {
    public:
+    // On the board the first one made (the instrument's) sits in AXI SRAM (memory/FirstFast.h), not on the heap in SDRAM: the block where many
+    // notes start reads and writes some 80 lines of its queue and records. MIDI export makes its own in place.
+    static void* operator new(size_t bytes);
+    static void* operator new(size_t, void* at) { return at; }
+    static void operator delete(void* p);
     Sequencer(Project& pj, Transport& tp, NoteSink& sink) : pj_(pj), tp_(tp), sink_(sink), worlds_(pj, tp, ticks_), harm_(pj, tp), performers_(pj, tp) {}
     void setSampleRate(double sr) { sr_ = sr; clockBpm_ = -1; }   // (a run's tick clock takes the new step length at its next step)
 
@@ -237,14 +242,17 @@ class Sequencer {
 #if DBOY_LOCKED_CHECK
         if (n == 0 && findLocks(g, stepPos(li, i), &first) != 0) __builtin_trap();   // host builds: a writer went round Ground::locked's keepers (Model.h)
 #endif
-        const LockLoss lost = n ? tp_.songKit.lanes : 0;
+        const bool rests = tp_.songKit.on;   // (locks on another engine's values, or another effect's: the song's kit is on)
         for (int k = 0; k < n; ++k) {
             const StepLock& sl = g.locks[first + k];
-            if (lost && lockLost(lost, li, sl.key)) continue;   // (another engine's: the song's kit is on)
-            if (sl.key == lockKeyOfStep(LS_CHORD)) r.chord = sl.value;
-            else if (sl.key == lockKeyOfStep(LS_INV)) r.inv = sl.value;
-            else if (sl.key == lockKeyOfStep(LS_SPREAD)) r.spread = sl.value;
-            else if (sl.key == lockKeyOfStep(LS_STRUM)) r.strum = sl.value;
+            if (rests && lockLost(tp_.songKit.lanes, li, sl.key)) continue;
+            if ((unsigned)(sl.key - kLockStep) < kLockSteps) {   // a step extra: no value of the sound's
+                if (sl.key == lockKeyOfStep(LS_CHORD)) r.chord = sl.value;
+                else if (sl.key == lockKeyOfStep(LS_INV)) r.inv = sl.value;
+                else if (sl.key == lockKeyOfStep(LS_SPREAD)) r.spread = sl.value;
+                else r.strum = sl.value;
+                continue;
+            }
             if (!locks || m >= kLocksPerStep) continue;
             int16_t v = sl.value;
             const int key = runtimeLock(sl.key, smp, &v);

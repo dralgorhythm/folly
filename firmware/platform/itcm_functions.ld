@@ -4,7 +4,6 @@
 *(.text._ZN2fx4Duck7endCallEv)
 *(.text._ZN2fx4Duck8followedEPfiiPKfS3_)
 *(.text._ZN2fx4lane10LaneFxPool4stepEv)
-*(.text._ZN2fx4lane12_GLOBAL__N_15gainsENS0_3MixEf)
 *(.text._ZN2fx4lane8LaneRack7processEiPfS2_ib)
 *(.text._ZN2fx4lane9LaneChain6settleEv)
 *(.text._ZN2fx6FxComp7processEPfS1_i)

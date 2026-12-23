@@ -164,7 +164,9 @@ void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& move
                     const float at = middleOf(x, paddy, paddy.goneAt(high), shift);
                     if (at != middle) {
                         middle = at;
-                        const float in = fmaxf(0.0f, fminf(at, (float)kAcross - 1.0f)), h = n ? heightAt(in) / tall - from0 : 1.0f;   // over 0: it stands; the sound lifts it there
+                        const float in = fmaxf(0.0f, fminf(at, (float)kAcross - 1.0f));
+                        const auto over = [&](float x) { return heightAt(fmaxf(0.0f, fminf(x, (float)kAcross - 1.0f))) / tall - from0; };
+                        const float h = n ? fminf(over(in), fmaxf(over(in - paddy.size), over(in + paddy.size))) : 1.0f;   // over 0: it stands; the sound lifts it there, never alone
                         y = h <= 0.0f ? kDown : nearest(roundFoot(in) - tall * (stands - 1.0f + unit(3.0f * h)));
                     }
                     now = (float)x < meadow - 0.4f * (float)(kFoot - y) ? kDown : y;

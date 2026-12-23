@@ -29,7 +29,7 @@ constexpr int kLeft = 80, kBar = 5, kFieldW = kSampleBars * kBar, kTall = 112;
 constexpr Figure kCloud = {5, 4, 104, 43}, kDrop = {113, 4, 6, 12}, kCrows[] = {{141, 3, 23, 15}, {171, 9, 23, 15}, {111, 27, 25, 10}}, kSits[] = {{197, 61, 26, 29}, {229, 60, 25, 30}, {261, 60, 25, 30}}, kSockRing = {204, 4, 10, 13}, kStarFig = {256, 4, 13, 13};
 constexpr int kCrowBody[] = {11, 5, 7}, kSockStep = 12;   // the row of a crow's body, wings up, down and spread; from one ring of the windsock to the next
 constexpr uint32_t kLit = 0xfff6e6, kWheat = 0x9a7c3c, kHill = 0x4e566c, kCrest = 0x9aa0b4, kPale = 0xdcdce4, kStorm = 0x3a3c50, kWater = 0x7aa0c0;
-constexpr int kDrops = 14, kStars = 10;
+constexpr int kDrops = 14, kStars = 20;
 constexpr int kClump = 15, kClumps = kFieldW / kClump, kStalks = 44, kLeans = 7, kLeanStep = 26, kRoot = 9;   // px from one clump of wheat to the next; its window on the sheet, and the column it is rooted at
 
 uint32_t scatter(uint32_t i) {   // the same every time it is drawn
@@ -112,17 +112,17 @@ void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         round(cv, x, kSoil + 15, rx, 5.0f + rx * 0.05f, kWater);
         round(cv, x - nearest(rx * 0.2f), kSoil + 13, rx * 0.5f, 3.0f, mix(kWater, kLit, 130));
     }
-    // the clouds over it all, and the stars
+    // the stars, a high row and a low one, and the clouds over it all
+    for (int i = 0; i < kStars; ++i) {
+        const int grown = ((v[g::SHIMMER] + 7) / 8 + i) / kStars;   // each click grows one of them
+        if (grown == 0) continue;
+        const int sx = 213 + i * 29, sy = (i & 1 ? 138 : 81) + (int)(scatter((uint32_t)i) % 27u), size = 112 + grown * 32 + nearest(48.0f * ringing(in.moves, 60.0f, 300.0f, (float)(i * 37 % 200)));   // (they glitter after a hit)
+        cv.figure(sx - (kStarFig.w * size >> 8) * kPx / 2, sy - (kStarFig.h * size >> 8) * kPx / 2, kStarFig.w, kStarFig.h, cast, kStarFig.x, kStarFig.y, lane, kLit, 0, 255, 0, 0, size);
+    }
     const uint32_t c = mix(kStorm, mix(lane, kPale, 60), nearest(30.0f + 150.0f * gain)), lit = mix(kLit, mix(c, kPale, 150), nearest(150.0f - 120.0f * gain));
     const int off = nearest(half + 45.0f + (float)v[g::WIDTH] * 0.19f + 10.0f * turn.spring());
     for (int s = -1; s <= 1; s += 2) cloud(cv, cast, x + s * (off + nearest(61.0f * gain + 0.5f)), y + 15, 92, mix(c, kPale, 200), kLit, s < 0 ? 0 : Canvas::kMirror);   // count-ok: one to each side
     cloud(cv, cast, x, y - 6, nearest((96.0f + (float)v[g::SPRAY] * 0.1f) * (0.88f + 0.4f * gain)), c, lit);
-    for (int i = 0; i < kStars; ++i) {
-        const int grown = ((v[g::SHIMMER] + 7) / 8 + i) / kStars;   // each click grows one of them
-        if (grown == 0) continue;
-        const int sx = 190 + i * 62, sy = 84 + (int)(scatter((uint32_t)i) % 51u), size = 112 + grown * 24 + nearest(48.0f * ringing(in.moves, 60.0f, 300.0f, (float)(i * 37 % 200)));   // (they glitter after a hit)
-        cv.figure(sx - (kStarFig.w * size >> 8) * kPx / 2, sy - (kStarFig.h * size >> 8) * kPx / 2, kStarFig.w, kStarFig.h, cast, kStarFig.x, kStarFig.y, lane, kLit, 0, 255, 0, 0, size);
-    }
     // Fern, by the pole: she looks up at the crows for a while, and then back over the field
     const Moves::Act& act = in.moves.slow;
     const Figure& fern = turn.live() || (act.n % 3 == 1 && act.ms < 2200u) ? kSits[1 + ((turn.live() ? in.turnMs : act.ms) / 160u & 1u)] : kSits[0];

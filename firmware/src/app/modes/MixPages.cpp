@@ -86,6 +86,18 @@ int MixPages::models() const { return page_ == Filter ? kPunchModels : page_ == 
 int MixPages::model() const { return page_ == Filter ? clampi(p_.project().fx.punch[kPunchModel], 0, kPunchModels - 1) : fxKindNow(p_.project().fx, slot()); }
 const char* MixPages::modelName(int i) const { return page_ == Filter ? fxDef(FX_PUNCH, kPunchModel).list[i] : fxKindName(fxKindAt(p_.project().fx, slot(), i)); }
 
+const char* MixPages::waitsFor(int knob) const {
+    constexpr int kReso = 1, kDepth = 3, kAmount = FxMode::kKnobs - 1;   // count-ok: where knobs() has them
+    const FxSettings& fx = p_.project().fx;
+    if (up_) return nullptr;
+    switch (page_) {
+        case Filter: return knob == kReso && !fx.punch[kPunchModel] && !punchAmount(fx.punch[kPunchAmount]) ? "TURN FILTER TO HEAR RESO" : nullptr;
+        case Comp: return knob != kAmount && !fx.comp[0] ? "TURN COMP TO HEAR THIS" : nullptr;   // (its ACTIVE)
+        case Pump: return knob != kDepth && !fx.comp[kFxDuckDepth] ? "TURN DEPTH TO HEAR THIS" : nullptr;
+        default: return nullptr;
+    }
+}
+
 bool MixPages::laneKnob(Page page, int i) { return page == Theatre ? i < kTop : i == FxMode::kKnobs - 1 && (page == Pump || page == SendA || page == SendB); }
 
 void MixPages::open(int page) {

@@ -21,6 +21,8 @@ order, then the extra lanes), about, fx (as a factory kit's: tools/starters.py),
                      "1 BAR", "1/8", "1/8T", "1/8.") or `hz`, and, optional, `start` (SONG, NOTE, ONCE, HOLD), `skew`, `phase`, `fade` ms; or `from` ("WORLD A TENSION",
                      PHASE or SPREAD, "ENERGY", "BAR", "BEAT", "VEL", "VALUE", "WHEEL", "TOUCH") and, optional, `follow` (SMOOTH, HIT, BAR); then `to`
                      (PITCH, FILTER, LEVEL, PAN, SEND A, SEND B, or the engine's own: "GRAIN POSITION") and `depth`, -1000..1000: the knob's whole way
+    slots            the effects the lane holds itself, three at most, in the order it plays them (fx/lane). Each: `fx` ("DELAY"), `preset` (the effect's own,
+                     "DUB TAIL") and, optional, `set` {KNOB: value} over it. A kit holds twelve at most
 Rules: loudness (tools/phrase_level.py's measure) within 3 dB of the role's target (content/engines/presets.json "targets"; a break has its own, "break_target" here); peaks
 at most 0 dBFS; a kit's samples at most 1.5 MB, each at most 1.5 s but for a note's ring (a pad's up to 6 s) and the break; the voices fit the pool; no more kits than the device
 holds (core/capacity/Kits.h kKitBank, less OWN, left for the player's own); a Starter that names a card kit is as loud on it as on its factory
@@ -40,8 +42,8 @@ BREAK = "SHED BREAK/"          # a folder of breaks is any pack's "NAME BREAK" (
 KIT_BYTES, SAMPLE_SECONDS, LEVEL_TOL, STARTER_TOL, LOUD_TOL, TRIM = 1500000, 1.5, 3.0, 2.0, 1.0, (-600, 120)
 EVEN, EVEN_TOL = ("S01", "S02", "S08", "S10", "S12"), 0.5   # five songs whose mean is within 0.2 dB of the mean over all 24 (2026-12-22); dB from the middle kit, so two kits are 1 dB apart at most
 COMP_MIX, COMP_TOL = (0, 50, 100), 0.2   # %, dB
-MOVERS, HEARD = 4, -30.0   # core/Capacity.h kMovers; dB of the lane that must be another sound without the mover
-KIT_KEYS, SOUND_KEYS = {"name", "group", "starter", "about", "fx", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level", "movers"}
+MOVERS, SLOTS, KIT_SLOTS, HEARD = 4, 3, 12, -30.0   # core/Capacity.h kMovers, capacity/LaneFx.h kLaneFx and kLaneFxRunning; dB of the lane that must be another sound without the mover or the effect
+KIT_KEYS, SOUND_KEYS = {"name", "group", "starter", "about", "fx", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level", "movers", "slots"}
 ONE_NOTE = ("DRUM", "METAL", "MODAL", "STRING")   # the engines that are one object (engines/Engine.h kOneObject)
 OWN = 24   # kits of the bank left for the player's
 
@@ -109,6 +111,7 @@ def lines_of(kit, src):
         if sample_of(s):
             out.append("sample " + sample_of(s))
         out += ["m " + " ".join(map(str, movers.mover_of(m, engine_of(s, src), src.points))) for m in s.get("movers", ())]
+        out += ["e %s\t%s\t%s" % (e["fx"], e["preset"], ", ".join("%s %d" % kv for kv in e.get("set", {}).items())) for e in s.get("slots", ())]
     return out
 
 
@@ -147,6 +150,9 @@ def check_data(data, src, loud=True):   # loud: every sound has its COLOUR LOUD 
             eng = engine_of(s, src)
             if len(s.get("movers", ())) > MOVERS:
                 errs.append("%s: a lane has %d movers" % (st, MOVERS))
+            slots = s.get("slots", ())
+            if len(slots) > SLOTS or any(set(e) - {"fx", "preset", "set"} or not {"fx", "preset"} <= set(e) for e in slots):
+                errs.append("%s: slots are %d at most, each {fx, preset, set}" % (st, SLOTS))
             for m in s.get("movers", ()):
                 try:
                     movers.mover_of(m, eng, src.points)
@@ -181,6 +187,9 @@ def check_data(data, src, loud=True):   # loud: every sound has its COLOUR LOUD 
                     files[f] = w.getnframes() * 2
                     if not is_break(f) and w.getnframes() / w.getframerate() > SAMPLE_SECONDS + {"pad": 4.6, "lead": 1.0, "chord": 1.3, "bass": 1.6}.get(s["role"], 0.35):
                         errs.append("%s: %s is %.1f s (at most about %.1f)" % (st, f, w.getnframes() / w.getframerate(), SAMPLE_SECONDS))
+        n = sum(len(s.get("slots", ())) for s in sounds)
+        if n > KIT_SLOTS:
+            errs.append("%s: %d effects in its lanes, a song has %d" % (tag, n, KIT_SLOTS))
         if voices > starters.VOICES:
             errs.append("%s: the kit asks for %d voices, the pool has %d" % (tag, voices, starters.VOICES))
         if sum(files.values()) > KIT_BYTES:
@@ -236,15 +245,15 @@ def song_of(kit, src):
 
 
 def check_heard(data, src, errs):
-    """Every mover is heard in the kit's song: without it the lane is another sound. A preset's are tried in the first kit with a lane of its role."""
-    kits = [k for k in data["kits"] if any(s.get("movers") for s in k["sounds"])]
+    """Every mover and every effect of a lane is heard in the kit's song: without it the lane is another sound. A preset's are tried in the first kit with a lane of its role."""
+    kits = [k for k in data["kits"] if any(s.get("movers") or s.get("slots") for s in k["sounds"])]
     for p in src.presets.values():
         if p.get("movers"):
             k = next(k for k in data["kits"] if any(s["role"] == p["role"] for s in k["sounds"]))
             lane = next(i for i, s in enumerate(k["sounds"]) if s["role"] == p["role"])
             kits.append(dict(k, song=song_of(k, src), name="%s with %s" % (k["name"], p["name"]), sounds=[
                 {"role": p["role"], "preset": p["id"], "voices": p.get("voices", 1), "movers": [m for m in p["movers"] if m.get("from") not in movers.HANDS]}
-                if i == lane else {n: v for n, v in s.items() if n != "movers"} for i, s in enumerate(k["sounds"])]))
+                if i == lane else {n: v for n, v in s.items() if n not in ("movers", "slots")} for i, s in enumerate(k["sounds"])]))
     def run(k):
         c = k.get("song") or song_of(k, src)
         return bench(lines_of(k, src) + ["heard %d %.3f" % (c["id"], 8 * 240 / c["brief"]["bpm"])])
@@ -253,9 +262,9 @@ def check_heard(data, src, errs):
     for k, (out, err) in zip(kits, runs):
         if err:
             errs.append("kit %s: movers: %s" % (k["name"], err))
-        for lane, i, db in (l.split()[1:] for l in out.splitlines() if l.startswith("heard ")):
+        for lane, what, i, db in (l.split()[1:] for l in out.splitlines() if l.startswith("heard ")):
             if db == "-" or float(db) < HEARD:
-                errs.append("kit %s sound %d: mover %d is not heard in its song (%s dB of the lane, at least %.0f)" % (k["name"], int(lane) + 1, int(i) + 1, db, HEARD))
+                errs.append("kit %s sound %d: %s %d is not heard in its song (%s dB of the lane, at least %.0f)" % (k["name"], int(lane) + 1, what, int(i) + 1, db, HEARD))
 
 
 def comp_loudness(kit, src, mix):

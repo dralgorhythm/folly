@@ -31,7 +31,7 @@ class FxSection {
     static constexpr int kChunk = 64;
     enum Eff { DELAY, REVERB, CHORUS, EFFECTS };
 
-    ~FxSection() { delete rack_; delete scope_; delete[] ownLines_; }   // (the board never does; the host tests make hundreds)
+    ~FxSection() { delete rack_; delete[] ownLines_; delete scope_; }   // (the board never does; the host tests make hundreds)
     // The lines of the lanes' own effects, `n` of cap::kFxLineBytes, before init, for a bench short of memory (0: every lane plays dry). Without this call init takes room for a song's most.
     void setLaneLines(uint32_t* lines, int n) { laneLines_ = lines; laneLinesN_ = n; }
     void init(float sampleRate);   // allocates the delay lines and the reverb network: boot only
