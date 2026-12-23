@@ -8,7 +8,7 @@
 set -eu
 ARM="cmake make ccache gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib qemu-system-arm"
 UNICORN=unicorn==2.1.4   # tools/boot_check.py; tools/arm_check.py names the same
-HOST="cmake g++ make python3 ccache"
+HOST="cmake g++ ninja-build python3 ccache"
 WEB=ccache   # emsdk brings the rest
 KEEP=$PWD/.ci-debs
 arm=0
