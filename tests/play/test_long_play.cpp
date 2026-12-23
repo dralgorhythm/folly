@@ -55,20 +55,20 @@ struct CardFiles {
     CardFiles() {
         shippedPresets();
         alts.init(new KitAltRow[cap::kKitAltRows], cap::kKitAltRows);
-        const std::string dir = std::string(DBOY_PLAY_DIR) + "/../../content/kits/";
+        const std::string dir = std::string(DBOY_PLAY_DIR) + "/../../content/kits/", made = std::string(DBOY_PLAY_DIR) + "/../../content/made/kits/";
         const auto bytes = [](const std::string& path) {
             std::ifstream f(path, std::ios::binary);
             return std::vector<uint8_t>(std::istreambuf_iterator<char>(f), {});
         };
-        if (DIR* d = opendir((dir + "card").c_str())) {
+        if (DIR* d = opendir(made.c_str())) {
             while (dirent* e = readdir(d)) {
-                if (strstr(e->d_name, ".KIT")) kits.push_back(bytes(dir + "card/" + e->d_name));
+                if (strstr(e->d_name, ".KIT")) kits.push_back(bytes(made + e->d_name));
             }
             closedir(d);
         }
         const std::vector<uint8_t> t = bytes(dir + "ALTS.TXT");
         alts.parse((const char*)t.data(), (int)t.size());
-        if (kits.empty()) { printf("FAIL no kits in %s\n", dir.c_str()); exit(1); }
+        if (kits.empty()) { printf("FAIL no kits in %s\n", made.c_str()); exit(1); }
     }
 };
 const CardFiles& cardFiles() { static const CardFiles* c = new CardFiles; return *c; }
@@ -217,6 +217,7 @@ std::vector<Act> actsOf(uint32_t seed, int n) {
 
 struct Player {
     std::unique_ptr<Project> pj{new Project}, copy{new Project}, exportRoom{new Project}, other{new Project};
+    std::unique_ptr<SongStage> stage{new SongStage};
     std::unique_ptr<Transport> tp{new Transport};
     std::unique_ptr<SampleLib> lib{new SampleLib};
     std::deque<std::string> paths;
@@ -244,6 +245,7 @@ struct Player {
         tp->kit.staged = staged.get();
         tp->songKit.home = home.get();
         tp->song.other = other.get();
+        tp->song.stage = stage.get();
         makeFactoryProject(seed % 3 ? 0 : (int)(seed / 3 % kFactoryProjects), *pj);
         hotSet.init(hotRoom.get(), cap::kHotSet);
         hotSet.fill(*pj, cardFiles().alts);

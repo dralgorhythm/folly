@@ -262,7 +262,7 @@ It works on worlds and on your own steps, so one key makes a break or a build ou
 - **Hold** {{key:INFO}} on any page and the lane keys play chords: 1 to 7 are the chords of the key, 8 is the last one again, 9 and 10 move the key. They land on the bar, or at once with {{key:SHIFT}}, and stay until the Ground's next chord.
 
 ### What a lane follows
-{{key:SOURCE}} has a second page, `NOTES`. There `PITCH` says how a lane listens. `FREE` ignores the key, as a kick should. `KEY` stays in the scale. `CHORD` moves with the chords. `AUTO` picks one by the kind of sound: a bass follows the chords, a snare does not. `BASE` sets where in the key or chord the lane sits.
+{{key:SOURCE}} has a second page, `NOTES`. There `PITCH` says how a lane listens. `FREE` ignores the key, as a kick should. `KEY` stays in the scale. `CHORD` moves with the chords. `AUTO` picks one by the kind of sound: a bass follows the chords, a snare does not. `BASE` sets where in the key or chord the lane sits, and `ROOT` which octave, a click each.
 
 The scales are {{list:SCALE}}.
 

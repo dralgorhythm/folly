@@ -1238,7 +1238,7 @@ DBOY_COLD void Sequencer::songLand(core::Tick t) {
     s.left = tp_.pat;
     const bool row = s.row;
     s.matches(pj_.loud, s.other->loud);
-    songswap::first(pj_, *s.other, to, row, s.need);
+    songswap::first(pj_, *s.other, to, row, s.need, s.staged ? s.stage : nullptr);
     pj_.idle = 0;   // (which sounds nothing plays was the other song's answer: none is skipped until the main loop has looked again)
     performers_.drop();   // (what glided was the other song's)
     soundsLanded_ = true;

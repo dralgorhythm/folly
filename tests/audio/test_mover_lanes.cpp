@@ -1,5 +1,5 @@
 // The movers on the instrument's lanes (W100): four bars of the demo set with one lane's movers set, heard. A reading reaches the engine's points as
-// LISTEN's columns did, a wave reaches PITCH, FILTER, LEVEL and PAN on an engine and on a sampler, a run replays exactly, and a mover with DEPTH 0
+// LISTEN's columns did, a wave reaches PITCH, FILTER, LEVEL, PAN and both sends on an engine and on a sampler, a run replays exactly, and a mover with DEPTH 0
 // changes nothing. Also the readings FROM walks. (What each mover gives out is tests/audio/test_movers.cpp's.)
 #include <math.h>
 #include <stdio.h>
@@ -7,6 +7,7 @@
 
 #include <vector>
 
+#include "app/CostBridge.h"
 #include "app/ListenFrom.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
@@ -97,7 +98,7 @@ void instrument() {
     ok(play(moverOn(MSRC_VEL, 0, 800), core::unit::Modal) != play(Mover{}, core::unit::Modal), "MODAL DECAY (per hit only) set to SMOOTH still plays, per hit");
     for (core::UnitId e : {core::unit::Drum, core::unit::Prism, core::unit::Sampler}) {
         const std::vector<float> still = play(Mover{}, e);
-        for (uint8_t t : {(uint8_t)MTGT_PITCH, (uint8_t)MTGT_FILTER, (uint8_t)MTGT_LEVEL, (uint8_t)MTGT_PAN})
+        for (uint8_t t : {(uint8_t)MTGT_PITCH, (uint8_t)MTGT_FILTER, (uint8_t)MTGT_LEVEL, (uint8_t)MTGT_PAN, (uint8_t)MTGT_SEND_A, (uint8_t)MTGT_SEND_B})
             for (int rate : {96, -550}) {   // count-ok: a beat, 5.5 Hz
                 const std::vector<float> w = play(wave(t, 700, rate), e);
                 if (w == still) printf("  engine %d target %d rate %d\n", (int)e, (int)t, rate);
@@ -109,9 +110,20 @@ void instrument() {
     ok(play(wave(MTGT_PITCH, 700), core::unit::String) == string, "STRING does not bend");
 }
 
+// The governor counts an effect a mover alone sends to.
+void counted() {
+    static Project pj;
+    makeProject(pj, engines::paramsOf);
+    pj.sounds[0].engine = core::unit::Drum;
+    const uint8_t none = fxMaskOf(pj, 0);
+    pj.sounds[0].movers[0] = wave(MTGT_SEND_B, 500);
+    ok(!(none & cost::kFxReverb) && (fxMaskOf(pj, 0) & cost::kFxReverb), "a send that a mover alone moves is counted");
+}
+
 }  // namespace
 
 int main() {
+    counted();
     fromList();
     instrument();
     printf("mover lanes: %d checks, %d failed\n", checks, failed);

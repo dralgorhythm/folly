@@ -326,7 +326,7 @@ async function arrival() {
   const note = () => text("#screenNote"), state = () => text("#audioState");
   const enter = () => key("Enter", "Enter", 13);
   // the engine is held back: PLAY pressed meanwhile is kept, and played when it is up
-  await visit(`{ const W = Worker; window.Worker = class extends W { postMessage(m) { if (m.cmd === "init") window.__go = () => super.postMessage(m); else super.postMessage(m); } }; }`, async () => {
+  await visit(`{ const W = Worker; window.Worker = class extends W { postMessage(m, ...t) { if (m.cmd === "init") window.__go = () => super.postMessage(m, ...t); else super.postMessage(m, ...t); } }; }`, async () => {
     ok(await note() === "Loading" && await state() === "loading", "arrival: the page says it is loading: " + await note() + ", " + await state());
     await key(" ", "Space", 32);
     ok(await count("#plate .kept") === 1, "arrival: a PLAY pressed early is kept, and its key shows it");

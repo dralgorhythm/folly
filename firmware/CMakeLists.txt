@@ -239,6 +239,12 @@ if(DBOY_DIM)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_DIM=1)
 endif()
 
+# A song change on the bar line, with less of it in SDRAM (app/SongSwap.h, #1104).
+option(DBOY_SONG_STAGE "A song that comes in on the bar line is copied from SDRAM to AXI SRAM (26 KB) before it, so the line reads one song there and not two (app/SongSwap.h; staged: only the board shows the gain, docs/BOARD_TESTING.md)" OFF)
+if(DBOY_SONG_STAGE)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SONG_STAGE=1)
+endif()
+
 # A page where Folly knocks, waits and answers what is played back (app/Knock.h).
 option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's (staged: not timed on the board, not tried on people yet)" OFF)
 if(DBOY_KNOCK)
@@ -246,7 +252,7 @@ if(DBOY_KNOCK)
 endif()
 
 # Things a player finds by trying what the instrument can do (app/Finds.h).
-option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and keep it in CATHODE/FINDS.TXT, and show it on the third face of INFO (staged: two of its four places are not built)" OFF)
+option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and keep it in MY FOLLY/FINDS.TXT, and show it on the third face of INFO (staged)" OFF)
 if(DBOY_FINDS)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FINDS=1)
 endif()

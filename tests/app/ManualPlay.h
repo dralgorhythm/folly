@@ -73,6 +73,7 @@ class Reader : public Rig {
         tp.kit.staged = &staged_;   // (as main() does at start-up)
         tp.songKit.home = &yours_;
         tp.song.other = &other_;
+        tp.song.stage = &stage_;
         wait(500);
     }
     ~Reader() {
@@ -182,6 +183,7 @@ class Reader : public Rig {
 
     Kit staged_{}, yours_{};
     Project other_;   // the song that waits for its bar line
+    SongStage stage_;
     std::string id_;
     ManualChapter* ch_ = nullptr;
     size_t at_ = 0;                // lines read

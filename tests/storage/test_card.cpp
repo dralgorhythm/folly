@@ -2048,29 +2048,28 @@ static void testSessionLog() {
 }
 
 // Each build of a card that compares several hands over to the next one there, once: the bin goes to the root, and NEMRUN.TXT names its runs.
-static void testSessionNextBuild() {
+static void testSessionNextBuild(const std::string& card) {
     for (const bool waits : {true, false}) {
         baseCard();
         CHECK(boot());
         CHECK(f_mkdir("_next") == FR_OK);
-        if (waits) putText("_next/Drumboy_Pro_Fw_K11A.bin", "second");
-        putText("NEMRUN.TXT", "K11");
+        if (waits) putText(("_next/Drumboy_Pro_Fw_" + card + "A.bin").c_str(), "second");
+        putText("NEMRUN.TXT", card.c_str());
         int index = 0, count = 0;
         bool done = false;
-        CHECK(board::sessionBegin(index, count, done) && std::string(board::sessionId()) == "K11");
+        CHECK(board::sessionBegin(index, count, done) && std::string(board::sessionId()) == card);
         try { board::sessionFinish(count - 1, "end\r\n", 5); } catch (const Restart&) {}
         char t[48] = "";
-        CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && std::string(t).substr(0, 8) == (waits ? "K11A\r\n" : "K11 done"));
-        CHECK(board::card.readIfPresent("Drumboy_Pro_Fw_K11A.bin", t, sizeof t) == waits);
-        CHECK(!board::card.readIfPresent("_next/Drumboy_Pro_Fw_K11A.bin", t, sizeof t));
-        const int runs = count;
+        CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && std::string(t).rfind(waits ? card + "A\r\n" : card + " done", 0) == 0);
+        CHECK(board::card.readIfPresent(("Drumboy_Pro_Fw_" + card + "A.bin").c_str(), t, sizeof t) == waits);
+        CHECK(!board::card.readIfPresent(("_next/Drumboy_Pro_Fw_" + card + "A.bin").c_str(), t, sizeof t));
         const board::SessionRun* r = board::sessionBegin(index, count, done);
-        CHECK(waits ? r && count == runs - 1 && std::string(board::sessionId()) == "K11A" : !r && done);
+        CHECK(waits ? r && !(r->load & board::LoadByHand) && std::string(board::sessionId()) == card + "A" : !r && done);
         if (!waits) continue;
-        putText("_next/Drumboy_Pro_Fw_K11C.bin", "last");   // no B on this card: it goes on with C, and ends there
-        for (const char* want : {"K11C\r\n", "K11C done"}) {
+        putText(("_next/Drumboy_Pro_Fw_" + card + "C.bin").c_str(), "last");   // no B on this card: it goes on with C, and ends there
+        for (const std::string& want : {card + "C\r\n", card + "C done"}) {
             try { board::sessionFinish(count - 1, "end\r\n", 5); } catch (const Restart&) {}
-            CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && strncmp(t, want, strlen(want)) == 0);
+            CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && std::string(t).rfind(want, 0) == 0);
             board::sessionBegin(index, count, done);
         }
         CHECK(done);
@@ -2829,10 +2828,10 @@ static void testFullStart() {
         return n;
     };
     for (const char* d : {"presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice", "prism", "engines"}) putAll(content / d, ".PRS", "FOLLY/PRESETS/");
-    putAll(content / "phrases/card", ".PHR", "FOLLY/PHRASES/");
+    putAll(content / "made/phrases", ".PHR", "FOLLY/PHRASES/");
     put("FOLLY/KITS/ALTS.TXT", bytes(DBOY_KIT_ALTS));
     const std::vector<uint8_t> kit = kitBytes("MINE", 1);
-    for (int kits = putAll(content / "kits/card", ".KIT", "FOLLY/KITS/"); kits < cap::kKitBank; ++kits) put("MY FOLLY/KITS/MY KIT " + std::to_string(kits) + ".KIT", kit);
+    for (int kits = putAll(content / "made/kits", ".KIT", "FOLLY/KITS/"); kits < cap::kKitBank; ++kits) put("MY FOLLY/KITS/MY KIT " + std::to_string(kits) + ".KIT", kit);
     int samples = 0;
     for (const auto& e : files::recursive_directory_iterator(content / "packs")) {
         const bool wav = e.path().extension() == ".wav";
@@ -2917,7 +2916,7 @@ void testCard() {
     testBootWritesNothing();
     testSaves();
     testSessionLog();
-    testSessionNextBuild();
+    for (const char* card : {"K11", "K12"}) testSessionNextBuild(card);
     testDamagedCard();
     testWriteErrors();
     testCardComesBack();
