@@ -59,16 +59,17 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
         const int xa = (int)((float)s0 / (float)n * kWide), xb = k + 1 < m.count ? (int)((float)s1 / (float)n * kWide) : kWide, wide = xb - xa;
         if (wide < 1 || s1 <= s0) continue;
         const bool on = k == struck;
-        const float goal = on ? lit : 0.0f, turns = on && lit > 0.0f ? (flipped ? 1.0f : 0.0f) : inUnit((turned * (0.4f + furthest) - spread(k, 0.618f)) / 0.4f);
+        const float turnedRound = m.s[k].flags & SLICE_REVERSE ? 1.0f : 0.0f, quick = exp2f((float)m.s[k].pitch / 12.0f), fills = off ? 1.0f : g.fills / quick;   // SLICE EDIT's REVERSE and PITCH: higher is over sooner
+        const float goal = on ? lit : 0.0f, turns = on && lit > 0.0f ? (flipped ? 1.0f : 0.0f) : turnedRound + (1.0f - 2.0f * turnedRound) * inUnit((turned * (0.4f + furthest) - spread(k, 0.618f)) / 0.4f);
         g.lit[k] = toward(g.lit[k], goal, goal * 255.0f > (float)g.lit[k] ? up : down);
         g.round[k] = toward(g.round[k], turns, up);
         const float glow = (float)g.lit[k] / 255.0f, way = (float)g.round[k] / 255.0f;
         // They lie on the water. RANDOM shakes them loose from the line, each its own way, and the one that plays is back in it
         const float loose = (0.65f * random + 0.35f * sqrtf(random)) * (1.0f - 0.8f * glow) * (26.0f + 46.0f * spread(k, 0.382f)) * (k % 2 ? -1.0f : 1.0f) + 4.0f * lit * scenes::swaying(f.moves.runMs, 2200, 0.9f * (float)k);
         const int mid = kRow + scenes::nearest(loose);
-        const float amp = (108.0f + 26.0f * glow) / 32767.0f;
-        const float per = (float)(s1 - s0) / ((float)wide * g.fills);
-        const int seen = g.fills < 1.0f ? (int)((float)wide * g.fills + 0.5f) : wide;
+        const float amp = (108.0f + 26.0f * glow) / 32767.0f * (off ? 1.0f : 0.15f + 0.85f * (float)m.s[k].level / 127.0f);
+        const float per = (float)(s1 - s0) / ((float)wide * fills);
+        const int seen = fills < 1.0f ? (int)((float)wide * fills + 0.5f) : wide;
         for (int x = 0; x < seen; ++x) {
             int lo = 0, hi = 0, lo2 = 0, hi2 = 0;
             const uint32_t a = s0 + (uint32_t)((float)x * per), b = s0 + (uint32_t)((float)(x + 1) * per) + 1;
@@ -82,7 +83,7 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
         if (glow > 0.0f || k == held) cv.fill(kLeft + xa, kTopY, wide, kTall, acc, scenes::nearest(70.0f * glow) + (k == held ? 26 : 0));
         cv.columns(kLeft + xa, los, his, gColumns.pick, seen > 1 ? seen - (seen > 6) : 1, mix(kWhite, own, scenes::nearest(170.0f * glow)), own);
         if (on && lit > 0.0f) {   // the light goes over it as the ear does
-            const float p = (float)f.hitAgeMs * 0.001f * rate * (pitched ? speed : 1.0f) / (float)(s1 - s0);
+            const float p = (float)f.hitAgeMs * 0.001f * rate * quick * (pitched ? speed : 1.0f) / (float)(s1 - s0);
             if (p < 1.0f) cv.fill(kLeft + xa + scenes::nearest((flipped ? 1.0f - p : p) * (float)seen) - 4, mid - 120, 8, 240, kWhite, scenes::nearest(170.0f * lit), 4);
         }
     }
@@ -105,7 +106,7 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
         const float at = f.tp.playing && f.tp.gstep >= 0 ? ((float)(f.tp.gstep % steps) + (float)f.tp.stepPart / 256.0f) / (float)steps : 0.0f;
         cv.fill(kLeft + scenes::nearest(at * (float)kWide) - 7, kTopY + kTall - 13, 14, 14, kCut, 255, 7);
     }
-    if (!grid && !off) {   // SENS: what reaches over the two lines is cut at
+    if (!grid && !off && !edit) {   // SENS: what reaches over the two lines is cut at
         const int far = 137 - pg[SLC_SENS], seen = f.active == SLC_SENS ? 190 : 50;
         cv.fill(kLeft, kRow - far, kWide, 2, kWhite, seen);
         cv.fill(kLeft, kRow + far, kWide, 2, kWhite, seen);
