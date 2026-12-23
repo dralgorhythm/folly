@@ -374,6 +374,22 @@ bool song(const Kit& k, bool onCard, const SampleLib& lib, int card, double seco
     return out == "-" || writeWav(out, L, R);
 }
 
+// The song Starter `card` is, with this kit chosen from KITS over it: `over <card> <loudness LUFS> <peak dBFS>`, as the board gives it at once.
+bool over(const Kit& k, const SampleLib& lib, int card, double seconds) {
+    static Project pj;
+    makeNewProject(pj);
+    if (!dealStarter(pj, (uint16_t)card, 0, true)) return false;
+    applyKit(pj, k);
+    cut(pj, lib);
+    refreshIdle(pj);
+    std::vector<float> L, R;
+    if (!render(pj, lib, (int)(seconds * kRate), L, R, [](int) {})) return false;
+    double peak = 0;
+    for (size_t i = 0; i < L.size(); ++i) peak = fmax(peak, fmax(fabs(L[i]), fabs(R[i])));
+    printf("over %d %.2f %.2f\n", card, loudness(L, R, kRate), 20 * log10(peak + 1e-12));
+    return true;
+}
+
 }  // namespace
 
 int main() {
@@ -467,6 +483,9 @@ int main() {
         } else if (op == "play") {
             double seconds = 0;
             ok = (bool)(in >> a >> seconds >> b) && b >= 0 && b < cap::kLanes && play(kit, lib->lib, a, seconds, b, rest());
+        } else if (op == "over") {
+            double seconds = 0;
+            ok = (bool)(in >> a >> seconds) && over(kit, lib->lib, a, seconds);
         } else if (op == "song" || op == "bare") {
             double seconds = 0;
             ok = (bool)(in >> a >> seconds >> b) && b >= 0 && b <= cap::kLanes && song(kit, op == "song", lib->lib, a, seconds, b, rest());

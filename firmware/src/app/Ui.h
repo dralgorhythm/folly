@@ -307,6 +307,8 @@ class Ui : public Panel, public ViewSource {
     bool handOn() const;   // a knob was turned a moment ago: what it moved is there at once
     mutable Chase chase_;
     gfx::MoveClock moves_;   // UiFrameState::moves
+    uint32_t mixHitAt_ = 0;  // ... the last hit of any lane it went by
+    void movesTick(uint32_t now);
     gfx::MomentClock moments_;   // UiFrameState::moments
     uint8_t deals_ = 0;          // Rounds that came in on their bar line
     bool dealWaits_ = false;     // one waits for it

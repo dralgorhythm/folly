@@ -217,7 +217,7 @@ Every lane has a source, and {{key:SOURCE}} is where you choose it.
 A world is a little place with its own rules. {{key:WORLD}} shows it running. A Ground has room for two, A and B; {{key:FACE BACK}} and {{key:FACE ON}} move between them.
 
 ### Choose a world
-Press {{key:OK}} on {{key:WORLD}} and the four knobs above the screen choose. {{knob:WORLD/WORLD}} brings the next world, {{knob:WORLD/PRESET}} sets its knobs to one of four starting points, and {{knob:WORLD/SEED}} deals it again. Some worlds listen: {{knob:WORLD/HEARS}} is the lane they hear, and Aftershock makes no sound without one. Press {{key:OK}} again when you are done. If no lane plays the world yet, the lane you are on takes it. {{key:UNDO}} gives the lane back. A slot with no world shows you all of them.
+Press {{key:OK}} on {{key:WORLD}} and the four knobs above the screen choose. {{knob:WORLD/WORLD}} brings the next world, {{knob:WORLD/PRESET}} sets its knobs to one of four starting points, and {{knob:WORLD/SEED}} deals it again. Some worlds listen: {{knob:WORLD/HEARS}} is the lane they hear, its steps and what you play on it by hand, and Aftershock makes no sound without one. Press {{key:OK}} again when you are done. If no lane plays the world yet, the lane you are on takes it. {{key:UNDO}} gives the lane back. A slot with no world shows you all of them.
 
 ### Play it
 The rest of the time the four knobs above the screen belong to the world. The four below are the same in all of them, except that {{knob:WORLD PLAY/QUANTIZE}} shows its {{knob:WORLD/GRID}} while you choose:
