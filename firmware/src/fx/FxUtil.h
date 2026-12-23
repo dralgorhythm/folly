@@ -85,6 +85,8 @@ struct Ramp {
 // (truncation pulls every pass the same way, toward zero).
 constexpr float kStore16 = 8192.0f;
 inline int16_t store16(float x) { return (int16_t)(int)rintf(fminf(fmaxf(x * kStore16, -32767.0f), 32767.0f)); }
+// ... and cut toward zero, for a line one lane keeps to itself: rounded, a loop at FEEDBACK 60% and up keeps its last few steps for good, and the lane's effect never sleeps
+inline int16_t cut16(float x) { return (int16_t)(int)fminf(fmaxf(x * kStore16, -32767.0f), 32767.0f); }
 inline float load16(int16_t v) { return (float)v * (1.0f / kStore16); }
 
 // A one-pole low-pass coefficient for a corner at hz.
