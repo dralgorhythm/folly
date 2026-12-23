@@ -73,7 +73,8 @@ void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& move
     go(g.coarse, to.coarse);
     go(g.drive, to.drive);
     go(g.octaves, log2f(fmaxf(to.held, 1.0f)));
-    go(g.corner, 326.0f - 250.0f * log2f(20000.0f / fmaxf(to.corner, 100.0f)) * (1.0f / 4.8f));
+    const float shut = log2f(20000.0f / fmaxf(to.corner, 100.0f)) * (1.0f / 4.8f);
+    go(g.corner, 312.0f - 220.0f * shut - 16.0f * unit(24.0f * shut));   // (its first steps are where the hill is low)
     go(g.wet, to.wet);
 
     // the hill as it is heard: a pitch and its neighbours
@@ -96,11 +97,11 @@ void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& move
     }
 
     // how far it is from a smooth hill, and its steps
-    const float fromBits = unit(g.coarse * 1.55f), fromRate = unit(g.octaves), rough = 1.0f - (1.0f - fromBits) * (1.0f - fromRate);
-    const float doubled = 2.4f * g.coarse * sqrtf(g.coarse);
+    const float fromBits = unit(g.coarse * 1.8f), fromRate = unit(g.octaves), rough = 1.0f - (1.0f - fromBits) * (1.0f - fromRate);
+    const float doubled = 2.4f * g.coarse * (0.3f + 0.7f * sqrtf(g.coarse));
     const Doubling step(kLeast, doubled), paddy(kNarrowest, 0.43f * g.octaves + 0.6f * fmaxf(doubled - 1.0f, 0.0f));
     const float tall = step.size;
-    const float filled = g.wet * 136.0f;   // how high the water has come
+    const float filled = 30.0f * unit(20.0f * g.wet) + 106.0f * g.wet;   // how high the water has come: what the page's capsules lie over fills at once
     const bool dry = rough * g.wet < 0.01f;
     const int levels = dry ? 0 : (int)(filled / tall) + 1;
     // How much water level `n` has. WET lets it in from the foot up; what BITS and RATE do begins at the top: at 11 bits a few steps, at 9 half the
