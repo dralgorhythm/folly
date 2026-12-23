@@ -54,6 +54,17 @@ inline bool rowSlotInsert(Project& pj, int at, int ground) {
     movesSlotIn(pj.moves, at);
     return true;
 }
+inline bool rowPlaysGround(const Project& pj, int g) {
+    for (int s = 0; s < pj.rowLen; ++s) if (pj.row[s].ground == g) return true;
+    return false;
+}
+// The next Ground after `from` that plays nothing, -1: none. `free`: nor does a slot of the song rest on it, so whatever is written there is heard
+// nowhere yet. `but`: not that one.
+inline int nextEmptyGround(const Project& pj, int from, bool free, int but = -1) {
+    for (int i = 1; i < cap::kGrounds; ++i)
+        if (const int g = (from + i) % cap::kGrounds; g != but && groundEmpty(pj, pj.grounds[g]) && !(free && rowPlaysGround(pj, g))) return g;
+    return -1;
+}
 // Slot `at` goes, with its changes and knob moves; the later slots move down one.
 inline void rowSlotRemove(Project& pj, int at) {
     if (at < 0 || at >= pj.rowLen) return;

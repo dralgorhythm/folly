@@ -21,13 +21,25 @@ MOVER = ("source", "target", "start", "follow", "depth", "rate", "skew", "phase"
 MOVER_PACK, MOVERS_MAX = "<4B3h2H", 4
 ROLES = ["NONE", "KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM", "BASS", "CHORD", "LEAD", "PAD", "ARP"]   # = app/Roles.h kRoles
 ENGINES = {1: "CATHODE", 12: "DRUM", 15: "METAL", 17: "FM", 18: "MODAL", 24: "STRING", 25: "PRISM", 28: "GRAIN"}   # = core/Id.h (the engines with presets)
-ID_MIN, ID_MAX = 10, 32000
 NAME_MAX = 20
 BANKS = 200
 SAMPLE_ENGINES = (28,)   # = core/Id.h playsSample, of ENGINES: value 0 is a sample, a card one by its lasting name after the values
 SAMPLE_MAX = 63          # = PresetFile.h kPresetSampleMax
 VOICES_MAX = 5
 FIRST_USER_ID = 1000
+# Whose a preset is, by its number (PresetFile.h presetOwner; docs/PRESETS_AND_WAVETABLES.md). Everything else asks owner() (tools/preset_owner_lint.py).
+OWNERS = ((10, 899, "factory"), (900, 999, "built in"), (FIRST_USER_ID, 32000, "player"), (32001, 32767, "factory"))
+
+
+def owner(pid):
+    """"factory", "built in" or "player"; None for a number that is no preset's."""
+    return next((who for lo, hi, who in OWNERS if lo <= pid <= hi), None)
+
+
+def check_id(pid):
+    """A card preset's number: the factory's or the player's."""
+    if owner(pid) not in ("factory", "player"):
+        raise PresetError(f"id {pid} is not a card preset's (" + ", ".join(f"{lo}..{hi}" for lo, hi, who in OWNERS if who != "built in") + ")")
 
 
 def similarity_cuts():
@@ -150,8 +162,7 @@ def check_name(name):
 
 def validate(p):
     """The rules the firmware applies to a file it reads (PresetFile.h), so `check` says what the Drumboy will do."""
-    if not (ID_MIN <= p["id"] <= ID_MAX):
-        raise PresetError(f"id {p['id']} is outside {ID_MIN}..{ID_MAX}")
+    check_id(p["id"])
     if not (1 <= p["cat"] < len(CATS)):
         raise PresetError(f"category {p['cat']} is not one of BASS..BELL (1-{len(CATS) - 1})")
     if not (1 <= p["voices"] <= VOICES_MAX):
@@ -169,8 +180,7 @@ OF_SOUND = 14   # COLOUR's values a preset file holds (engines/ColourParams.h kO
 def encode(p):
     """p: dict(id, name, cat (index), voices, banks [a, b], v (72 ints), sends [3], mask, amp, delay, reverb, chorus (8 ints each)) -> 148 bytes"""
     check_name(p["name"])
-    if not (ID_MIN <= p["id"] <= ID_MAX):
-        raise PresetError(f"id {p['id']} is outside {ID_MIN}..{ID_MAX}")
+    check_id(p["id"])
     if not (1 <= p["cat"] < len(CATS)):
         raise PresetError("category must be one of " + " ".join(CATS[1:]))
     if not (1 <= p["voices"] <= VOICES_MAX):
@@ -215,8 +225,7 @@ def decode_v2(b):
     p = dict(version=2, id=struct.unpack_from("<H", b, 6)[0], name=name, engine=struct.unpack_from("<H", b, 8)[0], role=b[10], voices=b[11],
              colour=list(struct.unpack_from(f"<{nc}h", b, 76)), v=list(struct.unpack_from(f"<{nv}h", b, 108)), sends=list(b[40:43]), mask=b[43],
              amp=list(b[44:52]), delay=list(b[52:60]), reverb=list(b[60:68]), chorus=list(b[68:76]), place=list(b[14:16]))
-    if not (ID_MIN <= p["id"] <= ID_MAX) or 900 <= p["id"] < FIRST_USER_ID:
-        raise PresetError(f"id {p['id']} is not a card preset's (10..899, 1000..32000)")
+    check_id(p["id"])
     if p["engine"] not in ENGINES:
         raise PresetError(f"engine {p['engine']} has no presets")
     if p["role"] >= len(ROLES) or ROLES[p["role"]] == "ARP":

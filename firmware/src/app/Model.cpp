@@ -376,6 +376,8 @@ void sanitize(Ground& g) {
         }
         if (h.follow == i) h.follow = (uint8_t)(i == 0 ? 1 : 0);
         fitHits(h);
+        if (phraseRate(h) >= kPhraseRates) setPhraseRate(h, PR_NORMAL);
+        if (stepRate(h) >= kPhraseRates) setStepRate(h, PR_NORMAL);
     }
     Progression& p = g.prog;
     for (ChordSlot& c : p.slots) {
@@ -514,7 +516,7 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
     const core::ParamDef* colour = paramsOf ? paramsOf(core::unit::Colour, &nColour) : nullptr;
     int left = cap::kLaneFxRunning;
     for (Sound& s : pj.sounds) {
-        clampTo(s.preset, -1, 32000);   // an id; one the card no longer has shows no name
+        if (s.preset < 0) s.preset = -1;   // an id; one the card or this build does not have shows no name
         clampTo(s.voices, 1, cap::kLaneVoices);
         clampTo(s.priority, lim::kPrio.lo, lim::kPrio.hi);
         s.mute = s.mute ? 1 : 0;

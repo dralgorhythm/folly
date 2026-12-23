@@ -22,6 +22,12 @@ target_link_libraries(prism_translate PRIVATE cathode_ref_dsp)
 target_compile_definitions(prism_translate PRIVATE DBOY_OLD_SYNTH_GAPS=1 DBOY_COST_LEAN=1 DBOY_WTP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../content/data/wtp" DBOY_BANKS_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../content/data/banks/BANKS.NPK")
 target_compile_options(prism_translate PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
+# What a build before the factory's second range of preset numbers does with one (#1490): the old library code reads today's files. It links none of the reference's DSP.
+add_executable(old_build_presets_test app/test_old_build_presets.cpp ${REF}/src/app/Params.cpp ${REF}/src/engines/Cathode.cpp ../firmware/src/app/OldSynth.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp ${REF_ENGINES} ${FW_LANE_FX_SRCS})
+target_include_directories(old_build_presets_test PRIVATE ${REF}/src ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(old_build_presets_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME old_build_presets COMMAND old_build_presets_test)
+
 # The wave pyramids the reference reads (content/data/wtp, gitignored): tools/cathode_migrate.py makes them on first run.
 add_executable(wt_pyramid ${REF}/tools/wt_pyramid.cpp)
 target_link_libraries(wt_pyramid PRIVATE cathode_ref_dsp)

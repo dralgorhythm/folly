@@ -11,7 +11,8 @@ here can be done and undone on your own machine. Only the last section reaches t
 3. **The manual.** Take the `draft` line out of `web/manual/manual.md`. `python3 web/tools/make_manual_page.py --release` lists the pictures that have gone stale, and
    `--shots` draws them again. (Words cannot be missing by then: a new knob, message or gesture with none fails its own pull request.)
 4. **The credit's wording** follows how much of the code is still Nemesis's: run the count in `docs/RELEASE_LICENSING.md` (d) again.
-5. Commit all of it. A package made with uncommitted changes says so, and `release_check.py` refuses it.
+5. **How much there is of everything.** `tools/card_counts.py write` puts today's presets, samples, kits, Starters, cards and phrases where the docs name a number.
+6. Commit all of it. A package made with uncommitted changes says so, and `release_check.py` refuses it.
 
 ## Make
 

@@ -77,7 +77,7 @@ class Panel {
     int sliceCutFor_ = -1;             // the sample whose SENS or GRID moved: cut anew when the knob has stopped
     uint32_t sliceCutAt_ = 0;
     uint32_t loopKnobAt_ = 0;          // the last turn of a knob that moves a loop
-    static constexpr uint32_t kUncoverMs = 200, kSlidePictureMs = 13;   // (and how often a picture may start meanwhile: two tiles of it each)
+    static constexpr uint32_t kUncoverMs = 200, kSlidePictureMs = 13, kArriveMs = 120;   // (how often a picture may start meanwhile: two tiles of it each; how long the place then takes to be with the sound)
     mutable float uncovered_ = 1.0f;   // how much of it the last picture showed (Ui::uncovered)
     uint32_t uncoverAt_ = 0;
     int8_t uncoverWay_ = 0;

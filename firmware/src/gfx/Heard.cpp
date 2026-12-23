@@ -28,7 +28,7 @@ float share(float part, float ms) { return 1.0f - powf(1.0f - part, ms * 0.03f);
 
 }  // namespace
 
-Heard::Heard(uint32_t key, uint32_t nowMs, const uint8_t* now, const float* was, bool playing) {
+Heard::Heard(uint32_t key, uint32_t nowMs, const uint8_t* now, const float* was, bool playing, bool arrives) {
     Levels& l = levels();
     const uint32_t row = nowMs / kEveryMs;
     if (gWaves.key != key) {
@@ -43,6 +43,7 @@ Heard::Heard(uint32_t key, uint32_t nowMs, const uint8_t* now, const float* was,
         gRow = row;
     }
     dt_ = opened_ ? 33.0f : (float)(nowMs - gAtMs < 200u ? nowMs - gAtMs : 200u);
+    if (arrives && dt_ > 33.0f) dt_ = 33.0f;   // it goes on from the shape it stood in
     gAtMs = nowMs;
     if (now && dt_ > 0.0f) {
         constexpr int kLoud = (int)stepsOf(-48.0f);
@@ -52,7 +53,7 @@ Heard::Heard(uint32_t key, uint32_t nowMs, const uint8_t* now, const float* was,
         if (loud_) gLoudMs = nowMs;
         constexpr uint32_t kWaitMs = 3000;
         const float sinks = playing && nowMs - gLoudMs > kWaitMs ? 0.024f * dt_ * 256.0f : 0.0f;   // (12 dB a second)
-        const float up = share(0.75f, dt_), down = share(0.16f, dt_), restUp = share(0.10f, dt_), restDown = share(0.015f, dt_);
+        const float up = share(arrives ? 0.35f : 0.75f, dt_), down = share(0.16f, dt_), restUp = share(0.10f, dt_), restDown = share(0.015f, dt_);
         for (int i = 0; i < kPitches; ++i) {
             const float in = 256.0f * (float)now[i], at = (float)l.now[i];
             l.now[i] = (uint16_t)(at + (in - at) * (in > at ? up : down));

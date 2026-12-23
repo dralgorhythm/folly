@@ -113,7 +113,7 @@ static int cardPresets() {
     int n = 0;
     for (int k = 0; k < presetCount(); ++k) {
         const int id = presetIdAt(k);
-        n += id >= kPresetIdMin && (id < kPresetBuiltinFirst || id >= kPresetFirstUser);
+        n += presetIdOk(id);
     }
     return n;
 }
@@ -1635,6 +1635,38 @@ static void testShortWays() {
         r.tp.pat = 0;
         r.shiftKey(Key::Right);
         ok(r.tp.pat == 0 && r.toast() == "NO GROUND IS EMPTY", "with every Ground in use it says so and stays");
+    }
+    {   // a new part of the song (RowMode::roomForPart, addPart): an empty Ground no slot rests on, and a slot for it after the picked one
+        Rig r;
+        makeDemo(*r.pj);
+        for (int i = 1; i < kGrounds; ++i) makeGround(r.pj->grounds[i]);
+        const Ground one = r.pj->grounds[0], fresh = r.pj->grounds[1];
+        r.pj->rowLen = 0;
+        rowSlotInsert(*r.pj, 0, 0);
+        rowSlotInsert(*r.pj, 1, 1);   // a rest: Ground 2, empty
+        rowSlotInsert(*r.pj, 2, 0);
+        RowMode m(*r.ui);
+        r.key(Key::Lane);   // (the panel has seen this project: UNDO starts from it)
+        ok(m.roomForPart() == 2, "not the empty Ground the song rests on");
+        r.tp.playing = true; r.tp.nextPat = 2;
+        ok(m.roomForPart() == 3, "nor the one about to play");
+        r.tp.playing = false; r.tp.nextPat = -1;
+        const auto add = [&](int g) { r.ui->undoing().start(); r.ui->undoing().begin(r.sv.now); m.addPart(g, one, "PART"); r.ui->undoing().finish(); };   // (as a key's gesture)
+        add(2);
+        ok(!memcmp(&r.pj->grounds[2], &one, sizeof one) && r.pj->rowLen == 4 && r.pj->row[1].ground == 2 && r.pj->row[2].ground == 1 && m.cursor() == 1, "the part is there, its slot after the picked one, and picked");
+        r.key(Key::SongK);
+        ok(!memcmp(&r.pj->grounds[2], &fresh, sizeof one) && r.pj->rowLen == 3 && r.pj->row[1].ground == 1 && r.pj->row[2].ground == 0, "one UNDO takes back both");
+        r.pj->rowLen = 0;
+        add(m.roomForPart());
+        ok(r.pj->rowLen == 2 && r.pj->row[0].ground == 0 && r.pj->row[1].ground == 1 && m.cursor() == 1, "an empty song begins with the Ground on show");
+        r.key(Key::SongK);
+        ok(r.pj->rowLen == 0, "and one UNDO empties it again");
+        while (rowSlotInsert(*r.pj, 0, 0)) {}
+        const auto same = [&] { const std::vector<uint8_t> was((const uint8_t*)r.pj, (const uint8_t*)(r.pj + 1)); return m.roomForPart() < 0 && !memcmp(was.data(), (const void*)r.pj, was.size()); };
+        ok(same() && r.toast() == "SONG IS FULL", "a full song says so");
+        r.pj->rowLen = 1;
+        for (int i = 0; i < kGrounds; ++i) r.pj->grounds[i] = one;
+        ok(same() && r.toast() == "NO GROUND IS EMPTY", "with no Ground left it says so, and nothing changes");
     }
     {   // a card on the table and a held TEMP are not the Ground's: a copy has neither
         for (bool whole : {false, true}) {
@@ -3403,13 +3435,13 @@ static void testLaneDetail() {
     ok(all.detail == all.details && all.colourMask[all.detail] == 3 && all.engineMask[all.detail] != 0 && all.voices == 1, "at the bottom: every rung taken, one voice");
     app::makeSound(pj->sounds[1], core::unit::Drum, engines::paramsOf);
     ok(partDesc(*pj, 1).voiceAt[0] > 0.0f, "a DRUM lane is costed by its row");
-    {   // a lane's own effects (#1193) go before its voices, the dearest first, and one that costs nothing is no rung
+    {   // a lane's own effects (#1193) go before its voices, the dearest first and an amp last, and one that costs nothing is no rung
         cost::PartDesc parts[kSounds];
         for (int i = 0; i < kSounds; ++i) parts[i] = partDesc(*pj, i);
         const float dry = cost::partCost(parts[0]);
         const cost::PartDesc& p = parts[0];
         float units[cost::kLaneFx] = {0.5f, 2.8f, 0.7f};
-        cost::setSlots(parts[0], units, units);
+        cost::setSlots(parts[0], units, units, 0);
         ok(p.slotsHeld == 3 && p.slotsMask[1] == 2 && p.slotsMask[2] == 6 && p.slotsMask[3] == 7, "the dearest effect goes first, the cheapest last");
         ok(std::fabs(cost::partCost(p) - dry - 4.0f) < 1e-3f && p.slotsAt[3] == 0.0f, "they count while they are held, and not after");
         buildLadder(*pj, parts, lad);
@@ -3421,10 +3453,17 @@ static void testLaneDetail() {
         }
         ok(out == 3 && steal > last, "the ladder takes all three before the lane loses a voice");
         float two[cost::kLaneFx] = {0.5f, 0.0f, 0.7f};
-        cost::setSlots(parts[0], two, two);
+        cost::setSlots(parts[0], units, units, 2);
+        ok(p.slotsHeld == 3 && p.slotsMask[1] == 4 && p.slotsMask[2] == 5 && p.slotsMask[3] == 7, "but one marked `last` goes after the others, however dear");
+        fx::lane::Settings amped = {};
+        amped.rec[0].effect = core::unit::LaneAmp;
+        amped.rec[1].effect = core::unit::LaneRoom;
+        for (int k = 0; k < 2; ++k) fx::lane::defaults(*fx::lane::find(amped.rec[k].effect), amped.rec[k].v);
+        ok(fx::lane::unitsOf(amped).last == 1, "and that is what an amp is: it is the lane's sound (#1452)");
+        cost::setSlots(parts[0], two, two, 0);
         ok(p.slotsHeld == 2 && p.slotsMask[2] == 5, "one that costs nothing is left alone");
         const float amp[cost::kLaneFx] = {4.4f, 0.0f, 1.6f}, lite[cost::kLaneFx] = {1.2f, 0.0f, 1.6f};
-        cost::setSlots(parts[0], amp, lite);
+        cost::setSlots(parts[0], amp, lite, 0);
         ok(std::fabs(cost::partCost(p) - dry - 6.0f) < 1e-3f && p.slotsLiteMask == 1 && p.slotsMask[1] == 4, "an amp counts in full, and once it is lite a room is dearer");
         buildLadder(*pj, parts, lad);
         int litened = -1, firstOut = -1;
