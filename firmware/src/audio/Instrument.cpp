@@ -1080,7 +1080,8 @@ void Instrument::beginBlock() {
 // at once while the pool has any, else as soon as an old one is emptied.
 void Instrument::laySlots() {
     if (fxHoldReq_) return;   // (clearFx, in the main loop, has them)
-    const uint32_t off = pj_->grounds[tp_->pat < app::kGrounds ? tp_->pat : 0].laneFxOff;
+    uint32_t off = pj_->grounds[tp_->pat < app::kGrounds ? tp_->pat : 0].laneFxOff;
+    if (tp_->songKit.on) off &= ~app::v10::marksLost(tp_->songKit.lanes);   // (the song's kit has another effect there: the mark rests, as that one's locks do)
     if (off != slotsOff_) {   // another Ground, or SHIFT + the three bars
         for (int l = 0; l < kSounds; ++l) if (((off ^ slotsOff_) >> (l * cap::kLaneFx)) & ((1u << cap::kLaneFx) - 1)) slotsMoved_ |= 1u << l;
         slotsOff_ = off;
