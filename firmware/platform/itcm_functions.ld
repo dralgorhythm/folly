@@ -53,7 +53,7 @@
 *(.text._ZN5audio7Sampler6renderEPfS1_i)
 *(.text._ZN5audio7Sampler8renderAsILi0EEEvRNS0_5VoiceEPfS4_i)
 *(.text._ZN5audio7makeHitEPA8_KsPKN3app4LockEiifRKNS3_9SampleLibEdRNS_9SampleHitEi)
-*(.text._ZN5audio8Loudness4takeEPKfS2_if)
+*(.text._ZN5audio8Loudness4takeIZNS_10Instrument8hearSongEPKfS4_iEUlvE_EEbS4_S4_ifRKT_)
 *(.text._ZN5audioL10settleLoopERNS_9SampleHitE)
 *(.text._ZN5wmath6sinQ15Em)
 *(.text._ZN6worlds9fireflies10ladderBarsEh)
