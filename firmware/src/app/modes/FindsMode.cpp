@@ -8,7 +8,7 @@
 namespace app {
 namespace {
 
-constexpr const char* kPlaces[] = {"BEACH"};
+constexpr const char* kPlaces[] = {"BEACH", "VILLAGE"};
 static_assert(sizeof(kPlaces) / sizeof(kPlaces[0]) == (size_t)FindPlace::Count, "a name for each place");
 
 constexpr float kPi = 3.14159265f;
@@ -26,14 +26,6 @@ float struck(float s) {
     return kFull + u * 0.5f + kSlows / (2.0f * kPi) * sinf(kPi * u / kSlows);
 }
 
-struct Span { int first, n; };
-Span rowsIn(FindPlace p) {   // a place's rows stand together
-    Span s{0, 0};
-    for (int i = 0; i < kFinds; ++i)
-        if (kFindRows[i].place == p && !s.n++) s.first = i;
-    return s;
-}
-
 }  // namespace
 
 void FindsMode::bindings(Bind b[8]) const {   // count-ok: ModeController's eight knobs
@@ -46,16 +38,13 @@ bool FindsMode::describe(const Bind& b, int, Cell& c) const {
     if (b.id == Where) {
         c.label.add("PLACE");
         c.value.add(kPlaces[(int)at]);
-        constexpr int kPlaceCount = (int)FindPlace::Count;
-        if (kPlaceCount == 1) c.ro = true;   // (nowhere else to go yet)
-        else c.bar = (float)at / (float)(kPlaceCount > 1 ? kPlaceCount - 1 : 1);
+        c.bar = (float)at / (float)((int)FindPlace::Count - 1);
         return true;
     }
     if (b.id != Which) return false;
-    const Span s = rowsIn(at);
     c.label.add("FIND");
     c.value.add(kFindRows[row_].name);
-    c.bar = (float)(row_ - s.first) / (float)(s.n - 1);
+    c.bar = (float)(row_ - firstOf(at)) / (float)(kFindsAPlace - 1);
     return true;
 }
 
@@ -63,9 +52,8 @@ bool FindsMode::place(const Bind& b, int& value, int& lo, int& hi) const {
     lo = 0;
     if (b.id == Where) { value = (int)kFindRows[row_].place; hi = (int)FindPlace::Count - 1; return true; }
     if (b.id != Which) return false;
-    const Span s = rowsIn(kFindRows[row_].place);
-    value = row_ - s.first;
-    hi = s.n - 1;
+    value = row_ - firstOf(kFindRows[row_].place);
+    hi = kFindsAPlace - 1;
     return true;
 }
 
@@ -73,12 +61,12 @@ bool FindsMode::apply(const Bind& b, int d) {
     const int at = (int)kFindRows[row_].place;
     if (b.id == Where) {
         const int to = clampi(at + (d > 0 ? 1 : -1), 0, (int)FindPlace::Count - 1);
-        if (to != at) pick(rowsIn((FindPlace)to).first);
+        if (to != at) pick(firstOf((FindPlace)to));
         return true;
     }
     if (b.id != Which) return false;
-    const Span s = rowsIn((FindPlace)at);
-    pick(clampi(row_ + (d > 0 ? 1 : -1), s.first, s.first + s.n - 1));
+    const int first = firstOf((FindPlace)at);
+    pick(clampi(row_ + (d > 0 ? 1 : -1), first, first + kFindsAPlace - 1));
     return true;
 }
 
@@ -107,7 +95,7 @@ void FindsMode::turnedUp(int row, uint32_t now, bool seen) {
 
 float FindsMode::turns(int row, uint32_t now) const {
     constexpr float kApart = 2.5f;
-    return (float)(now - openedAt_) * 0.001f + kRound - kApart * (float)(row - rowsIn(kFindRows[row].place).first);
+    return (float)(now - openedAt_) * 0.001f + kRound - kApart * (float)(row % kFindsAPlace);
 }
 
 float FindsMode::clockOf(int row, uint32_t now) const {
