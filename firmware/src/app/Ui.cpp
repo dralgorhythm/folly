@@ -549,6 +549,7 @@ void Ui::turn(int enc, int detents) {
     if (took == Temp::Taken && c.bar >= 0.0f && homeCount_ < cap::kTempEdits && !homeOf(b[enc]))
         homes_[homeCount_++] = {b[enc], ps.mode, (int8_t)face(), (int8_t)ps.sel, c.bar < 1.0f ? c.bar : 1.0f};
     if (lists) pictureLater(enc, was);
+    if (visit && temp_.byHand()) say(Toast::ChoicesStay);
     dirty();
 }
 
@@ -2318,10 +2319,12 @@ void Ui::toldLane(const Undo::Tag& t, bool again, const uint32_t* before) {
 void Ui::pressLayer(int i) {
     if (ps.mode == Mode::Mixer && ps.shift) { soloLane(i); return; }
     if (onKnock()) { if (!ps.shift) knockKey(i); else selectLane(i); return; }
+    const bool joins = ps.mode == Mode::Fx && !slotPages_.choosing() && !ps.lockOn && lanesHeld_ >> ps.sel & 1;   // (another key on top: the effect on show is the one they turn together)
     if (ps.mode == Mode::Mixer || ps.mode == Mode::Fx) lanesHeld_ |= (uint16_t)(1u << i);
     if (PanelState::modePlaysLanes(ps.mode)) {   // (design L9) a lane key plays its sound and selects the lane; SHIFT + key selects it silently
         if (!ps.shift && !(ps.mode == Mode::Mixer && tp_.playing)) playLane(i);   // (MIX: lanes are held to balance them, and that must not strike them over the song)
-        selectLane(i);
+        if (!joins) selectLane(i);
+        else if (!(slotPages_.holders() >> i & 1)) say(Toast::LaneHasNone, slotPages_.desc()->name, i + 1);
         return;
     }
     if (ps.mode == Mode::Step) {
@@ -2651,7 +2654,12 @@ void Ui::layerUp(int i) {
         tp_.live.push(h);
     }
     if (showTook(kShowLanes + i, false)) return;
-    if (lanesHeld_ >> i & 1) { lanesHeld_ &= (uint16_t)~(1u << i); press(); dirty(); }   // (what turns next is another gesture)
+    if (lanesHeld_ >> i & 1) {
+        lanesHeld_ &= (uint16_t)~(1u << i);
+        press();   // (what turns next is another gesture)
+        if (ps.mode == Mode::Fx && i == ps.sel && lanesHeld_) selectLane(__builtin_ctz(lanesHeld_));   // (the lane on show is one that is held)
+        dirty();
+    }
     for (int s = 0; s < cap::kSendSlots; ++s) {   // a held throw ends with its key (a latched one stays)
         const uint32_t bit = 1u << i;
         if (!(throws_.held[s] & bit)) continue;

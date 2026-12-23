@@ -29,6 +29,7 @@ class Picker {
 
     // What was there to begin with, as it was then, whatever has become of it since
     const Held* first() const { return on_ ? &first_ : nullptr; }
+    int cameTo() const { return came_; }
     bool came(int place) const { return on_ && place == came_; }
     const Held* kept(int place) const { return on_ && has_ >> place & 1 ? &held_[place] : nullptr; }
     void keep(int place, const Held& h) { held_[place] = h; has_ |= 1u << place; }
