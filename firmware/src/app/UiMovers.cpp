@@ -77,12 +77,13 @@ void Ui::aimTurn(int enc, const Bind& bd, int d, const char* name) {
     dirty();
     if (i < 0) { say(Toast::MoversBusy); return; }
     const Mover m = moversMode_.mover(i);
-    Text t;
+    Text t, what;
     moversMode_.sourceName(m.source, t);
     t.add(" TO ");
-    moversMode_.targetName(m.target, t);
-    t.ch(' ');
-    moversMode_.depthText(m, t);
+    moversMode_.targetName(m.target, what);
+    what.ch(' ');
+    moversMode_.depthText(m, what);
+    if (t.n + what.n > kToastNameMax) t = what; else t.add(what.c_str());   // (how far is what the hand is turning: what moves it gives way)
     say(Toast::MoverAimed, t.c_str());
 }
 
