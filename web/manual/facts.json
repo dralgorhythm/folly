@@ -345,7 +345,7 @@
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Blown Fuse", "line": "It was loud. Then it was dark. Then loud.", "plain": "Distorted slap bass, fuzz organ, Traffic on A. 122 BPM."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Kite Season", "line": "Let out more string.", "plain": "Every lane drifts by itself. Constellation on A. 112 BPM."},
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Lemon Soda", "line": "Shake it first.", "plain": "Synth-pop that skips, in A major. Tombola on A. 148 BPM."},
-  {"suit": "Starter", "slot": "", "bars": 0, "name": "Long Cable", "line": "Plug it into everything.", "plain": "Dub. Every lane has its own effects. Sandpile on A. 76 BPM."}
+  {"suit": "Starter", "slot": "", "bars": 0, "name": "Long Cable", "line": "Plug it into everything.", "plain": "Dub, through all six lane effects. Sandpile on A. 76 BPM."}
 ],
 "errors": {
   "EffectsAllTaken": "ALL # EFFECTS TAKEN: @",
