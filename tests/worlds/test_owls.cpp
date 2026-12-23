@@ -364,7 +364,20 @@ void testEveryStopIsSeen() {
 void testWhySilent() {
     const auto why = [](const Set& s, uint8_t ch, uint8_t cycle) { const char* w = owls::kDesc.why(knobsOf(s).v, ch, cycle); return std::string(w ? w : ""); };
     CHECK(why({1, 0, kFair, 1}, kTawny, 0) == "ASLEEP: AWAKE 3" && why({1, 0, kFair, 1}, kLongEar, 1).empty() && why({}, kNoChannel, 0).empty(), "a sleeping owl says which AWAKE wakes it");
-    CHECK(!why({2, 0, kFair, 1}, kBarn, 1).empty() && why({2, 0, kFair, 1}, kBarn, 2).empty() && !why({3, 0, kFair, 1}, kBarn, 2).empty(), "a CYCLE shorter than both turns says so");
+    // The title's reason is true whatever the lane plays, and an owl that no lane can make sing has one
+    int silent = 0;
+    for (uint8_t cycle = 0; cycle <= cap::kGroundBars; ++cycle)
+        for (int t = 0; t < stopsOf(kTurn); ++t) for (int w = 0; w < stopsOf(kWait); ++w) for (int m = 0; m < stopsOf(kManners); ++m) for (int n = 0; n < kChannels; ++n) {
+            const Set s = {t, w, m, n};
+            int sang[kChannels] = {};
+            for (const Lane& l : lanes()) for (const groove::Hit& h : run(knobsOf(s).v, l.in, kSeed[0], 0, cycle).hits) ++sang[h.channel];
+            for (uint8_t o = 0; o < kChannels; ++o) {
+                CHECK(!sang[o] == !why(s, o, cycle).empty(), "CYCLE %d, turn %d wait %d manners %d, %d awake: owl %d sang %d, and the title says \"%s\"", cycle, t, w, m, n + 1, o, sang[o], why(s, o, cycle).c_str());
+                silent += !sang[o];
+            }
+        }
+    printf("  %d silences, each with its reason in the title\n", silent);
+    CHECK(!why({2, 0, kFair, 1}, kBarn, 1).empty() && why({2, 0, kFair, 1}, kBarn, 2).empty() && !why({3, 0, kFair, 1}, kBarn, 2).empty(), "a CYCLE that ends with your turn says so");
 }
 
 uint64_t hashOf(const Hits& hs) {   // FNV-1a over every hit of a run

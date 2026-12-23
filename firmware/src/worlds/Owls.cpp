@@ -237,7 +237,8 @@ DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
 DBOY_COLD const char* why(const uint8_t* knobs, uint8_t channel, uint8_t cycle) {
     static constexpr const char* kAsleep[kChannels] = {nullptr, "ASLEEP: AWAKE 2", "ASLEEP: AWAKE 3", "ASLEEP: AWAKE 4"};
     if (channel < kChannels && channel > stopAt(kAwake, knobs[kAwake])) return kAsleep[channel];
-    return cycle && cycle * (int)kTicksPerBar < 2 * turnTicks(stopAt(kTurn, knobs[kTurn])) ? "CYCLE CUTS THEM OFF" : nullptr;
+    const uint8_t set = (uint8_t)(stopAt(kTurn, knobs[kTurn]) | stopAt(kWait, knobs[kWait]) << 2);
+    return cycle && cycle * (int)kTicksPerBar <= startOf(set, channel < kChannels ? channel : kBarn) ? "CYCLE CUTS THEM OFF" : nullptr;   // back at the start before this owl's turn comes
 }
 
 const WorldDesc kDesc = {

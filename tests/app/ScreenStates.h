@@ -767,6 +767,8 @@ inline const ScreenStateList& screenStates() {
         {"world_traffic", [](Rig& r) { r.starter("S08", 1, 8 * 375); }},
         // choosing (B10): over the scene playing; a slot's first world on a lane of steps, which three bars will give it; one that hears a lane
         {"world_owls", [](Rig& r) { owlsAt(r, worlds::owls::kFirstAnswer); r.play(5 * 375); }},   // your two beats said, theirs begun
+        {"world_owls_asleep", [](Rig& r) { owlsAt(r, worlds::owls::kFirstAnswer); r.pj->grounds[0].worlds[0].knobs[worlds::owls::kAwake] = 0; r.ui->layerDown(7); r.ui->layerUp(7); r.play(5 * 375); }},   // LITTLE's lane: the title says what wakes it
+        {"world_owls_cut", [](Rig& r) { owlsAt(r, worlds::owls::kFirstAnswer); r.pj->grounds[0].worlds[0].knobs[worlds::owls::kTurn] = 127; r.pj->grounds[0].worlds[0].cycle = 1; r.play(5 * 375); }},   // CYCLE ends before their turn
         {"world_choose", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); r.key(Key::Spare); }},
         {"world_choose_new", [](Rig& r) { r.key(Key::Osc1); for (int i = 0; i < 7; ++i) r.ui->turn(0, 1); r.rests(); r.ui->turn(1, 1); r.rests(); }},
         {"world_choose_hears", [](Rig& r) { r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Osc1); r.ui->turn(0, 1); r.ui->turn(0, 1); r.rests(); }},

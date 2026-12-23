@@ -36,6 +36,9 @@
 // must not assume heard hits line up with the transport tick it is given.
 // Host rules that follow (the sequencer's, not a world's): a slot that another slot hears runs at least
 // as far ahead as its listener; and a change of lead lands on a bar line, never mid-bar.
+//
+// What a row may add for its page (WorldDesc, null or 0 where a world has no use for it): `stop`, the settings of a knob; `glides`, which of
+// those a face sees move between two settings; `why`, the reason a channel is silent, held by its test to be true of every setting.
 #pragma once
 #include <stdint.h>
 
