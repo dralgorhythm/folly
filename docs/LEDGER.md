@@ -138,11 +138,11 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.delay | 3195 | DELAY, DIGITAL, an eighth dotted, WET at a half: one mono int16 line, with the lane's host (the dry kept, WET, the watch for silence) |
 | fx.lane.delay.tape | 3707 | the same on TAPE: wow, flutter and the soft clip in the loop |
 | fx.lane.delay.lores | 3419 | the same on LORES: held samples and steps in the loop |
-| fx.lane.room | 5260 | ROOM at half the rate: three diffusers, four lines through a Hadamard, two diffusers in the loop |
-| fx.lane.chorus | 3428 | CHORUS: one line read at two moving points, FEEDBACK and TONE |
-| fx.lane.crush | 2387 | CRUSH in stereo: held samples, steps that follow the lane's level, TONE, loudness kept |
+| fx.lane.room | 5808 | ROOM at half the rate: three diffusers, four lines through a Hadamard, two diffusers in the loop |
+| fx.lane.chorus | 3568 | CHORUS: one line read at two moving points, FEEDBACK and TONE |
+| fx.lane.crush | 2584 | CRUSH in stereo: held samples, steps that follow the lane's level, TONE, loudness kept |
 | fx.lane.clear | 712 | a line that held an old sound, 2 KB of it cleared a block, 64 blocks for a whole one |
-| fx.lane.three | 10066 | CRUSH, DELAY and ROOM in a row on one lane, the fullest a lane gets of these |
+| fx.lane.three | 10911 | CRUSH, DELAY and ROOM in a row on one lane, the fullest a lane gets of these |
 | fx.comp | 1894 | FxComp, -18 dB, 4:1: one gain every 8 samples with MIX and MAKEUP in it (was 4870 on CompEffect, in part in double) |
 | fx.amp | 24987 | FxAmp, crunch, drive 0.5 |
 | fx.amp.first | 35227 | FxAmp's first block after a reset or model change (B16: one refresh, was ~89k local) |
