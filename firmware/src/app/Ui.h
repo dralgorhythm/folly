@@ -151,6 +151,8 @@ class Ui : public Panel, public ViewSource {
     void easedPage(int16_t* v, int page) const;   // ... a sampler's page's
     void easedColour(int16_t* v) const;           // ... a lane's COLOUR
     void easedFx(int16_t* v, int n, int view) const;   // ... and an effect's
+    void easedWorld(worlds::SlotView& v) const override;
+    const WorldMode& worldPage() const { return worldMode_; }
     gfx::page::StonesSeen& stonesSeen() const { return stones_; }
     gfx::Moves moves() const override { return moves_.at(clock_.nowMs()); }
     bool worldTurning() const override { return turnEnc_ >= 0 && turnEnc_ < cap::kWorldKnobs; }

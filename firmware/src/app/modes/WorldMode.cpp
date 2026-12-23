@@ -29,6 +29,7 @@ bool played(const Ground& g, int slot) {
     for (const LaneHead& l : g.lanes) if (l.source == SRC_WORLD && l.world == slot) return true;
     return false;
 }
+bool visits(int16_t id) { return id == WorldMode::Type || id == WorldMode::Preset || id == WorldMode::Seed || id == WorldMode::Hears; }   // the knobs that choose
 }  // namespace
 
 void describeChannel(const Ground& g, const LaneHead& l, Cell& c) {
@@ -56,6 +57,7 @@ void WorldMode::entered() {
     slot_ = (int8_t)ownSlot(p_.lane());
     forLane_ = (int8_t)p_.ps.sel;
     choose_ = false;
+    pick_.end();
 }
 
 int WorldMode::slot() const { return forLane_ == p_.ps.sel ? slot_ : ownSlot(p_.lane()); }
@@ -78,14 +80,102 @@ int WorldMode::hearable(int from, int dir) const {
     return -1;
 }
 
+WorldMode::Held WorldMode::heldOf(const WorldSetup& w) {
+    Held h;
+    memcpy(h.knobs, w.knobs, sizeof(h.knobs));
+    h.shyMischief = w.shyMischief;
+    return h;
+}
+
+void WorldMode::open() {
+    if (pick_.on()) return;
+    const WorldSetup& w = p_.pattern().worlds[slot()];
+    pick_.begin(worlds::placeOf(w.type), heldOf(w));
+    pickGround_ = (int8_t)p_.transport().pat;
+    pickSlot_ = (int8_t)slot();
+    pickType_ = w.type;
+    choice_ = Type;
+}
+
+void WorldMode::settle() {
+    if (!pick_.on()) return;
+    if (p_.ps.mode != Mode::World || pickGround_ != p_.transport().pat || pickSlot_ != slot() || pickType_ != p_.pattern().worlds[slot()].type) pick_.end();
+    else if (pick_.due(p_.clock().nowMs())) rest();
+}
+
+void WorldMode::rest() {
+    if (!pick_.turning()) return;
+    const WorldSetup& w = p_.pattern().worlds[slot()];
+    const int from = worlds::placeOf(w.type), to = pick_.land();
+    p_.dirty();
+    if (to == from) return;
+    pick_.keep(from, heldOf(w));
+    choose(to);
+    pickType_ = w.type;
+    p_.undoing().more();
+    p_.uncovers(to > from ? 1 : -1);
+}
+
+uint32_t WorldMode::visit(const Bind& b) const { return visits(b.id) ? pick_.visit() : 0; }
+
+const worlds::WorldDesc* WorldMode::coming(Held& h) const {
+    const WorldSetup& w = p_.pattern().worlds[slot()];
+    h = heldOf(w);
+    if (!pick_.turning()) return worlds::find(w.type);
+    const int place = pick_.at(0);
+    const worlds::WorldDesc* d = worlds::atPlace(place);
+    if (const Held* const k = pick_.kept(place)) h = *k;
+    else if (d) for (int k = 0; k < cap::kWorldKnobs && k < worlds::kKnobs; ++k) h.knobs[k] = d->knob[k].def;
+    return d;
+}
+
+WorldMode::Presets WorldMode::presets() const {
+    Held h;
+    const worlds::WorldDesc* d = coming(h);
+    if (!d) return {0, -1, false};
+    const int place = worlds::placeOf(d->id), at = worlds::presetOf(*d, h.knobs);
+    const Held* const first = pick_.came(place) ? pick_.first() : nullptr;
+    const bool own = first && worlds::presetOf(*d, first->knobs) < 0;
+    return {d->presets + own, at >= 0 ? at + own : own && !memcmp(first->knobs, h.knobs, sizeof(h.knobs)) ? 0 : -1, own};
+}
+
+Choices WorldMode::choices() const {
+    Choices c;
+    if (choice_ == Preset) {
+        const Presets s = presets();
+        Held h;
+        const worlds::WorldDesc* d = coming(h);
+        c.n = s.n;
+        c.on = s.at;
+        if (d && pick_.came(worlds::placeOf(d->id))) c.came = s.own ? 0 : worlds::presetOf(*d, pick_.first()->knobs);
+        return c;
+    }
+    c.n = worlds::places() + 1;
+    c.on = pick_.at(worlds::placeOf(p_.pattern().worlds[slot()].type));
+    for (int i = 0; i < c.n; ++i) if (pick_.came(i)) c.came = i;
+    return c;
+}
+
+const char* WorldMode::choiceName(int i) const {
+    if (choice_ != Preset) return i ? worlds::atPlace(i)->name : "EMPTY";
+    Held h;
+    const worlds::WorldDesc* d = coming(h);
+    const bool own = presets().own;
+    return own && !i ? "YOUR OWN" : d->preset[i - own].name;
+}
+
 void WorldMode::choose(int place) {
     WorldSetup& w = p_.pattern().worlds[slot()];
     const worlds::WorldDesc* d = worlds::atPlace(place);
+    const Held* const was = pick_.kept(place);
     choose_ = true;
-    w.type = d ? d->id : core::kNoUnit;
-    w.shyMischief = 0;
+    {
+        const AudioHold hold(p_.engine());   // (a world and its settings change together)
+        w.type = d ? d->id : core::kNoUnit;
+        w.shyMischief = was ? was->shyMischief : (uint8_t)0;
+        if (d) for (int k = 0; k < cap::kWorldKnobs && k < worlds::kKnobs; ++k) w.knobs[k] = was ? was->knobs[k] : d->knob[k].def;
+    }
     if (!d) return;
-    for (int k = 0; k < cap::kWorldKnobs && k < worlds::kKnobs; ++k) w.knobs[k] = d->knob[k].def;
     if (d->ear != worlds::Ear::Needs || w.hear < cap::kLanes) return;
     for (int l = hearable(-1, 1); l >= 0; l = hearable(l, 1))   // silent until it hears something: the first lane that plays
         if (lanePlaysOn(p_.project(), p_.pattern(), l) && !laneMuted(p_.project(), p_.transport(), l)) { w.hear = (uint8_t)l; return; }
@@ -99,6 +189,7 @@ void WorldMode::done() {
     const worlds::WorldDesc* d = worlds::find(g.worlds[s].type);
     if (!d) { p_.say(Toast::NoWorldInSlot); return; }
     choose_ = false;
+    pick_.end();
     if (li < 0) return;
     Str<40> lab;
     lab.add("WORLD ON LANE ").num(li + 1);
@@ -156,17 +247,25 @@ bool WorldMode::describe(const Bind& bd, int, Cell& c) const {
             c.bar = gridStop(w.grid) / (float)(kGridCount - 1);
             return true;
         case Channel: describeChannel(p_.pattern(), laneTaps() ? p_.lane() : LaneHead{}, c); return true;
-        case Type:
+        case Type: {   // (the names go ahead of the world: coming)
+            Held h;
+            const worlds::WorldDesc* n = coming(h);
+            const int at = n ? worlds::placeOf(n->id) : 0;
             c.label.add("WORLD");
-            c.value.add(d ? d->name : "NONE");
-            c.bar = worlds::placeOf(w.type) / (float)worlds::places();
+            c.value.add(n ? n->name : "EMPTY");
+            if (at) countTag(c.tag, at, worlds::places());
+            c.bar = at / (float)worlds::places();
             return true;
+        }
         case Preset: {
+            Held h;
+            const worlds::WorldDesc* n = coming(h);
             c.label.add("PRESET");
-            if (!d) { c.value.add("-"); c.dis = true; c.why = Toast::NoWorldInSlot; return true; }
-            const int at = worlds::presetOf(*d, w.knobs);
-            c.value.add(at >= 0 ? d->preset[at].name : "YOUR OWN");
-            c.bar = at > 0 && d->presets > 1 ? at / (float)(d->presets - 1) : 0.0f;
+            if (!n) { c.value.add("-"); c.dis = true; c.why = Toast::NoWorldInSlot; return true; }
+            const Presets s = presets();
+            c.value.add(s.at >= s.own ? n->preset[s.at - s.own].name : "YOUR OWN");
+            if (s.at >= 0) countTag(c.tag, s.at + 1, s.n);
+            c.bar = s.at > 0 && s.n > 1 ? s.at / (float)(s.n - 1) : 0.0f;
             return true;
         }
         case Seed:
@@ -201,12 +300,11 @@ bool WorldMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case Quantize: value = w.quantize; hi = lim::kQuantize.hi; return true;
         case Grid: value = gridStop(w.grid); hi = kGridCount - 1; return true;
         case Channel: return laneTaps() && placeChannel(p_.pattern(), p_.lane(), value, hi);
-        case Type: value = worlds::placeOf(w.type); hi = worlds::places(); return true;
+        case Type: value = pick_.at(worlds::placeOf(w.type)); hi = worlds::places(); return true;
         case Preset: {
-            const worlds::WorldDesc* d = worlds::find(w.type);
-            if (!d || !d->presets) return false;
-            const int at = worlds::presetOf(*d, w.knobs);
-            value = at < 0 ? 0 : at; hi = d->presets - 1; return true;
+            const Presets s = presets();
+            if (!s.n) return false;
+            value = s.at < 0 ? 0 : s.at; hi = s.n - 1; return true;
         }
         case Hears: {
             const worlds::WorldDesc* d = worlds::find(w.type);
@@ -219,6 +317,11 @@ bool WorldMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
 
 bool WorldMode::apply(const Bind& bd, int d) {
     WorldSetup& w = p_.pattern().worlds[slot()];
+    if (choosing() && visits(bd.id)) {
+        open();
+        if (bd.id != Type) rest();   // (its knobs are those of the world that is there)
+        if (bd.id == Type || bd.id == Preset) choice_ = bd.id;
+    }
     const auto turn = [d](uint8_t& v, int lo, int hi) { v = (uint8_t)clampi(v + d, lo, hi); };
     switch (bd.id) {
         case WorldKnob: {   // from one setting to the next (World.h KnobStop): one a detent where they are few
@@ -237,17 +340,20 @@ bool WorldMode::apply(const Bind& bd, int d) {
         case Quantize: turn(w.quantize, lim::kQuantize.lo, lim::kQuantize.hi); return true;
         case Grid: w.grid = kGridStops[clampi(gridStop(w.grid) + (d > 0 ? 1 : -1), 0, kGridCount - 1)]; return true;
         case Channel: if (laneTaps()) turnChannel(p_.pattern(), p_.lane(), d); return true;
-        case Type: {   // (the sequencer starts another world on the bar line; the page shows it at once)
-            const int from = worlds::placeOf(w.type), to = clampi(from + (d > 0 ? 1 : -1), 0, worlds::places());
-            if (to != from) choose(to);
+        case Type: {   // (the sequencer starts another world on the bar line; the page shows it as soon as it is there)
+            const int from = pick_.at(worlds::placeOf(w.type)), to = clampi(from + (d > 0 ? 1 : -1), 0, worlds::places());
+            if (to == from) return true;
+            pick_.turn(to, p_.clock().nowMs());
+            choose_ = true;   // (an empty slot goes on choosing once it holds something)
             return true;
         }
         case Preset: {
             const worlds::WorldDesc* desc = worlds::find(w.type);
             if (!desc || !desc->presets) return true;
-            const int at = worlds::presetOf(*desc, w.knobs), last = desc->presets - 1;
-            const int to = at < 0 ? (d > 0 ? 0 : last) : clampi(at + (d > 0 ? 1 : -1), 0, last);
-            memcpy(w.knobs, desc->preset[to].knobs, sizeof(w.knobs));
+            const Presets s = presets();
+            const int to = s.at < 0 ? (d > 0 ? 0 : s.n - 1) : clampi(s.at + (d > 0 ? 1 : -1), 0, s.n - 1);
+            const AudioHold hold(p_.engine());   // (all four change together)
+            memcpy(w.knobs, s.own && !to ? pick_.first()->knobs : desc->preset[to - s.own].knobs, sizeof(w.knobs));
             return true;
         }
         case Seed: w.seed += (uint32_t)d; return true;   // (a new seed restarts the world on the bar line)
@@ -267,7 +373,7 @@ bool WorldMode::apply(const Bind& bd, int d) {
 bool WorldMode::key(Key k) {
     if (k == Key::Ok) {
         if (choosing()) done();
-        else choose_ = true;
+        else { choose_ = true; open(); }
         return true;
     }
     if (k != Key::Left && k != Key::Right) return false;

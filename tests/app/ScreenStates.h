@@ -196,6 +196,7 @@ struct Rig {
     // playing, `ms` after lane `lane` sounded
     void struckLane(int lane, uint32_t ms) { tp.playing = 1; tp.hitAtMs[lane] = sv.now; sv.now += ms; }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
+    void rests() { for (int i = 0; i < 20; ++i) { sv.now += 33; ui->tick(); } }   // the hand: what waits for it lands, and is there
     void muteKeys(std::initializer_list<int> lanes) {   // left M held, these lanes tapped
         ui->keyDown(Key::Mute); sv.now += 300; ui->tick();
         for (int l : lanes) { ui->layerDown(l); ui->layerUp(l); }
@@ -747,8 +748,8 @@ inline const ScreenStateList& screenStates() {
         {"world_traffic", [](Rig& r) { r.starter("S08", 1, 8 * 375); }},
         // choosing (B10): over the scene playing; a slot's first world on a lane of steps, which three bars will give it; one that hears a lane
         {"world_choose", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.play(4 * 375); r.key(Key::Osc1); r.key(Key::Ok); }},
-        {"world_choose_new", [](Rig& r) { r.key(Key::Osc1); for (int i = 0; i < 7; ++i) r.ui->turn(0, 1); r.ui->turn(1, 1); }},
-        {"world_choose_hears", [](Rig& r) { r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Osc1); r.ui->turn(0, 1); r.ui->turn(0, 1); }},
+        {"world_choose_new", [](Rig& r) { r.key(Key::Osc1); for (int i = 0; i < 7; ++i) r.ui->turn(0, 1); r.rests(); r.ui->turn(1, 1); r.rests(); }},
+        {"world_choose_hears", [](Rig& r) { r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Osc1); r.ui->turn(0, 1); r.ui->turn(0, 1); r.rests(); }},
         // MOD (W100): four movers at work, all of them at rest, and the one turned last opened: a sweep slower than a bar, and a run from each hit
         {"movers", [](Rig& r) { fourMovers(r); r.key(Key::Amp); playMovers(r, 5 * 375 + 180); }},
         {"movers_rest", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Amp); }},

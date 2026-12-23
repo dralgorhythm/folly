@@ -457,6 +457,7 @@ int main() {
         ok(h.channel == 1 && std::string(c.value.c_str()) == "FLY 2", "CHANNEL turns the lane's, named by the world");
         // CHOOSE on the WORLD page (B10)
         WorldMode wm(panel);
+        const auto pick = [&](int d) { wm.apply(bindAt(wm, 0), d); wm.rest(); };   // a click, and the hand rests
         w.type = core::kNoUnit;
         w.hear = kHearNone;
         h.source = SRC_STEPS;
@@ -464,9 +465,9 @@ int main() {
         ok(wm.choosing() && bindAt(wm, 0).id == WorldMode::Type && bindAt(wm, 3).id == WorldMode::Hears, "an empty slot is choosing: WORLD PRESET SEED HEARS");
         wm.key(Key::Ok);
         ok(wm.choosing() && h.source == SRC_STEPS, "three bars with no world changes nothing");
-        wm.apply(bindAt(wm, 0), 1);
+        pick(1);
         const worlds::WorldDesc* d = worlds::find(w.type);
-        ok(d && d->id == core::unit::Fireflies && w.knobs[0] == d->knob[0].def && wm.choosing(), "WORLD from NONE takes the first world that plays, at its knob defaults");
+        ok(d && d->id == core::unit::Fireflies && w.knobs[0] == d->knob[0].def && wm.choosing(), "WORLD from EMPTY takes the first world that plays, at its knob defaults");
         int offered = 1;   // (that first one)
         int named = 0;
         bool transport = false;
@@ -479,7 +480,7 @@ int main() {
                 named += worlds::presetOf(*d, w.knobs) == k;
                 if (std::string(d->preset[k].name) == "Landslide") ok(!memcmp(w.knobs, d->preset[k].knobs, sizeof(w.knobs)), "Landslide is reached from the panel");
             }
-            wm.apply(bindAt(wm, 0), 1);
+            pick(1);
             offered += w.type != was;
             transport |= w.type == core::unit::Transport;
             if (w.type == was) break;
@@ -487,7 +488,7 @@ int main() {
         ok(!transport && offered == worlds::count() - 1, "WORLD offers every world but world zero, which plays nothing (B3)");
         ok(named == 32, "and every preset of each: " + std::to_string(named));   // count-ok: eight worlds of four
         int value = 0, lo = 0, hi = 0;
-        ok(wm.place(bindAt(wm, 0), value, lo, hi) && value == hi && hi == offered, "its place runs from NONE to the last world");
+        ok(wm.place(bindAt(wm, 0), value, lo, hi) && value == hi && hi == offered, "its place runs from EMPTY to the last world");
         Bind own = bindAt(wm, 0);
         own.id = WorldMode::WorldKnob;
         own.arg = 0;
@@ -510,7 +511,7 @@ int main() {
         wm.apply(bindAt(wm, 5), 1);
         ok(w.mischief == 1 && !w.shyMischief, "turned up from 0 it is today's");
         w.shyMischief = 1;
-        while (w.type != core::unit::Aftershock) wm.apply(bindAt(wm, 0), -1);
+        while (w.type != core::unit::Aftershock) pick(-1);
         ok(!w.shyMischief, "and so is another World's");
         ok(w.hear < cap::kLanes && w.hear != panel.ps.sel, "a world silent without a lane to hear picks one that plays: " + std::to_string(w.hear));
         const uint8_t steps = h.len;
@@ -524,8 +525,8 @@ int main() {
         ok(pj.grounds[tp.pat].lanes[5].source == SRC_STEPS, "a world a lane plays already is only closed: the selected lane keeps its steps");
         panel.ps.sel = 2;
         wm.key(Key::Ok);
-        for (int i = 0; i <= worlds::places(); ++i) wm.apply(bindAt(wm, 0), -1);
-        ok(w.type == core::kNoUnit && wm.choosing(), "and WORLD goes back to NONE");
+        for (int i = 0; i <= worlds::places(); ++i) pick(-1);
+        ok(w.type == core::kNoUnit && wm.choosing(), "and WORLD goes back to EMPTY");
         while (h.source != SRC_STEPS) sm.apply(bindAt(sm, 0), -1);
         ok(h.source == SRC_STEPS, "SOURCE back to STEPS");
     }

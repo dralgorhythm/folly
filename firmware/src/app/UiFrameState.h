@@ -60,6 +60,8 @@ struct UiFrameState {
     int late = -1, lateValue = 0;   // a list knob turned fast: the page's picture still shows this knob at this value (Ui::pictureLater), -1 none
     int swap = -1;              // ... or has left it `swapMs` ago (gfx::Swap), -1 none
     uint32_t swapMs = kLongAgoMs;
+    int uncoverWay = 0;         // a new place is being uncovered (Panel::uncovers), 0: none
+    float uncovered = 1.0f;     // ... how much of it is, 0..1
     uint8_t shiftMap = 0;       // SHIFT held alone: how much of the panel map lies over the page (C2), in kShiftMapParts
     gfx::Moves moves;           // the clocks a scene goes by, for the selected lane
     gfx::Moments moments;       // the big moments of a set: what is in the air over HOME and the Worlds

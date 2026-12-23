@@ -40,6 +40,12 @@ class Canvas {
     // A new frame over a backdrop, which must stay as it is until the frame is out. Its tiles' signatures carry the backdrop's hash, so an
     // unchanged backdrop costs no tiles and a new one changes them all.
     void begin(const Backdrop& backdrop);
+    // Only columns [x0, x1) of this frame are to be shown: the glass keeps what it has beside them (whoever sends the frame leaves them out). Whole
+    // tiles of kOpenBy. A new place is uncovered this way: the old one is not drawn, and what is drawn is no more than what opens.
+    static constexpr int kOpenBy = 32;
+    void open(int x0, int x1) { openFrom_ = (int16_t)x0; openTo_ = (int16_t)x1; }
+    int openFrom() const { return openFrom_; }
+    int openTo() const { return openTo_; }
     // ---- recording
     void fill(int x, int y, int w, int h, uint32_t c, int alpha = 255, int radius = 0);
     void stroke(int x, int y, int w, int h, int width, uint32_t c, bool dashed = false, int alpha = 255, int radius = 0);
@@ -137,6 +143,7 @@ class Canvas {
     int clipDepth_ = 0;
     uint8_t art_ = kPageArt;         // beginSmall(), and its corner
     int16_t tx_ = 0, ty_ = 0;
+    int16_t openFrom_ = 0, openTo_ = kWidth;
     struct Speck { uint8_t x, y, w, h, alpha, pad; uint16_t c; };   // a square fill of a small scene, within its command's box: 8 bytes, not 32
     bool speck(int x, int y, int w, int h, uint32_t col, int alpha);
     size_t specks_ = 0;              // the command specks are being added to, while it is the last one

@@ -59,6 +59,7 @@ void Ui::settle() {
     ensurePage();
     fixPage();
     stepMode_.fix();
+    worldMode_.settle();
     if (ps.held.on && ps.held.idx >= lane().len) ps.held.off();
     if (ps.lockOn && (ps.lockPat != tp_.pat || ps.lockIdx >= pattern().lanes[ps.lockLane].len)) ps.closeLock();
     if (ps.mode == Mode::ProjectM && projectMode_.sub() == 0) cardSlots_.ensureRead();   // the slot list draws from the card as last read
@@ -266,6 +267,13 @@ void Ui::easedPage(int16_t* v, int page) const {
     for (int i = 0; tp_.playing && i < kParamsPerPage; ++i) if (isSamplerCutoff(page, i) && isSamplerPart(ps.sel)) v[i] = (int16_t)soundMode_.samplerCutoffNow(v[i]);
     ease_.to(v, kParamsPerPage, 3u << 30 | (uint32_t)page << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return pageDef(page).p[i].list || pageDef(page).p[i].unit == Unit::Sample; });
 }
+void Ui::easedWorld(worlds::SlotView& v) const {
+    int16_t k[cap::kWorldKnobs];
+    for (int i = 0; i < cap::kWorldKnobs; ++i) k[i] = v.knobs[i];
+    const worlds::WorldDesc& d = *v.desc;
+    ease_.to(k, cap::kWorldKnobs, 1u << 27 | (uint32_t)d.id << 8, clock_.nowMs(), handOn() && !worldMode_.choosing(), [&](int i) { return worlds::stopOf(d, v.knobs, i).word != nullptr; });
+    for (int i = 0; i < cap::kWorldKnobs; ++i) v.knobs[i] = (uint8_t)k[i];
+}
 void Ui::easedFx(int16_t* v, int n, int view) const {
     ease_.to(v, n, 1u << 30 | (uint32_t)view << 8 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [&](int i) { return (i >= kFxParams && view != FX_PUNCH) || fxDef(view, i).list != nullptr; });
 }
@@ -330,6 +338,8 @@ void Ui::frame(UiFrameState& f) const {
     f.lateValue = lateValue_;
     f.swap = late_ < 0 && onLatePage() ? swap_ : -1;
     f.swapMs = clock_.nowMs() - pictureAt_;
+    f.uncoverWay = uncoverWay_;
+    if (constexpr uint32_t kPicture = 33; uncoverWay_ && clock_.nowMs() - uncoverAt_ + kPicture < kUncoverMs) f.uncovered = (float)(clock_.nowMs() - uncoverAt_ + kPicture) / (float)kUncoverMs;   // (the first picture shows some of it)
     f.hand = handDown_;
     f.nowMs = clock_.nowMs();
     f.hitAgeMs = f.nowMs - tp_.hitAtMs[ps.sel];
@@ -609,7 +619,10 @@ void Ui::turn(int enc, int detents) {
     if (ps.mode == Mode::Save) saveMode_.touch();
     if (modDown_ && !temp_.byHand()) { aimTurn(enc, b[enc], detents * (ps.shift ? 6 : 1), c.label.c_str()); return; }
     if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], detents, c.label.c_str()); return; }
+    const uint32_t visit = controller().visit(b[enc]);
+    if (!visit) controller().rest();
     if (popover()) undo_.begin(clock_.nowMs(), Undo::kRunPop, Undo::kNoEnd);
+    else if (visit) undo_.begin(clock_.nowMs(), Undo::kRunPick + (visit << 8), Undo::kNoEnd);
     else undo_.begin(clock_.nowMs(), Undo::kRunKnob | whichKnob(enc) | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18);   // (a knob still turning is one gesture)
     Str<40> lab;
     lab.add(c.label.c_str());
@@ -913,6 +926,7 @@ void Ui::keyDown(Key k) {
     touched();
     guestGoes(true);
     settle();
+    controller().rest();
     const Key peeked = peek_;
     endPeek();
     if (learnKey(k)) return;
@@ -2686,6 +2700,7 @@ void Ui::layerDown(int i) {
     ownSounds();
     touched();
     settle();
+    controller().rest();
     shiftUse();
     clearDown_ = false;
     deleteAsked_ = -1;
@@ -3023,6 +3038,10 @@ void Ui::tick() {
     if (late_ >= 0 && now - pictureAt_ >= kPictureMs) { late_ = -1; pictureAt_ = now; dirty(); }
     if (turnEnc_ >= 0 && now - turnAt_ >= kTurnLitMs) { turnEnc_ = -1; dirty(); }
     if (turnEnc_ >= 0 && (ps.mode == Mode::Sound || ps.mode == Mode::Fx || ps.mode == Mode::Source) && now - turnAt_ < kSpringMs) dirty();   // what a turn sets swinging in a scene
+    if (uncoverWay_) {
+        if (now - uncoverAt_ >= kUncoverMs) uncoverWay_ = 0;
+        dirty();
+    }
     if (ease_.on()) dirty();   // a scene still on its way to its values
     if (chase_.on) dirty();   // a runner still on its way
     const int shown = tp_.playing ? tp_.shownStep : -1;

@@ -4,9 +4,11 @@
 
 #include "app/KeyMap.h"
 #include "gfx/KnockFace.h"
+#include "gfx/Names.h"
 #include "gfx/pages/Page.h"
 #include "gfx/scenes/Scene.h"
 #include "views/WorldView.h"
+#include "worlds/Registry.h"
 
 namespace gfx {
 
@@ -19,8 +21,39 @@ struct ModeView {
     const char* name;
 };
 
-// WORLD (U04): the scene is drawn full-bleed by views::kWorld under the frame (drawScreen); over it, the key strip, as on HOME.
-static void drawWorld(Canvas&, const Ui&, const UiFrameState&, uint32_t) {}   // the scene is the view's; the lane pill is the frame's
+// The dark edge of what is uncovered: under the page's capsules, over its place
+static void openEdge(Canvas& cv) {
+    constexpr int kEdge = 4;
+    if (cv.openFrom()) cv.fill(cv.openFrom(), 0, kEdge, kHeight, kDark);
+    else if (cv.openTo() < kWidth) cv.fill(cv.openTo() - kEdge, 0, kEdge, kHeight, kDark);
+}
+
+// WORLD (U04): the scene is drawn full-bleed by views::kWorld under the frame (drawScreen). Over it, while choosing, the names and what three bars does; and
+// an empty slot's own place.
+static void drawWorld(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    const WorldMode& w = ui.worldPage();
+    const bool empty = !worlds::find(ui.worldSetup(w.slot()).type);
+    if (empty) drawEmpty(cv, ui, f);
+    openEdge(cv);
+    if (!w.choosing()) return;
+    names::pick(cv, acc, w.choices(), [&](int i) { return w.choiceName(i); });
+    if (empty) return;
+    Str<48> t;
+    t.add(GLYPH_OK "  ");
+    if (w.gives() >= 0) t.add("LANE ").num(w.gives() + 1).add(" PLAYS IT");
+    else t.add("DONE");
+    names::sign(cv, acc, t.c_str());
+}
+
+// A new place is uncovered from the side the knob turned to, in six pictures: what is still covered is not drawn and stays on the glass as it was
+static void uncover(Canvas& cv, const UiFrameState& f) {
+    if (!f.uncoverWay || f.uncovered >= 1.0f) return;
+    constexpr int kOf = kWidth / Canvas::kOpenBy;
+    int n = jr(f.uncovered * (float)kOf);
+    n = n < 1 ? 1 : n > kOf ? kOf : n;
+    const int w = n * Canvas::kOpenBy, x0 = f.uncoverWay > 0 ? kWidth - w : 0;
+    cv.open(x0, x0 + w);
+}
 
 static constexpr ModeView kModeViews[] = {
 #define X(mode, name, place, controller, draw, accent) {draw, accent, name},
@@ -398,8 +431,10 @@ void drawScreen(Canvas& cv, const Ui& ui) {
         const views::ViewDesc& v = views::kWorld;
         v.frame(ui, st);
         const Backdrop* bd = v.backdrop(st);
+        if (!bd && !worlds::find(ui.worldSetup(ui.worldPage().slot()).type)) bd = emptyBackdrop(ui);
         if (bd) cv.begin(*bd);
         else cv.begin(kScreenBg);
+        uncover(cv, f);
         v.draw(cv, st, views::Rect{0, 0, kWidth, kHeight});   // edge to edge: the frame's capsules float over it
     } else if (scene) {
         cv.begin(*scene);

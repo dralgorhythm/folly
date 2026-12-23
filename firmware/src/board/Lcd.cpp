@@ -215,11 +215,14 @@ void Lcd::start(const gfx::Canvas& frame) {
     uint32_t* sig = reinterpret_cast<uint32_t*>(gStrip);
     frame.signatures(sig, kTileW, kStripRows, kTilesX, kStrips, gInkNew);
     const uint32_t base = frame.base();
-    if (base != base_) whole_ = (1u << kStrips) - 1;   // a new background or backdrop: the pixels under the ink moved too, so a changed tile goes whole
+    const uint32_t was = open_, all = (1u << kTilesX) - 1;
+    open_ = first_ ? all : all >> (kTilesX - (frame.openTo() - frame.openFrom()) / kTileW) << frame.openFrom() / kTileW;   // (at least a tile)
+    if (base != base_ || (was & open_) != all) whole_ = (1u << kStrips) - 1;   // a new background or backdrop: the pixels under the ink moved too, so a changed tile goes whole
     base_ = base;
     for (int s = 0; s < kStrips; ++s) {
         uint32_t bits = dirty_[s];   // (owed)
         for (int tx = 0; tx < kTilesX; ++tx) {
+            if (!(open_ >> tx & 1)) continue;
             const int i = s * kTilesX + tx;
             if (first_ || sig[i] != gSig[i]) bits |= 1u << tx;
             gSig[i] = sig[i];
@@ -237,8 +240,8 @@ bool Lcd::resume(uint32_t budgetUs) {
     do {
         const int s = strip_ < kFirstStrips ? strip_ : kFirstStrips + (from_ + strip_ - kFirstStrips) % kRest;
         ++strip_;
-        const uint32_t bits = dirty_[s], whole = whole_ >> s & 1;
-        dirty_[s] = 0;
+        const uint32_t bits = dirty_[s] & open_, whole = whole_ >> s & 1;
+        dirty_[s] &= ~open_;
         whole_ &= ~(1u << s);
         if (!bits) continue;
         const int y0 = s * kStripRows;

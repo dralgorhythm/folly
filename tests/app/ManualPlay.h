@@ -614,11 +614,11 @@ void readWorlds() {
     r.press("STOP"); r.press("HOME"); r.press("WORLD");
     WorldSetup& w = r.ground().worlds[0];
     if (!r.knob("PRESET")) r.press("OK");
-    r.turn("WORLD", 1); r.is(w.type != core::kNoUnit, "a world");
+    r.turn("WORLD", 1); r.wait(400); r.is(w.type != core::kNoUnit, "a world");
     const WorldSetup fresh = w;
     r.turn("PRESET", 1); r.is(memcmp(fresh.knobs, w.knobs, sizeof w.knobs), "PRESET sets its knobs");
     r.turn("SEED", 1); r.is(fresh.seed != w.seed, "SEED deals it again");
-    for (int i = 0; i < worlds::count() && r.dim("HEARS"); ++i) r.turn("WORLD", 1);
+    for (int i = 0; i < worlds::count() && r.dim("HEARS"); ++i) { r.turn("WORLD", 1); r.wait(400); }
     const uint8_t hears = w.hear;
     r.turn("HEARS", 1); r.is(w.hear != hears, "some worlds listen, and HEARS is the lane");
     r.is(r.head().source != SRC_WORLD, "the lane is still its own");
@@ -641,7 +641,7 @@ void readWorlds() {
     r.press("OK");
     r.turn("WORLD", has(r.says("WORLD"), "Aftershock") ? -1 : 0);
     w.hear = kHearNone;
-    r.turnTo("WORLD", "Aftershock");
+    r.turnTo("WORLD", "Aftershock"); r.wait(400);
     r.is(w.hear < cap::kLanes && r.hits(w.hear + 1), "it starts on the first lane that plays");
     const uint8_t on = w.hear;
     r.turn("HEARS", 1); if (w.hear == on) r.turn("HEARS", -1);

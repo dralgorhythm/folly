@@ -77,6 +77,9 @@ class Panel {
     int sliceCutFor_ = -1;             // the sample whose SENS or GRID moved: cut anew when the knob has stopped
     uint32_t sliceCutAt_ = 0;
     uint32_t loopKnobAt_ = 0;          // the last turn of a knob that moves a loop
+    static constexpr uint32_t kUncoverMs = 200;   // six pictures (gfx/Screen.cpp)
+    uint32_t uncoverAt_ = 0;
+    int8_t uncoverWay_ = 0;
     uint32_t rev_ = 1;                 // changes whenever the screen may need redrawing
 
     // ---- what a mode (and the shell) asks about the Project as the UI points at it now
@@ -162,6 +165,8 @@ class Panel {
     Toast cardOr(Toast otherwise) { const Toast why = card_.cardProblem(); return why != kNoToast ? why : otherwise; }   // what is wrong with the card, if anything is
     Toast cardFailure();   // why a card write failed
     void dirty() { ++rev_; }
+    // The place on show is another one now: it is uncovered from the right (`way` 1) or from the left (-1)
+    void uncovers(int way) { uncoverWay_ = (int8_t)way; uncoverAt_ = clock_.nowMs(); dirty(); }
     void syncLoaded() { for (int i = 0; i < kSounds; ++i) undo_.beside.loaded[i] = pj_.sounds[i].preset; }   // the BROWSE list's tags
 
     Project& project() { return pj_; }
