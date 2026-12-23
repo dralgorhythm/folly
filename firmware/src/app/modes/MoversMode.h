@@ -36,6 +36,11 @@ class MoversMode final : public ModeController {
     // A knob turned with MOD held: a mover reaches `target` by `d` clicks of its DEPTH. The one that does already, else one at rest, that stands ready for
     // it or takes it on: a SINE of a bar, on PITCH a vibrato. It is the one picked now. -1: all four are at work elsewhere.
     int aim(uint8_t target, int d);
+    // TEMP held and the DEPTH of a mover not in use turned: it takes on what stands ready in its place first, so the turn moves its DEPTH alone and TEMP
+    // takes all of it home. sleep(): TEMP is home; one it woke that came back to 0 is OFF again. keepWoken(): new sounds came, they are not TEMP's.
+    void wake(const Bind& b);
+    void sleep();
+    void keepWoken() { for (uint8_t& w : woken_) w = 0; }
     void depthText(const Mover& m, Text& out) const;
     void targetName(uint8_t target, Text& out) const;
     void targetRest(uint8_t target, Text& out) const;   // the same with where its own knob was left: "FILTER 50%". PITCH has no knob: its name
@@ -49,6 +54,7 @@ class MoversMode final : public ModeController {
     Panel& p_;
     uint8_t face_ = ALL;
     int8_t pick_ = 0, reaching_ = -1;
+    uint8_t woken_[cap::kLanes] = {};   // a bit a mover
 };
 
 }  // namespace app

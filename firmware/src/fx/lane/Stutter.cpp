@@ -166,7 +166,13 @@ void read(Head& h, const int16_t* ring, float* l, float* r, int n) {
 
 // The ring's own seams, where it stood still for a while, are silent: `g` is the gain, `by` what it goes up or down by a sample, 0 to 1
 void record(State& s, int16_t* ring, const float* l, const float* r, int n, float g, float by) {
-    for (int i = 0; i < n; ++i) {
+    if (g >= 1.0f && by > 0.0f) by = 0.0f;   // all the way up, as it nearly always is
+    if (by == 0.0f) for (int i = 0; i < n; ++i) {
+        int16_t* const at = ring + 2 * ((s.rec + (uint32_t)i) & kMask);
+        at[0] = store16(l[i]);
+        at[1] = store16(r[i]);
+    }
+    else for (int i = 0; i < n; ++i) {
         int16_t* const at = ring + 2 * ((s.rec + (uint32_t)i) & kMask);
         const float x = fminf(g += by, 1.0f);
         at[0] = store16(x * l[i]);
@@ -181,12 +187,18 @@ __attribute__((noinline)) void cross(const float* old, const float* next, float*
     for (int i = 0; i < n; ++i) { x += kStep; out[i] = old[i] + x * (next[i] - old[i]); }
 }
 
-// n samples with no seam to start in them
-void stretch(State& s, int16_t* ring, const float* l, const float* r, float* ol, float* or_, int n) {
+// n samples with no seam to start in them. True: they are the lane's own, as they came
+bool stretch(State& s, int16_t* ring, const float* l, const float* r, float* ol, float* or_, int n) {
     const bool loop = s.mode == LOOP;
     float wl[kMostRun], wr[kMostRun], bl[kMostRun], br[kMostRun];
     const int fading = s.xf < n ? s.xf : n;
     const float x0 = 1.0f - (float)s.xf * kStep;   // how far the new part has come
+    if (!loop && fading == 0) {   // between two catches: it only listens
+        if (s.mode != OPEN || !s.hush) record(s, ring, l, r, n, x0, kStep);
+        if (ol != l) { memcpy(ol, l, sizeof(float) * (size_t)n); memcpy(or_, r, sizeof(float) * (size_t)n); }
+        s.at += n;
+        return true;
+    }
     if (loop) {
         read(s.head, ring, wl, wr, n);
         if (fading > 0 && !s.oldDry) {
@@ -211,6 +223,7 @@ void stretch(State& s, int16_t* ring, const float* l, const float* r, float* ol,
     if (!loop) for (int i = fading; i < n; ++i) { wl[i] = l[i]; wr[i] = r[i]; }
     for (int i = 0; i < n; ++i) { ol[i] = wl[i]; or_[i] = wr[i]; }
     s.at += n;
+    return false;
 }
 
 float process(void* p, void* line, const float* l, const float* r, float* ol, float* or_, int n) {
@@ -244,6 +257,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     s.expect = s.beat + (float)n * s.beatsEach;
     if (s.expect >= kPlaceBeats) s.expect -= kPlaceBeats;
 
+    bool own = true;
     for (int i = 0; i < n;) {
         if (i >= due) { begin(s, beats); due = kNever; }
         int to = s.mode == OPEN ? due - i : s.end - kFade - s.at;
@@ -255,17 +269,17 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
             if (more && again_ < to) to = again_;
         }
         const int run = to < n - i ? to : n - i;
-        stretch(s, (int16_t*)line, l + i, r + i, ol + i, or_ + i, run);
+        own = stretch(s, (int16_t*)line, l + i, r + i, ol + i, or_ + i, run) && own;
         i += run;
     }
-    float out = 0.0f;
-    for (int i = 0; i < n; ++i) out = fmaxf(out, fmaxf(fabsf(ol[i]), fabsf(or_[i])));
+    float out = own ? pk : 0.0f;
+    if (!own) for (int i = 0; i < n; ++i) out = fmaxf(out, fmaxf(fabsf(ol[i]), fabsf(or_[i])));
     return out + 0.0f * (all + s.lp[0] + s.lp[1]);   // (fmaxf drops what is not a number: this shows it)
 }
 
 float sweep(const void* p) { const State& s = *(const State*)p; return s.mode == OPEN ? 0.0f : fminf((float)s.at / (float)s.end, 1.0f); }
 
-float cost(const int16_t*) { return 0.7f; }   // an estimate (3,841 instructions a block while it repeats), until the board has timed it (#1239)
+float cost(const int16_t*) { return 0.6f; }
 
 const Preset kPresets[] = {
     // WET, MODEL, SIZE, EVERY, LENGTH, SPEED, FADE, TONE
