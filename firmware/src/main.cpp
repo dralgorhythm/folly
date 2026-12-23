@@ -254,6 +254,9 @@ static void dropBootloaderIrqs() {
     __ISB();
 }
 
+// The start-up from the unpacking on, and the main loop. Apart from main() because it is packed itself (platform/packed_code.ld)
+[[noreturn]] static void startAndLoop();
+
 int main() {
     __disable_irq();
     dropBootloaderIrqs();
@@ -281,6 +284,10 @@ int main() {
     if (!board::kBoardSessions || board::sessionMemoryTest()) board::sdramTest();   // (a session says when, and plays on)
 #endif
     memory::unpack();   // the texts, and with DBOY_PACKED_CODE the pages and scenes: nothing before here may use them
+    startAndLoop();
+}
+
+[[gnu::noinline]] static void startAndLoop() {
     bootAt("unpacked");
     memory::sdramHeapEnable();   // from here on `new` comes from SDRAM (see SdramHeap.h)
     board::debugHookEarly();     // the debug mailbox's RAM (SRAM1/2) clocked and cleared before the audio interrupt writes it

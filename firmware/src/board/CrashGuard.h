@@ -34,6 +34,7 @@ struct CrashRecord {
     uint32_t upMs = 0;       // since that start
     uint32_t streak = 0;     // crashes in a row, this one included
 };
+static_assert(sizeof(CrashRecord) == 28, "tools/sample_room.py answers for crashBegin() with this many zeros");
 
 class CrashLog {
 public:
