@@ -10,7 +10,7 @@ namespace {
 constexpr int kLeft = 114, kRight = 216;                                             // the basket between the posts
 constexpr int kFloor = 129, kYoke = 49;                                             // the row it stands on when MAKE-UP is 0; the yoke's lower side
 constexpr int kJarLeft = 26, kJarRight = 80, kJarTop = 78, kJarFoot = 129;          // the jar's inside
-constexpr Figure kHeap = {4, 4, 101, 96}, kPile = {119, 4, 42, 49}, kPumpkin = {170, 3, 20, 19}, kTiny[] = {{202, 7, 27, 20}, {242, 7, 27, 20}};   // asleep, awake
+constexpr Figure kHeap = {4, 4, 101, 96}, kPile = {118, 3, 52, 48}, kPumpkin = {170, 3, 20, 19}, kTiny[] = {{202, 7, 27, 20}, {242, 7, 27, 20}};   // asleep, awake
 constexpr uint32_t kWood = 0x7c5038, kLitWood = 0xb88454, kGap = 0x5c2c2c, kSteel = 0x7c7488, kLitSteel = 0xe0c0b0, kDarkSteel = 0x443c54, kJuice = 0xe88c28;
 
 struct Glide {
@@ -132,15 +132,22 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     if (runs > 0.4f) box(cv, 78.0f, base + 1.0f, (float)kLeft - 78.0f, 1.0f, 0xffb838), span(cv, 72.0f - 0.5f * runs, fminf(base + 2.0f, surface), runs, surface, 0xffc048);
     // RELEASE: the spout at its foot, and the stream into the bucket: thick when it lets go at once, a thread when it takes its time
     const float stream = 1.0f + 47.0f * (1.0f - g.a.releaseMs), mouth = stream + 8.0f;
-    box(cv, 53.0f - 0.5f * stream, 136.0f, stream, 11.0f, kJuice);
-    box(cv, 53.0f - 0.5f * stream, 136.0f, 0.3f * stream, 11.0f, 0xffcc60);
+    box(cv, 53.0f - 0.5f * stream, 136.0f, stream, 9.0f, kJuice);
+    for (int i = 0; i < 2; ++i) box(cv, 54.0f + (float)i - 0.5f * stream, 145.0f + (float)i, fmaxf(stream - 2.0f - 2.0f * (float)i, 1.0f), 1.0f, kJuice);   // count-ok: its round foot
+    box(cv, 53.0f - 0.5f * stream, 136.0f, fminf(2.0f, stream), 9.0f, 0xffe49c);
+    box(cv, 55.0f - 0.5f * stream, 136.0f, 0.18f * stream, 9.0f, 0xf8b448);
+    box(cv, 51.0f + 0.5f * stream, 136.0f, stream > 6.0f ? 2.0f : 0.0f, 9.0f, 0xb86824);
+    for (int i = 0; i < 4; ++i) {   // count-ok: drops where it lands
+        const float at = 0.16f * t + 0.27f * (float)i, u = at - floorf(at), side = i & 1 ? 1.0f : -1.0f;
+        box(cv, 52.5f + side * (0.5f * stream + 1.0f + 4.0f * u), 145.0f - 14.0f * u * (1.0f - u), 1.0f, 1.0f, 0xf8b448);
+    }
     box(cv, 53.0f - 0.5f * mouth, 131.0f, mouth, 5.0f, kSteel);
     box(cv, 53.0f - 0.5f * mouth, 131.0f, mouth, 1.0f, kLitSteel);
 
     // MIX: what is not pressed comes up out of the crate, one pile
     const float apart = 1.0f - g.a.mix;
-    if (apart > 0.01f) pile(kPile, 232.5f, 120 - nearest((float)kPile.h * apart * (1.4f - 0.4f * apart) * (0.85f + 0.15f * loud)), 120);
-    pile(kTiny[g.jar > 0.3f], 275.0f, 126, 146);   // Tiny wakes when the jar fills
+    if (apart > 0.01f) pile(kPile, 227.0f, 120 - nearest((float)kPile.h * apart * (1.7f - 0.7f * apart) * (0.85f + 0.15f * loud)), 120);
+    pile(kTiny[g.jar > 0.3f], 277.0f, 126, 146);   // Tiny wakes when the jar fills
 }
 
 }  // namespace gfx::scenes

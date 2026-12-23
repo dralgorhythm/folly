@@ -60,21 +60,24 @@ def cloud(s, x, foot, big, seed):
 CLOUDS = (((40, 34), [(-12, 4, 8), (13, 4, 8), (-3, 9, 11), (7, 7, 9), (-22, 1, 5), (22, 1, 5)], (32, 104), [(-10, 6, 10), (10, 6, 10), (-6, 16, 12), (7, 17, 11), (2, 27, 11)]),
           ((122, 40), [(-24, 6, 11), (24, 6, 11), (-9, 13, 16), (11, 10, 14), (-36, 1, 6), (36, 1, 6)], (106, 118), [(-17, 8, 13), (16, 8, 13), (-10, 24, 17), (12, 22, 16), (-3, 37, 16), (5, 47, 11)]),
           ((214, 34), [(-24, 3, 8), (22, 4, 9), (6, 9, 12), (-10, 7, 10), (-34, 1, 5), (34, 1, 5)], (178, 104), [(-13, 6, 11), (13, 6, 11), (6, 16, 13), (-7, 17, 12), (-2, 26, 11)]))
-def shade(s, x, y, half, tall, c, seed):
-    """a cloud's shade, or the sun between two: flat on the ground, its long side along it, ragged at both ends as the rows are"""
-    R = rng(seed); a, b = 0., 0.
-    for j in range(tall):
-        q = (j + .5) / tall; w = half * (1 - abs(2 * q - 1) ** 2.4) ** .6 * (.72 + .28 * q)
-        if j % 2 == 0: a, b = R.random() * 4, R.random() * 4
-        s.rect(round(x - w + a), y + j, round(x + w - b), y + j + 1, c)
-    return x - half, y, 2 * half, tall
+def patch(s, x, y, half, tall, lean, c, dim, seed):
+    """what a cloud throws on the field, or the sun between two: flat, and its near edge runs out in fingers along the rows, `lean` columns a row. Its
+    side away from the sun is dim"""
+    R = rng(seed); long = [int(3 + R.random() * 6) if k % 2 else 0 for k in range(80)]; far = tall + 9
+    for j in range(far):
+        for q in range(-half - 30, half + 30):
+            u = (q + .5) / half; k = math.floor((q - lean * max(0, j - tall * .6)) / 5) + 40; root = (q - lean * max(0, j - tall * .6) + .5) / half
+            if abs(root) >= 1: continue
+            depth = tall * (.25 + .75 * math.sqrt(1 - root * root)); up = tall * .5 * (1 - math.sqrt(1 - abs(u) ** 2.2)) if abs(u) < 1 else tall
+            if up - 1 < j < depth + long[k] * (1 - abs(root) ** 3): s.a[y + j, x + q] = dim if root > 1 - (7 + j % 3) / half else c
 def cast():
     s = Sheet(SHEET + [pets.FERN[n] for n in NAMES]); at = []
     for i, (f, front, b, back) in enumerate(CLOUDS): at.append(cloud(s, *f, front, 3 + i)); at.append(cloud(s, *b, back, 13 + i))
     s.clean(1); s.a[0, :4] = range(4)   # (the sheet's keys are no specks)
     for x, y, r in ((214, 60, 3), (226, 60, 4.2), (241, 60, 5.4)):   # the house's smoke
         m = s.ell(x, y, r, r * .8) | s.ell(x + r * .8, y + r * .3, r * .7, r * .55); s.m(m, MID); s.m(m & (s.ell(x - .8, y - 1, r * .8, r * .6)), WARM)
-    at += [shade(s, 38, 128, 36, 28, NIGHT, 5), shade(s, 106, 131, 29, 21, NIGHT, 6), shade(s, 164, 132, 24, 18, LANE, 7)]
+    for x, y, half, tall, lean, c, dim, seed in ((40, 118, 25, 12, -1.2, NIGHT, LIT, 5), (118, 118, 38, 15, 1.0, NIGHT, LIT, 6), (46, 146, 32, 13, 2.0, NIGHT, LIT, 7), (128, 146, 17, 11, .6, LANE, LANE, 8)):
+        patch(s, x, y, half, tall, lean, c, dim, seed)
     of = {n: 10 + i for i, n in enumerate(NAMES)}
     for i, pose in enumerate((pets.fern_sit(1), pets.fern_sit(1, 1))): at.append(pets.stamp(s, pose, 212 + 40 * i, 130, of))
     return s, at

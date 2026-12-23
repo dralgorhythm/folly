@@ -62,7 +62,7 @@ def paint():
     p.m(np.roll(a, 3, 1), W0); p.m(a, I0); p.m(a & (p.yy < 132), I1); p.m(a & (p.xx > 60) & (p.yy == 137), NIGHT); p.m(p.edge(a, 0, 1) | p.edge(a, 1, 0), NIGHT)
     p.rect(226, 130, 232, 132, NIGHT)
     p.m(a & (p.xx > 176) & (p.yy > 137), S0); p.m(a & (p.xx > 192) & (p.yy > 142), NIGHT); p.m(p.edge(a, 0, 1) & (p.yy < 143), NIGHT)   # the side away from the fire
-    p.m(p.edge(a, 0, -1) & a & (p.xx > 60) & (p.xx < 128) & (p.yy > 143), I1)                                                       # its waist looks at the hearth
+    n = a & ~np.roll(a, 1, 1) | a & ~np.roll(a, 2, 1); p.m(n & (p.xx > 112) & (p.xx < 128) & (p.yy > 145), I1)   # its waist looks at the hearth, a line without gaps
     g = (p.yy > BENCH + 3) & ~a; p.m(g & (p.yy < 141) & (abs(p.xx - 104) < 74 - (p.yy - 133) * 4), W1)                          # what falls on the floor
     s = p.poly([(112, 170), (208, 170), (212, H), (108, H)]); p.m(s, T1); p.m(s & ((p.xx * 3 + (p.yy // 3)) % 17 == 0), T0); p.m(s & (p.yy < 172), T0)
     return p
@@ -93,7 +93,7 @@ def body(blink=0):
     s.limb([(26, 24, 4.4), (25, 19, 4.6)], 'skin')                                          # neck, head: turned to the left
     s.ell(24, 14, 7.6, 8, 'skin'); s.ell(16.4, 15.4, 1.9, 1.7, 'skin')
     s.poly([(17, 17), (20, 18.4), (27, 13), (31.4, 11), (32, 17), (29, 24), (22, 29), (17, 26), (15.6, 21)], 'beard')
-    s.poly([(15.6, 9.6), (17, 3.6), (23, .6), (30, 2.4), (33, 9), (32.4, 11.4)], 'lane'); s.limb([(15.6, 9.8, 1.7), (24, 10, 1.8), (32.6, 11.2, 1.8)], 'shade'); s.ell(27.6, 1.6, 2, 1.6, 'lane')
+    s.poly([(17, 9.6), (16.4, 6), (20, 2.6), (28, 2), (33, 5.4), (33.4, 11)], 'lane'); s.limb([(17, 9.4, 1.3), (25, 9.8, 1.2), (33, 11, 1.3)], 'shade'); s.limb([(18.6, 9.4, 1.4), (11.6, 11.2, 1)], 'shade')   # a flat cap, its peak at the left
     s.dot(18, 13, 2, 2 if not blink else 1, 'ink'); s.dot(17, 12, 4, 1, 'beard')
     return s
 def hammer(s, x, y, a, along=17):

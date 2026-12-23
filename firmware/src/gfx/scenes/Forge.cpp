@@ -1,3 +1,5 @@
+#include <initializer_list>
+
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
@@ -57,13 +59,12 @@ void room(Canvas& cv, float cab) {
         const int x0 = side ? kAcross - left : 0;
         const auto out = [&](int x) { return side ? (float)(x - x0) : (float)(left - 1 - x); };
         const auto top = [&](int x) { return fmaxf(roof - 0.55f * out(x), 0.0f); };
-        sheet(cv, x0, x0 + left, kGap, kGap, [&](int x, float& lo, float& hi) { lo = top(x), hi = (float)kBench; return (uint8_t)0; });
-        for (int k = 0; k < kCourses; ++k)   // its bricks run toward you, a course darker and one lighter
-            sheet(cv, x0, x0 + left, k & 1 ? kBrick : 0x382430, kGap, [&](int x, float& lo, float& hi) {
-                const float each = ((float)kBench - top(x)) * (1.0f / (float)kCourses);
-                lo = floorf(top(x) + each * (float)k + 0.5f);
-                hi = floorf(top(x) + each * (float)(k + 1) + 0.5f) - 1.0f;
-                return (uint8_t)(((int)out(x) + (k & 1) * 8) % 16 == 15);
+        sheet(cv, x0, x0 + left, kBrick, kBrick, [&](int x, float& lo, float& hi) { lo = top(x), hi = (float)kBench; return (uint8_t)0; });
+        for (int k = 1; k < kCourses; ++k)   // its courses run toward you
+            sheet(cv, x0, x0 + left, kGap, kGap, [&](int x, float& lo, float& hi) {
+                hi = floorf(top(x) + ((float)kBench - top(x)) * (float)k * (1.0f / (float)kCourses) + 0.5f);
+                lo = hi - 1.0f;
+                return (uint8_t)0;
             });
         box(cv, side ? (float)x0 : (float)(left - 2), roof, 2.0f, (float)kBench - roof, kGap);
     }
@@ -97,7 +98,10 @@ void glow(Canvas& cv, const Backdrop& still, float drive) {
             else if (p == rgb565(kLitStone)) p = by(0x746468, 0xd0a484);
         }
     }
-    cv.picture(x0 * kPx, y0 * kPx, wide, high, lit, x0, y0, kPx);
+    // round the fire, not behind it
+    constexpr int kIn = 33, kArch = 36;
+    for (const Figure& f : {Figure{x0, y0, kIn, high}, Figure{x0 + wide - kIn, y0, kIn, high}, Figure{x0 + kIn, y0, wide - 2 * kIn, kArch}})
+        cv.picture(f.x * kPx, f.y * kPx, f.w, f.h, lit, f.x, f.y, kPx);
 }
 
 void fire(Canvas& cv, const Amp& a, uint32_t runMs) {
@@ -189,12 +193,13 @@ void forge(Canvas& cv, const Backdrop* still, const Backdrop* cast, uint32_t lan
     }
 
     const float struck = ringing(moves, 60.0f, 220.0f), hot = g.a.wet * (0.24f + 0.62f * g.a.drive);
-    static constexpr struct { float to, hotter; } kTone[] = {{1.0f, 0.78f}, {0.62f, 1.0f}, {0.26f, 1.16f}};   // the iron in three flat tones, its side in the shade first
+    static constexpr struct { float from, to, hotter; } kTone[] = {{0.0f, 0.26f, 1.16f}, {0.26f, 0.62f, 1.0f}, {0.62f, 1.0f, 0.78f}};   // the iron in three flat tones, its side in the shade last
     for (const auto& tone : kTone)
         sheet(cv, kFrom, kTo, heat(hot * tone.hotter), 0, [&](int x, float& lo, float& hi) {
             const float thick = thickAt(x);
-            lo = floorf((float)kBench - thick + 0.5f);
-            hi = tone.to < 1.0f ? lo + tone.to * thick : (float)kBench;
+            const float top = floorf((float)kBench - thick + 0.5f);
+            lo = top + tone.from * thick;
+            hi = tone.to < 1.0f ? top + tone.to * thick : (float)kBench;
             return (uint8_t)0;
         });
     sheet(cv, kFrom, kTo, heat(hot + 0.22f), 0, [&](int x, float& lo, float& hi) {

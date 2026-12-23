@@ -40,15 +40,17 @@ def paint():
     p.rect(101, 136, 229, 140, RUST0); p.rect(101, 136, 229, 137, WOOD); p.m(p.poly([(104, 140), (229, 140), (262, 145), (124, 145)]), DARK)
     # the tree's shadow, the jar, its inside dark, and lit at the left
     p.m(p.poly([(289, 138), (303, 138), (316, 143), (298, 143)]), DARK)
-    p.rect(24, 78, 82, 131, HAZE); p.rect(24, 78, 25, 131, SKY2); p.rect(81, 78, 82, 131, DARK); p.rect(25, 78, 81, 80, SKY1); p.rect(29, 83, 31, 112, SKY1); p.rect(33, 83, 34, 98, SKY1); p.rect(22, 75, 84, 78, WOOD); p.rect(22, 75, 84, 76, LITW); p.rect(30, 72, 76, 75, RUST0); p.rect(30, 72, 76, 73, WOOD)
+    glass = (p.xx >= 24) & (p.xx < 82) & (p.yy >= 78) & (p.yy < 131); was = p.a.copy()   # you see through it, a tone darker
+    for a, b in ((SKY3, SKY2), (HEM, SKY3), (SKY2, SKY1), (SKY1, SKY0), (HAZE, SKY0), (RUST1, HAZE), (RUST0, HAZE), (GRASS, DARK)): p.m(glass & (was == a), b)
+    p.rect(24, 78, 26, 131, SKY3); p.rect(80, 78, 82, 131, SKY0); p.rect(79, 78, 80, 131, HAZE); p.rect(26, 78, 80, 79, HAZE); p.rect(29, 83, 31, 112, SKY3); p.rect(33, 83, 34, 98, SKY3); p.rect(22, 75, 84, 78, WOOD); p.rect(22, 75, 84, 76, LITW); p.rect(30, 72, 76, 75, RUST0); p.rect(30, 72, 76, 73, WOOD)
     p.m(p.poly([(30, 158), (83, 158), (100, 162), (44, 162)]), DARK)
     # the jar's bench and the tub under its spout, and the crate
     beam(p, 22, 131, 86, 137); p.rect(25, 137, 30, 158, RUST0); p.rect(78, 137, 83, 158, RUST0)
     m = p.poly([(31, 147), (77, 147), (73, 160), (35, 160)]); p.m(m, WOOD); p.m(m & (p.xx > 66), RUST0); p.m(m & (p.yy == 151), LITW)
-    p.rect(231, 121, 275, 141, WOOD); p.m(p.poly([(233, 141), (275, 141), (290, 145), (244, 145)]), DARK)
-    for q in (127, 134): p.rect(231, q, 275, q + 1, RUST0)
-    for q in (231, 252): p.rect(q, 121, q + 4, 141, LITW); p.rect(q + 3, 121, q + 4, 141, RUST0)
-    p.rect(271, 121, 275, 141, RUST0); p.rect(230, 120, 276, 122, LITW)
+    p.rect(228, 121, 278, 141, WOOD); p.m(p.poly([(233, 141), (275, 141), (290, 145), (244, 145)]), DARK)
+    for q in (127, 134): p.rect(228, q, 278, q + 1, RUST0)
+    for q in (228, 251): p.rect(q, 121, q + 4, 141, LITW); p.rect(q + 3, 121, q + 4, 141, RUST0)
+    p.rect(274, 121, 278, 141, RUST0); p.rect(227, 120, 279, 122, LITW)
     curtain(p, CLOTH, LIT, SHADE, HEM)
     return p
 GAP, RED0, RED1, RED2, SHINE, GOLD0, GOLD1, LEAF, ORANGE, FUR, RUST, CREAM = range(4, 16)
@@ -66,8 +68,8 @@ def cast():
         s.rect(x + 6, y + 14, x + int(wide) - 6, y + rows * 10, GAP)
         for r, i, cx, cy in at: apple(cx, cy, (i * 5 + r * 3) % 7 == 2, (i + r * 2) % 5 == 0)
     heap(4, 4, 10, 100, (1, 0, 2, 0, 1, 0, 2, 1)); s.rect(4, 100, 110, 130, CLEAR)          # the heap in the basket
-    for r, k in ((4, 3), (3, 3), (2, 3), (1, 3), (0, 2)):                                   # what is not pressed: a pile
-        for i in range(k): cx, cy = 140 + (i - (k - 1) / 2) * 12.5 + (6 if r == 3 else -3 if r == 4 else 1), 10 + r * 9; cx = min(max(cx, 126.5), 153.5); apple(cx, cy, (i + r) % 4 == 1, (i + r) % 3 == 0)
+    for r in range(5):
+        for i in range(r + 1): apple(144 + (i - r / 2) * 9.4, 10 + r * 8.4, (i * 2 + r) % 5 == 1, (i + r) % 3 == 0)
     s.m(ell(180, 14, 10, 7.6), GAP); m = ell(180, 13.8, 9, 6.6); s.m(m, GOLD0)                                                # a pumpkin
     for dx, w in ((-6, 3), (0, 3.6), (6, 2.6)): s.m(m & ell(180 + dx - .6, 13.4, w, 6.6), ORANGE)
     s.m(m & ell(175, 11, 2, 3), GOLD1); s.m(m & ell(179, 10.4, 1.6, 2.6), GOLD1); s.rect(179, 3, 181, 8, LEAF)
