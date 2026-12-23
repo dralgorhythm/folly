@@ -229,7 +229,7 @@ void envBlock(Layer& s, const LayerPatch& p, float* e, int m) {
 
 // A tone. 0.25 - |phase from the crest| is the wave's way up and down without a branch.
 template <bool kSineWave>
-void toneBlock(Layer& s, const float* e, float g, float* buf, int m) {
+__attribute__((noinline)) void toneBlock(Layer& s, const float* e, float g, float* buf, int m) {
     float w = s.phase, inc = s.inc;
     const float st = s.incStep;
     if (!kSineWave) g *= 4.0f;
@@ -242,9 +242,10 @@ void toneBlock(Layer& s, const float* e, float g, float* buf, int m) {
     s.phase = w; s.inc = inc;
 }
 
-// White noise through the layer's filter (lean::Svf): one output a loop.
+// White noise through the layer's filter (lean::Svf): one output a loop. (Out of line, as toneBlock: loops this long run as fast from cached flash, and
+// renderLayer has a place in fast memory.)
 template <int kMode>
-void noiseBlock(Layer& s, const float* e, float g, float* buf, int m) {
+__attribute__((noinline)) void noiseBlock(Layer& s, const float* e, float g, float* buf, int m) {
     const float a1 = s.c.a1, a2 = s.c.a2, a3 = s.c.a3, k = s.c.k;
     float ic1 = s.svf.ic1, ic2 = s.svf.ic2;
     uint32_t rng = s.rng;
