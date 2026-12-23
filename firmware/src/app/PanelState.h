@@ -66,7 +66,7 @@ struct PanelState {
         int i = 0, idx = 0;
         bool latch = false, edited = false, lng = false;
         uint32_t at = 0;
-        bool note = false;      // the key wrote a note there (a KEY or CHORD lane): letting go moves the cursor on, past it
+        bool note = false;      // the key wrote a note there (a KEY or CHORD lane): let go, the cursor stays on it and the next key writes past it (Wrote)
         uint8_t steps = 1;      // how many steps the arrows made it, while held
         bool tracker = false;   // on the tracker `i` is a lane, and it holds one cell
         void start(int key, int step, uint32_t now, bool tr = false) { *this = Hold{}; on = true; i = key; idx = step; at = now; tracker = tr; }
@@ -74,6 +74,12 @@ struct PanelState {
         void markEdited() { edited = true; }   // a turn while held edited the step: the release does not tap it
         void markLong() { lng = true; }        // held past the long-press time
     } held;
+
+    // The note a key of a KEY or CHORD lane wrote last, stopped. While the cursor is on it the knobs are its own, and the next note goes past its end.
+    struct Wrote {
+        int lane = -1, pat = 0, idx = 0, steps = 1;
+        bool is(int l, int p, int cursor) const { return lane == l && pat == p && idx == cursor; }
+    } wrote;
 
     // ---- which modes carry the step lock (the lock owner answers, so there is one definition of the subset, not four open-coded `m == Sound || ...` lists)
     //
