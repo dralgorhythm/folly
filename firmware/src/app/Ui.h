@@ -20,6 +20,7 @@
 #include "app/modes/MixerMode.h"
 #include "app/modes/PlayMode.h"
 #include "app/ChordKeys.h"
+#include "app/modes/FindsMode.h"
 #include "app/modes/HarmonyMode.h"
 #include "app/modes/RowMode.h"
 #include "app/modes/TableMode.h"
@@ -97,6 +98,9 @@ class Ui : public Panel, public ViewSource {
     const LearnedList& controllers() const { return learned_; }
 #if DBOY_FINDS
     const Finds& finds() const { return finds_; }   // (app/UiFinds.cpp)
+    const FindsMode& findsPage() const { return findsMode_; }
+    uint32_t nowMs() const { return clock_.nowMs(); }
+    bool onFinds() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::FINDS; }   // its page is on screen
 #endif
     void chordKeys(const NoteSet& down);   // the keyboard that sets the chord (app/ChordKeys.h): the notes held, each pass before midiControl; UiMidi.cpp
     void tick();                         // timers: the long press, transport events from the sequencer
@@ -494,13 +498,16 @@ class Ui : public Panel, public ViewSource {
     // FINDS (app/Finds.h), nothing in a build without it
 #if DBOY_FINDS
     Finds finds_;
+    FindsMode findsMode_{*this};
     void songCame() { finds_.songCame(pj_, lib_); }   // another song is in memory: loaded, landed, or brought back by UNDO
     void findsTick();
+    bool findsKey(int i);   // a lane key on its page: that thing moves
     void readFinds();
     void writeFinds();
 #else
     void songCame() {}
     void findsTick() {}
+    bool findsKey(int) { return false; }
     void readFinds() {}
 #endif
     KnobRef learnKnob_;

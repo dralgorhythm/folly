@@ -138,8 +138,9 @@ to the root and restarts: the bootloader installs the plain one, and `K10A` does
 bootloader did not see the file after a reset. Every block says `packed=1` or `packed=0`. Limits: the packed build at most 1 point of load and 1,000 us of `frame_us_max` above the plain one, `picture` at most 150 ms later; GRAIN's cost is lane 1 in
 `units_x100` (six grains, on average) and in `worst_block` (eight).
 
-**K11** (run sheet `/mnt/project-files/board/k11-run-sheet.md`): one build. By hand, then K9's loads and parts again, the five songs, the views
-with the pages under the first ones and SOURCE on a lane a world plays, the worlds and three laps of the demo. Limits as K9's, and 0 late blocks everywhere.
+**K11** (run sheet `/mnt/project-files/board/k11-run-sheet.md`): one build, or two of one commit when an option waits for an A/B. The first plays by hand, then K9's loads and parts again, the five songs, the views
+with the pages under the first ones and SOURCE on a lane a world plays, the worlds and three laps of the demo. If the card holds `_next/Drumboy_Pro_Fw_K11A.bin`, made with
+`-DDBOY_SECOND_BUILD=ON`, the first installs it at its end and `K11A` does the same runs without the hands. Limits as K9's, and 0 late blocks everywhere.
 
 ### Staged changes (A/B builds)
 
@@ -159,6 +160,7 @@ to ON and moves its row from **Open board checks** to the log; the next change t
 | Staged option | Decided by |
 |---|---|
 | `DBOY_KEEP_PLAYING` | K8 runs 1, 2 and 12: `play_keep_pass_ms_max` < 30 |
+| `DBOY_PACKED_PANEL` | its row below: an A/B, or K11 with it on against K10's numbers |
 | `DBOY_SDRAM_BL1` | K9's `memory` run first, then its own A/B |
 | `DBOY_CODEC_SETTLE`, `DBOY_KEY_LEVEL`, `DBOY_LCD_SOFT_EDGES`, `DBOY_DIM` | K9, run 1, by hand; one build carries all four |
 | `DBOY_CPU_520` (ON; OFF is 550 MHz) | an A/B once the debug probe can recover a board that does not start |
@@ -241,8 +243,9 @@ Each row is a merged change that only the board can confirm. Move it to the log 
 | The knock (#1155) *staged* `DBOY_KNOCK` | Nothing to run yet: only its listening and answering are built (`app/Knock.*`, `ctest -R knock`), and no page opens it | Its page brings the run |
 | Cards as strangers bring them (O16) | Any of these you have, no build option: start with no card; put in a 64 GB card as sold; the same card formatted FAT32 as the manual says; a card of 4 GB or less; a card with its slider at LOCK. On each: read the message, play the demo, save to a slot, read the message. Then take your own card out while a song plays, and put it back | The message is the one in the table of `docs/STORAGE.md`, the sound never stops, and a save works on every FAT32 card. Say what the LOCK card did, whether it saved or not. With `NEMDIAG.TXT` on the big card: its `boot_card_check_ms` |
 | The demo by itself (N10) and the two-hour run | "The demo by itself", above, on a card with a song of your own in memory: play a few notes into it, INFO, SETUP, the three bars twice, let it play 30 s, turn a knob fast. Then the two-hour run | The song, its page and UNDO are as they were, and the knob changed nothing; the run passes its table |
-| Things a player finds *staged* `DBOY_FINDS` | By hand, 3 min: load the demo, PLAY, throw a lane into the echo (FX held + its lane key), hold TEMP and turn two knobs for a beat, let go. STOP. Turn the power off and on, play the demo again, do the same | `SAILBOAT FOUND`, then `KITE FOUND`, only after STOP; `CATHODE/FINDS.TXT` has two lines; the second time nothing is said. No click or drop at STOP, `overruns` as before |
+| Things a player finds *staged* `DBOY_FINDS` | By hand, 3 min: load the demo, PLAY, throw a lane into the echo (FX held + its lane key), hold TEMP and turn two knobs for a beat, let go. STOP. Turn the power off and on, play the demo again, do the same | `SAILBOAT FOUND`, then `KITE FOUND`, only after STOP; `CATHODE/FINDS.TXT` has two lines; the second time nothing is said. No click or drop at STOP, `overruns` as before. Then its page: the card from `make_sd_content.py --finds`, INFO, right arrow twice: the kite and the boat are on the beach and move, the other six are dim shapes; PLAY, press lane keys 1 to 8, turn FIND: the picture stays smooth and `overruns` stays as before |
 | A song that comes in while another plays (#1104, #1163) *staged* `DBOY_SONG_STAGE` | The board session's PRESETS SCROLLED and SONGS LOADED AND UNDONE runs, or by hand: `NEMDIAG.TXT` on the card, load the full mix, PLAY, load the demo and let it land, UNDO, and again ten times | `overruns=0` and `late_blocks=0` in both runs (K10 without it: 1 and 2 in the first, 2 and 13 in the second, `load_max` 110% and 115%). In the worst block of the second, the step's cycles well under K10's 187,115: about 110,000 if memory is the whole cost (estimated). Every song starts on its first beat, and UNDO brings the old one back as it was |
+| Flash space *staged* `DBOY_PACKED_PANEL`: the panel, a song's file and its loading, MIDI files, Starters, the presets' pictures packed in flash, run from SDRAM as the pages are | A/B of one commit, the option the only difference (or one build with it on, against K10's log), both with `DBOY_BOARD_SESSION=ON`: demo, full mix, the views with a knob turning, songs loaded and presets scrolled while playing. By hand: 5 min of fast keys and knobs, save, load, UNDO, a MIDI export | It starts, `packed=2` in every block. `overruns` and `late_blocks` no worse in any scene, songs loaded while playing above all; `load_avg` and `load_max` within 1 point; `frame_us_max` at most 1,000 above. `picture` in `boot_at` at most 150 ms later than with `packed=1` (32 M instructions more in the emulator). Keys as quick as before. Then the default changes, and the FLASH floor goes back to 64 KB |
 
 ## Board check log
 
