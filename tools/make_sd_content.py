@@ -6,8 +6,8 @@
     FOLLY/PACKS/PRISM/BANKS.NPK   PRISM's card wavetable banks + CREDITS.TXT (content/data/banks, made by bake_banks; made here when missing)
     FOLLY/PACKS/NAME/             the data packs, PACK.NPK + CREDITS.TXT each (content/packs, made by bake_pack.py); a sample pack's CREDITS.TXT
     FOLLY/KITS/ALTS.TXT           the factory kits' role alternates, for role scroll (content/kits/ALTS.TXT, made by engine_presets.py gen)
-    FOLLY/KITS/*.KIT              the kits that play the sample packs (content/kits/card, made by card_kits.py)
-    FOLLY/PHRASES/*.PHR           the factory phrases not compiled in (content/phrases/card, made by phrases.py card)
+    FOLLY/KITS/*.KIT              the kits that play the sample packs (content/made/kits, made here by card_kits.py)
+    FOLLY/PHRASES/*.PHR           the factory phrases not compiled in (content/made/phrases, made here by phrases.py card)
     FOLLY/SAMPLES/<FOLDER>/*.wav    the factory sample packs' one-shots and their TAGS.TXT (content/packs/NAME/Sample, made by sample_pack.py)
     FOLLY/BD/SPLASH.NBD           the start-up picture's scenery (content/art/splash.nbd, made by tools/art/splash.py); without it the board shows the plain mark
     FOLLY/BD/bdNNNNN.nbd          each world's scenery, NNNNN its unit id in core/Id.h (tests/board/backdrops, baked by bake_backdrop.py; the browser's and the tests' copy too)
@@ -52,13 +52,14 @@ else:
     print("no firmware image yet (build the firmware, then tools/make_sd_firmware.py)")
 os.makedirs(f"{out}/FOLLY/KITS", exist_ok=True)
 shutil.copy(f"{ROOT}/content/kits/ALTS.TXT", f"{out}/FOLLY/KITS/ALTS.TXT")   # the factory kits' role alternates (engine_presets.py gen)
-kits = [f for f in sorted(os.listdir(f"{ROOT}/content/kits/card")) if f.endswith(".KIT")]
+card_files.ensure()   # the kits and the phrases
+kits = [f for f in sorted(os.listdir(f"{ROOT}/content/made/kits")) if f.endswith(".KIT")]
 for f in kits:
-    shutil.copy(f"{ROOT}/content/kits/card/{f}", f"{out}/FOLLY/KITS/{f}")
+    shutil.copy(f"{ROOT}/content/made/kits/{f}", f"{out}/FOLLY/KITS/{f}")
 os.makedirs(f"{out}/FOLLY/PHRASES", exist_ok=True)
-for f in sorted(os.listdir(f"{ROOT}/content/phrases/card")):
+for f in sorted(os.listdir(f"{ROOT}/content/made/phrases")):
     if f.upper().endswith(".PHR"):
-        shutil.copy(f"{ROOT}/content/phrases/card/{f}", f"{out}/FOLLY/PHRASES/{f}")
+        shutil.copy(f"{ROOT}/content/made/phrases/{f}", f"{out}/FOLLY/PHRASES/{f}")
 npacks = nsamples = 0
 banks = f"{ROOT}/content/data/banks/BANKS.NPK"
 baker = f"{ROOT}/tests/build/bake_banks"

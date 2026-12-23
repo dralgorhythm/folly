@@ -1,5 +1,5 @@
 {
-  "about": "Kits for the card that play the sample packs beside the engines (M27): what a flash kit cannot carry. Checked and written to content/kits/card/*.KIT by tools/card_kits.py, whose docstring explains the fields. Each follows the lanes of one Starter, so it drops onto that Ground; the lanes after them are extra, and lane 10 is a break (but in NO DRUMMER).",
+  "about": "Kits for the card that play the sample packs beside the engines (M27): what a flash kit cannot carry. Checked and written to content/made/kits/*.KIT by tools/card_kits.py, whose docstring explains the fields. Each follows the lanes of one Starter, so it drops onto that Ground; the lanes after them are extra, and lane 10 is a break (but in NO DRUMMER).",
   "break_target": -28,
   "kits": [
     {"name": "ATTIC TAPES", "group": "TAPE", "starter": "S01", "about": "a cardboard-box band in an attic: cajon and rope snare, a clock for a shaker, voices for a keyboard",

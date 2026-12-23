@@ -386,6 +386,11 @@ jobs:
           emcmake cmake -S tests/play -B build-play
           cmake --build build-play --target play_run -j"$(nproc)"
           node web/test/play.mjs build-play/play_run.js
+      - name: The card's kits, made as the host build makes them   # make_data.py packs them; the native compiler, not emcc
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+        run: python3 tools/card_files.py && cat content/made/kits/*.KIT content/made/phrases/*.PHR | sha256sum   # the same on every compiler
       - name: Keep what this build used
         if: always()
         run: ccache -s && ccache --evict-older-than 2700s

@@ -236,7 +236,7 @@ add_executable(phrase_card app/phrase_card.cpp ${_v10_file_srcs})
 target_include_directories(phrase_card PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(phrase_card PRIVATE fw_dsp_config)
 target_compile_definitions(phrase_card PRIVATE DBOY_ALL_PHRASES=1 DBOY_PHRASE_TABLE="${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/app/PhraseTable.inc")
-target_compile_definitions(project_file_v10_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_PHRASE_CARD="${CMAKE_CURRENT_SOURCE_DIR}/../content/phrases/card")
+target_compile_definitions(project_file_v10_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_PHRASE_CARD="${CMAKE_CURRENT_SOURCE_DIR}/../content/made/phrases")
 # A keyboard on MIDI IN sets the chord (M15, app/ChordKeys.h).
 add_executable(chord_keys_test app/test_chord_keys.cpp)
 target_include_directories(chord_keys_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -516,6 +516,27 @@ add_executable(card_kit app/card_kit.cpp ../firmware/src/audio/WaveBanks.cpp $<F
 target_include_directories(card_kit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_link_libraries(card_kit PRIVATE fw_dsp)
 target_compile_options(card_kit PRIVATE -Wall -Wextra -Wno-unused-parameter)
+# The card's made files, which are not in git (content/made): made again when their data or the format moves, before
+# whatever reads them. Outside this build, tools/card_files.py asks for them. A stamp stands among the files, so a folder thrown away is made again.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(_repo ${CMAKE_CURRENT_SOURCE_DIR}/..)
+file(GLOB _pack_tags CONFIGURE_DEPENDS ${_repo}/content/packs/*/Sample/*/TAGS.TXT)
+add_custom_command(OUTPUT ${_repo}/content/made/kits/.made
+    COMMAND ${CMAKE_COMMAND} -E env CARD_KIT=$<TARGET_FILE:card_kit> ${Python3_EXECUTABLE} ${_repo}/tools/card_kits.py gen
+    COMMAND ${CMAKE_COMMAND} -E touch ${_repo}/content/made/kits/.made
+    DEPENDS card_kit ${_repo}/content/kits/card.json ${_repo}/content/kits/factory.json ${_repo}/content/deck/cards.json ${_repo}/content/engines/presets.json
+            ${_pack_tags} ${_repo}/tools/card_kits.py ${_repo}/tools/starters.py ${_repo}/tools/engine_presets.py ${_repo}/tools/phrase_level.py
+    VERBATIM)
+add_custom_command(OUTPUT ${_repo}/content/made/phrases/.made
+    COMMAND ${CMAKE_COMMAND} -E env PHRASE_CARD=$<TARGET_FILE:phrase_card> ${Python3_EXECUTABLE} ${_repo}/tools/phrases.py card
+    COMMAND ${CMAKE_COMMAND} -E touch ${_repo}/content/made/phrases/.made
+    DEPENDS phrase_card ${_repo}/content/phrases/factory.json ${_repo}/content/deck/cards.json ${_repo}/tools/phrases.py
+    VERBATIM)
+add_custom_target(card_kit_files DEPENDS ${_repo}/content/made/kits/.made)
+add_custom_target(card_phrase_files DEPENDS ${_repo}/content/made/phrases/.made)
+add_custom_target(card_files DEPENDS card_kit_files card_phrase_files)
+add_dependencies(project_file_v10_test card_phrase_files)
+add_dependencies(storage_test card_files)
 # GRAIN's samples (N06 #155): projects, kits and presets keep a sample's lasting name, and no grain reads the cache while it moves
 add_executable(grain_samples_test app/test_grain_samples.cpp $<FILTER:$<TARGET_PROPERTY:demo_listen_test,SOURCES>,EXCLUDE,test_demo_listen>)
 target_include_directories(grain_samples_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
@@ -735,6 +756,9 @@ add_test(NAME crash_log COMMAND crash_log_test)
 
 # The headless play-through: hit-list goldens, the interrupt-race harness, play_run (tests/play/CMakeLists.txt; the WASM side is web/test/play.mjs)
 add_subdirectory(play)
+if(TARGET long_play_test)
+    add_dependencies(long_play_test card_kit_files)
+endif()
 
 # The effects section on the stress scene in the board's effects configuration (tests/fx/fx_cost.cpp): the DSP in float, the cores at half
 # rate as the board has them, single-precision literals. A cost bench (ns here, instructions under callgrind) and the render a

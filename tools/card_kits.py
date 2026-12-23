@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The card's kits (M27; design 16.3, 16.7a): content/kits/card.json is their home, content/kits/card/*.KIT the files the card gets
+"""The card's kits (M27; design 16.3, 16.7a): content/kits/card.json is their home, content/made/kits/*.KIT the files the card gets
 (tools/make_sd_content.py). A flash kit is engine presets only; a card kit also plays the sample packs, by their lasting names.
 
-    tools/card_kits.py check        exit 1 on a finding, or when a .KIT file is stale
-    tools/card_kits.py gen          writes content/kits/card/*.KIT
+    tools/card_kits.py check        exit 1 on a finding
+    tools/card_kits.py gen          writes content/made/kits/*.KIT, which are not in git: the host build does it (tools/card_files.py)
     tools/card_kits.py trim         sets every sound's "level" so it lands on its role's target, and COLOUR LOUD, then `even`
     tools/card_kits.py even         moves each kit's levels together until it is as loud as the others over the same songs, then gen
     tools/card_kits.py play DIR     DIR/<KIT>.wav: its Starter's Ground on the kit, the break joining half-way
@@ -22,7 +22,7 @@ at most 0 dBFS; a kit's samples at most 1.5 MB, each at most 1.5 s but for a not
 holds (core/capacity/Kits.h kKitBank, less OWN, left for the player's own); a Starter that names a card kit is as loud on it as on its factory
 kit, within 2 dB; chosen from KITS over a song that plays, no kit is louder or quieter than the others (EVEN_TOL, over the five songs of EVEN); COMP turned up never makes a kit quieter. All is read through tests/build/card_kit (tests/app/card_kit.cpp).
 """
-import copy, json, os, re, statistics, sys, tempfile, wave
+import copy, json, os, re, statistics, sys, wave
 from concurrent.futures import ThreadPoolExecutor
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -31,7 +31,7 @@ import engine_presets as presets, starters  # noqa: E402
 from phrase_level import bench  # noqa: E402
 
 DATA = os.path.join(REPO, "content", "kits", "card.json")
-OUT = os.path.join(REPO, "content", "kits", "card")
+OUT = os.path.join(REPO, "content", "made", "kits")
 BREAK = "SHED BREAK/"          # a folder of breaks is any pack's "NAME BREAK" (is_break)
 KIT_BYTES, SAMPLE_SECONDS, LEVEL_TOL, STARTER_TOL, LOUD_TOL, TRIM = 1500000, 1.5, 3.0, 2.0, 1.0, (-600, 120)
 EVEN, EVEN_TOL = ("S01", "S02", "S08", "S10", "S12"), 0.5   # five songs whose mean is within 0.2 dB of the mean over all 24 (2026-12-22); dB from the middle kit, so two kits are 1 dB apart at most
@@ -279,12 +279,6 @@ def check(data, src):
         check_starters(data, src, errs)
         check_comp(data, src, errs)
         check_even(data, src, errs)
-    if not errs:
-        with tempfile.TemporaryDirectory() as tmp:
-            write(data, src, tmp, errs)
-            read = lambda d: {f: open(os.path.join(d, f), "rb").read() for f in (os.listdir(d) if os.path.isdir(d) else []) if f.endswith(".KIT")}
-            fresh, there = read(tmp), read(OUT)
-            errs += ["content/kits/card/%s is stale: run tools/card_kits.py gen" % f for f in sorted(set(fresh) | set(there)) if fresh.get(f) != there.get(f)]
     return errs
 
 
