@@ -595,6 +595,7 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
     };
     const bool song = songOn();
     if (song) hand_.before(undo_.opened());
+    if (bd && temp_.byHand() && ps.mode == Mode::Movers) moversMode_.wake(*bd);
     const Temp::Edit took = temp_.edit(pj_, groundNow(), change, !bd && !to);
     if (song) {
         if (taking() && recHeld_) recUsed_ = true;   // (held for this: letting go does not latch it)
@@ -2870,7 +2871,7 @@ DBOY_COLD void Ui::fitGround() {
 }
 
 void Ui::tick() {
-    if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; homeCount_ = 0; if (temp_.byPedal()) morphTo(morphAt_); else say(Toast::KitTookTweak); }   // (a pedal sweeps the new one)
+    if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; homeCount_ = 0; moversMode_.keepWoken(); if (temp_.byPedal()) morphTo(morphAt_); else say(Toast::KitTookTweak); }   // (a pedal sweeps the new one)
     songTick();   // (first: the journal must not look at a song half in)
     kitSettles();
     if (rowMode_.lapsed()) dirty();
@@ -2894,6 +2895,7 @@ void Ui::tick() {
     takeTick();   // (after it: how many changes the take kept is what a player needs to know then)
     if (tp_.knobs.moved != seenKnobs_) { seenKnobs_ = tp_.knobs.moved; dirty(); }
     if (tp_.knobs.full != seenFull_) { seenFull_ = tp_.knobs.full; say(Toast::SongKnobsFull); }
+    if (!undo_.away()) moversMode_.sleep();   // (before the journal looks: a TEMP that went home changed nothing)
     if (show_.on) showTick();
     else undo_.tick(clock_.nowMs());
     if (undoDue_ != DueNone && !undo_.away()) {

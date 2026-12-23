@@ -8209,6 +8209,49 @@ static void testTempNewSound() {
     }
 }
 
+// TEMP over MOD's first page: a mover not in use is OFF again, one in use is at its own DEPTH, and what the hand set up stays (#1543).
+static void testTempMover() {
+    for (const bool playing : {false, true}) {
+        const std::string how = playing ? " (playing)" : " (stopped)";
+        Rig r;
+        r.tap(0);
+        Mover* const m = r.pj->sounds[0].movers;
+        for (int i = 0; i < cap::kMovers; ++i) m[i] = Mover{};
+        m[1] = moverOn(moverWave(audio::Wave::Sine), MTGT_LEVEL, 200);
+        r.key(Key::Amp);
+        r.run(40);
+        if (playing) { r.key(Key::Play); r.run(40); }
+        const auto knob = [&](const char* name) { for (int i = 0; i < 8; ++i) if (has(r.label(i), name)) return i; ok(false, std::string("a knob for ") + name); return 0; };
+        const auto home = [&] { r.ui->keyUp(Key::StepK); r.run(6000); r.ui->tick(); };
+        const int idle = knob("FILTER"), used = knob("LEVEL");
+        const Mover was = m[1];
+
+        r.ui->keyDown(Key::StepK);
+        for (int i = 0; i < 5; ++i) { r.turn(idle, 3); r.turn(used, 2); }
+        ok(m[0].source != MSRC_OFF && m[0].depth > 0 && m[1].depth > was.depth, "TEMP held: both move" + how);
+        home();
+        const Mover off{};
+        ok(!memcmp(&m[0], &off, sizeof off), "let go: the one not in use is OFF again, not at " + std::to_string(m[0].depth) + how);
+        ok(!memcmp(&m[1], &was, sizeof was), "and the one in use is at its own DEPTH" + how);
+
+        r.ui->keyDown(Key::StepK);
+        r.turn(idle, 3);
+        r.ui->keyDown(Key::Add); r.ui->keyUp(Key::Add);
+        const int16_t kept = m[0].depth;
+        home();
+        ok(m[0].source != MSRC_OFF && kept && m[0].depth == kept, "TEMP + the dot keeps it" + how);
+
+        m[0] = Mover{};
+        r.ui->keyDown(Key::StepK);
+        r.turn(idle, 3);
+        r.key(Key::Right);
+        r.turn(knob("RATE"), 2);
+        const int16_t rate = m[0].rate;
+        home();
+        ok(m[0].source != MSRC_OFF && m[0].rate == rate && !m[0].depth, "a RATE chosen by hand stays, its DEPTH goes home" + how);
+    }
+}
+
 // Minting on TABLE (design 13.3; #171): with TEMP held, the three bars keeps what TEMP holds as a card of the project's own, in the picked hand
 // slot. Let go, the knob is home and the card plays the gesture again. The small ring twice throws a minted card away; UNDO brings it back.
 static void testMint() {
@@ -8708,6 +8751,7 @@ int main() {
     testGroundFits();
     testGroundPace();
     testTempNewSound();
+    testTempMover();
     testBarsMoveChanges();
     testMint();
     testMintCopy();
