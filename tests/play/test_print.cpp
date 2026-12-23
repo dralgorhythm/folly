@@ -106,7 +106,10 @@ static bool feelFive() {
         // a step holds one hit: where two fell nearest one step (a world lane's flam, or a BOTH lane's step and world hit), the first kept stands
         std::vector<ProbeHit> kept;
         std::vector<int64_t> slots;
-        for (const ProbeHit& h : ring[li]) {
+        const bool world = ground0.lanes[li].source == SRC_WORLD || ground0.lanes[li].source == SRC_FOLLOW;   // its hits of the step just read are to come: the time round before has that step
+        for (ProbeHit h : ring[li]) {
+            if (world && (int64_t)h.tick >= to - cap::kTicksPerStep) continue;
+            if (world && (int64_t)h.tick < from && (int64_t)h.tick >= from - cap::kTicksPerStep) h.tick += (uint32_t)pass;
             if ((int64_t)h.tick < from || (int64_t)h.tick >= to) continue;
             const int64_t slot = ((int64_t)h.tick + half) / cap::kTicksPerStep;
             if (std::find(slots.begin(), slots.end(), slot) != slots.end()) continue;
