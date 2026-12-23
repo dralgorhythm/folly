@@ -10,4 +10,6 @@ The files (the last lines of `platform/packed_code.ld`: `Card.cpp`, `ff.c`, a pr
 
 The words and the rare presses (`platform/packed_code.ld` from `Bindings.cpp` on: a knob's text, a kit put on a song, PASTE, a lane's new engine, and the start-up and main loop of `main.cpp`). At most 1,438 B of it runs in one stretch with the audio held (PASTE). On the card after K12, against K12's first build in the runs both have (`moves`, `views`, the demo): `overruns`, `late_blocks` and `block_gap_us_max` no worse; `frame_us_max` at most 1,000 above; `sound` in `boot_at` at most 50 ms later. By hand, 3 minutes while a song plays: every page's knobs, a kit from the card, a Ground copied and pasted, a lane's engine changed. If it fails: delete those lines, and the code is in flash again (12 KB)
 
+All code outside the sound's path is also compiled smaller since K12 (`DBOY_TIGHT` in `firmware/CMakeLists.txt`): drawing a page takes 2% more instructions in the emulator. If `frame_us_max` or the keys are worse than K12's and the packing is not why, take the newer flags out of that list.
+
 What each way back leaves free: the table in #1099.
