@@ -142,6 +142,10 @@ bootloader did not see the file after a reset. Every block says `packed=1` or `p
 with the pages under the first ones and SOURCE on a lane a world plays, the worlds and three laps of the demo. If the card holds `_next/Drumboy_Pro_Fw_K11A.bin`, made with
 `-DDBOY_CARD_BUILD=A`, the first installs it at its end and `K11A` does the same runs without the hands; then `K11B` and `K11C` the same way. Limits as K9's, and 0 late blocks everywhere.
 
+**K12** (table `kK12` in `firmware/src/board/Session.cpp`): up to four builds of one commit, handed over as on K11, but each later build plays only what its question needs, about 70 minutes
+in all. K12 plays by hand, then the dearest mixes, the songs, the changes and the pages; `K12A` is `DBOY_FILL_LOAD` (frames a second in each part), `K12B` is `DBOY_SDRAM_BL1`, `K12C` is
+`DBOY_SONG_STAGE` (SONGS LOADED AND UNDONE). A later build is compared with K12, run by run by its name. Limits as K9's, and 0 late blocks everywhere but in `K12A`.
+
 ### Staged changes (A/B builds)
 
 Every pull request builds the firmware once with all the options that are OFF turned ON together (`tools/staged_build.sh`), so declare a staged option as one `option(DBOY_... OFF)` line in `firmware/CMakeLists.txt`.
