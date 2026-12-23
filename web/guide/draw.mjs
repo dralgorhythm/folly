@@ -247,7 +247,7 @@ D.aftershock = () => {
     up = !up;
     ++n;
   }
-  p.k(60, 28, "WIDTH", "the gap between echoes");
+  p.k(60, 28, "GAP", "the time between answers");
   p.c([[84, 33], [88, 42], [87, 52]], { w: 1.2 });
   p.k(62, 204, "POSITION", "where it starts");
   p.c([[74, 190], [60, 160], [58, 122]], { w: 1.2 });

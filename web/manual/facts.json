@@ -147,7 +147,7 @@
 "worlds": [
   {"name": "Transport", "knobs": ["ENERGY", null, null, null], "channels": []},
   {"name": "Fireflies", "knobs": ["RATE", "DETUNE", "COUPLING", "COUNT"], "channels": ["FLY 1", "FLY 2", "FLY 3", "FLY 4", "FLY 5", "FLY 6", "FLY 7", "FLY 8"]},
-  {"name": "Aftershock", "knobs": ["WIDTH", "POSITION", "ABSORB", "DRIFT"], "channels": ["FIRST", "SECOND", "TAIL"]},
+  {"name": "Aftershock", "knobs": ["GAP", "POSITION", "ABSORB", "DRIFT"], "channels": ["FIRST", "SECOND", "TAIL"]},
   {"name": "Sandpile", "knobs": ["POUR", "SITE", "SIZE", "HOLD"], "channels": ["GRAIN", "SLIP", "SLIDE", "SLUMP"]},
   {"name": "Loom", "knobs": ["WEAVE", "SHIFT", "REPEAT", "FLOAT"], "channels": ["WARP 1", "WARP 2", "WARP 3", "WARP 4", "WARP 5", "WARP 6", "WARP 7", "WARP 8"]},
   {"name": "Constellation", "knobs": ["SKY", "SPEED", "TILT", "LIMIT"], "channels": ["STRIP 1", "STRIP 2", "STRIP 3", "STRIP 4", "STRIP 5", "STRIP 6", "STRIP 7", "STRIP 8"]},
@@ -222,7 +222,7 @@
   "PROJECTS EXPORT": ["", "", "", "", "ROW", "EXPORTS", "EXPORT", ""],
   "INFO LANE": ["MIDI CH", "TRIG NOTE", "SHARING", "", "VOICES 9", "PRIO 9", "", ""],
   "SLICE EDIT": ["SLICE", "START", "PITCH", "LEVEL", "REVERSE", "PLAYS", "SPLIT", "MERGE"],
-  "REC": ["SOURCE", "GAIN", "CAPTURE", "THRESHOLD", "INPUT", "MONITOR", "AUTO STOP", "ROOM"]
+  "REC": ["SOURCE", "GAIN", "CAPTURE", "THRESHOLD", "INPUT", "MONITOR", "AUTO STOP", "TIME LEFT"]
 },
 "models": {
   "DELAY": [["DIGITAL", "SMEAR"], ["PINGPONG", "CROSS"], ["TAPE", "AGE"], ["LORES", "CRUSH"], ["REVERSE", "SWELL"], ["PITCH", "INTERVAL"]],

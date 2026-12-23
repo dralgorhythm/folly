@@ -1,12 +1,12 @@
-Echo corridor|0|1|120|3345bcecc14bc0fb
-Echo corridor|0|12648430|120|3345bcecc14bc0fb
-Echo corridor|0|20261219|120|3345bcecc14bc0fb
-Echo corridor|48|1|120|e5a6d454e157707c
-Echo corridor|48|12648430|120|ed2f41fe2f0b74a0
-Echo corridor|48|20261219|120|77560b7050cb9eb3
-Echo corridor|48 as before|1|120|da09aecd5ebcf595
-Echo corridor|48 as before|12648430|120|ad3859384ada2622
-Echo corridor|48 as before|20261219|120|7769a93ab44f33aa
+Corridor|0|1|120|3345bcecc14bc0fb
+Corridor|0|12648430|120|3345bcecc14bc0fb
+Corridor|0|20261219|120|3345bcecc14bc0fb
+Corridor|48|1|120|e5a6d454e157707c
+Corridor|48|12648430|120|ed2f41fe2f0b74a0
+Corridor|48|20261219|120|77560b7050cb9eb3
+Corridor|48 as before|1|120|da09aecd5ebcf595
+Corridor|48 as before|12648430|120|ad3859384ada2622
+Corridor|48 as before|20261219|120|7769a93ab44f33aa
 Shuffle|0|1|112|df60938c6131dd0b
 Shuffle|0|12648430|112|df60938c6131dd0b
 Shuffle|0|20261219|112|df60938c6131dd0b
