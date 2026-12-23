@@ -126,6 +126,32 @@ void uncovers() {
         ok(!o.frame().uncoverWay, "then it is just there");
     }
 }
+
+// Playing, the World that is there goes on as it was until the bar line, and the one that comes is marked till then
+void waitsForTheBar() {
+    Open o;
+    o.turn(kWorld, 1);
+    const auto play = [&o](int blocks) { for (int b = 0; b < blocks; ++b) o.r.seq->process(128, o.r.sv.now); };
+    const auto running = [&o] { worlds::SlotView v; int slot; uint8_t channel; o.r.ui->worldView(v, slot, channel); return v; };
+    o.r.key(Key::Play);
+    play(200);
+    const worlds::SlotView was = running();
+    ok(was.desc && was.desc->id == o.w().type && !o.frame().wait.worlds, "it plays, and nothing waits");
+    o.turn(kWorld, 2);
+    play(100);
+    const worlds::SlotView still = running();
+    ok(o.there() == worlds::atPlace(3)->name && still.desc == was.desc && still.now > was.now, "another chosen: the one before plays on");
+    ok(!memcmp(still.knobs, was.knobs, sizeof was.knobs), "with its own settings");
+    ok(o.frame().wait.worlds == 1, "and the one that comes is marked");
+    o.r.tp.pat = 1;
+    ok(!o.frame().wait.worlds, "a Ground of another number has nothing waiting");
+    o.r.tp.pat = 0;
+    play(700);   // past the bar line
+    ok(running().desc && running().desc->id == o.w().type && !memcmp(running().knobs, o.w().knobs, sizeof o.w().knobs) && !o.frame().wait.worlds, "from the bar line on it plays, and the mark is gone");
+    o.r.key(Key::Play);
+    o.turn(kWorld, 1);
+    ok(!o.frame().wait.worlds, "stopped, nothing waits");
+}
 }  // namespace
 
 int main() {
@@ -135,6 +161,7 @@ int main() {
     yourOwn();
     oneStep();
     uncovers();
+    waitsForTheBar();
     printf("%d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

@@ -433,12 +433,18 @@ void drawScreen(Canvas& cv, const Ui& ui) {
         if (bd) cv.begin(*bd);
         else cv.begin(kScreenBg);
         uncover(cv, f);
+#if DBOY_KNOCK
+        drawFarLamp(cv, bd, ui.farLamp());
+#endif
         v.draw(cv, st, views::Rect{0, 0, kWidth, kHeight});   // edge to edge: the frame's capsules float over it
         if (emptySlot(ui)) drawEmpty(cv, ui, f);
         openEdge(cv);
         drawMoments(cv, f, true);
     } else if (scene) {
         cv.begin(*scene);
+#if DBOY_KNOCK
+        drawFarLamp(cv, scene, ui.farLamp());
+#endif
     } else {
         cv.begin(kScreenBg);
     }

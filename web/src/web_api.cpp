@@ -486,7 +486,7 @@ struct Web {
     }
     // Every sample a Ground of the project plays, and what waits to be heard, that is still to be fetched; returns how many
     int missingSamples(int* out, int most) const {
-        static bool used[kMaxSamples];
+        static SampleSet used;
         samplesUsed(*pj, used, lib->count);
         if (heardNext.sample >= 0) used[heardNext.sample] = true;
         int n = 0;

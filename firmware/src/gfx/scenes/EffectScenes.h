@@ -25,9 +25,9 @@ struct Crush {
 };
 void riceHill(Canvas& cv, const Heard& heard, const Crush& to, const Moves& moves);
 
-// AMP, core::unit::Forge (tools/art/forge.py): a forge in the evening, and the iron on the anvil is the sound. DRIVE is how hot fire and iron are, and it
+// AMP, core::unit::Forge and its cast (tools/art/forge.py): a smithy at night, and the iron on the anvil is the sound. DRIVE is how hot fire and iron are, and it
 // stays hot between the hits; BASS, MID and TREBLE how thick each third of the iron is; PRESENCE how far the sparks fly; CAB the size of the room, LEVEL how thick all of it is; WET
-// takes it from cold iron to iron out of the fire. The hammer comes down on the hits.
+// takes it from cold iron to iron out of the fire. The smith strikes on the hits, his hat in the lane's colour.
 struct Amp {
     float drive = 0.0f;        // 0..1
     float tone[3] = {};        // count-ok: BASS, MID, TREBLE, dB
@@ -36,7 +36,7 @@ struct Amp {
     float levelDb = 0.0f;
     float wet = 1.0f;          // 0..1
 };
-void forge(Canvas& cv, const Heard& heard, const Amp& to, const Moves& moves);
+void forge(Canvas& cv, const Backdrop* still, const Backdrop* cast, uint32_t lane, const Heard& heard, const Amp& to, const Moves& moves);
 
 // COMP, core::unit::CiderPress and its cast (tools/art/cider_press.py): a cider press, and it goes by loudness, not by pitch. The apples stand as high as
 // the sound; the plate hangs at THRESH and stops them; the jar fills by what was squeezed out. RATIO is how thick the plate is, ATTACK the spring over it,
@@ -75,7 +75,7 @@ struct Eq {
 // `ten`, null: no lane is shown, `heard` is everything, and its row stands in front alone.
 void fountains(Canvas& cv, const Heard& heard, const Ensemble* ten, const Eq& to, const Moves& moves);
 
-// PHASER, core::unit::Lavender (tools/art/lavender.py): cloud shadows over a field of lavender. What a phaser takes out are notches, and each is a cloud's
+// PHASER, core::unit::Lavender and its cast (tools/art/lavender.py): cloud shadows over a field of lavender. What a phaser takes out are notches, and each is a cloud's
 // shadow: low pitches left, high ones right, and the front row stands as tall as each pitch sounds and lower in the shade. RATE is the wind, seen in the
 // smoke; DEPTH how far the clouds go and how big they are, CENTRE where they gather, FEEDBACK how hard the shade is and how bright the sun between,
 // WIDTH how far the front row is from the field: the other ear, TONE where the field is not in bloom, WET how much shade there is.
@@ -89,7 +89,7 @@ struct Phaser {
     float wet = 1.0f;          // 0..1
     float place = 0.5f;        // 0..1: where the sweep has it now, low to high
 };
-void lavender(Canvas& cv, const Backdrop& still, const Heard& heard, const Phaser& to, const Moves& moves);
+void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Heard& heard, const Phaser& to, const Moves& moves);
 
 }  // namespace scenes
 }  // namespace gfx
