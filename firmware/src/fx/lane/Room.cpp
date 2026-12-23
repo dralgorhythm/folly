@@ -1,3 +1,4 @@
+#include "core/Cold.h"
 #include "fx/lane/LaneFx.h"
 
 #include <string.h>
@@ -52,14 +53,14 @@ static_assert(sizeof(State) <= cap::kFxStateBytes, "ROOM's state");
 
 void start(void* s, void*, float sr) { ((State*)s)->half = 0.5f * sr; }
 
-void lengths(State& s) {
+DBOY_COLD void lengths(State& s) {
     // the first echoes say how small a room is. The lines stay longer than that: short ones are too few pitches, and a small room would ring
     const float z = 0.001f * (float)s.sizeTo, lines = 0.55f + 0.45f * z, taps = 0.3f + 0.7f * z;
     for (int i = 0; i < kLines; ++i) s.len[i] = (int)((float)kLong[i] * lines);
     for (int i = 0; i < kTaps; ++i) s.tap[i] = (int)((float)kEarly[i] * taps);
     s.sizeAt = s.sizeTo;
 }
-void levels(State& s) {   // what a trip round each line leaves for DECAY to come out right, and what the network then gains
+DBOY_COLD void levels(State& s) {   // what a trip round each line leaves for DECAY to come out right, and what the network then gains
     float left = 0.0f;
     for (int i = 0; i < kLines; ++i) {
         const int trip = s.len[i] + (i < kLoop ? kLoopLen[i] : 0);
@@ -70,7 +71,7 @@ void levels(State& s) {   // what a trip round each line leaves for DECAY to com
     s.lateTo = kLate * sqrtf(1.0f - left * 0.25f);
 }
 
-void set(void* p, const int16_t* v, float) {
+DBOY_COLD void set(void* p, const int16_t* v, float) {
     State& s = *(State*)p;
     s.sizeTo = v[SIZE];
     s.rt = expo(v[DECAY], 0.12f, 4.0f);
@@ -170,7 +171,7 @@ float cost(const int16_t*) { return 1.6f; }   // an estimate (a model of the boa
 
 const Preset kPresets[] = {
     // WET, MODEL, SIZE, DECAY, DAMP, PRE-DLY, EARLY, LOW CUT
-    {"CLOSET", {400, 0, 150, 150, 550, 0, 900, 350}},   // count-ok: values, as the rows below
+    {"CLOSET", {400, 0, 300, 150, 550, 0, 900, 350}},   // count-ok: values, as the rows below
     {"TILED HALL", {400, 0, 800, 600, 1000, 15, 600, 550}},
     {"SOFT FLOOR", {500, 0, 1000, 900, 350, 35, 100, 250}},
     {"NEXT DOOR", {900, 0, 500, 450, 150, 8, 300, 100}},

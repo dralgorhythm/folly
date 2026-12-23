@@ -77,6 +77,7 @@ inline const gfx::BackdropShelf& testBackdrops() {
         if (name == "forge") id = core::unit::Forge;
         if (name == "ciderpress") id = core::unit::CiderPress;
         if (name == "sunfield") id = core::unit::SunField;
+        if (name == "fountains") id = core::unit::Fountains;
         if (id != core::kNoUnit && cast) id = (core::UnitId)(id + gfx::kCast);
         if (id == core::kNoUnit || shelf.count == cap::kBackdrops) { printf("backdrop %s: no unit of that name, or the shelf is full\n", name.c_str()); exit(1); }
         std::ifstream file(dir + file_ + ".nbd", std::ios::binary);

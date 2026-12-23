@@ -99,6 +99,7 @@ class LaneFxPool {
     Unit* take(const EffectDesc* d);
     void give(Unit* u) { u->d = nullptr; u->ready = false; }
     void step();   // once a block, before the lanes: clears a little of a line that has been used
+    void wipe();   // clears every line that no effect runs on, at once. Main loop, with the effects held: megabytes a second, not a block's work
     bool clearing() const { return clearing_; }   // a line still holds something old: step() has work, though no lane may
     float sampleRate() const { return sr_; }
     int inUse() const;
@@ -150,7 +151,7 @@ class LaneChain {
     Slot slot_[cap::kLaneFx];
     float bpm_ = 120.0f;
     uint8_t shed_ = 0;
-    bool still_ = true;   // nothing ran in the last process(): what a slot was handed is the lane's own sound
+    bool still_ = true;   // every effect slept at the end of the last process(): what a slot was handed is the lane's own sound
 };
 
 }  // namespace lane
