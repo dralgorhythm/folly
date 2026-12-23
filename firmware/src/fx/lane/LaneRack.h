@@ -1,6 +1,7 @@
 #pragma once
 #include "core/capacity/Voices.h"
 #include "fx/lane/LaneFx.h"
+#include "fx/lane/LaneStrip.h"
 
 // Every lane's three slots, and the pool of units they share: the effects section holds one (fx/FxSection.h) and runs a lane's chain where its
 // amp stands, before the fader, PUMP and the sends. A lane with nothing in its slots costs one bit in a mask.
@@ -31,6 +32,8 @@ class LaneRack {
     float asleepCost() const { float c = 0.0f; for (uint32_t m = busy_; m; m &= m - 1) c += chain_[__builtin_ctz(m)].asleepCost(); return c; }   // what the lanes' next hits wake
     float cost(int lane) const { return chain_[lane].cost(); }           // LaneChain's: what runs now
     float fullCost(int lane) const { return chain_[lane].fullCost(); }   // ... and all that the lane holds
+
+    LaneStrip strip[cap::kLanes];   // LOW, MID, HIGH and COMP, after the slots: they stand here for this memory, and the section runs them
 
    private:
     void look(int lane) { const uint32_t bit = 1u << lane; busy_ = chain_[lane].idle() ? busy_ & ~bit : busy_ | bit; }

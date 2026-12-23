@@ -33,7 +33,7 @@ def placed(b, places=None):
     b = bytearray(b)
     *b[14:16], loud = places.get(str(struct.unpack_from("<H", b, 6)[0]), (0, 0, 0))
     if b[13] <= LOUD:   # a file from before LOUD, or with no COLOUR: the parameters it lacks at their defaults
-        d = colour_defaults()
+        d = colour_defaults()[:prs.OF_SOUND]
         struct.pack_into("<%dh" % (len(d) - b[13]), b, 76 + 2 * b[13], *d[b[13]:])
         b[13] = len(d)
     struct.pack_into("<h", b, 76 + 2 * LOUD, loud)

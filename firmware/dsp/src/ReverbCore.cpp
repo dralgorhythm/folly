@@ -1,4 +1,5 @@
 #include <nemesis/dsp/Real.h>
+#include "core/Cold.h"
 #include <nemesis/dsp/ReverbCore.h>
 
 #include <cmath>
@@ -126,7 +127,7 @@ namespace nemesis::dsp
     // Lifecycle
     // =============================================================================
 
-    void ReverbCore::prepare (Real sampleRate,
+    DBOY_COLD void ReverbCore::prepare (Real sampleRate,
         int numLines,
         Mixing mixing,
         Real maxLineDelayMs,

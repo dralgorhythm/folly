@@ -169,7 +169,7 @@ void buildFactorySamples(SampleLib& lib, int16_t* storage, size_t capacity) {
     const double SR = kFactoryRate;
     using St = Gen::St;
     g.add("Kick 808", "KICK", 0.7, [&](double t, St& s) { s.p += (45 + 120 * expf(-t * 28)) / SR; return Gen::sine(s.p) * expf(-t * 4.5) + g.rnd() * expf(-t * 500) * 0.25; });
-    g.add("Kick Punch", "KICK", 0.35, [&](double t, St& s) { s.p += (60 + 200 * expf(-t * 45)) / SR; return tanhf(1.6 * Gen::sine(s.p)) * expf(-t * 11); });
+    g.add("Kick Punch", "KICK", 0.35, [&](double t, St& s) { s.p += (60 + 200 * expf(-t * 45)) / SR; return (1.0f - 2.0f / (expf(3.2 * Gen::sine(s.p)) + 1.0f)) * expf(-t * 11); });   // (tanh of 1.6 x: the library's own is 0.9 KB, for this one)
     g.add("Snare Crack", "SNARE", 0.4, [&](double t, St& s) { s.p += (185 + 60 * expf(-t * 40)) / SR; return Gen::sine(s.p) * expf(-t * 22) * 0.7 + Gen::hp(s, g.rnd(), 0.6) * expf(-t * 16); });
     g.add("Clap Wide", "SNARE", 0.4, [&](double t, St& s) {
         double e = 0;

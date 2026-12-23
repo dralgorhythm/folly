@@ -30,14 +30,20 @@ static float moverUnits(const Sound& so) {
     if (moved(so.movers, cap::kMovers, MTGT_LEVEL) || moved(so.movers, cap::kMovers, MTGT_PAN)) u += cost::kMoverGain;
     return u;
 }
-// COLOUR's (bits, rate, drive, filter quality), for the lane, with its movers
+// A lane's LOW, MID, HIGH and COMP: not given up either
+static float stripUnits(const Sound& so) {
+    bool on = false;
+    for (int i = 0; i < kMoverTargetsEnd - MTGT_LOW; ++i) on = on || so.colour[engines::colour::LOW + i] || moved(so.movers, cap::kMovers, (uint8_t)(MTGT_LOW + i));
+    return on ? cost::kStrip : 0.0f;
+}
+// COLOUR's (bits, rate, drive, filter quality), for the lane, with its movers and its strip
 static Rungs colourRungs(const Sound& so) {
     namespace col = engines::colour;
     Rungs r;
     r.cost[0] = col::costOf(so.colour, 0);
     for (int k = 1; k <= col::kShedRungs; ++k) r.add(col::costOf(so.colour, (uint8_t)((1u << k) - 1)), k);
-    if (const float movers = moverUnits(so); movers > 0.0f)
-        for (int k = 0; k <= r.n; ++k) r.cost[k] += movers;
+    if (const float held = moverUnits(so) + stripUnits(so); held > 0.0f)
+        for (int k = 0; k <= r.n; ++k) r.cost[k] += held;
     return r;
 }
 // ...and an engine row's own shed() rungs, for a voice (nullptr: the sampler, costed by its voices)

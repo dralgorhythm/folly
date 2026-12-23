@@ -201,7 +201,9 @@ inline void presetColourDefaults(PresetRecord& r) {
 // that plays where the card lacks it. A sound that moves by itself is 64 bytes longer: at 252 its movers' count and the bytes of one, then each
 // (source, target, start, follow, depth, rate, skew, phase, fade), zeros to the CRC-32 in the last four.
 constexpr int kPresetOffPlace = 14, kPresetOffName = 16, kPresetOffSends = 40, kPresetOffFx = 44, kPresetOffColour = 76;
-constexpr int kPresetOffValues = kPresetOffColour + 2 * cap::kColourParams;
+constexpr int kPresetColours = 16;   // count-ok: COLOUR's room in the file, whatever a sound holds of it
+static_assert(engines::colour::kOfSound <= kPresetColours, "a preset file holds the sound's own of COLOUR");
+constexpr int kPresetOffValues = kPresetOffColour + 2 * kPresetColours;
 static_assert(kPresetOffValues + 2 * cap::kSoundParams + 4 == kPresetSize, "the version 2 layout fills its 256 bytes");
 
 // A file from before DRIVE was level-matched and BITS began at 10 bits, made to sound as it did (engines/ColourParams.h).
@@ -260,7 +262,7 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     int count = 0, colours = 0;
     const core::ParamDef* defs = presetDefs(r.engine, count);
     const core::ParamDef* cd = engines::paramsOf(core::unit::Colour, &colours);
-    if (nv > cap::kSoundParams || nc > cap::kColourParams || !cd) return PresetParse::Field;
+    if (nv > cap::kSoundParams || nc > kPresetColours || !cd) return PresetParse::Field;
     auto clampDef = [](int v, const core::ParamDef& p) { return (int16_t)(v < p.lo ? p.lo : v > p.hi ? p.hi : v); };
     for (int i = 0; i < count && !oldSynth; ++i)
         r.v[i] = i < nv ? clampDef((int16_t)presetRd16(d + kPresetOffValues + 2 * i), defs[i]) : defs[i].def;
@@ -272,7 +274,7 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     core::ParamDef trim = cd[engines::colour::LEVEL];   // LEVEL as a trim (PM_LEVEL) goes higher than the fader
     trim.hi = (int16_t)lim::kTrim.hi;
     for (int i = 0; i < colours && i < cap::kColourParams; ++i)
-        r.colour[i] = i < nc ? clampDef((int16_t)presetRd16(d + kPresetOffColour + 2 * i), i == engines::colour::LEVEL ? trim : cd[i]) : cd[i].def;
+        r.colour[i] = i < nc && i < engines::colour::kOfSound ? clampDef((int16_t)presetRd16(d + kPresetOffColour + 2 * i), i == engines::colour::LEVEL ? trim : cd[i]) : cd[i].def;
     for (int i = 0; i < kPresetSends; ++i) r.send[i] = d[kPresetOffSends + i] > 127 ? 127 : d[kPresetOffSends + i];
     r.mask = d[kPresetOffSends + kPresetSends];
     if (r.mask & ~(PM_ALL | PM_LEVEL | PM_MATCHED)) return PresetParse::Field;
@@ -304,15 +306,14 @@ inline void encodePresetFile(const PresetRecord& r, uint8_t out[kPresetSize]) {
     memset(out, 0, kPresetSize);
     memcpy(out, "DBPR", 4);
     out[4] = 2;
-    int count = 0, colours = 0;
+    int count = 0;
     presetDefs(r.engine, count);
-    engines::paramsOf(core::unit::Colour, &colours);
     presetWr16(out + 6, r.id);
     presetWr16(out + 8, r.engine);
     out[10] = r.role;
     out[11] = r.voices;
     out[12] = (uint8_t)count;
-    out[13] = (uint8_t)(colours < cap::kColourParams ? colours : cap::kColourParams);
+    out[13] = engines::colour::kOfSound;
     memcpy(out + kPresetOffPlace, r.place, kPresetPlace);
     memcpy(out + kPresetOffName, r.name, kPresetNameMax + 2);
     memcpy(out + kPresetOffSends, r.send, kPresetSends);
