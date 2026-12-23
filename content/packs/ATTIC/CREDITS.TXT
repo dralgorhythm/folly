@@ -1,6 +1,6 @@
 ATTIC: factory sample pack for the Folly firmware (tools/sample_pack.py)
 
-Every sound here comes from Versilian Community Sample Library (VCSL) (https://github.com/sgossner/VCSL), by Sam Gossner and the VCSL contributors, at commit c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e, licence CC0-1.0.
+Every sound here comes from Versilian Community Sample Library (VCSL) (https://github.com/sgossner/VCSL), by Sam Gossner and the VCSL contributors, at commit c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e, licence CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
 Cut to one-shots (mono, 48 kHz, trimmed, capped, peak-normalised); nothing else was added.
 
 file <- upstream path [licence, author where it differs]

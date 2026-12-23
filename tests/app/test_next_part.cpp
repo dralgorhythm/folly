@@ -1,0 +1,155 @@
+// NEXT PART (app/NextPart.h): every Starter, every part, several takes. What makes a part arrive is held in numbers; whether one would keep it is
+// for the ear (the clips on issue #1483).
+#include <stdio.h>
+#include <string.h>
+
+#include <algorithm>
+#include <memory>
+#include <random>
+#include <string>
+
+#include "app/Energy.h"
+#include "app/NextPart.h"
+#include "app/Roles.h"
+#include "app/Starters.h"
+
+using namespace app;
+
+static int checks = 0, fails = 0;
+static void ok(bool c, const std::string& m) {
+    ++checks;
+    if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
+}
+
+namespace {
+
+constexpr int kFrom = 0, kTo = 5, kTakes = 8;
+const char* const kNames[kNextParts] = {"chorus", "breakdown", "drop", "bridge"};
+
+bool same(const Ground& a, const Ground& b) { return !memcmp((const void*)&a, (const void*)&b, sizeof a); }
+
+// The hits lane `l` surely plays in a bar on average, at the Ground's own ENERGY; a phrase's too. A world's are not counted.
+double hits(const Project& pj, const Ground& g, int l) {
+    const LaneHead& h = g.lanes[l];
+    if (h.source == SRC_FOLLOW || pj.sounds[l].engine == core::kNoUnit) return 0;
+    const Phrase* ph = h.source == SRC_PHRASE ? phraseAt(pj, h.phrase) : nullptr;
+    if (h.source == SRC_PHRASE && !ph) return 0;
+    int n = 0;
+    const int steps = 4 * cap::kStepsPerBar;
+    for (int p = 0; h.len && p < steps; ++p) {
+        if (ph) { n += stepOn(ph->steps[p % h.len % ph->len]); continue; }
+        const int i = p % h.len;
+        n += stepPlays(g, l, i, false) && energyLo(stepAt(g, l, i)) <= g.rest && energyHi(stepAt(g, l, i)) >= g.rest;
+    }
+    return n / 4.0;
+}
+double hits(const Project& pj, const Ground& g) {
+    double n = 0;
+    for (int l = 0; l < cap::kLanes; ++l) n += hits(pj, g, l);
+    return n;
+}
+uint32_t degrees(const Ground& g) {
+    uint32_t m = 0;
+    for (int i = 0; i < g.prog.length; ++i) m |= 1u << g.prog.slots[i].degree;
+    return m;
+}
+
+void starter(const StarterDef& s) {
+    static Project pj;
+    static Ground was, first;
+    const std::string who = std::string(s.name) + ": ";
+    makeFactoryProject(1, pj);
+    ok(dealStarter(pj, s.card, 0, true), who + "deals");
+    was = pj.grounds[kFrom];
+    const double home = hits(pj, was);
+    int fresh = 0;
+    for (int k = 0; k < kNextParts; ++k) {
+        const NextPart part = (NextPart)k;
+        const std::string what = who + kNames[k] + " ";
+        int others = 0;
+        for (int take = 0; take < kTakes; ++take) {
+            Ground& g = pj.grounds[kTo];
+            memset((void*)&g, 0x55, sizeof g);   // whatever was there
+            ok(makePart(pj, kFrom, kTo, part, (uint32_t)take), what + "is made");
+            ok(same(pj.grounds[kFrom], was), what + "leaves its Ground alone");
+            static Ground once, clean;
+            once = g;
+            makePart(pj, kFrom, kTo, part, (uint32_t)take);
+            ok(same(once, g), what + "is the same again");
+            clean = g;
+            sanitize(clean);
+            ok(same(clean, g), what + "is a Ground a file may hold");
+            if (!take) first = g; else others += !same(first, g);
+
+            ok(!memcmp(g.worlds, was.worlds, sizeof g.worlds), what + "keeps the worlds");
+            ok(g.bpm == was.bpm && g.swing == was.swing && g.bars % was.bars == 0, what + "keeps tempo, swing and the bar count's sense");
+            ok(!same(g, was), what + "is not the Ground it came from");
+            ok(!groundEmpty(pj, g), what + "sounds");
+            const double now = hits(pj, g);
+            const uint32_t shared = degrees(g) & degrees(was);
+            if (part == NextPart::Chorus) {
+                ok(g.rest > was.rest || was.rest == EN_PEAK, what + "rests higher");
+                ok(__builtin_popcount(shared) * 2 >= __builtin_popcount(degrees(was)), what + "has half the song's chords");
+                ok(now >= home * 0.9, what + "is as busy, but for the tune's rests: " + std::to_string(now) + " of " + std::to_string(home));
+            }
+            if (part == NextPart::Breakdown) {
+                ok(g.rest == EN_BREAK, what + "rests at BREAK");
+                ok(now <= std::max(home * 0.6, 4.0), what + "lets most of the hits go: " + std::to_string(now) + " of " + std::to_string(home));
+                bool tune = false;
+                for (int l = 0; l < cap::kLanes; ++l) tune = tune || (roleDesc(pj.sounds[l].role).group >= RoleGroup::Harmony && lanePlaysOn(pj, g, l));
+                for (int l = 0; tune && l < cap::kLanes; ++l) if ((Role)pj.sounds[l].role == Role::Kick) ok(!hits(pj, g, l), what + "has no kick");
+            }
+            if (part == NextPart::Drop) {
+                ok(g.rest >= EN_LIFT, what + "rests high");
+                for (int l = 0; l < cap::kLanes; ++l) if ((Role)pj.sounds[l].role == Role::Kick && hits(pj, was, l) > 0) ok(hits(pj, g, l) >= hits(pj, was, l), what + "keeps every kick");
+            }
+            if (part == NextPart::Bridge && degrees(was) != degrees(g)) ok(degrees(g) & ~degrees(was), what + "brings a chord the song has not had");
+        }
+        fresh += others > 0;
+    }
+    ok(fresh >= 2 || s.nLanes < 4, who + "another take is another part");   // count-ok: a Starter with a tune
+}
+
+}  // namespace
+
+int main() {
+    for (const StarterDef& s : kStarters) starter(s);
+
+    static Project pj;
+    static Ground was;
+    makeFactoryProject(1, pj);
+    dealStarter(pj, kStarters[0].card, 0, true);
+    was = pj.grounds[kFrom];
+    ok(!makePart(pj, kFrom, kFrom, NextPart::Drop, 0) && same(was, pj.grounds[kFrom]), "never over itself");
+    makeGround(pj.grounds[3]);
+    was = pj.grounds[kTo];
+    ok(!makePart(pj, 3, kTo, NextPart::Drop, 0) && same(was, pj.grounds[kTo]), "nothing from an empty Ground, and nothing changes");
+
+    // any Ground a file may hold makes one a file may hold
+    std::mt19937 dice(7);
+    for (int n = 0; n < 3000; ++n) {
+        Ground& g = pj.grounds[kFrom];
+        uint8_t* b = (uint8_t*)&g;
+        for (size_t i = 0; i < sizeof g; ++i) b[i] = (uint8_t)dice();
+        sanitize(g);
+        pj.scale = (uint8_t)(dice() % kScaleCount);
+        pj.key = (uint8_t)(dice() % 12);
+        for (Sound& s : pj.sounds) { s.role = (uint8_t)(dice() % kRoleCount); s.mute = dice() % 4 == 0; }
+        was = g;
+        for (int k = 0; k < kNextParts; ++k) {
+            if (!makePart(pj, kFrom, kTo, (NextPart)k, dice())) continue;
+            static Ground clean;
+            clean = pj.grounds[kTo];
+            sanitize(clean);
+            if (!same(clean, pj.grounds[kTo]) || !same(was, g)) {
+                size_t at = 0;
+                while (at < sizeof clean && ((const uint8_t*)&clean)[at] == ((const uint8_t*)&pj.grounds[kTo])[at]) ++at;
+                ok(false, "random Ground " + std::to_string(n) + ", " + kNames[k] + ": byte " + std::to_string(at) + " is not what a file may hold");
+                break;
+            }
+        }
+        ++checks;
+    }
+    printf("next_part: %d checks, %d failed\n", checks, fails);
+    return fails != 0;
+}

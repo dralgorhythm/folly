@@ -21,6 +21,7 @@ const ParamDef kParamDefs[kParams] = {
     {"DUCK", 0, 1000, 0, Display::Permille, 0, nullptr},       {"LOUD", 0, 60, 0, Display::Plain, 0, nullptr},
     {"LOW", -120, 120, 0, Display::TenthDb, 0, nullptr},       {"MID", -120, 120, 0, Display::TenthDb, 0, nullptr},
     {"HIGH", -120, 120, 0, Display::TenthDb, 0, nullptr},      {"COMP", 0, 1000, 0, Display::Permille, 0, nullptr},
+    {"SLIDE", 0, 1000, 0, Display::Ms, 0, nullptr},
 };
 const PageDef kPage = {"COLOUR", Group::Colour, {FILTER, RESO, ENV, ENV_DECAY, DRIVE, BITS, RATE, DRIFT}};   // (LEVEL, PAN, the EQ, the sends and DUCK are MIX's)
 

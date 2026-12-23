@@ -43,7 +43,7 @@ The numbers are bytes. SDRAM is not a link-time region: what counts there is the
 |---|---:|---:|---|
 | FLASH | 24576 | 8192 | 24 KB is never spent, the room the plain half of `DBOY_PACKED_PANEL`'s A/B needs, until that option has passed on a board: the panel's code run from SDRAM as the drawing code is, 40 KB more. Then it is 64 KB again (as it was until 2026-12-23). A card build needs 16.8 KB for `DBOY_BOARD_SESSION` alone and about 24 KB with every staged option; a kernel is about 3 KB. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off. |
 | RAM_D1 | 24576 | 30720 | 24 KB floor; `app::Sequencer` (29 KB, the note queue) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM |
-| DTCMRAM | 8192 | 1024 | 8 KB floor; `audio::EngineLanes` (20 KB, the patches every sounding voice reads), `fx::lane::LaneRack` (6.6 KB, what the lanes' effects remember) and the 16 KB stack are here |
+| DTCMRAM | 8192 | 4096 | 8 KB floor; `audio::EngineLanes` (20 KB, the patches every sounding voice reads), `fx::lane::LaneRack` (10.2 KB, what the lanes' effects remember) and the 16 KB stack are here |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
 
 SDRAM spends (their sum is gated, by the samples' room; the heap never frees and is sealed after start-up, `memory/SdramHeap.h`, so each is taken once at boot): PRISM's card banks (audio::WaveBanks, #368): 24 slots × 32 KB (64 frames × 257 int16 = 32,896 B a slot), with its directory and names 794,860 B (`main.cpp` holds it); taken only when the card has `/FOLLY/PACKS/PRISM/BANKS.NPK`, before the samples' share is sized. Audio reads a slot only through a live Ref (even generation, id set after the bank is fully written). The song that waits for its bar line, then the one that left (`Transport::song.other`, `app/SongSwap.h`, W35): one `Project`, 167,304 B (sizeof), taken in main() with the staged kit. The lines of the lanes' own effects (`cap::kLaneFxRunning` of `cap::kFxLineBytes`): 12 x 128 KB = 1,572,864 B, taken in `FxSection::init`, before the samples' share is sized, whether or not a song uses them. The sound pages read (fx/lane/LaneScope.h, #1241): 2,048 int16 for each of ten lanes and the mix, 45,056 B, taken in FxSection::init; written only while a page asks. What FX keeps of the steps' locks of the effects it passes (`app/modes/SlotPages.h`, HeldLock): as many as sixteen full Grounds hold, 65,536 B in the Ui. What is unpacked at start-up (`memory/Packed.h`), 1 MB at the end: texts, tables, the pages' and panel's code, and 58 KB that stay there after they are copied to ITCM.
@@ -72,10 +72,10 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | MIX comp | 87 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
 | MIX pump page | 210 | PUMP's sunflowers, nine of them bowing twice a second (gfx/scenes/SunField.cpp) |
 | MIX delay | 183 | DELAY's lake, as on FX |
-| MIX reverb | 191 | REVERB's fjord, as on FX |
+| MIX reverb | 169 | REVERB's fjord, as on FX |
 | FX delay | 93 | a lane's DELAY: the lake as on MIX, half as busy: one lane's echoes, whole boats (was 82, poles cut off by the water) (gfx/pages/SlotPage.cpp) |
-| FX room | 214 | ROOM's shores, all out of the mist and lit by every hit; a glide from one preset to another costs up to 270 for five pictures |
-| FX chorus | 84 | CHORUS's sea, two shoals after the turtle |
+| FX room | 195 | ROOM's shores, all out of the mist and lit by every hit; a glide from one preset to another costs up to 270 for five pictures |
+| FX chorus | 88 | CHORUS's sea, two shoals after the turtle |
 | FX crush | 96 | CRUSH's television: the game on its screen goes by, 39 at the mean (was 75, a hill that stood still) (gfx/scenes/Television.cpp) |
 | FX phaser | 40 | PHASER's lavender: smoke and the front row; the clouds and their shade stand until the sweep's place is told |
 | FX amp | 105 | AMP's forge: the fire goes with the lane, the smith strikes on a hit (gfx/scenes) |
@@ -149,7 +149,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.delay | 2835 | DELAY, DIGITAL, an eighth dotted, WET at a half: one mono int16 line, with the lane's host (the dry kept, WET, the watch for silence) |
 | fx.lane.delay.tape | 3461 | the same on TAPE: wow, flutter and the soft clip in the loop |
 | fx.lane.delay.lores | 3217 | the same on LORES: held samples and steps in the loop |
-| fx.lane.room | 4920 | ROOM at half the rate: three diffusers, four lines through a Hadamard, two diffusers in the loop |
+| fx.lane.room | 4122 | ROOM at half the rate: three diffusers, four lines through a Hadamard, two diffusers in the loop |
 | fx.lane.chorus | 3325 | CHORUS: one line read at two moving points, FEEDBACK and TONE |
 | fx.lane.chorus.flanger | 3351 | the same on FLANGER |
 | fx.lane.crush | 2442 | CRUSH in stereo: held samples, steps that follow the lane's level, TONE, loudness kept |
@@ -160,7 +160,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.amp.crunch | 13410 | the same on CRUNCH |
 | fx.lane.amp.lead | 14469 | the same on LEAD |
 | fx.lane.amp.bass | 14789 | BASS: the dearest model, and 1,194 of it turn the lane's own sound as the amp turns it (#1327). CRUNCH and LEAD do the same; CLEAN and LITE don't |
-| fx.lane.three | 9418 | CRUSH, DELAY and ROOM in a row on one lane, the fullest a lane gets of these |
+| fx.lane.three | 8622 | CRUSH, DELAY and ROOM in a row on one lane, the fullest a lane gets of these |
 | fx.lane.three.moved | 12358 | the same with all four movers of a lane on them: each effect takes new values every block |
 | fx.scope | 4485 | what a page that draws the sound adds to a block while it is open: ten lanes and the mix at half the rate, mono, with their loudness (#1241). Unasked it is a compare |
 | fx.strip | 1551 | a lane's LOW, MID, HIGH and COMP, all four off their 0, in stereo, with the bench's copy (#1186): one loop. A lane with all at 0 is not called |
@@ -220,6 +220,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | mover.glide | 14226 | The same with every RATE clicked every block, so all forty glide: the dearest a block of movers gets |
 | mover.notes | 34213 | One PRISM lane, six notes struck apart, a vibrato on PITCH and a wave on its first point, both on EACH NOTE (audio/NoteMove.h, W100): an engine call for each note |
 | mover.chord | 30004 | The same six struck at once: one call, since they move alike |
+| lane.slide | 30240 | Those six with no mover, each on a glide of its own that never ends (SLIDE, #1484): an engine call for each note |
 | mover.colour | 27062 | Ten lanes whose FILTER, LEVEL and PAN all swing on movers (EngineLanes::move, W100), through a COLOUR otherwise at rest: each lane's filter runs because its mover opened it. The same lanes at rest cost 5,383; FILTER alone adds 1,390 a lane, nearly all of it the filter; LEVEL and PAN add 220. So a FILTER mover on a lane whose FILTER is at 0 costs that lane about 1,390 it did not pay before, and an open filter is close to no filter but not the same samples |
 | song.land | 17178 | The interrupt's half of a song change alone, plain: 11,076 B change places a word at a time (24,023 through a buffer and three memcpy, before W66). Inside stress.song |
 | song.land.most | 40217 | The same at the very most: every slice map, loop fit and phrase in use and a full song row with all its changes, 26.4 KB. Every phrase comes on the line only when the new song's row lands a card on its first slot, which can give a lane another phrase there (W77; the table itself is empty on the line, the old song's cards have gone home); otherwise song.land.ground. 47,363 before the exchange went a word at a time from an odd place too (W66: the row's changes do not start on a word) |
@@ -228,7 +229,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.replay | 161618 | The same song when a card makes every lane repeat its last bar (M18): the landing and the first steps read back from the hit ring. No dearer than the busiest step |
 | stress.knobs | 186145 | The stress scene as a song that glides 16 knobs (app/SongKnobs.h) all the way: every lane's filter and six engine knobs. Worst block, a step line. The moves add about 3,000 to the same scene at rest on those settings, because two knobs move in a block and none in the two blocks before a line. With every knob set in every block it was 245,830, over the block |
 | stress.pedal | 238709 | The same song once round, with a MORPH pedal sweeping 32 engine knobs on six lanes and no governor: what the block costs when nothing is given up. 305,372 when the pedal made all six patches in one block, step lines too. With the governor on, the worst block of the same scene with chords is 109% of a 520 MHz block at 1.95 cycles an instruction (128% before) |
-| hold.longest | 13320 | The longest the panel holds the audio interrupt off while a song plays, in the biggest song there is (16 Grounds, 512 locks each): a kit that changes every engine lands, its old locks are cleared, UNDO takes it back. 761,298, nearly four blocks, when UNDO swapped the whole song in one hold, a byte at a time. 29,498 while the journal copied its own half under the hold too |
+| hold.longest | 13996 | The longest the panel holds the audio interrupt off while a song plays, in the biggest song there is (16 Grounds, 512 locks each): a kit that changes every engine lands, its old locks are cleared, UNDO takes it back. 761,298, nearly four blocks, when UNDO swapped the whole song in one hold, a byte at a time. 29,498 while the journal copied its own half under the hold too |
 | hold.pedal | 21175 | The same for MORPH's pedal: it has all 32 values TEMP can hold and moves them on every pass of the main loop, while that song plays. 149,962 before (#1164: 1,819 blocks came late in a minute of it on the board, at 65% load) |
 | stress.retune | 194646 | The stress scene with its six synth lanes on MODAL and every knob of all six moved at random in one block, 37 blocks apart, the governor reading the scene's own load; the interrupt's part alone. Harsher than a kit or a card; before O26 the same change cost two and a half blocks |
 | screen.page | 8369441 | Not a block: one page opening, its 27 strips drawn once (gfx::Canvas::raster, the main loop): a noisy backdrop, eight knob caps, forty labels, a filled curve, a comb of columns, a figure. 26,269,049 before the fills, curves and figures went by runs instead of by pixel; every key press that opens a page waits for it (K9: 106-127 ms a world, two thirds of it here) |

@@ -115,6 +115,12 @@ target_include_directories(row_edit_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../
 with_engines(row_edit_test)
 target_compile_options(row_edit_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME row_edit COMMAND row_edit_test)
+# the next part of a song, made from one Ground (NEXT PART)
+add_executable(next_part_test app/test_next_part.cpp ${FW}/app/NextPart.cpp ${FW}/app/Print.cpp ${FW_MODEL_SRCS} ${FW_ENGINES})
+target_include_directories(next_part_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(next_part_test)
+target_compile_options(next_part_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME next_part COMMAND next_part_test)
 
 # The firmware's screen drawn on the host (PPM files), to compare with the mockup's reference shots.
 add_executable(render_screens app/render_screens.cpp ${FW_APP_SRCS} ${FW_GFX_SRCS} ${FW_ENGINES})
@@ -271,7 +277,7 @@ add_test(NAME fuzz_project COMMAND fuzz_project)
 # The mode controllers (firmware/src/app/modes/) over the app::Panel boundary, with no app::Ui: a host unit test proving each is constructible from
 # PanelState + the Project/Transport/samples + the collaborators + the roles, and driving its bindings/cells and the typed lock transitions (issue #33).
 set(_panel_srcs ${FW_APP_SRCS})
-list(FILTER _panel_srcs EXCLUDE REGEX "/(Ui|UiMarks|UiMidi|UiMovers|UiShow|LedRules)\\.cpp$")   # the point of this test: the pages work without the Ui
+list(FILTER _panel_srcs EXCLUDE REGEX "/(Ui|UiKeys|UiMarks|UiMidi|UiMovers|UiShow|LedRules)\\.cpp$")   # the point of this test: the pages work without the Ui
 add_executable(panel_modes_test app/test_panel_modes.cpp ${_panel_srcs} ${FW_ENGINES})
 target_include_directories(panel_modes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(panel_modes_test)
@@ -336,6 +342,16 @@ with_engines(finds_test)
 target_compile_definitions(finds_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_KNOCK=1 DBOY_FINDS=1)
 target_compile_options(finds_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME finds COMMAND finds_test)
+
+# How every knob on every page turns: slow, quick, and with the knob key held (app/KeyFeel.h)
+foreach(_t knob_feel two_hands)
+    add_executable(${_t}_test app/test_${_t}.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+    target_include_directories(${_t}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+    with_engines(${_t}_test)
+    target_compile_definitions(${_t}_test PRIVATE DBOY_ALL_PHRASES=1)
+    target_compile_options(${_t}_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+    add_test(NAME ${_t} COMMAND ${_t}_test)
+endforeach()
 
 # Someone's first song on the panel, and every key once on every page: no slip loses a song (tests/app/test_key_answers.cpp)
 add_executable(key_answers_test app/test_key_answers.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
@@ -648,6 +664,12 @@ add_test(NAME audio COMMAND audio_test)
 # Folly beside another machine on a MIDI cable, heard by the bytes: clock out and in, songs, tempos, STOP and CONTINUE, held notes
 get_target_property(_gear_srcs audio_test SOURCES)
 list(REMOVE_ITEM _gear_srcs app/test_audio.cpp)
+# SLIDE through the whole instrument, on every engine; with an argument, a line for each preset
+add_executable(slide_test audio/test_slide.cpp ${_gear_srcs})
+target_include_directories(slide_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_link_libraries(slide_test PRIVATE fw_dsp)
+target_compile_options(slide_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME slide COMMAND slide_test)
 add_executable(midi_gear_test app/test_midi_gear.cpp ${_gear_srcs})
 target_include_directories(midi_gear_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(midi_gear_test PRIVATE fw_dsp)
@@ -660,6 +682,7 @@ add_executable(preset_test app/test_presets.cpp ../firmware/src/app/Params.cpp .
 target_include_directories(preset_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(preset_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME preset COMMAND preset_test)
+add_test(NAME preset_owners COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/preset_owner_lint.py --against $<TARGET_FILE:preset_test>)
 # Role scroll's sounds held ready (firmware/src/app/HotSet.h): ALTS.TXT read, and the hot set built from the factory engine presets for a kit.
 add_executable(hot_set_test app/test_hot_set.cpp ../firmware/src/app/HotSet.cpp ../firmware/src/app/Params.cpp ../firmware/src/app/OldSynth.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp
     ../firmware/src/app/SampleLib.cpp ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryKits.cpp ${FW_ENGINES})

@@ -144,7 +144,7 @@ void takerig::testUndoWhileRecording() {
         Rig r; fresh(r);
         r.pj->hand[0] = cardId("D07");
         r.ui->undoing().start();
-        r.rec(); r.to(3); r.with(Key::Spare, 0, true); r.to(8);
+        r.rec(); r.to(3); r.with(Key::Glob, 0, true); r.to(8);
         ok(r.tp.cards.idAt(CardSlot::What) == cardId("D07") && r.ui->take().count() == 1, "a card in a take");
         r.key(Key::SongK);
         ok(r.tp.cards.idAt(CardSlot::What) == kNoCard && !r.ui->take().count() && r.ui->taking(), "UNDO lifts it, and the recording goes on: " + r.toast());
@@ -154,7 +154,7 @@ void takerig::testUndoWhileRecording() {
         dealStarter(*r.pj, cardId("S08"), 0, true);
         r.pj->hand[0] = cardId("M30");
         r.ui->undoing().start();
-        r.rec(); r.to(1); r.with(Key::Spare, 0, true); r.to(3);
+        r.rec(); r.to(1); r.with(Key::Glob, 0, true); r.to(3);
         const auto drums = [](const Rig& q, long from) {
             std::string v;
             for (const Heard::Hit& h : q.sink.hits)
@@ -324,7 +324,7 @@ void perform(const Mix& mix, int starter, uint32_t dice, bool over) {
     for (int s = 0; s < r.pj->rowLen; ++s) total += (int)rowSlotSteps(*r.pj, s);
 
     // now and then a card lies on the table before PLAY
-    if (!over && (mix.does & kHand) && roll(2)) r.with(Key::Spare, 1 + roll(7));
+    if (!over && (mix.does & kHand) && roll(2)) r.with(Key::Glob, 1 + roll(7));
     r.sink.hits.clear();
     r.rec();
     const int end = over ? total - 40 : 220 + roll(100);   // (what waits for a bar after the end is not the song's)
@@ -336,10 +336,10 @@ void perform(const Mix& mix, int starter, uint32_t dice, bool over) {
         const int what = roll(9), lane = roll(10);
         const bool now = roll(3) == 0;
         if (what < 3) { if (mix.does & kMutes) r.with(Key::Mute, lane, now); }
-        else if (what < 6) { if (mix.does & kHand && mix.hand >> (lane % 8) & 1) r.with(Key::Spare, lane % 8, now); }
+        else if (what < 6) { if (mix.does & kHand && mix.hand >> (lane % 8) & 1) r.with(Key::Glob, lane % 8, now); }
         else if (what == 6) { if (mix.does & kChords) r.with(Key::Info, lane % 7, now); }
         else if (what == 7) { if (mix.does & kFill) { fill = !fill; if (fill) r.ui->keyDown(Key::Fill); else r.ui->keyUp(Key::Fill); } }
-        else if (mix.does & kGround && !over) r.with(Key::Glob, lane % 3);
+        else if (mix.does & kGround && !over) r.with(Key::Lane, lane % 3);
     }
     if (fill) r.ui->keyUp(Key::Fill);   // (held into STOP it ends on its bar line: test_take.cpp)
     r.to(last + 18);

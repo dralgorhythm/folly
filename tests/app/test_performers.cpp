@@ -34,7 +34,7 @@ void run(Rig& r, int blocks) {   // the sequencer, whether or not it plays
     if (!r.seq) { r.seq = new Sequencer(*r.pj, r.tp, r.sink); r.seq->setSampleRate(48000); r.sv.seq = r.seq; }
     for (int b = 0; b < blocks; ++b) { r.seq->process(128, r.sv.now); r.seq->rings(false); if (b % 8 == 7) { r.sv.now += 21; r.ui->tick(); } }
 }
-void hand(Rig& r, int slot) { r.ui->keyDown(Key::Spare); r.ui->layerDown(slot); r.ui->layerUp(slot); r.ui->keyUp(Key::Spare); }
+void hand(Rig& r, int slot) { r.ui->keyDown(Key::Glob); r.ui->layerDown(slot); r.ui->layerUp(slot); r.ui->keyUp(Key::Glob); }
 void projects(Rig& r, int row) {
     if (r.ui->mode() != Mode::ProjectM) key(r, Key::File);
     toRow(*r.ui, row);
@@ -216,7 +216,7 @@ void anotherDrummer() {
                     const LaneHead& h = g.lanes[l];
                     if (!CardTable::drumLane(*r.pj, g, kept, l)) { ok(!memcmp(&h, &was[l], sizeof h), n + ": the selected lane and every lane that is no drum keep theirs"); continue; }
                     const Phrase* p = phraseAt(*r.pj, h.phrase);
-                    ok(h.source == SRC_PHRASE && p && CardTable::drumsMayPlay(*r.pj, l, *p) && h.len == p->len && !h.rotate && h.rate == PR_NORMAL, n + ": a drum lane plays a phrase of its KIND, whole");
+                    ok(h.source == SRC_PHRASE && p && CardTable::drumsMayPlay(*r.pj, l, *p) && h.len == p->len && !h.rotate && phraseRate(h) == PR_NORMAL, n + ": a drum lane plays a phrase of its KIND, whole");
                     ok(was[l].source != SRC_PHRASE || was[l].phrase != h.phrase, n + ": another one than it had");
                     sources |= 1 << was[l].source;
                     ++dealt;

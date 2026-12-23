@@ -58,7 +58,7 @@ static void drawPopover(Canvas& cv, const Ui& ui, uint32_t acc, const Box& b) {
         else if (slice > 0) v.num(slice);
         else v.add("AUTO");
         pr.line(4, "SLICE", v.c_str(), slice > 0 ? kLock : kRoVal, nullptr);
-        if (foot.empty()) { if (st.chord) foot.add("PLAYS A CHORD: ").add(kChords[st.chord].name); else foot.add(GLYPH_SHIFT " + STEP SAMPLE: ANOTHER FOLDER"); }
+        if (foot.empty()) { if (st.chord) foot.add("PLAYS A CHORD: ").add(kChords[st.chord].name); else foot.add(GLYPH_KNOB).add(" + STEP SAMPLE: ANOTHER FOLDER"); }
     } else {
         int notes[kMaxChordNotes];
         const int n = stepPitches(pj, ln, smp, st, notes);

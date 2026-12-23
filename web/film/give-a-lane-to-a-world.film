@@ -14,8 +14,8 @@ wait 1
 say Turn WORLD until you like the look of one.
 turn WORLD to LOOM
 wait 1
-say Press {OK}, and the lane is the world's to play.
-press OK
+say Press {KNOBS}, and the lane is the world's to play.
+press KNOBS
 world Loom
 bars 3
 say The knobs on top are the world's own now. Turn anything.

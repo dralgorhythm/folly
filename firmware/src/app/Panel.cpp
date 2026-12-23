@@ -6,6 +6,7 @@
 #include "app/KitSwap.h"
 #include "app/Looper.h"
 #include "app/PhraseBank.h"
+#include "app/Row.h"
 #include "app/MidiMap.h"
 #include "app/Slicer.h"
 #include "app/Toasts.h"
@@ -141,9 +142,7 @@ bool Panel::takePhrase(int ln, const Phrase& ph) {
 }
 
 void Panel::copyGroundOn() {
-    const int from = tp_.pat;
-    int to = -1;
-    for (int i = 1; i < kGrounds && to < 0; ++i) if (groundEmpty(pj_, pj_.grounds[(from + i) % kGrounds])) to = (from + i) % kGrounds;
+    const int from = tp_.pat, to = nextEmptyGround(pj_, from, false);
     if (to < 0) { say(Toast::NoEmptyGround); return; }
     Str<40> lab;
     lab.add("COPY TO GROUND ").num(to + 1);

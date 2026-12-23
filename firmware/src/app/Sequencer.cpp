@@ -31,7 +31,7 @@ using core::kPosPerStep;
 using core::ProbeKind;
 using core::Why;
 
-static constexpr int kAgain = -1;   // play()'s chord: a hit played again
+static constexpr int kAgain = -1, kOwnStep = -2;   // play()'s chord: a hit played again, or a step of the lane's own at its SPEED
 static constexpr uint8_t kStepOrigin = (uint8_t)core::Origin::Step;
 static constexpr uint8_t kWorldOrigin = (uint8_t)core::Origin::World;
 static constexpr uint8_t kFollowOrigin = (uint8_t)core::Origin::Follow;
@@ -243,8 +243,10 @@ void Sequencer::deliver(uint64_t end, uint32_t nowMs) {
 // A lane key is up: the note it holds ends here, a step after its start at the soonest, and REC says how long it was when that is longer.
 // A key held since k.at is up, or the music under it has stopped: the note REC wrote for it is that long (a step or less: it keeps the lane's length)
 DBOY_COLD void Sequencer::keyLength(KeyHeld& k, uint64_t end) {
-    const double step = stepSamples();
-    if (k.rec && end > k.at + (uint64_t)(step + 0.5))
+    if (!k.rec) return;
+    const uint8_t rate = ownRate(pj_.grounds[k.ground].lanes[k.lane]);
+    const double step = stepSamples() * (rate == PR_HALF ? 2.0 : rate == PR_DOUBLE ? 0.5 : 1.0);   // one of the lane's own
+    if (end > k.at + (uint64_t)(step + 0.5))
         tp_.recorded.push(RecHit{k.lane, 0, 0, k.place, k.notch, gateOf((int)((double)(end - k.at) * kGatePerStep / step)), k.ground, (uint8_t)(&k - keyHeld_)});
     k.rec = false;
 }
@@ -275,14 +277,27 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::keepHit(int li, int vel, int
     const double into = s1 > s0 ? ((double)at - s0) / (s1 - s0) : 0.0;
     const int64_t t = (int64_t)g * cap::kTicksPerStep + (int64_t)(into * cap::kTicksPerStep + (into >= 0 ? 0.5 : -0.5)) - head(li).lean;   // (less the lane's LEAN, which it will be played with)
     const int64_t slot = (t + cap::kTicksPerStep / 2) / cap::kTicksPerStep;   // the nearest step
-    const int64_t ps = (int64_t)tp_.pstep - 1 + (slot - (int64_t)g);           // (pstep is one past the step played)
-    if (ps < 0) return;
+    int64_t ps = (int64_t)tp_.pstep - 1 + (slot - (int64_t)g);                 // (pstep is one past the step played)
+    const bool wrapped = ps < 0;   // on the pass's last step: the place has gone round already
+    if (wrapped && !groundPass_) return;   // (to another Ground: the tap was the last one's)
+    if (wrapped) ps += groundLen();
     // played ahead of its line, it is the lane's next step from now on, and has sounded: the line skips it (not a lane whose steps it isn't written to,
     // nor over a song, nor the first step of a Ground that waits)
     const LaneHead& h = head(li);
-    if (slot > (int64_t)g && !rowOn_ && !tp_.draft.on && (h.source == SRC_STEPS || (h.source == SRC_WORLD && h.combine == COMB_BOTH)) && placeAfter((int)tp_.pstep - 1) >= 0) early_ |= (uint16_t)(1u << li);
-    if (key < cap::kLanes * 2) { keyHeld_[key].place = (uint16_t)ps; keyHeld_[key].rec = true; }
-    tp_.recorded.push(RecHit{(uint8_t)li, (uint8_t)vel, (int8_t)(t - slot * cap::kTicksPerStep), (uint16_t)ps, (int8_t)notch, 0, tp_.pat, key});
+    uint32_t place = (uint32_t)ps;
+    int micro = (int)(t - slot * cap::kTicksPerStep);
+    bool onLine = true;   // the step it is written to starts on that line, not half a step before it
+    if (const uint8_t rate = ownRate(h); rate != PR_NORMAL) {   // the step of its own that is nearest, at the lane's SPEED
+        const int64_t gl = groundLen(), pass = rate == PR_HALF ? (groundPass_ - (wrapped ? 1 : 0)) & 1 : 0;
+        const int64_t in = (pass * gl + ps) * cap::kTicksPerStep + micro, own = rate == PR_HALF ? in / 2 : in * 2;
+        const int64_t near = (own + cap::kTicksPerStep / 2) / cap::kTicksPerStep;
+        place = (uint32_t)(near % gl);
+        micro = (int)(own - near * cap::kTicksPerStep);
+        onLine = rate == PR_HALF || !(near & 1);
+    }
+    if (onLine && slot > (int64_t)g && !rowOn_ && !tp_.draft.on && (h.source == SRC_STEPS || (h.source == SRC_WORLD && h.combine == COMB_BOTH)) && placeAfter((int)tp_.pstep - 1) >= 0) early_ |= (uint16_t)(1u << li);
+    if (key < cap::kLanes * 2) { keyHeld_[key].place = (uint16_t)place; keyHeld_[key].rec = true; }
+    tp_.recorded.push(RecHit{(uint8_t)li, (uint8_t)vel, (int8_t)micro, (uint16_t)place, (int8_t)notch, 0, tp_.pat, key});
 }
 
 DBOY_COLD void Sequencer::midiKeyDown(int li, int vel, int pitch) {
@@ -494,6 +509,12 @@ DBOY_COLD void Sequencer::clockInside(int ticks) {
     retime(posOf(core::tickOf(next, 0)));
 }
 
+// A lane's SPEED with a card that halves (-1) or doubles (1) it: there is no quarter and no four times
+static int withCard(int speed, int card) {
+    const int by = (speed == PR_HALF ? -1 : speed == PR_DOUBLE ? 1 : 0) + card;
+    return by < 0 ? PR_HALF : by > 0 ? PR_DOUBLE : PR_NORMAL;
+}
+
 void Sequencer::step(uint32_t nowMs) {
     SEQ_SPAN(step, nStep);
     tp_.gstep = tp_.gstep + 1;
@@ -548,7 +569,7 @@ void Sequencer::step(uint32_t nowMs) {
         if (gr.lanes[li].source == SRC_FOLLOW) continue;   // model: its hits are its target's (echoNote, hitFollowers)
         if (laneMuted(li) || len == 0) {
             if (syncing) sink_.sliceCut(part, li);
-            else if (len > 0 && app::stepPlays(gr, li, ps % len, fill)) probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Muted);
+            else if (len > 0 && ownRate(gr.lanes[li]) == PR_NORMAL && app::stepPlays(gr, li, ps % len, fill)) probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Muted);
             continue;
         }
         if (held_ >> li & 1) { replayLane(li, (uint32_t)ps, nextPs, at, playedEarly, nowMs); continue; }
@@ -561,7 +582,9 @@ void Sequencer::step(uint32_t nowMs) {
         }
         if (syncing) { syncLane(li, nowMs, i); continue; }
         const bool carded = cardLanes >> li & 1;   // a card masks, halves, doubles or chops this lane (most steps: none)
-        if (carded && tp_.cards.rate[li]) { ratedStep(li, len, mode, at, (uint32_t)ps, fill, nowMs); continue; }   // (no early read on a halved or doubled lane)
+        if (const int speed = ownRate(h); __builtin_expect(speed != PR_NORMAL, 0)) {
+            if (const int rate = withCard(speed, carded ? tp_.cards.rate[li] : 0); rate != PR_NORMAL) { speedLane(li, len, rate, nextPs, at, mode, playedEarly, fill, carded, nowMs); continue; }
+        } else if (carded && tp_.cards.rate[li]) { ratedStep(li, len, mode, at, (uint32_t)ps, fill, nowMs); continue; }   // (no early read on a halved or doubled lane)
         if (!playedEarly && app::stepPlays(gr, li, i, fill) && !(carded && cardMasked(li, (uint32_t)ps, tick))) {
             const StepCore& sc = stepAt(gr, li, i);
             const int micro = sc.micro > 0 ? sc.micro : 0;
@@ -636,7 +659,7 @@ DBOY_COLD __attribute__((noinline)) int Sequencer::earliestLean(int li) const {
 DBOY_COLD __attribute__((noinline)) core::TickPos Sequencer::leantBy(int li, core::TickPos at) const {
     const int64_t l = (int64_t)head(li).lean * core::kPosPerTick;
     if (l >= 0) return (core::TickPos)l;
-    if ((tp_.cards.carded >> li & 1) && tp_.cards.rate[li]) return 0;   // (a lane a card halves or doubles is not read ahead)
+    if ((tp_.cards.carded >> li & 1) && tp_.cards.rate[li] && ownRate(head(li)) == PR_NORMAL) return 0;   // (a lane a card halves or doubles is not read ahead)
     return noSooner((int64_t)at + l) - at;
 }
 
@@ -748,7 +771,7 @@ DBOY_COLD void Sequencer::rereadNext(uint32_t nowMs) {
         const int mode = sliceMode(li);
         if (mode == SLICE_SYNC) continue;
         const bool carded = tp_.cards.carded >> li & 1;
-        if (carded && tp_.cards.rate[li]) continue;
+        if (ownRate(h) != PR_NORMAL || (carded && tp_.cards.rate[li])) continue;   // (its line reads it)
         const int i = ps % len;
         const int j = nextPs == 0 || i + 1 >= len ? 0 : i + 1;
         const int micro = stepAt(gr, li, j).micro;
@@ -785,7 +808,8 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     const bool again = kPhrase && chord == kAgain;
     if (kPhrase) {
         st = StepRead{sc.note, sc.vel, sc.gate, sc.prob, 0, 0, 0, 0};
-        if (!again) st.chord = chord;   // (a phrase holds no locks)
+        if (chord == kOwnStep) st = stepRead(*gr_, li, i, all, &nAll);
+        else if (!again) st.chord = chord;   // (a phrase holds no locks)
         else if (i != kNoStep) {
             const StepRead was = stepRead(*gr_, li, i, all, &nAll);
             st.chord = was.chord; st.inv = was.inv; st.spread = was.spread; st.strum = was.strum;
@@ -799,7 +823,7 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     if (peak_ && !again) {   // Peak, by FILL or by the knob, plays harder (a hit played again was heard with its accent)
         const uint8_t resp = lane.energy;
         if (resp & ER_ACCENT) st.vel = st.vel * 5 / 4 < 127 ? st.vel * 5 / 4 : 127;   // accent: a quarter again (medium, Jordan's pick), to the top
-        if (peak_ == kFillPeak && (resp & ER_RATCHET) && ratchets < kFillRatchets && (kPhrase ? (place + 1) % cap::kStepsPerBar == 0 : lastHitOfBar(li, place, true))) ratchets = kFillRatchets;   // (a phrase: its bar's last step)
+        if (peak_ == kFillPeak && (resp & ER_RATCHET) && ratchets < kFillRatchets && (!kPhrase ? lastHitOfBar(li, place, true) : chord == kOwnStep ? lastSpeedHit(li, place, line) : (place + 1) % cap::kStepsPerBar == 0)) ratchets = kFillRatchets;   // (a phrase: its bar's last step)
     }
     if (st.prob < 100 && !chance(li, core::purpose::Probability, 0, st.prob, 100)) {
         probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Probability);
@@ -818,7 +842,7 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     }
     flash(li, nowMs);
     counted(li);
-    if (ring_) ring_->keep(li, tick, pat < kGrounds ? pat : 0, st.note, st.vel, st.gate, i);   // what PRINT keeps (app/Print.h)
+    if (ring_) ring_->keep(li, tick, pat < kGrounds ? pat : 0, st.note, st.vel, kPhrase && chord == kOwnStep ? gateOf((int)(span * gateLen(st.gate) / kPosPerStep)) : st.gate, i);   // what PRINT keeps (app/Print.h)
     const bool smp = laneSampler(li);
     // one step becomes one or more notes: a single note, a chord (all at once, or strummed), or an arpeggio spread over the step
     const Follow f = Harmony::followOf(lane, pj_.sounds[li].role);   // a FREE sampler lane reads the note as a pitch offset in semitones
@@ -984,15 +1008,16 @@ __attribute__((noinline)) void Sequencer::phraseLane(int li, int len, uint32_t p
 // read only that first hit, and only if it starts before its line.
 void Sequencer::phraseHits(int li, const Phrase& ph, int i, uint32_t place, core::TickPos line, int mode, int early, uint32_t nowMs) {
     const LaneHead& h = head(li);
-    if (h.rate == PR_HALF && (i & 1)) return;   // (the step before's hit still sounds)
-    const int hits = h.rate == PR_DOUBLE ? 2 : 1;
-    const core::TickPos span = h.rate == PR_HALF ? 2 * kPosPerStep : h.rate == PR_DOUBLE ? kPosPerStep / 2 : kPosPerStep;
-    const int k0 = h.rate == PR_HALF ? i >> 1 : h.rate == PR_DOUBLE ? 2 * i : i;
+    const uint8_t rate = phraseRate(h);
+    if (rate == PR_HALF && (i & 1)) return;   // (the step before's hit still sounds)
+    const int hits = rate == PR_DOUBLE ? 2 : 1;
+    const core::TickPos span = rate == PR_HALF ? 2 * kPosPerStep : rate == PR_DOUBLE ? kPosPerStep / 2 : kPosPerStep;
+    const int k0 = rate == PR_HALF ? i >> 1 : rate == PR_DOUBLE ? 2 * i : i;
     const int chord = ph.kind == (uint8_t)Role::Chord ? 1 : 0;   // (MAJ, three notes: on a KEY or CHORD lane, the chord that sounds)
     for (int s = early > 0 ? 1 : 0; s < (early < 0 ? 1 : hits); ++s) {
         const StepCore& sc = ph.steps[(h.rotate + k0 + s) % ph.len];
         if (!stepOn(sc)) continue;
-        int micro = h.rate == PR_HALF ? sc.micro * 2 : h.rate == PR_DOUBLE ? sc.micro / 2 : sc.micro;
+        int micro = rate == PR_HALF ? sc.micro * 2 : rate == PR_DOUBLE ? sc.micro / 2 : sc.micro;
         if (early < 0 ? micro + earliest(li) >= 0 : (s == 0 && micro < 0)) {   // (a first hit before its line not read early, at PLAY: on the line)
             if (early < 0) continue;
             micro = 0;
@@ -1010,6 +1035,56 @@ void Sequencer::phraseHits(int li, const Phrase& ph, int i, uint32_t place, core
             early_ |= (uint16_t)(1u << li);
         } else playRead(li, i, sc, mode, at, micro, place, span, chord, nowMs);
     }
+}
+
+// ---- SPEED (#1486): a lane that plays its own steps at half or double time. What it plays on which line is ownPlace's (Model.h); a hit is read and
+// timed as a phrase's at that RATE, with its own locks, and one before its line is read a step ahead. Its conditions count the passes it has played.
+__attribute__((noinline)) void Sequencer::speedLane(int li, int len, int rate, int nextPs, core::TickPos line, int mode, bool playedEarly, bool fill, bool carded, uint32_t nowMs) {
+    const uint32_t gl = (uint32_t)groundLen();
+    const core::TickPos span = rate == PR_HALF ? 2 * kPosPerStep : kPosPerStep / 2;
+    const uint32_t dice = dice_;
+    const auto hits = [&](uint32_t place, uint32_t pass, core::TickPos from, bool ahead) {
+        for (int k = !ahead && playedEarly ? 1 : 0; k < (ahead || rate == PR_HALF ? 1 : 2); ++k) {   // count-ok: a step on the line, and at DOUBLE one half a step on
+            OwnPlace o;
+            if (!ownPlace((uint8_t)rate, place, pass, gl, k, o)) continue;
+            const int i = (int)(o.place % (uint32_t)len);
+            if (!app::stepPlays(*gr_, li, i, fill)) continue;
+            const StepCore& sc = stepAt(*gr_, li, i);
+            int micro = rate == PR_HALF ? sc.micro * 2 : sc.micro / 2;
+            if (ahead ? micro + earliest(li) >= 0 : k == 0 && micro < 0) {   // (a first hit before its line not read ahead, at PLAY: on the line)
+                if (ahead) continue;
+                micro = 0;
+            }
+            const core::TickPos at = from + (core::TickPos)k * span;
+            if (carded && cardMasked(li, place, core::tickAt(at))) continue;
+            if ((sc.cond == COND_FIRST || sc.cond >= kCondAofB) && !passPlays(sc.cond, lanePassOf((uint32_t)len, gl, o.place, o.pass))) {
+                probe(ProbeKind::Silenced, core::tickAt(at), li, kStepOrigin, (int)Why::Condition);
+                continue;
+            }
+            dice_ = dice + (ahead ? 1u : 0u) + (k ? kSecondDice : 0u);
+            playRead(li, i, sc, mode, at, micro, place, span, kOwnStep, nowMs);
+            if (ahead) early_ |= (uint16_t)(1u << li);
+        }
+    };
+    hits((uint32_t)tp_.pstep, groundPass_, line, false);
+    if (nextPs >= 0) hits((uint32_t)nextPs, nextPs ? groundPass_ : passAfter(), line + kPosPerStep, true);
+    dice_ = dice;
+}
+
+// Whether the hit of a lane with a SPEED that starts at `line`, on step line `place`, is its last in the bar (lastHitOfBar's rule).
+DBOY_COLD __attribute__((noinline)) bool Sequencer::lastSpeedHit(int li, uint32_t place, core::TickPos line) const {
+    const uint8_t rate = (uint8_t)withCard(ownRate(gr_->lanes[li]), tp_.cards.carded >> li & 1 ? tp_.cards.rate[li] : 0);
+    const uint32_t gl = (uint32_t)groundLen(), len = gr_->lanes[li].len;
+    const uint32_t pass = !place && tp_.pstep ? passAfter() : groundPass_;   // (read ahead over the wrap: the next pass's)
+    const bool half = core::tickAt(line) % cap::kTicksPerStep != 0;
+    for (uint32_t at = 2 * place + (half ? 2 : 1); at % (2 * cap::kStepsPerBar) != 0 && at < 2 * gl; ++at) {   // in half steps
+        OwnPlace o;
+        if (!ownPlace(rate, at / 2, pass, gl, (int)(at & 1), o)) continue;
+        const int i = (int)(o.place % len);
+        const StepCore& sc = stepAt(*gr_, li, i);
+        if (app::stepPlays(*gr_, li, i, true) && !belowWindow(sc, energy_) && !aboveWindow(sc, energy_) && condPlays(sc.cond, energy_)) return false;
+    }
+    return true;
 }
 
 DBOY_COLD void Sequencer::replayStep(uint32_t g) {
@@ -1394,7 +1469,9 @@ DBOY_COLD void Sequencer::knobsLeap(uint64_t end) {
 DBOY_COLD int Sequencer::locksAhead(int li, Lock* out) const {
     const int len = laneLen(li);
     if (len <= 0 || laneMuted(li) || laneSampler(li)) return 0;
-    const int i = tp_.pstep % len;   // the step step() reads next
+    OwnPlace o;   // the step step() reads next
+    if (!ownPlace(ownRate(head(li)), tp_.pstep, groundPass_, (uint32_t)groundLen(), 0, o)) return 0;
+    const int i = (int)(o.place % (uint32_t)len);
     if (!stepPlays(li, i, tp_.energy >= EN_LIFT)) return 0;   // (the last step line's Energy: a guess, as the step is)
     Lock all[kLocksPerStep];
     int ns = 0;

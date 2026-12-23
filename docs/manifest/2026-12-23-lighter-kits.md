@@ -1,1 +1,0 @@
-| 2026-12-23 | #1503, the dearest card kits and grain presets | `StarterTable.inc`: LOW TIDE's pad starts 1/24 of a step late | Three pads and a bass struck in one block took 93.5% of it on TIDE TABLE | issue #1503, 2026-12-23 |

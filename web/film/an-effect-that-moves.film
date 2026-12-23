@@ -15,8 +15,8 @@ wait 0.6
 say Turn EFFECT until it says CRUSH. The chords start to crumble.
 turn EFFECT to CRUSH
 bars 2
-say Press {OK}, and the knobs are the crusher's own. Turn RATE up, and the crumbs get bigger.
-press OK
+say Press {KNOBS}, and the knobs are the crusher's own. Turn RATE up, and the crumbs get bigger.
+press KNOBS
 turn RATE by 25
 bars 2
 say Now let that knob move by itself. Hold {MOD}, turn RATE, and let go of both.

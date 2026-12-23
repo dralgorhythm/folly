@@ -108,13 +108,13 @@ constexpr int kModelCount = 8;
 extern const char* const kPresetCats[];
 constexpr int kPresetCatCount = 12;   // ALL BASS LEAD PAD PLUCK STAB (the factory's) POLY KEYS FX SEQ TEXTURE BELL
 
-// The presets as one numbered list, for every engine (C06 #334): the library on the card (/FOLLY/PRESETS, app/PresetFile.h: ids 10..899, and the player's in /MY FOLLY/PRESETS from 1000, any engine), and the engines' own presets (built in, ids 900..999: Drum's KICK,
-// Metal's CLOSED HAT ...). A preset's NUMBER is its id: a project stores it (Sound::preset), and a number never changes meaning. The numbers are
-// not contiguous, so walk the list with presetCount() / presetIdAt(k). The names, engines, roles, voices and banks cost nothing to ask for; a
+// The presets as one numbered list, for every engine (C06 #334): the library on the card (/FOLLY/PRESETS, and the player's in /MY FOLLY/PRESETS), and
+// the engines' own presets (built in: Drum's KICK, Metal's CLOSED HAT ...). A preset's NUMBER is its id: a project stores it (Sound::preset), and a
+// number never changes meaning; app/PresetFile.h presetOwner says whose it is. The numbers are not contiguous, so walk the list with presetCount() / presetIdAt(k). The names, engines, roles, voices and banks cost nothing to ask for; a
 // card preset's sound is read from its file by presetLoad() (main loop; it may take a few milliseconds), after which applyPresetSound /
 // applyPresetFx can use it (also from the audio interrupt).
 int presetCount();
-int presetIdAt(int k);                         // the k-th preset of the list, in id order
+int presetIdAt(int k);                         // the k-th preset of the list: by whose, then by number
 bool presetExists(int id);
 const char* presetName(int id);                // "" for a number that is not on the list
 core::UnitId presetEngine(int id);                   // the engine it is for; kNoUnit for a number that is not on the list
@@ -186,11 +186,12 @@ struct PresetOpen {
 void presetsInit(PresetInfo* mem, int capacity);
 PresetOpen presetsOpen(PresetStorage& st);
 void presetsWriteIndex();                      // after a save or a keep, when the card may be written: the index a start could not write
+bool presetsIndexWanted();                     // it has not been written yet, and the next start would read every file again
 void presetsForget();                          // the library off the list (no card)
 
-// Saves a sound as a preset: `rec` is the sound (everything but the id). overwriteId < 0: a new preset, the next id from 1000; >= 1000: the player's
+// Saves a sound as a preset: `rec` is the sound (everything but the id). overwriteId < 0: a new preset, the player's next id; else the player's
 // preset with that id is replaced (its file is rewritten under the same file name). The preset goes on the list at once and the index is
-// updated. Main loop only. The library's (below 1000) cannot be replaced: Missing.
+// updated. Main loop only. The library's cannot be replaced: Missing.
 struct PresetRecord;
 enum class PresetSave : uint8_t { Ok, NoCard, Full, BadPreset, Missing, Exists, WriteFailed };
 PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut);

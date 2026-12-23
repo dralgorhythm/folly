@@ -9,9 +9,10 @@
   content/prism-migrated/factory_locks.tsv each factory lane's CATHODE value locks as PRISM locks; with report.tsv's factory rows,
                                           tools/factory_prism.py (run last) writes firmware/src/app/FactoryPrism.h from them
 
-  python3 tools/cathode_migrate.py [--build tests/build] [--out content/prism-migrated]
+  python3 tools/cathode_migrate.py [--build tests/build] --out DIR
 
-Rerun it after each PRISM phase lands. It needs the host build (prism_translate and wt_pyramid, the CATHODE reference in tests/ref); the CATHODE originals are tests/ref/content.
+The migration is done: content/prism-migrated is now the source of these presets, renamed and corrected since (issue 1447), so this refuses to write there.
+It is kept to grade a change to the translator, in a folder of its own. It needs the host build (prism_translate and wt_pyramid, the CATHODE reference in tests/ref); the CATHODE originals are tests/ref/content.
 A preset passes when both notes grade A or B with one release window let off (prism_translate's rule_1win, PR 524).
 """
 import argparse
@@ -47,8 +48,10 @@ def causes(row):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--build", default=os.path.join(ROOT, "tests/build"))
-    ap.add_argument("--out", default=os.path.join(ROOT, "content/prism-migrated"))
+    ap.add_argument("--out", required=True)
     a = ap.parse_args()
+    if os.path.realpath(a.out) == os.path.realpath(os.path.join(ROOT, "content/prism-migrated")):
+        sys.exit("cathode_migrate.py: content/prism-migrated is the source now (names and corrections made there would be lost); give another folder")
     tool = os.path.join(a.build, "prism_translate")
     if not os.path.exists(tool):
         sys.exit(f"cathode_migrate.py: no {tool} (build the host tests first)")
@@ -126,8 +129,6 @@ def main():
         fh.write("\n".join(md))
     print(f"{passed(presets)} of {len(presets)} presets pass (strict {passed(presets, 'strict')}, wide {passed(presets, 'wide')}); "
           f"factory lanes {passed(lanes)} of {len(lanes)}")
-    if os.path.abspath(a.out) == os.path.join(ROOT, "content/prism-migrated"):
-        subprocess.run([sys.executable, os.path.join(ROOT, "tools/factory_prism.py")], check=True)
 
 
 if __name__ == "__main__":

@@ -47,7 +47,7 @@ constexpr LaneByte kLaneBytes[] = {
     laneQuantity(DBOY_LANE(reach), lim::kReach.lo, lim::kReach.hi),
     laneFree(DBOY_LANE(phrase), 2),                                       // F01
     laneQuantity(DBOY_LANE(rotate), 0, cap::kPhraseSteps - 1),
-    laneChoice(DBOY_LANE(rate), kPhraseRates, PR_NORMAL),
+    laneFree(DBOY_LANE(rates)),                                           // (two choices in one byte: sanitize)
     laneQuantity(DBOY_LANE(lean), lim::kLean.lo, lim::kLean.hi, true),    // LEAN (an older file's lanes sit on the line)
     laneQuantity(DBOY_LANE(accent), lim::kAccent.lo, lim::kAccent.hi, true),   // LILT (an older file's lanes have none)
 };
