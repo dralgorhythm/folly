@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "core/capacity/Hand.h"
+#include "app/SongRoll.h"
 #include "app/Binding.h"
 #include "app/Cell.h"
 #include "app/Ease.h"
@@ -191,6 +192,7 @@ class Ui : public Panel, public ViewSource {
     int mixSub() const { return mixerMode_.sub(); }
     void settle() override;   // the UI's state made valid for the model as it is now (also before drawing)
     const char* rowWouldPart(int* from) const { return rowMode_.wouldPart(from); }
+    int songRoll(int n, int picked, int playing) const { return roll_.wound(n, picked, playing, clock_.nowMs()); }   // (app/SongRoll.h) as the page is drawn
     int rowWouldSlot() const { return rowMode_.wouldSlot(); }
     int rowCursor() const { return rowMode_.cursor(); }   // ROW: the slot picked
     const Project* rowWouldBe(int* ground) const { return rowMode_.wouldBe(ground); }   // what STARTER or ROUND would deal, null none
@@ -347,6 +349,7 @@ class Ui : public Panel, public ViewSource {
     MoverTrail moverTrail_;
     bool handOn() const;   // a knob was turned a moment ago: what it moved is there at once
     mutable Chase chase_;
+    mutable SongRoll roll_;   // where the song page has its roll (moved on as it is drawn)
     gfx::MoveClock moves_;   // UiFrameState::moves
     uint32_t mixHitAt_ = 0;  // ... the last hit of any lane it went by
     void movesTick(uint32_t now);

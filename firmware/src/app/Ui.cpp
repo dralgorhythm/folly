@@ -292,6 +292,7 @@ void Ui::chase(UiFrameState& f) const {
 }
 
 void Ui::frame(UiFrameState& f) const {
+    if (!onSong()) roll_.close();
     f.tp.playing = tp_.playing;
     const SongDraft* d = draft();
     f.tp.songPlaying = songOn() && tp_.rowNext == RowNext::None;   // (the song on show is not the one playing until the bar)
@@ -2989,6 +2990,7 @@ void Ui::tick() {
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
     const bool byHand = playsByHand();
     if ((tp_.playing || byHand || moves_.at(now).running) && movesBetweenSteps()) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
+    if (roll_.gliding() && onSong()) dirty();
     if (byHand != byHand_) { byHand_ = byHand; dirty(); }
     if (ps.mode == Mode::Mixer && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }   // (stopped, its meters still fall)
     if (ps.mode == Mode::Record) {
