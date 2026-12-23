@@ -123,36 +123,34 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
         s.amp->set(s.given);
         s.wait = kEvery;
     }
-    float inE = 0.0f, outE = 0.0f, pk = 0.0f;
-    for (int i = 0; i < n; ++i) {
-        inE += l[i] * l[i] + r[i] * r[i];
-        ol[i] = l[i];
-        or_[i] = r[i];
-    }
-    const bool same = s.amp->process(ol, or_, n);
+    float inE, outE = 0.0f, pk = 0.0f;
+    const bool same = s.amp->process(l, r, ol, or_, n, inE);
     const float per = 1.0f / (float)n, ease = (float)n * (1.0f / 512.0f), keep = 1.0f - (float)n * kListen;
     const float heard = s.even && s.outE > 1e-9f ? lean::fclamp(sqrtf(s.inE / s.outE), 0.1f, 2.0f) : s.even ? s.trim : 1.0f;
     const float base1 = s.base + (s.baseTo < s.base ? 8.0f * ease : 0.25f * ease) * (s.baseTo - s.base),   // (down first: a DRIVE thrown up must not be heard before it is evened)
                 level1 = s.level + ease * (s.levelTo - s.level), trim1 = s.trim + ease * (heard - s.trim);
-    const float g0 = s.trim * s.level, dBase = (base1 - s.base) * per, dG = (trim1 * level1 - g0) * per;
-    float base = s.base, g = g0;
-    if (same) for (int i = 0; i < n; ++i) {   // the amp is one channel: both sides at once
-        base += dBase;
-        g += dG;
-        const float y = ol[i] * base;
-        outE += 2.0f * y * y;
-        pk = fmaxf(pk, fabsf(y));
-        ol[i] = or_[i] = y * g;
+    const float g0 = s.base * s.trim * s.level, dG = (base1 * trim1 * level1 - g0) * per;
+    float g = g0;
+    if (same) {   // the amp is one channel: both sides at once
+        for (int i = 0; i < n; ++i) {
+            g += dG;
+            const float x = ol[i];
+            outE += x * x;
+            pk = fmaxf(pk, fabsf(x));
+            ol[i] = or_[i] = x * g;
+        }
+        outE *= 2.0f;
     }
     else for (int i = 0; i < n; ++i) {
-        base += dBase;
         g += dG;
-        const float yl = ol[i] * base, yr = or_[i] * base;
-        outE += yl * yl + yr * yr;
-        pk = fmaxf(pk, fmaxf(fabsf(yl), fabsf(yr)));
-        ol[i] = yl * g;
-        or_[i] = yr * g;
+        const float xl = ol[i], xr = or_[i];
+        outE += xl * xl + xr * xr;
+        pk = fmaxf(pk, fmaxf(fabsf(xl), fabsf(xr)));
+        ol[i] = xl * g;
+        or_[i] = xr * g;
     }
+    pk *= fmaxf(s.base, base1);   // both as they are before the trim: what it goes by, and what tells the host of silence
+    outE *= base1 * base1;
     s.base = base1;
     s.level = level1;
     s.trim = trim1;
@@ -174,19 +172,24 @@ void turn(void* p, float* l, float* r, int n, float wet) {
     const Lattice c = lattice(in * in * lean::fastExp2(kStill.a + t * (s.at.a - kStill.a)), lean::fastExp2(kStill.b + t * (s.at.b - kStill.b)));
     const float per = 1.0f / (float)n;
     const Lattice by = {(c.k1 - s.now.k1) * per, (c.c1 - s.now.c1) * per, (c.k2 - s.now.k2) * per, (c.c2 - s.now.c2) * per};   // (a line between two turns is no longer than either)
+    const bool moves = by.k1 != 0.0f || by.c1 != 0.0f || by.k2 != 0.0f || by.c2 != 0.0f;
     float* const ch[kSides] = {l, r};
     for (int k = 0; k < kSides; ++k) {
         float z1 = s.z1[k], z2 = s.z2[k], *const x = ch[k];
         Lattice g = s.now;
-        for (int i = 0; i < n; ++i) {
+        const auto one = [&](float& v) {
+            const float f = g.c2 * v - g.k2 * z2;
+            v = g.k2 * v + g.c2 * z2;
+            z2 = g.k1 * f + g.c1 * z1;
+            z1 = g.c1 * f - g.k1 * z1;
+        };
+        if (!moves) for (int i = 0; i < n; ++i) one(x[i]);
+        else for (int i = 0; i < n; ++i) {
             g.k1 += by.k1;
             g.c1 += by.c1;
             g.k2 += by.k2;
             g.c2 += by.c2;
-            const float f = g.c2 * x[i] - g.k2 * z2;
-            x[i] = g.k2 * x[i] + g.c2 * z2;
-            z2 = g.k1 * f + g.c1 * z1;
-            z1 = g.c1 * f - g.k1 * z1;
+            one(x[i]);
         }
         s.z1[k] = z1;
         s.z2[k] = z2;

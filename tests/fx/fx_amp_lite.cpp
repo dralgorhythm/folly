@@ -1,8 +1,10 @@
 // The amp's LITE voicing (perf audit W17) against the full model it stands in for: every model across its drive, with and without a cabinet,
 // lands within kTolDb of the full model's loudness (so the governor's step down is no level jump), stays bounded, and is silent on silence.
-// FxAmp switches between the two through its fade, and back.
+// FxAmp switches between the two through its fade, and back. And the full model's filter (TapSvf) is TptSvf, also while its corner moves.
 #include <cmath>
 #include <cstdio>
+
+#include <nemesis/dsp/TapSvf.h>
 
 #include "fx/AmpLite.h"
 #include "fx/FxAmp.h"
@@ -98,6 +100,35 @@ int main() {
             for (int i = 0; i < kBlock; ++i) { worst = std::fmax(worst, std::fabs(l[i] - last)); last = l[i]; }
         }
         ok(worst < 0.5f, "FxAmp full -> LITE -> full: largest step between samples", worst);
+    }
+    {   // TapSvf against TptSvf: any mix of the taps, corners from the core's flux to the cabinet's top, another corner every 50 samples
+        using nemesis::dsp::Real;
+        for (float hz : {15.0f, 250.0f, 5000.0f, 15000.0f}) {
+            nemesis::dsp::TptSvf was;
+            nemesis::dsp::TapSvf is;
+            was.prepare(kSr);
+            double off = 0.0, all = 0.0;
+            for (long n = 0; n < kLen; ++n) {
+                if (n % 50 == 0) {   // count-ok: often, and inside a note
+                    const float at = hz * (1.0f + 0.3f * std::sin((float)n * 0.001f)), q = 0.7f + 0.5f * std::cos((float)n * 0.0013f);
+                    was.setCutoff(at, q);
+                    is.setCutoff(kSr, at, q);
+                    is.mix(0.3f, 1.7f, -0.6f);   // count-ok: any mix
+                }
+                const float x = pluck(n);
+                const nemesis::dsp::TptSvf::Outputs o = was.processSample(x);
+                nemesis::dsp::TapSvf::Held h = is.hold();
+                const Real y = h.step(x);
+                is.keep(h);
+                const double want = 0.3 * x + 1.7 * o.bp - 0.6 * o.lp, d = (double)y - want;
+                off += d * d;
+                all += want * want;
+            }
+            char what[96];
+            std::snprintf(what, sizeof what, "TapSvf at %.0f Hz: difference from TptSvf (dB)", hz);
+            const double db = 10.0 * std::log10(off / all + 1e-30);
+            ok(db < -100.0, what, db);
+        }
     }
     std::printf("%s\n", fails ? "FAILED" : "all ok");
     return fails ? 1 : 0;

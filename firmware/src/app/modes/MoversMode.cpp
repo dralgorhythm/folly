@@ -291,6 +291,23 @@ void MoversMode::setFace(int f) {
 
 const void* MoversMode::value(const Bind& b) const { return b.id == Depth ? &p_.sound().movers[b.arg].depth : nullptr; }
 
+void MoversMode::wake(const Bind& b) {
+    Mover* const m = p_.sound().movers;
+    if (b.id != Depth || m[b.arg].source != MSRC_OFF) return;
+    m[b.arg] = readied(b.arg);
+    woken_[p_.ps.sel] |= (uint8_t)(1u << b.arg);
+}
+
+void MoversMode::sleep() {
+    for (int l = 0; l < cap::kLanes; ++l) {
+        for (uint32_t w = woken_[l]; w; w &= w - 1) {
+            Mover& m = p_.project().sounds[l].movers[__builtin_ctz(w)];
+            if (!m.depth) m = Mover{};
+        }
+        woken_[l] = 0;
+    }
+}
+
 bool MoversMode::apply(const Bind& b, int d) {
     if (b.id < Depth || b.id > Start) return false;
     Mover m = mover(b.arg);
@@ -321,6 +338,7 @@ bool MoversMode::apply(const Bind& b, int d) {
         case Fade: m.fade = (uint16_t)(v * v * kFadeStep); break;
         default: m.start = (uint8_t)v; break;
     }
+    if (b.id != Depth) woken_[p_.ps.sel] &= (uint8_t)~(1u << b.arg);   // (set up by hand: it stays)
     p_.sound().movers[b.arg] = m;   // (the audio interrupt may see half of it for one block: every change of these glides)
     return true;
 }
