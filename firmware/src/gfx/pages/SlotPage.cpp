@@ -64,9 +64,17 @@ const Backdrop* dusk(const Backdrop* bd, uint32_t hill) {
 // Nothing in the place: the lane's own sound as one hill in its colour, under an evening sky (its real shape comes with #1241)
 void emptyHill(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     constexpr int kAcross = kWidth / scenes::kPx, kRise = 78, kFoot = 420, kEachEdge = 6;
+    constexpr uint32_t kHaze = 0x47497a;
     const Heard heard(0x4500u + (uint32_t)ui.part(), f.nowMs, nullptr);
     const float leap = 1.0f + 0.45f * scenes::ringing(f.moves, 90.0f, 260.0f);
     int16_t *const top = gColumns.a, *const foot = gColumns.b;
+    for (int x = 0; x < kAcross; ++x) {   // a hill in the haze before the mountains: the terraces and the herons belong to CRUSH
+        const float u = (float)x / (float)kAcross;
+        top[x] = (int16_t)(scenes::nearest(82.0f + 3.0f * sinf(5.0f * u + 0.6f) + 1.5f * sinf(13.0f * u)) * scenes::kPx);
+        foot[x] = kHeight;
+        gColumns.pick[x] = 0;
+    }
+    cv.columns(0, top, foot, gColumns.pick, kAcross, kHaze, kHaze, scenes::kPx);
     for (int x = 0; x < kAcross; ++x) {
         const float at = (float)x * (float)(Heard::kSpan * 2 - 1) / (float)kAcross;
         const int i = (int)at;

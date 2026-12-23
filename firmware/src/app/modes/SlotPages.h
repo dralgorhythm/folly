@@ -30,7 +30,7 @@ class SlotPages final : public ModeController {
     const EffectDesc* desc() const { return fx::lane::find(record().effect); }   // null: empty, or an effect this build lacks
     const EffectDesc* inPlace(int place) const;                                  // for the signs of the chain
     const Record& record() const;
-    int preset() const;             // the preset its values are, or -1
+    int preset() const { return presetOf(record()); }   // the preset its values are, or -1
     void title(Text& t) const;      // "CRUSH · ARCADE"
     // The names to choose from while choosing: those of the knob turned last
     int choices() const;
@@ -52,8 +52,10 @@ class SlotPages final : public ModeController {
     const uint8_t* knobs() const;   // which value sits on each knob
     void close();
     void turnEffect(int d);
-    void land();                    // the effect picked goes into the place
-    void fill(Record& r, UnitId effect) const;
+    Record coming() const;          // what the place will hold when the hand rests: the effect its name is at
+    void land();                    // ... and holds then
+    static int presetOf(const Record& r);
+    static void fill(Record& r, UnitId effect);
     void movePlace(int to);
     bool resting(uint32_t now);     // a knob still in the hand when the page became another lane's
     int others(int lane, int place) const;   // effects the song holds but for that one: how many units are taken

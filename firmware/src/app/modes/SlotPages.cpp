@@ -70,9 +70,8 @@ int SlotPages::others(int lane, int place) const {
     return n;
 }
 
-int SlotPages::preset() const {
-    const EffectDesc* const d = desc();
-    const Record& r = record();
+int SlotPages::presetOf(const Record& r) {
+    const EffectDesc* const d = find(r.effect);
     for (int i = 0; d && i < d->nPresets; ++i) if (!memcmp(d->presets[i].v, r.v, sizeof(int16_t) * d->nParams)) return i;
     return -1;
 }
@@ -125,20 +124,22 @@ bool SlotPages::describe(const Bind& b, int, Cell& c) const {
         c.bar = bar(b);
         return true;
     }
+    const Record soon = coming();   // while EFFECT turns, the three names go ahead of the place and its sound, together
+    const EffectDesc* const n = find(soon.effect);
     switch (b.id) {
         case Effect:
             c.label.add("EFFECT");
-            c.value.add(want_ >= 0 ? want_ ? at(want_ - 1)->name : "EMPTY" : d ? d->name : record().effect == core::kNoUnit ? "EMPTY" : "UNKNOWN");
+            c.value.add(n ? n->name : soon.effect == core::kNoUnit ? "EMPTY" : "UNKNOWN");
             break;
         case Model:
             c.label.add("MODEL");
-            if (d) c.value.add(d->params[MODEL].list[record().v[MODEL]]); else c.value.add("-");
-            if (!d || models(*d) < 2) { c.dis = true; c.why = d ? Toast::OnlyOneSetting : Toast::NoEffectInPlace; }   // count-ok: one model is no choice
+            if (n) c.value.add(n->params[MODEL].list[soon.v[MODEL]]); else c.value.add("-");
+            if (!n || models(*n) < 2) { c.dis = true; c.why = n ? Toast::OnlyOneSetting : Toast::NoEffectInPlace; }   // count-ok: one model is no choice
             break;
         case Preset:
             c.label.add("PRESET");
-            if (!d) { c.value.add("-"); c.dis = true; c.why = Toast::NoEffectInPlace; }
-            else c.value.add(preset() >= 0 ? d->presets[preset()].name : "YOUR OWN");
+            if (!n) { c.value.add("-"); c.dis = true; c.why = Toast::NoEffectInPlace; }
+            else c.value.add(presetOf(soon) >= 0 ? n->presets[presetOf(soon)].name : "YOUR OWN");
             break;
         case Place: c.label.add("PLACE"); c.value.num(place_ + 1).add(" OF ").num(cap::kLaneFx); break;
         default: return false;
@@ -221,21 +222,27 @@ void SlotPages::turnEffect(int by) {
     up_ = true;   // (an empty place goes on choosing once it holds something)
 }
 
+Record SlotPages::coming() const {
+    Record r = record();
+    const UnitId to = want_ < 0 ? r.effect : want_ ? at(want_ - 1)->id : core::kNoUnit;
+    if (to == r.effect) return r;
+    if (kept_ && to == came_.effect) return came_;
+    fill(r, to);
+    return r;
+}
+
 void SlotPages::land() {
     if (want_ < 0) return;
-    Settings& l = lanes_[lane_];
-    Record& r = l.rec[l.order[place_]];
-    const UnitId to = want_ ? at(want_ - 1)->id : core::kNoUnit;
+    const Record to = coming();
     want_ = -1;
     p_.dirty();
-    if (r.effect == to) return;
-    if (!kept_) { came_ = r; kept_ = true; }
-    if (to == came_.effect) r = came_;
-    else fill(r, to);
+    if (record().effect == to.effect) return;
+    if (!kept_) { came_ = record(); kept_ = true; }
+    record() = to;
 }
 
 // An effect as it is when it is chosen: on its first preset
-void SlotPages::fill(Record& r, UnitId effect) const {
+void SlotPages::fill(Record& r, UnitId effect) {
     r = Record{};
     r.effect = effect;
     const EffectDesc* const d = find(effect);

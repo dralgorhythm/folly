@@ -198,6 +198,7 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
         const auto* const was = s.desc();
         sv.now += 1000; s.apply(b, -1); sv.now += 50; s.apply(b, -1); sv.now += 100; s.settle();
         ok(s.desc() == was && cell(0) == fl::at(fl::count() - 3)->name, "still turning: the name alone");
+        ok(cell(2) == fl::at(fl::count() - 3)->presets[0].name, "and its first preset's with it: " + cell(2));
         sv.now += 60; s.settle();
         ok(s.desc() == fl::at(fl::count() - 3), "rested: the effect");
         turn(0, 1); turn(0, 1);

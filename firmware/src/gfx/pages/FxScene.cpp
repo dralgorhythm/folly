@@ -149,7 +149,8 @@ constexpr Figure kShores[] = {{0, 0, 112, 36}, {0, 36, 112, 36}, {0, 72, 112, 36
 constexpr uint32_t kDogCoat = 0xa8481f;   // as DOG in tools/art/reverb_fjord.py
 constexpr Figure kBoat = {190, 59, 60, 34}, kDog = {262, 71, 15, 15}, kDogLooks = {280, 66, 17, 10}, kDogFaces = {300, 66, 17, 10}, kDogTail[] = {{282, 86, 16, 7}, {300, 80, 10, 15}};
 static_assert(sizeof kShores / sizeof kShores[0] == fx::kReverbModelCount, "a shore for each reverb model");
-void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast) {
+// `loud`: how much more a hit lights than the shared REVERB's at its loudest (1: that)
+void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast, float loud = 1.0f) {
     constexpr int8_t kHomeOf[] = {1, -1, 3, 0, -1, 2, 1, 3};   // which homes stand on each shore, the nearest first; -1 the model's landmark
     constexpr int kFar = 258, kMiddle = 640, kLayers = 8, kPx = scenes::kPx, kWater = 156;   // y of the far end of the water, and how much nearer your feet are
     constexpr uint32_t kEmber = 0xd05010, kNight = 0x1c2444, kPale = 0xc4ccec, kFog = 0x7886b0, kFogTop = 0xa8b4d4;
@@ -161,9 +162,9 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
     auto near = [](float ms) { return 1.0f / (1.0f + 0.62f * log2f(1.0f + ms / 90.0f)); };   // how large a thing stands, as many ms away: 1 at your feet
     auto rowOf = [&](float n) { return kFar + nearest((float)kWater * n); };
     auto open = [&](float n) { return 12.0f + (70.0f + 390.0f * v[4] / 127.0f) * powf(n, 1.6f); };   // half the open water there
-    const int glints = 2 + nearest(11.0f * (float)v[1] / 127.0f);
+    const int glints = 2 + nearest(11.0f * (float)v[1] / 127.0f + 4.0f * (loud - 1.0f));
     const uint32_t fogDim = mix(kFog, kNight, 150);   // a bank no light falls on
-    const float mod = v[5] / 127.0f, fall = 20.0f + 0.15f * (dec < 30000.0f ? dec : 30000.0f);   // how long an answer stays lit
+    const float mod = v[5] / 127.0f, fall = (20.0f + 0.15f * (dec < 30000.0f ? dec : 30000.0f)) * (0.8f + 0.2f * loud);   // how long an answer stays lit
     // the round a light makes in fog
     auto glow = [&](int x, int y, float size, float strong, uint32_t c) {
         const int gs = nearest(size);
@@ -175,7 +176,7 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
         if (left <= 0.0f) continue;
         const float dulled = dull * (0.7f + 0.9f * (1.0f - n)), cold = dulled < 1.0f ? dulled : 1.0f, strong = left * (0.25f + 0.75f * back);
         const float swell = age < 0.0f ? 0.25f : scenes::ringing(f.moves, fall < 600.0f ? 160.0f + 0.4f * fall : 400.0f, fall, at + (float)((f.moves.past[0] % 1000000u + 33u * (uint32_t)k) % 66u), frozen);   // stopped, they only glimmer; the shores take turns, a picture each, and go by tenths (below), so that few are sent again at once
-        const float lit = floorf(10.0f * swell * (0.2f + 0.8f * strong) * (1.0f - 0.4f * cold) + 0.5f) / 10.0f;
+        const float lit = fminf(floorf(10.0f * loud * swell * (0.2f + 0.8f * strong) * (1.0f - 0.4f * cold) + 0.5f) / 10.0f, 1.0f);
         const Figure& g = model == CLOUD || kHomeOf[k] < 0 ? kShores[model] : kHomes[kHomeOf[k]];   // the model's landmark on one shore near and one far, homes on the others, each its own
         const int s = 6 * nearest((float)kShores[0].w / (float)g.w * 430.0f / 6.0f * n * (1.4f - 0.7f * size) * (model == ROOM && k < 4 ? 0.7f + 0.6f * own : 1.0f)), wide = (g.w * s >> 8) * kPx, high = (g.h * s >> 8) * kPx;
         const int y = rowOf(n), out = nearest(open(n)), seen = nearest(255.0f * (0.72f + 0.75f * n > 1.0f ? 1.0f : 0.72f + 0.75f * n) * (left < 0.2f ? left * 5.0f : 1.0f) * (0.3f + 0.7f * back));
@@ -184,7 +185,7 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
         const int side = k & 1;   // from the right, then from the left, and so on into the dark
         const int edge = side ? kMiddle - out : kMiddle + out;
         const int x = side ? edge - wide : edge, top = y - high - lift - hang, flip = side ? 0 : Canvas::kMirror;
-        if (lit > 0.2f) glow(x + wide * (side ? 3 : 2) / 5, y - high * 2 / 3 - lift, 450.0f * n + 48.0f, 105.0f * lit * (1.0f - 0.3f * n), answer);   // the fog round it takes the light
+        if (lit > 0.2f) glow(x + wide * (side ? 3 : 2) / 5, y - high * 2 / 3 - lift, 450.0f * n + 48.0f, 105.0f * lit * (0.5f + 0.5f * loud) * (1.0f - 0.3f * n), answer);   // the fog round it takes the light
         if (own > 0.02f && model <= PLATE) cv.figure(x + (side ? -1 : 1) * nearest(66.0f * own * n), top - nearest(24.0f * own * n), g.w, g.h, cast, g.x, g.y, rim, windows, flip, seen * 3 / 7, 0, 0, s);   // one more behind
         cv.figure(x, top, g.w, g.h, cast, g.x, g.y, rim, windows, flip, seen, 0, 0, s);
         if (model == CLOUD && own > 0.02f) for (int i = 0; i < 3; ++i) {   // count-ok: three stars a cloud
@@ -356,7 +357,7 @@ void drawLanePlace(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, 
         v[1] = (int16_t)(v[1] + kRoomStays);
         v[7] = (int16_t)(127.0f * sqrtf(sqrtf((float)own[0] * 0.001f)));   // count-ok: WET, as the ear has it: a little is plain already
         v[4] = 127; v[5] = 38;   // count-ok: WIDTH and MOD, the shared one's as it is chosen: a lane's has neither
-        reverbFjord(cv, f, v, lane, *cast);
+        reverbFjord(cv, f, v, lane, *cast, 1.0f + 3.0f * fmaxf((float)own[0] * 0.001f - 0.35f, 0.0f));   // (past the preset's WET the shores are all out of the mist: from there on a hit lights them more)
     } else chorusReef(cv, f, v, lane, *cast);
 }
 
