@@ -169,10 +169,10 @@ static void everyKnobIsDrawn() {
             }, 0, fxMax(d));
         }
     differs("DELAY TIME, MODE at FREE", [](Rig& r, int v) { r.pj->fx.delay[0] = 0; r.pj->fx.delay[1] = (int16_t)v; r.fxRow(FxMode::ROW_SEND_A); }, 0, 127);
-    // Pages you play from, each knob turned from one end of its travel to the other: FX's desk, and MIX's lower four, which act on the whole mix
+    // A page you play from, each knob turned from one end of its travel to the other: FX's desk. (MIX draws the sound: test_scenes.cpp turns its sixteen while the lanes play)
     struct Played { const char* page; Key key; int from; };
     left = 0;
-    for (const Played& p : {Played{"MIX", Key::Mixer, 4}, Played{"FX DESK", Key::ModK, 0}})
+    for (const Played& p : {Played{"FX DESK", Key::ModK, 0}})
         for (int e = p.from; e < 8; ++e)
             differs(std::string(p.page) + " knob " + std::to_string(e + 1), [&](Rig& r, int v) {
                 r.key(p.key);
