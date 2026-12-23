@@ -4,6 +4,7 @@
 
 #include "app/Fmt.h"
 #include "app/PresetFile.h"
+#include "app/PrismLfo.h"
 #include "app/Roles.h"
 #include "app/SamplerKnob.h"
 #include "app/SampleLib.h"
@@ -358,6 +359,7 @@ bool presetLoad(int id) {
     memcpy(gList[k].place, rec.place, sizeof rec.place);
     memcpy(gList[k].name, rec.name, sizeof(gList[k].name));
     findSample(rec);
+    if (rec.engine == core::unit::Prism) prismLfoMoves(rec.v, rec.movers);
     cacheStore(rec);
     return true;
 }

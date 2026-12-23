@@ -195,6 +195,7 @@ Scene presetLibrary() {
                     s.voices = 2;   // what a preset with no voices of its own keeps (the factory's three): the old model's part A had two
                     if (!presetLoad(id)) { printf("FAIL presets-library: preset %d does not load\n", id); return; }
                     if (!applyPresetSound(s.engine, s.params, s.colour, id)) { printf("FAIL presets-library: preset %d does not apply\n", id); return; }
+                    applyPresetMovers(s.movers, id);
                     applyPresetFx(pj, 0, id);   // after the sound: the sends live in COLOUR
                     if (presetVoices(id) > 0) {
                         s.voices = (uint8_t)presetVoices(id);
