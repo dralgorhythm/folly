@@ -1,0 +1,1 @@
+| 2026-12-22 | issue 1112 | PROJECTS on the demo or a new song shows SHIFT + ROW in its top line in place of COPY and CLEAR (screens project, project-factory, shift_map_list) | Those two keys do nothing on the firmware's own songs, and nothing on the page said how to reach your own | issue 1112 |

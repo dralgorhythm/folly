@@ -127,8 +127,63 @@ static void testHalves() {
     }
     a->idle = b0->idle; a->ampHeld = b0->ampHeld; b->idle = a0->idle; b->ampHeld = a0->ampHeld;
     ok(!memcmp((const void*)a.get(), (const void*)b0.get(), sizeof(Project)) && !memcmp((const void*)b.get(), (const void*)a0.get(), sizeof(Project)), "the two halves exchange two songs whole");
+    {   // the line brings only the phrases the first Ground plays: the rest in the main loop's first piece, every byte once
+        std::unique_ptr<Project> c(new Project), d(new Project);
+        *c = *a0; *d = *b0;
+        for (int i = 0; i < cap::kProjectPhrases; ++i) c->phrases[i].id = (uint16_t)(100 + i), c->phrases[i].len = 16, d->phrases[i].id = (uint16_t)(200 + i), d->phrases[i].len = 8;
+        for (int i = 0; i < kSliceMaps; ++i) c->slices[i].sample = (int16_t)(40 + i), d->slices[i].sample = (int16_t)(60 + i);
+        for (int i = 0; i < kLoopFits; ++i) c->loops[i].sample = (int16_t)(40 + i), d->loops[i].sample = (int16_t)(60 + i / 2);
+        for (int l = 0; l < cap::kLanes; ++l) d->grounds[0].lanes[l].phrase = d->grounds[1].lanes[l].phrase = 0;
+        d->grounds[0].lanes[3].phrase = 205;   // the first Ground plays one phrase, another Ground another
+        d->grounds[1].lanes[3].phrase = 209;
+        for (auto& s : d->sounds) s.engine = core::unit::Drum;
+        d->sounds[1].engine = core::unit::Sampler; d->sounds[1].params[0] = 62;   // one sampler lane, and a step of it locks another sample
+        d->grounds[0].nLocks = 1;
+        d->grounds[0].locks[0] = {(uint16_t)(1 * cap::kMaxSteps + 4), lockKey(PG_SMP, 0), 0, 70};
+        const std::unique_ptr<Project> c0(new Project(*c)), d0(new Project(*d));
+        const SongNeed need = songswap::needs(*d, 0);
+        ok(need.phrases == 1u << 5, "the first Ground's own: the phrase a lane of it plays, and not another Ground's");
+        const size_t all = songswap::first(*c, *d);
+        songswap::first(*c, *d);   // (and back)
+        const size_t some = songswap::first(*c, *d, 0, false, need);
+        ok(all - some == 15 * sizeof(Phrase), "and the line brings that one alone: " + std::to_string(all - some) + " bytes fewer");
+        ok(c->phrases[5].id == 205 && c->slices[2].sample == 62 && c->phrases[9].id == 109, "it is there on the line with every slice map, the other phrases not yet");
+        songswap::rest(*c, *d, 0, 0, false, need);
+        ok(c->phrases[9].id == 209, "the others are in with the main loop's first piece, before a Ground that plays them can come");
+        for (int i = 1; i < songswap::kRestPieces; ++i) songswap::rest(*c, *d, i, 0, false, need);
+        c->idle = d0->idle; c->ampHeld = d0->ampHeld; d->idle = c0->idle; d->ampHeld = c0->ampHeld;
+        ok(!memcmp((const void*)c.get(), (const void*)d0.get(), sizeof(Project)) && !memcmp((const void*)d.get(), (const void*)c0.get(), sizeof(Project)), "and the two songs are whole");
+    }
     ok(first < 16 * 1024, "the interrupt's half of two ordinary songs is under 16 KB: " + std::to_string(first));
     printf("   the interrupt's half: %zu bytes of %zu\n", first, sizeof(Project));
+}
+
+// A lane of the new song's first Ground plays a phrase, in a table full of phrases other Grounds play: it sounds from the line's first step,
+// though the line brought that phrase alone.
+static void testPhraseOnTheLine() {
+    Rig r;
+    Project& m = *r.made;
+    makeSong(m, kNew);
+    for (int i = 0; i < cap::kProjectPhrases; ++i) {
+        m.phrases[i].id = (uint16_t)(60 + i); m.phrases[i].len = 16;
+        snprintf(m.phrases[i].name, sizeof m.phrases[i].name, "P%d", i);
+        for (auto& s : m.phrases[i].steps) s = StepCore{0, 0, 100, 16, 100, 0, (uint8_t)(3 << 2), COND_ALWAYS};
+    }
+    for (int i = 0; i < 16; ++i) m.phrases[11].steps[i].flags = kStepOn;   // count-ok: a bar of steps
+    m.grounds[2].lanes[4].source = SRC_PHRASE; m.grounds[2].lanes[4].phrase = 71;   // (Ground 2: the row's first slot's)
+    m.grounds[5].lanes[4].source = SRC_PHRASE; m.grounds[5].lanes[4].phrase = 63;
+    ok(r.sv.saveSlot(4, m), "(the song with phrases is on the card)");
+    int missing = 0;
+    ok(r.sv.loadSlot(4, m, missing) && m.phrases[11].id == 71, "(and reads back)");
+    r.play(); r.to(5);
+    r.load(4);
+    r.to(15);
+    ok(r.tp.song.waits() && r.tp.song.need.phrases == 1u << 11, "the line is asked for the one phrase its Ground plays");
+    r.to(40);
+    bool every = true;
+    for (int g = 16; g < 40; ++g) every = every && (r.sink.lanes[(size_t)g] >> 4 & 1);
+    ok(every && r.all(16, 40, kNew), "the phrase sounds on every step from the bar line");
+    ok(r.pj->phrases[3].id == 63 && r.isNew(), "and the phrases other Grounds play are in too");
 }
 
 static void testOnTheBar() {
@@ -494,6 +549,7 @@ int main() {
     testAlone();
     testHalves();
     testOnTheBar();
+    testPhraseOnTheLine();
     testAsLoud();
     testLoudness();
     testClockStays();

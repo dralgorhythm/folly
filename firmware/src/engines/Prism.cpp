@@ -658,7 +658,7 @@ PRISM_COLD void setBlock(Voice& v, const Patch& P, const ModIn& mod, bool card, 
     const float morph = fclamp(P.morph + mod.listen[1] + (P.dest == kToMorph ? 0.5f * lfo : 0.0f), 0.0f, 1.0f);
     v.ampDev = P.dest == kToLevel ? fmaxf(-1.0f, 0.5f * lfo) : 0.0f;   // as CATHODE's: 1 + depth/2 at the LFO's top
     const float shape = P.shape;
-    const float semis = v.pitch + grit::control(v.grit, P.grit, kCtl, P.sr) + (P.dest == kToPitch ? 2.0f * lfo : 0.0f);   // GRIT's DRIFT and WOW
+    const float semis = v.pitch + grit::control(v.grit, P.grit, kCtl, P.sr) + (P.dest == kToPitch ? 2.0f * lfo : 0.0f) + 12.0f * mod.bend;   // GRIT's DRIFT and WOW
     const float cyc = hzOf(semis) * P.invSr;
     v.grit.cyc = fminf(cyc, 0.5f);
     Block& b = v.b;
@@ -1512,7 +1512,7 @@ const EngineDesc kDesc = {
     kParamDefs, kParams,
     kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
     sizeof(Patch), sizeof(Voice), 0,
-    kChords | kMono,
+    kChords | kMono | kBends,
     {{"TIMBRE", kSmooth | kPerHit | kPerBar, {TIMBRE, kNoParam}, ListenLaw::Add, 1000},
      {"MORPH", kSmooth | kPerHit | kPerBar, {MORPH, kNoParam}, ListenLaw::Add, 1000},
      {"CUTOFF", kSmooth | kPerHit | kPerBar, {CUTOFF, kNoParam}, ListenLaw::Add, 502},

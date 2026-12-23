@@ -82,9 +82,9 @@ struct Meadow {
         art::disc(cv, x, y, r, lane, alpha / 3, true);
         art::disc(cv, x, y, r * 2 / 3, lane, alpha / 2, true);
     }
-    // A rune on a stone, `x` its middle and `y` its foot: carved, and between `from` and `to` of its height (from the foot up) alight
+    // A mark on a stone, `x` its middle and `y` its foot: carved, and between `from` and `to` of its height (from the foot up) alight
     struct Lit { float from = 0.0f, to = 0.0f, bright = 0.0f; };
-    void rune(const Figure& cut, int haloX, int haloY, int x, int y, int size, float awake, const Lit& lit) const {
+    void mark(const Figure& cut, int haloX, int haloY, int x, int y, int size, float awake, const Lit& lit) const {
         const int px = art::kPx, w = (cut.w * size >> 8) * px, h = (cut.h * size >> 8) * px;
         stand(cut, x, y, mix(lane, 0x32323e, nearest(255.0f * awake)), kWhite, size);
         const int a = nearest(clampf(lit.from, 0.0f, 1.0f) * (float)h), b = nearest(clampf(lit.to, 0.0f, 1.0f) * (float)h);
@@ -97,7 +97,7 @@ struct Meadow {
         if (b < h && lit.from <= 0.0f) glow(x, y - b, 15, nearest(230.0f * lit.bright));   // where the light has got to
         if (a > 0) glow(x, y - a, 15, nearest(230.0f * lit.bright));
     }
-    // One stone at its foot, its rune on it, and all of it alight for a moment as it sounds
+    // One stone at its foot, its mark on it, and all of it alight for a moment as it sounds
     void draw(const StonesSeen::Stone& s, int x, int y, int size, float awake, const Lit& lit, float light) const {
         const int px = art::kPx, n = rows(s, size);
         const int16_t k = s.shape & 3, h = (int16_t)n;
@@ -109,12 +109,12 @@ struct Meadow {
         if (light > 0.0f) glow(x, tune ? y - tall + 8 * px : y - tall * 3 / 5, tune ? 57 : tall * 3 / 4, nearest(190.0f * light));
         stand(fig, x, y, lane, kWhite, size);
         if (struck > 0.0f && light > 0.0f) stand(full, x, y, mix(kWhite, lane, nearest(120.0f * struck)), kWhite, size, nearest(200.0f * struck * struck));
-        if (!tune) { if (n > 34) rune({(int16_t)(188 + 16 * k), 4, 15, 26}, 256 + 16 * k, 4, x, y - (6 * size >> 8) * px, size, awake, lit); }
+        if (!tune) { if (n > 34) mark({(int16_t)(188 + 16 * k), 4, 15, 26}, 256 + 16 * k, 4, x, y - (6 * size >> 8) * px, size, awake, lit); }
         else if (n > 14) {
             const int16_t rh = (int16_t)(n - 10 < 54 ? n - 10 : 54);
             const int y1 = y - tall + ((7 + rh) * size >> 8) * px;
-            if (slim()) rune({(int16_t)(122 + 8 * k), 116, 7, rh}, 160 + 8 * k, 116, x, y1, size, awake, lit);
-            else rune({(int16_t)(4 + 14 * k), 116, 12, rh}, 60 + 14 * k, 116, x, y1, size, awake, lit);
+            if (slim()) mark({(int16_t)(122 + 8 * k), 116, 7, rh}, 160 + 8 * k, 116, x, y1, size, awake, lit);
+            else mark({(int16_t)(4 + 14 * k), 116, 12, rh}, 60 + 14 * k, 116, x, y1, size, awake, lit);
         }
         if (onFill & ER_ACCENT) cv.fill(x - w / 4, y - tall - 2 * px, w / 2, px, answer);
     }
@@ -124,7 +124,7 @@ struct Meadow {
         const float u = ago / gap;
         int order = 0;   // how many come before it
         if (next >= 0) for (int k = next; k != i; k = (k + 1) % seen.count) ++order;
-        constexpr float kAwake[] = {0.75f, 0.6f, 0.45f, 0.3f};   // the next ones' runes wake in turn
+        constexpr float kAwake[] = {0.75f, 0.6f, 0.45f, 0.3f};   // the next ones' marks wake in turn
         const float awake = next < 0 ? 0.6f : kAwake[order < 3 ? order : 3];
         if (twin) {
             const Spot t = shown == Shown::Ring ? at(s.at, 0.84f) : Spot{p.x + nearest(room() * 0.45f), p.y, 1.0f};
@@ -133,7 +133,7 @@ struct Meadow {
         }
         const bool comes = i == next, sounded = i == last;
         Lit lit;
-        if (shown == Shown::Tune) {   // the light sinks into the rune from the top while the note holds, and is at its foot as it ends
+        if (shown == Shown::Tune) {   // the light sinks into the mark from the top while the note holds, and is at its foot as it ends
             float left = 0.0f;
             if (sounded) {
                 const float held = clampf(s.holds, 0.25f, gap);
@@ -143,7 +143,7 @@ struct Meadow {
             draw(s, p.x, p.y, size(s, 1.0f), awake, lit, left > 0.0f ? 0.4f * left + 0.6f * struck * struck : 0.0f);
             return;
         }
-        if (comes) lit = {0.0f, u, 0.35f + 0.65f * u};   // a rhythm's next rune fills as its turn comes
+        if (comes) lit = {0.0f, u, 0.35f + 0.65f * u};   // a rhythm's next mark fills as its turn comes
         if (sounded && !(comes && u > 0.5f)) lit = {0.0f, 1.0f, clampf(1.0f - u * 1.2f, 0.0f, 1.0f)};   // (a lone hit is the next one too)
         const float light = sounded ? 0.25f * (1.0f - u) + 0.75f * struck * struck : 0.0f;
         const int n = s.times ? s.times : 1, each = size(s, p.near) / (n > 2 ? 2 : 1);

@@ -1229,8 +1229,9 @@ DBOY_COLD void Sequencer::songLand(core::Tick t) {
     const int to = s.ground < kGrounds ? s.ground : 0;
     s.left = tp_.pat;
     const bool row = s.row;
+    if (tp_.cards.any()) s.need = SongNeed();   // (a card on the table can give a lane another phrase on this very line: every phrase comes)
     s.matches(pj_.loud, s.other->loud);
-    songswap::first(pj_, *s.other, to, row);
+    songswap::first(pj_, *s.other, to, row, s.need);
     pj_.idle = 0;   // (which sounds nothing plays was the other song's answer: none is skipped until the main loop has looked again)
     tp_.cards.rebase(pj_);
     performers_.drop();   // (what glided was the other song's)

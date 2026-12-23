@@ -91,7 +91,7 @@ struct Mode { float u, v, c, s, g, f, r; };
 struct Voice {
     Mode m[kModes];
     exciter::State ex;
-    float vel, hard, pitchMul, bend;
+    float vel, hard, pitchMul, bend, bent;   // bend: the hit's own, falling; bent: the octaves the coefficients were made for
     int32_t ctl, blocks;
     dsp::Level lv;                     // level() (W13 B)
     uint8_t n, nb, lane, active, fresh, exciting;   // n: modes rendered; nb: modes the hit set (the bend moves those)
@@ -225,6 +225,7 @@ MODAL_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
 
 // The bent coefficients of the modes the hit set: frequency f times 2^bend, radius r.
 void setCoefs(Voice& v, float bendOct) {
+    v.bent = bendOct;
     const float m = bendOct != 0.0f ? lean::fastExp2(bendOct) : 1.0f;
     for (int k = 0; k < v.nb; ++k) {
         Mode& md = v.m[k];
@@ -279,7 +280,7 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
     v.nb = (uint8_t)n;
     if (v.n < n) v.n = (uint8_t)n;
     v.bend = P.bendOct;
-    setCoefs(v, v.bend);
+    setCoefs(v, v.bend + mod.bend);
     v.ctl = kCtl;
     v.blocks = 0;
 }
@@ -319,10 +320,10 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
         int i = 0;
         while (i < n) {
             if (v.ctl == 0) {   // on the control grid, so the segment sizes never move a sample
-                if (v.bend != 0.0f && (v.blocks++ & 1)) {   // every second control block: 0.7 ms steps, under any zipper
+                if (v.blocks++ & 1) {   // every second control block: 0.7 ms steps, under any zipper
                     v.bend *= P.bendK;
                     if (fabsf(v.bend) < kBendDone) v.bend = 0.0f;
-                    setCoefs(v, v.bend);
+                    if (v.bend + mod.bend != v.bent) setCoefs(v, v.bend + mod.bend);
                 }
                 if (!v.exciting) {   // a damped high mode dies long before the body: stop it before it reaches denormals, and run fewer
                     float e = 0.0f;
@@ -426,7 +427,7 @@ const EngineDesc kDesc = {
     kParamDefs, kParams,
     kPages, (uint8_t)(sizeof kPages / sizeof kPages[0]),
     sizeof(Patch), sizeof(Voice), 0,
-    kOneObject | kMono | kDecaysHeld | kDearCompile,
+    kOneObject | kMono | kDecaysHeld | kDearCompile | kBends,
     {{"DECAY", kPerHit | kPerBar, {DECAY, kNoParam}, ListenLaw::Octaves, 2},
      {"POSITION", kPerHit | kPerBar, {POSITION, kNoParam}, ListenLaw::Add, 1000},
      {"HARDNESS", kPerHit | kPerBar, {HARDNESS, kNoParam}, ListenLaw::Add, 1000},
