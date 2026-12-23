@@ -278,6 +278,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         ActionMask actions[app::kSounds + 1];
     };
     void takenAt(int level, Taken& out);
+    uint32_t slotMoved_[cap::kLanes] = {};   // what of a lane's effects a mover holds off its knob (MoverSum::slots)
     uint32_t slotsMoved_ = 0;   // lanes whose slots were set since syncParts last costed them (a bit each)
     void syncParts();
     void laySlots();

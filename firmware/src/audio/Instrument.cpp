@@ -377,7 +377,7 @@ void Instrument::syncParts() {
         if (whole) desc_[i] = partDesc(*pj_, i, sound(i));
         else recolourDesc(*pj_, i, sound(i), desc_[i]);   // (a card can move every lane's filter in one block: ten patches not compiled only to cost the same)
         if (whole || ((slotsMoved_ >> i) & 1)) {
-            fx::lane::Units u = fx::lane::unitsOf(fx_.lanes().settings(i));
+            fx::lane::Units u = fx::lane::unitsOf(fx_.lanes().settings(i), app::opensSlots(sound(i).movers));
             for (int k = 0; k < cap::kLaneFx; ++k) if ((offOf(i) >> k) & 1) u.full[k] = u.lite[k] = 0.0f;
             cost::setSlots(desc_[i], u.full, u.lite);
         }
@@ -1429,6 +1429,11 @@ void Instrument::updateMovers(int frames) {
         movers_.block(p, m, d ? d->listen : type_[p] == core::unit::Sampler ? engines::kSamplerPoints : nullptr, d ? (d->flags & engines::kBends) != 0 : type_[p] == core::unit::Sampler, b, seq_->runSeed(), sum);
         lanes_->move(p, sum.lane[app::MTGT_FILTER - app::MTGT_PITCH], sum.lane[app::MTGT_LEVEL - app::MTGT_PITCH], sum.lane[app::MTGT_PAN - app::MTGT_PITCH]);
         for (int s = 0; s < cap::kSendSlots; ++s) fx_.moveSend(p, s, sum.lane[app::MTGT_SEND_A - app::MTGT_PITCH + s]);
+        for (uint32_t t = sum.slots | slotMoved_[p]; t; t &= t - 1) {   // (one that had something goes back to its knob)
+            const int i = __builtin_ctz(t);
+            fx_.moveLane(p, i / app::kSlotRoom, i % app::kSlotRoom, (sum.slots >> i) & 1 ? sum.slot[i] : 0.0f);
+        }
+        slotMoved_[p] = sum.slots;
         if (memcmp(mod_[p].listen, sum.point, sizeof sum.point) != 0) {
             memcpy(mod_[p].listen, sum.point, sizeof sum.point);
             lanes_->setMod(p, mod_[p]);

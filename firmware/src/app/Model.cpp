@@ -826,6 +826,7 @@ void putLaneEffect(Project& pj, int lane, int record, const fx::lane::Record& r)
             clearEngineLocks(g, (LockLoss)laneFxBit(lane, record) << 16);   // count-ok: LockLoss's halves
             g.laneFxOff &= ~laneFxBit(lane, record);
         }
+    if (now.effect != r.effect) clearSlotMovers(pj.sounds[lane].movers, record);
     now = r;
 }
 
