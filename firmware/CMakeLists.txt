@@ -223,7 +223,7 @@ if(DBOY_DIM)
 endif()
 
 # A page where Folly knocks, waits and answers what is played back (app/Knock.h).
-option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's (staged: its page is not built)" OFF)
+option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's (staged: not timed on the board, not tried on people yet)" OFF)
 if(DBOY_KNOCK)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KNOCK=1)
 endif()
@@ -232,12 +232,6 @@ endif()
 option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and keep it in CATHODE/FINDS.TXT (staged: its page and three of its four places are not built)" OFF)
 if(DBOY_FINDS)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FINDS=1)
-endif()
-
-# A page where Folly knocks, waits and answers what is played back (app/Knock.h).
-option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's (staged: not timed on the board, not tried on people yet)" OFF)
-if(DBOY_KNOCK)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KNOCK=1)
 endif()
 
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts and rarely read tables, always.
