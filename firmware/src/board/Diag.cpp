@@ -103,13 +103,6 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
     for (int i = 0; i < gBoot.count && n > 0 && n < (int)cap; ++i) n += snprintf(t + n, cap - n, " %s=%lu", gBoot.at[i].name, (unsigned long)gBoot.at[i].ms);
     if (n > 0 && n < (int)cap) n += snprintf(t + n, cap - n, "\r\n");
     if (n > 0 && n < (int)cap) n += knobReport(t + n, cap - n);
-#if DBOY_LCD_ID
-    if (n > 0 && n < (int)cap) {
-        const Lcd::Id& p = lcd.id;
-        n += snprintf(t + n, cap - n, "lcd_id da=%04x/%04x db=%04x/%04x dc=%04x/%04x format=%04x/%04x (0x55 in the last says reading works)\r\n",
-                      p.id1[0], p.id1[1], p.id2[0], p.id2[1], p.id3[0], p.id3[1], p.format[0], p.format[1]);
-    }
-#endif
 #if DBOY_SDRAM_TEST
     if (n > 0 && n < (int)cap) n += board::sdramReport(t + n, cap - n);
 #endif
@@ -127,11 +120,7 @@ void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
 #else
     constexpr size_t kExtra = 0;
 #endif
-#if DBOY_LCD_ID
-    constexpr size_t kIdText = 160;   // (the lcd_id line)
-#else
     constexpr size_t kIdText = 0;
-#endif
     static char t[1536 + kKnobText + kExtra + kIdText];
     const int n = formatDiag(t, sizeof(t), now, presentMaxUs);
     if (n > 0) writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);   // (snprintf says what it wanted, not what fitted)

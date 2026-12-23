@@ -209,14 +209,12 @@ static void cardStartedAgain() {
 
 // One piece of the song being kept while it plays (Card::beginKeep)
 static void keepPiece() {
-#if DBOY_KEEP_PLAYING
     if (board::card.reading()) return;   // a sample somebody is waiting for goes first
     const board::Card::Keep k = board::card.keepSome();
     if (k == board::Card::Keep::Idle) return;
     gKeep.inPlayPass = true;
     if (k == board::Card::Keep::Done) ++gKeep.playing;
     if (k == board::Card::Keep::Failed) ++gKeep.playingFailed;
-#endif
 }
 
 #if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
@@ -283,7 +281,7 @@ int main() {
 #if DBOY_SDRAM_TEST
     if (!board::kBoardSessions || board::sessionMemoryTest()) board::sdramTest();   // (a session says when, and plays on)
 #endif
-    memory::unpack();   // the texts, and with DBOY_PACKED_CODE the pages and scenes: nothing before here may use them
+    memory::unpack();   // the texts, the pages and scenes: nothing before here may use them
     startAndLoop();
 }
 
