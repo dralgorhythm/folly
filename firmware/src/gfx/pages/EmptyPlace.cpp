@@ -36,7 +36,7 @@ const Backdrop* emptyBackdrop(const Ui& ui) { return dusk(views::backdropOf(core
 
 void drawEmpty(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     constexpr int kAcross = kWidth / scenes::kPx, kRise = 78, kFoot = 420, kEachEdge = 6;
-    constexpr uint32_t kHaze = 0x47497a;
+    constexpr uint32_t kHaze = 0x47497a, kNight = 0x141a34;
     const Heard heard = hear(ui, f, 0x4500u, ui.part());
     const float leap = 1.0f + 0.45f * scenes::ringing(f.moves, 90.0f, 260.0f);
     int16_t *const top = gColumns.a, *const foot = gColumns.b;
@@ -59,6 +59,26 @@ void drawEmpty(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     cv.columns(0, top, foot, gColumns.pick, kAcross, body, body, scenes::kPx);
     for (int x = 0; x < kAcross; ++x) foot[x] = (int16_t)(top[x] + kEachEdge);
     cv.columns(0, top, foot, gColumns.pick, kAcross, edge, edge, scenes::kPx);
+    // its foot lies in shade, along a third of its own outline
+    constexpr int kWide = 9;   // columns to each side
+    int sum = 0;
+    for (int i = -kWide; i <= kWide; ++i) sum += kFoot - top[i < 0 ? 0 : i];
+    for (int x = 0; x < kAcross; ++x) {
+        const int shade = kFoot - scenes::nearest((float)sum / (float)(3 * (2 * kWide + 1) * scenes::kPx)) * scenes::kPx;   // count-ok: a third
+        sum += top[x > kWide ? x - kWide : 0] - top[x + kWide + 1 < kAcross ? x + kWide + 1 : kAcross - 1];
+        foot[x] = (int16_t)(shade > top[x] + kEachEdge ? shade : top[x] + kEachEdge);
+    }
+    for (int x = 0; x < kAcross; ++x) top[x] = foot[x], foot[x] = kHeight;
+    const uint32_t dark = mix(body, kNight, 165);
+    cv.columns(0, top, foot, gColumns.pick, kAcross, dark, dark, scenes::kPx);
+    // the ground we stand on, with grass, higher to both sides
+    for (int x = 0; x < kAcross; ++x) {
+        const float side = fabsf((float)x / (float)kAcross - 0.5f) * 2.0f;
+        const int blade = x * 37 % 11 < 4 ? x * 53 % 7 : 0;   // count-ok: art pixels
+        top[x] = (int16_t)((kHeight / scenes::kPx - 37 - scenes::nearest(13.0f * side * side + 1.5f * sinf((float)x * 0.11f)) - blade - (blade ? (int)(4.0f * side) : 0)) * scenes::kPx);   // count-ok: art pixels
+        foot[x] = kHeight;
+    }
+    cv.columns(0, top, foot, gColumns.pick, kAcross, kNight, kNight, scenes::kPx);
 }
 
 }  // namespace gfx::page
