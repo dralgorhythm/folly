@@ -244,7 +244,7 @@ float finish(State& s, const Half* pre, const Pair* t, const Pair* end, float* o
         level.at += level.by;
         const Two r0 = load2(p0), r1 = load2(p1), r2 = load2(p2), r3 = load2(p3);
         const auto step = [&](float Two::*i, float* l, float* r) {
-            const float eL = r0.*i * kEarlyG[0] - r2.*i * kEarlyG[2], eR = r1.*i * kEarlyG[1] - r3.*i * kEarlyG[3];
+            const float eL = r0.*i * kEarlyG[0] - r2.*i * kEarlyG[2], eR = r1.*i * kEarlyG[1] - r3.*i * kEarlyG[3];   // count-ok: indices
             const float nL = t->nL.*i + level.at * eL + kNear * (t->nearL.*i), nR = t->nR.*i + level.at * eR + kNear * (t->nearR.*i);
             pk = fmaxf(pk, fmaxf(fabsf(nL), fabsf(nR)));
             l[0] = a.ya = kHalfA * (nL - a.ya) + a.x;
