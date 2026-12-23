@@ -69,7 +69,7 @@ inline constexpr CardDef kDeck[] = {   // (inline: one copy in the image, howeve
     {66, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Couples Only", "Slow enough to hold on. Not that slow.", "Late bass, worn keys, Constellation on A. 104 BPM, swung."},
     {67, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Blown Fuse", "It was loud. Then it was dark. Then loud.", "Distorted slap bass, fuzz organ, Traffic on A. 122 BPM."},
     {68, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Kite Season", "Let out more string.", "Every lane drifts by itself. Constellation on A. 112 BPM."},
-    {69, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Lemonade Stand", "Two coins a cup, and the song is free.", "Synth-pop that skips, in A major. Tombola on A. 148 BPM."},
+    {69, CardSuit::Starter, CardSlot::None, 0, 0, 54, "Lemon Soda", "Shake it first.", "Synth-pop that skips, in A major. Tombola on A. 148 BPM."},
 };
 // Every card's effects in deck order (a row's fx0 is its first): no card pays for effect slots it leaves empty.
 inline constexpr CardFx kDeckFx[] = {
