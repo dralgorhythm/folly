@@ -125,7 +125,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
 
 struct Out { const float* in; float *mid, *side; float turn, width; };
 struct Head { float f, was; const float* at; };   // where a string is read: `f` of the way from `at` to the sample before it, which is `was`
-__attribute__((noinline)) Head headAt(const float* ring, float len, int w) {
+inline Head headAt(const float* ring, float len, int w) {
     const int far = (int)len;
     return {len - (float)far, ring[(w - far - 1) & kMask], ring + ((w - far) & kMask)};
 }
