@@ -72,7 +72,7 @@ void takerig::testRoundLive() {
             fresh(from, 1, song);
             deal(from, 7);
             from.key(Key::Play);
-            from.to(1);
+            for (const auto& [x, end] : {std::pair<Rig*, int>{&r, 33}, {&from, 2}}) x->to(end);   // (the whole step: a lane that leans late sounds after its line)
             ok(struck(r, 32, 1) == struck(from, 0, 1) && !struck(from, 0, 1).empty(), in + "its first line is the one PLAY starts with: " + struck(r, 32, 1) + "for " + struck(from, 0, 1));
         }
         if (!song) ok(heard(r, 0, 31) == heard(plain, 0, 31) && !heard(r, 0, 31).empty(), in + "until then not a note is another");

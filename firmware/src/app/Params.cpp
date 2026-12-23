@@ -175,14 +175,17 @@ const EnginePreset kEnginePresets[] = {
 };
 #undef ROW
 constexpr int kEngineRows = (int)(sizeof kEnginePresets / sizeof kEnginePresets[0]);
-static_assert(kPresetBuiltinFirst + kEngineRows <= kPresetFirstUser, "the built-in block is 900..999");
+static_assert(kEngineRows <= kPresetBuiltins, "the built-in block is full");
 
-const EnginePreset* builtinRow(int id) { return id >= kPresetBuiltinFirst && id < kPresetBuiltinFirst + kEngineRows ? &kEnginePresets[id - kPresetBuiltinFirst] : nullptr; }
+const EnginePreset* builtinRow(int id) {
+    const int row = id - kPresetBuiltinFirst;
+    return row >= 0 && row < kEngineRows ? &kEnginePresets[row] : nullptr;
+}
 bool builtin(int id) { return builtinRow(id) != nullptr; }
 }  // namespace
 
 // ---- the library on the card (app/PresetFile.h)
-static PresetInfo* gList = nullptr;     // the index, in id order
+static PresetInfo* gList = nullptr;     // the index, in presetOrder
 static int gListN = 0, gListCap = 0;
 static PresetStorage* gStorage = nullptr;
 
@@ -202,7 +205,7 @@ static int listFind(int id) {
     while (lo <= hi) {
         const int m = (lo + hi) / 2;
         if (gList[m].id == id) return m;
-        if (gList[m].id < id) lo = m + 1; else hi = m - 1;
+        if (presetOrder(gList[m].id) < presetOrder(id)) lo = m + 1; else hi = m - 1;
     }
     return -1;
 }
@@ -252,12 +255,12 @@ void presetsForget() {
     cacheClear();
 }
 
-// The library's entries below the built-in block (the list is in id order): the walk goes factory three, those, the engines' own, the rest.
+// Where the player's begin on the list: the walk goes the factory's, the engines' own, the player's.
 static int listSplit() {
     int lo = 0, hi = gListN;
     while (lo < hi) {
         const int m = (lo + hi) / 2;
-        if (gList[m].id < kPresetBuiltinFirst) lo = m + 1; else hi = m;
+        if (presetOwner(gList[m].id) != PresetOwner::Player) lo = m + 1; else hi = m;
     }
     return lo;
 }
@@ -384,8 +387,8 @@ static void stampFile(void* p, const char* name, uint32_t size, uint32_t stamp) 
     ++c.files;
     c.fp += presetFileStamp(name, size, stamp);
 }
-// Puts one preset on the list in id order. An id that is taken: the file with the smaller name keeps it (`force`: the new one replaces it). A full list:
-// the largest id goes, so the same files are kept whatever order the folder lists them in. 0 not added (left out), 1 added, 2 added and another left out.
+// Puts one preset on the list in presetOrder. An id that is taken: the file with the smaller name keeps it (`force`: the new one replaces it). A full list:
+// the last goes (the player's newest), so the same files are kept whatever order the folder lists them in. 0 not added (left out), 1 added, 2 added and another left out.
 static int listAdd(const PresetRecord& r, const char* file, bool force) {
     PresetInfo x;
     memset(&x, 0, sizeof(x));
@@ -399,15 +402,15 @@ static int listAdd(const PresetRecord& r, const char* file, bool force) {
     memcpy(x.name, r.name, sizeof(x.name));
     strncpy(x.file, file, kPresetFileMax);
     int pos = gListN;
-    while (pos > 0 && gList[pos - 1].id > x.id) --pos;
+    while (pos > 0 && presetOrder(gList[pos - 1].id) > presetOrder(x.id)) --pos;
     if (pos > 0 && gList[pos - 1].id == x.id) {
         if (force || strcmp(x.file, gList[pos - 1].file) < 0) gList[pos - 1] = x;
         return force ? 1 : 0;
     }
     int result = 1;
     if (gListN >= gListCap) {
-        if (gListN == 0 || x.id > gList[gListN - 1].id) return 0;
-        --gListN;   // the largest id makes room
+        if (gListN == 0 || presetOrder(x.id) > presetOrder(gList[gListN - 1].id)) return 0;
+        --gListN;   // the last makes room
         result = 2;
     }
     memmove(&gList[pos + 1], &gList[pos], (size_t)(gListN - pos) * sizeof(PresetInfo));
@@ -518,13 +521,13 @@ PresetOpen presetsOpen(PresetStorage& st) {
         IndexReader rd(st, total);
         if (rd.get(hdr, sizeof(hdr), true) && decodePresetIndexHeader(hdr, cnt, stored) && total == presetIndexSize(cnt) && stored == fp && cnt <= gListCap) {
             good = true;
-            int last = -1;
+            int32_t last = -1;
             uint8_t ent[kPresetIndexEntry];
             for (int i = 0; i < cnt && good; ++i) {
                 PresetInfo x;
-                good = rd.get(ent, sizeof(ent), true) && decodePresetIndexEntry(ent, x) && (int)x.id > last;
+                good = rd.get(ent, sizeof(ent), true) && decodePresetIndexEntry(ent, x) && presetOrder(x.id) > last;
                 if (!good) break;
-                last = x.id;
+                last = presetOrder(x.id);
                 gList[i] = x;
             }
             uint8_t tail[4];
@@ -558,19 +561,15 @@ void presetsWriteIndex() {
 }
 
 // ---- saving a preset from the panel
-// The id after the largest (ids of presets that were taken off the card are not handed out again while there is room above); when the top is
+// The id after the player's largest, which is the list's last (ids of presets that were taken off the card are not handed out again while there is room above); when the top is
 // reached, the first free id from 1000.
 int presetNextId() {
     if (!gStorage || !gList || gListN >= gListCap) return -1;
-    int id = gListN && gList[gListN - 1].id >= kPresetFirstUser ? gList[gListN - 1].id + 1 : kPresetFirstUser;
-    if (id <= kPresetIdMax) return id;
+    int id = gListN && presetOwner(gList[gListN - 1].id) == PresetOwner::Player ? gList[gListN - 1].id + 1 : kPresetFirstUser;
+    if (presetOwner(id) == PresetOwner::Player) return id;
     id = kPresetFirstUser;
-    for (int k = 0; k < gListN; ++k) {
-        if (gList[k].id < id) continue;
-        if (gList[k].id != id) break;
-        ++id;
-    }
-    return id > kPresetIdMax ? -1 : id;
+    for (int k = listSplit(); k < gListN && gList[k].id == id; ++k) ++id;
+    return presetOwner(id) == PresetOwner::Player ? id : -1;
 }
 static void indexFollows() {
     bool listed = false;
@@ -586,7 +585,7 @@ PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut) {
     int id;
     char oldFile[kPresetFileMax + 1] = {0};
     if (overwriteId >= 0) {
-        const int k = overwriteId < kPresetFirstUser ? -1 : listFind(overwriteId);   // (the library is the release's: an update replaces it)
+        const int k = presetOwner(overwriteId) != PresetOwner::Player ? -1 : listFind(overwriteId);   // (the library is the release's: an update replaces it)
         if (k < 0) return PresetSave::Missing;
         id = overwriteId;
         strcpy(oldFile, gList[k].file);

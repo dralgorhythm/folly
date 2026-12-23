@@ -2290,6 +2290,9 @@ static void testShippedFolder() {
     put("FOLLY/PRESETS/" + same.first, newer);   // the same file name as the old one's, another sound
     put("FOLLY/PRESETS/" + added.first, added.second);
     put("FOLLY/PRESETS/" + over.first, over.second);
+    const auto more = prs(32001, "Second Range");   // the factory's numbers past the player's
+    put("FOLLY/PRESETS/" + more.first, more.second);
+    put("MY FOLLY/PRESETS/" + more.first, prs(32001, "Old Copy").second);
     put("FOLLY/KITS/BELFRY.KIT", kitBytes("BELFRY", 3));
     put("FOLLY/BD/bd00011.nbd", ff);
     put("FOLLY/PHRASES/FACTORY1.PHR", phr(300, "NEW"));
@@ -2304,9 +2307,10 @@ static void testShippedFolder() {
     disk.is_initialized[0] = 0;
     CHECK(boot());
     CHECK(loaded(4) == 3);
-    // 100, 105 and 150 are in /FOLLY; the older release's others are still there, under numbers nothing else has
+    // 100, 105, 150 and 32001 are in /FOLLY; the older release's others are still there, under numbers nothing else has
     const int listed = presetCount();
-    CHECK(listed == kCardPresets + 3);
+    CHECK(listed == kCardPresets + 4);
+    CHECK(!strcmp(presetName(32001), "Second Range") && presetLoad(32001));
     CHECK(!strcmp(presetName(100), "Preset 0 B") && !strcmp(presetName(150), "Added") && !strcmp(presetName(101), "Preset 1"));
     CHECK(!strcmp(presetName(1000), "My Bass") && !strcmp(presetName(1500), "Copied Kick"));
     CHECK(!strcmp(presetName(105), "Mine Over 5") && presetLoad(105) && presetLoad(1500));   // (its file is read from where it was listed)
@@ -2341,6 +2345,7 @@ static void testShippedFolder() {
     int id = -1;
     CHECK(presetSave(r, 100, id) == PresetSave::Missing);
     CHECK(presetSave(r, 105, id) == PresetSave::Missing);
+    CHECK(presetSave(r, 32001, id) == PresetSave::Missing);
     CHECK(presetSave(r, -1, id) == PresetSave::Ok && id == 1501);
     CHECK(presetSave(r, 1000, id) == PresetSave::Ok);
     FILINFO fi;

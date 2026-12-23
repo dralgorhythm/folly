@@ -113,7 +113,7 @@ static int cardPresets() {
     int n = 0;
     for (int k = 0; k < presetCount(); ++k) {
         const int id = presetIdAt(k);
-        n += id >= kPresetIdMin && (id < kPresetBuiltinFirst || id >= kPresetFirstUser);
+        n += presetIdOk(id);
     }
     return n;
 }
@@ -1635,6 +1635,38 @@ static void testShortWays() {
         r.tp.pat = 0;
         r.shiftKey(Key::Right);
         ok(r.tp.pat == 0 && r.toast() == "NO GROUND IS EMPTY", "with every Ground in use it says so and stays");
+    }
+    {   // a new part of the song (RowMode::roomForPart, addPart): an empty Ground no slot rests on, and a slot for it after the picked one
+        Rig r;
+        makeDemo(*r.pj);
+        for (int i = 1; i < kGrounds; ++i) makeGround(r.pj->grounds[i]);
+        const Ground one = r.pj->grounds[0], fresh = r.pj->grounds[1];
+        r.pj->rowLen = 0;
+        rowSlotInsert(*r.pj, 0, 0);
+        rowSlotInsert(*r.pj, 1, 1);   // a rest: Ground 2, empty
+        rowSlotInsert(*r.pj, 2, 0);
+        RowMode m(*r.ui);
+        r.key(Key::Lane);   // (the panel has seen this project: UNDO starts from it)
+        ok(m.roomForPart() == 2, "not the empty Ground the song rests on");
+        r.tp.playing = true; r.tp.nextPat = 2;
+        ok(m.roomForPart() == 3, "nor the one about to play");
+        r.tp.playing = false; r.tp.nextPat = -1;
+        const auto add = [&](int g) { r.ui->undoing().start(); r.ui->undoing().begin(r.sv.now); m.addPart(g, one, "PART"); r.ui->undoing().finish(); };   // (as a key's gesture)
+        add(2);
+        ok(!memcmp(&r.pj->grounds[2], &one, sizeof one) && r.pj->rowLen == 4 && r.pj->row[1].ground == 2 && r.pj->row[2].ground == 1 && m.cursor() == 1, "the part is there, its slot after the picked one, and picked");
+        r.key(Key::SongK);
+        ok(!memcmp(&r.pj->grounds[2], &fresh, sizeof one) && r.pj->rowLen == 3 && r.pj->row[1].ground == 1 && r.pj->row[2].ground == 0, "one UNDO takes back both");
+        r.pj->rowLen = 0;
+        add(m.roomForPart());
+        ok(r.pj->rowLen == 2 && r.pj->row[0].ground == 0 && r.pj->row[1].ground == 1 && m.cursor() == 1, "an empty song begins with the Ground on show");
+        r.key(Key::SongK);
+        ok(r.pj->rowLen == 0, "and one UNDO empties it again");
+        while (rowSlotInsert(*r.pj, 0, 0)) {}
+        const auto same = [&] { const std::vector<uint8_t> was((const uint8_t*)r.pj, (const uint8_t*)(r.pj + 1)); return m.roomForPart() < 0 && !memcmp(was.data(), (const void*)r.pj, was.size()); };
+        ok(same() && r.toast() == "SONG IS FULL", "a full song says so");
+        r.pj->rowLen = 1;
+        for (int i = 0; i < kGrounds; ++i) r.pj->grounds[i] = one;
+        ok(same() && r.toast() == "NO GROUND IS EMPTY", "with no Ground left it says so, and nothing changes");
     }
     {   // a card on the table and a held TEMP are not the Ground's: a copy has neither
         for (bool whole : {false, true}) {

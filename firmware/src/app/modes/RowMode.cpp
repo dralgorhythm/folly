@@ -277,6 +277,30 @@ bool RowMode::insert(int at, const RowSlot& as) {
     return true;
 }
 
+int RowMode::roomForPart() {
+    const Project& pj = p_.project();
+    if (pj.rowLen + (pj.rowLen ? 1 : 2) > cap::kRowSlots) { p_.say(Toast::RowFull); return -1; }   // count-ok: the Ground on show and the part
+    const Transport& tp = p_.transport();
+    const int g = nextEmptyGround(pj, tp.pat, true, tp.playing ? tp.nextPat : -1);   // (not the one it is about to play: the sequencer may be inside it)
+    if (g < 0) p_.say(Toast::NoEmptyGround);
+    return g;
+}
+
+void RowMode::addPart(int ground, const Ground& made, const char* name) {
+    Project& pj = p_.project();
+    p_.undoing().name(name, true);   // (another Ground than the one on show, and the song)
+    {
+        const AudioHold hold(p_.engine());
+        pj.grounds[ground] = made;
+    }
+    if (!pj.rowLen) insert(0, RowSlot{(uint8_t)p_.transport().pat, 1, 0, 0});
+    const int at = cursor() + 1;
+    insert(at, RowSlot{(uint8_t)ground, 1, 0, 0});
+    cursor_ = (uint8_t)at;
+    typed_ = -1;
+    p_.dirty();
+}
+
 void RowMode::showChanges(bool on) {
     changes_ = on;
     pick_ = 0;
