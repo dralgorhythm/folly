@@ -73,7 +73,7 @@ one needs a manifest file in [docs/manifest/](manifest/README.md).
 | MIX pump page | 210 | PUMP's sunflowers, nine of them bowing twice a second (gfx/scenes/SunField.cpp) |
 | MIX delay | 189 | DELAY's lake, as on FX |
 | MIX reverb | 191 | REVERB's fjord, as on FX |
-| FX delay | 92 | a lane's DELAY: the lake as on MIX, half as busy: one lane's echoes, whole boats (was 82, poles cut off by the water) (gfx/pages/SlotPage.cpp) |
+| FX delay | 93 | a lane's DELAY: the lake as on MIX, half as busy: one lane's echoes, whole boats (was 82, poles cut off by the water) (gfx/pages/SlotPage.cpp) |
 | FX room | 214 | ROOM's shores, all out of the mist and lit by every hit; a glide from one preset to another costs up to 270 for five pictures |
 | FX chorus | 84 | CHORUS's sea, two shoals after the turtle |
 | FX crush | 75 | CRUSH's rice hill (gfx/scenes) |
