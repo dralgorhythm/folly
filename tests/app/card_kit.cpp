@@ -14,7 +14,7 @@
 //     song <Starter card> <seconds> <lane, 0 all> <out.wav or ->   the Starter as PROJECTS starts it on this kit (`bare`: on its factory kit, as with no
 //                                                    card): `song <card> <loudness LUFS> <peak dBFS>`, then its ten lanes on MIX's meter, dB, and
 //                                                    how loud the instrument itself hears it (audio/Loudness.h: Project::loud); then `alike <card> <0..1>`:
-//                                                    how much each two bars are the same sound as every other two (1: copies), or `-` under four bars
+//                                                    how much each two bars it rendered are the same sound as every other two (1: copies), or `-` under four
 //     play <Starter card> <seconds> <break lane> <out.wav or ->   the Starter's Ground on this kit; the break lane, hit once a pass, joins
 //                                                    half-way: `play <out> <loudness LUFS>: ...`
 //     heard <Starter card> <seconds>                 a line per mover and per effect: `heard <lane> mover|slot <n> <dB>`, how much of the lane, alone in that song, is

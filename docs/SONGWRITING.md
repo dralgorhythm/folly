@@ -7,7 +7,7 @@ still stiff, one of them the same two bars sample for sample. Changing how they 
 ## Write it in this order
 
 1. **A person playing.** Start from a drummer: a pack's break on a lane, heard from the first bar, with the programmed drums on top. Its timing does more
-   than all the settings below together. A melody or a bass from a recorded take does the same for its part.
+   than all the settings below together. A melody or a bass from a recorded take does the same for its part. Without a recording, a phrase's `micro` gives each hit its own timing (`tools/phrases.py`).
 2. **A long way round.** Four bars of chords, not two. The bass and the lead are written out over the whole length (`len` 64), with a change in the last bar.
    Two lanes of different length keep a short beat from lining up the same way twice.
 3. **Hits that are not all there every time.** Ghost notes (`o`) before the snare, turnarounds (`y`, `z`), a little `prob` on what decorates. On a four-bar
@@ -28,7 +28,8 @@ A song for dancing keeps its kick on the line with little or no DRIFT; the lanes
 ## Is it alive?
 
 - `python3 tools/card_kits.py alike S09` says how much each two bars are the same sound as the others, 0 to 1. Over 0.9 the check warns and passes. The
-  songs that play well measure 0.45 to 0.8. Put the number in the pull request.
+  songs that play well measure 0.3 to 0.8. It reads the first Ground's first eight bars, so `parts` and a `y` that comes back every eight bars are
+  outside it. Put the number in the pull request.
 - **It hears repeats, not feel.** The touch moves it by 0.07 at most and people hear far more than that, so don't tune a song to the number. A high one says
   steps 1 to 3 are missing.
 - Listen to eight bars, then to the same bars with the break muted. If you could stop after two bars and have heard it all, go back to step 2.

@@ -37,7 +37,7 @@ branches, tests, staging and merges, and on how a release is audited (`docs/AUDI
   `core/ParamDef.h`; C4 `views/View.h` (draft); C5 `fx/FxModels.h` (the shared effects' models), `fx/lane/LaneFx.h` (an effect a lane holds). The architecture reviewer (thread "Specify architecture contracts for launch") sees a change to one, or to this file or a skill.
 - **The screen is the instrument.** The first face of a page draws its state as shapes that move with the sound, not a text list or a blank
   field. A control shows the name players use, and says why when it does nothing. Docs name a knob by its label, never by a number.
-- **A feature ships with the presets, kit or Starter that shows it** (`docs/PRESET_STRATEGY.md`); read `docs/SONGWRITING.md` before you write a song, kit or phrase.
+- **A feature ships with the presets, kit or Starter that shows it** (`docs/PRESET_STRATEGY.md`).
 - **Only the board can prove some things.** Those land behind a CMake option, default OFF, with a file in `docs/board_checks/`.
 - **One concern per PR**: moving code, changing behaviour and formatting are apart. A changed golden says why (`docs/manifest/`).
 - **Spend tokens and minutes on purpose.** Read big and generated files by range (LEDGER, BOARD_TESTING, `Fonts.cpp`, goldens).
@@ -57,6 +57,7 @@ branches, tests, staging and merges, and on how a release is audited (`docs/AUDI
 | Every key, knob and page (generated) | `docs/KEYMAP.md`, `docs/CONTROLS.md`, `docs/SCREENS.md` |
 | Card files, presets, wavetables | `docs/STORAGE.md`, `docs/PRESETS_AND_WAVETABLES.md` |
 | Why a feature behaves as it does | `docs/TRACKER.md`, `docs/SAMPLE_BROWSER.md`, `docs/RECORDING.md`, `docs/SLICES.md`, `docs/LOOPS.md`, `docs/EXPORT.md`, `docs/MIDI.md` |
+| How a song, kit or phrase should play: before you write one | `docs/SONGWRITING.md` |
 | The player's manual and credits | `web/tools/make_manual_page.py` (its header) |
 | What other instruments taught us | `docs/INSPIRATION.md` |
 | CATHODE, the retired engine, and plans from before the redesign | `tests/ref/`, and git at `33d15ff8` |

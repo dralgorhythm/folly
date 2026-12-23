@@ -19,6 +19,7 @@ that deals it, its card key, as the 16.11 table lists), builtin (true: compiled 
     notes   one per hit, repeated: scale degrees on a lead (it follows the key), chord tones on a bass, chord or arp (they follow the chord).
             Drum kinds carry none. A chord phrase's hits play the whole chord (F02 voices a CHORD-kind phrase as the lane's chord)
     micro   one per hit, repeated: ticks late (+) or early (-), lim::kMicro; prob the same in %; gate the hit's gate in 32nds of a step
+How a phrase should play, before any of these fields: docs/SONGWRITING.md.
 The rules for a phrase's character and velocity are FactoryPhrases.cpp's unpack, mirrored here only to check gate lengths.
 """
 import collections, copy, json, os, re, sys

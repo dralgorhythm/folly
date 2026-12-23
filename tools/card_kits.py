@@ -49,7 +49,7 @@ COMP_MIX, COMP_TOL = (0, 50, 100), 0.2   # %, dB
 MOVERS, SLOTS, KIT_SLOTS, HEARD = 4, 3, 12, -30.0   # core/Capacity.h kMovers, capacity/LaneFx.h kLaneFx and kLaneFxRunning; dB of the lane that must be another sound without the mover or the effect
 KIT_KEYS, SOUND_KEYS = {"name", "group", "starter", "about", "fx", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level", "movers", "slots"}
 ONE_NOTE = ("DRUM", "METAL", "MODAL", "STRING")   # the engines that are one object (engines/Engine.h kOneObject)
-ALIKE = 0.9   # over this a Starter repeats like a machine: `check` names it and passes. The songs that play well are at 0.45 to 0.8, the stiff ones were at 0.83 to 1 (2026-12-23)
+ALIKE = 0.9   # over this a Starter repeats like a machine: `check` names it and passes. The songs that play well are at 0.3 to 0.8, the stiff ones were at 0.83 to 1 (2026-12-23)
 OWN = 24   # kits of the bank left for the player's
 
 
@@ -243,7 +243,10 @@ def check_starters(data, src, errs, keys=()):
         heard = int(lines[0].split()[-1]) / -4
         if abs(heard - c["brief"]["loud"]) > LOUD_TOL:
             errs.append("Starter %s plays at %.2f dB on %s: its brief's `loud` says %.2f" % (c["key"], heard, k["name"], c["brief"]["loud"]))
-        alike[c["key"]] = float(next(l for l in lines if l.startswith("alike ")).split()[2])
+        same = next((l.split()[2] for l in lines if l.startswith("alike ")), None)
+        if same is None:
+            errs.append("Starter %s: no answer on how alike its bars are: build card_kit again" % c["key"]); continue
+        alike[c["key"]] = float(same)
     return alike
 
 
