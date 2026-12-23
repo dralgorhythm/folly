@@ -58,6 +58,9 @@
     /* What a page's knobs say, and what one press or the start-up runs. The card after K12 answers for it (the same file). Not Undo.cpp, Starters.cpp, Take.cpp or CardTable::trade:
        nearly all of each runs while the audio is held (undo alone 5.5 KB). */
     */src/app/Bindings.cpp.*(.text .text.*)
+    */src/app/StepNote.cpp.*(.text .text.*)
+    */src/app/LaneNotes.cpp.*(.text .text.*)
+    */src/app/Slides.cpp.*(.text .text.*)
     */src/app/Print.cpp.*(.text .text.*)
     */src/app/SampleLib.cpp.*(.text .text.*)
     */src/board/BoardServices.cpp.*(.text .text.*)

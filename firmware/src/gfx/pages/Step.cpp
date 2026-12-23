@@ -132,6 +132,12 @@ static void drawBend(Canvas& cv, int x, int w, float from, float to, int run, in
 // A chance under 100% or a condition makes the block see-through in a dashed outline, with the words over it; a step its ENERGY window or PLAYS
 // leaves out right now is nearly gone. The window's levels are four bars in the step's key. A step that is off keeps a thin mark where its note would be (the picked one, a dashed block), and a
 // keyboard on its side at the left holds the picked step's notes down. The knobs have the picked step's numbers.
+static void addChord(Text& t, const Ui& ui, const StepView& st) {   // the chord you hear, by name
+    Str<16> name;
+    stepChordName(ui.project(), ui.pattern(), ui.sel(), st.c.note, st.chord, name);
+    t.add(name.c_str());
+}
+
 static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, const Slides& slides, int energy, uint32_t lc, uint32_t acc, int ph) {
     constexpr int kCols = 8, kColX = 110, kPitch = 104, kColW = 98;   // eight steps a page
     constexpr int kChipY = 134, kChipH = 28, kTop = 166, kBot = 384, kFootY = 386, kKeyX = 60, kKeyW = 42, kFootW = kColW - 8;
@@ -140,6 +146,7 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, const S
     const Project& pj = ui.project();
     const SampleLib& lib = ui.samples();
     const int li = ui.sel(), s0 = ui.stepPage() * 8;
+    const uint8_t role = pj.sounds[li].role;
     const bool smp = samplerOf(pj, li), heard = playsOwnSteps(ln);   // (a lane that plays something else: its steps are outlines)
     // a step's notes, in semitones over the lane's root; returns how many
     auto notesOf = [&](const StepView& st, int* out) {
@@ -184,7 +191,7 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, const S
         if (mod(semis, kOctave) == 0) {
             cv.fill(kColX, y + h - 1, kCols * kPitch - 6, 1, kTabLine);
             Text t;
-            if (smp) t.sgn(semis); else if (stepFollow(ln) != Follow::Chord) noteName(t, ln.root + semis, pj);   // (there a name would be one chord's)
+            if (smp) t.sgn(semis); else if (Harmony::followOf(ln, role) != Follow::Chord) noteName(t, ln.root + semis, pj);   // (there a name would be one chord's)
             cv.text(F::kMono400_16, 20, clampi(y + h / 2 - 11, kTop, kBot - 21), t.c_str(), kDim);
         }
     }
@@ -307,10 +314,10 @@ static void drawNotes(Canvas& cv, const Ui& ui, const TransportView& tp, const S
             else if (smp) t.sgn(st.c.note);
             else {
                 Text note, chord;
-                if (stepPitch(pj, ln, st.c.note) >= 0) noteName(note, stepPitch(pj, ln, st.c.note), pj);   // (a CHORD lane: its tone is its name)
-                if (st.chord) chord.ch(' ').add(kChords[st.chord].name);
+                if (stepPitch(pj, ln, role, st.c.note) >= 0) noteName(note, stepPitch(pj, ln, role, st.c.note), pj);   // (a CHORD lane: its tone is its name)
+                if (st.chord) { chord.ch(' '); addChord(chord, ui, st); }
                 const auto fits = [&](const Text& more) { return Canvas::measure(F::kDisplay600_16, t.c_str()) + Canvas::measure(F::kDisplay600_16, more.c_str()) <= kFootW; };
-                if (!stepDegree(pj, ln, st.c.note, t)) t.clear(); else if (!note.empty()) t.ch(' ');
+                if (!stepDegree(pj, ln, role, st.c.note, t)) t.clear(); else if (!note.empty()) t.ch(' ');
                 if (!fits(note)) t.clear();   // what there is room for, its note first
                 t.add(note.c_str());
                 if (fits(chord)) t.add(chord.c_str());
@@ -422,13 +429,14 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     else if (ln.arp.mode) t.add("ARP ").add(kArpModes[ln.arp.mode]).add(" x").num(kArpRates[ln.arp.rate]).add(" OCT").num(ln.arp.oct);
     else t.add("ARP OFF");
     const Slides slides(ui, tp, f.energy);
+    const uint8_t role = pj.sounds[li].role;
     static const char* const kTabsSynth[] = {"STEPS", "TRACKER", "CHORD + ARP"};   // the faces, in the arrows' order (Views.cpp)
     static const char* const kTabsSmp[] = {"STEPS", "TRACKER", "SAMPLES"};
     const char* const* tabs = smp ? kTabsSmp : kTabsSynth;
     Str<16> pg;
     pg.add("PAGE ").num(ui.stepPage() + 1).ch('/').num(pages);
     const int pageX = 936 - tabsWidth(tabs, 3) - 14;
-    const int need = smp || ln.arp.mode ? 1 : kChords[cur.chord].count, have = pj.sounds[li].voices;
+    const int need = smp || ln.arp.mode ? 1 : stepChordSize(pj, g, li, cur.chord), have = pj.sounds[li].voices;
     Text w;
     int first = 0;
     const int locks = findLocks(g, stepPos(li, ui.cursor()), &first);
@@ -504,7 +512,7 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
             const Font* small = on0 && !na ? &F::kMono600_18 : &F::kMono400_16;
             switch (rows[r]) {
                 case RStep:
-                    if (on0 && !smp && ln.arp.mode) { drawArp(cv, ln.arp, st.chord ? kChords[st.chord].count : 1, i, cx, y, h, i == ph ? tp.stepPart : -1, slides.any ? (float)slideOn(g, pj, li, i) / slides.stepMs : 0.0f); break; }
+                    if (on0 && !smp && ln.arp.mode) { drawArp(cv, ln.arp, st.chord ? stepChordSize(pj, g, li, st.chord) : 1, i, cx, y, h, i == ph ? tp.stepPart : -1, slides.any ? (float)slideOn(g, pj, li, i) / slides.stepMs : 0.0f); break; }
                     if (line && exists) {   // its number and its locks in the corners, the line under them
                         Text t;
                         t.num(i + 1);
@@ -523,7 +531,7 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
                     if (exists && (st.nLocks || st.chord || (smp && smpOwn >= 0))) {
                         it[ni].kind = Item::Badges;
                         if (st.nLocks) { it[ni].text.add("LK").num(st.nLocks); it[ni].lockBadge = true; }
-                        if (st.chord) { if (!it[ni].text.empty()) it[ni].text.ch('\n'); it[ni].text.add(kChords[st.chord].name); }
+                        if (st.chord) { if (!it[ni].text.empty()) it[ni].text.ch('\n'); addChord(it[ni].text, ui, st); }
                         if (smp && smpOwn >= 0 && smpOwn < lib.count) {
                             if (!it[ni].text.empty()) it[ni].text.ch('\n');
                             Str<24> w;
@@ -536,9 +544,9 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
                 case RNote:
                     if (!exists) break;
                     it[ni].kind = Item::Big;
-                    if (smp || !stepDegree(pj, ln, st.c.note, it[ni].text)) it[ni].text.sgn(st.c.note);   // a KEY or CHORD lane: its degree (H04c)
+                    if (smp || !stepDegree(pj, ln, role, st.c.note, it[ni].text)) it[ni].text.sgn(st.c.note);   // a KEY or CHORD lane: its degree (H04c)
                     ++ni;
-                    if (!smp && stepPitch(pj, ln, st.c.note) >= 0) { it[ni].kind = Item::Note; noteName(it[ni].text, stepPitch(pj, ln, st.c.note), pj); ++ni; }
+                    if (!smp && stepPitch(pj, ln, role, st.c.note) >= 0) { it[ni].kind = Item::Note; noteName(it[ni].text, stepPitch(pj, ln, role, st.c.note), pj); ++ni; }
                     break;
                 case RVel:
                     if (!exists) break;
@@ -557,7 +565,7 @@ static void drawStep(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
                     break;
                 case RChord:
                     if (!exists) break;
-                    it[ni].kind = Item::Small; it[ni].text.add(st.chord ? kChords[st.chord].name : "-"); ++ni;
+                    it[ni].kind = Item::Small; if (st.chord) addChord(it[ni].text, ui, st); else it[ni].text.ch('-'); ++ni;
                     break;
                 case RInv:
                     if (na) { it[ni].kind = Item::Big; it[ni].text.add(GLYPH_ENDASH); ++ni; break; }
