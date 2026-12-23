@@ -2047,8 +2047,8 @@ static void testSessionLog() {
     printf("  session log: %d starts, every run's block kept\n", starts);
 }
 
-// The first build of a card that compares two hands over to the second, once: the bin goes to the root, and NEMRUN.TXT names its runs.
-static void testSessionSecondBuild() {
+// Each build of a card that compares several hands over to the next one there, once: the bin goes to the root, and NEMRUN.TXT names its runs.
+static void testSessionNextBuild() {
     for (const bool waits : {true, false}) {
         baseCard();
         CHECK(boot());
@@ -2066,6 +2066,14 @@ static void testSessionSecondBuild() {
         const int runs = count;
         const board::SessionRun* r = board::sessionBegin(index, count, done);
         CHECK(waits ? r && count == runs - 1 && std::string(board::sessionId()) == "K11A" : !r && done);
+        if (!waits) continue;
+        putText("_next/Drumboy_Pro_Fw_K11C.bin", "last");   // no B on this card: it goes on with C, and ends there
+        for (const char* want : {"K11C\r\n", "K11C done"}) {
+            try { board::sessionFinish(count - 1, "end\r\n", 5); } catch (const Restart&) {}
+            CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && strncmp(t, want, strlen(want)) == 0);
+            board::sessionBegin(index, count, done);
+        }
+        CHECK(done);
     }
     CHECK(f_unlink("NEMRUN.TXT") == FR_OK);
 }
@@ -2780,7 +2788,7 @@ void testCard() {
     testBootWritesNothing();
     testSaves();
     testSessionLog();
-    testSessionSecondBuild();
+    testSessionNextBuild();
     testDamagedCard();
     testWriteErrors();
     testCardComesBack();

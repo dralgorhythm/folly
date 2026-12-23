@@ -35,6 +35,9 @@ if "--finds" in sys.argv:
     for place in ("beach", "village"):
         for cast, over in (("", 0), ("_cast", 1000)):
             shutil.copy(f"{ROOT}/content/art/finds_{place}{cast}.nbd", f"{out}/FOLLY/BD/bd{units['finds' + place] + over:05d}.nbd")
+if "--knock" in sys.argv:   # the shore of a build with DBOY_KNOCK
+    for f, over in (("evening", 0), ("evening_cast", 1000)):
+        shutil.copy(f"{ROOT}/content/art/{f}.nbd", f"{out}/FOLLY/BD/bd{units['evening'] + over:05d}.nbd")
 nprs = 0
 for folder in ("presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice", "prism", "engines"):
     d = f"{ROOT}/content/{folder}"
