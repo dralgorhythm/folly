@@ -239,7 +239,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         }
         uint32_t lanes = 0;   // the lanes with a knob that moves in this slot; past them, the mix's, the effects', the worlds' and ENERGY's
         const auto moves = [&](const app::SongKnob& k) {
-            const bool lane = k.kind == app::MoveKind::Sound || k.kind == app::MoveKind::Colour || k.kind == app::MoveKind::Listen;
+            const bool lane = k.kind == app::MoveKind::Sound || k.kind == app::MoveKind::Colour || k.kind == app::MoveKind::Listen || k.kind == app::MoveKind::Slot;
             lanes |= 1u << (lane && k.at < cap::kLanes ? k.at : cap::kLanes);
         };
         for (; mv < pj.moves.n && pj.moves.v[mv].slot <= s; ++mv) moves(app::knobOf(pj.moves.v[mv]));

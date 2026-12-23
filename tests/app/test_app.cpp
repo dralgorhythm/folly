@@ -2336,6 +2336,27 @@ static void testLearn() {
         printf("learn: %d knobs learn, %d say no\n", learned, not_);
         ok(learned > 60 && !wrong, "each learned knob moves its own value and nothing else: " + std::to_string(learned) + ", wrong " + std::to_string(wrong));
     }
+    {   // a value of an effect in a lane's slot: one knob to a controller, to the song and to TEMP, for as long as the slot holds that effect
+        Rig r;
+        fx::lane::Settings& t = r.pj->sounds[3].slots;
+        t.rec[1].effect = core::unit::LaneDelay;
+        const auto off = [&](const void* p) { return (uint32_t)((const uint8_t*)p - (const uint8_t*)r.pj); };
+        const KnobRef k = knobAt(*r.pj, 0, off(&t.rec[1].v[2]));
+        LearnedSpot at;
+        int n = 0;
+        const core::ParamDef* d = engines::paramsOf(core::unit::LaneDelay, &n);
+        ok(k == KnobRef{KnobRef::Effect, 3, 18, core::unit::LaneDelay} && knobSpot(*r.pj, 0, k, at) && at.at == &t.rec[1].v[2] && at.lo == d[2].lo && at.hi == d[2].hi && at.def == d + 2, "a slot's knob can be learned");
+        ok(!knobAt(*r.pj, 0, off(&t.rec[1].effect)).kind && !knobAt(*r.pj, 0, off(&t.rec[0].v[2])).kind && !knobAt(*r.pj, 0, off(&t.order)).kind, "which effect it is, an empty slot and the order are no knobs");
+        ok(!strcmp(knobName(SongKnob{core::unit::LaneDelay, MoveKind::Slot, 18, 3}, engines::paramsOf), d[2].name), "it goes by its name");
+        LearnedList l, again;
+        l.learn(20, 0, k);
+        char text[LearnedList::kTextMax];
+        l.print(text, sizeof text);
+        again.parse(text);
+        ok(again.count() == 1 && again.at(0).knob == k, "the card's file keeps it");
+        t.rec[1].effect = core::unit::LaneRoom;
+        ok(!knobSpot(*r.pj, 0, k, at), "another effect there: it does nothing");
+    }
     {   // the file: junk is skipped, the longest list fits
         LearnedList l;
         l.parse("74 3 V 0 65535 12\nhello\n\n300 1 V 0 1 1\n7 0 V 0 1 1\n7 17 V 0 1 1\n8 1 X 0 1 1\n9 1 W 1 0 4\n10 1 V 1");

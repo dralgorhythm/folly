@@ -26,11 +26,11 @@
 namespace app {
 
 struct KnobRef {
-    enum Kind : char { None = 0, Value = 'V', Listen = 'L', World = 'W', Master = 'M', Morph = 'T' };   // (the file's letters; Morph: no one knob, the last TEMP hold's)
+    enum Kind : char { None = 0, Value = 'V', Effect = 'E', Listen = 'L', World = 'W', Master = 'M', Morph = 'T' };   // (the file's letters; Morph: no one knob, the last TEMP hold's)
     char kind = None;
     uint8_t at = 0;        // the lane (a shared effect's: 0), or the world slot
-    uint8_t index = 0;     // ParamId::index, the LISTEN column, or the world's knob (kWorldKnobs: MISCHIEF)
-    core::UnitId unit = 0;   // Value: ParamId::unit
+    uint8_t index = 0;     // ParamId::index, an effect's place in the lane's slots (MoveKind::Slot), the LISTEN column, or the world's knob (kWorldKnobs: MISCHIEF)
+    core::UnitId unit = 0;   // Value, Effect: ParamId::unit
     bool operator==(const KnobRef& o) const { return kind == o.kind && at == o.at && index == o.index && unit == o.unit; }
 };
 
@@ -56,6 +56,7 @@ DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, LearnedSpot
             k.unit = pj.grounds[g].worlds[r.at].type;
             break;
         case KnobRef::Listen: k.kind = MoveKind::Listen; break;
+        case KnobRef::Effect: k.kind = MoveKind::Slot; d = knobDef(k, engines::paramsOf); break;
         case KnobRef::Value:
             if (unitIsFx(r.unit)) { k.kind = MoveKind::Fx; break; }   // (what a step can lock is what a controller can have)
             if (r.unit == core::unit::Sampler) { if (!r.index) return false; range = samplerRange(r.index); break; }   // (0: the sample)
@@ -84,6 +85,7 @@ DBOY_COLD inline KnobRef knobAt(Project& pj, int g, uint32_t off) {
     if (off == offsetof(Project, master)) r.kind = KnobRef::Master;
     else if (knobAt(pj, g, off, k)) switch (k.kind) {
         case MoveKind::Sound: case MoveKind::Colour: case MoveKind::Fx: r = {KnobRef::Value, k.at, k.index, k.unit}; break;
+        case MoveKind::Slot: r = {KnobRef::Effect, k.at, k.index, k.unit}; break;
         case MoveKind::Listen: r = {KnobRef::Listen, k.at, k.index, 0}; break;
         case MoveKind::World: r = {KnobRef::World, k.at, k.index, 0}; break;
         default: break;
@@ -217,7 +219,7 @@ class LearnedList {
             while (*t == ' ') ++t;
             if (*t && *t != '\n') r.kind = *t++;
             const int at = number(t, 255), unit = number(t, 65535), index = number(t, 255);   // count-ok: a byte, an id, a byte
-            const bool kind = r.kind == KnobRef::Value || r.kind == KnobRef::Listen || r.kind == KnobRef::World || r.kind == KnobRef::Master || r.kind == KnobRef::Morph;
+            const bool kind = r.kind == KnobRef::Value || r.kind == KnobRef::Effect || r.kind == KnobRef::Listen || r.kind == KnobRef::World || r.kind == KnobRef::Master || r.kind == KnobRef::Morph;
             r.at = (uint8_t)at;
             r.unit = (core::UnitId)unit;
             r.index = (uint8_t)index;
