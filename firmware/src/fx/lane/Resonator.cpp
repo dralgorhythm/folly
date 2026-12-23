@@ -60,7 +60,7 @@ struct State {
     // soft: the hammer, a one-pole as TONE has it; earIn, earOut: both are weighed without their lowest notes, as an ear does, to come out as loud as it went in
     float next;            // the length the string that is changing its note goes to
     int16_t w, fade;       // fade: samples it still has to go
-    int8_t changing;
+    int8_t changing, note;   // note: NOTE as it plays, with its mover on it
     float heard[kStrings];   // how strong each string sounds now, for its page
     bool turned, set;
 };
@@ -98,6 +98,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     State& s = *(State*)p;
     const float t60 = kLonger * real(v, RING).x, hf = 0.000965f / expo(v[TONE], 0.015f, 1.5f);   // (what the one-pole has to take for 4 kHz to be gone in that long)
     s.turned = v[MODEL] == PIPES;
+    s.note = (int8_t)v[NOTE];
     float noise = 0.0f;
     for (int k = 0; k < kStrings; ++k) {
         String& t = s.s[k];
@@ -251,6 +252,8 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
 
 float level(const void* p, int k) { return ((const State*)p)->heard[k]; }
 
+float place(const void* p) { return (float)(((const State*)p)->note + kOct) * (1.0f / (float)kNotes); }   // NOTE on its travel
+
 float cost(const int16_t*) { return 0.8f; }   // an estimate (4,365 instructions a block, and four short rings), until the board has timed it (#1239)
 
 const Preset kPresets[] = {
@@ -272,7 +275,7 @@ constexpr EffectDesc kResonator = {
     core::unit::LaneResonator, "RESONATOR", kDefs, kParams, kPages, kModels, Mix::Power, sizeof(State), kStrings * kStep * sizeof(float), 0.1f,
     {{NOTE, kOct}, {RING, 1000}, {TONE, 1000}, {CHORD, kChords - 1}},   // count-ok: how far a mover takes each
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
-    false, nullptr, nullptr, nullptr, nullptr, real, level};
+    false, nullptr, nullptr, nullptr, place, real, level};
 static_assert(fitsCaps(kResonator), "RESONATOR fits its unit");
 
 }  // namespace lane
