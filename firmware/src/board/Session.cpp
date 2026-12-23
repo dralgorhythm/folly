@@ -205,8 +205,10 @@ const SessionRun kK12A[] = {   // DBOY_PACKED_MORE off: the panel run from flash
     {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
 };
-const SessionRun kK12B[] = {   // DBOY_AUDIO_AHEAD: does sound made a block ahead give the effects back
+const SessionRun kK12B[] = {   // DBOY_AUDIO_AHEAD: does sound made a block ahead give the effects back, and is no block late whatever a player does
     {"twelve effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Twelve},
+    {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
+    {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
     {"vending gov", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Vending},
     {"mirror gov", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Mirror},
 };
