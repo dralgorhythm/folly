@@ -12,7 +12,8 @@ export async function hands({ root, call, ev, ok, goto, viewport }) {
   const setUp = `(() => {
     window.__sent = [];
     plateKeyboard.on = false;   // (the page's own listener stays on its own plate, which is gone)
-    buildPlate({ send: (m) => __sent.push(m.cmd === "key" ? "k" + m.k + (m.down ? "+" : "-") : m.cmd === "layer" ? "l" + m.i + (m.down ? "+" : "-") : m.cmd), startAudio() {}, master: () => ({ value: 100, dispatchEvent() {} }) });
+    buildPlate({ send: (m) => __sent.push(m.cmd === "key" ? "k" + m.k + (m.down ? "+" : "-") : m.cmd === "layer" ? "l" + m.i + (m.down ? "+" : "-") : m.cmd === "knob" ? "turn" : m.cmd),   // (a knob whose value has a place says where it is dragged to, any other its steps: one turn by the hand)
+      startAudio() {}, master: () => ({ value: 100, dispatchEvent() {} }) });
     return Object.fromEntries(Object.entries(plateKeys).map(([name, k]) => { const r = k.el.getBoundingClientRect(); return [k.k !== undefined ? "k" + k.k : name.startsWith("LAYER ") ? "l" + (name.slice(6) - 1) : name, { name, x: r.x + r.width / 2, y: r.y + r.height / 2 }]; }));
   })()`;
   const at = await ev(setUp);
@@ -56,7 +57,7 @@ export async function hands({ root, call, ev, ok, goto, viewport }) {
   const tried = async (what, make, want) => {
     await ev("__sent.length = 0; document.activeElement.blur()");   // (a knob that was just turned has the arrow keys until a key is pressed)
     await make();
-    const got = await ev(`__sent.filter((m, i) => !/^(turn|knob)$/.test(m) || __sent[i - 1] !== m)`);   // (a knob's turn is many steps: once is enough)
+    const got = await ev(`__sent.filter((m, i) => m !== "turn" || __sent[i - 1] !== m)`);   // (a knob's turn is many steps: once is enough)
     ok(got.join(" ") === want.join(" "), `${what}: the firmware is told "${got.join(" ")}", and on the instrument it is "${want.join(" ")}"`);
   };
   const WITH = { "SHIFT +": SHIFT, "REC held +": REC, "TEMP held +": TEMP };
