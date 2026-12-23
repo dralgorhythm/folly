@@ -32,7 +32,7 @@ inline int nextInScale(const Project& pj, int root, int note, int dir) {
     return note;
 }
 
-// A KEY or CHORD step's degree: "III", "III +1" (an octave up), "DEG 4" in a scale of other than seven steps, "3RD", "ROOT -1". False on
+// A KEY or CHORD step's degree: "III", "III +1" (an octave up), "DEG 4" in a scale of other than seven steps, "+3" with SCALE OFF, "3RD", "ROOT -1". False on
 // a FREE lane (its number is the semitones).
 template <int N>
 inline bool stepDegree(const Project& pj, const LaneHead& ln, uint8_t role, int note, Str<N>& out) {
@@ -41,6 +41,7 @@ inline bool stepDegree(const Project& pj, const LaneHead& ln, uint8_t role, int 
     const Follow f = Harmony::followOf(ln, role);
     if (f == Follow::Free) return false;
     const int notch = ln.base + note, steps = scaleSteps(pj.scale), n = f == Follow::Key ? steps : kTriad, oct = floorDiv(notch, n);
+    if (f == Follow::Key && steps == 12) { out.sgn(notch); return true; }   // count-ok: SCALE OFF, its degrees are semitones
     if (f == Follow::Chord) out.add(kTones[mod(notch, n)]);
     else if (steps == 7) out.add(kNumerals[mod(notch, n)]);   // count-ok: a seven-step scale has numerals
     else out.add("DEG ").num(mod(notch, n) + 1);
