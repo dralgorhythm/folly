@@ -308,6 +308,14 @@ target_compile_definitions(first_time_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_MANUA
 target_compile_options(first_time_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME first_time COMMAND first_time_test)
 
+# FINDS (app/Finds.h), a staged option: what a player tries is noticed once, told after STOP, kept on the card (tests/app/test_finds.cpp)
+add_executable(finds_test app/test_finds.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(finds_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(finds_test)
+target_compile_definitions(finds_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_FINDS=1)
+target_compile_options(finds_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME finds COMMAND finds_test)
+
 # Someone's first song on the panel, and every key once on every page: no slip loses a song (tests/app/test_key_answers.cpp)
 add_executable(key_answers_test app/test_key_answers.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(key_answers_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -810,12 +818,21 @@ target_compile_options(mover_wave_test PRIVATE -Wall -Wextra -Wno-unused-paramet
 target_link_libraries(mover_wave_test PRIVATE fw_dsp)
 add_test(NAME mover_wave COMMAND mover_wave_test)
 
+# The movers played, four a lane (firmware/src/audio/Movers.h, W100): what they add up to, when a hit counts, and that no click of a knob is one in the sound.
+add_executable(movers_test audio/test_movers.cpp)
+target_include_directories(movers_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(movers_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(movers_test PRIVATE fw_dsp)
+add_test(NAME movers COMMAND movers_test)
+
 # The filming tool for the site's lessons and demos (web/film/film.cpp): the browser's instrument (web/src/web_api.cpp) built for this computer. The test
 # plays every script in web/film and films nothing, so a change that breaks a lesson fails here and not on the site.
 include(${CMAKE_CURRENT_SOURCE_DIR}/../web/backdrops.cmake)
 add_executable(film_lessons ../web/film/film.cpp ${_render_srcs} ../firmware/src/audio/Recorder.cpp ../firmware/src/audio/SongExport.cpp ../firmware/src/audio/WaveBanks.cpp)
-target_include_directories(film_lessons PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../web/film/host ${CMAKE_CURRENT_SOURCE_DIR}/../web/src ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src
-    ${CMAKE_CURRENT_SOURCE_DIR}/app ${CMAKE_CURRENT_BINARY_DIR}/gen)
+target_include_directories(film_lessons PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+# The browser's folders are for film.cpp alone: on the whole target they made it compile its own copy of 138 firmware files (share_firmware_objects)
+set_property(SOURCE ../web/film/film.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
+    ${CMAKE_CURRENT_SOURCE_DIR}/../web/film/host ${CMAKE_CURRENT_SOURCE_DIR}/../web/src ${CMAKE_CURRENT_BINARY_DIR}/gen)
 target_link_libraries(film_lessons PRIVATE fw_dsp)
 target_compile_definitions(film_lessons PRIVATE DBOY_ALL_PHRASES=1)
 target_compile_options(film_lessons PRIVATE -Wall -Wextra -Wno-unused-parameter)

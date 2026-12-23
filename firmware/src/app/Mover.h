@@ -1,0 +1,49 @@
+#pragma once
+// A mover (W100, Jordan 2026-12-22): one source moving one target of its lane by a DEPTH. Every lane has cap::kMovers of them, whatever its engine;
+// audio/Movers.h plays them, on top of what the knobs say and never written into them.
+//
+// Stored in songs, kits and presets: every number here is append-only, and none is a position in a list.
+#include <stdint.h>
+
+#include "audio/MoverWave.h"
+#include "core/Capacity.h"
+#include "core/Tick.h"
+
+namespace app {
+
+enum MoverSource : uint8_t {
+    MSRC_OFF = 0,
+    MSRC_WAVE = 1,        // + audio::Wave: 1 SINE .. 7 WANDER. Room for more waves up to 31
+    MSRC_WORLD = 32,      // + slot * 8 + reading: a World slot's readings
+    MSRC_ZERO = 96,       // + reading: the bar, the beat, ENERGY
+    MSRC_VEL = 104,       // how hard the lane was hit last
+    MSRC_VALUE = 105,     // and that hit's value
+    MSRC_WHEEL = 106,     // MIDI's mod wheel
+    MSRC_TOUCH = 107,     // MIDI's pressure
+};
+constexpr int kReadingsRoom = 8;   // count-ok: the ids kept for one slot's readings
+constexpr uint8_t moverWave(audio::Wave w) { return (uint8_t)(MSRC_WAVE + (int)w); }
+constexpr bool isWave(uint8_t source) { return source >= MSRC_WAVE && source < MSRC_WAVE + audio::kWaves; }
+
+// 0 .. cap::kListenPoints - 1: the engine's own points. The rest every lane has (architecture 2026-12-22).
+enum MoverTarget : uint8_t { MTGT_POINT = 0, MTGT_PITCH = 64, MTGT_FILTER = 65, MTGT_LEVEL = 66, MTGT_PAN = 67, MTGT_SEND_A = 68, MTGT_SEND_B = 69, kMoverTargetsEnd };
+constexpr int kLaneTargets = kMoverTargetsEnd - MTGT_PITCH;
+constexpr bool hasCentre(uint8_t target) { return target == MTGT_PITCH || target == MTGT_PAN; }   // a World swings both ways round it
+
+enum MoverFollow : uint8_t { MFOL_SMOOTH = 0, MFOL_PER_HIT = 1, MFOL_PER_BAR = 2, kMoverFollows };   // engines::ListenMode is 1 << this
+
+struct Mover {
+    uint8_t source;       // MoverSource
+    uint8_t target;       // MoverTarget
+    uint8_t start;        // audio::WaveStart, for a wave
+    uint8_t follow;       // MoverFollow, for a reading
+    int16_t depth;        // -1000..1000: the target's whole way; 0 is off
+    int16_t rate;         // one travel, slow to fast: over 0 a cycle in ticks, under 0 a speed in hundredths of a Hz
+    int16_t skew;         // -1000..1000, 0 the wave as it is known
+    uint16_t phase;       // thousandths of a cycle
+    uint16_t fade;        // ms
+};
+static_assert(sizeof(Mover) == 14, "a mover's size is in every song: say so in docs/LEDGER.md");   // count-ok: bytes
+constexpr int kMoverDepth = 1000, kSlowestTicks = 8 * core::kTicksPerBar, kFastestTicks = cap::kTicksPerStep / 2, kMostCentiHz = 4000;   // count-ok: 8 bars, a 32nd, 40 Hz
+
+}  // namespace app
