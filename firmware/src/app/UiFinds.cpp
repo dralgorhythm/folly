@@ -14,23 +14,35 @@ void Ui::findsTick() {
     for (int s = 0; s < cap::kSendSlots; ++s) in.thrown[s] = thrown(s);
     finds_.tick(in, tp_, !quiet);
     const uint32_t now = clock_.nowMs();
-    if (onFinds() && findsMode_.onShore()) dirty();   // (its water moves)
+    findsMode_.porch(DBOY_PORCH && finds_.across());
+    if (onFinds() && !findsMode_.inPlace()) dirty();   // (its water moves)
     else if (onFinds())
         for (int i = firstOf(kFindRows[findsMode_.picked()].place), n = 0; n < kFindsAPlace; ++i, ++n)
             if (finds_.found(i) && findsMode_.moving(i, now)) { dirty(); break; }
     if (tp_.playing || quiet) return;
     if (finds_.due()) writeFinds();
     if (toast()) return;
+#if DBOY_PORCH
+    if (lastTold_) {   // the shore is whole: it is shown, once, wherever the panel is
+        lastTold_ = false;
+        if (!onFinds()) { setMode(Mode::Info); harmonyMode_.setFace(HarmonyMode::FINDS); }
+        findsMode_.entered(now);
+        dirty();
+        return;
+    }
+#endif
     if (const int r = finds_.tell(); r >= 0) {
-        if (onFinds() && !findsMode_.onShore() && kFindRows[r].place != kFindRows[findsMode_.picked()].place) findsMode_.entered(now);   // (found in another place: the shore shows where)
+        if (onFinds() && findsMode_.inPlace() && kFindRows[r].place != kFindRows[findsMode_.picked()].place) findsMode_.entered(now);   // (found in another place: the shore shows where)
         findsMode_.turnedUp(r, now, onFinds());
         say(Toast::NameFound, kFindRows[r].name);
+        lastTold_ = finds_.all() && !finds_.across();
         dirty();
     }
 }
 
 bool Ui::findsKey(int i) {
     if (!onFinds()) return false;
+    if (knocking()) { if (ps.shift) selectLane(i); else knockKey(i); return true; }
     if (findsMode_.onShore()) {   // a lane key for each place
         if (i >= (int)FindPlace::Count) return false;
         findsMode_.open((FindPlace)i, clock_.nowMs());
