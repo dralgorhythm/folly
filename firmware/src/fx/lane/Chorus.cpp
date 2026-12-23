@@ -1,0 +1,121 @@
+#include "fx/lane/LaneFx.h"
+#include "lean/LeanDsp.h"
+
+// CHORUS for one lane: one mono line read at two moving points, one a side. FLANGER is the same line, short, with its FEEDBACK let further up.
+namespace fx {
+namespace lane {
+namespace {
+
+enum Param : uint8_t { RATE = kOwn, DEPTH, DELAY, FEEDBACK, WIDTH, TONE, LOW_CUT, kParams };
+enum Model { CHORUS, FLANGER, kModels };
+const char* const kModelNames[] = {"CHORUS", "FLANGER"};
+const ParamDef kDefs[kParams] = {
+    {"WET", 0, 1000, 500, core::Display::Permille, core::kLive, nullptr},
+    {"MODEL", 0, kModels - 1, CHORUS, core::Display::List, 0, kModelNames},
+    {"RATE", 0, 1000, 450, core::Display::Permille, core::kLive, nullptr},
+    {"DEPTH", 0, 1000, 500, core::Display::Permille, core::kLive, nullptr},
+    {"DELAY", 0, 1000, 400, core::Display::Permille, 0, nullptr},
+    {"FEEDBACK", 0, 1000, 0, core::Display::Permille, core::kLive, nullptr},
+    {"WIDTH", 0, 1000, 1000, core::Display::Permille, 0, nullptr},
+    {"TONE", 0, 1000, 800, core::Display::Permille, 0, nullptr},
+    {"LOW CUT", 0, 1000, 350, core::Display::Permille, 0, nullptr},
+};
+const uint8_t kPages[kModels][cap::kPageKnobs] = {
+    {RATE, DEPTH, DELAY, FEEDBACK, WIDTH, TONE, LOW_CUT, WET},
+    {RATE, DEPTH, DELAY, FEEDBACK, WIDTH, TONE, LOW_CUT, WET},
+};
+
+constexpr int kRing = 4096, kMask = kRing - 1;
+constexpr int kSides = 2;
+
+struct State {
+    int32_t w;
+    float sr;
+    float base, baseTo, sweep, sweepTo, width, widthTo, fb, fbTo, tone, toneTo, cut;   // samples; cycles for the width
+    float inc, phase;
+    float back[kSides];   // where each side read last
+    float hp, lp[kSides];
+    bool set;
+};
+static_assert(sizeof(State) <= cap::kFxStateBytes, "CHORUS's state");
+
+void start(void* s, void*, float sr) { ((State*)s)->sr = sr; }
+
+void set(void* p, const int16_t* v, float) {
+    State& s = *(State*)p;
+    const bool flange = v[MODEL] == FLANGER;
+    const float ms = 0.001f * s.sr;
+    s.baseTo = (flange ? expo(v[DELAY], 0.6f, 8.0f) : expo(v[DELAY], 5.0f, 30.0f)) * ms;
+    s.sweepTo = (float)v[DEPTH] * 0.001f * s.baseTo * (flange ? 0.9f : 0.5f);
+    s.widthTo = (float)v[WIDTH] * 0.0005f * (flange ? 0.5f : 1.0f);
+    s.fbTo = (float)v[FEEDBACK] * 0.001f * (flange ? 0.92f : 0.7f);
+    s.toneTo = corner(expo(v[TONE], 1000.0f, 18000.0f), s.sr);
+    s.cut = corner(expo(v[LOW_CUT], 20.0f, 1000.0f), s.sr);
+    s.inc = expo(v[RATE], 0.05f, 8.0f) / s.sr;
+    if (!s.set) {
+        s.set = true;
+        s.base = s.baseTo; s.sweep = s.sweepTo; s.width = s.widthTo; s.fb = s.fbTo; s.tone = s.toneTo;
+        s.back[0] = s.back[1] = s.base;
+    }
+}
+
+float process(void* p, void* line, const float* l, const float* r, float* ol, float* or_, int n) {
+    State& s = *(State*)p;
+    int16_t* const ring = (int16_t*)line;
+    const float ease = (float)n * (1.0f / 1024.0f);
+    s.base += ease * (s.baseTo - s.base);
+    s.sweep += ease * (s.sweepTo - s.sweep);
+    s.width += ease * (s.widthTo - s.width);
+    s.fb += ease * (s.fbTo - s.fb);
+    s.tone += ease * (s.toneTo - s.tone);
+    s.phase += s.inc * (float)n;
+    if (s.phase >= 1.0f) s.phase -= 1.0f;
+    const float inv = 1.0f / (float)n;
+    const float toA = fmaxf(s.base + s.sweep * lean::fastSinCycles(s.phase), 2.0f), toB = fmaxf(s.base + s.sweep * lean::fastSinCycles(s.phase + s.width), 2.0f);
+    const float da = (toA - s.back[0]) * inv, db = (toB - s.back[1]) * inv;
+    float ba = s.back[0], bb = s.back[1], hp = s.hp, la = s.lp[0], lb = s.lp[1], pk = 0.0f;
+    const float cut = s.cut, tone = s.tone, fb = s.fb;
+    const int w = s.w;
+    for (int i = 0; i < n; ++i) {
+        const float x = 0.5f * (l[i] + r[i]);
+        hp += cut * (x - hp);
+        ba += da;
+        bb += db;
+        const int ia = (int)ba, ib = (int)bb;
+        const float fa = ba - (float)ia, ff = bb - (float)ib;
+        const int pa = w + i - ia, pb = w + i - ib;
+        const float a0 = (float)ring[pa & kMask], a1 = (float)ring[(pa - 1) & kMask], b0 = (float)ring[pb & kMask], b1 = (float)ring[(pb - 1) & kMask];
+        la += tone * ((a0 + fa * (a1 - a0)) * (1.0f / kStore16) - la);
+        lb += tone * ((b0 + ff * (b1 - b0)) * (1.0f / kStore16) - lb);
+        ring[(w + i) & kMask] = store16(x - hp + fb * la);
+        pk = fmaxf(pk, fmaxf(fabsf(la), fabsf(lb)));
+        ol[i] = la;
+        or_[i] = lb;
+    }
+    s.back[0] = toA; s.back[1] = toB;
+    s.hp = hp; s.lp[0] = la; s.lp[1] = lb;
+    s.w = (w + n) & kMask;
+    return pk;
+}
+
+float cost(const int16_t*) { return 1.0f; }   // an estimate, on the high side, until the board has timed it (#1239)
+
+const Preset kPresets[] = {
+    // WET, MODEL, RATE, DEPTH, DELAY, FEEDBACK, WIDTH, TONE, LOW CUT
+    {"TWO PLAYERS", {400, CHORUS, 400, 250, 550, 0, 700, 800, 500}},   // count-ok: values, as the rows below
+    {"WIDE EYES", {500, CHORUS, 280, 550, 600, 100, 1000, 850, 400}},
+    {"SEASICK", {650, CHORUS, 400, 1000, 800, 200, 600, 650, 300}},
+    {"GLASS EDGE", {500, FLANGER, 720, 300, 350, 600, 800, 950, 500}},
+};
+
+}  // namespace
+
+extern const EffectDesc kChorus;
+constexpr EffectDesc kChorus = {
+    core::unit::LaneChorus, "CHORUS", kDefs, kParams, kPages, kModels, Mix::Power, sizeof(State), kRing * sizeof(int16_t), 0.1f,
+    {{RATE, 1000}, {DEPTH, 1000}, {FEEDBACK, 1000}, {TONE, 1000}},   // count-ok: how far a mover takes each
+    start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0])};
+static_assert(fitsCaps(kChorus), "CHORUS fits its unit");
+
+}  // namespace lane
+}  // namespace fx

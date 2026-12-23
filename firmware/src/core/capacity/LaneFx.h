@@ -1,0 +1,15 @@
+// The effects a lane holds (fx/lane/LaneFx.h).
+// A capacity few files size themselves by has its own header here, so raising it rebuilds those files and not the firmware
+// (core/Capacity.h has the ones a project's layout or the clock is made of, and the rule).
+#pragma once
+
+namespace cap {
+
+constexpr int kLaneFx         = 3;     // effects on one lane, in the order the player puts them
+constexpr int kFxValues       = 10;    // values one of them has: WET, MODEL and the knobs of its page (int16 each)
+constexpr int kFxPoints       = 4;     // values of an effect a mover can reach, besides WET
+constexpr int kLaneFxRunning  = 12;    // effects that run at once over all the lanes: more than a block has time for (the governor's business), each with a line of its own
+constexpr int kFxStateBytes   = 160;   // what one remembers between blocks, beside its line
+constexpr int kFxLineBytes    = 131072;   // its line in SDRAM, taken at start-up: 1.48 s of mono int16
+
+}  // namespace cap

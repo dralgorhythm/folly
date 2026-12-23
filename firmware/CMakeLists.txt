@@ -134,7 +134,7 @@ endforeach()
 # main.cpp and its files are included too: they pull the engine headers in, and their inline code needs
 # the same literal typing as the .cpp files or it fails to compile (float vs double std::clamp).
 # The same for every file of ours that includes the engine (src/audio: the renderer, the instrument, the patch map).
-file(GLOB _audio_srcs ${CMAKE_CURRENT_SOURCE_DIR}/src/audio/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/fx/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/lean/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/engines/*.cpp)
+file(GLOB _audio_srcs ${CMAKE_CURRENT_SOURCE_DIR}/src/audio/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/fx/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/fx/lane/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/lean/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/engines/*.cpp)
 set(FLOAT_CONST_SRCS ${_audio_srcs} ${DBOY_DEVICE_SRCS})
 foreach(_f ${DSP_FX_SRCS})
     file(READ ${_f} _txt)
