@@ -84,14 +84,16 @@ int climb(Rig& r, const char* name, const char* param, int knob, int16_t& v, int
 // ---- how a scene moves (gfx/Moves.h)
 struct Film {   // the lane plays three uneven hits a bar, as fast as most songs do, and the scene is looked at every 33 ms, as the display does
     static constexpr int kFrameMs = 33, kTickMs = 11, kAcross = gfx::kWidth / 3, kDown = (kTo - kFrom) / 3;
+    static constexpr float kDrumMs = 90.0f, kNoteMs = 250.0f;   // how long the lane rings
     Rig& r;
     int lane;
     std::vector<uint16_t> px;
     std::vector<uint8_t> now, was;   // an art pixel in one byte a colour
+    float ringsMs = kDrumMs;
     void pass(uint32_t ms) {
         for (uint32_t t = 0; t < ms; t += kTickMs) {
             r.sv.now += kTickMs;
-            r.sv.laneNow[lane] = expf(-(float)(r.sv.now - r.tp.hitAtMs[lane]) / 90.0f);   // (as loud as a drum that rings for a quarter of a second)
+            r.sv.laneNow[lane] = expf(-(float)(r.sv.now - r.tp.hitAtMs[lane]) / ringsMs);   // (as loud as a drum that rings for a quarter of a second)
             r.ui->tick();
         }
     }
@@ -132,9 +134,10 @@ struct Film {   // the lane plays three uneven hits a bar, as fast as most songs
 };
 
 // Playing, nothing halts and nothing jumps; and when the lane has been quiet for a while, all of it has come to rest.
-int moves(const char* name, Rig& r, int lane, int most, const std::function<void(int)>& before = {}, std::vector<std::vector<uint8_t>>* kept = nullptr) {   // `before` each picture; `kept`: them all
+int moves(const char* name, Rig& r, int lane, int most, const std::function<void(int)>& before = {}, std::vector<std::vector<uint8_t>>* kept = nullptr, float ringsMs = Film::kDrumMs) {   // `before` each picture; `kept`: them all
     constexpr int kFrames = 150, kFirst = 30, kStillest = 4;   // in a hundred
     Film f{r, lane, {}, {}, {}};
+    f.ringsMs = ringsMs;
     int still = 0, worst = 0, at = 0, over = 0;
     for (int i = 0; i < kFrames; ++i) {
         const int beat = i % 60;   // two seconds a bar
@@ -151,7 +154,7 @@ int moves(const char* name, Rig& r, int lane, int most, const std::function<void
         if (n > worst) worst = n, at = i;
     }
     r.sv.active[lane] = 0;
-    for (int i = 0; before && i < 90; ++i) f.pass(Film::kFrameMs), f.look();   // (a runner on its way to a knob gets on picture by picture)
+    for (int i = 0; before && i < 400; ++i) f.pass(Film::kFrameMs), f.look();   // (a runner on its way to a knob gets on picture by picture, and so does a hill that sinks)
     f.pass(20000);
     f.look();
     f.pass(500);
@@ -278,13 +281,14 @@ int aliveMix(const MixPage& m) {
 }
 // What an effect's knob does is heard after a hit, so it is looked for there: the same moment of the same three hits, `set` putting its value at every
 // `step`th up to `most`. `stops`: how many of them must differ, where what is heard goes by lengths (0: nearly all).
-int walkHeard(const char* page, const char* name, int lane, int step, int most, int stops, bool glides, const std::function<void(Rig&, int)>& set) {
+int walkHeard(const char* page, const char* name, int lane, int step, int most, int stops, bool glides, const std::function<void(Rig&, int)>& set, float ringsMs = Film::kDrumMs) {
     std::vector<uint16_t> was, now;
     int looks = 0, still = 0, first = 0, last = 0;
     for (int v = 0;; v += step) {
         Rig r;
         set(r, std::min(v, most));
         Film f{r, lane, {}, {}, {}};
+        f.ringsMs = ringsMs;
         for (int i = 0; i < 2; ++i) f.hit(), f.pass(350);
         f.hit();
         if (glides) for (int i = 0; i < 12; ++i) f.pass(Film::kFrameMs), scene(r, now);
@@ -330,18 +334,21 @@ void slotUp(Rig& r, const fx::lane::EffectDesc& d, int model) {
     r.sv.now += 1500;
 }
 std::string slotName(const fx::lane::EffectDesc& d, int model) { return std::string("FX ") + d.name + " " + d.params[fx::lane::MODEL].list[model]; }
+// CRUSH's hill and AMP's iron are the lane's sound itself and glide to it picture by picture; the hill comes up whole with a hit
+bool isTheSound(const fx::lane::EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp; }
 int aliveSlot(const fx::lane::EffectDesc& d, int model) {
+    constexpr int kMostHill = 1400;
     Rig r;
     slotUp(r, d, model);
-    return moves(slotName(d, model).c_str(), r, 3, kMostSweep);
+    return moves(slotName(d, model).c_str(), r, 3, isTheSound(d) ? kMostHill : kMostSweep, isTheSound(d) ? [](int) {} : std::function<void(int)>{}, nullptr, isTheSound(d) ? Film::kNoteMs : Film::kDrumMs);
 }
 int walkSlot(const fx::lane::EffectDesc& d, int model, int knob) {
     const int at = d.pages[model][knob];
     if (at == fx::lane::kNoValue) return 0;
     const core::ParamDef& p = d.params[at];
     const bool list = p.show == core::Display::List;
-    return walkHeard(slotName(d, model).c_str(), p.name, 3, list ? 1 : (p.hi - p.lo) / 8, p.hi - p.lo, 0, false,
-                     [&](Rig& r, int v) { slotUp(r, d, model); r.sound(3).slots.rec[0].v[at] = (int16_t)(p.lo + v); });
+    return walkHeard(slotName(d, model).c_str(), p.name, 3, list ? 1 : (p.hi - p.lo) / 8, p.hi - p.lo, 0, isTheSound(d),
+                     [&](Rig& r, int v) { slotUp(r, d, model); r.sound(3).slots.rec[0].v[at] = (int16_t)(p.lo + v); }, isTheSound(d) ? Film::kNoteMs : Film::kDrumMs);
 }
 
 // ---- what moves a sound moves its scene, the knobs where they are: an LFO, an envelope, LISTEN, and a take, a card or a pedal, that set a value a 16th at a

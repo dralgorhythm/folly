@@ -1,6 +1,7 @@
 #ifndef __GFX_PAGES_FX_PICTURE_H
 #define __GFX_PAGES_FX_PICTURE_H
 
+#include "gfx/Heard.h"
 #include "gfx/pages/Page.h"
 
 // The effects as pictures: every knob an effect has moves something drawn, and nothing drawn repeats a capsule's number.
@@ -24,6 +25,8 @@ float acrossOf(float hz);
 void drawPunch(Canvas& cv, const Ui& ui, Box b, uint32_t acc);
 // PUNCH's values `v` as what they make of the mix, from `left` to the right edge
 void drawPunched(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, int left);
+// What a page hears of a lane now, kSounds: of the mix. `page`: which page it is, so that another one starts from silence
+Heard hear(const Ui& ui, const UiFrameState& f, uint32_t page, int lane);
 // The effect on show is off in this Ground: its place in the dark, and the words that say so
 void offHere(Canvas& cv, const Ui& ui);
 // The pages beside MIX (gfx/pages/MixPage.cpp, app/modes/MixPages.h)

@@ -44,6 +44,14 @@ void drawPunched(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
     for (float x = s.slice; s.slice > 0.0f && x < all - 1.0f; x += s.slice) cv.fill(left + nearest(x) - 1, kFlat - 20, 3, kMainTop + kMainH - kFlat + 20, kScreenBg, 150);
 }
 
+Heard hear(const Ui& ui, const UiFrameState& f, uint32_t page, int lane) {
+    uint8_t in[spectrum::kPitches];
+    int head = 0;
+    const int16_t* const ring = ui.laneScope(lane, head);
+    if (ring) spectrum::of(ring, head, in);
+    return Heard(page + (uint32_t)lane, f.nowMs, ring ? in : nullptr, nullptr, f.tp.playing);
+}
+
 void offHere(Canvas& cv, const Ui& ui) {
     cv.fill(0, kMainTop, kWidth, kMainH, kBox, 150);
     Text t;

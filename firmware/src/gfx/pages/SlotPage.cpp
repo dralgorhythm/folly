@@ -21,7 +21,7 @@ void crushHill(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v
     c.drive = (float)v[kDrive] * 0.001f;
     c.corner = fx::lane::expo(v[kTone], 700.0f, 20000.0f);
     c.lowCut = fx::lane::expo(v[kLowCut], 20.0f, 1200.0f);
-    const Heard heard(0x4300u + (uint32_t)ui.part(), f.nowMs, nullptr);   // (the lane's sound comes with #1241)
+    const Heard heard = hear(ui, f, 0x4300u, ui.part());
     scenes::riceHill(cv, heard, c, f.moves);
 }
 
@@ -34,7 +34,7 @@ void ampForge(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v)
     a.presence = (float)v[kPresence] * 0.001f;
     a.cab = (float)v[kCab] / (float)kLargest;
     a.levelDb = (float)v[kLevel] * 0.1f;
-    const Heard heard(0x4400u + (uint32_t)ui.part(), f.nowMs, nullptr);
+    const Heard heard = hear(ui, f, 0x4400u, ui.part());
     scenes::forge(cv, heard, a, f.moves);
 }
 
@@ -76,11 +76,11 @@ const Backdrop* dusk(const Backdrop* bd, uint32_t hill) {
     return &late;
 }
 
-// Nothing in the place: the lane's own sound as one hill in its colour, under an evening sky (its real shape comes with #1241)
+// Nothing in the place: the lane's own sound as one hill in its colour, under an evening sky
 void emptyHill(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     constexpr int kAcross = kWidth / scenes::kPx, kRise = 78, kFoot = 420, kEachEdge = 6;
     constexpr uint32_t kHaze = 0x47497a;
-    const Heard heard(0x4500u + (uint32_t)ui.part(), f.nowMs, nullptr);
+    const Heard heard = hear(ui, f, 0x4500u, ui.part());
     const float leap = 1.0f + 0.45f * scenes::ringing(f.moves, 90.0f, 260.0f);
     int16_t *const top = gColumns.a, *const foot = gColumns.b;
     for (int x = 0; x < kAcross; ++x) {   // a hill in the haze before the mountains: the terraces and the herons belong to CRUSH
@@ -93,7 +93,7 @@ void emptyHill(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     for (int x = 0; x < kAcross; ++x) {
         const float at = (float)x * (float)(Heard::kSpan * 2 - 1) / (float)kAcross;
         const int i = (int)at;
-        const float db = heard.rest(i) + (at - (float)i) * (heard.rest(i + 1) - heard.rest(i));
+        const float left = fmaxf(heard.now(i), heard.rest(i)), db = left + (at - (float)i) * (fmaxf(heard.now(i + 1), heard.rest(i + 1)) - left);
         top[x] = (int16_t)(kFoot - scenes::nearest((db + 72.0f) * (float)kRise / 12.0f * leap / scenes::kPx) * scenes::kPx);
         foot[x] = kHeight;
         gColumns.pick[x] = 0;
