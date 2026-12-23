@@ -69,7 +69,7 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Tom, 0, 29, -20, SRC_WORLD, 0, 0, COMB_WORLD, 64, 48, 16, 1, 0, 4, 0, 0, 100, 0, "", "", 305, 0, 0, 0},   // Modal/TOM on Ringing
     {Role::Bass, 0, 57, 60, SRC_STEPS, 0, 0, COMB_WORLD, 32, 45, 16, 2, 0, 0, 0, 0, 100, 0, "x_______________________________", "", 305, 1, 0, 0},   // String/PIPE
     {Role::Pad, 0, 45, 13, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 2, 0, 0, 0, 0, 100, 8, "x_______________________________", "", 306, 0, 0, 0},   // Prism/CHOIR
-    {Role::Chord, 0, 34, 37, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 2, 0, 0, 0, 0, 100, 0, "", "", 306, 0, 36, 0},   // NO DRUMMER's own plays BREATH
+    {Role::Chord, 0, 34, 37, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 2, 0, 0, 1, 0, 100, 0, "", "", 306, 0, 36, 0},   // NO DRUMMER's own plays BREATH
     {Role::Perc, 0, -11, -8, SRC_STEPS, 0, 0, COMB_WORLD, 28, 60, 16, 0, 0, 0, 0, 0, 80, 0, "x...o..o......o...o....x....", "....+..-......-...+.........", 306, 0, 0, 0},   // NO DRUMMER's own
     {Role::Perc, 0, 57, 60, SRC_STEPS, 0, 0, COMB_WORLD, 44, 60, 127, 0, 0, 0, 0, 0, 100, 0, "x....o.....o..........o....o.....o..........", ".....!.....+..........-....!.....+..........", 306, 0, 0, 0},   // NO DRUMMER's own
     {Role::Kick, 0, 2, 2, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 0, 0, 0, 0, 0, 100, 0, "", "....-...-...-...", 306, 0, 43, 0},   // Drum/KICK plays FOUR FLOOR

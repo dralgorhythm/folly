@@ -237,7 +237,7 @@ static void testCycleLoops() {
     CHECK(a != b, "Mischief 64 with CYCLE 2: loops identical");
 }
 
-// The demo deputy's additions (kernel-bounds.md, 2026-12-21).
+// The demo deputy's additions (2026-12-21).
 static int span(const std::vector<uint16_t>& v, size_t a, size_t b) {
     const auto lo = std::min_element(v.begin() + a, v.begin() + b), hi = std::max_element(v.begin() + a, v.begin() + b);
     return (int)*hi - (int)*lo;
