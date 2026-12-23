@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serves the Nemesis website (web/www) on http://localhost:8765 with the headers a shared audio ring buffer needs (cross-origin isolation).   python3 web/serve.py [port]"""
+"""Serves the Nemesis website (web/www) on http://localhost:8765.   python3 web/serve.py [port]"""
 import http.server, json, os, subprocess, sys, tempfile, threading, time
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "www")
 # The listening verdicts (approve / reject + comment per preset) are kept in web/feedback/verdicts.json, which Claude reads (python3 web/tools/verdicts.py).
@@ -55,8 +55,6 @@ class H(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".wasm": "application/wasm", ".js": "text/javascript", ".json": "application/json", ".woff": "font/woff"}
     def __init__(self, *a, **k): super().__init__(*a, directory=ROOT, **k)
     def end_headers(self):
-        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
-        self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
         self.send_header("Cache-Control", "no-cache")
         super().end_headers()
     def log_message(self, *a): pass

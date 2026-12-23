@@ -1,16 +1,15 @@
-// The instrument in a Web Worker: runs the WebAssembly module, keeps a ring buffer (shared with the audio worklet) filled ahead of the sound card,
+// The instrument in a Web Worker: runs the WebAssembly module, makes sound ahead of the sound card (sound-worklet.js),
 // fetches the preset library and the wavetable banks it needs, and answers the page's messages.
 const MODULE = self.location.search.includes("hr=1") ? "drumboy_hr" : "drumboy";   // ?hr=1: the effects at half the sample rate
 importScripts(MODULE + ".js");
 importScripts("keep.js");         // Keep: what the player makes, in the browser's storage
 importScripts("web-state.js");   // STATE: how many values wb_state gives (made from web/src/WebState.def)
 
-const BLOCK = 128, AHEAD = 1536;   // frames per render call; how far ahead of the sound card the ring is kept
-let M = null, hdr = null, ringL = null, ringR = null, cap = 0;
+const BLOCK = 128, BLOCKS = 12;   // frames per render call; how many calls ahead of the sound card it is (35 ms)
+let M = null, sound = null;   // sound: the port to the audio worklet
 let pL = 0, pR = 0;
 const haveBank = new Set();
 const loading = new Map();         // bank -> promise
-let pumping = false;
 
 const mem = () => M.HEAPU8.buffer;   // (the heap can move when it grows: views are taken fresh)
 
@@ -167,22 +166,13 @@ async function loadPreset(m) {
   postMessage({ ev: "loaded", id: m.id, ok, banks, samples, ms: Math.round(performance.now() - t0), seq: m.seq });
 }
 
-function pump() {
-  if (!M || !hdr) return;
-  let w = Atomics.load(hdr, 1);
-  const r = Atomics.load(hdr, 0);
-  let guard = 0;
-  while (((w - r) | 0) < AHEAD && guard++ < 64) {   // (the positions wrap at 2^31, after 13 hours: the ring's size is a power of two, so that does no harm)
-    M._wb_render(pL, pR, BLOCK);
-    const l = new Float32Array(mem(), pL, BLOCK), rr = new Float32Array(mem(), pR, BLOCK);
-    const at = w & (cap - 1);
-    ringL.set(l, at);
-    ringR.set(rr, at);
-    w = (w + BLOCK) | 0;
-    Atomics.store(hdr, 1, w);
-    if (M._wb_exporting()) break;   // (a slice of a render has gone by: STOP and the screen get a turn)
-  }
-  setTimeout(pump, 2);
+// one block of sound into a buffer, left then right, and off to be played
+function fill(buffer) {
+  M._wb_render(pL, pR, BLOCK);
+  const out = new Float32Array(buffer);
+  out.set(new Float32Array(mem(), pL, BLOCK), 0);
+  out.set(new Float32Array(mem(), pR, BLOCK), BLOCK);
+  sound.postMessage(buffer, [buffer]);
 }
 
 onmessage = async (e) => {
@@ -202,10 +192,6 @@ onmessage = async (e) => {
         const code = await fetchModule(MODULE + ".wasm");
         M = await createDrumboy({ instantiateWasm(imports, done) { WebAssembly.instantiate(code, imports).then((i) => done(i, code)); return {}; } });
         M._wb_init();
-        cap = m.cap;
-        hdr = new Int32Array(m.sab, 0, 4);
-        ringL = new Float32Array(m.sab, 16, cap);
-        ringR = new Float32Array(m.sab, 16 + cap * 4, cap);
         pL = M._malloc(BLOCK * 4); pR = M._malloc(BLOCK * 4);
         loadBankIndex().catch(noBank);   // (not waited for: the page opens without it)
         await loadSampleIndex(samples).catch((e) => noSample(e + " (the built-in samples play)"));   // (waited for: a preset finds its sample by name)
@@ -214,7 +200,9 @@ onmessage = async (e) => {
         await kits.then(loadKits).catch((e) => postMessage({ ev: "error", msg: "kits: " + e }));
         if (m.keep) openKept(keptState);
         postMessage({ ev: "ready", list });
-        pump();
+        sound = m.port;
+        sound.onmessage = (b) => fill(b.data);   // (played, and empty again. One message a block: what the hands do gets its turn between two)
+        for (let i = 0; i < BLOCKS; ++i) fill(new ArrayBuffer(BLOCK * 8));
         break;
       }
       case "load": await loadPreset(m); break;

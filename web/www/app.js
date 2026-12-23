@@ -1,5 +1,5 @@
 // The panel's pages: Online Folly and the preset bench with the panel on a tab. The sound is made in engine-worker.js; this file builds the parts of the page's script and joins them.
-//   app-engine.js   the engine worker and its ring          app-audio.js    the audio graph          app-export.js   EXPORT's files to the computer
+//   app-engine.js   the engine worker and its port          app-audio.js    the audio graph          app-export.js   EXPORT's files to the computer
 //   app-keep.js     the songs kept in this browser
 //   app-player.js   the bench's note patterns and piano     app-library.js  the preset list         app-verdicts.js the listening verdicts
 //   app-panel.js    the meter, the screen and the plate     app-bench.js    the bench's controls
@@ -69,7 +69,6 @@ const bench = createBench({ engine, player, library, verdicts, setMaster });
 // the engine says it is up, with its presets
 function onReady(m) {
   library.setList(m.list);
-  audio.ignoreUnderruns();   // (what ran dry while it loaded)
   $("#audioState").textContent = audioOn;
   panel.ready();
   if (BENCH) library.buildList();
@@ -84,8 +83,7 @@ function noEngineNote() {   // nothing can run here, and the visitor should hear
   m.id = "noEngine";
   m.className = "wide-note";
   m.style.display = "block";
-  m.textContent = crossOriginIsolated ? "This browser lacks what Folly's sound engine needs. A current Chrome, Edge, Firefox or Safari runs it."
-    : isSecureContext ? "Folly cannot run on this server: it does not send the two headers the sound engine needs. The start page still works."
+  m.textContent = isSecureContext ? "This browser lacks what Folly's sound engine needs. A current Chrome, Edge, Firefox or Safari runs it."
     : "Folly needs an https address to run. The start page still works.";
   document.querySelector("main").before(m);
 }
