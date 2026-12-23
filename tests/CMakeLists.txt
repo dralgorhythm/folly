@@ -331,6 +331,13 @@ with_engines(undo_sweep_test)
 target_compile_definitions(undo_sweep_test PRIVATE DBOY_ALL_PHRASES=1)
 target_compile_options(undo_sweep_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME undo_sweep COMMAND undo_sweep_test)
+# A song outlives the build that saved it, and SAVE, KEEP, copies between songs, a slot's kit, UNDO and REDO (#1113)
+add_executable(song_keeps_test app/test_song_keeps.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(song_keeps_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(song_keeps_test)
+target_compile_definitions(song_keeps_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures")
+target_compile_options(song_keeps_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME song_keeps COMMAND song_keeps_test)
 
 # board/Lcd.cpp's presenter on a fake bus (tests/board): the tiles it sends against the plain presenter's, for every screen state, animations, the
 # forced full resends, frames over several passes and random display lists. Prints the host time per frame.

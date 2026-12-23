@@ -99,6 +99,9 @@ class Sequencer {
     // CLOCK is INT again while it plays: the run goes on from where the clock outside left it, `ticks` of its ticks before the next step. The time it
     // may have stood still is gone, and no step is made up.
     void clockInside(int ticks);
+    // Lane li was played by hand just now, by its key or over MIDI: a world slot that follows it hears it on its next tick (C2). A step the hand
+    // writes ahead of its line is not read again there, so the slot hears it once.
+    void handHeard(int li, int vel);
     // A MIDI key went down on lane li (REC is on: Transport::recKeys) or up. `pitch`: what it plays, a note, or a sampler's semitones; kLiveBase: the
     // lane's own sound (a trigger note)
     void midiKeyDown(int li, int vel, int pitch);
