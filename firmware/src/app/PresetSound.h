@@ -2,6 +2,7 @@
 // A preset as a lane's sound, for loading it (BrowseMode) and for trying it (audio::Instrument::previewPreset): one function, so what is
 // heard on trial is what OK gives.
 #include "app/Model.h"
+#include "app/OldAmp.h"
 #include "app/Params.h"
 #include "app/Roles.h"
 #include "core/Cold.h"
@@ -17,6 +18,7 @@ DBOY_COLD inline bool presetSound(const Project& pj, int sound, int id, Sound& s
     int16_t sends[kSends];
     if (!applyPresetFx(f, sound, id, sends, sendsInUse(pj, sound)) || !applyPresetSound(to, s.params, s.colour, id, &s.trim)) return false;
     applyPresetMovers(s.movers, id);
+    ampToSlot(s.slots, f.amp[sound]);
     s.engine = to;
     s.stacks = 0;
     s.colour[engines::colour::DELAY] = sendToColour(sends[0]);   // (after its COLOUR: the sends live there)

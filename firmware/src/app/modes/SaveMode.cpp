@@ -1,6 +1,7 @@
 #include "app/modes/SaveMode.h"
 
 #include "app/Fmt.h"
+#include "app/OldAmp.h"
 #include "app/Panel.h"
 #include "app/Toasts.h"
 #include "audio/Sounds.h"
@@ -152,9 +153,11 @@ void SaveMode::record(PresetRecord& rec) const {
     const FxSettings& fx = p_.project().fx;
     const int part = p_.curSound();
     for (int e = 0; e < kSendsUsed; ++e) rec.send[e] = (uint8_t)sendOf(p_.project(), part, e);   // (DELAY and REVERB: the sound's COLOUR)
-    if (fx.amp[part][0] != 0) {
+    int16_t amp[kFxParams];
+    if (!ampFromSlot(so.slots, amp)) memcpy(amp, fx.amp[part], sizeof amp);
+    if (amp[0] != 0) {
         rec.mask |= PM_AMP;
-        for (int k = 0; k < kFxParams; ++k) rec.amp[k] = (uint8_t)clampi(fx.amp[part][k], 0, 127);
+        for (int k = 0; k < kFxParams; ++k) rec.amp[k] = (uint8_t)clampi(amp[k], 0, 127);
     }
     for (int k = 0; k < kFxParams; ++k) {   // the shared effects it sends to
         if (rec.send[0] > 0) rec.delay[k] = (uint8_t)clampi(fx.delay[k], 0, 127);
