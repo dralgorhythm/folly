@@ -1,7 +1,7 @@
 #include "app/Learned.h"
 #include "app/Toasts.h"
 #include "app/Ui.h"
-#include "engines/Colour.h"
+#include "engines/ColourParams.h"
 #include "engines/Registry.h"
 
 // MOD held + a knob: a mover reaches what the knob sets (W100). The knob itself stays where it is. Which one it moves and how far is MoversMode's; here
