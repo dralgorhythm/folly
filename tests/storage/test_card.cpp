@@ -1506,6 +1506,64 @@ static void testKits() {
     printf("  card: kits read at boot in name order (%zu bytes each), damaged, foreign and extra files skipped, nothing written\n", zed.size());
 }
 
+// A kit kept over the one of its name (issue 1532), the power cut after each of its sectors, and again during the next keep: the next start lists the
+// kit, the old one or the new, beside the others, and the card takes another
+static void testKitCuts() {
+    static Kit mem[cap::kKitBank];
+    static Kit kit;
+    KitBank bank;
+    bank.init(mem, cap::kKitBank);
+    constexpr const char* kName = "My Longest Kit";   // (a name of more than one entry in its folder)
+    kitOf(*scratch, kName, kit);
+    const auto keep = [](int pan) {
+        kit.sounds[2].colour[engines::colour::PAN] = (int16_t)pan;
+        return board::card.saveKit(kit, *lib);
+    };
+    const auto pan = [&](int kits) {   // what the next start has under that name: 0, not all of the kits
+        if (!boot() || readKits(bank, *lib) != kits) return 0;
+        const int at = bank.find(kName);
+        return at >= 0 && bank.own(at) ? (int)bank.at(at).sounds[2].colour[engines::colour::PAN] : 0;
+    };
+    for (const int kits : {1, 12}) {
+        baseCard();
+        CHECK(boot());
+        for (int i = 1; i < kits; ++i) {
+            Kit other = kit;
+            snprintf(other.name, sizeof other.name, "Kit Number %d", i);
+            CHECK(board::card.saveKit(other, *lib));
+        }
+        CHECK(keep(100));
+        CHECK(pan(kits) == 100);
+        const sd::Image base = sd::copy();
+        long lost = 0, refused = 0, unclean = 0, second = 0;
+        const auto whole = [&](std::initializer_list<int> any) {
+            const int is = pan(kits);
+            if (std::find(any.begin(), any.end(), is) == any.end()) ++lost;
+            if (problems(false)) ++unclean;
+        };
+        const long runs = sweep(base, [&] { keep(200); }, [&](long, int kind) {
+            const sd::Image crashed = sd::copy();
+            whole({100, 200});
+            if (!keep(300) || pan(kits) != 300) ++refused;
+            if (problems(false)) ++unclean;
+            for (long cut = 0; cut < 60 && kind == 0 && kits == 1; ++cut) {
+                sd::restore(crashed);
+                sd::faults = sd::Faults{};
+                sd::faults.cutAfterSectors = cut;
+                if (boot()) keep(300);
+                sd::faults = sd::Faults{};
+                whole({100, 200, 300});
+                ++second;
+            }
+        });
+        printf("  power cuts, a kit kept over itself, %d on the card: %ld cuts, %ld more during the next keep, %ld lost, %ld refused afterwards, %ld unclean\n", kits, runs, second, lost, refused, unclean);
+        CHECK(lost == 0);
+        CHECK(refused == 0);
+        CHECK(unclean == 0);
+        CHECK(boot() && board::card.deleteKit(kName) && pan(kits - 1) == 0 && problems(true) == 0);
+    }
+}
+
 // A full sample cache (A13): the sample just picked goes where unused ones lay, and what the project uses stays where it is, untouched
 static void testFullCache() {
     baseCard();
@@ -3037,6 +3095,7 @@ void testCard() {
     testExport();
     testBackdrops();
     testKits();
+    testKitCuts();
     testShippedFolder();
     testOldFolder();
     testReadsOnePass();

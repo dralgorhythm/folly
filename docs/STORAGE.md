@@ -6,7 +6,7 @@ What the firmware is built to do with a card, and what has and has not been show
 
 ## The aim
 
-On a healthy card: **a save either completes, or the previous version stays, and the card stays readable on a computer.** Not yet true of a kit saved on the board: a power cut can lose it (#1532).
+On a healthy card: **a save either completes, or the previous version stays, and the card stays readable on a computer.**
 
 That is what the design aims at and what the tests below check. It is not a guarantee, and it does not mean a card can never be corrupted. The SD specification gives no protection to data being written when the power goes, and a card can simply fail. A sector of a folder or of the FAT holds many files' records, so if a cut destroys a whole sector of those, or the flash page around it, no scheme of files on FAT can save what it held. What the firmware does is make sure it never makes things worse itself.
 
@@ -127,6 +127,10 @@ read is passed over.
 **Presets** are replaced where they lie. The old bytes go to `MY FOLLY/PRESET.JNL`, are read back, and stay until the new ones have been read back. The
 next start keeps whichever of the two is whole.
 
+**Kits** are kept over the one of their name without a rename: the new kit goes whole to `MY FOLLY/KITS/<name>.NEW` and is read back, then over
+`<name>.KIT`, and the `.NEW` goes. A power cut leaves one of the two whole. A start reads the `.NEW` when the kit itself does not read, and writes
+nothing; the next keep of that name writes the kit first if the `.NEW` is all there is of it.
+
 **The D-cache.** No line of a buffer stays in the cache while the DMA works on it, and a buffer is invalidated after a read too, because the core
 fetches ahead (the comments at the head of the driver's functions). A card lost a folder to this once: one dirty line, evicted on top of a FAT sector
 the DMA had just delivered and written back by FatFs, made three clusters in use look free.
@@ -143,7 +147,7 @@ independent reader of the image judges the result.
 - Failed, hung, rejected and late transfers: reported, and nothing is written until the card is started again. After each of 60 refused writes across a
   save, the next save works without a restart.
 - A start writes nothing, byte for byte.
-- A power cut across each save of a song, the kept work, a take and a preset (not a kit: #1532), with the sector at the cut torn, or the last acknowledged sector lost, and a second cut during the repair: no
+- A power cut across each kind of save, with the sector at the cut torn, or the last acknowledged sector lost, and a second cut during the repair: no
   save lost, and the card goes on saving. A naive save goes through the same sweep and has to lose projects, so the sweep is known to see them.
 - By hand on an earlier state, 1.2 million cuts with 22 ways of tearing and up to 8 acknowledged sectors lost: no save lost. A tear inside a sector can
   cost a refusal, and the card then needs a disk check on a computer. Tearing a whole sector of a folder or the FAT does lose saves, as said above.

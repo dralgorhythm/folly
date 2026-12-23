@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "gfx/FontBits.h"
+#include "gfx/SheetRoom.h"
 
 namespace gfx {
 
@@ -91,6 +92,7 @@ static int cornerFrom(int ry, int h, int r) {
 
 Canvas::Canvas(uint8_t* arena, size_t size) {
     unpackFonts();
+    SheetRoom::takeAll();
     const uintptr_t a = (uintptr_t)arena, aligned = (a + 7) & ~(uintptr_t)7;
     arena_ = reinterpret_cast<uint8_t*>(aligned);
     cap_ = size > aligned - a ? size - (aligned - a) : 0;
