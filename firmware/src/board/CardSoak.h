@@ -9,7 +9,7 @@
 // The card under load, on the board, for a test card only: tools/board_script.py starts it through the debug mailbox. Each round writes a file in a size and at a
 // buffer alignment picked at random, reads it back, and reads back another from earlier; now and then a project is saved and loaded, a preset saved over, a file
 // removed, and the whole file system checked again. It stops at the first thing that is wrong and leaves the card as it is, to be looked at. Writes to
-// /CATHODE/SOAK, project slot 8 and a preset called SOAK TEST. Debug builds only.
+// /MY FOLLY/SOAK, project slot 8 and a preset called SOAK TEST. Debug builds only.
 namespace board {
 
 enum class SoakError : uint32_t { None, Refused, Open, Write, Close, ReadBack, Mismatch, EarlierFile, ProjectSave, ProjectLoad, ProjectDiffers, PresetSave, Remove, CardCheck };

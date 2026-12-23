@@ -16,7 +16,7 @@ Follow `docs/INSTALL.txt`. You need the release package and your Drumboy's SD ca
 
 Worlds, effects, Starters, cards, engines, kits and presets are open collections, with more to come. To add your own, start with `CONTRIBUTING.md`.
 
-To change something, start with `docs/CHANGING.md`: what to edit for each kind of change, and the check that proves it. How a change goes in is `docs/WORKFLOW.md`.
+To change something, start with `docs/CHANGING.md`: what to edit for each kind of change, and the check that proves it. How a change goes in is `docs/WORKFLOW.md`. What has changed since Nemesis, with the numbers before and after, is `docs/IMPROVEMENTS.md`.
 
 A comment that cites `design L12` or `design 14.3` means a row of `docs/DESIGN.md`.
 

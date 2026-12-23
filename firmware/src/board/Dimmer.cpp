@@ -8,7 +8,7 @@ namespace board {
 
 Dimmer dimmer;
 
-static const char* const kFile = "CATHODE/LIGHT.TXT";
+static const char* const kFile = "LIGHT.TXT";
 constexpr uint32_t kWaveHz = 250, kTicks = 1000;   // low in the driver's range: what the light puts on the supply is then hardest to hear
 constexpr uint32_t kRestMs = 800;                  // (as Ui::kKeepMs)
 
@@ -53,7 +53,7 @@ void Dimmer::set(const app::Brightness& b) {
 
 void Dimmer::load() {
     char t[app::Brightness::kText];
-    if (!card.readIfPresent(kFile, t, sizeof(t))) return;
+    if (!card.readIfPresent(ownPath(kFile), t, sizeof(t))) return;
     now_.parse(t);
     if (on_) backlight(true);
 }
@@ -63,7 +63,7 @@ void Dimmer::keep(uint32_t now, bool busy) {
     due_ = false;   // (one try: a card that takes no writes says so at the next save, and the setting holds until the power goes)
     app::Str<app::Brightness::kText> t;
     now_.print(t);
-    card.writeText(kFile, t.c_str(), (size_t)t.size());
+    card.writeText(ownPath(kFile), t.c_str(), (size_t)t.size());
 }
 
 }  // namespace board

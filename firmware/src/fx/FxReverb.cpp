@@ -134,7 +134,7 @@ void FxReverb::set(float size01, float decaySec, float dampHz, float preMs, floa
     if (pending_ != model_) voice(pending_);
     return_ = returnLin;
     level();
-    if (fabsf(size_ - appliedSize_) < 0.004f || clearing_) return;
+    if ((fabsf(size_ - appliedSize_) < 0.004f && !plate_.resized()) || clearing_) return;
     if (pristine_) {   // nothing has played since the memory was cleared: the lines simply move
         applyLines();
         return;
@@ -179,7 +179,7 @@ void FxReverb::wake() {
     width_.snap(width_.tgt);   // (nothing was coming out: what changed while it slept is simply there)
     ret_.snap(ret_.tgt);
     inG_.snap(inG_.tgt);
-    if (fabsf(size_ - appliedSize_) > 0.0f) applyLines();
+    if (fabsf(size_ - appliedSize_) > 0.0f || plate_.resized()) applyLines();
     duckG_.snap(1.0f);
     if (pending_ != model_) {   // picked while asleep: nothing is sounding, so straight to silencing the new model's memory
         duckG_.snap(0.0f);

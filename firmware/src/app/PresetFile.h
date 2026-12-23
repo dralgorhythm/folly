@@ -15,7 +15,7 @@
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 
-// The preset library on the card (docs/PRESETS_AND_WAVETABLES.md): one small file per preset (*.PRS), the library's in /FOLLY/PRESETS and the player's in /CATHODE/PRESETS, with an INDEX.PIX that
+// The preset library on the card (docs/PRESETS_AND_WAVETABLES.md): one small file per preset (*.PRS), the library's in /FOLLY/PRESETS and the player's in /MY FOLLY/PRESETS, with an INDEX.PIX that
 // lists them (id, engine, role, voices, banks, name, file name: 64 bytes each). The firmware keeps only the index in memory and reads a preset's
 // file when it is previewed or loaded. The index is a cache of the folder: it records a fingerprint of the folder's listing (names, sizes, dates),
 // and when that no longer matches (a file was added, replaced or removed) the firmware reads the files again and rewrites it.
@@ -43,7 +43,6 @@ constexpr int kPresetVoicesMax = 5;        // a sound's voices a preset may ask 
 constexpr int kPresetSends = 3;            // DELAY, REVERB, CHORUS
 constexpr int kPresetBanks = 2;            // CATHODE's oscillators that can play a wavetable bank: OSC 1, OSC 2
 constexpr int kPresetPlace = 2;            // where a sound sits on the shelf: bright (1 dark..255), length (1 short..255); 0: no place
-constexpr const char* kPresetDir = "CATHODE/PRESETS";
 constexpr const char* kPresetIndexName = "INDEX.PIX";
 
 // What the list needs: BROWSE draws these without opening any file.
