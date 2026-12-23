@@ -264,7 +264,10 @@ __attribute__((noinline)) void squares(Voice& v, float ring, float* buf, int m) 
         }
     }
     const float a = (1.0f - ring) / (float)N, b = ring * 2.0f / (float)N;   // of each oscillator, of each pair
-    const auto held = [&] { return 1.0f - 2.0f * (a * (float)__builtin_popcount(state) + b * (float)__builtin_popcount((state ^ (state >> 1)) & kPairs)); };
+    // (one product to a sum, here and below: with two, a compiler that fuses them may choose differently at a block's end than inside it, and where
+    // the host cuts a block would move a sample)
+    const float a2 = 2.0f * a, b2 = 2.0f * b;
+    const auto held = [&] { return (1.0f - a2 * (float)__builtin_popcount(state)) - b2 * (float)__builtin_popcount((state ^ (state >> 1)) & kPairs); };
     float flat = held();
     for (int j = 0; j < m; ++j) {
         const uint32_t t = turns[j];
@@ -274,7 +277,7 @@ __attribute__((noinline)) void squares(Voice& v, float ring, float* buf, int m) 
             if (kSoft && t >> kCuts) {
                 const float c0 = t & (1u << kCuts) ? cut[0][j] : 0.0f, c1 = t & (2u << kCuts) ? cut[N > 1 && kSoft ? 1 : 0][j] : 0.0f;
                 const bool rung = (state ^ (state >> 1)) & 1u;
-                buf[j] = flat - a * ((state & 1u ? -c0 : c0) + (state & 2u ? -c1 : c1)) - b * (rung ? -(c0 + c1) : c0 + c1);
+                buf[j] = (flat - a * ((state & 1u ? -c0 : c0) + (state & 2u ? -c1 : c1))) - b * (rung ? -(c0 + c1) : c0 + c1);
                 continue;
             }
         }
@@ -298,7 +301,7 @@ void trianglePair(uint32_t* ph, const uint32_t* inc, float a, float b, const flo
     for (int j = 0; j < m; ++j) {
         p0 += i0; p1 += i1;
         const float x = wave(p0, r0), y = wave(p1, r1);
-        buf[j] += x * (a + b * y) + a * y;
+        buf[j] = (buf[j] + x * (a + b * y)) + a * y;
     }
     ph[0] = p0; ph[1] = p1;
 }
@@ -359,8 +362,7 @@ void cluster(Voice& v, const Patch& P, float noise, float* buf, int m) {
     else squares<kOsc>(v, P.ring, buf, m);
     if (noise > 0.0f) {
         uint32_t rng = v.rng;
-        const float dry = 1.0f - noise;
-        for (int j = 0; j < m; ++j) buf[j] = dry * buf[j] + noise * dsp::white(rng);
+        for (int j = 0; j < m; ++j) buf[j] += noise * (dsp::white(rng) - buf[j]);
         v.rng = rng;
     }
     if (P.hpOn) {
