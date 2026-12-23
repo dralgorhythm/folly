@@ -2340,6 +2340,7 @@ void Ui::toldLane(const Undo::Tag& t, bool again, const uint32_t* before) {
 void Ui::pressLayer(int i) {
     if (ps.mode == Mode::Mixer && ps.shift) { soloLane(i); return; }
     if (onKnock()) { if (!ps.shift) knockKey(i); else selectLane(i); return; }
+    if (ps.mode == Mode::Mixer) mixHeld_ |= (uint16_t)(1u << i);
     if (PanelState::modePlaysLanes(ps.mode)) {   // (design L9) a lane key plays its sound and selects the lane; SHIFT + key selects it silently
         if (!ps.shift) playLane(i);
         selectLane(i);
@@ -2363,7 +2364,6 @@ void Ui::pressLayer(int i) {
         stepWritten(st);
         dirty();
     } else {
-        if (ps.mode == Mode::Mixer) mixHeld_ |= (uint16_t)(1u << i);
         selectLane(i);
     }
 }
