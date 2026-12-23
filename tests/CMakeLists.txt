@@ -858,6 +858,12 @@ target_compile_definitions(lane_scope PRIVATE FX_HALF_RATE=1)
 target_compile_options(lane_scope PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_scope PRIVATE fw_dsp_float)
 add_test(NAME lane_scope COMMAND lane_scope)
+add_executable(lane_strip fx/lane_strip.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # LOW, MID, HIGH and COMP of a lane: untouched at 0, each its own part, no click, as loud as before
+target_include_directories(lane_strip PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_definitions(lane_strip PRIVATE FX_HALF_RATE=1)
+target_compile_options(lane_strip PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(lane_strip PRIVATE fw_dsp_float)
+add_test(NAME lane_strip COMMAND lane_strip)
 add_executable(mix_finish fx/mix_finish.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the mix's DRIVE, BITS and RATE, and INTO REVERB: off nothing runs, a turn never clicks
 target_include_directories(mix_finish PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(mix_finish PRIVATE FX_HALF_RATE=1)

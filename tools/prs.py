@@ -163,6 +163,9 @@ def validate(p):
         raise PresetError("unknown effect flags")
 
 
+OF_SOUND = 14   # COLOUR's values a preset file holds (engines/ColourParams.h kOfSound): those after them are the lane's
+
+
 def encode(p):
     """p: dict(id, name, cat (index), voices, banks [a, b], v (72 ints), sends [3], mask, amp, delay, reverb, chorus (8 ints each)) -> 148 bytes"""
     check_name(p["name"])
@@ -237,7 +240,7 @@ def encode_v2(p):
     b[0:4] = b"DBPR"
     b[4] = 2
     struct.pack_into("<HH", b, 6, p["id"], p["engine"])
-    b[10], b[11], b[12], b[13] = p["role"], p["voices"], len(p["v"]), len(p["colour"])
+    b[10], b[11], b[12], b[13] = p["role"], p["voices"], len(p["v"]), len(p["colour"][:OF_SOUND])
     b[14:16] = bytes(p.get("place") or (0, 0))
     nb = p["name"].encode("ascii")
     b[16:16 + len(nb)] = nb
@@ -245,7 +248,7 @@ def encode_v2(p):
     b[43] = p.get("mask", 0) | (PM_MATCHED if any(p["colour"][i] for i in (3, 9) if i < len(p["colour"])) else 0)
     for k, name in enumerate(("amp", "delay", "reverb", "chorus")):
         b[44 + 8 * k:52 + 8 * k] = bytes(p.get(name) or [0] * 8)
-    struct.pack_into(f"<{len(p['colour'])}h", b, 76, *p["colour"])
+    struct.pack_into(f"<{len(p['colour'][:OF_SOUND])}h", b, 76, *p["colour"][:OF_SOUND])
     struct.pack_into(f"<{len(p['v'])}h", b, 108, *p["v"])
     if p.get("sample"):
         sb = p["sample"].encode("ascii")

@@ -19,7 +19,7 @@ constexpr float kDb60 = 6.9078f;   // exp(-kDb60) is -60 dB: how every DECAY is 
 
 inline int nearest(float v) { return (int)floorf(v + 0.5f); }
 inline float root4(float v) { return sqrtf(sqrtf(v)); }   // a time as a distance: 1 ms and 4 s both to be seen, and a click near the top still a pixel
-inline float turns(float ms) { return log1pf(ms * 0.05f); }   // a time as an angle, 0..6: it goes on by as much each click, as the knob does (app/KnobTravel.h)
+inline float turns(float ms) { return logf(1.0f + ms * 0.05f); }   // a time as an angle, 0..6: it goes on by as much each click, as the knob does (app/KnobTravel.h)
 
 // How much is left of a fall of `decayMs`, 1..0, as the eye can follow it: a hit of 60 ms is over before the display's second frame, and what it
 // lit would only blink. So a short fall is drawn over about a quarter of a second, and a long one as it is.

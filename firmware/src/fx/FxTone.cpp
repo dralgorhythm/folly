@@ -10,9 +10,7 @@ void FxTone::prepare(float sr) {
     reset();
 }
 
-// A part's level for a knob at `db`. The parts overlap, so what a neighbour still carries fills a cut up again: a cut goes deeper than it says, 20 dB
-// for 12, and is heard as deep as it says.
-static float levelOf(float db) { return db == 0.0f ? 1.0f : dbToLin(db < 0.0f ? db * (1.0f - db * (1.0f / 18.0f)) : db); }
+static float levelOf(float db) { return db == 0.0f ? 1.0f : dbToLin(FxTone::partDb(db)); }
 
 void FxTone::set(float lowDb, float midDb, float highDb) {
     const float db[kKnobs] = {lowDb, midDb, highDb};

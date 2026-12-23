@@ -1,4 +1,5 @@
 #include <nemesis/dsp/Real.h>
+#include "core/Cold.h"
 #include <nemesis/dsp/Oversampler.h>
 
 #include <cmath>
@@ -55,7 +56,7 @@ namespace nemesis::dsp
 #endif
     }
 
-    void Oversampler::prepare (int factor)
+    DBOY_COLD void Oversampler::prepare (int factor)
     {
         factor_ = factor < 1 ? 1 : factor;
 
