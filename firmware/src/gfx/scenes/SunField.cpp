@@ -1,3 +1,5 @@
+#include <string.h>
+
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
@@ -21,6 +23,21 @@ Glide gGlide;
 
 float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 void box(Canvas& cv, float x, float y, float w, float h, uint32_t c) { cv.fill(nearest(x * kPx), nearest(y * kPx), nearest(w * kPx), nearest(h * kPx), c); }
+
+// A ring, `r` art pixels to its outer edge
+void ring(Canvas& cv, float x, float y, float r, float thick, uint32_t c) {
+    int16_t *const lo = gColumns.a, *const hi = gColumns.b;
+    const int half = (int)ceilf(r);
+    memset(gColumns.pick, 0, (size_t)(2 * half));
+    for (int side = -1; side <= 1; side += 2) {
+        for (int i = 0; i < 2 * half; ++i) {
+            const float d = (float)(i - half) + 0.5f, in = r - thick, far_ = r * r > d * d ? sqrtf(r * r - d * d) : 0.0f, near_ = in * in > d * d ? sqrtf(in * in - d * d) : 0.0f;
+            lo[i] = (int16_t)nearest((side < 0 ? y - far_ : y + near_) * kPx);
+            hi[i] = (int16_t)nearest((side < 0 ? y - near_ : y + far_) * kPx);
+        }
+        cv.columns(nearest((x - (float)half) * kPx), lo, hi, gColumns.pick, 2 * half, c, c, kPx);
+    }
+}
 
 struct Tip { float x, y, midX, midY; };
 // A stem of `n` art pixels from (x, y), bent by `turn` radians to the left at its end, more and more on its way up. As few boxes as show it.
@@ -82,11 +99,11 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
     for (int i = 3; i > 0; --i) g.dips[i] = g.dips[i - 1];   // count-ok: Glide::dips
     go(g.dips[0], to.dip, part(to.dip > g.dips[0] ? 0.10f : 0.35f));
 
-    // the sun: the lane that pushes, in its colour. Its rays shoot out with it, and FOLLOW is the glow round it: how much the flowers mind its loudness
+    // the sun: the lane that pushes, in its colour. Its rays shoot out with it, and FOLLOW is the rings round it: how much the flowers mind its loudness
     const uint32_t c = mix(g.c, g.was, nearest(255.0f * g.turned));
     const float r = 16.0f + 7.0f * g.loud, glow = 22.0f * g.follow * (0.55f + 0.45f * g.loud);
     const int cx = nearest(kSunX * kPx), cy = nearest(kSunY * kPx);
-    if (glow > 0.2f) round(cv, cx, cy, (r + glow) * kPx, (r + glow) * kPx, mix(c, 0xfcecb8, 80));
+    for (int i = 1; i <= 3 && glow > 0.2f; ++i) ring(cv, kSunX, kSunY, r + 2.0f + glow * 0.4f * (float)i, fminf(1.0f + 0.05f * glow, 2.0f), mix(c, 0xfff0b8, 110 - 25 * i));   // count-ok: three, thin
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     for (int i = 0; i < 12; ++i) {   // count-ok: rays
         const float a = (float)i * (kPi / 6.0f), s = sinf(a), k = cosf(a), tip = r + 3.0f + 16.0f * g.loud, foot = r - 1.0f, wide = 0.21f * r;
