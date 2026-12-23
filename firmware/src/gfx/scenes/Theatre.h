@@ -43,9 +43,11 @@ class Stage {
 
    private:
     void band(const uint8_t* h, int from, int rows, int x0, int x1, uint32_t c, int over = -1);   // `rows` of a ridge from `from` under its edge, where it is higher than `over`
+    void seen(int x0, int x1, uint32_t c, uint32_t lit);   // gColumns, a column an art pixel: to the frame's list, less what is hidden
     Canvas& cv_;
     int peak(int x, int h) const;   // how tall a ridge may be there: no higher than its limit, nor into the curtain at the sides
     static constexpr int kSides = 20, kBanks = 3, kStep = 2;   // the curtain's columns; what is nearer than a bank, a row for so many columns
+    static constexpr int kLand = 7;   // rows of land between two banks, at least
     uint8_t top_[kAcross], roof_[2][kSides];   // count-ok: left and right
     uint8_t near_[kBanks][kAcross / kStep];
 };
