@@ -3,6 +3,7 @@
 
 #include "gfx/Heard.h"
 #include "gfx/scenes/Shapes.h"
+#include "gfx/scenes/TheatrePlay.h"
 
 // The effects a lane's slot can hold, as places that are made of the lane's sound: low pitches at the left, high ones at the right, as tall as they are
 // loud. Each takes the effect's real values as they are and lets the picture glide there, so a click is a move and not a cut. The still part of a place
@@ -60,6 +61,16 @@ struct Pump {
     float pushDb = -90.0f;         // how loud the sun's lane is now
 };
 void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& moves, float dtMs, bool opened);
+
+// EQ, core::unit::Fountains (tools/art/fountains.py): the long pool, on MIX's stage as COMP. A jet is a pitch and stands as high as it is loud. The great
+// row in front, in the lane's colour, is the lane on show; the white one behind it is everything. A knob lifts its part of a row, and lights its valves.
+struct Eq {
+    const theatre::Player* lanes = nullptr;    // cap::kLanes of them
+    int shown = 0;
+    float all[theatre::kTones] = {}, lane[theatre::kTones] = {};   // dB: LOW, MID, HIGH
+    int turned = -1;                           // the knob being turned: 0..2 the lane's, 3..5 everything's
+};
+void fountains(Canvas& cv, const Heard& heard, const Ensemble& ten, const Eq& to, const Moves& moves);
 
 }  // namespace scenes
 }  // namespace gfx

@@ -52,6 +52,7 @@ constexpr UnitId RiceHill = 36;   // CRUSH (gfx/scenes/EffectScenes.h)
 constexpr UnitId Forge = 37;      // AMP
 constexpr UnitId CiderPress = 38; // COMP, and its cast
 constexpr UnitId SunField = 39;   // PUMP, and its cast
+constexpr UnitId Fountains = 40;  // EQ
 }  // namespace unit
 
 // The engines whose value 0 is a sample of the library (app/SampleLib.h), so projects, kits and presets carry its lasting name: the sampler, and

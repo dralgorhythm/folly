@@ -159,6 +159,26 @@ int main() {
         u.by = 3;   // PUSHED BY: the sun is another lane, its flower goes and the old one's comes
         CHECK(differs(up, p.next(true)) > 150 && differs(up, p.next(true, 60)) > 1000, "PUSHED BY moves %d art pixels", differs(up, p.next(true)));
     }
+    {
+        theatre::Player lanes[cap::kLanes];
+        for (int l = 0; l < cap::kLanes; ++l) lanes[l].c = 0xe06e3c + (uint32_t)l * 0x0c1408;
+        scenes::Eq e;
+        e.lanes = lanes;
+        e.shown = 7;
+        uint32_t at = 900000;
+        Place p("fountains", 5, [&](Canvas& cv, const Heard& h, const Moves& m) {
+            float db[cap::kLanes];
+            uint8_t sp[spectrum::kPitches];
+            for (int i = 0; i < spectrum::kPitches; ++i) sp[i] = (uint8_t)(80.0f + 30.0f * cosf((float)i * 0.05f));
+            for (float& d : db) d = h.loud() ? -20.0f : -90.0f;
+            Ensemble ten(at += 33, db, h.loud());
+            for (int l = 0; l < cap::kLanes; ++l) ten.take(l, sp);
+            scenes::fountains(cv, h, ten, e, m);
+        });
+        turnAll(p, {{"EQ-LOW", &e.lane[0], -15.0f, 15.0f}, {"EQ-MID", &e.lane[1], -15.0f, 15.0f}, {"EQ-HIGH", &e.lane[2], -15.0f, 15.0f},
+                    {"ALL-LOW", &e.all[0], -15.0f, 15.0f}, {"ALL-MID", &e.all[1], -15.0f, 15.0f}, {"ALL-HIGH", &e.all[2], -15.0f, 15.0f}});
+        CHECK(p.used < 34u * 1024u, "EQ leaves the page's own things %zu B of the list", sizeof arena - p.used);
+    }
     if (fails) printf("%d failed\n", fails);
     else printf("the effects' places: ok\n");
     return fails != 0;
