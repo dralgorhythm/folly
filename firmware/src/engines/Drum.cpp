@@ -49,6 +49,7 @@ struct Layer {
     float phase, inc, incStep;
     float env; int32_t n; uint8_t stage, burst;
     float m, mPhase; int32_t mCount;
+    float hz0, q0, oct;    // what control() last worked the pitch out from: a layer whose BEND has settled keeps it
     uint32_t rng;
     lean::Svf svf; lean::SvfCoef c;
     float decayK, decayStep;   // the patch's, or rescaled once by the DECAY listen
@@ -139,7 +140,11 @@ void control(Layer& s, const LayerPatch& p, const Patch& P, float pitchMul, floa
             default: if (--s.mCount <= 0) { s.m = white(s.rng); s.mCount = p.modN; } break;
         }
     }
-    const float hz = p.hz * pitchMul * lean::fastExp2(pitchOct + p.bendOct * bendScale * s.m);
+    constexpr float kStill = 5e-6f;   // octaves: 0.006 cents
+    const float hz0 = p.hz * pitchMul, oct = pitchOct + p.bendOct * bendScale * s.m;
+    if (!first && hz0 == s.hz0 && p.q == s.q0 && fabsf(oct - s.oct) < kStill) { s.incStep = 0.0f; return; }
+    s.hz0 = hz0; s.q0 = p.q; s.oct = oct;
+    const float hz = hz0 * lean::fastExp2(oct);
     if (isNoise(p.src)) {
         s.c = lean::svfCoef(hz, p.q, P.sr);
     } else {
@@ -190,30 +195,69 @@ void release(void*) {}   // one-shot: the envelopes end the hit
 
 float level(const void* voice) { const Voice& v = *static_cast<const Voice*>(voice); return v.active ? v.lv.value(v.vel) : 0.0f; }
 
-// The amp envelope for m samples, value then step.
+// The amp envelope for m samples, value then step: a run at a time, so a sample costs its stage's one line.
 void envBlock(Layer& s, const LayerPatch& p, float* e, int m) {
     if (s.stage == kAttack && s.n > p.attackN) s.n = (int32_t)((1.0f - s.env) * (float)p.attackN);   // (ATTACK turned down under the hit: what is left of it, at the new rate)
-    for (int j = 0; j < m; ++j) {
-        e[j] = s.env;
-        switch (s.stage) {
-            case kAttack:
-                s.env += p.attackStep;
-                if (--s.n <= 0) { s.stage = kDecay; s.env = 1.0f; }
-                break;
-            case kDecay:
-                if (p.shape == kLinear) { s.env -= s.decayStep; if (s.env <= 0.0f) { s.env = 0.0f; s.stage = kOff; } }
-                else { s.env *= s.decayK; if (s.env < kIdle) { s.env = 0.0f; s.stage = kOff; } }
-                break;
-            case kBurst:
-                s.env *= p.burstK;
-                if (--s.n <= 0) {
-                    s.env = 1.0f;
-                    if (++s.burst < kClapBursts) s.n = p.spaceN; else s.stage = kDecay;
-                }
-                break;
-            default: break;
-        }
+    int j = 0;
+    while (j < m) {
+        float env = s.env;
+        if (s.stage == kAttack || s.stage == kBurst) {
+            const int run = s.n < 1 ? 1 : (s.n < m - j ? s.n : m - j);
+            if (s.stage == kAttack) for (int k = 0; k < run; ++k) { e[j++] = env; env += p.attackStep; }
+            else for (int k = 0; k < run; ++k) { e[j++] = env; env *= p.burstK; }
+            if ((s.n -= run) <= 0) {
+                env = 1.0f;
+                if (s.stage == kBurst && ++s.burst < kClapBursts) s.n = p.spaceN; else s.stage = kDecay;
+            }
+        } else if (s.stage == kDecay) {
+            const bool line = p.shape == kLinear;
+            const float under = line ? 0.0f : kIdle;
+            const int from = j;
+            if (line) for (; j < m; ++j) { e[j] = env; env -= s.decayStep; }
+            else for (; j < m; ++j) { e[j] = env; env *= s.decayK; }
+            if (line ? env <= under : env < under) {   // it ended in here: silence from the first sample under the end
+                j = from + 1;
+                while (j < m && (line ? e[j] > under : e[j] >= under)) ++j;
+                for (; j < m; ++j) e[j] = 0.0f;
+                env = 0.0f;
+                s.stage = kOff;
+            }
+        } else for (; j < m; ++j) e[j] = env;
+        s.env = env;
     }
+}
+
+// A tone: w is the phase from its crest, -0.5 .. 0.5, so 0.25 - |w| is the wave's way up and down without a branch.
+template <bool kSineWave>
+void toneBlock(Layer& s, const float* e, float g, float* buf, int m) {
+    float w = s.phase - 0.25f, inc = s.inc;
+    if (w >= 0.5f) w -= 1.0f;
+    const float st = s.incStep;
+    if (!kSineWave) g *= 4.0f;
+    for (int j = 0; j < m; ++j) {
+        const float x = 0.25f - fabsf(w), x2 = x * x;
+        // (lean::fastSinCycles' polynomial)
+        buf[j] += g * e[j] * (kSineWave ? x * (6.28318529f + x2 * (-41.3416850f + x2 * (81.6027660f + x2 * (-76.5878660f + x2 * 39.8098860f)))) : x);
+        w += inc; w -= (float)(w >= 0.5f); inc += st;
+    }
+    w += 0.25f;
+    s.phase = w < 0.0f ? w + 1.0f : w; s.inc = inc;
+}
+
+// White noise through the layer's filter (lean::Svf): one output a loop.
+template <int kMode>
+void noiseBlock(Layer& s, const float* e, float g, float* buf, int m) {
+    const float a1 = s.c.a1, a2 = s.c.a2, a3 = s.c.a3, k = s.c.k;
+    float ic1 = s.svf.ic1, ic2 = s.svf.ic2;
+    uint32_t rng = s.rng;
+    for (int j = 0; j < m; ++j) {
+        const float x = white(rng), v3 = x - ic2;
+        const float v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
+        ic1 = 2.0f * v1 - ic1;
+        ic2 = 2.0f * v2 - ic2;
+        buf[j] += g * e[j] * (kMode == kNoiseLp ? v2 : kMode == kNoiseBp ? v1 : x - k * v1 - v2);
+    }
+    s.svf.ic1 = ic1; s.svf.ic2 = ic2; s.rng = rng;
 }
 
 void renderLayer(Layer& s, const LayerPatch& p, float g, float* buf, int m) {
@@ -221,36 +265,11 @@ void renderLayer(Layer& s, const LayerPatch& p, float g, float* buf, int m) {
     envBlock(s, p, e, m);
     g *= p.level;
     switch (p.src) {
-        case kSine: {
-            float ph = s.phase, inc = s.inc;
-            const float st = s.incStep;
-            for (int j = 0; j < m; ++j) {
-                buf[j] += g * e[j] * lean::fastSinCycles(ph);
-                ph += inc; ph -= (float)(ph >= 1.0f); inc += st;
-            }
-            s.phase = ph; s.inc = inc;
-            break;
-        }
-        case kTri: {
-            float ph = s.phase, inc = s.inc;
-            const float st = s.incStep;
-            for (int j = 0; j < m; ++j) {
-                const float t = ph < 0.25f ? 4.0f * ph : (ph < 0.75f ? 2.0f - 4.0f * ph : 4.0f * ph - 4.0f);
-                buf[j] += g * e[j] * t;
-                ph += inc; ph -= (float)(ph >= 1.0f); inc += st;
-            }
-            s.phase = ph; s.inc = inc;
-            break;
-        }
-        default: {
-            const int mode = p.src == kNoiseLp ? 0 : (p.src == kNoiseBp ? 1 : 2);
-            const float bpNorm = (mode == 1 ? s.c.k : 1.0f) * p.noiseGain;   // the SVF's band output has gain Q at the cutoff: back to unity
-            uint32_t rng = s.rng;
-            lean::Svf f = s.svf;
-            for (int j = 0; j < m; ++j) buf[j] += g * bpNorm * e[j] * f.tick(white(rng), s.c, mode);
-            s.svf = f; s.rng = rng;
-            break;
-        }
+        case kSine: toneBlock<true>(s, e, g, buf, m); break;
+        case kTri: toneBlock<false>(s, e, g, buf, m); break;
+        case kNoiseLp: noiseBlock<kNoiseLp>(s, e, g * p.noiseGain, buf, m); break;
+        case kNoiseBp: noiseBlock<kNoiseBp>(s, e, g * s.c.k * p.noiseGain, buf, m); break;   // the SVF's band output has gain Q at the cutoff: back to unity
+        default: noiseBlock<kNoiseHp>(s, e, g * p.noiseGain, buf, m); break;
     }
 }
 
@@ -285,18 +304,34 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             float buf[kCtl] = {};
             if (v.L[0].stage != kOff) renderLayer(v.L[0], P.L[0], gA, buf, m);
             if (v.L[1].stage != kOff) renderLayer(v.L[1], P.L[1], gB, buf, m);
-            float off = v.off, y = v.last, pk = 0.0f;
-            int32_t offN = v.offN;
-            for (int j = 0; j < m; ++j) {
-                y = v.dc.tick(buf[j] * v.vel, P.dcA) + off;
-                pk = fmaxf(pk, fabsf(y));
-                if (offN > 0) { off -= v.offStep; if (--offN == 0) off = 0.0f; }
-                if (buf[j] == 0.0f && offN == 0 && fabsf(v.dc.z) < 1e-6f) v.dc.z = 0.0f;   // the blocker's tail ends on a sample, not a block
-                buf[j] = y;
-                l[i + j] += y;
+            const float vel = v.vel, dcA = P.dcA;
+            float y = v.last, pk = 0.0f, z = v.dc.z;
+            if (v.offN > 0 || (v.L[0].stage == kOff && v.L[1].stage == kOff)) {   // a re-strike's fade, or the end
+                float off = v.off;
+                int32_t offN = v.offN;
+                for (int j = 0; j < m; ++j) {
+                    const float x = buf[j] * vel;
+                    z += dcA * (x - z);
+                    y = x - z + off;
+                    pk = fmaxf(pk, fabsf(y));
+                    if (offN > 0) { off -= v.offStep; if (--offN == 0) off = 0.0f; }
+                    if (buf[j] == 0.0f && offN == 0 && fabsf(z) < 1e-6f) z = 0.0f;   // the blocker's tail ends on a sample, not a block
+                    buf[j] = y;
+                    l[i + j] += y;
+                }
+                v.off = off; v.offN = offN;
+            } else {
+                for (int j = 0; j < m; ++j) {
+                    const float x = buf[j] * vel;
+                    z += dcA * (x - z);
+                    y = x - z;
+                    pk = fmaxf(pk, fabsf(y));
+                    buf[j] = y;
+                    l[i + j] += y;
+                }
             }
+            v.dc.z = z; v.last = y;
             if (r) for (int j = 0; j < m; ++j) r[i + j] += buf[j];   // a stereo caller gets the same signal (Drum is kMono)
-            v.off = off; v.offN = offN; v.last = y;
             v.ctl -= m;
             v.lv.add(pk, m);
             i += m;
@@ -319,8 +354,8 @@ DBOY_COLD float cost(const void* patch) {
         len[i] = !p.on ? 0.0f : fminf((float)(p.attackN + p.decayN + (p.shape == kMulti ? kClapBursts * p.spaceN : 0)), 0.09f * P.sr);
         most = fmaxf(most, len[i]);
     }
-    float u = 0.21f;   // the voice, the mix, the DC blocker
-    for (int i = 0; i < kBoth; ++i) u += (isNoise(P.L[i].src) ? 0.33f : P.L[i].src == kTri ? 0.28f : 0.44f) * len[i] / most;
+    float u = 0.155f;   // the voice, the mix, the DC blocker
+    for (int i = 0; i < kBoth; ++i) u += (isNoise(P.L[i].src) ? 0.2f : P.L[i].src == kTri ? 0.14f : 0.25f) * len[i] / most;
     return u;
 }
 
