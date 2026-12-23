@@ -244,6 +244,9 @@ void Ui::gestures(UiFrameState& f) const {
     songHomes(b, f.home);
 }
 
+void Ui::easedColour(int16_t* v) const {
+    ease_.to(v, engines::colour::kParams, 1u << 29 | (uint32_t)ps.sel, clock_.nowMs(), handOn(), [](int) { return false; });
+}
 bool Ui::handOn() const { constexpr uint32_t kMs = 100; return turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < kMs; }
 void Ui::heardNow(int16_t* v, int n) const {
     const Sound& so = pj_.sounds[ps.sel];
@@ -300,10 +303,12 @@ void Ui::frame(UiFrameState& f) const {
     }
     cells(f.cells);
     for (int i = 0; i < kSounds; ++i) f.voices[i] = activeVoices(i);
-    if (ps.mode == Mode::Mixer && tp_.playing) {   // fx/Duck.h's fall since its source last struck
+    const bool colour = ps.mode == Mode::Sound && (page() == kFaceColour || page() == kFaceColourDeep);
+    if ((ps.mode == Mode::Mixer || colour) && tp_.playing) {   // fx/Duck.h's fall since its source last struck
         const uint32_t at = tp_.hitAtMs[clampi(pj_.fx.comp[kFxDuckSource], 0, kLanes - 1)];
         const float rel = (float)fxReal(fxDef(FX_COMP, kFxDuckRelease), pj_.fx.comp[kFxDuckRelease]);
         if (at) f.duck = (float)fxReal(fxDef(FX_COMP, kFxDuckDepth), pj_.fx.comp[kFxDuckDepth]) * 0.01f * expf(-(float)(clock_.nowMs() - at) / rel);
+        if (constexpr uint32_t kDownMs = 120; colour && clock_.nowMs() - at < kDownMs) f.duck *= (float)(clock_.nowMs() - at) / (float)kDownMs;   // a whole surface goes under, and is not just there
     }
     if (ps.mode == Mode::Mixer)
         for (int i = 0; i < kSounds; ++i) f.level[i] = status_.laneLevel(i);
@@ -757,7 +762,10 @@ void Ui::openPlace(const ViewRow& v) {
             break;
         case Place::Fx: setMode(Mode::Fx); fxMode_.entered(); break;
         case Place::File: browseMode_.open(); setMode(Mode::Browse); break;
-        case Place::Memory: slot_ = undo_.beside.slot == kNoSlot ? cardSlots_.first() : undo_.beside.slot; setMode(Mode::ProjectM); break;   // on the song in memory
+        case Place::Memory:   // on the song in memory; a new one with work in it: on the new songs, where a save goes to an empty slot; none: on the first saved one
+            slot_ = undo_.beside.slot != kNoSlot ? undo_.beside.slot : edited() ? kNewRow : cardSlots_.first();
+            setMode(Mode::ProjectM);
+            break;
         case Place::World: worldMode_.entered(); setMode(Mode::World); break;
         case Place::Info: harmonyMode_.setFace(HarmonyMode::HARMONY); setMode(Mode::Info); break;   // face one first (design 11.2)
         case Place::Source: sourceMode_.setFace(SourceMode::SOURCE); setMode(Mode::Source); break;
@@ -1661,7 +1669,7 @@ void Ui::songTick() {
     if (s.settled != s.landed) {   // it landed: the rest of it, a piece a hold, before anything can queue a Ground or play the row
         for (int i = 0; i < songswap::kRestPieces; ++i) {
             const AudioHold hold(engine_);
-            songswap::rest(pj_, *s.other, i, s.ground < kGrounds ? s.ground : 0, s.row);
+            songswap::rest(pj_, *s.other, i, s.ground < kGrounds ? s.ground : 0, s.row, s.need);
         }
         s.settled = s.landed;
         if (n.back) songBack(n);
@@ -1703,6 +1711,7 @@ void Ui::songTick() {
         const Project& next = *s.other;   // (a song with a row plays it, from its first slot's Ground; any other loops its first Ground)
         s.row = next.rowLen > 0 && next.row[0].ground < kGrounds;
         s.ground = s.row ? next.row[0].ground : 0;
+        s.need = songNeeds(next, s.ground, s.row);
         s.back = false;
         s.posted = (uint8_t)(s.posted + 1);
         tp_.rowNext = RowNext::Loop;
@@ -2180,6 +2189,7 @@ void Ui::undoNow(bool again) {
             const AudioHold hold(engine_);
             tp_.song.ground = tp_.song.left;
             tp_.song.row = 0;   // (back on the Ground it left, looping: where in its row it was is not kept)
+            tp_.song.need = songNeeds(*tp_.song.other, tp_.song.ground < kGrounds ? tp_.song.ground : 0, false);
             tp_.song.back = true;
             tp_.song.posted = (uint8_t)(tp_.song.posted + 1);
             tp_.rowNext = RowNext::Loop;
@@ -2679,7 +2689,7 @@ bool Ui::movesBetweenSteps() const {
     constexpr uint32_t kPlaysOutMs = 4000;   // about the longest DECAY
     const Mode m = mode();
     const Place p = place();
-    if (m == Mode::World || m == Mode::Listen || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && page() == kFaceColour)) return true;
+    if (m == Mode::World || m == Mode::Listen || m == Mode::Mixer || m == Mode::Fx || (m == Mode::Sound && (page() == kFaceColour || page() == kFaceColourDeep))) return true;
     if (onSong() && songOn()) return true;                      // the light crossing the sheet
     if (m == Mode::Browse) return browseMode_.sounds() && (clock_.nowMs() - tp_.hitAtMs[sel()] < kPulseMs || clock_.nowMs() - browseMode_.heardAt() < kPulseMs);   // the ring round the sound on trial
     if (m == Mode::Source) return true;   // the world that plays the lane, or the light going from stone to stone
@@ -2701,6 +2711,12 @@ bool Ui::playsByHand() const {
 }
 
 // A kit that landed: its engine locks in the Grounds that were not playing (app/KitSwap.h).
+// What the bar line brings of the coming song's phrases: those its first Ground plays. All of them where a card could give a lane another on
+// that very line: one the row's first slot lands (here), or one on the table, which stays over the new song (the sequencer looks, on the line).
+SongNeed Ui::songNeeds(const Project& next, int ground, bool row) const {
+    if (row) for (int i = 0; i < next.nRowEvents && next.rowEvents[i].slot == 0; ++i) if (next.rowEvents[i].what.kind == core::LandKind::CardLand) return {};
+    return songswap::needs(next, ground);
+}
 // The kits a slot of the song may name: asked of the card when a song first names one (the board reads the rest of its kits then).
 void Ui::songKits() {
     if (tp_.songKit.bank) return;

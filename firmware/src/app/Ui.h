@@ -116,6 +116,7 @@ class Ui : public Panel, public ViewSource {
     void heardNow(int16_t* v, int n) const;
     uint32_t laneMs() const { return status_.laneMs(ps.sel); }
     void easedPage(int16_t* v, int page) const;   // ... a sampler's page's
+    void easedColour(int16_t* v) const;           // ... a lane's COLOUR
     void easedFx(int16_t* v, int n, int view) const;   // ... and an effect's
     gfx::page::StonesSeen& stonesSeen() const { return stones_; }
     gfx::Moves moves() const override { return moves_.at(clock_.nowMs()); }
@@ -357,6 +358,7 @@ class Ui : public Panel, public ViewSource {
     void saysLoaded(bool fellBack, int missing, int reset);     // what it says once it is in
     Str<16> leftName_;   // the song a load leaves with changes that no save holds
     void songTick();     // every pass: posts the song that waits once its samples are in, finishes the one that has landed
+    SongNeed songNeeds(const Project& next, int ground, bool row) const;
     void saysUnread(int slot);   // why that slot could not be read
     void songCalledOff();   // the one that waits gives up its bar line
     void songKits();

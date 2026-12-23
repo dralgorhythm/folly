@@ -499,7 +499,7 @@ To take a card of yours to another song, pick it on the table and press {{key:CO
 
 {{shot:project|The shelf. The demo and the new songs are at the left, your own songs are at the right.}}
 
-{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, and room for {{n:song slots}} of yours. It opens on the song you loaded last, or else on your first saved one.
+{{key:PROJECTS}} is a shelf of tapes: `DEMO`, one empty song, a new song from each of the {{word:starters}} Starters, and room for {{n:song slots}} of yours. It opens on the song you loaded last, or else on your first saved one. While a new song waits for its first save it opens on the new songs, and a save there takes an empty tape.
 
 {{knobs:PROJECTS}}
 
@@ -550,7 +550,7 @@ At the end of the shelf is `EXPORT`: turn {{knob:PROJECTS/ROW}} to the right, on
 
 {{screen:PROJECTS EXPORT|On EXPORT}}
 
-With a song on {{key:DECK}} you get the song. Without one, you get one Ground, and {{knob:PROJECTS EXPORT/EXPORTS}} picks which. A WAV is the whole mix, `STEMS` is one file for each lane, and a MIDI file holds the notes. {{key:OK}} starts, and {{key:STOP}} gives up. It is silent while it works. The files land on the card in `Export`, in a folder with the song's name.
+A WAV is the whole mix, `STEMS` is one file for each lane, and a MIDI file holds the notes. {{key:OK}} starts, and {{key:STOP}} gives up. It is silent while it works. A song with nothing on its `SONG` page comes out as one Ground, once through. The files land on the card in `Export`, in a folder with the song's name.
 
 ## show | Let it play by itself
 

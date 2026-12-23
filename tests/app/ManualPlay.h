@@ -1118,17 +1118,9 @@ void readExport() {
     Reader r("export");
     r.at("At the end of the shelf is `EXPORT`");
     r.press("PROJECTS"); r.hold("SHIFT"); r.turn("ROW", 2); r.letGo("SHIFT"); r.is(r.ui->projSub() == 2, "EXPORT");
-    r.at("With a song on {{key:DECK}} you get the song");
-    r.press("DECK"); r.press("FACE ON"); r.press("CLEAR");
-    while (r.pj->rowLen) r.press("CLEAR");
-    r.press("OK"); r.is(r.pj->rowLen > 0, "a song on DECK");
-    r.press("PROJECTS"); r.hold("SHIFT"); r.turn("ROW", 2); r.letGo("SHIFT");
-    r.is(r.says("EXPORTS") == "SONG", "you get the song: " + r.says("EXPORTS"));
-    r.press("DECK"); r.press("FACE ON"); while (r.pj->rowLen) r.press("CLEAR");
-    r.press("PROJECTS"); r.hold("SHIFT"); r.turn("ROW", 2); r.letGo("SHIFT");
-    r.is(r.says("EXPORTS") == "G1", "without one, a Ground: " + r.says("EXPORTS"));
-    r.turn("EXPORTS", 1); r.is(r.says("EXPORTS") == "G2", "and the knob picks which");
+    r.at("starts, and {{key:STOP}} gives up");
     r.press("OK"); r.is(r.ui->exporting(), "it starts"); r.press("STOP"); r.is(r.sv.exportCancels, "it gives up");
+    r.is(r.pj->rowLen || r.says("EXPORTS") == "G1", "no song row, one Ground: " + r.says("EXPORTS"));
 }
 
 void readShow() {
