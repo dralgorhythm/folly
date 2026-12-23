@@ -13,15 +13,6 @@ static_assert((int)SLOT_DELAY == (int)FX_DELAY && (int)SLOT_REVERB == (int)FX_RE
 static_assert((FX_VIEWS - 1) * FxMode::kArgStride + kFxValues - 1 <= 127, "a packed knob fits Bind::arg");
 
 namespace {
-// The desk's picks for an effect in a slot (design 12.1a): slot A shows all four, slot B the first three. The delay's MODE is its tempo division
-// (the default follows the tempo: TIME is dead there), CHARACTER sits at a fixed place on A.
-constexpr int kDeskPicks = 4;      // count-ok: slot A's knobs on the desk
-constexpr int kDeskPicksB = 3;     // count-ok: slot B's
-constexpr int8_t kPicks[SLOT_EFFECTS][kDeskPicks] = {
-    {0, 2, 3, kFxCharacter},   // DELAY: MODE, FEEDBACK, TONE, CHARACTER
-    {1, 2, 3, kFxCharacter},   // REVERB: DECAY, DAMP, PRE-DELAY, CHARACTER
-    {0, 1, 3, 4},              // CHORUS: RATE, DEPTH, FEEDBACK, WIDTH
-};
 int slotView(const Project& pj, int s) {
     const int e = pj.fx.slots[s];
     return e >= 0 && e < SLOT_EFFECTS ? e : s;   // (sanitized on load; the default order otherwise)
@@ -68,18 +59,13 @@ int FxMode::rowOff(const Project& pj, int row) {
     return row == ROW_SEND_A ? slotView(pj, 0) : row == ROW_SEND_B ? slotView(pj, 1) : row == ROW_DUCK ? (int)OFF_DUCK : row == ROW_MIX ? (int)OFF_PUNCH : -1;
 }
 
-int FxMode::deskKnobs(const Project& pj, int out[kKnobs]) {
-    const int a = slotView(pj, 0), b = slotView(pj, 1);
-    for (int i = 0; i < kDeskPicks; ++i) out[i] = pack(a, kPicks[a][i]);
-    for (int i = 0; i < kDeskPicksB; ++i) out[kDeskPicks + i] = pack(b, kPicks[b][i]);
-    out[kKnobs - 1] = pack(FX_PUNCH, kPunchAmount);
-    return kKnobs;
-}
-
 void FxMode::bindings(Bind b[8]) const {
     int k[kKnobs];
-    if (face_ == DESK) deskKnobs(p_.project(), k);
-    else rowKnobs(p_.project(), row_, k);
+    if (face_ == DESK) {
+        for (int i = 0; i < kKnobs; ++i) if (kLane[i] >= 0) setBind(b, i, LaneColour, kLane[i]);
+        return;
+    }
+    rowKnobs(p_.project(), row_, k);
     for (int i = 0; i < kKnobs; ++i) if (k[i] >= 0) setBind(b, i, FxParam, k[i]);
     if (face_ == SLOTS && row_ == ROW_DUCK) setBind(b, 1, LaneColour, engines::colour::DUCK);
 }
@@ -125,7 +111,8 @@ bool FxMode::describe(const Bind& bd, int i, Cell& c) const {
         const core::ParamDef& d = engines::colour::kParamDefs[bd.arg];
         const int s = partOf(FX_AMP), v = laneColour(bd.arg);
         const bool send = bd.arg == engines::colour::DELAY || bd.arg == engines::colour::REVERB;   // (named by what its slot holds)
-        c.label.add(send ? sendName(p_.project(), bd.arg == engines::colour::REVERB) : d.name).ch(' ').num(s + 1);
+        c.label.add(send ? sendName(p_.project(), bd.arg == engines::colour::REVERB) : d.name);
+        if (face_ == SLOTS) c.label.ch(' ').num(s + 1);
         formatDisplay(c.value, d, v);
         c.bar = travelOf(d, d.hi, v);
         c.col = kPartHex[s];
@@ -167,18 +154,24 @@ bool FxMode::describe(const Bind& bd, int i, Cell& c) const {
     return true;
 }
 
+void FxMode::turnLane(int lane, const Bind& bd, int d) {
+    const core::ParamDef& def = engines::colour::kParamDefs[bd.arg];
+    int16_t& v = p_.project().sounds[lane].colour[bd.arg];
+    v = (int16_t)turnedParam(def, def.hi, v, d);
+}
+
 bool FxMode::apply(const Bind& bd, int d) {
     if (bd.id == LaneColour) {
+        static constexpr uint8_t kRowOf[kKnobs] = {ROW_INSERT, ROW_COMP, ROW_COMP, ROW_COMP, ROW_COMP, ROW_DUCK, ROW_SEND_A, ROW_SEND_B};
+        for (int i = 0; i < kKnobs && face_ == DESK; ++i) if (kLane[i] == bd.arg) lastRow_ = kRowOf[i];   // OK opens it
         const core::ParamDef& def = engines::colour::kParamDefs[bd.arg];
-        const int v = turnedParam(def, def.hi, laneColour(bd.arg), d);
-        if (p_.lockPos() >= 0) lockTo(kLockColour + bd.arg, v);
-        else p_.project().sounds[p_.curSound()].colour[bd.arg] = (int16_t)v;
+        if (p_.lockPos() >= 0) lockTo(kLockColour + bd.arg, turnedParam(def, def.hi, laneColour(bd.arg), d));
+        else turnLane(p_.curSound(), bd, d);
         return true;
     }
     if (bd.id != FxParam) return false;
     const int view = viewOf(bd.arg), idx = indexOf(bd.arg);
     Project& pj = p_.project();
-    if (face_ == DESK) lastRow_ = view == FX_PUNCH ? ROW_MIX : view == slotView(pj, 1) ? ROW_SEND_B : ROW_SEND_A;   // OK opens it
     const int pos = p_.lockPos();
     if (pos >= 0) {   // the step's own: held for the step, then the project's value is back
         const int lkey = lockKey(bd.arg);

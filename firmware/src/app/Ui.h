@@ -170,6 +170,8 @@ class Ui : public Panel, public ViewSource {
     int handCursor() const { return tableMode_.cursor(); }   // TABLE: the hand slot picked
     int harmonySlot() const { return harmonyMode_.slot(); }   // HARMONY: the progression's slot cursor
     int fxLaneDuck() const { return fxMode_.laneColour(engines::colour::DUCK); }   // the lane's DUCK as FX's DUCK row shows it
+    int fxLaneColour(int param) const { return fxMode_.laneColour(param); }   // ... and any of its COLOUR, an open step's lock over it
+    bool onLaneFx() const { return ps.mode == Mode::Fx && fxMode_.face() == FxMode::DESK; }
     int fxRow() const { return fxMode_.row(); }       // FX SLOTS: the row on show (FxMode::Row)
     // THROW (design 12.2, T24): the lanes thrown into send slot `slot`, a bit per lane (held or latched)
     uint32_t thrown(int slot) const { return slot >= 0 && slot < cap::kSendSlots ? throws_.held[slot] | throws_.latch[slot] : 0; }

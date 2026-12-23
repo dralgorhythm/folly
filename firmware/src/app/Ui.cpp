@@ -233,7 +233,7 @@ void Ui::gestures(UiFrameState& f) const {
     f.group = mixGroup();
     int more = -1;
     for (int l = 0; l < kLanes; ++l) more += f.group >> l & 1;
-    for (int i = 0; f.group && i < kMixLaneKnobs; ++i) f.cells[i].label.add(" +").num(more);   // LEVEL 1 +2: lane 1 and two others
+    for (int i = 0; f.group && ps.mode == Mode::Mixer && i < kMixLaneKnobs; ++i) f.cells[i].label.add(" +").num(more);   // LEVEL 1 +2: lane 1 and two others
     const bool held = fillHold_ != FH_NONE || energy != rest;   // from the press: it climbs (or drains) from rest to the bar line
     for (int i = 0; i < 8; ++i) {   // count-ok: the eight knobs
         f.home[i] = homeBar(b[i]);
@@ -307,13 +307,14 @@ void Ui::frame(UiFrameState& f) const {
     cells(f.cells);
     for (int i = 0; i < kSounds; ++i) f.voices[i] = activeVoices(i);
     const bool colour = ps.mode == Mode::Sound && (page() == kFaceColour || page() == kFaceColourDeep);
-    if ((ps.mode == Mode::Mixer || colour) && tp_.playing) {   // fx/Duck.h's fall since its source last struck
+    const bool laneFx = onLaneFx();
+    if ((ps.mode == Mode::Mixer || colour || laneFx) && tp_.playing) {   // fx/Duck.h's fall since its source last struck
         const uint32_t at = tp_.hitAtMs[clampi(pj_.fx.comp[kFxDuckSource], 0, kLanes - 1)];
         const float rel = (float)fxReal(fxDef(FX_COMP, kFxDuckRelease), pj_.fx.comp[kFxDuckRelease]);
         if (at) f.duck = (float)fxReal(fxDef(FX_COMP, kFxDuckDepth), pj_.fx.comp[kFxDuckDepth]) * 0.01f * expf(-(float)(clock_.nowMs() - at) / rel);
         if (constexpr uint32_t kDownMs = 120; colour && clock_.nowMs() - at < kDownMs) f.duck *= (float)(clock_.nowMs() - at) / (float)kDownMs;   // a whole surface goes under, and is not just there
     }
-    if (ps.mode == Mode::Mixer)
+    if (ps.mode == Mode::Mixer || laneFx)
         for (int i = 0; i < kSounds; ++i) f.level[i] = status_.laneLevel(i);
     if (ps.mode == Mode::Listen)
         for (int i = 0; i < cap::kListenPoints; ++i) f.listen[i] = status_.listenOut(curSound(), i);
@@ -400,7 +401,7 @@ void Ui::songHomes(const Bind b[8], float home[8]) const {   // count-ok: the ei
 }
 uint16_t Ui::mixGroup() const {
     const uint16_t all = (uint16_t)(mixHeld_ | 1u << ps.sel);
-    return ps.mode == Mode::Mixer && mixHeld_ && all != 1u << ps.sel ? all : 0;
+    return (ps.mode == Mode::Mixer || onLaneFx()) && mixHeld_ && all != 1u << ps.sel ? all : 0;
 }
 
 // Where each knob goes when the cards that hold its value lift; -1: none does. (An open lock shows the step's value, which no card moves.)
@@ -601,7 +602,7 @@ void Ui::turn(int enc, int detents) {
     const bool lists = ps.mode == Mode::Sound && isDescFace(ps.page) && soundMode_.descKnob(ps.page, enc, list) && list.def->show == core::Display::List;
     const int was = lists ? soundMode_.descShown(list) : 0;
     // held TEMP keeps what the turn moved, to put it back on release (a setup move, tempo or a MODEL, is not TEMP's: it stays)
-    const Temp::Edit took = tempTurn(&b[enc], detents * coarse, nullptr, enc < kMixLaneKnobs ? mixGroup() : 0);
+    const Temp::Edit took = tempTurn(&b[enc], detents * coarse, nullptr, enc < kMixLaneKnobs || onLaneFx() ? mixGroup() : 0);
     if (took == Temp::Taken && c.bar >= 0.0f && homeCount_ < cap::kTempEdits && !homeOf(b[enc]))
         homes_[homeCount_++] = {b[enc], ps.mode, (int8_t)face(), (int8_t)ps.sel, c.bar < 1.0f ? c.bar : 1.0f};
     if (lists) pictureLater(enc, was);
@@ -633,7 +634,9 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
         apply(*bd, d);
         Bind other = *bd;
         for (int l = 0; l < kLanes; ++l)
-            if (l != ps.sel && group >> l & 1) { other.arg = (decltype(other.arg))l; apply(other, d); }
+            if (l == ps.sel || !(group >> l & 1)) continue;
+            else if (onLaneFx()) fxMode_.turnLane(l, other, d);
+            else { other.arg = (decltype(other.arg))l; apply(other, d); }
     };
     const bool song = songOn();
     if (song) hand_.before(undo_.opened());
@@ -2338,7 +2341,10 @@ void Ui::toldLane(const Undo::Tag& t, bool again, const uint32_t* before) {
 void Ui::pressLayer(int i) {
     if (ps.mode == Mode::Mixer && ps.shift) { soloLane(i); return; }
     if (PanelState::modePlaysLanes(ps.mode)) {   // (design L9) a lane key plays its sound and selects the lane; SHIFT + key selects it silently
-        if (!ps.shift) playLane(i);
+        if (!ps.shift) {
+            playLane(i);
+            if (onLaneFx()) mixHeld_ |= (uint16_t)(1u << i);
+        }
         selectLane(i);
         return;
     }

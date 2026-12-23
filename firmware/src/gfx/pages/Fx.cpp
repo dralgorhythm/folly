@@ -1,6 +1,7 @@
 #include "gfx/WaveScratch.h"
 #include "views/WorldView.h"
 #include "gfx/pages/FxPicture.h"
+#include "gfx/pages/LaneFx.h"
 
 namespace gfx::page {
 
@@ -43,33 +44,6 @@ static bool ducks(const Project& pj) {
     return any && pj.fx.comp[kFxDuckDepth] > 0;
 }
 
-static void drawFxDesk(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    const Project& pj = ui.project();
-    const int gy = 148, gh = 176, gw = 442;   // the two slots side by side, the lanes and PUNCH under them
-    for (int s = 0; s < cap::kSendSlots; ++s) {
-        Text t;
-        slotTitle(t, pj, s);
-        drawTitled(cv, ui, f, clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1), {32 + s * (gw + 12), gy, gw, gh}, s ? kInk : acc, t.c_str());
-    }
-    // every lane's two sends (its COLOUR), the lane on screen lit; a thrown lane's bar is full and outlined
-    const int ly = gy + gh + 12, lh = 438 - ly, cw = 716 / kLanes;
-    for (int p = 0; p < kLanes; ++p) {
-        const int x = 32 + p * cw;
-        if (p == ui.part()) cv.fill(x + 2, ly, cw - 4, lh, kPartHex[p], 28, 5);
-        Str<4> no;
-        no.num(p + 1);
-        cv.text(F::kDisplay600_16, x + cw / 2, ly + 6, no.c_str(), kPartHex[p], Align::Center);
-        for (int s = 0; s < cap::kSendSlots; ++s) {
-            const bool th = (ui.thrown(s) >> p) & 1u;
-            const int val = th ? 127 : app::sendOf(pj, p, s), bx = x + cw / 2 - 15 + s * 18, bh = lh - 36, by = ly + 30;
-            cv.fill(bx, by, 12, bh, kStepOff, 255, 3);
-            if (val) cv.fill(bx, by + bh - jr(bh * val / 127.0), 12, jr(bh * val / 127.0), s ? kInk : acc, th ? 255 : 200, 3);
-            if (th) cv.stroke(bx - 2, by - 2, 16, bh + 4, 2, kWarn, false, 255, 4);
-        }
-    }
-    drawTitled(cv, ui, f, FX_PUNCH, {760, ly, 168, lh}, acc, "PUNCH");
-}
-
 // DUCK's row: which lane presses which, and how far
 static void drawDuckRow(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     const Project& pj = ui.project();
@@ -87,7 +61,8 @@ static void drawDuckRow(Canvas& cv, const Ui& ui, const UiFrameState& f) {
 
 const Backdrop* fxBackdrop(const Ui& ui) {
     static constexpr core::UnitId kUnits[SLOT_EFFECTS] = {core::unit::FxDelay, core::unit::FxReverb, core::unit::FxChorus};
-    if (ui.mode() != Mode::Fx || ui.face() != FxMode::SLOTS || ui.fxRow() == FxMode::ROW_SETUP) return nullptr;
+    if (ui.face() == FxMode::DESK) return views::backdropOf(core::unit::EveningLake);
+    if (ui.fxRow() == FxMode::ROW_SETUP) return nullptr;
     if (ui.fxRow() != FxMode::ROW_SEND_A && ui.fxRow() != FxMode::ROW_SEND_B) return byNight(views::backdropOf(ui.project().sounds[ui.part()].engine));
     return views::backdropOf(kUnits[clampi(ui.project().fx.slots[ui.fxRow() == FxMode::ROW_SEND_B], 0, SLOT_EFFECTS - 1)]);
 }
@@ -138,6 +113,7 @@ static void drawFxSlots(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
 }
 
 void drawFx(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    if (ui.face() == FxMode::DESK) drawLaneFx(cv, ui, f);
     static const char* const kFaces[] = {"DESK", "SLOTS"};
     const int face = ui.face();
     if (ui.lockOpen()) {   // a step's lock: every knob locks that may (X10b), held for the step
@@ -146,15 +122,23 @@ void drawFx(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         h.add("STEP ").num(ui.lockIdx() + 1).add(" LOCK" GLYPH_DOT "LANE ").num(ui.part() + 1);
         cv.text(F::kDisplay700_22, 32, 99, h.c_str(), kLock, Align::Left, 35);
     } else {
-        if (fxBackdrop(ui)) cv.fill(784, 93, 164, 38, 0x0c0e18, 150, 6);
-        drawTabs(cv, 944, 97, kFaces, 2, face, acc);   // count-ok: the two faces
-        Str<24> h;
+        if (face == FxMode::SLOTS) {
+            if (fxBackdrop(ui)) cv.fill(784, 93, 164, 38, 0x0c0e18, 150, 6);
+            drawTabs(cv, 944, 97, kFaces, 2, face, acc);   // count-ok: the two faces
+        }
+        Str<40> h;
         h.add("LANE ").num(ui.part() + 1);
+        if (face == FxMode::DESK) {
+            const Sound& so = ui.project().sounds[ui.part()];
+            int more = 0;
+            for (int l = 0; l < kLanes; ++l) more += l != ui.sel() && f.group >> l & 1;
+            if (more) h.add(" AND ").num(more).add(" MORE");
+            else if (const char* name = samplerOf(ui.project(), ui.part()) ? "" : soundName(so.engine, so.preset, so.role); *name) h.add(GLYPH_DOT).add(name);
+        }
         if (fxBackdrop(ui)) cv.fill(20, 95, 24 + Canvas::measure(F::kDisplay700_22, h.c_str(), 35), 32, 0x0c0e18, 150, 6);   // the place behind may be pale
         cv.text(F::kDisplay700_22, 32, 99, h.c_str(), kPartHex[ui.part()], Align::Left, 35);
     }
-    if (face == FxMode::DESK) drawFxDesk(cv, ui, f, acc);
-    else drawFxSlots(cv, ui, f, acc);
+    if (face == FxMode::SLOTS) drawFxSlots(cv, ui, f, acc);
 }
 
 }  // namespace gfx::page
