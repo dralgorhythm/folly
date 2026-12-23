@@ -15,9 +15,9 @@ anyway. The times are the T1 jobs' own; when they drift more than a minute apart
 """
 import os, re, sys
 
-CONTENT = ["films", "fuzz_midi", "fuzz_project", "long_play", "play_race", "pool_peaks", "project_file_v10", "scenes", "storage", "take", "text_fit", "undo_sweep"]
-AUDIO = ["app", "audio", "audio_golden", "audio_golden_fw", "bank_preset", "chord_sound", "engine_exact", "input_queue", "lcd", "mix_pages",
-         "mover_lanes", "performers", "round", "song_change", "starter_level", "theatre"]
+CONTENT = ["fuzz_midi", "fuzz_project", "long_play", "play_race", "pool_peaks", "project_file_v10", "storage", "take", "text_fit", "undo_sweep"]
+AUDIO = ["app", "audio", "audio_golden", "audio_golden_fw", "bank_preset", "chord_sound", "engine_exact", "films", "input_queue", "lcd", "mix_pages",
+         "mover_lanes", "performers", "round", "scenes", "song_change", "starter_level", "theatre"]
 MEASURING = ["bake_banks", "card_kit", "preset_lab"]   # what measure_sounds runs: a program one of its tools starts is named here
 STEPS = MEASURING + ["phrase_card", "web_state"]   # what the steps after the tests run
 NAMED = {"content": CONTENT, "audio": AUDIO}
@@ -36,6 +36,7 @@ def tests_of(build):
 
 def split(tests, programs):
     """({part: programs to build}, the tests or programs named here that are gone)"""
+    assert not set(CONTENT) & set(AUDIO), "a test is in one part"
     gone = [n for names in NAMED.values() for n in names if n not in tests] + [p for p in STEPS if p not in programs]
     used = {part: {p for t in names for p in tests.get(t, set()) & programs} for part, names in NAMED.items()}
     used["sounds"] = programs & set(MEASURING)
