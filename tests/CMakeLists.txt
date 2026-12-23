@@ -456,6 +456,12 @@ target_include_directories(stones_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fi
 target_compile_options(stones_test PRIVATE -Wall -Wextra)
 add_test(NAME stones COMMAND stones_test)
 
+# The paper theatre the effects are shown on (gfx/scenes/Theatre.h), and the spectrum its ridges are (gfx/Spectrum.h).
+add_executable(theatre_test app/test_theatre.cpp ../firmware/src/gfx/Spectrum.cpp ../firmware/src/gfx/Heard.cpp ../firmware/src/gfx/Ensemble.cpp ../firmware/src/gfx/Moves.cpp ../firmware/src/gfx/scenes/Theatre.cpp ../firmware/src/gfx/scenes/TheatrePlay.cpp ../firmware/src/gfx/scenes/Shapes.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/FontBits.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
+target_include_directories(theatre_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(theatre_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME theatre COMMAND theatre_test)
+
 # A set's big moments (gfx/Moments.h): nothing jumps or blinks, and each comes once.
 add_executable(moments_test app/test_moments.cpp ../firmware/src/gfx/Moments.cpp)
 target_include_directories(moments_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -468,6 +474,13 @@ target_include_directories(scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fi
 with_engines(scenes_test)
 target_compile_options(scenes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME scenes COMMAND scenes_test)
+
+# A quick turn on MIX goes further (firmware/src/app/QuickTurn.h): turned through the board's own knob reader, at a hand's speeds.
+add_executable(quick_turn_test app/test_quick_turn.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(quick_turn_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(quick_turn_test)
+target_compile_options(quick_turn_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME quick_turn COMMAND quick_turn_test)
 
 # The pages beside MIX: their faces, every knob, MODEL, TIME, RESET and the lane's share
 add_executable(mix_pages_test app/test_mix_pages.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
@@ -535,15 +548,19 @@ target_compile_options(card_kit PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # whatever reads them. Outside this build, tools/card_files.py asks for them. The tools write .made, the list of what they made, last.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(_repo ${CMAKE_CURRENT_SOURCE_DIR}/..)
+set(_card_python ${Python3_EXECUTABLE})
+if(DEFINED ENV{SLICES})   # one slice of the build (tools/ccache_slice.sh) links nothing, so there is no tool here to run
+  set(_card_python true)
+endif()
 file(GLOB _pack_tags CONFIGURE_DEPENDS ${_repo}/content/packs/*/Sample/*/TAGS.TXT)
 add_custom_command(OUTPUT ${_repo}/content/made/kits/.made
-    COMMAND ${CMAKE_COMMAND} -E env CARD_KIT=$<TARGET_FILE:card_kit> PRESET_LAB=$<TARGET_FILE:preset_lab> ${Python3_EXECUTABLE} ${_repo}/tools/card_kits.py gen
+    COMMAND ${CMAKE_COMMAND} -E env CARD_KIT=$<TARGET_FILE:card_kit> PRESET_LAB=$<TARGET_FILE:preset_lab> ${_card_python} ${_repo}/tools/card_kits.py gen
     DEPENDS card_kit preset_lab ${_repo}/content/kits/card.json ${_repo}/content/kits/factory.json ${_repo}/content/deck/cards.json ${_repo}/content/engines/presets.json
             ${_repo}/content/phrases/factory.json ${_pack_tags} ${_repo}/tools/card_kits.py ${_repo}/tools/starters.py ${_repo}/tools/engine_presets.py
             ${_repo}/tools/phrase_level.py ${_repo}/tools/kept.py ${_repo}/tools/prs.py ${_repo}/tools/sound_places.py
     VERBATIM)
 add_custom_command(OUTPUT ${_repo}/content/made/phrases/.made
-    COMMAND ${CMAKE_COMMAND} -E env PHRASE_CARD=$<TARGET_FILE:phrase_card> ${Python3_EXECUTABLE} ${_repo}/tools/phrases.py card
+    COMMAND ${CMAKE_COMMAND} -E env PHRASE_CARD=$<TARGET_FILE:phrase_card> ${_card_python} ${_repo}/tools/phrases.py card
     DEPENDS phrase_card ${_repo}/content/phrases/factory.json ${_repo}/content/deck/cards.json ${_repo}/tools/phrases.py
     VERBATIM)
 add_custom_target(card_kit_files DEPENDS ${_repo}/content/made/kits/.made)

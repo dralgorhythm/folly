@@ -67,7 +67,7 @@ const SessionRun kK4[] = {
     {"stress split", 520, SessionScene::Stress, 0, LoadNone, 60, 4000},
     {"demo v0 gov", 520, SessionScene::DemoV0, 1, LoadNone, 40, 4000},
     {"plate only", 520, SessionScene::Stress, 0, LoadNone, 60, 4000, FxReverbOnly},     // #361: PLATE's cost as built
-    {"plate cached", 520, SessionScene::Stress, 0, LoadNone, 60, 4000, FxReverbShort},  // its ring folded to 16 KB: the gap is the misses
+    {"plate cached", 520, SessionScene::Stress, 0, LoadNone, 60, 4000, FxReverbShort},  // (its ring was folded to 16 KB then. The gap was not all of the misses: the rest of the block emptied the cache each time. FxPlate has no such probe now)
 };
 // K5: DEMO V0 played by hand (the play-along on the run sheet); the log is written at the person's STOP, or after 15 minutes
 const SessionRun kK5[] = {
@@ -184,12 +184,17 @@ const SessionRun kK11[] = {
 // K12: up to four builds of one commit, and each plays only what its question needs. The first plays by hand, then everything the card has to answer.
 const SessionRun kK12[] = {
     {"play by hand", 520, SessionScene::Kept, 1, LoadByHand, 3600, 4000},
+    {"demo full gov", 520, SessionScene::DemoFull, 1, LoadNone, 60, 4000},
     {"full mix gov", 520, SessionScene::Stress, 1, LoadBrowse, 60, 4000, FxFull},
     {"voices gov", 520, SessionScene::StressVoices, 1, LoadNone, 60, 4000},
     {"presets full mix", 520, SessionScene::Presets, 1, LoadNone, 60, 4000, FxFull},
     {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
     {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
     {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
+    {"vending", 520, SessionScene::Demo, 0, LoadNone, 60, 4000, FxPlain, SessionParts::Vending},   // the two heaviest songs that ship, without the governor and with it
+    {"mirror", 520, SessionScene::Demo, 0, LoadNone, 60, 4000, FxPlain, SessionParts::Mirror},
+    {"vending gov", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Vending},
+    {"mirror gov", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Mirror},
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
     {"engine views", 520, SessionScene::Engines, 1, LoadViews, 900, 4000},
 };

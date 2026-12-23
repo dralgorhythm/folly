@@ -166,7 +166,7 @@ int knobOf(const std::string& label) {
 }
 std::string says(int knob) { Cell c[8]; cells(c); return c[knob].value.c_str(); }
 void click(int knob, int way) {
-    wb_turn(knob, way);
+    W->ui->turn(knob, way);   // (a script counts values: a quick hand on MIX would go further, app/QuickTurn.h)
     gFilm.event("\"n\"," + std::to_string(knob) + "," + std::to_string(way));
     run(kClickS);
 }

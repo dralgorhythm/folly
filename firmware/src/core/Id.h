@@ -51,7 +51,8 @@ constexpr UnitId LaneDelay = 35;   // fx/lane/Delay.cpp: an effect a lane holds 
 constexpr UnitId LaneRoom = 36;
 constexpr UnitId LaneChorus = 37;
 constexpr UnitId LaneCrush = 38;
-constexpr UnitId Porch = 40;   // as Evening (gfx/KnockFace.cpp)
+constexpr UnitId Theatre = 39;  // the paper theatre, where effects are shown (gfx/scenes/Theatre.h)
+constexpr UnitId Porch = 40;   // as Evening, its other side (gfx/KnockFace.cpp)
 }  // namespace unit
 
 // The engines whose value 0 is a sample of the library (app/SampleLib.h), so projects, kits and presets carry its lasting name: the sampler, and

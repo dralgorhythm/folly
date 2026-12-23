@@ -26,8 +26,10 @@
 // that fails is skipped.
 namespace app {
 
-constexpr int kPresetSize = 256;           // a version 2 file: what the firmware writes
-constexpr int kPresetMaxBytes = kPresetSize;   // the largest preset file of either version
+constexpr int kPresetSize = 256;           // a version 2 file: what the firmware writes for a sound with no movers of its own
+constexpr int kPresetMoving = 320;         // ... and for one with some: the same, its movers before the CRC (W100)
+constexpr int kPresetMaxBytes = kPresetMoving;
+constexpr bool presetSizeOk(uint32_t n) { return n == (uint32_t)kPresetSize || n == (uint32_t)kPresetMoving; }
 constexpr int kPresetIndexHeader = 16;
 constexpr int kPresetIndexEntry = 64;
 constexpr int kPresetIndexVersion = 4;
@@ -71,6 +73,8 @@ struct PresetRecord {
     uint8_t send[kPresetSends];            // DELAY, REVERB, CHORUS sends (loading sets COLOUR's DELAY and REVERB from these)
     uint8_t mask;                          // PM_*: which of the effect settings below the preset carries, and PM_LEVEL
     uint8_t amp[kFxParams], delay[kFxParams], reverb[kFxParams], chorus[kFxParams];
+    Mover movers[cap::kMovers];            // the sound's own (ofSound); the rest OFF
+    bool moves() const { for (const Mover& m : movers) if (ofSound(m)) return true; return false; }
 };
 enum : uint8_t { PM_DELAY = 1, PM_REVERB = 2, PM_CHORUS = 4, PM_AMP = 8, PM_ALL = 15,
                  PM_LEVEL = 16,
@@ -194,7 +198,8 @@ inline void presetColourDefaults(PresetRecord& r) {
 // reverb[8], chorus[8], COLOUR int16[16], values int16[72], CRC-32. A value or COLOUR entry past its count (a file older than an appended
 // parameter) takes its default; every value is brought into its ParamDef's range. An engine that plays a sample (playsSample) keeps the lasting
 // name of a card sample after its values, zero-ended: another card numbers its samples its own way. Its value 0 is then the built-in sample
-// that plays where the card lacks it.
+// that plays where the card lacks it. A sound that moves by itself is 64 bytes longer: at 252 its movers' count and the bytes of one, then each
+// (source, target, start, follow, depth, rate, skew, phase, fade), zeros to the CRC-32 in the last four.
 constexpr int kPresetOffPlace = 14, kPresetOffName = 16, kPresetOffSends = 40, kPresetOffFx = 44, kPresetOffColour = 76;
 constexpr int kPresetOffValues = kPresetOffColour + 2 * cap::kColourParams;
 static_assert(kPresetOffValues + 2 * cap::kSoundParams + 4 == kPresetSize, "the version 2 layout fills its 256 bytes");
@@ -220,9 +225,23 @@ inline void presetFromOldSynth(PresetRecord& r, const int16_t* old) {
     r.mask |= PM_LEVEL;   // (its pan is not kept: a preset never moves its lane's)
 }
 
+constexpr int kPresetOffMovers = kPresetSize - 4, kPresetMoverBytes = 14;
+static_assert(kPresetOffMovers + 2 + cap::kMovers * kPresetMoverBytes + 4 <= kPresetMoving, "a preset's movers fit");
+inline void presetMoversIn(const uint8_t* d, PresetRecord& r) {
+    const int n = d[0], each = d[1];
+    if (each < kPresetMoverBytes || 2 + n * each > kPresetMoving - kPresetSize) return;
+    for (int i = 0; i < n && i < cap::kMovers; ++i) {
+        const uint8_t* p = d + 2 + i * each;
+        const auto at = [&](int k) { return (int16_t)presetRd16(p + k); };
+        Mover m = {p[0], p[1], p[2], p[3], at(4), at(6), at(8), (uint16_t)at(10), (uint16_t)at(12)};
+        sanitize(m);
+        if (ofSound(m)) r.movers[i] = m;
+    }
+}
+
 inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) {
-    if (n != (size_t)kPresetSize) return PresetParse::Size;
-    if (presetCrc(d, kPresetSize - 4) != presetRd32(d + kPresetSize - 4)) return PresetParse::Crc;
+    if (!presetSizeOk((uint32_t)n)) return PresetParse::Size;
+    if (presetCrc(d, n - 4) != presetRd32(d + n - 4)) return PresetParse::Crc;
     PresetRecord r;
     memset(&r, 0, sizeof(r));
     r.id = presetRd16(d + 6);
@@ -266,20 +285,21 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     }
     r.mask &= (uint8_t)~PM_MATCHED;
     presetFxIn(d + kPresetOffFx, r);
+    if (n == (size_t)kPresetMoving) presetMoversIn(d + kPresetOffMovers, r);
     presetBanksOf(r);
     out = r;
     return PresetParse::Ok;
 }
 
 inline PresetParse parsePresetFile(const uint8_t* d, size_t n, PresetRecord& out) {
-    if (n != (size_t)kPresetSize) return PresetParse::Size;
+    if (!presetSizeOk((uint32_t)n)) return PresetParse::Size;
     if (memcmp(d, "DBPR", 4) != 0) return PresetParse::Magic;
     if (d[5] != 0) return PresetParse::Version;
     if (d[4] == 2) return parsePresetV2(d, n, out);
     return PresetParse::Version;
 }
 
-// A record as a version 2 file. The value and COLOUR counts are the engine's own.
+// A record as a version 2 file, but for its movers (presetFileOf). The value and COLOUR counts are the engine's own.
 inline void encodePresetFile(const PresetRecord& r, uint8_t out[kPresetSize]) {
     memset(out, 0, kPresetSize);
     memcpy(out, "DBPR", 4);
@@ -309,6 +329,26 @@ inline void encodePresetFile(const PresetRecord& r, uint8_t out[kPresetSize]) {
         static_assert(2 * (cap::kSoundParams - 40) >= kPresetSampleMax + 1, "the name fits after 40 values");
     }
     presetWr32(out + kPresetSize - 4, presetCrc(out, kPresetSize - 4));
+}
+
+// The whole file, and its size.
+inline size_t presetFileOf(const PresetRecord& r, uint8_t out[kPresetMoving]) {
+    encodePresetFile(r, out);
+    if (!r.moves()) return kPresetSize;
+    memset(out + kPresetOffMovers, 0, (size_t)(kPresetMoving - kPresetOffMovers));
+    uint8_t* p = out + kPresetOffMovers;
+    *p++ = cap::kMovers;
+    *p++ = kPresetMoverBytes;
+    for (const Mover& m : r.movers) {
+        const uint8_t head[] = {m.source, m.target, m.start, m.follow};
+        memcpy(p, head, sizeof head);
+        uint8_t* at = p + sizeof head;
+        const int rest[] = {m.depth, m.rate, m.skew, m.phase, m.fade};
+        for (const int v : rest) { presetWr16(at, (uint16_t)v); at += sizeof(uint16_t); }
+        p += kPresetMoverBytes;
+    }
+    presetWr32(out + kPresetMoving - 4, presetCrc(out, kPresetMoving - 4));
+    return kPresetMoving;
 }
 
 // ---- the index: a header ("DBPX", version 4, count, the folder's fingerprint), the entries (id, role, voices, banks, name[22], file[32], engine,

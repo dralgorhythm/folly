@@ -89,6 +89,7 @@ static void dearestPresets(app::Project& pj) {
         app::Sound& s = pj.sounds[lane++];
         const bool ok = app::presetLoad(id) && s.engine == app::presetEngine(id) && app::applyPresetSound(s.engine, s.params, s.colour, id, &s.trim);
         if (!ok) { ++gPresetsMissing; continue; }
+        app::applyPresetMovers(s.movers, id);
         s.preset = (int16_t)id;
         s.voices = (uint8_t)app::presetVoices(id);
     }
@@ -313,7 +314,15 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     if (gRun->parts != SessionParts::None && gS->settled) {
         const bool over = gS->parts.step(*ui, *project, transport, now);
         if (over) partLine(now);
-        if (gS->parts.started()) partOpens(now);
+        if (gS->parts.started()) {
+            partOpens(now);
+            if (gRun->parts == SessionParts::Vending || gRun->parts == SessionParts::Mirror) {   // one song: the run's split is that song's, without its loading
+                sec0 = instrument.sectionCycles();
+                gS->fx0 = instrument.effects().cycles();
+                instrument.resetWorstBlock();
+                instrument.resetSequencerWorst();
+            }
+        }
         partsDone = gS->parts.done();
         if (partsDone && gS->partMax > audioEngine.stats.max) audioEngine.stats.max = gS->partMax;   // the run's block says the run's worst
     }

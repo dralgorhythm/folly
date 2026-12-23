@@ -12,7 +12,8 @@ class PartTour {
     // Songs: the demo and the dearest Starters with every lane on, FILL held for the second half. Chords: long tails on one lane, then two, up to six.
     // Moves: what a player does in the middle of a song that costs the most, first on the full mix, then on the demo.
     // AtOnce: every knob a song can hold gliding on ten busy lanes, then the MORPH pedal sweeping as many again as TEMP can hold: the dearest a player can ask for.
-    enum Kind : uint8_t { Songs, Chords, Moves, AtOnce };
+    // Vending, Mirror: the two heaviest Starters, every lane on; one song a run, so the run's split by lane and effect is that song's.
+    enum Kind : uint8_t { Songs, Chords, Moves, AtOnce, Vending, Mirror };
     explicit PartTour(Kind k) : kind_(k) {}
     static int count(Kind k);
 
