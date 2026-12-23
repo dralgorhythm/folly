@@ -343,7 +343,10 @@ bool SlotPages::apply(const Bind& b, int d) {
         return true;
     }
     if (p_.lockOpen()) return true;
-    if (visits(b.id)) open();
+    if (visits(b.id)) {
+        open();
+        if (b.id == Effect || (b.id != Place && !pick_.came(placeOf(record().effect)))) p_.undoing().name("EFFECT");   // (UNDO takes back the visit, and with it the effect)
+    }
     if (b.id != Effect) rest();
     if (dark_ && b.id != Effect) return true;   // (what would be turned is not the one on show)
     const EffectDesc* const e = desc();
@@ -383,19 +386,19 @@ Record SlotPages::as(int to) const {
 
 void SlotPages::rest() {
     if (!pick_.turning()) return;
-    const int from = shownAt();
-    const Record next = coming();
-    const int to = pick_.land();
+    const int from = shownAt(), to = pick_.land();
     p_.dirty();
     if (to == from) return;
     p_.uncovers(to > from ? 1 : -1);
     dark_ = why(to) ? (int8_t)to : (int8_t)0;
-    if (dark_ || next.effect == record().effect) return;
+    const int lands = dark_ ? pick_.cameTo() : to;   // (what can't be had leaves the place as the hand found it, not with what it passed)
+    const Record next = as(lands);
+    if (next.effect == record().effect) return;
     const int was = placeOf(record().effect);
     pick_.keep(was, held());
     keepLocks(was);
     put(next);
-    if (const Held* const k = pick_.kept(to)) giveBack(to, *k);
+    if (const Held* const k = pick_.kept(lands)) giveBack(lands, *k);
     picked_ = next.effect;
     p_.undoing().more();
 }

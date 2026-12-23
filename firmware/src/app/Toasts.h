@@ -75,6 +75,7 @@
     X(ThrowOff, "LANE # THROW OFF")                         \
     X(SendOn, "SEND @ ON")                                  \
     X(SendOff, "SEND @ OFF")                                \
+    X(LaneHasNone, "LANE #: NO @")                            \
     X(OnHere, "@ ON: GROUND #")                                 \
     X(OffHere, "@ OFF: GROUND #")                               \
     X(InsertOn, "LANE # AMP ON")                         \
@@ -82,6 +83,7 @@
     /* TEMP, REC, PRINT */                                  \
     X(Temp, "TEMP")                                         \
     X(TempFull, "TEMP IS FULL")                             \
+    X(ChoicesStay, "TEMP: CHOICES STAY")                    \
     X(Morphing, "MORPH")                                    \
     X(NothingToMorph, "TURN KNOBS WITH TEMP")               \
     X(TweakKept, "TWEAK KEPT")                              \

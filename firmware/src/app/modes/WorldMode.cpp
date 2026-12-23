@@ -326,6 +326,7 @@ bool WorldMode::apply(const Bind& bd, int d) {
     if (choosing() && visits(bd.id)) {
         open();
         if (bd.id != Type) rest();   // (its knobs are those of the world that is there)
+        if (!pick_.came(worlds::placeOf(w.type))) p_.undoing().name("WORLD");   // (UNDO takes back the visit, and with it the World)
         if (bd.id == Type || bd.id == Preset) choice_ = bd.id;
     }
     const auto turn = [d](uint8_t& v, int lo, int hi) { v = (uint8_t)clampi(v + d, lo, hi); };
