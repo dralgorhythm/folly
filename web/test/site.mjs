@@ -6,6 +6,7 @@ import fs from "node:fs";
 import zlib from "node:zlib";
 import os from "node:os";
 import path from "node:path";
+import { hands } from "./hands.mjs";
 const args = process.argv.slice(2);
 const base = (args[0] && !args[0].startsWith("--") ? args[0] : "http://localhost:8765/").replace(/\/?$/, "/");
 const shots = args.includes("--shots") ? args[args.indexOf("--shots") + 1] : null;
@@ -487,7 +488,7 @@ async function key(name, code, vk) {
     else if (d.method === "Log.entryAdded" && d.params.entry.level === "error") problems.push(d.params.entry.text + " " + (d.params.entry.url || ""));
   };
   for (const dom of ["Runtime", "Log", "Page", "DOM"]) await call(dom + ".enable");
-  for (const [name, fn] of [["start", startPage], ["online", onlinePage], ["export", exportPanel], ["bench", benchPage], ["install", installPage], ["manual", manualPage], ["credits", creditsPage]]) {
+  for (const [name, fn] of [["start", startPage], ["online", onlinePage], ["hands", () => hands({ root, call, ev, ok, goto, viewport })], ["export", exportPanel], ["bench", benchPage], ["install", installPage], ["manual", manualPage], ["credits", creditsPage]]) {
     if (only && only !== name) continue;
     try { await fn(); } catch (e) { ok(false, name + " page stopped: " + e.message); }
   }

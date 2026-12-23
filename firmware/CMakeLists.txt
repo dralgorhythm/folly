@@ -202,9 +202,9 @@ if(DBOY_KEY_LEVEL)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KEY_LEVEL=1)
 endif()
 
-# The song is kept while it plays, not only at a STOP: written in 4 KB pieces between passes of the main loop (release review A10). Off until the
-# board says how long a card holds the panel for one piece (docs/BOARD_TESTING.md).
-option(DBOY_KEEP_PLAYING "Keep the song every 20 s while it plays (staged: not yet verified on the board)" OFF)
+# The song is kept while it plays, not only at a STOP: written in 4 KB pieces between passes of the main loop. On since K10:
+# the longest pass that did any of it was 23 ms, and a song came back after the power was pulled while it played (docs/BOARD_TESTING.md).
+option(DBOY_KEEP_PLAYING "Keep the song every 20 s while it plays" ON)
 if(DBOY_KEEP_PLAYING)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KEEP_PLAYING=1)
 endif()
@@ -214,6 +214,14 @@ endif()
 option(DBOY_AUDIO_AHEAD "Render the sound one block ahead (staged: not yet verified on the board)" OFF)
 if(DBOY_AUDIO_AHEAD)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_AUDIO_AHEAD=1)
+endif()
+
+# What the pages and the keys are like when sound takes more of the processor than any song does today: every block that ends sooner than DBOY_FILL_PERCENT of
+# its time is waited out. Processor time only, no bus traffic. The load control and the log's load_* do not see it.
+option(DBOY_FILL_LOAD "TEST BUILDS: the audio interrupt waits until DBOY_FILL_PERCENT of each block's time is gone" OFF)
+set(DBOY_FILL_PERCENT 75 CACHE STRING "DBOY_FILL_LOAD's share of a block, in percent")
+if(DBOY_FILL_LOAD)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FILL_LOAD=${DBOY_FILL_PERCENT})
 endif()
 
 # The screen's bus (#75, board/Lcd.cpp).
@@ -258,7 +266,7 @@ if(DBOY_PACKED_CODE)
     endif()
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_packed})
     # Its files are linked last. The linker keeps an inline function in the first object that has it, so one that code outside the list
-    # uses too, an interrupt's above all, stays in flash with that code.
+    # uses too, an interrupt's above all, stays in flash with that code. (That is GNU ld with COMDAT groups; LTO would keep no such order.)
     get_target_property(_all dboy_cathode.elf SOURCES)
     set(_choice "")
     foreach(_p ${_packed})
