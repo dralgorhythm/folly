@@ -13,7 +13,7 @@ enum Model { DIGITAL, TAPE, LORES, kModels };
 
 const char* const kModelNames[] = {"DIGITAL", "TAPE", "LORES"};
 // TIME, short to long: free ones first, then note lengths in quarters of a beat's quarter
-const char* const kTimes[] = {"15 MS", "25 MS", "40 MS", "60 MS", "90 MS", "130 MS", "1/32", "1/16T", "1/16", "1/8T", "1/16.", "1/8", "1/4T", "1/8.", "1/4", "1/4.", "1/2"};
+const char* const kTimes[] = {"15 ms", "25 ms", "40 ms", "60 ms", "90 ms", "130 ms", "1/32", "1/16T", "1/16", "1/8T", "1/16.", "1/8", "1/4T", "1/8.", "1/4", "1/4.", "1/2"};
 const float kMs[] = {15, 25, 40, 60, 90, 130};
 const float kBeats[] = {0.125f, 1.0f / 6.0f, 0.25f, 1.0f / 3.0f, 0.375f, 0.5f, 2.0f / 3.0f, 0.75f, 1.0f, 1.5f, 2.0f};
 constexpr int kFree = (int)(sizeof(kMs) / sizeof(kMs[0])), kTimesN = (int)(sizeof(kTimes) / sizeof(kTimes[0]));

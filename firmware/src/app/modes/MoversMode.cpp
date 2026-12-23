@@ -30,6 +30,8 @@ static_assert(kTargetCount == kLaneTargets + cap::kListenPoints, "every target i
 constexpr int kAllTargets = kTargetCount + cap::kLaneFx * kSlotReach;
 constexpr uint8_t targetAt(int i) { return i < kTargetCount ? kTargets[i] : slotTarget((i - kTargetCount) / kSlotReach, (i - kTargetCount) % kSlotReach); }
 
+constexpr bool begins(const Mover& m) { return m.start == (uint8_t)audio::WaveStart::EachNote || m.start == (uint8_t)audio::WaveStart::Once; }   // (a wave with the song has no beginning, and nothing to FADE in)
+
 // SOURCE: the waves, then the readings (app/ListenFrom.h, without its OFF).
 constexpr int kFroms = audio::kWaves + kListenFroms - 1;
 constexpr uint8_t sourceAt(int k) { return k < audio::kWaves ? moverWave((audio::Wave)k) : listenSource(k - audio::kWaves + 1); }
@@ -239,7 +241,7 @@ bool MoversMode::describe(const Bind& b, int, Cell& c) const {
         case Fade:
             c.label.add("FADE");
             if (c.dis) c.value.ch('-'); else if (!m.fade) c.value.add("OFF"); else if (m.fade < 1000) c.value.num(m.fade).add(" ms"); else c.value.fixed((float)m.fade * 0.001f, 1).add(" s");
-            c.idle = m.start != (uint8_t)audio::WaveStart::EachNote && m.start != (uint8_t)audio::WaveStart::Once;   // (a wave with the song has no beginning)
+            c.idle = !begins(m);
             break;
         default: c.label.add("START"); c.value.add(c.dis ? "-" : kStartNames[m.start < audio::kWaveStarts ? m.start : 0]); break;
     }
@@ -304,7 +306,10 @@ bool MoversMode::apply(const Bind& b, int d) {
         case Source: m.source = sourceAt(v); if (!m.rate) m.rate = core::kTicksPerBar; break;
         case Skew: m.skew = (int16_t)v; break;
         case Phase: m.phase = (uint16_t)v; break;
-        case Fade: m.fade = (uint16_t)(v * v * kFadeStep); break;
+        case Fade:
+            m.fade = (uint16_t)(v * v * kFadeStep);
+            if (!begins(m)) p_.say(Toast::FadeNeedsStart);
+            break;
         default: m.start = (uint8_t)v; break;
     }
     p_.sound().movers[b.arg] = m;   // (the audio interrupt may see half of it for one block: every change of these glides)

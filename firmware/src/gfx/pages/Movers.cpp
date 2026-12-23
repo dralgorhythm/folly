@@ -103,10 +103,10 @@ void flame(Canvas& cv, int x, int y, float fire, bool flick, int big) {
     cv.fill(x - b / 2, y - h / 2, b, h / 2 + 3, 0xfffadc);
 }
 
-void flag(Canvas& cv, int x, int top, uint32_t ms, uint32_t c) {
+void flag(Canvas& cv, int x, int top, uint32_t ms, uint32_t c, int beat = 1050, float wide = 0.35f) {
     cv.fill(x - 1, top - 23, 3, 23, 0x1e1a28);
     for (int k = 0; k < 8; ++k) {   // count-ok: the pennant's columns
-        const int half = 8 - k, y = top - 16 + jr(scenes::swaying(ms, 1050, -0.5f * k) * 0.35f * k);
+        const int half = 8 - k, y = top - 16 + jr(scenes::swaying(ms, beat, -0.5f * k) * wide * k);
         cv.fill(x + 3 + k * 3, y - half, 3, 2 * half, c);
     }
 }
@@ -171,6 +171,14 @@ int reachAlpha(const UiFrameState& f, bool turned) { return !turned || f.turnMs 
 // What the lane's last hit lights in a balloon, 0..1.
 float fireOf(const UiFrameState& f) { return clamp01(scenes::ringing(f.moves, 40.0f, 320.0f)); }
 
+// How long the flag of a mover at rest takes to and fro: its RATE, as far as an eye can follow, or how lazily it is to FOLLOW
+int beatOf(const app::Mover& m, int bpm) {
+    constexpr int kQuickest = 200, kSlowest = 6000, kFollowed = 700;   // ms
+    if (!isWave(m.source)) return kFollowed * (1 + m.follow);
+    const int64_t bar = 4 * 60000 / (bpm > 0 ? bpm : 120);
+    return clampi(m.rate > 0 ? (int)(bar * m.rate / core::kTicksPerBar) : m.rate ? -100000 / m.rate : 1000, kQuickest, kSlowest);
+}
+
 void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Cast& c = cast();
     const MoversMode& mm = ui.movers();
@@ -220,7 +228,7 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int side = o.home < 414 && o.home > 300 ? -1 : 1;   // (its basket stands off the cats' blanket)
         const float gone = smooth(o.up / 0.4f);   // from beside its basket to over it
         if (o.up < 0.2f) {
-            if (pick == i) flag(cv, o.home - side * 14, kGround + 3 - kHeap[i].h * 3, f.nowMs, acc);
+            if (pick == i) flag(cv, o.home - side * 14, kGround + 3 - kHeap[i].h * 3, f.nowMs, acc, beatOf(o.m, f.tp.bpm), 0.8f);   // it lies there: the flag says how quick it will be
             put(cv, c.as[Night], kHeap[i], o.home - side * 14 - 75, kGround + 3 - kHeap[i].h * 3);
             put(cv, c.as[Wicker], kBasket, o.home + side * 84 - kBasket.w * 3 / 2, kGround + 6 - kBasket.h * 3);
             continue;

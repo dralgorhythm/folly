@@ -19,8 +19,6 @@
     X(Home, "HOME")                                         \
     X(AlreadyHome, "ALREADY HOME")                          \
     X(NotBuilt, "NO @ YET")                                 \
-    X(WorldA, "WORLD A")                                    \
-    X(WorldB, "WORLD B")                                    \
     X(InKey, "IN KEY")                                      \
     X(Borrowed, "BORROWED")                                 \
     X(TurnaroundOn, "TURNAROUND ON")                        \
@@ -291,6 +289,7 @@
     X(NeedsScale, "NEEDS A SCALE")                          \
     X(SoundLacksIt, "THIS SOUND LACKS IT")                  \
     X(OnlyAWave, "WAVES ONLY")                              \
+    X(FadeNeedsStart, "FADE NEEDS EACH NOTE")               \
     X(MoverAimed, "@")                                      \
     X(MoverCant, "NO MOD ON @")                             \
     X(NothingToReplace, "NOTHING TO REPLACE")               \

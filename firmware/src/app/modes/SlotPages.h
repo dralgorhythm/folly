@@ -57,6 +57,7 @@ class SlotPages final : public ModeController {
     bool key(Key k) override;
     uint32_t visit(const Bind& b) const override;
     void rest() override;
+    int recordAt() const;                      // which of the lane's records is in the place on show
 
    private:
     // What the picker keeps of an effect it passes: its values, the Grounds it is off in, a bit each, and the lane's movers on it, each in its own slot.
@@ -69,7 +70,6 @@ class SlotPages final : public ModeController {
     Record& record();
     int lockKey(int value) const;
     int shown(int value) const;
-    int recordAt() const;                      // which of the lane's records is in the place on show
     void put(const Record& r);                 // into the place on show
     Held held() const;
     void keepLocks(int effect);                // what the steps hold of the effect in the place, before another takes it

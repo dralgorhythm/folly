@@ -133,6 +133,7 @@ void formatFx(Text& out, const FxParamDef& d, int v) {
     switch (d.unit) {
         case FxUnit::Pct: out.num((int)floor(r + 0.5)).ch('%'); return;
         case FxUnit::Db: {
+            if (d.a == -d.b) { out.fixed(toneDb(v), 1).add(" dB"); return; }   // (a tone, in tenths as the lanes' own)
             const int x = r < 0 ? -(int)floor(-r + 0.5) : (int)floor(r + 0.5);   // round half away from zero
             if (x > 0) out.ch('+');
             out.num(x).add(" dB");

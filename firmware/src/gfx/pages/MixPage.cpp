@@ -154,7 +154,7 @@ void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         default: drawFxScene(cv, ui, f, p.view()); break;
     }
     if (p.off() >= 0 && ui.pattern().fxOff >> p.off() & 1) dimmed(cv);
-    else if (const char* const first = f.active >= 0 ? p.waitsFor(f.active) : nullptr) says(cv, first);
+    else if (const char* const first = f.active >= 0 ? p.waitsFor(f.active) : nullptr) says(cv, first, kWidth / 2, kFootY);
     openEdge(cv, kGold);
     if (p.choosing()) {
         names::pick(cv, kGold, {p.choices(), p.choice(), -1}, [&](int i) { return p.choiceName(i); });
