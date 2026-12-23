@@ -447,15 +447,15 @@ void Ui::apply(const Bind& bd, int d) {
     const int arg = bd.arg;
     if (bd.id == B::Table) {
         const BindDesc& e = bindDesc(bd.bd);
-        if (stepExRow(bd.bd)) {   // these are locks: the pool is read and moved in one hold, or a song that lands between has another pool
+        bindApply(e, bindCtx(bd), d);
+        if (stepExRow(bd.bd)) {
             bool fits;
             {
-                const AudioHold hold(engine());
-                bindApply(e, bindCtx(bd), d);
+                const AudioHold hold(engine());   // these are locks, and the pool shifts: a song that lands in it has another pool
                 fits = putStepEx(ps.sel, ps.cursor, ex_);
             }
             if (!fits) say(lockRefusal(pattern(), stepPos(ps.sel, ps.cursor)));
-        } else bindApply(e, bindCtx(bd), d);
+        }
         if (e.flags & BF_RELISTEN) recSess_.listen(true);
         return;
     }
