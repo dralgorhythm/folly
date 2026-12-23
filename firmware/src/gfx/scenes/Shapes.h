@@ -50,6 +50,8 @@ float strides(float part);
 // Up from 0 to 1 and down again, soft at both ends, while `ms` goes from `from` to `to`; 0 outside. What a creature does and then has done.
 float bout(uint32_t ms, uint32_t from, uint32_t to);
 
+inline float between(float from, float to, float part) { return from + (to - from) * part; }
+
 // A knob's turn as the scenes feel it: what it moves leaps past where it is going and swings back.
 struct Turn {
     uint32_t ms;

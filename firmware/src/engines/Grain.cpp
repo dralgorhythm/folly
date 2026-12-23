@@ -393,8 +393,8 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 float level(const void* voice) { const Voice& v = *static_cast<const Voice*>(voice); return v.active ? v.lv.rising(v.stage == kAttack, v.vel) : 0.0f; }
 
 // Voice units (1 u = one plain lean voice, 5,330 M7 instructions a block), fitted to the QEMU rows engine.grain and engine.grain.shed: a grain
-// is its reads and its two sides, copying the frames it crosses out of SDRAM, and low-passing them when it is pitched up. DENSITY says how many sound. The line fills are not in it:
-// QEMU counts instructions, and there is no board ratio yet.
+// is its reads and its two sides, copying the frames it crosses out of SDRAM, and low-passing them when it is pitched up. DENSITY says how many sound. It is a held note
+// at note 60 on average: short or low ones cost less (card K10: 1.2 u struck 16 times a second, where this says 2.0), a worst block about 1.4 times it.
 float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const float want = lean::fastExp2(P.density), n = want < P.maxOverlap ? want : P.maxOverlap;

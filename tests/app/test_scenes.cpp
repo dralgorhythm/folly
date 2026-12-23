@@ -12,6 +12,8 @@
 #include "ScreenStates.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
+#include "engines/Metal.h"
+#include "engines/Modal.h"
 #include "fx/FxModels.h"
 
 namespace {
@@ -159,6 +161,53 @@ int alive(const Case& c) {
     for (const auto& [i, v] : c.set) r.sound(3).params[i] = (int16_t)v;
     return moves(c.name, r, 3, c.engine == core::unit::Prism && c.key == Key::Flt2 ? kMostSweep : kMostJump);
 }
+// A list knob has nothing between two of its values, so the scene goes over from one to the other (gfx::Swap): nearly every picture moves, the first is
+// about half way at most, and by the sixth it is all but there. Knob by knob, a click at a time through the list.
+struct ListKnob { const char* name; core::UnitId engine; Key key; int right, param, knob; };
+constexpr ListKnob kLists[] = {
+    {"METAL SET", core::unit::Metal, Key::Flt1, 0, engines::metal::SET, 0},
+    {"MODAL MATERIAL", core::unit::Modal, Key::Flt2, 0, engines::modal::MATERIAL, 0},
+    {"PRISM TYPE", core::unit::Prism, Key::Flt2, 0, px::FTYPE, 4},
+    {"PRISM filter 2 TYPE", core::unit::Prism, Key::Flt2, 2, px::F2_TYPE, 0},
+};
+int goesOver(const ListKnob& k) {
+    constexpr int kPictures = 9;
+    Rig r;
+    r.engine(k.engine, k.key, k.right);
+    int16_t& v = r.sound(3).params[k.param];
+    v = 0;
+    if (k.engine == core::unit::Prism) r.sound(3).params[px::CUTOFF] = 500;
+    Film f{r, 3, {}, {}, {}};
+    int fails = 0;
+    for (int click = 0;; ++click) {
+        f.pass(2000);
+        f.look();
+        f.look();
+        std::vector<uint8_t> film[kPictures], from = f.now;
+        const int had = v;
+        r.ui->turn(k.knob, 1);
+        if (v == had) { fails += !click; break; }
+        int moved = 0;
+        for (auto& picture : film) {
+            f.pass(Film::kFrameMs);
+            f.look();
+            moved += f.now != f.was;
+            picture = f.now;
+        }
+        f.pass(2000);
+        f.look();
+        const auto way = [&](const std::vector<uint8_t>& picture) {   // how far it is, in a hundred: 0 `from`, 100 where it ends
+            int64_t off = 0, left = 0;
+            for (size_t i = 0; i < picture.size(); ++i) off += abs(picture[i] - from[i]), left += abs(picture[i] - f.now[i]);
+            return (int)(100 * off / (off + left + 1));
+        };
+        const int first = way(film[0]), sixth = way(film[5]);
+        const bool ok = film[0] != from && moved >= kPictures - 2 && first < 60 && sixth > 60;
+        printf("%s %-20s click %d: %d of %d pictures move, the first is %d%% of the way, the sixth %d%%\n", ok ? "    " : "FAIL", k.name, click + 1, moved, kPictures, first, sixth);
+        fails += !ok;
+    }
+    return fails;
+}
 const char* samplerName(int page) { return page == PG_SMP ? "SAMPLER sample" : page == PG_SFLT ? "SAMPLER filter" : page == PG_SAMP ? "SAMPLER amp" : "SAMPLER grit"; }
 constexpr int kSamplerPages[] = {PG_SMP, PG_SFLT, PG_SAMP, PG_GRIT};
 // GRIT with a little of everything, so MIX and COMPAND have something to work on
@@ -234,7 +283,7 @@ int walkRow(const Row& w, int knob) {
 
 // ---- what moves a sound moves its scene, the knobs where they are: an LFO, an envelope, LISTEN, and a take, a card or a pedal, that set a value a 16th at a
 // time. The picture must not be the one of the sound left alone, and must neither jump nor go on when the lane is quiet.
-struct Mover {
+struct Moving {
     const char* name;
     core::UnitId engine;
     Key key;
@@ -243,7 +292,7 @@ struct Mover {
     int listen = -1;                                   // the listen point that goes by the hit, high and low in turn
     int take = -1, from = 0, to = 0;                   // the value that goes there and back in 16ths
 };
-const Mover kMovers[] = {
+const Moving kMovers[] = {
     {"PRISM LFO pitch", core::unit::Prism, Key::Flt1, {{px::LFO_RATE, 200}, {px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToPitch}}, px::LFO_DEPTH},
     {"PRISM LFO timbre", core::unit::Prism, Key::Flt1, {{px::LFO_RATE, 200}, {px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToTimbre}, {px::LFO_FREE, 1}, {px::TIMBRE, 500}}, px::LFO_DEPTH},
     {"PRISM LFO morph", core::unit::Prism, Key::Flt1, {{px::LFO_RATE, 100}, {px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToMorph}, {px::MORPH, 400}}, px::LFO_DEPTH},
@@ -260,7 +309,7 @@ const Mover kMovers[] = {
     {"PRISM take", core::unit::Prism, Key::Flt2, {}, -1, -1, px::CUTOFF, 200, 800},
     {"FM take", core::unit::Fm, Key::Flt1, {}, -1, -1, engines::fm::INDEX, 100, 900},
 };
-int moved(const Mover& m) {
+int moved(const Moving& m) {
     std::vector<std::vector<uint8_t>> films[2];   // left alone, and moved
     int fails = 0;
     for (int on = 0; on < 2; ++on) {
@@ -268,7 +317,7 @@ int moved(const Mover& m) {
         r.engine(m.engine, m.key, 0);
         Sound& s = r.sound(3);
         for (const auto& [i, v] : m.set) s.params[i] = (int16_t)(!on && i == m.off ? 0 : v);
-        if (m.listen >= 0) s.listens[m.listen] = Listen{LSRC_VEL, 0, 0, LM_PER_HIT, (int16_t)(on ? 1000 : 0)};
+        if (m.listen >= 0) s.movers[m.listen] = moverOn(MSRC_VEL, (uint8_t)m.listen, on ? 1000 : 0, MFOL_PER_HIT);
         if (m.take >= 0) s.params[m.take] = (int16_t)m.from;
         const auto drive = [&](int i) {
             if (!on) return;
@@ -439,14 +488,23 @@ int behind(const Page& p, int knob) {
     return kinds >= want ? 0 : 1;
 }
 
-// ---- MIX and HOME, whose knobs are a lane's and the whole song's: walked as they stand on the panel, while the lanes sound. Each
+// ---- MIX, HOME and SOURCE's NOTES, whose knobs are a lane's and the whole song's: walked as they stand on the panel, while the lanes sound. Each
 // click shows, but for kStillPercent of them, and each quarter of a knob's travel changes at least kLeast art pixels.
-int walkPage(bool home, int knob) {
+enum class Walk { Mix, Home, Notes };
+int walkPage(Walk page, int knob) {
+    const bool home = page == Walk::Home;
     constexpr int kLeast = 150, kQuarters = 4;
     Rig r;
     makeDemo(*r.pj);
     r.ui->layerDown(6); r.ui->layerUp(6);
-    if (!home) r.key(Key::Mixer);
+    if (page == Walk::Mix) r.key(Key::Mixer);
+    if (page == Walk::Notes) {   // a tune of the lane's own, in the key
+        LaneHead& h = r.pj->grounds[0].lanes[6];
+        h.source = SRC_STEPS; h.root = 60; h.len = 16;
+        h.pitch = (uint8_t)(knob == 6 ? Follow::Free : Follow::Key);   // count-ok: ROOT (on a lane in the key it goes by octaves)
+        r.key(Key::Osc2);
+        r.key(Key::Right);
+    }
     r.tp.playing = 1;
     for (int i = 0; i < kSounds; ++i) r.sv.laneNow[i] = 0.1f + 0.03f * (float)i;
     r.sv.now += 1500;
@@ -454,7 +512,7 @@ int walkPage(bool home, int knob) {
     const auto bar = [&] {   // (some have none)
         const Ground& g = r.pj->grounds[0];
         r.ui->cells(c);
-        if (c[knob].bar >= 0.0f || !home) return c[knob].bar;
+        if (c[knob].bar >= 0.0f || page == Walk::Mix) return c[knob].bar;
         return knob == 1 ? (float)swingOf(*r.pj, g) / (float)lim::kSwing.hi : knob == 2 ? (float)g.rest / (float)EN_PEAK : (float)g.lanes[6].root / 128.0f;   // count-ok: SWING, ENERGY, else ROOT, in MIDI notes
     };
     bar();
@@ -488,7 +546,7 @@ int walkPage(bool home, int knob) {
     }
     const int quarters = (int)((at - from) * kQuarters + 0.001f);
     const bool ok = clicks > 0 && quarters && next - 1 == (clicks < quarters ? clicks : quarters) && still * 100 <= clicks * kStillPercent && least >= kLeast;
-    printf("%s %s %-10s %3d clicks, %3d leave the picture as it was; the least a quarter changes: %d art pixels\n", ok ? "    " : "FAIL", home ? "HOME" : "MIX ", name.c_str(), clicks, still, least);
+    printf("%s %s %-10s %3d clicks, %3d leave the picture as it was; the least a quarter changes: %d art pixels\n", ok ? "    " : "FAIL", home ? "HOME" : page == Walk::Mix ? "MIX " : "NOTES", name.c_str(), clicks, still, least);
     return ok ? 0 : 1;
 }
 
@@ -526,8 +584,9 @@ int homeRuns() {
 
 int main() {
     int fails = 0;
-    for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkPage(false, k);
-    for (int k = 1; k < cap::kPageKnobs; ++k) fails += walkPage(true, k);   // (TEMPO is how fast the page moves: no still picture shows it)
+    for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkPage(Walk::Mix, k);
+    for (int k = 1; k < cap::kPageKnobs; ++k) fails += walkPage(Walk::Home, k);   // (TEMPO is how fast the page moves: no still picture shows it)
+    for (const int k : {1, 3, 6}) fails += walkPage(Walk::Notes, k);   // BASE, STRAY, ROOT: they move its stones
     fails += homeRuns();
     for (const Page& p : kBehind)
         for (int k = 0; k < cap::kPageKnobs; ++k) fails += behind(p, k);
@@ -535,8 +594,9 @@ int main() {
     for (const int page : {PG_LOOP, PG_SLC}) fails += aliveCut(page);
     for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkSlice(k);
     for (const Case& c : kCases) fails += alive(c);
+    for (const ListKnob& k : kLists) fails += goesOver(k);
     for (const bool open : {false, true}) fails += aliveColour(open);
-    for (const Mover& m : kMovers) fails += moved(m);
+    for (const Moving& m : kMovers) fails += moved(m);
     fails += movedSampler();
     for (const int page : kSamplerPages) fails += aliveSampler(page);
     for (int m = 0; m < fx::kDelayModelCount; ++m) fails += aliveEffect(0, m);

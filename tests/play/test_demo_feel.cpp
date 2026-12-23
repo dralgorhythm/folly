@@ -243,7 +243,7 @@ int main() {
         for (int l = 0; l < app::kLanes; ++l)
             if (pj.grounds[0].lanes[l].source == app::SRC_WORLD) ++tapped[pj.grounds[0].lanes[l].world % cap::kWorldSlots];
         bool listen = false;
-        for (const app::Sound& so : pj.sounds) for (const app::Listen& l : so.listens) listen = listen || (l.source != app::LSRC_OFF && l.depth);
+        for (const app::Sound& so : pj.sounds) for (const app::Mover& l : so.movers) listen = listen || (l.source != app::MSRC_OFF && l.depth);
         ok(10, engines.size() >= 4, std::to_string(engines.size()) + " engine types");
         for (int w = 0; w < cap::kWorldSlots; ++w) ok(10, tapped[w] >= 2, "world " + std::to_string(w) + " heard on " + std::to_string(tapped[w]) + " lanes");
         ok(10, listen, "a listen with depth");

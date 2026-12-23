@@ -1557,15 +1557,21 @@ void Sequencer::worldTap(void* ctx, int s, const WorldSlots::Placed& p, uint8_t 
     q.tapHit(s, p.gi, p.ps, p.h, p.at, nowMs, side);
 }
 
+DBOY_COLD bool Sequencer::songPlace(core::Tick& tick, float& part) const {
+    if (!running_ || tp_.gstep < 0) return false;
+    const uint32_t g = (uint32_t)tp_.gstep;   // the step, and how far into it the sample clock is
+    const double a = ticks_.sampleOfStep(g), b = ticks_.sampleOfStep(g + 1);
+    const double sub = b > a && (double)clock_ > a ? ((double)clock_ - a) * cap::kTicksPerStep / (b - a) : 0.0;
+    const int whole = sub < cap::kTicksPerStep ? (int)sub : cap::kTicksPerStep - 1;
+    tick = core::tickOf(g, whole);
+    part = sub < cap::kTicksPerStep ? (float)(sub - whole) : 0.0f;
+    return true;
+}
 DBOY_COLD uint16_t Sequencer::zeroReading(int i) const {
     static const worlds::WorldDesc* const zero = worlds::find(core::unit::Transport);
     core::Tick t = 0;
-    if (running_ && tp_.gstep >= 0) {   // the tick the block starts on: its step, and how far into it the sample clock is
-        const uint32_t g = (uint32_t)tp_.gstep;
-        const double a = ticks_.sampleOfStep(g), b = ticks_.sampleOfStep(g + 1);
-        const double sub = b > a && (double)clock_ > a ? ((double)clock_ - a) * cap::kTicksPerStep / (b - a) : 0.0;
-        t = core::tickOf(g, sub < cap::kTicksPerStep ? (int)sub : cap::kTicksPerStep - 1);
-    }
+    float part;
+    songPlace(t, part);
     const uint8_t knobs[cap::kWorldKnobs] = {(uint8_t)(energyLevel() * 127 / (cap::kRanks - 1))};
     worlds::WorldOut out{nullptr, 0, 0, 0, {}};
     zero->tick(nullptr, worlds::WorldIn{t, knobs, 0, 0, nullptr, 0}, out);

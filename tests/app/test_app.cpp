@@ -5174,7 +5174,7 @@ static void testCathodeProject() {
         app::defaultSynthPages(audio::sounds::synthPages(*r.pj, lane));
         s.params[PG_FLT1 * kParamsPerPage + 1] = 64;                 // CUTOFF
         s.params[PG_AMP * kParamsPerPage + 6] = lane ? 64 : 96;      // PAN: the middle, half right
-        s.listens[0] = {LSRC_WORLD, 0, 1, LM_PER_HIT, 400};          // (it had none to answer: it must not wake up now)
+        s.movers[0] = moverOn(moverWorld(0, 1), 0, 400, MFOL_PER_HIT);          // (it had none to answer: it must not wake up now)
         s.preset = 42;
         s.voices = 3;
         s.midiCh = 9;
@@ -5192,7 +5192,7 @@ static void testCathodeProject() {
     for (int lane : {0, 2}) {
         const Sound& s = r.pj->sounds[lane];
         ok(s.engine == core::unit::Prism && s.params[pr::ATK_CURVE] == 1 && s.params[pr::GATE] == 1 && s.params[pr::CUTOFF] > 0, "a CATHODE lane is PRISM's nearest");
-        ok(s.voices == 3 && s.midiCh == 9 && s.listens[0].depth == 0, "with its own voices and MIDI channel, and nothing moving it that did not before");
+        ok(s.voices == 3 && s.midiCh == 9 && s.movers[0].depth == 0, "with its own voices and MIDI channel, and nothing moving it that did not before");
         ok(s.colour[engines::colour::PAN] == (lane ? -300 : 207), "PAN is the mix's and the old sound's own: " + std::to_string(s.colour[engines::colour::PAN]));
     }
     ok(oldSoundsConverted() == 2 && oldLocksLost() == 0, "two were converted, with room for every lock");
@@ -8110,7 +8110,7 @@ static void testListenMarks() {
             Sound& so = r.pj->sounds[0];
             makeSound(so, d.id, engines::paramsOf);
             for (const uint8_t k : pt.knob) if (k != engines::kNoParam) so.params[k] = (int16_t)((d.params[k].lo + 3 * d.params[k].hi) / 4);
-            so.listens[p] = Listen{LSRC_ZERO, 0, 0, LM_PER_HIT, -600};
+            so.movers[p] = moverOn(MSRC_ZERO, (uint8_t)p, -600, MFOL_PER_HIT);
             r.sv.listenNow[p] = -0.3f;
             int want = 0, marks = 0;
             for (const uint8_t k : pt.knob) want += k != engines::kNoParam;

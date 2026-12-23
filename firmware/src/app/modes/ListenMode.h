@@ -11,7 +11,7 @@ namespace app {
 // LISTEN (U05 #160, design L8 and 11.3; design-audit 04 S5): the selected lane's four columns, one per listen point its engine names. Top row: DEPTH
 // 1-4, each labelled with its point (PITCH, DECAY...); bottom row: FROM 1-4, the source (a world reading, the bar, the beat, Energy, the hit's
 // velocity or value). SHIFT + FROM turns that column's sample mode: SMOOTH, PER HIT, PER BAR, skipping what the point does not allow. They edit the
-// sound's Listen columns; the audio interrupt reads them every block (audio/Listens.h). One face.
+// sound's Listen columns; the audio interrupt reads them every block (audio/Movers.h). One face.
 class ListenMode final : public ModeController {
    public:
     enum Tag : int16_t { Depth = B::Mode, From };
