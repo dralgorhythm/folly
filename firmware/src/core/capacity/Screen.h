@@ -5,7 +5,7 @@
 
 namespace cap {
 
-constexpr int kBackdrops     = 40;    // world backdrops resident in SDRAM at once (gfx::BackdropShelf): a capacity, not the world count; a pack with more worlds raises it
+constexpr int kBackdrops     = 48;    // world backdrops resident in SDRAM at once (gfx::BackdropShelf): a capacity, not the world count; a pack with more worlds raises it
 constexpr int kViewStateBytes = 512;
 
 }  // namespace cap

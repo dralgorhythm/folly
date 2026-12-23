@@ -29,6 +29,7 @@ struct PrismFaceIn {
     float chase;           // the runner on the first knob's bar (UiFrameState::chase)
     int chaseWay;          // ... and which way it is running, 0: it sits
     const Backdrop* cast;  // the scene's figures (gfx/Cast.h), or null
+    Swap swap{};           // the list knob that changed the picture last
 };
 void drawPrismFace(Canvas& cv, const engines::PageDef& page, const PrismFaceIn& in);
 
