@@ -198,7 +198,7 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Chord, 0, -52, -75, SRC_STEPS, 0, 0, COMB_WORLD, 32, 66, 7, 2, 0, 0, 2, 0, 100, 8, "x.ox.ox.o.xo.xoox.ox.ox.oox.xxox", "-.--.--.-.--.-+--.--.--.-!-.---!", 788, 0, 0},   // FM/BASS
     {Role::Bass, 0, -83, -45, SRC_STEPS, 0, 0, COMB_WORLD, 32, 42, 11, 2, 0, 0, 0, 0, 100, 0, "X.xx.xxxX.xx.xxxX.xx.xxxXxxxxxxx", ".....!.!.....!.!.....!.!.!.!.!..", 788, 26, 0},   // Prism/SAW BASS
     {Role::Bass, 0, -70, -74, SRC_STEPS, 0, 0, COMB_WORLD, 16, 42, 8, 2, 0, 0, 1, 0, 100, 0, "..x...x...x...x.", "..-...-...-...-.", 814, 4, 0},   // Prism/CHIP ARP
-    {Role::Chord, 0, -58, -94, SRC_STEPS, 0, 0, COMB_WORLD, 32, 78, 16, 2, 0, 0, 3, 0, 100, 8, "X__.x__.....x_x_X__.x___..x_____", "", 818, 0, 0},   // Prism/PD KEYS
+    {Role::Chord, 0, -58, -94, SRC_STEPS, 0, 0, COMB_WORLD, 32, 78, 16, 2, 0, 0, 5, 0, 100, 8, "X__.x__.....x_x_X__.x___..x_____", "", 818, 0, 0},   // Prism/PD KEYS
     {Role::Lead, 0, -27, -55, SRC_STEPS, 0, 0, COMB_WORLD, 64, 66, 20, 1, 0, 0, 4, 0, 100, 0, "x_.x_.x_x_x___..x_.x_.x_x_x___..x_.x_.x_x_..............x_.x_x__", "................+..+..+.+.+.....+..+..+.+.......................", 818, 17, 0},   // Prism/HYPER
     {Role::Lead, 0, -48, -48, SRC_WORLD, 0, 0, COMB_BOTH, 32, 90, 16, 1, 0, 4, -1, 0, 100, 0, "..x...x...x...x...x...x...x...x.", "..+...+...+.......+...+...+.....", 835, 8, 0},   // FM/BELL on Fireflies
     {Role::Perc, 0, -98, 7, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 0, 0, 0, 0, 0, 100, 0, "X...............................", "-", 843, 0, 0},   // Drum/SNARE

@@ -671,7 +671,7 @@
                  {"hits": "x.ox.ox.o.xo.xoox.ox.ox.oox.xxox", "len": 32, "root": 66, "gate": 7, "chord": "MIN7", "lean": 2, "when": "-.--.--.-.--.-+--.--.--.-!-.---!", "level": -52, "bare": -75},
                  {"hits": "X.xx.xxxX.xx.xxxX.xx.xxxXxxxxxxx", "len": 32, "root": 42, "gate": 11, "when": ".....!.!.....!.!.....!.!.!.!.!..", "notes": [0, 3, 0, 3, 3, 0, 0, 3, 0, 3, 2, 0, 3, 0, 3, 3, 0, 0, 3, 3, 0, 0, 3, 3, 2, 1], "level": -83, "bare": -45},
                  {"hits": "..x...x...x...x.", "len": 16, "root": 42, "gate": 8, "when": "..-...-...-...-.", "notes": [0, 0, 0, 0], "level": -70, "bare": -74, "lean": 1},
-                 {"hits": "X__.x__.....x_x_X__.x___..x_____", "len": 32, "root": 78, "chord": "MIN7", "level": -58, "bare": -94, "lean": 3},
+                 {"hits": "X__.x__.....x_x_X__.x___..x_____", "len": 32, "root": 78, "chord": "MIN7", "level": -58, "bare": -94, "lean": 5},
                  {"hits": "x_.x_.x_x_x___..x_.x_.x_x_x___..x_.x_.x_x_..............x_.x_x__", "len": 64, "root": 66, "gate": 20, "when": "................+..+..+.+.+.....+..+..+.+.......................", "notes": [4, 4, 4, 2, 3, 3, 3, 3, 1, 2, 2, 2, 1, 0, 4, 3, 1], "level": -27, "bare": -55, "lean": 4},
                  {"hits": "..x...x...x...x...x...x...x...x.", "len": 32, "root": 90, "world": "A", "channel": "FLY 1", "combine": "both", "range": 4, "when": "..+...+...+.......+...+...+.....", "notes": [0, 2, 4, 4, 3, 1, 2, 2], "level": -48, "bare": -48, "lean": -1},
                  {"hits": "X...............................", "len": 32, "when": "-", "gate": 127, "level": -98, "bare": 7}],
