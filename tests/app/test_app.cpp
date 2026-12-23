@@ -7701,6 +7701,33 @@ static void testBrowseEngines() {
     r.key(Key::PartK);
 }
 
+// ROOT on a lane that follows the key: the key picks the note, so the knob goes by octaves, and no click does nothing
+static void testRootFollowsKey() {
+    Rig r;
+    r.home();
+    int li = 0;
+    while (li < kLanes && r.pj->sounds[li].engine == core::unit::Sampler) ++li;
+    r.ui->keyDown(Key::Shift); r.tap(li); r.ui->keyUp(Key::Shift);
+    LaneHead& h = r.pj->grounds[r.tp.pat].lanes[li];
+    r.pj->key = 9;   // A
+    h.root = 52;     // E3: the lane's key note is the A under it
+    h.pitch = (uint8_t)Follow::Free;
+    ok(r.val(4) == "E3", "a FREE lane: ROOT is its note: " + r.val(4));
+    r.turn(4, 1);
+    ok(h.root == 53, "and a click is a semitone");
+    h.root = 52;
+    for (const Follow f : {Follow::Key, Follow::Chord}) {
+        h.pitch = (uint8_t)f;
+        ok(r.val(4) == "A2", "a lane that follows: the note it counts from: " + r.val(4));
+        r.turn(4, 1);
+        ok(h.root == 64 && r.val(4) == "A3", "a click is an octave: " + r.val(4));
+        r.turn(4, -1);
+        ok(h.root == 52, "and back");
+    }
+    r.turn(4, 40);
+    ok(h.root <= lim::kRoot.hi && h.root % 12 == 52 % 12, "at its end it keeps the note it has for FREE: " + std::to_string(h.root));
+}
+
 // W7: a sound loaded on a lane plays where its role plays, whatever ROOT the last sound left and whatever octave its own TUNE is in
 static void testSoundLandsInItsRegister() {
     Rig r;
@@ -8379,6 +8406,7 @@ int main() {
     testTrackerLimits();
     testTrackerPopover();
     testTrackerUndoLocks();
+    testRootFollowsKey();
     testTrackerSampler();
     testTrackerEveryKey();
     testTrackerTiles();

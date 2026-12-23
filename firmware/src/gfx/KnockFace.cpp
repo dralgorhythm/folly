@@ -1,6 +1,6 @@
 #include "gfx/KnockFace.h"
 
-#if DBOY_KNOCK
+#if DBOY_KNOCK || DBOY_FINDS
 #include <math.h>
 
 #include <initializer_list>
@@ -45,7 +45,7 @@ constexpr ShoreLight kLights[kShoreLights] = {
     {225, 88, 2, 2, 8, Lit::Window}, {228, 88, 2, 2, 8, Lit::Window}, {236, 85, 2, 2, 8, Lit::Window}, {247, 73, 2, 4, 8, Lit::Window}, {247, 82, 2, 2, 8, Lit::Window}, {259, 86, 2, 2, 8, Lit::Window}, {263, 86, 2, 2, 8, Lit::Window}, {271, 82, 2, 2, 8, Lit::Window},
     {275, 74, 3, 2, 9, Lit::Fire}, {269, 72, 1, 1, 6, Lit::Firefly}, {280, 76, 1, 1, 6, Lit::Firefly}, {256, 73, 1, 1, 6, Lit::Firefly}, {286, 72, 1, 1, 6, Lit::Firefly}, {299, 66, 1, 1, 6, Lit::Firefly}, {309, 70, 1, 1, 6, Lit::Firefly}, {293, 78, 1, 1, 6, Lit::Firefly},
     {291, 52, 2, 2, 8, Lit::Window}, {294, 52, 2, 2, 8, Lit::Window}, {297, 52, 2, 2, 8, Lit::Window},
-    {238, 22, 1, 1, 7, Lit::Star}, {262, 12, 1, 1, 7, Lit::Star}, {300, 16, 1, 1, 7, Lit::Star}, {312, 30, 1, 1, 7, Lit::Star}, {222, 9, 1, 1, 7, Lit::Star}};
+    {238, 22, 1, 1, 7, Lit::Star}, {258, 30, 1, 1, 7, Lit::Star}, {302, 23, 1, 1, 7, Lit::Star}, {312, 30, 1, 1, 7, Lit::Star}, {214, 26, 1, 1, 7, Lit::Star}};   // (the stars clear of the plate at the top)
 enum : int { Resting, Lifting, Lifted, Struck, Looking };
 
 // (each of these is called from many places, and the scene must stay small: noinline)
@@ -166,6 +166,39 @@ void drawKnock(Canvas& cv, const KnockScene& s) {
         cv.text(fonts::kDisplay600_16, x, y, "KNOCK BACK", 0xfff4dc, Align::Center, 15, 0, a);
     }
 }
+
+#if DBOY_FINDS
+// Which light is whose: the beach's things on the lamps and the lighthouse, the village's in its windows, the woods' round the fire, the lake's on the hill and
+// over it. In the order of app::kFindRows
+constexpr uint8_t kLightOf[kShoreLights] = {7, 0, 1, 2, 3, 4, 5, 6, 11, 10, 15, 8, 9, 12, 13, 14, 17, 18, 19, 20, 16, 21, 22, 23, 27, 28, 29, 24, 30, 25, 31, 26};
+constexpr bool eachOnce() {
+    uint32_t seen = 0;
+    for (const uint8_t l : kLightOf) seen |= 1u << l;
+    return seen == ~0u;
+}
+static_assert(eachOnce(), "no two finds share a light");
+
+void drawShore(Canvas& cv, const ShoreScene& s) {
+    constexpr uint32_t kPicked = 0x8fd0c0;
+    const float t = (float)(s.ms % 628319u) * 0.001f;
+    quiet(cv, t);
+    stand(cv, s.cast, kShore.boathouse, 0);
+    for (int i = 0; i < kShoreLights; ++i) {
+        const ShoreLight& l = kLights[kLightOf[i]];
+        const bool found = s.found >> i & 1;
+        if (found) light(cv, l, s.fresh[i], t, (float)kLightOf[i]);
+        if (i != s.picked) continue;
+        glow(cv, (float)l.x + 0.5f * (float)(l.w - 1), (float)l.y + 0.5f * (float)(l.h - 1), 7.0f, 0.3f + 0.1f * sinf(t * 2.0f), kPicked);
+        for (const int edge : {-2, 1}) {   // a pixel clear of it all round
+            box(cv, (float)l.x - 1.0f, (float)(l.y + (edge < 0 ? edge : l.h + edge)), (float)l.w + 2.0f, 1.0f, kPicked);
+            box(cv, (float)(l.x + (edge < 0 ? edge : l.w + edge)), (float)l.y - 1.0f, 1.0f, (float)l.h + 2.0f, kPicked);
+        }
+    }
+    stand(cv, s.cast, kShore.you, 0);
+    stand(cv, s.cast, kShore.drum, 0);
+    stand(cv, s.cast, kShore.fern, 0);
+}
+#endif
 
 // The same picture later: its palette, darker by a sixth at the last step and by less in the blues
 const Backdrop* evening(const Backdrop* dusk, int step) {

@@ -1,5 +1,6 @@
 #include "gfx/Canvas.h"
 
+#include <math.h>
 #include <string.h>
 
 #include "gfx/FontBits.h"
@@ -80,6 +81,12 @@ static inline int roundCover(int px, int py, int w, int h, int r) {
     if (d2 <= in) return 256;
     if (d2 >= out) return 0;
     return 256 - (d2 - in) * 256 / (out - in);   // linear over the pixel straddling the edge
+}
+
+// The first column of row `ry` a round corner reaches, or up to two before it: a big ring's rows start there, not at the edge of its box.
+static int cornerFrom(int ry, int h, int r) {
+    const int fy = 2 * ry + 1, rr = 2 * r, dy = fy < rr ? rr - fy : fy > 2 * h - rr ? fy - 2 * h + rr : 0;
+    return imax(0, (rr - (int)sqrtf((float)((rr + 1) * (rr + 1) - dy * dy))) / 2 - 1);
 }
 
 Canvas::Canvas(uint8_t* arena, size_t size) {
@@ -457,7 +464,7 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                 for (int y = ya; y < yb && !c.flag; ++y) {
                     const int ry = y - c.y, in = ry < r || ry >= c.h - r ? r : 0;
                     uint16_t* row = strip + (y - y0) * kWidth;
-                    for (int k = 0; k < in; ++k) {
+                    for (int k = in ? cornerFrom(ry, c.h, r) : 0; k < in; ++k) {
                         const int out = roundCover(k, ry, c.w, c.h, r);
                         if (!out) continue;
                         const int hole = roundCover(k - wd, ry - wd, c.w - 2 * wd, c.h - 2 * wd, innerR);
@@ -472,8 +479,9 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                     const int ry = y - c.y;
                     const bool band = ry < wd || ry >= c.h - wd;
                     const int right = c.x + c.w - (ry < r || ry >= c.h - r ? imax(r, wd) : wd);   // where this row's right side starts, its corner included
+                    const int skip = ry < r || ry >= c.h - r ? cornerFrom(ry, c.h, r) : 0, end = imin(xb, c.x + c.w - skip);
                     uint16_t* row = strip + (y - y0) * kWidth;
-                    for (int x = xa; x < xb; ++x) {
+                    for (int x = imax(xa, c.x + skip); x < end; ++x) {
                         const int rx = x - c.x;
                         const bool side = rx < wd || rx >= c.w - wd;
                         int cov = 256;

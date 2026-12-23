@@ -883,7 +883,7 @@ static void testFactoryPhrases() {
     std::vector<uint8_t> f = save(a);
     ok(load(f, b) && memcmp(&a.phrases, &b.phrases, sizeof a.phrases) == 0 && save(b) == f, "a kept factory phrase saves and loads byte for byte");
 
-    // the card files (content/phrases/card, tools/phrases.py card): every phrase the firmware does not compile in, each as the table says
+    // the card files (content/made/phrases, tools/phrases.py card): every phrase the firmware does not compile in, each as the table says
     int onCard = 0;
     bool same = true;
     for (int k = 1;; ++k) {

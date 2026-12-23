@@ -116,9 +116,9 @@ What you turn, you see. A light runs along the embers at the top once a bar, fas
 
 {{knobs:HOME}}
 
-- A lane key plays its sound and picks it. With {{key:SHIFT}} it picks without a sound. It does the same on the sound pages, on {{key:LISTEN}}, {{key:FX}} and {{key:SOUNDS}}, so you can turn a knob and hear it with the song stopped.
+- A lane key plays its sound and picks it. With {{key:SHIFT}} it picks without a sound. It does the same on the sound pages, on {{key:MOD}}, {{key:FX}} and {{key:SOUNDS}}, so you can turn a knob and hear it with the song stopped.
 - {{key:MUTE}} silences the lane at the next bar. With {{key:SHIFT}} it happens on the next step. **Hold** {{key:MUTE}} and tap lane keys to silence those lanes together, and again to bring them back. They make no sound and the picked lane stays picked. A mute is the lane's, not the Ground's: it stays when the next Ground comes.
-- {{key:OK}} opens the sound of the lane you picked. It does the same on {{key:SOURCE}}, {{key:MIX}} and {{key:LISTEN}}.
+- {{key:OK}} opens the sound of the lane you picked. It does the same on {{key:SOURCE}}, {{key:MIX}} and {{key:MOD}}.
 - {{key:COPY}} and {{key:PASTE}} copy a lane's rhythm to another lane. The sound stays where it is.
 - {{key:CLEAR}} clears your edits to the lane: steps you wrote all go, and a rhythm or a world plays on. Press it twice and the lane is empty.
 
@@ -262,7 +262,7 @@ It works on worlds and on your own steps, so one key makes a break or a build ou
 - **Hold** {{key:INFO}} on any page and the lane keys play chords: 1 to 7 are the chords of the key, 8 is the last one again, 9 and 10 move the key. They land on the bar, or at once with {{key:SHIFT}}, and stay until the Ground's next chord.
 
 ### What a lane follows
-{{key:SOURCE}} has a second page, `NOTES`. There `PITCH` says how a lane listens. `FREE` ignores the key, as a kick should. `KEY` stays in the scale. `CHORD` moves with the chords. `AUTO` picks one by the kind of sound: a bass follows the chords, a snare does not. `BASE` sets where in the key or chord the lane sits.
+{{key:SOURCE}} has a second page, `NOTES`. There `PITCH` says how a lane listens. `FREE` ignores the key, as a kick should. `KEY` stays in the scale. `CHORD` moves with the chords. `AUTO` picks one by the kind of sound: a bass follows the chords, a snare does not. `BASE` sets where in the key or chord the lane sits, and `ROOT` which octave, a click each.
 
 The scales are {{list:SCALE}}.
 
@@ -388,20 +388,31 @@ An engine with room for it has a second face, `COLOUR+`:
 
 {{colourplus}}
 
-## listen | Listen
+## movers | Movers
 
-{{shot:listen_drum|A drum that hears the bar.}}
+{{shot:movers|Four movers over the lake: a sweep, a vibrato, a pan and a reverb that opens with each hit.}}
 
-{{key:LISTEN}} lets a sound be moved by what is going on around it. Each engine offers four things that can move. {{knob:LISTEN/FROM}} picks what moves them: a world's mood, the place in the bar, or how hard the hit was. The knob above sets how far, in either direction.
+{{key:MOD}} moves a lane's sound by itself. Every lane has four movers, and each one is a balloon: on the ice while it rests, in the air while it works. Four are ready to go. Turn {{knob:MOD/TO FILTER}} and the sound opens and closes once a bar, turn {{knob:MOD/TO PITCH}} and each note gets a vibrato, {{knob:MOD/TO PAN}} drifts from side to side with the lane's world, and {{knob:MOD/TO REVERB}} sends harder hits further away. The knob is how far it goes, in either direction, and the middle is off.
 
-With {{key:SHIFT}}, {{knob:LISTEN/FROM}} sets how it moves: `SMOOTH` all the time, `PER HIT` once for each hit, `PER BAR` once a bar.
+The knob under each one is how fast: from once in eight bars to a thirty-second, in time with the song, and on from there in Hz. A mover that follows something has no speed. There it says how it follows: `SMOOTH` all the time, `PER HIT` once for each hit, `PER BAR` once a bar.
 
-{{listens}}
-STRING offers the same four as MODAL. A sampler lane has none.
+Watch the balloon to see what it does. The light climbs in the cloth as a tone knob goes up. PITCH makes the balloon rise, PAN makes it swing, LEVEL makes it swell, and a send throws out a ring with each hit. The streamer below is what it did just now.
+
+{{shot:movers_one|One mover on its own: the bar on a string, and the big lamps are the lane's hits.}}
+
+{{key:FACE ON}} opens the one you turned last. {{knob:MOD/TO}} is what it moves and {{knob:MOD/SOURCE}} is what moves it. The bar hangs on a string beside it, a lamp for each step at what that step gets, and the big lamps are the lane's hits.
+
+{{knobs:MOD/ONE MOVER}}
+
+With {{knob:MOD/START}} at `WITH SONG` every lane stays together. At `EACH NOTE` the wave begins again with each hit, and {{knob:MOD/FADE}} lets it come in slowly, as a singer's vibrato does. {{knob:MOD/SKEW}} and {{knob:MOD/PHASE}} shape it and shift it along.
+
+Any sound can be moved in FILTER, PAN, LEVEL and its two sends, and all but STRING in PITCH. Each engine adds four knobs of its own:
+
+{{points}}
 
 While it plays, a knob that something moves shows it on its own page: the bar ends where you set it, and a light mark runs to where it sounds now.
 
-Try a bass whose brightness follows the bar, or a hat that gets shorter when the pond gets busy.
+Try a slow SINE on a pad's FILTER, RANDOM on a hat's PAN, or a bass whose brightness follows the bar.
 
 # The mix
 
