@@ -2137,6 +2137,31 @@ static void testSessionNextBuild(const std::string& card) {
     CHECK(f_unlink("NEMRUN.TXT") == FR_OK);
 }
 
+// K12: three builds, and last a release to play on. That one writes NEMDIAG.TXT over at every STOP, so the session's log goes by another name first.
+static void testSessionLeavesARelease() {
+    baseCard();
+    CHECK(boot());
+    CHECK(f_mkdir("_next") == FR_OK);
+    for (const char* b : {"K12B", "K12C", "PLAY"}) putText((std::string("_next/Drumboy_Pro_Fw_") + b + ".bin").c_str(), b);
+    putText("NEMRUN.TXT", "K12");
+    putText("NEMDIAG.TXT", "");
+    std::string log;
+    char t[64] = "";
+    int index = 0, count = 0;
+    bool done = false;
+    for (const char* next : {"K12B\r\n", "K12C\r\n", "PLAY\r\n"}) {
+        CHECK(board::sessionBegin(index, count, done) && diagText() == log);
+        try { board::sessionFinish(count - 1, "end\r\n", 5); } catch (const Restart&) {}
+        log += "end\r\n";
+        CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && std::string(t).rfind(next, 0) == 0);
+    }
+    CHECK(board::card.readIfPresent("Drumboy_Pro_Fw_PLAY.bin", t, sizeof t));
+    CHECK(board::card.readIfPresent("NEMDIAG_CARD.TXT", t, sizeof t) && std::string(t).rfind(log, 0) == 0);
+    CHECK(!board::sessionBegin(index, count, done) && !done && !board::sessionActive());   // PLAY is no session
+    CHECK(board::writeDiag("now\r\n", 5) && diagText() == "now\r\n");
+    for (const char* f : {"NEMRUN.TXT", "NEMDIAG.TXT", "NEMDIAG_CARD.TXT"}) CHECK(f_unlink(f) == FR_OK);
+}
+
 // A card with three samples more than the list holds: every place is filled, the list is sorted and each sample is found by its name, and the three
 // are counted for the player (main.cpp says so at start-up).
 static void testFullSampleList() {
@@ -3069,7 +3094,8 @@ void testCard() {
     testBootWritesNothing();
     testSaves();
     testSessionLog();
-    for (const char* card : {"K11", "K12"}) testSessionNextBuild(card);
+    testSessionNextBuild("K11");
+    testSessionLeavesARelease();
     testDamagedCard();
     testWriteErrors();
     testCardComesBack();

@@ -355,11 +355,12 @@ const NearField& BrowseMode::field() const {
 }
 
 void BrowseMode::fix() {
-    const bool smp = p_.isSamplerPart(p_.curSound());
-    if (smp != smp_ && !kits_ && !alts_) open();   // presets and samples have other categories (KITS and ALTERNATES are every lane's)
+    const bool smp = p_.isSamplerPart(p_.curSound()), other = smp != smp_ && !kits_ && !alts_;   // presets and samples have other categories (KITS and ALTERNATES are every lane's)
+    if (!other && p_.ps.mode != Mode::Browse) return;   // (every pass of the main loop asks, and to count is to read the whole library)
+    if (other) open();
     if (!kits_ && !alts_) cat_ = clampi(cat_, 0, catCount() - 1);
-    if (!count()) cat_ = 0;   // (a folder whose last sample has gone)
-    const int n = count();
+    int n = count();
+    if (!n && cat_) { cat_ = 0; n = count(); }   // (a folder whose last sample has gone)
     idx_ = clampi(idx_, 0, n > 0 ? n - 1 : 0);
 }
 

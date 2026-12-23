@@ -570,6 +570,7 @@ int main() {
             drawnRev = ui->revision();
             lastFrame = now;
             ui->settle();   // drawing reads, never settles: the pattern may have switched since the last input
+            lcd.drawing();
             gfx::drawScreen(*canvas, *ui);
             lcd.start(*canvas);
             frameOut = lcd.resume(gLcdPassUs);
