@@ -340,10 +340,11 @@ inline size_t presetFileOf(const PresetRecord& r, uint8_t out[kPresetMoving]) {
     *p++ = cap::kMovers;
     *p++ = kPresetMoverBytes;
     for (const Mover& m : r.movers) {
-        const uint8_t head[4] = {m.source, m.target, m.start, m.follow};
+        const uint8_t head[] = {m.source, m.target, m.start, m.follow};
         memcpy(p, head, sizeof head);
-        const uint16_t rest[5] = {(uint16_t)m.depth, (uint16_t)m.rate, (uint16_t)m.skew, m.phase, m.fade};
-        for (int k = 0; k < 5; ++k) presetWr16(p + 4 + 2 * k, rest[k]);
+        uint8_t* at = p + sizeof head;
+        const int rest[] = {m.depth, m.rate, m.skew, m.phase, m.fade};
+        for (const int v : rest) { presetWr16(at, (uint16_t)v); at += sizeof(uint16_t); }
         p += kPresetMoverBytes;
     }
     presetWr32(out + kPresetMoving - 4, presetCrc(out, kPresetMoving - 4));
